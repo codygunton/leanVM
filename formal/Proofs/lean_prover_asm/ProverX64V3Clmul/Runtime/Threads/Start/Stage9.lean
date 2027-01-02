@@ -44,7 +44,7 @@ abbrev callW (L : PoolLayout) (i : Nat) (box : BitVec 64) (q : BitVec 64) : Prop
 at `m1`, a run of the start's steps that keeps every byte outside the frame (the `len` bytes at `b`) and writes none
 that the others read: the start runs at `M`, or at `m2` it stands at the run's end (`Q`), the count its `v`
 references plus the others', and `DTORS` still set if it was set at `m1`; thread `i` stood at states of `Inv` from
-`m1` up to `m2`. -/
+`m1` up to `m2`, and its steps kept `DTORS`' bytes (`DKept`). -/
 theorem frun_upto_st (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
@@ -66,15 +66,16 @@ theorem frun_upto_st (hsys : lib (Kraken.label! "syscall"))
         WordAt ((r.s m2).view (arch lib Call Spawn) i) tp 8 (v + o m2) ∧
         (¬ WordAt ((r.s m1).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 →
           ¬ WordAt ((r.s m2).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0) ∧
-        ∀ j, m1 ≤ j → j < m2 → StandsAt r i Inv j := by
+        (∀ j, m1 ≤ j → j < m2 → StandsAt r i Inv j) ∧ DKept r i m1 m2 := by
   rcases spos_keep hsys hsp r i n hy.trans hG (F₂ := fun q ↦ F q ∨ ¬ InRange b len q)
       (fun _ h ↦ .inl h) hy.keep (fun g hg q hq ↦ hy.not_own hg hq) hrun hp1 hm1M Lift.noReadOn_none with
     hrun | ⟨m2, s2, hm2, hm2M, hQ, hp2, hq2, -, hst2⟩
   · exact .inl hrun
+  have hdF : ∀ q, InRange (addrOf dtorsKeyLabel) 8 q → F q ∨ ¬ InRange b len q := fun q hq ↦
+    .inr fun hf ↦ hap q (off_dtors hq) (hfr q hf)
   have hcd := carry_upto hy hG hcnt hown
-    (fun q hq ↦ .inr fun hf ↦ hap q (off_tp (in_wide hq (by decide))) (hfr q hf))
-    (fun q hq ↦ .inr fun hf ↦ hap q (off_dtors hq) (hfr q hf)) hp1 hm2 hm2M hp2 hq2 hst2 hc1
-  exact .inr ⟨m2, s2, hm2, hm2M, hQ, hp2, hcd.1, hcd.2, hst2⟩
+    (fun q hq ↦ .inr fun hf ↦ hap q (off_tp (in_wide hq (by decide))) (hfr q hf)) hdF hp1 hm2 hm2M hp2 hq2 hst2 hc1
+  exact .inr ⟨m2, s2, hm2, hm2M, hQ, hp2, hcd.1, hcd.2, hst2, dkept_of hy hG hdF hp1.1.1.1 hm2M hq2 hst2⟩
 
 /-- **A run on a frame in the start's stack region, up to `M`** (`frun_upto_st` without the states). -/
 theorem frun_upto (hsys : lib (Kraken.label! "syscall"))
@@ -99,14 +100,14 @@ theorem frun_upto (hsys : lib (Kraken.label! "syscall"))
         (¬ WordAt ((r.s m1).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 →
           ¬ WordAt ((r.s m2).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0) :=
   (frun_upto_st hsys hsp hy hap hfr hG hcnt hown hrun hp1 hm1M hc1).imp_right
-    fun ⟨m2, s2, h1, h2, h3, h4, h5, h6, _⟩ ↦ ⟨m2, s2, h1, h2, h3, h4, h5, h6⟩
+    fun ⟨m2, s2, h1, h2, h3, h4, h5, h6, _, _⟩ ↦ ⟨m2, s2, h1, h2, h3, h4, h5, h6⟩
 
 /-- **A call instruction through the GOT at a frame of the start, up to `M`** (`got_callOk` by `frun_upto`): at
 directive `j` of `code` placed at `k` (each directive not a cut a place of `Ok₀`, one of the start's places and a
 state of the guard there), the call of `l` (one of `threadSyms` or `startRtSyms`), from the state `s1` at a position
 at `m1`, the frame the `nF` bytes at `b` in the start's stack region, RSP `b + oF`: the start runs at `M`, or at `m2`
 it stands at `l`'s label (`CallEnd`), the count its `v` references plus the others', `DTORS` still set if it was;
-thread `i` stood at states of `Inv` from `m1` up to `m2`. -/
+thread `i` stood at states of `Inv` from `m1` up to `m2`, and its steps kept `DTORS`' bytes (`DKept`). -/
 theorem got_upto_st (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     (hlib : TextOk lib)
@@ -140,7 +141,7 @@ theorem got_upto_st (hsys : lib (Kraken.label! "syscall"))
         WordAt ((r.s m2).view (arch lib Call Spawn) i) tp 8 (v + o m2) ∧
         (¬ WordAt ((r.s m1).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 →
           ¬ WordAt ((r.s m2).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0) ∧
-        ∀ j, m1 ≤ j → j < m2 → StandsAt r i Inv j := by
+        (∀ j, m1 ≤ j → j < m2 → StandsAt r i Inv j) ∧ DKept r i m1 m2 := by
   have hoffF : ∀ q, KO L i box tp dp p wp np nl num q → ¬ InRange b nF q := fun q hq hf ↦
     hap q hq.2 (hfr q hf)
   have hgI : ∀ q, InRange (gotAddr l) 8 q → StartImage q := fun q hq ↦
@@ -202,7 +203,7 @@ theorem got_upto (hsys : lib (Kraken.label! "syscall"))
           ¬ WordAt ((r.s m2).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0) :=
   (got_upto_st hsys hsp hlib hy hFW hstk hap hG hcnt hown hpl hok hcode hinv hfr hnwf hw hcl ho8 hon hj hls hpc
     hrsp hmf himg hrt hgnw hp1 hm1M hc1).imp_right
-    fun ⟨m2, s2, h1, h2, h3, h4, h5, h6, _⟩ ↦ ⟨m2, s2, h1, h2, h3, h4, h5, h6⟩
+    fun ⟨m2, s2, h1, h2, h3, h4, h5, h6, _, _⟩ ↦ ⟨m2, s2, h1, h2, h3, h4, h5, h6⟩
 
 /-- **A call instruction through the GOT at `thread_start`'s frame, up to `M`** (`got_upto` at `thread_start`'s
 directives before the box's free): at `j`, the call of `l` (one of `threadSyms` or `startRtSyms`), from the state
@@ -276,7 +277,8 @@ keeping the callee-saved registers, the direction flag clear and the stack mappe
 bytes outside the call's stack and `Wn`, are as at `s1`, the stack, the count and `DTORS` mapped, the count as at `m2`
 and `DTORS` still set if it was set at `m2`. The call's contract may ask `Lw` of the library's state where it starts
 (`call_upto_w`: a live key, `hw` while the thread waits at the call); the thread stood at the call, a state of `Inv`,
-from `m2` to `m3`, not stepping before its step at `m3`, and a guarantee `Q` of the call's contract holds of the run's
+from `m2` to `m3`, its step kept `DTORS`' bytes (`DKept`), not stepping before its step at `m3`, and a guarantee `Q` of
+the call's contract holds of the run's
 library states around it and of the thread's state after it, which is `s3` on the view. A call whose contract may
 also end the process gives its step the ends `LibBack ∨ Fat` (`lcall_upto_k` is the case `Fat := False`): at an end
 of `Fat` the thread stands at `m3 + 1` on its view at `s3`, the view's stack bytes `s3`'s. -/
@@ -331,7 +333,8 @@ theorem lcall_upto_kf (hsys : lib (Kraken.label! "syscall"))
         (¬ WordAt ((r.s m2).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 →
           ¬ WordAt ((r.s (m3 + 1)).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0) ∧
         Mapped ((r.s (m3 + 1)).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 ∧
-        (∀ j', m2 ≤ j' → j' ≤ m3 → StandsAt r i Inv j') ∧ (∀ j', m2 ≤ j' → j' < m3 → ¬ Lift.IS r i j') ∧
+        (∀ j', m2 ≤ j' → j' ≤ m3 → StandsAt r i Inv j') ∧ DKept r i m2 (m3 + 1) ∧
+        (∀ j', m2 ≤ j' → j' < m3 → ¬ Lift.IS r i j') ∧
         Lift.IS r i m3 ∧ ∀ Q : G → G → MachineState → Prop,
           (∀ g d, (Lg g ∧ Kx g) → Lw g → R s2.data.dmem d → Call.call (L.tb i) g (view s2 d) (Q g)) →
           ∃ l, Q (r.s m3).lib (r.s (m3 + 1)).lib l ∧
@@ -393,13 +396,12 @@ theorem lcall_upto_kf (hsys : lib (Kraken.label! "syscall"))
       (by omega)
     rw [show m2 + (m3 + 1 - m2) = m3 + 1 by omega] at h
     exact h hq3n hq3
+  have hdF : ∀ q, InRange (addrOf dtorsKeyLabel) 8 q → callF F L i rt s1.data Wn q := fun q hq ↦
+    .inr ⟨fun hc ↦ hap _ (off_dtors hq) (hcs q hc), (dtors_apart hwa).2.1 _ hq,
+      fun hw ↦ (hWn q hw).elim (hap _ (off_dtors hq)) ((dtors_apart hwa).2.1 _ hq)⟩
   have hd3 : ¬ WordAt ((r.s m2).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 →
       ¬ WordAt ((r.s (m3 + 1)).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 := fun hd2 ↦ by
-    have h := dtors_keep r i n hy hG (F₂ := callF F L i rt s1.data Wn)
-      (fun q hq ↦ .inr ⟨fun hc ↦ hap _ (off_dtors hq) (hcs q hc),
-        (dtors_apart hwa).2.1 _ hq,
-        fun hw ↦ (hWn q hw).elim (hap _ (off_dtors hq)) ((dtors_apart hwa).2.1 _ hq)⟩) hnm2 hd2 (m3 + 1 - m2)
-      (by omega)
+    have h := dtors_keep r i n hy hG (F₂ := callF F L i rt s1.data Wn) hdF hnm2 hd2 (m3 + 1 - m2) (by omega)
     rw [show m2 + (m3 + 1 - m2) = m3 + 1 by omega] at h
     exact h hq3n hq3 fun j h1 h2 ↦ hst3 j h1 (by omega)
   have hD3 : Mapped ((r.s (m3 + 1)).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 := fun j hj ↦ by
@@ -412,8 +414,8 @@ theorem lcall_upto_kf (hsys : lib (Kraken.label! "syscall"))
     refine hy.mapped _ _ hR2 _ (.inl hq) ?_
     rw [hce.2.2.2.2.2.1 _ fun hf ↦ hap _ (off_dtors hq) (hfr _ hf)]
     exact hD1 j hj
-  exact .inr (.inr ⟨m3, s3, by omega, hm3M, hback, hp3v, hoff3, hstk3, hmap3, hc3, hd3, hD3, hst3, hno3, hIS3,
-    hlp3 hl2⟩)
+  exact .inr (.inr ⟨m3, s3, by omega, hm3M, hback, hp3v, hoff3, hstk3, hmap3, hc3, hd3, hD3, hst3,
+    dkept_of hy hG hdF hnm2 (by omega) hq3 (fun j h1 h2 ↦ hst3 j h1 (by omega)), hno3, hIS3, hlp3 hl2⟩)
 
 /-- **A library call at a frame of the start that returns** (`lcall_upto_kf` with no end but `LibBack`). -/
 theorem lcall_upto_k (hsys : lib (Kraken.label! "syscall"))
@@ -463,7 +465,8 @@ theorem lcall_upto_k (hsys : lib (Kraken.label! "syscall"))
         (¬ WordAt ((r.s m2).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 →
           ¬ WordAt ((r.s (m3 + 1)).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0) ∧
         Mapped ((r.s (m3 + 1)).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 ∧
-        (∀ j', m2 ≤ j' → j' ≤ m3 → StandsAt r i Inv j') ∧ (∀ j', m2 ≤ j' → j' < m3 → ¬ Lift.IS r i j') ∧
+        (∀ j', m2 ≤ j' → j' ≤ m3 → StandsAt r i Inv j') ∧ DKept r i m2 (m3 + 1) ∧
+        (∀ j', m2 ≤ j' → j' < m3 → ¬ Lift.IS r i j') ∧
         Lift.IS r i m3 ∧ ∀ Q : G → G → MachineState → Prop,
           (∀ g d, (Lg g ∧ Kx g) → Lw g → R s2.data.dmem d → Call.call (L.tb i) g (view s2 d) (Q g)) →
           ∃ l, Q (r.s m3).lib (r.s (m3 + 1)).lib l ∧
@@ -525,7 +528,8 @@ theorem lcall_upto_w (hsys : lib (Kraken.label! "syscall"))
         (¬ WordAt ((r.s m2).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 →
           ¬ WordAt ((r.s (m3 + 1)).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0) ∧
         Mapped ((r.s (m3 + 1)).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 ∧
-        (∀ j', m2 ≤ j' → j' ≤ m3 → StandsAt r i Inv j') ∧ (∀ j', m2 ≤ j' → j' < m3 → ¬ Lift.IS r i j') ∧
+        (∀ j', m2 ≤ j' → j' ≤ m3 → StandsAt r i Inv j') ∧ DKept r i m2 (m3 + 1) ∧
+        (∀ j', m2 ≤ j' → j' < m3 → ¬ Lift.IS r i j') ∧
         Lift.IS r i m3 ∧ ∀ Q : G → G → MachineState → Prop,
           (∀ g d, (Lg g ∧ Kx g) → Lw g → R s2.data.dmem d → Call.call (L.tb i) g (view s2 d) (Q g)) →
           ∃ l, Q (r.s m3).lib (r.s (m3 + 1)).lib l ∧

@@ -261,7 +261,7 @@ theorem lz_walk {b : BitVec 64} {len : Nat} (hfr : ∀ q, InRange b len q → St
         ∀ v, KeysKept r i K m m' v := by
   rcases fr_upto_st hsys hsp hlib hy hG.prog hcnt hown hFW hstk hap hfr (Ok₀ := LzPc) (fun _ h ↦ h.code)
       (fun s h ↦ ⟨hI.lazy s h, not_lib_lz hlib h⟩) (eventually_keepOk h) hp hmM hc with
-    hrun | ⟨m', u', hm, hm', ⟨hQ, hso⟩, hp', hc', hd', hst⟩
+    hrun | ⟨m', u', hm, hm', ⟨hQ, hso⟩, hp', hc', hd', hst, -⟩
   · exact .inl hrun
   exact .inr ⟨m', u', hm, hm', hQ, hso, hp', hc', hd', fun _ ↦
     KeysKept.of_lib (nolib_keep hsys hsp r i (fun _ h ↦ h.2) hst)⟩
@@ -291,7 +291,7 @@ theorem lz_fn (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0) {kl j : Nat}
       (fun q hq ↦ (ko_img (L := L) (i := i) (box := box) (tp := tp) (dp := dp) (p := p) (wp := wp) (np := np)
         (nl := nl) (num := num) (.inr (.inr (.inr (.inr (.inr hq)))))).1) (Ok₀ := LzPc) (fun _ h ↦ h.code)
       (fun s h ↦ ⟨hI.lazy s h, not_lib_lz hlib h⟩) (LazyInit.fn_run hpl hj hpc hmf hnw) hp hmM hc with
-    hrun | ⟨m', u', hm, hm', ⟨hpc', -, hrg, hdf, hmem⟩, hp', hc', hd', hst⟩
+    hrun | ⟨m', u', hm, hm', ⟨hpc', -, hrg, hdf, hmem⟩, hp', hc', hd', hst, -⟩
   · exact .inl hrun
   exact .inr ⟨m', u', hm, hm', hpc', hrg, hdf, hmem, hp', hc', hd', fun _ ↦
     KeysKept.of_lib (nolib_keep hsys hsp r i (fun _ h ↦ h.2) hst)⟩
@@ -351,7 +351,7 @@ theorem lz_call {kl j : Nat} (hpl : Placed ProverX64V3Clmul.Runtime.LazyKeyLazyI
   rcases got_upto_st hsys hsp hlib hy hFW hstk hap hG.prog hcnt hown hpl (LazyInit.lzOk hpl) (fun _ h ↦ h.code)
       (fun s h ↦ ⟨hI.lazy s h, not_lib_lz hlib h⟩) hfb.1 hfb.2.2 hw hcl (Nat.le_refl _) (by decide)
       hj hls hu.pc hrsp hfb.2.1 hf.common.image hf.common.rtGot hf.common.gotNoWrap hp1 hm1M hc1 with
-    hrun | ⟨m2, s2, hm2, hm2M, hce, hp2, hc2, hd2, hst2⟩
+    hrun | ⟨m2, s2, hm2, hm2M, hce, hp2, hc2, hd2, hst2, -⟩
   · exact .inl hrun
   have hKK2 : ∀ v, KeysKept r i K m1 m2 v := fun _ ↦
     KeysKept.of_lib (nolib_keep hsys hsp r i (fun _ h ↦ h.2) hst2)
@@ -363,7 +363,7 @@ theorem lz_call {kl j : Nat} (hpl : Placed ProverX64V3Clmul.Runtime.LazyKeyLazyI
       hf.common.stack hf.df hf.common.dtors hce hp2 hm2M hc2 (fun _ _ _ ↦ trivial)
       (fun q h ↦ .inl (hlz.1 q (in_sub (o := 12) (hWn q h) (by decide) (by decide)))) hQp (hstep s2 hce)
       (hlw m2 hm2 hKK2) with
-    hrun | ⟨m3, s3, hm3, hm3M, hback, hp3, hoff3, hstk3, hmap3, hc3, hd3, hD3, -, hno3, hIS3, hlp3⟩
+    hrun | ⟨m3, s3, hm3, hm3M, hback, hp3, hoff3, hstk3, hmap3, hc3, hd3, hD3, -, -, hno3, hIS3, hlp3⟩
   · exact .inl hrun
   have hsv : ∀ g, calleeSaved g = true → reg s3.data g = reg s1.data g := (hQp _ hback.post).1
   have hlz3 := stkFrame (d := (r.s (m3 + 1)).view (arch lib Call Spawn) i)

@@ -52,6 +52,12 @@ def SPos (r : Run (arch lib Call Spawn)) (i n : Nat) (tb : BitVec 64) (F Rd : Bi
     (R : DataMem → DataMem → Prop) (s : MachineState) (m : Nat) : Prop :=
   DrainWalk.PosA r i n tb F R s m ∧ Lift.ReadOn r i Rd n m
 
+/-- **Thread `i`'s steps from `a` up to `b` keep `DTORS`' 8 bytes on its view** (the library's `DtorsKey` needs them,
+`OwnStep`). -/
+def DKept (r : Run (arch lib Call Spawn)) (i a b : Nat) : Prop :=
+  ∀ k, a ≤ k → k < b → Lift.IS r i k → ∀ q, InRange (addrOf dtorsKeyLabel) 8 q →
+    ((r.s (k + 1)).view (arch lib Call Spawn) i).get? q = ((r.s k).view (arch lib Call Spawn) i).get? q
+
 /-- **Thread `i` stands at a state of `Inv` at `k`.** -/
 def StandsAt (r : Run (arch lib Call Spawn)) (i : Nat) (Inv : MachineState → Prop) (k : Nat) : Prop :=
   ∃ t, (r.s k).thr i = some t ∧ Inv t.st
@@ -626,7 +632,8 @@ at some `m' < M`. Then it stands at the step's end (`mid`) at `m' + 1`; the memo
 the store buffer being empty) held `x + o m'` in the word, the word on its view after is `v`'s value on `d`, the
 others' references did not change at the step, the flags are the step's on `d`, no other byte changed, the thread
 stood at the step, a state of `Inv`, from `m` to `m'`, and std's `DTORS` key, set on its view at `m`, is still set at
-`m' + 1` (the others keep a set key, `StartHyp.dtors`, and the step writes only the word, apart from it). -/
+`m' + 1` (the others keep a set key, `StartHyp.dtors`, and the step writes only the word, apart from it), its bytes
+kept by the step (`DKept`). -/
 theorem rmw_upto (hlib : TextOk lib) {tp : BitVec 64} {K W' : BitVec 64 → Prop}
     (hy : StartHyp Call Lg R tp K W') {M : Nat} {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M)
     {code : List Directive}
@@ -647,7 +654,8 @@ theorem rmw_upto (hlib : TextOk lib) {tp : BitVec 64} {K W' : BitVec 64 → Prop
       SameOutside d ((r.s (m' + 1)).view (arch lib Call Spawn) i) (InRange a 8) ∧
       (∀ j, m ≤ j → j ≤ m' → StandsAt r i Inv j) ∧
       (¬ WordAt ((r.s m).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 →
-        ¬ WordAt ((r.s (m' + 1)).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0) := by
+        ¬ WordAt ((r.s (m' + 1)).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0) ∧
+      DKept r i m (m' + 1) := by
   have htr := hy.trans
   obtain ⟨⟨⟨hn, hq, t, ht, htb, hr, hat⟩, hfr, ha⟩, hrd⟩ := hps
   have hG' : Guard r i F R Lg Inv n m (m + (M - m)) := by
@@ -697,7 +705,14 @@ theorem rmw_upto (hlib : TextOk lib) {tp : BitVec 64} {K W' : BitVec 64 → Prop
   refine .inr ⟨m', ⟨m₁, l.pc⟩, hm', by omega, hm₁,
     ⟨⟨⟨by omega, hq1, _, hl, htb, hr, Lift.at_end hag₁ heq₁⟩, Lift.Fresh.step (by omega) hIS, ha.trans ha1⟩,
       hrd.trans hr1⟩, ((hcnt m' (by omega) (by omega) (hq1.mono (by omega))).2.1 hIS), (r.s m').mem,
-    by rw [← hv0]; exact hxm, by rw [hv1]; exact hw, ?_, by rw [hv1]; exact hso, hstw, hdk⟩
+    by rw [← hv0]; exact hxm, by rw [hv1]; exact hw, ?_, by rw [hv1]; exact hso, hstw, hdk, fun k h1 h2 hISk q hq ↦ ?_⟩
+  swap
+  · obtain rfl : k = m' := by
+      rcases Nat.lt_or_ge k m' with hk | hk
+      · exact absurd hISk (hno' k h1 hk)
+      · omega
+    rw [hv1, hv0]
+    exact hso q fun h ↦ hDa q h hq
   have hst := congrArg MachineData.status heq₁
   simp only at hst
   show Sym.FlagsOk _ _ m₁.status
@@ -824,6 +839,126 @@ theorem cas_upto (hlib : TextOk lib) {tp : BitVec 64} {K W' : BitVec 64 → Prop
       fun g ↦ (hreg₁ g).trans ((h3 g).trans (hregs g)), by rw [hv1, ← hregs .rdi]; exact h4⟩
   · exact .inr ⟨by rw [hv0, ← hregs .rax]; exact h1, hzf₁.trans h2, by rw [hv0, hv1]; exact h3,
       (hreg₁ .rax).trans (by rw [hv0]; exact h4), fun g hg ↦ (hreg₁ g).trans ((h5 g hg).trans (hregs g))⟩
+
+end
+
+/-! ## What the start's own steps keep of the library's state
+
+`DtorsOthers` and `BoxOthers` speak of the others' moves only. Thread `i`'s own steps keep `DtorsKey` and the box's
+block by the start's code and its calls' contracts (`OwnOn`): a step off the library's places leaves the library's
+state as it is (`nolib_keep`), and each call of the library keeps the live blocks and keys by its contract (`LiveKept`;
+`lazy_init`'s `pthread_key_delete` a key it made and holds, `MadeHeld`). `dtorsKey_span` and `box_span` carry the two
+across a piece of the start. -/
+
+section
+variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+  {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
+  {r : Run (arch lib Call Spawn)} {i : Nat} {K : G → Nat → Prop} {B : G → BitVec 64 → Nat → Prop}
+  {box : BitVec 64} {n : Nat}
+
+variable (r i K B box n) in
+/-- **Thread `i`'s step at `k` keeps what the start needs of the library's state**: `DTORS`' 8 bytes on its view,
+every key live at `k` but one it made live and has held since (`MadeHeld`: `lazy_init` deletes only those), and the
+box's block (`B`). -/
+def OwnStep (k : Nat) : Prop :=
+  DKept r i k (k + 1) ∧ (∀ v, K (r.s k).lib v → ¬ MadeHeld r i K n k v → K (r.s (k + 1)).lib v) ∧
+    (B (r.s k).lib box 24 → B (r.s (k + 1)).lib box 24)
+
+variable (r i K B box n) in
+/-- **Thread `i`'s steps from `a` up to `b` keep it** (`OwnStep`). -/
+def OwnOn (a b : Nat) : Prop := ∀ k, a ≤ k → k < b → Lift.IS r i k → OwnStep r i K B box n k
+
+theorem DKept.trans {a b c : Nat} (h₁ : DKept r i a b) (h₂ : DKept r i b c) : DKept r i a c := fun k h1 h2 hIS ↦
+  (Nat.lt_or_ge k b).elim (fun h ↦ h₁ k h1 h hIS) fun h ↦ h₂ k h h2 hIS
+
+theorem OwnOn.trans {a b c : Nat} (h₁ : OwnOn r i K B box n a b) (h₂ : OwnOn r i K B box n b c) :
+    OwnOn r i K B box n a c := fun k h1 h2 hIS ↦
+  (Nat.lt_or_ge k b).elim (fun h ↦ h₁ k h1 h hIS) fun h ↦ h₂ k h h2 hIS
+
+/-- Fewer steps. -/
+theorem OwnOn.le {a b b' : Nat} (h : OwnOn r i K B box n a b) (hb : b' ≤ b) : OwnOn r i K B box n a b' :=
+  fun k h1 h2 ↦ h k h1 (by omega)
+
+/-- No step of thread `i`, nothing to keep. -/
+theorem OwnOn.of_wait {a b : Nat} (h : ∀ k, a ≤ k → k < b → ¬ Lift.IS r i k) : OwnOn r i K B box n a b :=
+  fun k h1 h2 hIS ↦ absurd hIS (h k h1 h2)
+
+/-- One more step, which keeps it. -/
+theorem OwnOn.snoc {a b : Nat} (h : OwnOn r i K B box n a b) (hb : Lift.IS r i b → OwnStep r i K B box n b) :
+    OwnOn r i K B box n a (b + 1) := fun k h1 h2 hIS ↦
+  (Nat.lt_or_ge k b).elim (fun h' ↦ h k h1 h' hIS) fun h' ↦ by
+    obtain rfl : k = b := by omega
+    exact hb hIS
+
+/-- **Steps that keep the library's state and `DTORS`' bytes keep it.** -/
+theorem OwnOn.of_pure {a b : Nat} (hl : ∀ k, a ≤ k → k < b → Lift.IS r i k → (r.s (k + 1)).lib = (r.s k).lib)
+    (hd : DKept r i a b) : OwnOn r i K B box n a b := fun k h1 h2 hIS ↦
+  ⟨fun k' h1' h2' hIS' ↦ hd k' (by omega) (by omega) hIS', fun v hv _ ↦ by rw [hl k h1 h2 hIS]; exact hv,
+    fun hb ↦ by rw [hl k h1 h2 hIS]; exact hb⟩
+
+/-- **A step of the library that keeps the live blocks and keys but those it made and holds** (`LiveKept` but
+`MadeHeld`), and `DTORS`' bytes, keeps it. -/
+theorem ownStep_of_kept {k : Nat} {D : Nat → Prop} (hd : DKept r i k (k + 1))
+    (hkept : LiveKept B K D (r.s k).lib (r.s (k + 1)).lib) (hD : ∀ v, D v → K (r.s k).lib v → MadeHeld r i K n k v) :
+    OwnStep r i K B box n k :=
+  ⟨hd, fun v hv hnm ↦ hkept.2 v hv fun hdv ↦ hnm (hD v hdv hv), hkept.1 box 24⟩
+
+/-- **Steps that keep `F₂`, `DTORS`' bytes among them, keep `DTORS`' bytes** (`Quiet`), where thread `i` stood at
+states of the guard's `Inv` (so the library's states after them are of `Lg`, none owning them:
+`StartHyp.not_own_mapped`). -/
+theorem dkept_of {R : DataMem → DataMem → Prop} {Lg : G → Prop} {F F₂ : BitVec 64 → Prop} {tp : BitVec 64}
+    {Kp W : BitVec 64 → Prop} (hy : StartHyp Call Lg R tp Kp W) {Inv : MachineState → Prop} {n₀ a' b' : Nat}
+    (hG : Guard r i F R Lg Inv n₀ a' b') (hF₂ : ∀ q, InRange (addrOf dtorsKeyLabel) 8 q → F₂ q) {a b : Nat}
+    (ha : a' ≤ a) (hb : b ≤ b') (hq : Lift.Quiet r i F₂ a b) (hst : ∀ j, a ≤ j → j < b → StandsAt r i Inv j) :
+    DKept r i a b := fun k h1 h2 hIS q hd ↦
+  (hq k h1 h2 hIS).1 q
+    ⟨hF₂ q hd, hy.not_own_mapped (hG.next k (by omega) (by omega) (hst k h1 h2)) (.inl hd)⟩
+
+/-- **Thread `i`'s step keeps `DtorsKey`** (`OwnStep`): `DTORS` holds the word it held, and its key stays live, not
+being one the thread made and holds. -/
+theorem DtorsKey.own {k : Nat} (hIS : Lift.IS r i k) (hs : OwnStep r i K B box n k) (h : DtorsKey r i K n k) :
+    DtorsKey r i K n (k + 1) := fun v hv hw ↦ by
+  have hw' : WordAt ((r.s k).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 v :=
+    DrainWalk.wordAt_tr hw fun x hx ↦
+      (hs.1 k (Nat.le_refl _) (Nat.lt_succ_self k) hIS _ (LibcWitness.inRange_ofNat hx (by decide))).symm
+  obtain ⟨hK, hnm⟩ := h v hv hw'
+  refine ⟨hs.2.1 _ hK hnm, fun ⟨j, hj1, hj2, hISj, hnot, hheld⟩ ↦ ?_⟩
+  rcases Nat.lt_or_ge j k with hjk | hjk
+  · exact hnm ⟨j, hj1, hjk, hISj, hnot, fun j' h1 h2 ↦ hheld j' h1 (by omega)⟩
+  · obtain rfl : j = k := by omega
+    exact hnot hK
+
+/-- **`DTORS`' key along the start** (`DtorsKey`, thread `i`'s view): from `a` up to `b` (at most `M`), the others keep
+it and a nonzero `DTORS` word (`DtorsOthers`), and thread `i`'s steps keep it and `DTORS`' bytes (`OwnOn`). -/
+theorem dtorsKey_span {F : BitVec 64 → Prop} {M : Nat} (hdo : DtorsOthers r i F K n M) {a b : Nat} (hna : n ≤ a)
+    (hbM : b ≤ M) (hq : Lift.Quiet r i F n b) (hown : OwnOn r i K B box n a b) (h : DtorsKey r i K n a) :
+    ∀ e, a + e ≤ b → DtorsKey r i K n (a + e) ∧
+      ∀ v, v ≠ 0 → WordAt ((r.s a).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 v →
+        WordAt ((r.s (a + e)).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 v
+  | 0, _ => ⟨h, fun _ _ hw ↦ hw⟩
+  | e + 1, hb => by
+    obtain ⟨ih, ihw⟩ := dtorsKey_span hdo hna hbM hq hown h e (by omega)
+    rw [show a + (e + 1) = a + e + 1 by omega]
+    by_cases hIS : Lift.IS r i (a + e)
+    · have hs := hown (a + e) (by omega) (by omega) hIS
+      exact ⟨ih.own hIS hs, fun v hv hw ↦ DrainWalk.wordAt_tr (ihw v hv hw) fun x hx ↦
+        hs.1 _ (Nat.le_refl _) (Nat.lt_succ_self _) hIS _ (LibcWitness.inRange_ofNat hx (by decide))⟩
+    · obtain ⟨h1, h2⟩ := hdo.2 (a + e) (by omega) (by omega) (hq.mono (by omega)) hIS ih
+      exact ⟨h1, fun v hv hw ↦ h2 v hv (ihw v hv hw)⟩
+
+/-- **The box's block along the start** (`B`): from `a` up to `b` (at most `M`), thread `i` standing where its box is
+live, the others keep it (`BoxOthers`), and thread `i`'s steps keep it (`OwnOn`). -/
+theorem box_span {F : BitVec 64 → Prop} {sp : BitVec 64} {M : Nat} (hbo : BoxOthers r i F sp box B n M) {a b : Nat}
+    (hna : n ≤ a) (hbM : b ≤ M) (hq : Lift.Quiet r i F n b) (hown : OwnOn r i K B box n a b)
+    (hst : ∀ j, a ≤ j → j < b → StandsAt r i (BoxLive sp) j) (h : B (r.s a).lib box 24) :
+    ∀ e, a + e ≤ b → B (r.s (a + e)).lib box 24
+  | 0, _ => h
+  | e + 1, hb => by
+    have ih := box_span hbo hna hbM hq hown hst h e (by omega)
+    rw [show a + (e + 1) = a + e + 1 by omega]
+    by_cases hIS : Lift.IS r i (a + e)
+    · exact (hown (a + e) (by omega) (by omega) hIS).2.2 ih
+    · exact hbo.2 (a + e) (by omega) (by omega) (hq.mono (by omega)) hIS (hst (a + e) (by omega) (by omega)) ih
 
 end
 

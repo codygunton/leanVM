@@ -52,6 +52,26 @@ def Advance (r : Run (arch lib Call Spawn)) (i n : Nat) (tb : BitVec 64) (F Rd :
     ∃ j' s' m', j < j' ∧ m ≤ m' ∧ m' ≤ M ∧ SPos r i n tb F Rd (Rs j') s' m' ∧
       StartAt rt sp tb box tp dp p wp np num nl (o m') j' s' ((r.s m').view (arch lib Call Spawn) i)
 
+/-- **What the stages carry of the library's state** (stage `j`, at `m`, the start entered at `n`): up to
+`lazy_init`'s install (stage `7`), `DTORS` holds no key but a live one that thread `i` does not hold as its own
+(`DtorsKey`); up to the box's `free` (stage `15`), the box's 24 bytes are a block of `B`. -/
+def StageLib (r : Run (arch lib Call Spawn)) (i n : Nat) (K : G → Nat → Prop)
+    (B : G → BitVec 64 → Nat → Prop) (box : BitVec 64) (j m : Nat) : Prop :=
+  (j ≤ 7 → DtorsKey r i K n m) ∧ (j ≤ 15 → B (r.s m).lib box 24)
+
+/-- **Stage `j` advances, carrying the library's state** (`Advance` with `StageLib` where it starts and where it
+ends): the stages up to the box's `free`, whose calls' contracts ask of the library's state what `StageLib` says. -/
+def AdvanceL (r : Run (arch lib Call Spawn)) (i n : Nat) (tb : BitVec 64) (F Rd : BitVec 64 → Prop)
+    (Rs : Nat → DataMem → DataMem → Prop) (rt : Runtime) (sp box tp dp p wp np : BitVec 64) (x0 num nl : Nat)
+    (o : Nat → Nat) (K : G → Nat → Prop) (B : G → BitVec 64 → Nat → Prop) (M j : Nat) : Prop :=
+  ∀ s m, m ≤ M → SPos r i n tb F Rd (Rs j) s m →
+    StartAt rt sp tb box tp dp p wp np num nl (o m) j s ((r.s m).view (arch lib Call Spawn) i) →
+    StageLib r i n K B box j m →
+    RunsOk r i n F Rd (StartPlace lib) M ∨ EndBy r i n F sp tb p wp tp x0 num m M ∨
+    ∃ j' s' m', j < j' ∧ m ≤ m' ∧ m' ≤ M ∧ SPos r i n tb F Rd (Rs j') s' m' ∧
+      StartAt rt sp tb box tp dp p wp np num nl (o m') j' s' ((r.s m').view (arch lib Call Spawn) i) ∧
+      StageLib r i n K B box j' m'
+
 variable {r : Run (arch lib Call Spawn)} {i n : Nat} {tb : BitVec 64} {rt : Runtime}
   {sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
   {Rs : Nat → DataMem → DataMem → Prop}
@@ -96,6 +116,95 @@ theorem stages_safe (hadv : ∀ j, Advance r i n tb F Rd Rs rt sp box tp dp p wp
     · rcases ih j' s' m' (by have := hs'.lt; omega) hm' hp' hs' with h | ⟨n', h1, rest⟩
       · exact .inl h
       · exact .inr ⟨n', by omega, rest⟩
+
+/-- **`StageLib` across a piece of a stage** (up to `M`): from `m` to `m'`, thread `i` standing at states of `Inv`,
+where its box is live (`hIB`), the others keep `DtorsKey` and the box's block (`DtorsOthers`, `BoxOthers`), and its own
+steps keep them (`OwnOn`). A later stage asks no more of it. -/
+theorem StageLib.span {K : G → Nat → Prop} {B : G → BitVec 64 → Nat → Prop} {Inv : MachineState → Prop}
+    (hIB : ∀ s, Inv s → BoxLive sp s) (hdo : DtorsOthers r i F K n M) (hbo : BoxOthers r i F sp box B n M)
+    {j j' m m' : Nat} (hj : j ≤ j') (hnm : n ≤ m) (hm : m ≤ m') (hm' : m' ≤ M) (hq : Lift.Quiet r i F n m')
+    (hown : OwnOn r i K B box n m m') (hst : ∀ k, m ≤ k → k < m' → StandsAt r i Inv k)
+    (h : StageLib r i n K B box j m) : StageLib r i n K B box j' m' := by
+  obtain ⟨e, rfl⟩ := Nat.exists_eq_add_of_le hm
+  exact ⟨fun h7 ↦ (dtorsKey_span hdo hnm hm' hq hown (h.1 (by omega)) e (Nat.le_refl _)).1,
+    fun h15 ↦ box_span hbo hnm hm' hq hown (fun k h1 h2 ↦ let ⟨t, ht, hi⟩ := hst k h1 h2; ⟨t, ht, hIB _ hi⟩)
+      (h.2 (by omega)) e (Nat.le_refl _)⟩
+
+/-- **Steps off the library's places that keep `DTORS`' bytes keep what the start needs** (`OwnOn.of_pure`, the
+library's state kept by `nolib_keep`). -/
+theorem ownOn_pure (hsys : lib (Kraken.label! "syscall"))
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) {K : G → Nat → Prop}
+    {B : G → BitVec 64 → Nat → Prop} {Inv : MachineState → Prop} {a b : Nat}
+    (hst : ∀ k, a ≤ k → k < b → StandsAt r i (fun s ↦ Inv s ∧ ¬ lib s.pc) k) (hd : DKept r i a b) :
+    OwnOn r i K B box n a b :=
+  OwnOn.of_pure (nolib_keep hsys hsp r i (fun _ h ↦ h.2) hst) hd
+
+/-- **A call of the library, taken alone, keeps what the start needs**: the thread waits from `a` and steps at `b`,
+the call keeping `DTORS`' bytes and, by its contract, the live blocks and keys (`LiveKept`) but keys the thread made
+and holds (`MadeHeld`). -/
+theorem ownOn_call {K : G → Nat → Prop} {B : G → BitVec 64 → Nat → Prop} {D : Nat → Prop} {a b : Nat} (hab : a ≤ b)
+    (hno : ∀ k, a ≤ k → k < b → ¬ Lift.IS r i k) (hd : DKept r i a (b + 1))
+    (hkept : LiveKept B K D (r.s b).lib (r.s (b + 1)).lib)
+    (hD : ∀ v, D v → K (r.s b).lib v → MadeHeld r i K n b v) : OwnOn r i K B box n a (b + 1) :=
+  (OwnOn.of_wait hno).snoc fun _ ↦
+    ownStep_of_kept (fun k h1 h2 hIS ↦ hd k (by omega) (by omega) hIS) hkept hD
+
+/-- **A stage from the box's `free` on advances carrying the library's state**: `StageLib` asks nothing of the later
+stages. -/
+theorem Advance.toL {K : G → Nat → Prop} {B : G → BitVec 64 → Nat → Prop} {j : Nat} (hj : 15 ≤ j)
+    (h : Advance r i n tb F Rd Rs rt sp box tp dp p wp np x0 num nl o M j) :
+    AdvanceL r i n tb F Rd Rs rt sp box tp dp p wp np x0 num nl o K B M j := fun s m hmM hp hs _ ↦
+  (h s m hmM hp hs).imp_right (Or.imp_right fun ⟨j', s', m', hj', hm, hm', hp', hs'⟩ ↦
+    ⟨j', s', m', hj', hm, hm', hp', hs', fun h7 ↦ absurd h7 (by omega), fun h15 ↦ absurd h15 (by omega)⟩)
+
+/-- **A stage's advance within one rely, among the stages' relies** (`Advance.rel` carrying the library's state). -/
+theorem AdvanceL.rel {K : G → Nat → Prop} {B : G → BitVec 64 → Nat → Prop} {j : Nat}
+    (h : AdvanceL r i n tb F Rd (fun _ ↦ R) rt sp box tp dp p wp np x0 num nl o K B M j) (hj : Rs j = R)
+    (hup : ∀ j', j < j' → ∀ d d', R d d' → Rs j' d d') :
+    AdvanceL r i n tb F Rd Rs rt sp box tp dp p wp np x0 num nl o K B M j := fun s m hmM hp hs hL ↦ by
+  rw [hj] at hp
+  rcases h s m hmM hp hs hL with h | h | ⟨j', s', m', hj', hm, hm', hp', hs', hL'⟩
+  · exact .inl h
+  · exact .inr (.inl h)
+  · exact .inr (.inr ⟨j', s', m', hj', hm, hm', hp'.mono (hup j' hj'), hs', hL'⟩)
+
+/-- **Every stage advancing with the library's state, the start runs or ends** (`stages_safe`). -/
+theorem stagesL_safe {K : G → Nat → Prop} {B : G → BitVec 64 → Nat → Prop}
+    (hadv : ∀ j, AdvanceL r i n tb F Rd Rs rt sp box tp dp p wp np x0 num nl o K B M j) :
+    ∀ k j s m, startStages - j ≤ k → m ≤ M → SPos r i n tb F Rd (Rs j) s m →
+      StartAt rt sp tb box tp dp p wp np num nl (o m) j s ((r.s m).view (arch lib Call Spawn) i) →
+      StageLib r i n K B box j m →
+      RunsOk r i n F Rd (StartPlace lib) M ∨ EndBy r i n F sp tb p wp tp x0 num m M := by
+  intro k
+  induction k with
+  | zero => intro j s m hk _ _ hs; have := hs.lt; omega
+  | succ k ih =>
+    intro j s m hk hmM hp hs hL
+    rcases hadv j s m hmM hp hs hL with h | h | ⟨j', s', m', hj, hm, hm', hp', hs', hL'⟩
+    · exact .inl h
+    · exact .inr h
+    · rcases ih j' s' m' (by have := hs'.lt; omega) hm' hp' hs' hL' with h | ⟨n', h1, rest⟩
+      · exact .inl h
+      · exact .inr ⟨n', by omega, rest⟩
+
+/-- **`StartSafeAt` from the stages' advance with the library's state** (`startSafeAt_of`): the stage thread `i` stands
+at, at `n`, carries `StageLib` there (`hL`). -/
+theorem startSafeAt_ofL {K : G → Nat → Prop} {B : G → BitVec 64 → Nat → Prop}
+    (hadv : ∀ j, AdvanceL r i n tb F Rd Rs rt sp box tp dp p wp np x0 num nl o K B M j)
+    (hR : ∀ j d, Rs j d d) {t0 : Thr MachineState} (ht : (r.s n).thr i = some t0) (htb : t0.tb = tb)
+    (hr : t0.mode = .run)
+    (hmid : StartMid rt sp tb box tp dp p wp np num nl (o n) (view t0.st ((r.s n).view (arch lib Call Spawn) i))
+      ((r.s n).view (arch lib Call Spawn) i))
+    (hL : ∀ j, StartAt rt sp tb box tp dp p wp np num nl (o n) j (view t0.st ((r.s n).view (arch lib Call Spawn) i))
+      ((r.s n).view (arch lib Call Spawn) i) → StageLib r i n K B box j n) (hnM : n ≤ M) :
+    StartSafeAt r i n F sp tb p wp tp x0 num M := by
+  obtain ⟨j, hj⟩ := hmid
+  have hp : SPos r i n tb F Rd (Rs j) (view t0.st ((r.s n).view (arch lib Call Spawn) i)) n :=
+    ⟨⟨⟨Nat.le_refl _, DrainWalk.quiet_nil, t0, ht, htb, hr, rfl, hR j _⟩, ⟨Nat.le_refl _, .inl rfl⟩,
+      Lift.AtomOn.nil⟩, Lift.ReadOn.nil⟩
+  rcases stagesL_safe hadv _ j _ n (Nat.le_refl _) hnM hp hj (hL j hj) with ⟨hrun, -, t', ht', hok⟩ | h
+  · exact .inl ⟨hrun, t', ht', hok⟩
+  · exact .inr h
 
 /-- **`StartSafeAt` from the stages' advance**: thread `i`, standing at `n` at a place of its start (`StartMid`, on its
 view, the state the view gives it), every stage advancing up to `M`, is at `StartSafeAt` at `M`. -/

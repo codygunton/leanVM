@@ -214,6 +214,11 @@ theorem not_lib_lz (hT : TextOk lib) {pc : Int64} (h : LzPc pc) : ¬ lib pc := b
   obtain ⟨k, j, hp, hj, rfl⟩ := h
   exact not_lib_code hT hp (by decide +kernel) hj
 
+/-- A directive of `thread_start` before the box's `free` is at no place of the library. -/
+theorem TsBox.not_lib (hT : TextOk lib) {pc : Int64} (h : TsBox pc) : ¬ lib pc := by
+  obtain ⟨k, j, hp, hj, -, rfl⟩ := h
+  exact not_lib_code hT hp (by decide +kernel) hj
+
 /-- The stub `__tls_get_addr@PLT` is at no place of the library. -/
 theorem not_lib_stub (hT : TextOk lib) {ks : Nat} (hstub : Placed tlsStubCode ks) :
     ¬ lib (Kraken.label! "__tls_get_addr@PLT") := by

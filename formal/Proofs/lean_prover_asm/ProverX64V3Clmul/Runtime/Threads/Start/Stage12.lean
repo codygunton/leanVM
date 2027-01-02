@@ -93,7 +93,7 @@ theorem adv_at58 (hsys : lib (Kraken.label! "syscall"))
       Lift.noReadOn_none hcnt hown (x := 2) hc2
       (fun q hq hd ↦ (dtors_apart hwa).2.2 _ hd (in_wide hq (by decide))) with
     hrun | ⟨m3', s3, hm3, hm3M, ⟨⟨hpc3, hregs3, hdf3, d3', hR3, hw3', -, hso3⟩, hkept3⟩, hp3, hoeq, d, hxd, hw3, hfl3,
-      -, -, hdk3⟩
+      -, -, hdk3, -⟩
   · exact .inl hrun
   obtain ⟨hv3, hzf3⟩ := cnt_dec hxd (by omega) decStep60.2 hfl3
   have hc3 : WordAt ((r.s (m3' + 1)).view (arch lib Call Spawn) i) tp 8 (1 + o (m3' + 1)) := by
