@@ -319,4 +319,42 @@ theorem rtAt_place {B L M i : Nat} {cur τ : BitVec 64} {gs : Nat → RtState} {
 
 end
 
+/-! ## The real relations between two moments, at the placements -/
+
+section Rel
+variable {X X' F R R' : BitVec 64 → Prop} {d d' f f' : DataMem}
+
+theorem stripOf_X {q : BitVec 64} (hF : ¬ F q) (hx : X q) : (stripOf X F d f).get? q = none :=
+  (stripOf_strip (X := X) (F := F) d f q hF).1 (.inr hx)
+
+theorem stripOf_nX {q : BitVec 64} (hF : ¬ F q) (hx : ¬ X q) : (stripOf X F d f).get? q = d.get? q :=
+  (stripOf_strip (X := X) (F := F) d f q hF).2 fun h' ↦ h'.elim id hx
+
+/-- **A real `SameOutside`, at two placements**: off `R'`, the placements map the same real bytes (`hX`), the real
+bytes that changed and that either maps are in `R'` (`hR`), and the fake ones are kept (`hF`). -/
+theorem sameOutside_strip (h : SameOutside d d' R) (hR : ∀ q, ¬ F q → R q → ¬ X q ∨ ¬ X' q → R' q)
+    (hX : ∀ q, ¬ F q → ¬ R' q → (X q ↔ X' q)) (hF : ∀ q, F q → ¬ R' q → f'.get? q = f.get? q) :
+    SameOutside (stripOf X F d f) (stripOf X' F d' f') R' := fun q hq ↦ by
+  by_cases hFq : F q
+  · rw [stripOf_F hFq, stripOf_F hFq]; exact hF q hFq hq
+  · by_cases hx : X q
+    · rw [stripOf_X hFq hx, stripOf_X hFq ((hX q hFq hq).mp hx)]
+    · rw [stripOf_nX hFq hx, stripOf_nX hFq fun h' ↦ hx ((hX q hFq hq).mpr h')]
+      exact h q fun hr ↦ hq (hR q hFq hr (.inl hx))
+
+/-- **A real `KeptOff`, at two placements**, as `sameOutside_strip`. -/
+theorem keptOff_strip (h : KeptOff R d d') (hR : ∀ q, ¬ F q → R q → ¬ X q → R' q)
+    (hX : ∀ q, ¬ F q → ¬ R' q → ¬ X q → ¬ X' q)
+    (hF : ∀ q, F q → ¬ R' q → (f.get? q).isSome → (f'.get? q).isSome) :
+    KeptOff R' (stripOf X F d f) (stripOf X' F d' f') := fun q hq hm ↦ by
+  by_cases hFq : F q
+  · rw [stripOf_F hFq] at hm ⊢; exact hF q hFq hq hm
+  · by_cases hx : X q
+    · rw [stripOf_X hFq hx] at hm; cases hm
+    · rw [stripOf_nX hFq hx] at hm
+      rw [stripOf_nX hFq (hX q hFq hq hx)]
+      exact h q (fun hr ↦ hq (hR q hFq hr hx)) hm
+
+end Rel
+
 end ProverAsm.Threads.AltLib
