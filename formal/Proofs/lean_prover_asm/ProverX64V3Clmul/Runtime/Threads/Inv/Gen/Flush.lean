@@ -64,7 +64,8 @@ theorem pub_flush (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok :
     (hi : i < P.T) (h : Flush A i S S')
     (hpv : ∀ k < P.T, tbOf S' k = tbOf S k ∧ Agree R (C.pv (tbOf S k)) (S'.view A k) (S.view A k))
     (hvh : ∀ k < P.T, Agree R (Hb k) (S'.view A k) (S.view A k))
-    (hsh : ∀ k < P.T, ShR R P (S.view A k) (S'.view A k)) :
+    (hsh : ∀ k < P.T, ShR R P (S.view A k) (S'.view A k))
+    (hro : ∀ k < P.T, Agree R C.ro (S'.view A k) (S.view A k)) :
     Pub A R C P V Prog Post Hb fl S' ps ls jc := by
   obtain ⟨N, hN, hm, hv, hE, hg, hthr⟩ := flush_data hL h (hP.td i hi)
   -- the landed entry names tracked bytes of claims' outputs only, and of claims whose buffer is `i`'s
@@ -109,6 +110,7 @@ theorem pub_flush (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok :
         exact .inr (.inr (.inl ⟨k, hk, h1, ⟨t, by rw [hthr]; exact ht, by
           rw [(hpv k hk).1]
           exact hC.frame c _ _ _ _ _ _ _ h2 (fun x hx ↦ (ho x hx).symm) (fun x hx ↦ ((hpv k hk).2 x hx).symm)
+            (fun x hx ↦ (hro k hk x hx).symm)
             (fun x hx ↦ (hvh k hk x hx).symm) (hsh k hk)⟩,
           fun j hj hjk ↦ hNoW c j (h3 j hj hjk)⟩))
       · have ho := hown c k hc (Classical.byCases (p := k = i) .inl fun h ↦ .inr (h3 i hi (Ne.symm h)))

@@ -134,13 +134,13 @@ the claimer's private and the held bytes, with the shared words moved within the
 theorem progS_frame {P : Gen.Site} {C : Gen.Cls MachineState}
     (htr : ∀ c tb bs a b d, Rel c tb bs a b → Rel c tb bs b d → Rel c tb bs a d)
     (hrel : ∀ c tb bs m m', Gen.Agree x64Rd (P.Xc c) m m' → Gen.Agree x64Rd (C.pv tb) m m' →
-      Gen.Agree x64Rd (InWords bs) m m' → Gen.ShR x64Rd P m m' → Rel c tb bs m m') {c : Nat} {tb : BitVec 64}
-    {k l : MachineState} {short : Prop} {m m' : DataMem} {H : BitVec 64 → Prop}
+      Gen.Agree x64Rd C.ro m m' → Gen.Agree x64Rd (InWords bs) m m' → Gen.ShR x64Rd P m m' → Rel c tb bs m m')
+    {c : Nat} {tb : BitVec 64} {k l : MachineState} {short : Prop} {m m' : DataMem} {H : BitVec 64 → Prop}
     (h : ProgS lib Call Spawn Lg Rel Fc Wc Rdc Qc Ow P c tb k short l m H) (hx : Gen.Agree x64Rd (P.Xc c) m m')
-    (hp : Gen.Agree x64Rd (C.pv tb) m m') (hH : Gen.Agree x64Rd H m m') (hs : Gen.ShR x64Rd P m m') :
-    ProgS lib Call Spawn Lg Rel Fc Wc Rdc Qc Ow P c tb k short l m' H :=
+    (hp : Gen.Agree x64Rd (C.pv tb) m m') (hr : Gen.Agree x64Rd C.ro m m') (hH : Gen.Agree x64Rd H m m')
+    (hs : Gen.ShR x64Rd P m m') : ProgS lib Call Spawn Lg Rel Fc Wc Rdc Qc Ow P c tb k short l m' H :=
   let ⟨bs, hbH, hg, hprog⟩ := h
-  ⟨bs, hbH, hg, prog_frame (htr c tb bs) hprog (hrel c tb bs _ _ hx hp (fun x hx ↦ hH x (hbH x hx)) hs)⟩
+  ⟨bs, hbH, hg, prog_frame (htr c tb bs) hprog (hrel c tb bs _ _ hx hp hr (fun x hx ↦ hH x (hbH x hx)) hs)⟩
 
 /-- **The claims' sequential facts over `ClaimGo`'s segments, with the flag** (`Gen.Claims`, `Prog := ProgF`): for
 each `short`, the run's data and rely depending on the blocks `bs` the claim holds, a move inside a segment by
@@ -157,7 +157,7 @@ is not back in `drain` (`hOwT`), so `Claims.wait` and `Claims.fin` hold of every
 theorem claimsB_of {C : Gen.Cls MachineState} {P : Gen.Site} {V : DataMem} {Post : Nat → DataMem → Prop}
     (htr : ∀ c tb bs a b d, Rel c tb bs a b → Rel c tb bs b d → Rel c tb bs a d) (hrefl : ∀ c tb bs d, Rel c tb bs d d)
     (hrel : ∀ c tb bs m m', Gen.Agree x64Rd (P.Xc c) m m' → Gen.Agree x64Rd (C.pv tb) m m' →
-      Gen.Agree x64Rd (InWords bs) m m' → Gen.ShR x64Rd P m m' → Rel c tb bs m m')
+      Gen.Agree x64Rd C.ro m m' → Gen.Agree x64Rd (InWords bs) m m' → Gen.ShR x64Rd P m m' → Rel c tb bs m m')
     (hpf : ∀ c m m', Post c m → Gen.Agree x64Rd (P.Xc c) m m' → Post c m')
     (hkeep : ∀ tb g s m g' l es p, C.ph s = some p → Gen.SmAg x64Rd C tb m s → Gen.RoAg x64Rd C (C.roOf p) m →
       Moves A tb g (s, m) g' (l, es) → Lg g → Lg g')
@@ -214,8 +214,8 @@ theorem claimsB_of {C : Gen.Cls MachineState} {P : Gen.Site} {V : DataMem} {Post
     (hthT : ∀ c tb k short bs l s d, C.ph l = some .take → At (Rel c tb bs) ⟨l, tb, .run⟩ d s →
       Qc c tb k short bs s → C.th tb l) (hso : Gen.ShOk x64Rd C P) :
     Gen.Claims A x64Rd C P V (ProgF lib Call Spawn Lg Rel Fc Wc Rdc Qc Ow P) Post Lg Call.own where
-  frame _ _ _ _ _ _ _ _ h hx hp hH hs :=
-    ⟨progS_frame htr hrel h.1 hx hp hH hs, fun hn ↦ progS_frame htr hrel (h.2 hn) hx hp hH hs⟩
+  frame _ _ _ _ _ _ _ _ h hx hp hr hH hs :=
+    ⟨progS_frame htr hrel h.1 hx hp hr hH hs, fun hn ↦ progS_frame htr hrel (h.2 hn) hx hp hr hH hs⟩
   mono _ _ _ _ _ _ _ _ h hfl := ⟨h.1, fun hn ↦ h.2 fun h ↦ hn (hfl h)⟩
   postFrame := hpf
   keep := hkeep

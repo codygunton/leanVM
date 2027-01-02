@@ -470,7 +470,7 @@ theorem inv_sd (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.
     (fun e _ hn x hne ↦ hcls.nowPv (ls i) S'.lib e x _ (hcls.lw _ (hC.keep _ _ _ _ _ _ _ _ hphi hsm (hcls.roAg hro) hmv hlc))
       (by rw [hphi]; simp) hn hne)
     (fun e he x hn j hj _ ↦ hnm e he x hn j hj) hli (htS ▸ hcls.smAgP hphi hsm (hcls.roAg hro) hmv)
-  replace hpv := hpv.withSh fun j hj _ ↦ hh.shr_view hL hC.sh hh' hshm hj
+  replace hpv := hpv.withSh (fun j hj _ ↦ hh.shr_view hL hC.sh hh' hshm hj) fun j hj _ ↦ hh.ro_agree hL hh' hj
   have hownH : Agree R (Hb i) (S'.view A i) (A.view (S.view A i) es) := fun x hx ↦ by
     rw [sd_viewX hL (fun e he _ hne ↦ hnm e he x hne i hi hx) hsd, byte_view hL]
   have hthr' : ∀ j, (S'.thr j).map Thr.st = if j < P.T then some (upd ms i l j) else none := fun j ↦ by
@@ -521,7 +521,8 @@ theorem inv_sd (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.
     · exact hfin p' jc hl (.inl ⟨h, hz⟩)
     · exact hfin p' _ hl (.inr h)
   · rcases pub_move hL hC hok hcls hP hi hphi (hph i hi hns).2 hsd hmv hsm hro hlc hno hli hpv
-      ⟨htS, hti.trans htS, by rw [← htS]; exact hag⟩ hownH hshi hng with ⟨p', jc', hl, h⟩ | ⟨c, hpc, -, h⟩
+      ⟨htS, hti.trans htS, by rw [← htS]; exact hag⟩ hownH (hh.ro_mover hL hh' hi hsd) hshi hng with
+      ⟨p', jc', hl, h⟩ | ⟨c, hpc, -, h⟩
     · exact hfin p' jc' hl (.inr h)
     · refine ⟨Hb, fl, ls, upd ms i l, upd ps i (.claim c), jc, ⟨hthr', hbT', fun j hj hs ↦ ?_, fun j hj hnc' hs ↦ ?_,
         .inr h, hown' _ (fun hf ↦ by cases hf), hpr', hh', hst'' (.claim c) (by simp)⟩, .inl,
@@ -626,10 +627,11 @@ theorem inv_cstep (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok :
     (fun e he x hn tb' hne ↦ hwp e he x hn tb' (htS ▸ hne)) (htS ▸ htdp)
     (fun e he hn x hne ↦ (hnow e he hn x hne).2 _) hnm hli
     (htS ▸ hcls.smAg (hpr.sm i hi t ht) hmv fun hn ↦ hC.th _ _ _ _ _ _ _ hprog' (hln.resolve_left hn))
-  replace hpv := hpv.withSh fun j hj _ ↦ hh.shr_view hL hC.sh hh' hshm hj
+  replace hpv := hpv.withSh (fun j hj _ ↦ hh.shr_view hL hC.sh hh' hshm hj) fun j hj _ ↦ hh.ro_agree hL hh' hj
   refine ⟨upd Hb i H', fl ∨ C.nul t.st l, ls, upd ms i l, ps, jc, ⟨fun j ↦ ?_,
     fun j hj ↦ by rw [hsd.1 j (by omega)]; exact hbT j hj, hph, fun j hj hnc hns ↦ ?_,
     .inr (pub_claim hL hC hok hP hi hsd hpv ⟨htS, hti.trans htS, by rw [← htS]; exact hag⟩
+      (hh.ro_mover hL hh' hi hsd)
       (fun e he hn x hx hne ↦ (hnow e he hn x hne).1 hx) hp ⟨t', ht', hst⟩ .inl hprog' hhs.2.2.2.2.2.1 htd hwr
       hshi), ?_,
     hpr', hh', fun j hj hsj ↦ ?_⟩, id, fun j hj ↦ ⟨rfl, rfl, upd_ne Hb H' hj⟩, hshm⟩
@@ -713,7 +715,8 @@ theorem inv_flush_w (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok
   · rcases pre_flush (Prog := Prog) (Post := Post) (Hb := Hb) (fl := fl) hL hok hpre hi hf with h | h
     · exact .inl ⟨h, hz⟩
     · exact .inr (by rw [show jc = fun _ ↦ 0 from funext hz]; exact h)
-  · exact .inr (pub_flush hL hC hok hP hi hf hpvf hvh fun k hk ↦ hh.shr_view hL hC.sh hh' hshm hk)
+  · exact .inr (pub_flush hL hC hok hP hi hf hpvf hvh (fun k hk ↦ hh.shr_view hL hC.sh hh' hshm hk)
+      fun k hk ↦ hh.ro_agree hL hh' hk)
 
 /-- **A worker's move in its start keeps the invariant** (`Starts.mv`, `StMv`): it names no tracked byte, so `Pre`
 and `Pub` stay (`pre_worker`, `pub_free`); it stays in its start or lands at a free phase of its loop, its buffer on
@@ -768,7 +771,7 @@ theorem inv_st (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hcls : C
     (fun e he x hn tb' hne ↦ M.wr e he x hn tb' (htS ▸ hne)) (htS ▸ M.td)
     (fun e he hn x hne ↦ M.now e he hn x hne _) (fun e he x hn j hj _ ↦ hnm e he x hn j hj) hli
     (htS ▸ hcls.smAg (hpr.sm i hi t ht) hmv M.th)
-  replace hpv := hpv.withSh fun j hj _ ↦ hh.shr_view hL hC.sh hh' hshm hj
+  replace hpv := hpv.withSh (fun j hj _ ↦ hh.shr_view hL hC.sh hh' hshm hj) fun j hj _ ↦ hh.ro_agree hL hh' hj
   obtain ⟨p', hpf, hps', hland⟩ := M.land
   have hthr' : ∀ j, (S'.thr j).map Thr.st = if j < P.T then some (upd ms i l j) else none := fun j ↦ by
     by_cases hji : j = i

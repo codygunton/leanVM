@@ -615,7 +615,13 @@ the frame over `Xc c ∪ pv tb`, and fix what the concrete `Gen.Cls` must record
 
 ## U5 and N4 (review; open, PoolInv18's scoping)
 
-- **U5 (approved: `Claims.frame` and `claimsB_of`'s `hrel` get read-only agreement).** Plan: a premise
+- **U5 DONE (PoolInv19), with no change to `nowRo`/`CStep`.** `Claims.frame`, `progS_frame`, `claimsB_of`'s `hrel` take
+  `Agree R C.ro m m'`. `PvK` gains a sixth part (the others' views agree on `C.ro`; `withSh` takes it). `pub_flush`,
+  `pub_move` and `pub_claim` take the agreement. The givers are in `Held.lean`: `HeldOk.ro_agree` (both states' `HeldOk`)
+  and `HeldOk.ro_mover`. `ro_mover` reads it off the new state: no entry of `S'.buf i` names a read-only byte, so each
+  entry naming one landed (`lv_filter` on `A.now`), and `S'.mem` then equals the old view with the step applied.
+  Superseded plan:
+  a premise
   `Agree R (C.ro) m m'` in `Claims.frame` and `hrel`, and a sixth part of `PvK`, `Agree R C.ro (S'.view j) (S.view
   j)`. `PvK0.withSh` takes it, given at Keep's three `withSh` by a new `HeldOk.ro_agree`: both states' `HeldOk.ro`
   (memory holds `rv`, no buffer names the byte), via `byte_sview` and `lv_off`. `Flush`/`Next` pass that part. The

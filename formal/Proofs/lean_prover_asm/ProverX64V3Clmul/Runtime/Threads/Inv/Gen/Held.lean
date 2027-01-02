@@ -318,6 +318,32 @@ theorem HeldOk.ro_view (hL : Laws A R) (hcls : Classified A R C P Lc Lw) {j : Na
   · obtain ⟨hv, hb⟩ := (hh.rq x hq).2.1 ((hh.rd_view hL hcls hj hq).1 hd)
     rw [byte_sview hL, lv_off fun e he ↦ hb j hj e he]; exact hv
 
+/-- **Each thread's view of a read-only byte is its value** (`Cls.ro`): memory has it, and no buffer names it. -/
+theorem HeldOk.ro_byte (hL : Laws A R) {j : Nat} (hj : j < P.T) {x : BitVec 64} (hx : C.ro x) :
+    R.byte (S.view A j) x = C.rv x := by
+  rw [byte_sview hL, lv_off fun e he ↦ (hh.ro x hx).1.2.2 j hj e he]; exact (hh.ro x hx).2
+
+/-- **Two states of the invariant: every thread's views agree on the read-only bytes.** -/
+theorem HeldOk.ro_agree (hL : Laws A R) {Hb' : Nat → BitVec 64 → Prop} {S' : Sys L M B G}
+    (hh' : HeldOk A R C P Hb' Lo S') {j : Nat} (hj : j < P.T) : Agree R C.ro (S'.view A j) (S.view A j) :=
+  fun _ hx ↦ (hh'.ro_byte hL hj hx).trans (hh.ro_byte hL hj hx).symm
+
+/-- **The mover's view after its move agrees on the read-only bytes with the view its step left**, when both states
+meet the invariant (U5, read off the new state: no entry of the new buffer names a read-only byte, so each entry
+that names one landed, and memory has its value). -/
+theorem HeldOk.ro_mover (hL : Laws A R) {Hb' : Nat → BitVec 64 → Prop} {S' : Sys L M B G}
+    (hh' : HeldOk A R C P Hb' Lo S') {i : Nat} (hi : i < P.T) {s : L} {g : G} {es : List B}
+    (hsd : SD A S S' i s g es) : Agree R C.ro (S'.view A i) (A.view (S.view A i) es) := fun x hx ↦ by
+  have hb' : ∀ e ∈ (S'.buf i).flatten, ¬ R.Names e x := fun e he ↦ (hh'.ro x hx).1.2.2 i hi e he
+  rw [byte_sview hL S' i x, lv_off hb', byte_view hL x es (S.view A i), byte_sview hL S i x,
+    lv_off fun e he ↦ (hh.ro x hx).1.2.2 i hi e he]
+  rcases hsd.2 with ⟨-, hm, hbuf⟩ | ⟨-, hm, -⟩
+  · rw [hm, byte_view hL x]
+    exact lv_filter _ (fun e he hp ↦ hb' e (by
+      rw [(held_flat hbuf).1]
+      exact List.mem_append_right _ (List.mem_filter.mpr ⟨he, by simp [hp]⟩))) _
+  · rw [hm, byte_view hL x]
+
 /-- **Each thread's view has the read-only values of any phase** (`Cls.roOf`). -/
 theorem HeldOk.roOf_view (hL : Laws A R) (hcls : Classified A R C P Lc Lw) {j : Nat} (hj : j < P.T) (p : Ph) :
     RoAg R C (C.roOf p) (S.view A j) := hcls.roAg (hh.ro_view hL hcls hj)

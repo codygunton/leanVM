@@ -134,12 +134,13 @@ def PvK (A : Arch L M B G) (R : Rd M B) (C : Cls L) (P : Site) (Hb : Nat → Bit
     (i : Nat) : Prop :=
   ∀ j < P.T, j ≠ i → tbOf S' j = tbOf S j ∧ Agree R (C.pv (tbOf S j)) (S'.view A j) (S.view A j) ∧
     (S'.thr j).map Thr.st = (S.thr j).map Thr.st ∧ Agree R (Hb j) (S'.view A j) (S.view A j) ∧
-    ShR R P (S.view A j) (S'.view A j)
+    ShR R P (S.view A j) (S'.view A j) ∧ Agree R C.ro (S'.view A j) (S.view A j)
 
 theorem PvK0.withSh {S S' : Sys L M B G} {i : Nat} (h : PvK0 A R C P Hb S S' i)
-    (hs : ∀ j < P.T, j ≠ i → ShR R P (S.view A j) (S'.view A j)) : PvK A R C P Hb S S' i := fun j hj hji ↦
+    (hs : ∀ j < P.T, j ≠ i → ShR R P (S.view A j) (S'.view A j))
+    (hr : ∀ j < P.T, j ≠ i → Agree R C.ro (S'.view A j) (S.view A j)) : PvK A R C P Hb S S' i := fun j hj hji ↦
   let ⟨a, b, c, d⟩ := h j hj hji
-  ⟨a, b, c, d, hs j hj hji⟩
+  ⟨a, b, c, d, hs j hj hji, hr j hj hji⟩
 
 /-- **Thread `i`'s new view of a byte no entry landing at once names**: its old view with the step's entries
 applied. -/
@@ -231,8 +232,8 @@ theorem claimSt_next (hcl : Claims A R C P V Prog Post Lc Lo) {S S' : Sys L M B 
       fun k hk hkj ↦ hw k hk (h3 k hk hkj)⟩))
     rw [hls j hji, (hpv j hj hji).1, he, hHb j hji]
     exact hcl.mono _ _ _ _ _ _ _ _ (hcl.frame c _ _ _ _ _ _ _ h2 (fun x hx ↦ (hv j hj x hx).symm)
-      (fun x hx ↦ ((hpv j hj hji).2.1 x hx).symm) (fun x hx ↦ ((hpv j hj hji).2.2.2.1 x hx).symm)
-      (hpv j hj hji).2.2.2.2) hfl
+      (fun x hx ↦ ((hpv j hj hji).2.1 x hx).symm) (fun x hx ↦ ((hpv j hj hji).2.2.2.2.2 x hx).symm)
+      (fun x hx ↦ ((hpv j hj hji).2.2.2.1 x hx).symm) (hpv j hj hji).2.2.2.2.1) hfl
   · refine .inr (.inr (.inr ⟨hd h0, fun k hk hkc ↦ ?_, j, hj, hcl.postFrame c _ _ h2 fun x hx ↦ (hv j hj x hx).symm,
       fun k hk hkj ↦ hw k hk (h3 k hk hkj)⟩))
     rcases hsame k with hk' | ⟨rfl, -, hn⟩

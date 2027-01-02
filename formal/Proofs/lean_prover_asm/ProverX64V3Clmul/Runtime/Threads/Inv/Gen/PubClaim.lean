@@ -48,6 +48,7 @@ theorem pub_claim (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok :
     (hi : i < P.T) {tb : BitVec 64} {s l : L} {g : G} {es : List B} (hsd : SD A S S' i s g es)
     (hpv : PvK A R C P Hb S S' i)
     (hown : tbOf S i = tb ∧ tbOf S' i = tb ∧ Agree R (C.pv tb) (S'.view A i) (A.view (S.view A i) es))
+    (hroi : Agree R C.ro (S'.view A i) (A.view (S.view A i) es))
     (hnow : ∀ e ∈ es, A.now s g e = true → ∀ x, P.Trk x → ¬ R.Names e x) (hp : ps i = .claim c)
     (hl : ∃ t, S'.thr i = some t ∧ t.st = l) {H' : BitVec 64 → Prop} {fl' : Prop} (hfl : fl → fl')
     (hprog : Prog c tb (ls i) l (A.view (S.view A i) es) H' fl')
@@ -122,7 +123,8 @@ theorem pub_claim (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok :
     refine .inr (.inr (.inl ⟨i, hi, hp, ⟨t', ht', ?_⟩, fun j hj hji e he ↦ by
       rw [hsd.1 j hji] at he; exact hR.2 j hj hji e he⟩))
     rw [hown.2.1, hst, upd_same]
-    refine hC.frame c' tb _ l _ _ _ _ hprog (fun x hx ↦ ?_) (fun x hx ↦ (hown.2.2 x hx).symm) (fun x hx ↦ ?_) hshi
+    refine hC.frame c' tb _ l _ _ _ _ hprog (fun x hx ↦ ?_) (fun x hx ↦ (hown.2.2 x hx).symm)
+      (fun x hx ↦ (hroi x hx).symm) (fun x hx ↦ ?_) hshi
     · rw [byte_view hL, sd_view hL hnow hsd (Site.trk_xc hc' hx)]
     · rw [byte_view hL, sd_viewX hL (fun e he hn hne ↦ hnowH e he hn x hne hx) hsd]
   · have hd : ∀ x, P.wr c' x → ¬ P.wr c x := fun x h1 h2 ↦ hcc (hok.ww c' c x hc' hc h1 h2)
@@ -144,7 +146,7 @@ theorem pub_settle (hC : Claims A R C P V Prog Post Lc Lo) {S : Sys L M B G} {ps
   have hc : P.Cl c := ⟨hP.tcl i c hi hp, (hP.tick i c hi (by rw [hp]; rfl)).1⟩
   have hR := pub_claimR hP hi hp hc
   have hpv : PvK A R C P Hb S S i := fun _ _ _ ↦
-    ⟨rfl, fun _ _ ↦ rfl, rfl, fun _ _ ↦ rfl, fun _ _ ↦ ⟨.refl _, fun _ _ _ ↦ rfl⟩⟩
+    ⟨rfl, fun _ _ ↦ rfl, rfl, fun _ _ ↦ rfl, fun _ _ ↦ ⟨.refl _, fun _ _ _ ↦ rfl⟩, fun _ _ ↦ rfl⟩
   have hps : ∀ j, j ≠ i → upd ps i .take j = ps j := fun j hj ↦ upd_ne ps _ hj
   have hJ : nJ P (upd ps i .take) = nJ P ps := nJ_any hi (by rw [hp]; rfl)
   have hX : nX P (upd ps i .take) = nX P ps := by

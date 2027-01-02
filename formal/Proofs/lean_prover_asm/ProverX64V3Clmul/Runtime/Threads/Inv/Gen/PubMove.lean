@@ -47,6 +47,7 @@ theorem pub_move (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : 
     (hno : ps i ≠ .out) (hli : (S'.thr i).map Thr.st = some l)
     (hpv : PvK A R C P Hb S S' i) (hown : tbOf S i = tb ∧ tbOf S' i = tb ∧ Agree R (C.pv tb) (S'.view A i) (A.view (S.view A i) es))
     (hownH : Agree R (Hb i) (S'.view A i) (A.view (S.view A i) es))
+    (hroi : Agree R C.ro (S'.view A i) (A.view (S.view A i) es))
     (hshi : ShR R P (A.view (S.view A i) es) (S'.view A i)) (hng : ∀ j < P.ns, ∀ x, (P.sh j).g x → ¬ Hb i x) :
     (∃ p' jc', C.ph l = some p' ∧ Pub A R C P V Prog Post Hb fl S' (upd ps i p') (upd ls i l) jc') ∨
       ∃ c, ps i = .got c ∧ C.ph l = none ∧ Pub A R C P V Prog Post Hb fl S' (upd ps i (.claim c)) ls jc := by
@@ -162,7 +163,7 @@ theorem pub_move (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : 
       rw [upd_same, hown.2.1, hst]
       exact hC.frame c' tb (ls i) l _ _ _ _ (hC.start c' tb g0 (ls i) _ g l es (Hb i) fl hc' (by rw [hph, hp]) hmv h hag hlc hng)
         (fun x hx ↦ (q_view hL hq x (Site.trk_xc hc' hx)).trans (hv i x (Site.trk_xc hc' hx)).symm)
-        (fun x hx ↦ (hown.2.2 x hx).symm) (fun x hx ↦ (hownH x hx).symm) hshi
+        (fun x hx ↦ (hown.2.2 x hx).symm) (fun x hx ↦ (hroi x hx).symm) (fun x hx ↦ (hownH x hx).symm) hshi
     · have hnh : ∀ c', P.Cl c' → ¬ (ps i).holds c' := fun c' hc' hh ↦ by
         rw [hp] at hh; cases hh; exact absurd hc'.1 (Nat.not_lt.mpr hcn)
       by_cases h0 : i = 0

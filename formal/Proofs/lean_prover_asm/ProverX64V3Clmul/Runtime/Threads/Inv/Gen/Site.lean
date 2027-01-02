@@ -539,7 +539,7 @@ byte (`fin`); no state at a phase owes one (`pwPh`). -/
 structure Claims (V : M) (Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop → Prop) (Post : Nat → M → Prop)
     (Lc : G → Prop) (Lo : G → BitVec 64 → Prop) : Prop where
   frame : ∀ c tb k l m m' H fl, Prog c tb k l m H fl → Agree R (P.Xc c) m m' → Agree R (C.pv tb) m m' →
-    Agree R H m m' → ShR R P m m' → Prog c tb k l m' H fl
+    Agree R C.ro m m' → Agree R H m m' → ShR R P m m' → Prog c tb k l m' H fl
   mono : ∀ c tb k l m H (fl fl' : Prop), Prog c tb k l m H fl → (fl → fl') → Prog c tb k l m H fl'
   postFrame : ∀ c m m', Post c m → Agree R (P.Xc c) m m' → Post c m'
   keep : ∀ tb g s m g' l es p, C.ph s = some p → SmAg R C tb m s → RoAg R C (C.roOf p) m →
