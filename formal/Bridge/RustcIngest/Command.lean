@@ -134,9 +134,14 @@ def elaborateFnFrom {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
   let assembly ← IO.FS.readFile (← packageFile asm)
   let zeros ← IO.FS.readFile (← packageFile aligns)
   let arch := { base with ns, labels := true, zeroAligns := some (← IO.ofExcept (parseZeroAligns zeros)) }
-  let fns ← IO.ofExcept (functions (assembly.splitOn "\n").toArray)
-  let some rawFn := fns.find? (fun f => f.name == fnSym)
-    | throwError "{asm}: missing function {fnSym}"
+  -- Only the function's text, from its label to the first end label after it, is split into lines and read.
+  let [_, rest] := assembly.splitOn s!"\n{fnSym}:\n"
+    | throwError "{asm}: the label {fnSym} is not there once"
+  let body :: tail :: _ := rest.splitOn "\n.Lfunc_end"
+    | throwError "{asm}: {fnSym} has no end"
+  let text := s!"{fnSym}:\n{body}\n.Lfunc_end{(tail.splitOn "\n").head!}"
+  let #[rawFn] ← IO.ofExcept (functions (text.splitOn "\n").toArray)
+    | throwError "{asm}: the text of {fnSym} is not one function"
   let names : Std.HashMap String String := ({} : Std.HashMap String String).insert fnSym short
   let fn ← ingestFunction arch (← getEnv) names rawFn (some lbl)
   let (files, _) := fnModules arch dir fn (split := part.isSome) (jumps := jumps)
