@@ -1,5 +1,6 @@
 import ProverX64V3Clmul.Runtime.Threads.Pool.WindowThm
 import ProverX64V3Clmul.Runtime.Threads.Inv.Gen.Frame
+import ProverX64V3Clmul.Runtime.Threads.Inv.ClaimGo
 
 /-!
 # The pool's global argument by one invariant: the top (threads, the invariant route)
@@ -51,24 +52,14 @@ variable [Host] (lib : Int64 → Prop) {G : Type} (Call : LibCalls G)
 
 /-! ## The premises -/
 
-/-- **A run of one claim, as the sequential proofs have it**: its states from the trampoline's entry at `m` to its
-return, each an end of the claim's confined step (`RunStepOff`, as `SeqOffLib.Claims` walks) from the one before. -/
-def ClaimTrace (rt : Runtime) (S : Nat) (job : Job) (cell : BitVec 64) (Inv : DataMem → Prop)
-    (J R : BitVec 64 → Prop) (W : Claim → BitVec 64 → Prop) (c : Claim) (m : MachineData)
-    (tr : List MachineState) : Prop :=
-  ClaimPre S job cell Inv J (fun _ _ ↦ True) c m ∧ tr.head? = some ⟨m, job.entry⟩ ∧
-    (∀ k s s', tr[k]? = some s → tr[k + 1]? = some s' →
-      ∀ post, RunStepOff lib Host.exe rt.loose (fun q ↦ R q ∨ W c q ∨ scratchRet m S q)
-        (fun q ↦ W c q ∨ scratchRet m S q) s post → post s') ∧
-    ∃ s, tr.getLast? = some s ∧ RetOf (fun _ _ ↦ True) m s
-
 /-- **The data of a site**: the code's places (the workers' loop `k`, `drain` `kD`, the site's function `kS`), the
 workers' frames and parking (`sp0`, `num`, `Bo`, `K`, `Kb`, `box`), the library's live blocks, the image and the
 threads' own bytes (`Bl`, `Img`, `Th`), the workers' `WORKER_ID` cells (`tbs`, `off`, `cell`), the workers in their
 start at `S0` (`St`), the site's row `P`, its frame `F` and stack `S`, the job and its bytes (`job`, `J`, `R`, `Z`,
 `JobAt`, `JInv`, `eff`, `W`), the sequential view of `drain`'s call (`vw`), the wait's slots, the opening's states
 (`J₀`), the stop entries the site's sequential proofs use (`stop`), the runtime's state at the opening and at the end
-(`σ`, `σ'`), and the site's sequential states at the opening's tail and at the opening (`o₂`, `o`). -/
+(`σ`, `σ'`), the site's sequential states at the opening's tail and at the opening (`o₂`, `o`), and the claims'
+walks in `ClaimGo`'s form (`N`, `End`, `CR`, `CW`, `Pre`, `oR`, `oW`, `held`, `Sh`). -/
 structure SiteData where
   k : Nat
   kD : Nat
@@ -113,6 +104,22 @@ structure SiteData where
   cls : Gen.Cls MachineState
   /-- The site as the invariant reads it (`Gen.Site`: its threads, tasks, the pool's words, the claims' bytes). -/
   site : Gen.Site
+  /-- Claim `c`'s segment ends before its last segment (`ClaimGo`'s index). -/
+  N : Claim → Nat
+  /-- Claim `c`'s end, entered at `m`, with the blocks it then keeps (`ClaimEnd`, `SlotEnd`, a return by `RetOf`). -/
+  End : Claim → MachineData → List (BitVec 64 × Nat) → MachineState → Prop
+  /-- The bytes claim `c` reads and writes (`ClaimGo`'s `R`, `W`: besides its stack, the GOT and its blocks). -/
+  CR : Claim → BitVec 64 → Prop
+  CW : Claim → BitVec 64 → Prop
+  /-- What claim `c`'s walk asks at its entry beside `ClaimPre` and `GotSeen` (its form's own: `NumSeen`,
+  `HoleUnmapped`, its worker's slot). -/
+  Pre : Claim → MachineData → Prop
+  /-- The bytes the other claims may read and write while claim `c` runs, the `Once` words on which another claim
+  has a call open, and the bytes claim `c` may share (`SegEnd`'s `oR`, `oW`, `held`, `Sh`). -/
+  oR : Claim → BitVec 64 → Prop
+  oW : Claim → BitVec 64 → Prop
+  held : Claim → BitVec 64 → Prop
+  Sh : Claim → BitVec 64 → Prop
 
 /-- **The x86 machine as the invariant reads it**: a memory's byte, an entry's bytes, streaming or a fence. -/
 def x64Rd : Gen.Rd DataMem Ent := ⟨fun m q ↦ m.get? q, Ent.bytes, Ent.nt, Ent.fence⟩
@@ -196,12 +203,12 @@ def StartAt0 (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMem Ent 
 structure SitePrem (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) (out : Int64)
     (I : MachineState → Prop) (Post : DataMem → Prop) (H : List (BitVec 64 × Nat)) (A : List Int64)
     (d : SiteData (G := G)) : Prop where
-  /-- The workers' loop and `drain` placed, the library's places off the program's instructions (`LibOffInstr`,
-  true at the recorded host: not `WinCode`'s `LibOffProg`, which is false there), the opening's two stores off them,
-  the stop labels alone. -/
+  /-- The workers' loop and `drain` placed, the library's text (`TextOk`: a directive with bytes at a place of the
+  library is data; it gives `LibOffInstr`, and, unlike `WinCode`'s `LibOffProg`, it is true at the recorded host),
+  the opening's two stores off the library, the stop labels alone. -/
   hp : Placed Closure0Closure1Closure12.code d.k
   hpD : Placed ParallelDrain.code d.kD
-  hlibI : LibOffInstr lib
+  hT : TextOk lib
   hl201 : ¬ lib (Host.addrOf (d.k + 201))
   hl205 : ¬ lib (Host.addrOf (d.k + 205))
   hst0 : LabelsAlone ProverX64V3Clmul.DispKit.stopLabels
@@ -235,11 +242,13 @@ structure SitePrem (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMe
       (Host.addrOf (d.kS + d.P.out)) (d.J₀ σ o)
       (Quiet.Inv ⟨L.p, d.vw σ o, d.P.pR, d.P.offs⟩ (d.kS + d.P.ret) d.P.table) d.stop
   claimsInv : ∀ d', d.JobAt d' → d.JInv d'
+  /-- The claims' walks in `ClaimGo`'s form (`ClaimsGo`). The old form (`SeqOffLib.Claims`) is false for every claim
+  that calls the library but for a memory call (`eventually_off_lib`). -/
   claimsRun : ∀ cell, (∀ q, InRange cell 8 q → ¬ d.J q ∧ ¬ d.R q) →
     Shape L.T d.job d.JInv d.J d.R d.eff d.W ∧
-      SeqOffLib.Claims lib rt d.S L.T d.job cell d.JInv d.J d.eff d.W (fun _ ↦ d.R) d.stop
-  claimsFenced : ∀ cell c m (tr : List MachineState), ClaimTrace lib rt d.S d.job cell d.JInv d.J d.R d.W c m tr →
-    NtFenced Host.exe tr
+      ClaimsGo lib rt d.S L.T d.tbs d.job cell d.JInv d.J d.Pre d.CR d.CW d.oR d.oW d.held d.Sh d.stop d.End d.N
+  claimsFenced : ∀ cell c m (tr : List MachineState),
+    ClaimTrace lib rt d.S (d.tbs c.worker) d.job cell d.JInv d.J c m tr → NtFenced Host.exe tr
   /-- The claims do not panic: every state of the claims' stop set ends the process. The claims' sequential proofs
   must use a stop set with NO panic entries; if their stop labels include a panic, this field is false and the
   theorem vacuous for the site. -/
@@ -253,11 +262,8 @@ structure SitePrem (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMe
   avoidDrain : ∀ i, i < ParallelDrain.code.length → Host.addrOf (d.kD + i) ∉ A
   avoidLib : ∀ pc, lib pc → pc ∉ A
   avoidClaims : ∀ cell, (∀ q, InRange cell 8 q → ¬ d.J q ∧ ¬ d.R q) → ∀ c, ClaimOf L.T d.job.tasks c →
-    ∀ m, ClaimPre d.S d.job cell d.JInv d.J (fun _ _ ↦ True) c m → GotSeen m d.S →
-    Eventually (fun st post ↦ st.pc ∉ A ∧ RunStepOff lib Host.exe rt.loose
-        (fun q ↦ d.R q ∨ d.W c q ∨ scratchRet m d.S q) (fun q ↦ d.W c q ∨ scratchRet m d.S q) st post)
-      (fun st ↦ RetOf (fun m m' ↦ SameOutside (d.eff c m.dmem) m'.dmem (scratch m d.S) ∧ NativeRustcX64.Saved m m' ∧
-        m'.df = false) m st ∨ d.stop st) ⟨m, d.job.entry⟩
+    ∀ m (tr : List MachineState), ClaimTrace lib rt d.S (d.tbs c.worker) d.job cell d.JInv d.J c m tr →
+      ∀ s ∈ tr, s.pc ∉ A
   arrive : ∃ t, S0.thr 0 = some t ∧ t.mode = .run ∧
     view t.st (S0.view (arch lib Call Spawn) 0) = view d.o₂ (S0.view (arch lib Call Spawn) 0) ∧
     (∀ q, X64.Mine L H q → (S0.view (arch lib Call Spawn) 0).get? q = d.o₂.data.dmem.get? q) ∧
