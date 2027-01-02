@@ -159,18 +159,18 @@ theorem packedEqPre3 [H : Host] (hl : @instLabelsOfHost H = ProverAsm.Witness.Co
   have hM : @MleEvalPre instLabelsOfHost rt SW σ 1 0x4000 0x5000 0x6000 scr tbl [0, 0, 0] sW := by rw [hl]; exact mleEval_pre3
   have hP := hM.parts
   have hc : PackedEq.CallAt sW sP SW (SW - 160) 160 :=
-    ⟨by (try rw [hl]); decide +kernel, by (try rw [hl]); decide +kernel, by (try rw [hl]); decide +kernel, fun _ h ↦ h, fun _ _ ↦ rfl⟩
-  have hpt : HoldsAt dm 0x53000 (z 72) := hold 53 (by (try rw [hl]); decide +kernel)
+    ⟨by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ h, fun _ _ ↦ rfl⟩
+  have hpt : HoldsAt dm 0x53000 (z 72) := hold 53 (by decide +kernel)
   obtain ⟨hone, honeA, hs32, hs32Al, hs32A, hs16, hs16Al, hs16A⟩ :=
     PackedEq.consts_of_parts hP (fun _ h ↦ List.mem_append_left _ (List.mem_append_left _ h))
       hM.2.2.2.2.2.2.2.2.2.2.1
   refine PackedEq.pre_of_call (r := [0, 0, 0]) (o := 72) (Sc := 160) hc hP.rt hP.dispAt
-    (fun q hq ↦ hP.stack q hq) hP.there rfl (by (try rw [hl]); decide +kernel) (by (try rw [hl]); decide +kernel) le_rfl (by (try rw [hl]); decide +kernel) rfl
-    (esAt_of_flatMap (noWrap_of (by (try rw [hl]); decide +kernel))
+    (fun q hq ↦ hP.stack q hq) hP.there rfl (by decide +kernel) (by decide +kernel) le_rfl (by decide +kernel) rfl
+    (esAt_of_flatMap (noWrap_of (by decide +kernel))
       (by rwa [show z 72 = [(0 : E), 0, 0].flatMap E.toBytes by decide +kernel] at hpt))
-    ?_ rfl (by (try rw [hl]); decide +kernel) (by (try rw [hl]); decide +kernel) hone honeA hs32 hs32Al hs32A hs16 hs16Al hs16A
+    ?_ rfl (by decide +kernel) (by decide +kernel) hone honeA hs32 hs32Al hs32A hs16 hs16Al hs16A
   exact PackedEq.area_of_arg hP (r := (0x53000, 24 * [(0 : E), 0, 0].length)) (by rw [mleRegions_w]; simp)
-    (by (try rw [hl]); decide +kernel) le_rfl (mapped_of hpt 72 (by (try rw [hl]); decide +kernel))
+    (by decide +kernel) le_rfl (mapped_of hpt 72 (by decide +kernel))
 
 /-! ## `fold_ladder` -/
 
