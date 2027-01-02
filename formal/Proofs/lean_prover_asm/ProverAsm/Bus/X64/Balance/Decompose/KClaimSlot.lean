@@ -286,22 +286,29 @@ theorem cJs_walk (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hSr : S
   · exact go w_cJs1 w_cJs1_ok
   · exact go w_cJs2 w_cJs2_ok
 
-/-- **A leaf at the refused allocation's block** (5430), RSP 8 into the frame: the run comes to the exit of a refused allocation. -/
-theorem refused_box (hp : Placed code k) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) H A P g st (rtRel (widen a σ0).own)) (h0 : A.rs[0]? = some (17, fsz + 72)) {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data)
-    (hrsp : Sy.reg .rsp = some (.ptr 0 8)) (hpc : st'.pc = Host.addrOf (k + 5430)) : Eventually (step1 Host.exe) (fun st'' => RefusedExit st'' ∧ Reaches st' st'') st' := by
+/-- **A leaf at the refused allocation's block** (at `d`), RSP 8 into the frame: the run comes to the exit of a refused allocation. -/
+theorem refused_at (hp : Placed code k) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) H A P g st (rtRel (widen a σ0).own)) {d d' : Nat} {S0 : SState} (hw : run code jumpTargets [] d (init [fsz + 72] [(.rsp, .ptr 0 8)]) = some [⟨[], S0, .call rawVecHandleErrorLabel d'⟩]) (hrdi : S0.reg .rdi = some (.lit 8))
+    (h0 : A.rs[0]? = some (17, fsz + 72)) {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data)
+    (hrsp : Sy.reg .rsp = some (.ptr 0 8)) (hpc : st'.pc = Host.addrOf (k + d)) : Eventually (step1 Host.exe) (fun st'' => RefusedExit st'' ∧ Reaches st' st'') st' := by
   have hb := Balance.region0 hA h0 (d := st.data)
   have hr : rspOf st'.data = rspOf m0 - BitVec.ofNat 64 fsz + 8#64 := by
     rw [show rspOf st'.data = _ from hm.regs .rsp _ hrsp]
     show (A.envAt k g st.data).base 0 + BitVec.ofInt 64 8 = _
     rw [Env.base_eq hb]
     rfl
-  refine eventually_reaches (stop_frameQ hp wStop5430 (fun lf hlf => by obtain rfl := List.mem_singleton.1 hlf; exact ⟨_, rfl⟩) (fun lf hlf st'' hm' hok => ?_) hpc (hA.wf.noWrap 0 _ _ hb)
+  refine eventually_reaches (stop_frameQ hp hw (fun lf hlf => by obtain rfl := List.mem_singleton.1 hlf; exact ⟨_, rfl⟩) (fun lf hlf st'' hm' hok => ?_) hpc (hA.wf.noWrap 0 _ _ hb)
     (fun i hi => hm.kept_ro hA.wf _ (hA.wf.mapped 0 _ _ hb i hi)) hr)
   obtain rfl := List.mem_singleton.1 hlf
   refine .inl ⟨hok.1, ?_⟩
-  rw [show reg st''.data .rdi = _ from hm'.regs .rdi _ wStop5430_rdi]
+  rw [show reg st''.data .rdi = _ from hm'.regs .rdi _ hrdi]
   exact (by decide : (BitVec.ofNat 64 8) ≠ 0)
+
+/-- **A leaf at the refused allocation's block** (5430). -/
+theorem refused_box (hp : Placed code k) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) H A P g st (rtRel (widen a σ0).own)) (h0 : A.rs[0]? = some (17, fsz + 72)) {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data)
+    (hrsp : Sy.reg .rsp = some (.ptr 0 8)) (hpc : st'.pc = Host.addrOf (k + 5430)) : Eventually (step1 Host.exe) (fun st'' => RefusedExit st'' ∧ Reaches st' st'') st' :=
+  refused_at hp hA wStop5430 wStop5430_rdi h0 hm hrsp hpc
 
 /-- **`cJa s`'s walk**: a null result, `handle_alloc_error`, an allocation failure, a stop; else `memcpy` of the point
 (`cJp s`). -/

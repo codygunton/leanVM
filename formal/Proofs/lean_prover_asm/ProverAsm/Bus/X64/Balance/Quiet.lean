@@ -334,8 +334,8 @@ theorem leaf_kept {rel : Option (BitVec 64 → Prop)} (h : BalanceEntry rt S σ0
 /-- **A byte is as at the entry** at a cut whose regions begin with the start's and whose dirty ranges lie in the
 frame, the result or a born region, when it is neither the stack arguments' nor the result's, none of the runtime's,
 off the stack, not outer memory and data memory at the entry. -/
-theorem byte_kept (h : BalanceEntry rt S σ0 a m0) (hS : fsz ≤ S)
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) {rest : List (Nat × Nat)}
+theorem byte_kept {rel : Option (BitVec 64 → Prop)} (h : BalanceEntry rt S σ0 a m0) (hS : fsz ≤ S)
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c P g st rel) {rest : List (Nat × Nat)}
     (hrs : c.rs = rsF ++ rest) (hl : c.labels = labsF)
     (hd : ∀ q ∈ c.dirty, (q.1 = 0 ∧ q.2.2 ≤ fsz + 72) ∨ (q.1 = 1 ∧ q.2.2 ≤ 120) ∨
       (q.1 ∈ c.born ∧ ∃ j n, c.rs[q.1]? = some (j, n) ∧ q.2.2 ≤ n)) {p : BitVec 64}
@@ -392,8 +392,8 @@ theorem byte_kept (h : BalanceEntry rt S σ0 a m0) (hS : fsz ≤ S)
 
 /-- **An input is as at the entry** at a cut whose regions begin with the start's and whose dirty ranges lie in the
 frame, the result or a born region: the inputs are none of these, of the heap part, nor outer memory. -/
-theorem input_kept (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S)
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) {rest : List (Nat × Nat)}
+theorem input_kept {rel : Option (BitVec 64 → Prop)} (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S)
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c P g st rel) {rest : List (Nat × Nat)}
     (hrs : c.rs = rsF ++ rest) (hl : c.labels = labsF)
     (hd : ∀ q ∈ c.dirty, (q.1 = 0 ∧ q.2.2 ≤ fsz + 72) ∨ (q.1 = 1 ∧ q.2.2 ≤ 120) ∨
       (q.1 ∈ c.born ∧ ∃ j n, c.rs[q.1]? = some (j, n) ∧ q.2.2 ≤ n)) {p : BitVec 64} (hp : a.inputs p) :

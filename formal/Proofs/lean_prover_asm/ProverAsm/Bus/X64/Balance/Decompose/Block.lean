@@ -119,7 +119,7 @@ address; the bits' bytes at `192`. -/
 def cOf (s : Nat) : Cut2 :=
   bCut s 4903 (.ptr 8 0) [(85, 40), (133, 8), (97, 8)]
     [(.rbp, .var 93), (.r12, selN), (.r13, .var 98), (.rax, ownerAddr)] (blkWs ++ [slotW 192 sel24]) [8, 9, 10]
-    [(ownerAddr, 9, -16), (offAddr s, 10, 0)] [10]
+    [(ownerAddr, 9, -16), (offAddr s, 10, 0)] [10] (ret := 4916)
 
 /-- The owned block's words from the selector on: the table's first column (`232`), the selector's bits' buffer
 (`584`) and count (`704`). -/
@@ -133,18 +133,18 @@ def cA (s : Nat) : Cut2 :=
   bCut s 4916 (.var 85) [] ((.rax, .var 100) :: selR) [slotW 232 (.var 99)]
 
 /-- **The selector's bits' buffer** (5026), allocated or dangling when empty. -/
-def cSel (s : Nat) : Cut2 := bCut s 5026 (.var 85) [] selR selW
+def cSel (s : Nat) : Cut2 := bCut s 5026 (.var 85) [] selR selW (ret := 5091)
 
 /-- **Two bits** (5052): region 8 the two slots (48 bytes, born), 32 bytes below RDX (ghost 109); RAX the bit's index
 (ghost 104), RCX the bits' even count (134). -/
 def cP2 (s : Nat) : Cut2 :=
   bCut s 5052 (.var 85) [(103, 48)] (selR ++ [(.rax, .var 104), (.rcx, .var 134), (.rdx, .var 109)]) selW
-    [] [(.var 109, 8, 32)] [8]
+    [] [(.var 109, 8, 32)] [8] (ret := 5091)
 
 /-- **The last bit** (5071): region 8 its slot (24 bytes, born), RAX its index (ghost 104). -/
 def cSo (s : Nat) : Cut2 :=
   bCut s 5071 (.var 85) [(103, 24)] (selR ++ [(.rax, .var 104)]) selW [] [(adS (.var 100) (muS (adS (.var 104)
-    (muS (.var 104) (.lit 2))) (.lit 8)), 8, 0)] [8]
+    (muS (.var 104) (.lit 2))) (.lit 8)), 8, 0)] [8] (ret := 5091)
 
 /-- `eq_eval`'s result at `976` (ghosts 105 to 107). -/
 def eqW : List Write := [slotW 976 (.var 105), slotW 984 (.var 106), slotW 992 (.var 107)]
@@ -158,7 +158,7 @@ def formAddr (s : Nat) : Sym := adS (.var (78 + s)) (muS (adS (.var 98) (muS (.v
 /-- **The block's form** (5093), the table checked against `forms[s]`' length: region 8 the block (read-only), 9 the
 form `forms[s][t]` (72 bytes, born: the forms are blocks the code allocated). -/
 def cFo (s : Nat) : Cut2 :=
-  bCut s 5093 (.ptr 8 0) [(85, 40), (108, 72)] [(.r13, .var 98)] (selW ++ eqW) [8] [(formAddr s, 9, 0)] [9]
+  bCut s 5093 (.ptr 8 0) [(85, 40), (108, 72)] [(.r13, .var 98)] (selW ++ eqW) [8] [(formAddr s, 9, 0)] [9] (ret := 5227)
 
 /-- The coefficient's factors `eq_hi`'s products need (`192`, `144`, `160`, ghosts 114 to 119) and the form's
 address (`96`, ghost 120). -/
@@ -166,16 +166,16 @@ def coW : List Write :=
   [slotW 192 (.var 114), slotW 200 (.var 115), slotW 144 (.var 116), slotW 152 (.var 117), slotW 160 (.var 118),
     slotW 168 (.var 119), slotW 96 (.var 120)]
 
-/-- **A coordinate of an owned block** (5161): region 8 `w`'s entry (24 bytes, read-only), R12 past its first 16
+/-- **A coordinate of an owned block** (5161): region 8 `w`'s entry (24 bytes, read-only, born), R12 past its first 16
 bytes, R13 the coordinate's index less one (ghost 111), RBP the coordinate (112), R14 the bytes left (113). -/
 def cC (s : Nat) : Cut2 :=
   bCut s 5161 (.var 85) [(110, 24)] [(.r12, .ptr 8 16), (.r13, .var 111), (.rbp, .var 112), (.r14, .var 113)]
-    (selW ++ coW) [8]
+    (selW ++ coW) [8] [] [8] (ret := 5218)
 
 /-- **After `accumulate_form`** (5218). -/
 def cAc (s : Nat) : Cut2 :=
   bCut s 5218 (.var 85) [] [(.r12, .var 121), (.r13, .var 111), (.rbp, .var 112), (.r14, .var 113)]
-    (selW ++ coW)
+    (selW ++ coW) (ret := 5227)
 
 /-- **After `free`** of the selector's bits (5227). -/
 def cFr (s : Nat) : Cut2 := bCut s 5227 (.var 85) [] [] []
