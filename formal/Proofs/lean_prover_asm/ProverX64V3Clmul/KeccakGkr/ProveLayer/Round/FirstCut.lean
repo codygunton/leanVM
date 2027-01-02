@@ -69,7 +69,7 @@ abbrev firstR : List (Nat × Nat) := words0R ++ words1R ++ words3R ++ fieldR ++ 
   (1784, 1808), (800, 808), (288, 296), (456, 464), (432, 440), (1824, 1832), (1056, 1064), (1040, 1048), (816, 824), (848, 856), (656, 664), (464, 472), (416, 424), (1120, 1128), (1248, 1272), (96, 104), (160, 168)]
 
 /-- **Before the first table's dispatch** (`5188`): an empty slot of 640 bytes for each thread, the job's view of them at `11456`, the closure's environment, and the write's: `RowMaps`' matrices at `49856`, `maps` at `1464`.
-Conditions not shown together. -/
+The conditions hold together: `first_rows_two` in `LayerFirstTwo.lean`. -/
 structure FirstCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs3) (x : LayerState) (padsW : Array WRow) (sp : Sponge)
     (pf : List UInt8) (pv : VecHdr) (σ : RtState) (cw eb sl : BitVec 64) (m : MachineData) : Prop where
   pt : Base (a.call rt S m0) lines ((sl, 640 * a.X.T) :: firstBl a P cw eb) sp pf pv σ 16 m
