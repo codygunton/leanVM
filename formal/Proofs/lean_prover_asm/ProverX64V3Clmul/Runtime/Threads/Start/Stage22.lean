@@ -28,7 +28,7 @@ theorem adv_atHd11 (hsys : lib (Kraken.label! "syscall"))
     {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}
     (hL : StartLibs lib Call Spawn rt L.errnoOff B K Lg)
     (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
-    (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
+    (hFW : ∀ q, StartWrO L i tb box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num) (hba : StartBoxApart box dp p np nl)
     (hwa : StartWordsApart L i tb box tp dp p wp np nl num) (htbL : tb = (L.tb i))
     (hG : Guard r i F R Lg (fun _ ↦ True) n n M) (hcnt : CountOn r i F tp o n M)
@@ -83,7 +83,7 @@ theorem adv_atHd11 (hsys : lib (Kraken.label! "syscall"))
             (tls_at hL.tls hy' hL.tlsLib hL.tls_ne_sys
               (fun g _ g' st' o hpc hS ↦ (hL.spawnOff _ _ _ _ _ _ hS).2.1 hpc) (fun g h ↦ hL.ok g h.1) hstko
               (fun q hq hc ↦ hq.elim (fun hF ↦ hFW q (.inl (hsite.stk q hc)) hF) fun h ↦ h.1 hc) hEo
-              (fun q hq he ↦ hq.elim (fun hF ↦ hFW q (.inr (.inr (.inr (.inr (.inr (.inr (.inr he))))))) hF)
+              (fun q hq he ↦ hq.elim (fun hF ↦ hFW q (.inr (.inr (.inr (.inr (.inr he))))) hF)
                 fun h ↦ h.2.1 he) hsite hce5
               (fun g d _ hd ↦ by
                 have hm := common.roMapped.1 workerIdTlsIndexLabel hcur

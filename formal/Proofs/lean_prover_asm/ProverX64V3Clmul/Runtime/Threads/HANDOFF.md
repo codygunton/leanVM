@@ -2783,6 +2783,41 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     `onceWaiterWaits` at the second thread's entry, and its futex wait). Left: `onceWaiterResumes`' premises at a return
     of that wait (needs `ErrnoLocationSpec (wrt 64)` on hostS: `LibcWitness/Pinned/Entropy.errno_spec`, and the return
     state u from `WaitReady`), `dlogOnceAcquire`'s (TABLE on the joint layout), then `once_mem`/`once_buf`.
+- **Worker `ThreadStart38`**:
+  - Example (b) C12.15, second part, a-thstart b0a7a15741: `OnceWaitTwo.resumes_two` (the second thread's execution
+    from its entry reaches the wait; the first makes the word COMPLETE, the wait returns at `wakeRet`; all premises of
+    `onceWaiterResumes` there, `__errno_location` by `errno_spec` on the joint host; it returns), `entryOk_word`.
+    **Open**: `dlogOnceAcquire`'s premises. It needs a state that holds `babyTable` (opaque `GPow.dense (2^17-1)`):
+    `TableBuilt` in 5 live blocks of `wrt 64`'s heap (HeapInv's header walk), and a `Conf` whose word is RUNNING with
+    one open call. Main's route, still to be estimated before starting: write the table's value into the blocks by a
+    definition, so that the content clauses hold by unfolding. Only the size bounds need proofs (index.len ≤ 2^17 by
+    induction on `tAt`, so slots ≤ 2^19; coarse from strides = 2048; `GPow.Inv.index_size`/`coarse_size` are only
+    ≤ 2^32, too weak for the heap below 0x1fffffe0).
+  - once_mem/once_buf groundwork, a-thstart 940ae31519: `StartWrO` (`Start/Hyps.lean`: StartWr without the record's
+    12 bytes, the TLS words named rather than the whole block). Stages 0–22, Lz, hd_arr/hd_cur/hd_back take
+    `hFW` over it, and the word kits and `mix_upto` are generic in `Wr₀ ⊆ StartWr`. So these stages can run with
+    F' = F ∪ RecW (their Quiet F' keeps the record on i's view and buffers no entry naming it). Main's shape (1),
+    approved; 1 line per stage.
+  - **Left for once_mem, in order**:
+    (1) `rec_off`: StartWrO ∩ RecW = ∅ (stack by StartStackApart, the TLS words/DTORS/errno/tp by
+    `StartWordsApart.blocks`, the box by `.reads`; `rec_dtors`, `rec_tp` exist);
+    (2) `once31_run` read-only, like `got_run` (`envR`, `acc_oneOk`, a `decide` of the ro run), then `hd_once` on
+    `roO_upto` with StartWrO, so all of Stage23 up to 250 is on the F' side;
+    (3) a composition `stages_upto` (as `stages_safe`, stopping at stage 23) plus hd_arr/hd_cur/hd_once with F', up
+    to `OnceLock::initialize`'s call (250), with Guard/CountOn/KeepOn/BoxOn for F' by monotonicity;
+    (4) from 250 to `ready` by hand: `_q` variants of `sr_upto`/`fr_upto`/`frO_upto`/`mix_upto` that also give the
+    walk's `Quiet (F ∨ ¬Wr)`; the Once body's `lock cmpxchgl` (3→1) and `xchgl` (→0, buffer empty: `execD`); the
+    closure's plain store of `tp` into the handle word (buffered);
+    (5) the buffer invariant across Flush moves (no entry names the Once word; an entry naming the handle holds tp),
+    needing i's buffer at 0 to name no record byte (at a thread's entry it is empty: a spawn-side premise). Then
+    `once_mem` (the Woken clauses for index `num` on any other thread's view, at i's moves) and `once_buf`. Others'
+    writes: `KeepOn` keeps StartKept (the record is in it) on i's view; that is enough, because the Once word never
+    sits in i's buffer, and after the xchgl the handle is not in it either.
+  - Step 3 (HostImage at the recorded host) is on worktree `a-hostimg` (rebuild2-rc 2b7dda3d21, plus HostImage.lean
+    and its glob from a-hostsecs, not the foreign P03 copies). P02Cert/P03Rec are generated there by
+    `scripts/p03record/build.sh --generate-only` (log `~/prover-fv/logs/a-hostimg-gen.log`). Build +ProverAsm.P03.HostImage
+    only after RebuildSix confirms P03/Stub and Runtime/Threads are green there, and after Main says go. Push as the new
+    branch `prover-fv/worker/a/hostimg-rec`, and tell agent://611611/RebuildSix to merge it.
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`): `StartBox`,
   `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and the seventh worker, and
   `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight threads: the seventh to

@@ -20,6 +20,33 @@ namespace ProverAsm.Threads.Start
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64
 
+/-- **The bytes thread `i`'s start writes outside the worker's record** (`StartWr` without the handle and `Once`
+words): its stack, its thread-local words (`startTlsWords` at its block `tb`, within `L`'s block: named, not the
+whole block, so that they are apart from the record by `StartWordsApart.blocks`), the box, the handle's count, std's
+`DTORS` key and its `errno` word. Every stage but `OnceLock::initialize`'s call (`Start/Stage23Init.lean`) writes within it, so those stages keep
+the record's 12 bytes, which is what `once_mem` asks before the record's `Once` word is claimed. -/
+def StartWrO [Kraken.Labels] (L : PoolLayout) (i : Nat) (tb box tp _wp : BitVec 64) (_num : Nat) (q : BitVec 64) :
+    Prop :=
+  InRange (L.stack i).1 (L.stack i).2 q ∨
+    (InRange (L.tls i).1 (L.tls i).2 q ∧ ∃ w ∈ startTlsWords, InRange (blockOf tb (addrOf w.1)) w.2 q) ∨ InRange box 24 q ∨ InRange tp 8 q ∨
+    InRange (addrOf dtorsKeyLabel) 8 q ∨ InRange ((L.tb i) + L.errnoOff) 4 q
+
+theorem StartWrO.wr [Kraken.Labels] {L : PoolLayout} {i : Nat} {tb box tp wp : BitVec 64} {num : Nat}
+    {q : BitVec 64} (h : StartWrO L i tb box tp wp num q) : StartWr L i box tp wp num q := by
+  rcases h with h | h | h | h | h | h
+  · exact .inl h
+  · exact .inr (.inl h.1)
+  · exact .inr (.inr (.inl h))
+  · exact .inr (.inr (.inr (.inl h)))
+  · exact .inr (.inr (.inr (.inr (.inr (.inr (.inl h))))))
+  · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr h))))))
+
+/-- A thread-local word of the start, in `StartWrO` by `StartTlsIn`. -/
+theorem StartWrO.tls [Kraken.Labels] {L : PoolLayout} {i : Nat} {tb box tp wp : BitVec 64} {num : Nat}
+    (htls : StartTlsIn L i tb) {w : Label × Nat} (hw : w ∈ startTlsWords) {q : BitVec 64}
+    (h : InRange (blockOf tb (addrOf w.1)) w.2 q) : StartWrO L i tb box tp wp num q :=
+  .inr (.inl ⟨htls w hw q h, w, hw, h⟩)
+
 /-- **The library's contracts that the start's calls use**, with the live blocks `B` and keys `K`: the trusted
 contract assumptions (`LibContracts`, a thread's `errno` word `off` from its block, `lib` the library's text
 `TextOk`, whose `entries` put the start's entries, `syscall` too, at places of the library: `StartLibs.sys` and its

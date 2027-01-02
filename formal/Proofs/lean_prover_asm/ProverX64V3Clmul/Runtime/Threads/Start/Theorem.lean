@@ -209,50 +209,51 @@ theorem start_safe {rt : Runtime} {L : PoolLayout} {S0 : Sys MachineState DataMe
   have hIL : ∀ s, BoxInv sp s → BoxLive sp s := fun _ h ↦ h.1
   -- after it: within `R`
   have hGA := Guard.of_all hk hLg
+  have hFWO : ∀ q, StartWrO L i t0.tb box tp wp num q → ¬ F q := fun q h ↦ hFW q h.wr
   have hadv : ∀ j, AdvanceL r i n t0.tb F (StartRd L i box tp dp p wp np nl num) (startRs box R) rt sp box tp dp p
       wp np x0 num nl o K B M j := fun j ↦ by
     match j with
-    | 0 => exact adv_pre (by decide) (adv_entry hsys hspL hlib hkts hyB hFW hstk htls hap hGB hIB hIL hcnt hown hdo
+    | 0 => exact adv_pre (by decide) (adv_entry hsys hspL hlib hkts hyB hFWO hstk htls hap hGB hIB hIL hcnt hown hdo
         hbx)
-    | 1 => exact adv_pre (by decide) (adv_at8 hsys hspL hlib hyB hFW hstk htls hap hca hwa hGB hIB hIL hcnt hown hox
+    | 1 => exact adv_pre (by decide) (adv_at8 hsys hspL hlib hyB hFWO hstk htls hap hca hwa hGB hIB hIL hcnt hown hox
         hx0 hdo hbx)
-    | 2 => exact adv_pre (by decide) (adv_at14 hsys hspL hlib hLB hyB hFW hstk htls hap hwa htbL hGB hIB hcnt hnr hown
+    | 2 => exact adv_pre (by decide) (adv_at14 hsys hspL hlib hLB hyB hFWO hstk htls hap hwa htbL hGB hIB hcnt hnr hown
         hstko hEo hkst hIL hdo hbx)
-    | 3 => exact adv_pre (by decide) (adv_at15 hsys hspL hlib hyB hFW hstk htls hap hca hwa hGB hIB hcnt hown hIL hdo
+    | 3 => exact adv_pre (by decide) (adv_at15 hsys hspL hlib hyB hFWO hstk htls hap hca hwa hGB hIB hcnt hown hIL hdo
         hbx)
-    | 4 => exact adv_pre (by decide) (adv_at85 hsys hspL hlib hyB hFW htls hap hca hwa hGB hIB hcnt hown hIL hdo hbx)
+    | 4 => exact adv_pre (by decide) (adv_at85 hsys hspL hlib hyB hFWO htls hap hca hwa hGB hIB hcnt hown hIL hdo hbx)
     | 5 => exact adv_pre (by decide) (adv_at86 hsys hspL hlib hyB hstk htls hGB hIB hcnt hown hal hIL hdo hbx)
-    | 6 => exact adv_pre (by decide) (adv_at87 hsys hspL hlib hLB hyB hFW hstk htls hap hwa htbL hGB hIB hcnt hnr hown
+    | 6 => exact adv_pre (by decide) (adv_at87 hsys hspL hlib hLB hyB hFWO hstk htls hap hwa htbL hGB hIB hcnt hnr hown
         hstko hEo hIL hdo hbx)
-    | 7 => exact adv_pre (by decide) (adv_at90 hsys hspL hlib hLB hyB hFW hstk htls hap hwa htbL hGB hIB hcnt hnr hown
+    | 7 => exact adv_pre (by decide) (adv_at90 hsys hspL hlib hLB hyB hFWO hstk htls hap hwa htbL hGB hIB hcnt hnr hown
         hstko hEo hkeys hgot hal hklz hIL hdo hbx)
-    | 8 => exact adv_pre (by decide) (adv_at30 hsys hspL hlib hyB hFW hstk htls hap hGB hIB hcnt hown hIL hdo hbx)
-    | 9 => exact adv_pre (by decide) (adv_at35 hsys hspL hlib hyB hFW hstk htls hap hca hwa hGB hIB hcnt hown hIL hdo
+    | 8 => exact adv_pre (by decide) (adv_at30 hsys hspL hlib hyB hFWO hstk htls hap hGB hIB hcnt hown hIL hdo hbx)
+    | 9 => exact adv_pre (by decide) (adv_at35 hsys hspL hlib hyB hFWO hstk htls hap hca hwa hGB hIB hcnt hown hIL hdo
         hbx)
-    | 10 => exact adv_pre (by decide) (adv_at40 hsys hspL hlib hyB hFW hstk htls hap hGB hIB hcnt hown hIL hdo hbx)
-    | 11 => exact adv_pre (by decide) (adv_at49 hsys hspL hlib hLB hyB hFW hstk htls hap hwa htbL hGB hIB hcnt hnr hown
+    | 10 => exact adv_pre (by decide) (adv_at40 hsys hspL hlib hyB hFWO hstk htls hap hGB hIB hcnt hown hIL hdo hbx)
+    | 11 => exact adv_pre (by decide) (adv_at49 hsys hspL hlib hLB hyB hFWO hstk htls hap hwa htbL hGB hIB hcnt hnr hown
         hstko hIL hdo hbx)
-    | 12 => exact adv_pre (by decide) (adv_at53 hsys hspL hlib hLB hyB hFW hstk htls hap hwa htbL hGB hIB hcnt hnr hown
+    | 12 => exact adv_pre (by decide) (adv_at53 hsys hspL hlib hLB hyB hFWO hstk htls hap hwa htbL hGB hIB hcnt hnr hown
         hstko hIL hdo hbx)
-    | 13 => exact adv_pre (by decide) (adv_at56 hsys hspL hlib hLB hyB hFW hstk htls hap hwa htbL hGB hIB hcnt hnr hown
+    | 13 => exact adv_pre (by decide) (adv_at56 hsys hspL hlib hLB hyB hFWO hstk htls hap hwa htbL hGB hIB hcnt hnr hown
         hstko hIL hdo hbx)
-    | 14 => exact adv_pre (by decide) (adv_at58 hsys hspL hlib hyB hFW hstk htls hap hca hwa htbL hGB hIB hcnt hown hIL
+    | 14 => exact adv_pre (by decide) (adv_at58 hsys hspL hlib hyB hFWO hstk htls hap hca hwa htbL hGB hIB hcnt hown hIL
         hdo hbx)
-    | 15 => exact (adv_atFree hsys hspL hlib hR hL hy hFW hstk htls hap hba hwa htbL hk hLg hbo hbx hcnt hnr hown
+    | 15 => exact (adv_atFree hsys hspL hlib hR hL hy hFWO hstk htls hap hba hwa htbL hk hLg hbo hbx hcnt hnr hown
         hstko (startRs_pre (by decide)) (startRs_post (by decide)))
-    | 16 => exact (adv_post (by decide) (adv_at67 hsys hspL hlib hy hFW hstk htls hap hwa htbL hGA hcnt hown
+    | 16 => exact (adv_post (by decide) (adv_at67 hsys hspL hlib hy hFWO hstk htls hap hwa htbL hGA hcnt hown
         hks)).toL (by decide)
-    | 17 => exact (adv_post (by decide) (adv_atShim hsys hspL hlib hy hFW hstk htls hap hwa htbL hGA hcnt
+    | 17 => exact (adv_post (by decide) (adv_atShim hsys hspL hlib hy hFWO hstk htls hap hwa htbL hGA hcnt
         hown)).toL (by decide)
-    | 18 => exact (adv_post (by decide) (adv_atHooks hsys hspL hlib hL hy hFW hstk htls hap hca hba hwa htbL hGA hcnt
+    | 18 => exact (adv_post (by decide) (adv_atHooks hsys hspL hlib hL hy hFWO hstk htls hap hca hba hwa htbL hGA hcnt
         hnr hown hstko hEo hkh hkst)).toL (by decide)
-    | 19 => exact (adv_post (by decide) (adv_atHkReg hsys hspL hlib hL hy hFW hstk htls hap hba hwa htbL hGA hcnt hnr
+    | 19 => exact (adv_post (by decide) (adv_atHkReg hsys hspL hlib hL hy hFWO hstk htls hap hba hwa htbL hGA hcnt hnr
         hown hstko hEo hln hkr)).toL (by decide)
-    | 20 => exact (adv_post (by decide) (adv_atHk92 hsys hspL hlib hy hFW hstk htls hap hca hwa htbL hGA hcnt hown
+    | 20 => exact (adv_post (by decide) (adv_atHk92 hsys hspL hlib hy hFWO hstk htls hap hca hwa htbL hGA hcnt hown
         hkd hkg)).toL (by decide)
-    | 21 => exact (adv_post (by decide) (adv_atSh24 hsys hspL hlib hy hFW hstk htls hap hwa htbL hGA hcnt hown
+    | 21 => exact (adv_post (by decide) (adv_atSh24 hsys hspL hlib hy hFWO hstk htls hap hwa htbL hGA hcnt hown
         hkl)).toL (by decide)
-    | 22 => exact (adv_post (by decide) (adv_atHd11 hsys hspL hlib hL hy hFW hstk htls hap hba hwa htbL hGA hcnt hnr
+    | 22 => exact (adv_post (by decide) (adv_atHd11 hsys hspL hlib hL hy hFWO hstk htls hap hba hwa htbL hGA hcnt hnr
         hown hstko hEo hkst)).toL (by decide)
     | 23 => exact (adv_post (by decide) (adv_atHd12 hsys hspL hlib hy hFW hstk htls hap hca hwa htbL hGA hcnt hown hox
         hx0 hki hko hkc)).toL (by decide)

@@ -274,7 +274,7 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}
   (hL : StartLibs lib Call Spawn rt L.errnoOff B K Lg)
   (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
-  (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp)
+  (hFW : ∀ q, StartWrO L i (L.tb i) box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp)
   (htls : StartTlsIn L i (L.tb i)) (hap : StartStackApart L i rt sp box tp dp p wp np nl num)
   (hwa : StartWordsApart L i (L.tb i) box tp dp p wp np nl num)
   {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M) (hI : InvOk lib sp Inv)
@@ -592,7 +592,7 @@ theorem lz_cas (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0) (hIB : ∀ s, Inv s 
   have hLz : LzPc s.pc := ⟨kl, 30, hpl, by decide, hu.pc⟩
   have hl : ¬ lib s.pc := not_lib_lz hlib hLz
   have hA := cas_stepA (Spawn := Spawn) (tb := (L.tb i)) (F := F) (Wa := fun _ ↦ False) hpl hy
-    (fun q hF hd ↦ hFW q (.inr (.inr (.inr (.inr (.inr (.inr (.inl hd))))))) hF) hu.pc hl hf.common.dtors hal
+    (fun q hF hd ↦ hFW q (.inr (.inr (.inr (.inr (.inl hd))))) hF) hu.pc hl hf.common.dtors hal
   have hs : StepP lib Call Spawn (L.tb i) F (fun _ ↦ False) (StartRd L i box tp dp p wp np nl num) R Lg
       (StartPlace lib) Inv s _ :=
     StepP.mono (fun _ h ↦ h) (fun _ h ↦ h) (fun q h ↦ .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl h))))))))
