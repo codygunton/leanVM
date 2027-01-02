@@ -90,7 +90,7 @@ variable {b : ProverX64V3Clmul.Shim.Ctx} {R M : BitVec 64 → Prop} {t : Option 
 def lowered (m : MachineData) : MachineData := { m with regs := m.regs.set64 .rsp (rspOf m - 4096#64) }
 
 /-- **The clause on the build's entry**: its premises at a state at 118 that has the memory of a call between two calls of the process, and `100000` bytes of stack. -/
-theorem TwoCall.build_entry (h : TwoCall b R M t) (hc : PoolCold b.σ₀ tbP (tbP + addrOf workerIdDtpoffLabel) offT M b.m0.dmem) (hp : ∀ T p wp sc, sc.tbs 0 = tbP → sc.off = offT → PoolReady b.σ₀ T p wp (tbP + addrOf workerIdDtpoffLabel) sc b.m0.dmem → PoolPlacement b.σ₀ T p wp (tbP + addrOf workerIdDtpoffLabel) sc b.m0.dmem) :
+theorem TwoCall.build_entry (h : TwoCall b R M t) (hc : PoolCold b.σ₀ tbP (tbP + addrOf workerIdDtpoffLabel) offT M b.m0.dmem ∨ PoolWarmFrozen b.σ₀ tbP (tbP + addrOf workerIdDtpoffLabel) offT M b.m0.dmem) (hp : ∀ T p wp sc, sc.tbs 0 = tbP → sc.off = offT → PoolReady b.σ₀ T p wp (tbP + addrOf workerIdDtpoffLabel) sc b.m0.dmem → PoolPlacement b.σ₀ T p wp (tbP + addrOf workerIdDtpoffLabel) sc b.m0.dmem) :
     ImageLink proveImage tbP ∧ LeftReadyFrozen proveImage b.rt b.σ₀ tbP (tbP + addrOf workerIdDtpoffLabel) offT M (lowered b.m0) ∧ RtPre b.rt 100000 b.σ₀ (lowered b.m0) ∧
       StackOffLive b.σ₀ (rspOf (lowered b.m0) - BitVec.ofNat 64 100000) (100000 + 8) ∧
       (∀ q, ProverAsm.Statement.Commit.X64.InRegions [(rspOf (lowered b.m0) - BitVec.ofNat 64 100000, 100000 + 2888)] q → ¬ StartStatic q ∧ (M q → Still tbP (lowered b.m0).dmem q)) ∧
@@ -111,7 +111,7 @@ theorem TwoCall.build_entry (h : TwoCall b R M t) (hc : PoolCold b.σ₀ tbP (tb
     omega)
   have img : ∀ r ∈ (proveImage.fixed ++ proveImage.writable) ++ proveImage.cells tbP, r ∈ (proveImageAll.fixed ++ proveImageAll.writable) ++ proveImageAll.cells tbP := fun r hr ↦
     (List.mem_append.1 hr).elim (fun hr ↦ List.mem_append_left _ (prove_sub_all.all hr)) fun hr ↦ List.mem_append_right _ (prove_sub_all.cells tbP hr)
-  refine ⟨link_two.of_sub prove_sub_all, ⟨⟨hr.2.1, hr.2.2.1, hr.2.2.2.2.1⟩, ⟨K.ready.topology, .inl hc, K.ready.starts, K.ready.tables, K.ready.tablesMem, K.ready.panic, K.ready.env, K.ready.random, K.ready.inTask, K.ready.thread⟩, fun p hp ↦ ⟨(K.safe p hp).1, (K.safe p hp).2.1, fun ⟨r, hr, hx⟩ ↦ (K.safe p hp).2.2 ⟨r, prove_sub_all.all hr, hx⟩⟩,
+  refine ⟨link_two.of_sub prove_sub_all, ⟨⟨hr.2.1, hr.2.2.1, hr.2.2.2.2.1⟩, ⟨K.ready.topology, hc, K.ready.starts, K.ready.tables, K.ready.tablesMem, K.ready.panic, K.ready.env, K.ready.random, K.ready.inTask, K.ready.thread⟩, fun p hp ↦ ⟨(K.safe p hp).1, (K.safe p hp).2.1, fun ⟨r, hr, hx⟩ ↦ (K.safe p hp).2.2 ⟨r, prove_sub_all.all hr, hx⟩⟩,
     K.file.of_sub prove_sub_all, (K.loader.of_sub prove_sub_all).of_same fun _ _ _ _ ↦ rfl, fun r hr ↦ K.image r (img r hr), K.hole⟩, ⟨⟨?_, ?_, ?_⟩, hr.2.1, hr.2.2.1, fun q hq ↦ hr.2.2.2.1 q (low hq), hr.2.2.2.2.1, fun l hl i hi hx ↦ hr.2.2.2.2.2 l hl i hi (low hx)⟩, ?_, ?_, hp⟩
   · show 100000 ≤ (rspOf b.m0 - 4096#64).toNat
     bv_omega
@@ -142,7 +142,7 @@ theorem build_entry_detected : ∃ rt k σ M m, Placed ProverX64V3Clmul.Prove.Cp
   have no : ∀ {T p wp cell sc}, ¬ PoolReady b.σ₀ T p wp cell sc b.m0.dmem := fun {T _ _ _ _} hr ↦ by
     have e : 2 = T := topologyAt_unique h2 hr.1.1
     exact not_uninit hr (Nat.le_of_eq e) h1
-  obtain ⟨a1, a2, a3, a4, a5, a6⟩ := h.build_entry (h.state.ready.pool.resolve_right fun ⟨_, _, _, _, _, _, hr, _⟩ ↦ no hr) fun _ _ _ _ _ _ hr ↦ (no hr).elim
+  obtain ⟨a1, a2, a3, a4, a5, a6⟩ := h.build_entry (.inl (h.state.ready.pool.resolve_right fun ⟨_, _, _, _, _, _, hr, _⟩ ↦ no hr)) fun _ _ _ _ _ _ hr ↦ (no hr).elim
   exact ⟨b.rt, k, b.σ₀, M, lowered b.m0, hk, a1, a2, a3, a4, a5, a6, h2, h1⟩
 
 /-- **A dispatch that changes nothing, with a pool of two threads**: all premises of `P05PreservePlacement`, for no block handed back. -/

@@ -152,8 +152,8 @@ theorem table_none {σ : RtState} {d : DataMem} {t : Option ProverX64V3Clmul.Hin
   | some _ => exact absurd (h.2.2.2.2.1.2.symm.trans h0.2) (by decide)
 
 /-- The later call, with a ready pool of two threads. -/
-theorem warm_call : ∃ b R M, TwoCall b R M none ∧ ¬ PoolUninit b.m0.dmem ∧ TopologyAt 2 b.m0.dmem ∧ b.σ₀.tls 1 ≠ 0 := by
-  obtain ⟨_⟩ := WarmProve.end_exists
+theorem warm_call_at [ProverAsm.Runtime.LibcWitness.Two.End] : ∃ b R M, TwoCall b R M none ∧ ¬ PoolUninit b.m0.dmem ∧ TopologyAt 2 b.m0.dmem ∧ b.σ₀.tls 1 ≠ 0 ∧ b.σ₀ = LaterCall.σL ∧
+    ∀ q : BitVec 64, q.toNat < 0x40000008 → b.m0.dmem.get? q = (LaterCall.dL Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt)).get? q := by
   obtain ⟨k0, hk⟩ := prove2
   have hX : LaterCall.InWindows := fun l hl ↦ windows2 l hl
   obtain ⟨K, hTop, hU, h1, -, -, hIn, -, hI, hO, -, -⟩ := LaterCall.premisesL hostFacts2 ColdFill.threads2 hX hk
@@ -175,7 +175,7 @@ theorem warm_call : ∃ b R M, TwoCall b R M none ∧ ¬ PoolUninit b.m0.dmem �
       exact far ProverX64V3Clmul.Hints.tableLabel (by decide +kernel) _ (by unfold ProverX64V3Clmul.Hints.onceOff; omega)
   obtain rfl := table_none hI2.ready.table tab
   refine ⟨retB (warmB k0), LaterCall.inputR, _, ⟨rfl, rfl, hk, { K2 with table := hI2.ready.table, tableApart := hI2.ready.tableApart }, J, fun p hp ↦ ?_, hI2, hO2, hret, rfl, rfl⟩, fun hu ↦ hU (hu.of_agree fun i hi ↦ ?_),
-    ProverX64V3Clmul.Runtime.TopologyAt.of_agree hTop fun i hi ↦ far topologyLabel (by decide +kernel) i (Nat.lt_of_lt_of_le hi (by decide)), h1⟩
+    ProverX64V3Clmul.Runtime.TopologyAt.of_agree hTop fun i hi ↦ far topologyLabel (by decide +kernel) i (Nat.lt_of_lt_of_le hi (by decide)), h1, rfl, fun q hq ↦ ?_⟩
   · show ((retWritten _).dmem.get? p).isSome
     rw [retWritten_get]
     split
@@ -184,6 +184,17 @@ theorem warm_call : ∃ b R M, TwoCall b R M none ∧ ¬ PoolUninit b.m0.dmem �
   · have hf := far poolLabel (by decide +kernel) (8 + i) (by omega)
     rw [← ProverAsm.Runtime.add_ofNat_add] at hf
     exact hf.symm
+  · refine (retWritten_get _ q).trans (ite_eq_right fun h ↦ ?_)
+    have h3 : rspOf (LaterCall.mL Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt)) = 0x40000008#64 := rfl
+    have h : (q - rspOf (LaterCall.mL Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt))).toNat < 8 := h
+    rw [h3] at h
+    bv_omega
+
+/-- `warm_call_at`, without the memory. -/
+theorem warm_call : ∃ b R M, TwoCall b R M none ∧ ¬ PoolUninit b.m0.dmem ∧ TopologyAt 2 b.m0.dmem ∧ b.σ₀.tls 1 ≠ 0 := by
+  obtain ⟨_⟩ := WarmProve.end_exists
+  obtain ⟨b, R, M, h, h1, h2, h3, -⟩ := warm_call_at
+  exact ⟨b, R, M, h, h1, h2, h3⟩
 
 private theorem only_sub : execOnly.Sub pinnedImage where
   tables _ h := List.mem_append_right _ h
