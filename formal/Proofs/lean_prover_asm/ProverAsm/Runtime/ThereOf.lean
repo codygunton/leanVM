@@ -23,7 +23,8 @@ open ProverAsm.Statement.Commit.X64
 
 public section
 
-variable [Host] {rt : Runtime} {S S' T : Nat} {σ0 σ : RtState} {pool wp cell : BitVec 64} {sc : Scratches}
+section
+variable [Kraken.Labels] {rt : Runtime} {S S' T : Nat} {σ0 σ : RtState} {pool wp cell : BitVec 64} {sc : Scratches}
   {rs : List (BitVec 64 × Nat)} {m md : MachineData} {job : Job} {lines : Nat → BitVec 64 × Nat} {slot priv : BitVec 64 → Prop} {d : DataMem} {vt : BitVec 64}
 
 /-- What the pool's threads may write is a matter of the threads' places only. -/
@@ -31,7 +32,7 @@ theorem lateMem_same (h : SameThreads σ0 σ) {tbs : Nat → BitVec 64} {q : Bit
   unfold LateMem StartMem at *
   rwa [h.2] at hq
 
-omit [Host] in
+omit [Kraken.Labels] in
 theorem inRange_ofLt {a : BitVec 64} {n i : Nat} (hi : i < n) : InRange a n (a + BitVec.ofNat 64 i) := by
   unfold InRange
   rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
@@ -53,6 +54,12 @@ theorem poolMem_thr (hT2 : 2 ≤ T) (L : CallSince T pool wp rs σ0 sc.lines m.d
 theorem poolMem_since (hT2 : 2 ≤ T) (L : CallSince T pool wp rs σ0 sc.lines m.dmem σ lines d) {q : BitVec 64}
     (hq : PoolMem pool wp T d q) : PoolMem pool wp T m.dmem q ∨ StartMem σ0 T sc.tbs q :=
   (poolMem_thr hT2 L hq).imp_right fun ⟨i, h0, hi, h⟩ ↦ .inl ⟨i, h0, hi, .inl h⟩
+
+end
+
+section
+variable [Host] {rt : Runtime} {S S' T : Nat} {σ0 σ : RtState} {pool wp cell : BitVec 64} {sc : Scratches}
+  {rs : List (BitVec 64 × Nat)} {m md : MachineData} {job : Job} {lines : Nat → BitVec 64 × Nat} {slot priv : BitVec 64 → Prop} {d : DataMem} {vt : BitVec 64}
 
 /-- **A call's own writes keep the workers' numbers**, from its entry `m`: what it writes is its stack, the runtime's memory, a GOT slot or
 one of its regions (`hw`), and `SharedApart` puts the workers' memory off all of these: each `WORKER_ID` word, and, with two threads or more,
@@ -339,6 +346,8 @@ theorem poolReady_of_since (E : EntryOk rt S σ0 T pool wp cell sc rs vt m) (L :
 
 #guard_axioms poolThere_of_since
 #guard_axioms poolReady_of_since
+
+end
 
 end
 

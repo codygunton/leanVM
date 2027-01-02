@@ -43,7 +43,7 @@ structure CallSince [Kraken.Labels] (T : Nat) (pool wp : BitVec 64) (rs : List (
   ids : WorkerIdsSet T wp σ.tls d → WorkerIdsSet T wp σ.tls d'
 
 section
-variable [Host] {T : Nat} {pool wp : BitVec 64} {rs : List (BitVec 64 × Nat)} {σ σ1 σ2 : RtState} {l l1 l2 : Nat → BitVec 64 × Nat}
+variable [Kraken.Labels] {T : Nat} {pool wp : BitVec 64} {rs : List (BitVec 64 × Nat)} {σ σ1 σ2 : RtState} {l l1 l2 : Nat → BitVec 64 × Nat}
   {d d1 d2 : DataMem}
 
 theorem CallSince.refl : CallSince T pool wp rs σ l d σ l d where
@@ -84,6 +84,12 @@ theorem CallSince.trans (h : CallSince T pool wp rs σ l d σ1 l1 d1) (h' : Call
       · exact .inr ⟨h3, h2.trans h4⟩
     · exact .inr ⟨h1, h2.trans (congrFun h.threads.2 i)⟩
   ids hi := h.threads.1 ▸ h'.ids (h.threads.1 ▸ h.ids hi)
+
+end
+
+section
+variable [Host] {T : Nat} {pool wp : BitVec 64} {rs : List (BitVec 64 × Nat)} {σ σ1 σ2 : RtState} {l l1 l2 : Nat → BitVec 64 × Nat}
+  {d d1 d2 : DataMem}
 
 /-- `CallSince`, where the workers' array and its pointer and the workers' `WORKER_ID` words are as they were. -/
 theorem CallSince.of_agree (hk : KeptOff (Loose σ T l rs d) d d1) (ho : ∀ q, σ1.own q → Loose σ T l rs d q)
