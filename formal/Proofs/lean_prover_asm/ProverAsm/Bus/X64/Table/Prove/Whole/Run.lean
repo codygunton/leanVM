@@ -85,7 +85,7 @@ def AtFinal [Host] (c : TCall) (k : Nat) : MachineState → Prop := At k 5066 fu
 
 /-- The return. -/
 def AtEnd [Host] (c : TCall) (st : MachineState) : Prop :=
-  ∃ σ' d res cb sp bytes pv, cb.length = 6 ∧ transcriptRun (sentAt c.a 6 0) c.a.ps.sponge = some (d, sp, bytes) ∧ Done.Ended c d res cb sp bytes pv σ' st
+  ∃ σ' d res cb sp bytes pv, cb.length = 6 ∧ res ≠ 0 ∧ res.toNat % 8 = 0 ∧ (Done.outBlocks res cb pv).Nodup ∧ transcriptRun (sentAt c.a 6 0) c.a.ps.sponge = some (d, sp, bytes) ∧ Done.Ended c d res cb sp bytes pv σ' st
 
 end
 
@@ -164,7 +164,11 @@ theorem finish {km kp : Nat} (he : Entry c) (hp : Placed tableCode k) (L : Table
       · obtain ⟨hpc, σ3, cb3, h⟩ := h
         exact from_at (ih (i + 1) (by omega)) ⟨hpc, _, _, _, _, _, _, _, _, _, h⟩
       · obtain ⟨hpc, σ3, cb3, h⟩ := h
-        exact from_at (stretch_then (Done.done he hp hfr hdr hdS) fun st ⟨σ4, h4⟩ ↦ stretch_end (.inl ⟨σ4, _, _, _, _, _, _, h.count, h.run, h4⟩)) ⟨hpc, h⟩
+        have hk := h.finals.body.keptC (he.home (by omega))
+        have hnd := own_nodup hk
+        rw [List.append_assoc] at hnd
+        have hr := own_live hk (b := (res, 6 * claimsBytes)) (List.mem_append_left _ (List.mem_append_right _ (.head _)))
+        exact from_at (stretch_then (Done.done he hp hfr hdr hdS) fun st ⟨σ4, h4⟩ ↦ stretch_end (.inl ⟨σ4, _, _, _, _, _, _, h.count, hr.2.2.1, h.align, (List.nodup_append.mp hnd).2.1, h.run, h4⟩)) ⟨hpc, h⟩
   rintro m ⟨σ', lines, P, d, sp, bytes, pv, h⟩
   refine stretch_then (Final.final he hp L.forms.malloc L.tls L.plt hS) (fun st ⟨hpc, σ1, res, h⟩ ↦ from_at (loop 6 0 rfl) ⟨hpc, _, _, _, _, _, _, _, _, _, h⟩) m h
 

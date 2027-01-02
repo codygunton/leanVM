@@ -6,13 +6,14 @@ import ProverAsm.Bus.X64.Table.Prove.Whole.Lib
 import ProverAsm.Bus.X64.Table.Prove.Join
 import ProverAsm.Bus.X64.Table.Prove.Whole.Stops
 import ProverAsm.Bus.X64.Table.Prove.Whole.AtRound
+import ProverAsm.Bus.X64.Table.Prove.Whole.EndRow
 import ProverAsm.Runtime.X64.Reach
 import ProverAsm.Heavy
 
 /-!
-# C8.09 from the stretches
+# C8.09 and C8.10 from the stretches
 
-`table_rounds`: the row `TableRoundLoop`, with the loop over the tables' messages (`MessagesAll`) as a premise.
+`table_rounds`, `table_return`: the rows `TableRoundLoop` and `TableReturn`, with the loop over the tables' messages (`MessagesAll`) as a premise.
 -/
 
 namespace ProverAsm.Bus.X64.Table.Prove
@@ -20,7 +21,7 @@ namespace ProverAsm.Bus.X64.Table.Prove
 open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64
 open ProverAsm.Contract.Bus ProverAsm.Contract.Prove.Cut ProverAsm.Bus.X64.BodyKit ProverAsm.Model.Table
-open ProverAsm.Contract.Bus.Rows (tableCode tableJobAllocs BusCalls busStack TableCall TableRoundLoop FromTable)
+open ProverAsm.Contract.Bus.Rows (tableCode tableJobAllocs BusCalls busStack TableCall TableRoundLoop TableReturn FromTable)
 
 set_option Elab.async false
 
@@ -76,8 +77,16 @@ theorem table_rounds {rt : Runtime} {S0 Sw : Nat} {tb cell : BitVec 64} {offS : 
     have H : HomeC c := he.home (by have := L.room; omega)
     exact stretch_then (to_final he hp L hM) fun st h ↦ stretch_end (h.elim (fun ⟨hpc, σ', lines, P, d, sp, bytes, pv, h⟩ ↦ .inl ⟨hpc, final_row he H h⟩) fun h ↦ .inr (.inl h))
 
+/-- **C8.10**, with the loop over the tables' messages as a premise. -/
+theorem table_return {rt : Runtime} {S0 Sw : Nat} {tb cell : BitVec 64} {offS : Nat} (hm : MessagesAll S0 Sw) : TableReturn rt S0 Sw tb cell offS :=
+  row_of hm fun c k km kp calls e1 e2 e3 he _ hp L hM hkm hkp ↦ by
+    subst e1 e2 e3
+    have H : HomeC c := he.home (by have := L.room; omega)
+    exact stretch_then (to_end he hp L hM hkm hkp) fun st h ↦ stretch_end (h.imp_left (end_row he H))
+
 end
 
+#guard_axioms table_return
 #guard_axioms table_rounds
 
 end ProverAsm.Bus.X64.Table.Prove
