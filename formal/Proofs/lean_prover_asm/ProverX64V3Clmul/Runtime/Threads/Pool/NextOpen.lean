@@ -14,7 +14,7 @@ The rest of `d₀` is whatever the idle pool and the library left, and the facts
 
 - `rtAt`, `live`, `threads`, `own`, `kept`, `hole`: the runtime's state `σ'` at `d₀` (LibraryView; to be one clause of
   `LibModel`, not yet in Design);
-- `rseq`: thread 0's `rseq` area (`Rseq` at `L.tp 0`, which the kernel writes at any moment) is the runtime's or
+- `rseq`: thread 0's `rseq` area (`Rseq L 0`, which the kernel writes at any moment) is the runtime's or
   unmapped at `o` (LibraryView: Design's `LibCalls.own` holds each thread's `rseq` area);
 - `idle`: each byte an idle pool touches, or static it writes, is one it may write late (`LateFree`), the runtime's,
   or the generation or `Pool::entry` (the layout: an obligation of the end theorem on `L`,
@@ -49,12 +49,12 @@ structure IdleView [Host] (rt : Runtime) (S T : Nat) (wp : BitVec 64) (tbs : Nat
   own : ∀ q, σ'.own q → σ.own q ∨ (o.data.dmem.get? q).isNone
   kept : KeptOff σ.own o.data.dmem d₀
   hole : ∀ q, InHole q → (o.data.dmem.get? q).isNone → (d₀.get? q).isNone
-  rseq : ∀ q, Rseq (L.tp 0) q → σ.own q ∨ (o.data.dmem.get? q).isNone
+  rseq : ∀ q, Rseq L 0 q → σ.own q ∨ (o.data.dmem.get? q).isNone
   idle : ∀ q, IdleBytes L q ∨ L.statics q →
     LateFree σ wp T tbs q ∨ σ.own q ∨ InRange (reg m .rdi) 8 q ∨ InRange (reg m .rdi + BitVec.ofNat 64 poolEntry) 8 q
   woken : Woken T wp σ.thr o.data.dmem d₀
   ids : WorkerIdsSet T wp tbs o.data.dmem → WorkerIdsSet T wp tbs d₀
-  cover : ∀ q, ¬ (IdleBytes L q ∨ L.statics q ∨ σ.own q ∨ (o.data.dmem.get? q).isNone) → ¬ Rseq (L.tp 0) q →
+  cover : ∀ q, ¬ (IdleBytes L q ∨ L.statics q ∨ σ.own q ∨ (o.data.dmem.get? q).isNone) → ¬ Rseq L 0 q →
     X64.Mine L H q
   keep : ∀ q, OpenKeep S slot priv m q ∨ InRange (rspOf m + 8#64) 8 q → X64.Mine L H q ∨ InRange (reg m .rdi) 8 q
   gen : ∀ q, InRange (reg m .rdi) 8 q → d₀.get? q = o.data.dmem.get? q
