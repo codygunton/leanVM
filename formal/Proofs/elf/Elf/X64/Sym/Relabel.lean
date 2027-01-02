@@ -528,6 +528,7 @@ theorem run_relabel (hjt : JtDirect code jt) {i : Nat} {S : SState} {lv : List L
 theorem jtDirect_jumpTable (code : List Directive) (hnj : noJmpVal code = true) :
     JtDirect code (jumpTable code) := by
   refine ⟨fun i j h ↦ ?_, hnj⟩
+  unfold jumpTable at h
   obtain ⟨⟨d, i'⟩, hm, hf⟩ := List.mem_filterMap.mp (mem_of_lookup h)
   rw [List.mem_zipIdx_iff_getElem?] at hm
   simp only at hm hf
