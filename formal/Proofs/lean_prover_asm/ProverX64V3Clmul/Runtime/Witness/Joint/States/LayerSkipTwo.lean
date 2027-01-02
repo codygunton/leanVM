@@ -19,7 +19,7 @@ namespace ProverAsm.Witness.LayerTwo
 open NativeRustcX64 hiding rcAddr
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier ProverAsm.Runtime ProverAsm.Statement
 open ProverAsm.Runtime.LibcWitness (wrt)
-open ProverAsm.Runtime.LibcWitness.Two (End)
+open ProverAsm.Runtime.LibcWitness.Two (End tbE)
 open ProverAsm.Witness.TwoState ProverAsm.Witness.WarmProve ProverAsm.Witness.EntryProve ProverAsm.Witness.KeccakValues ProverAsm.Witness.ImageWindows
 open ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Witness.PlaceCells (startOf)
@@ -85,23 +85,36 @@ variable [Kraken.Labels] [End] {G C : Label → Nat}
 /-- **The entry and what the linked file has there**, for a library that owns the hole. -/
 theorem layer_linked_two {S B : Nat} (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 0x100000) {inputs : Array KeccakState} (h1 : 1 ≤ inputs.size) (h2 : inputs.size ≤ 512) {col : Array K}
     (hcol : ProverAsm.Model.KeccakGkr.Witness.WrittenBy 5 inputs col) {n : Nat} (hn : n < keccakDepth) {cl : KeccakClaim} (hp : cl.point.length = 6) (hw : cl.weights.length = 1600) (hmu : cl.mu.length = 16) :
-    ∃ (a : ProveLayer.Row.LayerArgs) (m : MachineData), a.X.T = 2 ∧ ProveLayer.Row.LayerEntry ((wrt B).unmapped InHole) S tbP cellW (C scratchDtpoffLabel) a n m ∧ LinkedAt ((wrt B).unmapped InHole) S tbP a m := by
+    ∃ (a : ProveLayer.Row.LayerArgs) (m : MachineData), a.X.T = 2 ∧ ProveLayer.Row.LayerEntry ((wrt B).unmapped InHole) S tbP cellW (C scratchDtpoffLabel) a n m ∧ LinkedAt (C scratchDtpoffLabel) a m := by
   obtain ⟨a, m, e1, -, -, -, h, ⟨e2, e3⟩, ⟨_, g⟩, hd⟩ := layer_entry_good (B := B) hF hT hS h1 h2 hcol hn hp hw hmu
-  refine ⟨rowArgs a InHole, m, e1, row_addOwn h fun q hq ↦ g.none' q (Nat.le_trans (by decide) hq.1), ⟨⟨fun q hq ↦ ?_, idx_zero hF hd, vt_wrap hF, ?_⟩, ?_, ?_⟩⟩
-  · show ¬ProverX64V3Clmul.KeccakGkr.Prove.Used a.X a.lines m.dmem q
-    rw [e2, e3]
-    exact img_free hF hT g hq
-  · show NoWrap a.X.cell 8
-    rw [e2]
-    exact cell_wrap hT
-  · have h := part_at hF (l := ProveLayer.skipK.vt) (by decide +kernel) (o := 0) (n := 48) (by decide)
-    have e : (addrOf ProveLayer.skipK.vt).toNat = idxAddr proveLabels ProveLayer.skipK.vt + 0 := (congrArg BitVec.toNat (BitVec.add_zero _)).symm.trans h.1
+  refine ⟨rowArgs a InHole, m, e1, row_addOwn h fun q hq ↦ g.none' q (Nat.le_trans (by decide) hq.1), ⟨fun l hl ↦ ?_, fun i hi q h' ⟨r, hr, hq⟩ ↦ ?_, fun l hl ↦ ?_⟩⟩
+  · have hw := (index_at hF data_mle hl).2.2
+    have e := part_at hF (tls_label hl) (o := 8) (n := 8) (by decide)
+    refine hw.of_agree fun i hi ↦ hd _ ?_
+    have h2 : (addrOf l + 8#64).toNat = idxAddr proveLabels l + 8 := e.1
+    have := e.2
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat, h2]
+    omega
+  · have hi : i < a.X.T := hi
+    rw [e1] at hi
+    have h' : TlsByte ⟨a.X.tbs, C scratchDtpoffLabel, a.lines⟩ i q := h'
+    rw [e2] at h'
+    have h3 := (fixed_off hF hr hq).1
+    have key : ∀ x ∈ warmLocals, InRange (tbE i + addrOf x.1) x.2 q → False := fun x hx h ↦ by
+      have := local_block hT hi hx h
+      omega
+    rcases h' with h | h | ⟨-, x, hx, h⟩
+    · have h : InRange (scratchCell (tbE i) (C scratchDtpoffLabel)) scratchCellBytes q := h
+      rw [cell_eq hT] at h
+      exact key _ scratch_mem h
+    · exact key _ worker_mem h
+    · exact key x (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hx)) h
+  · have hl' : l ∈ proveLabels := (by decide +kernel : ∀ l ∈ ProveLayer.ToSkip.layerVts, l ∈ proveLabels) l hl
+    have h := part_at hF hl' (o := 0) (n := 48) (by decide)
+    have e : (addrOf l).toNat = idxAddr proveLabels l + 0 := (congrArg BitVec.toNat (BitVec.add_zero _)).symm.trans h.1
     have := h.2
     show _ + 48 ≤ _
     omega
-  · show a.X.tb = tbP
-    rw [e2]
-    exact tb_eq.symm
 
 end
 
@@ -114,7 +127,7 @@ attribute [local instance high] instLabelsOfHost
 
 /-- **All premises of `layer_to_skip` hold together**, with two threads, for each layer: the placed code of the prover, the contracts of the library, no data in the hole, the stack, the entry and what the linked file has there. -/
 theorem layer_skip_two : ∃ (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) (off k S : Nat), ProveLayer.Row.BusCalls rt S0 Sw tb cell off ∧ HoleOff rt ∧ Placed ProveLayer.Row.layerCode k ∧ ProveLayer.Row.layerStack S0 ≤ S ∧
-    rt.budget = S0 ∧ ∀ n < keccakDepth, ∃ (a : ProveLayer.Row.LayerArgs) (m : MachineData), a.X.T = 2 ∧ 640 * a.X.T < 2 ^ 63 ∧ ProveLayer.Row.LayerEntry rt S tb cell off a n m ∧ LinkedAt rt S tb a m := by
+    rt.budget = S0 ∧ ∀ n < keccakDepth, ∃ (a : ProveLayer.Row.LayerArgs) (m : MachineData), a.X.T = 2 ∧ ProveLayer.Row.LayerEntry rt S tb cell off a n m ∧ LinkedAt off a m := by
   obtain ⟨_⟩ := end_exists
   have hB := States.busCalls_two (startOf cellsAt scratchDtpoffLabel)
   obtain ⟨k, hk⟩ := ProveLayer.ToSkip.placed_in hB.list 6 34 rfl rfl
@@ -123,7 +136,7 @@ theorem layer_skip_two : ∃ (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) 
   refine ⟨_, _, _, _, _, _, k, ProveLayer.Row.layerStack States.holeLib.budget, ⟨hB.list, hB.more, hB.contracts, hB.df, Nat.le_trans (by omega) hB.worker⟩, States.holeOff_lib, hk, Nat.le_refl _, rfl, fun n hn ↦ ?_⟩
   obtain ⟨a, m, h1, h2, h3⟩ := layer_linked_two (B := States.libBudget) (S := ProveLayer.Row.layerStack States.holeLib.budget) hostFacts2 ColdFill.threads2 (by decide) (inputs := #[default]) (Nat.le_refl 1) (by decide) hcol hn hp hw hmu
   rw [show cellW = tbP + addrOf workerIdDtpoffLabel from by rw [tb_eq]; rfl] at h2
-  exact ⟨a, m, h1, by rw [h1]; decide, h2, h3⟩
+  exact ⟨a, m, h1, h2, h3⟩
 
 #guard_axioms layer_skip_two
 
