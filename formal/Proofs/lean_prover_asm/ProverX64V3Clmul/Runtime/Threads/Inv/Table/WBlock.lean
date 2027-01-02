@@ -149,6 +149,10 @@ inductive XR where
   | join
   /-- `gated` → `idle12` (no fact): the entry word closed (199 to 190), the phase `idle`. -/
   | toIdle
+  /-- `idleZ` → `idleRZ`: `R13 := [rsp+64]`, `FrR` (90). -/
+  | frLd
+  /-- `park 1` → `park 2`: `[rsp+24] := 0` (157). -/
+  | z24
   deriving DecidableEq
 
 /-- The rule's check. -/
@@ -164,16 +168,24 @@ def XR.ok : XR → LK → SState → List (SBool × Bool) → LK → Bool
       S'.reg .rcx == some (.bin .add .W64 (.reg .rax) (.lit 1)) &&
       cs.contains (.msb .W64 (.bin .and .W64 (.reg .rax) (.reg .rax)), false)
   | .toIdle, K, S', _, K' => K == .gated && K' == .idle12 && keepR [.r12] S'
+  | .frLd, K, S', _, K' => K == .idleZ && K' == .idleRZ && S'.reg .r13 == some (.load 0 64 8) &&
+      S'.flags.zf == some .flagZF && unwr S' [64]
+  | .z24, K, S', _, K' => K == .park 1 && K' == .park 2 && keepR [.r12, .r13] S' && unwr S' [64] &&
+      (List.range 8).all fun j ↦ findWrite 0 (24 + j) S'.mem == some (.lit 0, j)
 
 /-- The rules. -/
-def XR.all : List XR := [.frR, .recd, .pw, .park9, .r13, .join, .toIdle]
+def XR.all : List XR := [.frR, .recd, .pw, .park9, .r13, .join, .toIdle, .frLd, .z24]
+
+/-- **The atoms of the place an exit goes to, set by the run**: RAX the frame word `[rsp+16]` (79). -/
+def uxEst (as : List Atom) (S : SState) : Bool :=
+  as.all fun a ↦ a == .raxF16 && S.reg .rax == some (.load 0 16 8) && unwr S [16]
 
 /-- The blocks of the loop. -/
 def wBlocks : List Blk :=
   [⟨56, 58, 59, .idle, []⟩, ⟨67, 75, 75, .idleR, [.below]⟩, ⟨81, 82, 83, .idleC, [.nlt2, .ne2]⟩,
    ⟨85, 85, 86, .idleC2, []⟩, ⟨95, 102, 102, .idleR, [.below]⟩, ⟨148, 148, 149, .park 0, []⟩,
    ⟨163, 172, 173, .park 2, [.f24]⟩, ⟨190, 190, 191, .idle12, []⟩, ⟨198, 200, 201, .gated, []⟩,
-   ⟨206, 206, 207, .idle12, []⟩]
+   ⟨206, 206, 207, .idle12, []⟩, ⟨79, 79, 80, .idleR, []⟩, ⟨90, 90, 91, .idleZ, []⟩, ⟨157, 157, 158, .park 1, []⟩]
 
 /-- The block whose places hold `j`. -/
 def blkAt (j : Nat) : Option Blk := wBlocks.find? fun b ↦ decide (b.e < j ∧ j ≤ b.last)
@@ -185,8 +197,8 @@ def shapeOk (S : SState) : Bool := S.regions == [72, 16] && S.roRegions == [1]
 blocks with no atoms, whose kind is `K` or weaker with the footprints kept and its frame words unwritten, or whose
 facts an exit rule establishes (`XR`). -/
 def bExit (K : LK) (S' : SState) (cs : List (SBool × Bool)) (J' : Nat) : Bool :=
-  decide (J' < wCode.length) && ux J' == [] && (blkAt J').isNone && symOk S' && keepR baseR S' && shapeOk S' &&
-    unwr S' [8, 16, 56] &&
+  decide (J' < wCode.length) && uxEst (ux J') S' && (blkAt J').isNone && symOk S' && keepR baseR S' &&
+    shapeOk S' && unwr S' [8, 16, 56] &&
     ((lk J' == K || K.weak (lk J')) && keep0 K S' && keep0 (lk J') S' && unwr S' (lk J').fro ||
       XR.all.any fun x ↦ x.ok K S' cs (lk J'))
 
@@ -742,6 +754,28 @@ theorem XIn.rem64 (h : XIn L m0 K tb d0 pc0 m S' cs l) (hu : unwr S' [64] = true
     frRem l = frRem ⟨d0, pc0⟩ := by
   unfold frRem; rw [h.sp]; exact wordOf_congr fun j hj ↦ h.word (by omega) hu j hj
 
+/-- **A frame word the run loaded** is the entry's word there. -/
+theorem XIn.load (h : XIn L m0 K tb d0 pc0 m S' cs l) {o : Nat} (ho : o + 8 ≤ 72) :
+    (Sym.load 0 o 8).eval (bE L d0) = BitVec.ofNat 64 (wordOf d0.dmem (rspOf d0 + BitVec.ofNat 64 o) 8) :=
+  DrainWalk.load_word ⟨fun j hj ↦ by
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact h.ok.2.2.2.2.1 (o + j) (by omega), rfl⟩
+
+/-- **A register the run loaded from an unwritten frame word holds it at the exit.** -/
+theorem XIn.loaded (h : XIn L m0 K tb d0 pc0 m S' cs l) {r : Reg64} {o : Nat} (ho : o + 8 ≤ 72)
+    (hr : S'.reg r = some (.load 0 o 8)) (hu : unwr S' [o] = true) :
+    WordAt l.data.dmem (rspOf l.data + BitVec.ofNat 64 o) 8 (reg l.data r).toNat := by
+  rw [h.ev hr, h.load ho, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ((wordOf_lt_pow _ _ 8).trans_eq (by norm_num)), h.sp]
+  refine ⟨fun j hj ↦ ?_, (wordOf_congr fun j hj ↦ h.word ho hu j hj)⟩
+  rw [h.word ho hu j hj, BitVec.add_assoc, ← BitVec.ofNat_add]; exact h.ok.2.2.2.2.1 (o + j) (by omega)
+
+/-- **The atoms the run sets hold at the exit.** -/
+theorem XIn.ux (h : XIn L m0 K tb d0 pc0 m S' cs l) {as : List Atom} (hx : uxEst as S' = true) :
+    ∀ a ∈ as, a.holds L m0 l := fun a ha ↦ by
+  have := List.all_eq_true.1 hx a ha
+  simp only [Bool.and_eq_true, beq_iff_eq] at this
+  obtain ⟨⟨rfl, hr⟩, hu⟩ := this
+  exact h.loaded (by omega) hr hu
+
 /-- `FrR` kept with R13 and `[rsp+64]`. -/
 theorem XIn.fr64 (h : XIn L m0 K tb d0 pc0 m S' cs l) (hu : unwr S' [64] = true)
     (h13 : reg l.data .r13 = reg d0 .r13) (hf : FrR ⟨d0, pc0⟩) : FrR l := by
@@ -855,6 +889,33 @@ theorem xr_park9 (hlay : LayoutApart L) (h : XIn L m0 (.park 2) tb d0 pc0 m S' c
   · rw [h.ev hdx]; rfl
   · exact h.rem64 (unwr_of hu (by simp))
 
+/-- `idleZ` → `idleRZ` (90): `R13 := [rsp+64]`. -/
+theorem xr_frLd (hlay : LayoutApart L) (h : XIn L m0 .idleZ tb d0 pc0 m S' cs l)
+    (h13 : S'.reg .r13 = some (.load 0 64 8)) (hz : S'.flags.zf = some .flagZF) (hu : unwr S' [64] = true) :
+    XOut L m0 .idleZ .idleRZ ⟨d0, pc0⟩ l := by
+  obtain ⟨hok, -, hcnt⟩ := h.base_ok hlay
+  have hzf : l.data.status.zf = d0.status.zf := by
+    have := bm_flag (f := .zf) h.ej hz; simpa [Fl.get, SBool.eval, bE, Env.ofMachine] using this
+  have hw := h.loaded (by omega) h13 hu
+  refine ⟨rfl, hok, cnt_of rfl h.cnt hcnt, ⟨hw, hzf.trans h.pf⟩, .inl rfl, ?_⟩
+  simp only [loopRem]
+  rw [← hw.2]; exact h.rem64 hu
+
+/-- `park 1` → `park 2` (157): `[rsp+24] := 0`. -/
+theorem xr_z24 (hlay : LayoutApart L) (h : XIn L m0 (.park 1) tb d0 pc0 m S' cs l)
+    (hk : keepR [.r12, .r13] S' = true) (hu : unwr S' [64] = true)
+    (hz : ∀ j < 8, findWrite 0 (24 + j) S'.mem = some (.lit 0, j)) :
+    XOut L m0 (.park 1) (.park 2) ⟨d0, pc0⟩ l := by
+  obtain ⟨hok, hrec, hcnt⟩ := h.base_ok hlay
+  have e12 := h.keep hk .r12 (by simp)
+  have e13 := h.keep hk .r13 (by simp)
+  obtain ⟨p1, p2, -⟩ := h.pf
+  have hw : WordAt l.data.dmem (rspOf d0 + BitVec.ofNat 64 24) 8 0 :=
+    LibcWitness.wordAt_of_write h.mt (bE_reg0 d0) (by omega) (v := .lit 0) hz (by simp [Sym.eval])
+  refine ⟨rfl, hok, cnt_of rfl h.cnt hcnt, ⟨by rw [e12, hrec]; exact p1, fun _ ↦ by rw [e13, hrec]; exact p2 le_rfl,
+    fun _ ↦ by rw [h.sp]; exact hw, by omega, by omega, by omega, by omega, by omega, by omega⟩, .inl rfl, ?_⟩
+  exact h.rem64 hu
+
 /-- **An exit rule's check gives the facts of the place it goes to.** -/
 theorem xr_sound (hlay : LayoutApart L) {K K' : LK} (x : XR) (hx : x.ok K S' cs K' = true)
     (h : XIn L m0 K tb d0 pc0 m S' cs l) : XOut L m0 K K' ⟨d0, pc0⟩ l := by
@@ -866,6 +927,9 @@ theorem xr_sound (hlay : LayoutApart L) {K K' : LK} (x : XR) (hx : x.ok K S' cs 
   · obtain ⟨⟨rfl, rfl⟩, h13⟩ := hx; exact xr_r13 hlay h h13
   · obtain ⟨⟨⟨⟨rfl, rfl⟩, hk⟩, hcx⟩, hcs⟩ := hx; exact xr_join hlay h hk hcx hcs
   · obtain ⟨⟨rfl, rfl⟩, hk⟩ := hx; exact xr_toIdle hlay h hk
+  · obtain ⟨⟨⟨⟨rfl, rfl⟩, h13⟩, hz⟩, hu⟩ := hx; exact xr_frLd hlay h h13 hz hu
+  · simp only [List.all_eq_true, List.mem_range, beq_iff_eq] at hx
+    obtain ⟨⟨⟨⟨rfl, rfl⟩, hk⟩, hu⟩, hz⟩ := hx; exact xr_z24 hlay h hk hu hz
 
 end XR
 
@@ -876,7 +940,7 @@ variable {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
 no atoms, with the facts of its kind, the phase a step from the entry `s0`'s and its remembered generation. -/
 def BOut (L : PoolLayout) (m0 : DataMem) (k : Nat) (b : Blk) (tb : BitVec 64) (l s0 : MachineState) : Prop :=
   (∃ J', b.e < J' ∧ J' ≤ b.last ∧ l.pc = Host.addrOf (k + J') ∧ BFact L m0 b J' tb l s0) ∨
-    ∃ J', J' < wCode.length ∧ l.pc = Host.addrOf (k + J') ∧ ux J' = [] ∧ blkAt J' = none ∧
+    ∃ J', J' < wCode.length ∧ l.pc = Host.addrOf (k + J') ∧ UX L m0 J' l ∧ blkAt J' = none ∧
       XOut L m0 b.kind (lk J') s0 l
 
 /-- **A move on `X64.arch` the executor steps**, its writes in `F`: its end as the executor says, memory off `F` as
@@ -962,7 +1026,7 @@ theorem bcore (hp : Placed wCode k) (hnw : NoWrap L.p poolBytes)
   have hout : ∀ {S' : SState} {J' : Nat} {cs : List (SBool × Bool)}, bExit b.kind S' cs J' = true →
       (bS b J).mem <:+ S'.mem → Match { bE L d0 with mem0 := m } S' l.data →
       (∀ a, ¬ InRange (rspOf d0) 72 a → l.data.dmem.get? a = m.get? a) → (∀ c ∈ cs, c.1.eval (bE L d0) = c.2) →
-      l.pc = Host.addrOf (k + J') → ∃ J', J' < wCode.length ∧ l.pc = Host.addrOf (k + J') ∧ ux J' = [] ∧
+      l.pc = Host.addrOf (k + J') → ∃ J', J' < wCode.length ∧ l.pc = Host.addrOf (k + J') ∧ UX L m0 J' l ∧
         blkAt J' = none ∧ XOut L m0 b.kind (lk J') ⟨d0, pc0⟩ l := by
     intro S' J' cs hx hsuf hm hl hcs' hpcl
     simp only [bExit, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq, Option.isNone_iff_eq_none,
@@ -971,7 +1035,7 @@ theorem bcore (hp : Placed wCode k) (hnw : NoWrap L.p poolBytes)
     have hb' := hbm hm hsuf hok' hsh
     have hX : XIn L m0 b.kind tb d0 pc0 m S' cs l :=
       ⟨hth0, hok, hc, hpf, hro, he0, hb', hm, hcs', hkb, hu, hoff hl⟩
-    refine ⟨J', hJ', hpcl, hux, hbl, ?_⟩
+    refine ⟨J', hJ', hpcl, hX.ux hux, hbl, ?_⟩
     rcases hcase with ⟨⟨⟨hK, hk⟩, hk'⟩, hu'⟩ | hx
     · obtain ⟨hr, hf⟩ := bkeepBM (pc := l.pc) (pc' := pc0) he0 hk' hb'
       -- the facts of `lk J'` at the entry
@@ -1229,8 +1293,7 @@ theorem ev_blk (hp : Placed wCode k) (hnw : NoWrap L.p poolBytes)
     · obtain ⟨hph', -, -, -⟩ := ph_atB (m0 := m0) (Rx := Rx) (O := O) hp hJ'l hpcl
       refine ⟨J', hJ'l, hpcl, _, rfl, ?_, k5⟩
       rw [hph', hbl']
-      have hu : UX L m0 J' l := by intro a ha; rw [hux] at ha; cases ha
-      simp only [loopPhT, hu, ↓reduceIte]
+      simp only [loopPhT, show UX L m0 J' l from hux, ↓reduceIte]
       rw [loopPh_of (LK.factual_of hF') ⟨k1, k2, k3⟩]
       exact k4
   obtain ⟨-, hrem2, hwk2, -⟩ := ph_atB (m0 := m0) (Rx := Rx) (O := O) hp hJ'l hpcl
