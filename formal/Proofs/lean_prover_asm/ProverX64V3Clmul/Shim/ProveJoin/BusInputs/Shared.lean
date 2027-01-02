@@ -29,23 +29,23 @@ abbrev balVts [Kraken.Labels] : List (BitVec 64 × Nat) := vtableRegions (dispat
 /-- What the callee only reads, as its precondition lists it. -/
 abbrev balRo [Kraken.Labels] : List (BitVec 64 × Nat) := callIdx ++ tableRegions balanceRodata ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize), jumpTableRegion pushTermsJT pushTermsArms, jumpTableRegion accumulateFormJT accumulateFormArms]
 
-theorem rc_fixed [Kraken.Labels] : (TranscriptTier.rcAddr, TranscriptTier.rcSize) ∈ proveImageAll.fixed := by
+theorem rc_fixed [Host] : (TranscriptTier.rcAddr, TranscriptTier.rcSize) ∈ proveImageAll.fixed := by
   obtain ⟨-, -, t3, -, t4⟩ := run_tables
   have := table_fixed t3
   rwa [t4] at this
 
-theorem idx_fixed [Kraken.Labels] : ∀ r ∈ callIdx, r ∈ proveImageAll.fixed ∧ 0 < r.2 := fun r hr ↦ callRo_fixed r (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hr)))
+theorem idx_fixed [Host] : ∀ r ∈ callIdx, r ∈ proveImageAll.fixed ∧ 0 < r.2 := fun r hr ↦ callRo_fixed r (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hr)))
 
-theorem balTabs_fixed [Kraken.Labels] : ∀ r ∈ tableRegions balanceRodata, r ∈ proveImageAll.fixed ∧ 0 < r.2 := fun r hr ↦ by
+theorem balTabs_fixed [Host] : ∀ r ∈ tableRegions balanceRodata, r ∈ proveImageAll.fixed ∧ 0 < r.2 := fun r hr ↦ by
   obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
   exact ⟨table_fixed (bal_tables t ht).1, (bal_tables t ht).2⟩
 
-theorem balVts_fixed [Kraken.Labels] : ∀ r ∈ balVts, r ∈ proveImageAll.fixed ∧ 0 < r.2 := fun r hr ↦ by
+theorem balVts_fixed [Host] : ∀ r ∈ balVts, r ∈ proveImageAll.fixed ∧ 0 < r.2 := fun r hr ↦ by
   obtain ⟨_, h, rfl⟩ := List.mem_map.mp hr
   obtain ⟨v, hv, rfl⟩ := List.mem_map.mp h
   exact ⟨read_fixed (bal_vtables v hv).1, Nat.succ_pos _⟩
 
-theorem balRo_fixed [Kraken.Labels] : ∀ r ∈ balRo, r ∈ proveImageAll.fixed ∧ 0 < r.2 := fun r hr ↦ by
+theorem balRo_fixed [Host] : ∀ r ∈ balRo, r ∈ proveImageAll.fixed ∧ 0 < r.2 := fun r hr ↦ by
   rcases List.mem_append.mp hr with hr | hr
   · exact (List.mem_append.mp hr).elim (idx_fixed r) (balTabs_fixed r)
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr

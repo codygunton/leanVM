@@ -27,7 +27,7 @@ open ProverAsm.Bus.X64.Balance.CutState (vb)
 def formX (p : BitVec 64) (c pr : BitVec 64 × Nat) : List (BitVec 64 × Nat) := (p, 432) :: (vb 24 c ++ vb 40 pr)
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData}
 
 /-- **The owner's form, and a step that changes it.** -/
 theorem form_open (h : BalanceInputs rt S σ0 a m0) {s b t : Nat} (hs : s < 3) (ht : t < 6) {acc : List E × E × List E → List ColumnClaim → Array BusForm × List (Nat × Nat)}

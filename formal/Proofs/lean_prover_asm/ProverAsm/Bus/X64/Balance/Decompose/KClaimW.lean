@@ -111,7 +111,7 @@ theorem Exact.push {d : DataMem} {L : List (BitVec 64 × Nat)} {g : Nat → BitV
       exact hp
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData}
 
 /-- **Job `j`'s claim written**: from `PJw s j` at `g`, `d`, a step that writes only the entry's stack and the 56 bytes
 of the claim's slot (ghost 149), the claim there (its point's copy's `Vec`: `κ`, the copy, `κ`; the column; the

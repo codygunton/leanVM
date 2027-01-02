@@ -44,7 +44,7 @@ def qOf (eq : Bool) (p x : Nat) : Prop := if eq then x ≤ p else x < p
 instance (eq : Bool) (p : Nat) : DecidablePred (qOf eq p) := fun x => by unfold qOf; split <;> infer_instance
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S L : Nat) (σ : RtState) (xs : List Nat) (m0 : MachineData)
+variable [Host] (rt : Runtime) (S L : Nat) (σ : RtState) (xs : List Nat) (m0 : MachineData)
 
 /-- The precondition. -/
 abbrev Pre : Prop := Qs.Pre UsizeAt 8 Le rt S L σ xs m0

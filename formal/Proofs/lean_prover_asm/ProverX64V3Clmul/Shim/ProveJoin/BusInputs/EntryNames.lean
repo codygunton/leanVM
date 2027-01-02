@@ -19,7 +19,7 @@ open ProverX64V3Clmul.Shim.ProveExec (hF)
 open ProverAsm.Statement.Build.X64 (GPowTablesAt gPowBlocks gPowTablesLabel)
 
 section
-variable [Kraken.Labels] {σ : RtState} {T : Nat} {pool wp pool' wp' cell tb : BitVec 64} {sc sc' : Scratches} {d : DataMem}
+variable [Host] {σ : RtState} {T : Nat} {pool wp pool' wp' cell tb : BitVec 64} {sc sc' : Scratches} {d : DataMem}
 
 /-- **Two names of one pool of `T` threads**: the addresses are the same where there is a pool, and so is each worker's scratch. -/
 structure PoolNames (T : Nat) (pool wp pool' wp' : BitVec 64) (sc sc' : Scratches) : Prop where
@@ -28,7 +28,7 @@ structure PoolNames (T : Nat) (pool wp pool' wp' : BitVec 64) (sc sc' : Scratche
   tbs : ∀ i < T, sc.tbs i = sc'.tbs i
   lines : ∀ i < T, sc.lines i = sc'.lines i
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The line of a scratch is in its cell. -/
 theorem scratchAt_line {c : BitVec 64} {l l' : BitVec 64 × Nat} (h : ScratchAt d c l) (h' : ScratchAt d c l') : l = l' :=
   Prod.ext (BitVec.eq_of_toNat_eq (h.2.2.1.2.symm.trans h'.2.2.1.2)) (h.2.1.2.symm.trans h'.2.1.2)
@@ -59,21 +59,21 @@ theorem poolNames_of {cold cold' : Option Nat} {T' : Nat} (h : PoolAtStart cold 
   rw [ht i hi, ho]
   exact (h'.tls i hi).1
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem PoolNames.symm (h : PoolNames T pool wp pool' wp' sc sc') : PoolNames T pool' wp' pool wp sc' sc :=
   ⟨fun h2 ↦ ⟨(h.pool h2).1.symm, (h.pool h2).2.symm⟩, h.off.symm, fun i hi ↦ (h.tbs i hi).symm, fun i hi ↦ (h.lines i hi).symm⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem PoolNames.mem (h : PoolNames T pool wp pool' wp' sc sc') {q : BitVec 64} (hq : PoolMem pool wp T d q) : PoolMem pool' wp' T d q := by
   obtain ⟨e1, e2⟩ := h.pool hq.1
   rwa [← e1, ← e2]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem PoolNames.regions (h : PoolNames T pool wp pool' wp' sc sc') : sc.regions T = sc'.regions T := by
   unfold Scratches.regions
   rw [List.flatMap_def, List.flatMap_def, List.map_congr_left fun i hi ↦ by rw [h.tbs i (List.mem_range.1 hi), h.lines i (List.mem_range.1 hi), h.off]]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem PoolNames.blocks (h : PoolNames T pool wp pool' wp' sc sc') : sc.blocks T = sc'.blocks T :=
   List.map_congr_left fun i hi ↦ by rw [h.lines i (List.mem_range.1 hi)]
 

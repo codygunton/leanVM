@@ -37,7 +37,7 @@ theorem ood_len : ∀ t ∈ oodTables, 0 < t.2.length := by decide +kernel
 /-- The read-only data of a dispatch. -/
 abbrev roD [Kraken.Labels] : List (BitVec 64 × Nat) := tableRegions oodTables ++ vtableRegions (dispatchVtables fillEqVtables) ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel]
 
-theorem fix_d [Kraken.Labels] : ∀ r ∈ roD, Fix r := fun r hr ↦ by
+theorem fix_d [Host] : ∀ r ∈ roD, Fix r := fun r hr ↦ by
   rcases List.mem_append.1 hr with hr | hr
   · rcases List.mem_append.1 hr with hr | hr
     · obtain ⟨t, ht, rfl⟩ := List.mem_map.1 hr

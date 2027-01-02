@@ -22,7 +22,7 @@ open ProverAsm.Commit.X64.Ood.Entry (Lent Quieted OodStop OodEntry Still LendOff
 open LeanVM.Parameters LeanVM.Prover LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S T : Nat} {σ σ1 σ' σ3 : RtState} {pool wp cell : BitVec 64} {sc : Scratches}
+variable [Host] {rt : Runtime} {S T : Nat} {σ σ1 σ' σ3 : RtState} {pool wp cell : BitVec 64} {sc : Scratches}
   {lines : Nat → BitVec 64 × Nat} {freed bs : List (BitVec 64 × Nat)} {m m1 m' m3 : MachineData} {q : BitVec 64}
 
 /-- The byte `q` was the runtime's, unmapped, in a scratch's line, or in a block of `bs`. -/
@@ -68,7 +68,7 @@ theorem not_given (hla : LiveApart σ m.dmem) (hP : PoolReady σ T pool wp cell 
   · exact live_not_both hla hb (line_live hP hi h) (fun e ↦ hl (e ▸ List.mem_map.2 ⟨i, List.mem_range.2 hi, rfl⟩)) hq h
   · exact live_not_both hla hb (hbs c hc) (fun e ↦ hn (e ▸ hc)) hq h
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem self_mem {b : BitVec 64 × Nat} (h0 : 0 < b.2) : InRange b.1 b.2 b.1 := ProverAsm.Runtime.inRange_self h0
 
 variable {msg : List K} {sponge : Sponge} {proof : List UInt8} {pv : VecHdr} {p0 : BitVec 64}
@@ -85,7 +85,7 @@ def StopAt (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : Bi
       ProverAsm.Commit.X64.Keep.OffLines T lines' (ProverAsm.Commit.X64.Ood.proofBlockOf m0 d.dmem) ∧
       ∀ r ∈ ProverAsm.Commit.X64.Ood.Entry.openBlocks b m0 d.dmem ++ [ProverAsm.Commit.X64.Ood.proofBlockOf m0 d.dmem], 0 < r.2 → ∀ q, InRange r.1 r.2 q → G q
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The memory fixes the buffers of a `ProverData`.** -/
 theorem dataBlocks_unique {d : DataMem} {p : BitVec 64} {b b' : ProverAsm.Statement.Whir.DataBufs} {N ρ : Nat} (h : ProverAsm.Statement.Whir.ProverDataAt d p b N ρ msg) (h' : ProverAsm.Statement.Whir.ProverDataAt d p b' N ρ msg) :
     b = b' := by

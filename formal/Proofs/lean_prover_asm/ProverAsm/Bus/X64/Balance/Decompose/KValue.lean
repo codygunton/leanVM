@@ -46,7 +46,7 @@ abbrev sentJ (a : BalanceArgs) (s j : Nat) : TrMod :=
   fun r cs x => (observed x.1 (jobVal a s j r cs), x.2 ++ (jobVal a s j r cs).toBytes)
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (o : Origin)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (o : Origin)
 
 /-- **After `send`** (`cJs s`): `PJm s j`'s facts, job `j`'s value observed and sent. -/
 def PJs (s j : Nat) : (Nat → BitVec 64) → MachineData → Prop :=

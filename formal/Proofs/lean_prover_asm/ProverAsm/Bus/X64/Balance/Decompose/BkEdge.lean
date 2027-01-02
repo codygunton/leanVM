@@ -51,9 +51,9 @@ theorem cOChk_parts {s : Nat} {S1 S3 : SState} (h : cOChk s S1 S3 = true) :
   exact ⟨h.1.1.1, h.1.1.2, h.1.2, h.2⟩
 
 section
-variable [Kraken.Labels] {env : Env} {s : Nat}
+variable [Host] {env : Env} {s : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem σO_ge : ∀ q ∈ σO s, 81 ≤ q.1 := by
   intro q hq
   simp only [σO, List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -146,7 +146,7 @@ theorem sideLay_mu {a : BalanceArgs} (hL : LayoutBounded a.L) {s : Nat} (hs : s 
   · rfl
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData}
 
 /-- **A range of inputs as a new region**: data memory where the inputs are kept, not wrapping, apart from the frame
 and the result, not outer memory. -/

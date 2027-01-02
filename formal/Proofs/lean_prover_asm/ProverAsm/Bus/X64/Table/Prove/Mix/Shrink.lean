@@ -38,7 +38,7 @@ def Half (p : BitVec 64) (xs : List E) (h t : Nat) (d : DataMem) : Prop :=
     ProverAsm.Runtime.WordAt d (off p (24 * h + 8 * w)) 8 (limbW xs (3 * h + w)).toNat
 
 /-- **The weights are halved** (2963). `m` is the state at 2931. RAX has the half; the messages' low limbs and high limbs are in the frame. -/
-structure Shrunk [Kraken.Labels] (c : TCall) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (own bs : List (BitVec 64 × Nat)) (p : BitVec 64) (xs : List E) (m m' : MachineData) : Prop where
+structure Shrunk [Host] (c : TCall) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (own bs : List (BitVec 64 × Nat)) (p : BitVec 64) (xs : List E) (m m' : MachineData) : Prop where
   kept : KeptC c (depth c.m0) σ' lines own m'
   stay : Stay c shrinkL bs m m'
   rax : reg m' .rax = BitVec.ofNat 64 (xs.length / 2)

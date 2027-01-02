@@ -29,7 +29,7 @@ open ProverAsm.Contract.Bus.BalanceCallees (ColumnClaimGrowOneSpec columnClaimGr
 @[expose] public section
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (o : Origin)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (o : Origin)
 
 /-- **At the claim's slot**: room for one more claim, the slot (ghost 149) at the claims' end. -/
 def JwF (s j : Nat) (r : List E × E × List E) (cs : List ColumnClaim) (L : List (BitVec 64 × Nat))
@@ -65,7 +65,7 @@ theorem slot_eq (b x : BitVec 64) : b + x * BitVec.ofNat 64 56 = off b (56 * x.t
   rw [off, BitVec.ofNat_mul, BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.mul_comm]
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {a : BalanceArgs} {o : Origin}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {a : BalanceArgs} {o : Origin}
 
 /-- **Room for one more claim**: the claims' length (ghost 36) not their capacity (34). -/
 theorem PSideG.room {s : Nat} {R : List E × E × List E → Script (List (Array BusForm) × List ColumnClaim)}

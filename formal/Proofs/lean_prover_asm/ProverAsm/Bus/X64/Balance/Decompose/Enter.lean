@@ -132,7 +132,7 @@ theorem LoopFrom.cover (ho : LoopFrom c o) (hG : ∀ j, LoopG j → g j = o.ghos
 end
 
 section
-variable [Kraken.Labels] {c : Call} {o : Origin} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {L : List (BitVec 64 × Nat)} {d : MachineData} {pv : VecHdr} {sp sp1 sp' : Sponge} {bytes bytes1 bytes' : List UInt8}
+variable [Host] {c : Call} {o : Origin} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {L : List (BitVec 64 × Nat)} {d : MachineData} {pv : VecHdr} {sp sp1 sp' : Sponge} {bytes bytes1 bytes' : List UInt8}
   {g : Nat → BitVec 64} {w zeta : List E} {beta : E} {s : Nat} {Rs : List E × E × List E → Script (List (Array BusForm) × List ColumnClaim)} {C W : (Nat → BitVec 64) → List (BitVec 64 × Nat)} {O : TrMod}
   {Q : List E × E × List E → List ColumnClaim → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop} {fs : List (Array BusForm)} {cs : List ColumnClaim}
 

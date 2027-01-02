@@ -48,9 +48,9 @@ theorem OptPairAt.tag {d : DataMem} {x : BitVec 64} {o : Option (Nat × Nat)} (h
   | some q => exact ⟨1, h.1⟩
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **`n` words from `x` that every memory agreeing on the inputs holds `usize`s at** are inputs. -/
 theorem inputs_words {x : BitVec 64} {n : Nat}
     (hU : ∀ j < n, ∀ d : DataMem, (∀ p, a.inputs p → d.get? p = m0.dmem.get? p) →

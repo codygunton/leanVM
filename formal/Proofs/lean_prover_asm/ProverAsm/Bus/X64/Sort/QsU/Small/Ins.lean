@@ -58,7 +58,7 @@ theorem m8_add {p : Nat} (hp : 1 ≤ p) :
 theorem default_nat : (default : Nat) = 0 := rfl
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- A ghost an edge keeps. -/
 theorem gk [Host] {σ' js : List (Nat × Sym)} (h : gEq σ' js = true) {A : Cut2} {k : Nat} {g : Nat → BitVec 64}
@@ -113,7 +113,7 @@ theorem hole_put {M : List Nat} {h i : Nat} {y : Nat} (hh : h ≤ i) (hi : i < M
 /-! ## The code's tests -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- `&s[i + 1]` the region's end. -/
 theorem c_last {i len : Nat} {b : BitVec 64} (h44 : E.vars 44 = b + BitVec.ofNat 64 (8 * i))

@@ -37,7 +37,7 @@ def QK (eq : Bool) : TK → (Nat → BitVec 64) → Nat → Nat → Prop
   | .en => Qn
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S L : Nat) (σ : RtState) (xs : List Nat) (m0 : MachineData)
+variable [Host] (rt : Runtime) (S L : Nat) (σ : RtState) (xs : List Nat) (m0 : MachineData)
 
 /-- At a turn's cut. -/
 abbrev PT (eq : Bool) (t : TK) (s : Bool) : (Nat → BitVec 64) → MachineData → Prop :=
@@ -333,7 +333,7 @@ end
 /-! ## The count -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem ev_idx8 {a : Sym} {m : Nat} (ha : a.eval E = BitVec.ofNat 64 m) :
     (Sym.bin .mul .W64 a (.lit 8)).eval E = BitVec.ofNat 64 (8 * m) := by

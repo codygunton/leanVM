@@ -16,7 +16,7 @@ open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove
 open ProverAsm.Commit.X64.Keep (live_not_own live_mapped)
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S T : Nat} {σ σ1 σ' σe : RtState} {P : PoolSt} {old freed news bs : List (BitVec 64 × Nat)} {tb pool wp cell q : BitVec 64} {sc : Scratches} {m m1 m2 m' : MachineData}
+variable [Host] {rt : Runtime} {S T : Nat} {σ σ1 σ' σe : RtState} {P : PoolSt} {old freed news bs : List (BitVec 64 × Nat)} {tb pool wp cell q : BitVec 64} {sc : Scratches} {m m1 m2 m' : MachineData}
   {lines : Nat → BitVec 64 × Nat} {Code Code1 : BitVec 64 → Prop}
 
 /-- **A step from `m1`, from the state `m` before it**: what was loose or the pool's at `m1` was so at `m`, no live block went, and only such bytes and the code's changed. -/

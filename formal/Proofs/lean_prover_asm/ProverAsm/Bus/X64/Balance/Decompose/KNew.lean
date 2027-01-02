@@ -25,7 +25,7 @@ open ProverX64V3Clmul.Bus.LeafProveBalance
 @[expose] public section
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (o : Origin)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (o : Origin)
 
 /-- **A new job** (`cN s`): no claim and no job the coordinate's, room for one more job. -/
 def PN (s b i : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
@@ -36,7 +36,7 @@ def PN (s b i : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {a : BalanceArgs} {o : Origin}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {a : BalanceArgs} {o : Origin}
 
 /-- **The jobs' block**, at a nonzero capacity: a block the runtime handed out, below `2⁶³` bytes. -/
 theorem PSide.jobs_new {s : Nat}
@@ -48,14 +48,14 @@ theorem PSide.jobs_new {s : Nat}
     List.mem_append_left _ (List.mem_append_left _ (by simp only [jobsW, h0, ↓reduceIte, List.mem_singleton]))
   exact ⟨Nat.lt_trans (hrt.2.1.1.2.2 _ (hB.2 _ hx).2.2).2.2.2.1 (by decide), σ, (hB.2 _ hx).2.1⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- No claim among all of them: the column not known at the point. -/
 theorem known_false {cs : List ColumnClaim} {v : Nat} {pt : List E} (h : NoClaim cs v pt cs.length) :
     knownClaim cs v pt = false := by
   rw [NoClaim, List.take_length] at h
   exact List.any_eq_false.mpr fun c hc hm => h c hc (by simpa using hm)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A coordinate that adds a job**: its column not known at the point and not yet a job. -/
 theorem kJobs_new {r : List E × E × List E} {s : Nat} {cs : List ColumnClaim} {b i : Nat}
     (hi : i < (blkOf a s b).coords.length) (hsome : (colOf ((blkOf a s b).coords.getD i .index)).isSome)
@@ -73,7 +73,7 @@ theorem kJobs_new {r : List E × E × List E} {s : Nat} {cs : List ColumnClaim} 
   generalize (blkOf a s b).coords[i] = c at hv ⊢
   cases c <;> simp only [colOf, Option.some.injEq, reduceCtorEq] at hv <;> subst hv <;> simp [coordJob, hk, hj]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **`KFacts` with the jobs' `Vec` replaced**: the ghosts below 96 but the jobs' (82 to 84) kept, the forms in a
 memory that agrees on `L`. -/
 theorem KFacts.jobsAt {s b i j j' : Nat} (hs : s < 3) {r : List E × E × List E} {cs : List ColumnClaim}
@@ -91,7 +91,7 @@ theorem KFacts.jobsAt {s b i j j' : Nat} (hs : s < 3) {r : List E × E × List E
     by rw [e 94 (by omega), e 91 (by omega)]; exact k10,
     by rw [e 95 (by omega), e 91 (by omega), e 92 (by omega)]; exact k11⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- At the jobs' scan's end (no bytes left): the scan's index the jobs' count. -/
 theorem jobs_end {n j : Nat} (hj : j ≤ n) (hn : 16 * n < 2 ^ 64) {x : BitVec 64}
     (hx : x = BitVec.ofNat 64 (16 * (n - j))) (h0 : x = 0) : j = n := by

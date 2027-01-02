@@ -53,9 +53,9 @@ theorem value_word {d : DataMem} {p : BitVec 64} {x : E} (h : BytesAt d p x.toBy
   rw [off, BitVec.add_assoc, ← BitVec.ofNat_add, h1, h2]
 
 section
-variable [Kraken.Labels] {c : Call} {d : MachineData} {W : List Write}
+variable [Host] {c : Call} {d : MachineData} {W : List Write}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem bf_slot (m0 : MachineData) (o : Nat) : rspOf m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 (o + 8) = bf m0 o := by
   rw [bf, Nat.add_comm o 8, BitVec.ofNat_add]
   show rspOf m0 - 2464#64 + (8#64 + _) = rspOf m0 - 2456#64 + _

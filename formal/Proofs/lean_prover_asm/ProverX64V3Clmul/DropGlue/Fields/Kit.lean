@@ -211,7 +211,7 @@ theorem cs_saved {r : Reg64} (h : r ∈ cs) : calleeSaved r = true := by
 
 /-- A field's buffer, when the test does not skip it. -/
 theorem Fld.free_eq (f : Fld) (d : DataMem) (a : BitVec 64) : ∃ b : Bool, f.free d a = (if b then [] else [ptrOf d (a + BitVec.ofNat 64 f.o) 1]) ∧
-    ∀ [Kraken.Labels] (env : Env), env.load 1 f.o 8 = BitVec.ofNat 64 (fieldOf d (a + BitVec.ofNat 64 f.o) 0) → f.c.eval env = b := by
+    ∀ [Host] (env : Env), env.load 1 f.o 8 = BitVec.ofNat 64 (fieldOf d (a + BitVec.ofNat 64 f.o) 0) → f.c.eval env = b := by
   obtain ⟨o, neg⟩ := f
   cases neg
   · refine ⟨decide (fieldOf d (a + BitVec.ofNat 64 o) 0 = 0), ?_, fun env h ↦ cz_eval h (wordOf_lt8 _ _)⟩

@@ -24,7 +24,7 @@ open LeanVM.Protocol.Compile
 public section
 
 /-- **The jump table at a cut**, over this cut as an entry. -/
-theorem Body.jumpOk [Kraken.Labels] {c : Call} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {R : List (BitVec 64 × Nat)} {m : MachineData} {pv : VecHdr} {sp : Sponge} {bytes : List UInt8} (hE : AtEntry c) (h : Body c σ' lines (psBlocks c pv ++ R) 0 m) :
+theorem Body.jumpOk [Host] {c : Call} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {R : List (BitVec 64 × Nat)} {m : MachineData} {pv : VecHdr} {sp : Sponge} {bytes : List UInt8} (hE : AtEntry c) (h : Body c σ' lines (psBlocks c pv ++ R) 0 m) :
     JumpOk c.S (countRt R σ') (sentArgs c.a pv sp bytes) (here c.m0 m) := by
   have j0 := jumpOk_of_pre hE.call.pre
   have hm : (addrOf accumulateFormJT, 4 * accumulateFormArms.length) ∈ readOnly := List.mem_append_right _ (by simp [jumpTableRegion])

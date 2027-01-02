@@ -195,7 +195,7 @@ theorem _root_.ProverAsm.Bus.X64.Balance.Forms.InBlk.left {W L : List (BitVec 64
   h.imp fun _ hx => ⟨List.mem_append_left _ hx.1, hx.2⟩
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData}
 
 /-- **The blocks `L` are kept** by a step that writes only the entry's stack. -/
 theorem blk_kept (h : BalanceInputs rt S σ0 a m0) {σ : RtState} {d d' : MachineData}
@@ -206,7 +206,7 @@ theorem blk_kept (h : BalanceInputs rt S σ0 a m0) {σ : RtState} {d d' : Machin
     have hs := hchg _ hne
     exact stack_srcW h hs (blk_byte hB hq).1
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The blocks but the first ones. -/
 theorem _root_.ProverAsm.Bus.X64.Balance.Forms.Blocks.right_mid {σ0 : RtState} {m0 : MachineData} {σ : RtState}
     {d : MachineData} {W C L : List (BitVec 64 × Nat)} (hB : Blocks σ0 m0 σ d (W ++ C ++ L)) :
@@ -214,7 +214,7 @@ theorem _root_.ProverAsm.Bus.X64.Balance.Forms.Blocks.right_mid {σ0 : RtState} 
   rw [List.append_assoc] at hB
   exact hB.right
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The blocks but the middle ones. -/
 theorem _root_.ProverAsm.Bus.X64.Balance.Forms.Blocks.drop_mid {σ0 : RtState} {m0 : MachineData} {σ : RtState}
     {d : MachineData} {W C L : List (BitVec 64 × Nat)} (hB : Blocks σ0 m0 σ d (W ++ C ++ L)) :

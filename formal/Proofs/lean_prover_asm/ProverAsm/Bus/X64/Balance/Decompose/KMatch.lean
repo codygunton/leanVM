@@ -78,7 +78,7 @@ theorem notMem_take_succ {js : List (Nat × Nat)} {x : Nat × Nat} {j : Nat} (hj
   · exact hne rfl
 
 /-- `KFacts` with jobs equal. -/
-theorem KFacts.jobs [Kraken.Labels] {m0 : MachineData} {a : BalanceArgs} {s b i j j' : Nat}
+theorem KFacts.jobs [Host] {m0 : MachineData} {a : BalanceArgs} {s b i j j' : Nat}
     {r : List E × E × List E} {cs : List ColumnClaim} {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64}
     {d : MachineData} (he : kJobs a r s cs b j' = kJobs a r s cs b j) (h : KFacts m0 a s b i j r cs L g d) :
     KFacts m0 a s b i j' r cs L g d := by
@@ -90,7 +90,7 @@ theorem KFacts.jobs [Kraken.Labels] {m0 : MachineData} {a : BalanceArgs} {s b i 
 /-! ## Words and tests -/
 
 /-- A `usize` at offset `o` of region `r`. -/
-theorem load8 [Kraken.Labels] {env : Env} {x : BitVec 64} {r o v : Nat} (hb : env.base r = x)
+theorem load8 [Host] {env : Env} {x : BitVec 64} {r o v : Nat} (hb : env.base r = x)
     (hu : UsizeAt env.mem0 (off x o) v) : env.load r o 8 = BitVec.ofNat 64 v :=
   load_of_bytes fun t ht => by rw [hb]; exact bytes_of_usizeAt hu t ht
 
@@ -137,7 +137,7 @@ theorem sub16 {n : Nat} (hn : 0 < n) :
 /-! ## The facts -/
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (o : Origin)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (o : Origin)
 
 /-- **At the claims' scan's head at `κ = 0`** (`cQ0h s`), after claim `q`. -/
 def PQ0h (s b i q : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
@@ -155,7 +155,7 @@ def PJ (s b i j : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
 end
 
 /-- **The coordinate ends with no new job**: `CFacts` and its jobs unchanged give `PKs`'s facts. -/
-theorem kq_done [Kraken.Labels] {m0 : MachineData} {a : BalanceArgs} {s b i : Nat} {r : List E × E × List E}
+theorem kq_done [Host] {m0 : MachineData} {a : BalanceArgs} {s b i : Nat} {r : List E × E × List E}
     {cs : List ColumnClaim} {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData}
     (hq : CFacts m0 a s b i r cs L g d)
     (h : knownClaim cs (kCol a s b i) (kPt a r s b) = true ∨

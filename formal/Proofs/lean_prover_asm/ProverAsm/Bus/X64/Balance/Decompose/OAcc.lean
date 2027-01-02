@@ -57,7 +57,7 @@ theorem accO_succ {a : BalanceArgs} {s b i : Nat} (hi : i < (blkOf a s b).coords
   · rename_i he; rw [Array.getElem_modify, ite_eq_right he]
 
 /-- Weaker facts of a cut. -/
-theorem PSideG.mono [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {a : BalanceArgs} {o : Origin} {s : Nat} {R : List E × E × List E → Script (List (Array BusForm) × List ColumnClaim)}
+theorem PSideG.mono [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {a : BalanceArgs} {o : Origin} {s : Nat} {R : List E × E × List E → Script (List (Array BusForm) × List ColumnClaim)}
     {C W : (Nat → BitVec 64) → List (BitVec 64 × Nat)} {O : TrMod} {Q Q' : List E × E × List E → List ColumnClaim → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {d : MachineData}
     (hQ : ∀ r cs L, Q r cs L g d → Q' r cs L g d) (h : PSideG rt S σ0 m0 a o s R C W O Q g d) : PSideG rt S σ0 m0 a o s R C W O Q' g d := by
   obtain ⟨h1, h2, h3, σ, h4, h5, w, beta, zeta, sp, bytes, h6, h7, h8, fs, cs, sp', bytes', L, h9, h10, h11, h12, h13, h14, h15, hq⟩ := h

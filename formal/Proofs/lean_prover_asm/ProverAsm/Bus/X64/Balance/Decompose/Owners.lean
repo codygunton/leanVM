@@ -43,9 +43,9 @@ theorem cD_dirty (s : Nat) : (cD s).dirty = (cO s).dirty := rfl
 theorem c0_ro_got : ∀ r < 7, 2 ≤ r → r ∈ c0.ro := by decide
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **Bytes every memory that agrees on the inputs holds a `usize` at are inputs.** -/
 theorem inputs_of_usize {x : BitVec 64}
     (hU : ∀ d : DataMem, (∀ p, a.inputs p → d.get? p = m0.dmem.get? p) → ∃ v, UsizeAt d x v) {i : Nat}
@@ -90,7 +90,7 @@ theorem input_regions (h : BalanceInputs rt S σ0 a m0) {p : BitVec 64} (hp : a.
     ¬InRegions (preRs m0 a) p :=
   (pre_input h hp).1
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte in a range is one of its. -/
 theorem range_byte {x p : BitVec 64} {n : Nat} (hp : InRange x n p) : ∃ i < n, p = x + BitVec.ofNat 64 i :=
   ⟨(p - x).toNat, hp, by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]⟩

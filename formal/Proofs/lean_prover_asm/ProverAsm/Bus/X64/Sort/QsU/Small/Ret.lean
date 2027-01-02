@@ -28,7 +28,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Nat) (m0 : MachineData)
+variable [Host] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Nat) (m0 : MachineData)
 
 /-- At the return: the slice `pre ++ Y`, `Y` a sorted permutation of `cur`. -/
 def PCr (_ : Nat → BitVec 64) (d : MachineData) : Prop :=

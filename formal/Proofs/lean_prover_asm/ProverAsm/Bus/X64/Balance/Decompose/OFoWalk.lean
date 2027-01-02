@@ -36,7 +36,7 @@ def CoP (m0 : MachineData) (a : BalanceArgs) (s b i : Nat) (g : Nat → BitVec 6
     g 113 = BitVec.ofNat 64 (32 * ((blkOf a s b).coords.length - i))
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (o : Origin)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (o : Origin)
 
 /-- **At coordinate `i`** (`cC s`). -/
 def PC (s b i : Nat) : (Nat → BitVec 64) → MachineData → Prop :=

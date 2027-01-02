@@ -83,7 +83,7 @@ theorem bltOwn_push : (bltOwn c F cols buf (setAt T n tb) (n + 1) []).Perm (bltO
   exact List.Perm.append_left _ (List.Perm.append_left _ (lbBlocks_push.trans List.perm_append_comm))
 
 /-- The blocks beside the buffer are none of it. -/
-theorem rest_ne [Kraken.Labels] {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {m : MachineData} {δ : Nat} (hb : Body c σ' lines (bltOwn c F cols buf T n X) δ m) (h0 : buf.2 ≠ 0) :
+theorem rest_ne [Host] {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {m : MachineData} {δ : Nat} (hb : Body c σ' lines (bltOwn c F cols buf T n X) δ m) (h0 : buf.2 ≠ 0) :
     (buf.1, 88 * buf.2) ∈ bltOwn c F cols buf T n X ∧ ∀ b ∈ bltRest c F cols T n X, b ∈ bltOwn c F cols buf T n X ∧ b ≠ (buf.1, 88 * buf.2) := by
   have hnd := (bltOwn_buf (X := X)).nodup_iff.mp (ProverAsm.Whir.Open.own_nodup hb.call)
   rw [vb_pos h0] at hnd

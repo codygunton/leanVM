@@ -102,7 +102,7 @@ theorem _root_.ProverAsm.Contract.Bus.Balance.CoordAt.col {d : DataMem} {x : Bit
 /-! ## The facts -/
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (o : Origin)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (o : Origin)
 
 /-- **At the coordinates loop's step** (`cKs s`), coordinate `i`'s jobs added. -/
 def PKs (s b i : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
@@ -115,7 +115,7 @@ def PKv (s b i : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
 
 end
 
-theorem KFacts.dmem [Kraken.Labels] {m0 : MachineData} {a : BalanceArgs} {s b i j : Nat} {r : List E × E × List E}
+theorem KFacts.dmem [Host] {m0 : MachineData} {a : BalanceArgs} {s b i j : Nat} {r : List E × E × List E}
     {cs : List ColumnClaim} {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d d' : MachineData}
     (hd : d'.dmem = d.dmem) (h : KFacts m0 a s b i j r cs L g d) : KFacts m0 a s b i j r cs L g d' := by
   unfold KFacts BlkFacts at *
@@ -123,7 +123,7 @@ theorem KFacts.dmem [Kraken.Labels] {m0 : MachineData} {a : BalanceArgs} {s b i 
   exact h
 
 /-- The facts a cut's new region needs (`fresh_ro`), born (`bn`) or not. -/
-def RgOk [Kraken.Labels] (σ0 : RtState) (S : Nat) (a : BalanceArgs)
+def RgOk [Host] (σ0 : RtState) (S : Nat) (a : BalanceArgs)
     (m0 : MachineData) (d : DataMem) (x : BitVec 64) (n : Nat) (bn : Bool) : Prop :=
   Mapped d x n ∧ NoWrap x n ∧ Apart x n (rspOf m0 - BitVec.ofNat 64 fsz) (fsz + 72) ∧
     Apart x n (reg m0 .rdi) 120 ∧ (bn = false → ∀ i < n, ¬Quiet σ0 S a m0 (x + BitVec.ofNat 64 i)) ∧
@@ -131,7 +131,7 @@ def RgOk [Kraken.Labels] (σ0 : RtState) (S : Nat) (a : BalanceArgs)
       m0.dmem.get? (x + BitVec.ofNat 64 i) = none)
 
 /-- An input region's facts. -/
-theorem RgOk.of_input [Kraken.Labels] {σ0 : RtState} {S : Nat} {a : BalanceArgs} {m0 : MachineData} {d : DataMem} {x : BitVec 64} {n : Nat}
+theorem RgOk.of_input [Host] {σ0 : RtState} {S : Nat} {a : BalanceArgs} {m0 : MachineData} {d : DataMem} {x : BitVec 64} {n : Nat}
     (h : Mapped d x n ∧ NoWrap x n ∧ Apart x n (rspOf m0 - BitVec.ofNat 64 fsz) (fsz + 72) ∧
       Apart x n (reg m0 .rdi) 120 ∧ ∀ i < n, ¬Quiet σ0 S a m0 (x + BitVec.ofNat 64 i)) :
     RgOk σ0 S a m0 d x n false :=

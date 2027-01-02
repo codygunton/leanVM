@@ -233,7 +233,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 
 /-- At the small sort: the loop's state but the ancestor pivot, fewer than `33` elements in `cur`: the slice holds
 `pre ++ cur`, a permutation of `xs`, `pre` done; `cur` at ghost 20, its length ghost 21. -/
-def PSm [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Nat) (m0 : MachineData)
+def PSm [Host] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Nat) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (g 21).toNat < 33 ∧ ∃ σc pre cur, Qs.RtNow 8 rt S σ xs m0 σc d ∧
     ElemsAt UsizeAt 8 d.dmem (reg m0 .rdi) (pre ++ cur) ∧ (pre ++ cur).Perm xs ∧ Model.Sort.Done (· ≤ ·) pre cur ∧

@@ -20,7 +20,7 @@ open ProverAsm.Bus.X64.Sort.QsU (Le)
 @[expose] public section
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Nat) (m0 : MachineData)
+variable [Host] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Nat) (m0 : MachineData)
 
 /-- Before the merge: the slice `pre ++ A ++ B`, `A` and `B` sorted permutations of `cur`'s halves; `v` (ghost 20),
 `n` (21), `h` (40), `v + 8 h` (41). -/

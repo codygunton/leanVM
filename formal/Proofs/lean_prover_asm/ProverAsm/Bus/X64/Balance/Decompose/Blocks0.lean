@@ -33,7 +33,7 @@ theorem cO_rs0 (s : Nat) : (cO s).rs[0]? = some (17, fsz + 72) := rfl
 theorem cEnd_rs0 (s : Nat) : (cEnd s).rs[0]? = some (17, fsz + 72) := rfl
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData}
 
 /-- **Side `s`'s blocks' count** is its blocks', the inputs'. -/
 theorem sideBlocks_len (h : BalanceInputs rt S σ0 a m0) {s : Nat} (hs : s < 3) :

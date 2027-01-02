@@ -43,7 +43,7 @@ theorem off_ne {x : BitVec 64} {i j : Nat} (hi : 0 < i) (hij : i < j) (hj : j �
   omega
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData}
 
 /-- **The blocks' end**: the next block's address (`40` past ghost 85) the blocks' end makes `b + 1` the blocks'
 count. -/

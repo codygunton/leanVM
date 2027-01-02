@@ -110,7 +110,7 @@ theorem jobsRun_zero {a : BalanceArgs} {r : List E × E × List E} {s : Nat} {sp
   rw [Option.map_some, List.append_nil]
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (o : Origin)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (o : Origin)
 
 /-- **The jobs loop's facts at job `j` of side `s`, the side started from the claims `cs0`**: the claims those and
 the first `j` jobs'; side `s`'s forms in a block of `L`, its jobs at ghosts 82 to 84, job `j` one of them at ghost
@@ -127,7 +127,7 @@ def JbFacts (s j : Nat) (r : List E × E × List E) (cs : List ColumnClaim) (L :
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ cs0, JbF a s j cs0 r cs L g d
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `JbF` on ghosts that agree at 82 to 84, 143 and `78 + s`, in a memory with the same bytes. -/
 theorem JbF.keep {a : BalanceArgs} {s j : Nat} {cs0 : List ColumnClaim} {r : List E × E × List E}
     {cs : List ColumnClaim} {L : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64} {d d' : MachineData}
@@ -144,7 +144,7 @@ def PJb (s j : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {a : BalanceArgs} {o : Origin}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {a : BalanceArgs} {o : Origin}
 
 /-- **A side's facts under another script and other facts of its own**, the new script's run the old's, the new facts
 from the old and the old script's run. -/

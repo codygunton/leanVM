@@ -92,7 +92,7 @@ theorem perm_blocks {α : Type} {A X Y Z D F : List α} (h : D.Perm F) : (A ++ (
   exact .append_left _ ((List.Perm.append List.perm_append_comm (.append_left _ h)).trans List.perm_append_comm)
 
 /-- **The state at the return is C8.07's cut**, with the blocks that the caller's drops free. -/
-theorem AtReturn.back_row [Kraken.Labels] {c : Call} {z : BitVec 64 × Nat} {Fs : Nat → FormBufs} {Cs : ClaimBufs} {pv : VecHdr} {s : BusState} {sp : Sponge} {bytes : List UInt8} {σ' : RtState} {st : MachineState}
+theorem AtReturn.back_row [Host] {c : Call} {z : BitVec 64 × Nat} {Fs : Nat → FormBufs} {Cs : ClaimBufs} {pv : VecHdr} {s : BusState} {sp : Sponge} {bytes : List UInt8} {σ' : RtState} {st : MachineState}
     (h : AtReturn c z Fs Cs pv s sp bytes σ' st) : BalanceBack c.rt c.S c.σ c.T c.pool c.wp c.tb c.cell c.sc c.a c.m0 st := by
   have hown : ∀ b ∈ pv.block 1, b ∈ pv.block 1 ++ vb 24 z ++ formBlocks Fs 3 ++ Cs.blocks (busProofOf c.a s).claims := fun _ hb ↦ List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hb))
   have hcl : ∀ b ∈ Cs.blocks (busProofOf c.a s).claims, b ∈ pv.block 1 ++ vb 24 z ++ formBlocks Fs 3 ++ Cs.blocks (busProofOf c.a s).claims := fun _ hb ↦ List.mem_append_right _ hb

@@ -143,7 +143,7 @@ theorem jEnd_eval [Kraken.Labels] {env : Env} {j len : Nat} (h143 : env.vars 143
     rw [this]; simpa using hl
 
 /-- `JbF`'s job address, at `cJw s`. -/
-theorem PJw.job {s j : Nat} [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
+theorem PJw.job {s j : Nat} [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
     {a : BalanceArgs} {o : Origin} {g : Nat → BitVec 64} {d : MachineData} (hP : PJw rt S σ0 m0 a o s j g d) :
     g 143 = off (g 82) (16 * j) := by
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, ⟨⟨⟨⟨cs0, ⟨hb, _⟩, _⟩, _⟩, _⟩, _⟩⟩ := hP
@@ -269,7 +269,7 @@ def JeF (a : BalanceArgs) (s : Nat) (j : Nat) (r : List E × E × List E) (_cs :
     FormsIn d.dmem L (g (78 + s)) (blocksRun a r s (sidesVal a r s).2 (sideBlks a s).length).1
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {a : BalanceArgs} {o : Origin}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {a : BalanceArgs} {o : Origin}
 
 /-- **The side's end after its jobs**: the first `j + 1` jobs all of side `s`'s, no block written, give
 `PDec (s + 1)`. -/

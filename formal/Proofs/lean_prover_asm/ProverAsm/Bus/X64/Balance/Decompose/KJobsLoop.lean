@@ -92,7 +92,7 @@ theorem sideJobs_ok {a : BalanceArgs} {r : List E × E × List E} {s : Nat} {cs0
   blocksRun_jobs hs _ (Nat.le_refl _) x hx
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (o : Origin)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (o : Origin)
 
 /-- **At job `j`'s column**: `JbF`, the column (ghost 142) within `cols`, `κ` (141) within `μ`, the column's slice's
 address (148). -/

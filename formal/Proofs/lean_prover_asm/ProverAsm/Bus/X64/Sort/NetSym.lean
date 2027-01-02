@@ -46,7 +46,7 @@ def isMM (atoms : List Sym) : MM → Sym → Bool
   | _, _ => false
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem cond_eval {c : SBool} {k : Nat} {x y : Sym} (h : cond c = some (k, x, y)) :
     c.eval E = if k = 0 then decide ((x.eval E).toNat < (y.eval E).toNat)

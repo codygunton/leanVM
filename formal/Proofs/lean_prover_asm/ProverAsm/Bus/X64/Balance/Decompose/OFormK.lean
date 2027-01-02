@@ -164,7 +164,7 @@ theorem tab7_ok (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {s i ret : Na
 end
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (o : Origin)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (o : Origin)
 
 /-- **At the owner's form** (`cFo s`), its address at ghost 108. -/
 def PFo (s b : Nat) : (Nat → BitVec 64) → MachineData → Prop :=

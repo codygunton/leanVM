@@ -50,7 +50,7 @@ theorem nowrap_off8 {x : BitVec 64} (h : x.toNat % 8 = 0) (n : Nat) : NoWrap (of
   omega
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- A ghost `σN` leaves is the cut's. -/
 theorem gN_of {j : Nat} (h81 : j ≠ 81) (h85 : j ≠ 85) (h90 : j ≠ 90) : gOf σN env j = env.vars j :=

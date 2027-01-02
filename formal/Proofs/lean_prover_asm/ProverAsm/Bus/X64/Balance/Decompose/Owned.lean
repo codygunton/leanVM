@@ -35,7 +35,7 @@ open ProverX64V3Clmul.Bus.LeafProveBalance
 @[expose] public section
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (o : Origin)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (o : Origin)
 
 /-- **At an owned block `b` of side `s`, its first `b` passes done**: the blocks loop's facts, `b` within the
 layout's offsets, its owner a `Some`. -/

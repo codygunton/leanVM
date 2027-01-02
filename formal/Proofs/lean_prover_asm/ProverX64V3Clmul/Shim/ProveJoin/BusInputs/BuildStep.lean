@@ -44,7 +44,7 @@ structure BuildStep [Kraken.Labels] (Code : BitVec 64 → Prop) (σ : RtState) (
   news : ∀ b ∈ news, ∀ q, InRange b.1 b.2 q → Loose σ old freed m.dmem q
 
 section
-variable [Kraken.Labels] {σ : RtState} {tb q : BitVec 64} {P : PoolSt} {d : DataMem} {T : Nat} {tbs : Nat → BitVec 64}
+variable [Host] {σ : RtState} {tb q : BitVec 64} {P : PoolSt} {d : DataMem} {T : Nat} {tbs : Nat → BitVec 64}
 
 /-- The words that the start of a thread writes are among the statics that a call may change. -/
 theorem return_start (h : StartStatic q) : ReturnW σ tb P d q :=
@@ -78,7 +78,7 @@ theorem return_stat (h : StatByte tb q) : ReturnW σ tb P d q ∨ InRange (addrO
     · obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hr
       exact .inl (return_start ⟨l, hl, hq⟩)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A range with the same word at both ends has the same bytes. -/
 theorem zero_same {d d' : DataMem} {a : BitVec 64} {n v : Nat} (h : ProverAsm.Runtime.WordAt d a n v) (h' : ProverAsm.Runtime.WordAt d' a n v) (hq : InRange a n q) : d'.get? q = d.get? q := by
   obtain ⟨i, hi, rfl⟩ := range_offset hq

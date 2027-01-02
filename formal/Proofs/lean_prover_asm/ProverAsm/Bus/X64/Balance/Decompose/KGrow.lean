@@ -80,7 +80,7 @@ theorem pairsAt_move {d d' : DataMem} {b b' : BitVec 64} {ys : List (Nat × Nat)
   exact ⟨UsizeAt.of_bytesOf hby (by omega) h1, UsizeAt.of_bytesOf hby (by omega) h2⟩
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData}
 
 /-- **A byte of the frame** below the return address and its 8 bytes is on the entry's stack. -/
 theorem frame_scr (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {o : Nat} (ho : o < fsz + 8) :

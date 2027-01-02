@@ -32,7 +32,7 @@ open ProverAsm.Statement.TranscriptTier (VecHdr Disjoint NotOwned BlocksLive Mov
 @[expose] public section
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (o : Origin)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (o : Origin)
 
 /-- **Room for one more claim**: `JpF`, the claims' length (ghost 36) below their capacity (34). -/
 def JgF (s j : Nat) (r : List E × E × List E) (cs : List ColumnClaim) (L : List (BitVec 64 × Nat))
@@ -152,7 +152,7 @@ theorem JmF.claims_len [Kraken.Labels] {m0 : MachineData} {a : BalanceArgs} {s j
 /-! ## The point's copy dangling -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData}
 
 /-- **At `κ = 0`, the point's copy dangling**: `PJs s j`'s facts on ghosts with `8` at 147 are `PJp s j`'s. -/
 theorem pjp_of_pjs0 (h : BalanceInputs rt S σ0 a m0) {s j : Nat} (hs : s < 3) {g g1 : Nat → BitVec 64}

@@ -109,10 +109,10 @@ theorem cols_app {d : DataMem} {p q r : BitVec 64} {cs cs' : List (BitVec 64)} {
     exact ⟨e1, e2, h3⟩
 
 section
-variable [Kraken.Labels] {c : Call} {F : Fix} {s : BusState} {sp : Sponge} {lines : Nat → BitVec 64 × Nat} {cols : BitVec 64} {bl bl' X X' : List (BitVec 64 × Nat)} {m m' : MachineData} {σ'' : RtState} {L : List (Nat × Nat)} {N N' : Nat → Nat} {bs : List LeafBlock}
+variable [Host] {c : Call} {F : Fix} {s : BusState} {sp : Sponge} {lines : Nat → BitVec 64 × Nat} {cols : BitVec 64} {bl bl' X X' : List (BitVec 64 × Nat)} {m m' : MachineData} {σ'' : RtState} {L : List (Nat × Nat)} {N N' : Nat → Nat} {bs : List LeafBlock}
   {buf : BitVec 64 × Nat} {T : Nat → BitVec 64 × Nat} {beta : E} {o : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A step that leaves the array of the sides. -/
 theorem Rows.keep {bs : List (BitVec 64 × Nat)} (h : Rows c F beta o m) (hs : Stay c L bs m m') (hc : clear L o 192 = true) (ho : o + 192 ≤ 2528) : Rows c F beta o m' := fun l hl ↦ by
   obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h l hl
@@ -120,7 +120,7 @@ theorem Rows.keep {bs : List (BitVec 64 × Nat)} (h : Rows c F beta o m) (hs : S
   exact ⟨g h1 (by omega) (by omega), g h2 (by omega) (by omega), g h3 (by omega) (by omega), g h4 (by omega) (by omega), g h5 (by omega) (by omega),
     (hs.eqs (n := 24) (clear_sub hc (by omega) (by omega)) (by omega)).bytes (Nat.le_of_eq (NativeProver.Transcript.length_toBytes _)) h6⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The blocks that each cut of the loops keeps. -/
 theorem own0_sub {A : List (BitVec 64 × Nat)} {x : BitVec 64 × Nat} : ∀ b ∈ x :: (A ++ (vb 16 (cols, c.a.cols.length + 16))), b ∈ x :: (A ++ (vb 16 (cols, c.a.cols.length + 16) ++ bl)) := fun b hb ↦ by
   rw [← List.append_assoc]
@@ -163,7 +163,7 @@ theorem Blt.keep (hE : AtEntry c) (h : Blt c F s sp lines cols N bs buf T X m) (
 end
 
 /-- **A region of inputs**, at any state of the body. -/
-theorem Body.inp [Kraken.Labels] {c : Call} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {m : MachineData} {δ : Nat} {r : BitVec 64 × Nat} (hE : AtEntry c) (hb : Body c σ' lines own δ m) (hS : 2456 + δ ≤ c.S) (h0 : 0 < r.2) (hw : NoWrap r.1 r.2)
+theorem Body.inp [Host] {c : Call} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {m : MachineData} {δ : Nat} {r : BitVec 64 × Nat} (hE : AtEntry c) (hb : Body c σ' lines own δ m) (hS : 2456 + δ ≤ c.S) (h0 : 0 < r.2) (hw : NoWrap r.1 r.2)
     (hq : ∀ q, InRange r.1 r.2 q → c.a.inputs q) : RoSeen c σ' own m r := by
   have i := inputs_ro hE h0 hw hq
   exact hb.roSeen hE hS i.1 (List.mem_singleton_self _) h0 i.2

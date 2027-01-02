@@ -59,7 +59,7 @@ theorem Body.permTo (h : Body c σ' lines own δ m) (hp : own.Perm own') : Body 
 end
 
 /-- Each side has a block. -/
-theorem AtEntry.side_pos [Kraken.Labels] {c : Call} (hE : AtEntry c) {l : Nat} (hl : l < 3) : 0 < (sideBlks c.a l).length := by
+theorem AtEntry.side_pos [Host] {c : Call} (hE : AtEntry c) {l : Nat} (hl : l < 3) : 0 < (sideBlks c.a l).length := by
   interval_cases l
   · simp [sideBlks, push, sidesOf, frameworkPush]
   · simp [sideBlks, pull, sidesOf, frameworkPull]
@@ -70,9 +70,9 @@ theorem vb_of_pos {n : Nat} {b : BitVec 64 × Nat} (h : 0 < b.2) : vb n b = [(b.
   rw [ite_eq_right (by omega)]
 
 section
-variable [Kraken.Labels] {c : Call} {F : Fix} {z : BitVec 64 × Nat} {Fs : Nat → FormBufs} {Cs : ClaimBufs} {pv : VecHdr} {s : BusState} {sp : Sponge} {bytes : List UInt8} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
+variable [Host] {c : Call} {F : Fix} {z : BitVec 64 × Nat} {Fs : Nat → FormBufs} {Cs : ClaimBufs} {pv : VecHdr} {s : BusState} {sp : Sponge} {bytes : List UInt8} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The prefix of the prover before the sides' loop, as the walks' facts have it. -/
 theorem prefix_eq (a : BalanceArgs) : prefixScript a = (busAt a.L a.colsA 1).bind fun s ↦ .ret (s.w, s.beta, s.point) := by
   unfold prefixScript busAt busAt busStep productsA
@@ -81,7 +81,7 @@ theorem prefix_eq (a : BalanceArgs) : prefixScript a = (busAt a.L a.colsA 1).bin
   rw [e]
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem prefix_run {a : BalanceArgs} {sp0 : Sponge} (h : transcriptRun (busAt a.L a.colsA 1) sp0 = some (s, sp, bytes)) : transcriptRun (prefixScript a) sp0 = some ((s.w, s.beta, s.point), sp, bytes) := by
   rw [prefix_eq, transcriptRun_bind, h]
   simp [transcriptRun]
@@ -89,7 +89,7 @@ theorem prefix_run {a : BalanceArgs} {sp0 : Sponge} (h : transcriptRun (busAt a.
 /-- The ghosts of the loop's head, read off the memory. -/
 abbrev headG (c : Call) (d : MachineData) : Nat → BitVec 64 := cutG (headWs 0) (here c.m0 d)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A `usize` is one number. -/
 theorem usize_eq {d : DataMem} {a : BitVec 64} {x y : Nat} (h : UsizeAt d a x) (h' : UsizeAt d a y) : x = y := by
   have e := ProverAsm.Bus.X64.word_of_usizeAt h
@@ -98,7 +98,7 @@ theorem usize_eq {d : DataMem} {a : BitVec 64} {x y : Nat} (h : UsizeAt d a x) (
   rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h'.1, Nat.mod_eq_of_lt h.1] at this
   exact this.symm
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem vec_cap {d : DataMem} {a : BitVec 64} {b : BitVec 64 × Nat} {len : Nat} (h : VecOf d a b len) : b.2 < 2 ^ 63 ∧ len ≤ b.2 ∧ UsizeAt d (off a 8) b.1.toNat ∧ UsizeAt d (off a 16) len := by
   obtain ⟨⟨cap, h0, h8, h16, h1, h2, -⟩, h3⟩ := h
   have e : cap = b.2 := by
@@ -160,7 +160,7 @@ theorem AtSide.named (h : AtSide c 0 F z Fs Cs pv s [] [] sp bytes σ' lines d) 
     rw [cutG_word hW (o := 248) (by decide) (fu S.claims.1.2) (by omega), BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   · exact BitVec.eq_of_toNat_eq (cutG_word hW (o := 264) (by decide) (fu c4) (by decide))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sidesAt_walked {a : BalanceArgs} {sp0 : Sponge} {fs : List (Array BusForm)} {cs : List ColumnClaim} (h : transcriptRun (sidesAt a 0) sp0 = some ((s, fs, cs), sp, bytes)) : transcriptRun (busAt a.L a.colsA 1) sp0 = some (s, sp, bytes) := by
   have e : sidesAt a 0 = (busAt a.L a.colsA 1).bind fun s ↦ .ret (s, [], []) := rfl
   rw [e] at h
@@ -211,7 +211,7 @@ theorem AtSide.blocks (hE : AtEntry c) (h : AtSide c 0 F z Fs Cs pv s [] [] sp b
   simp only [noW, Fix.blocks, Fix.blocks0, List.count_append, List.count_cons, List.count_nil]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A side to come has the forms of `BusForm::new`.** -/
 theorem sideOk_of {d : DataMem} {L : List (BitVec 64 × Nat)} {p : BitVec 64} {B : FormBufs} (h : FormsAt d p B forms0) (hu : ∀ t (h : t < forms0.size), B.prods t = (8#64, 0) ∧ (B.coeffs t).2 = forms0[t].coeffs.size) (h16 : B.buf.toNat % 16 = 0) (hL : ∀ b ∈ B.blocks, b ∈ L) :
     Forms.SideOk d L B.buf := by

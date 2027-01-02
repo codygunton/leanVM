@@ -29,9 +29,9 @@ set_option Elab.async false
 /-! ## The code's arithmetic -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ofNat_sub {a b : Nat} (h : b ≤ a) : BitVec.ofNat 64 a - BitVec.ofNat 64 b = BitVec.ofNat 64 (a - b) := by
   rw [show a = (a - b) + b by omega, BitVec.ofNat_add, BitVec.add_sub_cancel, Nat.add_sub_cancel]
 

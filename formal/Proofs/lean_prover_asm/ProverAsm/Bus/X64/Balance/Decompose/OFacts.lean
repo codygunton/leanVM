@@ -36,7 +36,7 @@ def oW (a : BalanceArgs) (s b : Nat) (g : Nat → BitVec 64) : List (BitVec 64 �
 abbrev acc0 (a : BalanceArgs) (s b : Nat) (r : List E × E × List E) (cs : List ColumnClaim) : Array BusForm × List (Nat × Nat) := blocksRun a r s cs b
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (o : Origin)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (o : Origin)
 
 /-- **In an owned block `b` of side `s`**, the forms and the jobs `acc`: the block's owner and the ghosts of the block. -/
 def OwQ (s b : Nat) (acc : List E × E × List E → List ColumnClaim → Array BusForm × List (Nat × Nat)) (r : List E × E × List E) (cs : List ColumnClaim) (L : List (BitVec 64 × Nat)) (g : Nat → BitVec 64)

@@ -49,7 +49,7 @@ theorem src_length {cur : List Nat} {w : Bool} (hw : w = true → 18 ≤ cur.len
   have := rlo_rln hw; simp only [src, List.length_take, List.length_drop]; omega
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Nat) (m0 : MachineData)
+variable [Host] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Nat) (m0 : MachineData)
 
 /-- **At a region's cut**: the slice `pre ++ A ++ R ++ rest`, `A` the first half sorted when at the second (`w`),
 `R` the region's elements now, `rest` `cur`'s after the region; the small sort's ghosts. -/
@@ -75,7 +75,7 @@ structure Rg (g : Nat → BitVec 64) (d : MachineData) (w : Bool) (pre cur A R :
 end
 
 /-- `A`'s length: the region's first element. -/
-theorem Rg.alen [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {xs : List Nat} {m0 : MachineData}
+theorem Rg.alen [Host] {rt : Runtime} {S : Nat} {σ : RtState} {xs : List Nat} {m0 : MachineData}
     {g : Nat → BitVec 64} {d : MachineData} {w : Bool} {pre cur A R : List Nat}
     (h : Rg rt S σ xs m0 g d w pre cur A R) : A.length = rlo cur.length w := by
   cases hw : w
@@ -83,7 +83,7 @@ theorem Rg.alen [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {xs : Li
   · rw [(h.left hw).1.length_eq]; simp [rlo]; have := h.w18 hw; omega
 
 /-- The slice's length. -/
-theorem Rg.len [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {xs : List Nat} {m0 : MachineData}
+theorem Rg.len [Host] {rt : Runtime} {S : Nat} {σ : RtState} {xs : List Nat} {m0 : MachineData}
     {g : Nat → BitVec 64} {d : MachineData} {w : Bool} {pre cur A R : List Nat}
     (h : Rg rt S σ xs m0 g d w pre cur A R) : pre.length + cur.length = xs.length := by
   simpa using h.perm.length_eq
@@ -196,7 +196,7 @@ def Step (len : Nat) (s M : List Nat) (i : Nat) (g : Nat → BitVec 64) : Prop :
     g 45 = BitVec.ofNat 64 (8 * i)
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Nat) (m0 : MachineData)
+variable [Host] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Nat) (m0 : MachineData)
 
 /-- A region's elements in place, its length ghost 25, `Q` of them: its presort's start and its networks. -/
 def PRg (w : Bool) (Q : List Nat → (Nat → BitVec 64) → Prop) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -248,7 +248,7 @@ def kind : Nat → Cut2
   | 9 => n9 | 10 => ia | 11 => ib | 12 => ic | 13 => ie | _ => n20
 
 /-- Their facts in region `w`. -/
-def factK [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Nat) (m0 : MachineData) (w : Bool) :
+def factK [Host] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Nat) (m0 : MachineData) (w : Bool) :
     Nat → (Nat → BitVec 64) → MachineData → Prop
   | 0 => PRg rt S σ xs m0 w fun _ _ => True
   | 1 => PRg rt S σ xs m0 w fun s _ => 13 ≤ s.length
@@ -272,7 +272,7 @@ def node (j : Nat) : Cut2 := if j = 0 then sm else kind ((j - 1) % 15)
 /-- `j`'s region. -/
 def wOf (j : Nat) : Bool := decide (16 ≤ j)
 
-def fact [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Nat) (m0 : MachineData) (j : Nat) :
+def fact [Host] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Nat) (m0 : MachineData) (j : Nat) :
     (Nat → BitVec 64) → MachineData → Prop :=
   if j = 0 then PSm rt S σ xs m0 else factK rt S σ xs m0 (wOf j) ((j - 1) % 15)
 
@@ -314,7 +314,7 @@ theorem node_jOf (w : Bool) {c : Nat} (hc : c < 15) : node (jOf w c) = kind c :=
 theorem wOf_jOf (w : Bool) {c : Nat} (hc : c < 15) : wOf (jOf w c) = w := by
   unfold wOf jOf; cases w <;> simp; omega
 
-theorem fact_jOf [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Nat) (m0 : MachineData)
+theorem fact_jOf [Host] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Nat) (m0 : MachineData)
     (w : Bool) {c : Nat} (hc : c < 15) : fact rt S σ xs m0 (jOf w c) = factK rt S σ xs m0 w c := by
   unfold fact; simp only [jOf_ne, ↓reduceIte, wOf_jOf w hc, jOf_mod w hc]
 

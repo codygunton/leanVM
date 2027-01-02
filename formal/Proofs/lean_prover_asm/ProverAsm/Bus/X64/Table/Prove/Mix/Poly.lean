@@ -83,9 +83,9 @@ end
 /-! ## Values -/
 
 section
-variable [Kraken.Labels] (env : Env)
+variable [Host] (env : Env)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem reduce_words (u : F192Unreduced) : u.reduce = ⟨ProverAsm.Field.reduceHalves (lo64 u.d0) (hi64 u.d0), ProverAsm.Field.reduceHalves (lo64 u.d1) (hi64 u.d1), ProverAsm.Field.reduceHalves (lo64 u.d2) (hi64 u.d2)⟩ := by
   have h (p : BitVec 128) : ProverAsm.Field.reduce p = ProverAsm.Field.reduceHalves (lo64 p) (hi64 p) := by rw [reduce_eq_lanes, ProverAsm.Field.lane_zero, ProverAsm.Field.lane_one]
   rw [F192Unreduced.reduce_eq, h, h, h]
@@ -131,7 +131,7 @@ theorem elt_add (ha : elt env a = F192.ofE x) (hb : elt env b = F192.ofE y) : el
   simp only [elt] at h0 h1 h2 g0 g1 g2
   rw [h0, h1, h2, g0, g1, g2, ← e0, ← e1, ← e2]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The inverse of an element, as the code computes it. -/
 theorem inv_eq (z : E) : F192.ofE z⁻¹ = mulBase (mul (F192.ofE z).frobenius (F192.ofE z).frobenius.frobenius) (inv64 (mul (F192.ofE z) (mul (F192.ofE z).frobenius (F192.ofE z).frobenius.frobenius)).c0) := by
   have h := toE_inv inv64 kOf_inv64 (F192.ofE z)

@@ -28,7 +28,7 @@ set_option Elab.async false
 /-! ## The candidates -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- The second candidate's address, `v[4 (n / 8)]`. -/
 theorem ev_vB {v n : Sym} {w : BitVec 64} {N : Nat} (hv : v.eval E = w) (hn : n.eval E = BitVec.ofNat 64 N)
@@ -204,7 +204,7 @@ theorem frame_lim {l : List (Nat × Nat × Nat)} (h : l = [(0, 0, F)]) : ∀ q �
   subst h; intro q hq; rw [List.mem_singleton] at hq; subst hq; exact ⟨rfl, le_rfl⟩
 
 section
-variable [Kraken.Labels] {E : Env} {cs : List (SBool × Bool)}
+variable [Host] {E : Env} {cs : List (SBool × Bool)}
 
 /-- The limit not spent. -/
 theorem lim_pos (hc : CondsOk E cs) (h : (QsL.limZ, false) ∈ cs) (h1 : (E.vars 22).toNat < 2 ^ 32) :

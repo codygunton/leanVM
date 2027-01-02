@@ -25,12 +25,12 @@ open ProverAsm.Runtime.Fragment (not_apart)
 @[expose] public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData}
 
 /-- `.LCPI332_6`'s address. -/
 abbrev nibAt : BitVec 64 := (Kraken.label! ".LCPI332_6").toBitVec
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem nib_mem : (".LCPI332_6", reduceNibbles) ∈ balanceRodata := by simp [balanceRodata]
 
 theorem nib_region : (nibAt, 16) ∈ tableRegions balanceRodata :=

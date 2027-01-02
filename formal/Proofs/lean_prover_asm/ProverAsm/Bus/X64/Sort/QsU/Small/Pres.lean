@@ -48,7 +48,7 @@ theorem run_take_succ {net : List (List MM)} {j : Nat} (hj : j < net.length) (v 
   rw [List.take_succ_eq_append_getElem hj, run_append]; rfl
 
 /-- **A stage's values** checked by `netOk`: its terms over the atoms' values. -/
-theorem netOk_gv [Kraken.Labels] {σ' : List (Nat × Sym)} {atoms : List Sym} {st : List MM}
+theorem netOk_gv [Host] {σ' : List (Nat × Sym)} {atoms : List Sym} {st : List MM}
     (h : netOk σ' atoms st = true) (E : Env) :
     gv (gOf σ' E) st.length = st.map (·.eval (atoms.map fun a => (a.eval E).toNat)) := by
   refine List.ext_getElem (by simp [gv]) fun i h1 h2 => ?_
@@ -75,7 +75,7 @@ theorem outOk_get {S : SState} {st : List MM} (h : outOk S st = true) {i : Nat} 
   · cases this
 
 /-- `x ≤ c` as the code tests it. -/
-theorem ev_le [Kraken.Labels] {E : Env} {a : Sym} {x c : Nat} (ha : a.eval E = BitVec.ofNat 64 x) (hx : x < 2 ^ 64)
+theorem ev_le [Host] {E : Env} {a : Sym} {x c : Nat} (ha : a.eval E = BitVec.ofNat 64 x) (hx : x < 2 ^ 64)
     (hc : c < 2 ^ 64) :
     (SBool.or (.cmp .ult .W64 a (.lit c)) (.cmp .eq .W64 a (.lit c))).eval E = decide (x ≤ c) := by
   show ((SBool.cmp .ult .W64 a (.lit c)).eval E || (SBool.cmp .eq .W64 a (.lit c)).eval E) = _
@@ -87,7 +87,7 @@ theorem ev_le [Kraken.Labels] {E : Env} {a : Sym} {x c : Nat} (ha : a.eval E = B
     · have : BitVec.ofNat 64 x ≠ BitVec.ofNat 64 c := fun e => h' ((ofNat_inj hx hc).mp e)
       simp [h, this]; omega
 
-theorem ev_eqN [Kraken.Labels] {E : Env} {a b : Sym} {x y : Nat} (ha : a.eval E = BitVec.ofNat 64 x)
+theorem ev_eqN [Host] {E : Env} {a b : Sym} {x y : Nat} (ha : a.eval E = BitVec.ofNat 64 x)
     (hb : b.eval E = BitVec.ofNat 64 y) (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) :
     (SBool.cmp .eq .W64 a b).eval E = decide (x = y) := by
   rw [ev_eq, ha, hb]; exact decide_eq_decide.mpr (ofNat_inj hx hy)
@@ -98,7 +98,7 @@ theorem off_add (v : BitVec 64) (a b : Nat) : off v a + BitVec.ofNat 64 b = off 
 /-! ## A region's facts after a leaf -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {xs : List Nat} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {xs : List Nat} {m0 : MachineData}
   {g g' : Nat → BitVec 64} {d d' : MachineData} {w : Bool} {pre cur A R : List Nat}
 
 theorem Rg.next (h : Rg rt S σ xs m0 g d w pre cur A R) (hg : ∀ j ∈ [20, 21, 40, 41, 42, 24], g' j = g j)
@@ -211,7 +211,7 @@ theorem dS {A : Cut2} (h : A.dirty = [(0, 0, F)]) : ∀ q ∈ A.dirty, q = (0, 0
   rw [h, List.mem_singleton] at hq; exact hq
 
 section
-variable [Kraken.Labels] {xs : List Nat} {m0 : MachineData}
+variable [Host] {xs : List Nat} {m0 : MachineData}
 
 theorem lim0 {A : Cut2} {g : Nat → BitVec 64} (h : limOf A = [(0, 0, F)]) : LimOk 8 F xs m0 A g (limOf A) :=
   fun q hq => by rw [h, List.mem_singleton] at hq; subst hq; exact .inl ⟨rfl, le_rfl⟩
@@ -226,13 +226,13 @@ theorem lim2 {A : Cut2} {g : Nat → BitVec 64} {m : Nat} {b : BitVec 64} (h : l
     · exact .inr ⟨b, m, hb, le_rfl, hin⟩
 
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A cut with no region beyond the GOT slot. -/
 theorem h2_nil {B : Cut2} {g' : Nat → BitVec 64} (hB : B.rs.length = 2) :
     ∀ r b n, 2 ≤ r → (B.regions g')[r]? = some (b, n) → r = 2 ∧ 2 ∈ B.born ∧ 0 < n ∧ InSl 8 xs m0 b n :=
   fun r b n hr hb => by rw [Cut.regions_get, List.getElem?_eq_none (by omega)] at hb; cases hb
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A cut with region 2 inside the slice. -/
 theorem h2_one {B : Cut2} {g' : Nat → BitVec 64} {j m : Nat} (hr : B.rs[2]? = some (j, m)) (hl : B.rs.length = 3)
     (hb : 2 ∈ B.born) (hm : 0 < m) (hin : InSl 8 xs m0 (g' j) m) :
@@ -351,7 +351,7 @@ end
 /-! ## The networks' values -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {xs : List Nat} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {xs : List Nat} {m0 : MachineData}
   {g : Nat → BitVec 64} {d : MachineData} {w : Bool} {pre cur A R : List Nat}
 
 /-- The region's first `n` words, as a network's inputs. -/
@@ -367,7 +367,7 @@ theorem inW_vals (h : Rg rt S σ xs m0 g d w pre cur A R) {E : Env} {m n : Nat}
     BitVec.toNat_ofNat, Nat.mod_eq_of_lt hu.1, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem run_one (net : List (List MM)) (h : 0 < net.length) (v : List Nat) :
     run (net.take 1) v = net[0].map (·.eval v) := run_take_succ h v
 

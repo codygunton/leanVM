@@ -83,7 +83,7 @@ theorem Exact.stay {d d' : MachineData} {W L X : List (BitVec 64 × Nat)} {σ : 
   h.keep hB.right_mid.nw (fun q hq => hag q (by rw [List.append_assoc]; exact hq.right) (hX q hq)) h.form hc.2.2.1 hg h35
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData}
 
 /-- **A step that changes the blocks' bytes `X`**, the runtime from `σ` to `σ'`: it may release its own memory and `X`; it changes that, the entry's stack, `X` and what was not data memory;
 the runtime's memory comes from there but the stack. -/

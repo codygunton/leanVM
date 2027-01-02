@@ -43,7 +43,7 @@ public section
 /-! ## Values -/
 
 section
-variable [Kraken.Labels] {env : Env} {v : Sym} {i n : Nat}
+variable [Host] {env : Env} {v : Sym} {i n : Nat}
 
 theorem pwB_eval (h : env.vars i = BitVec.ofNat 64 n) (hn : n ≤ 30) : (pwB i).eval env = BitVec.ofNat 64 (2 ^ n) := by
   simp only [pwB, pwS, ltC, Sym.eval, SBool.eval, h]
@@ -127,20 +127,20 @@ end
 /-! ## The blocks of a side -/
 
 section
-variable [Kraken.Labels] {c : Call} {l b : Nat} {d : DataMem}
+variable [Host] {c : Call} {l b : Nat} {d : DataMem}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem side_blocks (hd : c.a.InputsAt c.m0 d) (hl : l < 3) : BlocksAt d (sidePtr c l) (sideBlks c.a l) := match l, hl with
   | 0, _ => hd.1
   | 1, _ => hd.2.2.1
   | 2, _ => hd.2.2.2.2.1
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem blk_at (hd : c.a.InputsAt c.m0 d) (hl : l < 3) (hb : b < (sideBlks c.a l).length) : BlockAt d (off (sidePtr c l) (40 * b)) (blkAt c.a l b) := by
   rw [blkAt, List.getD_eq_getElem _ _ hb]
   exact side_blocks hd hl b hb
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The five words of a block are data memory. -/
 theorem blockAt_some {a : BitVec 64} {x : Block} (h : BlockAt d a x) {j : Nat} (hj : j < 40) : (d.get? (a + BitVec.ofNat 64 j)).isSome := by
   obtain ⟨⟨p, ⟨cap, h0, h1, h2, -⟩, -⟩, h3, h4⟩ := h
@@ -195,7 +195,7 @@ theorem blk_data (hE : AtEntry c) (hl : l < 3) (hb : b < (sideBlks c.a l).length
   subst e
   exact ⟨h1, h2, h3, h4, hw, hc⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Coordinate `i` of a list of them. -/
 theorem blk_coords_get : ∀ {cs : List ProverAsm.Model.Bus.Balance.Coord} {p : BitVec 64} {i : Nat} (h : i < cs.length), CoordsAt d p cs → CoordAt d (off p (32 * i)) cs[i]
   | _ :: _, p, 0, _, h => by rw [Nat.mul_zero, off_zero]; exact h.1

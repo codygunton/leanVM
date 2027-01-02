@@ -45,7 +45,7 @@ abbrev sl (m0 : MachineData) (i : Nat) : BitVec 64 := off (reg m0 .rdi) (8 * i)
 abbrev sc (m0 : MachineData) (j : Nat) : BitVec 64 := off (spU m0) (8 * j)
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Nat) (m0 : MachineData)
+variable [Host] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Nat) (m0 : MachineData)
 
 /-- **The merge after `k` steps from each end**: the slice `pre ++ W`, `W` `cur`'s halves sorted; the fronts at `a`
 of the left half and `b` of the right, the backs at `p` and `q` (their counts left); the scratch's first `k` and its
@@ -98,7 +98,7 @@ end
 /-! ## The code's arithmetic -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem ev_stepF (c : SBool) : (stepF c).eval E = if c.eval E then BitVec.ofNat 64 8 else 0#64 := by
   show BinOp.apply .mul .W64 (BinOp.apply .merge .W8 (BitVec.ofNat 64 0)
@@ -131,14 +131,14 @@ theorem ev_dec {x : Sym} {j : Nat} (hx : x.eval E = -BitVec.ofNat 64 j) :
   rw [ev_sub, hx, ev_lit, BitVec.ofNat_add]
   grind
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `-a = -b` for small `a`, `b`. -/
 theorem neg_ofNat_inj {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
     -BitVec.ofNat 64 a = -BitVec.ofNat 64 b ↔ a = b := by
   rw [BitVec.neg_inj]
   exact ofNat_inj ha hb
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `y < x` is not `x ≤ y`. -/
 theorem lt_not_le (x y : Nat) : decide (y < x) = !decide (x ≤ y) := by
   rw [← decide_not]
@@ -214,7 +214,7 @@ theorem frontR (m0 : MachineData) (i b : Nat) (t : Bool) :
   · simp
 
 /-- The output's back, as the loop's store forms it: `rsp + 8 n + 64` plus `8 (-j)`. -/
-theorem ev_back [Kraken.Labels] {E : Env} {m0 : MachineData} (h0 : E.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 48, 56))
+theorem ev_back [Host] {E : Env} {m0 : MachineData} (h0 : E.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 48, 56))
     {t21 t32 : Sym} {n j : Nat} (h21 : t21.eval E = BitVec.ofNat 64 n) (h32 : t32.eval E = -BitVec.ofNat 64 j)
     (hj : j < n) :
     (Sym.bin .add .W64 (.bin .add .W64 (.lit 64) (.bin .add .W64 (.ptr 0 (-328)) (.bin .mul .W64 t21 (.lit 8))))
@@ -581,7 +581,7 @@ def mgNode : Nat → Cut2
   | 0 => mg
   | _ => od
 
-def mgFact [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Nat) (m0 : MachineData) :
+def mgFact [Host] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Nat) (m0 : MachineData) :
     Nat → (Nat → BitVec 64) → MachineData → Prop
   | 0 => PMg rt S σ xs m0
   | _ => POd rt S σ xs m0

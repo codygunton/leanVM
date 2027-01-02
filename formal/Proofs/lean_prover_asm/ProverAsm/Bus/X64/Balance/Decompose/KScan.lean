@@ -61,7 +61,7 @@ theorem cmp0_eval [Kraken.Labels] {env : Env} {x : Nat} :
   rfl
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (o : Origin)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (o : Origin)
 
 /-- **At a `Col` or `Scaled` coordinate `i`**, ghost 96 its column. -/
 def CFacts (s b i : Nat) (r : List E × E × List E) (cs : List ColumnClaim) (L : List (BitVec 64 × Nat))
@@ -91,7 +91,7 @@ def PJh (s b i j : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
 end
 
 /-- `KFacts` on ghosts that agree below 96. -/
-theorem KFacts.ghosts [Kraken.Labels] {m0 : MachineData} {a : BalanceArgs} {s b i j : Nat} (hs : s < 3)
+theorem KFacts.ghosts [Host] {m0 : MachineData} {a : BalanceArgs} {s b i j : Nat} (hs : s < 3)
     {r : List E × E × List E} {cs : List ColumnClaim} {L : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64}
     {d : MachineData} (hnw : ∀ x ∈ jobsW g ++ L, NoWrap x.1 x.2) (hg : ∀ j < 96, g' j = g j)
     (h : KFacts m0 a s b i j r cs L g d) : KFacts m0 a s b i j r cs L g' d := by

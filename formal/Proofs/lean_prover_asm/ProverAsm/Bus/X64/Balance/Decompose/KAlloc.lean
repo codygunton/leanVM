@@ -64,7 +64,7 @@ theorem JmF.ghosts [Kraken.Labels] {m0 : MachineData} {a : BalanceArgs} {s j : N
     exact hv
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (o : Origin)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (o : Origin)
 
 /-- **The point's copy allocated**: `PJs`'s facts, `κ` (ghost 141) nonzero, the copy (147) nonzero and 8-aligned. -/
 def JaF (s j : Nat) (r : List E × E × List E) (cs : List ColumnClaim) (L : List (BitVec 64 × Nat))
@@ -102,7 +102,7 @@ theorem nodup_insert {σ0 : RtState} {m0 : MachineData} {σ : RtState} {d : Mach
     (hAB.2 y hy).1⟩)
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {a : BalanceArgs} {o : Origin}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {a : BalanceArgs} {o : Origin}
 
 /-- **`κ` within `ζ`**: the side's `ζ` (ghost 55) in memory, `κ` (141) at most its length. -/
 theorem PSideG.zeta {s : Nat} {R : List E × E × List E → Script (List (Array BusForm) × List ColumnClaim)}
@@ -114,7 +114,7 @@ theorem PSideG.zeta {s : Nat} {R : List E × E × List E → Script (List (Array
   let ⟨_, _, _, _, _, _, _, _, zeta, _, _, _, hS, _, _, _, _, _, _, _, _, _, _, _, _, _, hq⟩ := hP
   ⟨zeta, hS.1, hQ _ _ _ hq⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem JmF.kappa [Kraken.Labels] {m0 : MachineData} {a : BalanceArgs} {s j : Nat} {r : List E × E × List E}
     {cs : List ColumnClaim} {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData}
     (h : JmF m0 a s j r cs L g d) : (g 141).toNat ≤ r.2.2.length := by

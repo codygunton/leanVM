@@ -42,7 +42,7 @@ theorem and_mask (a k : Nat) (h : a < 2 ^ k) (hk : 3 ≤ k) : a &&& (2 ^ k - 8) 
   · simp [hi]
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem ev_mul (a b : Sym) : (Sym.bin .mul .W64 a b).eval E = a.eval E * b.eval E := by
   show BinOp.apply .mul .W64 (a.eval E) (b.eval E) = _

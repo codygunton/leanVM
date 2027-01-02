@@ -34,7 +34,7 @@ def PairGrowTo [Host] (s0 : MachineState) (Stp : MachineState → Prop) (rt : Ru
   ∀ σ h', CallTo s0 Stp (Kraken.label! pairGrowOneLabel) (fun m => GrowOnePreFor 16 rt Sr σ h' m ∧ ProverX64V3Clmul.Runtime.GrowFits 16 h') (GrowOnePostFor 16 8 rt Sr σ h')
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData} {s : Nat} {W : (Nat → BitVec 64) → List (BitVec 64 × Nat)}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData} {s : Nat} {W : (Nat → BitVec 64) → List (BitVec 64 × Nat)}
   {Q : List E × E × List E → List ColumnClaim → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {d : MachineData}
 
 /-- An index below the claims' count is a word. -/

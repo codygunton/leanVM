@@ -72,7 +72,7 @@ theorem E_eq_of_lanes {x y : E} (h : ∀ j : Fin 3, (x.limb j).lane.toNat = (y.l
     rfl
 
 /-- **A scalar's three limbs** in region `r` at its base. -/
-theorem e_loads [Kraken.Labels] {env : Env} {d : DataMem} {r : Nat} {x : BitVec 64} {e : E} (hb : env.base r = x)
+theorem e_loads [Host] {env : Env} {d : DataMem} {r : Nat} {x : BitVec 64} {e : E} (hb : env.base r = x)
     (he : EsAt d x [e]) (hd : env.mem0 = d) :
     (env.load r 0 8).toNat = (e.limb 0).lane.toNat ∧ (env.load r 8 8).toNat = (e.limb 1).lane.toNat ∧
       (env.load r 16 8).toNat = (e.limb 2).lane.toNat := by
@@ -83,7 +83,7 @@ theorem e_loads [Kraken.Labels] {env : Env} {d : DataMem} {r : Nat} {x : BitVec 
   exact ⟨l 0, l 1, l 2⟩
 
 /-- The limbs of regions 8 and 9: equal when the scalars are. -/
-theorem e_cmp [Kraken.Labels] {env : Env} {d : DataMem} {x y : BitVec 64} {e f : E} (h8 : env.base 8 = x)
+theorem e_cmp [Host] {env : Env} {d : DataMem} {x y : BitVec 64} {e f : E} (h8 : env.base 8 = x)
     (h9 : env.base 9 = y) (he : EsAt d x [e]) (hf : EsAt d y [f]) (hd : env.mem0 = d) :
     e = f ↔ (env.load 8 0 8).toNat = (env.load 9 0 8).toNat ∧ (env.load 8 8 8).toNat = (env.load 9 8 8).toNat ∧
       (env.load 8 16 8).toNat = (env.load 9 16 8).toNat := by
@@ -142,7 +142,7 @@ theorem pt_alias (x : BitVec 64) (t : Nat) :
 /-! ## The facts -/
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (o : Origin)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (o : Origin)
 
 /-- **At the claims' scan's head at `κ > 0`** (`cQh s`), after claim `q`. -/
 def PQh (s b i q : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
@@ -165,7 +165,7 @@ def PPt (s b i q t : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
 end
 
 /-- `CFacts` on ghosts that agree below 97. -/
-theorem CFacts.ghosts [Kraken.Labels] {m0 : MachineData} {a : BalanceArgs} {s b i : Nat} (hs : s < 3)
+theorem CFacts.ghosts [Host] {m0 : MachineData} {a : BalanceArgs} {s b i : Nat} (hs : s < 3)
     {r : List E × E × List E} {cs : List ColumnClaim} {L : List (BitVec 64 × Nat)} {g g' : Nat → BitVec 64}
     {d : MachineData} (hnw : ∀ x ∈ jobsW g ++ L, NoWrap x.1 x.2) (hg : ∀ j < 97, g' j = g j)
     (h : CFacts m0 a s b i r cs L g d) :

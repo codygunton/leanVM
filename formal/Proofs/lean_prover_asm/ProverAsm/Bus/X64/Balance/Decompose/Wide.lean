@@ -29,7 +29,7 @@ open ProverAsm.Commit.X64 (toNat_sub_ofNat)
 @[expose] public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {a : BalanceArgs} {o : Origin} {m0 : MachineData}
 
 /-- The `ProverState`'s address, the eighth stack argument. -/
 abbrev psOf (m0 : MachineData) : BitVec 64 := BitVec.ofNat 64 (stackArg m0 8)
@@ -104,7 +104,7 @@ theorem ps_out (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {i : Nat} (hi 
     Quiet σ0 S a m0 (psOf m0 + BitVec.ofNat 64 i) :=
   psRegs_out h hS (x := (psOf m0, psSize)) List.mem_cons_self hi
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The entry's proof block is a region of the `ProverState`'s. -/
 theorem pb_mem {x : BitVec 64 × Nat} (hx : x ∈ a.ps.proofBlock) : x ∈ a.ps.regions (psOf m0) := by
   simp only [PsArgs.regions, PsHeap.blocks, List.mem_cons, List.mem_append]
@@ -187,7 +187,7 @@ theorem frame_pb (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {i : Nat} (h
     ¬InRegions a.ps.proofBlock (rspOf m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 i) := fun hp =>
   (frame_entry h.toBalanceEntry hS hi).2.2 0 0 0 _ (pb_out h hS hp)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A byte of the entry's data memory, none of the runtime's then and not of its proof block**, is not where the
 blocks come from. -/
 theorem not_srcW {p : BitVec 64} (hm : (m0.dmem.get? p).isSome) (hn : ¬σ0.own p)

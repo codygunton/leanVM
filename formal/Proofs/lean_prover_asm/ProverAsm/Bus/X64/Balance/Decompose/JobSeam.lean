@@ -82,9 +82,9 @@ theorem seamWs_ok : ∀ s < 3, ∀ w ∈ headWs s ++ jobsW, w.r = 0 ∧ w.n = 8 
 theorem cJs_bounds (s : Nat) : (cJs s).bounds = alignD := rfl
 
 section
-variable [Kraken.Labels] {c : Call} {o : Origin} {w zeta : List E} {beta : E} {sp sp' : Sponge} {bytes bytes' : List UInt8} {s j : Nat} {fs : List (Array BusForm)} {cs : List ColumnClaim}
+variable [Host] {c : Call} {o : Origin} {w zeta : List E} {beta : E} {sp sp' : Sponge} {bytes bytes' : List UInt8} {s j : Nat} {fs : List (Array BusForm)} {cs : List ColumnClaim}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem jobs_bytes (cs : List ColumnClaim) : ((cs.map (·.value)).flatMap E.toBytes).length = 24 * cs.length := by
   induction cs with
   | nil => rfl

@@ -54,7 +54,7 @@ theorem fc_aligns : ∀ a ∈ fcAligns, a ∈ proveImageAll.aligns := by decide 
 /-- The read-only data of the call. -/
 abbrev roF [Kraken.Labels] : List (BitVec 64 × Nat) := tableRegions fromCommittedTables ++ vtableRegions (dispatchVtables fromCommittedVtables) ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel]
 
-theorem fix_f [Kraken.Labels] : ∀ r ∈ roF, Fix r := fun r hr ↦ by
+theorem fix_f [Host] : ∀ r ∈ roF, Fix r := fun r hr ↦ by
   rcases List.mem_append.1 hr with hr | hr
   · rcases List.mem_append.1 hr with hr | hr
     · obtain ⟨t, ht, rfl⟩ := List.mem_map.1 hr

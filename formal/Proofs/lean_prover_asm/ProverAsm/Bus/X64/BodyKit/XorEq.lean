@@ -209,7 +209,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] (env : Env)
+variable [Host] (env : Env)
 
 /-- The element with such limbs. -/
 @[expose] def elt (a : Nat → Sym) : F192 := ⟨(a 0).eval env, (a 1).eval env, (a 2).eval env⟩

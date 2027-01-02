@@ -34,7 +34,7 @@ def PtF (r : List E × E × List E) (g : Nat → BitVec 64) (d : MachineData) : 
     (g 141 ≠ 0 ∧ g 147 ≠ 0 ∧ (g 147).toNat % 8 = 0 ∧ EsAt d.dmem (g 147) (r.2.2.take (g 141).toNat))
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (o : Origin)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (o : Origin)
 
 /-- **The point copied**: `JmF`, the point's copy (`PtF`). -/
 def JpF (s j : Nat) (r : List E × E × List E) (cs : List ColumnClaim) (L : List (BitVec 64 × Nat))

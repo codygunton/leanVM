@@ -25,7 +25,7 @@ set_option Elab.async false
 public section
 
 section
-variable [Kraken.Labels] {c : Call} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {δ : Nat} {m : MachineData}
+variable [Host] {c : Call} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {δ : Nat} {m : MachineData}
 
 /-- **A committed column is an input.** -/
 theorem AtEntry.com_in (hE : AtEntry c) {j : Nat} (hj : j < c.a.cols.length) : KsAt c.m0.dmem (c.a.colBufs.getD j 0) c.a.cols[j] ∧ ∀ q, InRange (c.a.colBufs.getD j 0) (8 * c.a.cols[j].length) q → c.a.inputs q := by

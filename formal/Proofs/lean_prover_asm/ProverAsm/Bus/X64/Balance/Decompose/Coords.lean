@@ -66,7 +66,7 @@ theorem _root_.ProverAsm.Contract.Bus.Balance.CoordAt.usize {d : DataMem} {x : B
   | _ => exact h.1
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (o : Origin)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (o : Origin)
 
 /-- **At coordinate `i` of a framework block `b` of side `s`.** -/
 def KFacts (s b i j : Nat) (r : List E × E × List E) (cs : List ColumnClaim) (L : List (BitVec 64 × Nat))

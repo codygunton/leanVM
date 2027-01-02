@@ -45,7 +45,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : Call} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {own ts : List (BitVec 64 × Nat)} {m : MachineData} {r : BitVec 64 × Nat} {δ : Nat}
+variable [Host] {c : Call} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {own ts : List (BitVec 64 × Nat)} {m : MachineData} {r : BitVec 64 × Nat} {δ : Nat}
 
 /-- **The constants and the jump tables** are only read, and they are off the stack arguments. -/
 theorem consts_ro (h : AtEntry c) : RoC c constRegions ∧ ∀ r ∈ constRegions, ∀ i < 64, ¬ InRange r.1 r.2 (off (off (rspOf c.m0) 8) i) := by
