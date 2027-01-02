@@ -1,5 +1,6 @@
 import ProverX64V3Clmul.Shim.ProveJoin.Rows.Stages
 import ProverX64V3Clmul.Runtime.Witness.Joint.ExecutionEntry
+import ProverX64V3Clmul.Runtime.Witness.Joint.States.InputRun
 import ProverX64V3Clmul.Runtime.Witness.Joint.States.BusCalls
 import ProverAsm.Witness.UnmappedEntry
 import ProverAsm.Witness.LinkPlaced
@@ -46,7 +47,7 @@ structure EntryPremises [Host] {Block : Type} (C : Callees (EntryTypes RunTrace 
   library : ProveLibraryDf b.rt b.S Sw So tb cell off
   worker : b.rt.budget + 68736 ≤ Sw
   hole : HoleOff b.rt
-  model : ProveModel C Rel x
+  model : InputModel C Rel x
   entry : AtProveExecution C b tb cell off Hm x σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc
   trace : ProverX64V3Clmul.DispKit.Trace r
   start : r i = ⟨mx, Kraken.label! ProverAsm.Contract.Prove.proveExecutionLabel⟩
@@ -83,7 +84,7 @@ theorem entry_at [Two.End] (Block : Type) {σ : RtState} {d : DataMem} (H : OneM
     library := ⟨L.1, L.2, (by decide : 1312 + 128448 ≤ FirstCall.stackX), (by decide : 2 * 1312 + 9936 ≤ FirstCall.stackX), (by decide : 0 + 1696 ≤ FirstCall.stackX), (by decide : 1312 + 51888 ≤ 1312 + 68736)⟩
     worker := Nat.le_refl _
     hole := holeOff_lib
-    model := model0 hC ho
+    model := input0 hC ho
     entry := A.addOwn (hole A.prove.shared.hole) (hole A.pool.hole)
     trace := ht
     start := h0

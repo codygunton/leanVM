@@ -57,9 +57,11 @@ def replay0 : ReplayFacts wInput.prog wInput.input exec0 where
   steps := #[]
   boundary := by
     have h : minLogMem ≤ exec0.logMemorySize ∧ exec0.logMemorySize ≤ maxLogMem := by decide
+    have h0 : (0 : E) = wInput.input.word0 := by decide +kernel
+    have h1 : (0 : E) = wInput.input.word1 := by decide +kernel
     unfold LeanVM.Extraction.boundaryOK
     rw [dite_eq_left h]
-    exact Bool.and_eq_true_iff.2 ⟨decide_eq_true (by decide +kernel), decide_eq_true (by decide +kernel)⟩
+    exact Bool.and_eq_true_iff.2 ⟨decide_eq_true h0, decide_eq_true h1⟩
   replay := by
     have h1 : Registers.initial = Registers.final wInput.prog := by decide +kernel
     have st : stepsFrom (LeanVM.Extraction.powIndex 1) (LeanVM.Extraction.powIndex 0) wInput.prog (Vector.ofFn wInput.prog.instructions) exec0.memory 0 Registers.initial #[] = some (#[], Registers.initial) := by
@@ -78,7 +80,7 @@ theorem parts0 : ReplayParts wInput.prog wInput.input wInput.adv exec0 replay0.s
   obtain rfl : C' = C := Except.ok.inj (hC'.symm.trans hC)
   obtain ⟨n, hn⟩ : ∃ n, Exec.maxSteps = n + 1 := ⟨Exec.maxSteps - 1, by decide⟩
   rw [hn] at hp
-  unfold loopParts at hp
+  unfold ProverAsm.Model.Execute.loopParts at hp
   simp only [hs] at hp
   obtain rfl : [] = parts := Except.ok.inj hp
   exact .nil
