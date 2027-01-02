@@ -8,7 +8,7 @@ import ProverAsm.Heavy
 /-!
 # Stretches of the table sumcheck, one after the other
 
-`stretch_then`: what follows each end of a stretch. `from_at`: a stretch from the place where the run is. `stretch_end`: an end of the whole.
+`stretch_then`: what follows each end of a stretch. `from_at`: a stretch from the place where the run is. `then_at`: the same in a run from an earlier state. `stretch_end`: an end of the whole.
 -/
 
 namespace ProverAsm.Bus.X64.Table.Prove
@@ -34,8 +34,13 @@ theorem from_at (h : Stretch k j Q R) {st : MachineState} (hst : At k j Q st) : 
 
 theorem stretch_end {st : MachineState} (h : R st) : Eventually (step1 Host.exe) (fun st' ↦ R st' ∨ TableRefused k st st') st := .done _ (.inl h)
 
+/-- A stretch from a place where a run from `s0` is. -/
+theorem then_at (h : Stretch k j Q R) {s0 st : MachineState} (hr : Reaches s0 st) (hst : At k j Q st) : Eventually (step1 Host.exe) (fun st' ↦ R st' ∨ TableRefused k s0 st') st :=
+  (from_at h hst).mono fun _ h ↦ h.imp_right fun h ↦ h.up hr (fun _ h ↦ h) (fun _ h ↦ h) fun _ h ↦ h
+
 end
 
+#guard_axioms then_at
 #guard_axioms stretch_then
 
 end ProverAsm.Bus.X64.Table.Prove

@@ -85,7 +85,7 @@ theorem zero32 (x : BitVec 64) : CmpOp.eq.apply .W32 (BinOp.and.apply .W32 x x) 
 
 /-- **The slots are allocated.** -/
 public theorem slots_made (he : Entry c) (hp : Placed tableCode k) (hpm : PosixMemalignSpec c.rt Sr) (hSr : Sr + 3840 + 112 ≤ c.S) :
-    Stretch k 4109 (JobSet c r i X v σ' lines P d rk sp bytes pv) (At k 4160 fun m ↦ ∃ σ'' q, Slotted c r i X v q σ'' lines P d rk sp bytes pv m) := by
+    Stretch k 4109 (JobSet c r i X v σ' lines P d rk sp bytes pv) (At k 4160 fun m ↦ ∃ σ'' q, Slotted c r i X v q σ'' lines P d rk sp bytes pv m ∧ reg m .rax = BitVec.ofNat 64 c.T) := by
   intro m h
   have H : HomeC c := he.home (by omega)
   have hk := h.at_.held.keptC H
@@ -144,7 +144,7 @@ public theorem slots_made (he : Entry c) (hp : Placed tableCode k) (hpm : PosixM
   have back : ∀ (st2 : MachineState) (own' : List (BitVec 64 × Nat)) (σ2 : RtState) (q : BitVec 64) (L : List (Nat × Nat)), (L = [] ∨ L = [(640, 648)]) → (∀ b ∈ P.blocks c.a.n ++ pv.block 1, b ∈ own') →
       After c.m0 (ownWrites c) ⟨m, Host.addrOf (k + 4109)⟩ st1 "posix_memalign" L (P.blocks c.a.n ++ pv.block 1) st2 → KeptC c (depth c.m0) σ2 lines own' st2.data →
       FW c st2.data 640 q.toNat → ((reg st2.data .rax).setWidth 32 = 0 → q.toNat % 128 = 0 ∧ q ≠ 0 ∧ own' = slotsOf c q :: (P.blocks c.a.n ++ pv.block 1)) →
-      Eventually (step1 Host.exe) (fun st ↦ At k 4160 (fun m ↦ ∃ σ'' q, Slotted c r i X v q σ'' lines P d rk sp bytes pv m) st ∨ TableRefused k ⟨m, Host.addrOf (k + 4109)⟩ st) st2 := by
+      Eventually (step1 Host.exe) (fun st ↦ At k 4160 (fun m ↦ ∃ σ'' q, Slotted c r i X v q σ'' lines P d rk sp bytes pv m ∧ reg m .rax = BitVec.ofNat 64 c.T) st ∨ TableRefused k ⟨m, Host.addrOf (k + 4109)⟩ st) st2 := by
     intro st2 own' σ2 q L hL hown a2 k2 hw hok
     have s2 : Stay c L (P.blocks c.a.n ++ pv.block 1) st1.data st2.data := .after a2
     have s2' := s2.more (L' := [(640, 648)]) fun r hr ↦ by rcases hL with rfl | rfl; exacts [absurd hr List.not_mem_nil, hr]
@@ -175,9 +175,9 @@ public theorem slots_made (he : Entry c) (hp : Placed tableCode k) (hpm : PosixM
       have s13 := s12.trans (s3.sub hown) fun _ h ↦ h
       have s23 := s2'.trans (s3.sub hown) fun _ h ↦ h
       have w1120 := tmpl_word (o := 1120) (v := .var 25) H hrs2 hl3 (by decide +kernel)
-      refine .done _ (.inl ⟨hl3.2.2, σ2, q, h.at_.stay he H s13 ksub (by decide), h.ends.stay s13 (os := endOs) (by decide) rfl, k3, q1, hl3.1.regs .r15 (.var 19) (by decide +kernel), hl3.1.regs .r12 (.var 20) (by decide +kernel),
+      refine .done _ (.inl ⟨hl3.2.2, σ2, q, ⟨h.at_.stay he H s13 ksub (by decide), h.ends.stay s13 (os := endOs) (by decide) rfl, k3, q1, hl3.1.regs .r15 (.var 19) (by decide +kernel), hl3.1.regs .r12 (.var 20) (by decide +kernel),
         hl3.1.regs .r13 (.var 23) (by decide +kernel), hl3.1.regs .r14 (.var 22) (by decide +kernel), ⟨s23.word (os := [192]) (by decide) (by decide) w192, ?_⟩,
-        perf, eff, hTT.symm, s23.word (os := [480]) (by decide) (by decide) w480, s23.word (os := [384]) (by decide) (by decide) w384⟩)
+        perf, eff, hTT.symm, s23.word (os := [480]) (by decide) (by decide) w480, s23.word (os := [384]) (by decide) (by decide) w384⟩, hl3.1.regs .rax (.var 25) (by decide +kernel)⟩)
       have e : ((Sym.var 25).eval (slotBackT.envAt k (gh c vs2) st2.data)).toNat = c.T := ofNat_word (by omega)
       rwa [e] at w1120
   refine memalign_step (n := slotBytes * c.T) (o := 640) (k := 7) H hpm hSr k1 hpc hdi (by decide) (by rw [hsi]; rfl) (by decide) (by rw [hdx, ofNat_word hsN]) (by unfold slotBytes; omega) r1
