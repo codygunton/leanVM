@@ -162,7 +162,7 @@ section
 variable {n Sd : Nat} {o m : MachineData}
 
 /-- The pool's bytes are used bytes. -/
-theorem used_poolBytes [Kraken.Labels] {X : ProverX64V3Clmul.Mle.FillTab.Disp} {σ : RtState} {l : Nat → BitVec 64 × Nat} {d : DataMem} {q : BitVec 64} (hthr : σ.thr = X.thr)
+theorem used_poolBytes {X : ProverX64V3Clmul.Mle.FillTab.Disp} {σ : RtState} {l : Nat → BitVec 64 × Nat} {d : DataMem} {q : BitVec 64} (hthr : σ.thr = X.thr)
     (hq : PoolBytes σ X.T X.p X.wp X.cell X.tbs d q) : Used X l d q := by
   rcases hq with (hq | hq | hq | hq | hq) | hq
   · exact .inl (.inl ⟨hq.1, .inl hq⟩)

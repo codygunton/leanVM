@@ -186,7 +186,7 @@ structure P03C (e : Entry) (f : File) (fs : List FnAt) (ts : List TabAt) (X lib 
   the code behind the pair reaches from each state that the contract of `__tls_get_addr` gives, it reaches from the model's pair and from the state after
   the 12 bytes. **The premises are in the clause**, for each state `m` of the model: the contract (`TlsGetAddrSpec`), the stub (`PltJmp`), what the pair
   asks (`PairPre`), the word at the thread pointer, and that the machine's step at the 12 bytes is `MovFs0`, a reading of the instruction. -/
-  pairs : letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
+  pairs : ∀ Lb Rf tp, letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
     let tp := run.fsBase - BitVec.ofNat 64 run.image.base
     ∀ s ∈ fs.map fnSec ++ (ts.map tabSec ++ X), P02CertSrc.hasCode s = true → ∀ l : Label, l.endsWith "@TLSLD" = true → ∀ j,
       s.prog[j]? = (accessPair l)[0]? →
@@ -201,24 +201,24 @@ structure P03C (e : Entry) (f : File) (fs : List FnAt) (ts : List TabAt) (X lib 
   tables : ∀ t ∈ ts, FixedMapping run.initial run.image t.2 t.1.2.length false ∧
     BytesAt run.initial.state.data.dmem (BitVec.ofNat 64 (run.image.base + t.2)) t.1.2
   /-- **The read-only objects of the images, the relocated ones too**: mapped from the file and not writable. -/
-  held : letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
+  held : ∀ Lb Rf tp, letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
     ∀ r ∈ proveImageAll.readOnly ++ execOnly.readOnly,
       CapturedData run.initial run.image.backing (BitVec.ofNat 64 run.image.base + r.1) r.2 false
   /-- Their bytes, the relocated words at this base, and the distances in the jump tables. -/
-  reloc : letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
+  reloc : ∀ Lb Rf tp, letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
     ImageAt proveImageAll (BitVec.ofNat 64 run.image.base) run.initial.state.data.dmem ∧
       ImageAt execOnly (BitVec.ofNat 64 run.image.base) run.initial.state.data.dmem
   /-- The loader's rule for the whole file. -/
   loaded : FileLoadedAt f (BitVec.ofNat 64 run.image.base) run.initial.state.data.dmem
   /-- **Statics**: mapped, readable, writable and not executable. -/
-  statics : letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
+  statics : ∀ Lb Rf tp, letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
     ∀ s ∈ proveImageAll.statics, CapturedData run.initial run.image.backing (BitVec.ofNat 64 run.image.base + addrOf s.1) s.2 true
   /-- **The first call**: the statics and the calling thread's thread-locals are as the loader left them, and the process has one thread. -/
   first : FirstLoadedAt f (staticsAt (layoutAddr (specOf fs ts) (layOf fs ts) X) proveImageAll)
       (cellsIn (layoutAddr (specOf fs ts) (layOf fs ts) X) k proveImageAll) (BitVec.ofNat 64 run.image.base) (run.fsBase - BitVec.ofNat 64 k)
       run.initial.state.data.dmem ∧ run.threads = 1
   /-- Two objects have their alignment in the file and at this base. -/
-  aligned : letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
+  aligned : ∀ Lb Rf tp, letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
     ∀ o ∈ alignedObjects, (addrOf o.1).toNat % o.2 = 0 ∧ (run.image.base + (addrOf o.1).toNat) % o.2 = 0
   /-- **Libraries**: the headers of each are its bytes', and its code is mapped from it, executable and not writable. -/
   libs : ∀ lib ∈ run.loader :: run.libraries, lib.LoadHeaders ∧
@@ -227,13 +227,13 @@ structure P03C (e : Entry) (f : File) (fs : List FnAt) (ts : List TabAt) (X lib 
   bindings : ∀ b ∈ run.bindings, b.provider ∈ run.loader :: run.libraries ∧ FixedMapping run.initial b.provider b.target 1 true
   /-- **Slots**: the slot of each import that has a label in the layout holds the address that the import is bound to, `0` for none, and is not writable. Of the names in
   `loaderNames`, only a weak one has none. Each slot ends below `top`. -/
-  slots : letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
+  slots : ∀ Lb Rf tp, letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
     (∀ l ∈ loaderNames ++ (run.bindings.map (·.sym)).filter fun l ↦ (layoutAddr (specOf fs ts) (layOf fs ts) X (gotLabel l)).isSome,
       CapturedData run.initial run.image.backing (BitVec.ofNat 64 run.image.base + gotAddr l) 8 false ∧
       ProverAsm.Runtime.WordAt run.initial.state.data.dmem (BitVec.ofNat 64 run.image.base + gotAddr l) 8 ((run.bound l).getD 0) ∧ (gotAddr l).toNat + 8 ≤ top) ∧
     ∀ l ∈ loaderNames, (run.bound l).getD 0 ≠ run.image.base ∧ ((run.bound l).getD 0 = 0 → l ∈ proveImageAll.weak)
   /-- **The thread pointer**: the word there is its own address, and the thread's block has the image's thread-locals, readable and writable. -/
-  thread : letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
+  thread : ∀ Lb Rf tp, letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
     CapturedData run.initial run.image.backing run.fsBase 8 true ∧
       ProverAsm.Runtime.WordAt run.initial.state.data.dmem run.fsBase 8 run.fsBase.toNat ∧
       ∀ c ∈ proveImageAll.locals, CapturedData run.initial run.image.backing (run.fsBase + addrOf c.1) c.2 true
@@ -241,7 +241,7 @@ structure P03C (e : Entry) (f : File) (fs : List FnAt) (ts : List TabAt) (X lib 
   above : k ≤ run.fsBase.toNat ∧ run.image.base + top ≤ (run.fsBase - BitVec.ofNat 64 k).toNat ∧ (run.fsBase - BitVec.ofNat 64 k).toNat + size < 2 ^ 64
   /-- **The call**: the program counter is the entry's address; the word at RSP is the address after the five bytes at `site`, which are a `call` of
   the entry in the mapped file; the stack is aligned as the calling convention asks, and the direction flag is clear. -/
-  call : letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
+  call : ∀ Lb Rf tp, letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
     let start := run.initial.state
     start.pc = Int64.ofBitVec (BitVec.ofNat 64 run.image.base + addrOf e.label) ∧
       ProverAsm.Runtime.WordAt start.data.dmem (rspOf start.data) 8 (run.image.base + site + 5) ∧

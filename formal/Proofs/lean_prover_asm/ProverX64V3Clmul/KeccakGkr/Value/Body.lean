@@ -245,7 +245,7 @@ theorem hv (j : Nat) (hj : j < 4) : 64 * j < AvxWidth.W512.bits := by
   omega
 
 /-- The steps of a walk are the claim's. -/
-theorem tr_acc : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → x.tr s P := fun _ _ h ↦ .single (.inl (step1Acc_iff.mp h))
+theorem tr_acc : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → Eventually x.tr P s := fun _ _ h ↦ .single (.inl (step1Acc_iff.mp h))
 
 /-- **From a task's head**: its first step, or its end if it has no step. -/
 theorem task_go (hx : x.Ok) (hp : Placed code k) (h : AtTask x k i st) :

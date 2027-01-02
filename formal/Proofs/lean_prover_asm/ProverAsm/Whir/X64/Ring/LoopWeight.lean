@@ -24,7 +24,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **At the stop**: `PA`, the 192 weights stored, the frame past the weights at `9856(%rsp)`. -/
-def PZ [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (sc : Scratches) (m0 : MachineData)
+def PZ [Host] (rt : Runtime) (σ0 : RtState) (sc : Scratches) (m0 : MachineData)
     (sHat point : List E) (sponge : Sponge) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PA rt σ0 sc m0 sHat point sponge g d ∧ WeightsAt d.dmem m0 (ch16 sponge) 192 ∧
     g 160 = fragBase m0 + BitVec.ofNat 64 9864
