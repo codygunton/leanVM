@@ -30,14 +30,14 @@ theorem BrJob.lone (J : BrJob X c x kb ka kf kr N0) (L : c.Rec x.Out σ ls e.dme
     (hb : ∀ q, c.Reads X x.Out q → e.dmem.get? q = c.m0.dmem.get? q) (hrt : c.rt.budget + 288 ≤ S)
     (hN0 : c.rt.budget + N0 + 208 ≤ S) :
     BrAt (loneDisp c.rt S c.sc.tbs c.sc.off (X.job c) c.cell σ ls e
-      (ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf))) x kb ka kf kr N0 := by
+      (ClaimStop (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf))) x kb ka kf kr N0 := by
   have R0 := L.toCore.loneRoom hp hS hsp
   have hstk : ∀ q, ¬ scratchRet c.m0 c.S q → ¬ LoneStk S e q := fun q hq hx => hq (hp.lone_stk hS hsp hx)
   have same : ∀ q, InRegions x.rs q → e.dmem.get? q = c.m0.dmem.get? q := fun q hq => hb q (J.reads q hq)
   have hidx : (addrOf scratchTlsIndexLabel, 16) ∈ x.rs := List.mem_append_left _ (by simp)
   have use : ∀ q, c.Reads X x.Out q ∨ x.Out q → _ := fun q hq => by
     refine L.toCore.lone_byte (q := q) (job := X.job c)
-      (stop := ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf)) hp hS hsp ?_ ?_ ?_ ?_ ?_
+      (stop := ClaimStop (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf)) hp hS hsp ?_ ?_ ?_ ?_ ?_
     · rcases hq with (hq | hq) | hq
       · right
         rw [hsp]

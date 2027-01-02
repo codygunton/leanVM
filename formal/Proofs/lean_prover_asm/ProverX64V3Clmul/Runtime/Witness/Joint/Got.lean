@@ -219,13 +219,13 @@ theorem rtD : RtPre (wrt 64) 64 σ0 mD :=
   ProverX64V3Clmul.Runtime.RtPre.of_same (W := fun _ ↦ False) rtJ rspD (fun _ h ↦ h) (fun _ _ ↦ rfl) (fun _ h ↦ h.elim) fun _ _ _ _ h ↦ h
 
 /-- **C12.17 (destructor) on the joint host**: all premises of the tail call hold at Prove's entry with the handle in RDX, so it returns
-with `RtPost`. -/
+`0` with `RtPost`, or ends at `DtorNoMemory`. -/
 example : ∃ k, CxaThreadAtexitSpec (wrt 64) 64 ∧ CxaThreadAtexitLinked ∧
     Host.prog[k]? = some (gotJmp "__cxa_thread_atexit_impl") ∧ SlotBound mD "__cxa_thread_atexit_impl" ∧
     RtPre (wrt 64) 64 σ0 mD ∧ CallRule mD ∧ reg mD .rdx = addrOf dsoHandleWordLabel ∧
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf mD ∧ rspOf st.data = rspOf mD + 8#64 ∧
-      st.data.df = false ∧ ∃ σ', RtPost (wrt 64) 64 σ0 σ' (fun _ ↦ False) mD st.data ∧ σ'.live = σ0.live ∧
-        HoleKept mD st.data) ⟨mD, Host.addrOf k⟩ := by
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf mD ∧ rspOf st.data = rspOf mD + 8#64 ∧
+      st.data.df = false ∧ (reg st.data .rax).setWidth 32 = 0#32 ∧ ∃ σ', RtPost (wrt 64) 64 σ0 σ' (fun _ ↦ False) mD st.data ∧ σ'.live = σ0.live ∧
+        HoleKept mD st.data) ∨ DtorNoMemory mD st) ⟨mD, Host.addrOf k⟩ := by
   obtain ⟨k, hk⟩ := site_cxa
   have hs : SlotBound mD "__cxa_thread_atexit_impl" := slot_bound "__cxa_thread_atexit_impl" (by decide)
   have hc : CallRule mD := ⟨by rw [rspD]; exact (show (0x40000008#64).toNat % 16 = 8 by decide), rfl⟩

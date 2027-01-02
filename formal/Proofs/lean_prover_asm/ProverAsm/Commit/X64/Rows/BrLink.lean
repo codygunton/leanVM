@@ -569,7 +569,7 @@ theorem rows_before {Sr kb ka kf kr N0 Sd Sc : Nat} (hp : NativeRustcX64.Placed 
     (hpre : RowsPre rt S σ0 T pool wp cell sc N start n lane msg ps m0)
     (hmore : RowsMore S σ0 T pool wp sc N n ps m0) (h1 : UsizeAt m0.dmem (reg m0 .rdx) 1) :
     Eventually (step1 Host.exe) (fun st => (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
-      RowsPost rt S σ0 T pool wp cell sc N start n lane ps m0 st.data) ∨ AllocAbort st) ⟨m0, Host.addrOf k⟩ := by
+      RowsPost rt S σ0 T pool wp cell sc N start n lane ps m0 st.data) ∨ AllocAbort st ∨ LibAbort st) ⟨m0, Host.addrOf k⟩ := by
   obtain ⟨deep, xs, w, hW⟩ := Before.of_pre hpre hmore h1
   obtain ⟨ev, tb, hN⟩ : ∃ ev tb, NttAt m0.dmem (reg m0 .rsi) ev tb N := by
     obtain ⟨-, -, -, -, ev, tb, hN, -⟩ := hpre
@@ -587,7 +587,7 @@ theorem rows_before {Sr kb ka kf kr N0 Sd Sc : Nat} (hp : NativeRustcX64.Placed 
     (hs.headOk hpre hmore fun _ hq => .inl hq)
     (h.brJob hN hkb hE.reserve hE.grow hE.register hE.layers hent) h.outOk h.outRo h.argOk hpos hE.tlsStack
     hE.claimStack hE.budget hE.layersStack hE.tls hE.lib hE.drain hA.pc rfl ?_ hR.arm.df ?_ h.br1Pre).mono
-      fun st hst => hst.imp (fun hc => (hc.alloc ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls_exits).elim
+      fun st hst => hst.imp (.imp_left fun hc => (hc.alloc ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls_exits).elim
       .of_alloc fun h => .of_raw h.1 h.2) h.done
   · refine (hA.m.regs .rsp (.ptr 0 8) rfl).trans ?_
     show (dq.envAt k g st1.data).base 0 + BitVec.ofInt 64 8 = rspOf m0 - BitVec.ofNat 64 608 + 8#64

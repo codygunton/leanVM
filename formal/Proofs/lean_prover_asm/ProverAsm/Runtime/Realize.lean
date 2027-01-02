@@ -75,7 +75,7 @@ structure CodeSteps [Host] (D : Disp) (A : Prop) {Loc : Type} (steps : Claim →
       (fun st₁ ↦ D.stop st₁ ∨ SegEnd Host.exe (D.rt.at γ.rt) (D.tbs c.worker) on (Rd c m0 i γ s) (Wr c m0 i γ s) (oth Rd) (oth Wr)
         held
         (fun q ↦ ¬ D.Local q ∧ (st.data.dmem.get? q).isSome ∧ ¬ γ.rt.own q ∧ ¬ γ.gone q ∧ ¬ D.Barred q ∧
-          ¬ D.Fixed q) st₁ fun fr on' st' ↦
+          ¬ D.Fixed q) D.stop st₁ fun fr on' st' ↦
           ∃ γ', At c m0 (i + 1) γ' on' st' s' ∧ GhostStep c.worker γ γ' st.data.dmem st'.data.dmem ∧
             Mv c γ s γ' ∧ (∀ q, fr q → γ'.gone q) ∧ (A → Kept st.data.dmem st'.data.dmem) ∧
             (∀ w < D.T, w ≠ c.worker → AtRest D.tbs D.off γ st.data.dmem w → AtRest D.tbs D.off γ' st'.data.dmem w) ∧
@@ -150,7 +150,7 @@ structure CodeStepsG [Host] (D : Disp) (A : Prop) {Loc G : Type} (g0 : G) (steps
       (fun st₁ ↦ D.stop st₁ ∨ SegEnd Host.exe (D.rt.at γ.rt) (D.tbs c.worker) on (Rd c m0 i γ g s) (Wr c m0 i γ g s) (oth Rd) (oth Wr)
         held
         (fun q ↦ ¬ D.Local q ∧ (st.data.dmem.get? q).isSome ∧ ¬ γ.rt.own q ∧ ¬ γ.gone q ∧ ¬ D.Barred q ∧
-          ¬ D.Fixed q) st₁ fun fr on' st' ↦
+          ¬ D.Fixed q) D.stop st₁ fun fr on' st' ↦
           ∃ γ' g', At c m0 (i + 1) γ' g' on' st' s' ∧ GhostStep c.worker γ γ' st.data.dmem st'.data.dmem ∧
             Mv c γ g s γ' g' ∧ (∀ q, fr q → γ'.gone q) ∧ (A → Kept st.data.dmem st'.data.dmem) ∧
             (∀ w < D.T, w ≠ c.worker → AtRest D.tbs D.off γ st.data.dmem w → AtRest D.tbs D.off γ' st'.data.dmem w) ∧
@@ -197,23 +197,23 @@ theorem allIn_mono {Rd Wr Rd' Wr' : BitVec 64 → Prop} {P Q : MachineState → 
   | require_exec_access _ _ ih => exact ih _ he
   | _ => exact he.elim
 
-theorem RtCallIn.mono [Kraken.Labels] {rt : Runtime} {tb : BitVec 64} {Rd Wr : BitVec 64 → Prop} {st : MachineState}
-    {P P' : MachineState → Prop} (hP : ∀ st', P st' → P' st') (h : RtCallIn rt tb Rd Wr st P) : RtCallIn rt tb Rd Wr st P' := by
+theorem RtCallIn.mono [Kraken.Labels] {stop : MachineState → Prop} {rt : Runtime} {tb : BitVec 64} {Rd Wr : BitVec 64 → Prop} {st : MachineState}
+    {P P' : MachineState → Prop} (hP : ∀ st', P st' → P' st') (h : RtCallIn rt tb Rd Wr stop st P) : RtCallIn rt tb Rd Wr stop st P' := by
   rcases h with ⟨S, σ, h1, h2, h3, h4, h5, h6, h7, h8, h⟩ | ⟨S, σ, h1, h2, h3, h4, hd, h5, h⟩ | ⟨S, σ, h1, h2, h3, h4, h5, h6, h⟩ |
     ⟨S, σ, h1, h2, h3, h4, h5, h6, h⟩ | ⟨S, σ, h1, h2, h3, h4, h5, h6, h⟩
   · exact .inl ⟨S, σ, h1, h2, h3, h4, h5, h6, h7, h8, fun st' h' ↦ hP _ (h st' h')⟩
-  · exact .inr (.inl ⟨S, σ, h1, h2, h3, h4, hd, h5, fun st' h' ↦ hP _ (h st' h')⟩)
+  · exact .inr (.inl ⟨S, σ, h1, h2, h3, h4, hd, h5, fun st' h' ↦ hP _ (h.1 st' h'), h.2⟩)
   · exact .inr (.inr (.inl ⟨S, σ, h1, h2, h3, h4, h5, h6, fun st' h' ↦ hP _ (h st' h')⟩))
   · exact .inr (.inr (.inr (.inl ⟨S, σ, h1, h2, h3, h4, h5, h6, fun st' h' ↦ hP _ (h st' h')⟩)))
   · exact .inr (.inr (.inr (.inr ⟨S, σ, h1, h2, h3, h4, h5, h6, fun st' h' ↦ hP _ (h st' h')⟩)))
 
-theorem SegEnd.mono [Host] {rt : Runtime} {tb : BitVec 64} {on : Option OnceRun}
+theorem SegEnd.mono [Host] {stop : MachineState → Prop} {rt : Runtime} {tb : BitVec 64} {on : Option OnceRun}
     {Rd Wr oR oW oR' oW' held held' Sh Sh' : BitVec 64 → Prop} {st : MachineState}
     {G G' : (BitVec 64 → Prop) → Option OnceRun → MachineState → Prop} (hR : ∀ q, Sh q → oR' q → oR q)
     (hW : ∀ q, Sh q → oW' q → oW q) (hO : ∀ a, held a → held' a) (hO' : ∀ a, held' a → held a) (hS : ∀ q, Sh q → Sh' q)
     (hG : ∀ fr on st', G fr on st' → G' fr on st')
-    (h : SegEnd Host.exe rt tb on Rd Wr oR oW held Sh st G) :
-    SegEnd Host.exe rt tb on Rd Wr oR' oW' held' Sh' st G' := by
+    (h : SegEnd Host.exe rt tb on Rd Wr oR oW held Sh stop st G) :
+    SegEnd Host.exe rt tb on Rd Wr oR' oW' held' Sh' stop st G' := by
   have word : ∀ a : BitVec 64, (∀ q, InRange a 4 q → Sh q ∧ ¬ oW q) → ∀ q, InRange a 4 q → Sh' q ∧ ¬ oW' q :=
     fun a h q hq ↦ ⟨hS q (h q hq).1, fun ho ↦ (h q hq).2 (hW q (h q hq).1 ho)⟩
   have shut : ∀ q, ((∀ a, held a → ¬ InRange a 4 q) ∧ ∀ o, on = some o → ¬ InRange (reg o.m .rdi) 4 q) →
@@ -240,6 +240,13 @@ theorem SegEnd.mono [Host] {rt : Runtime} {tb : BitVec 64} {on : Option OnceRun}
   · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨word _ h2, S, σ, f, h4, h5, h6, h7, h8,
       fun st' h' ↦ hG _ _ _ (h st' h')⟩)))))))
   · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨h1, hO _ h2, word _ h3, h4⟩)))))))
+
+/-- A segment's end with a larger set of stops: only the case `__cxa_thread_atexit_impl` names them. -/
+theorem SegEnd.mono_stop [Kraken.Labels] {exe : Executable} {stop stop' : MachineState → Prop} {rt : Runtime} {tb : BitVec 64} {on : Option OnceRun}
+    {Rd Wr oR oW held Sh : BitVec 64 → Prop} {st : MachineState} {G : (BitVec 64 → Prop) → Option OnceRun → MachineState → Prop}
+    (hs : ∀ st, stop st → stop' st) (h : SegEnd exe rt tb on Rd Wr oR oW held Sh stop st G) : SegEnd exe rt tb on Rd Wr oR oW held Sh stop' st G :=
+  .imp_right (.imp_right (.imp_right (.imp_right (.imp_left (.imp_right (.imp_left
+    fun ⟨S, σ, h1, h2, h3, h4, hd, h5, h⟩ ↦ ⟨S, σ, h1, h2, h3, h4, hd, h5, h.1, fun st' h' ↦ hs _ (h.2 st' h')⟩)))))) h
 
 /-- `CodeSteps` is the case with no auxiliary state. -/
 theorem CodeSteps.toG [Host] {D : Disp} {A : Prop} {Loc : Type} {steps : Claim → List (DataMem × Loc → DataMem × Loc)}

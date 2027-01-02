@@ -224,7 +224,8 @@ theorem oHead_run {u : MachineState} (hu : OEntry k fb w u) :
       frW st.data.dmem fb 24 = reg u.data .rsi ∧ frW st.data.dmem fb 16 = reg u.data .rdx ∧
       reg st.data .r12 = BitVec.ofNat 64 (wordOf u.data.dmem w 4) ∧ reg st.data .r13 = fb + 40#64 ∧
       reg st.data .r14 = reg u.data .r14 ∧ reg st.data .r15 = reg u.data .r15 ∧
-      wordOf st.data.dmem w 4 = wordOf u.data.dmem w 4) u :=
+      wordOf st.data.dmem w 4 = wordOf u.data.dmem w 4 ∧ st.data.df = u.data.df ∧
+      frW st.data.dmem fb 104 = frW u.data.dmem fb 104) u :=
   owalk hp oHead hfn hwn hap hu.pc hu.mapped hu.once
     (match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨by
       show rspOf u.data = fb + BitVec.ofInt 64 104
@@ -239,7 +240,7 @@ theorem oHead_run {u : MachineState} (hu : OEntry k fb w u) :
       (hs.regs .r12 _ rfl).trans (once_evalO hu.once), (hs.regs .r13 _ rfl).trans rfl, hs.regs .r14 _ rfl,
       hs.regs .r15 _ rfl, by
         have := word_kept_at hs (r := 1) (o := 0) (m := 4) rfl (by omega) (by decide)
-        simpa using this⟩, trivial⟩
+        simpa using this, hs.df, frW_kept hs (by omega) (by decide)⟩, trivial⟩
 
 /-- **After the GOT loads** (16 → the state's loop at 20): the jump; the registers other than `OAt`'s, the frame and
 the word kept. -/
@@ -247,13 +248,15 @@ theorem oJmp_run {u : MachineState} (hu : OAt k fb w 16 u) {v : MachineData} (hs
     Eventually (OAcc fb w) (fun st ↦ OAt k fb w 20 st ∧ OSaved st.data.dmem fb v ∧
       (∀ r, r ≠ .rsp → r ≠ .rbp → r ≠ .rbx → reg st.data r = reg u.data r) ∧
       wordOf st.data.dmem w 4 = wordOf u.data.dmem w 4 ∧
-      frW st.data.dmem fb 16 = frW u.data.dmem fb 16 ∧ frW st.data.dmem fb 24 = frW u.data.dmem fb 24) u :=
+      frW st.data.dmem fb 16 = frW u.data.dmem fb 16 ∧ frW st.data.dmem fb 24 = frW u.data.dmem fb 24 ∧
+      st.data.df = u.data.df ∧ frW st.data.dmem fb 104 = frW u.data.dmem fb 104) u :=
   owalk hp oJmp hfn hwn hap hu.pc hu.mapped hu.once (oFr_match hu.rsp hu.rbp hu.rbx) ⟨trivial, trivial⟩
     ⟨fun st ⟨hs, _, hq⟩ ↦ .done _ ⟨leaf_oat hfn hwn hap hu.mapped hu.once hs rfl rfl rfl hq,
       osaved_kept hs hsv (by decide), fun r h1 h2 h3 ↦ by
         cases r <;> first | exact absurd rfl h1 | exact absurd rfl h2 | exact absurd rfl h3 | exact oReg hs rfl,
       by simpa using word_kept_at hs (r := 1) (o := 0) (m := 4) rfl (by omega) (by decide),
-      frW_kept hs (by omega) (by decide), frW_kept hs (by omega) (by decide)⟩, trivial⟩
+      frW_kept hs (by omega) (by decide), frW_kept hs (by omega) (by decide), hs.df,
+      frW_kept hs (by omega) (by decide)⟩, trivial⟩
 
 /-- **The state's `lock cmpxchgl`** (20, R12 and the `Once` word futex INCOMPLETE `3`): the word becomes RUNNING `1`
 and the closure is called (76) with RSI the `OnceState` at `fb + 32` (its word `0`, its `poisoned` byte at
@@ -266,7 +269,8 @@ theorem oLoop_run {u : MachineState} (hu : OAt k fb w 20 u) (h12 : reg u.data .r
       reg st.data .rax = frW u.data.dmem fb 16 ∧ WordAt st.data.dmem (fb + 32#64) 4 0 ∧
       WordAt st.data.dmem (fb + 36#64) 1 0 ∧ OSaved st.data.dmem fb v ∧
       reg st.data .r12 = reg u.data .r12 ∧ reg st.data .r13 = reg u.data .r13 ∧
-      reg st.data .r14 = reg u.data .r14 ∧ reg st.data .r15 = reg u.data .r15) u := by
+      reg st.data .r14 = reg u.data .r14 ∧ reg st.data .r15 = reg u.data .r15 ∧ st.data.df = u.data.df ∧
+      frW st.data.dmem fb 104 = frW u.data.dmem fb 104) u := by
   have hw1 : (envO fb w u.data).load 1 0 4 = 3#64 := by
     rw [show (envO fb w u.data).load 1 0 4 = (Sym.load 1 0 4).eval (envO fb w u.data) from rfl,
       once_evalO hu.once, h3]
@@ -287,7 +291,7 @@ theorem oLoop_run {u : MachineState} (hu : OAt k fb w 20 u) (h12 : reg u.data .r
             (.lit 0)) rfl (by omega) (by decide) (by decide) (by simp only [Sym.eval, SBool.eval, hr12]; decide)
           (by decide),
         osaved_kept hs hsv (by decide), hs.regs .r12 _ rfl, hs.regs .r13 _ rfl, hs.regs .r14 _ rfl,
-        hs.regs .r15 _ rfl⟩,
+        hs.regs .r15 _ rfl, hs.df, frW_kept hs (by omega) (by decide)⟩,
       fun _ ⟨_, hc, _⟩ ↦ ?_, trivial⟩ <;>
     simp only [CondsOk, AllOf, SBool.eval, Sym.eval, hr12, hw1] at hc <;> exact absurd hc (by decide)
 
@@ -296,7 +300,8 @@ makes the word COMPLETE `0`; its old value `1` has no waiter's bit `4`, so no fu
 registers restored from the frame (`ORet`). -/
 theorem oAfter_run {u : MachineState} (hu : OAt k fb w 77 u) (h0 : wordOf u.data.dmem (fb + 32#64) 4 = 0)
     (h1 : wordOf u.data.dmem w 4 = 1) :
-    Eventually (OAcc fb w) (fun st ↦ ORet k fb w u.data st ∧ WordAt st.data.dmem w 4 0) u := by
+    Eventually (OAcc fb w) (fun st ↦ ORet k fb w u.data st ∧ WordAt st.data.dmem w 4 0 ∧ st.data.df = u.data.df ∧
+      frW st.data.dmem fb 104 = frW u.data.dmem fb 104) u := by
   have hw1 : (envO fb w u.data).load 1 0 4 = 1#64 := by
     rw [show (envO fb w u.data).load 1 0 4 = (Sym.load 1 0 4).eval (envO fb w u.data) from rfl,
       once_evalO hu.once, h1]
@@ -312,7 +317,8 @@ theorem oAfter_run {u : MachineState} (hu : OAt k fb w 77 u) (h0 : wordOf u.data
         fun i hi ↦ hs.kept_ro (envO_wf hu.mapped hfn hu.once hwn hap).toWFRo _ (hu.mapped i hi),
         fun i hi ↦ hs.kept_ro (envO_wf hu.mapped hfn hu.once hwn hap).toWFRo _ (hu.once i hi)⟩,
       once_word hs (v := .load 0 32 4) (by decide)
-        (by rw [frame_evalO (o := 32) (m := 4) hu.mapped (by omega)]; simp [h0]) (by decide)⟩,
+        (by rw [frame_evalO (o := 32) (m := 4) hu.mapped (by omega)]; simp [h0]) (by decide), hs.df,
+      frW_kept hs (by omega) (by decide)⟩,
       fun _ ⟨_, hc, _⟩ ↦ ?_, trivial⟩
   simp only [CondsOk, AllOf, SBool.eval, Sym.eval, hw1] at hc
   exact absurd hc (by decide)
@@ -377,7 +383,8 @@ theorem cWalk_run (hp : Placed ProverX64V3Clmul.Runtime.ThreadCellInitClosure.co
       WordAt st.data.dmem h 8 (wordOf u.data.dmem vs 8) ∧ WordAt st.data.dmem vs 8 0 ∧
       WordAt st.data.dmem e 8 0 ∧ reg st.data .rbx = reg u.data .rbx ∧ reg st.data .rbp = reg u.data .rbp ∧
       reg st.data .r12 = reg u.data .r12 ∧ reg st.data .r13 = reg u.data .r13 ∧
-      reg st.data .r14 = reg u.data .r14 ∧ reg st.data .r15 = reg u.data .r15) u := by
+      reg st.data .r14 = reg u.data .r14 ∧ reg st.data .r15 = reg u.data .r15 ∧ st.data.df = u.data.df ∧
+      ∀ x ∈ cRegions cb a e vs h, Mapped st.data.dmem x.1 x.2) u := by
   have hwf := envC_wf hm hap
   have hb3 : (envC cb a e vs h u.data).base 3 = vs := rfl
   have hl3 : (envC cb a e vs h u.data).load 3 0 8 = BitVec.ofNat 64 (wordOf u.data.dmem vs 8) :=
@@ -400,7 +407,8 @@ theorem cWalk_run (hp : Placed ProverX64V3Clmul.Runtime.ThreadCellInitClosure.co
     ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun _ ⟨_, hc, _⟩ ↦ ?_, fun _ ⟨_, hc, _⟩ ↦ ?_, fun st ⟨hs, _, hq⟩ ↦ .done _ ⟨?_, ?_, ?_, ?_, ?_,
       hs.regs .rbx _ rfl, hs.regs .rbp _ rfl, hs.regs .r12 _ rfl, hs.regs .r13 _ rfl, hs.regs .r14 _ rfl,
-      hs.regs .r15 _ rfl⟩, trivial⟩
+      hs.regs .r15 _ rfl, hs.df,
+      fun x hx j hj ↦ hs.kept_ro hwf.toWFRo _ ((mem_of_allOf hm hx).1 j hj)⟩, trivial⟩
     (C := fun _ ↦ True) (fun _ _ ↦ trivial) (fun _ _ hj ↦ codePc_of hp (by simp [startCodes]) hj) trivial
   · simp [CondsOk, AllOf, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low, ext, Bool.beq_eq_decide_eq, hb3]
       at hc

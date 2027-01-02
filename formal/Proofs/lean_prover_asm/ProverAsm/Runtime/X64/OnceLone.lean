@@ -102,7 +102,6 @@ theorem AllocCall.entry (hr : rspOf m' = rspOf m) (h : AllocCall rt S tb R W m b
   cases h with
   | pause h => exact .pause fun d' hd ↦ h d' (by rw [← er]; exact hd)
   | tls h pc idx nw k => exact .tls (hc h) pc idx nw fun st' h1 h2 ↦ k st' (cb h1) h2
-  | cxa h pc dso k => exact .cxa (hc h) pc dso fun st' h1 ↦ k st' (cb h1)
   | malloc h pc pos k => exact .malloc (hc h) pc pos fun st' bs' h1 h2 ↦ k st' bs' (cb h1) (h2.imp_right (.imp_left nb))
   | calloc h pc pos k => exact .calloc (hc h) pc pos fun st' bs' h1 ↦ k st' bs' ⟨cb h1.1, h1.2.imp_right (.imp_left nb)⟩
   | memalign h pc al pos nw out k =>

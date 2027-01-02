@@ -45,10 +45,9 @@ def Halts1 (a : Int64) (r : Nat → MachineState) : Prop := ∀ n l, (r n).pc = 
 /-- **`r` comes to an end of the end statement before it leaves the call.** -/
 def Ends [Host] (e : BitVec 64) (r : Nat → MachineState) : Prop := ∃ j, NotLeft r j ∧ End e r j
 
-/-- **One execution of a legal call that stands still at the return address, in a process with few threads**, and no handler of std that ends the process is at that address. -/
+/-- **One execution of a legal call that stands still at the return address**, and no handler of std that ends the process is at that address. -/
 structure HaltedRun [Host] (r : Nat → MachineState) (b : Ctx) (x : Input) (R M : BitVec 64 → Prop) (t : Option GPowHdr) (tb : BitVec 64) (off Sw S Sc kp ke : Nat) (V : Seen) (eno : BitVec 64) : Prop where
   run : ProveRun r b x R M t tb off Sw S Sc kp ke V eno
-  few : FewOn r
   worker : b.rt.budget + 68736 ≤ Sw
   link : ProveLink
   hole : HoleOff b.rt

@@ -1099,7 +1099,7 @@ theorem _root_.Deployment.P02.Target.p02_holds {bs : ByteArray} (hb : bs = Prove
             m=c.add(Mod(G+f'CovP{g0//per}',[G+'Look',NS+'Coverage','ProverAsm.Witness.ImageSplit','ProverAsm.Heavy'],'Cert','the held tables reached by the tests, a piece',' Wave.L '+NS.rstrip('.')))
             for i in range(g0,min(pieces,g0+per)):
                 m.t.append(f'\ntheorem cov{i} : untiedW certTests ((heldTables.drop ({i} * {n})).take {n}) = [] := by\n  decide +kernel\n')
-        wl=next(e for e in c.L['T.slo'] if c.adr[e[0]]+int(e[1])==0x1a5178)[0]
+        own={e[0] for p in 'PE' for e in c.L[p+'.slo']}; wl=next(e[0] for e in c.L['T.slo'] if e[0] not in own)
         tb="_RNvNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu5hints12bounded_dlog5TABLE"
         nS,nT=0,0
         m=c.add(Mod(G+'Coverage',[G+f'CovP{k}' for k in range((pieces+per-1)//per)]+[G+'Look',G+'Code',NS+'Coverage',NS+'HasCode','ProverAsm.Witness.ImageSplit','ProverAsm.Heavy'],'Cert','**the coverage of the held tables by the tests**',' Wave.L '+NS.rstrip('.')))
@@ -1120,7 +1120,7 @@ theorem coverage : untiedNamed = notTied := by
 theorem code_covered : (fs.map fnSec).all hasCode = true := by
   decide +kernel
 
-/-- Control: the table of `WHIR_QUERIES` without the tests of `targetImage` has items that no test reaches. -/
+/-- Control: without the tests of `targetImage`, one of its tables has items that no test reaches. -/
 theorem cov_no_targets : 1 ≤ (untiedW (Tests.mk\' {{}} staticBytes staticWords) (heldTables.filter fun t ↦ t.1 == "{wl}")).length := by
   decide +kernel
 

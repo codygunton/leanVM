@@ -17,7 +17,7 @@ namespace ProverAsm.Bus.X64.Table
 open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters ProverAsm.Runtime
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Contract.Commit.MleEvalPar
-open ProverX64V3Clmul.Mle.MleEval.Task (mleCalls mleCalls_exit)
+open ProverX64V3Clmul.Mle.MleEval.Task (mleSites mleSites_exit)
 open ProverAsm.Bus.X64.Table.Evals
 
 public section
@@ -123,9 +123,9 @@ theorem evals_go (hp : NativeRustcX64.Placed ProverX64V3Clmul.Bus.Closure0Closur
     refine bytesAt_agree (q5 t t1 (by omega)) fun i hi ↦ hs.rd _ (.inr (.inl ⟨t, ht, inRange_ofNat ?_ (by decide)⟩))
     rwa [toBytes_length] at hi
   · have := FailAt.lift (calls := evalsCalls km kp) hs' hs hf fun st d h ↦ by
-      have hx := mleCalls_exit hs' h
-      have e : ∀ {s : LibSite}, s ∈ mleCalls km kp → ∀ {st}, VecExit st → s.exit st := fun {s} hs {st} h ↦ by
-        simp only [mleCalls, ProverX64V3Clmul.Mle.PackedEq.packedCalls, List.mem_cons, List.not_mem_nil, or_false] at hs
+      have hx := mleSites_exit hs' h
+      have e : ∀ {s : LibSite}, s ∈ mleSites km kp → ∀ {st}, VecExit st → s.exit st := fun {s} hs {st} h ↦ by
+        simp only [mleSites, ProverX64V3Clmul.Mle.PackedEq.packedSites, List.mem_cons, List.not_mem_nil, or_false] at hs
         rcases hs with rfl | rfl | rfl | rfl <;> exact h
       exact e hs' hx
     rw [eR] at this
