@@ -188,7 +188,7 @@ theorem ORun.entry (he : OEntry c) : ORun c c.lines c.mv.taken c.sp c.pf c.h.pro
   linesFrom i hi _ hp := .inr (.inr (.inl ⟨i, hi, hp⟩))
   stackX q hq := he.shared q (hq.elim .inl fun h ↦ .inr (.inr (h.elim .inl fun h ↦ .inr (h.elim .inr .inl))))
   ps := he.psAt
-  argsX q hq := (he.facts.args q hq).2.2.2.2
+  argsX q hq := (he.facts.args q hq).2.2.2.2.1
   pvFrom _ h := .inr (.inr (.inr (takes_proof h)))
   since _ := .refl
 
@@ -438,7 +438,7 @@ theorem OEntry.args_mapped (he : OEntry c) {p : BitVec 64} (hp : InRange c.argP 
 
 /-- The stack arguments are none that the run may hand out. -/
 theorem OEntry.args_notProv (he : OEntry c) {p : BitVec 64} (hp : InRange c.argP 24 p) : ¬Prov c p := by
-  obtain ⟨h1, h2, h3, h4, h5⟩ := he.facts.args p hp
+  obtain ⟨h1, h2, h3, h4, h5, -, -⟩ := he.facts.args p hp
   rintro (h' | h' | h' | h')
   · exact h1 h'
   · exact not_unm_of_isSome (he.args_mapped hp) h'
@@ -447,7 +447,7 @@ theorem OEntry.args_notProv (he : OEntry c) {p : BitVec 64} (hp : InRange c.argP
 
 /-- **The stack arguments keep their bytes** along the run. -/
 theorem ORun.args_get (he : OEntry c) (h : ORun c lines bl sp' pf' pv σc d) {p : BitVec 64} (hp : InRange c.argP 24 p) : d.dmem.get? p = c.m0.dmem.get? p := by
-  obtain ⟨h1, h2, h3, h4, h5⟩ := he.facts.args p hp
+  obtain ⟨h1, h2, h3, h4, h5, -, -⟩ := he.facts.args p hp
   refine h.frame.get_eq h1 ?_ ?_ (he.args_mapped hp)
   · rintro (h' | h' | h' | h')
     · obtain ⟨r1, r2, r3, -, -⟩ := he.rsp_toNat

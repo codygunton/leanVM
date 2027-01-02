@@ -69,7 +69,7 @@ public section
 
 theorem next_tab : (C1.tabL, spillBytes) ∈ proveImageAll.tables ∧ (C1.tabL, 16) ∈ proveImageAll.aligns := by decide +kernel
 
-theorem nextFit [Kraken.Labels] {c : OCall} {vt2 : Label} (F : RowsFile c nextK.vt vt2) : SiteFit nextK := ⟨rfl, by decide, by decide +kernel, F.vt1⟩
+theorem nextFit [Kraken.Labels] {c : OCall} {vt2 : Label} (F : RowsFile c nextK.vt vt2) : SiteFit nextK := ⟨by decide, by decide, by decide +kernel, F.vt1⟩
 
 /-- Regions apart are not the same. -/
 theorem ne_of_apart {a b : Region} (h : Apart a.1 a.2 b.1 b.2) (ha : 0 < a.2) (na : NoWrap a.1 a.2) : a ≠ b := by

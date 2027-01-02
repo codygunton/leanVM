@@ -64,7 +64,7 @@ theorem SiteEnd.of_done (hK : SiteFit K) (he : OEntry c) (hf : ImgFree c) (h : O
   obtain ⟨m, m', -, -, F⟩ := E.eff
   obtain ⟨s1, s2, s3, -, s5, -, s7⟩ := F.step
   have hdisp := h.disp
-  have hstk : ∀ {q}, K.Stk c.dc q → ¬c.X.Shared lines d.dmem q := fun hq ↦ h.stackX _ (.inl (he.stk_ret ((hK.stk_iff he).mp hq)))
+  have hstk : ∀ {q}, K.Stk c.dc q → ¬c.X.Shared lines d.dmem q := fun hq ↦ (h.site_stk hK he hq).1
   -- Without a second thread the site's own code writes `IN_TASK` and the stack.
   have hP : ∀ {q}, PubSet K c.dc d q → q = c.X.it ∨ K.Stk c.dc q := fun {q} hq ↦ by
     rcases hq with hq | hq | ⟨hT', _⟩ | hq
@@ -80,8 +80,8 @@ theorem SiteEnd.of_done (hK : SiteFit K) (he : OEntry c) (hf : ImgFree c) (h : O
   have hnRt : ∀ {q}, PubSet K c.dc d q → ¬RtMem σc c.X.T lines d.dmem q := fun {q} hq hr ↦ by
     have hs := hP hq
     rcases hr with hr | hr | ⟨i, hi, hr⟩
-    · exact hs.elim (fun e ↦ (hdisp.own _ (Disp.shared_iff.mpr (.inl hitF))).1 (e ▸ hr)) fun hs ↦ h.fix_off he (.inl (he.stk_ret ((hK.stk_iff he).mp hs))) (.inl hr)
-    · exact hs.elim (fun e ↦ not_isNone_of_isSome (hdisp.mapped _ (Disp.shared_iff.mpr (.inl hitF))) (e ▸ hr)) fun hs ↦ not_isNone_of_isSome (h.stackMapped he (he.stk_ret ((hK.stk_iff he).mp hs))) hr
+    · exact hs.elim (fun e ↦ (hdisp.own _ (Disp.shared_iff.mpr (.inl hitF))).1 (e ▸ hr)) fun hs ↦ (h.site_stk hK he hs).2 (.inl hr)
+    · exact hs.elim (fun e ↦ not_isNone_of_isSome (hdisp.mapped _ (Disp.shared_iff.mpr (.inl hitF))) (e ▸ hr)) fun hs ↦ (h.site_stk hK he hs).2 (.inr hr)
     · exact hs.elim (fun e ↦ hdisp.linesApart i hi _ hr (e ▸ hitF)) fun hs ↦ hstk hs (Disp.shared_iff.mpr (.inr ⟨i, hi, hr⟩))
   have hrt : RtAt c.rt σ' st.data.dmem := ProverX64V3Clmul.Runtime.RtAt.of_same s1 F.k3 F.s3 (fun q hq ho ↦ hnRt hq (hm0 (s5 q ho)))
     fun l hl i hi hq ↦ (pub_offRt (h.headInv hK he hf) hq).2 l hl i hi (ProverX64V3Clmul.Mle.FillTab.inRange_self _)

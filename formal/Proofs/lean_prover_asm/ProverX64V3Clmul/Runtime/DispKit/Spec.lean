@@ -122,8 +122,8 @@ structure DispCode (code : List Directive) (K : DispSite) where
   okIt : itOk K kr = true
   okLo : (!lk || decide ((lockO, 8, DVal.lock) ∈ K.slots)) = true
   okCs : (pR :: kr).all (fun r ↦ calleeSaved r) = true
-  /-- With `cSet`, `cR` is callee-saved and no register the head's walk names. -/
-  okCR2 : (!cSet || calleeSaved cR && rs.all fun q ↦ decide (q.1 ≠ cR)) = true := by decide
+  /-- With `cSet`, `cR` is callee-saved and none of the registers that the site knows after `drain`'s call. -/
+  okCR2 : (!cSet || calleeSaved cR && K.callRegs.all fun q ↦ decide (q.1 ≠ cR)) = true := by decide
   /-- The registers that hold the lock (`DispSite.lockRegs`): each one `drain`'s return knows to
   hold it (`(r, .lock)` among `callRegs`, `r` among `kr`), none `cR` with `cSet`, none a register
   the head's walk names. -/
@@ -301,15 +301,11 @@ theorem pool_drain (D : DispCode code K) (hp : Placed code k)
     Eventually (step1 Host.exe) (fun st' ↦ AtDrain K k c n Sd sh.data st' ∧
       reg st'.data D.pR = c.X.p ∧
       (D.cSet = true → reg st'.data D.cR = BitVec.ofNat 64 9223372036854775808)) st := by
-  have hv : ∀ r ∈ D.rs, lockV (fun r ↦ reg st.data r) D.cR D.cSet K.lockRegs
+  have hv : ∀ r ∈ D.rs.filter fun q ↦ !(D.cSet && decide (q.1 = D.cR)), lockV (fun r ↦ reg st.data r) D.cR D.cSet K.lockRegs
       (c.X.p + BitVec.ofNat 64 poolDispatchLock) r.1 = r.2.eval (K.headEnv c sh.data) :=
     fun r hr ↦ by
-    have hc : ¬ (D.cSet && decide (r.1 = D.cR)) = true := fun hc ↦ by
-      have h2 := D.okCR2
-      simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
-      simp only [hc.1, Bool.not_true, Bool.false_or, Bool.and_eq_true, List.all_eq_true,
-        decide_eq_true_eq] at h2
-      exact h2.2 r hr hc.2
+    obtain ⟨hr, hc⟩ := List.mem_filter.mp hr
+    have hc : ¬ (D.cSet && decide (r.1 = D.cR)) = true := Bool.eq_false_iff.mp ((Bool.not_eq_true' _).mp hc)
     have hl : r.1 ∉ K.lockRegs := fun hl ↦ (D.lockR hl).2.2 r hr rfl
     unfold lockV
     rw [Bool.eq_false_iff.mpr hc, Bool.cond_false, regIn_false hl, Bool.cond_false]
@@ -325,7 +321,11 @@ theorem pool_drain (D : DispCode code K) (hp : Placed code k)
   refine Eventually.bind (lock_step hp hh D.wL D.okL D.okN D.okSl h) fun s1 h1 ↦ ?_
   refine Eventually.bind (D.Wk.step hp hh h.T2 D.okSl D.wS D.okS D.okKr hSw hwake h1)
     fun s2 h2 ↦ ?_
-  refine (call_step hp hh h.T2 D.okSl D.okData D.wC D.okC (callRegsOk_krW D.okCR) hSd
+  refine (call_step hp hh h.T2 D.okSl D.okData D.wC D.okC (callRegsOk_but (P := fun r ↦ D.cSet && decide (r = D.cR)) (callRegsOk_krW D.okCR) fun q hq hc ↦ by
+      have h2 := D.okCR2
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
+      simp only [hc.1, Bool.not_true, Bool.false_or, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at h2
+      exact h2.2 q hq hc.2) hSd
     hv hvL h2).mono fun _ h3 ↦ ⟨h3.1, h3.2.1, fun hs ↦ ?_⟩
   refine (h3.2.2 D.cR (by simp [krW, hs])).trans ?_
   unfold lockV
