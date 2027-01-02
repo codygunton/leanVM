@@ -38,7 +38,7 @@ abbrev fullS : SBool := .or (.cmp .ult .W64 (.bin .sub .W64 (.var 27) (.var 29))
 def BothOk (n : Nat) (S : SState) : Bool :=
   decide (S.reg .rbp = some (.var 18)) && writesWithin S [(0, 0, 8), (1, 0, 240)] && decide (S.reg .rsi = some (.var 29)) && decide (S.reg .r13 = some (.var 21)) && decide (S.reg .r14 = some (.var 20)) &&
     decide (S.reg .r15 = some (.var 24)) && decide (S.reg .rbx = some (.var 25)) && decide (S.reg .r12 = some (.var 26)) &&
-    decide (∀ j < 240, findWrite 1 j S.mem = stored (.lit (n + 1)) (.var 24) (.var 25) (.var 26) n j)
+    (List.range 240).all fun j ↦ decide (findWrite 1 j S.mem = stored (.lit (n + 1)) (.var 24) (.var 25) (.var 26) n j)
 
 /-- The leaves of the walk: `A` at the call of the growth, `B` past the test. -/
 def StoreOk (n : Nat) (A B : SState) : Bool :=
@@ -82,7 +82,7 @@ public theorem store [Host] {c : TCall} {k i j n Sr : Nat} {σ' σ2 : RtState} {
     by_cases h0 : pv2.cap = 0
     · rw [h0] at hle
       exact Nat.lt_of_le_of_lt hle (by decide)
-    · have := (own_live hk (b := (pv2.ptr, 1 * pv2.cap.toNat)) (List.mem_append_right _ (by unfold VecHdr.block; rw [if_neg h0]; exact List.mem_singleton_self _))).2.2.2.1
+    · have := (own_live hk (b := (pv2.ptr, 1 * pv2.cap.toNat)) (List.mem_append_right _ (by unfold VecHdr.block; rw [ite_eq_right h0]; exact List.mem_singleton_self _))).2.2.2.1
       simp only [Nat.one_mul] at this
       omega
   have hbp : reg st.data .rbp = rspOf c.m0 - 8#64 := M.stay.rbp.trans hF.body.rbp
@@ -106,7 +106,7 @@ public theorem store [Host] {c : TCall} {k i j n Sr : Nat} {σ' σ2 : RtState} {
         reg st5.data .rsi = BitVec.ofNat 64 len ∧ reg st5.data .r13 = BitVec.ofNat 64 i ∧ reg st5.data .r14 = off ev.1 (24 * j) ∧ reg st5.data .r15 = (F192.ofE x).c0 ∧ reg st5.data .rbx = (F192.ofE x).c1 ∧
         reg st5.data .r12 = (F192.ofE x).c2 := by
     intro lf st5 o f' hok hsp hof hl5
-    simp only [BothOk, Bool.and_eq_true, decide_eq_true_eq] at hok
+    simp only [BothOk, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range] at hok
     obtain ⟨⟨⟨⟨⟨⟨⟨⟨o2, o3⟩, qsi⟩, q13⟩, q14⟩, q15⟩, qbx⟩, q12⟩, hfw⟩ := hok
     have hwf := tmpl_wf (k := k) H hk hrs hsn hsep
     obtain ⟨k5, r5, f5, q5⟩ := leaf_put (f' := f') H hk hbp hrs hsn hsep hl5 hsp hof o2 (lim := [(1, 0, 240)]) o3 fun p hm ↦ by
@@ -155,7 +155,7 @@ public theorem store [Host] {c : TCall} {k i j n Sr : Nat} {σ' σ2 : RtState} {
   refine tmpl_walk (A := storeT n) H hk hp hw hrs hsn hsep hpc (fun _ hm ↦ mem_of_allOf hregs hm) (fun _ hm ↦ mem_of_allOf hwords hm) (fun _ h ↦ by cases h) (fun _ h ↦ by cases h) (fun _ h ↦ by cases h) (fun _ h ↦ by cases h)
     ⟨rfl, trivial, trivial⟩ hr ⟨fun st1 hl1 r1 ↦ ?_, fun st1 hl1 r1 ↦ ?_, trivial⟩
   -- The proof grows.
-  · obtain ⟨k1, s1, t1, x1, x2, x3, x4, x5, x6⟩ := key _ st1 0 (depth c.m0 + 8) okA spA (by omega) hl1
+  · obtain ⟨k1, s1, t1, x1, x2, x3, x4, x5, x6⟩ := key ⟨[(fullS, true)], A, .call reserveSym 5357⟩ st1 0 (depth c.m0 + 8) okA spA (by omega) hl1
     have hfull : pv2.cap.toNat < len + 24 := by
       have hc : fullS.eval env = true := hl1.2.1.1
       rw [test] at hc
@@ -179,7 +179,7 @@ public theorem store [Host] {c : TCall} {k i j n Sr : Nat} {σ' σ2 : RtState} {
     exact push he H hp h hxe ⟨k3, s12.trans (s3.weak.sub fun _ hb ↦ List.mem_append_left _ hb) fun _ h ↦ h, s3.transcript he H t2 k3 fun b hb ↦ ⟨List.mem_append_right _ hb, List.mem_append_right _ hb⟩, tmpl_reg hl3 g3, tmpl_reg hl3 g4,
       tmpl_reg hl3 g5, tmpl_reg hl3 g6, tmpl_reg hl3 g7⟩ hl3.2.2 (tmpl_reg hl3 g2) hroom r3
   -- The proof has room.
-  · obtain ⟨k1, s1, t1, x1, x2, x3, x4, x5, x6⟩ := key _ st1 8 (depth c.m0) okB spB (by omega) hl1
+  · obtain ⟨k1, s1, t1, x1, x2, x3, x4, x5, x6⟩ := key ⟨[(fullS, false)], B, .at 5338⟩ st1 8 (depth c.m0) okB spB (by omega) hl1
     have hroom : len + 24 ≤ pv2.cap.toNat := by
       have hc : fullS.eval env = false := hl1.2.1.1
       rw [test] at hc
