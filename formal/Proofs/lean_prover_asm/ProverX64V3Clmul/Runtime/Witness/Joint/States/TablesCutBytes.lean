@@ -164,10 +164,18 @@ variable {W : Witness} {z : List E × E} {ps : ProverState} {sp sp1 : Sponge} {q
 
 theorem length_prodB (l : List (Nat × Nat × E)) : (prodB l).length = 40 * l.length := chunks_len (s := 40) _ fun _ _ ↦ by rw [List.length_append, List.length_append, length_w, length_w]; rfl
 
+theorem length_claimB (p : BitVec 64) (c : ColumnClaim) : (claimB p c).length = 56 := by unfold claimB; simp only [List.length_append, length_hdr, length_w]; rfl
+theorem length_formB (p p' : BitVec 64) (f : BusForm) : (formB p p' f).length = 72 := by unfold formB; simp only [List.length_append, length_hdr]; rfl
+theorem length_inputB (p p' sl : BitVec 64) (t : TableInputData) : (inputB p p' sl t).length = 96 := by unfold inputB; simp only [List.length_append, length_hdr, length_w]; rfl
+
+theorem length_inputs (f g h : Nat → BitVec 64) (T : Nat → TableInputData) : (chunks 6 fun t ↦ inputB (f t) (g t) (h t) (T t)).length = 576 := chunks_len (s := 96) 6 fun _ _ ↦ length_inputB _ _ _ _
+
 theorem claims_len (i : Nat) (hs : s.point.length = busD) : (claimP a s i).point.length ≤ busD := by
   have : ∀ c ∈ (busProofOf a s).claims, c.point.length ≤ busD := fun c hc ↦ by
-    simp only [busProofOf, frameworkClaims, pushClaims, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hc
-    rcases hc with rfl | rfl | rfl | rfl | rfl <;> exact (List.length_take_le _ _).trans (Nat.le_of_eq hs)
+    have hc : c ∈ [(⟨memory0, s.point.take a.L.logMemory, mleK (a.colsA.getD memory0 #[]) (s.point.take a.L.logMemory)⟩ : ColumnClaim), ⟨memory1, s.point.take a.L.logMemory, _⟩, ⟨memory2, s.point.take a.L.logMemory, _⟩,
+      ⟨memoryFinalCounters, s.point.take a.L.logMemory, _⟩, ⟨bytecodeFinalCounters, s.point.take a.L.logBytecode, _⟩] := hc
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
+    rcases hc with rfl | rfl | rfl | rfl | rfl <;> exact (List.length_take_le' _ _).trans (Nat.le_of_eq hs)
   unfold claimP
   rw [List.getD_eq_getElem?_getD]
   rcases h : (busProofOf a s).claims[i]? with _ | c
@@ -181,8 +189,10 @@ theorem sizes_ok' (h : Honest W) (hL : a.L = W.layout) (hs : s.point.length = bu
 
 theorem input_len (h : Honest W) (hL : a.L = W.layout) (hs : s.point.length = busD) : ∀ e ∈ inputE a s xi, e.2.2.length = e.2.1 := by
   intro e he
+  have hN : uN = 65536 := rfl
+  have hD : busD = 15 := rfl
   rcases List.mem_cons.1 he with rfl | he
-  · exact chunks_len (s := 96) 6 fun _ _ ↦ by unfold inputB; simp only [List.length_append, length_hdr, length_w]; rfl
+  · exact length_inputs (fun t ↦ uP (2 * t)) (fun t ↦ uP (2 * t + 1)) sliceP (tabP a s xi)
   obtain ⟨t, ht, he⟩ := List.mem_flatMap.1 he
   have ht := List.mem_range.1 ht
   obtain ⟨⟨h1, h2⟩, -⟩ := sizes_ok' (xi := xi) h hL hs ht
@@ -194,12 +204,14 @@ theorem input_len (h : Honest W) (hL : a.L = W.layout) (hs : s.point.length = bu
 
 theorem bus_len (h : Honest W) (hL : a.L = W.layout) (hs : s.point.length = busD) : ∀ e ∈ busE a s, e.2.2.length = e.2.1 := by
   intro e he
+  have hN : uN = 65536 := rfl
+  have hD : busD = 15 := rfl
   rcases List.mem_append.1 he with he | he
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at he
     rcases he with rfl | rfl | rfl | rfl
     · exact length_hdr _ _ _
     · exact length_hdr _ _ _
-    · exact pad_len (by rw [chunks_len (s := 56) 5 fun _ _ ↦ by unfold claimB; simp only [List.length_append, length_hdr, length_w]; rfl]; decide)
+    · exact pad_len (by rw [chunks_len (s := 56) 5 fun _ _ ↦ length_claimB _ _]; decide)
     · exact pad_len (by rw [length_es, hs]; decide)
   rcases List.mem_append.1 he with he | he
   · obtain ⟨i, -, rfl⟩ := List.mem_map.1 he
@@ -209,7 +221,7 @@ theorem bus_len (h : Honest W) (hL : a.L = W.layout) (hs : s.point.length = busD
   rcases List.mem_cons.1 he with rfl | he
   · exact length_hdr _ _ _
   rcases List.mem_cons.1 he with rfl | he
-  · exact pad_len (by rw [chunks_len (s := 72) 6 fun _ _ ↦ by unfold formB; simp only [List.length_append, length_hdr]; rfl]; decide)
+  · exact pad_len (by rw [chunks_len (s := 72) 6 fun _ _ ↦ length_formB _ _ _]; decide)
   obtain ⟨t, ht, he⟩ := List.mem_flatMap.1 he
   have ht := List.mem_range.1 ht
   obtain ⟨-, h4⟩ := sizes_ok' (xi := 0) h hL hs ht
@@ -238,7 +250,7 @@ def regsCall : List (BitVec 64 × Nat) := [(0x3FE488#64, 8), (aPf, 0x100000), (f
 def regsBus : List (BitVec 64 × Nat) := [(fA 480, 24), (fA 504, 24), (uP 12, uN), (uP 18, uN)] ++ ((List.range 5).map (fun i ↦ (uP (13 + i), uN)) ++
   (List.range 3).flatMap fun l ↦ (fA (528 + 24 * l), 24) :: (uP (19 + 13 * l), uN) :: (List.range 6).flatMap fun t ↦ [(uP (20 + 13 * l + 2 * t), uN), (uP (21 + 13 * l + 2 * t), uN)])
 def regsIn : List (BitVec 64 × Nat) := (aIn, 576) :: (List.range 6).flatMap fun t ↦ [(uP (2 * t), uN), (uP (2 * t + 1), uN)]
-def regsFix : List (BitVec 64 × Nat) := fw.map (fun p ↦ (fA p.1, 8)) ++ [(fA 1896, 208), (fA 2392, 24)]
+def regsFix : List (BitVec 64 × Nat) := CommitTwo.fw.map (fun p ↦ (fA p.1, 8)) ++ [(fA 1896, 208), (fA 2392, 24)]
 
 theorem places_rest : (restT W z ps q a s xi ret sp1 pf).map (fun e ↦ (e.1, e.2.1)) = regsFix ++ (ownC ++ (regsLive ++ (regsCall ++ (regsBus ++ regsIn)))) := by
   have e1 : (fixE W z ps q).map (fun e ↦ (e.1, e.2.1)) = regsFix ++ ownC := by
@@ -329,7 +341,7 @@ theorem partsT (V : Vals W z ps sp q) (hL : a.L = W.layout) (hs : s.point.length
     · exact (newB_ok.1 r h).2.2
   rest _ he := rest_place he
   saved o ho := by
-    have h : ∀ o ∈ [2888, 2896, 2904, 2912, 2920, 2928], (o, 0) ∈ fw := by decide +kernel
+    have h : ∀ o ∈ [2888, 2896, 2904, 2912, 2920, 2928], (o, 0) ∈ CommitTwo.fw := by decide +kernel
     exact List.mem_append_left _ (List.mem_append_left _ (List.mem_map.2 ⟨_, h o ho, rfl⟩))
 
 end
