@@ -11,7 +11,7 @@ public import ProverAsm.Transcript.X64Tier.Common
 How `ORun` goes from one state to the next:
 
 - `ORun.entry`: at the entry;
-- `ORun.write`: the function's own writes, or a callee's that writes only there: on the stack, in the result, in the blocks that the run holds;
+- `ORun.writePs`, `ORun.write`: the function's own writes, or a callee's that writes only there: on the stack, in the result, in the blocks that the run holds;
 - `ORun.call`: a call into the runtime or into the transcript, as a `Frame` from the call. It may take blocks and hand out new ones;
 - `ORun.rd_get`: the bytes of the witness and of the constants keep their values.
 -/
@@ -264,49 +264,65 @@ theorem ORun.got_off (he : OEntry c) (h : ORun c lines bl sp' pf' pv σc d) {l :
   ⟨he.rt.2.2.2.2.2 l hl i hi, fun hr ↦ (he.rsOff _ hr).2.2.2.2.2 l hl i hi (by unfold InRange; simp), he.psGot l hl i hi,
     fun b hb ↦ h.frame.2.2.2.2.2.1.2.1 b hb l hl i hi⟩
 
-/-- **Writes of the function's own**, on the stack below the return address, in the result or in the run's blocks. -/
-theorem ORun.write (he : OEntry c) (h : ORun c lines bl sp' pf' pv σc d) (hk : Kept d.dmem d'.dmem) {Wk : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem Wk)
-    (hW : ∀ p, Wk p → scratch c.m0 c.N p ∨ InRange c.out 48 p ∨ ∃ b ∈ bl, InRange b.1 b.2 p) :
-    ORun c lines bl sp' pf' pv σc d' := by
-  -- Where the function writes: none the runtime's, no GOT slot, none shared, none the transcript's.
-  have hfix : ∀ p, Wk p → scratchRet c.m0 c.N p ∨ InRegions c.objs p ∨ ∃ b ∈ bl, InRange b.1 b.2 p := fun p hp ↦
+/-- **Writes of the function's own**, on the stack below the return address, in the result, in the run's blocks or in the transcript's record, which then has the transcript `sp2`, `pf2`. -/
+theorem ORun.writePs {sp2 : Sponge} {pf2 : List UInt8} (he : OEntry c) (h : ORun c lines bl sp' pf' pv σc d) (hk : Kept d.dmem d'.dmem) {Wk : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem Wk)
+    (hW : ∀ p, Wk p → scratch c.m0 c.N p ∨ InRange c.out 48 p ∨ InRange c.ps psSize p ∨ ∃ b ∈ bl, InRange b.1 b.2 p)
+    (hps : ProverStateAt σc d'.dmem c.ps sp2 pf2 c.os (hT c pv)) : ORun c lines bl sp2 pf2 pv σc d' := by
+  -- Where the function writes: none the runtime's, no GOT slot, none shared.
+  have hfix : ∀ p, Wk p → scratchRet c.m0 c.N p ∨ InRegions c.objs p ∨ InRange c.ps psSize p ∨ ∃ b ∈ bl, InRange b.1 b.2 p := fun p hp ↦
     (hW p hp).imp scratch_ret fun h ↦ h.imp_left out_rs
-  have hoff : ∀ p, Wk p → ¬Born σc d.dmem p ∧ ¬c.X.Shared lines d.dmem p ∧ ¬PsB c pv p := fun p hp ↦ by
-    rcases hfix p hp with h' | h' | ⟨b, hb, h'⟩
-    · exact ⟨h.fix_off he (.inl h'), h.stackX p (.inl h'), h.obj_ps he (.inl h')⟩
-    · exact ⟨h.fix_off he (.inr (.inr h')), h.stackX p (.inr (.inr (.inr h'))), h.obj_ps he (.inr h')⟩
-    · exact ⟨h.live_off (h.blocks b hb).1 h', (h.blOff b hb p h').1, (h.block_off he hb h').2.1⟩
+  have hoff : ∀ p, Wk p → ¬Born σc d.dmem p ∧ ¬c.X.Shared lines d.dmem p := fun p hp ↦ by
+    rcases hfix p hp with h' | h' | h' | ⟨b, hb, h'⟩
+    · exact ⟨h.fix_off he (.inl h'), h.stackX p (.inl h')⟩
+    · exact ⟨h.fix_off he (.inr (.inr h')), h.stackX p (.inr (.inr (.inr h')))⟩
+    · exact ⟨h.fix_off he (.inr (.inl (.inl h'))), h.stackX p (.inr (.inl h'))⟩
+    · exact ⟨h.live_off (h.blocks b hb).1 h', (h.blOff b hb p h').1⟩
   have hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬Wk (gotAddr l + BitVec.ofNat 64 i) := fun l hl i hi hp ↦ by
-    obtain ⟨g1, g2, -, g4⟩ := h.got_off he hl hi
-    rcases hfix _ hp with h' | h' | ⟨b, hb, h'⟩
+    obtain ⟨g1, g2, g3, g4⟩ := h.got_off he hl hi
+    rcases hfix _ hp with h' | h' | h' | ⟨b, hb, h'⟩
     · exact g1 h'
     · exact g2 h'
+    · exact g3 h'
     · exact g4 b (h.blocks b hb).1 h'
   have f2 : ProverX64V3Clmul.KeccakGkr.Frame c.rt σc σc Wk (fun _ ↦ False) d d' :=
     Frame.of_same h.frame.rtAt hk hs (fun p hp ho ↦ (hoff p hp).1 (.inl ho)) hgot
-  have hag : ∀ q, c.X.Shared lines d.dmem q → d'.dmem.get? q = d.dmem.get? q := fun q hq ↦ hs q fun hw ↦ (hoff q hw).2.1 hq
+  have hag : ∀ q, c.X.Shared lines d.dmem q → d'.dmem.get? q = d.dmem.get? q := fun q hq ↦ hs q fun hw ↦ (hoff q hw).2 hq
   have hsh : ∀ q, c.X.Shared lines d'.dmem q ↔ c.X.Shared lines d.dmem q :=
     Disp.shared_congr fun hT q hq ↦ hag q (Disp.shared_of_array hT hq)
   refine ⟨Frame.drop_born ((h.frame.trans f2).mono (fun _ h ↦ h) fun _ h ↦ h.elim id False.elim) fun p hp ↦ ?_, ?_,
     h.hole.trans (.of_sameOutside hs fun q hq ↦ ?_), h.keep, h.newLive, h.blocks, h.blApart, fun b hb p hp ↦ by rw [hsh]; exact h.blOff b hb p hp,
     h.disp.of_kept hk hag, h.linesFrom, fun q hq ↦ by rw [hsh]; exact h.stackX q hq, fun q hq ↦ by rw [hsh]; exact h.argsX q hq,
-    psAt_keep h.ps hs (fun p hp ↦ ⟨fun h1 ↦ (hoff p hp).2.2 (.inl h1), fun h1 ↦ (hoff p hp).2.2 (.inr h1)⟩) h.psLive, h.pvFrom,
+    hps, h.pvFrom,
     fun hT ↦ (h.since hT).trans (h.disp.since_write hT hk hag)⟩
-  · rcases hW p hp with h' | h' | ⟨b, hb, h'⟩
+  · rcases hW p hp with h' | h' | h' | ⟨b, hb, h'⟩
     · exact .inl (.inl h')
     · exact .inl (.inr (.inl h'))
+    · exact .inl (.inr (.inr (.inl h')))
     · rcases (h.blocks b hb).2.2 p h' with h'' | h'' | h''
       · exact .inr (.inl h'')
       · exact .inr (.inr (.inl h''))
       · exact .inr (.inr (.inr h''))
   · refine (ProverAsm.Commit.X64.Keep.retOf_congr (x := { d' with regs := c.m0.regs }) (y := { d with regs := c.m0.regs }) rfl fun i hi ↦ hs _ fun hp ↦ ?_).trans h.ret
     obtain ⟨h1, h2⟩ := he.ret_byte hi
-    rcases hW _ hp with h' | h' | ⟨b, hb, h'⟩
+    rcases hW _ hp with h' | h' | h' | ⟨b, hb, h'⟩
     · exact h2 h'
     · exact (he.rsOff _ (out_rs h')).1 h1
+    · exact (he.psOff _ (.inl h')).1 h1
     · exact (h.block_off he hb h').1 h1
   · refine Classical.byContradiction fun hn ↦ (hoff q hq).1 (.inr ?_)
     cases hq' : d.dmem.get? q <;> simp_all
+
+/-- **Writes of the function's own**, on the stack below the return address, in the result or in the run's blocks. -/
+theorem ORun.write (he : OEntry c) (h : ORun c lines bl sp' pf' pv σc d) (hk : Kept d.dmem d'.dmem) {Wk : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem Wk)
+    (hW : ∀ p, Wk p → scratch c.m0 c.N p ∨ InRange c.out 48 p ∨ ∃ b ∈ bl, InRange b.1 b.2 p) :
+    ORun c lines bl sp' pf' pv σc d' := by
+  have hoff : ∀ p, Wk p → ¬PsB c pv p := fun p hp ↦ by
+    rcases hW p hp with h' | h' | ⟨b, hb, h'⟩
+    · exact h.obj_ps he (.inl (scratch_ret h'))
+    · exact h.obj_ps he (.inr (out_rs h'))
+    · exact (h.block_off he hb h').2.1
+  exact h.writePs he hk hs (fun p hp ↦ (hW p hp).imp_right fun h ↦ h.imp_right .inr)
+    (psAt_keep h.ps hs (fun p hp ↦ ⟨fun h1 ↦ hoff p hp (.inl h1), fun h1 ↦ hoff p hp (.inr h1)⟩) h.psLive)
 
 /-- **A call** from a state `d` of the run, as a `Frame` from the call: it writes `W'` and takes `G'`, blocks that the run or the transcript held; each live block is still live or is taken; a new one has its bytes from
 what the runtime owned, from unmapped memory, or from what was taken. The transcript after the call has the proof `pf''` in the block `pv'`. The run holds the blocks `bl'`. -/
