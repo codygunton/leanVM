@@ -300,11 +300,10 @@ def ZeroSt (a : BitVec 64) (e : B) : Prop :=
 def Keep (s l : L) : Prop := C.rem l = C.rem s ∧ C.wk l = C.wk s
 
 /-- **What a move from a thread at `p` does**, from its state `s` and the memory `m` it sees, to `l` with the
-entries `es`. -/
+entries `es`. No state is read at `.start`: a worker's start is ghost, as a claim is (`InvW`'s start predicate,
+`Starts`), so a state read there would have no move. -/
 def Ev : Ph → L → M → L → List B → Prop
-  | .start, s, m, l, es => C.wk l = C.wk s ∧ Off R P.Trk es ∧
-      (C.ph l = some .start ∨ C.ph l = some .idle ∧ C.rem l ≤ wd (R.byte m) P.gen ∨
-        C.ph l = some .gated ∧ C.rem l = wd (R.byte m) P.gen)
+  | .start, _, _, _, _ => False
   | .idle, s, m, l, es => C.wk l = C.wk s ∧ Off R P.Trk es ∧
       (C.ph l = some .idle ∧ C.rem l = C.rem s ∨
         C.ph l = some .gated ∧ C.rem l = wd (R.byte m) P.gen ∧ wd (R.byte m) P.gen ≠ C.rem s)
@@ -382,10 +381,8 @@ structure Classified (Lc Lw : G → Prop) : Prop where
   nowRo : ∀ s g e x, Lw g → C.ph s ≠ none → A.now s g e = true → R.Names e x → ¬ C.roF x
   rqS : ∀ x, RqB C x → ¬ P.Trk x ∧ (∀ tb, ¬ C.pv tb x) ∧ (∃ tb, C.own tb x) ∧ ¬ P.Sw x
   rdc : ∀ x (f f' : BitVec 64 → Option UInt8), C.rq x → (∀ y, C.rgb x y → f y = f' y) → (C.rd f x ↔ C.rd f' x)
-  rqOff : ∀ tb g s m g' l es p, C.ph s = some p → p ≠ .start → SmAg R C tb m s → RoAg R C (C.roOf p) m →
+  rqOff : ∀ tb g s m g' l es p, C.ph s = some p → SmAg R C tb m s → RoAg R C (C.roOf p) m →
     Moves A tb g (s, m) g' (l, es) → ∀ e ∈ es, ∀ x, R.Names e x → ¬ RqB C x
-  rqSt : ∀ tb g s m g' l es, C.ph s = some .start → SmAg R C tb m s → RoAg R C (C.roOf .start) m →
-    Moves A tb g (s, m) g' (l, es) → RqSt A R C tb s m es
 
 variable {A R C P} in
 /-- The read-only bytes of a phase are read-only bytes. -/

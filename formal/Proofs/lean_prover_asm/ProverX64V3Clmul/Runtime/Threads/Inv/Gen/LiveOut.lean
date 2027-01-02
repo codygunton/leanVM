@@ -18,6 +18,7 @@ open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
   {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop → Prop} {Hb : Nat → BitVec 64 → Prop} {fl : Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop} {Lc Lw : G → Prop}
+  {St : Nat → (Nat → BitVec 64 → Prop) → Sys L M B G → Prop}
 
 /-- **An awake thread whose futex wait would not sleep moves**: a buffered step, a step on memory (a woken one's
 return among them), or a spawn. -/
@@ -67,21 +68,21 @@ theorem step_mv {S S' : Sys L M B G} {i : Nat} {t : Thr L} (h : Step A i S S')
   · exact absurd hs (hsp _ _ _ _)
 
 /-- The invariant's private bytes (`Priv` reads the state only). -/
-theorem inv_priv {S : Sys L M B G} (hI : Inv A R C P V Prog Post Lo S) : Priv A R C P S := by
+theorem inv_priv {S : Sys L M B G} (hI : Inv A R C P V Prog Post Lo St S) : Priv A R C P S := by
   obtain ⟨_, _, _, _, _, _, -, -, -, -, -, -, hpr, -⟩ := hI
   exact hpr
 
 /-- **At a state of the invariant, each thread's view agrees with its state's copy on its private bytes.** -/
-theorem inv_sm {S : Sys L M B G} (hI : Inv A R C P V Prog Post Lo S) {i : Nat} {t : Thr L}
+theorem inv_sm {S : Sys L M B G} (hI : Inv A R C P V Prog Post Lo St S) {i : Nat} {t : Thr L}
     (ht : S.thr i = some t) : SmAg R C t.tb (S.view A i) t.st := by
   obtain ⟨_, _, _, ms, _, _, hthr, -, -, -, -, -, hpr, -⟩ := hI
   have hi : i < P.T := Classical.byContradiction fun h ↦ by have := hthr i; rw [ht] at this; simp [h] at this
   exact hpr.sm i hi t ht
 
 /-- **At a state of the invariant, each thread's view has the read-only values** (`HeldOk.ro`). -/
-theorem inv_ro (hL : Laws A R) (hcls : Classified A R C P Lc Lw) {S : Sys L M B G} (hI : Inv A R C P V Prog Post Lo S) :
+theorem inv_ro (hL : Laws A R) (hcls : Classified A R C P Lc Lw) {S : Sys L M B G} (hI : Inv A R C P V Prog Post Lo St S) :
     ∀ i < P.T, RoAg R C C.roA (S.view A i) := by
-  obtain ⟨_, _, _, _, _, _, -, -, -, -, -, -, -, hh⟩ := hI
+  obtain ⟨_, _, _, _, _, _, -, -, -, -, -, -, -, hh, -⟩ := hI
   exact fun i hi ↦ hh.ro_view hL hcls hi
 
 /-- **The measure of the moves that stay at a phase**: such a move lowers `μ`, but a free worker's, and the wait's
@@ -287,8 +288,8 @@ theorem rho0_claim (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw
     {μ : L → Nat} (hdc : DecC A R C P Prog μ) {S S' : Sys L M B G} (hnr : NoRun R P (S.view A 0))
     {ls ms : Nat → L} {ps : Nat → Ph} {jc : Nat → Nat}
     (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ms j) else none)
-    (hph : ∀ i < P.T, C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
-    (hms : ∀ i < P.T, (∀ c, ps i ≠ .claim c) → ms i = ls i) (hP : Pub A R C P V Prog Post Hb fl S ps ls jc)
+    (hph : ∀ i < P.T, ps i ≠ .start → C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
+    (hms : ∀ i < P.T, (∀ c, ps i ≠ .claim c) → ps i ≠ .start → ms i = ls i) (hP : Pub A R C P V Prog Post Hb fl S ps ls jc)
     (hlc : Lc S.lib) (hT : 0 < P.T) {c : Nat} (hp : ps 0 = .claim c) {t : Thr L} (ht : S.thr 0 = some t)
     (htk : C.ph t.st ≠ some .take) {g : G} {l : L} {es : List B} (hsd : SD A S S' 0 t.st g es)
     (hmv : Moves A t.tb S.lib (t.st, S.view A 0) g (l, es)) (hsm : SmAg R C t.tb (S.view A 0) t.st) (hro : RoAg R C C.roA (S.view A 0))
@@ -298,7 +299,8 @@ theorem rho0_claim (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw
   have hn : C.ph t.st = none := (hC.noPh _ _ _ _ _ _ _ hprog).resolve_right htk
   obtain ⟨-, -, hph', -⟩ := hC.step c t.tb (ls 0) S.lib t.st (S.view A 0) g l es _ _ hprog htk hmv hlc
   have hroom : Bd P - W R S' P.ctr ≤ Bd P - W R S P.ctr :=
-    Nat.sub_le_sub_left (ctr_mv hL hok hcls hC hthr hph hms hP hlc hT ht (hC.not_out hprog) hsd hmv hsm hro) _
+    Nat.sub_le_sub_left (ctr_mv hL hok hcls hC hthr hph hms hP hlc hT ht (hC.not_out hprog) hsd hmv hsm hro
+      fun h ↦ absurd h (by rw [hp]; simp)) _
   rw [rho0_none (S := S) (by rw [ht]; rfl) hn]
   rcases hph' with hn' | hk'
   · rw [rho0_none hl hn']; exact lx_24 hroom (hdc.lt hprog htk hmv hn' hnr)
@@ -309,8 +311,8 @@ theorem rho0_claim (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw
 theorem rho0_mv (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw) (hC : Claims A R C P V Prog Post Lc Lo)
     {μ : L → Nat} (hdec : Dec A R C P μ) (hdc : DecC A R C P Prog μ) {S S' : Sys L M B G} {ls ms : Nat → L}
     {ps : Nat → Ph} {jc : Nat → Nat} (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ms j) else none)
-    (hph : ∀ i < P.T, C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
-    (hms : ∀ i < P.T, (∀ c, ps i ≠ .claim c) → ms i = ls i)
+    (hph : ∀ i < P.T, ps i ≠ .start → C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
+    (hms : ∀ i < P.T, (∀ c, ps i ≠ .claim c) → ps i ≠ .start → ms i = ls i)
     (hbody : (Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post Hb fl S ps ls jc) (hlc : Lc S.lib)
     (hnr : NoRun R P (S.view A 0))
     (hT : 0 < P.T) {t : Thr L} (ht : S.thr 0 = some t) (hnw : ∀ j, C.ph t.st ≠ some (.wait j))
@@ -319,14 +321,16 @@ theorem rho0_mv (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw) (
     (hl : (S'.thr 0).map Thr.st = some l) :
     Lx (rho0 R C P μ S') (rho0 R C P μ S) ∨ ∃ j, C.ph l = some (.wait j) := by
   have h0 : (S.thr 0).map Thr.st = some t.st := by rw [ht]; rfl
-  rcases thr_cases hthr hph hms hbody hT ht with ⟨c, hp, hP, hprog⟩ | ⟨hnc, hph', hls⟩
+  have hs0 : ps 0 ≠ .start := fun h ↦ start_ne0 hbody h rfl
+  rcases thr_cases hthr hph hms hbody hT ht with ⟨c, hp, hP, hprog⟩ | hs | ⟨hnc, hph', hls, -⟩
   · by_cases htk : C.ph t.st = some .take
     · obtain ⟨hk, hpost⟩ := hC.done c _ _ _ _ _ _ hprog htk
       exact rho0_step hL hok hcls hdec (.inr (pub_settle hC hP hT hp hk hpost)) hT h0
-        (by rw [upd_same]; exact htk) (by rw [hk.2, (hph 0 hT).2]; rfl) hsd hmv hsm hro hl
+        (by rw [upd_same]; exact htk) (by rw [hk.2, (hph 0 hT hs0).2]; rfl) hsd hmv hsm hro hl
         (by rw [upd_same]; simp) (by rw [upd_same]; simp)
     · exact .inl (rho0_claim hL hok hcls hC hdc hnr hthr hph hms hP hlc hT hp ht htk hsd hmv hsm hro hl)
-  · exact rho0_step hL hok hcls hdec hbody hT h0 hph' (by rw [hls, (hph 0 hT).2]; rfl) hsd hmv hsm hro hl
+  · exact absurd hs hs0
+  · exact rho0_step hL hok hcls hdec hbody hT h0 hph' (by rw [hls, (hph 0 hT hs0).2]; rfl) hsd hmv hsm hro hl
       (fun j h ↦ hnw j (by rw [hph', h])) (fun h ↦ hno (by rw [hph', h]))
 
 /-- **Another thread's move, or a flush, does not raise thread 0's measure**: thread 0 stays, and in `drain` the
@@ -334,9 +338,10 @@ counter does not fall. -/
 theorem rho0_other (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw) (hC : Claims A R C P V Prog Post Lc Lo)
     {μ : L → Nat} {S S' : Sys L M B G} {ls ms : Nat → L} {ps : Nat → Ph} {jc : Nat → Nat}
     (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ms j) else none) (hbT : ∀ j, P.T ≤ j → S.buf j = [])
-    (hph : ∀ i < P.T, C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
-    (hms : ∀ i < P.T, (∀ c, ps i ≠ .claim c) → ms i = ls i)
+    (hph : ∀ i < P.T, ps i ≠ .start → C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
+    (hms : ∀ i < P.T, (∀ c, ps i ≠ .claim c) → ps i ≠ .start → ms i = ls i)
     (hbody : (Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post Hb fl S ps ls jc) (hlc : Lc S.lib)
+    (hsf : StF A R C P S ps)
     (hpr : Priv A R C P S) (hrv : ∀ i < P.T, RoAg R C C.roA (S.view A i)) (hT : 0 < P.T)
     {i : Nat} (h : Flush A i S S' ∨ (Step A i S S' ∧ i ≠ 0 ∧ ∀ t, S.thr i = some t → C.ph t.st ≠ some .out)) :
     rho0 R C P μ S' = rho0 R C P μ S ∨ Lx (rho0 R C P μ S') (rho0 R C P μ S) := by
@@ -351,11 +356,12 @@ theorem rho0_other (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw
   rcases hbody with ⟨hpre, hz⟩ | hP
   · -- before the publication thread 0 is before its opening's stores or at the bump: not in `drain`
     rcases thr_cases (Prog := Prog) (Post := Post) (Hb := Hb) (fl := fl) hthr hph hms (.inl ⟨hpre, hz⟩) hT ht with
-      ⟨c, hp, -⟩ | ⟨-, hph', -⟩
+      ⟨c, hp, -⟩ | hs | ⟨-, hph', -⟩
     · exact absurd hp (pre_nc hpre hT c)
+    · exact absurd rfl (start_ne0 (Prog := Prog) (Post := Post) (Hb := Hb) (fl := fl) (.inl ⟨hpre, hz⟩) hs)
     · simp only [phD, hph', Option.getD_some] at hlp
       rcases hpre.p0 with ⟨k, -, h'⟩ | h' <;> rw [h'] at hlp <;> cases hlp
-  · exact ctr_move hL hok hcls hC hthr hbT hph hms hP hpr hrv hlc (h.imp id fun ⟨hs, _, hno⟩ ↦ ⟨hs, hno⟩)
+  · exact ctr_move hL hok hcls hC hthr hbT hph hms hP hsf hpr hrv hlc (h.imp id fun ⟨hs, _, hno⟩ ↦ ⟨hs, hno⟩)
 
 /-- Thread 0 stands at its wait. -/
 def AtWait (C : Cls L) (S : Sys L M B G) : Prop := ∃ j t, S.thr 0 = some t ∧ C.ph t.st = some (.wait j)
@@ -366,13 +372,14 @@ running (`Claims.wait`, `ShOk.qr`). -/
 theorem thr_run (hC : Claims A R C P V Prog Post Lc Lo) (hsl : ∀ l p, C.ph l = some p → A.wait l ≠ none → p.free)
     {S : Sys L M B G} (hmo : Modes C S) (hnr : NoRun R P S.mem) {ls ms : Nat → L} {ps : Nat → Ph} {jc : Nat → Nat}
     (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ms j) else none)
-    (hph : ∀ i < P.T, C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
-    (hms : ∀ i < P.T, (∀ c, ps i ≠ .claim c) → ms i = ls i)
+    (hph : ∀ i < P.T, ps i ≠ .start → C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
+    (hms : ∀ i < P.T, (∀ c, ps i ≠ .claim c) → ps i ≠ .start → ms i = ls i)
     (hbody : (Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post Hb fl S ps ls jc) {i : Nat}
-    (hi : i < P.T) {t : Thr L} (ht : S.thr i = some t) (hnf : ∀ p, C.ph t.st = some p → ¬ p.free) :
+    (hi : i < P.T) (hns : ps i ≠ .start) {t : Thr L} (ht : S.thr i = some t)
+    (hnf : ∀ p, C.ph t.st = some p → ¬ p.free) :
     (∀ a, t.mode ≠ .asleep a) ∧ ∀ a v, A.wait t.st = some (a, v) → A.word S.mem a ≠ v := by
   refine ⟨hmo.awake ht hnf, fun a v hw hv ↦ ?_⟩
-  rcases thr_cases hthr hph hms hbody hi ht with ⟨c, -, -, hprog⟩ | ⟨-, hph', -⟩
+  rcases thr_cases hthr hph hms hbody hi ht with ⟨c, -, -, hprog⟩ | hs | ⟨-, hph', -⟩
   · rcases hC.noPh _ _ _ _ _ _ _ hprog with hn | hk
     · obtain ⟨-, ⟨j, hj, rfl, hq⟩, -⟩ := hC.wait _ _ _ _ _ _ _ hprog (by rw [hn]; simp) a v hw
       rw [hC.word j hj] at hv
@@ -380,28 +387,30 @@ theorem thr_run (hC : Claims A R C P V Prog Post Lc Lo) (hsl : ∀ l p, C.ph l =
       rw [← hv] at h1 h2
       exact (hnr j hj).elim h1 h2
     · exact hnf _ hk (hsl _ _ hk (by rw [hw]; simp))
+  · exact hns hs
   · exact hnf _ hph' (hsl _ _ hph' (by rw [hw]; simp))
 
 /-- **A thread of the invariant in a claim is at no free worker's phase**, nor at a phase outside its own. -/
 theorem thr_nf (hC : Claims A R C P V Prog Post Lc Lo) {S : Sys L M B G} {ls ms : Nat → L} {ps : Nat → Ph}
     {jc : Nat → Nat} (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ms j) else none)
-    (hph : ∀ i < P.T, C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
-    (hms : ∀ i < P.T, (∀ c, ps i ≠ .claim c) → ms i = ls i)
+    (hph : ∀ i < P.T, ps i ≠ .start → C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
+    (hms : ∀ i < P.T, (∀ c, ps i ≠ .claim c) → ps i ≠ .start → ms i = ls i)
     (hbody : (Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post Hb fl S ps ls jc) {i : Nat}
     (hi : i < P.T) {t : Thr L} (ht : S.thr i = some t) (hf : ¬ (ps i).free) : ∀ p, C.ph t.st = some p → ¬ p.free := by
   intro p hp
-  rcases thr_cases hthr hph hms hbody hi ht with ⟨c, -, -, hprog⟩ | ⟨-, hph', -⟩
+  rcases thr_cases hthr hph hms hbody hi ht with ⟨c, -, -, hprog⟩ | hs | ⟨-, hph', -⟩
   · rcases hC.noPh _ _ _ _ _ _ _ hprog with hn | hk
     · rw [hn] at hp; cases hp
     · rw [hk] at hp; cases hp; simp [Ph.free]
+  · exact absurd (by rw [hs]; rfl) hf
   · rw [hph'] at hp; cases hp; exact hf
 
 /-- **Thread 0 reaches its wait**, in a fair run along which the invariant holds, thread 0 is never at `out`, only
 free workers sleep, no shared word runs, and an awake thread with an empty buffer can step. -/
 theorem reach_wait (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw) (hC : Claims A R C P V Prog Post Lc Lo)
-    {μ : L → Nat} (hdec : Dec A R C P μ) (hdc : DecC A R C P Prog μ)
+    (hSt : Starts A R C P V Prog Post Lo St Lc) {μ : L → Nat} (hdec : Dec A R C P μ) (hdc : DecC A R C P Prog μ)
     (hsl : ∀ l p, C.ph l = some p → A.wait l ≠ none → p.free) (hT : 0 < P.T) {r : Run A} (hf : r.Fair)
-    (hinv : ∀ k, Inv A R C P V Prog Post Lo (r.s k) ∧ Lc (r.s k).lib) (hmo : ∀ k, Modes C (r.s k))
+    (hinv : ∀ k, Inv A R C P V Prog Post Lo St (r.s k) ∧ Lc (r.s k).lib) (hmo : ∀ k, Modes C (r.s k))
     (hnr : ∀ k, NoRunS A R P (r.s k))
     (hen : ∀ k i t, (r.s k).thr i = some t → (∀ a, t.mode ≠ .asleep a) → (r.s k).buf i = [] →
       ∃ S', Step A i (r.s k) S')
@@ -417,14 +426,15 @@ theorem reach_wait (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw
       · revert h'; generalize ps 0 = p; cases p <;> simp [Ph.free, Ph.disp]
       · rw [h']; simp [Ph.free]
     have hnf := thr_nf hC hthr hph hms hbody hT ht hnf0
-    exact ⟨t, ht, hnf, thr_run hC hsl (hmo k) (hnr k).1 hthr hph hms hbody hT ht hnf⟩
+    exact ⟨t, ht, hnf, thr_run hC hsl (hmo k) (hnr k).1 hthr hph hms hbody hT (fun h ↦ start_ne0 hbody h rfl) ht hnf⟩
   -- thread 0's step lowers its measure or takes it to its wait
   have hstep : ∀ k, ¬ AtWait C (r.s k) → r.who k = 0 → Step A 0 (r.s k) (r.s (k + 1)) →
       Lx (rho0 R C P μ (r.s (k + 1))) (rho0 R C P μ (r.s k)) ∨ AtWait C (r.s (k + 1)) := by
     intro k hw _ hs
     obtain ⟨Hb, fl, ls, ms, ps, jc, hthr, -, hph, hms, hbody, -⟩ := (hinv k).1
     obtain ⟨t, ht, -, hr, hwt⟩ := h0 k
-    have hsp := (thr_moves hC hcls hthr hph hms hbody (hinv k).2 hT ht).2 (r.s k).mem
+    have hsp := (thr_moves hC hcls hthr hph hms hbody (hinv k).2 hT ht
+      fun h ↦ absurd rfl (start_ne0 hbody h)).2 (r.s k).mem
     obtain ⟨g, l, es, hmv, hsd, hl⟩ := step_mv hs ht hr hwt hsp
     rcases rho0_mv hL hok hcls hC hdec hdc hthr hph hms hbody (hinv k).2 ((hnr k).2 0 hT) hT ht
         (fun j h ↦ hw ⟨j, t, ht, h⟩)
@@ -436,15 +446,17 @@ theorem reach_wait (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw
   refine reach (fun k ↦ rho0 R C P μ (r.s k)) (fun k ↦ AtWait C (r.s k))
     (fun k ↦ r.who k = 0 ∧ Step A 0 (r.s k) (r.s (k + 1))) (fun k hw hw' ↦ ?_)
     (fun k hw hb hw' ↦ (hstep k hw hb.1 hb.2).resolve_right hw') (fun m _ ↦ ?_) n
-  · obtain ⟨Hb, fl, ls, ms, ps, jc, hthr, hbT, hph, hms, hbody, -⟩ := (hinv k).1
+  · obtain ⟨Hb, fl, ls, ms, ps, jc, hIw⟩ := (hinv k).1
+    obtain ⟨hthr, hbT, hph, hms, hbody, -⟩ := id hIw
+    have hsf := hSt.stF hIw (hinv k).2
     rcases r.next k with hs | hfl | ⟨-, -, he⟩
     · by_cases hw0 : r.who k = 0
       · exact .inr ((hstep k hw hw0 (hw0 ▸ hs)).resolve_right hw')
-      · refine rho0_other hL hok hcls hC hthr hbT hph hms hbody (hinv k).2 (inv_priv (hinv k).1)
+      · refine rho0_other hL hok hcls hC hthr hbT hph hms hbody (hinv k).2 hsf (inv_priv (hinv k).1)
           (inv_ro hL hcls (hinv k).1) hT
           (.inr ⟨hs, hw0, fun t ht ho ↦ ?_⟩)
-        exact inv_no_out hC (hinv k).1 hw0 ht ho
-    · exact rho0_other hL hok hcls hC hthr hbT hph hms hbody (hinv k).2 (inv_priv (hinv k).1)
+        exact inv_no_out hC hSt (hinv k).1 hw0 ht ho
+    · exact rho0_other hL hok hcls hC hthr hbT hph hms hbody (hinv k).2 hsf (inv_priv (hinv k).1)
         (inv_ro hL hcls (hinv k).1) hT (.inl hfl)
     · rw [he]; exact .inl rfl
   · obtain ⟨t, ht, hnf, -, -⟩ := h0 m
@@ -534,8 +546,8 @@ theorem rhoW_step (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw)
 theorem rhoW_claim (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw) (hC : Claims A R C P V Prog Post Lc Lo)
     {μ : L → Nat} (hdc : DecC A R C P Prog μ) {S S' : Sys L M B G} {ls ms : Nat → L} {ps : Nat → Ph} {jc : Nat → Nat}
     (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ms j) else none)
-    (hph : ∀ i < P.T, C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
-    (hms : ∀ i < P.T, (∀ c, ps i ≠ .claim c) → ms i = ls i) (hP : Pub A R C P V Prog Post Hb fl S ps ls jc)
+    (hph : ∀ i < P.T, ps i ≠ .start → C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
+    (hms : ∀ i < P.T, (∀ c, ps i ≠ .claim c) → ps i ≠ .start → ms i = ls i) (hP : Pub A R C P V Prog Post Hb fl S ps ls jc)
     (hlc : Lc S.lib) {i : Nat} (hi : i < P.T) (hnr : NoRun R P (S.view A i)) {c : Nat} (hp : ps i = .claim c)
     {t : Thr L} (ht : S.thr i = some t)
     (htk : C.ph t.st ≠ some .take) {g : G} {l : L} {es : List B} (hsd : SD A S S' i t.st g es)
@@ -546,7 +558,8 @@ theorem rhoW_claim (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw
   have hn : C.ph t.st = none := (hC.noPh _ _ _ _ _ _ _ hprog).resolve_right htk
   obtain ⟨-, -, hph', -⟩ := hC.step c t.tb (ls i) S.lib t.st (S.view A i) g l es _ _ hprog htk hmv hlc
   have hroom : Bd P - W R S' P.ctr ≤ Bd P - W R S P.ctr :=
-    Nat.sub_le_sub_left (ctr_mv hL hok hcls hC hthr hph hms hP hlc hi ht (hC.not_out hprog) hsd hmv hsm hro) _
+    Nat.sub_le_sub_left (ctr_mv hL hok hcls hC hthr hph hms hP hlc hi ht (hC.not_out hprog) hsd hmv hsm hro
+      fun h ↦ absurd h (by rw [hp]; simp)) _
   rw [rhoW_none (S := S) (by rw [ht]; rfl) hn]
   rcases hph' with hn' | hk'
   · rw [rhoW_none hl hn']; exact lx_24 hroom (hdc.lt hprog htk hmv hn' hnr)
@@ -556,22 +569,23 @@ theorem rhoW_claim (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw
 theorem rhoW_mv (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw) (hC : Claims A R C P V Prog Post Lc Lo)
     {μ : L → Nat} (hdec : Dec A R C P μ) (hdc : DecC A R C P Prog μ) {S S' : Sys L M B G} {ls ms : Nat → L}
     {ps : Nat → Ph} {jc : Nat → Nat} (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ms j) else none)
-    (hph : ∀ i < P.T, C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
-    (hms : ∀ i < P.T, (∀ c, ps i ≠ .claim c) → ms i = ls i) (hP : Pub A R C P V Prog Post Hb fl S ps ls jc)
-    (hlc : Lc S.lib) {i : Nat} (h1 : 1 ≤ i) (hi : i < P.T) (hnr : NoRun R P (S.view A i)) {t : Thr L}
-    (ht : S.thr i = some t)
+    (hph : ∀ i < P.T, ps i ≠ .start → C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
+    (hms : ∀ i < P.T, (∀ c, ps i ≠ .claim c) → ps i ≠ .start → ms i = ls i) (hP : Pub A R C P V Prog Post Hb fl S ps ls jc)
+    (hlc : Lc S.lib) {i : Nat} (h1 : 1 ≤ i) (hi : i < P.T) (hns : ps i ≠ .start) (hnr : NoRun R P (S.view A i))
+    {t : Thr L} (ht : S.thr i = some t)
     (hnf : ∀ p, C.ph t.st = some p → ¬ p.free) {g : G} {l : L} {es : List B} (hsd : SD A S S' i t.st g es)
     (hmv : Moves A t.tb S.lib (t.st, S.view A i) g (l, es)) (hsm : SmAg R C t.tb (S.view A i) t.st) (hro : RoAg R C C.roA (S.view A i))
     (hl : (S'.thr i).map Thr.st = some l) :
     Lx (rhoW R C P μ i S') (rhoW R C P μ i S) ∨ ∃ p', C.ph l = some p' ∧ p'.free := by
   have h0 : (S.thr i).map Thr.st = some t.st := by rw [ht]; rfl
-  have hwk : C.wk (ls i) = true := by rw [(hph i hi).2]; simp; omega
-  rcases thr_cases hthr hph hms (.inr hP) hi ht with ⟨c, hp, -, hprog⟩ | ⟨-, hph', hls⟩
+  have hwk : C.wk (ls i) = true := by rw [(hph i hi hns).2]; simp; omega
+  rcases thr_cases hthr hph hms (.inr hP) hi ht with ⟨c, hp, -, hprog⟩ | hs | ⟨-, hph', hls, -⟩
   · by_cases htk : C.ph t.st = some .take
     · obtain ⟨hk, hpost⟩ := hC.done c _ _ _ _ _ _ hprog htk
       exact rhoW_step hL hok hcls hdec (pub_settle hC hP hi hp hk hpost) h1 hi h0 (by rw [upd_same]; exact htk)
         (by rw [hk.2]; exact hwk) hsd hmv hsm hro hl (by rw [upd_same]; simp [Ph.free])
     · exact .inl (rhoW_claim hL hok hcls hC hdc hthr hph hms hP hlc hi hnr hp ht htk hsd hmv hsm hro hl)
+  · exact absurd hs hns
   · exact rhoW_step hL hok hcls hdec hP h1 hi h0 hph' (by rw [hls]; exact hwk) hsd hmv hsm hro hl (hnf _ hph')
 
 /-- **A free worker stays free once the entry word is closed** (thread 0 past its close). -/
@@ -585,11 +599,7 @@ theorem free_stay (hL : Laws A R) (hcls : Classified A R C P Lc Lw) {S : Sys L M
   have hvw := pub_wd hL hP hi hnc (a := P.ent) fun x ↦ Site.trk_ent
   generalize hp : ps i = p at hev hf hvw
   cases p with
-  | start =>
-    obtain ⟨-, -, h | ⟨h, -⟩ | ⟨h, -⟩⟩ := hev
-    · exact ⟨_, h, rfl⟩
-    · exact ⟨_, h, rfl⟩
-    · exact ⟨_, h, rfl⟩
+  | start => exact hev.elim
   | idle =>
     obtain ⟨-, -, ⟨h, -⟩ | ⟨h, -⟩⟩ := hev
     · exact ⟨_, h, rfl⟩
@@ -608,8 +618,9 @@ theorem free_stay (hL : Laws A R) (hcls : Classified A R C P Lc Lw) {S : Sys L M
 theorem rhoW_other (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw) (hC : Claims A R C P V Prog Post Lc Lo)
     {μ : L → Nat} {S S' : Sys L M B G} {ls ms : Nat → L} {ps : Nat → Ph} {jc : Nat → Nat}
     (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ms j) else none) (hbT : ∀ j, P.T ≤ j → S.buf j = [])
-    (hph : ∀ i < P.T, C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
-    (hms : ∀ i < P.T, (∀ c, ps i ≠ .claim c) → ms i = ls i) (hP : Pub A R C P V Prog Post Hb fl S ps ls jc)
+    (hph : ∀ i < P.T, ps i ≠ .start → C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
+    (hms : ∀ i < P.T, (∀ c, ps i ≠ .claim c) → ps i ≠ .start → ms i = ls i) (hP : Pub A R C P V Prog Post Hb fl S ps ls jc)
+    (hsf : StF A R C P S ps)
     (hpr : Priv A R C P S) (hrv : ∀ i < P.T, RoAg R C C.roA (S.view A i)) (hlc : Lc S.lib) {i j : Nat}
     (hi : i < P.T)
     (h : Flush A j S S' ∨ (Step A j S S' ∧ j ≠ i ∧ ∀ t, S.thr j = some t → C.ph t.st ≠ some .out)) :
@@ -622,7 +633,7 @@ theorem rhoW_other (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw
     · obtain ⟨⟨t', ht', hst, -⟩, -⟩ := step_other hs (Ne.symm hji) ht
       rw [ht', Option.map_some, hst, ← Option.map_some, ← ht, h0]
   rw [rhoW_at h0', rhoW_at h0]
-  have hc := ctr_move hL hok hcls hC hthr hbT hph hms hP hpr hrv hlc (h.imp id fun ⟨hs, _, hno⟩ ↦ ⟨hs, hno⟩)
+  have hc := ctr_move hL hok hcls hC hthr hbT hph hms hP hsf hpr hrv hlc (h.imp id fun ⟨hs, _, hno⟩ ↦ ⟨hs, hno⟩)
   rcases Nat.lt_or_eq_of_le (Nat.sub_le_sub_left hc (Bd P)) with h' | h'
   · exact .inr (lx_2 h')
   · rw [h']; exact .inl rfl
@@ -686,52 +697,59 @@ theorem wait_from (hcls : Classified A R C P Lc Lw) (hsl : ∀ l p, C.ph l = som
 /-- A thread's state that is in a claim is at no free worker's phase: a worker at a free phase is at its phase. -/
 theorem free_ph (hC : Claims A R C P V Prog Post Lc Lo) {S : Sys L M B G} {ls ms : Nat → L} {ps : Nat → Ph}
     {jc : Nat → Nat} (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ms j) else none)
-    (hph : ∀ i < P.T, C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
-    (hms : ∀ i < P.T, (∀ c, ps i ≠ .claim c) → ms i = ls i)
-    (hbody : (Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post Hb fl S ps ls jc) {i : Nat}
+    (hph : ∀ i < P.T, ps i ≠ .start → C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
+    (hms : ∀ i < P.T, (∀ c, ps i ≠ .claim c) → ps i ≠ .start → ms i = ls i)
+    (hbody : (Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post Hb fl S ps ls jc)
+    (hsf : StF A R C P S ps) {i : Nat}
     (hi : i < P.T) {t : Thr L} (ht : S.thr i = some t) {p : Ph} (hp : C.ph t.st = some p) (hf : p.free) :
     ps i = p := by
-  rcases thr_cases hthr hph hms hbody hi ht with ⟨c, -, -, hprog⟩ | ⟨-, hph', -⟩
+  rcases thr_cases hthr hph hms hbody hi ht with ⟨c, -, -, hprog⟩ | hs | ⟨-, hph', -⟩
   · exfalso
     rcases hC.noPh _ _ _ _ _ _ _ hprog with h | h <;> rw [h] at hp <;> cases hp
     exact absurd hf (by simp [Ph.free])
+  · rw [(hsf i t hi hs ht).1] at hp; cases hp
   · rw [hph'] at hp; exact Option.some.inj hp
 
 section
 variable (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw) (hC : Claims A R C P V Prog Post Lc Lo)
-  {μ : L → Nat} (hdec : Dec A R C P μ) (hdc : DecC A R C P Prog μ)
+  (hSt : Starts A R C P V Prog Post Lo St Lc) {μ : L → Nat} (hdec : Dec A R C P μ) (hdc : DecC A R C P Prog μ)
   (hsl : ∀ l p, C.ph l = some p → A.wait l ≠ none → p.free) {r : Run A} (hf : r.Fair)
-  (hinv : ∀ k, Inv A R C P V Prog Post Lo (r.s k) ∧ Lc (r.s k).lib) (hmo : ∀ k, Modes C (r.s k))
+  (hinv : ∀ k, Inv A R C P V Prog Post Lo St (r.s k) ∧ Lc (r.s k).lib) (hmo : ∀ k, Modes C (r.s k))
   (hnr : ∀ k, NoRunS A R P (r.s k))
   (hen : ∀ k i t, (r.s k).thr i = some t → (∀ a, t.mode ≠ .asleep a) → (r.s k).buf i = [] →
     ∃ S', Step A i (r.s k) S')
   (hno : ∀ k t, (r.s k).thr 0 = some t → C.ph t.st ≠ some .out) {j K : Nat} (hK : ∀ m, WaitAt C j (r.s (K + m)))
-include hL hok hcls hC hsl hinv hmo hno hK
+include hL hok hcls hC hSt hsl hinv hmo hno hK
 
 omit hL hok hcls hsl hmo hno in
-/-- The invariant's parts at a moment from `K` on: thread 0 at its wait, `Pub`. -/
+/-- The invariant's parts at a moment from `K` on: thread 0 at its wait, `Pub`, the workers in their start with the
+start predicate and `StF`. -/
 theorem at_wait (m : Nat) : ∃ (Hb : Nat → BitVec 64 → Prop) (fl : Prop) (ls ms : Nat → L) (ps : Nat → Ph) (jc : Nat → Nat),
     (∀ i, ((r.s (K + m)).thr i).map Thr.st = if i < P.T then some (ms i) else none) ∧
     (∀ i, P.T ≤ i → (r.s (K + m)).buf i = []) ∧
-    (∀ i < P.T, C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0)) ∧
-    (∀ i < P.T, (∀ c, ps i ≠ .claim c) → ms i = ls i) ∧
-    ps 0 = .wait j ∧ Pub A R C P V Prog Post Hb fl (r.s (K + m)) ps ls jc := by
-  obtain ⟨Hb, fl, ls, ms, ps, jc, hthr, hbT, hph, hms, hbody, -⟩ := (hinv (K + m)).1
+    (∀ i < P.T, ps i ≠ .start → C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0)) ∧
+    (∀ i < P.T, (∀ c, ps i ≠ .claim c) → ps i ≠ .start → ms i = ls i) ∧
+    ps 0 = .wait j ∧ Pub A R C P V Prog Post Hb fl (r.s (K + m)) ps ls jc ∧
+    (∀ i < P.T, ps i = .start → St i Hb (r.s (K + m))) ∧ StF A R C P (r.s (K + m)) ps := by
+  obtain ⟨Hb, fl, ls, ms, ps, jc, hIw⟩ := (hinv (K + m)).1
+  have hsf := hSt.stF hIw (hinv (K + m)).2
+  obtain ⟨hthr, hbT, hph, hms, hbody, -, -, -, hsts⟩ := hIw
   obtain ⟨t, ht, hp⟩ := hK m
   have hT : 0 < P.T := (thr_ls hthr ht).1
   have hp0 : ps 0 = .wait j := by
-    rcases thr_cases hthr hph hms hbody hT ht with ⟨c, -, -, hprog⟩ | ⟨-, hph', -⟩
+    rcases thr_cases hthr hph hms hbody hT ht with ⟨c, -, -, hprog⟩ | hs | ⟨-, hph', -⟩
     · exfalso; rcases hC.noPh _ _ _ _ _ _ _ hprog with h | h <;> rw [h] at hp <;> cases hp
+    · exact absurd rfl (start_ne0 hbody hs)
     · rw [hph'] at hp; exact Option.some.inj hp
-  exact ⟨Hb, fl, ls, ms, ps, jc, hthr, hbT, hph, hms, hp0, wait_pub hbody hp0⟩
+  exact ⟨Hb, fl, ls, ms, ps, jc, hthr, hbT, hph, hms, hp0, wait_pub hbody hp0, fun i hi hs ↦ (hsts i hi hs).1, hsf⟩
 
 omit hok hsl hmo hno in
 /-- **A free worker stays free** while thread 0 waits. -/
 theorem free_next {i m : Nat} (h : FreeAt C i (r.s (K + m))) : FreeAt C i (r.s (K + m + 1)) := by
   obtain ⟨t, p, ht, hp, hfr⟩ := h
-  obtain ⟨Hb, fl, ls, ms, ps, jc, hthr, -, hph, hms, hp0, hP⟩ := at_wait hC hinv hK m
+  obtain ⟨Hb, fl, ls, ms, ps, jc, hthr, -, hph, hms, hp0, hP, -, hsf⟩ := at_wait hC hSt hinv hK m
   obtain ⟨hi, -⟩ := thr_ls hthr ht
-  have hpi : ps i = p := free_ph hC hthr hph hms (.inr hP) hi ht hp hfr
+  have hpi : ps i = p := free_ph hC hthr hph hms (.inr hP) hsf hi ht hp hfr
   have hphi : C.ph t.st = some (ps i) := by rw [hpi]; exact hp
   have hcl : (ps 0).cl0 := by rw [hp0]; rfl
   rcases r.next (K + m) with hs | hfl | ⟨-, -, he⟩
@@ -770,48 +788,63 @@ theorem free_from {i m : Nat} (h : FreeAt C i (r.s (K + m))) : ∀ d, FreeAt C i
   | d + 1 => by
     have h' := free_from h d
     rw [Nat.add_assoc] at h'
-    have := free_next hL hcls hC hinv hK (m := m + d) h'
+    have := free_next hL hcls hC hSt hinv hK (m := m + d) h'
     rwa [← Nat.add_assoc, Nat.add_assoc (K + m)] at this
 
 include hdec hdc hf hen hnr in
-/-- **A worker is eventually free** while thread 0 waits. -/
-theorem worker_frees {i : Nat} (h1 : 1 ≤ i) (hi : i < P.T) : ∃ m, FreeAt C i (r.s (K + m)) := by
+/-- **A worker is eventually free** while thread 0 waits, once its start ended for good (`hse`, the run's: every
+start ends, owed to the start's liveness). -/
+theorem worker_frees (hse : ∀ i, i < P.T → ∀ n, ∃ m, n ≤ m ∧ ∀ d H, ¬ St i H (r.s (m + d))) {i : Nat} (h1 : 1 ≤ i) (hi : i < P.T) :
+    ∃ m, FreeAt C i (r.s (K + m)) := by
+  obtain ⟨m0, hm0, hse0⟩ := hse i hi K
+  -- from `m0 - K` on, worker `i` is in no start
+  have hns : ∀ m (ps : Nat → Ph) H, m0 - K ≤ m → (ps i = .start → St i H (r.s (K + m))) → ps i ≠ .start :=
+    fun m ps H hm hst hs ↦
+    hse0 (K + m - m0) H (by rw [show m0 + (K + m - m0) = K + m by omega]; exact hst hs)
   -- a step of worker `i`, not free, lowers its measure or frees it
-  have hstep : ∀ m, ¬ FreeAt C i (r.s (K + m)) → r.who (K + m) = i → Step A i (r.s (K + m)) (r.s (K + m + 1)) →
+  have hstep : ∀ m, m0 - K ≤ m → ¬ FreeAt C i (r.s (K + m)) → r.who (K + m) = i →
+      Step A i (r.s (K + m)) (r.s (K + m + 1)) →
       Lx (rhoW R C P μ i (r.s (K + m + 1))) (rhoW R C P μ i (r.s (K + m))) ∨ FreeAt C i (r.s (K + m + 1)) := by
-    intro m hnf _ hs
-    obtain ⟨Hb, fl, ls, ms, ps, jc, hthr, -, hph, hms, -, hP⟩ := at_wait hC hinv hK m
+    intro m hm hnf _ hs
+    obtain ⟨Hb, fl, ls, ms, ps, jc, hthr, -, hph, hms, -, hP, hsts, hsf⟩ := at_wait hC hSt hinv hK m
+    have hnsi := hns m ps _ hm (hsts i hi)
     obtain ⟨t, ht⟩ := thr_some (s := ms i) (by rw [hthr i]; simp [hi])
     have hnf' : ∀ p, C.ph t.st = some p → ¬ p.free := fun p hp h ↦ hnf ⟨t, p, ht, hp, h⟩
-    obtain ⟨hr, hwt⟩ := thr_run hC hsl (hmo _) (hnr _).1 hthr hph hms (.inr hP) hi ht hnf'
-    have hsp := (thr_moves hC hcls hthr hph hms (.inr hP) (hinv _).2 hi ht).2 (r.s (K + m)).mem
+    obtain ⟨hr, hwt⟩ := thr_run hC hsl (hmo _) (hnr _).1 hthr hph hms (.inr hP) hi hnsi ht hnf'
+    have hsp := (thr_moves hC hcls hthr hph hms (.inr hP) (hinv _).2 hi ht fun h ↦ absurd h hnsi).2
+      (r.s (K + m)).mem
     obtain ⟨g, l, es, hmv, hsd, hl⟩ := step_mv hs ht hr hwt hsp
-    rcases rhoW_mv hL hok hcls hC hdec hdc hthr hph hms hP (hinv _).2 h1 hi ((hnr _).2 i hi) ht hnf' hsd hmv
+    rcases rhoW_mv hL hok hcls hC hdec hdc hthr hph hms hP (hinv _).2 h1 hi hnsi ((hnr _).2 i hi) ht hnf' hsd hmv
       (inv_sm (hinv (K + m)).1 ht) (inv_ro hL hcls (hinv (K + m)).1 i hi) hl with h | ⟨p', hl', hf'⟩
     · exact .inl h
     · obtain ⟨t', ht'⟩ := thr_some hl
       rw [ht', Option.map_some, Option.some.injEq] at hl
       exact .inr ⟨t', p', ht', by rw [hl]; exact hl', hf'⟩
-  suffices hr : ∃ m, 0 ≤ m ∧ FreeAt C i (r.s (K + m)) by obtain ⟨m, -, hm⟩ := hr; exact ⟨m, hm⟩
-  refine reach (fun m ↦ rhoW R C P μ i (r.s (K + m))) (fun m ↦ FreeAt C i (r.s (K + m)))
+  suffices hr : ∃ m, m0 - K ≤ m ∧ (FreeAt C i (r.s (K + m)) ∨ m < m0 - K) by
+    obtain ⟨m, hm, h | h⟩ := hr
+    · exact ⟨m, h⟩
+    · omega
+  refine reach (fun m ↦ rhoW R C P μ i (r.s (K + m))) (fun m ↦ FreeAt C i (r.s (K + m)) ∨ m < m0 - K)
     (fun m ↦ r.who (K + m) = i ∧ Step A i (r.s (K + m)) (r.s (K + m + 1))) (fun m hw hw' ↦ ?_)
-    (fun m hw hb hw' ↦ (hstep m hw hb.1 hb.2).resolve_right hw') (fun m hm ↦ ?_) 0
-  · obtain ⟨Hb, fl, ls, ms, ps, jc, hthr, hbT, hph, hms, -, hP⟩ := at_wait hC hinv hK m
+    (fun m hw hb hw' ↦ (hstep m (Nat.le_of_not_lt fun h ↦ hw (.inr h)) (fun h ↦ hw (.inl h)) hb.1 hb.2).resolve_right fun h ↦ hw' (.inl h))
+    (fun m hm ↦ ?_) (m0 - K)
+  · obtain ⟨Hb, fl, ls, ms, ps, jc, hthr, hbT, hph, hms, -, hP, -, hsf⟩ := at_wait hC hSt hinv hK m
     rcases r.next (K + m) with hs | hfl | ⟨-, -, he⟩
     · by_cases hwi : r.who (K + m) = i
-      · exact .inr ((hstep m hw hwi (hwi ▸ hs)).resolve_right hw')
-      · refine rhoW_other hL hok hcls hC hthr hbT hph hms hP (inv_priv (hinv (K + m)).1)
+      · exact .inr ((hstep m (Nat.le_of_not_lt fun h ↦ hw (.inr h)) (fun h ↦ hw (.inl h)) hwi (hwi ▸ hs)).resolve_right fun h ↦ hw' (.inl h))
+      · refine rhoW_other hL hok hcls hC hthr hbT hph hms hP hsf (inv_priv (hinv (K + m)).1)
           (inv_ro hL hcls (hinv (K + m)).1) (hinv _).2 hi
           (.inr ⟨hs, hwi, fun t ht ho ↦ ?_⟩)
         by_cases h0 : r.who (K + m) = 0
         · rw [h0] at ht; exact hno _ t ht ho
-        · exact inv_no_out hC (hinv _).1 h0 ht ho
-    · exact rhoW_other hL hok hcls hC hthr hbT hph hms hP (inv_priv (hinv (K + m)).1)
+        · exact inv_no_out hC hSt (hinv _).1 h0 ht ho
+    · exact rhoW_other hL hok hcls hC hthr hbT hph hms hP hsf (inv_priv (hinv (K + m)).1)
         (inv_ro hL hcls (hinv (K + m)).1) (hinv _).2 hi (.inl hfl)
     · rw [show K + (m + 1) = K + m + 1 by omega, he]; exact .inl rfl
-  · obtain ⟨Hb, fl, ls, ms, ps, jc, hthr, -, -, -, -, -⟩ := at_wait hC hinv hK m
+  · obtain ⟨Hb, fl, ls, ms, ps, jc, hthr, -, -, -, -, -⟩ := at_wait hC hSt hinv hK m
     obtain ⟨t, ht⟩ := thr_some (s := ms i) (by rw [hthr i]; simp [hi])
-    have hnf' : ∀ p, C.ph t.st = some p → ¬ p.free := fun p hp h ↦ hm m (Nat.le_refl _) ⟨t, p, ht, hp, h⟩
+    have hnf' : ∀ p, C.ph t.st = some p → ¬ p.free := fun p hp h ↦
+      hm m (Nat.le_refl _) (.inl ⟨t, p, ht, hp, h⟩)
     obtain ⟨k, hk, hwk, hs⟩ := steps_again hf hmo ht hnf' fun k t' ht' hr hb ↦ hen k i t' ht' hr hb
     refine ⟨k - K, by omega, ?_⟩
     rw [show K + (k - K) = k by omega]
@@ -819,16 +852,17 @@ theorem worker_frees {i : Nat} (h1 : 1 ≤ i) (hi : i < P.T) : ∃ m, FreeAt C i
 
 include hdec hdc hf hen hnr in
 /-- **Every worker is free from some moment on**, while thread 0 waits. -/
-theorem all_free : ∀ n, ∃ m, ∀ d i, 1 ≤ i → i < n → i < P.T → FreeAt C i (r.s (K + m + d))
+theorem all_free (hse : ∀ i, i < P.T → ∀ n, ∃ m, n ≤ m ∧ ∀ d H, ¬ St i H (r.s (m + d))) :
+    ∀ n, ∃ m, ∀ d i, 1 ≤ i → i < n → i < P.T → FreeAt C i (r.s (K + m + d))
   | 0 => ⟨0, fun _ _ _ h ↦ absurd h (Nat.not_lt_zero _)⟩
   | n + 1 => by
-    obtain ⟨m, hm⟩ := all_free n
+    obtain ⟨m, hm⟩ := all_free hse n
     by_cases hn : 1 ≤ n ∧ n < P.T
-    · obtain ⟨m', hm'⟩ := worker_frees hL hok hcls hC hdec hdc hsl hf hinv hmo hnr hen hno hK hn.1 hn.2
+    · obtain ⟨m', hm'⟩ := worker_frees hL hok hcls hC hSt hdec hdc hsl hf hinv hmo hnr hen hno hK hse hn.1 hn.2
       refine ⟨m + m', fun d i h1 hi hiT ↦ ?_⟩
       by_cases hin : i = n
       · subst hin
-        have := free_from hL hcls hC hinv hK hm' (m + d)
+        have := free_from hL hcls hC hSt hinv hK hm' (m + d)
         rwa [show K + m' + (m + d) = K + (m + m') + d by omega] at this
       · have := hm (m' + d) i h1 (by omega) hiT
         rwa [show K + m + (m' + d) = K + (m + m') + d by omega] at this
@@ -841,26 +875,27 @@ end
 a phase lower `μ` (`Dec`), as do its claims' steps (`DecC`), where only a free worker's state waits on a futex, thread
 0 is at `out` at some moment. -/
 theorem live_from (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.Ok) (hcls : Classified A R C P Lc Lw)
-    {μ : L → Nat} (hdec : Dec A R C P μ) (hdc : DecC A R C P Prog μ)
+    (hSt : Starts A R C P V Prog Post Lo St Lc) {μ : L → Nat} (hdec : Dec A R C P μ) (hdc : DecC A R C P Prog μ)
     (hsl : ∀ l p, C.ph l = some p → A.wait l ≠ none → p.free) (hT : 0 < P.T) {r : Run A} (hf : r.Fair)
-    (hinv : ∀ k, Inv A R C P V Prog Post Lo (r.s k) ∧ Lc (r.s k).lib) (hmo : ∀ k, Modes C (r.s k))
+    (hinv : ∀ k, Inv A R C P V Prog Post Lo St (r.s k) ∧ Lc (r.s k).lib) (hmo : ∀ k, Modes C (r.s k))
     (hnr : ∀ k, NoRunS A R P (r.s k))
     (hen : ∀ k i t, (r.s k).thr i = some t → (∀ a, t.mode ≠ .asleep a) → (r.s k).buf i = [] →
       ∃ S', Step A i (r.s k) S')
-    (hno : ∀ k t, (r.s k).thr 0 = some t → C.ph t.st ≠ some .out) : False := by
+    (hno : ∀ k t, (r.s k).thr 0 = some t → C.ph t.st ≠ some .out)
+    (hse : ∀ i, i < P.T → ∀ n, ∃ m, n ≤ m ∧ ∀ d H, ¬ St i H (r.s (m + d))) : False := by
   -- thread 0 reaches its wait for some `j` exits, and stays there
-  obtain ⟨K, -, j, t0, ht0, hp0⟩ := reach_wait hL hok hcls hC hdec hdc hsl hT hf hinv hmo hnr hen hno 0
+  obtain ⟨K, -, j, t0, ht0, hp0⟩ := reach_wait hL hok hcls hC hSt hdec hdc hsl hT hf hinv hmo hnr hen hno 0
   have hK : ∀ m, WaitAt C j (r.s (K + m)) :=
     wait_from hcls hsl hmo hno (fun k _ ht ↦ inv_sm (hinv k).1 ht)
       (fun k _ _ ↦ inv_ro hL hcls (hinv k).1 0 hT) ⟨t0, ht0, hp0⟩
   -- every worker is free from some moment on
-  obtain ⟨m, hm⟩ := all_free hL hok hcls hC hdec hdc hsl hf hinv hmo hnr hen hno hK P.T
+  obtain ⟨m, hm⟩ := all_free hL hok hcls hC hSt hdec hdc hsl hf hinv hmo hnr hen hno hK hse P.T
   -- then `exited` is the wait's count, and each step of thread 0 lowers `μ` of its state
   have hstep : ∀ d, r.who (K + m + d) = 0 → Step A 0 (r.s (K + m + d)) (r.s (K + m + d + 1)) →
       ∃ t t', (r.s (K + m + d)).thr 0 = some t ∧ (r.s (K + m + d + 1)).thr 0 = some t' ∧ μ t'.st < μ t.st := by
     intro d _ hs
-    obtain ⟨Hb, fl, ls, ms, ps, jc, hthr, -, hph, hms, hp0, hP⟩ := at_wait hC hinv hK (m + d)
-    rw [← Nat.add_assoc] at hthr hP
+    obtain ⟨Hb, fl, ls, ms, ps, jc, hthr, -, hph, hms, hp0, hP, -, hsf⟩ := at_wait hC hSt hinv hK (m + d)
+    rw [← Nat.add_assoc] at hthr hP hsf
     obtain ⟨t, ht, hpt⟩ := hK (m + d)
     rw [← Nat.add_assoc] at ht
     have hnf : ¬ (Ph.wait j).free := by simp [Ph.free]
@@ -876,7 +911,7 @@ theorem live_from (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok :
       by_cases h0 : i = 0
       · simp [h0]
       · obtain ⟨ti, pi, hti, hpi, hfi⟩ := hm d i (by omega) hi hi
-        have : ps i = pi := free_ph hC hthr hph hms (.inr hP) hi hti hpi hfi
+        have : ps i = pi := free_ph hC hthr hph hms (.inr hP) hsf hi hti hpi hfi
         simp only [h0, ↓reduceIte, this, (Ph.free_cls (n := P.n) hfi).2.1, Bool.toNat_false]
     have hex : W R (r.s (K + m + d)) P.exi = j := by
       have := hP.bal; have := hP.wait j hp0; omega

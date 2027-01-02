@@ -344,7 +344,7 @@ guard reads complete, a guard's byte only as a locked step; the locked move that
 its value in memory and the owner's buffer empty, and no other buffer names it (only the owner's could). -/
 theorem HeldOk.rq_start (hL : Laws A R) (hcls : Classified A R C P Lc Lw) {S' : Sys L M B G} {i : Nat} (hi : i < P.T)
     {tb : BitVec 64} {s : L} {g' : G} {es : List B} (hsd : SD A S S' i s g' es) (hst : RqSt A R C tb s (S.view A i) es)
-    (hlo : ∀ x, Lo S'.lib x → Lo S.lib x) (htbS : ∀ j < P.T, tbOf S' j = tbOf S j) (hti : tbOf S i = tb)
+    (hlo : ∀ x, RqB C x → Lo S'.lib x → Lo S.lib x) (htbS : ∀ j < P.T, tbOf S' j = tbOf S j) (hti : tbOf S i = tb)
     (hdtb : ∀ j < P.T, j ≠ i → tbOf S j ≠ tb) :
     RqOk R C P Lo S' := by
   obtain ⟨ha, hb, -, hd⟩ := hst
@@ -357,8 +357,8 @@ theorem HeldOk.rq_start (hL : Laws A R) (hcls : Classified A R C P Lc Lw) {S' : 
     · subst hji
       exact ((sd_buf hsd).1 e he).imp id fun h ↦ ⟨rfl, held_mem h⟩
     · rw [hsd.1 j hji] at he; exact .inl he
-  refine ⟨fun x hx ↦ ⟨fun hl ↦ (hh.rq x hx).1 (hlo x hl), fun hd' ↦ ?_, fun j hj hne e he hn ↦ ?_⟩,
-    fun x y hx hy ↦ ⟨fun hl ↦ (hh.rg x y hx hy).1 (hlo y hl), fun j hj e he hn ↦ ?_⟩⟩
+  refine ⟨fun x hx ↦ ⟨fun hl ↦ (hh.rq x hx).1 (hlo x (.inl hx) hl), fun hd' ↦ ?_, fun j hj hne e he hn ↦ ?_⟩,
+    fun x y hx hy ↦ ⟨fun hl ↦ (hh.rg x y hx hy).1 (hlo y (.inr ⟨x, hx, hy⟩) hl), fun j hj e he hn ↦ ?_⟩⟩
   · have hrdv := hh.rd_view hL hcls hi hx
     -- a move that names `x` does so before its guard reads complete
     have hnx : C.rd (R.byte S.mem) x → ∀ e ∈ es, ¬ R.Names e x := fun h e he hn ↦
@@ -465,7 +465,7 @@ theorem HeldOk.claim_names (hL : Laws A R) (hso : ShOk R C P) {i : Nat} (hi : i 
 bytes**, its memory and its freedom (a flush, a move at a phase): each word keeps its value, and a complete one what it
 published (`ShR` of memory). -/
 theorem HeldOk.sh_quiet (hso : ShOk R C P) {S' : Sys L M B G} {Hb' : Nat → BitVec 64 → Prop}
-    (hq : ∀ x, Free R P Hb Lo S x → ¬ P.Trk x → (∀ tb, ¬ C.pv tb x) → (∀ tb, ¬ C.own tb x) →
+    (hq : ∀ x, Free R P Hb Lo S x → ¬ P.Trk x → (∀ tb, ¬ C.pv tb x) → (∀ tb, ¬ C.own tb x) → ShB R P S x →
       R.byte S'.mem x = R.byte S.mem x ∧ Free R P Hb' Lo S' x) :
     (∀ x, P.Sw x → Free R P Hb' Lo S' x) ∧
     (∀ k < P.ns, (P.sh k).inc (wv R P S' k) → ∀ x, (P.sh k).g x → Free R P Hb' Lo S' x) ∧
@@ -474,12 +474,13 @@ theorem HeldOk.sh_quiet (hso : ShOk R C P) {S' : Sys L M B G} {Hb' : Nat → Bit
     ShR R P S.mem S'.mem ∧ ∀ k < P.ns, wv R P S' k = wv R P S k := by
   have hg : ∀ k < P.ns, ∀ x, (P.sh k).b x ∨ (P.sh k).g x → Free R P Hb Lo S x →
       R.byte S'.mem x = R.byte S.mem x ∧ Free R P Hb' Lo S' x := fun k hk x hx hf ↦
-    let ⟨h1, h2, h3⟩ := hso.off k hk x hx; hq x hf h1 h2 h3
+    let ⟨h1, h2, h3⟩ := hso.off k hk x hx
+    hq x hf h1 h2 h3 (hx.elim (fun hb ↦ .inl ⟨k, hk, hb⟩) fun hg ↦ .inr ⟨k, hk, .inl hg⟩)
   have hv : ∀ k < P.ns, wv R P S' k = wv R P S k := fun k hk ↦
     hso.vc k hk _ _ fun x hb ↦ (hg k hk x (.inl hb) (hh.sw x ⟨k, hk, hb⟩)).1
   have hd : ∀ k < P.ns, (P.sh k).done (wv R P S k) → ∀ x, (P.sh k).pub (R.byte S.mem) x →
       R.byte S'.mem x = R.byte S.mem x ∧ Free R P Hb' Lo S' x := fun k hk h x hx ↦
-    let ⟨hf, h1, h2, h3, _⟩ := hh.done k hk h x hx; hq x hf h1 h2 h3
+    let ⟨hf, h1, h2, h3, _⟩ := hh.done k hk h x hx; hq x hf h1 h2 h3 (.inr ⟨k, hk, .inr hx⟩)
   refine ⟨fun x ⟨k, hk, hb⟩ ↦ (hg k hk x (.inl hb) (hh.sw x ⟨k, hk, hb⟩)).2, fun k hk h x hx ↦ ?_,
     fun k hk h x hx ↦ ?_, fun k hk ↦ ⟨?_, fun h x hx ↦ ((hd k hk h x hx).1).symm⟩, hv⟩
   · rw [hv k hk] at h; exact (hg k hk x (.inr hx) (hh.inc k hk h x hx)).2
@@ -548,7 +549,7 @@ theorem held_flush (hL : Laws A R) (hso : ShOk R C P) (hcls : Classified A R C P
     obtain ⟨-, hc | ⟨Pe, e, Qe, hb, -, hm, -⟩⟩ := flush_flat hL hf (hh.td i hi)
     · rw [hc.2.1]
     · rw [hm, hL.apply, lastV_nn fun hn ↦ hx.2.2 i hi e (by rw [hb]; simp) hn]
-  obtain ⟨hsw, hinc, hdone, hshr, hv⟩ := hh.sh_quiet hso (S' := S') (Hb' := Hb) fun x hx _ _ _ ↦
+  obtain ⟨hsw, hinc, hdone, hshr, hv⟩ := hh.sh_quiet hso (S' := S') (Hb' := Hb) fun x hx _ _ _ _ ↦
     ⟨hfm x hx, hx.mv (by rw [hlib]; exact id) (fun _ _ h ↦ h) fun j e he _ ↦ hsub j e he⟩
   -- the guarded read-only bytes: the guards stay (no buffer names them), a complete one's byte is named by none
   have hmem : ∀ x, (∀ e ∈ (S.buf i).flatten, ¬ R.Names e x) → R.byte S'.mem x = R.byte S.mem x := fun x hx ↦ by
@@ -646,46 +647,59 @@ theorem run_step {S' : Sys L M B G} {i : Nat} (hex : ∀ j < P.T, ∃ t, S.thr j
       · subst hjk; obtain ⟨_, h⟩ := hex j hj; rw [hk] at h; cases h
       · simp only [hji, hjk, ↓reduceIte] at ht' ⊢; exact hrun j hj t' ht' hm
 
-/-- **A move of a thread at a phase keeps the held bytes**, as they were: it names none (`HeldCls.wr`: a tracked, a
-private, a free worker's or a library's byte), the library takes back nothing (`HeldCls.lo`), and its new group names
-no byte of the library (`HeldCls.held`), so its groups keep `HeldOk.td`; it names no free byte off the tracked, private
-and free workers' bytes, so it keeps the shared words. -/
-theorem held_phase (hL : Laws A R) (hso : ShOk R C P) (hHC : HeldCls A R C P Lo) (hcls : Classified A R C P Lc Lw)
-    {S' : Sys L M B G} {i : Nat}
-    (hi : i < P.T) {tb : BitVec 64} {s : L} {p : Ph} {l : L} {es : List B} (hp : C.ph s = some p)
-    (hsm : SmAg R C tb (S.view A i) s) (hro : RoAg R C (C.roOf p) (S.view A i))
-    (hmv : Moves A tb S.lib (s, S.view A i) S'.lib (l, es)) (hsd : SD A S S' i s S'.lib es) (hrun : RunOk A R C P Hb S')
-    (htbS : ∀ j < P.T, tbOf S' j = tbOf S j) (hti : tbOf S i = tb) (hdtb : ∀ j < P.T, j ≠ i → tbOf S j ≠ tb) :
+/-- **A move that names only tracked bytes, its own private bytes or a free worker's, the library's or untracked
+bytes (`Nt`: held by none, no shared word's, guarded or published byte, no read-only one) keeps the held bytes**, as
+they were, when the library takes back only untracked bytes, its new group names no byte of the library after it and
+it keeps the guarded read-only bytes (`RqOk`): its groups keep `HeldOk.td`, and it keeps the shared words. A move at a
+phase is one (`held_phase`), and so is a worker's move in its start (`Starts`). -/
+theorem held_mv (hL : Laws A R) (hso : ShOk R C P) (hcls : Classified A R C P Lc Lw)
+    {S' : Sys L M B G} {i : Nat} (hi : i < P.T) {tb : BitVec 64} {s : L} {es : List B}
+    (hwr : ∀ e ∈ es, ∀ x, R.Names e x →
+      P.Trk x ∨ C.pv tb x ∨ C.own tb x ∨ Lo S.lib x ∨ Lo S'.lib x ∨ Nt R C P Hb S x)
+    (hlo : ∀ x, Lo S'.lib x → Lo S.lib x ∨ Nt R C P Hb S x ∧ ∀ j < P.T, ∀ e ∈ (S.buf j).flatten, ¬ R.Names e x)
+    (hhd : ∀ e ∈ A.held s S'.lib es, ∀ x, R.Names e x → ¬ Lo S'.lib x)
+    (hsd : SD A S S' i s S'.lib es) (hrun : RunOk A R C P Hb S') (hrq : RqOk R C P Lo S') :
     HeldOk A R C P Hb Lo S' ∧ (∀ e ∈ es, ∀ x, R.Names e x → ∀ j < P.T, ¬ Hb j x) ∧ ShR R P S.mem S'.mem ∧
       ShR R P (A.view (S.view A i) es) (S'.view A i) := by
-  have hlo := hHC.lo _ _ _ _ _ _ _ _ hp hsm hro hmv
-  have hnm := hh.phase_names hHC hp hsm hro hmv
-  have hhd := hHC.held _ _ _ _ _ _ _ _ hp hsm hro hmv
+  -- an untracked byte is none of a shared word's, guarded, published or read-only bytes
+  have hnt : ∀ x, (ShB R P S x ∨ C.ro x) → ¬ Nt R C P Hb S x := fun x hx hn ↦ by
+    obtain ⟨-, hs, hr, -, hg⟩ := hn
+    rcases hx with (h | ⟨k, hk, h⟩) | h
+    · exact hs h
+    · exact h.elim (hg k hk).1 (hg k hk).2
+    · exact hr h
+  have hlo' : ∀ x, (ShB R P S x ∨ C.ro x) → Lo S'.lib x → Lo S.lib x := fun x hx hl ↦
+    (hlo x hl).resolve_right fun h ↦ hnt x hx h.1
+  have hnm : ∀ e ∈ es, ∀ x, R.Names e x → ∀ j < P.T, ¬ Hb j x := fun e he x hn j hj hb ↦ by
+    obtain ⟨h1, h2, h3, -⟩ := hh.off j hj x hb
+    rcases hwr e he x hn with h | h | h | h | h | h
+    · exact h1 h
+    · exact h2 _ h
+    · exact h3 _ h
+    · exact hh.lib j hj x hb h
+    · exact (hlo x h).elim (hh.lib j hj x hb) fun h ↦ h.1.1 j hj hb
+    · exact h.1 j hj hb
   obtain ⟨hbe, hbg⟩ := sd_buf hsd
   have hnn : ∀ x, Free R P Hb Lo S x → ¬ P.Trk x → (∀ tb, ¬ C.pv tb x) → (∀ tb, ¬ C.own tb x) →
-      ∀ e ∈ es, ¬ R.Names e x := fun x hf h1 h2 h3 e he hn ↦ by
-    rcases hHC.wr _ _ _ _ _ _ _ _ hp hsm hro hmv e he x hn with h | h | h | h | h
+      (ShB R P S x ∨ C.ro x) → ∀ e ∈ es, ¬ R.Names e x := fun x hf h1 h2 h3 hc e he hn ↦ by
+    rcases hwr e he x hn with h | h | h | h | h | h
     · exact h1 h
     · exact h2 _ h
     · exact h3 _ h
     · exact hf.1 h
-    · exact hf.1 (hlo x h)
-  obtain ⟨hsw, hinc, hdone, hshr, -⟩ := hh.sh_quiet hso (S' := S') (Hb' := Hb) fun x hf h1 h2 h3 ↦
-    ⟨sd_mem hL hsd (hnn x hf h1 h2 h3), hf.mv (hlo x) (fun _ _ h ↦ h) (sd_bufx hsd (hnn x hf h1 h2 h3))⟩
+    · exact hf.1 (hlo' x hc h)
+    · exact hnt x hc h
+  obtain ⟨hsw, hinc, hdone, hshr, -⟩ := hh.sh_quiet hso (S' := S') (Hb' := Hb) fun x hf h1 h2 h3 hc ↦
+    ⟨sd_mem hL hsd (hnn x hf h1 h2 h3 (.inl hc)),
+      hf.mv (hlo' x (.inl hc)) (fun _ _ h ↦ h) (sd_bufx hsd (hnn x hf h1 h2 h3 (.inl hc)))⟩
   have hh' : HeldOk A R C P Hb Lo S' := by
-    have hrq : RqOk R C P Lo S' := by
-      by_cases hps : p = .start
-      · subst hps
-        exact hh.rq_start hL hcls hi hsd (hcls.rqSt _ _ _ _ _ _ _ hp hsm hro hmv) hlo htbS hti hdtb
-      · have hnq := hcls.rqOff _ _ _ _ _ _ _ _ hp hps hsm hro hmv
-        exact hh.rq_keep hcls (fun x hx ↦ sd_mem hL hsd fun e he hn ↦ hnq e he x hn hx)
-          (fun x hx j _ ↦ sd_bufx hsd (fun e he hn ↦ hnq e he x hn hx) j) (fun x _ ↦ hlo x) htbS
-    refine ⟨hh.apart, hh.off, fun j hj x hb hx ↦ hh.lib j hj x hb (hlo x hx), fun j hj e he x hn k hk hkj ↦ ?_,
-      fun j hj g' hg' ↦ ?_, hrun, hsw, hinc, hdone, fun x hx ↦ ?_, hrq.1, hrq.2⟩
+    refine ⟨hh.apart, hh.off, fun j hj x hb hx ↦ (hlo x hx).elim (hh.lib j hj x hb) (fun h ↦ h.1.1 j hj hb),
+      fun j hj e he x hn k hk hkj ↦ ?_, fun j hj g' hg' ↦ ?_, hrun, hsw, hinc, hdone, fun x hx ↦ ?_, hrq.1, hrq.2⟩
     rotate_left 2
     · obtain ⟨o1, o2, o3, -⟩ := hcls.ro.2 x hx
-      have hn := hnn x (hh.ro x hx).1 o1 o2 o3
-      exact ⟨(hh.ro x hx).1.mv (hlo x) (fun _ _ h ↦ h) (sd_bufx hsd hn), (sd_mem hL hsd hn).trans (hh.ro x hx).2⟩
+      have hn := hnn x (hh.ro x hx).1 o1 o2 o3 (.inr hx)
+      exact ⟨(hh.ro x hx).1.mv (hlo' x (.inr hx)) (fun _ _ h ↦ h) (sd_bufx hsd hn),
+        (sd_mem hL hsd hn).trans (hh.ro x hx).2⟩
     · by_cases hji : j = i
       · subst hji
         rcases hbe e he with he | he
@@ -693,7 +707,8 @@ theorem held_phase (hL : Laws A R) (hso : ShOk R C P) (hHC : HeldCls A R C P Lo)
         · exact hnm e (held_mem he) x hn k hk
       · rw [hsd.1 j hji] at he; exact hh.buf j hj e he x hn k hk hkj
     · have hold : g' ∈ S.buf j → TD R (fun x ↦ Hb j x ∨ Lo S'.lib x) g' := fun hg ↦
-        td_mono (hh.td j hj g' hg) fun _ _ x _ hx ↦ hx.imp id (hlo x)
+        td_mono (hh.td j hj g' hg) fun e he x hn hx ↦ hx.imp id fun hl ↦
+          (hlo x hl).resolve_right fun h ↦ h.2 j hj e (List.mem_flatten.mpr ⟨g', hg, he⟩) hn
       by_cases hji : j = i
       · subst hji
         rcases hbg g' hg' with hg | rfl
@@ -703,9 +718,33 @@ theorem held_phase (hL : Laws A R) (hso : ShOk R C P) (hHC : HeldCls A R C P Lo)
   refine ⟨hh', hnm, hshr, hh.sd_shr hL hso hh' hshr hi hsd fun _ x hx ↦ ?_⟩
   rcases hx with ⟨k, hk, hb⟩ | ⟨k, hk, hd, hx⟩
   · obtain ⟨o1, o2, o3⟩ := hso.off k hk x (.inl hb)
-    exact hnn x (hh.sw x ⟨k, hk, hb⟩) o1 o2 o3
+    exact hnn x (hh.sw x ⟨k, hk, hb⟩) o1 o2 o3 (.inl (.inl ⟨k, hk, hb⟩))
   · obtain ⟨hf, o1, o2, o3, -⟩ := hh.done k hk hd x hx
-    exact hnn x hf o1 o2 o3
+    exact hnn x hf o1 o2 o3 (.inl (.inr ⟨k, hk, .inr hx⟩))
+
+/-- **A move of a thread at a phase keeps the held bytes**, as they were (`held_mv`): it names a tracked, a private, a
+free worker's or a library's byte (`HeldCls.wr`), the library takes back nothing (`HeldCls.lo`), its new group names
+no byte of the library (`HeldCls.held`), and it names no guarded read-only byte (`Classified.rqOff`). -/
+theorem held_phase (hL : Laws A R) (hso : ShOk R C P) (hHC : HeldCls A R C P Lo) (hcls : Classified A R C P Lc Lw)
+    {S' : Sys L M B G} {i : Nat}
+    (hi : i < P.T) {tb : BitVec 64} {s : L} {p : Ph} {l : L} {es : List B} (hp : C.ph s = some p)
+    (hsm : SmAg R C tb (S.view A i) s) (hro : RoAg R C (C.roOf p) (S.view A i))
+    (hmv : Moves A tb S.lib (s, S.view A i) S'.lib (l, es)) (hsd : SD A S S' i s S'.lib es) (hrun : RunOk A R C P Hb S')
+    (htbS : ∀ j < P.T, tbOf S' j = tbOf S j) :
+    HeldOk A R C P Hb Lo S' ∧ (∀ e ∈ es, ∀ x, R.Names e x → ∀ j < P.T, ¬ Hb j x) ∧ ShR R P S.mem S'.mem ∧
+      ShR R P (A.view (S.view A i) es) (S'.view A i) := by
+  have hlo := hHC.lo _ _ _ _ _ _ _ _ hp hsm hro hmv
+  have hnq := hcls.rqOff _ _ _ _ _ _ _ _ hp hsm hro hmv
+  refine held_mv hh hL hso hcls hi (tb := tb) (fun e he x hn ↦ ?_) (fun x h ↦ .inl (hlo x h))
+    (hHC.held _ _ _ _ _ _ _ _ hp hsm hro hmv) hsd hrun
+    (hh.rq_keep hcls (fun x hx ↦ sd_mem hL hsd fun e he hn ↦ hnq e he x hn hx)
+      (fun x hx j _ ↦ sd_bufx hsd (fun e he hn ↦ hnq e he x hn hx) j) (fun x _ ↦ hlo x) htbS)
+  rcases hHC.wr _ _ _ _ _ _ _ _ hp hsm hro hmv e he x hn with h | h | h | h | h
+  · exact .inl h
+  · exact .inr (.inl h)
+  · exact .inr (.inr (.inl h))
+  · exact .inr (.inr (.inr (.inl h)))
+  · exact .inr (.inr (.inr (.inr (.inl h))))
 
 /-- **A claim's step keeps the held bytes**, the claimer holding `H'` after it (`HStep`): a byte it newly holds was
 the library's, so no other thread held it, and no other buffer holds an entry on it (`Step.exec`'s `gives`), or a

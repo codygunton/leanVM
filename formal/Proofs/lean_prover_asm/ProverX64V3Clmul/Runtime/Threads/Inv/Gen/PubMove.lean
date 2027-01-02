@@ -66,21 +66,7 @@ theorem pub_move (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : 
   have hremi : i ≠ 0 → _ := fun h0 ↦ hP.rem i (by omega) hi
   generalize hp : ps i = p at hev hno hw0 hd0 hst hvw hcapi hremi
   cases p with
-  | start =>
-    have h0 : i ≠ 0 := fun h ↦ by have := hd0 h; cases this
-    obtain ⟨-, hoff, h | ⟨h, hr⟩ | ⟨h, hr⟩⟩ := hev
-    · exact .inl ⟨_, jc, h, pub_free (p' := .start) hL hC hP hi h0 hsd hpv (.inl hoff) (by rw [hp]; rfl) rfl (fun h ↦ absurd rfl h)
-        ⟨fun _ ↦ (hcapi h0).1 rfl, by rw [(hcapi h0).1 rfl]; exact Nat.zero_le _, fun h ↦ by cases h⟩⟩
-    · refine .inl ⟨_, jc, h, pub_free (p' := .idle) hL hC hP hi h0 hsd hpv (.inl hoff) (by rw [hp]; rfl) rfl
-        (fun _ ↦ by rw [← hvw (by simp) _ fun x ↦ Site.trk_gen]; exact hr) ⟨(fun h ↦ by cases h), ?_, fun h ↦ by cases h⟩⟩
-      rw [(hcapi h0).1 rfl]; exact Nat.zero_le _
-    · -- the start's first load of the generation sees a new one: straight to the join
-      have hpos : ∀ r, 0 < cap P.G0 r := fun r ↦ by unfold cap; split <;> omega
-      refine .inl ⟨_, jc, h, pub_free (p' := .gated) hL hC hP hi h0 hsd hpv (.inl hoff) (by rw [hp]; rfl) rfl
-        (fun _ ↦ by rw [← hvw (by simp) _ fun x ↦ Site.trk_gen]; exact Nat.le_of_eq hr)
-        ⟨(fun h ↦ by cases h), ?_, fun _ ↦ ?_⟩⟩
-      · rw [(hcapi h0).1 rfl]; exact Nat.zero_le _
-      · rw [(hcapi h0).1 rfl]; exact hpos _
+  | start => exact hev.elim
   | idle =>
     have h0 : i ≠ 0 := fun h ↦ by have := hd0 h; cases this
     obtain ⟨-, hoff, ⟨h, hr⟩ | ⟨h, hr, hne⟩⟩ := hev

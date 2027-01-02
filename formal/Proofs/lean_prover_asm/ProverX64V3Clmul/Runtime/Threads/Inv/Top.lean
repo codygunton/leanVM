@@ -105,6 +105,9 @@ structure SiteData where
   cls : Gen.Cls MachineState
   /-- The site as the invariant reads it (`Gen.Site`: its threads, tasks, the pool's words, the claims' bytes). -/
   site : Gen.Site
+  /-- The site's start predicate (`Gen.InvW`'s, `start_move`'s prefix): worker `i` in its start at a state, the held
+  bytes as they are (HANDOFF 4l (b)). -/
+  st : Nat → (Nat → BitVec 64 → Prop) → Sys MachineState DataMem Ent G → Prop
   /-- Claim `c`'s segment ends before its last segment (`ClaimGo`'s index). -/
   N : Claim → Nat
   /-- Claim `c`'s end, entered at `m`, with the blocks it then keeps (`ClaimEnd`, `SlotEnd`, a return by `RetOf`). -/
@@ -333,7 +336,7 @@ structure SitePrem (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMe
   /-- The x86 instance of the invariant at this site (`X64Inst`). -/
   inst : X64Inst lib Call Spawn L d.cls d.site out (x64Lg Call L d.site)
   /-- The pool's legal state at `S0` (`Gen.PoolOk`): the end state of the window before, by `Gen.legal_next`. -/
-  legal0 : Gen.PoolOk (arch lib Call Spawn) x64Rd d.cls d.site S0
+  legal0 : Gen.PoolOk (arch lib Call Spawn) x64Rd d.cls d.site d.st S0
   /-- The idle facts at `S0` (`IdleAt`), handed on with the legal state by the window before. -/
   idle0 : IdleAt L d.σ d.tbs d.off d.lines (S0.view (arch lib Call Spawn) 0)
 

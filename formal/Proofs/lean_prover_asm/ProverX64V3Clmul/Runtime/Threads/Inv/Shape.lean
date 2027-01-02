@@ -194,7 +194,7 @@ structure WinConcl (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMe
     (∀ i, i ≠ 0 → AtomicAt lib Call Spawn r i k ∧ LibOffAt lib Call Spawn r i k) ∧
       (∀ i t, 1 ≤ i → i < L.T → (r.s k).thr i = some t → t.mode = .run → (r.s k).buf i = [] →
         (∃ S', Step (arch lib Call Spawn) i (r.s k) S') ∨ EndStop lib t.st ∨ PanicStop lib t.st) ∧
-      KeepMine lib Call Spawn L H r n k ∧ Gen.PoolOk (arch lib Call Spawn) x64Rd d.cls d.site (r.s k) ∧
+      KeepMine lib Call Spawn L H r n k ∧ Gen.PoolOk (arch lib Call Spawn) x64Rd d.cls d.site d.st (r.s k) ∧
       IdleAt L d.σ d.tbs d.off d.lines ((r.s k).view (arch lib Call Spawn) 0)
   live : r.Fair → ∃ n, (∃ t, (r.s n).thr 0 = some t ∧ t.st.pc = out) ∨
     ∃ i t, (r.s n).thr i = some t ∧ EndStop lib t.st
@@ -251,7 +251,7 @@ def BetweenStep : Prop :=
 meets once, whatever the run; its state facts at a real opening are handed on by the window before (the pool's
 legal state, `Gen.PoolOk`, through `Gen.legal_next`) and the stretch (`At`). -/
 def SiteIn (rt : Runtime) (L : PoolLayout) (Sites : SiteData (G := G) → Prop) : Prop :=
-  ∀ d, Sites d → ∃ out I Post H A, ∀ S0, Gen.PoolOk (arch lib Call Spawn) x64Rd d.cls d.site S0 →
+  ∀ d, Sites d → ∃ out I Post H A, ∀ S0, Gen.PoolOk (arch lib Call Spawn) x64Rd d.cls d.site d.st S0 →
     IdleAt L d.σ d.tbs d.off d.lines (S0.view (arch lib Call Spawn) 0) →
     (∃ t, S0.thr 0 = some t ∧ At (Keeps (Mine L H)) t (S0.view (arch lib Call Spawn) 0) d.o₂) →
     SitePrem lib Call Spawn rt L S0 out I Post H A d

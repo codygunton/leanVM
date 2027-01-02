@@ -205,9 +205,11 @@ structure Pub (S : Sys L M B G) (ps : Nat → Ph) (ls : Nat → L) (jc : Nat →
   /-- Thread 0 drew its ticket past the tasks: every claim's ticket is drawn. -/
   drawn : (ps 0).d0 P.n → P.n ≤ W R S P.ctr
 
-/-- **Each free worker's buffer holds its own bytes only**: `Cls.own` of its thread pointer. -/
+/-- **Each free worker's buffer holds its own bytes only**: `Cls.own` of its thread pointer; a worker in its start
+is the start predicate's (it buffers its box and its handle's count too). -/
 def OwnBuf (S : Sys L M B G) (ps : Nat → Ph) : Prop :=
-  ∀ i t, 1 ≤ i → i < P.T → S.thr i = some t → (ps i).free → ∀ e ∈ (S.buf i).flatten, ∀ x, R.Names e x → C.own t.tb x
+  ∀ i t, 1 ≤ i → i < P.T → S.thr i = some t → (ps i).free → ps i ≠ .start →
+    ∀ e ∈ (S.buf i).flatten, ∀ x, R.Names e x → C.own t.tb x
 
 /-- **The threads' private bytes stay theirs**: the threads' pointers are distinct, no buffer holds an entry on
 another thread's private byte, and no group of a buffer two entries on the same private byte of its thread; and each
@@ -277,25 +279,41 @@ structure HeldOk (S : Sys L M B G) : Prop where
     ∀ j < P.T, tbOf S j ≠ C.rqo x → ∀ e ∈ (S.buf j).flatten, ¬ R.Names e x
   rg : ∀ x y, C.rq x → C.rgb x y → ¬ Lo S.lib y ∧ ∀ j < P.T, ∀ e ∈ (S.buf j).flatten, ¬ R.Names e y
 
+/-- The bytes of the shared words, the bytes they guard and those a complete word published in `S`. -/
+def ShB (S : Sys L M B G) (x : BitVec 64) : Prop :=
+  P.Sw x ∨ ∃ k < P.ns, (P.sh k).g x ∨ (P.sh k).pub (R.byte S.mem) x
+
+/-- **A byte the held bytes' clauses do not track in `S`**: no thread holds it, it is no shared word's, guarded or
+published byte, no read-only or guarded read-only byte (a worker's start names such bytes: its box). -/
+def Nt (S : Sys L M B G) (x : BitVec 64) : Prop :=
+  (∀ j < P.T, ¬ Hb j x) ∧ ¬ P.Sw x ∧ ¬ C.ro x ∧ ¬ RqB C x ∧
+    ∀ k < P.ns, ¬ (P.sh k).g x ∧ ¬ (P.sh k).pub (R.byte S.mem) x
+
 /-- **The site's invariant**: the threads `0 .. T-1` and no other, at the states `ms`, each at a phase `ps i`
-read off its protocol state `ls i` (`Ph.pre`), which is its state but in a claim, thread 0 the dispatcher, and
+read off its protocol state `ls i` (`Ph.pre`), which is its state but in a claim or its start, thread 0 the
+dispatcher, and
 `Pre` (no join yet) or `Pub`, with the ghost counts of joins; no buffer of a thread that is not there; each free
 worker's buffer on its own bytes; the private bytes kept (`Priv`). In a claim the phase (with its ticket) and the
 protocol state (the one at the claim's call) are ghost, as `jc` is: the machine keeps no copy of either after the
 call, and the claimer's state is linked to them only by `ClaimSt`'s `Prog`. So are the bytes each thread holds
 (`Hb`, `HeldOk`), and the flag `fl` ("a claimer's request was refused"), which only a claimer's refused move raises
-(`Cls.nul`, `inv_move_w`) and which every claimer's `Prog` reads. -/
-abbrev InvW (Lo : G → BitVec 64 → Prop) (S : Sys L M B G) (ls ms : Nat → L) (ps : Nat → Ph) (jc : Nat → Nat) : Prop :=
+(`Cls.nul`, `inv_move_w`) and which every claimer's `Prog` reads. A worker in its start (`ps i = .start`) is ghost
+as a claimer is: no protocol state, no phase of its state; the start predicate `St i Hb S` (per run, `start_move`'s
+prefix facts: HANDOFF 4f; it reads the held bytes, so that it can say no thread holds its box) stands for them, and it
+holds no byte. -/
+abbrev InvW (Lo : G → BitVec 64 → Prop) (St : Nat → (Nat → BitVec 64 → Prop) → Sys L M B G → Prop) (S : Sys L M B G) (ls ms : Nat → L)
+    (ps : Nat → Ph) (jc : Nat → Nat) : Prop :=
   (∀ j, (S.thr j).map Thr.st = if j < P.T then some (ms j) else none) ∧ (∀ j, P.T ≤ j → S.buf j = []) ∧
-    (∀ i < P.T, C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0)) ∧
-    (∀ i < P.T, (∀ c, ps i ≠ .claim c) → ms i = ls i) ∧
+    (∀ i < P.T, ps i ≠ .start → C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0)) ∧
+    (∀ i < P.T, (∀ c, ps i ≠ .claim c) → ps i ≠ .start → ms i = ls i) ∧
     ((Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post Hb fl S ps ls jc) ∧ OwnBuf R C P S ps ∧
-    Priv A R C P S ∧ HeldOk A R C P Hb Lo S
+    Priv A R C P S ∧ HeldOk A R C P Hb Lo S ∧ ∀ i < P.T, ps i = .start → St i Hb S ∧ ∀ x, ¬ Hb i x
 
 @[inherit_doc InvW]
-def Inv (Lo : G → BitVec 64 → Prop) (S : Sys L M B G) : Prop :=
+def Inv (Lo : G → BitVec 64 → Prop) (St : Nat → (Nat → BitVec 64 → Prop) → Sys L M B G → Prop) (S : Sys L M B G) : Prop :=
   ∃ (Hb : Nat → BitVec 64 → Prop) (fl : Prop) (ls ms : Nat → L) (ps : Nat → Ph) (jc : Nat → Nat),
-    InvW A R C P V Prog Post Hb fl Lo S ls ms ps jc
+    InvW A R C P V Prog Post Hb fl Lo St S ls ms ps jc
+
 
 end
 

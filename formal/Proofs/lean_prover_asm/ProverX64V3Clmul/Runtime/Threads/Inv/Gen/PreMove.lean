@@ -338,13 +338,7 @@ theorem pre_move (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw) 
     have hr := hpre.rem i (by omega) hi
     generalize hp : ps i = p at hev hf hr
     cases p with
-    | start =>
-      obtain ⟨-, hoff, h | ⟨h, hr'⟩ | ⟨h, hr'⟩⟩ := hev
-      · exact hex _ h (pre_worker hL hpre h0 hsd (.inl hoff) rfl fun h ↦ absurd rfl h)
-      · rw [hvw _ fun x ↦ Site.trk_gen, hpre.gen] at hr'
-        exact hex _ h (pre_worker hL hpre h0 hsd (.inl hoff) rfl fun _ ↦ hr')
-      · rw [hvw _ fun x ↦ Site.trk_gen, hpre.gen] at hr'
-        exact hex _ h (pre_worker hL hpre h0 hsd (.inl hoff) rfl fun _ ↦ Nat.le_of_eq hr')
+    | start => exact hev.elim
     | idle =>
       obtain ⟨-, hoff, ⟨h, hr'⟩ | ⟨h, hr', -⟩⟩ := hev
       · exact hex _ h (pre_worker hL hpre h0 hsd (.inl hoff) rfl fun _ ↦ by rw [hr']; exact hr (by simp))

@@ -172,7 +172,7 @@ theorem ctr_sd (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw) {S
     Nat.le_of_eq (W_congr fun x hx ↦ (sd_word hL hsd hd hs).2.2.1 x (Site.trk_ctr hx) (ha x hx)).symm
   generalize hp : ps i = p at hev hno
   cases p with
-  | start => exact hQ (.inl hev.2.1)
+  | start => exact hev.elim
   | idle => exact hQ (.inl hev.2.1)
   | gated =>
     obtain ⟨-, ⟨-, hq⟩ | ⟨-, hd, -, hs⟩⟩ := hev
@@ -223,13 +223,18 @@ theorem ctr_flush (hL : Laws A R) (hok : P.Ok) {S S' : Sys L M B G} {ps : Nat �
 theorem ctr_mv (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw)
     (hC : Claims A R C P V Prog Post Lc Lo) {S S' : Sys L M B G} {ls ms : Nat → L} {ps : Nat → Ph} {jc : Nat → Nat}
     (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ms j) else none)
-    (hph : ∀ i < P.T, C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
-    (hms : ∀ i < P.T, (∀ c, ps i ≠ .claim c) → ms i = ls i) (hP : Pub A R C P V Prog Post Hb fl S ps ls jc)
+    (hph : ∀ i < P.T, ps i ≠ .start → C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
+    (hms : ∀ i < P.T, (∀ c, ps i ≠ .claim c) → ps i ≠ .start → ms i = ls i)
+    (hP : Pub A R C P V Prog Post Hb fl S ps ls jc)
     (hlc : Lc S.lib) {i : Nat} (hi : i < P.T) {t : Thr L} (ht : S.thr i = some t) (hno : C.ph t.st ≠ some .out)
     {g : G} {l : L} {es : List B} (hsd : SD A S S' i t.st g es) (hmv : Moves A t.tb S.lib (t.st, S.view A i) g (l, es))
-    (hsm : SmAg R C t.tb (S.view A i) t.st) (hro : RoAg R C C.roA (S.view A i)) :
+    (hsm : SmAg R C t.tb (S.view A i) t.st) (hro : RoAg R C C.roA (S.view A i))
+    (hstO : ps i = .start → Off R P.Trk es) :
     W R S P.ctr ≤ W R S' P.ctr := by
   have hti : t.st = ms i := by have := hthr i; rw [ht] at this; simpa [hi] using this
+  by_cases hs : ps i = .start
+  · exact Nat.le_of_eq (W_congr fun x hx ↦ sd_off hL hsd (X := In8 P.ctr) (fun e he x hn hx ↦
+      hstO hs e he x hn (Site.trk_ctr hx)) x hx).symm
   by_cases hcl : ∃ c, ps i = .claim c
   · obtain ⟨c, hp⟩ := hcl
     have hc : P.Cl c := ⟨hP.tcl i c hi hp, (hP.tick i c hi (by rw [hp]; rfl)).1⟩
@@ -244,15 +249,16 @@ theorem ctr_mv (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw)
       exact Nat.le_of_eq (W_congr fun x hx ↦ sd_off hL hsd (X := In8 P.ctr) (fun e he x hn hx ↦
         hok.wX x (Site.wd_ctr hx) (.inr ⟨c, hc, hwr e he x hn (Site.trk_ctr hx)⟩)) x hx).symm
   · have hnc : ∀ c, ps i ≠ .claim c := fun c h ↦ hcl ⟨c, h⟩
-    have hph' : C.ph t.st = some (ps i) := by rw [hti, hms i hi hnc, (hph i hi).1, Ph.pre_of hnc]
+    have hph' : C.ph t.st = some (ps i) := by rw [hti, hms i hi hnc hs, (hph i hi hs).1, Ph.pre_of hnc]
     exact ctr_sd hL hok hcls hP hi hph' hsd hmv hsm hro fun h ↦ hno (by rw [hph', h])
 
 /-- **Every move after the publication keeps the counter or raises it** (but thread 0's from `out`). -/
 theorem ctr_move (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw)
     (hC : Claims A R C P V Prog Post Lc Lo) {S S' : Sys L M B G} {ls ms : Nat → L} {ps : Nat → Ph} {jc : Nat → Nat}
     (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ms j) else none) (hbT : ∀ j, P.T ≤ j → S.buf j = [])
-    (hph : ∀ i < P.T, C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
-    (hms : ∀ i < P.T, (∀ c, ps i ≠ .claim c) → ms i = ls i) (hP : Pub A R C P V Prog Post Hb fl S ps ls jc)
+    (hph : ∀ i < P.T, ps i ≠ .start → C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
+    (hms : ∀ i < P.T, (∀ c, ps i ≠ .claim c) → ps i ≠ .start → ms i = ls i)
+    (hP : Pub A R C P V Prog Post Hb fl S ps ls jc) (hsf : StF A R C P S ps)
     (hpr : Priv A R C P S) (hrv : ∀ i < P.T, RoAg R C C.roA (S.view A i)) (hlc : Lc S.lib) {i : Nat}
     (h : Flush A i S S' ∨ (Step A i S S' ∧ ∀ t, S.thr i = some t → C.ph t.st ≠ some .out)) :
     W R S P.ctr ≤ W R S' P.ctr := by
@@ -263,16 +269,16 @@ theorem ctr_move (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw)
     have hti := hthr i
     rw [ht] at hti
     have hi : i < P.T := Classical.byContradiction fun h ↦ by simp [h] at hti
-    have hmvs := thr_moves hC hcls hthr hph hms (.inr hP) hlc hi ht
-    rcases step_shape hs ht with ⟨hm, -, -⟩ | ⟨g, l, es, hd, hmv, hm, hb, hbj, -, -⟩ |
-        ⟨g, l, es, hb0, hmv, hm, hb, hbj, -, -⟩ | ⟨g, l, m, o, hsp⟩
+    have hmvs := thr_moves hC hcls hthr hph hms (.inr hP) hlc hi ht fun h ↦ (hsf i t hi h ht).2.1
+    rcases step_shape hs ht with ⟨hm, -, -⟩ | ⟨g, l, es, hd, hmv, hm, hb, hbj, hli, -⟩ |
+        ⟨g, l, es, hb0, hmv, hm, hb, hbj, hli, -⟩ | ⟨g, l, m, o, hsp⟩
     · exact Nat.le_of_eq (by unfold W; rw [hm])
     · exact ctr_mv hL hok hcls hC hthr hph hms hP hlc hi ht (hno t ht) ⟨hbj, .inl ⟨hd, hm, hb⟩⟩ hmv
-        (hpr.sm i hi t ht) (hrv i hi)
+        (hpr.sm i hi t ht) (hrv i hi) fun h ↦ (hsf i t hi h ht).2.2 S' g l es hs ⟨hbj, .inl ⟨hd, hm, hb⟩⟩ hmv hli
     · have hv : S.view A i = S.mem := by simp [Sys.view, hb0, Arch.view]
       rw [← hv] at hmv
       exact ctr_mv hL hok hcls hC hthr hph hms hP hlc hi ht (hno t ht) ⟨hbj, .inr ⟨hb0, hm, hb⟩⟩ hmv
-        (hpr.sm i hi t ht) (hrv i hi)
+        (hpr.sm i hi t ht) (hrv i hi) fun h ↦ (hsf i t hi h ht).2.2 S' g l es hs ⟨hbj, .inr ⟨hb0, hm, hb⟩⟩ hmv hli
     · exact absurd hsp (hmvs.2 _ _ _ _ _)
 
 end

@@ -19,6 +19,7 @@ open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
   {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop → Prop} {Hb : Nat → BitVec 64 → Prop} {fl : Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop} {Lc Lw : G → Prop}
+  {St : Nat → (Nat → BitVec 64 → Prop) → Sys L M B G → Prop}
 
 /-- **The tracked bytes a move at phase `p` may change**: the words, and the output of the claim it runs. -/
 def Touch (P : Site) (p : Ph) (x : BitVec 64) : Prop := P.Wd x ∨ ∃ c, p = .claim c ∧ P.wr c x
@@ -30,7 +31,7 @@ theorem ev_trk (hL : Laws A R) {p : Ph} {s l : L} {m : M} {es : List B} (h : Ev 
   have hoff : ∀ {es : List B}, Off R P.Trk es → R.byte (A.view m es) x = R.byte m x := fun ho ↦ by
     rw [byte_view hL, lv_off fun e he hne ↦ ho e he x hne hx]
   cases p with
-  | start => exact hoff h.2.1
+  | start => exact h.elim
   | idle => exact hoff h.2.1
   | gated =>
     rcases h.2 with ⟨-, hq⟩ | ⟨-, -, -, hs⟩
@@ -90,11 +91,15 @@ changes no tracked byte but the words (`ev_trk`: no phase is a claim's), in its 
 theorem step_keep (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw) (hC : Claims A R C P V Prog Post Lc Lo)
     (hHC : HeldCls A R C P Lo) {S S' : Sys L M B G} {i j : Nat} {ls ms : Nat → L} {ps : Nat → Ph} {jc : Nat → Nat}
     (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ms j) else none)
-    (hph : ∀ i < P.T, C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
-    (hms : ∀ i < P.T, (∀ c, ps i ≠ .claim c) → ms i = ls i)
+    (hph : ∀ i < P.T, ps i ≠ .start → C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
+    (hms : ∀ i < P.T, (∀ c, ps i ≠ .claim c) → ps i ≠ .start → ms i = ls i)
     (hbody : (Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post Hb fl S ps ls jc) (hpr : Priv A R C P S)
     (hh : HeldOk A R C P Hb Lo S) (hlc : Lc S.lib) (hs : Step A i S S') (hno : ∀ t, S.thr i = some t → C.ph t.st ≠ some .out)
-    (hj : j < P.T) (hji : j ≠ i) :
+    (hj : j < P.T) (hji : j ≠ i)
+    (hstK : ps i = .start → ∀ t g l es, S.thr i = some t → SD A S S' i t.st g es →
+      Moves A t.tb S.lib (t.st, S.view A i) g (l, es) → (S'.thr i).map Thr.st = some l →
+      StMv A R C P Hb Lo St t.tb S S' i t.st g l es)
+    (hsp0 : ps i = .start → ∀ t, S.thr i = some t → ∀ d g l m o, ¬ A.spawn t.tb S.lib (t.st, d) g (l, m) o) :
     tbOf S' j = tbOf S j ∧ Agree R (C.pv (tbOf S j)) (S'.view A j) (S.view A j) ∧
       (∀ c, ps j = .claim c → Agree R (P.Xc c) (S'.view A j) (S.view A j)) ∧
       Agree R (Hb j) (S'.view A j) (S.view A j) := by
@@ -102,7 +107,7 @@ theorem step_keep (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw)
   obtain ⟨hi, -⟩ := thr_ls hthr ht
   have hex : ∀ k < P.T, ∃ tk, S.thr k = some tk := fun k hk ↦ thr_some (s := ms k) (by rw [hthr k]; simp [hk])
   have htS : tbOf S i = t.tb := tbOf_some ht
-  have hmvs := thr_moves hC hcls hthr hph hms hbody hlc hi ht
+  have hmvs := thr_moves hC hcls hthr hph hms hbody hlc hi ht fun h ↦ hsp0 h t ht
   -- a memory that keeps the claim's bytes keeps thread `j`'s view of them
   have hxc : ∀ c, (∀ x, P.Xc c x → R.byte S'.mem x = R.byte S.mem x) → S'.buf j = S.buf j →
       Agree R (P.Xc c) (S'.view A j) (S.view A j) := fun c hm hb x hx ↦ by
@@ -110,14 +115,30 @@ theorem step_keep (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw)
   -- the mover's entries on the tracked bytes: at a phase, only the words' (no phase is a claim's); in its claim, its
   -- claim's output; its facts on the private bytes
   have key : ∀ (m : M) g l es, Moves A t.tb S.lib (t.st, m) g (l, es) → m = S.view A i →
+      SD A S S' i t.st g es → (S'.thr i).map Thr.st = some l →
       (∀ e ∈ es, ∀ x, R.Names e x → ∀ tb', tb' ≠ t.tb → ¬ C.pv tb' x) ∧ TD R (C.pv t.tb) es ∧
       (∀ e ∈ es, A.now t.st g e = true → ∀ x, R.Names e x → ¬ P.Trk x ∧ ∀ tb', ¬ C.pv tb' x) ∧
       (∀ c, ps j = .claim c → ∀ x, P.Xc c x → R.byte (A.view m es) x = R.byte m x) ∧
       (∀ e ∈ es, ∀ x, R.Names e x → ∀ k < P.T, k ≠ i → ¬ Hb k x) ∧ (C.ph l ≠ none → C.th t.tb l) := by
-    intro m g l es hmv hm
+    intro m g l es hmv hm hsd hli
     have hsm : SmAg R C t.tb m t.st := hm ▸ hpr.sm i hi t ht
     have hro : RoAg R C C.roA m := hm ▸ hh.ro_view hL hcls hi
-    rcases thr_cases hthr hph hms hbody hi ht with ⟨ci, hpi, hP, hprog⟩ | ⟨-, hp, -⟩
+    rcases thr_cases hthr hph hms hbody hi ht with ⟨ci, hpi, hP, hprog⟩ | hsi | ⟨-, hp, -⟩
+    rotate_left
+    · -- a worker's move in its start (`StMv`): it names no tracked byte and no byte another thread holds
+      subst hm
+      have M := hstK hsi t g l es ht hsd hmv hli
+      refine ⟨M.wr, M.td, fun e he hn x hne ↦ ⟨M.off e he x hne, M.now e he hn x hne⟩,
+        fun c hpj x hx ↦ ?_, fun e he x hn k hk hki hb ↦ ?_, M.th⟩
+      · rw [byte_view hL, lv_off fun e he hne ↦ M.off e he x hne (Site.trk_xc (inv_claim hbody hj hpj).2 hx)]
+      · obtain ⟨h1, h2, h3, -⟩ := hh.off k hk x hb
+        rcases M.nm e he x hn with h | h | h | h | h
+        · exact h2 _ h
+        · exact h3 _ h
+        · exact hh.lib k hk x hb h
+        · exact (M.lo x h).elim (hh.lib k hk x hb) fun h ↦ h.1.1 k hk hb
+        · exact h.1 k hk hb
+    rotate_right
     · by_cases htk : C.ph t.st = some .take
       · exact ⟨hcls.wr _ _ _ _ _ _ _ _ htk hsm (hcls.roAg hro) hmv,
           hcls.td _ _ _ _ _ _ _ _ htk hsm (hcls.roAg hro) hmv, fun e _ hn x hne ↦
@@ -159,7 +180,7 @@ theorem step_keep (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw)
   · have hv : ∀ k, S'.view A k = S.view A k := fun k ↦ by simp only [Sys.view, hm, hb]
     exact ⟨tbOf_modes hs hth j, fun x _ ↦ by rw [hv], fun _ _ x _ ↦ by rw [hv], fun x _ ↦ by rw [hv]⟩
   · have hsd : SD A S S' i t.st g es := ⟨hbj, .inl ⟨hd, hm, hb⟩⟩
-    obtain ⟨hwp, htdp, hnow, hX, hnh, hthl⟩ := key _ _ _ _ hmv rfl
+    obtain ⟨hwp, htdp, hnow, hX, hnh, hthl⟩ := key _ _ _ _ hmv rfl hsd hli
     obtain ⟨-, hpv, -, -⟩ := priv_sd (Hb := Hb) hL hpr hi hex (fun _ _ ↦ step_tb hs) hsd hlj
       (fun e he x hn tb' hne ↦ hwp e he x hn tb' (htS ▸ hne)) (htS ▸ htdp)
       (fun e he hn x hne ↦ (hnow e he hn x hne).2 _) hnh hli (htS ▸ hcls.smAg (hpr.sm i hi t ht) hmv hthl)
@@ -170,7 +191,7 @@ theorem step_keep (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw)
   · have hsd : SD A S S' i t.st g es := ⟨hbj, .inr ⟨hb0, hm, hb⟩⟩
     have hv : S.view A i = S.mem := by simp [Sys.view, hb0, Arch.view]
     have hmv' : Moves A t.tb S.lib (t.st, S.view A i) g (l, es) := by rw [hv]; exact hmv
-    obtain ⟨hwp, htdp, hnow, hX, hnh, hthl⟩ := key _ _ _ _ hmv' rfl
+    obtain ⟨hwp, htdp, hnow, hX, hnh, hthl⟩ := key _ _ _ _ hmv' rfl hsd hli
     obtain ⟨-, hpv, -, -⟩ := priv_sd (Hb := Hb) hL hpr hi hex (fun _ _ ↦ step_tb hs) hsd hlj
       (fun e he x hn tb' hne ↦ hwp e he x hn tb' (htS ▸ hne)) (htS ▸ htdp)
       (fun e he hn x hne ↦ (hnow e he hn x hne).2 _) hnh hli (htS ▸ hcls.smAg (hpr.sm i hi t ht) hmv' hthl)

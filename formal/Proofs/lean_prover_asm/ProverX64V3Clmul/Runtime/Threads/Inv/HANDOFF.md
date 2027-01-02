@@ -389,9 +389,33 @@ x86 side:
      not wrapping, off the stack: `others_keep_live`, `NewBlock`), `hout` (`posix_memalign`'s out word mapped, off the
      GOT); at the claim's return the thread is at `drain`'s place after the call (D 57 / D 93), `take` by O (`hthT`).
 
-4l. **The start ghost (item 2, as ruled; limit 700): landed so far `Gen/Runs.lean`** (`reachPre_run`: a state reached
+4l. **The start ghost. Landed (PoolInv17): the Gen part with `St` abstract, (a), (c) and (d), and the after-`out` case.**
+   - `InvW`/`Inv` take `St : Nat → (Nat → BitVec 64 → Prop) → Sys → Prop` (worker `i` in its start, READING the held
+     bytes: FOUND FALSE first, the start's `Nt`/`stReads` over every witness, fixed by letting x86's `St` say "no
+     thread's held bytes meet my box"). Conjunct 9: `ps i = .start → St i Hb S ∧ ¬ Hb i`; `hph`/`hms`/`OwnBuf`/
+     `Legal.own`/`Legal.rem` are guarded by `ps i ≠ .start`; `Ev .start = False`; `Classified.rqSt` gone.
+     `thr_cases` has its third arm. `Gen.Starts` (before `out`: `mv` = `StMv`, `lc`, `keep` with the new held bytes
+     taken only from `Lo` or the shared words' guards, `sp`, `none`) and `Gen.StartsW` (after: `mv` = `StMvW`, `keep`,
+     `sp`) are hypotheses, not `Cls` fields. `PoolOk A R C P St S` (the start clause `∃ H, St j H S`).
+   - (c) is `inv_reachPre`/`inv_upto` with `Starts`: nothing more. (d): `inv_start` takes `St i (fun _ _ ↦ False) S`
+     for the workers in their start.
+   - Liveness: `live_out` takes `hse` (every start ends for good) and runs from a moment after all have ended.
+   - x86: `WinInst` takes `St` (`SiteData.st`; `SitePrem.legal0`, `WinConcl.after`, `SiteIn` at `d.st`; `window_of`
+     takes `d.st = St`). OWED to (b), all St-level: `starts`, `startsW`, `stAtom`, `stOff`, `stReads`, `stSafe`,
+     `stIdle` (a start's call gives back no byte of `IdleW`/the array: beside `keepIdle`), `stMine` (`KeepMine`'s
+     clauses and `IdleRo`'s at a start), `stEnds`.
+   - **`stEnds`'s giver (to find, for (b))**: the start's walks reach `StartEnd` or a stop under fairness (`Once::call`'s
+     wait and the library calls' answers included). Plan owner's hint: `start_safe`'s stages are step-indexed walks of
+     FIXED code, and a worker's start never waits (its `Once` is its own record's word, thread 0 only reads it; the
+     DTORS/TLS `Once`s are its own or complete), so there is an `N` of the worker's OWN steps after which it stands at
+     a `StartEnd` or a stop: a BOUND carried along the stages (each stage at most `n_i` own steps, a library call one
+     step), then `Fair` gives `stEnds`. A stage whose walk loops without a bound: name it (file:line).
+   - RUN's chaining (stated, not proved) hands `PoolOk d.st` to the next site's `d'.st`: the sites' `st` must agree
+     (it is `start_move`'s prefix, one for the program).
+   - (b), its own item (limit 450): x86's `St` as `start_move`'s prefix over runs (below), and the owed fields above.
+   Before: `Gen/Runs.lean` (`reachPre_run`: a state reached
    before a stop is the moment `k` of a run from `S0`, the moments before it not stopped: the corollary's bridge;
-   `exists_next`, `reachPre_path`, `cont`). The rest, in order (estimates):
+   `exists_next`, `reachPre_path`, `cont`). The plan was (estimates):
    - (a) Gen, ~150: `InvW` gains the per-run start predicate `St : Nat → Sys L M B G → Prop` (parameter, agreed in 4f:
      `.start` is ghost as a claim is): for `ps i = .start` it asks `St i S` in place of `ph`/`wk`/`ms = ls`;
      `thr_cases` gains its third arm (`ps i = .start ∧ St i S`) once, and its ~15 users take it (they all need only
@@ -512,6 +536,8 @@ the frame over `Xc c ∪ pv tb`, and fix what the concrete `Gen.Cls` must record
 | X64Inst.cls.thv | owed: per phase move (`LoopTh` kept at the loop; O's `th` at `drain`, the dispatch, library states) |
 | X64Inst.cls.now, nowPv, nowRo, lw | owed: from `x64Lg`/`x64Lw` (definitional: `lw` is `And.left`) and `arch`'s `now` (the library's own bytes) |
 | WinInst.keepArr | owed: a free worker's calls (futex, the start's) give back no byte of the pool's block |
+| WinInst.starts, startsW, stAtom, stOff, stReads, stSafe, stIdle, stMine | owed by (b): x86's `St` (`start_move`'s prefix), Open 4l |
+| WinInst.stEnds | owed by (b): a bound on a start's own steps to `StartEnd` or a stop, with `Fair` (Open 4l) |
 | WinConcl.passNoExit (`ThreadsPassNoExit`) | owed (`window_of`'s `hpass`): the window's steps by phase, the claims' traces |
 | `claimsB_of`'s `hthT` (`Claims.th`) | owed: the claim's `take` state carries O's `th` (drain's frame, the loop's facts) |
 | the concrete C | `Inv/Cls.lean` at the loop; `O` (drain, dispatch, start outside the loop, claims) owed |
@@ -538,6 +564,9 @@ the frame over `Xc c ∪ pv tb`, and fix what the concrete `Gen.Cls` must record
 | `Call.ok` at S0 | owed by: the library's state at the site's S0 |
 
 ## Measured
+
+`Inv/`: 13,403 lines (after the start ghost's Gen part with `St` abstract, +467); `EDGES.md` 0 edges without an arm,
+`LOADS.md` 0 loads in no class.
 
 `Inv/`: 12,936 lines (after `Gen/Runs.lean`, 105); 12,831 after `ClaimSafe.lean` (458) and `honce` as a run;
 `EDGES.md` 0 edges without an arm,
