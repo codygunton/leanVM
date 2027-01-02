@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.KeccakGkr.Layer.Pass.Quad
 public import ProverX64V3Clmul.KeccakGkr.Layer.FoldPass.TaskRows
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverSumsClosure12
@@ -22,10 +23,6 @@ open ProverX64V3Clmul.KeccakGkr.SlotSlices (wenv add_off ldW ld ptr0 at0)
 open ProverX64V3Clmul.KeccakGkr.Value (Win Win.walk Win.byte)
 
 @[expose] public section
-
-/-- The address of row `k` of the quad of the task `t`. -/
-def qPtr (x : Cx) (a : BitVec 64) (t k : Nat) : BitVec 64 :=
-  if k % x.M.group < x.M.n t then a + BitVec.ofNat 64 (8 * (4800 * (k % x.M.group))) else x.E.pads + BitVec.ofNat 64 (8 * (4800 * x.M.seg t))
 
 /-- **The first `i` rows of the quad picked**, in R9, R10, R11. -/
 structure Picked [Kraken.Labels] (x : Cx) (P : PassModel) (W : FoldModel) (T : FoldEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t i : Nat) (m : MachineData) : Prop extends
@@ -95,13 +92,6 @@ theorem one_val (h : ((Sym.reg .rcx).eval E).toNat = g) (h0 : 0 < g) : (oneT.eva
   by_cases h1 : g = 1
   · subst h1; decide
   · rw [Nat.mod_eq_of_lt (by omega : 1 < g), ite_eq_right h1, ite_eq_right h1]; decide
-
-omit [Host] [Kraken.Labels] in
-/-- **A row that is in the buffer passes the slice's check.** -/
-theorem slice_ok {i e : Nat} (h : i < e) (he : e ≤ 4) :
-    ¬ (18446744073709551616 - i * 4800 % 18446744073709551616 + 4800 * e) % 18446744073709551616 < 4800 ∧
-      ¬ (18446744073709551616 - 4800 * i + 4800 * e) % 18446744073709551616 < 4800 := by
-  interval_cases e <;> interval_cases i <;> decide
 
 end
 

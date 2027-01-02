@@ -72,11 +72,14 @@ def lBlk (x : Cx) (T : TableEnv) (a : BitVec 64) (t : Nat) : List (Nat × BitVec
   [(24, BitVec.ofNat 64 (x.M.n t)), (64, BitVec.ofNat 64 (x.M.r0 t / 2)), (120, BitVec.ofNat 64 (t % x.M.tasks)), (136, T.layer), (144, a + BitVec.ofNat 64 (76800 * (x.M.n t / 2))),
     (152, BitVec.ofNat 64 (x.M.seg t)), (160, T.build), (128, x.E.liveP), (56, x.E.groupF)] ++ lLoop x a t
 
-/-- **At the head of block `g`** of the task `t`: the rows of the blocks before it are in the buffer. -/
-structure BlkSt [Kraken.Labels] (x : Cx) (T : TableEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t g : Nat) (m : MachineData) : Prop extends At x a (lBlk x T a t) v t m where
+/-- In block `g` of the task `t`: the rows of the blocks before it are in the buffer. -/
+structure InBlk [Kraken.Labels] (x : Cx) (T : TableEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t g : Nat) (m : MachineData) : Prop extends At x a (lBlk x T a t) v t m where
   buf : BufRows x a t (2 * g) m.dmem
   rbx : reg m .rbx = a + BitVec.ofNat 64 (76800 * g)
   r14 : reg m .r14 = BitVec.ofNat 64 g
+
+/-- **At the head of block `g`** of the task `t`. -/
+structure BlkSt [Kraken.Labels] (x : Cx) (T : TableEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t g : Nat) (m : MachineData) : Prop extends InBlk x T a v t g m where
   r15 : reg m .r15 = BitVec.ofNat 64 (x.M.seg t)
   rcx : reg m .rcx = T.layer
 
@@ -343,8 +346,8 @@ theorem blk0_go (hx : TOk x P W T slots dst) (hb : Buf x bs a) (hp : Placed Prov
       (by rw [hx.hF]; simp [lLoop]) (fun κ hκ ↦ by cases κ <;> first | rfl | exact absurd rfl hκ)
     have m3 := put_words hx b3.mem rfl k1 (ws := ws100) (by decide +kernel) (blk0_vals hx ht h)
     have st2 := stays_at k1 (L := [.rbp, .r15]) (by decide +kernel)
-    refine .done _ ⟨k3, ⟨⟨k1.regs .rsp (.ptr 0 8) (by decide +kernel), k1.df.trans h.df, (st2 _ (by simp)).trans h.rbp,
-      m3, b3.slot, b3.tab⟩, fun i hi ↦ absurd hi (by omega), ?_, k1.regs .r14 (.lit 0) (by decide +kernel), (st2 _ (by simp)).trans h.r15,
+    refine .done _ ⟨k3, ⟨⟨⟨k1.regs .rsp (.ptr 0 8) (by decide +kernel), k1.df.trans h.df, (st2 _ (by simp)).trans h.rbp,
+      m3, b3.slot, b3.tab⟩, fun i hi ↦ absurd hi (by omega), ?_, k1.regs .r14 (.lit 0) (by decide +kernel)⟩, (st2 _ (by simp)).trans h.r15,
       (k1.regs .rcx (.load 2 8 8) (by decide +kernel)).trans (ldW (b := x.E.write) rfl (eW _ _ m1).2.1)⟩⟩
     exact (k1.regs .rbx (.load 0 16 8) (by decide +kernel)).trans ((m1.load (v := a) (by simp [lNum, lLoop])).trans (BitVec.add_zero _).symm)
 
