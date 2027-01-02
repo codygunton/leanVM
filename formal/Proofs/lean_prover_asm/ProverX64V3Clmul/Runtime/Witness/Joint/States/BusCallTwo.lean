@@ -255,7 +255,7 @@ theorem At.regionsRo {ts : List (BitVec 64 × Nat)} (hts : ∀ t ∈ ts, ReadOnl
         have := own_at (A.grown.own (by omega) ho)
         omega
       · rw [byte_one hq]
-        show 648 ≤ itT.toNat
+        show 4744 ≤ itT.toNat
         omega
   · obtain rfl := List.mem_singleton.mp hr'
     have := (rs_place r hr).1.2

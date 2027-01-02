@@ -115,7 +115,7 @@ theorem read_still (hF : HostFacts G C) {r : BitVec 64 × Nat} (h : Still r) : R
 
 /-- The GOT slot of `__errno_location`. -/
 theorem errno_at (hF : HostFacts G C) : (gotAddr "__errno_location").toNat = G "__errno_location" ∧
-    160 ≤ G "__errno_location" ∧ G "__errno_location" + 8 ≤ 648 := by
+    160 ≤ G "__errno_location" ∧ G "__errno_location" + 8 ≤ 4744 := by
   obtain ⟨e, h1, h2⟩ := hF.slot "__errno_location" (by decide +kernel)
   rw [e, nat_ofNat (by omega)]
   exact ⟨rfl, h1, h2⟩

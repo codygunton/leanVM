@@ -117,7 +117,7 @@ theorem grown (hF : HostFacts G C) {ns : List Nat} {es : List Ent} (h0 : ∀ n �
     same := fun q hq ha ↦ (out q fun e he hx ↦ ?_).trans (H.same q hq)
     some := fun q hq ↦ hk q (H.kept q (dT_some empty_data hq)) }, H.inv.frame hown, holdsAt_storeAll es d hlen hlay⟩
   · obtain ⟨e', -, h⟩ := hF.slot l (List.mem_append_right _ hl)
-    have hq : (gotAddr l + BitVec.ofNat 64 i).toNat < 648 := by
+    have hq : (gotAddr l + BitVec.ofNat 64 i).toNat < 4744 := by
       rw [e', nat_add (by omega)]
       omega
     rcases ent e he _ hx with h | ⟨b, hb, h⟩
@@ -198,7 +198,7 @@ theorem read_index (hF : HostFacts G C) {ls : List Label} (h : ∀ l ∈ ls, l �
   exact read_obj hF (tls_label (h l hl)) (tls_calm l (h l hl)) (by decide)
 
 /-- The GOT slot of `__errno_location`. -/
-theorem errno_at (hF : HostFacts G C) : (gotAddr "__errno_location").toNat = G "__errno_location" ∧ 160 ≤ G "__errno_location" ∧ G "__errno_location" + 8 ≤ 648 := by
+theorem errno_at (hF : HostFacts G C) : (gotAddr "__errno_location").toNat = G "__errno_location" ∧ 160 ≤ G "__errno_location" ∧ G "__errno_location" + 8 ≤ 4744 := by
   obtain ⟨e, h1, h2⟩ := hF.slot "__errno_location" (by decide +kernel)
   rw [e, nat_ofNat (by omega)]
   exact ⟨rfl, h1, h2⟩

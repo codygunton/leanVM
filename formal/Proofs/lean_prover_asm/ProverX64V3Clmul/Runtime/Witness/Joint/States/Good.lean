@@ -37,7 +37,7 @@ abbrev XG (C : Label → Nat) [Kraken.Labels] : ProverX64V3Clmul.Mle.FillTab.Dis
 def sharedLabels : List Label := [inTaskTlsIndexLabel, vtLabel, fillConst] ++ roLabels
 
 /-- **Where a byte is that a dispatch shares with the workers.** -/
-def Where [Kraken.Labels] (q : BitVec 64) : Prop := Busy q ∨ q = itT ∨ q.toNat < 648 ∨ ∃ l ∈ sharedLabels, Win l q
+def Where [Kraken.Labels] (q : BitVec 64) : Prop := Busy q ∨ q = itT ∨ q.toNat < 4744 ∨ ∃ l ∈ sharedLabels, Win l q
 
 theorem shared_in : inTaskTlsIndexLabel ∈ proveLabels ∧ vtLabel ∈ proveLabels ∧ fillConst ∈ proveLabels := by decide +kernel
 
