@@ -1,6 +1,7 @@
 import ProverX64V3Clmul.Shim.ProveJoin.PiecesTarget
 import ProverX64V3Clmul.Shim.ExecuteJoin.EachRun
 import ProverX64V3Clmul.Mle.EvalPar.Closed
+import ProverAsm.Commit.X64.Rows.Backing
 import ProverAsm.Heavy
 
 /-!
@@ -51,7 +52,8 @@ def PoolOf (c : PacketCall) (σ : RtState) (T : Nat) (pool wp : BitVec 64) (buil
 /-- **The packet at 3748**, in the state `st`: the claim, the point, the proof and the `ProverData` (`OodStop`), the committed words still at their address, and the 168 bytes of the `ProverData` as they were at 3677, in the state `rooted`.
 
 - `rsp`, `kept`: the frame is where it was at 2656, in the state `built`, and its words `keptWords` are as they were there; `rbp`: RBP is the word at 1696;
-- `buffer`: the caller's buffer, of `cap` bytes, is as at the entry of Prove. The 32 bytes of the output's struct are not: `start` writes there. -/
+- `buffer`: the caller's buffer, of `cap` bytes, is as at the entry of Prove. The 32 bytes of the output's struct are not: `start` writes there;
+- `backing`: the `ProverData` has the plan of this commitment, made for the `T` threads of the process, from which the opening rebuilds rows. -/
 structure Packet (c : PacketCall) (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (msg : List K) (sponge : Sponge) (proof : List UInt8) (built commit rooted : MachineData) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (c.cd + 3748)
   stop : OodStop c.b.rt (execStack c.b + 8) σ T pool wp (c.tb + addrOf workerIdDtpoffLabel) sc msg sponge proof commit st.data
@@ -61,6 +63,7 @@ structure Packet (c : PacketCall) (σ : RtState) (T : Nat) (pool wp : BitVec 64)
   rbp : WordAt st.data.dmem (frameAt st.data 1696) 8 (reg st.data .rbp).toNat
   kept : ∀ o ∈ keptWords, ∀ i < 8, st.data.dmem.get? (frameAt st.data o + BitVec.ofNat 64 i) = built.dmem.get? (frameAt built o + BitVec.ofNat 64 i)
   buffer : ∀ q, InRange c.b.buf c.b.cap q → st.data.dmem.get? q = c.b.m0.dmem.get? q
+  backing : Deployment.C4.Target.DataBacking st.data.dmem (frameAt st.data 2192) T (proveCommitLoc.logN commit) (proveCommitLoc.rate commit) msg
 
 /-- **The execution `r` from the end of the build, at its place `b`, to the packet**, each cut at its place. `G`, `ends`: as in `ToPacket`. -/
 def FromBuild (c : PacketCall) (G : Stage) (r : Nat → MachineState) (ends : Prop) (b T : Nat) (pool wp : BitVec 64) (sc : Scratches) (msg : List K) : Prop :=

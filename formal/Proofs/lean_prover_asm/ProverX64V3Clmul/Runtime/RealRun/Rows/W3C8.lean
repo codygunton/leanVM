@@ -456,7 +456,9 @@ def w3C805 : Row := Row.gid {
     atHost "entry" "pre.ProductsPre.TlsIndexAt" (fun h s ↦ letI : Host := h; tlsIndexAtB s (addrOf workerIdTlsIndexLabel)) fun _ _ ↦ "WORKER_ID's tls_index",
     rodataPremise "pre.ProductsPre.RodataSafe#2" "entry" productsJobs,
     regionsRoPremise "pre.ProductsPre.RegionsRo" "entry" 2048 productsWritten productsJobs,
-    scratchPremise "pre.ProductsPre.ScratchPre#2" "entry" productsJobs] }
+    scratchPremise "pre.ProductsPre.ScratchPre#2" "entry" productsJobs,
+    onPool "pre.ProductsPre.forall#4" "entry" true (fun h R s ↦ letI : Host := h; regionsApartB (productsJobs h s) (workerRanges R s)) fun h R s ↦ letI : Host := h
+      eachArea (fun r ↦ regionsApartB [r] (workerRanges R s)) (productsJobs h s)] }
 
 /-!
 # C8.08

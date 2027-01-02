@@ -16,7 +16,19 @@ namespace ProverAsm.Runtime
 
 open NativeRustcX64
 
+@[expose] public section
+
+/-- **`__cxa_thread_atexit_impl`'s contract for a library that has the memory for each record**: the call returns. -/
+def CxaReturnsSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ, Spec (Kraken.label! "__cxa_thread_atexit_impl") (fun m ↦ RtPre rt S σ m ∧ CallRule m ∧ reg m .rdx = (Kraken.label! dsoHandleWordLabel).toBitVec)
+    (fun m m' ↦ ((∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧ HoleKept m m') ∧ (reg m' .rax).setWidth 32 = 0#32) ∧ m'.df = false)
+
+end
+
 public section
+
+theorem CxaReturnsSpec.spec [Host] {rt : Runtime} {S : Nat} (h : CxaReturnsSpec rt S) : CxaThreadAtexitSpec rt S := fun σ m h1 h2 h3 =>
+  (h σ m ⟨h1, h2, h3⟩).mono fun _ ⟨a, b, ⟨c, d⟩, e⟩ => .inl ⟨a, b, c, d, e⟩
 
 variable {m m0 : MachineData} {n : Nat} {rt : Runtime} {σ : RtState} {W W0 : BitVec 64 → Prop}
 

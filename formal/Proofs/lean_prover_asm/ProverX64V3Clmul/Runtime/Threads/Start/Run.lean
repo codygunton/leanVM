@@ -97,9 +97,9 @@ theorem Guard.restart {F₂ : BitVec 64 → Prop} (hF : ∀ q, F q → F₂ q) {
   ⟨h.onView, fun k h1 h2 hIS hq' ↦ h.keep k h1 h2 hIS (DrainWalk.quiet_restart r i n₀ hF hq hq'), h.now, h.next⟩
 
 /-- **`KeepOn` and the library's states at every moment** are the guard of `Inv` true everywhere. -/
-theorem Guard.of_all (hk : Lift.KeepOn r i F R n₀ a b) (hg : ∀ k, Lg (r.s k).lib) :
+theorem Guard.of_all (hk : Lift.KeepOn r i F R n₀ a b) (hg : ∀ k, k ≤ b → Lg (r.s k).lib) :
     Guard r i F R Lg (fun _ ↦ True) n₀ a b :=
-  ⟨fun _ _ ↦ Iff.rfl, fun k h1 h2 hIS hq _ ↦ hk k h1 h2 hIS hq, fun k _ _ _ ↦ hg k, fun k _ _ _ ↦ hg (k + 1)⟩
+  ⟨fun _ _ ↦ Iff.rfl, fun k h1 h2 hIS hq _ ↦ hk k h1 h2 hIS hq, fun k _ h2 _ ↦ hg k h2, fun k _ h2 _ ↦ hg (k + 1) h2⟩
 
 /-- **A guard for fewer states** `Inv'` (that read no memory): it asks the rely and the library's states only where
 the thread stands at one. -/
@@ -164,10 +164,6 @@ theorem stub_label {ks : Nat} (hstub : Placed tlsStubCode ks) :
     Kraken.label! "__tls_get_addr@PLT" = Host.addrOf (ks + 0) :=
   hstub.label (j := 0) (l := "__tls_get_addr@PLT") rfl
 
-/-- The placed stub is a place of the program. -/
-theorem stub_prog {ks : Nat} (hstub : Placed tlsStubCode ks) : ProgPc (Kraken.label! "__tls_get_addr@PLT") :=
-  ⟨_, ks, 0, hstub, by decide, stub_label hstub⟩
-
 /-- The placed stub is a place of the start (`startCodes`). -/
 theorem stub_place {ks : Nat} (hstub : Placed tlsStubCode ks) : StartPlace lib (Kraken.label! "__tls_get_addr@PLT") :=
   place_code (by simp [startCodes]) hstub (by decide) (stub_label hstub)
@@ -183,19 +179,14 @@ theorem stepP_of {W Rd : BitVec 64 → Prop} {Ok : Int64 → Prop} {Inv : Machin
     StepP lib Call Spawn tb F W Rd R Lg Ok Inv s P :=
   ⟨h, hok, hinv⟩
 
-/-- A directive of one of the start's functions is a place of the program. -/
-theorem CodePc.prog {pc : Int64} (h : CodePc pc) : ProgPc pc :=
-  let ⟨c, _, k, j, hp, hj, he⟩ := h
-  ⟨c, k, j, hp, hj, he⟩
-
 /-- **A walk of kept bytes whose steps stand at places `Ok₀` is a run of the start's steps from places `Ok`, at
 states of `Inv`** (`FAcc`, `HAcc`, `OAcc`, `CAcc` runs): its steps read only `Rd` and write only `Wr`, which `R` keeps
-(`K`), `Wr` written by the thread alone (`W`), none of `F`. Each place of `Ok₀` is one of the program's (`hprog`), so
-none is the library's (`LibOffProg`), and a state at one is a state of `Inv` (`hinv`: for the stages before the box's
-`free`, `thread_start`'s directives before it, `TsBox`). -/
+(`K`), `Wr` written by the thread alone (`W`), none of `F`. A step at a place of the library leaves the state as it
+is (`Eventually.offText`, from the library's text), so the run's steps are off the library's places; a state at a
+place of `Ok₀` is a state of `Inv` (`hinv`: for the stages before the box's `free`, `thread_start`'s directives
+before it, `TsBox`). -/
 theorem eventually_stepP_ok {tp : BitVec 64} {K W Rd Wr W' : BitVec 64 → Prop} {wl : List (BitVec 64)}
-    {Ok₀ Ok : Int64 → Prop} {Inv : MachineState → Prop} (hlib : LibOffProg lib)
-    (hprog : ∀ pc, Ok₀ pc → ProgPc pc)
+    {Ok₀ Ok : Int64 → Prop} {Inv : MachineState → Prop} (hlib : TextOk lib)
     (hy : StartHyp Call Lg R tp K W) (hK : ∀ q, Rd q ∨ Wr q → K q) (hW : ∀ q, Wr q → W q) (hD : DtorsWhole Wr)
     (hwl : ∀ q, Wr q → q ∈ wl) (hF : ∀ q, F q → ¬ Wr q) (hok : ∀ pc, Ok₀ pc → Ok pc)
     (hinv : ∀ s, Ok₀ s.pc → Inv s) {Q : MachineState → Prop} {s : MachineState}
@@ -203,30 +194,31 @@ theorem eventually_stepP_ok {tp : BitVec 64} {K W Rd Wr W' : BitVec 64 → Prop}
     Eventually (StepP lib Call Spawn tb F W' Rd R Lg Ok Inv) Q s :=
   Eventually.of_imp (fun _ _ hs ↦ ⟨Lift.stepA_of_acc (fun d₁ d₂ hR q hq ↦ (hy.keep d₁ d₂ hR q (hK q hq)).symm)
       (fun d₁ d₂ e₁ e₂ hR h₁ h₂ hag ↦ hy.wr Wr hW hD d₁ d₂ e₁ e₂ hR h₁ h₂ fun q hq ↦ (hag q (.inr hq)).symm)
-      hwl hF (hlib.not_lib (hprog _ hs.2)) hs.1, hok _ hs.2, hinv _ hs.2⟩) h
+      hwl hF hs.2 hs.1.1, hok _ hs.1.2, hinv _ hs.1.2⟩)
+    (h.offText hlib fun _ _ h ↦ Kraken.Effects.AllAcc.all h.1)
 
 /-- **A read-only access of kept bytes from places `Ok₀` is a run of the start's steps from places `Ok`**, for any
 `F` (`ro_stepAt` with places: the box's reads, the handle's words, the GOT slots, the closure's data). -/
 theorem ro_stepP {tp : BitVec 64} {K W Rd W' : BitVec 64 → Prop} {Ok₀ Ok : Int64 → Prop}
-    {Inv : MachineState → Prop} (hlib : LibOffProg lib) (hprog : ∀ pc, Ok₀ pc → ProgPc pc)
+    {Inv : MachineState → Prop} (hlib : TextOk lib)
     (hy : StartHyp Call Lg R tp K W) (hK : ∀ q, Rd q → K q) (hok : ∀ pc, Ok₀ pc → Ok pc)
     (hinv : ∀ s, Ok₀ s.pc → Inv s) {Q : MachineState → Prop} {s : MachineState}
     (h : Eventually (fun s P ↦ Sym.step1Acc Rd (fun _ ↦ False) Host.exe s P ∧ Ok₀ s.pc) Q s) :
     Eventually (StepP lib Call Spawn tb F W' Rd R Lg Ok Inv) Q s :=
-  eventually_stepP_ok (wl := []) hlib hprog hy (fun q hq ↦ hq.elim (hK q) False.elim) (fun _ h ↦ h.elim)
+  eventually_stepP_ok (wl := []) hlib hy (fun q hq ↦ hq.elim (hK q) False.elim) (fun _ h ↦ h.elim)
     .none (fun _ h ↦ h.elim) (fun _ _ h ↦ h) hok hinv h
 
 /-- **An access of a word the thread alone writes and `R` keeps, from places `Ok₀`, is a run of the start's steps from
 places `Ok`** (`word_stepAt` with places: the thread-locals, the record's `Once` word): it reads and writes only the
 `n` bytes at `a`, kept (`K`), the thread's to write (`W`), none of `F`. -/
 theorem word_stepP {tp : BitVec 64} {K W W' : BitVec 64 → Prop} {a : BitVec 64} {n : Nat} {Ok₀ Ok : Int64 → Prop}
-    {Inv : MachineState → Prop} (hlib : LibOffProg lib) (hprog : ∀ pc, Ok₀ pc → ProgPc pc)
+    {Inv : MachineState → Prop} (hlib : TextOk lib)
     (hy : StartHyp Call Lg R tp K W) (hK : ∀ q, InRange a n q → K q) (hW : ∀ q, InRange a n q → W q)
     (hF : ∀ q, F q → ¬ InRange a n q) (hD : ∀ q, InRange a n q → ¬ InRange (addrOf dtorsKeyLabel) 8 q)
     (hok : ∀ pc, Ok₀ pc → Ok pc) (hinv : ∀ s, Ok₀ s.pc → Inv s) {Q : MachineState → Prop} {s : MachineState}
     (h : Eventually (fun s P ↦ Sym.step1Acc (InRange a n) (InRange a n) Host.exe s P ∧ Ok₀ s.pc) Q s) :
     Eventually (StepP lib Call Spawn tb F W' (InRange a n) R Lg Ok Inv) Q s :=
-  eventually_stepP_ok (wl := DrainWalk.bytesOf a n) hlib hprog hy (fun q hq ↦ hK q (hq.elim id id)) hW
+  eventually_stepP_ok (wl := DrainWalk.bytesOf a n) hlib hy (fun q hq ↦ hK q (hq.elim id id)) hW
     (.apart hD) (fun _ h ↦ DrainWalk.mem_bytesOf h) hF hok hinv h
 
 /-- A larger `W`, `Rd` and `Ok`, a smaller `F`. -/
@@ -548,12 +540,12 @@ within `StartRd`. At the walk's end every byte the others keep (`Kp`, `KeptIn`) 
 its start, the walk's steps kept every byte outside the frame (`Quiet`: the count's word among them, for
 `count_keep`), and thread `i` stood at states of `Inv`. -/
 theorem frame_keep {L : PoolLayout} {box tp dp p wp np : BitVec 64} {nl num : Nat}
-    (hlib : LibOffProg lib) {Kp : BitVec 64 → Prop}
+    (hlib : TextOk lib) {Kp : BitVec 64 → Prop}
     (hy : StartHyp Call Lg R tp Kp (StartWr L i box tp wp num))
     {M : Nat} {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M) {b : BitVec 64} {len : Nat}
     (hst : ∀ q, InRange b len q → StkOf L i q) (hF : ∀ q, F q → ¬ InRange b len q)
     (hD : ∀ q, InRange b len q → ¬ InRange (addrOf dtorsKeyLabel) 8 q) {Ok₀ Ok : Int64 → Prop}
-    (hprog : ∀ pc, Ok₀ pc → ProgPc pc) (hok : ∀ pc, Ok₀ pc → Ok pc) (hinv : ∀ s, Ok₀ s.pc → Inv s)
+    (hok : ∀ pc, Ok₀ pc → Ok pc) (hinv : ∀ s, Ok₀ s.pc → Inv s)
     {Q : MachineState → Prop} {s : MachineState} {m : Nat}
     (h : Eventually (fun s P ↦ Sym.step1Acc (InRange b len) (InRange b len) Host.exe s P ∧ Ok₀ s.pc) Q s)
     (hp : SPos r i n tb F (StartRd L i box tp dp p wp np nl num) R s m) (hmM : m ≤ M)
@@ -569,7 +561,7 @@ theorem frame_keep {L : PoolLayout} {box tp dp p wp np : BitVec 64} {nl num : Na
     hy.keep (fun g hg q hq ↦ hy.not_own hg hq)
     (Lift.eventually_rel (fun _ _ h ↦ h.mono (fun _ h ↦ h) (fun _ h ↦ h) (fun q h ↦ stk_rd (hst q h))
         (fun _ h ↦ h))
-      (eventually_stepP_ok (W' := fun _ ↦ False) (wl := (List.range (2 ^ 64)).map (BitVec.ofNat 64)) hlib hprog hy
+      (eventually_stepP_ok (W' := fun _ ↦ False) (wl := (List.range (2 ^ 64)).map (BitVec.ofNat 64)) hlib hy
         (fun q hq ↦ hKi.stk q (hst q (hq.elim id id))) (fun q hq ↦ .inl (hst q hq)) (.apart hD)
         (fun q _ ↦ List.mem_map.2 ⟨q.toNat, List.mem_range.2 q.isLt, by simp⟩)
         (fun q hq ↦ hq.elim (hF q) id) hok hinv h))
@@ -583,7 +575,7 @@ library's): the others' moves change it by their change of `o` (`CountOn`), thre
 count's own steps (`lock incq`/`lock decq`) are taken apart, by `rmw_mem`. -/
 theorem count_keep {tp : BitVec 64} {o : Nat → Nat} {M : Nat} (hc : CountOn r i F tp o n M)
     {F₂ : BitVec 64 → Prop} (hF₂ : ∀ q, InRange tp 8 q → F₂ q)
-    (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q) {a : Nat} (hna : n ≤ a) (v : Nat)
+    (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q) {a : Nat} (hna : n ≤ a) (v : Nat)
     (h : WordAt ((r.s a).view (arch lib Call Spawn) i) tp 8 (v + o a)) :
     ∀ e, a + e ≤ M → Lift.Quiet r i F n (a + e) → Lift.Quiet r i F₂ a (a + e) →
       WordAt ((r.s (a + e)).view (arch lib Call Spawn) i) tp 8 (v + o (a + e)) := by
@@ -597,7 +589,8 @@ theorem count_keep {tp : BitVec 64} {o : Nat → Nat} {M : Nat} (hc : CountOn r 
     by_cases hIS : Lift.IS r i (a + e)
     · rw [show a + (e + 1) = a + e + 1 by omega, hk.2.1 hIS]
       exact DrainWalk.wordAt_tr ih' fun x hx ↦ (hq₂ (a + e) (by omega) (by omega) hIS).1 _
-        ⟨hF₂ _ (LibcWitness.inRange_ofNat hx (by decide)), hown _ _ (LibcWitness.inRange_ofNat hx (by decide))⟩
+        ⟨hF₂ _ (LibcWitness.inRange_ofNat hx (by decide)),
+          hown _ _ (by omega) (LibcWitness.inRange_ofNat hx (by decide))⟩
     · exact hk.2.2 hIS v ih'
 
 /-- **std's `DTORS` key, once set, stays set on the view** from `a` to `a + e`, as long as thread `i` stands at states
@@ -634,7 +627,7 @@ the store buffer being empty) held `x + o m'` in the word, the word on its view 
 others' references did not change at the step, the flags are the step's on `d`, no other byte changed, the thread
 stood at the step, a state of `Inv`, from `m` to `m'`, and std's `DTORS` key, set on its view at `m`, is still set at
 `m' + 1` (the others keep a set key, `StartHyp.dtors`, and the step writes only the word, apart from it). -/
-theorem rmw_upto (hlib : LibOffProg lib) {tp : BitVec 64} {K W' : BitVec 64 → Prop}
+theorem rmw_upto (hlib : TextOk lib) {tp : BitVec 64} {K W' : BitVec 64 → Prop}
     (hy : StartHyp Call Lg R tp K W') {M : Nat} {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M)
     {code : List Directive}
     {k j : Nat} {rb : Reg64} {po : Int} {v : Sym} (hp : Placed code k) {as ow op e}
@@ -643,7 +636,7 @@ theorem rmw_upto (hlib : LibOffProg lib) {tp : BitVec 64} {K W' : BitVec 64 → 
     (hs : StepP lib Call Spawn tb F W Rd R Lg Ok Inv s mid) (hpc : s.pc = Host.addrOf (k + j))
     (hb : reg s.data rb = a + BitVec.ofInt 64 po) (hnw : NoWrap a 8) (hmapR : ∀ d, R s.data.dmem d → Mapped d a 8)
     {m : Nat} (hps : SPos r i n tb F Rd R s m) (hmM : m ≤ M) (hnr : Lift.NoReadOn r i F W n m M) {o : Nat → Nat}
-    (hcnt : CountOn r i F a o n M) (hown : ∀ k q, InRange a 8 q → ¬ Call.own (r.s (k + 1)).lib q) {x : Nat}
+    (hcnt : CountOn r i F a o n M) (hown : ∀ k q, k < M → InRange a 8 q → ¬ Call.own (r.s (k + 1)).lib q) {x : Nat}
     (hx : WordAt ((r.s m).view (arch lib Call Spawn) i) a 8 (x + o m))
     (hDa : ∀ q, InRange a 8 q → ¬ InRange (addrOf dtorsKeyLabel) 8 q) :
     RunsOk r i n F Rd Ok M ∨ ∃ m' s', m ≤ m' ∧ m' < M ∧ mid s' ∧ SPos r i n tb F Rd R s' (m' + 1) ∧
@@ -675,7 +668,7 @@ theorem rmw_upto (hlib : LibOffProg lib) {tp : BitVec 64} {K W' : BitVec 64 → 
   have hregs : ∀ g, reg t.st.data g = reg s.data g := fun g ↦ by
     have h := congrArg (fun st : MachineState ↦ reg st.data g) hatm.1
     exact h
-  obtain ⟨hb0, hb1, l', hl', -, -, hfl, hw, hso⟩ := rmw_mem hsys hsp hlib hp hc hrs hIS.2 htm hr
+  obtain ⟨hb0, hb1, l', hl', -, -, hfl, hw, hso⟩ := rmw_mem hsys hsp (libOffInstr_of hlib) hp hc hrs hIS.2 htm hr
     ((at_pc hatm).trans hpc) ((hregs rb).trans hb) (hmapR _ hatm.2) hnw
   obtain rfl : l = l' := congrArg Thr.st (Option.some.inj (hl.symm.trans hl'))
   have hv0 : (r.s m').view (arch lib Call Spawn) i = (r.s m').mem := by simp [Sys.view, Arch.view, hb0]
@@ -755,7 +748,7 @@ kept, the library's state as it was, and its view changed only on `DTORS`: where
 `m'` it now holds RDI, ZF set and the registers kept; where not, the view is as it was, RAX the word there, ZF clear
 and the other registers kept. The thread stood at the step, a state of `Inv`, from `m` to `m'`, and the others kept
 `R` on its view over that wait. -/
-theorem cas_upto (hlib : LibOffProg lib) {tp : BitVec 64} {K W' : BitVec 64 → Prop} (hy : StartHyp Call Lg R tp K W')
+theorem cas_upto (hlib : TextOk lib) {tp : BitVec 64} {K W' : BitVec 64 → Prop} (hy : StartHyp Call Lg R tp K W')
     {M : Nat}
     {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M) {k : Nat}
     (hp : Placed ProverX64V3Clmul.Runtime.LazyKeyLazyInit.code k) {W Rd : BitVec 64 → Prop} {Ok : Int64 → Prop}

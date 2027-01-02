@@ -1,0 +1,104 @@
+import ProverX64V3Clmul.Runtime.Threads.DrainEndsEx
+import ProverX64V3Clmul.Runtime.Threads.Start.Statement
+
+/-!
+# `StartSafe`'s premises at one state: the pieces (threads, the examples)
+
+Example (a1) of the start (C12.09): `StartSafe`'s premises together at one state with two threads. This file gives
+the pieces over any host; the plan is in `Threads/HANDOFF.md` ("Worker ThreadStart31").
+
+- `exR`, `exR_hyp`: a rely that `StartHyp` asks (`R`): the kept bytes as they were, a nonzero `DTORS` still nonzero,
+  `DTORS` and the handle's count still mapped. It is one for any library states `Lg` that own none of those bytes.
+- `startS`, `start_global_of`: the state, thread 0 running at `pc0` (drain's wait loop, in the example), the worker
+  `w` (at `thread_start`'s entry, in the example) on memory `d`, the library's state `WLib.empty`, in `DrainEndsEx`'s
+  layout `exL`; `StartSafe`'s first four premises (`DrainEnds`' four: `ThreadsAt`, `LibModel`, `OwnApart`,
+  `SpawnOk`) hold there with the witness library, in order at every state and owning `WLib.O`.
+-/
+
+namespace ProverAsm.Threads.Examples
+
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64 ProverAsm.Threads.Start
+
+section
+variable [Host]
+
+/-- **The example's rely** of the thread's view: the bytes of `K` as they were, a nonzero `DTORS` still nonzero, and
+`DTORS` and the 8 bytes at `tp` (the handle's count) still mapped. -/
+def exR (K : BitVec 64 → Prop) (tp : BitVec 64) (d d' : DataMem) : Prop :=
+  (∀ q, K q → d'.get? q = d.get? q) ∧
+    (¬ WordAt d (addrOf dtorsKeyLabel) 8 0 → ¬ WordAt d' (addrOf dtorsKeyLabel) 8 0) ∧
+    ∀ q, InRange (addrOf dtorsKeyLabel) 8 q ∨ InRange tp 8 q → (d.get? q).isSome → (d'.get? q).isSome
+
+/-- `DTORS`' word as it was, where its bytes are. -/
+theorem dtors_tr {d d' : DataMem} (he : ∀ q, InRange (addrOf dtorsKeyLabel) 8 q → d'.get? q = d.get? q) {v : Nat}
+    (h : WordAt d (addrOf dtorsKeyLabel) 8 v) : WordAt d' (addrOf dtorsKeyLabel) 8 v :=
+  DrainWalk.wordAt_tr h fun i hi ↦ he _ (DrainWalk.in_lt hi (by decide))
+
+/-- **`exR` is a rely `StartHyp` asks**, for library states `Lg` that own no byte of `K`, of `DTORS` or of the
+handle's count. -/
+theorem exR_hyp {G : Type} {Call : LibCalls G} {Lg : G → Prop} {K W : BitVec 64 → Prop} {tp : BitVec 64}
+    (hown : ∀ g, Lg g → ∀ q, K q ∨ InRange (addrOf dtorsKeyLabel) 8 q ∨ InRange tp 8 q → ¬ Call.own g q) :
+    StartHyp Call Lg (exR K tp) tp K W where
+  refl _ := ⟨fun _ _ ↦ rfl, id, fun _ _ h ↦ h⟩
+  trans _ _ _ h₁ h₂ := ⟨fun q hq ↦ (h₂.1 q hq).trans (h₁.1 q hq), fun h ↦ h₂.2.1 (h₁.2.1 h),
+    fun q hq h ↦ h₂.2.2 q hq (h₁.2.2 q hq h)⟩
+  keep _ _ h := h.1
+  dtors _ _ h := h.2.1
+  mapped _ _ h := h.2.2
+  wr X _ hD d₁ d₂ e₁ e₂ hR h₁ h₂ hX := by
+    -- a byte of `e₂` is `e₁`'s where `X` holds, `d₂`'s (so `d₁`'s where `R` keeps it) elsewhere
+    have he : ∀ q, (¬ X q → d₂.get? q = d₁.get? q) → e₂.get? q = e₁.get? q := fun q hd ↦ by
+      by_cases hx : X q
+      · exact hX q hx
+      · rw [h₂ q hx, hd hx, h₁ q hx]
+    refine ⟨fun q hq ↦ he q fun _ ↦ hR.1 q hq, fun hne h0 ↦ ?_, fun q hq hs ↦ ?_⟩
+    · rcases hD with hin | hout
+      · exact hne (dtors_tr (fun q hq ↦ (hX q (hin q hq)).symm) h0)
+      · have hd₂ : WordAt d₂ (addrOf dtorsKeyLabel) 8 0 := dtors_tr (fun q hq ↦ (h₂ q (hout q hq)).symm) h0
+        exact hR.2.1 (fun hd₁ ↦ hne (dtors_tr (fun q hq ↦ h₁ q (hout q hq)) hd₁)) hd₂
+    · by_cases hx : X q
+      · rw [hX q hx]; exact hs
+      · rw [h₂ q hx]; exact hR.2.2 q hq (by rw [← h₁ q hx]; exact hs)
+  lib g d₁ d₂ d₃ hg hR h₃ := by
+    have he : ∀ q, K q ∨ InRange (addrOf dtorsKeyLabel) 8 q ∨ InRange tp 8 q → d₃.get? q = d₂.get? q :=
+      fun q hq ↦ h₃ q (hown g hg q hq)
+    refine ⟨fun q hq ↦ (he q (.inl hq)).trans (hR.1 q hq), fun hne h0 ↦ ?_, fun q hq hs ↦ ?_⟩
+    · exact hR.2.1 hne (dtors_tr (fun q hq ↦ (he q (.inr (.inl hq))).symm) h0)
+    · rw [he q (.inr hq)]; exact hR.2.2 q hq hs
+
+end
+
+/-- The bytes no library state owns in the example: the threads' own and the image's. -/
+abbrev ThS [Host] (q : BitVec 64) : Prop := ThreadsOwn exL q ∨ HostImage q
+
+/-- **The example's state**: thread 0 running at `pc0` (`exL`'s stack and block), the worker `w`, the memory `d`,
+every buffer empty, the library's state `g`. -/
+def startS {G : Type} (pc0 : Int64) (w : Thr MachineState) (d : DataMem) (g : G) : Sys MachineState DataMem Ent G :=
+  ⟨d, fun i ↦ if i = 0 then some (exThr 0 pc0 .run) else if i = 1 then some w else none, fun _ ↦ [], g⟩
+
+/-- **`StartSafe`'s first four premises at `startS`** (`DrainEnds`' four), with the witness library of
+`Start.libModel_exists`, in order at every state and owning `WLib.O` (so nothing at `WLib.empty`), and a
+`pthread_create` that never answers (`noSpawn`), for a worker `w` of `exL`'s second block whose RSP and return address
+are in `exL`'s second stack, on any host whose library entries are apart and whose text is `lib`. -/
+theorem start_global_of [Host] (hA : LibApart) (hS : StartApart glibcAlloc) (hO : OtherApart)
+    (lib : Int64 → Prop) (hT : TextOk lib) (rt : Runtime) (pc0 : Int64) (w : Thr MachineState)
+    (hw : w.tb = (exL.tls 1).1)
+    (hwst : InRange (exL.stack 1).1 (exL.stack 1).2 (rspOf w.st.data) ∧
+      InRange (exL.stack 1).1 (exL.stack 1).2 (rspOf w.st.data + 7#64)) (d : DataMem) :
+    ∃ C : LibCalls (Start.WLib ThS),
+      ThreadsAt lib C noSpawn exL (startS pc0 w d (WLib.empty ThS)) ∧ LibModel rt C lib exL.errnoOff ∧
+      OwnApart C (ThreadsOwn exL) ∧ SpawnOk C noSpawn rt exL ∧ (∀ g, C.ok g) ∧ ∀ g q, C.own g q ↔ g.O q := by
+  obtain ⟨C, hLM, -, hOA, hok, hown⟩ := Start.libModel_exists hA hS hO rt lib hT exL.errnoOff (ThreadsOwn exL)
+  have hth : ThreadsOf exL (startS pc0 w d (WLib.empty ThS)) := fun i t h ↦ by
+    rcases i with _ | _ | i <;> simp [startS] at h <;> subst h
+    · exact ⟨by decide, rfl⟩
+    · exact ⟨by decide, hw⟩
+  have hst : ∀ i t, (startS pc0 w d (WLib.empty ThS)).thr i = some t →
+      InRange (exL.stack i).1 (exL.stack i).2 (rspOf t.st.data) ∧
+        InRange (exL.stack i).1 (exL.stack i).2 (rspOf t.st.data + 7#64) := fun i t h ↦ by
+    rcases i with _ | _ | i <;> simp [startS] at h <;> subst h
+    · simp only [exThr, rspOf, NativeRustcX64.Sym.get64_set64_self, InRange, exL]; decide
+    · exact hwst
+  exact ⟨C, threadsAt_noSpawn hth hst, hLM, hOA, noSpawn_ok rt, hok, hown⟩
+
+end ProverAsm.Threads.Examples

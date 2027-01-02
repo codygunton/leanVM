@@ -114,13 +114,13 @@ theorem ip_own (J : JobPlace D P) (r : HoSinkRep D P) (o : IpAt D x k ka kf kr N
         (fun fr st' => OwnNext D P (ipTramp D x k ka kf P) Bad c m0 i e γ st s fr none st') ∨
       ReallocIn (D.rt.at γ.rt) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) st₁
         (fun fr st' => OwnNext D P (ipTramp D x k ka kf P) Bad c m0 i e γ st s fr none st') ∨
-      RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) st₁
+      RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) D.stop st₁
         (OwnNext D P (ipTramp D x k ka kf P) Bad c m0 i e γ st s (fun _ => False) none)) st := by
   refine (ip_own_ends J r o hcl hi hR hO).monoR fun s1 h => h.imp And.left fun h => ?_
   rcases h with ⟨h, -⟩ | ⟨-, h⟩ | ⟨-, h⟩ | ⟨n, -, h⟩
   · exact .inl h
   · exact .inr (.inl h)
-  · exact .inr (.inr (.inr h.call))
+  · exact .inr (.inr (.inr (h.call fun _ h => o.null _ (.inr h))))
   · exact .inr (.inr (.inr h.call))
 
 /-- **The own segments.** -/
@@ -129,7 +129,7 @@ theorem ip_walk (J : JobPlace D P) (r : HoSinkRep D P) (o : IpAt D x k ka kf kr 
     (hR : poolRep D P (ipTramp D x k ka kf P) Q st.data.dmem γ s) (hO : IpBd k ka kf D x i c m0 e (γ.tok c.worker) st)
     {held Sh oR oW : BitVec 64 → Prop} :
     Eventually (RunStepIn Host.exe D.rt.loose (Rd0 D x c m0 γ) (Wr0 D c m0 γ)) (fun st₁ => D.stop st₁ ∨
-      SegEnd Host.exe (D.rt.at γ.rt) (D.tbs c.worker) none (Rd0 D x c m0 γ) (Wr0 D c m0 γ) oR oW held Sh st₁
+      SegEnd Host.exe (D.rt.at γ.rt) (D.tbs c.worker) none (Rd0 D x c m0 γ) (Wr0 D c m0 γ) oR oW held Sh D.stop st₁
         (OwnNext D P (ipTramp D x k ka kf P) Bad c m0 i e γ st s)) st := by
   refine (ip_own J r o hcl hi hR hO).monoR fun s1 h => h.imp id fun h => LocalJob.segEnd_of
     (G := fun fr st' => OwnNext D P (ipTramp D x k ka kf P) Bad c m0 i e γ st s fr none st') (fun _ _ h => h) h
