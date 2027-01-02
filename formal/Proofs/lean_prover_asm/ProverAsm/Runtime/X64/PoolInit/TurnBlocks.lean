@@ -70,7 +70,7 @@ variable [Host] {k : Nat} {rt : Runtime} {Sc : Nat} {σ σ1 : RtState} {c P tb p
   {E : MachineState → Prop}
 
 /-- **From the closure's block to the start block's**: the closure written at `f`, the `Thread`'s count `2`. -/
-theorem to_start (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocStop st → E st) (hmal : MallocSpec rt Sc) (h : ClosurePre rt Sc σ c P T m)
+theorem to_start (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sc) (h : ClosurePre rt Sc σ c P T m)
     (hs : SpawnReady Sc σ c P tb m) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 422))
     (hr : rspOf st.data = fb m + 8#64) (h15 : reg st.data .r15 = t) (hax : reg st.data .rax = f)
     (hw : FrameWords m st.data (closWords t p pk v i)) (ht : WordAt st.data.dmem t 8 1)
@@ -85,7 +85,7 @@ theorem to_start (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocStop st 
       (∀ q, InBlks N q → st'.data.dmem.get? q = st.data.dmem.get? q) ∧
       (∀ q, InStatics (spawnStatics tb) q → st'.data.dmem.get? q = st.data.dmem.get? q) ∧
       ∃ σ2 R', (reg st'.data .rax = 0 ∧
-          TurnAt rt Sc σ c P tb off T m p wp i σ2 tbs ((f, 64) :: (pk, 48) :: (t, 48) :: N) R' st'.data) ∨
+          TurnAt rt Sc σ c P tb off T m p wp i σ2 tbs ((f, 64) :: (pk, 48) :: (t, 48) :: N) R' st'.data ∧ Host.refuses) ∨
         (reg st'.data .rax ≠ 0 ∧ TurnAt rt Sc σ c P tb off T m p wp i σ2 tbs
           (turnBlks (reg st'.data .rax) f pk t N) R' st'.data))) st := by
   have hsym : "malloc" ∈ runtimeSyms := by decide
@@ -140,8 +140,7 @@ theorem to_start (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocStop st 
     rcases hlf with rfl | rfl <;> trivial) hpc hm) fun st1 ⟨lf, hlf, hh, hdf⟩ ↦ ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   rcases hlf with rfl | rfl
-  · exact (alloc_at hp h.rtp s636 (j' := 640) rfl hh.2.2
-      ((hh.1.regs _ _ wA3_rsp).trans (rsp8 rfl)) fun q ho hq ↦ hh.1.kept_ro hwf q (hi.fr.off q ho hq)).mono fun _ h ↦ .inl (hA _ h)
+  · exact absurd ((ptr0_eval env 1).symm.trans (zero_of_test hh.2.1.1)) (hi.ne_zero mf)
   have hm1 : Match env wA3.S1 st1.data := hh.1
   have hdf1 : st1.data.df = false := hdf.trans hi.df
   have ht1 := hi.walk h hs hwf (Us := [(f, 64), (t, 48)]) (Rs := [(gotAddr "malloc", 8)]) rfl rfl hU hm1 rfl wA3_ok hdf1
@@ -236,7 +235,7 @@ structure AtAttr (k : Nat) (rt : Runtime) (Sc : Nat) (σ : RtState) (c P tb : Bi
   turn : TurnAt rt Sc σ c P tb off T m p wp i σ1 tbs (turnBlks s f pk t N) R st.data
 
 /-- **From the start block to `pthread_attr_init`'s call**: the start block written at `s`. -/
-theorem to_attr (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocStop st → E st) (h : ClosurePre rt Sc σ c P T m) (hs : SpawnReady Sc σ c P tb m)
+theorem to_attr (hp : NativeRustcX64.Placed code k) (h : ClosurePre rt Sc σ c P T m) (hs : SpawnReady Sc σ c P tb m)
     (hro : ReadOnly Sc σ c P tb m (gotAddr "pthread_attr_init", 8))
     (hgot : WordAt m.dmem (gotAddr "pthread_attr_init") 8 (Kraken.label! "pthread_attr_init").toBitVec.toNat)
     {st : MachineState} {s : BitVec 64} {d0 : DataMem} (hpc : st.pc = Host.addrOf (k + 434))
@@ -280,8 +279,7 @@ theorem to_attr (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocStop st �
     rcases hlf with rfl | rfl <;> trivial) hpc hm) fun st1 ⟨lf, hlf, hh, hdf⟩ ↦ ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   rcases hlf with rfl | rfl
-  · exact (alloc_at hp h.rtp s641 (j' := 645) rfl hh.2.2
-      ((hh.1.regs _ _ wA4_rsp).trans (rsp8 rfl)) fun q ho hq ↦ hh.1.kept_ro hwf q (hi.fr.off q ho hq)).mono fun _ h ↦ .inl (hA _ h)
+  · exact absurd ((ptr0_eval env 1).symm.trans (zero_of_test hh.2.1.1)) (hi.ne_zero ms)
   have hm1 : Match env wA4.S1 st1.data := hh.1
   have hso := walk_same h hwf (Us := [(s, 24)]) (Rs := [(gotAddr "pthread_attr_init", 8)]) rfl rfl hm1 rfl wA4_ok
   have hb0 : env.regions[0]? = some (fb m, 744) := rfl
@@ -331,24 +329,24 @@ theorem turn_blocks (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocStop 
   have htn : NoWrap t 48 := (a.turn.sized List.mem_cons_self).2
   refine Eventually.bind (to_packet hp hmal h hs a) fun st1 ⟨hpc1, hr1, h131, h141, h151, hbp1, hw1, hk1, hs1, σ2, R1,
     hal1⟩ ↦ ?_
-  rcases hal1 with ⟨hz, hi1⟩ | ⟨-, hi1⟩
+  rcases hal1 with ⟨hz, hi1, href⟩ | ⟨-, hi1⟩
   · exact (alloc_stop hp h.rtp wF1 wF_rsp.1 s631 (j' := 635) rfl hpc1 hr1 hz
-      hi1.fr.off).mono fun _ h ↦ .inl (hA _ h)
+      hi1.fr.off href).mono fun _ h ↦ .inl (hA _ h)
   have ht1 : WordAt st1.data.dmem t 8 1 := word_blk0 (n := 48) (by decide) (by decide) (fun q hq ↦ hk1 q ⟨_, List.mem_cons_self, hq⟩) ht
-  refine Eventually.bind (to_closure hp hA hmal h hs hpc1 hr1 h131 h141 h151 hbp1 rfl hw1 hi1) fun st2 hst2 ↦ ?_
+  refine Eventually.bind (to_closure (E := E) hp hmal h hs hpc1 hr1 h131 h141 h151 hbp1 rfl hw1 hi1) fun st2 hst2 ↦ ?_
   rcases hst2 with hst | ⟨hpc2, hr2, h142, h152, hbx2, hbp2, hw2, hpk2, hk2, hs2, σ3, R2, hal2⟩
   · exact .done _ (.inl hst)
-  rcases hal2 with ⟨hz, hi2⟩ | ⟨-, hi2⟩
+  rcases hal2 with ⟨hz, hi2, href⟩ | ⟨-, hi2⟩
   · exact (alloc_stop hp h.rtp wF2 wF_rsp.2.1 s636 (j' := 640) rfl hpc2 hr2 hz
-      hi2.fr.off).mono fun _ h ↦ .inl (hA _ h)
+      hi2.fr.off href).mono fun _ h ↦ .inl (hA _ h)
   have ht2 : WordAt st2.data.dmem t 8 1 := word_blk0 (n := 48) (by decide) (by decide) (fun q hq ↦ hk2 q ⟨_, List.mem_cons_self, hq⟩) ht1
-  refine Eventually.bind (to_start hp hA hmal h hs hpc2 hr2 h152 rfl hw2 ht2 hpk2 hi2) fun st3 hst3 ↦ ?_
+  refine Eventually.bind (to_start (E := E) hp hmal h hs hpc2 hr2 h152 rfl hw2 ht2 hpk2 hi2) fun st3 hst3 ↦ ?_
   rcases hst3 with hst | ⟨hpc3, hr3, h133, h153, h143, hbx3, hbp3, hw3, hc3, hpk3, ht3, hk3, hn3, hs3, σ4, R3, hal3⟩
   · exact .done _ (.inl hst)
-  rcases hal3 with ⟨hz, hi3⟩ | ⟨-, hi3⟩
+  rcases hal3 with ⟨hz, hi3, href⟩ | ⟨-, hi3⟩
   · exact (alloc_stop hp h.rtp wF3 wF_rsp.2.2 s641 (j' := 645) rfl hpc3 hr3 hz
-      hi3.fr.off).mono fun _ h ↦ .inl (hA _ h)
-  refine (to_attr hp hA h hs hro hgot (d0 := st.data.dmem) hpc3 hr3 h133 h153 (h143.trans h142) (hbx3.trans hbx2)
+      hi3.fr.off href).mono fun _ h ↦ .inl (hA _ h)
+  refine (to_attr (E := E) hp h hs hro hgot (d0 := st.data.dmem) hpc3 hr3 h133 h153 (h143.trans h142) (hbx3.trans hbx2)
     (hbp3.trans hbp2) rfl hw3 hc3 hpk3 ht3
     (fun q hq ↦ (hk3 q hq).trans ((hk2 q ⟨_, List.mem_cons_self, rest_in htn hq⟩).trans
       (hk1 q ⟨_, List.mem_cons_self, rest_in htn hq⟩)))

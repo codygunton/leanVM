@@ -77,6 +77,10 @@ theorem TurnAt.sized (hi : TurnAt rt Sc σ c P tb off T m p wp i σ1 tbs Bs R d)
   have h1 := hi.fr.2.2.1.2.2 b (hi.live.mem_iff.2 (List.mem_append_left _ hb))
   exact ⟨h1.1, h1.2.1⟩
 
+/-- No block of the turn's is at `0`. -/
+theorem TurnAt.ne_zero (hi : TurnAt rt Sc σ c P tb off T m p wp i σ1 tbs Bs R d) {b : Topo.Blk} (hb : b ∈ Bs) : b.1 ≠ 0 :=
+  (hi.fr.2.2.1.2.2 b (hi.live.mem_iff.2 (List.mem_append_left _ hb))).2.2.1
+
 /-- **The environment of a turn's walk** is well formed: region `0` the frame, then the blocks `Us` of the turn's, then
 the read-only `Rs`. -/
 theorem TurnAt.wf (h : ClosurePre rt Sc σ c P T m) (hi : TurnAt rt Sc σ c P tb off T m p wp i σ1 tbs Bs R d)

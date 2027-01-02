@@ -77,7 +77,7 @@ theorem alloc_stop (hp : NativeRustcX64.Placed code k) (h : RtPre rt (Sc + 736) 
     exact alloc_at hp h hs hl hh.2.2 ((hh.1.regs _ _ hrsp).trans (rsp8 rfl)) (fun q ho hq ↦ hh.1.kept_ro hwf q (hk q ho hq)) href
 
 /-- **From the packet's block to the closure's block.** The `Thread` and std's statics are as they were. -/
-theorem to_closure (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocStop st → E st) (hmal : MallocSpec rt Sc) (h : ClosurePre rt Sc σ c P T m)
+theorem to_closure (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sc) (h : ClosurePre rt Sc σ c P T m)
     (hs : SpawnReady Sc σ c P tb m) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 377))
     (hr : rspOf st.data = fb m + 8#64) (h13 : reg st.data .r13 = BitVec.ofNat 64 (i + 1))
     (h14 : reg st.data .r14 = fb m + BitVec.ofNat 64 248) (h15 : reg st.data .r15 = t) (hbp : reg st.data .rbp = e)
@@ -90,7 +90,7 @@ theorem to_closure (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocStop s
       (∀ q, InBlks ((t, 48) :: N) q → st'.data.dmem.get? q = st.data.dmem.get? q) ∧
       (∀ q, InStatics (spawnStatics tb) q → st'.data.dmem.get? q = st.data.dmem.get? q) ∧
       ∃ σ2 R', (reg st'.data .rax = 0 ∧
-          TurnAt rt Sc σ c P tb off T m p wp i σ2 tbs ((pk, 48) :: (t, 48) :: N) R' st'.data) ∨
+          TurnAt rt Sc σ c P tb off T m p wp i σ2 tbs ((pk, 48) :: (t, 48) :: N) R' st'.data ∧ Host.refuses) ∨
         (reg st'.data .rax ≠ 0 ∧ TurnAt rt Sc σ c P tb off T m p wp i σ2 tbs
           ((reg st'.data .rax, 64) :: (pk, 48) :: (t, 48) :: N) R' st'.data))) st := by
   have hsym : "malloc" ∈ runtimeSyms := by decide
@@ -132,8 +132,7 @@ theorem to_closure (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocStop s
     rcases hlf with rfl | rfl <;> trivial) hpc hm) fun st1 ⟨lf, hlf, hh, hdf⟩ ↦ ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   rcases hlf with rfl | rfl
-  · exact (alloc_at hp h.rtp s631 (j' := 635) rfl hh.2.2
-      ((hh.1.regs _ _ wA2_rsp).trans (rsp8 rfl)) fun q ho hq ↦ hh.1.kept_ro hwf q (hi.fr.off q ho hq)).mono fun _ h ↦ .inl (hA _ h)
+  · exact absurd ((ptr0_eval env 1).symm.trans (zero_of_test hh.2.1.1)) (hi.ne_zero List.mem_cons_self)
   have hm1 : Match env wA2.S1 st1.data := hh.1
   have hdf1 : st1.data.df = false := hdf.trans hi.df
   have ht1 := hi.walk h hs hwf (Us := [(pk, 48)]) (Rs := [(gotAddr "malloc", 8)]) rfl rfl hU hm1 rfl wA2_ok hdf1
