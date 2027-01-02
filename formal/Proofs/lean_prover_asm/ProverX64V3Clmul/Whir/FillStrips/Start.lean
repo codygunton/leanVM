@@ -31,7 +31,7 @@ def plain : Sym → Bool
 /-- What the cuts of the row's loops write for a ghost is its value, by the step's numbers. -/
 def rowOk (z : Bool) (D s : Nat) (e : Nat × Sym) : Prop := match e.2 with
   | .lit n => ∃ r ∈ (99, 0, D - 1 - s) :: stS z D s, r.1 = e.1 ∧ r.2.1 = 0 ∧ (r ∉ stS z D s → z = true) ∧ BitVec.ofNat 64 r.2.2 = BitVec.ofNat 64 n
-  | .ptr r o => r = 22 ∧ ∃ r ∈ stS z D s, r.1 = e.1 ∧ r.2.1 = 41 ∧ BitVec.ofNat 64 r.2.2 = BitVec.ofNat 64 (8 * (evalStart D s + 1)) + BitVec.ofInt 64 o
+  | .ptr r o => r = 22 ∧ ∃ r ∈ stS z D s, r.1 = e.1 ∧ r.2.1 = 41 ∧ BitVec.ofNat 64 r.2.2 = BitVec.ofNat 64 (8 * (s * D - s * (s - 1) / 2 + 1)) + BitVec.ofInt 64 o
   | _ => False
 instance (z : Bool) (D s : Nat) (e : Nat × Sym) : Decidable (rowOk z D s e) := by unfold rowOk; split <;> infer_instance
 
@@ -133,7 +133,7 @@ theorem tabReg (h : Clm A D c m S) {o : Nat} (ho : o + 8 ≤ 6144 * D.dim) : Reg
   have hk := h.inv.src.ntt.2.2
   have hN := hk.1
   rw [ProverAsm.Contract.Commit.length_nttTables D.dim] at hN
-  exact reg_sub hN (by omega) (by decide) fun q hq ↦ .inl (.inl (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl (by
+  exact reg_sub hN (by rw [← Nat.mul_assoc]; exact ho) (by decide) fun q hq ↦ .inl (.inl (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl (by
     have e : ProverAsm.Statement.Commit.tableBytes * D.dim = 8 * (768 * D.dim) := by show 6144 * D.dim = _; omega
     rw [e]; exact hq))))))))))
 
@@ -222,12 +222,13 @@ theorem toJ {P : (Nat → BitVec 64) → DataMem → Prop} (hq : (D.dim, s) ∈ 
   have sJ : Shape (L (pd b)) [(70, 8 * (D.dim - 1 - s))] [] (cJ z D.dim s (pd b)) := ⟨rfl, rfl, rfl, rfl⟩
   have g41 : g 41 = A.ev := hA.p.con 41 (by decide) (show 41 < 50 by decide)
   have row := row_nums z _ hq
+  have hs0 : 0 < D.dim - 1 - s ∧ s < D.dim := by
+    simp only [bigDs, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hq; omega
+  have est := ProverAsm.Commit.X64.evalStart_eq D.dim s (Nat.le_of_lt hs0.2)
   have e70 : g 70 = A.ev + BitVec.ofNat 64 (8 * (evalStart D.dim s + 1)) := by
     obtain ⟨-, r, hr, h1, h2, h3⟩ := row (70, .ptr 22 0) (by cases z <;> simp [rowG])
     have := hS.nm r hr
-    rw [h1] at this; rw [this]; unfold place; rw [h2, h3]; show g 41 + (_ + 0) = _; rw [g41]; exact congrArg (A.ev + ·) (BitVec.add_zero _)
-  have hs0 : 0 < D.dim - 1 - s ∧ s < D.dim := by
-    simp only [bigDs, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hq; omega
+    rw [h1] at this; rw [this]; unfold place; rw [h2, h3, est]; show g 41 + (_ + 0) = _; rw [g41]; exact congrArg (A.ev + ·) (BitVec.add_zero _)
   have bJ : ((cJ z D.dim s (pd b)).envAt k g st.data).base 22 = g 70 := Env.base_eq (n := 8 * (D.dim - 1 - s)) (by show ((cJ z D.dim s (pd b)).regions g)[22]? = _; rw [Cut.regions_get, sJ.rs]; rfl)
   have hv : ∀ e ∈ rowG z D.dim s, e.2.eval ((cJ z D.dim s (pd b)).envAt k g st.data) = g e.1 := fun e he ↦ by
     have hr := row e he
@@ -248,7 +249,7 @@ theorem toJ {P : (Nat → BitVec 64) → DataMem → Prop} (hq : (D.dim, s) ∈ 
       show ((cJ z D.dim s (pd b)).envAt k g st.data).base 22 + _ = g i
       have := hS.nm r hr
       have h1 : r.1 = i := h1
-      rw [← h1, this, bJ, e70]; unfold place; rw [h2, h3, ite_eq_right (by decide), g41, BitVec.add_assoc]
+      rw [← h1, this, bJ, e70]; unfold place; rw [h2, h3, est, ite_eq_right (by decide), g41, BitVec.add_assoc]
     | _ => exact hr.elim
   have base : ∀ r < 22, ((cJ z D.dim s (pd b)).envAt k g st.data).base r = ((cJ0 z s (pd b)).envAt k g st.data).base r := fun r hr ↦ by
     show (((cJ z D.dim s (pd b)).regions g)[r]?.map (·.1)).getD 0 = (((cJ0 z s (pd b)).regions g)[r]?.map (·.1)).getD 0
@@ -287,6 +288,56 @@ theorem toJ {P : (Nat → BitVec 64) → DataMem → Prop} (hq : (D.dim, s) ∈ 
     rw [base _ (Nat.blt_eq.mp hpl.2), ins _ hpl.1]
     exact hA.m.known _ hw' i hi
 
+/-- **The twiddle from the row, and the block.** -/
+theorem fromJ (hS : 1136 + rt.budget ≤ S) (hs : s < 10) (hj : j < 2 ^ (9 - s)) (hn : n ≤ cnt' D w) {t : BitVec 64} (ht : twd D s (bn w s j) = t) (hq : (D.dim, s) ∈ bigDs)
+    (hA : AT2 A D c m S k b b1 b2 b3 d (cJ0 z s (pd b)) (fun g d ↦ g 69 = BitVec.ofNat 64 (bn w s j) ∧ PW A D c b1 b2 b3 w z s0 s j a a' f n w0 t g d) g st) :
+    Eventually (Tr2 rt A D c ids tb m S b1 b2 b3 d) (AtZ A D c m S k b b1 b2 b3 d z s (3 * (2 * j * 2 ^ s)) t
+      (fun g ↦ Blk D c b1 b2 b3 w z s0 s j a a' g ∧ g 78 = t) (Rst A D c b3 w f n) w0) st := by
+  have C0 := h.ctx (rt := rt) (ids := ids) (tb := tb) hp b
+  have hB := h.bc (z := z) (s0 := s0) (a := a) (a' := a') (f := f) hs hj hn t
+  have hN := bn_lt h.cnt.1 hs hj
+  have h27 := h.clm.inv.fit.dim
+  have hD : D.dim = D.R + D.k + 10 := rfl
+  have hs2 : s < D.dim ∧ 0 < D.dim - 1 - s := by
+    simp only [bigDs, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hq; omega
+  have sW : Shape (L (pd b)) [] [] (cW z s (pd b)) := by cases z <;> exact ⟨rfl, rfl, rfl, rfl⟩
+  obtain ⟨hJ, e70, hv⟩ := toJ h hq (fun _ _ h ↦ h.2.1.toStp) hb hA
+  obtain ⟨e69, hQ', hM'⟩ := hJ.p.p
+  have sJ : Shape (L (pd b)) [(70, 8 * (D.dim - 1 - s))] [] (cJ z D.dim s (pd b)) := ⟨rfl, rfl, rfl, rfl⟩
+  have bJ : ((cJ z D.dim s (pd b)).envAt k g st.data).base 22 = g 70 := Env.base_eq (n := 8 * (D.dim - 1 - s)) (by show ((cJ z D.dim s (pd b)).regions g)[22]? = _; rw [Cut.regions_get, sJ.rs]; rfl)
+  have keepF' : ∀ q, Fixs A D q → st.data.dmem.get? q = m.dmem.get? q := fun q hq ↦ (hJ.p.fix q (.inl hq)).trans (h.sg.fix q hq)
+  have kk : Chk (cJ z D.dim s (pd b)) (dJ z s) (eJ z D.dim s (pd b)) := kJ b z (D.dim, s) hq
+  refine C0.run sJ hJ (rx1 ?_) noOwn kk ?_ (.of fun e he ↦ ?_)
+  · rw [e70]
+    obtain ⟨r1, r2, r3⟩ := evReg h.clm (show s < D.dim by omega) (by omega)
+    exact ⟨r1, r2, fun i hi ↦ .inl (r3 i hi)⟩
+  · cases z
+    · refine ⟨?_, trivial⟩
+      exact (eq_eval (env := (cJ false D.dim s (pd b)).envAt k g st.data) (s := v 46) (hJ.p.con 46 (by decide) (show 46 < 50 by decide)) (s' := .lit s) rfl (by omega) (by omega)).trans (decide_eq_false (by omega))
+    · trivial
+  · obtain ⟨cs, -, rfl⟩ := List.mem_map.mp he
+    refine ⟨trivial, fun hcs SS st2 hm hck hpc ↦ ?_⟩
+    obtain ⟨hck, hx⟩ := (Bool.and_eq_true _ _).mp hck
+    have e78 : gOf (rowG z D.dim s ++ grab (cW z s (pd b)) [78] SS) ((cJ z D.dim s (pd b)).envAt k g st.data) 78 = t := by
+      have e1 : sv (rowG z D.dim s ++ grab (cW z s (pd b)) [78] SS) 78 = sv (grab (cW z s (pd b)) [78] SS) 78 := by
+        unfold sv; rw [List.lookup_append, show (rowG z D.dim s).lookup 78 = none by cases z <;> rfl]; rfl
+      refine (congrArg (Sym.eval _) e1).trans ((rowSum_eval hcs.mem (by omega) hx).trans ?_)
+      show sumW _ 22 (g 69) _ = _
+      rw [e69, ← ht]
+      refine row_eval h.clm (by omega) hN fun j hj ↦ ?_
+      refine load_word ?_ (evWord h.clm (by omega) hj keepF').2
+      rw [bJ, e70, add_ofNat_add]
+    have same : ∀ i, i ≠ 78 → gOf (rowG z D.dim s ++ grab (cW z s (pd b)) [78] SS) ((cJ z D.dim s (pd b)).envAt k g st.data) i = g i := fun i hi ↦
+      gOf_same (env := (cJ z D.dim s (pd b)).envAt k g st.data) fun q hq e ↦ by
+        rcases List.mem_append.mp hq with hq | hq
+        · rw [← e]; exact hv q hq
+        · simp only [grab, List.map_cons, List.map_nil, List.mem_singleton] at hq
+          rw [hq] at e; exact absurd e.symm hi
+    refine Exists.elim (C0.to (own := []) (P' := fun g d ↦ (Blk D c b1 b2 b3 w z s0 s j a a' g ∧ g 78 = t) ∧ BM (Rst A D c b3 w f n) b1 w0 t (3 * (2 * j * 2 ^ s)) (3 * 2 ^ s) 0 d) hJ sJ noOwn sW hm hpc
+      hck (by simp) (by simp) noOwn (fun _ hq ↦ by rw [show (cW z s (pd b)).aliases = [] from rfl] at hq; cases hq)
+      (fBd h hb sW (fun j h1 h2 ↦ (same j (by omega)).trans (hJ.p.con j h1 h2)) (hJ.fixed.of_low fun j hj ↦ same j (by omega)))
+      fun hk ↦ ⟨⟨hQ'.of fun i _ _ _ _ _ h7 _ _ ↦ same i h7, e78⟩, hB.keepM h hM' hk⟩) fun g2 h2 ↦ fromW hp h hb hS hB h2
+
 /-- **The block's twiddle, and the block.** -/
 theorem fromI (hS : 1136 + rt.budget ≤ S) (hs : s < 10) (hj : j < 2 ^ (9 - s)) (hn : n ≤ cnt' D w)
     (hA : AT2 A D c m S k b b1 b2 b3 d (cI z s (pd b)) (fun g d ↦ T3 A s (bn w s j) g ∧ PW A D c b1 b2 b3 w z s0 s j a a' f n w0 (twd D s (bn w s j)) g d) g st) :
@@ -324,41 +375,7 @@ theorem fromI (hS : 1136 + rt.budget ≤ S) (hs : s < 10) (hj : j < 2 ^ (9 - s))
       simp only [bigDs, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false]; omega
     refine Exists.elim (C0.to (own := []) (P' := fun g d ↦ g 69 = BitVec.ofNat 64 (bn w s j) ∧ PW A D c b1 b2 b3 w z s0 s j a a' f n w0 t g d) hA sI noOwn (show Shape (L (pd b)) [] [] (cJ0 z s (pd b)) from ⟨rfl, rfl, rfl, rfl⟩) hm hpc
       ((Bool.and_eq_true _ _).mp hck).1 (by simp) (by simp) noOwn (fun _ hq ↦ by cases hq) (fun _ hq ↦ by cases hq) fun hk ↦ ⟨hT.g69, hQ.of fun _ _ _ _ _ _ _ _ _ ↦ rfl, hB.keepM h hM hk⟩) fun g' h' ↦ ?_
-    obtain ⟨hJ, e70, hv⟩ := toJ h hq (fun _ _ h ↦ h.2.1.toStp) hb h'
-    obtain ⟨e69, hQ', hM'⟩ := hJ.p.p
-    have sJ : Shape (L (pd b)) [(70, 8 * (D.dim - 1 - s))] [] (cJ z D.dim s (pd b)) := ⟨rfl, rfl, rfl, rfl⟩
-    have bJ : ((cJ z D.dim s (pd b)).envAt k g' st'.data).base 22 = g' 70 := Env.base_eq (n := 8 * (D.dim - 1 - s)) (by show ((cJ z D.dim s (pd b)).regions g')[22]? = _; rw [Cut.regions_get, sJ.rs]; rfl)
-    have keepF' : ∀ q, Fixs A D q → st'.data.dmem.get? q = m.dmem.get? q := fun q hq ↦ (hJ.p.fix q (.inl hq)).trans (h.sg.fix q hq)
-    refine C0.run sJ hJ (rx1 ?_) noOwn (kJ b z _ hq) ?_ (.of fun e he ↦ ?_)
-    · rw [e70]
-      obtain ⟨r1, r2, r3⟩ := evReg h.clm (show s < D.dim by omega) (by omega)
-      exact ⟨r1, r2, fun i hi ↦ .inl (r3 i hi)⟩
-    · cases z
-      · refine ⟨?_, trivial⟩
-        exact (eq_eval (env := (cJ false D.dim s (pd b)).envAt k g' st'.data) (s := v 46) (hJ.p.con 46 (by decide) (show 46 < 50 by decide)) (s' := .lit s) rfl (by omega) (by omega)).trans (decide_eq_false (by omega))
-      · trivial
-    · obtain ⟨cs, -, rfl⟩ := List.mem_map.mp he
-      refine ⟨trivial, fun hcs SS st2 hm hck hpc ↦ ?_⟩
-      obtain ⟨hck, hx⟩ := (Bool.and_eq_true _ _).mp hck
-      have e78 : gOf (rowG z D.dim s ++ grab (cW z s (pd b)) [78] SS) ((cJ z D.dim s (pd b)).envAt k g' st'.data) 78 = t := by
-        have e1 : sv (rowG z D.dim s ++ grab (cW z s (pd b)) [78] SS) 78 = sv (grab (cW z s (pd b)) [78] SS) 78 := by
-          unfold sv; rw [List.lookup_append, show (rowG z D.dim s).lookup 78 = none by cases z <;> rfl]; rfl
-        refine (congrArg (Sym.eval _) e1).trans ((rowSum_eval hcs.mem (by omega) hx).trans ?_)
-        show sumW _ 22 (g' 69) _ = _
-        rw [e69, ← ht]
-        refine row_eval h.clm (by omega) hN fun j hj ↦ ?_
-        refine load_word ?_ (evWord h.clm (by omega) hj keepF').2
-        rw [bJ, e70, add_ofNat_add]
-      have same : ∀ i, i ≠ 78 → gOf (rowG z D.dim s ++ grab (cW z s (pd b)) [78] SS) ((cJ z D.dim s (pd b)).envAt k g' st'.data) i = g' i := fun i hi ↦
-        gOf_same (env := (cJ z D.dim s (pd b)).envAt k g' st'.data) fun q hq e ↦ by
-          rcases List.mem_append.mp hq with hq | hq
-          · rw [← e]; exact hv q hq
-          · simp only [grab, List.map_cons, List.map_nil, List.mem_singleton] at hq
-            rw [hq] at e; exact absurd e.symm hi
-      refine Exists.elim (C0.to (own := []) (P' := fun g d ↦ (Blk D c b1 b2 b3 w z s0 s j a a' g ∧ g 78 = t) ∧ BM (Rst A D c b3 w f n) b1 w0 t (3 * (2 * j * 2 ^ s)) (3 * 2 ^ s) 0 d) hJ sJ noOwn sW hm hpc
-        hck (by simp) (by simp) noOwn (fun _ hq ↦ by rw [show (cW z s (pd b)).aliases = [] from rfl] at hq; cases hq)
-        (fBd h hb sW (fun j h1 h2 ↦ (same j (by omega)).trans (hJ.p.con j h1 h2)) (hJ.fixed.of_low fun j hj ↦ same j (by omega)))
-        fun hk ↦ ⟨⟨hQ'.of fun i _ _ _ _ _ h7 _ _ ↦ same i h7, e78⟩, hB.keepM h hM' hk⟩) fun g2 h2 ↦ fromW hp h hb hS hB h2
+    exact fromJ hp h hb hS hs hj hn ht hq h'
   · -- from the tables
     have hnear : bn w s j < 2 ^ 24 := by have := cf.symm.trans c1; simpa using this
     have hr : ∀ {i j n : Nat}, ((17, (L (pd b)).F + 8) :: ((L (pd b)).ro ++ [(83, 8), (84, 8), (85, 8)] ++ []))[i]? = some (j, n) → ((cI z s (pd b)).envAt k g st.data).base i = g j := fun {i j n} e ↦
