@@ -219,7 +219,9 @@ theorem relabel_id : Leaf.relabel id = id := by
 
 /-- The `XOR` table's end is its own code. -/
 theorem xFixCode : XFixCode xFC xEndSeg x187Seg id 0 :=
-  ⟨by show run xEndSeg (jumpTable xEndSeg) xECuts 0 x95S = _; rw [wXe95]; rfl, by rw [wXe98]; rfl, by rw [wXe100]; rfl,
+  ⟨by show run xEndSeg (jumpTable xEndSeg) xECuts 0 x95S = _; rw [wXe95]; rfl,
+    by show run xEndSeg (jumpTable xEndSeg) xECuts 16 x98S = _; rw [wXe98]; rfl,
+    by show run xEndSeg (jumpTable xEndSeg) xECuts 34 x100S = _; rw [wXe100]; rfl,
     wXe101.trans rfl, by rw [wXe187]; rfl, rfl, rfl, rfl⟩
 
 /-- The `MUL` table's end, blocks 250 (`.LBB507_203`) to 256 (`.LBB507_209`). -/

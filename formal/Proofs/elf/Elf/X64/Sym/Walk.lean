@@ -3,6 +3,7 @@ module
 public import Elf.X64.Sym.Sound
 public import Elf.X64.Sym.Run
 public import Elf.X64.Sym.Exec
+public import Bridge.Elf.ElfWitness
 meta import Lean.Elab.Deriving.ToExpr
 
 /-!
@@ -15,10 +16,12 @@ call, a return, a jump out of the function or a directive the executor cannot ru
 path, which the proof shows unreachable from the path's conditions). It gives the leaves: each
 path's state, the branch conditions it took and where it stopped. `jt` maps the index of each branch
 to its target label's index; the walk checks each target is that label, so `jt` is only a hint
-(`jumpTable` computes one). The kernel computes `jumpTable code` by a search of the code per jump,
-which in a function of thousands of directives costs seconds to gigabytes per walk; an ingested
-prover function carries its table written out, `F.jumpTargets`, which a walk takes instead
-(`run F.code F.jumpTargets ...`): it needs no proof, being only a hint.
+(`jumpTable` computes one). `jumpTable` finds each target by its label's number (`labelKey`), one
+number per label: a search by `decide` on the label strings would make the kernel build each
+label's bytes and compare the strings for every pair, which in a function of thousands of
+directives costs gigabytes per walk. An ingested prover function carries its table written out,
+`F.jumpTargets`, which a walk may take instead (`run F.code F.jumpTargets ...`): it needs no proof,
+being only a hint.
 
 `walk_then`: from a machine state at directive `i` that `S` describes, the machine reaches one of
 the leaves. `run_reachesE`: each step on the way reads only bytes of the environment's regions and
@@ -166,13 +169,22 @@ def run (code : List Directive) (jt : List (Nat × Nat)) (cuts : List Nat) (i : 
   walk code jt cuts fuel [] i (dropN i code) S
 
 /-- A jump table for `code`: the index of each `jmp`/`jcc` directive with the index of the first
-`.label` directive it names, when there is one. Only a hint to `walk`, which checks each target. -/
-def jumpTable (code : List Directive) : List (Nat × Nat) :=
+`.label` directive it names, when there is one. Only a hint to `walk`, which checks each target.
+The labels are compared by their numbers (`labelKey`, injective), each label's number computed
+once. Irreducible: only the kernel and compiled code evaluate it, the elaborator's unifier would
+encode the labels' bytes by recursion. -/
+@[irreducible] def jumpTable (code : List Directive) : List (Nat × Nat) :=
+  let labels := code.zipIdx.filterMap fun (d, i) =>
+    match d with
+    | .label l => some (NativeRustc.ElfWitness.labelKey l, i)
+    | _ => none
+  let target (l : Label) : Option Nat :=
+    let k := NativeRustc.ElfWitness.labelKey l
+    (labels.find? fun p => Nat.beq p.1 k).map (·.2)
   code.zipIdx.filterMap fun (d, i) =>
     match d with
-    | .instr (.regular _ _ (.jcc _ l)) => (code.findIdx? (· = .label l)).map (i, ·)
-    | .instr (.regular _ _ (.jmp t)) =>
-      (relTarget t).bind fun l => (code.findIdx? (· = .label l)).map (i, ·)
+    | .instr (.regular _ _ (.jcc _ l)) => (target l).map (i, ·)
+    | .instr (.regular _ _ (.jmp t)) => (relTarget t).bind fun l => (target l).map (i, ·)
     | _ => none
 
 /-- The conditions hold. -/
