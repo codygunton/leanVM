@@ -167,7 +167,7 @@ theorem slices_memalign (L : Lib c S) (hp : Placed openCode k) (he : OEntry c) (
   have A1 := W.call he H (ours0 rfl) (l := "posix_memalign") (j := 2025) rfl rfl
   have Y1 : Stay c (tabsBl c inP ptP Q) ((0, 16) :: shAr) st.data.dmem s1.data.dmem := stay_of he H.run W.lst (fun _ h ↦ h) (fun _ h ↦ h) fun _ _ _ _ ↦ ⟨id, heap0 rfl⟩
   have r12 : reg s1.data .r12 = 128#64 := W.regs (.r12, .lit 128) (by simp [toShA])
-  have f1 : ∀ {o : Nat} (v : Sym) {y : BitVec 64}, (0, o + 16, v) ∈ toShA.words → v.eval env = y → FW c s1.data o y.toNat := fun _ _ hm hy ↦ fw_of (W.fw hm hy)
+  have f1 : ∀ {o : Nat} (v : Sym) {y : BitVec 64}, (0, o + 16, v) ∈ toShA.words → v.eval env = y → FW c s1.data o y.toNat := fun _ _ hm hy ↦ fwOf (W.fw hm hy)
   have p1 : ∀ {o : Nat} (o' : Nat), (0, o + 16, Sym.ptr 0 (.ofNat (o' + 16))) ∈ toShA.words → FW c s1.data o (c.of o').toNat := fun o' hm ↦ f1 _ hm ((ev_ptrV (o' + 16)).trans (of_eq c o').symm)
   have c1 : FW c s1.data 272 c.col.size := by have := f1 (o := 272) (.var 1) (y := BitVec.ofNat 64 c.col.size) (by simp [toShA]) rfl; rwa [nat_to hcs] at this
   refine A1.memalign L he (h0.trans W.reach) (o := 104) ((W.regs (.rdi, .ptr 0 104) (by simp [toShA])).trans (ev_ptrV 104)) (by decide) (by decide) (W.regs (.rsi, .lit 128) (by simp [toShA])) (n := 128 * c.X.T)
@@ -184,7 +184,7 @@ theorem slices_memalign (L : Lib c S) (hp : Placed openCode k) (he : OEntry c) (
       rw [eax0, decide_eq_false hax]; decide
   have tt : ∀ {o v : Nat}, okF [(0, 16), (104, 112)] o 8 = true → FW c s1.data o v → FW c s2.data o v := fun h hw ↦ Y2.fw h hw
   have rg : ∀ (r : Reg64) (v : Sym) {y : BitVec 64}, (r, v) ∈ toShA.regs → calleeSaved r = true → v.eval env = y → reg s2.data r = y := fun r v y hm hcs' hy ↦ (h2 r hcs').trans ((W.regs (r, v) hm).trans hy)
-  exact cont s2 σ2 q pe ef A2 hsum.symm hax hne hal (fw_of hq) (rg .rbx byS (by simp [toShA]) rfl lB) (rg .r13 (.reg .r13) (by simp [toShA]) rfl r13) (rg .r14 _ (by simp [toShA]) rfl l1) (rg .r15 thS (by simp [toShA]) rfl lT) (rg .rbp _ (by simp [toShA]) rfl l0)
+  exact cont s2 σ2 q pe ef A2 hsum.symm hax hne hal (fwOf hq) (rg .rbx byS (by simp [toShA]) rfl lB) (rg .r13 (.reg .r13) (by simp [toShA]) rfl r13) (rg .r14 _ (by simp [toShA]) rfl l1) (rg .r15 thS (by simp [toShA]) rfl lT) (rg .rbp _ (by simp [toShA]) rfl l0)
     ⟨tt rfl (p1 704 (by simp [toShA])), tt rfl (p1 616 (by simp [toShA]))⟩ ⟨tt rfl (p1 816 (by simp [toShA])), tt rfl (p1 808 (by simp [toShA])), tt rfl (f1 (.reg .r15) (by simp [toShA]) (r15.trans (of_eq c 256).symm))⟩
     ⟨tt rfl (p1 808 (by simp [toShA])), tt rfl (f1 (.var 0) (by simp [toShA]) rfl), tt rfl c1, tt rfl (p1 800 (by simp [toShA])), tt rfl (p1 176 (by simp [toShA])), tt rfl (p1 400 (by simp [toShA]))⟩
     (Y1.trans (Y2.fit (fun _ h ↦ h) (by decide))) r2

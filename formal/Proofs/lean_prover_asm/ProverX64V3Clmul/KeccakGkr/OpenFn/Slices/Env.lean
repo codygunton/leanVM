@@ -104,7 +104,7 @@ theorem lits_in : (lits.all fun l ↦ proveImageAll.tables.any (tabHas (l.1, [l.
 theorem low4_in : (".LCPI256_12", [(15 : UInt8)]) ∈ proveImageAll.tables := by decide +kernel
 theorem tlsIdx_eq : workerIdTlsIndexLabel = workerId ++ "@TLSLD" := by decide
 
-theorem sliceFit [Kraken.Labels] {c : OCall} (F : SliceFile c) : SiteFit sliceK := ⟨rfl, by decide, by decide +kernel, F.vt⟩
+theorem sliceFit [Kraken.Labels] {c : OCall} (F : SliceFile c) : SiteFit sliceK := ⟨⟨by decide, by decide⟩, by decide, by decide +kernel, F.vt⟩
 
 /-- A byte of a limb. -/
 theorem lane_byte (x : UInt64) {i : Nat} (hi : i < 8) : UInt8.ofNat (x.toNat / 256 ^ i) = (x >>> UInt64.ofNat (8 * i)).toUInt8 := by

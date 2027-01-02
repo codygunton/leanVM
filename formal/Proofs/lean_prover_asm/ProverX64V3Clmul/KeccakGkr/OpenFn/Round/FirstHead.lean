@@ -97,7 +97,7 @@ def toH3 : To where
   rsp := 8
   regs := [(.rdi, .bin .add .W64 ptB (.bin .mul .W64 ptB (.lit 2))), (.rbp, .load 0 24 8)] ++ same [.rbx, .r12, .r13, .r15]
 abbrev rwC : SBool := .or (.cmp .ult .W64 (.reg .rbp) (.lit 56)) (.cmp .eq .W64 (.reg .rbp) (.lit 56))
-def toHd (i : Nat) (b : SBool) (v : Bool) : To where
+def toHdR (i : Nat) (b : SBool) (v : Bool) : To where
   stop := .at i
   conds := [(b, v)]
   fr := [(0, 840)]
@@ -124,8 +124,8 @@ public section
 
 theorem h1Run : ∃ lv, run code jumpTargets [760, 3240] 737 (withB [frAl] (withV [] (vS [72, 24] [1, 2] [(.rsp, .ptr 0 16), (.rbp, .ptr 1 0), (.rbx, .ptr 2 0)] [] [] []))) = some lv ∧ lv.all (fun lf ↦ deadLf [(pgC, true)] lf || [toH1].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
 theorem h2Run : ∃ lv, run code jumpTargets [] 760 (vS [] [] [(.rsp, .ptr 0 16)] [] [] []) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toH2].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
-theorem h3Run : ∃ lv, run code jumpTargets [774] 761 (freeS' "malloc" [] []) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toHd 774 nvC true, toH3].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
-theorem h4Run : ∃ lv, run code jumpTargets [770, 794] 768 (freeS' "malloc" [8] [(.ptr 0 896, 2, 0)]) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toH4, toHd 794 rwC false, toHd 770 (.not raxC) false].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
+theorem h3Run : ∃ lv, run code jumpTargets [774] 761 (freeS' "malloc" [] []) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toHdR 774 nvC true, toH3].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
+theorem h4Run : ∃ lv, run code jumpTargets [770, 794] 768 (freeS' "malloc" [8] [(.ptr 0 896, 2, 0)]) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toH4, toHdR 794 rwC false, toHdR 770 (.not raxC) false].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
 theorem h5Run : ∃ lv, run code jumpTargets [821] 802 (vS [] [] [(.rsp, .ptr 0 16)] [] [] []) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toHn, toH5].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
 theorem ptNull : ∃ lv, run code jumpTargets [794] 768 (vS [] [] [(.rsp, .ptr 0 16), (.rax, .lit 0)] []) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr 773 8].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
 theorem rwNull : ∃ lv, run code jumpTargets [821] 802 (vS [] [] [(.rsp, .ptr 0 16), (.rax, .lit 0)] []) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr 798 8].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
@@ -322,7 +322,7 @@ theorem SumsCut.toMid (L : Lib c S) (hp : Placed openCode k) (he : OEntry c) (he
     exact congrArg _ (by omega)
   refine A3.go hp he [(gotAddr "malloc", 8)] [1] (fun _ ↦ 0) (Host.addrOf (k + 768)).toBitVec (dead := []) h3Run ⟨rfl, trivial⟩ ⟨m1, trivial⟩ (ap_ro (by simp)) trivial ⟨by exact m2, trivial⟩ trivial
     ⟨got_al (r := 1) (n := 8) "malloc" rfl rfl, trivial⟩ trivial ⟨trivial, rfl, trivial⟩ ⟨ours0 rfl, ours0 rfl, trivial⟩ ⟨fun s4 W4 _ ↦ ?_, fun s4 W4 _ ↦ ?_, trivial⟩
-  · have h : decide ((Sym.load 0 24 8).eval _ &&& (Sym.load 0 24 8).eval _ = BitVec.ofNat 64 0) = true := W4.conds (nvC, true) (by simp [toHd])
+  · have h : decide ((Sym.load 0 24 8).eval _ &&& (Sym.load 0 24 8).eval _ = BitVec.ofNat 64 0) = true := W4.conds (nvC, true) (by simp [toHdR])
     rw [ev_loadV f8, BitVec.and_self, decNat (by omega) (by decide), decide_eq_true_eq] at h
     omega
   have A4 := W4.call he A3 (ours0 rfl) rfl rfl
@@ -352,10 +352,10 @@ theorem SumsCut.toMid (L : Lib c S) (hp : Placed openCode k) (he : OEntry c) (he
     unfold OCall.l OCall.of OCall.argP
     bv_omega
   rotate_left
-  · have h : (CmpOp.apply .ult .W64 (reg s5.data .rbp) (BitVec.ofNat 64 56) || CmpOp.apply .eq .W64 (reg s5.data .rbp) (BitVec.ofNat 64 56)) = false := W6.conds (rwC, false) (by simp [toHd])
+  · have h : (CmpOp.apply .ult .W64 (reg s5.data .rbp) (BitVec.ofNat 64 56) || CmpOp.apply .eq .W64 (reg s5.data .rbp) (BitVec.ofNat 64 56)) = false := W6.conds (rwC, false) (by simp [toHdR])
     rw [bp5, ProverX64V3Clmul.Trace.ult_apply (by omega) (by decide), decide_eq_true hnv] at h
     cases h
-  · have h : (!decide (reg s5.data .rax &&& reg s5.data .rax = BitVec.ofNat 64 0)) = false := W6.conds (.not raxC, false) (by simp [toHd])
+  · have h : (!decide (reg s5.data .rax &&& reg s5.data .rax = BitVec.ofNat 64 0)) = false := W6.conds (.not raxC, false) (by simp [toHdR])
     rw [BitVec.and_self, Bool.not_eq_false', decide_eq_true_eq] at h
     exact absurd h hne5
   have A6 := W6.call he A5 (ours0 rfl) rfl rfl
@@ -405,7 +405,7 @@ theorem SumsCut.toMid (L : Lib c S) (hp : Placed openCode k) (he : OEntry c) (he
   have hpm : ((rwP, 96 * c.n) :: (ptP, 24 * c.nv) :: (pkP, 24 * 2 ^ c.P) :: (inP, 98304) :: (suP, 24 * c.n) :: c.mv.taken : List Region).Perm ((⟨inP, suP, pkP, ptP, rwP⟩ : StepPtrs).blocks c c.n) := perm5 _ _ _ _ _ _
   refine cont s8 σ7 lines3 ⟨inP, suP, pkP, ptP, rwP⟩ rfl ?_ A8.pc (r7.trans W8.reach)
   exact
-    { body := (A8.perm hpm).body
+    { body := (A8.permB hpm).body
       r12 := (W8.regs (.r12, .reg .r12) (by simp [toH5, same])).trans ((k7 _ (by simp)).trans ((k5 _ (by simp)).trans k1.1))
       r15 := (W8.regs (.r15, .reg .r15) (by simp [toH5, same])).trans ((k7 _ (by simp)).trans ((k5 _ (by simp)).trans k1.2.1))
       rbp := (W8.regs (.rbp, .reg .rbp) (by simp [toH5, same])).trans ((k7 _ (by simp)).trans bp5)

@@ -45,14 +45,14 @@ abbrev spLbl : Label := ".LCPI227_0"
 /-! ## The walk's ends -/
 
 /-- More than one row is left. -/
-abbrev mrC : SBool := .and (.not (.cmp .ult .W64 (.load 0 24 8) (.lit 3))) (.not (.cmp .eq .W64 (.load 0 24 8) (.lit 3)))
+abbrev mrCl : SBool := .and (.not (.cmp .ult .W64 (.load 0 24 8) (.lit 3))) (.not (.cmp .eq .W64 (.load 0 24 8) (.lit 3)))
 abbrev t60 (h : Sym) : Sym := .un .trunc .W32 (s60 h)
 def m0L : List Sym := [fA (.reg .r10) (.reg .r15) [s60 (.reg .r15), s60 (.reg .r11)] 0, fA (.reg .r9) (.reg .r11) [s60 (.reg .r15), s60 (.reg .r11)] 1]
 def m1L : List Sym := [fB (.reg .r12) (.reg .r14) [s60 (.reg .r14), s60 (.reg .rbx)] 0, fB (.reg .r13) (.reg .rbx) [s60 (.reg .r14), s60 (.reg .rbx)] 1]
 def m2L : List Sym := [fB (.reg .rdi) (.reg .rbp) [t60 (.reg .rbp), .lit 0] 0, fB (.reg .rsi) (.reg .r8) [t60 (.reg .r8), .lit 0] 0]
 def toR (i : Nat) (b : Bool) (l : List (Reg64 × Sym) := []) : To where
   stop := .at i
-  conds := [(mrC, b)]
+  conds := [(mrCl, b)]
   regs := [(.rbx, .load 0 376 8), (.rcx, .ptr 0 296), (.rbp, .ptr 0 640), (.r13, .load 0 784 8), (.r14, .ptr 0 320)] ++ l
   more := fun S ↦ decide (S.vreg .mm0 = some m0L) && decide (S.vreg .mm1 = some m1L) && decide (S.vreg .mm2 = some m2L) && decide (S.vreg .mm3 = some [.lit 0, .lit 0])
 /-- No row is left. -/
@@ -122,7 +122,7 @@ theorem NextEnd.reduce (L : Lib c S) (hp : Placed openCode k) (he : OEntry c) (h
       exact (tb (8 + i) (show 8 + i < 16 by omega)).trans (by interval_cases i <;> rfl)
   have hb1 : (VEnv s1.data c.dc [(addrOf spLbl, 16)] [1] fun _ ↦ 0).base 1 = addrOf spLbl := Env.base_eq (n := 16) rfl
   set env := VEnv s1.data c.dc [(addrOf spLbl, 16)] [1] (fun _ ↦ 0) with henv
-  have cE : mrC.eval env = decide (1 ≤ m) := by
+  have cE : mrCl.eval env = decide (1 ≤ m) := by
     show (!CmpOp.apply .ult .W64 ((Sym.load 0 24 8).eval env) (BitVec.ofNat 64 3) && !CmpOp.apply .eq .W64 ((Sym.load 0 24 8).eval env) (BitVec.ofNat 64 3)) = _
     rw [ev_loadV f8, ProverX64V3Clmul.Trace.ult_apply (by omega) (by decide), ProverX64V3Clmul.Trace.eq_apply (by omega) (by decide)]
     rcases Nat.eq_zero_or_pos m with rfl | h
@@ -151,7 +151,7 @@ theorem NextEnd.reduce (L : Lib c S) (hp : Placed openCode k) (he : OEntry c) (h
     rw [ev_loadV f768, BitVec.and_self, decNat (by omega) (by decide), decide_eq_false (by omega)]
     decide
   · -- The next round.
-    have h1 : 1 ≤ m := of_decide_eq_true (cE.symm.trans (W.conds (mrC, true) (by simp [toR])))
+    have h1 : 1 ≤ m := of_decide_eq_true (cE.symm.trans (W.conds (mrCl, true) (by simp [toR])))
     obtain ⟨w1, w2, w3, w4, w5, w6⟩ := fin W
     have hsum : sumsE (accN st.data.dmem (nextE c rwN sl) c.X.T) = (zeroOf (nextStep x ch).st, infOf (nextStep x ch).st) := by
       rw [accN_sums, D.sums]
@@ -205,7 +205,7 @@ theorem NextEnd.reduce (L : Lib c S) (hp : Placed openCode k) (he : OEntry c) (h
         held := w6
         drive := H.drive }
   · -- One row is left.
-    have h1 : ¬1 ≤ m := of_decide_eq_false (cE.symm.trans (W.conds (mrC, false) (by simp [toR])))
+    have h1 : ¬1 ≤ m := of_decide_eq_false (cE.symm.trans (W.conds (mrCl, false) (by simp [toR])))
     obtain rfl : m = 0 := by omega
     have er : r + 1 = c.nv := by omega
     obtain ⟨w1, w2, w3, w4, w5, w6⟩ := fin W

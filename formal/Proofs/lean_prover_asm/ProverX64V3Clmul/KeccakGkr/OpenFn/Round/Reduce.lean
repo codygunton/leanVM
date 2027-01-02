@@ -53,10 +53,10 @@ noncomputable def accN (d : DataMem) (E : RsEnv) : Nat → Sums
 def spTab : List Sym := [.lit gSpillLo, .lit gSpillHi]
 def s60 (h : Sym) : Sym := .bin .shr .W64 h (.lit 60)
 def xoS (a b : Sym) : Sym := .bin .xor .W64 a b
-def zS (h : Sym) : Sym := xoS (.bin .add .W64 h h) h
+def zRed (h : Sym) : Sym := xoS (.bin .add .W64 h h) h
 /-- Lane `j` of a reduction of the words `lo` and `hi`, whose nibble is lane `j` of `lm`, in the code's two orders. -/
-def fA (lo hi : Sym) (lm : List Sym) (j : Nat) : Sym := xoS (xoS (xoS (.bin .shl .W64 (zS hi) (.lit 3)) lo) (zS hi)) (shufLaneSym spTab lm j)
-def fB (lo hi : Sym) (lm : List Sym) (j : Nat) : Sym := xoS (xoS (xoS lo (.bin .shl .W64 (zS hi) (.lit 3))) (zS hi)) (shufLaneSym spTab lm j)
+def fA (lo hi : Sym) (lm : List Sym) (j : Nat) : Sym := xoS (xoS (xoS (.bin .shl .W64 (zRed hi) (.lit 3)) lo) (zRed hi)) (shufLaneSym spTab lm j)
+def fB (lo hi : Sym) (lm : List Sym) (j : Nat) : Sym := xoS (xoS (xoS lo (.bin .shl .W64 (zRed hi) (.lit 3))) (zRed hi)) (shufLaneSym spTab lm j)
 
 end
 
@@ -207,7 +207,7 @@ theorem red_code (lo hi : BitVec 64) : ((lo ^^^ ((hi + hi) ^^^ hi) <<< 3) ^^^ ((
 
 theorem fB_eval [Kraken.Labels] {env : Env} {lo hi : Sym} {lm : List Sym} {j : Nat} (hj : j < 2) (hl : (vlaneAt lm j).eval env = hi.eval env >>> 60) : (fB lo hi lm j).eval env = ProverAsm.Field.reduceHalves (lo.eval env) (hi.eval env) := by
   rw [← red_code, ← shuf_eval hj hl]
-  simp only [fB, zS, xoS, Sym.eval, xor_ap, ProverX64V3Clmul.Trace.add_apply]
+  simp only [fB, zRed, xoS, Sym.eval, xor_ap, ProverX64V3Clmul.Trace.add_apply]
   rw [show ∀ x : BitVec 64, BinOp.apply .shl .W64 x (BitVec.ofNat 64 3) = x <<< 3 from fun x ↦ by simp [BinOp.apply, NativeRustcX64.Sym.low, NativeRustcX64.Sym.ext, NativeRustcX64.Sym.shiftCount]; rfl]
 
 theorem fA_eval [Kraken.Labels] {env : Env} {lo hi : Sym} {lm : List Sym} {j : Nat} (hj : j < 2) (hl : (vlaneAt lm j).eval env = hi.eval env >>> 60) : (fA lo hi lm j).eval env = ProverAsm.Field.reduceHalves (lo.eval env) (hi.eval env) := by

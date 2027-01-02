@@ -182,8 +182,8 @@ theorem SliceEnd.acc {Sr : Nat} (hp : Placed openCode k) (he : OEntry c) (L : Li
     exact t1.trans (t3.trans (t4.trans (t5.trans t6)))
   have T3 : Stay c [] [(0, 16)] s3.data.dmem s6.data.dmem := (K4.stay (bl := []) fun _ h ↦ absurd h List.not_mem_nil).trans
     ((⟨fun j hj ho ↦ W5.lst.frame j hj ho, fun _ h ↦ absurd h List.not_mem_nil⟩ : Stay c [] [(0, 16)] _ _).trans (K6.stay fun _ h ↦ absurd h List.not_mem_nil))
-  have w16 : FW c s6.data 16 acc.toNat := T3.fw (by decide) (fw_of (W3.fw (o := 32) (v := .reg .rax) (by simp [toAcB]) hacc))
-  have w48 : FW c s6.data 48 64 := T3.fw (by decide) (fw_of (W3.fw (o := 64) (v := .lit 64) (x := 64#64) (by simp [toAcB]) rfl))
+  have w16 : FW c s6.data 16 acc.toNat := T3.fw (by decide) (fwOf (W3.fw (o := 32) (v := .reg .rax) (by simp [toAcB]) hacc))
+  have w48 : FW c s6.data 48 64 := T3.fw (by decide) (fwOf (W3.fw (o := 64) (v := .lit 64) (x := 64#64) (by simp [toAcB]) rfl))
   have zero : ∀ i < 196608, s6.data.dmem.get? (acc + BitVec.ofNat 64 i) = some 0 := fun i hi ↦ by
     by_cases h : i < 193536
     · have e4 := z4 i h

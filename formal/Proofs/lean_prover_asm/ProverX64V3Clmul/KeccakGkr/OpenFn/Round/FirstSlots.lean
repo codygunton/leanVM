@@ -61,7 +61,7 @@ abbrev thF : Sym := .bin .add .W64 (.load 1 0 8) (.load 1 8 8)
 abbrev byF : Sym := .bin .shl .W64 thF (.lit 7)
 abbrev nsF : SBool := .cmp .eq .W64 (.bin .and .W64 byF byF) (.lit 0)
 abbrev ovF : SBool := ovC (ovB (.lit 9223372036854775680) byF (.lit 9223372036854775680)) (ovB (.lit 144115188075855871) thF (.lit 144115188075855871))
-def toFa : To where
+def toFaR : To where
   stop := .call "posix_memalign" 889
   rsp := 8
   regs := [(.rdi, .ptr 0 192), (.rsi, .lit 128), (.rdx, byF), (.r12, .lit 128), (.r13, .load 1 8 8), (.rbp, .reg .rbp)]
@@ -92,14 +92,14 @@ end
 public section
 
 theorem faRun : ∃ lv, run code jumpTargets [896, 843, 3443] 821 (vS [20, 8] [1, 2] [(.rsp, .ptr 0 16)] [⟨2, 0, 8, .label "posix_memalign"⟩] [(topologyLabel, 1)] [(.label "posix_memalign@GOTPCREL", 2, 0)]) = some lv ∧
-    lv.all (fun lf ↦ deadLf [] lf || [toHd 3443 tpC true, toHd 843 ovF false, toHd 896 nsF true, toFa].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
+    lv.all (fun lf ↦ deadLf [] lf || [toHdR 3443 tpC true, toHdR 843 ovF false, toHdR 896 nsF true, toFaR].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
 theorem fbRun : ∃ lv, run code jumpTargets [935, 946, 957] 889 (vS [] [] [(.rsp, .ptr 0 16)] [] [] []) = some lv ∧
     lv.all (fun lf ↦ deadLf [] lf || [toTe 848 .r12 [(rfC, true)], toTe 848 .r12 [(nlC 192, true)], toFz, toF4 935 true [(.rsi, .bin .add .W64 (.load 0 192 8) (.lit 384)), (.rdx, .bin .and .W64 (.load 0 80 8) (.lit 144115188075855868))], toF4 946 false []].any (·.ok lf)) = true :=
   ranOk_get (by heavy_decide)
 theorem fcRun : ∃ lv, run code jumpTargets [965] 957 (withB [frAl] (withV [] (vS [] [] [(.rsp, .ptr 0 16)] [] [] []))) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toFc].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
 theorem first_slots_site : (888, some "posix_memalign@GOTPCREL") ∈ callsIn openCode 0 openCode.length := by decide +kernel
 
-theorem inputsT_len (c : OCall) : c.inputsT.toList.length = 4096 := by
+theorem inputsT_cnt (c : OCall) : c.inputsT.toList.length = 4096 := by
   rw [Array.length_toList]
   exact (ProverAsm.Model.KeccakGkr.size_slotWeights ..).trans (by rw [show c.shape.slotLog = 6 from ProverAsm.Model.KeccakGkr.slotLog_shapeOf c.P]; norm_num)
 theorem inSums_len (c : OCall) : c.inSums.toList.length = c.n := by
@@ -131,29 +131,29 @@ theorem FirstMid.toHead (L : Lib c S) (hp : Placed openCode k) (he : OEntry c) (
   refine H.go hp he [(addrOf topologyLabel, 20), (gotAddr "posix_memalign", 8)] [1, 2] (fun _ ↦ 0) (Host.addrOf (k + 889)).toBitVec (dead := []) faRun ⟨rfl, rfl, trivial⟩ ⟨H.run.topoReg he H.rsp H.df, g1, trivial⟩ (ap_ro (by simp; omega)) trivial
     ⟨by exact g2, trivial⟩ ⟨hb1, trivial⟩ ⟨got_al (r := 2) (n := 8) "posix_memalign" rfl rfl, trivial⟩ trivial ⟨trivial, trivial, trivial, rfl, trivial⟩ ⟨ours0 rfl, ours0 rfl, ours0 rfl, ours0 rfl, trivial⟩
     ⟨fun s1 W _ ↦ ?_, fun s1 W _ ↦ ?_, fun s1 W _ ↦ ?_, fun s1 W _ ↦ ?_, trivial⟩
-  · have hc : (!CmpOp.apply .eq .W32 (BinOp.apply .and .W32 ((Sym.load 1 16 4).eval env) ((Sym.load 1 16 4).eval env)) (BitVec.ofNat 64 0)) = true := W.conds (tpC, true) (by simp [toHd])
+  · have hc : (!CmpOp.apply .eq .W32 (BinOp.apply .and .W32 ((Sym.load 1 16 4).eval env) ((Sym.load 1 16 4).eval env)) (BitVec.ofNat 64 0)) = true := W.conds (tpC, true) (by simp [toHdR])
     rw [l2] at hc
     exact absurd hc (by decide)
-  · have hc : ovF.eval env = false := W.conds (ovF, false) (by simp [toHd])
+  · have hc : ovF.eval env = false := W.conds (ovF, false) (by simp [toHdR])
     have e : ovF.eval env = true := ovC_none
       (ovB_low (by rw [lB, nat64 (by omega), show (Sym.lit 9223372036854775680).eval env = BitVec.ofNat 64 9223372036854775680 from rfl, nat64 (by omega)]; omega))
       (ovB_low (by rw [lT, nat64 (by omega), show (Sym.lit 144115188075855871).eval env = BitVec.ofNat 64 144115188075855871 from rfl, nat64 (by omega)]; omega))
     rw [e] at hc
     cases hc
-  · have hc : decide (byF.eval env &&& byF.eval env = BitVec.ofNat 64 0) = true := W.conds (nsF, true) (by simp [toHd])
+  · have hc : decide (byF.eval env &&& byF.eval env = BitVec.ofNat 64 0) = true := W.conds (nsF, true) (by simp [toHdR])
     rw [lB, BitVec.and_self, decNat (by omega) (by decide), decide_eq_true_eq] at hc
     omega
   set bl := P.blocks c c.n with hbl
   have A1 := W.call he H (ours0 rfl) rfl rfl
   have Y1 : Stay c bl [(0, 16), (80, 88), (96, 104), (192, 200), (368, 376), (408, 416), (664, 672)] st.data.dmem s1.data.dmem := stay_of he H.run W.lst (fun _ h ↦ h) (fun _ h ↦ h) fun _ _ _ _ ↦ ⟨id, heap0 rfl⟩
-  have b12 : reg s1.data .r12 = 128#64 := W.regs (.r12, .lit 128) (by simp [toFa])
-  have f1 : ∀ {o : Nat} {v : Sym} {y : Nat}, (0, o + 16, v) ∈ toFa.words → v.eval env = BitVec.ofNat 64 y → y < 2 ^ 64 → FW c s1.data o y := fun {o v y} hm hy hl ↦ by
+  have b12 : reg s1.data .r12 = 128#64 := W.regs (.r12, .lit 128) (by simp [toFaR])
+  have f1 : ∀ {o : Nat} {v : Sym} {y : Nat}, (0, o + 16, v) ∈ toFaR.words → v.eval env = BitVec.ofNat 64 y → y < 2 ^ 64 → FW c s1.data o y := fun {o v y} hm hy hl ↦ by
     have := W.fw hm hy
     rw [FW, of_eq]; rwa [nat64 hl] at this
-  have L1 : FWL c s1.data [(392, 4096), (648, 4096), (352, 9223372036854775680), (64, c.X.T), (80, pe)] := .cons (f1 (v := .reg .r15) (by simp [toFa]) M.r15 (by decide)) (.cons (f1 (v := .reg .r12) (by simp [toFa]) M.r12 (by decide))
-    (.cons (f1 (v := .lit 9223372036854775680) (by simp [toFa]) rfl (by decide)) (.cons (f1 (v := thF) (by simp [toFa]) lT (by omega)) (.cons (f1 (v := .load 1 0 8) (by simp [toFa]) l0 (by omega)) .nil))))
-  refine A1.memalign L he (h0.trans W.reach) (o := 192) ((W.regs (.rdi, .ptr 0 192) (by simp [toFa])).trans (ev_ptrV 192)) (by decide) (by decide) (W.regs (.rsi, .lit 128) (by simp [toFa])) (n := 128 * c.X.T)
-    (by rw [(W.regs (.rdx, byF) (by simp [toFa])).trans lB, nat64 (by omega)]) (by omega) first_slots_site (fun s2 σ2 A2 hax h2 ↦ ?_) fun s2 σ2 q A2 hax hne hal hq h2 Y2 r2 ↦ ?_
+  have L1 : FWL c s1.data [(392, 4096), (648, 4096), (352, 9223372036854775680), (64, c.X.T), (80, pe)] := .cons (f1 (v := .reg .r15) (by simp [toFaR]) M.r15 (by decide)) (.cons (f1 (v := .reg .r12) (by simp [toFaR]) M.r12 (by decide))
+    (.cons (f1 (v := .lit 9223372036854775680) (by simp [toFaR]) rfl (by decide)) (.cons (f1 (v := thF) (by simp [toFaR]) lT (by omega)) (.cons (f1 (v := .load 1 0 8) (by simp [toFaR]) l0 (by omega)) .nil))))
+  refine A1.memalign L he (h0.trans W.reach) (o := 192) ((W.regs (.rdi, .ptr 0 192) (by simp [toFaR])).trans (ev_ptrV 192)) (by decide) (by decide) (W.regs (.rsi, .lit 128) (by simp [toFaR])) (n := 128 * c.X.T)
+    (by rw [(W.regs (.rdx, byF) (by simp [toFaR])).trans lB, nat64 (by omega)]) (by omega) first_slots_site (fun s2 σ2 A2 hax h2 ↦ ?_) fun s2 σ2 q A2 hax hne hal hq h2 Y2 r2 ↦ ?_
   · -- A refusal.
     refine A2.go hp he [] [] (fun _ ↦ 0) (Host.addrOf (k + 848)).toBitVec (dead := []) fbRun trivial trivial ap_nil trivial trivial trivial trivial trivial ⟨rfl, rfl, trivial, trivial, trivial, trivial⟩ ⟨ours0 rfl, ours0 rfl, ours0 rfl, ours0 rfl, ours0 rfl, trivial⟩
       ⟨fun s3 W3 _ ↦ .done _ ⟨.inl ⟨W3.stop.1, ?_⟩, W3.reach⟩, fun s3 W3 _ ↦ .done _ ⟨.inl ⟨W3.stop.1, ?_⟩, W3.reach⟩, fun s3 W3 _ ↦ absurd (W3.conds (rfC, false) (by simp [toFz])) ?_, fun s3 W3 _ ↦ absurd (W3.conds (rfC, false) (by simp [toF4])) ?_, fun s3 W3 _ ↦ absurd (W3.conds (rfC, false) (by simp [toF4])) ?_, trivial⟩
@@ -168,7 +168,7 @@ theorem FirstMid.toHead (L : Lib c S) (hp : Placed openCode k) (he : OEntry c) (
   have wT := raw (L2 (64, c.X.T) (by simp))
   have wpe := raw (L2 (80, pe) (by simp))
   have q' : (Sym.load 0 192 8).eval (VEnv s2.data c.dc [] [] (fun _ ↦ 0) (Host.addrOf (k + 848)).toBitVec) = q := (ev_loadV hq).trans (by simp)
-  have b13 : reg s2.data .r13 = BitVec.ofNat 64 ef := (h2 .r13 rfl).trans ((W.regs (.r13, .load 1 8 8) (by simp [toFa])).trans l1)
+  have b13 : reg s2.data .r13 = BitVec.ofNat 64 ef := (h2 .r13 rfl).trans ((W.regs (.r13, .load 1 8 8) (by simp [toFaR])).trans l1)
   have sm : smF.eval (VEnv s2.data c.dc [] [] (fun _ ↦ 0) (Host.addrOf (k + 848)).toBitVec) = !decide (c.X.T - 1 < 3) := by
     show (!CmpOp.apply .ult .W64 (BinOp.apply .sub .W64 ((Sym.load 0 96 8).eval _ + reg s2.data .r13) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 3)) = _
     rw [ev_loadV wpe, b13, ← BitVec.ofNat_add, ← hsum, sub_apply hT1, ProverX64V3Clmul.Trace.ult_apply (by omega) (by omega)]
@@ -213,7 +213,7 @@ theorem FirstMid.toHead (L : Lib c S) (hp : Placed openCode k) (he : OEntry c) (
     exact
       { body := A5.body
         rbx := (W5.regs (.rbx, .reg .rbx) (by simp [toFc, same])).trans bx4
-        rbp := (k5 _ (by simp)).trans ((h2 .rbp rfl).trans ((W.regs (.rbp, .reg .rbp) (by simp [toFa])).trans M.rbp))
+        rbp := (k5 _ (by simp)).trans ((h2 .rbp rfl).trans ((W.regs (.rbp, .reg .rbp) (by simp [toFaR])).trans M.rbp))
         r12 := (W5.regs (.r12, .reg .r12) (by simp [toFc, same])).trans b124
         r13 := (k5 _ (by simp)).trans b13
         r15 := (W5.regs (.r15, .reg .r15) (by simp [toFc, same])).trans ((Z.regs _ (by simp)).trans ((W3.regs _ (m3 (.r15, .load 0 64 8) (by simp))).trans ((ev_loadV wit).trans (by simp))))
@@ -222,7 +222,7 @@ theorem FirstMid.toHead (L : Lib c S) (hp : Placed openCode k) (he : OEntry c) (
         words := (N4.keep Y5 rfl).append L5
         gammaAt := YY.es rfl M.gammaAt
         nz := M.nz
-        inputs := YY.blk (b := (P.inP, 98304)) (by simp [hbl, StepPtrs.blocks]) (by rw [inputsT_len]) M.inputs
+        inputs := YY.blk (b := (P.inP, 98304)) (by simp [hbl, StepPtrs.blocks]) (by rw [inputsT_cnt]) M.inputs
         sumsAt := YY.blk (b := (P.suP, 24 * c.n)) (by simp [hbl, StepPtrs.blocks]) (by rw [inSums_len]) M.sumsAt
         packAt := fun i hi ↦ eAt_agree (M.packAt i hi) fun t ht ↦ by
           rw [Prove.add_add_ofNat]

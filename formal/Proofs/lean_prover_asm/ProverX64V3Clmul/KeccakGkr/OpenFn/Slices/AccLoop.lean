@@ -45,7 +45,7 @@ def lpS : SState := withB [] (withV [] (vS [24] [1] lpKn [fwV 32 2, ⟨1, 0, 8, 
 /-- After a slot: the next one, or the end. -/
 def lpF : SState := withB [] (withV [] (vS [] [] lpKn []))
 abbrev lpC : SBool := .cmp .eq .W64 (.bin .sub .W64 (.var 1) (.lit 18446744073709551488)) (.reg .rbx)
-def toLp (i : Nat) (b : Bool) : To := { stop := .at i, regs := (.r12, .bin .sub .W64 (.var 1) (.lit 18446744073709551488)) :: same [.rbx, .rbp, .r14], conds := [(lpC, b)] }
+def toSlotEnd (i : Nat) (b : Bool) : To := { stop := .at i, regs := (.r12, .bin .sub .W64 (.var 1) (.lit 18446744073709551488)) :: same [.rbx, .rbp, .r14], conds := [(lpC, b)] }
 def toLpS : To := { stop := .at 2362, regs := [(.rax, .lit 64), (.rdi, .var 4), (.rsi, .var 4), (.rdx, .var 2), (.r10, .lit 0), (.r15, .lit 0), (.rcx, .bin .add .W64 (.var 4) (.lit 196608)), (.r12, .var 1)] ++ same [.rbx, .rbp, .r14] }
 def lpG : SState := withB [] (withV [] (libS "free" [] [(.rax, .lit 64)]))
 def toLpG : To := { stop := .call "free" 2394, rsp := 8, regs := same [.rdi, .rbx, .rbp, .r12, .r14] }
@@ -54,8 +54,8 @@ end
 
 public section
 
-theorem oklpN : walkOk [2333, 2395] 2333 lpN [] [toLp 2333 false, toLp 2395 true] = true := by decide +kernel
-theorem oklpF : walkOk [2333, 2395] 2394 lpF [] [toLp 2333 false, toLp 2395 true] = true := by decide +kernel
+theorem oklpN : walkOk [2333, 2395] 2333 lpN [] [toSlotEnd 2333 false, toSlotEnd 2395 true] = true := by decide +kernel
+theorem oklpF : walkOk [2333, 2395] 2394 lpF [] [toSlotEnd 2333 false, toSlotEnd 2395 true] = true := by decide +kernel
 theorem oklpS : walkOk [2362] 2333 lpS [] [toLpS] = true := by decide +kernel
 theorem oklpG : walkOk [] 2389 lpG [] [toLpG] = true := by decide +kernel
 
@@ -81,29 +81,29 @@ theorem SumLp.turn (hp : Placed openCode k) (he : OEntry c) (L : Lib c S) (hT : 
   -- What follows a slot.
   have fin : ∀ {i : Nat} {b : Bool} {s1 : MachineState} {rs : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64} {ret : BitVec 64} {ro : List Nat} {s2 : MachineState} {σ2 : RtState}, (i = 2333 ∧ b = false ∨ i = 2395 ∧ b = true) → vs 1 = slotOf sl w →
       AtL k c lines ((acc, 196608) :: vecsB v (w + 1) (c.X.T - (w + 1)) ++ (sl, 128 * c.X.T) :: tabsBl c inP ptP Q) sp pf pv σ2 i s2 →
-      Went k c lines ((acc, 196608) :: vecsB v (w + 1) (c.X.T - (w + 1)) ++ (sl, 128 * c.X.T) :: tabsBl c inP ptP Q) sp pf pv σ2 (VEnv s1.data c.dc rs ro vs ret) (toLp i b) s1 s2 →
+      Went k c lines ((acc, 196608) :: vecsB v (w + 1) (c.X.T - (w + 1)) ++ (sl, 128 * c.X.T) :: tabsBl c inP ptP Q) sp pf pv σ2 (VEnv s1.data c.dc rs ro vs ret) (toSlotEnd i b) s1 s2 →
       reg s1.data .rbx = sl + BitVec.ofNat 64 (128 * c.X.T) → reg s1.data .rbp = 64#64 → reg s1.data .r14 = acc + BitVec.ofNat 64 196608 → Reaches s s1 →
       Stay c (vecsB v (w + 1) (c.X.T - (w + 1)) ++ (sl, 128 * c.X.T) :: tabsBl c inP ptP Q) [(0, 16)] st.data.dmem s2.data.dmem → (∀ i < 196608, s2.data.dmem.get? (acc + BitVec.ofNat 64 i) = some (accF a (w + 1) i)) →
       Eventually (step1 Host.exe) R s2 := fun {i b s1 rs vs ret ro s2 σ2} hib hv A W e1 e2 e3 hre Y hb ↦ by
     have g1 : reg s2.data .r12 = slotOf sl (w + 1) := by
-      refine (W.regs (.r12, .bin .sub .W64 (.var 1) (.lit 18446744073709551488)) (by simp [toLp])).trans ?_
+      refine (W.regs (.r12, .bin .sub .W64 (.var 1) (.lit 18446744073709551488)) (by simp [toSlotEnd])).trans ?_
       show BinOp.apply .sub .W64 (vs 1) _ = _
       rw [hv]; exact slotOf_next sl w
-    have g2 : reg s2.data .rbx = sl + BitVec.ofNat 64 (128 * c.X.T) := W.sam e1 (by simp [toLp, same])
+    have g2 : reg s2.data .rbx = sl + BitVec.ofNat 64 (128 * c.X.T) := W.sam e1 (by simp [toSlotEnd, same])
     have sum : SumAt k c lines inP ptP Q sp pf pv sl acc v a (w + 1) i d0 s2 :=
       { at_ := ⟨σ2, A⟩
-        rbp := W.sam e2 (by simp [toLp, same])
+        rbp := W.sam e2 (by simp [toSlotEnd, same])
         words := ⟨Y.fw (by decide) H.sum.words.1, Y.fw (by decide) H.sum.words.2.1, Y.fw (by decide) H.sum.words.2.2.1, Y.fw (by decide) H.sum.words.2.2.2⟩
         slots := fun u h1 h2 ↦ (H.sum.slots u (by omega) h2).keep h2 (fun q hq ↦ Y.bl (sl, 128 * c.X.T) (List.mem_append_right _ (List.mem_cons_self ..)) q hq) fun p hp q hq ↦ Y.bl (p, 196608) (List.mem_append_left _ (vec_mem hp _ _ h1 (by omega))) q hq
         bytes := hb
         stay := H.sum.stay.trans (Y.fit (fun _ h ↦ List.mem_append_right _ (List.mem_cons_of_mem _ h)) (by decide)) }
-    have hc : CmpOp.apply .eq .W64 (BinOp.apply .sub .W64 (vs 1) (BitVec.ofNat 64 18446744073709551488)) (reg s1.data .rbx) = b := W.conds (lpC, b) (by simp [toLp])
+    have hc : CmpOp.apply .eq .W64 (BinOp.apply .sub .W64 (vs 1) (BitVec.ofNat 64 18446744073709551488)) (reg s1.data .rbx) = b := W.conds (lpC, b) (by simp [toSlotEnd])
     rw [hv, slotOf_next, e1] at hc
     rcases hib with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
     · have hne : w + 1 ≠ c.X.T := fun e ↦ by
         rw [show slotOf sl (w + 1) = sl + BitVec.ofNat 64 (128 * c.X.T) by rw [← e]; rfl, ceq_self] at hc
         cases hc
-      exact next s2 (by omega) ⟨sum, g1, g2, W.sam e3 (by simp [toLp, same]), hre.trans W.reach⟩
+      exact next s2 (by omega) ⟨sum, g1, g2, W.sam e3 (by simp [toSlotEnd, same]), hre.trans W.reach⟩
     · refine last s2 (Classical.byContradiction fun hne ↦ ?_) sum (hre.trans W.reach)
       rw [ceq (show slotOf sl (w + 1) ≠ _ from off_ne sl (by omega) (by omega) (by omega))] at hc
       cases hc
@@ -114,7 +114,7 @@ theorem SumLp.turn (hp : Placed openCode k) (he : OEntry c) (L : Lib c S) (hT : 
   · -- No vector.
     have eb : vecsB v w (c.X.T - (w + 1) + 1) = vecsB v (w + 1) (c.X.T - (w + 1)) := by rw [vecsB, h1]; rfl
     rw [eb] at A0
-    have go : ∀ {i : Nat} {b : Bool} (s2 : MachineState), (i = 2333 ∧ b = false ∨ i = 2395 ∧ b = true) → Went k c lines _ sp pf pv σ (VEnv st.data c.dc [(slotOf sl w, 24)] [1] (vals [0#64, slotOf sl w, acc, 0#64, 0#64]) 0) (toLp i b) st s2 → Eventually (step1 Host.exe) R s2 := fun s2 hib W ↦ by
+    have go : ∀ {i : Nat} {b : Bool} (s2 : MachineState), (i = 2333 ∧ b = false ∨ i = 2395 ∧ b = true) → Went k c lines _ sp pf pv σ (VEnv st.data c.dc [(slotOf sl w, 24)] [1] (vals [0#64, slotOf sl w, acc, 0#64, 0#64]) 0) (toSlotEnd i b) st s2 → Eventually (step1 Host.exe) R s2 := fun s2 hib W ↦ by
       have B := W.blocks he A0.run (fun _ h ↦ h) fun _ _ _ _ ↦ heap0 rfl
       refine fin hib rfl (W.at he A0 (ours0 rfl) (.inl rfl) rfl) W H.rbx H.sum.rbp H.r14 H.re ⟨fun j hj ho ↦ W.lst.frame j hj ho, B.sub fun _ h ↦ List.mem_cons_of_mem _ h⟩ fun i hi ↦ ?_
       rw [B _ (List.mem_cons_self ..) _ (inRange_of_lt _ hi), H.sum.bytes i hi]
@@ -147,13 +147,13 @@ theorem SumLp.turn (hp : Placed openCode k) (he : OEntry c) (L : Lib c S) (hT : 
     have C3 := W3.call he A2 (ours0 rfl) (l := "free") (j := 2394) rfl rfl
     have B3 := W3.blocks he A2.run (fun _ h ↦ h) fun _ _ _ _ ↦ heap0 rfl
     have t3 : ∀ {r : Reg64} {x : BitVec 64}, r ∈ xvKept → (r, Sym.reg r) ∈ toLpG.regs → reg s1.data r = x → reg s3.data r = x := fun h1 h2 h ↦ W3.sam ((K2.regs _ h1).trans h) h2
-    refine AtCall.freeAt (l1 := [(acc, 196608)]) (l2 := vecsB v (w + 1) (c.X.T - (w + 1)) ++ (sl, 128 * c.X.T) :: tabsBl c inP ptP Q) (b := (p, 196608)) L he (((H.re.trans W1.reach).trans R2).trans W3.reach) C3 (t3 (by simp) (by simp [toLpG, same]) (g1 (v := .var 4) (by simp [toLpS, same]))) fun s4 σ4 A4 r4 Y4 R4 ↦ ?_
+    refine AtCall.freeTo (l1 := [(acc, 196608)]) (l2 := vecsB v (w + 1) (c.X.T - (w + 1)) ++ (sl, 128 * c.X.T) :: tabsBl c inP ptP Q) (b := (p, 196608)) L he (((H.re.trans W1.reach).trans R2).trans W3.reach) C3 (t3 (by simp) (by simp [toLpG, same]) (g1 (v := .var 4) (by simp [toLpS, same]))) fun s4 σ4 A4 r4 Y4 R4 ↦ ?_
     have t4 : ∀ {r : Reg64} {x : BitVec 64}, calleeSaved r = true → r ∈ xvKept → (r, Sym.reg r) ∈ toLpG.regs → reg s1.data r = x → reg s4.data r = x := fun h0 h1 h2 h ↦ (r4 _ h0).trans (t3 h1 h2 h)
     have e12 : reg s4.data .r12 = slotOf sl w := t4 rfl (by simp) (by simp [toLpG, same]) (g1 (v := .var 1) (by simp [toLpS, same]))
     have Y04 : Stay c (vecsB v (w + 1) (c.X.T - (w + 1)) ++ (sl, 128 * c.X.T) :: tabsBl c inP ptP Q) [(0, 16)] st.data.dmem s4.data.dmem :=
       (⟨fun j hj ho ↦ W1.lst.frame j hj ho, B1.sub mR⟩ : Stay c _ [(0, 16)] _ _).trans ((⟨fun j hj ho ↦ K2.lst.frame j hj ho, B2⟩ : Stay c _ [(0, 16)] _ _).trans
         ((⟨fun j hj ho ↦ W3.lst.frame j hj ho, B3.sub mR⟩ : Stay c _ [(0, 16)] _ _).trans (Y4.fit (fun _ h ↦ List.mem_cons_of_mem _ h) (by decide))))
-    have go : ∀ {i : Nat} {b : Bool} (s5 : MachineState), (i = 2333 ∧ b = false ∨ i = 2395 ∧ b = true) → Went k c lines _ sp pf pv σ4 (VEnv s4.data c.dc [] [] (vals [0#64, slotOf sl w]) 0) (toLp i b) s4 s5 → Eventually (step1 Host.exe) R s5 := fun s5 hib W ↦ by
+    have go : ∀ {i : Nat} {b : Bool} (s5 : MachineState), (i = 2333 ∧ b = false ∨ i = 2395 ∧ b = true) → Went k c lines _ sp pf pv σ4 (VEnv s4.data c.dc [] [] (vals [0#64, slotOf sl w]) 0) (toSlotEnd i b) s4 s5 → Eventually (step1 Host.exe) R s5 := fun s5 hib W ↦ by
       have B := W.blocks he A4.run (fun _ h ↦ h) fun _ _ _ _ ↦ heap0 rfl
       refine fin hib rfl (W.at he A4 (ours0 rfl) (.inl rfl) rfl) W (t4 rfl (by simp) (by simp [toLpG, same]) (W1.sam H.rbx (by simp [toLpS, same]))) (t4 rfl (by simp) (by simp [toLpG, same]) (W1.sam H.sum.rbp (by simp [toLpS, same])))
         (t4 rfl (by simp) (by simp [toLpG, same]) (W1.sam H.r14 (by simp [toLpS, same]))) R4 (Y04.trans ⟨fun j hj ho ↦ W.lst.frame j hj ho, B.sub fun _ h ↦ List.mem_cons_of_mem _ h⟩) fun i hi ↦ ?_

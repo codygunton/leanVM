@@ -88,7 +88,7 @@ theorem FoldAt.highEq (L : SliceLib c S Sq Sf) (hp : Placed openCode k) (he : OE
     · exact (K11.regs .rbx rfl).trans (W10.regs (.rbx, .reg .rbx) (by simp [toTaG, same]))
     · exact (K11.regs .r15 rfl).trans (W10.regs (.r15, .reg .r15) (by simp [toTaG, same]))
   have M := H.low.low_keep hrl (Y11.fit (dr' := [(0, 16), (456, 480)]) (fun _ h ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h)) (by decide)) (by decide)
-  refine cont s11 σ11 lines11 hiP A11 ⟨⟨⟨M.1, (sm .r13 (by simp)).trans H.low.r13, M.2.1, M.2.2.1, M.2.2.2.1, M.2.2.2.2⟩, (sm .rbx (by simp)).trans H.rbx, (sm .r15 (by simp)).trans H.r15, F11, fun e he' h hh i hi ↦ ?_⟩, ⟨fw_of w4, fw_of w5, fw_of w6⟩, t11⟩
+  refine cont s11 σ11 lines11 hiP A11 ⟨⟨⟨M.1, (sm .r13 (by simp)).trans H.low.r13, M.2.1, M.2.2.1, M.2.2.2.1, M.2.2.2.2⟩, (sm .rbx (by simp)).trans H.rbx, (sm .r15 (by simp)).trans H.r15, F11, fun e he' h hh i hi ↦ ?_⟩, ⟨fwOf w4, fwOf w5, fwOf w6⟩, t11⟩
     (Y11.fit hsb (by decide)) r11
   exact (Y11.bl (nbP, 49152) (by simp) _ (inRange_of_lt _ (show 64 * e + 32 * h + i < 49152 by omega))).trans (H.nibs e he' h hh i hi)
 
@@ -113,9 +113,9 @@ theorem HighAt.move (L : SliceLib c S Sq Sf) (hp : Placed openCode k) (he : OEnt
     decide
   have A12 := W12.call he A11 (ours0 rfl) (l := "free") (j := 1968) rfl rfl
   have Y12 : Stay c ((hiP, 24 * 2 ^ (c.nv - 8)) :: (nbP, 49152) :: (tbP, 198912) :: (loP, 6144) :: c.baseB inP ptP) [(0, 16), (192, 248), (416, 440)] st.data.dmem s12.data.dmem := stay_of he A11.run W12.lst (fun _ h ↦ h) (fun _ h ↦ h) fun _ _ _ _ ↦ ⟨id, heap0 rfl⟩
-  have f12 : ∀ {o : Nat} (v : Sym) {y : BitVec 64}, (0, o + 16, v) ∈ toTaH.words → v.eval _ = y → FW c s12.data o y.toNat := fun _ _ hm hy ↦ fw_of (W12.fw hm hy)
+  have f12 : ∀ {o : Nat} (v : Sym) {y : BitVec 64}, (0, o + 16, v) ∈ toTaH.words → v.eval _ = y → FW c s12.data o y.toNat := fun _ _ hm hy ↦ fwOf (W12.fw hm hy)
   have n12 : ∀ {o : Nat} (v : Sym) {y : Nat}, (0, o + 16, v) ∈ toTaH.words → v.eval _ = BitVec.ofNat 64 y → y < 2 ^ 64 → FW c s12.data o y := fun v _ hm hy hlt ↦ by have := f12 v hm hy; rwa [nat_to hlt] at this
-  refine AtCall.freeAt (l1 := TabPtrs.blocks ⟨hiP, nbP, tbP⟩ c) (b := (loP, 6144)) (l2 := c.baseB inP ptP) L.lib he (h0.trans W12.reach) A12 ((W12.regs (.rdi, .reg .rbx) (by simp [toTaH])).trans H.fold.rbx) fun s13 σ13 A13 K13 Z13 r13 ↦ ?_
+  refine AtCall.freeTo (l1 := TabPtrs.blocks ⟨hiP, nbP, tbP⟩ c) (b := (loP, 6144)) (l2 := c.baseB inP ptP) L.lib he (h0.trans W12.reach) A12 ((W12.regs (.rdi, .reg .rbx) (by simp [toTaH])).trans H.fold.rbx) fun s13 σ13 A13 K13 Z13 r13 ↦ ?_
   have hQ : ∀ b ∈ TabPtrs.blocks ⟨hiP, nbP, tbP⟩ c ++ c.baseB inP ptP, b ∈ (hiP, 24 * 2 ^ (c.nv - 8)) :: (nbP, 49152) :: (tbP, 198912) :: (loP, 6144) :: c.baseB inP ptP := fun b hb ↦ by
     simp only [TabPtrs.blocks, List.cons_append, List.nil_append, List.mem_cons] at hb ⊢
     tauto

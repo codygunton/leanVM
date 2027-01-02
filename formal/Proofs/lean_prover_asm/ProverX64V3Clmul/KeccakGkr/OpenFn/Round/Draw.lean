@@ -123,7 +123,7 @@ def toD6 : To where
 abbrev slotS : Sym := .bin .add .W64 (.var 0) (.bin .mul .W64 (.bin .add .W64 (.var 1) (.bin .mul .W64 (.var 1) (.lit 2))) (.lit 8))
 
 /-- The transcript's tag is `0`: the store of `0` is written at the call of `duplex`. -/
-def okTag (lv : Option (List Leaf)) : Bool := match lv with
+def okTagR (lv : Option (List Leaf)) : Bool := match lv with
   | some [lf] => decide (lf.stop = .call duplexSym 1254) && ProverX64V3Clmul.Trace.writesIn [0, 1] lf.S && decide (lf.S.reg .rsp = some (.ptr 0 8)) && decide (lf.S.reg .rdi = some (.ptr 0 160)) && decide (lf.S.reg .rsi = some (.ptr 1 0)) &&
       decide (lf.S.reg .r14 = some (.ptr 0 160)) && [Reg64.rbp, .r12, .r13, .r15].all (fun r ↦ decide (lf.S.reg r = some (.reg r))) && ProveLayer.keepsBy 0 840 [(0, 16)] lf.S.mem && ProverX64V3Clmul.Runtime.wroteAt 1 0 8 (.lit 0) lf.S.mem
   | _ => false
@@ -139,7 +139,7 @@ theorem d1Run : ∃ lv, run code jumpTargets [1231] 1224 (withB [frAl] (withV [(
     lv.all (fun lf ↦ deadLf [] lf || [toD1].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
 theorem d2Run : ∃ lv, run code jumpTargets [] 1231 (vS [] [] [(.rsp, .ptr 0 16)] [] [] []) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toD2].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
 theorem d3Run : ∃ lv, run code jumpTargets [] 1236 (vS [] [] [(.rsp, .ptr 0 16)] [] [] []) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toD3].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
-theorem d4Run : okTag (run code jumpTargets [] 1240 (vS [8] [] [(.rsp, .ptr 0 16), (.rbx, .ptr 1 0)] [⟨1, 0, 8, .lit 0⟩] [] [])) = true := by heavy_decide
+theorem d4Run : okTagR (run code jumpTargets [] 1240 (vS [8] [] [(.rsp, .ptr 0 16), (.rbx, .ptr 1 0)] [⟨1, 0, 8, .lit 0⟩] [] [])) = true := by heavy_decide
 theorem d5Run : ∃ lv, run code jumpTargets [1262, 1264] 1254 (withB [frAl] (withV [] (vS [] [] [(.rsp, .ptr 0 16)] [] [] []))) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toD5 1262 false, toD5 1264 true].any (·.ok lf)) = true :=
   ranOk_get (by heavy_decide)
 theorem d6Run : ∃ lv, run code jumpTargets [1273] 1264 (withB [frAl] (withV [] (vS [24] [] [(.rsp, .ptr 0 16), (.rbx, .var 1)] [⟨0, 352, 8, .var 0⟩] [] [(slotS, 1, 0)]))) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toD6].any (·.ok lf)) = true :=
@@ -175,7 +175,7 @@ theorem AtL.roundTag {R : MachineState → Prop} (hp : Placed openCode k) (he : 
     show c.ps.toNat + 8 ≤ _
     omega
   have h4 := d4Run
-  unfold okTag at h4
+  unfold okTagR at h4
   split at h4
   swap
   · cases h4

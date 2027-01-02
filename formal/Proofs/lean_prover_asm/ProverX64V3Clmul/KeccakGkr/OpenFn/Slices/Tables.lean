@@ -180,7 +180,7 @@ theorem FW.at {c : OCall} {m : MachineData} {o v : Nat} (h : FW c m o v) : WordA
 
 theorem FW.atv {c : OCall} {m : MachineData} {o v : Nat} (h : FW c m o v) (hv : v < 2 ^ 64) : WordAt m.dmem (c.l + BitVec.ofNat 64 (o + 16)) 8 (BitVec.ofNat 64 v).toNat := by rw [nat_to hv]; exact h.at
 
-theorem fw_of {c : OCall} {m : MachineData} {o v : Nat} (h : WordAt m.dmem (c.l + BitVec.ofNat 64 (o + 16)) 8 v) : FW c m o v := by rw [FW, of_eq]; exact h
+theorem fwOf {c : OCall} {m : MachineData} {o v : Nat} (h : WordAt m.dmem (c.l + BitVec.ofNat 64 (o + 16)) 8 v) : FW c m o v := by rw [FW, of_eq]; exact h
 
 /-- `8` less, as the code adds `2^64 - 8`. -/
 theorem sub8_eval [Kraken.Labels] {env : Env} {n : Nat} (h : env.vars 0 = BitVec.ofNat 64 n) (h8 : 8 ≤ n) (hn : n < 2 ^ 64) : (Sym.bin .add .W64 (.var 0) (.lit 18446744073709551608)).eval env = BitVec.ofNat 64 (n - 8) := by
@@ -278,7 +278,7 @@ theorem AtL.goB {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Na
     (fun T hT ↦ mem_of_allOf hB hT) fun T hT st' W ↦ mem_of_allOf cont hT st' W (W.base he H.toBase (mem_of_allOf hB hT))
 
 /-- **A call of `free`** on a block in the middle, and how far the run is. -/
-theorem AtCall.freeAt {R : MachineState → Prop} (L : Lib c S) (he : OEntry c) {j : Nat} {l1 l2 : List Region} {b : Region} (h0 : Reaches s st) (H : AtCall k c lines (l1 ++ b :: l2) sp pf pv σ "free" j st) (hdi : reg st.data .rdi = b.1)
+theorem AtCall.freeTo {R : MachineState → Prop} (L : Lib c S) (he : OEntry c) {j : Nat} {l1 l2 : List Region} {b : Region} (h0 : Reaches s st) (H : AtCall k c lines (l1 ++ b :: l2) sp pf pv σ "free" j st) (hdi : reg st.data .rdi = b.1)
     (cont : ∀ st' σ', AtL k c lines (l1 ++ l2) sp pf pv σ' j st' → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → Stay c (l1 ++ l2) [(0, 16)] st.data.dmem st'.data.dmem → Reaches s st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st :=
   withReach (P := fun st' ↦ ∃ σ', AtL k c lines (l1 ++ l2) sp pf pv σ' j st' ∧ (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ Stay c (l1 ++ l2) [(0, 16)] st.data.dmem st'.data.dmem)
@@ -394,7 +394,7 @@ theorem StepsCut.lowTab (L : SliceLib c S Sq Sf) (hp : Placed openCode k) (he : 
   rw [h8] at A7 w1 w3 t7
   have r7' : reg s7.data .r13 = 6#64 := (K7.regs .r13 rfl).trans ((W6.regs (.r13, .reg .r13) (by simp [toTaE, same])).trans r5)
   have Y57 := Y6.trans Y7
-  exact cont s7 σ7 lines7 loP A7 ⟨K5.keep hrl Y57 (fun _ h ↦ h) (by decide), r7', Y57.fw (by decide) n5, Y57.fw (by decide) m5, ⟨fw_of w1, fw_of w2, fw_of w3⟩, t7⟩ (Y05.trans (Y57.fit (fun _ h ↦ h) (by decide))) r7
+  exact cont s7 σ7 lines7 loP A7 ⟨K5.keep hrl Y57 (fun _ h ↦ h) (by decide), r7', Y57.fw (by decide) n5, Y57.fw (by decide) m5, ⟨fwOf w1, fwOf w2, fwOf w3⟩, t7⟩ (Y05.trans (Y57.fit (fun _ h ↦ h) (by decide))) r7
 
 end
 

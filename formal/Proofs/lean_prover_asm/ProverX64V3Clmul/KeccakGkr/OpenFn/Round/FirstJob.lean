@@ -64,7 +64,7 @@ public section
 
 theorem first_tab : (C12.tabL, spillBytes) ∈ proveImageAll.tables ∧ (C12.tabL, 16) ∈ proveImageAll.aligns := by decide +kernel
 
-theorem firstFit [Kraken.Labels] {c : OCall} {vt1 : Label} (F : RowsFile c vt1 firstK.vt) : SiteFit firstK := ⟨rfl, by decide, by decide +kernel, F.vt2⟩
+theorem firstFit [Kraken.Labels] {c : OCall} {vt1 : Label} (F : RowsFile c vt1 firstK.vt) : SiteFit firstK := ⟨⟨by decide, by decide⟩, by decide, by decide +kernel, F.vt2⟩
 
 section
 variable [Host] {k k1 S : Nat} {c : OCall} {lines : Nat → BitVec 64 × Nat} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {s st : MachineState} {P : StepPtrs} {gamma : E} {sl : BitVec 64} {pe ef : Nat} {vt1 : Label} {q : BitVec 64}
@@ -331,7 +331,7 @@ theorem FirstHead.dispatch (hp : Placed openCode k) (h1 : Placed ProverX64V3Clmu
       gammaAt := Y.es rfl H.gammaAt
       done := rows_done hI hrw (fun w hw ↦ H.zero w hw) D
       nz := H.nz
-      inputs := Y.blk (b := (P.inP, 98304)) (by simp) (by rw [inputsT_len]) H.inputs
+      inputs := Y.blk (b := (P.inP, 98304)) (by simp) (by rw [inputsT_cnt]) H.inputs
       held := Y.held (fun _ h ↦ List.mem_cons_of_mem _ h) H.held
       drive := H.drive }
 

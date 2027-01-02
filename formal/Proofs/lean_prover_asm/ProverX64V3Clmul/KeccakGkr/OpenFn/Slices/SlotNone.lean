@@ -39,7 +39,7 @@ abbrev mK : List Reg64 := [.rbx, .rbp, .r12, .r13, .r14, .r15]
 
 /-- Another turn of four slots, or not; no slot is left after them. -/
 abbrev m4C : SBool := .not (.cmp .eq .W64 (.reg .rsi) (.bin .add .W64 (.lit 4) (.reg .rcx)))
-abbrev mrC : SBool := .cmp .eq .W64 (.bin .and .W64 (.reg .rax) (.reg .rax)) (.lit 0)
+abbrev mrNone : SBool := .cmp .eq .W64 (.bin .and .W64 (.reg .rax) (.reg .rax)) (.lit 0)
 def m4S : SState := withB [] (withV [] (vS [512] [] [(.rsp, .ptr 0 16), (.rdx, .ptr 1 384)] [] [] []))
 def toM4 (i : Nat) (cs : List (SBool × Bool)) : To where
   stop := .at i
@@ -75,7 +75,7 @@ end
 
 public section
 
-theorem okm4 : walkOk [2065, 2076, 2086] 2065 m4S [] [toM4 2065 [(m4C, true)], toM4 2086 [(m4C, false), (mrC, true)], toM4 2076 [(m4C, false), (mrC, false)]] = true := by decide +kernel
+theorem okm4 : walkOk [2065, 2076, 2086] 2065 m4S [] [toM4 2065 [(m4C, true)], toM4 2086 [(m4C, false), (mrNone, true)], toM4 2076 [(m4C, false), (mrNone, false)]] = true := by decide +kernel
 theorem okmr : walkOk [2081] 2076 mrS [] [toMr] = true := by decide +kernel
 theorem okm1 : walkOk [2081, 2086] 2081 m1St [] [toM1 2081 true, toM1 2086 false] = true := by decide +kernel
 
@@ -133,7 +133,7 @@ theorem none_fours (hp : Placed openCode k) (he : OEntry c) (hT : 128 * T < 2 ^ 
       show (!decide (reg st.data .rsi = BitVec.ofNat 64 4 + reg st.data .rcx)) = _
       rw [dx, cx, ← BitVec.ofNat_add, decNat (by omega) (by omega)]
       exact congrArg _ (decide_eq_decide.mpr (by omega))
-    have c5 : mrC.eval (VEnv st.data c.dc [(sl + BitVec.ofNat 64 (128 * (4 * t)), 512)] [] (fun _ ↦ 0)) = decide (T % 4 = 0) := by
+    have c5 : mrNone.eval (VEnv st.data c.dc [(sl + BitVec.ofNat 64 (128 * (4 * t)), 512)] [] (fun _ ↦ 0)) = decide (T % 4 = 0) := by
       show decide (reg st.data .rax &&& reg st.data .rax = BitVec.ofNat 64 0) = _
       rw [BitVec.and_self, ax, decNat (by omega) (by decide)]
     refine H.goW hp he [(sl + BitVec.ofNat 64 (128 * (4 * t)), 512)] (fun _ ↦ 0) (dead := []) (walkOk.ex okm4) ⟨rfl, trivial⟩ rfl ⟨(H.run.block_reg he hsl).sub (by decide) hle, trivial⟩ (ap_one _ _) ⟨?_, trivial⟩ trivial trivial trivial trivial trivial
@@ -147,13 +147,13 @@ theorem none_fours (hp : Placed openCode k) (he : OEntry c) (hT : 128 * T < 2 ^ 
         | exact absurd ht q4
         | exact ih (by omega) A1 m1 m2 m3 m4 m5
     · have q4 := c4.symm.trans (W.conds (m4C, false) (by simp [toM4]))
-      have q5 := c5.symm.trans (W.conds (mrC, true) (by simp [toM4]))
+      have q5 := c5.symm.trans (W.conds (mrNone, true) (by simp [toM4]))
       simp only [Bool.not_eq_false', decide_eq_true_eq] at q4 q5
       obtain ⟨m1, -⟩ := main W
       rw [show 4 * (t + 1) = T by omega] at m1
       exact .done _ (.inl ⟨A1, m1⟩)
     · have q4 := c4.symm.trans (W.conds (m4C, false) (by simp [toM4]))
-      have q5 := c5.symm.trans (W.conds (mrC, false) (by simp [toM4]))
+      have q5 := c5.symm.trans (W.conds (mrNone, false) (by simp [toM4]))
       simp only [Bool.not_eq_false', decide_eq_true_eq, decide_eq_false_iff_not] at q4 q5
       obtain ⟨m1, m2, -, -, m5⟩ := main W
       rw [← q4] at m1 m2
