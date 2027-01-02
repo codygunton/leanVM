@@ -98,7 +98,7 @@ def gpr(h):
     m,p,op=b[1]&31,b[2],b[3]; pp=p&3
     return (m==2 and (pp==0 and op in (0xF2,0xF3,0xF5) or op==0xF7 and pp in (1,3) or pp==3 and op in (0xF5,0xF6))) or (m==3 and pp==3 and op==0xF0)
 def sec(s):
-    if s.dirs is None: return f'FlatSec.mk {N(s.va)} [Kraken.Directive.label "__tls_get_addr@PLT", Kraken.Directive.instr (Instr.regular .W64 .W64 (.jmp (.mem {{ base := some .rip, idx := none, disp := ConstExpr.sub (ConstExpr.label "__tls_get_addr@GOTPCREL") ConstExpr.after_current_instruction }})))] [1, 6] {N(s.size)}'
+    if s.dirs is None: return f'FlatSec.mk {N(s.va)} [Kraken.Directive.label "__tls_get_addr@PLT", Kraken.Directive.instr (Instr.regular .W64 .W64 (.jmp (.mem ⟨some .rip, none, ConstExpr.sub (ConstExpr.label "__tls_get_addr@GOTPCREL") ConstExpr.after_current_instruction, none⟩)))] [1, 6] {N(s.size)}'
     d={'l':lambda x:f'Kraken.Directive.label {S(x)}','n':lambda x:f'Kraken.Directive.nops {N(x)}','w':lambda x:f'Kraken.Directive.word {N(8)} (ConstExpr.label {S(x)})'}
     return f'FlatSec.mk {N(s.va)} {ls(d[k](x) for k,x in s.dirs)} {ls([N(1)]*len(s.dirs))} {N(s.size)}'
 def fnrow(s): return f'(({s.ns}.entryLabel, {s.ns}.code), {N(s.va)}, hexL (nat_lit 0x{s.sizes}) {len(s.sizes)})'
@@ -1274,7 +1274,7 @@ theorem pairs_whole : fs.all (fun r ↦ pairsWhole r.1.2) = true := by
         X=c.X; (p,)=[x for x in X.P if x.dirs is None]; va=p.va
         st=NS(ns='Stub',sizes='6',va=va,size=6,short='stub',dirs=[('L',None,0,va),('I','jmpq\t*__tls_get_addr@GOTPCREL(%rip)',6,va)])
         m=c.add(Mod(G+'CodeStub',[G+'File',G+'Trees',G+'CodeLk','ProverAsm.P02CertSrc.CodeText','ProverAsm.P02CertSrc.HasCode',R+'HexList',R+'Decoder.Gen.Leaves','ProverAsm.Witness.ImageSplit',R+'LayoutShards'],'Code','the code of the linker\'s stub',' Head'))
-        m.t.append('\nnamespace Stub\n\ndef entryLabel : String := "__tls_get_addr@PLT"\n\n/-- The stub: `jmp *__tls_get_addr@GOTPCREL(%rip)`. -/\ndef code : Program :=\n  '+wrap(f'[Kraken.Directive.label "__tls_get_addr@PLT", Kraken.Directive.instr (Instr.regular .W64 .W64 (.jmp (.mem {{ base := some .rip, idx := none, disp := ConstExpr.sub (ConstExpr.label "__tls_get_addr@GOTPCREL") ConstExpr.after_current_instruction }})))]')+'\n\nend Stub\n')
+        m.t.append('\nnamespace Stub\n\ndef entryLabel : String := "__tls_get_addr@PLT"\n\n/-- The stub: `jmp *__tls_get_addr@GOTPCREL(%rip)`. -/\ndef code : Program :=\n  '+wrap(f'[Kraken.Directive.label "__tls_get_addr@PLT", Kraken.Directive.instr (Instr.regular .W64 .W64 (.jmp (.mem ⟨some .rip, none, ConstExpr.sub (ConstExpr.label "__tls_get_addr@GOTPCREL") ConstExpr.after_current_instruction, none⟩)))]')+'\n\nend Stub\n')
         c.fcode(m,'Stub',st)
         m.ab('stubSec','FlatSec Instr ConstExpr',sec(p))
         m.t.append('\n/-- The stub is the function `fStubx`. -/\ntheorem stub_eq : fnSec fStubx = stubSec := by\n  kernel_rfl\n')
