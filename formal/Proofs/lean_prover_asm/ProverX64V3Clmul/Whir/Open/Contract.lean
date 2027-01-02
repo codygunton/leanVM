@@ -132,9 +132,9 @@ structure WitnessAt (a : OpenArgs) (d : DataMem) : Prop where
 /-- **The entry of `LigeroWitness::open`**, with `S` bytes of stack.
 
 - the calling rule, the runtime at `σ`, the pool of `T` threads set up with the workers' scratches `sc`;
-- the result's 48 bytes at RDI, the witness at RSI, the queries, at least one and each a row, at RDX and RCX;
+- the result's 48 bytes at RDI, the witness at RSI, the queries, at least one and each a row, at RDX and RCX, ending below the last address (`high`);
 - the commitment (`WitnessAt`), its leaves the codeword's rows;
-- the sizes: a domain of `2` rows or more whose codeword has at most `2 ^ 61` words, and so few queries that neither a list nor the bytes of the opening overflow their layout;
+- the sizes: a domain of `2` rows or more whose codeword has fewer than `2 ^ 60` words, and so few queries that neither a list nor the bytes of the opening overflow their layout;
 - the constants: the tables with their bytes, the vtables and the `tls_index`es of the dispatch, `SCRATCH`'s linked offset;
 - what is apart: the regions from each other, the stack, the runtime and its GOT slots, the scratches, the pool and what its threads read; the dispatcher's `IN_TASK` and the read-only data of
   the dispatch from all that the call may write. Conditions not shown together: no example state meets the whole entry. -/
@@ -147,12 +147,13 @@ structure OpenPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : N
   rcx : (reg m .rcx).toNat = a.qs.length
   some : a.qs ≠ []
   queries : UsizesAt m.dmem a.q a.qs
+  high : a.q.toNat + 8 * a.qs.length < 2 ^ 64
   rows : ∀ q ∈ a.qs, q < 2 ^ a.N
   witness : WitnessAt a m.dmem
   leaf : ∀ q < 2 ^ a.N, a.word q = (List.range rowWords).map fun l ↦ codewordAt a.N a.start a.lane q l
   result : Mapped m.dmem (reg m .rdi) 48
   dim : 0 < a.N
-  fits : rowWords * 2 ^ a.N ≤ 2 ^ 61
+  fits : rowWords * 2 ^ a.N < 2 ^ 60
   few : a.qs.length * 2 ^ cutOf a.N < 2 ^ 38
   tables : TablesAt m S openTables
   vtables : VtablesAt m.dmem rowsVtables

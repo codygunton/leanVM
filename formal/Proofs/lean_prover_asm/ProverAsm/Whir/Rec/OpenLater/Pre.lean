@@ -104,7 +104,7 @@ theorem open_pre (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecIm
     (hdi : reg m .rdi = fr m0 3136) (hsi : reg m .rsi = fr m0 1680) (hdx : reg m .rdx = q) (hcx : (reg m .rcx).toNat = qs.length)
     (hc : CommitmentHeld own (fr m0 1680) b poly cols level m) (hlanes : FrWord m0 1848 (2 ^ level.fold) m)
     (hq : UsizesAt m.dmem q qs) (hqb : BufOk own (q, 8 * qs.length)) (hn : (laterBufs m0 1680 m ++ [q]).Nodup)
-    (hf : level.fold = 4) (hN : 0 < cols + level.logInvRate) (hN' : cols + level.logInvRate ≤ 55) (hql : qs.length ≤ 1000) (hqs : ∀ x ∈ qs, x < 2 ^ (cols + level.logInvRate)) :
+    (hf : level.fold = 4) (hN : 0 < cols + level.logInvRate) (hN' : cols + level.logInvRate ≤ 54) (hql : qs.length ≤ 1000) (hqs : ∀ x ∈ qs, x < 2 ^ (cols + level.logInvRate)) :
     OpenPre rt Sr σ' T pool wp cell { sc with lines := lines' } (openArgs m0 b poly cols level q qs) m := by
   have H := home_of hE hI htb
   have hA := args_of hE hI
@@ -265,10 +265,16 @@ theorem open_pre (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecIm
           mapped := fun i hi ↦ h.stk_map H (((hfr (o := 1680) (n := witnessBytes) (by decide)).2 _ (inRange_lt' hi)).2.2) }
       leaf := fun r _ ↦ by rw [← hw0]; exact leaf_eq _ _ _ _ _
       result := fun i hi ↦ by rw [hdi]; exact h.stk_map H (((hfr (o := 3136) (n := 48) (by decide)).2 _ (inRange_lt' hi)).2.2)
+      high := by
+        obtain ⟨⟨n, h1, h2⟩, -⟩ := hqb
+        have := (h.la.2.2 _ (h.own.live _ h2)).2.2.2.2.2
+        show q.toNat + 8 * qs.length < 2 ^ 64
+        simp only at h1 this
+        omega
       dim := hN
       fits := by
-        have : 2 ^ (cols + level.logInvRate) ≤ 2 ^ 55 := Nat.pow_le_pow_right (by decide) hN'
-        show 48 * 2 ^ (cols + level.logInvRate) ≤ 2 ^ 61
+        have : 2 ^ (cols + level.logInvRate) ≤ 2 ^ 54 := Nat.pow_le_pow_right (by decide) hN'
+        show 48 * 2 ^ (cols + level.logInvRate) < 2 ^ 60
         omega
       few := by
         have : 2 ^ cutOf (cols + level.logInvRate) ≤ 2 ^ 4 := Nat.pow_le_pow_right (by decide) (by unfold cutOf; split <;> omega)
