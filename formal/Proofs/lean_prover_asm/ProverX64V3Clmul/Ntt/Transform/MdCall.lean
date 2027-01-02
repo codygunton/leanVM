@@ -290,10 +290,157 @@ theorem Call.s820t (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transf
       exact .inl h
     · exact h.elim
 
+
+/-- **`Call.s820t` to its call of `replicate`, with the return's continuation** (BETWEEN-ALTLIB, C3): the run reaches
+the call `st1`, from which every return `st2` of `replicate` (its place 841, RSP `8` above, `FnPost`) is at cut `c841`
+(`At2.call_result`). No contract of `replicate` is asked: the stretch that follows the real run ends inside it, and
+the return comes from the site's own end. The proof is `Call.s820t`'s with `At2.call_result` for `At2.callS`. -/
+theorem Call.s820t_ret (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hit : c.ItOk it)
+    (harg : ∀ q, InRange (off (rspOf c.m0) 8) 8 q → ¬ c.σ.own q ∧ ¬ scratchRet c.m0 c.S q) (hsh : c.OffShared it)
+    (hs : c.PubShared it) (hin : c.InlShared it) (hc : c.CallerOff it) (hcp : c.CallerPool it) (hv : c.MidRo it)
+    (hS : Sr + 624 ≤ c.S)
+    (he : it = c.sc.tbs 0 + addrOf inTaskDtpoffLabel)
+    (hds : planDeepStart c.T c.a.N c.a.numNtts c.a.start ≤ c.a.start) {s : MachineState} (h : c.At820t k it s) :
+    Eventually (step1 Host.exe) (fun st1 => ∃ σ ls,
+      (ReplicateFnPre c.rt Sr σ c.T c.pool c.wp c.cell { c.sc with lines := ls } c.a.numNtts c.a.windowRows
+        (2 ^ (c.a.N - c.a.start)) [] st1.data ∧
+      FnShared Sr σ c.T c.pool c.wp c.cell { c.sc with lines := ls } (fnArgs c.a.numNtts c.a.windowRows [] st1.data)
+        (c.sc.tbs 0 + addrOf inTaskDtpoffLabel) st1.data) ∧
+      ∀ st2 : MachineState, st2.pc = Host.addrOf (k + 841) → rspOf st2.data = rspOf st1.data + 8#64 →
+      FnPost c.rt Sr σ c.T c.pool c.wp c.cell { c.sc with lines := ls } c.a.numNtts 0 c.a.windowRows
+        (2 ^ (c.a.N - c.a.start)) [] st1.data st2.data → c.AtM k it c841 (fun _ => True) st2) s := by
+  obtain ⟨g, σ, ls, hA0, hL⟩ := h
+  have hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c820c (c.TiledAt it) g s (rtRel c.RtGone) :=
+    ⟨hA0.pc, hA0.fixed, ⟨hA0.wf.noWrap, hA0.wf.mapped, hA0.wf.disjointOf⟩, Match.ret hA0.m c820c_free, hA0.kept,
+      hA0.frame, hA0.outer, hA0.born, hA0.p⟩
+  have hT := hA.p
+  have hrl := hT.plan.noLanes
+  have hds : planDeepStart c.T c.a.N c.a.numNtts c.a.start = c.a.start :=
+    Nat.le_antisymm hds (by unfold planDeepStart; exact Nat.le_max_right _ _)
+  obtain ⟨_, _, -, hrdx, hwin, hrcx, hsN, hN63, -⟩ := hp.args
+  have h17 : g 17 = c.fbase := by
+    show g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz
+    rw [← hA.fixed.base, BitVec.add_sub_cancel]
+  have h8 : g 8 = reg c.m0 .r8 := hA.fixed.regs .r8
+  obtain ⟨hok, hcov⟩ := w820t_0
+  have r0 : (c820c.envAt k g s.data).regions[0]? = some (g 17, fsz + 8) := rfl
+  have b1 : (c820c.envAt k g s.data).base 1 = c.a.win := by
+    have h1 : (c820c.envAt k g s.data).base 1 = g Reg64.rdx.idx :=
+      Env.base_eq (regions_at (j := Reg64.rdx.idx) (n := 33) rfl)
+    rw [h1, hA.fixed.regs .rdx]
+    exact hrdx
+  -- the header's words
+  have hd : ∀ {o v : Nat}, o + 8 ≤ 33 → UsizeAt c.m0.dmem (off c.a.win o) v →
+      (c820c.envAt k g s.data).load 1 o 8 = BitVec.ofNat 64 v := fun {o v} ho hu => by
+    refine ProverAsm.Commit.X64.Twiddle.UsizeAt.load ?_
+    rw [b1]
+    refine ProverAsm.Bus.X64.UsizeAt.of_eq hu fun i hi => ?_
+    have hq : InRange c.a.win 33 (off c.a.win o + BitVec.ofNat 64 i) := by
+      rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
+      exact ProverAsm.Runtime.inRange_ofLt (by omega)
+    exact hL.core.mem _ fun hx => hp.header_off hit hin hs hc (Nat.lt_of_lt_of_le hq (by decide))
+      (by rw [hrdx]; exact hq) (.inl hx)
+  have l0 := hd (o := 0) (by decide) (by rw [show off c.a.win 0 = c.a.win from BitVec.add_zero _]; exact hwin.1)
+  have l8 := hd (o := 8) (by decide) hwin.2.1
+  refine At2.walk (cuts := mCuts) (jt := jt) hk hA w820t ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  have hk1 : Kept s.data.dmem st1.data.dmem := hm.kept_ro hA.wf
+  have hL1 : c.Late it σ ls st1.data.dmem := hL.write hp hrl hit hin hs hc hcp hk1
+    ((hm.sameOutside_within hA.wf w820t_w.2).mono fun a ha =>
+      Call.wd_of_lim (k := k) (A := c820c) rfl h17 h8 hT.addr ha)
+  have hM := hL1.toM
+  have L := hM.core
+  obtain ⟨rsp0, rdi0, rsi0, rdx0, rcx0⟩ := w820t_regs
+  have hsp : rspOf st1.data = c.fbase := by
+    have h0 : rspOf st1.data = (c820c.envAt k g s.data).base 0 + BitVec.ofInt 64 0 := hm.regs .rsp _ rsp0
+    rw [h0, Env.base_eq r0, h17, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+  have hdi : reg st1.data .rdi = c.a.w := by
+    have h0 : reg st1.data .rdi = (c820c.envAt k g s.data).load 1 0 8 := hm.regs .rdi _ rdi0
+    rw [h0, l0, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  have hsi : (reg st1.data .rsi).toNat = c.a.windowRows * c.a.numNtts := by
+    have h0 : reg st1.data .rsi = (c820c.envAt k g s.data).load 1 8 8 := hm.regs .rsi _ rsi0
+    rw [h0, l8, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hwin.2.1.1]
+  have hdx : reg st1.data .rdx = 0 := hm.regs .rdx _ rdx0
+  have hcx : (reg st1.data .rcx).toNat = 2 ^ (c.a.N - c.a.start) * c.a.numNtts := by
+    have h0 : reg st1.data .rcx = BinOp.apply .shr .W64 ((c820c.envAt k g s.data).load 1 8 8) (g 2) :=
+      hm.regs .rcx _ rcx0
+    have h2 : g 2 = BitVec.ofNat 64 c.a.start :=
+      ofNat_of_toNat ((congrArg BitVec.toNat (hA.fixed.regs .rcx)).trans hrcx)
+    have hd2 : c.a.windowRows * c.a.numNtts / 2 ^ c.a.start = 2 ^ (c.a.N - c.a.start) * c.a.numNtts := by
+      refine Nat.div_eq_of_eq_mul_left (Nat.two_pow_pos _) ?_
+      rw [hp.rows_full hrl, Nat.mul_right_comm, ← Nat.pow_add, Nat.sub_add_cancel hsN]
+    rw [h0, h2, l8, shr_nat (by omega) hwin.2.1.1, hd2, BitVec.toNat_ofNat, Nat.mod_eq_of_lt]
+    rw [← hd2]
+    exact Nat.lt_of_le_of_lt (Nat.div_le_self _ _) hwin.2.1.1
+  -- `IN_TASK`'s byte
+  have hz : st1.data.dmem.get? it = some 0 := by
+    have b7 : (c820c.envAt k g s.data).base 7 = g 81 := Env.base_eq (regions_at (j := 81) (n := 1) rfl)
+    have h0 : s.data.dmem.get? ((c820c.envAt k g s.data).base 7 + BitVec.ofNat 64 (0 + 0)) =
+        some (Sym.byteOf (BitVec.ofNat 64 0) 0) := hA.m.known ⟨7, 0, 1, .lit 0⟩ (by decide +kernel) 0 (by decide)
+    rw [b7, hT.addr, show it + BitVec.ofNat 64 (0 + 0) = it from BitVec.add_zero _] at h0
+    refine (hm.sameOutside_within hA.wf w820t_w.1 it fun ⟨q, hq, b, sz, hb, h1, h2⟩ => hit.1 ?_).trans h0
+    rw [List.mem_singleton.mp hq] at hb h1 h2
+    have hb' : some (g 17, fsz + 8) = some (b, sz) := r0.symm.trans hb
+    cases hb'
+    rw [h17] at h1 h2
+    exact ⟨_, List.mem_cons_self, inR (Nat.le_trans (Nat.le_add_right _ _) h1) (Nat.lt_of_lt_of_le h2 (by
+      show c.fbase.toNat + 8 ≤ c.fbase.toNat + 640
+      omega))⟩
+  have hpre : ReplicateFnPre c.rt Sr σ c.T c.pool c.wp c.cell { c.sc with lines := ls } c.a.numNtts c.a.windowRows
+      (2 ^ (c.a.N - c.a.start)) [] st1.data ∧
+      FnShared Sr σ c.T c.pool c.wp c.cell { c.sc with lines := ls } (fnArgs c.a.numNtts c.a.windowRows [] st1.data)
+        (c.sc.tbs 0 + addrOf inTaskDtpoffLabel) st1.data := by
+    refine ⟨hM.fnPre hp hrl hsh hin hs hv hS hsp (hm.df.trans hT.df) hdi hsi hcx hdx,
+      hM.fnShared hp hit hsh hin hs hc hcp hv hS hsp he hz fun r hr => ?_⟩
+    simp only [fnArgs, hdx, ite_true, hdi, winRegion, List.mem_singleton] at hr
+    exact hr
+  have quiet : ∀ {q : BitVec 64}, InRegions c.regs q ∨ q = it →
+      ¬ (FnW Sr σ c.T c.pool c.wp { c.sc with lines := ls } st1.data q ∨
+        InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q) := fun hq hx =>
+    hx.elim (hp.regs_fnW hit harg hsh hin hs hc hcp hS hsp L hq) (hp.regs_free hit hin hs hc hq).1
+  refine .done _ ⟨σ, ls, hpre, fun st2 hpc2 hsp2 hpost => ?_⟩
+  refine (fun hB => ⟨_, hB.p.2.choose, hB.p.2.choose_spec.choose, { hB with p := hB.p.1 },
+      hB.p.2.choose_spec.choose_spec⟩) (At2.call_result (B := c841) (H' := fun _ _ => False)
+    (P' := fun g d => (c.MidAt it g d ∧ True) ∧ ∃ σ2 ls2, c.LateM it σ2 ls2 d.dmem ∧ c.RowsD d.dmem) hA hm rfl
+    (Rc := fun q => FnW Sr σ c.T c.pool c.wp { c.sc with lines := ls } st1.data q ∨
+      InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q) hok hpc2 hsp2 hpost fun st2 hpost => ?_)
+  have eg : gC [] [] [] (c820c.envAt k g s.data) st2.data = g := funext fun _ => rfl
+  have hrowsD := Call.fnRows L hp hrl hds hS hsp hdi hdx hL1.core.out hpost
+  obtain ⟨σ2, ls2, hM2⟩ := hM.fnPost hp hS hsp hdi hpost
+  obtain ⟨σ', ls', ⟨⟨-, -, -, -, -, -, -, -⟩, ⟨hsaved, hkept⟩, hdf2, -⟩, -, -, -, hsame⟩ := hpost
+  rw [eg]
+  refine ⟨⟨fun q hq => ?_, fun q hq => ?_, fun r b n hr i hi hx => ?_, hkept.map_rt (f := fun R a =>
+      (FnW Sr σ c.T c.pool c.wp { c.sc with lines := ls } st1.data a ∨
+        InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) a) ∧ (R a ∨ Unm c.m0 a))
+      fun _ hx => ⟨.inl (.inr (.inl hx)), .inl (L.rtMem_gone hx)⟩, hsaved⟩, fun x hx => absurd hx List.not_mem_nil,
+    fresh2_none (by decide), fun q hq => ?_, fun q hq => absurd hq List.not_mem_nil, fun a h => ?_,
+    ⟨⟨hdf2, hT.plan.logD, hT.plan.deepStart, hT.plan.maxG, hT.plan.num, hT.addr, hT.stk, hT.tls⟩, trivial⟩, σ2, ls2,
+    hM2, hrowsD⟩
+  · refine (hsame q fun hx => hq (.inr (.inl (.inl hx)))).trans ?_
+    rw [hdi]
+    exact writeWin_off hp.window_facts.1 fun hx => hq (.inr (.inl (.inr hx)))
+  · exact .inl fun hr => quiet (.inl hr) hq
+  · refine quiet ?_ hx
+    by_cases hb : r ∈ c820c.born
+    · have hb : r ∈ [7] := hb
+      obtain rfl := List.mem_singleton.mp hb
+      have h7 : (c820c.envAt k g s.data).regions[7]? = some (g 81, 1) := rfl
+      have hb1 : (g 81, 1) = (b, n) := Option.some.inj (h7.symm.trans hr)
+      cases hb1
+      obtain rfl : i = 0 := by omega
+      exact .inr ((BitVec.add_zero _).trans hT.addr)
+    · exact .inl (Classical.not_not.mp (hA.outer r b n hr hb i hi))
+  · exact mid_alias (k := k) (B := c841) rfl rfl hT.stk q hq
+  · rcases covered_cov (H' := fun _ => False) (gC_gok [] [] [] (c820c.envAt k g s.data) st2.data) hcov
+      (fun _ h => h) a h with h | h
+    · rw [eg] at h
+      exact .inl h
+    · exact h.elim
+
 end
 
 end
 
 #guard_axioms Call.s820t
+#guard_axioms Call.s820t_ret
 
 end ProverX64V3Clmul.Ntt.Transform
