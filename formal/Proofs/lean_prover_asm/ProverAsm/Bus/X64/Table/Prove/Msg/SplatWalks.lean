@@ -49,33 +49,5 @@ sym_walk wSplatL := run code jumpTargets [1506, 1521] (splatT 1506 .r15).i (spla
 sym_walk wSplatR := run code jumpTargets [1594, 1609] (splatT 1594 .r10).i (splatT 1594 .r10).S
 
 end
-public meta section
-open NativeRustcX64.Sym in
-partial def pS : NativeRustcX64.Sym → String
-  | .var i => s!"v{i}"
-  | .lit n => s!"#{n}"
-  | .ptr r o => s!"p{r}+{o}"
-  | .bin .xor _ a b => s!"({pS a}^{pS b})"
-  | .bin .clmul _ a b => s!"L[{pS a},{pS b}]"
-  | .bin .clmulhi _ a b => s!"H[{pS a},{pS b}]"
-  | .bin .add _ a b => s!"({pS a}+{pS b})"
-  | .bin .mul _ a b => s!"({pS a}*{pS b})"
-  | .bin .shl _ a b => s!"({pS a}<<{pS b})"
-  | .bin .shr _ a b => s!"({pS a}>>{pS b})"
-  | .bin .and _ a b => s!"({pS a}&{pS b})"
-  | .bin .or _ a b => s!"({pS a}|{pS b})"
-  | .bin .sub _ a b => s!"({pS a}-{pS b})"
-  | .bin _ _ a b => s!"OP[{pS a},{pS b}]"
-  | .un _ _ a => s!"U[{pS a}]"
-  | .label l => s!"lab {l}"
-  | _ => "<>"
-end
 
-public meta section
-open NativeRustcX64 NativeRustcX64.Sym in
-def pL (lf : Leaf) : String := s!"LEAF {(repr lf.stop).pretty 100000} R {(([Reg64.rax,.rbx,.rcx,.rdx,.rsi,.rdi,.rbp,.rsp,.r8,.r9,.r10,.r11,.r12,.r13,.r14,.r15].filterMap fun q => (lf.S.reg q).bind fun v => if pS v = "<>" then none else some s!"{(repr q).pretty}:{pS v}"))} M {(lf.S.mem.map fun w => s!"{w.r},{w.off},{w.n}:{pS w.v}")} C {(repr lf.conds).pretty 100000}"
-open NativeRustcX64 NativeRustcX64.Sym in
-def pV (lf : Leaf) : String := s!"LEAF V {(lf.S.vregs.map fun (p : RegMm × List Sym) => s!"{(repr p.1).pretty}:{p.2.map pS}")}"
-end
-#eval IO.println (String.intercalate "\n" ((((run code jumpTargets [1506,1521] (splatT 1506 .r15).i (splatT 1506 .r15).S).getD []).map fun l => [pL l, pV l]).flatten))
 end ProverAsm.Bus.X64.Table.Prove.Msg
