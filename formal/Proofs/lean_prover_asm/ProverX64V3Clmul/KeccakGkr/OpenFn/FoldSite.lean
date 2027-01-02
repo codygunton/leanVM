@@ -52,7 +52,7 @@ abbrev foldCuts (l : List Nat) : List Nat := l ++ [248] ++ (jumpTargets.map Prod
   slots := [(64, 8, .it), (144, 8, .lock), (56, 4, .zero)]
   hslots := [(64, 8, .it)]
   callRegs := [(.rbx, .kept .rbx)]
-  outRegs := [(.rbx, .kept .rbx), (.r15, .it), (.r13, .word 904), (.rbp, .word 912)]
+  outRegs := [(.rbx, .kept .rbx), (.r15, .it), (.r13, .word 904), (.rbp, .word 912), (.rcx, .sym (.lit 384307168202282326))]
   headRegs := [(.r13, .word 904), (.rbp, .word 912)]
   itO := 64
 

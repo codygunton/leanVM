@@ -145,11 +145,13 @@ theorem push_first (L : Lib c S) (hp : Placed code k) (he : OEntry c) (H : At250
   -- What both ends have.
   have fin : ∀ (T : To) st3, T.hp = [(1, [(0, 8)])] → (1, 0, Sym.reg .r14) ∈ T.words → Went k c lines ((reg st2.data .rax, 32) :: ([] ++ inB inP :: c.mv.taken)) c.sp1 c.pf c.h.proof σ2
       (VEnv st2.data c.dc [(reg st2.data .rax, 32)] [] (fun _ ↦ 0) (Host.addrOf (k + 3752)).toBitVec) T st2 st3 →
-      EsF st3.data.dmem inP 4096 (fun i ↦ c.inputsT.getD i 0) ∧ SlV c (reg st2.data .rax) 4 (s + 1) st3.data.dmem := fun T st3 hT hw W ↦ by
+      EsF st3.data.dmem inP 4096 (fun i ↦ c.inputsT.getD i 0) ∧ SlV c (reg st2.data .rax) 4 (s + 1) st3.data.dmem ∧ BlSame c.mv.taken c.m0.dmem st3.data.dmem := fun T st3 hT hw W ↦ by
     have hb3 : BlSame [inB inP] st2.data.dmem st3.data.dmem := W.blocks he H2.run (fun b hb ↦ by rw [List.mem_singleton.mp hb]; simp) fun b hb q hq hq' ↦ by
       rw [List.mem_singleton.mp hb] at hq
       exact H2.run.head_off he (b' := inB inP) (by simp) hq (heap1 hT (b := reg st2.data .rax) (n := 32) rfl hq')
-    refine ⟨EsF.same (m := 98304) hI.ins ((hb1.trans (hbl.sub fun b hb ↦ by rw [List.mem_singleton.mp hb]; simp)).trans hb3) (List.mem_singleton_self _) (show 24 * 4096 ≤ 98304 by decide), by simp, by rw [H.slots]; exact (by decide : 1 ≤ 4), by rw [H.slots]; simp, ?_⟩
+    refine ⟨EsF.same (m := 98304) hI.ins ((hb1.trans (hbl.sub fun b hb ↦ by rw [List.mem_singleton.mp hb]; simp)).trans hb3) (List.mem_singleton_self _) (show 24 * 4096 ≤ 98304 by decide), ⟨by simp, by rw [H.slots]; exact (by decide : 1 ≤ 4), by rw [H.slots]; simp, ?_⟩,
+      hI.held.trans (((W1.blocks he hI.at_.run (fun b hb ↦ List.mem_cons_of_mem _ hb) fun _ _ _ _ ↦ heap0 rfl).trans (hbl.sub fun b hb ↦ List.mem_cons_of_mem _ hb)).trans
+        (W.blocks he H2.run (fun b hb ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb)) fun b hb q hq hq' ↦ H2.run.head_off he (b' := b) (List.mem_cons_of_mem _ hb) hq (heap1 hT (b := reg st2.data .rax) (n := 32) rfl hq')))⟩
     rw [H.slots]
     intro i hi
     obtain rfl : i = 0 := by simpa using hi
@@ -167,19 +169,19 @@ theorem push_first (L : Lib c S) (hp : Placed code k) (he : OEntry c) (H : At250
     exact hne h
   · have H3 := W.at he H2 (hOurs _ rfl) (.inl rfl) rfl
     have h64 : s + 1 = 64 := by have := hcmp _ (W.conds _ (List.mem_singleton_self _)); have h0 := H.lt; simp at this; omega
-    obtain ⟨e1, e2⟩ := fin _ st3 rfl (by simp [toPu1]) W
+    obtain ⟨e1, e2, e3⟩ := fin _ st3 rfl (by simp [toPu1]) W
     have hw := W.fws [(80, .ptr 1 0, reg st2.data .rax), (32, .lit 4, BitVec.ofNat 64 4)] (by simp [toPu1]) ⟨BitVec.add_zero _, rfl, trivial⟩
     rw [h64] at e2
-    refine .done _ (.inl ⟨_, σ2, .inl ⟨⟨H3, W.fwKeep (hws.keep K2.lst (offW_of rfl)), e1, hI.al⟩, e2, ?_, hw.append (W.fwKeep (hv1.keep K2.lst (offW_of rfl)))⟩⟩)
+    refine .done _ (.inl ⟨_, σ2, .inl ⟨⟨H3, W.fwKeep (hws.keep K2.lst (offW_of rfl)), e1, hI.al, e3⟩, e2, ?_, hw.append (W.fwKeep (hv1.keep K2.lst (offW_of rfl)))⟩⟩)
     have hs64 : slotsUpto c.inputsT 64 = [s] := by have := H.slots; rwa [h64] at this
     rw [hs64]
     exact W.regs (.r12, .lit 1) (by simp [toPu1])
   · have H3 := W.at he H2 (hOurs _ rfl) (.inl rfl) rfl
     have h64 : s + 1 < 64 := by have := hcmp _ (W.conds _ (List.mem_singleton_self _)); simpa using this
-    obtain ⟨e1, e2⟩ := fin _ st3 rfl (by simp [toPu2]) W
+    obtain ⟨e1, e2, e3⟩ := fin _ st3 rfl (by simp [toPu2]) W
     have hw := W.fws [(56, .ptr 1 0, reg st2.data .rax), (64, .lit 4, BitVec.ofNat 64 4)] (by simp [toPu2]) ⟨BitVec.add_zero _, rfl, trivial⟩
     have rg : ∀ r v, (r, v) ∈ toPu2.regs → reg st3.data r = v.eval _ := fun r v h ↦ W.regs (r, v) h
-    refine .done _ (.inl ⟨_, σ2, .inr ⟨⟨H3, W.fwKeep (hws.keep K2.lst (offW_of rfl)), e1, hI.al⟩, h64, e2, (rg .r8 (.ptr 1 0) (by simp [toPu2])).trans (BitVec.add_zero _), ?_, rg .r10 (.ptr 0 272) (by simp [toPu2]),
+    refine .done _ (.inl ⟨_, σ2, .inr ⟨⟨H3, W.fwKeep (hws.keep K2.lst (offW_of rfl)), e1, hI.al, e3⟩, h64, e2, (rg .r8 (.ptr 1 0) (by simp [toPu2])).trans (BitVec.add_zero _), ?_, rg .r10 (.ptr 0 272) (by simp [toPu2]),
       rg .r11 (.lit 1152921504606846975) (by simp [toPu2]), ?_, rg .r14 (.lit 1) (by simp [toPu2]), (rg .r15 (.reg .r15) (by simp [toPu2])).trans ((hsv .r15 (by simp) rfl).trans H.rg.r15),
       (rg .rbx (.reg .rbx) (by simp [toPu2])).trans hbx, (rg .rbp (.reg .rbp) (by simp [toPu2])).trans hbp, hw.append (W.fwKeep (hv1.keep K2.lst (offW_of rfl)))⟩⟩)
     · refine (rg .r9 (.bin .add .W64 (.lit 40) (.reg .r13)) (by simp [toPu2])).trans ?_

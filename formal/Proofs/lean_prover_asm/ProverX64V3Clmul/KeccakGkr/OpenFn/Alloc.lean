@@ -101,6 +101,12 @@ theorem BlSame.trans {bl : List Region} {d d1 d2 : DataMem} (h : BlSame bl d d1)
 omit [Kraken.Labels] in
 theorem BlSame.sub {bl bl' : List Region} {d d' : DataMem} (h : BlSame bl d d') (hs : ∀ b ∈ bl', b ∈ bl) : BlSame bl' d d' := fun b hb ↦ h b (hs b hb)
 
+/-- **The moved arguments' blocks stay** as at the entry. -/
+theorem ORun.held {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {m : MachineData} (he : OEntry c) (h : ORun c lines bl sp' pf' pv σc m) (hs : ∀ b ∈ c.mv.taken, b ∈ bl)
+    (w : BlSame c.mv.taken c.m0.dmem m.dmem) {m' : MachineData} {σ2 : RtState} {r : Nat} {G D : BitVec 64 → Prop} {dr : List (Nat × Nat)} (L : LSt c.dc r (KeepBut c σc m.dmem G D) dr m σ2 m')
+    (hD : ∀ b ∈ c.mv.taken, ∀ q, InRange b.1 b.2 q → ¬G q ∧ ¬D q) : BlSame c.mv.taken c.m0.dmem m'.dmem :=
+  w.trans fun b hb q hq ↦ h.block_keep he (hs b hb) L hq (hD b hb q hq).1 (hD b hb q hq).2
+
 omit [Kraken.Labels] in
 /-- A word of a block that stays. -/
 theorem BlSame.word {bl : List Region} {d d' : DataMem} (h : BlSame bl d d') {p : BitVec 64} {m : Nat} (hb : (p, m) ∈ bl) {o n v : Nat} (ho : o + n ≤ m) (hw : WordAt d (p + BitVec.ofNat 64 o) n v) :

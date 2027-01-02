@@ -184,7 +184,7 @@ theorem GrpAt.same {d d' : DataMem} (h : GrpAt d vP hd.ptr gs) (hc : gs.length �
 /-- **Across a stretch that writes nothing.** -/
 theorem GrpS.keep (he : OEntry c) (h : GrpS k c lines inP vP C hd gs l j σc st) {rs : List Reg64} (K : Ke c rs [(0, 16)] (fun _ ↦ False) (fun _ ↦ False) σc σc st st') (hr : ∀ r ∈ [Reg64.r13, .r14, .r15], r ∈ rs)
     (H : AtL k c lines ((hd.block 24 ++ [(vP, 8 * C)]) ++ inB inP :: c.mv.taken) c.sp1 c.pf c.h.proof σc j' st') : GrpS k c lines inP vP C hd gs l j' σc st' where
-  in_ := h.in_.keep he K H fun _ _ ↦ ⟨id, id⟩
+  in_ := h.in_.keep he K H fun _ _ _ _ ↦ ⟨id, id⟩
   v := h.v.same (K.blk he h.in_.at_.run (fun b hb ↦ by rw [List.mem_singleton.mp hb]; simp) fun _ _ _ _ ↦ ⟨id, id⟩)
   r13 := (K.regs .r13 (hr _ (by simp))).trans h.r13
   r14 := (K.regs .r14 (hr _ (by simp))).trans h.r14
@@ -280,7 +280,8 @@ theorem grp_head (hg : GrowOneAbortFor growOneSym 24 8 c.rt S) (hS : Fits c S) (
     have hw3 := K3.fw (hw2.sub (ws' := [(80, vP), (32, BitVec.ofNat 64 C)]) (by simp))
     have hinP : inP ∈ [inP] := List.mem_singleton_self _
     have G3 : GrpS k c lines inP vP C h' gs l 399 σ3 st3 := {
-      in_ := ⟨by rw [hbk]; exact H3, K3.fw (W2.fwKeep G1.in_.ws), (G1.in_.ins.same (m := 98304) hb2 (by simp) (by decide)).same (m := 98304) hbl3 (by simp) (by decide), G1.in_.al⟩
+      in_ := ⟨by rw [hbk]; exact H3, K3.fw (W2.fwKeep G1.in_.ws), (G1.in_.ins.same (m := 98304) hb2 (by simp) (by decide)).same (m := 98304) hbl3 (by simp) (by decide), G1.in_.al,
+        G1.in_.held.trans ((hb2.sub fun b hb ↦ List.mem_append_right _ (List.mem_cons_of_mem _ hb)).trans (hbl3.sub fun b hb ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb)))⟩
       v := (G1.v.same (hb2.sub (by simp))).same (hbl3.sub (by simp))
       r13 := (hk3 .r13 (by simp)).trans G1.r13
       r14 := (hk3 .r14 (by simp)).trans G1.r14
@@ -369,7 +370,7 @@ theorem grp_push (hp : Placed code k) (he : OEntry c) (H : At374 k c lines inP v
     have hfl : (gs ++ [l.take g]).flatten.length = gs.flatten.length + g := by simp [htl]
     have hlen : (gs ++ [l.take g]).length = gs.length + 1 := by simp
     refine ⟨{
-      in_ := H.g.in_.keep he K4 H4 fun q hq ↦ ⟨id, fun hq' ↦ ?_⟩
+      in_ := H.g.in_.keep he K4 H4 fun b hb q hq ↦ ⟨id, fun hq' ↦ ?_⟩
       v := H.g.v.same (hb4.sub (by simp))
       r13 := ?_
       r14 := (K4.regs .r14 (by simp)).trans H.g.r14
@@ -382,7 +383,7 @@ theorem grp_push (hp : Placed code k) (he : OEntry c) (H : At374 k c lines inP v
       grp := ?_ }, ?_, ?_, ?_, ?_⟩
     · have hR' := hR
       rw [hbk] at hR'
-      exact hR'.head_off he (b' := inB inP) (by simp) hq (hOurs _ rfl q hq')
+      exact hR'.head_off he (b' := b) (List.mem_cons_of_mem _ hb) hq (hOurs _ rfl q hq')
     · refine (W.regs (.r13, .bin .add .W64 (.reg .r13) (.bin .mul .W64 (.reg .rbp) (.lit 8))) (by simp [toPg])).trans ?_
       show BinOp.apply .add .W64 (reg st.data .r13) (BinOp.apply .mul .W64 (reg st.data .rbp) (BitVec.ofNat 64 8)) = _
       rw [H.g.r13, hbp, ProverX64V3Clmul.Trace.mul_apply, addp_apply, hfl]
@@ -441,7 +442,7 @@ theorem groups_run (hg : GrowOneAbortFor growOneSym 24 8 c.rt S) (hS : Fits c S)
     ⟨(fun q h ↦ absurd h (heap0 rfl)), trivial⟩ ⟨fun st1 H1 W ↦ .done _ (.inl ?_), trivial⟩) fun st1 H1 _ ↦ grp_loop hg hS hp he _ (Nat.le_refl _) H1
   have K1 : Ke c [.r12] [(0, 16)] (fun _ ↦ False) (fun _ ↦ False) σc σc st st1 := W.kf fun r hr ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_map_of_mem hr)))
   have hw := W.fwKeep H.ws
-  refine ⟨⟨H.in_.keep he K1 (bl' := (⟨0, 8⟩ : VecHdr).block 24 ++ [(vP, 8 * C)]) H1 fun _ _ ↦ ⟨id, id⟩, H.v.same (K1.blk he H.in_.at_.run (fun b hb ↦ by rw [List.mem_singleton.mp hb]; simp) fun _ _ _ _ ↦ ⟨id, id⟩),
+  refine ⟨⟨H.in_.keep he K1 (bl' := (⟨0, 8⟩ : VecHdr).block 24 ++ [(vP, 8 * C)]) H1 fun _ _ _ _ ↦ ⟨id, id⟩, H.v.same (K1.blk he H.in_.at_.run (fun b hb ↦ by rw [List.mem_singleton.mp hb]; simp) fun _ _ _ _ ↦ ⟨id, id⟩),
     (W.regs (.r13, .var 1) (by simp [toLp])).trans (BitVec.add_zero _).symm, W.regs (.r14, .ptr 0 104) (by simp [toLp]), W.regs (.r15, .lit 9223372036854775808) (by simp [toLp]),
     hw.sub (by simp), (List.nil_append _).symm, List.nil_append _, Nat.le_refl _, Nat.zero_le _, fun t ht ↦ absurd ht (Nat.not_lt_zero _)⟩, H.v.ne, (K1.regs .r12 (by simp)).trans H.r12, hw.sub (by simp)⟩
 

@@ -55,6 +55,8 @@ structure InAt [Host] (k : Nat) (c : OCall) (lines : Nat → BitVec 64 × Nat) (
   ws : FWs c st.data.dmem (inWs c inP)
   ins : EsF st.data.dmem inP 4096 fun i ↦ c.inputsT.getD i 0
   al : inP.toNat % 8 = 0
+  /-- The moved arguments' blocks have the bytes of the entry. -/
+  held : BlSame c.mv.taken c.m0.dmem st.data.dmem
 
 /-- At `slot_weights`. -/
 def toSw : To where
@@ -110,9 +112,10 @@ theorem OEntry.nv_lt (he : OEntry c) : c.nv < 56 := by
 
 /-- **Across a stretch** that writes none of the words and takes or writes nothing of the block. -/
 theorem InAt.keep (he : OEntry c) (h : InAt k c lines bl inP σc i st) {rs : List Reg64} {dr : List (Nat × Nat)} {G D : BitVec 64 → Prop} (K : Ke c rs dr G D σc σ' st st')
-    (H : AtL k c lines' (bl' ++ inB inP :: c.mv.taken) c.sp1 c.pf c.h.proof σ' j st') (hD : ∀ q, InRange inP 98304 q → ¬G q ∧ ¬D q)
+    (H : AtL k c lines' (bl' ++ inB inP :: c.mv.taken) c.sp1 c.pf c.h.proof σ' j st') (hD : ∀ b ∈ inB inP :: c.mv.taken, ∀ q, InRange b.1 b.2 q → ¬G q ∧ ¬D q)
     (ho : (((inWs c inP).map (·.1)).all fun o ↦ decide (o + 8 ≤ 840) && dr.all fun ab ↦ decide (o + 8 ≤ ab.1) || decide (ab.2 ≤ o)) = true := by rfl) : InAt k c lines' bl' inP σ' j st' :=
-  ⟨H, K.fw h.ws ho, h.ins.same (K.blk he h.at_.run (bl' := [inB inP]) (fun b hb ↦ by rw [List.mem_singleton.mp hb]; simp) fun b hb q hq ↦ by rw [List.mem_singleton.mp hb] at hq; exact hD q hq) (List.mem_singleton_self _) (by decide), h.al⟩
+  ⟨H, K.fw h.ws ho, h.ins.same (K.blk he h.at_.run (bl' := [inB inP]) (fun b hb ↦ by rw [List.mem_singleton.mp hb]; simp) fun b hb q hq ↦ hD b (List.mem_singleton.mp hb ▸ List.mem_cons_self ..) q hq) (List.mem_singleton_self _) (by decide), h.al,
+    h.at_.run.held he (fun b hb ↦ List.mem_append_right _ (List.mem_cons_of_mem _ hb)) h.held K.lst fun b hb ↦ hD b (List.mem_cons_of_mem _ hb)⟩
 
 /-- **The scan's start** (directive `73`). -/
 structure At73 (k : Nat) (c : OCall) (lines : Nat → BitVec 64 × Nat) (inP : BitVec 64) (σc : RtState) (st : MachineState) : Prop where
@@ -160,6 +163,9 @@ theorem slotOne_run {S Sc : Nat} (hsw : SlotWeightsAbort c.rt S Sc c.X) (hSc : 1
     (fun st' ha hr' ↦ .inr (.inl (stop_sub (mem_subs callSw (by decide +kernel)) (hre1.trans W.reach) H2.pc hr' ha)))
     fun st3 σ3 lines3 inP hpc3 hsv R3 L3 w0 w8 w16 hE3 hal hre3 ↦ ?_
   have hsh : ∀ q, LineB c c.lines q ∨ (c.X.W c.lines st2.data.dmem q ∨ False) → c.X.Shared c.lines st2.data.dmem q := fun q hq ↦ hq.elim (fun hq ↦ .inl (.inr (.inr hq))) fun hq ↦ .inl (hq.resolve_right id)
+  have d3 : BlSame c.mv.taken c.m0.dmem st3.data.dmem := H2.run.held he (fun _ h ↦ h) (H.held.trans (.trans (fun _ _ q _ ↦ hm q) (W.blocks he H1.run (fun _ h ↦ h) fun _ _ _ _ ↦ heap0 rfl))) L3 fun b hb q hq ↦
+    have ho := (H2.run.blOff b hb q hq).1
+    ⟨fun h ↦ ho (hsh q (.inl h)), fun h ↦ ho (hsh q (.inr h))⟩
   have H3 := H2.back he hpc3 L3 (fun q hq hs ↦ H2.run.stackX q (.inl hs) (hsh q hq)) R3
   have hslot : 64 * 2 ^ c.shape.slotLog = 4096 := by show 64 * 2 ^ LeanVM.log2Ceil (25 * (24 / 12)) = 4096; decide
   rw [hslot] at H3 w0 w16 hE3
@@ -187,7 +193,7 @@ theorem slotOne_run {S Sc : Nat} (hsw : SlotWeightsAbort c.rt S Sc c.X) (hSc : 1
   have hs34 : BlSame [inB inP] st3.data.dmem st4.data.dmem := W4.blocks he hR3 (fun b hb ↦ List.mem_cons.mpr (.inl (List.mem_singleton.mp hb))) fun _ _ _ _ ↦ heap0 rfl
   have hE4 : EsF st4.data.dmem inP 4096 fun i ↦ (ProverAsm.Model.KeccakGkr.slotWeights c.shape c.cl 0 2).getD i 0 :=
     EsF.same (m := 98304) hE3 hs34 (List.mem_singleton_self _) (show 24 * 4096 ≤ 98304 by decide)
-  refine ⟨⟨H4, hall.sub fun p hp' ↦ ?_, by rw [hin]; exact hE4, hal⟩, hrg4 .r8 (.var 1) (by simp [toScan0]), hrg4 .r15 (.lit 4096) (by simp [toScan0]), hrg4 .rbx (.lit 64) (by simp [toScan0]), hrg4 .rax (.lit 65) (by simp [toScan0]),
+  refine ⟨⟨H4, hall.sub fun p hp' ↦ ?_, by rw [hin]; exact hE4, hal, d3.trans (W4.blocks he hR3 (fun _ h ↦ List.mem_cons_of_mem _ h) fun _ _ _ _ ↦ heap0 rfl)⟩, hrg4 .r8 (.var 1) (by simp [toScan0]), hrg4 .r15 (.lit 4096) (by simp [toScan0]), hrg4 .rbx (.lit 64) (by simp [toScan0]), hrg4 .rax (.lit 65) (by simp [toScan0]),
     hrg4 .rcx (.bin .add .W64 (.var 1) (.lit 40)) (by simp [toScan0]), hrg4 .r14 (.lit 0) (by simp [toScan0]), hall.sub fun p hp' ↦ ?_⟩
   · simp only [inWs, List.mem_cons, List.not_mem_nil, or_false] at hp'
     rcases hp' with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp

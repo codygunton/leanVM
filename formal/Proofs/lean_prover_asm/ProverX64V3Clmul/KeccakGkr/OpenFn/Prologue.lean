@@ -67,6 +67,8 @@ structure At14 [Host] (k : Nat) (c : OCall) (st : MachineState) : Prop where
   r12 : reg st.data .r12 = BitVec.ofNat 64 c.nv
   r14 : reg st.data .r14 = BitVec.ofNat 64 12
   ws : FWs c st.data.dmem [(128, BitVec.ofNat 64 c.col.size), (480, c.colP), (808, c.out)]
+  /-- The moved arguments' blocks have the bytes of the entry. -/
+  held : BlSame c.mv.taken c.m0.dmem st.data.dmem
 
 /-- The alias of the arguments' words, each a region of its own, from region `r` on. -/
 def argAl (r : Nat) : List (Sym × Nat × Int) := [(.ptr 0 896, r, 0), (.ptr 0 904, r + 1, 0), (.ptr 0 912, r + 2, 0)]
@@ -100,6 +102,8 @@ structure At38 [Host] (k : Nat) (c : OCall) (st : MachineState) : Prop where
   r14 : reg st.data .r14 = 12
   ws : FWs c st.data.dmem [(128, BitVec.ofNat 64 c.col.size), (480, c.colP), (808, c.out)]
   gamma : EAt st.data.dmem (c.of 736) (sampled c.sp).1
+  /-- The moved arguments' blocks have the bytes of the entry. -/
+  held : BlSame c.mv.taken c.m0.dmem st.data.dmem
 
 /-- The three words of the arguments as regions. -/
 def OCall.argRs (c : OCall) : List (BitVec 64 × Nat) := [(c.argP, 8), (c.argP + 8#64, 8), (c.argP + 16#64, 8)]
@@ -166,6 +170,8 @@ theorem prologue (hp : Placed code k) (he : OEntry c) {st : MachineState} (h0 : 
   have hk := hm1.kept_ro hwf
   have R1 : ORun c c.lines c.mv.taken c.sp c.pf c.h.proof c.σ st1.data := (ORun.entry he).write he hk (Wk := InRange c.base 48) (fun q hq ↦ get?_of_unwritten hm1 hwf h2 fun r hr b sz hb hin ↦ by
     rw [List.mem_singleton] at hr; subst hr; cases hb; exact hq hin) fun q hq ↦ .inl (hst q hq)
+  have hw1 : BlSame c.mv.taken c.m0.dmem st1.data.dmem := fun b hb q hq ↦ get?_of_unwritten hm1 hwf h2 fun r hr b' sz hb' hin ↦ by
+    rw [List.mem_singleton] at hr; subst hr; cases hb'; exact ((ORun.entry he).block_off he hb hq).1 (scratch_ret (hst q hin))
   have word : ∀ {o : Nat} {r : Reg64}, o + 8 ≤ 48 → wroteAt 0 o 8 (.reg r) lf.S.mem = true → WordAt st1.data.dmem (c.base + BitVec.ofNat 64 o) 8 (reg c.m0 r).toNat := fun ho hw ↦
     ProverX64V3Clmul.Trace.wordAt_of_bytesAt (hm1.bytesAt_write rfl ho (wroteAt_get hw))
   have hr1 : rspOf st1.data = c.l + BitVec.ofNat 64 16 := by
@@ -189,7 +195,7 @@ theorem prologue (hp : Placed code k) (he : OEntry c) {st : MachineState} (h0 : 
   have kr1 := keepR_get h5 hm1 (m := c.m0) fun _ ↦ rfl
   obtain ⟨a1, a2, a3⟩ := he.args
   refine H1.goW hp he [] (fun _ ↦ 0) (known := []) (vr := []) (bd := []) (dead := []) (al := []) okPB_run trivial rfl trivial (ap_ro (by simp)) trivial trivial trivial trivial trivial trivial ⟨(fun q h ↦ absurd h (heap0 rfl)), trivial⟩
-    ⟨fun st2 H2 W ↦ .done _ ⟨H2, ?_, ?_, ?_, ?_, ?_⟩, trivial⟩
+    ⟨fun st2 H2 W ↦ .done _ ⟨H2, ?_, ?_, ?_, ?_, ?_, hw1.trans (W.blocks he R1 (fun _ h ↦ h) fun _ _ _ _ ↦ heap0 rfl)⟩, trivial⟩
   · exact (W.regs (.rbx, .reg .rsi) (by simp [toPB])).trans (kr1 .rsi (by simp))
   · exact (W.regs (.rsi, .reg .rsi) (by simp [toPB])).trans (kr1 .rsi (by simp))
   · exact (W.regs (.r12, .reg .rdx) (by simp [toPB])).trans ((kr1 .rdx (by simp)).trans a1)
@@ -282,6 +288,7 @@ theorem gamma_run (hdup : DuplexSpec) (hp : Placed code k) (he : OEntry c) {st :
   have b12 : reg st1.data .r12 = _ := (hr .r12 (by simp [noRax])).trans H.r12
   have b14 : reg st1.data .r14 = _ := (hr .r14 (by simp [noRax])).trans H.r14
   have hAR := H1.run.arg_regs he
+  have d1 : BlSame c.mv.taken c.m0.dmem st1.data.dmem := H.at_.run.held he (fun _ h ↦ h) H.held L1 fun b hb q hq ↦ ⟨id, fun h ↦ (H.at_.run.blOff b hb q hq).2.1 (Nat.lt_of_lt_of_le h (by decide : 8 ≤ psSize))⟩
   cases hg : c.sp.ground with
   | some x =>
     have hs := sampled_some hg
@@ -313,7 +320,7 @@ theorem gamma_run (hdup : DuplexSpec) (hp : Placed code k) (he : OEntry c) {st :
     · exact argAl_ok c 16
     · have hw := W.fws [(752, .var 0, _), (760, .var 1, _), (768, .var 2, _)] (by simp [toGA]) ⟨rfl, rfl, rfl, trivial⟩
       refine ⟨hs ▸ H2, W.regs (.rax, .lit 24) (by simp [toGA]), W.regs (.rdx, .lit 0) (by simp [toGA]), W.regs (.rcx, .var 3) (by simp [toGA]), (W.regs (.rbx, .ptr 1 0) (by simp [toGA])).trans (BitVec.add_zero _), (W.regs (.r12, .reg .r12) (by simp [toGA])).trans b12,
-        W.regs (.r14, .lit 12) (by simp [toGA]), W.fwKeep hF1, ?_⟩
+        W.regs (.r14, .lit 12) (by simp [toGA]), W.fwKeep hF1, ?_, d1.trans (W.blocks he H1.run (fun _ h ↦ h) fun _ _ _ _ ↦ heap0 rfl)⟩
       rw [hs, of_eq]
       have e : ∀ o : Nat, c.l + BitVec.ofNat 64 (736 + 16) + BitVec.ofNat 64 o = c.l + BitVec.ofNat 64 (752 + o) := fun o ↦ Prove.add_add_ofNat _ _ _
       exact ⟨hw.get 0 rfl, (e 8).symm ▸ hw.get 1 rfl, (e 16).symm ▸ hw.get 2 rfl⟩
@@ -330,6 +337,7 @@ theorem gamma_run (hdup : DuplexSpec) (hp : Placed code k) (he : OEntry c) {st :
     have hpsr : ∀ q, InRegions (c.h.proof.block 1) q ∨ InRange c.ps psSize q → ¬scratchRet c.m0 c.N q := fun q hq ↦ (he.psOff q (hq.symm.imp_right block_blocks)).1
     have H3 := H2.back he hpc3 L3 hpsr R3
     have hF3 := hF2.keep L3 (offW_of rfl)
+    have d3 : BlSame c.mv.taken c.m0.dmem st3.data.dmem := H2.run.held he (fun _ h ↦ h) (d1.trans (W.blocks he H1.run (fun _ h ↦ h) fun _ _ _ _ ↦ heap0 rfl)) L3 fun b hb q hq ↦ ⟨fun h ↦ (H2.run.blOff b hb q hq).2.2 (block_blocks h), (H2.run.blOff b hb q hq).2.1⟩
     have kr : ∀ r, calleeSaved r = true → ∀ v, reg st2.data r = v → reg st3.data r = v := fun r h v e ↦ (hsv r h).trans e
     have hA3 := H3.run.arg_regs he
     have d14 : reg st3.data .r14 = BitVec.ofNat 64 12 := kr .r14 rfl _ (W.regs (.r14, .lit 12) (by simp [toGB]))
@@ -338,7 +346,7 @@ theorem gamma_run (hdup : DuplexSpec) (hp : Placed code k) (he : OEntry c) {st :
     · show WordAt _ (c.argP + BitVec.ofNat 64 0) 8 _
       rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]; exact (H3.run.arg_words he).1
     · refine ⟨H4, W4.regs (.rax, .lit 24) (by simp [toGC]), W4.regs (.rdx, .lit 0) (by simp [toGC]), W4.regs (.rcx, .var 0) (by simp [toGC]), (W4.regs (.rbx, .reg .rbx) (by simp [toGC])).trans (kr .rbx rfl _ ((W.regs (.rbx, .ptr 1 0) (by simp [toGB])).trans (BitVec.add_zero _))),
-        (W4.regs (.r12, .reg .r12) (by simp [toGC])).trans (kr .r12 rfl _ ((W.regs (.r12, .reg .r12) (by simp [toGB])).trans b12)), W4.regs (.r14, .lit 12) (by simp [toGC]), W4.fwKeep hF3, ?_⟩
+        (W4.regs (.r12, .reg .r12) (by simp [toGC])).trans (kr .r12 rfl _ ((W.regs (.r12, .reg .r12) (by simp [toGB])).trans b12)), W4.regs (.r14, .lit 12) (by simp [toGC]), W4.fwKeep hF3, ?_, d3.trans (W4.blocks he H3.run (fun _ h ↦ h) fun _ _ _ _ ↦ heap0 rfl)⟩
       have hg3 := eAt_of_bytes hx
       rw [of_eq]
       have e : ∀ o : Nat, c.l + BitVec.ofNat 64 (736 + 16) + BitVec.ofNat 64 o = c.l + BitVec.ofNat 64 (752 + o) := fun o ↦ Prove.add_add_ofNat _ _ _

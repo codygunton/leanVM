@@ -122,12 +122,12 @@ theorem first_scan (hp : Placed code k) (he : OEntry c) (n : Nat) : ∀ {s : Nat
       omega
     have H1 := W.at he hI.at_ (fun q h ↦ absurd h (heap0 rfl)) (.inl rfl) rfl
     have K1 : Ke c [.rax, .rbx, .rcx, .r8, .r14, .r15] [(0, 16)] (fun _ ↦ False) (fun _ ↦ False) σc σc st st1 := W.kf fun r hr ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_map_of_mem hr))
-    have I1 := hI.keep he K1 (bl' := []) H1 fun _ _ ↦ ⟨id, id⟩
+    have I1 := hI.keep he K1 (bl' := []) H1 fun _ _ _ _ ↦ ⟨id, id⟩
     have b1 : reg st1.data .rbp = BitVec.ofNat 64 (s + 1) := (W.regs (.rbp, .bin .add .W64 (.reg .r14) (.lit 1)) (by simp [toRowA])).trans (by show BinOp.apply .add .W64 (reg st.data .r14) (BitVec.ofNat 64 1) = _; rw [hr.r14, add_small])
     refine row_scan hp he rowA (bl := [] ++ inB inP :: c.mv.taken) (by simp) (f := fun i ↦ c.inputsT.getD i 0) hs 32 (m := 0) rfl H1 I1.ins ((K1.regs .rcx (by simp)).trans hr.rcx)
       (W.regs (.rdx, .lit 0) (by simp [toRowA])) (fun i h ↦ absurd h (by omega)) (fun st2 H2 K2 hz ↦ ?_) fun st2 H2 K2 hz ↦ ?_
     · -- the slot has no weight
-      have I2 := I1.keep he K2 (bl' := []) H2 fun _ _ ↦ ⟨id, id⟩
+      have I2 := I1.keep he K2 (bl' := []) H2 fun _ _ _ _ ↦ ⟨id, id⟩
       have g : ∀ r ∈ [Reg64.rax, .rbx, .rcx, .r8, .r14, .r15], reg st2.data r = reg st.data r := fun r hr ↦ (K2.regs r (scK_rowK r hr)).trans (K1.regs r hr)
       have hA := H2.run.arg_regs he
       have hsl : slotsUpto c.inputsT (s + 1) = [] := by rw [slotsUpto_succ, h0, (slotW_false_iff _ _).mpr hz]; rfl
@@ -137,7 +137,7 @@ theorem first_scan (hp : Placed code k) (he : OEntry c) (n : Nat) : ∀ {s : Nat
           (VEnv st2.data c.dc c.argRs [1, 2, 3] (vals [c.ea, c.ia])) (toNextA j b) st2 st3 → Eventually (step1 Host.exe) (fun st' ↦ At100 k c lines inP σc st' ∨ ∃ s, At250 k c lines inP s σc st') st3 := fun j b st3 H3 hj W3 ↦ by
         have K3 : Ke c [.rax, .r8, .r15] [(0, 16)] (fun _ ↦ False) (fun _ ↦ False) σc σc st2 st3 := W3.kf fun r hr ↦ by simp only [toNextA, List.mem_cons, same, List.mem_map]; exact .inr (.inr (.inr (.inr (.inr ⟨r, by simpa using hr, rfl⟩))))
         subst hj
-        refine cont st3 (I2.keep he K3 H3 fun _ _ ↦ ⟨id, id⟩) ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ (K3.fw hv2) hsl (W3.regs (.r13, .var 0) (by simp [toNextA])) (W3.regs (.rbp, .var 1) (by simp [toNextA]))
+        refine cont st3 (I2.keep he K3 H3 fun _ _ _ _ ↦ ⟨id, id⟩) ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ (K3.fw hv2) hsl (W3.regs (.r13, .var 0) (by simp [toNextA])) (W3.regs (.rbp, .var 1) (by simp [toNextA]))
         · exact (K3.regs .r8 (by simp)).trans ((g .r8 (by simp)).trans hr.r8)
         · exact (K3.regs .r15 (by simp)).trans ((g .r15 (by simp)).trans hr.r15)
         · exact W3.regs (.rbx, .lit 64) (by simp [toNextA])
@@ -163,7 +163,7 @@ theorem first_scan (hp : Placed code k) (he : OEntry c) (n : Nat) : ∀ {s : Nat
       · exact fin 73 true st3 H3 (by rw [ite_eq_right (by simpa using h)]) W3
       · exact fin 100 false st3 H3 (by rw [ite_eq_left (by simpa using h)]) W3
     · -- the first weight
-      have I2 := I1.keep he K2 (bl' := []) H2 fun _ _ ↦ ⟨id, id⟩
+      have I2 := I1.keep he K2 (bl' := []) H2 fun _ _ _ _ ↦ ⟨id, id⟩
       have g : ∀ r ∈ [Reg64.rax, .rbx, .rcx, .r8, .r14, .r15], reg st2.data r = reg st.data r := fun r hr ↦ (K2.regs r (scK_rowK r hr)).trans (K1.regs r hr)
       exact .done _ (.inr ⟨s, I2, hs, ⟨(g .r8 (by simp)).trans hr.r8, (g .r15 (by simp)).trans hr.r15, (g .rbx (by simp)).trans hr.rbx, (g .rax (by simp)).trans hr.rax, (g .rcx (by simp)).trans hr.rcx, (g .r14 (by simp)).trans hr.r14⟩,
         (K2.regs .rbp (by simp)).trans b1, K2.fw (K1.fw hv), by rw [slotsUpto_succ, h0, (slotW_true_iff _ _).mpr hz]; rfl⟩)

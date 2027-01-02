@@ -43,9 +43,9 @@ def foldBlk (hs hd ho : VecHdr) : List Region := ho.block 56 ++ (hd.block 24 ++ 
 def foldWs (c : OCall) (hs hd : VecHdr) (n : Nat) : List (Nat × BitVec 64) :=
   [(32, hs.cap), (80, hs.ptr), (104, hd.cap), (112, hd.ptr), (120, BitVec.ofNat 64 n), (344, c.l + BitVec.ofNat 64 104), (352, c.l + BitVec.ofNat 64 456)]
 
-/-- **From the folds' buffer to their end**, at directive `j`: the groups `gs` of the weighted slots, in the three vectors. -/
-structure FoldS [Host] (k : Nat) (c : OCall) (lines : Nat → BitVec 64 × Nat) (inP : BitVec 64) (hs hd ho : VecHdr) (gs : List (List Nat)) (j : Nat) (σc : RtState) (st : MachineState) : Prop where
-  in_ : InAt k c lines (foldBlk hs hd ho) inP σc j st
+/-- **From the folds' buffer to their end**, at directive `j`: the groups `gs` of the weighted slots, in the three vectors; the run holds the blocks `xb` besides. -/
+structure FoldS [Host] (k : Nat) (c : OCall) (lines : Nat → BitVec 64 × Nat) (inP : BitVec 64) (hs hd ho : VecHdr) (xb : List Region) (gs : List (List Nat)) (j : Nat) (σc : RtState) (st : MachineState) : Prop where
+  in_ : InAt k c lines (xb ++ foldBlk hs hd ho) inP σc j st
   ws : FWs c st.data.dmem (foldWs c hs hd gs.length)
   rbx : reg st.data .rbx = BitVec.ofNat 64 gs.length
   r13 : reg st.data .r13 = c.ea
@@ -65,7 +65,7 @@ def foldJw (c : OCall) (ho : VecHdr) : List (Nat × BitVec 64) :=
 
 /-- **The folds' dispatch's head** (directive `123`). -/
 structure At123 [Host] (k : Nat) (c : OCall) (lines : Nat → BitVec 64 × Nat) (inP : BitVec 64) (hs hd ho : VecHdr) (gs : List (List Nat)) (σc : RtState) (st : MachineState) : Prop where
-  s : FoldS k c lines inP hs hd ho gs 123 σc st
+  s : FoldS k c lines inP hs hd ho [] gs 123 σc st
   jw : FWs c st.data.dmem (foldJw c ho)
   rax : reg st.data .rax = c.X.tb + BitVec.ofNat 64 c.X.dtp
 
@@ -151,14 +151,14 @@ theorem GrpAt.agree {d d' : DataMem} {gp : BitVec 64} (h : GrpAt d vP gp gs) (ha
   exact ⟨mv (by omega) a1, mv (by omega) a2, mv (by omega) a3⟩
 
 /-- **The folds' state after a stretch** that leaves the slots, the groups and the weights alone. -/
-theorem FoldS.keep (he : OEntry c) {lines' : Nat → BitVec 64 × Nat} {σ' : RtState} {st' : MachineState} {j j' : Nat} (h : FoldS k c lines inP hs hd ho gs j σc st) {rs : List Reg64} {dr : List (Nat × Nat)} {G D : BitVec 64 → Prop}
-    (K : Ke c rs dr G D σc σ' st st') (hr : ∀ r ∈ [Reg64.rbx, .r13, .rbp], r ∈ rs) (H : AtL k c lines' (foldBlk hs hd ho ++ inB inP :: c.mv.taken) c.sp1 c.pf c.h.proof σ' j' st')
-    (hD : ∀ b ∈ inB inP :: (hd.block 24 ++ hs.block 8), ∀ q, InRange b.1 b.2 q → ¬G q ∧ ¬D q)
+theorem FoldS.keep (he : OEntry c) {lines' : Nat → BitVec 64 × Nat} {σ' : RtState} {st' : MachineState} {j j' : Nat} {xb xb' : List Region} (h : FoldS k c lines inP hs hd ho xb gs j σc st) {rs : List Reg64} {dr : List (Nat × Nat)} {G D : BitVec 64 → Prop}
+    (K : Ke c rs dr G D σc σ' st st') (hr : ∀ r ∈ [Reg64.rbx, .r13, .rbp], r ∈ rs) (H : AtL k c lines' ((xb' ++ foldBlk hs hd ho) ++ inB inP :: c.mv.taken) c.sp1 c.pf c.h.proof σ' j' st')
+    (hD : ∀ b ∈ (hd.block 24 ++ hs.block 8) ++ inB inP :: c.mv.taken, ∀ q, InRange b.1 b.2 q → ¬G q ∧ ¬D q)
     (ho1 : (((inWs c inP).map (·.1)).all fun o ↦ decide (o + 8 ≤ 840) && dr.all fun ab ↦ decide (o + 8 ≤ ab.1) || decide (ab.2 ≤ o)) = true := by rfl)
-    (ho2 : (((foldWs c hs hd gs.length).map (·.1)).all fun o ↦ decide (o + 8 ≤ 840) && dr.all fun ab ↦ decide (o + 8 ≤ ab.1) || decide (ab.2 ≤ o)) = true := by rfl) : FoldS k c lines' inP hs hd ho gs j' σ' st' := by
-  have hb := K.blk he h.in_.at_.run (bl' := hd.block 24 ++ hs.block 8) (fun b hb ↦ List.mem_append_left _ (List.mem_append_right _ hb)) fun b hb ↦ hD b (List.mem_cons_of_mem _ hb)
+    (ho2 : (((foldWs c hs hd gs.length).map (·.1)).all fun o ↦ decide (o + 8 ≤ 840) && dr.all fun ab ↦ decide (o + 8 ≤ ab.1) || decide (ab.2 ≤ o)) = true := by rfl) : FoldS k c lines' inP hs hd ho xb' gs j' σ' st' := by
+  have hb := K.blk he h.in_.at_.run (bl' := hd.block 24 ++ hs.block 8) (fun b hb ↦ List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _ hb))) fun b hb ↦ hD b (List.mem_append_left _ hb)
   exact { h with
-    in_ := h.in_.keep he K H (hD _ (List.mem_cons_self ..)) ho1
+    in_ := h.in_.keep he K H (fun b hb ↦ hD b (List.mem_append_right _ hb)) ho1
     ws := K.fw h.ws ho2
     rbx := (K.regs .rbx (hr _ (by simp))).trans h.rbx
     r13 := (K.regs .r13 (hr _ (by simp))).trans h.r13
@@ -168,12 +168,12 @@ theorem FoldS.keep (he : OEntry c) {lines' : Nat → BitVec 64 × Nat} {σ' : Rt
 
 /-- **No weighted slot**: the three vectors are empty. -/
 theorem fold_none (hp : Placed code k) (he : OEntry c) (H : At100 k c lines inP σc st) :
-    Eventually (step1 Host.exe) (fun st' ↦ FoldS k c lines inP ⟨0, 8⟩ ⟨0, 8⟩ ⟨0, 8⟩ [] 110 σc st' ∧ reg st'.data .rax = 8 ∧ reg st'.data .rcx = 0) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ FoldS k c lines inP ⟨0, 8⟩ ⟨0, 8⟩ ⟨0, 8⟩ [] [] 110 σc st' ∧ reg st'.data .rax = 8 ∧ reg st'.data .rcx = 0) st := by
   have hsl : c.sl = [] := H.none
   refine H.in_.at_.goW hp he [] (fun _ ↦ 0) (known := []) (walkOk.ex okFn) trivial rfl trivial (ap_ro (by simp)) trivial trivial trivial trivial trivial trivial ⟨(fun q h ↦ absurd h (heap0 rfl)), trivial⟩ ⟨fun st1 H1 W ↦ .done _ ?_, trivial⟩
   have K1 := W.ke (rs := [.r13, .rbp]) rfl (by simp [toFn])
   have hw := W.fws [(344, .ptr 0 104, c.l + BitVec.ofNat 64 104), (352, .ptr 0 456, c.l + BitVec.ofNat 64 456), (80, .lit 8, 8), (32, .lit 0, 0)] (by simp [toFn]) ⟨rfl, rfl, rfl, rfl, trivial⟩
-  refine ⟨⟨H.in_.keep he K1 (bl' := foldBlk ⟨0, 8⟩ ⟨0, 8⟩ ⟨0, 8⟩) H1 fun _ _ ↦ ⟨id, heap0 rfl⟩, (hw.append (W.fwKeep H.vec)).sub (by simp [foldWs]), W.regs (.rbx, .lit 0) (by simp [toFn]), (K1.regs .r13 (by simp)).trans H.r13,
+  refine ⟨⟨H.in_.keep he K1 (bl' := foldBlk ⟨0, 8⟩ ⟨0, 8⟩ ⟨0, 8⟩) H1 fun _ _ _ _ ↦ ⟨id, heap0 rfl⟩, (hw.append (W.fwKeep H.vec)).sub (by simp [foldWs]), W.regs (.rbx, .lit 0) (by simp [toFn]), (K1.regs .r13 (by simp)).trans H.r13,
     (K1.regs .rbp (by simp)).trans H.rbp, rfl, by rw [hsl]; exact splitGroups_nil _, by rw [hsl]; rfl, Nat.zero_le _, by rw [hsl]; decide, Nat.zero_le _, fun t ht ↦ absurd ht (Nat.not_lt_zero _),
     by rw [hsl]; exact fun j hj ↦ absurd hj (Nat.not_lt_zero _)⟩, W.regs (.rax, .lit 8) (by simp [toFn]), W.regs (.rcx, .lit 0) (by simp [toFn])⟩
 
@@ -183,7 +183,7 @@ theorem b56_eval {env : Env} {n : Nat} (h : env.regs .rbx = BitVec.ofNat 64 n) :
 
 /-- **The outputs' buffer**, or the allocation is refused. -/
 theorem fold_alloc (hra : RustAllocSpec c.rt Si) (hSi : Fits c Si) (hp : Placed code k) (he : OEntry c) (H : At400 k c lines inP vP C hd gs σc st) : Eventually (step1 Host.exe)
-    (OutL k st fun st' ↦ ∃ ho σ, FoldS k c lines inP ⟨BitVec.ofNat 64 C, vP⟩ hd ho gs 110 σ st' ∧ reg st'.data .rax = ho.ptr ∧ reg st'.data .rcx = BitVec.ofNat 64 gs.length) st := by
+    (OutL k st fun st' ↦ ∃ ho σ, FoldS k c lines inP ⟨BitVec.ofNat 64 C, vP⟩ hd ho [] gs 110 σ st' ∧ reg st'.data .rax = ho.ptr ∧ reg st'.data .rcx = BitVec.ofNat 64 gs.length) st := by
   have hsm := H.g.small
   have hle := H.g.le
   have hcap : gs.length ≤ hd.cap.toNat := H.g.cap
@@ -228,7 +228,7 @@ theorem fold_alloc (hra : RustAllocSpec c.rt Si) (hSi : Fits c Si) (hp : Placed 
     rw [hnT]
   have hfb : foldBlk ⟨BitVec.ofNat 64 C, vP⟩ hd ⟨BitVec.ofNat 64 gs.length, ob⟩ = (ob, 56 * gs.length) :: (hd.block 24 ++ [(vP, 8 * C)]) := by unfold foldBlk; rw [hsB, hoB]; rfl
   have K12 : Ke c [.rbx] ((0, 16) :: toFa.fr ++ [(0, 16)]) (fun _ ↦ False) (fun _ ↦ False) σc σ2 st st2 := W1.andThen rfl (by simp [toFa]) (K2.ke [.rbx])
-  have I2 := H.g.in_.keep he K12 (bl' := foldBlk ⟨BitVec.ofNat 64 C, vP⟩ hd ⟨BitVec.ofNat 64 gs.length, ob⟩) (by rw [hfb]; exact H2) fun _ _ ↦ ⟨id, id⟩
+  have I2 := H.g.in_.keep he K12 (bl' := foldBlk ⟨BitVec.ofNat 64 C, vP⟩ hd ⟨BitVec.ofNat 64 gs.length, ob⟩) (by rw [hfb]; exact H2) fun _ _ _ _ ↦ ⟨id, id⟩
   have f2 := (K2.fw (W1.fws [(344, .ptr 0 104, c.l + BitVec.ofNat 64 104), (352, .ptr 0 456, c.l + BitVec.ofNat 64 456)] (by simp [toFa]) ⟨rfl, rfl, trivial⟩)).append (K12.fw (H.g.ws.append H.cnt))
   have hA := H2.run.arg_regs he
   refine H2.goW hp he c.argRs (vals [c.ea, c.ia]) (known := []) (walkOk.ex okFb) ⟨rfl, rfl, rfl, trivial⟩ rfl ⟨hA _ (by simp [OCall.argRs]), hA _ (by simp [OCall.argRs]), hA _ (by simp [OCall.argRs]), trivial⟩ (ap_ro (by simp [OCall.argRs]; decide)) trivial
@@ -241,14 +241,14 @@ theorem fold_alloc (hra : RustAllocSpec c.rt Si) (hSi : Fits c Si) (hp : Placed 
     have hbx := (K12.regs .rbx (by simp)).trans H.rbx
     have hB := (K12.blk he H.g.in_.at_.run (bl' := hd.block 24 ++ [(vP, 8 * C)]) (fun b hb ↦ List.mem_append_left _ hb) fun _ _ _ _ ↦ ⟨id, id⟩).trans
       (K3.blk he H2.run (bl' := hd.block 24 ++ [(vP, 8 * C)]) (fun b hb ↦ List.mem_cons_of_mem _ (List.mem_append_left _ hb)) fun _ _ _ _ ↦ ⟨id, id⟩)
-    exact ⟨I2.keep he K3 (bl' := foldBlk ⟨BitVec.ofNat 64 C, vP⟩ hd ⟨BitVec.ofNat 64 gs.length, ob⟩) (by rw [hfb]; exact H3) fun _ _ ↦ ⟨id, id⟩, K3.fw (f2.sub (by simp [foldWs])), (K3.regs .rbx (by simp)).trans hbx,
+    exact ⟨I2.keep he K3 (bl' := foldBlk ⟨BitVec.ofNat 64 C, vP⟩ hd ⟨BitVec.ofNat 64 gs.length, ob⟩) (by rw [hfb]; exact H3) fun _ _ _ _ ↦ ⟨id, id⟩, K3.fw (f2.sub (by simp [foldWs])), (K3.regs .rbx (by simp)).trans hbx,
       W3.regs (.r13, .var 0) (by simp [toFb]), W3.regs (.rbp, .var 1) (by simp [toFb]), rfl, hsp, hj, by rw [← hj]; exact hle, by rw [← hj]; show _ ≤ (BitVec.ofNat 64 C).toNat ∧ (BitVec.ofNat 64 C).toNat ≤ 64; rw [hCt, hj]; exact ⟨H.g.v.le, hC.2⟩, hcap,
       H.g.grp.agree (vec_agree (hB.sub fun _ h ↦ List.mem_append_left _ h) (Nat.mul_le_mul_left _ hcap)), (H.g.v.same (hB.sub (by simp))).vals⟩
   · exact (W3.regs (.rax, .reg .rax) (by simp [toFb])).trans hob
   · exact (W3.regs (.rcx, .reg .rbx) (by simp [toFb])).trans ((K12.regs .rbx (by simp)).trans H.rbx)
 
 /-- **The job's words and `IN_TASK`'s address**: `110` to `123`. -/
-theorem fold_words (htls : TlsGetAddrSpec c.rt Si c.X.tb) (hplt : PltJmp "__tls_get_addr") (hSi : Fits c Si) (hp : Placed code k) (he : OEntry c) (H : FoldS k c lines inP hs hd ho gs 110 σc st) (rax : reg st.data .rax = ho.ptr)
+theorem fold_words (htls : TlsGetAddrSpec c.rt Si c.X.tb) (hplt : PltJmp "__tls_get_addr") (hSi : Fits c Si) (hp : Placed code k) (he : OEntry c) (H : FoldS k c lines inP hs hd ho [] gs 110 σc st) (rax : reg st.data .rax = ho.ptr)
     (rcx : reg st.data .rcx = BitVec.ofNat 64 gs.length) : Eventually (step1 Host.exe) (fun st' ↦ ∃ σ, At123 k c lines inP hs hd ho gs σ st') st := by
   refine H.in_.at_.go hp he [] [] (fun _ ↦ 0) (Host.addrOf (k + 123)).toBitVec (known := []) (walkOk.ex okFw) trivial trivial (ap_ro (by simp)) trivial trivial trivial trivial trivial ⟨rfl, trivial⟩ ⟨ours0 rfl, trivial⟩ ⟨fun st1 W1 _ ↦ ?_, trivial⟩
   have H1 := W1.call he H.in_.at_ (ours0 rfl) (l := "__tls_get_addr@PLT") (j := 123) rfl rfl
