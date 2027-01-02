@@ -264,7 +264,7 @@ theorem open4 (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildL
     rw [h67, add_ofNat_add]
     exact inR _ (by show _ < 8 * (g0 26).toNat; omega)
   have hgm := hla.2.2 _ (C.bufs.byte hgbE (b25 0 (by decide))).1
-  have n25 : NoWrap (g' 267) 8 := noWrap_in hgm.2.1 (Nat.le_of_lt hgm.2.2.2.1) (by decide) (by decide) b25
+  have n25 : NoWrap (g' 267) 8 := noWrap_in hgm.2.1 (Nat.le_of_lt (Nat.lt_trans hgm.2.2.2.1 (by decide))) (by decide) (by decide) b25
   have r24 : (c2361.regions g')[24]? = some (g' 266, 32) := rfl
   have r25 : (c2361.regions g')[25]? = some (g' 267, 8) := rfl
   have r26 : ∀ c < 4, (c2361.regions g')[26 + c]? = some (g' (272 + c), 8) := by
