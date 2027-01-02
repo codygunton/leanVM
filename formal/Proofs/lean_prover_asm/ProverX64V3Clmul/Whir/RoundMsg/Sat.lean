@@ -9,7 +9,7 @@ import ProverAsm.Heavy
 # The premises of `round_msg_lsb`'s job and of `adjacent_dots` hold together
 
 `msg_sat`: one host with the code of both functions, one memory and one machine, in which the job's premises (`MsgIn`, `MsgPlaces`) and the function's (`DotsPre`) hold: two
-elements in each array, all zero, and one worker. The host and the memory are made up. They show that the premises do not contradict each other, and give no premise of a
+elements in each array, all zero, and two workers. The host and the memory are made up. They show that the premises do not contradict each other, and give no premise of a
 dispatch or of a call to any caller.
 -/
 
@@ -62,7 +62,7 @@ def E1 : MsgEnv where
   bp := 0x2000600#64
   slots := 0x2000700#64
   n := 2
-  T := 1
+  T := 2
 
 def F0 (_ : ℕ) : F192 := ⟨0, 0, 0⟩
 
@@ -75,8 +75,8 @@ def z (n : Nat) : List UInt8 := List.replicate n 0
 def la (i : Nat) : BitVec 64 := BitVec.ofNat 64 (0x1000000 + 0x4000 * i)
 
 def ents : List Ent :=
-  [(la 0, 8, w8 1), (la 1, 16, z 16), (0x2000000, 16, w8 0x2000100 ++ w8 0x2000200), (0x2000100, 24, w8 0x2000700 ++ w8 1 ++ w8 1), (0x2000200, 8, w8 0x2000300),
-    (0x2000300, 40, w8 0x2000400 ++ w8 0x2000500 ++ w8 2 ++ w8 0x2000600 ++ w8 2), (0x2000400, 8, w8 2), (0x2000500, 48, z 48), (0x2000600, 48, z 48), (0x2000700, 128, z 128),
+  [(la 0, 8, w8 1), (la 1, 16, z 16), (0x2000000, 16, w8 0x2000100 ++ w8 0x2000200), (0x2000100, 24, w8 0x2000700 ++ w8 1 ++ w8 2), (0x2000200, 8, w8 0x2000300),
+    (0x2000300, 40, w8 0x2000400 ++ w8 0x2000500 ++ w8 2 ++ w8 0x2000600 ++ w8 2), (0x2000400, 8, w8 2), (0x2000500, 48, z 48), (0x2000600, 48, z 48), (0x2000700, 256, z 256),
     (0x2000800, 96, z 96), (0x2010000, 928, z 928)]
 
 theorem lay_ok : LayOk (ents.map fun e ↦ (e.1, e.2.1)) := by decide +kernel
@@ -183,30 +183,29 @@ theorem in1 : MsgIn E1 F0 F0 mem where
     decide +kernel
   slotsEnd := by unfold NoWrap; decide
   empty w hw := by
-    obtain rfl : w = 0 := Nat.lt_one_iff.1 hw
-    have h : WordAt mem (E1.slot 0) 8 0 := word0 (a := 0x2000700) (by decide +kernel)
+    have h : WordAt mem (E1.slot w) 8 0 := by
+      have hc : ∀ w < 2, wordC (0x2000700#64) (128 * w) 0 = true := by decide +kernel
+      exact word_at _ (hc w hw)
     unfold full
     rw [h.2]
     decide
 
-theorem places1 : MsgPlaces E1 (InRegions (objs1 ++ [(0x2000700, 128)])) where
+theorem places1 : MsgPlaces E1 (InRegions (objs1 ++ [(0x2000700, 256)])) where
   read q hq := by
     rw [objs_eq] at hq
     obtain ⟨r, h, h'⟩ := hq
     exact ⟨r, List.mem_append_left _ h, h'⟩
   slot w hw q hq := by
-    obtain rfl : w = 0 := Nat.lt_one_iff.1 hw
-    have hq : InRange (0x2000700#64 + BitVec.ofNat 64 0) 104 q := hq
-    have h1 := (Sym.inRange_iff (by decide)).1 hq
-    have h2 : InRegions [((0x2000700 : BitVec 64), 128)] q := ⟨_, List.mem_cons_self, (Sym.inRange_iff (by decide)).2 (by
-      have e : (0x2000700#64 + BitVec.ofNat 64 0).toNat = 0x2000700 := by decide
+    have hw : w < 2 := hw
+    have e : (E1.slot w).toNat = 0x2000700 + 128 * w := KeccakGkr.toNat_add_of_lt (a := 0x2000700#64) (by show 0x2000700 + 128 * w < 2 ^ 64; omega)
+    have h1 := (Sym.inRange_iff (x := E1.slot w) (n := 104) (by rw [e]; omega)).1 hq
+    have h2 : InRegions [((0x2000700 : BitVec 64), 256)] q := ⟨_, List.mem_cons_self, (Sym.inRange_iff (by decide)).2 (by
       have e' : (0x2000700 : BitVec 64).toNat = 0x2000700 := by decide
       dsimp only
       omega)⟩
     obtain ⟨r, h, h'⟩ := id h2
     refine ⟨⟨r, List.mem_append_right _ h, h'⟩, fun hg ↦ ?_, by rw [objs_eq]; exact apart_of (by decide +kernel) h2⟩
     have := got_low hg
-    have e : (0x2000700#64 + BitVec.ofNat 64 0).toNat = 0x2000700 := by decide
     omega
 
 theorem dots1 : DotsPre args F0 F0 mach := by
@@ -242,7 +241,7 @@ public section
 /-- **The premises hold together**: one host with the code of the job and of `adjacent_dots`, one memory with the job's objects, and a machine at the function's entry. -/
 theorem msg_sat : ∃ (h : Host) (k ka : Nat) (E : MsgEnv) (F G : ℕ → F192) (B : BitVec 64 → Prop) (A : DotsAt) (m : MachineData),
     @Placed h RoundMsgLsbClosure2Closure1.code k ∧ @Placed h WhirAdjacentDots.code ka ∧ @MsgIn (@instLabelsOfHost h) E F G m.dmem ∧ @MsgPlaces (@instLabelsOfHost h) E B ∧
-      0 < tasksN E.n ∧ 0 < E.T ∧ @DotsPre (@instLabelsOfHost h) A F G m := by
+      0 < tasksN E.n ∧ 2 ≤ E.T ∧ @DotsPre (@instLabelsOfHost h) A F G m := by
   obtain ⟨k, hk⟩ := place_placed bytes_ok count_ok own_ok apart_ok (f := fnA) (by simp [fns])
   obtain ⟨ka, hka⟩ := place_placed bytes_ok count_ok own_ok apart_ok (f := fnB) (by simp [fns])
   exact ⟨host, k, ka, E1, F0, F0, _, args, mach, hk, hka, in1, places1, by decide, by decide, dots1⟩
