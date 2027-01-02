@@ -308,16 +308,16 @@ theorem rtC_pin {B L : Nat} {cur τ : BitVec 64} {gs : Nat → RtState} {M : Nat
   obtain ⟨j, -, hj, he, -⟩ := h
   rw [he, show j = i from hj.2.symm.trans hw.2]
 
-/-- **The stripped memory** `a` of the real memory `d`, the real runtime at `σr`: off the other library's bytes `O`,
-a byte the real runtime owns or of `W` (the bytes others write) is unmapped, any other is the real one. -/
-def Strip (σr : RtState) (W O : BitVec 64 → Prop) (d a : DataMem) : Prop :=
-  ∀ q, ¬ O q → ((σr.own q ∨ W q) → a.get? q = none) ∧ (¬ (σr.own q ∨ W q) → a.get? q = d.get? q)
+/-- **The stripped memory** `a` of the real memory `d`, the real library owning `own`: off the other library's bytes `O`,
+a byte the library owns or of `W` (the bytes others write, all but thread 0's) is unmapped, any other is the real one. -/
+def Strip (own W O : BitVec 64 → Prop) (d a : DataMem) : Prop :=
+  ∀ q, ¬ O q → ((own q ∨ W q) → a.get? q = none) ∧ (¬ (own q ∨ W q) → a.get? q = d.get? q)
 
 variable {W W' O : BitVec 64 → Prop}
 
-theorem Strip.real {σr : RtState} {d a : DataMem} (hs : Strip σr W O d a) {q : BitVec 64} (hO : ¬ O q)
-    (hm : (a.get? q).isSome) : ¬ (σr.own q ∨ W q) ∧ a.get? q = d.get? q := by
-  have hn : ¬ (σr.own q ∨ W q) := fun h ↦ by rw [(hs q hO).1 h] at hm; cases hm
+theorem Strip.real {own : BitVec 64 → Prop} {d a : DataMem} (hs : Strip own W O d a) {q : BitVec 64} (hO : ¬ O q)
+    (hm : (a.get? q).isSome) : ¬ (own q ∨ W q) ∧ a.get? q = d.get? q := by
+  have hn : ¬ (own q ∨ W q) := fun h ↦ by rw [(hs q hO).1 h] at hm; cases hm
   exact ⟨hn, (hs q hO).2 hn⟩
 
 theorem scratch_ret {m : MachineData} {S : Nat} {q : BitVec 64} (h : scratch m S q) : scratchRet m S q := by
@@ -325,72 +325,111 @@ theorem scratch_ret {m : MachineData} {S : Nat} {q : BitVec 64} (h : scratch m S
   unfold scratchRet InRange
   omega
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σr σr' : RtState} {G Rel : BitVec 64 → Prop} {m m' : MachineData}
-  {a a' : DataMem}
+/-- **What a real call did**, the library owning `own` before it and `own'` after it, writing the caller's bytes `Wr`
+and releasing `Rel`: the callee-saved registers kept, every mapped byte off `own'` and `Rel` still mapped, and every
+byte off `Wr`, the library's and the unmapped as it was. The thread model's return of a call (`LibCallAt`:
+`RealRet.ofLib`) and a sequential contract's (`RtPostRel`: `RealRet.ofRtPostRel`) each give it. -/
+structure RealRet (own own' Wr Rel : BitVec 64 → Prop) (m m' : MachineData) : Prop where
+  regs : ∀ r, calleeSaved r = true → m'.regs.get64 r = m.regs.get64 r
+  kept : KeptOff (fun q ↦ own q ∨ own' q ∨ Rel q) m.dmem m'.dmem
+  same : SameOutside m.dmem m'.dmem (fun q ↦ Wr q ∨ own q ∨ own' q ∨ (m.dmem.get? q).isNone)
+
+variable {own own' Wr G Rel : BitVec 64 → Prop} {m m' : MachineData} {a a' : DataMem} {S : Nat}
+
+/-- **The thread model's return of a call is a real return**: `LibCallAt`'s post, with the library's state going
+from `g` to `g'`. -/
+theorem RealRet.ofLib (h : SameOutside m.dmem m'.dmem (fun q ↦ Wr q ∨ own q ∨ own' q) ∧
+      SavedOff (fun q ↦ own' q ∨ Rel q) m m') : RealRet own own' Wr Rel m m' :=
+  ⟨h.2.1, fun q hq ↦ h.2.2 q fun h' ↦ hq (.inr h'),
+    fun q hq ↦ h.1 q fun h' ↦ hq (h'.elim .inl fun h' ↦ .inr (h'.elim .inl fun h' ↦ .inr (.inl h')))⟩
+
+/-- **A sequential contract's return is a real return**, the runtime going from `σr` to `σr'`. -/
+theorem RealRet.ofRtPostRel [Kraken.Labels] {rt : Runtime} {σr σr' : RtState}
+    (h : RtPostRel rt S σr σr' G Rel m m') : RealRet σr.own σr'.own (fun q ↦ scratch m S q ∨ G q) Rel m m' :=
+  ⟨h.1.1, fun q hq ↦ h.1.2 q fun h' ↦ hq (h'.elim .inl fun h' ↦ .inr (.inr h')),
+    fun q hq ↦ h.2.2.2.1 q fun h' ↦ hq (h'.elim (fun h ↦ .inr (.inl h))
+    fun h' ↦ h'.elim (fun h ↦ .inl (.inl h)) fun h' ↦ h'.elim (fun h ↦ .inl (.inr h)) fun h ↦ .inr (.inr (.inr h)))⟩
 
 /-- A stripped byte that the real call keeps is kept in the stripped memories. -/
-theorem strip_same (hR : RtPostRel rt S σr σr' G Rel m m') (hs : Strip σr W O m.dmem a) (hs' : Strip σr' W' O m'.dmem a')
-    (hWW : ∀ q, W' q → W q ∨ G q) {q : BitVec 64} (hO : ¬ O q) (hm : (a.get? q).isSome) (hsc : ¬ scratch m S q) (hG : ¬ G q) :
-    a'.get? q = a.get? q := by
+theorem strip_same (hR : RealRet own own' Wr Rel m m') (hs : Strip own W O m.dmem a) (hs' : Strip own' W' O m'.dmem a')
+    (hWW : ∀ q, W' q → W q ∨ G q) {q : BitVec 64} (hO : ¬ O q) (hm : (a.get? q).isSome) (hWr : ¬ Wr q) (hG : ¬ G q)
+    (hno : ¬ own' q) : a'.get? q = a.get? q := by
   obtain ⟨hn, ha⟩ := hs.real hO hm
-  have hmm : (m.dmem.get? q).isSome := by rw [← ha]; exact hm
-  have hnone : ¬ (m.dmem.get? q).isNone := by cases e : m.dmem.get? q <;> simp_all
+  have hnone : ¬ (m.dmem.get? q).isNone := by rw [← ha]; cases e : a.get? q <;> simp_all
   have hsame : m'.dmem.get? q = m.dmem.get? q :=
-    hR.2.2.2.1 q fun h ↦ h.elim (fun h ↦ hn (.inl h)) (·.elim hsc (·.elim hG hnone))
-  have hown : ¬ σr'.own q := fun h ↦ (hR.2.2.2.2.1 q h).elim (fun h ↦ hn (.inl h)) (·.elim hnone hG)
-  rw [(hs' q hO).2 (fun h ↦ h.elim hown fun h ↦ (hWW q h).elim (fun h ↦ hn (.inr h)) hG), hsame, ha]
+    hR.same q fun h ↦ h.elim hWr (·.elim (fun h ↦ hn (.inl h)) (·.elim hno hnone))
+  rw [(hs' q hO).2 (fun h ↦ h.elim hno fun h ↦ (hWW q h).elim (fun h ↦ hn (.inr h)) hG), hsame, ha]
 
 /-- A stripped byte off what the real call may release stays mapped. -/
-theorem strip_kept (hR : RtPostRel rt S σr σr' G Rel m m') (hRG : ∀ q, Rel q → G q) (hs : Strip σr W O m.dmem a)
-    (hs' : Strip σr' W' O m'.dmem a') (hWW : ∀ q, W' q → W q ∨ G q) {q : BitVec 64} (hO : ¬ O q)
-    (hm : (a.get? q).isSome) (hG : ¬ G q) :
-    (a'.get? q).isSome := by
+theorem strip_kept (hR : RealRet own own' Wr Rel m m') (hs : Strip own W O m.dmem a) (hs' : Strip own' W' O m'.dmem a')
+    (hWW : ∀ q, W' q → W q ∨ G q) {q : BitVec 64} (hO : ¬ O q) (hm : (a.get? q).isSome) (hRel : ¬ Rel q) (hG : ¬ G q)
+    (hno : ¬ own' q) : (a'.get? q).isSome := by
   obtain ⟨hn, ha⟩ := hs.real hO hm
   have hmm : (m.dmem.get? q).isSome := by rw [← ha]; exact hm
-  have hnone : ¬ (m.dmem.get? q).isNone := by cases e : m.dmem.get? q <;> simp_all
-  have hk := hR.1.2 q (fun h ↦ h.elim (fun h ↦ hn (.inl h)) fun h ↦ hG (hRG q h)) hmm
-  have hown : ¬ σr'.own q := fun h ↦ (hR.2.2.2.2.1 q h).elim (fun h ↦ hn (.inl h)) (·.elim hnone hG)
-  rw [(hs' q hO).2 (fun h ↦ h.elim hown fun h ↦ (hWW q h).elim (fun h ↦ hn (.inr h)) hG)]
-  exact hk
+  rw [(hs' q hO).2 (fun h ↦ h.elim hno fun h ↦ (hWW q h).elim (fun h ↦ hn (.inr h)) hG)]
+  exact hR.kept q (fun h ↦ h.elim (fun h ↦ hn (.inl h)) (·.elim hno hRel)) hmm
 
-/-- **A real return, stripped, is a return of the counter runtime**: from the real `RtPostRel` of a call that took the
-real runtime from `σr` to `σr'`, the stripped memories, the state `gs i` at the call (its `RtPre`'s parts: slots), the
-next state `gs (i + 1)` with the same own bytes `O` and the same threads, its live blocks in place after the call
-(`hla'`) and off the slots, and the counter runtime's invariant after the call, the stripped call takes the counter
-runtime from `gs i` to `gs (i + 1)`. -/
+/-- **The library gains none of the stripped bytes** off `G`, from a sequential post (`RtPostRel`'s gain clause). In the
+thread model it is `Between.own`: the library owns no byte of thread 0's after the call. -/
+theorem gain_strip [Kraken.Labels] {rt : Runtime} {σr σr' : RtState} (h : RtPostRel rt S σr σr' G Rel m m')
+    (hs : Strip σr.own W O m.dmem a) {q : BitVec 64} (hO : ¬ O q) (hm : (a.get? q).isSome) (hG : ¬ G q) :
+    ¬ σr'.own q := fun ho ↦ by
+  obtain ⟨hn, ha⟩ := hs.real hO hm
+  have hnone : ¬ (m.dmem.get? q).isNone := by rw [← ha]; cases e : a.get? q <;> simp_all
+  exact (h.2.2.2.2.1 q ho).elim (fun h ↦ hn (.inl h)) (·.elim hnone hG)
+
+variable [Kraken.Labels]
+
+/-- **A real return, stripped, is a return of the counter runtime**: from a real return (`RealRet`) whose writes are
+the scratch stack, the call's bytes `G` or the other library's bytes `O`, the stripped memories, the library owning
+none of the stripped bytes after the call but `G`'s, the state `gs i` at the call (its slots), the next state
+`gs (i + 1)` with the same own bytes `O` and the same threads, its live blocks in place after the call (`hla'`) and off
+the slots, and the counter runtime's invariant after the call, the stripped call takes the counter runtime from
+`gs i` to `gs (i + 1)`. -/
 theorem rtPostRel_strip' {B L : Nat} {cur τ : BitVec 64} {gs : Nat → RtState} {M : Nat} {hτ} {i : Nat}
-    (hR : RtPostRel rt S σr σr' G G m m') (hs : Strip σr W O m.dmem a)
-    (hs' : Strip σr' W' O m'.dmem a') (hWW : ∀ q, W' q → W q ∨ G q) (hown : ∀ j, (gs j).own = O)
+    (hR : RealRet own own' Wr G m m') (hWr : ∀ q, Wr q → scratch m S q ∨ G q ∨ O q) (hs : Strip own W O m.dmem a)
+    (hs' : Strip own' W' O m'.dmem a') (hWW : ∀ q, W' q → W q ∨ G q)
+    (hno : ∀ q, ¬ O q → (a.get? q).isSome → ¬ G q → ¬ own' q) (hown : ∀ j, (gs j).own = O)
     (hgot : GotSlots (gs i) a) (hgs : GotOffStack m S) (hla' : LiveApart (gs (i + 1)) a')
     (hgl' : ∀ b ∈ (gs (i + 1)).live, GotApart b.1 b.2)
     (hgG : ∀ l ∈ runtimeSyms, ∀ k < 8, ¬ G (gotAddr l + BitVec.ofNat 64 k))
     (hth : SameThreads (gs i) (gs (i + 1))) (hinv : (rtC B L cur τ gs M hτ).Inv (gs (i + 1)) a') :
     RtPostRel (rtC B L cur τ gs M hτ) S (gs i) (gs (i + 1)) G G { m with dmem := a } { m' with dmem := a' } := by
   have hO : ∀ q, O q = (gs i).own q := fun q ↦ by rw [hown]
+  have hnW : ∀ q, ¬ O q → ¬ scratch m S q → ¬ G q → ¬ Wr q := fun q h1 h2 h3 h ↦
+    (hWr q h).elim h2 (·.elim h3 h1)
   obtain ⟨hgw, -, hgp⟩ := hgot
-  refine ⟨⟨hR.1.1, fun q hq hm ↦ ?_⟩, hinv, hla', fun q hq ↦ ?_, fun q hq ↦ .inl (by rw [hown] at hq ⊢; exact hq),
+  refine ⟨⟨hR.regs, fun q hq hm ↦ ?_⟩, hinv, hla', fun q hq ↦ ?_, fun q hq ↦ .inl (by rw [hown] at hq ⊢; exact hq),
     ⟨fun l hl' ↦ ?_, hgl', hgp⟩, hth⟩
   · -- KeptOff: a byte off the runtime's and off what the call releases.
     have hOq : ¬ O q := fun h ↦ hq (.inl (by rw [← hO]; exact h))
-    exact strip_kept hR (fun _ h ↦ h) hs hs' hWW hOq hm fun hg ↦ hq (.inr hg)
+    have hG : ¬ G q := fun hg ↦ hq (.inr hg)
+    exact strip_kept hR hs hs' hWW hOq hm hG hG (hno q hOq hm hG)
   · -- SameOutside: a byte off the runtime's, the scratch stack, the call's bytes and the unmapped.
     have hOq : ¬ O q := fun h ↦ hq (.inl (by rw [← hO]; exact h))
     by_cases hm : (a.get? q).isSome
-    · exact strip_same hR hs hs' hWW hOq hm (fun h ↦ hq (.inr (.inl h))) fun h ↦ hq (.inr (.inr (.inl h)))
-    · exact absurd (by cases e : a.get? q <;> simp_all) fun h ↦ hq (.inr (.inr (.inr h)))
+    · have hsc : ¬ scratch m S q := fun h ↦ hq (.inr (.inl h))
+      have hG : ¬ G q := fun h ↦ hq (.inr (.inr (.inl h)))
+      exact strip_same hR hs hs' hWW hOq hm (hnW q hOq hsc hG) hG (hno q hOq hm hG)
+    · exact absurd (by rw [Option.isNone_iff_eq_none]; exact Option.not_isSome_iff_eq_none.mp hm)
+        fun h ↦ hq (.inr (.inr (.inr h)))
   · -- The slots: kept bytes.
-    obtain ⟨hw, hnw, hno⟩ := hgw l hl'
-    refine ⟨wordAt_congr (fun q hq ↦ ?_) hw, hnw, fun k hk ↦ by rw [hown]; rw [hown] at hno; exact hno k hk⟩
+    obtain ⟨hw, hnw, hno'⟩ := hgw l hl'
+    refine ⟨wordAt_congr (fun q hq ↦ ?_) hw, hnw, fun k hk ↦ by rw [hown]; rw [hown] at hno'; exact hno' k hk⟩
     obtain ⟨k, hk, rfl⟩ : ∃ k < 8, q = gotAddr l + BitVec.ofNat 64 k :=
       ⟨(q - gotAddr l).toNat, hq, by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm,
         BitVec.sub_add_cancel]⟩
-    have hOk : ¬ O (gotAddr l + BitVec.ofNat 64 k) := fun h ↦ hno k hk (by rw [← hO]; exact h)
-    exact strip_same hR hs hs' hWW hOk (hw.1 k hk) (fun h ↦ hgs l hl' k hk (scratch_ret h)) (hgG l hl' k hk)
+    have hOk : ¬ O (gotAddr l + BitVec.ofNat 64 k) := fun h ↦ hno' k hk (by rw [← hO]; exact h)
+    have hsc : ¬ scratch m S (gotAddr l + BitVec.ofNat 64 k) := fun h ↦ hgs l hl' k hk (scratch_ret h)
+    exact strip_same hR hs hs' hWW hOk (hw.1 k hk) (hnW _ hOk hsc (hgG l hl' k hk)) (hgG l hl' k hk)
+      (hno _ hOk (hw.1 k hk) (hgG l hl' k hk))
 
-/-- **The live blocks kept by a call stay in place**: a sublist of `gs i`'s blocks, away from what the call may write
-or release, is in place after it. -/
-theorem liveApart_strip {σ σn : RtState} (hR : RtPostRel rt S σr σr' G G m m')
-    (hs : Strip σr W O m.dmem a) (hs' : Strip σr' W' O m'.dmem a') (hWW : ∀ q, W' q → W q ∨ G q)
+omit [Kraken.Labels] in
+/-- **The live blocks kept by a call stay in place**: a sublist of `σ`'s blocks, away from what the call may write or
+release, is in place after it. -/
+theorem liveApart_strip {σ σn : RtState} (hR : RealRet own own' Wr G m m')
+    (hs : Strip own W O m.dmem a) (hs' : Strip own' W' O m'.dmem a') (hWW : ∀ q, W' q → W q ∨ G q)
+    (hno : ∀ q, ¬ O q → (a.get? q).isSome → ¬ G q → ¬ own' q)
     (hown : σ.own = O) (hown' : σn.own = O)
     (hla : LiveApart σ a) (hsub : σn.live.Sublist σ.live)
     (hfar : ∀ b ∈ σn.live, ∀ k < b.2, ¬ G (b.1 + BitVec.ofNat 64 k)) : LiveApart σn a' := by
@@ -400,27 +439,29 @@ theorem liveApart_strip {σ σn : RtState} (hR : RtPostRel rt S σr σr' G G m m
   obtain ⟨hmap, rest⟩ := hlm b (hl b hb)
   refine ⟨fun k hk ↦ ?_, rest⟩
   have hOk : ¬ O (b.1 + BitVec.ofNat 64 k) := fun h ↦ hlo b (hl b hb) k hk (by rw [hown]; exact h)
-  exact strip_kept hR (fun _ h ↦ h) hs hs' hWW hOk (hmap k hk) (hfar b hb k hk)
+  exact strip_kept hR hs hs' hWW hOk (hmap k hk) (hfar b hb k hk) (hfar b hb k hk) (hno _ hOk (hmap k hk) (hfar b hb k hk))
 
 /-- `rtPostRel_strip'` for a call that keeps a sublist of the live blocks, away from what it writes or releases. -/
 theorem rtPostRel_strip {B L : Nat} {cur τ : BitVec 64} {gs : Nat → RtState} {M : Nat} {hτ} {i : Nat}
-    (hR : RtPostRel rt S σr σr' G G m m') (hs : Strip σr W O m.dmem a)
-    (hs' : Strip σr' W' O m'.dmem a') (hWW : ∀ q, W' q → W q ∨ G q) (hown : ∀ j, (gs j).own = O)
+    (hR : RealRet own own' Wr G m m') (hWr : ∀ q, Wr q → scratch m S q ∨ G q ∨ O q) (hs : Strip own W O m.dmem a)
+    (hs' : Strip own' W' O m'.dmem a') (hWW : ∀ q, W' q → W q ∨ G q)
+    (hno : ∀ q, ¬ O q → (a.get? q).isSome → ¬ G q → ¬ own' q) (hown : ∀ j, (gs j).own = O)
     (hla : LiveApart (gs i) a) (hgot : GotSlots (gs i) a) (hgs : GotOffStack m S)
     (hsub : (gs (i + 1)).live.Sublist (gs i).live)
     (hfar : ∀ b ∈ (gs (i + 1)).live, ∀ k < b.2, ¬ G (b.1 + BitVec.ofNat 64 k))
     (hgG : ∀ l ∈ runtimeSyms, ∀ k < 8, ¬ G (gotAddr l + BitVec.ofNat 64 k))
     (hth : SameThreads (gs i) (gs (i + 1))) (hinv : (rtC B L cur τ gs M hτ).Inv (gs (i + 1)) a') :
     RtPostRel (rtC B L cur τ gs M hτ) S (gs i) (gs (i + 1)) G G { m with dmem := a } { m' with dmem := a' } :=
-  rtPostRel_strip' hR hs hs' hWW hown hgot hgs (liveApart_strip hR hs hs' hWW (hown i) (hown (i + 1)) hla hsub hfar)
+  rtPostRel_strip' hR hWr hs hs' hWW hno hown hgot hgs
+    (liveApart_strip hR hs hs' hWW hno (hown i) (hown (i + 1)) hla hsub hfar)
     (fun b hb ↦ hgot.2.1 b (hsub.subset hb)) hgG hth hinv
 
 omit [Kraken.Labels] in
 /-- The stripped memory keeps the hole unmapped, as the real call does. -/
 theorem holeKept_strip (hk : HoleKept m m') (hhole : HoleUnmapped m.dmem) (hOh : ∀ q, O q → ¬ InHole q)
-    (hs' : Strip σr' W' O m'.dmem a') : HoleKept { m with dmem := a } { m' with dmem := a' } := fun q hq _ ↦ by
+    (hs' : Strip own' W' O m'.dmem a') : HoleKept { m with dmem := a } { m' with dmem := a' } := fun q hq _ ↦ by
   have hO : ¬ O q := fun h ↦ hOh q h hq
-  by_cases hw : σr'.own q ∨ W' q
+  by_cases hw : own' q ∨ W' q
   · rw [(hs' q hO).1 hw]; rfl
   · rw [(hs' q hO).2 hw]; exact hk q hq (hhole q hq)
 
@@ -458,19 +499,27 @@ theorem apart_of_mapped {d : DataMem} {p b : BitVec 64} {n k : Nat} (hp : ∀ j 
     rw [he, h1] at h2
     cases h2
 
-/-- **A real allocation, stripped, is an allocation of the counter runtime at the call's state.** The real call took
-the real runtime from `σr` to `σr'` as `Allocated` says; the memories are stripped with the other library's bytes `O`
-in the non-canonical range `[2 ^ 56, 2 ^ 64 - 2 ^ 56)`, where no process maps a byte (`hlow`), and off the hole; the bytes `W` that others write are
-mapped program bytes at the call; the next state adds the block, or keeps the blocks on a failure. Then the stripped
-call is an allocation at the counter runtime for `gs i`. -/
+/-- **A real allocation, stripped, is an allocation of the counter runtime at the call's state.** The real call
+returned (`RealRet`, releasing nothing) writing its scratch stack or the other library's bytes (the caller's `errno`
+word is among them); on success its block `(p, n)` was the library's or unmapped, is mapped after the call, none of
+the library's, off the call's stack, and of a size and place that a live block has (`hsz`). The memories are stripped
+with the other library's bytes `O` in the non-canonical range, where the real process maps nothing (`hlow`), and off
+the hole; the next state adds the block, or keeps the blocks on a failure. Then the stripped call is an allocation at
+the counter runtime for `gs i`. -/
 theorem allocated_strip {B L n : Nat} {cur τ : BitVec 64} {gs : Nat → RtState} {M : Nat} {hτ} {i : Nat}
     {align : BitVec 64 → Prop} {why : Prop}
-    (hreal : Allocated rt S σr σr' m m' (reg m' .rax) n align why)
+    (hR : RealRet own own' Wr (fun _ ↦ False) m m') (hWr : ∀ q, Wr q → scratch m S q ∨ O q) (hk : HoleKept m m')
+    (hc : (reg m' .rax = 0 ∧ why) ∨ (reg m' .rax ≠ 0 ∧ Mapped m'.dmem (reg m' .rax) n ∧ NoWrap (reg m' .rax) n ∧
+      (∀ j < n, (own (reg m' .rax + BitVec.ofNat 64 j) ∨ (m.dmem.get? (reg m' .rax + BitVec.ofNat 64 j)).isNone) ∧
+        ¬ own' (reg m' .rax + BitVec.ofNat 64 j) ∧ ¬ scratchRet m S (reg m' .rax + BitVec.ofNat 64 j)) ∧
+      align (reg m' .rax)))
+    (hsz : 0 < n ∧ n < 2 ^ 61 ∧ (reg m' .rax).toNat + n < 2 ^ 64)
     (hhole : HoleUnmapped m.dmem) (hOh : ∀ q, O q → ¬ InHole q)
     (hOlow : ∀ q, O q → 2 ^ 56 ≤ q.toNat ∧ q.toNat < 2 ^ 64 - 2 ^ 56)
     (hlow : ∀ q, (m'.dmem.get? q).isSome → ¬ (2 ^ 56 ≤ q.toNat ∧ q.toNat < 2 ^ 64 - 2 ^ 56))
-    (hs : Strip σr W O m.dmem a) (hs' : Strip σr' W' O m'.dmem a') (hWW : ∀ q, W' q → W q ∨ False)
-    (hnW : reg m' .rax ≠ 0 → ∀ j < n, ¬ W' (reg m' .rax + BitVec.ofNat 64 j)) (hown : ∀ j, (gs j).own = O)
+    (hs : Strip own W O m.dmem a) (hs' : Strip own' W' O m'.dmem a') (hWW : ∀ q, W' q → W q ∨ False)
+    (hnW : reg m' .rax ≠ 0 → ∀ j < n, ¬ W' (reg m' .rax + BitVec.ofNat 64 j))
+    (hno : ∀ q, ¬ O q → (a.get? q).isSome → ¬ own' q) (hown : ∀ j, (gs j).own = O)
     (hpre : RtPre (rtC B L cur τ gs M hτ) S (gs i) { m with dmem := a })
     (hlive0 : reg m' .rax = 0 → (gs (i + 1)).live = (gs i).live)
     (hlive : reg m' .rax ≠ 0 → (gs (i + 1)).live = (reg m' .rax, n) :: (gs i).live)
@@ -478,31 +527,27 @@ theorem allocated_strip {B L n : Nat} {cur τ : BitVec 64} {gs : Nat → RtState
     Allocated (rtC B L cur τ gs M hτ) S (gs i) (gs (i + 1)) { m with dmem := a } { m' with dmem := a' } (reg m' .rax) n
       align why := by
   obtain ⟨-, -, hla, -, hgot, hgs⟩ := hpre
-  obtain ⟨hR, hc, hk⟩ := hreal
   have hhk := holeKept_strip (a := a) hk hhole hOh hs'
-  rcases hc with ⟨h0, -, hwhy⟩ | ⟨h0, hH, hal, hl'⟩
-  · exact ⟨rtPostRel_strip hR hs hs' hWW hown hla hgot hgs (by rw [hlive0 h0]; exact List.Sublist.refl _)
+  have hWr' : ∀ q, Wr q → scratch m S q ∨ (fun _ ↦ False) q ∨ O q := fun q h ↦ (hWr q h).imp_right .inr
+  have hno' : ∀ q, ¬ O q → (a.get? q).isSome → ¬ (fun _ ↦ False) q → ¬ own' q := fun q h1 h2 _ ↦ hno q h1 h2
+  rcases hc with ⟨h0, hwhy⟩ | ⟨h0, hHm, hHw, hHb, hal⟩
+  · exact ⟨rtPostRel_strip hR hWr' hs hs' hWW hno' hown hla hgot hgs (by rw [hlive0 h0]; exact List.Sublist.refl _)
       (fun _ _ _ _ h ↦ h) (fun _ _ _ _ h ↦ h) hth hinv, .inl ⟨h0, hlive0 h0, hwhy⟩, hhk⟩
   -- The new block: mapped after the call, unmapped in the stripped memory before it, off the fake bytes.
-  obtain ⟨hHm, hHw, hHb⟩ := hH
-  have hlo : ∀ j < n, ¬ O (reg m' .rax + BitVec.ofNat 64 j) := fun j hj hO ↦ by
-    exact hlow _ (hHm j hj) (hOlow _ hO)
+  have hlo : ∀ j < n, ¬ O (reg m' .rax + BitVec.ofNat 64 j) := fun j hj hO ↦ hlow _ (hHm j hj) (hOlow _ hO)
   have hnew : ∀ j < n, (a'.get? (reg m' .rax + BitVec.ofNat 64 j)).isSome := fun j hj ↦ by
-    obtain ⟨-, hno, -⟩ := hHb j hj
-    rw [(hs' _ (hlo j hj)).2 (fun h ↦ h.elim hno (hnW h0 j hj))]
+    rw [(hs' _ (hlo j hj)).2 (fun h ↦ h.elim (hHb j hj).2.1 (hnW h0 j hj))]
     exact hHm j hj
   have hunm : ∀ j < n, a.get? (reg m' .rax + BitVec.ofNat 64 j) = none := fun j hj ↦ by
-    obtain ⟨hwas, -, -⟩ := hHb j hj
-    by_cases hw : σr.own (reg m' .rax + BitVec.ofNat 64 j) ∨ W (reg m' .rax + BitVec.ofNat 64 j)
+    by_cases hw : own (reg m' .rax + BitVec.ofNat 64 j) ∨ W (reg m' .rax + BitVec.ofNat 64 j)
     · exact (hs _ (hlo j hj)).1 hw
     · rw [(hs _ (hlo j hj)).2 hw]
-      rcases hwas with h | h | h
+      rcases (hHb j hj).1 with h | h
       · exact absurd (.inl h) hw
       · cases e : m.dmem.get? (reg m' .rax + BitVec.ofNat 64 j) <;> simp_all
-      · exact h.elim
-  have hold := liveApart_strip (σn := { gs i with live := (gs i).live }) hR hs hs' hWW (hown i) (hown i) hla
+  have hold := liveApart_strip (σn := { gs i with live := (gs i).live }) hR hs hs' hWW hno' (hown i) (hown i) hla
     (List.Sublist.refl _) (fun _ _ _ _ h ↦ h)
-  obtain ⟨-, hrnw, hr0, hr61, hrpos, hrend⟩ := hR.2.2.1.2.2 _ (by rw [hl']; exact List.mem_cons_self)
+  obtain ⟨hrpos, hr61, hrend⟩ := hsz
   have hla' : LiveApart (gs (i + 1)) a' := by
     rw [LiveApart, LiveDisjoint, LiveMapped, hlive h0, hown (i + 1)]
     obtain ⟨ho, hd, hm⟩ := hold
@@ -512,17 +557,25 @@ theorem allocated_strip {B L n : Nat} {cur τ : BitVec 64} {gs : Nat → RtState
       · exact hlo j hj
       · have := ho b hb j hj; rwa [hown i] at this
     · obtain ⟨hbm, hbw, -, -, hbpos, -⟩ := hla.2.2 b hb
-      exact apart_of_mapped hunm hbm hrnw hbw hbpos hrpos
+      exact apart_of_mapped hunm hbm hHw hbw hbpos hrpos
     · intro b hb
       rcases List.mem_cons.mp hb with rfl | hb
-      · exact ⟨hnew, hrnw, hr0, hr61, hrpos, hrend⟩
+      · exact ⟨hnew, hHw, h0, hr61, hrpos, hrend⟩
       · exact hm b hb
-  refine ⟨rtPostRel_strip' hR hs hs' hWW hown hgot hgs hla' (fun b hb ↦ ?_) (fun _ _ _ _ h ↦ h) hth hinv,
+  -- The new block is off the slots: they are mapped in the stripped memory before the call, the block is not.
+  have hgnew : GotApart (reg m' .rax) n := fun l hl k hk hin ↦ by
+    obtain ⟨j, hj, he⟩ : ∃ j < n, gotAddr l + BitVec.ofNat 64 k = reg m' .rax + BitVec.ofNat 64 j :=
+      ⟨(gotAddr l + BitVec.ofNat 64 k - reg m' .rax).toNat, hin, by
+        rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm (reg m' .rax), BitVec.sub_add_cancel]⟩
+    have := (hgot.1 l hl).1.1 k hk
+    rw [he, hunm j hj] at this
+    cases this
+  refine ⟨rtPostRel_strip' hR hWr' hs hs' hWW hno' hown hgot hgs hla' (fun b hb ↦ ?_) (fun _ _ _ _ h ↦ h) hth hinv,
     .inr ⟨h0, ⟨hnew, hHw, fun j hj ↦ ⟨.inr (.inl (by rw [hunm j hj]; rfl)),
       fun hO ↦ hlo j hj (by rwa [hown] at hO), (hHb j hj).2.2⟩⟩, hal, hlive h0⟩, hhk⟩
   rw [hlive h0] at hb
   rcases List.mem_cons.mp hb with rfl | hb
-  · exact hR.2.2.2.2.2.1.2.1 _ (by rw [hl']; exact List.mem_cons_self)
+  · exact hgnew
   · exact hgot.2.1 b hb
 
 omit [Kraken.Labels] in
@@ -569,32 +622,43 @@ theorem not_inRange_of_apart {a b q : BitVec 64} {n k : Nat} (h : Apart a n b k 
     omega
 
 /-- **A real `free`, stripped, is a `free` of the counter runtime at the call's state.** The real call, of the block
-`(p, n)` that `gs i` names (the caller aligns the sizes: a block's size is told by its address, `AllocCalls`), took
-the real runtime from `σr` to `σr'` as `FreePost` says; the memories are stripped from the real ones with the other
-library's bytes `O` off the hole; the next state drops the block. Then the stripped call is `free`'s post at the counter
-runtime for `gs i`, the ONE state the counter admits, whatever the real runtime's other bytes. -/
+`(p, n)` that `gs i` names (the caller aligns the sizes: a block's size is told by its address, `AllocCalls`), returned
+(`RealRet`) writing its scratch stack, the block or the other library's bytes and releasing the block; the library gains
+none of the stripped bytes off the block; the memories are stripped with the other library's bytes `O` off the hole;
+the next state drops the block. Then the stripped call is `free`'s post at the counter runtime for `gs i`, the ONE
+state the counter admits. -/
 theorem freePost_strip {B L n : Nat} {cur τ : BitVec 64} {gs : Nat → RtState} {M : Nat} {hτ} {i : Nat}
-    (hreal : ((reg m .rdi = 0 ∧ RtPost rt S σr σr' (fun _ ↦ False) m m') ∨
-      (reg m .rdi ≠ 0 ∧ RtPostRel rt S σr σr' (InRange (reg m .rdi) n) (InRange (reg m .rdi) n) m m')) ∧ HoleKept m m')
+    (hR : RealRet own own' Wr (fun q ↦ reg m .rdi ≠ 0 ∧ InRange (reg m .rdi) n q) m m')
+    (hWr : ∀ q, Wr q → scratch m S q ∨ (reg m .rdi ≠ 0 ∧ InRange (reg m .rdi) n q) ∨ O q) (hk : HoleKept m m')
     (hhole : HoleUnmapped m.dmem) (hOh : ∀ q, O q → ¬ InHole q)
-    (hs : Strip σr W O m.dmem a) (hs' : Strip σr' W' O m'.dmem a')
-    (hWW : ∀ q, W' q → W q ∨ (reg m .rdi ≠ 0 ∧ InRange (reg m .rdi) n q)) (hown : ∀ j, (gs j).own = O)
+    (hs : Strip own W O m.dmem a) (hs' : Strip own' W' O m'.dmem a')
+    (hWW : ∀ q, W' q → W q ∨ (reg m .rdi ≠ 0 ∧ InRange (reg m .rdi) n q))
+    (hno : ∀ q, ¬ O q → (a.get? q).isSome → ¬ (reg m .rdi ≠ 0 ∧ InRange (reg m .rdi) n q) → ¬ own' q)
+    (hown : ∀ j, (gs j).own = O)
     (hpre : FreePre (rtC B L cur τ gs M hτ) S (gs i) n { m with dmem := a })
     (hlive0 : reg m .rdi = 0 → (gs (i + 1)).live = (gs i).live)
     (hlive : reg m .rdi ≠ 0 → (gs (i + 1)).live = (gs i).live.erase (reg m .rdi, n))
     (hth : SameThreads (gs i) (gs (i + 1))) (hinv : (rtC B L cur τ gs M hτ).Inv (gs (i + 1)) a') :
     FreePost (rtC B L cur τ gs M hτ) S (gs i) n { m with dmem := a } { m' with dmem := a' } := by
   obtain ⟨⟨-, -, hla, -, hgot, hgs⟩, hblk⟩ := hpre
-  -- The hole: stripping maps nothing there, and the real call maps none of it.
-  have hk := holeKept_strip (a := a) hreal.2 hhole hOh hs'
-  refine ⟨gs (i + 1), ?_, hk⟩
-  rcases hreal.1 with ⟨h0, hR⟩ | ⟨h0, hR⟩
-  · refine .inl ⟨h0, ?_, hlive0 h0⟩
-    exact rtPostRel_strip hR hs hs' (fun q h ↦ (hWW q h).imp_right fun h' ↦ (h'.1 h0).elim) hown hla hgot hgs (by rw [hlive0 h0]; exact List.Sublist.refl _)
-      (fun _ _ _ _ h ↦ h) (fun _ _ _ _ h ↦ h) hth hinv
-  · have hb := hblk.resolve_left h0
+  refine ⟨gs (i + 1), ?_, holeKept_strip (a := a) hk hhole hOh hs'⟩
+  by_cases h0 : reg m .rdi = 0
+  · -- `free(NULL)`: the call's bytes are none.
+    have hG : (fun q ↦ reg m .rdi ≠ 0 ∧ InRange (reg m .rdi) n q) = fun _ ↦ False :=
+      funext fun q ↦ propext ⟨fun h ↦ h.1 h0, False.elim⟩
+    rw [hG] at hR
+    refine .inl ⟨h0, ?_, hlive0 h0⟩
+    exact rtPostRel_strip hR (fun q h ↦ (hWr q h).imp_right (·.imp_left (·.1 h0))) hs hs'
+      (fun q h ↦ (hWW q h).imp_right (·.1 h0)) (fun q h1 h2 _ ↦ hno q h1 h2 fun h ↦ h.1 h0) hown hla hgot hgs
+      (by rw [hlive0 h0]; exact List.Sublist.refl _) (fun _ _ _ _ h ↦ h) (fun _ _ _ _ h ↦ h) hth hinv
+  · have hG : (fun q ↦ reg m .rdi ≠ 0 ∧ InRange (reg m .rdi) n q) = InRange (reg m .rdi) n :=
+      funext fun q ↦ propext ⟨(·.2), fun h ↦ ⟨h0, h⟩⟩
+    rw [hG] at hR
+    have hb := hblk.resolve_left h0
     refine .inr ⟨h0, ?_, hlive h0⟩
-    refine rtPostRel_strip hR hs hs' (fun q h ↦ (hWW q h).imp_right (·.2)) hown hla hgot hgs (by rw [hlive h0]; exact List.erase_sublist) ?_ ?_ hth hinv
+    refine rtPostRel_strip hR (fun q h ↦ (hWr q h).imp_right (·.imp_left (·.2))) hs hs'
+      (fun q h ↦ (hWW q h).imp_right (·.2)) (fun q h1 h2 h3 ↦ hno q h1 h2 fun h ↦ h3 h.2) hown hla hgot hgs
+      (by rw [hlive h0]; exact List.erase_sublist) ?_ ?_ hth hinv
     · -- A block kept live is apart from the freed one.
       intro b hb' k hk'
       rw [hlive h0] at hb'
@@ -602,8 +666,7 @@ theorem freePost_strip {B L n : Nat} {cur τ : BitVec 64} {gs : Nat → RtState}
       exact not_inRange_of_apart hap hb.2.2.1 (hla.2.2 b (List.mem_of_mem_erase hb')).2.1 (inRange_add hk')
     · -- The slots are apart from the freed block.
       intro l hl k hk' hin
-      have hga := hgot.2.1 _ hb.1 l hl k hk'
-      exact hga hin
+      exact hgot.2.1 _ hb.1 l hl k hk' hin
 
 end Counter
 
