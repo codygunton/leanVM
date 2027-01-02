@@ -50,7 +50,7 @@ overflows; and five clauses that the precondition does not have:
 - `bytecode`: the bytecode's slice starts at an aligned address that is not zero. The program's `Vec` gives it, whose buffer the slice is;
 - `hole`: no byte of the hole is data memory. The leaves' claims allocate, and a claim's run asks this of the memory. The caller has it (`HoleUnmapped` at its own entry, and `HoleKept`).
 
-Conditions not shown together: no example state is a whole honest run, and the example of the parts (`Witness/BusRows.lean`) has one thread. -/
+The conditions hold together at a state with a ready pool of two threads and the witness of an execution with one step (`Joint/States/BusCallTwo.lean`). -/
 structure BalanceCall [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : BalanceArgs) (m : MachineData) : Prop where
   pre : BalancePre rt S σ T pool wp cell sc a m
   inputs : BalanceInputs rt S σ a m
