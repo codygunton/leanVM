@@ -80,11 +80,11 @@ theorem joinedDispatchReleaseAt_holds [Host] {code : List Directive} {K : DispSi
     (D : DispCode code K) (k n S : Nat) (c : DispCtx) (σ : RtState)
     (lines : Nat → BitVec 64 × Nat) (before : DataMem) (m : MachineData) (o : MachineState)
     (offs : List Nat) (kn : List (Reg64 × Nat)) (priv : BitVec 64 → Prop)
-    (J : MachineState → Prop) (μ : MachineState → Nat) (out : BitVec 64) (expected : List UInt8) :
-    joinedDispatchReleaseAt D k n S c σ lines before m o offs kn priv J μ out expected := by
+    (J : MachineState → Prop) (μ : MachineState → Nat) (Stp : MachineState → Prop) (out : BitVec 64) (expected : List UInt8) :
+    joinedDispatchReleaseAt D k n S c σ lines before m o offs kn priv J μ Stp out expected := by
   unfold joinedDispatchReleaseAt joinedDispatchRelease
   intro hstat p wp T job lock w f ctx tb result region post hp hbu hud _ _ _ hitE hd hready hpre hrdi hcellE hrt htls
-    hloc hthere hroom hjoin hwfm hit1 hitW hlockW hout hopen hok hret hJ hkn hc hle hinstr htab hsafe
+    hloc hthere hroom hjoin hwfm hit1 hitW hlockW hout hopen hok hret hJ hkn hc hle hinstr htab hstops hsafe
   have hT : 2 ≤ T := hthere.two
   have hpp : PoolPre p wp T c.X.it c.X.cell σ before := by
     have := hready.1.2.1 hT
@@ -94,13 +94,12 @@ theorem joinedDispatchReleaseAt_holds [Host] {code : List Directive} {K : DispSi
   -- The site's wait, then the pool's one contract to its end.
   have hf : Quiet.Frag f (k + K.back) := Quiet.Frag.of_placed hp K.back (w + 1)
   have hqw := Quiet.quietWait_of (K := ctx) hf hok hJ hkn hret hc
-  have hstops : StopsOk (fun _ : MachineState ↦ False) := ⟨fun _ h ↦ h.elim, .inl fun _ h ↦ h.elim⟩
   have hrun := hd T job 0 σ c.X.tbs lines post ctx.Slot (Host.addrOf (k + K.back + w)) priv J
-    (Quiet.Inv ctx (k + K.back) tb) (fun _ ↦ False) μ wp o m hpre hcellE hrt htls hready.2.1 hloc hthere hroom
+    (Quiet.Inv ctx (k + K.back) tb) Stp μ wp o m hpre hcellE hrt htls hready.2.1 hloc hthere hroom
     (by rw [hrdi]; exact hjoin.entry) (by rw [hrdi]; exact hjoin.exited) hopen (by rw [hrdi]; exact hqw) hstops hsafe
   refine hrun.mono fun u hu ↦ ?_
-  rcases hu with hfalse | ⟨hpcu, hIu, ⟨j, hj, hwj⟩, γ, hγ⟩
-  · exact hfalse.elim
+  rcases hu with hstop | ⟨hpcu, hIu, ⟨j, hj, hwj⟩, γ, hγ⟩
+  · exact .inl hstop
   obtain ⟨hres, hrtu, hthr, ⟨ls, htlsu, hoffu⟩, hmapu, hkeep, hfix, hwok, hidsu, hlivep, hthrl⟩ := hγ
   rw [hrdi] at hwj
   have hpcu' : u.pc = Host.addrOf (k + D.un) := by
@@ -148,7 +147,7 @@ theorem joinedDispatchReleaseAt_holds [Host] {code : List Directive} {K : DispSi
   have hU := unlock_gen (fun _ ↦ True) hp D.wU D.okU hwfu hpcu' hrspu hpRu hitWu hitRu hlockWu hlockRu hlu
     (wordAt_zero_take hpl5u (by decide)) (by rw [← addr_add]; exact wordAt_zero_drop hpl5u (by decide)) hpayu hnpu
     fun _ _ _ _ _ _ ↦ trivial
-  refine ⟨hpcu', hlu, hitu, j, hj, hwj, γ.rt, ls, hres, ?_⟩
+  refine .inr ⟨hpcu', hlu, hitu, j, hj, hwj, γ.rt, ls, hres, ?_⟩
   refine hU.mono fun st' ⟨hpc', hrsp', hdf', _, hkept', hit0', hsame', hpool', hl0', hpl0', hpay0'⟩ ↦ ?_
   -- What the release keeps.
   have hpk : ∀ (a : Nat) {b v : Nat}, a + b ≤ poolBytes →

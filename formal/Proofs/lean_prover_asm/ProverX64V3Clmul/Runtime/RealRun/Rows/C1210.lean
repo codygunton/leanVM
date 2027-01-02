@@ -181,7 +181,8 @@ def c1213 : Row where
     [ atHost d "retOf" (fun h s ↦ letI : Host := h; (placeOf ProverX64V3Clmul.KeccakGkr.ProverProveLayer.code).any fun k ↦ wordAtB s (s.reg .rsp) 8 (Host.addrOf (k + skipN.back)).toBitVec.toNat) fun _ ↦ argsText ] ++
     free "J" ["forall#5"] ++ free "kn" ["forall#6"] ++
     (["check", "forall#7", "isInstr", "forall#8"].map fun k ↦ Premise.notChecked k "a statement on the model: of the site's code and its table") ++
-    [ .notChecked "forall#9" "a contract: the claims' safety",
+    [ .notChecked "StopsOk" "a statement on the model: the claims' stops",
+      .notChecked "forall#9" "a contract: the claims' safety",
       ids "+ post's WorkerIdsSet T wp tbs before (at the head)" "sk_head", ids "+ post's WorkerIdsSet T wp tbs d (at the release, D.un)" "sk_release" ]
 
 end
