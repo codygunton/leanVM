@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Whir.Rec.Zero.States
 public import ProverAsm.Commit.X64.Keep.PlanArith
+import ProverAsm.Whir.Rec.Weights.FoldPair
 import ProverAsm.Commit.X64.Absorb.Div
 import ProverAsm.Heavy
 
@@ -14,6 +15,7 @@ The values of the code's expressions on the sizes of the call: `μ` at most 30, 
 namespace ProverAsm.Whir.Rec.Zero
 
 open NativeRustcX64 NativeRustcX64.Sym
+open ProverAsm.Whir.Rec.Kit ProverAsm.Whir.Rec.Commit ProverAsm.Whir.Rec.Weights
 open ProverAsm.Commit.X64.Keep (add_nat sub_nat ult_nat eq_nat clz_toNat ones_shr npo_log)
 
 public section
@@ -59,12 +61,12 @@ theorem terms_num (r : Nat) : BinOp.apply .add .W64 (BitVec.ofNat 64 r) (BinOp.a
     BitVec.ofNat 64 (r + 192) := by
   rw [show BinOp.apply .shl .W64 (BinOp.apply .add .W64 (BitVec.ofNat 64 1) (BinOp.apply .mul .W64 (BitVec.ofNat 64 1) (BitVec.ofNat 64 2))) (BitVec.ofNat 64 6) = BitVec.ofNat 64 192 by decide +kernel, add_nat]
 
-theorem shl3 (x : Nat) : BinOp.apply .shl .W64 (BitVec.ofNat 64 x) (BitVec.ofNat 64 3) = BitVec.ofNat 64 (8 * x) := by
-  have h : ∀ y : BitVec 64, BinOp.apply .shl .W64 y (BitVec.ofNat 64 3) = y * 8#64 := fun y ↦ by
-    simp only [BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq]
-    show y <<< 3 = y * 8#64
-    bv_decide
-  rw [h, ← BitVec.ofNat_mul, Nat.mul_comm]
+theorem shl3 {x : Nat} (h : x < 2 ^ 60) : BinOp.apply .shl .W64 (BitVec.ofNat 64 x) (BitVec.ofNat 64 3) = BitVec.ofNat 64 (8 * x) := by
+  have h3 : shiftCount .W64 (BitVec.ofNat 64 3) = 3 := by decide
+  simp only [BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq, h3]
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_shiftLeft, nat64 (n := x) (by omega), nat64 (n := 8 * x) (by omega), Nat.shiftLeft_eq, show (2 : Nat) ^ 3 = 8 from rfl, Nat.mul_comm]
+  exact Nat.mod_eq_of_lt (by omega)
 
 /-- Two numbers of which the code knows that their high halves are 0. -/
 theorem halves {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) (h : BinOp.apply .shr .W64 (BinOp.apply .or .W64 (BitVec.ofNat 64 a) (BitVec.ofNat 64 b)) (BitVec.ofNat 64 32) = 0) : a < 2 ^ 32 ∧ b < 2 ^ 32 := by
@@ -74,8 +76,10 @@ theorem halves {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) (h : BinOp.apply 
       rfl
     exact this.symm.trans h
   have h2 : ∀ x y : BitVec 64, (x ||| y) >>> 32 = 0#64 → x.toNat < 2 ^ 32 ∧ y.toNat < 2 ^ 32 := fun x y hx ↦ by
-    have h3 : x < 4294967296#64 ∧ y < 4294967296#64 := by bv_decide
-    exact ⟨BitVec.lt_def.mp h3.1, BitVec.lt_def.mp h3.2⟩
+    have h3 := congrArg BitVec.toNat hx
+    rw [BitVec.toNat_ushiftRight, BitVec.toNat_or, Nat.shiftRight_eq_div_pow, show (0#64 : BitVec 64).toNat = 0 from rfl] at h3
+    have h4 : x.toNat ||| y.toNat < 2 ^ 32 := (Nat.div_eq_zero_iff_lt (by decide)).mp h3
+    exact ⟨Nat.lt_of_le_of_lt Nat.left_le_or h4, Nat.lt_of_le_of_lt Nat.right_le_or h4⟩
   have := h2 _ _ h1
   rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at this
 
@@ -88,15 +92,22 @@ theorem udiv_any {w : Width} (hw : w = .W64 ∨ w = .W32) {a b : Nat} (ha : a < 
   rw [lo _ ha, lo _ hb]
   exact ⟨rfl, rfl⟩
 
+theorem trunc32 {x : Nat} (h : x < 2 ^ 32) : UnOp.apply .trunc .W32 (BitVec.ofNat 64 x) = BitVec.ofNat 64 x := by
+  apply BitVec.eq_of_toNat_eq
+  show ((BitVec.setWidth 64 (BitVec.setWidth 32 (BitVec.ofNat 64 x)))).toNat = _
+  simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat]
+  omega
+
 /-- **The quotient rounded up.** -/
 theorem ceil_num {q r : Nat} (hq : q + 1 < 2 ^ 64) (hr : r < 2 ^ 64) :
     BinOp.apply .sub .W64 (BinOp.apply .sub .W64 (BitVec.ofNat 64 q) (BitVec.ofNat 64 18446744073709551615)) (if CmpOp.apply .ult .W64 (BitVec.ofNat 64 r) (BitVec.ofNat 64 1) = true then BitVec.ofNat 64 1 else BitVec.ofNat 64 0) =
       BitVec.ofNat 64 (q + if r = 0 then 0 else 1) := by
   have h1 : BinOp.apply .sub .W64 (BitVec.ofNat 64 q) (BitVec.ofNat 64 18446744073709551615) = BitVec.ofNat 64 (q + 1) := by
     show ((BitVec.ofNat 64 q).setWidth 64 - (BitVec.ofNat 64 18446744073709551615).setWidth 64).setWidth 64 = _
-    rw [BitVec.setWidth_eq, BitVec.setWidth_eq, BitVec.setWidth_eq, BitVec.ofNat_add]
-    generalize BitVec.ofNat 64 q = x
-    bv_decide
+    rw [BitVec.setWidth_eq, BitVec.setWidth_eq, BitVec.setWidth_eq]
+    apply BitVec.eq_of_toNat_eq
+    simp only [BitVec.toNat_sub, BitVec.toNat_ofNat]
+    omega
   rw [h1, ult_nat hr (by decide)]
   by_cases h : r = 0
   · subst h
@@ -185,5 +196,10 @@ theorem tasks_eval [Kraken.Labels] {env : Env} {e j : Nat} (he : e < 61) (hj : j
   exact ⟨h.1, h.2.1⟩
 
 end
+
+#guard_axioms halves
+#guard_axioms npo_num
+#guard_axioms tasks_eval
+#guard_axioms udiv_any
 
 end ProverAsm.Whir.Rec.Zero

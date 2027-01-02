@@ -177,6 +177,7 @@ structure ArgWords (a : RecArgs) (d : DataMem) : Prop where
   low : wordOf d (off a.basis 152) 8 = a.B.terms.lowVars
   config : Mapped d a.config 64
   stack : Mapped d a.stackVec 24
+  basisMap : Mapped d a.basis 160
 
 theorem arg_words (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hN : Nums a) : ArgWords a m0.dmem := by
   obtain ⟨-, -, -, -, -, -, hc, -, -, -, hs, -, -, -, -, hb, -, -, -, hd, -⟩ := hE.pre
@@ -211,7 +212,8 @@ theorem arg_words (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hN : Nums
   rw [off_off] at t22 t42
   have mw : ∀ {p : BitVec 64} {n : Nat}, UsizeAt m0.dmem p n → Mapped m0.dmem p 8 := fun h ↦ (wordAt_of_usizeAt h).1
   refine ⟨wordAt_of_usizeAt x2, usize_w x3, wordAt_of_usizeAt y2, usize_w y3, usize_w x5, usize_w y5, word_here (mw v1), wordAt_of_usizeAt v2, usize_w v3, word_here ?_, usize_w d1, usize_w d2, usize_w d3, fun j hj ↦ word_here (hbm j hj),
-    ⟨(uw b1.2.2.1).trans (Array.length_toList ..), by have := b1.2.2.1.1; rwa [Array.length_toList] at this⟩, uw t22, uw t42, uw t6, uw t7, ?_, ?_⟩
+    ⟨(uw b1.2.2.1).trans (Array.length_toList ..), by have := b1.2.2.1.1; rwa [Array.length_toList] at this⟩, uw t22, uw t42, uw t6, uw t7, ?_, ?_,
+    mapped_words (n := 20) fun j hj ↦ ⟨_, ProverAsm.Bus.X64.usizeAt_of_wordAt (word_here (hbm j hj)) (BitVec.isLt _)⟩⟩
   · exact fun i hi ↦ hE.dataMap i (by show i < 168; omega)
   · refine mapped_words (n := 8) fun j hj ↦ ?_
     rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7) with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl

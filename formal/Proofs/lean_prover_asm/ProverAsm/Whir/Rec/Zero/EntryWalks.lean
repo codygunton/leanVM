@@ -61,6 +61,15 @@ def atB : Cut2 where
 
 sym_walk wB := run code jtE ([109, 114, 115] ++ panics) atB.i atB.S
 
+/-- Directive 110: the jump after the first division. -/
+def atJ : Cut2 where
+  i := 110
+  rs := [(17, 7832)]
+  regs := [(.rsp, .ptr 0 8)]
+  words := []
+
+sym_walk wJ := run code [(110, 115)] [115] atJ.i atJ.S
+
 /-- Directive 115: the length of `A` is divided by the number of the terms. `TOPOLOGY` is region 1, ghosts 23 and 24 its workers. Ghosts: 18 the length of `A`, 19 the terms, 20 the lanes, 21 the lanes' variables, 22
 `low_vars`, 25 the lane's size, 26 the stack's length, 27 the sizes' quotient. -/
 def atC : Cut2 where
@@ -71,6 +80,15 @@ def atC : Cut2 where
   labels := [(topoL, 1)]
 
 sym_walk wC := run code jtE ([162, 166] ++ panics) atC.i atC.S
+
+/-- Directive 163: the jump after the first division of the tasks. -/
+def atK : Cut2 where
+  i := 163
+  rs := [(17, 7832)]
+  regs := [(.rsp, .ptr 0 8)]
+  words := []
+
+sym_walk wK := run code [(163, 167)] [167] atK.i atK.S
 
 /-- Directive 167: 8 tasks for each thread are divided by the number of lanes: RAX the quotient, RDX the rest. -/
 def atD : Cut2 where
