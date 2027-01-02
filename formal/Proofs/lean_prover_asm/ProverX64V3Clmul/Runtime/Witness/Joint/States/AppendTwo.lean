@@ -450,12 +450,12 @@ theorem append_site_at {rt : Runtime} {Sw Sd : Nat} (hd : ∀ e ∈ esA, HoldsAt
   have E := fun tb ↦ entry_two H hF hT hi hS' tb
   have hr := (E .xor).ready
   have low : ∀ {q}, InRange blk.1 blk.2 q → 0x10000520 ≤ q.toNat ∧ q.toNat < 0x10000750 := fun h ↦ rg h (by decide)
-  have sub : ∀ {a : BitVec 64} {n : Nat} {q : BitVec 64}, InBlock blk a n → InRange a n q → 648 ≤ q.toNat := fun {a n q} h hq ↦ by
+  have sub : ∀ {a : BitVec 64} {n : Nat} {q : BitVec 64}, InBlock blk a n → InRange a n q → 4744 ≤ q.toNat := fun {a n q} h hq ↦ by
     have h1 : 0x10000520 ≤ a.toNat := h.1
     have h2 : a.toNat + n ≤ 0x10000750 := h.2
     have := rg hq (by omega)
     omega
-  have got : ∀ {q : BitVec 64}, 648 ≤ q.toNat → GotApart q 1 := fun h ↦ got_free hF fun p hp ↦ by
+  have got : ∀ {q : BitVec 64}, 4744 ≤ q.toNat → GotApart q 1 := fun h ↦ got_free hF fun p hp ↦ by
     obtain rfl := byte_one hp
     exact h
   obtain ⟨b0, b5, b1, b2, b3, b4⟩ := in_blk
@@ -560,7 +560,7 @@ theorem append_site_at {rt : Runtime} {Sw Sd : Nat} (hd : ∀ e ∈ esA, HoldsAt
     tlt := (by decide : 2 < 2 ^ 64)
     vt := fun tb ↦ (H.slot hF (vt_slot tb)).1
     vtNw := fun tb ↦ by
-      have h : (addrOf tb.vtLabel).toNat + (vtableCall + 8) ≤ 0x5000000 := (read_obj hF (slot_label (vt_slot tb)) (slots_calm _ (vt_slot tb)) (n := vtableCall + 8) (by decide)).1
+      have h : (addrOf tb.vtLabel).toNat + (vtableCall + 8) ≤ 0x5000000 := (read_obj hF (slot_label (vt_slot tb)) (slots_calm _ (vt_slot tb)) (n := vtableCall + 8) (by decide)).2.1
       exact Nat.le_trans h (by decide)
     vtIt := fun tb i hi h ↦ by
       have h1 := win_low hF (vt_at hF (tb := tb) (ProverAsm.Runtime.inRange_add hi))
@@ -569,7 +569,7 @@ theorem append_site_at {rt : Runtime} {Sw Sd : Nat} (hd : ∀ e ∈ esA, HoldsAt
       have := it_at hT
       omega
     xtlsNw := by
-      have h : (addrOf inTaskTlsIndexLabel).toNat + 16 ≤ 0x5000000 := (read_obj hF (tls_label inTask_index) (tls_calm _ inTask_index) (n := 16) (by decide)).1
+      have h : (addrOf inTaskTlsIndexLabel).toNat + 16 ≤ 0x5000000 := (read_obj hF (tls_label inTask_index) (tls_calm _ inTask_index) (n := 16) (by decide)).2.1
       exact Nat.le_trans h (by decide)
     xtlsOff := (H.index hF inTask_index).2.2
     pool := hr.1.2.1
