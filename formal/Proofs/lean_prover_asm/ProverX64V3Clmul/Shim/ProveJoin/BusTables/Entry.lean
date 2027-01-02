@@ -37,11 +37,11 @@ theorem entry {stc st : MachineState} (A : BusCall cd x rt S σ cold T pool wp t
       reg st.data .rbx = b.spans ∧ transcriptRun (busAt a.L a.colsA 3) a.ps.sponge = some (s, sp, bytes) ∧ sp.ground = none ∧
       TranscriptTier.ProverStateAt σ'' st.data.dmem (xf mx 960) sp (a.ps.proof ++ bytes) a.ps.openings { a.ps.heap with proof := pv } ∧ (∀ c ∈ pv.block 1, c ∈ ownB) ∧ (∀ c ∈ ownB, ¬ (c.1 = q ∨ c.1 = zb)) ∧ (∀ c ∈ a.ps.heap.blocks, c ∉ a.ps.proofBlock → c ∈ own.filter (· ∉ a.ps.proofBlock)) ∧
       BusNow (own.filter (· ∉ a.ps.proofBlock) ++ ownB) ownB { a.ps.heap with proof := pv } b T' x W z mx a s q stack bufs zb st.data := by
-  obtain ⟨σ'', ownB, s, sp, bytes, back, run, ⟨hg, pv, hps, hpv⟩, hcl, hpt, hfo, hdr⟩ := B
+  obtain ⟨σ'', ownB, s, sp, bytes, back, run, ⟨hg, pv, hps, hpv⟩, hcl, hpt, hfo, hdr, hco⟩ := B
   obtain ⟨t1, t2, t3, t4, t5⟩ := A.transcript
   obtain ⟨b, hl, hrbx⟩ := A.live
   rw [t4] at back hps hdr
-  rw [A.result] at back hcl hpt hfo hdr
+  rw [A.result] at back hcl hpt hfo hdr hco
   have C : Cut rt S σ cold T pool wp tb cell offS sc ebl kbl mx σ' T' pool' wp' sc' own 8 stc.data := ⟨A.kept, hI, hS⟩
   have H := C.home
   have hpb : ∀ c ∈ a.ps.proofBlock, c ∈ a.ps.heap.blocks := fun c hc ↦ List.mem_append_left _ (List.mem_append_left _ hc)
@@ -146,7 +146,7 @@ theorem entry {stc st : MachineState} (A : BusCall cd x rt S σ cold T pool wp t
     subst this
     exact notB c' h1 (fun h ↦ later c' h1 (.inr h2) (hpb c' h)) hc
   refine ⟨σ'', lines, ownB, s, sp, bytes, pv, b, C1, back.pc.trans A.ret, (back.saved .rbx rfl).trans hrbx, run, hg, hps, hpv, none_B, fun c hc hn ↦ List.mem_filter.mpr ⟨t5 c hc, by simpa using hn⟩,
-    ⟨⟨A.data, views1, fun i hi ↦ ?_, cm, claimsHeld_keep hcl (r0 _) subB fun _ _ ↦ rfl, vecHeld_keep hpt (r0 _) subB fun _ _ ↦ rfl⟩, ?_, ⟨hcl, hpt, fun l hl ↦ ?_, hdr⟩, fun c hc ↦ ⟨subB c hc, fun h ↦ notB c (ha c h) (fun h' ↦ all_keep c h (hpb c h')) hc⟩⟩⟩
+    ⟨⟨A.data, views1, fun i hi ↦ ?_, cm, claimsHeld_keep hcl (r0 _) subB fun _ _ ↦ rfl, vecHeld_keep hpt (r0 _) subB fun _ _ ↦ rfl⟩, ?_, ⟨hcl, hpt, fun l hl ↦ ?_, hdr, hco⟩, fun c hc ↦ ⟨subB c hc, fun h ↦ notB c (ha c h) (fun h' ↦ all_keep c h (hpb c h')) hc, fun h ↦ ?_⟩⟩⟩
   · rw [List.getD_eq_getElem?_getD (l := a.cols), List.getElem?_eq_getElem hi, Option.getD_some]
     exact cols1 i hi
   · -- the blocks that the opening takes
@@ -197,6 +197,23 @@ theorem entry {stc st : MachineState} (A : BusCall cd x rt S σ cold T pool wp t
       · exact hdis c (List.mem_append_right _ hc) h
   · have := hfo l hl
     rwa [show off (xf mx 480) (48 + 24 * l) = xf mx (528 + 24 * l) by rw [show 528 + 24 * l = 480 + (48 + 24 * l) by omega, xf_add]] at this
+  · -- a block of the result that the opening takes is the proof's
+    have old : c ∈ own → c ∉ a.ps.proofBlock → False := fun h h' ↦ notB c h h' hc
+    unfold takenLater at h
+    rw [hdb] at h
+    rcases List.mem_append.mp h with h | h
+    · rcases List.mem_append.mp h with h | h
+      · unfold TranscriptTier.PsHeap.blocks at h
+        rw [List.append_assoc] at h
+        rcases List.mem_append.mp h with h | h
+        · exact h
+        · have hh : c ∈ a.ps.heap.blocks := by unfold TranscriptTier.PsHeap.blocks; rw [List.append_assoc]; exact List.mem_append_right _ h
+          unfold TranscriptTier.PsHeap.blocks at hond4
+          rw [List.append_assoc] at hond4
+          exact (old (t5 c hh) fun h' ↦ (List.nodup_append.mp hond4).2.2 c h' c h rfl).elim
+      · have h2 := A.commitment.2.2.2.2.2.1 c h
+        exact (old h2 fun h' ↦ later c h2 (.inl h) (hpb c h')).elim
+    · exact absurd (by simpa using (List.mem_filter.mp h).2) (none_B c hc)
 
 end
 
