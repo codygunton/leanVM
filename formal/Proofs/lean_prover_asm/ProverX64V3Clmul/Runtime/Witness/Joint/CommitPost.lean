@@ -42,7 +42,7 @@ def grantEnts (h n : Nat) : List Ent :=
   [(0x10000000#64, 8, Commit.w (bumpNext h n)), (BitVec.ofNat 64 (h + 8), 8, Commit.w n)]
 
 /-- The runtime's facts at the bump value `h`. -/
-def HeapAt [Kraken.Labels] (σ : RtState) (d : DataMem) (h : Nat) : Prop :=
+def HeapAt [Host] (σ : RtState) (d : DataMem) (h : Nat) : Prop :=
   HeapInv σ d h ∧ LiveApart σ d ∧ GotSlots σ d
 
 /-! ## The state -/

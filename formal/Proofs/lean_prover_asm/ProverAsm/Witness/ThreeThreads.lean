@@ -77,7 +77,7 @@ def win (s : Bool) (C : Label → Nat) (o : Nat) : UInt8 :=
   else if 0x20A0 ≤ o ∧ o < 0x20A8 then dig 0x21001000 (o - 0x20A0)
   else 0
 
-variable [Kraken.Labels] [End]
+variable [Host] [End]
 
 open Classical in
 /-- **The memory's byte at `p`**: `TOPOLOGY`'s first word, the pool's words on its workers, worker `1`'s number and `CURRENT`, the new blocks, and the bytes of `LaterCall`. -/

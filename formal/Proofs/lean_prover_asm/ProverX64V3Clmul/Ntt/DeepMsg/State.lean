@@ -91,7 +91,7 @@ def rsM (lm : Nat) : List (BitVec 64 × Nat) := [
   (0x20006000#64 + BitVec.ofNat 64 vtableCall, 8), (0x20010000#64, 48), (0x20011000#64, 288), (0x20020000#64, 49152)]
 
 /-- **What `MsgAt` asks of the job's data** in the memory `d`, where `own`, `cells` and `job` are the runtime's bytes, the scratches' cells and the sink's bytes. -/
-structure MsgData [Kraken.Labels] (x : MsgArgs) (d : DataMem) (own cells job : BitVec 64 → Prop) : Prop where
+structure MsgData [Host] (x : MsgArgs) (d : DataMem) (own cells job : BitVec 64 → Prop) : Prop where
   shape : x.Shape
   words : x.Words d
   nw : ∀ r ∈ x.rs, NoWrap r.1 r.2
@@ -142,7 +142,7 @@ theorem layers_tables : ∀ t ∈ runLayersTables, t ∈ transformTables := by d
 
 theorem scratch_index : scratchTlsIndexLabel ∈ proveLabels := by decide +kernel
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The regions of the job: the data's, the index of the scratch's module, and the tables. -/
 theorem rs_msg {r : BitVec 64 × Nat} (hr : r ∈ (xM lm e).rs) : r ∈ rsM lm ∨ r = (addrOf scratchTlsIndexLabel, 16) ∨
