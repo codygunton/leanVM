@@ -18,7 +18,7 @@ groups in memory, not as ghosts (`Pfz`), so its edge checks no group word.
 namespace ProverAsm.Bus.X64.VFold
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Model.Gkr ProverAsm.Contract.Bus.Callees ProverAsm.Commit.X64
@@ -85,14 +85,15 @@ structure Pfz [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst
 section
 variable [Host] {rt : Runtime} {S : Nat} {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}
   {dst : Fin 3 → BitVec 64} {i : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S (outs inputs dst i m0) m0)]
 
 /-- **The fold's setup** (`fo`): the challenge's words kept, the folded group's bytes zeroed
 (`memset`), at `fz`. -/
 theorem fo_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
-    {Sm : Nat} (hset : MemsetSpec rt Sm) (hSm : Sm + 8888 ≤ S) {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) {g : Nat → BitVec 64}
+    {Sm : Nat} (hset : MemsetW C rt Sm) (hSm : Sm + 8888 ≤ S) {X : (Nat → BitVec 64) → MachineData → Prop} (hX : XKeep S m0 X) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) fo (fun g d => Pfo S inputs dst i m0 g d ∧ X g d) g st) :
-    Eventually (step1 Host.exe) (fun st => AtCX k S inputs dst i m0 X fz Pfz st) st := by
+    Eventually C.tr (fun st => AtCX k S inputs dst i m0 X fz Pfz st) st := by
   have hP := hA.p.1
   obtain ⟨-, -, h21, -, -, h30, -⟩ := stage_ctx hpre hS rfl rfl rfl hA hP.toPh
   obtain ⟨-, -, h8, h9⟩ := regions_base (k := k) (c := fo) rfl g st.data
@@ -101,14 +102,14 @@ theorem fo_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp
   have hsf := stack_facts hpre
   obtain ⟨-, hxm, hxw⟩ := env_objs hpre (j := 5) (by decide)
   have e5 : envSz[5]! = 192 := rfl
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wFo ⟨rfl, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.toBase) (cuts := cuts) (jt := jumpTargets) wFo ⟨rfl, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   let env := fo.envAt k g st.data
   have hw : writesWithin wFo.S0 dirtyC = true := by
     have h := fo_ok.1
     simp only [callOk2, Bool.and_eq_true] at h
     exact h.1.1.1.1.2
-  refine Eventually.mono (zero_call hpre hS hset hSm (A := fo) (B := fz)
+  refine Eventually.monoR (zero_call hpre hS hset hSm (A := fo) (B := fz)
     (P' := fun G d => Pfz S inputs dst i m0 G d ∧ X G d) rfl rfl hA hP.toBase hm hpc
     (o := 1664) (n := 1536) (N := 1536) (by decide) le_rfl
     (by rw [show reg st'.data .rdi = _ from hm.regs .rdi _ rdi]

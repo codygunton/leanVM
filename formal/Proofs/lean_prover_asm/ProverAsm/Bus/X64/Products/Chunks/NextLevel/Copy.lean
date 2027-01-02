@@ -195,27 +195,37 @@ theorem byteOf_word {d : DataMem} {a : BitVec 64} {x : BitVec 64} (h : WordAt d 
 /-! ## The claim's facts at task `t` -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {dtp : Nat}
-  {lines : Nat → BitVec 64 × Nat} {S Spi Sm : Nat} {y : ChunksView} {a h cp : BitVec 64}
+variable [Kraken.Labels] {rt : Runtime} {S Spi Sm : Nat} {y : ChunksView} {a h cp : BitVec 64}
   {cur : List E} {inputs : BitVec 64 → Prop} {cl : Claim} {m : MachineData}
 
 /-- The chunk's bytes are the destination's. -/
-theorem Hyp.chunk_dst (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) {t : Nat}
+theorem Hyp.chunk_dst (hx : Hyp rt S Spi Sm y a h cp cur inputs cl m) {t : Nat}
     {q : BitVec 64} (hq : InRange (dOf y t) (Lof y t) q) : y.Dst q :=
   ChunksView.chunkAt_dst ((ChunksView.inRange_chunk_iff hx.inv.2.2.1).mp hq)
 
+/-- It is one of the claim's. -/
+theorem Hyp.chunk_W (hx : Hyp rt S Spi Sm y a h cp cur inputs cl m) {t : Nat} (hst : cl.start ≤ t) (ht : t < cl.stop) {i : Nat}
+    (hi : i < Lof y t) : y.W cl (dOf y t + BitVec.ofNat 64 i) := by
+  refine ⟨t, hst, ht, (ChunksView.inRange_chunk_iff hx.inv.2.2.1).mp (FoldScalarTramp.inRange_add_nw (x := dOf y t) (n := Lof y t) ?_ hi)⟩
+  obtain ⟨-, -, hnl, hc1, -, -⟩ := hx.nums ht
+  have := hx.inv.2.2.1
+  unfold NoWrap Lof dOf
+  unfold nOf at hnl ⊢
+  rw [toNat_add_ofNat _ _ (by rw [hc1]; omega), hc1]
+  omega
+
 /-- `Wc`'s bytes are the claim's stack and the return address. -/
-theorem Hyp.wc_ret (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) {q : BitVec 64}
+theorem Hyp.wc_ret (hx : Hyp rt S Spi Sm y a h cp cur inputs cl m) {q : BitVec 64}
     (hq : Wc m S q) : scratchRet m S q := by
   have := hx.fb_toNat; have := hx.st.1; have := hx.S12376
   rw [scratchRet_iff hx.st]; unfold Wc at hq; omega
 
-theorem Hyp.wc_scratch (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m)
+theorem Hyp.wc_scratch (hx : Hyp rt S Spi Sm y a h cp cur inputs cl m)
     {q : BitVec 64} (hq : Wc m S q) : scratch m S q := by
   have := hx.fb_toNat; have := hx.st.1; have := hx.S12376
   rw [scratch_iff hx.st]; unfold Wc at hq; omega
 
-theorem Hyp.low_scratch (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m)
+theorem Hyp.low_scratch (hx : Hyp rt S Spi Sm y a h cp cur inputs cl m)
     {q : BitVec 64} (hq : Low m S q) : scratch m S q := by
   have := hx.fb_toNat; have := hx.st.1; have := hx.S12376
   rw [scratch_iff hx.st]; unfold Low at hq; omega
@@ -232,7 +242,7 @@ structure Nums (S Sm : Nat) (m : MachineData) (y : ChunksView) (t : Nat) : Prop 
   hS : Sm + 12376 ≤ S
   cf : (dOf y t).toNat + Lof y t ≤ (rspOf m).toNat - S ∨ (rspOf m).toNat + 8 ≤ (dOf y t).toNat
 
-theorem Hyp.copyNums (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) {t : Nat}
+theorem Hyp.copyNums (hx : Hyp rt S Spi Sm y a h cp cur inputs cl m) {t : Nat}
     (ht : t < cl.stop) : Nums S Sm m y t := by
   obtain ⟨hn0, hn512, hnl, hc1, -, -⟩ := hx.nums ht
   have hnw := hx.inv.2.2.1
@@ -259,36 +269,33 @@ theorem Hyp.copyNums (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur input
     hx.st.1, hx.st.2.1, hx.hSm, by omega⟩
 
 /-- **`memcpy`'s GOT slot is apart from the frame.** -/
-theorem Hyp.got_apart (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) :
+theorem Hyp.got_apart (hx : Hyp rt S Spi Sm y a h cp cur inputs cl m) :
     Apart (fb m) 12376 (gotAddr "memcpy") 8 := by
   have hmem : "memcpy" ∈ runtimeSyms := by simp [runtimeSyms]
-  have hnw := (hx.rtat.2.2.1 _ hmem).2.1
+  have hnw := (hx.got "memcpy" (by simp)).2
   refine Or.symm (apart_of_bytes hnw hx.fb_nw (by decide) (by decide) fun i hi hin ↦ ?_)
   have hfn := hx.fb_nw
   unfold NoWrap at hfn
   rw [ProverX64V3Clmul.Runtime.inRange_iff hfn] at hin
-  exact (hx.offrt _ (.inr (hx.fr_scratchRet hin.1 hin.2))).2.1 _ hmem i hi
+  exact hx.gotOff _ (.inl (hx.fr_scratchRet hin.1 hin.2)) _ hmem i hi
     (by simp [InRange])
 
 /-- **`memcpy`'s GOT slot holds `memcpy`** in a memory that is the entry's off the claim's stack
 and the destination. -/
-theorem Hyp.got_word (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m)
+theorem Hyp.got_word (hx : Hyp rt S Spi Sm y a h cp cur inputs cl m)
     {d : DataMem} (hd : ∀ q, ¬ scratch m S q → ¬ y.Dst q → d.get? q = m.dmem.get? q) :
     WordAt d (gotAddr "memcpy") 8 (Kraken.label! "memcpy").toBitVec.toNat := by
   have hmem : "memcpy" ∈ runtimeSyms := by simp [runtimeSyms]
-  refine (hx.rtat.2.2.1 _ hmem).1.of_agree fun i hi ↦ hd _ (fun hs ↦ ?_) (fun hD ↦ ?_)
-  · exact (hx.offrt (gotAddr "memcpy" + BitVec.ofNat 64 i)
-      (.inr (by unfold scratchRet; unfold scratch at hs; unfold InRange at hs ⊢; omega))).2.1
-      _ hmem i hi (inRange_self1 _)
-  · exact (hx.offrt (gotAddr "memcpy" + BitVec.ofNat 64 i) (.inl (.inl (.inl hD)))).2.1 _ hmem i hi
-      (inRange_self1 _)
+  refine (hx.got "memcpy" (by simp)).1.of_agree fun i hi ↦ hd _ (fun hs ↦ ?_) (fun hD ↦ ?_)
+  · exact hx.gotOff _ (.inl (by unfold scratchRet; unfold scratch at hs; unfold InRange at hs ⊢; omega)) _ hmem i hi (inRange_self1 _)
+  · exact hx.gotOff _ (.inr (.inl (.inl hD))) _ hmem i hi (inRange_self1 _)
 
-theorem Hyp.got_nw (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) :
+theorem Hyp.got_nw (hx : Hyp rt S Spi Sm y a h cp cur inputs cl m) :
     NoWrap (gotAddr "memcpy") 8 :=
-  (hx.rtat.2.2.1 _ (by simp [runtimeSyms])).2.1
+  (hx.got "memcpy" (by simp)).2
 
 /-- A chunk byte is no byte of `Wc`. -/
-theorem Hyp.chunk_wc (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) {t : Nat}
+theorem Hyp.chunk_wc (hx : Hyp rt S Spi Sm y a h cp cur inputs cl m) {t : Nat}
     {q : BitVec 64} (hq : InRange (dOf y t) (Lof y t) q) : ¬ Wc m S q := fun hw ↦
   hx.J q (hx.wc_ret hw) (.inl (.inl (hx.chunk_dst hq)))
 
@@ -397,23 +404,18 @@ theorem Nums.join (N : Nums S Sm m y t) {d5 d1 d2 : DataMem} {c b : Nat} (hcb : 
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {dtp : Nat}
-  {lines : Nat → BitVec 64 × Nat} {S Spi Sm : Nat} {y : ChunksView} {a h cp : BitVec 64}
+variable [Kraken.Labels] {rt : Runtime} {S Spi Sm : Nat} {y : ChunksView} {a h cp : BitVec 64}
   {cur : List E} {inputs : BitVec 64 → Prop} {cl : Claim} {m : MachineData}
 
 /-- The chunk's bytes from its offset `c`, mapped. -/
-theorem Hyp.chunk_mapped (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) {t : Nat}
+theorem Hyp.chunk_mapped (hx : Hyp rt S Spi Sm y a h cp cur inputs cl m) {t : Nat} (hst : cl.start ≤ t)
     (ht : t < cl.stop) {d : DataMem} (hk : Kept m.dmem d) {c n : Nat} (hcn : c + n ≤ Lof y t) :
-    Mapped d (dOf y t + BitVec.ofNat 64 c) n := by
-  obtain ⟨-, -, hnl, hc1, -, -⟩ := hx.nums ht
-  unfold nOf at hnl
-  unfold Lof nOf at hcn
-  show Mapped d (y.dst + BitVec.ofNat 64 (24 * (y.chunk t).1) + BitVec.ofNat 64 c) n
+    Mapped d (dOf y t + BitVec.ofNat 64 c) n := fun i hi ↦ by
   rw [add_ofNat_add]
-  exact (hx.inv.2.1.shift (by rw [hc1]; omega)).of_kept hk
+  exact hk _ (hx.inv.2.1 _ (hx.chunk_W hst ht (by omega)))
 
 /-- The stage's bytes from its offset `c`, mapped. -/
-theorem Hyp.stage_mapped (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m)
+theorem Hyp.stage_mapped (hx : Hyp rt S Spi Sm y a h cp cur inputs cl m)
     {d : DataMem} (hk : Kept m.dmem d) {c n : Nat} (hcn : c + n ≤ 12288) :
     Mapped d (sg m + BitVec.ofNat 64 c) n := by
   unfold sg
@@ -422,7 +424,7 @@ theorem Hyp.stage_mapped (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur i
 
 /-- **A frame word that neither `products_into` nor the copy writes**: `stop` at `8`, the saved
 registers from `12320`. -/
-theorem Hyp.frame_keep (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) {t : Nat}
+theorem Hyp.frame_keep (hx : Hyp rt S Spi Sm y a h cp cur inputs cl m) {t : Nat}
     {d0 d : DataMem}
     (hs : SameOutside d0 d (fun q ↦ (Low m S q ∨ InRange (dOf y t) (24 * nOf y t) q) ∨
       (InRange (dOf y t) (Lof y t) q ∨ Wc m S q)))

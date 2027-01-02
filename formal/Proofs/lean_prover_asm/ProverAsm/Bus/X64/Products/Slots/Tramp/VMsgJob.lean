@@ -17,24 +17,23 @@ trampoline (`vmsgCode`) meets `VMessageJobSpec` (`slot_jobSpec`), the task and `
 namespace ProverAsm.Bus.X64.Products.Tramp
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit
-open ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus ProverAsm.Contract.Bus.Callees
+open ProverAsm.Runtime.X64 ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus ProverAsm.Contract.Bus.Callees
 open ProverAsm.Model.Gkr LeanVM.Parameters
-open ProverAsm.Contract.Commit.Room (SpecVia)
 
 public section
 
 variable [Host]
 
 /-- **The task's contract on the job's tasks.** -/
-theorem vmsg_taskSpec {rt : Runtime} {S' : Nat} (h : VMessageSpec rt S') {y : SlotView} (hk : y.k = 4)
+theorem vmsg_taskSpec {C : WConf} {rt : Runtime} {S' : Nat} (h : VMessageSpecW C rt S') {y : SlotView} (hk : y.k = 4)
     {values : Array E} {ones : List (Nat × Nat)} {eq : SplitEq} {inputs : BitVec 64 → Prop}
     (hsz : 24 * values.size < 2 ^ 63) (hfit : EqFits eq ((values.size + 63) / 64)) (hsort : Sorted ones)
     (hlo : LoFits eq ((values.size + 63) / 64)) {Stp : MachineState → Prop} :
-    SlotTaskSpec Stp rt S' vMessageLabel y (((values.size + 63) / 64 + Vertical.TASK - 1) / Vertical.TASK)
+    SlotTaskSpec C Stp rt S' vMessageLabel y (((values.size + 63) / 64 + Vertical.TASK - 1) / Vertical.TASK)
       (fun d ↦ VMessageEnvAt inputs d y.env values ones eq) inputs
       (fun i ↦ List.ofFn (Vertical.messageTask values ones eq i)) (fun _ ↦ []) (fun _ _ ↦ True) := by
   intro i hi
-  refine SpecVia.of_spec (h values ones eq i inputs) (fun m ⟨hpre, hrsi, hrdx, hdr⟩ ↦ ?_) fun m m' _ hq ↦ ?_
+  refine SpecViaW.of_spec (h values ones eq i inputs) (fun m ⟨hpre, hrsi, hrdx, hdr⟩ ↦ ?_) (fun m m' _ hq ↦ ?_) fun m _ q hq ↦ by rw [hk]; exact hq
   · rw [hk] at hpre hdr
     unfold VMessagePre
     rw [hrsi]
@@ -52,8 +51,8 @@ theorem vmsg_jobSpec {k kv kl Sm : Nat} (hp : Placed VMsgCode.vmsgCode.code k) {
     (hpv : Placed ProverX64V3Clmul.Bus.MessageClosure0.code kv) (hpl : Placed ProverX64V3Clmul.Bus.MessageFlush.code kl)
     (hcpy : MemcpySpec rt Sm) (hSm : Sm + 5816 ≤ S') :
     VMessageJobSpec rt S dtp cell := by
-  have hv : VMessageSpec rt S' :=
-    VMessage.vmessage_spec hpv hcpy hSm (Flush.flush_spec hpl 0) (by omega)
+  have hv : VMessageSpecW .seq rt S' :=
+    VMessage.vmessage_specW hpv hcpy.toW hSm (Flush.flush_spec hpl 0).toW (by omega)
   intro y vt values ones eq inputs hst hk hsz hfit hsort hlo
   have hcl := vmsg_taskSpec (Stp := fun _ ↦ False) (inputs := inputs) hv hk hsz hfit hsort hlo
   rw [← VMsgCode.vmsgCode_cl] at hcl

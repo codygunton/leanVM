@@ -25,7 +25,7 @@ to the final store with the message `rmsWindow 16 pairs identityPairs eq famsV i
 namespace ProverAsm.Bus.X64.Fams
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Model.Gkr
@@ -36,6 +36,7 @@ set_option Elab.async false
 public section
 variable [Host] {rt : Runtime} {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
   {eq : SplitEq} {dst : BitVec 64} {index : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S (outs pairs rows identity values r identityPairs eq dst index m0) m0)]
 
 /-- The pairs' loop of the block from `p0`, the run's end `G`, at `n` pairs left. -/
 def PairsI4 (pairs rows : Nat) (identity : List (Nat × Nat)) (values : Array E) (r : E)
@@ -49,7 +50,7 @@ def PairsI4 (pairs rows : Nat) (identity : List (Nat × Nat)) (values : Array E)
 theorem pairs_loop (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0)
     (hS : 3840 ≤ S) {p0 : Nat} {G : BitVec 64} :
     ∀ {n : Nat} {st : MachineState}, PairsI4 pairs rows identity values r identityPairs eq dst index S k m0 p0 G n st →
-      Eventually (step1 Host.exe) (fun st =>
+      Eventually C.tr (fun st =>
         ∃ g, AtM pairs rows identity values r identityPairs eq dst index S k m0 e1034
           (QE4 pairs identityPairs eq (famsV values r identity pairs rows index) index m0 p0) g st ∧ g 42 = G) st := by
   refine loop _ ?_
@@ -58,16 +59,16 @@ theorem pairs_loop (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity
   have hlt : p < eq.blockEnd G.toNat p0 := by
     have := hK.lt
     rwa [hK.w.bend, h42] at this
-  refine (h994_step hp hpre hS _ hA).bind fun _ ⟨g1, hA1, e1⟩ => ?_
-  refine (k1004_step hp hpre hS hA1).bind fun st2 ⟨g2, h2, e2⟩ => ?_
-  have hb : Eventually (step1 Host.exe) (fun st' => ∃ g', AtM pairs rows identity values r identityPairs eq dst index
+  refine (h994_step hp hpre hS _ hA).bindR fun _ ⟨g1, hA1, e1⟩ => ?_
+  refine (k1004_step hp hpre hS hA1).bindR fun st2 ⟨g2, h2, e2⟩ => ?_
+  have hb : Eventually C.tr (fun st' => ∃ g', AtM pairs rows identity values r identityPairs eq dst index
       S k m0 c759 (QB4 pairs rows identity values r identityPairs eq index m0 p0 p none Fc759) g' st' ∧
       g' 42 = g2 42) st2 := by
     rcases h2 with h | h
     · exact body_s hp hpre hS h
     · exact body_o hp hpre hS h
-  refine hb.bind fun _ ⟨g3, hA3, e3⟩ => ?_
-  refine (c759_step hp hpre hS hA3).mono fun _ ⟨g4, h4⟩ => ?_
+  refine hb.bindR fun _ ⟨g3, hA3, e3⟩ => ?_
+  refine (c759_step hp hpre hS hA3).monoR fun _ ⟨g4, h4⟩ => ?_
   rcases h4 with ⟨hA4, e4⟩ | ⟨hA4, e4, -⟩
   · exact .inr ⟨_, by omega, g4, p + 1, hA4, by rw [e4, e3, e2, e1, h42], rfl⟩
   · exact .inl ⟨g4, hA4, by rw [e4, e3, e2, e1, h42]⟩
@@ -77,14 +78,14 @@ theorem block_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity
     (hS : 3840 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtM pairs rows identity values r identityPairs eq dst index S k m0 k459
       (QK4 pairs identityPairs eq (famsV values r identity pairs rows index) index m0) g st) :
-    Eventually (step1 Host.exe) (BNext4 pairs rows identity values r identityPairs eq dst
+    Eventually C.tr (BNext4 pairs rows identity values r identityPairs eq dst
       index S k m0 (famsV values r identity pairs rows index) (g 54).toNat g) st := by
-  refine (k459_step hp hpre hS _ hA).bind fun _ ⟨g1, hA1, e1⟩ => ?_
-  refine (pairs_loop hp hpre hS ⟨g1, _, hA1, rfl, rfl⟩).bind fun _ ⟨g2, hA2, e2⟩ => ?_
-  refine (e1034_step hp hpre hS _ hA2).bind fun _ ⟨g3, j', T, Sr, hA3, e3⟩ => ?_
-  refine (x1121_step hp hpre hS hA3).bind fun _ ⟨g4, hA4, e4⟩ => ?_
-  refine (c1153_step hp hpre hS hA4).bind fun _ ⟨g5, hA5, e5⟩ => ?_
-  refine (c1194_step hp hpre hS hA5).mono fun _ ⟨g6, h6⟩ => ⟨g6, ?_⟩
+  refine (k459_step hp hpre hS _ hA).bindR fun _ ⟨g1, hA1, e1⟩ => ?_
+  refine (pairs_loop hp hpre hS ⟨g1, _, hA1, rfl, rfl⟩).bindR fun _ ⟨g2, hA2, e2⟩ => ?_
+  refine (e1034_step hp hpre hS _ hA2).bindR fun _ ⟨g3, j', T, Sr, hA3, e3⟩ => ?_
+  refine (x1121_step hp hpre hS hA3).bindR fun _ ⟨g4, hA4, e4⟩ => ?_
+  refine (c1153_step hp hpre hS hA4).bindR fun _ ⟨g5, hA5, e5⟩ => ?_
+  refine (c1194_step hp hpre hS hA5).monoR fun _ ⟨g6, h6⟩ => ⟨g6, ?_⟩
   rcases h6 with ⟨hA6, hlt, e6⟩ | h | h
   · exact .inl ⟨hA6, hlt, by rw [e6, e5, e4, e3, e2, e1]⟩
   · exact .inr (.inl h)
@@ -116,17 +117,17 @@ def RunsI4 (pairs rows : Nat) (identity : List (Nat × Nat)) (values : Array E) 
 theorem runs_loop (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0)
     (hS : 3840 ≤ S) {V : Array E} {pos0 : Nat} :
     ∀ {n : Nat} {st : MachineState}, RunsI4 pairs rows identity values r identityPairs eq dst index S k m0 V pos0 n st →
-      Eventually (step1 Host.exe)
+      Eventually C.tr
         (RunsOut4 pairs rows identity values r identityPairs eq dst index S k m0 V pos0) st := by
   refine loop _ ?_
   rintro _ _ ⟨_, j, h⟩
   rcases h with ⟨hA, hp0, hn⟩ | ⟨hA, hp0, hn⟩
-  · refine (r427_step hp hpre hS V hA).mono fun _ ⟨g', h'⟩ => ?_
+  · refine (r427_step hp hpre hS V hA).monoR fun _ ⟨g', h'⟩ => ?_
     rcases h' with ⟨hA', e'⟩ | ⟨hA', e'⟩
     · exact .inl ⟨g', .inl ⟨hA', by omega⟩⟩
     · exact .inr ⟨_, by omega, g', j, .inr ⟨hA', by omega, rfl⟩⟩
   · obtain ⟨-, -, -, -, -, -, T, hj, -⟩ := hA.p
-    refine (q440_step hp hpre hS V hA).mono fun _ ⟨g', h'⟩ => ?_
+    refine (q440_step hp hpre hS V hA).monoR fun _ ⟨g', h'⟩ => ?_
     rcases h' with hF | ⟨hA', hle⟩ | ⟨hA', e'⟩
     · exact .inl ⟨g', .inr hF⟩
     · exact .inr ⟨_, by omega, g', j + 1, .inl ⟨hA', by omega, rfl⟩⟩
@@ -144,17 +145,17 @@ def BlocksI4 (pairs rows : Nat) (identity : List (Nat × Nat)) (values : Array E
 theorem blocks_loop (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0)
     (hS : 3840 ≤ S) :
     ∀ {n : Nat} {st : MachineState}, BlocksI4 pairs rows identity values r identityPairs eq dst index S k m0 n st →
-      Eventually (step1 Host.exe) (fun st =>
+      Eventually C.tr (fun st =>
         ∃ g, AtM pairs rows identity values r identityPairs eq dst index S k m0 f1243
           (QE (rmsWindow 16 pairs identityPairs eq (famsV values r identity pairs rows index) index) m0) g st) st := by
   refine loop _ ?_
   rintro _ _ ⟨g, hA, hn⟩
   have hlt : (g 54).toNat < min (index * LayerState.pairsPerTask + LayerState.pairsPerTask) pairs := by
     have := hA.p.2.2.2.pe; have := hA.p.2.2.2.eW; have := hA.p.2.1.1; omega
-  refine (block_step hp hpre hS hA).bind fun _ ⟨g1, h1⟩ => ?_
+  refine (block_step hp hpre hS hA).bindR fun _ ⟨g1, h1⟩ => ?_
   rcases h1 with ⟨hA1, hl1, -⟩ | ⟨j, hA1, hl1⟩ | hF
   · exact .done _ (.inr ⟨_, by omega, g1, hA1, rfl⟩)
-  · refine (runs_loop hp hpre hS ⟨g1, j, .inl ⟨hA1, le_rfl, rfl⟩⟩).mono fun _ ⟨g2, h2⟩ => ?_
+  · refine (runs_loop hp hpre hS ⟨g1, j, .inl ⟨hA1, le_rfl, rfl⟩⟩).monoR fun _ ⟨g2, h2⟩ => ?_
     rcases h2 with ⟨hA2, hle⟩ | hF
     · exact .inr ⟨_, by omega, g2, hA2, rfl⟩
     · exact .inl ⟨g2, hF⟩
@@ -167,14 +168,14 @@ theorem msg_part (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity v
     (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) ms
       (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧
         TQ pairs rows index m0 g ∧ MQ values r identity index g d) g st) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually C.tr (fun st =>
       ∃ g, AtM pairs rows identity values r identityPairs eq dst index S k m0 f1243
         (QE (rmsWindow 16 pairs identityPairs eq (famsV values r identity pairs rows index) index) m0) g st) st := by
-  refine (search2 hp hpre hS hA).bind fun _ ⟨g1, hA1⟩ => ?_
-  refine (e2_step hp hpre hS (famsV values r identity pairs rows index) hA1).bind fun st2 ⟨g2, h2⟩ => ?_
+  refine (search2 hp hpre hS hA).bindR fun _ ⟨g1, hA1⟩ => ?_
+  refine (e2_step hp hpre hS (famsV values r identity pairs rows index) hA1).bindR fun st2 ⟨g2, h2⟩ => ?_
   rcases h2 with hF | ⟨j, hA2⟩
   · exact .done _ ⟨g2, hF⟩
-  refine (runs_loop hp hpre hS (pos0 := 0) ⟨g2, j, .inl ⟨hA2, Nat.zero_le _, rfl⟩⟩).bind fun st3 ⟨g3, h3⟩ => ?_
+  refine (runs_loop hp hpre hS (pos0 := 0) ⟨g2, j, .inl ⟨hA2, Nat.zero_le _, rfl⟩⟩).bindR fun st3 ⟨g3, h3⟩ => ?_
   rcases h3 with ⟨hA3, -⟩ | hF
   · exact blocks_loop hp hpre hS ⟨g3, hA3, rfl⟩
   · exact .done _ ⟨g3, hF⟩
@@ -183,7 +184,7 @@ theorem msg_part (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity v
 part. -/
 theorem to_store (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0)
     (hS : 3840 ≤ S) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually C.tr (fun st =>
       ∃ g, AtM pairs rows identity values r identityPairs eq dst index S k m0 f1243
         (QE (rmsWindow 16 pairs identityPairs eq (famsV values r identity pairs rows index) index) m0) g st)
       ⟨m0, Host.addrOf k⟩ := by
@@ -193,13 +194,13 @@ theorem to_store (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity v
       TQ pairs rows index m0 g ∧ SQ identity (runsP m0) g ∧ Q70 identity (32 * index) (runsP m0) g) g st ∧
     n = (g 37).toNat
   have search : ∀ {n : Nat} {st : MachineState}, P1 n st →
-      Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out S m0)
+      Eventually C.tr (fun st => ∃ g, At2 k m0 48 (Out S m0)
         (Hw pairs rows identity values r identityPairs eq dst index m0) f1
         (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧
           TQ pairs rows index m0 g ∧ SQ identity (runsP m0) g ∧ Q78 identity (32 * index) (runsP m0) g) g st) st := by
     refine loop P1 ?_
     rintro _ _ ⟨g, hA, rfl⟩
-    refine (p1_step hp hpre hS hA).mono fun _ ⟨g', h⟩ => ?_
+    refine (p1_step hp hpre hS hA).monoR fun _ ⟨g', h⟩ => ?_
     rcases h with ⟨hA', hlt⟩ | hA'
     · exact .inr ⟨_, hlt, g', hA', rfl⟩
     · exact .inl ⟨g', hA'⟩
@@ -207,18 +208,18 @@ theorem to_store (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity v
       (Hw pairs rows identity values r identityPairs eq dst index m0) e1
       (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧
         TQ pairs rows index m0 g ∧ SQ identity (runsP m0) g ∧ Q80 identity (32 * index) g) g st →
-      Eventually (step1 Host.exe) (fun st =>
+      Eventually C.tr (fun st =>
         ∃ g, AtM pairs rows identity values r identityPairs eq dst index S k m0 f1243
           (QE (rmsWindow 16 pairs identityPairs eq (famsV values r identity pairs rows index) index) m0) g st) st :=
-    fun hA => (fold_step hp hpre hS hA).bind fun _ h => by
+    fun hA => (fold_step hp hpre hS hA).bindR fun _ h => by
       unfold FoldDone at h
       obtain ⟨_, hM⟩ := h
       exact msg_part hp hpre hS hM
-  refine (entry_step hp hpre hS).bind fun _ ⟨_, hA1⟩ => (f_step hp hpre hS hA1).bind fun _ ⟨g2, h2⟩ => ?_
+  refine (entry_step hp hpre hS).bindR fun _ ⟨_, hA1⟩ => (f_step hp hpre hS hA1).bindR fun _ ⟨g2, h2⟩ => ?_
   rcases h2 with hE | hF | hP
   · exact fold hE
-  · exact (f1_step hp hpre hS hF).bind fun _ ⟨_, hE⟩ => fold hE
-  · exact (search ⟨g2, hP, rfl⟩).bind fun _ ⟨_, hF⟩ => (f1_step hp hpre hS hF).bind fun _ ⟨_, hE⟩ => fold hE
+  · exact (f1_step hp hpre hS hF).bindR fun _ ⟨_, hE⟩ => fold hE
+  · exact (search ⟨g2, hP, rfl⟩).bindR fun _ ⟨_, hF⟩ => (f1_step hp hpre hS hF).bindR fun _ ⟨_, hE⟩ => fold hE
 
 end
 
