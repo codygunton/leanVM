@@ -93,11 +93,11 @@ private theorem apart_of_sole {F G : List Directive} {l0 l1 : Label} (hF : sole 
   unfold apart
   rw [h0, h1]
   dsimp only
-  rw [Bool.and_eq_true, Bool.not_eq_true', Bool.not_eq_true', List.any_eq_false, List.any_eq_false]
+  rw [Bool.and_eq_true, Bool.not_eq_true', Bool.not_eq_true', contains_labelKeys, contains_labelKeys]
   refine ⟨fun d hd he ↦ ?_, fun d hd he ↦ ?_⟩
-  · rw [Kraken.Directive.isLabel_iff.1 he] at hd
+  · rw [he] at hd
     exact (a3 _ hd).elim (fun e ↦ hne e.symm) fun e ↦ by rw [b2] at e; cases e
-  · rw [Kraken.Directive.isLabel_iff.1 he] at hd
+  · rw [he] at hd
     exact (b3 _ hd).elim hne fun e ↦ by rw [a2] at e; cases e
 
 private theorem sole_build : ∀ G ∈ ProverX64V3Clmul.Prove.CpuProveExecution.code :: fillBodies, sole G = true := by sole_each [fillBodies]

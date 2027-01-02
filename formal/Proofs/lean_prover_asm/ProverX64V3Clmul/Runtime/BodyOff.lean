@@ -33,9 +33,13 @@ def offOk (F : List Directive) (n : Nat) (G : List Directive) (i : Nat) : Bool :
 /-- The stop entries, and the entries of a failed allocation. -/
 def stopLabels : List Label := stopEntries ++ allocFailureEntries
 
-/-- The text begins with a label, and none of its labels is a stop entry. -/
+/-- The numbers (`labelKey`) of `stopLabels`. -/
+def stopKeys : List Nat := stopLabels.map NativeRustc.ElfWitness.labelKey
+
+/-- The text begins with a label, and none of its labels is a stop entry, by the labels' numbers: each label's number
+against the stops', the other directives not read again. -/
 def noStops (F : List Directive) : Bool :=
-  (match F with | .label _ :: _ => true | _ => false) && F.all fun d ↦ match d with | .label l => decide (l ∉ stopLabels) | _ => true
+  (match F with | .label _ :: _ => true | _ => false) && (labelKeys F).all fun k ↦ !stopKeys.contains k
 
 /-- **The state `s` is at no address of `exits`, at no stop entry and at no entry of a failed allocation.** -/
 def Clear [Kraken.Labels] (exits : List Int64) (s : MachineState) : Prop := s.pc ∉ exits ∧ ¬ AtStop s ∧ ¬ AtAllocFailure s
@@ -106,7 +110,10 @@ theorem off_stops (hs : LabelsAlone stopLabels) (h : noStops F = true) (hn : n �
   obtain ⟨j, hj, hz, rfl⟩ := ha
   obtain ⟨h0, h1⟩ := Bool.and_eq_true_iff.1 h
   split at h0
-  · exact off_labels hs hF rfl (fun l hl ↦ of_decide_eq_true (List.all_eq_true.1 h1 _ hl)) (by omega) hz
+  · refine off_labels hs hF rfl (fun l hl hs' ↦ ?_) (by omega) hz
+    have h2 := List.all_eq_true.1 h1 _ (mem_labelKeys.2 hl)
+    rw [Bool.not_eq_true', ← Bool.not_eq_true, List.contains_iff_mem] at h2
+    exact h2 (List.mem_map_of_mem hs')
   · cases h0
 
 end
