@@ -50,6 +50,7 @@ variable [CallShape] [Host] {tb : BitVec 64} {off S0 k ks ke T ρ : Nat} {x : In
 
 /-- **The interpreter's call from the built state**, for each flag `seg`: the walk past 1216 reads the flag in a register only. `t` is the execution: at `0` the state past the last allocation. -/
 theorem seg_call_built (hpl : NativeRustcX64.Placed ExecuteExecuteOnce.code k) (hks : NativeRustcX64.Placed SegmentsRun.code ks) (hke : NativeRustcX64.Placed ExecuteMem.code ke)
+    (hnl : ∀ a, ¬ Host.library.entry a) (htp : Host.tp = ProverAsm.Runtime.LibcWitness.modelTp)
     (hs : PublishStart ((wrt 1312).withBudget 1312) tb off S0 x program bl0 ρ σ0 H0 m0) (loaded : ExecLoaded (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x)
     (h : ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 callRepr ((wrt 1312).withBudget 1312) (8000 + segRunFrame + frameSize) σ H
@@ -97,25 +98,25 @@ theorem seg_call_built (hpl : NativeRustcX64.Placed ExecuteExecuteOnce.code k) (
     exact h1
   have s2 : (program.decoded.compiled program.decoded.hints).hints = [] := h2
   have hF : c.fr.base.toNat = (rspOf m).toNat - 2896 := he.ok.rsp_toNat.2.2.2
-  obtain ⟨G, F, ph, pn, hpp, lp, lq', st, hDs, hAt⟩ := at1216_built (k := k) (rt := rt) (Sh := V.Sh) (r := σ) (H := HeldMem σ H) he hlab hS.loop (hintRo_image hS.ro hS.image hl.errno)
+  obtain ⟨G, F, ph, pn, hpp, lp, lq', st, hDs, hAt, hst⟩ := at1216_built (k := k) (rt := rt) (Sh := V.Sh) (r := σ) (H := HeldMem σ H) he hlab hS.loop (hintRo_image hS.ro hS.image hl.errno)
     (by show program.decoded.witness.map (·.1) = []; rw [h3]; rfl) (by omega) (fun _ _ h ↦ ⟨_, h⟩) rfl rfl hq.shared.1 hi hrt.2.2.1 hrt.2.2.2.2.1 s1 s2 program.decoded.witness x.input.word0 x.input.word1 seg
   have hS' : EntrySeg c (program.decoded.compiled program.decoded.hints) program.decoded.witness wb hk lq' ops := { hS with
     hints := fun j hj ↦ absurd hj (by rw [s2]; exact Nat.not_lt_zero _) }
   obtain ⟨hwf, hEn⟩ := hsp.plan hv program.decoded.witness
-  obtain ⟨t, ht, h0⟩ := trace_exists (fun _ h ↦ h.elim) st
+  obtain ⟨t, ht, h0⟩ := trace_exists (fun _ h ↦ absurd h (hnl _)) st
   have e4 : c.mf = 0 := h4
   have hc : ∃ j, AtCalls k c (program.decoded.compiled program.decoded.hints) program.decoded.witness wb x.prog x.input.word0 x.input.word1 seg (t j) := by
     cases seg with
     | true =>
       obtain ⟨j, -, a1, a2, σ', bl', a3, ak, a4, a7, a8, a9, a5⟩ := (to_segRun (pr := x.prog) (v0 := x.input.word0) (v1 := x.input.word1) hpl hS' hDs (by rw [s2]; exact fun _ h ↦ by cases h) hwf
-        (hEn.insMatch _) (by rw [s1, s2]; decide) (by decide) (by rw [s1]; decide) (by rw [s1]; decide) (by rw [s1]; decide) (by rw [s2]; decide) hAt).along_trace ht h0
+        (hEn.insMatch _) (by rw [s1, s2]; decide) (by decide) (by rw [s1]; decide) (by rw [s1]; decide) (by rw [s1]; decide) (by rw [s2]; decide) hAt).along_trace ht (by rw [h0, hst, htp]) h0
       rw [callState_nil] at a5
       exact ⟨j, _, _, σ', bl', a2, a3, ak, a4, a7, ⟨hk, hS.vec, a8⟩, a1, fun g1 g2 g3 ↦ by
         rw [e4]
         exact a5 g1 g2 g3, a9⟩
     | false =>
       obtain ⟨j, -, a1, a2, a6, σ', bl', a3, ak, a4, a7, a8, a9, a5⟩ := (to_walkMem (pr := x.prog) (v0 := x.input.word0) (v1 := x.input.word1) hpl hS' hDs hwf
-        (hEn.insMatch _) (by rw [s1, s2]; decide) (by decide) (by rw [s1]; decide) (by rw [s1]; decide) (by rw [s1]; decide) (by rw [s2]; decide) hAt).along_trace ht h0
+        (hEn.insMatch _) (by rw [s1, s2]; decide) (by decide) (by rw [s1]; decide) (by rw [s1]; decide) (by rw [s1]; decide) (by rw [s2]; decide) hAt).along_trace ht (by rw [h0, hst, htp]) h0
       rw [callState_nil] at a5
       exact ⟨j, _, _, σ', bl', a2, a3, ak, a4, a7, ⟨hk, hS.vec, a8⟩, a1, a6, fun g1 g2 g3 ↦ by
         rw [e4]

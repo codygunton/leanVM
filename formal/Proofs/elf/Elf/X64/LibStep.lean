@@ -56,6 +56,8 @@ abbrev Lib [Host] := HostLib Host.prog Host.layout
   library := L
   refuses := K.refuses
   tp := K.tp
+  secs := K.secs
+  secs_law := K.secs_law
 
 section
 variable [Host] (L : Lib)

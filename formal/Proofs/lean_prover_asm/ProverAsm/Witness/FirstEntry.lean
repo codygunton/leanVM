@@ -125,7 +125,7 @@ end
 /-! ## The call -/
 
 /-- **The first call**, with Prove's code at `k` and `B` bytes of stack for the library. -/
-@[expose] def bF [Kraken.Labels] (k B : Nat) (G C : Label → Nat) : ProverX64V3Clmul.Shim.Ctx where
+@[expose] def bF [Host] (k B : Nat) (G C : Label → Nat) : ProverX64V3Clmul.Shim.Ctx where
   k := k
   m0 := mX G C
   rt := wrt B

@@ -54,7 +54,7 @@ open ProverX64V3Clmul.Shim.StartK (startWrites)
 - `overflow`: `raw_vec::handle_error` with RDI `0`, its code for a capacity overflow: an internal failure;
 - `unwind`: `resume_unwind`: an internal failure. -/
 inductive ClaimStop [Host] (st : MachineState) : Prop
-  | alloc (stop : AllocAbort st)
+  | alloc (stop : ProverAsm.Statement.AtAllocFailure st ∧ ProverAsm.Runtime.AbortStop st)
   | overflow (pc : st.pc = Kraken.label! rawVecHandleErrorLabel) (rdi : reg st.data .rdi = 0)
   | unwind (pc : st.pc = Kraken.label! resumeUnwindLabel)
 

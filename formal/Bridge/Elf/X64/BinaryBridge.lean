@@ -611,6 +611,12 @@ def mkX64Host (spec : X64ElfSpec) (lay : X64ElfLayout) (hst : lay.structuralOk s
         (.int64 0) (lay.sortedSections spec) hne rfl hst'.1.2
   library := .none _ _
   refuses := True
+  secs := flatSecRanges (lay.sortedSections spec)
+  secs_law := by
+    rw [Sizes.toLayout_apply]
+    have hst' := hst
+    simp only [X64ElfLayout.structuralOk, Bool.and_eq_true] at hst'
+    exact flatSecRanges_law (lay.flatLayout spec) (.int64 0) (lay.sortedSections spec) rfl hst'.1.2
 
 private theorem mkX64Host_nodup (spec : X64ElfSpec) (lay : X64ElfLayout)
     (hst : lay.structuralOk spec = true) :

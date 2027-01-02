@@ -75,7 +75,7 @@ def FreshB (c : Ctx) (b : HeapBlock) : Prop := ∀ i < b.2, c.Fresh (b.1 + BitVe
 
 /-- **The runtime at `σ` in `d`**: its invariant, its live blocks apart and mapped, its GOT slots,
 its memory fresh. -/
-def RtNow [Host] (c : Ctx) (σ : RtState) (d : DataMem) : Prop :=
+def RtNow [Kraken.Labels] (c : Ctx) (σ : RtState) (d : DataMem) : Prop :=
   c.rt.Inv σ d ∧ LiveApart σ d ∧ GotSlots σ d ∧ ∀ a, σ.own a → c.Fresh a
 
 /-- **The blocks to give back**: distinct, live at `σ`, fresh, in `d` as in `dh`, and not

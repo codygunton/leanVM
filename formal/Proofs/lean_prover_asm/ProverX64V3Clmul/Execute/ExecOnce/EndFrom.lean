@@ -155,7 +155,7 @@ theorem end_from_entry [ProverAsm.Model.End.Repr.CallShape] {mx : MachineData} {
   have D := LayoutCall.of_run K (LayoutLib.of_contracts B.contracts.1 (Nat.le_add_right _ 176)) E (S := execStack b) (by omega) (by omega) (by omega) (by omega)
   have hown : ∀ d g, CallOrStop AllocAbort (Kraken.label! layoutOfLabel) (LayoutEntry b.rt (execStack b) ke d g) (LayoutBack b.rt (execStack b) d g) := fun _ g m hm ↦ (layoutOf_placed_alloc D) g _ _ _ m hm.1
   have hlen : program.decoded.prog.length = 2 ^ program.decoded.prog.length.log2 := by rw [(prog_size hv A.made).2.1, Nat.log2_two_pow]
-  have hpass : Passed r q (fun _ ↦ True) (step1 Host.exe) := fun i _ P h ↦ ⟨((hr i).resolve_right fun h' ↦ h'.1 ⟨_, h⟩).2 P h, trivial⟩
+  have hpass : Passed r q (fun _ ↦ True) (step1 Host.exe) := fun i _ P h ↦ have h := h ((hr.base i).trans hbase); ⟨((hr i).resolve_right fun h' ↦ h'.1 ⟨_, h⟩).2 P h, trivial⟩
   have hrho : (reg m .r9).toNat = x.rho := A.pre.2.2.2.2.2.2.2.2.2.1
   have G := legSteps_place (Stp := fun _ ↦ False)
     (B := fun d u ↦ ∃ n, StopInCall r AllocAbort (Kraken.label! layoutOfLabel) (LayoutEntry b.rt (execStack b) ke d) (LayoutBack b.rt (execStack b) d) u n ∧ Along r (fun _ ↦ True) u n) hr hkp hke K.layout.code (hrho ▸ hρ) hpass

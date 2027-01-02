@@ -349,7 +349,7 @@ theorem heapU_run : ∀ (l : List Nat) (h : Nat) (σ : RtState), HeapU G C k σ 
   | n :: l, h, σ, H, hl, h0, hx, ha, hp => by
     have hm : (h, n) ∈ places h (n :: l) := List.mem_cons_self
     have hb := hp _ hm
-    have A := HeapInv.alloc (m := { regs := {}, dmem := dU G C k h }) (d := dU G C k (bumpNext h n)) H.1 H.2.1 H.2.2 (h0 n List.mem_cons_self) hb.1 (bumpU (Nat.lt_of_le_of_lt hb.2 (by decide)))
+    have A := HeapInv.alloc (m := { fsBase := ProverAsm.Runtime.LibcWitness.modelTp, regs := {}, dmem := dU G C k h }) (d := dU G C k (bumpNext h n)) H.1 H.2.1 H.2.2 (h0 n List.mem_cons_self) hb.1 (bumpU (Nat.lt_of_le_of_lt hb.2 (by decide)))
       (sizeU (hx _ hm) (show n < 2 ^ 64 by have := hb.1; dsimp only at this; omega)) (fun p h1 _ ↦ same_bumpU h1) fun p hp ↦ by
         by_cases hc : 0x10000000 ≤ p.toNat ∧ p.toNat < 0x10000008
         · exact someU (by omega)
@@ -368,7 +368,7 @@ theorem freeL (hF : HostFacts G C) (h1 : 0x10100750 ≤ q.toNat) (h2 : q.toNat <
 
 /-- **A block that `build` has**: live at the cut and not at the start, mapped, of bytes that were the runtime's. -/
 theorem freshU (hF : HostFacts G C) {x : Nat × Nat} (hx : x ∈ blks) (regs : Reg64s) :
-    ProverAsm.Commit.X64.Keep.FreshK σL σU (mK G C) (BitVec.ofNat 64 (x.1 + 16), x.2) { regs := regs, dmem := dU G C k hU } := by
+    ProverAsm.Commit.X64.Keep.FreshK σL σU (mK G C) (BitVec.ofNat 64 (x.1 + 16), x.2) { fsBase := ProverAsm.Runtime.LibcWitness.modelTp, regs := regs, dmem := dU G C k hU } := by
   have hb := blks_at x hx
   have hh := hU_le
   have ht : (BitVec.ofNat 64 (x.1 + 16)).toNat = x.1 + 16 := nat_ofNat (by omega)
@@ -468,8 +468,9 @@ theorem not_started (hF : HostFacts G C) {i : Nat} (hi : i < 2) : ¬ WordAt (dK 
 
 /-- The machine at the cut. -/
 noncomputable def mU (G C : Label → Nat) (k : Nat) : MachineData :=
-  { regs := { rsp := 0x100000, rax := 0x100130, rbx := UInt64.ofBitVec (gU G C k 213), rbp := UInt64.ofBitVec (gU G C k 212), r12 := UInt64.ofBitVec (gU G C k 29),
-              r13 := UInt64.ofBitVec (gU G C k 211), r15 := UInt64.ofBitVec (nBlk.eval (c1856.envAt k (gU G C k) (mK G C))) },
+  { fsBase := ProverAsm.Runtime.LibcWitness.modelTp
+    regs := { rsp := 0x100000, rax := 0x100130, rbx := UInt64.ofBitVec (gU G C k 213), rbp := UInt64.ofBitVec (gU G C k 212), r12 := UInt64.ofBitVec (gU G C k 29),
+              r13 := UInt64.ofBitVec (gU G C k 211), r15 := UInt64.ofBitVec (nBlk.eval (c1856.envAt k (gU G C k) (mK G C))) }
     dmem := dU G C k hU }
 
 /-- The state at the cut, directive 1856 of code placed at `k`. -/

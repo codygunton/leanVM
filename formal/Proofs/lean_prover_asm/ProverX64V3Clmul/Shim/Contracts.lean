@@ -130,7 +130,7 @@ def CpuProvePre [Host] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ : RtState
     CallerObjs σ m S [(res, 296), (pa, 216), (pi, 48)] ∧ GotApart res 296 ∧ (rspOf m).toNat % 16 = 8
 
 /-- **`CpuProvePre`, and the program off the runtime's GOT slots.** -/
-def CpuProvePreGot [Host] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ : RtState)
+def CpuProvePreGot [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (σ : RtState)
     (x : Input) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (ρ : Nat)
     (m : MachineData) : Prop :=
   let res := reg m .rdi; let pa := reg m .rsi; let pi := reg m .r8
@@ -265,19 +265,19 @@ def base (c : Ctx) : BitVec 64 := rspOf c.m0 - BitVec.ofNat 64 frameSize
 def Below (c : Ctx) (a : BitVec 64) : Prop := InRange (c.base - BitVec.ofNat 64 c.S) c.S a
 
 /-- The jump table's address. -/
-def jt [Host] (_c : Ctx) : BitVec 64 := (Kraken.label! jumpTableLabel).toBitVec
+def jt [Kraken.Labels] (_c : Ctx) : BitVec 64 := (Kraken.label! jumpTableLabel).toBitVec
 
 /-- The hint map drop's jump table's address. -/
-def hjt [Host] (_c : Ctx) : BitVec 64 := (Kraken.label! hintsJtLabel).toBitVec
+def hjt [Kraken.Labels] (_c : Ctx) : BitVec 64 := (Kraken.label! hintsJtLabel).toBitVec
 
 /-- **The entry's objects**: the stack (the callees', the frame, the return address), the input's
 192 bytes, the output's 32, the jump table's 20, the buffer. -/
-def objs [Host] (c : Ctx) : List (BitVec 64 × Nat) :=
+def objs [Kraken.Labels] (c : Ctx) : List (BitVec 64 × Nat) :=
   [(c.base - BitVec.ofNat 64 c.S, c.S + frameSize + 8), (c.inp, 192), (c.outp, 32), (c.jt, 20),
     (c.buf, c.cap)]
 
 /-- **The objects that the entry and its callees write**: the stack, the output's struct and its buffer. -/
-def written [Host] (c : Ctx) : List (BitVec 64 × Nat) :=
+def written [Kraken.Labels] (c : Ctx) : List (BitVec 64 × Nat) :=
   [(c.base - BitVec.ofNat 64 c.S, c.S + frameSize + 8), (c.outp, 32), (c.buf, c.cap)]
 
 end Ctx

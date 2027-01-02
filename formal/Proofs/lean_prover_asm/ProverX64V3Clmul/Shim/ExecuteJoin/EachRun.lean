@@ -38,12 +38,15 @@ variable [Host]
 /-- **`r` is an execution of the call from its entry**, which goes on as long as the machine can step. `Sw`, `S`: the stacks of a worker and of `execute_once`'s callees; `tb`, `off`: the thread's block of thread-local storage and the
 place of `SCRATCH` in it; `e`: the address of `errno`.
 
+- `base`: the FS base is the run's; `back`: the return address is no entry of the C library;
 - `outside`: the return address is not in the prover's own code;
 - `library`, `profile`, `random`: no function of the C library, and no dispatch, comes to the return address of the call before it returns: their contracts hold at the host with data there. `random`: what the five functions for random
   bytes do if they return; not that they return, nor that they succeed. -/
 structure RunToExit (b : ProverX64V3Clmul.Shim.Ctx) (Sw S : Nat) (tb : BitVec 64) (off : Nat) (e : BitVec 64) (r : Nat → MachineState) : Prop where
   trace : Trace r
+  base : b.m0.fsBase = Host.tp
   start : r 0 = ⟨b.m0, Host.addrOf b.k⟩
+  back : ¬ Host.library.entry (retOf b.m0)
   outside : ∀ f ∈ ProverAsm.Statement.X64.proverFunctions ++ ProverAsm.Statement.X64.proverFunctionsMain, ∀ k, Placed f.2 k → ∀ i < f.2.length, retOf b.m0 ≠ Host.addrOf (k + i)
   library : @ProveLibraryDf (exitOf b) b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off
   profile : @GetenvDbgProfSpec (exitOf b) b.rt b.rt.budget
@@ -90,12 +93,12 @@ theorem Next.imp (h : Next r E i C) (hE : ∀ j, i ≤ j → NotLeft r j → E j
   ⟨j, h1, h2, h3.imp (hE j h1 h2) (hC j h1 h2)⟩
 
 /-- **A run at the host with data at the call's return address is one inside the call**: from a place `i` of `r` inside the call, `r` comes to what each such run comes to, and has not left the call before. -/
-theorem next_of_eventually {P : MachineState → Prop} (ht : Trace r) (hi : NotLeft r i) (h : Eventually (step1 (@Host.exe (exitHost [retOf (r 0).data]))) P (r i)) : Next r E i fun j ↦ P (r j) := by
-  obtain ⟨j, h1, h2, h3⟩ := ProverX64V3Clmul.Execute.ExecOnce.off_along_trace ht (eventually_unmask h) rfl
+theorem next_of_eventually {P : MachineState → Prop} (ht : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (hoff : ¬ Host.library.entry (retOf (r 0).data)) (hi : NotLeft r i) (h : Eventually (step1 (@Host.exe (exitHost [retOf (r 0).data]))) P (r i)) : Next r E i fun j ↦ P (r j) := by
+  obtain ⟨j, h1, h2, h3⟩ := ProverX64V3Clmul.Execute.ExecOnce.off_along_trace ht hbase (eventually_unmask h) rfl
   refine ⟨j, h1, fun l hl hb ↦ ?_, .inr h2⟩
   rcases Nat.lt_or_ge l i with h4 | h4
   · exact hi l h4 hb
-  · refine h3 l h4 hl fun k _ e _ ↦ ?_
+  · refine (h3 l h4 hl).elim (fun h ↦ hoff (hb ▸ h)) fun g ↦ g fun k _ e _ ↦ ?_
     show Host.addrOf k ∈ [retOf (r 0).data]
     rw [e, hb]
     exact List.mem_singleton_self _

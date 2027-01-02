@@ -95,7 +95,7 @@ theorem publication_own_ends
     PublicationOwn r Block PagesOf Et Ep (LayoutStop r b.rt (execStack b) ke) kp ke b tb off M t x := by
   obtain rfl := I.cellEq
   have called : ∀ {i c σ program bl m}, ProveCall r b tb off M t x i c σ program bl m → PublicationOwn r Block PagesOf Et Ep (LayoutStop r b.rt (execStack b) ke) kp ke b tb off M t x := fun {i c σ program bl m} h ↦
-    .called h (call_publication hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ hr hex (fun n _ ↦ h0 ▸ hr.runs (Nat.zero_le n)) h.call h.apart h.loaded h.tables h.entry fun hu ↦ hN (Classical.byContradiction fun h0 ↦ pool_stays h.call h0 hu))
+    .called h (call_publication hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ hr hbase hex (fun n _ ↦ h0 ▸ hr.runs (Nat.zero_le n)) h.call h.apart h.loaded h.tables h.entry fun hu ↦ hN (Classical.byContradiction fun h0 ↦ pool_stays h.call h0 hu))
   have startup : ∀ {i}, AllocAbort (r i) → PublicationOwn r Block PagesOf Et Ep (LayoutStop r b.rt (execStack b) ke) kp ke b tb off M t x := fun {i} h ↦ by
     classical
     have hx : ∃ j, AllocAbort (r j) := ⟨i, h⟩

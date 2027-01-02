@@ -189,10 +189,10 @@ theorem CallerKeeps.malloc (k : CallerKeeps rt σ tb M t m σ1 m1) (h : KeptStat
     (hp : Allocated rt S σ1 σ2 m1 m2 p n al Host.refuses) (hs : ∀ q, KeptByte σ tb M t q ∨ InRegions execOnly.readOnly q → ¬ scratch m1 S q) : CallerKeeps rt σ tb M t m σ2 m2 := by
   obtain ⟨hp, ha, hh⟩ := hp
   refine k.call h hla hp hh (fun q hq ↦ ⟨hs q hq, id⟩) (fun c hc _ ↦ ?_) fun c hc ↦ ?_
-  · rcases ha with ⟨-, hl⟩ | ⟨-, -, -, hl⟩
+  · rcases ha with ⟨-, hl, -⟩ | ⟨-, -, -, hl⟩
     · exact hl ▸ hc
     · exact hl ▸ List.mem_cons_of_mem _ hc
-  · rcases ha with ⟨-, hl⟩ | ⟨-, hb, -, hl⟩
+  · rcases ha with ⟨-, hl, -⟩ | ⟨-, hb, -, hl⟩
     · exact .inl (hl ▸ hc)
     · rw [hl] at hc
       refine (List.mem_cons.1 hc).symm.imp_right fun e ⟨q, hq, hx⟩ ↦ ?_

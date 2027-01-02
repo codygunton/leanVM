@@ -71,7 +71,7 @@ variable {Trace Block : Type}
 /-- **The run is `start`'s**: the model's preconditions, `start` returning the program, the
 program's bytes (in the slot) and blocks (its layout's), the witness's elements, their shape, the
 blocks fresh and distinct. -/
-structure RunOk [Host] (PR : ProgramRepr) (c : Ctx) (x : Input) (r : Run) : Prop where
+structure RunOk [Kraken.Labels] (PR : ProgramRepr) (c : Ctx) (x : Input) (r : Run) : Prop where
   encodes : Encodes x r.A
   mainFrame : x.adv.mainFrame < 2 ^ 32
   areas : ProverAsm.Model.Shim.AreaOk r.pI r.A.instructions.length 8 ∧

@@ -47,8 +47,9 @@ open ProverAsm.Statement.Build.X64 (gPowTablesLabel gPowBlocks GPowTablesAt)
 section
 variable [Host]
 
+omit [Host] in
 /-- The byte `p` of a static that a call reads, that a pool thread's start writes, or that a set-up writes. -/
-def StatByte (tb p : BitVec 64) : Prop :=
+def StatByte [Kraken.Labels] (tb p : BitVec 64) : Prop :=
   (∃ l ∈ readyStatics, InRange (addrOf l.1) l.2 p) ∨ StartStatic p ∨ InStatics (topoStatics tb) p ∨
     InStatics (spawnStatics tb) p
 

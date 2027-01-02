@@ -155,16 +155,16 @@ def TlsSlotAt (d : DataMem) (idx slot : BitVec 64) (n : Nat) : Prop :=
 
 /-- `KEYS` of the thread whose block of thread-local storage is at `tb` (24 bytes): its two keys at `0` and `8`, its state
 byte at `16`. -/
-def keysCell [Host] (tb : BitVec 64) : BitVec 64 := tb + addrOf keysDtpoffLabel
+def keysCell [Kraken.Labels] (tb : BitVec 64) : BitVec 64 := tb + addrOf keysDtpoffLabel
 
 /-- What `RandomState::new`'s keys write besides the runtime's memory and the stack: the thread's
 `KEYS` (24 bytes at `keysCell tb`) and the statics `hashmap_random_keys` writes (`hrkWrites`). -/
-def keysRegions [Host] (tb : BitVec 64) : List (BitVec 64 × Nat) :=
+def keysRegions [Kraken.Labels] (tb : BitVec 64) : List (BitVec 64 × Nat) :=
   (keysCell tb, 24) :: hrkWrites
 
 /-- **`KEYS` holds this thread's keys**: its state byte is `1`, so that `RandomState::new` draws none and
 `hashmap_random_keys` does not run. -/
-def KeysDrawn [Host] (tb : BitVec 64) (d : DataMem) : Prop := WordAt d (keysCell tb + 16#64) 1 1
+def KeysDrawn [Kraken.Labels] (tb : BitVec 64) (d : DataMem) : Prop := WordAt d (keysCell tb + 16#64) 1 1
 
 /-- **What `RandomState::new`'s keys need of the statics memory `SM`**, on the thread whose block of
 thread-local storage is at `tb`: `KEYS` reached through its `tls_index` (`TlsSlotAt`), the index not
@@ -193,7 +193,7 @@ def KeysPre [Host] (SM : BitVec 64 → Prop) (tb : BitVec 64) (σ : RtState) (m 
 
 /-- **The statics that `start` writes** on the thread whose block of thread-local storage is at `tb`: `TABLES`, `KEYS`,
 and what `hashmap_random_keys` writes. -/
-def startWrites [Host] (tb : BitVec 64) : List (BitVec 64 × Nat) := tablesRegion :: keysRegions tb
+def startWrites [Kraken.Labels] (tb : BitVec 64) : List (BitVec 64 × Nat) := tablesRegion :: keysRegions tb
 
 /-- **What phase H's `Program::new` needs of a call of `start`** at `m`, the runtime at `σ`, with `S` bytes of stack:
 RSP `8` modulo `16`, the stack off the live blocks, `TABLES` apart from them, from the read-only tables
@@ -230,7 +230,7 @@ def StartPreK [Host] (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) (tb : Bi
 /-- **What `start` leaves of `TABLES`**, the runtime from `σ` at the call `m` to `σ'` at the return `m'`: built or not
 (`GPowTablesAt`). Built at the call (its `Once` word `0`), its 56 bytes and its two buffers are as they were. Not built
 (the word `3`), it is as it was, or built by this call: the word `0`, its two buffers live and handed out by the call. -/
-def TablesLeft [Host] (S : Nat) (σ σ' : RtState) (m m' : MachineData) : Prop :=
+def TablesLeft [Kraken.Labels] (S : Nat) (σ σ' : RtState) (m m' : MachineData) : Prop :=
   Build.X64.GPowTablesAt σ' m'.dmem ∧
     (WordAt m.dmem (tablesRegion.1 + 48#64) 4 0 →
       AgreeOn m.dmem m'.dmem (tablesRegion :: Build.X64.gPowBlocks m.dmem)) ∧
@@ -248,7 +248,7 @@ the runtime's or not data memory at the call); `TABLES` (`TablesLeft`), after a 
 `res` is not the niche) built, and its two buffers, which outlive the call, none of the blocks the caller drops
 (`startBlocks`); the random statics valid, and unchanged where the
 thread had its keys at the call (`KeysDrawn`); the hole left alone. -/
-def StartLeaves [Host] (S : Nat) (tb : BitVec 64) (σ σ' : RtState) (res : BitVec 64) (m m' : MachineData) : Prop :=
+def StartLeaves [Kraken.Labels] (S : Nat) (tb : BitVec 64) (σ σ' : RtState) (res : BitVec 64) (m m' : MachineData) : Prop :=
   KeepsLive σ σ' ∧
     (∀ b ∈ σ'.live, b ∈ σ.live ∨ ∀ i < b.2,
       σ.own (b.1 + BitVec.ofNat 64 i) ∨ (m.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone) ∧

@@ -160,8 +160,8 @@ theorem atBuildEnd_exit {b : ProverX64V3Clmul.Shim.Ctx} {k : Nat} {rt : Runtime}
   all_goals rwa [mask_inst]
 
 /-- **From a place inside the call, by a run at the host with data at the return address.** -/
-theorem next_exit {b : ProverX64V3Clmul.Shim.Ctx} {P : MachineState → Prop} {E C : Nat → Prop} {i : Nat} (ht : ProverX64V3Clmul.DispKit.Trace r) (h0 : (r 0).data = b.m0) (hi : NotLeft r i) (h : Eventually (step1 (@Host.exe (exitOf b))) P (r i)) (hC : ∀ j, NotLeft r j → P (r j) → E j ∨ C j) : Next r E i C := by
-  have h' := next_of_eventually (E := fun _ ↦ False) ht hi (by rw [h0]; exact h)
+theorem next_exit {b : ProverX64V3Clmul.Shim.Ctx} {P : MachineState → Prop} {E C : Nat → Prop} {i : Nat} (ht : ProverX64V3Clmul.DispKit.Trace r) (hbase : b.m0.fsBase = Host.tp) (hoff : ¬ Host.library.entry (retOf b.m0)) (h0 : (r 0).data = b.m0) (hi : NotLeft r i) (h : Eventually (step1 (@Host.exe (exitOf b))) P (r i)) (hC : ∀ j, NotLeft r j → P (r j) → E j ∨ C j) : Next r E i C := by
+  have h' := next_of_eventually (E := fun _ ↦ False) ht (by rw [h0]; exact hbase) (by rw [h0]; exact hoff) hi (by rw [h0]; exact h)
   obtain ⟨j, h1, h2, h3⟩ := h'
   exact ⟨j, h1, h2, hC j h2 (h3.resolve_left id)⟩
 
@@ -185,17 +185,17 @@ theorem buildEnd_to_packet (L : c.Legal) {km ke kp kf : Nat} (hq : EvalPlaces km
     AtBuildEnd.run a1 a2 a3 a4 a5 hlib hcell hrate hb'
   have lab : ∀ l : Label, @Kraken.label! (@instLabelsOfHost (exitOf c.b)) l = Kraken.label! l := fun l ↦ by rw [mask_inst]
   have adr : ∀ n, @Host.addrOf (exitOf c.b) n = Host.addrOf n := fun n ↦ mask_addrOf n
-  refine next_exit hr.trace h0 hb run fun m hm hs ↦ hs.imp (fun h ↦ ⟨trivial, transcriptStop_unmask h⟩) ?_
+  refine next_exit hr.trace hr.base hr.back h0 hb run fun m hm hs ↦ hs.imp (fun h ↦ ⟨trivial, transcriptStop_unmask h⟩) ?_
   rintro ⟨b1, σ', pv, b2, b3, b4, b5, b6, b7, b8, run⟩
   rw [mask_inst] at b5 b6 b7
   refine ⟨b1.trans (adr _), σ', pv, b2, b3.trans h.logN, b4.trans h.rate, b5, b6, b7, ?_⟩
   have cstop : ∀ {j}, @StageStop (exitOf c.b) (@commitStage (exitOf c.b) (@transformCalls (exitOf c.b) c.kg c.kc) c.cd c.kn c.ks c.kf) (r m) (r j) → True ∧ StageStop (commitStage (transformCalls c.kg c.kc) c.cd c.kn c.ks c.kf) (r m) (r j) := fun h ↦ ⟨trivial, commitStop_unmask h⟩
-  refine next_exit hr.trace h0 hm run fun t ht hs ↦ hs.imp cstop ?_
+  refine next_exit hr.trace hr.base hr.back h0 hm run fun t ht hs ↦ hs.imp cstop ?_
   rintro ⟨c1, c2, Sr, Ss, c3, c4, run⟩
   refine ⟨c1.trans (lab _), c2.trans (adr _), ⟨Sr, Ss, c3, c4⟩, ?_⟩
-  refine next_exit hr.trace h0 ht run fun t' ht' hs ↦ hs.imp cstop ?_
+  refine next_exit hr.trace hr.base hr.back h0 ht run fun t' ht' hs ↦ hs.imp cstop ?_
   rintro ⟨d1, run⟩
-  refine ⟨⟨d1.1, d1.2.1⟩, next_exit hr.trace h0 ht' run fun q hq hs ↦ hs.imp cstop ?_⟩
+  refine ⟨⟨d1.1, d1.2.1⟩, next_exit hr.trace hr.base hr.back h0 ht' run fun q hq hs ↦ hs.imp cstop ?_⟩
   rintro ⟨e1, e2, run⟩
   rw [mask_inst] at e2
   refine ⟨e1.trans (adr _), e2, ?_⟩
@@ -205,22 +205,22 @@ theorem buildEnd_to_packet (L : c.Legal) {km ke kp kf : Nat} (hq : EvalPlaces km
   have ostop : ∀ {j}, @StopIf (exitOf c.b) (@oodCallStage (exitOf c.b) c.kh c.kv (@SubSite.stage (exitOf c.b) mleEvalParLabel (@failStage (exitOf c.b) (@evalParCalls (exitOf c.b) km ke kp kf)))) (FewThreads T) (r q) (r j) →
       True ∧ StopIf (oodCallStage c.kh c.kv (SubSite.stage mleEvalParLabel (failStage (evalParCalls km ke kp kf)))) (∀ n, TopologyAt n (r q).data.dmem → FewThreads n) (r q) (r j) := fun h ↦
     ⟨trivial, h.imp oodStop_unmask fun h ↦ ⟨fun hf ↦ h.1 (hf T htop), by have h2 := h.2; rw [mask_inst] at h2; exact h2⟩⟩
-  refine next_exit hr.trace h0 hq run fun a ha hs ↦ hs.imp ostop ?_
+  refine next_exit hr.trace hr.base hr.back h0 hq run fun a ha hs ↦ hs.imp ostop ?_
   rintro ⟨f1, f2, run⟩
   rw [mask_inst] at f2
   rw [h.logN] at run
-  refine ⟨f1.trans (adr _), f2, next_exit hr.trace h0 ha run fun s hs' hs ↦ hs.imp ostop ?_⟩
+  refine ⟨f1.trans (adr _), f2, next_exit hr.trace hr.base hr.back h0 ha run fun s hs' hs ↦ hs.imp ostop ?_⟩
   rintro ⟨g1, g2, g3, run⟩
-  refine ⟨g1.trans (lab _), g2.trans (adr _), g3, next_exit hr.trace h0 hs' run fun s' hs'' hs ↦ hs.imp ostop ?_⟩
+  refine ⟨g1.trans (lab _), g2.trans (adr _), g3, next_exit hr.trace hr.base hr.back h0 hs' run fun s' hs'' hs ↦ hs.imp ostop ?_⟩
   rintro ⟨i1, run⟩
-  refine ⟨⟨i1.1, i1.2.1⟩, i1.2.2, next_exit hr.trace h0 hs'' run fun v hv hs ↦ hs.imp ostop ?_⟩
+  refine ⟨⟨i1.1, i1.2.1⟩, i1.2.2, next_exit hr.trace hr.base hr.back h0 hs'' run fun v hv hs ↦ hs.imp ostop ?_⟩
   rintro ⟨j1, j2, j3, j4, Se, σe, lines, j5, j6, run⟩
   rw [mask_inst] at j6
-  refine ⟨j1.trans (lab _), j2.trans (adr _), j3, j4, Se, σe, lines, j5, j6, next_exit hr.trace h0 hv run fun v' hv' hs ↦ hs.imp ostop ?_⟩
+  refine ⟨j1.trans (lab _), j2.trans (adr _), j3, j4, Se, σe, lines, j5, j6, next_exit hr.trace hr.base hr.back h0 hv run fun v' hv' hs ↦ hs.imp ostop ?_⟩
   rintro ⟨k1, run⟩
   have k2 := k1.2.2
   rw [mask_inst] at k2
-  refine ⟨⟨k1.1, k1.2.1⟩, k2, next_exit hr.trace h0 hv' run fun z hz hs ↦ hs.imp ostop ?_⟩
+  refine ⟨⟨k1.1, k1.2.1⟩, k2, next_exit hr.trace hr.base hr.back h0 hv' run fun z hz hs ↦ hs.imp ostop ?_⟩
   rintro ⟨l1, l2, l3, l4, l5, l6⟩
   rw [mask_inst] at l2
   have hk := b8.trans l5
