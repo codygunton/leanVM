@@ -573,13 +573,13 @@ theorem c253_step (hp : Placed WitnessProve.code k) (he : Entry c)
           show ∀ i < 24 * (pointM c).length, _
           rw [hptL]; exact hpA.2
         one := constAt_run he hrun1 he.one
-        oneA := hAr (by decide) (rdArea he hrun1 hr1 he.one.2.1 (constAt_rd he.one))
+        oneA := (hAr (by decide) (rdArea he hrun1 hr1 he.one.2.1 (constAt_rd he.one))).1
         s32 := constAt_ro hrun1 he.s32.1
         s32Al := he.s32.2
         s32A := area_of_ro hSS (by decide) (roArea he hrun1 hr1 he.s32.1.2.1 (constAt_rd he.s32.1))
         s16 := constAt_run he hrun1 he.s16.1
         s16Al := he.s16.2
-        s16A := hAr (by decide) (rdArea he hrun1 hr1 he.s16.1.2.1 (constAt_rd he.s16.1))
+        s16A := (hAr (by decide) (rdArea he hrun1 hr1 he.s16.1.2.1 (constAt_rd he.s16.1))).1
         disp := hrun1.disp
         stackX := fun q hq ↦ hrun1.stackX q (.inl (scratchRet_call he hr1 (by
           rw [hSS] at hq; exact hq)))

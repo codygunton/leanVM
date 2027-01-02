@@ -73,9 +73,9 @@ def swParts (R : Rec) (s : Stop) (S : Nat) : Parts :=
     ("apart", fun _ ↦ pairsApartB [(s.reg .rdi, 24), (s.reg .rcx, 48), (pp, 24 * np), (wp, 24 * nw), (t, 16)]),
     ("dNotStack", fun _ ↦ offStackB s S' (dW R s)), ("dNotGot", fun _ ↦ regionsApartB (dW R s) runtimeGotRanges),
     ("eqStack", fun _ ↦ swRoomB (np - (swShape s).packVars) S),
-    ("pointS", fun _ ↦ decide (24 * np < 2 ^ 64) && regionsApartB [(pp, 24 * np)] (dSh R s)), ("one", fun _ ↦ constB s oneConst 16 1), ("oneA", fun _ ↦ areaDB R s S' (addrOf oneConst) 16),
+    ("pointS", fun _ ↦ decide (24 * np < 2 ^ 64) && regionsApartB [(pp, 24 * np)] (dSh R s)), ("one", fun _ ↦ constB s oneConst 16 1), ("oneA", fun _ ↦ areaRoB R s S' (addrOf oneConst) 16),
     ("s32", fun _ ↦ constB s spill32 32 spill32Word), ("s32Al", fun _ ↦ alignedB spill32 32), ("s32A", fun _ ↦ areaRoB R s S' (addrOf spill32) 32),
-    ("s16", fun _ ↦ constB s spill16 16 spillWord), ("s16Al", fun _ ↦ alignedB spill16 16), ("s16A", fun _ ↦ areaDB R s S' (addrOf spill16) 16),
+    ("s16", fun _ ↦ constB s spill16 16 spillWord), ("s16Al", fun _ ↦ alignedB spill16 16), ("s16A", fun _ ↦ areaRoB R s S' (addrOf spill16) 16),
     ("disp", fun _ ↦ dispAtB R s), ("stackX", fun _ ↦ stackDB R s S'), ("there", fun _ ↦ thereB R s)]
 
 omit [Kraken.Labels] in
@@ -148,7 +148,7 @@ theorem swPre_of {rt : Runtime} (h : (swParts R s S).all (·.2 ()) = true) (hinv
   have hw : (swClaim s).weights.length = swLen s 24 := eqEsOf_length ..
   have hr (r : Reg64) : reg s.data r = BitVec.ofNat 64 (s.reg r).toNat := by rw [Stop.reg_data, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   refine ⟨rtPreP_of a1 hinv, df_of a2, by rw [Stop.rsp_data]; exact a3, hr .rsi, hr .rdx, a4, (s.reg .rdx).isLt, (s.reg .rsi).isLt, by rw [hl]; exact a5, hr .r8, hr .r9, a6, ?_, ?_, ?_, ?_, ?_, ?_, wordAt_of b3, of_decide_eq_true b4,
-    swArea_of hf b5, ?_, ?_, ?_, by rw [hl]; exact of_decide_eq_true b9, (by decide : 160 ≤ 2208), ?_, wordAt_of d2, swAreaX_of hf d3, wordAt_of d4, of_decide_eq_true d5, swArea_of hf d6, wordAt_of d7, of_decide_eq_true d8, swAreaX_of hf d9, dispAt_of hf e1, stackD_of hf e2,
+    swArea_of hf b5, ?_, ?_, ?_, by rw [hl]; exact of_decide_eq_true b9, (by decide : 160 ≤ 2208), ?_, wordAt_of d2, swArea_of hf d3, wordAt_of d4, of_decide_eq_true d5, swArea_of hf d6, wordAt_of d7, of_decide_eq_true d8, swArea_of hf d9, dispAt_of hf e1, stackD_of hf e2,
     fun hT ↦ there_of e3 hT, fun _ hq ↦ hq⟩
   · rw [Stop.reg_data]
     simp only [swClaimB, Bool.and_eq_true] at c0
