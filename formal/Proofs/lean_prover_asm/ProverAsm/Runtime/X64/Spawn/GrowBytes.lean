@@ -80,7 +80,7 @@ structure Mid [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (take R : List Blk
 def Goal [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (p : BitVec 64) (cap n : Nat) (m0 : MachineData)
     (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
-    ((WordAt st.data.dmem (reg m0 .rdi) 8 1 ∧ WordAt st.data.dmem (reg m0 .rdi + 8#64) 8 1 ∧
+    ((WordAt st.data.dmem (reg m0 .rdi) 8 1 ∧ WordAt st.data.dmem (reg m0 .rdi + 8#64) 8 1 ∧ Host.refuses ∧
         ∃ σ', Eff rt S σ0 σ' (InRange (reg m0 .rdi) 24) (bufBlk p cap) (bufBlk p cap) m0 st.data) ∨
       (WordAt st.data.dmem (reg m0 .rdi) 8 0 ∧ ∃ σ' q, WordAt st.data.dmem (reg m0 .rdi + 8#64) 8 q.toNat ∧
         Eff rt S σ0 σ' (InRange (reg m0 .rdi) 24) (bufBlk p cap) [(q, n)] m0 st.data ∧
@@ -174,13 +174,13 @@ section
 variable [Host] {rt : Runtime} {S S0 k : Nat} {σ0 σ : RtState} {p : BitVec 64} {cap n : Nat} {R L : List Blk}
   {m0 : MachineData} {tr : Steps}
 
-/-- **After the allocator**: RAX is `0` and the function holds the old block, or RAX is the new block with the old bytes.
+/-- **After the allocator**: RAX is `0`, the host refuses and the function holds the old block, or RAX is the new block with the old bytes.
 The walks from the two calls' returns have the same leaves. -/
 theorem after [Takes rt tr] (hp : NativeRustcX64.Placed code k)
     (hf : Fn rt S 48 σ0 (bufBlk p cap) (wsL m0) rsL m0) (hR : σ0.live.Perm (bufBlk p cap ++ R)) (hn : cap ≤ n)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 17) ∨ st.pc = Host.addrOf (k + 29))
     (hM : Mid rt S σ0 (bufBlk p cap) R m0 σ L st.data) (hsp : reg st.data .rsp = frm 48 m0 + BitVec.ofNat 64 8)
-    (hc : (reg st.data .rax = 0 ∧ L.Perm (bufBlk p cap)) ∨ (reg st.data .rax ≠ 0 ∧ L.Perm [(reg st.data .rax, n)] ∧
+    (hc : (reg st.data .rax = 0 ∧ L.Perm (bufBlk p cap) ∧ Host.refuses) ∨ (reg st.data .rax ≠ 0 ∧ L.Perm [(reg st.data .rax, n)] ∧
       ∀ i < cap, st.data.dmem.get? (reg st.data .rax + BitVec.ofNat 64 i) = m0.dmem.get? (p + BitVec.ofNat 64 i))) :
     Eventually tr (Goal rt S σ0 p cap n m0) st := by
   have hlim : LimIn ((frm 48 m0, 48) :: (wsL m0 ++ [])) [(1, 0, 24)] := ⟨⟨_, rfl, rfl⟩, trivial⟩
@@ -200,7 +200,8 @@ theorem after [Takes rt tr] (hp : NativeRustcX64.Placed code k)
       WordAt st'.data.dmem (reg m0 .rdi + 8#64) 8 1 → st'.pc = retOf m0 → rspOf st'.data = rspOf m0 + 8#64 →
       (∀ gv, L.Perm gv → Eff rt S σ0 σ (InRange (reg m0 .rdi) 24) (bufBlk p cap) gv m0 st'.data) →
       Goal rt S σ0 p cap n m0 st' := fun h0 w0 w8 h1 h2 e ↦
-    ⟨h1, h2, .inl ⟨w0, w8, σ, e _ (hc.resolve_right fun h ↦ h.1 h0).2⟩⟩
+    have h := hc.resolve_right fun h ↦ h.1 h0
+    ⟨h1, h2, .inl ⟨w0, w8, h.2.2, σ, e _ h.2.1⟩⟩
   rcases hpc with hpc | hpc
   · refine hf.step (vars := fun _ ↦ 0) (ret := 0) hp hM.body wins_nil w17 ⟨trivial, trivial, trivial⟩ hpc
       (cutM hf hM.body (mid_regs hM hsp)) [(1, 0, 24)] hlim (by decide +kernel)
@@ -277,7 +278,7 @@ theorem back24 [Takes rt tr] (hp : NativeRustcX64.Placed code k) (hmal : MallocS
   refine after hp hf hR (Nat.zero_le _) (.inr (h1.trans hpc'.2)) hM2 (h2.trans (by rw [hrsp])) ?_
   by_cases h : reg st2.data .rax = 0
   · rw [ite_eq_left h]
-    exact .inl ⟨h, List.Perm.refl _⟩
+    exact .inl ⟨h, List.Perm.refl _, cause_of_null ha.2.1 h⟩
   · rw [ite_eq_right h]
     exact .inr ⟨h, List.Perm.refl _, fun i hi ↦ absurd hi (Nat.not_lt_zero _)⟩
 
@@ -390,7 +391,7 @@ theorem grow_bytes_spec [Takes rt tr] (hp : NativeRustcX64.Placed code k) (hmal 
     refine after hp hf hR h4 (.inl (e1.trans hpc'.2)) hM2 (e2.trans (by rw [hrsp])) ?_
     by_cases h : reg st2.data .rax = 0
     · rw [ite_eq_left h]
-      exact .inl ⟨h, .of_eq hb.symm⟩
+      exact .inl ⟨h, .of_eq hb.symm, (e3.resolve_right fun h' ↦ h'.1 h).2.2.2⟩
     · rw [ite_eq_right h]
       refine .inr ⟨h, List.Perm.refl _, fun i hi ↦ ?_⟩
       obtain ⟨-, -, -, -, hby, -⟩ := e3.resolve_left fun h' ↦ h h'.1

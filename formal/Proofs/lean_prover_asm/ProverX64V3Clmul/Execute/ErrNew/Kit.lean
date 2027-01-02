@@ -243,7 +243,7 @@ runtime at some `σ1`. -/
 /-- **After `malloc`**: its result (ghost 26) null, or the name's new block. -/
 @[expose] def MalRetP (rt : Runtime) (σ0 : RtState) (S : Nat) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ NameOk m0 (g 24) (g 25) ∧ g 25 ≠ 0 ∧ (g 26 = 0 ∨ BlockP rt σ0 S m0 g d)
+  d.df = false ∧ NameOk m0 (g 24) (g 25) ∧ g 25 ≠ 0 ∧ (g 26 = 0 ∧ Host.refuses ∨ BlockP rt σ0 S m0 g d)
 
 /-- **Before `memcpy`**: the name and its new block. -/
 @[expose] def McpP (rt : Runtime) (σ0 : RtState) (S : Nat) (m0 : MachineData)

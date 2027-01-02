@@ -6,6 +6,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.Cells.Goal
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.Cells.Walks
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.Cells.Stop
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.Cells.CallM
+import ProverAsm.Runtime.X64.AllocStop
 
 /-!
 # `walk::<Segment>`'s `KECCAK` handler (x86-64), the placed write's cells: the walk's back half
@@ -50,7 +51,7 @@ def QC [Host] (q : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 def QR [Host] (q : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   g 28 = gotAddr "free" ∧ g 47 ≠ 0 ∧ q.base + placedCells q.cc ≤ maxCells ∧
     CellsG q (placedCells q.cc) g ∧
-    ((g 54 = 0 ∧ q.St [(g 47, 16)] d) ∨
+    ((g 54 = 0 ∧ q.St [(g 47, 16)] d ∧ Host.refuses) ∨
       (g 54 ≠ 0 ∧ q.St [(g 47, 16), (g 54, 16 * placedCells q.cc)] d))
 
 /-- **At 7823**, the prior words' block. -/
@@ -559,7 +560,7 @@ theorem mret2_run (K : KOk ρ k q) {n : Nat} (hn : n = placedCells q.cc) {S0 : S
   obtain ⟨hrsp, hr15⟩ := nextChk_regs hck
   obtain ⟨-, hwl⟩ := nextChk_lim hck
   have hcut : (mret2 (placedCells q.cc)).In (ρ.Rd st.data.dmem) (ρ.Wr st.data.dmem) g :=
-    hcase.elim (fun h ↦ K.cut47 rfl ⟨List.mem_cons_self, List.mem_cons_of_mem _ List.mem_cons_self⟩ hg h28 List.mem_cons_self h.2) fun h ↦ K.cut47 rfl ⟨List.mem_cons_self, List.mem_cons_of_mem _ List.mem_cons_self⟩ hg h28 List.mem_cons_self h.2
+    hcase.elim (fun h ↦ K.cut47 rfl ⟨List.mem_cons_self, List.mem_cons_of_mem _ List.mem_cons_self⟩ hg h28 List.mem_cons_self h.2.1) fun h ↦ K.cut47 rfl ⟨List.mem_cons_self, List.mem_cons_of_mem _ List.mem_cons_self⟩ hg h28 List.mem_cons_self h.2
   refine K.under.walk hA hcut hw ⟨trivial, trivial, trivial⟩
     ⟨fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, trivial⟩
   · obtain ⟨hm, ⟨hc, -⟩, hpc⟩ := hl
@@ -586,8 +587,11 @@ theorem mret2_run (K : KOk ρ k q) {n : Nat} (hn : n = placedCells q.cc) {S0 : S
           · exact .inr hap
     exact .done _ (done_goal K (nextM0 hA hm hpc hck hfr (alias_nil rfl)
       (Q' := QD q) ⟨h28, h47, hle, hcells, h54, S2⟩))
-  · obtain ⟨hm, -, hpc⟩ := hl
-    exact stop_goal K hrs hA hm hrsp hpc fun m hmap hnw hs ↦ stop_alloc K.under.ok K.under.code allocErr10709_walk hmap hnw hs
+  · obtain ⟨hm, ⟨hc, -⟩, hpc⟩ := hl
+    rw [eval_notB, null_eval] at hc
+    have h54 : g 54 = 0 := by simp at hc; exact hc
+    exact stop_goal K hrs hA hm hrsp hpc fun m hmap hnw hs ↦
+      stop_alloc K.under.ok K.under.code allocErr10709_walk hmap hnw hs (ProverAsm.Runtime.cause_of_null hcase h54)
 
 /-! ## At 7535 -/
 

@@ -292,7 +292,7 @@ theorem back22 {tr : Steps} [Takes rt tr]
     (hp : NativeRustcX64.Placed code k) (he : Entry rt S σ0 p cap n m0) (hS : 64 ≤ S)
     (hR : σ0.live.Perm (bufBlk p cap ++ R)) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 22))
     (hM : Mid rt S σ0 p cap R m0 σ [if reg st.data .rax = 0 then (p, cap) else (reg st.data .rax, n + 1)] st.data)
-    (hbx : (reg st.data .rbx).toNat = n + 1)
+    (hbx : (reg st.data .rbx).toNat = n + 1) (hnull : reg st.data .rax = 0 → Host.refuses)
     (hc : reg st.data .rax ≠ 0 → st.data.dmem.get? (reg st.data .rax + BitVec.ofNat 64 n) = some 0 ∧
       ∀ i < n, st.data.dmem.get? (reg st.data .rax + BitVec.ofNat 64 i) = m0.dmem.get? (p + BitVec.ofNat 64 i)) :
     Eventually tr (Goal rt S σ0 p cap n m0) st := by
@@ -318,11 +318,15 @@ theorem back22 {tr : Steps} [Takes rt tr]
     exact ret_leaf he hS hR hM hm hB (List.Perm.refl _) hpc' rfl rfl rfl rfl rfl rfl rfl
       (hm.regs .rax (.reg .rax) rfl) (by rw [show reg st'.data .rdx = _ from hm.regs .rdx (.reg .rbx) rfl]; exact hbx)
       (by rw [hkeep n (by omega)]; exact hz) fun i hi ↦ by rw [hkeep i (by omega)]; exact ht i hi
-  · exact stop_vec hh.2.2.1 (hh.1.regs .rdi (.lit 1) rfl)
+  · exact stop_vec hh.2.2.1 (hh.1.regs .rdi (.lit 1) rfl) (hnull
+      (and64.symm.trans (of_decide_eq_true (eq64.symm.trans (eval_of_not_false' hh.2.1.1)))))
 where
   /-- A condition `not c` that holds. -/
   eval_of_not_true' {E : Env} {c : SBool} (h : (SBool.not c).eval E = true) : c.eval E = false := by
     simpa only [SBool.eval, Bool.not_eq_true'] using h
+  /-- A condition `not c` that fails. -/
+  eval_of_not_false' {E : Env} {c : SBool} (h : (SBool.not c).eval E = false) : c.eval E = true := by
+    simpa only [SBool.eval, Bool.not_eq_false'] using h
 
 /-- **A byte to spare.** -/
 theorem back11 {tr : Steps} [Takes rt tr]
@@ -414,7 +418,8 @@ theorem back11 {tr : Steps} [Takes rt tr]
     have hB2 := hf.back hB e hrsp hS (L' := []) hpm fun _ h ↦ h.elim
     rw [List.append_nil] at hB2
     have reg2 : ∀ r, calleeSaved r = true → reg st2.data r = reg st'.data r := e.post.1.1
-    refine back22 hp he hS' hR (h1.trans hpc'.2) ⟨hB2, ?_, ?_, ?_, ?_, h4, fun q hq ↦ ?_⟩ ?_ fun hne ↦ ?_
+    refine back22 hp he hS' hR (h1.trans hpc'.2) ⟨hB2, ?_, ?_, ?_, ?_, h4, fun q hq ↦ ?_⟩ ?_
+      (fun h0 ↦ (h5.resolve_right fun h ↦ h.1 h0).2.2.2) fun hne ↦ ?_
     · exact h2.trans (by rw [hrsp])
     · exact (reg2 .rbp rfl).trans ((hm.regs .rbp (.ptr 0 56) rfl).trans (ptr_frm 56))
     · exact (reg2 .r12 rfl).trans ((hm.regs .r12 (.reg .r12) rfl).trans hM.r12)
@@ -516,7 +521,7 @@ theorem back33 {tr : Steps} [Takes rt tr]
     rw [hrdi, hrsi, hrdx, hrcx]
     exact ⟨hok, ho1, ho2, by omega, by omega, hlt⟩)) fun st2 ⟨h1, h2, h3⟩ ↦ ?_
   rw [hrdi, hrsi, hrdx, hrcx] at h3
-  rcases h3 with ⟨hw1, hw1', σ1, e⟩ | ⟨hw0, σ1, q, hw8, e, hcp⟩
+  rcases h3 with ⟨hw1, hw1', href, σ1, e⟩ | ⟨hw0, σ1, q, hw8, e, hcp⟩
   · -- It failed.
     have hf0 := he.fn0 hS'
     rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_add] at hw1'
@@ -527,7 +532,7 @@ theorem back33 {tr : Steps} [Takes rt tr]
         ⟨(h2.trans (by rw [hrsp])).trans (ptr_frm 8).symm, (e.post.1.1 .rbp rfl).trans (hm.regs .rbp (.ptr 0 56) rfl),
           trivial⟩ trivial trivial trivial ⟨⟨_, 1#64, rfl, rfl, hw1⟩, ⟨_, 1#64, rfl, rfl, hw1'⟩, trivial⟩
     exact hf0.step hp hB2 wins_nil w41f ⟨rfl, trivial⟩ (h1.trans hpc'.2) hm2 [(0, 0, 8)] ⟨⟨_, rfl, rfl⟩, trivial⟩
-      (by decide +kernel) ⟨fun st3 hh _ _ ↦ stop_vec hh.2.2.1 (hh.1.regs .rdi (.lit 1) rfl), trivial⟩
+      (by decide +kernel) ⟨fun st3 hh _ _ ↦ stop_vec hh.2.2.1 (hh.1.regs .rdi (.lit 1) rfl) href, trivial⟩
   · -- It grew the block.
     have hB2 := hf.back hB e hrsp hS (L' := []) hL0 hG
     have reg2 : ∀ r, calleeSaved r = true → reg st2.data r = reg st'.data r := e.post.1.1
