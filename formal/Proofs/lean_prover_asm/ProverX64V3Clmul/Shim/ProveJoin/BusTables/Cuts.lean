@@ -184,9 +184,9 @@ def allOk (A : Cut2) : List Leaf → List Exp → Bool
   | lf :: lv, e :: es => e.ok A lf && allOk A lv es
   | _, _ => false
 
-/-- **The walk from `A` has the leaves `es`.** -/
-def walkOk (cs : List Nat) (A : Cut2) (es : List Exp) : Bool :=
-  match run peCode jt cs A.i A.S with
+/-- **The walk from `A` has the leaves `es`**, by the jumps `j`. -/
+def walkOk (cs : List Nat) (A : Cut2) (es : List Exp) (j : List (Nat × Nat) := jt) : Bool :=
+  match run peCode j cs A.i A.S with
   | some lv => allOk A lv es
   | none => false
 
