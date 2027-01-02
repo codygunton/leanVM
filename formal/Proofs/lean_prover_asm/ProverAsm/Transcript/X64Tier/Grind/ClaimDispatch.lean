@@ -97,7 +97,7 @@ theorem grind_dispatch {rt : Runtime} {S T off kc kf : Nat} {tbs : Nat → BitVe
   obtain ⟨μ, hopen⟩ := hA.opened
   refine (hd T (grindJob data) 0 σ tbs lines (fun γ d ↦ LocalReal (dispOf rt S T tbs off (grindJob data) cell σ lines 0 m slot priv (fun _ ↦ False) (fun _ ↦ 0) m.dmem)
     False (fun _ ↦ InRange e.best 8) (GQ (windowPred tmpl pos bits w) e.best) γ d) slot out priv J₀ I (fun _ _ ↦ False) μ _ o m hA.pre hA.cellEq hA.rtAt hA.tls hA.cells
-    hA.loc hA.there hA.room hA.entry0 hA.exited0 hopen hA.quiet (fun _ ↦ hA.stops) fun short stk mem P ↦ ⟨hA.slots stk mem, ?_⟩).mono fun st h ↦ ?_
+    hA.loc hA.there hA.room hA.entry0 hA.exited0 hopen hA.quiet (fun _ ↦ hA.stops) fun short stk mem P ↦ ⟨hA.slots stk mem, ?_⟩).1.mono fun st h ↦ ?_
   · have E := hA.entry stk mem
     have hJ := hJ stk mem
     have use : ∀ q, GrindJ e data q → _ := fun q hq ↦ hJ.use E (hA.pool stk mem) P (c := ⟨0, 512, 0⟩) ⟨by decide, Nat.le_refl _, hT⟩ (q := q) (by

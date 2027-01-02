@@ -134,7 +134,7 @@ theorem sink_dispatch (hd : DrainSpecMachine rt S cell off)
   obtain ⟨μ, hopen⟩ := hA.opened
   refine (hd T job 0 σ tbs lines (SinkPost rt S T tbs off job cell σ lines m slot priv stop wp P steps l0) slot out
     priv J₀ I (fun short st ↦ stops short st ∨ stop st) μ wp o m hA.pre hA.cellEq hA.rtAt hA.tls hA.cells hA.loc hA.there hA.room hA.entry0 hA.exited0 hopen
-    hA.quiet (hC.ok hA.stops) fun short stk mem Pl ↦ ⟨hA.slots stk mem, ?_⟩).mono fun st h ↦ h.imp hC.drain ?_
+    hA.quiet (hC.ok hA.stops) fun short stk mem Pl ↦ ⟨hA.slots stk mem, ?_⟩).1.mono fun st h ↦ h.imp hC.drain ?_
   · obtain ⟨X, Inv, fp, h⟩ := hsafe short stk mem Pl
     exact ⟨X, Inv, fp, h.post_mono fun γ M hE j _ d hd σ' d' hl ↦ ⟨stk, mem, Pl, γ, M, j, d, hE, hd, hl⟩⟩
   · rintro ⟨h1, h2, ⟨j, -, h3⟩, h4⟩

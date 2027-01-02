@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Runtime.HoleCalls
 public import ProverAsm.Runtime.BarFix
+import ProverAsm.Runtime.X64.DrainFirst
 import ProverAsm.Runtime.Realize
 import ProverAsm.Runtime.RunKept
 import ProverAsm.Runtime.Placed
@@ -368,9 +369,8 @@ theorem drainSpec_hole [Host] {rt : Runtime} {d0 : DataMem} {S : Nat} {cell : Bi
   have htl := tlsScratch_unhole htl
   have hoff : ∀ p, scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p := fun p hp ↦ offRt_unhole (hoff p hp)
   have hth := poolThere_unhole hth
-  refine (h T job c σ tbs lines (fun γ d ↦ Post (upGhost d0 γ) d) slot out priv J I stop μ wp o m hpre hcell hrt htl hgot hoff hth hroom hent hex
-    ⟨hqo.shut, hqo.opens, hqo.same, hqo.mapped, hqo.woken, hqo.others, hqo.quiet, hqo.last⟩ hqw hst fun short stk mem hP ↦ ?_).mono
-    fun st hs ↦ hs.imp_right fun ⟨a, b, c, γ, e⟩ ↦ ⟨a, b, c, _, e⟩
+  refine (fun H ↦ ⟨H.1.mono fun st hs ↦ hs.imp_right fun ⟨a, b, c, γ, e⟩ ↦ ⟨a, b, c, _, e⟩, fun hA ↦ drain_post (fun _ ⟨γ, e⟩ ↦ ⟨_, e⟩) (H.2 hA)⟩) (h T job c σ tbs lines (fun γ d ↦ Post (upGhost d0 γ) d) slot out priv J I stop μ wp o m hpre hcell hrt htl hgot hoff hth hroom hent hex
+    ⟨hqo.shut, hqo.opens, hqo.same, hqo.mapped, hqo.woken, hqo.others, hqo.quiet, hqo.last⟩ hqw hst fun short stk mem hP ↦ ?_)
   have hP' : Placed S T stk (withHole σ d0) m mem := ⟨hP.room, fun w hw q hq ↦ let ⟨a, b⟩ := hP.new w hw q hq
     ⟨a, b.imp_right fun ⟨x, y, z⟩ ↦ ⟨x, fun ho ↦ ho.elim y fun ho ↦ z ho.1, z⟩⟩, hP.same⟩
   have hj := hjob short stk mem hP'

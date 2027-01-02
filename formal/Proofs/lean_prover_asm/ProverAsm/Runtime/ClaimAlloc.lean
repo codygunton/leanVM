@@ -1118,7 +1118,7 @@ theorem ClaimRunSlots.dispatch (hd : DrainSpecMachine rt S cell off)
   obtain ⟨μ, hopen⟩ := hA0.opened
   refine (hd T job 0 σ tbs lines (fun γ d ↦ SlotReal (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop₀ (fun _ ↦ 0) m.dmem) False False
     K W Q γ d) slot out priv J₀ I stop μ _ o m hA0.pre hA0.cellEq hA0.rtAt hA0.tls hA0.cells
-    hA0.loc hA0.there hA0.room hA0.entry0 hA0.exited0 hopen hA0.quiet hst fun short stk mem P ↦ ⟨hA0.slots stk mem, ?_⟩).mono fun st h ↦ h.imp_right ?_
+    hA0.loc hA0.there hA0.room hA0.entry0 hA0.exited0 hopen hA0.quiet hst fun short stk mem P ↦ ⟨hA0.slots stk mem, ?_⟩).1.mono fun st h ↦ h.imp_right ?_
   · have hA := hA0.restop (hst short)
     exact ClaimRunSlots.safe (H := Host.because short) (hrun short) (hA.entry stk mem) (hA.pool stk mem) P hK ((hJ stk mem).restop (stop short)) hhu hnw
   · rintro ⟨hpc, hi, ⟨j, -, hw⟩, hγ⟩
@@ -1141,7 +1141,7 @@ theorem ClaimRunAlloc.dispatch (hd : DrainSpecMachine rt S cell off)
   obtain ⟨μ, hopen⟩ := hA0.opened
   refine (hd T job 0 σ tbs lines (fun γ d ↦ LocalReal (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop₀ (fun _ ↦ 0) m.dmem) False W
     (fun c bs M ↦ bs = [] ∧ ∀ q, W c q → M.get? q = (eff c m.dmem).get? q) γ d) slot out priv J₀ I stop μ _ o m hA0.pre hA0.cellEq hA0.rtAt hA0.tls hA0.cells
-    hA0.loc hA0.there hA0.room hA0.entry0 hA0.exited0 hopen hA0.quiet hst fun short stk mem P ↦ ⟨hA0.slots stk mem, ?_⟩).mono fun st h ↦ h.imp_right ?_
+    hA0.loc hA0.there hA0.room hA0.entry0 hA0.exited0 hopen hA0.quiet hst fun short stk mem P ↦ ⟨hA0.slots stk mem, ?_⟩).1.mono fun st h ↦ h.imp_right ?_
   · have hA := hA0.restop (hst short)
     exact ClaimRunAlloc.safe (H := Host.because short) (hrun short) (hA.entry stk mem) (hA.pool stk mem) P hc hap ((hJ stk mem).restop (stop short)) hInv hhu hnw
   · rintro ⟨hpc, hi, ⟨j, -, hw⟩, γ, hγ⟩
