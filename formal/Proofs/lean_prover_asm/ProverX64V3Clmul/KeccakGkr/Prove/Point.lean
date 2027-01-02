@@ -450,8 +450,8 @@ theorem c64_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Malloc
       show some (g' 17, 2016) = _
       rw [hg 17 (by decide) (by decide) (by decide), hA.fixed.base_eq]
     · rw [hsegc, hg38]
-      rcases hres with ⟨h0, hl⟩ | ⟨hne, hh, hal, hl⟩
-      · exact .inl ⟨h0, hPK hseg hP1.disj⟩
+      rcases hres with ⟨h0, -, hrf⟩ | ⟨hne, hh, hal, hl⟩
+      · exact .inl ⟨h0, hrf, hPK hseg hP1.disj⟩
       · refine .inr ⟨hne, by
           have := hal 3 (by decide) (by rw [hn]; omega)
           simpa using this, hPK (fun b hb ↦ ?_) (List.pairwise_cons.mpr ⟨fun b hb ↦ ?_, hP1.disj⟩)⟩

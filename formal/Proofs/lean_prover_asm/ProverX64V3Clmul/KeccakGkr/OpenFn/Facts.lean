@@ -31,17 +31,17 @@ public section
 
 variable [Host] {c : OCall}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The regions of the precondition are the objects and the moved blocks. -/
 theorem rs_perm : c.rs = c.objs ++ c.mv.taken := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem objs_rs {r : Region} (h : r ∈ c.objs) : r ∈ c.rs := by rw [rs_perm]; exact List.mem_append_left _ h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem taken_rs {r : Region} (h : r ∈ c.mv.taken) : r ∈ c.rs := by rw [rs_perm]; exact List.mem_append_right _ h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem inObjs_rs {p : BitVec 64} (h : InRegions c.objs p) : InRegions c.rs p := h.imp fun _ h ↦ ⟨objs_rs h.1, h.2⟩
 
 namespace OEntry

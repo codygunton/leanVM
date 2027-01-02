@@ -90,7 +90,7 @@ structure WordsA (c : OCall) (inP : BitVec 64) (m : MachineData) : Prop where
   lim : FW c m 784 384307168202282325
 
 /-- **The words up to the slots' part**: `IN_TASK`'s address, the column, the steps, the depth, `γ`, the length of the inputs' weights. -/
-structure WordsB [Kraken.Labels] (c : OCall) (gamma : E) (m : MachineData) : Prop where
+structure WordsB [Host] (c : OCall) (gamma : E) (m : MachineData) : Prop where
   inTask : FW c m 48 c.X.it.toNat
   colLen : FW c m 112 c.col.size
   colPtr : FW c m 464 c.colP.toNat

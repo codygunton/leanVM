@@ -370,7 +370,7 @@ theorem Run.step (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
 
 omit [Host] in
 /-- The bytes of the block that an allocation hands out were the runtime's or unmapped. -/
-theorem new_src [Kraken.Labels] {N : Nat} {σ1 σ2 : RtState} {m m' : MachineData} {p : BitVec 64} {n : Nat} {A : BitVec 64 → Prop} (ha : Allocated rt N σ1 σ2 m m' p n A) :
+theorem new_src [Kraken.Labels] {N : Nat} {σ1 σ2 : RtState} {m m' : MachineData} {p : BitVec 64} {n : Nat} {A : BitVec 64 → Prop} {why : Prop} (ha : Allocated rt N σ1 σ2 m m' p n A why) :
     ∀ b ∈ σ2.live, b ∈ σ1.live ∨ ∀ q, InRange b.1 b.2 q → σ1.own q ∨ (m.dmem.get? q).isNone := fun b hb ↦ by
   rcases ha.2.1 with ⟨-, hl, -⟩ | ⟨-, hh, -, hl⟩
   · exact .inl (hl ▸ hb)

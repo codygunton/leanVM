@@ -54,7 +54,7 @@ example (rt : Runtime) : ∃ kRun kPad, ProverAsm.Witness.X64.Tramp.SliceSpec rt
 
 /-- **C9.07 on the joint host**: `PolyEval::new` and `powers` are placed and the library's contracts hold at every stack `S`, so the constructor meets its contract. -/
 example (S : Nat) (σ : RtState) : ∀ s,
-    ProverX64V3Clmul.Shim.SpecOrAlloc (Kraken.label! PolyEvalNew.entryLabel) (PolyEval.PolyEvalPre (wrt S) S σ s) (PolyEval.PolyEvalPost (wrt S) S σ s) := by
+    ProverX64V3Clmul.Runtime.SpecOrAbort (Kraken.label! PolyEvalNew.entryLabel) (PolyEval.PolyEvalPre (wrt S) S σ s) (PolyEval.PolyEvalPost (wrt S) S σ s) := by
   obtain ⟨k, hk⟩ := placed_polyEval
   obtain ⟨kp, hp⟩ := placed_powers
   obtain ⟨⟨-, -, -, hmv, hms, -, hmal, -, -, -, hfr, -⟩, -⟩ := stand_contracts (Nat.le_refl S) 0

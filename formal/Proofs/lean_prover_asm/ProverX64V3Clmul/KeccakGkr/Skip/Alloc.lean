@@ -75,9 +75,9 @@ theorem AllocRun.exec_at (h : AllocRun E rt S' m0 S In) {ds : List Directive} {k
   (h.acc.run _ (fun st' ↦ Match env Sy st'.data ∧ PcOk env x (Host.addrOf (k + ds.length)) st')
     (exec_atA hk hx hwf hret hin hpc hm fun _ h1 h2 ↦ .done _ ⟨h1, h2⟩)).bindR fun st' h ↦ cont st' h.1 h.2
 
-theorem SkipFail.stop {k : Nat} {st : MachineState} (h : SkipFail (seqCfg rt) k st) : Eventually (step1 Host.exe) (SkipStop k) st := by
+theorem SkipFail.stop {k : Nat} {st : MachineState} (h : SkipFail (seqCfg rt) k st) (href : Host.refuses) : Eventually (step1 Host.exe) (SkipStop k) st := by
   obtain ⟨s, hs, h⟩ := h
-  exact skipStop_of hs h.pc h.fails h.seq
+  exact skipStop_of hs h.pc h.fails href h.seq
 
 /-- **The program's own run.** -/
 theorem allocRun_seq (hmal : MallocSpec rt S') (hca : CallocSpec rt S') (hpm : PosixMemalignSpec rt S') (hms : MemsetSpec rt S') (hmc : MemcpySpec rt S') :
