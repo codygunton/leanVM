@@ -15,7 +15,7 @@ For a site `K` of the dispatch kit with `prove_layer`'s frame:
 
 - `RoB`: a byte that the call only reads, of the witness (`RoB.of_rd`) or of the linked file (`RoB.of_img`, by `ImgFree`); the run keeps it (`LRun.ro_get`);
 - `LRun.headInv`, `LRun.openPre`: what the kit asks of the head;
-- `SiteByte`: what a byte of a job is at the head; `site_block`, `site_frame`, `site_ro` give it; `SiteByte.pub`, `SiteByte.off`, `SiteByte.fixed` are what the pool's contract asks of it at `drain`'s call.
+- `SiteByte`: what a byte of a job is at the head; `site_block`, `site_ours`, `site_frame`, `site_ro` give it; `SiteByte.pub`, `SiteByte.off`, `SiteByte.fixed` are what the pool's contract asks of it at `drain`'s call.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.ProveLayer
@@ -249,6 +249,23 @@ theorem site_block (hK : SiteFit K) (he : LEntry c) (h : LRun c lines bl sp' pf'
   obtain ⟨o1, o2, o3⟩ := off_stack hK he hns
   exact ⟨hS, fun ho ↦ hoff (.inl ho), hm, gotApart_one (h.frame.rtAt.2.2.2.1 b (h.blocks b hb).1) hq, off_disp h hS (fun ho ↦ hoff (.inl ho)) hm o1 o2 o3, fun hs ↦ absurd (he.stk_ret hs) hns⟩
 
+/-- **A byte that the run may give to a callee to write** is none of the dispatches' shared bytes, none that the runtime could hand out, off the call's stack and the runtime's GOT slots. -/
+theorem ours_off (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hq : Ours c bl q) : ¬c.X.Shared lines d.dmem q ∧ ¬Born σc d.dmem q ∧ ¬scratchRet c.m0 c.N q ∧ GotApart q 1 :=
+  hq.elim (fun hq ↦ ⟨h.stackX q (.inr (.inr (.inr (out_rs hq)))), h.fix_off he (.inr (.inr (out_rs hq))), (he.rsOff q (out_rs hq)).1, (he.rsOff q (out_rs hq)).2.2.2.2.2⟩)
+    fun ⟨b, hb, hq⟩ ↦ ⟨(h.blOff b hb q hq).1, h.live_off (h.blocks b hb).1 hq, (h.block_off he hb hq).1, gotApart_one (h.frame.rtAt.2.2.2.1 b (h.blocks b hb).1) hq⟩
+
+/-- It is none that the call only reads. -/
+theorem RoB.not_ours (h : LRun c lines bl sp' pf' pv σc d) (hr : RoB c q) : ¬Ours c bl q := fun hq ↦ hq.elim
+  (fun hq ↦ hr.wr (hq.elim (fun hq ↦ .inr (.inl hq)) fun hq ↦ .inr (.inr (.inl hq)))) fun ⟨b, hb, hq⟩ ↦ hr.prov ((h.blocks b hb).2.2 q hq)
+
+/-- A byte that the run may give to a callee to write. -/
+theorem site_ours (hK : SiteFit K) (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hq : Ours c bl q) : SiteByte K c lines σc d q := by
+  obtain ⟨h1, h2, h3, h4⟩ := ours_off he h hq
+  have hS : ¬Used c.X lines d.dmem q := fun hu ↦ h1 (used_shared hu)
+  have hm : (d.dmem.get? q).isSome := Option.isSome_iff_ne_none.mpr fun e ↦ h2 (.inr (by rw [e]; rfl))
+  obtain ⟨o1, o2, o3⟩ := off_stack hK he h3
+  exact ⟨hS, fun ho ↦ h2 (.inl ho), hm, h4, off_disp h hS (fun ho ↦ h2 (.inl ho)) hm o1 o2 o3, fun hs ↦ absurd (he.stk_ret hs) h3⟩
+
 /-- A byte of the frame from `16` on, off the site's slots. -/
 theorem site_frame (hK : SiteFit K) (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) {o : Nat} (h1 : 16 ≤ o) (h2 : o < 74480) (hs : ∀ s ∈ K.slots, o < s.1 ∨ s.1 + s.2.1 ≤ o) :
     SiteByte K c lines σc d (c.l + BitVec.ofNat 64 o) := by
@@ -317,18 +334,25 @@ theorem SiteByte.off (hK : SiteFit K) (he : LEntry c) (h : LRun c lines bl sp' p
   rw [hrsp, ProverX64V3Clmul.Runtime.inRange_iff (by rw [e1]; omega), e1] at hs
   omega
 
+/-- **The bytes that the claims write** are none that the pool's code reads. -/
+theorem SiteByte.fixedO (hK : SiteFit K) (he : LEntry c) (hf : ImgFree c) (h : LRun c lines bl sp' pf' pv σc d) (hT : 2 ≤ c.X.T) (OF : OpenFacts K c.dc σc lines n Sd d o m) (hq' : Ours c bl q)
+    {stop : MachineState → Prop} {slot : BitVec 64 → Prop} (hsl : ∀ q, ¬slot q) (stk mem) :
+    ¬(dispOf c.rt Sd c.X.T c.X.tbs c.X.off (K.job c.dc n) c.X.cell σc lines 0 m slot (fun _ ↦ False) stop stk mem).Fixed q := by
+  have hq := site_ours hK he h hq'
+  obtain ⟨h1, h2, h3, -⟩ := ours_off he h hq'
+  have hfr := hK.frameOk he
+  refine free_write (rt := c.rt) (S' := Sd) (σ := σc) (sc := ⟨c.X.tbs, c.X.off, lines⟩) (md := m) (job := K.job c.dc n) (lines := lines) (c0 := 0) (stk := stk) (mem := mem) (slot := slot) (priv := fun _ ↦ False) (stop := stop)
+    (hq.notPool h) hq.got (fun hv ↦ ?_) (fun hs ↦ ?_) (hsl q) fun ht ↦ h1 (Disp.shared_of_ro hT ht)
+  · exact (hK.vtRo he hf hv).not_ours h hq'
+  · rw [show rspOf m = c.dc.base + 8#64 from OF.rsp] at hs
+    refine h3 (he.stk_ret (he.frameOk.1.frame_stk ?_))
+    exact inRange_sub (o := 8) hs (by show 8 + 8 ≤ 74480; decide)
+
 /-- **The bytes of a block that the claims write** are none that the pool's code reads. -/
 theorem SiteByte.fixed (hK : SiteFit K) (he : LEntry c) (hf : ImgFree c) (h : LRun c lines bl sp' pf' pv σc d) (hT : 2 ≤ c.X.T) (OF : OpenFacts K c.dc σc lines n Sd d o m) {b : Region} (hb : b ∈ bl) (hin : InRange b.1 b.2 q)
     {stop : MachineState → Prop} {slot : BitVec 64 → Prop} (hsl : ∀ q, ¬slot q) (stk mem) :
-    ¬(dispOf c.rt Sd c.X.T c.X.tbs c.X.off (K.job c.dc n) c.X.cell σc lines 0 m slot (fun _ ↦ False) stop stk mem).Fixed q := by
-  have hq := site_block hK he h hb hin
-  have hfr := hK.frameOk he
-  refine free_write (rt := c.rt) (S' := Sd) (σ := σc) (sc := ⟨c.X.tbs, c.X.off, lines⟩) (md := m) (job := K.job c.dc n) (lines := lines) (c0 := 0) (stk := stk) (mem := mem) (slot := slot) (priv := fun _ ↦ False) (stop := stop)
-    (hq.notPool h) hq.got (fun hv ↦ ?_) (fun hs ↦ ?_) (hsl q) fun ht ↦ (h.blOff b hb q hin).1 (Disp.shared_of_ro hT ht)
-  · exact (hK.vtRo he hf hv).prov ((h.blocks b hb).2.2 q hin)
-  · rw [show rspOf m = c.dc.base + 8#64 from OF.rsp] at hs
-    refine (h.block_off he hb hin).1 (he.stk_ret (he.frameOk.1.frame_stk ?_))
-    exact inRange_sub (o := 8) hs (by show 8 + 8 ≤ 74480; decide)
+    ¬(dispOf c.rt Sd c.X.T c.X.tbs c.X.off (K.job c.dc n) c.X.cell σc lines 0 m slot (fun _ ↦ False) stop stk mem).Fixed q :=
+  SiteByte.fixedO hK he hf h hT OF (.inr ⟨b, hb, hin⟩) hsl stk mem
 
 end
 
