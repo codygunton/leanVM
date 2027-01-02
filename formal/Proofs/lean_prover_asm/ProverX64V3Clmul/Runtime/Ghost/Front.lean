@@ -48,7 +48,7 @@ variable [Host] {rt : Runtime} {S : Nat} {tb : BitVec 64} {R W : BitVec 64 → P
   ∀ q, W q → d.get? q = m.dmem.get? q ∧ ¬ InWords bs q
 
 omit [Host] in
-theorem Untouched.ran [Kraken.Labels] (hW : ∀ q, W q → ¬ scratchRet m S q) {bs : List (BitVec 64 × Nat)} {d d' : DataMem} (h : Untouched W m bs d)
+theorem Untouched.ran (hW : ∀ q, W q → ¬ scratchRet m S q) {bs : List (BitVec 64 × Nat)} {d d' : DataMem} (h : Untouched W m bs d)
     (hr : Ran S (fun _ ↦ False) m bs d d') : Untouched W m bs d' := fun q hq ↦
   ⟨(hr.1 q fun h' ↦ h'.elim id fun h' ↦ h'.elim (hW q hq) (h q hq).2).trans (h q hq).1, (h q hq).2⟩
 

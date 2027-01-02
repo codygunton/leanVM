@@ -4,7 +4,6 @@ public import ProverX64V3Clmul.Field.Powers.Loop
 public import ProverX64V3Clmul.Runtime.Common
 public import ProverX64V3Clmul.Shim.Spec
 public import ProverAsm.Runtime.X64.AllocStop
-public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverX64V3Clmul.Runtime.AllocAbortOf
 public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy

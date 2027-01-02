@@ -52,7 +52,7 @@ def PM.head (L : PM) : Cut2 where
 def PM.cut (L : PM) (j : Nat) (regs : List (Reg64 × Sym)) (vregs : List (RegMm × List Sym)) : Cut2 := { L.head with i := j, regs, vregs := vregs ++ L.fixV }
 
 /-- **From template to template**, the ghosts of each with their terms. -/
-inductive RoPath [Kraken.Labels] (code : List Directive) (jt : List (Nat × Nat)) (rs : List Reg64) : Cut2 → Tab → Cut2 → Tab → Prop
+inductive RoPath [Host] (code : List Directive) (jt : List (Nat × Nat)) (rs : List Reg64) : Cut2 → Tab → Cut2 → Tab → Prop
   | nil {A e} : RoPath code jt rs A e A e
   | cons {A B C S e e1 e2 gs cuts} : run code jt cuts A.i A.S = some [⟨[], S, .at B.i⟩] → roStage [] gs rs A B S e e1 = true → RoPath code jt rs B e1 C e2 → RoPath code jt rs A e C e2
 

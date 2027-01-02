@@ -73,7 +73,7 @@ theorem skip_stop [Host] {k kJ k1 k3 k4 : Nat} (h1 : Placed ProverPartClosure1.c
     subst e
     have hm := mem_libs (k := kJ) hi (f := "malloc") (fails := (· = 0)) rfl
     obtain ⟨calls, hc, hm⟩ := jobs_mem hks (List.mem_cons_of_mem _ (List.mem_cons_self ..)) hm
-    exact .inr ⟨calls, hc, _, hm, r, r1, r2, r3, .inl r4⟩
+    exact .inr ⟨calls, hc, _, hm, r, r1, r2, r3, ⟨.inl r4.1, r4.2⟩⟩
   simp only [skipCalls, List.mem_cons, List.not_mem_nil, or_false] at hx
   rcases hx with e | e | e | e | e
   · exact key _ skip_calls.1 e
@@ -82,11 +82,11 @@ theorem skip_stop [Host] {k kJ k1 k3 k4 : Nat} (h1 : Placed ProverPartClosure1.c
   · subst e
     have hm := mem_libs (k := kJ) skip_calls.2.2.2.1 (f := "posix_memalign") (fails := fun v ↦ v.setWidth 32 ≠ 0) rfl
     obtain ⟨calls, hc, hm⟩ := jobs_mem hks (List.mem_cons_of_mem _ (List.mem_cons_self ..)) hm
-    exact .inr ⟨calls, hc, _, hm, r, r1, r2, r3, .inr r4⟩
+    exact .inr ⟨calls, hc, _, hm, r, r1, r2, r3, ⟨.inr r4.1, r4.2⟩⟩
   · subst e
     have hm := mem_libs (k := kJ) skip_calls.2.2.2.2 (f := "calloc") (fails := (· = 0)) rfl
     obtain ⟨calls, hc, hm⟩ := jobs_mem hks (List.mem_cons_of_mem _ (List.mem_cons_self ..)) hm
-    exact .inr ⟨calls, hc, _, hm, r, r1, r2, r3, .inl r4⟩
+    exact .inr ⟨calls, hc, _, hm, r, r1, r2, r3, ⟨.inl r4.1, r4.2⟩⟩
 
 section
 variable [Host] {rt : Runtime} {S d P k kJ kL kn kp k1 k3 k4 S0 Sj Sj' : Nat} {a : LayerArgs} {m0 : MachineData} {lines : Nat → BitVec 64 × Nat} {Q : Ptrs1} {t e p g q : BitVec 64} {x : LayerState} {sp : Sponge} {pf : List UInt8} {pv : VecHdr}

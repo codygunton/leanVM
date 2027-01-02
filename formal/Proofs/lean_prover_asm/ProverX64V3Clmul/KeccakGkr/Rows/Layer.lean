@@ -109,7 +109,8 @@ Each premise and who gives it:
 - `proof`: the proof so far is short, by which no buffer of it has too large a size. The bound on the whole proof;
 - `ground`: no challenge of a grind waits, as the layer sends first. Each stage before it ends so, and a layer does;
 - `ready`, `inTask`, `thread`: the pool is set up, with one thread too, and `IN_TASK` is the thread's. Prove's entry;
-- `dtpoff`, `atexit`: the place of `SCRATCH` in a thread's block, and the destructor function is linked. Prove's entry. -/
+- `dtpoff`, `atexit`: the place of `SCRATCH` in a thread's block, and the destructor function is linked. Prove's entry;
+- `out`: the result's address is a multiple of 8, as the contract's claim has a list of elements at the result's byte 72. The caller's result is a place of `Witness::prove`'s frame, whose address is one by the calling rule. -/
 structure LayerEntry [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) (a : LayerArgs) (d : Nat) (m : MachineData) : Prop where
   pre : ProveLayerPre rt S a.σ a.X a.lines a.Rd a.witness a.claim a.pb a.wb a.table a.pads a.sponge a.proof a.openings a.heap m
   image : LayerImage a.σ a.X a.lines S a.pb a.wb a.table a.pads a.heap m
@@ -129,6 +130,7 @@ structure LayerEntry [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off 
   thread : a.X.tbs 0 = tb ∧ a.X.cell = cell ∧ a.X.off = off
   dtpoff : ScratchDtpoff off
   atexit : CxaThreadAtexitLinked
+  out : (reg m .rdi).toNat % 8 = 0
 
 /-- **The entry has `SharedApart`**: what a dispatch reads and its workers write is off the call's stack, its arguments' regions, the transcript and its blocks. The precondition says it through `Disp.Shared`. -/
 theorem LayerEntry.sharedApart [Host] {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {off : Nat} {a : LayerArgs} {d : Nat} {m : MachineData} (H : LayerEntry rt S tb cell off a d m) :
@@ -158,7 +160,7 @@ def lf (m0 : MachineData) (o : Nat) : BitVec 64 := ((rspOf m0 - 48#64) &&& BitVe
 
 /-- **What a cut in `prove_layer` keeps of the call `a` entered at `m0`** (`BodyKept`). The claim, the witness and the constants are in no written range, so they are as at the entry. The call may take the proof's old
 block. -/
-abbrev LayerKept [Kraken.Labels] (rt : Runtime) (S : Nat) (tb : BitVec 64) (a : LayerArgs) (m0 : MachineData) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (own : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
+abbrev LayerKept [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (a : LayerArgs) (m0 : MachineData) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (own : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
   BodyKept rt S a.σ a.X.T a.X.p a.X.wp tb a.X.cell a.sc (a.heap.proof.block 1) (a.writes m0) (lf m0 0) (rbpSlots m0) m0 σ' lines own m
 
 /-- **The transcript at a cut**: the sponge `sp` and the proof's bytes `pf` in the caller's `ProverState`, the openings as they were, the proof's block held. -/

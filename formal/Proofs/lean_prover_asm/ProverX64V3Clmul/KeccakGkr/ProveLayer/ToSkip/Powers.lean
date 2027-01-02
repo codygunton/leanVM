@@ -142,9 +142,8 @@ theorem lm_kappa (s : E) (t : Nat) : lm (kappaOf s) t = (List.range 16).foldl (f
 section
 variable [Host] {k : Nat} {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {i : Nat} {st : MachineState} {s : E}
 
-omit [Host] in
 /-- The word `1` of four bytes in the linked file. -/
-theorem one_reg [Host] (he : LEntry c) {d : MachineData} (h : LRun c lines bl sp' pf' pv σc d) : Reg1 c.dc d (addrOf ".LCPI228_33", 4) ∧ WordAt d.dmem (addrOf ".LCPI228_33" + BitVec.ofNat 64 0) 4 1 := by
+theorem one_reg (he : LEntry c) {d : MachineData} (h : LRun c lines bl sp' pf' pv σc d) : Reg1 c.dc d (addrOf ".LCPI228_33", 4) ∧ WordAt d.dmem (addrOf ".LCPI228_33" + BitVec.ofNat 64 0) 4 1 := by
   have K := h.const he one_mem
   refine ⟨K.reg he (by decide), wordAt_of_digits (by decide) fun i hi ↦ ?_⟩
   rw [Prove.add_add_ofNat, Nat.zero_add]
@@ -152,9 +151,8 @@ theorem one_reg [Host] (he : LEntry c) {d : MachineData} (h : LRun c lines bl sp
   have : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 := by omega
   rcases this with rfl | rfl | rfl | rfl <;> rfl
 
-omit [Host] in
 /-- The pointer that an allocation gave is not null. -/
-theorem nn_rax [Host] {d : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {vs : Nat → BitVec 64} {ret : BitVec 64} (h : reg d .rax ≠ 0) :
+theorem nn_rax {d : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {vs : Nat → BitVec 64} {ret : BitVec 64} (h : reg d .rax ≠ 0) :
     AllOf (fun p : SBool × Bool ↦ p.1.eval (VEnv d c.dc rs ro vs ret) ≠ p.2) nullD := by
   refine ⟨?_, trivial⟩
   simp only [ev_cmp, ev_bin, ev_reg, env_reg, ev_lit, and_self_ap]
@@ -311,7 +309,7 @@ omit [Host] in
 theorem unit_bit : ∀ i < 192, BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (UnOp.apply .trunc .W32 (BitVec.ofNat 64 i)) = 1#64 <<< (i % 64) := by decide +kernel
 
 /-- The regions and the variables of a column. -/
-abbrev pwE [Host] (c : LCall) (d : MachineData) (q : BitVec 64) (x z : F192) (i : Nat) : Env := VEnv d c.dc [(q + BitVec.ofNat 64 (48 * i), 48)] [] (vals [x.c0, x.c1, 0, z.c0, z.c1, z.c2])
+abbrev pwE (c : LCall) (d : MachineData) (q : BitVec 64) (x z : F192) (i : Nat) : Env := VEnv d c.dc [(q + BitVec.ofNat 64 (48 * i), 48)] [] (vals [x.c0, x.c1, 0, z.c0, z.c1, z.c2])
 
 /-- The words of a new column. -/
 theorem pw_words (hi : i < 192) (W : Went k c lines bl sp' pf' pv σc (pwE c st.data q (pw z i) z i) (toPwA (i / 64)) st st') (rax : reg st.data .rax = BitVec.ofNat 64 i) (rdx : reg st.data .rdx = (pw z i).c2) :

@@ -102,7 +102,7 @@ theorem tSum_succ (later : List E) (sums : Array E) (t b : Nat) : tSum later sum
   unfold tSum
   rw [ProverAsm.Model.KeccakGkr.Layer.sumRange_eq, ProverAsm.Model.KeccakGkr.Layer.sumRange_eq, Finset.sum_range_succ, add_comm, Nat.add_comm t]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The sums are the round's coefficients.** -/
 theorem skipRound_tSum {later : List E} {n : Nat} (h : later.length = n) (sums : Array E) :
     skipRound later sums = [tSum later sums 0 (2 ^ n), tSum later sums 1 (2 ^ n) + tSum later sums 0 (2 ^ n) + tSum later sums 2 (2 ^ n), tSum later sums 2 (2 ^ n)] := by
@@ -110,7 +110,7 @@ theorem skipRound_tSum {later : List E} {n : Nat} (h : later.length = n) (sums :
   rw [ProverAsm.Model.KeccakGkr.Layer.size_eqTable, h]
   rw [add_comm (sumRange (2 ^ n) fun b ↦ (eqTable later).getD b 0 * sums.getD (0 + 3 * ternary b) 0)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The sums of round `i`** are the specification's round polynomial. -/
 theorem round_coefs (hi : i < 4) (h : ProverAsm.Model.KeccakGkr.Layer.SkipInv (kappaOf x.s) a.claim.weights.toArray a.claim.point (4 - i) sums x.st) : skipRound (laterE a i) sums = packRound (kappaOf x.s) a.claim.weights.toArray x.st := by
   rw [show 4 - i = (3 - i) + 1 by omega] at h

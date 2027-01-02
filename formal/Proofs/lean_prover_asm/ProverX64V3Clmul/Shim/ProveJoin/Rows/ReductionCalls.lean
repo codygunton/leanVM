@@ -121,7 +121,7 @@ theorem KeccakCall.indexAt (H : KeccakCall rt S tb cell off steps col c) {lines 
 
 /-- **`prove_layer` at its calls**, from the whole layer's row. -/
 theorem layerAt_of (hL : LayerTablesAndPass rt S0 Sw tb cell off) (hB : BusCalls rt S0 Sw tb cell off) (hO : HoleOff rt) (hS : keccakNeed S0 ≤ S) (hb : rt.budget = S0) (H : KeccakCall rt S tb cell off steps col c) : LayerAt c stageLayer := by
-  intro lines bl pv σ Rd cl pb wb tb' pdb sp pf m R hr hrdx hRd hlay hsz hpre himg
+  intro lines bl pv σ Rd cl pb wb tb' pdb sp pf m R hr hrdx hout hRd hlay hsz hpre himg
   obtain ⟨e1, e2, e3⟩ := H.shape
   have he := H.pre
   have h3 : S0 + 122880 ≤ S := hS
@@ -161,7 +161,8 @@ theorem layerAt_of (hL : LayerTablesAndPass rt S0 Sw tb cell off) (hB : BusCalls
     inTask := H.inTask.1
     thread := H.thread
     dtpoff := H.dtpoff
-    atexit := H.atexit }
+    atexit := H.atexit
+    out := hout }
   refine (layerReturn_contract hL hB hO hk (by show 108664 + S0 ≤ c.S; omega) hb hE).mono fun st ↦ Or.imp (fun h ↦ ⟨h.1, h.2.1, by have h := h.2.2; rw [hw] at h; exact h⟩) fun ⟨calls, ⟨ks, _, e⟩, h⟩ ↦
     stageStop_alloc layer_dtors (by rw [e]; exact aborts_codes fun _ ↦ aborts_allocs) h
 

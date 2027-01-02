@@ -45,7 +45,7 @@ def Vread (d : DataMem) (G : Geo) (pk : ℕ → ℕ → ℕ → BitVec 64) (i : 
   else 0
 
 /-- The staging's regions placed by `G`, the constants at their labels. -/
-def slayAt [Kraken.Labels] (G : Geo) : List (BitVec 64 × Nat) :=
+def slayAt [Host] (G : Geo) : List (BitVec 64 × Nat) :=
   [(G.F, 6304), (G.box, 30112), (G.wb 0, 12800), (G.wb 1, 12800), (G.wb 2, 12800), (G.blk, 102400)] ++
     lcpiNs.map fun n ↦ (addrOf (lcpi n), lcpiSize n)
 

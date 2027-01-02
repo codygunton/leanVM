@@ -50,11 +50,11 @@ def _root_.ProverAsm.Model.KeccakGkr.Clmul.SkipBlock.word (sb : SkipBlock) (o : 
   else (sb.factors ((o - 25856) / 64)).2 (laneOf o)
 
 /-- Table `t`'s address. -/
-def jtAddr [Kraken.Labels] (t : Nat) : BitVec 64 := (Kraken.Labels.label! (jtLabel t)).toBitVec
+def jtAddr [Host] (t : Nat) : BitVec 64 := (Kraken.Labels.label! (jtLabel t)).toBitVec
 
 /-- **The jump tables in `d`**: entry `j` of table `t`, the `i32` at `.LJTI236_<t> + 4 j`, is the
 offset of its target block from the table. -/
-def JtAt [Kraken.Labels] (d : DataMem) : Prop :=
+def JtAt [Host] (d : DataMem) : Prop :=
   ∀ t < 2, ∀ j < 4, ∃ v : BitVec 32, WordAt d (jtAddr t + BitVec.ofNat 64 (4 * j)) 4 v.toNat ∧
     jtAddr t + v.signExtend 64 = (Kraken.Labels.label! (blk ((jtTargets t).getD j 0))).toBitVec
 

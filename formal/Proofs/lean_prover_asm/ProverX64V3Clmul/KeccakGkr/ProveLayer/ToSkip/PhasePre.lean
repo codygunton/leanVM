@@ -74,7 +74,7 @@ theorem skip_image : (∀ n ∈ lcpiNs, (lcpi n, lcpiBytes n) ∈ proveImageAll.
     (∀ t < 2, (skipJt t, (skipJtTargets t).map fun n ↦ ".LSkipClmulSkipBlockClosure1_" ++ toString n) ∈ proveImageAll.jumps) ∧ (spillLabel, 16) ∈ proveImageAll.aligns :=
   ⟨by decide +kernel, by decide +kernel, by decide +kernel⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem index_image : ∃ hi lo, (lowLbl, hi) ∈ proveImageAll.tables ∧ (higLbl, lo) ∈ proveImageAll.tables ∧ hi.length = 144 ∧ lo.length = 64 ∧
     (∀ i < 18, ∀ j < 8, hi[8 * i + j]? = some (UInt8.ofNat (highW.getD i 0 / 256 ^ j)) ∧ highW.getD i 0 < 256 ^ 8) ∧
     ∀ i < 8, ∀ j < 8, lo[8 * i + j]? = some (UInt8.ofNat (lowW.getD i 0 / 256 ^ j)) ∧ lowW.getD i 0 < 256 ^ 8 :=
@@ -102,7 +102,7 @@ theorem table_nw (he : LEntry c) {t : Label × List UInt8} (ht : t ∈ proveImag
 
 /-- **Closure1's constants along the run.** -/
 theorem skip_consts (he : LEntry c) (hf : ImgFree c) (h : LRun c lines bl sp' pf' pv σc d) : SkipConstsAt d.dmem := by
-  refine ⟨fun n hn ↦ ⟨table_bytes he hf h (skip_image.1 n hn).1, table_nw he (skip_image.1 n hn).1, fun h32 ↦ he.link.align _ ((skip_image.1 n hn).2 h32)⟩, fun t ht j hj ↦ ?_, fun t ht ↦ ?_⟩
+  refine ⟨fun n hn ↦ ⟨table_bytes he hf h (skip_image.1 n hn).1, (table_nw he (skip_image.1 n hn).1 :), fun h32 ↦ (he.link.align _ ((skip_image.1 n hn).2 h32) :)⟩, fun t ht j hj ↦ ?_, fun t ht ↦ ?_⟩
   · have hl : j < ((skipJtTargets t).map fun n ↦ ".LSkipClmulSkipBlockClosure1_" ++ toString n).length := by
       rw [List.length_map]; have : (skipJtTargets t).length = 4 := by interval_cases t <;> rfl
       omega
@@ -128,7 +128,7 @@ theorem ro_constB (he : LEntry c) (hf : ImgFree c) (hq : ConstB q) : RoB c q := 
 theorem eval_consts (he : LEntry c) (hf : ImgFree c) (h : LRun c lines bl sp' pf' pv σc d) {X : BitVec 64 → Prop} (hX : ∀ q, RoB c q → X q) : EvalConsts X d.dmem := by
   have o1 : (oneLabel, [1, 0, 0, 0]) ∈ proveImageAll.tables := powers_image (List.mem_cons_self ..)
   have o2 : (spillLabel, spillBytes) ∈ proveImageAll.tables := powers_image (List.mem_cons_of_mem _ (List.mem_cons_self ..))
-  exact ⟨fun q hq ↦ hX q (ro_constB he hf (.inl hq)), fun q hq ↦ hX q (ro_constB he hf (.inr (.inl hq))), table_nw he o1, table_nw he o2, table_bytes he hf h o1, table_bytes he hf h o2, he.link.align (spillLabel, 16) skip_image.2.2⟩
+  exact ⟨fun q hq ↦ hX q (ro_constB he hf (.inl hq)), fun q hq ↦ hX q (ro_constB he hf (.inr (.inl hq))), (table_nw he o1 :), (table_nw he o2 :), table_bytes he hf h o1, table_bytes he hf h o2, he.link.align (spillLabel, 16) skip_image.2.2⟩
 
 /-- A word of a table of the linked file along the run. -/
 theorem table_word (he : LEntry c) (hf : ImgFree c) (h : LRun c lines bl sp' pf' pv σc d) {l : Label} {bs : List UInt8} {i v : Nat} (hl : (l, bs) ∈ proveImageAll.tables)
@@ -175,9 +175,8 @@ theorem skip_claim (N : a.claim.weights.length = 1600) (hb : (ProverAsm.Model.Ke
   · unfold skipM skipW; with_reducible rfl
   · unfold skipBin; exact (ProverAsm.Model.KeccakGkr.Callees.toE_toF _).symm
 
-omit [Host] in
 /-- **The phase's sums are those of the layer**: the tasks read only blocks that the witness has. -/
-theorem skipSums_view [Kraken.Labels] (N : Nums (a.call rt S m0) P d) (W : WitM (a.call rt S m0) P V) (s : E) (b : Array E) :
+theorem skipSums_view (N : Nums (a.call rt S m0) P d) (W : WitM (a.call rt S m0) P V) (s : E) (b : Array E) :
     ProverAsm.Model.KeccakGkr.Layer.skipSums (skipW a V) d a.claim s b = ProverAsm.Model.KeccakGkr.Layer.skipSums (layerView a.witness) d a.claim s b := by
   have hr : (layerView a.witness).rounds d = [12 - d, 24 - d] := view_rounds N
   have hw : a.witness.written ≤ 2 ^ (P - 5) := N.written

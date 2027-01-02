@@ -4,7 +4,7 @@ import ProverAsm.Heavy
 /-!
 # C9.13: the product polynomial and the skip rounds of `prove_layer`
 
-`JoinedLayerSkip` is the row's text, on the entry and the cuts of `Rows/Layer.lean`. An example of its premises, with two threads, is `layer_skip_two` (`Runtime/Witness/Joint/States`).
+`JoinedLayerSkip` is the row's text, on the entry and the cuts of `Rows/Layer.lean`. An example of its premises, with two threads, is `layer_rows_two` and `layer_skip_two` (`Runtime/Witness/Joint/States`).
 -/
 
 namespace Deployment.C9.Target

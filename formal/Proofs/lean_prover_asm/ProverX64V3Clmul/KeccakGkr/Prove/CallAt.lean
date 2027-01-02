@@ -37,7 +37,7 @@ abbrev LayerProver : Type := ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat 
 def LayerAt (c : Call) (pl : LayerProver) : Prop :=
   ∀ (lines : Nat → BitVec 64 × Nat) (bl : List Region) (pv : VecHdr) (σ : RtState) (Rd : BitVec 64 → Prop) (cl : LeanVM.Protocol.Verifier.KeccakClaim)
     (pb wb tb pdb : BitVec 64 × Nat) (sp : Sponge) (pf : List UInt8) (m : MachineData),
-    RunT c lines bl sp pf pv σ m → rspOf m = rspOf c.m0 - BitVec.ofNat 64 2000 → reg m .rdx = reg c.m0 .rsi → (∀ p, Rd p ↔ c.Rd p ∧ (c.m0.dmem.get? p).isSome) → Layered c pl (reg m .r8).toNat cl sp pf → ScratchSized c tb pdb →
+    RunT c lines bl sp pf pv σ m → rspOf m = rspOf c.m0 - BitVec.ofNat 64 2000 → reg m .rdx = reg c.m0 .rsi → (reg m .rdi).toNat % 8 = 0 → (∀ p, Rd p ↔ c.Rd p ∧ (c.m0.dmem.get? p).isSome) → Layered c pl (reg m .r8).toNat cl sp pf → ScratchSized c tb pdb →
     ProveLayerPre c.rt c.S σ c.X lines Rd c.w cl pb wb tb pdb sp pf c.os (hT c pv) m → LayerImage σ c.X lines c.S pb wb tb pdb (hT c pv) m →
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       ProveLayerPost c.rt c.S σ c.X lines pl c.w cl tb pdb sp pf c.os (hT c pv) m st.data) ∨ AllocAbort st) ⟨m, Kraken.label! proveLayerSym⟩

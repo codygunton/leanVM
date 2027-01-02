@@ -56,7 +56,7 @@ public section
 section
 variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Limb `j` of an element. -/
 theorem elem_limb {d : DataMem} {p : BitVec 64} {x : E} (h : ElemAt d p x) {j : Nat} (hj : j < 3) : WordAt d (p + BitVec.ofNat 64 (8 * j)) 8 (limb (toF x) j).toNat := by
   obtain ⟨h0, h1, h2⟩ := elem_words.mp h
@@ -65,7 +65,7 @@ theorem elem_limb {d : DataMem} {p : BitVec 64} {x : E} (h : ElemAt d p x) {j : 
   · exact h1
   · exact h2
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem elV_at (l : List E) {n j : Nat} (hj : j < 3) : elV l (100 + (3 * n + j)) = limb (toF (l.getD n 0)) j := by
   unfold elV limbN
   rw [Nat.add_sub_cancel_left, show (3 * n + j) / 3 = n by omega, show (3 * n + j) % 3 = j by omega]
@@ -82,7 +82,7 @@ theorem ev_ptrR {env : Env} {r n : Nat} {b : BitVec 64} (h : env.regions[r]? = s
   show env.base r + BitVec.ofInt 64 (o : Int) = _
   rw [Env.base_eq h, BitVec.ofInt_natCast]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A product and an element. -/
 theorem valE_ms {l : List E} (a b z : Nat) : Round.valE (fun n ↦ toF (l.getD n 0)) [.m [a] [b], .s [z]] = toF (l.getD a 0 * l.getD b 0 + l.getD z 0) := by
   show (mul (sumE _ [a]) (sumE _ [b])).add ((sumE _ [z]).add _) = _

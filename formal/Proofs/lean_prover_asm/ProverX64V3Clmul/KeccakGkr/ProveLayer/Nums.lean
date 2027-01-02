@@ -27,7 +27,7 @@ open ProverX64V3Clmul.KeccakGkr.Rows (LayerArgs LayerEntry)
 @[expose] public section
 
 /-- **The numbers of a call**: `2 ^ (P + 4)` instances, in `2 ^ (P - 5)` blocks; layer `d`. -/
-structure Nums [Kraken.Labels] (c : LCall) (P d : Nat) : Prop where
+structure Nums [Host] (c : LCall) (P d : Nat) : Prop where
   low : 5 ≤ P
   high : P ≤ 51
   nLog : c.w.shape.nLog = P + 4

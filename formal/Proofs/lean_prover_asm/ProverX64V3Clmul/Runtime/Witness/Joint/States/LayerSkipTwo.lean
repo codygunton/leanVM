@@ -81,7 +81,8 @@ theorem row_addOwn [Host] {rt : Runtime} {S off n : Nat} {tb cell : BitVec 64} {
     inTask := h.inTask
     thread := h.thread
     dtpoff := h.dtpoff
-    atexit := h.atexit }
+    atexit := h.atexit
+    out := h.out }
   · obtain ⟨a1, a2⟩ := rd p hp
     exact ⟨off' (h.reads.1 p hp) a1, a2⟩
   · obtain ⟨a1, a2, a3⟩ := h.image.2 q hq

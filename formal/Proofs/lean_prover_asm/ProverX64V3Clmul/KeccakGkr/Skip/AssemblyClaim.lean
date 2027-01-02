@@ -71,7 +71,7 @@ theorem Place.apart_of {pl : Place} (h : pl.blocks.Pairwise (fun b b' ↦ Apart 
     exacts [h14, h24, h34]
 
 /-- Bytes apart from the GOT slots one by one, a range apart from them. -/
-theorem gotApart_of_bytes [Kraken.Labels] {a : BitVec 64} {n : Nat}
+theorem gotApart_of_bytes [Host] {a : BitVec 64} {n : Nat}
     (h : ∀ p, InRange a n p → GotApart p 1) : GotApart a n := fun l hl i hi hin ↦
   h _ hin l hl i hi (by unfold InRange; simp)
 

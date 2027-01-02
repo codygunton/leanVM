@@ -103,7 +103,7 @@ sym_walk k1379 := run code jumpTargets [1358, 1403] L1.midC.i L1.midC.S
 @[expose] def HL.two (L : HL) (S : SState) : List Leaf := [⟨[(.not (.cmp .eq .W64 HL.ixS (.lit L.z)), true)], S, .at L.i⟩, ⟨[(.not (.cmp .eq .W64 HL.ixS (.lit L.z)), false)], S, .at L.e⟩]
 
 /-- The checks of the loop at 1358. -/
-theorem L1_ok [Kraken.Labels] : L1.Ok code jumpTargets := by
+theorem L1_ok [Host] : L1.Ok code jumpTargets := by
   have h : ((stepTab (fun i ↦ [(0, .v i)]) [] (mkσ L1.midC k1358.S0) HL.gs []).any fun e ↦ roStage [] HL.gs L1.xr L1.head L1.midC k1358.S0 [] e && (L1.two k1379.S0).all (L1.leafOk e)) = true := by heavy_decide
   generalize stepTab _ _ _ _ _ = o at h
   cases o with

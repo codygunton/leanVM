@@ -71,14 +71,6 @@ structure ReadySt [Host] (x : Cx) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (m
   r14 : reg m .r14 = x.sl
   r15 : reg m .r15 = BitVec.ofNat 64 x.c.start
 
-/-- **The claim's return**, the slot with the sums `v`. -/
-structure RetSt [Host] (x : Cx) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (s : MachineState) : Prop where
-  pc : s.pc = retOf x.m0
-  rsp : rspOf s.data = rspOf x.m0 + 8#64
-  regs : ∀ g, calleeSaved g = true → s.data.regs.get64 g = x.m0.regs.get64 g
-  df : s.data.df = false
-  body : Body x a [] v x.c.stop s.data.dmem
-
 def sN : SState := fr [24, 16, 8, 8, 640] [1, 2, 3, 4] [(.rcx, .ptr 1 0), (.r14, .ptr 5 0)] [] [(.load 1 0 8, 2, 0), (.load 2 8 8, 3, 0), (.label "calloc@GOTPCREL", 4, 0)]
 def sM : SState := fr [8, 640] [1] [(.r14, .ptr 2 0)] [] [(.label "memset@GOTPCREL", 1, 0)]
 
@@ -97,47 +89,7 @@ public section
 section
 variable [Host] {x : Cx} {P : PassModel} {W : FoldModel} {T : FoldEnv} {slots dst : BitVec 64}
 
-/-- The bytes of each kind are data memory at the entry. -/
-theorem map0 (hx : x.Ok (FoldInv x.E T W x.R)) {κ : Kd} {q : BitVec 64} (h : x.In none κ q) : (x.m0.dmem.get? q).isSome := by
-  cases κ with
-  | fix =>
-    rcases h with (h | h) | ⟨l, hl, -, h⟩
-    · exact hx.map q (.inl h)
-    · obtain ⟨h1, h2⟩ := (Sym.inRange_iff hx.num.noWrap).1 h.2
-      obtain ⟨i, hi, rfl⟩ := addr_of_range h1 h2
-      exact hx.num.word.1 i hi
-    · obtain ⟨h1, h2⟩ := (Sym.inRange_iff (hx.got.1 l hl).2).1 h
-      obtain ⟨i, hi, rfl⟩ := addr_of_range h1 h2
-      exact (hx.got.1 l hl).1.1 i hi
-  | loc => exact hx.stk0 (hx.loc_stk h)
-  | sav => exact hx.stk0 (hx.sav_stk h)
-  | slot => exact hx.map q (.inr (.inl (hx.slot_in h)))
-  | buf => obtain ⟨a, h, -⟩ := h; cases h
-  | tab => exact hx.map q (.inr (.inr (hx.tab_in h)))
-
-/-- **`Mem` with the buffer.** -/
-theorem Mem.withBuf {l : List (Nat × BitVec 64)} {d : DataMem} (h : Mem x none l d) {a : BitVec 64} (hm : ∀ q, InRange a (bufBytes x.M) q → (d.get? q).isSome) : Mem x (some a) l d where
-  map κ q hq := by
-    cases κ with
-    | buf => obtain ⟨b, e, hq⟩ := hq; cases e; exact hm q hq
-    | fix => exact h.map .fix q hq
-    | loc => exact h.map .loc q hq
-    | sav => exact h.map .sav q hq
-    | slot => exact h.map .slot q hq
-    | tab => exact h.map .tab q hq
-  low := h.low
-  fix := h.fix
-  sav := h.sav
-  words := h.words
-
-theorem bufNone {bs : List (BitVec 64 × Nat)} : BufO x bs none := fun _ h ↦ by cases h
-
 theorem FOk.off0 (hx : FOk x P W T slots dst) : x.L.rowsOff = 0 := by rw [hx.hL]; rfl
-
-theorem tn_shl7 {E : Env} {y : Sym} : ((Sym.bin .shl .W64 y (.lit 7)).eval E).toNat = (y.eval E).toNat * 128 % 2 ^ 64 := by
-  simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
-  show ((y.eval E) <<< 7).toNat = _
-  rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
 
 end
 

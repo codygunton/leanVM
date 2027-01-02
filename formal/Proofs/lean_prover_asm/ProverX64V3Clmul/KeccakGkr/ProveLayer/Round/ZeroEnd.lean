@@ -58,50 +58,50 @@ theorem shr_lit72 (x : BitVec 64) {j : Nat} (hj : j < 72) : BinOp.apply .shr .W6
   rfl
 
 section
-variable [Host] {env : Env} {v : ℕ → BitVec 64} {s : E}
+variable [Host] {env : Env} {v : ℕ → BitVec 64} {s : E} {w : ℕ → Sym} {q N : ℕ}
 
 /-- The byte `j` of the words `v`. -/
-theorem zZ_val (hv : ∀ t < 9, env.load 0 (11472 + 8 * t) 8 = v t) {j : Nat} (hj : j < 72) : ((zZ j).eval env).toNat = (v (j / 8) >>> (8 * (j % 8))).toNat &&& 0xff := by
-  show ((UnOp.zext .W8).apply .W32 (BinOp.apply .shr .W64 (env.load 0 (11472 + 8 * (j / 8)) 8) _)).toNat = _
-  rw [zext8_toNat, hv _ (by omega), show (Sym.lit (256 * (j / 32) + 8 * (j % 8))).eval env = BitVec.ofNat 64 _ from rfl, shr_lit72 _ hj]
+theorem zZ_val (hv : ∀ t, 8 * t < N → (w t).eval env = v t) (hN : N ≤ 72) {j : Nat} (hj : j < N) : ((zZ w j).eval env).toNat = (v (j / 8) >>> (8 * (j % 8))).toNat &&& 0xff := by
+  show ((UnOp.zext .W8).apply .W32 (BinOp.apply .shr .W64 ((w (j / 8)).eval env) _)).toNat = _
+  rw [zext8_toNat, hv _ (by omega), show (Sym.lit (256 * (j / 32) + 8 * (j % 8))).eval env = BitVec.ofNat 64 _ from rfl, shr_lit72 _ (by omega)]
   exact (Nat.and_two_pow_sub_one_eq_mod _ 8).symm
 
-theorem zI_lt (hv : ∀ t < 9, env.load 0 (11472 + 8 * t) 8 = v t) {j : Nat} (hj : j < 72) : ((zI j).eval env).toNat < 766 := by
-  have hz := zZ_val hv hj
+theorem zI_lt (hv : ∀ t, 8 * t < N → (w t).eval env = v t) (hN : N ≤ 72) {j : Nat} (hj : j < N) : ((zI w j).eval env).toNat < 766 := by
+  have hz := zZ_val hv hN hj
   have hb : (v (j / 8) >>> (8 * (j % 8))).toNat &&& 0xff < 256 := lt_of_le_of_lt Nat.and_le_right (by decide)
-  have := (ProveLayer.tri_toNat (a := (zZ j).eval env) (by rw [hz]; exact hb)).1
-  show (BinOp.apply .add .W64 ((zZ j).eval env) (BinOp.apply .mul .W64 ((zZ j).eval env) (BitVec.ofNat 64 2))).toNat < 766
+  have := (ProveLayer.tri_toNat (a := (zZ w j).eval env) (by rw [hz]; exact hb)).1
+  show (BinOp.apply .add .W64 ((zZ w j).eval env) (BinOp.apply .mul .W64 ((zZ w j).eval env) (BitVec.ofNat 64 2))).toNat < 766
   rw [this, hz]; omega
 
 /-- **The sum of the first `n` entries** is the model's. -/
-theorem zS_val (hv : ∀ t < 9, env.load 0 (11472 + 8 * t) 8 = v t) (ht : EvalAt env.mem0 (env.base 1) s 72) : ∀ n ≤ 72, ∃ e : E, (zS 0 n).eval env = (toF e).c0 ∧ (zS 1 n).eval env = (toF e).c1 ∧
-    (zS 2 n).eval env = (toF e).c2 ∧ e = (List.range n).foldl (fun acc k ↦ acc + PolyEval.new s 72 k ((v (k / 8) >>> (8 * (k % 8))).toNat &&& 0xff)) 0 := by
+theorem zS_val (hv : ∀ t, 8 * t < N → (w t).eval env = v t) (hN : N ≤ 72) (ht : EvalAt env.mem0 (env.base q) s N) : ∀ n ≤ N, ∃ e : E, (zS q w 0 n).eval env = (toF e).c0 ∧ (zS q w 1 n).eval env = (toF e).c1 ∧
+    (zS q w 2 n).eval env = (toF e).c2 ∧ e = (List.range n).foldl (fun acc k ↦ acc + PolyEval.new s N k ((v (k / 8) >>> (8 * (k % 8))).toNat &&& 0xff)) 0 := by
   intro n
   induction n with
   | zero => exact fun _ ↦ ⟨0, rfl, rfl, rfl, rfl⟩
   | succ n ih =>
     intro hn
     obtain ⟨e, h0, h1, h2, he⟩ := ih (by omega)
-    have hz := zZ_val hv (j := n) (by omega)
+    have hz := zZ_val hv hN (j := n) (by omega)
     set b := (v (n / 8) >>> (8 * (n % 8))).toNat &&& 0xff with hb
     have hb256 : b < 256 := lt_of_le_of_lt Nat.and_le_right (by decide)
-    have hidx : ((Sym.bin .mul .W64 (zI n) (.lit 8)).eval env).toNat = 24 * b := by
+    have hidx : ((Sym.bin .mul .W64 (zI w n) (.lit 8)).eval env).toNat = 24 * b := by
       rw [← hz]; exact (ProveLayer.tri_toNat (by rw [hz]; exact hb256)).2
     obtain ⟨x0, x1, x2⟩ := ht (256 * n + b) (by omega)
     dsimp only at x0 x1 x2
     rw [show (256 * n + b) / 256 = n by omega, show (256 * n + b) % 256 = b by omega, show 24 * (256 * n + b) = 6144 * n + 24 * b by omega] at x0 x1 x2
-    have hl : ∀ {t : Nat} {w : BitVec 64}, KeccakF.WordAt env.mem0 (env.base 1 + BitVec.ofNat 64 (6144 * n + 24 * b + 8 * t)) w → (zL t n).eval env = w := fun {t w} h ↦ by
-      show env.load 1 (6144 * n + 8 * t + ((Sym.bin .mul .W64 (zI n) (.lit 8)).eval env).toNat) 8 = w
+    have hl : ∀ {t : Nat} {y : BitVec 64}, KeccakF.WordAt env.mem0 (env.base q + BitVec.ofNat 64 (6144 * n + 24 * b + 8 * t)) y → (zL q w t n).eval env = y := fun {t y} h ↦ by
+      show env.load q (6144 * n + 8 * t + ((Sym.bin .mul .W64 (zI w n) (.lit 8)).eval env).toNat) 8 = y
       rw [hidx, show 6144 * n + 8 * t + 24 * b = 6144 * n + 24 * b + 8 * t by omega]
       exact KeccakF.load_of_wordAt h
     rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, Prove.add_add_ofNat] at x1
     rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, Prove.add_add_ofNat] at x2
-    refine ⟨e + PolyEval.new s 72 n b, ?_, ?_, ?_, ?_⟩
-    · show (zS 0 n).eval env ^^^ (zL 0 n).eval env = _
+    refine ⟨e + PolyEval.new s N n b, ?_, ?_, ?_, ?_⟩
+    · show (zS q w 0 n).eval env ^^^ (zL q w 0 n).eval env = _
       rw [h0, hl (t := 0) x0, toF_add]; rfl
-    · show (zS 1 n).eval env ^^^ (zL 1 n).eval env = _
+    · show (zS q w 1 n).eval env ^^^ (zL q w 1 n).eval env = _
       rw [h1, hl (t := 1) x1, toF_add]; rfl
-    · show (zS 2 n).eval env ^^^ (zL 2 n).eval env = _
+    · show (zS q w 2 n).eval env ^^^ (zL q w 2 n).eval env = _
       rw [h2, hl (t := 2) x2, toF_add]; rfl
     · rw [he, List.range_succ, List.foldl_append]; rfl
 
@@ -119,7 +119,9 @@ theorem ZKeep.coef (hp : NativeRustcX64.Placed ProverProveLayer.code k) (he : LE
   have hb : (P.eval, 442368) ∈ P.blocks a.claim.point.length := by simp [Ptrs3.blocks]
   set env := sE st.data (a.call rt S m0) [] [] [(P.eval, 442368)] (Host.addrOf (k + 0)).toBitVec with hEnv
   have hb1 : env.base 1 = P.eval := Env.base_eq (n := 442368) rfl
-  have hv : ∀ t < 9, env.load 0 (11472 + 8 * t) 8 = BitVec.ofNat 64 (w 0 t) := fun t ht ↦ by
+  have hv : ∀ t, 8 * t < 72 → (zW 11472 t).eval env = BitVec.ofNat 64 (w 0 t) := fun t ht ↦ by
+    have ht : t < 9 := by omega
+    show env.load 0 (11472 + 8 * t) 8 = _
     have := hs.2 t (by omega)
     dsimp only at this
     rw [lf_add, show (⟨t / 9 % 8, Nat.mod_lt _ (by decide)⟩ : Fin 8) = 0 from Fin.ext (by show t / 9 % 8 = 0; omega), Nat.mod_eq_of_lt ht] at this
@@ -130,11 +132,11 @@ theorem ZKeep.coef (hp : NativeRustcX64.Placed ProverProveLayer.code k) (he : LE
     (fun _ h ↦ absurd h List.not_mem_nil) trivial trivial trivial ⟨kn_fr (c := a.call rt S m0) (o := 1152) (v := 72#64) K.held.roundOk.lens.1, kn_fr (c := a.call rt S m0) (o := 1144) (v := (Sym.ptr 1 0).eval env) (by
       rw [show (Sym.ptr 1 0).eval env = P.eval from (BitVec.add_zero _).trans hb1]; exact K.held.words4.eval.2), trivial⟩ (Cfg.allOf_of_forall fun p hp ↦ ?_) fun T hT s1 W p1 L1 ↦ ?_
   · obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hp
-    exact zI_lt hv (List.mem_range.mp hj)
+    exact zI_lt (w := zW 11472) hv (Nat.le_refl _) (List.mem_range.mp hj)
   obtain rfl := List.mem_singleton.mp hT
   have E1 : Eff (a.call rt S m0) (allK a P) [(0, 16), (1352, 1376)] st.data.dmem s1.data.dmem := walk_eff he B.run L1 (allK_kept fun _ h ↦ h) fun _ h ↦ absurd h List.not_mem_nil
   have K1 := K.eff E1 (by decide)
-  obtain ⟨e, z0, z1, z2, he'⟩ := zS_val hv hev 72 (Nat.le_refl _)
+  obtain ⟨e, z0, z1, z2, he'⟩ := zS_val (w := zW 11472) (q := 1) hv (Nat.le_refl _) hev 72 (Nat.le_refl _)
   have he' : e = evalSums x.s (w 0) := he'
   rw [hw] at he'
   obtain ⟨a0, a1, a2⟩ := K.v0
@@ -146,14 +148,14 @@ theorem ZKeep.coef (hp : NativeRustcX64.Placed ProverProveLayer.code k) (he : LE
     unfold SplitAt
     rw [hsum, lf8]
     refine ⟨?_, ?_, ?_⟩
-    · refine fw_of (c := a.call rt S m0) (o := 1336) (W.wordS (r := 0) (o := 1352) (v := .bin .xor .W64 (.bin .xor .W64 (fL 192) (zS 0 72)) (fL 256)) (by simp [toZI]) rfl ?_)
-      show (fL 192).eval env ^^^ (zS 0 72).eval env ^^^ (fL 256).eval env = _
+    · refine fw_of (c := a.call rt S m0) (o := 1336) (W.wordS (r := 0) (o := 1352) (v := .bin .xor .W64 (.bin .xor .W64 (fL 192) (zS 1 (zW 11472) 0 72)) (fL 256)) (by simp [toZI]) rfl ?_)
+      show (fL 192).eval env ^^^ (zS 1 (zW 11472) 0 72).eval env ^^^ (fL 256).eval env = _
       rw [fl a0, z0, fl b0]; rfl
-    · refine fw_of (c := a.call rt S m0) (o := 1344) (W.wordS (r := 0) (o := 1360) (v := .bin .xor .W64 (.bin .xor .W64 (fL 200) (zS 1 72)) (fL 264)) (by simp [toZI]) rfl ?_)
-      show (fL 200).eval env ^^^ (zS 1 72).eval env ^^^ (fL 264).eval env = _
+    · refine fw_of (c := a.call rt S m0) (o := 1344) (W.wordS (r := 0) (o := 1360) (v := .bin .xor .W64 (.bin .xor .W64 (fL 200) (zS 1 (zW 11472) 1 72)) (fL 264)) (by simp [toZI]) rfl ?_)
+      show (fL 200).eval env ^^^ (zS 1 (zW 11472) 1 72).eval env ^^^ (fL 264).eval env = _
       rw [fl a1, z1, fl b1]; rfl
-    · refine fw_of (c := a.call rt S m0) (o := 1352) (W.wordS (r := 0) (o := 1368) (v := .bin .xor .W64 (.bin .xor .W64 (fL 512) (zS 2 72)) (fL 352)) (by simp [toZI]) rfl ?_)
-      show (fL 512).eval env ^^^ (zS 2 72).eval env ^^^ (fL 352).eval env = _
+    · refine fw_of (c := a.call rt S m0) (o := 1352) (W.wordS (r := 0) (o := 1368) (v := .bin .xor .W64 (.bin .xor .W64 (fL 512) (zS 1 (zW 11472) 2 72)) (fL 352)) (by simp [toZI]) rfl ?_)
+      show (fL 512).eval env ^^^ (zS 1 (zW 11472) 2 72).eval env ^^^ (fL 352).eval env = _
       rw [fl a2, z2, fl b2]; rfl
   refine .done _ ⟨W.stop, p1, hr, K1.held, K1.quad, ⟨?_, fun q hq ↦ ?_, ?_, ?_⟩, K1.round, ?_, hM⟩
   · refine (W.regs (.r12, .ptr 0 1696) (by simp [toZI])).trans ?_

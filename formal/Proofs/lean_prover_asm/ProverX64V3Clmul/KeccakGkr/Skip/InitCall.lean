@@ -61,8 +61,7 @@ theorem callEnv_wf {m : MachineData} {F : BitVec 64} {f : Label} {ret : Int64}
   obtain ⟨rfl, rfl⟩ := h2
   exact hap
 
-omit [Host] in
-theorem callS_match [Host] {m : MachineData} {F : BitVec 64} {f : Label} {ret : Int64}
+theorem callS_match {m : MachineData} {F : BitVec 64} {f : Label} {ret : Int64}
     (hrsp : rspOf m = F) (hgot : WordAt m.dmem (gotAddr f) 8 (Kraken.label! f).toBitVec.toNat) :
     Match (callEnv m F f ret) (callS f) m := by
   have hb := match_ofMachine_ro (m := m)
@@ -76,10 +75,9 @@ theorem callS_match [Host] {m : MachineData} {F : BitVec 64} {f : Label} {ret : 
     rw [show BitVec.ofInt 64 8 = 8#64 from BitVec.ofInt_natCast 64 8, BitVec.sub_add_cancel]
     exact hrsp
 
-omit [Host] in
 /-- **What a block's writes leave**: from `m`, with its writes all in region 0 of its environment,
 from `G`, memory changed only in their byte ranges. -/
-theorem sameOutside_of_match [Host] {env : Env} {S : SState} {m m' : MachineData}
+theorem sameOutside_of_match {env : Env} {S : SState} {m m' : MachineData}
     {G : BitVec 64} {sz : Nat} (hwf : env.WFRo) (hm : Match env S m') (hd : env.mem0 = m.dmem)
     (hb : env.regions[0]? = some (G, sz)) (hr : ∀ w ∈ S.mem, w.r = 0) :
     SameOutside m.dmem m'.dmem

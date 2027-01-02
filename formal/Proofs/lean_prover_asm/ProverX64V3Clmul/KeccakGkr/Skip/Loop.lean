@@ -757,8 +757,7 @@ omit [Host] in
 theorem mask_bytes : ∀ i (h : i < 64), Sym.byteOf (if i < 32 then 0xff00ff00ff00ff00#64
     else 0x00ff00ff00ff00ff#64) (i % 8) = maskBytes[i]'(show i < 64 from h) := by decide
 
-omit [Host] in
-theorem frame_alignAt [Host] {env : Env} {F : BitVec 64} {o : Nat}
+theorem frame_alignAt {env : Env} {F : BitVec 64} {o : Nat}
     (hb : env.base 0 = F - 8#64) (hF8 : (F - 8#64).toNat + 8 = F.toNat) (hal : F.toNat % 32 = 0)
     (hN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) (ho : o < 33896) (ho32 : o % 32 = 8) :
     ((alignFactAt 0 o 32).1.eval env).toNat < 1 := by

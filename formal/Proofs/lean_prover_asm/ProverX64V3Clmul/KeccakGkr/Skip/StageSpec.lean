@@ -28,13 +28,13 @@ open ProverX64V3Clmul.KeccakGkr.SkipClmulSkipBlockClosure1
 /-- **The function's read-only constants in `d`**: each `.LCPI236_<n>` its bytes, the 32-byte ones
 `32`-aligned, none wrapping around; the jump tables' entries (`JtAt`), their `16` bytes each not
 wrapping around. -/
-def SkipConsts [Kraken.Labels] (d : DataMem) : Prop :=
+def SkipConsts [Host] (d : DataMem) : Prop :=
   (∀ n ∈ lcpiNs, BytesAt d (addrOf (lcpi n)) (lcpiBytes n) ∧ NoWrap (addrOf (lcpi n)) (lcpiBytes n).length ∧
     ((lcpiBytes n).length = 32 → (addrOf (lcpi n)).toNat % 32 = 0)) ∧
   JtAt d ∧ ∀ t < 2, Mapped d (jtAddr t) 16 ∧ NoWrap (jtAddr t) 16
 
 /-- Jump table `t`'s address, as the contract names it. -/
-theorem addrOf_skipJt [Kraken.Labels] (t : Nat) : addrOf (skipJt t) = jtAddr t := rfl
+theorem addrOf_skipJt [Host] (t : Nat) : addrOf (skipJt t) = jtAddr t := rfl
 
 /-- The frame's words a task keeps across `SkipBlock::run`, at `F` plus: the totals' buffer (`16`),
 the task closure and the claim's end (`240`, `248`), the slot, the row, the next task and the totals'

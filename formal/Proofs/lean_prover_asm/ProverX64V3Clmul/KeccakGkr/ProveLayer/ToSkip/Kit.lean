@@ -30,7 +30,7 @@ open LeanVM.Parameters LeanVM.Protocol.Compile
 @[expose] public section
 
 /-- **The constant `bs` at `a`** in the state `d` of the run: its bytes, none of them the stack's, the runtime's, the transcript's or the run's own. -/
-structure ConstAt [Kraken.Labels] (c : LCall) (bl : List Region) (pv : VecHdr) (σc : RtState) (d : MachineData) (a : BitVec 64) (bs : List UInt8) : Prop where
+structure ConstAt [Host] (c : LCall) (bl : List Region) (pv : VecHdr) (σc : RtState) (d : MachineData) (a : BitVec 64) (bs : List UInt8) : Prop where
   bytes : BytesAt d.dmem a bs
   noWrap : NoWrap a bs.length
   off : ∀ q, InRange a bs.length q → ¬scratchRet c.m0 c.N q ∧ ¬Born σc d.dmem q ∧ ¬PsB c pv q ∧ ¬Ours c bl q
@@ -198,8 +198,7 @@ theorem _root_.ProverX64V3Clmul.KeccakGkr.ProveLayer.AtL.walk (hp : Placed Rows.
   refine h.run.go hp he h.rsp h.df h.pc (L0.wf hrs fun j hj ↦ List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩) hm hw (fun T' hT' ↦ by rw [List.mem_singleton.mp hT']; exact hret)
     (fun T' hT' q ⟨x, hx, _⟩ ↦ by rw [List.mem_singleton.mp hT', hT] at hx; cases hx) fun T' hT' st' W ↦ cont st' (by rw [← List.mem_singleton.mp hT']; exact W)
 
-omit [Host] in
-theorem noHeap [Kraken.Labels] {T : To} (hT : T.hp = []) {env : Env} {q : BitVec 64} (h : T.Heap env q) : False := by
+theorem noHeap {T : To} (hT : T.hp = []) {env : Env} {q : BitVec 64} (h : T.Heap env q) : False := by
   obtain ⟨x, hx, -⟩ := h
   rw [hT] at hx
   cases hx

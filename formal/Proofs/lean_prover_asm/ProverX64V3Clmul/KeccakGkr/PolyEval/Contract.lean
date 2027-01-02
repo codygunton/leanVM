@@ -72,7 +72,7 @@ structure PolyEvalPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (s : F192)
   outSpill : Apart (reg m .rdi) 24 (addrOf spillLabel) 16
 
 /-- **`PolyEval::new`'s postcondition.** -/
-def PolyEvalPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s : F192)
+def PolyEvalPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (s : F192)
     (m m' : MachineData) : Prop :=
   let n := (reg m .rdx).toNat; let out := reg m .rdi
   SavedOff σ.own m m' ∧ m'.df = false ∧ ∃ (σ' : RtState) (cap buf : BitVec 64),

@@ -130,7 +130,7 @@ theorem okpe : ∃ lv, run Rows.layerCode jumpTargets [] 2016 peS = some lv ∧ 
 theorem okfld : ∃ lv, run Rows.layerCode jumpTargets [2036] 2021 fldS = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toField].any (·.ok lf)) = true := ⟨_, kfld, by heavy_decide⟩
 
 /-- The checks of the product. -/
-theorem M3_ok [Kraken.Labels] : M3.Ok Rows.layerCode jumpTargets [1714] :=
+theorem M3_ok [Host] : M3.Ok Rows.layerCode jumpTargets [1714] :=
   ⟨rfl, rfl, by decide, M3.head, _, [], .nil, kM3, by heavy_decide⟩
 
 end

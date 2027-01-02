@@ -30,7 +30,7 @@ open NativeRustcX64.Sym.Cfg (SpecR)
 @[expose] public section
 
 /-- **A run's effect on the runtime**: `KeccakGkr.Frame`, and the hole left alone. -/
-def Frame [Kraken.Labels] (rt : Runtime) (σ σ' : RtState) (W G : BitVec 64 → Prop)
+def Frame [Host] (rt : Runtime) (σ σ' : RtState) (W G : BitVec 64 → Prop)
     (m m' : MachineData) : Prop :=
   KeptOff (fun p ↦ σ.own p ∨ G p) m.dmem m'.dmem ∧ rt.Inv σ' m'.dmem ∧ LiveApart σ' m'.dmem ∧
     SameOutside m.dmem m'.dmem (fun p ↦ σ.own p ∨ W p ∨ G p ∨ (m.dmem.get? p).isNone) ∧

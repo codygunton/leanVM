@@ -158,7 +158,7 @@ theorem LSt.calloc {st : MachineState} (h : LSt c 8 X dr m0 σ st.data)
     (hdi : (reg st.data .rdi).toNat * (reg st.data .rsi).toNat = n) (hn : 0 < n) {R : MachineState → Prop}
     (cont : ∀ st' σ', st'.pc = retOf st.data → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) →
       LSt c 16 X dr m0 σ' st'.data → SameThreads σ σ' →
-      (reg st'.data .rax = 0 ∨ (σ'.live = (reg st'.data .rax, n) :: σ.live ∧
+      ((reg st'.data .rax = 0 ∧ Host.refuses) ∨ (reg st'.data .rax ≠ 0 ∧ σ'.live = (reg st'.data .rax, n) :: σ.live ∧
         BytesAt st'.data.dmem (reg st'.data .rax) (List.replicate n 0) ∧
         ∀ q, InRange (reg st'.data .rax) n q → ¬ X q ∧ ¬ skipK.Stk c q ∧ ∀ x ∈ σ.live, ¬ InRange x.1 x.2 q)) →
       (∀ x ∈ σ.live, (∀ q, InRange x.1 x.2 q → ¬ skipK.Stk c q) →
@@ -168,10 +168,10 @@ theorem LSt.calloc {st : MachineState} (h : LSt c 8 X dr m0 σ st.data)
   refine calloc_call hca hpc (h.rtPre hSi) (by rw [hdi]; exact hn) (.of (by rw [h.rsp, BitVec.toNat_add]; have := h.fr.al; simp only [BitVec.toNat_ofNat]; omega) h.df) fun st' σ' h1 h2 h3 h4 hF hres ↦ ?_
   have L := h.call hSi (D := fun _ ↦ False) hF h2 h4 (h3.1 .rbp rfl) (fun q hq ↦ .inl hq) (fun _ h ↦ h.elim) fun _ h ↦ h.elim
   refine cont st' σ' h1 (fun r hr ↦ h3.1 r hr) L hF.2.2.2.2.2.2.1 ?_ fun x hx hxS q hq ↦ ?_
-  · rcases hres with ⟨h0, -⟩ | ⟨-, hH, hz, hl⟩
-    · exact .inl h0
+  · rcases hres with ⟨h0, -, why⟩ | ⟨hne, hH, hz, hl⟩
+    · exact .inl ⟨h0, why⟩
     · rw [hdi] at hH hz hl
-      refine .inr ⟨hl, hz, fun q hq ↦ ?_⟩
+      refine .inr ⟨hne, hl, hz, fun q hq ↦ ?_⟩
       obtain ⟨i, hi, rfl⟩ := Skip.eq_add_of_inRange hq
       rcases (hH.2.2 i hi).1 with h' | h' | h'
       · exact ⟨fun hX ↦ (h.keep _ hX).2.2 h', fun hs ↦ (h.stk _ hs).2.1 h', fun x hx hin ↦

@@ -25,7 +25,7 @@ open LeanVM.Protocol.Compile
 @[expose] public section
 
 /-- The three regions past the frame. -/
-def tRs [Kraken.Labels] (f : Label) : List (BitVec 64 × Nat) := [((Kraken.label! ".LCPI228_3").toBitVec, 16), ((Kraken.label! ".LCPI228_33").toBitVec, 4), (gotAddr f, 8)]
+def tRs [Host] (f : Label) : List (BitVec 64 × Nat) := [((Kraken.label! ".LCPI228_3").toBitVec, 16), ((Kraken.label! ".LCPI228_33").toBitVec, 4), (gotAddr f, 8)]
 
 /-- The state of a walk. -/
 def tS (f : Label) (known : List (Reg64 × Sym)) (os : List Nat) (vr : List RegMm) : SState :=

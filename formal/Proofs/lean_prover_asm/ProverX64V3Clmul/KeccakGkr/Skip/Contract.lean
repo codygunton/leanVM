@@ -176,7 +176,7 @@ def skipJtTargets : Nat → List Nat
 /-- **Closure1's read-only data in `d`**: each `.LCPI236_<n>` holds its bytes, the 32-byte ones
 `32`-aligned (`vmovdqa`); entry `j` of jump table `t`, the `i32` at `.LJTI236_<t> + 4 j`, is its
 target block's offset from the table; none wraps around. -/
-def SkipConstsAt [Kraken.Labels] (d : DataMem) : Prop :=
+def SkipConstsAt [Host] (d : DataMem) : Prop :=
   (∀ n ∈ lcpiNs, BytesAt d (addrOf (lcpi n)) (lcpiBytes n) ∧
     NoWrap (addrOf (lcpi n)) (lcpiBytes n).length ∧
     ((lcpiBytes n).length = 32 → (addrOf (lcpi n)).toNat % 32 = 0)) ∧
@@ -187,7 +187,7 @@ def SkipConstsAt [Kraken.Labels] (d : DataMem) : Prop :=
   ∀ t < 2, NoWrap (addrOf (skipJt t)) 16
 
 /-- **Closure1's read-only constants' bytes**: `.LCPI236_1` to `15` and the two jump tables. -/
-def SkipConstFp [Kraken.Labels] (p : BitVec 64) : Prop :=
+def SkipConstFp [Host] (p : BitVec 64) : Prop :=
   (∃ n ∈ lcpiNs, InRange (addrOf (lcpi n)) (lcpiBytes n).length p) ∨
     ∃ t < 2, InRange (addrOf (skipJt t)) 16 p
 

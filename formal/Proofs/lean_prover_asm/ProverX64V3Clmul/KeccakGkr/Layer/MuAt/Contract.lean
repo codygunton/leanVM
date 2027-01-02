@@ -62,7 +62,7 @@ def embBytes : List UInt8 :=
   LeanVM.Protocol.Verifier.rmfeEmbed.flatMap fun e ↦ (List.range 4).map fun t ↦ UInt8.ofNat (e / 256 ^ t)
 
 /-- **`mu_at`'s precondition**: `out` (RDI), `&s` (RSI). -/
-structure MuAtPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s : F192)
+structure MuAtPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (s : F192)
     (m : MachineData) : Prop where
   rt : RtPre rt (S + muFrame + powersFrame) σ m
   df : m.df = false
@@ -85,7 +85,7 @@ structure MuAtPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s : F
   outRmfe : Apart (reg m .rdi) 384 (addrOf rmfeLabel) rmfeBytes
 
 /-- **`mu_at`'s postcondition.** -/
-def MuAtPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s : F192)
+def MuAtPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (s : F192)
     (m m' : MachineData) : Prop :=
   let out := reg m .rdi
   SavedOff σ.own m m' ∧ m'.df = false ∧ ∃ σ' : RtState,

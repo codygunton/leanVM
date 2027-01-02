@@ -29,7 +29,7 @@ def lowByte : Sym → Option Nat
 
 /-- The variables of `run_group`'s prologue read off memory `d`: the frame's and the box's words,
 the tables' entries, RAX `rax`. -/
-def Vlay [Kraken.Labels] (d : DataMem) (G : Geo) (rax : BitVec 64) (i : Nat) : BitVec 64 :=
+def Vlay [Host] (d : DataMem) (G : Geo) (rax : BitVec 64) (i : Nat) : BitVec 64 :=
   if i < 788 then rd d (G.F + BitVec.ofNat 64 (8 * i))
   else if i < 4540 then rd d (G.box + BitVec.ofNat 64 (8 * (i - 788)))
   else if i < 4548 then BitVec.ofNat 64 (wordOf d (jtAddr ((i - 4540) / 4) + BitVec.ofNat 64 (4 * ((i - 4540) % 4))) 4)

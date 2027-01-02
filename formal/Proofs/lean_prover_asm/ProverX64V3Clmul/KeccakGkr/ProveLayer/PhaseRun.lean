@@ -28,11 +28,11 @@ open ProverX64V3Clmul.KeccakGkr.Skip
 abbrev phDr : List (Nat × Nat) := stDirty ++ [(48, 52), (80, 88)] ++ tlDr
 
 /-- **The caller's bytes**: data memory, none the runtime's, off the frame and the stack below it. -/
-def Plain [Kraken.Labels] (c : DispCtx) (σ : RtState) (m : MachineData) (q : BitVec 64) : Prop :=
+def Plain [Host] (c : DispCtx) (σ : RtState) (m : MachineData) (q : BitVec 64) : Prop :=
   (m.dmem.get? q).isSome ∧ ¬ σ.own q ∧ ¬ skipK.Stk c q
 
 /-- The bytes of the constants that `powers` and `mixed_points` read. -/
-def ConstB [Kraken.Labels] (q : BitVec 64) : Prop :=
+def ConstB [Host] (q : BitVec 64) : Prop :=
   InRange (addrOf oneLabel) 4 q ∨ InRange (addrOf spillLabel) 16 q ∨ InRange (addrOf lowLbl) 144 q ∨ InRange (addrOf higLbl) 64 q
 
 /-- **What `prove_layer` holds at `2425`** for the whole skip phase, what its body before it must give: the state for

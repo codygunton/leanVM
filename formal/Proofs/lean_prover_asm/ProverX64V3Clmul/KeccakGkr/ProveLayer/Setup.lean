@@ -316,7 +316,7 @@ theorem alloc_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hpm : 
         have h2 : p = 0 := by simpa [CmpOp.apply, NativeRustcX64.Sym.low] using h1
         exact (L2.live (p := (p, (reg st1.data .rdx).toNat)) (by rw [hlive]; exact List.mem_cons_self)).2.2.1 h2
     exact .done _ (.inl (layer_lib (i := 2481) (l := "posix_memalign@GOTPCREL") (by decide) rfl q1 hpc1 hret1 q2 hpc2 hrsp2 hne q3
-      (.inl ⟨hpc3.1, (by rw [hdi']; decide), (hres.resolve_left fun h ↦ hne h.1).2.2⟩)))
+      (.inl ⟨hpc3.1, by rw [hdi']; decide, (hres.resolve_left fun h ↦ hne h.1).2.2⟩)))
   rw [hs1] at hpc3
   have hz : (reg st2.data .rax).setWidth 32 = 0 := test32 _ (by
     have h0 := mem_of_allOf hcs hc

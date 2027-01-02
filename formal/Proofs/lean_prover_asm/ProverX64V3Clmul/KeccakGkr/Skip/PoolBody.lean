@@ -29,9 +29,8 @@ theorem layerHasW_conf (hp : Placed WitnessLayer.code kL) {S : Nat} (hS : 16 ≤
     LayerHasW C S w (WitLayer.WitAt w V) (WitLayer.WitFp w V) (WitLayer.HasBlock V) (WitLayer.blocksOf V) :=
   fun _ ⟨hst, hrdi, hhas, hW, hap, hdf⟩ hC hCw ↦ WitLayer.layer_hasR hp hS ⟨C.lift, hCw, hC⟩ hst hrdi hhas hW hap hdf
 
-omit [Host] in
 /-- A full slot's capacity word is no niche. -/
-theorem SlotHolds.full [Kraken.Labels] {E : SkipEnv} {w : Nat} {mst : SkipBlock × (ℕ → ℕ → BitVec 64)} {d : DataMem} (h : SlotHolds E w mst d) : SlotFull d E w := by
+theorem SlotHolds.full {E : SkipEnv} {w : Nat} {mst : SkipBlock × (ℕ → ℕ → BitVec 64)} {d : DataMem} (h : SlotHolds E w mst d) : SlotFull d E w := by
   have h1 : WordAt d (slotAddr E w + 8#64) 8 (65#64 : BitVec 64).toNat := h.words 1 (by decide)
   unfold SlotFull wordAt
   rw [h1.2]

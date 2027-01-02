@@ -52,9 +52,9 @@ def gdS : SState := (init [74480, 8] [(.rsp, .ptr 0 16), (.r15, .ptr 1 0)]).with
 /-- The registers but RAX and RSP. -/
 abbrev keptG : List Reg64 := [.rbx, .rcx, .rdx, .rsi, .rdi, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r14]
 
-/-- The tag is taken. -/
-def okG (l : Leaf) : Bool :=
-  decide (l.stop = .at 1241) && decide (l.S.mem = [⟨1, 0, 8, .lit 0⟩]) && decide (l.S.reg .rsp = some (.ptr 0 16)) && decide (l.S.reg .r15 = some (.ptr 1 0)) && decide (l.S.reg .rax = some (.lit 0)) &&
+/-- The tag is taken, at directive `j`. -/
+def okG (j : Nat) (l : Leaf) : Bool :=
+  decide (l.stop = .at j) && decide (l.S.mem = [⟨1, 0, 8, .lit 0⟩]) && decide (l.S.reg .rsp = some (.ptr 0 16)) && decide (l.S.reg .r15 = some (.ptr 1 0)) && decide (l.S.reg .rax = some (.lit 0)) &&
     keepR keptG l.S && writesIn [1] l.S
 
 /-- At `duplex`. -/
@@ -105,7 +105,7 @@ sym_walk k1252 := run code jumpTargets [] 1252 s1252
 sym_walk k1261 := run code jumpTargets [] 1261 s1261
 sym_walk k1272 := run code jumpTargets [] 1272 s1272
 
-theorem gd_run : ∃ lv, run code jumpTargets [1241] 1239 gdS = some lv ∧ lv.all okG = true := ⟨_, kGd, by heavy_decide⟩
+theorem gd_run : ∃ lv, run code jumpTargets [1241] 1239 gdS = some lv ∧ lv.all (okG 1241) = true := ⟨_, kGd, by heavy_decide⟩
 theorem w1241 : ∃ lv, run code jumpTargets [] 1241 s1241 = some lv ∧ lv.all (fun lf ↦ [toDuplex].any (·.ok lf)) = true := ⟨_, k1241, by heavy_decide⟩
 theorem w1252 : ∃ lv, run code jumpTargets [] 1252 s1252 = some lv ∧ lv.all (fun lf ↦ [toSquare].any (·.ok lf)) = true := ⟨_, k1252, by heavy_decide⟩
 theorem w1261 : ∃ lv, run code jumpTargets [] 1261 s1261 = some lv ∧ lv.all (fun lf ↦ [toMul].any (·.ok lf)) = true := ⟨_, k1261, by heavy_decide⟩
@@ -114,9 +114,9 @@ theorem w1272 : ∃ lv, run code jumpTargets [] 1272 s1272 = some lv ∧ lv.all 
 section
 variable [Host] {k : Nat} {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {st : MachineState}
 
-/-- **The tag of a grind's challenge is taken**: it is `0`, and `0` is stored over it. -/
-theorem take_ground (hp : Placed code k) (he : LEntry c) (h : AtL k c lines bl sp' pf' pv σc 1239 st) (h15 : reg st.data .r15 = c.ps) (hgr : sp'.ground = none) {Q : MachineState → Prop}
-    (cont : ∀ st', AtL k c lines bl sp' pf' pv σc 1241 st' → st'.data.dmem = st.data.dmem → (∀ r ∈ .r15 :: keptG, reg st'.data r = reg st.data r) → reg st'.data .rax = 0 → Eventually (step1 Host.exe) Q st') :
+/-- **The tag of a grind's challenge is taken** by the code from `i` to `j`: it is `0`, and `0` is stored over it. -/
+theorem take_ground {i j : Nat} (hrun : ∃ lv, run code jumpTargets [j] i gdS = some lv ∧ lv.all (okG j) = true) (hp : Placed code k) (he : LEntry c) (h : AtL k c lines bl sp' pf' pv σc i st) (h15 : reg st.data .r15 = c.ps) (hgr : sp'.ground = none) {Q : MachineState → Prop}
+    (cont : ∀ st', AtL k c lines bl sp' pf' pv σc j st' → st'.data.dmem = st.data.dmem → (∀ r ∈ .r15 :: keptG, reg st'.data r = reg st.data r) → reg st'.data .rax = 0 → Eventually (step1 Host.exe) Q st') :
     Eventually (step1 Host.exe) Q st := by
   have tag := ProverAsm.Transcript.X64Tier.FsAt.tag_zero h.run.ps.1 hgr
   have hnw : NoWrap c.ps 8 := Nat.le_trans (Nat.add_le_add_left (by decide) _) he.psNoWrap
@@ -150,7 +150,7 @@ theorem take_ground (hp : Placed code k) (he : LEntry c) (h : AtL k c lines bl s
     show st.data.dmem.get? ((LEnv st.data c.dc [(c.ps, 8)] [] 0).base 1 + BitVec.ofNat 64 (0 + i)) = _
     rw [hb1, Nat.zero_add, tag i hi]
     simp [Sym.eval, Sym.byteOf]
-  obtain ⟨lv, hw, hall⟩ := gd_run
+  obtain ⟨lv, hw, hall⟩ := hrun
   refine walk_cases hp hw hwf (fun lf hlf ↦ ?_) h.pc hm0 fun lf hlf s1 ⟨hm, _, hpc⟩ ↦ ?_
   · have := List.all_eq_true.mp hall lf hlf
     simp only [okG, Bool.and_eq_true, decide_eq_true_eq] at this
@@ -191,7 +191,7 @@ theorem toF_offset : toF keccakPointOffset = ⟨2305843009213693952#64, 0#64, 0#
   show (⟨(toF keccakPointOffset).c0, (toF keccakPointOffset).c1, (toF keccakPointOffset).c2⟩ : ProverAsm.FieldE.F192) = _
   rw [h.1, h.2.1, h.2.2]
 
-theorem ev_xor [Kraken.Labels] (a b : Sym) (env : Env) : (ptXor a b).eval env = a.eval env ^^^ b.eval env := by
+theorem ev_xor [Host] (a b : Sym) (env : Env) : (ptXor a b).eval env = a.eval env ^^^ b.eval env := by
   show BinOp.apply .xor .W64 _ _ = _
   simp [BinOp.apply]
 
@@ -215,7 +215,7 @@ theorem sendList_ground : ∀ (xs : List E) {sp sp' : Sponge} {pf pf' : List UIn
   | x :: xs, sp, _, _, _, h, hg => sendList_ground xs (sp := observed sp x) h ((ProverAsm.Transcript.X64Tier.AddRoot.observed_ground sp x).trans hg)
 
 /-- **The specification draws the point.** -/
-theorem drive_point [Kraken.Labels] {a : LayerArgs} {d : Nat} {sp : Sponge} {pf : List UInt8} (h : drive (layerSent a.word (packLog a.steps) d a.claim) a.sponge a.proof = some ((), sp, pf)) :
+theorem drive_point [Host] {a : LayerArgs} {d : Nat} {sp : Sponge} {pf : List UInt8} (h : drive (layerSent a.word (packLog a.steps) d a.claim) a.sponge a.proof = some ((), sp, pf)) :
     drive (a.at_ d 0) a.sponge a.proof = some (⟨keccakLayerPoint (sampled sp).1, [], packStart (layerMasks a.word (packLog a.steps) (11 - d)) (keccakInstanceWeights (keccakLayerPoint (sampled sp).1)) a.claim.point⟩,
       (sampled sp).2, pf) := by
   show drive (layerAt a.word (packLog a.steps) d a.claim 0) _ _ = _
@@ -253,7 +253,7 @@ theorem point_arg (hp : Placed Rows.layerCode k) (he : LEntry (a.call rt S m0)) 
   have hL : P.blocks ⊆ P.blocks := List.Subset.refl _
   have hN : ∀ q, BlB P.blocks q → ¬False ∧ ¬False := fun _ _ ↦ ⟨id, id⟩
   -- the waiting challenge: none
-  refine take_ground hp he P0.toAtL (H.r15.trans hcp.symm) hgr fun s1 A1 e1 k1 a1 ↦ ?_
+  refine take_ground gd_run hp he P0.toAtL (H.r15.trans hcp.symm) hgr fun s1 A1 e1 k1 a1 ↦ ?_
   have P1 : Pl k c lines P.blocks sp pf pv σc 1241 keptP P.blocks st.data.dmem s1 := ⟨A1, fun _ _ ↦ by rw [e1], fun _ _ ↦ by rw [e1]⟩
   refine A1.walk hp he (rs := []) (fun _ h ↦ absurd h List.not_mem_nil) (ret := (Host.addrOf (k + 1252)).toBitVec)
     (frame_match he A1.rsp (by decide) (fun p hp ↦ by rw [List.mem_singleton.mp hp]; exact a1) (fun _ h ↦ absurd h List.not_mem_nil) fun _ h ↦ absurd h List.not_mem_nil) (T := toDuplex) rfl w1241 rfl fun s2 W2 ↦ ?_

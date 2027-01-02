@@ -103,9 +103,9 @@ theorem LRun.late_pool (h : LRun c lines bl sp' pf' pv σc d) {q : BitVec 64} (h
     unfold workerBytes at h1
     bv_omega
 
-/-- **The run across a dispatch of the site.** -/
-theorem LRun.site (hK : SiteFit K) (he : LEntry c) (hf : ImgFree c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 16#64) (hdf : d.df = false)
-    (hbp : reg d' .rbp = reg d .rbp) (E : SiteEnd K c σc lines Bf d σ' lines' d') (hBf : ∀ q, Bf q → InRegions bl q) (hlv : ∀ b ∈ σc.live, (∀ i < c.X.T, b ≠ lineBlock (lines i)) → b ∈ σ'.live)
+/-- **The run across a dispatch of the site**, whose job writes bytes `Bf` that are the run's. -/
+theorem LRun.siteO (hK : SiteFit K) (he : LEntry c) (hf : ImgFree c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 16#64) (hdf : d.df = false)
+    (hbp : reg d' .rbp = reg d .rbp) (E : SiteEnd K c σc lines Bf d σ' lines' d') (hBf : ∀ q, Bf q → Ours c bl q) (hlv : ∀ b ∈ σc.live, (∀ i < c.X.T, b ≠ lineBlock (lines i)) → b ∈ σ'.live)
     (hnl : ∀ b ∈ σ'.live, b ∈ σc.live ∨ ∀ q, InRange b.1 b.2 q → Born σc d.dmem q ∨ LineB c lines q)
     (hnb : ∀ b ∈ nb, b ∈ σ'.live ∧ 0 < b.2 ∧ ∀ q, InRange b.1 b.2 q → (Born σc d.dmem q ∨ LineB c lines q) ∧ ¬LineB c lines' q)
     (hap : nb.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2) :
@@ -162,8 +162,7 @@ theorem LRun.site (hK : SiteFit K) (he : LEntry c) (hf : ImgFree c) (h : LRun c 
       · exact hstk (hDrS q hx) (hfS hf')
       · exact hi hx
       · exact hn hx
-    · obtain ⟨b, hb, hin⟩ := hBf q hx
-      exact (h.blOff b hb q hin).1 (hfS hf')
+    · exact (ours_off he h (hBf q hx)).1 (hfS hf')
     · exact hn (hlateW hT hx)
     · exact hnRt hf' hx
   have hst : 2 ≤ c.X.T → c.X.Started d.dmem d'.dmem := fun hT ↦ .of_since (E.pool hT).1 hdisp.thr
@@ -183,7 +182,7 @@ theorem LRun.site (hK : SiteFit K) (he : LEntry c) (hf : ImgFree c) (h : LRun c 
     hdisp.of_step_pool E.thr (fun q hf ↦ E.kept q (hnRt hf) (hdisp.mapped q (hfS hf))) hag hst hpp (fun q hf ho ↦ hnRt hf (E.own q ho)) E.tls E.newLines E.rt.2.1 E.rt.2.2
   refine h.dispatchZ he (r := 16) hr hdf (W := fun q ↦ InDr c (siteDr K) q ∨ c.X.W lines d.dmem q ∨ Bf q) hZ
     ⟨fun q hq hm ↦ E.kept q (fun h' ↦ h'.elim (fun h' ↦ hq (.inl h')) fun h' ↦ h'.elim (not_isNone_of_isSome hm) fun h' ↦ hq (.inr h')) hm, E.rt.1, E.rt.2.1, fun q hq ↦ E.same q fun h' ↦ hq ?_, E.own,
-      E.rt.2.2, E.thr, E.hole⟩ E.rsp E.df hbp (List.mem_cons_self ..) (fun _ hq ↦ hq) (fun q hq ↦ .inr (hBf q hq)) (fun b hb _ hne ↦ hlv b hb hne) hdisp' (fun q ⟨i, hi, hq⟩ ↦ ?_) (fun hT ↦ (E.pool hT).1) (fun b hb ↦ (hnl b hb).imp_right .inl) hnb hap
+      E.rt.2.2, E.thr, E.hole⟩ E.rsp E.df hbp (List.mem_cons_self ..) (fun _ hq ↦ hq) hBf (fun b hb _ hne ↦ hlv b hb hne) hdisp' (fun q ⟨i, hi, hq⟩ ↦ ?_) (fun hT ↦ (E.pool hT).1) (fun b hb ↦ (hnl b hb).imp_right .inl) hnb hap
   · rcases h' with h' | h' | ⟨hT, h'⟩ | h' | h' | h'
     · rcases hDW q h' with h' | h' | h' | h'
       · exact .inr (.inl (.inl h'))
@@ -199,6 +198,15 @@ theorem LRun.site (hK : SiteFit K) (he : LEntry c) (hf : ImgFree c) (h : LRun c 
     · exact .inl (.inl h1)
     · exact .inl (.inr h1)
     · exact .inr (.inr (.inr h1))
+
+/-- **The run across a dispatch of the site**, whose job writes the run's blocks. -/
+theorem LRun.site (hK : SiteFit K) (he : LEntry c) (hf : ImgFree c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 16#64) (hdf : d.df = false)
+    (hbp : reg d' .rbp = reg d .rbp) (E : SiteEnd K c σc lines Bf d σ' lines' d') (hBf : ∀ q, Bf q → InRegions bl q) (hlv : ∀ b ∈ σc.live, (∀ i < c.X.T, b ≠ lineBlock (lines i)) → b ∈ σ'.live)
+    (hnl : ∀ b ∈ σ'.live, b ∈ σc.live ∨ ∀ q, InRange b.1 b.2 q → Born σc d.dmem q ∨ LineB c lines q)
+    (hnb : ∀ b ∈ nb, b ∈ σ'.live ∧ 0 < b.2 ∧ ∀ q, InRange b.1 b.2 q → (Born σc d.dmem q ∨ LineB c lines q) ∧ ¬LineB c lines' q)
+    (hap : nb.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2) :
+    LRun c lines' (nb ++ bl) sp' pf' pv σ' d' ∧ LSt c.dc 16 (KeepBut c σc d.dmem (LineB c lines) fun q ↦ c.X.W lines d.dmem q ∨ Bf q) (siteDr K) d σ' d' :=
+  h.siteO hK he hf hr hdf hbp E (fun q hq ↦ .inr (hBf q hq)) hlv hnl hnb hap
 
 end
 

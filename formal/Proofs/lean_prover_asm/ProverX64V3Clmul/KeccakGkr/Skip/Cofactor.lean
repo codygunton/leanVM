@@ -51,7 +51,7 @@ abbrev Chunk (q o : Nat) : Prop := o < 4096 ∧ o % 512 / 32 = q
 `w x k` on the stack, words `0` and `2` of `w 0` in YMM12 and YMM14; the stack and the box
 32-aligned; the cofactors, the values and the weights mapped and not wrapping around, the cofactors
 apart from the other two. -/
-structure CofIn [Kraken.Labels] (m : MachineData) (e : Nat → Nat → Ymm) (w : Nat → Nat → Ymm) :
+structure CofIn [Host] (m : MachineData) (e : Nat → Nat → Ymm) (w : Nat → Nat → Ymm) :
     Prop where
   eAt : ∀ x < 4, x ≠ 2 → ∀ q < 16, ∀ j : Fin 4,
     WordAt m.dmem (eBase m + BitVec.ofNat 64 (512 * x + 32 * q + 8 * j)) 8 (e x q j).toNat
@@ -121,10 +121,9 @@ theorem label_114_eq (hp : Placed code k) :
     Kraken.Labels.label! ".LSkipClmulSkipBlockClosure1_114" = Host.addrOf (k + b91Offset) :=
   hp.label (j := b91Offset) (by decide +kernel)
 
-omit [Host] in
 /-- The cofactor loop's inputs in a later state: RSP, R15, YMM12, YMM14 and every byte outside
 the cofactors as in `m`, the cofactors still mapped. -/
-theorem CofIn.congr [Kraken.Labels] {m m' : MachineData} {e w : Nat → Nat → Ymm}
+theorem CofIn.congr {m m' : MachineData} {e w : Nat → Nat → Ymm}
     (h : CofIn m e w) (hrsp : reg m' .rsp = reg m .rsp) (hr15 : reg m' .r15 = reg m .r15)
     (h12 : ∀ j : Fin 4, lane64 (m'.zmms.get512 .mm12) j = lane64 (m.zmms.get512 .mm12) j)
     (h14 : ∀ j : Fin 4, lane64 (m'.zmms.get512 .mm14) j = lane64 (m.zmms.get512 .mm14) j)

@@ -76,7 +76,7 @@ structure SkipEnd [Host] (k : Nat) (c : LCall) (M : SkipModel) (p : BitVec 64) (
 
 open Classical in
 /-- Slot `w` as the merge reads it: where its blocks are, if it is full. -/
-noncomputable def skipPl [Kraken.Labels] (d : DataMem) (E : SkipEnv) (w : ℕ) : Option Place := if SlotFull d E w then some (slotPlace d E w) else none
+noncomputable def skipPl [Host] (d : DataMem) (E : SkipEnv) (w : ℕ) : Option Place := if SlotFull d E w then some (slotPlace d E w) else none
 
 end
 

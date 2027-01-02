@@ -86,20 +86,18 @@ theorem setb_and (a b : BitVec 64) (p q : Bool) :
       low .W8 (BinOp.apply .merge .W8 b (if q then 1#64 else 0#64))) from rfl, low8_merge, low8_merge]
   cases p <;> cases q <;> decide
 
-omit [Host] in
 /-- A block from `noS`: the registers it keeps. -/
-theorem noS_reg [Host] {S' : SState} {m m' : MachineData} {rs : List Reg64}
+theorem noS_reg {S' : SState} {m m' : MachineData} {rs : List Reg64}
     (hm : Match (Env.ofMachine m []) S' m') (hk : KeepsBut S' rs) {r : Reg64}
     (hr : rs.all (· != r) = true) : reg m' r = reg m r := by
   rw [NativeRustcX64.reg, hm.regs r _ (hk r (mem_allRegs r) hr)]
   rfl
 
 omit [Host] in
-theorem noS_wf [Kraken.Labels] (m : MachineData) : (Env.ofMachine m []).WF :=
+theorem noS_wf (m : MachineData) : (Env.ofMachine m []).WF :=
   Env.wf_of trivial .nil
 
-omit [Host] in
-theorem noS_match [Kraken.Labels] (m : MachineData) : Match (Env.ofMachine m []) noS m :=
+theorem noS_match (m : MachineData) : Match (Env.ofMachine m []) noS m :=
   match_ofMachine trivial trivial trivial trivial trivial
 
 /-- **One vector iteration** (`b13`, `b22`, `b31`): from iteration `j < 99`, its source pointer

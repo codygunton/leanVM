@@ -32,7 +32,7 @@ open ProverX64V3Clmul.KeccakGkr.SkipClmulSkipBlockClosure1
 abbrev CR [Host] (tb : BitVec 64) (E : SkipEnv) (M : SkipModel) (V : WitLayer.WitV) (c : Claim) : BitVec 64 → Prop := RdNum True tb (SkipRs E M V c)
 
 /-- What it writes there: its worker's slot, and the blocks that the slot holds at its entry `m`. -/
-abbrev CW [Kraken.Labels] (E : SkipEnv) (M : SkipModel) (m : MachineData) (c : Claim) : BitVec 64 → Prop :=
+abbrev CW [Host] (E : SkipEnv) (M : SkipModel) (m : MachineData) (c : Claim) : BitVec 64 → Prop :=
   (skipSlots E M).Wr (fun c ↦ InRange (slotAddr E c.worker) 32) m c
 
 /-- **What claim `c` finds at its entry `m`**, after the claims `ks` of its worker. -/

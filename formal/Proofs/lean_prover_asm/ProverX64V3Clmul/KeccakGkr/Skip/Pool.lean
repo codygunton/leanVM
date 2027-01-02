@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.KeccakGkr.Layer.Slot
 public import ProverX64V3Clmul.KeccakGkr.Skip.AssemblyClaim
 public import ProverX64V3Clmul.KeccakGkr.WitLayer.Spec
 public import ProverAsm.Runtime.X64.StageStop
+public import ProverAsm.Runtime.X64.CauseDispatch
 import ProverAsm.Heavy
 
 /-!
@@ -154,12 +155,12 @@ theorem slotBlocks_eq (h : ∀ q, InRange (slotAddr E w) 32 q → d'.get? q = d.
   simp only [Place.blocks]
   rw [h1, h2, hw 0 (by decide), hw 1 (by decide), hw 2 (by decide)]
 
-theorem skipSlots_full [Kraken.Labels] (h : SlotFull d E w) : (skipSlots E M).H w d = (slotPlace d E w).blocks := ite_eq_left h
+theorem skipSlots_full [Host] (h : SlotFull d E w) : (skipSlots E M).H w d = (slotPlace d E w).blocks := ite_eq_left h
 
-theorem skipSlots_empty [Kraken.Labels] (h : ¬ SlotFull d E w) : (skipSlots E M).H w d = [] := ite_eq_right h
+theorem skipSlots_empty [Host] (h : ¬ SlotFull d E w) : (skipSlots E M).H w d = [] := ite_eq_right h
 
 /-- A word that a full slot's facts speak of, in a memory with the same line and blocks. -/
-theorem SlotHolds.congr [Kraken.Labels] {st : SkipBlock × (ℕ → ℕ → BitVec 64)} (h : SlotHolds E w st d) (hV : ∀ q, InRange (slotAddr E w) 32 q → d'.get? q = d.get? q)
+theorem SlotHolds.congr [Host] {st : SkipBlock × (ℕ → ℕ → BitVec 64)} (h : SlotHolds E w st d) (hV : ∀ q, InRange (slotAddr E w) 32 q → d'.get? q = d.get? q)
     (hb : ∀ q, InWords (slotPlace d E w).blocks q → d'.get? q = d.get? q) : SlotHolds E w st d' := by
   have box := fun q hq ↦ hb q ⟨_, mem_blocks_box _, hq⟩
   obtain ⟨e1, e2⟩ := slotBox_eq hV
@@ -285,24 +286,20 @@ variable [Host] {k kL S S' off : Nat} {rt : Runtime} {tbs : Nat → BitVec 64} {
   {lines : Nat → BitVec 64 × Nat} {o : MachineState} {m : MachineData} {slot priv : BitVec 64 → Prop} {out : Int64} {J₀ I stop : MachineState → Prop}
 
 /-- The job does not name the cause of a refused request. -/
-theorem SkipIn.because {E : SkipEnv} {M : SkipModel} {V : WitLayer.WitV} {e : DataMem} (h : SkipIn rt S S' E M V e) (short : Prop) : @SkipIn (Host.because short) rt S S' E M V e := by
+theorem SkipInv.because {E : SkipEnv} {M : SkipModel} {WI : DataMem → Prop} {WF Kp : BitVec 64 → Prop} {d : DataMem} (h : SkipInv E M WI WF Kp d) (short : Prop) : @SkipInv (Host.because short) E M WI WF Kp d := by
   because_of h at short
 
-/-- A call whose exit is a failed `Box` allocation. -/
-theorem boxTo (short : Prop) (hs : short → Host.refuses) (r : Int64) (fails : BitVec 64 → Prop) :
-    LibSite.To ⟨"posix_memalign", r, fails, @BoxExit (Host.because short), fun _ _ ↦ True⟩ ⟨"posix_memalign", r, fails, BoxExit, fun _ _ ↦ True⟩ :=
-  ⟨rfl, fun _ h ↦ h, fun _ h ↦ ⟨h.1, hs h.2⟩⟩
+theorem SkipIn.because {E : SkipEnv} {M : SkipModel} {V : WitLayer.WitV} {e : DataMem} (h : SkipIn rt S S' E M V e) (short : Prop) : @SkipIn (Host.because short) rt S S' E M V e :=
+  @SkipIn.mk (Host.because short) _ _ _ _ _ _ _ h.room h.budget h.call (h.inv.because short) h.empty h.fit h.blocks h.has h.tls h.gotApart h.got
 
 /-- The claims' walk for each cause of a refused request. -/
-theorem skip_each (hruns : SkipRuns) (hp : Placed code k) (hpL : Placed WitnessLayer.code kL) (hst : ∀ s, SkipStop k s → stop s)
-    {E : SkipEnv} {M : SkipModel} {V : WitLayer.WitV} (h : SkipIn rt S S' E M V m.dmem) :
-    EachCause (fun h s ↦ ∃ N, @ClaimRunSlots h rt S M.T tbs True (skipJob E M vt) cell (SkipB E M V) (skipSlots E M) (SkipRs E M V)
-      (fun c ↦ InRange (slotAddr E c.worker) 32) (fun _ _ _ ↦ True) N s m.dmem) stop :=
-  ⟨_, (CauseStops.null (calls := fun h ↦ @skipCalls h k) (fun h ↦ @skip_allocExits h k) fun short hs ↦
-    .cons (LibSite.vecTo short hs) (.cons (LibSite.vecTo short hs) (.cons (LibSite.vecTo short hs)
-      (.cons (boxTo short hs _ _) (.cons (LibSite.vecTo short hs) .nil))))).mono hst, fun short ↦ by
-    have t := @hruns (Host.because short)
-    exact t hp hpL (fun _ h ↦ h) (h.because short)⟩
+theorem skip_each (hruns : SkipRuns) (hp : Placed code k) (hpL : Placed WitnessLayer.code kL) (hst : ∀ s, SkipStop k s → stop s) {E : SkipEnv} {M : SkipModel} {V : WitLayer.WitV} {e : DataMem}
+    (h : SkipIn rt S S' E M V e) {J : Job} (hJ : J = skipJob E M vt) {K : Slots} (hK : K = skipSlots E M) {B : BitVec 64 → Prop} (hB : B = SkipB E M V) {R : Claim → BitVec 64 → Prop} (hR : R = SkipRs E M V) :
+    EachCause (fun h s ↦ ∃ N, @ClaimRunSlots h rt S M.T tbs True J cell B K R (fun c ↦ InRange (slotAddr E c.worker) 32) (fun _ _ _ ↦ True) N s e) stop := by
+  subst hJ hK hB hR
+  exact ⟨_, (CauseStops.null (calls := fun h ↦ @skipCalls h k) (fun h ↦ @skip_allocExits h k) fun short hs ↦ .cons (LibSite.vecTo short hs) (.cons (LibSite.vecTo short hs) (.cons (LibSite.vecTo short hs) (.cons ⟨rfl, fun _ h ↦ h, fun _ h ↦ ⟨h.1, hs h.2⟩⟩ (.cons (LibSite.vecTo short hs) .nil))))).mono hst, fun short ↦ by
+    obtain ⟨N, hN⟩ := @hruns (Host.because short) k kL S S' rt tbs cell vt _ e hp hpL (fun _ h ↦ h) E M V (h.because short)
+    exact ⟨N, hN⟩⟩
 
 /-- **The skip phase's dispatch**, from its claims' walk: a claim stops, or the site is at `out` in a state of `I`, the wait over, and the workers' totals are done
 (`SkipLeft`). -/
@@ -313,7 +310,7 @@ theorem skip_dispatch (hruns : SkipRuns) (hp : Placed code k) (hpL : Placed Witn
     (hhu : HoleUnmapped m.dmem) (hnw : ∀ w < M.T, NoWrap (tbs w + addrOf workerIdDtpoffLabel) 8) :
     Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       SkipLeft E M (dispOf rt S M.T tbs off (skipJob E M vt) cell σ lines 0 m slot priv stop (fun _ ↦ 0) m.dmem) st.data.dmem) o := by
-  refine (ClaimRunSlots.dispatch_some hd hA (skip_each (tbs := tbs) (cell := cell) (vt := vt) hruns hp hpL hst h) h.use (fun stk mem ↦ ?_) hhu fun _ ↦ hnw).mono fun st hs ↦ hs.imp_right fun ⟨h1, h2, h3, γ, h4⟩ ↦ ⟨h1, h2, h3, ?_⟩
+  refine (ClaimRunSlots.dispatch_some hd hA (skip_each hruns hp hpL hst h rfl rfl rfl rfl) h.use (fun stk mem ↦ ?_) hhu fun _ ↦ hnw).mono fun st hs ↦ hs.imp_right fun ⟨h1, h2, h3, γ, h4⟩ ↦ ⟨h1, h2, h3, ?_⟩
   · obtain ⟨P1, P2⟩ := hJ stk mem
     refine ⟨fun q hq ↦ (P1 q hq).1, fun q hq ↦ (P1 q hq).2, fun c q hc hq ↦ .inl (hq.imp_right (h.line_slots hc.2.2)), fun c q hc hq ↦ ?_⟩
     have := h.line_slots hc.2.2 hq

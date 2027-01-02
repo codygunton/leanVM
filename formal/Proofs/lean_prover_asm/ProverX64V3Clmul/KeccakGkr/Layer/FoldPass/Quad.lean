@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.KeccakGkr.Layer.Pass.Quad
 public import ProverX64V3Clmul.KeccakGkr.Layer.FoldPass.TaskRows
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverSumsClosure12
@@ -23,10 +24,6 @@ open ProverX64V3Clmul.KeccakGkr.Value (Win Win.walk Win.byte)
 
 @[expose] public section
 
-/-- The address of row `k` of the quad of the task `t`. -/
-def qPtr (x : Cx) (a : BitVec 64) (t k : Nat) : BitVec 64 :=
-  if k % x.M.group < x.M.n t then a + BitVec.ofNat 64 (8 * (4800 * (k % x.M.group))) else x.E.pads + BitVec.ofNat 64 (8 * (4800 * x.M.seg t))
-
 /-- **The first `i` rows of the quad picked**, in R9, R10, R11. -/
 structure Picked [Host] (x : Cx) (P : PassModel) (W : FoldModel) (T : FoldEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t i : Nat) (m : MachineData) : Prop extends
     QuadSt x P W T a v t m where
@@ -41,10 +38,6 @@ structure Picked [Host] (x : Cx) (P : PassModel) (W : FoldModel) (T : FoldEnv) (
 
 /-- The registers of `Picked`. -/
 def pickRegs (i : Nat) : List Reg64 := [.rbp, .r13, .r14, .r15, .rbx, .rcx, .r8, .rsi, .rdi] ++ [Reg64.r9, .r10, .r11].take i
-
-/-- Whether `group` is `1`, as the code computes `1 % group`. -/
-def oneT : Sym := .bin .merge .W8 (.lit 0) (.ite (.not (.cmp .eq .W64 (.reg .rcx) (.lit 1))) (.lit 1) (.lit 0))
-def one48T : Sym := .ite (.not (.cmp .eq .W64 (.reg .rcx) (.lit 1))) (.lit 4800) (.lit 0)
 
 end
 
@@ -76,30 +69,6 @@ theorem FOk.pad (hx : FOk x P W T slots dst) (ht : t < x.c.stop) : 4800 * x.M.se
   have h2 : 4800 * x.M.segments ≤ x.E.nPads := hx.inp.lens.1
   have h3 : WordAt x.e (x.E.write + BitVec.ofNat 64 (8 * 6)) 8 x.E.nPads := hx.inv.1 6 (by decide)
   exact ⟨by omega, by rw [← h3.2]; exact wordOf_lt_pow _ _ 8⟩
-
-section
-variable {E : Env} {g : Nat}
-
-theorem one_val (h : ((Sym.reg .rcx).eval E).toNat = g) (h0 : 0 < g) : (oneT.eval E).toNat = 1 % g ∧ (one48T.eval E).toNat = 4800 * (1 % g) := by
-  have c : (SBool.not (.cmp .eq .W64 (.reg .rcx) (.lit 1))).eval E = !decide (g = 1) := by rw [cv_not, cv_eq, h, tn_lit]
-  have e : ∀ n : Nat, (Sym.ite (.not (.cmp .eq .W64 (.reg .rcx) (.lit 1))) (.lit n) (.lit 0)).eval E = if g = 1 then 0#64 else BitVec.ofNat 64 n := fun n ↦ by
-    rw [Sym.eval, c]
-    by_cases h1 : g = 1 <;> simp [h1, Sym.eval]
-  have e1 : (oneT.eval E).toNat = (BinOp.apply .merge .W8 (BitVec.ofNat 64 0) (if g = 1 then 0#64 else BitVec.ofNat 64 1)).toNat := by
-    rw [← e 1]; rfl
-  rw [e1, show one48T.eval E = _ from e 4800]
-  by_cases h1 : g = 1
-  · subst h1; decide
-  · rw [Nat.mod_eq_of_lt (by omega : 1 < g), ite_eq_right h1, ite_eq_right h1]; decide
-
-omit [Host] in
-/-- **A row that is in the buffer passes the slice's check.** -/
-theorem slice_ok {i e : Nat} (h : i < e) (he : e ≤ 4) :
-    ¬ (18446744073709551616 - i * 4800 % 18446744073709551616 + 4800 * e) % 18446744073709551616 < 4800 ∧
-      ¬ (18446744073709551616 - 4800 * i + 4800 * e) % 18446744073709551616 < 4800 := by
-  interval_cases e <;> interval_cases i <;> decide
-
-end
 
 /-- **A remainder**: 32 bits wide, of `c` by `group`. -/
 theorem rem_go (hx : FOk x P W T slots dst) (hp : Placed code k) (ht : t < x.c.stop) (hi : i ≤ 3) {j : Nat} (hc : ProverSumsClosure12.code[j]? = some (divDir .W32 .rcx)) {c : Nat}

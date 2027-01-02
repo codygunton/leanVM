@@ -4,9 +4,9 @@ public import ProverX64V3Clmul.KeccakGkr.ProveLayer.Round.Slots
 import ProverAsm.Heavy
 
 /-!
-# The fold's dispatch, from `TOPOLOGY` to the store to `IN_TASK` (x86-64)
+# The fold's dispatch, from `TOPOLOGY` to the test of `IN_TASK` (x86-64)
 
-`FoldD.slots`: from `7004` over the allocation of the slots and the loops that empty them to `SlotCut` (`7096`), or to the refusal of `posix_memalign`.
+`FoldD.slots`: from `7004` over the allocation of the slots and the loops that empty them to `SlotCut` (`7094`), or to the refusal of `posix_memalign`.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.ProveLayer.Round
@@ -57,7 +57,7 @@ theorem slots_refused {M : MachineState → Prop} {bl : List Region} (hp : Nativ
 /-- **The slots of the fold's dispatch.** -/
 theorem FoldD.slots (L : Lib (a.call rt S m0) Sl) (hp : NativeRustcX64.Placed ProverProveLayer.code k) (he : LEntry (a.call rt S m0)) (hT : 640 * a.X.T < 2 ^ 63)
     (D : FoldD rt S a i m0 lines P h x ch tw padsW sp pf pv σ pw eb st.data) (hpc : st.pc = Host.addrOf (k + 7004)) :
-    Goes k s0 (fun st' ↦ st'.pc = Host.addrOf (k + 7096) ∧ ∃ σ' sl, SlotCut rt S a i m0 lines P h x ch tw padsW sp pf pv σ' pw eb sl st'.data) st := by
+    Goes k s0 (fun st' ↦ st'.pc = Host.addrOf (k + 7094) ∧ ∃ σ' sl, SlotCut rt S a i m0 lines P h x ch tw padsW sp pf pv σ' pw eb sl st'.data) st := by
   obtain ⟨pe, ef, w1, w2, w3, hsum, hT1⟩ := D.pt.run.disp.pub.topo
   have hsum : a.X.T = pe + ef := hsum
   have hT1 : 1 ≤ a.X.T := hT1
@@ -156,11 +156,11 @@ theorem FoldD.slots (L : Lib (a.call rt S m0) Sl) (hp : NativeRustcX64.Placed Pr
       apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_sub, BitVec.toNat_ofNat]; omega]
     exact decide_eq_decide.mpr (by rw [BitVec.lt_def, nat64 (by omega), nat64 (by decide)]; omega)
   have fin : ∀ {s5 : MachineState}, s5.pc = Host.addrOf (k + 7083) → SlotI rt S a i m0 lines P h x ch tw padsW sp pf pv σ2 pw eb q (nextL tw.layout (tw.bound ++ [ch])).segments a.X.T s5.data →
-      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 7096) ∧ ∃ σ' sl, SlotCut rt S a i m0 lines P h x ch tw padsW sp pf pv σ' pw eb sl st'.data) s5 := fun hpc5 H5 ↦
+      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 7094) ∧ ∃ σ' sl, SlotCut rt S a i m0 lines P h x ch tw padsW sp pf pv σ' pw eb sl st'.data) s5 := fun hpc5 H5 ↦
     (H5.words hp he hT rfl hal hpc5).mono fun _ ⟨g1, g2⟩ ↦ ⟨g1, _, _, g2⟩
   have rest : ∀ {s5 : MachineState}, s5.pc = Host.addrOf (k + 7070) → 0 < a.X.T % 4 → SlotI rt S a i m0 lines P h x ch tw padsW sp pf pv σ2 pw eb q (nextL tw.layout (tw.bound ++ [ch])).segments (4 * (a.X.T / 4)) s5.data →
       reg s5.data .rcx = BitVec.ofNat 64 (4 * (a.X.T / 4)) → reg s5.data .rax = BitVec.ofNat 64 (a.X.T % 4) →
-      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 7096) ∧ ∃ σ' sl, SlotCut rt S a i m0 lines P h x ch tw padsW sp pf pv σ' pw eb sl st'.data) s5 := fun {s5} hpc5 hpos H5 cx ax ↦ by
+      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 7094) ∧ ∃ σ' sl, SlotCut rt S a i m0 lines P h x ch tw padsW sp pf pv σ' pw eb sl st'.data) s5 := fun {s5} hpc5 hpos H5 cx ax ↦ by
     refine H5.pt.walkS hp he hpc5 0 (fx := []) (w := []) (r := []) sfRun rfl ⟨rfl, rfl⟩ trivial (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil) .nil
       (fun _ h ↦ absurd h List.not_mem_nil) trivial trivial trivial trivial trivial fun T hTm s6 W6 p6 L6 ↦ ?_
     obtain rfl := List.mem_singleton.mp hTm

@@ -1,11 +1,13 @@
 module
 
+public import ProverX64V3Clmul.KeccakGkr.Layer.Pass.Stored
 public import ProverX64V3Clmul.KeccakGkr.Layer.FoldPass.KernelLane
 public import ProverX64V3Clmul.KeccakGkr.Layer.RoundAdd.Inner
 public import ProverX64V3Clmul.KeccakGkr.Layer.RoundAdd.XorForm
 public import ProverX64V3Clmul.KeccakGkr.SlotSlices.Bits
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverSumsClosure12
 public meta import Elf.X64.Sym.WalkCmd
+public meta import ProverX64V3Clmul.KeccakGkr.Layer.Pass.Stored
 public meta import ProverX64V3Clmul.KeccakGkr.Layer.FoldPass.KernelLane
 public meta import ProverX64V3Clmul.KeccakGkr.Layer.RoundAdd.Inner
 public meta import ProverX64V3Clmul.KeccakGkr.Layer.RoundAdd.XorForm
@@ -30,6 +32,7 @@ namespace ProverX64V3Clmul.KeccakGkr.Layer.FoldPass
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.KeccakGkr.ProverSumsClosure12
 open ProverX64V3Clmul.KeccakGkr.Layer.RoundAdd
+open ProverX64V3Clmul.KeccakGkr.Layer.Pass (wroteS wrote8 wrote8_at)
 
 @[expose] public section
 
@@ -58,12 +61,6 @@ def constS (o c : Nat) : Sym := .load 0 (o + 8 * c) 8
 
 /-- Word `k` of entry `e` of the row at region `r`. -/
 def rowWordS (r e k : Nat) : Sym := .load r (12800 * k + 8 * e) 8
-
-/-- The word a run leaves at `o` of region `r`. -/
-def wroteS (S : SState) (r o : Nat) : Sym := ((findWrite r o S.mem).map Prod.fst).getD (.lit 0)
-
-/-- The run leaves one word at `o` of region `r`. -/
-def wrote8 (S : SState) (r o : Nat) : Bool := (List.range 8).all fun t ↦ decide (findWrite r (o + t) S.mem = some (wroteS S r o, t))
 
 /-- Where the frame keeps a weight's split constants: word `m` of constant `k`. -/
 def splitAt (os : List (List Nat)) (e k m : Nat) : Sym := constS ((os.getD k []).getD m 0) e
@@ -112,9 +109,6 @@ sym_walk loop1 := run code (jumpTable code) [334, 132] 334 loop1S
 sym_walk loop3 := run code (jumpTable code) [626, 132] 626 loop3S
 
 public section
-
-theorem wrote8_at {S : SState} {r o : Nat} (h : wrote8 S r o = true) : ∀ t < 8, findWrite r (o + t) S.mem = some (wroteS S r o, t) := fun t ht ↦
-  of_decide_eq_true (List.all_eq_true.1 h t (List.mem_range.2 ht))
 
 /-- **Each word that an iteration for one other row stores is `foldS`'s.** -/
 theorem fold1_sym : ∀ k < 3, ∀ e < 4, XorForm.check (wroteS loop1.S0 3 (12800 * k + 8 * e))
