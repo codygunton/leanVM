@@ -20,6 +20,7 @@ namespace ProverAsm.Whir.Rec.OpenFirst
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Prove.Cut ProverAsm.Contract.Whir
+open ProverAsm.Statement.Whir (proverStateBytes)
 open ProverAsm.Whir.Rec.Kit ProverX64V3Clmul.Whir.Open ProverX64V3Clmul.Whir.Open.HeapWalk
 open ProverX64V3Clmul.KeccakGkr.RowsSums
 
@@ -32,7 +33,7 @@ def ZV (m : MachineData) : Prop := ∀ j, 64 * j < 512 → lane64 (m.zmms.get512
 
 end
 
-section
+public section
 variable {n w t i j : Nat} {G idx : Nat → Nat}
 
 theorem and_same (x : BitVec 64) : BinOp.apply .and .W64 x x = x := by simp [BinOp.apply, ext_W64, low_W64]
@@ -129,7 +130,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp t
   {m0 mA : MachineData} {lines : Nat → BitVec 64 × Nat} {own R : List (BitVec 64 × Nat)} {k : Nat} {s0 st : MachineState} {qp gp rp vp : BitVec 64} {qc gc rc : Nat} {Q X G idx : Nat → Nat}
   {l n w N t p r : Nat} {Z : MachineState → Prop}
 variable (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr : Args σ T pool wp tb cell sc blocks ps m0 8) (hS : recFrame + 8 ≤ S) (hp : Placed recCode k)
-  (C : FillCx m0 mA own R qp gp rp vp qc gc rc Q X G idx l n w N)
+  (C : FillCx ps m0 mA own R qp gp rp vp qc gc rc Q X G idx l n w N)
 include H hAr hS hp C
 
 local notation "At'" => FillAt rt S σ T pool wp tb cell sc blocks ps m0 σ' lines own R mA qp gp vp (fillVal n w G idx) l n w N
@@ -155,7 +156,7 @@ theorem to_leaf (hN : t < N) (hpc : st.pc = Host.addrOf (k + 3370)) (h : At' t p
   have c1 := nv_eq v18 (b := .lit 1) (y := 1) rfl (by omega) (by decide)
   have next : ∀ {lf : Leaf} {st' : MachineState}, lf.Holds E k st' → (lf.S.reg .r12 = some (.var 18) ∧ lf.S.reg .r15 = some (.var 19) ∧ lf.S.reg .rax = some (.var 21) ∧ lf.S.reg .rbp = some (.var 22)) →
       lf.S.reg .rsp = some (.ptr 0 (8 : Nat)) → lf.S.reg .r13 = some (.ptr 1 0) → lf.S.reg .r14 = some (.var 20) → writesWithin lf.S [] = true → At' t p r st'.data := fun {lf st'} hl h1 h2 h3 h4 h5 ↦ by
-    obtain ⟨hm, hsame⟩ := mid_leaf (f' := recFrame) (o := 8) (lim := []) H hAr h.mid hS hA hE (fun b hb ↦ .inr (C.hR b hb)) hl h2 (by omega) h5 rfl trivial
+    obtain ⟨hm, hsame⟩ := mid_leaf (f' := recFrame) (o := 8) (lim := []) H hAr h.mid hS hA hE C.held hl h2 (by omega) h5 rfl trivial
     exact at_mk hm hl h1 ((leaf_reg hl h3).trans e13) (leaf_reg hl h4) (h.stay H hAr hS hp C fun q hq ↦ hsame q hq fun x hx ↦ absurd hx List.not_mem_nil) h.le
   refine mid_walk H h.mid hS hp w70 hA hE hpc (us := []) (os := []) rfl rfl rfl rfl (fun _ h ↦ absurd h List.not_mem_nil) rfl ⟨h.r12, h.r15, h.rax, h.rbp, h.r13.trans e13.symm, h.r14, trivial⟩
     ⟨⟨rfl, ?_⟩, trivial⟩ trivial trivial ⟨trivial, trivial, trivial, trivial⟩ hr ⟨fun st' hl hr' ↦ ?_, fun st' hl hr' ↦ ?_, fun st' hl hr' ↦ ?_, trivial⟩
@@ -265,7 +266,7 @@ theorem to_lanes (hN : t < N) (hpc : st.pc = Host.addrOf (k + 3392)) (h : At' t 
   have next : ∀ {lf : Leaf} {st' : MachineState}, lf.Holds E k st' → (lf.S.reg .r12 = some (.var 18) ∧ lf.S.reg .r15 = some (.var 19) ∧ lf.S.reg .rax = some (.var 21) ∧ lf.S.reg .rbp = some (.var 22)) →
       lf.S.reg .rsp = some (.ptr 0 (8 : Nat)) → lf.S.reg .r13 = some (.var 23) → lf.S.reg .r14 = some (.var 20) → lf.S.reg .rdx = w92.S4.reg .rdx → writesWithin lf.S [(0, 3144, 3168)] = true →
       hasWord t92 lf.S 0 (3136 + 8) (.lit 0) = true ∧ hasWord t92 lf.S 0 (3144 + 8) (.lit 0) = true ∧ hasWord t92 lf.S 0 (3152 + 8) (.lit 0) = true → Lane' t 0 (64 * t) st'.data := fun {lf st'} hl h1 h2 h3 h4 hd h5 h6 ↦ by
-    obtain ⟨hm, hsame⟩ := mid_leaf (f' := recFrame) (o := 8) (lim := [(0, 3144, 3168)]) H hAr h.mid hS hA hE (fun b hb ↦ .inr (C.hR b hb)) hl h2 (by omega) h5 rfl ⟨.inl ⟨rfl, by decide⟩, trivial⟩
+    obtain ⟨hm, hsame⟩ := mid_leaf (f' := recFrame) (o := 8) (lim := [(0, 3144, 3168)]) H hAr h.mid hS hA hE C.held hl h2 (by omega) h5 rfl ⟨.inl ⟨rfl, by decide⟩, trivial⟩
     exact ⟨at_mk hm hl h1 (leaf_reg hl h3) (leaf_reg hl h4) (h.stay H hAr hS hp C fun q hq ↦ hsame q hq fun x hx j r' e ↦ by
       obtain rfl := List.mem_singleton.mp hx
       cases e) h.le, (leaf_reg hl (hd.trans rfl)).trans eD, ⟨wide_fr hA hl h6.1, wide_fr hA hl h6.2.1, wide_fr hA hl h6.2.2⟩⟩
@@ -319,7 +320,7 @@ theorem lanes_one (hN : t < N) : ∀ (c i : Nat), i + c = n % 4 → 0 < c → �
       lf.S.reg .rsp = some (.ptr 0 (8 : Nat)) → lf.S.reg .r13 = some (.var 23) → reg st'.data .r14 = BitVec.ofNat 64 r' → lf.S.reg .rdx = some (.ptr 1 0) → writesWithin lf.S [(2, 0, 24)] = true →
       hasWord t40 lf.S 2 (8 * 0) (.var 40) = true ∧ hasWord t40 lf.S 2 (8 * 1) (.lit 0) = true ∧ hasWord t40 lf.S 2 (8 * 2) (.lit 0) = true →
       hasWord t40 lf.S 0 (3136 + 8) (.lit 0) = true ∧ hasWord t40 lf.S 0 (3144 + 8) (.lit 0) = true ∧ hasWord t40 lf.S 0 (3152 + 8) (.lit 0) = true → Lane' t (i + 1) r' st'.data := fun {lf st' r'} hl h1 h2 h3 h4 hd h5 h6 h7 ↦ by
-    obtain ⟨hm, hsame⟩ := mid_leaf (f' := recFrame) (o := 8) (lim := [(2, 0, 24)]) H hAr h.at'.mid hS hA hE (fun b hb ↦ .inr (C.hR b hb)) hl h2 (by omega) h5 rfl
+    obtain ⟨hm, hsame⟩ := mid_leaf (f' := recFrame) (o := 8) (lim := [(2, 0, 24)]) H hAr h.at'.mid hS hA hE C.held hl h2 (by omega) h5 rfl
       ⟨.inr ⟨1, _, rfl, rfl, Nat.le_refl _, _, C.bV.1, C.bV.2, (part_ok h.at'.mid.kept C.bV.1 (by show 24 * (64 * t + i) + 24 ≤ 24 * (64 * N); omega) (Nat.succ_pos 23)).2.2.2.2⟩, trivial⟩
     refine ⟨at_mk hm hl h1 (leaf_reg hl h3) h4 (h.at'.grow H hAr hS hp C (c := 1) (i := 1) (by omega) (by decide) rfl hsame fun j hj ↦ ?_) (by omega), ?_, ?_⟩
     · obtain rfl | rfl | rfl : j = 0 ∨ j = 1 ∨ j = 2 := by omega
@@ -392,7 +393,7 @@ theorem lanes_four (hN : t < N) (hpc : st.pc = Host.addrOf (k + 3450)) (h : Lane
   have next : ∀ {lf : Leaf} {st' : MachineState}, lf.Holds E k st' → (lf.S.reg .r12 = some (.var 18) ∧ lf.S.reg .r15 = some (.var 19) ∧ lf.S.reg .rax = some (.var 21) ∧ lf.S.reg .rbp = some (.var 22)) →
       lf.S.reg .rsp = some (.ptr 0 (8 : Nat)) → lf.S.reg .r13 = some (.var 23) → lf.S.reg .r14 = some (.var 20) → lf.S.reg .rdx = some (.var 25) → writesWithin lf.S [] = true →
       hasWord t50 lf.S 0 (3136 + 8) (.lit 0) = true ∧ hasWord t50 lf.S 0 (3144 + 8) (.lit 0) = true ∧ hasWord t50 lf.S 0 (3152 + 8) (.lit 0) = true → Lane' t (n % 4) (64 * t + n % 4) st'.data := fun {lf st'} hl h1 h2 h3 h4 hd h5 h7 ↦ by
-    obtain ⟨hm, hsame⟩ := mid_leaf (f' := recFrame) (o := 8) (lim := []) H hAr h.at'.mid hS hA hE (fun b hb ↦ .inr (C.hR b hb)) hl h2 (by omega) h5 rfl trivial
+    obtain ⟨hm, hsame⟩ := mid_leaf (f' := recFrame) (o := 8) (lim := []) H hAr h.at'.mid hS hA hE C.held hl h2 (by omega) h5 rfl trivial
     exact ⟨at_mk hm hl h1 (leaf_reg hl h3) (leaf_reg hl h4) (h.at'.stay H hAr hS hp C fun q hq ↦ hsame q hq fun x hx ↦ absurd hx List.not_mem_nil) h.at'.le, leaf_reg hl hd,
       ⟨wide_fr hA hl h7.1, wide_fr hA hl h7.2.1, wide_fr hA hl h7.2.2⟩⟩
   have hz0 := zero_words (k := k) (d := st.data) hA h.zero
@@ -435,7 +436,7 @@ theorem lanes_loop (hN : t < N) : ∀ (c i : Nat), i + 4 * c = n → 0 < c → �
     rw [b1, BitVec.add_zero]
   have q1 := pv_eq e1 (b := .var 24) (y := 8 * (w * idx t + (w - n))) rfl (by omega) (by omega)
   have next : ∀ {cs : List (SBool × Bool)} {d : Nat} {st' : MachineState}, (⟨cs, w59.S0, .at d⟩ : Leaf).Holds E k st' → Lane' t (i + 4) (64 * t + (i + 4)) st'.data := fun {cs d st'} hl ↦ by
-    obtain ⟨hm, hsame⟩ := mid_leaf (f' := recFrame) (o := 8) (lim := [(2, 0, 96)]) H hAr h.at'.mid hS hA hE (fun b hb ↦ .inr (C.hR b hb)) hl rfl (by omega) rfl rfl
+    obtain ⟨hm, hsame⟩ := mid_leaf (f' := recFrame) (o := 8) (lim := [(2, 0, 96)]) H hAr h.at'.mid hS hA hE C.held hl rfl (by omega) rfl rfl
       ⟨.inr ⟨1, _, rfl, rfl, Nat.le_refl _, _, C.bV.1, C.bV.2, (part_ok h.at'.mid.kept C.bV.1 (by show 24 * (64 * t + i) + 96 ≤ 24 * (64 * N); omega) (Nat.succ_pos 95)).2.2.2.2⟩, trivial⟩
     have zw : ∀ {o : Nat}, hasWord t59 w59.S0 2 o (.lit 0) = true → WordAt st'.data.dmem (vp + BitVec.ofNat 64 (24 * (64 * t + i)) + BitVec.ofNat 64 o) 8 0 := fun hx ↦ by
       have := wide_word (i := 1) hA hl hx rfl
@@ -518,20 +519,15 @@ theorem zeros_one (hN : t < N) (hpc : st.pc = Host.addrOf (k + 3477)) (h : At' t
     have hA : WideAt m0 recFrame [] t77z (mg m0 mA [] rs []) := rfl
     have hE : Extra S m0 st.data [] := ⟨fun _ h ↦ absurd h List.not_mem_nil, fun _ h ↦ absurd h List.not_mem_nil, List.Pairwise.nil⟩
     have hz0 := zero_words (k := k) (d := st.data) hA hz
-    have g : (NativeRustcX64.Sym.bin .and .W64 (.var 1832) (.var 1832)).eval (t77z.envAt k (mg m0 mA [] rs []) st.data) = 0 := by
-      show BinOp.apply .and .W64 _ _ = _
-      rw [and_same, g832, hn]
+    have g : (NativeRustcX64.Sym.bin .and .W64 (.var 1832) (.var 1832)).eval (t77z.envAt k (mg m0 mA [] rs []) st.data) = BitVec.ofNat 64 (64 - n) := (and_same _).trans g832
+    have q1 := nv_eq g (b := .lit 0) (y := 0) rfl (by omega) (by decide)
     refine mid_walk H h.mid hS hp w77z hA hE hpc (us := [832]) (os := []) rfl rfl (by decide) rfl (fun _ h ↦ absurd h List.not_mem_nil) rfl ⟨h.r12, h.r15, h.rax, h.rbp, h.r13, h.r14, trivial⟩
       ⟨hz0 _ (.inl rfl), hz0 _ (.inr (.inl rfl)), hz0 _ (.inr (.inr rfl)), trivial⟩ trivial trivial ⟨trivial, trivial, trivial⟩ hr ⟨fun st' hl hr' ↦ ?_, fun st' hl _ ↦ ?_, trivial⟩
-    · obtain ⟨hm, hsame⟩ := mid_leaf (f' := recFrame) (o := 8) (lim := []) H hAr h.mid hS hA hE (fun b hb ↦ .inr (C.hR b hb)) hl rfl (by omega) rfl rfl trivial
+    · obtain ⟨hm, hsame⟩ := mid_leaf (f' := recFrame) (o := 8) (lim := []) H hAr h.mid hS hA hE C.held hl rfl (by omega) rfl rfl trivial
       have e : 64 * (t + 1) = 64 * t + n := by omega
       rw [e] at none
       exact none hn st' hl.2.2 (at_mk hm hl ⟨rfl, rfl, rfl, rfl⟩ (leaf_reg hl (v := .var 23) rfl) (leaf_reg hl (v := .var 20) rfl) (h.stay H hAr hS hp C fun q hq ↦ hsame q hq fun x hx ↦ absurd hx List.not_mem_nil) h.le) hr'
-    · exfalso
-      have hc := hl.2.1.1
-      rw [show SBool.eval _ (.cmp .eq .W64 (.bin .and .W64 (.var 1832) (.var 1832)) (.lit 0)) = _ from rfl] at hc
-      simp only [SBool.eval, CmpOp.apply, g] at hc
-      exact absurd hc (by decide)
+    · exact absurd (isF q1 hl.2.1.1) (by omega)
   · have hE := C.place H hAr hS hp h.mid (p := 64 * t + n) (c := 1) (by omega) (by decide)
     let es : List (BitVec 64 × Nat) := [(vp + BitVec.ofNat 64 (24 * (64 * t + n)), 24)]
     have hA : WideAt m0 recFrame es t77 (mg m0 mA es rs []) := rfl
@@ -558,11 +554,11 @@ theorem zeros_one (hN : t < N) (hpc : st.pc = Host.addrOf (k + 3477)) (h : At' t
       rw [toNat64 (by omega)] at h0
       exact absurd (show 64 - n = 0 from h0) (by omega)
     · have hc := isT q1 hl.2.1.1
-      obtain ⟨hm, hsame⟩ := mid_leaf (f' := recFrame) (o := 8) (lim := []) H hAr h.mid hS hA hE (fun b hb ↦ .inr (C.hR b hb)) hl rfl (by omega) rfl rfl trivial
+      obtain ⟨hm, hsame⟩ := mid_leaf (f' := recFrame) (o := 8) (lim := []) H hAr h.mid hS hA hE C.held hl rfl (by omega) rfl rfl trivial
       exact more n (by omega) (by omega) st' hl.2.2 (at_mk hm hl ⟨rfl, rfl, rfl, rfl⟩ (leaf_reg hl (v := .var 23) rfl) (leaf_reg hl (v := .var 20) rfl) (h.stay H hAr hS hp C fun q hq ↦ hsame q hq fun x hx ↦ absurd hx List.not_mem_nil) h.le)
         ⟨wide_fr hA hl (o := 3136) (v := .lit 0) rfl, wide_fr hA hl (o := 3144) (v := .lit 0) rfl, wide_fr hA hl (o := 3152) (v := .lit 0) rfl⟩ ((leaf_reg hl (v := .var 1832) rfl).trans g832') hr'
     · have hc := isF q1 hl.2.1.1
-      obtain ⟨hm, hsame⟩ := mid_leaf (f' := recFrame) (o := 8) (lim := [(1, 0, 24)]) H hAr h.mid hS hA hE (fun b hb ↦ .inr (C.hR b hb)) hl rfl (by omega) rfl rfl
+      obtain ⟨hm, hsame⟩ := mid_leaf (f' := recFrame) (o := 8) (lim := [(1, 0, 24)]) H hAr h.mid hS hA hE C.held hl rfl (by omega) rfl rfl
         ⟨.inr ⟨0, _, rfl, rfl, Nat.le_refl _, _, C.bV.1, C.bV.2, (part_ok h.mid.kept C.bV.1 (by show 24 * (64 * t + n) + 24 ≤ 24 * (64 * N); omega) (Nat.succ_pos 23)).2.2.2.2⟩, trivial⟩
       have zw : ∀ {o : Nat}, hasWord t77 w77.S2 1 o (.lit 0) = true → WordAt st'.data.dmem (vp + BitVec.ofNat 64 (24 * (64 * t + n)) + BitVec.ofNat 64 o) 8 0 := fun hx ↦ by
         have := wide_word (i := 0) hA hl hx rfl
@@ -596,12 +592,12 @@ theorem zeros_mid {i : Nat} (hn : n < 64) (hi : i = n + n % 2) (hpc : st.pc = Ho
   refine mid_walk H h.mid hS hp w90 hA hE hpc (us := [920, 736]) (os := []) rfl rfl (by decide) rfl (fun _ h ↦ absurd h List.not_mem_nil) rfl ⟨h.r12, h.r15, h.rax, h.rbp, h.r13, h.r14, hcx, trivial⟩
     ⟨hz0 _ (.inl rfl), hz0 _ (.inr (.inl rfl)), hz0 _ (.inr (.inr rfl)), trivial⟩ trivial trivial ⟨trivial, trivial, trivial⟩ hr ⟨fun st' hl hr' ↦ ?_, fun st' hl hr' ↦ ?_, trivial⟩
   · have hc := isT q1 hl.2.1.1
-    obtain ⟨hm, hsame⟩ := mid_leaf (f' := recFrame) (o := 8) (lim := []) H hAr h.mid hS hA hE (fun b hb ↦ .inr (C.hR b hb)) hl rfl (by omega) rfl rfl trivial
+    obtain ⟨hm, hsame⟩ := mid_leaf (f' := recFrame) (o := 8) (lim := []) H hAr h.mid hS hA hE C.held hl rfl (by omega) rfl rfl trivial
     have e : 64 * (t + 1) = 64 * t + i := by omega
     rw [e] at none
     exact none st' hl.2.2 (at_mk hm hl ⟨rfl, rfl, rfl, rfl⟩ (leaf_reg hl (v := .var 23) rfl) (leaf_reg hl (v := .var 20) rfl) (h.stay H hAr hS hp C fun q hq ↦ hsame q hq fun x hx ↦ absurd hx List.not_mem_nil) h.le) hr'
   · have hc := isF q1 hl.2.1.1
-    obtain ⟨hm, hsame⟩ := mid_leaf (f' := recFrame) (o := 8) (lim := []) H hAr h.mid hS hA hE (fun b hb ↦ .inr (C.hR b hb)) hl rfl (by omega) rfl rfl trivial
+    obtain ⟨hm, hsame⟩ := mid_leaf (f' := recFrame) (o := 8) (lim := []) H hAr h.mid hS hA hE C.held hl rfl (by omega) rfl rfl trivial
     refine more (by omega) st' hl.2.2 (at_mk hm hl ⟨rfl, rfl, rfl, rfl⟩ (leaf_reg hl (v := .var 23) rfl) (leaf_reg hl (v := .var 20) rfl) (h.stay H hAr hS hp C fun q hq ↦ hsame q hq fun x hx ↦ absurd hx List.not_mem_nil) h.le)
       ⟨wide_fr hA hl (o := 3136) (v := .lit 0) rfl, wide_fr hA hl (o := 3144) (v := .lit 0) rfl, wide_fr hA hl (o := 3152) (v := .lit 0) rfl⟩ ((leaf_reg hl rfl).trans ?_) ((leaf_reg hl (v := .lit 0) rfl).trans rfl) ((leaf_reg hl rfl).trans ?_) hr'
     · show UnOp.apply .neg .W64 (BitVec.ofNat 64 (64 - i)) = _
@@ -632,7 +628,7 @@ theorem zeros_loop (hN : t < N) {i : Nat} (hi : n ≤ i) : ∀ (c j : Nat), i + 
   have next : ∀ {lf : Leaf} {st' : MachineState} {p' r' : Nat}, p' = 64 * t + i + (j + 2) → lf.Holds E k st' → (lf.S.reg .r12 = some (.var 18) ∧ lf.S.reg .r15 = some (.var 19) ∧ lf.S.reg .rax = some (.var 21) ∧ lf.S.reg .rbp = some (.var 22)) →
       lf.S.reg .rsp = some (.ptr 0 (8 : Nat)) → lf.S.reg .r13 = some (.var 23) → reg st'.data .r14 = BitVec.ofNat 64 r' → writesWithin lf.S [(1, 0, 48)] = true →
       (∀ s < 6, hasWord t98 lf.S 1 (8 * s) (.lit 0) = true) → At' t p' r' st'.data := fun {lf st' p' r'} hp' hl h1 h2 h3 h4 h5 h6 ↦ by
-    obtain ⟨hm, hsame⟩ := mid_leaf (f' := recFrame) (o := 8) (lim := [(1, 0, 48)]) H hAr h.mid hS hA hE (fun b hb ↦ .inr (C.hR b hb)) hl h2 (by omega) h5 rfl
+    obtain ⟨hm, hsame⟩ := mid_leaf (f' := recFrame) (o := 8) (lim := [(1, 0, 48)]) H hAr h.mid hS hA hE C.held hl h2 (by omega) h5 rfl
       ⟨.inr ⟨0, _, rfl, rfl, Nat.le_refl _, _, C.bV.1, C.bV.2, (part_ok h.mid.kept C.bV.1 (by show 24 * (64 * t + i + j) + 48 ≤ 24 * (64 * N); omega) (Nat.succ_pos 47)).2.2.2.2⟩, trivial⟩
     subst hp'
     refine at_mk hm hl h1 (leaf_reg hl h3) h4 (h.grow H hAr hS hp C (c := 2) (i := 0) (by omega) (by decide) rfl hsame fun s hs ↦ ?_) (by omega)
@@ -696,7 +692,7 @@ theorem row_next (hN : t < N) (hpc : st.pc = Host.addrOf (k + 3365)) (h : At' t 
   have e13 := pv_add' (a := .lit 8) (b := .var 23) (E := E) (p := qp) (i := 8) (j := 8 * t) rfl rfl (n := 8 * (t + 1)) (by omega)
   have q1 := pv_eq e13 g48 (by omega) (by omega)
   have next : ∀ {cs : List (SBool × Bool)} {d : Nat} {st' : MachineState}, (⟨cs, w65.S0, .at d⟩ : Leaf).Holds E k st' → At' (t + 1) (64 * (t + 1)) (64 * (t + 1)) st'.data ∧ FrWord m0 152 (64 * (t + 1)) st'.data := fun {cs d st'} hl ↦ by
-    obtain ⟨hm, hsame⟩ := mid_leaf (f' := recFrame) (o := 8) (lim := [(0, 160, 168)]) H hAr h.mid hS hA hE (fun b hb ↦ .inr (C.hR b hb)) hl rfl (by omega) rfl rfl ⟨.inl ⟨rfl, by decide⟩, trivial⟩
+    obtain ⟨hm, hsame⟩ := mid_leaf (f' := recFrame) (o := 8) (lim := [(0, 160, 168)]) H hAr h.mid hS hA hE C.held hl rfl (by omega) rfl rfl ⟨.inl ⟨rfl, by decide⟩, trivial⟩
     refine ⟨at_mk hm hl ⟨rfl, rfl, rfl, rfl⟩ ((leaf_reg hl rfl).trans e13) (leaf_reg hl (v := .var 20) rfl) (h.stay H hAr hS hp C fun q hq ↦ hsame q hq fun x hx j r' e ↦ by
       obtain rfl := List.mem_singleton.mp hx
       cases e) h.le, ?_⟩

@@ -59,7 +59,10 @@ def tri : NativeRustcX64.Sym := .bin .add .W64 (.var 20) (.bin .mul .W64 (.var 2
 abbrev zw : List Write := [fw 3136 (.lit 0), fw 3144 (.lit 0), fw 3152 (.lit 0)]
 
 def t93 : Cut2 := tA 3293 [] [(.rbp, .var 18), (.r14, .var 19)] [736, 536] [] [] (ret := 3306)
+/-- The allocation returned. From here on the loop's words are written, up to its head. -/
 def t06 : Cut2 := tA 3306 [] [(.rax, .var 18), (.r13, .var 19), (.rbp, .var 20), (.r12, .var 21), (.r15, .var 22)] [16, 264, 272, 72, 368, 40] [] []
+/-- The allocation was refused: the size is in RBX, the alignment in R14. -/
+def t16 : Cut2 := tA 7616 [] [(.r14, .lit 8)] [] [] [] (ret := 7620)
 def t70 : Cut2 := tA 3370 [8] (fR ++ [(.r13, .ptr 1 0), (.r14, .var 20)]) [] [⟨1, 0, 8, .var 40⟩] []
 def t79 : Cut2 := tA 3379 [8] (fR ++ [(.r13, .var 23), (.r14, .var 20), (.rcx, .var 24), (.rbx, .var 25), (.rdx, .var 26)]) [] [⟨1, 0, 8, .var 40⟩]
   [(e8 (.var 19) (.bin .add .W64 (.bin .shr .W64 (.var 26) (.lit 1)) (.var 25)), 1, 0)]
@@ -76,7 +79,8 @@ def t65 : Cut2 := tA 3365 [] (fR ++ [(.r13, .var 23), (.r14, .var 20)]) [48] [] 
 def t13 : Cut2 := tA 3513 [] [(.r14, .var 20)] [264, 272, 1648, 80] [] []
 
 sym_walk w93 := run code fjt fcuts t93.i t93.S
-sym_walk w06 := run code fjt fcuts t06.i t06.S
+sym_walk w06 := run code fjt (fcuts.filter (· != 3335)) t06.i t06.S
+sym_walk w16 := run code fjt fcuts t16.i t16.S
 sym_walk w70 := run code fjt fcuts t70.i t70.S
 sym_walk w79 := run code fjt fcuts t79.i t79.S
 sym_walk w92 := run code fjt fcuts t92.i t92.S
