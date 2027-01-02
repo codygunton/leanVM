@@ -84,28 +84,6 @@ def best0T : Cut2 where
   words := [⟨1, 0, 8, .var 20⟩, fw 192 (.ptr 1 0), fw 160 (.var 31), fw 1120 (.var 32), fw 1312 (.var 33)]
   ro := [1]
 
-/-- **Nine columns or more**: the vector registers are set. Region 1 is the first count, region 2 the constant of the first four columns. -/
-def eight0T : Cut2 where
-  i := 428
-  rs := [(17, 3848), (19, 8), (21, 32)]
-  regs := [(.rsp, .ptr 0 8), (.rbp, .var 18), (.rbx, .var 27), (.rax, .var 20), (.rsi, .var 31), (.rdi, .var 33)]
-  words := [fw 192 (.ptr 1 0)] ++ lanes4 (fun j ↦ ⟨2, 8 * j, 8, .lit (j + 1)⟩) ++ lanes4 (fun j ↦ fw (896 + 8 * j) (.lit 4)) ++ lanes4 (fun j ↦ fw (1024 + 8 * j) (.lit (2 ^ 63))) ++ lanes4 fun j ↦ fw (1440 + 8 * j) (.lit 8)
-  labels := [(".LCPI336_0", 2)]
-  bounds := alignFactAt 2 0 32 :: frameBounds [(896, 32), (1024, 32), (1440, 32)]
-  ro := [1, 2]
-
-/-- **Eight columns are compared**, each in its lane. Region 1 are their counts. Ghosts: 21 the counts' buffer, 22 the columns before these, 23 those of all turns, 24 and 25 the number of columns less one and the number, 26 the word at 152; 30 to 37 the lanes'
-columns, 40 to 47 their counts, 50 to 53 the first four of the eight columns, 54 to 61 the eight counts. -/
-def eightT : Cut2 where
-  i := 441
-  rs := [(17, 3848), (19, 64)]
-  regs := [(.rsp, .ptr 0 8), (.rbp, .var 18), (.rdx, .var 21), (.rax, .var 22), (.rdi, .var 23), (.rsi, .var 24), (.rbx, .var 25)]
-  vregs := [(.mm0, lanes4 fun j ↦ .var (30 + j)), (.mm3, lanes4 fun j ↦ .var (34 + j)), (.mm1, lanes4 fun j ↦ .var (40 + j)), (.mm2, lanes4 fun j ↦ .var (44 + j)), (.mm4, lanes4 fun j ↦ .var (50 + j)),
-    (.mm11, lanes4 fun _ ↦ .lit 4), (.mm12, lanes4 fun _ ↦ .lit (2 ^ 63)), (.mm13, lanes4 fun _ ↦ .lit 8)]
-  words := (List.range 8).map (fun j ↦ ⟨1, 8 * j, 8, .var (54 + j)⟩) ++ [fw 152 (.var 26)]
-  aliases := [(.bin .add .W64 (.var 21) (.bin .mul .W64 (.var 22) (.lit 8)), 1, -8)]
-  ro := [1]
-
 /-- **A column is compared.** Region 1 is its count. Ghosts: 20 it, 21 the greatest count so far, 22 its column, 23 the column, 26 the buffer, 27 the number of columns. -/
 def bestT : Cut2 where
   i := 496
@@ -212,8 +190,6 @@ sym_walk wCnt := run code jumpTargets [391] cntT.i cntT.S
 sym_walk wDegA := run code jumpTargets [398] degAT.i degAT.S
 sym_walk wDegB := run code jumpTargets [391, 407] degBT.i degBT.S
 sym_walk wBest0 := run code jumpTargets [428, 496, 505] best0T.i best0T.S
-sym_walk wEight0 := run code jumpTargets [441] eight0T.i eight0T.S
-sym_walk wEight := run code jumpTargets [441, 496, 505] eightT.i eightT.S
 sym_walk wBest := run code jumpTargets [496, 505] bestT.i bestT.S
 sym_walk wSplit0 := run code jumpTargets [514] split0T.i split0T.S
 sym_walk wHit := run code jumpTargets [514, 527] hitT.i hitT.S

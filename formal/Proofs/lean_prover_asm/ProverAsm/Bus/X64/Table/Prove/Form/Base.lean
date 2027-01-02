@@ -307,15 +307,15 @@ theorem quiet_leaf {own : List (BitVec 64 × Nat)} (G : Good X) (h : KeptC X.c (
   replace h2 : FrSame X.c.m0 lim st.data.dmem st'.data.dmem := fun i hi hr ↦ h2 i hi fun r hm ↦ (List.mem_cons.mp hm).elim (fun e ↦ e ▸ .inr (Nat.zero_le _)) (hr r)
   exact ⟨h1, Stay.quiet G.H h ((tmpl_reg hl ok4).trans hbp.symm) h2 fun q hq ↦ h3 q hq fun p hp' hne ↦ absurd (hlim p hp').1 hne⟩
 
-/-- **A walk of `Form::new`**: each leaf writes the frame alone, or also a window of a held block. -/
-theorem form_walk {R : MachineState → Prop} {s1 : MachineState} {own : List (BitVec 64 × Nat)} (G : Good X) (h : KeptC X.c (depth X.c.m0) σ' X.lines own st.data) (hbp : reg st.data .rbp = rspOf X.c.m0 - 8#64)
+/-- **A walk of `Form::new`**, with any bounds: each leaf writes the frame alone, or also a window of a held block. -/
+theorem form_walk_of {R : MachineState → Prop} {s1 : MachineState} {own : List (BitVec 64 × Nat)} (G : Good X) (h : KeptC X.c (depth X.c.m0) σ' X.lines own st.data) (hbp : reg st.data .rbp = rspOf X.c.m0 - 8#64)
     {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf} (hw : run tableCode jt cuts A.i A.S = some lv) (hrs : A.regions (gh X.c vs) = frameReg X.c.m0 :: rs) (hr : AllOf (Seen X.c.S X.c.m0 st.data.dmem) rs)
     (hp : SepRo A.ro 1 rs) (hpc : st.pc = Host.addrOf (X.k + A.i)) {rg : List (Reg64 × Sym)} (hA : A.regs = (.rsp, .ptr 0 8) :: (.rbp, .var 18) :: rg)
     (hregs : AllOf (fun p : Reg64 × Sym ↦ reg st.data p.1 = p.2.eval (A.envAt X.k (gh X.c vs) st.data)) rg)
     (hwords : AllOf (fun w : Write ↦ ByteWord st.data.dmem ((A.envAt X.k (gh X.c vs) st.data).base w.r + BitVec.ofNat 64 w.off) w.n (w.v.eval (A.envAt X.k (gh X.c vs) st.data))) A.words)
     (hlab : AllOf (fun p : Label × Nat ↦ (A.envAt X.k (gh X.c vs) st.data).base p.2 = (Kraken.Labels.label! p.1).toBitVec) A.labels)
     (hal : AllOf (fun p : Sym × Nat × Int ↦ p.1.eval (A.envAt X.k (gh X.c vs) st.data) = (A.envAt X.k (gh X.c vs) st.data).base p.2.1 + BitVec.ofInt 64 p.2.2) A.aliases)
-    (hv : ∀ p ∈ A.vregs, VecOk (A.envAt X.k (gh X.c vs) st.data) p.2 (st.data.zmms.get512 p.1)) {bs : List (Nat × Nat)} (hb : A.bounds = frameBounds bs) (hbs : boundsOk bs = true)
+    (hv : ∀ p ∈ A.vregs, VecOk (A.envAt X.k (gh X.c vs) st.data) p.2 (st.data.zmms.get512 p.1)) (hb : ∀ p ∈ A.bounds, (p.1.eval (A.envAt X.k (gh X.c vs) st.data)).toNat < p.2)
     (hret : AllOf (fun lf ↦ lf.stop.RetOk (A.envAt X.k (gh X.c vs) st.data) X.k) lv) (hs : Reaches s1 st)
     (cont : AllOf (fun lf ↦ ∃ o fl f', o + f' = depth X.c.m0 + 8 ∧
       ((QuietAt lf.S o fl = true ∧ ∀ st1, lf.Holds (A.envAt X.k (gh X.c vs) st.data) X.k st1 → Reaches s1 st1 → KeptC X.c f' σ' X.lines own st1.data → Stay X.c fl own st.data st1.data → Eventually (step1 Host.exe) R st1) ∨
@@ -323,7 +323,7 @@ theorem form_walk {R : MachineState → Prop} {s1 : MachineState} {own : List (B
           ∀ st1, lf.Holds (A.envAt X.k (gh X.c vs) st.data) X.k st1 → Reaches s1 st1 → KeptC X.c f' σ' X.lines own st1.data → (∀ bs, (∀ x ∈ bs, x ∈ own) → b ∉ bs → Stay X.c fl bs st.data st1.data) →
             (∀ i < b.2, (i < a + lo ∨ a + hi ≤ i) → st1.data.dmem.get? (off b.1 i) = st.data.dmem.get? (off b.1 i)) → Eventually (step1 Host.exe) R st1)) lv) : Eventually (step1 Host.exe) R st := by
   have hr' : ∀ r ∈ rs, Seen X.c.S X.c.m0 st.data.dmem r := fun r hm ↦ mem_of_allOf hr hm
-  refine tmpl_walk G.H h G.hp hw hrs hr' hp hpc (fun p hm ↦ ?_) (fun w hm ↦ mem_of_allOf hwords hm) (fun p hm ↦ mem_of_allOf hlab hm) (fun p hm ↦ mem_of_allOf hal hm) hv (hb ▸ frame_bounds G.H hrs hbs) hret hs
+  refine tmpl_walk G.H h G.hp hw hrs hr' hp hpc (fun p hm ↦ ?_) (fun w hm ↦ mem_of_allOf hwords hm) (fun p hm ↦ mem_of_allOf hlab hm) (fun p hm ↦ mem_of_allOf hal hm) hv hb hret hs
     (allOf_imp (fun lf hc ↦ ?_) lv cont)
   · rw [hA] at hm
     rcases List.mem_cons.mp hm with rfl | hm
@@ -339,6 +339,23 @@ theorem form_walk {R : MachineState → Prop} {s1 : MachineState} {own : List (B
     · intro st1 hl hr1
       obtain ⟨k1, s1, q1⟩ := win_leaf G.H h hbp hrs hr' hp hl hq ho hbm hreg han hin
       exact hc st1 hl hr1 k1 s1 q1
+
+/-- **A walk of `Form::new`**: each leaf writes the frame alone, or also a window of a held block. -/
+theorem form_walk {R : MachineState → Prop} {s1 : MachineState} {own : List (BitVec 64 × Nat)} (G : Good X) (h : KeptC X.c (depth X.c.m0) σ' X.lines own st.data) (hbp : reg st.data .rbp = rspOf X.c.m0 - 8#64)
+    {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf} (hw : run tableCode jt cuts A.i A.S = some lv) (hrs : A.regions (gh X.c vs) = frameReg X.c.m0 :: rs) (hr : AllOf (Seen X.c.S X.c.m0 st.data.dmem) rs)
+    (hp : SepRo A.ro 1 rs) (hpc : st.pc = Host.addrOf (X.k + A.i)) {rg : List (Reg64 × Sym)} (hA : A.regs = (.rsp, .ptr 0 8) :: (.rbp, .var 18) :: rg)
+    (hregs : AllOf (fun p : Reg64 × Sym ↦ reg st.data p.1 = p.2.eval (A.envAt X.k (gh X.c vs) st.data)) rg)
+    (hwords : AllOf (fun w : Write ↦ ByteWord st.data.dmem ((A.envAt X.k (gh X.c vs) st.data).base w.r + BitVec.ofNat 64 w.off) w.n (w.v.eval (A.envAt X.k (gh X.c vs) st.data))) A.words)
+    (hlab : AllOf (fun p : Label × Nat ↦ (A.envAt X.k (gh X.c vs) st.data).base p.2 = (Kraken.Labels.label! p.1).toBitVec) A.labels)
+    (hal : AllOf (fun p : Sym × Nat × Int ↦ p.1.eval (A.envAt X.k (gh X.c vs) st.data) = (A.envAt X.k (gh X.c vs) st.data).base p.2.1 + BitVec.ofInt 64 p.2.2) A.aliases)
+    (hv : ∀ p ∈ A.vregs, VecOk (A.envAt X.k (gh X.c vs) st.data) p.2 (st.data.zmms.get512 p.1)) {bs : List (Nat × Nat)} (hb : A.bounds = frameBounds bs) (hbs : boundsOk bs = true)
+    (hret : AllOf (fun lf ↦ lf.stop.RetOk (A.envAt X.k (gh X.c vs) st.data) X.k) lv) (hs : Reaches s1 st)
+    (cont : AllOf (fun lf ↦ ∃ o fl f', o + f' = depth X.c.m0 + 8 ∧
+      ((QuietAt lf.S o fl = true ∧ ∀ st1, lf.Holds (A.envAt X.k (gh X.c vs) st.data) X.k st1 → Reaches s1 st1 → KeptC X.c f' σ' X.lines own st1.data → Stay X.c fl own st.data st1.data → Eventually (step1 Host.exe) R st1) ∨
+        ∃ r lo hi b a n, WinAt lf.S o fl (r, lo, hi) = true ∧ b ∈ own ∧ (A.regions (gh X.c vs))[r]? = some (off b.1 a, n) ∧ a + n ≤ b.2 ∧ hi ≤ n ∧
+          ∀ st1, lf.Holds (A.envAt X.k (gh X.c vs) st.data) X.k st1 → Reaches s1 st1 → KeptC X.c f' σ' X.lines own st1.data → (∀ bs, (∀ x ∈ bs, x ∈ own) → b ∉ bs → Stay X.c fl bs st.data st1.data) →
+            (∀ i < b.2, (i < a + lo ∨ a + hi ≤ i) → st1.data.dmem.get? (off b.1 i) = st.data.dmem.get? (off b.1 i)) → Eventually (step1 Host.exe) R st1)) lv) : Eventually (step1 Host.exe) R st :=
+  form_walk_of G h hbp hw hrs hr hp hpc hA hregs hwords hlab hal hv (hb ▸ frame_bounds G.H hrs hbs) hret hs cont
 
 /-- A window of a held block, as a region of a template. -/
 theorem win_seen {own : List (BitVec 64 × Nat)} {f : Nat} (G : Good X) (h : KeptC X.c f σ' X.lines own m) {b : BitVec 64 × Nat} (hb : b ∈ own) {a n : Nat} (ha : a + n ≤ b.2) (h0 : 0 < n) :

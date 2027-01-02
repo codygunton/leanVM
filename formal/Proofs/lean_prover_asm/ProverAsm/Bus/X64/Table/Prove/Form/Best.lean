@@ -11,7 +11,7 @@ import ProverAsm.Heavy
 /-!
 # A turn of the groups: the left factor (407 to 505)
 
-`best_part`: from `Counted` to `Found`, where R8 is the last column of the greatest degree. With nine columns or more the code compares eight at a time (428 to 496 or 505): `EightCut` and `BestCut` are the two ends of that part, and it is a premise here (`EightOk`).
+`best_part`: from `Counted` to `Found`, where R8 is the last column of the greatest degree. With nine columns or more the code compares eight at a time (428 to 496 or 505): `EightCut` and `BestCut` are the two ends of that part, and it is a premise here (`EightOk`, which `Eight` proves).
 -/
 
 namespace ProverAsm.Bus.X64.Table.Prove.Form
