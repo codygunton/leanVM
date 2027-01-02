@@ -110,10 +110,9 @@ theorem smP_eval [Kraken.Labels] {m : MachineData} {ret : BitVec 64} (h : WordAt
 
 omit [Host] in
 /-- `n - 6`, as the code adds it. -/
-theorem less6 {n : Nat} (h : 6 ≤ n) (hn : n < 2 ^ 64) : BitVec.ofNat 64 n + BitVec.ofNat 64 18446744073709551610 = BitVec.ofNat 64 (n - 6) := by
-  apply BitVec.eq_of_toNat_eq
-  simp only [BitVec.toNat_add, BitVec.toNat_ofNat]
-  omega
+theorem less6 {n : Nat} (h : 6 ≤ n) : BitVec.ofNat 64 n + BitVec.ofNat 64 18446744073709551610 = BitVec.ofNat 64 (n - 6) := by
+  obtain ⟨t, rfl⟩ := Nat.exists_eq_add_of_le' h
+  rw [Nat.add_sub_cancel, BitVec.ofNat_add, BitVec.add_assoc, show BitVec.ofNat 64 6 + BitVec.ofNat 64 18446744073709551610 = 0#64 by decide, BitVec.add_zero]
 
 omit [Host] in
 /-- A word of the frame at the machine's offset, as `FW` has it. -/
@@ -154,7 +153,7 @@ theorem PadsAt.point (hp : NativeRustcX64.Placed code k) (he : LEntry (a.call rt
         · unfold firstPt
           rw [ite_eq_left (Nat.min_eq_right (hpow6 hb)), List.drop_drop]
         · rw [fe' (c := a.call rt S m0) H.core.held.sk.words1.nPoint]
-          exact less6 (by omega) (by omega)
+          exact less6 (by omega)
       · rw [decide_eq_true_eq] at hb
         refine ⟨5, by decide, by omega, ?_, rsi.trans ((fe (c := a.call rt S m0) H.core.held.sk.restPtr).trans (congrArg (fun n ↦ a.pb.1 + BitVec.ofNat 64 n) (by decide : 120 = 24 * 5))), rdx.trans f56⟩
         unfold firstPt
