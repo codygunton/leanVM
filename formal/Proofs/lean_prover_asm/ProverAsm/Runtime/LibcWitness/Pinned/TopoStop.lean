@@ -3,6 +3,7 @@ module
 public import ProverAsm.Runtime.LibcWitness.Pinned.TopoCore
 public import ProverAsm.Runtime.LibcWitness.Pinned.Host
 public import ProverAsm.Runtime.OnceSlot
+public import ProverAsm.Runtime.X64.Topology.InitDf
 public import ProverAsm.Commit.X64.Keep.DmemExt
 public import Bridge.ProverX64V3Clmul.Code.Pool.TopologyTopologyClosure0
 public meta import Bridge.ProverX64V3Clmul.Code.Pool.TopologyTopologyClosure0
@@ -461,12 +462,12 @@ theorem init_done {S T : Nat} (hp : NativeRustcX64.Placed codeI k) (h0 : RtPre r
 
 /-- **`TOPOLOGY`'s setup meets its contract on a host where `open64` (`OpenStops`) and `sched_getaffinity` stop**, with
 1088 bytes of stack besides the allocator's `Sa`. With `TOPOLOGY` fresh every run stops: this is no example of a cold start that
-succeeds. -/
-theorem topologyInit_stops {kp kf Sa : Nat} (hp : NativeRustcX64.Placed codeI k) (hp' : NativeRustcX64.Placed codeC k')
+succeeds. Where it returns the direction flag is clear. -/
+theorem topologyInit_stops_df {kp kf Sa : Nat} (hp : NativeRustcX64.Placed codeI k) (hp' : NativeRustcX64.Placed codeC k')
     (hpp : NativeRustcX64.Placed codeP kp) (hpf : NativeRustcX64.Placed codeO kf)
     (honce : OnceCallSpec rt (832 + 80 + Sa + 16)) (hm : MallocSpec rt Sa) (hf : FreeSpec rt Sa)
     (ho : OpenStops) (ha : StopsAt "sched_getaffinity") :
-    TopologyInitSpec rt (832 + 80 + Sa + 176) tb := by
+    TopologyInitDfIn (TopologyInitEnd AtStop) rt (832 + 80 + Sa + 176) tb := by
   rintro σ m0 ⟨pre, -, map, nw, off, got, rdy, -, -, us, ⟨vt, vnw, voff⟩, rnd, im, err, errOff, df, al⟩
   rw [show Kraken.label! topologyInitLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]
   rcases rdy with word | ⟨T, hT, ht⟩
@@ -493,7 +494,15 @@ theorem topologyInit_stops {kp kf Sa : Nat} (hp : NativeRustcX64.Placed codeI k)
           (off _ hq).2.2 _ hor (inRange_at hog.1 hi)⟩
   · refine (init_done hp pre (by omega) map nw (fun p hp ↦ (off p hp).1) df ht).mono fun st ⟨g1, g2, hd, e⟩ ↦
       .inl ⟨g1, g2, σ, T, rtPost_mono e.post (fun p hp ↦ hp.elim (fun h ↦ h.elim) fun h ↦ absurd h not_inBlks_nil)
-        fun p hp ↦ not_inBlks_nil hp, e.noGift, e.keepsLive, hd ▸ ht, hT, e.hole, e.newFromRt, hd ▸ us, hd ▸ rnd.1⟩
+        fun p hp ↦ not_inBlks_nil hp, e.noGift, e.keepsLive, hd ▸ ht, hT, e.hole, e.newFromRt, hd ▸ us, hd ▸ rnd.1, e.df⟩
+
+/-- **The same as `TopologyInitSpec`**, which does not speak of the flag. -/
+theorem topologyInit_stops {kp kf Sa : Nat} (hp : NativeRustcX64.Placed codeI k) (hp' : NativeRustcX64.Placed codeC k')
+    (hpp : NativeRustcX64.Placed codeP kp) (hpf : NativeRustcX64.Placed codeO kf)
+    (honce : OnceCallSpec rt (832 + 80 + Sa + 16)) (hm : MallocSpec rt Sa) (hf : FreeSpec rt Sa)
+    (ho : OpenStops) (ha : StopsAt "sched_getaffinity") :
+    TopologyInitSpec rt (832 + 80 + Sa + 176) tb :=
+  (topologyInit_stops_df hp hp' hpp hpf honce hm hf ho ha).init.spec fun _ h ↦ h
 
 /-- **`TOPOLOGY`'s contract on the witness's host**: the witness's C library, rustc's `memcpy` and `memset`, the pinned
 setup with its three functions and `Once::call`, an `open64` that stops for a path whose byte `12` is not `0`, and
@@ -517,6 +526,7 @@ end Run
 
 end
 
+#guard_axioms topologyInit_stops_df
 #guard_axioms topologyInit_stops
 #guard_axioms topologyInit_witness
 

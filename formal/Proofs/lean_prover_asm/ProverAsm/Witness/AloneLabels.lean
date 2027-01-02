@@ -112,9 +112,11 @@ theorem alone_of {p : Program} {hb : bytes p < 2 ^ 64} (hn : (progLabels p).Nodu
     have hj : (a ++ .label l :: d :: c)[a.length]? = some (.label l) := by simp
     exact .inl ⟨a.length, hj, (seq_addr (hb := hb) _).trans (seq_label (hb := hb) hn hj).symm⟩
 
-/-- **The first label of a function** is at such a place, where each function's last directive has a byte. -/
-theorem atLabel_code {fs : List Fn} {L : List Label} {lib : Program} {l : Label} (ht : ∀ f ∈ fs, lastOk f.code = true) {f : Fn} (hf : f ∈ fs) (h : headOk l f.code = true) : AtLabel l (placeProg fs L ++ lib) := by
+/-- **The first label of a function of `gs`** is at such a place, where the last directive of each function of `gs` has a byte. `hs`: the functions after them. -/
+theorem atLabel_code {gs hs : List Fn} {L : List Label} {lib : Program} {l : Label} (ht : ∀ f ∈ gs, lastOk f.code = true) {f : Fn} (hf : f ∈ gs) (h : headOk l f.code = true) : AtLabel l (placeProg (gs ++ hs) L ++ lib) := by
   obtain ⟨as, bs, rfl⟩ := List.append_of_mem hf
+  rw [show as ++ f :: bs ++ hs = as ++ f :: (bs ++ hs) by simp]
+  generalize bs ++ hs = bs at ht ⊢
   unfold headOk at h
   split at h
   · next l' d c e =>

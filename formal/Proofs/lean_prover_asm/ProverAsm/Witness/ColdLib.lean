@@ -1,9 +1,11 @@
 module
 
+public import ProverAsm.Runtime.LibcWitness.NoReturn
 public import ProverAsm.Runtime.LibcWitness.Threads.Code
 public import ProverAsm.Witness.Place.All
 import ProverAsm.Witness.PlaceOwners
 import ProverAsm.Heavy
+public meta import ProverAsm.Runtime.LibcWitness.NoReturn
 public meta import ProverAsm.Witness.Place.All
 public meta import ProverAsm.Witness.Place.Rests
 public meta import ProverAsm.Witness.SeqHost
@@ -13,7 +15,7 @@ public meta import ProverAsm.Witness.SeqHost
 
 `host2` is the host of `Witness.Place.All` with another library after the same functions: the seven functions of `Threads/Code.lean` and
 the refusing `pthread_create` in place of labels with no code, and a jump at two labels of pinned functions that are not in the
-package (`standIns`). The functions, the data windows and the owners' check are those of `Place.All`; only what has the new labels
+package (`standIns`). Each stop entry that no function has is a label of it (`stops2`), `panic_fmt` with `ud2`. The functions, the data windows and the owners' check are those of `Place.All`; only what has the new labels
 is checked here.
 
 It is a module apart from the contracts: `Place.All` has an instance of `Host`, and the premises are put together in
@@ -43,7 +45,44 @@ def standIns : Program := jumpTo startL keyFailLabel ++ stopAt idsL
 /-- The labels with no code that stay. -/
 def stubs2 : Program := (stubLabels.filter fun l ↦ !madeLabels.contains l).flatMap fun l ↦ [.label l, .nops 16]
 
-def lib2 : Program := (libcOf libNames ++ Common.Memcpy.code) ++ (Common.Memset.code ++ (more ++ ((threadsCode ++ standIns) ++ stubs2)))
+/-- The stop entries that no function here has and that are not in the library: std's functions that end a run or begin a panic. They have no code; `panic_fmt`, which is among them, is `ud2` (`panicCode`). -/
+def stopsLeft : List Label := [
+  "_Unwind_Resume",
+  "_RNvCs5fGHjzWXRav_7___rustc18___rust_start_panic",
+  "_RNvCs5fGHjzWXRav_7___rustc17rust_begin_unwind",
+  "_RNvCs5fGHjzWXRav_7___rustc10rust_panic",
+  "_RNvNtCskADBYZwJmSU_4core4cell22panic_already_borrowed",
+  "_RNvNtNtNtCskADBYZwJmSU_4core3num3imp9int_log1030panic_for_nonpositive_argument",
+  "_RNvNtCskADBYZwJmSU_4core6option13expect_failed",
+  "_RINvNtCskADBYZwJmSU_4core9panicking13assert_failedTjjEBM_ECs98BHyqgxN8V_20keccak256_x86v3clmul",
+  "_RINvNtCskADBYZwJmSU_4core9panicking13assert_failedllECs8ZKwes1zzDd_3std",
+  "_RINvNtCskADBYZwJmSU_4core9panicking13assert_failedyyEB4_",
+  "_RINvNtCskADBYZwJmSU_4core9panicking13assert_failedjjEB4_",
+  "_RNvNtCskADBYZwJmSU_4core9panicking19assert_failed_inner",
+  "_RNvNtCskADBYZwJmSU_4core9panicking5panic",
+  "_RNvNtCskADBYZwJmSU_4core9panicking18panic_bounds_check",
+  "_RNvNtCskADBYZwJmSU_4core9panicking19panic_cannot_unwind",
+  "_RNvNtNtCskADBYZwJmSU_4core9panicking11panic_const23panic_const_div_by_zero",
+  "_RNvNtNtCskADBYZwJmSU_4core9panicking11panic_const23panic_const_rem_by_zero",
+  "_RNvNtCskADBYZwJmSU_4core9panicking16panic_in_cleanup",
+  "_RNvNtCskADBYZwJmSU_4core9panicking14panic_nounwind",
+  "_RNvNtCskADBYZwJmSU_4core9panicking18panic_nounwind_fmt",
+  "_RNvNtCskADBYZwJmSU_4core9panicking26panic_nounwind_nobacktrace",
+  "_RNvNvNtCskADBYZwJmSU_4core5slice20copy_from_slice_impl17len_mismatch_fail",
+  "_RNvNtNtNtNtCskADBYZwJmSU_4core5slice4sort6shared9smallsort22panic_on_ord_violation",
+  "_RNvNtCskADBYZwJmSU_4core3str16slice_error_fail",
+  "_RNvNtCskADBYZwJmSU_4core3str19slice_error_fail_rt",
+  "_RNvNtCs8ZKwes1zzDd_3std5panic13resume_unwind",
+  "_RINvNtCs8ZKwes1zzDd_3std9panicking11begin_panicReEB4_",
+  "_RNvNtCs8ZKwes1zzDd_3std9panicking15panic_with_hook",
+  "_RNvNtCs8ZKwes1zzDd_3std9panicking13resume_unwind",
+  "_RNvNtCs8ZKwes1zzDd_3std7process5abort",
+  "_RNvNtNtCs8ZKwes1zzDd_3std6thread5local18panic_access_error"]
+
+/-- Each stop entry with an address of its own. -/
+def stops2 : Program := (stopsLeft.flatMap fun l ↦ [.label l, .nops 16]) ++ panicCode
+
+def lib2 : Program := (libcOf libNames ++ Common.Memcpy.code) ++ (Common.Memset.code ++ (more ++ ((threadsCode ++ standIns) ++ (stubs2 ++ stops2))))
 
 /-- The rests of the owners that `Place.All`'s library does not have. -/
 def newRests : List Nat := ((progLabels lib2).map fun l ↦ Nat.mod (ownOf l) M).filter fun r ↦ !restLib.contains r
@@ -208,6 +247,8 @@ theorem fmtU32_in : ∃ k, @NativeRustcX64.Placed host2 ProverX64V3Clmul.Runtime
 
 theorem libc_in : ∃ k, @NativeRustcX64.Placed host2 (libcOf libNames) k := lib2_part (infix_left (infix_left (self_infix _)))
 theorem memcpy_in : ∃ k, @NativeRustcX64.Placed host2 Common.Memcpy.code k := lib2_part (infix_left (infix_right (self_infix _)))
+/-- **`panic_fmt` is `ud2`.** -/
+theorem panic_in : ∃ k, @NativeRustcX64.Placed host2 panicCode k := lib2_part (infix_right (infix_right (infix_right (infix_right (infix_right (infix_right (self_infix _)))))))
 theorem memset_in : ∃ k, @NativeRustcX64.Placed host2 Common.Memset.code k := lib2_part (infix_right (infix_left (self_infix _)))
 
 theorem more_in {F : List Directive} {j : Nat} (h : F.IsInfixAt more j) : ∃ k, @NativeRustcX64.Placed host2 F k :=
