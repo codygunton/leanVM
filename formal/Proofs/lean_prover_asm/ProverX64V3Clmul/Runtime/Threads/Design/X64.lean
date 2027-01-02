@@ -602,12 +602,13 @@ def heapW [Host] {G : Type} (A : AllocEntries) (B : G → BitVec 64 → Nat → 
 
 /-- **A block handed out**: the `n` bytes at `p`, live in `g'`, and live in `g` only as `realloc`'s old block
 (`Old`: glibc's `realloc` may grow or shrink a block in place and return its argument), the library's in `g` (or
-`Old`'s) and not in `g'`, data memory in `m'` that does not wrap. Its alignment is each call's. -/
+`Old`'s) and not in `g'`, data memory in `m'` that does not wrap, of fewer than `2 ^ 56` bytes (a live heap block
+is smaller than `2 ^ 56` bytes: user decision of 1 January 2027, `DECIDE.md`). Its alignment is each call's. -/
 def Handed {G : Type} (C : LibCalls G) (B : G → BitVec 64 → Nat → Prop) (Old : BitVec 64 → Prop) (g g' : G)
     (m' : MachineData) (p : BitVec 64) (n : Nat) : Prop :=
   B g' p n ∧ (∀ n', B g p n' → Old p) ∧
     (∀ i < n, (C.own g (p + BitVec.ofNat 64 i) ∨ Old (p + BitVec.ofNat 64 i)) ∧ ¬ C.own g' (p + BitVec.ofNat 64 i)) ∧
-    Mapped m'.dmem p n ∧ NoWrap p n
+    Mapped m'.dmem p n ∧ NoWrap p n ∧ n < 2 ^ 56
 
 /-- **The allocator's calls**, at the entries `A`, each one step of its C contract (`LibCallAt`) by the thread whose
 block is at `tb`, its `errno` word at `tb + off`, `B` the live blocks and `K` the live keys of the library's state;

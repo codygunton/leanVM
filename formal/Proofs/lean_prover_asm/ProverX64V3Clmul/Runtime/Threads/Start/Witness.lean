@@ -66,10 +66,11 @@ theorem mallocAt_aligned (n : Nat) : MallocAligned n mallocAt := fun k hk _ ↦ 
   rcases (by omega : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4) with rfl | rfl | rfl | rfl | rfl <;> decide
 
 /-- **The witness's `malloc` of `n` bytes can succeed** on the library's state `g` and the memory `d`: `n > 0`, no block
-at `mallocAt` is live, and the `n` bytes there do not wrap, are data memory and are the library's. -/
+at `mallocAt` is live, and the `n` bytes there do not wrap, are data memory and are the library's, fewer than `2 ^ 56`
+of them (`Handed`'s bound). -/
 def MallocOk (g : WLib Th) (d : DataMem) (n : Nat) : Prop :=
   0 < n ∧ (∀ n', ¬ g.B mallocAt n') ∧ NoWrap mallocAt n ∧ Mapped d mallocAt n ∧
-    ∀ i < n, g.O (mallocAt + BitVec.ofNat 64 i)
+    (∀ i < n, g.O (mallocAt + BitVec.ofNat 64 i)) ∧ n < 2 ^ 56
 
 /-- `malloc(n)` on it, from the memory `d`: when it can succeed (`MallocOk`), the `n` bytes at `mallocAt` are a live
 block and the library's no more; else nothing changes but as the propositions say. -/
@@ -88,15 +89,15 @@ def WLib.alloc (g : WLib Th) (d : DataMem) (n : Nat) : WLib Th where
   bhole a m h i hi := by
     rcases h with h | ⟨hc, rfl, rfl⟩
     · exact g.bhole a m h i hi
-    · exact g.ohole _ (hc.2.2.2.2 i hi)
+    · exact g.ohole _ (hc.2.2.2.2.1 i hi)
   ohole q h := g.ohole q h.1
   disj a m b m' ha hb hab i hi j hj e := by
     rcases ha with ha | ⟨hc, rfl, rfl⟩
     · rcases hb with hb | ⟨hc', rfl, rfl⟩
       · exact g.disj a m b m' ha hb hab i hi j hj e
-      · exact g.bo a m ha i hi (e ▸ hc'.2.2.2.2 j hj)
+      · exact g.bo a m ha i hi (e ▸ hc'.2.2.2.2.1 j hj)
     · rcases hb with hb | ⟨-, rfl, -⟩
-      · exact g.bo b m' hb j hj (e ▸ hc.2.2.2.2 i hi)
+      · exact g.bo b m' hb j hj (e ▸ hc.2.2.2.2.1 i hi)
       · exact hab rfl
   bo a m h i hi ho := by
     rcases h with h | ⟨hc, rfl, rfl⟩
@@ -324,8 +325,8 @@ omit [Host] in
 theorem handed_tr {g g' : WLib Th} {Old F : BitVec 64 → Prop} {a0 : DataMem} {m' : MachineData} {p : BitVec 64}
     {n : Nat} (hOld : ∀ q, Old q → F q) (h : Handed C0 WLib.B Old g g' m' p n) :
     Handed C0 WLib.B Old g g' { m' with dmem := mergeIf a0 m'.dmem (mergeL F g g' m'.dmem) } p n := by
-  obtain ⟨h1, h2, h3, h4, h5⟩ := h
-  refine ⟨h1, h2, h3, fun i hi ↦ ?_, h5⟩
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
+  refine ⟨h1, h2, h3, fun i hi ↦ ?_, h5, h6⟩
   show ((mergeIf a0 m'.dmem (mergeL F g g' m'.dmem)).get? (p + BitVec.ofNat 64 i)).isSome
   rw [mergeIf_in ((h3 i hi).1.elim (fun h ↦ .inr (.inr ⟨h, h4 i hi⟩)) fun h ↦ .inl (hOld _ h))]
   exact h4 i hi
@@ -899,11 +900,11 @@ theorem alloc_ret (hS : StartApart A) {rt : Runtime} {off tb : BitVec 64} {g : W
     · have hr : retA A (tb + off) g st = retWith st.data mallocAt st.data.dmem := by
         simp only [retA, hpc, hok, ite_true]
       rw [hr]
-      have ⟨_, hnl, hnw, hmap, hown⟩ := hok
+      have ⟨_, hnl, hnw, hmap, hown, hsz⟩ := hok
       refine libCallAt_retW h ⟨hkp, fun _ ↦ ?_⟩
       rw [retWith_rax]
       exact ⟨⟨.inr ⟨hok, rfl, rfl⟩, fun n' h ↦ (hnl n' h).elim,
-        fun i hi ↦ ⟨.inl (hown i hi), fun ho ↦ ho.2 ⟨hok, i, hi, rfl⟩⟩, hmap, hnw⟩, mallocAt_aligned _⟩
+        fun i hi ↦ ⟨.inl (hown i hi), fun ho ↦ ho.2 ⟨hok, i, hi, rfl⟩⟩, hmap, hnw, hsz⟩, mallocAt_aligned _⟩
     · have hr : retA A (tb + off) g st = retWith st.data 0#64 (setErrno (tb + off) st.data.dmem) := by
         simp only [retA, hpc, hok, ite_true, ite_false]
       rw [hr]
