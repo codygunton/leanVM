@@ -252,8 +252,10 @@ theorem gs_step (hp : Placed Row.layerCode k) (he : LEntry c) (I : GsIn c bl tb 
   have val := fun t h3 ↦ eb_val (t := t) hv ht h3
   have r15 : reg st.data .r15 = p := (P.ke.regs .r15 (by simp)).trans I.r15
   have rbx : reg st.data .rbx = u := (P.ke.regs .rbx (by simp)).trans I.rbx
+  have a15 : (Sym.reg .r15).eval (VEnv st.data c.dc [(Q, 147456), (u + BitVec.ofNat 64 (24 * i), 24), (p + BitVec.ofNat 64 (24 * i), 24)] [1, 2] fun _ ↦ 0) = p := r15
+  have abx : (Sym.reg .rbx).eval (VEnv st.data c.dc [(Q, 147456), (u + BitVec.ofNat 64 (24 * i), 24), (p + BitVec.ofNat 64 (24 * i), 24)] [1, 2] fun _ ↦ 0) = u := rbx
   refine H.goW hp he [(Q, 147456), (u + BitVec.ofNat 64 (24 * i), 24), (p + BitVec.ofNat 64 (24 * i), 24)] (fun _ ↦ 0) (known := [(.rax, .ptr 1 16), (.rcx, .lit 147456)]) okgb ⟨rfl, rfl, rfl, trivial⟩ rfl ⟨hQr, ru, rp, trivial⟩ (ap_three aQ au)
-    ⟨P.rax, P.rcx, trivial⟩ trivial ⟨(elA_ap (p := .reg .r15) (b := p) r15 P.rdx).trans (ProverX64V3Clmul.Trace.add_ofInt_zero _).symm, (elA_ap (p := .reg .rbx) (b := u) rbx P.rdx).trans (ProverX64V3Clmul.Trace.add_ofInt_zero _).symm, trivial⟩ trivial
+    ⟨P.rax, P.rcx, trivial⟩ trivial ⟨(elA_ap (r := .rdx) (i := i) a15 P.rdx).trans (ProverX64V3Clmul.Trace.add_ofInt_zero _).symm, (elA_ap (r := .rdx) (i := i) abx P.rdx).trans (ProverX64V3Clmul.Trace.add_ofInt_zero _).symm, trivial⟩ trivial
     ⟨frAl_ok he, Cfg.allOf_of_forall (ebI_lt hv)⟩ trivial ⟨fun q hq ↦ .inr ⟨_, I.memP, hpi q (heap1 rfl rfl hq)⟩, fun q hq ↦ .inr ⟨_, I.memP, hpi q (heap1 rfl rfl hq)⟩, trivial⟩ ⟨fun st1 H1 W1 ↦ ?_, fun st1 H1 W1 ↦ ?_, trivial⟩
   all_goals
     have cnd := W1.conds (gbC, _) (List.mem_singleton_self _)
