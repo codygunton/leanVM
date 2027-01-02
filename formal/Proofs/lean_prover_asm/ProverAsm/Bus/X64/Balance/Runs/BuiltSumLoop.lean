@@ -37,7 +37,7 @@ variable [Host] {k Sr : Nat} {c : Call} {F : Fix} {s : BusState} {sp : Sponge} {
 
 omit [Host] in
 /-- A test that two small numbers differ. -/
-theorem ne_word [Kraken.Labels] {env : Env} {a b : Sym} {x y : Nat} {t : Bool} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) (ha : a.eval env = BitVec.ofNat 64 x) (hb : b.eval env = BitVec.ofNat 64 y) (h : (SBool.not (eqC a b)).eval env = t) : decide (x ≠ y) = t := by
+theorem ne_word [Host] {env : Env} {a b : Sym} {x y : Nat} {t : Bool} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) (ha : a.eval env = BitVec.ofNat 64 x) (hb : b.eval env = BitVec.ofNat 64 y) (h : (SBool.not (eqC a b)).eval env = t) : decide (x ≠ y) = t := by
   cases t with
   | true =>
     have := ne_true h

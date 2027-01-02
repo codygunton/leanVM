@@ -60,6 +60,7 @@ theorem default_nat : (default : Nat) = 0 := rfl
 section
 variable [Host]
 
+omit [Host] in
 /-- A ghost an edge keeps. -/
 theorem gk [Host] {σ' js : List (Nat × Sym)} (h : gEq σ' js = true) {A : Cut2} {k : Nat} {g : Nat → BitVec 64}
     {d : MachineData} (j : Nat) (hj : (j, Sym.var j) ∈ js := by decide) : gOf σ' (A.envAt k g d) j = g j :=

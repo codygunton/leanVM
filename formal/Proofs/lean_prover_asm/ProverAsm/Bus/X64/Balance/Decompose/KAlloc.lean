@@ -232,7 +232,7 @@ theorem cJs_alloc (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hral
     rw [hstop]; rfl
   refine (eventually_reaches (Balance.At2.callStep (Stp := fun _ => False) hA hok hl he
     (Qc := fun m m' => (∃ σ', Allocated rt Sr σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
-      fun p => p.toNat % (reg m .rsi).toNat = 0) ∧ m'.df = false)
+      (fun p => p.toNat % (reg m .rsi).toNat = 0) Host.refuses) ∧ m'.df = false)
     (fun m hm => (hral σ m hm).mono fun _ h => .inl h) hpre
     (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ False ∨ (st1.data.dmem.get? q).isNone)
     (H' := Hp σ0 m0) (P' := fun g d => PJa rt S σ0 m0 a o s j g d ∧ g 147 = reg d .rax) (fun _ _ h => .inl h) fun st2 hq2 => ?_)).mono

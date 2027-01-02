@@ -304,12 +304,10 @@ theorem pz_step (hp : Placed code k) (hpre : Pre rt S L σ xs m0) (hS : F ≤ S)
 section
 variable [Host] {E : Env}
 
-omit [Host] in
 theorem ev_end {n : Nat} (h21 : E.vars 21 = BitVec.ofNat 64 n) :
     (Sym.bin .add .W64 (.var 20) (.bin .mul .W64 (.var 21) (.lit 8))).eval E = E.vars 20 + BitVec.ofNat 64 (8 * n) := by
   rw [ev_add, ev_idx8 (E := E) (a := .var 21) h21]; rfl
 
-omit [Host] in
 theorem ev_end8 {n : Nat} (h21 : E.vars 21 = BitVec.ofNat 64 (n + 1)) :
     end8.eval E = E.vars 20 + BitVec.ofNat 64 (8 * n) := by
   rw [end8, ev_add, ev_end h21, ev_lit, BitVec.add_comm, show 8 * (n + 1) = 8 * n + 8 by ring]

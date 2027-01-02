@@ -255,7 +255,7 @@ theorem sel_alloc (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hral
     ⟨callee_rtPreW h hSr hrsp1 hk01 hrt1, by rw [hrdi]; exact hpos, by rw [hrsi]; exact ⟨3, rfl⟩, ProverAsm.Runtime.CallRule.of_sub h.toBalanceEntry.align hrsp1 (by decide) hdf1⟩
   have he : callEntry env lf.stop = some (Kraken.Labels.label! rustAllocLabel) := by rw [hstop]; rfl
   refine (eventually_reaches (Balance.At2.callStep (Stp := fun _ => False) hA hok hl he
-    (Qc := fun m m' => (∃ σ', Allocated rt Sr σ σ' m m' (reg m' .rax) (reg m .rdi).toNat fun p => p.toNat % (reg m .rsi).toNat = 0) ∧ m'.df = false)
+    (Qc := fun m m' => (∃ σ', Allocated rt Sr σ σ' m m' (reg m' .rax) (reg m .rdi).toNat (fun p => p.toNat % (reg m .rsi).toNat = 0) Host.refuses) ∧ m'.df = false)
     (fun m hm => (hral σ m hm).mono fun _ h => .inl h) hpre
     (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ False ∨ (st1.data.dmem.get? q).isNone)
     (H' := Hp σ0 m0) (P' := fun g d => PA rt S σ0 m0 a o s b g d ∧ g 100 = reg d .rax) (fun _ _ h => .inl h) fun st2 hq2 => ?_)).mono

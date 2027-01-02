@@ -61,12 +61,12 @@ theorem jobsRun_sent (s j : Nat) : jobsRun (sentArgs a pv sp bytes) r s j = jobs
   rw [jobsRun, jobsRun, sidesRun_sent]
   rfl
 
-theorem jcF_sent [Kraken.Labels] {m0 : MachineData} {s j : Nat} {cs0 cs : List ColumnClaim} {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} : JcF m0 (sentArgs a pv sp bytes) s j cs0 r cs L g d ↔ JcF m0 a s j cs0 r cs L g d := by
+theorem jcF_sent [Host] {m0 : MachineData} {s j : Nat} {cs0 cs : List ColumnClaim} {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} : JcF m0 (sentArgs a pv sp bytes) s j cs0 r cs L g d ↔ JcF m0 a s j cs0 r cs L g d := by
   unfold JcF JbF
   rw [sidesVal_sent]
   rfl
 
-theorem jmF_sent [Kraken.Labels] {m0 : MachineData} {s j : Nat} {cs : List ColumnClaim} {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} : JmF m0 (sentArgs a pv sp bytes) s j r cs L g d ↔ JmF m0 a s j r cs L g d :=
+theorem jmF_sent [Host] {m0 : MachineData} {s j : Nat} {cs : List ColumnClaim} {L : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} : JmF m0 (sentArgs a pv sp bytes) s j r cs L g d ↔ JmF m0 a s j r cs L g d :=
   exists_congr fun _ ↦ and_congr jcF_sent Iff.rfl
 
 end
@@ -135,9 +135,8 @@ theorem base_at {m1 : MachineData} {Out : BitVec 64 → Prop} {H : (Nat → BitV
   rw [show rspOf c.m0 = rspOf (here c.m0 m1) from rfl, ← hA.fixed.base]
   bv_omega
 
-omit [Host] in
 /-- A word of the seam has the same value under ghosts that agree. -/
-theorem seam_eval [Kraken.Labels] {e e' : Env} {v : Sym} (h0 : e'.base 0 = e.base 0) (h1 : e'.base 1 = e.base 1) (hg : ∀ j, 31 ≤ j → j < 144 → e'.vars j = e.vars j)
+theorem seam_eval {e e' : Env} {v : Sym} (h0 : e'.base 0 = e.base 0) (h1 : e'.base 1 = e.base 1) (hg : ∀ j, 31 ≤ j → j < 144 → e'.vars j = e.vars j)
     (hv : (match v with
       | .var j => decide (31 ≤ j ∧ j < 144)
       | .ptr r _ => decide (r ≤ 1)
@@ -220,9 +219,8 @@ theorem seam_cut {m1 : MachineData} {st3 : MachineState} {σ3 : RtState} {lines 
       · exact (limb_bytes hval (t := 1) (by decide) hi).trans (by rw [← limb 1 (by decide)]; rfl)
       · exact (limb_bytes hval (t := 2) (by decide) hi).trans (by rw [← limb 2 (by decide)]; rfl)
 
-omit [Host] in
 /-- The words that the seam leaves. -/
-theorem seam_frame [Kraken.Labels] {B B' : List (BitVec 64 × Nat)} {m m1 m2 m3 : MachineData} (hE : AtEntry c) (hSf : fsz ≤ c.S) (h3 : Stay c [(272, 296)] B m2 m3) (h2 : Stay c [(1248, 1272)] B' m1 m2)
+theorem seam_frame {B B' : List (BitVec 64 × Nat)} {m m1 m2 m3 : MachineData} (hE : AtEntry c) (hSf : fsz ≤ c.S) (h3 : Stay c [(272, 296)] B m2 m3) (h2 : Stay c [(1248, 1272)] B' m1 m2)
     (out : ∀ q : BitVec 64, ¬ ((rspOf c.m0).toNat - 2464 ≤ q.toNat ∧ q.toNat < (rspOf c.m0).toNat - 2464 + 8) → m1.dmem.get? q = m.dmem.get? q) (p : Nat) (w3 : 8 ≤ p) (w4 : p + 8 ≤ 2416) (w5 : clear [(272, 296)] (p - 8) = true) (w6 : clear [(1248, 1272)] (p - 8) = true)
     (i : Nat) (hi : i < 8) : m3.dmem.get? (rspOf c.m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 (p + i)) = m.dmem.get? (rspOf c.m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 (p + i)) := by
   have hS : 2464 ≤ c.S := hSf
@@ -239,29 +237,25 @@ theorem seam_frame [Kraken.Labels] {B B' : List (BitVec 64 × Nat)} {m m1 m2 m3 
   exact (h3.eqs w5 (by omega) i hi).trans (h2.eqs w6 (by omega) i hi)
 
 /-- **The ghosts after a job's value `x`**: the fixed ones of the new entry `d`, the value's words, the others as they were. -/
-def seamG [Kraken.Labels] (c : Call) (d : MachineData) (x : E) (g : Nat → BitVec 64) (i : Nat) : BitVec 64 := if i < 31 then startG (here c.m0 d) i else if 144 ≤ i ∧ i < 147 then limbX x (i - 144) else g i
+def seamG (c : Call) (d : MachineData) (x : E) (g : Nat → BitVec 64) (i : Nat) : BitVec 64 := if i < 31 then startG (here c.m0 d) i else if 144 ≤ i ∧ i < 147 then limbX x (i - 144) else g i
 
 section
-variable [Kraken.Labels] {d : MachineData} {x : E} {g : Nat → BitVec 64}
+variable {d : MachineData} {x : E} {g : Nat → BitVec 64}
 
-omit [Host] in
 theorem seamG_low : ∀ i < 31, seamG c d x g i = startG (here c.m0 d) i := fun _ hi ↦ ite_eq_left hi
 
-omit [Host] in
 theorem seamG_limb {t : Nat} (ht : t < 3) : seamG c d x g (144 + t) = limbX x t := by
   unfold seamG
   rw [ite_eq_right (by omega), ite_eq_left (by omega), Nat.add_sub_cancel_left]
 
-omit [Host] in
 theorem seamG_old (i : Nat) (h1 : 31 ≤ i) (h2 : i < 144 ∨ 147 ≤ i) : seamG c d x g i = g i := by
   unfold seamG
   rw [ite_eq_right (by omega), ite_eq_right (by omega)]
 
 end
 
-omit [Host] in
 /-- The sides' blocks, at two entries with the same arguments. -/
-theorem sideBlocks_here [Kraken.Labels] {m0 m1 m2 : MachineData} (h : stackArg (here m0 m2) 1 = stackArg (here m0 m1) 1) : ∀ l < 3, sideBlocks (here m0 m2) l = sideBlocks (here m0 m1) l := fun l hl ↦ by
+theorem sideBlocks_here {m0 m1 m2 : MachineData} (h : stackArg (here m0 m2) 1 = stackArg (here m0 m1) 1) : ∀ l < 3, sideBlocks (here m0 m2) l = sideBlocks (here m0 m1) l := fun l hl ↦ by
   have e : ∀ r, reg (here m0 m2) r = reg (here m0 m1) r := fun _ ↦ rfl
   have hl : l = 0 ∨ l = 1 ∨ l = 2 := by omega
   rcases hl with rfl | rfl | rfl
@@ -269,9 +263,8 @@ theorem sideBlocks_here [Kraken.Labels] {m0 m1 m2 : MachineData} (h : stackArg (
   · simp only [sideBlocks, e]
   · simp only [sideBlocks, e, h]
 
-omit [Host] in
 /-- **The facts after a job's value is sent**, over the present memory `d3` as the entry, from those at the job's column (the memory `d`, the entry `m1`). The steps between leave the loop's blocks. -/
-theorem seam_facts [Kraken.Labels] {m1 d d3 : MachineData} {σ3 : RtState} {lines : Nat → BitVec 64 × Nat} {pv : VecHdr} {sp sp' : Sponge} {bytes bytes' : List UInt8} {g : Nat → BitVec 64} {x beta : E} {w zeta : List E} {fs : List (Array BusForm)} {cs cs0 : List ColumnClaim}
+theorem seam_facts {m1 d d3 : MachineData} {σ3 : RtState} {lines : Nat → BitVec 64 × Nat} {pv : VecHdr} {sp sp' : Sponge} {bytes bytes' : List UInt8} {g : Nat → BitVec 64} {x beta : E} {w zeta : List E} {fs : List (Array BusForm)} {cs cs0 : List ColumnClaim}
     {L : List (BitVec 64 × Nat)} (hE : AtEntry c) (hS : 48 ≤ c.S) (hO : LoopFrom c o) (hs : s < 3) (hM : DecModel c.a o w beta zeta sp bytes) (hSt : StaticAt c.a (here c.m0 m1) w beta zeta g d.dmem) (hG : ∀ i, LoopG i → g i = o.ghosts i)
     (hrun : transcriptRun (jobsRun c.a (w, beta, zeta) s j) sp = some ((fs, cs), sp', bytes')) (hC : ClaimsInP d.dmem (claimsW g ++ L) L g cs) (hF : ∀ l < s, FormsIn d.dmem L (g (78 + l)) (fs.getD l #[])) (hO1 : ∀ l, s < l → l < 3 → Forms.SideOk d.dmem L (g (78 + l)))
     (hX : Exact d.dmem L g cs) (hq : JcF (here c.m0 m1) c.a s j cs0 (w, beta, zeta) cs L g d) (hnw0 : ∀ x ∈ Decompose.jobsW g ++ claimsW g ++ L, NoWrap x.1 x.2) (args : ∀ i, 1 ≤ i → i ≤ 8 → stackArg (here c.m0 d3) i = stackArg (here c.m0 m1) i)
