@@ -2683,6 +2683,40 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     directives 109-127 at none of `stopLs`), `start_a1_recorded`. Row C12.09: `partly`.
   - Next: the split (plan above, ThreadStart33's entry), then (a2) at the same state (`startSafe_of`'s `DtorsLive`,
     `BoxBlock`), then example (b) C12.15 and `once_mem`/`once_buf`.
+- **Worker `ThreadStart35`** (the split; gate list `/tmp/ts34-gate.txt` on Lucy, `/tmp/ts35-nop03.txt` the same
+  without its 3 P03 modules): 6a15c10422 (green, pushed) is **the split's kit**, no statement change:
+  - The new premises (Hyps.lean), which replace `DtorsLive`/`BoxBlock` at the cutover: `DtorsOthers r i F K n M`
+    (`DtorsKey` at `n`; a move that is not `i`'s step keeps `DtorsKey` and a nonzero `DTORS` word) and
+    `BoxOthers r i F sp box B n M` (at `n` where `BoxLive`, `B` holds the box; others' moves, `i` standing at `BoxLive`,
+    keep it), both under `CountOn`'s `Quiet` guard. `DtorsKey r i K n k`: a nonzero `DTORS` word `v` on `i`'s view is
+    live (`K`, `v % 2^32`) and not `MadeHeld` (a key `i`'s step made live since `n` and held since): that clause makes
+    `lazy_init`'s deletes (22: key 0; 33: its own key, after losing the race) keep `DTORS`' key.
+  - Own steps (Run.lean): `DKept r i a b` (i's steps keep `DTORS`' 8 bytes on its view), `OwnStep`/`OwnOn` (DKept,
+    keys but `MadeHeld` ones, the box's block), `OwnOn.of_pure`, `ownStep_of_kept` (a call's `LiveKept … D`),
+    `dkept_of` (from a kit's `Quiet F₂` with `DTORS ⊆ F₂` and its `StandsAt`), `dtorsKey_span`, `box_span`.
+  - Stages (Safe.lean): `StageLib r i n K B box j m := (j ≤ 7 → DtorsKey …) ∧ (j ≤ 15 → B … box 24)`; `AdvanceL`
+    (`Advance` taking `StageLib j m`, giving `StageLib j' m'`); `Advance.toL` (stages ≥ 15 lift for free),
+    `AdvanceL.rel`, `stagesL_safe`, `startSafeAt_ofL` (needs `StageLib j n` at the entry: from `DtorsOthers.1` and
+    `BoxOthers.1`, plus a lemma still to write: every `StartAt j` with `j ≤ 15` is `BoxLive`), `StageLib.span`,
+    `ownOn_pure` (steps off the library: guard `hG.prog`, `hinv` giving `¬ lib` by `TsBox.not_lib`/`not_lib_lz`),
+    `ownOn_call` (a call taken alone: wait, then one step with `LiveKept`).
+  - Kit outputs: the full variants `wordO_upto_st`, `word_upto_st`, `roO_upto_st`, `ro_upto_st`, `fr_upto_st`,
+    `frun_upto_st`, `got_upto_st`, `lcall_upto_kf/k/w` (after `StandsAt`), `rmw_upto` give `DKept` over their span;
+    the short variants are their projections (post-free stages unchanged).
+  - **In the worktree, not committed**: Stage0 (`adv_entry`) and Stage1 (`adv_at8`) converted to `AdvanceL` (extra
+    hypotheses `hIB : ∀ s, Inv s → BoxLive sp s`, `hdo`, `hbo`; their kit calls under `hG.prog`), both check clean.
+    Theorem.lean still calls them as `Advance`: it breaks until the cutover.
+  - **Left, in order**: stages 2-14 to `AdvanceL` the same way (stage 2 = Stage14.lean's TLS call: use `lcall_upto_w`
+    with `Q := fun g g' _ ↦ g' = g`, from `TlsCalls`: the call's post is `P g`, the state unchanged; the Q obligation
+    from the StepAt's `Call.call … (fun _ _ ↦ True)` and `TlsCalls`' iff; tcall/lcall in stages 11-14 with
+    `startKeep`'s `LiveKept`; `tplt_upto`/`tgot_upto`/`tcall_upto` need `_st` variants with StandsAt, DKept and the
+    Q clause); stage 6 (consumer: the key read at 87 live from `DtorsKey` at the load moment; carry it to the call by
+    `DtorsOthers` and the own steps, `call_upto_w` with `Lw := K · key` instead of `Guard.and`); stage 7 (lz: DtorsKey
+    to the CAS; the lost case: the winner `w` has `¬ MadeHeld`, so the delete at 33 keeps it; the won case by
+    `made_live`; `lz_run`'s "live up to M" becomes "live up to the use" with the own steps' `KeysKept`); stage 15
+    (`free_upto`'s `hblk` → `B` at the entry moment by `StageLib`, the wait by `BoxOthers`); Theorem.lean cutover
+    (`start_safe`/`startSafe_of` take `DtorsOthers`/`BoxOthers`, all `AdvanceL`, `startSafeAt_ofL`), delete
+    `DtorsLive`, `BoxBlock`, `stages_safe`, `startSafeAt_of`; PREMISES-SHOWN rows; then (a2).
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`): `StartBox`,
   `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and the seventh worker, and
   `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight threads: the seventh to
