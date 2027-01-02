@@ -88,15 +88,21 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
 
 /-- **An instruction of the stretch, from the two placements, is a step within `Rel`**: from a view that agrees with
-placement 1 on `M` and maps no fake byte, the real step succeeds (`meet_real`), writes only bytes of `Wr`, so none of
-`I` (`hWI`), and each of its ends is an end `P₁` of placement 1 followed by both placements again. -/
+placement 1 on `M` and maps no fake byte, the real step succeeds (`meet_real`), writes only bytes of `Wr` that
+placement 1 maps, so in `F₁` or `M`, so none of `I` (`hWI`), and each of its ends is an end `P₁` of placement 1 followed by both placements again. -/
 theorem stepAt_two {tb : BitVec 64} {I Rd Wr : BitVec 64 → Prop} {Lg : G → Prop} {s : MachineState}
     {m₂ : MachineData} {P₁ P₂ : MachineState → Prop} (hl : ¬ lib s.pc) (hM₁ : ∀ q, F₁ q → ¬ M q)
-    (hM₂ : ∀ q, F₂ q → ¬ M q) (hF : ∀ q, F₁ q → ¬ F₂ q) (hWI : ∀ q, Wr q → ¬ I q)
+    (hM₂ : ∀ q, F₂ q → ¬ M q) (hF : ∀ q, F₁ q → ¬ F₂ q) (hWI : ∀ q, Wr q → F₁ q ∨ M q → ¬ I q)
     (hs : Shape F₁ M s.data) (h2 : Second F₂ M s.data m₂)
     (hs₁ : Sym.step1Acc Rd Wr Host.exe s P₁) (hs₂ : _root_.step1 Host.exe ⟨m₂, s.pc⟩ P₂) :
     StepAt lib Call Spawn tb I (Rel M F₁ F₂) Lg s (Next F₁ F₂ M P₁ P₂) := by
   obtain ⟨m, pc⟩ := s
+  have hFM : ∀ q, MappedIn m.dmem q → F₁ q ∨ M q := fun q hq ↦ Classical.byContradiction fun h ↦ by
+    simp only [not_or] at h
+    have h0 : m.dmem.get? q = none := hs q h.1 h.2
+    unfold MappedIn at hq
+    rw [h0] at hq
+    cases hq
   refine .inl ⟨hl, fun d hd ↦ ?_⟩
   have h₁ : Track (fun q ↦ ¬ M q) F₁ { m with dmem := d } m := hs.track hd.1 fun q h ↦ hd.2 q (.inl h)
   have h₂ : Track (fun q ↦ ¬ M q) F₂ { m with dmem := d } m₂ := h2.track hd.1 fun q h ↦ hd.2 q (.inr h)
@@ -114,8 +120,10 @@ theorem stepAt_two {tb : BitVec 64} {I Rd Wr : BitVec 64 → Prop} {Lg : G → P
   refine ⟨⟨⟨m₁, ⟨hP₁, ht₁.shape, m₂', ht₁.second ht₂ hM₁ hM₂, hP₂⟩,
     ⟨fun q hq ↦ ((ht₁.strip q fun h ↦ hM₁ q h hq).2 (fun h ↦ h.elim False.elim (· hq))).symm,
       fun q h ↦ h.elim (ht₁.low q) (ht₂.low q)⟩, ?_⟩,
-    fun q hq ↦ hso q fun hw ↦ hWI q hw.1.1 hq,
-    fun sp hsp' a ha hIa ↦ hWI a ((hsp sp hsp' a (mem_addrs ha).1 (mem_addrs ha).2).1.1) hIa⟩,
+    fun q hq ↦ hso q fun hw ↦ hWI q hw.1.1 (hFM q hw.1.2.2) hq,
+    fun sp hsp' a ha hIa ↦ by
+      have hw := hsp sp hsp' a (mem_addrs ha).1 (mem_addrs ha).2
+      exact hWI a hw.1.1 (hFM a hw.1.2.2) hIa⟩,
     changed_of _ fun a _ _ ↦ Site.mem_allAddrs a⟩
   have e := congrArg (fun x : MachineData ↦ ({ x with dmem := st.data.dmem } : MachineData)) ht₁.regs
   exact e.symm
@@ -137,7 +145,7 @@ theorem stepRun_two (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     (hlow : ∀ k q, F₁ q ∨ F₂ q → ((r.s k).view (arch lib Call Spawn) 0).get? q = none)
     (hM₁ : ∀ q, F₁ q → ¬ MineE L E H q) (hM₂ : ∀ q, F₂ q → ¬ MineE L E H q) (hF : ∀ q, F₁ q → ¬ F₂ q)
-    (hWI : ∀ q, Wr q → ¬ IdleW L q) {s : MachineState} {m₂ : MachineData} {P₁ P₂ : MachineState → Prop}
+    (hWI : ∀ q, Wr q → F₁ q ∨ MineE L E H q → ¬ IdleW L q) {s : MachineState} {m₂ : MachineData} {P₁ P₂ : MachineState → Prop}
     (hl : ¬ lib s.pc) (hs : Shape F₁ (MineE L E H) s.data) (h2 : Second F₂ (MineE L E H) s.data m₂)
     (hs₁ : Sym.step1Acc Rd Wr Host.exe s P₁) (hs₂ : _root_.step1 Host.exe ⟨m₂, s.pc⟩ P₂) :
     StepRun lib Call Spawn r tb L E H s fun s' H' ↦ H' = H ∧ Next F₁ F₂ (MineE L E H) P₁ P₂ s' := by
@@ -165,7 +173,7 @@ theorem runsRun_two (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) (hT : TextOk lib)
     (hlow : ∀ k q, F₁ q ∨ F₂ q → ((r.s k).view (arch lib Call Spawn) 0).get? q = none)
     (hM₁ : ∀ q, F₁ q → ¬ MineE L E H q) (hM₂ : ∀ q, F₂ q → ¬ MineE L E H q) (hF : ∀ q, F₁ q → ¬ F₂ q)
-    (hWI : ∀ q, Wr q → ¬ IdleW L q) {Q₁ Q₂ : MachineState → Prop} (s : MachineState)
+    (hWI : ∀ q, Wr q → F₁ q ∨ MineE L E H q → ¬ IdleW L q) {Q₁ Q₂ : MachineState → Prop} (s : MachineState)
     (h₁ : Eventually (Sym.step1Acc Rd Wr Host.exe) Q₁ s) :
     ∀ m₂, Shape F₁ (MineE L E H) s.data → Second F₂ (MineE L E H) s.data m₂ →
       Eventually (fun s P ↦ ¬ lib s.pc → _root_.step1 Host.exe s P) Q₂ ⟨m₂, s.pc⟩ →
@@ -235,7 +243,7 @@ theorem repl_stretch_run (hsys : lib (Kraken.label! "syscall"))
   -- placement 2: the landed release, then the landed end, at the thread's base
   have hrun₂ := (eventually_trans _ _ _ _ (release hp h₂ hS₂ hT₂ hA₂) fun st hst ↦
     done_spec hp h₂ hS₂ hst firstRow).atBase hbase
-  refine runsRun_two hsys hsp hT hlow hM₁ hM₂ hF hWI s hrun₁ m₂ hs h2 (Eventually.of_imp ?_ hrun₂)
+  refine runsRun_two hsys hsp hT hlow hM₁ hM₂ hF (fun q hw _ ↦ hWI q hw) s hrun₁ m₂ hs h2 (Eventually.of_imp ?_ hrun₂)
   intro st P hst hl
   exact (hst.resolve_left fun h ↦ hl (hlibE _ h.1)).2
 
