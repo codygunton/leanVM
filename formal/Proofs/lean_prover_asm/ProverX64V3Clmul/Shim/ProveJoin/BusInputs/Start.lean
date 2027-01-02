@@ -59,7 +59,7 @@ structure CommitReturned [Host] (cd : Nat) (x : ProverAsm.Statement.Input) (rt :
   kept : ExecKept rt S σ cold T pool wp tb cell off' sc ebl kbl mx σ' T' pool' wp' sc' own 0 st.data
   transcript : ProverAsm.Model.Transcript.Holds ps.fs t.sponge ∧ t.proof = ps.proof ∧ t.openings = [] ∧ PsPre σ' (xf mx 960) t st.data.dmem ∧ ∀ b ∈ t.heap.blocks, b ∈ own
   commitment : CommitmentKept own T' x W z mx q stack bufs zb st.data
-  layoutAt : ProverAsm.Contract.Bus.Callees.LayoutIn st.data.dmem (xf mx 1896) layout L ∧ L.placements = W.layout.placements ∧ L.taus.toList = W.layout.tableLogHeights ∧ L.rows.toList = W.rows
+  layoutAt : ProverAsm.Contract.Bus.Callees.LayoutIn st.data.dmem (xf mx 1896) layout L ∧ L.placements = ProverAsm.Model.Witness.Columns.stackedPlacements W.layout ∧ L.taus.toList = W.layout.tableLogHeights ∧ L.rows.toList = W.rows
   sides : ∀ d, (∀ p, InRange (xf mx 1896) 208 p ∨ InRegions layout p → d.get? p = st.data.dmem.get? p) → SidesAt d mx W
   columnsAt : columns.map (·.1) = vecVecFree st.data.dmem (xf mx 1848) ++ vecVecFree st.data.dmem (xf mx 1872) ∧ VecOk st.data.dmem (xf mx 1848) ∧ VecOk st.data.dmem (xf mx 1872) ∧
     ∀ r ∈ vecVecReads st.data.dmem (xf mx 1848) ++ vecVecReads st.data.dmem (xf mx 1872), ∃ c ∈ columns, Shim.Drop.Within r.1 r.2 c.1 c.2
