@@ -19,7 +19,7 @@ public section
 /-- **One turn of the four-lane loop**, with its eight stores. -/
 theorem c102_packed [Host] : C102Packed := by
   intro k old rk O half B q d0 st hp hB hq hnw hpc hI
-  refine (block_turn hp hB hq hnw hpc hI).mono fun s ⟨hbr, hI'⟩ ↦ ⟨?_, hI', fun j ↦ ⟨?_, ?_⟩⟩
+  refine (block_turn (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) hp hB hq hnw (fun _ _ ↦ ⟨trivial, trivial⟩) hpc hI).step1.mono fun s ⟨hbr, hI'⟩ ↦ ⟨?_, hI', fun j ↦ ⟨?_, ?_⟩⟩
   · rcases hbr with ⟨h, hlt⟩ | ⟨h, heq⟩
     · rw [ite_eq_left hlt]
       exact h

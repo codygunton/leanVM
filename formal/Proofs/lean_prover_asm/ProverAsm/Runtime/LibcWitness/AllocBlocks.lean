@@ -89,7 +89,8 @@ sym_block e_pn2 := exec pn2 (init [])
 sym_block e_pn3 := exec pn3 (init [])
 sym_block e_pn4 := exec pn4 sPn4
 sym_block e_fr := exec fr sRet
-sym_block e_cxa := exec cxa sRet
+sym_block e_cxa := exec cxa0 (init [])
+sym_block e_cxar := exec cxar sRet
 
 end
 

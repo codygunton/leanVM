@@ -468,7 +468,7 @@ theorem drain_alone (hd : NativeRustcX64.Placed ParallelDrain.code k) (ho : Nati
       exact ⟨live_mapped hrt P.live.1 h, hf.1, fun h' ↦ hf.2.2 0 hT (LibcWitness.inScratch_of_lineTok h')⟩
     · exact hloc q (.inl (.inl (.inr (in_scratch hstk (h.in80 hstk)))))
   have hT4 : 4 * T < 2 ^ 64 := by
-    have : workerBytes * T < 2 ^ 63 := (hrt.2.1.2.2 _ P.live.2.1).2.2.2.1
+    have : workerBytes * T < 2 ^ 63 := Nat.lt_trans (hrt.2.1.2.2 _ P.live.2.1).2.2.2.1 (by decide)
     unfold workerBytes at this
     omega
   refine (entry_run hd ho (D := D) L hown hs E hprex hT4 htn ?_ ?_ ?_ ?_ hrest hLoc hK0 hKpx hrt').bind fun st h ↦ ?_

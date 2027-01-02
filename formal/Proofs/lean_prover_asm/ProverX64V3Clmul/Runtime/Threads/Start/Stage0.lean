@@ -62,7 +62,7 @@ theorem off_dtors {q : BitVec 64} (h : InRange (addrOf dtorsKeyLabel) 8 q) :
 (`StartWordsApart.blocks`). -/
 theorem dtors_apart (hw : StartWordsApart L i tb box tp dp p wp np nl num) :
     (∀ w ∈ startTlsWords, ∀ q, InRange (blockOf tb (addrOf w.1)) w.2 q → ¬ InRange (addrOf dtorsKeyLabel) 8 q) ∧
-    (∀ q, InRange (addrOf dtorsKeyLabel) 8 q → ¬ InRange ((L.tls i).1 + L.errnoOff) 4 q) ∧
+    (∀ q, InRange (addrOf dtorsKeyLabel) 8 q → ¬ InRange ((L.tb i) + L.errnoOff) 4 q) ∧
     (∀ q, InRange (addrOf dtorsKeyLabel) 8 q → ¬ InRange tp 40 q) := by
   have hb := hw.blocks
   unfold startBlocks at hb
@@ -144,8 +144,14 @@ theorem common_trX {rt : Runtime} {sp : BitVec 64} (h : StartCommon rt sp tb tp 
       have hi : StartImage q := .inr (.inr (.inr (.inl hq)))
       hoff q (ko_img hi) (hX.image q hi),
     fun l hl ↦ wa_tr (h.image.2.2.2 l hl) (by decide) fun q hq ↦
-      have hi : StartImage q := .inr (.inr (.inr (.inr ⟨l, hl, in_sub (o := 8) hq (by decide) (by decide)⟩)))
+      have hi : StartImage q := .inr (.inr (.inr (.inr (.inl ⟨l, hl, in_sub (o := 8) hq (by decide) (by decide)⟩))))
       hoff q (ko_img hi) (hX.image q hi)⟩
+  roMapped := ⟨fun l hl ↦ ⟨mp_tr (h.roMapped.1 l hl).1 (by decide) fun q hq ↦
+      have hi : StartImage q := .inr (.inr (.inr (.inr (.inl ⟨l, hl, hq⟩))))
+      hoff q (ko_img hi) (hX.image q hi), (h.roMapped.1 l hl).2⟩,
+    mp_tr h.roMapped.2.1 (by decide) fun q hq ↦
+      have hi : StartImage q := .inr (.inr (.inl hq))
+      hoff q (ko_img hi) (hX.image q hi), h.roMapped.2.2⟩
   rtGot := fun l hl ↦ wa_tr (h.rtGot l hl) (by decide) fun q hq ↦
     hoff q (ko_img (.inr (.inl ⟨l, hl, hq⟩))) (hX.image q (.inr (.inl ⟨l, hl, hq⟩)))
   stack := ⟨hmap, h.stack.noWrap, h.stack.align⟩
@@ -155,6 +161,7 @@ theorem common_trX {rt : Runtime} {sp : BitVec 64} (h : StartCommon rt sp tb tp 
       words := mp_tr h.handle.words (by decide) fun q hq ↦ hoff q (ko_words hq) (hX.words q hq)
       arcNoWrap := h.handle.arcNoWrap
       align := h.handle.align
+      nz := h.handle.nz
       name := wa_tr h.handle.name (by decide) fun q hq ↦
         have hw := in_sub2 (o := 16) (o' := 24) hq (by decide) (by decide) (by decide)
         hoff q (ko_words hw) (hX.words q hw)
@@ -170,6 +177,10 @@ theorem common_trX {rt : Runtime} {sp : BitVec 64} (h : StartCommon rt sp tb tp 
     hoff q (ko_workers hw) (hX.workers q hw)
   dtors := hD
   gotNoWrap := h.gotNoWrap
+  vtNoWrap := h.vtNoWrap
+  dtorsFn := mp_tr h.dtorsFn (by decide) fun q hq ↦
+    have hi : StartImage q := .inr (.inr (.inr (.inr (.inr hq))))
+    hoff q (ko_img hi) (hX.image q hi)
 
 /-- The closure's data carried to `d'`. -/
 theorem closure_trX (h : StartClosure d dp p num) : StartClosure d' dp p num where
@@ -183,6 +194,8 @@ theorem closure_trX (h : StartClosure d dp p num) : StartClosure d' dp p num whe
     have hb := in_sub (o := 32) hq (by decide) (by decide); hoff q (ko_dp hb) (hX.dp q hb)
   num := wa_tr h.num (by decide) fun q hq ↦
     have hb := in_sub (o := 40) hq (by decide) (by decide); hoff q (ko_dp hb) (hX.dp q hb)
+  dpMapped := mp_tr h.dpMapped (by decide) fun q hq ↦ hoff q (ko_dp hq) (hX.dp q hq)
+  dpNoWrap := h.dpNoWrap
 
 /-- The box carried to `d'`, none of its bytes in `X` (`hXb`). -/
 theorem box_trX (hXb : ∀ q, InRange box 24 q → ¬ X q) (h : StartBox d box tp dp p num) :
@@ -204,6 +217,8 @@ theorem box_trX (hXb : ∀ q, InRange box 24 q → ¬ X q) (h : StartBox d box t
   num := wa_tr h.num (by decide) fun q hq ↦
     have hb := in_sub (o := 40) hq (by decide) (by decide); hoff q (ko_dp hb) (hX.dp q hb)
   noWrap := h.noWrap
+  dpMapped := mp_tr h.dpMapped (by decide) fun q hq ↦ hoff q (ko_dp hq) (hX.dp q hq)
+  dpNoWrap := h.dpNoWrap
 
 omit hX in
 theorem fresh_trX (htls : StartTlsIn L i tb)
@@ -228,6 +243,8 @@ theorem record_trX (h : StartRecord d p wp num) : StartRecord d' p wp num where
       hoff q (ko_workers hb) (hX.workers q hb), hn⟩
   once := wa_tr h.once (by decide) fun q hq ↦ hoff q (ko_once hq) (hX.once q hq)
   handle := mp_tr h.handle (by decide) fun q hq ↦ hoff q (ko_rec hq) (hX.handle q hq)
+  poolNoWrap := h.poolNoWrap
+  noWrap := h.noWrap
 
 end
 
@@ -266,7 +283,7 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
 at `M`. -/
 theorem adv_entry (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (hlib : LibOffProg lib)
+    (hlib : TextOk lib)
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {tb sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M k : Nat}
     (hpl : Placed ProverX64V3Clmul.Runtime.ThreadStart.code k)
@@ -274,7 +291,7 @@ theorem adv_entry (hsys : lib (Kraken.label! "syscall"))
     (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num) {Inv : MachineState → Prop}
     (hG : Guard r i F R Lg Inv n n M) (hI : InvOk lib sp Inv)
-    (hcnt : CountOn r i F tp o n M) (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q) :
+    (hcnt : CountOn r i F tp o n M) (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q) :
     Advance r i n tb F (StartRd L i box tp dp p wp np nl num) (fun _ ↦ R) rt sp box tp dp p wp np x0 num nl o
       M 0 := by
   intro s m hmM hp hs
@@ -305,7 +322,7 @@ theorem adv_entry (hsys : lib (Kraken.label! "syscall"))
   rcases frame_keep hsys hsp r i n hlib hy hG (b := sp - 80#64) (len := 88)
       (fun q hq ↦ hstk q (hfr q hq)) (fun q hF hq ↦ hFW q (.inl (hstk q (hfr q hq))) hF)
       (fun q hq hd ↦ hap q (off_dtors hd) (hfr q hq))
-      (Ok := StartPlace lib) (fun _ h ↦ CodePc.prog h.code) (fun _ h ↦ .inr (.inl h.code)) hI.code hw hp hmM with
+      (Ok := StartPlace lib) (fun _ h ↦ .inr (.inl h.code)) hI.code hw hp hmM with
     hrun | ⟨m', s', hm, hm', ⟨⟨hT, -, hrdi, hdf⟩, hso⟩, hp2, hq2, -⟩
   · exact .inl hrun
   refine .inr (.inr ⟨1, s', m', by decide, hm, hm', hp2, ?_⟩)

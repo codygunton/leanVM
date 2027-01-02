@@ -4,6 +4,8 @@ import ProverAsm.Heavy
 public import ProverX64V3Clmul.Mle.FoldLadder.Exec
 public import ProverX64V3Clmul.Pool.Basic
 public import ProverX64V3Clmul.Block
+public import ProverX64V3Clmul.Mle.NoMem
+public import ProverAsm.Runtime.RegsIn
 public import ProverX64V3Clmul.Mle.EqEval.Facts
 public import ProverX64V3Clmul.Mle.FillDbl.BlockLoop
 public import ProverX64V3Clmul.Mle.FillDbl.LevelStep
@@ -177,17 +179,17 @@ end
 public section
 
 variable [Host] {k : Nat} {F buf pend ax : BitVec 64} {len : Nat} {m1 : MachineData} {p : E}
-  {cur : ProverAsm.Mle.Buf E}
+  {cur : ProverAsm.Mle.Buf E} {Rd Wr : BitVec 64 → Prop}
 
 /-- **The pass**: from `L5` with `i < half` entries done, the rest, to `L2` (26) with the buffer
 holding `ladderPass p half cur`. -/
 theorem inner_run (hp : Placed code k) (hbm : Mapped m1.dmem buf (24 * len))
-    (hbnw : NoWrap buf (24 * len)) {half : Nat} {R : MachineState → Prop}
+    (hbnw : NoWrap buf (24 * len)) (hRb : ∀ i < 24 * len, Rd (buf + BitVec.ofNat 64 i) ∧ Wr (buf + BitVec.ofNat 64 i)) {half : Nat} {R : MachineState → Prop}
     (cont : ∀ st, st.pc = Host.addrOf (k + 26) → Base F buf pend len m1 st.data →
       reg st.data .rax = ax → reg st.data .r14 = BitVec.ofNat 64 half →
-      BufAt st.data.dmem buf len (ProverAsm.Mle.ladderPass p half cur) → Eventually (step1 Host.exe) R st) :
+      BufAt st.data.dmem buf len (ProverAsm.Mle.ladderPass p half cur) → Eventually (step1Acc Rd Wr Host.exe) R st) :
     ∀ n i (st : MachineState), half - i = n → AtL5 k F buf pend ax len m1 p cur half i st →
-      Eventually (step1 Host.exe) R st := by
+      Eventually (step1Acc Rd Wr Host.exe) R st := by
   intro n
   induction n with
   | zero => intro i st h L; have := L.hi; omega
@@ -228,7 +230,8 @@ theorem inner_run (hp : Placed code k) (hbm : Mapped m1.dmem buf (24 * len))
   -- The bounds' registers.
   have hrcxT : (reg d .rcx).toNat = 2 * i := by
     rw [hrcx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-  refine walk_then hp wPre hwf ⟨trivial, trivial, trivial, trivial⟩ hpc hm
+  have hin : EnvIn Rd Wr env := .of ⟨roIn (by simp [env]) fun j hj ↦ by rw [hA, addr_ofNat_add]; exact (hRb _ (by omega)).1, trivial⟩
+  refine walk_thenIn hp wPre hwf hin ⟨trivial, trivial, trivial, trivial⟩ hpc hm
     ⟨fun st' h ↦ ?_, fun st' h ↦ ?_, fun st' h ↦ ?_, trivial⟩
   · -- `2i = R10`: never.
     have hc := cmp_eq_regs h.2.1.1
@@ -270,8 +273,8 @@ theorem inner_run (hp : Placed code k) (hbm : Mapped m1.dmem buf (24 * len))
     have := hk8.slice' 7 39 (by rw [b8_len]; decide)
     rwa [site_eq, b8_offset] at this
   have hlE : ProverAsm.FieldLanes64.Sites.E_314883.e314883Prog.length = 39 := by decide
-  refine eventually_trans _ _ _ _ (eventually_of_directives hkE
-    (Q := Eventually (step1 Host.exe) R) ?_) fun _ h ↦ h
+  refine Eventually.bindR (eventuallyAcc_of_directives hkE e314883_noMem
+    (Q := Eventually (step1Acc Rd Wr Host.exe) R) ?_) fun _ h ↦ h
   rw [hlE, sizesFrom_eq_ofFn]
   -- The site multiplies `a = p` (XMM1 to XMM3) by `b = lo + hi` (XMM6, XMM5, RBP) and adds `c = lo`.
   refine ProverAsm.FieldLanes64.Sites.E_314883.e314883_spec _ d1 _ _ _ (ProverAsm.Mle.F192.ofE p)
@@ -445,7 +448,8 @@ theorem inner_run (hp : Placed code k) (hbm : Mapped m1.dmem buf (24 * len))
         by_cases hlt : x < i
         · simpa only [hlt, show x < i + 1 from by omega, ite_true] using this
         · simpa only [hlt, show ¬ x < i + 1 from by omega, ite_false] using this
-  refine walk_then hp wPost hwf'.toWFRo ⟨trivial, trivial, trivial⟩
+  have hin' : EnvIn Rd Wr env' := .of ⟨rwIn fun j hj ↦ by rw [hBp, addr_ofNat_add]; exact hRb _ (by omega), trivial⟩
+  refine walk_thenIn hp wPost hwf'.toWFRo hin' ⟨trivial, trivial, trivial⟩
     (by show _ = Host.addrOf (k + 95); rw [show k + 56 + 39 = k + 95 by omega]) hm'
     ⟨fun st3 h ↦ ?_, fun st3 h ↦ ?_, trivial⟩
   · -- `i + 1 < half`: the next entry.

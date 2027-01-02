@@ -92,7 +92,7 @@ theorem direct_step (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib 
     rw [ht] at ht'; cases ht'
     exact ⟨hb, by simp [Sys.view, Sys.set, Arch.view], fun j hj ↦ by simp [Sys.set, hj]⟩
   | sleep ht' _ _ hw => rw [ht] at ht'; cases ht'; simp [arch, hns] at hw
-  | wake _ ht' _ _ hk => rw [ht] at ht'; cases ht'; simp [arch, hns] at hk
+  | wake _ _ ht' _ _ hk => rw [ht] at ht'; cases ht'; simp [arch, hns] at hk
   | spurious ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
   | resume ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
   | spawn _ ht' _ _ _ hs => rw [ht] at ht'; cases ht'; exact absurd (hsp _ _ _ _ _ _ hs.1) hl

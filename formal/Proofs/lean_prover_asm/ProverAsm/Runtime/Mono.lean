@@ -213,9 +213,13 @@ theorem TlsGetAddrSpec.up {tb : BitVec 64} (h : TlsGetAddrSpec rt S tb) (hle : S
     fun _ _ hm ⟨⟨σ', p, l, x⟩, d⟩ => ⟨⟨σ', RtPost.up hm.1.1 hle p, l, x⟩, d⟩
 
 theorem CxaThreadAtexitSpec.up (h : CxaThreadAtexitSpec rt S) (hle : S ≤ S') :
-    CxaThreadAtexitSpec rt S' := fun σ =>
+    CxaThreadAtexitSpec rt S' := fun σ m hm hc hd =>
+  (h σ m (RtPre.down hle hm) hc hd).mono fun _ => .imp_left
+    fun ⟨a, b, ⟨σ', p, l⟩, d⟩ => ⟨a, b, ⟨σ', RtPost.up hm.1 hle p, l⟩, d⟩
+
+theorem CxaReturnsSpec.up (h : CxaReturnsSpec rt S) (hle : S ≤ S') : CxaReturnsSpec rt S' := fun σ =>
   Spec.weaken (h σ) (fun _ ⟨a, r⟩ => ⟨RtPre.down hle a, r⟩)
-    fun _ _ hm ⟨⟨σ', p, l⟩, d⟩ => ⟨⟨σ', RtPost.up hm.1.1 hle p, l⟩, d⟩
+    fun _ _ hm ⟨⟨⟨σ', p, l⟩, e⟩, d⟩ => ⟨⟨⟨σ', RtPost.up hm.1.1 hle p, l⟩, e⟩, d⟩
 
 theorem MallocSpec.up (h : MallocSpec rt S) (hle : S ≤ S') : MallocSpec rt S' := fun σ =>
   Spec.weaken (h σ) (fun _ ⟨a, r⟩ => ⟨RtPre.down hle a, r⟩)

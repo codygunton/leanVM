@@ -124,21 +124,6 @@ theorem pairs (hp : Placed code k) (he : LEntry c) (hE : GS c E) (hsz : v.t.size
 
 /-! ## A scalar -/
 
-/-- A ghost address of the frame, as a leaf leaves it in a register. -/
-theorem TAt.ptr0 {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {S1 : SState} {st' : MachineState} (hA : TAt k c A P g st) (h0 : fr0 A = true)
-    (hm : Match (A.envAt k g st.data) S1 st'.data) {r : Reg64} {o : Nat} (hs : S1.reg r = some (.ptr 0 (.ofNat o))) : reg st'.data r = c.l + BitVec.ofNat 64 o := by
-  refine (hm.regs r _ hs).trans ?_
-  show (A.envAt k g st.data).base 0 + BitVec.ofInt 64 (o : Int) = _
-  rw [show (A.envAt k g st.data).base 0 = c.l from Env.base_eq (reg0 hA.fixed h0), BitVec.ofInt_natCast]
-
-omit [Host] in
-/-- An element from its three words. -/
-theorem elem_words {d : DataMem} {p : BitVec 64} {y : LeanVM.Parameters.E} {w : Nat → BitVec 64} (hw : ∀ i < 3, WordAt d (p + BitVec.ofNat 64 (8 * i)) 8 (w i).toNat) (hy : ∀ i < 3, w i = limb (toF y) i) :
-    ElemAt d p y := elemAt_iff.mpr fun i hi o ho ↦ by
-  have := known_of (hw i hi) ho
-  rw [BitVec.add_assoc, ← BitVec.ofNat_add, hy i hi] at this
-  exact this
-
 /-- **`add_scalar` of an element of the frame**, from a template with the frame alone. -/
 theorem send_one {A B : Cut2} {cts : List Nat} {S1 : SState} {lim : List (Nat × Nat × Nat)} {o i : Nat} {y : LeanVM.Parameters.E} {x : Rx} {g : Nat → BitVec 64} (hp : Placed code k) (he : LEntry c)
     (hadd : AddScalarAt c.rt S) (hSi : addScalarStack S ≤ 32760) (hE : GS c E) (hw : run code jumpTargets cts A.i A.S = some [⟨[], S1, .call addScalarSym B.i⟩])

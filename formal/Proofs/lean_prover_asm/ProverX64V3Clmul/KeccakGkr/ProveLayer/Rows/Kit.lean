@@ -137,7 +137,7 @@ theorem fixed_l (h : Fixed (blank c) 74472 g) : g 17 = c.l := by
   exact (BitVec.add_left_inj _).mp this
 
 omit [Host] in
-/-- Ghost `5` is RBP's value in the body. -/
+/-- Ghost `7` is RBP's value in the body. -/
 theorem fixed_rbp (h : Fixed (blank c) 74472 g) : g Reg64.rbp.idx = rspOf c.m0 - 8#64 := (h.regs .rbp).trans (get64_set64_self (c.m0.regs.set64 .rsp (c.l + 74472#64)) .rbp _)
 
 omit [Host] in

@@ -56,7 +56,7 @@ sym_walk fP := run codeP ProverX64V3Clmul.Pool.TopologyPerfCores.jumpTargets [] 
   (wst [840, 8] [1] [(.rsp, .ptr 0 832)] [(gotLabel "malloc", 1)] [⟨1, 0, 8, .label "malloc"⟩])
 sym_walk fH := run codeP ProverX64V3Clmul.Pool.TopologyPerfCores.jumpTargets [] 10
   (wst [840] [] [(.rsp, .ptr 0 8), (.rax, .lit 0)])
-sym_walk fM := run lib0 [] [] 278 (wst [8, 8, 8] [0, 1, 2] [(.rsp, .ptr 0 0)] [] [⟨1, 0, 8, .lit 536870912⟩, ⟨2, 0, 8, .lit 0⟩] [(.lit 268435456, 1, 0), (.lit 268435464, 2, 0)])
+sym_walk fM := run lib0 [] [] 279 (wst [8, 8, 8] [0, 1, 2] [(.rsp, .ptr 0 0)] [] [⟨1, 0, 8, .lit 536870912⟩, ⟨2, 0, 8, .lit 0⟩] [(.lit 268435456, 1, 0), (.lit 268435464, 2, 0)])
 sym_walk fM2 := run lib0 [] [] (off 22) (wst [8, 8, 8] [0, 1, 2] [(.rsp, .ptr 0 0)] [] [⟨1, 0, 8, .lit 536870912⟩, ⟨2, 0, 8, .lit 0⟩] [(.lit 268435456, 1, 0), (.lit 268435464, 2, 0)])
 sym_walk fM3 := run lib0 [] [] (off 30) (wst [8, 8, 8] [0, 1, 2] [(.rsp, .ptr 0 0)] [] [⟨1, 0, 8, .lit 536870912⟩, ⟨2, 0, 8, .lit 0⟩] [(.lit 268435456, 1, 0), (.lit 268435464, 2, 0)])
 sym_walk fM4 := run lib0 [] [] (off 26) (wst [8, 8, 8] [0, 1, 2] [(.rsp, .ptr 0 0), (.r8, .lit 0)] [] [⟨1, 0, 8, .lit 536870912⟩, ⟨2, 0, 8, .lit 0⟩] [(.lit 268435456, 1, 0), (.lit 268435464, 2, 0)])
@@ -437,7 +437,7 @@ theorem malloc_full {kl : Nat} (hp : NativeRustcX64.Placed lib0 kl) (hf : Full m
     Eventually (OnlyW Wr) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ st'.data.dmem = m.dmem ∧ st'.data.regs.get64 .rax = 0#64 ∧
       st'.data.regs.get64 .r13 = m.regs.get64 .r13 ∧ st'.data.regs.get64 .rbp = m.regs.get64 .rbp) st := by
   have k0 : Kp m m := ⟨rfl, rfl, rfl, rfl⟩
-  refine mwalk hp hf hs fM trivial trivial rfl (hpc.trans (hp.label (j := 278) (by decide +kernel))) hd fun st1 hm1 hpc1 hd1 ↦ ?_
+  refine mwalk hp hf hs fM trivial trivial rfl (hpc.trans (hp.label (j := 279) (by decide +kernel))) hd fun st1 hm1 hpc1 hd1 ↦ ?_
   have k1 := k0.next hm1 hd1 rfl rfl rfl
   refine mwalk hp (k1.full hf) (k1.stack hs) fM2 trivial trivial rfl (Eq.trans hpc1 (hp.label (j := off 22) (by decide +kernel))) rfl fun st2 hm2 hpc2 hd2 ↦ ?_
   have k2 := k1.next hm2 hd2 rfl rfl rfl

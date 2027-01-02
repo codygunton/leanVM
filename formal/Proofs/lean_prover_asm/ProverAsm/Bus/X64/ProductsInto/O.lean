@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Bus.X64.ProductsInto.Facts
+public import ProverAsm.Bus.X64.ProductsInto.In
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.ProductsInto.Facts
@@ -33,7 +33,7 @@ theorem wO_tr : (List.range 1536).all (fun q => decide
   decide +kernel
 
 section
-variable [Host] {k S Sm : Nat} {cur : List E} {m0 : MachineData}
+variable [Host] {k S Sm : Nat} {cur : List E} {m0 : MachineData} {ρ : RunCfg}
 
 /-- The transpose's bytes at the call. -/
 theorem tr_at {rt : Runtime} (hpre : ProductsIntoPre rt S cur m0) (hS : 3704 ≤ S) {g : Nat → BitVec 64} {st st1 : MachineState}
@@ -64,14 +64,18 @@ theorem tr_at {rt : Runtime} (hpre : ProductsIntoPre rt S cur m0) (hS : 3704 ≤
   rfl
 
 /-- **The vertical loop's head**: the transpose, then `memcpy`, to `mc`. -/
-theorem o_step {rt : Runtime} (hp : Placed code k) (hpre : ProductsIntoPre rt S cur m0) (hS : 3704 ≤ S) (hcpy : MemcpySpec rt Sm)
+theorem o_step (hE : ρ.Acc) (hI : PiIn ρ S cur m0) (hp : Placed code k) (hpre : ProductsIntoPre ρ.rt S cur m0) (hS : 3704 ≤ S) (hcpy : MemcpyFn ρ Sm)
     (hSm : Sm + 3704 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hout cur m0) o (Po S cur m0) g st) :
-    Eventually (step1 Host.exe)
+    Eventually ρ.tr
       (fun st' => ∃ g', At2 k m0 48 (Out S m0) (Hout cur m0) mc (Pmc S cur m0) g' st' ∧ g' 22 = g 22) st := by
   have hP := hA.p
   have hB := hP.toBase
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wO ⟨rfl, trivial⟩ ?_
+  have hin5 : ∀ d, ∀ i < 1536, ρ.Rd d (g 24 + BitVec.ofNat 64 i) := fun d i hi => by
+    have := hP.blk
+    rw [hP.inb, addr_add]; exact hI.inp d _ (by omega)
+  refine At2.walkA hE hp hA (base_in hE hpre hS hI hA hB rfl (by decide) (by decide) rfl rfl ⟨roIn (by decide) (hin5 _), trivial⟩)
+    (cuts := cuts) (jt := jumpTable code) wO ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   obtain ⟨h0, h1, h2, h3, h4⟩ := regions_base (k := k) (c := o) rfl g st.data
   have h5 : (o.envAt k g st.data).regions[5]? = some (g 24, 1536) := rfl
@@ -137,11 +141,19 @@ theorem o_step {rt : Runtime} (hp : Placed code k) (hpre : ProductsIntoPre rt S 
     obtain ⟨hlc1, -, -⟩ := id hB.loc
     have hlc3 := (loc_range hpre hS hB.loc).2.2
     rw [hrsp, l8]; omega
-  have hrule : DataRule rt (CopyMem Sm st1.data) st1.data :=
+  have hrule : DataRule ρ.rt (CopyMem Sm st1.data) st1.data :=
     DataRule.sub hpre.1 (CallRule.of hal hPc.2.2) hM1.wr fun a h =>
       .inl (scratchRet_of_scratch' (h.elim (fun h => (scratch_iff hpre).mpr (by have := hdst h; omega))
         (below_locRet hpre hS hSm hB.loc hrsp)))
-  refine Eventually.mono (At2.call hA hm hpc hcpy ⟨hPc.1, hPc.2.1, hrule⟩ rfl (B := mc) (H' := Hout cur m0)
+  have hl2 : ∀ (b : BitVec 64), (g 20).toNat ≤ b.toNat → b.toNat + 1536 ≤ (g 20).toNat + 3584 → ∀ q, InRange b 1536 q →
+      ρ.Rd st1.data.dmem q ∧ ρ.Wr st1.data.dmem q := fun b h1 h2 q hq => by
+    rw [inRange_iff (by omega)] at hq
+    refine hE.stk _ _ (hI.stk q ?_)
+    exact scratchRet_of_scratch' ((scratch_iff hpre).mpr (by omega))
+  refine Eventually.monoR (At2.callR hA hm hpc hcpy.spec ⟨⟨⟨hPc.1, hPc.2.1, hrule⟩,
+      fun q hq => (hl2 _ (by rw [e448]; omega) (by rw [e448]; omega) q (by rw [hrsi, hrdx] at hq; exact hq)).1,
+      fun q hq => (hl2 _ (by rw [e1984]; omega) (by rw [e1984]; omega) q (by rw [hrdi, hrdx] at hq; exact hq)).2⟩,
+      fun q hq => hI.stk q (scratchRet_of_scratch' (below_locRet hpre hS hSm hB.loc hrsp hq))⟩ rfl (B := mc) (H' := Hout cur m0)
     (P' := Pmc S cur m0) (σ := []) (res := []) (resM := []) (p := 5) (lim := dirtyB)
     (clim := [(3, 1984, 3520)]) (cp := []) (Rc := scratch st1.data Sm) (by decide +kernel)
     fun st2 hq => ?_) fun st2 h => ⟨_, h, rfl⟩

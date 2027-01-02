@@ -316,7 +316,7 @@ theorem run_claim (hp : Placed code k) {kL kLin S'' : Nat} (hpL : Placed ProverX
     {stop : MachineState → Prop} (hstop : ∀ st, ClaimNull (runCalls k) st → stop st) :
     ClaimRunAlloc rt S T tbs ids (forEachJob runTrampoline e.data vt e.nBlocks) cell e.Inv e.J e.eff (blocksW (bufsRanges e.bufs))
       (fun _ ↦ e.Rd) e.calls stop := by
-  intro cl hcl m hpre hgs _
+  intro cl hcl m hpre hgs _ _
   have hx := RunEnv.ok (tb := tbs cl.worker) (ids := ids) he (Nat.add_le_add_right hbud 1328) hgot hcl hpre hgs
   have hentry : (forEachJob runTrampoline e.data vt e.nBlocks).entry = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hentry]

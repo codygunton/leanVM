@@ -2,6 +2,7 @@ module
 
 import ProverAsm.Heavy
 public import ProverX64V3Clmul.Mle.MleEval.Low
+public import ProverAsm.Runtime.RegsIn
 public import ProverX64V3Clmul.Pool.MleEvalPar.Eval
 
 /-!
@@ -125,6 +126,12 @@ structure RowPre [Kraken.Labels] (X : RowCtx) (m1 : MachineData) : Prop where
   bufWp : Apart X.buf (24 * X.R) X.wp (192 * X.W8)
   bufTp : Apart X.buf (24 * X.R) X.tp (8 * (X.R * X.P))
 
+/-- **The loop's bytes are the run's**: it writes the rows, and reads the weights and the table. -/
+structure RowIn (X : RowCtx) (Rd Wr : BitVec 64 → Prop) : Prop where
+  buf : ∀ i < 24 * X.R, Rd (X.buf + BitVec.ofNat 64 i) ∧ Wr (X.buf + BitVec.ofNat 64 i)
+  wp : ∀ i < 192 * X.W8, Rd (X.wp + BitVec.ofNat 64 i)
+  tp : ∀ i < 8 * (X.R * X.P), Rd (X.tp + BitVec.ofNat 64 i)
+
 end
 
 public section
@@ -169,12 +176,12 @@ end
 
 public section
 
-variable [Host] {k : Nat} {X : RowCtx} {m1 : MachineData}
+variable [Host] {k : Nat} {X : RowCtx} {m1 : MachineData} {Rd Wr : BitVec 64 → Prop}
 
 /-- **One chunk**: from `L22` after `c` chunks, `L22` after `c + 1`, or past the last 129. -/
-theorem dot_step (hp : Placed code k) (hpre : RowPre X m1) {h c : Nat} {st : MachineState}
+theorem dot_step (hp : Placed code k) (hpre : RowPre X m1) (hg : RowIn X Rd Wr) {h c : Nat} {st : MachineState}
     (D : DotAt k X m1 h c st) :
-    Eventually (step1 Host.exe) (fun st' ↦ DotAt k X m1 h (c + 1) st' ∨ AtFold k X m1 h st') st := by
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ DotAt k X m1 h (c + 1) st' ∨ AtFold k X m1 h st') st := by
   obtain ⟨hpc, B, hrcx, hr12, hr15, hr9, hr10, hlt, hc, hacc, hrows⟩ := D
   have hP := hpre.hP
   have hwnw : X.wp.toNat + 192 * X.W8 ≤ 2 ^ 64 := hpre.wpNW
@@ -213,6 +220,12 @@ theorem dot_step (hp : Placed code k) (hpre : RowPre X m1) {h c : Nat} {st : Mac
     · intro r r' _ _ _ _ hro _ h1 _
       have : r < 2 := (List.getElem?_eq_some_iff.mp h1).1
       exact absurd (show r ∈ [0, 1] by simp; omega) hro
+  have hin : EnvIn Rd Wr env := .of ⟨roIn (by simp [env]) fun t ht ↦ by
+      show Rd (X.wp + BitVec.ofNat 64 (192 * c) + BitVec.ofNat 64 t)
+      rw [addr_ofNat_add]; exact hg.wp _ (by omega),
+    roIn (by simp [env]) fun t ht ↦ by
+      show Rd (X.tp + BitVec.ofNat 64 (8 * (h * X.P) + 64 * c) + BitVec.ofNat 64 t)
+      rw [addr_ofNat_add]; exact hg.tp _ (by omega), trivial⟩
   have hm : Match env dotS d := by
     have h0 := match_ofMachine_ro (m := d) (regions := [(b0, 192), (b1, 64)])
       (vars := fun _ ↦ 0) (ret := 0) (ro := [0, 1]) (sregions := [192, 64])
@@ -321,7 +334,7 @@ theorem dot_step (hp : Placed code k) (hpre : RowPre X m1) {h c : Nat} {st : Mac
       omega
     · rw [decide_eq_false hl, show 64 + 64 * c = 64 * X.W8 by omega]
       simp
-  refine walk_then hp wDot hwf ⟨trivial, trivial, trivial⟩ hpc hm
+  refine walk_thenIn hp wDot hwf hin ⟨trivial, trivial, trivial⟩ hpc hm
     ⟨fun st1 h1 ↦ ?_, fun st1 h1 ↦ ?_, trivial⟩
   · obtain ⟨hm1, hc1, hpc1⟩ := h1
     have hc' : (SBool.not (.cmp .eq .W64 (.reg .rdx) (.bin .add .W64 (.lit 64) (.reg .r10)))).eval env = true :=
@@ -340,15 +353,15 @@ theorem dot_step (hp : Placed code k) (hpre : RowPre X m1) {h c : Nat} {st : Mac
     exact .done _ (.inr ⟨hpc1, B1, h1rcx, h1r12, h1r15, hlt, hacc1, hrows1⟩)
 
 /-- **The chunk loop**: from `L22` after `c` chunks, 129. -/
-theorem dot_run (hp : Placed code k) (hpre : RowPre X m1) {h : Nat} :
+theorem dot_run (hp : Placed code k) (hpre : RowPre X m1) (hg : RowIn X Rd Wr) {h : Nat} :
     ∀ (e c : Nat) (st : MachineState), e = X.W8 - c → DotAt k X m1 h c st →
-      Eventually (step1 Host.exe) (AtFold k X m1 h) st := by
+      Eventually (step1Acc Rd Wr Host.exe) (AtFold k X m1 h) st := by
   intro e
   induction e with
   | zero => intro c st he D; have := D.clt; omega
   | succ e ih =>
     intro c st he D
-    refine Eventually.bind (dot_step hp hpre D) fun st' h' ↦ ?_
+    refine Eventually.bindR (dot_step hp hpre hg D) fun st' h' ↦ ?_
     rcases h' with D' | F
     · exact ih (c + 1) st' (by omega) D'
     · exact .done _ F

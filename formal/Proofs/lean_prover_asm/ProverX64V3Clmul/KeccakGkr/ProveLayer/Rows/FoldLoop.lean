@@ -139,7 +139,7 @@ theorem kE : edgeT σE c9299 c9302 1 w9299.S0 limF [] [] = true := by decide +ke
 
 def keepsC (σ : List (Nat × Sym)) : Bool := (List.range 130).all fun j ↦ (decide (100 ≤ j) && decide (j < 124)) || j == 55 || decide (sv σ j = .var j)
 
-theorem kkN : keepsC σN = true ∧ sv σN 55 = .bin .add .W64 (.var 55) (.lit 96) := by decide +kernel
+theorem kkN : keepsC σN = true ∧ sv σN 55 = .bin .add .W64 (.lit 96) (.var 55) := by decide +kernel
 
 theorem kkE : keepsC σE = true := by decide +kernel
 
@@ -400,7 +400,7 @@ theorem fold_step (hp : Placed code k) (he : LEntry c) (hl : LinkOk proveImageAl
       ⟨fold_out he H hph hP.toHE hP2 v71' hA5 hnewE hm kkN.1, ?_⟩⟩⟩
     unfold gOf
     rw [kkN.2]
-    show g5 55 + 96#64 = _
+    show 96#64 + g5 55 = _
     rw [hP5.low 55 (by decide), hP2 55 (by omega) (by omega) (by omega) (by omega), hP.off, show (96#64 : BitVec 64) = BitVec.ofNat 64 96 from rfl, ← BitVec.ofNat_add]
     exact congrArg _ (by omega)
   · have hne := of_decide_eq_false (hcond.symm.trans hc.1)

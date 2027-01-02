@@ -5,6 +5,7 @@ public import ProverAsm.Contract.Prove.LayoutPlaced
 public import ProverAsm.Contract.Bus.BalanceEntry
 public import ProverAsm.Model.KeccakGkr.Stage.LayerAt
 public import ProverX64V3Clmul.Runtime.DispKit.LibDf
+public import ProverX64V3Clmul.KeccakGkr.WitLayer.WordsTarget
 public import ProverX64V3Clmul.KeccakGkr.Prove.TailCallees
 public import Elf.X64.Sym.Cfg.Got
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverProveLayer
@@ -142,20 +143,23 @@ end LayerArgs
 /-- The frame: six pushes, up to 24 bytes to a multiple of 32, and 74464 bytes. -/
 abbrev layerFrame : Nat := 74536
 
-/-- The stack that `prove_layer` needs, `S0` for the library: its frame, a return address, and 34 KiB for its callees. The deepest is a claim of the skip sums' job, which the thread itself runs: 33992 bytes with
-its callee. -/
-def layerStack (S0 : Nat) : Nat := layerFrame + 8 + 34816 + S0
+/-- **The stack that `prove_layer` needs** below its return address, `S0` for the library: the deepest chain of calls by a name from the placed code, in which the thread itself runs a claim of a job. -/
+def layerStack (S0 : Nat) : Nat := 108664 + S0
 
 /-- **The call's entry**, for layer `d`: the landed precondition on the witness of the committed column, the linked file's read-only objects, and what the code needs besides.
 
-- `column`: the column is the one that the witness's build writes for the steps' inputs. With it the code's layer is the specification's (`stageLayer_spec`), the written blocks are among the shape's, and each
-  block that a job asks for exists;
-- `point`, `weights`: the claim's shape, by which the bounds checks hold. A layer's next claim has it again (`layerProve_shape`);
-- `scratch`: the scratch's blocks have the sizes that `Scratch::new` gives them, by which the bounds checks on them hold, and the table's address is a multiple of 8;
-- `proof`: the proof is short, so that no growth of its buffer overflows a capacity, which would be an end without a refused allocation;
-- `ground`: no grind's challenge waits, else the first send would panic;
-- `ready`, `inTask`: the pool is set up, with one thread too, and `IN_TASK` is the thread's;
-- `dtpoff`, `atexit`: the place of `SCRATCH` in a thread's block, and the destructor function is linked. -/
+Each premise and who gives it:
+
+- `link`: the file's objects are where its link puts them, by which the constants are aligned. The call's `CallImage`;
+- `column`: the column is the one that the witness's build writes for the steps' inputs (`Witness::write_committed`, the KECCAK column of the build). With it the code's layer is the specification's
+  (`LayerEntry.model`), and the witness has each block that a job asks for (`LayerEntry.blocks`);
+- `reads`: the witness's bytes are data memory, and the 88 bytes of the witness itself are among them. Prove's frame, which has the result of `from_committed`;
+- `point`, `weights`: the claim's shape, by which the bounds checks hold. The first claim at the start of the depth loop (C9.12), and then each layer for the next one (`next_shape`);
+- `scratch`: the lengths of the scratch's two buffers, by which its splits hold: the table's 2^(P - 3) rows and half as many again, and two rows of padding; and the table's buffer is aligned. The one `Scratch::new` before the depth loop;
+- `proof`: the proof so far is short, by which no buffer of it has too large a size. The bound on the whole proof;
+- `ground`: no challenge of a grind waits, as the layer sends first. Each stage before it ends so, and a layer does;
+- `ready`, `inTask`, `thread`: the pool is set up, with one thread too, and `IN_TASK` is the thread's. Prove's entry;
+- `dtpoff`, `atexit`: the place of `SCRATCH` in a thread's block, and the destructor function is linked. Prove's entry. -/
 structure LayerEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) (a : LayerArgs) (d : Nat) (m : MachineData) : Prop where
   pre : ProveLayerPre rt S a.σ a.X a.lines a.Rd a.witness a.claim a.pb a.wb a.table a.pads a.sponge a.proof a.openings a.heap m
   image : LayerImage a.σ a.X a.lines S a.pb a.wb a.table a.pads a.heap m
@@ -164,9 +168,10 @@ structure LayerEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 
   column : ∃ inputs : Array LeanVM.Semantics.KeccakState, inputs.size = a.steps ∧ ProverAsm.Model.KeccakGkr.Witness.WrittenBy (packLog a.steps) inputs a.col
   point : a.claim.point.length = packLog a.steps + 1
   weights : a.claim.weights.length = 1600
-  scratch : a.table.2 = 7200 * 2 ^ (packLog a.steps - 3) ∧ a.pads.2 = 9600 ∧ a.table.1.toNat % 8 = 0
+  reads : (∀ p, a.Rd p → (m.dmem.get? p).isSome) ∧ NoWrap (reg m .rdx) 88 ∧ ∀ i < 88, a.Rd (reg m .rdx + BitVec.ofNat 64 i)
   proof : a.proof.length < 2 ^ 32
   ground : a.sponge.ground = none
+  scratch : a.table.2 = 7200 * 2 ^ (packLog a.steps - 3) ∧ a.pads.2 = 9600 ∧ a.table.1.toNat % 8 = 0
   ready : PoolReady a.σ a.X.T a.X.p a.X.wp a.X.cell a.sc m.dmem
   inTask : a.X.it = tb + addrOf inTaskDtpoffLabel
   thread : a.X.tbs 0 = tb ∧ a.X.cell = cell ∧ a.X.off = off
@@ -291,6 +296,23 @@ theorem layerReturn_contract [Host] {rt : Runtime} {S0 Sw : Nat} {tb cell : BitV
   rw [hd] at h3 ⊢
   rw [hE.model]
   exact h3
+
+/-- **The witness's blocks at an entry**: the steps fit the shape, so the written blocks are among the shape's; and the witness in memory has each block of a round up to 24, written or the padding block, with the
+model's words. So no bounds check of `Witness::layer` fails in a job. -/
+theorem LayerEntry.blocks [Kraken.Labels] {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {off d : Nat} (h : LayerEntry rt S tb cell off a d m) :
+    a.witness.written ≤ a.witness.shape.nBlocks ∧ ∃ V, WitLayer.WitAt (reg m .rdx) V m.dmem ∧ (∀ p, WitLayer.WitFp (reg m .rdx) V p → a.Rd p) ∧
+      ∀ r ≤ 24, ∀ g < a.witness.shape.nBlocks, WitLayer.HasBlock V r g ∧ ∀ i, WitLayer.blocksOf V r g i = (a.witness.layer r g i).toBitVec := by
+  obtain ⟨hP, hn⟩ := packLog_spec a.steps
+  have hs : ProverAsm.Model.KeccakGkr.Stage.toGkrShape (ProverAsm.Model.Orch.shape a.steps) = ⟨packLog a.steps + 4, 12⟩ := stageWitness_shape a.steps a.col a.fresh
+  refine ⟨?_, WitLayer.rebuilt_block (show (ProverAsm.Model.KeccakGkr.Stage.toGkrShape (ProverAsm.Model.Orch.shape a.steps)).Valid by rw [hs]; exact ⟨by show 9 ≤ packLog a.steps + 4; omega, by show 0 < 12; decide, by show 12 ∣ 24; decide⟩) h.pre.2.1 h.reads.2.1 (fun i hi ↦ ⟨h.reads.2.2 i hi, h.reads.1 _ (h.reads.2.2 i hi)⟩) h.reads.1⟩
+  have hle := steps_le a.steps
+  rw [hn] at hle
+  have h9 : 2 ^ (packLog a.steps + 4) = 2 ^ (packLog a.steps - 5) * 512 := by
+    rw [show packLog a.steps + 4 = packLog a.steps - 5 + 9 by omega, pow_add]
+    rfl
+  rw [show a.witness.written = (a.steps + 511) / 512 from rfl, LayerArgs.witness, stageWitness_shape]
+  show _ ≤ 2 ^ (packLog a.steps + 4) / 512
+  omega
 
 /-- **The next layer's claim has the shape that `LayerEntry` asks for**, so the depth loop goes on with no premise of its own on the claim. -/
 theorem next_shape {d : Nat} {sp sp' : Sponge} {pf pf' : List UInt8} {c : KeccakClaim} (hp : a.claim.point.length = packLog a.steps + 1)

@@ -42,7 +42,7 @@ def bdF : List (Sym × Nat) := [48, 80, 176, 208, 272, 304, 336, 496, 528, 576, 
 /-- The loop's head. -/
 def c8408 : Cut2 :=
   { i := 8408, rs := [(17, 74480)], bounds := bdF
-    regs := [(.rsp, .ptr 0 16), (.rbp, .var 5), (.r13, .var 54), (.rsi, .var 55), (.rdi, .var 161), (.r8, .var 162), (.rdx, .var 165), (.rax, .var 168), (.rbx, .var 171)]
+    regs := [(.rsp, .ptr 0 16), (.rbp, .var 7), (.r13, .var 54), (.rsi, .var 55), (.rdi, .var 161), (.r8, .var 162), (.rdx, .var 165), (.rax, .var 168), (.rbx, .var 171)]
     vregs := [(.mm2, [.var 163, .var 164]), (.mm4, [.var 166, .var 167]), (.mm1, [.var 169, .var 170])]
     words := ⟨0, 168, 8, .var 160⟩ :: loopW }
 
@@ -66,7 +66,7 @@ def c8408P : Cut2 := { c8408L with words := tabW ++ c8408L.words }
 
 /-- A cut inside. -/
 def mkP (i : Nat) (regs : List (Reg64 × Sym)) (words : List Write) : Cut2 :=
-  { c8408' with i, regs := (.rsp, .ptr 0 16) :: (.rbp, .var 5) :: (.r13, .var 54) :: (.rsi, .var 55) :: regs, words := words ++ (objW ++ loopW) }
+  { c8408' with i, regs := (.rsp, .ptr 0 16) :: (.rbp, .var 7) :: (.r13, .var 54) :: (.rsi, .var 55) :: regs, words := words ++ (objW ++ loopW) }
 
 def c8459 : Cut2 :=
   { mkP 8459 [
@@ -375,7 +375,7 @@ def c9020 : Cut2 :=
   { c8408 with
     i := 9020
     ret := 9034
-    regs := [(.rsp, .ptr 0 16), (.rbp, .var 5), (.r13, .var 54), (.r11, .var 165), (.rcx, .var 168), (.rbx, .var 171)]
+    regs := [(.rsp, .ptr 0 16), (.rbp, .var 7), (.r13, .var 54), (.r11, .var 165), (.rcx, .var 168), (.rbx, .var 171)]
     vregs := [(.mm0, [.var 161, .var 162, .var 163, .var 164]), (.mm4, [.var 166, .var 167]), (.mm1, [.var 169, .var 170])] }
 
 def cuts : List Nat := [8408, 8459, 8486, 8512, 8536, 8559, 8582, 8598, 8621, 8659, 8699, 8746, 8773, 8804, 8845, 8867, 8901, 8956, 9020]

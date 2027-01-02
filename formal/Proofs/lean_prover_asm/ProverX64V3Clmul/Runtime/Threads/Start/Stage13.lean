@@ -105,7 +105,7 @@ theorem StartLibs.free_alloc {rt : Runtime} {off : BitVec 64} {B : G → BitVec 
 or the start runs at `M`. Its rely switches there: stage `15`'s is `boxRel box R`, stage `16`'s `R`. -/
 theorem adv_atFree (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (hlib : LibOffProg lib)
+    (hlib : TextOk lib) (hR : RegTail lib)
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {tb sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
     {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}
@@ -113,10 +113,10 @@ theorem adv_atFree (hsys : lib (Kraken.label! "syscall"))
     (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num) (hba : StartBoxApart box dp p np nl)
-    (hwa : StartWordsApart L i tb box tp dp p wp np nl num) (htbL : tb = (L.tls i).1)
-    (hk : Lift.KeepOn r i F R n n M) (hg : ∀ k, Lg (r.s k).lib) (hbo : BoxOn r i F sp box n M)
+    (hwa : StartWordsApart L i tb box tp dp p wp np nl num) (htbL : tb = (L.tb i))
+    (hk : Lift.KeepOn r i F R n n M) (hg : ∀ k, k ≤ M → Lg (r.s k).lib) (hbo : BoxOn r i F sp box n M)
     (hblk : BoxBlock r i sp box B n M) (hcnt : CountOn r i F tp o n M) (hnr : StartNoRead r i F L box n M)
-    (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
+    (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
     (hstko : ∀ g q, StkOf L i q → ¬ Call.own g q)
     {Rs : Nat → DataMem → DataMem → Prop} (hR15 : Rs 15 = boxRel box R) (hR16 : Rs 16 = R) :
     Advance r i n tb F (StartRd L i box tp dp p wp np nl num) Rs rt sp box tp dp p wp np x0 num nl o M 15 := by
@@ -150,7 +150,7 @@ theorem adv_atFree (hsys : lib (Kraken.label! "syscall"))
       InRange box 24 q := fun g hg m' hr q ⟨n', hb, hq⟩ ↦ by
     rw [hr] at hb hq; rwa [hA.1 g box n' 24 hb hg.2] at hq
   have hwrB : ∀ g, Lg g ∧ B g box 24 → ∀ (m' : MachineData), reg m' .rdi = box → ∀ q,
-      libWr rt (heapW glibcAlloc B g ((L.tls i).1 + L.errnoOff) s.pc) m' q → scratch m' rt.budget q ∨ InRange box 24 q :=
+      libWr rt (heapW glibcAlloc B g ((L.tb i) + L.errnoOff) s.pc) m' q → scratch m' rt.budget q ∨ InRange box 24 q :=
     fun g hg m' hr q hq ↦ by
       rcases hq with h | ⟨-, h⟩ | ⟨e, -⟩ | ⟨e, -⟩
       · exact .inl h
@@ -158,7 +158,7 @@ theorem adv_atFree (hsys : lib (Kraken.label! "syscall"))
       · exact absurd (.inr (.inr (.inr (pc.symm.trans e)))) hL.free_alloc
       · exact absurd (pc ▸ e) hL.free_alloc
   -- `free`'s step, within `boxRel`, back to 67
-  have hS : Lift.StepAt lib Call Spawn (L.tls i).1
+  have hS : Lift.StepAt lib Call Spawn (L.tb i)
       (fun q ↦ F q ∨ (¬ scratchRet s.data rt.budget q ∧ ¬ InRange box 24 q)) (boxRel box R)
       (fun g ↦ Lg g ∧ B g box 24) s (fun st' ↦ st'.pc = Host.addrOf (k + 67) ∧ rspOf st'.data = sp - 80#64 + 8#64 ∧
         (∀ g, calleeSaved g = true → reg st'.data g = reg s.data g) ∧ st'.data.df = false ∧
@@ -210,9 +210,9 @@ theorem adv_atFree (hsys : lib (Kraken.label! "syscall"))
         · exact hregB q hq (hblkB g hg _ rdi q hob)
         · exact hstko g q (hstk q hq) ho
         · exact hstko g' q (hstk q hq) ho
-      · exact fun h ↦ h.elim (hstko g q (hstk q hq)) fun h ↦ h.elim (hstko g' q (hstk q hq)) id
+      · exact fun h ↦ h.elim (hstko g' q (hstk q hq)) id
   -- it reads the stack and the box, kept within `boxRel`, and writes them
-  have hAt : Lift.AtomAt lib Call (L.tls i).1 (callW L i box) (StartRd L i box tp dp p wp np nl num) (boxRel box R)
+  have hAt : Lift.AtomAt lib Call (L.tb i) (callW L i box) (StartRd L i box tp dp p wp np nl num) (boxRel box R)
       (fun g ↦ Lg g ∧ B g box 24) s :=
     Lift.AtomAt.mono (fun _ h ↦ h) (fun _ h ↦ .inl h) (atomAt_kept hyB hl
       (fun g d hg _ q hq ↦ (free_rd hA (s := view s d) pc q hq).elim (fun h ↦ .inl (hstk q (hreg q h)))
@@ -221,7 +221,7 @@ theorem adv_atFree (hsys : lib (Kraken.label! "syscall"))
         rw [(hA.2.2 _ g (view s d) (.inr pc)).2.1] at hq
         exact (hwrB g hg (view s d).data rdi q hq).elim (fun h ↦ .inl (hstk q (hreg q (scratch_ret h))))
           fun h ↦ .inr (.inl h))
-  have hlive : BoxLive sp s := .inr (.inr (.inr ⟨fun hc ↦ hlib.not_lib (CodePc.prog hc) hl, hrlive⟩))
+  have hlive : BoxLive sp s := .inr (.inr (.inr ⟨.inl fun hc ↦ not_lib_codePc hlib hR hc hl, hrlive⟩))
   rcases free_upto hsys hsp r i n hyB.trans hk hg hbo hblk (fun g hg d₁ d₂ d₃ ↦ hy.lib g d₁ d₂ d₃ hg)
       (F₂ := fun q ↦ F q ∨ (¬ scratchRet s.data rt.budget q ∧ ¬ InRange box 24 q))
       (K := StartKept L i box tp dp p wp np nl num) (fun _ h ↦ .inl h) hy.keep (fun g hg q hq ↦ hy.not_own hg hq)
@@ -263,14 +263,14 @@ theorem adv_atFree (hsys : lib (Kraken.label! "syscall"))
       (.inr (hF₂d _ hq)) (hy.mapped _ _ hR0.1 _ (.inl hq) (common.dtors j hj))
   have hX := factsOff_box hba hwa
   have htm : ∀ w ∈ startTlsWords, Mapped ((r.s (m' + 1)).view (arch lib Call Spawn) i)
-      (blockOf (L.tls i).1 (addrOf w.1)) w.2 := fun w hw ↦
+      (blockOf (L.tb i) (addrOf w.1)) w.2 := fun w hw ↦
     mp_tr (common.tlsMap w hw).1 (by have := (common.tlsMap w hw).2; unfold NoWrap at this; omega)
       fun q hq ↦ hoff1 q (ko_tls (htls w hw q hq)) fun hb ↦ tls_box hwa hw q hb hq
   have hh0 : (spawnHooksDtpoffLabel, 9) ∈ startTlsWords :=
     List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
   have hc0 : (currentDtpoffLabel, 8) ∈ startTlsWords := List.mem_cons_self
   have common1 := common_trX hX hoff1 common htm hmap1 hc1.1 hD1
-  have hooks1 : HooksTls ((r.s (m' + 1)).view (arch lib Call Spawn) i) (L.tls i).1 :=
+  have hooks1 : HooksTls ((r.s (m' + 1)).view (arch lib Call Spawn) i) (L.tb i) :=
     ⟨wa_tr hooks.1 (by decide) fun q hq ↦ hoff1 q (ko_tls (htls _ hh0 q (in_wide hq (by decide))))
         fun hb ↦ tls_box hwa hh0 q hb (in_wide hq (by decide)),
       wa_tr hooks.2 (by decide) fun q hq ↦

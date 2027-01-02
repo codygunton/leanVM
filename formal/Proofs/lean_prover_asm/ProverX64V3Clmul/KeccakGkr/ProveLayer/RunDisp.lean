@@ -37,7 +37,7 @@ variable [Kraken.Labels] {c : LCall} {lines lines' : Nat → BitVec 64 × Nat} {
 theorem LRun.started (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hT : 2 ≤ c.X.T) : c.X.Started c.m0.dmem d.dmem := .of_since (h.since hT) he.disp.thr
 
 /-- **The run across a dispatch.** -/
-theorem LRun.dispatch (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) {Si : Nat} (hSi : Si ≤ 32760) {W E : BitVec 64 → Prop}
+theorem LRun.dispatch (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) {Si : Nat} (hSi : Fits c Si) {W E : BitVec 64 → Prop}
     {dr : List (Nat × Nat)} (hF : Skip.Frame c.rt σc σ2 (fun q ↦ scratch d Si q ∨ W q) (LineB c lines) d d') (hr' : rspOf d' = rspOf d + 8#64) (hdf' : d'.df = false) (hlow : (0, 16) ∈ dr)
     (hW : ∀ q, W q → InDr c dr q ∨ c.X.W lines d.dmem q ∨ E q) (hE : ∀ q, E q → Ours c bl q)
     (hkeep : ∀ b ∈ σc.live, 0 < b.2 → (∀ i < c.X.T, b ≠ lineBlock (lines i)) → b ∈ σ2.live) (hdisp : DispAt c.X σ2 lines' d'.dmem)

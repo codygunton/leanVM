@@ -43,9 +43,9 @@ public section
 variable [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc σ2 : RtState} {d d' : MachineData}
 
 /-- **The runtime's precondition at a callee's entry**, for its stack of `Si` bytes, and the calling rule. -/
-theorem LRun.callPre (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) {Si : Nat} (hSi : Si ≤ 32760) :
+theorem LRun.callPre (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) {Si : Nat} (hSi : Fits c Si) :
     RtPre c.rt Si σc d ∧ CallRule d ∧ Si + 8 ≤ c.dc.S := by
-  have hS := he.frameOk.2
+  have hS := he.fits hSi
   have hl := he.l_ok.1
   refine ⟨(h.lst he (r := 8) hr hdf).rtPre (by omega), .of ?_ hdf, by omega⟩
   rw [hr, BitVec.toNat_add]
@@ -54,7 +54,7 @@ theorem LRun.callPre (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr 
 
 /-- **After a call that leaves the transcript alone**: it writes its stack, the frame's ranges `dr` and the bytes `D`, takes the bytes `G`, both of them the run's; each live block is live or taken, and a new one has
 its bytes from the runtime's memory, from unmapped memory, or from what was taken. The run holds the blocks `bl'`. -/
-theorem LRun.after (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) {Si : Nat} (hSi : Si ≤ 32760)
+theorem LRun.after (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) {Si : Nat} (hSi : Fits c Si)
     {W G D : BitVec 64 → Prop} {dr : List (Nat × Nat)} (hF : Skip.Frame c.rt σc σ2 W G d d') (hr' : rspOf d' = rspOf d + 8#64) (hdf' : d'.df = false)
     (hlow : (0, 16) ∈ dr) (hW : ∀ q, W q → scratch d Si q ∨ InDr c dr q ∨ D q) (hD : ∀ q, D q → Ours c bl q) (hG : ∀ q, G q → InRegions bl q)
     (hlive : ∀ b ∈ σc.live, b ∈ σ2.live ∨ (b.2 ≠ 0 ∧ ∀ p, InRange b.1 b.2 p → G p))
@@ -106,7 +106,7 @@ theorem LRun.after (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : 
   p ≠ 0 ∧ LRun c lines ((p, n) :: bl) sp' pf' pv σ' d' ∧ ∀ q, InRange p n q → Born σ d q
 
 /-- **After an allocation** that writes its stack and the frame's ranges `dr`. -/
-theorem LRun.alloc (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) {Si : Nat} (hSi : Si ≤ 32760)
+theorem LRun.alloc (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) {Si : Nat} (hSi : Fits c Si)
     {W : BitVec 64 → Prop} {dr : List (Nat × Nat)} (hF : Skip.Frame c.rt σc σ2 W (fun _ ↦ False) d d') (hr' : rspOf d' = rspOf d + 8#64) (hdf' : d'.df = false)
     (hlow : (0, 16) ∈ dr) (hW : ∀ q, W q → scratch d Si q ∨ InDr c dr q) :
     LSt c.dc 16 (Keep c σc d.dmem) dr d σ2 d' ∧ (σ2.live = σc.live → LRun c lines bl sp' pf' pv σ2 d') ∧
@@ -139,7 +139,7 @@ theorem LRun.alloc (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : 
   (∃ ab ∈ dr, ∃ j < 74480, 16 ≤ j ∧ ab.1 ≤ j ∧ j < ab.2 ∧ q = c.l + BitVec.ofNat 64 j) ∨ Ours c bl q
 
 /-- A byte where a copy may write: data memory, none the runtime's, off the callee's stack and the GOT slots. -/
-theorem LRun.dst_ok (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) {Si : Nat} (hSi : Si ≤ 32760) {dr : List (Nat × Nat)} {q : BitVec 64}
+theorem LRun.dst_ok (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) {Si : Nat} (hSi : Fits c Si) {dr : List (Nat × Nat)} {q : BitVec 64}
     (hq : Dst c bl dr q) : ¬Born σc d.dmem q ∧ ¬scratchRet d Si q ∧ ∀ l ∈ runtimeSyms, ∀ i < 8, q ≠ gotAddr l + BitVec.ofNat 64 i := by
   obtain ⟨-, -, hSi'⟩ := h.callPre he hr hdf hSi
   have L := h.lst he (r := 8) hr hdf
@@ -154,7 +154,7 @@ theorem LRun.dst_ok (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr :
     exact hq.elim (fun hq ↦ g2 (e ▸ out_rs hq)) fun ⟨b, hb, hq⟩ ↦ g4 b (h.blocks b hb).1 (e ▸ hq)
 
 /-- After a copy or a fill of the `n` bytes at `p`. -/
-theorem LRun.filled (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) {Si : Nat} (hSi : Si ≤ 32760) {dr : List (Nat × Nat)} {p : BitVec 64} {n : Nat}
+theorem LRun.filled (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) {Si : Nat} (hSi : Fits c Si) {dr : List (Nat × Nat)} {p : BitVec 64} {n : Nat}
     (hp : ∀ q, InRange p n q → Dst c bl dr q) (hlow : (0, 16) ∈ dr) (hr' : rspOf d' = rspOf d + 8#64) (hdf' : d'.df = false)
     (hF : Skip.Frame c.rt σc σc (fun q ↦ scratch d Si q ∨ InRange p n q) (fun _ ↦ False) d d') :
     LRun c lines bl sp' pf' pv σc d' ∧ LSt c.dc 16 (KeepBut c σc d.dmem (fun _ ↦ False) (InRange p n)) dr d σc d' := by
@@ -170,7 +170,7 @@ public section
 variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {st : MachineState} {Si : Nat} {R : MachineState → Prop}
 
 /-- **A call of `malloc`** of `n` bytes. -/
-theorem LRun.malloc (hmal : MallocSpec c.rt Si) (hSi : Si ≤ 32760) (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc st.data) (hr : rspOf st.data = c.l + 8#64) (hdf : st.data.df = false)
+theorem LRun.malloc (hmal : MallocSpec c.rt Si) (hSi : Fits c Si) (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc st.data) (hr : rspOf st.data = c.l + 8#64) (hdf : st.data.df = false)
     (hpc : st.pc = Kraken.label! "malloc") {n : Nat} (hn : (reg st.data .rdi).toNat = n) (hpos : 0 < n)
     (cont : ∀ st' σ', st'.pc = retOf st.data → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → LSt c.dc 16 (Keep c σc st.data.dmem) [(0, 16)] st.data σ' st'.data →
       (reg st'.data .rax = 0 ∧ LRun c lines bl sp' pf' pv σ' st'.data) ∨ Got c lines bl sp' pf' pv σc st.data.dmem (reg st'.data .rax) n σ' st'.data → Eventually (step1 Host.exe) R st') :
@@ -182,7 +182,7 @@ theorem LRun.malloc (hmal : MallocSpec c.rt Si) (hSi : Si ≤ 32760) (he : LEntr
   exact cont st' σ' h1 (fun r hr ↦ h3.1 r hr) a1 (hres.imp (fun h ↦ ⟨h.1, a2 h.2⟩) fun h ↦ a3 _ _ h.1 h.2.1 h.2.2)
 
 /-- **A call of `calloc`** of `n` bytes: the new block's are zero. -/
-theorem LRun.calloc (hca : CallocSpec c.rt Si) (hSi : Si ≤ 32760) (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc st.data) (hr : rspOf st.data = c.l + 8#64) (hdf : st.data.df = false)
+theorem LRun.calloc (hca : CallocSpec c.rt Si) (hSi : Fits c Si) (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc st.data) (hr : rspOf st.data = c.l + 8#64) (hdf : st.data.df = false)
     (hpc : st.pc = Kraken.label! "calloc") {n : Nat} (hn : (reg st.data .rdi).toNat * (reg st.data .rsi).toNat = n) (hpos : 0 < n)
     (cont : ∀ st' σ', st'.pc = retOf st.data → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → LSt c.dc 16 (Keep c σc st.data.dmem) [(0, 16)] st.data σ' st'.data →
       (reg st'.data .rax = 0 ∧ LRun c lines bl sp' pf' pv σ' st'.data) ∨
@@ -195,7 +195,7 @@ theorem LRun.calloc (hca : CallocSpec c.rt Si) (hSi : Si ≤ 32760) (he : LEntry
   exact cont st' σ' h1 (fun r hr ↦ h3.1 r hr) a1 (hres.imp (fun h ↦ ⟨h.1, a2 h.2⟩) fun h ↦ ⟨a3 _ _ h.1 h.2.1 h.2.2.2, h.2.2.1⟩)
 
 /-- **A call of `posix_memalign`** of `n` bytes, the pointer's word at the frame's offset `o`. -/
-theorem LRun.memalign (hpm : PosixMemalignSpec c.rt Si) (hSi : Si ≤ 32760) (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc st.data) (hr : rspOf st.data = c.l + 8#64)
+theorem LRun.memalign (hpm : PosixMemalignSpec c.rt Si) (hSi : Fits c Si) (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc st.data) (hr : rspOf st.data = c.l + 8#64)
     (hdf : st.data.df = false) (hpc : st.pc = Kraken.label! "posix_memalign") {o n : Nat} (hdi : reg st.data .rdi = c.l + BitVec.ofNat 64 o) (ho : 16 ≤ o) (ho' : o + 8 ≤ 74480)
     (hal : ∃ k, 3 ≤ k ∧ (reg st.data .rsi).toNat = 2 ^ k) (hn : (reg st.data .rdx).toNat = n) (hpos : 0 < n)
     (cont : ∀ st' σ', st'.pc = retOf st.data → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → LSt c.dc 16 (Keep c σc st.data.dmem) [(0, 16), (o, o + 8)] st.data σ' st'.data →
@@ -229,7 +229,7 @@ theorem LRun.memalign (hpm : PosixMemalignSpec c.rt Si) (hSi : Si ≤ 32760) (he
   exact this.2.2.1
 
 /-- **A call of `free`** on a block `b` of the run: the others, `bl'`, stay. -/
-theorem LRun.free (hfree : FreeSpec c.rt Si) (hSi : Si ≤ 32760) (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc st.data) (hr : rspOf st.data = c.l + 8#64) (hdf : st.data.df = false)
+theorem LRun.free (hfree : FreeSpec c.rt Si) (hSi : Fits c Si) (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc st.data) (hr : rspOf st.data = c.l + 8#64) (hdf : st.data.df = false)
     (hpc : st.pc = Kraken.label! "free") {b : Region} (hdi : reg st.data .rdi = b.1) (hb : b ∈ bl) {bl' : List Region} (hsub : bl'.Sublist bl) (hnb : b ∉ bl')
     (cont : ∀ st' σ', st'.pc = retOf st.data → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → LRun c lines bl' sp' pf' pv σ' st'.data →
       LSt c.dc 16 (KeepBut c σc st.data.dmem (InRange b.1 b.2) fun _ ↦ False) [(0, 16)] st.data σ' st'.data → Eventually (step1 Host.exe) R st') :
@@ -250,7 +250,7 @@ theorem LRun.free (hfree : FreeSpec c.rt Si) (hSi : Si ≤ 32760) (he : LEntry c
   exact cont st' σ' h1 h3 a1 a2
 
 /-- **A call of `memset`** of `n` bytes at `p`. -/
-theorem LRun.memset (hms : MemsetSpec c.rt Si) (hSi : Si ≤ 32760) (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc st.data) (hr : rspOf st.data = c.l + 8#64) (hdf : st.data.df = false)
+theorem LRun.memset (hms : MemsetSpec c.rt Si) (hSi : Fits c Si) (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc st.data) (hr : rspOf st.data = c.l + 8#64) (hdf : st.data.df = false)
     (hpc : st.pc = Kraken.label! "memset") {p : BitVec 64} {n : Nat} (hdi : reg st.data .rdi = p) (hn : (reg st.data .rdx).toNat = n) (hpos : 0 < n) (hnw : NoWrap p n) {dr : List (Nat × Nat)}
     (hp : ∀ q, InRange p n q → Dst c bl dr q) (hlow : (0, 16) ∈ dr)
     (cont : ∀ st', st'.pc = retOf st.data → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → LRun c lines bl sp' pf' pv σc st'.data →
@@ -271,7 +271,7 @@ theorem LRun.memset (hms : MemsetSpec c.rt Si) (hSi : Si ≤ 32760) (he : LEntry
     exact cont st' h1 h3 a1 a2 hb
 
 /-- **A call of `memcpy`** of `n` bytes from `s` to `p`. -/
-theorem LRun.memcpy (hmc : MemcpySpec c.rt Si) (hSi : Si ≤ 32760) (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc st.data) (hr : rspOf st.data = c.l + 8#64) (hdf : st.data.df = false)
+theorem LRun.memcpy (hmc : MemcpySpec c.rt Si) (hSi : Fits c Si) (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc st.data) (hr : rspOf st.data = c.l + 8#64) (hdf : st.data.df = false)
     (hpc : st.pc = Kraken.label! "memcpy") {p s : BitVec 64} {n : Nat} (hdi : reg st.data .rdi = p) (hsi : reg st.data .rsi = s) (hn : (reg st.data .rdx).toNat = n) (hpos : 0 < n)
     (hnw : NoWrap p n) (hsM : Mapped st.data.dmem s n) (hsN : NoWrap s n) (hds : Apart p n s n) {dr : List (Nat × Nat)}
     (hp : ∀ q, InRange p n q → Dst c bl dr q) (hlow : (0, 16) ∈ dr)

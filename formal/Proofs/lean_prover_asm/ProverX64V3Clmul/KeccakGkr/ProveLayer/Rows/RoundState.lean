@@ -25,7 +25,7 @@ open ProverAsm.Contract.Prove.Cut (Saved)
 open ProverX64V3Clmul.KeccakGkr.ProveLayer.Row (rbpSlots)
 open ProverAsm.Model.KeccakGkr.Layer (LocalEntry zeroEntry)
 open ProverAsm.Model.KeccakGkr.Callees (toF)
-open ProverX64V3Clmul.KeccakGkr.RowsSums (inG)
+open ProverX64V3Clmul.KeccakGkr.RowsSums (inG limb)
 open LeanVM.Parameters LeanVM.Protocol.Compile
 
 public section
@@ -235,6 +235,21 @@ theorem _root_.ProverX64V3Clmul.KeccakGkr.ProveLayer.Rows.TAt.ghost (hA : TAt k 
   exact this
 
 theorem gC_nil (A : Cut2) (g : Nat → BitVec 64) (d d' : MachineData) : gC [] [] [] (A.envAt k g d) d' = g := funext fun _ ↦ rfl
+
+/-- A ghost address of the frame, as a leaf leaves it in a register. -/
+theorem TAt.ptr0 {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {S1 : SState} {st' : MachineState} (hA : TAt k c A P g st) (h0 : fr0 A = true)
+    (hm : Match (A.envAt k g st.data) S1 st'.data) {r : Reg64} {o : Nat} (hs : S1.reg r = some (.ptr 0 (.ofNat o))) : reg st'.data r = c.l + BitVec.ofNat 64 o := by
+  refine (hm.regs r _ hs).trans ?_
+  show (A.envAt k g st.data).base 0 + BitVec.ofInt 64 (o : Int) = _
+  rw [show (A.envAt k g st.data).base 0 = c.l from Env.base_eq (reg0 hA.fixed h0), BitVec.ofInt_natCast]
+
+omit [Host] in
+/-- An element from its three words. -/
+theorem elem_words {d : DataMem} {p : BitVec 64} {y : LeanVM.Parameters.E} {w : Nat → BitVec 64} (hw : ∀ i < 3, WordAt d (p + BitVec.ofNat 64 (8 * i)) 8 (w i).toNat) (hy : ∀ i < 3, w i = limb (toF y) i) :
+    ElemAt d p y := elemAt_iff.mpr fun i hi o ho ↦ by
+  have := known_of (hw i hi) ho
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add, hy i hi] at this
+  exact this
 
 /-- **A word that a leaf wrote.** -/
 theorem TAt.wrote (hm : Match (A.envAt k g st.data) S st'.data) {r o n : Nat} {b : BitVec 64} {w : Sym} (hb : (A.regions g)[r]? = some (b, n)) (ho : o + 8 ≤ n)

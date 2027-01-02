@@ -270,7 +270,7 @@ theorem lcpi1_base {env : Env} {S' : SState} {d : MachineData} (hm : Match env S
 
 /-- **The windows' `__rust_alloc`** from `c907`: `3360` bytes aligned to `8`, to `c916`, null or a new block, with a
 contract whose postcondition has `E` too; the call's state `m1` kept, unless it is in `R`. -/
-theorem c907_stepR (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem c907_stepR (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) {E : MachineData → MachineData → Prop}
     (hal : ∀ σ, Spec (Kraken.label! rustAllocLabel)
@@ -381,7 +381,7 @@ theorem c907_stepR (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool 
         · exact .inr (.inr fun he' => hnl (he' ▸ hf.1))
 
 /-- **The windows' `__rust_alloc`** from `c907`: `3360` bytes aligned to `8`, to `c916`, null or a new block. -/
-theorem c907_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem c907_step (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hal : RustAllocSpec rt Sr)
     (hw : walkOkBG c907 tgt907 f907 = true) {g : Nat → BitVec 64} {st : MachineState}
@@ -394,7 +394,7 @@ theorem c907_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
 
 /-- **The windows null, a failed allocation (`FailStop`, ghost 173 `0`); else a new block** (`c916`): to `c919`, the
 windows region `rD + 3`. -/
-theorem c916_stepF (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem c916_stepF (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hw : walkOkBG c916 tgt916 f916 = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 c916 (X916 σs m0 a) g st) :
@@ -510,7 +510,7 @@ theorem c916_stepF (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool 
     · rcases hs' with hs' | hs' <;> rw [hs] at hs' <;> cases hs'
 
 /-- **The windows null, a stop; else a new block** (`c916`): to `c919`, the windows region `rD + 3`. -/
-theorem c916_step [StopOk Stp a] (hp : Placed code k)
+theorem c916_step [StopOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hw : walkOkBG c916 tgt916 f916 = true) {g : Nat → BitVec 64} {st : MachineState}

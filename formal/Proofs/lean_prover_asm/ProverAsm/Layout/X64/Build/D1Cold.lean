@@ -207,7 +207,7 @@ theorem cP_moved (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 po
         omega
 
 /-- **D1 with no pool, with the setup's call and return named**: from the test of `POOL` (230), with more than `4096` words, to `split_stack`'s start (339) from a moved start that has the pool of this call (`r`). -/
-theorem d1_cold_call {Gs : MachineState → Prop} (hp : Placed code k)
+theorem d1_cold_call {Gs : MachineState → Prop} (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
     (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 pool wp0 (coldScratch tb off line) m0)
     (hreads : RegionsApart (imageList tb) (buildReads proveBuildLoc m0)) (hl : ImageLink proveImage tb)
@@ -254,7 +254,7 @@ theorem d1_cold_call {Gs : MachineState → Prop} (hp : Placed code k)
 
 /-- **D1 with no pool**: from the test of `POOL` (230), with more than `4096` words, to a stop inside the setup or to
 `split_stack`'s start (339) from a moved start. -/
-theorem d1_cold {Gs : MachineState → Prop} (hp : Placed code k)
+theorem d1_cold {Gs : MachineState → Prop} (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
     (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 pool wp0 (coldScratch tb off line) m0)
     (hreads : RegionsApart (imageList tb) (buildReads proveBuildLoc m0)) (hl : ImageLink proveImage tb)

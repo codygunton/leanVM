@@ -551,7 +551,7 @@ theorem hit_step (P : c.Pre) (hE : c.E.Ok) (hp : Placed code k) {s : SegMem GPow
             rw [VecHdr.block, ite_eq_right hc]; exact List.mem_singleton_self _⟩
         unfold SegHdrs.blocks
         exact List.mem_append_right _ hl
-      exact (H.inv.la.2.2 _ (H.inv.live (List.mem_append_left _ hb))).2.2.2.1
+      exact Nat.lt_trans (H.inv.la.2.2 _ (H.inv.live (List.mem_append_left _ hb))).2.2.2.1 (by decide)
   have E : At c x I (HashTable.RawTable.beforeOf x.h.x.links.mask I) st.data.dmem := by
     refine ⟨hI, Nat.le_of_lt_succ (Nat.mod_lt _ (by omega)), rfl, H.inv.base P, ?_, hOT,
       H.inv.v_blk P (List.mem_append_left _ hTb), H.probe.ctrlB, P.envE,

@@ -223,6 +223,21 @@ theorem frame_commit (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536
 theorem msg_commit : proveCommitLoc.msg (mC G C) = 0x20003000#64 :=
   congrArg (BitVec.ofNat 64) (word_commit (k := 1832) (v := 0x20003000) (hold_commit 3 (by decide)))
 
+/-- The GOT slot of `__errno_location` is data memory off the stack. -/
+theorem errno_commit (hF : HostFacts G C) (hS : S ≤ 65536) : OnceErrnoSlot S (mC G C) := by
+  have hs : StackAt (mC G C) S 0x200F0000 0x20100000 := stack_commit hS
+  obtain ⟨e, h1, h2⟩ := hF.slot "__errno_location" (by decide +kernel)
+  refine ⟨?_, ?_, fun i hi hx => ?_⟩
+  · rw [e]
+    exact dT_mapped data_commit (by omega)
+  · rw [e]
+    unfold NoWrap
+    rw [nat_ofNat (by omega)]
+    omega
+  · have := hs.inside hx
+    rw [e, nat_add (by omega)] at this
+    omega
+
 /-- **`commit_keeping`'s precondition at `prove_execution`'s site**, with two threads and `S` bytes of stack. -/
 theorem commit_pre_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536) :
     CommitPre (wrt 64) S sT 2 pE wE cellW (scW C) proveCommitLoc (zs 1024) (mC G C) := by
@@ -268,7 +283,7 @@ theorem commit_pre_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 655
     ((file_at hF hD).table _ rc_table).1, ⟨by unfold NoWrap; rw [hlm]; decide, hold_commit 0 (by decide)⟩, hlm.symm,
     by decide, by decide, by decide, ⟨1, by rw [hlm], by decide, by decide⟩, hRo,
     fun r hr => ?_, fun r hr => ?_, fun q hq hr => ?_, hfree.scratch hF hT, hfree.panic hF hT hs,
-    rodata_safe hD fun r hr q hq => ?_, hole_unmapped hD⟩
+    rodata_safe hD fun r hr q hq => ?_, hole_unmapped hD, errno_commit hF hS⟩
   · show BitVec.ofNat 64 0x1FFFFFFFFFFFFFFF = BitVec.ofNat 64 (2 ^ 61 - 1)
     decide
   · rw [w1840, w2000, w1992]
@@ -293,7 +308,7 @@ theorem commit_pre_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 655
     · obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hb
       have := win_low hF (win_of hF (commit_parts p hp).1.1 (commit_parts p hp).2 h2)
       omega
-  · have low : ∀ r ∈ partsC.map partOf, InRange r.1 r.2 q → 648 ≤ q.toNat ∧ q.toNat < 0x5000000 := fun r hr hq => by
+  · have low : ∀ r ∈ partsC.map partOf, InRange r.1 r.2 q → 4744 ≤ q.toNat ∧ q.toNat < 0x5000000 := fun r hr hq => by
       obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hr
       have := win_low hF (win_of hF (commit_parts p hp).1.1 (commit_parts p hp).2 hq)
       omega

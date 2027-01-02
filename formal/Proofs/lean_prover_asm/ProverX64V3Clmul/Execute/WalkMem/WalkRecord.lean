@@ -179,7 +179,7 @@ theorem WalkMemPost.recorded (hK : K.Held = RowsHeld) (hes : ∀ e ∈ es, e.pc.
     have hl : r ∈ σ'.live := (hls r).2 (.inr (List.mem_append_left _ (List.mem_append_left _ (by
       rw [hbl]
       exact List.mem_append_left _ (List.mem_append_right _ hr)))))
-    exact ⟨(la.2.2 r hl).2.1, (la.2.2 r hl).2.2.2.1⟩
+    exact ⟨(la.2.2 r hl).2.1, Nat.lt_trans (la.2.2 r hl).2.2.2.1 (by decide)⟩
   obtain ⟨t0, t1, t2, t3, t4, t5⟩ := tables_of hR hform hB
   have nw : ∀ k ≤ 160, NoWrap (reg m .rcx + 48#64 + BitVec.ofNat 64 k) 32 := fun k hk ↦ by
     have h0 : NoWrap (reg m .rcx) SegRun.runBytes := P.disj.1 _ (List.mem_append_left _ (.tail _ (.tail _ (.head _))))

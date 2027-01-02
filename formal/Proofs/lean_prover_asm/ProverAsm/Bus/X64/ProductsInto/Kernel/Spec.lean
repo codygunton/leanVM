@@ -17,6 +17,7 @@ open ProverAsm.Field.Lanes
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters ProverAsm.Runtime
 open ProverX64V3Clmul.Bus.ProductsIntoClosure0 (code)
+open ProverAsm.Bus.X64.ProductsInto (KIn)
 
 public section
 
@@ -36,7 +37,7 @@ theorem wordIn_spec {S : SState} {r k : Nat} {v : Sym} (h : wordIn S r k = some 
 theorem stOk3 : stOk (fun h m => 12 * h + 4 * m) st3 = true := by decide
 
 section
-variable [Host] {k Sk : Nat} {m0 : MachineData}
+variable [Host] {k Sk : Nat} {m0 : MachineData} {Rd Wr : BitVec 64 → Prop}
 
 /-- The frame lies in the scratch stack. -/
 theorem frame_scratch (hf : KF Sk m0) {p : BitVec 64} (h : InRange (fb m0) 392 p) : scratch m0 Sk p := by
@@ -52,14 +53,14 @@ theorem frame_scratch (hf : KF Sk m0) {p : BitVec 64} (h : InRange (fb m0) 392 p
   omega
 
 /-- **The last reduction and the return.** -/
-theorem kw6 (hp : Placed code k) (hf : KF Sk m0) (hdf0 : m0.df = false) {a b c d : Fin 8 → E}
+theorem kw6 (hp : Placed code k) (hf : KF Sk m0) (hin : KIn m0 Rd Wr) (hdf0 : m0.df = false) {a b c d : Fin 8 → E}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 392 (fun _ => False) kH q3
       (KP m0 (QF st3 (fun p => a p * b p) (fun p => c p * d p))) g st) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' => st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       ProverAsm.Bus.X64.ProductsInto.KPost Sk a b c d m0 st'.data) st := by
   obtain ⟨hg, ⟨hfr, hdf⟩, hq⟩ := hA.p
-  refine At2.walk hp hA wQ3 (by simp [AllOf, Stop.RetOk]) ⟨fun st' hl => .done _ ?_, trivial⟩
+  refine At2.walkIn hp hA (cut_in hin rfl rfl hg) wQ3 (by simp [AllOf, Stop.RetOk]) ⟨fun st' hl => .done _ ?_, trivial⟩
   have hm := hl.1
   obtain ⟨e1, e2, e3, -⟩ := hA.exit hm hl.2.2 okQ3
   have hw : writesWithin wQ3.S0 [(0, 0, 392), (1, 0, 192)] = true := by
@@ -111,11 +112,11 @@ theorem kw6 (hp : Placed code k) (hf : KF Sk m0) (hdf0 : m0.df = false) {a b c d
 
 end
 
-/-- **`vertical::products_into`'s closure meets its contract**, with at least its frame's 392 bytes
-of stack. -/
-theorem vertical_products_spec [Host] {k : Nat} (hp : Placed code k) {Sk : Nat} (hSk : 392 ≤ Sk) :
-    ProverAsm.Bus.X64.ProductsInto.VerticalProductsSpec Sk := by
-  intro a b c d m0 hpre
+/-- **The closure's run within its bytes**, to its return as its contract says. -/
+theorem vertical_products_in [Host] {k : Nat} (hp : Placed code k) {Sk : Nat} (hSk : 392 ≤ Sk) {a b c d : Fin 8 → E} {m0 : MachineData}
+    (hpre : ProverAsm.Bus.X64.ProductsInto.KPre Sk a b c d m0) {Rd Wr : BitVec 64 → Prop} (hin : KIn m0 Rd Wr) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st => st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+      ProverAsm.Bus.X64.ProductsInto.KPost Sk a b c d m0 st.data) ⟨m0, Kraken.label! ProverAsm.Bus.X64.ProductsInto.kernelLabel⟩ := by
   have hf := kf_of hpre hSk
   obtain ⟨hdf0, -, -, ⟨⟨htab, -⟩, -⟩, ha, hb, hc, hd, -⟩ := hpre
   have hl : Kraken.label! ProverAsm.Bus.X64.ProductsInto.kernelLabel = Host.addrOf (k + 0) :=
@@ -123,9 +124,16 @@ theorem vertical_products_spec [Host] {k : Nat} (hp : Placed code k) {Sk : Nat} 
   rw [hl]
   have hA := entry_at (k := k) hf htab (P := KP m0 fun _ => True)
     ⟨fun _ _ => rfl, ⟨fun _ _ => rfl, rfl⟩, trivial⟩
-  exact (kw1 hp hf ha hb hA rfl).bind fun _ ⟨_, h1⟩ => (kw2 hp hf h1).bind fun _ ⟨_, h2⟩ =>
-    (kw3 hp hf hc hd h2).bind fun _ ⟨_, h3⟩ => (kw4 hp hf h3).bind fun _ ⟨_, h4⟩ =>
-      (kw5 hp hf h4).bind fun _ ⟨_, h5⟩ => kw6 hp hf (ProverAsm.Runtime.CallRule.df hdf0) h5
+  exact (kw1 hp hf hin ha hb hA rfl).bindR fun _ ⟨_, h1⟩ => (kw2 hp hf hin h1).bindR fun _ ⟨_, h2⟩ =>
+    (kw3 hp hf hin hc hd h2).bindR fun _ ⟨_, h3⟩ => (kw4 hp hf hin h3).bindR fun _ ⟨_, h4⟩ =>
+      (kw5 hp hf hin h4).bindR fun _ ⟨_, h5⟩ => kw6 hp hf hin (ProverAsm.Runtime.CallRule.df hdf0) h5
+
+/-- **`vertical::products_into`'s closure meets its contract**, with at least its frame's 392 bytes
+of stack. -/
+theorem vertical_products_spec [Host] {k : Nat} (hp : Placed code k) {Sk : Nat} (hSk : 392 ≤ Sk) :
+    ProverAsm.Bus.X64.ProductsInto.VerticalProductsSpec Sk := fun _ _ _ _ _ hpre =>
+  (vertical_products_in (Rd := fun _ => True) (Wr := fun _ => True) hp hSk hpre
+    ⟨fun _ _ => ⟨trivial, trivial⟩, fun _ _ => ⟨trivial, trivial⟩, fun _ _ _ _ => trivial, fun _ _ => trivial⟩).step1
 
 end
 

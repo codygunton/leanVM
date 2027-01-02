@@ -104,6 +104,21 @@ theorem leaf_hat (hnw : fsp.toNat + 128 ≤ 2 ^ 64) {u : MachineState} {i : Nat}
 variable (hp : Placed Closure0Closure1Closure12.code k) (hnw : fsp.toNat + 128 ≤ 2 ^ 64)
 include hp hnw
 
+/-- **The prologue** (0 → the call of `__tls_get_addr` at 11, from the entry, RSP `fsp + 120`): R14 the pool (RDI at
+the entry), RBX the worker's number (RSI), RDI `WORKER_ID`'s `tls_index`; DF and the return address kept. -/
+theorem sHead_run {u : MachineState} (hpc : u.pc = Host.addrOf (k + 0)) (hrsp : rspOf u.data = fsp + 120#64)
+    (hf : Mapped u.data.dmem fsp 128) :
+    Eventually (HAcc fsp) (fun st ↦ HAt k fsp (reg u.data .rdi) 11 st ∧ reg st.data .rbx = reg u.data .rsi ∧
+      reg st.data .rdi = (Kraken.label! workerIdTlsIndexLabel).toBitVec ∧ st.data.df = u.data.df ∧
+      ∀ q, InRange (fsp + BitVec.ofNat 64 120) 8 q → st.data.dmem.get? q = u.data.dmem.get? q) u :=
+  fwalkOk (Ok := HeadPc) (ret := 0) hp sHead hnw hpc hf
+    (match_ofMachine ⟨rfl, trivial⟩ ⟨by show rspOf u.data = fsp + BitVec.ofInt 64 120; rw [hrsp]; rfl, trivial⟩
+      trivial trivial trivial) ⟨trivial, trivial⟩
+    ⟨fun _ ⟨hs, _, hq⟩ ↦ .done _ ⟨⟨hq, (leaf_ptr (o := 0) hs rfl).trans (by rw [BitVec.add_zero]),
+      hs.regs .r14 _ rfl, leaf_mapped hnw hf hs⟩, hs.regs .rbx _ rfl, hs.regs .rdi _ rfl, hs.df,
+      leaf_bytes_kept hs (by omega) (by decide)⟩, trivial⟩
+    (fun j hj hl ↦ ⟨k, j, hp, headPath_hCuts hj hl, rfl⟩) (by decide)
+
 /-- **After `CURRENT`'s load** (25): to `init_current` (240) or the `lock incq` (27). -/
 theorem sCur_run {u : MachineState} (hu : HAt k fsp p 25 u) :
     Eventually (HAcc fsp) (fun st ↦ HAt k fsp p 240 st ∨ HAt k fsp p 27 st) u :=
