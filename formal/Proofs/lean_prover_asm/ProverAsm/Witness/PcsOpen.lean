@@ -259,10 +259,10 @@ theorem pcs_entry [H : Host] (hl : @instLabelsOfHost H = labelsW) : PcsEntry rt 
     rw [show mP.dmem = dm from rfl, oodBlock_eq]
     exact regionsRo_of mP Sp _ _ (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
   counts := by unfold Apart; decide +kernel
-  consts := ⟨jobTablesAt mP rfl (by decide), jumpsW⟩
-  tls := ⟨tlsIndexW _ (by decide), tlsIndexW _ (by decide)⟩
-  safe := ⟨rodataSafe_of _ (by decide +kernel) openRo_mapped, scratchPre _ (by decide +kernel), by unfold OffStack NoWrap Apart; decide⟩
-  once := ⟨claimOnceVtableAt_dm, ⟨(show gotAddr "__errno_location" = (0x6A40 : BitVec 64) by decide) ▸ mapped_of (hold 17 (by decide) 9 (by decide)) 8 (by decide), noWrap_of (by decide),
+  consts := by rw [hl]; exact ⟨jobTablesAt mP rfl (by decide), jumpsW⟩
+  tls := by rw [hl]; exact ⟨tlsIndexW _ (by decide), tlsIndexW _ (by decide)⟩
+  safe := by rw [hl]; exact ⟨rodataSafe_of _ (by decide +kernel) openRo_mapped, scratchPre _ (by decide +kernel), by unfold OffStack NoWrap Apart; decide⟩
+  once := by rw [hl]; exact ⟨claimOnceVtableAt_dm, ⟨(show gotAddr "__errno_location" = (0x6A40 : BitVec 64) by decide) ▸ mapped_of (hold 17 (by decide) 9 (by decide)) 8 (by decide), noWrap_of (by decide),
     by unfold scratchRet InRange; decide⟩⟩
   links := ⟨by unfold ScratchDtpoff; decide, by unfold CxaThreadAtexitLinked; decide⟩
   backing := dataBacking
