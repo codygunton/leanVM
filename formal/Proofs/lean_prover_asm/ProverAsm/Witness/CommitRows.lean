@@ -57,7 +57,7 @@ theorem keep_window_premises_two [Host] [End] {G C : Label → Nat} (hF : HostFa
   obtain ⟨kt, hkt⟩ := hC.transform
   obtain ⟨k, hp, hrun⟩ := commit_call_twoTo (fun _ _ _ h =>
     let ⟨h1, hr⟩ := h.alloc Once.boxCalls_exits; h1.elim (fun h => ProverX64V3Clmul.Runtime.AllocAbort.of_alloc h hr) fun h => ProverX64V3Clmul.Runtime.AllocAbort.of_raw h.1 h.2 hr) hF hT hP hR.1.1 (libc_of hR.1 hcr) hroom
-  obtain ⟨st, -, hret, hcall, -⟩ := ProverAsm.Runtime.LibcWitness.SetupRun.reached (Q := _) (e := _) (st := _) hb hlive hrun
+  obtain ⟨st, -, hret, hcall, -⟩ := ProverAsm.Runtime.LibcWitness.SetupRun.reached hb hlive hrun
   exact ⟨st.data, k, kt, _, _, _, _, hp, tb_eq.symm,
     transform_parts hC hkt hR rfl hbc (Nat.le_refl _), hret, hcall⟩
 
