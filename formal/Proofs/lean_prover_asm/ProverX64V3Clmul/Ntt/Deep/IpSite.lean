@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.DrainCause
 public import ProverX64V3Clmul.Ntt.HandOver.Pool
 public import ProverX64V3Clmul.Ntt.GatheredRun.LayersWide
 public import ProverX64V3Clmul.Ntt.Deep.IpWalks
@@ -96,7 +97,7 @@ def R [Host] (q : BitVec 64) : Prop :=
 
 /-- **The job's words in memory**, for a deferred task: the environment, the captures and what they point to, the sink's
 `call` slot, the window mapped, the table, and the read-only tables. -/
-structure Words [Host] (d : DataMem) : Prop where
+structure Words [Kraken.Labels] (d : DataMem) : Prop where
   env : ChunksEnvAt d x.env x.e x.clp x.cl x.view x.w x.chunk x.len
   caps : WordsAt d x.cl [(0, x.a0.toNat), (8, x.a1.toNat), (16, x.a2.toNat), (24, x.ntt.toNat), (32, x.a4.toNat),
     (40, x.a5.toNat), (48, x.a6.toNat), (56, x.a7.toNat), (64, x.a8.toNat), (72, x.a9.toNat)]
@@ -406,6 +407,17 @@ structure IpAt [Host] {Loc : Type} (D : Disp) (x : IpArgs) (k ka kf kr N0 : Nat)
   /-- The job's regions hold no byte of the runtime's GOT slots: `run_layers` reads `memcpy`'s slot and a task's
   rows. -/
   rsGot : ∀ q, InRegions x.rs q → GotApart q 1
+
+end
+
+public section
+
+/-- The site's facts do not name the cause of a refused request, and no stop but its own. -/
+theorem IpAt.because [Host] {Loc : Type} {D : Disp} {x : IpArgs} {k ka kf kr N0 : Nat} {P : SinkParts Loc} {Bad : BitVec 64 → Prop} (h : IpAt D x k ka kf kr N0 P Bad) (short : Prop)
+    (stop : MachineState → Prop) (hs : ∀ st, @ClaimStop (Host.because short) (@ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls (Host.because short) kf) st → stop st) : @IpAt (Host.because short) Loc { D with stop } x k ka kf kr N0 P Bad := by
+  have a := h.entryOk.toStop stop
+  have b := h.bar.toStop stop
+  because_of h at short
 
 end
 

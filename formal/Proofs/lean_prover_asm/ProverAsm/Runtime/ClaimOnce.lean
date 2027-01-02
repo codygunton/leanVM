@@ -620,8 +620,8 @@ site is at `out` in a state of `I`, the wait over, and memory is as `CellReal` s
 slot of `__errno_location` does not wrap around (`hew`). -/
 theorem ClaimRunOnce.dispatch (hd : DrainSpecMachine rt S cell off)
     (hA0 : DispatchAt rt S T tbs off job cell σ lines wp o m slot priv out J₀ I stop₀) (hst : ∀ short, StopsOk (stop short)) {ids : Prop}
-    {J : BitVec 64 → Prop} {O : OnceCell} {R W : Claim → BitVec 64 → Prop} {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {N : Claim → Nat}
-    (hrun : ∀ short : Prop, @ClaimRunOnce (Host.because short) O rt S T tbs ids job cell J R W Q N (stop short) m.dmem) (hU : OnceUse T job.tasks J O R W Q m.dmem)
+    {J : BitVec 64 → Prop} {O : OnceCell} {R W : Claim → BitVec 64 → Prop} {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {N : Prop → Claim → Nat}
+    (hrun : ∀ short : Prop, @ClaimRunOnce (Host.because short) O rt S T tbs ids job cell J R W Q (N short) (stop short) m.dmem) (hU : OnceUse T job.tasks J O R W Q m.dmem)
     (hJ : ∀ stk mem, JobOk (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop₀ stk mem) J R W)
     (hfix : ∀ stk mem q, O.A q → ¬ (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop₀ stk mem).Fixed q) (hhu : HoleUnmapped m.dmem)
     (hew : NoWrap (gotAddr "__errno_location") 8) (hnw : ids → ∀ w < T, NoWrap (tbs w + addrOf workerIdDtpoffLabel) 8) :

@@ -48,7 +48,7 @@ def layersWide (D : Nat) (a : RunLayersArgs) : Buf :=
     a.outer a.sub none
 
 section
-variable [Host]
+variable [Kraken.Labels]
 
 /-- **`run_layers`' entry with a table of its own dimension `D`**, with `S` bytes of stack: `RunLayersPre` with `D` for
 the table, no list of live rows, `memcpy`'s GOT slot, and the return address and the stack arguments in one piece, the

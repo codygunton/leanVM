@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.DrainCause
 public import Bridge.ProverAsm.Statement.Commit.X64
 public import Bridge.ProverAsm.Statement.Runtime.Machine
 public import ProverAsm.Runtime.X64.CallRule
@@ -206,7 +207,7 @@ structure SinkWrites (S : Nat) (J Ro : BitVec 64 → Prop) (L : DataMem → List
 starts, access sets, segments and boundaries, for each set `Base` of blocks held at the start and each heap `H0`
 there. Two more facts go with it, because the choice is hidden from the function that dispatches: each block has a
 segment, and what the sink writes of the job's bytes is off `Ro` (`SinkWrites`). -/
-def SinkStepsRealizedOnceTo [Host] (StpS : MachineState → Prop) (Bad Ro : BitVec 64 → Prop) (exe : Executable) (rt : Runtime) (S : Nat)
+def SinkStepsRealizedAt [Host] (StpS : MachineState → Prop) (Bad Ro : BitVec 64 → Prop) (exe : Executable) (rt : Runtime) (S : Nat)
     (sink : Sink) (j : SinkJob) (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (T n first k : Nat)
     (blk : Nat → List K) (L : DataMem → List (BitVec 64 × Nat)) (W : BitVec 64 → Prop) {Loc : Type}
     (steps : Claim → List (DataMem × Loc → DataMem × Loc)) (l0 : Claim → Loc) (Pre : DataMem → Prop)
@@ -214,6 +215,14 @@ def SinkStepsRealizedOnceTo [Host] (StpS : MachineState → Prop) (Bad Ro : BitV
   ∀ Base H0, ∃ bsteps Op Rep Bl Rd Wr Priv segs At, (∀ c i, 0 < (segs c i).length) ∧ SinkWrites S J Ro L W Rep Wr ∧
     SinkCodeStepsOnceTo StpS Bad Base H0 exe rt S sink j J H T n first k blk L W steps bsteps l0 Op Pre Same Rep Bl Rd Wr
       Priv segs At
+
+/-- **`SinkStepsRealizedAt` for each cause of a refused request**, as the contract of the pool takes it (`EachCause`). The code stops only in `StpS`. -/
+def SinkStepsRealizedOnceTo [Host] (StpS : MachineState → Prop) (Bad Ro : BitVec 64 → Prop) (exe : Executable) (rt : Runtime) (S : Nat)
+    (sink : Sink) (j : SinkJob) (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (T n first k : Nat)
+    (blk : Nat → List K) (L : DataMem → List (BitVec 64 × Nat)) (W : BitVec 64 → Prop) {Loc : Type}
+    (steps : Claim → List (DataMem × Loc → DataMem × Loc)) (l0 : Claim → Loc) (Pre : DataMem → Prop)
+    (Same : DataMem → DataMem → Prop) : Prop :=
+  EachCause (fun h stop ↦ @SinkStepsRealizedAt h stop Bad Ro exe rt S sink j J H T n first k blk L W Loc steps l0 Pre Same) StpS
 
 /-- `SinkStepsRealizedOnceTo` with each stop entry as a stop. -/
 abbrev SinkStepsRealizedOnce [Host] := SinkStepsRealizedOnceTo AtStop
@@ -243,9 +252,7 @@ theorem SinkCodeStepsOnceTo.mono {Stp' : MachineState → Prop} (hs : ∀ st, St
 
 theorem SinkStepsRealizedOnceTo.mono {Stp' : MachineState → Prop} (hs : ∀ st, Stp st → Stp' st) {Ro : BitVec 64 → Prop}
     (h : SinkStepsRealizedOnceTo Stp Bad Ro exe rt S sink j J H T n first k blk L W steps l0 Pre Same) :
-    SinkStepsRealizedOnceTo Stp' Bad Ro exe rt S sink j J H T n first k blk L W steps l0 Pre Same := fun Base H0 ↦
-  let ⟨bsteps, Op, Rep, Bl, Rd, Wr, Priv, segs, At, h1, h2, h3⟩ := h Base H0
-  ⟨bsteps, Op, Rep, Bl, Rd, Wr, Priv, segs, At, h1, h2, h3.mono hs⟩
+    SinkStepsRealizedOnceTo Stp' Bad Ro exe rt S sink j J H T n first k blk L W steps l0 Pre Same := EachCause.mono h hs
 
 /-- **A call that has returned has none open**: `transform` can go on to the claim's next block, whose `start` asks for
 this. -/

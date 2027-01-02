@@ -296,6 +296,16 @@ theorem AllocGo.mono (hM : ∀ bs d, Mid bs d → Mid' bs d) (hE : ∀ bs st, En
     exact Eventually.monoR h fun st1 h1 ↦ h1.imp_right (And.imp_right fun h2 ↦ h2.mono fun bs' st' h3 ↦
       ⟨hM _ _ h3.1, AllocGo.mono hM hE k bs' st' h3.2⟩)
 
+/-- The same walk with a larger set of stops. -/
+theorem AllocGo.mono_stop {stop' : MachineState → Prop} (hs : ∀ st, stop st → stop' st) : ∀ (k : Nat) (bs : List (BitVec 64 × Nat))
+    (st : MachineState), AllocGo rt S tb R W m Mid stop End k bs st → AllocGo rt S tb R W m Mid stop' End k bs st
+  | 0, bs, st, h => by
+    rw [AllocGo] at *
+    exact Eventually.monoR h fun st1 h1 ↦ h1.imp_left (hs st1)
+  | k + 1, bs, st, h => by
+    rw [AllocGo] at *
+    exact Eventually.monoR h fun st1 h1 ↦ h1.imp (hs st1) (And.imp_right fun h2 ↦ h2.mono fun bs' st' h3 ↦ ⟨h3.1, AllocGo.mono_stop hs k bs' st' h3.2⟩)
+
 /-- **More segment ends than the walk has calls**: the claim pauses first. -/
 theorem AllocGo.pad {k : Nat} {bs : List (BitVec 64 × Nat)} : ∀ (j : Nat) (st : MachineState),
     (∀ d', (∀ q, AllocRd S R W m bs q → d'.get? q = st.data.dmem.get? q) → Mid bs d' ∧
@@ -307,6 +317,11 @@ theorem AllocGo.pad {k : Nat} {bs : List (BitVec 64 × Nat)} : ∀ (j : Nat) (st
       h d'' fun q hq ↦ (hd'' q hq).trans (hd q hq)⟩⟩)
 
 end
+
+theorem ClaimRunAlloc.mono_stop [H : Host] {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {ids : Prop} {job : Job} {cell : BitVec 64} {Inv : DataMem → Prop} {J : BitVec 64 → Prop}
+    {eff : Claim → DataMem → DataMem} {W R : Claim → BitVec 64 → Prop} {N : Claim → Nat} {stop stop' : MachineState → Prop} (hs : ∀ st, stop st → stop' st)
+    (h : ClaimRunAlloc rt S T tbs ids job cell Inv J eff W R N stop) : ClaimRunAlloc rt S T tbs ids job cell Inv J eff W R N stop' := fun c hc m h1 h2 h3 h4 ↦
+  AllocGo.mono_stop hs _ _ _ (h c hc m h1 h2 h3 h4)
 
 /-- No claim writes those slots. -/
 theorem HeapGot.fixed [Host] {D : Disp} {q : BitVec 64} (h : HeapGot q) : D.Fixed q := by

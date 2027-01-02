@@ -34,7 +34,7 @@ set_option Elab.async false
 least one, in rows of `numNtts` lanes, a multiple of 8; residues in batches of 8; a window in the domain, on 64-byte
 lines if it streams. The window's record, the word with the window's address, the table's header and the read-only
 tables do not wrap around, and the read-only tables are aligned. -/
-structure LaneOk [Host] (y : GJob) : Prop where
+structure LaneOk [Kraken.Labels] (y : GJob) : Prop where
   ptr : y.msgPtr ≠ 0#64
   eight : y.gp.numNtts % 8 = 0
   pos : 0 < y.gp.numNtts

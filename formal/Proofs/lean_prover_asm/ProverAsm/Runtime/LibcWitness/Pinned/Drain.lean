@@ -49,9 +49,9 @@ theorem drain_code (hp : NativeRustcX64.Placed (libcOf N) k) (hno : (libcOf N).a
     bv_omega
   refine (DrainWalk.drain_alone hd ho (loneLib_pinned hp hno hc hs ho)
     ((lib_pinned (B := B) hp hno hc hs ho).futexWake _) (DrainWalk.ownFixed_witness B) htn htb hpre hce hrt hoff P hen
-    hex hqo hq hsafe).mono ?_
+    hex hqo hq (hsafe Host.refuses)).mono ?_
   rintro st (h | ⟨h1, h2, h3, γ, h4, h5⟩)
-  · exact .inl h
+  · exact .inl ⟨_, id, h⟩
   · exact .inr ⟨h1, h2, ⟨0, by decide, h3⟩, _, h5 _ _ (Late.refl h4)⟩
 
 /-- **All of the runtime's contracts beside the pinned code**, from the contracts of the two setups. A witness only: `drain` is run by one thread, so this may

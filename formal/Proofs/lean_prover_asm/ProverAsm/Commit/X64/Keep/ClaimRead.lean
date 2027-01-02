@@ -157,7 +157,7 @@ place.
 - `apart`: the tables and the slot are pairwise apart. Only `absorb`'s precondition asks it (`Regions` of `AbsorbPreW`);
   the job does not.
 - `errno`: the GOT slot of `__errno_location` does not wrap around. -/
-structure ReadImage (m0 : MachineData) : Prop where
+structure ReadImage [Kraken.Labels] (m0 : MachineData) : Prop where
   tab : ∀ t ∈ absorbTables, t.1 ≠ ProverAsm.Statement.Keccak.rcLabel →
     ProverAsm.Statement.TableDataAt m0.dmem t ∧ NoWrap (Kraken.label! t.1).toBitVec t.2.length ∧
       ∀ q, InRange (Kraken.label! t.1).toBitVec t.2.length q → ¬ InRange (frameAt m0 296) 8 q

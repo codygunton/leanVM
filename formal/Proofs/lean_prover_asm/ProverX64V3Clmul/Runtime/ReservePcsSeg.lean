@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.DrainCause
 public import ProverAsm.Runtime.X64.Reserve
 public meta import ProverAsm.Runtime.X64.Reserve
 public import ProverAsm.Runtime.X64.FinishGrow
@@ -1123,6 +1124,11 @@ theorem fail_old (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.c
 theorem growCalls_exits : AllocExits (growCalls kf) := fun s hs st h hr => by
   simp only [growCalls, List.mem_cons, List.not_mem_nil, or_false] at hs
   rcases hs with rfl | rfl <;> exact FailStop.alloc h
+
+/-- The stops of a claim that grows its scratch name the allocation stops, for each cause of a refused request. -/
+theorem growCause {kf : Nat} : ProverAsm.Runtime.CauseStops (fun short => @ClaimStop (Host.because short) (@growCalls (Host.because short) kf)) (ClaimStop (growCalls kf)) :=
+  .claim (calls := fun h => @growCalls h kf) (fun h => @growCalls_exits h kf) fun _ hs =>
+    .cons ⟨rfl, fun _ h => h, fun _ h => ⟨h.1, h.2.1, hs h.2.2⟩⟩ (.cons ⟨rfl, fun _ h => h, fun _ h => ⟨h.1, h.2.1, hs h.2.2⟩⟩ .nil)
 
 /-- The relation `C` with the machine's own confined steps only. -/
 private def steps (C : X64.Conf) : X64.Conf := { C with tr := step1Acc C.Rd C.Wr Host.exe, lift := fun _ _ h => .single h }

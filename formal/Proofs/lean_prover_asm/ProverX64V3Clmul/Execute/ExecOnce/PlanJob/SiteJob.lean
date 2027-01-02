@@ -185,7 +185,7 @@ theorem plan_site (hp' : NativeRustcX64.Placed site.code k) {s : MachineState} (
 /-- **The dispatch where no request is refused.** Each claim allocates a block for each of its tasks and may stop at a failed allocation, with its cause. Where the cause is false the dispatch has no stop and comes to its end. -/
 theorem plan_site_got (hp' : NativeRustcX64.Placed site.code k) {s : MachineState} (P : Pt site rt S σ0 T pool wp cell sc mE F Sd l σ s.data)
     (hpc : s.pc = Host.addrOf (k + 262)) (hrsp : rspOf s.data = F) (hdf : s.data.df = false) (hbud : rt.budget ≤ Sd + drainFrame)
-    (h : PlanAt S σ0 T pool wp cell sc mE F Sd l σ e ls hp s.data) (hd : DrainSpecMachine rt Sd cell sc.off) (hcl : ∀ w, ClosFns rt Sd (sc.tbs w) (allocN _)) (hn : ¬ Host.refuses) :
+    (h : PlanAt S σ0 T pool wp cell sc mE F Sd l σ e ls hp s.data) (hd : DrainSpecMachine rt Sd cell sc.off) (hcl : ∀ w, ClosFns rt Sd (sc.tbs w) Runtime.AllocAbort) (hn : ¬ Host.refuses) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ σ1 l1, SiteTo site k rt T pool wp cell sc F Sd l σ (planJ s.data.dmem e ls hp)
       (fun _ d σ' l' ↦ PlanEnd s.data.dmem e ls hp T σ l d σ' l') (e.Slots 0 e.tasks) s.data σ1 l1 st) s :=
   (plan_site hp' P hpc hrsp hdf hbud ⟨fun _ h ↦ ProverX64V3Clmul.Shim.atStop_of_atAllocFailure h.1, .inl fun _ h ↦ h.2.1⟩ h hd hcl).mono fun _ h ↦ h.resolve_left fun h ↦ hn h.2.2

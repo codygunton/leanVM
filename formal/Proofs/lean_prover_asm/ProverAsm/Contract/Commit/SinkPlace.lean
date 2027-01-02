@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.DrainCause
 public import ProverAsm.Contract.Commit.SinkPool
 public import ProverAsm.Runtime.Placed
 import ProverAsm.Heavy
@@ -73,7 +74,7 @@ def SinkFoot {Loc : Type} (D : Disp) (P : SinkParts Loc) (q : BitVec 64) : Prop 
   keeps its blocks; `known`: each other held block was held at the entry;
 - `since`, `ghost`, `rest`: the runtime's state, each worker at rest;
 - `ids`, `same`: the workers' numbers and all memory off `SinkFoot` are as at the entry. -/
-structure SinkLeft [Host] {Loc : Type} (D : Disp) (P : SinkParts Loc)
+structure SinkLeft [Kraken.Labels] {Loc : Type} (D : Disp) (P : SinkParts Loc)
     (steps : Claim → List (DataMem × Loc → DataMem × Loc)) (l0 : Claim → Loc) (Same : DataMem → DataMem → Prop)
     (γ : Ghost) (M : DataMem) (cs : List Claim) (s : DataMem × (Claim → Loc)) : Prop where
   tiles : Tiles D.T D.first D.job.tasks cs
@@ -93,6 +94,23 @@ def SinkEnd [Host] {Loc : Type} (D : Disp) (P : SinkParts Loc)
     (steps : Claim → List (DataMem × Loc → DataMem × Loc)) (l0 : Claim → Loc) (Same : DataMem → DataMem → Prop)
     (γ : Ghost) (M : DataMem) : Prop :=
   ∃ cs s, SinkLeft D P steps l0 Same γ M cs s
+
+end
+
+public section
+
+/-- What the claims leave does not name the dispatch's stops. -/
+theorem SinkEnd.toStop [Host] {Loc : Type} {D : Disp} {P : SinkParts Loc} {steps : Claim → List (DataMem × Loc → DataMem × Loc)} {l0 : Claim → Loc} {Same : DataMem → DataMem → Prop}
+    {γ : Ghost} {M : DataMem} (h : SinkEnd D P steps l0 Same γ M) (stop : MachineState → Prop) : SinkEnd { D with stop } P steps l0 Same γ M := by
+  obtain ⟨cs, s, h⟩ := h
+  have a : PoolSince { D with stop } γ M := by
+    have p := h.since
+    because_of p
+  exact ⟨cs, s, by because_of h⟩
+
+/-- The places of the job's bytes name no stop, and no cause of a refused request. -/
+theorem JobPlace.because [Host] {Loc : Type} {D : Disp} {P : SinkParts Loc} (h : JobPlace D P) (short : Prop) (stop : MachineState → Prop) : @JobPlace (Host.because short) Loc { D with stop } P := by
+  because_of h at short
 
 end
 

@@ -1,5 +1,7 @@
 module
 
+public import ProverAsm.Runtime.BarFix
+public import ProverAsm.Runtime.LocalJob
 public import Bridge.ProverAsm.Statement.Runtime.Machine
 public import ProverAsm.Runtime.X64.ClaimEnds
 public import ProverX64V3Clmul.Runtime.AllocAbort
@@ -14,6 +16,7 @@ set `Cs`, which holds each failure with `Host.refuses`.
 - `orCause N Cs`: the stops of the claims: `N`, a failure that names `Host.refuses` (`AllocAbort`, `ClaimNull`), here with `short` in its place, or one of `Cs`.
 - `orCause_ok`: they are stops that the contract takes. **`DrainStop.stop`**: a stop of the dispatch is then one of `Cs`.
 
+- **`CauseStops`**, `EachCause`: a family of stops names the set `Cs`; a premise on claims for each cause. `because_of h`: a structure at the host with another cause.
 - **`Safe.because`**: a job that is safe at the host is safe for each cause `short` that has the host's.
 
 So the function's own statement stays as it is, and its claims are shown at `Host.because short` for each `short`.
@@ -22,6 +25,12 @@ So the function's own statement stays as it is, and its claims are shown at `Hos
 namespace ProverAsm.Runtime
 
 open ProverX64V3Clmul.Runtime (AllocAbort)
+
+/-- **The facts `h`, a structure at the host, at the host with another cause**: for a structure whose fields do not name the cause. -/
+macro "because_of " h:ident : tactic => `(tactic| (cases $h:ident; constructor <;> assumption))
+
+/-- `because_of h at short`: at the host with the cause `short`. -/
+macro "because_of " h:ident " at " short:term : tactic => `(tactic| (cases $h:ident; letI : Host := Host.because $short; constructor <;> assumption))
 
 @[expose] public section
 
@@ -100,6 +109,60 @@ theorem nullN_here {calls : Host → List LibSite} (hc : ∀ short, (short → H
   obtain ⟨s', h7, h8⟩ := go (hc short hs) s h1
   exact ⟨s', h7, r, h2.trans h8.ret.symm, h8.fails _ h3, h4.here, h8.exit _ h5, hs h6⟩
 
+/-! ## A premise on claims, for each cause -/
+
+/-- **The family `stop` names the stops `Cs`**: with a cause that the host has, each is in `Cs`; with any cause it is in `Cs`, or a stop that ends the process. -/
+structure CauseStops (stop : Prop → MachineState → Prop) (Cs : MachineState → Prop) : Prop where
+  here : ∀ short : Prop, (short → Host.refuses) → ∀ st, stop short st → Cs st
+  ends : ∀ short st, stop short st → Cs st ∨ AtStop st ∧ AbortStop st
+
+section
+variable {stop stop' : Prop → MachineState → Prop} {Cs' : MachineState → Prop}
+
+/-- Stops with no cause in them. -/
+theorem CauseStops.plain : CauseStops (fun _ ↦ Cs) Cs := ⟨fun _ _ _ ↦ id, fun _ _ ↦ .inl⟩
+
+theorem CauseStops.none : CauseStops (fun _ _ ↦ False) Cs := ⟨fun _ _ _ h ↦ h.elim, fun _ _ h ↦ h.elim⟩
+
+theorem CauseStops.mono (h : CauseStops stop Cs) (hs : ∀ st, Cs st → Cs' st) : CauseStops stop Cs' :=
+  ⟨fun short h1 st h2 ↦ hs st (h.here short h1 st h2), fun short st h1 ↦ (h.ends short st h1).imp_left (hs st)⟩
+
+theorem CauseStops.or (h : CauseStops stop Cs) (h' : CauseStops stop' Cs) : CauseStops (fun short st ↦ stop short st ∨ stop' short st) Cs :=
+  ⟨fun short h1 st h2 ↦ h2.elim (h.here short h1 st) (h'.here short h1 st), fun short st h2 ↦ h2.elim (h.ends short st) (h'.ends short st)⟩
+
+/-- The contract of the pool takes the stops `stop`, with `Cs` beside them. -/
+theorem CauseStops.ok (h : CauseStops stop Cs) (hs : StopsOk Cs) (short : Prop) : StopsOk fun st ↦ stop short st ∨ Cs st :=
+  ⟨fun st h1 ↦ h1.elim (fun h1 ↦ (h.ends _ _ h1).elim (hs.1 st) (·.1)) (hs.1 st),
+    hs.2.imp (fun h2 st h1 ↦ h1.elim (fun h1 ↦ (h.ends _ _ h1).elim (h2 st) (·.2)) (h2 st)) fun h2 st h1 ↦ .inr (h2 st h1)⟩
+
+/-- **A stop of the dispatch is in `Cs`.** -/
+theorem CauseStops.drain (h : CauseStops stop Cs) {st : MachineState} (hs : DrainStop (fun short st ↦ stop short st ∨ Cs st) st) : Cs st :=
+  have ⟨short, h1, h2⟩ := hs
+  h2.elim (h.here short h1 st) id
+
+theorem CauseStops.alloc : CauseStops (fun short ↦ allocN (Host.because short)) (allocN H) := ⟨fun short hs _ ↦ allocN_here short hs, fun short st h ↦ .inr (allocN_ok short st h)⟩
+
+/-- The failed calls `calls`. -/
+theorem CauseStops.null {calls : Host → List LibSite} (hex : ∀ H, @AllocExits H (calls H)) (hc : ∀ short, (short → Host.refuses) → SameCalls (calls (Host.because short)) (calls H)) :
+    CauseStops (fun short ↦ nullN calls (Host.because short)) (ClaimNull (calls H)) := ⟨fun short hs _ ↦ nullN_here hc short hs, fun short st h ↦ .inr (nullN_ok hex short st h)⟩
+
+/-- The failed calls `calls`, and the end of the process in the C library. -/
+theorem CauseStops.claim {calls : Host → List LibSite} (hex : ∀ H, @AllocExits H (calls H)) (hc : ∀ short, (short → Host.refuses) → SameCalls (calls (Host.because short)) (calls H)) :
+    CauseStops (fun short ↦ @ClaimStop (Host.because short) (calls (Host.because short))) (ClaimStop (calls H)) :=
+  ⟨fun short hs st h ↦ h.imp_left ((CauseStops.null hex hc).here short hs st), fun short st h ↦ h.elim (fun h ↦ .inr (nullN_ok hex short st h)) fun h ↦ .inl (.inr h)⟩
+
+/-- **A premise `C` on claims, with the stops `Cs`, for each cause.** A premise that files pass on keeps its form if its definition is changed to this. -/
+@[expose] def EachCause (C : Host → (MachineState → Prop) → Prop) (Cs : MachineState → Prop) : Prop := ∃ stop : Prop → MachineState → Prop, CauseStops stop Cs ∧ ∀ short : Prop, C (Host.because short) (stop short)
+
+/-- On the caller's own thread: the premise at the host. -/
+theorem EachCause.here {C : Host → (MachineState → Prop) → Prop} (h : EachCause C Cs) (mono : ∀ s s' : MachineState → Prop, (∀ st, s st → s' st) → C H s → C H s') : C H Cs :=
+  have ⟨_, h1, h2⟩ := h
+  mono _ _ (h1.here Host.refuses id) (h2 Host.refuses)
+
+theorem EachCause.mono {C : Host → (MachineState → Prop) → Prop} (h : EachCause C Cs) (hs : ∀ st, Cs st → Cs' st) : EachCause C Cs' := have ⟨stop, h1, h2⟩ := h; ⟨stop, h1.mono hs, h2⟩
+
+end
+
 /-! ## A job that is safe for the host's own cause -/
 
 /-- What the library may answer with the cause `short` it may answer at the host, where `short` has the host's cause. So a claim's call that is safe at the host is safe with `short`. -/
@@ -137,6 +200,18 @@ theorem Safe.because {D : Disp} {Post : Ghost → DataMem → Prop} {X : Type} {
     @Safe (Host.because short) D Post X Inv fp :=
   @Safe.mk (Host.because short) D Post X Inv fp h.init h.good h.start
     (fun x C w r k h1 h2 h3 ↦ Eventually.monoR (h.move x C w r k h1 h2 h3) fun _ h ↦ h.imp_right (SegEnd.because short hs)) h.ret h.fin
+
+end
+
+public section
+
+/-! ## The entry's facts with other stops -/
+
+theorem LocalJob.EntryOk.toStop [Kraken.Labels] {D : Disp} (h : LocalJob.EntryOk D) (stop : MachineState → Prop) : LocalJob.EntryOk { D with stop } := by
+  because_of h
+
+theorem BarFix.toStop [Kraken.Labels] {D : Disp} (h : BarFix D) (stop : MachineState → Prop) : BarFix { D with stop } := by
+  because_of h
 
 end
 

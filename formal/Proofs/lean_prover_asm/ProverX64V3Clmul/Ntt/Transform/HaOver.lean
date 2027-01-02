@@ -79,10 +79,11 @@ theorem Call.HandAt.tramp (h : c.HandAt Ss it ls σ s)
     (hso : c.SinkOff it) (hS : S + drainFrame + 624 ≤ c.S) (hSs : Ss + 32 ≤ S) (hC : c.j.Composes c.J c.H)
     (hfr : ∀ q, InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q → ¬ c.j.Fresh q) :
     c.TrampAt Stp handSite it k S Ss ls σ s.dmem Bad := by
-  intro m o E stk mem D En hB Pl Loc P e1 e2 e3 e4 e5 e6 e7 e8 J r hlen hwords Q steps l0
-  exact ⟨_, ProverX64V3Clmul.Ntt.HandOver.hoTrampOk J (E.hoAt h.site hp hs hv hin hso hP.2.2.2.2.2.2.1 hS h.win hkh hfr
+  refine ⟨_, .none, ?_⟩
+  intro m o E stk mem D En hB Pl Loc P e1 e2 e3 e4 e5 e6 e7 e8 J r hlen hwords Q steps l0 short stop _
+  exact ⟨_, @ProverX64V3Clmul.Ntt.HandOver.hoTrampOk (Host.because short) _ _ _ _ _ _ _ (J.because short stop) _ _ _ _ ((E.hoAt h.site hp hs hv hin hso hP.2.2.2.2.2.2.1 hS h.win hkh hfr
     hSs (by rw [e3, e4, e5]; exact hC) hBad (fun q hq => (hP.1 q hq).1)
-    (SinkStart.of_pre (by rw [e3, e4, e5]; exact hP)) e1 e2 e3 e4 e5 e6 e7 e8 En hB Pl) r hlen hwords⟩
+    (SinkStart.of_pre (by rw [e3, e4, e5]; exact hP)) e1 e2 e3 e4 e5 e6 e7 e8 En hB Pl).because short stop) (r.because short stop) hlen hwords⟩
 
 end
 

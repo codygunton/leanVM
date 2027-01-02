@@ -279,14 +279,14 @@ theorem Armed.reads {d : MachineData} (R : Armed X c O σ ls d) (hX : X.Ok) (hp 
 theorem pool_end {st : MachineState} (R : Armed X c O σ ls st.data) (hk : NativeRustcX64.Placed code k) (hX : X.Ok)
     (hp : Pre X c) (hi : TaskOk c) (hO : OutOk c O) (hr : OutRo c X O) (hT : 2 ≤ c.T) (hS : S + drainFrame + 608 ≤ c.S)
     (hbud : c.rt.budget ≤ S) (hpc : st.pc = Host.addrOf (k + X.start))
-    (hd : DrainSpecMachine c.rt S c.cell c.sc.off) {Stp : MachineState → Prop} (hStp : StopsOk Stp) {Rs : Claim → BitVec 64 → Prop} {n : Claim → Nat}
-    {B : Disp → Claim → MachineData → Nat → List (BitVec 64 × Nat) → MachineState → Prop}
+    (hd : DrainSpecMachine c.rt S c.cell c.sc.off) {Stp : MachineState → Prop} (hStp : StopsOk Stp) {own : Prop → MachineState → Prop} (hC : CauseStops own Stp) {Rs : Claim → BitVec 64 → Prop} {n : Claim → Nat}
+    {B : Prop → Disp → Claim → MachineData → Nat → List (BitVec 64 × Nat) → MachineState → Prop}
     (hW : ∀ c' q, ClaimOf c.T c.n c' → W c' q → O q) (hQ : ∀ c' bs d, Q c' bs d → bs = [])
     (hG : ∀ d cs, Tiles c.T 0 c.n cs → (∀ c' ∈ cs, ∃ bs, Q c' bs d) → G d)
     (hGs : ∀ d d', G d → (∀ q, O q → d'.get? q = d.get? q) → G d')
     (hJ : PoolSite X c ls σ st.data → ∀ o m, DrainEntry X c k S ls σ st.data o m → ∀ slot : BitVec 64 → Prop,
-      (∀ q, slot q → scratchRet c.m0 c.S q) → ∀ stk mem D, D = c.disp X S σ ls m slot stk mem Stp → EntryAt D →
-      BarFix D → ProverAsm.Runtime.Placed D.S D.T D.stk D.σ D.m D.mem → LocalJob D True False Rs W Q n (B D))
+      (∀ q, slot q → scratchRet c.m0 c.S q) → ∀ (short : Prop) stk mem D, D = c.disp X S σ ls m slot stk mem (fun s => own short s ∨ Stp s) → EntryAt D →
+      BarFix D → ProverAsm.Runtime.Placed D.S D.T D.stk D.σ D.m D.mem → @LocalJob (Host.because short) D True False Rs W Q n (B short D))
     {P : MachineState → Prop} (join : ∀ s2, Joined X c k O Q st.data s2 →
       Eventually (step1 Host.exe) (fun s => Released c.pool s2.data.dmem s.data.dmem ∧ P s) s2) :
     Eventually (step1 Host.exe) (fun s => Stp s ∨ (P s ∧ Ended X c O G 1 s.data.dmem ∧
@@ -294,7 +294,7 @@ theorem pool_end {st : MachineState} (R : Armed X c O σ ls st.data) (hk : Nativ
         s.data.dmem.get? (c.fr i) = st.data.dmem.get? (c.fr i))) st := by
   have hS0 : PoolSite X c ls σ st.data := R.record.poolSite hp hi hO (fun q hq => ⟨hr.ro hT q hq, hr.vt q hq⟩) hT R.rsp
     R.df R.tasks
-  refine (hS0.run R.record hk hX hp hO hS hbud hpc hd hStp hW hQ (hJ hS0)).bind fun s2 h2 => ?_
+  refine (hS0.run R.record hk hX hp hO hS hbud hpc hd hStp hC hW hQ (hJ hS0)).bind fun s2 h2 => ?_
   rcases h2 with h2 | h2
   · exact .done _ (.inl h2)
   refine (join s2 h2).mono fun s ⟨hrel, hP⟩ => .inr ⟨hP, ?_⟩
