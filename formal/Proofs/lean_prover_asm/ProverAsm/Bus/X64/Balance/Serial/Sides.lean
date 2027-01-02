@@ -118,7 +118,7 @@ theorem ofNat_nat {n : Nat} (h : n < 2 ^ 64) : (BitVec.ofNat 64 n).toNat = n := 
 theorem level_block (h : Pass c F B V G ts s sp σ' lines v st.data) {k' : Nat} (hk : k' < 3) (hl : l < 3) : (levelAt v k' l).size ≤ levCap (levels1 c.a s) k' l ∧ (levB c V s k' l).2 = 24 * levCap (levels1 c.a s) k' l ∧
     (V k' l).toNat + 24 * levCap (levels1 c.a s) k' l < 2 ^ 64 ∧ 24 * levCap (levels1 c.a s) k' l < 2 ^ 63 := by
   have hl' := own_live h.base.body.call (levB_own (F := F) (B := B) (G := G) (ts := ts) (V := V) (c := c) (s := s) hk hl)
-  exact ⟨by rw [h.size k' hk l hl]; exact size_cap, rfl, hl'.2.2.2.2.2, hl'.2.2.2.1⟩
+  exact ⟨by rw [h.size k' hk l hl]; exact size_cap, rfl, hl'.2.2.2.2.2, Nat.lt_trans hl'.2.2.2.1 (by decide)⟩
 
 /-- **The products of four**: `xs` are the last leaves of the side, from slot `t` on. -/
 theorem fours_step (hpi : ∀ cur, Spec (Kraken.label! productsIntoLabel) (ProductsIntoPre c.rt Sr cur) (ProductsIntoPost Sr cur)) (hp : Placed code k) (hE : AtEntry c) (hSr : Sr + 2464 ≤ c.S) (hl : l < 3) (h : Pass c F B V G ts s sp σ' lines v st.data)
