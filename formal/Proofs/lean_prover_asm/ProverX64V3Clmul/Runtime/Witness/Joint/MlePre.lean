@@ -125,8 +125,8 @@ theorem mleEvalPar_pre_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤
     List.mem_append.mpr ((List.mem_append.mp ht).imp (List.mem_append_left _) id)
   exact ⟨rfl, show (0x20100008#64).toNat % 16 = 8 by decide, hs.rtPre hF hD rfl, pool_readyT hF hT hD, table_mle, rfl,
     point_mle, rfl, by decide, dT_mapped (A := 0x20001000) hD (by decide), hs.tables hF hD rfl fun t ht => oodTables_mem ht,
-    fun v hv => vtables_at hF hD oodSlots hv, args_rodata hF hD rfl (still_ood hF) fun r h => (List.mem_append.mp h).imp (hts r) List.mem_singleton.mp, (args_call hF).regions hF hT (fun t ht => still_ood hF t (hts t ht)) hs,
-    args_scratch hT (still_ood hF) fun r h => (args_kinds hF r h).imp id (Or.imp id (hts r)), args_panic hF hT hD rfl (args_kinds hF) (fun t ht => still_ood hF t (hts t ht)) hs, args_shared hF hT hD rfl (args_kinds hF) (fun t ht => still_ood hF t (hts t ht)) hs,
+    fun v hv => vtables_at hF hD oodSlots hv, args_rodata hF hD rfl fun r h => (List.mem_append.mp h).imp (hts r) List.mem_singleton.mp, (args_call hF).regions hF hT hts hs,
+    args_scratch hF hT fun r h => (args_kinds hF r h).imp id (Or.imp id (hts r)), args_panic hF hT hD rfl (args_kinds hF) hts hs, args_shared hF hT hD rfl (args_kinds hF) hts hs,
     fun p hp => hs.scratch hF hT hp, hx.1.1, hx.1.2, hx.2, index_at hF hD oodIndex_mem.2⟩
 
 /-- **`mle_eval`'s precondition holds at `mPar`.** -/
@@ -148,9 +148,9 @@ theorem mleEval_pre_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65
       exact List.mem_append_right _ List.mem_cons_self
   exact ⟨rfl, show (0x20100008#64).toNat % 16 = 8 by decide, hs.rtPre hF hD rfl, pool_readyT hF hT hD, table_mle, rfl,
     point_mle, rfl, by decide, dT_mapped (A := 0x20001000) hD (by decide), hs.tables hF hD rfl fun t ht => oodTables_mem ht,
-    fun v hv => vtables_at hF hD oodSlots (List.mem_append_right _ hv), args_rodata hF hD rfl (still_ood hF) fun r h => (List.mem_append.mp h).imp (hts r) List.mem_singleton.mp,
-    (args_call hF).regions hF hT (fun t ht => still_ood hF t (hts t ht)) hs, args_scratch hT (still_ood hF) fun r h => (args_kinds hF r h).imp id (Or.imp id (hts r)), args_panic hF hT hD rfl (args_kinds hF) (fun t ht => still_ood hF t (hts t ht)) hs,
-    args_shared hF hT hD rfl (args_kinds hF) (fun t ht => still_ood hF t (hts t ht)) hs, fun p hp => hs.scratch hF hT hp, hx.1.1, hx.1.2, hx.2⟩
+    fun v hv => vtables_at hF hD oodSlots (List.mem_append_right _ hv), args_rodata hF hD rfl fun r h => (List.mem_append.mp h).imp (hts r) List.mem_singleton.mp,
+    (args_call hF).regions hF hT hts hs, args_scratch hF hT fun r h => (args_kinds hF r h).imp id (Or.imp id (hts r)), args_panic hF hT hD rfl (args_kinds hF) hts hs,
+    args_shared hF hT hD rfl (args_kinds hF) hts hs, fun p hp => hs.scratch hF hT hp, hx.1.1, hx.1.2, hx.2⟩
 
 /-- **`packed_eq`'s precondition holds at `mEq`**, for the bytes that the dispatch writes. -/
 theorem packedEq_pre_two {Sc : Nat} (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536) (hc : 160 ≤ Sc)
