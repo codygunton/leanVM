@@ -17,10 +17,9 @@ the stacks) together on the joint host `Place.Stand.hostS`, and names the missin
   `execute_once` placed, the site's cut order `back < un < done`, two tasks, `drain`'s stack within the frame's, the
   kit's frame (`FrameOk`), `IN_TASK`'s and `WORKER_ID`'s addresses, `drain`'s contract (`joint`), the pool ready before
   (`PoolReady` at `TwoState.dT`, `pool_readyT`) and the premise `¬ DispatchStatics cell IN_TASK`.
-  **Missing state**: the state at `drain`'s call `m` and the opening `o` of that dispatch (`DrainPre`, `RtAt`,
-  `TlsScratch`, `PoolThere`, `CounterRoom`, `JoinAt`, the site's words, `QuietOpen` with its walk facts `J`, `μ`, and the
-  table of the window `Quiet.check`), and the job's claims' safety for each stack view (the `Safe` premise). The kit
-  builds them inside the site's proofs; no theorem exports them at a concrete state.
+  The other premises speak of the state at `drain`'s call `m`, of the opening `o`, and of the claims' safety for each stack view.
+  They are not shown on this host; a run of `execute_once` from the head of that dispatch reaches an opening where all of them
+  hold (`Deployment.C12.Openings.to_plan_released`, `Shim/C12/Openings/Plan.lean`), and the row's end with them.
 -/
 
 namespace ProverX64V3Clmul.Runtime.Witness.Joint

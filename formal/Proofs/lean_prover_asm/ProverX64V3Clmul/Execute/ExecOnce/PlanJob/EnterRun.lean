@@ -13,7 +13,7 @@ import ProverAsm.Heavy
 # `execute_once` (x86-64): the runs from 244 to the dispatch's lock (262) or its inline path (371)
 
 - `enter_topo`: `TOPOLOGY` not detected: through its setup;
-- `enter_det`: `TOPOLOGY` detected: the head's walk alone;
+- `enter_ends`, `enter_det`: `TOPOLOGY` detected: the head's walk alone;
 - `enter_pool`: from `POOL`'s test (259) to the lock, through `POOL`'s setup if there is no pool;
 - **`plan_enter`**: all of them;
 - `enter_pool_of`, **`plan_enter_from_of`**: the same with `PoolOf W`: the pool at the lock is that of 244 or the one of the setup, whose address is in `W` (`PoolEndsOf`).
@@ -214,10 +214,10 @@ theorem enter_topo {Stp : MachineState → Prop} (hset : TopoEnds Stp rt tb) (hp
         AtPoolU eoK eoRs k (eoCtx rt c (eoX tb off T)) 259 ((hs.length + 1023) / 1024) d1 st')) st :=
   (enter_topo_cold hset hp he he2 hvn hdk hSt htopo hA h ht).mono fun _ h ↦ h.imp_right fun ⟨r1, H1, d1, T, h1, _, h2⟩ ↦ ⟨r1, H1, d1, T, h1, h2⟩
 
-/-- **`TOPOLOGY` detected**: the head's walk writes only the frame and `IN_TASK`. -/
-theorem enter_det (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N) (hS : 8 ≤ c.S) (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st)
+/-- **`TOPOLOGY` detected**: the head's walk writes only the frame and `IN_TASK`; the inline path has fewer than two tasks or threads. -/
+theorem enter_ends (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N) (hS : 8 ≤ c.S) (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st)
     (h : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H st.data.dmem) {T : Nat} (ht : TopologyAt T st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtInlU eoK k (eoCtx rt c (eoX tb off T)) eoRs st.data st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (AtInlU eoK k (eoCtx rt c (eoX tb off T)) eoRs st.data st' ∧ ((hs.length + 1023) / 1024 < 2 ∨ T % 2 ^ 64 < 2)) ∨
         AtPoolU eoK eoRs k (eoCtx rt c (eoX tb off T)) 259 ((hs.length + 1023) / 1024) st.data st') st := by
   obtain ⟨M, t, hv, -⟩ := vocab_iff.1 h.sh
   obtain ⟨h1, h2, h3, h4, h5, h6, -, h8⟩ := eo_headRegs (rt := rt) (X := eoX tb off T) he2 rfl hA rfl rfl fun _ _ ↦ rfl
@@ -226,7 +226,7 @@ theorem enter_det (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl
   have obj : ∀ {o : Obj}, o ∈ setupObjs → ∀ q, InRange (o.at tb).1 (o.at tb).2 q → ¬ OnStk c q := fun ho q hq hx ↦
     h.img.stk q hx ⟨_, Obj.region (setupObj_in h.img.sub ho), hq⟩
   have hnw := h.img.link.noWrap (Obj.region (setupObj_in h.img.sub (o := .static (topologyLabel, 24)) (by decide +kernel)))
-  exact head_stepU eoH hp
+  exact head_endsU eoH hp
     { pc := hA.pc
       rsp := h1
       it := h2
@@ -253,6 +253,13 @@ theorem enter_det (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl
         · exact key (o := .static (topologyLabel, 24)) (by decide +kernel) nofun (Nat.lt_of_lt_of_le hx (show topoBytes ≤ 24 by decide))
         · exact key (o := .static (poolLabel, 16)) (by decide +kernel) nofun (Nat.lt_of_lt_of_le hx (show poolStaticBytes ≤ 16 by decide))
         · exact key (o := .static (globalPanicCountLabel, 8)) (by decide +kernel) nofun hx }
+
+/-- `enter_ends`, without the inline path's reason. -/
+theorem enter_det (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N) (hS : 8 ≤ c.S) (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st)
+    (h : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H st.data.dmem) {T : Nat} (ht : TopologyAt T st.data.dmem) :
+    Eventually (step1 Host.exe) (fun st' ↦ AtInlU eoK k (eoCtx rt c (eoX tb off T)) eoRs st.data st' ∨
+        AtPoolU eoK eoRs k (eoCtx rt c (eoX tb off T)) 259 ((hs.length + 1023) / 1024) st.data st') st :=
+  (enter_ends hp he he2 hS hA h ht).mono fun _ h ↦ h.imp_left And.left
 
 /-- **`enter_pool` with the address of the pool**: the pool at the lock is in `W`, if so is the one at the head, if there is one, and a new one. -/
 theorem enter_pool_of {W : BitVec 64 → Prop} {Stp : MachineState → Prop} (hset : PoolEndsOf W Stp rt tb off) (hp : Placed code k) (he : Entry c)
