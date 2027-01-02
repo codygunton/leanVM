@@ -1,12 +1,13 @@
 import ProverX64V3Clmul.Shim.ProveJoin.Rows.ReductionBack
 import ProverX64V3Clmul.Shim.ProveJoin.Rows.ReductionNeeds
 import ProverX64V3Clmul.Shim.ProveJoin.Rows.ReductionCalls
+import ProverX64V3Clmul.KeccakGkr.OpenFn.Join
 import ProverAsm.Heavy
 
 /-!
-# C9.17:wholeKeccak from the contracts of `prove_layer` and `open`
+# C9.17:wholeKeccak from the contract of `prove_layer`
 
-`keccakReturn_of`: `KeccakReturn` from the row of a whole layer (`LayerTablesAndPass`) and `open`'s contract for its callers (`OpenAbortSpec`).
+`keccakReturn_of`: `KeccakReturn` from the row of a whole layer (`LayerTablesAndPass`). The contract of `open` for its callers is proved (`openAbort_of`).
 -/
 
 namespace ProverX64V3Clmul.Shim.ProveJoin.Rows
@@ -17,8 +18,7 @@ open ProverAsm.Contract.Prove.Cut (stageOf allocsOf regAllocsOf allocOf)
 open ProverAsm.Contract.Bus.Rows Deployment.C2.Target
 open ProverX64V3Clmul.KeccakGkr
 open ProverX64V3Clmul.KeccakGkr.Prove
-open ProverX64V3Clmul.KeccakGkr.Rows (LayerTablesAndPass openStack)
-open ProverX64V3Clmul.KeccakGkr.OpenFn (OpenAbortSpec)
+open ProverX64V3Clmul.KeccakGkr.Rows (LayerTablesAndPass)
 open LeanVM.Parameters
 
 section
@@ -68,12 +68,12 @@ theorem refused_row (hL : ListPlaced) {k : Nat} {s0 st : MachineState} (hpc : s0
   · obtain ⟨calls, hc, h'⟩ := foldCalls_jobs hL hT hn
     exact ⟨calls, hc, .claim (List.mem_singleton_self _) (.refl _) hpc hr (h' st h)⟩
 
-/-- **The whole of `Witness::prove`**: it returns with what the row promises, or an allocation was refused, given a whole layer's row and `open`'s contract for its callers. -/
-theorem keccakReturn_of {rt : Runtime} {S0 Sw off : Nat} {tb cell : BitVec 64} (hlayer : LayerTablesAndPass rt S0 Sw tb cell off)
-    (hopen : ∀ N X, openStack S0 ≤ N → X.tbs 0 = tb → X.cell = cell → X.off = off → OpenAbortSpec rt N X) : KeccakReturn rt S0 Sw tb cell off := by
+/-- **The whole of `Witness::prove`**: it returns with what the row promises, or an allocation was refused, given a whole layer's row. -/
+theorem keccakReturn_of {rt : Runtime} {S0 Sw off : Nat} {tb cell : BitVec 64} (hlayer : LayerTablesAndPass rt S0 Sw tb cell off) : KeccakReturn rt S0 Sw tb cell off := by
   intro hB hO k hk S steps col c hS hb H
   have H' := H.atStack hS
-  have hn := proveNeeds_of hB hO hS hb H' rfl (layerAt_of hlayer hB hO hS hb H') (openAt_of hopen hS H')
+  obtain ⟨_, ho⟩ := placed_in hB.list 6 11 rfl rfl
+  have hn := proveNeeds_of hB hO hS hb H' rfl (layerAt_of hlayer hB hO hS hb H') (openAt_of (OpenFn.openAbort_of hB hO hb ho) hS H')
   have hpc : Kraken.label! proveSym = Host.addrOf k := hk.label (j := 0) rfl
   have h := prove_ends (c := Rows.atStack c S0) hk H'.pre hn
   rw [← hpc] at h

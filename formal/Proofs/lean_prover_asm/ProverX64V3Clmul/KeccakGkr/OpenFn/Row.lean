@@ -1,7 +1,5 @@
-module
-
-public import ProverX64V3Clmul.KeccakGkr.OpenFn.Join
-public import ProverX64V3Clmul.KeccakGkr.OpenFn.Entry
+import ProverX64V3Clmul.KeccakGkr.OpenFn.Join
+import ProverX64V3Clmul.KeccakGkr.OpenFn.Entry
 import ProverX64V3Clmul.KeccakGkr.ProveLayer.Round.ZeroAdd
 import ProverAsm.Heavy
 
@@ -21,7 +19,7 @@ open NativeRustcX64 hiding rcAddr
 open NativeRustcX64.Sym
 open ProverAsm.Runtime hiding Disp eq_add_of_inRange line_pos
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Statement.TranscriptTier (PsHeap psSize InRegions Region VecHdr)
+open ProverAsm.Statement.TranscriptTier (PsHeap psSize Region VecHdr)
 open ProverAsm.Contract.Prove.Cut
 open ProverAsm.Contract.Bus.Rows (BusCalls)
 open ProverAsm.Statement.Bus (EsAt)
@@ -34,7 +32,6 @@ open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Prover.KeccakGkr
 
 set_option Elab.async false
 
-public section
 
 section
 variable [Kraken.Labels] {rt : Runtime} {S S0 off : Nat} {tb cell : BitVec 64} {a : OpenCall} {m0 m : MachineData} {lines : Nat → BitVec 64 × Nat} {bl own : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σc : RtState}
@@ -101,8 +98,10 @@ theorem Body.transcript (hB : Body (a.toCall rt S m0) lines bl sp pf pv σc m) :
 
 /-! ## The values -/
 
+omit [Kraken.Labels] in
 theorem opf_add (m0 : MachineData) (o j : Nat) : opf m0 o + BitVec.ofNat 64 j = opf m0 (o + j) := by unfold opf; rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 
+omit [Kraken.Labels] in
 /-- A `Vec` in the frame, its buffer held. -/
 theorem vec_held {o cap : Nat} {p : BitVec 64} {xs : List E} (h1 : WordAt m.dmem (opf m0 o) 8 cap) (h2 : WordAt m.dmem (opf m0 (o + 8)) 8 p.toNat) (h3 : WordAt m.dmem (opf m0 (o + 16)) 8 xs.length) (hle : xs.length ≤ cap) (hcap : cap < 2 ^ 63)
     (hp : p ≠ 0 ∧ p.toNat % 8 = 0) (hx : EsAt m.dmem p xs) (hb : cap = 0 ∨ (p, 24 * cap) ∈ own) : VecHeld own m.dmem (opf m0 o) xs := by
@@ -112,10 +111,12 @@ theorem vec_held {o cap : Nat} {p : BitVec 64} {xs : List E} (h1 : WordAt m.dmem
   · have h := ProveLayer.Round.usize_word h3
     rwa [← opf_add m0 o 16] at h
 
+omit [Kraken.Labels] in
 /-- The steps' point, its buffer held. -/
 theorem StepPt.held {c : OCall} {ptP : BitVec 64} {rs : List E} (h : StepPt c ptP rs m) (hl : rs.length = c.nv) (hb : (ptP, 24 * c.nv) ∈ own) : StepPoint own c.m0 rs m :=
   ⟨ptP, h.ptr, by rw [hl]; exact h.len, .inr ⟨_, hb, rfl, by rw [hl]⟩, h.vals⟩
 
+omit [Kraken.Labels] in
 /-- A scalar in two parts of the frame. -/
 theorem SplitW.at_ {c : OCall} {lo hi : Nat} {e : E} (h : SplitW c m lo hi e) : SplitAt m.dmem (opf c.m0 lo) (opf c.m0 hi) e :=
   ⟨h.1, by rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, opf_add]; exact h.2.1, h.2.2⟩
@@ -134,12 +135,21 @@ theorem RoundCut.rowsHeld {c : OCall} {r : Nat} {P : StepPtrs} {x : StepState} (
   show 24 * _ ≤ 96 * 2 ^ (c.nv - r)
   omega
 
+omit [Kraken.Labels] in
+/-- **The row's data of the opening is the proof's**: the equality table is that of the instance point. -/
+theorem input_eq (h : a.moved.eq = LeanVM.Prover.eqTable a.inst) : (a.toCall rt S m0).input = a.input := by
+  show OpenInput.mk _ _ _ a.moved.eq _ _ = _
+  rw [h]
+  rfl
+
 /-- **The values at the start of a round over the slot.** -/
 theorem SlotCut.held {c : OCall} {r : Nat} {P : SlotPtrs} {x : SlotState} (H : SlotCut c r lines P x sp pf pv σc m) : SlotsHeld (pv.block 1 ++ P.blocks c) c.m0 (2 ^ (6 - r)) x m := by
   obtain ⟨h1, h2⟩ := openSlots_length H.drive
   have hb : ∀ b ∈ P.blocks c, b ∈ pv.block 1 ++ P.blocks c := fun _ h ↦ List.mem_append_right _ h
-  have l1 : (x.slotSlices (2 ^ (6 - r))).length = 64 * 2 ^ (6 - r) := by simp [SlotState.slotSlices, List.length_flatMap, Nat.mul_comm]
-  have l2 : (x.slotWeights (2 ^ (6 - r))).length = 64 * 2 ^ (6 - r) := by simp [SlotState.slotWeights, List.length_flatMap, Nat.mul_comm]
+  have hr := H.lt
+  obtain ⟨_, _, T⟩ := slotTabs (by omega) H.drive
+  have l1 : (x.slotSlices (2 ^ (6 - r))).length = 64 * 2 ^ (6 - r) := by rw [T.slices_eq, Array.length_toList, T.sa]
+  have l2 : (x.slotWeights (2 ^ (6 - r))).length = 64 * 2 ^ (6 - r) := by rw [T.weights_eq, Array.length_toList, T.sb]
   refine ⟨H.r13, ⟨.inr ⟨vecBlock P.slices, hb _ (by simp [SlotPtrs.blocks]), H.r14.symm, ?_⟩, by rw [H.r14]; exact H.slices⟩, H.r12, ⟨.inr ⟨vecBlock P.weights, hb _ (by simp [SlotPtrs.blocks]), H.rax.symm, ?_⟩, by rw [H.rax]; exact H.weights⟩,
     vec_held H.point.1 H.point.2.1 (by rw [h2]; exact H.point.2.2) (by rw [h2]; exact H.pointCap.1) (Nat.lt_trans H.pointCap.2 (by decide)) H.pointOk H.pointAt ?_, H.stepPt.held h1 (hb _ (by simp [SlotPtrs.blocks]))⟩
   · rw [l1]; exact Nat.mul_le_mul_left 24 H.caps.1
@@ -180,11 +190,12 @@ theorem open_steps_row (hB : BusCalls rt S0 Sw tb cell off) (hO : HoleOff rt) (h
       SplitAt st.data.dmem (opf m0 64) (opf m0 168) ((x.rows 1).getD 0 0) ∧ SplitAt st.data.dmem (opf m0 240) (opf m0 568) ((x.rows 1).getD 1 0)) ∨ Rows.OpenRefused k ⟨m0, Kraken.label! openSym⟩ st) ⟨m0, Kraken.label! openSym⟩ := by
   have C := openCtx_row hB hO hp hS hb h
   have L := C.libs
+  have hin : (a.toCall rt S m0).input = a.input := input_eq h.eq
   have h208 : Kraken.label! ".LOpenOpen_208" = Host.addrOf (k + 1224) := hp.label (j := 1224) (by decide +kernel)
   have h303 : Kraken.label! ".LOpenOpen_303" = Host.addrOf (k + 1883) := hp.label (j := 1883) (by decide +kernel)
   have hpc : Kraken.label! openSym = Host.addrOf (k + 0) := hp.label (j := 0) rfl
-  refine ⟨fun r hr ↦ L.toRow rfl (L.toRound C.entry hr rfl hpc) fun st ⟨p, lines, P, x, sp, pf, pv, σ, hal, H⟩ ↦ ⟨p.trans h208.symm, σ, lines, _, x, sp, pf, H.body.kept h hS, H.drive, H.body.transcript, H.rowsHeld hal⟩,
-    L.toRow rfl (L.toSteps C.entry rfl hpc) fun st ⟨p, lines, inP, ptP, x, sp, pf, pv, σ, H⟩ ↦ ⟨p.trans h303.symm, σ, lines, _, x, sp, pf, H.body.kept h hS, H.drive, H.body.transcript, H.wordsB.gamma,
+  refine ⟨fun r hr ↦ L.toRow rfl (L.toRound C.entry hr rfl hpc) fun st ⟨p, lines, P, x, sp, pf, pv, σ, hal, H⟩ ↦ ⟨p.trans h208.symm, σ, lines, _, x, sp, pf, H.body.kept h hS, hin ▸ H.drive, H.body.transcript, H.rowsHeld hal⟩,
+    L.toRow rfl (L.toSteps C.entry rfl hpc) fun st ⟨p, lines, inP, ptP, x, sp, pf, pv, σ, H⟩ ↦ ⟨p.trans h303.symm, σ, lines, _, x, sp, pf, H.body.kept h hS, hin ▸ H.drive, H.body.transcript, H.wordsB.gamma,
       H.point.held (openSteps_length H.drive) (List.mem_append_right _ (by simp)), H.onInputs.at_, H.onInstance.at_⟩⟩
 
 /-- **The three cuts of C9.17**, each from the entry of `open`, or an allocation was refused. -/
@@ -199,24 +210,23 @@ theorem open_slots_row (hB : BusCalls rt S0 Sw tb cell off) (hO : HoleOff rt) (h
       Prove.OpenKPost rt S a.σ a.X a.lines a.shape a.col a.claim a.moved a.sponge a.proof a.openings a.heap m0 st.data) ∨ Rows.OpenRefused k ⟨m0, Kraken.label! openSym⟩ st) ⟨m0, Kraken.label! openSym⟩ := by
   have C := openCtx_row hB hO hp hS hb h
   have L := C.libs
+  have hin : (a.toCall rt S m0).input = a.input := input_eq h.eq
   have h426 : Kraken.label! ".LOpenOpen_426" = Host.addrOf (k + 2748) := hp.label (j := 2748) (by decide +kernel)
   have h446 : Kraken.label! ".LOpenOpen_446" = Host.addrOf (k + 3058) := hp.label (j := 3058) (by decide +kernel)
   have hpc : Kraken.label! openSym = Host.addrOf (k + 0) := hp.label (j := 0) rfl
-  refine ⟨fun r hr ↦ L.toRow rfl (L.toSlot C.entry hr rfl hpc) fun st ⟨p, lines, P, x, sp, pf, pv, σ, H⟩ ↦ ⟨p.trans h426.symm, σ, lines, _, x, sp, pf, H.body.kept h hS, H.drive, H.body.transcript, H.held⟩,
+  refine ⟨fun r hr ↦ L.toRow rfl (L.toSlot C.entry hr rfl hpc) fun st ⟨p, lines, P, x, sp, pf, pv, σ, H⟩ ↦ ⟨p.trans h426.symm, σ, lines, _, x, sp, pf, H.body.kept h hS, hin ▸ H.drive, H.body.transcript, H.held⟩,
     L.toRow rfl (L.toSlots C.entry rfl hpc) fun st ⟨p, lines, P, x, sp, pf, pv, σ, H⟩ ↦ ?_, L.toRow rfl (L.run C.entry rfl hpc) fun st h ↦ h⟩
   obtain ⟨h1, h2⟩ := openSlots_length H.drive
   have hm : ∀ b ∈ P.blocks (a.toCall rt S m0), b ∈ pv.block 1 ++ P.blocks (a.toCall rt S m0) := fun _ h ↦ List.mem_append_right _ h
-  refine ⟨p.trans h446.symm, σ, lines, _, x, sp, pf, H.body.kept h hS, H.drive, H.body.transcript, H.r13, ⟨.inr ⟨vecBlock P.slices, hm _ (by simp [SlotPtrs.blocks]), H.r14.symm, ?_⟩, by rw [H.r14]; exact H.slices⟩,
+  refine ⟨p.trans h446.symm, σ, lines, _, x, sp, pf, H.body.kept h hS, hin ▸ H.drive, H.body.transcript, H.r13, ⟨.inr ⟨vecBlock P.slices, hm _ (by simp [SlotPtrs.blocks]), H.r14.symm, ?_⟩, by rw [H.r14]; exact H.slices⟩,
     by rw [h2]; exact H.rbp, ⟨.inr ⟨vecBlock P.point, hm _ ?_, H.r12.symm, ?_⟩, by rw [H.r12]; exact H.pointAt⟩, H.stepPt.held h1 (hm _ (by simp [SlotPtrs.blocks]))⟩
-  · have : x.slices.length = 64 := by simp [SlotState.slices]
-    rw [this]; exact Nat.mul_le_mul_left 24 H.slLen
+  · obtain ⟨_, _, T⟩ := slotTabs (Nat.le_refl 6) H.drive
+    rw [T.last, Array.length_toList, T.sa]; exact Nat.mul_le_mul_left 24 H.slLen
   · have := H.pointCap.1
     unfold SlotPtrs.blocks
     rw [ite_eq_right (show ¬P.point.2 = 0 by omega)]
     simp
   · rw [h2]; exact Nat.mul_le_mul_left 24 H.pointCap.1
-
-end
 
 end
 

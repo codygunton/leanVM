@@ -67,7 +67,7 @@ theorem open_row_two : ∃ (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) (o
   have hB := States.busCalls_two (startOf cellsAt scratchDtpoffLabel)
   obtain ⟨k, hk⟩ := ProveLayer.ToSkip.placed_in hB.list 6 11 rfl rfl
   obtain ⟨col, hs, -⟩ := column_exists 5 #[(default : KeccakState)]
-  obtain ⟨cl, hp, hw, hmu⟩ := claim_exists
+  obtain ⟨cl, hp, hw, hmu⟩ := LayerTwo.claim_exists
   refine ⟨_, _, _, _, _, _, k, Rows.openStack States.holeLib.budget, hB, States.holeOff_lib, hk, Nat.le_refl _, rfl, ?_⟩
   obtain ⟨a, m, h1, -, -, -, -, -, h, h7, h8⟩ := open_entry_two (B := States.libBudget) (S := Rows.openStack States.holeLib.budget) hostFacts2 ColdFill.threads2 (by decide) hs hp hw hmu (inst := List.replicate 9 1) rfl cl
     (bw := Array.replicate 4096 1) Array.size_replicate
