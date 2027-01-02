@@ -31,13 +31,15 @@ def zeros (S : SState) (s z n : Nat) : Bool := wal S 33 && (List.range n).all fu
 
 /-- **The code of a loop that fills**, elements of `s` bytes, `z` words each. -/
 structure FillCode (s z : Nat) (W : List Write) (a8 a1 aE : Cut2) where
+  jt : List (Nat × Nat)
+  cuts : List Nat
   S80 : SState
   S8E : SState
   S81 : SState
   S11 : SState
   S1E : SState
-  w8 : run ProjectClosure0.code (jumpTable ProjectClosure0.code) cutsS a8.i a8.S = some [⟨[(c8, true)], S80, .at a8.i⟩, ⟨[(cz, true), (c8, false)], S8E, .at aE.i⟩, ⟨[(cz, false), (c8, false)], S81, .at a1.i⟩]
-  w1 : run ProjectClosure0.code (jumpTable ProjectClosure0.code) cutsS a1.i a1.S = some [⟨[(c1, true)], S11, .at a1.i⟩, ⟨[(c1, false)], S1E, .at aE.i⟩]
+  w8 : run ProjectClosure0.code jt cuts a8.i a8.S = some [⟨[(c8, true)], S80, .at a8.i⟩, ⟨[(cz, true), (c8, false)], S8E, .at aE.i⟩, ⟨[(cz, false), (c8, false)], S81, .at a1.i⟩]
+  w1 : run ProjectClosure0.code jt cuts a1.i a1.S = some [⟨[(c1, true)], S11, .at a1.i⟩, ⟨[(c1, false)], S1E, .at aE.i⟩]
   s8 : Walk.Shape { L0 with words := W } [] [] [(110, 8 * s)] a8
   s1 : Walk.Shape { L0 with words := W } [] [] [(110, s)] a1
   sE : Walk.Shape { L0 with words := W } [] [] [(110, s)] aE
@@ -138,13 +140,13 @@ theorem Zs.next {Q : DataMem → Prop} {s z i n N : Nat} {p : BitVec 64} {new : 
 
 /-- **The run of a fill**, from its eight-element loop with `i` elements done, or from its one-element loop, up to the last element. -/
 theorem FillCode.run {s z : Nat} {W : List Write} {a8 a1 aE : Cut2} (F : FillCode s z W a8 a1 aE) (T : Tk x k kf ka kd y t o) {new : List (BitVec 64 × Nat)} {p : BitVec 64} {N : Nat}
-    (hbl : (p, s * N) ∈ new) (hN : N < 2 ^ 58) {Q : DataMem → Prop} (hQ : ∀ d d', Q d → (∀ q, Live x new q → ¬ InRange p (s * N) q → d'.get? q = d.get? q) → Q d') :
+    (hbl : (p, s * N) ∈ new) (hN : N < 2 ^ 59) {Q : DataMem → Prop} (hQ : ∀ d d', Q d → (∀ q, Live x new q → ¬ InRange p (s * N) q → d'.get? q = d.get? q) → Q d') :
     (∀ r i (g : Nat → BitVec 64) st, i + 8 * (r + 1) + (N - 1) % 8 = N - 1 → HAt x k a8 new (fun g d ↦ Gh y t o b g ∧ g 110 = p + BitVec.ofNat 64 (s * i) ∧ (g 111).toNat = 8 * (r + 1) ∧
         (g 112).toNat = (N - 1) % 8 ∧ Zs Q s z p i d.dmem) g st →
       Eventually (x.c.tr (new ++ x.old)) (fun st' ↦ ∃ g', HAt x k aE new (fun g d ↦ Gh y t o b g ∧ g 110 = p + BitVec.ofNat 64 (s * (N - 1)) ∧ Zs Q s z p (N - 1) d.dmem) g' st') st) ∧
     ∀ r i (g : Nat → BitVec 64) st, i + (r + 1) = N - 1 → HAt x k a1 new (fun g d ↦ Gh y t o b g ∧ g 110 = p + BitVec.ofNat 64 (s * i) ∧ (g 112).toNat = r + 1 ∧ Zs Q s z p i d.dmem) g st →
       Eventually (x.c.tr (new ++ x.old)) (fun st' ↦ ∃ g', HAt x k aE new (fun g d ↦ Gh y t o b g ∧ g 110 = p + BitVec.ofNat 64 (s * (N - 1)) ∧ Zs Q s z p (N - 1) d.dmem) g' st') st := by
-  obtain ⟨S80, S8E, S81, S11, S1E, w8, w1, s8, s1, sE, ⟨al8, al1, alE⟩, ⟨e1, e2, e3, e4, e5⟩, ⟨o1, o2, o3, o4, o5⟩, hz, hs8, hs0, hs32⟩ := F
+  obtain ⟨jt, cuts, S80, S8E, S81, S11, S1E, w8, w1, s8, s1, sE, ⟨al8, al1, alE⟩, ⟨e1, e2, e3, e4, e5⟩, ⟨o1, o2, o3, o4, o5⟩, hz, hs8, hs0, hs32⟩ := F
   have part : ∀ {i n : Nat}, i + n ≤ N → 0 < n → Bl new (p + BitVec.ofNat 64 (s * i)) (s * n) := fun {i n} h h0 ↦
     ⟨_, hbl, s * i, rfl, by show _ ≤ s * N; rw [← Nat.mul_add]; exact Nat.mul_le_mul_left _ h, Nat.mul_pos hs0 h0⟩
   have G8 : ∀ i r, Good x k a8 new (fun g d ↦ Gh y t o b g ∧ g 110 = p + BitVec.ofNat 64 (s * i) ∧ (g 111).toNat = 8 * (r + 1) ∧ (g 112).toNat = (N - 1) % 8 ∧ Zs Q s z p i d.dmem ∧ i + 8 ≤ N) :=

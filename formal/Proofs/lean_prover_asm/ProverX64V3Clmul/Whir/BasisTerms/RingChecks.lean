@@ -54,6 +54,10 @@ theorem divS (b : Bool) : BasisTermsClosure02.code[(cSD b).i]? = some (divDir (i
 /-- The epilogue's first instruction writes no memory. -/
 theorem noWriteX : writesWithin wX.S0 [] = true := by decide +kernel
 
+/-- **The arguments of the calls of `memset`.** -/
+theorem argsC : (wC0.S0.reg .rdi = some (.ptr 13 1968) ∧ wC0.S0.reg .rdx = some (.lit 1536)) ∧ (wC1.S0.reg .rdi = some (.ptr 13 3504) ∧ wC1.S0.reg .rdx = some (.lit 1536)) ∧
+    (wC2.S0.reg .rdi = some (.ptr 13 5040) ∧ wC2.S0.reg .rdx = some (.lit 1024)) ∧ wc72.S0.reg .rdi = some (.var 116) ∧ wc72.S0.reg .rdx = some (.var 117) := by decide +kernel
+
 /-! ## The products -/
 
 /-- Limb `l` of entry `e` of the four of the low factor, and of the high factor's entry. -/

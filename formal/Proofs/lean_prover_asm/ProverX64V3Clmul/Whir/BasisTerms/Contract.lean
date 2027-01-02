@@ -15,7 +15,7 @@ sum of the patterns' tables, each times its weight on the block, then of the rin
 - `elemAt`: a new element. `basisTermsJob`: the job as an instance of the family's contract (`Chunks.ChunkJob`). `RingJ.Shape`: what the code needs of a ring. Each window is whole
   blocks: so no scalar tail of `RingFold::add_chunk` runs.
 - `objs` and `blks`: all the memory that the closure reads, as words at an address and as bytes at an address.
-- `BasisTermsRun`: what is to prove. `basisTerms_ok`, `basisTerms_mapped`: what the family asks of the job's data.
+- `BasisTermsRun`: the trampoline meets the contract (proved in `Run.lean`). `basisTerms_ok`, `basisTerms_mapped`: what the family asks of the job's data.
 - `datOf`: the data that `Terms::lift` gives the job. That the new elements are those of `Terms.lift`, and that this data has the shape: `Lift.lean`.
 -/
 
@@ -109,8 +109,9 @@ def blks [Kraken.Labels] (A : BasisTermsAt) (D : Dat) : List (BitVec 64 × List 
   [(addrOf ".LCPI668_0", shuffle ++ shuffle), (A.gb, D.gs.flatMap E.toBytes)] ++ (List.range D.tabs.length).map (fun i ↦ (A.tb i, planar8 (D.tabs.getD i #[]))) ++
   (List.range D.rings.length).flatMap fun i ↦ ringBlks A (D.rings.getD i default) i
 
-/-- **What the code needs of the data**, for `nB` blocks. -/
+/-- **What the code needs of the data**, for `nB` blocks; the rings' entries are one array (`few`). -/
 structure Shape (D : Dat) (nB : Nat) : Prop where
+  few : 176 * D.rings.length < 2 ^ 64
   tabs : ∀ i < D.tabs.length, (D.tabs.getD i #[]).size = 1024
   gs : D.gs.length = nB * D.tabs.length
   rings : ∀ r ∈ D.rings, r.Shape (1024 * nB)
@@ -133,7 +134,7 @@ def basisTermsLabel : Label :=
 /-- The trampoline's own stack: six pushes, `6056` bytes of locals, and the return address of its calls. -/
 def frame : Nat := 6112
 
-/-- **To prove: the trampoline meets the contract** on `frame` bytes of stack besides the runtime's, and no claim stops. -/
+/-- **The trampoline meets the contract** on `frame` bytes of stack besides the runtime's, and no claim stops. -/
 def BasisTermsRun [Host] : Prop :=
   ∀ k, Placed BasisTermsClosure02.code k → ∀ rt S T vt cell A D nB Stp, frame + rt.budget ≤ S →
     (basisTermsJob A D nB).ChunksRun rt S T vt cell (Kraken.label! basisTermsLabel) Stp

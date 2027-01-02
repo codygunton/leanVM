@@ -116,7 +116,7 @@ def w104 : List Write := [loc 416 (.var 68), loc 16 (.var 31), loc 184 (.var 64)
 def r104 : List (Reg64 × Sym) := [(.rbx, .var 67), (.r14, .var 62), (.r12, b0S), (.r15, .var 66)]
 def w208 : List Write := loc 208 (.var 69) :: w104
 
-def c104 : Cut2 := cut 104 [] [] [] (r104 ++ [(.rax, .var 70)]) w208 (ret := 181)
+def c104 : Cut2 := cut 104 [] [] [] (r104 ++ [(.rax, .var 70)]) w208 (ret := 191)
 
 /-- The dots' zeros, eight at a time and one at a time: the next place in RCX, what is left in RDX and RAX. -/
 def w264 : List Write := loc 264 (.var 65) :: w208
@@ -139,6 +139,8 @@ def rA : List (Reg64 × Sym) := [(.r14, .var 62), (.r12, b0S), (.r15, .var 66)]
 def c191 : Cut2 := cut 191 [] [] [] (rA ++ [(.rbp, .var 70), (.rax, .var 71), (.rbx, .lit 64), (.r13, .lit 1536)]) w191 (ret := 204)
 /-- All sums but the last are zero. -/
 def w204 : List Write := loc 152 (.var 71) :: loc 368 (.lit 64) :: w191
+/-- The block is there, and the last element is not the only one. -/
+def c198 : Cut2 := cut 198 [] [] [(110, 24)] (rA ++ [(.rbp, .var 70), (.rbx, .lit 64), (.r13, .lit 1536)]) w204 [] [(.var 71, 33, -1512)] (ret := 204)
 def c204 : Cut2 := cut 204 [] [] [(110, 24)] (rA ++ [(.rbp, .var 70), (.rbx, .var 71), (.r13, .lit 1536)]) w204 [] [(.var 71, 33, -1512)] (ret := 217)
 
 /-- After the pending dots' allocation. -/
