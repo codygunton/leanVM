@@ -36,16 +36,16 @@ variable [Host] {c : SegRun.Top.Ctx} {tls : BitVec 64} {off Sw : Nat} {I : Image
 local notation "ec" => call2 c σ0 d0
 
 /-- The dispatcher's line is not in the plan's block. -/
-theorem line_off (E : EntryOf c σ0 xb d0) (S : Cold c I off line σ0 (xb ++ c.bl0) d0) (hq : InRange (lineBlock line).1 (lineBlock line).2 q) : ¬ InRange pl 1872 q := fun hp ↦
-  (S.away q (.inr hq)).1 ⟨(pl, 1872), List.mem_append_right _ (List.mem_append_left _ (E.blocks _ (List.mem_cons_self ..))), hp⟩
+theorem line_off (E : EntryOf c σ0 xb d0) (S : Cold c I off line σ0 (xb ++ c.bl0) d0) (hq : InRange (lineBlock line).1 (lineBlock line).2 q) : ¬ InRange pl 2128 q := fun hp ↦
+  (S.away q (.inr hq)).1 ⟨(pl, 2128), List.mem_append_right _ (List.mem_append_left _ (E.blocks _ (List.mem_cons_self ..))), hp⟩
 
 /-- **The call's read-only bytes are off the setups' objects and the dispatcher's line.** -/
 theorem plain_of (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) (H : LaunchOf ec σ d) (S : Cold ec I off line σ (blV ++ (ownV ++ [])) d) (cw : ColdWrites c off line)
-    (hl : ∀ q, InRange (lineBlock line).1 (lineBlock line).2 q → ¬ InRange pl 1872 q) (hq : RoByte ec q) : Plain ec σ tls line d q := by
+    (hl : ∀ q, InRange (lineBlock line).1 (lineBlock line).2 q → ¬ InRange pl 2128 q) (hq : RoByte ec q) : Plain ec σ tls line d q := by
   obtain ⟨m1, m2, m3, -⟩ := H.so.ro_quiet hq
   have ht : (ec).σ0.tls 0 = tls := (congrFun E.ok.so.threads.1 0).trans R.tls0
-  have plan : InRange pl 1872 q → Plain ec σ tls line d q := fun hp ↦ by
-    have hb : (pl, 1872) ∈ σ.live := H.so.swap.keeps _ (E.ok.live (E.blocks _ (List.mem_cons_self ..))) fun h ↦ (E.ok.objsIn _ h).2 (List.mem_singleton_self _)
+  have plan : InRange pl 2128 q → Plain ec σ tls line d q := fun hp ↦ by
+    have hb : (pl, 2128) ∈ σ.live := H.so.swap.keeps _ (E.ok.live (E.blocks _ (List.mem_cons_self ..))) fun h ↦ (E.ok.objsIn _ h).2 (List.mem_singleton_self _)
     refine ⟨m2, m1, fun l hl i hi hx ↦ H.so.got.2.1 _ hb l hl i hi (ProverAsm.Runtime.BarFix.one hx ▸ hp), m3, fun o ho hin ↦ ?_, fun h ↦ hl q h hp⟩
     rw [← ht] at hin
     exact (S.site.cold.image _ (ProverAsm.Contract.Prove.EntryImage.Obj.region (ProverAsm.Contract.Prove.EntryImage.setupObj_in S.site.sub ho))).2 q hin |>.2 _ hb hp
@@ -57,7 +57,7 @@ theorem plain_of (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) (H : LaunchOf
 
 /-- **The launch with no pool**, for the claims' stack. -/
 theorem coldLaunch_of (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) (H : LaunchOf ec σ d) (S : Cold ec I off line σ (blV ++ (ownV ++ [])) d) (cw : ColdWrites c off line)
-    (hl : ∀ q, InRange (lineBlock line).1 (lineBlock line).2 q → ¬ InRange pl 1872 q) :
+    (hl : ∀ q, InRange (lineBlock line).1 (lineBlock line).2 q → ¬ InRange pl 2128 q) :
     ColdLaunch ec I line (c.rt.budget + 6128 + SegRun.workerFrame) σ (ec).tb0 (blV ++ (ownV ++ [])) d c.rt.budget Sw tls off := by
   have ht : (ec).σ0.tls 0 = tls := (congrFun E.ok.so.threads.1 0).trans R.tls0
   have ro : ∀ q, RoByte ec q → Plain ec σ tls line d q := fun q hq ↦ plain_of R E H S cw hl hq
@@ -125,7 +125,7 @@ theorem cold_met : ∃ (_ : Host) (rt : Runtime) (libcStack workerStack : Nat) (
       ColdLaunch c I line Sd σ tb (bl ++ own) st.data.dmem libcStack workerStack tls off ∧ SetupConditions rt tls off kl StartRefused st := by
   obtain ⟨_, c, tls, off, Sw, I, line, kl, R, h1, S0, cw, low, parts, K⟩ := cold_real
   obtain ⟨σ0, xb, d0, E, S1, n1⟩ := entry_of R (cold_carried R.layout) S0
-  obtain ⟨σ, d, H, S, hf, n2⟩ := launch_of R E (cold_carried (E.lib R).2.layout) (E.ok.cold S1) true fun _ ↦ (congrFun E.ok.so.threads.1 1).trans h1
+  obtain ⟨σ, d, H, S, hf, -, n2⟩ := launch_of R E (cold_carried (E.lib R).2.layout) (E.ok.cold S1) true fun _ ↦ (congrFun E.ok.so.threads.1 1).trans h1
   obtain ⟨kw, hkw⟩ := R.launch.closure
   have hb : Pass.bs 22 (SegRun.Top.Ctx.threads (call2 c σ0 d0)) = ProverAsm.Model.Segments.bounds 22 (segmentCount 22 2) := (ec_bs R).trans bounds_eq.symm
   exact ⟨_, _, c.rt.budget, Sw, tls, _, off, ⟨R.runtime, R.linked, R.df⟩, call2 c σ0 d0, kw, St 0, St 0, St 5, pred, 22, ems 5, blV, ownV ++ [], σ, _, machine (call2 c σ0 d0) 2006 d, obA, _, [outK 5, outK 13], I, line, _, kl,

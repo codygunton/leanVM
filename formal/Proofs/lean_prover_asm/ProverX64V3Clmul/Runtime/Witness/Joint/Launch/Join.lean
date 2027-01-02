@@ -57,7 +57,7 @@ abbrev JoinOf (e : SegRun.Top.Ctx) (σ : RtState) (d : DataMem) : Prop :=
   PassOf e (oblO 0 ++ oblO 1) (outP1 0 5 ++ outP1 1 13) 21 (outF (addrOf SegRun.Args.emptyGroupLabel)) σ d
 
 /-- There is one. -/
-theorem join_of (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) (S : Warm ec P l (InRange pl 1872) σ0 objB d0) : ∃ σ d, JoinOf ec σ d ∧ Warm ec P l (InRange pl 1872) σ (blV ++ (ownV ++ (oblO 0 ++ oblO 1))) d := by
+theorem join_of (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) (S : Warm ec P l (InRange pl 2128) σ0 objB d0) : ∃ σ d, JoinOf ec σ d ∧ Warm ec P l (InRange pl 2128) σ (blV ++ (ownV ++ (oblO 0 ++ oblO 1))) d := by
   obtain ⟨σ, d, h, hw, -, -⟩ := pass_of R E (warm_carried (E.lib R).2.layout) S false nofun 21 (outF (addrOf SegRun.Args.emptyGroupLabel)) outSizes (outP1 0 5 ++ outP1 1 13) (by decide) (by rw [blocks_out.2]; decide) rfl
   rw [blocks_out.1] at h hw
   exact ⟨σ, d, h, hw⟩
@@ -175,7 +175,7 @@ theorem base_of {ex : List Region} {exP : List Put} {k : Nat} {f : Nat → UInt8
     Base ec i σ (blV ++ (ownV ++ ex)) (ec).tb0 (machine ec i d) := ⟨⟨rfl, rfl⟩, (E.lib R).1.df, saved_of H, H.so⟩
 
 /-- **The state at the workers' join**, 2131. -/
-theorem joined (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) (H : JoinOf ec σ d) (S : Warm ec P l (InRange pl 1872) σ (blV ++ (ownV ++ (oblO 0 ++ oblO 1))) d) :
+theorem joined (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) (H : JoinOf ec σ d) (S : Warm ec P l (InRange pl 2128) σ (blV ++ (ownV ++ (oblO 0 ++ oblO 1))) d) :
     Merge.AtRan ec (St 0) (St 0) (St 5) pred 22 (ems 5) blV (ownV ++ (oblO 0 ++ oblO 1)) σ (ec).tb0 (machine ec 2131 d) := by
   have hsg : segmentCount 22 (SegRun.Top.Ctx.threads ec) = 2 := ec_seg R
   have hT : SegRun.Top.Ctx.threads ec = 2 := R.threads

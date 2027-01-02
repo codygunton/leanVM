@@ -365,7 +365,7 @@ theorem keep_of (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) (H : PassOf ec
   · exact (H.so.wOk _ (.inr ⟨((ec).ra, SegRun.runBytes), List.mem_append_left _ (by simp [objRegions]), ProverAsm.Runtime.inRange_add hi⟩)).2.2.2.2
 
 /-- **The pool.** -/
-theorem site_of (H : PassOf ec ex exP k f σ d) (S : Warm ec P l (InRange pl 1872) σ (blV ++ (ownV ++ ex)) d) : AtSite ec P σ l (ec).tb0 (blV ++ (ownV ++ ex)) d ∧ PoolHeld ec P σ l d := by
+theorem site_of (H : PassOf ec ex exP k f σ d) (S : Warm ec P l (InRange pl 2128) σ (blV ++ (ownV ++ ex)) d) : AtSite ec P σ l (ec).tb0 (blV ++ (ownV ++ ex)) d ∧ PoolHeld ec P σ l d := by
   obtain ⟨⟨S, h0, hh⟩, hcl, -⟩ := S
   have e : itOf ec = (site ec P σ l d).it := by
     show (ec).σ0.tls 0 + _ = P.tbs 0 + _

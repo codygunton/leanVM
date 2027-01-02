@@ -252,7 +252,7 @@ theorem dispatch_cold_two : ∃ (_ : Host) (rt : Runtime) (S : Nat) (tb : BitVec
       ColdMet rt S tb off Sd 2 c I σ line lv tbl J Rd Wr W E st := by
   obtain ⟨_, c, tls, off, Sw, I, line, kl, R, h1, S0, cw, low, parts, K⟩ := cold_real
   obtain ⟨σ0, xb, d0, E, S1, n1⟩ := entry_of R (cold_carried R.layout) S0
-  obtain ⟨σ, d, H, S, hf, n2⟩ := launch_of R E (cold_carried (E.lib R).2.layout) (E.ok.cold S1) true fun _ ↦ (congrFun E.ok.so.threads.1 1).trans h1
+  obtain ⟨σ, d, H, S, hf, -, n2⟩ := launch_of R E (cold_carried (E.lib R).2.layout) (E.ok.cold S1) true fun _ ↦ (congrFun E.ok.so.threads.1 1).trans h1
   obtain ⟨kw, hkw⟩ := R.launch.closure
   have hC := callFacts R E
   have hS := launched R E H

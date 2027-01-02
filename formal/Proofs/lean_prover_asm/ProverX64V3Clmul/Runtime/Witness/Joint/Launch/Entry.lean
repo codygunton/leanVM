@@ -18,7 +18,7 @@ namespace ProverX64V3Clmul.Runtime.Witness.Joint.Launch
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.LibcWitness
 open ProverAsm.Statement.TranscriptTier (Region InRegions VecHdr)
-open ProverAsm.Model.Execute (Plan WalkState)
+open ProverAsm.Model.Execute (Plan PlanWF WalkState)
 open ProverAsm.Model.Hints (GPow)
 open ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce ProverX64V3Clmul.Execute.WalkMem ProverX64V3Clmul.Execute.SegRun.Top
@@ -31,28 +31,28 @@ noncomputable def s1 : Nat := T0.index.slots.size
 noncomputable def s2 : Nat := T0.coarse.slots.size
 
 /-- The heap's end after the table's strides, and after each of its next blocks. -/
-abbrev h1 : Nat := 0x10802820
+abbrev h1 : Nat := 0x10802920
 noncomputable def h2 : Nat := bumpNext h1 (16 * s1)
 noncomputable def h3 : Nat := bumpNext h2 s1
 noncomputable def h4 : Nat := bumpNext h3 (16 * s2)
 noncomputable def h5 : Nat := bumpNext h4 s2
 
-abbrev stA : BitVec 64 := 0x10400770#64
-abbrev cnA : BitVec 64 := 0x104007B0#64
-abbrev ptA : BitVec 64 := 0x104007D0#64
+abbrev stA : BitVec 64 := 0x10400870#64
+abbrev cnA : BitVec 64 := 0x104008B0#64
+abbrev ptA : BitVec 64 := 0x104008D0#64
 /-- The pages. -/
-def pgA (i : Nat) : BitVec 64 := if i = 0 then 0x104007F0#64 else 0x10600800#64
+def pgA (i : Nat) : BitVec 64 := if i = 0 then 0x104008F0#64 else 0x10600900#64
 /-- The table's blocks. -/
-noncomputable def gH : GPowHdr := ⟨1026, 0x10800810#64, ⟨BitVec.ofNat 64 (h1 + 16), BitVec.ofNat 64 (h2 + 16)⟩, ⟨BitVec.ofNat 64 (h3 + 16), BitVec.ofNat 64 (h4 + 16)⟩⟩
+noncomputable def gH : GPowHdr := ⟨1026, 0x10800910#64, ⟨BitVec.ofNat 64 (h1 + 16), BitVec.ofNat 64 (h2 + 16)⟩, ⟨BitVec.ofNat 64 (h3 + 16), BitVec.ofNat 64 (h4 + 16)⟩⟩
 
 /-- The blocks' sizes, in the order in which they are given out. -/
-noncomputable def newSizes : List Nat := [1872, 40, 4, 16, 2097152, 2097152, 8208, 16 * s1, s1, 16 * s2, s2]
+noncomputable def newSizes : List Nat := [2128, 40, 4, 16, 2097152, 2097152, 8208, 16 * s1, s1, 16 * s2, s2]
 
 /-- The objects' blocks, in the order of `ObjsAt`. -/
 noncomputable def objB : List Region := [(ptA, 16), (pgA 0, 2097152), (pgA 1, 2097152)] ++ gH.blocks T0 ++ [(stA, 40)] ++ [(cnA, 4)]
 
 /-- **The blocks.** -/
-noncomputable def newB : List Region := [(pl, 1872), (stA, 40), (cnA, 4), (ptA, 16), (pgA 0, 2097152), (pgA 1, 2097152)] ++ gH.blocks T0
+noncomputable def newB : List Region := [(pl, 2128), (stA, 40), (cnA, 4), (ptA, 16), (pgA 0, 2097152), (pgA 1, 2097152)] ++ gH.blocks T0
 
 theorem blocks_new : blocksAt 0x10400000 newSizes = newB := rfl
 
@@ -65,7 +65,7 @@ theorem s_bounds : 0 < s1 ∧ s1 ≤ 2 ^ 19 ∧ 0 < s2 ∧ s2 ≤ 2 ^ 19 := by
   unfold s1 s2
   exact ⟨by omega, h.1, by omega, h.2⟩
 
-theorem next_new : nexts 0x10400000 newSizes = h5 ∧ h5 ≤ 0x11A00000 ∧ 0x10802820 ≤ h5 ∧ h5 % 16 = 0 := by
+theorem next_new : nexts 0x10400000 newSizes = h5 ∧ h5 ≤ 0x11A00000 ∧ 0x10802920 ≤ h5 ∧ h5 % 16 = 0 := by
   obtain ⟨-, h1, -, h2⟩ := s_bounds
   refine ⟨rfl, ?_, ?_, ?_⟩
   all_goals
@@ -81,7 +81,7 @@ theorem sizes_pos : ∀ n ∈ newSizes, 0 < n := by
 theorem newB_nodup : newB.Nodup := blocks_new ▸ blocksAt_nodup _ _ sizes_pos (by have := next_new; omega)
 
 /-- The plan's block is none of the objects'. -/
-theorem newB_perm : newB.Perm ((pl, 1872) :: objB) := by
+theorem newB_perm : newB.Perm ((pl, 2128) :: objB) := by
   refine List.Perm.cons _ ?_
   show ([(stA, 40), (cnA, 4)] ++ ([(ptA, 16), (pgA 0, 2097152), (pgA 1, 2097152)] ++ gH.blocks T0)).Perm _
   refine List.perm_append_comm.trans (.of_eq ?_)
@@ -92,7 +92,7 @@ theorem newB_perm : newB.Perm ((pl, 1872) :: objB) := by
 
 /-- The bytes of the blocks. -/
 noncomputable def newPuts : List Put :=
-  [(pl, 1872, wf pW), (stA, 40, wf (stW (pl + 288#64) 0)), (cnA, 4, wf fun _ ↦ BitVec.ofNat 64 0)] ++ (pPuts ptA pgA (cellsK 0) ++ gPuts gH T0)
+  [(pl, 2128, wf pW), (stA, 40, wf (stW (pl + 288#64) 0)), (cnA, 4, wf fun _ ↦ BitVec.ofNat 64 0)] ++ (pPuts ptA pgA (cellsK 0) ++ gPuts gH T0)
 
 theorem newPuts_reg : newPuts.map reg = newB := rfl
 
@@ -151,20 +151,20 @@ end
 section
 variable [Host]
 
-/-- The bytes of the objects. -/
-noncomputable def objPuts (c : SegRun.Top.Ctx) : List Put :=
-  [(c.ma, 768, wf (maW ptA (addrOf SegRun.Args.emptyGroupLabel) (pl + 80#64) gH T0 N0 0)), (c.ra, 288, wf (raW stA cnA 8 0 0 0 0 0)), (c.la, 24, wf fun j ↦ if j = 1 then 8 else 0)]
+/-- The bytes of the objects; `pr`: the program of the interpreter's memory. -/
+noncomputable def objPuts (c : SegRun.Top.Ctx) (pr : BitVec 64 := pl + 80#64) : List Put :=
+  [(c.ma, 768, wf (maW ptA (addrOf SegRun.Args.emptyGroupLabel) pr gH T0 N0 0)), (c.ra, 288, wf (raW stA cnA 8 0 0 0 0 0)), (c.la, 24, wf fun j ↦ if j = 1 then 8 else 0)]
 
 /-- **The call for the loop**, in the memory `d`, the runtime at `σ`. -/
 noncomputable abbrev call2 (c : SegRun.Top.Ctx) (σ : RtState) (d : DataMem) : SegRun.Top.Ctx := again c (EnvW c) theKit pl thePlan theProg (St 0) [] σ objB d
 
 /-- **The objects of `St 0`.** -/
-theorem objs_of {c : SegRun.Top.Ctx} {d : DataMem} (hb : ∀ e ∈ newPuts ++ objPuts c, Has d e) (hg : BytesAt d (addrOf SegRun.Args.emptyGroupLabel) (List.replicate 16 HashTable.ctrlEmpty))
+theorem objs_of {c : SegRun.Top.Ctx} {d : DataMem} {pr : BitVec 64} (hb : ∀ e ∈ newPuts ++ objPuts c pr, Has d e) (hg : BytesAt d (addrOf SegRun.Args.emptyGroupLabel) (List.replicate 16 HashTable.ctrlEmpty))
     (hal : (addrOf SegRun.Args.emptyGroupLabel).toNat % 16 = 0) : ObjsAt theKit d c.ma c.ra c.la (St 0) [] objB := by
-  have hl : Has d (pl, 1872, wf pW) := hb _ (by simp [newPuts])
+  have hl : Has d (pl, 2128, wf pW) := hb _ (by simp [newPuts])
   have hs : Has d (stA, 40, wf (stW (pl + 288#64) 0)) := hb _ (by simp [newPuts])
   have hc : Has d (cnA, 4, wf fun _ ↦ BitVec.ofNat 64 0) := hb _ (by simp [newPuts])
-  have hm : Has d (c.ma, 768, wf (maW ptA (addrOf SegRun.Args.emptyGroupLabel) (pl + 80#64) gH T0 N0 0)) := hb _ (by simp [objPuts])
+  have hm : Has d (c.ma, 768, wf (maW ptA (addrOf SegRun.Args.emptyGroupLabel) pr gH T0 N0 0)) := hb _ (by simp [objPuts])
   have hr : Has d (c.ra, 288, wf (raW stA cnA 8 0 0 0 0 0)) := hb _ (by simp [objPuts])
   have hv : Has d (c.la, 24, wf fun j ↦ if j = 1 then 8 else 0) := hb _ (by simp [objPuts])
   have hcap : gH.cap.toNat = 1026 := rfl
@@ -225,47 +225,44 @@ theorem Real.writes (R : Real c tls off Sw) {q : BitVec 64} (hq : InRegions segR
 
 /-- **The entry for the loop.** `xb`: the blocks that the library gave out. -/
 structure EntryOf (c : SegRun.Top.Ctx) (σ : RtState) (xb : List Region) (d : DataMem) : Prop where
-  ok : AgainOk c (EnvW c) theKit pl thePlan theProg (St 0) [] σ xb [(pl, 1872)] objB d
+  ok : AgainOk c (EnvW c) theKit pl thePlan theProg (St 0) [] σ xb [(pl, 2128)] objB d
   blocks : ∀ b ∈ newB, b ∈ xb
   heap : HeapInv σ d 0x12000000
   bytes : ∀ e ∈ newPuts ++ objPuts c, Has d e
 
-/-- **A memory with the bytes of the loop**, in blocks that the library gave out, is one where the call starts again. -/
-theorem again_ok (R : Real c tls off Sw) {σ : RtState} {xb : List Region} {d : DataMem} (so2 : Sofar c σ (xb ++ c.bl0) c.tb0 d) (hx : ∀ b ∈ newB, b ∈ xb) (hbt : ∀ e ∈ newPuts ++ objPuts c, Has d e) :
-    AgainOk c (EnvW c) theKit pl thePlan theProg (St 0) [] σ xb [(pl, 1872)] objB d := by
+/-- **A memory with the loop's blocks and objects** is one where the call starts again, for a plan `plan` of one op at `q0` in the block `pl`. -/
+theorem again_at (R : Real c tls off Sw) {σ : RtState} {xb : List Region} {d : DataMem} {pr q0 : BitVec 64} {plan : Plan} {prog : LeanVM.Semantics.LeanIsaProgram} (so2 : Sofar c σ (xb ++ c.bl0) c.tb0 d)
+    (hx : ∀ b ∈ newB, b ∈ xb) (hbt : ∀ e ∈ newPuts ++ objPuts c pr, Has d e) (hp : ∃ ph, theKit.Shared d q0 plan prog ph ∧ ph.program = pr) (hw : PlanWF plan) (hi : InsMatch plan prog)
+    (hm : ∀ pc l st, plan.lists pc = some l → l.mark = some st → ProverAsm.Model.Segments.mayBeLoop (ProverAsm.Model.Segments.streamLen (St 0) st) = true) (h1 : plan.streams.size ≤ 1) (h2 : plan.prog.size = 1)
+    (hq : ∀ q, InRange q0 8 q → InRange pl 2128 q) : AgainOk c (EnvW c) theKit q0 plan prog (St 0) [] σ xb [(pl, 2128)] objB d := by
   have hI : SegRunImage d := R.start.entry.image.of_agree fun q hq ↦ (so2.image q (.inl hq)).2.2
   obtain ⟨g1, g2⟩ := hI.segRo.2.2.1 _ List.mem_cons_self
-  have hm : Has d (c.ma, 768, wf (maW ptA (addrOf SegRun.Args.emptyGroupLabel) (pl + 80#64) gH T0 N0 0)) := hbt _ (by simp [objPuts])
+  have hma : Has d (c.ma, 768, wf (maW ptA (addrOf SegRun.Args.emptyGroupLabel) pr gH T0 N0 0)) := hbt _ (by simp [objPuts])
   have hr : Has d (c.ra, 288, wf (raW stA cnA 8 0 0 0 0 0)) := hbt _ (by simp [objPuts])
   have nd := newB_perm.nodup_iff.1 newB_nodup
+  obtain ⟨ph, hph, hpr⟩ := hp
   exact {
     so := so2
     topo := R.launch.env
-    planAt := ⟨plH, plan_of (hbt _ (by simp [newPuts])) _, has_word hm 728 _ rfl (by decide) rfl⟩
-    planWF := planWF
-    ins := theIns
-    noPrint := planWF.noPrint
-    marks := fun pc l st h h' ↦ by
-      obtain ⟨-, rfl⟩ := plan_lists h
-      cases h'
-      show ProverAsm.Model.Segments.mayBeLoop ents.size = true
-      unfold ents
-      rw [Array.size_ofFn]
-      decide
-    streams := Nat.le_refl _
+    planAt := ⟨ph, hph, hpr ▸ has_word hma 728 _ rfl (by decide) rfl⟩
+    planWF := hw
+    ins := hi
+    noPrint := hw.noPrint
+    marks := hm
+    streams := h1
     counts := counts0.1
     cnts := counts0.2
     fp := by show F 0 < _; decide
     reads := fun q h ↦ ⟨_, List.mem_cons_self, h⟩
-    head := fun q h ↦ ⟨_, List.mem_cons_self, Nat.lt_of_lt_of_le h (by decide)⟩
+    head := fun q h ↦ ⟨_, List.mem_cons_self, hq q h⟩
     planIn := fun b hb ↦ by
       rw [List.mem_singleton.1 hb]
       exact hx _ (List.mem_cons_self ..)
     objsIn := fun b hb ↦ ⟨hx _ (newB_perm.mem_iff.2 (List.mem_cons_of_mem _ hb)), fun h ↦ (List.nodup_cons.1 nd).1 (List.mem_singleton.1 h ▸ hb)⟩
     apart := (List.nodup_cons.1 nd).2
     objs := objs_of hbt g1 g2
-    len := has_word hr 40 1 rfl (by decide) rfl
-    links := fun ctrl h1 _ ↦ BitVec.eq_of_toNat_eq (h1.2.symm.trans (has_word hm 696 (addrOf SegRun.Args.emptyGroupLabel).toNat rfl (by decide) rfl).2)
+    len := h2 ▸ has_word hr 40 1 rfl (by decide) rfl
+    links := fun ctrl h1 _ ↦ BitVec.eq_of_toNat_eq (h1.2.symm.trans (has_word hma 696 (addrOf SegRun.Args.emptyGroupLabel).toNat rfl (by decide) rfl).2)
     rows := fun rh h ↦ by
       obtain rfl := ProverX64V3Clmul.Execute.SegRun.rowSetAt_unique h (rows_of hr).1
       intro r hr
@@ -273,6 +270,17 @@ theorem again_ok (R : Real c tls off Sw) {σ : RtState} {xb : List Region} {d : 
       exact ⟨⟨by decide, by decide⟩, fun v hv ↦ by cases hv⟩
     old := R.old
     writes := fun q hq ↦ R.writes hq }
+
+/-- **A memory with the bytes of the loop**, in blocks that the library gave out, is one where the call starts again. -/
+theorem again_ok (R : Real c tls off Sw) {σ : RtState} {xb : List Region} {d : DataMem} (so2 : Sofar c σ (xb ++ c.bl0) c.tb0 d) (hx : ∀ b ∈ newB, b ∈ xb) (hbt : ∀ e ∈ newPuts ++ objPuts c, Has d e) :
+    AgainOk c (EnvW c) theKit pl thePlan theProg (St 0) [] σ xb [(pl, 2128)] objB d :=
+  again_at R so2 hx hbt ⟨plH, plan_of (hbt _ (by simp [newPuts])) _, rfl⟩ planWF theIns (fun pc l st h h' ↦ by
+    obtain ⟨-, rfl⟩ := plan_lists h
+    cases h'
+    show ProverAsm.Model.Segments.mayBeLoop ents.size = true
+    unfold ents
+    rw [Array.size_ofFn]
+    decide) (Nat.le_refl _) rfl fun _ h ↦ Nat.lt_of_lt_of_le h (by decide)
 
 theorem entry_of (R : Real c tls off Sw) {Q : RtState → List Region → DataMem → Prop} (K : Carried c Q) (h0 : Q c.σ0 c.bl0 c.m0.dmem) : ∃ σ xb d, EntryOf c σ xb d ∧ Q σ (xb ++ c.bl0) d ∧
     ∀ p, (d.get? p).isSome → (c.m0.dmem.get? p).isSome := by
@@ -323,12 +331,12 @@ theorem entry_of (R : Real c tls off Sw) {Q : RtState → List Region → DataMe
 
 /-- **The pool at the new call**; no dispatch reads or writes the plan but by its job. -/
 theorem EntryOf.warm {σ : RtState} {xb : List Region} {d : DataMem} {P : PoolPlace} {l : Nat → BitVec 64 × Nat} (E : EntryOf c σ xb d) (S : Warm c P l (fun _ ↦ False) σ (xb ++ c.bl0) d) :
-    Warm (call2 c σ d) P l (InRange pl 1872) σ objB d := by
+    Warm (call2 c σ d) P l (InRange pl 2128) σ objB d := by
   have e : itOf (call2 c σ d) = itOf c := by
     show σ.tls 0 + _ = c.σ0.tls 0 + _
     rw [E.ok.so.threads.1]
   refine ⟨E.ok.site S.site, e ▸ S.clear, fun q hq ↦ ?_⟩
-  have hb : (pl, 1872) ∈ xb := E.blocks _ (List.mem_cons_self ..)
+  have hb : (pl, 2128) ∈ xb := E.blocks _ (List.mem_cons_self ..)
   have h := quiet_live S.site.1.ctx S.site.1.ready S.site.1.image E.ok.so (E.ok.live hb) (S.site.1.blks _ (List.mem_append_left _ hb)) hq
   exact ⟨⟨h.1.m, h.1.off, h.1.stk, h.1.it, h.1.pool⟩, h.2⟩
 

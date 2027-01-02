@@ -23,19 +23,23 @@ open ProverAsm.Model.Execute (Plan WalkState)
 open ProverAsm.Model.Hints (GPow)
 open ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce ProverX64V3Clmul.Execute.WalkMem
-open ProverX64V3Clmul.Execute.SegRun.Top (Sofar Layout)
+open ProverX64V3Clmul.Execute.SegRun.Top (Sofar Layout EnvW)
 open Cells1216 (wf)
 
 section
 variable [Host] {c : SegRun.Top.Ctx} {tls : BitVec 64} {off Sw : Nat} {σ : RtState} {xb : List Region} {d : DataMem}
 
+/-- **Words of our choice in the call's frame**, where the blocks and the objects have theirs. -/
+theorem frame_puts (R : Real c tls off Sw) {pr : BitVec 64} (so : SegRun.Top.Sofar c σ (xb ++ c.bl0) c.tb0 d) (hx : ∀ b ∈ newB, b ∈ xb) (hb : ∀ e ∈ newPuts ++ objPuts c pr, Has d e) (w : Nat → BitVec 64) :
+    ∃ d', SegRun.Top.Sofar c σ (xb ++ c.bl0) c.tb0 d' ∧ (∀ e ∈ newPuts ++ objPuts c pr, Has d' e) ∧ (∀ p, σ.own p → d'.get? p = d.get? p) ∧ Has d' (c.R, 2440, wf w) := by
+  obtain ⟨d', so', hw, hW, hso, -, hc⟩ := frame_write so R.layout (wf w)
+  exact ⟨d', so', fun e he ↦ hc e ((List.mem_append.1 he).elim (fun he ↦ .inl (List.mem_append_left _ (hx _ (newPuts_reg ▸ List.mem_map_of_mem he))))
+    fun he ↦ .inr (List.mem_of_mem_tail (show reg e ∈ (SegRun.Top.objRegions c).tail from List.mem_map_of_mem (f := reg) he))) (hb e he), fun p hp ↦ hso p fun hq ↦ (so.wOk p (hW p hq)).1 hp, hw⟩
+
 /-- **The entry for the loop with the words `w` in the call's frame.** -/
 theorem EntryOf.framed (R : Real c tls off Sw) (E : EntryOf c σ xb d) (w : Nat → BitVec 64) : ∃ d', EntryOf c σ xb d' ∧ Has d' (c.R, 2440, wf w) := by
-  obtain ⟨d', so, hw, hW, hso, -, hc⟩ := frame_write E.ok.so R.layout (wf w)
-  have hb : ∀ e ∈ newPuts ++ objPuts c, Has d' e := fun e he ↦ hc e ((List.mem_append.1 he).elim
-    (fun he ↦ .inl (List.mem_append_left _ (E.blocks _ (newPuts_reg ▸ List.mem_map_of_mem he))))
-    fun he ↦ .inr (List.mem_of_mem_tail (show reg e ∈ (SegRun.Top.objRegions c).tail from List.mem_map_of_mem (f := reg) he))) (E.bytes e he)
-  exact ⟨d', ⟨again_ok R so E.blocks hb, E.blocks, E.heap.frame fun p hp ↦ hso p fun hq ↦ (E.ok.so.wOk p (hW p hq)).1 hp, hb⟩, hw⟩
+  obtain ⟨d', so, hb, ho, hw⟩ := frame_puts R E.ok.so E.blocks E.bytes w
+  exact ⟨d', ⟨again_ok R so E.blocks hb, E.blocks, E.heap.frame ho, hb⟩, hw⟩
 
 /-- The machine at the call of the walk from the call `e` of `segments::run`, in the memory `d`. -/
 def walkMachine (e : SegRun.Top.Ctx) (d : DataMem) : MachineData :=
@@ -45,9 +49,10 @@ def walkMachine (e : SegRun.Top.Ctx) (d : DataMem) : MachineData :=
     dmem := d }
 
 /-- **The walk's precondition**, with no stop, where the frame's words are 0. -/
-theorem serial_pre (R : Real c tls off Sw) (E : EntryOf c σ xb d) (hw : Has d (c.R, 2440, wf fun _ ↦ 0)) :
-    WalkMemPre theKit c.rt c.S σ thePlan theProg (St 0) [] .never objB c.tb0 (walkMachine (call2 c σ d) d) := by
-  refine SegRun.Top.Serial.walkPre_of (c := call2 c σ d) ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ (E.lib R).1.toSegRunPre ⟨?_, fun i hi ↦ ?_⟩ counts0.2
+theorem serial_pre (R : Real c tls off Sw) {q0 : BitVec 64} {plan : Plan} {prog : LeanVM.Semantics.LeanIsaProgram} (A : AgainOk c (EnvW c) theKit q0 plan prog (St 0) [] σ xb [(pl, 2128)] objB d)
+    (hw : Has d (c.R, 2440, wf fun _ ↦ 0)) :
+    WalkMemPre theKit c.rt c.S σ plan prog (St 0) [] .never objB c.tb0 (walkMachine (again c (EnvW c) theKit q0 plan prog (St 0) [] σ objB d) d) := by
+  refine SegRun.Top.Serial.walkPre_of (c := again c (EnvW c) theKit q0 plan prog (St 0) [] σ objB d) ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ (A.start R.start R.layout).toSegRunPre ⟨?_, fun i hi ↦ ?_⟩ counts0.2
   · exact has_part hw 218 0 4 (by decide) (by decide) rfl
   · have h := hw (1744 + i) (by show 1744 + i < 2440; omega)
     rw [BitVec.ofNat_add, ← BitVec.add_assoc] at h
@@ -96,7 +101,7 @@ theorem serial_hint_met : ∃ (_ : Host) (rt : Runtime) (S k : Nat) (m0 : Machin
   obtain ⟨d, E, hw⟩ := E0.framed R fun _ ↦ 0
   obtain ⟨k, hk⟩ := R.walkLib.code.walk
   obtain ⟨t, ht, h0⟩ := ProverX64V3Clmul.DispKit.trace_exists ⟨walkMachine (call2 c σ d) d, Host.addrOf k⟩
-  obtain ⟨j, -, hpc, x, s, L, h1, h2, a1, a2, a3, a4, a5⟩ := (serial_hint hk (serial_pre R E hw)).along_trace ht h0
+  obtain ⟨j, -, hpc, x, s, L, h1, h2, a1, a2, a3, a4, a5⟩ := (serial_hint hk (serial_pre R E.ok hw)).along_trace ht h0
   exact ⟨_, c.rt, c.S, k, _, t, j, x, s, L, h1, h2, R.walkLib, hk, ht, h0, hpc, a1, a2, a3, rfl, by rw [show s.r = _ from congrArg Prod.snd a4]; rfl, a5⟩
 
 #guard_axioms serial_hint_met

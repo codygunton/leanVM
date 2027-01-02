@@ -32,7 +32,7 @@ open Cells1216 (wf)
 
 /-- The plan's texts are in its block. -/
 theorem loop_short : ShortKit theKit ∧ SegWalk.NoLong theKit.reads :=
-  ⟨fun d p plan prog ph h ↦ ⟨[(pl, 1872)], fun q hq ↦ ⟨_, List.mem_cons_self, theKit.shared_sitesReads d p plan prog ph h q hq⟩, by show 1872 + 0 ≤ 2 ^ 38; decide⟩, noLong_plR⟩
+  ⟨fun d p plan prog ph h ↦ ⟨[(pl, 2128)], fun q hq ↦ ⟨_, List.mem_cons_self, theKit.shared_sitesReads d p plan prog ph h q hq⟩, by show 2128 + 0 ≤ 2 ^ 38; decide⟩, noLong_plR⟩
 
 /-- Each walk of a segment has room for its events. -/
 theorem loop_room : EventsRoom thePlan := fun x p bs i t ht hh hs ↦ by
@@ -67,12 +67,13 @@ abbrev LaunchOf (e : SegRun.Top.Ctx) (σ : RtState) (d : DataMem) : Prop := Pass
 
 /-- There is one. -/
 theorem launch_of (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) {Q : RtState → List Region → DataMem → Prop} (K : Carried ec Q) (q0 : Q σ0 objB d0) (full : Bool) (h1 : full = true → σ0.tls 1 = 0) :
-    ∃ σ d, LaunchOf ec σ d ∧ Q σ (blV ++ (ownV ++ [])) d ∧ (full = true → ProverAsm.Witness.StopRun.Full d) ∧ ∀ p, (d.get? p).isSome → (d0.get? p).isSome :=
+    ∃ σ d, LaunchOf ec σ d ∧ Q σ (blV ++ (ownV ++ [])) d ∧ (full = true → ProverAsm.Witness.StopRun.Full d) ∧ (full = false → HeapInv σ d 0x12060800) ∧
+      ∀ p, (d.get? p).isSome → (d0.get? p).isSome :=
   pass_of R E K q0 full h1 5 (fun _ ↦ 0) [] [] (fun _ h ↦ by cases h) (by show 0x12060800 ≤ _; decide) rfl
 
 /-- **The call's read-only bytes are none of the pool's.** -/
 theorem quietRo_of {ex : List Region} {exP : List Put} {k : Nat} {f : Nat → UInt8} (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) (H : PassOf ec ex exP k f σ d)
-    (S : Warm ec P l (InRange pl 1872) σ (blV ++ (ownV ++ ex)) d) {q : BitVec 64} (hq : RoByte ec q) :
+    (S : Warm ec P l (InRange pl 2128) σ (blV ++ (ownV ++ ex)) d) {q : BitVec 64} (hq : RoByte ec q) :
     QuietRo (site ec P σ l d) q := by
   have h0 := (H.so.image q hq).1
   rcases hq with hi | hp | hp
@@ -174,7 +175,7 @@ theorem launched (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) (H : LaunchOf
         simp [blV]
 
 /-- **The pool at the launch**, for the claims' stack. -/
-theorem warm_of (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) (H : LaunchOf ec σ d) (S : Warm ec P l (InRange pl 1872) σ (blV ++ (ownV ++ [])) d) :
+theorem warm_of (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) (H : LaunchOf ec σ d) (S : Warm ec P l (InRange pl 2128) σ (blV ++ (ownV ++ [])) d) :
     WarmLaunch ec { P with Sd := c.rt.budget + 6128 + SegRun.workerFrame, off := off } σ l (ec).tb0 (blV ++ (ownV ++ [])) d c.rt.budget Sw tls (tls + addrOf workerIdDtpoffLabel) off := by
   obtain ⟨A, h0, hh⟩ := S.site
   have ho : BitVec.ofNat 64 off = BitVec.ofNat 64 P.off := R.lib.finish.scr.trans hh.fit.symm

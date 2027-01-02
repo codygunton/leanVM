@@ -145,7 +145,7 @@ structure PassOf (e : SegRun.Top.Ctx) (ex : List Region) (exP : List Put) (k : N
   so : Sofar e σ (blV ++ (ownV ++ ex)) e.tb0 d
   nodup : (blV ++ (ownV ++ ex)).Nodup
   bytes : ∀ x ∈ blP k ++ (ownP f ++ exP) ++ objP e, Has d x
-  plan : Has d (pl, 1872, wf pW)
+  plan : Has d (pl, 2128, wf pW)
   frame : Has d (e.R, 2440, wf (fW e))
   ret : ∀ i < 8, d.get? (e.R + 2440#64 + BitVec.ofNat 64 i) = e.m0.dmem.get? (e.R + 2440#64 + BitVec.ofNat 64 i)
   env : RunEnv e σ e.tb0 d ∧ ArgsEnv e σ d
@@ -195,10 +195,10 @@ theorem EntryOf.lib (R : Real c tls off Sw) (E : EntryOf c σ xb d) : Leave.Star
   have hS := E.ok.start R.start R.layout
   exact ⟨hS, Serial.lib_of_entry R.lib.join.lib.placed hS (fun _ h ↦ h) (by show NoWrap pl 48; unfold NoWrap; decide) R.topo R.aligned R.runtime.1 (by show c.rt.budget ≤ c.S; rw [R.stack]; omega)⟩
 
-/-- **The state of the pass.** `exS`: the sizes of the other blocks; `Q`: a fact on the pool; `full`: the rest of the heap is given out too. -/
+/-- **The state of the pass.** `exS`: the sizes of the other blocks; `Q`: a fact on the pool; `full`: the rest of the heap is given out too; without it the heap from there on is the library's. -/
 theorem pass_of (R : Real c tls off Sw) (E : EntryOf c σ xb d) {Q : RtState → List Region → DataMem → Prop} (K : Carried (call2 c σ d) Q) (q0 : Q σ objB d) (full : Bool) (h1 : full = true → σ.tls 1 = 0) (k : Nat) (f : Nat → UInt8) (exS : List Nat) (exP : List Put) (h0 : ∀ n ∈ exS, 0 < n) (hn : nexts 0x12060800 exS ≤ 0x1fffff00)
     (hx : exP.map reg = blocksAt 0x12060800 exS) : ∃ σ' d', PassOf (call2 c σ d) (blocksAt 0x12060800 exS) exP k f σ' d' ∧ Q σ' (blV ++ (ownV ++ blocksAt 0x12060800 exS)) d' ∧ (full = true → ProverAsm.Witness.StopRun.Full d') ∧
-      ∀ p, (d'.get? p).isSome → (d.get? p).isSome := by
+      (full = false → HeapInv σ' d' (nexts 0x12060800 exS)) ∧ ∀ p, (d'.get? p).isSome → (d.get? p).isSome := by
   obtain ⟨hS, L⟩ := E.lib R
   have hL := L.layout
   have hbd := E.bytes
@@ -220,14 +220,15 @@ theorem pass_of (R : Real c tls off Sw) (E : EntryOf c σ xb d) {Q : RtState →
     rw [nexts_append, blocks_pass.2]
     exact hn
   have e3 : ∀ n ∈ passSizes ++ exS, 0 < n := fun n hn ↦ (List.mem_append.1 hn).elim (fun h ↦ (by decide : ∀ n ∈ passSizes, 0 < n) n h) (h0 n)
-  obtain ⟨he, σ', d1, G, hfull⟩ : ∃ he σ' d1, Granted σ σ' d d1 he (blocksAt 0x12000000 (passSizes ++ exS)) ∧ (full = true → he = 536870912 ∧ σ'.tls 1 = 0) := by
+  obtain ⟨he, σ', d1, G, hfull, hpart⟩ : ∃ he σ' d1, Granted σ σ' d d1 he (blocksAt 0x12000000 (passSizes ++ exS)) ∧ (full = true → he = 536870912 ∧ σ'.tls 1 = 0) ∧
+      (full = false → he = nexts 0x12060800 exS) := by
     obtain ⟨σ', d1, G⟩ := granted (passSizes ++ exS) σ d _ hb so0.apart so0.got e3 e2
     cases full with
-    | false => exact ⟨_, σ', d1, G, nofun⟩
+    | false => exact ⟨_, σ', d1, G, nofun, fun _ ↦ by rw [nexts_append, blocks_pass.2]⟩
     | true =>
       have ht : σ'.tls 1 = 0 := (congrFun G.threads.1 1).trans (h1 rfl)
       obtain ⟨σ2, d2, G2⟩ := granted_full G ht (by omega)
-      exact ⟨_, σ2, d2, G2, fun _ ↦ ⟨rfl, (congrFun G2.threads.1 1).trans (h1 rfl)⟩⟩
+      exact ⟨_, σ2, d2, G2, fun _ ↦ ⟨rfl, (congrFun G2.threads.1 1).trans (h1 rfl)⟩, nofun⟩
   have nd := blocksAt_nodup _ 0x12000000 e3 e2
   rw [e1] at G nd
   obtain ⟨so1, st1, hlv⟩ := give so0 htab G (hinv G.inv)
@@ -281,7 +282,7 @@ theorem pass_of (R : Real c tls off Sw) (E : EntryOf c σ xb d) {Q : RtState →
     env := ⟨RunEnv.next so0 env1 so3 (so3.table _ htab).1 L.kit fun q hq ↦ ?_, (env2.swap fun q hq ↦ .inl (G.own q hq)).agree fun q hq ↦
       ro q (constRead_ro (.inr (.inr (.inr (.inr (.inr (.inr hq)))))))⟩ }, s3, fun hf ↦ by
       obtain ⟨rfl, ht⟩ := hfull hf
-      exact ProverAsm.Witness.StopRun.full_of_inv inv3 ht, fun p hp ↦ hun p (by
+      exact ProverAsm.Witness.StopRun.full_of_inv inv3 ht, fun hf ↦ hpart hf ▸ inv3, fun p hp ↦ hun p (by
       by_cases hw : InRange (call2 c σ d).R 2440 p
       · exact (so2.wOk p (hW p hw)).2.2.2.2
       · exact hso3 p hw ▸ hp)⟩
