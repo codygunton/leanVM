@@ -145,7 +145,7 @@ structure Ok [Kraken.Labels] [GPowTable T] [SharedGPowTable T] (j : SegJob T) (e
   tableOff : ∀ q, j.Rd e q ∨ j.Wr 0 j.segs q ∨ j.Pages q → ¬ InRange (addrOf tableLabel) tableBytes q
   got : runtimeSyms.Pairwise fun l l' ↦ Apart (gotAddr l) 8 (gotAddr l') 8
   /-- The g-power table's blocks: live, so pairwise apart, and apart from the rest. -/
-  gOk : ∀ b ∈ j.F e, NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 63 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64
+  gOk : ∀ b ∈ j.F e, NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 61 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64
   gApart : (j.F e).Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2
   gGot : ∀ b ∈ j.F e, GotApart b.1 b.2
   gOff : ∀ q, InRegions (j.F e) q → ¬ j.Wr 0 j.segs q ∧ ¬ j.Pages q ∧ ¬ ConstByte q

@@ -18,7 +18,7 @@ On the way of the proof:
 
 On the ends. The contracts say that a function succeeds or fails, and not why:
 
-- `CauseOfRefusal`: where an allocation has failed, `r` asked for memory and got none, or it is inside a dispatch;
+- `CauseOfRefusal`: where the process ends for want of memory, `r` asked for memory and got none, or it is inside a dispatch;
 - `CauseOfStatus4`: a return with status 4 comes after a request for memory that got none;
 - `SetupStopNamed`, `SetupStopInExecution`, `RandomStopNamed`: a stop in a setup of the pool, or in a request for random bytes, is one of the ends of the end statement.
 -/
@@ -35,7 +35,7 @@ open ProverAsm.Statement.Closed (End NoMemory NotLeft)
 open ProverX64V3Clmul.DispKit (BackFrom PoolOwn SetupStopOf TopoOwn)
 open ProverX64V3Clmul.Execute.ExecOnce
 open ProverX64V3Clmul.Hints (GPowHdr)
-open ProverX64V3Clmul.Runtime (AllocAbort)
+open ProverX64V3Clmul.Runtime (MemoryAbort)
 open ProverX64V3Clmul.Shim.StartK (StartRefusedAt StartEndlessAt StartBlockedAt)
 open ProverAsm.Contract.Bus.Rows ProverX64V3Clmul.Shim.ProveJoin.Rows
 
@@ -45,10 +45,9 @@ def Halts1 (a : Int64) (r : Nat → MachineState) : Prop := ∀ n l, (r n).pc = 
 /-- **`r` comes to an end of the end statement before it leaves the call.** -/
 def Ends [Host] (e : BitVec 64) (r : Nat → MachineState) : Prop := ∃ j, NotLeft r j ∧ End e r j
 
-/-- **One execution of a legal call that stands still at the return address, in a process with few threads**, and no handler of std that ends the process is at that address. -/
+/-- **One execution of a legal call that stands still at the return address**, and no handler of std that ends the process is at that address. -/
 structure HaltedRun [Host] (r : Nat → MachineState) (b : Ctx) (x : Input) (R M : BitVec 64 → Prop) (t : Option GPowHdr) (tb : BitVec 64) (off Sw S Sc kp ke : Nat) (V : Seen) (eno : BitVec 64) : Prop where
   run : ProveRun r b x R M t tb off Sw S Sc kp ke V eno
-  few : FewOn r
   worker : b.rt.budget + 68736 ≤ Sw
   link : ProveLink
   hole : HoleOff b.rt
@@ -87,8 +86,9 @@ def FromExecutionReturn : Prop := ∀ [Host], ∀ r b x R M t tb off Sw S Sc kp 
 
 /-! ## The ends -/
 
-/-- **Open: the cause of a failed allocation.** -/
-def CauseOfRefusal : Prop := ∀ [Host], ∀ r b x R M t tb off Sw S Sc kp ke V eno, HaltedRun r b x R M t tb off Sw S Sc kp ke V eno → ∀ n, NotLeft r n → AllocAbort (r n) → Ends eno r
+/-- **Open: the cause of an end for want of memory.** For a refused allocation it is a request of `r` that got none, or `r` is inside a dispatch. For the C library's own end (`LibAbort`), which `transform` and
+the opening have, the end statement has no case outside of the pool's setup: `End.taskMemory` asks for a handler of Rust. So this premise can not be proved until `End` names that end. -/
+def CauseOfRefusal : Prop := ∀ [Host], ∀ r b x R M t tb off Sw S Sc kp ke V eno, HaltedRun r b x R M t tb off Sw S Sc kp ke V eno → ∀ n, NotLeft r n → MemoryAbort (r n) → Ends eno r
 
 /-- **Open: the cause of the status 4.** -/
 def CauseOfStatus4 : Prop := ∀ [Host], ∀ r b x R M t tb off Sw S Sc kp ke V eno, HaltedRun r b x R M t tb off Sw S Sc kp ke V eno → ∀ n, NotLeft r n → BackFrom b.m0 (r n) → status (r n).data = 4 → NoMemory r 0 n

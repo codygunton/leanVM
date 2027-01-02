@@ -32,10 +32,10 @@ set_option linter.unusedSectionVars false
 
 @[expose] public section
 
-/-- **`rows` at level 0's call**: from the committed stack `w`, each run returns with the rows at the positions in a new block that is no line of a scratch, or the process ends at a refused allocation. -/
+/-- **`rows` at level 0's call**: from the committed stack `w`, each run returns with the rows at the positions in a new block that is no line of a scratch, or the process ends for want of memory (`MemoryAbort`). -/
 def RowsZeroSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (o : Nat) : Prop :=
   ∀ σ T pool wp (sc : Scratches) b packet logN ρ (w msg : List K) ps, sc.tbs 0 = tb → sc.off = o →
-    SpecOrAbort (Kraken.label! rowsLabel)
+    SpecOr ProverX64V3Clmul.Runtime.MemoryAbort (Kraken.label! rowsLabel)
       (fun m ↦ ProverDataAt m.dmem packet b logN ρ w ∧ L0RowsBacking m.dmem packet T (logN - 6 + ρ) ρ (rowWordsOf (w.length / 2 ^ (logN - 6))) (w.length / 2 ^ (logN - 6)) ∧
         0 < w.length / 2 ^ (logN - 6) ∧ w.length / 2 ^ (logN - 6) ≤ rowWordsOf (w.length / 2 ^ (logN - 6)) ∧ w.length = w.length / 2 ^ (logN - 6) * 2 ^ (logN - 6) ∧ L0RowsMsg m.dmem packet w msg ∧
         reg m .rdx = packet ∧ reg m .rsi = off packet 72 ∧

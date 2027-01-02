@@ -8,7 +8,8 @@ import ProverAsm.Heavy
 
 **`buildEnd_to_packet`**: an execution of a legal call that is at the end of the build (2656) inside the call goes through all cuts to the packet at 3748, or is at the named end of the part that it is in (`FromBuild`). It is the second half of `PacketReturn`; the first half, from the entry to 2656, has no proof here.
 
-`BufferAt3748` is its one premise that is not of `PacketReturn`: the caller's buffer at 3748 is as at the entry. It needs facts of the run before 2656, so it belongs to the first half.
+Two of its premises are not of `PacketReturn`. `BufferAt3748`: the caller's buffer at 3748 is as at the entry. It needs facts of the run before 2656, so it belongs to the first half. `BackingAt3748`: the `ProverData` at 3748 has the plan of the commitment.
+`transform` gives the plan (`ExactPlanAt`), but the commitment's end (`CommitEnd`) does not carry it yet.
 
 The run is taken at the host with data at the return address of the call (`AtBuildEnd.run` there), so that it stays inside the call. What it says comes back to the first host: the facts at a cut speak of labels and of memory only, and a named stop is one of a possible run (`stageStop_unmask`).
 -/
@@ -32,7 +33,7 @@ section
 variable [H : Host] {N : Nat → Prop} [DecidablePred N]
 
 /-- **A stop of a stage without dispatches at the masked host is one at the first host**: the calls are the same, and an end of a callee is an end of the same callee there. -/
-theorem stageStop_unmask {G' G : Stage} (libs : ∀ c ∈ G'.libs, c ∈ G.libs ∧ c.why = fun _ _ ↦ True) (subs : ∀ d ∈ G'.subs, ∃ d2 ∈ G.subs, d2.entry = d.entry ∧ ∀ c st, d.Ends c st → d2.Ends c st) (disps : G'.disps = []) {s0 st : MachineState}
+theorem stageStop_unmask {G' G : Stage} (libs : ∀ c ∈ G'.libs, c ∈ G.libs ∧ c.why = fun _ _ ↦ True) (subs : ∀ d ∈ G'.subs, ∃ d2 ∈ G.subs, d2.entry = d.entry ∧ ∀ c st, d.Ends c st → d2.Ends c st) (disps : G'.disps = []) (dtors : G'.dtors = []) {s0 st : MachineState}
     (h : @StageStop (H.mask N) G' s0 st) : StageStop G s0 st := by
   cases h with
   | lib mem at_ answered =>
@@ -43,10 +44,14 @@ theorem stageStop_unmask {G' G : Stage} (libs : ∀ c ∈ G'.libs, c ∈ G.libs 
     rw [mask_inst] at entry
     exact .sub h1 (reaches_unmask call) (h2 ▸ entry) (h3 _ _ ends)
   | claim mem => exact absurd mem (disps ▸ List.not_mem_nil)
+  | record mem => exact absurd mem (dtors ▸ List.not_mem_nil)
 
 theorem claimNull_unmask {calls : List LibSite} {st : MachineState} (h : @ClaimNull (H.mask N) calls st) : ClaimNull calls st :=
   let ⟨s, h1, r, h2, h3, h4, h5⟩ := h
   ⟨s, h1, r, h2, h3, reaches_unmask h4, h5⟩
+
+private theorem libAbort_unmask {st : MachineState} (h : @LibAbort (@instLabelsOfHost (H.mask N)) st) : LibAbort st := by
+  rwa [mask_inst] at h
 
 private theorem allocStage_mask {k : Nat} {calls : List (Label × Nat)} : @allocStage (H.mask N) k calls = allocStage k calls := by
   unfold allocStage
@@ -56,12 +61,12 @@ private theorem allocStage_mask {k : Nat} {calls : List (Label × Nat)} : @alloc
 /-- A stop of a stage of allocations. -/
 private theorem allocStop_unmask {k : Nat} {calls : List (Label × Nat)} {s0 st : MachineState} (h : @StageStop (H.mask N) (@allocStage (H.mask N) k calls) s0 st) : StageStop (allocStage k calls) s0 st := by
   rw [allocStage_mask] at h
-  exact stageStop_unmask (fun c hc ↦ ⟨hc, by obtain ⟨_, -, rfl⟩ := List.mem_map.1 hc; rfl⟩) (fun _ h ↦ absurd h List.not_mem_nil) rfl h
+  exact stageStop_unmask (fun c hc ↦ ⟨hc, by obtain ⟨_, -, rfl⟩ := List.mem_map.1 hc; rfl⟩) (fun _ h ↦ absurd h List.not_mem_nil) rfl rfl h
 
 private theorem transcriptStop_unmask {kh : Nat} {s0 st : MachineState} (h : @StageStop (H.mask N) (@transcriptStage (H.mask N) kh) s0 st) : StageStop (transcriptStage kh) s0 st :=
   stageStop_unmask (fun _ h ↦ absurd h List.not_mem_nil) (fun d hd ↦ by
     obtain rfl := List.mem_singleton.1 hd
-    exact ⟨_, List.mem_singleton_self _, rfl, fun _ _ h ↦ allocStop_unmask h⟩) rfl h
+    exact ⟨_, List.mem_singleton_self _, rfl, fun _ _ h ↦ allocStop_unmask h⟩) rfl rfl h
 
 private theorem commitStop_unmask {kg kc cd kn ks kf : Nat} {s0 st : MachineState} (h : @StageStop (H.mask N) (@commitStage (H.mask N) (@transformCalls (H.mask N) kg kc) cd kn ks kf) s0 st) :
     StageStop (commitStage (transformCalls kg kc) cd kn ks kf) s0 st := by
@@ -70,7 +75,7 @@ private theorem commitStop_unmask {kg kc cd kn ks kf : Nat} {s0 st : MachineStat
     simp only [mask_addrOf]
     rw [mask_inst]
   rw [e] at h
-  refine stageStop_unmask (fun c hc ↦ ?_) (fun d hd ↦ ?_) rfl h
+  refine stageStop_unmask (fun c hc ↦ ?_) (fun d hd ↦ ?_) rfl rfl h
   · obtain ⟨d, hd, rfl⟩ := List.mem_map.1 hc
     refine ⟨List.mem_map.2 ⟨d, hd, ?_⟩, rfl⟩
     simp only [mask_addrOf]
@@ -80,7 +85,7 @@ private theorem commitStop_unmask {kg kc cd kn ks kf : Nat} {s0 st : MachineStat
     · exact ⟨_, List.mem_cons_self, rfl, fun _ _ h ↦ h⟩
     · exact ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, rfl, fun _ _ h ↦ allocStop_unmask h⟩
     · exact ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self), rfl, fun _ _ h ↦ allocStop_unmask h⟩
-    · exact ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)), rfl, fun _ _ h ↦ ⟨reaches_unmask h.1, claimNull_unmask h.2⟩⟩
+    · exact ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)), rfl, fun _ _ h ↦ ⟨reaches_unmask h.1, h.2.imp claimNull_unmask libAbort_unmask⟩⟩
     · exact ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))), rfl, fun _ _ h ↦ allocStop_unmask h⟩
 
 private theorem failStop_unmask {km ke kp kf : Nat} {s0 st : MachineState} (h : @StageStop (H.mask N) (@failStage (H.mask N) (@evalParCalls (H.mask N) km ke kp kf)) s0 st) : StageStop (failStage (evalParCalls km ke kp kf)) s0 st := by
@@ -88,7 +93,7 @@ private theorem failStop_unmask {km ke kp kf : Nat} {s0 st : MachineState} (h : 
     unfold evalParCalls ProverX64V3Clmul.Mle.EvalPar.evalCalls ProverX64V3Clmul.Mle.parCalls ProverX64V3Clmul.Mle.mleCalls ProverX64V3Clmul.Mle.packedCalls ProverX64V3Clmul.Mle.fillCalls
     simp only [mask_addrOf]
   rw [e] at h
-  refine stageStop_unmask (fun c hc ↦ ?_) (fun _ h ↦ absurd h List.not_mem_nil) rfl h
+  refine stageStop_unmask (fun c hc ↦ ?_) (fun _ h ↦ absurd h List.not_mem_nil) rfl rfl h
   obtain ⟨d, hd, rfl⟩ := List.mem_map.1 hc
   refine ⟨List.mem_map.2 ⟨d, hd, ?_⟩, rfl⟩
   rw [mask_inst]
@@ -102,7 +107,7 @@ private theorem oodStop_unmask {kh kv km ke kp kf : Nat} {s0 st : MachineState}
     · exact ⟨_, List.mem_cons_self, rfl, fun _ _ h ↦ transcriptStop_unmask h⟩
     · exact ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, rfl, fun _ _ h ↦ allocStop_unmask h⟩
     · exact ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self), rfl, fun _ _ h ↦ failStop_unmask h⟩
-    · exact ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)), rfl, fun _ _ h ↦ allocStop_unmask h⟩) rfl h
+    · exact ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)), rfl, fun _ _ h ↦ allocStop_unmask h⟩) rfl rfl h
 
 /-- **Code that is placed at the masked host at all is there where it is at the first host**, if it begins with a label and has no data. -/
 private theorem placed_back {F : List Directive} {k : Nat} (h0 : ∃ l, F[0]? = some (.label l)) (hF : noData F = true) (h : Placed F k) (h' : ∃ k', @Placed (H.mask N) F k') : @Placed (H.mask N) F k := by
@@ -164,9 +169,13 @@ theorem next_exit {b : ProverX64V3Clmul.Shim.Ctx} {P : MachineState → Prop} {E
 /-- **The caller's buffer at 3748 is as at the entry.** -/
 def BufferAt3748 (c : PacketCall) (r : Nat → MachineState) : Prop := ∀ j, NotLeft r j → (r j).pc = Host.addrOf (c.cd + 3748) → ∀ q, InRange c.b.buf c.b.cap q → (r j).data.dmem.get? q = c.b.m0.dmem.get? q
 
+/-- **The `ProverData` at 3748 has the plan of its commitment**, for `T` threads and the message `msg`. Open. -/
+def BackingAt3748 (c : PacketCall) (r : Nat → MachineState) (T : Nat) (msg : List K) : Prop := ∀ j, NotLeft r j → (r j).pc = Host.addrOf (c.cd + 3748) →
+  Deployment.C4.Target.DataBacking (r j).data.dmem (frameAt (r j).data 2192) T c.W.layout.stackLog c.x.rho msg
+
 /-- **C5.08, from the end of the build to the packet**, on each execution of a legal call. -/
 theorem buildEnd_to_packet (L : c.Legal) {km ke kp kf : Nat} (hq : EvalPlaces km ke kp kf) (hr : c.Runs e r) (hbuf : BufferAt3748 c r) {b : Nat} (hb : NotLeft r b) {σ : RtState} {T : Nat} {pool wp : BitVec 64} {sc : Scratches} {msg : List K} {p w : BitVec 64} {len : Nat}
-    (h : AtBuildEnd c.cd c.b.rt (execStack c.b + 8) σ T pool wp c.tb c.off sc msg c.x c.W p len w (r b)) : FromBuild c (failStage (evalParCalls km ke kp kf)) r True b T pool wp sc msg := by
+    (h : AtBuildEnd c.cd c.b.rt (execStack c.b + 8) σ T pool wp c.tb c.off sc msg c.x c.W p len w (r b)) (hback : BackingAt3748 c r T msg) : FromBuild c (failStage (evalParCalls km ke kp kf)) r True b T pool wp sc msg := by
   obtain ⟨a1, a2, a3, a4, a5⟩ := code_exit L hr hq
   have h0 : (r 0).data = c.b.m0 := by rw [hr.start]
   have hlib := hr.library
@@ -225,7 +234,8 @@ theorem buildEnd_to_packet (L : c.Legal) {km ke kp kf : Nat} (hq : EvalPlaces km
     rsp := hk.1
     rbp := ?_
     kept := fun o ho i hi ↦ by rw [fa hk.1]; exact hk.2 o ho i hi
-    buffer := hbuf z hz (l1.trans (adr _)) }
+    buffer := hbuf z hz (l1.trans (adr _))
+    backing := by rw [b3.trans h.logN, b4.trans h.rate]; exact hback z hz (l1.trans (adr _)) }
   have hw : WordAt (r m).data.dmem (frameAt (r m).data 1696) 8 (frameWord (r m).data 1696) := ⟨b7.frame.2.2.1.shift (o := 1696) (n' := 8) (by decide), rfl⟩
   rw [l6, fa l5.1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show frameWord (r m).data 1696 < 2 ^ 64 from Nat.lt_of_lt_of_le (ProverAsm.Layout.X64.Build.wordOf_lt _ _ 8) (by decide))]
   exact hw.of_agree fun i hi ↦ l5.2 1696 (by decide) i hi

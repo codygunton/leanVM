@@ -23,7 +23,7 @@ open ProverAsm.Contract.Prove.PlacedCode (ListPlaced)
 open ProverX64V3Clmul.DispKit (BackFrom)
 open ProverX64V3Clmul.Execute.ExecOnce
 open ProverX64V3Clmul.Hints (GPowHdr)
-open ProverX64V3Clmul.Runtime (AllocAbort)
+open ProverX64V3Clmul.Runtime (MemoryAbort)
 open ProverAsm.Contract.Prove.Cut
 open ProverAsm.Contract.Bus.Rows ProverX64V3Clmul.Shim.ProveJoin.Rows
 
@@ -38,14 +38,29 @@ variable [Host] {r : Nat → MachineState} {b : Ctx} {x : Input} {R M : BitVec 6
   {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} {j n f : Nat}
 
 omit [Host] in
-/-- **Each state of a halted execution is one before it has left the call, or at the return.** -/
-theorem Halts1.first {a : Int64} (h : Halts1 a r) (ha : a = retOf (r 0).data) (n : Nat) : ∃ j, NotLeft r j ∧ r j = r n := by
+/-- **Each state of a halted execution is one before it has left the call, or at the return**, and so is each state before it. -/
+private theorem Halts1.first_all {a : Int64} (h : Halts1 a r) (ha : a = retOf (r 0).data) (n : Nat) : ∃ j, NotLeft r j ∧ r j = r n ∧ ∀ l ≤ n, ∃ l' ≤ j, r l' = r l := by
   classical
   by_cases hx : ∃ l, l < n ∧ (r l).pc = a
   · have hm : ∀ {m}, m < Nat.find hx → ¬ (m < n ∧ (r m).pc = a) := fun h ↦ Nat.find_min hx h
     obtain ⟨h1, h2⟩ := Nat.find_spec hx
-    exact ⟨Nat.find hx, fun l hl hp ↦ hm hl ⟨hl.trans h1, hp.trans ha.symm⟩, (h _ n h2 h1.le).symm⟩
-  · exact ⟨n, fun l hl hp ↦ hx ⟨l, hl, hp.trans ha.symm⟩, rfl⟩
+    refine ⟨Nat.find hx, fun l hl hp ↦ hm hl ⟨hl.trans h1, hp.trans ha.symm⟩, (h _ n h2 h1.le).symm, fun l _ ↦ ?_⟩
+    rcases Nat.le_total l (Nat.find hx) with hl | hl
+    · exact ⟨l, hl, rfl⟩
+    · exact ⟨_, Nat.le_refl _, (h _ l h2 hl).symm⟩
+  · exact ⟨n, fun l hl hp ↦ hx ⟨l, hl, hp.trans ha.symm⟩, rfl, fun l hl ↦ ⟨l, hl, rfl⟩⟩
+
+omit [Host] in
+/-- **Each state of a halted execution is one before it has left the call, or at the return.** -/
+theorem Halts1.first {a : Int64} (h : Halts1 a r) (ha : a = retOf (r 0).data) (n : Nat) : ∃ j, NotLeft r j ∧ r j = r n :=
+  let ⟨j, h1, h2, _⟩ := h.first_all ha n; ⟨j, h1, h2⟩
+
+/-- A halted execution that ended for its threads did so before it left the call. -/
+theorem Halts1.many {a : Int64} (h : Halts1 a r) (ha : a = retOf (r 0).data) {n : Nat} (hm : ManyThreads r n) : ∃ j, NotLeft r j ∧ ManyThreads r j := by
+  obtain ⟨hs, i, hi, T, hT, hn⟩ := hm
+  obtain ⟨j, hj, e, hl⟩ := h.first_all ha n
+  obtain ⟨i', hi', e'⟩ := hl i hi
+  exact ⟨j, hj, e ▸ hs, i', hi', T, e' ▸ hT, hn⟩
 
 private theorem isa_placed (h : ListPlaced) (i : Nat) {l : String} {F : List Directive} (hi : ProverAsm.Statement.X64.isaFns[i]? = some (l, F)) : ∃ k, Placed F k :=
   h (l, F) (List.mem_flatten.mpr ⟨ProverAsm.Statement.X64.isaFns, by simp [ProverAsm.Statement.X64.proverDirs], List.mem_of_getElem? hi⟩)
@@ -96,26 +111,26 @@ theorem ErrorWay.outcome (h : ErrorWay r b tb x n) : ProveOutcome x b.outp b.buf
 
 /-! ## The return -/
 
-/-- **The return of `leanvm_prover_prove`, from its pieces.** Before the execution has left the call it comes to an end of the end statement, or to a right return. -/
+/-- **The return of `leanvm_prover_prove`, from its pieces.** Before the execution has left the call it comes to an end of the end statement, or it ends for its threads, or it comes to a right return. -/
 theorem prove_return (h1 : ToExecution)
     (c1 : ∀ [Host], BusCallInputs) (c2 : ∀ [Host], ∀ rt S0 Sw tb cell off, BytecodeShareReturn rt S0 Sw tb cell off) (c3 : ∀ [Host], BusToTables) (c4 : ∀ [Host], ∀ rt S0 Sw tb cell off, TableReturn rt S0 Sw tb cell off)
     (c5 : ∀ [Host], TablesToRebuild) (c6 : ∀ [Host], RebuildToReduction) (c7 : ∀ [Host], ∀ rt S0 Sw tb cell off, KeccakReturn rt S0 Sw tb cell off) (c8 : ∀ [Host], ReductionToOpening)
     (c9 : ∀ [Host], ∀ rt S0 Sw tb cell off, PcsReturn rt S0 Sw tb cell off) (c10 : ∀ [Host], OpeningToReturn) (v1 : OpeningAccepted) (v2 : RunIsProof)
     (h3 : FromExecutionReturn) (h4 : CauseOfRefusal) (h5 : CauseOfStatus4) (h6 : SetupStopNamed) (h7 : SetupStopInExecution) (h8 : RandomStopNamed)
-    (H : HaltedRun r b x R M t tb off Sw S Sc kp ke V eno) : Ends eno r ∨ ∃ j, NotLeft r j ∧ RightProve r b x tb off M t j := by
+    (H : HaltedRun r b x R M t tb off Sw S Sc kp ke V eno) : Ends eno r ∨ (∃ j, NotLeft r j ∧ ManyThreads r j) ∨ ∃ j, NotLeft r j ∧ RightProve r b x tb off M t j := by
   have P := H.run
   have first := H.halts.first (by rw [P.start])
   have good : ∀ n, ProveOutcome x b.outp b.buf b.cap (r n).data.dmem (status (r n).data) → ProveReturned b tb off M t (r n) → ∃ j, NotLeft r j ∧ RightProve r b x tb off M t j := fun n ho hr ↦ by
     obtain ⟨j, hj, e⟩ := first n
     rw [← e] at ho hr
     exact ⟨j, hj, ho, h5 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ H j hj hr.back, hr⟩
-  have abort : ∀ n, AllocAbort (r n) → Ends eno r := fun n ha ↦ by
+  have abort : ∀ n, MemoryAbort (r n) → Ends eno r := fun n ha ↦ by
     obtain ⟨j, hj, e⟩ := first n
     exact h4 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ H j hj (e ▸ ha)
   rcases prove_errors P with ⟨n, h | h | ⟨i, c, σ, program, bl, m, B⟩⟩
-  · exact .inr (good n h.1.outcome h.2)
+  · exact .inr (.inr (good n h.1.outcome h.2))
   · cases h with
-    | memory h => exact .inl (abort n h)
+    | memory h => exact .inl (abort n (.inl h))
     | setup h => exact .inl (h6 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ H n h)
     | random h => exact .inl (h8 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ H n h)
   obtain ⟨C, Rel, σ1, e, ks, ebl, kbl, mx, cold, T, pool, wp, sc, q, hq, E⟩ := h1 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ H i c σ program bl m n B
@@ -124,11 +139,12 @@ theorem prove_return (h1 : ToExecution)
     obtain ⟨n', ho, hr⟩ := core_proof_returns P B.call B.taken (let ⟨⟨ex, _, hx, _⟩, _⟩ := hd; ⟨ex, hx⟩) hf
     exact good n' ho hr
   obtain ⟨szs, secs, sp, sq, sv, hsec⟩ := P.sections
-  obtain ⟨j, hj, h | h | h | ⟨hc, h⟩⟩ := execution_return c1 c2 c3 c4 c5 c6 c7 c8 c9 c10 v1 v2 (ProverAsm.Contract.Prove.PlacedCode.runCode P.listed P.more P.execution) P.listed P.more H.link hsec P.library H.worker H.hole E.model E.entry P.valid B.taken P.trace E.here
-  · exact .inr (done j hj h)
+  obtain ⟨j, hj, h | h | h | ⟨hc, h⟩ | h⟩ := execution_return c1 c2 c3 c4 c5 c6 c7 c8 c9 c10 v1 v2 (ProverAsm.Contract.Prove.PlacedCode.runCode P.listed P.more P.execution) P.listed P.more H.link hsec P.library H.worker H.hole E.model E.entry P.valid B.taken P.trace E.here
+  · exact .inr (.inr (done j hj h))
   · exact absurd h (E.clean j hj)
   · exact .inl (abort j h)
-  · exact (h7 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ H i c σ program bl m B.call C Rel σ1 e ks ebl kbl mx cold T pool wp sc q hq E hc j hj h).imp_right fun ⟨j', h1, h2⟩ ↦ done j' h1 h2
+  · exact (h7 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ H i c σ program bl m B.call C Rel σ1 e ks ebl kbl mx cold T pool wp sc q hq E hc j hj h).imp_right fun ⟨j', h1, h2⟩ ↦ .inr (done j' h1 h2)
+  · exact .inr (.inl (H.halts.many (by rw [P.start]) h))
 
 end
 

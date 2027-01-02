@@ -17,7 +17,7 @@ namespace ProverAsm.Commit.X64.Rows
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.RawVec
-open ProverX64V3Clmul.Runtime (AllocAbort ReserveStopFor)
+open ProverX64V3Clmul.Runtime (AllocAbort MemoryAbort ReserveStopFor)
 open ProverAsm.Bus.X64.LayoutTables ProverAsm.Bus.X64.LayoutTables.Term
 open ProverX64V3Clmul.Ntt.AdditiveNttF64Rows (code)
 open ProverX64V3Clmul.Ntt.BuiltRows (BrArgs)
@@ -251,7 +251,8 @@ theorem deep_join {cap : Nat} {parts : List (Nat × Nat)} {g : Nat → BitVec 64
       hneq (hpos _ hoB) ha12⟩ h8 (rows_ksAt hoLive.2.1 ?_)
   exact deepJob_rows hW hR.runs hd.rows
 
-/-- **`rows` of a codeword kept before its deep layers**, if its job runs: from the entry to a stop or the return. -/
+/-- **`rows` of a codeword kept before its deep layers**, if its job runs: from the entry to a stop or the return. A stop is a failed
+allocation, or the C library's end (`LibAbort`) where a claim on a worker registers a destructor. -/
 theorem before_run (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpec rt Sr)
     (hres : ReserveStopFor AllocAbort pcsReserveSym 48 8 rt Sr) (hSr : Sr + 608 ≤ S)
     (hpre : RowsPre rt S σ0 T pool wp cell sc N start n lane msg ps m0) (hmore : RowsMore S σ0 T pool wp sc N n ps m0)
@@ -261,19 +262,19 @@ theorem before_run (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeS
       σ.live = [partB cap g, outB n ps.length g, (g 24, 8 * ps.length)] ++ σ0.live →
       Since rt S σ0 T pool wp cell sc m0 σ sc.lines [partB cap g, outB n ps.length g, (g 24, 8 * ps.length)]
         (InRange (reg m0 .rdi) 24) { m0 with dmem := st1.data.dmem } →
-      Eventually (step1 Host.exe) (fun st => AllocAbort st ∨
+      Eventually (step1 Host.exe) (fun st => MemoryAbort st ∨
         JobDone k rt S σ T pool wp cell sc m0 (InRange (g 40) (8 * (n * ps.length)))
           (deepJob m0 N deep n ps xs w ev tb (g 40) (g 24) (g 41) parts) st1 st) st1) :
     Eventually (step1 Host.exe) (fun st => (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
-      RowsPostOff rt S σ0 T pool wp cell sc N start n lane ps m0 st.data) ∨ AllocAbort st) ⟨m0, Host.addrOf k⟩ := by
+      RowsPostOff rt S σ0 T pool wp cell sc N start n lane ps m0 st.data) ∨ MemoryAbort st) ⟨m0, Host.addrOf k⟩ := by
   have hS : 608 ≤ S := by omega
   have hN := hW.N_le
   refine (places_filled hp hmal hSr hW).bind fun s1 h1 => ?_
   rcases h1 with h1 | h1
-  · exact .done _ (.inr h1)
+  · exact .done _ (.inr (.inl h1))
   refine (parts_run hp hmal hres hSr hW.toArmPre (by omega) h1).bind fun s2 h2 => ?_
   rcases h2 with h2 | h2
-  · exact .done _ (.inr h2)
+  · exact .done _ (.inr (.inl h2))
   refine (dn_step hp hS hW.toArmPre h2).bind fun s3 h3 => ?_
   obtain ⟨cap, parts, g, hA⟩ := h3
   have hc : Std1 dq = true := by decide +kernel

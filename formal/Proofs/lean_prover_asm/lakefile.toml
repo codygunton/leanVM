@@ -77,6 +77,7 @@ defaultTargets = [
   "ProverAsmWhirPcsOpenX64",
   "ProverAsmContractBus",
   "ProverAsmBusX64",
+  "ProverAsmBusBodyKit",
   "ProverAsmBusTable",
   "ProverAsmContractLayout",
   "ProverAsmBusLayoutOf",
@@ -384,6 +385,12 @@ globs = ["ProverAsm.Bus.X64.Products.+"]
 name = "ProverAsmBusRms"
 roots = []
 globs = ["ProverAsm.Bus.X64.Rms.+"]
+
+# What a cut in the body of a function that dispatches keeps across walks and calls (`ProverAsm/Bus/X64/BodyKit`), for a local area of any size.
+[[lean_lib]]
+name = "ProverAsmBusBodyKit"
+roots = []
+globs = ["ProverAsm.Bus.X64.BodyKit.+"]
 
 # The contracts of `table_sumcheck::prove`'s three dispatched jobs (`ProverAsm/Bus/X64/Table*`).
 [[lean_lib]]

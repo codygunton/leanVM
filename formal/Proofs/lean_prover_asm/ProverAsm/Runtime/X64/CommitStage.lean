@@ -23,7 +23,7 @@ import ProverAsm.Heavy
 - The transcript's reserve has the ends `False` here (`SubSite.none`). The start of the transcript (2950 to 3267) calls it, and its allocation can fail: `transcriptStage` (`Commit/X64/Ood/StageNamed.lean`)
   names these stops.
 - `transform` has no allocation of its own. Its stops are those of a refused allocation of `calls` in its claims, on the caller's thread or on
-  a worker (`ClaimNull calls`).
+  a worker, and the C library's end where a claim registers a destructor (`ClaimStop calls`).
 - `commitPlaces` is the same stage with any stop entry inside `transform` (`SubSite.place`). It names the callee, not the cause.
 
 The code from 2656 to 3673 calls `free`, `memcpy`, `duplex` and the trace's drop too. They have no stop. Two calls of `syscall` (2788 and
@@ -76,7 +76,7 @@ def commitWith [Host] (T : SubSite) (cd kn ks kf : Nat) : Stage where
 
 /-- **The commitment's stage**, `calls` the allocations of `transform`'s claims. -/
 def commitStage [Host] (calls : List LibSite) : (cd kn ks kf : Nat) → Stage :=
-  commitWith (SubSite.place ProverAsm.Statement.Commit.X64.transformLabel (ClaimNull calls))
+  commitWith (SubSite.place ProverAsm.Statement.Commit.X64.transformLabel (ClaimStop calls))
 
 /-- **The commitment's stage with the place of `transform`'s stops**: inside `transform` any stop entry. -/
 def commitPlaces [Host] : (cd kn ks kf : Nat) → Stage := commitWith (SubSite.place ProverAsm.Statement.Commit.X64.transformLabel AtStop)
@@ -148,9 +148,10 @@ theorem StageStop.places {calls : List LibSite} (hc : AllocExits calls) {s0 st :
     · exact ends.elim
     · exact .sub commitWith_new call entry ends
     · exact .sub commitWith_standard call entry ends
-    · exact .sub commitWith_transform call entry ⟨ends.1, (ends.2.alloc hc).atStop⟩
+    · exact .sub commitWith_transform call entry ⟨ends.1, ends.2.atStop hc⟩
     · exact .sub commitWith_finish call entry ends
   | claim mem => exact absurd mem List.not_mem_nil
+  | record mem => exact absurd mem List.not_mem_nil
 
 end
 

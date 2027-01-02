@@ -19,7 +19,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Bus.X64.LayoutTables ProverAsm.Bus.X64.LayoutTables.Term
 open ProverAsm.Model.Ntt (rebuildT)
-open ProverX64V3Clmul.Runtime (AllocAbort)
+open ProverX64V3Clmul.Runtime (AllocAbort MemoryAbort)
 open ProverX64V3Clmul.Ntt.AdditiveNttF64Rows (code)
 open ProverX64V3Clmul.Ntt.BuiltRows (BrArgs)
 open ProverX64V3Clmul.Ntt.RowsDisp (br2Site BrJob Br2Pre Br2At)
@@ -124,7 +124,7 @@ theorem shape : (h.job ev tb).Shape := by
   have hsort : ps.Pairwise (· ≤ ·) := by
     obtain ⟨-, -, -, -, ev, tb, -, -, -, -, -, -, -, hs, -⟩ := h.site.pre
     exact hs
-  have hP : 48 * cap < 2 ^ 63 := (hla.2.2 (partB cap g) (h.site.live _ List.mem_cons_self)).2.2.2.1
+  have hP : 48 * cap < 2 ^ 63 := Nat.lt_trans (hla.2.2 (partB cap g) (h.site.live _ List.mem_cons_self)).2.2.2.1 (by decide)
   have hL := hla.2.2 (g 24, 8 * ps.length) (h.site.live _ (by simp))
   have hB := hla.2.2 (X.built, 8 * X.tot) (h.site.live _ (by simp))
   have h2 := hR.len
@@ -553,12 +553,12 @@ theorem pre : Br2Pre (h.site.call parts.length) st1.data := by
     exact h.arm0.cnt.of_agree fun j hj => h.site.since.keeps h.site.pre h.site.wr
       (h.site.more.argByte _ (inRange_ofNat hj (by decide)))
 
-/-- **The dispatch runs** from 2024 to 2161, or to a failed allocation. -/
+/-- **The dispatch runs** from 2024 to 2161, or to a failed allocation, or to the C library's `abort` where a claim on a worker registers a destructor. -/
 theorem run {kb ka kf kr N0 Sd Sc : Nat} (hp : Placed code k) (hN : NttAt m0.dmem (reg m0 .rsi) ev tb N)
     (hE : RowsEnv rt S cell (sc.tbs 0) sc.off ka kf kr N0 Sd Sc)
     (hkb : NativeRustcX64.Placed (ProverX64V3Clmul.Ntt.BuiltRows.Arm.built).code kb)
     (hent : Kraken.label! br2Site.tramp = Host.addrOf (kb + 0)) :
-    Eventually (step1 Host.exe) (fun st => AllocAbort st ∨
+    Eventually (step1 Host.exe) (fun st => MemoryAbort st ∨
       Br2At (h.site.call parts.length) (h.job ev tb) k 2161 0 st1.data st) st1 := by
   have hcnt := h.arm.cnt_lt
   have hR := h.cut.p.1
@@ -568,14 +568,14 @@ theorem run {kb ka kf kr N0 Sd Sc : Nat} (hp : Placed code k) (hN : NttAt m0.dme
     omega
   have hO := h.out_mem (ev := ev) (tb := tb)
   have hP : 48 * cap < 2 ^ 63 :=
-    (h.site.since.disp.1.2.1.2.2 (partB cap g) (h.site.live _ List.mem_cons_self)).2.2.2.1
+    Nat.lt_trans (h.site.since.disp.1.2.1.2.2 (partB cap g) (h.site.live _ List.mem_cons_self)).2.2.2.1 (by decide)
   have h2 := hR.len
   refine (ProverX64V3Clmul.Ntt.RowsDisp.br2_dispatch hp (h.site.site (by omega) (by decide +kernel))
     (h.site.since.taskOk h.site.pre h.site.more)
     (h.brJob hN hkb hE.reserve hE.grow hE.register hE.layers hent) (h.site.outOk hO) (h.site.outRo (by decide +kernel) hO)
     (h.site.argOk hO) (h.site.since.headOk h.site.pre h.site.more h.site.wr).zero hpos
     hE.claimStack hE.budget hE.layersStack hE.lib hE.drain h.cut.pc rfl ?_ hR.arm.df ?_ h.pre).mono
-      fun st hst => hst.imp (fun hc => (hc.alloc ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls_exits).elim
+      fun st hst => hst.imp (.imp_left fun hc => (hc.alloc ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls_exits).elim
       .of_alloc fun h => .of_raw h.1 h.2) id
   · refine (h.cut.m.regs .rsp (.ptr 0 8) rfl).trans ?_
     show (Tag2.dq.envAt k g st1.data).base 0 + BitVec.ofInt 64 8 = rspOf m0 - BitVec.ofNat 64 608 + 8#64

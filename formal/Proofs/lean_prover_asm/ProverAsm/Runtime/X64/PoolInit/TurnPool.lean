@@ -54,9 +54,9 @@ structure SpawnExternal [Host] (rt : Runtime) (Sc S0 off : Nat) (A : Attrs) (K :
 def TurnRefused [Host] (k : Nat) (st : MachineState) : Prop :=
   (∃ j ∈ [646, 657, 675, 694, 700], st.pc = Host.addrOf (k + j)) ∨ st.pc = Kraken.label! idExhaustedLabel
 
-/-- **The named ends of a turn**: a failed allocation, a refusal, or an end of a worker's start, in `W`. -/
+/-- **The named ends of a turn**: a failed allocation, a refusal, an end of a worker's start, in `W`, or no memory for a destructor's record. -/
 def TurnEnd [Host] (k : Nat) (W : MachineState → Prop) (st : MachineState) : Prop :=
-  AllocStop st ∨ TurnRefused k st ∨ W st
+  AllocStop st ∨ TurnRefused k st ∨ W st ∨ DtorStop st
 
 /-- **After a refusal the run reaches `E`**, from the states in which a turn can meet it. -/
 structure RefusalStops [Host] (rt : Runtime) (Sc off k : Nat) (tb : BitVec 64) (A : Attrs) (E : MachineState → Prop) : Prop where
@@ -116,7 +116,7 @@ theorem create_call (hcr : PthreadCreateSpec E rt K A Sc Sw lib off (Kraken.labe
 /-- **One turn of the thread loop with what follows it, at one entry of the closure**: a failed allocation, an end of a worker's start (`W`)
 and the used up ids are in `E`, and each call that may fail has its gate. -/
 theorem spawnTurn_then_at (hp : LoopPlaced k) (H : SpawnExternal rt Sc S0 off A K Sw lib W) (hA : ∀ st, AllocStop st → E st)
-    (hW : StartsIn k W E) (hI : IdExhaustedAt k E) (h : ClosurePre rt Sc σ c P T m) (hs : SpawnReady Sc σ c P tb m)
+    (hW : StartsIn k W E) (hD : DtorsIn E) (hI : IdExhaustedAt k E) (h : ClosurePre rt Sc σ c P T m) (hs : SpawnReady Sc σ c P tb m)
     (hG : TurnGates k rt Sc σ c P tb off T m p wp A E) (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc)
     (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hmc : MemcpySpec rt S0) (hcxa : CxaThreadAtexitSpec rt S0)
     (hln : CxaThreadAtexitLinked) : SpawnTurnThenAt rt Sc off k tb E σ c P T m p wp := by
@@ -124,7 +124,7 @@ theorem spawnTurn_then_at (hp : LoopPlaced k) (H : SpawnExternal rt Sc S0 off A 
   obtain ⟨g, hg⟩ := hp.getenv
   exact spawnTurn_of_at
     { placed := hp.closure, ids := hI, alloc := hA, stack := by omega
-      format := hf.name, getenv := getenv0_unset hg H.getenv (by omega), new := hf.new, reg := hf.register
+      format := hf.name, getenv := getenv0_unset hg H.getenv (by omega), new := hf.new, reg := hf.register, dtor := hD
       drop := hf.drop, malloc := hmal.up (by omega), libc := H.libc, cxa := hln }
     h hs ⟨fun i tbs t s f pk nm e l n σ1 R st h1 h2 a ↦
       (hW _ a.pc a.ret).elim (fun hW ↦ (create_call H.create H.worker H.stack h hs i tbs t s f pk nm e l n σ1 R st h1 h2 a).mono fun _ h' ↦ h'.imp_left (hW _))
@@ -132,11 +132,11 @@ theorem spawnTurn_then_at (hp : LoopPlaced k) (H : SpawnExternal rt Sc S0 off A 
 
 /-- **One turn of the thread loop with what follows it**, at every entry of the closure. -/
 theorem spawnTurn_then (hp : LoopPlaced k) (H : SpawnExternal rt Sc S0 off A K Sw lib W) (hA : ∀ st, AllocStop st → E st)
-    (hW : ∀ st, W st → E st) (hI : IdExhaustedAt k E)
+    (hW : ∀ st, W st → E st) (hD : DtorsIn E) (hI : IdExhaustedAt k E)
     (hG : ∀ σ c P T m p wp, ClosurePre rt Sc σ c P T m → SpawnReady Sc σ c P tb m → TurnGates k rt Sc σ c P tb off T m p wp A E) (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc)
     (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hmc : MemcpySpec rt S0) (hcxa : CxaThreadAtexitSpec rt S0)
     (hln : CxaThreadAtexitLinked) : SpawnTurnThen rt Sc off k tb E := fun σ c P T m p wp h hs ↦
-  spawnTurn_then_at hp H hA (fun _ _ _ ↦ .inl hW) hI h hs (hG σ c P T m p wp h hs) hS hS' hmal hre hmc hcxa hln
+  spawnTurn_then_at hp H hA (fun _ _ _ ↦ .inl hW) hD hI h hs (hG σ c P T m p wp h hs) hS hS' hmal hre hmc hcxa hln
 
 /-- The gates for a larger set of ends, from what leads each refusal to `E`. -/
 theorem turnGates_of_known {E' : MachineState → Prop} (hE : ∀ st, E st → E' st) (hsite : ∀ j ∈ [646, 657, 694], RefusalSiteBy k E j)
@@ -157,38 +157,38 @@ theorem turnGates_of_known {E' : MachineState → Prop} (hE : ∀ st, E st → E
 in `E`, and a refusal leads there; for each refusal a possible run to the state made the call that failed, and for the used up ids the
 counter is known. -/
 theorem spawnTurn_known_at (hp : LoopPlaced k) (H : SpawnExternal rt Sc S0 off A K Sw lib W) (hA : ∀ st, AllocStop st → E st)
-    (hW : StartsIn k W E) (hI : IdExhaustedAt k E) (hsite : ∀ j ∈ [646, 657, 694], RefusalSiteBy k E j)
+    (hW : StartsIn k W E) (hD : DtorsIn E) (hI : IdExhaustedAt k E) (hsite : ∀ j ∈ [646, 657, 694], RefusalSiteBy k E j)
     (h : ClosurePre rt Sc σ c P T m) (hs : SpawnReady Sc σ c P tb m)
     (hthr : RefusedTwiceBy k rt Sc σ c P tb off T m p wp A E ∧ CreateFailsBy k rt Sc σ c P tb off T m p wp A E) (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc)
     (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hmc : MemcpySpec rt S0) (hcxa : CxaThreadAtexitSpec rt S0)
     (hln : CxaThreadAtexitLinked) : SpawnTurnAt rt Sc off k tb E σ c P T m p wp := by
   intro i h1 h2 σ1 tbs st hpc hi
   exact spawnTurn_then_at (E := fun st' ↦ (st'.pc = Host.addrOf (k + 123) ∧ ∃ σ2 tbs', SpawnInv rt Sc σ c P tb off T m p wp (i + 1) σ2 tbs' st'.data) ∨ E st') hp H
-    (fun _ h ↦ .inr (hA _ h)) (fun c h1 h2 ↦ (hW c h1 h2).imp (fun hW _ h ↦ .inr (hW _ h)) .inr) (fun st a1 a2 a3 a4 ↦ (hI st a1 a2 a3 a4).mono fun _ h ↦ .inr h) h hs
+    (fun _ h ↦ .inr (hA _ h)) (fun c h1 h2 ↦ (hW c h1 h2).imp (fun hW _ h ↦ .inr (hW _ h)) .inr) (hD.mono fun _ h ↦ .inr h) (fun st a1 a2 a3 a4 ↦ (hI st a1 a2 a3 a4).mono fun _ h ↦ .inr h) h hs
     (turnGates_of_known (fun _ h ↦ .inr h) hsite hthr) hS hS' hmal hre hmc hcxa hln i h1 h2 σ1 tbs st hpc hi fun _ h ↦ .done _ (.inl h)
 
 /-- **One turn of the thread loop, its ends in `E`**: a failed allocation and an end of a worker's start (`W`) are in `E`, and a
 refusal leads there; for each refusal a possible run to the state made the call that failed, and for the used up ids the counter is known. -/
 theorem spawnTurn_known (hp : LoopPlaced k) (H : SpawnExternal rt Sc S0 off A K Sw lib W) (hA : ∀ st, AllocStop st → E st)
-    (hW : ∀ st, W st → E st) (hR : RefusalStopsKnown rt Sc off k tb A E) (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc)
+    (hW : ∀ st, W st → E st) (hD : DtorsIn E) (hR : RefusalStopsKnown rt Sc off k tb A E) (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc)
     (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hmc : MemcpySpec rt S0) (hcxa : CxaThreadAtexitSpec rt S0)
     (hln : CxaThreadAtexitLinked) : SpawnTurnOr rt Sc off k tb E := fun σ c P T m p wp h hs ↦
-  spawnTurn_known_at hp H hA (fun _ _ _ ↦ .inl hW) hR.ids hR.sites h hs (hR.thread σ c P T m p wp h hs) hS hS' hmal hre hmc hcxa hln
+  spawnTurn_known_at hp H hA (fun _ _ _ ↦ .inl hW) hD hR.ids hR.sites h hs (hR.thread σ c P T m p wp h hs) hS hS' hmal hre hmc hcxa hln
 
 /-- **The same where only a refused thread's call is asked.** -/
 theorem spawnTurn_by (hp : LoopPlaced k) (H : SpawnExternal rt Sc S0 off A K Sw lib W) (hA : ∀ st, AllocStop st → E st)
-    (hW : ∀ st, W st → E st) (hR : RefusalStopsBy rt Sc off k tb A E) (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc)
+    (hW : ∀ st, W st → E st) (hD : DtorsIn E) (hR : RefusalStopsBy rt Sc off k tb A E) (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc)
     (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hmc : MemcpySpec rt S0) (hcxa : CxaThreadAtexitSpec rt S0)
     (hln : CxaThreadAtexitLinked) : SpawnTurnOr rt Sc off k tb E :=
-  spawnTurn_known hp H hA hW ⟨hR.ids.at, fun j hj st h1 h2 _ ↦ hR.sites j hj st h1 h2, hR.thread⟩ hS hS' hmal hre hmc hcxa hln
+  spawnTurn_known hp H hA hW hD ⟨hR.ids.at, fun j hj st h1 h2 _ ↦ hR.sites j hj st h1 h2, hR.thread⟩ hS hS' hmal hre hmc hcxa hln
 
 /-- **One turn of the thread loop, its ends in `E`**: a failed allocation and an end of a worker's start (`W`) are in `E`, and a
 refusal leads there. -/
 theorem spawnTurn_or (hp : LoopPlaced k) (H : SpawnExternal rt Sc S0 off A K Sw lib W) (hA : ∀ st, AllocStop st → E st)
-    (hW : ∀ st, W st → E st) (hR : RefusalStops rt Sc off k tb A E) (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc)
+    (hW : ∀ st, W st → E st) (hD : DtorsIn E) (hR : RefusalStops rt Sc off k tb A E) (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc)
     (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hmc : MemcpySpec rt S0) (hcxa : CxaThreadAtexitSpec rt S0)
     (hln : CxaThreadAtexitLinked) : SpawnTurnOr rt Sc off k tb E :=
-  spawnTurn_by hp H hA hW
+  spawnTurn_by hp H hA hW hD
     { ids := hR.ids, sites := hR.sites
       thread := fun σ c P T m p wp h hs ↦ ⟨fun i tbs t s f pk nm e l v x σ1 R st a1 a2 a3 a4 a5 _ ↦ (hR.thread σ c P T m p wp h hs).1 i tbs t s f pk nm e l v x σ1 R st a1 a2 a3 a4 a5,
         fun i tbs t s f pk nm e l v x σ1 R st a1 a2 a3 a4 a5 _ ↦ (hR.thread σ c P T m p wp h hs).2 i tbs t s f pk nm e l v x σ1 R st a1 a2 a3 a4 a5⟩ } hS hS' hmal hre hmc hcxa hln
@@ -197,7 +197,7 @@ theorem spawnTurn_or (hp : LoopPlaced k) (H : SpawnExternal rt Sc S0 off A K Sw 
 theorem spawnTurn_named (hp : LoopPlaced k) (H : SpawnExternal rt Sc S0 off A K Sw lib W) (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc)
     (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hmc : MemcpySpec rt S0) (hcxa : CxaThreadAtexitSpec rt S0)
     (hln : CxaThreadAtexitLinked) : SpawnTurnOr rt Sc off k tb (TurnEnd k W) :=
-  spawnTurn_or hp H (fun _ ↦ .inl) (fun _ h ↦ .inr (.inr h))
+  spawnTurn_or hp H (fun _ ↦ .inl) (fun _ h ↦ .inr (.inr (.inl h))) (fun c h1 h2 ↦ .inl fun _ h ↦ .inr (.inr (.inr ⟨c, h1, h2, h⟩)))
     { ids := fun _ h _ _ _ ↦ .done _ (.inr (.inl (.inr h)))
       sites := fun j hj _ h _ ↦ .done _ (.inr (.inl (.inl ⟨j, by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hj ⊢; omega, h⟩)))

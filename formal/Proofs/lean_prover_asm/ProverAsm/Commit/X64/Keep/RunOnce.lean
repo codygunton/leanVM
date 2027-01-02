@@ -160,7 +160,7 @@ theorem run_seg2 {ka ki : Nat} {on : Option OnceRun} {st : MachineState}
       G (fun _ ↦ False) on' s') :
     Eventually (RunStepIn Host.exe rt' Rd (scratchRet m Ss))
       (fun st₁ ↦ Stp st₁ ∨
-        SegEnd Host.exe (rt.at γ.rt) tb on Rd (scratchRet m Ss) oR oW held Sh st₁ G) st := by
+        SegEnd Host.exe (rt.at γ.rt) tb on Rd (scratchRet m Ss) oR oW held Sh Stp st₁ G) st := by
   rcases h2 with hP | ⟨hJ, hidle, hon, v, hv, hv0, hA⟩
   · -- past the initializer
     refine .done _ (.inr (.inl (hG on st (.inl ?_) claimMove_refl)))

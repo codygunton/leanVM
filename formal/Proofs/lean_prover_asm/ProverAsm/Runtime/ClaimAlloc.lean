@@ -73,7 +73,7 @@ structure NewBlock [Kraken.Labels] (S : Nat) (R W : BitVec 64 → Prop) (m : Mac
   noWrap : NoWrap p n
   top : p.toNat + n < 2 ^ 64
   off : ∀ q, InRange p n q → ¬ AllocRd S R W m bs q
-  size : n < 2 ^ 63
+  size : n < 2 ^ 61
   hole : ∀ q, InRange p n q → ¬ InHole q
   got : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ InRange p n (gotAddr l + BitVec.ofNat 64 i)
 
@@ -96,9 +96,6 @@ inductive AllocCall [Kraken.Labels] (rt : Runtime) (S : Nat) (tb : BitVec 64) (R
       (idx : ∀ q, InRange (reg st.data .rdi) 16 q → R q) (noWrap : NoWrap (reg st.data .rdi) 16)
       (back : ∀ st', CallBack S S' R W m bs (fun _ ↦ False) st st' →
         reg st'.data .rax = tb + BitVec.ofNat 64 (wordOf st.data.dmem (reg st.data .rdi + 8#64) 8) → G bs st')
-  | cxa {S' : Nat} (h : HeapCall rt S S' m st) (pc : st.pc = Kraken.label! "__cxa_thread_atexit_impl")
-      (dso : reg st.data .rdx = addrOf dsoHandleWordLabel)
-      (back : ∀ st', CallBack S S' R W m bs (fun _ ↦ False) st st' → G bs st')
   | malloc {S' : Nat} (h : HeapCall rt S S' m st) (pc : st.pc = Kraken.label! "malloc") (pos : 0 < (reg st.data .rdi).toNat)
       (back : ∀ st' bs', CallBack S S' R W m bs (fun _ ↦ False) st st' →
         (reg st'.data .rax = 0 ∧ bs' = bs ∨
@@ -267,7 +264,6 @@ theorem AllocCall.mono [Kraken.Labels] {rt : Runtime} {S : Nat} {tb : BitVec 64}
   cases h with
   | pause h => exact .pause fun d' hd ↦ hG _ _ (h d' hd)
   | tls h pc idx nw k => exact .tls h pc idx nw fun st' h1 h2 ↦ hG _ _ (k st' h1 h2)
-  | cxa h pc dso k => exact .cxa h pc dso fun st' h1 ↦ hG _ _ (k st' h1)
   | malloc h pc pos k => exact .malloc h pc pos fun st' bs' h1 h2 ↦ hG _ _ (k st' bs' h1 h2)
   | calloc h pc pos k => exact .calloc h pc pos fun st' bs' h1 ↦ hG _ _ (k st' bs' h1)
   | memalign h pc al pos nw out k => exact .memalign h pc al pos nw out fun st' bs' h1 h2 ↦ hG _ _ (k st' bs' h1 h2)
@@ -366,7 +362,7 @@ theorem AllocCall.seg (O : LocalJob.EntryOk D) {c : Claim} {m0 : MachineData} {d
         SegPost D U False W' Q' n B c m0 i γ st (fun _ ↦ False) st₁ ∨
         FreeIn (D.rt.at γ.rt) (jRd D U R' W' c m0 γ) (jWr D U W' c m0 γ) st₁ (SegPost D U False W' Q' n B c m0 i γ st) ∨
         ReallocIn (D.rt.at γ.rt) (jRd D U R' W' c m0 γ) (jWr D U W' c m0 γ) st₁ (SegPost D U False W' Q' n B c m0 i γ st) ∨
-        RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D U R' W' c m0 γ) (jWr D U W' c m0 γ) st₁
+        RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D U R' W' c m0 γ) (jWr D U W' c m0 γ) D.stop st₁
           (SegPost D U False W' Q' n B c m0 i γ st fun _ ↦ False)) st := by
   obtain ⟨hline, htk, hnd, hap⟩ := hh
   have hw : c.worker < D.T := hco.2.2
@@ -606,12 +602,6 @@ theorem AllocCall.seg (O : LocalJob.EntryOk D) {c : Claim} {m0 : MachineData} {d
         fun q hq ↦ hRd q (hq.elim (fun h ↦ wr_rd q (hs q h)) fun h ↦ .inl (idx q h)), fun q hq ↦ hWr q (hs q hq), fun st' hret ↦ ?_⟩)))
       obtain ⟨hpc', hsp', ⟨σ', hpost, hlive, hax, hhole⟩, hdf'⟩ := hret
       exact quiet hat hpost hlive hhole hpc' hsp' hdf' fun d' hb ↦ hn _ hb hax
-    | @cxa S' hat hpc hdso hn =>
-      obtain ⟨hp, hs⟩ := hpre hat
-      refine .inr (.inr (.inr (.inr (.inl ⟨S', γ.rt, ⟨hat.budget, rfl⟩, hpc, hp, hat.df, hdso,
-        fun q hq ↦ ⟨hRd q (wr_rd q (hs q hq)), hWr q (hs q hq)⟩, fun st' hret ↦ ?_⟩))))
-      obtain ⟨hpc', hsp', ⟨σ', hpost, hlive, hhole⟩, hdf'⟩ := hret
-      exact quiet hat hpost hlive hhole hpc' hsp' hdf' fun d' hb ↦ hn _ hb
     | @malloc S' hat hpc hpos hn =>
       obtain ⟨hp, hs⟩ := hpre hat
       refine .inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨S', γ.rt, ⟨hat.budget, rfl⟩, hpc, hp, hpos, hat.df,
@@ -778,7 +768,7 @@ theorem AllocGo.seg (O : LocalJob.EntryOk D) {c : Claim} {m0 : MachineData} {d0 
       (fun st₁ ↦ D.stop st₁ ∨ SegPost D U False W' Q' n B c m0 i γ st (fun _ ↦ False) st₁ ∨
         FreeIn (D.rt.at γ.rt) (jRd D U R' W' c m0 γ) (jWr D U W' c m0 γ) st₁ (SegPost D U False W' Q' n B c m0 i γ st) ∨
         ReallocIn (D.rt.at γ.rt) (jRd D U R' W' c m0 γ) (jWr D U W' c m0 γ) st₁ (SegPost D U False W' Q' n B c m0 i γ st) ∨
-        RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D U R' W' c m0 γ) (jWr D U W' c m0 γ) st₁
+        RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D U R' W' c m0 γ) (jWr D U W' c m0 γ) D.stop st₁
           (SegPost D U False W' Q' n B c m0 i γ st fun _ ↦ False)) st := by
   have key : ∀ {last : Prop} {G : List (BitVec 64 × Nat) → MachineState → Prop} (h : Eventually (RunStepIn Host.exe D.rt.loose (AllocRd D.S R W m0 bs)
       (AllocWr D.S W m0 bs)) (fun st1 ↦ D.stop st1 ∨ Ran D.S W m0 bs st.data.dmem st1.data.dmem ∧ (last ∧ End bs st1 ∨

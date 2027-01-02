@@ -135,7 +135,7 @@ theorem runAt_of (hM : MemFullAt d1 ma hm y) (hR : SegRun.RunAt d1 ra hs ent hc 
     exact VecHdrAt.of_shift hR.counts hO.counts
   have hB : ∀ b ∈ rowSetBlocks rh, NoWrap b.1 b.2 ∧ b.2 < 2 ^ 63 := fun b hbm ↦ by
     obtain ⟨-, h1, -, h2, -⟩ := hL b (hlive b (mRs b hbm))
-    exact ⟨h1, h2⟩
+    exact ⟨h1, Nat.lt_trans h2 (by decide)⟩
   have hc63 : hc.cap.toNat < 2 ^ 63 := by
     by_cases h0 : hc.cap = 0
     · rw [h0]; decide
