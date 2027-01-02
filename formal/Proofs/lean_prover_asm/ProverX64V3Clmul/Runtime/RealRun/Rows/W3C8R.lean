@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3C7R
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3BalKit
+public import ProverX64V3Clmul.Runtime.RealRun.Blocks
 
 /-!
 # C8.06 and C8.07 on a record: `prove_balance`'s sides loop and the bytecode's share
@@ -33,6 +34,7 @@ and `MleEvalParPre`, with no stop.
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows
 
 open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Runtime.RealRun.Rows.W3
+open ProverAsm.Statement ProverAsm.Statement.Bus ProverAsm.Statement.Commit.X64
 
 @[expose] public section
 
@@ -72,6 +74,9 @@ def balanceCallK : List Premise := [
   .notChecked "BalanceCall.inputsGot" "no check yet",
   .notChecked "BalanceCall.vtablesOff" "no check yet",
   .notChecked "BalanceCall.bytecode" "no check yet",
+  atHost "entry" "BalanceCall.bytecodeRo" (fun h s ↦ letI : Host := h; sepB [(argP s 4, 8 * argW s 5)]
+      (tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++ tableRegions balanceRodata ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++ threadRoRanges))
+    (fun _ s ↦ s!"the bytecode's slice: {argW s 5} words at {argW s 4}") "a.L.bytecode.length := stackArg 5",
   .notChecked "BalanceCall.hole" "no check yet"]
 
 /-- The `ProverState` at `prove_balance`'s entry: the eighth stack word. -/
