@@ -28,7 +28,7 @@ theorem hd_back (hsys : lib (Kraken.label! "syscall"))
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {sp box tp dp p wp np : BitVec 64} {num nl : Nat} {o : Nat → Nat} {M : Nat}
     (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
-    (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp)
+    (hFW : ∀ q, StartWrO L i (L.tb i) box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num)
     (hG : Guard r i F R Lg (fun _ ↦ True) n n M) (hcnt : CountOn r i F tp o n M)
     (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
@@ -141,12 +141,12 @@ theorem adv_atHd12 (hsys : lib (Kraken.label! "syscall"))
   have f := LhF.of common record current
   have hfl := stkFrame common.stack (o := 376) (len := 128) (by decide) (by decide)
   -- 12 → 24
-  rcases hd_arr hsys hsp hlib hy hFW hstk htls hap hca hwa hG hcnt hown hkl record.poolNoWrap hmM hp f pc rsp r14
+  rcases hd_arr hsys hsp hlib hy (fun q h ↦ hFW q h.wr) hstk htls hap hca hwa hG hcnt hown hkl record.poolNoWrap hmM hp f pc rsp r14
       rbx rax df record.once count with
     hrun | ⟨m1, s1, hm1, hm1M, hp1, hc1, hd1, hat1, f1, hid1, hit1, honce1, hrax1, hr15_1, hr13_1, hdf1, hw56_1⟩
   · exact .inl hrun
   -- 24 → 31
-  rcases hd_cur hsys hsp hlib hy hFW hstk htls hap hca hwa hG hcnt hown hox hx0 hkl common.handle.arcNoWrap
+  rcases hd_cur hsys hsp hlib hy (fun q h ↦ hFW q h.wr) hstk htls hap hca hwa hG hcnt hown hox hx0 hkl common.handle.arcNoWrap
       common.handle.align hm1M hp1 hat1 f1 hrax1 hc1 with
     hrun | ⟨m2, s2, hm2, hm2M, hp2, hc2, hd2, hat2, f2, hkeep2, -, hregs2, hdf2, hw24_2⟩
   · exact .inl hrun
@@ -167,7 +167,7 @@ theorem adv_atHd12 (hsys : lib (Kraken.label! "syscall"))
     hrun | ⟨m4, s4, hm4, hm4M, hp4, hc4, hd4, hat4, f4, hz4, hh4, hv4, -, -, hr15_4, hdf4, hso4⟩
   · exact .inl hrun
   -- 251 → 51
-  rcases hd_back hsys hsp hlib hy hFW hstk hap hG hcnt hown hkl common.gotNoWrap hm4M hp4 hat4 f4 hv4 hc4 with
+  rcases hd_back hsys hsp hlib hy (fun q h ↦ hFW q h.wr) hstk hap hG hcnt hown hkl common.gotNoWrap hm4M hp4 hat4 f4 hv4 hc4 with
     hrun | ⟨m5, s5, hm5, hm5M, hp5, hc5, hd5, hat5, hr13_5, hrbx5, hrbp5, hdf5, hw16_5, hout5, hk56_5⟩
   · exact .inl hrun
   -- the end, on the view

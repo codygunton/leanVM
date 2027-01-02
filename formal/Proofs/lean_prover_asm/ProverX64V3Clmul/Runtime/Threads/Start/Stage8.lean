@@ -51,7 +51,7 @@ theorem adv_at35 (hsys : lib (Kraken.label! "syscall"))
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {tb sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
     (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
-    (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
+    (hFW : ∀ q, StartWrO L i tb box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num) (hca : StartCountApart L i box tp dp p wp np nl num)
     (hwa : StartWordsApart L i tb box tp dp p wp np nl num)
     {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M) (hI : InvOk lib sp Inv)
@@ -76,7 +76,7 @@ theorem adv_at35 (hsys : lib (Kraken.label! "syscall"))
     (by rw [rax]; exact (common.tlsMap _ hc0).2)
   rw [rax, r15] at hb35
   rcases word_upto_st hsys hsp hlib hy hG.prog hcnt hown hFW hca (fun q h ↦ (ko_tls (htls _ hc0 q h)).1)
-      (fun q h ↦ .inr (.inl (htls _ hc0 q h))) (hwa.tls_dtors _ hc0) (fun _ h ↦ h.code) hIl hb35 hp hmM
+      (fun q h ↦ (StartWrO.tls htls hc0 h)) (hwa.tls_dtors _ hc0) (fun _ h ↦ h.code) hIl hb35 hp hmM
       count with
     hrun | ⟨m1, s1, hm1, hm1M, ⟨hpc1, hw1, hregs1, hdf1, hso1⟩, hp1, hc1, hd1, hst1, hdk1⟩
   · exact .inl hrun
@@ -199,7 +199,7 @@ theorem adv_at40 (hsys : lib (Kraken.label! "syscall"))
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {tb sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
     (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
-    (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
+    (hFW : ∀ q, StartWrO L i tb box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num)
     {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M) (hI : InvOk lib sp Inv)
     (hcnt : CountOn r i F tp o n M)
