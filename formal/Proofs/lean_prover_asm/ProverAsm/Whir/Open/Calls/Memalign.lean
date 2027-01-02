@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Whir.Open.Calls.Malloc
 public import ProverAsm.Whir.Open.Calls.Swap
+import ProverAsm.Whir.Open.Copy
 import ProverAsm.Runtime.Fragment
 import ProverAsm.Heavy
 

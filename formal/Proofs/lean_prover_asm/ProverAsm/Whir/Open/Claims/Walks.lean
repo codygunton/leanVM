@@ -51,7 +51,7 @@ def tT : Cut2 := tmpl 2584 [(.r12, .var 20), (.r14, .ptr 1 0), (.r15, .var 21)]
 
 /-- **2596**: the block for the factors is there or refused. -/
 def tM : Cut2 := tmpl 2596 [(.rax, .var 18), (.r14, .var 19), (.r12, .var 20), (.rbp, .var 21), (.r15, .var 22)]
-  [fw 72 (.var 23)] [] 0 [] [] []
+  [fw 72 (.var 23)] [] 3460 [] [] []
 
 /-- **2636**: factor 20 is a coordinate of the point, in region 2; region 1 is its place. -/
 def tFe : Cut2 := tmpl 2636 [(.rax, .ptr 1 2), (.rcx, .var 20), (.r12, .var 21), (.rbp, .var 22), (.rdi, .ptr 0 654), (.r14, .ptr 2 0), (.rbx, .var 23), (.r15, .var 24)]
@@ -71,7 +71,7 @@ def tY : Cut2 := tmpl 2651 [(.rbx, .var 18), (.r15, .var 19)]
 
 /-- **2658**: the new ones are to be multiplied by the claim's power, region 1. Region 2 is the reduction's table. -/
 def tZ : Cut2 := { tmpl 2658 [(.rbx, .var 20), (.rbp, .var 21), (.r12, .var 22)]
-  [fw 11880 (.var 23), fw 16 (.var 24), fw 32 (.var 25), fw 18064 (.var 26), fw 11872 (.var 27), fw 144 (.var 28), ⟨1, 0, 8, .var 29⟩, ⟨1, 8, 8, .var 30⟩, ⟨1, 16, 8, .var 31⟩, ⟨2, 0, 8, .var 32⟩, ⟨2, 8, 8, .var 33⟩] [(18, 24), (19, 16)] 0 [(".LCPI648_0", 2)] [1, 2] [(.bin .add .W64 (.var 28) (.bin .mul .W64 (.var 25) (.lit 24)), 1, 0)] with
+  [fw 11880 (.var 23), fw 16 (.var 24), fw 32 (.var 25), fw 18064 (.var 26), fw 11872 (.var 27), fw 144 (.var 28), ⟨1, 0, 8, .var 29⟩, ⟨1, 8, 8, .var 30⟩, ⟨1, 16, 8, .var 31⟩, ⟨2, 0, 8, .var 32⟩, ⟨2, 8, 8, .var 33⟩] [(18, 24), (19, 16)] 0 [(".LCPI648_0", 2)] [1, 2] [(.bin .add .W64 (.var 28) (.bin .mul .W64 (.bin .add .W64 (.var 25) (.bin .mul .W64 (.var 25) (.lit 2))) (.lit 8)), 1, 0)] with
   vregs := []
   bounds := [alignFactAt 2 0 16] }
 
@@ -131,7 +131,7 @@ def tB : Cut2 := tmpl 2793 [(.rbx, .var 19)]
 
 /-- **2807**: it is there or refused. -/
 def tC : Cut2 := tmpl 2807 [(.rax, .var 18), (.rbx, .var 19), (.rbp, .var 20), (.r14, .var 21)]
-  [fw 10280 (.var 22)] [] 0 [] [] []
+  [fw 10280 (.var 22)] [] 4438 [] [] []
 
 /-- **2817**: eight entries of the table, region 1, go to region 2 by planes. -/
 def tD : Cut2 := { tmpl 2817 [(.rax, .var 20), (.rcx, .var 21), (.rdx, .var 22), (.rbx, .var 23), (.rbp, .var 24), (.r14, .var 25)]
@@ -145,7 +145,7 @@ def tK : Cut2 := tmpl 2849 [(.rbx, .var 19), (.rbp, .var 20), (.r14, .var 21)]
 
 /-- **2856**: it is there or refused. -/
 def tL : Cut2 := tmpl 2856 [(.rax, .var 18), (.rbx, .var 19), (.rbp, .var 20), (.r14, .var 21)]
-  [fw 10280 (.var 22), fw 16 (.var 23)] [] 0 [] [] []
+  [fw 10280 (.var 22), fw 16 (.var 23)] [] 4433 [] [] []
 
 /-- **2873**: eight entries of the table, region 1, go to region 2 by pairs. -/
 def tO : Cut2 := { tmpl 2873 [(.rax, .var 20), (.rcx, .var 21), (.rdx, .var 22), (.rbx, .var 23), (.rbp, .var 24), (.r14, .var 25), (.r15, .var 50)]
@@ -169,9 +169,11 @@ def tAA : Cut2 := tmpl 2927 [(.rax, .var 19), (.rbx, .var 20), (.rbp, .var 21), 
 def tBB : Cut2 := tmpl 2934 [(.rbx, .var 18), (.r12, .var 19), (.r14, .label "malloc"), (.r15, .var 20)]
   [] [] 2936 [] [] []
 
-/-- **2936**: it is refused. -/
-def tC0 : Cut2 := tmpl 2936 [(.rax, .lit 0), (.rbx, .var 18), (.r12, .var 19), (.r15, .var 20)]
-  [] [] 0 [] [] []
+/-- **4416**: the block for the low factors was refused. -/
+def tR0 : Cut2 := tmpl 4416 [(.rbp, .var 18)] [] [] 4420 [] [] []
+
+/-- **3874**: the block for the claim was refused. -/
+def tC0 : Cut2 := tmpl 3874 [] [] [] 3878 [] [] []
 
 /-- **2936**: the pattern in the frame. Region 1 is the block. -/
 def tCC : Cut2 := tmpl 2936 [(.rax, .ptr 1 0), (.rbx, .var 19), (.r12, .var 20), (.r15, .var 21)]
@@ -188,7 +190,7 @@ def jt : List (Nat × Nat) :=
    (2768, 2740), (2771, 2740), (2774, 2756), (2775, 2740), (2780, 2568), (2783, 2568), (2797, 2860), (2813, 4434), (2848, 2817), (2857, 2864), (2859, 2866), (2863, 2909), (2869, 4429), (2906, 2873),
    (2917, 2921), (2928, 4416), (2938, 3874), (2957, 2961), (2975, 2575), (2981, 2986), (3489, 3456)]
 
-def cuts : List Nat := [2568, 2575, 2584, 2636, 2644, 2683, 2731, 2740, 2744, 2756, 2760, 2777, 2785, 2817, 2849, 2873, 2907, 2961, 2986, 3454, 3841, 3985, 3995, 4411]
+def cuts : List Nat := [2568, 2575, 2584, 2636, 2644, 2683, 2731, 2740, 2744, 2756, 2760, 2777, 2785, 2817, 2849, 2873, 2907, 2961, 2986, 3454, 3841, 3874, 3985, 3995, 4411, 4416]
 
 sym_walk wH := run code jt cuts tH.i tH.S
 sym_walk wT := run code jt cuts tT.i tT.S
@@ -220,6 +222,7 @@ sym_walk wI := run code jt cuts tI.i tI.S
 sym_walk wJ := run code jt cuts tJ.i tJ.S
 sym_walk wAA := run code jt cuts tAA.i tAA.S
 sym_walk wBB := run code jt cuts tBB.i tBB.S
+sym_walk wR0 := run code jt cuts tR0.i tR0.S
 sym_walk wC0 := run code jt cuts tC0.i tC0.S
 sym_walk wCC := run code jt cuts tCC.i tCC.S
 sym_walk wDD := run code jt cuts tDD.i tDD.S
