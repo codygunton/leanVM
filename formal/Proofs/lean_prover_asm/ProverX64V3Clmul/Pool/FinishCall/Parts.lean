@@ -43,7 +43,7 @@ abbrev SCtx.lenE (C : SCtx) : Nat := C.len0 + lanesLen C.nl C.L
 abbrev SCtx.BE (C : SCtx) : List UInt8 := C.B0 ++ lanesBytes C.d0 C.ln C.nl C.L
 
 section
-variable [Host]
+variable [Kraken.Labels]
 
 /-- What the parts take besides the loop's: the frame's words `L` (at `16`), the outputs' base (at
 `24`) and the pair mask `2^55 - 2` (at `984`, which the loop's head writes; `L & (2^55 - 2)` is `L & -2`
@@ -66,6 +66,11 @@ structure PMem (rt : Runtime) (C : SCtx) (σ : RtState) (hh : VecHdr) (pp : BitV
   notSteps : ∀ i < 24 * C.L, ¬ InRegions (hh.block 200) (pp + BitVec.ofNat 64 i)
   ok : PartsOk d C.d0 pp C.base c
   nw8 : NoWrap pp (24 * C.L + 8)
+
+end
+
+section
+variable [Host]
 
 /-- **A block the allocator hands out ends below `2^64`** (`Allocated`): it is live after the call, and
 `RtPost`'s `LiveMapped` gives every live block `b.1.toNat + b.2 < 2^64`. `RowSet::append`

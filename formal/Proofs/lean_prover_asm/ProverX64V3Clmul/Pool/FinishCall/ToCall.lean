@@ -34,7 +34,7 @@ open ProverX64V3Clmul.Trace.Append (InLive)
 def SCtx.at (C : SCtx) (d : DataMem) : SCtx := { C with d0 := d }
 
 section
-variable [Host]
+variable [Kraken.Labels]
 
 /-- `IN_TASK`'s byte at `it`: none of the bytes the loop reads, mapped, no GOT slot's. -/
 structure ItOff (C : SCtx) (it : BitVec 64) : Prop where
