@@ -28,7 +28,7 @@ def Fr (C : Gen.Cls MachineState) (P : Gen.Site) (tb : BitVec 64) (p : Gen.Ph) (
   C.pv tb x ∨ H x ∨ ∃ c, p = .claim c ∧ P.Xc c x
 
 variable {V : DataMem} {Prog : Nat → BitVec 64 → MachineState → MachineState → DataMem → (BitVec 64 → Prop) → Prop → Prop}
-  {Post : Nat → DataMem → Prop} {Lc : G → Prop} {fl : Prop}
+  {Post : Nat → DataMem → Prop} {Lc Lw : G → Prop} {fl : Prop}
 
 variable (lib Call Spawn C P Prog) in
 /-- **What `Atomic` asks of the instance's steps**, one step at a time, for a thread whose pointer is `tb`: at a phase
@@ -58,7 +58,7 @@ local notation "IW" => Gen.InvW A x64Rd C P V Prog Post
 /-- **A move that is not thread `i`'s step keeps thread `i`'s pointer, its view of `Fr`, and a witness of the
 invariant with its ghost phase and protocol state**, at a state of the invariant, thread 0 not stepping from
 `out`. -/
-theorem fr_move (hL : Gen.Laws A x64Rd) (hok : P.Ok) (hcls : Gen.Classified A x64Rd C P)
+theorem fr_move (hL : Gen.Laws A x64Rd) (hok : P.Ok) (hcls : Gen.Classified A x64Rd C P Lc Lw)
     (hC : Gen.Claims A x64Rd C P V Prog Post Lc Call.own) (hHC : Gen.HeldCls A x64Rd C P Call.own)
     {S S' : Sys MachineState DataMem Ent G} {Hb : Nat → BitVec 64 → Prop} {ls ms : Nat → MachineState}
     {ps : Nat → Gen.Ph} {jc : Nat → Nat} (hI : IW Hb fl Call.own S ls ms ps jc) (hlc : Lc S.lib) {w i : Nat}
@@ -98,7 +98,7 @@ theorem move_not_i {r : Run A} {i m : Nat} (hn : ¬ (r.who m = i ∧ Step A i (r
 /-- **The window's frame**: over moments at which thread `i` does not step, at states of the invariant whose
 library's state is in `Lc`, thread 0 never stepping from `out`, from a witness at the window's start: a witness at
 each moment with thread `i`'s ghost phase and protocol state, its pointer, and its view of `Fr` as they were. -/
-theorem fr_window (hL : Gen.Laws A x64Rd) (hok : P.Ok) (hcls : Gen.Classified A x64Rd C P)
+theorem fr_window (hL : Gen.Laws A x64Rd) (hok : P.Ok) (hcls : Gen.Classified A x64Rd C P Lc Lw)
     (hC : Gen.Claims A x64Rd C P V Prog Post Lc Call.own) (hHC : Gen.HeldCls A x64Rd C P Call.own) {r : Run A}
     {i j : Nat} (hi : i < P.T) {Hb : Nat → BitVec 64 → Prop} {ls ms : Nat → MachineState} {ps : Nat → Gen.Ph}
     {jc : Nat → Nat} (hI : IW Hb fl Call.own (r.s j) ls ms ps jc) :
@@ -204,7 +204,7 @@ theorem fr_reads (hF : AtomFacts lib Call C P Prog) {S : Sys MachineState DataMe
 
 /-- **`Atomic`'s clause at each move up to thread 0's first arrival at `out`**: at states of the invariant whose
 library's state is in `Lc`, for an instance with `AtomFacts`. -/
-theorem atomicAt_upto (hL : Gen.Laws A x64Rd) (hok : P.Ok) (hcls : Gen.Classified A x64Rd C P)
+theorem atomicAt_upto (hL : Gen.Laws A x64Rd) (hok : P.Ok) (hcls : Gen.Classified A x64Rd C P Lc Lw)
     (hC : Gen.Claims A x64Rd C P V Prog Post Lc Call.own) (hHC : Gen.HeldCls A x64Rd C P Call.own)
     (hF : AtomFacts lib Call C P Prog) {r : Run A} {i k : Nat}
     (hiv : ∀ m ≤ k, Iv (r.s m) ∧ Lc (r.s m).lib)

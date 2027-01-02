@@ -20,7 +20,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
+  {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop → Prop} {Post : Nat → M → Prop} {Lc Lw : G → Prop}
   {Lo : G → BitVec 64 → Prop}
 
 /-! ## The run from a moment on -/
@@ -127,7 +127,7 @@ theorem owe_busy (hC : Claims A R C P V Prog Post Lc Lo) (hI : InvW A R C P V Pr
   exact ⟨hn, hp, ⟨c, hprog⟩, busy_run hC hI ht hn hprog (.inr ⟨a, hpw⟩)⟩
 
 /-- **A claimer's step that `DecC` lets no escape lowers its measure**, to a state at no phase. -/
-theorem busy_step (hC : Claims A R C P V Prog Post Lc Lo) (hcls : Classified A R C P) {μ : L → Nat}
+theorem busy_step (hC : Claims A R C P V Prog Post Lc Lo) (hcls : Classified A R C P Lc Lw) {μ : L → Nat}
     (hdc : DecC A R C P Prog μ) (hI : InvW A R C P V Prog Post Hb fl Lo S ls ms ps jc) (hlc : Lc S.lib)
     {i : Nat} {t : Thr L} (ht : S.thr i = some t) (hn : C.ph t.st = none) {c : Nat}
     (hp : Prog c t.tb (ls i) t.st (S.view A i) (Hb i) fl) (hw : A.wait t.st = none) (hr : t.mode = .run)
@@ -204,7 +204,7 @@ theorem ev_const_all (g : Nat → Nat → Nat) {N : Nat} (h : ∀ k < N, ∀ m, 
     · exact (h2 m (by omega)).trans (h2 _ (Nat.le_max_right _ _)).symm
 
 section
-variable (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.Ok) (hcls : Classified A R C P)
+variable (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.Ok) (hcls : Classified A R C P Lc Lw)
   (hHC : HeldCls A R C P Lo) {μ : L → Nat} (hdc : DecC A R C P Prog μ) {r : Run A} (hf : r.Fair)
   (hinv : ∀ k, Inv A R C P V Prog Post Lo (r.s k) ∧ Lc (r.s k).lib)
   (hno : ∀ k t, (r.s k).thr 0 = some t → C.ph t.st ≠ some .out)
@@ -471,7 +471,7 @@ whose moves that stay at a phase lower `μ` (`Dec`), as do its claims' steps but
 where only a free worker's state waits on a futex, and at whose invariant's states a running thread with an empty
 buffer steps or stands at a stop and a woken one returns from its wait. From some moment on no shared word runs
 and only free workers sleep (`no_run_after`, `modes_after`); `live_from` runs from there. -/
-theorem live_out (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.Ok) (hcls : Classified A R C P)
+theorem live_out (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.Ok) (hcls : Classified A R C P Lc Lw)
     (hHC : HeldCls A R C P Lo)
     {μ : L → Nat} (hdec : Dec A R C P μ) (hdc : DecC A R C P Prog μ)
     (hsl : ∀ l p, C.ph l = some p → A.wait l ≠ none → p.free) (hT : 0 < P.T)

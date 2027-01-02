@@ -15,7 +15,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop → Prop} {Hb : Nat → BitVec 64 → Prop} {fl : Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
+  {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop → Prop} {Hb : Nat → BitVec 64 → Prop} {fl : Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop} {Lc Lw : G → Prop}
 
 /-- **A flush's data**: the bytes `N` the landed entry names (none if an empty group went). -/
 theorem flush_data (hL : Laws A R) {S S' : Sys L M B G} {i : Nat} (h : Flush A i S S')
@@ -122,7 +122,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop → Prop} {Hb : Nat → BitVec 64 → Prop} {fl : Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
+  {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop → Prop} {Hb : Nat → BitVec 64 → Prop} {fl : Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop} {Lc Lw : G → Prop}
 
 theorem flat_sub_group {g1 g2 : List B} {e : B} (b a : List (List B)) :
     ∀ x ∈ (b ++ (g1 ++ g2) :: a).flatten, x ∈ (b ++ (g1 ++ e :: g2) :: a).flatten := by

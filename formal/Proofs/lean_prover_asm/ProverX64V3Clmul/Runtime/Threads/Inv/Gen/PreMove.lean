@@ -287,6 +287,7 @@ open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
   {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop → Prop} {Hb : Nat → BitVec 64 → Prop} {fl : Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop}
+  {Lc Lw : G → Prop}
 
 theorem sd_nil {S S' : Sys L M B G} {i : Nat} {s : L} {g : G} (h : SD A S S' i s g []) :
     S'.mem = S.mem ∧ S'.buf = S.buf := by
@@ -301,10 +302,11 @@ theorem sd_nil {S S' : Sys L M B G} {i : Nat} {s : L} {g : G} (h : SD A S S' i s
     · exact hbj j hj
 
 /-- **Every move before the publication keeps `Pre`, or publishes.** -/
-theorem pre_move (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) {S S' : Sys L M B G} {ps : Nat → Ph}
+theorem pre_move (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw) {S S' : Sys L M B G} {ps : Nat → Ph}
     {ls : Nat → L} (hpre : Pre A R C P V S ps ls) {i : Nat} (hi : i < P.T) (hph : C.ph (ls i) = some (ps i))
     {tb : BitVec 64} {g0 g : G} {l : L} {es : List B} (hsd : SD A S S' i (ls i) g es)
-    (hmv : Moves A tb g0 (ls i, S.view A i) g (l, es)) (hsm : SmAg R C tb (S.view A i) (ls i)) (hro : RoAg R C C.roA (S.view A i)) :
+    (hmv : Moves A tb g0 (ls i, S.view A i) g (l, es)) (hsm : SmAg R C tb (S.view A i) (ls i)) (hro : RoAg R C C.roA (S.view A i))
+    (hlcg : Lc g) :
     ∃ p', C.ph l = some p' ∧ (Pre A R C P V S' (upd ps i p') (upd ls i l) ∨
       Pub A R C P V Prog Post Hb fl S' (upd ps i p') (upd ls i l) (fun _ ↦ 0)) := by
   have hev := hcls.ev tb g0 (ls i) (S.view A i) g l es (ps i) hph hsm (hcls.roAg hro) hmv
@@ -322,7 +324,7 @@ theorem pre_move (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) {S S' 
     · obtain ⟨-, ⟨h, he⟩ | ⟨-, h, e, rfl, hz⟩⟩ := hev
       · exact hex _ h (hstay he h)
       · exact ⟨_, h, pre_store hL hok hpre hk hp hsd
-          (fun hn x hx hne ↦ hcls.now (ls 0) g e x (by rw [hph]; simp) hn hne hx) hz⟩
+          (fun hn x hx hne ↦ hcls.now (ls 0) g e x hlcg (by rw [hph]; simp) hn hne hx) hz⟩
     · obtain ⟨-, ⟨h, he⟩ | ⟨-, hd, -⟩⟩ := hev
       · exact hex _ h (hstay he h)
       · obtain ⟨bb, e, hb, -⟩ := hpre.b1 hp

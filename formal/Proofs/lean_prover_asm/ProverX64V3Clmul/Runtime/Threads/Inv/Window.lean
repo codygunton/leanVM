@@ -53,6 +53,11 @@ structure WinInst (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) (out : 
   keepIdle : ∀ (tb : BitVec 64) (g : G) (s : MachineState) (m : DataMem) (g' : G) (l : MachineState) (es : List Ent)
     (p : Gen.Ph), C.ph s = some p → p.free → Call.ok g → NoOwn Call (IdleW L) g → Moves A tb g (s, m) g' (l, es) →
     NoOwn Call (IdleW L) g'
+  /-- A free worker's move gives the library none of the array's pointer and length. -/
+  keepArr : ∀ (tb : BitVec 64) (g : G) (s : MachineState) (m : DataMem) (g' : G) (l : MachineState) (es : List Ent)
+    (p : Gen.Ph), C.ph s = some p → p.free → Call.ok g →
+    NoOwn Call (InRange (L.p + BitVec.ofNat 64 poolWorkers) 16) g → Moves A tb g (s, m) g' (l, es) →
+    NoOwn Call (InRange (L.p + BitVec.ofNat 64 poolWorkers) 16) g'
   freeOff : ∀ (g : G) (s : MachineState) (m : DataMem) (p : Gen.Ph), Call.ok g → NoOwn Call (IdleW L) g →
     C.ph s = some p → p.free → ¬ lib s.pc →
     stepS Host.exe (view s m) fun _ rs ws ↦ ∀ sp ∈ rs ++ ws, ∀ a ∈ addrs sp, ¬ Call.own g a
@@ -85,7 +90,7 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {Post : DataMem → Prop} {As : List Int64} {C : Gen.Cls MachineState} {P : Gen.Site}
   {Prog : Nat → BitVec 64 → MachineState → MachineState → DataMem → (BitVec 64 → Prop) → Prop → Prop} {PostC : Nat → DataMem → Prop} {Lg : G → Prop}
   {Bk : G → BitVec 64 → Nat → Prop}
-  (hX : X64Inst lib Call Spawn L C P out) (hW : WinInst lib Call Spawn L S0 out I Post As C P Prog PostC Lg Bk)
+  (hX : X64Inst lib Call Spawn L C P out Lg) (hW : WinInst lib Call Spawn L S0 out I Post As C P Prog PostC Lg Bk)
   {r : Run (arch lib Call Spawn)} (h0 : r.s 0 = S0)
 include hX hW h0
 

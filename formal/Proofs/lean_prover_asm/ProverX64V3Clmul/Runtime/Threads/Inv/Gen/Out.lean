@@ -15,7 +15,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop → Prop} {Hb : Nat → BitVec 64 → Prop} {fl : Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
+  {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop → Prop} {Hb : Nat → BitVec 64 → Prop} {fl : Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop} {Lc Lw : G → Prop}
 
 theorem sumTo_eq_zero {f : Nat → Nat} : ∀ {T : Nat}, sumTo f T = 0 → ∀ i < T, f i = 0
   | 0, _, _, hi => absurd hi (Nat.not_lt_zero _)
@@ -114,7 +114,7 @@ theorem inv_no_out (hC : Claims A R C P V Prog Post Lc Lo) {S : Sys L M B G} (hI
   · simp [hi] at this
 
 /-- **The invariant along a run**, from a state of it, up to and including thread 0's first arrival at `out`. -/
-theorem inv_upto (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.Ok) (hcls : Classified A R C P)
+theorem inv_upto (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.Ok) (hcls : Classified A R C P Lc Lw)
     (hHC : HeldCls A R C P Lo) {r : Run A} (h0 : Inv A R C P V Prog Post Lo (r.s 0)) (hl0 : Lc (r.s 0).lib) {n : Nat}
     (hn : ∀ k < n, ∀ t, (r.s k).thr 0 = some t → C.ph t.st ≠ some .out) :
     ∀ k ≤ n, Inv A R C P V Prog Post Lo (r.s k) ∧ Lc (r.s k).lib
@@ -175,7 +175,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site}
-  {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop → Prop} {Hb : Nat → BitVec 64 → Prop} {fl : Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
+  {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop → Prop} {Hb : Nat → BitVec 64 → Prop} {fl : Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop} {Lc Lw : G → Prop}
 
 /-- **The invariant at a site's state**: the pool legal, the private bytes kept, thread 0 before the opening's first store, its buffer
 fenced and off the entry word and the generation, `V` its view, `G0` the generation; the shared words' bytes, the
@@ -222,12 +222,12 @@ namespace ProverAsm.Threads.Inv.Gen
 
 open ProverAsm.Threads
 
-variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site}
+variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {Lc Lw : G → Prop}
 
 /-- **After the return, the pool stays legal and its workers write no tracked byte**: a move of a worker from the
 pool's legal state keeps it, and keeps every tracked byte of memory and of every view (the claims' outputs
 above all: the result stays). -/
-theorem legal_step (hL : Laws A R) (hcls : Classified A R C P) {S S' : Sys L M B G} {ps : Nat → Ph}
+theorem legal_step (hL : Laws A R) (hcls : Classified A R C P Lc Lw) {S S' : Sys L M B G} {ps : Nat → Ph}
     {ls : Nat → L} (hlg : Legal R C P S ps ls) {i : Nat} (h1 : 1 ≤ i) (hi : i < P.T) (hph : C.ph (ls i) = some (ps i))
     {t : Thr L} (ht : S.thr i = some t) {g0 g : G} {l : L} {es : List B} (hsd : SD A S S' i (ls i) g es)
     (hmv : Moves A t.tb g0 (ls i, S.view A i) g (l, es)) (hsm : SmAg R C t.tb (S.view A i) (ls i))
@@ -283,7 +283,7 @@ theorem legal_step (hL : Laws A R) (hcls : Classified A R C P) {S S' : Sys L M B
 return) is not classified, so no invariant of this route covers it. -/
 theorem refused_writes_output {tb : BitVec 64} {g0 g : G} {s : L} {m : M} {l : L} {es : List B} {e : B}
     {x : BitVec 64} (hs : C.ph s = some .idle) (hsm : SmAg R C tb m s) (hro : RoAg R C (C.roOf .idle) m)
-    (hmv : Moves A tb g0 (s, m) g (l, es)) (he : e ∈ es) (hn : R.Names e x) (hx : P.Trk x) : ¬ Classified A R C P :=
+    (hmv : Moves A tb g0 (s, m) g (l, es)) (he : e ∈ es) (hn : R.Names e x) (hx : P.Trk x) : ¬ Classified A R C P Lc Lw :=
   fun hc ↦ (hc.ev tb g0 s m g l es .idle hs hsm hro hmv).2.1 e he x hn hx
 
 /-- **The site's claims' bytes lie off every byte a free worker may write** (`Cls.own`, whatever its thread

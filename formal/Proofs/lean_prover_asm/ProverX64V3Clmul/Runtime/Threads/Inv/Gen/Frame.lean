@@ -18,7 +18,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop → Prop} {Hb : Nat → BitVec 64 → Prop} {fl : Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
+  {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop → Prop} {Hb : Nat → BitVec 64 → Prop} {fl : Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop} {Lc Lw : G → Prop}
 
 /-- **The tracked bytes a move at phase `p` may change**: the words, and the output of the claim it runs. -/
 def Touch (P : Site) (p : Ph) (x : BitVec 64) : Prop := P.Wd x ∨ ∃ c, p = .claim c ∧ P.wr c x
@@ -87,7 +87,7 @@ theorem inv_claim {S : Sys L M B G} {ls : Nat → L} {ps : Nat → Ph} {jc : Nat
 one**, at a state of the invariant with its witnesses (thread 0 not stepping from `out`): the mover at a phase
 changes no tracked byte but the words (`ev_trk`: no phase is a claim's), in its claim only its claim's output
 (`Claims.step`), which is another claim's. -/
-theorem step_keep (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) (hC : Claims A R C P V Prog Post Lc Lo)
+theorem step_keep (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw) (hC : Claims A R C P V Prog Post Lc Lo)
     (hHC : HeldCls A R C P Lo) {S S' : Sys L M B G} {i j : Nat} {ls ms : Nat → L} {ps : Nat → Ph} {jc : Nat → Nat}
     (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ms j) else none)
     (hph : ∀ i < P.T, C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
@@ -121,7 +121,8 @@ theorem step_keep (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) (hC :
     · by_cases htk : C.ph t.st = some .take
       · exact ⟨hcls.wr _ _ _ _ _ _ _ _ htk hsm (hcls.roAg hro) hmv,
           hcls.td _ _ _ _ _ _ _ _ htk hsm (hcls.roAg hro) hmv, fun e _ hn x hne ↦
-          ⟨hcls.now _ _ _ _ (by rw [htk]; simp) hn hne, fun tb' ↦ hcls.nowPv _ _ _ _ tb' (by rw [htk]; simp) hn hne⟩,
+          ⟨hcls.now _ _ _ _ (hC.keep _ _ _ _ _ _ _ _ htk hmv hlc) (by rw [htk]; simp) hn hne, fun tb' ↦
+            hcls.nowPv _ _ _ _ tb' (hcls.lw _ (hC.keep _ _ _ _ _ _ _ _ htk hmv hlc)) (by rw [htk]; simp) hn hne⟩,
           fun c hpj x hx ↦ ev_trk hL (hcls.ev _ _ _ _ _ _ _ _ htk hsm (hcls.roAg hro) hmv) (by simp)
             (Site.trk_xc (inv_claim hbody hj hpj).2 hx) fun h ↦ h.elim
               (fun hw ↦ hok.wX x hw (hx.elim .inl fun h ↦ .inr ⟨c, (inv_claim hbody hj hpj).2, h⟩))
@@ -145,7 +146,8 @@ theorem step_keep (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) (hC :
     · have hno' : ps i ≠ .out := fun h ↦ hno t ht (by rw [hp, h])
       exact ⟨hcls.wr _ _ _ _ _ _ _ _ hp hsm (hcls.roAg hro) hmv,
         hcls.td _ _ _ _ _ _ _ _ hp hsm (hcls.roAg hro) hmv, fun e _ hn x hne ↦
-        ⟨hcls.now _ _ _ _ (by rw [hp]; simp) hn hne, fun tb' ↦ hcls.nowPv _ _ _ _ tb' (by rw [hp]; simp) hn hne⟩,
+        ⟨hcls.now _ _ _ _ (hC.keep _ _ _ _ _ _ _ _ hp hmv hlc) (by rw [hp]; simp) hn hne, fun tb' ↦
+          hcls.nowPv _ _ _ _ tb' (hcls.lw _ (hC.keep _ _ _ _ _ _ _ _ hp hmv hlc)) (by rw [hp]; simp) hn hne⟩,
         fun c hpj x hx ↦ ev_trk hL (hcls.ev _ _ _ _ _ _ _ _ hp hsm (hcls.roAg hro) hmv) hno'
           (Site.trk_xc (inv_claim hbody hj hpj).2 hx) fun h ↦ h.elim
             (fun hw ↦ hok.wX x hw (hx.elim .inl fun h ↦ .inr ⟨c, (inv_claim hbody hj hpj).2, h⟩))
@@ -181,7 +183,7 @@ theorem step_keep (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) (hC :
 
 /-- **A flush leaves every thread's view of its private bytes, and a claimer's of its claim's bytes**, at a state
 of the invariant with its witnesses. -/
-theorem flush_keep (hL : Laws A R) (hok : P.Ok) (hso : ShOk R C P) (hcls : Classified A R C P)
+theorem flush_keep (hL : Laws A R) (hok : P.Ok) (hso : ShOk R C P) (hcls : Classified A R C P Lc Lw)
     (hwd : ∀ k < P.ns, ∀ m, A.word m (P.sh k).fa = (P.sh k).v (R.byte m)) {S S' : Sys L M B G} {i j : Nat} {ls : Nat → L}
     {ps : Nat → Ph}
     {jc : Nat → Nat} (hbT : ∀ j, P.T ≤ j → S.buf j = [])

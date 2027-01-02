@@ -17,7 +17,7 @@ namespace ProverAsm.Threads.Inv.Gen
 
 open ProverAsm.Threads
 
-variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site}
+variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {Lc Lw : G → Prop}
   {Hb : Nat → BitVec 64 → Prop} {Lo : G → BitVec 64 → Prop}
 
 theorem step_thr {S S' : Sys L M B G} {i : Nat} (h : Step A i S S') : ∃ t, S.thr i = some t := by
@@ -305,13 +305,13 @@ theorem HeldOk.phase_names (hHC : HeldCls A R C P Lo) {tb : BitVec 64} {s : L} {
   · exact hh.lib j hj x hb (hHC.lo _ _ _ _ _ _ _ _ hp hsm hro hmv x h)
 
 /-- **Each thread's view of a guard is memory's**: no buffer names a guard's byte. -/
-theorem HeldOk.rd_view (hL : Laws A R) (hcls : Classified A R C P) {j : Nat} (hj : j < P.T) {x : BitVec 64}
+theorem HeldOk.rd_view (hL : Laws A R) (hcls : Classified A R C P Lc Lw) {j : Nat} (hj : j < P.T) {x : BitVec 64}
     (hx : C.rq x) : C.rd (R.byte (S.view A j)) x ↔ C.rd (R.byte S.mem) x :=
   hcls.rdc x _ _ hx fun y hy ↦ by rw [byte_sview hL, lv_off fun e he ↦ (hh.rg x y hx hy).2 j hj e he]
 
 /-- **Each thread's view has the read-only values**: memory has them and no buffer names a read-only byte, nor a
 guarded one whose guard reads complete (in the view: memory's). -/
-theorem HeldOk.ro_view (hL : Laws A R) (hcls : Classified A R C P) {j : Nat} (hj : j < P.T) :
+theorem HeldOk.ro_view (hL : Laws A R) (hcls : Classified A R C P Lc Lw) {j : Nat} (hj : j < P.T) :
     RoAg R C C.roA (S.view A j) := fun x hx ↦ by
   rcases hx with hx | ⟨hq, hd⟩
   · rw [byte_sview hL, lv_off fun e he ↦ (hh.ro x hx).1.2.2 j hj e he]; exact (hh.ro x hx).2
@@ -319,12 +319,12 @@ theorem HeldOk.ro_view (hL : Laws A R) (hcls : Classified A R C P) {j : Nat} (hj
     rw [byte_sview hL, lv_off fun e he ↦ hb j hj e he]; exact hv
 
 /-- **Each thread's view has the read-only values of any phase** (`Cls.roOf`). -/
-theorem HeldOk.roOf_view (hL : Laws A R) (hcls : Classified A R C P) {j : Nat} (hj : j < P.T) (p : Ph) :
+theorem HeldOk.roOf_view (hL : Laws A R) (hcls : Classified A R C P Lc Lw) {j : Nat} (hj : j < P.T) (p : Ph) :
     RoAg R C (C.roOf p) (S.view A j) := hcls.roAg (hh.ro_view hL hcls hj)
 
 /-- **A move that names no guarded read-only byte and no guard's byte keeps `HeldOk.rq`, `HeldOk.rg`**, when memory
 keeps those bytes, no buffer gains an entry naming one, the library takes none and the threads keep their pointers. -/
-theorem HeldOk.rq_keep (hcls : Classified A R C P) {S' : Sys L M B G}
+theorem HeldOk.rq_keep (hcls : Classified A R C P Lc Lw) {S' : Sys L M B G}
     (hm : ∀ x, RqB C x → R.byte S'.mem x = R.byte S.mem x)
     (hb : ∀ x, RqB C x → ∀ j < P.T, ∀ e ∈ (S'.buf j).flatten, R.Names e x → e ∈ (S.buf j).flatten)
     (hlo : ∀ x, RqB C x → Lo S'.lib x → Lo S.lib x) (htb : ∀ j < P.T, tbOf S' j = tbOf S j) :
@@ -342,7 +342,7 @@ theorem HeldOk.rq_keep (hcls : Classified A R C P) {S' : Sys L M B G}
 /-- **A start's move keeps `HeldOk.rq`, `HeldOk.rg`** (`RqSt`): it names a guarded byte only as its owner before the
 guard reads complete, a guard's byte only as a locked step; the locked move that completes a guard leaves the byte
 its value in memory and the owner's buffer empty, and no other buffer names it (only the owner's could). -/
-theorem HeldOk.rq_start (hL : Laws A R) (hcls : Classified A R C P) {S' : Sys L M B G} {i : Nat} (hi : i < P.T)
+theorem HeldOk.rq_start (hL : Laws A R) (hcls : Classified A R C P Lc Lw) {S' : Sys L M B G} {i : Nat} (hi : i < P.T)
     {tb : BitVec 64} {s : L} {g' : G} {es : List B} (hsd : SD A S S' i s g' es) (hst : RqSt A R C tb s (S.view A i) es)
     (hlo : ∀ x, Lo S'.lib x → Lo S.lib x) (htbS : ∀ j < P.T, tbOf S' j = tbOf S j) (hti : tbOf S i = tb)
     (hdtb : ∀ j < P.T, j ≠ i → tbOf S j ≠ tb) :
@@ -538,7 +538,7 @@ theorem HeldOk.sd_shr (hL : Laws A R) (hso : ShOk R C P) {S' : Sys L M B G} {Hb'
 
 /-- **A flush keeps the held bytes**, every thread's view of those it holds, and the shared words (the entry that
 lands names no free byte). -/
-theorem held_flush (hL : Laws A R) (hso : ShOk R C P) (hcls : Classified A R C P)
+theorem held_flush (hL : Laws A R) (hso : ShOk R C P) (hcls : Classified A R C P Lc Lw)
     (hwd : ∀ k < P.ns, ∀ m, A.word m (P.sh k).fa = (P.sh k).v (R.byte m)) {S' : Sys L M B G} {i : Nat}
     (hi : i < P.T) (hf : Flush A i S S') :
     HeldOk A R C P Hb Lo S' ∧ (∀ k < P.T, Agree R (Hb k) (S'.view A k) (S.view A k)) ∧ ShR R P S.mem S'.mem := by
@@ -650,7 +650,7 @@ theorem run_step {S' : Sys L M B G} {i : Nat} (hex : ∀ j < P.T, ∃ t, S.thr j
 private, a free worker's or a library's byte), the library takes back nothing (`HeldCls.lo`), and its new group names
 no byte of the library (`HeldCls.held`), so its groups keep `HeldOk.td`; it names no free byte off the tracked, private
 and free workers' bytes, so it keeps the shared words. -/
-theorem held_phase (hL : Laws A R) (hso : ShOk R C P) (hHC : HeldCls A R C P Lo) (hcls : Classified A R C P)
+theorem held_phase (hL : Laws A R) (hso : ShOk R C P) (hHC : HeldCls A R C P Lo) (hcls : Classified A R C P Lc Lw)
     {S' : Sys L M B G} {i : Nat}
     (hi : i < P.T) {tb : BitVec 64} {s : L} {p : Ph} {l : L} {es : List B} (hp : C.ph s = some p)
     (hsm : SmAg R C tb (S.view A i) s) (hro : RoAg R C (C.roOf p) (S.view A i))
@@ -714,7 +714,7 @@ buffer names it. The step names no byte another thread holds. The shared words: 
 a locked step on memory, so memory's words are those of the views it reads and leaves, and move along their
 protocols (`ShR` of memory); a word not begun keeps its guarded bytes free; a complete word keeps what it published,
 and the step that completes one publishes bytes the claimer held and lets go. -/
-theorem held_claim (hL : Laws A R) (hso : ShOk R C P) (hcls : Classified A R C P) {S' : Sys L M B G} {i : Nat}
+theorem held_claim (hL : Laws A R) (hso : ShOk R C P) (hcls : Classified A R C P Lc Lw) {S' : Sys L M B G} {i : Nat}
     (hi : i < P.T) {tb : BitVec 64}
     {s : L} {es : List B} {H' : BitVec 64 → Prop} (hsd : SD A S S' i s S'.lib es)
     (hhs : HStep A R C P Lo tb s (S.view A i) S.lib S'.lib es (Hb i) H')

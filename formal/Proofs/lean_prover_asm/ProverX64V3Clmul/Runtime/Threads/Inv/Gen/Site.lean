@@ -351,8 +351,13 @@ its own frame from its state) and have the read-only values on the read-only byt
 step reads the array's pointer, the job, the GOT from memory), and a move leaves its state's copy as the view it wrote
 there (`smv`), and a move at a phase that lands at a phase leaves a state of the same thread (`thv`; a claim's return to
 `take` is `Claims.th`'s). The read-only bytes are off the tracked, private, free workers' and shared words' bytes,
-`roF` among them, and an entry landing at once names none (`ro`, `nowRo`). -/
-structure Classified : Prop where
+`roF` among them (`ro`), and an entry landing at once names none a free worker reads (`nowRo`). An entry lands at once
+only at the
+library's states (on x86 it names the library's own bytes), so `now` speaks of the library's states in which its
+facts hold (`Lc`, as `Claims`), and `nowPv`, `nowRo` of the wider `Lw` (`lw`: `Lc` is in it) that still holds after
+`out`, when thread 0 may have given a claim's output back to the library: over every state they would ask the library
+to own no tracked, private or read-only byte in any state. -/
+structure Classified (Lc Lw : G → Prop) : Prop where
   ev : ∀ tb g s m g' l es p, C.ph s = some p → SmAg R C tb m s → RoAg R C (C.roOf p) m →
     Moves A tb g (s, m) g' (l, es) → Ev A R C P p s m l es
   own : ∀ tb g s m g' l es p, C.ph s = some p → SmAg R C tb m s → RoAg R C (C.roOf p) m → p.free → ¬ A.direct s →
@@ -360,11 +365,12 @@ structure Classified : Prop where
   ownE : ∀ tb g s m g' l es p, C.ph s = some p → SmAg R C tb m s → RoAg R C (C.roOf p) m → p.free →
     Moves A tb g (s, m) g' (l, es) → ∀ e ∈ A.held s g' es, ∀ x, R.Names e x → C.own tb x ∨ In8 P.ent x
   noClaim : ∀ s c, C.ph s ≠ some (.claim c)
-  now : ∀ s g e x, C.ph s ≠ none → A.now s g e = true → R.Names e x → ¬ P.Trk x
+  now : ∀ s g e x, Lc g → C.ph s ≠ none → A.now s g e = true → R.Names e x → ¬ P.Trk x
   spawn : ∀ tb g s m g' l m' o, A.spawn tb g (s, m) g' (l, m') o → C.ph s = none
   wr : ∀ tb g s m g' l es p, C.ph s = some p → SmAg R C tb m s → RoAg R C (C.roOf p) m →
     Moves A tb g (s, m) g' (l, es) → ∀ e ∈ es, ∀ x, R.Names e x → ∀ tb', tb' ≠ tb → ¬ C.pv tb' x
-  nowPv : ∀ s g e x tb, C.ph s ≠ none → A.now s g e = true → R.Names e x → ¬ C.pv tb x
+  nowPv : ∀ s g e x tb, Lw g → C.ph s ≠ none → A.now s g e = true → R.Names e x → ¬ C.pv tb x
+  lw : ∀ g, Lc g → Lw g
   td : ∀ tb g s m g' l es p, C.ph s = some p → SmAg R C tb m s → RoAg R C (C.roOf p) m →
     Moves A tb g (s, m) g' (l, es) → TD R (C.pv tb) es
   smv : ∀ tb g s m g' l es, SmAg R C tb m s → Moves A tb g (s, m) g' (l, es) →
@@ -373,7 +379,7 @@ structure Classified : Prop where
     Moves A tb g (s, m) g' (l, es) → C.ph l ≠ none → C.th tb l
   ro : (∀ x, C.roF x → C.ro x) ∧
     ∀ x, C.ro x → ¬ P.Trk x ∧ (∀ tb, ¬ C.pv tb x) ∧ (∀ tb, ¬ C.own tb x) ∧ ¬ P.Sw x
-  nowRo : ∀ s g e x, C.ph s ≠ none → A.now s g e = true → R.Names e x → ¬ C.ro x
+  nowRo : ∀ s g e x, Lw g → C.ph s ≠ none → A.now s g e = true → R.Names e x → ¬ C.roF x
   rqS : ∀ x, RqB C x → ¬ P.Trk x ∧ (∀ tb, ¬ C.pv tb x) ∧ (∃ tb, C.own tb x) ∧ ¬ P.Sw x
   rdc : ∀ x (f f' : BitVec 64 → Option UInt8), C.rq x → (∀ y, C.rgb x y → f y = f' y) → (C.rd f x ↔ C.rd f' x)
   rqOff : ∀ tb g s m g' l es p, C.ph s = some p → p ≠ .start → SmAg R C tb m s → RoAg R C (C.roOf p) m →
@@ -383,7 +389,8 @@ structure Classified : Prop where
 
 variable {A R C P} in
 /-- The read-only bytes of a phase are read-only bytes. -/
-theorem Classified.roOf_ro (h : Classified A R C P) (p : Ph) {f : BitVec 64 → Option UInt8} {x : BitVec 64}
+theorem Classified.roOf_ro {Lc Lw : G → Prop} (h : Classified A R C P Lc Lw) (p : Ph) {f : BitVec 64 → Option UInt8}
+    {x : BitVec 64}
     (hx : C.roOf p f x) : C.roA f x := by
   unfold Cls.roOf at hx
   split at hx
@@ -392,20 +399,22 @@ theorem Classified.roOf_ro (h : Classified A R C P) (p : Ph) {f : BitVec 64 → 
 
 variable {A R C P} in
 /-- A memory with every read-only value has those of any phase. -/
-theorem Classified.roAg (h : Classified A R C P) {p : Ph} {m : M} (hr : RoAg R C C.roA m) :
+theorem Classified.roAg {Lc Lw : G → Prop} (h : Classified A R C P Lc Lw) {p : Ph} {m : M} (hr : RoAg R C C.roA m) :
     RoAg R C (C.roOf p) m :=
   fun x hx ↦ hr x (h.roOf_ro p hx)
 
 variable {A R C P} in
 /-- **A move leaves `SmAg` of the view it wrote**, given the state after it is the thread's if at a phase. -/
-theorem Classified.smAg (h : Classified A R C P) {tb : BitVec 64} {g g' : G} {s l : L} {m : M} {es : List B}
+theorem Classified.smAg {Lc Lw : G → Prop} (h : Classified A R C P Lc Lw) {tb : BitVec 64} {g g' : G} {s l : L} {m : M}
+    {es : List B}
     (hsm : SmAg R C tb m s) (hmv : Moves A tb g (s, m) g' (l, es)) (hth : C.ph l ≠ none → C.th tb l) :
     SmAg R C tb (A.view m es) l :=
   ⟨hth, h.smv _ _ _ _ _ _ _ hsm hmv⟩
 
 variable {A R C P} in
 /-- **A move at a phase leaves `SmAg` of the view it wrote** (`smv`, `thv`). -/
-theorem Classified.smAgP (h : Classified A R C P) {tb : BitVec 64} {g g' : G} {s l : L} {m : M} {es : List B}
+theorem Classified.smAgP {Lc Lw : G → Prop} (h : Classified A R C P Lc Lw) {tb : BitVec 64} {g g' : G} {s l : L} {m : M}
+    {es : List B}
     {p : Ph} (hp : C.ph s = some p) (hsm : SmAg R C tb m s) (hro : RoAg R C (C.roOf p) m)
     (hmv : Moves A tb g (s, m) g' (l, es)) : SmAg R C tb (A.view m es) l :=
   h.smAg hsm hmv (h.thv _ _ _ _ _ _ _ _ hp hsm hro hmv)

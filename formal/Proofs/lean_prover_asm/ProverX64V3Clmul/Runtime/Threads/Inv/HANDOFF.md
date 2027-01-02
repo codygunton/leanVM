@@ -396,6 +396,18 @@ x86 side:
      no thread stands at an address of `B`, `Window` assuming `PassOff` (B off W, the site's code, `drain`, the
      claims' traces, the library). OWED: `window_of` takes it as `hpass`.
    - `ev_load63`, `ev_join201` re-proved on the new table (`loopOk_of`, `cntIn_of`, `frR_of`, `recOf_of`).
+   - **F5 (Gen, Main approved): `Classified.now`, `nowPv`, `nowRo` quantified over every library state.** On x86
+     `Call.own g` is bounded only by `OwnApart`, so for a `g` owning a tracked, private (a record's count) or read-only
+     byte they fail (a library state at a phase is the caller's phase: the futex at W 173 is idle→idle). Fix:
+     `Classified A R C P Lc Lw`: `now` takes `Lc g`, `nowPv`/`nowRo` take `Lw g`, `lw : Lc g → Lw g`; `nowRo` speaks of
+     `roF` (what a free worker reads; its only user, `free_noRo`). `Lw` is wider because after `out` thread 0 may
+     give a claim's output back to the library (no `NoOwn Trk` there), while the pool path only needs pv and roF. On
+     x86 `Lw := x64Lw` (ok, NoOwn `IdleW` and the array's pointer and length), `Lc := x64Lg` (`x64Lw` and NoOwn `Trk`;
+     `X64Inst` gains `Lg`; `SitePrem.inst` at `x64Lg`). Each part from landed clauses: the pool's block, records and
+     the claims' outputs are live blocks (`AllocCalls`: `ok g` → no live byte owned) or image (`Img`); stacks, TLS,
+     errno by `OwnApart`; after `out` `IdleW` by `Disc`'s `OwnKeptAt`, the array by `ArrKeptAt`. `AftSt` carries
+     `arr`; `WinInst.keepArr` (a free worker's move keeps the array off the library, as `keepIdle`) is OWED;
+     `pool_move`/`pool_run`/`privW_sd`/`free_noRo` take `Lw` of the library after the move, `pre_move` `Lc`.
 5. The ~20 easy `Classified` cases (Classify.lean has 5), `ownE`; the other fields; stage 4 (recorded-host
    premises; examples: Legal at `out` with two threads, AftSt; one claim example per kind: tls (RoundMsg or
    MleEvalPar), allocator (FillStrips or Tramp.Run), destructor (GatheredRun seg 1)).
@@ -416,6 +428,8 @@ the frame over `Xc c ∪ pv tb`, and fix what the concrete `Gen.Cls` must record
 | X64Inst.cls (ev, own, now, spawn, wr, nowPv, td) | owed by: the per-instruction cases (Classify.lean has 5; `ClassifyLoop.ev_load63` on `x64Cls`; the closed list of phase changes: `EDGES.md`) |
 | X64Inst.cls.smv | proved (`smv_x64`: the agreement only, F1) |
 | X64Inst.cls.thv | owed: per phase move (`LoopTh` kept at the loop; O's `th` at `drain`, the dispatch, library states) |
+| X64Inst.cls.now, nowPv, nowRo, lw | owed: from `x64Lg`/`x64Lw` (definitional: `lw` is `And.left`) and `arch`'s `now` (the library's own bytes) |
+| WinInst.keepArr | owed: a free worker's calls (futex, the start's) give back no byte of the pool's block |
 | WinConcl.passNoExit (`ThreadsPassNoExit`) | owed (`window_of`'s `hpass`): the window's steps by phase, the claims' traces |
 | `claimsB_of`'s `hthT` (`Claims.th`) | owed: the claim's `take` state carries O's `th` (drain's frame, the loop's facts) |
 | the concrete C | `Inv/Cls.lean` at the loop; `O` (drain, dispatch, start outside the loop, claims) owed |
@@ -443,8 +457,8 @@ the frame over `Xc c ∪ pv tb`, and fix what the concrete `Gen.Cls` must record
 
 ## Measured
 
-`Inv/`: 12,309 lines (after F1-F4 and `ThreadsPassNoExit`); `EDGES.md` 0 edges without an arm, `LOADS.md` 0 loads in
-no class.
+`Inv/`: 12,363 lines (after F5); 12,309 after F1-F4 and `ThreadsPassNoExit`; `EDGES.md` 0 edges without an arm,
+`LOADS.md` 0 loads in no class.
 
 `Inv/`: 12,099 lines (after the two arms, `Cls.th`, `Cls.lean`, `ev_load63`, `ev_join201`); `EDGES.md`: 0 edges
 without an arm.

@@ -13,7 +13,7 @@ namespace ProverAsm.Threads.Inv.Gen
 
 open ProverAsm.Threads
 
-variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site}
+variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {Lc Lw : G → Prop}
 
 /-! ## A fair run moves a running thread -/
 
@@ -158,7 +158,7 @@ theorem ctr_take (hL : Laws A R) (hok : P.Ok) {S S' : Sys L M B G} {ps : Nat →
   omega
 
 /-- **Every move of a thread at a phase, after the publication, keeps the counter or draws a ticket.** -/
-theorem ctr_sd (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) {S S' : Sys L M B G} {ps : Nat → Ph}
+theorem ctr_sd (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw) {S S' : Sys L M B G} {ps : Nat → Ph}
     {ls : Nat → L} {jc : Nat → Nat} (hP : Pub A R C P V Prog Post Hb fl S ps ls jc) {i : Nat} (hi : i < P.T) {s : L}
     (hph : C.ph s = some (ps i)) {tb : BitVec 64} {g0 g : G} {l : L} {es : List B}
     (hsd : SD A S S' i s g es) (hmv : Moves A tb g0 (s, S.view A i) g (l, es)) (hsm : SmAg R C tb (S.view A i) s) (hro : RoAg R C C.roA (S.view A i))
@@ -220,7 +220,7 @@ theorem ctr_flush (hL : Laws A R) (hok : P.Ok) {S S' : Sys L M B G} {ps : Nat �
 /-- **A move of thread `i` from a state of the invariant after the publication keeps the counter or raises it**
 (but thread 0's from `out`): at a phase by its `Ev`; a claim's step writes only its claim's output; back in
 `drain`, the claimer settles at `take` first. -/
-theorem ctr_mv (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) {Lc : G → Prop}
+theorem ctr_mv (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw)
     (hC : Claims A R C P V Prog Post Lc Lo) {S S' : Sys L M B G} {ls ms : Nat → L} {ps : Nat → Ph} {jc : Nat → Nat}
     (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ms j) else none)
     (hph : ∀ i < P.T, C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
@@ -248,7 +248,7 @@ theorem ctr_mv (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) {Lc : G 
     exact ctr_sd hL hok hcls hP hi hph' hsd hmv hsm hro fun h ↦ hno (by rw [hph', h])
 
 /-- **Every move after the publication keeps the counter or raises it** (but thread 0's from `out`). -/
-theorem ctr_move (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) {Lc : G → Prop}
+theorem ctr_move (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw)
     (hC : Claims A R C P V Prog Post Lc Lo) {S S' : Sys L M B G} {ls ms : Nat → L} {ps : Nat → Ph} {jc : Nat → Nat}
     (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ms j) else none) (hbT : ∀ j, P.T ≤ j → S.buf j = [])
     (hph : ∀ i < P.T, C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))

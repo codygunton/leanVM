@@ -14,7 +14,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop → Prop} {Hb : Nat → BitVec 64 → Prop} {fl : Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
+  {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop → Prop} {Hb : Nat → BitVec 64 → Prop} {fl : Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop} {Lc Lw : G → Prop}
 
 theorem Ph.free_cls {n : Nat} : ∀ {p : Ph}, p.free → p.wrk ∧ p.jn = false ∧ p.xs n = false ∧ (∀ c, ¬ p.holds c) ∧
     ¬ p.bt
@@ -38,7 +38,7 @@ theorem pub_free (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) {S S' :
 /-- **Every move of a thread at a phase keeps `Pub`** (thread 0 not at `out`), some phase and ghost joins
 after it; or it is claim `c`'s call, to no phase, after which the thread is in claim `c` at the protocol state it
 had. -/
-theorem pub_move (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.Ok) (hcls : Classified A R C P)
+theorem pub_move (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.Ok) (hcls : Classified A R C P Lc Lw)
     {S S' : Sys L M B G} {ps : Nat → Ph} {ls : Nat → L} {jc : Nat → Nat}
     (hP : Pub A R C P V Prog Post Hb fl S ps ls jc) {i : Nat} (hi : i < P.T) (hph : C.ph (ls i) = some (ps i))
     (hwk : C.wk (ls i) = decide (i ≠ 0)) {tb : BitVec 64} {g0 g : G} {l : L} {es : List B}
@@ -51,7 +51,7 @@ theorem pub_move (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : 
     (∃ p' jc', C.ph l = some p' ∧ Pub A R C P V Prog Post Hb fl S' (upd ps i p') (upd ls i l) jc') ∨
       ∃ c, ps i = .got c ∧ C.ph l = none ∧ Pub A R C P V Prog Post Hb fl S' (upd ps i (.claim c)) ls jc := by
   have hnow : ∀ e ∈ es, A.now (ls i) g e = true → ∀ x, P.Trk x → ¬ R.Names e x :=
-    fun e _ hn x hx hne ↦ hcls.now (ls i) g e x (by rw [hph]; simp) hn hne hx
+    fun e _ hn x hx hne ↦ hcls.now (ls i) g e x (hC.keep _ _ _ _ _ _ _ _ hph hmv hlc) (by rw [hph]; simp) hn hne hx
   have hev := hcls.ev tb g0 (ls i) (S.view A i) g l es (ps i) hph hsm (hcls.roAg hro) hmv
   have hw0 : i ≠ 0 → (ps i).wrk := fun h ↦ hP.pw i (by omega) hi
   have hd0 : i = 0 → (ps i).disp := fun h ↦ by subst h; exact hP.p0

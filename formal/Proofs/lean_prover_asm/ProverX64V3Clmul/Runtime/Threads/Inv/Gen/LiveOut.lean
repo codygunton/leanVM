@@ -17,7 +17,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop → Prop} {Hb : Nat → BitVec 64 → Prop} {fl : Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
+  {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop → Prop} {Hb : Nat → BitVec 64 → Prop} {fl : Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop} {Lc Lw : G → Prop}
 
 /-- **An awake thread whose futex wait would not sleep moves**: a buffered step, a step on memory (a woken one's
 return among them), or a spawn. -/
@@ -79,7 +79,7 @@ theorem inv_sm {S : Sys L M B G} (hI : Inv A R C P V Prog Post Lo S) {i : Nat} {
   exact hpr.sm i hi t ht
 
 /-- **At a state of the invariant, each thread's view has the read-only values** (`HeldOk.ro`). -/
-theorem inv_ro (hL : Laws A R) (hcls : Classified A R C P) {S : Sys L M B G} (hI : Inv A R C P V Prog Post Lo S) :
+theorem inv_ro (hL : Laws A R) (hcls : Classified A R C P Lc Lw) {S : Sys L M B G} (hI : Inv A R C P V Prog Post Lo S) :
     ∀ i < P.T, RoAg R C C.roA (S.view A i) := by
   obtain ⟨_, _, _, _, _, _, -, -, -, -, -, -, -, hh⟩ := hI
   exact fun i hi ↦ hh.ro_view hL hcls hi
@@ -197,7 +197,7 @@ theorem body_p0 {S : Sys L M B G} {ps : Nat → Ph} {ls : Nat → L} {jc : Nat �
   · exact .inl hp.p0
 
 /-- **Thread 0's move at a phase lowers its measure**, or takes it to its wait. -/
-theorem rho0_step (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) {μ : L → Nat} (hdec : Dec A R C P μ)
+theorem rho0_step (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw) {μ : L → Nat} (hdec : Dec A R C P μ)
     {S S' : Sys L M B G} {ls : Nat → L} {ps : Nat → Ph} {jc : Nat → Nat}
     (hbody : (Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post Hb fl S ps ls jc) (hT : 0 < P.T)
     {s : L} (h0 : (S.thr 0).map Thr.st = some s) (hph0 : C.ph s = some (ps 0)) (hwk : C.wk s = false)
@@ -283,7 +283,7 @@ theorem rho0_step (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) {μ :
 
 /-- **Thread 0's step in a claim lowers its measure**: not back in `drain`, it stays at no phase with `μ` lower
 (`DecC`, no word running), or reaches `take`; the counter does not fall. -/
-theorem rho0_claim (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) (hC : Claims A R C P V Prog Post Lc Lo)
+theorem rho0_claim (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw) (hC : Claims A R C P V Prog Post Lc Lo)
     {μ : L → Nat} (hdc : DecC A R C P Prog μ) {S S' : Sys L M B G} (hnr : NoRun R P (S.view A 0))
     {ls ms : Nat → L} {ps : Nat → Ph} {jc : Nat → Nat}
     (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ms j) else none)
@@ -306,7 +306,7 @@ theorem rho0_claim (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) (hC 
 
 /-- **Thread 0's step from a state of the invariant lowers its measure**, or takes it to its wait: at a phase
 (`rho0_step`), in a claim (`rho0_claim`), back in `drain` settled at `take`. -/
-theorem rho0_mv (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) (hC : Claims A R C P V Prog Post Lc Lo)
+theorem rho0_mv (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw) (hC : Claims A R C P V Prog Post Lc Lo)
     {μ : L → Nat} (hdec : Dec A R C P μ) (hdc : DecC A R C P Prog μ) {S S' : Sys L M B G} {ls ms : Nat → L}
     {ps : Nat → Ph} {jc : Nat → Nat} (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ms j) else none)
     (hph : ∀ i < P.T, C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
@@ -331,7 +331,7 @@ theorem rho0_mv (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) (hC : C
 
 /-- **Another thread's move, or a flush, does not raise thread 0's measure**: thread 0 stays, and in `drain` the
 counter does not fall. -/
-theorem rho0_other (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) (hC : Claims A R C P V Prog Post Lc Lo)
+theorem rho0_other (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw) (hC : Claims A R C P V Prog Post Lc Lo)
     {μ : L → Nat} {S S' : Sys L M B G} {ls ms : Nat → L} {ps : Nat → Ph} {jc : Nat → Nat}
     (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ms j) else none) (hbT : ∀ j, P.T ≤ j → S.buf j = [])
     (hph : ∀ i < P.T, C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
@@ -398,7 +398,7 @@ theorem thr_nf (hC : Claims A R C P V Prog Post Lc Lo) {S : Sys L M B G} {ls ms 
 
 /-- **Thread 0 reaches its wait**, in a fair run along which the invariant holds, thread 0 is never at `out`, only
 free workers sleep, no shared word runs, and an awake thread with an empty buffer can step. -/
-theorem reach_wait (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) (hC : Claims A R C P V Prog Post Lc Lo)
+theorem reach_wait (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw) (hC : Claims A R C P V Prog Post Lc Lo)
     {μ : L → Nat} (hdec : Dec A R C P μ) (hdc : DecC A R C P Prog μ)
     (hsl : ∀ l p, C.ph l = some p → A.wait l ≠ none → p.free) (hT : 0 < P.T) {r : Run A} (hf : r.Fair)
     (hinv : ∀ k, Inv A R C P V Prog Post Lo (r.s k) ∧ Lc (r.s k).lib) (hmo : ∀ k, Modes C (r.s k))
@@ -482,7 +482,7 @@ theorem rhoW_none {μ : L → Nat} {i : Nat} {S : Sys L M B G} {s : L} (h : (S.t
   rw [rhoW_at h]; simp [phD, hn, Ph.sbw]
 
 /-- **A joined worker's move at a phase lowers its measure**, or frees it. -/
-theorem rhoW_step (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) {μ : L → Nat} (hdec : Dec A R C P μ)
+theorem rhoW_step (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw) {μ : L → Nat} (hdec : Dec A R C P μ)
     {S S' : Sys L M B G} {ls : Nat → L} {ps : Nat → Ph} {jc : Nat → Nat}
     (hP : Pub A R C P V Prog Post Hb fl S ps ls jc) {i : Nat} (h1 : 1 ≤ i) (hi : i < P.T) {s : L}
     (hs0 : (S.thr i).map Thr.st = some s) (hphi : C.ph s = some (ps i)) (hwk : C.wk s = true)
@@ -531,7 +531,7 @@ theorem rhoW_step (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) {μ :
   | st _ | bump | wake | close | wait _ | out => cases hw
 
 /-- **A worker's step in a claim lowers its measure** (`rho0_claim`'s). -/
-theorem rhoW_claim (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) (hC : Claims A R C P V Prog Post Lc Lo)
+theorem rhoW_claim (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw) (hC : Claims A R C P V Prog Post Lc Lo)
     {μ : L → Nat} (hdc : DecC A R C P Prog μ) {S S' : Sys L M B G} {ls ms : Nat → L} {ps : Nat → Ph} {jc : Nat → Nat}
     (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ms j) else none)
     (hph : ∀ i < P.T, C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
@@ -553,7 +553,7 @@ theorem rhoW_claim (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) (hC 
   · rw [rhoW_of hl hk']; exact lx_23 hroom (by simp only [Ph.sbw]; omega)
 
 /-- **A joined worker's step from a state of the invariant lowers its measure**, or frees it. -/
-theorem rhoW_mv (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) (hC : Claims A R C P V Prog Post Lc Lo)
+theorem rhoW_mv (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw) (hC : Claims A R C P V Prog Post Lc Lo)
     {μ : L → Nat} (hdec : Dec A R C P μ) (hdc : DecC A R C P Prog μ) {S S' : Sys L M B G} {ls ms : Nat → L}
     {ps : Nat → Ph} {jc : Nat → Nat} (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ms j) else none)
     (hph : ∀ i < P.T, C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
@@ -575,7 +575,7 @@ theorem rhoW_mv (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) (hC : C
   · exact rhoW_step hL hok hcls hdec hP h1 hi h0 hph' (by rw [hls]; exact hwk) hsd hmv hsm hro hl (hnf _ hph')
 
 /-- **A free worker stays free once the entry word is closed** (thread 0 past its close). -/
-theorem free_stay (hL : Laws A R) (hcls : Classified A R C P) {S : Sys L M B G} {ls : Nat → L} {ps : Nat → Ph}
+theorem free_stay (hL : Laws A R) (hcls : Classified A R C P Lc Lw) {S : Sys L M B G} {ls : Nat → L} {ps : Nat → Ph}
     {jc : Nat → Nat} (hP : Pub A R C P V Prog Post Hb fl S ps ls jc) (hcl : (ps 0).cl0) {i : Nat} (hi : i < P.T) {s : L}
     (hphi : C.ph s = some (ps i)) (hf : (ps i).free) {tb : BitVec 64} {g0 g : G} {l : L} {es : List B}
     (hmv : Moves A tb g0 (s, S.view A i) g (l, es)) (hsm : SmAg R C tb (S.view A i) s) (hro : RoAg R C C.roA (S.view A i)) :
@@ -605,7 +605,7 @@ theorem free_stay (hL : Laws A R) (hcls : Classified A R C P) {S : Sys L M B G} 
   | _ => cases hf
 
 /-- **Another thread's move, or a flush, does not raise a worker's measure.** -/
-theorem rhoW_other (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) (hC : Claims A R C P V Prog Post Lc Lo)
+theorem rhoW_other (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw) (hC : Claims A R C P V Prog Post Lc Lo)
     {μ : L → Nat} {S S' : Sys L M B G} {ls ms : Nat → L} {ps : Nat → Ph} {jc : Nat → Nat}
     (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ms j) else none) (hbT : ∀ j, P.T ≤ j → S.buf j = [])
     (hph : ∀ i < P.T, C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
@@ -650,7 +650,7 @@ def WaitAt (C : Cls L) (j : Nat) (S : Sys L M B G) : Prop := ∃ t, S.thr 0 = so
 def FreeAt (C : Cls L) (i : Nat) (S : Sys L M B G) : Prop := ∃ t p, S.thr i = some t ∧ C.ph t.st = some p ∧ p.free
 
 /-- **Thread 0 stays at its wait**, never reaching `out`. -/
-theorem wait_stays (hcls : Classified A R C P) (hsl : ∀ l p, C.ph l = some p → A.wait l ≠ none → p.free)
+theorem wait_stays (hcls : Classified A R C P Lc Lw) (hsl : ∀ l p, C.ph l = some p → A.wait l ≠ none → p.free)
     {r : Run A} (hmo : ∀ k, Modes C (r.s k)) (hno : ∀ k t, (r.s k).thr 0 = some t → C.ph t.st ≠ some .out)
     (hsm : ∀ k t, (r.s k).thr 0 = some t → SmAg R C t.tb ((r.s k).view A 0) t.st)
     (hro : ∀ k t, (r.s k).thr 0 = some t → RoAg R C C.roA ((r.s k).view A 0))
@@ -675,7 +675,7 @@ theorem wait_stays (hcls : Classified A R C P) (hsl : ∀ l p, C.ph l = some p �
   · exact ⟨t, by rw [(flush_shape hfl).1]; exact ht, hp⟩
   · exact ⟨t, by rw [he]; exact ht, hp⟩
 
-theorem wait_from (hcls : Classified A R C P) (hsl : ∀ l p, C.ph l = some p → A.wait l ≠ none → p.free)
+theorem wait_from (hcls : Classified A R C P Lc Lw) (hsl : ∀ l p, C.ph l = some p → A.wait l ≠ none → p.free)
     {r : Run A} (hmo : ∀ k, Modes C (r.s k)) (hno : ∀ k t, (r.s k).thr 0 = some t → C.ph t.st ≠ some .out)
     (hsm : ∀ k t, (r.s k).thr 0 = some t → SmAg R C t.tb ((r.s k).view A 0) t.st)
     (hro : ∀ k t, (r.s k).thr 0 = some t → RoAg R C C.roA ((r.s k).view A 0))
@@ -698,7 +698,7 @@ theorem free_ph (hC : Claims A R C P V Prog Post Lc Lo) {S : Sys L M B G} {ls ms
   · rw [hph'] at hp; exact Option.some.inj hp
 
 section
-variable (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) (hC : Claims A R C P V Prog Post Lc Lo)
+variable (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P Lc Lw) (hC : Claims A R C P V Prog Post Lc Lo)
   {μ : L → Nat} (hdec : Dec A R C P μ) (hdc : DecC A R C P Prog μ)
   (hsl : ∀ l p, C.ph l = some p → A.wait l ≠ none → p.free) {r : Run A} (hf : r.Fair)
   (hinv : ∀ k, Inv A R C P V Prog Post Lo (r.s k) ∧ Lc (r.s k).lib) (hmo : ∀ k, Modes C (r.s k))
@@ -840,7 +840,7 @@ end
 (`Modes`), no shared word runs, an awake thread with an empty buffer steps, for an instance whose moves that stay at
 a phase lower `μ` (`Dec`), as do its claims' steps (`DecC`), where only a free worker's state waits on a futex, thread
 0 is at `out` at some moment. -/
-theorem live_from (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.Ok) (hcls : Classified A R C P)
+theorem live_from (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.Ok) (hcls : Classified A R C P Lc Lw)
     {μ : L → Nat} (hdec : Dec A R C P μ) (hdc : DecC A R C P Prog μ)
     (hsl : ∀ l p, C.ph l = some p → A.wait l ≠ none → p.free) (hT : 0 < P.T) {r : Run A} (hf : r.Fair)
     (hinv : ∀ k, Inv A R C P V Prog Post Lo (r.s k) ∧ Lc (r.s k).lib) (hmo : ∀ k, Modes C (r.s k))

@@ -15,7 +15,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop → Prop} {Hb : Nat → BitVec 64 → Prop} {fl : Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
+  {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop → Prop} {Hb : Nat → BitVec 64 → Prop} {fl : Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop} {Lc Lw : G → Prop}
 
 /-- Every move of a thread at a phase but `out` keeps its kind. -/
 theorem ev_wk {p : Ph} {s : L} {m : M} {l : L} {es : List B} (h : Ev A R C P p s m l es) (hp : p ≠ .out) :
@@ -116,7 +116,7 @@ theorem ev_free {p p' : Ph} {s : L} {m : M} {l : L} {es : List B} (h : Ev A R C 
 
 /-- **A moving step keeps each free worker's buffer on its own bytes**: the mover's new entries by `Classified.own`,
 or none (a step on memory); a worker freed by its exit's locked step has an empty buffer. -/
-theorem own_sd (hcls : Classified A R C P) {S S' : Sys L M B G} {ls : Nat → L} {ps : Nat → Ph}
+theorem own_sd (hcls : Classified A R C P Lc Lw) {S S' : Sys L M B G} {ls : Nat → L} {ps : Nat → Ph}
     (hex : ∀ j, 1 ≤ j → j < P.T → ∃ t, S.thr j = some t) {i : Nat} (hph : C.ph (ls i) = some (ps i))
     (hown : OwnBuf R C P S ps) (hno : ps i ≠ .out)
     {t : Thr L} (ht : S.thr i = some t) {g0 g : G} {l : L} {es : List B} (hsd : SD A S S' i (ls i) g es)
@@ -269,7 +269,7 @@ theorem thr_cases {S : Sys L M B G} {ls ms : Nat → L} {ps : Nat → Ph} {jc : 
 
 /-- **A thread's moves at a state of the invariant keep `Lc` and spawn nothing**: at a phase by `Claims.keep` and
 `Classified.spawn`; in a claim, not back in `drain`, by `Claims.step` and `Claims.spawn`; back in `drain`, at `take`. -/
-theorem thr_moves (hC : Claims A R C P V Prog Post Lc Lo) (hcls : Classified A R C P) {S : Sys L M B G}
+theorem thr_moves (hC : Claims A R C P V Prog Post Lc Lo) (hcls : Classified A R C P Lc Lw) {S : Sys L M B G}
     {ls ms : Nat → L} {ps : Nat → Ph} {jc : Nat → Nat}
     (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ms j) else none)
     (hph : ∀ i < P.T, C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
@@ -316,7 +316,7 @@ theorem invK_mono {X Y : Prop} (hXY : X → Y) {m : M} {S' : Sys L M B G} {i : N
 
 /-- A moving step of thread `i`, at a phase outside a claim but thread 0's `out`, keeps the invariant, the held
 bytes as they were (`held_phase`). -/
-theorem inv_sd (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.Ok) (hcls : Classified A R C P)
+theorem inv_sd (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.Ok) (hcls : Classified A R C P Lc Lw)
     (hHC : HeldCls A R C P Lo) {S S' : Sys L M B G} {ls ms : Nat → L} {ps : Nat → Ph} {jc : Nat → Nat}
     (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ms j) else none) (hbT : ∀ j, P.T ≤ j → S.buf j = [])
     (hph : ∀ i < P.T, C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
@@ -357,7 +357,8 @@ theorem inv_sd (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.
   obtain ⟨hpr', hpv, hti, hag⟩ := priv_sd (s := ls i) (Hb := Hb) hL hpr hi hex htb hsd hlj
     (fun e he x hn tb' hne ↦ hcls.wr _ _ _ _ _ _ _ _ hphi hsm (hcls.roAg hro) hmv e he x hn tb' (htS ▸ hne))
     (htS ▸ hcls.td _ _ _ _ _ _ _ _ hphi hsm (hcls.roAg hro) hmv)
-    (fun e _ hn x hne ↦ hcls.nowPv (ls i) S'.lib e x _ (by rw [hphi]; simp) hn hne)
+    (fun e _ hn x hne ↦ hcls.nowPv (ls i) S'.lib e x _ (hcls.lw _ (hC.keep _ _ _ _ _ _ _ _ hphi hmv hlc))
+      (by rw [hphi]; simp) hn hne)
     (fun e he x hn j hj _ ↦ hnm e he x hn j hj) hli (htS ▸ hcls.smAgP hphi hsm (hcls.roAg hro) hmv)
   replace hpv := hpv.withSh fun j hj _ ↦ hh.shr_view hL hC.sh hh' hshm hj
   have hownH : Agree R (Hb i) (S'.view A i) (A.view (S.view A i) es) := fun x hx ↦ by
@@ -398,6 +399,7 @@ theorem inv_sd (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.
   rcases hbody with ⟨hpre, hz⟩ | hP
   · obtain ⟨p', hl, h | h⟩ :=
       pre_move (Prog := Prog) (Post := Post) (Hb := Hb) (fl := fl) hL hok hcls hpre hi hphi hsd hmv hsm hro
+        (hC.keep _ _ _ _ _ _ _ _ hphi hmv hlc)
     · exact hfin p' jc hl (.inl ⟨h, hz⟩)
     · exact hfin p' _ hl (.inr h)
   · rcases pub_move hL hC hok hcls hP hi hphi (hph i hi).2 hsd hmv hsm hro hlc hno hli hpv
@@ -418,7 +420,7 @@ phase and protocol state stay. A claim waits only at a draining step (`Claims.wa
 nothing from the library. The threads' modes: a sleeper on a word the step moves off its value gets the mover's wake
 owed (`Claims.pw`), a wake owed is kept or done with a count above every sleeper's number (`wake_all`), and a running
 word's guarded bytes stay with a thread at no phase (`HStep`, `Claims.fin`). -/
-theorem inv_cstep (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.Ok) (hcls : Classified A R C P)
+theorem inv_cstep (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.Ok) (hcls : Classified A R C P Lc Lw)
     {S S' : Sys L M B G} {ls ms : Nat → L} {ps : Nat → Ph} {jc : Nat → Nat}
     (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ms j) else none) (hbT : ∀ j, P.T ≤ j → S.buf j = [])
     (hph : ∀ i < P.T, C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
@@ -553,7 +555,7 @@ theorem inv_settle (hC : Claims A R C P V Prog Post Lc Lo) {S : Sys L M B G} {ls
     · rw [upd_ne ps _ hji] at hf; exact hown j t' h1 hj ht' hf
 
 /-- **Every flush keeps the pool's invariant, with its witnesses.** -/
-theorem inv_flush_w (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.Ok) (hcls : Classified A R C P)
+theorem inv_flush_w (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.Ok) (hcls : Classified A R C P Lc Lw)
     {S S' : Sys L M B G} {i : Nat} {ls ms : Nat → L} {ps : Nat → Ph} {jc : Nat → Nat}
     (hI : InvW A R C P V Prog Post Hb fl Lo S ls ms ps jc) (hf : Flush A i S S') :
     InvW A R C P V Prog Post Hb fl Lo S' ls ms ps jc ∧ ShR R P S.mem S'.mem := by
@@ -579,7 +581,7 @@ theorem inv_flush_w (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok
 /-- **Every flush, and every step but thread 0's from `out`, keeps the pool's invariant**, with every other thread's
 phase, protocol state and held bytes as they were (a thread that does not move keeps its ghost claim), the flag set
 only by a refused move (`NulMove`). -/
-theorem inv_move_w (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.Ok) (hcls : Classified A R C P)
+theorem inv_move_w (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.Ok) (hcls : Classified A R C P Lc Lw)
     (hHC : HeldCls A R C P Lo) {S S' : Sys L M B G} {i : Nat} {ls ms : Nat → L} {ps : Nat → Ph} {jc : Nat → Nat}
     (hI : InvW A R C P V Prog Post Hb fl Lo S ls ms ps jc) (hlc : Lc S.lib)
     (h : Flush A i S S' ∨ (Step A i S S' ∧ ∀ t, S.thr i = some t → C.ph t.st ≠ some .out)) :
@@ -702,7 +704,7 @@ theorem inv_move_w (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok 
         hlc hli hlj (fun _ _ ↦ step_tb hs) hrun hs (hmvs.2 _) hls
 
 /-- **Every flush, and every step but thread 0's from `out`, keeps the pool's invariant.** -/
-theorem inv_move (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.Ok) (hcls : Classified A R C P)
+theorem inv_move (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.Ok) (hcls : Classified A R C P Lc Lw)
     (hHC : HeldCls A R C P Lo) {S S' : Sys L M B G} {i : Nat} (hI : Inv A R C P V Prog Post Lo S) (hlc : Lc S.lib)
     (h : Flush A i S S' ∨ (Step A i S S' ∧ ∀ t, S.thr i = some t → C.ph t.st ≠ some .out)) :
     Inv A R C P V Prog Post Lo S' :=
@@ -711,7 +713,7 @@ theorem inv_move (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : 
   ⟨a, f, b, c, d, e, hw'⟩
 
 /-- **Every move from a state of the invariant keeps the library's state in `Lc`** (`thr_moves`). -/
-theorem lc_move (hC : Claims A R C P V Prog Post Lc Lo) (hcls : Classified A R C P) {S S' : Sys L M B G} {i : Nat}
+theorem lc_move (hC : Claims A R C P V Prog Post Lc Lo) (hcls : Classified A R C P Lc Lw) {S S' : Sys L M B G} {i : Nat}
     (hI : Inv A R C P V Prog Post Lo S) (hlc : Lc S.lib) (h : Step A i S S' ∨ Flush A i S S') : Lc S'.lib := by
   rcases h with hs | hf
   · obtain ⟨_, _, ls, ms, ps, jc, hthr, -, hph, hms, hbody, -⟩ := hI
@@ -734,7 +736,7 @@ theorem lc_move (hC : Claims A R C P V Prog Post Lc Lo) (hcls : Classified A R C
 /-- **Another thread's move gives back to the library no byte that thread `k` holds** (the form AltLib2 carries):
 at a phase by `HeldCls.lo`; in a claim by `HStep` (the library takes back only the claimer's bytes, apart from `k`'s);
 a mode change or a flush leaves the library's state. -/
-theorem others_free_apart (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hcls : Classified A R C P)
+theorem others_free_apart (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hcls : Classified A R C P Lc Lw)
     (hHC : HeldCls A R C P Lo) {S S' : Sys L M B G} {i k : Nat} {ls ms : Nat → L} {ps : Nat → Ph} {jc : Nat → Nat}
     (hI : InvW A R C P V Prog Post Hb fl Lo S ls ms ps jc) (hlc : Lc S.lib) (hk : k < P.T) (hik : i ≠ k)
     (h : Step A i S S' ∨ Flush A i S S') : ∀ x, Hb k x → Lo S'.lib x → Lo S.lib x := by
@@ -771,7 +773,7 @@ theorem others_free_apart (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo
 (`Bk`, the form AltLib3 carries): at a phase by `LiveCls.ph`; in a claim by `LiveCls.claim`, the block's first byte
 being `k`'s and so not the claimer's (`HeldOk.apart`); a mode change or a flush leaves the library's state. -/
 theorem others_keep_live {Bk : G → BitVec 64 → Nat → Prop} (hC : Claims A R C P V Prog Post Lc Lo)
-    (hcls : Classified A R C P) (hLv : LiveCls A C Prog Lc Bk) {S S' : Sys L M B G} {i k : Nat} {ls ms : Nat → L}
+    (hcls : Classified A R C P Lc Lw) (hLv : LiveCls A C Prog Lc Bk) {S S' : Sys L M B G} {i k : Nat} {ls ms : Nat → L}
     {ps : Nat → Ph} {jc : Nat → Nat} (hI : InvW A R C P V Prog Post Hb fl Lo S ls ms ps jc) (hlc : Lc S.lib)
     (hk : k < P.T) (hik : i ≠ k) (h : Step A i S S' ∨ Flush A i S S') :
     ∀ q n, Hb k q → Bk S.lib q n → Bk S'.lib q n := by

@@ -160,6 +160,17 @@ theorem x64Own_mine {L : PoolLayout} {H : List (BitVec 64 × Nat)} {tb q : BitVe
   · exact hI (.inr (.inr (.inl hw)))
   · exact hs hs'.1
 
+/-- **The library's states in which a free worker's steps are classified** (`Gen.Classified`'s `Lw`): in order, and
+owning no byte of the idle pool's (`IdleW`, which holds the workers' private bytes) and none of the array's pointer
+and length. Thread 0 keeps both after `out` (`Disc`'s `OwnKeptAt`, `ArrKeptAt`); `OwnApart` keeps thread 0's private
+bytes off the library in every state. -/
+def x64Lw (L : PoolLayout) (g : G) : Prop :=
+  Call.ok g ∧ NoOwn Call (IdleW L) g ∧ NoOwn Call (InRange (L.p + BitVec.ofNat 64 poolWorkers) 16) g
+
+/-- **The library's states in which the site's steps are classified** (`Gen.Classified`'s `Lc`): `x64Lw`, and owning
+no tracked byte (the pool's block, the records and the claims' outputs are live blocks or image: `AllocCalls`). -/
+def x64Lg (L : PoolLayout) (P : Gen.Site) (g : G) : Prop := x64Lw Call L g ∧ NoOwn Call P.Trk g
+
 /-- **The site's steps as the invariant reads them** (the x86 instance of `Inv/Gen`, the classification `C` and the
 site `P` of a site at the layout `L`): `x64Rd` reads the machine faithfully; a free worker may write `x64Own`; the
 site's threads and the pool's words are `L`'s; the site's static premises; every step of a thread at a phase is
@@ -168,7 +179,8 @@ are its regions of `L` (`x64Pv`); a thread stands at `out` only at the
 site's `out`; a free worker, running with an empty buffer, steps or
 stands at a stop; a measure falls at each move that stays at a phase (`Gen.Dec`: the claims' termination, the loops'
 bounds), and only a free worker's state waits on a futex (what `Gen.live_out` asks). -/
-structure X64Inst (L : PoolLayout) (C : Gen.Cls MachineState) (P : Gen.Site) (out : Int64) : Prop where
+structure X64Inst (L : PoolLayout) (C : Gen.Cls MachineState) (P : Gen.Site) (out : Int64) (Lg : G → Prop) :
+    Prop where
   laws : Gen.Laws (arch lib Call Spawn) x64Rd
   own : C.own = x64Own L
   pv : C.pv = x64Pv L
@@ -178,7 +190,7 @@ structure X64Inst (L : PoolLayout) (C : Gen.Cls MachineState) (P : Gen.Site) (ou
   T : P.T = L.T
   words : P.gen = L.p ∧ P.ctr = L.p + 128#64 ∧ P.ent = L.p + BitVec.ofNat 64 poolEntry ∧ P.exi = L.p + 384#64
   ok : P.Ok
-  cls : Gen.Classified (arch lib Call Spawn) x64Rd C P
+  cls : Gen.Classified (arch lib Call Spawn) x64Rd C P Lg (x64Lw Call L)
   held : Gen.HeldCls (arch lib Call Spawn) x64Rd C P Call.own
   out : ∀ l, C.ph l = some .out → l.pc = out
   freeSafe : ∀ (S : Sys MachineState DataMem Ent G) i t p, S.thr i = some t → t.mode = .run → S.buf i = [] →
@@ -319,7 +331,7 @@ structure SitePrem (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMe
   fenced : BufFenced (S0.buf 0)
   buf0 : ∀ e ∈ (S0.buf 0).flatten, ∀ x ∈ e.bytes, X64.Mine L H x.1
   /-- The x86 instance of the invariant at this site (`X64Inst`). -/
-  inst : X64Inst lib Call Spawn L d.cls d.site out
+  inst : X64Inst lib Call Spawn L d.cls d.site out (x64Lg Call L d.site)
   /-- The pool's legal state at `S0` (`Gen.PoolOk`): the end state of the window before, by `Gen.legal_next`. -/
   legal0 : Gen.PoolOk (arch lib Call Spawn) x64Rd d.cls d.site S0
   /-- The idle facts at `S0` (`IdleAt`), handed on with the legal state by the window before. -/
