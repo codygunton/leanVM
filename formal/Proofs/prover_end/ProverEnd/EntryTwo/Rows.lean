@@ -32,7 +32,7 @@ open ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Statement ProverAsm.Statement.Closed
 open ProverAsm.Witness ProverAsm.Witness.ColdLib ProverAsm.Witness.ColdCall ProverAsm.Witness.EntryProve
 open ProverAsm.Witness.SmallInput
-open ProverX64V3Clmul.DispKit (Trace exists_trace BackFrom CallOff)
+open ProverX64V3Clmul.DispKit (Trace trace_exists BackFrom CallOff)
 open ProverX64V3Clmul.Execute.ExecOnce ProverX64V3Clmul.Shim.ExecuteJoin
 open ProverX64V3Clmul.Shim.ProveJoin ProverX64V3Clmul.Shim.ProveJoin.Example
 open Frozen.P08 (exitHost)
@@ -209,8 +209,8 @@ attribute [local instance high] host2
 
 theorem end_of {σ : RtState} {K : BitVec 64 → Prop} {m0 : MachineData} {ra : BitVec 64} (B : Base thr σ K m0 4096) (h1 : 2 ^ 31 ≤ ra.toNat) (h2 : ∀ l ∈ stopEntries, Int64.ofBitVec ra ≠ Kraken.label! l) :
     ∃ r r', EndPremises thr K σ m0 (atCall xI aI ra m0) (args xI aI) r r' bumpW := by
-  obtain ⟨r, hr, h0⟩ := exists_trace ⟨atCall xI aI ra m0, Kraken.label! proveLabel⟩
-  obtain ⟨r', hr', h0'⟩ := exists_trace ⟨atCall xI aI ra m0, Kraken.label! executeLabel⟩
+  obtain ⟨r, hr, h0⟩ := trace_exists (fun _ h ↦ False.elim h) ⟨atCall xI aI ra m0, Kraken.label! proveLabel⟩
+  obtain ⟨r', hr', h0'⟩ := trace_exists (fun _ h ↦ False.elim h) ⟨atCall xI aI ra m0, Kraken.label! executeLabel⟩
   exact ⟨r, r', {
     code := loaded
     placed := placement

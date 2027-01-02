@@ -70,7 +70,7 @@ end
 evaluation on the layout.
 `LibDf`: `bcmp` and the two setups return with the direction flag clear. An assumption on the process.
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
-theorem prove_published_on_file {Lb Rf tp} {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} (hX : lay.structuralOkExt spec X = true)
+theorem prove_published_on_file {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} (hX : lay.structuralOkExt spec X = true) {Lb Rf tp}
     (hlay : ProverAsm.Runtime.X64.proverLayoutOk spec lay X = true) :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∀ {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw cd : Nat} {M : BitVec 64 → Prop}

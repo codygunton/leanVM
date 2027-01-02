@@ -35,9 +35,9 @@ public section
 /-- **A call of Prove with the pool set up, in a process that loaded a checked file**: it comes to a return with an error of the input, to the end of the build, or to a failed allocation. No end is listed as a stop inside a setup.
 `LibDf`: `bcmp` and the two setups return with the direction flag clear. An assumption on the process.
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
-theorem prove_warm_on_loaded {Lb Rf tp} {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
+theorem prove_warm_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     -- Checks on the layout and the file.
-    (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true) :
+    (hX : lay.structuralOkExt spec X = true) {Lb Rf tp} (hok : proverFileOk spec lay X bs = true) :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∃ kp cd, (∃ k ks ke, RunPlaces kp cd k ks ke) ∧ ∀ {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw : Nat} {M : BitVec 64 → Prop}
       {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type}

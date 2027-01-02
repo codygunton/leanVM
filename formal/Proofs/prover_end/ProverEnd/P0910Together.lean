@@ -1,6 +1,6 @@
 import ProverX64V3Clmul.Runtime.Witness.Joint.ColdKeys
 import ProverX64V3Clmul.Execute.ExecOnce.ProveStacks
-import ProverX64V3Clmul.Runtime.TraceExists
+import ProverX64V3Clmul.Runtime.TraceBack
 import ProverEnd.BuildOnLoaded
 
 /-!
@@ -13,7 +13,7 @@ the build after the cuts that it passed and before the next; or it is at no stat
 comes from the random keys (`startEnds_of_keys`).
 
 On `ColdLib.host2` every premise of that run holds together, the random keys among them (`cold_keys`), with one execution
-from the entry (`exists_trace`). So both examples below have no premise left:
+from the entry (`trace_exists`). So both examples below have no premise left:
 
 - `prove_build_each`, P.09's and P.10's run on the premises one by one;
 - `prove_build_of_call`, the same with the call on a file given as one premise (`CallOnFile`).
@@ -38,7 +38,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.End (EntryTypes)
 open ProverAsm.Model.Orch (Callees)
 open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
-open ProverX64V3Clmul.DispKit (Trace exists_trace)
+open ProverX64V3Clmul.DispKit (Trace trace_exists)
 open ProverX64V3Clmul.Shim.StartK (startEnds_of_keys)
 open ProverAsm.Witness ProverAsm.Witness.ColdLib ProverAsm.Witness.ColdCall ProverAsm.Witness.EntryProve
 open ProverAsm.Witness.EntryLoaded (wInput)
@@ -60,11 +60,11 @@ example {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) : ∃ (b : P
   obtain ⟨_, _, k, ks, ke, W⟩ := runPlaces P.list
   obtain ⟨_, _, _, _, _, E⟩ := P.secs
   obtain ⟨ex, hex⟩ := P.halts
-  obtain ⟨r, hr, h0⟩ := exists_trace ⟨b.m0, Host.addrOf b.k⟩
+  obtain ⟨r, hr, h0⟩ := trace_exists (fun _ h ↦ False.elim h) ⟨b.m0, Host.addrOf b.k⟩
   obtain ⟨_, B, h1, h2, h3⟩ := proveLibraryDf_of_stacks P.runtime P.df P.stack P.worker
   exact ⟨b, M, cd, ex, hex, r, hr, h0, prove_build_each (md := .any) (C₀ := C₀) trivial P.list P.more P.prove P.execution
     W.once W.segments W.walk P.link E P.exec P.objects B P.getenv h1 h2 h3 P.legal P.kept P.valid P.rate
-    (startEnds_of_keys P.list B P.tables hrk P.legal.image) hex (replayFactsOf hex) (replayParts_of_execute hex _) hr h0⟩
+    (startEnds_of_keys P.list B P.tables hrk P.legal.image) hex (replayFactsOf hex) (replayParts_of_execute hex _) hr (by rw [h0]; have h := P.base; rw [P.entry] at h; exact h) h0⟩
 
 /-- **P.09 and P.10 on `host2`, by `prove_build_of_call`**: the call on a file (`CallOnFile`), the library's
 contracts, the stacks and the random keys hold together, so the same run follows. -/
@@ -77,12 +77,12 @@ example {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) : ∃ (b : P
   obtain ⟨b, R, M, Sw, cd, P, hrk, -, -⟩ := cold_keys (Sl := 400) (Nat.le_refl _)
   obtain ⟨_, _, k, ks, ke, W⟩ := runPlaces P.list
   obtain ⟨ex, hex⟩ := P.halts
-  obtain ⟨r, hr, h0⟩ := exists_trace ⟨b.m0, Host.addrOf b.k⟩
+  obtain ⟨r, hr, h0⟩ := trace_exists (fun _ h ↦ False.elim h) ⟨b.m0, Host.addrOf b.k⟩
   have F : CallOnFile b wInput R tbP (tbP + addrOf workerIdDtpoffLabel)
       (PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel) M none :=
     ⟨P.list, P.more, P.link, P.secs, P.exec, P.objects, P.tables, P.legal, P.kept⟩
   exact ⟨b, M, cd, ex, hex, r, hr, h0, prove_build_of_call (C₀ := C₀) (md := .any) trivial ⟨P.legal.hyp.align, P.legal.hyp.df⟩
     ⟨P.prove, P.execution, W.once, W.segments, W.walk⟩ F P.runtime P.df P.getenv P.stack P.worker hrk P.valid P.rate hex
-    hr h0⟩
+    hr (by rw [h0]; have h := P.base; rw [P.entry] at h; exact h) h0⟩
 
 end ProverEnd

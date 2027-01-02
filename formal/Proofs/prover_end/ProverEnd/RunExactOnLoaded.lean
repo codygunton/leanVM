@@ -39,9 +39,9 @@ public section
 /-- **One call of Prove in a process that loaded a checked file, whose stop entries have different addresses.**
 `LibDf`: `bcmp` and the two setups return with the direction flag clear. An assumption on the process.
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
-theorem prove_run_allocOnly_on_loaded {Lb Rf tp} {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
+theorem prove_run_allocOnly_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     -- Checks on the layout and the file.
-    (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true)
+    (hX : lay.structuralOkExt spec X = true) {Lb Rf tp} (hok : proverFileOk spec lay X bs = true)
     -- One more check on the layout, which `proverFileOk` is not known to give: no other label is at a stop entry's address.
     (hap : stopsApart spec lay X = true)
     -- The layout has an address for the C library's `abort`, which `stopsApart` allows to be absent.

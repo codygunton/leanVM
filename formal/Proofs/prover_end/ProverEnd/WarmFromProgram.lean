@@ -65,13 +65,13 @@ theorem warm_execution_from_program_on (shape : CallShape)
     -- The state at the call, and the program is the input's.
     (I : @ProgramCall shape _ rt T σ x program bl tb off H m) (hP : ProgramOf x program) (hsp : Spelled x) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `e` is one execution from `cpu::prove`'s entry.
-    (ht : Trace e) (h0 : e 0 = ⟨m, Host.addrOf k⟩)
+    (ht : Trace e) (hbase : (e 0).data.fsBase = Host.tp) (h0 : e 0 = ⟨m, Host.addrOf k⟩)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     ∃ n, Met e (@ProgramWarmEnd shape _ Block (progCtx k rt T σ m) tb off cd H x program bl) n := by
   let := shape
   obtain ⟨_, B, h1, h2, h3⟩ := proveLibraryDf_of_stacks hRC hdk hT hSw
-  exact program_warm_trace hpool hfit hl hm hk hcd L E B hge h1 h2 h3 I ((startProgram_iff hv).2 ⟨hsp, hP⟩) hv hρ ht h0 hex (replayFactsOf hex) (replayParts_of_execute hex _)
+  exact program_warm_trace hpool hfit hl hm hk hcd L E B hge h1 h2 h3 I ((startProgram_iff hv).2 ⟨hsp, hP⟩) hv hρ ht hbase h0 hex (replayFactsOf hex) (replayParts_of_execute hex _)
 
 /-- **The same for a program with function ranges and source lines.**
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`hrule`). -/
@@ -91,11 +91,11 @@ theorem warm_execution_from_caller
     -- The state at the call, and the program is the input's.
     (I : @ProgramCall callerShape _ rt T σ x program bl tb off H m) (hP : ProgramOf x program) (hsp : Spelled x) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `e` is one execution from `cpu::prove`'s entry.
-    (ht : Trace e) (h0 : e 0 = ⟨m, Host.addrOf k⟩)
+    (ht : Trace e) (hbase : (e 0).data.fsBase = Host.tp) (h0 : e 0 = ⟨m, Host.addrOf k⟩)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     ∃ n, Met e (@ProgramWarmEnd callerShape _ Block (progCtx k rt T σ m) tb off cd H x program bl) n :=
-  warm_execution_from_program_on callerShape hpool hfit hl hm hk hcd L E hRC hdk hge hT hSw hrule I hP hsp hv hρ ht h0 hex
+  warm_execution_from_program_on callerShape hpool hfit hl hm hk hcd L E hRC hdk hge hT hSw hrule I hP hsp hv hρ ht hbase h0 hex
 
 /-- **Where each execution of a call of `cpu::prove` with `TOPOLOGY` set comes to**, for a caller that has the program in memory with the layout `shape`. `T`: the stack below the call.
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
@@ -113,13 +113,13 @@ theorem set_execution_from_program_on (shape : CallShape)
     -- The state at the call, and the program is the input's.
     (I : @ProgramCall shape _ rt T σ x program bl tb off H m) (hP : ProgramOf x program) (hsp : Spelled x) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `e` is one execution from `cpu::prove`'s entry.
-    (ht : Trace e) (h0 : e 0 = ⟨m, Host.addrOf k⟩)
+    (ht : Trace e) (hbase : (e 0).data.fsBase = Host.tp) (h0 : e 0 = ⟨m, Host.addrOf k⟩)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     ∃ n, Met e (@ProgramRunEnd shape _ true (fun _ ↦ False) (ProverX64V3Clmul.Execute.ExecOnce.PoolStops (progCtx k rt T σ m) tb off) Block (progCtx k rt T σ m) tb off cd (rt.budget + 5896) H x program bl) n := by
   let := shape
   obtain ⟨_, B, h1, h2, h3⟩ := proveLibraryDf_of_stacks hRC hdk hT hSw
-  exact program_run_set_trace htopo hl hm hk hcd L E B hge h1 h2 h3 I ((startProgram_iff hv).2 ⟨hsp, hP⟩) hv hρ ht h0 hex (replayFactsOf hex) (replayParts_of_execute hex _)
+  exact program_run_set_trace htopo hl hm hk hcd L E B hge h1 h2 h3 I ((startProgram_iff hv).2 ⟨hsp, hP⟩) hv hρ ht hbase h0 hex (replayFactsOf hex) (replayParts_of_execute hex _)
 
 /-- **The same for a program with function ranges and source lines.**
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`hrule`). -/
@@ -137,11 +137,11 @@ theorem set_execution_from_caller
     -- The state at the call, and the program is the input's.
     (I : @ProgramCall callerShape _ rt T σ x program bl tb off H m) (hP : ProgramOf x program) (hsp : Spelled x) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `e` is one execution from `cpu::prove`'s entry.
-    (ht : Trace e) (h0 : e 0 = ⟨m, Host.addrOf k⟩)
+    (ht : Trace e) (hbase : (e 0).data.fsBase = Host.tp) (h0 : e 0 = ⟨m, Host.addrOf k⟩)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     ∃ n, Met e (@ProgramRunEnd callerShape _ true (fun _ ↦ False) (ProverX64V3Clmul.Execute.ExecOnce.PoolStops (progCtx k rt T σ m) tb off) Block (progCtx k rt T σ m) tb off cd (rt.budget + 5896) H x program bl) n :=
-  set_execution_from_program_on callerShape htopo hl hm hk hcd L E hRC hdk hge hT hSw hrule I hP hsp hv hρ ht h0 hex
+  set_execution_from_program_on callerShape htopo hl hm hk hcd L E hRC hdk hge hT hSw hrule I hP hsp hv hρ ht hbase h0 hex
 
 end
 

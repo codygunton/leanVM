@@ -23,7 +23,7 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Runtime.LibcW
 open ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Statement ProverAsm.Statement.Closed
 open ProverAsm.Witness ProverAsm.Witness.ColdLib ProverAsm.Witness.LibHost ProverAsm.Witness.SmallInput
-open ProverX64V3Clmul.DispKit (Trace exists_trace BackFrom)
+open ProverX64V3Clmul.DispKit (Trace trace_exists BackFrom)
 open ProverX64V3Clmul.Shim.ExecuteJoin
 open ProverX64V3Clmul.Shim.ProveJoin ProverX64V3Clmul.Shim.ProveJoin.Example
 
@@ -196,7 +196,7 @@ private theorem ret_returns {s : BitVec 64} (hs : s ≠ 0#64) : ∃ (entry : Int
   have d7 := placed_get hk (j := 7) rfl
   have d8 := placed_get hk (j := 8) rfl
   have hret : retOf (mB 1 ra s 0) = Int64.ofBitVec ra := mB_ret (by decide)
-  obtain ⟨r, hr, h0⟩ := exists_trace ⟨mB 1 ra s 0, Host.addrOf (k + 8)⟩
+  obtain ⟨r, hr, h0⟩ := trace_exists (fun _ h ↦ False.elim h) ⟨mB 1 ra s 0, Host.addrOf (k + 8)⟩
   have he : KeepsOff thr (retOf (mB 1 ra s 0)) r bumpW := hret ▸ keeps_off h1 hr
   have hP := mB_proper (ρ := 1) (ra := ra) (s := s) (v := 0) (by decide) h1 h2
   have e1 : r 1 = after (mB 1 ra s 0) := trace_step hr h0 (ret_step d8 ret_mapped (by show (0x40000008#64).toNat + 8 ≤ 2 ^ 64; decide))
@@ -255,7 +255,7 @@ private theorem store_refused {m : MachineData} {ra v : BitVec 64} {k : Nat} (h1
   have d6 := placed_get hk (j := 6) rfl
   have d7 := placed_get hk (j := 7) rfl
   have d8 := placed_get hk (j := 8) rfl
-  obtain ⟨r, hr, h0⟩ := exists_trace ⟨m, Host.addrOf (k + 7)⟩
+  obtain ⟨r, hr, h0⟩ := trace_exists (fun _ h ↦ False.elim h) ⟨m, Host.addrOf (k + 7)⟩
   have he : KeepsOff thr (retOf m) r bumpW := hret ▸ keeps_off h1 hr
   have hq : (args (xR 5) aI).R 0x31000020#64 := in_byte
   have hmap : Mapped m.dmem 0x31000020#64 8 := fun i hi ↦ hsome _ (by bv_omega) (by bv_omega)

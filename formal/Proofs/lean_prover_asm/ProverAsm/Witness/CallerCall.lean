@@ -675,10 +675,10 @@ theorem call_premises [End] {L : CallShape} {ws : List Nat} {bl : List HeapBlock
 with two threads; the statement's executor halts on the input. What this does not show is in the module's text. -/
 theorem programCall_witness : ∃ (_ : Host) (rt : Runtime) (T Sw k cd : Nat) (σ : RtState) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program)
     (bl : List HeapBlock) (tb : BitVec 64) (off : Nat) (H : BitVec 64 → Prop) (m : MachineData) (Lw : List HeapBlock), CallerPremises rt T Sw k cd σ x program bl tb off H m Lw ∧
-      TopologyAt 2 m.dmem := by
+      TopologyAt 2 m.dmem ∧ (∀ a, ¬ Host.library.entry a) ∧ m.fsBase = Host.tp := by
   obtain ⟨_⟩ := WarmProve.end_exists
-  obtain ⟨k, cd, Sw, h⟩ := call_premises shaped_caller
-  exact ⟨host2, _, _, Sw, k, cd, _, _, _, _, _, _, _, _, _, h⟩
+  obtain ⟨k, cd, Sw, h1, h2⟩ := call_premises shaped_caller
+  exact ⟨host2, _, _, Sw, k, cd, _, _, _, _, _, _, _, _, _, h1, h2, fun _ h ↦ False.elim h, rfl⟩
 
 /-- **The same premises hold together at the C entry's call of `cpu::prove`** (`shimShape`): the program has no function and no source line. The state is not shown to be one that a run of the
 C entry reaches. -/
