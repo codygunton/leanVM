@@ -293,7 +293,7 @@ theorem drawn_step {S0 Sw offS : Nat} (hB : BusCalls c.rt S0 Sw c.tb c.cell offS
   have hf := leafJob_allocs hB.list
   have e : (⟨c.m0, Host.addrOf (k + c0.i)⟩ : MachineState) = ⟨c.m0, Kraken.label! proveBalanceLabel⟩ := by rw [show Kraken.label! proveBalanceLabel = _ from hp.label (j := 0) rfl]; rfl
   have hDS : ProverAsm.Statement.TranscriptTier.duplexStack + fsz ≤ c.S := Nat.le_trans (by decide : _ ≤ 73728) (by omega)
-  have run := quiet_to776 hp (hmal.up (S' := S0 + 16) (by omega)) hlay hD hE.call.inputs (by omega) hDS
+  have run := quiet_to776 hp (hmal.up (S' := S0 + 16) (by omega)) hlay hD hE.call.inputs hE.call.pre.rt.2.1 (by omega) hDS
   rw [e] at run
   refine run.mono fun st h ↦ ?_
   rcases h with (⟨i, d, r, hi, h1, h2, h3, h4, h5⟩ | ⟨d, h1, h2, h3, h4⟩) | ⟨g, hA⟩

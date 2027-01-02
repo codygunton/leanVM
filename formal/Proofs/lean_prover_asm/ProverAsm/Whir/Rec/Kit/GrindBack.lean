@@ -64,7 +64,7 @@ theorem heap_of (H : Home') (hk : Kept' F blocks ps m0 σ' lines own m) (hps : P
     exact Fragment.apart_of_disjoint p p' w w' fun q h1 h2 ↦ live_not_both hk.la (hl b hb) (hl b' hb') hne h1 h2
 
 /-- What a call of `grind` leaves of the `ProverState`: nothing found and the state as it was, or the nonce `x` bound and sent. AL tells which. -/
-@[expose] def Ground (sp : Sponge) (proof : List UInt8) (openings : List (List UInt8)) (pb : PsBufs) (ps : BitVec 64) (v : VecHdr) (m' : MachineData) : Prop :=
+def Ground (sp : Sponge) (proof : List UInt8) (openings : List (List UInt8)) (pb : PsBufs) (ps : BitVec 64) (v : VecHdr) (m' : MachineData) : Prop :=
   (grindFound sp = none ∧ (reg m' .rax).setWidth 8 = 1 ∧ ProverAsm.Statement.Whir.ProverStateAt m'.dmem ps sp proof openings (withProof pb v)) ∨
     ∃ x, grindFound sp = some x ∧ (reg m' .rax).setWidth 8 = 0 ∧
       ProverAsm.Statement.Whir.ProverStateAt m'.dmem ps (Id.run (absorbNonce (m := Id) keccakF1600 sp x)).2 (proof ++ x.toBytes) openings (withProof pb v)
