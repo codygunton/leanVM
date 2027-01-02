@@ -101,13 +101,9 @@ omit [Host] in
 theorem startStatics_apart : ∀ l ∈ startStatics, (Obj.static l).In proveImageAll ∧ Obj.static l ≠ .static (gPowTablesLabel, 56) := by
   decide +kernel
 
-set_option maxHeartbeats 4000000 in
-set_option profiler true in
-set_option profiler.threshold 200 in
-/-- **`execute_with` writes no byte of `TABLES`**, where none is in a live block. -/
-theorem tables_not_written (himg : CallImage proveImageAll σ0 tb off n unit R buf cap m0)
-    (hq : InRange (addrOf gPowTablesLabel) 56 q) (hl : ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q) :
-    ¬ (readyVocab tb cell off σs ms).writes σ d H q := by
+/-- The statics and cells that a call may write, and `start`'s statics, are not `TABLES`' bytes. -/
+theorem kept_off (himg : CallImage proveImageAll σ0 tb off n unit R buf cap m0) (hq : InRange (addrOf gPowTablesLabel) 56 q) :
+    (∀ l ∈ keptStatics, ¬ InRange (addrOf l.1) l.2 q) ∧ (∀ l ∈ keptCells, ¬ InRange (tb + addrOf l.1) l.2 q) ∧ ¬ StartStatic q := by
   have ob : ∀ {a : Obj}, a.In proveImageAll → a ≠ .static (gPowTablesLabel, 56) → ¬ InRange (a.at tb).1 (a.at tb).2 q :=
     fun ha hn hx ↦ objs_off himg ha (b := .static (gPowTablesLabel, 56)) (by decide +kernel) hn hx hq
   have st : ∀ (l : Label × Nat), (Obj.static l).In proveImageAll → Obj.static l ≠ .static (gPowTablesLabel, 56) →
@@ -118,8 +114,15 @@ theorem tables_not_written (himg : CallImage proveImageAll σ0 tb off n unit R b
   have clk : ∀ l ∈ keptCells, ¬ InRange (tb + addrOf l.1) l.2 q := fun l h ↦ cl l (keptCells_ok l h)
   have hss : ¬ StartStatic q := fun ⟨l, hl, hx⟩ ↦ by
     exact st l (startStatics_apart l hl).1 (startStatics_apart l hl).2 hx
+  exact ⟨stk, clk, hss⟩
+
+/-- **`execute_with` writes no byte of `TABLES` but through its own table's bytes**, where none is in a live block. -/
+theorem execWrites_tables (himg : CallImage proveImageAll σ0 tb off n unit R buf cap m0)
+    (hq : InRange (addrOf gPowTablesLabel) 56 q) (hl : ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q) :
+    ¬ ExecWrites tb cell off σ d H q := by
+  obtain ⟨stk, clk, hss⟩ := kept_off himg hq
   have hstill : ∀ {d}, Still tb d q := .inr (.inl ⟨(gPowTablesLabel, 56), by decide +kernel, hq⟩)
-  rintro ((⟨-, hp | hp⟩ | ⟨-, hp | hp | hp | ⟨line, hl1, hp⟩⟩ | ⟨T, pool, wp, sc, h2, hn, hp⟩) | ⟨-, hp⟩)
+  rintro ((⟨-, hp | hp⟩ | ⟨-, hp | hp | hp | ⟨line, hl1, hp⟩⟩ | ⟨T, pool, wp, sc, h2, hn, hp⟩))
   · exact stk (topologyLabel, 24) (by decide +kernel) hp
   · obtain ⟨r, hr, hx⟩ := hp
     simp only [topoStatics, List.mem_cons, List.not_mem_nil, or_false] at hr
@@ -153,6 +156,14 @@ theorem tables_not_written (himg : CallImage proveImageAll σ0 tb off n unit R b
     · exact (hn.2.2.2.2 q (.inl hp)).2 hstill
     · exact (lateMem_iff.mp hp).elim (fun hp ↦ (hn.2.2.2.2 q (.inr (.inr (.inr ⟨h2, hp⟩)))).2 hstill) hss
     · exact (hn.2.2.2.2 q (.inr (.inl hp))).2 hstill
+
+/-- **`execute_with` writes no byte of `TABLES`**, where none is in a live block. -/
+theorem tables_not_written (himg : CallImage proveImageAll σ0 tb off n unit R buf cap m0)
+    (hq : InRange (addrOf gPowTablesLabel) 56 q) (hl : ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q) :
+    ¬ (readyVocab tb cell off σs ms).writes σ d H q := by
+  obtain ⟨stk, -, -⟩ := kept_off himg hq
+  rintro (hw | ⟨-, hp⟩)
+  · exact execWrites_tables himg hq hl hw
   · exact stk (tableLabel, tableBytes) (by decide +kernel) hp
 
 /-- **A call that writes and frees none of `TABLES`' bytes keeps it built.** -/
