@@ -176,4 +176,6 @@ end
 
 end
 
+#guard_axioms own_walk
+
 end ProverAsm.Bus.X64.Balance.Decompose
