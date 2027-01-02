@@ -37,7 +37,7 @@ theorem obj_at (hF : HostFacts G C) {l : Label} (hl : l ∈ proveLabels) {n : Na
   exact ⟨hn, by dsimp only; omega⟩
 
 /-- The read-only data. -/
-theorem read_only (hF : HostFacts G C) : ∀ r ∈ readOnly, ReadOnly r ∧ 0 < r.2 ∧ 8 ≤ r.1.toNat := fun r hr ↦ by
+theorem read_only (hF : HostFacts G C) : ∀ r ∈ readOnly, Read r ∧ 0 < r.2 ∧ 8 ≤ r.1.toNat := fun r hr ↦ by
   rcases List.mem_append.mp hr with hr | hr
   · rcases List.mem_append.mp hr with hr | hr
     · refine ⟨read_tables hF recTables_mem r hr, ?_⟩

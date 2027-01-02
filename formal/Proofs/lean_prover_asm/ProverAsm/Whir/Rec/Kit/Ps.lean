@@ -119,7 +119,7 @@ theorem vecBytes_of {a : BitVec 64} {v : VecHdr} {bs : List UInt8} (h : BytesVec
     · rw [hz]; exact ⟨by decide, by unfold NoWrap; have := v.ptr.isLt; simp; omega⟩
     · have hm := (hb (v.ptr, 1 * v.cap.toNat) (by unfold VecHdr.block; rw [ite_eq_right hz]; exact List.mem_singleton_self _)).1
       rw [Nat.one_mul] at hm
-      exact ⟨(hla.2.2 _ hm).2.2.2.1, (hla.2.2 _ hm).2.1⟩
+      exact ⟨Nat.lt_trans (hla.2.2 _ hm).2.2.2.1 (by decide), (hla.2.2 _ hm).2.1⟩
   have lt : ∀ x : BitVec 64, x.toNat < 2 ^ 64 := fun x ↦ x.isLt
   exact ⟨ProverAsm.Bus.X64.usizeAt_of_wordAt w0 (lt _), ProverAsm.Bus.X64.usizeAt_of_wordAt w8 (lt _), ProverAsm.Bus.X64.usizeAt_of_wordAt w16 (by omega), hle, hc.1, h0,
     by have := hc.2; unfold NoWrap at this ⊢; omega, hby⟩
