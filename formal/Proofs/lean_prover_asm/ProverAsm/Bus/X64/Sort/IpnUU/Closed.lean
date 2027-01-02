@@ -60,7 +60,7 @@ theorem ipnsort_few (hp : SortPlaced) (hS : 15072 ≤ S) (rt : Runtime) {xs : Li
 /-- **`ipnsort<(usize, usize)>` returns, the slice sorted and the hole left alone.** -/
 theorem ipnsort_hole (hp : SortPlaced) (hS : 110896 ≤ S) (rt : Runtime) :
     SortHoleSpec ipnsortUULabel rt S PairAt 16 21 (List.Pairwise LexLe) :=
-  sort_hole pairAt_mapped (ipnsort_closed hp hS) rt
+  sort_hole pairAt_mapped rt fun _ _ => ipnsort_closed hp hS _
 
 end
 
