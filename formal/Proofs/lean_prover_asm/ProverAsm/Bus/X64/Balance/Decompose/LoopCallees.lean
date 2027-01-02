@@ -42,12 +42,6 @@ sym_walk claimWP := run ProverX64V3Clmul.Bus.LeafColumnClaimGrowOne.code (jumpTa
 
 public section
 
-theorem pair_callee : pairGrowOneLabel ∈ balanceCallees := by decide +kernel
-
-theorem claims_callee : columnClaimGrowOneLabel ∈ balanceCallees := by decide +kernel
-
-theorem form_callee : ProverAsm.Contract.Bus.Callees.accumulateFormLabel ∈ balanceCallees := by decide +kernel
-
 theorem bits_call : (4915, rustAllocLabel) ∈ (callsIn balanceCode 0 balanceCode.length).map fun c ↦ (c.1, c.2.getD "") := by decide +kernel
 
 theorem point_call : (5290, rustAllocLabel) ∈ (callsIn balanceCode 0 balanceCode.length).map fun c ↦ (c.1, c.2.getD "") := by decide +kernel
