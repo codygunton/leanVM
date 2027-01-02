@@ -69,7 +69,7 @@ def SiteG [Kraken.Labels] (K : DispSite) (c : OCall) (bl : List Region) (x : Bit
 among `calls`. Claim `cl` writes the bytes `Wc cl`, its worker's slot among them, keeps blocks `bs` and leaves `Q cl bs` there. `ids`: a claim may read its worker's number. -/
 structure SiteJobB [Host] (K : DispSite) (c : OCall) (bl : List Region) (d0 : MachineData) (n S : Nat) (ids : Prop) (W : Slots) (J R Bf : BitVec 64 → Prop)
     (Wc : Claim → BitVec 64 → Prop) (Q : Claim → List Region → DataMem → Prop) (calls : List LibSite) : Prop where
-  lt : n < 2 ^ 48
+  lt : n < 2 ^ 58
   use : ∀ e : DataMem, (∀ x, SiteG K c bl x → e.get? x = d0.dmem.get? x) → SlotUse c.X.T n J W (fun _ ↦ R) Wc Q e
   post : ∀ cl bs d d', ClaimOf c.X.T n cl → Q cl bs d → (∀ q, Wc cl q ∨ InRegions bs q → d'.get? q = d.get? q) → Q cl bs d'
   run : ∃ N : Claim → Nat, ∀ e : DataMem, (∀ x, SiteG K c bl x → e.get? x = d0.dmem.get? x) →
@@ -84,7 +84,7 @@ structure SiteJobB [Host] (K : DispSite) (c : OCall) (bl : List Region) (d0 : Ma
 /-- **The job at the head** (`SiteJobB`) whose claims keep blocks in their workers' slots only: claim `cl` leaves `Q cl`. -/
 structure SiteJob [Host] (K : DispSite) (c : OCall) (bl : List Region) (d0 : MachineData) (n S : Nat) (W : Slots) (J R Bf : BitVec 64 → Prop)
     (Wc : Claim → BitVec 64 → Prop) (Q : Claim → DataMem → Prop) (calls : List LibSite) : Prop where
-  lt : n < 2 ^ 48
+  lt : n < 2 ^ 58
   pos : 0 < n
   use : ∀ e : DataMem, (∀ x, SiteG K c bl x → e.get? x = d0.dmem.get? x) → SlotUse c.X.T n J W (fun _ ↦ R) Wc (fun cl _ ↦ Q cl) e
   post : ∀ cl d d', ClaimOf c.X.T n cl → Q cl d → (∀ q, Wc cl q → d'.get? q = d.get? q) → Q cl d'
@@ -681,6 +681,10 @@ theorem apart_mem2 {l : List Region} (h : l.Pairwise fun a b ↦ Apart a.1 a.2 b
   · exact hp i j hi hj hij
   · exact absurd rfl hne
   · exact (hp j i hj hi hij).symm
+
+/-- **A block that is new after the dispatch** is in memory that the library hands out, or in an old line. -/
+theorem JobEndB.newLive (E : JobEndB K k c W Bf Q n σc lines d0 σ' lines' cs st1) : ∀ b ∈ σ'.live, b ∈ σc.live ∨ ∀ q, InRange b.1 b.2 q → Born σc d0.dmem q ∨ LineB c lines q := fun b hb ↦
+  or_iff_not_imp_left.mpr fun hn q hq ↦ (E.born b hb hn q hq).elim (fun h ↦ .inl (.inl h)) fun h ↦ h.elim (fun h ↦ .inl (.inr h)) .inr
 
 /-- **The run goes on after the dispatch**, and holds the slots' blocks too. The blocks of one slot have positive sizes, no two of them the same. -/
 theorem JobEnd.run {Q : Claim → DataMem → Prop} (he : OEntry c) (hK : SiteFit K) (hf : ImgFree c) (hr : ORun c lines bl sp' pf' pv σc d0) (hrsp : rspOf d0 = c.l + 16#64) (hdf : d0.df = false) (hBf : ∀ q, Bf q → Ours c bl q)

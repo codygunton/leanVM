@@ -491,7 +491,7 @@ theorem sums_run (hp : Placed code k) (he : OEntry c) (hvt : NoWrap (addrOf sumK
     exact H.zero i hi
   obtain ⟨e1, e2⟩ := sums_end hinv h9 hz hC.tiles fun cl hcl ↦ (hC.holds cl hcl).1
   have hBf : ∀ q, InRange suP (24 * c.n) q → Ours c ((suP, 24 * c.n) :: (sumBl c inP hs hd ho tn gs ++ inB inP :: c.mv.taken)) q := fun q hq ↦ .inr ⟨_, List.mem_cons_self .., hq⟩
-  obtain ⟨R', K⟩ := hR.siteO hK he L.free H.s.in_.at_.rsp H.s.in_.at_.df E.site hBf E.keep (nb := []) (fun b hb ↦ absurd hb List.not_mem_nil) List.Pairwise.nil
+  obtain ⟨R', K⟩ := hR.siteO hK he L.free H.s.in_.at_.rsp H.s.in_.at_.df E.site hBf E.keep E.newLive (nb := []) (fun b hb ↦ absurd hb List.not_mem_nil) List.Pairwise.nil
   have hsh : ∀ q, LineB c lines q ∨ c.X.W lines st.data.dmem q → c.X.Shared lines st.data.dmem q := fun q hq ↦ hq.elim (fun hq ↦ .inl (.inr (.inr hq))) fun hq ↦ .inl hq
   have hsv := saved_keep he hR H.s.in_.at_.saved K fun q hq ↦ by
     rcases hq with hq | hq | hq

@@ -536,7 +536,7 @@ theorem folds_run (hp : Placed code k) (he : OEntry c) (hvt : NoWrap (addrOf fol
   rw [← hz] at hC
   obtain ⟨tn, hF⟩ := foldsOut_of hC E.site.rt.2.1 (fun w hw ↦ (E.site.tls w hw).2.1) E.born
   have hBf : ∀ q, foldBf ho gs.length q → Ours c (foldBlk hs hd ho ++ inB inP :: c.mv.taken) q := fun q hq ↦ .inr ⟨_, List.mem_append_left _ (List.mem_append_left _ (H.s.out_mem hq)), hq⟩
-  obtain ⟨R', K⟩ := hR.siteO hK he L.free H.s.in_.at_.rsp H.s.in_.at_.df E.site hBf E.keep hF.new hF.apart
+  obtain ⟨R', K⟩ := hR.siteO hK he L.free H.s.in_.at_.rsp H.s.in_.at_.df E.site hBf E.keep E.newLive hF.new hF.apart
   have hsh : ∀ q, LineB c lines q ∨ c.X.W lines st.data.dmem q → c.X.Shared lines st.data.dmem q := fun q hq ↦ hq.elim (fun hq ↦ .inl (.inr (.inr hq))) fun hq ↦ .inl hq
   have hsv := saved_keep he hR H.s.in_.at_.saved K fun q hq ↦ by
     rcases hq with hq | hq | hq

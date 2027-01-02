@@ -89,7 +89,7 @@ structure AccF (c : OCall) (m : MachineData) (s : Sums) : Prop where
   regs : ∀ p ∈ ([(.rbp, 0), (.rbx, 3), (.r13, 6), (.r14, 7), (.r15, 8), (.r12, 9)] : List (Reg64 × Nat)), reg m p.1 = sumW s p.2
   words : ∀ p ∈ [(120, 2), (80, 1), (64, 10), (72, 4), (368, 11), (376, 5)], FW c m p.1 (sumW s p.2).toNat
 
-/-- `zS` and `fB` as the code has them for the third coefficient. -/
+/-- `zRed` and `fB` as the code has them for the third coefficient. -/
 def zT (h : Sym) : Sym := xoS h (.bin .add .W64 h h)
 def fC (lo hi : Sym) (lm : List Sym) (j : Nat) : Sym := xoS (xoS (xoS lo (.bin .shl .W64 (zT hi) (.lit 3))) (zT hi)) (shufLaneSym spTab lm j)
 abbrev l10 : Sym := .load 0 80 8
@@ -124,7 +124,7 @@ theorem xeRun : ∃ lv, run code jumpTargets [1224, 1838] 1161 (withB [frAl, ali
 
 theorem fC_eval [Kraken.Labels] {env : Env} {lo hi : Sym} {lm : List Sym} {j : Nat} (hj : j < 2) (hl : (vlaneAt lm j).eval env = hi.eval env >>> 60) : (fC lo hi lm j).eval env = ProverAsm.Field.reduceHalves (lo.eval env) (hi.eval env) := by
   rw [← fB_eval (lm := lm) (j := j) hj hl]
-  have e : (zT hi).eval env = (zS hi).eval env := by simp only [zT, zS, xoS, Sym.eval, xor_ap]; exact BitVec.xor_comm _ _
+  have e : (zT hi).eval env = (zRed hi).eval env := by simp only [zT, zRed, xoS, Sym.eval, xor_ap]; exact BitVec.xor_comm _ _
   simp only [fC, fB, xoS, ev_bin, e]
 
 theorem rgX_mem {p : Reg64 × Nat} (h : p ∈ rgX) : p.2 < 12 := by
@@ -388,7 +388,7 @@ theorem FirstEnd.reduce (L : Lib c S) (hp : Placed openCode k) (he : OEntry c) (
       x2 := ⟨(L2 0 (by decide)).trans ((fC_eval (by decide) (t60_eval _)).trans ((red (i := 10) (rw' (o := 64) 10 (by simp)) (rw' (o := 368) 11 (by simp))).trans i2.symm)),
         (L2 1 (by decide)).trans ((fC_eval (by decide) (t60_eval _)).trans ((red (i := 4) (rw' (o := 72) 4 (by simp)) (rw' (o := 376) 5 (by simp))).trans z2.symm))⟩
       x3 := ⟨L3 0 (by decide), L3 1 (by decide)⟩
-      inputs := Y.blk (b := (P.inP, 98304)) (by simp [StepPtrs.blocks]) (by rw [inputsT_len]) H.inputs
+      inputs := Y.blk (b := (P.inP, 98304)) (by simp [StepPtrs.blocks]) (by rw [inputsT_cnt]) H.inputs
       pointAt := es_of (f := fun _ ↦ ⟨0, 0, 0⟩) (by show P.ptP.toNat + 24 * 0 ≤ 2 ^ 64; omega) (fun _ h ↦ absurd h (Nat.not_lt_zero _)) fun _ h ↦ absurd h (Nat.not_lt_zero _)
       rowsAt := Y.blk (b := (P.rwP, 96 * c.n)) mR (by show 24 * ((firstStep c gamma).rows c.n).length ≤ 96 * c.n; rw [hrl]; omega) rows1
       held := Y.held tabs_blocks fun b hb ↦ H.held b (by

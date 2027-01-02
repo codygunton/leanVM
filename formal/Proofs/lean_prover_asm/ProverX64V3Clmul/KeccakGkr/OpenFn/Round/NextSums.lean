@@ -97,14 +97,14 @@ theorem f2Run : ∃ lv, run code jumpTargets [1664] 1646 (vS [8] [1] [(.rsp, .pt
 theorem f3Run : ∃ lv, run code jumpTargets [1664] 1658 (withB [] (withV [] (vS [] [] [(.rsp, .ptr 0 16)] [] [] []))) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toF3].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
 
 /-- **The run's blocks in another order.** -/
-theorem ORun.perm [Kraken.Labels] {c : OCall} {lines : Nat → BitVec 64 × Nat} {bl bl' : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {m : MachineData} (h : ORun c lines bl sp pf pv σ m) (hp : bl.Perm bl') : ORun c lines bl' sp pf pv σ m :=
+theorem ORun.permB [Kraken.Labels] {c : OCall} {lines : Nat → BitVec 64 × Nat} {bl bl' : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {m : MachineData} (h : ORun c lines bl sp pf pv σ m) (hp : bl.Perm bl') : ORun c lines bl' sp pf pv σ m :=
   { h with
     blocks := fun b hb ↦ h.blocks b (hp.mem_iff.mpr hb)
     blApart := (hp.pairwise_iff fun h ↦ Or.symm h).mp h.blApart
     blOff := fun b hb ↦ h.blOff b (hp.mem_iff.mpr hb) }
 
-theorem AtL.perm [Host] {k i : Nat} {c : OCall} {lines : Nat → BitVec 64 × Nat} {bl bl' : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {st : MachineState} (h : AtL k c lines bl sp pf pv σ i st) (hp : bl.Perm bl') : AtL k c lines bl' sp pf pv σ i st :=
-  ⟨⟨h.rsp, h.df, h.saved, h.run.perm hp⟩, h.pc⟩
+theorem AtL.permB [Host] {k i : Nat} {c : OCall} {lines : Nat → BitVec 64 × Nat} {bl bl' : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {st : MachineState} (h : AtL k c lines bl sp pf pv σ i st) (hp : bl.Perm bl') : AtL k c lines bl' sp pf pv σ i st :=
+  ⟨⟨h.rsp, h.df, h.saved, h.run.permB hp⟩, h.pc⟩
 
 section
 variable [Host] {k S r T : Nat} {c : OCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {s s0 st : MachineState} {P : StepPtrs} {x : StepState} {ch : E} {rwN sl : BitVec 64} {pe ef : Nat} {E : RsEnv}
@@ -269,7 +269,7 @@ theorem NextEnd.sums {R : MachineState → Prop} (L : Lib c S) (hp : Placed open
   refine A5.free L he (r4.trans W5.reach) (b := (P.rwP, 96 * 2 ^ (c.nv - r))) rw5 m4 hsub (fun h ↦ A4.run.blk_ne he (hm _ h) m4 rfl) fun s6 σ6 A6 K6 B6 r6 ↦ ?_
   have hperm : ((rwN, 96 * 2 ^ (c.nv - (r + 1))) :: (P.inP, 98304) :: (P.suP, 24 * c.n) :: (P.pkP, 24 * 2 ^ c.P) :: (P.ptP, 24 * c.nv) :: c.mv.taken : List Region).Perm ((P.next rwN).blocks c (2 ^ (c.nv - (r + 1)))) :=
     (List.perm_middle (l₁ := [(P.inP, 98304), (P.suP, 24 * c.n), (P.pkP, 24 * 2 ^ c.P), (P.ptP, 24 * c.nv)]) (l₂ := c.mv.taken)).symm
-  have B6' := A6.perm hperm
+  have B6' := A6.permB hperm
   have inb : ∀ b ∈ (P.next rwN).blocks c (2 ^ (c.nv - (r + 1))), b ∈ (rwN, 96 * 2 ^ (c.nv - (r + 1))) :: P.blocks c (2 ^ (c.nv - r)) := fun b hb ↦ hsub.subset (hperm.mem_iff.mpr hb)
   have Y6 : Stay c ((P.next rwN).blocks c (2 ^ (c.nv - (r + 1)))) sumR s5.data.dmem s6.data.dmem := Stay.mono ⟨K6.lst.frame, B6⟩ (fun _ h ↦ hperm.mem_iff.mpr h) (by decide)
   have Y56 := (Y5.mono inb (dr' := [(0, 16)]) fun _ h ↦ h).trans (Stay.mono ⟨K6.lst.frame, B6⟩ (fun _ h ↦ hperm.mem_iff.mpr h) fun _ h ↦ h)

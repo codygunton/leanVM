@@ -331,7 +331,7 @@ theorem FirstHead.dispatch (hp : Placed openCode k) (h1 : Placed ProverX64V3Clmu
       gammaAt := Y.es rfl H.gammaAt
       done := rows_done hI hrw (fun w hw ↦ H.zero w hw) D
       nz := H.nz
-      inputs := Y.blk (b := (P.inP, 98304)) (by simp) (by rw [inputsT_len]) H.inputs
+      inputs := Y.blk (b := (P.inP, 98304)) (by simp) (by rw [inputsT_cnt]) H.inputs
       held := Y.held (fun _ h ↦ List.mem_cons_of_mem _ h) H.held
       drive := H.drive }
 
