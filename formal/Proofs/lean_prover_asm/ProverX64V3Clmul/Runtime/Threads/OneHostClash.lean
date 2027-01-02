@@ -29,15 +29,18 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64 Pr
 section
 variable [Host]
 
-/-- **`malloc`'s one-thread contract holds only vacuously** on such a host: no run from `malloc` returns, so no state
-meets its precondition. -/
-theorem mallocSpec_empty {lib : Int64 → Prop} (hT : TextOk lib) {rt : Runtime} {Sr : Nat} (hmal : MallocSpec rt Sr)
-    (σ : RtState) (m : MachineData) (hpre : RtPre rt Sr σ m) (hdi : 0 < (reg m .rdi).toNat) (hc : CallRule m) :
-    False := by
+/-- **`malloc`'s one-thread contract holds only vacuously** on such a host, whose own library (`Host.library`) has no
+entry at `malloc`: no run from `malloc` returns in the thread of the host's FS base, so no state of that base meets its
+precondition. -/
+theorem mallocSpec_empty {lib : Int64 → Prop} (hT : TextOk lib) (hne : ¬ Host.library.entry (Kraken.label! "malloc"))
+    {rt : Runtime} {Sr : Nat} (hmal : MallocSpec rt Sr)
+    (σ : RtState) (m : MachineData) (hb : m.fsBase = Host.tp) (hpre : RtPre rt Sr σ m) (hdi : 0 < (reg m .rdi).toNat)
+    (hc : CallRule m) : False := by
   have hl : lib (Kraken.label! "malloc") := hT.entries _ (by simp [libEntries, glibcAlloc])
-  refine LibcWitness.never (J := fun s ↦ s = ⟨m, Kraken.label! "malloc"⟩) ?_ ?_ rfl (hmal σ m ⟨hpre, hdi, hc⟩)
-  · rintro s rfl P hs
-    exact ⟨_, rfl, Start.step_lib_stays hT hl hs⟩
+  refine LibcWitness.never (J := fun s ↦ s = ⟨m, Kraken.label! "malloc"⟩) ?_ ?_ hb rfl (hmal σ m ⟨hpre, hdi, hc⟩)
+  · rintro s rfl P (⟨he, -⟩ | ⟨-, hs⟩)
+    · exact absurd he hne
+    · exact ⟨_, rfl, Start.step_lib_stays hT hl hs⟩
   · rintro s rfl ⟨-, hr, -⟩
     exact absurd hr (by bv_omega)
 
@@ -68,20 +71,23 @@ theorem call_of_frame [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ : RtState}
     rspOf m - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 8 - Sr + i) by rw [hr]; bv_omega]
   exact this
 
-/-- **The clash**: on a host whose library places `lib` are its text (`TextOk`), `StartPre` at `S`, `Sr + 96 ≤ S` and
-`malloc`'s one-thread contract at `Sr` do not hold together. -/
-theorem clash [Host] {lib : Int64 → Prop} (hT : TextOk lib) {rt : Runtime} {S Sr : Nat} {σ : RtState}
-    {iv pi : LeanVM.Protocol.Digest256} {m : MachineData} (h : StartPre rt S σ iv pi m) (hS : Sr + 96 ≤ S)
-    (hmal : MallocSpec rt Sr) : False := by
+/-- **The clash**: on a host whose library places `lib` are its text (`TextOk`) and whose own library has no entry at
+`malloc`, `StartPre` at `S` in the thread of the host's FS base, `Sr + 96 ≤ S` and `malloc`'s one-thread contract at
+`Sr` do not hold together. -/
+theorem clash [Host] {lib : Int64 → Prop} (hT : TextOk lib) (hne : ¬ Host.library.entry (Kraken.label! "malloc"))
+    {rt : Runtime} {S Sr : Nat} {σ : RtState}
+    {iv pi : LeanVM.Protocol.Digest256} {m : MachineData} (hb : m.fsBase = Host.tp) (h : StartPre rt S σ iv pi m)
+    (hS : Sr + 96 ≤ S) (hmal : MallocSpec rt Sr) : False := by
   obtain ⟨hpre, hd, hc⟩ := call_of_frame (Sr := Sr) h.base.rtPre h.base.align h.init.df (by omega)
-  exact mallocSpec_empty hT hmal σ _ hpre hd hc
+  exact mallocSpec_empty hT hne hmal σ (callAt m) hb hpre hd hc
 
 /-- **The same with the thread model's library** (`LibModel`, as `Start.libModel_exists` gives it): its `TextOk`. -/
 theorem clash_libModel [Host] {G : Type} {rt : Runtime} {C : LibCalls G} {lib : Int64 → Prop} {off : BitVec 64}
-    (hL : LibModel rt C lib off) {S Sr : Nat} {σ : RtState} {iv pi : LeanVM.Protocol.Digest256} {m : MachineData}
+    (hL : LibModel rt C lib off) (hne : ¬ Host.library.entry (Kraken.label! "malloc")) {S Sr : Nat} {σ : RtState}
+    {iv pi : LeanVM.Protocol.Digest256} {m : MachineData} (hb : m.fsBase = Host.tp)
     (h : StartPre rt S σ iv pi m) (hS : Sr + 96 ≤ S) (hmal : MallocSpec rt Sr) : False :=
   let ⟨_, _, hc⟩ := hL
-  clash hc.text h hS hmal
+  clash hc.text hne hb h hS hmal
 
 #guard_axioms clash
 #guard_axioms clash_libModel

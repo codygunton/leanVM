@@ -93,7 +93,7 @@ theorem log10Row_mem : log10Row ∈ otherRows := List.Mem.head _
 /-- **The wrong library fails `OtherCalls`**: at `log10`'s entry its call writes `q0`, which `log10`'s row does not
 let it write when `q0` is neither on the call's stack nor in the thread's `errno` word. No call's semantics is
 needed: the clause fixes the call's writes (`C.wr`), and `wrongLib`'s are `{q0}`. -/
-theorem wrongLib_not_others [Kraken.Labels] (q0 : BitVec 64) (rt : Runtime) (off tb : BitVec 64)
+theorem wrongLib_not_others [Host] (q0 : BitVec 64) (rt : Runtime) (off tb : BitVec 64)
     (B : Unit → BitVec 64 → Nat → Prop) (K : Unit → Nat → Prop) (m : MachineData)
     (hs : ¬ scratch m (otherRt rt log10Row).budget q0) (he : ¬ InRange (tb + off) 4 q0) :
     ¬ OtherCalls rt (wrongLib q0) off B K := fun h ↦ by
