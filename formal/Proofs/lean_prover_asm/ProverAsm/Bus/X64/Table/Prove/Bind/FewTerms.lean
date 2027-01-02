@@ -41,6 +41,9 @@ def pairOut (l c : Nat) : List Term := addT (nms [3 * l + c]) (redT [l, 8 + l] [
 
 def laneOut (h l c : Nat) : List Term := if l < h then addT (nms [3 * l + c]) (redT [l, h + l] [16] c) else nms [3 * l + c]
 
+/-- The challenge's limbs, as the head of the first loop has read them. -/
+def chalE : List (Sym × List Term) := [(.var 26, nms [48]), (.var 27, nms [49]), (.var 28, nms [50])]
+
 /-- A leaf has the vector `t` at region 1. -/
 def vecOut (A : Cut2) (S : SState) (e : List (Sym × List Term)) (t : Nat → Nat → List Term) : Bool := (List.range 8).all fun l ↦ (List.range 3).all fun c ↦ hasTerms A S e 1 (vecO l c) (t l c)
 
@@ -52,6 +55,8 @@ set_option maxRecDepth 20000
 
 theorem pair_terms : vecOut pairT wPair.S0 pairE pairOut = true := by decide +kernel
 
+theorem splat_terms : (splats.all fun p ↦ (List.range 4).all fun j ↦ hasTerms pairHeadT wPairHead.S1 chalE 0 (p.1 + 8 * j + 8) (nms p.2)) = true := by decide +kernel
+
 theorem lane2_terms : vecOut (laneT 2) wLane2.S0 laneE (laneOut 2) = true := by decide +kernel
 
 theorem lane4_terms : vecOut (laneT 4) wLane4.S0 laneE (laneOut 4) = true := by decide +kernel
@@ -59,6 +64,7 @@ theorem lane4_terms : vecOut (laneT 4) wLane4.S0 laneE (laneOut 4) = true := by 
 end
 
 #guard_axioms pair_terms
+#guard_axioms splat_terms
 #guard_axioms lane2_terms
 #guard_axioms lane4_terms
 
