@@ -81,9 +81,12 @@ theorem label_ne_zero {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {l : L
 theorem pos_of_any {o : Option Nat} (h : o.any (0 < ·) = true) : ∃ a, o = some a ∧ 0 < a := by
   cases o <;> simp_all
 
-theorem cpu_prove_in : ((proverFunctions ++ proverFunctionsMain).any fun f ↦ decide (f.2 = Prove.CpuProve.code)) = true := by heavy_decide
-theorem cpu_execution_in : ((proverFunctions ++ proverFunctionsMain).any fun f ↦ decide (f.2 = Prove.CpuProveExecution.code)) = true := by heavy_decide
-theorem pool_closure_in : ((proverFunctions ++ proverFunctionsMain).any fun f ↦ decide (f.2 = Pool.ParallelPoolClosure02.code)) = true := by heavy_decide
+theorem cpu_prove_in : ((proverFunctions ++ proverFunctionsMain).any fun f ↦ decide (f.2 = Prove.CpuProve.code)) = true :=
+  List.any_eq_true.2 ⟨_, (by mem_by_index : (Prove.CpuProve.entryLabel, Prove.CpuProve.code) ∈ proverFunctions ++ proverFunctionsMain), decide_eq_true rfl⟩
+theorem cpu_execution_in : ((proverFunctions ++ proverFunctionsMain).any fun f ↦ decide (f.2 = Prove.CpuProveExecution.code)) = true :=
+  List.any_eq_true.2 ⟨_, (by mem_by_index : (Prove.CpuProveExecution.entryLabel, Prove.CpuProveExecution.code) ∈ proverFunctions ++ proverFunctionsMain), decide_eq_true rfl⟩
+theorem pool_closure_in : ((proverFunctions ++ proverFunctionsMain).any fun f ↦ decide (f.2 = Pool.ParallelPoolClosure02.code)) = true :=
+  List.any_eq_true.2 ⟨_, (by mem_by_index : (Pool.ParallelPoolClosure02.entryLabel, Pool.ParallelPoolClosure02.code) ∈ proverFunctions ++ proverFunctionsMain), decide_eq_true rfl⟩
 theorem stops_in_entries : ∀ l ∈ stopLabels, l ∈ stopEntries := by heavy_decide
 
 theorem mk_file [_root_.Host] {kp ke kl : Nat} (hkp : Placed Prove.CpuProve.code kp) (hke : Placed Prove.CpuProveExecution.code ke)

@@ -42,11 +42,6 @@ private theorem stageOf_memory {F : List Directive} {lo hi i : Nat} {l : Label} 
     (hi' : (i, some l) ∈ callsIn F lo hi) (hd : l ∈ dtorFns) (hr : Reaches s0 c) (hc : c.pc = Kraken.label! l) (h : Reaches c st) (ha : MemoryAbort st) : StageStop (stageOf F k lo hi) s0 st :=
   .call (stageOf_sub hl) (mem_dtorsOf hi' hd) hr hc h ha
 
-omit [Host] in
-/-- A function that the code calls at directive `i`. To decide this is much cheaper than to decide the membership itself. -/
-theorem callee_of_site {l : Label} (i : Nat) (h : (i, some l) ∈ callsIn recCode 0 recCode.length) (hs : decide (l ∉ stopEntries ∧ '@' ∉ l.toList) = true) : l ∈ recCallees :=
-  List.mem_dedup.mpr (List.mem_filter.mpr ⟨List.mem_filterMap.mpr ⟨_, h, rfl⟩, hs⟩)
-
 /-- **A refused allocation inside a function that the code calls** is a named stop. -/
 theorem rec_sub {l : Label} {c : MachineState} (hl : l ∈ recCallees) (hr : Reaches s0 c) (hc : c.pc = Kraken.label! l) (h : Reaches c st) (ha : AllocAbort st) : StageStop (recStage k) s0 st :=
   .sub (d := SubSite.place l AllocAbort) (stageOf_sub hl) hr hc ⟨h, ha⟩

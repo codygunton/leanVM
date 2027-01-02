@@ -143,7 +143,7 @@ theorem LinkedFileFacts.table_at [Host] (F : LinkedFileFacts bs fs ts Xs k top) 
 /-- **The constant of the path `/dev/urandom` is in memory.** -/
 theorem LinkedFileFacts.pathMask [Host] (F : LinkedFileFacts bs fs ts Xs k top) (hadr : ∀ l a, layoutAddr (specOf fs ts) (layOf fs ts) Xs l = some a → (addrOf l).toNat = a) {d : DataMem}
     (hL : BytesLoaded bs d) : Hrk.PathMaskAt d :=
-  F.table_at hadr hL (t := (".LCPI1124_0", Hrk.pathMask)) (by decide +kernel)
+  F.table_at hadr hL (t := (".LCPI1124_0", Hrk.pathMask)) (List.mem_eraseDups.2 (by mem_by_index))
 
 end
 

@@ -41,7 +41,7 @@ theorem ult_dec {x y : BitVec 64} {b : Bool} (h : CmpOp.ult.apply .W64 x y = b) 
   simp only [CmpOp.apply, low_W64]
   rfl
 
-theorem fill_callee : fillLabel ∈ balanceCallees := by heavy_decide
+theorem fill_callee : fillLabel ∈ balanceCallees := callee_of_site 2662 (by decide +kernel) (by decide +kernel)
 
 section
 variable [Host] {c : Call} {F : Fix} {B : Blk} {V : Lev} {G : Grp} {ts : BitVec 64 × Nat} {s : BusState} {sp : Sponge} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {v : Levels} {st s0 : MachineState} {k l j Sr : Nat}

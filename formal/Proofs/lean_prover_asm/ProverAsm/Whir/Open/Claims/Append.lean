@@ -66,7 +66,8 @@ theorem ext_tables (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) : RoAt S σ
   obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
   exact List.mem_append_left _ (List.mem_append_left _ (List.mem_map.mpr ⟨t, ext_mem t ht, rfl⟩))
 
-theorem ext_label : ProverX64V3Clmul.Whir.BasisExtendTable.entryLabel ∈ (((callsIn code 0 code.length).filterMap (·.2)).filter fun l ↦ l ∉ stopEntries ∧ '@' ∉ l.toList).dedup := by heavy_decide
+theorem ext_label : ProverX64V3Clmul.Whir.BasisExtendTable.entryLabel ∈ (((callsIn code 0 code.length).filterMap (·.2)).filter fun l ↦ l ∉ stopEntries ∧ '@' ∉ l.toList).dedup :=
+  callee_of_site 2650 (by decide +kernel) (by decide +kernel)
 
 /-- A factor in a block that stays. -/
 theorem facs_same {bs : List (BitVec 64 × Nat)} {d d' : DataMem} (h : OwnSame bs d d') {b : BitVec 64 × Nat} (hb : b ∈ bs) {o : Nat} (ho : o + 32 ≤ b.2) {f : Factor} (hf : FactorAt d (off b.1 o) f) : FactorAt d' (off b.1 o) f :=

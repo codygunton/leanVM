@@ -1,9 +1,7 @@
 module
 
 public import ProverAsm.Witness.ImageContent
-public meta import Lean.Elab.Tactic.Basic
-public meta import Lean.Meta.Tactic.AuxLemma
-import ProverAsm.Heavy
+public import ProverAsm.Heavy
 
 /-!
 # The checks of an image's pieces, for the kernel
@@ -13,23 +11,10 @@ import ProverAsm.Heavy
 - **pairs**: here the lists are first split by `n` bits of the labels' numbers, so only pieces of one part are compared (`splitAll`, `coverSplit`);
 - **the text of a long name**: the kernel makes a string's bytes with one `concat` for each, so a function's name of `n` characters costs `n²` steps. A relocated word holds such a
   name. `repWord` replaces each word by the first word of the list at the same place, and `S.map (repWord S) = S` by `rfl` says that they are equal: there the kernel compares two
-  literals and evaluates neither (`kernel_rfl`). So `agreeKey` compares no names (`words_one`).
+  literals and evaluates neither (`kernel_rfl`, `ProverAsm.Heavy`). So `agreeKey` compares no names (`words_one`).
 
 The meaning is that of `checkAll`: `consistent_of_split`.
 -/
-
-public meta section
-
-open Lean Elab Tactic Meta in
-/-- Closes `a = b` by `rfl`, which only the kernel checks. -/
-elab "kernel_rfl" : tactic => withMainContext do
-  let g ← getMainGoal
-  let ty := (← instantiateMVars (← g.getType)).consumeMData
-  let some (α, a, _) := ty.eq? | throwError "kernel_rfl: not an equality"
-  if ty.hasMVar || ty.hasFVar then throwError "kernel_rfl: the statement is not closed"
-  g.assign (mkConst (← mkAuxLemma [] ty (mkApp2 (mkConst ``Eq.refl [← getLevel α]) α a)))
-
-end
 
 namespace ProverAsm.Witness.ImageWindows
 
