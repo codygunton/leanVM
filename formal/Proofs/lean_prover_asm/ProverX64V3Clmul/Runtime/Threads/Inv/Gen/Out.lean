@@ -185,7 +185,7 @@ theorem inv_start {S : Sys L M B G} {ps : Nat → Ph} {ls : Nat → L}
     (hph : ∀ i < P.T, C.ph (ls i) = some (ps i) ∧ C.wk (ls i) = decide (i ≠ 0))
     (hlg : Legal R C P S ps ls) (h0 : ps 0 = .st 0) (hg : W R S P.gen = P.G0) (hF : Fenced R (S.buf 0))
     (hoe : Off R (In8 P.ent) (S.buf 0).flatten) (hog : Off R (In8 P.gen) (S.buf 0).flatten)
-    (htd : ∀ i < P.T, ∀ g ∈ S.buf i, TD R P.Trk g) (hpr : Priv R C P S)
+    (htd : ∀ i < P.T, ∀ g ∈ S.buf i, TD R P.Trk g) (hpr : Priv A R C P S)
     (hlt : ∀ i < P.T, ∀ g ∈ S.buf i, TD R (Lo S.lib) g)
     (hrun : RunOk A R C P (fun _ _ ↦ False) S)
     (hsw : ∀ x, P.Sw x → Free R P (fun _ _ ↦ False) Lo S x)
@@ -229,11 +229,11 @@ above all: the result stays). -/
 theorem legal_step (hL : Laws A R) (hcls : Classified A R C P) {S S' : Sys L M B G} {ps : Nat → Ph}
     {ls : Nat → L} (hlg : Legal R C P S ps ls) {i : Nat} (h1 : 1 ≤ i) (hi : i < P.T) (hph : C.ph (ls i) = some (ps i))
     {t : Thr L} (ht : S.thr i = some t) {g0 g : G} {l : L} {es : List B} (hsd : SD A S S' i (ls i) g es)
-    (hmv : Moves A t.tb g0 (ls i, S.view A i) g (l, es))
+    (hmv : Moves A t.tb g0 (ls i, S.view A i) g (l, es)) (hsm : SmAg R C t.tb (S.view A i) (ls i))
     (htb : ∀ j t, S.thr j = some t → ∃ t', S'.thr j = some t' ∧ t'.tb = t.tb) :
     ∃ p', C.ph l = some p' ∧ Legal R C P S' (upd ps i p') (upd ls i l) ∧ Agree R P.Trk S'.mem S.mem ∧
       ∀ j, Agree R P.Trk (S'.view A j) (S.view A j) := by
-  have hev := hcls.ev _ g0 (ls i) (S.view A i) g l es (ps i) hph hmv
+  have hev := hcls.ev _ g0 (ls i) (S.view A i) g l es (ps i) hph hsm hmv
   have hvw : ∀ a, (∀ x, In8 a x → P.Trk x) → wd (R.byte (S.view A i)) a = W R S a := fun a ha ↦
     wd_congr fun x hx ↦ view_off hL (hlg.off i h1 hi) x (ha x hx)
   have hf := hlg.free i h1 hi
@@ -248,7 +248,7 @@ theorem legal_step (hL : Laws A R) (hcls : Classified A R C P) {S S' : Sys L M B
       · subst hji; rw [upd_same]; exact hp'
       · rw [upd_ne ps p' hji]; exact hlg.free j h1' hj
     have hown := own_sd hcls (fun j h1' hj ↦ (hlg.own j h1' hj).imp fun _ h ↦ h.1) hph hlg.ownBuf
-      (fun h ↦ by rw [h] at hf; cases hf) ht hsd hmv htb fun _ ↦ hl
+      (fun h ↦ by rw [h] at hf; cases hf) ht hsd hmv hsm htb fun _ ↦ hl
     refine ⟨p', hl, ⟨hfr, fun j h1' hj hs ↦ ?_, fun j h1' hj e he x hn hx ↦
       hlg.off j h1' hj e (hE j e he x hn hx) x hn hx, fun j h1' hj ↦
         let ⟨t, ht, _⟩ := hlg.own j h1' hj
@@ -279,9 +279,9 @@ theorem legal_step (hL : Laws A R) (hcls : Classified A R C P) {S S' : Sys L M B
 /-- **Refused**: a machine one of whose workers, in its loop, can write a tracked byte (a claim's output after the
 return) is not classified, so no invariant of this route covers it. -/
 theorem refused_writes_output {tb : BitVec 64} {g0 g : G} {s : L} {m : M} {l : L} {es : List B} {e : B}
-    {x : BitVec 64} (hs : C.ph s = some .idle) (hmv : Moves A tb g0 (s, m) g (l, es)) (he : e ∈ es)
-    (hn : R.Names e x) (hx : P.Trk x) : ¬ Classified A R C P :=
-  fun hc ↦ (hc.ev tb g0 s m g l es .idle hs hmv).2.1 e he x hn hx
+    {x : BitVec 64} (hs : C.ph s = some .idle) (hsm : SmAg R C tb m s) (hmv : Moves A tb g0 (s, m) g (l, es))
+    (he : e ∈ es) (hn : R.Names e x) (hx : P.Trk x) : ¬ Classified A R C P :=
+  fun hc ↦ (hc.ev tb g0 s m g l es .idle hs hsm hmv).2.1 e he x hn hx
 
 /-- **The site's claims' bytes lie off every byte a free worker may write** (`Cls.own`, whatever its thread
 pointer): a premise of the layout, once for each site. -/

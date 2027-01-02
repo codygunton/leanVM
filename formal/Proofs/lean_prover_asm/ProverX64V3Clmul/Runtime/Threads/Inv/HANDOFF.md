@@ -258,9 +258,19 @@ x86 side:
    keeps the remembered generation (Drain/Steps: R13 = vtable at 20), and `Classified` quantifies over every view `m`,
    so no state-only `C.rem` works. The same root cause blocks the loop's other registers across `drain` (RBX, RBP,
    R14 restored from drain's frame, Drain/Run `Inv.saves`) and the park path's frame words (sp+16, sp+56, sp+64).
-   Proposed: a Cls field `sm : L → M` (x86: `l.data.dmem`), an `InvW` clause (the view agrees with `sm` on the
-   thread's private bytes), and `Classified` over the `m` that agree with `sm s` on `pv tb`. The plan owner had
-   approved a ghost generation instead; the ruling is pending.
+   **THE UNIFORM FIX (landed, the plan owner's ruling):** `Cls.sm` (the state's own copy of memory; x86
+   `l.data.dmem.get?`), `SmAg R C tb m s` (the view `m` agrees with it on `pv tb`), ONE clause `Priv.sm` (each
+   thread's VIEW agrees with its state's copy on its private bytes), kept by `Classified.smv` (a move leaves the copy as
+   the view it wrote: a new one-step field, owed on x86 from `stepS`/`Changed` and `LibEntries`). `Classified`'s `ev`,
+   `own`, `ownE`, `wr`, `td` and `HeldCls`'s `wr`, `lo`, `held` speak only of memories with `SmAg`. After `out` the
+   pool's legal state carries the workers' part (`Gen.PrivW`, in `PoolOk A R C P S`; `privW_sd`, `privW_flush`,
+   `privW_other`; `pool_move`'s new premise `hqv`: thread 0 keeps the workers' private bytes in memory, given on x86
+   by `Disc` through `IdleW`). So x86 `C.rem` may read drain's saved R13 and `C.ph` the loop's frame words and
+   restored RBX/RBP/R14. Checks: `x64Pv` is the whole TLS block, errno and stack; no move of another thread writes them
+   (`Classified.wr`, claims' `CStep`), no spawn happens inside the invariant (a born thread's stack is item 1's
+   slot); the clause is on the view, so buffered and streaming stores are in it. `Fields.claim_off_drainFrame`: a
+   claim's writes (`W`, `scratchRet` below its call) miss `drain`'s 88-byte frame (for `hpost`'s `Keep`). Still `∀ m`:
+   `Dec`, `Claims.keep`, `LiveCls.ph`, `WinInst.keepIdle`/`freeOff` (restrict when a case needs it).
    Item 1 (start ghost): the plan owner's ruling is ONE induction `∀ r k, InvR r k` on runs from S0, the state
    invariant a corollary by `Reach ↔ a run from S0`, and `thr_cases`' third arm once. Limit 700 lines. Not started.
 4f. **The start slot (ThreadStart41/42, a-startslot 0204104862, merged).** `Classified.ev`/`own` at `.start` FOUND

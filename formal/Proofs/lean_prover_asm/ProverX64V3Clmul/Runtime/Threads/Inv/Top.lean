@@ -316,7 +316,7 @@ structure SitePrem (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMe
   /-- The x86 instance of the invariant at this site (`X64Inst`). -/
   inst : X64Inst lib Call Spawn L d.cls d.site out
   /-- The pool's legal state at `S0` (`Gen.PoolOk`): the end state of the window before, by `Gen.legal_next`. -/
-  legal0 : Gen.PoolOk x64Rd d.cls d.site S0
+  legal0 : Gen.PoolOk (arch lib Call Spawn) x64Rd d.cls d.site S0
   /-- The idle facts at `S0` (`IdleAt`), handed on with the legal state by the window before. -/
   idle0 : IdleAt L d.σ d.tbs d.off d.lines (S0.view (arch lib Call Spawn) 0)
 

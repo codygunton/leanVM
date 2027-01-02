@@ -37,4 +37,19 @@ theorem ro_of {L : PoolLayout} {C : Gen.Cls MachineState} {P : Gen.Site} (hown :
     simp only [Gen.In8, InRange, poolEntry, poolBytes] at h8 ⊢
     bv_omega
 
+omit [Host] in
+/-- **A claim writes no byte of `drain`'s frame** (`claimsB_of`'s `hpost`, its `Keep`: `drain` keeps the loop's
+callee-saved registers, the remembered generation R13 among them, in its 88 bytes at `sp - 80`, Drain/Run's `frame`,
+`sp` its RSP at entry): a claim's segments write its output `W` and its own stack below its RSP at the call with the
+return address (`ClaimGo`'s `Wr`, `scratchRet`), which lies below `drain`'s frame (the trampoline's frame between),
+and the output is off the worker's stack. -/
+theorem claim_off_drainFrame {m : MachineData} {sp : BitVec 64} {S : Nat} {W : BitVec 64 → Prop}
+    (hbelow : (rspOf m).toNat + 8 ≤ (sp - 80#64).toNat) (hS : S ≤ (rspOf m).toNat)
+    (hnw : (sp - 80#64).toNat + 88 ≤ 2 ^ 64) (hW : ∀ q, InRange (sp - 80#64) 88 q → ¬ W q) {q : BitVec 64}
+    (hq : InRange (sp - 80#64) 88 q) : ¬ (W q ∨ scratchRet m S q) := by
+  rintro (h | h)
+  · exact hW q hq h
+  · simp only [scratchRet, InRange] at h hq
+    bv_omega
+
 end ProverAsm.Threads.Inv

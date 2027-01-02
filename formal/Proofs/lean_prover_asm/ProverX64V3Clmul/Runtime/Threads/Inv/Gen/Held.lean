@@ -285,15 +285,15 @@ theorem HeldOk.hok {i : Nat} (hi : i < P.T) : HOk C P Lo S.lib (Hb i) := fun x h
 
 /-- **A move of a thread at a phase names no held byte** (`HeldCls.wr`; the library takes back nothing). -/
 theorem HeldOk.phase_names (hHC : HeldCls A R C P Lo) {tb : BitVec 64} {s : L} {p : Ph} {m : M} {g' : G} {l : L}
-    {es : List B} (hp : C.ph s = some p) (hmv : Moves A tb S.lib (s, m) g' (l, es)) :
+    {es : List B} (hp : C.ph s = some p) (hsm : SmAg R C tb m s) (hmv : Moves A tb S.lib (s, m) g' (l, es)) :
     ∀ e ∈ es, ∀ x, R.Names e x → ∀ j < P.T, ¬ Hb j x := fun e he x hn j hj hb ↦ by
   obtain ⟨h1, h2, h3, -⟩ := hh.off j hj x hb
-  rcases hHC.wr _ _ _ _ _ _ _ _ hp hmv e he x hn with h | h | h | h | h
+  rcases hHC.wr _ _ _ _ _ _ _ _ hp hsm hmv e he x hn with h | h | h | h | h
   · exact h1 h
   · exact h2 _ h
   · exact h3 _ h
   · exact hh.lib j hj x hb h
-  · exact hh.lib j hj x hb (hHC.lo _ _ _ _ _ _ _ _ hp hmv x h)
+  · exact hh.lib j hj x hb (hHC.lo _ _ _ _ _ _ _ _ hp hsm hmv x h)
 
 /-- **A thread's view of a shared word is memory's**: no buffer names a word's byte. -/
 theorem HeldOk.wv_view (hL : Laws A R) (hso : ShOk R C P) {i k : Nat} (hi : i < P.T) (hk : k < P.ns) :
@@ -302,18 +302,18 @@ theorem HeldOk.wv_view (hL : Laws A R) (hso : ShOk R C P) {i k : Nat} (hi : i < 
 
 /-- **A move of a thread at a phase keeps the shared words**: it names no word's byte (`HeldCls.wr`). -/
 theorem HeldOk.phase_wv (hL : Laws A R) (hso : ShOk R C P) (hHC : HeldCls A R C P Lo) {S' : Sys L M B G} {i : Nat}
-    {tb : BitVec 64} {s : L} {p : Ph} {m : M} {l : L} {es : List B} (hp : C.ph s = some p)
+    {tb : BitVec 64} {s : L} {p : Ph} {m : M} {l : L} {es : List B} (hp : C.ph s = some p) (hsm : SmAg R C tb m s)
     (hmv : Moves A tb S.lib (s, m) S'.lib (l, es)) (hsd : SD A S S' i s S'.lib es) :
     ∀ k < P.ns, (P.sh k).v (R.byte S'.mem) = (P.sh k).v (R.byte S.mem) := fun k hk ↦
   hso.vc k hk _ _ fun x hb ↦ sd_mem hL hsd fun e he hn ↦ by
     have hf := hh.sw x ⟨k, hk, hb⟩
     obtain ⟨o1, o2, o3⟩ := hso.off k hk x (.inl hb)
-    rcases hHC.wr _ _ _ _ _ _ _ _ hp hmv e he x hn with h | h | h | h | h
+    rcases hHC.wr _ _ _ _ _ _ _ _ hp hsm hmv e he x hn with h | h | h | h | h
     · exact o1 h
     · exact o2 _ h
     · exact o3 _ h
     · exact hf.1 h
-    · exact hf.1 (hHC.lo _ _ _ _ _ _ _ _ hp hmv x h)
+    · exact hf.1 (hHC.lo _ _ _ _ _ _ _ _ hp hsm hmv x h)
 
 /-- **Memory's shared words after a claim's step are those of the view it leaves**: a locked step writes memory as its
 view; another names no word's byte (`HStep`: a word's bytes are no thread's and not the library's). -/
@@ -537,17 +537,17 @@ private, a free worker's or a library's byte), the library takes back nothing (`
 no byte of the library (`HeldCls.held`), so its groups keep `HeldOk.td`; it names no free byte off the tracked, private
 and free workers' bytes, so it keeps the shared words. -/
 theorem held_phase (hL : Laws A R) (hso : ShOk R C P) (hHC : HeldCls A R C P Lo) {S' : Sys L M B G} {i : Nat}
-    (hi : i < P.T) {tb : BitVec 64} {s : L} {p : Ph} {m : M} {l : L} {es : List B} (hp : C.ph s = some p)
+    (hi : i < P.T) {tb : BitVec 64} {s : L} {p : Ph} {m : M} {l : L} {es : List B} (hp : C.ph s = some p) (hsm : SmAg R C tb m s)
     (hmv : Moves A tb S.lib (s, m) S'.lib (l, es)) (hsd : SD A S S' i s S'.lib es) (hrun : RunOk A R C P Hb S') :
     HeldOk A R C P Hb Lo S' ∧ (∀ e ∈ es, ∀ x, R.Names e x → ∀ j < P.T, ¬ Hb j x) ∧ ShR R P S.mem S'.mem ∧
       ShR R P (A.view (S.view A i) es) (S'.view A i) := by
-  have hlo := hHC.lo _ _ _ _ _ _ _ _ hp hmv
-  have hnm := hh.phase_names hHC hp hmv
-  have hhd := hHC.held _ _ _ _ _ _ _ _ hp hmv
+  have hlo := hHC.lo _ _ _ _ _ _ _ _ hp hsm hmv
+  have hnm := hh.phase_names hHC hp hsm hmv
+  have hhd := hHC.held _ _ _ _ _ _ _ _ hp hsm hmv
   obtain ⟨hbe, hbg⟩ := sd_buf hsd
   have hnn : ∀ x, Free R P Hb Lo S x → ¬ P.Trk x → (∀ tb, ¬ C.pv tb x) → (∀ tb, ¬ C.own tb x) →
       ∀ e ∈ es, ¬ R.Names e x := fun x hf h1 h2 h3 e he hn ↦ by
-    rcases hHC.wr _ _ _ _ _ _ _ _ hp hmv e he x hn with h | h | h | h | h
+    rcases hHC.wr _ _ _ _ _ _ _ _ hp hsm hmv e he x hn with h | h | h | h | h
     · exact h1 h
     · exact h2 _ h
     · exact h3 _ h

@@ -91,7 +91,7 @@ theorem step_keep (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) (hC :
     (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ms j) else none)
     (hph : ∀ i < P.T, C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0))
     (hms : ∀ i < P.T, (∀ c, ps i ≠ .claim c) → ms i = ls i)
-    (hbody : (Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post Hb fl S ps ls jc) (hpr : Priv R C P S)
+    (hbody : (Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post Hb fl S ps ls jc) (hpr : Priv A R C P S)
     (hh : HeldOk A R C P Hb Lo S) (hlc : Lc S.lib) (hs : Step A i S S') (hno : ∀ t, S.thr i = some t → C.ph t.st ≠ some .out)
     (hj : j < P.T) (hji : j ≠ i) :
     tbOf S' j = tbOf S j ∧ Agree R (C.pv (tbOf S j)) (S'.view A j) (S.view A j) ∧
@@ -114,15 +114,16 @@ theorem step_keep (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) (hC :
       (∀ c, ps j = .claim c → ∀ x, P.Xc c x → R.byte (A.view m es) x = R.byte m x) ∧
       ∀ e ∈ es, ∀ x, R.Names e x → ∀ k < P.T, k ≠ i → ¬ Hb k x := by
     intro m g l es hmv hm
+    have hsm : SmAg R C t.tb m t.st := hm ▸ hpr.sm i hi t ht
     rcases thr_cases hthr hph hms hbody hi ht with ⟨ci, hpi, hP, hprog⟩ | ⟨-, hp, -⟩
     · by_cases htk : C.ph t.st = some .take
-      · exact ⟨hcls.wr _ _ _ _ _ _ _ _ htk hmv, hcls.td _ _ _ _ _ _ _ _ htk hmv, fun e _ hn x hne ↦
+      · exact ⟨hcls.wr _ _ _ _ _ _ _ _ htk hsm hmv, hcls.td _ _ _ _ _ _ _ _ htk hsm hmv, fun e _ hn x hne ↦
           ⟨hcls.now _ _ _ _ (by rw [htk]; simp) hn hne, fun tb' ↦ hcls.nowPv _ _ _ _ tb' (by rw [htk]; simp) hn hne⟩,
-          fun c hpj x hx ↦ ev_trk hL (hcls.ev _ _ _ _ _ _ _ _ htk hmv) (by simp)
+          fun c hpj x hx ↦ ev_trk hL (hcls.ev _ _ _ _ _ _ _ _ htk hsm hmv) (by simp)
             (Site.trk_xc (inv_claim hbody hj hpj).2 hx) fun h ↦ h.elim
               (fun hw ↦ hok.wX x hw (hx.elim .inl fun h ↦ .inr ⟨c, (inv_claim hbody hj hpj).2, h⟩))
               fun ⟨c', h, _⟩ ↦ (by cases h),
-          fun e he x hn k hk _ ↦ hh.phase_names hHC htk hmv e he x hn k hk⟩
+          fun e he x hn k hk _ ↦ hh.phase_names hHC htk hsm hmv e he x hn k hk⟩
       · subst hm
         obtain ⟨⟨-, hwr, hwp, htdp, hnow⟩, -, -, hnext⟩ :=
           hC.step ci t.tb (ls i) S.lib t.st (S.view A i) g l es _ _ hprog htk hmv hlc
@@ -137,13 +138,13 @@ theorem step_keep (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) (hC :
         · obtain rfl := hok.ww c ci x hc hci hw' hw
           exact hji (hP.uniq j i c hj hi (by rw [hpj]; rfl) (by rw [hpi]; rfl))
     · have hno' : ps i ≠ .out := fun h ↦ hno t ht (by rw [hp, h])
-      exact ⟨hcls.wr _ _ _ _ _ _ _ _ hp hmv, hcls.td _ _ _ _ _ _ _ _ hp hmv, fun e _ hn x hne ↦
+      exact ⟨hcls.wr _ _ _ _ _ _ _ _ hp hsm hmv, hcls.td _ _ _ _ _ _ _ _ hp hsm hmv, fun e _ hn x hne ↦
         ⟨hcls.now _ _ _ _ (by rw [hp]; simp) hn hne, fun tb' ↦ hcls.nowPv _ _ _ _ tb' (by rw [hp]; simp) hn hne⟩,
-        fun c hpj x hx ↦ ev_trk hL (hcls.ev _ _ _ _ _ _ _ _ hp hmv) hno'
+        fun c hpj x hx ↦ ev_trk hL (hcls.ev _ _ _ _ _ _ _ _ hp hsm hmv) hno'
           (Site.trk_xc (inv_claim hbody hj hpj).2 hx) fun h ↦ h.elim
             (fun hw ↦ hok.wX x hw (hx.elim .inl fun h ↦ .inr ⟨c, (inv_claim hbody hj hpj).2, h⟩))
             fun ⟨c', h, _⟩ ↦ absurd (h ▸ hp) (hcls.noClaim _ c'),
-        fun e he x hn k hk _ ↦ hh.phase_names hHC hp hmv e he x hn k hk⟩
+        fun e he x hn k hk _ ↦ hh.phase_names hHC hp hsm hmv e he x hn k hk⟩
   rcases step_shape hs ht with ⟨hm, hb, hth⟩ | ⟨g, l, es, hd, hmv, hm, hb, hbj, hli, hlj⟩ |
       ⟨g, l, es, hb0, hmv, hm, hb, hbj, hli, hlj⟩ | ⟨g, l, m, o, hsp⟩
   · have hv : ∀ k, S'.view A k = S.view A k := fun k ↦ by simp only [Sys.view, hm, hb]
@@ -152,7 +153,7 @@ theorem step_keep (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) (hC :
     obtain ⟨hwp, htdp, hnow, hX, hnh⟩ := key _ _ _ _ hmv rfl
     obtain ⟨-, hpv, -, -⟩ := priv_sd (Hb := Hb) hL hpr hi hex (fun _ _ ↦ step_tb hs) hsd hlj
       (fun e he x hn tb' hne ↦ hwp e he x hn tb' (htS ▸ hne)) (htS ▸ htdp)
-      (fun e he hn x hne ↦ (hnow e he hn x hne).2 _) hnh
+      (fun e he hn x hne ↦ (hnow e he hn x hne).2 _) hnh hli (htS ▸ hcls.smv _ _ _ _ _ _ _ hmv)
     refine ⟨(hpv j hj hji).1, (hpv j hj hji).2.1, fun c hpj ↦ hxc c (fun x hx ↦ ?_) (hbj j hji),
       (hpv j hj hji).2.2.2⟩
     have hc : P.Cl c := (inv_claim hbody hj hpj).2
@@ -163,7 +164,7 @@ theorem step_keep (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) (hC :
     obtain ⟨hwp, htdp, hnow, hX, hnh⟩ := key _ _ _ _ hmv' rfl
     obtain ⟨-, hpv, -, -⟩ := priv_sd (Hb := Hb) hL hpr hi hex (fun _ _ ↦ step_tb hs) hsd hlj
       (fun e he x hn tb' hne ↦ hwp e he x hn tb' (htS ▸ hne)) (htS ▸ htdp)
-      (fun e he hn x hne ↦ (hnow e he hn x hne).2 _) hnh
+      (fun e he hn x hne ↦ (hnow e he hn x hne).2 _) hnh hli (htS ▸ hcls.smv _ _ _ _ _ _ _ hmv')
     refine ⟨(hpv j hj hji).1, (hpv j hj hji).2.1, fun c hpj ↦ hxc c (fun x hx ↦ ?_) (hbj j hji),
       (hpv j hj hji).2.2.2⟩
     have := hX c hpj x hx
@@ -177,7 +178,7 @@ theorem flush_keep (hL : Laws A R) (hok : P.Ok) (hso : ShOk R C P)
     (hwd : ∀ k < P.ns, ∀ m, A.word m (P.sh k).fa = (P.sh k).v (R.byte m)) {S S' : Sys L M B G} {i j : Nat} {ls : Nat → L}
     {ps : Nat → Ph}
     {jc : Nat → Nat} (hbT : ∀ j, P.T ≤ j → S.buf j = [])
-    (hbody : (Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post Hb fl S ps ls jc) (hpr : Priv R C P S)
+    (hbody : (Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post Hb fl S ps ls jc) (hpr : Priv A R C P S)
     (hh : HeldOk A R C P Hb Lo S) (hf : Flush A i S S') (hj : j < P.T) :
     tbOf S' j = tbOf S j ∧ Agree R (C.pv (tbOf S j)) (S'.view A j) (S.view A j) ∧
       (∀ c, ps j = .claim c → Agree R (P.Xc c) (S'.view A j) (S.view A j)) ∧

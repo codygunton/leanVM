@@ -217,7 +217,10 @@ every site; and `pv tb`, the thread's private bytes (its stack, its thread-local
 and `ro`, the bytes any thread may read that no thread takes from the library (the image's read-only data); `nul s l`,
 the move from `s` to `l` is a library call that refused the thread's request (on x86: the allocator's null answer,
 `__cxa_thread_atexit_impl`'s fatal end), which sets the invariant's ghost flag when a claimer makes it; `pw s a`, the
-state `s` owes a futex wake on `a` (a `Once` winner between its `xchg` that found QUEUED and its wake of all). -/
+state `s` owes a futex wake on `a` (a `Once` winner between its `xchg` that found QUEUED and its wake of all); `sm s`,
+the bytes of memory as the state `s` last saw them (on x86 the state's own `dmem`, which its step leaves as the view
+it wrote): on its thread's private bytes they are the thread's view (`Priv.sm`), so a step may read its own stack
+(a frame word, a saved register) from its state. -/
 structure Cls (L : Type) where
   ph : L → Option Ph
   rem : L → Nat
@@ -227,11 +230,16 @@ structure Cls (L : Type) where
   ro : BitVec 64 → Prop
   nul : L → L → Prop
   pw : L → BitVec 64 → Prop
+  sm : L → BitVec 64 → Option UInt8
 
 variable {L M B G : Type}
 
 section
 variable (A : Arch L M B G) (R : Rd M B) (C : Cls L) (P : Site)
+
+/-- **The memory `m` a thread whose pointer is `tb` reads agrees with its state `s` on its private bytes** (`Cls.sm`):
+the moves the classification speaks of are from such a memory only. -/
+def SmAg (tb : BitVec 64) (m : M) (s : L) : Prop := ∀ x, C.pv tb x → R.byte m x = C.sm s x
 
 /-- The step's entries leave the tracked bytes: none names one, or it is a step on memory that keeps them. -/
 def Q (s : L) (m : M) (es : List B) : Prop :=
@@ -293,20 +301,24 @@ a free worker, a locked step on memory or a futex call among them, names only it
 (`ownE`) with the entries that do not land at once; an entry that
 lands at once (the library's own bytes) names no tracked byte and no thread's private byte; no thread at a phase
 spawns; every move's entries name no other thread's private byte (`wr`), and no two of them the same private byte of
-its own (`td`). -/
+its own (`td`). Each speaks only of the memories that agree with the state on its private bytes (`SmAg`: a step reads
+its own frame from its state), and a move leaves its state's copy as the view it wrote there (`smv`). -/
 structure Classified : Prop where
-  ev : ∀ tb g s m g' l es p, C.ph s = some p → Moves A tb g (s, m) g' (l, es) → Ev A R C P p s m l es
-  own : ∀ tb g s m g' l es p, C.ph s = some p → p.free → ¬ A.direct s → Moves A tb g (s, m) g' (l, es) →
-    ∀ e ∈ A.held s g' es, ∀ x, R.Names e x → C.own tb x
-  ownE : ∀ tb g s m g' l es p, C.ph s = some p → p.free → Moves A tb g (s, m) g' (l, es) →
+  ev : ∀ tb g s m g' l es p, C.ph s = some p → SmAg R C tb m s → Moves A tb g (s, m) g' (l, es) →
+    Ev A R C P p s m l es
+  own : ∀ tb g s m g' l es p, C.ph s = some p → SmAg R C tb m s → p.free → ¬ A.direct s →
+    Moves A tb g (s, m) g' (l, es) → ∀ e ∈ A.held s g' es, ∀ x, R.Names e x → C.own tb x
+  ownE : ∀ tb g s m g' l es p, C.ph s = some p → SmAg R C tb m s → p.free → Moves A tb g (s, m) g' (l, es) →
     ∀ e ∈ A.held s g' es, ∀ x, R.Names e x → C.own tb x ∨ In8 P.ent x
   noClaim : ∀ s c, C.ph s ≠ some (.claim c)
   now : ∀ s g e x, C.ph s ≠ none → A.now s g e = true → R.Names e x → ¬ P.Trk x
   spawn : ∀ tb g s m g' l m' o, A.spawn tb g (s, m) g' (l, m') o → C.ph s = none
-  wr : ∀ tb g s m g' l es p, C.ph s = some p → Moves A tb g (s, m) g' (l, es) →
+  wr : ∀ tb g s m g' l es p, C.ph s = some p → SmAg R C tb m s → Moves A tb g (s, m) g' (l, es) →
     ∀ e ∈ es, ∀ x, R.Names e x → ∀ tb', tb' ≠ tb → ¬ C.pv tb' x
   nowPv : ∀ s g e x tb, C.ph s ≠ none → A.now s g e = true → R.Names e x → ¬ C.pv tb x
-  td : ∀ tb g s m g' l es p, C.ph s = some p → Moves A tb g (s, m) g' (l, es) → TD R (C.pv tb) es
+  td : ∀ tb g s m g' l es p, C.ph s = some p → SmAg R C tb m s → Moves A tb g (s, m) g' (l, es) →
+    TD R (C.pv tb) es
+  smv : ∀ tb g s m g' l es, Moves A tb g (s, m) g' (l, es) → SmAg R C tb (A.view m es) l
 
 /-- **A claim's step, as the invariant needs it** (claim `c`, the claimer's thread pointer `tb`, from `s`, the
 library's state `g` after it, to `l` with the entries `es`): its entries on the tracked bytes are on `c`'s output, no
@@ -464,10 +476,11 @@ names only tracked bytes, its own private bytes, the bytes a free worker may wri
 after it; it gives no byte back to the library; the entries that join the buffer name no byte of the library after it.
 -/
 structure HeldCls (Lo : G → BitVec 64 → Prop) : Prop where
-  wr : ∀ tb g s m g' l es p, C.ph s = some p → Moves A tb g (s, m) g' (l, es) →
+  wr : ∀ tb g s m g' l es p, C.ph s = some p → SmAg R C tb m s → Moves A tb g (s, m) g' (l, es) →
     ∀ e ∈ es, ∀ x, R.Names e x → P.Trk x ∨ C.pv tb x ∨ C.own tb x ∨ Lo g x ∨ Lo g' x
-  lo : ∀ tb g s m g' l es p, C.ph s = some p → Moves A tb g (s, m) g' (l, es) → ∀ x, Lo g' x → Lo g x
-  held : ∀ tb g s m g' l es p, C.ph s = some p → Moves A tb g (s, m) g' (l, es) →
+  lo : ∀ tb g s m g' l es p, C.ph s = some p → SmAg R C tb m s → Moves A tb g (s, m) g' (l, es) →
+    ∀ x, Lo g' x → Lo g x
+  held : ∀ tb g s m g' l es p, C.ph s = some p → SmAg R C tb m s → Moves A tb g (s, m) g' (l, es) →
     ∀ e ∈ A.held s g' es, ∀ x, R.Names e x → ¬ Lo g' x
 
 /-- **The moves keep the live blocks** (`Bk g q n`: the library's state `g` has a live block of `n` bytes at `q`):

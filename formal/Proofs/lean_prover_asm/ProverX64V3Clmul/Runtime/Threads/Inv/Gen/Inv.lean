@@ -202,11 +202,15 @@ def OwnBuf (S : Sys L M B G) (ps : Nat → Ph) : Prop :=
   ∀ i t, 1 ≤ i → i < P.T → S.thr i = some t → (ps i).free → ∀ e ∈ (S.buf i).flatten, ∀ x, R.Names e x → C.own t.tb x
 
 /-- **The threads' private bytes stay theirs**: the threads' pointers are distinct, no buffer holds an entry on
-another thread's private byte, and no group of a buffer two entries on the same private byte of its thread. -/
+another thread's private byte, and no group of a buffer two entries on the same private byte of its thread; and each
+thread's view (memory through its buffer, its own stores to its private bytes, streaming ones too, among them) agrees
+on its private bytes with its state's copy (`Cls.sm`, `sm`): it alone writes them, and each of its moves leaves the
+copy as the view it wrote (`Classified.smv`). -/
 structure Priv (S : Sys L M B G) : Prop where
   dtb : ∀ i j, i < P.T → j < P.T → i ≠ j → tbOf S i ≠ tbOf S j
   buf : ∀ i < P.T, ∀ e ∈ (S.buf i).flatten, ∀ x, R.Names e x → ∀ j < P.T, j ≠ i → ¬ C.pv (tbOf S j) x
   td : ∀ i < P.T, ∀ g ∈ S.buf i, TD R (C.pv (tbOf S i)) g
+  sm : ∀ i < P.T, ∀ t, S.thr i = some t → SmAg R C t.tb (S.view A i) t.st
 
 /-- The value of the shared word `k` in memory. -/
 abbrev wv (S : Sys L M B G) (k : Nat) : Nat := (P.sh k).v (R.byte S.mem)
@@ -270,7 +274,7 @@ abbrev InvW (Lo : G → BitVec 64 → Prop) (S : Sys L M B G) (ls ms : Nat → L
     (∀ i < P.T, C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0)) ∧
     (∀ i < P.T, (∀ c, ps i ≠ .claim c) → ms i = ls i) ∧
     ((Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post Hb fl S ps ls jc) ∧ OwnBuf R C P S ps ∧
-    Priv R C P S ∧ HeldOk A R C P Hb Lo S
+    Priv A R C P S ∧ HeldOk A R C P Hb Lo S
 
 @[inherit_doc InvW]
 def Inv (Lo : G → BitVec 64 → Prop) (S : Sys L M B G) : Prop :=
