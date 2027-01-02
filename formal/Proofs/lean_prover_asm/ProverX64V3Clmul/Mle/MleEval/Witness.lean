@@ -141,7 +141,7 @@ theorem mleEval_pre3 : MleEvalPre rt SW σ 1 0x4000 0x5000 0x6000 scr tbl [0, 0,
 /-- **The dispatch's parts** of that state. -/
 theorem dispParts3 [H : Host] (hl : @instLabelsOfHost H = ProverAsm.Witness.Commit.labels) :
     ∃ rs ts ro, DispParts rt SW σ 1 0x4000 0x5000 0x6000 scr rs ts ro sW := by
-  have hM : MleEvalPre rt SW σ 1 0x4000 0x5000 0x6000 scr tbl [0, 0, 0] sW := by rw [hl]; exact mleEval_pre3
+  have hM : @MleEvalPre instLabelsOfHost rt SW σ 1 0x4000 0x5000 0x6000 scr tbl [0, 0, 0] sW := by rw [hl]; exact mleEval_pre3
   exact ⟨_, _, _, hM.parts⟩
 
 /-- **`mle_eval`'s contract applies**: the state takes the path through `packed_eq` with the stack
@@ -156,7 +156,7 @@ theorem spec_applies : evalStack 160 ≤ SW ∧ 3 ≤ (reg sW .r8).toNat ∧ Liv
 theorem packedEqPre3 [H : Host] (hl : @instLabelsOfHost H = ProverAsm.Witness.Commit.labels) :
     PackedEq.PackedEqPre rt (SW - 160) 160 σ (mleDisp 1 0x4000 0x5000 0x6000 scr σ.thr)
     scr.lines ((mleDisp 1 0x4000 0x5000 0x6000 scr σ.thr).W scr.lines dm) [0, 0, 0] sP := by
-  have hM : MleEvalPre rt SW σ 1 0x4000 0x5000 0x6000 scr tbl [0, 0, 0] sW := by rw [hl]; exact mleEval_pre3
+  have hM : @MleEvalPre instLabelsOfHost rt SW σ 1 0x4000 0x5000 0x6000 scr tbl [0, 0, 0] sW := by rw [hl]; exact mleEval_pre3
   have hP := hM.parts
   have hc : PackedEq.CallAt sW sP SW (SW - 160) 160 :=
     ⟨by (try rw [hl]); decide +kernel, by (try rw [hl]); decide +kernel, by (try rw [hl]); decide +kernel, fun _ h ↦ h, fun _ _ ↦ rfl⟩
