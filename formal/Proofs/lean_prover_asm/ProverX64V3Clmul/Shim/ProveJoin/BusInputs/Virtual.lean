@@ -53,8 +53,12 @@ theorem vecW_mem : ∀ {n r g : Nat} {w : Write}, w ∈ vecW r g n → ∃ j < n
 /-- Two halves of a word are the word. -/
 theorem dw_apply (x : BitVec 64) : BinOp.or.apply .W64 (UnOp.trunc.apply .W32 x) (BinOp.shl.apply .W64 (BinOp.shr.apply .W64 x 32#64) 32#64) = x := by
   show BitVec.setWidth 64 (BitVec.setWidth 64 (BitVec.setWidth 64 (BitVec.setWidth 32 x)) ||| BitVec.setWidth 64 (BitVec.setWidth 64 (BitVec.setWidth 64 (BitVec.setWidth 64 ((BitVec.setWidth 64 x).ushiftRight 32)) <<< 32))) = x
-  simp only [BitVec.ushiftRight_eq]
-  bv_decide
+  simp only [BitVec.ushiftRight_eq, BitVec.setWidth_eq]
+  refine BitVec.eq_of_getLsbD_eq fun i hi ↦ ?_
+  simp only [BitVec.getLsbD_or, BitVec.getLsbD_setWidth, BitVec.getLsbD_shiftLeft, BitVec.getLsbD_ushiftRight]
+  by_cases h : i < 32
+  · simp [h, hi]
+  · simp [h, hi, show 32 + (i - 32) = i by omega]
 
 theorem dw_eval [Kraken.Labels] {E : Env} (v : Sym) : (dw v).eval E = v.eval E := dw_apply _
 
@@ -104,7 +108,7 @@ theorem virt_regions {o1 n : Nat} (D : VirtAt m0 own0 d0 o1 n po bf ln) (h0 : 0 
 
 /-- The words of the headers, as a template has them. -/
 theorem virt_words {o1 n : Nat} (D : VirtAt m0 own0 d0 o1 n po bf ln) (M : Sd V sl sp q0 q1 q2 σ' own st) {E : Env} (hv : ∀ j, E.vars j = BusTables.ghosts m0 (virtVs pg sl po bf ln n) j) (hb : E.base 2 = po) :
-    AllOf (fun w ↦ WordAt st.data.dmem (place m0 E w) w.n (w.v.eval E).toNat) (fw 144 (BusInputs.L 210) :: vecW 2 60 n) := by
+    AllOf (fun w ↦ WordAt st.data.dmem (place m0 E w) w.n (w.v.eval E).toNat) (BusTables.fw 144 (BusInputs.L 210) :: vecW 2 60 n) := by
   obtain ⟨z, hz, hz2⟩ := D.block
   refine ⟨word_ofNat (M.made.ws (144, 210) (by simp)), allOf_of_forall fun w hw ↦ ?_⟩
   obtain ⟨j, hj, rfl | rfl⟩ := vecW_mem hw
@@ -156,9 +160,9 @@ theorem virt_out_a (hpl : Placed peCode k) (D : VirtAt m0 own0 d0 1848 36 po bf 
   obtain ⟨hr, hp, ms⟩ := virt_regions H D (by omega) M
   have w1 := N.first_word H D.ws.1 rfl (by omega)
   have w2 := N.first_word H D.ws.2 rfl (by omega)
-  refine go H hpl N.kept okOutA (virtVs pg sl po bf ln 36) 0 rfl rfl hpc hr hp (.inl rfl) N.reach trivial ⟨word_ofNat w2, N.first_word H wp0 rfl (by omega), (congrArg (fun v : BitVec 64 ↦ WordAt st.data.dmem (fr m0 120) 8 v.toNat) ((ptr_eval (p := sl) _ 1 0 rfl).trans (BitVec.add_zero _))).mpr (M.made.ws (120, sl.toNat) (by simp)), word_ofNat (M.made.ws (144, 210) (by simp)), (congrArg (fun v : BitVec 64 ↦ WordAt st.data.dmem (fr m0 1856) 8 v.toNat) ((ptr_eval (p := po) _ 2 0 rfl).trans (BitVec.add_zero _))).mpr w1, trivial⟩ rfl trivial trivial trivial ⟨trivial, trivial⟩ rfl ⟨fun st1 G k1 ↦ ?_, trivial⟩
+  refine go H hpl N.kept okOutA (virtVs pg sl po bf ln 36) 0 rfl rfl hpc hr hp (.inl rfl) N.reach trivial ⟨word_ofNat w2, N.first_word H (o := 224) wp0 rfl (by omega), (congrArg (fun v : BitVec 64 ↦ WordAt st.data.dmem (fr m0 120) 8 v.toNat) ((ptr_eval (p := sl) _ 1 0 rfl).trans (BitVec.add_zero _))).mpr (M.made.ws (120, sl.toNat) (by simp)), word_ofNat (M.made.ws (144, 210) (by simp)), (congrArg (fun v : BitVec 64 ↦ WordAt st.data.dmem (fr m0 1856) 8 v.toNat) ((ptr_eval (p := po) _ 2 0 rfl).trans (BitVec.add_zero _))).mpr w1, trivial⟩ rfl trivial trivial trivial ⟨trivial, trivial⟩ rfl ⟨fun st1 G k1 ↦ ?_, trivial⟩
   obtain ⟨g1, g2, g3, g4, g5, g6, g7, g8, g9, g10, g11, -⟩ := G.regs
-  exact cont st1 (M.walk H G k1 rfl) G.pc g6 (g7.trans (fp_eval H rfl 1264)) (g5.trans ((ptr_eval (p := sl) _ 1 0 rfl).trans (BitVec.add_zero _))) g3 (g1.trans ((ptr_eval (p := po) _ 2 0 rfl).trans (BitVec.add_zero _))) g2 g4 g8 g9 (g10.trans ((bzhi_61 (merge_low _)).trans (by decide))) (by rw [show reg st1.data .r11 = _ from g11]; exact merge_low _)
+  exact cont st1 (M.walk H G k1 rfl) G.pc g6 (g7.trans (fp_eval H rfl 1264)) (g5.trans ((ptr_eval (p := sl) _ 1 0 rfl).trans (BitVec.add_zero _))) g3 (g1.trans ((ptr_eval (p := po) _ 2 0 rfl).trans (BitVec.add_zero _))) g2 g4 g8 g9 (g10.trans ((bzhi_61 (merge_low _)).trans (by exact (by decide : BitVec.ofNat 64 ((BitVec.ofNat 64 2305843009213693987).toNat % 2 ^ 61) = 35#64)))) (by rw [show reg st1.data .r11 = _ from g11]; exact merge_low _)
 
 /-- The group at 116: from 4678 to 4685. -/
 theorem virt_out_b (hpl : Placed peCode k) (D : VirtAt m0 own0 d0 1848 36 po bf ln) (M : Sd V sl sp q0 q1 q2 σ' own st) (hpc : st.pc = Host.addrOf (k + 4678)) (r14 : reg st.data .r14 = pg) (r15 : reg st.data .r15 = fr m0 1264) (r12 : reg st.data .r12 = sl) (rbx : reg st.data .rbx = 2305843009213693951#64) (rax : reg st.data .rax = po) (rcx : reg st.data .rcx = 108#64) (r10 : reg st.data .r10 = 94#64) (r8 : reg st.data .r8 = 2305843009213693987#64) (rdx : reg st.data .rdx = 0#64) (r9 : reg st.data .r9 = 35#64) (r11 : low .W8 (reg st.data .r11) = 61#8)
@@ -168,7 +172,7 @@ theorem virt_out_b (hpl : Placed peCode k) (D : VirtAt m0 own0 d0 1848 36 po bf 
   refine go H hpl N.kept okOutB (virtVs pg sl po bf ln 36) 0 rfl rfl hpc hr hp (.inl rfl) N.reach ⟨r9, r8, rdx, r14, r15.trans (fp_eval H rfl 1264).symm, r12.trans (by exact ((ptr_eval (p := sl) _ 1 0 rfl).trans (BitVec.add_zero _)).symm), rbx, rax.trans (by exact ((ptr_eval (p := po) _ 2 0 rfl).trans (BitVec.add_zero _)).symm), rcx, r10, trivial⟩
     (virt_words H D M (fun _ ↦ rfl) (Env.base_eq rfl)) rfl trivial trivial trivial ⟨trivial, trivial⟩ rfl ⟨fun st1 G k1 ↦ ?_, trivial⟩
   obtain ⟨g1, g2, g3, g4, g5, g6, g7, g8, g9, g10, g11, g12, -⟩ := G.regs
-  exact cont st1 (M.walk H G k1 rfl) G.pc g6 (g7.trans (fp_eval H rfl 1264)) (g5.trans ((ptr_eval (p := sl) _ 1 0 rfl).trans (BitVec.add_zero _))) g3 (g1.trans ((ptr_eval (p := po) _ 2 0 rfl).trans (BitVec.add_zero _))) g2 g4 (g9.trans ((bzhi_61 r11).trans (by decide))) g10 (g11.trans (by exact ptr_eval (p := sl) _ 1 1856 rfl)) (g12.trans ((ptr_eval (p := po) _ 2 0 rfl).trans (BitVec.add_zero _)))
+  exact cont st1 (M.walk H G k1 rfl) G.pc g6 (g7.trans (fp_eval H rfl 1264)) (g5.trans ((ptr_eval (p := sl) _ 1 0 rfl).trans (BitVec.add_zero _))) g3 (g1.trans ((ptr_eval (p := po) _ 2 0 rfl).trans (BitVec.add_zero _))) g2 g4 (g9.trans ((bzhi_61 r11).trans (by exact (by decide : BitVec.ofNat 64 ((BitVec.ofNat 64 2305843009213693987).toNat % 2 ^ 61) = 35#64)))) g10 (g11.trans (by exact ptr_eval (p := sl) _ 1 1856 rfl)) (g12.trans ((ptr_eval (p := po) _ 2 0 rfl).trans (BitVec.add_zero _)))
 
 /-- The group at 116: from 4685 to 4748, the copy. -/
 theorem virt_out_c (hpl : Placed peCode k) (HLN : ∀ j < 36, ln j < 2 ^ 64) (D : VirtAt m0 own0 d0 1848 36 po bf ln) (M : Sd V sl sp q0 q1 q2 σ' own st) (hpc : st.pc = Host.addrOf (k + 4685)) (r14 : reg st.data .r14 = pg) (r15 : reg st.data .r15 = fr m0 1264) (r12 : reg st.data .r12 = sl) (rbx : reg st.data .rbx = 2305843009213693951#64) (rax : reg st.data .rax = po) (rcx : reg st.data .rcx = 108#64) (r10 : reg st.data .r10 = 94#64) (rdx : reg st.data .rdx = 35#64) (r9 : reg st.data .r9 = 35#64) (rdi : reg st.data .rdi = sl + 1856#64) (rsi : reg st.data .rsi = po)
@@ -195,7 +199,7 @@ theorem virt_in_a (hpl : Placed peCode k) (D : VirtAt m0 own0 d0 1872 27 po bf l
   have w2 := N.first_word H D.ws.2 rfl (by omega)
   refine go H hpl N.kept okInA (virtVs pg sl po bf ln 27) 0 rfl rfl hpc hr hp (.inl rfl) N.reach ⟨r14, r15.trans (fp_eval H rfl 1264).symm, r12.trans (by exact ((ptr_eval (p := sl) _ 1 0 rfl).trans (BitVec.add_zero _)).symm), rbx, trivial⟩ ⟨word_ofNat w2, word_ofNat (M.made.ws (144, 210) (by simp)), (congrArg (fun v : BitVec 64 ↦ WordAt st.data.dmem (fr m0 1880) 8 v.toNat) ((ptr_eval (p := po) _ 2 0 rfl).trans (BitVec.add_zero _))).mpr w1, trivial⟩ rfl trivial trivial trivial ⟨trivial, trivial⟩ rfl ⟨fun st1 G k1 ↦ ?_, trivial⟩
   obtain ⟨g1, g2, g3, g4, g5, g6, g7, g8, g9, g10, g11, -⟩ := G.regs
-  exact cont st1 (M.walk H G k1 rfl) G.pc g6 (g7.trans (fp_eval H rfl 1264)) (g5.trans ((ptr_eval (p := sl) _ 1 0 rfl).trans (BitVec.add_zero _))) g3 (g1.trans ((ptr_eval (p := po) _ 2 0 rfl).trans (BitVec.add_zero _))) g2 g4 g8 g9 (g10.trans ((bzhi_61 (merge_low _)).trans (by decide))) (by rw [show reg st1.data .r11 = _ from g11]; exact merge_low _)
+  exact cont st1 (M.walk H G k1 rfl) G.pc g6 (g7.trans (fp_eval H rfl 1264)) (g5.trans ((ptr_eval (p := sl) _ 1 0 rfl).trans (BitVec.add_zero _))) g3 (g1.trans ((ptr_eval (p := po) _ 2 0 rfl).trans (BitVec.add_zero _))) g2 g4 g8 g9 (g10.trans ((bzhi_61 (merge_low _)).trans (by exact (by decide : BitVec.ofNat 64 ((BitVec.ofNat 64 2305843009213693978).toNat % 2 ^ 61) = 26#64)))) (by rw [show reg st1.data .r11 = _ from g11]; exact merge_low _)
 
 /-- The group at 152: from 4761 to 4768. -/
 theorem virt_in_b (hpl : Placed peCode k) (D : VirtAt m0 own0 d0 1872 27 po bf ln) (M : Sd V sl sp q0 q1 q2 σ' own st) (hpc : st.pc = Host.addrOf (k + 4761)) (r14 : reg st.data .r14 = pg) (r15 : reg st.data .r15 = fr m0 1264) (r12 : reg st.data .r12 = sl) (rbx : reg st.data .rbx = 2305843009213693951#64) (rax : reg st.data .rax = po) (rcx : reg st.data .rcx = 81#64) (r10 : reg st.data .r10 = 58#64) (r8 : reg st.data .r8 = 2305843009213693978#64) (rdx : reg st.data .rdx = 0#64) (r9 : reg st.data .r9 = 26#64) (r11 : low .W8 (reg st.data .r11) = 61#8)
@@ -205,7 +209,7 @@ theorem virt_in_b (hpl : Placed peCode k) (D : VirtAt m0 own0 d0 1872 27 po bf l
   refine go H hpl N.kept okInB (virtVs pg sl po bf ln 27) 0 rfl rfl hpc hr hp (.inl rfl) N.reach ⟨r9, r8, rdx, r14, r15.trans (fp_eval H rfl 1264).symm, r12.trans (by exact ((ptr_eval (p := sl) _ 1 0 rfl).trans (BitVec.add_zero _)).symm), rbx, rax.trans (by exact ((ptr_eval (p := po) _ 2 0 rfl).trans (BitVec.add_zero _)).symm), rcx, r10, trivial⟩
     (virt_words H D M (fun _ ↦ rfl) (Env.base_eq rfl)) rfl trivial trivial trivial ⟨trivial, trivial⟩ rfl ⟨fun st1 G k1 ↦ ?_, trivial⟩
   obtain ⟨g1, g2, g3, g4, g5, g6, g7, g8, g9, g10, g11, g12, -⟩ := G.regs
-  exact cont st1 (M.walk H G k1 rfl) G.pc g6 (g7.trans (fp_eval H rfl 1264)) (g5.trans ((ptr_eval (p := sl) _ 1 0 rfl).trans (BitVec.add_zero _))) g3 (g1.trans ((ptr_eval (p := po) _ 2 0 rfl).trans (BitVec.add_zero _))) g2 g4 (g9.trans ((bzhi_61 r11).trans (by decide))) g10 (g11.trans (by exact ptr_eval (p := sl) _ 1 2432 rfl)) (g12.trans ((ptr_eval (p := po) _ 2 0 rfl).trans (BitVec.add_zero _)))
+  exact cont st1 (M.walk H G k1 rfl) G.pc g6 (g7.trans (fp_eval H rfl 1264)) (g5.trans ((ptr_eval (p := sl) _ 1 0 rfl).trans (BitVec.add_zero _))) g3 (g1.trans ((ptr_eval (p := po) _ 2 0 rfl).trans (BitVec.add_zero _))) g2 g4 (g9.trans ((bzhi_61 r11).trans (by exact (by decide : BitVec.ofNat 64 ((BitVec.ofNat 64 2305843009213693978).toNat % 2 ^ 61) = 26#64)))) g10 (g11.trans (by exact ptr_eval (p := sl) _ 1 2432 rfl)) (g12.trans ((ptr_eval (p := po) _ 2 0 rfl).trans (BitVec.add_zero _)))
 
 /-- The group at 152: from 4768 to 4831, the copy. -/
 theorem virt_in_c (hpl : Placed peCode k) (HLN : ∀ j < 27, ln j < 2 ^ 64) (D : VirtAt m0 own0 d0 1872 27 po bf ln) (M : Sd V sl sp q0 q1 q2 σ' own st) (hpc : st.pc = Host.addrOf (k + 4768)) (r14 : reg st.data .r14 = pg) (r15 : reg st.data .r15 = fr m0 1264) (r12 : reg st.data .r12 = sl) (rbx : reg st.data .rbx = 2305843009213693951#64) (rax : reg st.data .rax = po) (rcx : reg st.data .rcx = 81#64) (r10 : reg st.data .r10 = 58#64) (rdx : reg st.data .rdx = 26#64) (r9 : reg st.data .r9 = 26#64) (rdi : reg st.data .rdi = sl + 2432#64) (rsi : reg st.data .rsi = po)
