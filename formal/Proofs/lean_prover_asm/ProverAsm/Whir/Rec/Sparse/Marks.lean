@@ -66,6 +66,12 @@ theorem marked_take {ys : List (Nat × E)} {t : Nat} (ht : t < ys.length) (w : N
   rw [List.take_succ_eq_append_getElem ht, List.any_append]
   simp
 
+theorem elems_keep {d d' : DataMem} {p : BitVec 64} {c : Nat} {own : List (BitVec 64 × Nat)} {ys : List (Nat × E)} (h : ElemsAt UsizeEAt 32 d p ys) (hs : OwnSame own d d') (hp : (p, c) ∈ own) (hc : 32 * ys.length ≤ c) : ElemsAt UsizeEAt 32 d' p ys :=
+  ProverAsm.Bus.X64.Sort.ElemsAt.of_eq ProverAsm.Bus.X64.Sort.usizeEAt_local h fun i hi ↦ Eqs.ofOwn hs (.inr ⟨_, hp, rfl, hc⟩) i hi
+
+theorem marks_keep {d d' : DataMem} {o : BitVec 64} {N : Nat} {own : List (BitVec 64 × Nat)} {ys : List (Nat × E)} (h : MarksAt d o N ys) (hs : OwnSame own d d') (ho : (o, N) ∈ own) : MarksAt d' o N ys := fun w hw ↦
+  (Eqs.ofOwn hs (.inr ⟨_, ho, rfl, Nat.le_refl _⟩) w hw).trans (h w hw)
+
 section
 variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64}
   {m0 : MachineData} {d1 : DataMem} {own own1 : List (BitVec 64 × Nat)} {lines : Nat → BitVec 64 × Nat} {k : Nat} {st s0 : MachineState} {L : List (Nat × Nat)} {R : MachineState → Prop}
