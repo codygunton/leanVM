@@ -483,7 +483,7 @@ def EndMem (S T : Nat) (stk : Nat → BitVec 64) (m : MachineData) (j : Nat) (me
   (∀ q, win q → (d.get? q).isSome = (m.dmem.get? q).isSome) ∧ Waited (reg m .rdi) j d ∧
     ∀ q, ¬ win q → ¬ Counts (reg m .rdi) q → d.get? q = mem.get? q
 
-/-- A stop from which no thread comes back: it ends the process. `abort` is one: the C library ends there if it has no memory for a destructor's record (`LibAbort`). `raw_vec::handle_error` aborts on an allocation failure, and
+/-- A stop from which no thread comes back: it ends the process. `abort` is one (`LibAbort`): the C library can answer with it in a call that records a destructor (glibc does so when it gets no memory for the record). `raw_vec::handle_error` aborts on an allocation failure, and
 panics on a capacity overflow (RDI `0`). -/
 def AbortStop [Kraken.Labels] (st : MachineState) : Prop :=
   (∃ l ∈ abortEntries, st.pc = Kraken.label! l) ∨
@@ -495,15 +495,16 @@ def StopsOk [Kraken.Labels] (stop : MachineState → Prop) : Prop :=
   (∀ st, stop st → AtStop st) ∧
     ((∀ st, stop st → AbortStop st) ∨ ∀ st, st.pc = Kraken.label! resumeUnwindLabel → stop st)
 
-/-- **The same host, with `short` for what a refused request for memory proves.** The program, the library and the thread are the same. Only the null answers that a claim may get, and the library's own abort for want of memory for a
-destructor's record (`DtorNoMemory`), carry another cause. -/
+/-- **The same host, with `short` for what a refused request for memory proves.** The program, the library and the thread are the same. Only the null answers that a claim may get, and the library's own `abort` in a call that
+records a destructor (`DtorNoMemory`), carry `short` in place of `Host.refuses`. -/
 @[reducible] def _root_.Host.because [H : Host] (short : Prop) : Host := { H with refuses := short }
 
-/-- **A claim of the dispatch stopped, at `st`, and if that was for want of memory, a request of a claim of this dispatch got none.**
+/-- **A claim of the dispatch stopped, at `st`.** The end names `Host.refuses` where the stop is for want of memory.
 
-`short` is the fact "in this dispatch a request for memory of a claim got none, or the library's own, inside a claim's call" (as for the record of `__cxa_thread_atexit_impl`). The claims run on the pool's threads, so the run of the calling thread does not show the request: the contract can only name the fact. `stop short` are the
-states at which a claim may stop, given this fact. A job says for instance "at the entry of a handler for a failed allocation, and `short`": then this end says that the process is at the handler because a claim's request got none. A job
-whose claims stop there without a request can not say so, as its claims must be safe with `short` false too (`DrainSpecMachine`). -/
+`short` stands for "in this dispatch a request for memory of a claim got none, or the library's own, inside a claim's call" (as for the record of `__cxa_thread_atexit_impl`). The claims run on the pool's threads, so the run of the calling thread does not show the request. `stop short` are the
+states at which a claim may stop, given this fact. A job says for instance "at the entry of a handler for a failed allocation, and `short`": then this end says that the process is at the handler, and that `Host.refuses` holds. That is a cause only at a host whose
+`refuses` is a fact of the run. That a request of a claim got none comes with the theorem on the threads, not from here. A job
+whose claims stop there without a request can not say `short`, as its claims must be safe with `short` false too (`DrainSpecMachine`). -/
 def DrainStop [Host] (stop : Prop → MachineState → Prop) (st : MachineState) : Prop := ∃ short : Prop, (short → Host.refuses) ∧ stop short st
 
 /-- **Room for the pool's counter** in a dispatch of `n` tasks among `T` workers from the counter's value `c`. `drain`'s
@@ -517,7 +518,7 @@ and the workers' scratches in place, apart from the GOT slots (`CellsGot`) and o
 open with nobody joined yet in the sequential view `m` of the call (`QuietOpen`), for a site that leaves the workers' memory alone until they
 are gone (`QuietWait`), and a job that is safe on the machine (`Safe`) for all legal places of the claims' stacks (`Placed`) with an
 end that meets `Post`: the machine either reaches
-a stop that the claims may reach (`DrainStop`, with the cause of a refused request; with no such state it does not stop; this rests on the named assumptions LateStartFails, "the threads' ghost memory", LibraryView and OneGhost of
+a stop that the claims may reach (`DrainStop`, which names `Host.refuses` for a refused request; with no such state it does not stop; this rests on the named assumptions LateStartFails, "the threads' ghost memory", LibraryView and OneGhost of
 `TCB-runtime.md`), or the END OF THE SITE'S WAIT, at the instruction `out`, in a state of the site's `I`, where `Post`
 holds of the memory for some ghost state. (This memory is a view: it agrees with the real one on every byte that the runtime does not own; workers that did not join can still be
 inside the C library, LibraryView in `TCB-runtime.md`.)
@@ -527,7 +528,7 @@ started late, slept or woken (`Late`). So a `Post` that states a byte of a worke
 of memory that was unmapped, other than in a block that the job holds, cannot be proved. This is intended: the contract would be false for it.
 
 The job is safe whether or not its claims' requests for memory can be refused: for each `short`, a null answer to a claim gives `short` (`Host.because`), and the claims then stop only in `stop short`. So the job's `Post` holds at each return, also
-where a claim got a null answer and went on, and the stop has its cause. `Host.refuses` is no premise on the claims: it stands in the conclusion only.
+where a claim got a null answer and went on, and the stop names `Host.refuses`. `Host.refuses` is no premise on the claims: it stands in the conclusion only.
 
 That the wait ENDS is assumed (**WaitEnds**, with FairWorkers above). If a claim has
 panicked, `drain` returns too and the site waits too, but it then raises the panic again (`std::panic::resume_unwind`, in all pinned

@@ -160,9 +160,12 @@ def AsksMemory (st : MachineState) : Prop :=
 def GotNone (a b : MachineState) : Prop :=
   (a.pc ≠ Kraken.label! ("posix_memalign" : Label) ∧ reg b.data .rax = 0#64) ∨ (a.pc = Kraken.label! ("posix_memalign" : Label) ∧ (reg b.data .rax).setWidth 32 ≠ 0#32)
 
-/-- **Between its places `i` and `j` the execution `r` asked for memory and got none.** -/
+/-- **The place `b` is the first return of the call that `r` makes at `a`.** With a library that answers in one step it is `b = a + 1`. -/
+def FirstBack (r : Nat → MachineState) (a b : Nat) : Prop := BackFrom (r a).data (r b) ∧ ∀ l, a < l → l < b → ¬ BackFrom (r a).data (r l)
+
+/-- **Between its places `i` and `j` the execution `r` asked for memory and got none.** The answer is the first return of the request (`FirstBack`): a later state at the same place, such as the return of another call, does not count. -/
 def NoMemory (r : Nat → MachineState) (i j : Nat) : Prop :=
-  ∃ a b, i ≤ a ∧ a < b ∧ b ≤ j ∧ AsksMemory (r a) ∧ BackFrom (r a).data (r b) ∧ GotNone (r a) (r b)
+  ∃ a b, i ≤ a ∧ a < b ∧ b ≤ j ∧ AsksMemory (r a) ∧ FirstBack r a b ∧ GotNone (r a) (r b)
 
 /-- **The code is at the entry of one of Rust's handlers for a failed allocation**, which end the process. -/
 def AtHandler (st : MachineState) : Prop := AtAllocFailure st ∧ AbortStop st
@@ -208,9 +211,9 @@ inductive CountEnd (e : BitVec 64) (r : Nat → MachineState) (i j : Nat) : Prop
 /-- **The ends of an execution `r` that are no return**, at its place `j`; `r` starts at the call. `e`: the address of `errno`. The head of this file says what a wrong prover could hide behind each.
 
 - `memory`: the execution asked for memory, got none, and is at a handler for it;
-- `taskMemory`: inside a dispatch to the thread pool (`drain`), the execution is at such a handler. **The request can be another thread's, and `r` is the states of one thread, so the text does not show it**;
+- `taskMemory`: inside a dispatch to the thread pool (`drain`), the execution is at such a handler. **The request can be another thread's, and `r` is the states of one thread, so the text does not show it**. That a request of a claim got no memory comes with the theorem on the threads;
 - `processors`: on the first use of the thread pool, in the code that counts the processors, which never returns (`CountEnd`);
-- `threads`: on the first use of the thread pool, in the code that makes the threads, which never returns: a request for memory of this execution got none, the C library had no memory to record a destructor and ended the process, or the system refused a thread, its attributes or its thread-local key, or has too many processors or thread ids (`PoolInitEnd`);
+- `threads`: on the first use of the thread pool, in the code that makes the threads, which never returns: a request for memory of this execution got none, the library answered with `abort` in a call that records a destructor (glibc does so when it gets no memory for the record), or the system refused a thread, its attributes or its thread-local key, or has too many processors or thread ids (`PoolInitEnd`);
 - `refused`: std panicked in `hashmap_random_keys`, as a request for random bytes of this execution failed: `getrandom` with an error for which std has no other way, or there is no `getrandom` and `/dev/urandom` failed (`EntropyAt`);
 - `silent`: a request for random bytes has no answer;
 - `again`: a request for random bytes is answered for ever with "ask again", and the call never returns. -/

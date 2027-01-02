@@ -33,7 +33,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64
 open ProverAsm.Threads.Pool (BufIn bufIn_next view_eq)
 
 /-- **The worker's record lies off its stack**: no byte of the record's handle and `Once` words (`RecW`) is in
-`L.stack i`. A premise of `once_mem`, owed by the pool's setup (`drafts/live/SETUP-OWED.md`): the records are a block
+`L.stack i`. A premise of `once_mem`, owed by the pool's setup: the records are a block
 `malloc` handed at the setup, whose bytes were the library's before (`Handed`), and no state of the library owns a
 byte of a thread's stack (`OwnApart (ThreadsOwn L)`). `rec_off` needs all of `L.stack i`, as `StartWrO` does. -/
 def RecOffStack [Host] (L : PoolLayout) (i : Nat) (wp : BitVec 64) (num : Nat) : Prop :=

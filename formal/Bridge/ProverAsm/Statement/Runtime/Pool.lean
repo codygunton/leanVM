@@ -751,8 +751,8 @@ its code never runs as plain instructions: on a worker the host's code would ret
 `__cxa_thread_atexit_impl` (the tail call of `std`'s `register`), `posix_memalign` (the new line) and `free`
 (`FreeIn`, the old line), both in `finish_grow`. `__tls_get_addr` is here too: its contract (`TlsGetAddrSpec`)
 lets it change the runtime's memory, as for a block that the loader makes at the first use. Each is called at its entry as its runtime contract asks, and every
-return that the contract allows reaches `post`. `__cxa_thread_atexit_impl` can also end the process, if the C library has no memory for the record: then the claim must be allowed to stop there
-(`stop` at `LibAbort`), and it may use that a request for memory was refused, the library's own in this call (`Host.refuses`, the cause in `DtorNoMemory`). Its stack and return address, and the caller's bytes that its
+return that the contract allows reaches `post`. `__cxa_thread_atexit_impl` can also end the process: the library answers with `abort` in this call (glibc does so when it gets no memory for the record). Then the claim must be allowed to stop there
+(`stop` at `LibAbort`), and it may use `Host.refuses`, which `DtorNoMemory` names too. Its stack and return address, and the caller's bytes that its
 contract names (the 16-byte `tls_index`, the 8-byte `out`, the freed block), are within `Rd` and `Wr`; its
 accesses to the runtime's memory and to unmapped memory are the runtime's, as `calloc`'s (`CallocIn`, the last case). That
 a call accesses only its region is trusted (`TCB-runtime.md`, the x86-TSO item). -/

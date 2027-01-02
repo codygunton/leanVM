@@ -620,7 +620,7 @@ def heapW [Host] {G : Type} (A : AllocEntries) (B : G → BitVec 64 → Nat → 
 /-- **A block handed out**: the `n` bytes at `p`, live in `g'`, and live in `g` only as `realloc`'s old block
 (`Old`: glibc's `realloc` may grow or shrink a block in place and return its argument), the library's in `g` (or
 `Old`'s) and not in `g'`, data memory in `m'` that does not wrap, of fewer than `2 ^ 56` bytes (a live heap block
-is smaller than `2 ^ 56` bytes: an assumption), and not at `0` (a successful answer is
+is assumed smaller than `2 ^ 56` bytes, as the addresses of an x86-64 process are below `2 ^ 56`), and not at `0` (a successful answer is
 not null, as in the sequential contract, where `0` is the failure). Its alignment is each call's. -/
 def Handed {G : Type} (C : LibCalls G) (B : G → BitVec 64 → Nat → Prop) (Old : BitVec 64 → Prop) (g g' : G)
     (m' : MachineData) (p : BitVec 64) (n : Nat) : Prop :=

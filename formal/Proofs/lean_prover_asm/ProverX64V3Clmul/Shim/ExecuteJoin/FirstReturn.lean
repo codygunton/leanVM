@@ -149,12 +149,15 @@ section
 variable [Host] {a : Int64} {r u : Nat → MachineState} {φ : Nat → Nat} {c : Call} {i j : Nat}
 
 private theorem _root_.ProverX64V3Clmul.DispKit.Halted.noMemory (h : Halted (· = a) r u φ) (hn : NoMemory u i j) : NoMemory r (φ i) (φ j) := by
-  obtain ⟨p, q, h1, h2, h3, h4, h5, h6⟩ := hn
+  obtain ⟨p, q, h1, h2, h3, h4, ⟨h5, h7⟩, h6⟩ := hn
   have hlt := h.lt h2 h5
   rw [h.at_] at h4
   rw [h.at_ p, h.at_ q] at h6
   rw [h.at_ p, h.at_ q] at h5
-  exact ⟨φ p, φ q, h.mono h1, hlt, h.mono h3, h4, h5, h6⟩
+  refine ⟨φ p, φ q, h.mono h1, hlt, h.mono h3, h4, ⟨h5, fun l l1 l2 hb ↦ ?_⟩, h6⟩
+  have e := h.own (Nat.le_of_lt l2)
+  refine h7 l (h.before l1 e) (Nat.lt_of_not_le fun hle ↦ ?_) (by rwa [h.at_ p, h.at_ l, e])
+  exact absurd (h.mono hle) (by omega)
 
 theorem _root_.ProverX64V3Clmul.DispKit.Halted.noMemory0 (h : Halted (· = a) r u φ) (hn : NoMemory u 0 j) : NoMemory r 0 (φ j) := by
   have z := h.zero

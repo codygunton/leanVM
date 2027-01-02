@@ -29,6 +29,9 @@ of the sponge `ProverAsm.Statement.Transcript` names (`seeded`, `observed`, `sam
 `nonceBound`). `Correct` is the run from an entry state that meets the hypotheses, and `Confined`
 the run from that state with every byte outside the regions unmapped.
 
+The step `step1` is `NativeRustcX64.step1`: the C library is `Host.library`'s abstract steps, and the run is that of the thread whose FS base is
+`Host.tp`.
+
 The programs are the four entry points ingested from `rustc/asm/transcript-x86_64.s` and the
 `keccak_f`, `memcpy` and `memset` of `NativeRustcX64/Code/Common/`, whose instructions the transcript's
 own copies have (`Proofs/lean_prover_asm/ingest/shared.py`).
