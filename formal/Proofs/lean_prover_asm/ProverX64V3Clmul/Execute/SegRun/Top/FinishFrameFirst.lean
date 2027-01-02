@@ -24,12 +24,12 @@ open ProverX64V3Clmul.Runtime (AllocAbort)
 
 That the conclusion is false without `links` is known by review only, not by a proof: with a list of `2 ^ 60` links at the start, the next link asks the
 allocator for `2 ^ 63` bytes, and the run stops at the capacity overflow, which is no failed allocation. -/
-theorem finishFrame_first_of_landed [Host] {fns : List (Kraken.Label × List Directive)} {libcStack workerStack : Nat} {tls cell : BitVec 64} {off : Nat}
-    (new : FinishFrame fns libcStack workerStack tls cell off)
+theorem finishFrame_first_of_landed [H : Host] {fns : List (Kraken.Label × List Directive)} {libcStack : Nat} {tls : BitVec 64}
+    (new : FinishFrame fns libcStack tls)
     (c : SegRun.Top.Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat) (es : List Emit) (bl own : List Region) (σ : RtState) (tb : Option GPowHdr) (st : MachineState)
     (ob : BitVec 64) (s' : WalkState GPow) (gs : List SegOut) (w : WalkState GPow) (z : StackParts)
-    (h1 : RuntimeContracts c.rt libcStack workerStack tls cell off) (h2 : libcStack ≤ c.S)
-    (h3 : PinnedCalleePlacement fns mergeCode) (h4 : DispKit.LibDf c.rt libcStack tls off) (h5 : Placed SegmentsRun.code c.k)
+    (h1 : DispKit.LibraryAnswers c.rt libcStack tls) (h1' : @PltJmp (DispKit.cutHost H (c.k + 3625)) "__tls_get_addr") (h2 : libcStack ≤ c.S)
+    (h3 : PinnedCalleePlacement fns mergeCode) (h4 : Placed SegmentsRun.code c.k) (h5 : st.data.fsBase = Host.tp)
     (h6 : ∀ q, c.KSreads q → c.K.reads q)
     (h7 : ∃ entry : SegRun.Top.Ctx, NoWrap entry.pl 48 ∧
       ExecOnce.SegRunPre entry.K entry.E entry.rt entry.S entry.σ0 entry.plan entry.prog entry.threads entry.x0 entry.es0 entry.bl0 entry.tb0 entry.m0 ∧
@@ -40,7 +40,7 @@ theorem finishFrame_first_of_landed [Host] {fns : List (Kraken.Label × List Dir
     (h11 : RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)))
     (h12 : mergeAll (segMachine c.plan) p (Pass.bs n c.threads) ((Pass.bs n c.threads).length - 1) 0 s' gs = some w)
     (h13 : ∀ P l, AtSite c P σ l tb (bl ++ own) st.data.dmem → z.Fit (c.S + WalkMem.walkFrame) P.Sd) :
-    Eventually (step1 Host.exe) (fun fin ↦ AllocAbort fin ∨
+    DispKit.FirstAt (· = Host.addrOf (c.k + 3625)) (fun fin ↦ AllocAbort fin ∨
       ∃ bl' own' σ' tb' P l obl fx sb,
         let F := finG c P σ' l fin.data.dmem obl fx z
         c.At 3625 fin ∧ AtFin c s t yp p n es bl' own' σ' tb' fin ∧
@@ -52,7 +52,7 @@ theorem finishFrame_first_of_landed [Host] {fns : List (Kraken.Label × List Dir
         PassOff F c.ra ∧ F.FinEntry ∧ F.FixPre sb ∧ F.CntPre c.ra ∧ F.SrcPcs ∧
         F.RowSetForm fin.data.dmem) st :=
   let ⟨P, l, hs⟩ := h9
-  (new c s t yp p n es bl own σ tb st ob s' gs w z h1 h2 h3 h4 h5 h6 h7 h8 ⟨P, l, hs, fun hr ↦ held hr P l hs⟩ h10 links h11 h12 h13).mono
+  (new c s t yp p n es bl own σ tb st ob s' gs w z h1 h1' h2 h3 h4 h5 h6 h7 h8 ⟨P, l, hs, fun hr ↦ held hr P l hs⟩ h10 links h11 h12 h13).mono
     fun _ h ↦ h.imp_right fun ⟨a, b, c1, d, e, f, g1, i, j, k1, k2, k3, _, k5⟩ ↦ ⟨a, b, c1, d, e, f, g1, i, j, k1, k2, k3, k5⟩
 
 #guard_axioms finishFrame_first_of_landed

@@ -13,6 +13,13 @@ public import ProverAsm.Heavy
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsRun
 public meta import ProverAsm.Runtime.X64.PlacedBut
 public meta import ProverX64V3Clmul.Execute.SegRun.Top.LaunchFence
+public meta import ProverX64V3Clmul.Execute.SegRun.Top.Merge.DeltaCuts
+public meta import ProverX64V3Clmul.Execute.SegRun.Top.Merge.EventCuts
+public meta import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadCuts
+public meta import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeldCuts
+public meta import ProverX64V3Clmul.Execute.SegRun.Top.Merge.LinksCuts
+public meta import ProverX64V3Clmul.Execute.SegRun.Top.Merge.SeedsCuts
+public meta import ProverX64V3Clmul.Execute.SegRun.Top.Merge.TailCuts
 
 /-!
 # The end of the merge in `segments::run`, for walks (x86-64)

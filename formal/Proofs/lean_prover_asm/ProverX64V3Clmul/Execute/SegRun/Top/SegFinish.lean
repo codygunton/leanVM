@@ -105,7 +105,7 @@ theorem join_through_finish (hG : ∀ {c}, G c → CallLib c tls cell off Sd) (R
     exact h1
   have W := (hG hc).join.lib
   have F := (hG hc).finish
-  have hp := W.placed
+  have hp := (hG hc).code
   let _ : ObPin := ⟨(· = ob), True⟩
   refine (ran_ends (hG hc).merge hp W.facts W.pre (hG hc).drop (dispatchCounts_of_entry W.pre) h (hI _ hs).sizes.links (fun ob' h' ↦ BitVec.eq_of_toNat_eq (h'.2.symm.trans hob.2))
     hsi hls).mono fun f h1 ↦ ?_

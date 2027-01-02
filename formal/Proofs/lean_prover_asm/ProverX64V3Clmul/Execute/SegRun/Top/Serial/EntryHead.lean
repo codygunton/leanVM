@@ -165,14 +165,14 @@ section
 variable [Host] {c : Ctx}
 
 /-- **`segments::run`'s prologue to the loop's head**, with `IN_TASK`'s word explicit. -/
-theorem segRun_head (hp : PlacedBut 2006 code c.k)
-    (hpre : Leave.StartPre c) (hL : Layout c) {S0 off : Nat}
-    {tbk cell : BitVec 64} (hc : Contracts c.rt S0 tbk cell off) (hS : S0 ≤ c.S)
+theorem segRun_head_of_tls (hp : PlacedBut 2006 code c.k)
+    (hpre : Leave.StartPre c) (hL : Layout c) {S0 : Nat}
+    {tbk : BitVec 64} (htls0 : TlsGetAddrSpec c.rt S0 tbk) (hplt : PltJmp "__tls_get_addr") (hS : S0 ≤ c.S)
     (htb : tbk = c.σ0.tls 0) (hpool : PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ σ, Head c c.x0 [] c.bl0 σ c.tb0 st ∧
       HeadSlots c (tbk + (Kraken.label! inTaskDtpoff).toBitVec) st.data.dmem)
       ⟨c.m0, Host.addrOf c.k⟩ := by
-  obtain ⟨htls, hplt⟩ := tls_of_contracts hc (show S0 ≤ c.S + WalkMem.walkFrame by omega)
+  have htls := htls0.up (show S0 ≤ c.S + WalkMem.walkFrame by omega)
   have so0 : Sofar c c.σ0 c.bl0 c.tb0 c.m0.dmem := Leave.Sofar.entry hpre
   obtain ⟨ho0, hl0, ho1, hl1⟩ := pro_offs
   have hrt := hpre.rt
@@ -608,6 +608,13 @@ theorem segRun_head (hp : PlacedBut 2006 code c.k)
         rw [hRo, hRj _ (by omega)]
         omega
 end
+
+/-- The same from the runtime's contracts. -/
+theorem segRun_head [Host] {c : Ctx} (hp : PlacedBut 2006 code c.k) (hpre : Leave.StartPre c) (hL : Layout c) {S0 off : Nat} {tbk cell : BitVec 64} (hc : Contracts c.rt S0 tbk cell off) (hS : S0 ≤ c.S)
+    (htb : tbk = c.σ0.tls 0) (hpool : PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem) :
+    Eventually (step1 Host.exe) (fun st ↦ ∃ σ, Head c c.x0 [] c.bl0 σ c.tb0 st ∧ HeadSlots c (tbk + (Kraken.label! inTaskDtpoff).toBitVec) st.data.dmem) ⟨c.m0, Host.addrOf c.k⟩ :=
+  let ⟨h1, h2⟩ := tls_of_contracts hc (Nat.le_refl S0)
+  segRun_head_of_tls hp hpre hL h1 h2 hS htb hpool
 
 end
 

@@ -107,18 +107,16 @@ theorem workerPlaced_of_codes (h : SegRunPlaced) (hx : ExtraPlaced) (hal : (addr
       align := hal }
   dlog := { h.closure with dlog := h _ (by code), init := h _ (by code) }
 
-private theorem libs_of (hRC : RuntimeContracts rt S0 Sw tb cell off) : LibSpecs rt S0 := by
-  obtain ⟨hcp, hmv, hms, -, hma, hca, hre, -, hfr, -⟩ := contracts_up hRC.1 (le_refl S0)
-  exact ⟨hma, hca, hre, hfr, hcp, hmv, hms⟩
-
 /-- **`GPow::new`** as the launch calls it. -/
-theorem gpowNew_of_contracts (hRC : RuntimeContracts c.rt S0 Sw tb cell off) (h : SegRunPlaced) (hS : S0 + 3344 ≤ c.S) :
+theorem gpowNew_of_lib (hL : LibSpecs c.rt S0) (h : SegRunPlaced) (hS : S0 + 3344 ≤ c.S) :
     Prep.GPowNewSpecA c.rt (c.S + walkFrame - gpowNewFrame) := fun σ ↦ by
   have hf : gpowNewFrame ≤ 2688 := by decide
-  exact Hints.gpowNew_of_lib h.closure (libs_of hRC) (by show _ ≤ c.S + 2688 - gpowNewFrame; omega) (by show _ ≤ c.S + 2688 - gpowNewFrame; omega) σ
+  exact Hints.gpowNew_of_lib h.closure hL (by show _ ≤ c.S + 2688 - gpowNewFrame; omega) (by show _ ≤ c.S + 2688 - gpowNewFrame; omega) σ
+
+theorem gpowNew_of_contracts (hRC : RuntimeContracts c.rt S0 Sw tb cell off) (h : SegRunPlaced) (hS : S0 + 3344 ≤ c.S) : Prep.GPowNewSpecA c.rt (c.S + walkFrame - gpowNewFrame) := gpowNew_of_lib (.of_contracts hRC) h hS
 
 /-- **The callees of the checked iterations** (1123 to 1873). -/
-theorem a2Lib_of_contracts (hRC : RuntimeContracts c.rt S0 Sw tb cell off) (h : SegRunPlaced) (hdf : BcmpSpecDf S0) (hS : S0 + 3344 ≤ c.S) : A2Lib c := by
+theorem a2Lib_of_lib (hl : LoneLib (c.rt.withBudget S0) tb) (h : SegRunPlaced) (hS : S0 + 3344 ≤ c.S) : A2Lib c := by
   obtain ⟨_, hown⟩ := h PredictionOwn.code (by code)
   obtain ⟨_, hargs⟩ := h PredictionArgs.code (by code)
   obtain ⟨_, hseeds⟩ := h ExecuteCellClosure0.code (by code)
@@ -126,12 +124,15 @@ theorem a2Lib_of_contracts (hRC : RuntimeContracts c.rt S0 Sw tb cell off) (h : 
   obtain ⟨_, hra⟩ := h Isa.RustcRustAlloc.code (by code)
   obtain ⟨_, hcell⟩ := h ExecuteCellGrowOne.code (by code)
   obtain ⟨_, hfg⟩ := h Runtime.FinishGrowCore.code (by code)
-  have hlone := ProverX64V3Clmul.Runtime.loneLib_of_contracts hdf hRC.withBudget.1
-  have hL := libs_of hRC
-  obtain ⟨-, -, -, -, hma, hca, hre, hpm, -⟩ := contracts_up hRC.1 (le_refl S0)
+  have hL : LibSpecs c.rt S0 := .of_lone hl
+  have hdf : BcmpSpecDf S0 := hl.mem.cmp
+  have hma := hL.malloc
+  have hca := hL.calloc
+  have hre := hL.realloc
+  have hpm : PosixMemalignSpec c.rt S0 := hl.memalign
   refine ⟨?_, ?_, hdf.up ?_, RustAlloc.rust_alloc_spec hra (hma.up ?_) hpm ?_, hca.up ?_, ProverX64V3Clmul.Runtime.cell_abort hcell hfg hma hre ?_,
     WalkMem.memExtendHole_of_holed fun H hH ↦ ?_⟩
-  · exact SegRun.Args.args_spec hargs (SegRun.Args.Seeds.seedsReserve_spec (rt := c.rt.withBudget S0) hseeds hfc hlone (by
+  · exact SegRun.Args.args_spec hargs (SegRun.Args.Seeds.seedsReserve_spec (rt := c.rt.withBudget S0) hseeds hfc hl (by
       show S0 + 176 ≤ c.S + 2688 - 224
       omega))
   · exact fun σ p hc hd ↦ SegRun.Own.own_of_lib hown hL (by show S0 ≤ c.S + 2688 - 128; omega) σ p hc hd
@@ -146,16 +147,20 @@ theorem a2Lib_of_contracts (hRC : RuntimeContracts c.rt S0 Sw tb cell off) (h : 
     exact WalkMem.E2.Callee.memExtend_abort (Hints.extend_of_lib h.closure (hL.holed hH) (by omega) (by omega))
 
 /-- **What the serial part of a pass takes of its callees.** -/
-theorem joinLib_of_contracts (L : Lib c) (hRC : RuntimeContracts c.rt S0 Sw tb cell off) (h : SegRunPlaced) (hx : ExtraPlaced) (hdf : BcmpSpecDf S0) (hS : S0 + 3344 ≤ c.S) :
+theorem joinLib_of_lib (L : Lib c) (hl : LoneLib (c.rt.withBudget S0) tb) (h : SegRunPlaced) (hx : ExtraPlaced) (hS : S0 + 3344 ≤ c.S) :
     JoinLib c := by
   obtain ⟨_, hr⟩ := h Runtime.ReserveCore.code (by code)
   obtain ⟨_, hf⟩ := h Runtime.FinishGrowCore.code (by code)
   obtain ⟨_, hi⟩ := h Field.F64Inv.code (by code)
   obtain ⟨_, hfr⟩ := h Field.Gf264Frobenius.code (by code)
   obtain ⟨_, hg⟩ := hx Bus.LeafSourceGrowOne.code (by code)
-  have hL := libs_of hRC
-  exact ⟨L, a2Lib_of_contracts hRC h hdf hS, reserveAbort_of hr hf hL.malloc hL.realloc (by omega),
+  have hL : LibSpecs c.rt S0 := .of_lone hl
+  exact ⟨L, a2Lib_of_lib hl h hS, reserveAbort_of hr hf hL.malloc hL.realloc (by omega),
     Pred.args_grow_one hg (FinishGrow.fg_spec hf hL.malloc hL.realloc (Nat.le_refl _)) (by omega), Pred.inv_callee hi hfr⟩
+
+/-- The same from the runtime's contracts. -/
+theorem joinLib_of_contracts (L : Lib c) (hRC : RuntimeContracts c.rt S0 Sw tb cell off) (h : SegRunPlaced) (hx : ExtraPlaced) (hdf : BcmpSpecDf S0) (hS : S0 + 3344 ≤ c.S) :
+    JoinLib c := joinLib_of_lib L (loneLib_of_contracts hRC hdf) h hx hS
 
 /-- **What `segments::run` takes of its callees at each call of `execute_once`**, for the kits that satisfy `A`. `hRC`: the runtime's contracts at the dispatcher's thread pointer `tb`; `h`, `hx`: the
 placed code; `hal`, `hal'`, `htab`: the alignment of the constant pools and of `TABLE` in the image; `h1` to `h3`: the stack. -/
@@ -187,7 +192,7 @@ theorem onceLibs_of_contracts_at (A : MemWalkKit → Prop) {σs : RtState} {ms :
       exact fun b hb ↦ List.mem_map.2 ⟨b, hb, rfl⟩) (fun f hf ↦ by
       obtain ⟨b, hb, rfl⟩ := List.mem_map.1 hf
       exact h.walk b hb) hS
-  exact ⟨.of_contracts J W hRC h.merge (h.finish hx) (h _ (by code)) hdf.bcmp (by omega) (by omega) h2 (by unfold workerFrame; omega) h3 rfl hE.fit hE.roOff hE.reads,
+  exact ⟨.of_contracts hp J W hRC h.merge (h.finish hx) (h _ (by code)) hdf.bcmp (by omega) (by omega) h2 (by unfold workerFrame; omega) h3 rfl hE.fit hE.roOff hE.reads,
     .of_contracts hRC hdf.pool rfl (h _ (by code)) htab J.counts.own (gpowNew_of_contracts hRC h hS) (workerPlaced_of_codes h hx hal') h1 h2 h3 hE.env⟩
 
 /-- **What `segments::run` takes of its callees at each call of `execute_once`.** `hRC`: the runtime's contracts at the dispatcher's thread pointer `tb`; `h`, `hx`: the

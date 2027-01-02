@@ -106,9 +106,9 @@ theorem LibraryAnswers.mask (L : @LibraryAnswers K rt S tb) :
     exact fun σ m h1 h2 h3 ↦ eventually_weaken _ _ _ _ (fun t ↦ Or.imp_right fun h ↦ ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1⟩) (run_first (c σ m h1 h2 h3))
 
 /-- **The C library's contracts for a function that runs alone, at the host with data at `B`**, with the contract `hp` of the linkage table's entry there. -/
-theorem LibraryAnswers.lone_mask (L : @LibraryAnswers K rt S tb) (hp : @PltJmp (K.mask (@AtBad K B)) "__tls_get_addr") : @ProverAsm.Runtime.X64.LoneLib (K.mask (@AtBad K B)) (rt.withBudget S) tb := by
+theorem LibraryAnswers.lone_mask (L : @LibraryAnswers K rt S tb) (hp : @PltJmp (K.mask (@AtBad K B)) "__tls_get_addr") : @ProverAsm.Runtime.LoneLib (K.mask (@AtBad K B)) (rt.withBudget S) tb := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, _, h11, _, h13⟩ := L.mask (B := B)
-  exact @ProverAsm.Runtime.X64.LoneLib.mk (K.mask (@AtBad K B)) _ _ (@MemSpecs.mk (K.mask (@AtBad K B)) _ _ h1 h2 h3 h4) hp h11 h13 h8 h5 h6 h9 h7
+  exact @ProverAsm.Runtime.LoneLib.mk (K.mask (@AtBad K B)) _ _ (@MemSpecs.mk (K.mask (@AtBad K B)) _ _ h1 h2 h3 h4) hp h11 h13 h8 h5 h6 h9 h7
 
 /-- A run of the host with no data put in is one of the host. -/
 private theorem run_same {P : MachineState → Prop} {s : MachineState} (h : Eventually (@NativeRustcX64.step1 (K.mask (@AtBad K fun _ ↦ False)) (@Host.exe (K.mask (@AtBad K fun _ ↦ False)))) P s) : Eventually (@NativeRustcX64.step1 K (@Host.exe K)) P s :=

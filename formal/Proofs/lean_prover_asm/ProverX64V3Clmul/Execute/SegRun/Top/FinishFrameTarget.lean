@@ -20,6 +20,7 @@ open ProverAsm.Model.Trace (Emit)
 open ProverX64V3Clmul ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Execute.SegRun.Top
 open ProverX64V3Clmul.Hints (GPowHdr)
 open ProverX64V3Clmul.Runtime (AllocAbort)
+open ProverX64V3Clmul.DispKit (LibraryAnswers FirstAt cutHost)
 
 /-- **P.07: from the workers' join (2131) to `finish` (3625), or to a refused allocation.** At the join all workers of the pass from `s` have ended (`AtRan`), and in the model the segments `gs` succeed and their merge gives `w`.
 
@@ -28,15 +29,19 @@ next link asks the allocator for `2 ^ 63` bytes, and the run stops at the capaci
 
 **The pool's place** (`PoolHeld`) is asked only where the call's writes stay off its reads (`ReadsOff`). `finishFrame_first_of_landed` has the same conclusion from `AtSite` alone, with these two facts as premises.
 
-**The direction flag.** `LibDf` asks only that `bcmp` and the two setups return with the flag clear. That no step of the process sets it (`DfKept`) is not asked: it is false for a C library that copies backwards.
+**First arrival.** No state before the end is at the address of 3625 (`FirstAt`). So a run that comes there without the claim, and that stops later, does not meet the text.
+
+**The C library** is given by its answers (`LibraryAnswers`), as its contracts are needed at the host with data at 3625 (`cutHost`) too. There is no dispatch to the pool on the way, so nothing of the pool is asked. `__tls_get_addr`'s stub is code of the linked file: a run of it does not pass 3625.
 
 **An example**: `Runtime.Witness.Joint.Launch.finishFrame_met`, a state that meets all premises, on a host with two threads. -/
-def finishFrame [Host] (fns : List (Kraken.Label × List Directive)) (libcStack workerStack : Nat) (tls cell : BitVec 64) (off : Nat) : Prop :=
+def finishFrame [H : Host] (fns : List (Kraken.Label × List Directive)) (libcStack : Nat) (tls : BitVec 64) : Prop :=
   ∀ (c : SegRun.Top.Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat) (es : List Emit) (bl own : List Region) (σ : RtState) (tb : Option GPowHdr) (st : MachineState)
     (ob : BitVec 64) (s' : WalkState GPow) (gs : List SegOut) (w : WalkState GPow) (z : StackParts),
     -- the library, the stack, the placed code
-    RuntimeContracts c.rt libcStack workerStack tls cell off → libcStack ≤ c.S →
-    PinnedCalleePlacement fns mergeCode → DispKit.LibDf c.rt libcStack tls off → NativeRustcX64.Placed SegmentsRun.code c.k →
+    LibraryAnswers c.rt libcStack tls → @PltJmp (cutHost H (c.k + 3625)) "__tls_get_addr" → libcStack ≤ c.S →
+    PinnedCalleePlacement fns mergeCode → NativeRustcX64.Placed SegmentsRun.code c.k →
+    -- the run is in the thread of the host
+    st.data.fsBase = Host.tp →
     -- the call: `c` is the call as it started, or as it goes on after a dispatch that set the pool up
     (∀ q, c.KSreads q → c.K.reads q) →
     (∃ entry : SegRun.Top.Ctx, NoWrap entry.pl 48 ∧
@@ -52,7 +57,8 @@ def finishFrame [Host] (fns : List (Kraken.Label × List Directive)) (libcStack 
     RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) →
     mergeAll (segMachine c.plan) p (Pass.bs n c.threads) ((Pass.bs n c.threads).length - 1) 0 s' gs = some w →
     (∀ P l, AtSite c P σ l tb (bl ++ own) st.data.dmem → z.Fit (c.S + WalkMem.walkFrame) P.Sd) →
-    Eventually (step1 Host.exe) (fun fin ↦ AllocAbort fin ∨
+    -- at 3625, or at a refused allocation, and at no state before is the run at the address of 3625
+    FirstAt (· = Host.addrOf (c.k + 3625)) (fun fin ↦ AllocAbort fin ∨
       ∃ bl' own' σ' tb' P l obl fx sb,
         let F := finG c P σ' l fin.data.dmem obl fx z
         c.At 3625 fin ∧ AtFin c s t yp p n es bl' own' σ' tb' fin ∧
@@ -66,8 +72,8 @@ def finishFrame [Host] (fns : List (Kraken.Label × List Directive)) (libcStack 
 
 theorem finishFrame_eq : @Deployment.P07.Target.finishFrame = @ProverX64V3Clmul.Execute.SegRun.Top.FinishFrame := rfl
 
-theorem finishFrame_holds [Host] (fns : List (Kraken.Label × List Directive)) (libcStack workerStack : Nat) (tls cell : BitVec 64) (off : Nat) :
-    Deployment.P07.Target.finishFrame fns libcStack workerStack tls cell off := ProverX64V3Clmul.Execute.SegRun.Top.finishFrame
+theorem finishFrame_holds [Host] (fns : List (Kraken.Label × List Directive)) (libcStack : Nat) (tls : BitVec 64) :
+    Deployment.P07.Target.finishFrame fns libcStack tls := ProverX64V3Clmul.Execute.SegRun.Top.finishFrame
 
 end
 
