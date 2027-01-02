@@ -8,7 +8,7 @@ public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.WitnessLayer
 /-!
 # C9.05 draft on a record: `Witness::layer` at its entry
 
-`ProverFv.Drafts.C9LayerWords.LayerReturnsStates` (draft `C9.layer-words.lean`, text only). `Witness::layer(round, g)` placed anywhere, with the witness rebuilt by `from_committed` in memory, returns a pointer to the states of block `g`. The row
+`Deployment.C9.Target.LayerReturnsStates`. `Witness::layer(round, g)` placed anywhere, with the witness rebuilt by `from_committed` in memory, returns a pointer to the states of block `g`. The row
 checks the state at the first arrival at `layer`'s entry, `m`, after the entry of `from_committed` (the stop `fc`), where the committed column is an argument.
 
 The variables, and how each is read from the record:
@@ -30,7 +30,7 @@ open NativeRustcX64 ProverAsm.Runtime
 
 def rowD9_05 : Row where
   id := "C9.05d"
-  thm := "ProverFv.Drafts.C9LayerWords.LayerReturnsStates"
+  thm := "Deployment.C9.Target.LayerReturnsStates"
   work := ["C9.05d"]
   stops := [{ id := "fc", sym := some (symOf ProverX64V3Clmul.KeccakGkr.WitnessFromCommitted.code), directive := some 0 }, { entryStop ProverX64V3Clmul.KeccakGkr.WitnessLayer.code with after := some "fc" }]
   premises := [

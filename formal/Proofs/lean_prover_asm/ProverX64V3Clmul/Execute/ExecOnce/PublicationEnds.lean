@@ -58,7 +58,7 @@ open ProverX64V3Clmul.Shim.StartK (StartRefusedAt StartEndlessAt StartBlockedAt)
 
 @[expose] public section
 
-/-- **`cpu::prove`'s call in the execution `r`**: `start` returned at the place `i`, and at `c` the state is `cpu::prove`'s entry with the data `m`, on the `program` that `start` made. `ret`: the call returns to Prove. `known`: all that is known of the state there (`CallKnown`; its first part is `AtProve`). `tables`: the tables of `g`'s powers are built. -/
+/-- **`cpu::prove`'s call in the execution `r`**: `start` returned at the place `i`, and at `c` the state is `cpu::prove`'s entry with the data `m`, on the `program` that `start` made. `ret`: the call returns to Prove. `known`: all that is known of the state there (`CallKnown`; its first part is `AtProve`). `tables`: the tables of `g`'s powers are built. `buffer`: nobody has written the output's buffer since Prove's entry. -/
 structure CallPlace [Host] (r : Nat → MachineState) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (R M : BitVec 64 → Prop) (t : Option GPowHdr) (x : ProverAsm.Statement.Input) (i c : Nat) (σ : RtState)
     (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData) : Prop where
   order : i ≤ c
@@ -67,6 +67,7 @@ structure CallPlace [Host] (r : Nat → MachineState) (b : ProverX64V3Clmul.Shim
   ret : retOf m = Host.addrOf (b.k + 75)
   known : CallKnown b tb off x R M t σ program bl ⟨m, Kraken.label! cpuProveLabel⟩
   tables : TablesBuilt m.dmem
+  buffer : b.SameBuf b.m0 m
 
 /-- **Prove's return after the place `f`**, with an error of status `s`: the return registers, the memory and the process there. -/
 def ProveBack [Host] (r : Nat → MachineState) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (M : BitVec 64 → Prop) (t : Option GPowHdr) (x : ProverAsm.Statement.Input) (s f : Nat) : Prop :=
@@ -195,14 +196,14 @@ theorem publication_ends {Refused : Nat → Prop}
     refine (entry_on_start (G := fun _ ↦ (∃ k, LeftStart r Block b tb off R M t x k ∨ AllocAbort (r k)) ∨ ∃ k, Refused k) hp L I hr h0 hstart (fun k h ↦ .inr ⟨k, h⟩) (fun i h ↦ .inl ⟨i, .inr h⟩)
       fun s hs _ ↦ .done _ fun i _ hi ↦ ⟨i, Nat.le_refl _, .inl ?_⟩).elim fun _ h ↦ h
     subst hi
-    obtain ⟨c, hic, h⟩ := (call_of_started_built (C₀ := noRun (Block := Block)) hl hp hlk hxo B I hMx hs).along_trace hr rfl
-    rcases h with (h | h) | ⟨hpc, σ, program, bl, C, htab⟩
+    obtain ⟨c, hic, h⟩ := (call_of_started_kept (C₀ := noRun (Block := Block)) hl hp hlk hxo B I hMx hs).along_trace hr rfl
+    rcases h with (h | h) | ⟨hpc, σ, program, bl, C, htab, -, -, hsb⟩
     · exact ⟨c, .inl (.inr ⟨i, hic, hs, h⟩)⟩
     · exact ⟨c, .inr h⟩
     have hret := C.ret
     obtain ⟨m, hc⟩ : ∃ m, r c = ⟨m, Kraken.label! cpuProveLabel⟩ := ⟨(r c).data, by rw [← hpc]⟩
-    rw [hc] at C htab hret
-    exact ⟨c, .inl (.inl ⟨i, σ, program, bl, m, hic, hs, hc, hret, C, htab⟩)⟩
+    rw [hc] at C htab hret hsb
+    exact ⟨c, .inl (.inl ⟨i, σ, program, bl, m, hic, hs, hc, hret, C, htab, hsb⟩)⟩
   refine hx.imp_left fun ⟨n, h⟩ ↦ ?_
   -- the first of these places
   obtain ⟨c, -, -, h, hmin⟩ := first_place (B := fun k ↦ AllocAbort (r k)) (Nat.zero_le n) h
@@ -278,7 +279,7 @@ theorem publication_ends_run {V : Hrk.Seen} {eno : BitVec 64}
     PublicationEnds r Block PagesOf (TopoOwn r b.rt tb) (PoolOwn r b.rt tb off) (LayoutStop r b.rt (execStack b) ke) kp ke b tb off R M t (PoolStartAt r b ke tb off x) x ∨ ∃ k, StartRefusedAt b V eno r k ∨ StartEndlessAt b eno r k ∨ StartBlockedAt b r k :=
   publication_ends hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 hrule I hMx hv hrate hr h0 (startOnTrace_calls hl B hT0 hr hL I.image hmask) (fun _ ↦ setupsEnd_run hr B) hrep
 
-/-- **`publication_ends` with the ends of `POOL`'s setup by name** (`SetupEndOn`): a failed allocation, a refused thread, an assertion on a thread's attributes, the used up thread ids, or an end of a new thread's start in `W`. `hfew` and `H` have no supplier for a process. `TOPOLOGY`'s setup ends at any end of its contract (`TopologyInitEnd`). -/
+/-- **`publication_ends` with the ends of `POOL`'s setup by name** (`SetupEndOn`): a failed allocation, a refused thread, an assertion on a thread's attributes, the used up thread ids, an end of a new thread's start in `W`, or no memory for a destructor's record. `hfew` and `H` have no supplier for a process. `TOPOLOGY`'s setup ends at any end of its contract (`TopologyInitEnd`). -/
 theorem publication_ends_known {V : Hrk.Seen} {eno : BitVec 64} {Sp S0 k0 k1 kl St lib : Nat} {At : Attrs} {Ks : PthreadKeys} {W : MachineState → Prop}
     (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.

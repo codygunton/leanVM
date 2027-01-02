@@ -134,7 +134,10 @@ def commitPrePremises (pre e : String) (S : Nat) : List Premise :=
     scratchPremise (pre ++ "ScratchPre") e all,
     panicFreePremise (pre ++ "PanicFree") e S fun h s ↦ all h s ++ s.scratches.regions s.threadCount,
     rodataPremise (pre ++ "RodataSafe") e fun h _ ↦ letI : Host := h; commitRo ++ [(panicCountAddr, 8), (TranscriptTier.rcAddr, TranscriptTier.rcSize)],
-    atStop e (pre ++ "HoleUnmapped") (fun s ↦ fits s.dataRegions && holeB s) frameText ]
+    atStop e (pre ++ "HoleUnmapped") (fun s ↦ fits s.dataRegions && holeB s) frameText,
+    atHost e (pre ++ "OnceErrnoSlot") (fun h s ↦ letI : Host := h
+      mappedAtB s (gotAddr "__errno_location") 8 && noWrapB (gotAddr "__errno_location") 8 && offStackB s S [(gotAddr "__errno_location", 8)])
+      fun _ _ ↦ "__errno_location's GOT slot is not mapped, wraps or is on the stack" ]
 
 /-! ## `ood_sample` in `prove_execution` -/
 

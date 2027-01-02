@@ -40,9 +40,9 @@ variable [Kraken.Labels] {rt rt₀ : Runtime} {S : Nat} {σ σ' : RtState} {m m'
   {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K} {bs : List (BitVec 64 × Nat)} {d : DataMem}
 
 /-- The static data that the commitment's facts speak of: the dispatcher's `IN_TASK` byte, the word of the claim's
-vtable, the statics that a dispatch reads and that a thread writes, the constants, and what `ood_sample` reads. -/
+vtable, the statics that a dispatch reads and that a thread writes, the constants, what `ood_sample` reads, and the GOT slot of `__errno_location`. -/
 def lateStat (sc : Scratches) : List (BitVec 64 × Nat) :=
-  itR sc :: claimOnceSlot :: (dispatchStatics ++ threadStatics ++ (commitConsts ++ oodRo))
+  itR sc :: claimOnceSlot :: (dispatchStatics ++ threadStatics ++ (commitConsts ++ oodRo) ++ [(gotAddr "__errno_location", 8)])
 
 /-- **The blocks `bs` are off** the pool's memory and its threads' records, the scratches' lines and the static data. -/
 structure TraceOff (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (bs : List (BitVec 64 × Nat))
@@ -84,11 +84,11 @@ theorem TraceOff.lendOff (h : TraceOff σ T pool wp sc bs m.dmem) (hP : PoolRead
   have hstat : ∀ {q r}, InRegions bs q → r ∈ lateStat sc → InRange r.1 r.2 q → False := fun hq hr hx =>
     (h.stat _ hq).1 ⟨_, hr, hx⟩
   have hD : ∀ {r}, r ∈ dispatchStatics ++ threadStatics ++ (commitConsts ++ oodRo) → r ∈ lateStat sc := fun hr =>
-    List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr)
+    List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _ hr))
   have hdisp : ∀ {r}, r ∈ dispatchStatics → r ∈ lateStat sc := fun hr =>
     hD (List.mem_append_left _ (List.mem_append_left _ hr))
   refine ⟨hl, fun q hq ⟨r, hr, hx⟩ => ?_, fun q hq hx => ?_, fun _ q hq => (h.stat q hq).2,
-    fun q hq ⟨r, hr, hx⟩ => ?_⟩
+    fun q hq ⟨r, hr, hx⟩ => ?_, fun q hq hx => hstat hq (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_singleton_self _)))) hx⟩
   · obtain ⟨i, hi, hr⟩ := List.mem_flatMap.mp hr
     have hi := List.mem_range.mp hi
     rcases List.mem_cons.mp hr with rfl | hr

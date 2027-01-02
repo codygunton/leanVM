@@ -180,31 +180,35 @@ abbrev ScanH (c : Call) : Prop :=
   MallocSpec c.rt c.S ∧ ReallocSpec c.rt c.S ∧
     GrowOneSpecFor ProverAsm.Runtime.X64.GrowOneKg.growOneSym 24 8 c.rt c.S
 
-/-- **The slot scans and the groups** (`267 → 702`): from `slot_weights`' return with `P267`, a
-stop or the groups built with `P702`. -/
-theorem scan_267_702 : Scan702Stmt ScanH := by
-  intro k c g st hp he hH hA
-  obtain ⟨hmal, hre, hgo⟩ := hH
+/-- **The slot scans and the groups** (`267 → 702`), from a run that began at `s0`: from `slot_weights`' return with `P267`, the groups built with
+`P702`, or one of the stops `Stp` of the scans' calls (`ScanEnds`). -/
+theorem scan_267_702_ends {s0 : MachineState} {E Stp : MachineState → Prop} (F : ScanEnds k s0 E Stp) (hp : Placed WitnessProve.code k)
+    (he : Entry c) (hmal : MallocSpec c.rt c.S) (hre : ReallocSpec c.rt c.S)
+    (hgo : ProverX64V3Clmul.Runtime.GrowOneStopFor E ProverAsm.Runtime.X64.GrowOneKg.growOneSym 24 8 c.rt c.S)
+    {g : Nat → BitVec 64} {st : MachineState} (r0 : Reaches s0 st) (hA : At267 k c g st) : Eventually (step1 Host.exe) (ExitG Stp c k) st := by
   -- table `1`'s scan, then the groups
-  have hT1 : ∀ {g : Nat → BitVec 64} {st : MachineState},
+  have hT1 : ∀ {g : Nat → BitVec 64} {st : MachineState}, Reaches s0 st →
       At2 k c.m0 2008 (Out c) NoH c457 (P457 c) g st (rtRel (RelC c)) →
-      Eventually (step1 Host.exe) (ExitG c k) st := fun hB ↦
-    (T1 hp he hmal hre hB).bind fun _ h ↦ by
+      Eventually (step1 Host.exe) (ExitG Stp c k) st := fun r0 hB ↦
+    (eventually_reaches (T1 F hp he hmal hre r0 hB)).bind fun _ ⟨h, r1⟩ ↦ by
       rcases h with h | ⟨g', h | h | h⟩
       · exact .done _ (.inl h)
-      · exact G0 hp he hgo h
-      · exact G1 hp he hgo h
+      · exact G0 F hp he hgo (r0.trans r1) h
+      · exact G1 F hp he hgo (r0.trans r1) h
       · exact .done _ (.inr ⟨g', h⟩)
-  refine (c267_step hp he hA).bind fun _ ⟨g1, h⟩ ↦ ?_
+  refine (eventually_reaches (c267_step hp he hA)).bind fun _ ⟨⟨g1, h⟩, r1⟩ ↦ ?_
   rcases h with h | h | h
-  · exact hT1 h
+  · exact hT1 (r0.trans r1) h
   · exact .done _ (.inr ⟨g1, h⟩)
-  · refine (T0 hp he hmal hre h).bind fun _ h ↦ ?_
+  · refine (eventually_reaches (T0 F hp he hmal hre (r0.trans r1) h)).bind fun _ ⟨h, r2⟩ ↦ ?_
     rcases h with h | ⟨g2, h | h | h⟩
     · exact .done _ (.inl h)
-    · exact hT1 h
-    · exact G0 hp he hgo h
+    · exact hT1 ((r0.trans r1).trans r2) h
+    · exact G0 F hp he hgo ((r0.trans r1).trans r2) h
     · exact .done _ (.inr ⟨g2, h⟩)
+
+/-- **The slot scans and the groups** (`267 → 702`) with any stop. -/
+theorem scan_267_702 : Scan702Stmt ScanH := fun hp he ⟨hmal, hre, hgo⟩ hA ↦ scan_267_702_ends .any hp he hmal hre hgo.stop (.refl _) hA
 
 end
 
@@ -214,6 +218,7 @@ end
 #guard_axioms T1
 #guard_axioms G0
 #guard_axioms G1
+#guard_axioms scan_267_702_ends
 #guard_axioms scan_267_702
 
 end ProverX64V3Clmul.KeccakGkr.Prove

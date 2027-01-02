@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.SlotWeights.Alloc
+public import ProverAsm.Runtime.X64.FailStop
 public import ProverX64V3Clmul.Mle.FillDbl.Block
 
 /-!
@@ -405,18 +406,24 @@ theorem bounds_table (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m
   have := hpre.table16
   omega
 
-/-- **From `malloc`'s return**: `handle_error` (a stop) for the null pointer, else the zeroing's
+/-- **From `malloc`'s return**: `handle_error` with an alignment (`FailStop`) for the null pointer, else the zeroing's
 head with nothing zeroed. -/
 theorem edgeM (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameBytes (Out S σ D m0) NoH mC (PM rt S σ X lines D m0 sh c) g st (rtRel (SwRel σ X lines))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (g 25 = 0 ∧ FailStop st') ∨
       ∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) zC (PZ rt S σ X lines D m0 sh c) g' st' (rtRel (SwRel σ X lines)))
         st := by
   have hvars : (mC.envAt k g st.data).vars = g := rfl
   refine At2.walk hp hA wM ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨_, _, hpc⟩ ↦ .done _ (.inl ⟨_, by simp [stopEntries], hpc.1⟩),
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inl ⟨?_, hpc.1, ?_⟩),
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  · have hc1 : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 25) (.var 25)) (.lit 0)).eval (mC.envAt k g st.data) = true := hc.1
+    simp only [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, hvars, low_W64, ext_W64, BitVec.and_self, beq_iff_eq] at hc1
+    exact hc1
+  · rw [show reg st'.data .rdi = _ from hm.regs .rdi (.lit 8) ok_wM_err]
+    show (8 : BitVec 64) ≠ 0
+    decide
   have hc1 : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 25) (.var 25)) (.lit 0)).eval
       (mC.envAt k g st.data) = false := hc.1
   simp only [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, hvars, low_W64, ext_W64,

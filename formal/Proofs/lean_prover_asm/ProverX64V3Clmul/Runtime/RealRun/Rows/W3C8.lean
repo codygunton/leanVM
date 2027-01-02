@@ -135,70 +135,21 @@ end Shared
 /-!
 # C8.01
 
-`DeploymentDraft.C8_01.BusCallInputs`. From directive 3748 of `prove_execution` to its call of `prove_balance`: `BalancePre` and `BalanceEntry` at the call are the conclusion. The premises are on the state at 3748.
-
-The variables, and how each is read from the record:
-
-- `rt : Runtime`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
-- `S : ℕ`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
-- `T : ℕ`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
-- `pool : BitVec 64`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
-- `wp : BitVec 64`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
-- `cell : BitVec 64`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
-- `sc : Scratches`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
-- `L : Layout`: a ghost: read from the record where a premise names its words, else chosen.
-- `t : PsArgs`: a ghost: read from the record where a premise names its words, else chosen.
-- `rows : Vector ℕ 6`: a ghost: read from the record where a premise names its words, else chosen.
-- `cols : List (List K)`: a ghost: read from the record where a premise names its words, else chosen.
-- `colBufs : List (BitVec 64)`: a ghost: read from the record where a premise names its words, else chosen.
-- `bc : BitVec 64`: a ghost: read from the record where a premise names its words, else chosen.
-- `stack : List K`: a ghost: read from the record where a premise names its words, else chosen.
-- `k : ℕ`: where the code is placed on the record's host (`placeOf`).
-- `σ : RtState`: `Stop.σ`, chosen from the stop's traced blocks.
-- `m : MachineData`: the state at the stop (the one that the checks read).
-
-What the theorem claims besides (not premises; the states are not checked):
-
-- Eventually (step1 exe) (fun st => st.pc = label! proveBalanceLabel ∧ (fun m m' => ∃ σ' lines b, b.L = L ∧ b.ps = t ∧ b.cols = cols ∧ b.colBufs = colBufs ∧ stackArg m' 4 = bc.toNat ∧ stackArg m' 8 = (ps m).toNat ∧ BalanceP …
+`ProverX64V3Clmul.Shim.ProveJoin.Rows.BusCallInputs`. From the entry of `prove_execution` to its call of `prove_balance`, on one execution: `BalanceCall` at the call is the conclusion. The premises are on the state at the entry. Only the places of the code are
+checked. The state at the call itself is checked by the row `C8.01:states`.
 -/
 
 def w3C801 : Row := Row.gid {
   id := "C8.01"
-  thm := "DeploymentDraft.C8_01.BusCallInputs"
+  thm := "ProverX64V3Clmul.Shim.ProveJoin.Rows.BusCallInputs"
   work := ["C8.01"]
-  stops := [atD "site" proveCode 3748]
-  premises := [
-    placedPremise "Placed" proveCode,
-    codeAt (symOf proveCode) "site"] ++ W3C8R.busCallsK "site" ++ W3C7R.rtPreK "site" ++ [
-    keyed (dfAt "site" "") "df"] ++
-    W3C7R.imageReadK "ImageRead" "site" ProverAsm.Contract.Prove.EntryImage.layoutImage buildStack (fun s ↦ [(s.reg .rsp, 2888)]) "areas := the frame (rspOf m, 2888)" ++
-    W3C7R.imageReadK "ImageRead#2" "site" formatObjs buildStack (fun s ↦ [(s.reg .rsp, 2888)]) "formatImage = formatObjs; areas := the frame (rspOf m, 2888)" ++ [
-    .notChecked "buildLayout" "needs the ghosts' values (read by their At-checks): buildLayout bytecode logMemory rows.toList = some L",
-    .notChecked "KsAt.NoWrap" "needs ksAtB: NoWrap (stack m) (8 * stack.length)",
-    .notChecked "KsAt.BytesAt" "needs ksAtB: BytesAt m.dmem (stack m) (flatMap toBytes stack)",
-    .notChecked "LayoutAt.LBlocksVecAt" "needs layoutAtB: LBlocksVecAt m.dmem (frameAt m 1896) (layoutOf logBytecode logMemory rows).push",
-    .notChecked "LayoutAt.LBlocksVecAt#2" "needs layoutAtB: LBlocksVecAt m.dmem (off (frameAt m 1896) 24) (layoutOf logBytecode logMemory rows).pull",
-    .notChecked "LayoutAt.LBlocksVecAt#3" "needs layoutAtB: LBlocksVecAt m.dmem (off (frameAt m 1896) 48) (layoutOf logBytecode logMemory rows).count",
-    .notChecked "LayoutAt.exists" "needs layoutAtB: ∃ p, VecAt m.dmem (off (frameAt m 1896) 72) p (layoutOf logBytecode logMemory rows).placements.length ∧ ∀ (…",
-    .notChecked "LayoutAt.UsizeAt" "needs usizeAtB: UsizeAt m.dmem (off (frameAt m 1896) 96) (layoutOf logBytecode logMemory rows).shape.mu",
-    .notChecked "LayoutAt.UsizeAt#2" "needs usizeAtB: UsizeAt m.dmem (off (frameAt m 1896) 104) (layoutOf logBytecode logMemory rows).shape.nLanes",
-    .notChecked "LayoutAt.Words6At" "needs layoutAtB: Words6At m.dmem (off (frameAt m 1896) 112) (layoutOf logBytecode logMemory rows).taus",
-    .notChecked "LayoutAt.Words6At#2" "needs layoutAtB: Words6At m.dmem (off (frameAt m 1896) 160) (layoutOf logBytecode logMemory rows).rows",
-    .notChecked "stackLen" "needs a check of this clause: stackLen m = stack.length",
-    keyed (frameRangeAt "site" "" 2192 224) "Mapped",
-    .notChecked "PsPre.ProverStateAt" "needs proverStateAtB: ProverStateAt σ m.dmem (ps m) t.sponge t.proof t.openings t.heap",
-    .notChecked "PsPre.ground" "needs the ghosts' values (read by their At-checks): t.sponge.ground = none",
-    .notChecked "PsPre.RcAt" "needs rcAtB: RcAt m.dmem",
-    .notChecked "KsAt#2.NoWrap" "needs the ghosts' values (read by their At-checks): NoWrap bc (8 * length)",
-    .notChecked "KsAt#2.BytesAt" "needs ksAtB: BytesAt m.dmem bc (flatMap toBytes bytecode)",
-    .notChecked "length" "needs the ghosts' values (read by their At-checks): colBufs.length = cols.length",
-    .notChecked "forall" "needs ksAtB: ∀ c < cols.length, KsAt m.dmem (colBufs.getD c 0) (cols.getD c [])",
-    poolReadyPremise "PoolReady" "site"] }
+  stops := [atD "site" proveCode 0]
+  premises := W3C7R.fromExecutionK "site" }
 
 /-!
 # C8.02
 
-`DeploymentDraft.C8_02.LeavesAtProductsCall`. `prove_balance`'s entry (`BalancePre`, `BalanceEntry`) to its call of `prove_products_with`.
+`ProverAsm.Contract.Bus.Rows.LeavesAtProductsCall`. `prove_balance`'s entry (`BalancePre`, `BalanceEntry`) to its call of `prove_products_with`.
 
 The variables, and how each is read from the record:
 
@@ -222,12 +173,12 @@ What the theorem claims besides (not premises; the states are not checked):
 
 def w3C802 : Row := Row.gid {
   id := "C8.02"
-  thm := "DeploymentDraft.C8_02.LeavesAtProductsCall"
+  thm := "ProverAsm.Contract.Bus.Rows.LeavesAtProductsCall"
   work := ["C8.02"]
   stops := [entryStop leafCode]
   premises := [
     placedPremise "Placed" leafCode,
-    codeAt (symOf leafCode) "entry"] ++ W3C8R.busCallsK "entry" ++ [
+    codeAt (symOf leafCode) "entry"] ++ W3C8R.busCallsLandedK "entry" ++ W3C8R.balanceCallK ++ W3C7R.beside ([
     keyed (dfAt "entry" "") "BalancePre.df",
     keyed (rspModAt "entry" "" 16 8) "BalancePre.eq_hMod",
     rtPreWholePremise "BalancePre.RtPre" "entry" 2048,
@@ -254,7 +205,7 @@ def w3C802 : Row := Row.gid {
     keyed (rspTopAt "entry" 72) "BalanceEntry.top",
     keyed (frameRangeAt "entry" "" 8 64) "BalanceEntry.args",
     .notChecked "BalanceEntry.ps" "needs proverStateAtB: PsPre σ (ofNat 64 (stackArg m 8)) a.ps m.dmem",
-    .notChecked "BalanceEntry.regions" "needs regionsB: Regions σ m Sb (preRs m a ++ [(rcAddr, rcSize)])"] ++ balanceShared }
+    .notChecked "BalanceEntry.regions" "needs regionsB: Regions σ m Sb (preRs m a ++ [(rcAddr, rcSize)])"] ++ balanceShared) }
 
 /-!
 # C8.04
@@ -284,6 +235,7 @@ What the theorem claims besides (not premises; the states are not checked):
 def w3C804 : Row := Row.gid {
   id := "C8.04"
   thm := "DeploymentDraft.C8_04.LeaveGroupsOwned"
+  draft := true
   work := ["C8.04"]
   stops := [entryStop leaveGroupsCode]
   premises := [
@@ -342,6 +294,7 @@ What the theorem claims besides (not premises; the states are not checked):
 def w3C804Fold : Row := Row.gid {
   id := "C8.04:fold"
   thm := "DeploymentDraft.C8_04.VerticalFoldInstall"
+  draft := true
   work := ["C8.04"]
   stops := [atD "fold" productsCode 8350]
   premises := [
@@ -370,6 +323,7 @@ What the theorem claims besides (not premises; the states are not checked):
 def w3C805Root : Row := Row.gid {
   id := "C8.05:root"
   thm := "DeploymentDraft.C8_05.BalancedFingerprintsHaveSharedRoot"
+  draft := true
   work := ["C8.05"]
   stops := []
   premises := [
@@ -412,6 +366,15 @@ def productsRo : Areas := fun h _ ↦ letI : Host := h
   tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++
     tableRegions productsRodata
 
+/-- What only the jobs of `prove_products_with` read: the `tls_index` of `WORKER_ID` and the vtables (`ProductsPre`'s `jobs`). -/
+def productsJobs : Areas := fun h _ ↦ letI : Host := h
+  tlsIndexRegions [addrOf workerIdTlsIndexLabel] ++ vtableRegions (dispatchVtables (gkrVtables ++ fillEqVtables))
+
+/-- What the call writes, which the jobs' read-only data is apart from: its regions and the thread's `IN_TASK`. -/
+def productsWritten : Areas := fun h s ↦ letI : Host := h
+  let a := productsGhost s
+  ([(s.reg .rdi, productsBytes), (s.reg .rsi, 3 * leavesBytes)] ++ a.ps.regions (s.reg .rdx) ++ a.taken) ++ [(s.tbs 0 + addrOf inTaskDtpoffLabel, 1)]
+
 /-- **The check of `ProductsPre`'s `SharedApart`** at the stop, `S = 2048` (as `RtPre`'s check), the ghost
 `productsGhost s`: its regions and `ro` as `ProductsPre` states them. -/
 theorem productsShared_of [h : Host] {R : Rec} {s : Stop} (hf : fits s.dataRegions = true)
@@ -430,6 +393,7 @@ the module (as the linker makes it), it is false, and this test row (`run.py --r
 def w3C805OldRo : Row := Row.gid {
   id := "test:C8.05-oldRo"
   thm := "DeploymentDraft.C8_05.PositiveDepthProducts"
+  draft := true
   stops := [entryStop productsCode]
   premises := [sharedPremise "SharedApart, ro = []" "entry" 2048 productsAreas fun _ _ ↦ []] }
 
@@ -461,6 +425,7 @@ What the theorem claims besides (not premises; the states are not checked):
 def w3C805 : Row := Row.gid {
   id := "C8.05"
   thm := "DeploymentDraft.C8_05.PositiveDepthProducts"
+  draft := true
   work := ["C8.05"]
   stops := [entryStop productsCode]
   premises := [
@@ -487,7 +452,13 @@ def w3C805 : Row := Row.gid {
     sharedPremise "pre.ProductsPre.SharedApart" "entry" 2048 productsAreas productsRo,
     .notChecked "pre.ProductsPre.Mapped#2" "needs mappedAtB (exists: with the ghost address): Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16",
     .notChecked "pre.ProductsPre.WordAt" "needs wordAtB (exists: with the ghost word): WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0",
-    .notChecked "pre.ProductsPre.WordAt#2" "needs wordAtB (exists: with the ghost word): WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0"] }
+    .notChecked "pre.ProductsPre.WordAt#2" "needs wordAtB (exists: with the ghost word): WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0",
+    atHost "entry" "pre.ProductsPre.TlsIndexAt" (fun h s ↦ letI : Host := h; tlsIndexAtB s (addrOf workerIdTlsIndexLabel)) fun _ _ ↦ "WORKER_ID's tls_index",
+    rodataPremise "pre.ProductsPre.RodataSafe#2" "entry" productsJobs,
+    regionsRoPremise "pre.ProductsPre.RegionsRo" "entry" 2048 productsWritten productsJobs,
+    scratchPremise "pre.ProductsPre.ScratchPre#2" "entry" productsJobs,
+    onPool "pre.ProductsPre.forall#4" "entry" true (fun h R s ↦ letI : Host := h; regionsApartB (productsJobs h s) (workerRanges R s)) fun h R s ↦ letI : Host := h
+      eachArea (fun r ↦ regionsApartB [r] (workerRanges R s)) (productsJobs h s)] }
 
 /-!
 # C8.08
@@ -520,6 +491,7 @@ What the theorem claims besides (not premises; the states are not checked):
 def w3C808 : Row := Row.gid {
   id := "C8.08"
   thm := "DeploymentDraft.C8_08.TableInputCall"
+  draft := true
   work := ["C8.08"]
   stops := [atD "site" proveCode (callIdx proveCode balanceSym 0 + 1)]
   premises := [
@@ -564,6 +536,7 @@ What the theorem claims besides (not premises; the states are not checked):
 def w3C809 : Row := Row.gid {
   id := "C8.09"
   thm := "DeploymentDraft.C8_09.RoundsToClaims"
+  draft := true
   work := ["C8.09"]
   stops := [entryStop tableCode]
   premises := [
@@ -608,6 +581,7 @@ What the theorem claims besides (not premises; the states are not checked):
 def w3C810Column : Row := Row.gid {
   id := "C8.10:column"
   thm := "DeploymentDraft.C8_10.OriginalColumnMleCall"
+  draft := true
   work := ["C8.10"]
   stops := [atD "call" tableCode 5287]
   premises := [
@@ -651,6 +625,7 @@ What the theorem claims besides (not premises; the states are not checked):
 def w3C810 : Row := Row.gid {
   id := "C8.10"
   thm := "DeploymentDraft.C8_10.TableReturnAtCaller"
+  draft := true
   work := ["C8.10"]
   stops := [atD "caller" proveCode (callIdx proveCode tableProveSym 0),
     { id := "entry", sym := some (symOf tableCode), directive := some 0, after := some "caller", sameThread := true }]

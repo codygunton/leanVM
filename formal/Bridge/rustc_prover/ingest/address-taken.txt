@@ -1,0 +1,72 @@
+# The functions whose address the ingested prover code takes and that are not ingested (`address-taken.py`): SYMBOL, CLASS,
+# and by the class a name and a reason. Can a run without a stop call the function?
+#   stop               No: the script finds that only a path to a stop entry takes the address.
+#   never REASON       No, for the reason. The script does not check it.
+#   premise NAME REASON  Only where the premise NAME of the proofs fails.
+#   exit NAME REASON   Only at the end of a thread, outside the call; NAME is the contract of what takes the address.
+#   contract NAME      Yes: a function of the C library with the contract NAME, which the code calls through a register.
+#   data REASON        It is not a function.
+# A function of the C library that `callees.txt` lists is not repeated here.
+getrandom contract GetrandomSpec
+open64 contract Open64Spec
+write contract WriteCalls
+__dso_handle data the linker's symbol of the file, not a function: `register` gives its address to the C library
+_RINvNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local6native5eager7destroyINtNtCskADBYZwJmSU_4core4cell4CellNtNtNtBa_6thread9spawnhook10SpawnHooksEEBa_ exit CxaThreadAtexitSpec `register` gives it to the C library for the end of the thread. A worker does not end; the caller's thread ends after the call
+_RNvNvNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local5guard3key6enable3run exit PthreadKeys the destructor of the key that the start of a worker makes. It runs at the end of a thread; a worker does not end
+_RNvXsZ_NtCsgFX3jaOk65H_5alloc6stringNtB5_6StringNtNtCskADBYZwJmSU_4core3fmt5Write9write_str.277 premise GetenvDbgProfSpec only when `DBG_PROF` is set: `execute_once` writes a number of the profile into a `String`
+_RNvXsZ_NtCsgFX3jaOk65H_5alloc6stringNtB5_6StringNtNtCskADBYZwJmSU_4core3fmt5Write9write_str.295 premise GetenvDbgProfSpec only when `DBG_PROF` is set: `execute_once` writes a number of the profile into a `String`
+_RNvXs1i_NtCskADBYZwJmSU_4core3fmtRmNtB6_7Display3fmtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul premise GetenvDbgProfSpec only when `DBG_PROF` is set: an argument of a message of the profile
+_RNvXs1i_NtCskADBYZwJmSU_4core3fmtRyNtB6_7Display3fmtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul premise GetenvDbgProfSpec only when `DBG_PROF` is set: an argument of a message of the profile
+_RNvXs7_NtNtCskADBYZwJmSU_4core3fmt5floatdNtB7_7Display3fmt premise GetenvDbgProfSpec only when `DBG_PROF` is set: an argument of a message of the profile
+_RNvXsq_NtCsgFX3jaOk65H_5alloc6stringNtB5_6StringNtNtCskADBYZwJmSU_4core3fmt7Display3fmt premise GetenvDbgProfSpec only when `DBG_PROF` is set: an argument of a message of the profile
+_RNvYINtNvNtNtCskADBYZwJmSU_4core2io5write17default_write_fmt7AdapterNtNtNtCs8ZKwes1zzDd_3std2io5stdio10StderrLockENtNtBb_3fmt5Write10write_charB1a_ premise GetenvDbgProfSpec only when `DBG_PROF` is set: the fill of a column of the profile, the only message with a width
+_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueNtNvXsf_NtNtCsgFX3jaOk65H_5alloc5boxed7convertINtBL_3BoxDNtNtB4_5error5ErrorNtNtB4_6marker4SendNtB1R_4SyncEL_EINtNtB4_7convert4FromNtNtBN_6string6StringE4from11StringErrorECs8ZKwes1zzDd_3std never only of an `io::Error` that `Error::new` makes, and only `File::open_c` calls it, for options that do not fit together; its callers open to read, or write, create and truncate (`OpenCSpec`)
+_RINvNvNtNtCsgFX3jaOk65H_5alloc2io5error21custom_owner_from_box12drop_box_rawDNtNtCskADBYZwJmSU_4core5error5ErrorNtNtB1h_6marker4SendNtB1O_4SyncEL_EB8_ never only of an `io::Error` that `Error::new` makes, and only `File::open_c` calls it, for options that do not fit together; its callers open to read, or write, create and truncate (`OpenCSpec`)
+_RINvNvNtNtCsgFX3jaOk65H_5alloc2io5error21custom_owner_from_box12drop_box_rawNtNtNtCskADBYZwJmSU_4core2io5error6CustomEB8_ never only of an `io::Error` that `Error::new` makes, and only `File::open_c` calls it, for options that do not fit together; its callers open to read, or write, create and truncate (`OpenCSpec`)
+_RNvXs0_NvXsf_NtNtCsgFX3jaOk65H_5alloc5boxed7convertINtBd_3BoxDNtNtCskADBYZwJmSU_4core5error5ErrorNtNtB12_6marker4SendNtB1z_4SyncEL_EINtNtB12_7convert4FromNtNtBf_6string6StringE4fromNtB5_11StringErrorNtNtB12_3fmt5Debug3fmt never only of an `io::Error` that `Error::new` makes, and only `File::open_c` calls it, for options that do not fit together; its callers open to read, or write, create and truncate (`OpenCSpec`)
+_RNvXs_NvXsf_NtNtCsgFX3jaOk65H_5alloc5boxed7convertINtBc_3BoxDNtNtCskADBYZwJmSU_4core5error5ErrorNtNtB11_6marker4SendNtB1y_4SyncEL_EINtNtB11_7convert4FromNtNtBe_6string6StringE4fromNtB4_11StringErrorNtNtB11_3fmt7Display3fmt never only of an `io::Error` that `Error::new` makes, and only `File::open_c` calls it, for options that do not fit together; its callers open to read, or write, create and truncate (`OpenCSpec`)
+_RNvYNtNvXsf_NtNtCsgFX3jaOk65H_5alloc5boxed7convertINtBc_3BoxDNtNtCskADBYZwJmSU_4core5error5ErrorNtNtB11_6marker4SendNtB1y_4SyncEL_EINtNtB11_7convert4FromNtNtBe_6string6StringE4from11StringErrorBX_11descriptionCs8ZKwes1zzDd_3std never only of an `io::Error` that `Error::new` makes, and only `File::open_c` calls it, for options that do not fit together; its callers open to read, or write, create and truncate (`OpenCSpec`)
+_RNvYNtNvXsf_NtNtCsgFX3jaOk65H_5alloc5boxed7convertINtBc_3BoxDNtNtCskADBYZwJmSU_4core5error5ErrorNtNtB11_6marker4SendNtB1y_4SyncEL_EINtNtB11_7convert4FromNtNtBe_6string6StringE4from11StringErrorBX_5causeCs8ZKwes1zzDd_3std never only of an `io::Error` that `Error::new` makes, and only `File::open_c` calls it, for options that do not fit together; its callers open to read, or write, create and truncate (`OpenCSpec`)
+_RNvYNtNvXsf_NtNtCsgFX3jaOk65H_5alloc5boxed7convertINtBc_3BoxDNtNtCskADBYZwJmSU_4core5error5ErrorNtNtB11_6marker4SendNtB1y_4SyncEL_EINtNtB11_7convert4FromNtNtBe_6string6StringE4from11StringErrorBX_7provideCs8ZKwes1zzDd_3std never only of an `io::Error` that `Error::new` makes, and only `File::open_c` calls it, for options that do not fit together; its callers open to read, or write, create and truncate (`OpenCSpec`)
+_RNvYNtNvXsf_NtNtCsgFX3jaOk65H_5alloc5boxed7convertINtBc_3BoxDNtNtCskADBYZwJmSU_4core5error5ErrorNtNtB11_6marker4SendNtB1y_4SyncEL_EINtNtB11_7convert4FromNtNtBe_6string6StringE4from11StringErrorBX_7type_idCs8ZKwes1zzDd_3std never only of an `io::Error` that `Error::new` makes, and only `File::open_c` calls it, for options that do not fit together; its callers open to read, or write, create and truncate (`OpenCSpec`)
+_RNvYNCNvNvMNtNtCs8ZKwes1zzDd_3std2io5errorNtNtNtCskADBYZwJmSU_4core2io5error5Error17from_raw_os_error9FUNCTIONS0INtNtNtBK_3ops8function6FnOnceTlQNtNtBK_3fmt9FormatterEE9call_onceBd_ never slot 0 of the table of `std`, which prints an OS error; only `Display` and `Debug` of `io::Error` call it, and both are `stop`
+_RNSNvYNCINvMs0_NtNtCs8ZKwes1zzDd_3std4sync4onceNtBd_4Once15call_once_forceNCINvMNtBf_9once_lockINtB1g_8OnceLockAINtNtCsgFX3jaOk65H_5alloc3vec3VecNtNtCs2L9M1WNSt1a_8verifier5field1KEj2_E10initializeNCINvB1f_11get_or_initNCNvNtCsd8h9mZOP97a_3isa7program5g_pow0E0zE0E0INtNtNtCskADBYZwJmSU_4core3ops8function6FnOnceTRNtBd_9OnceStateEE9call_once6vtableB3B_ never slot `call_once` of a closure's vtable; `Once::call` has a `&mut dyn FnMut` and calls only `call_mut`, which is ingested
+_RNSNvYNCINvMs0_NtNtCs8ZKwes1zzDd_3std4sync4onceNtBd_4Once15call_once_forceNCINvMNtBf_9once_lockINtB1g_8OnceLockNtNtBh_2fs4FileE10initializeNCNvNtNtNtBh_3sys6random5linux9getrandom0NtNtNtCskADBYZwJmSU_4core2io5error5ErrorE0E0INtNtNtB2Y_3ops8function6FnOnceTRNtBd_9OnceStateEE9call_once6vtableBh_ never slot `call_once` of a closure's vtable; `Once::call` has a `&mut dyn FnMut` and calls only `call_mut`, which is ingested
+_RNSNvYNCINvMs0_NtNtCs8ZKwes1zzDd_3std4sync4onceNtBd_4Once15call_once_forceNCINvMNtBf_9once_lockINtB1g_8OnceLockNtNtNtBh_6thread6thread6ThreadE10initializeNCINvB1f_11get_or_initNCNvB1f_10try_insert0E0zE0E0INtNtNtCskADBYZwJmSU_4core3ops8function6FnOnceTRNtBd_9OnceStateEE9call_once6vtableCsbEINLP2WzYj_8parallel never slot `call_once` of a closure's vtable; `Once::call` has a `&mut dyn FnMut` and calls only `call_mut`, which is ingested
+_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueINtNvNtNtB4_2io5write17default_write_fmt7AdapterINtNtBI_6cursor6CursorQShEEECs8ZKwes1zzDd_3std never slot `drop` of a `&mut dyn fmt::Write`, which a borrower does not call
+_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueNtNtCsgFX3jaOk65H_5alloc6string6StringEBF_ never slot `drop` of a `&mut dyn fmt::Write`, which a borrower does not call
+_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueNtNtCsgFX3jaOk65H_5alloc6string6StringECsd8h9mZOP97a_3isa never slot `drop` of a `&mut dyn fmt::Write`, which a borrower does not call
+_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueNtNtCsgFX3jaOk65H_5alloc6string6StringECsfRVUItdVKpH_23lean_vm_core_x86v3clmul never slot `drop` of a `&mut dyn fmt::Write`, which a borrower does not call
+_RNvXsZ_NtCsgFX3jaOk65H_5alloc6stringNtB5_6StringNtNtCskADBYZwJmSU_4core3fmt5Write10write_char never slot `write_char` of a `String`, which `core::fmt` calls for a fill, a sign or a `char`; no template or argument on a path without a stop has one
+_RNvXsZ_NtCsgFX3jaOk65H_5alloc6stringNtB5_6StringNtNtCskADBYZwJmSU_4core3fmt5Write10write_char.278 never slot `write_char` of a `String`, which `core::fmt` calls for a fill, a sign or a `char`; no template or argument on a path without a stop has one
+_RNvXsZ_NtCsgFX3jaOk65H_5alloc6stringNtB5_6StringNtNtCskADBYZwJmSU_4core3fmt5Write10write_char.296 never slot `write_char` of a `String`, which `core::fmt` calls for a fill, a sign or a `char`; no template or argument on a path without a stop has one
+_RNvYINtNvNtNtCskADBYZwJmSU_4core2io5write17default_write_fmt7AdapterNtNtNtCs8ZKwes1zzDd_3std2io5stdio10StderrLockENtNtBb_3fmt5Write9write_fmtB1a_ never slot `write_fmt` of a `&mut dyn fmt::Write`; no code on a path without a stop calls it
+_RNvYNtNtCsgFX3jaOk65H_5alloc6string6StringNtNtCskADBYZwJmSU_4core3fmt5Write9write_fmtB6_ never slot `write_fmt` of a `&mut dyn fmt::Write`; no code on a path without a stop calls it
+_RNvYNtNtCsgFX3jaOk65H_5alloc6string6StringNtNtCskADBYZwJmSU_4core3fmt5Write9write_fmtCsd8h9mZOP97a_3isa never slot `write_fmt` of a `&mut dyn fmt::Write`; no code on a path without a stop calls it
+_RNvYNtNtCsgFX3jaOk65H_5alloc6string6StringNtNtCskADBYZwJmSU_4core3fmt5Write9write_fmtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul never slot `write_fmt` of a `&mut dyn fmt::Write`; no code on a path without a stop calls it
+_RNvYNCNvMs5_NtNtCskADBYZwJmSU_4core2io5errorNtBa_11OsFunctions7DEFAULT0INtNtNtBe_3ops8function6FnOnceTlQNtNtBe_3fmt9FormatterEE9call_onceBe_ never the first value of `OS_FUNCTIONS`; code that makes an error from `errno` stores the table of `std` there before it calls a slot
+_RNvYNCNvMs5_NtNtCskADBYZwJmSU_4core2io5errorNtBa_11OsFunctions7DEFAULTs0_0INtNtNtBe_3ops8function6FnOnceTlEE9call_onceBe_ never the first value of `OS_FUNCTIONS`; code that makes an error from `errno` stores the table of `std` there before it calls a slot
+_RNvYNCNvMs5_NtNtCskADBYZwJmSU_4core2io5errorNtBa_11OsFunctions7DEFAULTs_0INtNtNtBe_3ops8function6FnOnceTlEE9call_onceBe_ never the first value of `OS_FUNCTIONS`; code that makes an error from `errno` stores the table of `std` there before it calls a slot
+_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueNtNtNtB4_2io5error5ErrorECs8ZKwes1zzDd_3std stop
+_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueNtNtNtB4_2io5error5ErrorECsfRVUItdVKpH_23lean_vm_core_x86v3clmul stop
+_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueNtNtNtCsgFX3jaOk65H_5alloc3ffi5c_str8NulErrorECs8ZKwes1zzDd_3std stop
+_RNvXCs2L9M1WNSt1a_8verifierNtB2_13VerifierErrorNtNtCskADBYZwJmSU_4core3fmt7Display3fmt stop
+_RNvXNtNtCskADBYZwJmSU_4core2io5errorNtB2_5ErrorNtNtB6_3fmt5Debug3fmt stop
+_RNvXs1g_NtCskADBYZwJmSU_4core3fmtRDNtB6_5DebugEL_Bx_3fmtB8_ stop
+_RNvXs1g_NtCskADBYZwJmSU_4core3fmtRyNtB6_5Debug3fmtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul stop
+_RNvXs1i_NtCskADBYZwJmSU_4core3fmtReNtB6_7Display3fmtB8_ stop
+_RNvXs3_NtNtCskADBYZwJmSU_4core2io5errorNtB5_5ErrorNtNtB9_3fmt7Display3fmt stop
+_RNvXs6_Csd8h9mZOP97a_3isaNtB5_2OpNtNtCskADBYZwJmSU_4core3fmt5Debug3fmt stop
+_RNvXs6_Csd8h9mZOP97a_3isaNtB5_2OpNtNtCskADBYZwJmSU_4core3fmt5Debug3fmt.299 stop
+_RNvXsK_NtCskADBYZwJmSU_4core3fmtNtB5_5ErrorNtB5_5Debug3fmt stop
+_RNvXsK_NtCskADBYZwJmSU_4core3fmtNtB5_5ErrorNtB5_5Debug3fmt.276 stop
+_RNvXsK_NtCskADBYZwJmSU_4core3fmtNtB5_5ErrorNtB5_5Debug3fmt.293 stop
+_RNvXsQ_NtNtCskADBYZwJmSU_4core3fmt3numlNtB7_5Debug3fmt.471 stop
+_RNvXsW_NtNtCskADBYZwJmSU_4core3fmt3nummNtB7_5Debug3fmt.472 stop
+_RNvXsX_NtNtCsgFX3jaOk65H_5alloc3ffi5c_strNtB5_8NulErrorNtNtCskADBYZwJmSU_4core3fmt5Debug3fmt stop
+_RNvXsX_NtNtCskADBYZwJmSU_4core3fmt3numyNtB7_5Debug3fmt.290 stop
+_RNvXsZ_NtNtCskADBYZwJmSU_4core3fmt3numjNtB7_5Debug3fmt.298 stop
+_RNvXs_NtNtCs8ZKwes1zzDd_3std4sync6poisonINtB4_11PoisonErrorINtNtB4_5mutex10MutexGuardINtNtCskADBYZwJmSU_4core6option6OptionINtNtCsgFX3jaOk65H_5alloc5boxed3BoxDNtNtB1q_3any3AnyNtNtB1q_6marker4SendEL_EEEENtNtB1q_3fmt5Debug3fmtCs1Q7I9Pn6ABD_14pcs_x86v3clmul stop
+_RNvXs_NtNtCs8ZKwes1zzDd_3std4sync6poisonINtB4_11PoisonErrorINtNtB4_5mutex10MutexGuardINtNtCskADBYZwJmSU_4core6option6OptionINtNtCsgFX3jaOk65H_5alloc5boxed3BoxDNtNtB1q_3any3AnyNtNtB1q_6marker4SendEL_EEEENtNtB1q_3fmt5Debug3fmtCsbEINLP2WzYj_8parallel stop
+_RNvXsv_NtCskADBYZwJmSU_4core5arrayNtB5_17TryFromSliceErrorNtNtB7_3fmt5Debug3fmt stop
+rust_eh_personality stop

@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Pool.Leaves.LoopWalks
 public import ProverAsm.Witness.X64.Tramp.Stream
+public import ProverAsm.Runtime.RegsIn
 
 /-!
 # `build_leaves`' trampoline: a padding's loop
@@ -228,13 +229,14 @@ theorem pad_next (hP : P.Ok) (h : PadHead P R E o d) {d' : MachineData}
 end
 
 section
-variable [Host] {k : Nat} {P : PadLoop} {R : BitVec 64} {E : Nat}
+variable [Host] {k : Nat} {P : PadLoop} {R : BitVec 64} {E : Nat} {Rd Wr : BitVec 64 → Prop}
 
 /-- **A padding's iteration**: the slot at `o` set to `F192::ONE`, then the head at `o + 24` or the
 exit. -/
-theorem pad_iter (hp : Placed code k) (hP : P.Ok) (hw : P.Walk) {o : Nat} {d : MachineData}
+theorem pad_iter (hOne : ∀ i < 24, Rd (oneA + BitVec.ofNat 64 i)) (hp : Placed code k) (hP : P.Ok) (hw : P.Walk) {o : Nat} {d : MachineData}
+    (hS : ∀ i < E - o, Rd (padSlot P R o + BitVec.ofNat 64 i) ∧ Wr (padSlot P R o + BitVec.ofNat 64 i))
     (h : PadHead P R E o d) :
-    Eventually (step1 Host.exe) (fun st ↦
+    Eventually (step1Acc Rd Wr Host.exe) (fun st ↦
       (∀ i < 24, st.data.dmem.get? (padSlot P R o + BitVec.ofNat 64 i) = some (oneByte i)) ∧
       SameOutside d.dmem st.data.dmem (InRange (padSlot P R o) 24) ∧
       Kept d.dmem st.data.dmem ∧ PadKeep d st.data ∧
@@ -247,7 +249,10 @@ theorem pad_iter (hp : Placed code k) (hP : P.Ok) (hw : P.Walk) {o : Nat} {d : M
       SameOutside d.dmem st.data.dmem (InRange (padSlot P R o) 24) ∧
       Kept d.dmem st.data.dmem ∧ PadKeep d st.data := fun st hm ↦
     ⟨pad_bytes hP hm, pad_same hP h hm, hm.kept_ro hwf, fun r hr ↦ pad_regs hP h hm hr, hm.df⟩
-  refine walk_then hp hw hwf ⟨trivial, trivial, trivial⟩ rfl (pad_match h)
+  have hoE := h.oE
+  have hin : ProverAsm.Runtime.EnvIn Rd Wr (padEnv P d R E o) :=
+    .of ⟨ProverAsm.Runtime.rwIn fun i hi ↦ hS _ (by omega), ProverAsm.Runtime.roIn (List.mem_singleton_self 1) hOne, trivial⟩
+  refine ProverAsm.Runtime.walk_thenIn hp hw hwf hin ⟨trivial, trivial, trivial⟩ rfl (pad_match h)
     ⟨fun st ⟨hm, hc', hpc⟩ ↦ ?_, fun st ⟨hm, hc', hpc⟩ ↦ ?_, trivial⟩
   · have hne : o + 24 ≠ E := by
       have := hc'.1
@@ -266,31 +271,32 @@ theorem pad_iter (hp : Placed code k) (hP : P.Ok) (hw : P.Walk) {o : Nat} {d : M
 
 /-- **A padding's loop**: from its head at `o`, the machine reaches its exit with every slot from
 `o` to `E` holding `F192::ONE`'s bytes, memory written only there, the registers but RAX kept. -/
-theorem padLoop_spec (hp : Placed code k) (hP : P.Ok) (hw : P.Walk) :
-    ∀ (n : Nat) {o : Nat} {d : MachineData}, E - o = 24 * (n + 1) → PadHead P R E o d →
-      Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + P.out) ∧
+theorem padLoop_spec (hOne : ∀ i < 24, Rd (oneA + BitVec.ofNat 64 i)) (hp : Placed code k) (hP : P.Ok) (hw : P.Walk) :
+    ∀ (n : Nat) {o : Nat} {d : MachineData}, E - o = 24 * (n + 1) →
+      (∀ i < E - o, Rd (padSlot P R o + BitVec.ofNat 64 i) ∧ Wr (padSlot P R o + BitVec.ofNat 64 i)) → PadHead P R E o d →
+      Eventually (step1Acc Rd Wr Host.exe) (fun st ↦ st.pc = Host.addrOf (k + P.out) ∧
         (∀ i < E - o, st.data.dmem.get? (padSlot P R o + BitVec.ofNat 64 i) = some (oneByte (i % 24))) ∧
         SameOutside d.dmem st.data.dmem (InRange (padSlot P R o) (E - o)) ∧
         Kept d.dmem st.data.dmem ∧ PadKeep d st.data) ⟨d, Host.addrOf (k + P.head)⟩ := by
   intro n
   induction n with
   | zero =>
-    intro o d hn h
-    refine (pad_iter hp hP hw h).mono fun st ⟨hb, hs, hk, hK, _, hout⟩ ↦ ?_
+    intro o d hn hS h
+    refine (pad_iter hOne hp hP hw hS h).monoR fun st ⟨hb, hs, hk, hK, _, hout⟩ ↦ ?_
     rw [show E - o = 24 by omega]
     refine ⟨hout (by omega), fun i hi ↦ ?_, hs, hk, hK⟩
     rw [Nat.mod_eq_of_lt hi]
     exact hb i hi
   | succ n ih =>
-    intro o d hn h
+    intro o d hn hS h
     have hs := h.slotsNoWrap
     unfold NoWrap at hs
-    refine (pad_iter hp hP hw h).bind fun st1 ⟨hb1, hs1, hk1, hK1, hnext, _⟩ ↦ ?_
+    refine (pad_iter hOne hp hP hw hS h).bindR fun st1 ⟨hb1, hs1, hk1, hK1, hnext, _⟩ ↦ ?_
     obtain ⟨hpc, h1⟩ := hnext (by omega)
     obtain ⟨d1, pc1⟩ := st1
     simp only at hpc
     subst hpc
-    refine (ih (o := o + 24) (by omega) h1).mono fun st ⟨hpc, hb2, hs2, hk2, hK2⟩ ↦ ?_
+    refine (ih (o := o + 24) (by omega) (fun i hi ↦ by rw [← padSlot_next]; exact hS _ (by omega)) h1).monoR fun st ⟨hpc, hb2, hs2, hk2, hK2⟩ ↦ ?_
     have hsl24 : (padSlot P R (o + 24)).toNat = (padSlot P R o).toNat + 24 := by
       have e0 := padSlot_next P R o 0
       rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero, Nat.add_zero] at e0

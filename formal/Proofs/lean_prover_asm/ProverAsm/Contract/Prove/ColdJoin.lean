@@ -118,6 +118,12 @@ def Warm1038 (s : MachineState) : Prop :=
 def Cold1856 (s : MachineState) : Prop :=
   ∃ g, AtT c.cd c.m0 c1856 (S3.PD (some c.n) c.rt c.S c.σ0 1 c.pool c.wp0 c.cell c.sc0 c.a0 c.cd c.tb c.m0) g s
 
+/-- 1856 with a pool, whose place in the image is that of a warm start. -/
+def Warm1856 (s : MachineState) : Prop :=
+  ∃ rt₀ σ1 T p wp sc a1 m1 g, c.Started rt₀ σ1 T p wp sc a1 m1 ∧ a1.LanesHeld ∧ sc.tbs 0 = c.tb ∧
+    PoolPlaced σ1 T p wp c.cell sc m1.dmem ∧ (2 ≤ T → PoolPlaces σ1 T p wp c.cell sc m1.dmem) ∧
+    AtT c.cd m1 c1856 (S3.PD none c.rt c.S σ1 T p wp c.cell sc a1 c.cd c.tb m1) g s
+
 /-- 2009 with no pool, `s` the state at 1856. -/
 def Cold2009 (s st : MachineState) : Prop :=
   ∃ g, (g 94, g 95) = stackQ s.data ∧ JoinedAt (some c.n) c.rt c.S c.σ0 1 c.pool c.wp0 c.cell c.sc0 c.a0 c.cd c.tb c.m0
