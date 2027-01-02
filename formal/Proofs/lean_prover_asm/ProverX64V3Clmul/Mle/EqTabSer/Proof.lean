@@ -301,10 +301,17 @@ theorem eq_table_serial_spec (hp : Placed code k) {kf : Nat}
   refine walk_then hp wAlloc hwf2 (by simp [AllOf, Stop.RetOk, env2]) hpc2 hm2
     ⟨fun st h ↦ ?_, fun st3 h ↦ ?_, trivial⟩
   · -- `malloc` failed: `handle_error`.
-    obtain ⟨hm3, -, hpc3⟩ := h
+    obtain ⟨hm3, hc3, hpc3⟩ := h
+    have hb0 : reg m2 .rax = 0 := by
+      simp only [CondsOk, AllOf, and_true] at hc3
+      change (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .rax) (.reg .rax)) (.lit 0)).eval env2 = true at hc3
+      simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self,
+        beq_iff_eq] at hc3
+      exact hc3
+    have hrf : Host.refuses := (hal.2.1.resolve_right fun h ↦ h.1 hb0).2.2
     have hsp : reg st.data .rsp = F + 8#64 := hm3.regs _ _ allocErr
     refine stop_of_walk hp wErr hpc3 ?_ ?_
-      fun st h hd ↦ .inr (Runtime.AllocAbort.of_raw h (by rw [hd 8 errArg]; decide))
+      fun st h hd ↦ .inr (Runtime.AllocAbort.of_raw h (by rw [hd 8 errArg]; decide) hrf)
     · rw [hsp, BitVec.add_sub_cancel]
       exact Mapped.of_kept (Mapped.sub hFmap2 le_rfl (by omega) (by omega))
         (hm3.kept_ro hwf2)

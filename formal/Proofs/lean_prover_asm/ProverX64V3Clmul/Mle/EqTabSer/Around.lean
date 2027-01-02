@@ -16,7 +16,7 @@ open ProverX64V3Clmul.Mle.EqEval (EAt)
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {r : List E} {m m' : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {r : List E} {m m' : MachineData}
 
 /-- **The call as one of the runtime's**: `buf` is the new block, with the table; the three words of the `Vec` are at RDI. -/
 theorem TabPost.around (hpre : TabPre rt S σ r m) (hgot : GotApart (reg m .rdi) 24) (h : TabPost rt S σ r m m') :
