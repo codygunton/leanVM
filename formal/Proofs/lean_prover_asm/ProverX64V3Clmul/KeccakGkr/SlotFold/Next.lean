@@ -43,16 +43,16 @@ abbrev Ar (m0 : MachineData) (p : BitVec 64) : Prop :=
 abbrev pairs (tab : List E) : Nat := tab.length / 128
 
 /-- The entry's ghosts. -/
-abbrev g0 [Kraken.Labels] (m0 : MachineData) : Nat → BitVec 64 := entryG m0 8 labs
+abbrev g0 [Host] (m0 : MachineData) : Nat → BitVec 64 := entryG m0 8 labs
 
 /-- `next`'s return: its postcondition at the caller's return address. -/
-def Done [Kraken.Labels] (T cp : BitVec 64) (tab : List E) (c : E) (k : Nat) (m0 : MachineData)
+def Done [Host] (T cp : BitVec 64) (tab : List E) (c : E) (k : Nat) (m0 : MachineData)
     (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ NextPost T cp tab c k m0 st.data
 
 /-- **At the next pair** (`rC`): `k` a multiple of `64` below `64 P`, `&c` and the pair in ghosts
 `19` and `20`, the iterator's bytes past its front the entry's. -/
-structure PR [Kraken.Labels] (T cp : BitVec 64) (tab : List E) (k : Nat) (m0 : MachineData)
+structure PR [Host] (T cp : BitVec 64) (tab : List E) (k : Nat) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop where
   k64 : k % 64 = 0
   lt : k < 64 * pairs tab
@@ -70,7 +70,7 @@ abbrev hiIdx (k : Nat) : Nat := 128 * (k / 64) + 64 + k % 64
 
 /-- **At entry `k`** (`nC`): `lo`'s and `hi`'s addresses in ghosts `21`, `22`, the iterator after
 `k + 1` entries. -/
-structure PN [Kraken.Labels] (T cp : BitVec 64) (tab : List E) (c : E) (k : Nat) (m0 : MachineData)
+structure PN [Host] (T cp : BitVec 64) (tab : List E) (c : E) (k : Nat) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop where
   lt : k < 64 * pairs tab
   g18 : g 18 = addrOf nextTable
@@ -93,7 +93,7 @@ structure PA [Host] (T cp : BitVec 64) (tab : List E) (c : E) (k : Nat) (m0 : Ma
   mem : SameOutside m0.dmem d.dmem (Ar m0)
 
 /-- The precondition's ranges, as numbers. -/
-structure Nums [Kraken.Labels] (T cp : BitVec 64) (tab : List E) (m0 : MachineData) : Prop where
+structure Nums [Host] (T cp : BitVec 64) (tab : List E) (m0 : MachineData) : Prop where
   stack : 8 ≤ (rspOf m0).toNat ∧ (rspOf m0).toNat + 8 ≤ 2 ^ 64
   out : (reg m0 .rdi).toNat + 32 ≤ 2 ^ 64
   it : (reg m0 .rsi).toNat + 120 ≤ 2 ^ 64
@@ -117,9 +117,9 @@ end
 
 public section
 
-variable [Kraken.Labels] {T cp : BitVec 64} {tab : List E} {c : E} {k : Nat} {m0 : MachineData}
+variable [Host] {T cp : BitVec 64} {tab : List E} {c : E} {k : Nat} {m0 : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ap {a b : BitVec 64} {n m : Nat} (h : Apart a n b m ∨ n = 0 ∨ m = 0) (hn : n ≠ 0)
     (hm : m ≠ 0) : Apart a n b m := by
   rcases h with h | h | h
@@ -127,7 +127,7 @@ theorem ap {a b : BitVec 64} {n m : Nat} (h : Apart a n b m ∨ n = 0 ∨ m = 0)
   · exact absurd h hn
   · exact absurd h hm
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem apT {a b : BitVec 64} {n m : Nat} (h : Apart a n b (24 * m) ∨ n = 0 ∨ 24 * m = 0)
     (hn : n ≠ 0) : Apart a n b (24 * m) ∨ m = 0 := by
   rcases h with h | h | h
@@ -135,7 +135,7 @@ theorem apT {a b : BitVec 64} {n m : Nat} (h : Apart a n b (24 * m) ∨ n = 0 �
   · exact absurd h hn
   · exact .inr (by omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem apT' {a b : BitVec 64} {n m : Nat} (h : Apart b (24 * m) a n ∨ 24 * m = 0 ∨ n = 0)
     (hn : n ≠ 0) : Apart a n b (24 * m) ∨ m = 0 := by
   rcases h with h | h | h

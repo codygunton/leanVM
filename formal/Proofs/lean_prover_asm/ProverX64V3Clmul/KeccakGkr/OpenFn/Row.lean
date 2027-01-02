@@ -101,7 +101,7 @@ theorem Body.transcript (hB : Body (a.toCall rt S m0) lines bl sp pf pv σc m) :
 omit [Host] in
 theorem opf_add (m0 : MachineData) (o j : Nat) : opf m0 o + BitVec.ofNat 64 j = opf m0 (o + j) := by unfold opf; rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A `Vec` in the frame, its buffer held. -/
 theorem vec_held {o cap : Nat} {p : BitVec 64} {xs : List E} (h1 : WordAt m.dmem (opf m0 o) 8 cap) (h2 : WordAt m.dmem (opf m0 (o + 8)) 8 p.toNat) (h3 : WordAt m.dmem (opf m0 (o + 16)) 8 xs.length) (hle : xs.length ≤ cap) (hcap : cap < 2 ^ 63)
     (hp : p ≠ 0 ∧ p.toNat % 8 = 0) (hx : EsAt m.dmem p xs) (hb : cap = 0 ∨ (p, 24 * cap) ∈ own) : VecHeld own m.dmem (opf m0 o) xs := by
@@ -111,12 +111,12 @@ theorem vec_held {o cap : Nat} {p : BitVec 64} {xs : List E} (h1 : WordAt m.dmem
   · have h := ProveLayer.Round.usize_word h3
     rwa [← opf_add m0 o 16] at h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The steps' point, its buffer held. -/
 theorem StepPt.held {c : OCall} {ptP : BitVec 64} {rs : List E} (h : StepPt c ptP rs m) (hl : rs.length = c.nv) (hb : (ptP, 24 * c.nv) ∈ own) : StepPoint own c.m0 rs m :=
   ⟨ptP, h.ptr, by rw [hl]; exact h.len, .inr ⟨_, hb, rfl, by rw [hl]⟩, h.vals⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A scalar in two parts of the frame. -/
 theorem SplitW.at_ {c : OCall} {lo hi : Nat} {e : E} (h : SplitW c m lo hi e) : SplitAt m.dmem (opf c.m0 lo) (opf c.m0 hi) e :=
   ⟨h.1, by rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, opf_add]; exact h.2.1, h.2.2⟩

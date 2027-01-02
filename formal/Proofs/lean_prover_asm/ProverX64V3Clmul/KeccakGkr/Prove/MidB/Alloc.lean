@@ -137,7 +137,7 @@ theorem RunT.allocated (he : Entry c) (h : RunT c lines bl sp pf pv σc d)
       (p ≠ 0 ∧ align p ∧ Handed c.S σc σ2 (fun _ ↦ False) d d' p n ∧
         RunT c lines ((p, n) :: bl) sp pf pv σ2 d') := by
   obtain ⟨hpost, ⟨h0, hl⟩ | ⟨hne, hh, hal, hl⟩⟩ := ha
-  · exact .inl ⟨h0, h.allocNull he hr hpost hl⟩
+  · exact .inl ⟨h0, h.allocNull he hr hpost hl.1⟩
   · exact .inr ⟨hne, hal, hh, h.alloc he hr hpost hh hl⟩
 
 /-- **The block handed out is apart from the run's blocks**: with the run's blocks of positive size

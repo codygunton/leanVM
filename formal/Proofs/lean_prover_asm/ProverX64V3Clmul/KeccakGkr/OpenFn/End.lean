@@ -51,7 +51,7 @@ structure EnAt [Host] (k : Nat) (c : OCall) (inP ptP : BitVec 64) (sl np : BitVe
 def joinF (n : Nat) (g h : Nat → E) (t : Nat) : E := if t < n then g t else h (t - n)
 
 /-- **What holds when the result is written**: the words of the blocks to free, the result's six words, the joined point and the slices. -/
-structure EnOut [Kraken.Labels] (c : OCall) (inP ptP ob : BitVec 64) (sl : BitVec 64 × Nat) (f p : Nat → E) (d : DataMem) : Prop where
+structure EnOut [Host] (c : OCall) (inP ptP ob : BitVec 64) (sl : BitVec 64 × Nat) (f p : Nat → E) (d : DataMem) : Prop where
   words : FWs c d (Wen c inP ptP sl)
   out : ∀ w ∈ [(0, BitVec.ofNat 64 (c.nv + 6)), (8, ob), (16, BitVec.ofNat 64 (c.nv + 6)), (24, BitVec.ofNat 64 sl.2), (32, sl.1), (40, 64#64)], WordAt d (c.out + BitVec.ofNat 64 w.1) 8 w.2.toNat
   point : EsF d ob (c.nv + 6) p

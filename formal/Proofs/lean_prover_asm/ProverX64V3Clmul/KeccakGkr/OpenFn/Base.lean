@@ -31,7 +31,7 @@ public section
 @[expose] def OffR (dr : List (Nat × Nat)) (j : Nat) : Prop := ∀ ab ∈ dr, ¬ (ab.1 ≤ j ∧ j < ab.2)
 
 /-- **The state between cuts** (see the module's docstring). -/
-structure LSt [Kraken.Labels] (c : DispCtx) (r : Nat) (X : BitVec 64 → Prop) (dr : List (Nat × Nat))
+structure LSt [Host] (c : DispCtx) (r : Nat) (X : BitVec 64 → Prop) (dr : List (Nat × Nat))
     (m0 : MachineData) (σ : RtState) (m : MachineData) : Prop where
   fr : FrameOk openK c
   off : ∀ q, X q → ¬ openK.Stk c q

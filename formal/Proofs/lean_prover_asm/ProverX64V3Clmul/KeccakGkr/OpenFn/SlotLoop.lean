@@ -92,13 +92,13 @@ variable [Host] {k : Nat} {c : OCall} {lines : Nat → BitVec 64 × Nat} {bl : L
 
 omit [Host] in
 /-- A pointer into the frame. -/
-theorem ev_vptr [Kraken.Labels] {m : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {vs : Nat → BitVec 64} {ret : BitVec 64} (o : Nat) : (Sym.ptr 0 (.ofNat o)).eval (VEnv m c.dc rs ro vs ret) = c.l + BitVec.ofNat 64 o := by
+theorem ev_vptr [Host] {m : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {vs : Nat → BitVec 64} {ret : BitVec 64} (o : Nat) : (Sym.ptr 0 (.ofNat o)).eval (VEnv m c.dc rs ro vs ret) = c.l + BitVec.ofNat 64 o := by
   show c.l + BitVec.ofInt 64 (o : Int) = _
   rw [BitVec.ofInt_natCast]
 
 omit [Host] in
 /-- The three words of an element. -/
-theorem e3o_ok [Kraken.Labels] {d m : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {vs : Nat → BitVec 64} {p : BitVec 64} {y : E} {r o n : Nat} (hr : (VEnv m c.dc rs ro vs).base r + BitVec.ofNat 64 o = p) (h : EAt d.dmem p y)
+theorem e3o_ok [Host] {d m : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {vs : Nat → BitVec 64} {p : BitVec 64} {y : E} {r o n : Nat} (hr : (VEnv m c.dc rs ro vs).base r + BitVec.ofNat 64 o = p) (h : EAt d.dmem p y)
     (h0 : vs n = (lE y).c0) (h1 : vs (n + 1) = (lE y).c1) (h2 : vs (n + 2) = (lE y).c2) :
     AllOf (fun w : Write ↦ WordAt d.dmem ((VEnv m c.dc rs ro vs).base w.r + BitVec.ofNat 64 w.off) w.n (w.v.eval (VEnv m c.dc rs ro vs)).toNat) (e3o r o n) := by
   obtain ⟨a0, a1, a2⟩ := h.at3

@@ -64,7 +64,7 @@ def BlSame (bl : List Region) (d d' : DataMem) : Prop := ∀ b ∈ bl, ∀ q, In
 def EsF (dm : DataMem) (p : BitVec 64) (n : Nat) (f : Nat → E) : Prop := ∀ i < n, EAt dm (p + BitVec.ofNat 64 (24 * i)) (f i)
 
 /-- **What a call of the library keeps**: the callee-saved registers, the frame but its ranges `dr`, the caller's bytes but those that it takes (`G`) and writes (`D`). -/
-structure Kp [Kraken.Labels] (c : OCall) (σc : RtState) (dr : List (Nat × Nat)) (G D : BitVec 64 → Prop) (σ' : RtState) (st st' : MachineState) : Prop where
+structure Kp [Host] (c : OCall) (σc : RtState) (dr : List (Nat × Nat)) (G D : BitVec 64 → Prop) (σ' : RtState) (st st' : MachineState) : Prop where
   regs : ∀ r, calleeSaved r = true → reg st'.data r = reg st.data r
   lst : LSt c.dc 16 (KeepBut c σc st.data.dmem G D) dr st.data σ' st'.data
 
@@ -75,7 +75,7 @@ public section
 section
 variable [Host] {c : OCall} {σc σ' : RtState} {dr : List (Nat × Nat)} {G D : BitVec 64 → Prop} {st st' : MachineState}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- None of the words is in the ranges, by the offsets alone. -/
 theorem offW_of {ws : List (Nat × BitVec 64)} (h : ((ws.map (·.1)).all fun o ↦ decide (o + 8 ≤ 840) && dr.all fun ab ↦ decide (o + 8 ≤ ab.1) || decide (ab.2 ≤ o)) = true) : offW dr ws := fun p hp ↦ by
   have := List.all_eq_true.mp h p.1 (List.mem_map_of_mem hp)
@@ -98,7 +98,7 @@ theorem Kp.bl {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Spong
 omit [Host] in
 theorem BlSame.trans {bl : List Region} {d d1 d2 : DataMem} (h : BlSame bl d d1) (h' : BlSame bl d1 d2) : BlSame bl d d2 := fun b hb q hq ↦ (h' b hb q hq).trans (h b hb q hq)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem BlSame.sub {bl bl' : List Region} {d d' : DataMem} (h : BlSame bl d d') (hs : ∀ b ∈ bl', b ∈ bl) : BlSame bl' d d' := fun b hb ↦ h b (hs b hb)
 
 /-- **The moved arguments' blocks stay** as at the entry. -/
@@ -114,7 +114,7 @@ theorem BlSame.word {bl : List Region} {d d' : DataMem} (h : BlSame bl d d') {p 
   rw [Prove.add_add_ofNat]
   exact h _ hb _ (inRange_of_lt p (by omega))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Elements of a block that stays. -/
 theorem EsF.same {bl : List Region} {d d' : DataMem} {p : BitVec 64} {m n : Nat} {f : Nat → E} (h : EsF d p n f) (hs : BlSame bl d d') (hb : (p, m) ∈ bl) (hm : 24 * n ≤ m) : EsF d' p n f := fun i hi ↦ by
   obtain ⟨h1, h2, h3⟩ := h i hi
@@ -127,7 +127,7 @@ theorem EsF.same {bl : List Region} {d d' : DataMem} {p : BitVec 64} {m n : Nat}
 theorem Kp.fw (h : Kp c σc dr G D σ' st st') {ws : List (Nat × BitVec 64)} (hF : FWs c st.data.dmem ws)
     (ho : ((ws.map (·.1)).all fun o ↦ decide (o + 8 ≤ 840) && dr.all fun ab ↦ decide (o + 8 ≤ ab.1) || decide (ab.2 ≤ o)) = true := by rfl) : FWs c st'.data.dmem ws := hF.keep h.lst (offW_of ho)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Word `i` of the list. -/
 theorem FWs.get {d : DataMem} {ws : List (Nat × BitVec 64)} (h : FWs c d ws) (i : Nat) {o : Nat} {v : BitVec 64} (hi : ws[i]? = some (o, v)) : WordAt d (c.l + BitVec.ofNat 64 o) 8 v.toNat :=
   h (o, v) (List.mem_of_getElem? hi)

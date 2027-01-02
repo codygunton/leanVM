@@ -21,10 +21,10 @@ set_option Elab.async false
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T cp : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {T cp : BitVec 64}
   {tab : List E} {c : E} {m0 d : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The table's end, as the entry walk computes it from its length. -/
 theorem lastS_val (L : Nat) (hL : 24 * L < 2 ^ 64) :
     BinOp.apply .shl .W64 (BinOp.apply .add .W64 (BinOp.apply .shr .W64 (BitVec.ofNat 64 L)
@@ -46,7 +46,7 @@ theorem lastS_val (L : Nat) (hL : 24 * L < 2 ^ 64) :
   rw [show (2 : Nat) % 2 ^ 64 = 2 from rfl, h2, h3]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ofNat_toNat' (x : BitVec 64) : BitVec.ofNat 64 x.toNat = x := by simp
 
 /-- A word a walk wrote at offset `o` of the frame. -/

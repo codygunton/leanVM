@@ -36,7 +36,7 @@ variable [Host] {c : OCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region
 
 /-! ## The entry -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem clb_rs (hq : ClB c q) : InRegions c.objs q := by
   obtain ⟨b, hb, hin⟩ := hq
   exact ⟨b, List.mem_cons_of_mem _ hb, hin⟩

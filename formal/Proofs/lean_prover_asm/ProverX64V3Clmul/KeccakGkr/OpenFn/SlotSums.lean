@@ -110,7 +110,7 @@ theorem slNv_ok {f b : Nat → BitVec 64} (g : Nat) (l : List Term) (h : look []
     simp [opV, den, Atom.val]
   · cases h
 
-theorem nibU_eval [Kraken.Labels] {env : Env} (o : UnOp) (w : Width) (a : Sym) : (nibU o w a).eval env = (Sym.un o w a).eval env := by
+theorem nibU_eval [Host] {env : Env} (o : UnOp) (w : Width) (a : Sym) : (nibU o w a).eval env = (Sym.un o w a).eval env := by
   unfold nibU
   split
   · next x =>
@@ -123,25 +123,25 @@ theorem nibU_eval [Kraken.Labels] {env : Env} (o : UnOp) (w : Width) (a : Sym) :
   · rfl
 
 mutual
-theorem nib_eval [Kraken.Labels] {env : Env} : ∀ s : Sym, (nib s).eval env = s.eval env
+theorem nib_eval [Host] {env : Env} : ∀ s : Sym, (nib s).eval env = s.eval env
   | .bin o w a b => by simp only [nib, Sym.eval, nib_eval a, nib_eval b]
   | .un o w a => by rw [nib, nibU_eval]; simp only [Sym.eval, nib_eval a]
   | .ite c a b => by simp only [nib, Sym.eval, nib_eval a, nib_eval b, nibB_eval c]
   | .lit _ | .reg _ | .var _ | .ptr _ _ | .label _ | .load _ _ _ | .loadx _ _ _ _ | .retAddr | .vreg _ _ | .tern _ _ _ _ _ => rfl
-theorem nibB_eval [Kraken.Labels] {env : Env} : ∀ b : SBool, (nibB b).eval env = b.eval env
+theorem nibB_eval [Host] {env : Env} : ∀ b : SBool, (nibB b).eval env = b.eval env
   | .cmp o w a b => by simp only [nibB, SBool.eval, nib_eval a, nib_eval b]
   | .not a => by simp only [nibB, SBool.eval, nibB_eval a]
   | .and a b => by simp only [nibB, SBool.eval, nibB_eval a, nibB_eval b]
   | .lit _ | .or _ _ | .beq _ _ | .ite _ _ _ | .msb _ _ | .flagCF | .flagZF | .flagSF | .flagOF => rfl
 end
 
-theorem hasT1_sound [Kraken.Labels] {env : Env} {f b : Nat → BitVec 64} (he : env.vars = slNv f b) {t : List Term} {s : Sym} (h : hasT1 t s = true) : s.eval env = den b t := by
+theorem hasT1_sound [Host] {env : Env} {f b : Nat → BitVec 64} (he : env.vars = slNv f b) {t : List Term} {s : Sym} (h : hasT1 t s = true) : s.eval env = den b t := by
   unfold hasT1 at h
   split at h
   · next l hl => rw [nf_sound (b := b) (fun g l h ↦ by rw [he]; exact slNv_ok g l h) hl, eq_of_addT (of_decide_eq_true h)]
   · cases h
 
-theorem hasT_sound [Kraken.Labels] {env : Env} {f b : Nat → BitVec 64} (he : env.vars = slNv f b) {t : List Term} {s : Sym} (h : hasT t s = true) : s.eval env = den b t :=
+theorem hasT_sound [Host] {env : Env} {f b : Nat → BitVec 64} (he : env.vars = slNv f b) {t : List Term} {s : Sym} (h : hasT t s = true) : s.eval env = den b t :=
   (Bool.or_eq_true_iff.mp h).elim (hasT1_sound he) fun h ↦ (nib_eval s).symm.trans (hasT1_sound he h)
 
 theorem den_v (b : Nat → BitVec 64) (k i : Nat) : den b [(k, .v i)] = opV k (b i) := BitVec.xor_zero

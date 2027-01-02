@@ -34,7 +34,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- The frame's words that the frees need or keep. -/
-def frWs [Kraken.Labels] (c : OCall) (suP : BitVec 64) (hs hd ho : VecHdr) : List (Nat × BitVec 64) :=
+def frWs [Host] (c : OCall) (suP : BitVec 64) (hs hd ho : VecHdr) : List (Nat × BitVec 64) :=
   [(32, hs.cap), (80, hs.ptr), (104, hd.cap), (112, hd.ptr), (512, ho.cap), (728, BitVec.ofNat 64 c.n), (736, suP), (744, BitVec.ofNat 64 c.n), limW, (64, c.X.it)]
 
 /-- **The frees**, at directive `j`: the blocks `l` are left besides the inputs' and the moved ones, the sums' among them. -/

@@ -137,7 +137,7 @@ theorem copy_get {d d0 : DataMem} {a b : BitVec 64} {n : Nat} (h : BytesAt d a (
 
 omit [Host] in
 /-- Wider ranges of the frame. -/
-theorem Ke.cover [Kraken.Labels] {rs : List Reg64} {dr dr' : List (Nat × Nat)} {G D : BitVec 64 → Prop} {σ0 σ1 : RtState} {s0 s1 : MachineState} (h : Ke c rs dr G D σ0 σ1 s0 s1) (hl : (0, 16) ∈ dr')
+theorem Ke.cover [Host] {rs : List Reg64} {dr dr' : List (Nat × Nat)} {G D : BitVec 64 → Prop} {σ0 σ1 : RtState} {s0 s1 : MachineState} (h : Ke c rs dr G D σ0 σ1 s0 s1) (hl : (0, 16) ∈ dr')
     (hd : ∀ ab ∈ dr, ∃ ab' ∈ dr', ab'.1 ≤ ab.1 ∧ ab.2 ≤ ab'.2) : Ke c rs dr' G D σ0 σ1 s0 s1 :=
   ⟨h.regs, let L := h.lst
     ⟨L.fr, L.off, L.rsp, L.df, L.stk, L.rt, L.keep, hl, fun j hj ho ↦ L.frame j hj fun ab hab hj' ↦ by
@@ -152,12 +152,12 @@ theorem Ke.start {i : Nat} (he : OEntry c) (H : AtL k c lines bl sp' pf' pv σc 
 
 omit [Host] in
 /-- A part of the frame is not the caller's. -/
-theorem Ke.dropFr [Kraken.Labels] (he : OEntry c) {rs : List Reg64} {dr : List (Nat × Nat)} {G : BitVec 64 → Prop} {σ0 σ1 : RtState} {s0 s1 : MachineState} {o n : Nat} (ho : o + n ≤ 840)
+theorem Ke.dropFr [Host] (he : OEntry c) {rs : List Reg64} {dr : List (Nat × Nat)} {G : BitVec 64 → Prop} {σ0 σ1 : RtState} {s0 s1 : MachineState} {o n : Nat} (ho : o + n ≤ 840)
     (h : Ke c rs dr G (InRange (c.l + BitVec.ofNat 64 o) n) σ0 σ1 s0 s1) : Ke c rs dr G (fun _ ↦ False) σ0 σ1 s0 s1 :=
   ⟨h.regs, h.lst.sub fun _ hq ↦ ⟨hq.1, hq.2.1, fun h ↦ hq.1.2.2 (he.frameOk.1.frame_stk (inRange_sub h ho))⟩⟩
 
 omit [Host] in
-theorem Kp.ke [Kraken.Labels] {dr : List (Nat × Nat)} {G D : BitVec 64 → Prop} {σ0 σ1 : RtState} {s0 s1 : MachineState} (h : Kp c σ0 dr G D σ1 s0 s1) (rs : List Reg64) (hr : (rs.all calleeSaved) = true := by rfl) : Ke c rs dr G D σ0 σ1 s0 s1 :=
+theorem Kp.ke [Host] {dr : List (Nat × Nat)} {G D : BitVec 64 → Prop} {σ0 σ1 : RtState} {s0 s1 : MachineState} (h : Kp c σ0 dr G D σ1 s0 s1) (rs : List Reg64) (hr : (rs.all calleeSaved) = true := by rfl) : Ke c rs dr G D σ0 σ1 s0 s1 :=
   ⟨fun r h' ↦ h.regs r (List.all_eq_true.mp hr r h'), h.lst⟩
 
 
@@ -240,7 +240,7 @@ theorem AtCall.rustAlloc {A : MachineState → Prop} {Sr i : Nat} (hra : RustAll
 /-! ## An element of a block is sent -/
 
 omit [Host] in
-theorem apart_in [Kraken.Labels] {a p : BitVec 64} {n m u l : Nat} (h : Apart a n p m) (hw : NoWrap a n) (hu : u + l ≤ n) (hl : 0 < l) : Apart (a + BitVec.ofNat 64 u) l p m := by
+theorem apart_in [Host] {a p : BitVec 64} {n m u l : Nat} (h : Apart a n p m) (hw : NoWrap a n) (hu : u + l ≤ n) (hl : 0 < l) : Apart (a + BitVec.ofNat 64 u) l p m := by
   unfold NoWrap at hw
   unfold Apart at h ⊢
   rw [Sym.toNat_add_ofNat _ _ (by omega)]

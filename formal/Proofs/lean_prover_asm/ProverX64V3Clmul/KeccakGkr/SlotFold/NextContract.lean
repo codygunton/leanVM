@@ -63,7 +63,7 @@ structure FmAt (d : DataMem) (s T cp : BitVec 64) (P : Nat) (c : E) (k : Nat) : 
 def nextTable : Label := ".LCPI259_0"
 
 /-- **`next`'s precondition.** -/
-structure NextPre [Kraken.Labels] (T cp : BitVec 64) (tab : List E) (c : E) (k : Nat)
+structure NextPre [Host] (T cp : BitVec 64) (tab : List E) (c : E) (k : Nat)
     (m : MachineData) : Prop where
   it : FmAt m.dmem (reg m .rsi) T cp (tab.length / 128) c k
   le : k ≤ 64 * (tab.length / 128)

@@ -119,12 +119,12 @@ sym_walk kPB := run code jumpTargets [14] 8 (gS0 [] [] [] [])
 theorem okPB_run : ∃ lv, run code jumpTargets [14] 8 (gS0 [] [] [] []) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toPB].any (·.ok lf)) = true := ⟨_, kPB, by heavy_decide⟩
 
 /-- The frame's alias of the arguments' words. -/
-theorem argAl_ok [Kraken.Labels] (c : OCall) (o : Nat) : c.l + BitVec.ofInt 64 ((896 + o : Nat) : Int) = c.argP + BitVec.ofNat 64 o + BitVec.ofInt 64 0 := by
+theorem argAl_ok [Host] (c : OCall) (o : Nat) : c.l + BitVec.ofInt 64 ((896 + o : Nat) : Int) = c.argP + BitVec.ofNat 64 o + BitVec.ofInt 64 0 := by
   rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, BitVec.ofInt_natCast]
   unfold OCall.l OCall.of OCall.argP
   bv_omega
 
-theorem argAl_ok0 [Kraken.Labels] (c : OCall) : c.l + BitVec.ofInt 64 896 = c.argP + BitVec.ofInt 64 0 := by
+theorem argAl_ok0 [Host] (c : OCall) : c.l + BitVec.ofInt 64 896 = c.argP + BitVec.ofInt 64 0 := by
   have := argAl_ok c 0
   rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero c.argP] at this
 

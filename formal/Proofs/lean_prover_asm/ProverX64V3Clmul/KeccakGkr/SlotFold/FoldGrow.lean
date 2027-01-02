@@ -48,7 +48,7 @@ theorem reserveKg_of [Host] {k kf : Nat} (hp : Placed ProverX64V3Clmul.Std.Alloc
     h.imp_right .of_stop
 
 /-- **The loop's `additional`**, for a range from `s`. -/
-theorem hint_val [Kraken.Labels] {env : Env} {s : Nat} (h1 : 1 ≤ s) (h2 : s ≤ 64) (h : env.vars 26 = BitVec.ofNat 64 s) :
+theorem hint_val [Host] {env : Env} {s : Nat} (h1 : 1 ≤ s) (h2 : s ≤ 64) (h : env.vars 26 = BitVec.ofNat 64 s) :
     hintS.eval env = BitVec.ofNat 64 (65 - s) := by
   simp only [hintS, Sym.eval, SBool.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, h]
   interval_cases s <;> decide

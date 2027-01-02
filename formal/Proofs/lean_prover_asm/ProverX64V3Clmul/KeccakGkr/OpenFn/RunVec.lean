@@ -43,7 +43,7 @@ def same (rs : List Reg64) : List (Reg64 × Sym) := rs.map fun r ↦ (r, .reg r)
 def Lanes (x : BitVec 512) (l : List (BitVec 64)) : Prop := ∀ j, 64 * j < 512 → lane64 x j = l.getD j 0
 
 /-- **What a stretch from `st` to `st'` keeps**: the registers `rs`, the frame but its ranges `dr`, the caller's bytes but those that it takes (`G`) and writes (`D`). -/
-structure Ke [Kraken.Labels] (c : OCall) (rs : List Reg64) (dr : List (Nat × Nat)) (G D : BitVec 64 → Prop) (σc σ' : RtState) (st st' : MachineState) : Prop where
+structure Ke [Host] (c : OCall) (rs : List Reg64) (dr : List (Nat × Nat)) (G D : BitVec 64 → Prop) (σc σ' : RtState) (st st' : MachineState) : Prop where
   regs : ∀ r ∈ rs, reg st'.data r = reg st.data r
   lst : LSt c.dc 16 (KeepBut c σc st.data.dmem G D) dr st.data σ' st'.data
 
@@ -73,21 +73,21 @@ theorem ev_cmp (o : CmpOp) (w : Width) (a b : Sym) : (SBool.cmp o w a b).eval en
 theorem ev_not (b : SBool) : (SBool.not b).eval env = !(b.eval env) := rfl
 theorem ev_or (a b : SBool) : (SBool.or a b).eval env = (a.eval env || b.eval env) := rfl
 theorem ev_and (a b : SBool) : (SBool.and a b).eval env = (a.eval env && b.eval env) := rfl
-omit [Kraken.Labels] in
+omit [Host] in
 theorem env_reg {m : MachineData} {c : DispCtx} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {vs : Nat → BitVec 64} {ret : BitVec 64} (r : Reg64) : (VEnv m c rs ro vs ret).regs r = reg m r := rfl
-omit [Kraken.Labels] in
+omit [Host] in
 theorem env_var {m : MachineData} {c : DispCtx} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {vs : Nat → BitVec 64} {ret : BitVec 64} (i : Nat) : (VEnv m c rs ro vs ret).vars i = vs i := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sub_apply {a b : Nat} (h : b ≤ a) : BinOp.apply .sub .W64 (BitVec.ofNat 64 a) (BitVec.ofNat 64 b) = BitVec.ofNat 64 (a - b) := by
   simp only [BinOp.apply, low_W64, ext_W64]
   rw [show BitVec.ofNat 64 a = BitVec.ofNat 64 (a - b) + BitVec.ofNat 64 b by rw [← BitVec.ofNat_add]; congr 1; omega, BitVec.add_sub_cancel]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem addp_apply (p : BitVec 64) (a b : Nat) : BinOp.apply .add .W64 (p + BitVec.ofNat 64 a) (BitVec.ofNat 64 b) = p + BitVec.ofNat 64 (a + b) := by
   rw [ProverX64V3Clmul.Trace.add_apply, BitVec.add_assoc, ← BitVec.ofNat_add]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Rounding down to a multiple of `8`. -/
 theorem and8_ap {n : Nat} (hn : n < 2 ^ 64) : BinOp.apply .and .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 18446744073709551608) = BitVec.ofNat 64 (n / 8 * 8) := by
   simp only [BinOp.apply, low_W64, ext_W64]
@@ -103,10 +103,10 @@ theorem and8_ap {n : Nat} (hn : n < 2 ^ 64) : BinOp.apply .and .W64 (BitVec.ofNa
     · simp [h3, Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le hn (Nat.pow_le_pow_right (by decide) (show 64 ≤ i by omega))), show 3 + (i - 3) = i by omega]
   · simp [h3]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem and_self_ap (a : BitVec 64) : BinOp.apply .and .W64 a a = a := by simp [BinOp.apply]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem xor_ap (a b : BitVec 64) : BinOp.apply .xor .W64 a b = a ^^^ b := by simp only [BinOp.apply, low_W64, ext_W64]
 
 /-- A load of a word that is known. -/
@@ -143,7 +143,7 @@ theorem ofE_inj {a b : E} (h : lE a = lE b) : a = b := by
 section
 variable [Host] {c : DispCtx} {m : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A part of a region.** -/
 theorem Reg1.sub {b : BitVec 64} {n o k : Nat} (h : Reg1 c m (b, n)) (hk : 0 < k) (ho : o + k ≤ n) : Reg1 c m (b + BitVec.ofNat 64 o, k) := by
   obtain ⟨-, h1, h2, h3⟩ := h
@@ -177,7 +177,7 @@ theorem EsF.agree {d d' : DataMem} {p : BitVec 64} {n : Nat} {f : Nat → E} (h 
 theorem eAt_of3 {d : DataMem} {a : BitVec 64} {x : E} (h0 : WordAt d (a + BitVec.ofNat 64 0) 8 (lE x).c0.toNat) (h1 : WordAt d (a + BitVec.ofNat 64 8) 8 (lE x).c1.toNat) (h2 : WordAt d (a + BitVec.ofNat 64 16) 8 (lE x).c2.toNat) :
     EAt d a x := ⟨by rw [show a + BitVec.ofNat 64 0 = a from BitVec.add_zero _] at h0; exact h0, h1, h2⟩
 
-theorem heap1 [Kraken.Labels] {T : To} {env : Env} {r : Nat} {l : List (Nat × Nat)} (h : T.hp = [(r, l)]) {b : BitVec 64} {n : Nat} (hb : env.regions[r]? = some (b, n)) {q : BitVec 64} (hq : T.Heap env q) : InRange b n q := by
+theorem heap1 [Host] {T : To} {env : Env} {r : Nat} {l : List (Nat × Nat)} (h : T.hp = [(r, l)]) {b : BitVec 64} {n : Nat} (hb : env.regions[r]? = some (b, n)) {q : BitVec 64} (hq : T.Heap env q) : InRange b n q := by
   obtain ⟨x, hx, b', n', hb', hin⟩ := hq
   rw [h] at hx
   obtain rfl := List.mem_singleton.mp hx
@@ -250,7 +250,7 @@ theorem Went.ke {env : Env} {T : To} {st' : MachineState} (W : Went k c lines bl
 
 omit [Host] in
 /-- **Two stretches in turn.** -/
-theorem Ke.trans [Kraken.Labels] {rs : List Reg64} {dr dr' : List (Nat × Nat)} {G D G' D' : BitVec 64 → Prop} {σ0 σ1 σ2 : RtState} {s0 s1 s2 : MachineState} (h : Ke c rs dr G D σ0 σ1 s0 s1)
+theorem Ke.trans [Host] {rs : List Reg64} {dr dr' : List (Nat × Nat)} {G D G' D' : BitVec 64 → Prop} {σ0 σ1 σ2 : RtState} {s0 s1 s2 : MachineState} (h : Ke c rs dr G D σ0 σ1 s0 s1)
     (h' : Ke c rs dr' G' D' σ1 σ2 s1 s2) : Ke c rs (dr ++ dr') (fun q ↦ G q ∨ G' q) (fun q ↦ D q ∨ D' q) σ0 σ2 s0 s2 := by
   refine ⟨fun r hr ↦ (h'.regs r hr).trans (h.regs r hr), ?_⟩
   refine LSt.trans (h.lst.sub fun q hq ↦ ⟨hq.1, fun hg ↦ hq.2.1 (.inl hg), fun hg ↦ hq.2.2 (.inl hg)⟩) (h'.lst.sub fun q hq ↦ ?_)
@@ -258,7 +258,7 @@ theorem Ke.trans [Kraken.Labels] {rs : List Reg64} {dr dr' : List (Nat × Nat)} 
   exact ⟨⟨h1.2.1, h1.2.2, hq.1.2.2⟩, fun hg ↦ hq.2.1 (.inr hg), fun hg ↦ hq.2.2 (.inr hg)⟩
 
 omit [Host] in
-theorem Ke.mono [Kraken.Labels] {rs rs' : List Reg64} {dr dr' : List (Nat × Nat)} {G D G' D' : BitVec 64 → Prop} {σ0 σ1 : RtState} {s0 s1 : MachineState} (h : Ke c rs dr G D σ0 σ1 s0 s1) (hr : ∀ r ∈ rs', r ∈ rs)
+theorem Ke.mono [Host] {rs rs' : List Reg64} {dr dr' : List (Nat × Nat)} {G D G' D' : BitVec 64 → Prop} {σ0 σ1 : RtState} {s0 s1 : MachineState} (h : Ke c rs dr G D σ0 σ1 s0 s1) (hr : ∀ r ∈ rs', r ∈ rs)
     (hd : ∀ x ∈ dr, x ∈ dr') (hG : ∀ q, G q → G' q) (hD : ∀ q, D q → D' q) : Ke c rs' dr' G' D' σ0 σ1 s0 s1 :=
   ⟨fun r h' ↦ h.regs r (hr r h'), let L := h.lst.sub (X' := KeepBut c σ0 s0.data.dmem G' D') fun q hq ↦ ⟨hq.1, fun h ↦ hq.2.1 (hG q h), fun h ↦ hq.2.2 (hD q h)⟩
     ⟨L.fr, L.off, L.rsp, L.df, L.stk, L.rt, L.keep, hd _ L.low, fun j hj ho ↦ L.frame j hj fun ab hab ↦ ho ab (hd ab hab), L.hole⟩⟩
@@ -268,7 +268,7 @@ theorem Ke.refl (he : OEntry c) (H : AtL k c lines bl sp' pf' pv σc i st) (rs :
 
 omit [Host] in
 /-- Words of the frame off what a stretch writes. -/
-theorem Ke.fw [Kraken.Labels] {rs : List Reg64} {dr : List (Nat × Nat)} {G D : BitVec 64 → Prop} {σ0 σ1 : RtState} {s0 s1 : MachineState} (h : Ke c rs dr G D σ0 σ1 s0 s1) {ws : List (Nat × BitVec 64)} (hF : FWs c s0.data.dmem ws)
+theorem Ke.fw [Host] {rs : List Reg64} {dr : List (Nat × Nat)} {G D : BitVec 64 → Prop} {σ0 σ1 : RtState} {s0 s1 : MachineState} (h : Ke c rs dr G D σ0 σ1 s0 s1) {ws : List (Nat × BitVec 64)} (hF : FWs c s0.data.dmem ws)
     (ho : ((ws.map (·.1)).all fun o ↦ decide (o + 8 ≤ 840) && dr.all fun ab ↦ decide (o + 8 ≤ ab.1) || decide (ab.2 ≤ o)) = true := by rfl) : FWs c s1.data.dmem ws := hF.keep h.lst (offW_of ho)
 
 /-- Blocks that a stretch does not take or write. -/
@@ -285,7 +285,7 @@ theorem Went.sam {env : Env} {T : To} {st' : MachineState} (W : Went k c lines b
     (e : env.regs r = NativeRustcX64.reg st.data r := by rfl) : NativeRustcX64.reg st'.data r = x := ((W.regs _ h).trans e).trans hx
 
 omit [Host] in
-theorem Ke.tf [Kraken.Labels] {rs : List Reg64} {σ0 σ1 σ2 : RtState} {s0 s1 s2 : MachineState} (h : Ke c rs [(0, 16)] (fun _ ↦ False) (fun _ ↦ False) σ0 σ1 s0 s1)
+theorem Ke.tf [Host] {rs : List Reg64} {σ0 σ1 σ2 : RtState} {s0 s1 s2 : MachineState} (h : Ke c rs [(0, 16)] (fun _ ↦ False) (fun _ ↦ False) σ0 σ1 s0 s1)
     (h' : Ke c rs [(0, 16)] (fun _ ↦ False) (fun _ ↦ False) σ1 σ2 s1 s2) : Ke c rs [(0, 16)] (fun _ ↦ False) (fun _ ↦ False) σ0 σ2 s0 s2 :=
   (h.trans h').mono (fun _ h ↦ h) (fun _ h ↦ (List.mem_append.mp h).elim id id) (fun _ h ↦ h.elim id id) fun _ h ↦ h.elim id id
 

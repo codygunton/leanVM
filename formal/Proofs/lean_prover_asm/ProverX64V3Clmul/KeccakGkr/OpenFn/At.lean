@@ -54,17 +54,17 @@ public section
 section
 variable [Host] {c : OCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc σ2 : RtState} {d d' : MachineData} {r r' : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem FWs.sub {d : DataMem} {ws ws' : List (Nat × BitVec 64)} (h : FWs c d ws) (hs : ∀ p ∈ ws', p ∈ ws) : FWs c d ws' := fun p hp ↦ h p (hs p hp)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem FWs.append {d : DataMem} {ws ws' : List (Nat × BitVec 64)} (h : FWs c d ws) (h' : FWs c d ws') : FWs c d (ws ++ ws') := fun p hp ↦ (List.mem_append.mp hp).elim (h p) (h' p)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem FWs.cons {d : DataMem} {ws : List (Nat × BitVec 64)} {o : Nat} {v : BitVec 64} (hv : WordAt d (c.l + BitVec.ofNat 64 o) 8 v.toNat) (h : FWs c d ws) : FWs c d ((o, v) :: ws) := fun p hp ↦
   (List.mem_cons.mp hp).elim (fun e ↦ e ▸ hv) (h p)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem FWs.nil {d : DataMem} : FWs c d [] := fun _ h ↦ absurd h List.not_mem_nil
 
 /-- Words off the written ranges stay. -/

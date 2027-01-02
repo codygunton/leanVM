@@ -80,7 +80,7 @@ variable [Host]
 
 /-! Each check of the site's walks is a theorem of its own, so that no definition needs all of them at once. -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sumH_ok : leafOk sumK sumRs ksumHead.S2 = true ∧ leafOk sumK sumRs ksumHead.S3 = true ∧ leafOk sumK sumRs ksumHead.S3 = true := by
   heavy_decide
 
@@ -130,29 +130,29 @@ theorem sumH_ok : leafOk sumK sumRs ksumHead.S2 = true ∧ leafOk sumK sumRs ksu
   o0_S := by heavy_decide
   saved := by decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sumD_okL : leavesOk (lockGood sumK sumRs .r12 .r14 [.rbx] 849 .r15 true) lockBad
     (leavesOf (run code jumpTargets sumPool 572 (lockS 920))) = true := by
   rw [ksumLock]; heavy_decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sumD_okS : setupOk sumR .r12 .r14 (krW [.rbx] .r15 true) (DispWake.got sumW).sysR (DispWake.got sumW).head
     (leavesOf (run code jumpTargets sumPool 849 (wake0S .r12))) = true := by
   rw [ksumSetup]; heavy_decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sumD_okC : callOk .r12 (krW [.rbx] .r15 true) sumK.back (leavesOf (run code jumpTargets sumPool 611 (callS 920))) = true := by
   rw [ksumCall]; heavy_decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sumD_okJ : j0Ok .r12 [.rbx] 616 .r15 true (leavesOf (run code jumpTargets sumPool 614 (joinS .r12))) = true := by
   rw [ksumJ0]; heavy_decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sumD_okCl : leavesOk (closeGood .r12 [.rbx] 631 .r15) (closeBad .r15) (leavesOf (run code jumpTargets sumPool 616 (joinS .r12))) = true := by
   rw [ksumClose]; heavy_decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sumD_okU : leavesOk (unlockGood sumK [.rbx]) unlockBad
     (leavesOf (run code jumpTargets sumPool 631 (unS 920 64 504 .r12))) = true := by
   rw [ksumUn]; heavy_decide
@@ -207,7 +207,7 @@ theorem sumI_okI : inlOk sumK [(.r15, .it), (.rbx, .kept .rbx), (.r13, .kept .r1
     (leavesOf (run code jumpTargets (sumCuts [690, 692]) 683 (inlS 920))) = true := by
   rw [ksumInl]; heavy_decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sumI_okT : clrOk sumK [(.r15, .it), (.rbx, .kept .rbx), (.r13, .kept .r13), (.rbp, .kept .rbp)]
     (leavesOf (run code jumpTargets (sumCuts [690, 692]) 690 (clrS sumK [.r15]))) = true := by
   rw [ksumClr]; heavy_decide
@@ -253,20 +253,20 @@ theorem sumOpen_ok : leavesOk (fun lf ↦ lockCore sumK sumRs .r12 601 lf && (op
   over := 17
   kn := [(.r15, 9223372036854775808)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sumC_check : Open.check sumC.cert (sumC.fin code) code (sumC.head code) sumC.fuel sumC.opn (Open.openSt sumC.pR [] sumC.cert) = true := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sumC_regs : (sumC.table code).all (fun x ↦ decide (x.1 ≤ sumC.over) && (decide (x.1 ≠ sumC.over) || (decide (x.2.ph = .waited) &&
     sumC.waitRegs.all fun y ↦ decide (Quiet.getR x.2.regs y.1 = some y.2)))) = true := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sumC_kept : (sumC.keep.all fun r ↦ decide ((sumC.fin code).regs.lookup r = some (.var (20 + r.idx)))) = true := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sumC_wait : Quiet.check sumC.pR [] (sumC.waitCode code) sumC.over (Quiet.start sumC.kn) = true := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sumC_ok : sumC.Ok code where
   own := ⟨rfl, rfl⟩
   check := sumC_check

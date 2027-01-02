@@ -41,14 +41,14 @@ open ProverX64V3Clmul.Mle.EqEval (EAt EsAt spillWord)
 
 /-- `n` bytes at `a` the function reads or writes: data memory, not wrapping, apart from the stack
 the call gives (`S + 400` bytes and the return address), the runtime's memory and its GOT. -/
-def Area [Kraken.Labels] (S : Nat) (σ : RtState) (m : MachineData) (a : BitVec 64) (n : Nat) :
+def Area [Host] (S : Nat) (σ : RtState) (m : MachineData) (a : BitVec 64) (n : Nat) :
     Prop :=
   Mapped m.dmem a n ∧ NoWrap a n ∧
     Apart (rspOf m - BitVec.ofNat 64 (S + 400)) (S + 408) a n ∧
     GotApart a n ∧ ∀ i < n, ¬ σ.own (a + BitVec.ofNat 64 i)
 
 /-- **`fold`'s precondition.** -/
-structure FoldPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T cp : BitVec 64)
+structure FoldPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T cp : BitVec 64)
     (tab : List E) (c : E) (m : MachineData) : Prop where
   rt : RtPre rt (S + 400) σ m
   hS : 8 ≤ S
@@ -74,7 +74,7 @@ structure FoldPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T cp 
     fun a b ↦ Apart a.1 a.2 b.1 b.2
 
 /-- **`fold`'s postcondition.** -/
-def FoldPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (tab : List E) (c : E)
+def FoldPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (tab : List E) (c : E)
     (m m' : MachineData) : Prop :=
   let len := 64 * (tab.length / 128); let out := reg m .rdi
   SavedOff σ.own m m' ∧ m'.df = false ∧ ∃ (σ' : RtState) (cap buf : BitVec 64),

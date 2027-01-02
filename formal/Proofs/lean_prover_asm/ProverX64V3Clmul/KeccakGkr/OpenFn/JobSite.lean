@@ -99,7 +99,7 @@ structure SiteJob [Host] (K : DispSite) (c : OCall) (bl : List Region) (d0 : Mac
 
 /-- **The workers' slots after the claims `cs`** in the memory `d`, for the runtime `σ'` and the scratch lines `lines'` there: worker `w`'s slot is as its claims leave it; its blocks
 are live, come from what the runtime could hand out at the head's `d0`, and are neither another slot's nor a scratch line. -/
-structure SlotsAt [Kraken.Labels] (c : OCall) (W : Slots) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (d0 : DataMem) (n : Nat) (σ' : RtState) (lines' : Nat → BitVec 64 × Nat) (cs : List Claim)
+structure SlotsAt [Host] (c : OCall) (W : Slots) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (d0 : DataMem) (n : Nat) (σ' : RtState) (lines' : Nat → BitVec 64 × Nat) (cs : List Claim)
     (d : DataMem) : Prop where
   tiles : Tiles c.X.T 0 n cs
   after : ∀ w < c.X.T, W.I w (cs.filter (·.worker == w)) d
@@ -152,7 +152,7 @@ structure InlPre [Host] (K : DispSite) (c : OCall) (bl : List Region) (J : BitVe
   num : ∀ x, Num (c.X.tbs 0) x → ¬σc.own x ∧ (m.dmem.get? x).isSome ∧ ¬J x ∧ ¬scratchRet m S x
 
 /-- **What the one thread did of the job itself**, from the memory of `m` to that of `d`: the bytes `Z` of its stack, the output, and what the runtime could hand out. -/
-structure InlEff [Kraken.Labels] (c : OCall) (W : Slots) (Bf : BitVec 64 → Prop) (Q : Claim → List Region → DataMem → Prop) (n : Nat) (Z : BitVec 64 → Prop) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData)
+structure InlEff [Host] (c : OCall) (W : Slots) (Bf : BitVec 64 → Prop) (Q : Claim → List Region → DataMem → Prop) (n : Nat) (Z : BitVec 64 → Prop) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData)
     (σ' : RtState) (cs : List Claim) (d : MachineData) : Prop where
   step : RtStep c.rt c.X.T c.X.tbs c.X.off σc lines σ' lines m d
   kept : KeptOff (RtMem σc c.X.T lines m.dmem) m.dmem d.dmem
@@ -161,7 +161,7 @@ structure InlEff [Kraken.Labels] (c : OCall) (W : Slots) (Bf : BitVec 64 → Pro
   post : ∃ gs, ClaimsKept c Q n σc lines σ' lines cs gs d.dmem
 
 /-- **The closure's return** `s`, called with `m`: what one claim on all tasks does alone. -/
-structure InlRet [Kraken.Labels] (c : OCall) (W : Slots) (Bf : BitVec 64 → Prop) (Q : Claim → List Region → DataMem → Prop) (n S : Nat) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData) (σ' : RtState)
+structure InlRet [Host] (c : OCall) (W : Slots) (Bf : BitVec 64 → Prop) (Q : Claim → List Region → DataMem → Prop) (n S : Nat) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData) (σ' : RtState)
     (s : MachineState) : Prop extends InlEff c W Bf Q n (scratchRet m S) σc lines m σ' [⟨0, n, 0⟩] s.data where
   pc : s.pc = retOf m
   rsp : rspOf s.data = rspOf m + 8#64
@@ -186,7 +186,7 @@ theorem ORun.fixed_rt (h : ORun c lines bl sp' pf' pv σc d0) {x : BitVec 64} (h
 
 omit [Host] in
 /-- The slots across what leaves their bytes alone. -/
-theorem SlotsAt.move [Kraken.Labels] (hS : SlotsAt c W σc lines d1 n σ' lines' cs d2) {e : DataMem} (use : SlotUse c.X.T n J W (fun _ ↦ R) Wc Q e) {d3 : DataMem}
+theorem SlotsAt.move [Host] (hS : SlotsAt c W σc lines d1 n σ' lines' cs d2) {e : DataMem} (use : SlotUse c.X.T n J W (fun _ ↦ R) Wc Q e) {d3 : DataMem}
     (h : ∀ w < c.X.T, ∀ x, W.V w x ∨ (∃ b ∈ W.H w d2, InRange b.1 b.2 x) → d3.get? x = d2.get? x) : SlotsAt c W σc lines d1 n σ' lines' cs d3 := by
   have hH : ∀ w < c.X.T, W.H w d3 = W.H w d2 := fun w hw ↦ use.blocks w _ _ fun x hx ↦ h w hw x hx
   refine ⟨hS.tiles, fun w hw ↦ use.keep w _ _ _ (hS.after w hw) fun x hx ↦ h w hw x (hx.imp_right fun hx ↦ hx), fun w hw b hb ↦ ?_, fun w hw b hb ↦ ?_⟩

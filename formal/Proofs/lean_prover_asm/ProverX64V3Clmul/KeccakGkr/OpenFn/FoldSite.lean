@@ -95,7 +95,7 @@ theorem fold_cT (env : Env) (perf eff : Nat) (hp : env.load 2 0 8 = BitVec.ofNat
   simp only [Bool.or_eq_true, decide_eq_true_eq]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem foldH_ok : leafOk foldK foldRs kfoldHead.S2 = true ∧ leafOk foldK foldRs kfoldHead.S3 = true ∧ leafOk foldK foldRs kfoldHead.S3 = true := by
   heavy_decide
 
@@ -145,29 +145,29 @@ theorem foldH_ok : leafOk foldK foldRs kfoldHead.S2 = true ∧ leafOk foldK fold
   o0_S := by heavy_decide
   saved := by decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem foldD_okL : leavesOk (lockGood foldK foldRs .rbp .r14 [.rbx] 470 .r15 true) lockBad
     (leavesOf (run code jumpTargets foldPool 138 (lockS 920))) = true := by
   rw [kfoldLock]; heavy_decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem foldD_okS : setupOk foldR .rbp .r14 (krW [.rbx] .r15 true) (DispWake.got foldW).sysR (DispWake.got foldW).head
     (leavesOf (run code jumpTargets foldPool 470 (wake0S .rbp))) = true := by
   rw [kfoldSetup]; heavy_decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem foldD_okC : callOk .rbp (krW [.rbx] .r15 true) foldK.back (leavesOf (run code jumpTargets foldPool 177 (callS 920))) = true := by
   rw [kfoldCall]; heavy_decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem foldD_okJ : j0Ok .rbp [.rbx] 183 .r15 true (leavesOf (run code jumpTargets foldPool 180 (joinS .rbp))) = true := by
   rw [kfoldJ0]; heavy_decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem foldD_okCl : leavesOk (closeGood .rbp [.rbx] 198 .r15) (closeBad .r15) (leavesOf (run code jumpTargets foldPool 183 (joinS .rbp))) = true := by
   rw [kfoldClose]; heavy_decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem foldD_okU : leavesOk (unlockGood foldK [.rbx]) unlockBad
     (leavesOf (run code jumpTargets foldPool 198 (unS 920 64 144 .rbp))) = true := by
   rw [kfoldUn]; heavy_decide
@@ -222,7 +222,7 @@ theorem foldI_okI : inlOk foldK [(.r15, .it), (.rbx, .kept .rbx), (.r13, .kept .
     (leavesOf (run code jumpTargets (foldCuts [428, 431]) 421 (inlS 920))) = true := by
   rw [kfoldInl]; heavy_decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem foldI_okT : clrOk foldK [(.r15, .it), (.rbx, .kept .rbx), (.r13, .kept .r13), (.rbp, .kept .rbp)]
     (leavesOf (run code jumpTargets (foldCuts [428, 431]) 428 (clrS foldK [.r15]))) = true := by
   rw [kfoldClr]; heavy_decide
@@ -268,20 +268,20 @@ theorem foldOpen_ok : leavesOk (fun lf ↦ lockCore foldK foldRs .rbp 167 lf && 
   over := 18
   kn := [(.r15, 9223372036854775808)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem foldC_check : Open.check foldC.cert (foldC.fin code) code (foldC.head code) foldC.fuel foldC.opn (Open.openSt foldC.pR [] foldC.cert) = true := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem foldC_regs : (foldC.table code).all (fun x ↦ decide (x.1 ≤ foldC.over) && (decide (x.1 ≠ foldC.over) || (decide (x.2.ph = .waited) &&
     foldC.waitRegs.all fun y ↦ decide (Quiet.getR x.2.regs y.1 = some y.2)))) = true := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem foldC_kept : (foldC.keep.all fun r ↦ decide ((foldC.fin code).regs.lookup r = some (.var (20 + r.idx)))) = true := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem foldC_wait : Quiet.check foldC.pR [] (foldC.waitCode code) foldC.over (Quiet.start foldC.kn) = true := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem foldC_ok : foldC.Ok code where
   own := ⟨rfl, rfl⟩
   check := foldC_check

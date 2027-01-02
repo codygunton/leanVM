@@ -130,7 +130,7 @@ structure At73 (k : Nat) (c : OCall) (lines : Nat → BitVec 64 × Nat) (inP : B
 
 omit [Host] in
 /-- **The sizes of the claim pass `slot_weights`' checks**: `1600` weights, and two segments of twelve rounds. -/
-theorem OEntry.swFits [Kraken.Labels] (he : OEntry c) : SlotWeights.SwFits c.shape c.cl 0 2 := by
+theorem OEntry.swFits [Host] (he : OEntry c) : SlotWeights.SwFits c.shape c.cl 0 2 := by
   have h1 := he.facts.point
   refine ⟨Nat.le_add_left 4 c.P, by rw [h1]; exact Nat.le_succ c.P, ?_, he.facts.weights.ge, ?_⟩
   · show 2 ≤ 2 ^ (c.cl.point.drop c.P).length

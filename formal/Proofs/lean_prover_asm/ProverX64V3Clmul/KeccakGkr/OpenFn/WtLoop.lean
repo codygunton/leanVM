@@ -53,7 +53,7 @@ def voS : Sym → Bool
   | _ => false
 
 /-- The environment of the words that the loop keeps. -/
-def swR [Kraken.Labels] (c : OCall) (m : MachineData) (x y g : E) : Env := VEnv m c.dc [] [] (slNv (fun _ ↦ 0) (limbN (swEl (lE x) (lE y) (lE g) ⟨0, 0, 0⟩ ⟨0, 0, 0⟩ ⟨0, 0, 0⟩)))
+def swR [Host] (c : OCall) (m : MachineData) (x y g : E) : Env := VEnv m c.dc [] [] (slNv (fun _ ↦ 0) (limbN (swEl (lE x) (lE y) (lE g) ⟨0, 0, 0⟩ ⟨0, 0, 0⟩ ⟨0, 0, 0⟩)))
 
 /-- **The three tables** `I`, `B`, `C`, of `4096` entries each, in blocks of the run. -/
 structure SwTabs (bl : List Region) (pI pB pC : BitVec 64 × Nat) (I B C : Nat → E) (d : DataMem) : Prop where
@@ -118,7 +118,7 @@ theorem swEl_lo (x y g i b c i' b' c' : F192) {n : Nat} (h : n < 9) : limbN (swE
   rw [e]
 
 /-- A register of two named words. -/
-theorem lanes2 [Kraken.Labels] {env : Env} {v : BitVec 512} {i j : Nat} {a b : BitVec 64} (h : Lanes v [a, b]) (ha : env.vars i = a) (hb : env.vars j = b) : Lanes v ([Sym.var i, Sym.var j].map (·.eval env)) := by
+theorem lanes2 [Host] {env : Env} {v : BitVec 512} {i j : Nat} {a b : BitVec 64} (h : Lanes v [a, b]) (ha : env.vars i = a) (hb : env.vars j = b) : Lanes v ([Sym.var i, Sym.var j].map (·.eval env)) := by
   subst ha hb
   exact h
 

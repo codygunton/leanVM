@@ -34,7 +34,7 @@ def InDr (c : OCall) (dr : List (Nat × Nat)) (q : BitVec 64) : Prop := ∃ ab �
 def Ours (c : OCall) (bl : List Region) (q : BitVec 64) : Prop := InRange c.out 48 q ∨ InRegions bl q
 
 /-- The bytes that a call keeps which takes `G` and writes `D`. -/
-def KeepBut [Kraken.Labels] (c : OCall) (σ : RtState) (d : DataMem) (G D : BitVec 64 → Prop) (q : BitVec 64) : Prop := Keep c σ d q ∧ ¬G q ∧ ¬D q
+def KeepBut [Host] (c : OCall) (σ : RtState) (d : DataMem) (G D : BitVec 64 → Prop) (q : BitVec 64) : Prop := Keep c σ d q ∧ ¬G q ∧ ¬D q
 
 end
 

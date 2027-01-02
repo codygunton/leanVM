@@ -35,7 +35,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **The groups of the weighted slots and their folds** in the memory `d`, in the three vectors. -/
-structure FoldD [Kraken.Labels] (c : OCall) (inP : BitVec 64) (hs hd ho : VecHdr) (tn : Nat → BitVec 64 × BitVec 64) (gs : List (List Nat)) (d : DataMem) : Prop where
+structure FoldD [Host] (c : OCall) (inP : BitVec 64) (hs hd ho : VecHdr) (tn : Nat → BitVec 64 × BitVec 64) (gs : List (List Nat)) (d : DataMem) : Prop where
   cap : ho.cap = BitVec.ofNat 64 gs.length
   split : splitGroups c.sl.length c.sl = gs
   join : gs.flatten = c.sl
@@ -50,7 +50,7 @@ structure FoldD [Kraken.Labels] (c : OCall) (inP : BitVec 64) (hs hd ho : VecHdr
 abbrev sumBl (c : OCall) (inP : BitVec 64) (hs hd ho : VecHdr) (tn : Nat → BitVec 64 × BitVec 64) (gs : List (List Nat)) : List Region := foldNb (foldY c inP hs hd ho gs) tn ++ foldBlk hs hd ho
 
 /-- The frame's words on the three vectors, and `IN_TASK`'s address. -/
-def sumWs [Kraken.Labels] (c : OCall) (hs hd ho : VecHdr) (n : Nat) : List (Nat × BitVec 64) :=
+def sumWs [Host] (c : OCall) (hs hd ho : VecHdr) (n : Nat) : List (Nat × BitVec 64) :=
   [(32, hs.cap), (80, hs.ptr), (104, hd.cap), (112, hd.ptr), (120, BitVec.ofNat 64 n), (64, c.X.it), (512, ho.cap), (520, ho.ptr), (528, BitVec.ofNat 64 n)]
 
 /-- **From the folds to the frees**, at directive `j`, with the blocks `bl` besides. -/
@@ -194,7 +194,7 @@ theorem OEntry.n_ge (he : OEntry c) : 512 ∣ c.n ∧ 512 ≤ c.n ∧ c.n < 2 ^ 
 
 omit [Host] in
 /-- **The folds' data in a memory** that has the blocks' bytes. -/
-theorem FoldD.agree [Kraken.Labels] {d d' : DataMem} (h : FoldD c inP hs hd ho tn gs d) (hb : BlSame (sumBl c inP hs hd ho tn gs) d d') : FoldD c inP hs hd ho tn gs d' :=
+theorem FoldD.agree [Host] {d d' : DataMem} (h : FoldD c inP hs hd ho tn gs d) (hb : BlSame (sumBl c inP hs hd ho tn gs) d d') : FoldD c inP hs hd ho tn gs d' :=
   { h with
     grp := h.grp.agree (vec_agree (hb.sub fun _ h ↦ List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ h))) (Nat.mul_le_mul_left _ h.capG))
     vals := h.vals.agree (vec_agree (hb.sub fun _ h ↦ List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ h))) (Nat.mul_le_mul_left _ h.capS.1))

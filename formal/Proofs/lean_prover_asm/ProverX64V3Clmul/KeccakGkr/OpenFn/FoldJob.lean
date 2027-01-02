@@ -60,7 +60,7 @@ def FoldRd (c : OCall) (inP : BitVec 64) (hs hd : VecHdr) (q : BitVec 64) : Prop
 def foldNb {K : Nat} (y : Lay K) (tn : Nat → BitVec 64 × BitVec 64) : List Region := (List.range y.gs.length).flatMap fun t ↦ [y.tB t (tn t).1, y.nB t (tn t).2]
 
 /-- **What the dispatch's claims leave** in memory `d`, from the head's `d0`: each group's `BitFold` in the output, its blocks new blocks of the run, none empty, pairwise apart. -/
-structure FoldsOut [Kraken.Labels] (c : OCall) {K : Nat} (y : Lay K) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (d0 : DataMem) (σ' : RtState) (lines' : Nat → BitVec 64 × Nat) (tn : Nat → BitVec 64 × BitVec 64) (d : DataMem) : Prop where
+structure FoldsOut [Host] (c : OCall) {K : Nat} (y : Lay K) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (d0 : DataMem) (σ' : RtState) (lines' : Nat → BitVec 64 × Nat) (tn : Nat → BitVec 64 × BitVec 64) (d : DataMem) : Prop where
   fold : ∀ t < y.gs.length, FoldAt d (y.outA t) (y.row t) (tn t).1 (tn t).2
   new : ∀ b ∈ foldNb y tn, b ∈ σ'.live ∧ 0 < b.2 ∧ ∀ q, InRange b.1 b.2 q → (Born σc d0 q ∨ LineB c lines q) ∧ ¬LineB c lines' q
   apart : (foldNb y tn).Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2
@@ -105,7 +105,7 @@ theorem gs_get {gs : List (List Nat)} {t : Nat} (ht : t < gs.length) : (gs.map f
   simp [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem ht]
 
 section
-variable [Kraken.Labels] {c : OCall} {lines lines' : Nat → BitVec 64 × Nat} {σc σ' : RtState}
+variable [Host] {c : OCall} {lines lines' : Nat → BitVec 64 × Nat} {σc σ' : RtState}
 
 /-! ## The claims' blocks, named by the group -/
 

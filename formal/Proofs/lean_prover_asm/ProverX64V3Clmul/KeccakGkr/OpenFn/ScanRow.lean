@@ -84,7 +84,7 @@ sym_walk kRowB' := run code jumpTargets [297, 310, 317] 297 (gS0 [] [] [(.rdx, .
 theorem rowB : RowW 297 310 317 := ⟨⟨_, kRowB, by heavy_decide⟩, _, kRowB', by heavy_decide⟩
 
 /-- A weight is zero when its words are, as the code tests them. -/
-theorem zS_eval [Kraken.Labels] {env : Env} {a b d : Nat} {x : E} (ha : env.vars a = (lE x).c1) (hb : env.vars b = (lE x).c0) (hd : env.vars d = (lE x).c2) : (zS a b d).eval env = decide (x = 0) := by
+theorem zS_eval [Host] {env : Env} {a b d : Nat} {x : E} (ha : env.vars a = (lE x).c1) (hb : env.vars b = (lE x).c0) (hd : env.vars d = (lE x).c2) : (zS a b d).eval env = decide (x = 0) := by
   show CmpOp.apply .eq .W64 (BinOp.apply .or .W64 (BinOp.apply .or .W64 (env.vars a) (env.vars b)) (env.vars d)) 0 = _
   rw [ha, hb, hd]
   simp only [CmpOp.apply, BinOp.apply, low_W64, ext_W64]

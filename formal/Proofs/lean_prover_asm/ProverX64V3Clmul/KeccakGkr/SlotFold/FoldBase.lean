@@ -27,7 +27,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- The entry's ghosts. -/
-abbrev g0 [Kraken.Labels] (m0 : MachineData) : Nat → BitVec 64 := entryG m0 400 labs
+abbrev g0 [Host] (m0 : MachineData) : Nat → BitVec 64 := entryG m0 400 labs
 
 end
 

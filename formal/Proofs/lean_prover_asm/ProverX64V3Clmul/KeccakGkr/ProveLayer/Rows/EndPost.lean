@@ -201,7 +201,7 @@ theorem post (he : LEntry c) (R : LRun c lines bl sp pf pv σ m) (saved : ∀ r,
   have go : ∀ {p}, σ.own p → ProverX64V3Clmul.KeccakGkr.Prove.Gv c.σ c.X c.lines c.h [] c.m0 p := fun {p} hp ↦ (F5 p hp).imp id fun h ↦ h.imp id fun h ↦ h.elim (fun h ↦ .inr (.inl h)) .inl
   refine ⟨_, sp, pf, σ, (P.point, rs.length), (w1, 1600), hdr, claim_at he R h1 h2 hr ho8 hw8 hp8 H out pt, ?_, ⟨⟨saved, fun p hp hm ↦ F1 p (fun h ↦ hp (h.imp_right fun h ↦ h.elim (fun h ↦ .inr (.inl h)) .inl)) hm⟩, F2, F3, fun p hp ↦ F4 p fun h ↦ hp (f4 h),
       fun p hp ↦ (F5 p hp).imp id fun h ↦ h.imp id gG, F6, F7⟩,
-    df, fun p hp ↦ go hp, fun b hb h0 h3 h4 _ ↦ R.keep b hb h0 h3 h4, R.hole, pv, R.ps, fun p hp ↦ gv (R.pvFrom p hp), lines, R.disp, fun hT ↦ by rw [List.append_nil]; exact R.since hT, fun i hi p hp ↦ gv (R.linesFrom i hi p hp),
+    df, fun p hp ↦ go hp, fun b hb h0 h3 h4 _ ↦ R.keep b hb h0 h3 h4, fun b hb hn p hp ↦ gv (R.newLive b hb hn p hp), R.hole, pv, R.ps, fun p hp ↦ gv (R.pvFrom p hp), lines, R.disp, fun hT ↦ by rw [List.append_nil]; exact R.since hT, fun i hi p hp ↦ gv (R.linesFrom i hi p hp),
     fun q hq ↦ R.stackX q (hq.elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr (.inl h))), fun b hb ↦ ?_⟩
   · rw [hcb]
     exact List.pairwise_pair.mpr (R.blApart.forall h2 h1 hne)

@@ -79,7 +79,7 @@ end
 
 public section
 
-theorem lookG_sound [Kraken.Labels] {env : Env} {s x : Sym} (h : lookG s = some x) : s.eval env = gSpillOf (x.eval env >>> 60) := by
+theorem lookG_sound [Host] {env : Env} {s x : Sym} (h : lookG s = some x) : s.eval env = gSpillOf (x.eval env >>> 60) := by
   unfold lookG at h
   split at h
   · rename_i m x' _
@@ -106,7 +106,7 @@ theorem lookG_sound [Kraken.Labels] {env : Env} {s x : Sym} (h : lookG s = some 
     · cases h
   · cases h
 
-theorem nfL_sound [Kraken.Labels] {env : Env} {b : Nat → BitVec 64} {e : Nat → Option (List Term)} (he : ∀ g l, e g = some l → env.vars g = den b l) : ∀ {s : Sym} {l : List Term}, nfL e s = some l → s.eval env = den b l
+theorem nfL_sound [Host] {env : Env} {b : Nat → BitVec 64} {e : Nat → Option (List Term)} (he : ∀ g l, e g = some l → env.vars g = den b l) : ∀ {s : Sym} {l : List Term}, nfL e s = some l → s.eval env = den b l
   | .bin op w x y, l, h => by
     unfold nfL at h
     split at h
@@ -141,7 +141,7 @@ theorem nfL_sound [Kraken.Labels] {env : Env} {b : Nat → BitVec 64} {e : Nat �
   | .lit _, _, h | .var _, _, h | .ptr _ _, _, h | .label _, _, h | .reg _, _, h | .load _ _ _, _, h | .loadx _ _ _ _, _, h | .retAddr, _, h | .vreg _ _, _, h
   | .tern _ _ _ _ _, _, h | .ite _ _ _, _, h | .un _ _ _, _, h => nf_sound he h
 
-theorem hasL_sound [Kraken.Labels] {env : Env} {f b : Nat → BitVec 64} (he : env.vars = slNv f b) {t : List Term} {s : Sym} (h : hasL t s = true) : s.eval env = den b t := by
+theorem hasL_sound [Host] {env : Env} {f b : Nat → BitVec 64} (he : env.vars = slNv f b) {t : List Term} {s : Sym} (h : hasL t s = true) : s.eval env = den b t := by
   unfold hasL at h
   split at h
   · next l hl => rw [nfL_sound (b := b) (fun g l h ↦ by rw [he]; exact slNv_ok g l h) hl, eq_of_addT (of_decide_eq_true h)]

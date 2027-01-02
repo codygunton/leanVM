@@ -53,7 +53,7 @@ structure EG (e : E) (g : Nat → BitVec 64) : Prop where
 
 /-- **After the first `next`**: the first entry, the iterator at `48` after it (`c` in `33` to `35`,
 the slice in `36`, `37`, `&c` in `38`), `malloc`'s GOT slot. -/
-structure P1 [Kraken.Labels] (T cp : BitVec 64) (tab : List E) (c : E) (g : Nat → BitVec 64) :
+structure P1 [Host] (T cp : BitVec 64) (tab : List E) (c : E) (g : Nat → BitVec 64) :
     Prop where
   labs : g 18 = gotAddr "malloc"
   it : ItG T 1 g
@@ -66,28 +66,28 @@ structure P1 [Kraken.Labels] (T cp : BitVec 64) (tab : List E) (c : E) (g : Nat 
   cref : g 38 = cp
 
 /-- At the entry. -/
-def PE [Kraken.Labels] (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def PE [Host] (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   g 18 = gotAddr "malloc" ∧ d.df = false
 
 /-- At `f1C`: `Some`, the run. -/
-def PF [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData) (T cp : BitVec 64)
+def PF [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData) (T cp : BitVec 64)
     (tab : List E) (c : E) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   P1 T cp tab c g ∧ g 27 = 1#64 ∧ d.df = false ∧ Run rt S σ m0 [] d
 
 /-- At `mC`: the capacity `64`, the block or the null pointer. -/
-def PM [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData) (T cp : BitVec 64)
+def PM [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData) (T cp : BitVec 64)
     (tab : List E) (c : E) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   P1 T cp tab c g ∧ d.df = false ∧ g 20 = 64#64 ∧
     ((g 19 = 0 ∧ Host.refuses ∧ Run rt S σ m0 [] d) ∨ (g 19 ≠ 0 ∧ Run rt S σ m0 [(g 19, 1536)] d))
 
 /-- At `bC`: the block. -/
-def PB [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData) (T cp : BitVec 64)
+def PB [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData) (T cp : BitVec 64)
     (tab : List E) (c : E) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   P1 T cp tab c g ∧ d.df = false ∧ g 20 = 64#64 ∧ g 19 ≠ 0 ∧ Run rt S σ m0 [(g 19, 1536)] d
 
 /-- **The loop with `L` entries stored**: the length (`23`), RBP (`21`) and R12 (`22`), the block
 (`19`) of `cap` (`20`) entries, live and born, holding the first `L` entries. -/
-structure Loop [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData)
+structure Loop [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData)
     (tab : List E) (c : E) (L : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   labs : g 18 = gotAddr "malloc"
   df : d.df = false
@@ -102,26 +102,26 @@ structure Loop [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : Mac
   ents : ∀ i < L, EAt d.dmem (g 19 + BitVec.ofNat 64 (24 * i)) (item tab c i)
 
 /-- At `hC`: the iterator after `L` entries. -/
-def PH [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData) (T cp : BitVec 64)
+def PH [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData) (T cp : BitVec 64)
     (tab : List E) (c : E) (L : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Loop rt S σ m0 tab c L g d ∧ FmAt d.dmem (itA m0) T cp (tab.length / 128) c L
 
 /-- At `lC`: `Some(item L)` (the tag `27`), the entry, the iterator after it, or `None` at the
 end. -/
-def PL [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData) (T cp : BitVec 64)
+def PL [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData) (T cp : BitVec 64)
     (tab : List E) (c : E) (L : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Loop rt S σ m0 tab c L g d ∧
     ((L < N tab ∧ g 27 = 1#64 ∧ EG (item tab c L) g ∧ ItG T (L + 1) g ∧
       FmAt d.dmem (itA m0) T cp (tab.length / 128) c (L + 1)) ∨ (L = N tab ∧ g 27 = 0#64))
 
 /-- At `rC`: entry `L` in hand, room for it. -/
-def PR [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData) (T cp : BitVec 64)
+def PR [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData) (T cp : BitVec 64)
     (tab : List E) (c : E) (L : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Loop rt S σ m0 tab c L g d ∧ L < N tab ∧ L < (g 20).toNat ∧ EG (item tab c L) g ∧
     FmAt d.dmem (itA m0) T cp (tab.length / 128) c (L + 1)
 
 /-- At `sC`: as `rC`, the slot (`24`) `ptr + 24 L`. -/
-def PS [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData) (T cp : BitVec 64)
+def PS [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData) (T cp : BitVec 64)
     (tab : List E) (c : E) (L : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PR rt S σ m0 T cp tab c L g d ∧ g 24 = g 19 + BitVec.ofNat 64 (24 * L)
 

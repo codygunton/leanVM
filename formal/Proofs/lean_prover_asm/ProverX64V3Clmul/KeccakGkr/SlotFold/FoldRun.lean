@@ -47,21 +47,21 @@ def W (S : Nat) (m0 : MachineData) (p : BitVec 64) : Prop :=
 
 /-- **The run so far, to the runtime's state `σc`**: a `Frame` from the entry that writes `W` and gives nothing; the
 entry's live blocks of positive size still live, the hole as at the entry. -/
-structure RunTo [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData) (σc : RtState)
+structure RunTo [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData) (σc : RtState)
     (d : MachineData) : Prop where
   frame : Frame rt σ σc (W S m0) (fun _ ↦ False) m0 d
   live : ∀ b ∈ σ.live, 0 < b.2 → b ∈ σc.live
   hole : HoleKept m0 d
 
 /-- **The run so far**, the blocks `bl` live, born and multiples of `8`, and no other new one live. -/
-def Run [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData)
+def Run [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData)
     (bl : List (BitVec 64 × Nat)) (d : MachineData) : Prop :=
   ∃ σc : RtState, RunTo rt S σ m0 σc d ∧ (∀ b ∈ bl, b ∈ σc.live ∧ ∀ p, InRange b.1 b.2 p → Born σ m0 p) ∧
     (∀ b ∈ σc.live, b ∈ σ.live ∨ b ∈ bl) ∧ ∀ b ∈ bl, b.1.toNat % 8 = 0
 
 /-- The precondition's ranges, as numbers: the stack's `S + 400` bytes and the return address
 below the entry's RSP; `out`, the table, `c` and the reduction table off it and apart. -/
-structure Nums (S : Nat) (m0 : MachineData) (T cp : BitVec 64) (tab : List E) [Kraken.Labels] :
+structure Nums (S : Nat) (m0 : MachineData) (T cp : BitVec 64) (tab : List E) [Host] :
     Prop where
   r0 : S + 400 ≤ (rspOf m0).toNat
   top : (rspOf m0).toNat + 8 ≤ 2 ^ 64

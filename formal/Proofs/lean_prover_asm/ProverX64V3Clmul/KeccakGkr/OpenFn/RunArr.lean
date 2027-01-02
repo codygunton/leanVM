@@ -197,7 +197,7 @@ section
 variable [Host] {k : Nat} {c : OCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {i : Nat} {st : MachineState}
 
 omit [Host] in
-theorem frAl_ok [Kraken.Labels] (he : OEntry c) {m : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {vs : Nat → BitVec 64} {ret : BitVec 64} : (frAl.1.eval (VEnv m c.dc rs ro vs ret)).toNat < frAl.2 := by
+theorem frAl_ok [Host] (he : OEntry c) {m : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {vs : Nat → BitVec 64} {ret : BitVec 64} : (frAl.1.eval (VEnv m c.dc rs ro vs ret)).toNat < frAl.2 := by
   show (BinOp.apply .and .W64 (c.l + BitVec.ofInt 64 0) (BitVec.ofNat 64 15)).toNat < 1
   rw [ProverX64V3Clmul.Trace.add_ofInt_zero]
   simp only [BinOp.apply, low_W64, ext_W64]
@@ -229,7 +229,7 @@ theorem Went.kd {env : Env} {T : To} {st' : MachineState} (W : Went k c lines bl
 
 omit [Host] in
 /-- Two turns of a loop. -/
-theorem Ke.tt [Kraken.Labels] {rs : List Reg64} {dr : List (Nat × Nat)} {G D : BitVec 64 → Prop} {σ0 σ1 σ2 : RtState} {s0 s1 s2 : MachineState} (h : Ke c rs dr G D σ0 σ1 s0 s1) (h' : Ke c rs dr G D σ1 σ2 s1 s2) : Ke c rs dr G D σ0 σ2 s0 s2 :=
+theorem Ke.tt [Host] {rs : List Reg64} {dr : List (Nat × Nat)} {G D : BitVec 64 → Prop} {σ0 σ1 σ2 : RtState} {s0 s1 s2 : MachineState} (h : Ke c rs dr G D σ0 σ1 s0 s1) (h' : Ke c rs dr G D σ1 σ2 s1 s2) : Ke c rs dr G D σ0 σ2 s0 s2 :=
   (h.trans h').mono (fun _ h ↦ h) (fun _ h ↦ (List.mem_append.mp h).elim id id) (fun _ h ↦ h.elim id id) fun _ h ↦ h.elim id id
 
 /-- **A walk that stays in the body**, from its registers, words, vector registers and facts. -/

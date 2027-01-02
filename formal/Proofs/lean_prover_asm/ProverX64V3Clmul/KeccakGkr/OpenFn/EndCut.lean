@@ -32,7 +32,7 @@ public section
 section
 variable [Host] {c : OCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {d : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- What the run hands out is what the contract lets it. -/
 theorem gv_of {p : BitVec 64} (h : Prov c p) : Gv c.σ c.X c.lines c.h c.mv.taken c.m0 p := by
   rcases h with h | h | h | h
@@ -84,7 +84,7 @@ theorem natAt_of {R : BitVec 64 → Prop} {dm : DataMem} {a : BitVec 64} {v : Na
     have : at' a i = a + BitVec.ofNat 64 i := rfl
     rw [this]; exact hR i hi
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A vector of elements as the stages' layouts state it.** -/
 theorem vecEAt_of {R : BitVec 64 → Prop} {dm : DataMem} {a : BitVec 64} {b : BitVec 64 × Nat} {xs : List E} (h0 : WordAt dm a 8 b.2) (h1 : WordAt dm (a + BitVec.ofNat 64 8) 8 b.1.toNat) (h2 : WordAt dm (a + BitVec.ofNat 64 16) 8 xs.length) (hc : xs.length ≤ b.2)
     (hb : 24 * b.2 < 2 ^ 56) (hw : NoWrap b.1 (24 * b.2)) (hne : b.1 ≠ 0) (hal : b.1.toNat % 8 = 0) (hf : EsF dm b.1 xs.length fun i ↦ xs.getD i 0) (ha : ∀ i < 24, R (a + BitVec.ofNat 64 i)) (hR : ∀ q, InRange b.1 (24 * b.2) q → R q) :

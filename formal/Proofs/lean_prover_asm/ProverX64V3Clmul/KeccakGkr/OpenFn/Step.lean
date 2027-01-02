@@ -54,7 +54,7 @@ def deadLf (dead : List (SBool × Bool)) (lf : Leaf) : Bool := match lf.stop wit
   | _ => false
 
 /-- The bytes of the written regions past the frame. -/
-def To.Heap [Kraken.Labels] (T : To) (env : Env) (q : BitVec 64) : Prop := ∃ x ∈ T.hp, ∃ b n, env.regions[x.1]? = some (b, n) ∧ InRange b n q
+def To.Heap [Host] (T : To) (env : Env) (q : BitVec 64) : Prop := ∃ x ∈ T.hp, ∃ b n, env.regions[x.1]? = some (b, n) ∧ InRange b n q
 
 /-- **What holds at `T`** after a walk from `st`. -/
 structure Went [Host] (k : Nat) (c : OCall) (lines : Nat → BitVec 64 × Nat) (bl : List Region) (sp' : Sponge) (pf' : List UInt8) (pv : VecHdr) (σc : RtState) (env : Env) (T : To) (st st' : MachineState) :

@@ -94,7 +94,7 @@ variable [Host] {S0 Sw off k : Nat} {tb cell : BitVec 64} {c : OCall}
 
 omit [Host] in
 /-- **No byte that the program only reads is one that the pool or its threads use.** -/
-theorem OEntry.imgFree [Kraken.Labels] (he : OEntry c) : ImgFree c := fun q hq hu ↦ by
+theorem OEntry.imgFree [Host] (he : OEntry c) : ImgFree c := fun q hq hu ↦ by
   have hX := he.disp
   have hth := he.there
   have hfile := he.facts.threads
@@ -124,18 +124,18 @@ theorem OEntry.imgFree [Kraken.Labels] (he : OEntry c) : ImgFree c := fun q hq h
 
 omit [Host] in
 /-- **The threads are fewer than `2 ^ 63 / 128`**, as the workers' array is in a live block. -/
-theorem OEntry.few [Kraken.Labels] (he : OEntry c) : 640 * c.X.T < 2 ^ 63 :=
+theorem OEntry.few [Host] (he : OEntry c) : 640 * c.X.T < 2 ^ 63 :=
   ProveLayer.Round.threads_room he.facts.ready.1.2.2.2.2.2.2.1 fun b hb ↦ (he.rt.2.2.1.2.2 b hb).2.2.2.1
 
 omit [Host] in
 /-- **The vtables of the jobs do not wrap around**: the linked image has each whole. -/
-theorem OEntry.vts [Kraken.Labels] (he : OEntry c) : ∀ l ∈ openVts, NoWrap (addrOf l) (vtableCall + 8) := fun l hl ↦ by
+theorem OEntry.vts [Host] (he : OEntry c) : ∀ l ∈ openVts, NoWrap (addrOf l) (vtableCall + 8) := fun l hl ↦ by
   have hr : (l, 48) ∈ proveImageAll.reads := (by decide +kernel : ∀ l ∈ openVts, (l, 48) ∈ proveImageAll.reads) l hl
   exact he.link.noWrap (addrOf l, 48) (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_map.mpr ⟨_, hr, rfl⟩))))))
 
 omit [Host] in
 /-- **`__tls_get_addr` uses the thread's block**: the offset of `IN_TASK`'s index is `0`. -/
-theorem OEntry.block [Kraken.Labels] (he : OEntry c) : c.X.tb = c.X.tbs 0 := by
+theorem OEntry.block [Host] (he : OEntry c) : c.X.tb = c.X.tbs 0 := by
   have h1 := he.disp.tlsIdx.1
   have h2 := he.facts.index inTaskTlsIndexLabel (by decide +kernel)
   have h0 : c.X.dtp = 0 := h1.2.symm.trans h2.2
