@@ -58,7 +58,7 @@ structure MkMem [Host] (c : Ctx) (y : WalkState GPow) (d : DataMem) (mk atv : Na
   winS : Win c d aS 40
 
 /-- `mkA`'s own ghosts: the `Run`'s words, the windows' bases, the streams' `Vec`. -/
-def mkOwn [Kraken.Labels] (c : Ctx) (d : DataMem) (aA aL sp aS : BitVec 64) (sn : Nat) :
+def mkOwn [Host] (c : Ctx) (d : DataMem) (aA aL sp aS : BitVec 64) (sn : Nat) :
     Nat → BitVec 64
   | 47 => BitVec.ofNat 64 (wordOf d (c.ra + 272#64) 8)
   | 48 => aA

@@ -82,7 +82,7 @@ structure Sk (A : InducePackedAt) (weights : List E) (high : Array K) (m lo t p 
   lims : ∀ j < 8, ∀ l < 3, g (70 + 3 * j + l) = limb (wt weights high m lo t p j) l
 
 /-- A claim of the job. -/
-abbrev Cx [Kraken.Labels] (A : InducePackedAt) (weights : List E) (high : Array K) (m lo : Nat) (c : Claim) (m0 : MachineData) (S : Nat) : Ctx :=
+abbrev Cx [Host] (A : InducePackedAt) (weights : List E) (high : Array K) (m lo : Nat) (c : Claim) (m0 : MachineData) (S : Nat) : Ctx :=
   ⟨inducePackedJob A weights high m lo, c, m0, S⟩
 
 end
@@ -91,14 +91,14 @@ public section
 
 variable {A : InducePackedAt} {weights : List E} {high : Array K} {m lo t p q : Nat}
 
-theorem nums [Kraken.Labels] {d : DataMem} (h : (inducePackedJob A weights high m lo).ChunkInv d) : Nums A weights high m lo := by
+theorem nums [Host] {d : DataMem} (h : (inducePackedJob A weights high m lo).ChunkInv d) : Nums A weights high m lo := by
   obtain ⟨⟨-, -, -, -, -, -, -, -, -, -, -, h12, h13, -⟩, -, c1, c2, c3, c4, c5⟩ := h.src
   exact ⟨c1, c2, c3, c4, c5, h.fits, h12.1, h13.1⟩
 
 /-! ## Words of the code -/
 
 section eval
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- `log_msg_cols - lo`, of 32 bits. -/
 theorem shS_eval (hm : m < 64) (hl : lo ≤ m) (e35 : env.vars 35 = BitVec.ofNat 64 m) (e36 : env.vars 36 = BitVec.ofNat 64 lo) :
@@ -330,7 +330,7 @@ theorem prod (hN : Nums A weights high m lo) (ht : t < 2 ^ (m - lo)) {d : DataMe
 
 omit [Host] in
 /-- **The places of weight `q`**, from a pack's ghosts. -/
-theorem places [Kraken.Labels] (hN : Nums A weights high m lo) (ht : t < 2 ^ (m - lo)) {env : Env} (hc : ∀ j, 18 ≤ j → j < L.N → env.vars j = Gj A weights high m lo j)
+theorem places [Host] (hN : Nums A weights high m lo) (ht : t < 2 ^ (m - lo)) {env : Env} (hc : ∀ j, 18 ≤ j → j < L.N → env.vars j = Gj A weights high m lo j)
     (hP : Pk A weights t p env.vars) (hq : q < 8) (hlv : 8 * p + q < weights.length) {σ : List (Nat × Sym)}
     (h56 : σ.lookup 56 = (placeS q).lookup 56) (h57 : σ.lookup 57 = (placeS q).lookup 57) (h59 : σ.lookup 59 = (placeS q).lookup 59) :
     gOf σ env 56 = A.wp + BitVec.ofNat 64 (24 * (8 * p + q)) ∧ gOf σ env 57 = A.hp + BitVec.ofNat 64 (8 * ((8 * p + q) <<< (m - lo) ||| t)) ∧
@@ -354,7 +354,7 @@ theorem places [Kraken.Labels] (hN : Nums A weights high m lo) (ht : t < 2 ^ (m 
 
 omit [Host] in
 /-- The ghosts that an edge inside a pack keeps. -/
-theorem pk_keep [Kraken.Labels] {env : Env} {σ : List (Nat × Sym)} (h : ∀ j ∈ [50, 51, 53, 54, 55], σ.lookup j = none) (hP : Pk A weights t p env.vars) :
+theorem pk_keep [Host] {env : Env} {σ : List (Nat × Sym)} (h : ∀ j ∈ [50, 51, 53, 54, 55], σ.lookup j = none) (hP : Pk A weights t p env.vars) :
     Pk A weights t p (gOf σ env) :=
   ⟨(gOf_none (h 50 (by decide))).trans hP.g50, (gOf_none (h 51 (by decide))).trans hP.g51, (gOf_none (h 53 (by decide))).trans hP.g53,
     (gOf_none (h 54 (by decide))).trans hP.g54, (gOf_none (h 55 (by decide))).trans hP.g55⟩

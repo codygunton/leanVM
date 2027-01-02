@@ -159,7 +159,7 @@ variable [GPowTable T] [SharedGPowTable T] [Host]
 /-- After `malloc` of `start(a)`'s block: the block (ghost 40) handed out, or a null pointer. -/
 def Pa1 (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ cc xb, InSeg c g cc xb (F0 c) d ∧ PredG c g ∧ LoopG c g ∧ 0 < c.nn ∧
-    ((g 40 = 0 ∧ xb = []) ∨ (g 40 ≠ 0 ∧ xb = [(g 40, c.blk)]))
+    ((g 40 = 0 ∧ xb = [] ∧ Host.refuses) ∨ (g 40 ≠ 0 ∧ xb = [(g 40, c.blk)]))
 
 /-- `start(a)`'s vector loop at byte offset `x` (ghost 43): entries below `x / 8` filled. -/
 def Pv1 (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -177,7 +177,7 @@ def Po1 (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 def Pa2 (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ cc xb, InSeg c g cc xb (F0 c) d ∧ PredG c g ∧ LoopG c g ∧ SpillG c g ∧ 0 < c.nn ∧
     g 41 ≠ 0 ∧ Filled c d.dmem (g 41) (c.ka cc) c.nn ∧
-    ((g 42 = 0 ∧ xb = [(g 41, c.blk)]) ∨
+    ((g 42 = 0 ∧ xb = [(g 41, c.blk)] ∧ Host.refuses) ∨
       (g 42 ≠ 0 ∧ xb = [(g 42, c.blk), (g 41, c.blk)] ∧ Apart (g 42) c.blk (g 41) c.blk))
 
 /-- `start(b)`'s vector loop at entry `i` (ghost 53). -/
@@ -487,7 +487,7 @@ pointer; the run's streams' pointer (130). -/
 def PmS (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ cc cb sb t0 xb, InSeg c g cc (xb ++ sb ++ cb) (c.x0 cc).1.1.cells d ∧
     Own1 c g cc cb sb t0 d ∧ g 130 = c.hs.ptr ∧ 0 < c.ns ∧
-    ((g 121 = 0 ∧ xb = []) ∨ (g 121 ≠ 0 ∧ xb = [(g 121, 40 * c.ns)]))
+    ((g 121 = 0 ∧ xb = [] ∧ Host.refuses) ∨ (g 121 ≠ 0 ∧ xb = [(g 121, 40 * c.ns)]))
 
 /-- **The copy's first `m` streams**: the run's, their `next` the cursors of `start(a)`; the words
 at `0` and `8` (each stream's name) as at the entry. -/
@@ -523,7 +523,7 @@ def PcC (c : Call T) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ cc cb sb t0 sx xb, InSeg c g cc (xb ++ sx ++ sb ++ cb) (c.x0 cc).1.1.cells d ∧
     Own1 c g cc cb sb t0 d ∧ StreamsDone c g cc sx d.dmem ∧ 0 < c.pcs ∧
     g 129 = BitVec.ofNat 64 c.pcs ∧ g 147 = BitVec.ofNat 64 c.p.pc ∧
-    ((g 133 = 0 ∧ xb = []) ∨
+    ((g 133 = 0 ∧ xb = [] ∧ Host.refuses) ∨
       (g 133 ≠ 0 ∧ xb = [(g 133, 4 * c.pcs)] ∧ ∀ i < 4 * c.pcs,
         d.dmem.get? (g 133 + BitVec.ofNat 64 i) = some 0))
 

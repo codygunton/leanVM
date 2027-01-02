@@ -54,7 +54,7 @@ def takeW : List (Nat × Nat) :=
     (168, 8), (288, 16), (648, 8)]
 
 /-- **The bytes a leaf of the take writes**, output `j` at `o`. -/
-def TakeWr [Kraken.Labels] (c : Ctx) (o q : BitVec 64) : Prop :=
+def TakeWr [Host] (c : Ctx) (o q : BitVec 64) : Prop :=
   InWords c takeW q ∨ InRange (c.R - 8#64) 8 q ∨ InRange (o + 440#64) 32 q
 
 /-- **The links taken** at directive `i`, `d0` the memory at `Mid`: output `j` holds its segment without

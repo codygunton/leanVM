@@ -231,7 +231,7 @@ theorem regs_win (he : c.Entry) {B : Cut2} {w sz : Nat}
     (hrs : B.rs = entryRs ++ envRs ++ winRs w sz) {g : Nat → BitVec 64} (hb : BaseG c g)
     {cc : Nat} (hg : Ghosts c g cc) (hcc : cc < c.hi) {blk : BitVec 64} {o : Nat}
     (hw : WinOk c g w sz blk o) {xb : List Region} (hq : (blk, c.blk) ∈ xb) {k : Nat}
-    {d : MachineData} [Host] :
+    {d : MachineData} :
     ∀ (r : Nat) (b : BitVec 64) (n : Nat), (B.envAt k g d).regions[r]? = some (b, n) →
       c.fr.Clean b n ∨ ∃ q ∈ xb, ∀ i < n, InRange q.1 q.2 (b + BitVec.ofNat 64 i) := by
   intro r b n hbn

@@ -119,7 +119,7 @@ namespace HX
 /-- The overlay's cell `k` and the arguments', none if missing. -/
 def ovM [Host] (x : HX) (k : Nat) : Option Cell := (x.G.2.1.overlay k).map (·.cell)
 
-def arM [Kraken.Labels] (x : HX) (k : Nat) : Option Cell := seedMap (predArgs x.p (bnd x.n
+def arM [Host] (x : HX) (k : Nat) : Option Cell := seedMap (predArgs x.p (bnd x.n
     x.c.threads x.j)) k
 
 /-- The two cells the check compares. -/
@@ -132,7 +132,7 @@ def lo [Host] (x : HX) : Nat := x.G.2.1.next.1
 
 def hi [Host] (x : HX) : Nat := x.G.2.1.next.2
 
-def fin [Kraken.Labels] (x : HX) : Nat := max x.lo x.hi
+def fin [Host] (x : HX) : Nat := max x.lo x.hi
 
 /-- **The scan's facts about memory `d`.** -/
 structure E [Host] (x : HX) : Prop where
@@ -168,12 +168,12 @@ def Co [ObPin] [Host] (x : HX) (B : Cut2) (Q : (Nat → BitVec 64) → MachineDa
   ∀ (g : Nat → BitVec 64) (st : MachineState), x.At B Q g st → Eventually (step1 Host.exe) R st
 
 /-- **The scan at cell `k`** (ghost `90`, the end ghost `91`), the cells before equal. -/
-def Lp [Kraken.Labels] (x : HX) (k : Nat) (g : Nat → BitVec 64) : Prop :=
+def Lp [Host] (x : HX) (k : Nat) (g : Nat → BitVec 64) : Prop :=
   g 90 = BitVec.ofNat 64 k ∧ g 91 = BitVec.ofNat 64 x.fin ∧ x.lo ≤ k ∧ k ≤ x.fin ∧
     ∀ i, x.lo ≤ i → i < k → x.ov i = x.ar i
 
 /-- The scan at cell `k`, before the end. -/
-def In [Kraken.Labels] (x : HX) (k : Nat) (g : Nat → BitVec 64) : Prop := x.Lp k g ∧ k < x.fin
+def In [Host] (x : HX) (k : Nat) (g : Nat → BitVec 64) : Prop := x.Lp k g ∧ k < x.fin
 
 end HX
 

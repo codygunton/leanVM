@@ -39,7 +39,7 @@ theorem seg_base {B : Cut2} (hrs : B.rs.take 16 = segRs) (g : Nat → BitVec 64)
     (h : (head0.regions g)[r]? = some (b, n)) : (B.envAt k g d).base r = b :=
   Env.base_eq (show (B.regions g)[r]? = _ by rw [seg_regions (segRs_take15 hrs) g hr]; exact h)
 
-variable [Kraken.Labels] {c : Call T}
+variable {c : Call T}
 
 /-- **A later cut's regions are clean**: the head's and the page pointers' `Vec`. -/
 theorem seg_clean16R (he : c.Entry) {B : Cut2} (hrs : B.rs = segRs) {g : Nat → BitVec 64}
@@ -103,7 +103,7 @@ theorem ns_eval {E : Env} (h39 : E.vars 39 = BitVec.ofNat 64 c.nn)
   · simp only [hlt, decide_false, Bool.false_eq_true, ite_false, Call.ns,
       Nat.min_eq_left (Nat.le_of_not_lt hlt)]
 
-omit [GPowTable T] [SharedGPowTable T] [Kraken.Labels] in
+omit [GPowTable T] [SharedGPowTable T] [Host] in
 theorem eq32 (x y : BitVec 64) :
     CmpOp.apply .eq .W32 x y = decide (x.toNat % 2 ^ 32 = y.toNat % 2 ^ 32) := by
   simp only [CmpOp.apply, low, Width.bits]

@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.Fails
+public import ProverX64V3Clmul.Execute.WalkMem.E3.Set.NewChunk
 public import ProverX64V3Clmul.Runtime.GrowOneAbort
 public import ProverX64V3Clmul.Execute.WalkMem.RowsFit
 public import ProverX64V3Clmul.Execute.WalkMem.E5.Row.Push
@@ -524,7 +525,7 @@ theorem push_newChunkK {iE : Nat} (hE : RowEnd iE) (hmal : MallocSpec c.rt c.S)
       (hmN.dmem_eq_ro hwf2 hmem0) (rsp_R hmN hrsp0)
     refine walk_then hpl wKN hwfN ⟨rfl, trivial⟩ hpcN hmN' ⟨fun st ⟨hm', _, hpc⟩ ↦ ?_, trivial⟩
     exact .done _ (.inr (alignLit_abort hm' hpc.1 kNull_align
-      (ProverAsm.Runtime.cause_of_null hal.2.1 (rax_null_of_eval hcN.1))))
+      (ProverAsm.Runtime.cause_of_null hal.2.1 (E3.Set.null_eval_true hcN.1))))
   · -- The chunks' `Vec` has room: the header.
     have hrax : reg st2.data .rax ≠ 0 := null_eval' hcB.2.1
     have hne : len ≠ T.outer.cap.toNat := by

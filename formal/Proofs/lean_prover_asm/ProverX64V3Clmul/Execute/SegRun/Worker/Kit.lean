@@ -508,6 +508,12 @@ end
 
 /-! ## Stop entries -/
 
+/-- **A taken null test**: the tested value is `0`. -/
+theorem nz_null [Kraken.Labels] {E : Env} {x : Sym} {v : BitVec 64} (h : x.eval E = v)
+    (hb : (SBool.cmp .eq .W64 (.bin .and .W64 x x) (.lit 0)).eval E = true) : v = 0 := by
+  simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self, h, beq_iff_eq] at hb
+  exact hb
+
 section
 variable [Host] {k : Nat}
 
@@ -517,8 +523,8 @@ theorem stop_at {ρ : RunCfg} (hR : ρ.Ok) (hp : Placed code k) {j : Nat} {lv : 
     (hw : run code (jumpTable code) [] j stopS = some lv)
     (hlv : ∀ lf ∈ lv, lf.stop = .call ProverAsm.Runtime.rawVecHandleErrorLabel (j + 1) ∧ lf.S.reg .rdi = some (.var 0)) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + j)) (hrdi : reg st.data .rdi ≠ 0#64) (h8 : 8 ≤ (rspOf st.data).toNat)
-    (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 8) (hstk : ∀ q, InRange (rspOf st.data - 8#64) 8 q → ρ.Stk q) :
-    Eventually ρ.tr ρ.Stp st := by
+    (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 8) (hstk : ∀ q, InRange (rspOf st.data - 8#64) 8 q → ρ.Stk q)
+    (href : Host.refuses) : Eventually ρ.tr ρ.Stp st := by
   let env := Env.ofMachine st.data [(rspOf st.data - 8#64, 8)] (fun _ => reg st.data .rdi)
     (Host.addrOf (k + (j + 1))).toBitVec
   have hwf : env.WFRo := by
@@ -559,7 +565,7 @@ theorem stop_at {ρ : RunCfg} (hR : ρ.Ok) (hp : Placed code k) {j : Nat} {lv : 
     have h := hh.2.2
     rw [hs] at h
     have e : reg st'.data .rdi = reg st.data .rdi := hh.1.regs .rdi _ hr
-    exact .done _ (hR.stop _ ⟨_, by simp [ProverAsm.Statement.allocFailureEntries, ProverAsm.Runtime.rawVecHandleErrorLabel], h.1⟩ (.inr ⟨h.1, e ▸ hrdi⟩))
+    exact .done _ (hR.stop _ ⟨_, by simp [ProverAsm.Statement.allocFailureEntries, ProverAsm.Runtime.rawVecHandleErrorLabel], h.1⟩ ⟨.inr ⟨h.1, e ▸ hrdi⟩, href⟩)
 
 /-- The calls of `handle_error` among `stopCalls`. The others (`capacity_overflow`, `expect_failed`, the two bounds checks) are dead: the steps
 show it. -/
@@ -568,17 +574,17 @@ show it. -/
 /-- **The calls of `handle_error` for a failed allocation** reach a stop. -/
 theorem stop_call {ρ : RunCfg} (hR : ρ.Ok) (hp : Placed code k) {j : Nat} (hj : j ∈ failCalls) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + j)) (hrdi : reg st.data .rdi ≠ 0#64) (h8 : 8 ≤ (rspOf st.data).toNat)
-    (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 8) (hstk : ∀ q, InRange (rspOf st.data - 8#64) 8 q → ρ.Stk q) :
-    Eventually ρ.tr ρ.Stp st := by
+    (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 8) (hstk : ∀ q, InRange (rspOf st.data - 8#64) 8 q → ρ.Stk q)
+    (href : Host.refuses) : Eventually ρ.tr ρ.Stp st := by
   have one : ∀ {lf : Leaf} {i : Nat}, lf.stop = .call ProverAsm.Runtime.rawVecHandleErrorLabel i ∧ lf.S.reg .rdi = some (.var 0) →
       ∀ lf' ∈ [lf], lf'.stop = .call ProverAsm.Runtime.rawVecHandleErrorLabel i ∧ lf'.S.reg .rdi = some (.var 0) := fun h lf' h' ↦ by
     rw [List.mem_singleton.mp h']; exact h
   simp only [failCalls, List.mem_cons, List.not_mem_nil, or_false] at hj
   rcases hj with rfl | rfl | rfl | rfl
-  · exact stop_at hR hp wStop644 (one ⟨rfl, ok_stop.1⟩) hpc hrdi h8 hmap hstk
-  · exact stop_at hR hp wStop663 (one ⟨rfl, ok_stop.2.1⟩) hpc hrdi h8 hmap hstk
-  · exact stop_at hR hp wStop668 (one ⟨rfl, ok_stop.2.2.1⟩) hpc hrdi h8 hmap hstk
-  · exact stop_at hR hp wStop676 (one ⟨rfl, ok_stop.2.2.2⟩) hpc hrdi h8 hmap hstk
+  · exact stop_at hR hp wStop644 (one ⟨rfl, ok_stop.1⟩) hpc hrdi h8 hmap hstk href
+  · exact stop_at hR hp wStop663 (one ⟨rfl, ok_stop.2.1⟩) hpc hrdi h8 hmap hstk href
+  · exact stop_at hR hp wStop668 (one ⟨rfl, ok_stop.2.2.1⟩) hpc hrdi h8 hmap hstk href
+  · exact stop_at hR hp wStop676 (one ⟨rfl, ok_stop.2.2.2⟩) hpc hrdi h8 hmap hstk href
 
 variable {c : Call T}
 
@@ -588,7 +594,7 @@ theorem stop_leaf (he : c.Entry) {ρ : RunCfg} (hρ : On ρ c) (hp : Placed code
     {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k c.m0 frameSize c.Out H B P g st) {S : SState}
     (hm : Match (B.envAt k g st.data) S st'.data) (hrsp : S.reg .rsp = some (.ptr 0 8))
-    (hrdi : nzLit (S.reg .rdi) = true) {j : Nat} (hj : j ∈ failCalls) (hpc : st'.pc = Host.addrOf (k + j)) :
+    (hrdi : nzLit (S.reg .rdi) = true) {j : Nat} (hj : j ∈ failCalls) (hpc : st'.pc = Host.addrOf (k + j)) (href : Host.refuses) :
     Eventually ρ.tr ρ.Stp st' := by
   have h0 := region0 hrs hA
   have hnw := hA.wf.noWrap 0 _ _ h0
@@ -602,8 +608,8 @@ theorem stop_leaf (he : c.Entry) {ρ : RunCfg} (hρ : On ρ c) (hp : Placed code
     obtain ⟨v, h, hv⟩ := nzLit_eq hrdi
     rw [show reg st'.data .rdi = BitVec.ofNat 64 v from hm.regs .rdi _ h]
     exact hv
-  refine stop_call hρ.ok hp hj hpc hnz (by rw [hr, hb8]; omega) (fun i hi => ?_) fun q hq ↦ hρ.frame he (by
-    rw [hr'] at hq; exact Nat.lt_of_lt_of_le hq (by decide))
+  refine stop_call hρ.ok hp hj hpc hnz (by rw [hr, hb8]; omega) (fun i hi => ?_) (fun q hq ↦ hρ.frame he (by
+    rw [hr'] at hq; exact Nat.lt_of_lt_of_le hq (by decide))) href
   rw [hr']
   exact hm.kept_ro hA.wf _ (hA.wf.mapped 0 _ _ h0 i (by simp only [frameSize]; omega))
 

@@ -75,7 +75,7 @@ def rtProd : Runtime where
   inv_tls σ σ' d h h' := (wrt 64).inv_tls { σ with live := sT.live } { σ' with live := sT.live } d h h'
 
 /-- **The entry.** -/
-def mProd [Kraken.Labels] [End] (G C : Label → Nat) : MachineData where
+def mProd [Host] [End] (G C : Label → Nat) : MachineData where
   regs := { rsp := 0x20100008, rdi := 0x20001000, rsi := 0x20002000, rdx := 0x20003000 }
   dmem := dT G C esP
 
@@ -85,7 +85,7 @@ def partsP : List (Label × Nat × Nat) :=
     [(ProverAsm.Statement.Keccak.rcLabel, 0, 192)] ++ [(inTaskTlsIndexLabel, 0, 16), (workerIdTlsIndexLabel, 0, 16)]
 
 /-- The same as regions. -/
-abbrev prodRo [Kraken.Labels] : List (BitVec 64 × Nat) := partsP.map partOf
+abbrev prodRo [Host] : List (BitVec 64 × Nat) := partsP.map partOf
 
 end
 
@@ -142,7 +142,7 @@ theorem leavesOf_two : LeavesOf #[1, 1] 1 leaves2 := by
   · rfl
 
 section
-variable [Kraken.Labels] {G C : Label → Nat} {S : Nat}
+variable [Host] {G C : Label → Nat} {S : Nat}
 
 theorem ro_image : tableRegions productsRodata ++ vtableRegions (dispatchVtables (gkrVtables ++ fillEqVtables)) ++
     [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++
@@ -408,9 +408,9 @@ theorem products_pre_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 6
 end
 
 /-- **There is such a state**: on the host `hostS` (`Place/Stand.lean`) the facts that `products_pre_two` takes hold. -/
-theorem products_two : ∃ (_ : Kraken.Labels) (_ : End) (G C : Label → Nat), ∀ S ≤ 65536,
+theorem products_two : ∃ (_ : Host) (_ : End) (G C : Label → Nat), ∀ S ≤ 65536,
     ProductsPre rtProd S sProd 2 pE wE cellW (scW C) argsP (mProd G C) := by
-  let : Kraken.Labels := @instLabelsOfHost ProverAsm.Witness.Place.Stand.hostS
+  let : Host := ProverAsm.Witness.Place.Stand.hostS
   obtain ⟨_⟩ := end_exists
   exact ⟨inferInstance, inferInstance, _, _, fun _ hS => products_pre_two ProverAsm.Witness.Place.Stand.factsS
     ProverAsm.Witness.Place.Stand.threadsS hS⟩
