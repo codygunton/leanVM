@@ -166,27 +166,6 @@ def C307HandoffProvenance [Host] : Prop :=
 
 open ProverAsm.Runtime.X64.ReserveStop
 
-/-- **No run reaches `False`**: a step's effects end in a state. -/
-private theorem all_exists {P : MachineState → Prop} :
-    ∀ e : Kraken.Effects MachineData, e.All P → ∃ a, P a := by
-  intro e
-  induction e with
-  | done a => exact fun h => ⟨a, h⟩
-  | @undefined α _ cont ih => exact fun h => ih (Kraken.NondetSupportingType.from_hash 0) (h _)
-  | require_read_access _ ok ih => exact fun h => ih () h
-  | require_write_access _ ok ih => exact fun h => ih () h
-  | require_exec_access _ ok ih => exact fun h => ih () h
-  | _ => exact fun h => h.elim
-
-private theorem not_eventually_false [Host] {s : MachineState} :
-    ¬ Eventually (step1 Host.exe) (fun _ => False) s := by
-  intro h
-  induction h with
-  | done _ h => exact h
-  | step _ _ ht _ ih =>
-    obtain ⟨a, ha⟩ := all_exists _ ht
-    exact ih a ha
-
 section
 variable [Host] {kr kf : Nat}
 
@@ -206,10 +185,10 @@ private theorem stop_of_cases {h : VecHdr} {s : MachineState}
   refine ⟨h1, h3, by omega, by omega, hR.mono fun e ⟨hE, hret⟩ => ?_⟩
   have hret' : Eventually (step1 Host.exe) (fun r => r.pc = retOf e.data ∧ reg r.data .rax = 0 ∧
       rspOf r.data = rspOf e.data + 8#64 ∧ Eventually (step1 Host.exe) (rawVecStopAt 1) r) e :=
-    hret.mono fun _ ⟨r1, r2, r3⟩ => by
+    hret.bind fun _ ⟨r1, r2, r3⟩ => by
       rcases r3 with ⟨r0, rs⟩ | ⟨-, rf⟩
-      · exact ⟨r1, r0, r2, rs⟩
-      · exact absurd rf not_eventually_false
+      · exact .done _ ⟨r1, r0, r2, rs⟩
+      · exact rf.mono fun _ h => h.elim
   by_cases hf : reg t.data .rsi = 0
   · obtain ⟨e1, e2, e3⟩ := hE.1 hf
     simp only [hf, ite_true]

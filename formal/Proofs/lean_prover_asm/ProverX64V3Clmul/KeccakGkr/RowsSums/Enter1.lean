@@ -126,7 +126,7 @@ end
 variable [Host] {x : Cx} {A : PairsIn} {k : Nat} {tr : MachineState → (MachineState → Prop) → Prop} {t p s : Nat}
 
 /-- At a pair's code's start. -/
-@[expose] def Q164 [Host] (x : Cx) (A : PairsIn) (t p : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+@[expose] def Q164 (x : Cx) (A : PairsIn) (t p : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   P150 x A t p g d ∧ Rg x A (1024 * t + 2 * p) g
 
 omit [Host] in
@@ -208,7 +208,7 @@ theorem names (h : Hyp x A) {g : Nat → BitVec 64} {st1 : MachineState} (hA' : 
 /-! ## The last single row -/
 
 /-- At the single row's code's start. -/
-@[expose] def Q813 [Host] (x : Cx) (A : PairsIn) (t s : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop := P806 x A t s g d ∧ Rg x A s g
+@[expose] def Q813 (x : Cx) (A : PairsIn) (t s : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop := P806 x A t s g d ∧ Rg x A s g
 
 omit [Host] in
 theorem Q813.objs [Host] (h : Hyp x A) {g : Nat → BitVec 64} {d : MachineData} (hQ : Q813 x A t s g d) : Objs x A 1 g := by

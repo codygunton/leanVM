@@ -41,7 +41,7 @@ def reallocGotReturn [Host] (rt : Runtime) (S k n : Nat) (σ : RtState) (m : Mac
         0 < (reg a .rsi).toNat ∧ CallRule a) → Eventually (step1 Host.exe)
         (fun st ↦ st.pc = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m ∧ (let p := reg a .rdi; let q := reg st.data .rax; let bytes := (reg a .rsi).toNat
           st.data.df = false ∧ HoleKept a st.data ∧ ∃ σ',
-            (q = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) a st.data ∧ σ'.live = σ.live) ∨
+            (q = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) a st.data ∧ σ'.live = σ.live ∧ Host.refuses) ∨
             (q ≠ 0 ∧ RtPostRel rt S σ σ' (InRange p n) (InRange p n) a st.data ∧
               Handed S σ σ' (InRange p n) a st.data q bytes ∧ MallocAligned bytes q ∧
               BytesAt st.data.dmem q (bytesOf a.dmem p (min n bytes)) ∧

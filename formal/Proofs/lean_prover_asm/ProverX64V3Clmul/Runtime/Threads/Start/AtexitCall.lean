@@ -15,7 +15,7 @@ open ProverAsm.Threads.Lift (StepAt)
 
 /-- **A fatal end of a call from the site `u`** (its stack budget `B`): the library's `abort` (`FatalStop lib`), its
 return address's 8 bytes within the call's stack (`callStk`). -/
-def CallFatal [Kraken.Labels] (lib : Int64 → Prop) (B : Nat) (u : MachineData) (st : MachineState) : Prop :=
+def CallFatal [Host] (lib : Int64 → Prop) (B : Nat) (u : MachineData) (st : MachineState) : Prop :=
   FatalStop lib st ∧ ∀ j < 8, callStk u B (rspOf st.data + BitVec.ofNat 64 j)
 
 section

@@ -191,12 +191,14 @@ theorem loaded_of_recording {e : Entry} {a site : Nat} (c : FileCert f C ph lk f
     (hX : (layOf fs ts).structuralOkExt (specOf fs ts) (X ++ lib) = true) (he : lk (labelKey e.label) = some a)
     (h : RecOk C ph lk proveImageAll loaderNames r a site size top) (hs : Shows r f run) :
     P03C e f fs ts X lib hX run site r.below size top := by
-  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
-  have hadr' : ∀ l a, layoutAddr (specOf fs ts) (layOf fs ts) X l = some a → (addrOf l).toNat = a := own_host hX
+  have adr' : ∀ Lb Rf tp, letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
+      ∀ l a, layoutAddr (specOf fs ts) (layOf fs ts) X l = some a → (addrOf l).toNat = a := fun Lb Rf tp ↦ own_host (Lb := Lb) (Rf := Rf) (tp := tp) hX
   have hlk : layoutAddr (specOf fs ts) (layOf fs ts) X = adrOf lk := funext c.address
-  have hadr : ∀ l a, lk (labelKey l) = some a → (addrOf l).toNat = a := fun l a h ↦ hadr' l a ((c.address l).trans h)
-  have hofs : ∀ l a, lk (labelKey l) = some a → addrOf l = BitVec.ofNat 64 a := fun l a h ↦ by
-    rw [← hadr l a h, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  have adr : ∀ Lb Rf tp, letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
+      ∀ l a, lk (labelKey l) = some a → (addrOf l).toNat = a := fun Lb Rf tp l a h ↦ adr' Lb Rf tp l a ((c.address l).trans h)
+  have ofs : ∀ Lb Rf tp, letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
+      ∀ l a, lk (labelKey l) = some a → addrOf l = BitVec.ofNat 64 a := fun Lb Rf tp l a h ↦ by
+    rw [← adr Lb Rf tp l a h, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   have hp := c.phdrs
   have hR' : relocsK f.loadSegments C = true := by have := c.relocs; subst hp; exact this
   obtain ⟨b1, b2, b3⟩ := base_facts hp h.base
@@ -223,7 +225,8 @@ theorem loaded_of_recording {e : Entry} {a site : Nat} (c : FileCert f C ph lk f
         simp only [Bool.and_eq_true, decide_eq_true_eq] at hin
         have := fixed_seg c.tab hp c.relocs hs h.maps h.words (List.mem_of_find?_eq_some hf) hx.2 hin.1.1 hin.1.2
         rwa [hx.1] at this
-    pairs := fun s hm hc l hl j hj ↦ by
+    pairs := fun Lb Rf tp s hm hc l hl j hj ↦ by
+      let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
       have hsc := c.code s hm hc
       have hraw : s ∈ (layOf fs ts).rawSectionsExt (specOf fs ts) (X ++ lib) := by
         rw [raw_eq, ← List.append_assoc (ts.map tabSec), ← List.append_assoc]
@@ -274,7 +277,9 @@ theorem loaded_of_recording {e : Entry} {a site : Nat} (c : FileCert f C ph lk f
           rw [hs.place.1, addr_add, Nat.add_assoc, ← e1]
           exact this
         · cases hget
-    held := fun g hg ↦ by
+    held := fun Lb Rf tp g hg ↦ by
+      let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
+      have hofs := ofs Lb Rf tp
       have hg' : ∃ g' ∈ roRg proveImageAll ++ roRg execOnly, g = g'.at := by
         rcases List.mem_append.mp hg with hg | hg <;> obtain ⟨g', hm, e⟩ := readOnly_at hg
         · exact ⟨g', List.mem_append_left _ hm, e.symm⟩
@@ -298,9 +303,11 @@ theorem loaded_of_recording {e : Entry} {a site : Nat} (c : FileCert f C ph lk f
             exact .inr ⟨lo, hi, e, hk⟩
           · cases hk
       · cases hk
-    reloc := ⟨imageAt_base hL hadr' c.prove, imageAt_base hL hadr' c.exec⟩
+    reloc := fun Lb Rf tp ↦ let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp; ⟨imageAt_base hL (adr' Lb Rf tp) c.prove, imageAt_base hL (adr' Lb Rf tp) c.exec⟩
     loaded := hL
-    statics := fun s hm ↦ by
+    statics := fun Lb Rf tp s hm ↦ by
+      let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
+      have hofs := ofs Lb Rf tp
       have hk := List.all_eq_true.mp h.statics s hm
       split at hk
       · next a' ha =>
@@ -319,7 +326,9 @@ theorem loaded_of_recording {e : Entry} {a site : Nat} (c : FileCert f C ph lk f
       refine ⟨firstLoadedAt c.tab hp hs h.words h.relas h.first t1 (cells_in rfl h.thread) (by omega) t4, ?_⟩
       rw [hs.threads]
       exact Nat.eq_of_beq_eq_true (Bool.and_eq_true_iff.mp h.first).1
-    aligned := fun o ho ↦ by
+    aligned := fun Lb Rf tp o ho ↦ by
+      let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
+      have hadr := adr Lb Rf tp
       have hk := List.all_eq_true.mp c.aligned o ho
       split at hk
       · next a' ha =>
@@ -330,7 +339,9 @@ theorem loaded_of_recording {e : Entry} {a site : Nat} (c : FileCert f C ph lk f
       · cases hk
     libs := hs.libs.2
     bindings := binding_code hs h.binds
-    slots := by
+    slots := fun Lb Rf tp ↦ by
+      let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
+      have hofs := ofs Lb Rf tp
       obtain ⟨k1, k2⟩ := Bool.and_eq_true_iff.mp h.slots
       have named : ∀ l ∈ loaderNames, ∃ a', lk (labelKey (gotLabel l)) = some a' ∧
           slotIs C ph r a' ((run.bound l).getD 0) = true ∧ (run.bound l).getD 0 ≠ r.base ∧
@@ -378,7 +389,9 @@ theorem loaded_of_recording {e : Entry} {a site : Nat} (c : FileCert f C ph lk f
       · obtain ⟨-, -, -, q3, q4⟩ := named l hl
         rw [hs.place.1]
         exact ⟨q3, q4⟩
-    thread := by
+    thread := fun Lb Rf tp ↦ by
+      let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
+      have hadr := adr Lb Rf tp
       rw [hs.fs, hfs]
       refine ⟨captured_data hs (by omega) t5 (by omega) (by omega) fun i hi ↦ ?_, ?_, fun s hm ↦ ?_⟩
       · have := hs.block (r.below + i) (by omega)
@@ -405,7 +418,10 @@ theorem loaded_of_recording {e : Entry} {a site : Nat} (c : FileCert f C ph lk f
     above := by
       rw [hs.fs, n1, hs.place.1, hfs]
       omega
-    call := by
+    call := fun Lb Rf tp ↦ by
+      let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX Lb Rf tp
+      have hadr := adr Lb Rf tp
+      have hofs := ofs Lb Rf tp
       have hk := h.call
       simp only [callOk, Bool.and_eq_true, Nat.beq_eq, Nat.ble_eq, Bool.not_eq_true'] at hk
       obtain ⟨⟨⟨⟨⟨⟨k1, k2⟩, k3⟩, k4⟩, k5⟩, k6⟩, k7⟩ := hk

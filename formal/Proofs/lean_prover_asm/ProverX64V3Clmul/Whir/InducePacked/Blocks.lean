@@ -208,9 +208,8 @@ theorem sS : Shape L [] (some (58, 192)) cS := Lay.cut_shape ..
 omit [Host] in
 theorem sX : Shape L [] none cX := Lay.cut_shape ..
 
-omit [Host] in
 /-- **The bases of the cuts' regions are bytes that a claim reads.** -/
-theorem conOk [Kraken.Labels] {d : DataMem} (h : (inducePackedJob A weights high m lo).ChunkInv d) : ConOk (Cx A weights high m lo c m0 S) L (Gj A weights high m lo) := by
+theorem conOk {d : DataMem} (h : (inducePackedJob A weights high m lo).ChunkInv d) : ConOk (Cx A weights high m lo c m0 S) L (Gj A weights high m lo) := by
   obtain ⟨⟨-, -, -, -, -, -, -, -, -, -, -, -, -, t⟩, ⟨n1, n2, n3, n4, n5⟩, -⟩ := h.src
   have hl : NoWrap (addrOf ".LCPI686_0") 16 := by
     have := t.2
@@ -385,9 +384,8 @@ theorem pack_align (hN : Nums A weights high m lo) (e : Nat) : (A.base + BitVec.
   rw [BitVec.toNat_add, BitVec.toNat_ofNat]
   omega
 
-omit [Host] in
 /-- The regions of a weight's block are bytes that the claim reads. -/
-theorem blockRd [Kraken.Labels] (hN : Nums A weights high m lo) (ht : t < 2 ^ (m - lo)) (hlv : 8 * p + q < weights.length) {g : Nat → BitVec 64} (g56 : g 56 = A.wp + BitVec.ofNat 64 (24 * (8 * p + q)))
+theorem blockRd (hN : Nums A weights high m lo) (ht : t < 2 ^ (m - lo)) (hlv : 8 * p + q < weights.length) {g : Nat → BitVec 64} (g56 : g 56 = A.wp + BitVec.ofNat 64 (24 * (8 * p + q)))
     (g57 : g 57 = A.hp + BitVec.ofNat 64 (8 * ((8 * p + q) <<< (m - lo) ||| t))) :
     ∀ r ∈ [(56, 24), (57, 8)], RdReg (Cx A weights high m lo c m0 S) (g r.1) r.2 := by
   obtain ⟨hx, hxe, -⟩ := hN.idx hlv ht

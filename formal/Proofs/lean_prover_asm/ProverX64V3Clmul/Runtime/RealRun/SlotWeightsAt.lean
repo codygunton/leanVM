@@ -78,7 +78,7 @@ def swParts (R : Rec) (s : Stop) (S : Nat) : Parts :=
     ("s16", fun _ ↦ constB s spill16 16 spillWord), ("s16Al", fun _ ↦ alignedB spill16 16), ("s16A", fun _ ↦ areaDB R s S' (addrOf spill16) 16),
     ("disp", fun _ ↦ dispAtB R s), ("stackX", fun _ ↦ stackDB R s S'), ("there", fun _ ↦ thereB R s)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `SwFits` of the shape, the claim, `first` and `count` at the entry. -/
 def swFitsB (s : Stop) : Bool :=
   let sh := swShape s; let c := swClaim s; let count := (s.reg .r9).toNat
@@ -134,7 +134,7 @@ theorem pairsApart_of {rs : List (BitVec 64 × Nat)} (h : pairsApartB rs = true)
   simp only [apartOrB, Bool.or_eq_true, beq_iff_eq] at h
   exact h.elim (fun h ↦ h.elim (fun h ↦ .inl (apart_of h)) fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr h)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem swFits_of (h : swFitsB s = true) : SwFits (swShape s) (swClaim s) (s.reg .r8).toNat (s.reg .r9).toNat := by
   unfold SwFits; simpa only [swFitsB, decide_eq_true_eq] using h
 

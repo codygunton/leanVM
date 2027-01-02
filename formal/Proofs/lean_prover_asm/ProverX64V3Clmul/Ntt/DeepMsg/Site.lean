@@ -253,7 +253,7 @@ def At2 [Host] (k : Nat) (D : Disp) (x : MsgArgs) (c : Claim) (m0 : MachineData)
 def At3 [Host] (k ka kf : Nat) (D : Disp) (x : MsgArgs) (c : Claim) (m0 : MachineData) (tk : List (BitVec 64 × Nat)) (st : MachineState) : Prop :=
   ∃ line len, (tk = lineTok line ∧ Ready k x c m0 (cellOf D c) line len st) ∨
     ∃ sv nc, Asked k ka kf x m0 (cellOf D c) line len sv nc st ∧ Grows x c m0 (cellOf D c) st.data.dmem ∧
-      ((tk = lineTok line ∧ (reg st.data .rax).setWidth 32 ≠ 0#32) ∨
+      ((tk = lineTok line ∧ (reg st.data .rax).setWidth 32 ≠ 0#32 ∧ Host.refuses) ∨
         ∃ q, tk = (q, 64 * nc.toNat) :: lineTok line ∧ (reg st.data .rax).setWidth 32 = 0#32 ∧ ReservePcsSeg.W8 st.data.dmem (gbase m0 + 16#64) q ∧ q.toNat % 64 = 0)
 
 /-- Boundary 4: the lines are ready; or `free` took the old lines, and the worker holds the new block only. -/

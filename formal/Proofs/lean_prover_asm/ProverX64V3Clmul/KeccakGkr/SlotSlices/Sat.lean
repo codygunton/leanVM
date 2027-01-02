@@ -333,7 +333,7 @@ theorem job_in (rt : Runtime) (m0 : MachineData) (k : Nat) {job : Job} (hd : job
 
 /-- **The premises of `slices_dispatch` on the job hold together**, for every runtime, committed array and point, on a host that has the code. -/
 theorem slices_premises_sat (rt : Runtime) (m0 : MachineData) : ∃ (h : Host) (k : Nat) (x : Ctx) (job : Job) (J : BitVec 64 → Prop) (e : DataMem) (v : TaskEnv),
-    x.rt = rt ∧ @Placed h code k ∧ @JobIn h k x (fun _ ↦ 0) True job J e ∧ @TaskEnv.Ok (@instLabelsOfHost h) v x.cenv x.R e ∧
+    x.rt = rt ∧ @Placed h code k ∧ @JobIn h k x (fun _ ↦ 0) True job J e ∧ @TaskEnv.Ok h v x.cenv x.R e ∧
       v.Model ⟨8, 25⟩ committed point ∧ job.tasks = ((⟨8, 25⟩ : Shape).n >>> 8) * 2 ^ (⟨8, 25⟩ : Shape).slotLog ∧ x.slots = 2 ^ (⟨8, 25⟩ : Shape).slotLog := by
   obtain ⟨k, hk⟩ := place_placed bytesE countE ownE apartE (f := fnE) List.mem_cons_self
   exact ⟨hostE, k, ctxE rt m0, { data := 0x2000000#64, vtable := 0, entry := Host.addrOf (k + 0), tasks := 1 }, _, memE committed point, envE committed point, rfl, hk,

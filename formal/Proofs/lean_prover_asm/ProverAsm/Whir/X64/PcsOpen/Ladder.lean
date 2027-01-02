@@ -137,7 +137,7 @@ theorem leaf_heap (hE : Entry rt S σ0 a m0) (hS : 336 ≤ S) {A : Cut2} {P : (N
 /-- `malloc`'s result `p` for 8 bytes, with the blocks `new` before. -/
 def Got8 (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (p : BitVec 64) (new : List (BitVec 64 × Nat))
     (d : MachineData) : Prop :=
-  p = 0 ∧ Hp rt S σ0 m0 new d ∨ p ≠ 0 ∧ p.toNat % 8 = 0 ∧ Hp rt S σ0 m0 ((p, 8) :: new) d
+  p = 0 ∧ Hp rt S σ0 m0 new d ∧ Host.refuses ∨ p ≠ 0 ∧ p.toNat % 8 = 0 ∧ Hp rt S σ0 m0 ((p, 8) :: new) d
 
 /-- The facts at 49: the folds' block. -/
 def Q49 (rt : Runtime) (S : Nat) (σ0 : RtState) (a : PcsOpenArgs) (m0 : MachineData) (g : Nat → BitVec 64)
@@ -170,9 +170,9 @@ theorem to_c49 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sg) (hS
     swap
     · exact .done _ (.inr h)
     obtain ⟨hc, h⟩ := hA.p
-    refine hA.walk hp w47 ⟨trivial, trivial, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, fun st1 ⟨hm, hcd, hpc⟩ => ?_,
+    refine hA.walk hp w47 ⟨trivial, trivial, trivial⟩ ⟨fun st1 ⟨hm, hcd, hpc⟩ => ?_, fun st1 ⟨hm, hcd, hpc⟩ => ?_,
         trivial⟩
-    · exact (stop_leaf hp hE hS hA (by decide +kernel) hm hpc e335 w335 (.inl rfl) (h.elim (fun h => h.2.2) fun h => absurd ((test_zero hcd.1).mp rfl) h.1)).mono fun _ h => .inr (hStp _ h)
+    · exact (stop_leaf hp hE hS hA (by decide +kernel) hm hpc e335 w335 (.inl rfl) (cause_of_null h ((test_zero hcd.1).mp rfl))).mono fun _ h => .inr (hStp _ h)
     · obtain ⟨h0, -⟩ | ⟨-, hal, hH⟩ := h
       · exact absurd ((test_zero hcd.1).mpr h0) (by decide)
       have hH1 := leaf_heap (new := [(g 25, 8)]) hE hS hA hm (lim := []) (by decide +kernel) (BornIn.nil rfl) hH
@@ -204,9 +204,9 @@ theorem to_c61 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sg) (hS
     swap
     · exact .done _ (.inr h)
     obtain ⟨hc, hal5, h⟩ := hA.p
-    refine hA.walk hp w59 ⟨trivial, trivial, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, fun st1 ⟨hm, hcd, hpc⟩ => ?_,
+    refine hA.walk hp w59 ⟨trivial, trivial, trivial⟩ ⟨fun st1 ⟨hm, hcd, hpc⟩ => ?_, fun st1 ⟨hm, hcd, hpc⟩ => ?_,
         trivial⟩
-    · exact (stop_leaf hp hE hS hA (by decide +kernel) hm hpc e341 w341 (.inl rfl) (h.elim (fun h => h.2.2) fun h => absurd ((test_zero hcd.1).mp rfl) h.1)).mono fun _ h => .inr (hStp _ h)
+    · exact (stop_leaf hp hE hS hA (by decide +kernel) hm hpc e341 w341 (.inl rfl) (cause_of_null h ((test_zero hcd.1).mp rfl))).mono fun _ h => .inr (hStp _ h)
     · obtain ⟨h0, -⟩ | ⟨-, hal, hH⟩ := h
       · exact absurd ((test_zero hcd.1).mpr h0) (by decide)
       have hH1 := leaf_heap (new := [(g 26, 8), (g 25, 8)]) hE hS hA hm (lim := []) (by decide +kernel)
