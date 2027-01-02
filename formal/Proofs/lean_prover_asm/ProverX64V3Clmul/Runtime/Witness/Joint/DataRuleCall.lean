@@ -30,6 +30,7 @@ theorem wrt_fixes (B : Nat) {i : Nat} (h4 : 4 ≤ i) (h8 : i < 8) : (wrt B).Fixe
   rw [hi.bump.byte h8, Nat.div_eq_of_lt (Nat.lt_of_lt_of_le hh (Nat.pow_le_pow_right (by decide) h4))]
   rfl
 
+set_option maxRecDepth 100000 in
 /-- **`DataRule` at the entry of `memcpy`, called by the pinned `prove_execution` on the joint host.** The runtime fixes the byte `bumpW + 4`. -/
 theorem dataRule_joint : ∃ (k : Nat) (σ : RtState) (m : MachineData), Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧
     RtPre (wrt 64) (64 + 8) σ m ∧ (wrt 64).Fixes (bumpW + 4#64) (some 0) ∧

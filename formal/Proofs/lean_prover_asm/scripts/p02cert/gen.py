@@ -98,7 +98,7 @@ def gpr(h):
     m,p,op=b[1]&31,b[2],b[3]; pp=p&3
     return (m==2 and (pp==0 and op in (0xF2,0xF3,0xF5) or op==0xF7 and pp in (1,3) or pp==3 and op in (0xF5,0xF6))) or (m==3 and pp==3 and op==0xF0)
 def sec(s):
-    if s.dirs is None: return f'FlatSec.mk {N(s.va)} [Kraken.Directive.label "__tls_get_addr@PLT", Kraken.Directive.instr (Instr.regular .W64 .W64 (.jmp (.mem ⟨some .rip, none, ConstExpr.sub (ConstExpr.label "__tls_get_addr@GOTPCREL") ConstExpr.after_current_instruction⟩)))] [1, 6] {N(s.size)}'
+    if s.dirs is None: return f'FlatSec.mk {N(s.va)} [Kraken.Directive.label "__tls_get_addr@PLT", Kraken.Directive.instr (Instr.regular .W64 .W64 (.jmp (.mem {{ base := some .rip, idx := none, disp := ConstExpr.sub (ConstExpr.label "__tls_get_addr@GOTPCREL") ConstExpr.after_current_instruction }})))] [1, 6] {N(s.size)}'
     d={'l':lambda x:f'Kraken.Directive.label {S(x)}','n':lambda x:f'Kraken.Directive.nops {N(x)}','w':lambda x:f'Kraken.Directive.word {N(8)} (ConstExpr.label {S(x)})'}
     return f'FlatSec.mk {N(s.va)} {ls(d[k](x) for k,x in s.dirs)} {ls([N(1)]*len(s.dirs))} {N(s.size)}'
 def fnrow(s): return f'(({s.ns}.entryLabel, {s.ns}.code), {N(s.va)}, hexL (nat_lit 0x{s.sizes}) {len(s.sizes)})'
@@ -791,10 +791,10 @@ theorem places_ok : placesOk (fun l ↦ lk (labelKey l)) [proveImageAll, execOnl
 
 /-- **`LinkedPlaces` on the layout\'s host**: the jump tables\' targets are within `2 ^ 31` bytes, the tables are off 0, aligned and end below `2 ^ 64`, no two jump tables share a byte, the statics are off 0. -/
 theorem linked_places : ∃ hX : (layOf fs ts).structuralOkExt (specOf fs ts) Xs = true,
-    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX
-    LinkedPlacesOf [proveImageAll, execOnly] ∧ ExecutePlaceValueAligned 0 ∧ ExecuteTableAligned 0 := by
-  refine ⟨Cert.layout.1, ?_⟩
-  letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs Cert.layout.1
+    ∀ Lb Rf tp, letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX Lb Rf tp
+      LinkedPlacesOf [proveImageAll, execOnly] ∧ ExecutePlaceValueAligned 0 ∧ ExecuteTableAligned 0 := by
+  refine ⟨Cert.layout.1, fun Lb Rf tp ↦ ?_⟩
+  letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs Cert.layout.1 Lb Rf tp
   have hadr : ∀ l a, lk (labelKey l) = some a → (addrOf l).toNat = a := fun l a h ↦ layoutAddr_host Cert.layout.1 l a ((Cert.address l).trans h)
   exact ⟨linkedPlaces_of_tests hadr places_ok, execute_of_tests hadr exec_ok⟩
 
@@ -919,8 +919,8 @@ theorem ne_of_all {l : Kraken.Label} (h : imports.all (fun i ↦ !Nat.beq (label
 
 /-- **`FileFacts` of the publication for the linked file with the C library at the loader\'s addresses** (`LibAddrs`): the layout `Xs ++ lib`. There `abort` and `_Unwind_Resume`, which the file imports, have an address, so the stop entries are `LabelsAlone` (`labelsAlone_stopLabels`). -/
 theorem p08_file_lib {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.C.n) {E : List (Kraken.Label × Option Nat)} {lib : List (FlatSec Instr ConstExpr)}
-    (h : LibAddrs imports proveImageAll.weak E lib) :
-    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) (library h).choose
+    (h : LibAddrs imports proveImageAll.weak E lib) {Lb Rf tp} :
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) (library h).choose Lb Rf tp
     ∃ kp ke kl, FileFacts kp ke kl :=
   file_of_lib (linked_file hb) (library h) h (fun s hs ↦ whole.1.own s hs)
     (fun s hs ↦ ⟨List.contains_iff_mem.mp (List.all_eq_true.mp stops_imported s hs), fun hm ↦ by
@@ -932,8 +932,8 @@ theorem p08_file_lib {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t
 
 /-- **`LabelsAlone poolEnds` for the linked file with the C library at the loader\'s addresses** (`LibAddrs`): the three functions of std at which `POOL`\'s setup can end are each alone at their address in the host of `Xs ++ lib`. -/
 theorem p08_ends_lib {E : List (Kraken.Label × Option Nat)} {lib : List (FlatSec Instr ConstExpr)}
-    (h : LibAddrs imports proveImageAll.weak E lib) :
-    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) (library h).choose
+    (h : LibAddrs imports proveImageAll.weak E lib) {Lb Rf tp} :
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) (library h).choose Lb Rf tp
     LabelsAlone poolEnds :=
   ends_of_lib (library h) h (fun s hs ↦ whole.1.own s hs)
 
@@ -948,8 +948,8 @@ theorem topo_labels_off : (ProverX64V3Clmul.Execute.ExecOnce.noLabels ProverX64V
 
 /-- **`TopoEndsOff` for the linked file with the C library at the loader\\'s addresses** (`LibAddrs`): no instruction of `cpu::prove` before 67 or of `prove_execution` before 69 is at the address of a function at which `TOPOLOGY`\\'s setup can end. -/
 theorem p08_topo_lib {{E : List (Kraken.Label × Option Nat)}} {{lib : List (FlatSec Instr ConstExpr)}}
-    (h : LibAddrs imports proveImageAll.weak E lib) (hE : ∀ l ∈ ProverAsm.Runtime.topoRequests, ∃ a, (l, some a) ∈ E) :
-    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) (library h).choose
+    (h : LibAddrs imports proveImageAll.weak E lib) (hE : ∀ l ∈ ProverAsm.Runtime.topoRequests, ∃ a, (l, some a) ∈ E) {Lb Rf tp} :
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) (library h).choose Lb Rf tp
     ∀ {{kp ke : Nat}}, NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProve.code kp → NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke →
       ProverX64V3Clmul.Execute.ExecOnce.TopoEndsOff kp ke :=
   fun {{_ _}} hkp hke ↦ topo_of_lib (library h) h (fun s hs ↦ whole.1.own s hs) hE topo_labels_off.1 topo_labels_off.2 hkp hke
@@ -983,16 +983,16 @@ theorem tls_labels_missing : (lk (labelKey (OldElf.dtpoffLabelOf "no_such_thread
   decide +kernel
 
 /-- **`h_tls`.** -/
-theorem h_tls {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.C.n) :
-    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs (linked_file hb).layout.1
+theorem h_tls {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.C.n) {Lb Rf tp} :
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs (linked_file hb).layout.1 Lb Rf tp
     OldElf.LinkedTlsLayout bs :=
   tls_of_facts (linked_file hb) _ fun ld h ↦ by
     rw [Cert.address]
     exact List.all_eq_true.mp tls_labels.1 ld h
 
 /-- **`h_scratch`.** -/
-theorem h_scratch {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.C.n) :
-    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs (linked_file hb).layout.1
+theorem h_scratch {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.C.n) {Lb Rf tp} :
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs (linked_file hb).layout.1 Lb Rf tp
     OldElf.linkedScratchOff bs = some Frozen.hostScratchOff :=
   scratch_of_facts (linked_file hb) _ (by rw [Cert.address]; exact tls_labels.2)
 
@@ -1021,15 +1021,15 @@ theorem keeps_address {E : List (Kraken.Label × Option Nat)} {lib : List (FlatS
   layoutAddr_lib h imports_apart
 
 /-- **`ListPlaced` and `MorePlaced` on the linked test file\'s host.** -/
-theorem lists_placed {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.C.n) :
-    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs (linked_file hb).layout.1
+theorem lists_placed {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.C.n) {Lb Rf tp} :
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs (linked_file hb).layout.1 Lb Rf tp
     ListPlaced ∧ MorePlaced :=
   (linked_file hb).lists _
 
 /-- **The same with the C library at the loader\'s addresses.** -/
 theorem lists_placed_lib {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.C.n) {E : List (Kraken.Label × Option Nat)} {lib : List (FlatSec Instr ConstExpr)}
-    (h : LibAddrs imports proveImageAll.weak E lib) :
-    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) (library h).choose
+    (h : LibAddrs imports proveImageAll.weak E lib) {Lb Rf tp} :
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) (library h).choose Lb Rf tp
     ListPlaced ∧ MorePlaced :=
   (linked_file hb).lists_lib _
 
@@ -1053,18 +1053,18 @@ theorem writer_address : writerOk (layoutAddr (specOf fs ts) (layOf fs ts) Xs) =
   exact writer_ok
 
 /-- **`StaticsGot` and `WriterImage` on the linked test file\'s host.** -/
-theorem static_places {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.C.n) :
-    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs (linked_file hb).layout.1
+theorem static_places {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.C.n) {Lb Rf tp} :
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs (linked_file hb).layout.1 Lb Rf tp
     StaticsGot ∧ WriterImage :=
-  letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs (linked_file hb).layout.1
+  letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs (linked_file hb).layout.1 Lb Rf tp
   ⟨(linked_file hb).staticsGot _, writerImage_of_test (layoutAddr_host (linked_file hb).layout.1) writer_address⟩
 
 /-- **The same with the C library at the loader\'s addresses.** -/
 theorem static_places_lib {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.C.n) {E : List (Kraken.Label × Option Nat)} {lib : List (FlatSec Instr ConstExpr)}
-    (h : LibAddrs imports proveImageAll.weak E lib) :
-    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) (library h).choose
+    (h : LibAddrs imports proveImageAll.weak E lib) {Lb Rf tp} :
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) (library h).choose Lb Rf tp
     StaticsGot ∧ WriterImage :=
-  letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) (library h).choose
+  letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) (library h).choose Lb Rf tp
   ⟨(linked_file hb).staticsGot_lib _, writerImage_of_test (fun l a ha ↦ layoutAddr_host (library h).choose l a (keeps_address h l a ha)) writer_address⟩
 
 #guard_axioms writer_ok
@@ -1080,7 +1080,7 @@ theorem static_places_lib {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img 
 theorem p02_fixed {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.C.n)
   :
     P02Fixed bs fs ts Xs @K@ @TOP@ callsFrozen (linked_file hb).layout.1 :=
-  p02Fixed_of_facts (linked_file hb) callsFrozen (List.all_eq_true.mp Code.pairs_whole) (calls_entry hb) calls_distinct (places_of_facts (linked_file hb) _) (h_tls hb) (h_scratch hb) (relro_alias hb)
+  p02Fixed_of_facts (linked_file hb) callsFrozen (List.all_eq_true.mp Code.pairs_whole) (calls_entry hb) calls_distinct (fun _ _ _ ↦ places_of_facts (linked_file hb) _) (fun _ _ _ ↦ h_tls hb) (fun _ _ _ ↦ h_scratch hb) (relro_alias hb)
 
 /-- **P.02** (`Deployment.P02.Target.p02`) for the pinned test file. -/
 theorem _root_.Deployment.P02.Target.p02_holds {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.C.n) :
@@ -1274,7 +1274,7 @@ theorem pairs_whole : fs.all (fun r ↦ pairsWhole r.1.2) = true := by
         X=c.X; (p,)=[x for x in X.P if x.dirs is None]; va=p.va
         st=NS(ns='Stub',sizes='6',va=va,size=6,short='stub',dirs=[('L',None,0,va),('I','jmpq\t*__tls_get_addr@GOTPCREL(%rip)',6,va)])
         m=c.add(Mod(G+'CodeStub',[G+'File',G+'Trees',G+'CodeLk','ProverAsm.P02CertSrc.CodeText','ProverAsm.P02CertSrc.HasCode',R+'HexList',R+'Decoder.Gen.Leaves','ProverAsm.Witness.ImageSplit',R+'LayoutShards'],'Code','the code of the linker\'s stub',' Head'))
-        m.t.append('\nnamespace Stub\n\ndef entryLabel : String := "__tls_get_addr@PLT"\n\n/-- The stub: `jmp *__tls_get_addr@GOTPCREL(%rip)`. -/\ndef code : Program :=\n  '+wrap(f'[Kraken.Directive.label "__tls_get_addr@PLT", Kraken.Directive.instr (Instr.regular .W64 .W64 (.jmp (.mem ⟨some .rip, none, ConstExpr.sub (ConstExpr.label "__tls_get_addr@GOTPCREL") ConstExpr.after_current_instruction⟩)))]')+'\n\nend Stub\n')
+        m.t.append('\nnamespace Stub\n\ndef entryLabel : String := "__tls_get_addr@PLT"\n\n/-- The stub: `jmp *__tls_get_addr@GOTPCREL(%rip)`. -/\ndef code : Program :=\n  '+wrap(f'[Kraken.Directive.label "__tls_get_addr@PLT", Kraken.Directive.instr (Instr.regular .W64 .W64 (.jmp (.mem {{ base := some .rip, idx := none, disp := ConstExpr.sub (ConstExpr.label "__tls_get_addr@GOTPCREL") ConstExpr.after_current_instruction }})))]')+'\n\nend Stub\n')
         c.fcode(m,'Stub',st)
         m.ab('stubSec','FlatSec Instr ConstExpr',sec(p))
         m.t.append('\n/-- The stub is the function `fStubx`. -/\ntheorem stub_eq : fnSec fStubx = stubSec := by\n  kernel_rfl\n')
