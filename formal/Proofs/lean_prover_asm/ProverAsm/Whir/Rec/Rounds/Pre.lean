@@ -229,10 +229,10 @@ theorem round_pre {f b : List E} {pf pb : BitVec 64} (hdi : reg m .rdi = fr m0 1
   · rw [hdi]
     exact h.stk_map H (((fr_lent H h (by omega) (o := 1168) (n := 48) (by decide)).2 _ (inRange_lt' hi)).2.2)
 
-/-- **The precondition of `fold_and_msg_lsb`.** -/
-theorem fold_pre {f b : List E} {r : E} {pf pb : BitVec 64} (hdi : reg m .rdi = fr m0 3136) (hsi : reg m .rsi = pf) (hdx : (reg m .rdx).toNat = f.length) (hcx : reg m .rcx = pb) (h8 : (reg m .r8).toNat = f.length)
-    (h9 : reg m .r9 = fr m0 1504) (hl : b.length = f.length) (h2 : ∃ k, f.length = 2 ^ (k + 1)) (hf : EsAt m.dmem pf f) (hb : EsAt m.dmem pb b) (hr : EsAt m.dmem (fr m0 1504) [r])
-    (hof : ∃ n, 24 * f.length ≤ n ∧ (pf, n) ∈ own) (hob : ∃ n, 24 * f.length ≤ n ∧ (pb, n) ∈ own) (hne : pf ≠ pb) : FoldPre rt Sr σ' T pool wp cell { sc with lines := lines' } f b r m := by
+/-- **The precondition of `fold_and_msg_lsb`**, the challenge at `o`. -/
+theorem fold_pre {f b : List E} {r : E} {pf pb : BitVec 64} {o : Nat} (hdi : reg m .rdi = fr m0 3136) (hsi : reg m .rsi = pf) (hdx : (reg m .rdx).toNat = f.length) (hcx : reg m .rcx = pb) (h8 : (reg m .r8).toNat = f.length)
+    (h9 : reg m .r9 = fr m0 o) (hl : b.length = f.length) (h2 : ∃ k, f.length = 2 ^ (k + 1)) (hf : EsAt m.dmem pf f) (hb : EsAt m.dmem pb b) (hr : EsAt m.dmem (fr m0 o) [r])
+    (hof : ∃ n, 24 * f.length ≤ n ∧ (pf, n) ∈ own) (hob : ∃ n, 24 * f.length ≤ n ∧ (pb, n) ∈ own) (hne : pf ≠ pb) (ho : o + 24 ≤ 3136 := by decide) : FoldPre rt Sr σ' T pool wp cell { sc with lines := lines' } f b r m := by
   have H := home_of hE hI htb
   have h0 : 0 < f.length := by obtain ⟨k, h2⟩ := h2; rw [h2]; exact Nat.two_pow_pos _
   have hx := regions_of hE hI htb h hSr (o := 3136) (n := 96) (by decide) (by decide) (bs := [(pf, 24 * f.length), (pb, 24 * f.length)]) (fun b hb ↦ by
@@ -240,8 +240,8 @@ theorem fold_pre {f b : List E} {r : E} {pf pb : BitVec 64} (hdi : reg m .rdi = 
     rcases List.mem_cons.mp hb with rfl | hb
     · exact ⟨h24, hof⟩
     · obtain rfl := List.mem_singleton.mp hb
-      exact ⟨h24, hob⟩) (by simpa using hne) (xs := [(1504, 24)])
-    (fun x hx ↦ List.mem_singleton.mp hx ▸ (by decide)) (List.pairwise_singleton _ _)
+      exact ⟨h24, hob⟩) (by simpa using hne) (xs := [(o, 24)])
+    (fun x hx ↦ List.mem_singleton.mp hx ▸ ⟨by show o + 24 ≤ 7816 - 48; omega, by show 0 < 24; omega, .inr ho⟩) (List.pairwise_singleton _ _)
   refine ⟨?_, ⟨hdx, h8, hl⟩, h2, hsi ▸ hf, hcx ▸ hb, h9 ▸ hr, fun i hi ↦ ?_⟩
   · rw [hdi, hsi, hcx, h9]
     exact env_of hE hI htb h hSr foldTables_ok.1 foldTables_ok.2 foldVt_ok (by decide) hx.1 hx.2.1 hx.2.2

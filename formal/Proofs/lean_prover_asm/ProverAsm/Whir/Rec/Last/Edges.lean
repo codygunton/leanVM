@@ -284,13 +284,13 @@ theorem last_sample (hp : Placed recCode k) (hSa : CallSpec rt N) (hn : N + (rec
     (hv : (reg st.data .rax).setWidth 8 = 0) (hr : Reaches s0 st)
     (cont : ∀ st' σ1 own1 qs sp1 ptr, driveSS (ProverAsm.Model.Whir.Recursive.sampleQueriesOrdered (2 ^ (s.mu + level.logInvRate)) level.queries) sp pf = some (qs, sp1, pf) → qs.length = level.queries →
       st'.pc = Host.addrOf (k + 7712) → reg st'.data .rbx = a.ps → LastPiece rt S σ T pool wp tb cell sc a m0 i level before s σ1 own1 [ptr] sp1 pf st'.data →
-      VecUsizesAt st'.data.dmem (fr m0 136) ptr qs → Held own1 ptr (8 * qs.length) → Reaches s0 st' → Eventually (step1 Host.exe) R st')
+      VecUsizesAt st'.data.dmem (fr m0 136) ptr qs → Held own1 ptr (8 * qs.length) → FrWord m0 400 2 st'.data → Reaches s0 st' → Eventually (step1 Host.exe) R st')
     (stop : ∀ st', StageStop (recStage k) s0 st' → R st') : Eventually (step1 Host.exe) R st := by
   have hfr : recFrame = 7816 := rfl
   have H := home_of hE hI htb
   have hAr := args_of hE hI
   have hS : recFrame + 8 ≤ S := by omega
-  obtain ⟨⟨σ', own, hP⟩, h13, hbx, -⟩ := h
+  obtain ⟨⟨σ', own, hP⟩, h13, hbx, hspan⟩ := h
   refine walk_last (R := R) hp hS hE hI htb hl hlast (by omega) hlen hP hpc hv hr (fun h ↦ absurd rfl h) fun _ st1 hl1 hr1 ↦ ?_
   obtain ⟨lines, hk0⟩ := hP.base.kept
   obtain ⟨pb, hps, hbl, hnd, hA⟩ := hP.base.transcript
@@ -321,7 +321,7 @@ theorem last_sample (hp : Placed recCode k) (hSa : CallSpec rt N) (hn : N + (rec
   exact cont st2 σ2 _ qs sp1 ptr d1 d2 hpc2 ((hreg .rbx (by simp)).trans hbx)
     (hP.step hi h1 ⟨lines, hk2⟩ (hf1.trans hf2) (by decide) (hs1.trans hs2) (fun b hb ↦ List.mem_cons_of_mem _ hb) (fun _ h _ ↦ h)
       ⟨pb, hps2, fun b hb ↦ List.mem_cons_of_mem _ (hbl b hb), n1, n2⟩ fun r hr ↦ hreg r (List.mem_append_left [Reg64.rbx] hr))
-    hvq (.inr ⟨(ptr, 8 * level.queries), List.mem_cons_self, rfl, by rw [d2]⟩) hr2
+    hvq (.inr ⟨(ptr, 8 * level.queries), List.mem_cons_self, rfl, by rw [d2]⟩) ((hf1.trans hf2).frWord hspan (by decide) (by decide)) hr2
 
 end
 

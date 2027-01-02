@@ -29,9 +29,9 @@ open ProverAsm.Model.Whir.Recursive (LevelState roundsAt lastSent lastQueries)
 variable [Host] (k : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : RecArgs) (W : Array E) (m0 : MachineData) (i : Nat)
   (level : Whir.Level) (before : LevelState) (st : MachineState)
 
-/-- **The last level's queries are drawn**: the machine is at the sampler's return, in the model's state. -/
+/-- **The last level's queries are drawn**: the machine is at the sampler's return, in the model's state; the span at 400 is of no subscriber. -/
 def LastQueried : Prop :=
-  st.pc = Host.addrOf (k + 7712) ∧ ∃ σ' own s' qs, lastQueries keccakF1600 a.levels (recStart a W) i = some (s', qs) ∧
+  st.pc = Host.addrOf (k + 7712) ∧ FrWord m0 400 2 st.data ∧ ∃ σ' own s' qs, lastQueries keccakF1600 a.levels (recStart a W) i = some (s', qs) ∧
     AtLastQueried rt S σ T pool wp tb cell sc a m0 σ' own i level before s' qs st.data
 
 /-- **The last level finds no nonce**: the model has no state, and the machine is at the no-nonce return, BPL one, with all that the level holds and the model's transcript `s.ps` where it calls `grind`. -/
@@ -117,14 +117,14 @@ theorem last_queried (hp : Placed recCode k) (hadd : ScalarSpec rt Sr) (hG : Gri
       have hB := hP4.base.base hsp3 rfl (sent_openings _ _)
       rw [List.append_nil] at hB
       exact .done _ (.inr (.inl ⟨hpc4, lastQueries_none hv hsent hsp3 hf, hbp, hspan, σ4, own4, _, hsent, grind_none hsp3 hf, hB, hP4.opened⟩))
-  refine last_sample hp hSa hnS hE hI htb hv h.last q0 (by omega) (by omega) hi r1 (by omega) hP3 hpc3 hal hr3 (fun st4 σ4 own4 qs sp4 q hd hql hpc4 hbx hP4 hvq hhq hr4 ↦ ?_) fun st' hs ↦ .inr (.inr hs)
+  refine last_sample hp hSa hnS hE hI htb hv h.last q0 (by omega) (by omega) hi r1 (by omega) hP3 hpc3 hal hr3 (fun st4 σ4 own4 qs sp4 q hd hql hpc4 hbx hP4 hvq hhq w400 hr4 ↦ ?_) fun st' hs ↦ .inr (.inr hs)
   obtain ⟨ps, hqs, hh4, hpf, hop⟩ := lastQueries_of hv hsent hsp3 hf (by show s.mu + level.logInvRate ≤ 64; omega) hd
   have hqb : frBuf m0 136 144 st4.data = [q] := by
     unfold frBuf
     rw [show fr m0 144 = off (fr m0 136) 8 from fr_off 136 8, bufAt_vec (by omega) hvq.1]
   have hB := hP4.base.base hh4 hpf (hop.trans (sent_openings _ _))
   rw [← hqb] at hB
-  exact .done _ (.inl ⟨hpc4, σ4, own4, _, qs, hqs, hB, hP4.opened, h.pos, h.last, hP4.sizeAt, ⟨q, hvq, hhq⟩, hP4.tag, hbx⟩)
+  exact .done _ (.inl ⟨hpc4, w400, σ4, own4, _, qs, hqs, hB, hP4.opened, h.pos, h.last, hP4.sizeAt, ⟨q, hvq, hhq⟩, hP4.tag, hbx⟩)
 
 end
 

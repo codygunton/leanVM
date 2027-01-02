@@ -17,7 +17,7 @@ namespace ProverAsm.Whir.Rec.Return
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Prove.Cut ProverAsm.Contract.Whir
 open ProverAsm.Statement.Whir ProverAsm.Whir.Rec.Kit ProverAsm.Whir.Rec.Commit ProverAsm.Whir.Rec.Weights
-open ProverAsm.Model.Transcript (ProverState)
+open ProverAsm.Model.Transcript (ProverState Holds)
 open ProverAsm.Model.Whir.Recursive (LevelState)
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile
 
@@ -186,10 +186,11 @@ theorem opened_lists (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hfx : 
     exact opened_zero hE hfx (hn rfl) h
   · exact opened_one hi h hnames hheld
 
-/-- **The blocks to free in a level whose tables are still there.** `X`: the names of the cut's other buffers. -/
-theorem tail_of_base (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hb : RecBase rt S σ T pool wp tb cell sc a m0 σ' own (openedBufs a m0 i m ++ X) i s m) (h : RecOpened a m0 own i level before n m) :
-    ∃ (t1 t2 : Nat) (Bo Bz Bm Bw Br K Bx : List (BitVec 64 × Nat)) (lines' : Nat → BitVec 64 × Nat), Bx.map (·.1) = X ∧ CallKept rt S σ T pool wp tb cell sc recFrame (a.owned ++ a.psBufs.blocks) a.ps m0 σ' lines' (Bx ++ tailOwn Bo Bz Bm Bw Br K) m ∧
-      Tail a m0 s.ps 1 t1 t2 Bo Bz Bm Bw Br K m := by
+/-- **The blocks of a level whose tables are still there**, in the order of the return's frees, with the transcript's. `X`: the names of the cut's other buffers. -/
+theorem base_parts (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hb : RecBase rt S σ T pool wp tb cell sc a m0 σ' own (openedBufs a m0 i m ++ X) i s m) (h : RecOpened a m0 own i level before n m) :
+    ∃ (t1 t2 : Nat) (Bo Bz Bm Bw Br Bx : List (BitVec 64 × Nat)) (lines' : Nat → BitVec 64 × Nat) (sp : Sponge) (pb : PsBufs), Bx.map (·.1) = X ∧
+      CallKept rt S σ T pool wp tb cell sc recFrame (a.owned ++ a.psBufs.blocks) a.ps m0 σ' lines' (Bx ++ tailOwn Bo Bz Bm Bw Br pb.blocks) m ∧ Tail a m0 s.ps 1 t1 t2 Bo Bz Bm Bw Br pb.blocks m ∧ Holds s.ps.fs sp ∧
+        ProverStateAt m.dmem a.ps sp s.ps.proof s.ps.openings pb ∧ ∀ b ∈ Bx ++ Bw, b ∈ own := by
   obtain ⟨lines', hk⟩ := hb.kept
   obtain ⟨sp, pb, q1, q2, q3, q4, q5⟩ := hb.transcript
   have hsub : (openedBufs a m0 i m).Sublist (levelBufs m0 m ++ (openedBufs a m0 i m ++ X) ++ pb.blocks.map (·.1)) := by
@@ -199,7 +200,7 @@ theorem tail_of_base (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hb : R
   obtain ⟨Bw, ew, ow⟩ := exists_blocks (own := own) (ps := frBuf m0 184 464 m ++ frBuf m0 496 504 m) fun q hq ↦ q5 q (List.mem_append_left _ (List.mem_append_left _ hq))
   obtain ⟨Br, er, or⟩ := exists_blocks (own := own) (ps := frBuf m0 688 696 m) fun q hq ↦ q5 q (List.mem_append_left _ (List.mem_append_right _ hq))
   obtain ⟨Bx, ex, ox⟩ := exists_blocks (own := own) (ps := X) fun q hq ↦ q5 q (by simp [hq])
-  refine ⟨t1, t2, Bo, Bz, Bm, Bw, Br, pb.blocks, Bx, lines', ex, ProverAsm.Whir.Rec.Rounds.kept_sub hk (fun b hb ↦ ?_) ?_, w1, w2, n1, n2, n3, .inl ⟨by decide, ew⟩, er, ⟨sp, pb, q1, q2, fun _ h ↦ h⟩⟩
+  refine ⟨t1, t2, Bo, Bz, Bm, Bw, Br, Bx, lines', sp, pb, ex, ProverAsm.Whir.Rec.Rounds.kept_sub hk (fun b hb ↦ ?_) ?_, ⟨w1, w2, n1, n2, n3, .inl ⟨by decide, ew⟩, er, ⟨sp, pb, q1, q2, fun _ h ↦ h⟩⟩, q1, q2, fun b hb ↦ (List.mem_append.mp hb).elim (ox b) (ow b)⟩
   · simp only [tailOwn, List.mem_append] at hb
     rcases hb with hb | hb | hb | hb | hb | hb | hb
     exacts [ox b hb, (n5 b (by simp [hb])).1, (n5 b (by simp [hb])).1, (n5 b (by simp [hb])).1, ow b hb, or b hb, q3 b hb]
@@ -223,9 +224,17 @@ theorem tail_of_base (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hb : R
     refine (List.Perm.nodup_iff ?_).mp (List.nodup_append.mpr ⟨n4, r1, r2⟩)
     exact List.perm_iff_count.mpr fun x ↦ by simp only [tailOwn, List.count_append]; omega
 
+/-- **The blocks to free in a level whose tables are still there.** `X`: the names of the cut's other buffers. -/
+theorem tail_of_base (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hb : RecBase rt S σ T pool wp tb cell sc a m0 σ' own (openedBufs a m0 i m ++ X) i s m) (h : RecOpened a m0 own i level before n m) :
+    ∃ (t1 t2 : Nat) (Bo Bz Bm Bw Br K Bx : List (BitVec 64 × Nat)) (lines' : Nat → BitVec 64 × Nat), Bx.map (·.1) = X ∧ CallKept rt S σ T pool wp tb cell sc recFrame (a.owned ++ a.psBufs.blocks) a.ps m0 σ' lines' (Bx ++ tailOwn Bo Bz Bm Bw Br K) m ∧
+      Tail a m0 s.ps 1 t1 t2 Bo Bz Bm Bw Br K m := by
+  obtain ⟨t1, t2, Bo, Bz, Bm, Bw, Br, Bx, lines', _, pb, h1, h2, h3, -⟩ := base_parts hE hb h
+  exact ⟨t1, t2, Bo, Bz, Bm, Bw, Br, pb.blocks, Bx, lines', h1, h2, h3⟩
+
 end
 
 #guard_axioms opened_lists
+#guard_axioms base_parts
 #guard_axioms tail_of_base
 
 end
