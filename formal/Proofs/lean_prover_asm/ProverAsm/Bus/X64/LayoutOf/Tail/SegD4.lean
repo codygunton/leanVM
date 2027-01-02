@@ -280,7 +280,7 @@ theorem step522 (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) (ht
   have hk := bAnd (kH t ht)
   refine Eventually.bind (p := fun st1 ↦ ∃ g', AtO (lz rt S σ0 m0) k 9 [1] (s527 t)
     (fun g ↦ mal (g 114) 32 ++ (colB q hP hQ h c b hR ++ bl)) (fun g d ↦ (ColP rows lb lm q t g0 hP hQ h c b hR i g d ∧
-      (g 115).toNat = colI t i) ∧ (g 114 ≠ 0 → Al8 (g 114))) g' st1) ?_ fun st1 ⟨g1, hB⟩ ↦ ?_
+      (g 115).toNat = colI t i) ∧ ((g 114 = 0 → Host.refuses) ∧ (g 114 ≠ 0 → Al8 (g 114)))) g' st1) ?_ fun st1 ⟨g1, hB⟩ ↦ ?_
   · refine At2.walk e.hp hA1 (cuts := []) (jt := J) (shape1 (shH t ht)) ⟨rfl, trivial⟩ ⟨fun st1 hh ↦ ?_, trivial⟩
     obtain ⟨hm, hpc⟩ := holds_get hh
     refine AtO.alloc (j := 114) (sz := 32) e.ok hA1 hm hpc hmal e.hS hk.1 hk.2 ?_ (by decide) (fun d2 ↦ rfl)
@@ -294,11 +294,12 @@ theorem step522 (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) (ht
   refine At2.walk e.hp hB (cuts := [529]) (jt := J) (shape2 (shI t ht)) ⟨rfl, trivial, trivial⟩ ⟨fun st2 hh ↦ ?_,
     fun st2 hh ↦ ?_, trivial⟩
   · obtain ⟨hm, hpc⟩ := holds_get hh
-    exact .done _ (.inr (e.stop _ (allocStop_of hm hpc (.inl rfl))))
+    exact .done _ (.inr (e.stop _ (allocStop_of hm hpc (.inl rfl)
+      ((hB.p.2.choose_spec.box _ fun _ _ _ ↦ rfl).2.1 ((null_test (.var 114) hh.2.1.1).mpr rfl)))))
   have hne : g1 114 ≠ 0 := fun h ↦ Bool.noConfusion ((null_test (.var 114) hh.2.1.1).mp h)
   obtain ⟨hm, hpc⟩ := holds_get hh
   have hB' := hB.cst
-  have hal : Al8 (g1 114) := hB'.facts.2 hne
+  have hal : Al8 (g1 114) := hB'.facts.2.2 hne
   simp only [mal_ne hne] at hB'
   have hop : blks 9 (s529 t) (gOf [] ((s527 t).envAt k g1 st1.data)) = [(g1 114, 32)] := rfl
   have hC := edgeN (B := s529 t) (P' := fun g' d ↦ g' = g1 ∧ ColP rows lb lm q t g0 hP hQ h c b hR i g1 d ∧

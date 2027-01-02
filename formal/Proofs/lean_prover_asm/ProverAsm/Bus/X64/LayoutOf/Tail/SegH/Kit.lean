@@ -341,7 +341,7 @@ theorem St.new (hp : Placed code k) (O : (lz rt S σ0 m0).Ok) (hS : Sc + 912 ≤
       rw [hrs]
       exact congrArg (List.drop 8) (List.map_congr_left fun p hp' ↦ by rw [hg _ (hj p hp')])
   refine Eventually.bind (p := fun st1 ↦ ∃ g', AtO (lz rt S σ0 m0) k 8 [1] B
-    (fun g' ↦ mal (g' j) sz ++ (blks 8 A g ++ R)) (fun g' d ↦ (∀ i, i ≠ j → g' i = g i) ∧ Q d) g' st1 ∧
+    (fun g' ↦ mal (g' j) sz ++ (blks 8 A g ++ R))     (fun g' d ↦ ((∀ i, i ≠ j → g' i = g i) ∧ Q d) ∧ (g' j = 0 → Host.refuses)) g' st1 ∧
       ∀ p ∈ A.rs, p.1 ≠ j) ?_ fun st1 ⟨g1, hB, hj⟩ ↦ ?_
   · unfold toCall at hck
     split at hck
@@ -387,7 +387,8 @@ theorem St.new (hp : Placed code k) (O : (lz rt S σ0 m0).Ok) (hS : Sc + 912 ≤
       unfold gC
       rw [List.find?_cons_of_pos (by simp)]
     refine (AtO.alloc (B := B) (j := j) (sz := sz) (bl' := fun g' ↦ mal (g' j) sz ++ (blks 8 A g ++ R)) O hA hm hpc hmal
-      hS ok ck ?_ hsz (fun d2 ↦ ?_) fun d2 d _ hq ↦ ⟨hgi d2, hq⟩).mono fun _ ⟨g', h⟩ ↦ ⟨g', h, hj⟩
+      hS ok ck ?_ hsz (fun d2 ↦ ?_) fun d2 d ha hq ↦ ⟨⟨hgi d2, hq⟩, ha.1⟩).mono
+      fun _ ⟨g', h⟩ ↦ ⟨g', h, hj⟩
     · show (reg st1.data .rdi).toNat = sz
       rw [show reg st1.data .rdi = _ from hr]
       show (BitVec.ofNat 64 sz).toNat = sz
@@ -402,7 +403,8 @@ theorem St.new (hp : Placed code k) (O : (lz rt S σ0 m0).Ok) (hS : Sc + 912 ≤
     refine At2.walk hp hB (cuts := [C.i]) (jt := jH) hw (allOf_of_forall fun lf hl ↦ ?_)
       (allOf_of_forall fun lf hl st2 ⟨hm, hcs, hpc⟩ ↦ ?_) <;> have h := hck lf hl <;> unfold newS at h <;> split at h
     · rename_i e
-      obtain ⟨-, rfl⟩ := of_decide_eq_true h
+      rw [Bool.and_eq_true] at h
+      obtain ⟨-, rfl⟩ := of_decide_eq_true h.1
       rw [e]
       rfl
     · rename_i e
@@ -410,9 +412,14 @@ theorem St.new (hp : Placed code k) (O : (lz rt S σ0 m0).Ok) (hS : Sc + 912 ≤
       trivial
     · cases h
     · rename_i e
-      obtain ⟨hl', -⟩ := of_decide_eq_true h
+      rw [Bool.and_eq_true] at h
+      obtain ⟨hl', hcd⟩ := h
+      obtain ⟨hl', -⟩ := of_decide_eq_true hl'
+      obtain ⟨c, hc1, hc2⟩ := List.any_eq_true.mp hcd
+      obtain rfl := of_decide_eq_true hc2
       rw [e] at hpc
-      exact .done _ (.inr (hstop _ (allocStop_of hm hpc (.inl hl'))))
+      exact .done _ (.inr (hstop _ (allocStop_of hm hpc (.inl hl')
+        ((hB.p.2.choose_spec.box _ fun _ _ _ ↦ rfl).2 ((null_test (.var j) (mem_of_allOf hcs hc1)).mpr rfl)))))
     · rename_i i e
       rw [e] at hpc
       simp only [Bool.and_eq_true, decide_eq_true_eq] at h
@@ -422,7 +429,7 @@ theorem St.new (hp : Placed code k) (O : (lz rt S σ0 m0).Ok) (hS : Sc + 912 ≤
       obtain rfl := of_decide_eq_true hc2
       have hne : g1 j ≠ 0 := fun h ↦ Bool.noConfusion ((null_test (.var j) (mem_of_allOf hcs hc1)).mp h)
       obtain ⟨-, σ2, H2⟩ := hB.p
-      have hg1 := (H2.box _ fun _ _ _ ↦ rfl).1
+      have hg1 := (H2.box _ fun _ _ _ ↦ rfl).1.1
       have hbB : blks 8 B g1 = blks 8 A g := hblB g1 hg1 hj
       have hbC : blks 8 C g1 = blks 8 A g ++ [(g1 j, sz)] := by
         rw [← hbB]
@@ -458,7 +465,7 @@ theorem St.new (hp : Placed code k) (O : (lz rt S σ0 m0).Ok) (hS : Sc + 912 ≤
               (.inr ha))
         exact hQ st2.data.dmem d (fun a ⟨b, hb, h⟩ ↦
           hd a ⟨b, List.mem_append_right [] (List.mem_append_right _ hb), h⟩ (hR a ⟨b, hb, h⟩))
-          (H.box _ fun _ _ _ ↦ rfl).2
+          (H.box _ fun _ _ _ ↦ rfl).1.2
     · cases h
 
 end

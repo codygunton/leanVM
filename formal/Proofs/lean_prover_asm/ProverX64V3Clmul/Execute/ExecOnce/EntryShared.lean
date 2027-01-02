@@ -152,7 +152,7 @@ theorem reads_off : ReadsOff (onceCall V rt S σ H program m) fun q ↦ InRange 
     · obtain ⟨b, hb, i, hi, rfl⟩ := blk q hq
       exact (h.blOff b hb i hi).2 _ (List.mem_append_left _ hvec) hx
 
-omit h [Kraken.Labels] in
+omit h [Host] in
 /-- An empty witness's slice, or one with entries: element `i` in any memory with the witness's blocks. -/
 theorem elem_at {d : DataMem} {ws : List (String × List (List LeanVM.Parameters.E))} {w : BitVec 64}
     (hs : ProverAsm.Statement.SliceAt 48 8 PR.witnessElem d w.toNat ws) {i : Nat} (hi : i < ws.length) :
