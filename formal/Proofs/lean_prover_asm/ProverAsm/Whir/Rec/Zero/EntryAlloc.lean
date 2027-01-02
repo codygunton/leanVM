@@ -43,6 +43,25 @@ theorem moves_words [Kraken.Labels] {m m' : MachineData} {p p' : BitVec 64} {n :
   rw [off, off, BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, Nat.div_add_mod] at h3
   exact h3
 
+theorem cons_swap {α : Type} (x : α) (A B : List α) : x :: (A ++ B) = ([x] ++ A) ++ B := rfl
+
+theorem moved_mem (a : RecArgs) (m0 : MachineData) {j : Nat} (hj : j < 17) : (3136 + 8 * j, wordOf m0.dmem (off a.basis (24 + 8 * j)) 8) ∈ words115 a m0 :=
+  List.mem_append_right _ (List.mem_map_of_mem (f := fun j ↦ (3136 + 8 * j, wordOf m0.dmem (off a.basis (24 + 8 * j)) 8)) (List.mem_range.mpr hj))
+
+/-- **The terms' bytes in the frame.** -/
+theorem terms_move [Kraken.Labels] {a : RecArgs} {m0 m : MachineData} (hw : ArgWords a m0.dmem) (h : ∀ j < 17, FrWord m0 (3136 + 8 * j) (wordOf m0.dmem (off a.basis (24 + 8 * j)) 8) m) :
+    Moves m0.dmem m.dmem (off a.basis 24) (fr m0 3136) 136 := by
+  have h1 : Moves m0.dmem m.dmem (off a.basis 24) (fr m0 3136) (8 * 17) := moves_words fun j hj ↦ by
+    refine ⟨wordOf m0.dmem (off a.basis (24 + 8 * j)) 8, ?_, ?_⟩
+    · have h2 := hw.basis (3 + j) (by omega)
+      rw [nat64 (wordOf_lt _ _), show 8 * (3 + j) = 24 + 8 * j by omega] at h2
+      rw [off_off]
+      exact h2
+    · rw [← fr_off]
+      exact h j hj
+  rw [show 8 * 17 = 136 by decide] at h1
+  exact h1
+
 section
 variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E}
   {m0 m1 : MachineData} {own : List (BitVec 64 × Nat)} {lines' : Nat → BitVec 64 × Nat} {k : Nat} {st s0 : MachineState} {R : MachineState → Prop}
@@ -161,7 +180,7 @@ theorem enter_alloc (hp : Placed recCode k) (hmal : MallocSpec rt Sr) (hSr : Sr 
       have ptr2 : ∀ o : Nat, (Sym.ptr 0 ((o + 8 : Nat) : Int)).eval (atX.envAt k g2 s2.data) = fr m0 o := fun o ↦ wide_ptr hA2 o
       have MA := M2.trans_keep M3
       have MB := h.mid.trans_keep MA
-      have hlv : a.laneVars = a.μ - 6 := by first | exact hN.laneVars | rfl
+      have hlv : a.laneVars = a.μ - 6 := rfl
       -- The words of all parts.
       have W2 : ∀ x ∈ words115 a m0 ++ words167 a ++ [(288, partsA T a), (752, perA T a)], FrWord m0 x.1 x.2 s3.data := fun x hx ↦
         MA.word (h.words x hx) (keep (L := frOf limQ ++ frOf limX) (by decide) (by decide) (by decide) x hx).1 (keep (L := frOf limQ ++ frOf limX) (by decide) (by decide) (by decide) x hx).2
@@ -204,10 +223,10 @@ theorem enter_alloc (hp : Placed recCode k) (hmal : MallocSpec rt Sr) (hSr : Sr 
         exact w3 this h2 h3
       refine ⟨⟨?_, fun b hb ↦ hsame b (List.mem_cons_of_mem _ (hown0 (.inr (.inl hb)))), fun w hw' ↦ ?_, W2 (72, wordOf m0.dmem a.data 8) (by simp [words115]), hho, ?_⟩, fun b hb ↦ hsame b (List.mem_cons_of_mem _ (hown0 (.inl hb))), ⟨?_, fun w hw' ↦ ?_⟩, by rw [r13, hNd]; rfl, ?_,
         (rg3 .r15 (v := .reg .r13) rfl).trans (rg3 .r13 rfl).symm, (kr .r14 (by simp)).trans h1.r14, (kr .r12 (by simp)).trans h1.r12, ?_, by rw [r13n]; exact w960, by rw [r13n]; exact w3 w176 (by decide) (by decide), ?_, W2 (464, a.nLanes) (by simp [words167]), fun i hi ↦ ?_, ?_⟩
-      · rw [hblk]
-        have := MA.kept
-        rw [hown] at this
-        simpa only [own0, List.cons_append, List.nil_append, List.append_assoc] using this
+      · have h9 := MA.kept
+        rw [hown, own0, cons_swap] at h9
+        rw [hblk]
+        exact h9
       · simp only [zeroWords1, List.mem_cons, List.not_mem_nil, or_false] at hw'
         rcases hw' with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
         · exact W2 (216, 6) (by simp [words167])
@@ -223,12 +242,7 @@ theorem enter_alloc (hp : Placed recCode k) (hmal : MallocSpec rt Sr) (hSr : Sr 
         · exact W3 (2648, a.configBufs.rates.toNat) (by simp [words58])
         · exact MB.word (o := 7824) h1.arg (by decide) (by decide)
       · exact Eqs.proverState (own := own0 a m0) (fun i hi ↦ hsame _ List.mem_cons_self _ (inRange_lt' hi)) (fun b hb ↦ hsame b (List.mem_cons_of_mem _ hb)) (fun b hb ↦ hown0 (.inr (.inr hb))) hst
-      · refine moves_words (n := 17) fun j hj ↦ ⟨wordOf m0.dmem (off a.basis (24 + 8 * j)) 8, ?_, ?_⟩
-        · have := hw.basis (3 + j) (by omega)
-          rw [nat64 (wordOf_lt _ _), show 8 * (3 + j) = 24 + 8 * j by omega] at this
-          rwa [off_off]
-        · rw [← fr_off]
-          exact W2 (3136 + 8 * j, _) (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩))))
+      · exact terms_move hw fun j hj ↦ W2 (3136 + 8 * j, wordOf m0.dmem (off a.basis (24 + 8 * j)) 8) (List.mem_append_left _ (List.mem_append_left _ (moved_mem a m0 hj)))
       · rw [hlv] at hw'
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hw'
         rcases hw' with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
