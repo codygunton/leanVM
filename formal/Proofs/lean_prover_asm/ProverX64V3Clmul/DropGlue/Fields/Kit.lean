@@ -148,6 +148,17 @@ def EndChk (code : List Directive) (F : Fr) (N : Nat) (rs' rs : List (Reg64 × S
 
 instance (code : List Directive) (F : Fr) (N : Nat) (rs' rs : List (Reg64 × Sym)) (f : Fld) (a w n : Nat) (v : Sym) : Decidable (EndChk code F N rs' rs f a w n v) := by delta EndChk; exact inferInstance
 
+/-- **A `Vec` field of an enum's variant**: the tag at `t`, whose variants `0` and `1` have the field; the two tests of the tag from `q`, then the field. -/
+def TagChk (code : List Directive) (F : Fr) (N : Nat) (rs : List (Reg64 × Sym)) (t : Nat) (f : Fld) (q : Nat) : Prop :=
+  (IsLab code (q + 6) ∧ t + 8 ≤ N) ∧ Q code F N rs q 4 (.cond (tz t) (lab code (q + 6))) cs [(.rax, .load 1 t 8)] ∧
+  Q code F N rs (q + 4) 2 (.cond (.not (.cmp .eq .W32 (.reg .rax) (.lit 1))) (lab code (q + 11))) cs [] ∧ FldChk code F N rs rs f (q + 6) 3 (.load 1 (f.o + 8) 8) (q + 11) false
+
+instance (code : List Directive) (F : Fr) (N : Nat) (rs : List (Reg64 × Sym)) (t : Nat) (f : Fld) (q : Nat) : Decidable (TagChk code F N rs t f q) := by delta TagChk; exact inferInstance
+
+/-- What its drop frees. -/
+def tagFree (t : Nat) (f : Fld) (d : DataMem) (a : BitVec 64) : List (BitVec 64) :=
+  if fieldOf d (a + BitVec.ofNat 64 t) 0 = 0 ∨ fieldOf d (a + BitVec.ofNat 64 t) 0 % 2 ^ 32 = 1 then f.free d a else []
+
 /-! ## The run -/
 
 /-- A block's environment. -/
@@ -530,6 +541,49 @@ theorem Cx.rows {rT rB : Reg64} {h : Nat} {W : Rows} (hT : RowsChk code F N rT r
     ((out2 (.r12, _) List.mem_cons_self).trans ?_) (out2 (.r13, _) (List.mem_cons_of_mem _ List.mem_cons_self)) (hpc2.trans (C.hp.label lp))
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs, b1, Nat.mul_zero]
   rw [BitVec.add_zero]
+
+/-- **A field of an enum's variant.** -/
+theorem Cx.tag {pre : List (BitVec 64)} (I : Inv F rt S σ bl m0 mp pre.length st) {t q : Nat} {f : Fld} (hT : TagChk code F N rs t f q) (hrs : Regs F m0 (reg m0 .rdi) N rs st.data) (hcs : ∀ y ∈ rs, y.1 ∈ cs)
+    (hpre : pre ++ tagFree t f m0.dmem (reg m0 .rdi) <+: A) (hpc : st.pc = Host.addrOf (k + q))
+    (cont : ∀ st', Inv F rt S σ bl m0 mp (pre ++ tagFree t f m0.dmem (reg m0 .rdi)).length st' → (∀ r ∈ cs, st'.data.regs.get64 r = st.data.regs.get64 r) → st'.pc = Host.addrOf (k + (q + 11)) → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
+  obtain ⟨⟨l6, hN⟩, h1, h2, h3⟩ := hT
+  have h3' := h3
+  obtain ⟨l11, hlen, -, hz, -⟩ := h3'
+  have hw := wordOf_lt8 m0.dmem (reg m0 .rdi + BitVec.ofNat 64 t + BitVec.ofNat 64 (8 * 0))
+  change fieldOf m0.dmem (reg m0 .rdi + BitVec.ofNat 64 t) 0 < 2 ^ 64 at hw
+  have hA := C.obj I
+  have e0 := hA.field (o := t) (i := 0) (by omega) 0
+  unfold tagFree at hpre cont
+  generalize fieldOf m0.dmem (reg m0 .rdi + BitVec.ofNat 64 t) 0 = w at *
+  have fld : ∀ st1, Inv F rt S σ bl m0 mp pre.length st1 → (∀ r ∈ cs, st1.data.regs.get64 r = st.data.regs.get64 r) → (w = 0 ∨ w % 2 ^ 32 = 1) → st1.pc = Host.addrOf (k + (q + 6)) → Eventually (step1 Host.exe) R st1 := by
+    intro st1 I1 kp1 hc hpc1
+    rw [ite_eq_left hc] at hpre cont
+    have hrs1 := hrs.of_same hcs kp1
+    refine C.fld I1 h3 (C.obj I1) (fun st' I' ↦ C.obj I') hrs1 hrs1 hcs (fun m hm _ ret ↦ ?_) hpre hpc1 fun st2 I2 kp2 hpc2 ↦ cont st2 I2 (fun r hr ↦ (kp2 r hr).trans (kp1 r hr)) hpc2
+    have hA1 : Area F m0 (⟨m, 0⟩ : MachineState).data.dmem (reg m0 .rdi) N := by rw [hm]; exact C.obj I1
+    exact hA1.field (o := f.o) (i := 1) hz ret
+  refine C.quiet I hA h1 hrs (fun r hr ↦ kRegs_cs hr) (by omega) (by decide) hpc fun st1 I1 _ kp1 out1 hpc1 ↦ ?_
+  rw [tz_eval (o := t) e0 hw] at hpc1
+  by_cases h0 : w = 0
+  · simp only [h0, decide_true, ite_true] at hpc1
+    exact fld st1 I1 kp1 (.inl h0) (hpc1.trans (C.hp.label l6))
+  simp only [h0, decide_false, Bool.false_eq_true, ite_false] at hpc1
+  have hax : st1.data.regs.get64 .rax = BitVec.ofNat 64 w := (out1 (.rax, _) List.mem_cons_self).trans e0
+  refine C.quiet I1 (C.obj I1) h2 (hrs.of_same hcs kp1) (fun r hr ↦ kRegs_cs hr) (by omega) (by decide) hpc1 fun st2 I2 _ kp2 _ hpc2 ↦ ?_
+  have kp : ∀ r ∈ cs, st2.data.regs.get64 r = st.data.regs.get64 r := fun r hr ↦ (kp2 r hr).trans (kp1 r hr)
+  have hcond : (SBool.not (.cmp .eq .W32 (.reg .rax) (.lit 1))).eval (E F m0 st1.data (reg m0 .rdi) N 0) = !decide (w % 2 ^ 32 = 1) := by
+    simp only [SBool.eval, Sym.eval, CmpOp.apply, Env.ofMachine_regs, hax]
+    congr 1
+    rw [Bool.eq_iff_iff, decide_eq_true_eq, beq_iff_eq, ← BitVec.toNat_inj]
+    simp [low, Width.bits]
+  rw [hcond] at hpc2
+  by_cases h1' : w % 2 ^ 32 = 1
+  · simp only [h1', decide_true, Bool.not_true, Bool.false_eq_true, ite_false] at hpc2
+    exact fld st2 I2 kp (.inr h1') hpc2
+  · simp only [h1', decide_false, Bool.not_false, ite_true] at hpc2
+    rw [ite_eq_right fun h ↦ h.elim h0 h1', List.append_nil] at cont
+    exact cont st2 I2 kp (hpc2.trans (C.hp.label l11))
 
 omit C in
 /-- The registers that are not pushed, at the end. -/

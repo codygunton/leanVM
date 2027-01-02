@@ -18,9 +18,10 @@ open ProverX64V3Clmul.DropGlue.Obj (sl sl_len sl_in kRegs eS)
 
 @[expose] public section
 
-/-- **A part of a drop**: a `Vec` field, its test of `w` directives; the elements of a `Vec`; the buffer of this `Vec`, its offset `o`. -/
+/-- **A part of a drop**: a `Vec` field, its test of `w` directives; a `Vec` field of an enum's variant, the tag at `t`; the elements of a `Vec`; the buffer of this `Vec`, its offset `o`. -/
 inductive Part
   | vec (f : Fld) (w : Nat := 3)
+  | tag (t : Nat) (f : Fld)
   | rows (R : Rows)
   | buf (o : Nat)
   deriving DecidableEq
@@ -28,6 +29,7 @@ inductive Part
 /-- The addresses that it frees, in order. -/
 def Part.free (d : DataMem) (a : BitVec 64) : Part → List (BitVec 64)
   | .vec f _ => f.free d a
+  | .tag t f => tagFree t f d a
   | .rows R => R.free d a
   | .buf o => vecFree d (a + BitVec.ofNat 64 o)
 
@@ -70,6 +72,7 @@ def PChk (code : List Directive) (F : Fr) (N n : Nat) (rT rB : Reg64) : List Par
   | .vec f w :: ps, q, fst, _ =>
     if ps = [] then EndChk code F N (oF rT fst) (oR rT) f q w n (.load 1 (f.o + 8) 8)
     else FldChk code F N (oF rT fst) (oR rT) f q w (.load 1 (f.o + 8) 8) (q + w + 2) false ∧ PChk code F N n rT rB ps (q + w + 2) false none
+  | .tag t f :: ps, q, _, _ => TagChk code F N (oR rT) t f q ∧ PChk code F N n rT rB ps (q + 11) false none
   | .buf o :: ps, q, fst, last =>
     (last = some o ∧ rB ∈ cs) ∧ if ps = [] then EndChk code F N (oF rT fst) (oR rT) ⟨o, false⟩ q 3 n (.reg rB)
     else FldChk code F N (oF rT fst) (oR rT) ⟨o, false⟩ q 3 (.reg rB) (q + 5) false ∧ PChk code F N n rT rB ps (q + 5) false none
@@ -80,6 +83,9 @@ instance decP (code : List Directive) (F : Fr) (N n : Nat) (rT rB : Reg64) : (ps
   | .vec _ w :: ps, q, _, _ =>
     have := decP code F N n rT rB ps (q + w + 2) false none
     inferInstanceAs (Decidable (if ps = [] then _ else _))
+  | .tag _ _ :: ps, q, _, _ =>
+    have := decP code F N n rT rB ps (q + 11) false none
+    inferInstanceAs (Decidable (_ ∧ _))
   | .buf _ :: ps, q, _, _ =>
     have := decP code F N n rT rB ps (q + 5) false none
     inferInstanceAs (Decidable (_ ∧ if ps = [] then _ else _))
@@ -154,6 +160,11 @@ theorem Cx.parts (C : Cx code F N k rt S Sf σ A bl m0 mp) (hT : rT ∈ cs) : �
       rw [← List.append_assoc] at hpre
       refine C.fld I h.1 (C.obj I) (fun st' I' ↦ C.obj I') hoF hoR hcs (hld I h.1.2.2.2.1) ⟨_, hpre⟩ hpc fun st1 I1 kp hpc1 ↦ ?_
       exact ih _ false none _ st1 h.2 I1 ((kp _ hT).trans hr) (fun h ↦ by cases h) (fun _ h ↦ by cases h) hpre hok' hreads' hpc1
+  | tag t f =>
+    unfold PChk at h
+    rw [← List.append_assoc] at hpre
+    refine C.tag I h.1 hoR hcs ⟨_, hpre⟩ hpc fun st1 I1 kp hpc1 ↦ ?_
+    exact ih _ false none _ st1 h.2 I1 ((kp _ hT).trans hr) (fun h ↦ by cases h) (fun _ h ↦ by cases h) hpre hok' hreads' hpc1
   | buf o =>
     unfold PChk at h
     obtain ⟨⟨hl, hBc⟩, h⟩ := h

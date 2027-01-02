@@ -23,11 +23,14 @@ public import Bridge.ProverX64V3Clmul.Code.Whir.BasisPatternVec
 public import Bridge.ProverX64V3Clmul.Code.Whir.BasisProjectionProjection
 public import Bridge.ProverX64V3Clmul.Code.Whir.BasisRingRing
 public import Bridge.ProverX64V3Clmul.Code.Whir.BasisRingVec
+public import Bridge.ProverX64V3Clmul.Code.Whir.PcsCommittedCommitted
 public import Bridge.ProverX64V3Clmul.Code.Whir.RingSwitchDeferredRingSwitchOutputVec
 public import Bridge.ProverX64V3Clmul.Code.Whir.RingSwitchRingFoldVec
 public import Bridge.ProverX64V3Clmul.Code.Whir.RingSwitchRingSwitchProveStateVec
 public import Bridge.ProverX64V3Clmul.Code.Whir.StackOpenRingSwitchOpenRingSwitchOpen
 public import Bridge.ProverX64V3Clmul.Code.Whir.StackOpenStackClaimVec
+public import Bridge.ProverX64V3Clmul.Code.Whir.WhirLigeroWitnessLigeroWitness
+public import Bridge.ProverX64V3Clmul.Code.Whir.WhirProverDataProverData
 
 /-!
 # The drop glue of the values that own `Vec`s (x86-64)
@@ -64,6 +67,12 @@ def outputClaim : Fn := ⟨KeccakGkr.KeccakGkrOutputClaimOutputClaim.code, Kecca
 def splitEq : Fn := ⟨Bus.GkrSplitEqSplitEq.code, Bus.GkrSplitEqSplitEq.entryLabel, f1, 64, .rbx, .r14, [.vec ⟨0, false⟩ 2, .vec ⟨24, false⟩, .vec ⟨48, false⟩]⟩
 /-- `[Vec<Option<(usize, usize)>>; 3]`. -/
 def vec3 : Fn := ⟨Std.VecVec3.code, Std.VecVec3.entryLabel, f1, 64, .rbx, .r14, [.vec ⟨0, false⟩ 2, .vec ⟨24, false⟩, .vec ⟨48, false⟩]⟩
+/-- `whir::ProverData`: the tree, the codeword (a tag and a `Vec`), the message. -/
+def proverData : Fn := ⟨Whir.WhirProverDataProverData.code, Whir.WhirProverDataProverData.entryLabel, f1, 136, .rbx, .r14, [.vec ⟨72, false⟩ 2, .vec ⟨96, false⟩, .tag 0 ⟨48, false⟩, .vec ⟨120, false⟩]⟩
+/-- `whir::LigeroWitness`, laid out as `ProverData`. -/
+def ligeroWitness : Fn := ⟨Whir.WhirLigeroWitnessLigeroWitness.code, Whir.WhirLigeroWitnessLigeroWitness.entryLabel, f1, 136, .rbx, .r14, [.vec ⟨72, false⟩ 2, .vec ⟨96, false⟩, .tag 0 ⟨48, false⟩, .vec ⟨120, false⟩]⟩
+/-- `pcs::Committed`: a `ProverData`, and the `Vec` at 168. -/
+def committed : Fn := ⟨Whir.PcsCommittedCommitted.code, Whir.PcsCommittedCommitted.entryLabel, f1, 184, .rbx, .r14, [.vec ⟨72, false⟩ 2, .vec ⟨96, false⟩, .tag 0 ⟨48, false⟩, .vec ⟨120, false⟩, .vec ⟨168, false⟩]⟩
 /-- `basis::Ring`. -/
 def ring : Fn := ⟨Whir.BasisRingRing.code, Whir.BasisRingRing.entryLabel, f1, 96, .rbx, .r14, [.vec ⟨0, false⟩ 2, .vec ⟨24, false⟩, .vec ⟨56, false⟩, .vec ⟨80, false⟩]⟩
 /-- `basis::Pattern`. -/
@@ -116,6 +125,9 @@ theorem scratch_ok : scratch.Ok := by decide +kernel
 theorem outputClaim_ok : outputClaim.Ok := by decide +kernel
 theorem splitEq_ok : splitEq.Ok := by decide +kernel
 theorem vec3_ok : vec3.Ok := by decide +kernel
+theorem proverData_ok : proverData.Ok := by decide +kernel
+theorem ligeroWitness_ok : ligeroWitness.Ok := by decide +kernel
+theorem committed_ok : committed.Ok := by decide +kernel
 theorem ring_ok : ring.Ok := by decide +kernel
 theorem pattern_ok : pattern.Ok := by decide +kernel
 theorem projection_ok : projection.Ok := by decide +kernel
@@ -146,6 +158,9 @@ theorem scratch_spec (hp : Placed KeccakGkr.ProverScratchScratch.code k) (hfree 
 theorem outputClaim_spec (hp : Placed KeccakGkr.KeccakGkrOutputClaimOutputClaim.code k) (hfree : FreeSpec rt Sf) (hS : Sf + 16 ≤ S) : outputClaim.Spec rt S := Fn.spec outputClaim_ok hp hfree hS
 theorem splitEq_spec (hp : Placed Bus.GkrSplitEqSplitEq.code k) (hfree : FreeSpec rt Sf) (hS : Sf + 16 ≤ S) : splitEq.Spec rt S := Fn.spec splitEq_ok hp hfree hS
 theorem vec3_spec (hp : Placed Std.VecVec3.code k) (hfree : FreeSpec rt Sf) (hS : Sf + 16 ≤ S) : vec3.Spec rt S := Fn.spec vec3_ok hp hfree hS
+theorem proverData_spec (hp : Placed Whir.WhirProverDataProverData.code k) (hfree : FreeSpec rt Sf) (hS : Sf + 16 ≤ S) : proverData.Spec rt S := Fn.spec proverData_ok hp hfree hS
+theorem ligeroWitness_spec (hp : Placed Whir.WhirLigeroWitnessLigeroWitness.code k) (hfree : FreeSpec rt Sf) (hS : Sf + 16 ≤ S) : ligeroWitness.Spec rt S := Fn.spec ligeroWitness_ok hp hfree hS
+theorem committed_spec (hp : Placed Whir.PcsCommittedCommitted.code k) (hfree : FreeSpec rt Sf) (hS : Sf + 16 ≤ S) : committed.Spec rt S := Fn.spec committed_ok hp hfree hS
 theorem ring_spec (hp : Placed Whir.BasisRingRing.code k) (hfree : FreeSpec rt Sf) (hS : Sf + 16 ≤ S) : ring.Spec rt S := Fn.spec ring_ok hp hfree hS
 theorem pattern_spec (hp : Placed Whir.BasisPatternPattern.code k) (hfree : FreeSpec rt Sf) (hS : Sf + 16 ≤ S) : pattern.Spec rt S := Fn.spec pattern_ok hp hfree hS
 theorem projection_spec (hp : Placed Whir.BasisProjectionProjection.code k) (hfree : FreeSpec rt Sf) (hS : Sf + 16 ≤ S) : projection.Spec rt S := Fn.spec projection_ok hp hfree hS
@@ -176,6 +191,9 @@ end
 #guard_axioms outputClaim_spec
 #guard_axioms splitEq_spec
 #guard_axioms vec3_spec
+#guard_axioms proverData_spec
+#guard_axioms ligeroWitness_spec
+#guard_axioms committed_spec
 #guard_axioms ring_spec
 #guard_axioms pattern_spec
 #guard_axioms projection_spec
