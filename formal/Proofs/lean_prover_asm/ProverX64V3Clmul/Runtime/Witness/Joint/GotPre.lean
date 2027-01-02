@@ -13,7 +13,12 @@ return.
 The states before the calls have the memory of a process with a pool of two threads (`TwoState.dT`), RSP `0x20100000`,
 and the arguments in registers. The buffers are 64 bytes at `0x20002000` and `0x20003000`; `memmove`'s two buffers
 overlap; `free` and `realloc` get the live block of 64 bytes. The states are built: no run is shown to reach them.
-`__cxa_thread_atexit_impl`'s jump (C12.17) already returns in `Got.lean`.
+
+Each `CallAt` also says `LibBase` of the state before the call (`LibBase.lean`): the library has two threads (`tls 0` and `tls 1`), a live block
+of 64 bytes at `0x100004D0` and owns bytes (the allocator's bump word). The premises of each row's second conjunct hold at the callee's entry:
+`MemcpyPre`, `StackOk` and `DataRule` for `memcpy` and `memset` (`memmove`: `MemmovePre`, `DataRule`), `BcmpPre`, `RtPre` with a positive size for
+`malloc` and `calloc`, `PosixMemalignPre`, `FreePre` and `realloc`'s block for the live block, `StackOk`, the calling rule and a positive argument for `log10`.
+`cxa_call` is the same for the jump of `__cxa_thread_atexit_impl` (C12.17, `destructorTailReturn`), at RSP `0x20100008` with the handle's word in RDX.
 -/
 
 namespace ProverX64V3Clmul.Runtime.Witness.Joint
@@ -95,7 +100,7 @@ theorem edge_data [End] {k : Nat} {l : Label} {rdi rsi rdx : UInt64} {c : Machin
   .of_rt (edge_rule e) (e.rtPre arg_rt) fun q hq => (area_off (arg_stack (rdi := rdi) (rsi := rsi) (rdx := rdx)) (A := 0x20002000) (n := 64)
     (by decide) (by decide) (by rw [h1, h3] at hq; exact hq)).2
 
-/-- **C12.01, `memcpy`**: 64 bytes between two buffers. -/
+/-- **C12.01, `memcpy`** (`memcpyGotReturn`, second conjunct at the callee's entry): 64 bytes between two buffers. -/
 theorem memcpy_call : CallAt "memcpy" (fun a => MemcpyPre a ∧ StackOk a 64 ∧ DataRule (wrt 64) (CopyMem 64 a) a)
     (fun a m' => UpToScratch 64 MemcpyPost a m' ∧ m'.df = false) := by
   obtain ⟨_⟩ := WarmProve.end_exists
