@@ -23,7 +23,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- At the frees: `Base`, every row written. -/
-def PFr [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ly : Layer) (b : LayerBufs)
+def PFr [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ly : Layer) (b : LayerBufs)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Base rt σ0 m0 ly b g d ∧ RowsBelow ly d.dmem (g 26) (64 * nG ly)
 

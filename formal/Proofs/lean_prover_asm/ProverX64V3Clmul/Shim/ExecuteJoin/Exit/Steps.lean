@@ -146,8 +146,8 @@ theorem Now.freeReg (N : Now c σ1 m1 all X d σ st.data) (S : Start c σ1 m1 al
 /-! ## A direct call -/
 
 /-- A direct call from the entry's code. -/
-theorem Now.direct (N : Now c σ1 m1 all X d σ st.data) (S : Start c σ1 m1 all X) (hp : Placed ec k) {i : Nat} {l : Label} (hok : callOk ec i (init [8] [(.rsp, .ptr 0 8)]) l = true) (hpc : st.pc = Host.addrOf (k + i)) :
-    step1 Host.exe st (Edge k i l st.data) := by
+theorem Now.direct (N : Now c σ1 m1 all X d σ st.data) (S : Start c σ1 m1 all X) (hp : Placed ec k) {i : Nat} {l : Label} (hok : callOk ec i (init [8] [(.rsp, .ptr 0 8)]) l = true) (hpc : st.pc = Host.addrOf (k + i)) {R : MachineState → (MachineState → Prop) → Prop} [StepRel Host.exe R] :
+    R st (Edge k i l st.data) := by
   obtain ⟨m, pc⟩ := st
   subst hpc
   have hs := (N.pt.rtPre S.legal).1

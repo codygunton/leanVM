@@ -24,18 +24,18 @@ public section
 
 namespace FinG
 
-variable [Host] {F : FinG} {rt : Runtime} {σ2 σ' : RtState} {l2 : Nat → BitVec 64 × Nat} {m2 d1 dS : DataMem}
-  {hh : VecHdr} {pp : BitVec 64} {m1 : MachineData}
-
 /-- **At `RowSet::append`'s entry** `m1`: `L731`'s memory `m2`, `IN_TASK` cleared (`d1`), the call site's memory `dS`, the
 runtime at `σ'`, the parts at `pp`. -/
-structure Here (F : FinG) (rt : Runtime) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat) (m2 d1 dS : DataMem) (σ' : RtState)
+structure Here [Kraken.Labels] (F : FinG) (rt : Runtime) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat) (m2 d1 dS : DataMem) (σ' : RtState)
     (hh : VecHdr) (pp : BitVec 64) (m1 : MachineData) : Prop where
   after : F.After rt σ2 l2 m2
   k1 : Kept m2 d1
   s1 : SameOutside m2 d1 (InRange F.it 1)
   z1 : WordAt d1 F.it 1 0
   cm : CallMem rt (F.C σ2 m2) F.rows pp d1 σ' hh dS m1
+
+variable [Kraken.Labels] {F : FinG} {rt : Runtime} {σ2 σ' : RtState} {l2 : Nat → BitVec 64 × Nat} {m2 d1 dS : DataMem}
+  {hh : VecHdr} {pp : BitVec 64} {m1 : MachineData}
 
 /-- A byte of `L567`'s memory that neither the runtime nor `steps`' block has. -/
 @[expose] def Old (F : FinG) (q : BitVec 64) : Prop :=

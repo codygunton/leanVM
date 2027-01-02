@@ -168,6 +168,19 @@ end
 /-- At each of the three cuts there is an instruction, at 2009 after its label. -/
 theorem cut_sites : siteOk CpuProveExecution.code 1856 = true ∧ siteOk CpuProveExecution.code 2009 = true ∧ siteOk CpuProveExecution.code 2656 = true := by decide +kernel
 
+/-- No cut is at an entry of the C library: an instruction of `prove_execution` stands there. -/
+theorem cuts_noLib [Host] {k : Nat} (hp : Placed CpuProveExecution.code k) : ∀ n ∈ [1856, 2009, 2656], ∀ a, a = Host.addrOf (k + n) → ¬ Host.library.entry a := by
+  obtain ⟨_, h1⟩ := code_1856
+  obtain ⟨_, h2⟩ := code_2009
+  obtain ⟨_, h3⟩ := code_2010
+  obtain ⟨_, h4⟩ := code_2656
+  rintro n hn a rfl
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hn
+  rcases hn with rfl | rfl | rfl
+  · exact instr_noLib hp h1
+  · exact label_noLib hp h2 h3
+  · exact instr_noLib hp h4
+
 /-- The labels' addresses at the host with data at a cut. -/
 theorem cut_inst [H : Host] {n : Nat} : @instLabelsOfHost (cutHost H n) = @instLabelsOfHost H := mask_inst
 
@@ -187,18 +200,18 @@ theorem first_place_of [Host] {r : Nat → MachineState} {A : Int64} {P : Machin
       ∀ l, i2 ≤ l → l < i3 → (r l).pc ≠ A2) ∧
     ∀ l, i1 ≤ l → l < i2 → (r l).pc ≠ A1
 
-/-- The three stretches, one after the other on one execution. `X`, `Y`: what the next stretch takes at the first and at the second cut. -/
-theorem firstCuts_of [Host] {r : Nat → MachineState} {i1 : Nat} {A1 A2 A3 : Int64} {G St W X : MachineState → Prop} {V E E' Y : MachineState → MachineState → Prop} {s : MachineState} (hr : Trace r) (hs : r i1 = s)
-    (h1 : FirstAt (· = A1) (fun s ↦ X s ∨ G s) s) (h2 : ∀ s, X s → FirstAt (· = A2) (fun e ↦ G e ∨ e.pc = A2 ∧ V s e ∧ Y s e) s) (h3 : ∀ s e, Y s e → FirstAt (· = A3) (fun st ↦ G st ∨ st.pc = A3 ∧ E' s st) e)
+/-- The three stretches, one after the other on one execution of the host's thread (`hbase`). `X`, `Y`: what the next stretch takes at the first and at the second cut. -/
+theorem firstCuts_of [Host] {r : Nat → MachineState} {i1 : Nat} {A1 A2 A3 : Int64} {G St W X : MachineState → Prop} {V E E' Y : MachineState → MachineState → Prop} {s : MachineState} (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (hs : r i1 = s)
+    (h1 : FirstAt (· = A1) (fun s ↦ X s ∨ G s) s) (h2 : ∀ s, s.data.fsBase = Host.tp → X s → FirstAt (· = A2) (fun e ↦ G e ∨ e.pc = A2 ∧ V s e ∧ Y s e) s) (h3 : ∀ s e, e.data.fsBase = Host.tp → Y s e → FirstAt (· = A3) (fun st ↦ G st ∨ st.pc = A3 ∧ E' s st) e)
     (stop : ∀ i, i1 ≤ i → G (r i) → St (r i)) (hX : ∀ s, X s → s.pc = A1 ∧ W s) (hE : ∀ s st, X s → st.pc = A3 → E' s st → E s st) : FirstCuts r A1 A2 A3 St W V E i1 := by
   obtain ⟨i2, p2, q2, n2⟩ := first_place_of h1 hr hs
   refine ⟨i2, p2, ?_, n2⟩
   rcases q2 with q2 | q2
   swap
   · exact .inl (stop _ p2 q2)
-  obtain ⟨i3, p3, q3, n3⟩ := first_place_of (h2 _ q2) hr rfl
+  obtain ⟨i3, p3, q3, n3⟩ := first_place_of (h2 _ ((hr.base _).trans hbase) q2) hr rfl
   refine .inr ⟨(hX _ q2).1, (hX _ q2).2, i3, p3, q3.imp (stop _ (Nat.le_trans p2 p3)) fun ⟨a1, a2, q3⟩ ↦ ⟨a1, a2, ?_⟩, n3⟩
-  obtain ⟨i4, p4, q4, n4⟩ := first_place_of (h3 _ _ q3) hr rfl
+  obtain ⟨i4, p4, q4, n4⟩ := first_place_of (h3 _ _ ((hr.base _).trans hbase) q3) hr rfl
   exact ⟨i4, p4, q4.imp (stop _ (Nat.le_trans p2 (Nat.le_trans p3 p4))) fun ⟨a1, a2⟩ ↦ ⟨a1, hE _ _ q2 a1 a2⟩, n4⟩
 
 end

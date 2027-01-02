@@ -425,7 +425,7 @@ theorem AtS.malloc (C : Ctx rt S fsz rsz σ0 ro m0) (hA : AtS k rt S fsz rsz σ0
     (hsz : P g st.data.dmem → (reg st1.data .rdi).toNat = sz ∧ 8 ≤ sz)
     (hT : ∀ σ σ2 d2, let g' := gC σs [(.rax, j)] [] (A.envAt k g st.data) d2
       Held rt S rsz σ0 m0 (bl g) σ st.data → RegsOk S rsz σ0 m0 A g (bl g) → P g st.data.dmem →
-      Held rt S rsz σ0 m0 (mal (g' j) sz ++ bl g) σ2 d2 → (g' j ≠ 0 → (g' j).toNat % 8 = 0) →
+      Held rt S rsz σ0 m0 (mal (g' j) sz ++ bl g) σ2 d2 → (g' j = 0 → Host.refuses) ∧ (g' j ≠ 0 → (g' j).toNat % 8 = 0) →
       (∀ a, InRegions (bl g) a → d2.dmem.get? a = st.data.dmem.get? a) →
       bl' g' = mal (g' j) sz ++ bl g ∧ Tgt k S rsz σ0 m0 B g' (mal (g' j) sz ++ bl g) P' d2) :
     Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtS k rt S fsz rsz σ0 m0 B bl' P' g' st2) st1 := by
@@ -442,8 +442,10 @@ theorem AtS.malloc (C : Ctx rt S fsz rsz σ0 ro m0) (hA : AtS k rt S fsz rsz σ0
     unfold gC
     simp only [List.find?_cons_of_pos, beq_self_eq_true]
   refine ⟨σ2, mal (reg d2 .rax) sz, eff_malloc hal hdf, fun H' hs ↦ ?_⟩
-  have := hT σ σ2 d2 H0 hrg hP (by rw [hgj]; exact H') (fun h0 ↦ ?_) hs
+  have := hT σ σ2 d2 H0 hrg hP (by rw [hgj]; exact H') ⟨fun h0 ↦ ?_, fun h0 ↦ ?_⟩ hs
   · rwa [hgj] at this
+  · rw [hgj] at h0
+    exact (hal.2.1.resolve_right fun h ↦ h.1 h0).2.2
   · rw [hgj] at h0 ⊢
     exact (hal.2.1.resolve_left fun h ↦ h0 h.1).2.2.1 3 (by decide) (by omega)
 

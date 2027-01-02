@@ -23,7 +23,7 @@ open ProverAsm.Bus.X64.Sort (ev_add ev_eq)
 @[expose] public section
 
 /-- At `c14`: the ghosts are the entry's, and memory too. -/
-def P14 [Kraken.Labels] (x : Cx) (A : OpenAddrs) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P14 [Host] (x : Cx) (A : OpenAddrs) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   g = gE x A ∧ d.dmem = x.m0.dmem ∧ d.df = false
 
 end

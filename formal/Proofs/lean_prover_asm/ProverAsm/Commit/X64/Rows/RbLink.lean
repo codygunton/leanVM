@@ -1,5 +1,6 @@
 module
 
+import ProverX64V3Clmul.Runtime.AllocAbortOf
 public import ProverAsm.Commit.X64.Rows.DispSite
 public import ProverAsm.Commit.X64.Rows.CosetBuf
 public import ProverAsm.Bus.X64.TableInputs.Powers
@@ -446,8 +447,7 @@ theorem run {kb ka kf kr kl N0 Sd Sc : Nat} (hp : Placed code k) (hN : NttAt m0.
     (h.site.since.taskOk h.site.pre h.site.more) (h.site.since.headOk h.site.pre h.site.more h.site.wr)
     (h.rbJob hN hkb hE.reserve hE.grow hE.register hkl hE.layers hent) (h.site.outOk hO) (h.site.outRo (by decide) hO)
     (h.site.argOk hO) hE.tlsStack hE.claimStack hb1 hb2 hb3 hE.tls hE.lib hE.drain h.cut.pc rfl ?_ h.rebT.df h.runPre).mono
-      fun st hst => hst.imp (.imp_left fun hc => (hc.alloc ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls_exits).elim
-      .of_alloc fun h => .of_raw h.1 h.2) id
+      fun st hst => hst.imp (.imp_left fun hc => ProverX64V3Clmul.Runtime.AllocAbort.of_stop (hc.alloc ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls_exits)) id
   refine (h.cut.m.regs .rsp (.ptr 0 8) rfl).trans ?_
   show (nT.envAt k g st1.data).base 0 + BitVec.ofInt 64 8 = rspOf m0 - BitVec.ofNat 64 608 + 8#64
   rw [Env.base_eq (show (nT.envAt k g st1.data).regions[0]? = some (g 17, 616) from rfl), base17 h.cut]

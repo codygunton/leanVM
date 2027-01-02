@@ -50,7 +50,7 @@ structure PM [Host] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
     (ProverAsm.Mle.eqWeight (rOf sh c) x)
   slot : g 24 = BitVec.ofNat 64 sh.slotLog
   slotLe : sh.slotLog ≤ 10
-  res : (g 25 = 0 ∧ Run rt S σ X lines D m0 [(g 22, 24 * nOf sh c)] d) ∨
+  res : (g 25 = 0 ∧ Run rt S σ X lines D m0 [(g 22, 24 * nOf sh c)] d ∧ Host.refuses) ∨
     (g 25 ≠ 0 ∧ (g 25).toNat % 8 = 0 ∧
       Run rt S σ X lines D m0 [(g 22, 24 * nOf sh c), (g 25, 24 * lenOf sh)] d ∧
       Apart (g 22) (24 * nOf sh c) (g 25) (24 * lenOf sh))
@@ -277,8 +277,8 @@ theorem call_malloc (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0
       subst hb
       exact ⟨hlive2 _ heqb.1, (hR.blocks _ List.mem_cons_self).2, hR.fresh _ List.mem_cons_self,
         hR.blOff _ List.mem_cons_self⟩
-    rcases hal.2 with ⟨h0, hl⟩ | ⟨hne, hh, halign, hl⟩
-    · exact .inl ⟨h0, σ2, l', hR2 heqR⟩
+    rcases hal.2 with ⟨h0, hl, why⟩ | ⟨hne, hh, halign, hl⟩
+    · exact .inl ⟨h0, ⟨σ2, l', hR2 heqR⟩, why⟩
     · -- The new block's bytes were the runtime's or unmapped at the call.
       have hborn : ∀ p, InRange (reg st2.data .rax) (24 * lenOf sh) p →
           σc.own p ∨ (st1.data.dmem.get? p).isNone := fun p hp ↦ by

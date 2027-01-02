@@ -31,7 +31,7 @@ set_option linter.unusedSectionVars false
 abbrev atEntry (mx m : MachineData) : MachineData := {m with regs := mx.regs}
 
 /-- **The premises of a stretch that starts at a cut**: the cut, the linked file at the entry, and room on the stack. -/
-structure Cut [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (cold : Option Nat) (T : Nat) (pool wp tb cell : BitVec 64) (offS : Nat) (sc : Scratches) (ebl kbl : List HeapBlock) (mx : MachineData)
+structure Cut [Host] (rt : Runtime) (S : Nat) (σ : RtState) (cold : Option Nat) (T : Nat) (pool wp tb cell : BitVec 64) (offS : Nat) (sc : Scratches) (ebl kbl : List HeapBlock) (mx : MachineData)
     (σ' : RtState) (T' : Nat) (pool' wp' : BitVec 64) (sc' : Scratches) (own : List (BitVec 64 × Nat)) (δ : Nat) (m : MachineData) : Prop where
   kept : ExecKept rt S σ cold T pool wp tb cell offS sc ebl kbl mx σ' T' pool' wp' sc' own δ m
   image : ∃ unit R buf cap, CallImage proveImageAll σ tb offS S unit R buf cap mx

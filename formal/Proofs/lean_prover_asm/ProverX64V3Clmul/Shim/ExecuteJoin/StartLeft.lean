@@ -55,7 +55,7 @@ structure StartLeft (c : Call) (m1 d : MachineData) (σ' : RtState) (t' : Option
 
 /-- **The process at `start`'s return.** -/
 theorem started_left (hc : c.Legal) (hA : AtStart c k ⟨m1, Kraken.label! startLabel⟩) (hpost : StartPostK shimRepr c.rt c.S (InRegions (startWrites c.tb)) c.tb c.σ c.x m1 d) : ∃ σ' t', StartLeft c m1 d σ' t' := by
-  obtain ⟨σ', hP, hdf, hw, hres, hL⟩ := hpost
+  obtain ⟨σ', hP, hdf, hw, hres, hL, -⟩ := hpost
   have hsl : reg m1 .rdi = c.base + 64#64 := hA.slot
   have hou : reg m1 .rdx = reg c.m .rsi := hA.output
   rw [hsl, hou] at hP hres

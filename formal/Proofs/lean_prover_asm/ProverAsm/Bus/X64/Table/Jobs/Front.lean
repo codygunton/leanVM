@@ -174,7 +174,7 @@ theorem entry_call (hlift : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → tr s P)
     exact ⟨(show rspOf x.m0 = rspOf x.m0 - 2080#64 + 2080#64 by rw [BitVec.sub_add_cancel]), hdi.trans (BitVec.add_zero _).symm⟩
   let env : Env := { ep0.env bs st.data with ret := (Host.addrOf (k + 14)).toBitVec }
   have hwf' : env.WFRo := ⟨hwf.noWrap, hwf.mapped, hwf.disjointOf⟩
-  refine walk_thenR (env := env) hlift hpl w0 hwf' ⟨rfl, trivial⟩ (fun r a n hb i hi ↦ ((hr.inB hg) r a n hb i hi).1) (fun r a n hb hro i hi ↦ ((hr.inB hg) r a n hb i hi).2 hro) hpc
+  refine walk_thenR (env := env) (fun s P h ↦ .single (hlift s P h)) hpl w0 hwf' ⟨rfl, trivial⟩ (fun r a n hb i hi ↦ ((hr.inB hg) r a n hb i hi).1) (fun r a n hb hro i hi ↦ ((hr.inB hg) r a n hb i hi).2 hro) hpc
     (Match.ret s0.m (by decide)) ⟨fun s1 ⟨hm, _, hp1, hp2⟩ ↦ ?_, trivial⟩
   have rg : ∀ r, env.regs r = reg x.m0 r := fun r ↦ by show st.data.regs.get64 r = _; rw [hst]
   have fw : ∀ {o s}, symAt w0.S0 (.mem 0 o) = some s → rdF x s1.data (.mem 0 o) = s.eval env := fun hs ↦ by

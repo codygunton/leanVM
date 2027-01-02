@@ -158,13 +158,13 @@ theorem back_null (href : Host.refuses) (hx : x.Ok) (hp : Placed code k) {st : M
   have W := winsFr (bs := bs) hx h.mem
   have ea : (wenv st.data [(x.B, 216)] [] (Host.addrOf (k + 194)).toBitVec).regs .rax = 0#64 := h.rax
   refine (ClaimNull.of_run (s := .c "realloc" (Host.addrOf (k + 141)) VecExit) (by simp [foldCalls]) h.pc h.rax href
-    (W.walkR (fun _ _ h ↦ h) hp w141 (ret := (Host.addrOf (k + 194)).toBitVec) h.pc (frMatch h.rsp) ⟨trivial, rfl, trivial⟩
+    (W.walkR (fun _ _ h ↦ .single h) hp w141 (ret := (Host.addrOf (k + 194)).toBitVec) h.pc (frMatch h.rsp) ⟨trivial, rfl, trivial⟩
       ⟨fun s ⟨_, c1, _⟩ ↦ ?_, fun s ⟨h1, _, h3⟩ ↦ ?_, trivial⟩)).of_imp fun _ _ h ↦ .inl (step1Acc_iff.mp h)
   · exfalso
     have := c1.1
     simp [SBool.eval, Sym.eval, BinOp.apply, CmpOp.apply] at this
     exact this ea
-  · refine .done _ ⟨h3.1, ?_⟩
+  · refine .done _ ⟨h3.1, ?_, href⟩
     rw [show reg s.data .rdi = _ from h1.regs .rdi (.lit 8) (by decide +kernel)]
     exact (by decide : 8#64 ≠ 0#64)
 

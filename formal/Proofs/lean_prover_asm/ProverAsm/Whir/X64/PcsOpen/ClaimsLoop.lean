@@ -314,7 +314,7 @@ structure PtG (a : PcsOpenArgs) (m0 : MachineData) (g : Nat → BitVec 64) (c : 
 /-- The facts at 209: `malloc`'s answer for the point. -/
 def Q209 (rt : Runtime) (S : Nat) (σ0 : RtState) (a : PcsOpenArgs) (m0 : MachineData) (i : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ c ps cl ptr, PtG a m0 g c ps cl ptr ∧ ps.length = i ∧ g 56 = BitVec.ofNat 64 (24 * cl.lowPoint.length) ∧ g 57 = ptr ∧
-    (g 55 = 0 ∨ g 55 ≠ 0 ∧ (g 55).toNat % 8 = 0 ∧ HeapAt rt S σ0 m0 [] ((g 55, 24 * cl.lowPoint.length) :: copyBlocks a g c ps) (copyText a g ps) d)
+    (g 55 = 0 ∧ Host.refuses ∨ g 55 ≠ 0 ∧ (g 55).toNat % 8 = 0 ∧ HeapAt rt S σ0 m0 [] ((g 55, 24 * cl.lowPoint.length) :: copyBlocks a g c ps) (copyText a g ps) d)
 
 /-- The facts at 216: the point is copied. -/
 def Q216 (rt : Runtime) (S : Nat) (σ0 : RtState) (a : PcsOpenArgs) (m0 : MachineData) (i : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -387,8 +387,8 @@ theorem point_step (hp : NativeRustcX64.Placed code k) (hcpy : MemcpySpec rt Sg)
   have hg2 : g 2 = a.claims := (hA.fixed.regs .rcx).trans hE.rcx
   have hC := hG.copied
   refine hA.walk hp w209 ⟨trivial, rfl, trivial⟩ ⟨fun st1 ⟨hm, hcd, hpc⟩ => ?_, fun st1 ⟨hm, hcd, hpc⟩ => ?_, trivial⟩
-  · exact (stop_leaf hp hE hS hA (by decide +kernel) hm hpc e378 w378 (.inr ⟨rfl, rfl⟩)).mono fun _ h => .inr (hStp _ h)
-  obtain h0 | ⟨hne, hal, hH⟩ := hH
+  · exact (stop_leaf hp hE hS hA (by decide +kernel) hm hpc e378 w378 (.inr ⟨rfl, rfl⟩) (hH.elim (·.2) fun h => absurd ((test_zero hcd.1).mp rfl) h.1)).mono fun _ h => .inr (hStp _ h)
+  obtain ⟨h0, -⟩ | ⟨hne, hal, hH⟩ := hH
   · exact absurd ((test_zero hcd.1).mpr h0) (by decide)
   have hnw := hG.src.pt.1
   unfold NoWrap at hnw
@@ -495,7 +495,7 @@ theorem loop_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sg) 
     · show (c198.envAt k g st.data).load 6 8 8 = _
       rw [l8, BitVec.ofNat_toNat, BitVec.setWidth_eq]
     · rw [hrn] at h
-      exact h.elim (fun h => .inl h.1) fun ⟨h1, h2, h3⟩ => .inr ⟨h1, h2 3 (by decide) (by omega), h3⟩
+      exact h.elim (fun h => .inl ⟨h.1, h.2.2⟩) fun ⟨h1, h2, h3⟩ => .inr ⟨h1, h2 3 (by decide) (by omega), h3⟩
     · exact h.elim (fun h => point_step hp hcpy hSg hE hn hStp h) fun h => .done _ (.inr h)
 
 /-- **The whole loop**, from claim `i` on. -/

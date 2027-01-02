@@ -268,7 +268,7 @@ theorem malloc_call {Sg : Nat} (hmal : MallocSpec rt Sg) (hSg : Sg + 336 ≤ S) 
     {p : Nat} {lim : List (Nat × Nat × Nat)} (hok : callOk2 σ [(.rax, x)] [] A B p Sy lim [] [] = true)
     (hck : callCk A B σ [(.rax, x)] [] Sy lim [] = true) (hH : HeapAt rt S σ0 m0 old new txt st1.data)
     (hb : BornIn A g new) (hn : 0 < (reg st1.data .rdi).toNat) {Stp : MachineState → Prop}
-    (hB : ∀ d2, (reg d2 .rax = 0 ∧ HeapAt rt S σ0 m0 old new txt d2 ∨
+    (hB : ∀ d2, (reg d2 .rax = 0 ∧ HeapAt rt S σ0 m0 old new txt d2 ∧ Host.refuses ∨
         reg d2 .rax ≠ 0 ∧ MallocAligned (reg st1.data .rdi).toNat (reg d2 .rax) ∧
           HeapAt rt S σ0 m0 old ((reg d2 .rax, (reg st1.data .rdi).toNat) :: new) txt d2) →
       Fresh2 m0 d2 (Out a m0) B (gC σ [(.rax, x)] [] (A.envAt k g st.data) d2) p ∧
@@ -284,8 +284,9 @@ theorem malloc_call {Sg : Nat} (hmal : MallocSpec rt Sg) (hSg : Sg + 336 ≤ S) 
     ⟨callee_rtPre hE ho hSg h hd, hn, ProverAsm.Runtime.CallRule.of_sub hE.align (call_rsp hA hm hck) (by decide) hdf⟩ hi hok hck fun d2 ⟨⟨τ', hal⟩, hdf'⟩ => ?_
   refine ⟨callEff hE ho hSg ho h hd (Gx := fun _ => False) hal.1 (fun _ hq => hq.elim) (fun _ hq => hq.elim)
     (fun _ hq => hq) (regs_ok hA hb (fun _ hx => hx) fun _ _ _ _ hq => hq), (fun c hc => by cases hc), hB d2 ?_⟩
+  have why := cause_of_null hal.2.1
   rcases h.malloc (stOk hE ho) hn hal fun q hq => callee_st hE hSg hd (scratch_ret hq) with ⟨h1, h2⟩ | ⟨h1, h2, h3, -⟩
-  · exact .inl ⟨h1, ⟨_, h2⟩, hdf', hpw⟩
+  · exact .inl ⟨h1, ⟨⟨_, h2⟩, hdf', hpw⟩, why h1⟩
   · have hpw' : τ'.live.Pairwise fun x y => Apart x.1 x.2 y.1 y.2 := hal.1.2.2.1.2.1
     obtain ⟨-, -, -, hl⟩ := hal.2.1.resolve_left fun h => h1 h.1
     rw [hl] at hpw'

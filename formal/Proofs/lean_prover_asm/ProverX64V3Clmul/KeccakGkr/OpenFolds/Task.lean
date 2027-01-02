@@ -52,9 +52,9 @@ theorem null_go (href : Host.refuses) (hx : x.Ok) (hp : Placed code k) {bs : Lis
   have W := winsFr (bs := bs) hx h.mem
   have ea : (wenv st.data [(x.B, 216)] [] (Host.addrOf (k + 233)).toBitVec).regs .rax = 0#64 := h.rax
   refine (ClaimNull.of_run (s := .c "malloc" (Host.addrOf (k + 51)) VecExit) (by simp [foldCalls]) h.pc h.rax href
-    (W.walkR (fun _ _ h ↦ h) hp w51 (ret := (Host.addrOf (k + 233)).toBitVec) h.pc (frMatch h.rsp) ⟨rfl, trivial, trivial⟩
+    (W.walkR (fun _ _ h ↦ .single h) hp w51 (ret := (Host.addrOf (k + 233)).toBitVec) h.pc (frMatch h.rsp) ⟨rfl, trivial, trivial⟩
       ⟨fun s ⟨h1, _, h3⟩ ↦ ?_, fun s ⟨_, c1, _⟩ ↦ ?_, trivial⟩)).of_imp fun _ _ h ↦ .inl (step1Acc_iff.mp h)
-  · refine .done _ ⟨h3.1, ?_⟩
+  · refine .done _ ⟨h3.1, ?_, href⟩
     rw [show reg s.data .rdi = _ from h1.regs .rdi (.lit 8) (by decide +kernel)]
     exact (by decide : 8#64 ≠ 0#64)
   · exfalso

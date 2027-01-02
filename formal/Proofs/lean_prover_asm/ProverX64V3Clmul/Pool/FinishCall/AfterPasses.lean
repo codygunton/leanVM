@@ -21,18 +21,18 @@ public section
 
 namespace FinG
 
-variable [Host] {F : FinG} {rt : Runtime} {σ1 σ2 : RtState} {l1 l2 : Nat → BitVec 64 × Nat} {m1 m2 : DataMem}
-  {b : BitVec 64}
-
 /-- **What is known at `L731`**, memory `m2`, the runtime at `σ2`, the lines `l2`: what holds at `L567`, the runtime and the
 pool since, the frame's words, and the `Still` bytes that no pass writes. -/
-structure After (F : FinG) (rt : Runtime) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat) (m2 : DataMem) : Prop where
+structure After [Kraken.Labels] (F : FinG) (rt : Runtime) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat) (m2 : DataMem) : Prop where
   pre : F.FinPre rt
   reach : RtReach F.T F.p F.wp F.σ F.lines F.d σ2 l2 m2
   rt : RtAt rt σ2 m2
   tls : TlsScratch σ2 F.T F.tbs F.off l2 m2
   frame : FWords F.R F.d m2
   same : ∀ q, F.Still q → ¬ F.PassW q → m2.get? q = F.d.get? q
+
+variable [Kraken.Labels] {F : FinG} {rt : Runtime} {σ1 σ2 : RtState} {l1 l2 : Nat → BitVec 64 × Nat} {m1 m2 : DataMem}
+  {b : BitVec 64}
 
 theorem FinPre.live (h : F.FinPre rt) : LiveApart F.σ F.d := (h.pool.entry .xor).rt.2.2.1
 

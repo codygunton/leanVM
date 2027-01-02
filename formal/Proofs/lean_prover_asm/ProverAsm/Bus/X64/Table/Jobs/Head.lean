@@ -221,8 +221,8 @@ theorem ev_ceil {q r : Nat} (hq : env.regs .rax = BitVec.ofNat 64 q) (hr : env.r
   have e5 : (Sym.ite (.cmp .ult .W64 (.reg .rdx) (.lit 1)) (.lit 1) (.lit 0)).eval env = BitVec.ofNat 64 (if r = 0 then 1 else 0) := by
     rw [ev_ite, e3]
     by_cases h : r = 0
-    · simp [h]
-    · simp [h, show ¬ r < 1 by omega]
+    · simp [h]; rfl
+    · simp [h, show ¬ r < 1 by omega]; rfl
   rw [ceilS, ev_sub e4 e5 (by split <;> omega)]
   congr 1
   split <;> omega

@@ -255,6 +255,14 @@ def rcxOk : Bool :=
 /-- **The call of `Memory::word`**, with RCX. -/
 theorem Now.wordEdge (N : Now c σ1 m1 all X d σ st.data) (S : Start c σ1 m1 all X) (hp : Placed ec k) (hpc : st.pc = Host.addrOf (k + 288)) :
     step1 Host.exe st (fun cs ↦ Edge k 288 ProverX64V3Clmul.Execute.MemoryWord.entryLabel st.data cs ∧ cs.data.regs.get64 .rcx = st.data.regs.get64 .rcx) := by
+  have hi : ∃ i, ec[288]? = some (.instr i) := by
+    cases h : ec[288]? with
+    | none => exact absurd (show rcxOk = true by decide +kernel) (by unfold rcxOk; rw [h]; simp)
+    | some d => cases d with
+      | instr i => exact ⟨i, rfl⟩
+      | _ => exact absurd (show rcxOk = true by decide +kernel) (by unfold rcxOk; rw [h]; simp)
+  obtain ⟨i, hi⟩ := hi
+  refine StepRel.lift (hpc ▸ instr_off (hp.1.getElem?_of hi rfl)) ?_
   refine step1_and (N.direct S hp (by decide +kernel) hpc) ?_
   have hok : rcxOk = true := by decide +kernel
   obtain ⟨m, pc⟩ := st
