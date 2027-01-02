@@ -59,6 +59,7 @@ structure NextEnd [Kraken.Labels] (c : OCall) (r : Nat) (lines : Nat → BitVec 
   done : RowsDone (nextE c rwN sl) (nextSrc c P x ch (2 ^ (c.nv - r)) (2 ^ (c.nv - (r + 1)))) c.X.T (2 ^ (c.nv - (r + 1))) m.dmem
   inputs : EsAt m.dmem P.inP c.inputsT.toList
   pointAt : EsAt m.dmem P.ptP (x.rs ++ [ch])
+  shape : Shaped (2 ^ (c.nv - r)) x.st
   drive : drive (c.input.openSteps (r + 1)) c.sp c.pf = some (nextStep x ch, sp, pf)
 
 end
@@ -226,6 +227,7 @@ theorem NextHead.dispatch (hp : Placed openCode k) (h1 : Placed ProverX64V3Clmul
       done := rows_done hI hrw (fun w hw ↦ H.zero w hw) D
       inputs := Y.blk (b := (P.inP, 98304)) (by simp [StepPtrs.blocks]) (by rw [hz]) H.inputs
       pointAt := Y.blk (b := (P.ptP, 24 * c.nv)) (by simp [StepPtrs.blocks]) (by rw [hrl]; have := H.lt; show 24 * (r + 1) ≤ 24 * c.nv; omega) H.pointAt
+      shape := H.shape
       drive := H.drive }
 
 end

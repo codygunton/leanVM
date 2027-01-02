@@ -61,6 +61,7 @@ structure NextHead [Kraken.Labels] (c : OCall) (r : Nat) (lines : Nat → BitVec
   pointAt : EsAt m.dmem P.ptP (x.rs ++ [ch])
   rowsAt : EsAt m.dmem P.rwP (x.rows (2 ^ (c.nv - r)))
   zero : ∀ w < c.X.T, WordAt m.dmem (sl + BitVec.ofNat 64 (128 * w)) 8 0
+  shape : Shaped (2 ^ (c.nv - r)) x.st
   drive : drive (c.input.openSteps (r + 1)) c.sp c.pf = some (nextStep x ch, sp, pf)
 
 /-- The offsets of a round's words, the challenge's weight aside. -/
@@ -247,6 +248,7 @@ theorem DrawnCut.toHead (L : Lib c S) (hp : Placed openCode k) (he : OEntry c) (
       zero := fun w hw ↦ (z4 w hw).of_agree fun u hu ↦ by
         rw [Prove.add_add_ofNat]
         exact Y5'.bl (sl, 128 * c.X.T) (List.mem_cons_self ..) _ (inRange_of_lt _ (by omega))
+      shape := H.shape
       drive := H.drive }
 
 end
