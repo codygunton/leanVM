@@ -440,11 +440,12 @@ theorem head_run (hp : NativeRustcX64.Placed ParallelDrain.code k) (g : Geo x) (
     · rw [show reg st.data .r15 = _ from hs.regs .r15 _ rfl]
       simp only [Sym.eval, ln, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn]
 
-/-- **From the counter's first load** (21) to the epilogue, or to the first quotient (40). Whatever the load
-returned: the rest is from it, and the range's size only needs the quotient's `Quot`. -/
-theorem load_run (hp : NativeRustcX64.Placed ParallelDrain.code k) (g : Geo x) (hT : 0 < T) (hT4 : 4 * T < 2 ^ 64)
+/-- **From the counter's first load** (21) to the epilogue, if the loaded value is past the task count, or to the first
+quotient (40). Whatever the load returned: the rest is from it, and the range's size only needs the quotient's `Quot`. -/
+theorem load_run_done (hp : NativeRustcX64.Placed ParallelDrain.code k) (g : Geo x) (hT : 0 < T) (hT4 : 4 * T < 2 ^ 64)
     {u : MachineState} (hf : Mapped u.data.dmem (frame x) 88) (h : Hd x job T u.data) (hpc : u.pc = Host.addrOf (k + 21)) :
-    Eventually (Acc x job) (fun st ↦ st.data.dmem = u.data.dmem ∧ ((st.pc = Host.addrOf (k + 96) ∧ Out x st.data) ∨
+    Eventually (Acc x job) (fun st ↦ st.data.dmem = u.data.dmem ∧
+      ((st.pc = Host.addrOf (k + 96) ∧ Out x st.data ∧ job.tasks ≤ (reg u.data .rdx).toNat) ∨
       st.pc = Host.addrOf (k + 40) ∧ At x job T st.data ∧ reg st.data .r13 = job.vtable ∧ Quot T st.data)) u := by
   have hwf := envL_wf g hf 0
   have h4 : 0 < 4 * T := by omega
@@ -464,9 +465,13 @@ theorem load_run (hp : NativeRustcX64.Placed ParallelDrain.code k) (g : Geo x) (
     rw [shl2]
     exact h.t4
   refine frame_walk (ret := 0) hp g loadT hf h.rsp hpc ⟨trivial, trivial, trivial, trivial, trivial⟩
-    ⟨fun st ⟨hs, _, hq⟩ ↦ ?_, fun st ⟨_, hc, _⟩ ↦ ?_, fun st ⟨hs, hc, hq⟩ ↦ ?_, fun st ⟨hs, hc, hq⟩ ↦ ?_, trivial⟩
-  · exact .done _ ⟨hs.dmem_eq hwf rfl, .inl ⟨hq, (hs.regs .rsp _ rfl).trans ((sp_at u.data h.rsp).symm.trans h.rsp),
-      hs.df.trans h.df, by rw [hs.dmem_eq hwf rfl]; exact h.saves⟩⟩
+    ⟨fun st ⟨hs, hc, hq⟩ ↦ ?_, fun st ⟨_, hc, _⟩ ↦ ?_, fun st ⟨hs, hc, hq⟩ ↦ ?_, fun st ⟨hs, hc, hq⟩ ↦ ?_, trivial⟩
+  · refine .done _ ⟨hs.dmem_eq hwf rfl, .inl ⟨hq, ⟨(hs.regs .rsp _ rfl).trans ((sp_at u.data h.rsp).symm.trans h.rsp),
+      hs.df.trans h.df, by rw [hs.dmem_eq hwf rfl]; exact h.saves⟩, ?_⟩⟩
+    have h1 := hc.1
+    simp only [SBool.eval, Sym.eval, ult64] at h1
+    rw [← h.r15]
+    simpa using h1
   · have h1 := hc.1
     simp only [SBool.eval, Sym.eval, eq64, and64, add64, decide_eq_true_eq] at h1
     rw [shl2, BitVec.and_self] at h1
@@ -503,6 +508,13 @@ theorem load_run (hp : NativeRustcX64.Placed ParallelDrain.code k) (g : Geo x) (
       fun h ↦ by cases h).monoR fun s ⟨p1, p2, p3, p4, p5⟩ ↦
         ⟨p2.trans (hs.dmem_eq hwf rfl), .inr ⟨p1, p3,
           (p4 .r13 (by decide) (by decide)).trans ((hs.regs .r13 _ rfl).trans h.r13), p5⟩⟩
+
+/-- `load_run_done`, without the reason of the end. -/
+theorem load_run (hp : NativeRustcX64.Placed ParallelDrain.code k) (g : Geo x) (hT : 0 < T) (hT4 : 4 * T < 2 ^ 64)
+    {u : MachineState} (hf : Mapped u.data.dmem (frame x) 88) (h : Hd x job T u.data) (hpc : u.pc = Host.addrOf (k + 21)) :
+    Eventually (Acc x job) (fun st ↦ st.data.dmem = u.data.dmem ∧ ((st.pc = Host.addrOf (k + 96) ∧ Out x st.data) ∨
+      st.pc = Host.addrOf (k + 40) ∧ At x job T st.data ∧ reg st.data .r13 = job.vtable ∧ Quot T st.data)) u :=
+  (load_run_done hp g hT hT4 hf h hpc).monoR fun _ h ↦ h.imp_right (.imp_left (.imp_right And.left))
 
 /-- **From the first quotient to the first `lock xadd`** (48): the range's size in RSI and RDX. -/
 theorem first_run (hp : NativeRustcX64.Placed ParallelDrain.code k) (g : Geo x) {u : MachineState}
@@ -562,7 +574,7 @@ theorem calls_of (g : Geo x) {env : Env} (hwf : env.WFRo) {u : MachineData} (h :
     (e9 : S.reg .r13 = some s13) (h13 : s13.eval env = job.entry.toBitVec) (ht : t.eval env = job.entry.toBitVec)
     {j : Nat} (hq : Stop.Ok env k st (.callAt t j)) :
     Calls k x job T (reg u .rsi).toNat (reg st.data .rdx).toNat j st ∧
-      (reg st.data .rdx).toNat ≤ (reg u .rsi).toNat + (bS.eval env).toNat ∧
+      (reg st.data .rdx).toNat = min job.tasks ((reg u .rsi).toNat + (bS.eval env).toNat) ∧
       SameOutside u.dmem st.data.dmem (InRange (frame x) 8) ∧ Kept u.dmem st.data.dmem := by
   have b0 : env.base 0 = frame x := by unfold Env.base; rw [h0]; rfl
   obtain ⟨hso, hk⟩ := wrote_ret g hwf hs h0 hS
@@ -610,19 +622,19 @@ theorem calls_of (g : Geo x) {env : Env} (hwf : env.WFRo) {u : MachineData} (h :
     exact hr15
   · rw [erdx]; omega
   · rw [erdx]; omega
-  · rw [erdx]; omega
+  · exact erdx
 
 /-- **From the first `lock xadd`** (49), its old value `v` in RSI and the range's size in RDX: to the epilogue if `v`
 is past the task count, else to the call of the trampoline on the range from `v`, which returns to 57. It writes only
 the call's return address. -/
-theorem claim_run (hp : NativeRustcX64.Placed ParallelDrain.code k) (g : Geo x) (hroom : job.tasks + 4096 ≤ 2 ^ 64)
+theorem claim_run_min (hp : NativeRustcX64.Placed ParallelDrain.code k) (g : Geo x) (hroom : job.tasks + 4096 ≤ 2 ^ 64)
     {u : MachineState} (hf : Mapped u.data.dmem (frame x) 88) (h : At x job T u.data) (h13 : reg u.data .r13 = job.vtable)
     (hb : Batch (reg u.data .rdx)) (hsl : VtableSlotAt u.data.dmem job.vtable vtableCall job.entry)
     (ha : Apart (frame x) 88 (slotAt job) 8) (hpc : u.pc = Host.addrOf (k + 49)) :
     Eventually (Acc x job) (fun st ↦ (st.pc = Host.addrOf (k + 96) ∧ job.tasks ≤ (reg u.data .rsi).toNat ∧
       st.data.dmem = u.data.dmem ∧ Out x st.data) ∨
       Calls k x job T (reg u.data .rsi).toNat (reg st.data .rdx).toNat 57 st ∧
-        (reg st.data .rdx).toNat ≤ (reg u.data .rsi).toNat + (reg u.data .rdx).toNat ∧
+        (reg st.data .rdx).toNat = min job.tasks ((reg u.data .rsi).toNat + (reg u.data .rdx).toNat) ∧
         SameOutside u.data.dmem st.data.dmem (InRange (frame x) 8) ∧ Kept u.data.dmem st.data.dmem) u := by
   let env := envF x job u.data (Host.addrOf (k + 57)).toBitVec
   have hvw : NoWrap (slotAt job) 8 := by
@@ -680,8 +692,65 @@ theorem claim_run (hp : NativeRustcX64.Placed ParallelDrain.code k) (g : Geo x) 
       (fun _ ↦ rfl) rfl rfl rfl hroom hb hvn hs (by decide +kernel) rfl rfl rfl rfl rfl rfl rfl rfl rfl hle hle hq
     exact .inr ⟨p1, p2, p3, p4⟩
 
-/-- **From the load after a call** (58, or 94 with RBP `1`) to the epilogue, or to the next quotient (77). -/
-theorem back_run (hp : NativeRustcX64.Placed ParallelDrain.code k) (g : Geo x) (hT : 0 < T) {u : MachineState}
+/-- `claim_run_min`, with a bound of the range alone. -/
+theorem claim_run (hp : NativeRustcX64.Placed ParallelDrain.code k) (g : Geo x) (hroom : job.tasks + 4096 ≤ 2 ^ 64)
+    {u : MachineState} (hf : Mapped u.data.dmem (frame x) 88) (h : At x job T u.data) (h13 : reg u.data .r13 = job.vtable)
+    (hb : Batch (reg u.data .rdx)) (hsl : VtableSlotAt u.data.dmem job.vtable vtableCall job.entry)
+    (ha : Apart (frame x) 88 (slotAt job) 8) (hpc : u.pc = Host.addrOf (k + 49)) :
+    Eventually (Acc x job) (fun st ↦ (st.pc = Host.addrOf (k + 96) ∧ job.tasks ≤ (reg u.data .rsi).toNat ∧
+      st.data.dmem = u.data.dmem ∧ Out x st.data) ∨
+      Calls k x job T (reg u.data .rsi).toNat (reg st.data .rdx).toNat 57 st ∧
+        (reg st.data .rdx).toNat ≤ (reg u.data .rsi).toNat + (reg u.data .rdx).toNat ∧
+        SameOutside u.data.dmem st.data.dmem (InRange (frame x) 8) ∧ Kept u.data.dmem st.data.dmem) u :=
+  (claim_run_min hp g hroom hf h h13 hb hsl ha hpc).monoR fun _ h ↦ h.imp_right fun h ↦ ⟨h.1, h.2.1 ▸ Nat.min_le_right .., h.2.2⟩
+
+/-- **From the load after a call** (58, or 94 with RBP `1`) to the epilogue, if the loaded value is past the task count,
+or to the next quotient (77). -/
+theorem back_run_done (hp : NativeRustcX64.Placed ParallelDrain.code k) (g : Geo x) (hT : 0 < T) {u : MachineState}
+    (hf : Mapped u.data.dmem (frame x) 88) (h : At x job T u.data)
+    (hpc : u.pc = Host.addrOf (k + 58) ∨ u.pc = Host.addrOf (k + 94) ∧ reg u.data .rbp = 1) :
+    Eventually (Acc x job) (fun st ↦ st.data.dmem = u.data.dmem ∧
+      ((st.pc = Host.addrOf (k + 96) ∧ Out x st.data ∧ job.tasks ≤ (reg u.data .rax).toNat) ∨
+      st.pc = Host.addrOf (k + 77) ∧ At x job T st.data ∧ reg st.data .r13 = reg u.data .r13 ∧ reg st.data .rbp = 1 ∧
+        Quot T st.data)) u := by
+  have hwf := envL_wf g hf 0
+  have hpos : 0 < 4 * T := by omega
+  obtain ⟨-, -, dv, dl⟩ := div_at
+  have out : ∀ (S : SState) (st : MachineState), Match (envL x u.data 0) S st.data → S.mem = [] →
+      S.reg .rsp = some (.ptr 0 8) → Out x st.data := fun S st hs h1 h2 ↦
+    ⟨(hs.regs .rsp _ h2).trans ((sp_at u.data h.rsp).symm.trans h.rsp), hs.df.trans h.df, by
+      rw [hs.dmem_eq hwf h1]; exact h.saves⟩
+  have atd : ∀ (S : SState) (st : MachineState), Match (envL x u.data 0) S st.data → S.mem = [] →
+      S.reg .rsp = some (.ptr 0 8) → S.reg .rbx = some (.reg .rbx) → S.reg .r12 = some (.reg .r12) →
+      S.reg .r14 = some (.reg .r14) → S.reg .r15 = some (.reg .r15) → At x job T st.data :=
+    fun S st hs h1 h2 h3 h4 h5 h6 ↦ by
+      have o := out S st hs h1 h2
+      have hd : st.data.dmem = u.data.dmem := hs.dmem_eq hwf h1
+      exact ⟨o.rsp, (hs.regs .rbx _ h3).trans h.rbx, by rw [keep_reg hs h4]; exact h.r12,
+        (hs.regs .r14 _ h5).trans h.r14, by rw [keep_reg hs h6]; exact h.r15, o.df, o.saves⟩
+  -- After a division.
+  have fin : ∀ {w : Width} (hw : w = .W32 ∨ w = .W64) {j : Nat}, ParallelDrain.code[j]? = some (divDir w .r12) →
+      (w = .W64 → run ParallelDrain.code ParallelDrain.jumpTargets [77] (j + 1) tLoop = some [⟨[], tLoop, .at 77⟩]) →
+      (w = .W32 → j + 1 = 77) → ∀ (S : SState) (st : MachineState), Match (envL x u.data 0) S st.data →
+      st.pc = Host.addrOf (k + j) → S.mem = [] → S.reg .rsp = some (.ptr 0 8) → S.reg .rbx = some (.reg .rbx) →
+      S.reg .r12 = some (.reg .r12) → S.reg .r14 = some (.reg .r14) → S.reg .r15 = some (.reg .r15) →
+      S.reg .r13 = some (.reg .r13) → S.reg .rdx = some (.lit 0) → reg st.data .rbp = 1 →
+      (low w (reg st.data .rax)).toNat = (reg st.data .rcx).toNat → (w = .W32 → 4 * T < 2 ^ 32) →
+      Eventually (Acc x job) (fun st ↦ st.data.dmem = u.data.dmem ∧
+        ((st.pc = Host.addrOf (k + 96) ∧ Out x st.data ∧ job.tasks ≤ (reg u.data .rax).toNat) ∨
+        st.pc = Host.addrOf (k + 77) ∧ At x job T st.data ∧ reg st.data .r13 = reg u.data .r13 ∧
+          reg st.data .rbp = 1 ∧ Quot T st.data)) st := by
+    intro w hw j hj hop hl S st hs hpc' h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11
+    have a := atd S st hs h1 h2 h3 h4 h5 h6
+    refine (div_to hp g hw hj hop hl hpc' (by rw [hs.dmem_eq hwf h1]; exact hf) a hpos (hs.regs .rdx _ h8) h10 h11).monoR
+      fun s ⟨p1, p2, p3, p4, p5⟩ ↦ ⟨p2.trans (hs.dmem_eq hwf h1), .inr ⟨p1, p3,
+        (p4 .r13 (by decide) (by decide)).trans (hs.regs .r13 _ h7), (p4 .rbp (by decide) (by decide)).trans h9, p5⟩⟩
+  -- The loaded value at the epilogue.
+  have past : SBool.eval (envL x u.data 0) (.not (.cmp .ult .W64 (.reg .rax) (.reg .r15))) = true →
+      job.tasks ≤ (reg u.data .rax).toNat := fun h1 ↦ by
+    simp only [SBool.eval, Sym.eval, ult64] at h1
+    rw [← h.r15]
+    simpa using h1 (hp : NativeRustcX64.Placed ParallelDrain.code k) (g : Geo x) (hT : 0 < T) {u : MachineState}
     (hf : Mapped u.data.dmem (frame x) 88) (h : At x job T u.data)
     (hpc : u.pc = Host.addrOf (k + 58) ∨ u.pc = Host.addrOf (k + 94) ∧ reg u.data .rbp = 1) :
     Eventually (Acc x job) (fun st ↦ st.data.dmem = u.data.dmem ∧ ((st.pc = Host.addrOf (k + 96) ∧ Out x st.data) ∨

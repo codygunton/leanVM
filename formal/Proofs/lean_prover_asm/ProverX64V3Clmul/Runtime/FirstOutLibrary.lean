@@ -141,7 +141,7 @@ private theorem wake_up [Host] {S S' : Nat} (hle : S ≤ S') (h : Answers (Krake
 theorem standHost_drain_of [H : Host] {B : Int64 → Prop} {r : Nat → MachineState} {p l : Nat} {rt : Runtime} {Sw S' : Nat} {cell tb : BitVec 64} {off : Nat} (L : LibraryAnswers rt rt.budget tb) (hS : rt.budget ≤ S') (hS' : S' ≤ Sw) (C : DrainSpec rt S' cell off)
     (hB : ∀ a, B a → ¬ Host.library.entry a) (hD : ¬ Host.library.entry (Kraken.label! drainLabel)) (hBD : ¬ B (Kraken.label! drainLabel)) (hn : ¬ InDispatch rt rt.budget Sw cell off r p l) :
     @DrainSpec (standHost H B (Kraken.label! drainLabel) r p l) rt S' cell off :=
-  standHost_drain hS hS' C hB hD hBD (L.entries _ (by simp)) (fun _ h ↦ wake_up h L.wake) hn
+  standHost_drain hS hS' C hB hD hBD L.libraryEntries (fun _ h ↦ wake_up h L.wake) hn
 
 end
 

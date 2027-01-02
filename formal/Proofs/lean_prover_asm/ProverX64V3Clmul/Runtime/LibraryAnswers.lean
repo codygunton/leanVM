@@ -71,6 +71,17 @@ public section
 section
 variable {K : Host} {B : Int64 → Prop} {rt : Runtime} {S Sw off : Nat} {tb cell : BitVec 64}
 
+/-- **Each of `runtimeSyms` is an entry of the library.** -/
+theorem LibraryAnswers.libraryEntries (L : @LibraryAnswers K rt S tb) : @LibraryEntries K := fun l hl ↦ by
+  simp only [runtimeSyms, List.mem_cons, List.not_mem_nil, or_false] at hl
+  rcases hl with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+    first | exact L.entries _ (by simp) | exact L.alloc.entries _ (by simp) | exact L.record.entry
+
+/-- **They are entries also at the host with data at `B`.** -/
+theorem libraryEntries_mask (h : @LibraryEntries K) : @LibraryEntries (K.mask (@AtBad K B)) := fun l hl ↦ by
+  rw [mask_inst]
+  exact h l hl
+
 /-- A run of the library without the answers that it does not give is one of the library. -/
 private theorem run_first {P : MachineState → Prop} {s : MachineState}
     (h : Eventually (@NativeRustcX64.step1 (K.second B (fun s t ↦ ¬ K.library.ans s t) K.refuses) (@Host.exe (K.second B (fun s t ↦ ¬ K.library.ans s t) K.refuses))) P s) :

@@ -5,6 +5,7 @@ public import Elf.X64.Sym.Cfg.RtKeep
 public import NativeRustcX64.Mem.Common
 public import ProverAsm.Runtime.Bytes
 public import Bridge.Elf.Infix
+import ProverAsm.Runtime.AtomicLoad
 
 /-!
 # What the witness's proofs share
@@ -74,6 +75,15 @@ theorem nxt_of {i : Nat} {b : List Directive} (h : (blocksOf N)[i]? = some b) :
 /-- The address after block `i` is block `i + 1`'s. -/
 theorem nxt {i : Nat} {b : List Directive} (h : blocks[i]? = some b) :
     Host.addrOf (k + off i + b.length) = Host.addrOf (k + off (i + 1)) := nxt_of h
+
+/-- **On a host with this library as code, no library beside the program has its entries**: `malloc`'s is an instruction. -/
+theorem code_noEntries (hp : Placed (libcOf N) k) : ¬ LibraryEntries := fun h => by
+  have he := h "malloc" (by simp [runtimeSyms])
+  have hb : mb0.IsInfixAt Host.prog (k + off 73) := blk hp rfl (by simp [mb0])
+  have h0 : Host.prog[k + off 73]? = _ := hb.getElem?_of (i := 0) rfl rfl
+  have h1 : Host.prog[k + off 73 + 1]? = _ := hb.getElem?_of (i := 1) rfl rfl
+  rw [lbl hp (i := 73) rfl, ← addrOf_label h0] at he
+  exact Host.library.off _ _ h1 (NativeRustcX64.Sym.instr_size_pos h1) he
 
 end
 

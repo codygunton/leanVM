@@ -171,6 +171,10 @@ def runtimeSyms : List Label :=
   ["malloc", "calloc", "realloc", "posix_memalign", "free", "memcpy", "memmove", "memset", "bcmp",
     "syscall", "log10", "__cxa_thread_atexit_impl", "__tls_get_addr"]
 
+/-- **The C library answers in one step**: each of `runtimeSyms` is an entry of the library beside the program, so a call has no states between its entry and the answer.
+On a host whose library is code there are such states, and no contract says anything of them. -/
+def LibraryEntries [Host] : Prop := ∀ l ∈ runtimeSyms, Host.library.entry (Kraken.label! l)
+
 /-- The `n` bytes from `a` hold no byte of the runtime's GOT slots. -/
 def GotApart [Kraken.Labels] (a : BitVec 64) (n : Nat) : Prop :=
   ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ InRange a n (gotAddr l + BitVec.ofNat 64 i)

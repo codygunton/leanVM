@@ -296,7 +296,7 @@ theorem site_done [End] : Eventually (step1 Host.exe) (fun st ↦ st.pc = sa 15 
   refine (drain_spec hp libc_flags (S := 512) (cell := widCell) (dtpoff := 0) hL 2 job 0 σ2 tbE lines
     (fun γ d ↦ Done γ.rt d) (fun _ ↦ False) (sa 15) (fun _ ↦ False)
     (SiteJ pE m) (SiteI pE m) (fun _ _ ↦ False) siteμ wE ⟨o, sa 7⟩ m drainPre2 rfl rtM tls2 cellsGot2 (fun p hp ↦ ?_) there2 ⟨by decide, by decide⟩
-    w_entry w_exited open2 wait2 (fun _ ↦ ⟨fun _ h ↦ h.elim, .inl fun _ h ↦ h.elim⟩) fun short stk mem hP ↦ ?_).mono fun st h ↦ ?_
+    w_entry w_exited open2 wait2 (fun _ ↦ ⟨fun _ h ↦ h.elim, .inl fun _ h ↦ h.elim⟩) fun short stk mem hP ↦ ?_).1.mono fun st h ↦ ?_
   · have := scrRet hp
     exact offRt (fun h ↦ by have := own2 h; omega) (by omega) (by omega)
   · let _ : Plc := ⟨stk, mem, hP⟩

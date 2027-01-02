@@ -88,9 +88,9 @@ def DrainEnd [Host] (x : DrainInstance) (st : MachineState) : Prop := DrainStop 
 /-- **No claim of the instance can panic**: each of its stops ends the process. Where a claim can panic, `drain` catches it and returns, and the wait ends without `Post`. -/
 def DrainInstance.Aborts [Kraken.Labels] (x : DrainInstance) : Prop := ∀ short st, x.stop short st → AbortStop st
 
-/-- **`drain`'s contract, by its instances**: each run from the opening comes to the end; and if no claim can panic, the first state after the opening's step where the wait is over has the job's `Post`, if no claim stopped before. -/
+/-- **`drain`'s contract, by its instances**: each run from the opening comes to the end; and if no claim can panic and the library answers in one step, the first state after the opening's step where the wait is over has the job's `Post`, if no claim stopped before. -/
 theorem drainSpec_iff [Host] {rt : Runtime} {S : Nat} {cell : BitVec 64} {off : Nat} : DrainSpecMachine rt S cell off ↔ ∀ x : DrainInstance, DrainPremises rt S cell off x →
-    Eventually (step1 Host.exe) (DrainEnd x) x.o ∧ (x.Aborts → step1 Host.exe x.o (Eventually (fun s P ↦ ¬ DrainOver x s ∧ step1 Host.exe s P) (DrainEnd x))) :=
+    Eventually (step1 Host.exe) (DrainEnd x) x.o ∧ (x.Aborts → LibraryEntries → step1 Host.exe x.o (Eventually (fun s P ↦ ¬ DrainOver x s ∧ step1 Host.exe s P) (DrainEnd x))) :=
   ⟨fun h x P ↦ (h x.T x.job x.c x.σ x.tbs x.lines x.Post x.slot x.out x.priv x.J x.I x.stop x.μ x.wp x.o x.m P.pre P.cellAt P.rtAt P.scratch P.got P.offRt P.there P.room P.entry P.exited P.opening P.wait P.stops P.safe).imp_left
       fun h ↦ h.mono fun _ h ↦ h.imp_right fun ⟨h1, h2, h3, h4⟩ ↦ ⟨⟨h1, h2, h3⟩, h4⟩,
     fun h T job c σ tbs lines Post slot out priv J I stop μ wp o m h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 ↦
@@ -447,14 +447,14 @@ private theorem step_moves {H : Host} {Rd Wr : BitVec 64 → Prop} {P : MachineS
 
 omit B D r p l s E H in
 /-- **How an instance ends, for the clause**: a set `O` from which the run does not go on, the contract's end `G`, and the window's end `E`. If no claim can panic they are those of `x`. -/
-private theorem drain_ends [Host] {rt : Runtime} {S' : Nat} {cell : BitVec 64} {off : Nat} {x : DrainInstance} (P : DrainPremises rt S' cell off x) (C : DrainSpecMachine rt S' cell off) :
+private theorem drain_ends [Host] {rt : Runtime} {S' : Nat} {cell : BitVec 64} {off : Nat} {x : DrainInstance} (P : DrainPremises rt S' cell off x) (C : DrainSpecMachine rt S' cell off) (he : LibraryEntries) :
     ∃ O E G : MachineState → Prop, (∀ s, E s → O s ∨ G s) ∧ (∀ s, G s → E s) ∧ (∀ s, G s → DrainEnd x s) ∧
       (x.Aborts → O = DrainOver x ∧ G = DrainEnd x) ∧ (¬ x.Aborts ∧ G x.o ∨
         (∀ d t, x.J d → CanFollow x.o t → RunsBy Host.exe E t d → d.pc = Kraken.label! drainLabel → rspOf d.data = rspOf x.m → reg d.data .rdi = reg x.m .rdi → DrainCall rt S' cell off d E) ∧
           step1 Host.exe x.o (Eventually (fun s P ↦ ¬ O s ∧ step1 Host.exe s P) G)) := by
   classical
   by_cases ha : x.Aborts
-  · have h := (drainSpec_iff.1 C x P).2 ha
+  · have h := (drainSpec_iff.1 C x P).2 ha he
     exact ⟨DrainOver x, DrainLeft x, DrainEnd x, fun _ h ↦ h.elim (fun h ↦ .inr (.inl h)) .inl, fun _ h ↦ h.imp_right (·.1), fun _ h ↦ h, fun _ ↦ ⟨rfl, rfl⟩, .inr ⟨fun _ t h1 h2 h3 h4 h5 h6 ↦ ⟨x, t, P, h1, h2, h3, h4, h5, h6, .inl ⟨ha, rfl⟩⟩, h⟩⟩
   by_cases hp : x.Panics rt S' cell off
   · refine ⟨fun _ ↦ False, DrainEnd x, DrainEnd x, fun _ ↦ .inr, fun _ h ↦ h, fun _ h ↦ h, fun h ↦ absurd h ha, ?_⟩
@@ -472,18 +472,18 @@ private theorem drain_ends [Host] {rt : Runtime} {S' : Nat} {cell : BitVec 64} {
     push Not at hp
     obtain ⟨stop', h1, h2, h3⟩ := hp
     have le : ∀ st, DrainStop stop' st → DrainStop x.stop st := fun _ ⟨short, g1, g2⟩ ↦ ⟨short, g1, h1 _ _ g2⟩
-    have h := (drainSpec_iff.1 C _ h3).2 h2
+    have h := (drainSpec_iff.1 C _ h3).2 h2 he
     exact ⟨DrainOver x, DrainLeft { x with stop := stop' }, DrainEnd { x with stop := stop' }, fun _ h ↦ h.elim (fun h ↦ .inr (.inl h)) .inl, fun _ h ↦ h.imp_right (·.1), fun _ h ↦ h.imp_left (le _), fun h ↦ absurd h ha,
       .inr ⟨fun _ t h1 h4 h5 h6 h7 h8 ↦ ⟨{ x with stop := stop' }, t, h3, h1, h4, h5, h6, h7, h8, .inl ⟨h2, rfl⟩⟩, h⟩⟩
 
 /-- **`drain`'s contract holds at the host that stands still at `r l`**, if `r` is inside no dispatch there. Nothing is asked of the states that a dispatch passes. `hw`: the library's answers to a futex wake are as its contract says. -/
 theorem standHost_drain {rt : Runtime} {S Sw S' : Nat} {cell : BitVec 64} {off : Nat} (hS : S ≤ S') (hS' : S' ≤ Sw) (C : DrainSpecMachine rt S' cell off) (hB : ∀ a, B a → ¬ Host.library.entry a) (hD : ¬ Host.library.entry (Kraken.label! drainLabel))
-    (hBD : ¬ B (Kraken.label! drainLabel)) (he : Host.library.entry (Kraken.label! "syscall"))
+    (hBD : ¬ B (Kraken.label! drainLabel)) (he : LibraryEntries)
     (hw : ∀ S', rt.budget ≤ S' → Answers (Kraken.label! "syscall") (fun m ↦ FutexWakePre S' m ∧ CallRule m) fun m m' ↦ NoEffectPost S' m m' ∧ m'.df = false) (hn : ¬ InDispatch rt S Sw cell off r p l) :
     @DrainSpecMachine (standHost H B (Kraken.label! drainLabel) r p l) rt S' cell off := by
   refine (@drainSpec_iff (standHost H B (Kraken.label! drainLabel) r p l) _ _ _ _).2 fun x P' ↦ ?_
   have P := stand_under.premises P'
-  obtain ⟨O, E, G, left, -, hGx, hA, ⟨ha, h0⟩ | ⟨call, hE⟩⟩ := drain_ends P C
+  obtain ⟨O, E, G, left, -, hGx, hA, ⟨ha, h0⟩ | ⟨call, hE⟩⟩ := drain_ends P C he
   · exact ⟨.done _ (hGx _ h0), fun h ↦ absurd (by rwa [standHost_labels] at h) ha⟩
   -- the same way at this host
   suffices key : @NativeRustcX64.step1 (standHost H B (Kraken.label! drainLabel) r p l) (@Host.exe (standHost H B (Kraken.label! drainLabel) r p l)) x.o (Eventually (fun s P ↦ ¬ O s ∧ @NativeRustcX64.step1 (standHost H B (Kraken.label! drainLabel) r p l) (@Host.exe (standHost H B (Kraken.label! drainLabel) r p l)) s P) G) by
@@ -491,7 +491,7 @@ theorem standHost_drain {rt : Runtime} {S Sw S' : Nat} {cell : BitVec 64} {off :
       induction h with
       | done _ h => exact .done _ (hGx _ h)
       | step _ mid hs _ ih => exact .step _ mid hs.2 ih
-    refine ⟨.step _ _ key plain, fun ha ↦ ?_⟩
+    refine ⟨.step _ _ key plain, fun ha _ ↦ ?_⟩
     obtain ⟨rfl, rfl⟩ := hA (by rwa [standHost_labels] at ha)
     exact key
   obtain ⟨hshut, hopens, -, -, -, -, hquiet, -⟩ := @DrainPremises.opening (standHost H B (Kraken.label! drainLabel) r p l) _ _ _ _ _ P'
@@ -532,7 +532,7 @@ theorem standHost_drain {rt : Runtime} {S Sw S' : Nat} {cell : BitVec 64} {off :
       · exact go hs1
       · exact go hs1
       · rw [standHost_labels] at hpc
-        have he' : Host.library.entry s.pc := hpc ▸ he
+        have he' : Host.library.entry s.pc := hpc ▸ he _ (by simp [runtimeSyms])
         have hx1 : ¬ B s.pc := fun h ↦ hB _ h he'
         have hx2 : s.pc ≠ Kraken.label! drainLabel := fun h ↦ hD (h ▸ he')
         refine .step _ (fun t ↦ (x.J t ∧ x.μ t < x.μ s) ∧ mid t ∧ (∃ R, Host.step s R) ∧ StepTo Host.exe s t) ⟨hs.1, fun _ ↦ (standHost_step hx1 hx2).2 ?_⟩ fun t ht ↦ ih t ht.2.1 ht.1.1 ⟨t0, ht0, hR.trans (.step hL ht.2.2.1 ht.2.2.2 (.refl t))⟩
@@ -572,7 +572,7 @@ private theorem still_ahead {O G : MachineState → Prop} (hE : ∀ s, G s → E
 
 /-- **Inside a dispatch its end is still to come**: each run from the state at `l` surely comes to a stop of a claim, or to a state where the site's wait is over and the job's `Post` holds; and if no claim can panic, the first state where the wait is over has `Post`. So a state past the wait is not inside the dispatch: the clause is no excuse for a wrong
 arrival after it, also where the dispatch left a wrong result. `C`: `drain`'s contract. -/
-theorem InDispatch.ahead {rt : Runtime} {S Sw : Nat} {cell : BitVec 64} {off : Nat} (h : InDispatch rt S Sw cell off r p l) (hr : Trace r) (hb : (r 0).data.fsBase = Host.tp) (C : ∀ S', S ≤ S' → S' ≤ Sw → DrainSpecMachine rt S' cell off) :
+theorem InDispatch.ahead {rt : Runtime} {S Sw : Nat} {cell : BitVec 64} {off : Nat} (h : InDispatch rt S Sw cell off r p l) (hr : Trace r) (hb : (r 0).data.fsBase = Host.tp) (C : ∀ S', S ≤ S' → S' ≤ Sw → DrainSpecMachine rt S' cell off) (he : LibraryEntries) :
     ∃ i, p ≤ i ∧ i ≤ l ∧ ∃ S' x E, DrainCall rt S' cell off (r i) E ∧ ¬ E (r l) ∧ (x.Aborts ∧ E = DrainLeft x ∧ Eventually (fun s P ↦ ¬ DrainOver x s ∧ step1 Host.exe s P) (DrainEnd x) (r l) ∨
       x.Panics rt S' cell off ∧ E = DrainEnd x ∧ Eventually (step1 Host.exe) (DrainEnd x) (r l)) := by
   obtain ⟨i, h1, h2, S', E, h3, h4, hc, h5, h6⟩ := h
@@ -582,7 +582,7 @@ theorem InDispatch.ahead {rt : Runtime} {S Sw : Nat} {cell : BitVec 64} {off : N
   -- the base is kept, so the opening has it too
   have ho : x.o.data.fsBase = Host.tp := ht.1.symm.trans ((run_base (hR.trans h5)).symm.trans ((hr.base l).trans hb))
   rcases hE with ⟨ha, rfl⟩ | ⟨ha, h0, rfl⟩
-  · exact .inl ⟨ha, rfl, still_ahead (fun _ h ↦ h.imp_right (·.1)) (ht.1.trans ho) (ht.2.2 _ (K.2 ha ho)) (hR.trans h5)⟩
+  · exact .inl ⟨ha, rfl, still_ahead (fun _ h ↦ h.imp_right (·.1)) (ht.1.trans ho) (ht.2.2 _ (K.2 ha he ho)) (hR.trans h5)⟩
   · refine .inr ⟨ha, rfl, ?_⟩
     have plain : ∀ s, Eventually (step1 Host.exe) (DrainEnd x) s → Eventually (fun s P ↦ ¬ False ∧ step1 Host.exe s P) (DrainEnd x) s := fun s h ↦ by
       induction h with
@@ -607,11 +607,11 @@ private theorem trace_step (hr : Trace r) {n : Nat} {Q : MachineState → Prop} 
   exact ⟨h1.2 Q h, h1.1, h1.2⟩
 
 /-- **The dispatch of the instance `x` on an execution `r` that is at its opening at the place `p`**: `r` comes to the end that `drain`'s contract names, and each place between is a state of the site's window (`x.J`), or is inside the dispatch. `hw`: the library's answers to a futex wake are as its contract says. -/
-theorem dispatch_trace {rt : Runtime} {S Sw S' : Nat} {cell : BitVec 64} {off : Nat} {x : DrainInstance} (P : DrainPremises rt S' cell off x) (hS : S ≤ S') (hS' : S' ≤ Sw) (C : DrainSpecMachine rt S' cell off) (he : Host.library.entry (Kraken.label! "syscall"))
+theorem dispatch_trace {rt : Runtime} {S Sw S' : Nat} {cell : BitVec 64} {off : Nat} {x : DrainInstance} (P : DrainPremises rt S' cell off x) (hS : S ≤ S') (hS' : S' ≤ Sw) (C : DrainSpecMachine rt S' cell off) (he : LibraryEntries)
     (hw : ∀ S', rt.budget ≤ S' → Answers (Kraken.label! "syscall") (fun m ↦ FutexWakePre S' m ∧ CallRule m) fun m m' ↦ NoEffectPost S' m m' ∧ m'.df = false) (hr : Trace r) (hb : (r 0).data.fsBase = Host.tp) (hp : r p = x.o) :
     ∃ j, p ≤ j ∧ DrainEnd x (r j) ∧ ∀ l, p < l → l < j → x.J (r l) ∨ InDispatch rt S Sw cell off r p l := by
   have base : ∀ n, (r n).data.fsBase = Host.tp := fun n ↦ (hr.base n).trans hb
-  obtain ⟨O, E, G, left, -, hGx, -, ⟨-, h0⟩ | ⟨call, hE⟩⟩ := drain_ends P C
+  obtain ⟨O, E, G, left, -, hGx, -, ⟨-, h0⟩ | ⟨call, hE⟩⟩ := drain_ends P C he
   · exact ⟨p, Nat.le_refl _, hp ▸ hGx _ h0, fun l h1 h2 ↦ absurd (Nat.lt_trans h1 h2) (Nat.lt_irrefl _)⟩
   have shut : ¬ (WordAt x.o.data.dmem (reg x.m .rdi + BitVec.ofNat 64 poolEntry) 8 0 ∧ x.J x.o) := by
     rintro ⟨h0, -⟩
@@ -660,7 +660,7 @@ theorem dispatch_trace {rt : Runtime} {S Sw S' : Nat} {cell : BitVec 64} {off : 
         exact ⟨j, j1, j2, fun m h1 h2 ↦ .inr (j3 m h1 h2)⟩
       · exact next (trace_step hr (step_moves hs1 fun h ↦ absurd h.2 (Nat.lt_irrefl _))).1.1
       · exact next (trace_step hr (step_moves hs1 fun h ↦ absurd h.2 (Nat.lt_irrefl _))).1.1
-      · have he' : Host.library.entry (r l).pc := hpc ▸ he
+      · have he' : Host.library.entry (r l).pc := hpc ▸ he _ (by simp [runtimeSyms])
         have ha : Host.library.ans (r l) (r (l + 1)) := t3 _ (.inl ⟨he', fun _ h ↦ h⟩)
         refine next (hret _ ?_).1
         have hbl := base l

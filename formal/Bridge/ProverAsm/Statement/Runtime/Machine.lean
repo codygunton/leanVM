@@ -524,6 +524,7 @@ holds of the memory for some ghost state. (This memory is a view: it agrees with
 inside the C library, LibraryView in `TCB-runtime.md`.)
 
 And for a job whose stops all end the process: no run passes, after `o`, a state where the wait is over (`Over`) at which `Post` fails, unless a claim stopped before. So the FIRST state after `o` where the wait is over has the job's `Post`.
+This is said where the C library answers in one step (`LibraryEntries`): of the states inside a call of a library that is code no contract says anything, and `out` and `I` can be any.
 
 The job's `Post` must hold for every real end, not only for the machine's: the claims' stacks and the counts are others (`EndMem`), and the pool's threads may have
 started late, slept or woken (`Late`). So a `Post` that states a byte of a worker's stack or record, of another worker's thread-local words, of the runtime's memory or
@@ -551,7 +552,7 @@ def DrainSpecMachine [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : N
       D.SlotsOk ∧ ∃ (X : Type) (Inv : X → Conf → Prop) (fp : X → Conf → Nat → Foot), @Safe (Host.because short) D (fun γ M ↦ ∀ j < entryClosed, ∀ d, EndMem S T stk m j M d →
         ∀ σ' d', Late rt T wp tbs γ.rt d σ' d' → Post { γ with rt := σ' } d') X Inv fp) →
     Eventually (step1 Host.exe) (fun st ↦ DrainStop stop st ∨
-      st.pc = out ∧ I st ∧ (∃ j < entryClosed, Waited (reg m .rdi) j st.data.dmem) ∧ ∃ γ, Post γ st.data.dmem) o ∧ ((∀ short st, stop short st → AbortStop st) →
+      st.pc = out ∧ I st ∧ (∃ j < entryClosed, Waited (reg m .rdi) j st.data.dmem) ∧ ∃ γ, Post γ st.data.dmem) o ∧ ((∀ short st, stop short st → AbortStop st) → LibraryEntries →
       let Over := fun st : MachineState ↦ st.pc = out ∧ I st ∧ ∃ j < entryClosed, Waited (reg m .rdi) j st.data.dmem
       step1 Host.exe o (Eventually (fun s P ↦ ¬ Over s ∧ step1 Host.exe s P) fun st ↦ DrainStop stop st ∨ Over st ∧ ∃ γ, Post γ st.data.dmem))
 
