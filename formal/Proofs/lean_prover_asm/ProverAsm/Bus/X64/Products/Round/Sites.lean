@@ -108,7 +108,7 @@ def verticalSite : SiteC where
   fin := 8130
   pR := .r15
   slots := []
-  regs := [(.r13, .kept)]
+  regs := [(.rbp, .kept), (.r13, .kept)]
   lk := none
   lslot := some 48
   frW := [(48, 8), (40, 4)]
