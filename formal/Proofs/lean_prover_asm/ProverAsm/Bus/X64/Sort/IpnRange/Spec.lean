@@ -47,7 +47,7 @@ theorem cut_step (hq : QuicksortS NoStop quicksortRangeLabel rt S PairAt 16 elem
     Eventually (step1 Host.exe) (NextS NoStop elem k S rt σ xs m0 tail (tfact rt σ xs m0) tμ (μ tμ n g st.data)) st := by
   have h24 : ∀ g' : Nat → BitVec 64, (g' 24).toNat < 2 ^ 64 := fun g' => (g' 24).isLt
   match n, hA with
-  | 0, hA | 1, hA | 2, hA => exact scan_cut_step (C := elem) (Cd := scanCode) hq hp hpre (Nat.zero_le S) (by decide) hA
+  | 0, hA | 1, hA | 2, hA => exact scan_cut_step (C := elem) (Cd := scanCode) hq (fun E _ => lim_le E) hp hpre (Nat.zero_le S) (by decide) hA
   | 3, hA =>
     exact Eventually.mono (fin_step hp hpre hA) fun st' h =>
       h.imp id fun ⟨g', h⟩ => ⟨4, g', h, by show 2 ^ 64 - _ + 1 < 2 ^ 65; omega⟩

@@ -7,7 +7,7 @@ import ProverAsm.Heavy
 /-!
 # The calls of `leaf::prove_balance`'s groups: `malloc`, `__rust_alloc`, a sort
 
-Each from a state in the body whose RSP is 8 lower (`Body … 8`), by what the registers hold, to the state after the return. `SortReturns`: what the two sorts of the shapes give: they return, and map no byte of the hole.
+Each from a state in the body whose RSP is 8 lower (`Body … 8`), by what the registers hold, to the state after the return. `SortReturns`: what a sort gives: it returns, and maps no byte of the hole.
 -/
 
 namespace ProverAsm.Bus.X64.Balance.CutState
@@ -18,9 +18,9 @@ open ProverAsm.Contract.Prove.Cut ProverAsm.Contract.Bus.Rows ProverAsm.Contract
 open ProverAsm.Statement.TranscriptTier (VecHdr LiveSwap)
 open ProverAsm.Whir.Rec.Kit ProverAsm.Whir.Open
 
-/-- **A sort at `l` returns**, its slice sorted, and maps no byte of the hole. -/
-@[expose] public def SortReturns [Host] {α : Type} (l : Label) (rt : Runtime) (S : Nat) (At : DataMem → BitVec 64 → α → Prop) (sz n0 : Nat) (Sorted : List α → Prop) : Prop :=
-  ∀ σ xs, Spec (Kraken.label! l) (SortPre rt S σ At sz n0 xs) fun m m' ↦ SortPost rt S σ At sz Sorted xs m m' ∧ HoleKept m m'
+/-- **A sort at `l` of the slice `xs` returns**, the slice sorted, and maps no byte of the hole. `X` is what it asks beside `SortPre`. -/
+@[expose] public def SortReturns [Host] {α : Type} (l : Label) (rt : Runtime) (S : Nat) (At : DataMem → BitVec 64 → α → Prop) (sz n0 : Nat) (X : RtState → MachineData → Prop) (Sorted : List α → Prop) (xs : List α) : Prop :=
+  ∀ σ, Spec (Kraken.label! l) (fun m ↦ SortPre rt S σ At sz n0 xs m ∧ X σ m) fun m m' ↦ SortPost rt S σ At sz Sorted xs m m' ∧ HoleKept m m'
 
 /-- A leaf of the test of an allocation's answer, which is the ghost 18: a call of `handle_error` that returns to `ret`, or `i2` with the answer in RAX and the registers `ks` as they were. -/
 @[expose] public def testLf (ret i2 : Nat) (ks : List Reg64) (lf : Leaf) : Bool :=
@@ -98,7 +98,7 @@ theorem alloc_test {cs : List Nat} {i ret i2 : Nat} {ks : List Reg64} {σ2 : RtS
       exact cont st2 (at_pc hl (beq_iff_eq.mp m1)) g1 g2 b1 t1 r1 ((regIs_eval hl m4).trans e18) hs2
 
 /-- **A call of a sort** on the first elements of the held block `b`: the other blocks stay, and the slice is a sorted permutation. -/
-theorem Body.sorts {α : Type} {At : DataMem → BitVec 64 → α → Prop} {sz n0 : Nat} {Sorted : List α → Prop} {l : Label} {xs : List α} {b : BitVec 64 × Nat} (hsort : SortReturns l c.rt Sr At sz n0 Sorted) (hE : AtEntry c)
+theorem Body.sorts {α : Type} {At : DataMem → BitVec 64 → α → Prop} {sz n0 : Nat} {Sorted : List α → Prop} {l : Label} {X : RtState → MachineData → Prop} {xs : List α} {b : BitVec 64 × Nat} (hsort : SortReturns l c.rt Sr At sz n0 X Sorted xs) (hX : X σ' st.data) (hE : AtEntry c)
     (hb : Body c σ' lines own 8 st.data) (hS : Sr + 2464 ≤ c.S) (hpc : st.pc = Kraken.label! l) (hm : b ∈ own) (hdi : reg st.data .rdi = b.1) (hsi : (reg st.data .rsi).toNat = xs.length) (hx : ElemsAt At sz st.data.dmem b.1 xs)
     (h0 : n0 ≤ xs.length) (hpos : 0 < sz * xs.length) (hle : sz * xs.length ≤ b.2) (hs : Reaches s0 st)
     (cont : ∀ σ'' st2 ys, st2.pc = retOf st.data → Body c σ'' lines own 0 st2.data → (∀ keep : List (BitVec 64 × Nat), (∀ b' ∈ keep, b' ∈ own ∧ b' ≠ b) → Stay c [] ((balancePs c.m0, 288) :: keep) st.data st2.data) →
@@ -109,7 +109,7 @@ theorem Body.sorts {α : Type} {At : DataMem → BitVec 64 → α → Prop} {sz 
   have hl := own_live hk hm
   have hsub : ∀ q, InRange b.1 (sz * xs.length) q → InRange b.1 b.2 q := fun q hq ↦ Nat.lt_of_lt_of_le hq hle
   have hrule := hk.rule H (by decide) (by omega)
-  refine lib_step (hsort σ' xs) hpc ⟨hk.rtPre H (by decide) hS, by rw [hdi]; exact hx, hsi, h0, by rw [hdi]; have := hl.2.2.2.2.2; omega, by have := hl.2.2.2.1; omega, ?_, hrule.2, hrule.1⟩ hs fun st2 p1 p2 p3 p4 p5 ↦ ?_
+  refine lib_step (hsort σ') hpc ⟨⟨hk.rtPre H (by decide) hS, by rw [hdi]; exact hx, hsi, h0, by rw [hdi]; have := hl.2.2.2.2.2; omega, by have := hl.2.2.2.1; omega, ?_, hrule.2, hrule.1⟩, hX⟩ hs fun st2 p1 p2 p3 p4 p5 ↦ ?_
   · rw [hdi]
     refine ⟨fun x hx ↦ ?_, List.pairwise_singleton _ _⟩
     obtain rfl := List.mem_singleton.mp hx

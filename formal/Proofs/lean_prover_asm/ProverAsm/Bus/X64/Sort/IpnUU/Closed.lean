@@ -17,7 +17,7 @@ namespace ProverAsm.Bus.X64.Sort.IpnUU
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Contract.Sort ProverAsm.Model.Sort
+open ProverAsm.Contract.Sort ProverAsm.Model.Sort ProverAsm.Bus.X64.Sort.IpnKey
 
 set_option Elab.async false
 
@@ -44,6 +44,19 @@ theorem ipnsort_closed (hp : SortPlaced) (hS : 110896 ≤ S) (rt : Runtime) :
   obtain ⟨_, hm⟩ := hp.median
   exact ipnsort_nostop hi (QsK.SsUU.quicksort_nostop hq hh hm h8 127 S (show 1408 + 56 + (40 + 848) + 848 * (127 + 1) ≤ S by omega)) (by omega)
 
+/-- **`ipnsort<(usize, usize)>` of at most `201` pairs returns**, the slice sorted and the hole left alone, with `15072`
+bytes of stack: the recursion is at most `15` deep. -/
+theorem ipnsort_few (hp : SortPlaced) (hS : 15072 ≤ S) (rt : Runtime) {xs : List (Nat × Nat)} (hx : xs.length ≤ 201) (σ : RtState) :
+    SpecS NoStop (Kraken.label! ipnsortUULabel) (fun m => SortPre rt S σ PairAt 16 21 xs m ∧ True)
+      (fun m m' => SortPost rt S σ PairAt 16 (List.Pairwise LexLe) xs m m' ∧ HoleKept m m') := by
+  obtain ⟨_, hi⟩ := hp.ipn
+  obtain ⟨_, hq⟩ := hp.quick
+  obtain ⟨_, h8⟩ := hp.sort8
+  obtain ⟨_, hh⟩ := hp.heap
+  obtain ⟨_, hm⟩ := hp.median
+  exact sort_holeX pairAt_mapped (X := fun _ _ => True) (fun _ _ h => h) (fun rt σ m hm' => ipnsort_at hi
+    (QsK.SsUU.quicksort_nostop hq hh hm h8 14 S (show 1408 + 56 + (40 + 848) + 848 * (14 + 1) ≤ S by omega)) (lim_le_few hx) (by omega) m hm'.1) rt σ
+
 /-- **`ipnsort<(usize, usize)>` returns, the slice sorted and the hole left alone.** -/
 theorem ipnsort_hole (hp : SortPlaced) (hS : 110896 ≤ S) (rt : Runtime) :
     SortHoleSpec ipnsortUULabel rt S PairAt 16 21 (List.Pairwise LexLe) :=
@@ -54,5 +67,6 @@ end
 end
 
 #guard_axioms ipnsort_hole
+#guard_axioms ipnsort_few
 
 end ProverAsm.Bus.X64.Sort.IpnUU

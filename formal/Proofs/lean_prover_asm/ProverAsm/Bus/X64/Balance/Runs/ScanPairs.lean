@@ -45,8 +45,8 @@ structure GrpCtx [Host] (k Sr : Nat) (c : Call) (bs : List LeafBlock) (buf : Bit
   grow : ∃ k', Placed ProverX64V3Clmul.Runtime.FinishGrowCore.code k'
   malloc : MallocSpec c.rt Sr
   realloc : ReallocSpec c.rt Sr
-  sortFew : SortReturns insertionUULabel c.rt Sr PairAt 16 2 (List.Pairwise LexLe)
-  sortMany : SortReturns ipnsortUULabel c.rt Sr PairAt 16 21 (List.Pairwise LexLe)
+  sortFew : ∀ xs, xs.length ≤ 201 → SortReturns insertionUULabel c.rt Sr PairAt 16 2 (fun _ _ ↦ True) (List.Pairwise LexLe) xs
+  sortMany : ∀ xs, xs.length ≤ 201 → SortReturns ipnsortUULabel c.rt Sr PairAt 16 21 (fun _ _ ↦ True) (List.Pairwise LexLe) xs
   stack : Sr + 2592 ≤ c.S
   mem : (buf.1, 88 * buf.2) ∈ own0
   size : bs.length ≤ buf.2
