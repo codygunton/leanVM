@@ -168,7 +168,8 @@ def σuu : List (Nat × Sym) :=
 /-- **A leaf at `malloc`'s return**: the call that ends the run without a block; the loop of sixteen, for 17 cursors or
 more; the loop of four, for five or more; the last ones, for any count. -/
 inductive MLeaf (fx : Nat → Bool) : Leaf → Prop
-  | stop {cs : List (SBool × Bool)} {S : SState} (rdi : S.reg .rdi = some (.lit 8)) :
+  | stop {cs : List (SBool × Bool)} {S : SState} (rdi : S.reg .rdi = some (.lit 8))
+    (z : (.cmp .eq .W64 (.bin .and .W64 (.var K.b) (.var K.b)) (.lit 0), true) ∈ cs) :
     MLeaf fx ⟨cs, S, .call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" K.mret⟩
   | v {cs : List (SBool × Bool)} {S : SState}
     (nz : (.cmp .eq .W64 (.bin .and .W64 (.var K.b) (.var K.b)) (.lit 0), false) ∈ cs)
@@ -739,7 +740,7 @@ theorem v_walk (kJ : ∀ g' st', X.At K.J xb (CpQ b v N fun _ ↦ True) g' st' �
 omit C
 
 /-- **The copy**: from `malloc`'s return to `J`; the run stops without a block. -/
-theorem copy_walk (hR : ∀ st', AllocAbort st' → R st') (C : b ≠ 0#64 → Cp X b sp N v xb) (hA : X.At K.M xb Q g st)
+theorem copy_walk (hR : ∀ st', AllocAbort st' → R st') (hcause : b = 0#64 → Host.refuses) (C : b ≠ 0#64 → Cp X b sp N v xb) (hA : X.At K.M xb Q g st)
     (kJ : b ≠ 0#64 → ∀ g' st', X.At K.J xb (CpQ b v N fun _ ↦ True) g' st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have hA' := At2.withRet hA hK.mf K.mret
@@ -764,8 +765,8 @@ theorem copy_walk (hR : ∀ st', AllocAbort st' → R st') (C : b ≠ 0#64 → C
     | stop _ => rfl
     | _ => trivial
   cases hK.lm l hl with
-  | stop rdi =>
-    refine .done _ (hR _ (.of_raw hpc.1 ?_))
+  | stop rdi z =>
+    refine .done _ (hR _ (.of_raw hpc.1 ?_ (hcause (hb.symm.trans ((cond_nz (mem_of_allOf hc z)).2 rfl)))))
     rw [show reg st'.data .rdi = _ from hm.regs .rdi _ rdi]
     exact show (BitVec.ofNat 64 8 : BitVec 64) ≠ 0 by decide
   | v nz h17 e =>

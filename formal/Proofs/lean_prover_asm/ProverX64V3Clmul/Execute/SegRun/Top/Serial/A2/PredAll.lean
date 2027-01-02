@@ -96,7 +96,7 @@ theorem bm_rdi : wBm.S0.reg .rdi = some (.lit 8) := by
   decide +kernel
 
 /-- **The loop that the count chooses** (1274): the run stops without a block. -/
-theorem bm_step (hX : X.Ok) (hR : ∀ st', AllocAbort st' → R st') (hb1 : (b1, 8 * N) ∈ xb)
+theorem bm_step (hX : X.Ok) (hR : ∀ st', AllocAbort st' → R st') (hcause : g 243 = 0#64 → Host.refuses) (hb1 : (b1, 8 * N) ∈ xb)
     (C : g 243 ≠ 0#64 → Pd X (g 243) pa pd m k cu dc xb ∧ (b1, 8 * N) ≠ (g 243, 8 * m))
     (hA : X.At bm xb (PdK (g 243) b1 w N m v) g st)
     (kC : g 243 ≠ 0#64 → ∀ g' st', X.At cmp xb (PdQ (g 243) b1 w N m v (pv k cu dc) m fun _ ↦ True) g' st' →
@@ -113,7 +113,7 @@ theorem bm_step (hX : X.Ok) (hR : ∀ st', AllocAbort st' → R st') (hb1 : (b1,
   refine At2.walkRet hX.placed hA free_Bm wBm 5036 ⟨fun _ ↦ rfl, fun _ ↦ trivial, fun _ ↦ trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (hR _ (.of_raw hpc.1 (by
         rw [show reg st'.data .rdi = _ from hm.regs .rdi _ bm_rdi]
-        exact (by decide : BitVec.ofNat 64 8 ≠ 0)))), fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
+        exact (by decide : BitVec.ofNat 64 8 ≠ 0)) (hcause ((cond_nz hc.1).2 rfl)))), fun st' ⟨hm, hc, hpc⟩ ↦ ?_,
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · have hz := hnz hc.2.1 rfl
     obtain ⟨C, hne⟩ := C hz
@@ -195,7 +195,7 @@ theorem pred_walk (hX : X.Ok) (hR : ∀ st', AllocAbort st' → R st') (hmal : M
       have hnb : (gC σBj2 [(.rax, 243)] [] ((bj.withRet 1274).envAt X.c.k g st.data) st2.data) 243 ≠ 0#64 →
           nb = [((gC σBj2 [(.rax, 243)] [] ((bj.withRet 1274).envAt X.c.k g st.data) st2.data) 243, 8 * m)] := fun h ↦
         hgot.elim (fun h' ↦ absurd h'.1 h) fun h' ↦ h'.2
-      refine bm_step hX hR (List.mem_append_right _ List.mem_cons_self) (fun h ↦ ⟨hC _ _ h0 (by
+      refine bm_step hX hR (fun h0' ↦ hgot.elim (·.2.2) fun h ↦ absurd h0' h.1) (List.mem_append_right _ List.mem_cons_self) (fun h ↦ ⟨hC _ _ h0 (by
         rw [hnb h]
         exact List.mem_cons_self), fun e ↦ ?_⟩) (hB.imp fun _ h ↦ h.2) fun h g' st' hC' ↦
           kC _ nb g' st' (.inr ⟨h0, hnb h⟩) hC'

@@ -100,7 +100,7 @@ def warmLocals : List (Label × Nat) :=
   (scratchDtpoffLabel, scratchCellBytes) :: (workerIdDtpoffLabel, 8) :: startLocals
 
 /-- **The thread-locals of a worker** are at the offsets `C`, below `CURRENT`'s, and two of them are apart. -/
-structure ThreadFacts [Kraken.Labels] (C : Label → Nat) : Prop where
+structure ThreadFacts [Host] (C : Label → Nat) : Prop where
   addr : ∀ l ∈ warmLocals, addrOf l.1 = BitVec.ofNat 64 (C l.1) ∧ C l.1 + l.2 ≤ 152
   apart : ∀ a ∈ warmLocals, ∀ b ∈ warmLocals, a ≠ b → C a.1 + a.2 ≤ C b.1 ∨ C b.1 + b.2 ≤ C a.1
 
@@ -139,7 +139,7 @@ theorem ready_dispatch : ∀ l ∈ [((globalPanicCountLabel, 8) : Label × Nat),
 theorem topo_ne_pool : ((topologyLabel, 24) : Label × Nat) ≠ (poolLabel, 16) := by decide +kernel
 
 section
-variable [Kraken.Labels] {G C : Label → Nat}
+variable [Host] {G C : Label → Nat}
 
 /-- A static is in its window. -/
 theorem static_at (hF : HostFacts G C) {s : Label × Nat} (hs : s ∈ proveImageAll.statics) :
@@ -180,7 +180,7 @@ theorem got_off (hF : HostFacts G C) {a : BitVec 64} {n : Nat} (h : ∀ q, InRan
     rw [e, nat_add (by omega)] at hq
     omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem byte_one {p q : BitVec 64} (h : InRange p 1 q) : q = p := by
   unfold InRange at h
   have h0 : q - p = 0 := BitVec.eq_of_toNat_eq (by
@@ -229,7 +229,7 @@ theorem local_ne (hT : ThreadFacts C) {i j : Nat} (hi : i < 2) (hj : j < 2) {a b
   have h2 := local_at hT hj hb h'
   rcases hT.apart a ha b hb hab with h3 | h3 <;> omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Bytes in the two threads' blocks: off what the runtime owns, off the live blocks. -/
 theorem block_off {q : BitVec 64} (h : (0x30000000 ≤ q.toNat ∧ q.toNat < 0x30000098) ∨
     (0x10000390 ≤ q.toNat ∧ q.toNat < 0x10000428)) : ¬ σ2.own q ∧ ∀ b ∈ σ2.live, ¬ InRange b.1 b.2 q :=
@@ -361,7 +361,7 @@ theorem dW_off {p : BitVec 64} (h : p.toNat < 0x10000000 ∨ 0x20000000 ≤ p.to
     rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
   rw [dW_get, dP_get, e]
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 /-- A range at the start of a window. The address `A` is a variable here: a goal of `omega` with a closed address makes
 Lean compute the place of the label in the list. -/
 theorem window_in {A n : Nat} {q : BitVec 64} (h : A ≤ q.toNat ∧ q.toNat < A + n) (hA : A + 0x4000 ≤ 0x5000000)
@@ -449,7 +449,7 @@ theorem block_word (hF : HostFacts G C) {A n v : Nat} (hA : 0x30000000 ≤ A ∧
 
 /-! ## The runtime -/
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 /-- The live blocks are in the heap. -/
 theorem live_heap {b : BitVec 64 × Nat} (hb : b ∈ σ2.live) {q : BitVec 64} (h : InRange b.1 b.2 q) :
     0x10000080 ≤ q.toNat ∧ q.toNat < 0x10000380 := by
@@ -478,7 +478,7 @@ theorem rt_at (hF : HostFacts G C) : RtAt (wrt 64) σ2 (dW G C) := by
 
 /-! ## The scratches -/
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 /-- An empty scratch at `B`, from its bytes. -/
 theorem scratch_at {d : DataMem} {B : Nat} (hB : B + 40 ≤ 2 ^ 63)
     (h : ∀ o < 40, d.get? (BitVec.ofNat 64 (B + o)) = some (if o = 16 then 0x40 else 0)) :
@@ -508,7 +508,7 @@ theorem scratch_at {d : DataMem} {B : Nat} (hB : B + 40 ≤ 2 ^ 63)
 /-- The scratches of the two threads. -/
 def scW (C : Label → Nat) : Scratches := ⟨tbE, C scratchDtpoffLabel, lines⟩
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem no_line {i : Nat} {q : BitVec 64} : ¬ InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q :=
   LibcWitness.Two.no_line
 
@@ -590,7 +590,7 @@ theorem pool_mem {q : BitVec 64} (h : PoolMem pE wE 2 (dW G C) q) :
 /-- The dispatcher's number. -/
 abbrev cellW : BitVec 64 := tbP + addrOf workerIdDtpoffLabel
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem tb_eq : tbP = tbE 0 := tb0.symm
 
 omit [End] in
@@ -744,13 +744,13 @@ theorem late_off (hF : HostFacts G C) (hT : ThreadFacts C) : LateOff σ2 pE wE 2
     · exact (hst hl hi).2 (globalPanicCountLabel, 8)
         (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) h'
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem got_syms : ∀ l ∈ threadSyms, l ∈ proveImageAll.got := by decide +kernel
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem thread_tls : ∀ l ∈ threadTlsIndexes, l ∈ proveImageAll.tls := by decide +kernel
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem vtables_read : ((startVtableLabel, 32) : Label × Nat) ∈ proveImageAll.reads ∧
     ((handleVtableLabel, 40) : Label × Nat) ∈ proveImageAll.reads := by decide +kernel
 
@@ -1100,7 +1100,7 @@ theorem hole_kept : HoleUnmapped (dW G C) := fun p hp => by
   rw [dW_get, ite_eq_right (by omega)]
   rfl
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 /-- The runtime owned the whole heap at the first entry. -/
 theorem heap_own {p : BitVec 64} (h : 0x10000000 ≤ p.toNat ∧ p.toNat < 0x20000000) : σ0.own p := by
   by_cases h1 : p.toNat < 0x10000010

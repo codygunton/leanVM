@@ -179,7 +179,7 @@ theorem proverFile_facts {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {bs
   · next f hf =>
     obtain ⟨hP, hE⟩ := Bool.and_eq_true_iff.mp h
     have hL := hL f hf
-    have ha := layoutAddr_host hX
+    have ha := layoutAddr_host (Lb := Lb) (Rf := Rf) (tp := tp) hX
     exact ⟨fileAt_of_check hL ha hP, mapped_of_check hL ha hP, fileAt_of_check hL ha hE, mapped_of_check hL ha hE⟩
   · cases h
 

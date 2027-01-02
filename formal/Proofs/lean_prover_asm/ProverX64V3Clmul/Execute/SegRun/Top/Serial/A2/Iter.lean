@@ -146,7 +146,7 @@ theorem aw_walk (G : Lib X.c) (H : AwI X X.c p n hc hd ha fb k w es g st) (hr : 
   obtain ⟨-, -, -, hgot, h317⟩ := hB.p
   have hnb : ∀ {q : BitVec 64}, Got q (8 * w.2.1.streams.size) nb → q ≠ 0#64 → nb = [(q, 8 * w.2.1.streams.size)] :=
     fun hg h ↦ hg.elim (fun h' ↦ absurd h'.1 h) fun h' ↦ h'.2
-  refine copy_walk (w := pair32 w.2.1.fp w.2.1.nextFree) hX hstop hr.str (fun hz ↦ hr.cp h0 (by
+  refine copy_walk (w := pair32 w.2.1.fp w.2.1.nextFree) hX hstop (fun h0' ↦ hgot.elim (·.2.2) fun h ↦ absurd h0' h.1) hr.str (fun hz ↦ hr.cp h0 (by
     rw [hnb hgot hz]
     exact List.mem_cons_self)) (hB.imp fun _ h ↦ h.2) fun hz g' st' hC ↦ ?_
   rw [hnb hgot hz] at hC

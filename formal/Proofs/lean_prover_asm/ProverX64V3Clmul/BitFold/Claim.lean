@@ -181,8 +181,8 @@ theorem CallIn.ret (h : CallIn rt S S' R W m0 bs ws m) {bl bs' : List (BitVec 64
   have hold : ∀ b ∈ bl, Mapped st'.data.dmem b.1 b.2 := fun b hb i hi ↦ hc.mapped _
     (.inr (.inr (.inr (.inr ⟨b, List.mem_append_left _ hb, inRange_of_lt _ hi⟩)))) ((hM.rt.handed b hb).1 i hi)
   rw [hM.rdi] at hr
-  rcases hr with ⟨h0, hbs⟩ | ⟨hB, -, hbs⟩
-  · refine ⟨bl, hbs, .inl ⟨h0, rfl⟩, hc.pc, hc.rsp, hc.df, eff, cst S R W m0 bs bl, .inl ⟨h0, ?_⟩⟩
+  rcases hr with ⟨h0, hbs, hrf⟩ | ⟨hB, -, hbs⟩
+  · refine ⟨bl, hbs, .inl ⟨h0, rfl, hrf⟩, hc.pc, hc.rsp, hc.df, eff, cst S R W m0 bs bl, .inl ⟨h0, ?_, hrf⟩⟩
     exact ⟨False.elim, hM.rt.own, ⟨rfl, rfl⟩, hM.rt.live, fun b hb ↦ ⟨hold b hb, (hM.rt.handed b hb).2⟩, hM.rt.apart, ht0 h0⟩
   · refine ⟨(reg st'.data .rax, n) :: bl, hbs, .inr ⟨hB, rfl⟩, hc.pc, hc.rsp, hc.df, eff, cst S R W m0 bs ((reg st'.data .rax, n) :: bl), .inr ⟨hB.ne, ?_⟩⟩
     have off' : ∀ i < n, ¬ AllocRd S R W m0 (bl ++ bs) (reg st'.data .rax + BitVec.ofNat 64 i) := fun i hi ↦ hB.off _ (inRange_of_lt _ hi)
@@ -264,7 +264,7 @@ theorem new_go (hp : NativeRustcX64.Placed code kb) (h : CallIn rt S S' R W m0 b
     · exact ⟨_, List.mem_singleton_self _, hq⟩
   have hA2' := ProverAsm.Commit.X64.Keep.At2.weaken hA2 (P' := Pa1 (fun q ↦ T ≠ 0 ∧ InRange T (tableBytes * (ws.length / 8)) q) (cl t1 rt S S' R W m0 bs ws m)) fun hP ↦ by
     obtain ⟨σ, hσ⟩ := hP.rt
-    refine ⟨hP.rows, hP.g22, ⟨σ, hσ.imp (And.imp_right fun hn ↦ rtNow_tie hn fun hs ↦ ⟨hs, fun h ↦ absurd rfl h⟩)
+    refine ⟨hP.rows, hP.g22, ⟨σ, hσ.imp (And.imp_right (And.imp_left fun hn ↦ rtNow_tie hn fun hs ↦ ⟨hs, fun h ↦ absurd rfl h⟩))
       fun ⟨h0, hn⟩ ↦ ⟨h0, rtNow_tie hn fun hs ↦ ⟨hs, fun _ ↦ ?_⟩⟩⟩, hP.df, hP.inB⟩
     have hpos : 0 < tableBytes * (ws.length / 8) := hM.pos
     have hin := hP.inB h0
@@ -310,7 +310,7 @@ theorem new_go (hp : NativeRustcX64.Placed code kb) (h : CallIn rt S S' R W m0 b
     · exact ⟨_, List.mem_cons_self, hq⟩
   have hA5' := ProverAsm.Commit.X64.Keep.At2.weaken hA5 (P' := Pa2 (fun q ↦ N ≠ 0 ∧ InRange N (entryBytes * (24 * (ws.length / 8))) q) (cl t2 rt S S' R W m0 bs ws m)) fun hP ↦ by
     obtain ⟨σ, hσ⟩ := hP.rt
-    refine ⟨hP.rows, hP.g22, hP.df, hP.t0, ⟨σ, hσ.imp (And.imp_right fun hn ↦ rtNow_tie hn fun _ h ↦ absurd h (by simp))
+    refine ⟨hP.rows, hP.g22, hP.df, hP.t0, ⟨σ, hσ.imp (And.imp_right (And.imp_left fun hn ↦ rtNow_tie hn fun _ h ↦ absurd h (by simp)))
       fun ⟨h0, hn⟩ ↦ ⟨h0, rtNow_tie hn fun hs _ ↦ ?_⟩⟩, hP.tabs, hP.inB⟩
     have hpos : 0 < entryBytes * (24 * (ws.length / 8)) := hM4.pos
     have hin := hP.inB h0

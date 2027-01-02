@@ -239,7 +239,12 @@ theorem transform_preOnce_merkle [H : Host] (hl : @instLabelsOfHost H = labels) 
       (jM.Ready aTr.firstRow aTr.windowRows (aTr.blockLog 1) blkM) (MerkleSame pM ArenaM FreeM))
     (hsink : SinkAdmissibleOnce InHole (dispatchRo 1) exe rt Ss 1 aTr jM JM HM) :
     TransformPreOnce InHole exe rt 0 Ss σ 1 0x4000 0x5000 0x6000 scr aTr jM JM HM sTr := by
-  have hpre := transform_pre_merkle hl exe (2 ^ 64) L O hLa hOa hmodel
+  have hpre0 := transform_pre_merkle hl exe (2 ^ 64) L O hLa hOa hmodel
+  have hpre := hpre0
+  unfold TransformPre at hpre
+  rw [hl] at hpre
+  unfold TransformPreOnce TransformPreOnceTo
+  rw [hl]
   have hs : StackOk sTr 0 := hpre.2.2.1.1
   have hvt : VtablesAt dm transformVtables := by
     obtain ⟨-, -, -, -, -, -, -, -, -, hvt, -⟩ := id hpre
@@ -266,7 +271,7 @@ theorem transform_preOnce_merkle [H : Host] (hl : @instLabelsOfHost H = labels) 
       fun h ↦ absurd h.1 (by decide)⟩, fun d d' hs q hj hf hc ↦ ?_, ⟨fun q hq hs ↦ ?_, fun h ↦ absurd h (by decide)⟩,
     ⟨fun i hi q hq hf ↦ arena_none hf (mapped_free ⟨i, hi, hq⟩), fun q hq ↦ ?_, fun q hq ↦ ?_, fun v hv q hq hx ↦ ?_,
       fun q hq ↦ ?_, fun q hq ↦ ?_, fun ev tb hN q hq ↦ ?_, fun l hl q hq hf ↦ ?_⟩,
-    ⟨fun q hq hx ↦ ?_, fun q hq e ↦ ?_, ⟨?_, ?_⟩, ?_⟩, ⟨2 ^ 64, hpre⟩, hsink,
+    ⟨fun q hq hx ↦ ?_, fun q hq e ↦ ?_, ⟨?_, ?_⟩, ?_⟩, ⟨2 ^ 64, hpre0⟩, hsink,
     callerMem_merkle hvt⟩
   · have hm := hs.2.2 _ (show (q - (rspOf sTr - BitVec.ofNat 64 0)).toNat < 0 + 8 from hq)
     rw [← ProverAsm.Runtime.eq_add_of_inRange (show InRange (rspOf sTr - BitVec.ofNat 64 0) (0 + 8) q from hq)] at hm

@@ -517,13 +517,14 @@ theorem push_newChunkK {iE : Nat} (hE : RowEnd iE) (hmal : MallocSpec c.rt c.S)
     fun hd p hp _ ↦ by
     rw [hd]; exact hfrA p hp
   refine walk_then hpl w6580 hwf2 ⟨trivial, trivial, rfl, trivial⟩ hpc2 hm2
-    ⟨fun sN ⟨hmN, _, hpcN⟩ ↦ ?_, fun sB ⟨hmB, hcB, hpcB⟩ ↦ ?_, fun sA ⟨hmA, hcA, hpcA⟩ ↦ ?_,
+    ⟨fun sN ⟨hmN, hcN, hpcN⟩ ↦ ?_, fun sB ⟨hmB, hcB, hpcB⟩ ↦ ?_, fun sA ⟨hmA, hcA, hpcA⟩ ↦ ?_,
       trivial⟩
   · -- Null: `handle_error`, a stop.
     obtain ⟨hwfN, hmN'⟩ := mk sN.data (Host.addrOf (k + 8309)).toBitVec
       (hmN.dmem_eq_ro hwf2 hmem0) (rsp_R hmN hrsp0)
     refine walk_then hpl wKN hwfN ⟨rfl, trivial⟩ hpcN hmN' ⟨fun st ⟨hm', _, hpc⟩ ↦ ?_, trivial⟩
-    exact .done _ (.inr (alignLit_abort hm' hpc.1 kNull_align))
+    exact .done _ (.inr (alignLit_abort hm' hpc.1 kNull_align
+      (ProverAsm.Runtime.cause_of_null hal.2.1 (rax_null_of_eval hcN.1))))
   · -- The chunks' `Vec` has room: the header.
     have hrax : reg st2.data .rax ≠ 0 := null_eval' hcB.2.1
     have hne : len ≠ T.outer.cap.toNat := by

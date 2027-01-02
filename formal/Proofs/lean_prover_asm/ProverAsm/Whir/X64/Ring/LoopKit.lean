@@ -97,7 +97,6 @@ theorem r9_ok {env : Env} {j : Nat} (hj : j < 8) (h : env.vars 115 = BitVec.ofNa
   rw [h, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   omega
 
-omit [Host] in
 /-- **A challenge's limb**, loaded from the frame past the weights: `32 + 24 i + 8 j` into it is `9888 + 24 i + 8 j`
 into the frame. -/
 theorem ch_load {m0 : MachineData} {env : Env} {ch : List E} (hb : BytesAt env.mem0 (off (rspOf m0) 9888)

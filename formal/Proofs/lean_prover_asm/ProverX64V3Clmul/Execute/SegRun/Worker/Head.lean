@@ -191,7 +191,7 @@ theorem toNat_of_word {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 8 
     (BitVec.ofNat 64 v).toNat = v := by
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (wordAt_lt8 h)]
 
-omit [GPowTable T] [SharedGPowTable T] [Kraken.Labels] in
+omit [GPowTable T] [SharedGPowTable T] [Host] in
 /-- `getD` at an index in range. -/
 theorem getD_of_lt {l : List Nat} {i : Nat} (h : i < l.length) : l.getD i 0 = l[i] := by
   simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]

@@ -105,7 +105,7 @@ end
 public section
 
 section ac
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- The XOR of the values. -/
 @[expose] def xsum (env : Env) (l : List Sym) : BitVec 64 := l.foldr (fun a s ↦ a.eval env ^^^ s) 0
@@ -204,7 +204,7 @@ theorem outV_eval {sh lo h x : Sym} (hs : sh.eval env = spill (h.eval env >>> 60
   rw [red_asm]
   ac_rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mul2 (x : BitVec 64) : x * BitVec.ofNat 64 2 = x + x := by bv_omega
 
 theorem outH_eval {h2 sh lo h x : Sym} (h2e : h2.eval env = h.eval env + h.eval env) (hs : sh.eval env = spill (h.eval env >>> 60)) :

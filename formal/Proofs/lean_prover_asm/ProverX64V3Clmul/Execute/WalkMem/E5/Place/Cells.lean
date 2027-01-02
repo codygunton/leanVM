@@ -858,7 +858,7 @@ theorem first_cell (hpl : Placed ExecuteMem.code k) (C : Callee.ShuntNextSpec c.
     (fun _ h ↦ absurd h List.not_mem_nil)
   obtain ⟨S0, S1, hwalk4, hq0, hr0, hq1, hr1, hrax1, hrbp1⟩ := c1_ok
   refine walk_then hpl hwalk4 hwf4 ⟨trivial, trivial, trivial⟩ hpc4 hm4
-    ⟨fun stN ⟨hmN, _, hpcN⟩ ↦ ?_, fun st5 ⟨hm5, hc5, hpc5⟩ ↦ ?_, trivial⟩
+    ⟨fun stN ⟨hmN, hcN, hpcN⟩ ↦ ?_, fun st5 ⟨hm5, hc5, hpc5⟩ ↦ ?_, trivial⟩
   · -- Null: `handle_error`, a stop.
     obtain ⟨-, -, -, honN⟩ := hon4.leaf_quiet hwf4 hmN hq0 hr0
     obtain ⟨i, SN, hwN, haN⟩ := cN_ok
@@ -870,7 +870,8 @@ theorem first_cell (hpl : Placed ExecuteMem.code k) (C : Callee.ShuntNextSpec c.
         (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil)
         (fun _ h ↦ absurd h List.not_mem_nil)
     refine walk_then hpl hwN hwfN ⟨rfl, trivial⟩ hpcN hmN' ⟨fun st' ⟨hm', _, hpc'⟩ ↦ ?_, trivial⟩
-    exact hstop st' (.inl (alignLit_abort hm' hpc'.1 haN))
+    exact hstop st' (.inl (alignLit_abort hm' hpc'.1 haN
+      (ProverAsm.Runtime.cause_of_null hal.2.1 (rax_null_of_eval hcN.1))))
   obtain ⟨hd5, hr5, hdf5, hon5⟩ := hon4.leaf_quiet hwf4 hm5 hq1 hr1
   have hraxne : reg st4.data .rax ≠ 0 :=
     rax_ne_of_null ((E2.cond_of hc5 (List.mem_singleton_self _)))

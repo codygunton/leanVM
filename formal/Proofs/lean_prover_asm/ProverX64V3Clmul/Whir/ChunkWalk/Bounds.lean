@@ -97,7 +97,7 @@ theorem allOf_of {α : Type} {P : α → Prop} : ∀ {l : List α}, (∀ a ∈ l
   | [], _ => trivial
   | _ :: _, h => ⟨h _ (List.mem_cons_self ..), allOf_of fun b hb ↦ h b (List.mem_cons_of_mem _ hb)⟩
 
-theorem conds_mem [Kraken.Labels] {env : Env} : ∀ {cs : List (SBool × Bool)}, CondsOk env cs → ∀ {c : SBool} {b : Bool}, cs.contains (c, b) = true →
+theorem conds_mem [Host] {env : Env} : ∀ {cs : List (SBool × Bool)}, CondsOk env cs → ∀ {c : SBool} {b : Bool}, cs.contains (c, b) = true →
     c.eval env = b
   | [], _, c, b, hc => by simp at hc
   | (c', b') :: cs, h, c, b, hc => by
@@ -110,7 +110,7 @@ theorem conds_mem [Kraken.Labels] {env : Env} : ∀ {cs : List (SBool × Bool)},
 /-! ## Ghosts and words -/
 
 section
-variable [Kraken.Labels] {env : Env} {σ : List (Nat × Sym)} {j : Nat}
+variable [Host] {env : Env} {σ : List (Nat × Sym)} {j : Nat}
 
 theorem gOf_some {s : Sym} (h : σ.lookup j = some s) : gOf σ env j = s.eval env := by unfold gOf sv; rw [h]; rfl
 
@@ -146,7 +146,7 @@ theorem word_lt {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 8 v) : v
 @[expose] def storesOk (r n : Nat) (f : Nat → Sym) (S : SState) : Bool :=
   (List.range n).all fun s ↦ (List.range 8).all fun o ↦ findWrite r (8 * s + o) S.mem == some (f s, o)
 
-theorem stores_get [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {r n : Nat} {f : Nat → Sym} (h : storesOk r n f S = true)
+theorem stores_get [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {r n : Nat} {f : Nat → Sym} (h : storesOk r n f S = true)
     {b : BitVec 64} {N : Nat} (hr : env.regions[r]? = some (b, N)) (hN : 8 * n ≤ N) {s o : Nat} (hs : s < n) (ho : o < 8) :
     m.dmem.get? (b + BitVec.ofNat 64 (8 * s + o)) = some (byteOf ((f s).eval env) o) := by
   have h1 := List.all_eq_true.mp (List.all_eq_true.mp h s (List.mem_range.mpr hs)) o (List.mem_range.mpr ho)
@@ -246,7 +246,7 @@ theorem lo_facts {J : ChunkJob} {t : Nat} (hw : 0 < J.w) (ht : t < (J.n + J.w - 
   rw [Nat.mul_succ]
   omega
 
-theorem cnt_eval [Kraken.Labels] {env : Env} {n w : Nat} (hw : 0 < w) (hw' : w < 2 ^ 64)
+theorem cnt_eval [Host] {env : Env} {n w : Nat} (hw : 0 < w) (hw' : w < 2 ^ 64)
     (h60 : env.vars 60 = BitVec.ofNat 64 (n / w)) (h61 : env.vars 61 = BitVec.ofNat 64 (n % w)) :
     cntS.eval env = BitVec.ofNat 64 ((n + w - 1) / w) := by
   have hr := Nat.mod_lt n hw
@@ -258,12 +258,12 @@ theorem cnt_eval [Kraken.Labels] {env : Env} {n w : Nat} (hw : 0 < w) (hw' : w <
   · simp only [h0, show decide (0 < 1) = true from rfl, ite_true, Nat.add_zero]; exact e0 _
   · simp only [show decide (n % w < 1) = false from decide_eq_false (by omega), h0, ite_false, Bool.false_eq_true, BitVec.ofNat_add]; exact e1 _
 
-theorem wtS_eval [Kraken.Labels] {env : Env} {w t : Nat} (e24 : env.vars 24 = BitVec.ofNat 64 w) (e50 : env.vars 50 = BitVec.ofNat 64 t) :
+theorem wtS_eval [Host] {env : Env} {w t : Nat} (e24 : env.vars 24 = BitVec.ofNat 64 w) (e50 : env.vars 50 = BitVec.ofNat 64 t) :
     wtS.eval env = BitVec.ofNat 64 (w * t) := by
   show BinOp.apply .mul .W64 (env.vars 24) (env.vars 50) = _
   rw [mul64, e24, e50, ← BitVec.ofNat_mul]
 
-theorem lenS_eval [Kraken.Labels] {env : Env} {w n t : Nat} (e24 : env.vars 24 = BitVec.ofNat 64 w) (e25 : env.vars 25 = BitVec.ofNat 64 n)
+theorem lenS_eval [Host] {env : Env} {w n t : Nat} (e24 : env.vars 24 = BitVec.ofNat 64 w) (e25 : env.vars 25 = BitVec.ofNat 64 n)
     (e50 : env.vars 50 = BitVec.ofNat 64 t) (hw : w < 2 ^ 64) (hn : n < 2 ^ 64) (ht : w * t ≤ n) : lenS.eval env = BitVec.ofNat 64 (min (n - w * t) w) := by
   have er : restS.eval env = BitVec.ofNat 64 (n - w * t) := by
     show BinOp.apply .sub .W64 (env.vars 25) (wtS.eval env) = _
@@ -358,7 +358,7 @@ theorem divStepG {A B : Cut2} (hp : Placed code k) (hl : ∀ s P, step1Acc x.Rd 
         simp only [UnOp.apply, low, ext, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_ofNat]; omega
       | false => exact hv ((h2.m.regs _ _ rax).trans e25)
     · exact hv ((h2.m.regs _ _ rax).trans e25)
-  refine Eventually.thenR hl (step_divAcc (i := 60) (j := 61) (w := if b32 then .W32 else .W64) (by cases b32 <;> simp) (placed_infix hp hd) h2.m
+  refine Eventually.thenR (fun s P h ↦ .step s P (hl s P h) fun _ hq ↦ .done _ hq) (step_divAcc (i := 60) (j := 61) (w := if b32 then .W32 else .W64) (by cases b32 <;> simp) (placed_infix hp hd) h2.m
     (by rw [vx]; cases b32 <;> rfl) (fun e ↦ by rw [e] at vlow; rw [← vlow] at hD; cases b32 <;> exact absurd hD (by decide)) ?_ ?_) fun st1 ⟨hpc1, hm1⟩ ↦ ?_
   · rw [udivW, vax, vlow]; exact g60
   · rw [umodW, vax, vlow]; exact g61

@@ -151,7 +151,7 @@ theorem iter1_curs (G : Lib c) (hcont : Cont c s) (hE : ContE c s es') (hcl : s.
     rw [List.append_nil]
     exact hgot.elim (fun h ↦ absurd h.1 h0) (·.2)
   refine Cps.copy_walk (N := t.2.1.streams.size) (sp := hs.ptr) (v := curs c t) C1_ok hX
-    ⟨(hk 63 rfl).trans h63, hN, rfl⟩ (fun _ h' ↦ .inr h')
+    ⟨(hk 63 rfl).trans h63, hN, rfl⟩ (fun _ h' ↦ .inr h') (fun h0 ↦ hgot.elim (·.2.2) fun h ↦ absurd h0 h.1)
     (fun h0 ↦ ⟨h12, ⟨hs.cap.toNat, hle, List.mem_append_left _ hsb⟩, hcu, by
       rw [hnb h0]
       exact List.mem_singleton_self _⟩) h2'.re fun h0 g3 st3 h3 ↦ .done _ (.inl ?_)

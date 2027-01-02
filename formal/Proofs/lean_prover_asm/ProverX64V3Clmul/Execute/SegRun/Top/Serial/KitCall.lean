@@ -169,9 +169,9 @@ theorem quiet_ret [Host] {rt : Runtime} {S : Nat} {σ : RtState} {m m' : Machine
   obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hp
   exact hst.2.2 i (by omega)
 
-/-- **What an allocator's call gives**: null and no block, or the block of `n` bytes at the result. -/
-@[expose] def Got (q : BitVec 64) (n : Nat) (nb : List Region) : Prop :=
-  (q = 0#64 ∧ nb = []) ∨ (q ≠ 0#64 ∧ nb = [(q, n)])
+/-- **What an allocator's call gives**: null, no block and the refusal, or the block of `n` bytes at the result. -/
+@[expose] def Got [Host] (q : BitVec 64) (n : Nat) (nb : List Region) : Prop :=
+  (q = 0#64 ∧ nb = [] ∧ Host.refuses) ∨ (q ≠ 0#64 ∧ nb = [(q, n)])
 
 /-- **An allocator's call**: RAX, the ghost `j`, is null or a new block of `n` bytes, with the facts `Z`. -/
 theorem Px.alloc (hX : X.Ok) (hA : X.At A xb Q g st) {ws0 : List (Nat × Nat)} (hA0 : A.rs = baseRs ++ ws0)
@@ -208,9 +208,9 @@ theorem Px.alloc (hX : X.Ok) (hA : X.At A xb Q g st) {ws0 : List (Nat × Nat)} (
     rw [hf]
   have hgift : ∀ q, σ'.own q → σ.own q ∨ (st1.data.dmem.get? q).isNone := fun q hq ↦
     (hrt.2.2.2.2.1 q hq).imp_right fun h ↦ h.elim id False.elim
-  rcases hc with ⟨h0, hl, -⟩ | ⟨h0, hH, ha, hl⟩
+  rcases hc with ⟨h0, hl, hw⟩ | ⟨h0, hH, ha, hl⟩
   · exact ⟨σ', [], _, hrt, fun _ h ↦ False.elim h, hgift, hh, List.nodup_nil, fun b hb ↦ absurd hb List.not_mem_nil,
-      fun x ↦ by rw [hl]; simp, hdf, fun hS2 hk ↦ hpost σ' m2 [] (.inl ⟨h0, rfl⟩) hZ (fun h ↦ absurd h0 h) hS2 hk ej⟩
+      fun x ↦ by rw [hl]; simp, hdf, fun hS2 hk ↦ hpost σ' m2 [] (.inl ⟨h0, rfl, hw⟩) hZ (fun h ↦ absurd h0 h) hS2 hk ej⟩
   · exact ⟨σ', [(reg m2 .rax, n)], _, hrt, fun _ h ↦ False.elim h, hgift, hh, List.nodup_singleton _,
       fun b hb ↦ by rw [List.mem_singleton.mp hb]; exact hH, fun x ↦ by rw [hl, List.mem_cons, List.mem_singleton],
       hdf, fun hS2 hk ↦ hpost σ' m2 _ (.inr ⟨h0, rfl⟩) hZ (fun _ ↦ ha) hS2 hk ej⟩
