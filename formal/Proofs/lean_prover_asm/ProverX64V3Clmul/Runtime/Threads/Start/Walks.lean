@@ -39,7 +39,7 @@ Each access at a cut is stepped alone, its bytes the only region:
 - `tls12`, `tls13`, `tls24`: the thread-local `WORKER_ID` store, `IN_TASK` store and `CURRENT` load, at RAX (the
   thread's block, `__tls_get_addr`'s result) plus the variable's `@DTPOFF` (an alias of the region's base);
 - `inc27`: `lock incq` of the current `Thread`'s strong count (RAX 16 past it); `dec39`: `lock decq` of it (RDI);
-- `once31`: the load of the record's `Once` word (R13 8 below it);
+- `once31`: the load of the record's `Once` word (R13 8 below it), read only;
 - `got48`, `got49`: the GOT slots of `syscall` and `__errno_location` (read only, each holding its function).
 
 The cold paths: `cInit` (240) to the call of `init_current`, `cInitRet` after it to the `Once` word's load, `once244`
@@ -143,7 +143,8 @@ sym_walk tls13 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.j
 sym_walk tls24 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets (25 :: hOff) 24
   (hTls ProverAsm.Runtime.currentDtpoffLabel 8)
 sym_walk inc27 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [28] 27 hInc
-sym_walk once31 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets (32 :: hOff) 31 hOnceW
+sym_walk once31 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets (32 :: hOff) 31
+  { hOnceW with roRegions := [0] }
 sym_walk dec39 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets [40] 39 hDec
 sym_walk got48 := run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets (49 :: hOff) 48
   (hGot "syscall")

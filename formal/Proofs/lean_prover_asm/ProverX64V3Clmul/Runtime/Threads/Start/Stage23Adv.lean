@@ -155,7 +155,8 @@ theorem adv_atHd12 (hsys : lib (Kraken.label! "syscall"))
   have honce2 := wa_tr honce1 (by decide) fun q hq ↦
     hkeep2 q (.inr (.inr (.inr (.inr (.inr (.inl hq)))))) (hnslot q (hap q (ko_once hq).2))
   -- 31 → 250
-  rcases hd_once hsys hsp hlib hy hFW hstk htls hap hca hwa hG hcnt hown hkl record.noWrap hm2M hp2 hat2 f2
+  rcases hd_once hsys hsp hlib hy (fun q h ↦ hFW q h.wr) hstk htls hap hwa hG hcnt hown hkl record.noWrap hm2M hp2
+      hat2 f2
       ((hregs2 .r13 (by decide)).trans hr13_1) honce2 hc2 with
     hrun | ⟨m3, s3, hm3, hm3M, hp3, hc3, hd3, hat3, f3, hmem3, hrdi3, hrsi3, hregs3, hdf3⟩
   · exact .inl hrun
