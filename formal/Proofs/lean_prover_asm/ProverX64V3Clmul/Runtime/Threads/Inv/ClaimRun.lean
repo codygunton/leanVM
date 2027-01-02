@@ -17,7 +17,8 @@ a run, but for memory, its view related to `s`'s memory by `Rel` (`Lift.At`): `C
 - `claims_of`: `Gen.Claims` with `Prog c tb k := ClaimProg .. (Qc c tb k)`, from one-step facts of the instance: the
   rely holds across agreement on the claim's and the claimer's private bytes, the claim's call starts its run
   (`hstart`), a claimer not back in `drain` is not at the run's end (`hnq`) and is back only there (`hend`), and the
-  end gives the call's generation and kind and `Post` (`hpost`).
+  end gives the call's generation and kind and `Post` (`hpost`); each step keeps the held bytes (`hhs`: runs of
+  this form take no block).
 -/
 
 namespace ProverAsm.Threads.Inv
@@ -119,22 +120,27 @@ theorem claims_of {C : Gen.Cls MachineState} {P : Gen.Site} {V : DataMem}
     (hnq : ∀ c tb k l m s, C.ph l ≠ some .take → At (Rel c tb) ⟨l, tb, .run⟩ m s → ¬ Qc c tb k s)
     (hend : ∀ c tb k l m s, C.ph l = some .take → At (Rel c tb) ⟨l, tb, .run⟩ m s →
       Eventually (StepA lib Call Spawn tb (Fc c tb) (Wc c tb) (Rdc c tb) (Rel c tb) Lg) (Qc c tb k) s → Qc c tb k s)
-    (hpost : ∀ c tb k l s d, At (Rel c tb) ⟨l, tb, .run⟩ d s → Qc c tb k s → Gen.Keep C k l ∧ Post c d) :
+    (hpost : ∀ c tb k l s d, At (Rel c tb) ⟨l, tb, .run⟩ d s → Qc c tb k s → Gen.Keep C k l ∧ Post c d)
+    (hhs : ∀ c tb k g s m g' l es H, ClaimProg lib Call Spawn tb (Fc c tb) (Wc c tb) (Rdc c tb) (Rel c tb) Lg (Qc c tb k) s m →
+      C.ph s ≠ some .take → Moves A tb g (s, m) g' (l, es) → Lg g → Gen.HOk C P Call.own g H →
+      Gen.HStep A x64Rd C P Call.own tb s g g' es H H) :
     Gen.Claims A x64Rd C P V
-      (fun c tb k ↦ ClaimProg lib Call Spawn tb (Fc c tb) (Wc c tb) (Rdc c tb) (Rel c tb) Lg (Qc c tb k)) Post Lg where
-  frame c tb _ _ _ _ h hx hp := prog_frame (htr c tb) h (hrel c tb _ _ hx hp)
+      (fun c tb k l m _ ↦ ClaimProg lib Call Spawn tb (Fc c tb) (Wc c tb) (Rdc c tb) (Rel c tb) Lg (Qc c tb k) l m)
+      Post Lg Call.own where
+  frame c tb _ _ _ _ _ h hx hp _ := prog_frame (htr c tb) h (hrel c tb _ _ hx hp)
   postFrame := hpf
   keep := hkeep
-  start := hstart
-  step c tb k _ s m _ _ _ h hs hmv hLg :=
+  start c tb g s m g' l es _ := hstart c tb g s m g' l es
+  step c tb k _ s m _ _ _ H h hs hmv hLg :=
     let ⟨hc, hg⟩ := hcs c tb k _ s m _ _ _ h hs hmv hLg
-    ⟨hc, hg, prog_step h (fun s' ↦ hnq c tb k s m s' hs) hLg hmv⟩
-  spawn := hsp
-  done c tb k s m h hs :=
+    have hp' := prog_step h (fun s' ↦ hnq c tb k s m s' hs) hLg hmv
+    ⟨hc, hg, hph c tb k _ _ hp', fun hok ↦ ⟨H, hp', hhs c tb k _ s m _ _ _ H h hs hmv hLg hok⟩⟩
+  spawn c tb k s m _ h := hsp c tb k s m h
+  done c tb k s m _ h hs :=
     let ⟨s', hat, hev⟩ := h
     hpost c tb k s s' m hat (hend c tb k s m s' hs hat hev)
-  noPh := hph
-  wait := hwt
+  noPh c tb k s m _ h := hph c tb k s m h
+  wait c tb k s m _ h := hwt c tb k s m h
 
 end
 

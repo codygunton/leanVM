@@ -17,7 +17,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → BitVec 64 → L → L → M → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
+  {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop} {Hb : Nat → BitVec 64 → Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
 
 /-! ## A step's data -/
 
@@ -122,10 +122,12 @@ theorem sd_word (hL : Laws A R) {S S' : Sys L M B G} {i : Nat} {s : L} {g : G} {
 
 /-! ## The private bytes -/
 
-/-- **A move of thread `i` keeps every other thread's pointer, its view of its private bytes and its state.** -/
-def PvK (A : Arch L M B G) (R : Rd M B) (C : Cls L) (P : Site) (S S' : Sys L M B G) (i : Nat) : Prop :=
+/-- **A move of thread `i` keeps every other thread's pointer, its view of its private bytes, its state, and its
+view of the bytes it holds (`Hb`).** -/
+def PvK (A : Arch L M B G) (R : Rd M B) (C : Cls L) (P : Site) (Hb : Nat → BitVec 64 → Prop) (S S' : Sys L M B G)
+    (i : Nat) : Prop :=
   ∀ j < P.T, j ≠ i → tbOf S' j = tbOf S j ∧ Agree R (C.pv (tbOf S j)) (S'.view A j) (S.view A j) ∧
-    (S'.thr j).map Thr.st = (S.thr j).map Thr.st
+    (S'.thr j).map Thr.st = (S.thr j).map Thr.st ∧ Agree R (Hb j) (S'.view A j) (S.view A j)
 
 /-- **Thread `i`'s new view of a byte no entry landing at once names**: its old view with the step's entries
 applied. -/
@@ -172,8 +174,8 @@ theorem thr_st {S S' : Sys L M B G} {j : Nat} (hs : (S'.thr j).map Thr.st = (S.t
 /-- The claim map reads memory, the buffers, the threads' pointers and states only. -/
 theorem claimSt_congr {S S' : Sys L M B G} {ps : Nat → Ph} {ls : Nat → L} {c : Nat} (hm : S'.mem = S.mem)
     (hb : S'.buf = S.buf) (ht : ∀ j, tbOf S' j = tbOf S j)
-    (hs : ∀ j, (S'.thr j).map Thr.st = (S.thr j).map Thr.st) (h : ClaimSt A R P V Prog Post S ps ls c) :
-    ClaimSt A R P V Prog Post S' ps ls c := by
+    (hs : ∀ j, (S'.thr j).map Thr.st = (S.thr j).map Thr.st) (h : ClaimSt A R P V Prog Post Hb S ps ls c) :
+    ClaimSt A R P V Prog Post Hb S' ps ls c := by
   have hv : ∀ j, S'.view A j = S.view A j := fun j ↦ by simp only [Sys.view, hm, hb]
   rcases h with ⟨h1, h2, h3⟩ | ⟨k, hk, h1, h2, h3⟩ | ⟨k, hk, h1, ⟨t, htk, h2⟩, h3⟩ | ⟨h0, h1, k, hk, h2, h3⟩
   · exact .inl ⟨by unfold W; rw [hm]; exact h1, by rw [hm]; exact h2, fun j hj ↦ by unfold NoW; rw [hb]; exact h3 j hj⟩
@@ -187,14 +189,15 @@ theorem claimSt_congr {S S' : Sys L M B G} {ps : Nat → Ph} {ls : Nat → L} {c
 /-- **A move that is not claim `c`'s keeps its place in the ghost claim map**: thread `i` holds `c` neither
 before nor after (or stays at the same phase, outside a claim), claim `c`'s output keeps its memory, every view its
 claim's bytes, no buffer gains an entry on its output, and the counter does not pass it by. -/
-theorem claimSt_next (hcl : Claims A R C P V Prog Post Lc) {S S' : Sys L M B G} {ps ps' : Nat → Ph} {ls ls' : Nat → L}
-    {i c : Nat} (h : ClaimSt A R P V Prog Post S ps ls c) (hpv : PvK A R C P S S' i) (hps : ∀ j, j ≠ i → ps' j = ps j)
+theorem claimSt_next (hcl : Claims A R C P V Prog Post Lc Lo) {S S' : Sys L M B G} {ps ps' : Nat → Ph} {ls ls' : Nat → L}
+    {i c : Nat} (h : ClaimSt A R P V Prog Post Hb S ps ls c) (hpv : PvK A R C P Hb S S' i) (hps : ∀ j, j ≠ i → ps' j = ps j)
     (hls : ∀ j, j ≠ i → ls' j = ls j)
     (hno : (ps i).holds c ∨ (ps' i).holds c → ps' i = ps i ∧ ∀ c', ps i ≠ .claim c')
     (hm : Agree R (P.wr c) S'.mem S.mem) (hv : ∀ j < P.T, Agree R (P.Xc c) (S'.view A j) (S.view A j))
     (hw : ∀ j < P.T, NoW R P S j c → NoW R P S' j c)
-    (hu : W R S P.ctr ≤ c → W R S' P.ctr ≤ c) (hd : c < W R S P.ctr → c < W R S' P.ctr) :
-    ClaimSt A R P V Prog Post S' ps' ls' c := by
+    (hu : W R S P.ctr ≤ c → W R S' P.ctr ≤ c) (hd : c < W R S P.ctr → c < W R S' P.ctr)
+    {Hb' : Nat → BitVec 64 → Prop} (hHb : ∀ j, j ≠ i → Hb' j = Hb j) :
+    ClaimSt A R P V Prog Post Hb' S' ps' ls' c := by
   have hsame : ∀ j, ps' j = ps j ∨ (j = i ∧ ¬ (ps i).holds c ∧ ¬ (ps' i).holds c) := fun j ↦ by
     by_cases hji : j = i
     · subst hji
@@ -211,11 +214,12 @@ theorem claimSt_next (hcl : Claims A R C P V Prog Post Lc) {S S' : Sys L M B G} 
   · have hji : j ≠ i := fun hji ↦ by
       subst hji; exact (hno (.inl (by rw [h1]; rfl))).2 c h1
     obtain ⟨t, ht, h2⟩ := h2
-    obtain ⟨t', ht', he⟩ := thr_st (hpv j hj hji).2.2 ht
+    obtain ⟨t', ht', he⟩ := thr_st (hpv j hj hji).2.2.1 ht
     refine .inr (.inr (.inl ⟨j, hj, by rw [hps j hji]; exact h1, ⟨t', ht', ?_⟩,
       fun k hk hkj ↦ hw k hk (h3 k hk hkj)⟩))
-    rw [hls j hji, (hpv j hj hji).1, he]
-    exact hcl.frame c _ _ _ _ _ h2 (fun x hx ↦ (hv j hj x hx).symm) fun x hx ↦ ((hpv j hj hji).2.1 x hx).symm
+    rw [hls j hji, (hpv j hj hji).1, he, hHb j hji]
+    exact hcl.frame c _ _ _ _ _ _ h2 (fun x hx ↦ (hv j hj x hx).symm) (fun x hx ↦ ((hpv j hj hji).2.1 x hx).symm)
+      fun x hx ↦ ((hpv j hj hji).2.2.2 x hx).symm
   · refine .inr (.inr (.inr ⟨hd h0, fun k hk hkc ↦ ?_, j, hj, hcl.postFrame c _ _ h2 fun x hx ↦ (hv j hj x hx).symm,
       fun k hk hkj ↦ hw k hk (h3 k hk hkj)⟩))
     rcases hsame k with hk' | ⟨rfl, -, hn⟩
@@ -228,7 +232,7 @@ theorem claimSt_next (hcl : Claims A R C P V Prog Post Lc) {S S' : Sys L M B G} 
 thread's clauses carry over (its phase, state, buffer and joins as they were; the generation and the counter
 not fallen). -/
 theorem pub_next {S S' : Sys L M B G} {ps ps' : Nat → Ph} {ls ls' : Nat → L} {jc jc' : Nat → Nat}
-    (hP : Pub A R C P V Prog Post S ps ls jc) {i : Nat}
+    (hP : Pub A R C P V Prog Post Hb S ps ls jc) {i : Nat}
     (hps : ∀ j, j ≠ i → ps' j = ps j) (hls : ∀ j, j ≠ i → ls' j = ls j) (hjc : ∀ j, j ≠ i → jc' j = jc j)
     (hbuf : ∀ j, j ≠ i → S'.buf j = S.buf j)
     (hp0 : i = 0 → (ps' 0).disp) (hpi : 1 ≤ i → (ps' i).wrk)
@@ -248,9 +252,9 @@ theorem pub_next {S S' : Sys L M B G} {ps ps' : Nat → Ph} {ls ls' : Nat → L}
     (hrd : Agree R P.rd S'.mem V)
     (hbufi : ∀ e ∈ (S'.buf i).flatten, ∀ x, R.Names e x → P.Trk x →
       (∃ c, P.Cl c ∧ P.wr c x) ∧ ((∃ c, ps' i = .claim c) ∨ ps' i = .take))
-    (hclaims : ∀ c, P.Cl c → ClaimSt A R P V Prog Post S' ps' ls' c)
+    {Hb' : Nat → BitVec 64 → Prop} (hclaims : ∀ c, P.Cl c → ClaimSt A R P V Prog Post Hb' S' ps' ls' c)
     (htdi : ∀ g ∈ S'.buf i, TD R P.Trk g) (hdrawn : (ps' 0).d0 P.n → P.n ≤ W R S' P.ctr) :
-    Pub A R C P V Prog Post S' ps' ls' jc' where
+    Pub A R C P V Prog Post Hb' S' ps' ls' jc' where
   p0 := by
     by_cases h0 : i = 0
     · exact hp0 h0

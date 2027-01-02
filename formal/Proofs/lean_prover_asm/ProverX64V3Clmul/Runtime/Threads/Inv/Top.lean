@@ -151,7 +151,8 @@ theorem x64Own_mine {L : PoolLayout} {H : List (BitVec 64 × Nat)} {tb q : BitVe
 /-- **The site's steps as the invariant reads them** (the x86 instance of `Inv/Gen`, the classification `C` and the
 site `P` of a site at the layout `L`): `x64Rd` reads the machine faithfully; a free worker may write `x64Own`; the
 site's threads and the pool's words are `L`'s; the site's static premises; every step of a thread at a phase is
-classified; a thread's private bytes are its regions of `L` (`x64Pv`); a thread stands at `out` only at the
+classified, and names no byte a thread holds (`held`, with the library's bytes `Call.own`); a thread's private bytes
+are its regions of `L` (`x64Pv`); a thread stands at `out` only at the
 site's `out`; a free worker, running with an empty buffer, steps or
 stands at a stop; a measure falls at each move that stays at a phase (`Gen.Dec`: the claims' termination, the loops'
 bounds), and only a free worker's state waits on a futex (what `Gen.live_out` asks). -/
@@ -163,6 +164,7 @@ structure X64Inst (L : PoolLayout) (C : Gen.Cls MachineState) (P : Gen.Site) (ou
   words : P.gen = L.p ∧ P.ctr = L.p + 128#64 ∧ P.ent = L.p + BitVec.ofNat 64 poolEntry ∧ P.exi = L.p + 384#64
   ok : P.Ok
   cls : Gen.Classified (arch lib Call Spawn) x64Rd C P
+  held : Gen.HeldCls (arch lib Call Spawn) x64Rd C P Call.own
   out : ∀ l, C.ph l = some .out → l.pc = out
   freeSafe : ∀ (S : Sys MachineState DataMem Ent G) i t p, S.thr i = some t → t.mode = .run → S.buf i = [] →
     C.ph t.st = some p → p.free → (∃ S', Step (arch lib Call Spawn) i S S') ∨ EndStop lib t.st ∨ PanicStop lib t.st

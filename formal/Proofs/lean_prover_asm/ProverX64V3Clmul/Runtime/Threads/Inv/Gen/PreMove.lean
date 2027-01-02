@@ -15,7 +15,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → BitVec 64 → L → L → M → Prop} {Post : Nat → M → Prop}
+  {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop} {Hb : Nat → BitVec 64 → Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop}
 
 theorem wd_zero {f : BitVec 64 → Option UInt8} {a : BitVec 64} (h : ∀ x, In8 a x → f x = some 0) : wd f a = 0 := by
   have : ∀ k, k ≤ 8 → wdN f a k = 0 := by
@@ -39,7 +39,7 @@ theorem pub_start (hok : P.Ok) {S : Sys L M B G} {ps : Nat → Ph} {ls : Nat →
     (hr : ∀ i, 1 ≤ i → i < P.T → ps i ≠ .start → C.rem (ls i) ≤ P.G0)
     (hb : ∀ i < P.T, Off R P.Trk (S.buf i).flatten) (htd : ∀ i < P.T, ∀ g ∈ S.buf i, TD R P.Trk g)
     (hx : Agree R P.X S.mem V) (hc : W R S P.ctr = 0) (he : W R S P.exi = 0) (hn : W R S P.ent = 0) :
-    Pub A R C P V Prog Post S ps ls (fun _ ↦ 0) := by
+    Pub A R C P V Prog Post Hb S ps ls (fun _ ↦ 0) := by
   have hps : ∀ i < P.T, ∀ c, ¬ (ps i).holds c := fun i hi c hh ↦ by
     by_cases h : i = 0
     · subst h; rw [h0] at hh; exact hh
@@ -82,7 +82,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → BitVec 64 → L → L → M → Prop} {Post : Nat → M → Prop}
+  {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop} {Hb : Nat → BitVec 64 → Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop}
 
 /-- `Pre` reads memory and the buffers only, and the workers' states. -/
 theorem pre_same {S S' : Sys L M B G} {ps : Nat → Ph} {ls ls' : Nat → L} (hm : S'.mem = S.mem)
@@ -141,7 +141,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → BitVec 64 → L → L → M → Prop} {Post : Nat → M → Prop}
+  {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop} {Hb : Nat → BitVec 64 → Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop}
 
 /-- **One of the opening's plain stores** (`0` to the counter, `exited` or the entry word): buffered, thread 0's
 view has the word `0` and its buffer stays fenced, the entry word's store last; on memory (its buffer empty), the
@@ -151,7 +151,7 @@ theorem pre_store (hL : Laws A R) (hok : P.Ok) {S S' : Sys L M B G} {ps : Nat �
     (hsd : SD A S S' 0 s g [e]) (hnow : A.now s g e = true → ∀ x, P.Trk x → ¬ R.Names e x)
     (hz : ZeroSt R (P.stw k) e) :
     Pre A R C P V S' (upd ps 0 (if k = 2 then .bump else .st (k + 1))) (upd ls 0 l) ∨
-      Pub A R C P V Prog Post S' (upd ps 0 (if k = 2 then .bump else .st (k + 1))) (upd ls 0 l) (fun _ ↦ 0) := by
+      Pub A R C P V Prog Post Hb S' (upd ps 0 (if k = 2 then .bump else .st (k + 1))) (upd ls 0 l) (fun _ ↦ 0) := by
   have hwd : ∀ x, R.Names e x → P.Trk x ∧ In8 (P.stw k) x := fun x hn ↦
     ⟨.inr (Site.stw_wd (hz.2.1 x hn)), hz.2.1 x hn⟩
   have hnn : A.now s g e = false := by
@@ -286,7 +286,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → BitVec 64 → L → L → M → Prop} {Post : Nat → M → Prop}
+  {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop} {Hb : Nat → BitVec 64 → Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop}
 
 theorem sd_nil {S S' : Sys L M B G} {i : Nat} {s : L} {g : G} (h : SD A S S' i s g []) :
     S'.mem = S.mem ∧ S'.buf = S.buf := by
@@ -306,10 +306,10 @@ theorem pre_move (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) {S S' 
     {tb : BitVec 64} {g0 g : G} {l : L} {es : List B} (hsd : SD A S S' i (ls i) g es)
     (hmv : Moves A tb g0 (ls i, S.view A i) g (l, es)) :
     ∃ p', C.ph l = some p' ∧ (Pre A R C P V S' (upd ps i p') (upd ls i l) ∨
-      Pub A R C P V Prog Post S' (upd ps i p') (upd ls i l) (fun _ ↦ 0)) := by
+      Pub A R C P V Prog Post Hb S' (upd ps i p') (upd ls i l) (fun _ ↦ 0)) := by
   have hev := hcls.ev tb g0 (ls i) (S.view A i) g l es (ps i) hph hmv
   have hex : ∀ p', C.ph l = some p' → Pre A R C P V S' (upd ps i p') (upd ls i l) → ∃ p', C.ph l = some p' ∧
-      (Pre A R C P V S' (upd ps i p') (upd ls i l) ∨ Pub A R C P V Prog Post S' (upd ps i p') (upd ls i l) (fun _ ↦ 0)) :=
+      (Pre A R C P V S' (upd ps i p') (upd ls i l) ∨ Pub A R C P V Prog Post Hb S' (upd ps i p') (upd ls i l) (fun _ ↦ 0)) :=
     fun p' h hp ↦ ⟨p', h, .inl hp⟩
   by_cases h0 : i = 0
   · subst h0

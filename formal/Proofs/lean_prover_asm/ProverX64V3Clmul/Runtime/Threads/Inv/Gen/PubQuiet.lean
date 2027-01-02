@@ -13,7 +13,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → BitVec 64 → L → L → M → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
+  {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop} {Hb : Nat → BitVec 64 → Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
 
 theorem W_congr {S S' : Sys L M B G} {a : BitVec 64} (h : ∀ x, In8 a x → R.byte S'.mem x = R.byte S.mem x) :
     W R S' a = W R S a := wd_congr h
@@ -22,11 +22,11 @@ section
 variable {S : Sys L M B G} {ps : Nat → Ph} {ls : Nat → L} {jc : Nat → Nat}
 
 /-- A thread at no claim and not back from one holds no entry on a tracked byte: its view is memory there. -/
-theorem pub_view (hL : Laws A R) (hP : Pub A R C P V Prog Post S ps ls jc) {i : Nat} (hi : i < P.T)
+theorem pub_view (hL : Laws A R) (hP : Pub A R C P V Prog Post Hb S ps ls jc) {i : Nat} (hi : i < P.T)
     (h : ¬ ((∃ c, ps i = .claim c) ∨ ps i = .take)) : Agree R P.Trk (S.view A i) S.mem :=
   view_off hL fun e he x hn hx ↦ h (hP.bufT i hi e he x hn hx).2
 
-theorem pub_wd (hL : Laws A R) (hP : Pub A R C P V Prog Post S ps ls jc) {i : Nat} (hi : i < P.T)
+theorem pub_wd (hL : Laws A R) (hP : Pub A R C P V Prog Post Hb S ps ls jc) {i : Nat} (hi : i < P.T)
     (h : ¬ ((∃ c, ps i = .claim c) ∨ ps i = .take)) {a : BitVec 64} (ha : ∀ x, In8 a x → P.Trk x) :
     wd (R.byte (S.view A i)) a = W R S a :=
   wd_congr fun x hx ↦ pub_view hL hP hi h x (ha x hx)
@@ -36,7 +36,7 @@ theorem Ph.xs_jn {n : Nat} : ∀ {p : Ph}, p.xs n = true → p.jn = true
   | .exit, _ => rfl
 
 /-- **At most `3 T` joins**: each worker's at most `cap ≤ 3`. -/
-theorem pub_sum3 (hP : Pub A R C P V Prog Post S ps ls jc) : sumTo jc P.T ≤ 3 * P.T := by
+theorem pub_sum3 (hP : Pub A R C P V Prog Post Hb S ps ls jc) : sumTo jc P.T ≤ 3 * P.T := by
   have hg : W R S P.gen ≤ P.G0 + 1 := by rw [hP.gen]; split <;> omega
   refine sumTo_const fun i hi ↦ ?_
   by_cases h0 : i = 0
@@ -62,7 +62,7 @@ theorem nX_le : ∀ {ps : Nat → Ph}, nX P ps ≤ nJ P ps + 1 := by
   omega
 
 /-- **The counter's room**: what the tickets drawn leave below `2 ^ 64`. -/
-theorem pub_room (hP : Pub A R C P V Prog Post S ps ls jc) :
+theorem pub_room (hP : Pub A R C P V Prog Post Hb S ps ls jc) :
     P.b * (W R S P.exi + nX P ps + 1) ≤ P.b * (3 * P.T + 2) := by
   apply Nat.mul_le_mul_left
   have := pub_sum3 hP; have := hP.bal; have := nX_le (P := P) (ps := ps)
@@ -71,9 +71,9 @@ theorem pub_room (hP : Pub A R C P V Prog Post S ps ls jc) :
 end
 
 /-- **A move leaving the tracked bytes keeps `Pub`**, thread `i`'s new phase `p'` keeping its class and facts. -/
-theorem pub_quiet (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc) {S S' : Sys L M B G} {ps : Nat → Ph}
-    {ls : Nat → L} {jc : Nat → Nat} (hP : Pub A R C P V Prog Post S ps ls jc) {i : Nat} (hi : i < P.T)
-    {s l : L} {g : G} {es : List B} (hsd : SD A S S' i s g es) (hpv : PvK A R C P S S' i) (hq : Q A R P s (S.view A i) es) {p' : Ph}
+theorem pub_quiet (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) {S S' : Sys L M B G} {ps : Nat → Ph}
+    {ls : Nat → L} {jc : Nat → Nat} (hP : Pub A R C P V Prog Post Hb S ps ls jc) {i : Nat} (hi : i < P.T)
+    {s l : L} {g : G} {es : List B} (hsd : SD A S S' i s g es) (hpv : PvK A R C P Hb S S' i) (hq : Q A R P s (S.view A i) es) {p' : Ph}
     (hk0 : i = 0 → p'.disp ∧ p'.d0 P.n = (ps 0).d0 P.n ∧ p'.cl0 = (ps 0).cl0 ∧ (p' = .bump ↔ ps 0 = .bump))
     (hkw : i ≠ 0 → p'.wrk ∧ p'.jn = (ps i).jn ∧ p'.xs P.n = (ps i).xs P.n)
     (hwait : i = 0 → ∀ j, p' = .wait j → ps 0 = .wait j) (hout : i = 0 → p' = .out → nJ P ps = 0)
@@ -83,8 +83,8 @@ theorem pub_quiet (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc) {S S' : S
     (hh : ∀ c, p'.holds c → (ps i).holds c) (htcl : ∀ c, p' = .claim c → c < P.n)
     (hbc : ((∃ c, ps i = .claim c) ∨ ps i = .take) → (∃ c, p' = .claim c) ∨ p' = .take)
     (hcl : ∀ c, P.Cl c → ((ps i).holds c ∨ p'.holds c) → (p' = ps i ∧ ∀ c', ps i ≠ .claim c') ∨
-      ClaimSt A R P V Prog Post S' (upd ps i p') (upd ls i l) c) :
-    Pub A R C P V Prog Post S' (upd ps i p') (upd ls i l) jc := by
+      ClaimSt A R P V Prog Post Hb S' (upd ps i p') (upd ls i l) c) :
+    Pub A R C P V Prog Post Hb S' (upd ps i p') (upd ls i l) jc := by
   obtain ⟨hm, hv, hE, hg⟩ := sd_quiet hL hsd hq
   have hw : ∀ a, (∀ x, In8 a x → P.Trk x) → W R S' a = W R S a := fun a ha ↦ W_congr fun x hx ↦ hm x (ha x hx)
   have hps : ∀ j, j ≠ i → upd ps i p' j = ps j := fun j hj ↦ upd_ne ps p' hj
@@ -151,28 +151,28 @@ theorem pub_quiet (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc) {S S' : S
         (fun _ ↦ ⟨by rw [upd_same, hp], hnc⟩) (fun x hx ↦ hm x (Site.trk_wr hc hx))
         (fun j _ x hx ↦ hv j x (Site.trk_xc hc hx))
         (fun j _ hn e he' x hne hx ↦ hn e (hE j e he' x hne (Site.trk_wr hc hx)) x hne hx)
-        (fun h ↦ by rw [hw _ fun x ↦ Site.trk_ctr]; exact h) (fun h ↦ by rw [hw _ fun x ↦ Site.trk_ctr]; exact h)
+        (fun h ↦ by rw [hw _ fun x ↦ Site.trk_ctr]; exact h) (fun h ↦ by rw [hw _ fun x ↦ Site.trk_ctr]; exact h) fun _ _ ↦ rfl
     · exact h
   · exact claimSt_next hC (hP.claims c hc) hpv hps (fun j hj ↦ upd_ne ls l hj)
       (fun h ↦ absurd (by rw [upd_same] at h; exact h) hin) (fun x hx ↦ hm x (Site.trk_wr hc hx))
       (fun j _ x hx ↦ hv j x (Site.trk_xc hc hx))
       (fun j _ hn e he' x hne hx ↦ hn e (hE j e he' x hne (Site.trk_wr hc hx)) x hne hx)
-      (fun h ↦ by rw [hw _ fun x ↦ Site.trk_ctr]; exact h) (fun h ↦ by rw [hw _ fun x ↦ Site.trk_ctr]; exact h)
+      (fun h ↦ by rw [hw _ fun x ↦ Site.trk_ctr]; exact h) (fun h ↦ by rw [hw _ fun x ↦ Site.trk_ctr]; exact h) fun _ _ ↦ rfl
 
 end ProverAsm.Threads.Inv.Gen
 
 namespace ProverAsm.Threads.Inv.Gen
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → BitVec 64 → L → L → M → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
+  {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop} {Hb : Nat → BitVec 64 → Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
 
 /-- **A move staying at its phase** (outside a claim), keeping the remembered generation, leaving the tracked
 bytes. -/
-theorem pub_stutter (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc) {S S' : Sys L M B G} {ps : Nat → Ph}
-    {ls : Nat → L} {jc : Nat → Nat} (hP : Pub A R C P V Prog Post S ps ls jc) {i : Nat} (hi : i < P.T)
-    {s l : L} {g : G} {es : List B} (hsd : SD A S S' i s g es) (hpv : PvK A R C P S S' i)
+theorem pub_stutter (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) {S S' : Sys L M B G} {ps : Nat → Ph}
+    {ls : Nat → L} {jc : Nat → Nat} (hP : Pub A R C P V Prog Post Hb S ps ls jc) {i : Nat} (hi : i < P.T)
+    {s l : L} {g : G} {es : List B} (hsd : SD A S S' i s g es) (hpv : PvK A R C P Hb S S' i)
     (hq : Q A R P s (S.view A i) es) (hk : C.rem l = C.rem (ls i)) (hnc : ∀ c, ps i ≠ .claim c) :
-    Pub A R C P V Prog Post S' (upd ps i (ps i)) (upd ls i l) jc :=
+    Pub A R C P V Prog Post Hb S' (upd ps i (ps i)) (upd ls i l) jc :=
   pub_quiet hL hC hP hi hsd hpv hq (fun h ↦ by subst h; exact ⟨hP.p0, rfl, rfl, Iff.rfl⟩)
     (fun h ↦ ⟨hP.pw i (by omega) hi, rfl, rfl⟩) (fun h j hj ↦ by subst h; exact hj)
     (fun h ho ↦ by subst h; exact hP.out ho) (fun h hs ↦ by rw [hk]; exact hP.rem i (by omega) hi hs)

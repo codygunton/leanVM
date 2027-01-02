@@ -15,7 +15,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → BitVec 64 → L → L → M → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
+  {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop} {Hb : Nat → BitVec 64 → Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
 
 /-- **A flush's data**: the bytes `N` the landed entry names (none if an empty group went). -/
 theorem flush_data (hL : Laws A R) {S S' : Sys L M B G} {i : Nat} (h : Flush A i S S')
@@ -59,11 +59,12 @@ theorem flush_data (hL : Laws A R) {S S' : Sys L M B G} {i : Nat} (h : Flush A i
 theorem td_sub {X : BitVec 64 → Prop} {g g' : List B} (h : TD R X g) (hs : g'.Sublist g) : TD R X g' := h.sublist hs
 
 /-- **After the publication, a flush keeps `Pub`.** -/
-theorem pub_flush (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc) (hok : P.Ok) {S S' : Sys L M B G}
-    {ps : Nat → Ph} {ls : Nat → L} {jc : Nat → Nat} (hP : Pub A R C P V Prog Post S ps ls jc) {i : Nat}
+theorem pub_flush (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.Ok) {S S' : Sys L M B G}
+    {ps : Nat → Ph} {ls : Nat → L} {jc : Nat → Nat} (hP : Pub A R C P V Prog Post Hb S ps ls jc) {i : Nat}
     (hi : i < P.T) (h : Flush A i S S')
-    (hpv : ∀ k < P.T, tbOf S' k = tbOf S k ∧ Agree R (C.pv (tbOf S k)) (S'.view A k) (S.view A k)) :
-    Pub A R C P V Prog Post S' ps ls jc := by
+    (hpv : ∀ k < P.T, tbOf S' k = tbOf S k ∧ Agree R (C.pv (tbOf S k)) (S'.view A k) (S.view A k))
+    (hvh : ∀ k < P.T, Agree R (Hb k) (S'.view A k) (S.view A k)) :
+    Pub A R C P V Prog Post Hb S' ps ls jc := by
   obtain ⟨N, hN, hm, hv, hE, hg, hthr⟩ := flush_data hL h (hP.td i hi)
   -- the landed entry names tracked bytes of claims' outputs only, and of claims whose buffer is `i`'s
   have hNt : ∀ x, N x → P.Trk x → (∃ c, P.Cl c ∧ P.wr c x) := fun x hx ht ↦ by
@@ -106,7 +107,8 @@ theorem pub_flush (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc) (hok : P.
         obtain ⟨t, ht, h2⟩ := h2
         exact .inr (.inr (.inl ⟨k, hk, h1, ⟨t, by rw [hthr]; exact ht, by
           rw [(hpv k hk).1]
-          exact hC.frame c _ _ _ _ _ h2 (fun x hx ↦ (ho x hx).symm) fun x hx ↦ ((hpv k hk).2 x hx).symm⟩,
+          exact hC.frame c _ _ _ _ _ _ h2 (fun x hx ↦ (ho x hx).symm) (fun x hx ↦ ((hpv k hk).2 x hx).symm)
+            fun x hx ↦ (hvh k hk x hx).symm⟩,
           fun j hj hjk ↦ hNoW c j (h3 j hj hjk)⟩))
       · have ho := hown c k hc (Classical.byCases (p := k = i) .inl fun h ↦ .inr (h3 i hi (Ne.symm h)))
         exact .inr (.inr (.inr ⟨by rw [hct]; exact h0, h1, k, hk, hC.postFrame c _ _ h2 fun x hx ↦ (ho x hx).symm,
@@ -119,7 +121,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → BitVec 64 → L → L → M → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
+  {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop} {Hb : Nat → BitVec 64 → Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
 
 theorem flat_sub_group {g1 g2 : List B} {e : B} (b a : List (List B)) :
     ∀ x ∈ (b ++ (g1 ++ g2) :: a).flatten, x ∈ (b ++ (g1 ++ e :: g2) :: a).flatten := by
@@ -168,7 +170,7 @@ theorem pre_trk {S S' : Sys L M B G} {ps : Nat → Ph} {ls : Nat → L} (hpre : 
 /-- **Before the publication, a flush keeps `Pre`, or lands the entry word's store: the publication.** -/
 theorem pre_flush (hL : Laws A R) (hok : P.Ok) {S S' : Sys L M B G} {ps : Nat → Ph} {ls : Nat → L}
     (hpre : Pre A R C P V S ps ls) {i : Nat} (hi : i < P.T) (h : Flush A i S S') :
-    Pre A R C P V S' ps ls ∨ Pub A R C P V Prog Post S' ps ls (fun _ ↦ 0) := by
+    Pre A R C P V S' ps ls ∨ Pub A R C P V Prog Post Hb S' ps ls (fun _ ↦ 0) := by
   obtain ⟨N, hN, hm, hv, hE, hg, -⟩ := flush_data hL h (hpre.td i hi)
   obtain ⟨-, -, hbj, hsh⟩ := flush_shape h
   have hE' : ∀ j, ∀ e ∈ (S'.buf j).flatten, ∀ x, R.Names e x → P.Trk x → e ∈ (S.buf j).flatten :=

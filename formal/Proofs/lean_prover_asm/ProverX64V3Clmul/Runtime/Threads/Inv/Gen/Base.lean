@@ -210,6 +210,68 @@ theorem lv_flush {X : BitVec 64 → Prop} {P Q : List B} {e : B} (hd : ∀ a ∈
 
 /-! ## Steps -/
 
+/-- **A step of thread `i`, with the library's state**: `step_shape`'s cases; a mode change keeps the library's state,
+a moving step leaves it at its successor's; a buffered step takes no region from the library on which another
+thread's buffer holds an entry (`Step.exec`'s `gives`); a step on memory is a draining one, a futex wake, or a
+woken thread's return. -/
+theorem step_shape_lib {S S' : Sys L M B G} {i : Nat} {t : Thr L} (h : Step A i S S') (ht : S.thr i = some t) :
+    (S'.mem = S.mem ∧ S'.buf = S.buf ∧ (∀ j, (S'.thr j).map Thr.st = (S.thr j).map Thr.st) ∧ S'.lib = S.lib) ∨
+    (∃ g l es, ¬ A.direct t.st ∧ Moves A t.tb S.lib (t.st, S.view A i) g (l, es) ∧
+      S'.mem = A.view S.mem (A.landed t.st g es) ∧
+      S'.buf i = (if (A.held t.st g es).isEmpty then S.buf i else S.buf i ++ [A.held t.st g es]) ∧
+      (∀ j, j ≠ i → S'.buf j = S.buf j) ∧ (S'.thr i).map Thr.st = some l ∧
+      (∀ j, j ≠ i → (S'.thr j).map Thr.st = (S.thr j).map Thr.st) ∧ S'.lib = g ∧
+      ∀ j, j ≠ i → ∀ e ∈ (S.buf j).flatten, ¬ A.gives S.lib g e) ∨
+    (∃ g l es, S.buf i = [] ∧ Moves A t.tb S.lib (t.st, S.mem) g (l, es) ∧ S'.mem = A.view S.mem es ∧
+      S'.buf i = [] ∧ (∀ j, j ≠ i → S'.buf j = S.buf j) ∧ (S'.thr i).map Thr.st = some l ∧
+      (∀ j, j ≠ i → (S'.thr j).map Thr.st = (S.thr j).map Thr.st) ∧ S'.lib = g ∧
+      (A.direct t.st ∨ A.wake t.st ≠ none ∨ t.mode = .woken)) ∨
+    (∃ g l m o, A.spawn t.tb S.lib (t.st, S.mem) g (l, m) o) := by
+  cases h with
+  | exec ht' _ _ _ _ hd hmv hg =>
+    rw [ht] at ht'; cases ht'
+    exact .inr (.inl ⟨_, _, _, hd, hmv, rfl, by simp [Sys.set], fun j hj ↦ by simp [Sys.set, hj],
+      by simp [Sys.set], fun j hj ↦ by simp [Sys.set, hj], rfl, hg⟩)
+  | execD ht' _ _ _ hb hd hmv hv =>
+    rw [ht] at ht'; cases ht'
+    exact .inr (.inr (.inl ⟨_, _, _, hb, hmv, hv.symm, by simp [Sys.set], fun j hj ↦ by simp [Sys.set, hj],
+      by simp [Sys.set], fun j hj ↦ by simp [Sys.set, hj], rfl, .inl hd⟩))
+  | sleep ht' _ hb _ _ =>
+    rw [ht] at ht'; cases ht'
+    refine .inl ⟨rfl, ?_, fun j ↦ ?_, rfl⟩
+    · funext j; by_cases hj : j = i
+      · subst hj; simp [Sys.set, hb]
+      · simp [Sys.set, hj]
+    · by_cases hj : j = i
+      · subst hj; simp [Sys.set, ht]
+      · simp [Sys.set, hj]
+  | wake W R ht' _ hb hw hmv hv _ _ _ =>
+    rw [ht] at ht'; cases ht'
+    refine .inr (.inr (.inl ⟨_, _, _, hb, hmv, hv.symm, hb, fun j _ ↦ rfl, by simp, fun j hj ↦ ?_, rfl,
+      .inr (.inl (by rw [hw]; simp))⟩))
+    simp only [hj, ↓reduceIte]
+    split
+    · cases S.thr j <;> rfl
+    · split
+      · cases S.thr j <;> rfl
+      · rfl
+  | spurious ht' _ =>
+    rw [ht] at ht'; cases ht'
+    refine .inl ⟨rfl, ?_, fun j ↦ ?_, rfl⟩
+    · funext j; by_cases hj : j = i
+      · subst hj; simp [Sys.set]
+      · simp [Sys.set, hj]
+    · by_cases hj : j = i
+      · subst hj; simp [Sys.set, ht]
+      · simp [Sys.set, hj]
+  | resume ht' hm hb hmv hv =>
+    rw [ht] at ht'; cases ht'
+    exact .inr (.inr (.inl ⟨_, _, _, hb, hmv, hv.symm, by simp [Sys.set], fun j hj ↦ by simp [Sys.set, hj],
+      by simp [Sys.set], fun j hj ↦ by simp [Sys.set, hj], rfl, .inr (.inr hm)⟩))
+  | spawn j ht' _ _ _ hs =>
+    rw [ht] at ht'; cases ht'
+    exact .inr (.inr (.inr ⟨_, _, _, _, hs⟩))
+
 /-- **A step of thread `i`**: modes only; or a buffered step on its view (the entries that land at once reaching
 memory, the rest its buffer); or a step on memory with its buffer empty; or a spawn. Only thread `i`'s state,
 its buffer and memory change, but modes. -/
@@ -224,49 +286,12 @@ theorem step_shape {S S' : Sys L M B G} {i : Nat} {t : Thr L} (h : Step A i S S'
       S'.buf i = [] ∧ (∀ j, j ≠ i → S'.buf j = S.buf j) ∧ (S'.thr i).map Thr.st = some l ∧
       ∀ j, j ≠ i → (S'.thr j).map Thr.st = (S.thr j).map Thr.st) ∨
     (∃ g l m o, A.spawn t.tb S.lib (t.st, S.mem) g (l, m) o) := by
-  cases h with
-  | exec ht' _ _ _ _ hd hmv _ =>
-    rw [ht] at ht'; cases ht'
-    exact .inr (.inl ⟨_, _, _, hd, hmv, rfl, by simp [Sys.set], fun j hj ↦ by simp [Sys.set, hj],
-      by simp [Sys.set], fun j hj ↦ by simp [Sys.set, hj]⟩)
-  | execD ht' _ _ _ hb _ hmv hv =>
-    rw [ht] at ht'; cases ht'
-    exact .inr (.inr (.inl ⟨_, _, _, hb, hmv, hv.symm, by simp [Sys.set], fun j hj ↦ by simp [Sys.set, hj],
-      by simp [Sys.set], fun j hj ↦ by simp [Sys.set, hj]⟩))
-  | sleep ht' _ hb _ _ =>
-    rw [ht] at ht'; cases ht'
-    refine .inl ⟨rfl, ?_, fun j ↦ ?_⟩
-    · funext j; by_cases hj : j = i
-      · subst hj; simp [Sys.set, hb]
-      · simp [Sys.set, hj]
-    · by_cases hj : j = i
-      · subst hj; simp [Sys.set, ht]
-      · simp [Sys.set, hj]
-  | wake W R ht' _ hb _ hmv hv _ _ _ =>
-    rw [ht] at ht'; cases ht'
-    refine .inr (.inr (.inl ⟨_, _, _, hb, hmv, hv.symm, hb, fun j _ ↦ rfl, by simp, fun j hj ↦ ?_⟩))
-    simp only [hj, ↓reduceIte]
-    split
-    · cases S.thr j <;> rfl
-    · split
-      · cases S.thr j <;> rfl
-      · rfl
-  | spurious ht' _ =>
-    rw [ht] at ht'; cases ht'
-    refine .inl ⟨rfl, ?_, fun j ↦ ?_⟩
-    · funext j; by_cases hj : j = i
-      · subst hj; simp [Sys.set]
-      · simp [Sys.set, hj]
-    · by_cases hj : j = i
-      · subst hj; simp [Sys.set, ht]
-      · simp [Sys.set, hj]
-  | resume ht' _ hb hmv hv =>
-    rw [ht] at ht'; cases ht'
-    exact .inr (.inr (.inl ⟨_, _, _, hb, hmv, hv.symm, by simp [Sys.set], fun j hj ↦ by simp [Sys.set, hj],
-      by simp [Sys.set], fun j hj ↦ by simp [Sys.set, hj]⟩))
-  | spawn j ht' _ _ _ hs =>
-    rw [ht] at ht'; cases ht'
-    exact .inr (.inr (.inr ⟨_, _, _, _, hs⟩))
+  rcases step_shape_lib h ht with ⟨h1, h2, h3, -⟩ | ⟨g, l, es, h1, h2, h3, h4, h5, h6, h7, -⟩ |
+      ⟨g, l, es, h1, h2, h3, h4, h5, h6, h7, -⟩ | h
+  · exact .inl ⟨h1, h2, h3⟩
+  · exact .inr (.inl ⟨g, l, es, h1, h2, h3, h4, h5, h6, h7⟩)
+  · exact .inr (.inr (.inl ⟨g, l, es, h1, h2, h3, h4, h5, h6, h7⟩))
+  · exact .inr (.inr (.inr h))
 
 /-- A step's entries that join the buffer give its byte over the view, when those that land at once do not name
 it. -/

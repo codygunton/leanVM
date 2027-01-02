@@ -134,7 +134,8 @@ variable {L M B G : Type}
 
 section
 variable (A : Arch L M B G) (R : Rd M B) (C : Cls L) (P : Site) (V : M)
-  (Prog : Nat → BitVec 64 → L → L → M → Prop) (Post : Nat → M → Prop)
+  (Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop) (Post : Nat → M → Prop)
+  (Hb : Nat → BitVec 64 → Prop)
 
 /-- The word at `a` in memory. -/
 abbrev W (S : Sys L M B G) (a : BitVec 64) : Nat := wd (R.byte S.mem) a
@@ -146,11 +147,11 @@ def tbOf (S : Sys L M B G) (i : Nat) : BitVec 64 := ((S.thr i).map Thr.tb).getD 
 def NoW (S : Sys L M B G) (j c : Nat) : Prop := ∀ e ∈ (S.buf j).flatten, ∀ x, R.Names e x → ¬ P.wr c x
 
 /-- **The ghost claim map, for claim `c`**: not drawn; held with its ticket by `i`; under way by `i` (its state in the
-claim, from its protocol state `ls i` at the call); done. -/
+claim, from its protocol state `ls i` at the call, holding the bytes `Hb i`); done. -/
 def ClaimSt (S : Sys L M B G) (ps : Nat → Ph) (ls : Nat → L) (c : Nat) : Prop :=
   (W R S P.ctr ≤ c ∧ Agree R (P.wr c) S.mem V ∧ ∀ j < P.T, NoW R P S j c) ∨
   (∃ i < P.T, ps i = .got c ∧ Agree R (P.wr c) S.mem V ∧ ∀ j < P.T, NoW R P S j c) ∨
-  (∃ i < P.T, ps i = .claim c ∧ (∃ t, S.thr i = some t ∧ Prog c (tbOf S i) (ls i) t.st (S.view A i)) ∧
+  (∃ i < P.T, ps i = .claim c ∧ (∃ t, S.thr i = some t ∧ Prog c (tbOf S i) (ls i) t.st (S.view A i) (Hb i)) ∧
     ∀ j < P.T, j ≠ i → NoW R P S j c) ∨
   (c < W R S P.ctr ∧ (∀ i < P.T, ¬ (ps i).holds c) ∧
     ∃ i < P.T, Post c (S.view A i) ∧ ∀ j < P.T, j ≠ i → NoW R P S j c)
@@ -191,7 +192,7 @@ structure Pub (S : Sys L M B G) (ps : Nat → Ph) (ls : Nat → L) (jc : Nat →
   rd : Agree R P.rd S.mem V
   bufT : ∀ i < P.T, ∀ e ∈ (S.buf i).flatten, ∀ x, R.Names e x → P.Trk x →
     (∃ c, P.Cl c ∧ P.wr c x) ∧ ((∃ c, ps i = .claim c) ∨ ps i = .take)
-  claims : ∀ c, P.Cl c → ClaimSt A R P V Prog Post S ps ls c
+  claims : ∀ c, P.Cl c → ClaimSt A R P V Prog Post Hb S ps ls c
   td : ∀ i < P.T, ∀ g ∈ S.buf i, TD R P.Trk g
   /-- Thread 0 drew its ticket past the tasks: every claim's ticket is drawn. -/
   drawn : (ps 0).d0 P.n → P.n ≤ W R S P.ctr
@@ -207,22 +208,38 @@ structure Priv (S : Sys L M B G) : Prop where
   buf : ∀ i < P.T, ∀ e ∈ (S.buf i).flatten, ∀ x, R.Names e x → ∀ j < P.T, j ≠ i → ¬ C.pv (tbOf S j) x
   td : ∀ i < P.T, ∀ g ∈ S.buf i, TD R (C.pv (tbOf S i)) g
 
+variable (Lo : G → BitVec 64 → Prop) in
+/-- **The bytes the threads hold** (`Hb i`, ghost: the blocks thread `i` took from the library in its claims, `Lo`
+the library's bytes): apart from each other, off the tracked bytes, every thread's private bytes, the bytes a free
+worker may write and the read-only bytes, none the library's; no other thread's buffer names one; no group of a thread's buffer has two entries on
+one byte it holds or of the library (so a block it takes back has no such pair); a thread that is not running is at
+a futex wait (so a claimer, which never waits, is running and no `resume` moves it). -/
+structure HeldOk (S : Sys L M B G) : Prop where
+  apart : ∀ i j, i < P.T → j < P.T → i ≠ j → ∀ x, Hb i x → ¬ Hb j x
+  off : ∀ i < P.T, ∀ x, Hb i x → ¬ P.Trk x ∧ (∀ tb, ¬ C.pv tb x) ∧ (∀ tb, ¬ C.own tb x) ∧ ¬ C.ro x
+  lib : ∀ i < P.T, ∀ x, Hb i x → ¬ Lo S.lib x
+  buf : ∀ j < P.T, ∀ e ∈ (S.buf j).flatten, ∀ x, R.Names e x → ∀ i < P.T, i ≠ j → ¬ Hb i x
+  td : ∀ i < P.T, ∀ g ∈ S.buf i, TD R (fun x ↦ Hb i x ∨ Lo S.lib x) g
+  run : ∀ i < P.T, ∀ t, S.thr i = some t → t.mode ≠ .run → A.wait t.st ≠ none
+
 /-- **The site's invariant**: the threads `0 .. T-1` and no other, at the states `ms`, each at a phase `ps i`
 read off its protocol state `ls i` (`Ph.pre`), which is its state but in a claim, thread 0 the dispatcher, and
 `Pre` (no join yet) or `Pub`, with the ghost counts of joins; no buffer of a thread that is not there; each free
 worker's buffer on its own bytes; the private bytes kept (`Priv`). In a claim the phase (with its ticket) and the
 protocol state (the one at the claim's call) are ghost, as `jc` is: the machine keeps no copy of either after the
-call, and the claimer's state is linked to them only by `ClaimSt`'s `Prog`. -/
-abbrev InvW (S : Sys L M B G) (ls ms : Nat → L) (ps : Nat → Ph) (jc : Nat → Nat) : Prop :=
+call, and the claimer's state is linked to them only by `ClaimSt`'s `Prog`. So are the bytes each thread holds
+(`Hb`, `HeldOk`). -/
+abbrev InvW (Lo : G → BitVec 64 → Prop) (S : Sys L M B G) (ls ms : Nat → L) (ps : Nat → Ph) (jc : Nat → Nat) : Prop :=
   (∀ j, (S.thr j).map Thr.st = if j < P.T then some (ms j) else none) ∧ (∀ j, P.T ≤ j → S.buf j = []) ∧
     (∀ i < P.T, C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0)) ∧
     (∀ i < P.T, (∀ c, ps i ≠ .claim c) → ms i = ls i) ∧
-    ((Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post S ps ls jc) ∧ OwnBuf R C P S ps ∧
-    Priv R C P S
+    ((Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post Hb S ps ls jc) ∧ OwnBuf R C P S ps ∧
+    Priv R C P S ∧ HeldOk A R C P Hb Lo S
 
 @[inherit_doc InvW]
-def Inv (S : Sys L M B G) : Prop :=
-  ∃ (ls ms : Nat → L) (ps : Nat → Ph) (jc : Nat → Nat), InvW A R C P V Prog Post S ls ms ps jc
+def Inv (Lo : G → BitVec 64 → Prop) (S : Sys L M B G) : Prop :=
+  ∃ (Hb : Nat → BitVec 64 → Prop) (ls ms : Nat → L) (ps : Nat → Ph) (jc : Nat → Nat),
+    InvW A R C P V Prog Post Hb Lo S ls ms ps jc
 
 end
 

@@ -175,13 +175,15 @@ end Site
 /-- **How the invariant reads a thread's state**: its phase (`none`: no place of the pool's protocol), the
 generation it remembers, whether it is a worker; and `own tb`, the bytes a free worker whose thread pointer is `tb`
 may write: its own (its stack, its thread-locals) and those of the pool's that an idle worker writes, the same for
-every site; and `pv tb`, the thread's private bytes (its stack, its thread-locals), which no other thread writes. -/
+every site; and `pv tb`, the thread's private bytes (its stack, its thread-locals), which no other thread writes;
+and `ro`, the bytes any thread may read that no thread takes from the library (the image's read-only data). -/
 structure Cls (L : Type) where
   ph : L → Option Ph
   rem : L → Nat
   wk : L → Bool
   own : BitVec 64 → BitVec 64 → Prop
   pv : BitVec 64 → BitVec 64 → Prop
+  ro : BitVec 64 → Prop
 
 variable {L M B G : Type}
 
@@ -272,32 +274,69 @@ def CStep (c : Nat) (tb : BitVec 64) (s : L) (g : G) (es : List B) : Prop :=
     (∀ e ∈ es, ∀ x, R.Names e x → ∀ tb', tb' ≠ tb → ¬ C.pv tb' x) ∧ TD R (C.pv tb) es ∧
     ∀ e ∈ es, A.now s g e = true → ∀ x, R.Names e x → ¬ P.Trk x ∧ ∀ tb', ¬ C.pv tb' x
 
+/-- **Bytes a thread may hold at the library's state `g`**: none the library's, none tracked, private, a free
+worker's or read-only (`HeldOk`'s facts of one thread's held bytes). -/
+def HOk (Lo : G → BitVec 64 → Prop) (g : G) (H : BitVec 64 → Prop) : Prop :=
+  ∀ x, H x → ¬ Lo g x ∧ ¬ P.Trk x ∧ (∀ tb, ¬ C.pv tb x) ∧ (∀ tb, ¬ C.own tb x) ∧ ¬ C.ro x
+
+/-- **A claim's step, as the held bytes need it** (the claimer's held bytes from `H` to `H'`, `Lo` the library's
+bytes, from `g` to `g'`): its entries name tracked bytes, its private bytes, its held bytes and the library's; a byte it
+newly holds was the library's, taken by a call (not a direct step, not a futex wake) that `gives` every entry on
+it, and is off the library after, off the tracked bytes, every private byte, every byte a free worker may write and
+the read-only bytes;
+the library takes back only bytes it held; the entries that join the buffer name no byte of the library after the
+step and no two of them one held byte; those that land at once name no held byte. -/
+def HStep (Lo : G → BitVec 64 → Prop) (tb : BitVec 64) (s : L) (g g' : G) (es : List B)
+    (H H' : BitVec 64 → Prop) : Prop :=
+  (∀ e ∈ es, ∀ x, R.Names e x → P.Trk x ∨ C.pv tb x ∨ H x ∨ H' x ∨ Lo g x ∨ Lo g' x) ∧
+  (∀ x, H' x → H x ∨ (Lo g x ∧ ¬ A.direct s ∧ A.wake s = none ∧
+    ∀ e, R.Names e x → A.gives g g' e)) ∧
+  (∀ x, H' x → ¬ Lo g' x ∧ ¬ P.Trk x ∧ (∀ tb', ¬ C.pv tb' x) ∧ (∀ tb', ¬ C.own tb' x) ∧ ¬ C.ro x) ∧
+  (∀ x, Lo g' x → Lo g x ∨ H x) ∧ (∀ e ∈ A.held s g' es, ∀ x, R.Names e x → ¬ Lo g' x) ∧
+  (∀ e ∈ es, A.now s g' e = true → ∀ x, R.Names e x → ¬ H' x) ∧ TD R H' (A.held s g' es)
+
 /-- **The claims' sequential facts**, for the state `V` thread 0 published and the library's states `Lc` in which the
 claims' calls hold (kept by every move of a thread at a phase: `keep`). `Prog c tb k s m`: the claimer, its thread
 pointer `tb`, at the call `k` (its protocol state, ghost), stands in claim `c` at `s` with the view `m`. It is stable
 off the claim's bytes and the claimer's private bytes, started by the claim's call (the move from `got c` to no
 phase) from a view agreeing with `V`; while the claimer is not back in `drain` (`take`) each move is a claim's step
-(`CStep`), keeps `Lc` and `Prog`, and spawns nothing; back in `drain`, the claimer has the generation and kind of
+(`CStep`), keeps `Lc`, goes to no phase or `take`, keeps `Prog` with the bytes the claimer holds after it when
+they were `HOk` before (`HStep`), and spawns nothing; back in `drain`, the claimer has the generation and kind of
 its call, and its view `Post c`, itself stable off the claim's bytes. -/
-structure Claims (V : M) (Prog : Nat → BitVec 64 → L → L → M → Prop) (Post : Nat → M → Prop) (Lc : G → Prop) :
-    Prop where
-  frame : ∀ c tb k l m m', Prog c tb k l m → Agree R (P.Xc c) m m' → Agree R (C.pv tb) m m' → Prog c tb k l m'
+structure Claims (V : M) (Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop) (Post : Nat → M → Prop)
+    (Lc : G → Prop) (Lo : G → BitVec 64 → Prop) : Prop where
+  frame : ∀ c tb k l m m' H, Prog c tb k l m H → Agree R (P.Xc c) m m' → Agree R (C.pv tb) m m' → Agree R H m m' →
+    Prog c tb k l m' H
   postFrame : ∀ c m m', Post c m → Agree R (P.Xc c) m m' → Post c m'
   keep : ∀ tb g s m g' l es p, C.ph s = some p → Moves A tb g (s, m) g' (l, es) → Lc g → Lc g'
-  start : ∀ c tb g s m g' l es, P.Cl c → C.ph s = some (.got c) → Moves A tb g (s, m) g' (l, es) →
-    C.ph l = none → Agree R (P.Xc c) m V → Lc g → Prog c tb s l (A.view m es)
-  step : ∀ c tb k g s m g' l es, Prog c tb k s m → C.ph s ≠ some .take → Moves A tb g (s, m) g' (l, es) → Lc g →
-    CStep A R C P c tb s g' es ∧ Lc g' ∧ Prog c tb k l (A.view m es)
-  spawn : ∀ c tb k s m, Prog c tb k s m → C.ph s ≠ some .take → ∀ g d g' l m' o, ¬ A.spawn tb g (s, d) g' (l, m') o
-  done : ∀ c tb k s m, Prog c tb k s m → C.ph s = some .take → Keep C k s ∧ Post c m
-  noPh : ∀ c tb k s m, Prog c tb k s m → C.ph s = none ∨ C.ph s = some .take
-  wait : ∀ c tb k s m, Prog c tb k s m → C.ph s ≠ some .take → A.wait s = none
+  start : ∀ c tb g s m g' l es H, P.Cl c → C.ph s = some (.got c) → Moves A tb g (s, m) g' (l, es) →
+    C.ph l = none → Agree R (P.Xc c) m V → Lc g → Prog c tb s l (A.view m es) H
+  step : ∀ c tb k g s m g' l es H, Prog c tb k s m H → C.ph s ≠ some .take → Moves A tb g (s, m) g' (l, es) → Lc g →
+    CStep A R C P c tb s g' es ∧ Lc g' ∧ (C.ph l = none ∨ C.ph l = some .take) ∧
+      (HOk C P Lo g H → ∃ H', Prog c tb k l (A.view m es) H' ∧ HStep A R C P Lo tb s g g' es H H')
+  spawn : ∀ c tb k s m H, Prog c tb k s m H → C.ph s ≠ some .take → ∀ g d g' l m' o,
+    ¬ A.spawn tb g (s, d) g' (l, m') o
+  done : ∀ c tb k s m H, Prog c tb k s m H → C.ph s = some .take → Keep C k s ∧ Post c m
+  noPh : ∀ c tb k s m H, Prog c tb k s m H → C.ph s = none ∨ C.ph s = some .take
+  wait : ∀ c tb k s m H, Prog c tb k s m H → C.ph s ≠ some .take → A.wait s = none
+
+/-- **The moves at a phase, as the held bytes need them** (`Lo` the library's bytes): a move of a thread at a phase
+names only tracked bytes, its own private bytes, the bytes a free worker may write, and the library's bytes before or
+after it; it gives no byte back to the library; the entries that join the buffer name no byte of the library after it.
+-/
+structure HeldCls (Lo : G → BitVec 64 → Prop) : Prop where
+  wr : ∀ tb g s m g' l es p, C.ph s = some p → Moves A tb g (s, m) g' (l, es) →
+    ∀ e ∈ es, ∀ x, R.Names e x → P.Trk x ∨ C.pv tb x ∨ C.own tb x ∨ Lo g x ∨ Lo g' x
+  lo : ∀ tb g s m g' l es p, C.ph s = some p → Moves A tb g (s, m) g' (l, es) → ∀ x, Lo g' x → Lo g x
+  held : ∀ tb g s m g' l es p, C.ph s = some p → Moves A tb g (s, m) g' (l, es) →
+    ∀ e ∈ A.held s g' es, ∀ x, R.Names e x → ¬ Lo g' x
 
 variable {A R C P} in
-theorem Claims.not_out {V : M} {Prog : Nat → BitVec 64 → L → L → M → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
-    (hC : Claims A R C P V Prog Post Lc) {c : Nat} {tb : BitVec 64} {k s : L} {m : M} (h : Prog c tb k s m) :
-    C.ph s ≠ some .out := fun ho ↦ by
-  rcases hC.noPh _ _ _ _ _ h with h' | h' <;> rw [ho] at h' <;> cases h'
+theorem Claims.not_out {V : M} {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop}
+    {Post : Nat → M → Prop} {Lc : G → Prop} {Lo : G → BitVec 64 → Prop}
+    (hC : Claims A R C P V Prog Post Lc Lo) {c : Nat} {tb : BitVec 64} {k s : L} {m : M} {H : BitVec 64 → Prop}
+    (h : Prog c tb k s m H) : C.ph s ≠ some .out := fun ho ↦ by
+  rcases hC.noPh _ _ _ _ _ _ h with h' | h' <;> rw [ho] at h' <;> cases h'
 
 end
 

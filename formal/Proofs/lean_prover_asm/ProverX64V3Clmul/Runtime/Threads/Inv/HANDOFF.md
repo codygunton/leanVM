@@ -104,29 +104,26 @@ x86 side:
      at `__tls_get_addr@PLT` RunStepOff's step1In jumps into the library, where no RunStepOff step exists.
 4. `claims_of` (ClaimRun.lean) is restated for the ghost fields (hstart, hcs, hsp, hwt, hph, hnq, hend, hpost) over
    the OLD ClaimProg; redo it over ClaimGo (3), after the ghost `Hb` (4a).
-4a. **The held-bytes ghost `Hb`: WIP, not landed.** Patch on pfv-a: `~/prover-fv/patches/poolinv6-ghost-wip.patch`
-   (against 192d37fba8, files under Inv/Gen). Design (Main approved the ghost; `claimsFreeFenced` approved on
-   condition of agent StreamFenceScan's scan; do not rely on it before):
-   - Gen param `Lo : G → BitVec 64 → Prop` (the library's bytes; x86 `Call.own`); `Prog` gets the claimer's held set
-     (`Prog c tb k l m H`); `ClaimSt`/`Pub` take `Hb : Nat → BitVec 64 → Prop` (claimer `i`'s `Prog .. (Hb i)`);
-     `InvW A R C P V Prog Post Hb Lo S ls ms ps jc` adds `HeldOk` (apart; off Trk, every pv, every own; off
-     `Lo S.lib`; no other buffer names `Hb i`; no buffer holds a streaming entry on `Lo S.lib`); `Inv .. Lo S := ∃ Hb ..`.
-   - `Claims` (with `Lo`): `frame` also over `Agree H`; `start` for any `H`; `step` returns `H'` and `HStep` (entries
-     on Trk/pv/H/H'/Lo g/Lo g'; new held bytes were `Lo g`, taken by a non-direct call that `gives` every plain entry;
-     `H'` off `Lo g'`, Trk, pv, own; `Lo g' ⊆ Lo g ∪ H`; own streaming entries off `Lo g'`; `now` entries off `H'`).
-     `HeldCls A R C P Lo` (phase moves name Trk/pv/own/Lo g/Lo g' and free nothing).
-   - Done in the patch: Inv.lean, Site.lean, Next.lean (`PvK` carries `Agree (Hb j)`; `claimSt_next`, `pub_next`
-     to a new `Hb'`), PubClaim (`pub_claim` to `upd Hb i H'`), PubMove (`hownH`), Flush (`hvh`), the rest by sed.
-     Red: PubWord 85-86 (`omega` in `pub_join` lost `hs1`: cause not found). To do: Keep (`priv_sd` with the
-     held-avoid hypothesis, a `held_sd` lemma for HeldOk along a step, inv_sd/inv_cstep/inv_flush_w/inv_move_w),
-     Frame (`step_keep`/`flush_keep` give `Agree (Hb j)`), Out/Win/Live/LiveOut/Upto/Window/After/ClaimRun/Abs.
-   - Two gaps found: (1) `step_shape` does not return `Step.exec`'s `gives` guard (needed for a newly held block vs
-     the other buffers): extend it; (2) a claimer's move by `resume` (mode `woken`) has no `gives` guard: show a
-     claimer is never woken (claims never wait, `Claims.wait`) or add it to the invariant. (3) A streaming entry of
-     the claimer's OWN buffer on a block it frees is not excluded by any Claims field: premise `FreeNt` of the move
-     lemmas, owed from `claimsFreeFenced`.
-   - For AltLib2: `others_free_apart` (a worker's claim frees only within its own `Hb j`, apart from thread 0's held
-     blocks) follows from `HeldOk.apart` + `HStep`'s `Lo g' ⊆ Lo g ∪ H`; not stated yet.
+4a. **The held-bytes ghost `Hb` (landed).** `Gen` parameter `Lo : G → BitVec 64 → Prop` (the library's bytes; x86
+   `Call.own`); `InvW .. Hb Lo ..` adds `HeldOk` (`Inv.lean`): held sets apart; off `Trk`, every `pv`, every `own` and
+   the new `Cls.ro` (the read-only bytes any thread may read); off `Lo S.lib`; no other buffer names one; each
+   thread's groups `TD` on its held bytes and the library's; `run` (a thread not running is at a futex wait).
+   - `Held.lean`: `held_flush`, `run_step`, `held_phase` (`HeldCls`), `held_claim` (`HStep`), `HeldOk.hok`,
+     `phase_names`, `claim_names`; `Keep.lean` `others_free_apart` (for AltLib2: a move of thread `i ≠ k` gives back to
+     the library no byte `k` holds).
+   - `Claims.step` returns `CStep`, `Lc g'`, the next phase (none or `take`) and, when the held bytes are `HOk`
+     before, `H'` with `Prog .. H'` and `HStep`. `HStep` asks a newly held byte to come from a non-direct step that
+     is not a futex wake and `gives` every entry of it; G2's `gives` (698f68883a) holds back every entry of another
+     thread, so no streaming gap is left and `claimsFreeFenced` is dropped (the plan owner's G2).
+   - The three gaps: (1) `step_shape_lib` returns `Step.exec`'s guard and the library's state; (2) a claimer is never
+     woken (`HeldOk.run` + `Claims.wait`), in `inv_cstep`; (3) closed by G2.
+   - Upper layers: `Frame` (`step_keep`/`flush_keep` give `Agree (Hb j)`), `Upto` (`Fr` has the held bytes;
+     `AtomFacts` now bound a step's reads by `Trk ∨ pv ∨ own ∨ ro` at a phase and `∨ H` in a claim, so no thread reads
+     another's held block), `Window`/`After` (`X64Inst.held : HeldCls`), `ClaimRun.claims_of` (old form: runs that take
+     no block, `hhs`).
+   - Not done: `Gen.others_keep_live` (a move of another thread keeps thread 0's live blocks live with their sizes:
+     needs `HStep`/`HeldCls` to speak of blocks, not bytes; AltLib2 carries it as its premise).
+   - `inv_start` asks two S0 facts more: `TD` on the library's bytes in each group, and `run`.
 5. The ~20 easy `Classified` cases (Classify.lean has 5), `ownE`; the other fields; stage 4 (recorded-host
    premises; examples: Legal at `out` with two threads, AftSt; one claim example per kind: tls (RoundMsg or
    MleEvalPar), allocator (FillStrips or Tramp.Run), destructor (GatheredRun seg 1)).
@@ -165,4 +162,4 @@ the frame over `Xc c ∪ pv tb`, and fix what the concrete `Gen.Cls` must record
 
 ## Measured
 
-`Inv/`: 7,550 lines (ghost claims landed); `Upto.lean` about 290, `ClaimRun.lean` about 140.
+`Inv/`: 8,340 lines (held-bytes ghost landed); `Upto.lean` about 290, `ClaimRun.lean` about 140.
