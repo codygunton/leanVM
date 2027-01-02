@@ -36,7 +36,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Fast.Keccak
 
 /-- `E` with its regions renamed: region `i` is `E`'s region `π[i]`, the read-only regions `ro`. -/
 def renEnv (E : Env) (π : List Nat) (ro : List Nat) : Env :=
-  { E with regions := π.map fun r => E.regions.getD r (0, 0), roRegions := ro }
+  { E with regions := π.map fun r => E.regions.getD r (0, 0), roRegions := ro, roBytes := [] }
 
 /-- A value with no atom of the machine, its region pointers renamed by `π`. -/
 def renSym (π : List Nat) : Sym → Option Sym
@@ -71,7 +71,7 @@ def renOk (π : List Nat) (S T : SState) : Bool :=
     T.known.all (fun w => (π[w.r]?).any fun j => (renSym π w.v).any fun v =>
       S.known.contains ⟨j, w.off, w.n, v⟩) &&
     T.vregs.all (fun e => e.2 == mkLanes 8 (Sym.vreg e.1)) &&
-    π.Nodup && (List.range π.length).all fun i => T.roRegions.contains i ||
+    T.roBytes.isEmpty && π.Nodup && (List.range π.length).all fun i => T.roRegions.contains i ||
       !(S.roRegions.contains (π.getD i 0))
 
 variable [Kraken.Labels]
@@ -141,7 +141,7 @@ theorem match_ren {E : Env} {S T : SState} {m : MachineData} {π : List Nat}
     Match (renEnv E π T.roRegions) T m ∧ (renEnv E π T.roRegions).WFRo := by
   simp only [renOk, Bool.and_eq_true, List.all_eq_true, beq_iff_eq, List.isEmpty_iff,
     Option.any_eq_true, decide_eq_true_eq] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hrg, hfT⟩, hmT⟩, hreg⟩, hlab⟩, hbd⟩, hal⟩, hkn⟩, hvr⟩, hnd⟩, hro⟩ := h
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hrg, hfT⟩, hmT⟩, hreg⟩, hlab⟩, hbd⟩, hal⟩, hkn⟩, hvr⟩, hrb⟩, hnd⟩, hro⟩ := h
   have hwf' : (renEnv E π T.roRegions).WFRo := by
     refine ⟨fun r b n hb => ?_, fun r b n hb i hi => ?_, fun r r' b b' n n' hr hne hb hb' => ?_⟩
     · obtain ⟨j, -, hj | ⟨-, rfl, rfl⟩⟩ := regions_renEnv hb
@@ -172,7 +172,7 @@ theorem match_ren {E : Env} {S T : SState} {m : MachineData} {π : List Nat}
       · exact .inl (by simp)
   refine ⟨⟨fun r v hv => ?_, ?_, fun i n hi => ?_, fun r b n hb i hi => ?_, fun l i hl => ?_,
     fun x B hx => ?_, fun x r o hx => ?_, fun a _ => ?_, fun w hw i hi => ?_, rfl,
-    fun r ls hl j hj => ?_, hm.df⟩, hwf'⟩
+    fun r ls hl j hj => ?_, hm.df, hrb⟩, hwf'⟩
   · have := hrg r (mem_allRegs r)
     rw [hv] at this
     simp only [Bool.or_eq_true, beq_iff_eq, Option.any_eq_true, beq_iff_eq] at this
@@ -254,7 +254,7 @@ theorem renEnv_acc {Rd Wr : BitVec 64 → Prop} {A : Cut2} {g : Nat → BitVec 6
       ∀ q, (renEnv (A.env g d ret) π T.roRegions).Wr q → Wr q := by
   simp only [renOk, Bool.and_eq_true, List.all_eq_true] at hok
   have hro := hok.2
-  refine ⟨fun q ⟨r, b, n, hb, i, hi, he⟩ => ?_, fun q ⟨r, b, n, hb, hr, i, hi, he⟩ => ?_⟩ <;> subst he
+  refine ⟨fun q ⟨r, b, n, hb, i, hi, he⟩ => ?_, fun q ⟨r, b, n, hb, hr, i, hi, he, _⟩ => ?_⟩ <;> subst he
   · obtain ⟨j, -, hj | ⟨-, -, rfl⟩⟩ := regions_renEnv hb
     · exact (hin j b n hj i hi).1
     · omega

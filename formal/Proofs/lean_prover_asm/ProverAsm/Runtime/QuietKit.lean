@@ -739,7 +739,7 @@ theorem rd_sub {d : MachineData} {q : BitVec 64} (h : (K.env d).Rd q) : Counts K
 
 theorem wr_sub {d : MachineData} {q : BitVec 64} (h : (K.env d).Wr q) :
     InRange (K.p + BitVec.ofNat 64 poolEntry) 8 q := by
-  obtain ⟨r, b, n, hr, hro, i, hi, rfl⟩ := h
+  obtain ⟨r, b, n, hr, hro, i, hi, rfl, -⟩ := h
   have hlt : r < K.offs.length + 2 := by
     have := (List.getElem?_eq_some_iff.mp hr).1
     simpa [Ctx.env, Env.ofMachine, regions] using this

@@ -97,6 +97,7 @@ def _root_.NativeRustcX64.Sym.SState.ren (ρ : RegRen) (S : SState) : SState whe
   aliases := S.aliases.map fun a ↦ (a.1.ren ρ.f, a.2)
   roRegions := S.roRegions
   vregs := S.vregs.map fun v ↦ (v.1, v.2.map (·.ren ρ.f))
+  roBytes := S.roBytes
 
 /-! ## Leaves -/
 
@@ -145,6 +146,7 @@ structure LeafAs (ρi ρo : RegRen) (lf lf' : Leaf) : Prop where
   labels : lf'.S.labels = lf.S.labels
   known : lf.S.known = []
   roRegions : lf'.S.roRegions = lf.S.roRegions
+  roBytes : lf'.S.roBytes = lf.S.roBytes
   stop : ∀ env : Env, StopAs ρi env lf.stop lf'.stop
 
 /-- Each leaf of `Ls'` says what the leaf of `Ls` at its place says, read through that leaf's renaming. -/
@@ -313,6 +315,7 @@ theorem _root_.NativeRustcX64.Sym.Match.ren {ρ : RegRen} {env : Env} {S : SStat
     rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_map]
     cases ls0[j]? <;> rfl
   df := h.df
+  roBytes := h.roBytes
 
 /-! ## The leaves -/
 
@@ -358,7 +361,8 @@ theorem LeafAs.holds {ρi ρo : RegRen} {lf lf' : Leaf} (h : LeafAs ρi ρo lf l
         known := fun w hw ↦ by rw [show lf.plain.S.known = [] from h.known] at hw; cases hw
         roRegions := h.roRegions.symm.trans hm.roRegions
         vregs := fun _ _ hl ↦ by cases hl
-        df := hm.df }
+        df := hm.df
+        roBytes := h.roBytes.symm.trans hm.roBytes }
   · have hst := h.stop env
     show Stop.Ok _ k _ lf.stop
     revert hp hst
@@ -457,7 +461,8 @@ theorem WalksAs.only {ρi : RegRen} {code : List Directive} {i : Nat} {S0 : SSta
             known := g1.known
             roRegions := g1.roRegions
             vregs := g1.vregs
-            df := g1.df }
+            df := g1.df
+            roBytes := g1.roBytes }
   have k0 := key hL hret cont
   exact h hp hwf k0.1 hpc hm k0.2
 
@@ -506,6 +511,7 @@ macro "leaf_as_of " c:term ", " r:term : tactic => `(tactic| exact
     labels := rfl
     known := rfl
     roRegions := rfl
+    roBytes := rfl
     stop := fun env ↦ by first | exact rfl | exact ⟨rfl, rfl⟩ })
 
 /-- `LeafAs` for a leaf whose conditions and registers are the renamed leaf's terms. -/

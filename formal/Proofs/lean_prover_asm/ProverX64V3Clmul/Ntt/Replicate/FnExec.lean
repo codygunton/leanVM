@@ -2,6 +2,7 @@ module
 
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Div
+public import Elf.X64.Sym.Cfg.AccRoB
 public import ProverX64V3Clmul.Pool.Basic
 public import ProverX64V3Clmul.Pool.GPowers.Exec
 public import Bridge.ProverAsm.Statement.Runtime.Pool
@@ -11,6 +12,7 @@ public import ProverX64V3Clmul.Ntt.Replicate.Arith
 import ProverAsm.Heavy
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Div
+public meta import Elf.X64.Sym.Cfg.AccRoB
 public meta import ProverX64V3Clmul.Pool.Basic
 public meta import ProverX64V3Clmul.Pool.GPowers.Exec
 public meta import Bridge.ProverAsm.Statement.Runtime.Pool
@@ -83,6 +85,13 @@ sym_walk wDiv32 := run code jt cuts 25 (divS 0 1 wEntry.S1)
 sym_walk wTask := run code jt cuts 52 taskS
 sym_walk wLock := run code jt cuts 68 lockS
 sym_walk wUnlock := run code jt cuts 127 unlockS
+-- The release with the generation and `Pool::entry` read-only (`runRoB`): its stores miss them.
+sym_walk wUnlockB := runRoB code jt cuts 127 unlockS [(0, 0, 8), (0, 256, 8)]
+
+/-- The release's walk stores to neither the generation nor `Pool::entry`: re-run with them read-only it has the same
+leaves. -/
+public theorem wUnlockB_eq : runRoB code jt cuts 127 unlockS [(0, 0, 8), (0, 256, 8)] = run code jt cuts 127 unlockS :=
+  wUnlockB.trans wUnlock.symm
 sym_walk wInl0 := run code jt cuts 176 inl0S
 sym_walk wInlHead := run code jt cuts 212 headS
 sym_walk wInl64 := run code jt cuts 223 (divS 0 1 wInlHead.S2)

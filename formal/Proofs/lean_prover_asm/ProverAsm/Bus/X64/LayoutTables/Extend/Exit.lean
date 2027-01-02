@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.Extend.Loop
+public import Elf.X64.Sym.Cfg.Acc
 public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
@@ -67,11 +68,12 @@ theorem hts_post {d : DataMem} {p : BitVec 64} {ts' : List (Option Node)} (hsl :
 sym_walk wDone := run code (jumpTable code) cuts done.i done.S
 
 /-- **The return** from `done`: `SpecExtendPost`. -/
-theorem done_step (hp : Placed code k) (h : SpecExtendPre rt S H σ0 b l fs ts hs m0)
+theorem done_stepR {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
+    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s) (hp : Placed code k) (h : SpecExtendPre rt S H σ0 b l fs ts hs m0)
     (hC : Ctx 96 S [] (σX σ0 b) m0)
     (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) done (DoneP W rt σ0 b l fs m0) g st
-        (rtRel (σX σ0 b).own)) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+        (rtRel (σX σ0 b).own)) (hin : done.In Rd Wr g) :
+    Eventually tr (fun st' => st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       SpecExtendPost rt S σ0 b l fs m0 st'.data ∧
         (W ∨ UsizeAt st'.data.dmem (reg m0 .rdi) b.cap)) st := by
   have hc : Std done = true := by decide
@@ -84,7 +86,7 @@ theorem done_step (hp : Placed code k) (h : SpecExtendPre rt S H σ0 b l fs ts h
   have hb1 : (done.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by
     show some (g 5, 24) = _
     rw [h5]
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wDone ⟨trivial, trivial⟩ ?_
+  refine At2.walkR hlift hp hA hin (cuts := cuts) (jt := jumpTable code) wDone ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hok : exitOk 96 done.toCut wDone.S0 (.var 16) [(1, 16, 24)] = true := by decide +kernel
   obtain ⟨e1, e2, e3, e4⟩ := hA.exit hm hpc hok
@@ -167,6 +169,16 @@ theorem done_step (hp : Placed code k) (h : SpecExtendPre rt S H σ0 b l fs ts h
   · obtain ⟨rest, -, hP⟩ := hsw
     exact ⟨hP.mem_iff.mpr (List.mem_append_left _ (List.mem_append_left _ hx)),
       fun i hi => hk _ ((hnb x (List.mem_append_left _ hx)).1 i hi), (hnb x (List.mem_append_left _ hx)).2.1⟩
+
+theorem done_step (hp : Placed code k) (h : SpecExtendPre rt S H σ0 b l fs ts hs m0)
+    (hC : Ctx 96 S [] (σX σ0 b) m0)
+    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) done (DoneP W rt σ0 b l fs m0) g st
+        (rtRel (σX σ0 b).own)) :
+    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+      SpecExtendPost rt S σ0 b l fs m0 st'.data ∧
+        (W ∨ UsizeAt st'.data.dmem (reg m0 .rdi) b.cap)) st :=
+  done_stepR (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (fun _ _ h ↦ Kraken.Effects.AllAcc.step1 h) hp h hC hA
+    fun _ _ _ _ _ _ ↦ ⟨trivial, fun _ ↦ trivial⟩
 
 omit [TakesAlloc Stp] in
 /-- **`spec_extend_spec` for each set `Stp` of stops that has the failed allocations.** -/

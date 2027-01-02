@@ -48,7 +48,7 @@ theorem join_in (hp : Placed Closure0Closure1Closure12.code k) (hb : reg m .r14 
       obtain ⟨rfl, rfl⟩ := hr
       exact inRange_ofNat hi (by decide)
     | _ + 1, hr => simp at hr
-  · obtain ⟨r, b, n, hr, -, i, hi, rfl⟩ := hq
+  · obtain ⟨r, b, n, hr, -, i, hi, rfl, -⟩ := hq
     match r, hr with
     | 0, hr =>
       simp at hr
@@ -72,7 +72,7 @@ theorem exit_in (hp : Placed Closure0Closure1Closure12.code k) (hb : reg m .r14 
       obtain ⟨rfl, rfl⟩ := hr
       exact inRange_ofNat hi (by decide)
     | _ + 1, hr => simp at hr
-  · obtain ⟨r, b, n, hr, -, i, hi, rfl⟩ := hq
+  · obtain ⟨r, b, n, hr, -, i, hi, rfl, -⟩ := hq
     match r, hr with
     | 0, hr =>
       simp at hr

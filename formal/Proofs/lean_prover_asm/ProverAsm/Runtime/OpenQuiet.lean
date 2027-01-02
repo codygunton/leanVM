@@ -144,7 +144,7 @@ theorem drain_ok (hK : K.Ok) {fin : Vals} {c : RelRegOrMem} (h : callDrain K.C f
   have hwf := wf_one (K := K) (t := t) (w := w) (d := d) (slot_nw hK) (slot_map hK hs.mem.mem) [] (Host.addrOf (k + i + 1)).toBitVec
   have hr := stepOp_ok (w := .W64) (.call (.rel c')) _ S _ d ⟨Host.addrOf (k + i), Host.addrOf (k + i + 1)⟩ hwf hm hst fun _ _ ↦ rfl
   have hr' := (hr.mono (Wr' := InRange (K.F - 8#64) 8) (fun _ h ↦ h) fun q hq ↦ by
-    obtain ⟨r, b, n, hr, -, j, hj, rfl⟩ := hq
+    obtain ⟨r, b, n, hr, -, j, hj, rfl, -⟩ := hq
     obtain ⟨-, rfl, rfl⟩ := one_region hr
     exact inRange_at hj (by decide)) |> allAcc_imp (Q := AtDrain K) fun st hst' ↦ ?post
   case post =>
@@ -265,7 +265,7 @@ theorem sys_ok (hK : K.Ok) {c : RelRegOrMem} {outs : List (Nat × St)} (h : call
       · exact absurd (List.mem_singleton_self 1) hro }
   have hr := stepOp_ok (w := .W64) (.call c) _ S _ d ⟨Host.addrOf (k + i), Host.addrOf (k + i + 1)⟩ hwf hm hst fun _ _ ↦ rfl
   have hr' := (hr.mono (Wr' := InRange (K.F - 8#64) 8) (fun _ h ↦ h) fun q hq ↦ by
-    obtain ⟨r, b, n, hr, hro, j, hj, rfl⟩ := hq
+    obtain ⟨r, b, n, hr, hro, j, hj, rfl, -⟩ := hq
     obtain ⟨rfl, ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩⟩ := two_regions hr
     · exact inRange_at hj (by decide)
     · exact absurd (List.mem_singleton_self 1) hro) |> allAcc_imp (Q := AtSys K t w s (Host.addrOf (k + i + 1))) fun st hst' ↦ ?post
@@ -748,7 +748,7 @@ theorem opening_ok (hf : Frag f k) (hK : K.Ok) {s1 : St} (h : opening f i s = so
     rw [hae _ hE, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
   have hwf := wf_one (K := K) (t := t) (w := w) (d := d) hn (fun j hj ↦ hs.mem.mem.map .pool _ (hin _ (inRange_at hj (by decide)))) [] 0#64
   have hr := (instr_ok ⟨Host.addrOf (k + i), Host.addrOf (k + i + 1)⟩ hwf hm hst nofun).mono (Wr' := InRange (K.p + BitVec.ofNat 64 256) 8) (fun _ h ↦ h) fun q hq ↦ by
-    obtain ⟨r, b, n, hr, -, j, hj, rfl⟩ := hq
+    obtain ⟨r, b, n, hr, -, j, hj, rfl, -⟩ := hq
     obtain ⟨-, rfl, rfl⟩ := one_region hr
     exact inRange_at hj (by decide)
   have hm0 : Match (K.env t w d [] [] 0#64) (mk s [] [] [] [] []) d := match_mk hs.regs trivial trivial trivial nofun

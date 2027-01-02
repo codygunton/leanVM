@@ -109,9 +109,26 @@ omit [Kraken.Labels] in
 /-- The `n` bytes at offset `o` of a writable region of size at least `o + n` are bytes of `env`'s
 writable regions. -/
 theorem wr_of_region {r : Nat} {b : BitVec 64} {sz o n : Nat} (hb : env.regions[r]? = some (b, sz))
-    (hro : r ∉ env.roRegions) (hle : o + n ≤ sz) :
+    (hro : r ∉ env.roRegions) (hle : o + n ≤ sz) (hrb : ∀ j < n, ¬ env.RoB r (o + j)) :
     ∀ j < n, env.Wr (b + BitVec.ofNat 64 o + BitVec.ofNat 64 j) :=
-  fun j _ => ⟨r, b, sz, hb, hro, o + j, by omega, addr_add b o j⟩
+  fun j hj => ⟨r, b, sz, hb, hro, o + j, by omega, addr_add b o j, hrb j hj⟩
+
+omit [Kraken.Labels] in
+/-- No byte of `rb` is among the `n` bytes from `o` of region `r` when `roHit` says so. -/
+theorem not_roB_of_roHit {env : Env} {r o n : Nat} (h : SState.roHit env.roBytes r o n = false) :
+    ∀ j < n, ¬ env.RoB r (o + j) := by
+  rintro j hj ⟨e, he, rfl, h1, h2⟩
+  have := List.any_eq_false.mp h e he
+  simp only [beq_self_eq_true, Bool.true_and, Bool.and_eq_true, decide_eq_true_eq] at this
+  exact this ⟨by omega, by omega⟩
+
+omit [Kraken.Labels] in
+/-- No byte of region `r` is one of `env.roBytes` when none of them is in `r`. -/
+theorem not_roB_of_none {env : Env} {r : Nat} (h : (env.roBytes.any fun e => e.1 == r) = false) :
+    ∀ i, ¬ env.RoB r i := by
+  rintro i ⟨e, he, rfl, -, -⟩
+  have := List.any_eq_false.mp h e he
+  simp at this
 
 /-- The `n` bytes of an indexed access the executor places as slots are in their region. -/
 theorem Match.slots_in (hm : Match env S m) (hwf : env.WFRo) {a x : Sym} {n r o s B : Nat}
@@ -174,28 +191,31 @@ theorem Match.loadAt_rd (hm : Match env S m) (hwf : env.WFRo) {a v : Sym} {n : N
 theorem Match.storeAt_wr (hm : Match env S m) (hwf : env.WFRo) {a u : Sym} {n : Nat}
     {S' : SState} (h : S.storeAt a n u = some S') :
     ∀ j < n, env.Wr (a.eval env + BitVec.ofNat 64 j) := by
-  unfold SState.storeAt at h
+  obtain ⟨h, hhit⟩ := SState.storeAt_eq h
+  unfold SState.storeAt0 at h
+  unfold SState.roHitAt at hhit
+  rw [hm.roBytes] at hhit
   cases hacc : S.access a n with
   | none =>
-    rw [hacc] at h
+    rw [hacc] at h hhit
     cases hs : S.slots a n with
     | none => rw [hs] at h; cases h
     | some q =>
       obtain ⟨r, o, x, s, B⟩ := q
-      rw [hs] at h
+      rw [hs] at h hhit
       by_cases hro : r ∈ S.roRegions
       · simp [hro] at h
       · obtain ⟨b, sz, o', hb, hle, ha⟩ := hm.slots_in hwf hs
         rw [ha]
-        exact wr_of_region hb (hm.roRegions ▸ hro) hle
+        exact wr_of_region hb (hm.roRegions ▸ hro) hle fun j _ ↦ not_roB_of_none hhit _
   | some ro =>
     obtain ⟨r, o⟩ := ro
-    rw [hacc] at h
+    rw [hacc] at h hhit
     by_cases hro : r ∈ S.roRegions
     · simp [hro] at h
     · obtain ⟨b, sz, hb, hle, ha⟩ := hm.access hacc
       rw [ha]
-      exact wr_of_region hb (hm.roRegions ▸ hro) hle
+      exact wr_of_region hb (hm.roRegions ▸ hro) hle (not_roB_of_roHit hhit)
 
 /-- A load Kraken performs where the symbolic executor loads `v`. -/
 theorem load_All (hm : Match env S m) (hwf : env.WFRo) {w : Width} {A : BitVec 64} {a v : Sym}
@@ -234,7 +254,8 @@ omit [Kraken.Labels] in
 theorem SState.storeAt_loadOne {S S' : SState} {a u : Sym} {n : Nat}
     (h : S.storeAt a n u = some S') (hs : S.slots a n = none) (hn : 0 < n) :
     S'.loadOne a n = some (mkBytes u 0 n) := by
-  unfold SState.storeAt at h
+  replace h := (SState.storeAt_eq h).1
+  unfold SState.storeAt0 at h
   cases hacc : S.access a n with
   | none => rw [hacc, hs] at h; cases h
   | some ro =>

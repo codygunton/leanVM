@@ -95,7 +95,7 @@ def Gap.split (g : Gap) (S : SState) : SState :=
 
 /-- A state over the cut regions, over `S0`'s. -/
 def Gap.join (g : Gap) (S0 S : SState) : SState :=
-  { g.st S with regions := S0.regions, aliases := [], roRegions := S0.roRegions, vregs := [] }
+  { g.st S with regions := S0.regions, aliases := [], roRegions := S0.roRegions, vregs := [], roBytes := S0.roBytes }
 
 /-- A stop over the one region. -/
 def Gap.stop (g : Gap) : Stop → Stop
@@ -473,7 +473,7 @@ theorem Match.toGap {S : SState} {m : MachineData} (hm : Match env S m) (h : g.F
     fun i hi => (hm.mem g.r b g.sz h.reg i hi).trans (gap_memByte_none hw b i)
   refine ⟨fun r v hr => ?_, ⟨fun c hc => ?_, fun c hc => ?_, fun c hc => ?_, fun c hc => ?_⟩, fun r n hr => ?_,
     fun r b' n hr i hi => ?_, fun l r hr => ?_, fun x n hx => ?_, fun x r o hx => ?_, fun a ha => ?_,
-    fun w hw' i hi => ?_, rfl, fun r ls hr => ?_, hm.df⟩
+    fun w hw' i hi => ?_, rfl, fun r ls hr => ?_, hm.df, hm.roBytes⟩
   · have hr' : S.reg r = some v := hr
     have e : (S.reg r).map (gapS g) = S.reg r := by
       rw [← Gap.st_reg, hst]
@@ -562,7 +562,7 @@ theorem Match.ofGap {S0 S : SState} {m0 m : MachineData} (hm : Match (g.env env)
     exact (hf u hu).trans (gapB_eval h u).symm
   refine ⟨fun r v hr => ?_, ⟨hflag f1, hflag f2, hflag f3, hflag f4⟩, hm0.regions,
     fun r b' n hr i hi => ?_, fun l r hr => ?_, fun x n hx => ?_, fun x r o hx => ?_, fun a ha => ?_,
-    fun w hw' i hi => ?_, hm0.roRegions, fun r ls hr => ?_, hm.df⟩
+    fun w hw' i hi => ?_, hm0.roRegions, fun r ls hr => ?_, hm.df, hm0.roBytes⟩
   · have hr' : (g.st S).reg r = some v := hr
     rw [Gap.st_reg] at hr'
     obtain ⟨u, hu, rfl⟩ := Option.map_eq_some_iff.mp hr'

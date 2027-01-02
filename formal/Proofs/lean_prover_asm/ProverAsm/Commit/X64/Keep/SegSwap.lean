@@ -185,7 +185,7 @@ theorem cX_swap (hp : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilde
       (fun q ⟨r, b, n, hb, i, hi, he⟩ ↦ by
         obtain ⟨rfl, rfl⟩ := hreg r b n hb
         rw [he]; exact ProverAsm.Runtime.inRange_add hi)
-      (fun q ⟨r, b, n, hb, _, i, hi, he⟩ ↦ by
+      (fun q ⟨r, b, n, hb, _, i, hi, he, _⟩ ↦ by
         obtain ⟨rfl, rfl⟩ := hreg r b n hb
         rw [he]; exact ProverAsm.Runtime.inRange_add hi)
       (stepAt_acc hp hS' hwf hA.pc hm)

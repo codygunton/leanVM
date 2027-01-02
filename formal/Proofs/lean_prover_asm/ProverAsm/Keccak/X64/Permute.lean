@@ -73,6 +73,7 @@ theorem iter_spec [Host] {p : Nat} (hp : Placed code p) {env₀ : Env} {d₀ : D
     Eventually (step1Env env₀ Host.exe) (LoopAt p env₀ d₀ A (k + 1)) st := by
   obtain ⟨env, henv, hreg, hwf, hrc, hm, hpc, hL, hP, hkept, hso, hdf, hkr⟩ := h
   have hro : env.roRegions = env₀.roRegions := by split at henv <;> subst henv <;> rfl
+  have hrb : env.roBytes = env₀.roBytes := by split at henv <;> subst henv <;> rfl
   obtain ⟨m, pc⟩ := st
   simp only [hk, ↓reduceIte] at hpc
   subst hpc
@@ -80,7 +81,7 @@ theorem iter_spec [Host] {p : Nat} (hp : Placed code p) {env₀ : Env} {d₀ : D
   obtain ⟨hBA, hlocB, hpar, hregB, hldB, hwB, hrB⟩ := chainB k hk
   have hrc0 : env.load 1 (16 * k) 8 = (keccakRC.getD (2 * k) 0).toBitVec := by
     rw [show 16 * k = 8 * (2 * k) by omega]; exact hrc _ (by omega)
-  refine eventually_trans _ _ _ _ ((specA hp hk hwf hm).envCongr hreg hro) fun s1 ⟨hm1, hpc1⟩ => ?_
+  refine eventually_trans _ _ _ _ ((specA hp hk hwf hm).envCongr hreg hro (hrb := hrb)) fun s1 ⟨hm1, hpc1⟩ => ?_
   obtain ⟨d1, pc1⟩ := s1
   simp only [blkA_length] at hpc1
   subst hpc1
@@ -95,7 +96,7 @@ theorem iter_spec [Host] {p : Nat} (hp : Placed code p) {env₀ : Env} {d₀ : D
     rfl
   have hrc1' : (envOf env d1).load 1 (16 * k + 8) 8 = (keccakRC.getD (2 * k + 1) 0).toBitVec := by
     rw [show 16 * k + 8 = 8 * (2 * k + 1) by omega]; exact hrc1 _ (by omega)
-  refine (((specB hp hk hwf1 (rebase hm1 hwf hAB)).envCongr hreg hro).monoR) fun s2 ⟨hm2, hpc2⟩ => ?_
+  refine (((specB hp hk hwf1 (rebase hm1 hwf hAB)).envCongr hreg hro (hrb := hrb)).monoR) fun s2 ⟨hm2, hpc2⟩ => ?_
   obtain ⟨hk2, hso2⟩ := frame_run (rebase hm1 hwf hAB) rfl hm2 hwf1 hwB
   have hB : roundBV (envOf env d1) (keccakRC.getD (2 * k + 1) 0) =
       round avx2Ops 5 (stepR (lanesV env inLoc) (keccakRC.getD (2 * k) 0))

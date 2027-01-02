@@ -28,10 +28,11 @@ def Env.Rd (env : Env) (q : BitVec 64) : Prop :=
   ∃ (r : Nat) (b : BitVec 64) (n : Nat), env.regions[r]? = some (b, n) ∧
     ∃ i < n, q = b + BitVec.ofNat 64 i
 
-/-- The byte `q` is a byte of a writable region of `env` (one not in `env.roRegions`). -/
+/-- The byte `q` is a byte of a writable region of `env` (one not in `env.roRegions`), and not one of its bytes
+that stores never write (`env.roBytes`). -/
 def Env.Wr (env : Env) (q : BitVec 64) : Prop :=
   ∃ (r : Nat) (b : BitVec 64) (n : Nat), env.regions[r]? = some (b, n) ∧ r ∉ env.roRegions ∧
-    ∃ i < n, q = b + BitVec.ofNat 64 i
+    ∃ i < n, q = b + BitVec.ofNat 64 i ∧ ¬ env.RoB r i
 
 /-- The span `sp` of an access (Kraken's `require_access` span) holds only bytes of `A`. -/
 def SpanOk (A : BitVec 64 → Prop) (sp : Std.Rco Kraken.AddressBound) : Prop :=
@@ -214,7 +215,14 @@ theorem Env.wr_sub {env : Env}
     (hWr : ∀ (r : Nat) (b : BitVec 64) (n : Nat), env.regions[r]? = some (b, n) →
       r ∉ env.roRegions → ∀ i < n, Wr (b + BitVec.ofNat 64 i)) :
     ∀ q, env.Wr q → Wr q :=
-  fun _ ⟨r, b, n, hb, hro, i, hi, he⟩ => he ▸ hWr r b n hb hro i hi
+  fun _ ⟨r, b, n, hb, hro, i, hi, he, _⟩ => he ▸ hWr r b n hb hro i hi
+
+/-- `Wr` holds every byte of every writable region of `env` but its `roBytes`. -/
+theorem Env.wr_subB {env : Env}
+    (hWr : ∀ (r : Nat) (b : BitVec 64) (n : Nat), env.regions[r]? = some (b, n) →
+      r ∉ env.roRegions → ∀ i < n, ¬ env.RoB r i → Wr (b + BitVec.ofNat 64 i)) :
+    ∀ q, env.Wr q → Wr q :=
+  fun _ ⟨r, b, n, hb, hro, i, hi, he, hrb⟩ => he ▸ hWr r b n hb hro i hi hrb
 
 end
 

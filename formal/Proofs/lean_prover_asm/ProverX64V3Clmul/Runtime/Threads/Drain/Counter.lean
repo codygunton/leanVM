@@ -193,7 +193,7 @@ theorem ctr_wr (hp : Placed ParallelDrain.code k) {j : Nat} {S' : SState} (hj : 
   obtain ⟨hwf, hm⟩ := envC_ok hb hnw hmap
   refine Kraken.Effects.AllAcc.mono (fun _ _ ↦ trivial) (fun q hq ↦ ?_)
     ((oneStep_sound hp hj hwf.toWFRo hm).post fun _ _ ↦ trivial)
-  obtain ⟨r, b, n, hr, -, i, hi, rfl⟩ := hq
+  obtain ⟨r, b, n, hr, -, i, hi, rfl, -⟩ := hq
   match r, hr with
   | 0, hr =>
     cases hr

@@ -282,7 +282,7 @@ theorem to_perf (hp : NativeRustcX64.Placed codeI k) (hp' : NativeRustcX64.Place
     have := Option.some.inj (fO.symm.trans entry3_eq)
     simpa using this
   refine walkE0 hq entry3_eq hwf (fun p hw ↦ ?_) (fun lf hlf ↦ ?_) (hpc1.trans (entry_pc hq)) hm0 fun lf hlf st2 hl ↦ ?_
-  · obtain ⟨r, b, n, hreg, hnr, i, hi, hpi⟩ := hw
+  · obtain ⟨r, b, n, hreg, hnr, i, hi, hpi, -⟩ := hw
     rcases r with _ | _ | _ | _ | _ | r
     · cases hreg
       refine .inl (h.once_ret a ?_)

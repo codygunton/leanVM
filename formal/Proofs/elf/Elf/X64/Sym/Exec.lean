@@ -625,13 +625,41 @@ def loadAt (S : SState) (a : Sym) (n : Nat) : Option Sym :=
 
 /-- A store of the low `n` bytes of `v` at `a`: at a constant offset in a region, else to the
 slots of an index with a bound (`storeSlots`). Refuses writes to `roRegions`. -/
-def storeAt (S : SState) (a : Sym) (n : Nat) (v : Sym) : Option SState :=
+def storeAt0 (S : SState) (a : Sym) (n : Nat) (v : Sym) : Option SState :=
   match S.access a n with
   | some (r, o) => if r ∈ S.roRegions then none else some (S.store r o n v)
   | none =>
     match S.slots a n with
     | some (r, o, x, s, B) => if r ∈ S.roRegions then none else some (S.storeSlots r o s n x v B)
     | none => none
+
+/-- Some of `rb`'s bytes are among the `n` bytes from offset `o` of region `r`. -/
+def roHit (rb : List (Nat × Nat × Nat)) (r o n : Nat) : Bool :=
+  rb.any fun e => e.1 == r && (decide (e.2.1 < o + n) && decide (o < e.2.1 + e.2.2))
+
+/-- A store of `n` bytes at `a` may hit `roBytes`: at a constant offset, one of them overlaps it; at the slots of an
+index, the region has some. -/
+def roHitAt (S : SState) (a : Sym) (n : Nat) : Bool :=
+  match S.access a n with
+  | some (r, o) => roHit S.roBytes r o n
+  | none =>
+    match S.slots a n with
+    | some (r, _, _, _, _) => S.roBytes.any fun e => e.1 == r
+    | none => false
+
+/-- A store (`storeAt0`) that refuses to write `roBytes`. -/
+def storeAt (S : SState) (a : Sym) (n : Nat) (v : Sym) : Option SState :=
+  if S.roHitAt a n then none else S.storeAt0 a n v
+
+/-- A store that succeeds is `storeAt0`'s, off `roBytes`. -/
+theorem storeAt_eq {S S' : SState} {a v : Sym} {n : Nat} (h : S.storeAt a n v = some S') :
+    S.storeAt0 a n v = some S' ∧ S.roHitAt a n = false := by
+  unfold storeAt at h
+  cases hh : S.roHitAt a n
+  · rw [hh] at h
+    exact ⟨h, rfl⟩
+  · rw [hh] at h
+    cases h
 
 /-- A register or memory operand of width `w` (`RegOrMem.interp`); its low `w` bits are the
 value. -/
