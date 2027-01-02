@@ -116,7 +116,7 @@ theorem gotAddr_eq : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (0 + 8 *
   decide +kernel
 
 /-- The entry: RDI the state. -/
-def m0 : MachineData := { regs := { rsp := UInt64.ofBitVec rsp, rdi := UInt64.ofBitVec sa }, dmem := dm }
+def m0 : MachineData := { regs := { rsp := UInt64.ofBitVec rsp, rdi := UInt64.ofBitVec sa }, dmem := dm, fsBase := 0 }
 
 theorem rtPre : RtPre rt 64 σ m0 := by
   have hst : StackOk m0 64 :=

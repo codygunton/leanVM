@@ -86,7 +86,7 @@ def LayoutOfLoc.layoutRs (loc : LayoutOfLoc) (m : MachineData) : ProverAsm.Model
 memory, do not wrap, and with the 8 bytes below RSP (where each callee's return address goes) are none of the runtime's,
 hold no byte of its GOT slots and are off every live heap block. These are the clauses of `FragmentFrame` that do not
 speak of the pool. -/
-structure OwnFrame [Host] (σ : RtState) (size : Nat) (m : MachineData) : Prop where
+structure OwnFrame [Kraken.Labels] (σ : RtState) (size : Nat) (m : MachineData) : Prop where
   low : 8 ≤ (rspOf m).toNat
   top : NoWrap (rspOf m) size
   map : Mapped m.dmem (rspOf m) size
