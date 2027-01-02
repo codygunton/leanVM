@@ -47,6 +47,7 @@ def setR (r : Regs) (k : Nat) (v : UInt8) : Regs := fun j => if j = k then v els
 
 inductive Instr where
   | st (a : Addr) (k : Nat)
+  | sto (a : Addr) (ki k : Nat)
   | ld (k : Nat) (a : Addr)
   | lxadd (k : Nat) (a : Addr) (v : UInt8)
   | lcas (a : Addr) (e n z : Nat)
@@ -71,6 +72,7 @@ structure Site where
   exi : Addr
   ent : Addr
   gen : Addr
+  own : Addr
   n : Nat
   c0 : Nat
   c1 : Nat
@@ -99,8 +101,8 @@ def dlo : Nat → Instr
   | _ => .halt
 
 /-- The worker's places below 30: the loop (0: the generation, 1: moved?, 2: park, 3: remember, 4: the entry word,
-5: closed?, 6-8: the join, 9-11: the drain loop, 12: the exit, 13: back), and its start (20-21). R13 holds the
-remembered generation, R0 the entry word read. -/
+5: closed?, 6-8: the join, 9-11: the drain loop, 12: the exit, 13: back), and its start (20-21: a plain store to its own byte `own + R15`, R15 its number). R13 holds the remembered
+generation, R0 the entry word read. -/
 def wlo : Nat → Instr
   | 0 => .ld 12 S.gen
   | 1 => .br (fun r => r 12 != r 13) 3
@@ -116,7 +118,7 @@ def wlo : Nat → Instr
   | 11 => .br (fun _ => true) 12
   | 12 => .lxadd 4 S.exi 1
   | 13 => .br (fun _ => true) 0
-  | 20 => .st 0 14
+  | 20 => .sto S.own 15 14
   | 21 => .br (fun _ => true) 0
   | _ => .halt
 
@@ -128,6 +130,7 @@ def prog (w : Bool) (pc : Nat) : Instr :=
 def next (l : TL) (m : Mem) : TL × List Ent :=
   match prog S l.w l.pc with
   | .st a k => (⟨l.w, l.pc + 1, l.r⟩, [⟨[(a, some (l.r k))], false, false⟩])
+  | .sto a ki k => (⟨l.w, l.pc + 1, l.r⟩, [⟨[(a + (l.r ki).toBitVec.setWidth 64, some (l.r k))], false, false⟩])
   | .ld k a => (⟨l.w, l.pc + 1, setR l.r k (get m a)⟩, [])
   | .lxadd k a v => (⟨l.w, l.pc + 1, setR l.r k (get m a)⟩, [⟨[(a, some (get m a + v))], false, false⟩])
   | .lcas a e n z =>
