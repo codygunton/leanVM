@@ -225,17 +225,17 @@ theorem stopRun_of [H : Host] {W : BitVec 64 → Prop} {m0 : MachineData} {e : I
 theorem topology_states [H : Host] {B Sc : Nat} {σ : RtState} {m0 : MachineData} {k k' kp ko kl k0 k1 k2 k3 k4 : Nat} (hp : Placed codeI k) (hp' : Placed codeC k') (hpp : Placed codeP kp)
     (hq : Placed ProverX64V3Clmul.Isa.OnceCall.code ko) (hl : Placed lib0 kl) (hE : EndsPlaced) (hch : ChainPlaced k0 k1 k2 k3 k4) (ha : AbortApart)
     (hc : ∀ F ∈ [codeI, codeC, codeP, ProverX64V3Clmul.Isa.OnceCall.code, lib0], Clear Ends F) (ht0 : addrOf topologyLabel ≠ 0) (hS : 896 ≤ Sc)
-    (hlib : ∀ a, ¬ Host.library.entry a) (hb : m0.fsBase = Host.tp) (h : Entry (wrt B) Sc σ m0) (hf : Full m0.dmem) : FirstStop (WF Sc m0) ⟨m0, Kraken.label! topologyInitLabel⟩ := by
+    (hlib : ∀ a, ¬ Host.library.entry a) (hR : Host.refuses) (hb : m0.fsBase = Host.tp) (h : Entry (wrt B) Sc σ m0) (hf : Full m0.dmem) : FirstStop (WF Sc m0) ⟨m0, Kraken.label! topologyInitLabel⟩ := by
   rw [show Kraken.label! topologyInitLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]
   have ms : ∀ {F : List Directive} {k : Nat}, F ∈ [codeI, codeC, codeP, ProverX64V3Clmul.Isa.OnceCall.code, lib0] → Placed F k → @Placed (H.mask (AtBad Ends)) F k := fun hF hp ↦
     hp.mask fun i hi hz ↦ hc _ hF _ hp i hi hz
   have hm := @topology_full (H.mask (AtBad Ends)) k k' Sc σ m0 B kp ko kl (ms (by simp) hp) (ms (by simp) hp') (ms (by simp) hpp) (ms (by simp) hq) (ms (by simp) hl)
     (by rw [mask_inst]; exact ht0) hS (by rw [mask_inst]; exact h) hf
   rw [mask_addrOf] at hm
-  refine stopRun_of hE hch ha hlib hb (topology_full hp hp' hpp hq hl ht0 hS h hf) hm.step1 (fun _ h ↦ .of_raw h.1 (by rw [h.2.1]; decide)) (fun _ h ↦ h.2.2.2) fun st hs ↦ ?_
+  refine stopRun_of hE hch ha hlib hb (topology_full hp hp' hpp hq hl ht0 hS h hf) (letI := H.mask (AtBad Ends); hm.step1) (fun _ h ↦ .of_raw h.1 (by rw [h.2.1]; decide) hR) (fun _ h ↦ h.2.2.2) fun st hs ↦ ?_
   have h1 := hs.1
   rw [mask_inst] at h1
-  refine ⟨.of_raw h1 (by rw [hs.2.1]; decide), h1, ?_⟩
+  refine ⟨.of_raw h1 (by rw [hs.2.1]; decide) hR, h1, ?_⟩
   have := hs.2.2.1
   unfold Low at this
   omega
@@ -438,7 +438,7 @@ theorem topology_start (B : Nat) : ∃ (σ : RtState) (m : MachineData), ColdTop
   obtain ⟨ko, hq⟩ := StopLib.setupCodeS.once
   obtain ⟨kl, hlib⟩ := StopLib.libc_in
   obtain ⟨k0, k1, k2, k3, k4, hch⟩ := chainS
-  have run := topology_states hp hp' hpp hq hlib endsS hch abortS clearS topology_ne (by decide) (fun _ h ↦ h) rfl he hf
+  have run := topology_states hp hp' hpp hq hlib endsS hch abortS clearS topology_ne (by decide) (fun _ h ↦ h) trivial rfl he hf
   have z : ∀ i < 16, d'.get? (addrOf topologyLabel + BitVec.ofNat 64 i) = some 0 := fun i hi ↦ (hreg _ (ProverAsm.Runtime.inRange_add (by omega))).trans (topo_zero hF i hi)
   have z1 : ProverAsm.Runtime.WordAt d' (addrOf topologyLabel) 8 0 := by
     have := word8 z (n := 0) (by decide)
