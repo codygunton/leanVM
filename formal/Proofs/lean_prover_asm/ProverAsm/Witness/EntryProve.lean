@@ -358,6 +358,21 @@ theorem region_at (hF : HostFacts G C) {r : BitVec 64 × Nat} (hr : r ∈ proveI
   · obtain ⟨s, hs, rfl⟩ := List.mem_map.mp hr
     exact key s.1 (static_labels hs) (static_inside (windows hF) prove_fits hs)
 
+/-- No object that the program only reads is at the first addresses. -/
+theorem fixed_high (hF : HostFacts G C) {r : BitVec 64 × Nat} (hr : r ∈ proveImageAll.fixed) : 8 ≤ r.1.toNat := by
+  have hn := hF.few
+  rcases fixed_inside (windows hF) prove_fits hr with ⟨l, hl, B, e, h1, h2⟩ | ⟨l, hl, rfl⟩
+  · have hx : proveLabels.idxOf l < proveLabels.length := List.idxOf_lt_length_of_mem (fixed_labels hl)
+    have h1 : idxAddr proveLabels l ≤ B := h1
+    have h2 : B + r.2 ≤ idxAddr proveLabels l + 0x4000 := h2
+    unfold idxAddr at h1 h2
+    rw [e, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+    omega
+  · obtain ⟨e, h1, h2⟩ := hF.slot l (List.mem_append_left _ hl)
+    show 8 ≤ (gotAddr l).toNat
+    rw [e, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+    omega
+
 /-- A thread-local is in `[0x30000000, 0x300000A0)`. -/
 theorem cell_at (hF : HostFacts G C) {r : BitVec 64 × Nat} (hr : r ∈ proveImageAll.cells tbP) :
     ∃ A, r.1 = BitVec.ofNat 64 A ∧ 0x30000000 ≤ A ∧ A + r.2 ≤ 0x300000A0 := by

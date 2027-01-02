@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Runtime.Witness.Joint.States.OpenMem
 public import ProverAsm.Contract.Whir.PcsEntry
+import ProverX64V3Clmul.Runtime.Witness.Joint.States.RecImage
+import ProverAsm.Contract.Whir.OpenFixed
 import ProverAsm.Heavy
 
 /-!
@@ -495,6 +497,69 @@ theorem pcs_pre_two (hF : HostFacts G C) (hT : ThreadFacts C) (hM : Mem G C rt �
     decide
   · decide
 
+/-- The opening's constants are read only. -/
+theorem read_image (hF : HostFacts G C) : ∀ r ∈ openReadOnly, Read r := fun r hr ↦ by
+  rcases List.mem_append.mp hr with hr | hr
+  · rcases List.mem_append.mp hr with hr | hr
+    · exact read_tables hF openTables_mem r hr
+    · exact (read_open hF r hr).1
+  · exact read_vtables hF grind_slot r hr
+
+/-- **`PcsImage` holds at `mP`.** -/
+theorem pcs_image_two (hF : HostFacts G C) (hT : ThreadFacts C) (hM : Mem G C rt σ d) (hS : S ≤ 0xF0000) :
+    PcsImage S σ 2 pE wE (tbE 0) cellW (scW C) aPs (mP d) := by
+  have hN := hM.near
+  have hs : StackAt (mP d) S 0x21010008 0x21100008 := stack_pcs hS
+  have hro := read_image hF
+  have hit := it_at hT
+  have lt : ∀ r ∈ openReadOnly, ∀ q, InRange r.1 r.2 q → r.1.toNat ≤ q.toNat ∧ q.toNat < 0x5000000 := fun r h q hq ↦ by
+    have := (hro r h).2.1
+    have := (NativeRustcX64.Sym.inRange_iff (by omega)).mp hq
+    omega
+  have live : ∀ b ∈ σ.live, ∀ q, InRange b.1 b.2 q → 0x10000000 ≤ q.toNat ∧ q.toNat < 0x20000000 := fun b hb q hq ↦ by
+    rw [hN.live] at hb
+    rcases List.mem_append.mp hb with hb | hb
+    · obtain ⟨h1, h2⟩ := hN.place b hb
+      have := (NativeRustcX64.Sym.inRange_iff (by omega)).mp hq
+      omega
+    · have := live_at hb hq
+      omega
+  refine ⟨link_ok hF, ⟨fun r h ↦ ?_, fun r h hq ↦ ?_⟩, fun r h ↦ Nat.le_trans (by decide) (hro r h).1, fun q ⟨r, h, hq⟩ ⟨b, hb, hq'⟩ ↦ ?_, fun q ⟨r, h, hq⟩ ⟨r', h', hq'⟩ ↦ ?_,
+    got_free hF fun q hq ↦ ?_, fun h ↦ ?_, fun h ↦ ?_, fun b hb ↦ ?_⟩
+  · obtain ⟨h1, h2, h3, h4⟩ := hro r h
+    exact ⟨(open_fixed r h).2, by unfold NoWrap; omega, h3, fun q hq ↦ hN.some q (by have := lt r h q hq; omega) (by have := lt r h q hq; omega), fun q hq ho ↦ by have := lt r h q hq; have := hN.own_at ho; omega,
+      fun q hq hx ↦ by have := lt r h q hq; have := (hs.area hx).1; omega, fun q hq hx ↦ h4 q hq (hN.busy hF hT hx), fun q hq hx ↦ h4 q hq (scratch_busy hT hx)⟩
+  · have := lt r h _ hq
+    have h5 : 0x30000000 ≤ (tbE 0 + addrOf inTaskDtpoffLabel).toNat := hit.1
+    omega
+  · have := lt r h q hq
+    have := live b hb q hq'
+    omega
+  · have := lt r (List.mem_append_right _ h) q hq
+    obtain rfl := List.mem_singleton.mp h'
+    have := rgN (A := 0x20060000) (n := 288) hq' (by decide)
+    omega
+  · obtain rfl : q = itT := byte_one hq
+    omega
+  · rcases h with h | ⟨i, hi, h⟩
+    · exact it_used hF hT hN.data (hN.uses (.inl h))
+    · exact it_scratch hT ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, h⟩
+  · obtain ⟨r, h1, h2⟩ := ro_fixed h
+    have h3 := (fixed_off hF h1 h2).1
+    have h5 : 0x30000000 ≤ (tbE 0 + addrOf inTaskDtpoffLabel).toNat := hit.1
+    unfold inTaskAt at h3
+    omega
+  · have h1 := (hN.rt.2.1.2.2 b hb).2.1
+    have h2 := (hN.rt.2.1.2.2 b hb).2.2.2.2.1
+    have h3 := live b hb (b.1 + BitVec.ofNat 64 (b.2 - 1)) (ProverAsm.Runtime.inRange_add (by omega))
+    have e : (b.1 + BitVec.ofNat 64 (b.2 - 1)).toNat = b.1.toNat + (b.2 - 1) := by
+      rw [BitVec.toNat_add, BitVec.toNat_ofNat]
+      unfold NoWrap at h1
+      omega
+    unfold Apart
+    rw [hs.sub]
+    omega
+
 /-- **`PcsEntry` holds at `mP`.** -/
 theorem pcs_entry_two (hF : HostFacts G C) (hT : ThreadFacts C) (hM : Mem G C rt σ d) (hS : S ≤ 0xF0000) :
     PcsEntry rt S σ 2 pE wE (tbE 0) cellW (scW C) pa (mP d) := by
@@ -514,7 +579,8 @@ theorem pcs_entry_two (hF : HostFacts G C) (hT : ThreadFacts C) (hM : Mem G C rt
     safe := ⟨hN.rodata fun r h ↦ ⟨(hro r h).1.1, (hro r h).1.2.1⟩, scratchPre (σ := σ) hT fun r h ↦ .inr (.inr (hro r h).1), fun _ h ↦ hs.scratch hF hT h⟩
     once := ⟨hN.slot hF (once_slot _ List.mem_cons_self), hN.errno hF rfl hs⟩
     links := ⟨(hN.loader (m := mP d) hF rfl).scratch, hF.cxa⟩
-    backing := backing_at hM }
+    backing := backing_at hM
+    image := pcs_image_two hF hT hM hS }
 
 /-! ## `open_batch_mixed_whir_stacked` -/
 
@@ -549,6 +615,7 @@ end
 
 end
 
+#guard_axioms pcs_image_two
 #guard_axioms pcs_entry_two
 #guard_axioms open_pre_two
 

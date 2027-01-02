@@ -80,7 +80,7 @@ theorem entry_at [Two.End] (Block : Type) {σ : RtState} {d : DataMem} (H : OneM
     code := runCode P.list P.more P.execution
     list := P.list
     more := P.more
-    link := { P.link with claim := EntryProve.claim_wrap hostFacts2, gPow := LaterCall.vtable_wrap hostFacts2 }
+    link := { P.link with claim := EntryProve.claim_wrap hostFacts2, gPow := LaterCall.vtable_wrap hostFacts2, high := fun _ ↦ EntryProve.fixed_high hostFacts2 }
     secs := P.secs
     library := ⟨L.1, L.2, (by decide : 1312 + 128448 ≤ FirstCall.stackX), (by decide : 2 * 1312 + 9936 ≤ FirstCall.stackX), (by decide : 0 + 1696 ≤ FirstCall.stackX), (by decide : 1312 + 51888 ≤ 1312 + 68848)⟩
     worker := Nat.le_refl _

@@ -742,7 +742,7 @@ theorem entry_premises (Block : Type) {L : CallShape} {ws : List Nat} {bl : List
   have hR := library_wide (PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel)
   obtain ⟨C₀, Rel, σ, ebl, mx, h1, h2⟩ := entry_two (B := 1312) Block hP hostFacts2 ColdFill.threads2 (fun l hl ↦ windows2 l hl) list2
   exact ⟨C₀, Rel, _, tbP, _, _, 1312 + 68848, 0, cd, σQ, σ, _, mx, ebl, [], pE, wE, _, runCode P.list P.more P.execution, P.list, P.more,
-    { P.link with claim := claim_wrap hostFacts2, gPow := LaterCall.vtable_wrap hostFacts2 }, P.secs,
+    { P.link with claim := claim_wrap hostFacts2, gPow := LaterCall.vtable_wrap hostFacts2, high := fun _ ↦ EntryProve.fixed_high hostFacts2 }, P.secs,
     { contracts := hR, df := .of_contracts dfKept2 hR, build := (by decide : 1312 + 128448 ≤ stackX), layout := (by decide : 2 * 1312 + 9936 ≤ stackX), once := (by decide : 0 + 1696 ≤ stackX),
       worker := (by decide : 1312 + 51888 ≤ 1312 + 68848) }, Nat.le_refl _, h1, h2⟩
 
