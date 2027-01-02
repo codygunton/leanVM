@@ -130,7 +130,7 @@ def entryK : List Premise := [
       (verdictOf (regionsRoAtB c.rcd s S rs ts)
         s!"regions {rs.map fun r ↦ (r.1.toNat, r.2)}; alone failing {bad}; pairwise {regionsB c.rcd s S rs}; tables failing {badT}",
         s!"S := buildStack {S}; balanceBlocks of balLayout's sides") },
-  atHost "entry" "BalanceInputs.pools" (fun h _ ↦ letI : Host := h; ProverAsm.Contract.Bus.Balance.balancePools.all fun t ↦ (addrOf t.1).toNat % 8 == 0)
+  atHost "entry" "BalanceInputs.pools" (fun h _ ↦ letI : Host := h; let ps := ProverAsm.Contract.Bus.Balance.balancePools; ps.all fun s ↦ ps.all fun t ↦ s.1 == t.1 || apartB (addrOf s.1) s.2.length (addrOf t.1) t.2.length)
     (fun h _ ↦ letI : Host := h; s!"{ProverAsm.Contract.Bus.Balance.balancePools.map fun t ↦ (t.1, (addrOf t.1).toNat)}"),
   atStop "entry" "BalanceInputs.spansWrap" (fun s ↦ noWrapB (BitVec.ofNat 64 (wordVal s (s.reg .rsp + BitVec.ofNat 64 56) 8)) 96)
     (fun s ↦ s!"stackArg 7 = {wordVal s (s.reg .rsp + BitVec.ofNat 64 56) 8}") "stackArg m₀ 7: the word at RSP + 56",

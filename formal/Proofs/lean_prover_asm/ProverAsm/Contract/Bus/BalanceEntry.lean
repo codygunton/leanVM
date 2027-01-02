@@ -70,7 +70,7 @@ structure BalanceEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (
 /-- **What the code before the samples (0 to 437) also takes from the entry**, with nothing of the pool: the inputs in
 memory, in the bytes `inputs` that nothing else holds; the layout's sizes in bounds (`LayoutBounded`), its table blocks
 the verifier's (`LayoutBuilt`); the constants in place, off the stack, none of the runtime's and apart from the regions
-(`RegionsRo`); `stack_offsets`' pools at multiples of 8; the six spans and the three owners' `Vec`s do not wrap.
+(`RegionsRo`); `stack_offsets`' pools pairwise apart; the six spans and the three owners' `Vec`s do not wrap.
 
 Open premise. Writer: the call of `prove_balance`. The new `BalancePre` (held) has each clause but `spansWrap` and
 `ownersWrap`, which it gets with the port of the code that reads the spans and the owners. -/
@@ -85,7 +85,7 @@ structure BalanceInputs [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) 
   tables : ProverAsm.Statement.TablesAt m S ProverAsm.Statement.Bus.balanceRodata
   regionsRo : RegionsRo σ m S (preRs m a ++ balanceBlocks m a)
     (ProverAsm.Statement.tableRegions ProverAsm.Statement.Bus.balanceRodata)
-  pools : ∀ t ∈ balancePools, (addrOf t.1).toNat % 8 = 0
+  pools : balancePools.Pairwise fun s t ↦ Apart (addrOf s.1) s.2.length (addrOf t.1) t.2.length
   spansWrap : NoWrap (BitVec.ofNat 64 (stackArg m 7)) 96
   ownersWrap : NoWrap (BitVec.ofNat 64 (stackArg m 6)) 72
   apart : ∀ p, a.inputs p → ¬InRegions (preRs m a) p ∧ ¬σ.own p ∧ ¬scratchRet m S p ∧ (m.dmem.get? p).isSome
