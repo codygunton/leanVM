@@ -11,6 +11,7 @@ import ProverAsm.Heavy
 
 The call of `cpu::prove` is at the state of `ColdCaller.lean`, whose process has built `TABLES`, and no worker exists. `cpu::prove` has called `execute_with`, which gives `run0`; the library has handed out one more block, the
 buffer of the bytecode's counts. The library is `holeLib` (`BusCalls.lean`).
+The host is the model `ColdLib.host2`, as in `Execution.lean`.
 
 **What it does not show**: that a run of the prover comes to this state.
 -/

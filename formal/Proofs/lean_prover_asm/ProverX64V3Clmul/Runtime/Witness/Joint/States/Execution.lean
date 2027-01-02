@@ -14,6 +14,7 @@ import ProverAsm.Heavy
 
 The state is that of `ExecutionEntry.lean`: after an earlier call, the pool is set up with two threads, whose second worker is there, and it is between two dispatches. The library is `holeLib` (`BusCalls.lean`), whose states own the
 hole. The execution is some one from this state (`trace_exists`).
+The host is the model `ColdLib.host2`, where this one library is code for two threads; nothing here uses where that code stands.
 
 **What it does not show**: that a run of the prover comes to this state, or where the execution goes. The input is a program of one instruction whose run has no step.
 -/
