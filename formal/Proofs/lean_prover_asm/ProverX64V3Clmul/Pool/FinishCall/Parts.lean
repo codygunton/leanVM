@@ -101,7 +101,7 @@ theorem wordAt_one_of {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 8 
   simp
 
 section
-variable [Host] {rt : Runtime} {C : SCtx}
+variable [Kraken.Labels] {rt : Runtime} {C : SCtx}
 
 /-- **The runtime's precondition at a call from the frame** (RSP the return slot), from the loop's
 memory, the walk having written only the return slot. -/
@@ -207,9 +207,9 @@ end
 /-! ## Writing the parts -/
 
 section
-variable [Host] {rt : Runtime} {C : SCtx}
+variable [Kraken.Labels] {rt : Runtime} {C : SCtx}
 
-omit [Host] in
+omit [Kraken.Labels] in
 theorem parts_in {pp : BitVec 64} {L : Nat} {q : BitVec 64}
     (hq : InRange pp (24 * L) q) : ∃ i < 24 * L, q = pp + BitVec.ofNat 64 i :=
   ⟨(q - pp).toNat, hq, (ProverX64V3Clmul.Runtime.addr_of_sub' pp q).symm⟩
@@ -255,9 +255,9 @@ end
 /-! ## The fill's walks -/
 
 section
-variable [Host]
+variable [Kraken.Labels]
 
-omit [Host] in
+omit [Kraken.Labels] in
 /-- Entry `i`'s bytes are outside entries `[j, j + n)` for `i` outside them. -/
 theorem entry_out {pp : BitVec 64} {L i j n t : Nat} (hnw : NoWrap pp (24 * L)) (hjn : j + n ≤ L)
     (hn : 0 < n) (hiL : i < L) (hij : i < j ∨ j + n ≤ i) (ht : t < 24) :
