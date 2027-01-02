@@ -350,13 +350,10 @@ theorem fix_vt : ∀ r ∈ vtableRegions (dispatchVtables vtB), Fix r := fun r h
 theorem Now.psPre : PsPre (held σ) (fA 960) (psC ps sp) (dmE d W z ps sp q ret) :=
   ps_at P.inMem P.vals P.inTr (P.proc.live.2 (.inl (List.mem_append_left _ (List.mem_append_right _ (by simp [takenB]))))) (P.proc.mapped (by decide)) (P.proc.now.file.table _ ProverAsm.Witness.TwoState.rc_table).1
 
-theorem Now.pools (t : Label × List UInt8) (ht : t ∈ balancePools) : (addrOf t.1).toNat % 8 = 0 := by
-  have hl : t.1 ∈ ProverAsm.Witness.ImageWindows.proveLabels := ProverAsm.Witness.TwoState.table_label (tablesB t (stackPools_mem t ht))
-  obtain ⟨e, -, -⟩ := ProverAsm.Witness.TwoState.part_at P.proc.hF hl (o := 0) (n := 0) (by decide)
-  rw [BitVec.add_zero] at e
-  rw [e]
-  unfold ProverAsm.Witness.ImageWindows.idxAddr
-  omega
+theorem Now.pools : balancePools.Pairwise fun s t ↦ Apart (addrOf s.1) s.2.length (addrOf t.1) t.2.length := by
+  have hn : balancePools.Pairwise fun s t ↦ s.1 ≠ t.1 ∧ s.2.length ≤ 0x4000 ∧ t.2.length ≤ 0x4000 := by decide +kernel
+  exact hn.imp_of_mem fun {s t} hs ht h ↦ ProverAsm.Witness.BusTwo.objects_apart (x := (s.1, s.2.length)) (y := (t.1, t.2.length)) P.proc.hF
+    ⟨ProverAsm.Witness.TwoState.table_label (tablesB s (stackPools_mem s hs)), h.2.1⟩ ⟨ProverAsm.Witness.TwoState.table_label (tablesB t (stackPools_mem t ht)), h.2.2⟩ h.1
 
 /-- What the clauses ask of a byte of the inputs. -/
 theorem Now.inByte (hS : S ≤ 0x1FF480) {p : BitVec 64} (hp : InRegions inR p) : Ok C 0x400000 σ (mgC (dmE d W z ps sp q ret)) p ∧ p ≠ tbP + addrOf inTaskDtpoffLabel ∧ ¬ InRegions rsE p ∧ ¬ scratchRet (mE d W z ps sp q ret) S p := by
@@ -459,10 +456,10 @@ theorem Now.inputs (hS : S ≤ 0x1FF480) : BalanceInputs ProverAsm.Witness.State
       rw [ers]
       exact ⟨h1, o.own, h2, o.mapped⟩ }
 
-/-- The bytecode's words are in none of the constants, vtables and `tls_index`es that `mle_eval_par` and the threads read. -/
-theorem Now.code_ro {q : BitVec 64} (hq : InRange 0x101000#64 (8 * 32) q) :
+/-- The inputs are in none of the constants, vtables and `tls_index`es that `mle_eval_par` and the threads read. -/
+theorem Now.inputs_ro {q : BitVec 64} (hq : InRegions inR q) :
     ¬ InRegions (tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++ tableRegions balanceRodata ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))) q ∧ ¬ ThreadRo q := by
-  have hq := ProverAsm.Runtime.LibcWitness.rgN (A := 0x101000) hq (by decide)
+  have hq := (in_at hq).2
   refine ⟨fun ⟨r, hr, hx⟩ ↦ ?_, fun ht ↦ by
     obtain ⟨r, hr, hx⟩ := WarmProve.ro_fixed ht
     have := image_where P.proc.hF (List.mem_append_left _ hr) hx
@@ -502,7 +499,7 @@ theorem Now.call (hS : S ≤ 0x1FF480) : BalanceCall ProverAsm.Witness.States.ho
       rw [← e] at h2
       omega⟩
     bytecode := by rw [P.argWord 4 0x101000 (by decide) rfl (by decide)]; decide
-    bytecodeRo := fun q hq ↦ P.code_ro (by rw [P.argWord 4 0x101000 (by decide) rfl (by decide), show (argsE W ps sp).L.bytecode.length = 32 from h.code_length] at hq; exact hq)
+    inputsRo := fun _ hq ↦ P.inputs_ro hq
     hole := B.hole
     rcOff := ProverAsm.Witness.BusTwo.objects_apart (x := (inTaskTlsIndexLabel, 16)) (y := (_, ProverAsm.Statement.TranscriptTier.rcSize)) P.proc.hF ⟨ProverAsm.Witness.TwoState.tls_label oodIndex_mem.1, by decide⟩ ⟨ProverAsm.Witness.TwoState.table_label ProverAsm.Witness.TwoState.rc_table, by decide⟩ (by decide +kernel) }
 

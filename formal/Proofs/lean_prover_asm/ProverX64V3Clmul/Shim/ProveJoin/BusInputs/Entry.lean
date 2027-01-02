@@ -83,6 +83,19 @@ theorem input {p : BitVec 64} (h : Inp mx own t.heap.blocks bytes (8 * W.layout.
       exacts [key (o := 0) (n := 64) (by decide) hx, key (o := 480) (n := 120) (by decide) hx, key (o := 960) (n := 288) (by decide) hx]
     · exact f.blocks ⟨r, J.heap_own.2 r hr, hx⟩
 
+/-- **A byte of the inputs** is in no object that the linked file fixes. -/
+theorem input_fixed {p : BitVec 64} (h : Inp mx own t.heap.blocks bytes (8 * W.layout.bytecode.length) p) : ¬ InRegions proveImageAll.fixed p := fun hf ↦ by
+  have C := J.cut
+  have F := C.free_fixed hf
+  rcases h with (⟨i, hi, -, rfl⟩ | ⟨c, hc, -, hq⟩) | h
+  · have H := C.home
+    have hS := C.room
+    have h1 : S ≤ (rspOf mx).toNat ∧ (rspOf mx).toNat + 8 ≤ 2 ^ 64 := H.rsp
+    have h4 : (xf mx i).toNat = (rspOf mx).toNat - 2936 + i := H.xgf_nat (o := i) (by omega)
+    exact F.stack (H.stkR.mpr (show (rspOf mx).toNat - S ≤ _ ∧ _ < (rspOf mx).toNat + 8 by omega))
+  · exact F.blocks ⟨c, hc, hq⟩
+  · exact (J.code (.inr h)).2.2.2.1 hf
+
 /-- **The constants beside what the call writes.** -/
 theorem consts {Ro : List (BitVec 64 × Nat)} (hx : ∀ r ∈ Ro, r ∈ proveImageAll.fixed ∧ 0 < r.2) : RegionsRo σ1 st.data (S - 2944) (wrs mx t.heap.blocks ++ [(sc'.tbs 0 + addrOf inTaskDtpoffLabel, 1)]) Ro ∧ RodataSafe σ1 pool' wp' T' st.data.dmem Ro ∧
     ScratchPre T' sc' (wrs mx t.heap.blocks ++ [(sc'.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ Ro) ∧ SharedApart σ1 (S - 2944) pool' wp' T' cell sc' (wrs mx t.heap.blocks ++ [(sc'.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ Ro) st.data Ro ∧
@@ -261,9 +274,8 @@ theorem balance_call (hHole : HoleOff rt) : BalanceCall rt (S - 2944) σ1 T' poo
         rw [h4]
         obtain ⟨-, -, -, -, -, h5, h6, -⟩ := J.from_.program
         exact ⟨h5, h6⟩
-      bytecodeRo := fun p hp ↦ by
-        rw [h4] at hp
-        have hf := (J.code (.inr hp)).2.2.2.1
+      inputsRo := fun p hp ↦ by
+        have hf := J.input_fixed hp
         refine ⟨fun ⟨r, hr, hx⟩ ↦ hf ⟨r, ?_, hx⟩, fun h ↦ hf (Cut.threadRo_fixed h)⟩
         rcases List.mem_append.mp hr with hr | hr
         · exact (List.mem_append.mp hr).elim (fun h ↦ (idx_fixed r h).1) fun h ↦ (balTabs_fixed r h).1
