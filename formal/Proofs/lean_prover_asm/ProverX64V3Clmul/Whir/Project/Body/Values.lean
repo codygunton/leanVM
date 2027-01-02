@@ -60,7 +60,7 @@ theorem cntB_eval (h : (E.vars i).toNat = N) (h1 : 1 ≤ N) : ((cntB i).eval E).
   unfold cntB; num_simp
   rw [h, trunc7, BitVec.toNat_ofNat]; omega
 
-theorem sz24_eval (h : (E.vars i).toNat = N) (h1 : N < 2 ^ 59) : ((sz24 i).eval E).toNat = 24 * N := by
+theorem sz24_eval (h : (E.vars i).toNat = N) (h1 : 24 * N < 2 ^ 64) : ((sz24 i).eval E).toNat = 24 * N := by
   rw [nv_eval _ (by unfold sz24; num_simp)]
   unfold sz24; num_simp
   rw [h, BitVec.toNat_ofNat]; omega
