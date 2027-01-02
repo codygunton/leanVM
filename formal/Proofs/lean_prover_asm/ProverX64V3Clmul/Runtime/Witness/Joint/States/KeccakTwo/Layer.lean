@@ -1,4 +1,4 @@
-import ProverX64V3Clmul.Runtime.Witness.Joint.States.KeccakTwo.Call
+import ProverX64V3Clmul.Runtime.Witness.Joint.States.KeccakTwo.Rows
 import ProverX64V3Clmul.KeccakGkr.WitLayer.WordsTarget
 import ProverAsm.Heavy
 
@@ -17,14 +17,14 @@ open ProverAsm.Runtime.LibcWitness.Two (End tbE pE wE)
 open ProverAsm.Witness.EntryProve ProverAsm.Witness.WarmProve ProverAsm.Witness.TwoState
 open ProverAsm.Witness.EntryLoaded (nat_add)
 open ProverAsm.Statement.Commit.X64
-open ProverAsm.Model.KeccakGkr.Witness
+open ProverAsm.Model.KeccakGkr ProverAsm.Model.KeccakGkr.Witness
 open ProverX64V3Clmul.KeccakGkr
 
 /-- **The premises of `LayerReturnsStates` on a call**, but the placed code. -/
-structure LayerPremises [Kraken.Labels] (S : Nat) (shape : Shape) (instances : Nat) (inputs : Array KeccakState) (col : Array K) (R : BitVec 64 → Prop) (m : MachineData) : Prop where
+structure LayerPremises (S : Nat) (shape : ProverAsm.Model.KeccakGkr.Witness.Shape) (instances : Nat) (inputs : Array KeccakState) (col : Array K) (R : BitVec 64 → Prop) (m : MachineData) : Prop where
   stack : 16 ≤ S
   valid : shape.Valid
-  inputs : ∀ l < 25, ∀ x < (instances + 511) / 512 * 512, colBuf col (l * shape.n + x) = Keccak.lane (inputOf inputs x) l
+  slots : ∀ l < 25, ∀ x < (instances + 511) / 512 * 512, colBuf col (l * shape.n + x) = Keccak.lane (inputOf inputs x) l
   past : ∀ x, (instances + 511) / 512 * 512 ≤ x → inputOf inputs x = zeroState
   round : (reg m .rsi).toNat ≤ 24
   block : (reg m .rdx).toNat < shape.nBlocks
@@ -38,7 +38,7 @@ structure LayerPremises [Kraken.Labels] (S : Nat) (shape : Shape) (instances : N
 
 /-- **The registers and the memory at the call** for round `r` of block `0`. -/
 def mLay [Kraken.Labels] [End] (r : Nat) (G C : Label → Nat) : MachineData where
-  regs := { rsp := 0x22000008, rdi := 0x20002000, rsi := BitVec.ofNat 64 r, rdx := 0 }
+  regs := { rsp := 0x22000008, rdi := 0x20002000, rsi := UInt64.ofNat r, rdx := 0 }
   dmem := dT G C entK
 
 section
@@ -56,10 +56,10 @@ theorem layer_words_two (hF : HostFacts G C) (hT : ThreadFacts C) {B S r : Nat} 
   refine ⟨{
     stack := hS
     valid := validV
-    inputs := colV_inputs
+    slots := colV_inputs
     past := inputsV_past
-    round := by show (BitVec.ofNat 64 r).toNat ≤ 24; rw [BitVec.toNat_ofNat]; omega
-    block := by show (0#64).toNat < (Shape.mk 9 12).nBlocks; rw [blocksV]; decide
+    round := by show (UInt64.ofNat r).toNat ≤ 24; rw [UInt64.toNat_ofNat']; omega
+    block := by show (0#64).toNat < (Witness.Shape.mk 9 12).nBlocks; rw [blocksV]; decide
     stackOk := hrt.1
     df := rfl
     witness := hw
@@ -73,6 +73,21 @@ theorem layer_words_two (hF : HostFacts G C) (hT : ThreadFacts C) {B S r : Nat} 
 
 end
 
+/-- **All premises of C9.05 (`LayerReturnsStates`) hold together** on the model host `ColdLib.host2`, the placed code too, beside a ready pool of two threads, for each round. The layer is block `0` of the witness of one step. -/
+theorem layer_met : ∀ r ≤ 24, ∃ (k S : Nat) (rt : Runtime) (σ : RtState) (pool wp cell : BitVec 64) (sc : Scratches) (m : MachineData), @Placed ColdLib.host2 WitnessLayer.code k ∧
+    LayerPremises S ⟨9, 12⟩ 1 inputsV colV ObjK m ∧ (reg m .rsi).toNat = r ∧ @RtPre (@instLabelsOfHost ColdLib.host2) rt S σ m ∧ @PoolReady (@instLabelsOfHost ColdLib.host2) σ 2 pool wp cell sc m.dmem := by
+  intro r hr
+  let _ := ColdLib.host2
+  let _ := @instLabelsOfHost ColdLib.host2
+  obtain ⟨_⟩ := WarmProve.end_exists
+  obtain ⟨k, hk⟩ := gkr_placed ColdLib.list2 57 rfl
+  obtain ⟨h1, h2, h3⟩ := layer_words_two (B := States.libBudget) (S := 64) ColdLib.hostFacts2 ColdFill.threads2 (by decide) (by decide) hr
+  refine ⟨k, 64, _, _, _, _, _, _, _, hk, h1, ?_, h2, h3⟩
+  show (UInt64.ofNat r).toNat = r
+  rw [UInt64.toNat_ofNat']
+  omega
+
 end ProverAsm.Witness.KeccakTwo
 
 #guard_axioms ProverAsm.Witness.KeccakTwo.layer_words_two
+#guard_axioms ProverAsm.Witness.KeccakTwo.layer_met

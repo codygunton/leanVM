@@ -23,7 +23,8 @@ This is the two-thread model host: the library is code, and the second thread an
 
 namespace ProverAsm.Witness.KeccakTwo
 
-open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime XmssAsm.Witness
+open NativeRustcX64 LeanVM.Parameters XmssAsm.Witness
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Runtime.LibcWitness (wrt rgN rgN')
 open ProverAsm.Runtime.LibcWitness.Two (End tbE pE wE σ2)
 open ProverAsm.Contract.Prove.EntryImage ProverAsm.Witness.ImageWindows ProverAsm.Witness.EntryProve
@@ -32,7 +33,7 @@ open ProverAsm.Witness.EntryLoaded (nat_ofNat nat_add)
 open ProverAsm.Witness.Commit (Ent)
 open ProverAsm.Statement ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.TranscriptTier (ProverStateAt PsHeap)
-open ProverX64V3Clmul.Mle.FillTab (mleDisp DispAt Disp vtLabel fillConst vtSlot)
+open ProverX64V3Clmul.Mle.FillTab (mleDisp DispAt Disp vtLabel vtSlot)
 open ProverX64V3Clmul.KeccakGkr
 
 /-! ## Values as bytes -/
@@ -59,7 +60,7 @@ theorem at_flat {α : Type} {f : α → List UInt8} {n : Nat} (hf : ∀ x, (f x)
   | [], _, _, _, hi => absurd hi (Nat.not_lt_zero _)
   | x :: xs, a, h, i, hi => by
     rw [List.flatMap_cons] at h
-    obtain ⟨h1, h2⟩ := ProverAsm.Witness.Commit.holdsAt_append h
+    obtain ⟨h1, h2⟩ := ProverAsm.Witness.BusEntry.holdsAt_append h
     rcases i with _ | i
     · rw [Nat.mul_zero]
       simpa using h1
@@ -82,13 +83,13 @@ theorem nat_at {a : BitVec 64} {v : Nat} (hv : v < 2 ^ 64) (h : HoldsAt d a (leB
   ⟨hv, h, fun i hi ↦ hR i (by rwa [length_le] at hi)⟩
 
 /-- Word `i` of a region of words. -/
-theorem word_at {A : Nat} {ws : List Nat} (h : HoldsAt d (BitVec.ofNat 64 A) (ws.flatMap (leBytes 8))) (hA : A + 8 * ws.length ≤ 2 ^ 64) {n : Nat} (hn : 8 * ws.length ≤ n) (hn' : A + n ≤ 2 ^ 64) (hR : AllIn R A n) (i : Nat)
+theorem word_at {A : Nat} {ws : List Nat} (h : HoldsAt d (BitVec.ofNat 64 A) (ws.flatMap (leBytes 8))) {n : Nat} (hn : 8 * ws.length ≤ n) (hn' : A + n ≤ 2 ^ 64) (hR : AllIn R A n) (i : Nat)
     (hi : i < ws.length) (hv : ws[i] < 2 ^ 64) : NatAt R d (BitVec.ofNat 64 A + BitVec.ofNat 64 (8 * i)) 8 ws[i] :=
   nat_at hv (at_flat length_le h i hi) fun _ hj ↦ hR.at hn' (by omega)
 
 theorem f192_at {a : BitVec 64} {x : E} (h : HoldsAt d a (bytesE x)) (hR : ∀ i < 24, R (a + BitVec.ofNat 64 i)) : F192At R d a x := by
-  obtain ⟨h12, h3⟩ := ProverAsm.Witness.Commit.holdsAt_append h
-  obtain ⟨h1, h2⟩ := ProverAsm.Witness.Commit.holdsAt_append h12
+  obtain ⟨h12, h3⟩ := ProverAsm.Witness.BusEntry.holdsAt_append h
+  obtain ⟨h1, h2⟩ := ProverAsm.Witness.BusEntry.holdsAt_append h12
   rw [List.length_append, length_le, length_le] at h3
   rw [length_le] at h2
   refine ⟨nat_at x.c0.lane.toNat_lt h1 fun i hi ↦ hR i (by omega), nat_at x.c1.lane.toNat_lt h2 fun i hi ↦ ?_, nat_at x.c2.lane.toNat_lt h3 fun i hi ↦ ?_⟩
@@ -119,7 +120,14 @@ def extWs : List Nat := [320000, 0x21000000, 320000, 0, 1]
 def outWs : List Nat := [9, 0x20005000, 9, 1600, 0x20006000, 1600, 4096, 0x20010000, 4096]
 
 /-- The extent's words. -/
-def extVals : List UInt64 := (List.range (Prove.blockWords * 1)).map wordsV
+@[irreducible] def extVals : List UInt64 := (List.range (Prove.blockWords * 1)).map wordsV
+
+theorem extVals_eq : extVals = (List.range (Prove.blockWords * 1)).map wordsV := by unfold extVals; rfl
+
+/-- A word's 8 bytes. -/
+def bytesW (w : UInt64) : List UInt8 := leBytes 8 w.toNat
+
+theorem length_bytesW (w : UInt64) : (bytesW w).length = 8 := length_le _
 
 /-- **The call's data.** -/
 def entK : List Ent := [
@@ -131,7 +139,7 @@ def entK : List Ent := [
   (BitVec.ofNat 64 0x20010000, 98304, outV.blockWeights.toList.flatMap bytesE),
   (BitVec.ofNat 64 0x20040000, 262144, colV.toList.flatMap K.toBytes),
   (BitVec.ofNat 64 0x20090000, 288, List.replicate 288 0),
-  (BitVec.ofNat 64 0x21000000, 2560000, extVals.flatMap fun w ↦ leBytes 8 w.toNat)]
+  (BitVec.ofNat 64 0x21000000, 2560000, extVals.flatMap bytesW)]
 
 theorem length_extVals : extVals.length = 320000 := by
   unfold extVals
@@ -155,7 +163,8 @@ theorem data_keccak : Data entK where
     · rw [length_flat length_bytesE, length_weights]
     · rw [length_flat length_bytesE, length_blockW]
     · rw [length_flat length_bytesK, Array.length_toList, colV_size]
-    · rw [length_flat (fun w : UInt64 ↦ length_le w.toNat), length_extVals]
+      decide
+    · rw [length_flat length_bytesW, length_extVals]
   lay := by
     show Commit.LayOk [(BitVec.ofNat 64 0x20002000, 88), (BitVec.ofNat 64 0x20003000, 40), (BitVec.ofNat 64 0x20004000, 96), (BitVec.ofNat 64 0x20005000, 216), (BitVec.ofNat 64 0x20006000, 38400),
       (BitVec.ofNat 64 0x20010000, 98304), (BitVec.ofNat 64 0x20040000, 262144), (BitVec.ofNat 64 0x20090000, 288), (BitVec.ofNat 64 0x21000000, 2560000)]
@@ -167,31 +176,33 @@ theorem data_keccak : Data entK where
 section
 variable [Kraken.Labels] [End] {G C : Label → Nat} {R : BitVec 64 → Prop}
 
-theorem wit_words : HoldsAt (dT G C entK) (BitVec.ofNat 64 0x20002000) (witWs.flatMap (leBytes 8)) := dT_holds data_keccak _ (List.mem_of_getElem? (i := 0) rfl)
-theorem ext_words : HoldsAt (dT G C entK) (BitVec.ofNat 64 0x20003000) (extWs.flatMap (leBytes 8)) := dT_holds data_keccak _ (List.mem_of_getElem? (i := 1) rfl)
-theorem out_words : HoldsAt (dT G C entK) (BitVec.ofNat 64 0x20004000) (outWs.flatMap (leBytes 8) ++ bytesE 1) := dT_holds data_keccak _ (List.mem_of_getElem? (i := 2) rfl)
-theorem inst_holds : HoldsAt (dT G C entK) (BitVec.ofNat 64 0x20005000) (outV.instance.flatMap bytesE) := dT_holds data_keccak _ (List.mem_of_getElem? (i := 3) rfl)
-theorem weights_holds : HoldsAt (dT G C entK) (BitVec.ofNat 64 0x20006000) (outV.weights.flatMap bytesE) := dT_holds data_keccak _ (List.mem_of_getElem? (i := 4) rfl)
-theorem blockW_holds : HoldsAt (dT G C entK) (BitVec.ofNat 64 0x20010000) (outV.blockWeights.toList.flatMap bytesE) := dT_holds data_keccak _ (List.mem_of_getElem? (i := 5) rfl)
-theorem col_holds : HoldsAt (dT G C entK) (BitVec.ofNat 64 0x20040000) (colV.toList.flatMap K.toBytes) := dT_holds data_keccak _ (List.mem_of_getElem? (i := 6) rfl)
-theorem ps_holds : HoldsAt (dT G C entK) (BitVec.ofNat 64 0x20090000) (List.replicate 288 0) := dT_holds data_keccak _ (List.mem_of_getElem? (i := 7) rfl)
-theorem vals_holds : HoldsAt (dT G C entK) (BitVec.ofNat 64 0x21000000) (extVals.flatMap fun w ↦ leBytes 8 w.toNat) := dT_holds data_keccak _ (List.mem_of_getElem? (i := 8) rfl)
+theorem wit_words : HoldsAt (dT G C entK) (BitVec.ofNat 64 0x20002000) (witWs.flatMap (leBytes 8)) := dT_holds data_keccak (BitVec.ofNat 64 0x20002000, 88, witWs.flatMap (leBytes 8)) (.head _)
+theorem ext_words : HoldsAt (dT G C entK) (BitVec.ofNat 64 0x20003000) (extWs.flatMap (leBytes 8)) := dT_holds data_keccak (BitVec.ofNat 64 0x20003000, 40, extWs.flatMap (leBytes 8)) (.tail _ (.head _))
+theorem out_words : HoldsAt (dT G C entK) (BitVec.ofNat 64 0x20004000) (outWs.flatMap (leBytes 8) ++ bytesE 1) := dT_holds data_keccak (BitVec.ofNat 64 0x20004000, 96, outWs.flatMap (leBytes 8) ++ bytesE 1) (.tail _ (.tail _ (.head _)))
+theorem inst_holds : HoldsAt (dT G C entK) (BitVec.ofNat 64 0x20005000) (outV.instance.flatMap bytesE) := dT_holds data_keccak (BitVec.ofNat 64 0x20005000, 216, outV.instance.flatMap bytesE) (.tail _ (.tail _ (.tail _ (.head _))))
+theorem weights_holds : HoldsAt (dT G C entK) (BitVec.ofNat 64 0x20006000) (outV.weights.flatMap bytesE) := dT_holds data_keccak (BitVec.ofNat 64 0x20006000, 38400, outV.weights.flatMap bytesE) (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))
+theorem blockW_holds : HoldsAt (dT G C entK) (BitVec.ofNat 64 0x20010000) (outV.blockWeights.toList.flatMap bytesE) := dT_holds data_keccak (BitVec.ofNat 64 0x20010000, 98304, outV.blockWeights.toList.flatMap bytesE) (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))
+theorem col_holds : HoldsAt (dT G C entK) (BitVec.ofNat 64 0x20040000) (colV.toList.flatMap K.toBytes) := dT_holds data_keccak (BitVec.ofNat 64 0x20040000, 262144, colV.toList.flatMap K.toBytes) (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))))
+theorem ps_holds : HoldsAt (dT G C entK) (BitVec.ofNat 64 0x20090000) (List.replicate 288 0) := dT_holds data_keccak (BitVec.ofNat 64 0x20090000, 288, List.replicate 288 0) (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))))
+theorem vals_holds : HoldsAt (dT G C entK) (BitVec.ofNat 64 0x21000000) (extVals.flatMap bytesW) := dT_holds data_keccak (BitVec.ofNat 64 0x21000000, 2560000, extVals.flatMap bytesW) (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))))))
 
 /-- **The witness is in memory**, its bytes in `R`. -/
 theorem witness_at (h1 : AllIn R 0x20002000 88) (h2 : AllIn R 0x20003000 40) (h3 : AllIn R 0x21000000 2560000) : Prove.WitnessMAt R (dT G C entK) (BitVec.ofNat 64 0x20002000) wV := by
   have hw : ∀ i (hi : i < witWs.length), NatAt R (dT G C entK) (BitVec.ofNat 64 0x20002000 + BitVec.ofNat 64 (8 * i)) 8 witWs[i] := fun i hi ↦
-    word_at wit_words (by decide) (n := 88) (by decide) (by decide) h1 i hi (by revert i; decide)
+    word_at wit_words (n := 88) (by decide) (by decide) h1 i hi (by revert i; decide)
   have hx : ∀ i (hi : i < extWs.length), NatAt R (dT G C entK) (BitVec.ofNat 64 0x20003000 + BitVec.ofNat 64 (8 * i)) 8 extWs[i] := fun i hi ↦
-    word_at ext_words (by decide) (n := 40) (by decide) (by decide) h2 i hi (by revert i; decide)
+    word_at ext_words (n := 40) (by decide) (by decide) h2 i hi (by revert i; decide)
   have w0 := hw 0 (by decide)
   have x0 := hx 0 (by decide)
   rw [show BitVec.ofNat 64 (8 * 0) = 0#64 from rfl, BitVec.add_zero] at w0 x0
   have hext : Prove.ExtentAt R (dT G C entK) (BitVec.ofNat 64 0x20003000) ⟨0, 1, wordsV⟩ := by
-    have hl : ((List.range (Prove.blockWords * 1)).map wordsV).length = 320000 := length_extVals
+    have hl := length_extVals
+    show ProverAsm.Statement.VecAt R 8 8 (fun d p (w : UInt64) ↦ NatAt R d p 8 w.toNat) (dT G C entK) (BitVec.ofNat 64 0x20003000) ((List.range (Prove.blockWords * 1)).map wordsV) ∧ _ ∧ _
+    rw [← extVals_eq]
     refine ⟨vec_of (ptr := 0x21000000) (by rw [hl]; exact x0) (hx 1 (by decide)) (by rw [hl]; exact hx 2 (by decide)) (by rw [hl]; decide) (by rw [hl]; decide) fun i hi ↦ ?_, hx 3 (by decide), hx 4 (by decide)⟩
     rw [hl] at hi
     rw [BitVec.ofNat_add]
-    exact nat_at (UInt64.toNat_lt _) (at_flat (fun w : UInt64 ↦ length_le w.toNat) vals_holds i (by rw [length_extVals]; exact hi)) fun j hj ↦ h3.at (by decide) (by omega)
+    exact nat_at (UInt64.toNat_lt _) (at_flat length_bytesW vals_holds i (by rw [length_extVals]; exact hi)) fun j hj ↦ h3.at (by decide) (by omega)
   unfold Prove.WitnessMAt
   rw [wV_extents, wV_padding, wV_shape, wV_written]
   exact ⟨vec_of (ptr := 0x20003000) w0 (hw 1 (by decide)) (hw 2 (by decide)) (by decide) (by decide) fun i hi ↦ by
@@ -201,9 +212,9 @@ theorem witness_at (h1 : AllIn R 0x20002000 88) (h2 : AllIn R 0x20003000 40) (h3
 /-- **The output claim is in memory.** -/
 theorem output_at (h1 : AllIn R 0x20004000 96) (h2 : AllIn R 0x20005000 216) (h3 : AllIn R 0x20006000 38400) (h4 : AllIn R 0x20010000 98304) :
     OutputClaimAt R (dT G C entK) (BitVec.ofNat 64 0x20004000) outV.instance outV.weights outV.blockWeights.toList outV.value := by
-  obtain ⟨hws, hv⟩ := ProverAsm.Witness.Commit.holdsAt_append (out_words (G := G) (C := C))
+  obtain ⟨hws, hv⟩ := ProverAsm.Witness.BusEntry.holdsAt_append (out_words (G := G) (C := C))
   have hw : ∀ i (hi : i < outWs.length), NatAt R (dT G C entK) (BitVec.ofNat 64 0x20004000 + BitVec.ofNat 64 (8 * i)) 8 outWs[i] := fun i hi ↦
-    word_at hws (by decide) (n := 96) (by decide) (by decide) h1 i hi (by revert i; decide)
+    word_at hws (n := 96) (by decide) (by decide) h1 i hi (by revert i; decide)
   have w0 := hw 0 (by decide)
   rw [show BitVec.ofNat 64 (8 * 0) = 0#64 from rfl, BitVec.add_zero] at w0
   rw [length_flat length_le] at hv
@@ -266,9 +277,12 @@ abbrev dispK (C : Label → Nat) : Disp := mleDisp 2 pE wE cellW (scW C) sT.thr
 /-- The labels of the objects that a dispatch or a worker's start reads. -/
 def readLabels : List Label := roLabels ++ [inTaskTlsIndexLabel, vtLabel, fillConst]
 
+omit [Kraken.Labels] [End] in
 theorem fillConst_label : fillConst ∈ proveLabels := by decide +kernel
+omit [Kraken.Labels] [End] in
 theorem vt_label : vtLabel ∈ proveLabels := by decide +kernel
 
+omit [Kraken.Labels] [End] in
 /-- The round constants' label is none of these. -/
 theorem rc_apart : (∀ s ∈ busyStatics, s.1 ≠ ProverAsm.Statement.Keccak.rcLabel) ∧ ProverAsm.Statement.Keccak.rcLabel ∉ readLabels := by decide +kernel
 
@@ -370,8 +384,7 @@ theorem fixed_write (hF : HostFacts G C) (hT : ThreadFacts C) (hD : Data es) {r 
     · exact hst _ (start_statics l hl) h
   · rw [ProverX64V3Clmul.Mle.FillTab.mleDisp_it] at h
     obtain rfl := byte_one h
-    have := it_at hT
-    unfold itT at this
+    have : 0x30000000 ≤ ((scW C).tbs 0 + addrOf inTaskDtpoffLabel).toNat := (it_at hT).1
     omega
   · exact absurd h (no_line (i := i))
 
