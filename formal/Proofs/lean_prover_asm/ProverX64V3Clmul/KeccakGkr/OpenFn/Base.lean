@@ -261,7 +261,7 @@ return address `ret`. -/
 @[expose] def Reg1 (c : DispCtx) (m : MachineData) (e : BitVec 64 × Nat) : Prop :=
   0 < e.2 ∧ Mapped m.dmem e.1 e.2 ∧ NoWrap e.1 e.2 ∧ ∀ q, InRange e.1 e.2 q → ¬ InRange c.base 840 q
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two ranges without a common byte are apart. -/
 theorem apart_of_off {a b : BitVec 64} {n l : Nat} (ha : NoWrap a n) (hb : NoWrap b l) (hn : 0 < n)
     (hl : 0 < l) (h : ∀ q, InRange a n q → ¬ InRange b l q) : Apart b l a n := by
@@ -343,7 +343,7 @@ public section
 
 variable [Host] {c : DispCtx} {m : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem regionsOk_append : ∀ {ss ss' : List Nat} {es es' : List (BitVec 64 × Nat)}, RegionsOk ss es →
     ss.length = es.length → RegionsOk ss' es' → RegionsOk (ss ++ ss') (es ++ es')
   | [], _, [], _, _, _, h => h

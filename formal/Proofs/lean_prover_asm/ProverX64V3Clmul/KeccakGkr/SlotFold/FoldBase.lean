@@ -36,7 +36,7 @@ public section
 variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {T cp : BitVec 64}
   {tab : List E} {c : E} {m0 : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `a + o + o' = a + (o + o')`. -/
 theorem add_add (a : BitVec 64) (o o' : Nat) :
     a + BitVec.ofNat 64 o + BitVec.ofNat 64 o' = a + BitVec.ofNat 64 (o + o') := by

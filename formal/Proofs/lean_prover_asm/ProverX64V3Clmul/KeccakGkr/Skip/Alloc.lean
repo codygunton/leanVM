@@ -43,7 +43,7 @@ structure AllocRun [Host] (E : RunCfg) (rt : Runtime) (S' : Nat) (m0 : MachineDa
     (fun m m' ↦ UpToScratch S' MemcpyPost m m' ∧ m'.df = false)
 
 /-- **One of the closure's allocations failed**: the run is at its return, and the code alone goes on to its exit. -/
-def SkipFail [Host] (E : RunCfg) (k : Nat) (st : MachineState) : Prop := ∃ s ∈ skipCalls k, FailAt E s st
+def SkipFail [Host] (E : RunCfg) (k : Nat) (st : MachineState) : Prop := ∃ s ∈ skipCalls k, FailAt E s st ∧ Host.refuses
 
 end
 
@@ -75,8 +75,8 @@ theorem AllocRun.exec_at (h : AllocRun E rt S' m0 S In) {ds : List Directive} {k
   (h.acc.run _ (fun st' ↦ Match env Sy st'.data ∧ PcOk env x (Host.addrOf (k + ds.length)) st')
     (exec_atA hk hx hwf hret hin hpc hm fun _ h1 h2 ↦ .done _ ⟨h1, h2⟩)).bindR fun st' h ↦ cont st' h.1 h.2
 
-theorem SkipFail.stop {k : Nat} {st : MachineState} (h : SkipFail (seqCfg rt) k st) (href : Host.refuses) : Eventually (step1 Host.exe) (SkipStop k) st := by
-  obtain ⟨s, hs, h⟩ := h
+theorem SkipFail.stop {k : Nat} {st : MachineState} (h : SkipFail (seqCfg rt) k st) : Eventually (step1 Host.exe) (SkipStop k) st := by
+  obtain ⟨s, hs, h, href⟩ := h
   exact skipStop_of hs h.pc h.fails href h.seq
 
 /-- **The program's own run.** -/

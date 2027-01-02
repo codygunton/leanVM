@@ -115,7 +115,7 @@ def EqStepStmt [Host] : Prop :=
 
 /-- **(b) The first claim's value**: at `w1669`'s leaf (at `c1724`), the three words the walk stored at code offset `1536` are `cv + e · v`'s limbs, where region `8` holds
 `e`, region `4` holds `v` at `72` and the ghosts `64`, `65`, `66` hold `cv`'s limbs. -/
-def ValStmt : Prop :=
+def ValStmt [Host] : Prop :=
   ∀ (env : Env) (e v cv : LeanVM.Parameters.E),
     ((Sym.load 8 0 8).eval env).toNat = e.c0.lane.toNat →
     ((Sym.load 8 8 8).eval env).toNat = e.c1.lane.toNat →

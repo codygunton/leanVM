@@ -188,7 +188,7 @@ theorem LRun.mallocA (hmal : MallocSpec c.rt Si) (hSi : Fits c Si) (he : LEntry 
 theorem LRun.malloc (hmal : MallocSpec c.rt Si) (hSi : Fits c Si) (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc st.data) (hr : rspOf st.data = c.l + 8#64) (hdf : st.data.df = false)
     (hpc : st.pc = Kraken.label! "malloc") {n : Nat} (hn : (reg st.data .rdi).toNat = n) (hpos : 0 < n)
     (cont : ∀ st' σ', st'.pc = retOf st.data → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → LSt c.dc 16 (Keep c σc st.data.dmem) [(0, 16)] st.data σ' st'.data →
-      (reg st'.data .rax = 0 ∧ LRun c lines bl sp' pf' pv σ' st'.data) ∨ Got c lines bl sp' pf' pv σc st.data.dmem (reg st'.data .rax) n σ' st'.data → Eventually (step1 Host.exe) R st') :
+      (reg st'.data .rax = 0 ∧ LRun c lines bl sp' pf' pv σ' st'.data ∧ Host.refuses) ∨ Got c lines bl sp' pf' pv σc st.data.dmem (reg st'.data .rax) n σ' st'.data → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st :=
   h.mallocA hmal hSi he hr hdf hpc hn hpos fun st' σ' h1 h2 h3 h4 ↦ cont st' σ' h1 h2 h3 (h4.imp_right And.left)
 

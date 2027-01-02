@@ -73,8 +73,8 @@ theorem alloc_copy {E : RunCfg} {rt : Runtime} {S S' : Nat} {m0 : MachineData} {
     hsv1.2 _ (hW _ (inRange_add (by decide) hi)).1 (hWM i hi)
   rcases ha with ⟨h0, -, href⟩ | ⟨hne, hh, hl⟩
   · -- A null block: `handle_error`.
-    exact .done _ (.inl ⟨_, hs, hpc1', h0, (hcopy _ _ hpc1' hrsp1' hfrM1 hfrN rfl hrbx1 hWM1 hWN (fun _ ↦ href) (fun h ↦ absurd h0 h)
-      (fun p h ↦ hE.stk_in _ p (hFr p h)) (fun p h ↦ hE.inp _ p (hWI p h)) fun h ↦ absurd h0 h).monoR fun _ h ↦ (h.resolve_right fun h' ↦ h'.1 h0).2⟩)
+    exact .done _ (.inl ⟨_, hs, ⟨hpc1', h0, (hcopy _ _ hpc1' hrsp1' hfrM1 hfrN rfl hrbx1 hWM1 hWN (fun _ ↦ href) (fun h ↦ absurd h0 h)
+      (fun p h ↦ hE.stk_in _ p (hFr p h)) (fun p h ↦ hE.inp _ p (hWI p h)) fun h ↦ absurd h0 h).monoR fun _ h ↦ (h.resolve_right fun h' ↦ h'.1 h0).2⟩, href⟩)
   set buf := reg st1.data .rax with hbufDef
   have h12800 : (reg st.data .rdi).toNat = 12800 := by rw [hrdi]; rfl
   rw [h12800] at hh hl
