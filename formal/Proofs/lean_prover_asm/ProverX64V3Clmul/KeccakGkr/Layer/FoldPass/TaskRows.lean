@@ -57,6 +57,11 @@ theorem end_val [Kraken.Labels] {E : Env} {n : Nat} (h : (nT.eval E).toNat = n) 
   rw [e]
   rcases (by omega : n = 1 ∨ n = 2 ∨ n = 3 ∨ n = 4) with rfl | rfl | rfl | rfl <;> decide +kernel
 
+omit [Host] in
+/-- A row or more has at least `4800` words. -/
+theorem few_not {n : Nat} (h0 : 0 < n) (h4 : n ≤ 4) : ¬ n * (4800 % 18446744073709551616) % 18446744073709551616 < 4800 % 18446744073709551616 := by
+  rw [show 4800 % 18446744073709551616 = 4800 from rfl, Nat.mod_eq_of_lt (by omega)]; omega
+
 /-- The write's environment: its closure, and the two layouts. -/
 theorem FOk.writeR (hx : FOk x P W T slots dst) : FixR x x.E.write 64 [(0, T.toP.toNat), (8, T.eqV.toNat), (16, T.fromP.toNat), (24, T.src.toNat), (32, W.nSrc),
     (40, x.E.pads.toNat), (48, x.E.nPads), (56, x.R.fp.toNat)] ∧ FixR x T.toP 8 [(0, W.toM)] ∧ FixR x T.fromP 16 [(0, W.fromM), (8, W.fromLive)] ∧
@@ -117,13 +122,15 @@ theorem rows0_go (hx : FOk x P W T slots dst) (hb : Buf x bs a) (hp : Placed cod
     split <;> omega
   have vn : nT.eval E = BitVec.ofNat 64 (x.M.n t) := BitVec.eq_of_toNat_eq (by rw [en, BitVec.toNat_ofNat]; omega)
   have eN := end_val en n0 (by omega)
+  have r64 : x.M.r0 t < 2 ^ 64 := by omega
   refine W1.walk hx.toOk.lift hp w81 (ret := 0) hpc hm (by ats) ⟨fun s ⟨h1, cc, h3⟩ ↦ ?_, fun s ⟨h1, cc, h3⟩ ↦ ?_, fun s ⟨h1, cc, h3⟩ ↦ ?_, fun s ⟨h1, cc, h3⟩ ↦ .done _ ⟨h3, ?_⟩, trivial⟩
   · replace cc : CondsOk E _ := cc
     ev [eL, eG, eS, er0, e14] at cc
     split_ifs at cc <;> omega
-  · replace cc : CondsOk E _ := cc
-    ev [eL, eG, eS, er0, e14] at cc
-    split_ifs at cc <;> omega
+  · have cc : (SBool.cmp .ult .W64 (.bin .mul .W64 nT (.lit 4800)) (.lit 4800)).eval E = true := cc.1
+    rw [cv_ult, tn_mul, en, tn_lit, decide_eq_true_eq] at cc
+    have n4 : x.M.n t ≤ 4 := by omega
+    exact absurd cc (few_not n0 n4)
   · replace cc : CondsOk E _ := cc
     ev [eL, eG, eS, er0, e14, eM] at cc
     omega
@@ -136,30 +143,30 @@ theorem rows0_go (hx : FOk x P W T slots dst) (hb : Buf x bs a) (hp : Placed cod
   have wd : ∀ {r o n : Nat} {b v : BitVec 64}, rs[r]? = some (b, n) → WordAt st.data.dmem (b + BitVec.ofNat 64 o) 8 v.toNat → (Sym.load r o 8).eval E = v := fun hr h ↦ (pt hr h).trans (ptr0 _)
   obtain ⟨m1, m2⟩ := h.body.walk hx.toOk hb (Nat.le_of_lt ht) (l' := lLoop x a) (rs := [(.fix, x.E.fold, 80), (.fix, x.E.liveP, 8), (.fix, x.E.groupF, 8), (.fix, x.E.write, 64),
     (.fix, T.fromP, 16), (.fix, T.eqV, 24), (.fix, T.toP, 8)]) ⟨hx.toOk.locR, R1, R2, R3, R4, R5, R6, R7, trivial⟩ W1.wf h1
-    (lim := [(0, 8, 24), (0, 32, 56), (0, 136, 144), (0, 168, 184), (0, 200, 216)]) (by decide +kernel) (by rw [hF]; rfl) (fun _ h ↦ h)
+    (lim := [(0, 8, 24), (0, 32, 56), (0, 136, 152), (0, 168, 184), (0, 200, 216)]) (by decide +kernel) (by rw [hF]; rfl) (fun _ h ↦ h)
     (by rw [hF]; simp [lLoop]) (fun κ hκ ↦ by rw [hF]; cases κ <;> first | rfl | exact absurd rfl hκ)
   have B1 : Mem x (some a) (lTask x W T a t) s.data.dmem := by
     have w0 := m1.mem.words
     refine { m1.mem with words := fun w hw ↦ ?_ }
     simp only [lTask, List.mem_cons, List.not_mem_nil, or_false] at hw
     rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · exact sav (y := .load 4 48 8) (by decide) (by decide +kernel) (by decide +kernel) (num (loadN (r := 4) rfl c6) b6)
-    · exact sav (y := .load 4 32 8) (by decide) (by decide +kernel) (by decide +kernel) (num (loadN (r := 4) rfl c4) b5)
+    · exact sav (o := 8) (y := .load 4 48 8) (by decide) (by decide +kernel) (by decide +kernel) (num (loadN (r := 4) rfl c6) b6)
+    · exact sav (o := 16) (y := .load 4 32 8) (by decide) (by decide +kernel) (by decide +kernel) (num (loadN (r := 4) rfl c4) b5)
     · exact w0 (24, a) (by simp [lLoop])
-    · exact sav (y := nT) (by decide) (by decide +kernel) (by decide +kernel) vn
-    · exact sav (y := .load 4 40 8) (by decide) (by decide +kernel) (by decide +kernel) (wd (r := 4) rfl c5)
-    · exact sav (y := .load 4 24 8) (by decide) (by decide +kernel) (by decide +kernel) (wd (r := 4) rfl c3)
+    · exact sav (o := 32) (y := nT) (by decide) (by decide +kernel) (by decide +kernel) vn
+    · exact sav (o := 40) (y := .load 4 40 8) (by decide) (by decide +kernel) (by decide +kernel) (wd (r := 4) rfl c5)
+    · exact sav (o := 48) (y := .load 4 24 8) (by decide) (by decide +kernel) (by decide +kernel) (wd (r := 4) rfl c3)
     · exact w0 (128, x.E.fold) (by simp [lLoop])
-    · exact sav (y := .load 1 16 8) (by decide) (by decide +kernel) (by decide +kernel) (wd (r := 1) rfl a2)
-    · exact sav (y := .load 4 8 8) (by decide) (by decide +kernel) (by decide +kernel) (wd (r := 4) rfl c1)
+    · exact sav (o := 136) (y := .load 1 16 8) (by decide) (by decide +kernel) (by decide +kernel) (wd (r := 1) rfl a2)
+    · exact sav (o := 144) (y := .load 4 8 8) (by decide) (by decide +kernel) (by decide +kernel) (wd (r := 4) rfl c1)
     · exact w0 (152, _) (by simp [lLoop])
     · exact w0 (160, _) (by simp [lLoop])
-    · exact sav (y := .reg .rax) (by decide) (by decide +kernel) (by decide +kernel) h.rax
-    · exact sav (y := .reg .r15) (by decide) (by decide +kernel) (by decide +kernel) h.r15
+    · exact sav (o := 168) (y := .reg .rax) (by decide) (by decide +kernel) (by decide +kernel) h.rax
+    · exact sav (o := 176) (y := .reg .r15) (by decide) (by decide +kernel) (by decide +kernel) h.r15
     · exact w0 (184, _) (by simp [lLoop])
     · exact w0 (192, _) (by simp [lLoop])
-    · exact sav (y := .load 1 8 8) (by decide) (by decide +kernel) (by decide +kernel) (wd (r := 1) rfl a1)
-    · exact sav (y := .reg .rsi) (by decide) (by decide +kernel) (by decide +kernel) h.rsi
+    · exact sav (o := 200) (y := .load 1 8 8) (by decide) (by decide +kernel) (by decide +kernel) (wd (r := 1) rfl a1)
+    · exact sav (o := 208) (y := .reg .rsi) (by decide) (by decide +kernel) (by decide +kernel) h.rsi
   have la : (Sym.load 0 24 8).eval E = a := h.body.mem.load (v := a) (by simp [lLoop])
   refine ⟨(h1.regs .rsp (.ptr 0 8) (by decide +kernel)).trans rfl, h1.df.trans h.df, ⟨B1, m1.slot, m1.tab⟩, fun i hi ↦ absurd hi (by omega),
     (h1.regs .r14 (.load 4 56 8) (by decide +kernel)).trans (wd (r := 4) rfl c7), (h1.regs .rsi (.load 6 16 8) (by decide +kernel)).trans (ld (b := T.eqV) rfl d3),
@@ -175,8 +182,8 @@ theorem rows0_go (hx : FOk x P W T slots dst) (hb : Buf x bs a) (hp : Placed cod
       have := Nat.le_mul_of_pos_left (rowV W P t 0) (show 0 < W.nE by omega)
       omega
     have hmul : ((Sym.bin .mul .W64 (.load 7 0 8) (.reg .rax)).eval E).toNat = W.toM * x.M.seg t := by rw [tn_mul, eT, eA]; exact Nat.mod_eq_of_lt (by omega)
-    refine (h1.regs .r15 (.bin .add .W64 (.bin .mul .W64 (.load 7 0 8) (.reg .rax)) (.bin .mul .W64 (.load 3 0 8) (.reg .rsi))) (by decide +kernel)).trans (num ?_ hlt)
-    rw [tn_add, hmul, eR, hv]
+    refine (h1.regs .r15 (.bin .add .W64 (.bin .mul .W64 (.load 3 0 8) (.reg .rsi)) (.bin .mul .W64 (.load 7 0 8) (.reg .rax))) (by decide +kernel)).trans (num ?_ hlt)
+    rw [tn_add, hmul, eR, hv, Nat.add_comm]
     exact Nat.mod_eq_of_lt (by omega)
   · refine (h1.regs .rbp (.bin .add .W64 (.load 0 24 8) endT) (by decide +kernel)).trans ?_
     show (Sym.bin .add .W64 (.load 0 24 8) endT).eval E = _
