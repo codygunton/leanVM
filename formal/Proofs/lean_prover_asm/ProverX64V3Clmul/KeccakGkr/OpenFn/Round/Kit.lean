@@ -72,6 +72,9 @@ theorem Stay.fw {m m' : MachineData} (h : Stay c bl dr m.dmem m'.dmem) {o v : Na
 theorem Stay.es (h : Stay c bl dr d d1) {o : Nat} {xs : List E} (ho : okF dr o (24 * xs.length) = true) (hw : EsAt d (c.of o) xs) : EsAt d1 (c.of o) xs :=
   ProverAsm.Bus.X64.FoldWindow.esAt_keep hw fun _ hi ↦ h.get ho hi
 
+/-- Blocks that hold what they held at the call. -/
+theorem Stay.held {c : OCall} {bl bl' : List Region} {dr : List (Nat × Nat)} {m m' : MachineData} (h : Stay c bl dr m.dmem m'.dmem) (hs : ∀ b ∈ bl', b ∈ bl) (hw : HeldAs c bl' m) : HeldAs c bl' m' := fun b hb q hq ↦ (h.bl b (hs b hb) q hq).trans (hw b hb q hq)
+
 /-- Elements in a block. -/
 theorem Stay.blk (h : Stay c bl dr d d1) {b : Region} (hb : b ∈ bl) {xs : List E} (hl : 24 * xs.length ≤ b.2) (hw : EsAt d b.1 xs) : EsAt d1 b.1 xs :=
   ProverAsm.Bus.X64.FoldWindow.esAt_keep hw fun _ hi ↦ h.bl b hb _ (inRange_of_lt _ (by omega))
