@@ -62,6 +62,15 @@ structure ShapeOk (s : Shape) : Prop where
       (k + if (if eq then kx ≤ (env.vars 33).toNat else kx < (env.vars 33).toNat) then 1 else 0)
   hnSz : ∀ [Kraken.Labels] (env : Env) (N : Nat), env.vars 21 = BitVec.ofNat 64 N → N < 2 ^ 60 →
     s.nSz.eval env = BitVec.ofNat 64 (s.sz * N)
+  hc34 : ∀ [Kraken.Labels] (env : Env), s.c34.eval env = BitVec.ofNat 64 (2 ^ 64 - 3 * s.sz) + s.nSz.eval env := by
+    intros; exact ev_add _ _
+  hc35 : ∀ [Kraken.Labels] (env : Env), s.c35.eval env = BitVec.ofNat 64 (2 ^ 64 - 2 * s.sz) + s.nSz.eval env := by
+    intros; exact ev_add _ _
+  hfeV : ∀ [Kraken.Labels] (env : Env) (k : Nat), env.vars 30 = BitVec.ofNat 64 k → k < 2 ^ 60 →
+      s.feV.eval env = BitVec.ofNat 64 s.sz + s.cntA.eval env := by
+    intros; exact ev_add _ _
+  hfeN : ∀ [Kraken.Labels] (env : Env), s.feN.eval env = ~~~(env.vars 30) + env.vars 21 := by
+    intros; exact ev_add _ _
   sz8 : 8 ≤ s.sz
   /-- Elements are whole words, the key one of them. -/
   sz_w : s.sz % 8 = 0
