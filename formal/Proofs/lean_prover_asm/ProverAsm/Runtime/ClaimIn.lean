@@ -25,11 +25,11 @@ open NativeRustcX64 NativeRustcX64.Sym
 @[expose] public section
 
 /-- The byte `q` is in the GOT slot of one of the C library's functions that a claim calls inside a segment (`MemCallIn`). -/
-def CallGot [Host] (q : BitVec 64) : Prop :=
+def CallGot [Kraken.Labels] (q : BitVec 64) : Prop :=
   ∃ l ∈ ["memcpy", "memmove", "memset", "bcmp"], InRange (gotAddr l) 8 q
 
 /-- **The runtime's GOT slots as a claim finds them at its entry**: each holds its function, off the claim's stack. -/
-def GotSeen [Host] (m : MachineData) (S : Nat) : Prop :=
+def GotSeen [Kraken.Labels] (m : MachineData) (S : Nat) : Prop :=
   (∀ l ∈ runtimeSyms, WordAt m.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat ∧ NoWrap (gotAddr l) 8) ∧
     ∀ q, scratchRet m S q → GotApart q 1
 

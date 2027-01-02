@@ -209,7 +209,7 @@ theorem pool_row {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {Hm : DataMe
   -- the calls of `execute_once`, on the states of `r`
   have hrun : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Kraken.label! cpuProveLabel⟩ := by rwa [← hc]
   obtain ⟨n, -, Ls, hM, h⟩ := ((runCalls_pool (Block := Block) (W := PoolSet r b.rt tb off m.dmem) (tp := false) (μ := .each) (C := []) (a0 := ⟨m, Kraken.label! cpuProveLabel⟩) hrun hmd (.of_setups fun hu ↦ hN (A.uninit hu)) nofun
-    (fun hu ↦ (hN (A.uninit hu)).poolEnds.on_tied (Et := OrOff Et r) fun _ h ↦ .inr h) DispKit.poolOf_start hl hm hke hkp hpl hks hkw B hge h1 h2 h3 A hs hld hb hv hser).each).met_from hr hbase hc
+    (fun hu ↦ (hN (A.uninit hu)).poolEnds.on_tied (Et := OrOff Et r) fun _ h ↦ .inr h) DispKit.poolOf_start hl hm hke hkp hpl hks hkw B hge h1 h2 h3 A hs hld hb hv hser).each).met_from hr hc ((congrArg (·.data.fsBase) hc).symm.trans ((hr.base c).trans hbase))
   by_cases hstop : ∃ q ∈ Ls, WayStopOf md (OrOff Et r) (OrOff Ep r) b tb off q
   · obtain ⟨q, hq, h⟩ := hstop
     obtain ⟨j, -, rfl, -⟩ : Visits (fun i ↦ r (c + i)) 0 [q] (0 + n) := Names.visits (t := fun i ↦ r (c + i)) (p := 0) (d := n) hM (List.singleton_sublist.2 hq)

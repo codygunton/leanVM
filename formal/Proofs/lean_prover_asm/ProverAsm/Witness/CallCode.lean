@@ -56,7 +56,7 @@ theorem host_runtime {B S : Nat} (h : B ≤ S) (hT : TopologyInitSpec (wrt B) S 
   obtain ⟨_, h5⟩ := list_placed (ProverX64V3Clmul.Pool.ParallelDrain.entryLabel, ProverX64V3Clmul.Pool.ParallelDrain.code)
     (List.mem_flatten.2 ⟨ProverAsm.Statement.X64.poolFns, by simp [ProverAsm.Statement.X64.proverDirs],
       List.mem_of_getElem? (i := 10) rfl⟩)
-  exact runtime_withPool h1 lib_flags h2 h3 h4 h5 topology_wrap (host_fits h) hT Sw
+  exact runtime_withPool h1 lib_flags h2 h3 h4 h5 trivial topology_wrap (host_fits h) hT Sw
 
 /-- **The contract of `TOPOLOGY`'s setup holds on this host**, from 1088 bytes of stack on. With `TOPOLOGY` fresh the
 setup always stops here, which the contract allows. -/

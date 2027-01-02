@@ -63,7 +63,7 @@ def Area [Kraken.Labels] (S : Nat) (σ : RtState) (m : MachineData) (a : BitVec 
     GotApart a n ∧ ∀ i < n, ¬ σ.own (a + BitVec.ofNat 64 i)
 
 /-- **`fold_ladder`'s precondition.** -/
-structure FoldPre [Host] (rt : Runtime) (S Sc : Nat) (σ : RtState) (c : ProverAsm.Mle.Buf E)
+structure FoldPre [Kraken.Labels] (rt : Runtime) (S Sc : Nat) (σ : RtState) (c : ProverAsm.Mle.Buf E)
     (point : List E) (buf : BitVec 64) (cap len : Nat) (m : MachineData) : Prop where
   rt : RtPre rt S σ m
   df : CallRule m

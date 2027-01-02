@@ -86,7 +86,7 @@ def LayoutOfLoc.layoutRs (loc : LayoutOfLoc) (m : MachineData) : ProverAsm.Model
 memory, do not wrap, and with the 8 bytes below RSP (where each callee's return address goes) are none of the runtime's,
 hold no byte of its GOT slots and are off every live heap block. These are the clauses of `FragmentFrame` that do not
 speak of the pool. -/
-structure OwnFrame [Host] (σ : RtState) (size : Nat) (m : MachineData) : Prop where
+structure OwnFrame [Kraken.Labels] (σ : RtState) (size : Nat) (m : MachineData) : Prop where
   low : 8 ≤ (rspOf m).toNat
   top : NoWrap (rspOf m) size
   map : Mapped m.dmem (rspOf m) size
@@ -106,7 +106,7 @@ run gives: the program at most `2^30` instructions (`Program::new` refuses more 
 at most `MAX_CELLS = 2^28` cells, each table at most
 `MAX_STEPS ≤ 2^30` rows (`cpu/execute.rs:206`); the `mu` check after `layout_of` refuses the stacks past the
 verifier's window. -/
-def LayoutOfFragPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (loc : LayoutOfLoc)
+def LayoutOfFragPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (loc : LayoutOfLoc)
     (m : MachineData) : Prop :=
   m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧
     OwnFrame σ loc.frameBytes m ∧

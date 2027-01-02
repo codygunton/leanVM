@@ -498,7 +498,7 @@ def slotEff (y : SlotView) (val : Nat → List E) (c : Claim) (d : DataMem) : Da
 bytes within its stride, the words not wrapping around and apart from the slots, the `tls_index` in
 place and apart from them; `data`'s two words and `v`'s three not wrapping around, as the trampoline
 reads each pair off one pointer. -/
-def Inv [Host] (y : SlotView) (d : DataMem) : Prop :=
+def Inv [Kraken.Labels] (y : SlotView) (d : DataMem) : Prop :=
   (∀ w ∈ y.words, WordAt d w.1 8 w.2 ∧ w.1.toNat + 8 ≤ 2 ^ 64 ∧
       ∀ i < 8, ¬ y.Slots (w.1 + BitVec.ofNat 64 i)) ∧
     Mapped d y.slots (y.stride * y.T) ∧ y.slots.toNat + y.stride * y.T < 2 ^ 64 ∧ 8 + 24 * y.k ≤ y.stride ∧

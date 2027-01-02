@@ -68,7 +68,7 @@ theorem inRange_word {a : BitVec 64} {N o i : Nat} (hN : N < 2 ^ 64) (h : o + i 
 
 namespace FinG
 
-variable [Host] {F : FinG} {rt : Runtime} {σ2 σ' : RtState} {l2 : Nat → BitVec 64 × Nat} {m2 d1 dS : DataMem}
+variable [Kraken.Labels] {F : FinG} {rt : Runtime} {σ2 σ' : RtState} {l2 : Nat → BitVec 64 × Nat} {m2 d1 dS : DataMem}
   {hh : VecHdr} {pp : BitVec 64} {m1 : MachineData}
 
 section

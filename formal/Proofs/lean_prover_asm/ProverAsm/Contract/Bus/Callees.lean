@@ -516,7 +516,7 @@ state `st` at RDI with the buffers `b`, its 104 bytes data memory, its blocks li
 apart, off the stack, none of the runtime's; the `ones` sorted, and every group the fold left unwritten covered
 by them (the Rust reads only written groups, `assume_init`'s obligation): the model's layers have both
 (`Model.Gkr.Vertical.sorted_ones`, `none_covered`). -/
-def LeaveGroupsPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (st : Layer)
+def LeaveGroupsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Layer)
     (b : LayerBufs) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ CallRule m ∧ LayerAt m.dmem (reg m .rdi) b.vp b.vcap st ∧ b.At m.dmem (reg m .rdi) ∧
     Mapped m.dmem (reg m .rdi) 104 ∧

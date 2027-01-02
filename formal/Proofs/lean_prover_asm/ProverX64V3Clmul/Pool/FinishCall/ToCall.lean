@@ -80,9 +80,9 @@ end
 /-! ## `IN_TASK` cleared -/
 
 section
-variable [Host] {rt : Runtime} {C : SCtx}
+variable [Kraken.Labels] {rt : Runtime} {C : SCtx}
 
-omit [Host] in
+omit [Kraken.Labels] in
 theorem born_at {d1 : DataMem} {it : BitVec 64} (hk : Kept C.d0 d1)
     (hs : SameOutside C.d0 d1 (InRange it 1)) (hm : (C.d0.get? it).isSome) (q : BitVec 64) :
     (C.at d1).Born q ↔ C.Born q := by
@@ -96,7 +96,7 @@ theorem born_at {d1 : DataMem} {it : BitVec 64} (hk : Kept C.d0 d1)
     (C.σ0.own q ∨ (C.d0.get? q).isNone ∨ InRegions (C.h0.block 200) q)
   rw [e]
 
-omit [Host] in
+omit [Kraken.Labels] in
 /-- A word off `IN_TASK` survives its clearing. -/
 theorem word_at {d1 : DataMem} {it : BitVec 64} (hs : SameOutside C.d0 d1 (InRange it 1))
     {a : BitVec 64} {n v : Nat} (hne : ∀ i < n, a + BitVec.ofNat 64 i ≠ it) (hw : WordAt C.d0 a n v) :
@@ -323,7 +323,7 @@ theorem rest_start (hp : Placed code k) {it : BitVec 64} {Sa : Nat} {rows : BitV
 omit [Host] in
 /-- **The stack in no live block of the loop's**: a live block is one of `L731`'s, none of which
 holds a stack byte, or made of `Born` bytes, none of which is the stack's (`SMem.liveIn`). -/
-theorem SMem.stkLive [Host] {it : BitVec 64} {Sa : Nat} {rows : BitVec 64} (h : RestPre rt C it Sa rows) {d1 : DataMem}
+theorem SMem.stkLive [Kraken.Labels] {it : BitVec 64} {Sa : Nat} {rows : BitVec 64} (h : RestPre rt C it Sa rows) {d1 : DataMem}
     (hk1 : Kept C.d0 d1) (hs1 : SameOutside C.d0 d1 (InRange it 1)) {σ : RtState} {hh : VecHdr}
     {len : Nat} {B : List UInt8} {d : DataMem} (hs : SMem rt (C.at d1) len B σ hh d) {q : BitVec 64}
     (hq : stk C.R C.S q) : ¬ InLive σ q := by
@@ -336,7 +336,7 @@ theorem SMem.stkLive [Host] {it : BitVec 64} {Sa : Nat} {rows : BitVec 64} (h : 
 
 omit [Host] in
 /-- A word of the frame off the stack below it, from `L731` to the call site. -/
-theorem RestPre.word {rows it : BitVec 64} {Sa : Nat} [Host] (h : RestPre rt C it Sa rows) {d1 : DataMem}
+theorem RestPre.word {rows it : BitVec 64} {Sa : Nat} [Kraken.Labels] (h : RestPre rt C it Sa rows) {d1 : DataMem}
     (hk1 : Kept C.d0 d1) (hs1 : SameOutside C.d0 d1 (InRange it 1)) {σ : RtState} {hh : VecHdr} {len : Nat}
     {B : List UInt8} {d : DataMem} (hs : SMem rt (C.at d1) len B σ hh d) {o v : Nat} (ho : o + 8 ≤ 2448)
     (hw : WordAt C.d0 (C.R + BitVec.ofNat 64 o) 8 v) : WordAt d (C.R + BitVec.ofNat 64 o) 8 v :=
