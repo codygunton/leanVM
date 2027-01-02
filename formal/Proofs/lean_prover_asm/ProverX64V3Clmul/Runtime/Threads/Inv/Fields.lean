@@ -7,6 +7,8 @@ import ProverX64V3Clmul.Runtime.Threads.Inv.Window
   of those is the entry word's), from the trusted opening's `PoolThere.ro` (no such word is the pool's memory: its
   block, the workers' array) and the layout's one premise `hreg` (no such word is in a worker's record, thread-locals,
   `errno` word or stack). The statics a free worker may write leave them out by `x64Own`'s definition.
+- `keep_x64`: `Gen.Claims.keep` (`claimsB_of`'s `hkeep`) at `Lc = x64Lg`, from `LibCalls.ok_keep` and
+  `X64Inst.held`'s `lo` (the library takes no byte at a move from a phase, so every `NoOwn` is kept).
 -/
 
 namespace ProverAsm.Threads.Inv
@@ -51,5 +53,20 @@ theorem claim_off_drainFrame {m : MachineData} {sp : BitVec 64} {S : Nat} {W : B
   · exact hW q hq h
   · simp only [scratchRet, InRange] at h hq
     bv_omega
+
+/-- **`Claims.keep` at `x64Lg`** (`claimsB_of`'s `hkeep`): a move from a state at a phase, at a view agreeing with
+it and with the read-only values, keeps the library in order (`LibCalls.ok_keep`) and owning no byte of `IdleW L`,
+of the array's pointer and length or tracked, since it owns after the move only bytes it owned before
+(`HeldCls.lo`). -/
+theorem keep_x64 {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+    {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
+    {L : PoolLayout} {C : Gen.Cls MachineState} {P : Gen.Site}
+    (hHC : Gen.HeldCls (arch lib Call Spawn) x64Rd C P Call.own) :
+    ∀ tb g s m g' l es p, C.ph s = some p → Gen.SmAg x64Rd C tb m s → Gen.RoAg x64Rd C (C.roOf p) m →
+      Moves (arch lib Call Spawn) tb g (s, m) g' (l, es) → x64Lg Call L P g → x64Lg Call L P g' := by
+  intro tb g s m g' l es p hp hsm hro hmv ⟨⟨hok, hi, ha⟩, ht⟩
+  have hlo := hHC.lo tb g s m g' l es p hp hsm hro hmv
+  exact ⟨⟨Pool.moves_keep hmv hok fun _ h ↦ Call.mono _ _ _ _ _ (fun _ _ h ↦ h.2 hok) (Call.ok_keep _ _ _ _ h),
+    fun q hq ho ↦ hi q hq (hlo q ho), fun q hq ho ↦ ha q hq (hlo q ho)⟩, fun q hq ho ↦ ht q hq (hlo q ho)⟩
 
 end ProverAsm.Threads.Inv
