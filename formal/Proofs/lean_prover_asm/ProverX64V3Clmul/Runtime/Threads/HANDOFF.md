@@ -2730,6 +2730,36 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     (`free_upto`'s `hblk` → `B` at the entry moment by `StageLib`, the wait by `BoxOthers`); Theorem.lean cutover
     (`start_safe`/`startSafe_of` take `DtorsOthers`/`BoxOthers`, all `AdvanceL`, `startSafeAt_ofL`), delete
     `DtorsLive`, `BoxBlock`, `stages_safe`, `startSafeAt_of`; PREMISES-SHOWN rows; then (a2).
+- **Worker `ThreadStart36`, status at its end**:
+  - The split: committed and pushed, a-thstart 6574c13594 (gate list green `--dev` and normally, P03 StartHost/TlsLayout/
+    StartA1 green, `run.py complete --rows C12_09Start` ok, 41 keys). PREMISES-SHOWN/SETUP-OWED rows on Lucy updated.
+  - **Finding (plan owner's correction (A))**: at the recorded host the old `HostImage` (every directive of
+    `Host.exe`) covers `[0, 2^64 - 8)`: `flattenProg`'s `.word` fillers span every gap, and `Xs` has label-only
+    sections at vaddr 0 (`@TLSLD`) and at the `@DTPOFF` offsets. So the witness library can hold no live block,
+    `AllocCalls`' `Img` is false there, `Mine` is all memory. `drafts/live/HOSTIMAGE-USERS.md` lists the other readers.
+  - **Host.secs** (Bridge `Host` field with its law; `flatSecRanges`, `flatSecsOk_range`, `flatSecRanges_law` in
+    ElfWitness): committed ALONE on rebuild2, prover-fv/worker/a/rebuild2-secs = 78b64a8c3e (parent 9d1c61301e,
+    worktree `a-hostsecs` on pfv-a); RebuildSix/RebuildHandFive told.
+  - **Left for the second commit on rebuild2-secs** (diff to Main first): `HostImage` from `Host.secs` (in the
+    a-hostsecs worktree, uncommitted; copy `/tmp/ts36-design.patch` on pfv-a); the recorded-host lemma that its secs
+    are the file's sections (OPEN QUESTION for Main: mkX64HostExt's sections are the certificate's pieces: functions,
+    tables, GOT slots, `Xs`'s `.nops` paddings and stubs, the library's one-byte placeholders (H2), not the ELF
+    section headers; `.data`/`.bss` are no directives, so the law forbids them as sections: "exactly the file's
+    sections" needs the law or the pieces changed); the 1 GB malloc block and Mine-not-all lemmas at the recorded
+    host; H3 (`.tdata`/`.tbss`); a RealRun layout row (recorded live blocks off HostImage).
+  - **(a2), committed by `ThreadStart37`** (gate list `/tmp/ts35-nop03.txt` + `Examples.StartA2` green with `--dev`
+    and normally, `ProverAsm.P03.StartA1` green): `Start.libContracts_exists` (LibContracts at `WLib.B`, `WLib.K`); `start_global_of` at
+    any library state, giving `LibContracts`; the box moved to `0x300000000000` (`StartEntry`/`StartFacts`:
+    `hiRs_low`, `ws_low` with the TLS block's either side); `StartA1`: `exG` (the box a live block if `BoxOffImg`,
+    no key, no owned byte), `exLg := (· = exG)`, `ex_run` (the run and all its facts) and `start_a1` from it;
+    `P03/StartA1` restated at `exS0 k`; new `Examples/StartA2.lean`: `a2Check` (runtime GOT slots low), `got_low`,
+    `ex_gotApart`, `start_a2` (DtorsOthers, KeysHeld, StackGotApart, BoxOthers, StartNoRead on the run, and
+    `StartSafeAt` by `start_safe`, no premise left), host-free with `BoxOffImg`. To do after the rebuild lands in
+    a-thstart: `BoxOffImg` at the recorded host from the new `HostImage` (the box must sit in a real gap; with the
+    old one the image-top lemmas `/tmp/ts36-ImageTop.lean` bound only the last section's end), `a2Check_recorded`
+    (decide), `ProverAsm/P03/StartA2.lean`, normal builds (P03: ask Main), row C12.09 'yes'. The plan owner's new
+    rule: each example's library is NOT empty (`exG` holds the box).
+  - Example (b) C12.15 and `once_mem`/`once_buf`: not started.
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`): `StartBox`,
   `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and the seventh worker, and
   `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight threads: the seventh to

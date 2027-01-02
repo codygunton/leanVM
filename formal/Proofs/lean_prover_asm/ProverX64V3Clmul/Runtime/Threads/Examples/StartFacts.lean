@@ -112,7 +112,7 @@ theorem ex_common (rt : Runtime) (hb : rt.budget ≤ 0x8000) :
 theorem ex_box : StartBox exD exBox exTp exDp exL.p 1 := by
   have W := @exD_word _ f hf hB hfit hD
   have hA := (addrOf startVtableLabel).isLt
-  have hbx : (0x42000000#64, 0x50000100 + 0x42000100 * 256 ^ 8 + (addrOf startVtableLabel).toNat * 256 ^ 16, 24)
+  have hbx : (0x300000000000#64, 0x50000100 + 0x42000100 * 256 ^ 8 + (addrOf startVtableLabel).toNat * 256 ^ 16, 24)
       ∈ hiWs ++ imgWs := hi_mem (by simp [hiWs])
   have hdp := dpE_mem
   exact ⟨W hbx (o := 0) (w := 8) (by norm_num) (by simp [exBox]) (by vnum),
@@ -186,7 +186,7 @@ theorem ex_stackApart (rt : Runtime) (hb : rt.budget ≤ 0x8000) :
   rcases hq with h | h | h | h | h | h | h | h | h | h | h
   · rw [exL_tls1] at h; have := inR 0x70001760 160 h; omega
   · have := inR 0x700016F8 4 h; omega
-  · have := inR 0x42000000 24 h; omega
+  · have := inR 0x300000000000 24 h; omega
   · have := inR 0x42000100 56 h; omega
   · have := inR 0x40000240 16 h; omega
   · have := inR 0x41000018 8 h; omega
@@ -204,7 +204,7 @@ theorem ex_countApart : StartCountApart exL 1 exBox exTp exDp exL.p exL.wp exNp 
   rcases hk with h | h | h | h | h | h | h | h | h | h
   · rw [exL_stack1] at h; have := inR 0x60010000 0x10000 h; omega
   · rw [exL_tls1] at h; have := inR 0x70001760 160 h; omega
-  · have := inR 0x42000000 24 h; omega
+  · have := inR 0x300000000000 24 h; omega
   · have := inR 0x42000100 56 h; omega
   · have := inR 0x40000240 16 h; omega
   · have := inR 0x41000018 8 h; omega
@@ -217,7 +217,7 @@ omit hfit hD in
 /-- **The box is apart from the other objects it keeps** (`StartBoxApart`). -/
 theorem ex_boxApart : StartBoxApart exBox exDp exL.p exNp 1 := by
   intro q hq
-  have := inR 0x42000000 24 hq
+  have := inR 0x300000000000 24 hq
   refine ⟨fun h ↦ ?_, fun h ↦ ?_, fun h ↦ ?_, fun h ↦ ?_⟩
   · have := inR 0x42000100 56 h; omega
   · have := inR 0x40000240 16 h; omega
@@ -225,13 +225,14 @@ theorem ex_boxApart : StartBoxApart exBox exDp exL.p exNp 1 := by
   · have := startImage_low hf hB h; omega
 
 omit hfit hD in
-/-- A byte high enough and off the box and the closure's data is none of the objects `StartWordsApart.reads`
-names. -/
-theorem reads_of_nat {q : BitVec 64} (h1 : 0x40000250 ≤ q.toNat) (h2 : q.toNat < 0x42000000 ∨ 0x42000200 ≤ q.toNat) :
+/-- A byte high enough, below the thread-locals' end and off the closure's data is none of the objects
+`StartWordsApart.reads` names. -/
+theorem reads_of_nat {q : BitVec 64} (h1 : 0x40000250 ≤ q.toNat) (h2 : q.toNat < 0x42000100 ∨ 0x42000200 ≤ q.toNat)
+    (h3 : q.toNat < 0x70001800) :
     ¬ InRange exBox 24 q ∧ ¬ InRange exDp 56 q ∧ ¬ InRange (exL.p + BitVec.ofNat 64 poolWorkers) 16 q ∧
       ¬ InRange exNp (nameCopy 1) q ∧ ¬ StartImage q := by
   refine ⟨fun h ↦ ?_, fun h ↦ ?_, fun h ↦ ?_, fun h ↦ ?_, fun h ↦ ?_⟩
-  · have := inR 0x42000000 24 h; omega
+  · have := inR 0x300000000000 24 h; omega
   · have := inR 0x42000100 56 h; omega
   · have := inR 0x40000240 16 h; omega
   · have := inR 0x42000200 0 h; omega
@@ -298,18 +299,18 @@ theorem ex_wordsApart : StartWordsApart exL 1 (exL.tb 1) exBox exTp exDp exL.p e
     unfold startBlocks at hx
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl | rfl | rfl | rfl
-    · have := b0 r hr q hq; exact reads_of_nat hf hB (by omega) (by omega)
-    · have := b1 r hr q hq; exact reads_of_nat hf hB (by omega) (by omega)
+    · have := b0 r hr q hq; exact reads_of_nat hf hB (by omega) (by omega) (by omega)
+    · have := b1 r hr q hq; exact reads_of_nat hf hB (by omega) (by omega) (by omega)
     · have := b2 r hr q hq
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
       subst hr
       refine ⟨fun h ↦ ?_, fun h ↦ ?_, fun h ↦ ?_, fun h ↦ ?_, dtors_image hf hB hq⟩
-      · have := inR 0x42000000 24 h; omega
+      · have := inR 0x300000000000 24 h; omega
       · have := inR 0x42000100 56 h; omega
       · have := inR 0x40000240 16 h; omega
       · have := inR 0x42000200 0 h; omega
-    · have := b3 r hr q hq; exact reads_of_nat hf hB (by omega) (by omega)
-    · have := b4 r hr q hq; exact reads_of_nat hf hB (by omega) (by omega)
+    · have := b3 r hr q hq; exact reads_of_nat hf hB (by omega) (by omega) (by omega)
+    · have := b4 r hr q hq; exact reads_of_nat hf hB (by omega) (by omega) (by omega)
 
 end
 

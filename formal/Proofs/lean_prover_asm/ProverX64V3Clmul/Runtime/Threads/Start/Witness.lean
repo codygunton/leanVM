@@ -1702,6 +1702,16 @@ theorem libCalls_all_exist (hA : LibApart) (hS : StartApart glibcAlloc) (hO : Ot
 
 end
 
+/-- **The library's contracts at the witness's live blocks and keys** (`WLib.B`, `WLib.K`), with glibc's allocator and
+the Host's image, for any places `lib` of the library: `libModel_exists` with its blocks and keys named. -/
+theorem libContracts_exists [Host] (hA : LibApart) (hS : StartApart glibcAlloc) (hO : OtherApart) (rt : Runtime)
+    (lib : Int64 → Prop) (hT : TextOk lib) (off : BitVec 64) (Th : BitVec 64 → Prop) :
+    ∃ C : LibCalls (WLib fun q ↦ Th q ∨ HostImage q), LibContracts rt C lib off WLib.B WLib.K ∧
+      (∀ lib, OthersFenced lib C) ∧ OwnApart C Th ∧ (∀ g, C.ok g) ∧ ∀ g q, C.own g q ↔ g.O q := by
+  obtain ⟨C, hm, ht, he, hf, hs, hal, hfe, ho, hmk, hoc, hok, hown⟩ :=
+    libCalls_all_exist hA hS hO rt lib off Th HostImage
+  exact ⟨C, ⟨hm, ht, he, hf, hs, hal, hA, hS, hmk, hoc, hO, hT⟩, hfe, ho, hok, hown⟩
+
 /-- **The library's contracts exist at one `errno` offset** (`LibModel`), with glibc's allocator and the Host's image,
 for any places `lib` of the library: `libCalls_all_exist` at `glibcAlloc` and `HostImage`, under `LibApart` and
 `StartApart glibcAlloc`. Its `__cxa_thread_atexit_impl` has both ends: it returns (`start_ret`), and every fatal end
@@ -1710,9 +1720,8 @@ whether the host places the stub `__tls_get_addr@PLT` is not asked here. -/
 theorem libModel_exists [Host] (hA : LibApart) (hS : StartApart glibcAlloc) (hO : OtherApart) (rt : Runtime)
     (lib : Int64 → Prop) (hT : TextOk lib) (off : BitVec 64) (Th : BitVec 64 → Prop) :
     ∃ C : LibCalls (WLib fun q ↦ Th q ∨ HostImage q), LibModel rt C lib off ∧ (∀ lib, OthersFenced lib C) ∧
-      OwnApart C Th ∧ (∀ g, C.ok g) ∧ ∀ g q, C.own g q ↔ g.O q := by
-  obtain ⟨C, hm, ht, he, hf, hs, hal, hfe, ho, hmk, hoc, hok, hown⟩ :=
-    libCalls_all_exist hA hS hO rt lib off Th HostImage
-  exact ⟨C, ⟨WLib.B, WLib.K, ⟨hm, ht, he, hf, hs, hal, hA, hS, hmk, hoc, hO, hT⟩⟩, hfe, ho, hok, hown⟩
+      OwnApart C Th ∧ (∀ g, C.ok g) ∧ ∀ g q, C.own g q ↔ g.O q :=
+  let ⟨C, hC, h⟩ := libContracts_exists hA hS hO rt lib hT off Th
+  ⟨C, ⟨WLib.B, WLib.K, hC⟩, h⟩
 
 end ProverAsm.Threads.Start

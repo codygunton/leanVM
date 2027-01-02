@@ -60,7 +60,7 @@ theorem start_a1_recorded (rt : Runtime) (hb : rt.budget ≤ 0x8000) :
     letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout
     ∃ k, Placed ProverX64V3Clmul.Ntt.SourceReplicate.code k ∧
     ∃ (C : LibCalls (Start.WLib ThS)) (r : Run (arch (Instance.LibEntry lib) C noSpawn)),
-      r.s 0 = startS (replThr k exL.p) wThr exD (WLib.empty ThS) ∧ (∀ n, r.who n = 0) ∧
+      r.s 0 = exS0 k ∧ (∀ n, r.who n = 0) ∧
       ∀ M, StartSafe (Instance.LibEntry lib) C noSpawn rt exL (r.s 0) exLg exRr (fun _ ↦ False) →
         StartSafeAt r 1 0 (fun _ ↦ False) exSp1 (exL.tb 1) exL.p exL.wp exTp 1 1 M :=
   letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout

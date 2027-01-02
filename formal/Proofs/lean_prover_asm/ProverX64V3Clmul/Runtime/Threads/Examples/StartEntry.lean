@@ -25,8 +25,9 @@ namespace ProverAsm.Threads.Examples
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64
 open ProverAsm.Threads.Start
 
-/-- The worker's box. -/
-def exBox : BitVec 64 := 0x42000000#64
+/-- The worker's box: above the recorded host's image, whose last section (the C library's) ends below
+`0x300000000000`, so that the box can be a live block of the witness library (`WLib.bhole`). -/
+def exBox : BitVec 64 := 0x300000000000#64
 /-- The worker closure's data. -/
 def exDp : BitVec 64 := 0x42000100#64
 /-- The worker's name (one byte, its `NUL`: nothing to copy). -/
@@ -46,12 +47,13 @@ theorem tlsw_size : ∀ w ∈ startTlsWords, 0 < w.2 ∧ w.2 ≤ 9 := by decide
 /-- The example's words at numbers, as regions. -/
 def hiRs : List (BitVec 64 × Nat) :=
   [(0x40000100#64, 8), (0x40000180#64, 8), (0x40000240#64, 8), (0x40000248#64, 8), (0x41000018#64, 12),
-    (0x42000000#64, 24), (0x42000100#64, 56), (0x50000100#64, 40), (0x60010000#64, 0x10000)]
+    (0x300000000000#64, 24), (0x42000100#64, 56), (0x50000100#64, 40), (0x60010000#64, 0x10000)]
 
 theorem hiRs_pair : hiRs.Pairwise fun x y ↦ x.1.toNat + x.2 ≤ y.1.toNat ∨ y.1.toNat + y.2 ≤ x.1.toNat := by
   decide
 
-theorem hiRs_low : ∀ e ∈ hiRs, 0x40000000 ≤ e.1.toNat ∧ e.1.toNat + e.2 ≤ 0x70001760 ∧ e.2 ≤ 0x10000 := by
+theorem hiRs_low : ∀ e ∈ hiRs, 0x40000000 ≤ e.1.toNat ∧ (e.1.toNat + e.2 ≤ 0x70001760 ∨ 0x70001800 ≤ e.1.toNat) ∧
+    e.1.toNat + e.2 ≤ 2 ^ 62 ∧ e.2 ≤ 0x10000 := by
   decide
 
 /-- The worker's block of thread-local storage, zeros. -/
@@ -80,7 +82,7 @@ the pool, the number `1`), the handle (count `2`, the name, its length `1`) and 
 def hiWs : List (BitVec 64 × Nat × Nat) :=
   [(0x40000100#64, 1, 8), (0x40000180#64, 0, 8), (0x40000240#64, 0x41000000, 8), (0x40000248#64, 2, 8),
     (0x41000018#64, 3 * 256 ^ 8, 12),
-    (0x42000000#64, 0x50000100 + 0x42000100 * 256 ^ 8 + (addrOf startVtableLabel).toNat * 256 ^ 16, 24),
+    (0x300000000000#64, 0x50000100 + 0x42000100 * 256 ^ 8 + (addrOf startVtableLabel).toNat * 256 ^ 16, 24),
     (0x42000100#64, 0x40000000 * 256 ^ 32 + 256 ^ 40, 56),
     (0x50000100#64, 2 + 0x42000200 * 256 ^ 24 + 256 ^ 32, 40),
     (0x60010000#64, 0, 0x10000)]
@@ -109,7 +111,8 @@ theorem hi_pair : hiWs.Pairwise fun x y ↦ x.1.toNat + x.2.2 ≤ y.1.toNat ∨ 
   exact List.pairwise_map.mp h
 
 theorem hi_low {e : BitVec 64 × Nat × Nat} (he : e ∈ hiWs) :
-    0x40000000 ≤ e.1.toNat ∧ e.1.toNat + e.2.2 ≤ 0x70001760 ∧ e.2.2 ≤ 0x10000 :=
+    0x40000000 ≤ e.1.toNat ∧ (e.1.toNat + e.2.2 ≤ 0x70001760 ∨ 0x70001800 ≤ e.1.toNat) ∧
+      e.1.toNat + e.2.2 ≤ 2 ^ 62 ∧ e.2.2 ≤ 0x10000 :=
   hiRs_low _ (hiWs_rs ▸ List.mem_map_of_mem (f := fun e : BitVec 64 × Nat × Nat ↦ (e.1, e.2.2)) he)
 
 theorem got_memI {l : Label} (hl : l ∈ threadSyms ++ startRtSyms) :
@@ -138,7 +141,7 @@ theorem all_le {e : BitVec 64 × Nat × Nat} (he : e ∈ (sbAddr, 1, 1) :: exWs)
   rcases List.mem_cons.mp he with rfl | he
   · show 160 ≤ 2 ^ 64; norm_num
   rcases List.mem_append.mp he with h | h
-  · have := (hi_low h).2.2; omega
+  · have := (hi_low h).2.2.2; omega
   · have := hm e h; omega
 
 /-- A word of the list, all its bytes mapped. -/
@@ -179,18 +182,24 @@ theorem img_pair : imgWs.Pairwise fun x y ↦ x.1.toNat + x.2.2 ≤ y.1.toNat �
   rw [← imgWs_at] at h1
   exact List.pairwise_map.mp h1
 
-/-- Every word but the block of thread-local storage lies below it. -/
-theorem ws_low {e : BitVec 64 × Nat × Nat} (he : e ∈ hiWs ++ imgWs) : e.1.toNat + e.2.2 ≤ 0x70001760 := by
+/-- Every word but the block of thread-local storage lies below it, or above it and below `InHole`. -/
+theorem ws_low {e : BitVec 64 × Nat × Nat} (he : e ∈ hiWs ++ imgWs) :
+    e.1.toNat + e.2.2 ≤ 0x70001760 ∨ 0x70001800 ≤ e.1.toNat ∧ e.1.toNat + e.2.2 ≤ 2 ^ 62 := by
   rcases List.mem_append.mp he with h | h
-  · exact (hi_low h).2.1
+  · obtain ⟨-, h1 | h1, h2, -⟩ := hi_low h
+    · exact .inl h1
+    · exact .inr ⟨h1, h2⟩
   · have := img_low hf hB h; omega
 
 /-- **The example's words are apart.** -/
 theorem exWs_apart : WsApart exWs := by
-  refine wsApart_of_nat (List.pairwise_cons.mpr ⟨fun y hy ↦ .inr ?_, List.pairwise_append.mpr
+  refine wsApart_of_nat (List.pairwise_cons.mpr ⟨fun y hy ↦ ?_, List.pairwise_append.mpr
     ⟨hi_pair, img_pair hf hB, fun x hx y hy ↦ .inr ?_⟩⟩) fun e he ↦ ?_
   · have := ws_low hf hB hy
-    simpa [tlsE] using this
+    have e1 : tlsE.1.toNat = 0x70001760 := rfl
+    have e2 : tlsE.2.2 = 160 := rfl
+    rw [e1, e2]
+    omega
   · have := img_low hf hB hy
     have := (hi_low hx).1
     omega
