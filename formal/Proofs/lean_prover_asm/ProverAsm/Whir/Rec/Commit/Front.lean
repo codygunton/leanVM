@@ -79,13 +79,13 @@ theorem tab_align [Kraken.Labels] (hE : RecEntry rt S σ T pool wp tb cell sc a 
   exact (htab (".LCPI677_0", shuffleA) (List.mem_append_left _ (by decide +kernel))).1.2
 
 /-- The tables in a later state of the stretch. -/
-theorem ntt_kept {σ' : RtState} {lines' : Nat → BitVec 64 × Nat} {own' : List (BitVec 64 × Nat)} {L : List (Nat × Nat)} {m m' : MachineData} (h : Mid rt S σ T pool wp tb cell sc taken a.ps m0 m.dmem own recFrame σ' lines' own' L m')
+theorem ntt_kept {f : Nat} {σ' : RtState} {lines' : Nat → BitVec 64 × Nat} {own' : List (BitVec 64 × Nat)} {L : List (Nat × Nat)} {m m' : MachineData} (h : Mid rt S σ T pool wp tb cell sc taken a.ps m0 m.dmem own f σ' lines' own' L m')
     (hc : clear L 1504 48 = true) {ev tb' : BitVec 64} {N : Nat} (hn : NttAt m.dmem (fr m0 1504) ev tb' N) (ho : ∀ b ∈ tabBlocks ev tb' N, b ∈ own) : NttAt m'.dmem (fr m0 1504) ev tb' N :=
   (h.frame.fr hc (by decide)).ntt (Eqs.ofOwn h.same (.inr ⟨_, ho _ List.mem_cons_self, rfl, Nat.le_refl _⟩))
     (Eqs.ofOwn h.same (.inr ⟨_, ho _ (List.mem_cons_of_mem _ List.mem_cons_self), rfl, Nat.le_refl _⟩)) hn
 
 /-- **The new builder in a later state**: its record and its blocks are the same. -/
-theorem builder_kept {σ' : RtState} {lines' : Nat → BitVec 64 × Nat} {own' : List (BitVec 64 × Nat)} {L : List (Nat × Nat)} {m m' : MachineData} (h : Mid rt S σ T pool wp tb cell sc taken a.ps m0 m.dmem own recFrame σ' lines' own' L m')
+theorem builder_kept {f : Nat} {σ' : RtState} {lines' : Nat → BitVec 64 × Nat} {own' : List (BitVec 64 × Nat)} {L : List (Nat × Nat)} {m m' : MachineData} (h : Mid rt S σ T pool wp tb cell sc taken a.ps m0 m.dmem own f σ' lines' own' L m')
     (hc : clear L 1168 328 = true) {n lanes : Nat} {np up : BitVec 64} {ups : List (BitVec 64)} (hB : BuilderAt m.dmem (fr m0 1168) lanes (Builder.new n 48 48 48 lanes) np up ups none)
     (ho : ∀ b ∈ builderBlocks (fr m0 1168) np up ups (Builder.new n 48 48 48 lanes), b ∈ own) : BuilderAt m'.dmem (fr m0 1168) lanes (Builder.new n 48 48 48 lanes) np up ups none := by
   refine ProverAsm.Commit.X64.Keep.builderAt_agree hB (fun q ⟨r, hr, hq⟩ ↦ ?_) fun j q v _ _ _ hv ↦ by simp [Builder.new] at hv

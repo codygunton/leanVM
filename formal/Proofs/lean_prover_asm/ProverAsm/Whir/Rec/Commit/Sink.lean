@@ -159,17 +159,17 @@ end
 
 /-- **The job of the encode's sink**, for a level's next commitment of the polynomial `p` of `2^(L + 4)` scalars at the rate `2^-rate`, with callees that use `Sr` bytes of stack.
 
-Premises on the state `m` at the entry of `transform` or `with_message`: what the prover keeps (`CallKept`), the new builder at 1168 with its blocks held, its address at 136, and the sizes. `a` is the encode, `rs` what the call reads or
+Premises on the state `m` at the entry of `transform` or `with_message`: what the prover keeps (`CallKept`), the new builder at 1168 with its blocks held and its counters aligned, its address at 136, and the sizes. `a` is the encode, `rs` what the call reads or
 writes beside the sink: ranges of the frame off the builder and its address, held blocks that are not the builder's, and the callees' read-only data.
 
-Result: a job with `SinkAt`, its contract for one call, and its two algebraic facts; for `transform`, whose arguments are all in `rs`, also `SinkWinAt`. After the sink ran, the builder holds its flags, all set, in a new block, and `finish` gives the cut tree of the
-committed word. -/
+Result: a job with `SinkAt`, its contract for one call, and its two algebraic facts; for `transform`, whose arguments are all in `rs`, also `SinkWinAt`. After the sink ran, the builder holds its flags, all set, in a new block that is no thread's scratch, and `finish` gives the cut tree of the
+committed word. Besides what code that dispatches may write and `W`, only the builder's bytes changed. -/
 def RecSink [Host] (StpS : MachineState → Prop) (rt : Runtime) (S Sr Ss lanes : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks : List (BitVec 64 × Nat)) (ps : BitVec 64) (m0 : MachineData) : Prop :=
   ∀ (m : MachineData) (σ' : RtState) (lines' : Nat → BitVec 64 × Nat) (own : List (BitVec 64 × Nat)) (L rate : Nat) (p : Array E) (a : TransformArgs) (np up : BitVec 64) (ups : List (BitVec 64)) (rs : List (BitVec 64 × Nat)),
     let B := Builder.new (2 ^ (L + rate)) 48 48 48 lanes
     let sc' : Scratches := { sc with lines := lines' }
     CallKept rt S σ T pool wp tb cell sc (recFrame + 8) blocks ps m0 σ' lines' own m → 1 ≤ L → L ≤ 26 → 1 ≤ rate → rate ≤ 24 → p.size = 2 ^ (L + 4) →
-    BuilderAt m.dmem (fr m0 1168) lanes B np up ups none → (builderRegions (fr m0 1168) np up ups none B).Pairwise (fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) → (∀ b ∈ builderBlocks (fr m0 1168) np up ups B, b ∈ own) →
+    BuilderAt m.dmem (fr m0 1168) lanes B np up ups none → (builderRegions (fr m0 1168) np up ups none B).Pairwise (fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) → (∀ u ∈ ups, u.toNat % 8 = 0) → (∀ b ∈ builderBlocks (fr m0 1168) np up ups B, b ∈ own) →
     FrWord m0 136 (fr m0 1168).toNat m → a.N = L + rate → a.start = rate → a.numNtts = 48 → a.nLanes = 48 → a.firstRow = 0 → a.windowRows = 2 ^ (L + rate) → a.msg = rowsAsLanes (polyWords p) 48 (2 ^ L) → a.sink = recSink m0 →
     (∀ r ∈ rs, (∃ o, r.1 = fr m0 o ∧ o + r.2 + 48 ≤ recFrame ∧ (o + r.2 ≤ 136 ∨ 144 ≤ o) ∧ (o + r.2 ≤ 1168 ∨ 1496 ≤ o)) ∨ (∃ b ∈ own, b ∉ builderBlocks (fr m0 1168) np up ups B ∧ r.1 = b.1 ∧ r.2 ≤ b.2) ∨
       r ∈ tableRegions transformTables ++ tableRegions runLayersTables ++ [(addrOf inTaskTlsIndexLabel, 16), (addrOf scratchTlsIndexLabel, 16), (addrOf withMessageVtableLabel + BitVec.ofNat 64 vtableCall, 8),
@@ -178,7 +178,8 @@ def RecSink [Host] (StpS : MachineState → Prop) (rt : Runtime) (S Sr Ss lanes 
       (∀ ev tb', NttAt m.dmem (reg m .rsi) ev tb' a.N → (∀ r ∈ rowsInputs a (reg m .rdi) (reg m .rsi) ev tb', r ∈ rs) → SinkWinAt Host.exe rt σ' T cell sc' a ev tb' j J H m) ∧
       ∀ (m' : MachineData) (σ'' : RtState) (lines'' : Nat → BitVec 64 × Nat) (W : BitVec 64 → Prop), (∀ q, W q → InRegions rs q) → SinkRan rt Sr σ' σ'' T pool wp cell sc' lines'' W a j H m m' →
         ∃ (B' : Builder) (f : BitVec 64) (n : Nat) (done : Nat → Bool) (t : CutTree), BuilderAt m'.dmem (fr m0 1168) lanes B' np up ups (some (f, n)) ∧ FlagsAt m'.dmem B' (some (f, n)) done ∧ FlagsSet m'.dmem (some (f, n)) ∧
-          0 < n ∧ (f, n) ∈ σ''.live ∧ (f, n) ∉ σ'.live ∧ builderBlocks (fr m0 1168) np up ups B' = builderBlocks (fr m0 1168) np up ups B ∧ B'.finish = some t ∧ t.numLeaves = 2 ^ (L + rate) ∧ t.cut = cutOf (L + rate) ∧
+          0 < n ∧ (f, n) ∈ σ''.live ∧ (f, n) ∉ σ'.live ∧ (f, n) ∉ ({ sc with lines := lines'' } : Scratches).blocks T ∧
+          SameOutside m.dmem m'.dmem (fun q ↦ DispatchMem Sr σ' pool wp T sc' m q ∨ W q ∨ InRegions (builderRegions (fr m0 1168) np up ups none B) q) ∧ builderBlocks (fr m0 1168) np up ups B' = builderBlocks (fr m0 1168) np up ups B ∧ B'.finish = some t ∧ t.numLeaves = 2 ^ (L + rate) ∧ t.cut = cutOf (L + rate) ∧
           ∀ j i, t.cut ≤ j → j ≤ L + rate → i < 2 ^ (L + rate - j) → t.node j i = treeNode (L + rate) (ligeroCommitExt p L 4 rate) j i
 
 end
