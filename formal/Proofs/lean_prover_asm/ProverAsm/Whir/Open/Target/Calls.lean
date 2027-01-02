@@ -76,7 +76,7 @@ theorem Hold.copy (H : Home rt S σ T pool wp tb cell sc taken a.ps m0) (hAr : A
 
 omit [Host] in
 theorem duplex_mem : duplexSym ∈ (((callsIn ProverX64V3Clmul.Whir.StackOpenOpenBatchMixedWhirStacked.code 0 ProverX64V3Clmul.Whir.StackOpenOpenBatchMixedWhirStacked.code.length).filterMap (·.2)).filter
-    fun l ↦ l ∉ stopEntries ∧ '@' ∉ l.toList).dedup := by decide +kernel
+    fun l ↦ l ∉ stopEntries ∧ '@' ∉ l.toList).dedup := by heavy_decide
 
 /-- **`duplex` on the `ProverState`**, where no ground challenge waits. -/
 theorem Hold.duplex (hE : OpenPre rt S σ T pool wp tb cell sc a m0) (hI : OpenImage S σ T pool wp tb cell sc a m0) (htb : sc.tbs 0 = tb) (hspec : DuplexSpec) (hSr : duplexStack + (openFrame + 8) ≤ S)
@@ -172,10 +172,10 @@ theorem open_memory {calls : List LibSite} {l : Label} {c : MachineState} (hl : 
 
 omit [Host] in
 theorem powers_mem : powersLabel ∈ (((callsIn ProverX64V3Clmul.Whir.StackOpenOpenBatchMixedWhirStacked.code 0 ProverX64V3Clmul.Whir.StackOpenOpenBatchMixedWhirStacked.code.length).filterMap (·.2)).filter
-    fun l ↦ l ∉ stopEntries ∧ '@' ∉ l.toList).dedup := by decide +kernel
+    fun l ↦ l ∉ stopEntries ∧ '@' ∉ l.toList).dedup := by heavy_decide
 
 omit [Host] in
-theorem powersTables_sub : ∀ t ∈ powersTables, t ∈ openTables ++ calleeTables := by decide +kernel
+theorem powersTables_sub : ∀ t ∈ powersTables, t ∈ openTables ++ calleeTables := by heavy_decide
 
 /-- **`powers`**: its `Vec` at `o`, its base at `o'`. -/
 theorem Hold.powers (hE : OpenPre rt S σ T pool wp tb cell sc a m0) (hI : OpenImage S σ T pool wp tb cell sc a m0) (htb : sc.tbs 0 = tb) (hspec : PowersSpec rt Sr) (hSr : Sr + (openFrame + 8) ≤ S)

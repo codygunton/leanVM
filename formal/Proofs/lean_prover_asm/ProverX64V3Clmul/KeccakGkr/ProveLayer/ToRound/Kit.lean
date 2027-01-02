@@ -472,30 +472,31 @@ structure NullB (k : Nat) (s0 : MachineState) (c : LCall) (lines : Nat → BitVe
   rax : reg st'.data .rax = 0
   at_ : ∃ σ', AtL k c lines bl sp pf pv σ' i st'
   null : NullFrom s0 f st'
+  why : Host.refuses
 
 theorem callocG (hca : CallocSpec c.rt S') (hSi : Fits c S') (he : LEntry c) (h : AtCall k c lines bl sp pf pv σ "calloc" i st) {n : Nat} (hn : (reg st.data .rdi).toNat * (reg st.data .rsi).toNat = n) (hpos : 0 < n)
     (null : ∀ st', NullB k s0 c lines bl sp pf pv i "calloc" st' → Goes k s0 M st')
     (ok : ∀ st', NewB k c lines bl sp pf pv i n st st' → BytesAt st'.data.dmem (reg st'.data .rax) (List.replicate n 0) → Goes k s0 M st') : Goes k s0 M st := by
   refine Goes.cpsR (P := fun st' ↦ ∃ σ', st'.pc = retOf st.data ∧ (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ LSt c.dc 16 (Keep c σ st.data.dmem) [(0, 16)] st.data σ' st'.data ∧
-      ((reg st'.data .rax = 0 ∧ LRun c lines bl sp pf pv σ' st'.data) ∨
+      ((reg st'.data .rax = 0 ∧ LRun c lines bl sp pf pv σ' st'.data ∧ Host.refuses) ∨
         (Got c lines bl sp pf pv σ st.data.dmem (reg st'.data .rax) n σ' st'.data ∧ BytesAt st'.data.dmem (reg st'.data .rax) (List.replicate n 0))))
     (fun R cont ↦ h.run.calloc hca hSi he h.rsp h.df h.pc hn hpos fun st' σ' a1 a2 a3 a4 ↦ cont st' ⟨σ', a1, a2, a3, a4⟩) ?_
   rintro st' ⟨σ', h1, h2, L, h4⟩ hre hr0
   have L' := L.sub (X' := KeepBut c σ st.data.dmem (fun _ ↦ False) fun _ ↦ False) fun q hq ↦ hq.1
-  rcases h4 with ⟨h4, R⟩ | ⟨⟨h4, R, -⟩, hz⟩
-  · exact null st' ⟨h4, ⟨σ', h.back he h1 h2 L' (fun q hq ↦ (hq.elim id id).elim) R⟩, ⟨st, ⟨hr0, h.pc, h1.symm⟩, hre, by rw [L.rsp, h.rsp, BitVec.add_assoc]; rfl, h4⟩⟩
+  rcases h4 with ⟨h4, R, why⟩ | ⟨⟨h4, R, -⟩, hz⟩
+  · exact null st' ⟨h4, ⟨σ', h.back he h1 h2 L' (fun q hq ↦ (hq.elim id id).elim) R⟩, ⟨st, ⟨hr0, h.pc, h1.symm⟩, hre, by rw [L.rsp, h.rsp, BitVec.add_assoc]; rfl, h4⟩, why⟩
   · exact ok st' ⟨h4, ⟨σ', h.back he h1 h2 L' (fun q hq ↦ (hq.elim id id).elim) R⟩, h2, fun K hK ↦ L.eff fun b hb q hq ↦ (hK b hb).keep he h.run hq⟩ hz
 
 theorem mallocG (hmal : MallocSpec c.rt S') (hSi : Fits c S') (he : LEntry c) (h : AtCall k c lines bl sp pf pv σ "malloc" i st) {n : Nat} (hn : (reg st.data .rdi).toNat = n) (hpos : 0 < n)
     (null : ∀ st', NullB k s0 c lines bl sp pf pv i "malloc" st' → Goes k s0 M st')
     (ok : ∀ st', NewB k c lines bl sp pf pv i n st st' → Goes k s0 M st') : Goes k s0 M st := by
   refine Goes.cpsR (P := fun st' ↦ ∃ σ', st'.pc = retOf st.data ∧ (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ LSt c.dc 16 (Keep c σ st.data.dmem) [(0, 16)] st.data σ' st'.data ∧
-      ((reg st'.data .rax = 0 ∧ LRun c lines bl sp pf pv σ' st'.data) ∨ Got c lines bl sp pf pv σ st.data.dmem (reg st'.data .rax) n σ' st'.data))
+      ((reg st'.data .rax = 0 ∧ LRun c lines bl sp pf pv σ' st'.data ∧ Host.refuses) ∨ Got c lines bl sp pf pv σ st.data.dmem (reg st'.data .rax) n σ' st'.data))
     (fun R cont ↦ h.run.malloc hmal hSi he h.rsp h.df h.pc hn hpos fun st' σ' a1 a2 a3 a4 ↦ cont st' ⟨σ', a1, a2, a3, a4⟩) ?_
   rintro st' ⟨σ', h1, h2, L, h4⟩ hre hr0
   have L' := L.sub (X' := KeepBut c σ st.data.dmem (fun _ ↦ False) fun _ ↦ False) fun q hq ↦ hq.1
-  rcases h4 with ⟨h4, R⟩ | ⟨h4, R, -⟩
-  · exact null st' ⟨h4, ⟨σ', h.back he h1 h2 L' (fun q hq ↦ (hq.elim id id).elim) R⟩, ⟨st, ⟨hr0, h.pc, h1.symm⟩, hre, by rw [L.rsp, h.rsp, BitVec.add_assoc]; rfl, h4⟩⟩
+  rcases h4 with ⟨h4, R, why⟩ | ⟨h4, R, -⟩
+  · exact null st' ⟨h4, ⟨σ', h.back he h1 h2 L' (fun q hq ↦ (hq.elim id id).elim) R⟩, ⟨st, ⟨hr0, h.pc, h1.symm⟩, hre, by rw [L.rsp, h.rsp, BitVec.add_assoc]; rfl, h4⟩, why⟩
   · exact ok st' ⟨h4, ⟨σ', h.back he h1 h2 L' (fun q hq ↦ (hq.elim id id).elim) R⟩, h2, fun K hK ↦ L.eff fun b hb q hq ↦ (hK b hb).keep he h.run hq⟩
 
 /-- **A call of `free`.** -/
@@ -528,11 +529,11 @@ variable [Host] {k : Nat} {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : L
 theorem refuse (hp : NativeRustcX64.Placed ProverProveLayer.code k) (he : LEntry c) {st r : MachineState} {i ic j : Nat} {fr : List (Nat × Nat)} {cuts : List Nat} (h : AtL k c lines bl sp pf pv σ i st) {f l : Label}
     (hw : ∃ lv, run ProverProveLayer.code jumpTargets cuts i (sS [] [] [] [] [] [] [] [] []) = some lv ∧ lv.all (fun lf ↦ [toRef j fr].any (·.ok lf)) = true)
     (hi : (ic, some l) ∈ callsIn Row.layerCode 0 Row.layerCode.length) (hf : ProverAsm.Contract.Prove.Cut.allocOf.lookup l = some (f, (· = 0))) (hn : NullFrom s0 f r) (hpc : r.pc = Host.addrOf (k + (ic + 1)))
-    (hr : Reaches r st) : Goes k s0 M st := fun h0 ↦ by
+    (hr : Reaches r st) (why : Host.refuses) : Goes k s0 M st := fun h0 ↦ by
   refine h.walkS hp he h.pc j (fx := []) (w := []) (r := []) hw (by simp [toOk, toRef, okStop, Round.retOk]) ⟨rfl, rfl⟩ trivial (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil) .nil
     (fun _ h ↦ absurd h List.not_mem_nil) trivial trivial trivial trivial trivial fun T hT st' W _ _ ↦ ?_
   obtain rfl := List.mem_singleton.mp hT
-  refine .done _ ⟨h0.trans W.reach, .inr (Rows.refused_lib hi hf hn hpc (hr.trans W.reach) (.inl ⟨W.stop.1, ?_⟩))⟩
+  refine .done _ ⟨h0.trans W.reach, .inr (Rows.refused_lib hi hf hn hpc (hr.trans W.reach) (.inl ⟨W.stop.1, ?_, why⟩))⟩
   rw [W.regs (.rdi, .lit 8) (List.mem_singleton_self _)]
   exact (by decide : BitVec.ofNat 64 8 ≠ 0)
 

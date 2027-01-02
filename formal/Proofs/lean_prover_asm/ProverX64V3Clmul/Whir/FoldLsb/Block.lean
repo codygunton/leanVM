@@ -24,7 +24,7 @@ open ProverX64V3Clmul.Whir.Closure0Closure0Closure0
 structure Rn [Host] (tr : MachineState → (MachineState → Prop) → Prop) (k : Nat) (A : FoldLsbAt) (xs : List E) (r : E) (n : Nat) (c : Claim)
     (m : MachineData) (S : Nat) : Prop where
   hp : Placed code k
-  hl : ∀ s P, step1Acc (Ctx.Rd (Xc A xs r n c m S)) (Ctx.Wr (Xc A xs r n c m S)) Host.exe s P → Eventually tr P s
+  hl : ∀ s P, step1Acc (Ctx.Rd (Xc A xs r n c m S)) (Ctx.Wr (Xc A xs r n c m S)) Host.exe s P → tr s P
   h : Ok L.F (Xc A xs r n c m S)
 
 /-- **At cut `B`**: the elements `a` to `b` are made since memory was `dT`, and the ghosts meet `Q`. -/

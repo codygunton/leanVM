@@ -4,6 +4,11 @@ public import ProverX64V3Clmul.Whir.InducePacked.Cuts
 public import ProverX64V3Clmul.Whir.ChunkWalk.Bounds
 public import Bridge.ProverX64V3Clmul.Code.Whir.Closure0Closure0Closure02
 public import Elf.X64.Sym.WalkCmd
+public meta import Bridge.ProverX64V3Clmul.Code.Whir.Closure0Closure0Closure02
+public meta import Elf.X64.Sym.WalkCmd
+public meta import ProverX64V3Clmul.Whir.ChunkWalk.Bounds
+public meta import ProverX64V3Clmul.Whir.InducePacked.Cuts
+import ProverAsm.Heavy
 
 /-!
 # `induce_basis`' packed weights: what the walks of the code are
@@ -125,7 +130,7 @@ theorem bounds_wQ : ∀ b : Bool, leafAt (walkOf (cQ (if b then 58 else 36))) (f
     | _ => false) = true := by decide +kernel
 theorem bounds_div : ∀ b : Bool, let D := if b then cD32 else cD64; (code : List Directive)[D.i]? = some (divDir (if b then .W32 else .W64) .r8) ∧
     edgeB L [] D (cQ (if b then 58 else 36)) (afterDiv 60 61 D.S) = true ∧ stFree (some 60) D.S = true ∧ stFree (some 61) D.S = true ∧
-    D.S.reg .rdx = some (.lit 0) ∧ D.S.reg .rax = some (if b then .un .trunc .W32 (.var 25) else .var 25) ∧ D.S.reg .r8 = some (.var 24) := by decide +kernel
+    D.S.reg .rdx = some (.lit 0) ∧ D.S.reg .rax = some (if b then .un .trunc .W32 (.var 25) else .var 25) ∧ D.S.reg .r8 = some (.var 24) := by heavy_decide
 
 end
 

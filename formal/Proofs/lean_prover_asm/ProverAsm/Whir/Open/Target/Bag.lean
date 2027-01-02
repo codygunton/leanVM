@@ -449,7 +449,7 @@ theorem Bag.realloc (E : Env') (b : Bag' fs (openFrame + 8) σ' own s ws st.data
     {wo : List Nat} (hwo : ws.map (·.1) = wo) (hok : (clearOffs [] wo && clearRanges [] fs) = true) (hr : Reaches s0 st)
     (cont : ∀ st' σ'' own', st'.pc = retOf st.data → rspOf st'.data = rspOf st.data + 8#64 → Bag' fs openFrame σ'' own' s ws st'.data →
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → Reaches st st' → Reaches s0 st' →
-      (reg st'.data .rax ≠ 0 → (reg st'.data .rax, n) ∈ own' ∧ (reg st'.data .rax, n) ∉ kb ∧ ∀ i < n, st'.data.dmem.get? (reg st'.data .rax + BitVec.ofNat 64 i) = st.data.dmem.get? (e.1 + BitVec.ofNat 64 i)) →
+      (reg st'.data .rax ≠ 0 → (reg st'.data .rax, n) ∈ own' ∧ (reg st'.data .rax, n) ∉ kb ∧ ∀ i < n, st'.data.dmem.get? (reg st'.data .rax + BitVec.ofNat 64 i) = st.data.dmem.get? (e.1 + BitVec.ofNat 64 i)) → (reg st'.data .rax = 0 → Host.refuses) →
       Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have H := E.home
   have hk := b.hold.kept
@@ -475,7 +475,7 @@ theorem Bag.realloc (E : Env') (b : Bag' fs (openFrame + 8) σ' own s ws st.data
     have hfr := swap_frame (L := []) H hk (by omega) E.size hp' hno E.args fun _ _ h ↦ h.elim
     have hos : OwnSame own st.data.dmem st'.data.dmem := swap_own H hk (by omega) E.size hp' hno (fun c hc ↦ ⟨hc, List.not_mem_nil⟩) fun _ _ _ _ h ↦ h
     exact cont st' σ'' own hpc' hsp (b.next (b.hold.step hk' b.hold.taken hfr (fun c hc ↦ hos c (b.hold.taken c hc)) (swap_ps H hk (by omega) E.size hp' hno fun _ _ h ↦ h) (fun _ h ↦ h) (clearOffs_all hwo hok.1)) b.sub hfr
-      (fun c hc ↦ hos c (b.sub c hc)) (fun _ h ↦ h) hok.2) hp.1.1 hr' (hr.trans hr') fun h ↦ absurd hz h
+      (fun c hc ↦ hos c (b.sub c hc)) (fun _ h ↦ h) hok.2) hp.1.1 hr' (hr.trans hr') (fun h ↦ absurd hz h) fun _ ↦ why
   · obtain ⟨p, hpe⟩ : ∃ p, reg st'.data .rax = p := ⟨_, rfl⟩
     rw [hpe] at hz hh hby hl
     have hp' : RtPostRel rt Sr σ' σ'' (fun q ↦ False ∨ InRegions [e] q) (InRegions [e]) st.data st'.data := by rw [e3, e4]; exact hp
@@ -497,7 +497,7 @@ theorem Bag.realloc (E : Env') (b : Bag' fs (openFrame + 8) σ' own s ws st.data
       rw [Nat.min_eq_right hn] at hby
       exact fun i hi ↦ copied (fun i hi ↦ hm i (by omega)) hby hi
     exact cont st' σ'' _ hpc' hsp (b.next (b.hold.step hk' (fun c hc ↦ hsw c (hkt c hc)) hfr (fun c hc ↦ hos c (hkt c hc)) (swap_ps H hk (by omega) E.size hp' hold fun _ _ h ↦ h) (fun _ h ↦ h) (clearOffs_all hwo hok.1)) hsw hfr
-      hos (fun _ h ↦ h) hok.2) hp.1.1 hr' (hr.trans hr') fun _ ↦ by rw [hpe]; exact ⟨mem_swapped.mpr (.inl List.mem_cons_self), fun hx ↦ hkp hx, fun i hi ↦ hcp i hi⟩
+      hos (fun _ h ↦ h) hok.2) hp.1.1 hr' (hr.trans hr') (fun _ ↦ by rw [hpe]; exact ⟨mem_swapped.mpr (.inl List.mem_cons_self), fun hx ↦ hkp hx, fun i hi ↦ hcp i hi⟩) fun h ↦ absurd (hpe.symm.trans h) hz
 
 end
 

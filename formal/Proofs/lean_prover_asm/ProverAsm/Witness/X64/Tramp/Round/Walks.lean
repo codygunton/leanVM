@@ -9,6 +9,8 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.RunClosure1Closure0
 public meta import Bridge.ProverAsm.Statement.Keccak.Contracts
+public meta import ProverAsm.Runtime.X64.OneStep
+import ProverAsm.Heavy
 
 /-!
 # The walks of a round of `block`'s loop
@@ -160,32 +162,32 @@ sym_walk wRL := run code (jumpTable code) [iotaAt, roundEnd] iotaAt rlT.S
 /-! ## The walks' leaves, by the kernel on the literal states -/
 
 theorem wI_bytes : ∀ i < 64, findWrite 0 i wI.S0.mem = some (chiSym (8 * (i / 8)), i % 8) := by
-  decide +kernel
+  heavy_decide
 
-theorem wI_mem : wI.S1.mem = wI.S0.mem := by decide +kernel
+theorem wI_mem : wI.S1.mem = wI.S0.mem := by heavy_decide
 
-theorem wI_within : writesWithin wI.S0 [(0, 0, 64)] = true := by decide +kernel
+theorem wI_within : writesWithin wI.S0 [(0, 0, 64)] = true := by heavy_decide
 
 theorem wI_regs0 : wI.S0.reg .rax = some (.var 30) ∧ wI.S0.reg .rcx = some (.var 31) ∧
     wI.S0.reg .rsi = some (.var 32) ∧ wI.S0.reg .rdi = some (.var 33) ∧
     wI.S0.reg .r8 = some (.bin .add .W64 (.lit 64) (.var 34)) ∧ wI.S0.reg .rdx = some (.var 35) ∧
     ∀ r ∈ chiKept, wI.S0.reg r = some (.reg r) := by
-  decide +kernel
+  heavy_decide
 
 theorem wI_regs1 : wI.S1.reg .rax = some (.bin .add .W64 (.lit 4096) (.var 30)) ∧
     wI.S1.reg .rcx = some (.bin .add .W64 (.lit 4096) (.var 31)) ∧
     wI.S1.reg .r8 = some (.bin .add .W64 (.lit 64) (.var 34)) ∧
     wI.S1.reg .rdx = some (.bin .add .W64 (.var 35) (.lit 1)) ∧
     ∀ r ∈ chiKept, wI.S1.reg r = some (.reg r) := by
-  decide +kernel
+  heavy_decide
 
 theorem wRL_bytes : ∀ i < 64, findWrite 0 i wRL.S3.mem =
     some (.bin .xor .W64 onesLane (.load 0 (8 * (i / 8)) 8), i % 8) := by
-  decide +kernel
+  heavy_decide
 
-theorem wRL_within : writesWithin wRL.S3 [(0, 0, 64)] = true := by decide +kernel
+theorem wRL_within : writesWithin wRL.S3 [(0, 0, 64)] = true := by heavy_decide
 
-theorem wRL_nil : wRL.S0.mem = [] ∧ wRL.S1.mem = [] := by decide +kernel
+theorem wRL_nil : wRL.S0.mem = [] ∧ wRL.S1.mem = [] := by heavy_decide
 
 theorem wRL_regs : wRL.S0.reg .rax = some (.var 40) ∧ wRL.S0.reg .r13 = some (.var 41) ∧
     wRL.S0.reg .rsp = some (.ptr 2 0) ∧ wRL.S0.reg .rcx = some (.lit 64) ∧
@@ -197,34 +199,34 @@ theorem wRL_regs : wRL.S0.reg .rax = some (.var 40) ∧ wRL.S0.reg .r13 = some (
       wRL.S0.reg r = some (.reg r) ∧ wRL.S1.reg r = some (.reg r) ∧ wRL.S3.reg r = some (.reg r)) ∧
     wRL.S1.reg .rsp = some (.ptr 2 0) ∧ wRL.S3.reg .rsp = some (.ptr 2 0) ∧
     wRL.S1.reg .r13 = some (.var 41) ∧ wRL.S3.reg .r13 = some (.var 41) := by
-  decide +kernel
+  heavy_decide
 
 theorem wR0_regs : wR0.S1.reg .rax = some (.lit 0) ∧ wR0.S1.reg .rcx = some (.lit 64) ∧
     wR0.S1.mem = [] ∧ ∀ r ∈ iotaKept, wR0.S1.reg r = some (if r = .r13 then .var 41 else .reg r) := by
-  decide +kernel
+  heavy_decide
 
 /-- Before the call of `linear`, and the call itself. -/
 theorem wC_facts : wC.S0.reg .rsp = some (.ptr 0 8) ∧ wC.S0.reg .rdi = some (.var 22) ∧
     wC.S0.reg .rsi = some (.var 23) ∧ writesWithin wC.S0 [] = true ∧
     stepAt code 591 wC.S0 = some (wA.S0, .call linearSym) := by
-  decide +kernel
+  heavy_decide
 
 theorem wA_facts : wA.S0.reg .rsp = some (.ptr 0 0) ∧ wA.S0.reg .rdi = some (.var 22) ∧
     wA.S0.reg .rsi = some (.var 23) ∧ wA.S0.reg .r13 = some (.reg .rbx) ∧
     (∀ r ∈ [Reg64.rbx, .rbp, .r12, .r14], wA.S0.reg r = some (.reg r)) ∧
     writesWithin wA.S0 [(0, 0, 8)] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wB_facts : wB.S0.reg .rax = some (.var 24) ∧
     wB.S0.reg .rbx = some (.bin .add .W64 (.reg .r13) (.lit 1)) ∧
     wB.S0.reg .rcx = some (.reg .r12) ∧ wB.S0.reg .rdx = some (.lit 0) ∧
     wB.S0.reg .rsp = some (.ptr 0 8) ∧
     (∀ r ∈ [Reg64.rbp, .r12, .r13, .r14], wB.S0.reg r = some (.reg r)) ∧ wB.S0.mem = [] := by
-  decide +kernel
+  heavy_decide
 
 /-- **The lane loop's head**, for every lane. -/
 theorem headWalk_ok : ∀ L < 25, headOk L (run code (jumpTable code) [chiInner] chiAt (hT L).S) = true := by
-  decide +kernel
+  heavy_decide
 
 end
 

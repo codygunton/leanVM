@@ -7,6 +7,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutTables.EMul.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.MulMul
+import ProverAsm.Heavy
 
 /-!
 # `<E as Mul>::mul`: the reductions and the return
@@ -147,8 +148,6 @@ end
 
 end
 
-/-- info: 'ProverAsm.Bus.X64.LayoutTables.EMul.emul_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms emul_spec
+#guard_axioms emul_spec
 
 end ProverAsm.Bus.X64.LayoutTables.EMul

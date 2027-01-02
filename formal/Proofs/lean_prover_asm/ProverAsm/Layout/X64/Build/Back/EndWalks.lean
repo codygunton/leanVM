@@ -3,6 +3,7 @@ module
 public import ProverAsm.Layout.X64.Build.Back.EndCuts
 public import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 import ProverAsm.Heavy
+public meta import ProverAsm.Layout.X64.Build.Back.EndCuts
 
 /-!
 # The build's end (S6), 2581 to 2656 (x86-64): its walks
@@ -77,15 +78,15 @@ end
 
 public section
 
-theorem win_ok : ∀ t < 2, walkT (c2581F t) cutsF limF false tgtF (chkW t) 2581 (c2581F t).S = true := by decide +kernel
-theorem gp_ok : walkT c2586 cutsF limF false tgtF chkG 2586 c2586.S = true := by decide +kernel
-theorem mv_ok : walkT c2624 cutsF limF false tgtF chkM 2624 c2624.S = true := by decide +kernel
-theorem pg0_ok : walkT c2632 cutsF limZ false tgtF (chkN c2632 somePg (.lit 0)) 2632 c2632.S = true := by decide +kernel
-theorem pgi_ok : walkT c2639 cutsF limZ false tgtF chkI 2639 c2639.S = true := by decide +kernel
+theorem win_ok : ∀ t < 2, walkT (c2581F t) cutsF limF false tgtF (chkW t) 2581 (c2581F t).S = true := by heavy_decide
+theorem gp_ok : walkT c2586 cutsF limF false tgtF chkG 2586 c2586.S = true := by heavy_decide
+theorem mv_ok : walkT c2624 cutsF limF false tgtF chkM 2624 c2624.S = true := by heavy_decide
+theorem pg0_ok : walkT c2632 cutsF limZ false tgtF (chkN c2632 somePg (.lit 0)) 2632 c2632.S = true := by heavy_decide
+theorem pgi_ok : walkT c2639 cutsF limZ false tgtF chkI 2639 c2639.S = true := by heavy_decide
 theorem pgn_ok : walkT c2643 cutsF limZ false tgtF (chkN c2643 morePg (.var 272)) 2643 c2643.S = true :=
-    by decide +kernel
-theorem ur_ok : walkT c2650 cutsF limZ false tgtF chkU 2650 c2650.S = true := by decide +kernel
-theorem last_ok : walkT c2655 cutsF limZ false tgtF chkE 2655 c2655.S = true := by decide +kernel
+    by heavy_decide
+theorem ur_ok : walkT c2650 cutsF limZ false tgtF chkU 2650 c2650.S = true := by heavy_decide
+theorem last_ok : walkT c2655 cutsF limZ false tgtF chkE 2655 c2655.S = true := by heavy_decide
 
 end
 

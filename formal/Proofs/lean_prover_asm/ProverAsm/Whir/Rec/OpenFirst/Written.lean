@@ -37,7 +37,7 @@ open ProverX64V3Clmul.KeccakGkr.RowsSums
 
 set_option linter.unusedSectionVars false
 
-theorem site_scalars : (3305, some rustAllocLabel) ∈ callsIn recCode 0 recCode.length := by decide +kernel
+theorem site_scalars : (3305, some rustAllocLabel) ∈ callsIn recCode 0 recCode.length := by heavy_decide
 
 /-- The ranges of the frame that the code before the loop writes, and the one after it. -/
 def startL : List (Nat × Nat) := [(48, 56), (80, 88), (96, 104), (136, 160), (224, 232), (560, 568), (2552, 2560)]

@@ -4,6 +4,7 @@ public import ProverAsm.Bus.X64.LayoutOf.Tail.End.Callees
 public import ProverAsm.Bus.X64.LayoutOf.Tail.End.Null
 public import ProverAsm.Contract.Prove.LayoutStage
 import ProverAsm.Heavy
+public meta import ProverAsm.Runtime.X64.CommitStage
 
 /-!
 # `layout_of` with the cause of each stop
@@ -39,10 +40,10 @@ def calls : List Label :=
     StackOffsets.stackOffsetsLabel, sortLabel, dropMapLabel, dropTablesLabel]
 
 omit [Host] in
-theorem calls_mem : ∀ l ∈ calls, l ∈ (callsIn code 0 code.length).filterMap (·.2) := by decide +kernel
+theorem calls_mem : ∀ l ∈ calls, l ∈ (callsIn code 0 code.length).filterMap (·.2) := by heavy_decide
 
 omit [Host] in
-theorem calls_free : ∀ l ∈ calls, l ∉ stopEntries ∧ '@' ∉ l.toList := by decide +kernel
+theorem calls_free : ∀ l ∈ calls, l ∉ stopEntries ∧ '@' ∉ l.toList := by heavy_decide
 
 omit [Host] in
 theorem calls_subs (l : Label) (h : l ∈ calls) : l ∈ subs :=
@@ -60,7 +61,7 @@ omit [Host] in
 /-- The own calls are allocations of the stage. -/
 theorem own_sites : (∀ i ∈ ownMallocs, 0 < i ∧ (i - 1, "malloc@GOTPCREL") ∈ (callsIn code 0 code.length).map fun c ↦ (c.1, c.2.getD "")) ∧
     ∀ i ∈ ownCallocs, 0 < i ∧ (i - 1, "calloc@GOTPCREL") ∈ (callsIn code 0 code.length).map fun c ↦ (c.1, c.2.getD "") := by
-  decide +kernel
+  heavy_decide
 
 /-- **A null answer, then the exit, is a named stop.** -/
 theorem named_null {l : Label} {i : Nat} {c r st : MachineState} (hl : l = "malloc" ∧ i ∈ ownMallocs ∨ l = "calloc" ∧ i ∈ ownCallocs)

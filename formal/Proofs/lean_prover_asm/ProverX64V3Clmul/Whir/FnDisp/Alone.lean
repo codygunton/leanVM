@@ -23,13 +23,15 @@ variable [Host]
 /-- **All tasks as one claim**, from the loop over a claim's chunks. -/
 theorem alone_of {L : Lay} {k : Nat} {J : ChunkJob} {S : Nat} (ok : J.Ok) (hF : L.F ≤ S) (mapped : ∀ d, J.ChunkInv d → ∀ q, J.Reads q → (d.get? q).isSome) (hn : 0 < J.n) (hw : 0 < J.w)
     {A X : Cut2} {Q : Nat → (Nat → BitVec 64) → Prop} {QX : (Nat → BitVec 64) → Prop} {G : Nat → BitVec 64}
-    (run : ∀ c m, ChunkWalk.Ok L.F ⟨J, c, m, S⟩ → ∀ tr, (∀ s P, step1Acc (Ctx.Rd ⟨J, c, m, S⟩) (Ctx.Wr ⟨J, c, m, S⟩) Host.exe s P → Eventually tr P s) → Loop ⟨J, c, m, S⟩ L k tr G A X Q QX) :
+    (run : ∀ c m, ChunkWalk.Ok L.F ⟨J, c, m, S⟩ → ∀ tr, (∀ s P, step1Acc (Ctx.Rd ⟨J, c, m, S⟩) (Ctx.Wr ⟨J, c, m, S⟩) Host.exe s P → tr s P) → Loop ⟨J, c, m, S⟩ L k tr G A X Q QX) :
     J.Alone S (Host.addrOf k) := by
   intro m h1 h2 h3 h4 h5 hoff hi
   have hoff' : ChunkJob.Off J m S := hoff
   have ht := tasks_pos hw hn
   have h : ChunkWalk.Ok L.F ⟨J, ⟨0, tasks J, 0⟩, m, S⟩ := ⟨ht, Nat.le_refl _, h1, h2, h3, h4, hF, h5, hoff, hi, ok, mapped⟩
-  have l := run _ m h (step1 Host.exe) fun s P hs ↦ .one (Kraken.Effects.AllAcc.all hs)
+  have l' := run _ m h (fun s Q ↦ Eventually (step1 Host.exe) Q s) fun s P hs ↦ .one (Kraken.Effects.AllAcc.all hs)
+  have l : Loop _ L k (step1 Host.exe) G A X Q QX := ⟨l'.enter.of_lift fun _ _ h ↦ h, fun t g st h1 h2 h3 ↦ (l'.turn t g st h1 h2 h3).of_lift fun _ _ h ↦ h,
+    fun g dT a b st h1 ↦ (l'.leave g dT a b st h1).of_lift fun _ _ h ↦ h⟩
   have loop : ∀ n t g st, t + n = tasks J → At2 k m L.F (Ctx.Out L.F ⟨J, ⟨0, tasks J, 0⟩, m, S⟩) ChunkWalk.noH A (PB ⟨J, ⟨0, tasks J, 0⟩, m, S⟩ L.N G st.data.dmem (J.lo t) (J.lo t) (Q t)) g st → 0 < n →
       J.Grown m S (J.lo 0) (J.lo t) m.dmem st.data.dmem → Eventually (step1 Host.exe)
         (fun st' ↦ (∃ g dT a b, At2 k m L.F (Ctx.Out L.F ⟨J, ⟨0, tasks J, 0⟩, m, S⟩) ChunkWalk.noH X (PB ⟨J, ⟨0, tasks J, 0⟩, m, S⟩ L.N G dT a b QX) g st') ∧

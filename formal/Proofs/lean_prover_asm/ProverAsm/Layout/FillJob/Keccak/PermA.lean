@@ -4,6 +4,7 @@ public import ProverAsm.Layout.FillJob.Keccak.PermLayout
 public meta import ProverAsm.Layout.FillJob.Keccak.PermLayout
 public import ProverAsm.Keccak.X64.Rebase
 public meta import ProverAsm.Keccak.X64.Rebase
+import ProverAsm.Heavy
 
 /-!
 # The first round of an iteration of `KECCAK`'s block closure's 4-way Keccak-f loop, through the symbolic executor
@@ -94,12 +95,12 @@ public theorem chainA : ∀ k < 12,
     (outA k).regions[1]? = some 192 ∧
     (∀ i < 24, loadSym (outA k).mem 1 (8 * i) 8 = .load 1 (8 * i) 8) ∧
     writesWithin (outA k) permLim = true ∧ keepRegs.all (fun r => (outA k).reg r == some (.reg r)) :=
-  by decide +kernel
+  by heavy_decide
 
 /-- **Each output lane's normal form is the model's round.** -/
 public theorem nfA_beq : ∀ k < 12, ∀ j < 4, ∀ i (h : i < 25),
     NF.beq (toNF (outSym (outA k) j outLoc[i]))
       (round (nfOps (rcN (16 * k))) 5 (lanesN inLoc j) (lanesN inLoc j) (parN parReg j) 0).1[i] :=
-  by decide +kernel
+  by heavy_decide
 
 end ProverAsm.Layout.FillJob.Keccak

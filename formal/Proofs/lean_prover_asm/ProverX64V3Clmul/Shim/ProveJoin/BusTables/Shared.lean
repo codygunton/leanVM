@@ -18,11 +18,11 @@ open ProverAsm.Commit.X64.Keep (eq_of_inRange_one)
 
 /-! ## The constants are in the file -/
 
-theorem call_tables : ∀ t ∈ tableRodata, t ∈ proveImageAll.tables ∧ 0 < t.2.length := by decide +kernel
+theorem call_tables : ∀ t ∈ tableRodata, t ∈ proveImageAll.tables ∧ 0 < t.2.length := by heavy_decide
 
-theorem call_vtables : ∀ v ∈ tableVtables ++ fillEqVtables, (v.1, vtableCall + 8) ∈ proveImageAll.reads ∧ (v.1, vtableCall, v.2) ∈ proveImageAll.slots := by decide +kernel
+theorem call_vtables : ∀ v ∈ tableVtables ++ fillEqVtables, (v.1, vtableCall + 8) ∈ proveImageAll.reads ∧ (v.1, vtableCall, v.2) ∈ proveImageAll.slots := by heavy_decide
 
-theorem call_tls : inTaskTlsIndexLabel ∈ proveImageAll.tls ∧ workerIdTlsIndexLabel ∈ proveImageAll.tls := by decide +kernel
+theorem call_tls : inTaskTlsIndexLabel ∈ proveImageAll.tls ∧ workerIdTlsIndexLabel ∈ proveImageAll.tls := by heavy_decide
 
 abbrev callIdx [Kraken.Labels] : List (BitVec 64 × Nat) := tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel]
 abbrev callVts [Kraken.Labels] : List (BitVec 64 × Nat) := vtableRegions (dispatchVtables (tableVtables ++ fillEqVtables))

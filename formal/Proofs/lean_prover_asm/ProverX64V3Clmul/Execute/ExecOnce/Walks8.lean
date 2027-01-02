@@ -8,6 +8,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteExecuteOnce
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.WalkCmd
+import ProverAsm.Heavy
 
 /-!
 # `execute_once` (x86-64): the walks from `segments::run`'s call to the return (`ExecOnce.Cuts8`)
@@ -70,12 +71,12 @@ theorem ok_c1216 :
     edgeOk2 [] c1216 c1241 12 wv1216.S0 limE = true ∧
     edgeOk2 [] c1216 c1241 12 wv1216.S1 limE = true ∧
     callOk2 [] [] segRes c1216 c1230 12 wv1216.S2 limE segClim [] = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `c1241`'s edges (`wv1241`). -/
 theorem ok_c1241 :
     callOk2 [] [] segRes c1241 c1250 12 wv1241.S0 limE segClim [] = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `c1230`'s edges (`wv1230`). -/
 theorem ok_c1230 :
@@ -84,65 +85,65 @@ theorem ok_c1230 :
     edgeOk2 [] c1230 c1320 12 wv1230.S2 limE = true ∧
     edgeOk2 [] c1230 c1273 12 wv1230.S3 limE = true ∧
     callOk2 [] [] [] c1230 c1273 12 wv1230.S4 limE [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `c1250`'s edges (`wv1250`). -/
 theorem ok_c1250 :
     edgeOk2 [] c1250 c1320 12 wv1250.S0 limE = true ∧
     edgeOk2 [] c1250 c1273 12 wv1250.S1 limE = true ∧
     callOk2 [] [] [] c1250 c1273 12 wv1250.S2 limE [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `c1273`'s edges (`wv1273`). -/
 theorem ok_c1273 :
     edgeOk2 [] c1273 c1279 12 wv1273.S0 limE = true ∧
     callOk2 [] [] [] c1273 c1279 12 wv1273.S1 limE [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `c1279`'s edges (`wv1279`). -/
 theorem ok_c1279 :
     callOk2 [] [] [] c1279 c1283 12 wv1279.S0 limE [(0, 856, 1048)] [] = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `c1283`'s edges (`wv1283`). -/
 theorem ok_c1283 :
     edgeOk2 [] c1283 c1287 12 wv1283.S0 limE = true ∧
     callOk2 [] [] [] c1283 c1287 12 wv1283.S1 limE [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `c1287`'s edges (`wv1287`). -/
 theorem ok_c1287 :
     callOk2 [] [] [] c1287 c1290 12 wv1287.S0 limE [(0, 1496, 2264)] [] = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `c1290`'s edges (`wv1290`). -/
 theorem ok_c1290 :
     edgeOk2 [] c1290 c3005 12 wv1290.S0 limE = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `c3005`'s edges (`wv3005`). -/
 theorem ok_c3005 :
     edgeOk2 [] c3005 c3011 12 wv3005.S0 limE = true ∧
     callOk2 [] [] [] c3005 c3011 12 wv3005.S1 limE [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `c3011`'s edges (`wv3011`). -/
 theorem ok_c3011 :
     edgeOk2 [] c3011 c3017 12 wv3011.S0 limE = true ∧
     callOk2 [] [] [] c3011 c3017 12 wv3011.S1 limE [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `c3017`'s edges (`wv3017`). -/
 theorem ok_c3017 :
     edgeOk2 [] c3017 ret 10 wv3017.S0 limE = true ∧
     callOk2 [] [] [] c3017 ret 10 wv3017.S1 limE [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `c1320`'s edges (`wv1320`). -/
 theorem ok_c1320 :
     edgeOk2 (σLeaf wv1320.S0 [(275, .rcx)]) c1320 c2854 12 wv1320.S0 limE = true ∧
     edgeOk2 [] c1320 c2767 12 wv1320.S1 limE = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wv1320`'s leaf 2 is at the profile's report (1346), under `profNone` false. -/
 theorem cond_c1320 :
@@ -163,7 +164,7 @@ theorem ok_c2767 :
     edgeOk2 (σLeaf wv2767.S3 [(240, .rdx), (266, .rsi), (267, .rcx)]
         [] [(268, winBase 266)])
       c2767 c2846 12 wv2767.S3 limE = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `c2805`'s edges (`wv2805`). -/
 theorem ok_c2805 :
@@ -173,21 +174,21 @@ theorem ok_c2805 :
     edgeOk2 (σLeaf wv2805.S0 [(240, .rdx), (241, .rdi), (242, .rsi)]
         (lanes4G 244))
       c2805 c2813 12 wv2805.S0 limE = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `c2813`'s edges (`wv2813`). -/
 theorem ok_c2813 :
     edgeOk2 (σLeaf wv2813.S0 []
         [(269, .mm0, 0), (270, .mm0, 1), (271, .mm0, 2), (272, .mm0, 3)])
       c2813 c2816 12 wv2813.S0 limE = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `c2816`'s edges (`wv2816`). -/
 theorem ok_c2816 :
     edgeOk2 (σLeaf wv2816.S0 []
         [(273, .mm0, 0), (274, .mm0, 1)])
       c2816 c2818 12 wv2816.S0 limE = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `c2818`'s edges (`wv2818`). -/
 theorem ok_c2818 :
@@ -198,7 +199,7 @@ theorem ok_c2818 :
     edgeOk2 (σLeaf wv2818.S2 [(240, .rdx), (261, .rdi), (262, .rsi)]
         [(263, .mm0, 0), (264, .mm0, 1)] [(265, winBase 262)])
       c2818 c2833 12 wv2818.S2 limE = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `c2833`'s edges (`wv2833`). -/
 theorem ok_c2833 :
@@ -208,7 +209,7 @@ theorem ok_c2833 :
     edgeOk2 (σLeaf wv2833.S0 [(261, .rdi)]
         [(263, .mm0, 0), (264, .mm0, 1)])
       c2833 c2838 12 wv2833.S0 limE = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `c2838`'s edges (`wv2838`). -/
 theorem ok_c2838 :
@@ -216,7 +217,7 @@ theorem ok_c2838 :
     edgeOk2 (σLeaf wv2838.S0 [(240, .rdx), (266, .rsi), (267, .rcx)]
         [] [(268, winBase 266)])
       c2838 c2846 12 wv2838.S0 limE = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `c2846`'s edges (`wv2846`). -/
 theorem ok_c2846 :
@@ -224,32 +225,32 @@ theorem ok_c2846 :
         [] [(268, winBase 266)])
       c2846 c2846 12 wv2846.S0 limE = true ∧
     edgeOk2 (σLeaf wv2846.S0 [(275, .rcx)]) c2846 c2854 12 wv2846.S0 limE = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `c2854`'s edges (`wv2854`). -/
 theorem ok_c2854 :
     edgeOk2 [] c2854 c2916 12 wv2854.S0 limE = true ∧
     callOk2 [] [] [] c2854 c2916 12 wv2854.S1 limE [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `c2916`'s edges (`wv2916`). -/
 theorem ok_c2916 :
     edgeOk2 [] c2916 c2922 12 wv2916.S0 limE = true ∧
     callOk2 [] [] [] c2916 c2922 12 wv2916.S1 limE [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `c2922`'s edges (`wv2922`). -/
 theorem ok_c2922 :
     edgeOk2 [] c2922 c2974 12 wv2922.S0 limE = true ∧
     edgeOk2 [] c2922 c2962 12 wv2922.S1 limE = true ∧
     edgeOk2 [] c2922 c2930 12 wv2922.S2 limE = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `c2930`'s edges (`wv2930`). -/
 theorem ok_c2930 :
     edgeOk2 (σLeaf wv2930.S0 [(233, .r14), (234, .r15), (235, .r12), (236, .rbp)] [] [])
       c2930 c2940 12 wv2930.S0 limE = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `c2940`'s edges (`wv2940`). -/
 theorem ok_c2940 :
@@ -258,7 +259,7 @@ theorem ok_c2940 :
       c2940 c2956 12 wv2940.S0 limE = true ∧
     edgeOk2 (σLeaf wv2940.S1 [(233, .r14), (234, .r15), (235, .r12)] [] [])
       c2940 c2944 12 wv2940.S1 limE = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `c2944`'s edges (`wv2944`). -/
 theorem ok_c2944 :
@@ -267,7 +268,7 @@ theorem ok_c2944 :
     edgeOk2 (σLeaf wv2944.S1 [(233, .r14), (234, .r15), (235, .r12), (236, .rbp), (237, .rax)]
         [] [(238, .bin .add .W64 (.var 237) (.lit 18446744073709551584))])
       c2944 c2956 12 wv2944.S1 limE = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `c2956`'s edges (`wv2956`). -/
 theorem ok_c2956 :
@@ -276,50 +277,50 @@ theorem ok_c2956 :
       c2956 c2940 12 wv2956.S0 limE = true ∧
     callOk2 (σLeaf wv2956.S1 [(233, .r14), (234, .r15), (235, .r12), (236, .rbp)]) [] []
       c2956 c2961 12 wv2956.S1 limE [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `c2961`'s edges (`wv2961`). -/
 theorem ok_c2961 :
     edgeOk2 [] c2961 c2962 12 wv2961.S0 limE = true ∧
     edgeOk2 (σLeaf wv2961.S0 [(233, .r14), (234, .r15), (235, .r12), (236, .rbp)] [] [])
       c2961 c2940 12 wv2961.S0 limE = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `c2962`'s edges (`wv2962`). -/
 theorem ok_c2962 :
     edgeOk2 [] c2962 c2974 12 wv2962.S0 limE = true ∧
     callOk2 [] [] [] c2962 c2974 12 wv2962.S1 limE [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `c2974`'s edges (`wv2974`). -/
 theorem ok_c2974 :
     edgeOk2 [] c2974 c2980 12 wv2974.S0 limE = true ∧
     callOk2 [] [] [] c2974 c2980 12 wv2974.S1 limE [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `c2980`'s edges (`wv2980`). -/
 theorem ok_c2980 :
     edgeOk2 [] c2980 c2986 12 wv2980.S0 limE = true ∧
     callOk2 [] [] [] c2980 c2986 12 wv2980.S1 limE [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `c2986`'s edges (`wv2986`). -/
 theorem ok_c2986 :
     edgeOk2 [] c2986 c2992 12 wv2986.S0 limE = true ∧
     callOk2 [] [] [] c2986 c2992 12 wv2986.S1 limE [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `c2992`'s edges (`wv2992`). -/
 theorem ok_c2992 :
     edgeOk2 [] c2992 c2998 12 wv2992.S0 limE = true ∧
     callOk2 [] [] [] c2992 c2998 12 wv2992.S1 limE [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `c2998`'s edges (`wv2998`). -/
 theorem ok_c2998 :
     edgeOk2 [] c2998 c3005 12 wv2998.S0 limE = true ∧
     callOk2 [] [] [] c2998 c3005 12 wv2998.S1 limE [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 /-! ## The calls' arguments -/
 
@@ -331,7 +332,7 @@ theorem call_c1216_2 :
     wv1216.S2.reg .rdx = some (.ptr 0 (1496)) ∧
     wv1216.S2.reg .rcx = some (.ptr 0 (808)) ∧
     wv1216.S2.reg .r8 = some (.ptr 4 (0)) := by
-  decide +kernel
+  heavy_decide
 
 /-- `c1241`'s call (leaf 0). -/
 theorem call_c1241_0 :
@@ -342,121 +343,121 @@ theorem call_c1241_0 :
     wv1241.S0.reg .rcx = some (.ptr 0 (808)) ∧
     wv1241.S0.reg .r8 = some (.ptr 4 (0)) ∧
     wv1241.S0.reg .r9 = some (.ptr 0 (88)) := by
-  decide +kernel
+  heavy_decide
 
 /-- `c1230`'s call (leaf 1). -/
 theorem call_c1230_1 :
     wv1230.S1.reg .rsp = some (.ptr 0 (0)) ∧
     wv1230.S1.reg .rdi = some (.var 181) := by
-  decide +kernel
+  heavy_decide
 
 /-- `c1230`'s call (leaf 4). -/
 theorem call_c1230_4 :
     wv1230.S4.reg .rsp = some (.ptr 0 (0)) ∧
     wv1230.S4.reg .rdi = some (.var 181) := by
-  decide +kernel
+  heavy_decide
 
 /-- `c1250`'s call (leaf 2). -/
 theorem call_c1250_2 :
     wv1250.S2.reg .rsp = some (.ptr 0 (0)) ∧
     wv1250.S2.reg .rdi = some (.var 181) := by
-  decide +kernel
+  heavy_decide
 
 /-- `c1273`'s call (leaf 1). -/
 theorem call_c1273_1 :
     wv1273.S1.reg .rsp = some (.ptr 0 (0)) ∧
     wv1273.S1.reg .rdi = some (.var 183) := by
-  decide +kernel
+  heavy_decide
 
 /-- `c1279`'s call (leaf 0). -/
 theorem call_c1279_0 :
     wv1279.S0.reg .rsp = some (.ptr 0 (0)) ∧
     wv1279.S0.reg .rdi = some (.ptr 0 (856)) := by
-  decide +kernel
+  heavy_decide
 
 /-- `c1283`'s call (leaf 1). -/
 theorem call_c1283_1 :
     wv1283.S1.reg .rsp = some (.ptr 0 (0)) ∧
     wv1283.S1.reg .rdi = some (.var 186) := by
-  decide +kernel
+  heavy_decide
 
 /-- `c1287`'s call (leaf 0). -/
 theorem call_c1287_0 :
     wv1287.S0.reg .rsp = some (.ptr 0 (0)) ∧
     wv1287.S0.reg .rdi = some (.ptr 0 (1496)) := by
-  decide +kernel
+  heavy_decide
 
 /-- `c3005`'s call (leaf 1). -/
 theorem call_c3005_1 :
     wv3005.S1.reg .rsp = some (.ptr 0 (0)) ∧
     wv3005.S1.reg .rdi = some (.var 32) := by
-  decide +kernel
+  heavy_decide
 
 /-- `c3011`'s call (leaf 1). -/
 theorem call_c3011_1 :
     wv3011.S1.reg .rsp = some (.ptr 0 (0)) ∧
     wv3011.S1.reg .rdi = some (.var 34) := by
-  decide +kernel
+  heavy_decide
 
 /-- `c3017`'s call (leaf 1). -/
 theorem call_c3017_1 :
     wv3017.S1.reg .rsp = some (.ptr 0 (0)) ∧
     wv3017.S1.reg .rdi = some (.var 70) := by
-  decide +kernel
+  heavy_decide
 
 /-- `c2854`'s call (leaf 1). -/
 theorem call_c2854_1 :
     wv2854.S1.reg .rsp = some (.ptr 0 (0)) ∧
     wv2854.S1.reg .rdi = some (.var 186) := by
-  decide +kernel
+  heavy_decide
 
 /-- `c2916`'s call (leaf 1). -/
 theorem call_c2916_1 :
     wv2916.S1.reg .rsp = some (.ptr 0 (0)) ∧
     wv2916.S1.reg .rdi = some (.var 181) := by
-  decide +kernel
+  heavy_decide
 
 /-- `c2956`'s call (leaf 2). -/
 theorem call_c2956_2 :
     wv2956.S1.reg .rsp = some (.ptr 0 (0)) ∧
     wv2956.S1.reg .rdi = some (.load 12 16 8) := by
-  decide +kernel
+  heavy_decide
 
 /-- `c2962`'s call (leaf 1). -/
 theorem call_c2962_1 :
     wv2962.S1.reg .rsp = some (.ptr 0 (0)) ∧
     wv2962.S1.reg .rdi = some (.bin .add .W64 (.lit 18446744073709551584) (.bin .sub .W64 (.var 228) (.bin .shl .W64 (.var 229) (.lit 5)))) := by
-  decide +kernel
+  heavy_decide
 
 /-- `c2974`'s call (leaf 1). -/
 theorem call_c2974_1 :
     wv2974.S1.reg .rsp = some (.ptr 0 (0)) ∧
     wv2974.S1.reg .rdi = some (.var 219) := by
-  decide +kernel
+  heavy_decide
 
 /-- `c2980`'s call (leaf 1). -/
 theorem call_c2980_1 :
     wv2980.S1.reg .rsp = some (.ptr 0 (0)) ∧
     wv2980.S1.reg .rdi = some (.var 221) := by
-  decide +kernel
+  heavy_decide
 
 /-- `c2986`'s call (leaf 1). -/
 theorem call_c2986_1 :
     wv2986.S1.reg .rsp = some (.ptr 0 (0)) ∧
     wv2986.S1.reg .rdi = some (.var 223) := by
-  decide +kernel
+  heavy_decide
 
 /-- `c2992`'s call (leaf 1). -/
 theorem call_c2992_1 :
     wv2992.S1.reg .rsp = some (.ptr 0 (0)) ∧
     wv2992.S1.reg .rdi = some (.var 225) := by
-  decide +kernel
+  heavy_decide
 
 /-- `c2998`'s call (leaf 1). -/
 theorem call_c2998_1 :
     wv2998.S1.reg .rsp = some (.ptr 0 (0)) ∧
     wv2998.S1.reg .rdi = some (.var 227) := by
-  decide +kernel
+  heavy_decide
 
 /-- **The drops' leaves write a return address only**, from `c1273` on the error and `Ok(None)` path and from
 `c3005` on every path. -/
@@ -474,7 +475,7 @@ theorem lim_drops :
     writesWithin wv3011.S1 [(0, 0, 8)] = true ∧
     writesWithin wv3017.S0 [(0, 0, 8)] = true ∧
     writesWithin wv3017.S1 [(0, 0, 8)] = true := by
-  decide +kernel
+  heavy_decide
 
 /-- **The leaves of `streams`' and `GPow`'s buffers' `free`s write a return address only** (the `Execution`'s
 path, 2916, and 2974 to 2998). -/
@@ -491,7 +492,7 @@ theorem lim_gpow :
     writesWithin wv2992.S1 [(0, 0, 8)] = true ∧
     writesWithin wv2998.S0 [(0, 0, 8)] = true ∧
     writesWithin wv2998.S1 [(0, 0, 8)] = true := by
-  decide +kernel
+  heavy_decide
 
 end
 

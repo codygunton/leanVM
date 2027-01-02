@@ -11,6 +11,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.Leaf
 public import ProverX64V3Clmul.Execute.WalkMem.E2.FieldLimbs.Walks
 public import ProverX64V3Clmul.Execute.WalkMem.E2.PutCell
 public meta import ProverX64V3Clmul.Execute.WalkMem.E2.PutStates
+import ProverAsm.Heavy
 
 /-!
 # `walk::<Mem>`'s `BitDecompose` handler (x86-64): the walks (`BitDecompose.States`)
@@ -53,7 +54,7 @@ R14 and RSP kept. -/
 theorem ent_leaf : wEnt.S1.mem = [] ∧
     wEnt.S1.reg .rax = some (.bin .add .W64 (.load 0 56 8) (.load 5 4 4)) ∧
     wEnt.S1.reg .rbx = some (.reg .rbx) ∧ wEnt.S1.reg .rbp = some (.ptr 2 0) ∧
-    wEnt.S1.reg .r14 = some (.ptr 5 0) ∧ wEnt.S1.reg .rsp = some (.ptr 0 8) := by decide +kernel
+    wEnt.S1.reg .r14 = some (.ptr 5 0) ∧ wEnt.S1.reg .rsp = some (.ptr 0 8) := by heavy_decide
 
 /-- **`wErr`'s leaf**: the call of `ExecError::new` into slot `144` (region `0`'s `152`) with the
 fault at slot `464` (its tag `6`), the program from slot `72`; the return address pushed. -/
@@ -62,18 +63,18 @@ theorem err_leaf : wErr.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 6�
     wErr.S0.reg .rsi = some (.load 0 80 8) ∧ wErr.S0.reg .rsp = some (.ptr 0 0) ∧
     writesWithin wErr.S0 [(0, 0, 8), (0, 472, 476)] = true ∧
     frameFree true [] [(0, 0, 8), (0, 472, 476)] = true ∧
-    dxOk wErr.S0 = true := by decide +kernel
+    dxOk wErr.S0 = true := by heavy_decide
 
 /-- **`wErrRet`'s error leaf** (7658): the result's 104 bytes copied from slot `144`; RSP back. -/
 theorem errRet_leaf : copiesAt wErrRet.S0.mem 1 0 104 152 = true ∧
     writesWithin wErrRet.S0 [(1, 0, 104)] = true ∧ wErrRet.S0.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
+  heavy_decide
 
 /-- **`w503`'s leaves** (507 and 1720): nothing written; EAX the cell, truncated; RBP, R14, RSP
 kept. -/
 theorem w503_leaf : w503.S0.mem = [] ∧ w503.S0.reg .rax = some (.un .trunc .W32 (.reg .rax)) ∧
     w503.S0.reg .rbp = some (.ptr 2 0) ∧ w503.S0.reg .r14 = some (.ptr 5 0) ∧
-    w503.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
+    w503.S0.reg .rsp = some (.ptr 0 8) := by heavy_decide
 
 /-- The word's lanes the walks from 507 store, the `cmove` between the cell (region `6`) and
 `Cell::UNWRITTEN` (region `8`). -/
@@ -125,7 +126,7 @@ theorem w1734_leaf : w1734.S0.mem = [] ∧ w1734.S0.reg .rsp = some (.ptr 0 8) �
     w1734.S1.reg .rsi = some (.ptr 2 0) ∧
     w1734.S1.reg .rdx = some (.bin .add .W64 (.load 0 56 8) (.reg .rdx)) ∧
     w1734.S1.reg .rbx = some (.reg .rbx) ∧ w1734.S1.reg .r14 = some (.ptr 5 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- **`wHeap`'s leaves**, nothing written: `heap_base`'s error (7551, EAX its tag); past
 `MAX_CELLS` (7096); the run's start (2100), RBX `nbits`, RDX `heap_base`'s cell (slot `148`). -/
@@ -134,7 +135,7 @@ theorem wHeap_leaf : wHeap.S0.mem = [] ∧ wHeap.S0.reg .rsp = some (.ptr 0 8) �
     wHeap.S1.mem = [] ∧ wHeap.S1.reg .rsp = some (.ptr 0 8) ∧
     wHeap.S2.mem = [] ∧ wHeap.S2.reg .rsp = some (.ptr 0 8) ∧
     wHeap.S2.reg .rbx = some (.load 5 8 4) ∧ wHeap.S2.reg .rdx = some (.load 0 156 4) := by
-  decide +kernel
+  heavy_decide
 
 /-! ## The loop's walks -/
 
@@ -150,7 +151,7 @@ theorem w2100_leaf :
     frameFree true [] w2100Lim = true ∧
     (∀ i < 8, findWrite 0 (728 + i) w2100.S1.mem = some (.un .trunc .W32 (.reg .rbx), i)) ∧
     w2100.S1.reg .rbp = some (.lit 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- The lane of bit `j` (RBP): slot `112`'s, `120`'s or `96`'s word (region `0`'s `120`, `128`,
 `104`), by `j >> 6`. -/
@@ -183,14 +184,14 @@ theorem w2109_leaf :
     w2109.S1.reg .rsp = some (.ptr 0 8) ∧ w2109.S1.reg .rbp = some (.reg .rbp) ∧
     w2109.S1.reg .rbx = some cellS ∧ w2109.S1.reg .r15 = some (.un .trunc .W32 cellS) ∧
     w2109.S1.reg .r13 = some (.ptr 2 0) ∧ w2109.S1.reg .r14 = some bitS := by
-  decide +kernel
+  heavy_decide
 
 /-- **`w2161`'s leaves**: `j + 1` in RBP, nothing written; at 2109 if it is not `nbits` (slot
 `720`), else at 242. -/
 theorem w2161_leaf :
     w2161.S0.mem = [] ∧ w2161.S0.reg .rsp = some (.ptr 0 8) ∧
     w2161.S0.reg .rbp = some (.bin .add .W64 (.reg .rbp) (.lit 1)) := by
-  decide +kernel
+  heavy_decide
 
 /-- **The inlined put's code** in the loop (`PutStates`' table): grow `2185`/`2190`, lookup `2130`,
 the store's cut `.LBB484_355` (`2158`, AL the `linked` flag), conflict `.LBB484_357` (`2166`, back

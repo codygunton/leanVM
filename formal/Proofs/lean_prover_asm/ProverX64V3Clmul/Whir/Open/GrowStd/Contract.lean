@@ -41,8 +41,8 @@ structure FinPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (v : Cx) (m : Ma
   off : ∀ q, InRegions v.old q → ¬ scratchRet m S q ∧ ¬ InRange (reg m .rdi) 24 q
 
 /-- **The return of `finish_grow`**: the error `1` with the alignment, and the old block as it was; or `0` and the new block, which holds the old one's bytes and replaces it among the live blocks. -/
-def FinPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (v : Cx) (m m' : MachineData) : Prop :=
-  m'.df = false ∧ ((WordAt m'.dmem (reg m .rdi) 8 1 ∧ WordAt m'.dmem (reg m .rdi + BitVec.ofNat 64 8) 8 v.al ∧
+def FinPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (v : Cx) (m m' : MachineData) : Prop :=
+  m'.df = false ∧ ((WordAt m'.dmem (reg m .rdi) 8 1 ∧ WordAt m'.dmem (reg m .rdi + BitVec.ofNat 64 8) 8 v.al ∧ Host.refuses ∧
       ∃ σ', RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ NoGift σ σ' m ∧ LiveSwap σ σ' [] []) ∨
     ∃ q : BitVec 64, WordAt m'.dmem (reg m .rdi) 8 0 ∧ WordAt m'.dmem (reg m .rdi + BitVec.ofNat 64 8) 8 q.toNat ∧ q ≠ 0 ∧ MallocAligned v.n q ∧
       Swapped rt S σ (InRange (reg m .rdi) 24) v.old (q, v.n) m m' ∧ ∀ i < v.n0, m'.dmem.get? (q + BitVec.ofNat 64 i) = m.dmem.get? (v.p + BitVec.ofNat 64 i))

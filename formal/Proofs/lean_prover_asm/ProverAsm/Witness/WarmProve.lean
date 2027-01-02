@@ -7,6 +7,8 @@ public import ProverAsm.Runtime.LibcWitness.TwoSite
 public import ProverX64V3Clmul.Shim.Main
 import ProverAsm.Contract.Prove.ColdPool
 import ProverAsm.Heavy
+public meta import ProverAsm.Contract.Prove.ColdStatics
+public meta import ProverAsm.Contract.Prove.ImageListsAll
 
 /-!
 # A second call, with a pool of two threads
@@ -115,28 +117,28 @@ theorem start_mem {l : Label × Nat} (h : l ∈ startLocals) : l ∈ warmLocals 
 theorem inTask_mem : ((inTaskDtpoffLabel, 1) : Label × Nat) ∈ warmLocals := start_mem List.mem_cons_self
 
 theorem locals_diff : ∀ l ∈ startLocals, l ≠ (scratchDtpoffLabel, scratchCellBytes) ∧ l ≠ (workerIdDtpoffLabel, 8) := by
-  decide +kernel
+  heavy_decide
 
 theorem scratch_worker : ((workerIdDtpoffLabel, 8) : Label × Nat) ≠ (scratchDtpoffLabel, scratchCellBytes) := by
-  decide +kernel
+  heavy_decide
 
 /-- `TOPOLOGY`, `POOL` and the count of panics. -/
 def dispatchStatics : List (Label × Nat) := [(topologyLabel, 24), (poolLabel, 16), (globalPanicCountLabel, 8)]
 
-theorem start_statics : ∀ l ∈ startStatics, l ∈ proveImageAll.statics := by decide +kernel
+theorem start_statics : ∀ l ∈ startStatics, l ∈ proveImageAll.statics := by heavy_decide
 
-theorem dispatch_statics : ∀ l ∈ dispatchStatics, l ∈ proveImageAll.statics := by decide +kernel
+theorem dispatch_statics : ∀ l ∈ dispatchStatics, l ∈ proveImageAll.statics := by heavy_decide
 
-theorem setup_in : ∀ o ∈ setupObjs, o.In proveImageAll := by decide +kernel
+theorem setup_in : ∀ o ∈ setupObjs, o.In proveImageAll := by heavy_decide
 
-theorem start_dispatch : ∀ l ∈ startStatics, ∀ s ∈ dispatchStatics, l ≠ s := by decide +kernel
+theorem start_dispatch : ∀ l ∈ startStatics, ∀ s ∈ dispatchStatics, l ≠ s := by heavy_decide
 
 theorem ready_dispatch : ∀ l ∈ [((globalPanicCountLabel, 8) : Label × Nat), (envLockLabel, 12), (hrkDevice, 8),
     (hrkAvail, 1), (hrkInsecure, 1), (gPowTablesLabel, 56)],
     l ∈ proveImageAll.statics ∧ l ≠ (topologyLabel, 24) ∧ l ≠ (poolLabel, 16) := by
-  decide +kernel
+  heavy_decide
 
-theorem topo_ne_pool : ((topologyLabel, 24) : Label × Nat) ≠ (poolLabel, 16) := by decide +kernel
+theorem topo_ne_pool : ((topologyLabel, 24) : Label × Nat) ≠ (poolLabel, 16) := by heavy_decide
 
 section
 variable [Host] {G C : Label → Nat}
@@ -745,14 +747,14 @@ theorem late_off (hF : HostFacts G C) (hT : ThreadFacts C) : LateOff σ2 pE wE 2
         (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) h'
 
 omit [Host] [End] in
-theorem got_syms : ∀ l ∈ threadSyms, l ∈ proveImageAll.got := by decide +kernel
+theorem got_syms : ∀ l ∈ threadSyms, l ∈ proveImageAll.got := by heavy_decide
 
 omit [Host] [End] in
-theorem thread_tls : ∀ l ∈ threadTlsIndexes, l ∈ proveImageAll.tls := by decide +kernel
+theorem thread_tls : ∀ l ∈ threadTlsIndexes, l ∈ proveImageAll.tls := by heavy_decide
 
 omit [Host] [End] in
 theorem vtables_read : ((startVtableLabel, 32) : Label × Nat) ∈ proveImageAll.reads ∧
-    ((handleVtableLabel, 40) : Label × Nat) ∈ proveImageAll.reads := by decide +kernel
+    ((handleVtableLabel, 40) : Label × Nat) ∈ proveImageAll.reads := by heavy_decide
 
 omit [End] in
 /-- What a worker's start only reads is a part of the image that the program only reads. -/

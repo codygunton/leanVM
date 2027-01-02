@@ -30,11 +30,10 @@ omit [Host] in
 theorem _root_.ProverX64V3Clmul.Whir.Open.HeapWalk.Same.blk {d d' : DataMem} {W : BitVec 64 → Prop} (h : Same x new d d' W) {c : BitVec 64 × Nat} (hc : c ∈ new) {q : BitVec 64} (hq : InRange c.1 c.2 q) (hW : ¬ W q) : d'.get? q = d.get? q :=
   h q (.inr (.inr ⟨c, hc, hq⟩)) hW
 
-omit [Host] in
 theorem Ans.step {q : BitVec 64} {d d' : MachineData} {W : BitVec 64 → Prop} (h : Ans x v new q d) (hn : v.n0 ≤ v.n) (hs : Same x new d.dmem d'.dmem W) (hW : ∀ c ∈ new, ∀ q, InRange c.1 c.2 q → ¬ W q) :
     Ans x v new q d' := by
-  rcases h with ⟨h1, rfl, h3⟩ | ⟨h1, h2, rfl, h4⟩
-  · exact .inl ⟨h1, rfl, fun z ⟨c, hc, hz⟩ ↦ (hs.blk hc hz (hW c hc z hz)).trans (h3 z ⟨c, hc, hz⟩)⟩
+  rcases h with ⟨h1, why, rfl, h3⟩ | ⟨h1, h2, rfl, h4⟩
+  · exact .inl ⟨h1, why, rfl, fun z ⟨c, hc, hz⟩ ↦ (hs.blk hc hz (hW c hc z hz)).trans (h3 z ⟨c, hc, hz⟩)⟩
   · refine .inr ⟨h1, h2, rfl, fun i hi ↦ ?_⟩
     have hz : InRange q v.n (q + BitVec.ofNat 64 i) := inRange_lt (by omega)
     exact (hs.blk (List.mem_singleton_self _) hz (hW _ (List.mem_singleton_self _) _ hz)).trans (h4 i hi)
@@ -82,7 +81,7 @@ theorem s56 (hp : Placed code k) (hv : Ok' x v r) {S0 : Nat} (hlib : MallocSpec 
   · exact absurd (q2.symm.trans hl.2.1.1) (by decide)
 
 /-- `realloc`'s answer. -/
-@[expose] def Realloced [Host] (rt : Runtime) (S : Nat) (σ : RtState) (n0 : Nat) (m m' : MachineData) : Prop :=
+@[expose] def Realloced (rt : Runtime) (S : Nat) (σ : RtState) (n0 : Nat) (m m' : MachineData) : Prop :=
   (∃ σ', ((reg m' .rax = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧ Host.refuses) ∨
     (reg m' .rax ≠ 0 ∧ RtPostRel rt S σ σ' (InRange (reg m .rdi) n0) (InRange (reg m .rdi) n0) m m' ∧ Handed S σ σ' (InRange (reg m .rdi) n0) m m' (reg m' .rax) (reg m .rsi).toNat ∧
       MallocAligned (reg m .rsi).toNat (reg m' .rax) ∧ BytesAt m'.dmem (reg m' .rax) (NativeRustcX64.bytesOf m.dmem (reg m .rdi) (min n0 (reg m .rsi).toNat)) ∧
@@ -284,8 +283,8 @@ theorem fin_spec (hp : Placed code k) (hmal : MallocSpec rt S0) (hre : ReallocSp
     have := e4.swapped e3 e5
     rw [hW] at this
     exact ⟨hal, this, hby⟩
-  · refine (s95 hp hv h2).mono fun st3 ⟨e1, e2, e3, e4, e5, e6, e7, e8⟩ ↦ ⟨e1, e2, e4.2, .inl ⟨e6, e7, ?_⟩⟩
-    obtain ⟨-, rfl, hsm⟩ := e8.resolve_right fun h ↦ h.1 hq
+  · refine (s95 hp hv h2).mono fun st3 ⟨e1, e2, e3, e4, e5, e6, e7, e8⟩ ↦ ⟨e1, e2, e4.2, .inl ⟨e6, e7, (e8.resolve_right fun h ↦ h.1 hq).2.1, ?_⟩⟩
+    obtain ⟨-, -, rfl, hsm⟩ := e8.resolve_right fun h ↦ h.1 hq
     have := e4.unchanged hpre.live e3 e5 hsm
     rw [hW] at this
     exact this

@@ -38,7 +38,7 @@ theorem fold_label : newLabel ∈ (((callsIn ProverX64V3Clmul.Whir.StackOpenOpen
 
 /-- Each of its refused allocations ends at a named exit. -/
 theorem fold_abort {st : MachineState} (h : ClaimNull (nullCalls kb) st) : ProverX64V3Clmul.Runtime.AllocAbort st := by
-  obtain ⟨s, hs, _, _, _, _, he⟩ := h
+  obtain ⟨s, hs, _, _, _, _, he, _⟩ := h
   simp only [nullCalls, List.mem_cons, List.not_mem_nil, or_false] at hs
   rcases hs with rfl | rfl <;> exact .of_raw he.1 he.2.1 he.2.2
 

@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Table.Small.TailTabs
 public import ProverAsm.Bus.X64.Table.Small.GrpLoop
+import ProverAsm.Heavy
 
 /-!
 # `table_sumcheck::message_small`: the message from the two sums
@@ -36,9 +37,9 @@ def tailL : List (Nat × Nat) := [(8, 40), (88, 248), (440, 760), (776, 1384)]
 
 end
 
-theorem tailChain_ok : tailChain.any (sameT · outTab) = true := by decide +kernel
+theorem tailChain_ok : tailChain.any (sameT · outTab) = true := by heavy_decide
 
-theorem laneSum_op : ∀ c < 3, (laneSum 48 c true).all (fun t ↦ t.1 = 0) = true ∧ (laneSum 56 c true).all (fun t ↦ t.1 = 0) = true := by decide +kernel
+theorem laneSum_op : ∀ c < 3, (laneSum 48 c true).all (fun t ↦ t.1 = 0) = true ∧ (laneSum 56 c true).all (fun t ↦ t.1 = 0) = true := by heavy_decide
 
 theorem eqFr_lt : ∀ e ∈ eqFr, e.2.length = 4 ∧ ∀ j < 4, ∀ i, e.2.getD j none = some i → i < 24 := by decide
 

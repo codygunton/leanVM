@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Trace.Append.Body.DrowPoolFree
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.Trace.Append.Body.DrowPool
+import ProverAsm.Heavy
 
 /-!
 # The `DEREF` table's pooled path (x86-64)
@@ -80,27 +81,27 @@ public section
 
 /-- The window's labels are the code's. -/
 theorem derefDP_labs : derefDP.labs.all (fun x ↦ decide (Execute.RowSetAppend.code[x.2]? = some (.label x.1))) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The check accepts the window's certificate. -/
 theorem derefDP_check : Open.check derefDP.cert derefDP.fin Execute.RowSetAppend.code derefDP.head 60 (derefDP.oWin + 8)
     (Open.openSt .r13 [] derefDP.cert) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The registers at `drain`'s call: the certificate's fixed ones kept, R13 the pool, R12 the frame's word at `F + 8`, RBP
 kept. -/
 theorem derefDP_fin : derefDP.fin.fixed derefDP.cert = true ∧ derefDP.fin.regs.lookup .r13 = some (.var 1) ∧
     derefDP.fin.regs.lookup .r12 = some (.var 108) ∧ derefDP.fin.regs.lookup .rbp = some (.var 27) := by
-  decide +kernel
+  heavy_decide
 
 /-- `QuietKit`'s check accepts the wait. -/
 theorem derefDP_wait : Quiet.check .r13 [8, 24] derefDP.waitCode 18 (Quiet.start []) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- At the wait's end it is over, and the registers are as at the call. -/
 theorem derefDP_waitRegs : derefDP.waitTable.all (fun x ↦ decide (x.1 ≤ 18) && (decide (x.1 ≠ 18) ||
     (decide (x.2.ph = .waited) && xwaitRegs.all fun y ↦ decide (Quiet.getR x.2.regs y.1 = some y.2)))) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- **The `DEREF` table's code is what `DrowPool.Ok` says**, by its own walks. -/
 theorem derefDP_ok : derefDP.Ok where
@@ -135,7 +136,7 @@ theorem derefDP_ok : derefDP.Ok where
   finBp := derefDP_fin.2.2.2
   waitCheck := derefDP_wait
   waitRegs := derefDP_waitRegs
-  waitLast := by decide +kernel
+  waitLast := by heavy_decide
 
 section
 variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}

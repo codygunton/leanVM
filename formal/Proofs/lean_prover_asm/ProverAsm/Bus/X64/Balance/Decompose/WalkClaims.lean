@@ -7,6 +7,7 @@ public meta import ProverAsm.Bus.X64.Balance.Decompose.Block
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.LeafProveBalance
 public import ProverAsm.Bus.X64.Balance.Forms.Edges
 public meta import ProverAsm.Bus.X64.Balance.Forms.Edges
+import ProverAsm.Heavy
 
 /-!
 # `decompose_prove`'s blocks loop: the walks of the framework blocks
@@ -48,20 +49,20 @@ def σKs : List (Nat × Sym) := [(94, addS (.lit 32) (.var 94))]
 /-- `cK s`'s walk: the loop's step (`S0`, a tag not `1` or `2`), `cKv s` (the same state, a tag `1` or `2`). -/
 def cKChk (s : Nat) (S : SState) : Bool := quietChk σK (cK s) (cKs s) 8 S && quietChk [] (cK s) (cKv s) 8 S
 
-theorem w_cK0_ok : cKChk 0 w_cK0.S0 = true := by decide +kernel
+theorem w_cK0_ok : cKChk 0 w_cK0.S0 = true := by heavy_decide
 
-theorem w_cK1_ok : cKChk 1 w_cK1.S0 = true := by decide +kernel
+theorem w_cK1_ok : cKChk 1 w_cK1.S0 = true := by heavy_decide
 
-theorem w_cK2_ok : cKChk 2 w_cK2.S0 = true := by decide +kernel
+theorem w_cK2_ok : cKChk 2 w_cK2.S0 = true := by heavy_decide
 
 /-- `cKs s`'s walk: the blocks loop's head (the coordinates' end), the next coordinate (the same state). -/
 def cKsChk (s : Nat) (S : SState) : Bool := quietChk [] (cKs s) (cH s) 8 S && quietChk σKs (cKs s) (cK s) 8 S
 
-theorem w_cKs0_ok : cKsChk 0 w_cKs0.S0 = true := by decide +kernel
+theorem w_cKs0_ok : cKsChk 0 w_cKs0.S0 = true := by heavy_decide
 
-theorem w_cKs1_ok : cKsChk 1 w_cKs1.S0 = true := by decide +kernel
+theorem w_cKs1_ok : cKsChk 1 w_cKs1.S0 = true := by heavy_decide
 
-theorem w_cKs2_ok : cKsChk 2 w_cKs2.S0 = true := by decide +kernel
+theorem w_cKs2_ok : cKsChk 2 w_cKs2.S0 = true := by heavy_decide
 
 sym_walk w_cKv0 := run code jumpTargets cutsB (cKv 0).i (cKv 0).S
 
@@ -85,11 +86,11 @@ def σKQ : List (Nat × Sym) := σKv ++ [(125, .var 35)]
 def cKvChk (s : Nat) (S0 S1 S2 : SState) : Bool :=
   quietChk σKJ (cKv s) (cJh s) 8 S0 && quietChk σKQ (cKv s) (cQ s) 8 S1 && quietChk σKQ0 (cKv s) (cQ0 s) 8 S2
 
-theorem w_cKv0_ok : cKvChk 0 w_cKv0.S0 w_cKv0.S1 w_cKv0.S2 = true := by decide +kernel
+theorem w_cKv0_ok : cKvChk 0 w_cKv0.S0 w_cKv0.S1 w_cKv0.S2 = true := by heavy_decide
 
-theorem w_cKv1_ok : cKvChk 1 w_cKv1.S0 w_cKv1.S1 w_cKv1.S2 = true := by decide +kernel
+theorem w_cKv1_ok : cKvChk 1 w_cKv1.S0 w_cKv1.S1 w_cKv1.S2 = true := by heavy_decide
 
-theorem w_cKv2_ok : cKvChk 2 w_cKv2.S0 w_cKv2.S1 w_cKv2.S2 = true := by decide +kernel
+theorem w_cKv2_ok : cKvChk 2 w_cKv2.S0 w_cKv2.S1 w_cKv2.S2 = true := by heavy_decide
 
 /-- The next claim at `κ = 0`: its offset (ghost 124) and address (125), 56 bytes on. -/
 def σQ0n : List (Nat × Sym) :=
@@ -174,29 +175,29 @@ def cNChk (s : Nat) (S : SState) : Bool :=
   edgeOk2 σNn (cN s) (cKs s) 8 S limN && ((cN s).dirty ++ limO).all (covered σNn [] (cN s) (cKs s)) &&
     Forms.wordsChk S false jobW
 
-theorem w_cN0_ok : cNChk 0 w_cN0.S0 = true := by decide +kernel
+theorem w_cN0_ok : cNChk 0 w_cN0.S0 = true := by heavy_decide
 
-theorem w_cN1_ok : cNChk 1 w_cN1.S0 = true := by decide +kernel
+theorem w_cN1_ok : cNChk 1 w_cN1.S0 = true := by heavy_decide
 
-theorem w_cN2_ok : cNChk 2 w_cN2.S0 = true := by decide +kernel
+theorem w_cN2_ok : cNChk 2 w_cN2.S0 = true := by heavy_decide
 
-theorem w_cQ00_ok : cQ0Chk 0 w_cQ00.S0 w_cQ00.S1 = true := by decide +kernel
+theorem w_cQ00_ok : cQ0Chk 0 w_cQ00.S0 w_cQ00.S1 = true := by heavy_decide
 
-theorem w_cQ0h0_ok : cQ0hChk 0 w_cQ0h0.S0 w_cQ0h0.S1 = true := by decide +kernel
+theorem w_cQ0h0_ok : cQ0hChk 0 w_cQ0h0.S0 w_cQ0h0.S1 = true := by heavy_decide
 
-theorem w_cJ0_ok : cJChk 0 w_cJ0.S0 w_cJ0.S1 = true := by decide +kernel
+theorem w_cJ0_ok : cJChk 0 w_cJ0.S0 w_cJ0.S1 = true := by heavy_decide
 
-theorem w_cQ01_ok : cQ0Chk 1 w_cQ01.S0 w_cQ01.S1 = true := by decide +kernel
+theorem w_cQ01_ok : cQ0Chk 1 w_cQ01.S0 w_cQ01.S1 = true := by heavy_decide
 
-theorem w_cQ0h1_ok : cQ0hChk 1 w_cQ0h1.S0 w_cQ0h1.S1 = true := by decide +kernel
+theorem w_cQ0h1_ok : cQ0hChk 1 w_cQ0h1.S0 w_cQ0h1.S1 = true := by heavy_decide
 
-theorem w_cJ1_ok : cJChk 1 w_cJ1.S0 w_cJ1.S1 = true := by decide +kernel
+theorem w_cJ1_ok : cJChk 1 w_cJ1.S0 w_cJ1.S1 = true := by heavy_decide
 
-theorem w_cQ02_ok : cQ0Chk 2 w_cQ02.S0 w_cQ02.S1 = true := by decide +kernel
+theorem w_cQ02_ok : cQ0Chk 2 w_cQ02.S0 w_cQ02.S1 = true := by heavy_decide
 
-theorem w_cQ0h2_ok : cQ0hChk 2 w_cQ0h2.S0 w_cQ0h2.S1 = true := by decide +kernel
+theorem w_cQ0h2_ok : cQ0hChk 2 w_cQ0h2.S0 w_cQ0h2.S1 = true := by heavy_decide
 
-theorem w_cJ2_ok : cJChk 2 w_cJ2.S0 w_cJ2.S1 = true := by decide +kernel
+theorem w_cJ2_ok : cJChk 2 w_cJ2.S0 w_cJ2.S1 = true := by heavy_decide
 
 /-- Claim `q`'s address (ghost 125) as region 8's base, which `cQ s` holds it as. -/
 def σQh : List (Nat × Sym) := [(125, .ptr 8 0)]
@@ -227,23 +228,23 @@ def cPtChk (s : Nat) (S0 S1 S2 S3 : SState) : Bool :=
   quietChk [] (cPt s) (cQh s) 8 S0 && quietChk [] (cPt s) (cQh s) 8 S1 && quietChk [] (cPt s) (cQh s) 8 S2 &&
     quietChk σPtn (cPt s) (cPt s) 8 S3 && quietChk [] (cPt s) (cKs s) 8 S3
 
-theorem w_cQ0_ok : cQChk 0 w_cQ0.S0 w_cQ0.S1 w_cQ0.S2 = true := by decide +kernel
+theorem w_cQ0_ok : cQChk 0 w_cQ0.S0 w_cQ0.S1 w_cQ0.S2 = true := by heavy_decide
 
-theorem w_cQ1_ok : cQChk 1 w_cQ1.S0 w_cQ1.S1 w_cQ1.S2 = true := by decide +kernel
+theorem w_cQ1_ok : cQChk 1 w_cQ1.S0 w_cQ1.S1 w_cQ1.S2 = true := by heavy_decide
 
-theorem w_cQ2_ok : cQChk 2 w_cQ2.S0 w_cQ2.S1 w_cQ2.S2 = true := by decide +kernel
+theorem w_cQ2_ok : cQChk 2 w_cQ2.S0 w_cQ2.S1 w_cQ2.S2 = true := by heavy_decide
 
-theorem w_cQh0_ok : cQhChk 0 w_cQh0.S0 w_cQh0.S1 = true := by decide +kernel
+theorem w_cQh0_ok : cQhChk 0 w_cQh0.S0 w_cQh0.S1 = true := by heavy_decide
 
-theorem w_cQh1_ok : cQhChk 1 w_cQh1.S0 w_cQh1.S1 = true := by decide +kernel
+theorem w_cQh1_ok : cQhChk 1 w_cQh1.S0 w_cQh1.S1 = true := by heavy_decide
 
-theorem w_cQh2_ok : cQhChk 2 w_cQh2.S0 w_cQh2.S1 = true := by decide +kernel
+theorem w_cQh2_ok : cQhChk 2 w_cQh2.S0 w_cQh2.S1 = true := by heavy_decide
 
-theorem w_cPt0_ok : cPtChk 0 w_cPt0.S0 w_cPt0.S1 w_cPt0.S2 w_cPt0.S3 = true := by decide +kernel
+theorem w_cPt0_ok : cPtChk 0 w_cPt0.S0 w_cPt0.S1 w_cPt0.S2 w_cPt0.S3 = true := by heavy_decide
 
-theorem w_cPt1_ok : cPtChk 1 w_cPt1.S0 w_cPt1.S1 w_cPt1.S2 w_cPt1.S3 = true := by decide +kernel
+theorem w_cPt1_ok : cPtChk 1 w_cPt1.S0 w_cPt1.S1 w_cPt1.S2 w_cPt1.S3 = true := by heavy_decide
 
-theorem w_cPt2_ok : cPtChk 2 w_cPt2.S0 w_cPt2.S1 w_cPt2.S2 w_cPt2.S3 = true := by decide +kernel
+theorem w_cPt2_ok : cPtChk 2 w_cPt2.S0 w_cPt2.S1 w_cPt2.S2 w_cPt2.S3 = true := by heavy_decide
 
 end
 

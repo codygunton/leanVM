@@ -7,6 +7,7 @@ import ProverAsm.Heavy
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutOf.Tail.FromIter.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.LeafCoordFromIter
+public meta import ProverAsm.Bus.X64.LayoutOf.Tail.FromIter.Kit
 
 /-!
 # An entry as a coordinate
@@ -109,10 +110,10 @@ def parCk (M O1 O2 N : Cut2) : Bool := degCk M O1 O2 N && monCk O1 N && prdCk O2
 /-- The words of a coordinate. -/
 def Cw (t : Ent) (g : Nat → BitVec 64) : Prop := ∀ d, WOk (coordTerm t) (g 65) (g 66) (g 67) (g 68) [] d
 
-theorem kE1 : entCk c147 c272 ed .rdi = true := by decide +kernel
-theorem kE2 : entCk c338 c414 c349 .rsi = true := by decide +kernel
-theorem kP1 : parCk c272 c282 c291 c311 = true := by decide +kernel
-theorem kP2 : parCk c414 c424 c433 c453 = true := by decide +kernel
+theorem kE1 : entCk c147 c272 ed .rdi = true := by heavy_decide
+theorem kE2 : entCk c338 c414 c349 .rsi = true := by heavy_decide
+theorem kP1 : parCk c272 c282 c291 c311 = true := by heavy_decide
+theorem kP2 : parCk c414 c424 c433 c453 = true := by heavy_decide
 
 end
 

@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Median3.StepM
+import ProverAsm.Heavy
 
 /-!
 # `median3_rec`'s contract
@@ -168,10 +169,6 @@ end
 
 end
 
-/-- info: 'ProverAsm.Bus.X64.LayoutOf.StackOffsets.Median3.median3_spec' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
-#guard_msgs in
-#print axioms median3_spec
+#guard_axioms median3_spec
 
 end ProverAsm.Bus.X64.LayoutOf.StackOffsets.Median3

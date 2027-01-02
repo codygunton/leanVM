@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.KeccakGkr.SlotDrop.Box
 public meta import ProverX64V3Clmul.KeccakGkr.SlotDrop.Box
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockVec
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockVec
+import ProverAsm.Heavy
 
 /-!
 # The drop of the reduction's slots, `Vec<Slot<(Box<SkipBlock>, Vec<[u64; 7]>)>>` (x86-64)
@@ -283,8 +284,6 @@ theorem drop_vec_spec (hp : Placed code k) (hfree : FreeSpec rt S) (σ : RtState
 
 end
 
-/-- info: 'ProverX64V3Clmul.KeccakGkr.DropVec.drop_vec_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms drop_vec_spec
+#guard_axioms drop_vec_spec
 
 end ProverX64V3Clmul.KeccakGkr.DropVec

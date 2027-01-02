@@ -7,6 +7,8 @@ public import Bridge.ProverX64V3Clmul.Code.Whir.Closure1Closure0Closure0
 public meta import ProverX64V3Clmul.Whir.FoldLanes.Cuts
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Bridge.ProverX64V3Clmul.Code.Whir.Closure1Closure0Closure0
+public meta import ProverX64V3Clmul.Whir.ChunkWalk.Memset
+import ProverAsm.Heavy
 
 /-!
 # `fold_lanes`' job: the code between the cuts
@@ -81,27 +83,27 @@ public section
 
 /-! ## The edges -/
 
-theorem eE : edgeS L [] [] σE cE (cR 49) wE.S0 = true := by decide +kernel
-theorem eR : edgeS L [] [(40, 24680)] σR (cR 40) cH wR.S1 = true := by decide +kernel
-theorem eC : edgeS L [] loc σC cC cK wC.S0 = true := by decide +kernel
-theorem eK : memsetOk L [] 40 locN 41 accN cK cM wK.S0 = true := by decide +kernel
-theorem eMT : edgeB L [] cM cT wM.S0 = true := by decide +kernel
-theorem eML : edgeB L σM cM cL wM.S1 = true := by decide +kernel
-theorem eLB : edgeS L [(57, 40)] loc σL cL cB wL.S1 = true := by decide +kernel
+theorem eE : edgeS L [] [] σE cE (cR 49) wE.S0 = true := by heavy_decide
+theorem eR : edgeS L [] [(40, 24680)] σR (cR 40) cH wR.S1 = true := by heavy_decide
+theorem eC : edgeS L [] loc σC cC cK wC.S0 = true := by heavy_decide
+theorem eK : memsetOk L [] 40 locN 41 accN cK cM wK.S0 = true := by heavy_decide
+theorem eMT : edgeB L [] cM cT wM.S0 = true := by heavy_decide
+theorem eML : edgeB L σM cM cL wM.S1 = true := by heavy_decide
+theorem eLB : edgeS L [(57, 40)] loc σL cL cB wL.S1 = true := by heavy_decide
 theorem eBB : edgeS L [(57, 40), (63, 64)] (loc ++ blk) σB cB cB wB.S0 = true := by decide +kernel
 theorem eBI : edgeS L [(57, 40), (63, 64)] (loc ++ blk) σB cB cI wB.S0 = true := by decide +kernel
-theorem eIT : edgeS L [] loc [] cI cT wI.S0 = true := by decide +kernel
-theorem eIL : edgeS L [] loc σI cI cL wI.S0 = true := by decide +kernel
-theorem eTN : edgeS L [] loc [] cT cN wT.S0 = true := by decide +kernel
-theorem eTS : edgeS L [] loc σT cT cS wT.S1 = true := by decide +kernel
+theorem eIT : edgeS L [] loc [] cI cT wI.S0 = true := by heavy_decide
+theorem eIL : edgeS L [] loc σI cI cL wI.S0 = true := by heavy_decide
+theorem eTN : edgeS L [] loc [] cT cN wT.S0 = true := by heavy_decide
+theorem eTS : edgeS L [] loc σT cT cS wT.S1 = true := by heavy_decide
 theorem eSO : edgeB L σS cS cO wS.S0 = true := by decide +kernel
 theorem eOS : edgeS L [] (loc ++ els) σO cO cS wO.S0 = true := by decide +kernel
 theorem eON : edgeS L [] (loc ++ els) σO cO cN wO.S0 = true := by decide +kernel
-theorem eNX : edgeS L [] loc [] cN cX wN.S0 = true := by decide +kernel
-theorem eNH : edgeS L [] loc σN cN cH wN.S0 = true := by decide +kernel
+theorem eNX : edgeS L [] loc [] cN cX wN.S0 = true := by heavy_decide
+theorem eNH : edgeS L [] loc σN cN cH wN.S0 = true := by heavy_decide
 
 /-- **The return.** -/
-theorem eX : leaveOk L cX wX.S0 (.var 16) = true := by decide +kernel
+theorem eX : leaveOk L cX wX.S0 (.var 16) = true := by heavy_decide
 
 /-! ## The words -/
 

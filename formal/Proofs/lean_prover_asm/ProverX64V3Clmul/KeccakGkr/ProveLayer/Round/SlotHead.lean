@@ -33,7 +33,7 @@ variable [Host] {k S Sl : Nat} {rt : Runtime} {a : LayerArgs} {i : Nat} {m0 : Ma
 
 /-- **`posix_memalign` refused** (`7024`): the code goes to the handler of a failed allocation. -/
 theorem slots_refused {M : MachineState → Prop} {bl : List Region} (hp : NativeRustcX64.Placed ProverProveLayer.code k) (he : LEntry (a.call rt S m0)) {c r : MachineState} (A : AtL k (a.call rt S m0) lines bl sp pf pv σ 7024 r) (hax : (reg r.data .rax).setWidth 32 ≠ 0)
-    (hbx : reg r.data .rbx = 128#64) (hc : CallsAt s0 "posix_memalign" r.pc c) (hcr : Reaches c r) (hrsp : rspOf r.data = rspOf c.data + 8#64) : Goes k s0 M r := fun h0 ↦ by
+    (hbx : reg r.data .rbx = 128#64) (hc : CallsAt s0 "posix_memalign" r.pc c) (hcr : Reaches c r) (hrsp : rspOf r.data = rspOf c.data + 8#64) (why : Host.refuses) : Goes k s0 M r := fun h0 ↦ by
   refine A.toBase.walkS hp he A.pc 0 (fx := []) (w := []) (r := []) sbRun rfl ⟨rfl, rfl⟩ trivial (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil) .nil
     (fun _ h ↦ absurd h List.not_mem_nil) trivial trivial trivial trivial trivial fun T hT s1 W p1 L1 ↦ ?_
   have hev : ∀ b, T = toSB b → decide ((reg r.data .rax).setWidth 32 = 0) = !b := by
@@ -50,7 +50,7 @@ theorem slots_refused {M : MachineState → Prop} {bl : List Region} (hp : Nativ
   obtain rfl := List.mem_singleton.mp hT
   have hrr : Reaches r s2 := W.reach.trans W2.reach
   have hx : reg s2.data .rdi = 128#64 := (W2.regs (.rdi, .reg .rbx) (List.mem_singleton_self _)).trans ((W.regs (.rbx, .reg .rbx) (by simp [toSB, keepRs])).trans hbx)
-  refine .done _ ⟨h0.trans hrr, .inr (.inl (.lib (mem_libs slots_site (f := "posix_memalign") (fails := fun v ↦ v.setWidth 32 ≠ 0) rfl) (.inl ⟨W2.stop.1, ?_⟩) ?_))⟩
+  refine .done _ ⟨h0.trans hrr, .inr (.inl (.lib (mem_libs slots_site (f := "posix_memalign") (fails := fun v ↦ v.setWidth 32 ≠ 0) rfl) (.inl ⟨W2.stop.1, ?_, why⟩) ?_))⟩
   · rw [hx]; decide
   · exact ⟨c, r, (A.pc ▸ hc : CallsAt s0 "posix_memalign" (Host.addrOf (k + (7023 + 1))) c), hcr, A.pc, hrsp, hax, trivial, hrr⟩
 
@@ -97,7 +97,7 @@ theorem FoldD.slots (L : Lib (a.call rt S m0) Sl) (hp : NativeRustcX64.Placed Pr
   have hdx : reg s1.data .rdx = BitVec.ofNat 64 (640 * a.X.T) := (W.regs (.rdx, byW) (by simp)).trans lB
   refine Goes.cpsR (P := fun st' ↦ ∃ σ', st'.pc = retOf s1.data ∧ (∀ r, calleeSaved r = true → reg st'.data r = reg s1.data r) ∧
       LSt (a.call rt S m0).dc 16 (Keep (a.call rt S m0) σ s1.data.dmem) [(0, 16), (11472, 11472 + 8)] s1.data σ' st'.data ∧
-      (((reg st'.data .rax).setWidth 32 ≠ 0 ∧ LRun (a.call rt S m0) lines (foldBl a i P ch tw pw eb) sp pf pv σ' st'.data) ∨
+      (((reg st'.data .rax).setWidth 32 ≠ 0 ∧ LRun (a.call rt S m0) lines (foldBl a i P ch tw pw eb) sp pf pv σ' st'.data ∧ Host.refuses) ∨
         ((reg st'.data .rax).setWidth 32 = 0 ∧ ∃ q : BitVec 64, WordAt st'.data.dmem ((a.call rt S m0).l + BitVec.ofNat 64 11472) 8 q.toNat ∧ q.toNat % (reg s1.data .rsi).toNat = 0 ∧
           Got (a.call rt S m0) lines (foldBl a i P ch tw pw eb) sp pf pv σ s1.data.dmem q (640 * a.X.T) σ' st'.data)))
     (fun R cont ↦ A1.run.memalign L.memalign L.fits he A1.rsp A1.df A1.pc (o := 11472) (n := 640 * a.X.T) hdi (by decide) (by decide) ⟨7, by decide, by rw [hsi]; rfl⟩ (by rw [hdx, nat64 (by omega)]) (by omega)
@@ -106,8 +106,8 @@ theorem FoldD.slots (L : Lib (a.call rt S m0) Sl) (hp : NativeRustcX64.Placed Pr
   have L2' := L2.sub (X' := KeepBut (a.call rt S m0) σ s1.data.dmem (fun _ ↦ False) fun _ ↦ False) fun q hq ↦ hq.1
   have bx2 : reg s2.data .rbx = 128#64 := (h2 .rbx rfl).trans (W.regs (.rbx, .lit 128) (by simp))
   have back : ∀ {bl : List Region}, LRun (a.call rt S m0) lines bl sp pf pv σ2 s2.data → AtL k (a.call rt S m0) lines bl sp pf pv σ2 7024 s2 := fun R ↦ A1.back he h1 h2 L2' (fun q hq ↦ (hq.elim id id).elim) R
-  rcases h4 with ⟨hax, R⟩ | ⟨hax, q, hq, hal, hne, R, -⟩
-  · refine slots_refused hp he (back R) hax bx2 (c := s1) ⟨hr0, A1.pc, h1.symm⟩ hre ?_
+  rcases h4 with ⟨hax, R, why⟩ | ⟨hax, q, hq, hal, hne, R, -⟩
+  · refine slots_refused hp he (back R) hax bx2 (c := s1) ⟨hr0, A1.pc, h1.symm⟩ hre ?_ why
     rw [L2.rsp, A1.rsp, BitVec.add_assoc]; rfl
   have A2 := back R
   rw [hsi] at hal

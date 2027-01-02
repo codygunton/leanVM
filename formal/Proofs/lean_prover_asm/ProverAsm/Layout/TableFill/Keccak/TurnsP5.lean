@@ -1,6 +1,8 @@
 module
 
 public import ProverAsm.Layout.TableFill.Keccak.Loops
+public meta import ProverAsm.Layout.TableFill.Keccak.Loops
+import ProverAsm.Heavy
 
 /-!
 # `KeccakTable::fill`: the padding block's turns 85 to 101
@@ -12,7 +14,7 @@ namespace ProverAsm.Layout.TableFill.Keccak
 
 @[expose] public section
 
-theorem pOk_5 : ∀ i < 17, pOk (85 + i) = true := by decide +kernel
+theorem pOk_5 : ∀ i < 17, pOk (85 + i) = true := by heavy_decide
 
 end
 

@@ -102,15 +102,15 @@ theorem Cl.new_slot (c : Cl rt S S' R W m0) (hp : Placed code k) (hst : ∀ s, C
   have W' : ∀ {d : DataMem}, Pm S R W m0 d → ∀ q, W q → d.get? q = m0.dmem.get? q := fun pm q hq ↦ pm.fix q (.inr (.inl hq))
   have ranS : ∀ {bs : List (BitVec 64 × Nat)} {d d' : DataMem}, (∀ q, d'.get? q = d.get? q) → Kept d d' → Ran S W m0 bs d d' := fun h1 h2 ↦ ⟨fun q _ ↦ h1 q, h2⟩
   refine c.call (N := 2) hp uC1 (cS _ (by simp)) d1 (by decide) (by decide) h ⟨fun _ h ↦ (nomatch h), .nil⟩ fun sa s1 b1 _ _ h1 bx1 r131 r151 _ hb1 hr1 ↦ ⟨hMid _ _ (W' h1.pm), ?_⟩
-  refine AllocGo.run (c.test (stop := stop) hp hst (fun _ h ↦ .inl h) uN1 (cn_regs _ (by simp)) uF1 (gf _ (by simp)) (by decide) (by simp [partCalls]) h1 fun t1 ne1 h1' k1 m1 kp1 ↦ .done _ (.inr ⟨ranS m1 kp1, ?_⟩))
+  refine AllocGo.run (c.test (stop := stop) hp hst (fun _ h ↦ .inl h) uN1 (cn_regs _ (by simp)) uF1 (gf _ (by simp)) (by decide) (by simp [partCalls]) h1 (fun h ↦ (hr1.resolve_right fun h' ↦ h'.1 h).2.2) fun t1 ne1 h1' k1 m1 kp1 ↦ .done _ (.inr ⟨ranS m1 kp1, ?_⟩))
   obtain ⟨-, rfl, al1, -⟩ := hr1.resolve_left fun h ↦ ne1 h.1
   have hsB : ∀ {bs : List (BitVec 64 × Nat)} {d d' : DataMem}, Hs S R W m0 bs d → Kept d d' → Hs S R W m0 bs d' := fun h hk ↦
     ⟨fun b hb ↦ ⟨(h.each b hb).1, fun i hi ↦ hk _ ((h.each b hb).2.1 i hi), (h.each b hb).2.2⟩, h.pw⟩
   refine c.call (N := 1) hp uC2 (cS _ (by simp)) d2 (by decide) (by decide) h1' (hsB hb1 kp1) fun sa2 s2 b2 hm2 _ h2 bx2 r132 r152 _ hb2 hr2 ↦ ⟨hMid _ _ (W' h2.pm), ?_⟩
-  refine AllocGo.run (c.test (stop := stop) hp hst (fun _ h ↦ .inl h) uN2 (cn_regs _ (by simp)) uF2 (gf _ (by simp)) (by decide) (by simp [partCalls]) h2 fun t2 ne2 h2' k2 m2 kp2 ↦ .done _ (.inr ⟨ranS m2 kp2, ?_⟩))
+  refine AllocGo.run (c.test (stop := stop) hp hst (fun _ h ↦ .inl h) uN2 (cn_regs _ (by simp)) uF2 (gf _ (by simp)) (by decide) (by simp [partCalls]) h2 (fun h ↦ (hr2.resolve_right fun h' ↦ h'.1 h).2.2) fun t2 ne2 h2' k2 m2 kp2 ↦ .done _ (.inr ⟨ranS m2 kp2, ?_⟩))
   obtain ⟨-, rfl, -, -⟩ := hr2.resolve_left fun h ↦ ne2 h.1
   refine c.call (N := 0) hp uC3 (cS _ (by simp)) d3 (by decide) (by decide) h2' (hsB hb2 kp2) fun sa3 s3 b3 hm3 hwf3 h3 bx3 r133 r153 fr3 hb3 hr3 ↦ ⟨hMid _ _ (W' h3.pm), ?_⟩
-  refine AllocGo.run (c.test (stop := stop) hp hst (fun _ h ↦ .inl h) uN3 (cn_regs _ (by simp)) uF3 gf3 (by decide) (by simp [partCalls]) h3 fun t3 ne3 h3' k3 m3 kp3 ↦ ?_)
+  refine AllocGo.run (c.test (stop := stop) hp hst (fun _ h ↦ .inl h) uN3 (cn_regs _ (by simp)) uF3 gf3 (by decide) (by simp [partCalls]) h3 (fun h ↦ (hr3.resolve_right fun h' ↦ h'.1 h).2.2) fun t3 ne3 h3' k3 m3 kp3 ↦ ?_)
   obtain ⟨-, rfl, -, z3⟩ := hr3.resolve_left fun h ↦ ne3 h.1
   have hb3 := hsB hb3 kp3
   generalize hp1 : reg s1.data .rax = p1 at *

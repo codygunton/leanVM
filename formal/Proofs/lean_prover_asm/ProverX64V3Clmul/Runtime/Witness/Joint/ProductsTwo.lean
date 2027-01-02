@@ -232,9 +232,9 @@ theorem taken_sub : ∀ b ∈ argsP.taken, b ∈ blocksP := by
 
 /-! ## What the image has -/
 
-theorem tables_in : ∀ t ∈ productsRodata, t ∈ proveImageAll.tables ∧ 0 < t.2.length := by decide +kernel
+theorem tables_in : ∀ t ∈ productsRodata, t ∈ proveImageAll.tables ∧ 0 < t.2.length := by heavy_decide
 
-theorem slots_in : ∀ v ∈ gkrVtables ++ fillEqVtables, (v.1, vtableCall, v.2) ∈ proveImageAll.slots ∧ (v.1, vtableCall + 8) ∈ proveImageAll.reads := by decide +kernel
+theorem slots_in : ∀ v ∈ gkrVtables ++ fillEqVtables, (v.1, vtableCall, v.2) ∈ proveImageAll.slots ∧ (v.1, vtableCall + 8) ∈ proveImageAll.reads := by heavy_decide
 
 theorem rc_in : (ProverAsm.Statement.Keccak.rcLabel, ProverAsm.Statement.Keccak.rcBytes) ∈ proveImageAll.tables := TwoState.rc_table
 

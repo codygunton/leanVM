@@ -4,6 +4,9 @@ public import ProverAsm.Contract.Prove.HoldStart
 public import ProverAsm.Contract.Prove.ImageHere
 public import ProverAsm.Contract.Prove.ImageTransform
 import ProverAsm.Heavy
+public meta import ProverAsm.Contract.Prove.ColdStatics
+public meta import ProverAsm.Contract.Prove.ImageLists
+public meta import ProverAsm.Contract.Prove.ImageListsAll
 
 /-!
 # The static data at `start`'s call in `leanvm_prover_prove`
@@ -38,24 +41,24 @@ theorem start_sub_all : startImage.Sub proveImageAll :=
 theorem setup_sub_all : setupImage.Sub proveImageAll := setup_sub_prove.trans prove_sub_all
 
 private theorem jumps_in : ∀ t ∈ [(hintsJtLabel, hintsJtTargets), (".LJTI18_0", decodeHintJt), (".LJTI18_1", decodeHintErrJt), (".LJTI12_0", rhintDropJt),
-    compiledDropJt] ++ jumpTables, t ∈ proveImageAll.jumps := by decide +kernel
+    compiledDropJt] ++ jumpTables, t ∈ proveImageAll.jumps := by heavy_decide
 
 private theorem opJump_in : (DecodeOp.tableLabel, [".LLeanvmProverPinDecodeOp_8", ".LLeanvmProverPinDecodeOp_10", ".LLeanvmProverPinDecodeOp_18",
-    ".LLeanvmProverPinDecodeOp_20", ".LLeanvmProverPinDecodeOp_15", ".LLeanvmProverPinDecodeOp_2"]) ∈ proveImageAll.jumps := by decide +kernel
+    ".LLeanvmProverPinDecodeOp_20", ".LLeanvmProverPinDecodeOp_15", ".LLeanvmProverPinDecodeOp_2"]) ∈ proveImageAll.jumps := by heavy_decide
 
-private theorem empty_in : (emptyTableLabel, 32) ∈ setupImage.reads := by decide +kernel
+private theorem empty_in : (emptyTableLabel, 32) ∈ setupImage.reads := by heavy_decide
 
-private theorem keysIndex_in : keysTlsIndexLabel ∈ setupImage.tls := by decide +kernel
+private theorem keysIndex_in : keysTlsIndexLabel ∈ setupImage.tls := by heavy_decide
 
-private theorem vtable_in : (gPowInitVtableLabel, 32, ProverAsm.Statement.Build.X64.gPowInitLabel) ∈ startImage.slots := by decide +kernel
+private theorem vtable_in : (gPowInitVtableLabel, 32, ProverAsm.Statement.Build.X64.gPowInitLabel) ∈ startImage.slots := by heavy_decide
 
-private theorem utf8_length : utf8WidthBytes.length = 256 := by decide +kernel
+private theorem utf8_length : utf8WidthBytes.length = 256 := by heavy_decide
 
-private theorem tables_in : Obj.In proveImageAll (.static (gPowTablesLabel, 56)) := by decide +kernel
+private theorem tables_in : Obj.In proveImageAll (.static (gPowTablesLabel, 56)) := by heavy_decide
 
-private theorem keys_in : ∀ o ∈ Obj.cell (keysDtpoffLabel, 24) :: hrkObjs, o.In proveImageAll ∧ o ≠ .static (gPowTablesLabel, 56) := by decide +kernel
+private theorem keys_in : ∀ o ∈ Obj.cell (keysDtpoffLabel, 24) :: hrkObjs, o.In proveImageAll ∧ o ≠ .static (gPowTablesLabel, 56) := by heavy_decide
 
-private theorem keys_hrk : ∀ o ∈ hrkObjs, Obj.cell (keysDtpoffLabel, 24) ≠ o := by decide +kernel
+private theorem keys_hrk : ∀ o ∈ hrkObjs, Obj.cell (keysDtpoffLabel, 24) ≠ o := by heavy_decide
 
 section
 variable [Host] {tb : BitVec 64}
@@ -291,14 +294,14 @@ theorem startStatics_here (h : ImageHere proveImageAll S σ tb off m) (hc : Star
 omit [Host] in
 private theorem hrk_lists : (hrkDeviceVtable, 32, hrkDeviceClosure) ∈ setupImage.slots ∧ (hrkOsTable, 16, hrkIsInterrupted) ∈ setupImage.slots ∧
     (hrkOsTable, 24) ∈ setupImage.reads ∧ (".LCPI1124_0", 16) ∈ setupImage.reads ∧ (∀ l ∈ hrkLibcSyms, l ∈ setupImage.got) ∧ "open64" ∈ setupImage.got ∧
-    "getrandom" ∈ setupImage.weak := by decide +kernel
+    "getrandom" ∈ setupImage.weak := by heavy_decide
 
 omit [Host] in
 private theorem hrk_jumps : (".LJTI1119_0", (List.range 38).map hrkJump) ∈ setupImage.jumps ∧ (".LJTI1119_1", (List.range 38).map hrkJumpSys) ∈ setupImage.jumps := by
-  decide +kernel
+  heavy_decide
 
 omit [Host] in
-private theorem hrk_setup : hrkObjs ⊆ setupObjs := by decide +kernel
+private theorem hrk_setup : hrkObjs ⊆ setupObjs := by heavy_decide
 
 /-- **`hashmap_random_keys`' part**, with a pool or with none (`randomInit_of` is for a process with none). -/
 theorem randomInit_here {I : Image} (h : ImageHere I S σ tb off m) (hr : RandomStatics m.dmem) (ha : (rspOf m).toNat % 16 = 8) : RandomInit S σ m := by

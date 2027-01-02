@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Calib.Frobenius.Contract
 public import ProverX64V3Clmul.Calib.Frobenius.Index
 public import ProverX64V3Clmul.Calib.RunIn
+import ProverAsm.Heavy
 
 /-!
 # `frobenius` on x86-64
@@ -143,10 +144,6 @@ theorem frobenius_spec (hp : Placed Gf264Frobenius.code k) (flat : Vector UInt64
 
 end
 
-/--
-info: 'ProverX64V3Clmul.Calib.Frobenius.frobenius_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs (whitespace := lax) in
-#print axioms frobenius_spec
+#guard_axioms frobenius_spec
 
 end ProverX64V3Clmul.Calib.Frobenius

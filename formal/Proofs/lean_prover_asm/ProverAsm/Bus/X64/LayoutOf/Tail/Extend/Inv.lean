@@ -241,7 +241,7 @@ end
 theorem flushes_off : ((List.range 6).all fun t ↦
     ((flushesRs.getD t ([], [])).1 ++ (flushesRs.getD t ([], [])).2).all
       (offsB (globalColumnBases.getD t 0))) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- **The tuples of the tables** are in range from their table's base, and low. -/
 theorem tuple_ok {t : Nat} (ht : t < 6)

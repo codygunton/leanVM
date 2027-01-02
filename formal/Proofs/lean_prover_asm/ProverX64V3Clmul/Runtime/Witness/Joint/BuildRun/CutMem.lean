@@ -69,11 +69,11 @@ def blks (t : Nat) : List (BitVec 64 × Nat) :=
   [(BitVec.ofNat 64 (adr 0), 192), (BitVec.ofNat 64 (adr 1), 864), (BitVec.ofNat 64 (adr 2), 648), (BitVec.ofNat 64 (adr 3), 3360), (BitVec.ofNat 64 (adr 4), 409600)] ++
     (List.range 36).map (fun i ↦ (BitVec.ofNat 64 (adr (5 + i)), 4096)) ++ (List.range 27).map (fun i ↦ (BitVec.ofNat 64 (adr (41 + i)), 4096)) ++ [(BitVec.ofNat 64 (adr 68), 8 * rowN t)]
 
-theorem blks_granted : ∀ t < 6, blocksAt hC (sizesC t) = blks t ∧ nexts hC (sizesC t) ≤ 0x10500000 := by decide +kernel
+theorem blks_granted : ∀ t < 6, blocksAt hC (sizesC t) = blks t ∧ nexts hC (sizesC t) ≤ 0x10500000 := by heavy_decide
 
-theorem blks_at : ∀ t < 6, ∀ x ∈ blks t, 0x10400110 ≤ x.1.toNat ∧ x.1.toNat + x.2 ≤ 0x10500000 ∧ 0 < x.2 := by decide +kernel
+theorem blks_at : ∀ t < 6, ∀ x ∈ blks t, 0x10400110 ≤ x.1.toNat ∧ x.1.toNat + x.2 ≤ 0x10500000 ∧ 0 < x.2 := by heavy_decide
 
-theorem blks_apart : ∀ t < 6, (blks t).Pairwise fun x y ↦ x.1.toNat + x.2 ≤ y.1.toNat := by decide +kernel
+theorem blks_apart : ∀ t < 6, (blks t).Pairwise fun x y ↦ x.1.toNat + x.2 ≤ y.1.toNat := by heavy_decide
 
 theorem fil_next : bumpNext hE fil = hC ∧ 0 < fil := by
   have := hE_le
@@ -469,7 +469,7 @@ theorem pastC (hT : ThreadFacts C) (h8 : 8 ≤ S) (hS : S ≤ 0x40000) : PastAt 
 /-! ## The model's buffers -/
 
 omit [Host] [End] in
-theorem ln_tau : LN.taus.toList.getD LeanVM.Protocol.Verifier.opKeccak 0 = 9 := by decide +kernel
+theorem ln_tau : LN.taus.toList.getD LeanVM.Protocol.Verifier.opKeccak 0 = 9 := by heavy_decide
 
 omit [Host] [End] in
 /-- The slots of an output or input word. -/
@@ -550,7 +550,7 @@ omit [Host] [End] in
 theorem vecs_ok : (∀ i < 36, (vecsN 5 36)[3 * i]? = some 512 ∧ (vecsN 5 36)[3 * i + 1]? = some (baC.words i).toNat ∧ (vecsN 5 36)[3 * i + 2]? = some 512 ∧ baC.words i ≠ 0 ∧ (baC.words i).toNat % 8 = 0 ∧
       (baC.words i).toNat + 4096 ≤ 2 ^ 64) ∧
     ∀ i < 27, (vecsN 41 27)[3 * i]? = some 512 ∧ (vecsN 41 27)[3 * i + 1]? = some (baC.inputs i).toNat ∧ (vecsN 41 27)[3 * i + 2]? = some 512 ∧ baC.inputs i ≠ 0 ∧ (baC.inputs i).toNat % 8 = 0 ∧
-      (baC.inputs i).toNat + 4096 ≤ 2 ^ 64 := by decide +kernel
+      (baC.inputs i).toNat + 4096 ≤ 2 ^ 64 := by heavy_decide
 
 omit [Host] [End] in
 theorem vec_at {j n i A : Nat} {p : BitVec 64} (h : HoldsAt d (BitVec.ofNat 64 A) ((vecsN j n).flatMap w))

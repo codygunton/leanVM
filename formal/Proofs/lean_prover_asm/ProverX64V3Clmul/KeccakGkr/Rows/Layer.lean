@@ -133,7 +133,7 @@ def layerJobAllocs [Host] (calls : List LibSite) : Prop := ∃ ks : List Nat, Li
   calls = (List.zip layerJobCodes ks).flatMap fun (F, k) ↦ allocsOf F k 0 F.length
 
 /-- **`prove_layer` and its jobs call each allocation by its name**: no end is hidden behind a register. -/
-theorem layer_no_hidden_alloc : ∀ F ∈ layerCode :: layerJobCodes, NamesAllocs F := by decide +kernel
+theorem layer_no_hidden_alloc : ∀ F ∈ layerCode :: layerJobCodes, NamesAllocs F := by heavy_decide
 
 /-- **The one failure of a run from `s0`**: a refused allocation of the function, of a function that it calls, or of a claim of a dispatch in this run. No panic is among them. -/
 def LayerRefused [Host] (k : Nat) (s0 st : MachineState) : Prop :=
@@ -170,9 +170,9 @@ def productSent : Nat := Deployment.C2.Target.callIndex layerCode addScalarSym 4
 def tableBound : Nat := Deployment.C2.Target.callIndex layerCode bindSym 1 + 1
 
 theorem productSent_isCall : productSent = 1239 ∧ 1238 ∈ Deployment.C2.Target.directCalls layerCode addScalarSym ∧
-    (Deployment.C2.Target.directCalls layerCode addScalarSym).length = 47 + 6 := by decide +kernel
+    (Deployment.C2.Target.directCalls layerCode addScalarSym).length = 47 + 6 := by heavy_decide
 theorem tableBound_isCall : tableBound = 6709 ∧ 6708 ∈ Deployment.C2.Target.directCalls layerCode bindSym ∧
-    (Deployment.C2.Target.directCalls layerCode bindSym).length = 2 := by decide +kernel
+    (Deployment.C2.Target.directCalls layerCode bindSym).length = 2 := by heavy_decide
 
 /-! ## The rows -/
 

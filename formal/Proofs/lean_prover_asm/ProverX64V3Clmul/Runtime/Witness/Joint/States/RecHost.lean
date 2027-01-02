@@ -107,11 +107,11 @@ structure RowPremises [Host] (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) 
 
 /-! ## The calls -/
 
-theorem calls_prove : (directCalls proveCode pcsOpenSym)[0]?.isSome := by decide +kernel
-theorem calls_open : (directCalls StackOpenOpenBatchMixedWhirStacked.code recursiveLabel)[0]?.isSome := by decide +kernel
+theorem calls_prove : (directCalls proveCode pcsOpenSym)[0]?.isSome := by heavy_decide
+theorem calls_open : (directCalls StackOpenOpenBatchMixedWhirStacked.code recursiveLabel)[0]?.isSome := by heavy_decide
 theorem calls_rec : ∀ c ∈ [(grindSym, 0), (grindSym, 1), (querySym, 0), (querySym, 1), (queryPowersSym, 0), (addOpeningSym, 2), (rowsLabel, 0), (ligeroOpenSym, 0), (ligeroOpenSym, 1), (keccakSym, 0), (leafHashSym, 0),
-    (batchHashSym, 0)], (directCalls recursiveCode c.1)[c.2]?.isSome := by decide +kernel
-theorem calls_ligero : ∀ c ∈ [(rowsLabel, 0), (leafHashSym, 0), (batchHashSym, 0)], (directCalls LigeroWitnessOpen.code c.1)[c.2]?.isSome := by decide +kernel
+    (batchHashSym, 0)], (directCalls recursiveCode c.1)[c.2]?.isSome := by heavy_decide
+theorem calls_ligero : ∀ c ∈ [(rowsLabel, 0), (leafHashSym, 0), (batchHashSym, 0)], (directCalls LigeroWitnessOpen.code c.1)[c.2]?.isSome := by heavy_decide
 
 /-- A call that is there. -/
 def cut {code : List Directive} {callee : Kraken.Label} {n : Nat} (base : Nat) (h : (directCalls code callee)[n]?.isSome) : CallCut base code callee n := ⟨_, (Option.some_get h).symm⟩
