@@ -27,7 +27,7 @@ open ProverAsm.Contract.Layout ProverAsm.Contract.Bus.Callees ProverAsm.Contract
 open ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage ProverAsm.Witness.EntryProve ProverAsm.Witness.ImageWindows
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Build.X64
 open ProverAsm.Witness.Commit (Ent storeAll LayOk holdsAt_storeAll get?_storeAll_out mapped_of w z noWrap_of)
-open ProverAsm.Witness.LayoutBuild (rsp ex pg ins bk fr1Ws sB length_ws usz_ws wordAt_ws wordOf_ws holds_z wordAt_z toNat_off inRange_bound)
+open ProverAsm.Witness.LayoutBuild (rsp ex pg bk fr1Ws sB length_ws usz_ws wordAt_ws wordOf_ws holds_z wordAt_z toNat_off inRange_bound)
 open ProverAsm.Witness.EntryLoaded (nat_ofNat nat_add)
 open ProverAsm.Witness.ColdFill ProverAsm.Witness.LayoutHeap
 open ProverAsm.Witness.WriterStart (low_of image_where)
@@ -42,7 +42,7 @@ set_option maxRecDepth 100000
 local notation "hpB" => (0x10100750 : Nat)
 
 /-- The bump value before the layout's blocks. -/
-local notation "hpL" => (0x10300B60 : Nat)
+local notation "hpL" => (0x10300CF0 : Nat)
 
 theorem cold_sub : coldObjs ⊆ setupObjs := by decide +kernel
 
@@ -320,14 +320,16 @@ theorem cold_of_grown (hF : HostFacts G C) (h8 : 8 ≤ S) (hS : S ≤ 0x40000) :
       omega
     regions := by
       rw [regions_eq]
-      have hall : ∀ r ∈ readsE ++ takenA ++ traceA, NoWrap r.1 r.2 ∧ 0x200000 ≤ r.1.toNat ∧ (r ∈ readsE → r.1.toNat + r.2 ≤ 0x220018) := by unfold NoWrap; decide
+      have hall : ∀ r ∈ readsE ++ takenA ++ traceA, NoWrap r.1 r.2 ∧ 0x200000 ≤ r.1.toNat ∧ (r ∈ readsE → r.1.toNat + r.2 ≤ 0x220018 ∨ r ∈ runR) := by unfold NoWrap; decide
       refine ⟨fun r hr ↦ ⟨⟨(hall r hr).1, ?_⟩, fun i hi ho ↦ ?_, ProverAsm.Witness.WarmProve.got_off hF fun q hq ↦ ?_⟩, ?_⟩
       · have h1 := (hall r hr).2.1
         unfold Apart
         rw [show rspOf (mS s d) = BitVec.ofNat 64 0x100000 from rfl, low_of (a := 0x100000) (by omega) (by decide), nat_ofNat (by omega)]
         omega
       · rcases List.mem_append.1 (regions_sub (s := s) (d := d) (regions_eq ▸ hr)) with hr' | hr'
-        · have h1 := (hall r hr).2.2 hr'
+        · rcases (hall r hr).2.2 hr' with h1 | h1
+          swap
+          · exact H.apart.1 _ ((live_iff H).2 (.inl (.inl h1))) i hi ho
           have h2 := inRange_bound rfl (ProverAsm.Runtime.inRange_add (a := r.1) hi) (by omega)
           have h3 := ownE H ho
           unfold off at h3
