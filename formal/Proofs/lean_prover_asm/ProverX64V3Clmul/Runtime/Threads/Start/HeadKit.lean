@@ -153,16 +153,16 @@ variable [Host] {L : PoolLayout} {i : Nat} {rt : Runtime} {sp box tp dp p wp np 
 /-- **The loop head's facts carried across writes `X`** in the stack's region, the record's words, `WORKER_ID`'s and
 `IN_TASK`'s words and the count (`hX`), each written byte mapped after (`hmX`), no other byte the others keep
 changed (`hso`), the count mapped (`hcnt`). -/
-theorem LhF.off (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i (L.tls i).1)
-    (hwa : StartWordsApart L i (L.tls i).1 box tp dp p wp np nl num)
+theorem LhF.off (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i (L.tb i))
+    (hwa : StartWordsApart L i (L.tb i) box tp dp p wp np nl num)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num) {X : BitVec 64 → Prop}
-    (hX : ∀ q, X q → StackReg rt sp q ∨ RecW wp num q ∨ IdW (L.tls i).1 q ∨ InRange tp 8 q) {d d' : DataMem}
+    (hX : ∀ q, X q → StackReg rt sp q ∨ RecW wp num q ∨ IdW (L.tb i) q ∨ InRange tp 8 q) {d d' : DataMem}
     (hso : ∀ q, StartKept L i box tp dp p wp np nl num q → ¬ X q → d'.get? q = d.get? q)
     (hmX : ∀ q, X q → (d'.get? q).isSome) (hcnt : Mapped d' tp 8)
-    (h : LhF rt sp (L.tls i).1 tp p wp num d) : LhF rt sp (L.tls i).1 tp p wp num d' := by
+    (h : LhF rt sp (L.tb i) tp p wp num d) : LhF rt sp (L.tb i) tp p wp num d' := by
   -- a region off the stack, the record's words, `WORKER_ID`/`IN_TASK` and the count is off `X`
   have off : ∀ (Z : BitVec 64 → Prop), (∀ q, Z q → StartOff L i box tp dp p wp np nl num q) →
-      (∀ q, Z q → ¬ RecW wp num q) → (∀ q, Z q → ¬ IdW (L.tls i).1 q) → (∀ q, Z q → ¬ InRange tp 8 q) →
+      (∀ q, Z q → ¬ RecW wp num q) → (∀ q, Z q → ¬ IdW (L.tb i) q) → (∀ q, Z q → ¬ InRange tp 8 q) →
       ∀ q, Z q → ¬ X q := fun _ ho hr hi ht q hz hx ↦ by
     rcases hX q hx with h | h | h | h
     · exact hap q (ho q hz) h
@@ -182,7 +182,7 @@ theorem LhF.off (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i (L.tls i)
     (fun q h hr ↦ (rec_reads hwa q hr).2 h) (img_id hwa)
     (fun q h ht ↦ (tp_reads hwa q (in_wide ht (by decide))).2 h)
   have hIm : ∀ q, StartImage q → d'.get? q = d.get? q := keep _ (fun q h ↦ KeptIn.a.img q h) hI
-  have hC : ∀ q, InRange (blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 q → d'.get? q = d.get? q :=
+  have hC : ∀ q, InRange (blockOf (L.tb i) (addrOf currentDtpoffLabel)) 8 q → d'.get? q = d.get? q :=
     keep _ (fun q hq ↦ .inr (.inl (htls _ current_mem q hq)))
       (off _ (fun q hq ↦ (ko_tls (htls _ current_mem q hq)).2) (rec_tls hwa current_mem) (current_id hwa)
         fun q hq ht ↦ tls_tp hwa current_mem q hq (in_wide ht (by decide)))
@@ -205,7 +205,7 @@ theorem LhF.off (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i (L.tls i)
       hIm q (.inr (.inr (.inr (.inr (.inl ⟨l, hl, in_sub (o := 8) hq (by decide) (by decide)⟩)))))
   have fRt : ∀ l ∈ startRtSyms, WordAt d' (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat := fun l hl ↦
     wa_tr (h.rtGot l hl) (by decide) fun q hq ↦ hIm q (.inr (.inl ⟨l, hl, hq⟩))
-  have fTls : StartTls d' (L.tls i).1 := fun w hw ↦
+  have fTls : StartTls d' (L.tb i) := fun w hw ↦
     ⟨mapped _ _ (by have := (h.tlsMap w hw).2; unfold NoWrap at this; omega)
       (fun q hq ↦ .inr (.inl (htls w hw q hq))) (h.tlsMap w hw).1, (h.tlsMap w hw).2⟩
   have fLen : ∃ n, WordAt d' (p + BitVec.ofNat 64 poolWorkersLen) 8 n ∧ num < n :=

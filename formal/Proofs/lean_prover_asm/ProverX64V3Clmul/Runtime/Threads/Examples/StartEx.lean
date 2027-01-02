@@ -81,8 +81,8 @@ def startS {G : Type} (pc0 : Int64) (w : Thr MachineState) (d : DataMem) (g : G)
 `pthread_create` that never answers (`noSpawn`), for a worker `w` of `exL`'s second block whose RSP and return address
 are in `exL`'s second stack, on any host whose library entries are apart and whose text is `lib`. -/
 theorem start_global_of [Host] (hA : LibApart) (hS : StartApart glibcAlloc) (hO : OtherApart)
-    (lib : Int64 → Prop) (hT : TextOk lib) (rt : Runtime) (pc0 : Int64) (w : Thr MachineState)
-    (hw : w.tb = (exL.tls 1).1)
+    (lib : Int64 → Prop) (hT : TextOk lib) (hD : DtpoffIn 160) (rt : Runtime) (pc0 : Int64) (w : Thr MachineState)
+    (hw : w.tb = (exL.tb 1))
     (hwst : InRange (exL.stack 1).1 (exL.stack 1).2 (rspOf w.st.data) ∧
       InRange (exL.stack 1).1 (exL.stack 1).2 (rspOf w.st.data + 7#64)) (d : DataMem) :
     ∃ C : LibCalls (Start.WLib ThS),
@@ -99,6 +99,6 @@ theorem start_global_of [Host] (hA : LibApart) (hS : StartApart glibcAlloc) (hO 
     rcases i with _ | _ | i <;> simp [startS] at h <;> subst h
     · simp only [exThr, rspOf, NativeRustcX64.Sym.get64_set64_self, InRange, exL]; decide
     · exact hwst
-  exact ⟨C, threadsAt_noSpawn hth hst, hLM, hOA, noSpawn_ok rt, hok, hown⟩
+  exact ⟨C, threadsAt_noSpawn hth hst exL_apart (exL_tlsIn hD), hLM, hOA, noSpawn_ok rt, hok, hown⟩
 
 end ProverAsm.Threads.Examples
