@@ -68,7 +68,18 @@ def RecordRefused [Kraken.Labels] (s t : MachineState) : Prop := s.pc = Kraken.l
 def AtHandler [Kraken.Labels] (st : MachineState) : Prop := st.pc = Kraken.label! handleAllocErrorLabel ∨ (st.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg st.data .rdi ≠ 0)
 
 /-- **A dispatch to the thread pool ended at a handler for a failed allocation**: the call of `drain` at `s` is answered with it. The request can be another thread's. -/
-def DispatchFailed [Kraken.Labels] (s t : MachineState) : Prop := s.pc = Kraken.label! drainLabel ∧ AtHandler t
+def DispatchFailed [Kraken.Labels] (s t : MachineState) : Prop := s.pc = Kraken.label! drainLabel ∧ (AtHandler t ∨ LibAbort t)
+
+/-- **The answer `t` to the call at `s` tells of a request for memory that got none**: the request `s` itself, the library's own for a destructor's record, or one in a dispatch that stopped. -/
+def Failed [Kraken.Labels] (s t : MachineState) : Prop := Refused s t ∨ RecordRefused s t ∨ DispatchFailed s t
+
+/-- **Between its places `i` and `j` the execution `r` asked for memory and got none.** -/
+def NoMemory [Kraken.Labels] (r : Nat → MachineState) (i j : Nat) : Prop := ∃ a b, i ≤ a ∧ a < b ∧ b ≤ j ∧ Refused (r a) (r b)
+
+/-- **The causes of a failure at the place `j`**, for a call that `r` entered at `i`: a request of `r` itself got no memory; or the library had none for a destructor's record; or `r` is at the stop of a dispatch to the pool, where the
+request can be another thread's. -/
+def NoMemoryOr [Kraken.Labels] (r : Nat → MachineState) (i j : Nat) : Prop :=
+  NoMemory r i j ∨ (∃ a, i ≤ a ∧ a < j ∧ RecordRefused (r a) (r (a + 1))) ∨ ∃ a, i ≤ a ∧ a < j ∧ DispatchFailed (r a) (r (a + 1))
 
 end
 

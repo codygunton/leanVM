@@ -25,7 +25,10 @@ open ProverX64V3Clmul.DispKit
 
 @[expose] public section
 
-/-- **The second host**: data at the addresses `B`, the library without the answers `no`, and `why` for what a null answer proves. -/
+/-- **The second host**: data at the addresses `B`, the library without the answers `no`, and `why` for what a null answer proves.
+
+What `why` has to be, for a function that dispatches to the thread pool: "a request for memory on this execution got none, **or one of a claim in a dispatch of this execution**" (`Cause.Failed`, `Cause.NoMemoryOr`). The stop of a dispatch
+(`DrainStop`) names a fact `short` on the claims' requests with `short → Host.refuses`, so here `short` must give `why`. The end statement has the same two cases. -/
 @[instance_reducible] noncomputable def _root_.Host.second (K : Host) (B : Int64 → Prop) (no : MachineState → MachineState → Prop) (why : Prop) : Host :=
   { K.mask (@AtBad K B) with
     library :=

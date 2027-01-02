@@ -25,11 +25,11 @@ open NativeRustcX64 NativeRustcX64.Sym
 @[expose] public section
 
 /-- The byte `q` is in the GOT slot of one of the C library's functions that a claim calls inside a segment (`MemCallIn`). -/
-def CallGot [Host] (q : BitVec 64) : Prop :=
+def CallGot [Kraken.Labels] (q : BitVec 64) : Prop :=
   ∃ l ∈ ["memcpy", "memmove", "memset", "bcmp"], InRange (gotAddr l) 8 q
 
 /-- **The runtime's GOT slots as a claim finds them at its entry**: each holds its function, off the claim's stack. -/
-def GotSeen [Host] (m : MachineData) (S : Nat) : Prop :=
+def GotSeen [Kraken.Labels] (m : MachineData) (S : Nat) : Prop :=
   (∀ l ∈ runtimeSyms, WordAt m.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat ∧ NoWrap (gotAddr l) 8) ∧
     ∀ q, scratchRet m S q → GotApart q 1
 
@@ -43,7 +43,7 @@ def ClaimRunIn [Host] (rt : Runtime) (S T : Nat) (job : Job) (cell : BitVec 64) 
 
 /-- **The job's bytes at the call of `drain`**: `J` mapped and off `drain`'s stack, the workers' numbers, the pool's bytes and
 the runtime's state; a claim reads `J` and the GOT slots of `CallGot`, and writes bytes of `J` that the pool's code does not read. -/
-structure JobOk [Host] (D : Disp) (J : BitVec 64 → Prop) (R W : Claim → BitVec 64 → Prop) : Prop where
+structure JobOk [Kraken.Labels] (D : Disp) (J : BitVec 64 → Prop) (R W : Claim → BitVec 64 → Prop) : Prop where
   mapped : ∀ q, J q → (D.m.dmem.get? q).isSome
   off : ∀ q, J q → ¬ scratch D.m (D.S + drainFrame) q ∧ ¬ D.Id q ∧ ¬ D.Barred q ∧ OffRt D.σ D.T D.tbs D.off D.lines q
   reads : ∀ c q, ClaimOf D.T D.job.tasks c → R c q → J q ∨ CallGot q
@@ -366,6 +366,16 @@ theorem DispatchAt.entry (h : DispatchAt rt S T tbs off job cell σ lines wp o m
     subst e
     exact hth
 
+/-- The premises on the job's bytes do not name the stops. -/
+theorem JobOk.restop {c : Nat} {stk : Nat → BitVec 64} {mem : DataMem} {J : BitVec 64 → Prop} {R W : Claim → BitVec 64 → Prop} (h : JobOk (dispOf rt S T tbs off job cell σ lines c m slot priv stop stk mem) J R W)
+    (stop' : MachineState → Prop) : JobOk (dispOf rt S T tbs off job cell σ lines c m slot priv stop' stk mem) J R W :=
+  ⟨h.mapped, h.off, h.reads, h.writes⟩
+
+/-- **The same dispatch with other stops.** So a site shows its dispatch once, and its claims' stops for each cause (`DrainStop`). -/
+theorem DispatchAt.restop (h : DispatchAt rt S T tbs off job cell σ lines wp o m slot priv out J₀ I stop) {stop' : MachineState → Prop} (hs : StopsOk stop') :
+    DispatchAt rt S T tbs off job cell σ lines wp o m slot priv out J₀ I stop' :=
+  { h with stops := hs, slots := h.slots, pool := fun stk mem ↦ ⟨(h.pool stk mem).bar, (h.pool stk mem).fix, (h.pool stk mem).got⟩ }
+
 /-- **A dispatch of such claims from the pool's one contract, from the opening of the dispatch to the end of the site's wait**: a claim stops, or the
 site is at `out` in a state of `I`, the wait over, memory is as `DrainEnd` says of the sequential view `m`, but for what the pool's threads may write
 (`LateFree`), and the entries of the workers' array are as `Woken` says. -/
@@ -383,11 +393,13 @@ theorem ClaimRunIn.dispatch (hd : DrainSpecMachine rt S cell off)
   subst e
   obtain ⟨μ, hopen⟩ := hA.opened
   refine (hd T job 0 σ tbs lines (fun γ d ↦ LocalReal (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop (fun _ ↦ 0) m.dmem) False W
-    (fun c bs M ↦ bs = [] ∧ ∀ q, W c q → M.get? q = (eff c m.dmem).get? q) γ d) slot out priv J₀ I stop μ _ o m hA.pre hA.cellEq hA.rtAt hA.tls hA.cells
-    hA.loc hA.there hA.room hA.entry0 hA.exited0 hopen hA.quiet hA.stops fun stk mem P ↦ ⟨hA.slots stk mem, ?_⟩).mono fun st h ↦ h.imp_right ?_
+    (fun c bs M ↦ bs = [] ∧ ∀ q, W c q → M.get? q = (eff c m.dmem).get? q) γ d) slot out priv J₀ I (fun _ ↦ stop) μ _ o m hA.pre hA.cellEq hA.rtAt hA.tls hA.cells
+    hA.loc hA.there hA.room hA.entry0 hA.exited0 hopen hA.quiet (fun _ ↦ hA.stops) fun short stk mem P ↦ ⟨hA.slots stk mem, ?_⟩).mono fun st h ↦ h.imp (fun ⟨_, _, h⟩ ↦ h) ?_
   · have E := hA.entry stk mem
+    have hB := hA.pool stk mem
+    letI : Host := Host.because short
     exact LocalJob.dispatch E P (ClaimRunIn.localJob (D := dispOf rt S T tbs off job cell σ lines 0 m slot priv stop stk mem) E
-      (hA.pool stk mem) P hrun hc hap (hJ stk mem) hInv)
+      hB P hrun hc hap (hJ stk mem) hInv)
   · rintro ⟨hpc, hi, ⟨j, -, hw⟩, γ, hγ⟩
     exact ⟨hpc, hi, ⟨j, hw⟩, ⟨γ.rt, drainEnd_late (m' := { m with dmem := st.data.dmem }) (D := dispOf rt S T tbs off job cell σ lines 0 m slot priv stop (fun _ ↦ 0) m.dmem) hc hap hγ
       (fun _ _ ↦ rfl) hA.pre.2.2.2.2.2.2.2.2 hA.there.array.1⟩, hγ.2.1⟩

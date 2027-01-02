@@ -191,7 +191,7 @@ structure SiteOn (m md : MachineData) (S S' : Nat) (pool : BitVec 64) (slot priv
   slot : ∀ q, slot q ∨ priv q → scratchRet m S q ∧ ¬ scratchRet md (S' + drainFrame) q
 
 /-- `EntryAt`'s clauses `bar` and `fix`; and no other GOT slot of the runtime than `__tls_get_addr`'s is barred. -/
-structure BarFix [Host] (D : Disp) : Prop where
+structure BarFix [Kraken.Labels] (D : Disp) : Prop where
   bar : ∀ q, D.Barred q → ¬ scratch D.m (D.S + drainFrame) q ∧ ¬ D.Id q ∧ ¬ RtMem D.σ D.T D.lines D.m.dmem q ∧
     ∀ w < D.T, ¬ InRange (scratchCell (D.tbs w) D.off) scratchCellBytes q
   fix : ∀ q, D.Fixed q → ¬ scratch D.m (D.S + drainFrame) q ∧ ¬ RtMem D.σ D.T D.lines D.m.dmem q ∧
@@ -260,7 +260,7 @@ theorem got_disjoint [Host] {σ : RtState} {d : DataMem} (hg : GotSlots σ d) {l
 end BarFix
 
 /-- The dispatch as `DrainSpecMachine` describes it. -/
-abbrev dispOf [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job) (cell : BitVec 64) (σ : RtState)
+abbrev dispOf [Kraken.Labels] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job) (cell : BitVec 64) (σ : RtState)
     (lines : Nat → BitVec 64 × Nat) (c0 : Nat) (m : MachineData) (slot priv : BitVec 64 → Prop) (stop : MachineState → Prop)
     (stk : Nat → BitVec 64) (mem : DataMem) : Disp :=
   ⟨rt, S, T, tbs, off, job, cell, σ, lines, c0, m, stk, mem, fun w ↦ tbs w + addrOf workerIdDtpoffLabel,

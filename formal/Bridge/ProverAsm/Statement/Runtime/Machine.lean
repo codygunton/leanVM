@@ -495,6 +495,16 @@ def StopsOk [Kraken.Labels] (stop : MachineState → Prop) : Prop :=
   (∀ st, stop st → AtStop st) ∧
     ((∀ st, stop st → AbortStop st) ∨ ∀ st, st.pc = Kraken.label! resumeUnwindLabel → stop st)
 
+/-- **The same host, with `short` for what a refused request for memory proves.** The program, the library and the thread are the same. Only the null answers that a claim may get carry another cause. -/
+@[reducible] def _root_.Host.because [H : Host] (short : Prop) : Host := { H with refuses := short }
+
+/-- **A claim of the dispatch stopped, at `st`, and if that was for want of memory, a request of a claim of this dispatch got none.**
+
+`short` is the fact "in this dispatch a request for memory of a claim got none, or the library's own, inside a claim's call" (as for the record of `__cxa_thread_atexit_impl`). The claims run on the pool's threads, so the run of the calling thread does not show the request: the contract can only name the fact. `stop short` are the
+states at which a claim may stop, given this fact. A job says for instance "at the entry of a handler for a failed allocation, and `short`": then this end says that the process is at the handler because a claim's request got none. A job
+whose claims stop there without a request can not say so, as its claims must be safe with `short` false too (`DrainSpecMachine`). -/
+def DrainStop [Host] (stop : Prop → MachineState → Prop) (st : MachineState) : Prop := ∃ short : Prop, (short → Host.refuses) ∧ stop short st
+
 /-- **Room for the pool's counter** in a dispatch of `n` tasks among `T` workers from the counter's value `c`. `drain`'s
 `lock xaddq` adds modulo `2 ^ 64`. One fetch takes at most `max 1 (n / (4 * T))` tasks, and each worker makes at most one fetch at or
 past `n` (a worker that joins the same dispatch again reads a counter that is not older than its last one, and fetches nothing), so the counter stays at most `n + max T (n / 4)` and no task is taken twice (the arithmetic is proved, and that `4 * T` does not wrap follows from the size of the workers' array:
@@ -506,7 +516,7 @@ and the workers' scratches in place, apart from the GOT slots (`CellsGot`) and o
 open with nobody joined yet in the sequential view `m` of the call (`QuietOpen`), for a site that leaves the workers' memory alone until they
 are gone (`QuietWait`), and a job that is safe on the machine (`Safe`) for all legal places of the claims' stacks (`Placed`) with an
 end that meets `Post`: the machine either reaches
-a stop that the claims may reach (`stop`: with none, it does not stop; this rests on the named assumptions LateStartFails, "the threads' ghost memory", LibraryView and OneGhost of
+a stop that the claims may reach (`DrainStop`, with the cause of a refused request; with no such state it does not stop; this rests on the named assumptions LateStartFails, "the threads' ghost memory", LibraryView and OneGhost of
 `TCB-runtime.md`), or the END OF THE SITE'S WAIT, at the instruction `out`, in a state of the site's `I`, where `Post`
 holds of the memory for some ghost state. (This memory is a view: it agrees with the real one on every byte that the runtime does not own; workers that did not join can still be
 inside the C library, LibraryView in `TCB-runtime.md`.)
@@ -515,25 +525,28 @@ The job's `Post` must hold for every real end, not only for the machine's: the c
 started late, slept or woken (`Late`). So a `Post` that states a byte of a worker's stack or record, of another worker's thread-local words, of the runtime's memory or
 of memory that was unmapped, other than in a block that the job holds, cannot be proved. This is intended: the contract would be false for it.
 
+The job is safe whether or not its claims' requests for memory can be refused: for each `short`, a null answer to a claim gives `short` (`Host.because`), and the claims then stop only in `stop short`. So the job's `Post` holds at each return, also
+where a claim got a null answer and went on, and the stop has its cause. `Host.refuses` is no premise on the claims: it stands in the conclusion only.
+
 That the wait ENDS is assumed (**WaitEnds**, with FairWorkers above). If a claim has
 panicked, `drain` returns too and the site waits too, but it then raises the panic again (`std::panic::resume_unwind`, in all pinned
 sites): this run is among those that stop (`StopsOk`), and nothing is said of its memory. Of the memory before that, `drain`'s return included, nothing is said. -/
 def DrainSpecMachine [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : Prop :=
   ∀ (T : Nat) (job : Job) (c : Nat) (σ : RtState) (tbs : Nat → BitVec 64) (lines : Nat → BitVec 64 × Nat)
     (Post : Ghost → DataMem → Prop) (slot : BitVec 64 → Prop) (out : Int64)
-    (priv : BitVec 64 → Prop) (J I stop : MachineState → Prop) (μ : MachineState → Nat) (wp : BitVec 64) (o : MachineState) (m : MachineData),
+    (priv : BitVec 64 → Prop) (J I : MachineState → Prop) (stop : Prop → MachineState → Prop) (μ : MachineState → Nat) (wp : BitVec 64) (o : MachineState) (m : MachineData),
     DrainPre S T job cell c 0 m → cell = tbs 0 + addrOf workerIdDtpoffLabel → RtAt rt σ m.dmem →
     TlsScratch σ T tbs off lines m.dmem → CellsGot T tbs off →
     (∀ p, scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) → PoolThere S T tbs off cell σ lines job wp m →
     CounterRoom T job.tasks c →
     WordAt m.dmem (reg m .rdi + BitVec.ofNat 64 poolEntry) 8 0 → WordAt m.dmem (reg m .rdi + BitVec.ofNat 64 poolExited) 8 0 →
-    QuietOpen Host.exe rt S T wp σ slot priv o m J μ → QuietWait Host.exe (reg m .rdi) slot m J out I → StopsOk stop →
-    (∀ stk mem, Placed S T stk σ m mem →
+    QuietOpen Host.exe rt S T wp σ slot priv o m J μ → QuietWait Host.exe (reg m .rdi) slot m J out I → (∀ short, StopsOk (stop short)) →
+    (∀ (short : Prop) stk mem, Placed S T stk σ m mem →
       let D : Disp := ⟨rt, S, T, tbs, off, job, cell, σ, lines, c, m, stk, mem, fun w ↦ tbs w + addrOf workerIdDtpoffLabel,
-        WorkerIdsOk S T tbs off cell σ lines m, slot, priv, stop⟩
-      D.SlotsOk ∧ ∃ (X : Type) (Inv : X → Conf → Prop) (fp : X → Conf → Nat → Foot), Safe D (fun γ M ↦ ∀ j < entryClosed, ∀ d, EndMem S T stk m j M d →
-        ∀ σ' d', Late rt T wp tbs γ.rt d σ' d' → Post { γ with rt := σ' } d') Inv fp) →
-    Eventually (step1 Host.exe) (fun st ↦ stop st ∨
+        WorkerIdsOk S T tbs off cell σ lines m, slot, priv, stop short⟩
+      D.SlotsOk ∧ ∃ (X : Type) (Inv : X → Conf → Prop) (fp : X → Conf → Nat → Foot), @Safe (Host.because short) D (fun γ M ↦ ∀ j < entryClosed, ∀ d, EndMem S T stk m j M d →
+        ∀ σ' d', Late rt T wp tbs γ.rt d σ' d' → Post { γ with rt := σ' } d') X Inv fp) →
+    Eventually (step1 Host.exe) (fun st ↦ DrainStop stop st ∨
       st.pc = out ∧ I st ∧ (∃ j < entryClosed, Waited (reg m .rdi) j st.data.dmem) ∧ ∃ γ, Post γ st.data.dmem) o
 
 /-- **The pool's dispatch contract**, for every job: `DrainSpecMachine`. -/
