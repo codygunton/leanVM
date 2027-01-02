@@ -673,7 +673,8 @@ theorem entry_of_more {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)
     sizes := runSizes_of hk (progX H hP hF) (fun b hb ↦ by
       obtain ⟨-, h, -⟩ := heapQ (ws := ws) (G := G) (C := C) hF
       exact (h.2.2 b (live_blocks (hP.sub b hb))).2.1) execAtX
-    pool := poolX H hP hF hT hX }
+    pool := poolX H hP hF hT hX
+    given := trivial }
   · show SharedEntry _ _ _ _ _ _ _ (fun p ↦ callMine stackX (mQ ws G C) p ∨ HeldMem σQ (Hm (dQ ws 0x101008C0 G C)) p) _ _ _ _ _ _ _ _ _ _ _ _ _ _
     rw [hH]
     exact entryX H hP hF hT hX

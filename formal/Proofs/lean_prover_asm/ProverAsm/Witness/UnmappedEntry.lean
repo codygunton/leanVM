@@ -105,6 +105,16 @@ theorem SharedEntry.addOwn [CallShape] [Host] {U : BitVec 64 → Prop} {σ : RtS
   have ⟨⟨⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩, h13⟩, h14, h15, h16, h17, h18⟩ := h
   ⟨⟨⟨rtPre_unmapped h1 hU, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, CallerObjs.addOwn h12 hU⟩, h13⟩, (SharedAt.addOwn h14 h1.2.2.1 hU).addOwn_startWhole, h15, SegCall.addOwn h16, SegReads.addOwn h17, HeldIn.addOwn h18⟩
 
+/-- **What a process with no pool has at the entry**, for the library that owns `U`. `hR`: the runtime's state there, for that library. -/
+theorem PoolGiven.addOwn {rt rt' : Runtime} {bl : List HeapBlock} {cold : Option Nat} (h : PoolGiven rt σ tb off bl m sc cold) (hR : RtPre rt' S (σ.addOwn U) m) (hU : NoneOf U m.dmem) :
+    PoolGiven rt' (σ.addOwn U) tb off bl m sc cold :=
+  match cold, h with
+  | none, _ => trivial
+  | some _, ⟨h1, line, h2, h3, h4⟩ => ⟨h1, line, h2, { h3 with
+      run := ⟨hR.2.1, hR.2.2.1, hR.2.2.2.2.1⟩
+      scratch := TlsScratch.addOwn h3.scratch hU
+      image := fun r hr ↦ ⟨(h3.image r hr).1, fun q hq ↦ ⟨fun ho ↦ ho.elim ((h3.image r hr).2 q hq).1 (hU.absurd (mapped_in (h3.image r hr).1 hq)), ((h3.image r hr).2 q hq).2⟩⟩ }, h4⟩
+
 /-- The call `b` at the runtime that owns `U`. -/
 @[expose] def _root_.ProverX64V3Clmul.Shim.Ctx.addOwn (b : ProverX64V3Clmul.Shim.Ctx) (U : BitVec 64 → Prop) : ProverX64V3Clmul.Shim.Ctx := { b with rt := b.rt.unmapped U, σ₀ := b.σ₀.addOwn U }
 
@@ -122,6 +132,7 @@ theorem AtProveExecution.addOwn [CallShape] [Host] {Block : Type} {C : Callees (
   pool := { h.pool with
     image := CallImage.addOwn h.pool.image hX
     poolReady := have ⟨_, h1⟩ := h.entry; PoolAtStart.addOwn h.pool.poolReady h1.1.1.1.2.2.1 hX }
+  given := have ⟨_, h1⟩ := h.entry; PoolGiven.addOwn h.given (SharedEntry.addOwn h1 hX).1.1.1 hX
 
 end
 
