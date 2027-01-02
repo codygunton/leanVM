@@ -34,7 +34,8 @@ open ProverAsm.Witness.WriterStart (image_where)
 open ProverX64V3Clmul.Runtime.Witness.Joint (blocksAt)
 open ProverX64V3Clmul.DropGlue (vecFree ptrOf)
 open ProverAsm.Model.End (fieldOf)
-open ProverAsm.Contract.Bus.LayoutDrop (fieldOf_of_usizeAt)
+open ProverAsm.Contract.Bus.Callees (fieldOf_of_usizeAt)
+open ProverAsm.Contract.Bus (pushTermsArms accumulateFormArms)
 open ProverX64V3Clmul.Shim.ProveJoin.Rows
 open XmssAsm.Witness (HoldsAt)
 
@@ -100,6 +101,25 @@ theorem filterD : (ownD.filter fun c ↦ c.1 = aQ ∨ c.1 = aZ) = [(aQ, 409600),
   rw [List.filter_append, filter_own]
   decide +kernel
 
+/-- Bytes of an input are there in each memory with the same inputs. -/
+theorem inMore {d d' : DataMem} (hd : ∀ p, InRegions inR p → d'.get? p = d.get? p) {a : BitVec 64} {n : Nat} {bs : List UInt8} (h : HoldsAt d a bs) (hl : bs.length = n) (hr : (a, n) ∈ inR) : HoldsAt d' a bs := fun i hi ↦ by
+  rw [hd _ ⟨_, hr, ProverAsm.Runtime.inRange_add (by rw [← hl] ; exact hi)⟩]
+  exact h i hi
+
+theorem out_rs : ∀ r ∈ rsE, LowStack.Out sizesD r := fun r hr ↦ by
+  obtain ⟨h0, h⟩ := rs_ok.1 r hr
+  rcases h with h | rfl
+  · exact ⟨⟨h0, .inl (by omega)⟩, .inr h.1⟩
+  · refine ⟨⟨h0, .inr ?_⟩, .inr (by decide)⟩
+    rw [show blocksAt 0x10100750 sizesD = ownD from ownD_eq]
+    exact List.mem_append_left _ (List.mem_append_right _ (by simp [takenB]))
+
+theorem out_blk : ∀ r ∈ blkE, LowStack.Out sizesD r := fun r hr ↦ by
+  obtain ⟨h0, h⟩ := blk_ok.1 r hr
+  refine ⟨⟨h0, .inr ?_⟩, .inr (by have := toB_at h; omega)⟩
+  rw [show blocksAt 0x10100750 sizesD = ownD from ownD_eq]
+  exact List.mem_append_left _ (List.mem_append_left _ h)
+
 section
 variable [Host] [End] {G C : Label → Nat} {σ : RtState} {d : DataMem} {W : Witness} {z : List E × E} {ps : ProverState} {sp : Sponge} {q : List K} {ret S : Nat}
 
@@ -132,12 +152,6 @@ theorem Now.argWord (k n : Nat) (hk : k < 9) (hn : (argsD W ret)[k]? = some n) (
   rw [List.getElem?_eq_getElem hk'] at hn
   exact ProverAsm.Witness.LayoutBuild.wordOf_ws hs k n hk' rfl (Option.some.inj hn) hw
 
-/-- The bytes that the code adds hold in each memory with the same inputs. -/
-theorem Now.inMore {d' : DataMem} (hd : ∀ p, InRegions inR p → d'.get? p = (dmE d W z ps sp q ret).get? p) {e : Ent} (h : HoldsAt (dmE d W z ps sp q ret) e.1 e.2.2) (hl : e.2.2.length = e.2.1) (hr : (e.1, e.2.1) ∈ inR) :
-    HoldsAt d' e.1 e.2.2 := fun i hi ↦ by
-  rw [hd _ ⟨_, hr, ProverAsm.Runtime.inRange_add (by rw [← hl]; exact hi)⟩]
-  exact h i hi
-
 /-- **The inputs**, in each memory with their bytes. -/
 theorem Now.inputsAt {d' : DataMem} (hd : ∀ p, InRegions inR p → d'.get? p = (dmE d W z ps sp q ret).get? p) : (argsE W ps sp).InputsAt (mE d W z ps sp q ret) d' := by
   have V := P.vals
@@ -146,15 +160,15 @@ theorem Now.inputsAt {d' : DataMem} (hd : ∀ p, InRegions inR p → d'.get? p =
   obtain ⟨n1, n2, n3⟩ := side_small h
   have lens := more_len (ret := ret) h
   have hm : ∀ {r : BitVec 64 × Nat}, r ∈ (aQ, 409600) :: (List.range 63).map (fun i ↦ (colP i, 0x40000)) ++ moreB → r ∈ inR := fun h ↦ List.mem_append_right _ (List.mem_append_right _ h)
-  have mo : ∀ {i : Nat} {e : Ent}, (moreE W ret)[i]? = some e → (e.1, e.2.1) ∈ inR → HoldsAt d' e.1 e.2.2 := fun hi hr ↦ P.inMore hd (P.more _ hi) (lens _ (List.mem_of_getElem? hi)) hr
+  have mo : ∀ {i : Nat} {e : Ent}, (moreE W ret)[i]? = some e → (e.1, e.2.1) ∈ inR → HoldsAt d' e.1 e.2.2 := fun hi hr ↦ inMore hd (P.more _ hi) (lens _ (List.mem_of_getElem? hi)) hr
   have hlay : ∀ p, InRange (fA 1896) 208 p ∨ InRegions (ProverAsm.Contract.Bus.LayoutDrop.layoutBlocks L1 (dmE d W z ps sp q ret) (fA 1896)) p → d'.get? p = (dmE d W z ps sp q ret).get? p := fun p hp ↦ hd p (by
     rcases hp with hp | ⟨b, hb, hp⟩
     · exact ⟨_, List.mem_append_left _ List.mem_cons_self, hp⟩
     · exact ⟨b, List.mem_append_right _ (List.mem_append_left _ ((lay_perm H).subset hb)), hp⟩)
   obtain ⟨⟨p0, v0, b0⟩, ⟨p1, v1, b1⟩, ⟨p2, v2, b2⟩⟩ := sides_at H h (fun b hb ↦ by have := toB_at hb; unfold NoWrap; omega) hlay
   have hL : HoldsAt d' (fA 1896) ((ProverAsm.Witness.LayoutHeap.layoutW hp0 L1).flatMap w) :=
-    P.inMore hd (e := (fA 1896, 208, _)) (lay_holds H).1 ((ProverAsm.Witness.LayoutBuild.length_ws _).trans (by rw [ProverAsm.Witness.LayoutHeap.layoutW_length])) (List.mem_append_left _ List.mem_cons_self)
-  have hQ : HoldsAt d' aQ (q.flatMap K.toBytes) := P.inMore hd (e := (aQ, 409600, _)) (big H (e := (aQ, 409600, q.flatMap K.toBytes)) 0 rfl) ((length_ks _).trans (by rw [V.len])) (hm List.mem_cons_self)
+    inMore hd (lay_holds H).1 ((ProverAsm.Witness.LayoutBuild.length_ws _).trans (by rw [ProverAsm.Witness.LayoutHeap.layoutW_length])) (List.mem_append_left _ List.mem_cons_self)
+  have hQ : HoldsAt d' aQ (q.flatMap K.toBytes) := inMore hd (big H (e := (aQ, 409600, q.flatMap K.toBytes)) 0 rfl) ((length_ks _).trans (by rw [V.len])) (hm List.mem_cons_self)
   have hC : ∀ i < 63, KsAt d' (colP i) (colL W (116 + i)) := fun i hi ↦ by
     obtain ⟨k1, k2⟩ := col_at H h hi
     have hl := colL_le h (116 + i)
@@ -163,7 +177,7 @@ theorem Now.inputsAt {d' : DataMem} (hd : ∀ p, InRegions inR p → d'.get? p =
     rw [hd _ ⟨(colP i, 0x40000), hm (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_map.2 ⟨i, List.mem_range.2 hi, rfl⟩))), ProverAsm.Runtime.inRange_add hj'⟩]
     exact k2 j hj
   unfold BalanceArgs.InputsAt
-  refine ⟨?_, ?_, ?_, ?_, ?_, P.argWord 1 _ (by decide) rfl (by omega), ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, P.argWord 1 (sidesOf W.layout).2.2.length (by decide) rfl (by omega), ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [side_eq hL (s := 0) (by decide) v0] at b0; exact b0
   · show (BitVec.ofNat 64 (sidesOf W.layout).1.length).toNat = (sidesOf W.layout).1.length
     rw [BitVec.toNat_ofNat]; omega
@@ -176,7 +190,7 @@ theorem Now.inputsAt {d' : DataMem} (hd : ∀ p, InRegions inR p → d'.get? p =
   · rw [P.argWord 3 210 (by decide) rfl (by decide)]; exact (colsP_ok h).1.symm
   · rw [P.argWord 4 0x101000 (by decide) rfl (by decide)]
     obtain ⟨-, -, k1, k2⟩ := code_at H h
-    refine ⟨k1, P.inMore hd (e := (0x101000#64, 256, W.layout.bytecode.flatMap K.toBytes)) k2 ((length_ks _).trans (by rw [h.code_length])) (List.mem_append_left _ (by simp))⟩
+    refine ⟨k1, inMore hd (n := 256) (bs := W.layout.bytecode.flatMap K.toBytes) k2 ((length_ks _).trans (by rw [h.code_length])) (List.mem_append_left _ (by simp))⟩
   · rw [P.argWord 5 32 (by decide) rfl (by decide)]; exact h.code_length.symm
   · rw [P.argWord 6 (0x3FE490 + 1264) (by decide) rfl (by decide)]
     refine owners_in h (mo (i := 4) (e := (fA 1264, 72, ownHdrD W)) rfl (List.mem_append_left _ (by simp))) fun s hs ↦ ?_
@@ -188,22 +202,6 @@ theorem Now.inputsAt {d' : DataMem} (hd : ∀ p, InRegions inR p → d'.get? p =
     exact spans_in (mo (i := 5) (e := (aSpans, 96, spanWs.flatMap w)) rfl (hm (by simp [moreB])))
 
 /-! ## The precondition of `prove_balance` -/
-
-omit P in
-theorem out_rs : ∀ r ∈ rsE, LowStack.Out sizesD r := fun r hr ↦ by
-  obtain ⟨h0, h⟩ := rs_ok.1 r hr
-  rcases h with h | rfl
-  · exact ⟨⟨h0, .inl (by omega)⟩, .inr h.1⟩
-  · refine ⟨⟨h0, .inr ?_⟩, .inr (by decide)⟩
-    rw [show blocksAt 0x10100750 sizesD = ownD from ownD_eq]
-    exact List.mem_append_left _ (List.mem_append_right _ (by simp [takenB]))
-
-omit P in
-theorem out_blk : ∀ r ∈ blkE, LowStack.Out sizesD r := fun r hr ↦ by
-  obtain ⟨h0, h⟩ := blk_ok.1 r hr
-  refine ⟨⟨h0, .inr ?_⟩, .inr (by have := toB_at h; omega)⟩
-  rw [show blocksAt 0x10100750 sizesD = ownD from ownD_eq]
-  exact List.mem_append_left _ (List.mem_append_left _ h)
 
 omit P [End] in
 theorem fix_ro : ∀ r ∈ roB, Fix r := fun r hr ↦ by
@@ -231,8 +229,8 @@ theorem Now.psPre : PsPre (held σ) (fA 960) (psC ps sp) (dmE d W z ps sp q ret)
   ps_at P.inMem P.vals (P.proc.live.2 (.inl (List.mem_append_left _ (List.mem_append_right _ (by simp [takenB]))))) (P.proc.mapped (by decide)) (P.proc.now.file.table _ ProverAsm.Witness.TwoState.rc_table).1
 
 theorem Now.pools (t : Label × List UInt8) (ht : t ∈ balancePools) : (addrOf t.1).toNat % 8 = 0 := by
-  have hl : t.1 ∈ proveLabels := ProverAsm.Witness.TwoState.table_label (tablesB t (stackPools_mem t ht))
-  obtain ⟨e, -, -⟩ := ProverAsm.Witness.HeapState.part_at P.proc.hF hl (o := 0) (n := 0) (by decide)
+  have hl : t.1 ∈ ProverAsm.Witness.ImageWindows.proveLabels := ProverAsm.Witness.TwoState.table_label (tablesB t (stackPools_mem t ht))
+  obtain ⟨e, -, -⟩ := ProverAsm.Witness.TwoState.part_at P.proc.hF hl (o := 0) (n := 0) (by decide)
   rw [BitVec.add_zero] at e
   rw [e]
   unfold ProverAsm.Witness.ImageWindows.idxAddr
@@ -375,7 +373,7 @@ theorem Now.views : Views ownD W aQ (argsE W ps sp) := by
   refine ⟨e1.trans (places_len h).symm, (colsP_ok h).1.trans (places_len h).symm, fun i hi ↦ ?_⟩
   have hi : i < 210 := by rw [← e1]; exact hi
   have eb : (bufsP W).getD i 0 = bufP W i := by unfold bufsP; rw [List.getD_eq_getElem _ _ (by simpa using hi), List.getElem_map, List.getElem_range]
-  show match W.layout.placements.getD i none with | some p => (bufsP W).getD i 0 = off aQ (8 * p.index) | none => ProverAsm.Statement.Bus.X64.Held ownD ((bufsP W).getD i 0) (8 * ((colsP W).getD i []).length)
+  show match W.layout.placements.getD i none with | some p => (bufsP W).getD i 0 = off aQ (8 * p.index) | none => ProverAsm.Contract.Prove.Cut.Held ownD ((bufsP W).getD i 0) (8 * ((colsP W).getD i []).length)
   rw [eb]
   have hl := col_le h i
   rcases buf_at P.vals hi with ⟨p, hp, e, -⟩ | ⟨hp, h1, h2, e⟩
@@ -409,12 +407,12 @@ theorem Now.live : LiveWords ownD (takenLater ownD (psC ps sp).heap ⟨aEv, aTb,
       rw [xf_eq]
       have := I.2.2.2.2.2.2.2.2.2.2.2
       rw [P.argWord 7 aSpans.toNat (by decide) rfl (by decide)] at this
-      exact ⟨wd (i := 1) rfl (by decide), this⟩
+      exact ⟨wd (i := 1) (v := aSpans.toNat) rfl (by decide), this⟩
     slices := by
       rw [xf_eq, xf_eq, ncol]
       have := I.2.2.2.2.2.2.1
       rw [P.argWord 2 aSlices.toNat (by decide) rfl (by decide)] at this
-      exact ⟨wd (i := 2) rfl (by decide), wd (i := 3) rfl (by decide), this⟩
+      exact ⟨wd (i := 2) (v := aSlices.toNat) rfl (by decide), wd (i := 3) rfl (by decide), this⟩
     aligned := show aSlices.toNat % 8 = 0 by decide
     owners := by
       have inner : ∀ s < 3, vecFree (dmE d W z ps sp q ret) (fA (1264 + 24 * s)) = [ownP s] := fun s hs ↦ by
@@ -477,7 +475,7 @@ section
 variable [Host] [End] {G C : Label → Nat} {σ : RtState} {d : DataMem} {W : Witness} {z : List E × E} {ps : ProverState} {sp : Sponge} {q : List K}
 
 /-- The return address, as a word. -/
-abbrev retW [Host] (cd : Nat) : Nat := (Host.addrOf (cd + (balanceCall + 1))).toBitVec.toNat
+abbrev retW (cd : Nat) : Nat := (Host.addrOf (cd + (balanceCall + 1))).toBitVec.toNat
 
 /-- **All clauses of `BusCall` hold at the state.** -/
 theorem Now.busCall (cd : Nat) (P : Now G C σ d W z ps sp q (retW cd)) : BusCall cd sInput ProverAsm.Witness.States.holeLib sC (held σL) none 2 pE wE tbP cellW (C scratchDtpoffLabel) (scW C) [] [] (mxC (dxC G C W)) W z ps (held σ) 2 pE wE (scW C)
@@ -485,10 +483,10 @@ theorem Now.busCall (cd : Nat) (P : Now G C σ d W z ps sp q (retW cd)) : BusCal
   pc := rfl
   ret := by
     have hs := P.more 0 (e := (0x3FE488#64, 72, (argsD W (retW cd)).flatMap w)) rfl
-    have h1 := ProverAsm.Witness.LayoutBuild.usz_ws hs 0 (retW cd) (b := 0x3FE488#64) (by show 0 < 9; decide) (by decide) rfl (BitVec.isLt _)
+    have h1 := ProverAsm.Witness.LayoutBuild.usz_ws hs 0 (retW cd) (b := 0x3FE488#64) (by show 0 < 9; decide) (by show (0x3FE488#64 : BitVec 64) = 0x3FE488#64 + BitVec.ofNat 64 (8 * 0); decide) rfl (BitVec.isLt _)
     exact ProverAsm.Runtime.LibcWitness.retOf_word (m := mE d W z ps sp q (retW cd)) (ProverAsm.Bus.X64.wordAt_of_usizeAt h1)
   start := P.vals.start
-  kept := P.proc.kept (by decide)
+  kept := P.proc.kept (by show (0x3FE488#64 : BitVec 64) = _; decide)
   call := P.call (by decide)
   data := ⟨rfl, by
     show ((W.cols.toList.map (·.toList)).map List.toArray).toArray = W.cols
