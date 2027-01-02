@@ -17,7 +17,7 @@ variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site}
   {Prog : Nat → BitVec 64 → L → L → M → (BitVec 64 → Prop) → Prop → Prop} {Hb : Nat → BitVec 64 → Prop} {fl : Prop} {Lo : G → BitVec 64 → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
 
 theorem Ph.free_cls {n : Nat} : ∀ {p : Ph}, p.free → p.wrk ∧ p.jn = false ∧ p.xs n = false ∧ (∀ c, ¬ p.holds c) ∧
-    ¬ ((∃ c, p = .claim c) ∨ p = .take)
+    ¬ p.bt
   | .start, _ | .idle, _ | .gated, _ => ⟨rfl, rfl, rfl, fun _ h ↦ h, by simp⟩
 
 /-- **A worker among its free phases** (start, loop, gated), leaving the tracked bytes. -/
@@ -60,7 +60,7 @@ theorem pub_move (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : 
         ∃ c, ps i = .got c ∧ C.ph l = none ∧ Pub A R C P V Prog Post Hb fl S' (upd ps i (.claim c)) ls jc :=
     fun h1 h2 h3 h4 ↦ .inl ⟨ps i, jc, h1, pub_stutter hL hC hP hi hsd hpv h3 h2 h4⟩
   have hgen : P.G0 ≤ W R S P.gen ∧ W R S P.gen ≤ P.G0 + 1 := by rw [hP.gen]; split <;> omega
-  have hvw : ¬ ((∃ c, ps i = .claim c) ∨ ps i = .take) → ∀ a, (∀ x, In8 a x → P.Trk x) →
+  have hvw : ¬ (ps i).bt → ∀ a, (∀ x, In8 a x → P.Trk x) →
       wd (R.byte (S.view A i)) a = W R S a := fun h a ha ↦ pub_wd hL hP hi h ha
   have hcapi : i ≠ 0 → _ := fun h0 ↦ hP.cap i (by omega) hi
   have hremi : i ≠ 0 → _ := fun h0 ↦ hP.rem i (by omega) hi
@@ -68,12 +68,19 @@ theorem pub_move (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : 
   cases p with
   | start =>
     have h0 : i ≠ 0 := fun h ↦ by have := hd0 h; cases this
-    obtain ⟨-, hoff, h | ⟨h, hr⟩⟩ := hev
+    obtain ⟨-, hoff, h | ⟨h, hr⟩ | ⟨h, hr⟩⟩ := hev
     · exact .inl ⟨_, jc, h, pub_free (p' := .start) hL hC hP hi h0 hsd hpv (.inl hoff) (by rw [hp]; rfl) rfl (fun h ↦ absurd rfl h)
         ⟨fun _ ↦ (hcapi h0).1 rfl, by rw [(hcapi h0).1 rfl]; exact Nat.zero_le _, fun h ↦ by cases h⟩⟩
     · refine .inl ⟨_, jc, h, pub_free (p' := .idle) hL hC hP hi h0 hsd hpv (.inl hoff) (by rw [hp]; rfl) rfl
         (fun _ ↦ by rw [← hvw (by simp) _ fun x ↦ Site.trk_gen]; exact hr) ⟨(fun h ↦ by cases h), ?_, fun h ↦ by cases h⟩⟩
       rw [(hcapi h0).1 rfl]; exact Nat.zero_le _
+    · -- the start's first load of the generation sees a new one: straight to the join
+      have hpos : ∀ r, 0 < cap P.G0 r := fun r ↦ by unfold cap; split <;> omega
+      refine .inl ⟨_, jc, h, pub_free (p' := .gated) hL hC hP hi h0 hsd hpv (.inl hoff) (by rw [hp]; rfl) rfl
+        (fun _ ↦ by rw [← hvw (by simp) _ fun x ↦ Site.trk_gen]; exact Nat.le_of_eq hr)
+        ⟨(fun h ↦ by cases h), ?_, fun _ ↦ ?_⟩⟩
+      · rw [(hcapi h0).1 rfl]; exact Nat.zero_le _
+      · rw [(hcapi h0).1 rfl]; exact hpos _
   | idle =>
     have h0 : i ≠ 0 := fun h ↦ by have := hd0 h; cases this
     obtain ⟨-, hoff, ⟨h, hr⟩ | ⟨h, hr, hne⟩⟩ := hev
@@ -113,16 +120,32 @@ theorem pub_move (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : 
     · exact hst h hk.1 hq (by simp)
     · exact .inl ⟨_, jc, h, pub_quiet (p' := .take) hL hC hP hi hsd hpv hq (fun _ ↦ by rw [hp]; exact ⟨rfl, rfl, rfl, by simp⟩)
         (fun h ↦ absurd rfl h) (fun _ _ h ↦ by cases h) (fun _ h ↦ by cases h) (fun h ↦ absurd rfl h)
-        (fun h ↦ absurd rfl h) (fun _ h ↦ h.elim) (fun _ h ↦ by cases h) (fun _ ↦ .inr rfl)
+        (fun h ↦ absurd rfl h) (fun _ h ↦ h.elim) (fun _ h ↦ by cases h) (fun _ ↦ trivial)
         (fun c _ h ↦ absurd h (by rw [hp]; simp [Ph.holds]))⟩
   | take =>
-    obtain ⟨hk, ⟨h, hq⟩ | ⟨h, hd, hs⟩⟩ := hev
+    obtain ⟨hk, ⟨h, hq⟩ | ⟨h, hd, hs⟩ | ⟨hq, hn, h⟩⟩ := hev
     · exact hst h hk.1 hq (by simp)
     · have hv : S.view A i = S.mem := by simp [Sys.view, (sd_word hL hsd hd hs).1, Arch.view]
       rw [hv] at h
       exact .inl ⟨_, jc, h, pub_xadd hL hC hok hP hi hsd hpv hd hp hk hs⟩
+    · -- a load of the counter at or past the tasks leaves `drain` with no ticket
+      rw [pub_wdW hL hok hP hi fun x ↦ Site.wd_ctr] at hn
+      by_cases h0 : i = 0
+      · subst h0
+        simp only [hwk, ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte] at h
+        exact .inl ⟨_, jc, h, pub_quietX (p' := .close) hL hC hP hi hsd hpv hq
+          (fun _ ↦ ⟨rfl, fun _ ↦ rfl, fun _ ↦ .inr hn, by rw [hp]; rfl, by rw [hp]; simp⟩) (fun h ↦ absurd rfl h)
+          (fun _ _ h ↦ by cases h) (fun _ h ↦ by cases h) (fun h ↦ absurd rfl h) (fun h ↦ absurd rfl h)
+          (fun _ h ↦ h.elim) (fun _ h ↦ by cases h) (fun _ ↦ trivial)
+          (fun c _ h ↦ absurd h (by rw [hp]; simp [Ph.holds]))⟩
+      · simp only [hwk, ne_eq, h0, not_false_eq_true, decide_true, ↓reduceIte] at h
+        exact .inl ⟨_, jc, h, pub_quietX (p' := .exit) hL hC hP hi hsd hpv hq (fun h ↦ absurd h h0)
+          (fun _ ↦ ⟨rfl, by rw [hp]; rfl, fun _ ↦ rfl⟩) (fun h ↦ absurd h h0) (fun h ↦ absurd h h0)
+          (fun _ _ ↦ by rw [hk.1]; exact hremi h0 (by simp))
+          (fun _ ↦ by rw [hk.1]; simpa using (hcapi h0).2.1) (fun _ h ↦ h.elim) (fun _ h ↦ by cases h)
+          (fun _ ↦ trivial) (fun c _ h ↦ absurd h (by rw [hp]; simp [Ph.holds]))⟩
   | got c =>
-    have hc0 : ¬ ((∃ c', ps i = .claim c') ∨ ps i = .take) := by rw [hp]; simp
+    have hc0 : ¬ (ps i).bt := by rw [hp]; simp
     obtain ⟨hk, hq, h | ⟨hcn, h⟩ | ⟨hcn, h⟩⟩ := hev
     · exact hst h hk.1 hq (by simp)
     · obtain ⟨hm, hv, hE, -⟩ := sd_quiet hL hsd hq

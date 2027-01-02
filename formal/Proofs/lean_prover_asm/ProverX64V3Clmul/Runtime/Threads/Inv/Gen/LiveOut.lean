@@ -241,11 +241,15 @@ theorem rho0_step (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) {μ :
     · exact .inl (by rw [rho0_of hl h]; simp only [Ph.lp, Bool.false_eq_true, ↓reduceIte]; exact lx_4 (hd h))
     · exact .inl (by rw [rho0_of hl h]; exact lx_1 (by simp only [Ph.rk]; omega))
   | take =>
-    obtain ⟨-, ⟨h, -⟩ | ⟨h, hd', hs⟩⟩ := hev
+    obtain ⟨-, ⟨h, -⟩ | ⟨h, hd', hs⟩ | ⟨-, -, h⟩⟩ := hev
     · refine .inl ?_
       rw [rho0_of hl h]
       simp only [Ph.lp, ↓reduceIte]
       exact lx_24 (hroom rfl) (hd h)
+    rotate_left
+    · -- a load of the counter past the tasks: to the close, a lower rank
+      simp only [hwk, Bool.false_eq_true, ↓reduceIte] at h
+      exact .inl (by rw [rho0_of hl h]; exact lx_1 (by simp only [Ph.rk]; omega))
     · refine .inl ?_
       rw [rho0_of hl h]
       simp only [Ph.lp, ↓reduceIte]
@@ -497,8 +501,12 @@ theorem rhoW_step (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) {μ :
   generalize hp : ps i = p at hev hno hd hnf hw
   cases p with
   | take =>
-    obtain ⟨-, ⟨h, -⟩ | ⟨h, hd', hs⟩⟩ := hev
+    obtain ⟨-, ⟨h, -⟩ | ⟨h, hd', hs⟩ | ⟨-, -, h⟩⟩ := hev
     · exact .inl (by rw [rhoW_of hl h]; exact lx_24 hroom (hd h))
+    rotate_left
+    · -- a load of the counter past the tasks: to the exit, a lower place in the join
+      simp only [hwk, ↓reduceIte] at h
+      exact .inl (by rw [rhoW_of hl h]; exact lx_23 hroom (by simp only [Ph.sbw]; omega))
     · refine .inl ?_
       rw [rhoW_of hl h]
       obtain ⟨h1', h2⟩ := ctr_take hL hok hP hsd hd' hs
@@ -573,12 +581,13 @@ theorem free_stay (hL : Laws A R) (hcls : Classified A R C P) {S : Sys L M B G} 
     (hmv : Moves A tb g0 (s, S.view A i) g (l, es)) (hsm : SmAg R C tb (S.view A i) s) (hro : RoAg R C C.roA (S.view A i)) :
     ∃ p', C.ph l = some p' ∧ p'.free := by
   have hev := hcls.ev tb g0 s (S.view A i) g l es (ps i) hphi hsm (hcls.roAg hro) hmv
-  have hnc : ¬ ((∃ c, ps i = .claim c) ∨ ps i = .take) := (Ph.free_cls (n := P.n) hf).2.2.2.2
+  have hnc : ¬ (ps i).bt := (Ph.free_cls (n := P.n) hf).2.2.2.2
   have hvw := pub_wd hL hP hi hnc (a := P.ent) fun x ↦ Site.trk_ent
   generalize hp : ps i = p at hev hf hvw
   cases p with
   | start =>
-    obtain ⟨-, -, h | ⟨h, -⟩⟩ := hev
+    obtain ⟨-, -, h | ⟨h, -⟩ | ⟨h, -⟩⟩ := hev
+    · exact ⟨_, h, rfl⟩
     · exact ⟨_, h, rfl⟩
     · exact ⟨_, h, rfl⟩
   | idle =>

@@ -100,7 +100,11 @@ theorem ev_free {p p' : Ph} {s : L} {m : M} {l : L} {es : List B} (h : Ev A R C 
     · split at hf <;> cases hf
   | bump => obtain ⟨-, ⟨h, -⟩ | ⟨h, -⟩⟩ := h <;> rw [hl, Option.some.injEq] at h <;> subst h <;> cases hf
   | wake => obtain ⟨-, -, h | h⟩ := h <;> rw [hl, Option.some.injEq] at h <;> subst h <;> cases hf
-  | take => obtain ⟨-, ⟨h, -⟩ | ⟨h, -⟩⟩ := h <;> rw [hl, Option.some.injEq] at h <;> subst h <;> cases hf
+  | take =>
+    obtain ⟨-, ⟨h, -⟩ | ⟨h, -⟩ | ⟨-, -, h⟩⟩ := h
+    · rw [hl, Option.some.injEq] at h; subst h; cases hf
+    · rw [hl, Option.some.injEq] at h; subst h; cases hf
+    · rw [hl, Option.some.injEq] at h; subst h; split at hf <;> cases hf
   | got c =>
     obtain ⟨-, -, h | ⟨-, h⟩ | ⟨-, h⟩⟩ := h
     · rw [hl, Option.some.injEq] at h; subst h; cases hf

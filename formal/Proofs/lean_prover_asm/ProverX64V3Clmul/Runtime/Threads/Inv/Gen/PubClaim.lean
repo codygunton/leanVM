@@ -99,7 +99,7 @@ theorem pub_claim (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok :
     (fun e he x hn hx ↦ by
       rcases hbi e he with he | he
       · exact hP.bufT i hi e he x hn hx
-      · exact ⟨⟨c, hc, hwr e he x hn hx⟩, .inl ⟨c, hp⟩⟩)
+      · exact ⟨⟨c, hc, hwr e he x hn hx⟩, by rw [hp]; trivial⟩)
     (fun c' hc' ↦ ?_)
     (fun g' hg' ↦ by
       rcases hsd.2 with ⟨-, -, hb⟩ | ⟨-, -, hb'⟩
@@ -173,7 +173,7 @@ theorem pub_settle (hC : Claims A R C P V Prog Post Lc Lo) {S : Sys L M B G} {ps
     (by rw [hX]; exact hP.ctr) (Nat.le_refl _)
     (fun c' h ↦ by rw [upd_same] at h; exact h.elim) (fun c' h ↦ by rw [upd_same] at h; cases h)
     (fun c' h ↦ by rw [upd_same] at h; exact h.elim) hP.rd
-    (fun e he x hn hx ↦ ⟨(hP.bufT i hi e he x hn hx).1, .inr (upd_same ..)⟩)
+    (fun e he x hn hx ↦ ⟨(hP.bufT i hi e he x hn hx).1, by rw [upd_same]; trivial⟩)
     (fun c' hc' ↦ ?_) (hP.td i hi)
     (fun h ↦ hP.drawn (by rw [← h0 (fun p ↦ p.d0 P.n) rfl]; exact h))
   by_cases hcc : c' = c

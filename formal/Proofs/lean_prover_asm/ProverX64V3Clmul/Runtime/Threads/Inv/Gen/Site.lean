@@ -297,7 +297,8 @@ def Keep (s l : L) : Prop := C.rem l = C.rem s ∧ C.wk l = C.wk s
 entries `es`. -/
 def Ev : Ph → L → M → L → List B → Prop
   | .start, s, m, l, es => C.wk l = C.wk s ∧ Off R P.Trk es ∧
-      (C.ph l = some .start ∨ C.ph l = some .idle ∧ C.rem l ≤ wd (R.byte m) P.gen)
+      (C.ph l = some .start ∨ C.ph l = some .idle ∧ C.rem l ≤ wd (R.byte m) P.gen ∨
+        C.ph l = some .gated ∧ C.rem l = wd (R.byte m) P.gen)
   | .idle, s, m, l, es => C.wk l = C.wk s ∧ Off R P.Trk es ∧
       (C.ph l = some .idle ∧ C.rem l = C.rem s ∨
         C.ph l = some .gated ∧ C.rem l = wd (R.byte m) P.gen ∧ wd (R.byte m) P.gen ≠ C.rem s)
@@ -308,7 +309,8 @@ def Ev : Ph → L → M → L → List B → Prop
   | .take, s, m, l, es => Keep C s l ∧
       (C.ph l = some .take ∧ Q A R P s m es ∨
         C.ph l = some (.got (wd (R.byte m) P.ctr)) ∧ A.direct s ∧
-          Sets A R P m es P.ctr ((wd (R.byte m) P.ctr + P.b) % 2 ^ 64))
+          Sets A R P m es P.ctr ((wd (R.byte m) P.ctr + P.b) % 2 ^ 64) ∨
+        Q A R P s m es ∧ P.n ≤ wd (R.byte m) P.ctr ∧ C.ph l = some (if C.wk s then .exit else .close))
   | .got c, s, m, l, es => Keep C s l ∧ Q A R P s m es ∧
       (C.ph l = some (.got c) ∨ c < P.n ∧ C.ph l = none ∨
         P.n ≤ c ∧ C.ph l = some (if C.wk s then .exit else .close))

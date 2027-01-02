@@ -264,7 +264,7 @@ theorem pub_next {S S' : Sys L M B G} {ps ps' : Nat → Ph} {ls ls' : Nat → L}
     (huniqi : ∀ c, (ps' i).holds c → ∀ j < P.T, j ≠ i → ¬ (ps j).holds c)
     (hrd : Agree R P.rd S'.mem V)
     (hbufi : ∀ e ∈ (S'.buf i).flatten, ∀ x, R.Names e x → P.Trk x →
-      (∃ c, P.Cl c ∧ P.wr c x) ∧ ((∃ c, ps' i = .claim c) ∨ ps' i = .take))
+      (∃ c, P.Cl c ∧ P.wr c x) ∧ (ps' i).bt)
     {Hb' : Nat → BitVec 64 → Prop} {fl' : Prop} (hclaims : ∀ c, P.Cl c → ClaimSt A R P V Prog Post Hb' fl' S' ps' ls' c)
     (htdi : ∀ g ∈ S'.buf i, TD R P.Trk g) (hdrawn : (ps' 0).d0 P.n → P.n ≤ W R S' P.ctr) :
     Pub A R C P V Prog Post Hb' fl' S' ps' ls' jc' where

@@ -37,9 +37,10 @@ theorem ev_trk (hL : Laws A R) {p : Ph} {s l : L} {m : M} {es : List B} (h : Ev 
     · exact q_view hL hq x hx
     · exact hs.1 x hx fun h ↦ hw (Site.wd_ent h)
   | take =>
-    rcases h.2 with ⟨-, hq⟩ | ⟨-, -, hs⟩
+    rcases h.2 with ⟨-, hq⟩ | ⟨-, -, hs⟩ | ⟨hq, -⟩
     · exact q_view hL hq x hx
     · exact hs.1 x hx fun h ↦ hw (Site.wd_ctr h)
+    · exact q_view hL hq x hx
   | got c => exact q_view hL h.2.1 x hx
   | claim c => exact h.elim
   | exit =>

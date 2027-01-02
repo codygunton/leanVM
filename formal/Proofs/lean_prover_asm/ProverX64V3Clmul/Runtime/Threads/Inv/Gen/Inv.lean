@@ -113,6 +113,14 @@ def holds (c : Nat) : Ph → Prop
   | got c' | claim c' => c' = c
   | _ => False
 
+/-- **May still buffer a claim's output**: in a claim, back from one in `drain`, or left `drain` by a load of the
+counter (no locked step since the claim) up to the exit's or the close's locked step. -/
+@[simp] def bt : Ph → Prop
+  | take | claim _ | exit | close => True
+  | _ => False
+
+instance (p : Ph) : Decidable p.bt := by cases p <;> unfold bt <;> infer_instance
+
 end Ph
 
 /-- **The joins a worker can still make**: as many as the generations it can see from the one it remembers, `G0`
@@ -191,7 +199,7 @@ structure Pub (S : Sys L M B G) (ps : Nat → Ph) (ls : Nat → L) (jc : Nat →
   uniq : ∀ i j c, i < P.T → j < P.T → (ps i).holds c → (ps j).holds c → i = j
   rd : Agree R P.rd S.mem V
   bufT : ∀ i < P.T, ∀ e ∈ (S.buf i).flatten, ∀ x, R.Names e x → P.Trk x →
-    (∃ c, P.Cl c ∧ P.wr c x) ∧ ((∃ c, ps i = .claim c) ∨ ps i = .take)
+    (∃ c, P.Cl c ∧ P.wr c x) ∧ (ps i).bt
   claims : ∀ c, P.Cl c → ClaimSt A R P V Prog Post Hb fl S ps ls c
   td : ∀ i < P.T, ∀ g ∈ S.buf i, TD R P.Trk g
   /-- Thread 0 drew its ticket past the tasks: every claim's ticket is drawn. -/

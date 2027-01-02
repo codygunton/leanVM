@@ -179,9 +179,10 @@ theorem ctr_sd (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) {S S' : 
     · exact hQ hq
     · exact hW _ _ hd hs fun x h ↦ (hok.ce x h).2.1
   | take =>
-    obtain ⟨-, ⟨-, hq⟩ | ⟨-, hd, hs⟩⟩ := hev
+    obtain ⟨-, ⟨-, hq⟩ | ⟨-, hd, hs⟩ | ⟨hq, -⟩⟩ := hev
     · exact hQ hq
     · rw [(ctr_take hL hok hP hsd hd hs).1]; exact Nat.le_add_right _ _
+    · exact hQ hq
   | got c => exact hQ hev.2.1
   | claim c => exact hev.elim
   | exit =>

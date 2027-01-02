@@ -65,7 +65,7 @@ theorem pub_out (hC : Claims A R C P V Prog Post Lc Lo) (hL : Laws A R) {S : Sys
     have hw := hP.pw i h1 hi
     simp only [show i ≠ 0 by omega, ↓reduceIte] at h1'
     exact Ph.free_of hw h1'
-  have hnc : ∀ i < P.T, ¬ ((∃ c, ps i = .claim c) ∨ ps i = .take) := fun i hi h ↦ by
+  have hnc : ∀ i < P.T, ¬ (ps i).bt := fun i hi h ↦ by
     by_cases h0' : i = 0
     · subst h0'; rw [h0] at h; simp at h
     · exact (Ph.free_cls (n := P.n) (hfree i (by omega) hi)).2.2.2.2 h
@@ -264,9 +264,10 @@ theorem legal_step (hL : Laws A R) (hcls : Classified A R C P) {S S' : Sys L M B
   generalize hp : ps i = p at hev hf hr
   cases p with
   | start =>
-    obtain ⟨-, hoff, h | ⟨h, hr'⟩⟩ := hev
+    obtain ⟨-, hoff, h | ⟨h, hr'⟩ | ⟨h, hr'⟩⟩ := hev
     · exact key _ h rfl (fun h ↦ absurd rfl h) (.inl hoff)
     · exact key _ h rfl (fun _ ↦ by rw [← hvw _ fun x ↦ Site.trk_gen]; exact hr') (.inl hoff)
+    · exact key _ h rfl (fun _ ↦ by rw [hr', hvw _ fun x ↦ Site.trk_gen]; exact Nat.le_refl _) (.inl hoff)
   | idle =>
     obtain ⟨-, hoff, ⟨h, hr'⟩ | ⟨h, hr', -⟩⟩ := hev
     · exact key _ h rfl (fun _ ↦ by rw [hr']; exact hr (by simp)) (.inl hoff)
