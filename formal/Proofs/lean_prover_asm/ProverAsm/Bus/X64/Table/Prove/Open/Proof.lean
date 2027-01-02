@@ -97,7 +97,7 @@ theorem one_word [Host] {c : TCall} (he : Entry c) (H : HomeC c) {f : Nat} {σ' 
     Seen c.S c.m0 m.dmem (addrOf ".LCPI336_7", 4) ∧ ByteWord m.dmem (addrOf ".LCPI336_7") 4 1#64 := by
   have ht : (".LCPI336_7", [1, 0, 0, 0]) ∈ tableRodata := by simp [tableRodata, tableConsts]
   have hr : (addrOf ".LCPI336_7", 4) ∈ inputs c ++ consts := List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_map.mpr ⟨_, ht, rfl⟩))))
-  obtain ⟨h1, h2⟩ := he.ro_seen H hk hr (by decide)
+  obtain ⟨h1, h2⟩ := he.ro_seen H hk hr (Nat.succ_pos _)
   have hb : BytesAt c.m0.dmem (addrOf ".LCPI336_7") [1, 0, 0, 0] := (he.pre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 _ ht).1.1
   refine ⟨h1, fun i hi ↦ (h2 _ (inRange_lt' hi)).trans ((hb i hi).trans ?_)⟩
   rw [← List.getElem?_eq_getElem]
@@ -192,10 +192,10 @@ public theorem opening [Host] {c : TCall} {k Sc Sr : Nat} {σ' : RtState} {lines
     have s := s12.trans (s3.sub b2) fun _ h ↦ h
     have s23 := s2.trans (s3.sub b2) fun _ h ↦ h
     have hbl : ({ P with eqr := (buf, 2 ^ (c.a.n - 1)), chi := 8#64 } : Ptrs).blocks c.a.n = P.tabs ++ [eb] := by
-      have e0 : decide (0 < 24 * 2 ^ (c.a.n - 1)) = true := decide_eq_true heb
-      unfold Ptrs.blocks
-      rw [h0, h0] at *
-      simp only [List.filter_cons, List.filter_nil, Nat.mul_zero, Nat.lt_irrefl, decide_false, Bool.false_eq_true, ite_false, e0, ite_true]
+      have e1 : decide (0 < 24 * 2 ^ (c.a.n - 1)) = true := decide_eq_true heb
+      have e2 : decide (0 < 24 * c.a.n) = false := decide_eq_false (by omega)
+      show P.tabs ++ [(buf, 24 * 2 ^ (c.a.n - 1)), (8#64, 24 * c.a.n)].filter _ = _
+      simp only [List.filter_cons, List.filter_nil, e1, e2, ite_true, Bool.false_eq_true, ite_false]
       rfl
     have hpm : (({ P with eqr := (buf, 2 ^ (c.a.n - 1)), chi := 8#64 } : Ptrs).blocks c.a.n ++ [] ++ pv.block 1).Perm B2 := by
       rw [hbl, List.append_nil, List.append_assoc]
@@ -208,7 +208,7 @@ public theorem opening [Host] {c : TCall} {k Sc Sr : Nat} {σ' : RtState} {lines
     · exact tables_fresh ((tables_stay h.tables h6.le s fun _ hb ↦ List.mem_append_left _ hb :) : TablesAt st3.data.dmem P.tables c.a P.bufs _ _)
     · have e : (driver0 c.a).chi = [] := by show List.replicate c.a.n 0 = _; rw [h0]; rfl
       rw [e]
-      exact ⟨by unfold NoWrap; decide, fun i hi ↦ absurd hi (Nat.not_lt_zero i)⟩
+      exact ⟨(by decide : (8#64 : BitVec 64).toNat + 24 * 0 ≤ 2 ^ 64), fun i hi ↦ absurd hi (Nat.not_lt_zero i)⟩
     · refine (tmpl_reg hl3 (show wNone.S0.reg .rbx = some (.lit 0) by decide +kernel)).trans ?_
       rw [h0]; rfl
   -- At least one round: the point's buffer.
@@ -287,11 +287,11 @@ public theorem opening [Host] {c : TCall} {k Sc Sr : Nat} {σ' : RtState} {lines
   have hsep6 : SepRo (fillT c.a.n).ro 1 [xb] := ⟨trivial, trivial⟩
   let env6 := (fillT c.a.n).envAt k (gh c vs6) st5.data
   have hregs6 : AllOf (fun q : Reg64 × Sym ↦ reg st5.data q.1 = q.2.eval env6) (fillT c.a.n).regs :=
-    ⟨(k5.rsp.trans H.gf0.symm).trans (frame_ptr H hrs6 0).symm, rbp5, rg5 (v := .var 23) (by decide +kernel), rg5 (v := .var 19) (by decide +kernel), trivial⟩
+    ⟨(k5.rsp.trans H.gf0.symm).trans (frame_ptr H hrs6 0).symm, rbp5, rg5 (v := .var 23) (by decide +kernel), rg5 (show wChi.S0.reg .rcx = some (.var 19) by decide +kernel), trivial⟩
   have hwords6 : AllOf (fun w : Write ↦ ByteWord st5.data.dmem (env6.base w.r + BitVec.ofNat 64 w.off) w.n (w.v.eval env6)) (fillT c.a.n).words :=
     ⟨frame_in H hrs6 (.of t312 (congrArg BitVec.toNat (add_ofInt_zero chi))), trivial⟩
   refine tmpl_walk (A := fillT c.a.n) H k5 hp hw6 hrs6 hsn6 hsep6 hl5.2.2 (fun _ hm ↦ mem_of_allOf hregs6 hm) (fun _ hm ↦ mem_of_allOf hwords6 hm) (fun _ h ↦ by cases h) (fun _ h ↦ by cases h) (fun _ h ↦ by cases h)
-    (fun _ h ↦ by cases h) ⟨by rw [hst6]; rfl, trivial⟩ (Reaches.refl _) ⟨fun st6 hl6 _ ↦ ?_, trivial⟩
+    (fun _ h ↦ by cases h) ⟨by show Stop.RetOk _ _ lf.stop; rw [hst6]; rfl, trivial⟩ (Reaches.refl _) ⟨fun st6 hl6 _ ↦ ?_, trivial⟩
   obtain ⟨k6, rbp6, f6, q6⟩ := leaf_put (f' := depth c.m0 + 8) H k5 rbp5 hrs6 hsn6 hsep6 hl6 g1 (by omega) g2 (lim := [(1, 0, 24 * c.a.n)]) g6 fun p hm ↦ by
     rw [List.mem_singleton.mp hm]
     refine ⟨Nat.one_ne_zero, fun b n hb ↦ ?_⟩
@@ -303,7 +303,7 @@ public theorem opening [Host] {c : TCall} {k Sc Sr : Nat} {σ' : RtState} {lines
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj (show some xb = some (b, n) from hb))
     exact fun hx' ↦ hx ((inRange_iff hxw).mpr (by simpa using hx'))
   have hnx := (List.nodup_cons.mp (own_nodup k5)).1
-  have s6 : Stay c [] B2 st5.data st6.data := ⟨rbp6, f6, fun b hb q hq ↦ same6 q (k5.own_stk H (b3 b hb) hq) fun hx ↦ hnx (own_eq k5 (b3 b hb) hxm hq hx ▸ hb),
+  have s6 : Stay c [] B2 st5.data st6.data := ⟨rbp6, f6, fun b hb q hq ↦ same6 q (k5.own_stk H (b3 b hb) hq) fun hx ↦ hnx (by have e : b = xb := own_eq k5 (b3 b hb) hxm hq hx; exact (e ▸ hb : xb ∈ B2)),
     fun q hq ↦ same6 q (fun hx ↦ H.stk_blocks hx (inl_reg hq)) fun hx ↦ k5.own_rw H hxm hx hq⟩
   have hl6s := hl6.2.2
   rw [hst6] at hl6s
@@ -368,6 +368,7 @@ public theorem opening [Host] {c : TCall} {k Sc Sr : Nat} {σ' : RtState} {lines
     rw [Array.length_toList]
     exact Nat.mul_le_mul_left _ hsz.le
   · refine es_keep zs (s78.blocks.same (b := xb) (.head _) ?_)
+    show 24 * (List.replicate c.a.n (0 : E)).length ≤ _
     rw [List.length_replicate]
   · exact tw (o := 1888) (v := .lit 1) (by decide +kernel)
   · rw [e8]; exact tw (o := 1896) (v := .lit 0) (by decide +kernel)

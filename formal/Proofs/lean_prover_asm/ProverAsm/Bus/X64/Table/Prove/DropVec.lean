@@ -23,9 +23,9 @@ open ProverAsm.Contract.Prove.Cut ProverAsm.Bus.X64.BodyKit ProverAsm.Model.Tabl
 def dropTablesSym : Label :=
   "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueINtNtCsgFX3jaOk65H_5alloc3vec3VecNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul14table_sumcheck5TableEEB1c_"
 
-/-- **What the drop of the tables asks**: the `Vec` of the six tables at RDI, off the stack and in none of the blocks; the tables in their blocks, which are live, each once, and off the stack. -/
+/-- **What the drop of the tables asks**: the `Vec` of the six tables at RDI, off the stack and the GOT slots and in none of the blocks; the tables in their blocks, which are live, each once, and off the stack. -/
 def TableVecDropPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (a : TableArgs) (P : Ptrs) (rows : Nat → Nat) (ts : List Table) (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ CallRule m ∧ (WordAt m.dmem (reg m .rdi) 8 6 ∧ WordAt m.dmem (reg m .rdi + 8#64) 8 P.tables.toNat ∧ WordAt m.dmem (reg m .rdi + 16#64) 8 6) ∧ NoWrap (reg m .rdi) 24 ∧
+  RtPre rt S σ m ∧ CallRule m ∧ (WordAt m.dmem (reg m .rdi) 8 6 ∧ WordAt m.dmem (reg m .rdi + 8#64) 8 P.tables.toNat ∧ WordAt m.dmem (reg m .rdi + 16#64) 8 6) ∧ NoWrap (reg m .rdi) 24 ∧ GotApart (reg m .rdi) 24 ∧
     (∀ q, InRange (reg m .rdi) 24 q → ¬ σ.own q ∧ ¬ scratchRet m S q ∧ ¬ InRegions P.tabs q) ∧ TablesAt m.dmem P.tables a P.bufs rows ts ∧ P.tabs.Nodup ∧ (∀ b ∈ P.tabs, b ∈ σ.live) ∧
     ∀ q, InRegions P.tabs q → ¬ scratchRet m S q
 
@@ -62,13 +62,17 @@ theorem drop_rest (H : HomeC c) (hdrop : TableVecDropSpec c.rt Sr) (hSr : Sr + 3
   have mt : ∀ b ∈ P.tabs, b ∈ own := fun b hb ↦ hperm.mem_iff.mpr (List.mem_append_left _ hb)
   have mr : ∀ b ∈ rest, b ∈ own ∧ b ∉ P.tabs := fun b hb ↦ ⟨hperm.mem_iff.mpr (List.mem_append_right _ hb), fun hx ↦ hn.2.2 b hx b hb rfl⟩
   have hd := H.depth
-  refine rt_step H (hdrop σ' c.a P rows ts h6) hSr h hpc (fun h1 h2 ↦ ⟨h1, h2, ?_, ?_, fun q hq ↦ ?_, hT, hn.1, fun b hb ↦ h.own.live b (mt b hb), fun q ⟨b, hb, hq⟩ hx ↦ ?_⟩) hr fun m' ⟨⟨σ'', hp, hlv, hh⟩, hdf⟩ ↦ ?_
+  refine rt_step H (hdrop σ' c.a P rows ts h6) hSr h hpc (fun h1 h2 ↦ ⟨h1, h2, ?_, ?_, ?_, fun q hq ↦ ?_, hT, hn.1, fun b hb ↦ h.own.live b (mt b hb), fun q ⟨b, hb, hq⟩ hx ↦ ?_⟩) hr fun m' ⟨⟨σ'', hp, hlv, hh⟩, hdf⟩ ↦ ?_
   · rw [hdi]
     refine ⟨hw.1, ?_, ?_⟩
     · rw [show tf c.m0 1344 + 8#64 = tf c.m0 1352 from (gf_add c.m0 1344 8).symm]; exact hw.2.1
     · rw [show tf c.m0 1344 + 16#64 = tf c.m0 1360 from (gf_add c.m0 1344 16).symm]; exact hw.2.2
   · rw [hdi]
     exact gf_wrap (m0 := c.m0) (o := 1344) (n := 24) H (by decide)
+  · rw [hdi]
+    intro l hl i hi hin
+    obtain ⟨j, hj, e, -⟩ := gf_in (m0 := c.m0) (o := 1344) (n := 24) hin (by decide)
+    exact H.rt.2.2.2.2.2 l hl i hi (e ▸ gf_slot H hj)
   · rw [hdi] at hq
     obtain ⟨i, hi, rfl, -⟩ := gf_in (m0 := c.m0) (o := 1344) (n := 24) hq (by decide)
     have hs : scratchRet c.m0 c.S (gf c.m0 i) := gf_slot H hi

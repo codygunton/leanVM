@@ -158,7 +158,7 @@ theorem ro_area (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) (Q : EqEn
   have hin : ∀ i < n, InRegions ts (r.1 + BitVec.ofNat 64 i) := fun i hi ↦ ⟨r, hr, inRange_lt' (by omega)⟩
   have hnw := (R.off r hr).1
   have now := fun i hi ↦ R.now H h (hin i hi)
-  refine ⟨fun i hi ↦ (now i hi).2.1, by unfold NoWrap at hnw ⊢; omega, fun i hi hx ↦ (now i hi).2.2.2.2.2 (callee_off H h hSr hx), GotApart.mono hg fun p hp ↦ ?_, fun i hi ↦ ⟨(now i hi).2.2.1, fun hq ↦ ?_⟩⟩
+  refine ⟨fun i hi ↦ (now i hi).2.1, by unfold NoWrap at hnw ⊢; omega, fun i hi hx ↦ (now i hi).2.2.2.2.2 (stk_ret H (h.callee_ret H (by omega) (by have := H.depth; omega) hx)), ProverX64V3Clmul.Runtime.GotApart.mono hg fun p hp ↦ ?_, fun i hi ↦ ⟨(now i hi).2.2.1, fun hq ↦ ?_⟩⟩
   · unfold InRange at hp ⊢; omega
   · obtain ⟨-, -, -, hsc, -, -⟩ := now i hi
     have hi' := hin i hi
