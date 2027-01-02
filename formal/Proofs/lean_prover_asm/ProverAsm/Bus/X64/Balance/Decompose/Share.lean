@@ -71,7 +71,7 @@ def zKW : List Write := [slotW 56 (.var 31), slotW 208 (.var 157), slotW 728 (.v
 def zKh : Cut2 := zCut 5337 [(150, 40)] zKR zKW [7]
 
 /-- **A coordinate of the scan** (5340): region 8 the coordinate (32 bytes, read-only) at R14 + RSI. -/
-def zK : Cut2 := zCut 5340 [(150, 40), (156, 32)] zKR zKW [7, 8] [(addS (.var 152) (.var 155), 8, 0)]
+def zK : Cut2 := zCut 5340 [(150, 40), (156, 32)] zKR zKW [7, 8] [(adS (.var 152) (.var 155), 8, 0)]
 
 /-! ## The slots -/
 
@@ -98,7 +98,7 @@ def zSk : Cut2 := zCut 5451 [(163, 32)] zSR zSW [7] [(.var 160, 7, 8)]
 8 `public[s]` (16 bytes, read-only). -/
 def zSp : Cut2 :=
   zCut 5456 [(163, 32), (164, 16)] (zSR ++ [(.rdi, .var 162)]) (zSW ++ [⟨7, 8, 8, .var 162⟩]) [7, 8]
-    [(.var 160, 7, 8), (addS (.var 38) (.bin .shl .W64 (.var 162) (.lit 4)), 8, 0)]
+    [(.var 160, 7, 8), (adS (.var 38) (.bin .shl .W64 (.var 162) (.lit 4)), 8, 0)]
 
 /-- The slot's value at `272` (ghosts 165 to 167). -/
 def zVW : List Write := [slotW 272 (.var 165), slotW 280 (.var 166), slotW 288 (.var 167)]
@@ -124,7 +124,7 @@ to 172). -/
 def zT : Cut2 :=
   zCut 5493 [(140, 16), (173, 24), (174, 24)] [(.r13, .var 168), (.rax, .var 169), (.rbx, .var 172)]
     (zSW ++ [slotW 208 (.var 170), slotW 216 (.var 171)]) [7, 8, 9]
-    (nibA :: [(addS (.var 168) (.var 169), 8, 16), (addS (.var 158) (.var 169), 9, 16)]) [] []
+    (nibA :: [(adS (.var 168) (.var 169), 8, 16), (adS (.var 158) (.var 169), 9, 16)]) [] []
     [alignFact 7 16]
 
 /-- The share at `208` and in RBX. -/
@@ -161,7 +161,7 @@ at R15 + RDX − 16 and RBX + RDX − 16; RDX the offset (ghost 185), RSI the pa
 def zP0 : Cut2 :=
   zCut 5589 [(140, 16), (190, 48), (191, 48)]
     (zPR ++ [(.rdx, .var 185), (.rsi, .var 186), (.rax, .var 189)]) (zHW) [7, 8, 9]
-    (nibA :: [(addS (.var 178) (.var 185), 8, 16), (addS (.var 179) (.var 185), 9, 16)]) [] []
+    (nibA :: [(adS (.var 178) (.var 185), 8, 16), (adS (.var 179) (.var 185), 9, 16)]) [] []
     [alignFact 7 16]
     [(.mm0, [.var 187, .var 188])]
 
@@ -171,7 +171,7 @@ def zP1 : Cut2 :=
   zCut 5646 [(140, 16), (190, 48), (191, 48)]
     (zPR ++ [(.r8, .var 185), (.r9, .var 186), (.rax, .var 189), (.rdx, .var 192), (.rsi, .var 193),
       (.rdi, .var 194)]) (zHW) [7, 8, 9]
-    (nibA :: [(addS (.var 178) (.var 185), 8, 40), (addS (.var 179) (.var 185), 9, 40)]) [] []
+    (nibA :: [(adS (.var 178) (.var 185), 8, 40), (adS (.var 179) (.var 185), 9, 40)]) [] []
     [alignFact 7 16]
     [(.mm0, [.var 187, .var 188])]
 
@@ -181,7 +181,7 @@ def zP2 : Cut2 :=
   zCut 5713 [(140, 16), (190, 48), (191, 48)]
     ([(.r15, .var 178), (.rbx, .var 179), (.r9, .var 185), (.r12, .var 186), (.rax, .var 189),
       (.rdx, .var 192), (.rsi, .var 193), (.rdi, .var 194), (.r8, .var 197)]) (zHW) [7, 8, 9]
-    (nibA :: [(addS (.var 178) (.var 185), 8, 40), (addS (.var 179) (.var 185), 9, 40)]) [] []
+    (nibA :: [(adS (.var 178) (.var 185), 8, 40), (adS (.var 179) (.var 185), 9, 40)]) [] []
     [alignFact 7 16]
     [(.mm0, [.var 187, .var 188]), (.mm1, [.var 195, .var 196])]
 

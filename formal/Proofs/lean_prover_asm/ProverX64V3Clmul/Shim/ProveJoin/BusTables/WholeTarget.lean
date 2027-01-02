@@ -179,7 +179,7 @@ theorem busToTables [Host] : BusToTables := by
   have hpw : PowersSpec rt (rt.budget + 512) := ProverAsm.Bus.X64.TableInputs.powersSpec p2 mal (show rt.budget + 160 ≤ _ by omega)
   have hdu := ProverAsm.Transcript.X64Tier.Duplex.duplex_spec p3
   -- the start
-  obtain ⟨σ1, lines, ownB, s, sp, bytes, pv, b, C1, hpc, hrbx, run1, hg, hP, hpv, hqB, hrest, N⟩ := entry A B hI (by omega)
+  obtain ⟨σ1, lines, ownB, s, sp, bytes, pv, b, C1, hhu, hpc, hrbx, run1, hg, hP, hpv, hqB, hrest, N⟩ := entry A B hI (by omega)
   obtain ⟨⟨t, ht, hW⟩, -⟩ := id A.start
   obtain ⟨t1, t2, t3, t4, t5⟩ := A.transcript
   have run0 := run1
@@ -234,7 +234,7 @@ theorem busToTables [Host] : BusToTables := by
     have TC : TableCall rt (S - 2944) σ'' T' pool' wp' tb cell { sc' with lines := _ } ta st'.data := table_call C2 V N2 _ rfl D hP2 (by
         have := ProverAsm.Transcript.X64Tier.sampled_ground sp
         rwa [hdraw] at this) hpf A.call.threads hh (fun c hc hn hB ↦ (List.nodup_append.mp nd1).2.2 c ((hbl c hc).resolve_left hn) c hB rfl) (fun c hc e ↦ hqB c hc (.inl e)) i3 i2
-      (by rw [i4]; exact f.word rfl (by decide) G0.point.1) i5 i6
+      (by rw [i4]; exact f.word rfl (by decide) G0.point.1) i5 i6 (fun q hq ↦ hk.hole q hq (hhu q hq))
     have hst := tableStart_run run1
     rw [hdraw] at hst
     refine ⟨W, z, ps, a.ps.sponge, σ'', T', pool', wp', _, _, a, s, (ProverAsm.Statement.Transcript.sampled sp).1, duplexed sp, bytes, ta, q, stack, bufs, zb, h1, ?_, A.start, t1, ?_, C2.kept, TC, rfl, callArgs_inputs V _ b g _, fun t ht ↦ ?_,

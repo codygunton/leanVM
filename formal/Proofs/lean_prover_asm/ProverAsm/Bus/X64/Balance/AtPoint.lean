@@ -57,31 +57,45 @@ theorem stageOf_abort {F : List Directive} {lo hi : Nat} (h : StageStop (stageOf
 def balanceCallees : List Label := (((callsIn balanceCode 0 balanceCode.length).filterMap (·.2)).filter fun l ↦ l ∉ stopEntries ∧ '@' ∉ l.toList).dedup
 
 omit [Host] in
-theorem products_callee : proveProductsLabel ∈ balanceCallees := by heavy_decide
+/-- A callee, by a call of it at directive `i` and its name. -/
+theorem callee_of {l : Label} (i : Nat) (h1 : (i, some l) ∈ callsIn balanceCode 0 balanceCode.length) (h2 : l ∉ stopEntries) (h3 : '@' ∉ l.toList) : l ∈ balanceCallees :=
+  List.mem_dedup.mpr (List.mem_filter.mpr ⟨List.mem_filterMap.mpr ⟨_, h1, rfl⟩, decide_eq_true ⟨h2, h3⟩⟩)
 
 omit [Host] in
-theorem send_callee : ProverAsm.Contract.Bus.BalanceCallees.sendLabel ∈ balanceCallees := by heavy_decide
+theorem products_callee : proveProductsLabel ∈ balanceCallees := callee_of 3466 (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
 omit [Host] in
-theorem scalar_callee : ProverAsm.Statement.TranscriptTier.addScalarSym ∈ balanceCallees := by heavy_decide
+theorem send_callee : ProverAsm.Contract.Bus.BalanceCallees.sendLabel ∈ balanceCallees := callee_of 5283 (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
 omit [Host] in
-theorem fold_callee : ProverAsm.Contract.Bus.BalanceCallees.foldHalvesLabel ∈ balanceCallees := by heavy_decide
+theorem scalar_callee : ProverAsm.Statement.TranscriptTier.addScalarSym ∈ balanceCallees := callee_of 5837 (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
 omit [Host] in
-theorem mle_callee : ProverAsm.Contract.Commit.MleEvalPar.mleEvalParLabel ∈ balanceCallees := by heavy_decide
+theorem fold_callee : ProverAsm.Contract.Bus.BalanceCallees.foldHalvesLabel ∈ balanceCallees := callee_of 5867 (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
 omit [Host] in
-theorem reserve_callee : ProverAsm.Statement.RawVec.coreReserveSym ∈ balanceCallees := by heavy_decide
+theorem pair_callee : ProverAsm.Contract.Bus.BalanceCallees.pairGrowOneLabel ∈ balanceCallees := callee_of 5020 (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
 omit [Host] in
-theorem term_grow_callee : ProverAsm.Contract.Bus.BalanceCallees.termGrowOneLabel ∈ balanceCallees := by heavy_decide
+theorem claims_callee : ProverAsm.Contract.Bus.BalanceCallees.columnClaimGrowOneLabel ∈ balanceCallees := callee_of 5306 (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
 omit [Host] in
-theorem block_grow_callee : ProverAsm.Contract.Bus.BalanceCallees.leafBlockGrowOneLabel ∈ balanceCallees := by heavy_decide
+theorem form_callee : ProverAsm.Contract.Bus.Callees.accumulateFormLabel ∈ balanceCallees := callee_of 5217 (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
 omit [Host] in
-theorem layout_callee : ProverAsm.Contract.Bus.LeafLayout.leafLayoutLabel ∈ balanceCallees := by heavy_decide
+theorem mle_callee : ProverAsm.Contract.Commit.MleEvalPar.mleEvalParLabel ∈ balanceCallees := callee_of 5273 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+omit [Host] in
+theorem reserve_callee : ProverAsm.Statement.RawVec.coreReserveSym ∈ balanceCallees := callee_of 1620 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+omit [Host] in
+theorem term_grow_callee : ProverAsm.Contract.Bus.BalanceCallees.termGrowOneLabel ∈ balanceCallees := callee_of 2069 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+omit [Host] in
+theorem block_grow_callee : ProverAsm.Contract.Bus.BalanceCallees.leafBlockGrowOneLabel ∈ balanceCallees := callee_of 1156 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+omit [Host] in
+theorem layout_callee : ProverAsm.Contract.Bus.LeafLayout.leafLayoutLabel ∈ balanceCallees := callee_of 75 (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
 /-- **A refused allocation inside a function that the code `F` calls** is a named end of its stage. -/
 theorem stageOf_refused {F : List Directive} {lo hi : Nat} {d : List ClaimSite} {l : Label} (hl : l ∈ (((callsIn F lo hi).filterMap (·.2)).filter fun l ↦ l ∉ stopEntries ∧ '@' ∉ l.toList).dedup)

@@ -36,7 +36,7 @@ open ProverAsm.Statement.TranscriptTier (rootObserved)
 section
 variable [Host]
 
-/-- **The run from 3267 to 3748 with its cuts.** `commit` is the state at 3267, `n` the log-size of the committed stack, `Gc` the stage of the commitment, and `Eo root` the ends after 3673, where the state is `root`. At 3748 the words of `keptWords` are as at 3267, and RBP is the one at 1696. -/
+/-- **The run from 3267 to 3748 with its cuts.** `commit` is the state at 3267, `n` the log-size of the committed stack, `Gc` the stage of the commitment, and `Eo root` the ends after 3673, where the state is `root`. At 3748 the words of `lateWords` are as at 3267, and RBP is the one at 1696. -/
 def PacketRun (Gc : Stage) (Eo : MachineState → MachineState → Prop) (k kc : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (msg : List K) (sponge : Sponge) (proof : List UInt8) (pv : ProverAsm.Statement.TranscriptTier.VecHdr) (n : Nat) (commit : MachineState) : Prop :=
   Eventually (step1 Host.exe) (fun transform => StageStop Gc commit transform ∨
@@ -73,7 +73,7 @@ def PacketRun (Gc : Stage) (Eo : MachineState → MachineState → Prop) (k kc :
                         KsAt st.data.dmem (proveCommitLoc.msg commit.data) msg ∧
                         (∀ i < 168, st.data.dmem.get? (frameAt rooted.data 2192 + BitVec.ofNat 64 i) =
                           rooted.data.dmem.get? (frameAt rooted.data 2720 + BitVec.ofNat 64 i)) ∧
-                        WordsKept commit.data st.data ∧ reg st.data .rbp = BitVec.ofNat 64 (frameWord commit.data 1696))
+                        WordsKept commit.data st.data lateWords ∧ reg st.data .rbp = BitVec.ofNat 64 (frameWord commit.data 1696))
                         evaluated) eval) sampled) sample) rooted) root) transformed) transform) commit
 
 /-- A piece of the run from a state that `s0` reaches: each state at its end is reached from `s0` too. -/
@@ -100,7 +100,7 @@ theorem rooted_to_packet {N : MachineState → Prop} {k kv kh kr kx Sr S : Nat} 
     (hmle : ∀ n, n = proveCommitLoc.logN m0 → MleEnds M rt Sr cell (sc.tbs 0) sc.off T msg.length n)
     (h : CommitPre rt S σ T pool wp cell sc proveCommitLoc msg m0) (e : OodEntry S σ T pool wp cell sc msg sponge proof pv p m0) {rooted : MachineState}
     (hpc : rooted.pc = Host.addrOf (k + 3677)) (hat : AtOodHeld rt S σ T pool wp cell sc msg sponge proof pv m0 rooted.data)
-    (hmsg : proveOodLoc.stack rooted.data = proveCommitLoc.msg m0) (hkept : WordsKept m0 rooted.data) (h0 : Reaches s0 rooted) :
+    (hmsg : proveOodLoc.stack rooted.data = proveCommitLoc.msg m0) (hkept : WordsKept m0 rooted.data lateWords) (h0 : Reaches s0 rooted) :
     let point := (sampledN (rootObserved sponge (commitRoot m0 msg)) (proveCommitLoc.logN m0)).1
     Eventually (step1 Host.exe) (fun sample => N sample ∨
       sample.pc = Kraken.label! ProverAsm.Statement.TranscriptTier.sampleVecSym ∧
@@ -123,7 +123,7 @@ theorem rooted_to_packet {N : MachineState → Prop} {k kv kh kr kx Sr S : Nat} 
                 KsAt st.data.dmem (proveCommitLoc.msg m0) msg ∧
                 (∀ i < 168, st.data.dmem.get? (frameAt rooted.data 2192 + BitVec.ofNat 64 i) =
                   rooted.data.dmem.get? (frameAt rooted.data 2720 + BitVec.ofNat 64 i)) ∧
-                WordsKept m0 st.data ∧ reg st.data .rbp = BitVec.ofNat 64 (frameWord m0 1696))
+                WordsKept m0 st.data lateWords ∧ reg st.data .rbp = BitVec.ofNat 64 (frameWord m0 1696))
                 evaluated) eval) sampled) sample) rooted := by
   obtain ⟨m, pc⟩ := rooted
   obtain rfl : pc = _ := hpc
@@ -207,8 +207,17 @@ theorem commit_to_packet {Eo : MachineState → MachineState → Prop} {k kn ks 
   · exact .inl (hEo _ _ (Tied.named hs h4))
   exact .inr ⟨d1, d2, rooted_to_packet (N := Eo ⟨m1, Host.addrOf (k + 3673)⟩) (hEo _) hp hkv hpx hpr hkh hmal hrea (by omega) (by omega) (by omega) hlen (fun n hn => hn ▸ hmle) h e d1 d2 d3 d4 h4⟩
 
-/-- **From the build's end to the packet**, the stops named. -/
-theorem build_to_packet {Eo : MachineState → MachineState → Prop} {k kn ks kf kg kc kv kh : Nat} {M : SubSite} (hEo : ∀ root s, StageStop (oodCallStage kh kv M) root s → Eo root s)
+/-- The public input's digest in the frame, from the transcript's start on: `(offset from RSP, lane)`. -/
+def inputSlots (pi : Digest256) : List (Nat × BitVec 64) := [(912, pi[0].toBitVec), (1336, pi[1].toBitVec), (128, pi[2].toBitVec), (904, pi[3].toBitVec)]
+
+omit [Host] in
+/-- The transcript's start writes them. -/
+theorem inputSlots_mem [Kraken.Labels] (pi : Digest256) (m : MachineData) : ∀ w ∈ inputSlots pi, w ∈ ProverAsm.Contract.Transcript.initWords pi m :=
+  List.forall_mem_cons.2 ⟨.tail _ (.tail _ (.head _)), List.forall_mem_cons.2 ⟨.tail _ (.tail _ (.tail _ (.head _))), List.forall_mem_cons.2 ⟨.tail _ (.tail _ (.tail _ (.tail _ (.head _)))),
+    List.forall_mem_cons.2 ⟨.tail _ (.head _), fun _ h => nomatch h⟩⟩⟩⟩
+
+/-- **From the build's end to the packet**, the stops named, with the public input's lanes in the frame at the commitment's start. -/
+theorem build_to_packet_input {Eo : MachineState → MachineState → Prop} {k kn ks kf kg kc kv kh : Nat} {M : SubSite} (hEo : ∀ root s, StageStop (oodCallStage kh kv M) root s → Eo root s)
     (hP : ProverAsm.Commit.X64.Absorb.CodePlaced commitCode) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k)
     (hkn : Placed ProverX64V3Clmul.Commit.MerkleBuilderNew.code kn) (hks : Placed ProverX64V3Clmul.Ntt.AdditiveNttF64Standard.code ks)
     (hkf : Placed ProverX64V3Clmul.Commit.MerkleBuilderFinish.code kf) (hkg : Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kg)
@@ -220,6 +229,7 @@ theorem build_to_packet {Eo : MachineState → MachineState → Prop} {k kn ks k
     (hmle : MleEnds M rt (transformStack S0) cell (sc.tbs 0) sc.off T msg.length (proveCommitLoc.logN m))
     (b : At2656 rt S σ T pool wp cell sc msg iv pi p len w m) (hI : ImageSource S σ T cell sc m) (h4 : proveCommitLoc.rate m ≤ 4) :
     Eventually (step1 Host.exe) (fun commit => StageStop (transcriptStage kh) ⟨m, Host.addrOf (k + 2656)⟩ commit ∨ commit.pc = Host.addrOf (k + 3267) ∧ ∃ σ' pv,
+      (∀ w ∈ inputSlots pi, WordAt commit.data.dmem (frameAt m w.1) 8 w.2.toNat) ∧
       proveCommitLoc.msg commit.data = proveCommitLoc.msg m ∧
       proveCommitLoc.logN commit.data = proveCommitLoc.logN m ∧ proveCommitLoc.rate commit.data = proveCommitLoc.rate m ∧
       CommitPre rt S σ' T pool wp cell sc proveCommitLoc msg commit.data ∧
@@ -257,7 +267,9 @@ theorem build_to_packet {Eo : MachineState → MachineState → Prop} {k kn ks k
     have hl := (by decide +kernel : ∀ o ∈ keptWords, ∀ i < 8, (8 ≤ o + i ∧ o + i < 2888) ∧ ∀ s ∈ lateSlots, o + i < s.1 ∨ s.1 + s.2 ≤ o + i) o ho i hi
     rw [show frameAt m o + BitVec.ofNat 64 i = frameAt m (o + i) from addr_add _ _ _]
     exact hfr _ hl.1 hl.2⟩
-  refine .inr ⟨rfl, σ', pv, hmsg, hlog, hrate, hc, hI', he, hkept, hst, ?_⟩
+  refine .inr ⟨rfl, σ', pv, fun w hw => ?_, hmsg, hlog, hrate, hc, hI', he, hkept, hst, ?_⟩
+  · rw [show frameAt m w.1 = frameAt m1 w.1 by unfold frameAt; rw [hr1]]
+    exact hq.words w (inputSlots_mem _ _ w hw)
   rw [← hlog]
   have hlen := announcedBytes_length m
   rw [← hlog] at hmle
@@ -267,10 +279,35 @@ theorem build_to_packet {Eo : MachineState → MachineState → Prop} {k kn ks k
   exact commit_to_packet hEo hP hp hkn hks hkf hkg hkc hkv hkh hR hbudget hbc hSw hS hlen hmle hc he hmsg0 hI'
     (b.sizes.of_words fun o hm => hword o (List.mem_append_right _ hm)) h4
 
+/-- **From the build's end to the packet**, the stops named. -/
+theorem build_to_packet {Eo : MachineState → MachineState → Prop} {k kn ks kf kg kc kv kh : Nat} {M : SubSite} (hEo : ∀ root s, StageStop (oodCallStage kh kv M) root s → Eo root s)
+    (hP : ProverAsm.Commit.X64.Absorb.CodePlaced commitCode) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k)
+    (hkn : Placed ProverX64V3Clmul.Commit.MerkleBuilderNew.code kn) (hks : Placed ProverX64V3Clmul.Ntt.AdditiveNttF64Standard.code ks)
+    (hkf : Placed ProverX64V3Clmul.Commit.MerkleBuilderFinish.code kf) (hkg : Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kg)
+    (hkc : Placed ProverX64V3Clmul.Commit.MerkleProgressClosure02.code kc) (hkv : Placed ProverX64V3Clmul.Transcript.ProverStateSampleVec.code kv)
+    (hkh : Placed ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code kh) {rt : Runtime} {S S0 Sw Sd : Nat}
+    {σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K} {iv pi : Digest256} {p : BitVec 64} {len : Nat} {w : BitVec 64}
+    {m : MachineData} (hR : RuntimeContracts rt S0 Sw (sc.tbs 0) cell sc.off) (hbudget : rt.budget = S0) (hbc : BcmpSpecDf S0) (hSw : jobStack S0 ≤ Sw)
+    (hS : commitStack S0 ≤ S) (hdrop : DropTraceSpecNoStop rt Sd) (hSd : Sd + 8 ≤ S)
+    (hmle : MleEnds M rt (transformStack S0) cell (sc.tbs 0) sc.off T msg.length (proveCommitLoc.logN m))
+    (b : At2656 rt S σ T pool wp cell sc msg iv pi p len w m) (hI : ImageSource S σ T cell sc m) (h4 : proveCommitLoc.rate m ≤ 4) :
+    Eventually (step1 Host.exe) (fun commit => StageStop (transcriptStage kh) ⟨m, Host.addrOf (k + 2656)⟩ commit ∨ commit.pc = Host.addrOf (k + 3267) ∧ ∃ σ' pv,
+      proveCommitLoc.msg commit.data = proveCommitLoc.msg m ∧
+      proveCommitLoc.logN commit.data = proveCommitLoc.logN m ∧ proveCommitLoc.rate commit.data = proveCommitLoc.rate m ∧
+      CommitPre rt S σ' T pool wp cell sc proveCommitLoc msg commit.data ∧
+      ImageSource S σ' T cell sc commit.data ∧
+      OodEntry S σ' T pool wp cell sc msg (announced (ProverAsm.Statement.Transcript.seeded iv pi) (sizesOf m)) (announcedBytes (sizesOf m)) pv 8 commit.data ∧
+      WordsKept m commit.data ∧
+      (Still S σ m (traceBlocks m.dmem (frameAt m 536)) σ' commit.data ∧ ∀ q, InRegions (pv.block 1) q → Lent σ m (traceBlocks m.dmem (frameAt m 536)) q) ∧
+      PacketRun (commitStage (transformCalls kg kc) k kn ks kf) Eo k kc rt S σ' T pool wp cell sc msg (announced (ProverAsm.Statement.Transcript.seeded iv pi) (sizesOf m)) (announcedBytes (sizesOf m)) pv
+        (proveCommitLoc.logN m) commit) ⟨m, Host.addrOf (k + 2656)⟩ :=
+  (build_to_packet_input hEo hP hp hkn hks hkf hkg hkc hkv hkh hR hbudget hbc hSw hS hdrop hSd hmle b hI h4).mono fun _ h => h.imp_right fun ⟨h1, σ', pv, _, h2⟩ => ⟨h1, σ', pv, h2⟩
+
 end
 
 #guard_axioms rooted_to_packet
 #guard_axioms commit_to_packet
+#guard_axioms build_to_packet_input
 #guard_axioms build_to_packet
 
 end Deployment.C5.Target

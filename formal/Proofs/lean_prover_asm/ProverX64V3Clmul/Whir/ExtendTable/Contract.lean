@@ -53,6 +53,7 @@ structure ExtendPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (a :
   rsi : reg m .rsi = a.f
   rdx : reg m .rdx = BitVec.ofNat 64 a.fs.length
   vec : VecHdrAt m.dmem a.v a.h a.out.length
+  al8 : a.h.ptr.toNat % 8 = 0
   vals : BytesAt m.dmem a.h.ptr (a.out.flatMap E.toBytes)
   live : ∀ b ∈ a.h.block 24, b ∈ σ.live
   factors : ∀ i (h : i < a.fs.length), FactorAt m.dmem (off a.f (32 * i)) a.fs[i]
