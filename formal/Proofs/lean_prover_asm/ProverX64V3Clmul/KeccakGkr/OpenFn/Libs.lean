@@ -1,10 +1,9 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.Rows.Stack
-public import ProverX64V3Clmul.KeccakGkr.OpenFn.FoldJob
+public import ProverX64V3Clmul.KeccakGkr.OpenFn.OpenStart
 public import ProverX64V3Clmul.KeccakGkr.OpenFn.Round.NextRound
 public import ProverX64V3Clmul.KeccakGkr.OpenFn.SlotRound
-public import ProverX64V3Clmul.KeccakGkr.OpenFn.SumSite
 public import ProverX64V3Clmul.KeccakGkr.ProveLayer.ToSkip.Libs
 public import ProverX64V3Clmul.KeccakGkr.SlotFold.FoldSpec
 public import ProverX64V3Clmul.KeccakGkr.SlotWeights.Spec
@@ -30,7 +29,6 @@ namespace ProverX64V3Clmul.KeccakGkr.OpenFn
 open NativeRustcX64 hiding rcAddr
 open ProverAsm.Runtime hiding Disp eq_add_of_inRange line_pos
 open ProverAsm.Statement.TranscriptTier (addScalarStack)
-open ProverAsm.Statement.Commit.X64 (TlsByte)
 open ProverAsm.Contract.Bus.Rows (BusCalls)
 open ProverAsm.Contract.Prove.EntryImage (proveImageAll FixedByte)
 open ProverAsm.Runtime.X64.GrowOneCopies (f192GrowOneSym)
@@ -68,24 +66,17 @@ structure OpenLibs [Host] (S0 k : Nat) (c : OCall) : Prop where
   code : Placed openCode k
   budget : c.rt.budget = S0
   lib : Lib c S0
-  realloc : ReallocSpec c.rt S0
   rustAlloc : RustAllocSpec c.rt (S0 + 16)
-  tls : TlsGetAddrSpec c.rt (S0 + 16) c.X.tb
-  plt : PltJmp "__tls_get_addr"
   eqTable : EqTableAbort c.rt (calleeStack S0) c.X
-  slotWeights : SlotWeightsAbort c.rt (frameSize + stackFor 1 (calleeStack S0)) (calleeStack S0) c.X
+  start : ∃ kf kn kg ks k3, StartLib k c (S0 + 96) (frameSize + stackFor 1 (calleeStack S0)) (calleeStack S0) (claimRoom S0) S0 kf kn kg ks k3
   addScalar : AddScalarAt c.rt (S0 + 80)
   duplex : DuplexSpec
-  growGroups : GrowOneAbortFor growOneSym 24 8 c.rt (S0 + 96)
   growPoint : GrowOneAbortFor f192GrowOneSym 24 8 c.rt (S0 + 96)
   fold : ∀ σ T cp tab ch, FoldSpec c.rt (S0 + 96) σ T cp tab ch
   site : SiteLib c (claimRoom S0)
   threads : 128 * c.X.T < 2 ^ 63
   idx : WordAt c.m0.dmem (addrOf workerIdTlsIndexLabel + 8#64) 8 0
   vts : ∀ l ∈ openVts, NoWrap (addrOf l) (vtableCall + 8)
-  jobs : ∃ kf kn kg ks, JobsAt kf kn kg ks
-  sums : ∃ k3, Placed OpenStepSumsClosure03.code k3
-  groups : StepSums.FoldsPlaced
   rows : ∃ k1, Placed OpenRowsAndSumsClosure1.code k1
   first : ∃ k2, Placed OpenRowsAndSumsClosure12.code k2
   /-- Each callee's stack is below the frame. -/
@@ -196,50 +187,76 @@ theorem OpenCtx.libs (C : OpenCtx S0 Sw tb cell off k c) : OpenLibs S0 k c := by
   obtain ⟨_, f64⟩ := placed_in hL 6 6 rfl rfl
   have heq : EqTableAbort c.rt (calleeStack S0) c.X := ProveLayer.ToSkip.eqTable_at hL hC (by omega) (he.block.trans t1) t2 t3 (by omega)
   have hdS : claimRoom S0 + drainFrame + 8 ≤ c.dc.S := he.fits (show claimRoom S0 + 128 + 888 ≤ c.N by unfold claimRoom; omega)
+  have site : SiteLib c (claimRoom S0) := {
+    free := he.imgFree
+    cellNw := he.facts.ready.1.2.2.2.2.2.1
+    hole := fun σ m hm ↦ C.hole σ m hm.1
+    budget := by unfold claimRoom; omega
+    stack := hdS
+    drain := by
+      rw [t2, t3]
+      exact hC.2.1 _ (by unfold claimRoom; omega) (by unfold claimRoom; omega)
+    lone := by
+      rw [t1]
+      subst hb
+      exact ProverAsm.Contract.Prove.EntryImage.loneLib_of_contracts hC.1 C.calls.df.bcmp }
+  have rustAlloc : RustAllocSpec c.rt (S0 + 16) := ProverAsm.Runtime.X64.RustAlloc.rust_alloc_spec q1 u.2.2.2.2.1 h8 (Nat.le_refl _)
+  have duplex : DuplexSpec := ProverAsm.Transcript.X64Tier.Duplex.duplex_spec q2
+  have groups : StepSums.FoldsPlaced := fun N hN ↦ by
+    simp only [FoldGroup.chunkCounts, List.mem_cons, List.not_mem_nil, or_false] at hN
+    rcases hN with rfl | rfl | rfl | rfl
+    · exact ⟨_, f8⟩
+    · exact ⟨_, f16⟩
+    · exact ⟨_, f32⟩
+    · exact ⟨_, f64⟩
   exact {
     code := C.placed
     budget := hb
     lib := ⟨fits (by omega), h5, h6, h8, h9, h3, h1⟩
-    realloc := h7
-    rustAlloc := ProverAsm.Runtime.X64.RustAlloc.rust_alloc_spec q1 u.2.2.2.2.1 h8 (Nat.le_refl _)
-    tls := by rw [he.block, t1]; exact u.2.2.2.2.2.2.2.2.2.2.1
-    plt := h12
+    rustAlloc := rustAlloc
     eqTable := heq
-    slotWeights := fun σ lines D sh cl pp wp first count hfit m hm ↦ (SlotWeights.sw_in q3 heq (contracts_up hC.1 (by unfold stackFor; omega)).2.2.2.2.1 (contracts_up hC.1 (by unfold stackFor; omega)).2.2.2.2.2.2.2.2.1
-      (fun _ _ _ st _ _ _ h ↦ .of_raw h.1 h.2) (fun h ↦ absurd hfit h) hm).mono fun st ↦ Or.imp_left fun ⟨a, b, h⟩ ↦ ⟨a, b, h, by
-        obtain ⟨_, _, σ', _, hF, -⟩ := h
-        exact holeKept_of C.hole hF.2.1⟩
+    start := by
+      obtain ⟨v1, -, v3, -, v5, v6, v7, v8, v9, -, v11, -, -⟩ := contracts_up hC.1 (show S0 ≤ S0 + 96 by omega)
+      exact ⟨kf, kn, kg, ks, _, {
+        code := C.placed
+        lib := ⟨fits (by omega), v5, v6, v8, v9, v3, v1⟩
+        realloc := v7
+        grow := fun _ _ _ ⟨hm, hf⟩ ↦ (ProverAsm.Runtime.X64.GrowOneKg.grow_one_run q4 (ProverAsm.Runtime.X64.FinishGrowKg.fg_spec q5 h5 h7 (S := S0 + 48) (Nat.le_refl _)) (by omega) hm).mono
+          fun _ h ↦ h.imp_right fun h ↦ (h.2 hf).alloc
+        rustAlloc := ProverAsm.Runtime.X64.RustAlloc.rust_alloc_spec q1 (contracts_up hC.1 (show S0 ≤ S0 + 96 - 16 by omega)).2.2.2.2.1 v8 (by omega)
+        tls := by rw [he.block, t1]; exact v11
+        plt := h12
+        duplex := duplex
+        weights := fun σ lines D sh cl pp wp first count hfit m hm ↦ (SlotWeights.sw_in q3 heq (contracts_up hC.1 (by unfold stackFor; omega)).2.2.2.2.1 (contracts_up hC.1 (by unfold stackFor; omega)).2.2.2.2.2.2.2.2.1
+          (fun _ _ _ st _ _ _ h ↦ .of_raw h.1 h.2) (fun h ↦ absurd hfit h) hm).mono fun st ↦ Or.imp_left fun ⟨a, b, h⟩ ↦ ⟨a, b, h, by
+            obtain ⟨_, _, σ', _, hF, -⟩ := h
+            exact holeKept_of C.hole hF.2.1⟩
+        room := ⟨by omega, Nat.le_refl _, fits (by
+          have e1 : stackFor 1 (calleeStack S0) = 240 * 1 + (max S0 24 + 280) := rfl
+          have e3 : SlotWeights.frameBytes = 128 := rfl
+          omega)⟩
+        site := site
+        jobs := ⟨r2, r3, q7, r4⟩
+        sums := r5
+        groups := groups
+        claims := ⟨by
+          have e : BitFold.newStack S0 = BitFold.newFrame + S0 := rfl
+          have e' : 216 + BitFold.newFrame ≤ 7536 := by decide
+          unfold claimRoom
+          omega, Nat.le_of_eq hb, by
+          have e : StepSums.fsz StepSums.L1 + FoldGroup.frame 64 ≤ 7536 := by decide +kernel
+          rw [hb]
+          unfold StepSums.stackRoom claimRoom
+          omega⟩
+        vts := ⟨he.vts _ (by decide), he.vts _ (by decide)⟩ }⟩
     addScalar := ProveLayer.ToSkip.addScalar_at hL hC C.hole
-    duplex := ProverAsm.Transcript.X64Tier.Duplex.duplex_spec q2
-    growGroups := fun _ _ _ ⟨hm, hf⟩ ↦ (ProverAsm.Runtime.X64.GrowOneKg.grow_one_run q4 (ProverAsm.Runtime.X64.FinishGrowKg.fg_spec q5 h5 h7 (S := S0 + 48) (Nat.le_refl _)) (by omega) hm).mono
-      fun _ h ↦ h.imp_right fun h ↦ (h.2 hf).alloc
+    duplex := duplex
     growPoint := Layer.Bind.f192_grow_abort q6 q7 h5 h7 (Nat.le_refl _)
     fold := fun σ T cp tab ch ↦ SlotFold.Fold.fold_spec q8 q9 r1 q5 h5 h7 (Nat.le_refl _)
-    site := {
-      free := he.imgFree
-      cellNw := he.facts.ready.1.2.2.2.2.2.1
-      hole := fun σ m hm ↦ C.hole σ m hm.1
-      budget := by unfold claimRoom; omega
-      stack := hdS
-      drain := by
-        rw [t2, t3]
-        exact hC.2.1 _ (by unfold claimRoom; omega) (by unfold claimRoom; omega)
-      lone := by
-        rw [t1]
-        subst hb
-        exact ProverAsm.Contract.Prove.EntryImage.loneLib_of_contracts hC.1 C.calls.df.bcmp }
+    site := site
     threads := by omega
     idx := he.facts.index _ (by decide +kernel)
     vts := he.vts
-    jobs := ⟨kf, kn, kg, ks, r2, r3, q7, r4⟩
-    sums := ⟨_, r5⟩
-    groups := fun N hN ↦ by
-      simp only [FoldGroup.chunkCounts, List.mem_cons, List.not_mem_nil, or_false] at hN
-      rcases hN with rfl | rfl | rfl | rfl
-      · exact ⟨_, f8⟩
-      · exact ⟨_, f16⟩
-      · exact ⟨_, f32⟩
-      · exact ⟨_, f64⟩
     rows := ⟨_, r6⟩
     first := ⟨_, r7⟩
     fits := fits

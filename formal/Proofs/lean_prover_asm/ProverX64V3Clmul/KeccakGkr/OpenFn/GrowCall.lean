@@ -45,7 +45,7 @@ theorem ORun.grow {R : MachineState → Prop} {sym : Label} {size align : Nat} (
     (cont : ∀ st' σ' h', st'.pc = retOf st.data → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → ORun c lines ((h'.ptr, size * h'.cap.toNat) :: keep) sp' pf' pv σ' st'.data →
       LSt c.dc 16 (KeepBut c σc st.data.dmem (InRegions (h0.block size)) fun _ ↦ False) [(0, 16), (o, o + 16)] st.data σ' st'.data →
       RawVecAt st'.data.dmem (c.l + BitVec.ofNat 64 o) h' → h'.cap.toNat = max (2 * h0.cap.toNat) 4 →
-      BytesAt st'.data.dmem h'.ptr (bytesOf st.data.dmem h0.ptr (size * h0.cap.toNat)) → Eventually (step1 Host.exe) R st') :
+      BytesAt st'.data.dmem h'.ptr (bytesOf st.data.dmem h0.ptr (size * h0.cap.toNat)) → h'.ptr.toNat % align = 0 → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   obtain ⟨hpre, hcr, hSi'⟩ := h.callPre he hr hdf hSi
   have hfr := he.frameOk.1
@@ -74,7 +74,7 @@ theorem ORun.grow {R : MachineState → Prop} {sym : Label} {size align : Nat} (
   have hrun := hg σc h0 st.data ⟨hgp, hfit⟩
   rw [← hpc] at hrun
   refine (eventually_reaches (s := st) hrun).bind fun st' ⟨h', hre⟩ ↦ ?_
-  rcases h' with ⟨h1, h2, σ', h', hpost, hraw', hcap, hsz', -, hbl', hbytes, hlv, hmv, hno', -, hhk, hdf'⟩ | hab'
+  rcases h' with ⟨h1, h2, σ', h', hpost, hraw', hcap, hsz', hal, hbl', hbytes, hlv, hmv, hno', -, hhk, hdf'⟩ | hab'
   · rw [hdi] at hpost hraw' hno'
     have hc' : h'.cap ≠ 0 := fun e ↦ by rw [e] at hcap; change 0 = _ at hcap; omega
     have hbk' : h'.block size = [(h'.ptr, size * h'.cap.toNat)] := ite_eq_right hc'
@@ -99,7 +99,7 @@ theorem ORun.grow {R : MachineState → Prop} {sym : Label} {size align : Nat} (
     have hA := h.after (bl' := (h'.ptr, size * h'.cap.toNat) :: keep) (D := fun _ ↦ False) (dr := [(0, 16), (o, o + 16)]) he hr hdf hSi hF h2 hdf' (List.mem_cons_self ..)
       (fun q hq ↦ hq.imp_right fun hq ↦ .inl ?_) (fun _ hq ↦ hq.elim) (fun q ⟨x, hx, hq⟩ ↦ ⟨x, hb.subset hx, hq⟩) (fun x hx ↦ ?_) (fun x hx ↦ ?_)
       (fun x hx ↦ ?_) (List.pairwise_cons.mpr ⟨fun x hx ↦ ?_, h.blApart.sublist hkeep⟩)
-    · exact cont st' σ' h' h1 (fun r hr' ↦ hpost.1.1 r hr') hA.1 hA.2 hraw' hcap hbytes
+    · exact cont st' σ' h' h1 (fun r hr' ↦ hpost.1.1 r hr') hA.1 hA.2 hraw' hcap hbytes hal
     · obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hq
       exact ⟨(o, o + 16), List.mem_cons_of_mem _ (List.mem_singleton_self _), o + i, by omega, by simp, by simp [hi], by rw [BitVec.add_assoc, ← BitVec.ofNat_add]⟩
     · by_cases e : x ∈ h0.block size
@@ -125,18 +125,18 @@ theorem AtCall.grow {A : MachineState → Prop} {sym : Label} {size align : Nat}
     {o : Nat} (hdi : reg st.data .rdi = c.l + BitVec.ofNat 64 o) (ho : 16 ≤ o) (ho' : o + 16 ≤ 840) {hd : VecHdr} (hraw : RawVecAt st.data.dmem (c.l + BitVec.ofNat 64 o) hd) (hb : (hd.block size).Sublist bl)
     {keep : List Region} (hkeep : keep.Sublist bl) (hnk : ∀ b ∈ hd.block size, b ∉ keep) (hsz : size * hd.cap.toNat < 2 ^ 63) (hfit : GrowFits size hd)
     (cont : ∀ st' σ' h', AtL k c lines ((h'.ptr, size * h'.cap.toNat) :: keep) sp' pf' pv σ' (i + 1) st' → Kp c σc [(0, 16), (o, o + 16)] (InRegions (hd.block size)) (fun _ ↦ False) σ' st st' →
-      RawVecAt st'.data.dmem (c.l + BitVec.ofNat 64 o) h' → h'.cap.toNat = max (2 * hd.cap.toNat) 4 → BytesAt st'.data.dmem h'.ptr (bytesOf st.data.dmem hd.ptr (size * hd.cap.toNat)) →
+      RawVecAt st'.data.dmem (c.l + BitVec.ofNat 64 o) h' → h'.cap.toNat = max (2 * hd.cap.toNat) 4 → h'.ptr.toNat % align = 0 → BytesAt st'.data.dmem h'.ptr (bytesOf st.data.dmem hd.ptr (size * hd.cap.toNat)) →
       BlSame keep st.data.dmem st'.data.dmem → Reaches s st' → Eventually (step1 Host.exe) (OutL k s A) st') : Eventually (step1 Host.exe) (OutL k s A) st := by
   refine withReach (P := fun st' ↦ (AllocAbort st' ∧ Reaches st st') ∨ ∃ σ' h', st'.pc = retOf st.data ∧ (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧
       ORun c lines ((h'.ptr, size * h'.cap.toNat) :: keep) sp' pf' pv σ' st'.data ∧
       LSt c.dc 16 (KeepBut c σc st.data.dmem (InRegions (hd.block size)) fun _ ↦ False) [(0, 16), (o, o + 16)] st.data σ' st'.data ∧
-      RawVecAt st'.data.dmem (c.l + BitVec.ofNat 64 o) h' ∧ h'.cap.toNat = max (2 * hd.cap.toNat) 4 ∧ BytesAt st'.data.dmem h'.ptr (bytesOf st.data.dmem hd.ptr (size * hd.cap.toNat)))
+      RawVecAt st'.data.dmem (c.l + BitVec.ofNat 64 o) h' ∧ h'.cap.toNat = max (2 * hd.cap.toNat) 4 ∧ BytesAt st'.data.dmem h'.ptr (bytesOf st.data.dmem hd.ptr (size * hd.cap.toNat)) ∧ h'.ptr.toNat % align = 0)
     (fun R hR ↦ H.run.grow hg hSi he H.rsp H.df H.pc hdi ho ho' hraw hb hkeep hnk hsz hfit (fun st' ha hr ↦ hR st' (.inl ⟨ha, hr⟩))
-      fun st' σ' h' a1 a2 a3 a4 a5 a6 a7 ↦ hR st' (.inr ⟨σ', h', a1, a2, a3, a4, a5, a6, a7⟩)) fun st' h' hre ↦ ?_
-  rcases h' with ⟨ha, hr⟩ | ⟨σ', h', a1, a2, a3, a4, a5, a6, a7⟩
+      fun st' σ' h' a1 a2 a3 a4 a5 a6 a7 a8 ↦ hR st' (.inr ⟨σ', h', a1, a2, a3, a4, a5, a6, a7, a8⟩)) fun st' h' hre ↦ ?_
+  rcases h' with ⟨ha, hr⟩ | ⟨σ', h', a1, a2, a3, a4, a5, a6, a7, a8⟩
   · exact .done _ (.inr (.inl (stop_sub (mem_subs hi hsym) h0 H.pc hr ha)))
   · have hoff : ∀ q, InRegions (hd.block size) q ∨ False → ¬scratchRet c.m0 c.N q := fun q hq ↦ hq.elim (fun ⟨b, hb', hq⟩ ↦ (H.run.block_off he (hb.subset hb') hq).1) False.elim
-    refine cont st' σ' h' (H.back he a1 a4 hoff a3) ⟨a2, a4⟩ a5 a6 a7 ((⟨a2, a4⟩ : Kp ..).bl he H.run (fun b' hb' ↦ hkeep.subset hb') fun b' hb' q hq ↦ ⟨fun ⟨b, hb1, hq'⟩ ↦ ?_, id⟩) (h0.trans hre)
+    refine cont st' σ' h' (H.back he a1 a4 hoff a3) ⟨a2, a4⟩ a5 a6 a8 a7 ((⟨a2, a4⟩ : Kp ..).bl he H.run (fun b' hb' ↦ hkeep.subset hb') fun b' hb' q hq ↦ ⟨fun ⟨b, hb1, hq'⟩ ↦ ?_, id⟩) (h0.trans hre)
     exact ProverX64V3Clmul.KeccakGkr.SlotWeights.live_disj H.run.frame.2.2.1 (H.run.blocks b' (hkeep.subset hb')).1 (H.run.blocks b (hb.subset hb1)).1 (fun e ↦ hnk b hb1 (e ▸ hb')) hq hq'
 
 end

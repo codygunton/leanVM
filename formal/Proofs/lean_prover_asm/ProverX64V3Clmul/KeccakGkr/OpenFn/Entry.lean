@@ -27,7 +27,7 @@ theorem _root_.ProverX64V3Clmul.KeccakGkr.Rows.OpenEntry.entry (h : OpenEntry rt
     { link := h.link
       index := h.index
       threads := by
-        show ∀ i < a.X.T, ∀ q, ProverAsm.Statement.Commit.X64.TlsByte ⟨a.X.tbs, a.X.off, a.lines⟩ i q → _
+        show ∀ i < a.X.T, ∀ q, TlsByte ⟨a.X.tbs, a.X.off, a.lines⟩ i q → _
         rw [h.thread.2.2]
         exact h.threads
       steps := (packLog_spec a.steps).1

@@ -402,15 +402,23 @@ end
 section
 variable [Host] {k k1 k2 S Sj Sa Sc : Nat} {c : OCall} {lines : Nat → BitVec 64 × Nat} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {s st : MachineState} {gamma : E} {inP suP : BitVec 64}
 
+/-- **From the steps' sums to the start of the first round** (directives `737` to `1224`), or a refused allocation. -/
+theorem SumsCut.toRound (C : StepsCtx k k1 k2 S Sj Sa c) (he : OEntry c) (heq : EqTableAbort c.rt Sc c.X) (hSc : 160 ≤ Sc) (hS : Fits c (frameSize + stackFor c.P Sc)) (H : SumsCut c lines inP suP gamma sp pf pv σ st.data)
+    (hpc : st.pc = Host.addrOf (k + 737)) (h0 : Reaches s st) :
+    Eventually (step1 Host.exe) (OutL k s fun st' ↦ Reaches s st' ∧ st'.pc = Host.addrOf (k + 1224) ∧ ∃ lines' P σ', P.inP = inP ∧ P.ptP.toNat % 8 = 0 ∧ RoundCut c 0 lines' P (firstStep c gamma) sp pf pv σ' st'.data) st := by
+  refine H.toMid C.lib C.code he heq hSc hS hpc h0 fun s1 σ1 lines1 P hP hal M p1 r1 ↦ ?_
+  refine M.toHead C.lib C.code he C.threads p1 r1 fun s2 σ2 sl pe ef M2 p2 r2 ↦ ?_
+  refine withReach (fun R hR ↦ (M2.dispatch C.code C.first he C.file C.site C.firstRoom p2).bind hR) fun s3 ⟨p3, lines3, σ3, M3⟩ r3 ↦ ?_
+  exact (M3.reduce C.lib C.code he C.threads p3 (r2.trans r3)).mono fun s4 ⟨r4, p4, σ4, M4⟩ ↦ .inl ⟨r4, p4, _, P, σ4, hP, hal, M4⟩
+
 /-- **From the steps' sums to the end of the rounds over the step** (directives `737` to `1883`), or a refused allocation. -/
 theorem SumsCut.steps (C : StepsCtx k k1 k2 S Sj Sa c) (he : OEntry c) (heq : EqTableAbort c.rt Sc c.X) (hSc : 160 ≤ Sc) (hS : Fits c (frameSize + stackFor c.P Sc)) (H : SumsCut c lines inP suP gamma sp pf pv σ st.data)
     (hpc : st.pc = Host.addrOf (k + 737)) (h0 : Reaches s st) :
     Eventually (step1 Host.exe) (OutL k s fun st' ↦ Reaches s st' ∧ st'.pc = Host.addrOf (k + 1883) ∧ ∃ lines' ptP x' sp' pf' pv' σ', StepsCut c lines' inP ptP x' sp' pf' pv' σ' st'.data) st := by
-  refine H.toMid C.lib C.code he heq hSc hS hpc h0 fun s1 σ1 lines1 P hP M p1 r1 ↦ ?_
-  refine M.toHead C.lib C.code he C.threads p1 r1 fun s2 σ2 sl pe ef M2 p2 r2 ↦ ?_
-  refine withReach (fun R hR ↦ (M2.dispatch C.code C.first he C.file C.site C.firstRoom p2).bind hR) fun s3 ⟨p3, lines3, σ3, M3⟩ r3 ↦ ?_
-  refine (M3.reduce C.lib C.code he C.threads p3 (r2.trans r3)).bind fun s4 ⟨r4, p4, σ4, M4⟩ ↦ ?_
-  refine (RoundCut.rounds C he c.nv (r := 0) (by omega) M4 p4 r4).mono fun s5 h5 ↦ h5.imp (fun ⟨r5, p5, l, x, a, b, d, e, h⟩ ↦ ⟨r5, p5, l, P.ptP, x, a, b, d, e, hP ▸ h⟩) id
+  refine (H.toRound C he heq hSc hS hpc h0).bind fun s1 h1 ↦ ?_
+  rcases h1 with ⟨r1, p1, l1, P, σ1, hP, -, M⟩ | h1
+  · exact (RoundCut.rounds C he c.nv (r := 0) (by omega) M p1 r1).mono fun s5 h5 ↦ h5.imp (fun ⟨r5, p5, l, x, a, b, d, e, h⟩ ↦ ⟨r5, p5, l, P.ptP, x, a, b, d, e, hP ▸ h⟩) id
+  · exact .done _ (.inr h1)
 
 end
 

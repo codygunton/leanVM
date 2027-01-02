@@ -1,5 +1,6 @@
 import ProverX64V3Clmul.Runtime.Witness.Joint.States.LayerTwo
 import ProverX64V3Clmul.KeccakGkr.Rows.Open
+import ProverAsm.Runtime.LibcWitness.HoleLib
 import ProverAsm.Heavy
 
 /-!
@@ -95,7 +96,8 @@ theorem instance_new {P : Nat} (hP : 5 ≤ P) {col : Array K} {cl first : Keccak
 /-- **The entry of `open::open` with two threads**, for one step and any sums and weights `ai` at the instance. -/
 theorem open_entry_of (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 0x100000) {col : Array K} (hcol : col.size = 32768) {cl : KeccakClaim} (hp : cl.point.length = 6) (hw : cl.weights.length = 1600)
     (hmu : cl.mu.length = 16) {inst : List E} (hi : inst.length = 9) {ai : AtInstance} {cwf bwf : Nat → Nat → E} (hin : ∀ P, P = 5 → InstanceAt ⟨fun n ↦ col.getD n 0, P, cl, eqTable inst, cwf, bwf⟩ ai) :
-    ∃ (a : OpenCall) (m : MachineData), a.X.T = 2 ∧ a.steps = 1 ∧ a.col = col ∧ a.claim = cl ∧ a.inst = inst ∧ a.moved.ai = ai ∧ OpenEntry (wrt B) S tbP cellW (C scratchDtpoffLabel) a m := by
+    ∃ (a : OpenCall) (m : MachineData), a.X.T = 2 ∧ a.steps = 1 ∧ a.col = col ∧ a.claim = cl ∧ a.inst = inst ∧ a.moved.ai = ai ∧ OpenEntry (wrt B) S tbP cellW (C scratchDtpoffLabel) a m ∧
+      (∀ p, a.Rd p → (m.dmem.get? p).isSome) ∧ NoneOf InHole m.dmem := by
   have hpk : packLog 1 = 5 := packLog_small (by decide)
   have hs1 : ai.sums.size = 1024 := (hin 5 rfl).size.trans (show 2 ^ (5 + 4) * 2 = 1024 by decide)
   obtain ⟨hs2, hs3⟩ := (hin 5 rfl).sizes
@@ -190,7 +192,8 @@ theorem open_entry_of (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 0x10
       exact fun b h ↦ live b (hb b h)
   have hd : ∀ q : BitVec 64, q.toNat < 0x5000000 → d.get? q = (dT G C esM).get? q := fun q hq ↦ s.same' q (fun ho ↦ by have := own_at ho; omega) fun ha ↦ by unfold Area at ha; omega
   let a : OpenCall := ⟨1, col, σ, XG C, (scW C).lines, InRange bA 262144, cl, inst, cwf, bwf, (qA, 6), (wA, 1600), movedA eq ai, cA, eA, iA, spongeZ, List.replicate 24 0, [], heapA⟩
-  refine ⟨a, mA d, rfl, rfl, rfl, rfl, rfl, rfl, ?_, Good.imageOff hF g hst hc, (loaded hF).link, fun l hl ↦ ?_, LayerTwo.threads_off hF hT, ?_, ?_, hw, hmu, ?_, he.symm, ?_, ?_, g.there.ready, ?_, ⟨tb_eq.symm, rfl, rfl⟩, show (0x21000008#64).toNat + 32 ≤ 2 ^ 64 by decide, fun p hp ↦ ?_⟩
+  refine ⟨a, mA d, rfl, rfl, rfl, rfl, rfl, rfl, ⟨?_, Good.imageOff hF g hst hc, (loaded hF).link, fun l hl ↦ ?_, LayerTwo.threads_off hF hT, ?_, ?_, hw, hmu, ?_, he.symm, ?_, ?_, g.there.ready, ?_, ⟨tb_eq.symm, rfl, rfl⟩, show (0x21000008#64).toNat + 32 ≤ 2 ^ 64 by decide, fun p hp ↦ ?_⟩,
+    fun p hp ↦ g.some' p (by have := rdn p hp; omega), fun q hq ↦ g.none' q (Nat.le_trans (by decide) hq.1)⟩
   · show OpenKPre _ _ _ _ _ _ ⟨packLog 1 + 4, 12⟩ _ _ _ _ _ _ _ _ _ _ _ _ _
     rw [hpk]
     exact pre
@@ -236,7 +239,7 @@ theorem open_entry_of (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 0x10
 theorem open_entry_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 0x100000) {col : Array K} (hcol : col.size = 32768) {cl : KeccakClaim} (hp : cl.point.length = 6) (hw : cl.weights.length = 1600)
     (hmu : cl.mu.length = 16) {inst : List E} (hi : inst.length = 9) (first : KeccakClaim) {bw : Array E} (hbw : bw.size = 4096) :
     ∃ (a : OpenCall) (m : MachineData), a.X.T = 2 ∧ a.steps = 1 ∧ a.col = col ∧ a.claim = cl ∧ a.inst = inst ∧ a.moved.ai = AtInstance.new (ProverAsm.Model.KeccakGkr.shapeOf 5) col first bw ∧
-      OpenEntry (wrt B) S tbP cellW (C scratchDtpoffLabel) a m :=
+      OpenEntry (wrt B) S tbP cellW (C scratchDtpoffLabel) a m ∧ (∀ p, a.Rd p → (m.dmem.get? p).isSome) ∧ NoneOf InHole m.dmem :=
   open_entry_of hF hT hS hcol hp hw hmu hi fun P hP ↦ by
     subst hP
     exact instance_new (Nat.le_refl 5) hbw
@@ -254,7 +257,7 @@ theorem open_rows_two : ∃ (_ : Host) (rt : Runtime) (S0 Sw : Nat) (tb cell : B
   obtain ⟨k, hk⟩ := hP.open'
   refine ⟨H, _, _, _, _, _, _, k, openStack 2400, hB, hk, Nat.le_refl _, rfl, fun state cl hp hw hmu inst hi ↦ ?_⟩
   obtain ⟨col, hs, hcol⟩ := column_exists 5 #[state]
-  obtain ⟨a, m, h1, h2, h3, h4, h5, -, h⟩ := open_entry_two (S := openStack 2400) (B := 2400) hF hT (by decide) hs hp hw hmu hi cl (bw := Array.replicate 4096 1) Array.size_replicate
+  obtain ⟨a, m, h1, h2, h3, h4, h5, -, h, -⟩ := open_entry_two (S := openStack 2400) (B := 2400) hF hT (by decide) hs hp hw hmu hi cl (bw := Array.replicate 4096 1) Array.size_replicate
   exact ⟨a, m, h1, h2, by rw [h3]; exact hcol, h4, h5, Nat.succ_pos _, h⟩
 
 #guard_axioms open_entry_two

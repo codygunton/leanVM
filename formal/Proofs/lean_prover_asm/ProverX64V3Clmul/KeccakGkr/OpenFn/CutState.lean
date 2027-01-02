@@ -249,6 +249,7 @@ structure SlotCut [Kraken.Labels] (c : OCall) (r : Nat) (lines : Nat → BitVec 
   pos : FW c m 392 (c.ps + 8#64).toNat
   slCap : FW c m 112 P.slices.2
   point : FW c m 88 P.point.2 ∧ FW c m 96 P.point.1.toNat ∧ FW c m 104 r
+  pointOk : P.point.1 ≠ 0 ∧ P.point.1.toNat % 8 = 0
   pointCap : r ≤ P.point.2 ∧ P.point.2 < 2 ^ 59
   caps : 64 * 2 ^ (6 - r) ≤ P.slices.2 ∧ 64 * 2 ^ (6 - r) ≤ P.weights.2
   slices : EsAt m.dmem P.slices.1 (x.slotSlices (2 ^ (6 - r)))

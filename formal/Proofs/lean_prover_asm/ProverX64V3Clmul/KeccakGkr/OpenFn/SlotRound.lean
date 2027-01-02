@@ -131,7 +131,7 @@ theorem slotCut_round (hp : Placed openCode k) (L : Lib c S) (he : OEntry c) (ha
     exact h.same D.stay.bl (m := 24 * P.point.2) (by unfold SlotPtrs.blocks; rw [ite_eq_right (by omega)]; simp [vecBlock]) (by omega)
   have fp0 : FWs c s1.data.dmem [(24, P.slices.1)] := D.ws.pick [0] rfl
   have fp1 : FWs c s1.data.dmem ((24, P.slices.1) :: Wpt P.point r) := fp0.append (fw1.pick [1, 2, 3] rfl)
-  refine bindR (slot_push (np := P.point) (rs := x.rs) (sl := P.slices.1) (keep := keep) hp he hg hSg D.at_ pm hrs.2 hr hpr hp59 fp1 D.ch hpt1) fun s2 ⟨np, σ2, R⟩ _ ↦ ?_
+  refine bindR (slot_push (np := P.point) (rs := x.rs) (sl := P.slices.1) (keep := keep) hp he hg hSg D.at_ pm hrs.2 hr hpr hp59 Q.pointOk.2 fp1 D.ch hpt1) fun s2 ⟨np, σ2, R⟩ _ ↦ ?_
   have hxl : (x.rs ++ [ch]).length = r + 1 := by rw [List.length_append, hrs.2]; rfl
   have E1 := R.point
   have E2 := R.ws
@@ -213,8 +213,24 @@ theorem slotCut_round (hp : Placed openCode k) (L : Lib c S) (he : OEntry c) (ha
   · have e6' : 2 ^ (6 - (r + 1)) = 2 ^ (5 - r) := by rw [show 6 - (r + 1) = 5 - r by omega]
     have H6 : s4.pc = Host.addrOf (k + 2748) := by have := H5.pc; rwa [ite_eq_right h5] at this
     refine .inl ⟨{ lt := by omega, body := H5.body, rax := rax, rcx := rcx, r12 := (W.reg (v := .var 2) (by simp [toSlR, h5]) rfl).trans (by rw [e6']; rfl), r13 := by rw [e6']; exact r13, r14 := r14, wordsA := wA, wordsC := wC, stepPt := sP, pos := FWof (fe.get 0 rfl) rfl, slCap := slC
-                   point := ⟨FWof (fe.get 14 rfl) (nat (by show np.2 < _; omega)), FWof (fe.get 15 rfl) rfl, FWof (fe.get 16 rfl) (nat (by omega))⟩, pointCap := ⟨E3, hnp⟩, caps := by rw [e6']; exact F.caps
+                   point := ⟨FWof (fe.get 14 rfl) (nat (by show np.2 < _; omega)), FWof (fe.get 15 rfl) rfl, FWof (fe.get 16 rfl) (nat (by omega))⟩, pointOk := ⟨(H3.run.frame.2.2.1.2.2 _ (H3.run.blocks (vecBlock np) (by simp [keep2])).1).2.2.1, R.al⟩, pointCap := ⟨E3, hnp⟩, caps := by rw [e6']; exact F.caps
                    slices := by rw [e6', T'.slices_eq]; exact sl4, weights := by rw [e6', T'.weights_eq]; exact wt4, pointAt := pt4, drive := hnx }, H6⟩
+
+/-- **The start of a later round over the slot**, `m` rounds on. -/
+theorem slots_upTo (hp : Placed openCode k) (L : Lib c S) (he : OEntry c) (hadd : AddScalarAt c.rt Sa) (hSa : Fits c (addScalarStack Sa)) (hdup : DuplexSpec) (hg : GrowOneAbortFor f192GrowOneSym 24 8 c.rt Sg) (hSg : Fits c Sg)
+    (hf : ∀ σ T cp tab ch, FoldSpec c.rt Sf σ T cp tab ch) (hSf : Fits c (Sf + 400)) (h8 : 8 ≤ Sf) : ∀ (m : Nat) {r : Nat} {P : SlotPtrs} {x : SlotState} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {st : MachineState}, r + m < 6 →
+      SlotCut c r lines P x sp pf pv σ st.data → st.pc = Host.addrOf (k + 2748) →
+      Eventually (step1 Host.exe) (OutL k st fun st' ↦ ∃ P x sp pf pv σ, SlotCut c (r + m) lines P x sp pf pv σ st'.data ∧ st'.pc = Host.addrOf (k + 2748)) st := by
+  intro m
+  induction m with
+  | zero => exact fun _ Q hpc ↦ .done _ (.inl ⟨_, _, _, _, _, _, Q, hpc⟩)
+  | succ m ih =>
+    intro r P x sp pf pv σ st h Q hpc
+    refine bindR (slotCut_round hp L he hadd hSa hdup hg hSg hf hSf h8 Q hpc) fun s1 ⟨P, x, sp, pf, pv, σ, h'⟩ _ ↦ ?_
+    rcases h' with ⟨Q', h'⟩ | ⟨h5, -⟩
+    · have h := ih (r := r + 1) (by omega) Q' h'
+      rwa [show r + 1 + m = r + (m + 1) by omega] at h
+    · omega
 
 /-- **All rounds over the slot**, from the round `r` on. -/
 theorem slots_run (hp : Placed openCode k) (L : Lib c S) (he : OEntry c) (hadd : AddScalarAt c.rt Sa) (hSa : Fits c (addScalarStack Sa)) (hdup : DuplexSpec) (hg : GrowOneAbortFor f192GrowOneSym 24 8 c.rt Sg) (hSg : Fits c Sg)

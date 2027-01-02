@@ -263,7 +263,7 @@ theorem grp_head (hg : GrowOneAbortFor growOneSym 24 8 c.rt S) (hS : Fits c S) (
     have hbs : (hd.block 24).Sublist ((hd.block 24 ++ [(vP, 8 * C)]) ++ inB inP :: c.mv.taken) := by rw [List.append_assoc]; exact List.sublist_append_left _ _
     have hks : ((vP, 8 * C) :: inB inP :: c.mv.taken).Sublist ((hd.block 24 ++ [(vP, 8 * C)]) ++ inB inP :: c.mv.taken) := by rw [List.append_assoc]; exact List.sublist_append_right _ _
     refine H2.grow hg hS he (W.reach.trans W2.reach) callGrow growOk (o := 104) ((W2.regs (.rdi, .reg .r14) (by simp [toGrow])).trans G1.r14) (by decide) (by decide) (hd := hd) ⟨hw2.get 2 rfl, by rw [off8]; exact hw2.get 3 rfl⟩ hbs hks (fun b hb hm ↦ ?_)
-      (by omega) (by unfold GrowFits; omega) fun st3 σ3 h' H3 K3 hraw hcap hby hbl3 hre3 ↦ ?_
+      (by omega) (by unfold GrowFits; omega) fun st3 σ3 h' H3 K3 hraw hcap _ hby hbl3 hre3 ↦ ?_
     · have hap := H2.run.blApart
       rw [List.append_assoc] at hap
       have h1 := (List.pairwise_append.mp hap).2.2 b hb b hm

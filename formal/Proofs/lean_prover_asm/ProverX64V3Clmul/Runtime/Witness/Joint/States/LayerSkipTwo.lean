@@ -30,25 +30,41 @@ open ProverX64V3Clmul.KeccakGkr
 /-- The call `a` whose library also owns the bytes `U`. -/
 def rowArgs (a : Rows.LayerArgs) (U : BitVec 64 → Prop) : Rows.LayerArgs := { a with σ := a.σ.addOwn U }
 
-/-- **The entry for a library that also owns bytes `U` that are not mapped.** -/
-theorem row_addOwn [Kraken.Labels] {rt : Runtime} {S off n : Nat} {tb cell : BitVec 64} {a : Rows.LayerArgs} {m : MachineData} {U : BitVec 64 → Prop} (h : Rows.LayerEntry rt S tb cell off a n m) (hU : NoneOf U m.dmem) :
-    Rows.LayerEntry (rt.unmapped U) S tb cell off (rowArgs a U) n m := by
-  obtain ⟨⟨t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, D, t15, t16⟩, w, rd, p4, p5, p6, p7, p8⟩ := h.pre
-  have off' : ∀ {q : BitVec 64}, (m.dmem.get? q).isSome → ¬a.σ.own q → ¬(a.σ.addOwn U).own q := fun hm ho h' ↦ h'.elim ho (hU.absurd hm)
-  have ready : Commit.X64.PoolReady (a.σ.addOwn U) a.X.T a.X.p a.X.wp a.X.cell a.sc m.dmem :=
-    ProverAsm.Runtime.PoolReady.of_agree_lines h.ready ⟨rfl, rfl⟩ (t1.2.2.1.addOwn hU) (fun i hi q hq ↦ ((D.tls i hi).2.2.2.2.2.1 q hq).1) (fun _ _ _ ↦ rfl) (fun _ _ _ h ↦ h) (fun _ hb _ ↦ hb)
+/-- **What the calls of the reduction share, for a library that also owns bytes `U` that are not mapped.** -/
+theorem tcall_addOwn [Kraken.Labels] {rt : Runtime} {N : Nat} {σ : RtState} {X : ProverX64V3Clmul.Mle.FillTab.Disp} {lines : Nat → BitVec 64 × Nat} {ps : BitVec 64} {sp : LeanVM.Protocol.Compile.Sponge} {pf : List UInt8} {os : List (List UInt8)}
+    {h : TranscriptTier.PsHeap} {rs : List (BitVec 64 × Nat)} {m : MachineData} {U : BitVec 64 → Prop} (H : Prove.TCallPre rt N σ X lines ps sp pf os h rs m) (hr : Commit.X64.PoolReady σ X.T X.p X.wp X.cell ⟨X.tbs, X.off, lines⟩ m.dmem) (hU : NoneOf U m.dmem) :
+    Prove.TCallPre (rt.unmapped U) N (σ.addOwn U) X lines ps sp pf os h rs m ∧ Commit.X64.PoolReady (σ.addOwn U) X.T X.p X.wp X.cell ⟨X.tbs, X.off, lines⟩ m.dmem := by
+  obtain ⟨t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, D, t15, t16⟩ := H
+  have off' : ∀ {q : BitVec 64}, (m.dmem.get? q).isSome → ¬σ.own q → ¬(σ.addOwn U).own q := fun hm ho h' ↦ h'.elim ho (hU.absurd hm)
+  have ready : Commit.X64.PoolReady (σ.addOwn U) X.T X.p X.wp X.cell ⟨X.tbs, X.off, lines⟩ m.dmem :=
+    ProverAsm.Runtime.PoolReady.of_agree_lines hr ⟨rfl, rfl⟩ (t1.2.2.1.addOwn hU) (fun i hi q hq ↦ ((D.tls i hi).2.2.2.2.2.1 q hq).1) (fun _ _ _ ↦ rfl) (fun _ _ _ h ↦ h) (fun _ hb _ ↦ hb)
       (fun q _ h ↦ h.imp_right fun h ↦ by rw [hU q h]; rfl) (fun _ hb ↦ .inl hb) fun _ _ ↦ rfl
   have hrc : ∀ q, InRange rcAddr rcSize q → (m.dmem.get? q).isSome := fun q hq ↦ by
     obtain ⟨i, hi, rfl⟩ := ProverX64V3Clmul.KeccakGkr.Prove.eq_add_of_inRange hq
     have hl : ProverAsm.Statement.Keccak.rcBytes.length = rcSize := ProverAsm.Commit.X64.Keep.rcBytes_length
     rw [t5 i (by omega)]
     rfl
-  have hps : ∀ q, InRange (reg m .rsi) psSize q → (m.dmem.get? q).isSome := fun q hq ↦ by
+  have hps : ∀ q, InRange ps psSize q → (m.dmem.get? q).isSome := fun q hq ↦ by
     obtain ⟨i, hi, rfl⟩ := ProverX64V3Clmul.KeccakGkr.Prove.eq_add_of_inRange hq
     exact ProverAsm.Transcript.X64Tier.SampleVec.ps_mapped t4 i hi
-  have hrs := t6
+  refine ⟨⟨rtPre_unmapped t1 hU, t2, t3, t4, t5, t6, t7, fun p hp ↦ ?_, t9, t10, t11, fun p hp ↦ ⟨(t12 p hp).1, off' (hp.elim (hrc p) (hps p)) (t12 p hp).2⟩, t13, ?_, t15, fun hT ↦ ?_⟩, ready⟩
+  · obtain ⟨a1, a2, a3, a4, a5, a6⟩ := t8 p hp
+    refine ⟨a1, a2, a3, a4, off' ?_ a5, a6⟩
+    obtain ⟨r, hr, hq⟩ := hp
+    obtain ⟨i, hi, rfl⟩ := ProverX64V3Clmul.KeccakGkr.Prove.eq_add_of_inRange hq
+    exact (t6 r hr).2 i hi
+  · exact D.of_agree (fun _ _ ↦ rfl) (fun q hq ↦ off' (D.mapped q hq) (D.own q hq).1) (fun i hi ↦ (D.tls i hi).2.1) ⟨rfl, rfl⟩ (fun i hi q hq ↦ have hx := (D.tls i hi).2.2.2.2.2.1 q hq; ⟨hx.1, off' hx.1 hx.2.1⟩) fun _ hb ↦ .inl hb
+  · have ht := t16 hT
+    exact ⟨ht.itE, ready, ht.start, ht.itRo, ht.cellRo, ht.constRo⟩
+
+/-- **The entry for a library that also owns bytes `U` that are not mapped.** -/
+theorem row_addOwn [Kraken.Labels] {rt : Runtime} {S off n : Nat} {tb cell : BitVec 64} {a : Rows.LayerArgs} {m : MachineData} {U : BitVec 64 → Prop} (h : Rows.LayerEntry rt S tb cell off a n m) (hU : NoneOf U m.dmem) :
+    Rows.LayerEntry (rt.unmapped U) S tb cell off (rowArgs a U) n m := by
+  obtain ⟨t, w, rd, p4, p5, p6, p7, p8⟩ := h.pre
+  obtain ⟨t, ready⟩ := tcall_addOwn t h.ready hU
+  have off' : ∀ {q : BitVec 64}, (m.dmem.get? q).isSome → ¬a.σ.own q → ¬(a.σ.addOwn U).own q := fun hm ho h' ↦ h'.elim ho (hU.absurd hm)
   refine {
-    pre := ⟨⟨rtPre_unmapped t1 hU, t2, t3, t4, t5, t6, t7, fun p hp ↦ ?_, t9, t10, t11, fun p hp ↦ ⟨(t12 p hp).1, off' (hp.elim (hrc p) (hps p)) (t12 p hp).2⟩, t13, ?_, t15, fun hT ↦ ?_⟩, w, fun p hp ↦ ?_, p4, p5, p6, p7, p8⟩
+    pre := ⟨t, w, fun p hp ↦ ?_, p4, p5, p6, p7, p8⟩
     image := ⟨h.image.1, fun q hq ↦ ?_⟩
     link := h.link
     index := h.index
@@ -66,14 +82,6 @@ theorem row_addOwn [Kraken.Labels] {rt : Runtime} {S off n : Nat} {tb cell : Bit
     thread := h.thread
     dtpoff := h.dtpoff
     atexit := h.atexit }
-  · obtain ⟨a1, a2, a3, a4, a5, a6⟩ := t8 p hp
-    refine ⟨a1, a2, a3, a4, off' ?_ a5, a6⟩
-    obtain ⟨r, hr, hq⟩ := hp
-    obtain ⟨i, hi, rfl⟩ := ProverX64V3Clmul.KeccakGkr.Prove.eq_add_of_inRange hq
-    exact (hrs r hr).2 i hi
-  · exact D.of_agree (fun _ _ ↦ rfl) (fun q hq ↦ off' (D.mapped q hq) (D.own q hq).1) (fun i hi ↦ (D.tls i hi).2.1) ⟨rfl, rfl⟩ (fun i hi q hq ↦ have hx := (D.tls i hi).2.2.2.2.2.1 q hq; ⟨hx.1, off' hx.1 hx.2.1⟩) fun _ hb ↦ .inl hb
-  · have ht := t16 hT
-    exact ⟨ht.itE, ready, ht.start, ht.itRo, ht.cellRo, ht.constRo⟩
   · obtain ⟨a1, a2⟩ := rd p hp
     exact ⟨off' (h.reads.1 p hp) a1, a2⟩
   · obtain ⟨a1, a2, a3⟩ := h.image.2 q hq

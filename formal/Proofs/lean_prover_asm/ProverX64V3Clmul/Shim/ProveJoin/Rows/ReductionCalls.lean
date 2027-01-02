@@ -28,7 +28,7 @@ open ProverAsm.Model.KeccakGkr.Stage (stageWitness stageLayer packLog packLog_sp
 open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverX64V3Clmul.KeccakGkr
 open ProverX64V3Clmul.KeccakGkr.Prove
-open ProverX64V3Clmul.KeccakGkr.Rows (LayerArgs LayerEntry LayerTablesAndPass layerCode layerStack layerJobAllocs layerReturn_contract)
+open ProverX64V3Clmul.KeccakGkr.Rows (LayerArgs LayerEntry LayerTablesAndPass layerCode layerStack openStack layerJobAllocs layerReturn_contract)
 open ProverX64V3Clmul.KeccakGkr.OpenFn (OCall OEntry OpenFacts OpenAbortSpec)
 open LeanVM.Parameters LeanVM.Prover LeanVM.Prover.KeccakGkr LeanVM.Protocol.Compile
 
@@ -166,8 +166,8 @@ theorem layerAt_of (hL : LayerTablesAndPass rt S0 Sw tb cell off) (hB : BusCalls
   refine (layerReturn_contract hL hB hO hk (by show 108664 + S0 ≤ c.S; omega) hb hE).mono fun st ↦ Or.imp (fun h ↦ ⟨h.1, h.2.1, by have h := h.2.2; rw [hw] at h; exact h⟩) fun ⟨calls, ⟨ks, _, e⟩, h⟩ ↦
     stageStop_alloc layer_dtors (by rw [e]; exact aborts_codes fun _ ↦ aborts_allocs) h
 
-/-- **`open` at its call**, from its contract for callers with a stack of at least `8520` bytes more than the library's. -/
-theorem openAt_of (hO : ∀ N X, 8520 + S0 ≤ N → X.tbs 0 = tb → X.cell = cell → X.off = off → OpenAbortSpec rt N X) (hS : keccakNeed S0 ≤ S) (H : KeccakCall rt S tb cell off steps col c) : OpenAt c stageLayer := by
+/-- **`open` at its call**, from its contract for callers with a stack of at least `openStack` bytes. -/
+theorem openAt_of (hO : ∀ N X, openStack S0 ≤ N → X.tbs 0 = tb → X.cell = cell → X.off = off → OpenAbortSpec rt N X) (hS : keccakNeed S0 ≤ S) (H : KeccakCall rt S tb cell off steps col c) : OpenAt c stageLayer := by
   intro lines bl pv σ Rd cl pb wb a sp pf m R hr hrdi hrsi hRd hbl hlay heq hai hpre himg
   obtain ⟨e1, e2, e3⟩ := H.shape
   have he := H.pre
@@ -197,6 +197,8 @@ theorem openAt_of (hO : ∀ N X, 8520 + S0 ≤ N → X.tbs 0 = tb → X.cell = c
     image := himg
     facts := {
       link := H.link
+      index := H.indexAt R
+      threads := fun i hi q hq ↦ H.threads i hi q (by rw [← H.thread.2.2]; exact hq)
       steps := h5
       column := by
         show c.committed.size = 64 * 2 ^ (packLog steps + 4)
@@ -247,7 +249,7 @@ theorem openAt_of (hO : ∀ N X, 8520 + S0 ≤ N → X.tbs 0 = tb → X.cell = c
         · exact (hT_blocks h).elim (fun h ↦ hnp (R.pvFrom p h)) fun h ↦ (he.psBytes_off (.inr h)).1 hs
         · exact he.rt.2.2.2.2.2 l hl i hi (by rw [ProverX64V3Clmul.Runtime.eq_of_inRange_one h]; exact hs)
         · exact (H.image.2 p h).2.2.1 (by rw [← H.sizes.2]; exact hs) } }
-  refine (hO (c.S - 32) c.X (by omega) H.thread.1 H.thread.2.1 H.thread.2.2 o rfl rfl rfl hE).mono fun st ↦ Or.imp_left fun h ↦ ⟨h.1, h.2.1, ?_⟩
+  refine (hO (c.S - 32) c.X (by show 8520 + 32 + S0 ≤ _; omega) H.thread.1 H.thread.2.1 H.thread.2.2 o rfl rfl rfl hE).mono fun st ↦ Or.imp_left fun h ↦ ⟨h.1, h.2.1, ?_⟩
   have h := h.2.2
   rw [show o.shape = shM c from hsh.symm] at h
   exact h

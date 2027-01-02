@@ -39,6 +39,7 @@ structure SlPushed [Host] (k : Nat) (c : OCall) (lines : Nat → BitVec 64 × Na
   at_ : AtL k c lines (vecBlock np :: keep) sp pf pv σ 3023 st
   stay : Stay c keep slDu s.data.dmem st.data.dmem
   cap : xs.length ≤ np.2
+  al : np.1.toNat % 8 = 0
   ws : FWs c st.data.dmem (Wpt np xs.length)
   point : EsF st.data.dmem np.1 xs.length fun i ↦ xs.getD i 0
   ch : EAt st.data.dmem (c.l + BitVec.ofNat 64 288) ch
@@ -77,7 +78,7 @@ variable [Host] {k S r : Nat} {c : OCall} {lines : Nat → BitVec 64 × Nat} {bl
 theorem AtL.perm {i : Nat} (H : AtL k c lines bl sp pf pv σ i st) (p : bl'.Perm bl) : AtL k c lines bl' sp pf pv σ i st := ⟨⟨H.rsp, H.df, H.saved, H.run.perm p⟩, H.pc⟩
 
 /-- **The point has room**: `3004` to `3023`. -/
-theorem slot_store (hp : Placed openCode k) (he : OEntry c) (H : AtL k c lines (vecBlock np :: keep) sp pf pv σ 3004 st) (hl : rs.length = r) (hr : r < 6) (hn : r < np.2) (fw : FWs c st.data.dmem [(104, BitVec.ofNat 64 np.2), (112, np.1)])
+theorem slot_store (hp : Placed openCode k) (he : OEntry c) (H : AtL k c lines (vecBlock np :: keep) sp pf pv σ 3004 st) (hl : rs.length = r) (hr : r < 6) (hn : r < np.2) (hal : np.1.toNat % 8 = 0) (fw : FWs c st.data.dmem [(104, BitVec.ofNat 64 np.2), (112, np.1)])
     (rbx : reg st.data .rbx = BitVec.ofNat 64 r) (hc : EAt st.data.dmem (c.l + BitVec.ofNat 64 192) ch) (hpt : EsF st.data.dmem np.1 r fun i ↦ rs.getD i 0) (r14 : reg st.data .r14 = sl) :
     Eventually (step1 Host.exe) (SlPushed k c lines keep sp pf pv σ sl np (rs ++ [ch]) ch st) st := by
   have hb : vecBlock np ∈ vecBlock np :: keep := List.mem_cons_self ..
@@ -98,7 +99,7 @@ theorem slot_store (hp : Placed openCode k) (he : OEntry c) (H : AtL k c lines (
     rw [← hx]
     exact h
   have f1 := W1.fws [(120, .bin .add .W64 (.var 1) (.lit 1), BitVec.ofNat 64 (r + 1)), (288, .var 2, (lE ch).c0), (296, .var 3, (lE ch).c1), (304, .var 4, (lE ch).c2)] (by simp [toSlK]) ⟨ProverX64V3Clmul.Trace.add_ofNat_apply _ _, rfl, rfl, rfl, trivial⟩
-  refine ⟨H1, Y.cover, by rw [hlen]; omega, by rw [hlen]; exact (Y.fws fw).append (f1.pick [0] rfl), ?_, eAt_of_fws (f1.pick [1, 2, 3] rfl), fun x hx ↦ W1.sam rfl (by simp only [toSlK, OpenFn.same]; exact List.mem_append_left _ (List.mem_map_of_mem (List.mem_cons_of_mem _ hx))),
+  refine ⟨H1, Y.cover, by rw [hlen]; omega, hal, by rw [hlen]; exact (Y.fws fw).append (f1.pick [0] rfl), ?_, eAt_of_fws (f1.pick [1, 2, 3] rfl), fun x hx ↦ W1.sam rfl (by simp only [toSlK, OpenFn.same]; exact List.mem_append_left _ (List.mem_map_of_mem (List.mem_cons_of_mem _ hx))),
     W1.sam r14 (by simp [toSlK, OpenFn.same]), W1.reg (v := .ptr 0 512) (by simp [toSlK]) (ev_vptr 512), W1.reg (v := .reg .r14) (by simp [toSlK]) r14, W1.reg (v := .reg .r15) (by simp [toSlK]) rfl, W1.reg (v := .ptr 0 288) (by simp [toSlK]) (ev_vptr 288)⟩
   rw [hlen]
   intro i hi
@@ -115,7 +116,7 @@ theorem slot_store (hp : Placed openCode k) (he : OEntry c) (H : AtL k c lines (
 
 /-- **The challenge is pushed**: `2997` to `3023`, or the piece ends at a refused allocation. -/
 theorem slot_push (hp : Placed openCode k) (he : OEntry c) (hg : GrowOneAbortFor f192GrowOneSym 24 8 c.rt S) (hSi : Fits c S) (H : AtL k c lines bl sp pf pv σ 2997 st) (pb : (ptBlock np ++ keep).Perm bl) (hl : rs.length = r) (hr : r < 6) (hn : r ≤ np.2)
-    (hn' : np.2 < 2 ^ 59) (fw : FWs c st.data.dmem ((24, sl) :: Wpt np r)) (hc : EAt st.data.dmem (c.l + BitVec.ofNat 64 192) ch) (hpt : EsF st.data.dmem np.1 r fun i ↦ rs.getD i 0) :
+    (hn' : np.2 < 2 ^ 59) (hal : np.1.toNat % 8 = 0) (fw : FWs c st.data.dmem ((24, sl) :: Wpt np r)) (hc : EAt st.data.dmem (c.l + BitVec.ofNat 64 192) ch) (hpt : EsF st.data.dmem np.1 r fun i ↦ rs.getD i 0) :
     Eventually (step1 Host.exe) (OutL k st fun st' ↦ ∃ np' σ', SlPushed k c lines keep sp pf pv σ' sl np' (rs ++ [ch]) ch st st') st := by
   have H := H.perm pb
   have hdb : VecHdr.block ⟨BitVec.ofNat 64 np.2, np.1⟩ 24 = ptBlock np := by
@@ -146,7 +147,7 @@ theorem slot_push (hp : Placed openCode k) (he : OEntry c) (hg : GrowOneAbortFor
     refine H2.grow hg hSi he (W1.reach.trans W2.reach) slot_calls.2.2.1 (by decide +kernel) (o := 104) (W2.reg (v := .ptr 0 104) (by simp [toSlJ]) (ev_vptr 104)) (by decide) (by decide) (hd := ⟨BitVec.ofNat 64 np.2, np.1⟩)
       ⟨f2.get 1 rfl, by rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, Prove.add_add_ofNat]; exact f2.get 2 rfl⟩ (by rw [hdb]; exact List.sublist_append_left ..) (keep := keep) (List.sublist_append_right ..)
       (fun b hb hk ↦ by rw [hdb] at hb; exact apart_ne ((List.pairwise_append.mp hal).2.2 b hb b hk) (H2.run.blocks b (List.mem_append_left _ hb)).2.1 rfl) (by show 24 * (BitVec.ofNat 64 np.2).toNat < _; rw [hcap]; omega)
-      (.of_lt (by decide) (by show (BitVec.ofNat 64 np.2).toNat ≤ _; rw [hcap]; omega)) fun st3 σ3 hd' H3 K3 w3 c3 b3 B3 h3 ↦ ?_
+      (.of_lt (by decide) (by show (BitVec.ofNat 64 np.2).toNat ≤ _; rw [hcap]; omega)) fun st3 σ3 hd' H3 K3 w3 c3 al3 b3 B3 h3 ↦ ?_
     have hc3 : hd'.cap.toNat = max (2 * np.2) 4 := by rw [c3]; show max (2 * (BitVec.ofNat 64 np.2).toNat) 4 = _; rw [hcap]
     have Y3 : Stay c keep [(0, 16), (104, 120)] st2.data.dmem st3.data.dmem := ⟨fun j hj ho ↦ K3.lst.frame j hj ho, B3⟩
     have Y13 := ((Y2.mono (bl' := keep) (fun _ h ↦ List.mem_append_right _ h) (fun _ h ↦ h)).cover (dr' := [(0, 16), (104, 120)])).trans Y3
@@ -161,7 +162,7 @@ theorem slot_push (hp : Placed openCode k) (he : OEntry c) (hg : GrowOneAbortFor
       exact hp2.move fun j hj ↦ copy_get b3 (H2.run.block_reg he hmb).2.1 (by omega)
     have sv : ∀ x ∈ Reg64.r14 :: .rbx :: slK5, reg st3.data x = reg st1.data x := fun x hx ↦ (K3.regs x (by simp only [slK5, List.mem_cons, List.not_mem_nil, or_false] at hx; rcases hx with rfl | rfl | rfl | rfl | rfl <;> rfl)).trans
       (W2.sam rfl (by simp only [toSlJ, OpenFn.same]; exact List.mem_append_left _ (List.mem_map_of_mem hx)))
-    refine (slot_store (np := (hd'.ptr, hd'.cap.toNat)) hp he H3 hl hr (by show r < hd'.cap.toNat; omega) (.cons (by rw [ec]; exact w3.1) (.cons w1 .nil)) ((sv .rbx (by simp)).trans (W1.reg (v := .var 1) (by simp [toSlI]) rfl)) (Y13.eAt hc) hpt3
+    refine (slot_store (np := (hd'.ptr, hd'.cap.toNat)) hp he H3 hl hr (by show r < hd'.cap.toNat; omega) al3 (.cons (by rw [ec]; exact w3.1) (.cons w1 .nil)) ((sv .rbx (by simp)).trans (W1.reg (v := .var 1) (by simp [toSlI]) rfl)) (Y13.eAt hc) hpt3
       ((sv .r14 (by simp)).trans (W1.reg (v := .var 0) (by simp [toSlI]) rfl))).mono fun st4 Q ↦ .inl ⟨_, σ3, { Q with
         stay := Y13.cover.trans Q.stay
         saved := fun x hx ↦ (Q.saved x hx).trans ((sv x (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hx))).trans (W1.sam rfl (by simp only [toSlI, OpenFn.same]; exact List.mem_append_left _ (List.mem_map_of_mem hx))))
@@ -171,7 +172,7 @@ theorem slot_push (hp : Placed openCode k) (he : OEntry c) (hg : GrowOneAbortFor
     have Y1 := W1.stay he H.run
     have eb : ptBlock np ++ keep = vecBlock np :: keep := by unfold ptBlock; rw [ite_eq_right (by omega)]; rfl
     rw [eb] at H1 Y1
-    refine (slot_store hp he H1 hl hr (by omega) ((Y1.fws fw).pick [1, 2] rfl) (W1.reg (v := .var 1) (by simp [toSlI]) rfl) (Y1.eAt hc) (hpt.same Y1.bl (m := 24 * np.2) (by simp [vecBlock]) (by omega)) (W1.reg (v := .var 0) (by simp [toSlI]) rfl)).mono fun st4 Q ↦ .inl ⟨np, σ, { Q with
+    refine (slot_store hp he H1 hl hr (by omega) hal ((Y1.fws fw).pick [1, 2] rfl) (W1.reg (v := .var 1) (by simp [toSlI]) rfl) (Y1.eAt hc) (hpt.same Y1.bl (m := 24 * np.2) (by simp [vecBlock]) (by omega)) (W1.reg (v := .var 0) (by simp [toSlI]) rfl)).mono fun st4 Q ↦ .inl ⟨np, σ, { Q with
         stay := (Y1.mono (fun _ h ↦ List.mem_cons_of_mem _ h) (fun _ h ↦ h)).cover.trans Q.stay
         saved := fun x hx ↦ (Q.saved x hx).trans (W1.sam rfl (by simp only [toSlI, OpenFn.same]; exact List.mem_append_left _ (List.mem_map_of_mem hx)))
         rdx := Q.rdx.trans (W1.sam rfl (by simp [toSlI, slK5, OpenFn.same])) }⟩

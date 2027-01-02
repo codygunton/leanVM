@@ -4,7 +4,9 @@ public import ProverX64V3Clmul.KeccakGkr.Prove.TailCallees
 public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverAsm.Model.KeccakGkr.Stage.OpenAt
 public import ProverAsm.Contract.Prove.Cut
+public import ProverAsm.Contract.Prove.HoldCommit
 public import ProverAsm.Contract.Prove.ImageListsAll
+public import ProverAsm.Runtime.DispatchRt
 public import Bridge.ProverAsm.Statement.Commit.X64
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpenOpen
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpenStepSumsClosure0
@@ -28,7 +30,7 @@ namespace ProverX64V3Clmul.KeccakGkr.OpenFn
 open NativeRustcX64 hiding rcAddr
 open ProverAsm.Runtime hiding Disp
 open ProverAsm.Statement.TranscriptTier (PsHeap psSize Region InRegions)
-open ProverAsm.Statement.Commit.X64 (PoolReady Scratches TlsByte)
+open ProverAsm.Statement.Commit.X64 (PoolReady Scratches)
 open ProverAsm.Contract.Prove.Cut (allocsOf stageOf NamesAllocs)
 open ProverAsm.Contract.Prove.EntryImage (LinkOk FixedByte proveImageAll)
 open ProverAsm.Model.KeccakGkr.Stage (OpenInput InstanceAt)

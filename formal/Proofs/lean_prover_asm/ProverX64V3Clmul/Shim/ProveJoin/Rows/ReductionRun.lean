@@ -17,7 +17,7 @@ open ProverAsm.Contract.Prove.Cut (stageOf allocsOf regAllocsOf allocOf)
 open ProverAsm.Contract.Bus.Rows Deployment.C2.Target
 open ProverX64V3Clmul.KeccakGkr
 open ProverX64V3Clmul.KeccakGkr.Prove
-open ProverX64V3Clmul.KeccakGkr.Rows (LayerTablesAndPass)
+open ProverX64V3Clmul.KeccakGkr.Rows (LayerTablesAndPass openStack)
 open ProverX64V3Clmul.KeccakGkr.OpenFn (OpenAbortSpec)
 open LeanVM.Parameters
 
@@ -70,7 +70,7 @@ theorem refused_row (hL : ListPlaced) {k : Nat} {s0 st : MachineState} (hpc : s0
 
 /-- **The whole of `Witness::prove`**: it returns with what the row promises, or an allocation was refused, given a whole layer's row and `open`'s contract for its callers. -/
 theorem keccakReturn_of {rt : Runtime} {S0 Sw off : Nat} {tb cell : BitVec 64} (hlayer : LayerTablesAndPass rt S0 Sw tb cell off)
-    (hopen : ∀ N X, 8520 + S0 ≤ N → X.tbs 0 = tb → X.cell = cell → X.off = off → OpenAbortSpec rt N X) : KeccakReturn rt S0 Sw tb cell off := by
+    (hopen : ∀ N X, openStack S0 ≤ N → X.tbs 0 = tb → X.cell = cell → X.off = off → OpenAbortSpec rt N X) : KeccakReturn rt S0 Sw tb cell off := by
   intro hB hO k hk S steps col c hS hb H
   have H' := H.atStack hS
   have hn := proveNeeds_of hB hO hS hb H' rfl (layerAt_of hlayer hB hO hS hb H') (openAt_of hopen hS H')

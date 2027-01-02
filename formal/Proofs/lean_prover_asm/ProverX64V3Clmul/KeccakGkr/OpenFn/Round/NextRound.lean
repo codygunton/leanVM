@@ -245,6 +245,26 @@ theorem DrawnCut.next (C : StepsCtx k k1 k2 S Sj Sa c) (he : OEntry c) (H : Draw
   refine (eventually_reaches (H1.dispatch C.code C.fold he C.file C.site C.foldRoom p1)).bind fun s2 ⟨⟨p2, lines2, σ2, H2⟩, r2⟩ ↦ ?_
   exact (H2.reduce C.lib C.code he C.threads p2 (r1.trans r2)).mono fun s3 ⟨r3, σ3, h3⟩ ↦ .inl ⟨r3, lines2, σ3, rwN, h3⟩
 
+/-- **The start of a later round**, `m` rounds on, or a refused allocation. The point's buffer stays. -/
+theorem RoundCut.upTo (C : StepsCtx k k1 k2 S Sj Sa c) (he : OEntry c) (m : Nat) : ∀ {r : Nat} {lines : Nat → BitVec 64 × Nat} {P : StepPtrs} {x : StepState} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {st : MachineState}, r + m < c.nv →
+    RoundCut c r lines P x sp pf pv σ st.data → st.pc = Host.addrOf (k + 1224) → Reaches s st →
+    Eventually (step1 Host.exe) (OutL k s fun st' ↦ st'.pc = Host.addrOf (k + 1224) ∧ ∃ lines' P' x' sp' pf' pv' σ', P'.ptP = P.ptP ∧ RoundCut c (r + m) lines' P' x' sp' pf' pv' σ' st'.data) st := by
+  induction m with
+  | zero => intro r lines P x sp pf pv σ st _ H hpc _; exact .done _ (.inl ⟨hpc, _, _, _, _, _, _, _, rfl, H⟩)
+  | succ m ih =>
+    intro r lines P x sp pf pv σ st hm H hpc h0
+    have hx := ProverAsm.Model.KeccakGkr.Stage.openSteps_length H.drive
+    refine H.draw C.code he C.add C.addRoom C.duplex hpc h0 fun s1 σ1 pv1 ch sp1 pf1 H1 p1 r1 ↦ ?_
+    refine (H1.next C he p1 r1).bind fun s2 h2 ↦ ?_
+    rcases h2 with ⟨r2, lines2, σ2, p, ⟨p2, H2⟩ | ⟨p2, H2⟩⟩ | h2
+    · have h := ih (r := r + 1) (P := P.next p) (by omega) H2 p2 r2
+      rwa [show r + 1 + m = r + (m + 1) by omega] at h
+    · have h := ProverAsm.Model.KeccakGkr.Stage.openSteps_length H2.drive
+      have h : (x.rs ++ [ch]).length = c.nv := h
+      rw [List.length_append, hx, List.length_singleton] at h
+      omega
+    · exact .done _ (.inr h2)
+
 /-- **All rounds over the step**, from the start of round `r`: to the end of the rounds, or to a refused allocation. -/
 theorem RoundCut.rounds (C : StepsCtx k k1 k2 S Sj Sa c) (he : OEntry c) (f : Nat) : ∀ {r : Nat} {lines : Nat → BitVec 64 × Nat} {P : StepPtrs} {x : StepState} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {st : MachineState}, c.nv = r + f →
     RoundCut c r lines P x sp pf pv σ st.data → st.pc = Host.addrOf (k + 1224) → Reaches s st →

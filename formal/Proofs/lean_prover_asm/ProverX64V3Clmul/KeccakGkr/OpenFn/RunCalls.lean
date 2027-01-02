@@ -173,13 +173,16 @@ variable [Host] {c : OCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region
 theorem ORun.malloc (hmal : MallocSpec c.rt Si) (hSi : Fits c Si) (he : OEntry c) (h : ORun c lines bl sp' pf' pv σc st.data) (hr : rspOf st.data = c.l + 8#64) (hdf : st.data.df = false)
     (hpc : st.pc = Kraken.label! "malloc") {n : Nat} (hn : (reg st.data .rdi).toNat = n) (hpos : 0 < n)
     (cont : ∀ st' σ', st'.pc = retOf st.data → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → LSt c.dc 16 (Keep c σc st.data.dmem) [(0, 16)] st.data σ' st'.data →
-      (reg st'.data .rax = 0 ∧ ORun c lines bl sp' pf' pv σ' st'.data) ∨ Got c lines bl sp' pf' pv σc st.data.dmem (reg st'.data .rax) n σ' st'.data → Eventually (step1 Host.exe) R st') :
+      (reg st'.data .rax = 0 ∧ ORun c lines bl sp' pf' pv σ' st'.data) ∨
+        (Got c lines bl sp' pf' pv σc st.data.dmem (reg st'.data .rax) n σ' st'.data ∧ (8 ≤ n → (reg st'.data .rax).toNat % 8 = 0)) → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   obtain ⟨hpre, hcr, -⟩ := h.callPre he hr hdf hSi
-  refine Skip.malloc_call hmal hpc hpre (by omega) hcr fun st' σ' h1 h2 h3 h4 hF hres ↦ ?_
-  obtain ⟨a1, a2, a3⟩ := h.alloc he hr hdf hSi hF h2 h4 (List.mem_singleton_self _) fun q hq ↦ .inl hq
-  rw [hn] at hres
-  exact cont st' σ' h1 (fun r hr ↦ h3.1 r hr) a1 (hres.imp (fun h ↦ ⟨h.1, a2 h.2⟩) fun h ↦ a3 _ _ h.1 h.2.1 h.2.2)
+  have hrun := hmal σc st.data ⟨hpre, by omega, hcr⟩
+  rw [← hpc] at hrun
+  refine Eventually.bind (s := st) hrun fun st' ⟨h1, h2, ⟨⟨σ', hpost, ha, hh⟩, h4⟩⟩ ↦ ?_
+  obtain ⟨a1, a2, a3⟩ := h.alloc he hr hdf hSi (Skip.Frame.of_post hpost hh) h2 h4 (List.mem_singleton_self _) fun q hq ↦ .inl hq
+  rw [hn] at ha
+  exact cont st' σ' h1 (fun r hr ↦ (Skip.saved_own hpost).1 r hr) a1 (ha.imp (fun h ↦ ⟨h.1, a2 h.2⟩) fun ⟨b1, b2, al, b3⟩ ↦ ⟨a3 _ _ b1 b2 b3, fun h8 ↦ al 3 (by decide) h8⟩)
 
 /-- **A call of `calloc`** of `n` bytes: the new block's are zero. -/
 theorem ORun.calloc (hca : CallocSpec c.rt Si) (hSi : Fits c Si) (he : OEntry c) (h : ORun c lines bl sp' pf' pv σc st.data) (hr : rspOf st.data = c.l + 8#64) (hdf : st.data.df = false)

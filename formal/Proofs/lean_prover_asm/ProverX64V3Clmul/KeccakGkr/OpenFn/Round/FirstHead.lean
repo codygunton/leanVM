@@ -183,7 +183,7 @@ theorem nv_small [Kraken.Labels] (he : OEntry c) : c.nv < 56 := by
 /-- **From the steps' sums to the rows' buffer.** -/
 theorem SumsCut.toMid (L : Lib c S) (hp : Placed openCode k) (he : OEntry c) (heq : EqTableAbort c.rt Sc c.X) (hSc : 160 ≤ Sc) (hS : Fits c (frameSize + stackFor c.P Sc)) (H : SumsCut c lines inP suP gamma sp pf pv σ st.data)
     (hpc : st.pc = Host.addrOf (k + 737)) (h0 : Reaches s st)
-    (cont : ∀ st' σ' lines' P, P.inP = inP → FirstMid c lines' P gamma sp pf pv σ' st'.data → st'.pc = Host.addrOf (k + 821) → Reaches s st' → Eventually (step1 Host.exe) (OutL k s A) st') : Eventually (step1 Host.exe) (OutL k s A) st := by
+    (cont : ∀ st' σ' lines' P, P.inP = inP → P.ptP.toNat % 8 = 0 → FirstMid c lines' P gamma sp pf pv σ' st'.data → st'.pc = Host.addrOf (k + 821) → Reaches s st' → Eventually (step1 Host.exe) (OutL k s A) st') : Eventually (step1 Host.exe) (OutL k s A) st := by
   have hnv := nv_small he
   have hP5 := he.facts.steps
   have hP : c.P + 4 = c.nv := rfl
@@ -328,7 +328,7 @@ theorem SumsCut.toMid (L : Lib c S) (hp : Placed openCode k) (he : OEntry c) (he
   have A4 := W4.call he A3 (ours0 rfl) rfl rfl
   have i3 : ∀ b ∈ (pkP, 24 * 2 ^ c.P) :: (inP, 98304) :: (suP, 24 * c.n) :: c.mv.taken, b ∈ (pkP, 24 * 2 ^ c.P) :: (inP, 98304) :: (suP, 24 * c.n) :: c.mv.taken := fun _ h ↦ h
   have Y4 : Stay c ((pkP, 24 * 2 ^ c.P) :: (inP, 98304) :: (suP, 24 * c.n) :: c.mv.taken) [(0, 16)] s3.data.dmem s4.data.dmem := stay_of he A3.run W4.lst (fun _ h ↦ h) i3 fun _ _ _ _ ↦ ⟨id, heap0 rfl⟩
-  refine A4.malloc L hp he (r3.trans W4.reach) (n := 24 * c.nv) (by rw [(W4.regs (.rdi, .bin .add .W64 ptB (.bin .mul .W64 ptB (.lit 2))) (by simp [toH3])).trans ptE, nat64 (by omega)]) (by omega) first_calls.2.1 (v := 8) (by decide) ptNull fun s5 σ5 A5 hne5 K5 _ B5 r5 ↦ ?_
+  refine A4.mallocA L hp he (r3.trans W4.reach) (n := 24 * c.nv) (by rw [(W4.regs (.rdi, .bin .add .W64 ptB (.bin .mul .W64 ptB (.lit 2))) (by simp [toH3])).trans ptE, nat64 (by omega)]) (by omega) first_calls.2.1 (v := 8) (by decide) ptNull fun s5 σ5 A5 hne5 hal5 K5 _ B5 r5 ↦ ?_
   have Y5 : Stay c ((pkP, 24 * 2 ^ c.P) :: (inP, 98304) :: (suP, 24 * c.n) :: c.mv.taken) [(0, 16)] s4.data.dmem s5.data.dmem := ⟨K5.lst.frame, B5⟩
   set ptP := reg s5.data .rax with hptP
   have k5 : ∀ r ∈ [Reg64.rbx, .r12, .r13, .r15], reg s5.data r = reg s1.data r := fun r hr ↦ by
@@ -403,7 +403,7 @@ theorem SumsCut.toMid (L : Lib c S) (hp : Placed openCode k) (he : OEntry c) (he
     rw [Array.length_toList]
     exact (ProverAsm.Model.KeccakGkr.size_stepSums ..).trans (by simp [OCall.shape, ProverAsm.Model.KeccakGkr.Shape.n])
   have hpm : ((rwP, 96 * c.n) :: (ptP, 24 * c.nv) :: (pkP, 24 * 2 ^ c.P) :: (inP, 98304) :: (suP, 24 * c.n) :: c.mv.taken : List Region).Perm ((⟨inP, suP, pkP, ptP, rwP⟩ : StepPtrs).blocks c c.n) := perm5 _ _ _ _ _ _
-  refine cont s8 σ7 lines3 ⟨inP, suP, pkP, ptP, rwP⟩ rfl ?_ A8.pc (r7.trans W8.reach)
+  refine cont s8 σ7 lines3 ⟨inP, suP, pkP, ptP, rwP⟩ rfl (hal5 (by omega)) ?_ A8.pc (r7.trans W8.reach)
   exact
     { body := (A8.perm hpm).body
       r12 := (W8.regs (.r12, .reg .r12) (by simp [toH5, same])).trans ((k7 _ (by simp)).trans ((k5 _ (by simp)).trans k1.1))

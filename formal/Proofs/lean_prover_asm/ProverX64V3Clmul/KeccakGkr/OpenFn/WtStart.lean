@@ -242,6 +242,7 @@ theorem slicesCut_slots (hp : Placed openCode k) (he : OEntry c) (hra : RustAllo
     pos := FWof (D.ws.get 3 rfl) rfl
     slCap := FWof (f2.get 12 rfl) rfl
     point := ⟨FWof (D.ws.get 0 rfl) rfl, FWof (D.ws.get 1 rfl) rfl, FWof (D.ws.get 2 rfl) rfl⟩
+    pointOk := ⟨(by decide : (8#64 : BitVec 64) ≠ 0), (by decide : (8#64 : BitVec 64).toNat % 8 = 0)⟩
     pointCap := ⟨Nat.le_refl _, by show 0 < 2 ^ 59; decide⟩
     caps := ⟨Nat.le_refl _, Nat.le_refl _⟩
     slices := ProverAsm.Bus.X64.FoldWindow.esAt_keep Q.slices fun i hi ↦ Yb (slP, 98304) (by simp) _ (inRange_of_lt _ (by have hi : i < 24 * ((c.slot0 x).slotSlices 64).length := hi; rw [hsz] at hi; exact hi))

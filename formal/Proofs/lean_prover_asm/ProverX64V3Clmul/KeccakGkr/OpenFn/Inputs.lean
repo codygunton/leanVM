@@ -132,10 +132,12 @@ omit [Host] in
 /-- **The sizes of the claim pass `slot_weights`' checks**: `1600` weights, and two segments of twelve rounds. -/
 theorem OEntry.swFits [Kraken.Labels] (he : OEntry c) : SlotWeights.SwFits c.shape c.cl 0 2 := by
   have h1 := he.facts.point
-  refine ⟨Nat.le_add_left 4 c.P, by rw [h1]; exact Nat.le_succ c.P, ?_, he.facts.weights.ge, by decide⟩
-  show 2 ≤ 2 ^ (c.cl.point.drop c.P).length
-  rw [List.length_drop, h1, Nat.add_sub_cancel_left]
-  decide
+  refine ⟨Nat.le_add_left 4 c.P, by rw [h1]; exact Nat.le_succ c.P, ?_, he.facts.weights.ge, ?_⟩
+  · show 2 ≤ 2 ^ (c.cl.point.drop c.P).length
+    rw [List.length_drop, h1, Nat.add_sub_cancel_left]
+    decide
+  · rw [show c.shape.slotLog = 6 from ProverAsm.Model.KeccakGkr.slotLog_shapeOf c.P]
+    decide
 
 /-- **The inputs' weights are made.** -/
 theorem slotOne_run {S Sc : Nat} (hsw : SlotWeightsAbort c.rt S Sc c.X) (hSc : 160 ≤ Sc) (hE : frameSize + stackFor 1 Sc ≤ S) (hS : Fits c (S + frameBytes)) (hp : Placed code k) (he : OEntry c)

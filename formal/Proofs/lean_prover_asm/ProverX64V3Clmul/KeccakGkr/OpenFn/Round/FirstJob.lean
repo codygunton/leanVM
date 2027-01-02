@@ -64,7 +64,7 @@ public section
 
 theorem first_tab : (C12.tabL, spillBytes) ∈ proveImageAll.tables ∧ (C12.tabL, 16) ∈ proveImageAll.aligns := by decide +kernel
 
-theorem firstFit [Kraken.Labels] {c : OCall} {vt1 : Label} (F : RowsFile c vt1 firstK.vt) : SiteFit firstK := ⟨rfl, by decide, by decide +kernel, F.vt2⟩
+theorem firstFit [Kraken.Labels] {c : OCall} {vt1 : Label} (F : RowsFile c vt1 firstK.vt) : SiteFit firstK := ⟨by decide, by decide, by decide +kernel, F.vt2⟩
 
 section
 variable [Host] {k k1 S : Nat} {c : OCall} {lines : Nat → BitVec 64 × Nat} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {s st : MachineState} {P : StepPtrs} {gamma : E} {sl : BitVec 64} {pe ef : Nat} {vt1 : Label} {q : BitVec 64}
