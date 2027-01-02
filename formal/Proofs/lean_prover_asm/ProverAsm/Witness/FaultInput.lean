@@ -247,7 +247,7 @@ private theorem startFault (hF : HostFacts G C) : ProcessStart σ0 tbP (C scratc
 end
 
 /-- The first call on the changed input, with Prove's code at `k` and `B` bytes of stack for the library. -/
-@[expose] def bFault [Kraken.Labels] (k B : Nat) (G C : Label → Nat) : ProverX64V3Clmul.Shim.Ctx := { bF k B G C with m0 := mF G C }
+@[expose] def bFault [Host] (k B : Nat) (G C : Label → Nat) : ProverX64V3Clmul.Shim.Ctx := { bF k B G C with m0 := mF G C }
 
 section
 variable [Host] {G C : Label → Nat} {k B : Nat}

@@ -40,7 +40,7 @@ end
 public section
 
 section
-variable [LocalArea] [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {rw W : List (BitVec 64 × Nat)}
+variable [LocalArea] [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {rw W : List (BitVec 64 × Nat)}
   {m0 m : MachineData} {lines' : Nat → BitVec 64 × Nat} {own own' : List (BitVec 64 × Nat)} {f : Nat} {q : BitVec 64}
 
 theorem own_live (h : KeptAt rt S σ T pool wp tb cell sc f blocks W m0 σ' lines' own m) {b : BitVec 64 × Nat} (hb : b ∈ own) :
