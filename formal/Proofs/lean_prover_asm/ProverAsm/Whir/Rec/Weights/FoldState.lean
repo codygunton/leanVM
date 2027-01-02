@@ -146,9 +146,9 @@ theorem folded_of (h : AtOpened rt S σ T pool wp tb cell sc a m0 σ' own i leve
   have hN' : 0 < s.mu - next.fold + next.logInvRate := by have := Z.next; omega
   refine ⟨⟨⟨⟨_, hk⟩, fixed_keep hf h.base.fixed hrsp (by decide) (by decide), hf.frWord h.base.inTask (by decide) (by decide),
       ⟨sp, pb, h1, ?_, fun b hb ↦ hsub b (h3 b hb), ?_, fun q hq ↦ ?_⟩, tables_keep hf hs hsub h.base.tables h.base.capW (by decide) (by decide) (hst _),
-      h.base.capW.imp fun c hc ↦ ⟨hc.1, hf.frWord hc.2 (by decide) (by decide)⟩, fun h0 ↦ hf.frWord (h.base.none h0) (by decide) (by decide)⟩, hopp, sizes_keep hf h.sizes (by decide) (by decide),
+      h.base.capW.imp fun c hc ↦ ⟨hc.1, hf.frWord hc.2 (by decide) (by decide)⟩, fun h0 ↦ hf.frWord (h.base.none h0) (by decide) (by decide)⟩,
       queried_keep hf hs hsub h.queried hN' (by decide) (by decide) (hst _), ⟨hf.frWord h.freshRows.1 (by decide) (by decide), hf.frWord h.freshRows.2 (by decide) (by decide)⟩,
-      ⟨hf.frWord h.noMsg.1 (by decide) (by decide), hf.frWord h.noMsg.2.1 (by decide) (by decide), hf.frWord h.noMsg.2.2 (by decide) (by decide)⟩, ⟨w1504, w1536⟩⟩,
+      ⟨hf.frWord h.noMsg.1 (by decide) (by decide), hf.frWord h.noMsg.2.1 (by decide) (by decide), hf.frWord h.noMsg.2.2 (by decide) (by decide)⟩, ⟨w1504, w1536⟩⟩, hopp, sizes_keep hf h.sizes (by decide) (by decide),
     by rw [G.r10]; exact nat64 hpw, by rw [G.r14]; exact nat64 (by have := Z.queries; omega), G.r12, G.r13, G.rdi, w168, ?_, ?_⟩
   · exact Eqs.proverState (Eqs.ofOwn hps (.inr ⟨_, List.mem_cons_self, rfl, Nat.le_refl _⟩)) hs h3 h2
   · have h4 : (levelBufs m0 m ++ (X ++ Y) ++ pb.blocks.map (·.1)).Nodup := h4
