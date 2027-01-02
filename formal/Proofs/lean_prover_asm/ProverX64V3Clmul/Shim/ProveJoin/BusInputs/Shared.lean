@@ -65,7 +65,7 @@ set_option maxHeartbeats 1000000 in
 /-- **Constants of the linked file beside the regions that the call writes**: for any list `Ro` of them. -/
 theorem call_consts {rs : List (BitVec 64 × Nat)} (hr : ∀ r ∈ rs, ∃ p : Place, p.Ok own ∧ r = p.reg (xf mx)) (hp : rs.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) {Ro : List (BitVec 64 × Nat)} (hf : ∀ r ∈ Ro, r ∈ proveImageAll.fixed ∧ 0 < r.2) :
     RegionsRo σ' m (S - 2944) (rs ++ [(sc'.tbs 0 + addrOf inTaskDtpoffLabel, 1)]) Ro ∧ RodataSafe σ' pool' wp' T' m.dmem Ro ∧ ScratchPre T' sc' (rs ++ [(sc'.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ Ro) ∧
-      SharedApart σ' (S - 2944) pool' wp' T' cell sc' (rs ++ [(sc'.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ Ro) m Ro ∧ PanicFree (S - 2944) (rs ++ Ro ++ sc'.regions T') m := by
+      SharedApart σ' (S - 2944) pool' wp' T' cell sc' (rs ++ [(sc'.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ Ro) m Ro ∧ PanicFree (S - 2944) (rs ++ Ro ++ sc'.regions T') m ∧ RegionsApart Ro rs := by
   have H := C.home
   have h : KeptAt rt S σ' T' pool' wp' tb cell sc' (2936 + 8) own own (atEntry mx m) σ' sc'.lines own m := C.start
   have hS := C.room
@@ -91,7 +91,7 @@ theorem call_consts {rs : List (BitVec 64 × Nat)} (hr : ∀ r ∈ rs, ∃ p : P
   have RR := hL.regionsRo H h (by omega) (by omega) hSr (fun r hr h0 ↦ absurd h0 (Nat.pos_iff_ne_zero.mp (pos r hr))) hp R (fun t ht ↦ (G t ht).2) (fun t ht ↦ (G t ht).1) fun r hr h0 ↦ absurd h0 (Nat.pos_iff_ne_zero.mp (pos r hr))
   obtain ⟨⟨ra, rp⟩, rt1, rx⟩ := RR
   refine ⟨⟨⟨fun r hr ↦ ?_, List.pairwise_append.mpr ⟨rp, List.pairwise_singleton _ _, fun r hr r' hr' ↦ ?_⟩⟩, rt1, fun t ht r hr ↦ ?_⟩, fun r hr ↦ R.rodataSafe H h r hr, ?_, ?_,
-    hL.panicFree H h (by omega) (by omega) hSr (C.static_wrap Cut.pool_statics_mem.2.2 le_rfl) O⟩
+    hL.panicFree H h (by omega) (by omega) hSr (C.static_wrap Cut.pool_statics_mem.2.2 le_rfl) O, fun q hq hx ↦ hL.ro H h R hx hq⟩
   · rcases List.mem_append.mp hr with hr | hr
     · exact ra r hr
     · obtain rfl := List.mem_singleton.mp hr
@@ -130,7 +130,7 @@ set_option maxHeartbeats 1000000 in
 theorem call_image : RtPre rt (S - 2944) σ' m ∧ TablesAt m (S - 2944) balanceRodata ∧ VtablesAt m.dmem (balanceVtables ++ gkrVtables ++ mleEvalVtables ++ fillEqVtables) ∧
     (∀ p, InRegions (sc'.regions T') p → ¬ scratchRet m (S - 2944) p) ∧ TlsIndexAt m.dmem (addrOf inTaskTlsIndexLabel) ∧ TlsIndexAt m.dmem (addrOf workerIdTlsIndexLabel) ∧
     WordAt m.dmem (sc'.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 ∧ TranscriptTier.RcAt m.dmem ∧ JumpTab m.dmem pushTermsJT pushTermsArms.length (fun i ↦ pushTermsArms.getD i "") ∧ JumpTab m.dmem accumulateFormJT accumulateFormArms.length (fun i ↦ accumulateFormArms.getD i "") ∧
-    (balancePools.Pairwise fun s t ↦ Apart (addrOf s.1) s.2.length (addrOf t.1) t.2.length) := by
+    (balancePools.Pairwise fun s t ↦ Apart (addrOf s.1) s.2.length (addrOf t.1) t.2.length) ∧ RodataSafe σ' pool' wp' T' m.dmem [(TranscriptTier.panicCountAddr, 8)] := by
   have H := C.home
   have h : KeptAt rt S σ' T' pool' wp' tb cell sc' (2936 + 8) own own (atEntry mx m) σ' sc'.lines own m := C.start
   have hS := C.room
@@ -142,7 +142,7 @@ theorem call_image : RtPre rt (S - 2944) σ' m ∧ TablesAt m (S - 2944) balance
     have hf := tls_fixed hl
     exact ⟨fun i hi ↦ (C.free_fixed ⟨_, hf, inRange_lt' hi⟩).map, C.link.noWrap _ (List.mem_append_left _ hf), (LoaderAt.of_same (m' := m) hI.loader fun r hr q hq ↦ C.kept.image.same q ⟨r, hr, hq⟩).tls l hl⟩
   refine ⟨h.rtPre H (by omega) hSr, R.tablesAt H h (by omega) hSr (C.tables_at bal_tables), fun v hv ↦ ?_, fun p hp ↦ h.scr_stack H (by omega) hSr hp, tls _ call_tls.1, tls _ call_tls.2, C.kept.inTask, (C.file.table _ run_tables.2.2.1).1,
-    jumpTab_of C.file bal_jumps.1 le_rfl fun i hi ↦ ?_, jumpTab_of C.file bal_jumps.2 le_rfl fun i hi ↦ ?_, ?_⟩
+    jumpTab_of C.file bal_jumps.1 le_rfl fun i hi ↦ ?_, jumpTab_of C.file bal_jumps.2 le_rfl fun i hi ↦ ?_, ?_, fun r hr ↦ h.panicSafe H r hr⟩
   · obtain ⟨v1, v2⟩ := bal_vtables v hv
     exact ⟨C.file.slot (v.1, vtableCall, v.2) v2, C.link.noWrap (addrOf v.1, vtableCall + 8) (List.mem_append_left _ (read_fixed v1))⟩
   · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, Option.getD_some]
