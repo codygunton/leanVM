@@ -33,7 +33,7 @@ set_option Elab.async false
 def envWs (c : TCall) (q : BitVec 64) : List (Nat × BitVec 64) := [(640, q), (648, 1), (656, BitVec.ofNat 64 c.T), (688, gf c.m0 640), (696, gf c.m0 1064)]
 
 /-- **The state while `IN_TASK` is set**, before the job. -/
-structure Armed [Kraken.Labels] (c : TCall) (r i : Nat) (X : State) (v : BitVec 64 × Nat) (q : BitVec 64) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (P : Ptrs) (d : Driver) (rk : E) (sp : Sponge) (bytes : List UInt8)
+structure Armed [Host] (c : TCall) (r i : Nat) (X : State) (v : BitVec 64 × Nat) (q : BitVec 64) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (P : Ptrs) (d : Driver) (rk : E) (sp : Sponge) (bytes : List UInt8)
     (pv : VecHdr) (m : MachineData) : Prop where
   some : (m.dmem.get? (itOf c)).isSome
   st : Tagged c r i X v q σ' lines P d rk sp bytes pv c.T (clr (itOf c) m)

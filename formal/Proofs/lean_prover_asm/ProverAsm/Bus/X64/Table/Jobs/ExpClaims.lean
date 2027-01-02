@@ -345,10 +345,10 @@ theorem ex_first (E : ExIn rt S S' y J e tb c m) (hpl : NativeRustcX64.Placed Cl
   have N := Z.now.back E Z.rsp (fun q hq ↦ (E.scr q).2 (by have h := o8 q hq; clear * - h hr v1 v3 v4 h5; omega)) b
   refine ⟨ex_mid E N _, ?_⟩
   rw [AllocGo]
-  rcases hres with ⟨hf, rfl⟩ | ⟨hf, p, hpw, nb, hal, rfl⟩
+  rcases hres with ⟨hf, rfl, hR⟩ | ⟨hf, p, hpw, nb, hal, rfl⟩
   · have K := exCe_ok E N
     have sp : rspOf s'.data = vsp m - 1880#64 := by rw [b.rsp, Z.rsp]; clear * -; bv_omega
-    exact Eventually.monoR (Eventually.of_imp (exCe_lift K) (fail_step hpl (K.atX rfl (b.pc.trans Z.ret) sp) hf)) fun s h ↦ .inl (hst s h)
+    exact Eventually.monoR (Eventually.of_imp (exCe_lift K) (fail_step hpl (K.atX rfl (b.pc.trans Z.ret) sp) hf hR)) fun s h ↦ .inl (hst s h)
   · rw [Z.rdx] at nb ⊢
     exact (run_kept (ex_fill E hpl hpe h0 Z b o8 hf hpw nb (by rwa [Z.rsi] at hal))).monoR fun _ ⟨h1, h2, h3⟩ ↦ .inr ⟨⟨h2, h3⟩, h1⟩
 

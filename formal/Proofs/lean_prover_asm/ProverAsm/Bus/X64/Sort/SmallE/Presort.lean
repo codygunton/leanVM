@@ -316,8 +316,9 @@ theorem leaf_stack (hpre : Pre rt S σ xs m0) {c : Cut2} {P : (Nat → BitVec 64
   obtain ⟨h1, h2⟩ := hst a ha
   exact frame_not_own hpre.1 le_rfl h1 h2 ho
 
+omit [Host] in
 /-- A leaf's ranges in stack regions: each region at `b` with the range's end on the stack. -/
-theorem inLim_stack {E : Env} {lim : List (Nat × Nat × Nat)}
+theorem inLim_stack [Kraken.Labels] {E : Env} {lim : List (Nat × Nat × Nat)}
     (h : ∀ q ∈ lim, ∃ b n, E.regions[q.1]? = some (b, n) ∧ (rspOf m0).toNat - S ≤ b.toNat ∧
       b.toNat + q.2.2 ≤ (rspOf m0).toNat + 8) :
     ∀ a, InLim E lim a → (rspOf m0).toNat - S ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat + 8 := by
