@@ -15,8 +15,8 @@ Level `0` never writes its weight over the stack: it projects the stack's lanes 
 
 | Cut | Directive | State |
 |---|---|---|
-| the sizes are checked, the output of the projection's job is allocated | 249 | `AtProject` |
-| the projection's job is done | 410 | `AtProjected` |
+| the sizes are checked, the output of the projection's job is allocated | 250 | `AtProject` |
+| the projection's job is done | 411 | `AtProjected` |
 | its rows are added up to `P` and freed | 621 | `AtLanes` |
 | round `j` of the lanes starts | 697, `_110` | `AtRound` |
 | the round's message is added up, unreduced | 745, `_117` | `AtMessage` |
@@ -141,7 +141,7 @@ structure ProjectWords (m : MachineData) : Prop where
   terms : Commit.Moves m0.dmem m.dmem (off a.basis 24) (fr m0 3136) 136
   words : ∀ w ∈ [(16, a.stack.length), (48, a.stackBuf.toNat), (88, a.nTerms), (96, a.B.a.size), (184, 2 ^ a.laneVars), (208, wordOf m0.dmem (off a.basis 8) 8), (280, wordOf m0.dmem a.basis 8), (376, a.nTerms), (560, wordOf m0.dmem a.stackVec 8)], FrWord m0 w.1 w.2 m
 
-/-- **Directive 249: the projection's job is laid out**, for `threads` threads: `per` blocks a task, `nR` tasks a lane. R13 is the number of the tasks, RBX the address of the output, R15 its capacity. -/
+/-- **Directive 250: the projection's job is laid out**, for `threads` threads: `per` blocks a task, `nR` tasks a lane. R13 is the number of the tasks, RBX the address of the output, R15 its capacity. -/
 structure AtProject (threads : Nat) (m : MachineData) : Prop where
   base : ZeroBase rt S σ T pool wp tb cell sc a m0 σ' lines pb sp (blkAt m.dmem (fr m0 960) 24 ++ blkAt m0.dmem a.basis 24) (transcriptState a.sponge a.proof a.openings) m
   sameA : OwnSame (blkAt m0.dmem a.basis 24) m0.dmem m.dmem
@@ -160,7 +160,7 @@ structure AtProject (threads : Nat) (m : MachineData) : Prop where
   closure : FrWords m0 1168 [frA m0 288, frA m0 752, frA m0 136, a.stackBuf.toNat, a.stack.length, frA m0 336, frA m0 256, frA m0 3136, frA m0 376] m
   chain : FrWord m0 400 (reg m .rbx).toNat m ∧ FrWords m0 1680 [frA m0 400, frA m0 1168] m ∧ FrWord m0 1504 (frA m0 1680) m
 
-/-- **Directive 410: the projection's job is done**, `IN_TASK` cleared: task `t` left its row at `pn t`, and the `Vec` of it at place `t` of the output, whose address is in word 224 and whose capacity in word 40. R12 is the length of `P`. -/
+/-- **Directive 411: the projection's job is done**, `IN_TASK` cleared: task `t` left its row at `pn t`, and the `Vec` of it at place `t` of the output, whose address is in word 224 and whose capacity in word 40. R12 is the length of `P`. -/
 structure AtProjected (threads : Nat) (pn : Nat → BitVec 64) (out : BitVec 64) (m : MachineData) : Prop where
   base : let n := a.nLanes * partsOf (perOf threads a.nLanes a.B.terms.nBlocks) a.B.terms.nBlocks
     ZeroBase rt S σ T pool wp tb cell sc a m0 σ' lines pb sp ((List.range n).map (fun t ↦ (pn t, 24 * a.nTerms)) ++ ((out, 24 * n) :: blkAt m0.dmem a.basis 24)) (transcriptState a.sponge a.proof a.openings) m
