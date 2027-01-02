@@ -8,10 +8,14 @@ The plan owner's shape (three statements, stated here and not proved):
 - `Disc r L n k`: thread 0's **named discipline** from `n` to `k`: it writes none of the pool's words and none of the
   idle pool's bytes or the statics its threads write (`Quiet r 0 (IdleW L)`), and each of its steps is atomic and off
   the library's text and bytes (`AtomicAt`, `LibOffAt`).
-- `Window`: the invariant's theorem, one site: for a site meeting `SitePrem`, in every run from its `S0`, safety,
-  and from the opening to `out` and ON from `out` while thread 0 keeps `Disc`, up to the next opening or the first
-  stop: `AtomicAt` and `LibOffAt` for ALL threads, `KeepMine`, and the closed pool handed on (`ClosedPool`); at the
-  first `out`, `DrainEnds`' end clause's facts; in a fair run, thread 0 reaches `out` or the process ends.
+- `Window`: the invariant's theorem, one site: for a site meeting `SitePrem`, in every run from its `S0`: up to
+  thread 0's first arrival at `out` (or the first stop) safety, `AtomicAt` and `LibOffAt` for all threads, by the
+  invariant (`Gen.inv_reachPre`); at that arrival `DrainEnds`' end clause's facts and the pool's legal state
+  (`Gen.inv_poolOk`); ON from it while thread 0 keeps `Disc`, up to the next opening or the first stop: for the
+  OTHER threads safety (`Gen.pool_safe`), `AtomicAt` and `LibOffAt`, `KeepMine` (its buffer clause by
+  `Gen.pool_keep` and `x64Own_mine`), and the pool legal (`Gen.pool_run`), handed to the next site by
+  `Gen.legal_next`; thread 0's own facts after `out` are `Disc`'s (BETWEEN); in a fair run, thread 0 reaches `out` or
+  the process ends.
 - `BetweenStep`: thread 0's stretch from `out` keeps `Disc`, ONE MOMENT AT A TIME: up to `k + 1` from the others'
   `KeepMine` up to `k`, so that no circle arises with `Window`'s `KeepMine`, which asks `Disc` up to `k`. Its premise
   per stretch is `RunsMine` (`BetweenRun.lean`), the obligation of the stretch's sequential confined proof.
@@ -83,7 +87,7 @@ theorem cut_refuses_before_stop {r : Run (arch lib Call Spawn)} {i k : Nat} (hn 
     (hf : ¬ AtomicAt lib Call Spawn r i k) : ¬ AtomicTo lib Call Spawn r :=
   fun h ↦ hf (h i k hn)
 
-/-! ## Thread 0's discipline and the closed pool -/
+/-! ## Thread 0's discipline -/
 
 /-- **Thread 0's named discipline from `n` to `k`**: it writes no byte of `IdleW L` (the pool's words, the idle
 pool's bytes, the statics its threads write), each of its moves is atomic and off the library, and its buffer stays
@@ -93,49 +97,35 @@ def Disc (r : Run (arch lib Call Spawn)) (L : PoolLayout) (n k : Nat) : Prop :=
   Quiet r 0 (IdleW L) n k ∧ (∀ j, n ≤ j → j < k → AtomicAt lib Call Spawn r 0 j ∧ LibOffAt lib Call Spawn r 0 j) ∧
     ∀ j, n ≤ j → j ≤ k → BufFenced ((r.s j).buf 0)
 
-/-- **The closed pool a window hands on** at a state `S` (the next site's `S0` facts of the pool side, flat): buffers
-well formed, the entry word closed or `0`, the pool's invariant, each worker's buffer on its frame and `Bo`, each
-worker at a walked place with its words, on its parking path or starting, and thread 0's buffer fenced. -/
-structure ClosedPool (rt : Runtime) (L : PoolLayout) (d : SiteData (G := G)) (St : Nat → Prop)
-    (S : Sys MachineState DataMem Ent G) : Prop where
-  h0 : Pool.BufsOk S
-  gs : ¬ Closed (wordsAt S.mem L.p).entry → (wordsAt S.mem L.p).entry = 0
-  P0 : ∀ r : Run (arch lib Call Spawn), r.s 0 = S → PoolAt r L.p L.T 0
-  cw : ∀ r : Run (arch lib Call Spawn), r.s 0 = S → CW r L.p L.T 0
-  hb0e : ∀ r : Run (arch lib Call Spawn), r.s 0 = S → ∀ j, 1 ≤ j → j < L.T →
-    BufIn r j 0 fun q ↦ ¬ OffFs L.p (d.sp0 j - 376#64) (d.Bo j) q
-  hPS0 : ∀ r : Run (arch lib Call Spawn), r.s 0 = S → ∀ j, 1 ≤ j → j < L.T → ¬ St j →
-    ¬ (Walked0 d.k r L.p (d.sp0 j - 376#64) (Start.blockOf (L.tb j) (addrOf currentDtpoffLabel))
-      (BitVec.ofNat 64 (3 * d.num j)) j ∧ XAtL r L j 0) → ParkStart0 d.k r L rt j (d.num j) (d.sp0 j)
-  hSt : ∀ j, St j → 1 ≤ j ∧ j < L.T
-  hthr : ∀ j, St j → (S.thr j).isSome
-  starts : ∀ i, St i → StartAt0 lib Call Spawn rt L S i
-  fenced : BufFenced (S.buf 0)
-
 /-! ## WINDOW: the invariant's theorem, one site -/
 
 /-- **What one window gives** in a run `r` from the site's `S0`:
 
-- `safe`: each state reached before the first stop: a running thread with an empty buffer steps or stands at a stop;
+- `safe`: each state reached before the first stop and before thread 0's first arrival at `out`: a running thread
+  with an empty buffer steps or stands at a stop (or at `out`); after `out` thread 0's safety is RUN's, over all sites
+  with BETWEEN, and the others' is `after`'s;
 - `upto`: each move before thread 0's first arrival at `out` and before the first stop is atomic and off the library,
   for every thread;
 - `atOut`, `avoid`: at the first arrival at `out` before a stop, thread 0 is in `I`, the wait over, `Post` of its
   view; up to then thread 0 is at no place of `A`;
 - `after`: from the first arrival `n` at `out` on, at each `k` up to the next opening and before the first stop,
-  WHILE thread 0 kept `Disc` from `n` to `k`: the move at `k` is atomic and off the library for every other thread,
-  the others keep off thread 0's bytes (`KeepMine`), and the pool is closed as the next site needs it
-  (`ClosedPool`, with some set of starting workers), and the library owns none of thread 0's held bytes (what
-  `BetweenStep` asks). The hand-over is at the next site's `o₂`, the state BEFORE its opening's first plain stores
-  (counter, `exited`, then the entry word): `Disc` forbids those stores, so the previous window's `after` ends there
-  and the next site's `Window`, whose `S0` is that state, covers the opening's stores with its own `KeepMine`
-  (workers idle until the entry word lands; the plan owner's U2, second option);
+  WHILE thread 0 kept `Disc` from `n` to `k`: for every OTHER thread the move at `k` is atomic and off the library,
+  and a worker running with an empty buffer (idle, parking or still starting) steps or stands at a stop (`Ends`'
+  safety for the others; BETWEEN speaks of thread 0 alone); the others keep off thread 0's bytes (`KeepMine`); the
+  pool is in its legal state (`Gen.PoolOk` of the site's `cls` and `site`: each worker free, its buffer on its own
+  bytes and off the tracked ones, the entry word closed), which `Gen.legal_next` hands to the next site's
+  `SitePrem.legal0`; and the library owns none of thread 0's held bytes (what `BetweenStep` asks). Thread 0's own
+  facts after `out` are `Disc`'s. The hand-over is at the next site's `o₂`, the state BEFORE its opening's first
+  plain stores (counter, `exited`, then the entry word): `Disc` forbids those stores, so the previous window's
+  `after` ends there and the next site's `Window`, whose `S0` is that state, covers the opening's stores with its own
+  `KeepMine` (workers idle until the entry word lands; the plan owner's U2, second option);
 - `live`: in a fair run thread 0 reaches `out` or a thread ends the process. -/
 structure WinConcl (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) (out : Int64)
     (I : MachineState → Prop) (Post : DataMem → Prop) (H : List (BitVec 64 × Nat)) (A : List Int64)
     (d : SiteData (G := G)) (r : Run (arch lib Call Spawn)) : Prop where
-  safe : ∀ S, ReachPre (arch lib Call Spawn) (fun l ↦ EndStop lib l ∨ PanicStop lib l) S0 S →
+  safe : ∀ S, ReachPre (arch lib Call Spawn) (fun l ↦ EndStop lib l ∨ PanicStop lib l ∨ l.pc = out) S0 S →
     ∀ i t, S.thr i = some t → t.mode = .run → S.buf i = [] →
-      (∃ S', Step (arch lib Call Spawn) i S S') ∨ EndStop lib t.st ∨ PanicStop lib t.st
+      (∃ S', Step (arch lib Call Spawn) i S S') ∨ EndStop lib t.st ∨ PanicStop lib t.st ∨ t.st.pc = out
   upto : ∀ i j, NotOut lib Call Spawn r out 0 (j + 1) → NoStopTo lib Call Spawn r (j + 1) →
     AtomicAt lib Call Spawn r i j ∧ LibOffAt lib Call Spawn r i j
   atOut : ∀ n t, NotOut lib Call Spawn r out 0 n → NoStopTo lib Call Spawn r n → (r.s n).thr 0 = some t →
@@ -148,7 +138,9 @@ structure WinConcl (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMe
     ∀ k, n ≤ k → Disc lib Call Spawn r L n k → (∀ j, n ≤ j → j ≤ k → ¬ Opens L (r.s j)) →
     NoStopTo lib Call Spawn r (k + 1) →
     (∀ i, i ≠ 0 → AtomicAt lib Call Spawn r i k ∧ LibOffAt lib Call Spawn r i k) ∧
-      KeepMine lib Call Spawn L H r n k ∧ ∃ St, ClosedPool lib Call Spawn rt L d St (r.s k) ∧
+      (∀ i t, 1 ≤ i → i < L.T → (r.s k).thr i = some t → t.mode = .run → (r.s k).buf i = [] →
+        (∃ S', Step (arch lib Call Spawn) i (r.s k) S') ∨ EndStop lib t.st ∨ PanicStop lib t.st) ∧
+      KeepMine lib Call Spawn L H r n k ∧ Gen.PoolOk x64Rd d.cls d.site (r.s k) ∧
       NoOwn Call (Mine L (Held lib Call Spawn r H n (k - n))) (r.s k).lib
   live : r.Fair → ∃ n, (∃ t, (r.s n).thr 0 = some t ∧ t.st.pc = out) ∨
     ∃ i t, (r.s n).thr i = some t ∧ EndStop lib t.st
@@ -188,10 +180,10 @@ def BetweenStep : Prop :=
 /-! ## RUN: induction over the openings -/
 
 /-- **A site's data, static**: `SitePrem` at some state, the parameters of `DrainEnds` it fixes. The premises a site
-meets once, whatever the run; its state facts at a real opening are handed on by the window before (`ClosedPool`)
-and the stretch (`At`). -/
+meets once, whatever the run; its state facts at a real opening are handed on by the window before (the pool's
+legal state, `Gen.PoolOk`, through `Gen.legal_next`) and the stretch (`At`). -/
 def SiteIn (rt : Runtime) (L : PoolLayout) (Sites : SiteData (G := G) → Prop) : Prop :=
-  ∀ d, Sites d → ∃ out I Post H A, ∀ S0, (∃ St, ClosedPool lib Call Spawn rt L d St S0) →
+  ∀ d, Sites d → ∃ out I Post H A, ∀ S0, Gen.PoolOk x64Rd d.cls d.site S0 →
     (∃ t, S0.thr 0 = some t ∧ At (Keeps (Mine L H)) t (S0.view (arch lib Call Spawn) 0) d.o₂) →
     SitePrem lib Call Spawn rt L S0 out I Post H A d
 

@@ -1,4 +1,5 @@
 import ProverX64V3Clmul.Runtime.Threads.Pool.WindowThm
+import ProverX64V3Clmul.Runtime.Threads.Inv.Gen.Win
 
 /-!
 # The pool's global argument by one invariant: the top (threads, the invariant route)
@@ -105,6 +106,46 @@ structure SiteData where
   σ' : RtState
   o₂ : MachineState
   o : MachineState
+  /-- The invariant's reading of the threads' states (`Gen.Cls`: their protocol phases, the generation they
+  remember, the bytes a free worker may write). -/
+  cls : Gen.Cls MachineState
+  /-- The site as the invariant reads it (`Gen.Site`: its threads, tasks, the pool's words, the claims' bytes). -/
+  site : Gen.Site
+
+/-- **The x86 machine as the invariant reads it**: a memory's byte, an entry's bytes, streaming or a fence. -/
+def x64Rd : Gen.Rd DataMem Ent := ⟨fun m q ↦ m.get? q, Ent.bytes, Ent.nt, Ent.fence⟩
+
+/-- **The bytes a free worker may write**, its thread pointer `tb`: that worker's thread record, thread-locals,
+`errno` word and stack, the workers' array, the statics the idle pool writes: the idle pool's bytes
+(`IdleBytes`) but the generation and `Pool::entry`, with the statics. -/
+def x64Own (L : PoolLayout) (tb q : BitVec 64) : Prop :=
+  (∃ i, 0 < i ∧ i < L.T ∧ L.tb i = tb ∧ (InRange (L.record i) threadBytes q ∨ InRange (L.tls i).1 (L.tls i).2 q ∨
+    InRange ((L.tb i) + L.errnoOff) 4 q ∨ InRange (L.stack i).1 (L.stack i).2 q)) ∨
+    InRange L.wp (workerBytes * L.T) q ∨ L.statics q
+
+/-- **No byte a free worker may write is thread 0's** (`Mine` leaves out the idle pool's bytes and the statics). -/
+theorem x64Own_mine {L : PoolLayout} {H : List (BitVec 64 × Nat)} {tb q : BitVec 64} (h : x64Own L tb q) :
+    ¬ X64.Mine L H q := fun ⟨_, _, hI, hs⟩ ↦ by
+  rcases h with ⟨i, h0, hi, -, hr⟩ | hw | hs'
+  · exact hI (.inr (.inr (.inr ⟨i, h0, hi, hr⟩)))
+  · exact hI (.inr (.inr (.inl hw)))
+  · exact hs hs'
+
+/-- **The site's steps as the invariant reads them** (the x86 instance of `Inv/Gen`, the classification `C` and the
+site `P` of a site at the layout `L`): `x64Rd` reads the machine faithfully; a free worker may write `x64Own`; the
+site's threads and the pool's words are `L`'s; the site's static premises; every step of a thread at a phase is
+classified; a thread stands at `out` only at the site's `out`; a free worker, running with an empty buffer, steps or
+stands at a stop. -/
+structure X64Inst (L : PoolLayout) (C : Gen.Cls MachineState) (P : Gen.Site) (out : Int64) : Prop where
+  laws : Gen.Laws (arch lib Call Spawn) x64Rd
+  own : C.own = x64Own L
+  T : P.T = L.T
+  words : P.gen = L.p ∧ P.ctr = L.p + 128#64 ∧ P.ent = L.p + BitVec.ofNat 64 poolEntry ∧ P.exi = L.p + 384#64
+  ok : P.Ok
+  cls : Gen.Classified (arch lib Call Spawn) x64Rd C P
+  out : ∀ l, C.ph l = some .out → l.pc = out
+  freeSafe : ∀ (S : Sys MachineState DataMem Ent G) i t p, S.thr i = some t → t.mode = .run → S.buf i = [] →
+    C.ph t.st = some p → p.free → (∃ S', Step (arch lib Call Spawn) i S S') ∨ EndStop lib t.st ∨ PanicStop lib t.st
 
 /-- **A worker's start at `S0`** (`StartSafe`'s premises of the start's first moment, at the layout `L`): it stands at
 a place of its start (`StartMid`) with its stack and thread-locals in `L`'s, its bytes apart as the start asks, the
@@ -135,7 +176,9 @@ def StartAt0 (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMem Ent 
 - the site's state `S0`: thread 0 where `o₂` stands (the opening's tail), agreeing with it on its bytes `Mine L H`, at
   `IdleView` (`arrive`); each worker at a walked place with its words, on its parking path, or in its start
   (`WinStart` at the moment `0` of any run from `S0`), each worker in its start at its start's first moment
-  (`starts`); thread 0's buffer fenced (`fenced`) and holding only its own bytes (`buf0`). -/
+  (`starts`); thread 0's buffer fenced (`fenced`) and holding only its own bytes (`buf0`);
+- the invariant's instance: the site's steps classified for the site's `Gen.Cls` and `Gen.Site` (`inst`), and the
+  pool legal at `S0` (`legal0`). -/
 structure SitePrem (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) (out : Int64)
     (I : MachineState → Prop) (Post : DataMem → Prop) (H : List (BitVec 64 × Nat)) (A : List Int64)
     (d : SiteData (G := G)) : Prop where
@@ -210,6 +253,10 @@ structure SitePrem (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMe
   starts : ∀ i, d.St i → StartAt0 lib Call Spawn rt L S0 i
   fenced : BufFenced (S0.buf 0)
   buf0 : ∀ e ∈ (S0.buf 0).flatten, ∀ x ∈ e.bytes, X64.Mine L H x.1
+  /-- The x86 instance of the invariant at this site (`X64Inst`). -/
+  inst : X64Inst lib Call Spawn L d.cls d.site out
+  /-- The pool's legal state at `S0` (`Gen.PoolOk`): the end state of the window before, by `Gen.legal_next`. -/
+  legal0 : Gen.PoolOk x64Rd d.cls d.site S0
 
 /-! ## What the invariant's proof gives -/
 

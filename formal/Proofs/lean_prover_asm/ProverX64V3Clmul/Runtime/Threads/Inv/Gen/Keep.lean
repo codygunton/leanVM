@@ -124,26 +124,26 @@ theorem ev_free {p p' : Ph} {s : L} {m : M} {l : L} {es : List B} (h : Ev A R C 
 /-- **A moving step keeps each free worker's buffer on its own bytes**: the mover's new entries by `Classified.own`,
 or none (a step on memory); a worker freed by its exit's locked step has an empty buffer. -/
 theorem own_sd (hcls : Classified A R C P) {S S' : Sys L M B G} {ls : Nat → L} {ps : Nat → Ph}
-    (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ls j) else none)
-    (hph : ∀ i < P.T, C.ph (ls i) = some (ps i)) (hown : OwnBuf R C P S ps) {i : Nat} (hno : ps i ≠ .out)
+    (hex : ∀ j, 1 ≤ j → j < P.T → ∃ t, S.thr j = some t) {i : Nat} (hph : C.ph (ls i) = some (ps i))
+    (hown : OwnBuf R C P S ps) (hno : ps i ≠ .out)
     {t : Thr L} (ht : S.thr i = some t) {g0 g : G} {l : L} {es : List B} (hsd : SD A S S' i (ls i) g es)
     (hmv : Moves A t.tb g0 (ls i, S.view A i) g (l, es))
     (htb : ∀ j t, S.thr j = some t → ∃ t', S'.thr j = some t' ∧ t'.tb = t.tb) {p' : Ph} (hl : C.ph l = some p') :
     OwnBuf R C P S' (upd ps i p') := by
   intro j t' h1 hj ht' hf e he x hn
-  obtain ⟨tj, htj⟩ := thr_some (s := ls j) (by rw [hthr j]; simp [hj])
+  obtain ⟨tj, htj⟩ := hex j h1 hj
   rw [tb_eq htb htj ht']
   by_cases hji : j = i
   · subst hji
     rw [upd_same] at hf
     rw [ht] at htj; cases htj
-    have hev := hcls.ev _ _ _ _ _ _ _ _ (hph j hj) hmv
+    have hev := hcls.ev _ _ _ _ _ _ _ _ hph hmv
     rcases hsd.2 with ⟨hd, -, hb⟩ | ⟨-, -, hb⟩
     · rw [(held_flat hb).1] at he
       have hpf : (ps j).free := (ev_free hev hl hf hno).resolve_right fun h ↦ hd h.2
       rcases List.mem_append.mp he with he | he
       · exact hown j t h1 hj ht hpf e he x hn
-      · exact hcls.own _ _ _ _ _ _ _ _ (hph j hj) hpf hd hmv e he x hn
+      · exact hcls.own _ _ _ _ _ _ _ _ hph hpf hd hmv e he x hn
     · rw [hb] at he; cases he
   · rw [upd_ne ps p' hji] at hf
     rw [hsd.1 j hji] at he
@@ -174,7 +174,8 @@ theorem inv_sd (hL : Laws A R) (hC : Claims A R C P V Prog Post) (hok : P.Ok) (h
         by_cases hji : j = i
         · subst hji; simp [hl, hwk]
         · rw [upd_ne ls l hji, upd_ne ps p' hji]; exact hph j hj, hb,
-      own_sd hcls hthr (fun j hj ↦ (hph j hj).1) hown hno ht hsd hmv htb hl⟩
+      own_sd hcls (fun j _ hj ↦ thr_some (s := ls j) (by rw [hthr j]; simp [hj])) (hph i hi).1 hown hno ht hsd hmv
+        htb hl⟩
   rcases hbody with ⟨hpre, hz⟩ | hP
   · obtain ⟨p', hl, h | h⟩ := pre_move (Prog := Prog) (Post := Post) hL hok hcls hpre hi (hph i hi).1 hsd hmv
     · exact hfin p' jc hl (.inl ⟨h, hz⟩)

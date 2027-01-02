@@ -186,14 +186,13 @@ variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site}
 pool's legal state keeps it, and keeps every tracked byte of memory and of every view (the claims' outputs
 above all: the result stays). -/
 theorem legal_step (hL : Laws A R) (hcls : Classified A R C P) {S S' : Sys L M B G} {ps : Nat → Ph}
-    {ls : Nat → L} (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ls j) else none)
-    (hph : ∀ j < P.T, C.ph (ls j) = some (ps j)) (hlg : Legal R C P S ps ls) {i : Nat} (h1 : 1 ≤ i) (hi : i < P.T)
+    {ls : Nat → L} (hlg : Legal R C P S ps ls) {i : Nat} (h1 : 1 ≤ i) (hi : i < P.T) (hph : C.ph (ls i) = some (ps i))
     {t : Thr L} (ht : S.thr i = some t) {g0 g : G} {l : L} {es : List B} (hsd : SD A S S' i (ls i) g es)
     (hmv : Moves A t.tb g0 (ls i, S.view A i) g (l, es))
     (htb : ∀ j t, S.thr j = some t → ∃ t', S'.thr j = some t' ∧ t'.tb = t.tb) :
     ∃ p', C.ph l = some p' ∧ Legal R C P S' (upd ps i p') (upd ls i l) ∧ Agree R P.Trk S'.mem S.mem ∧
       ∀ j, Agree R P.Trk (S'.view A j) (S.view A j) := by
-  have hev := hcls.ev _ g0 (ls i) (S.view A i) g l es (ps i) (hph i hi) hmv
+  have hev := hcls.ev _ g0 (ls i) (S.view A i) g l es (ps i) hph hmv
   have hvw : ∀ a, (∀ x, In8 a x → P.Trk x) → wd (R.byte (S.view A i)) a = W R S a := fun a ha ↦
     wd_congr fun x hx ↦ view_off hL (hlg.off i h1 hi) x (ha x hx)
   have hf := hlg.free i h1 hi
@@ -207,7 +206,8 @@ theorem legal_step (hL : Laws A R) (hcls : Classified A R C P) {S S' : Sys L M B
       by_cases hji : j = i
       · subst hji; rw [upd_same]; exact hp'
       · rw [upd_ne ps p' hji]; exact hlg.free j h1' hj
-    have hown := own_sd hcls hthr hph hlg.ownBuf (fun h ↦ by rw [h] at hf; cases hf) ht hsd hmv htb hl
+    have hown := own_sd hcls (fun j h1' hj ↦ (hlg.own j h1' hj).imp fun _ h ↦ h.1) hph hlg.ownBuf
+      (fun h ↦ by rw [h] at hf; cases hf) ht hsd hmv htb hl
     refine ⟨p', hl, ⟨hfr, fun j h1' hj hs ↦ ?_, fun j h1' hj e he x hn hx ↦
       hlg.off j h1' hj e (hE j e he x hn hx) x hn hx, fun j h1' hj ↦
         let ⟨t, ht, _⟩ := hlg.own j h1' hj
