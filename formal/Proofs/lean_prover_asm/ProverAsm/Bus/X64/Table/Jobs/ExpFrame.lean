@@ -82,6 +82,15 @@ public section
 
 theorem proEpi_ok : (proOk && epiOk) = true := by decide +kernel
 
+/-- The mask of the alignment clears five bits. -/
+theorem and_align (z : BitVec 64) : z &&& 18446744073709551584#64 = z >>> 5 <<< 5 := by
+  have hM : ∀ i < 64, (18446744073709551584#64).getLsbD i = decide (5 ≤ i) := by decide
+  refine BitVec.eq_of_getLsbD_eq fun i hi ↦ ?_
+  rw [BitVec.getLsbD_and, hM i hi, BitVec.getLsbD_shiftLeft, BitVec.getLsbD_ushiftRight]
+  by_cases h : 5 ≤ i
+  · simp [h, hi, show ¬ i < 5 by omega, show 5 + (i - 5) = i by omega]
+  · simp [h, show i < 5 by omega]
+
 theorem rsp_set (m : MachineData) (v : BitVec 64) (d : DataMem) : rspOf { m with regs := m.regs.set64 .rsp v, dmem := d } = v := by
   show (m.regs.set64 .rsp v).get64 .rsp = v
   rw [get64_set64_self]
@@ -95,12 +104,9 @@ theorem Ce.Ok.nums (h : c.Ok B d) : ∃ r : Nat, (r = 8 ∨ r = 24) ∧ (vsp c.m
   have e1 : (rspOf c.m - 48#64).toNat = (rspOf c.m).toNat - 48 := ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (by show 48 ≤ _; omega)
   have e2 : ((rspOf c.m - 48#64) &&& 18446744073709551584#64).toNat = (rspOf c.m).toNat - 48 - ((rspOf c.m).toNat - 48) % 32 := by
     generalize hz : rspOf c.m - 48#64 = z at e1
-    have h5 : z &&& 18446744073709551584#64 = z - (z &&& 31#64) := by bv_decide
-    have h6 : (z &&& 31#64).toNat = z.toNat % 32 := by
-      rw [BitVec.toNat_and]
-      exact Nat.and_two_pow_sub_one_eq_mod _ 5
-    rw [h5, ← e1, ← h6]
-    exact BitVec.toNat_sub_of_le (BitVec.le_def.2 (by rw [h6]; exact Nat.mod_le _ _))
+    have h6 := z.isLt
+    rw [and_align z, BitVec.toNat_shiftLeft, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq, ← e1]
+    omega
   have e3 : (vsp c.m).toNat = (rspOf c.m).toNat - 48 - ((rspOf c.m).toNat - 48) % 32 - 8 := by
     unfold vsp
     rw [← e2]

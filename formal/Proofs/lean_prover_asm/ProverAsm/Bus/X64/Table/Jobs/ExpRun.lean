@@ -171,6 +171,7 @@ structure ExTurn (k : Nat) (y : ExpandJob) (tb : BitVec 64) (c : Claim) (m : Mac
   acc : ∃ u1 u2 u3, ProdW s.data.dmem (off (y.slot c.worker) 32) u1 ∧ ProdW s.data.dmem (off (y.slot c.worker) 416) u2 ∧ ProdW s.data.dmem (off (y.slot c.worker) 800) u3 ∧ ∀ ks, y.K.I c.worker ks m.dmem → AccIs u1 u2 u3 (y.accT ks c.start t)
   vecs : ∀ t' < t, t' ∈ tasksOf c → ∀ v ∈ y.taskVecs t', X8At s.data.dmem (y.vec v) ((expandLarge y.s y.mcols y.eqr.toArray y.half).1 v)
 
+omit [Host] in
 /-- A word of an accumulator's slot before the accumulators. -/
 theorem scr_agree {d d' : DataMem} {w : Nat} (h : y.ScratchVec w d p) (hd : ∀ i < 24, d'.get? (y.slot w + BitVec.ofNat 64 i) = d.get? (y.slot w + BitVec.ofNat 64 i)) : y.ScratchVec w d' p := by
   obtain ⟨h1, h2, h3, h4⟩ := h
@@ -182,6 +183,7 @@ theorem scr_agree {d d' : DataMem} {w : Nat} (h : y.ScratchVec w d p) (hd : ∀ 
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact hd _ (by omega)
 
+omit [Host] in
 /-- The block that a filled slot holds. -/
 theorem held_of {d : DataMem} {w : Nat} (h : y.ScratchVec w d p) (hn : y.n < 2 ^ 52) : y.K.H w d = [(p, 2048 * y.n)] := by
   show (if wordOf d (y.slot w) 8 = 2 ^ 64 - 1 then [] else [(BitVec.ofNat 64 (wordOf d (off (y.slot w) 8) 8), 2048 * y.n)]) = _
@@ -207,7 +209,7 @@ theorem ex_turn (E : ExIn rt S S' y J e tb c m) (N : ExNow S y tb c m bs d) (hpl
   have ht : 16 * t < y.blocks := by omega
   have B := ex_bc hi V hp H oP aP dP mt ht
   obtain ⟨oS, aS⟩ := ex_slot hi V
-  obtain ⟨u1, u2, u3, p1, p2, p3, hv⟩ := Q.acc
+  obtain ⟨u1, u2, u3, p1, p2, p3, hacc⟩ := Q.acc
   have tks : ∀ {z : Nat}, z ∈ tasksOf ⟨t, t + 1, 0⟩ → z = t := fun hz ↦ by have := mem_tasksOf.1 hz; dsimp only at this; omega
   have me : t ∈ tasksOf ⟨t, t + 1, 0⟩ := mem_tasksOf.2 (by dsimp only; omega)
   -- what the task writes
@@ -226,7 +228,7 @@ theorem ex_turn (E : ExIn rt S S' y J e tb c m) (N : ExNow S y tb c m bs d) (hpl
     exacts [.inl (V.own _ (.inr (vO mt hv ha))), .inl (V.own _ (.inl (in_sub oS.1 (by decide) (by decide) ha))), .inr ha, .inl (obj_in oP ha)]
   have lk : ∀ q' ∈ tkL, q'.2 ≤ x.fsz + 8 := by show ∀ q' ∈ tkL, q'.2 ≤ 1920; decide
   refine Exp.task_turn (T := T) (colP := y.colP) (exCe_lift K) hpl hpe (ex_xd hi V hp) (ex_col hi V hp) (tx_ok y lw rw eF p c.worker) ht h2 (by omega) B Q.reads Q.tk p1 p2 p3 fun s' D T' dn p1' p2' p3' ↦ cont s' ?_
-  refine ⟨T', Q.top.did K D (by simp [blkCh]) (by decide) hWr, fun q hq ↦ (readL D hg lk hWr hq).trans (Q.reads q hq), scr_agree Q.slot fun i hi' ↦ ?_, ⟨_, _, _, p1', p2', p3', fun ks hk ↦ ?_⟩, fun t' h3 ht' v hv ↦ ?_⟩
+  refine ⟨T', Q.top.did K D (by simp [Exp.blkCh]) (by decide) hWr, fun q hq ↦ (readL D hg lk hWr hq).trans (Q.reads q hq), scr_agree Q.slot fun i hi' ↦ ?_, ⟨_, _, _, p1', p2', p3', fun ks hk ↦ ?_⟩, fun t' h3 ht' v hv ↦ ?_⟩
   · have hV : y.slotV c.worker (y.slot c.worker + BitVec.ofNat 64 i) := inRange_ofNat (by omega) (by decide)
     refine D.own hg lk (oS.2.2 i (by omega)) fun hw ↦ ?_
     rcases wrt _ hw with ⟨v, hv, ha⟩ | ha | ha | ha
@@ -240,7 +242,7 @@ theorem ex_turn (E : ExIn rt S S' y J e tb c m) (N : ExNow S y tb c m bs d) (hpl
     · exact low_own hg (oS.2.2 i (by omega)) ha
     · exact dP _ ha (.inl hV)
   · rw [y.accT_succ ks h1]
-    exact exp_acc hi H ht (hv ks hk)
+    exact exp_acc hi H ht (hacc ks hk)
   · by_cases he : t' = t
     · subst he
       exact exp_vecs hi H dn v hv
