@@ -2,6 +2,7 @@ import ProverX64V3Clmul.Runtime.Witness.Joint.OnceState
 import ProverX64V3Clmul.Runtime.Witness.Joint.OnceFrames
 import ProverX64V3Clmul.Runtime.Witness.Joint.SegCallBuilt
 import ProverX64V3Clmul.Execute.ExecOnce.WalkFromSeg
+import ProverX64V3Clmul.Execute.ExecOnce.LateProve
 
 /-!
 # P.06: states at the calls of `segments::run` and of `walk::<Mem>`
@@ -123,7 +124,9 @@ theorem seg_call_low_meets [Host] {k ks ke km Sw S0 T : Nat} {σ : RtState} {x :
       Eventually (step1 Host.exe) (fun st ↦ (∃ c', SegRun.Top.Serial.Calls c tb (tb + addrOf workerIdDtpoffLabel) off (7440 + SegRun.workerFrame) 7440 c' ∧ SegRun.Top.AtRet c' st) ∨ OnceStop st) (t j) ∧
       SegOncePre ((wrt 1312).withBudget 1312) tb off S0 8000 x program σ H m0 R r H1 T bl1 tab (t j).data ∧
       WalkMem.ShortKit c.K ∧ SegWalk.NoLong c.K.reads ∧ c.plan = (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 ∧ c.σ0.tls 0 = tb ∧
-      (c.rt = (wrt 1312).withBudget 1312 ∧ c.S = 8000 ∧ c.threads = T ∧ ∃ W, c.E = topoEnv W) ∧ SegRun.Top.ReadsOff c ∧ ∃ hb ≤ 0x10300BD0, HeapInv c.σ0 c.m0.dmem hb := by
+      (c.rt = (wrt 1312).withBudget 1312 ∧ c.S = 8000 ∧ c.threads = T ∧ ∃ W, c.E = topoEnv W) ∧ SegRun.Top.ReadsOff c ∧
+      (NoWrap (addrOf topologyLabel) 20 ∧ (∀ q ∈ runRoData, (addrOf q.1).toNat % 16 = 0) ∧
+        (¬ PoolUninit m0.dmem → ¬ PoolUninit c.m0.dmem)) ∧ ∃ hb ≤ 0x10300BD0, HeapInv c.σ0 c.m0.dmem hb := by
   obtain ⟨wb, t, j, r, tab, ht, h0, h, hbump⟩ := seg_call_low E.once E.seg E.walk E.start E.loaded E.made E.valid hpre hheap hrsp hT f1 f2 f3 f4
   obtain ⟨-, hnw, pb, bl1, -, hpc, -, hP, hC, ⟨R', hTi⟩, H1, g1, g2⟩ := h
   let e0 : SegRun.Top.Ctx :=
@@ -157,7 +160,7 @@ theorem seg_call_low_meets [Host] {k ks ke km Sw S0 T : Nat} {σ : RtState} {x :
     rw [← hpc]
   have htls : (e0.withW W).σ0.tls 0 = tb := htb
   refine ⟨t, j, e0.withW W, _, H1, r, bl1, tab, ht, h0, est, rfl, ⟨L, F, h2, hst, hR.1, hS, hpool, hx, hx'⟩, ?_, ⟨hP, ⟨hnw, _, _, _, _, _, hpre, hC⟩, g1, g2⟩,
-    WalkMem.BareKit.short (tightKit_bare R'), hTi.few, rfl, htls, ⟨rfl, rfl, rfl, W, rfl⟩, hrd, hbump⟩
+    WalkMem.BareKit.short (tightKit_bare R'), hTi.few, rfl, htls, ⟨rfl, rfl, rfl, W, rfl⟩, hrd, ⟨hC.here.noWrap.1, E.aligned, pool_kept g1⟩, hbump⟩
   rw [est]
   exact SegRun.Top.Serial.segRun_libs L F join_onceStop h2 hst hR.1 hS hpool hx hx'
 
