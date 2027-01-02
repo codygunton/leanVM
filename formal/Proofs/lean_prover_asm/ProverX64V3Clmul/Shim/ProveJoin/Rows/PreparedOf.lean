@@ -15,7 +15,7 @@ import ProverAsm.Heavy
 /-!
 # C11.02: the run from the entry to the core call (x86-64)
 
-- **`proveProgramPrepared`**: `ProveProgramPrepared` holds, with no premise. `prove_prepared_first`: on an execution that stands still at the return address, the core call or the return comes before the execution has left the call.
+- **`proveProgramPrepared`**: `ProveProgramPrepared` holds, with no premise.
 - **`executeProgramPrepared_of_pieces`**: `ExecuteProgramPrepared`, from two open pieces of Execute's join, `CauseOfStart` and `AgainOn`. Both speak of `start`'s ends alone.
 - `execute_prepared_or_stop`: the same run with no premise, where a stop is a failed allocation or an end in a request for random bytes, and no cause is named.
 -/
@@ -66,8 +66,9 @@ theorem _root_.ProverX64V3Clmul.Execute.ExecOnce.CallPlace.core (hv : ValidInput
   have A := h.known.1
   exact ⟨rfl, h.ret, core_rsp h.known, σ, p, bl, programOf hv A.made A.pre.2.2.1, A.pre⟩
 
-theorem proveProgramPrepared : ProveProgramPrepared := by
-  intro r b x R M t tb off Sw S Sc kp ke V eno P
+/-- The core call, a return before it or a stop, at some place of the execution. -/
+private theorem prove_prepared (P : ProveRun r b x R M t tb off Sw S Sc kp ke V eno) :
+    ∃ n, ProveCoreCall b x (r n) ∨ (BackFrom b.m0 (r n) ∧ (status (r n).data = 4 ∨ ¬ x.RateOk ∧ status (r n).data = 16) ∧ OutputWritten (r n).data.dmem b.outp 0 0) ∨ StopAt r b tb off V eno n := by
   obtain ⟨_, _, _, _, _, E⟩ := P.sections
   have hbuf : ¬ (b.cap ≠ 0 ∧ b.buf.toNat = 0) := fun ⟨h1, h2⟩ ↦ (P.legal.hyp.output.2.2.2.2 h1).1 (BitVec.eq_of_toNat_eq h2)
   rcases publication_ends_run (Block := Unit) P.hints P.listed P.more P.entry P.execution P.core P.link E P.execLink P.objects P.library P.profile P.room.1 P.room.2.1 P.room.2.2 ⟨P.legal.hyp.align, P.legal.hyp.df⟩ P.legal P.kept P.valid P.rate
@@ -85,15 +86,15 @@ theorem proveProgramPrepared : ProveProgramPrepared := by
   | rateStop at_ _ _ _ _ _ => exact ⟨_, .inl (at_.core P.valid)⟩
   | called at_ _ _ => exact ⟨_, .inl (at_.core P.valid)⟩
 
-/-- **The core call or the return before it, on an execution that stands still at the return address**: the execution has not left the call before. -/
-theorem prove_prepared_first (P : ProveRun r b x R M t tb off Sw S Sc kp ke V eno) (H : Halts1 (retOf b.m0) r) :
-    (∃ n, NotLeft r n ∧ (ProveCoreCall b x (r n) ∨ (BackFrom b.m0 (r n) ∧ (status (r n).data = 4 ∨ ¬ x.RateOk ∧ status (r n).data = 16) ∧ OutputWritten (r n).data.dmem b.outp 0 0))) ∨ ∃ n, StopAt r b tb off V eno n := by
-  obtain ⟨n, h | h | h⟩ := proveProgramPrepared r b x R M t tb off Sw S Sc kp ke V eno P
-  · obtain ⟨j, hj, e⟩ := H.first (by rw [P.start]) n
-    exact .inl ⟨j, hj, .inl (e ▸ h)⟩
-  · obtain ⟨j, hj, e⟩ := H.first (by rw [P.start]) n
-    exact .inl ⟨j, hj, .inr (by rw [e]; exact h)⟩
-  · exact .inr ⟨n, h⟩
+theorem proveProgramPrepared : ProveProgramPrepared := by
+  intro r b x R M t tb off Sw S Sc kp ke V eno P
+  obtain ⟨n, h⟩ := prove_prepared P
+  rcases or_assoc.2 h with h | h
+  · by_cases H : Halts1 (retOf b.m0) r
+    · obtain ⟨j, hj, e⟩ := H.first (by rw [P.start]) n
+      exact ⟨j, .inl ⟨fun _ ↦ hj, by rw [e]; exact h⟩⟩
+    · exact ⟨n, .inl ⟨fun h ↦ absurd h H, h⟩⟩
+  · exact ⟨n, .inr h⟩
 
 end
 
@@ -179,6 +180,5 @@ theorem executeProgramPrepared_of_pieces (cause : ∀ [Host], CauseOfStart) (aga
 end ProverX64V3Clmul.Shim.ProveJoin.Rows
 
 #guard_axioms ProverX64V3Clmul.Shim.ProveJoin.Rows.proveProgramPrepared
-#guard_axioms ProverX64V3Clmul.Shim.ProveJoin.Rows.prove_prepared_first
 #guard_axioms ProverX64V3Clmul.Shim.ProveJoin.Rows.execute_prepared_or_stop
 #guard_axioms ProverX64V3Clmul.Shim.ProveJoin.Rows.executeProgramPrepared_of_pieces

@@ -25,7 +25,7 @@ def PreparedGoes [Host] (r : Nat → MachineState) (b : ProverX64V3Clmul.Shim.Ct
 /-- For a rate that is taken, the text has three places. -/
 private theorem goes [Host] {r : Nat → MachineState} {b : ProverX64V3Clmul.Shim.Ctx} {x : Input} {R M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {tb : BitVec 64} {off Sw S Sc kp ke : Nat} {V : ProverAsm.Runtime.Hrk.Seen} {eno : BitVec 64}
     (P : ProveRun r b x R M t tb off Sw S Sc kp ke V eno) (hρ : x.RateOk) : PreparedGoes r b x tb off V eno := by
-  obtain ⟨n, h | ⟨h1, h2, h3⟩ | h⟩ := proveProgramPrepared r b x R M t tb off Sw S Sc kp ke V eno P
+  obtain ⟨n, ⟨-, h | ⟨h1, h2, h3⟩⟩ | h⟩ := proveProgramPrepared r b x R M t tb off Sw S Sc kp ke V eno P
   · exact ⟨n, .inl h⟩
   · exact ⟨n, .inr (.inl ⟨h1, h2.resolve_right fun h ↦ h.1 hρ, h3⟩)⟩
   · exact ⟨n, .inr (.inr h)⟩
@@ -33,13 +33,13 @@ private theorem goes [Host] {r : Nat → MachineState} {b : ProverX64V3Clmul.Shi
 /-- **Prove in a later call**: the premises of `ProveProgramPrepared` with a ready pool of two threads, where the second thread is one of the library's, and the place that the execution comes to. -/
 theorem prepared_later : ∃ (_ : Host) (r : Nat → MachineState) (b : ProverX64V3Clmul.Shim.Ctx) (x : Input) (R M : BitVec 64 → Prop) (t : Option ProverX64V3Clmul.Hints.GPowHdr) (tb : BitVec 64) (off Sw S Sc kp ke : Nat) (V : ProverAsm.Runtime.Hrk.Seen) (eno : BitVec 64),
     ProveRun r b x R M t tb off Sw S Sc kp ke V eno ∧ TopologyAt 2 b.m0.dmem ∧ ¬ PoolUninit b.m0.dmem ∧ b.σ₀.tls 1 ≠ 0 ∧ PreparedGoes r b x tb off V eno := by
-  obtain ⟨H, r, b, x, R, M, t, tb, off, Sw, S, Sc, kp, ke, V, eno, P, -, hρ, -, h1, h2, h3⟩ := proveRun_later
+  obtain ⟨H, r, b, x, R, M, t, tb, off, Sw, S, Sc, kp, ke, V, eno, P, hρ, -, h1, h2, h3⟩ := proveRun_later
   exact ⟨H, r, b, x, R, M, t, tb, off, Sw, S, Sc, kp, ke, V, eno, P, h1, h2, h3, goes P hρ⟩
 
 /-- **Prove at the first use of the pool**, with two threads detected. -/
 theorem prepared_firstUse : ∃ (_ : Host) (r : Nat → MachineState) (b : ProverX64V3Clmul.Shim.Ctx) (x : Input) (R M : BitVec 64 → Prop) (t : Option ProverX64V3Clmul.Hints.GPowHdr) (tb : BitVec 64) (off Sw S Sc kp ke : Nat) (V : ProverAsm.Runtime.Hrk.Seen) (eno : BitVec 64),
     ProveRun r b x R M t tb off Sw S Sc kp ke V eno ∧ TopologyAt 2 b.m0.dmem ∧ PoolUninit b.m0.dmem ∧ PreparedGoes r b x tb off V eno := by
-  obtain ⟨H, r, b, x, R, M, t, tb, off, Sw, S, Sc, kp, ke, V, eno, P, -, hρ, -, h1, h2⟩ := proveRun_firstUse
+  obtain ⟨H, r, b, x, R, M, t, tb, off, Sw, S, Sc, kp, ke, V, eno, P, hρ, -, h1, h2⟩ := proveRun_firstUse
   exact ⟨H, r, b, x, R, M, t, tb, off, Sw, S, Sc, kp, ke, V, eno, P, h1, h2, goes P hρ⟩
 
 /-- **The premises of `ExecuteProgramPrepared`**, for the call `c` and its execution `r`. -/

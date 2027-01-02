@@ -1,5 +1,5 @@
 import ProverX64V3Clmul.Shim.ExecuteJoin.Texts
-import ProverX64V3Clmul.Shim.ProveJoin.ErrorReturns
+import ProverX64V3Clmul.Shim.ProveJoin.Pieces
 import ProverAsm.Heavy
 
 /-!
@@ -8,12 +8,12 @@ import ProverAsm.Heavy
 `start` decodes the input's records and makes the program. C11.02's decoder (`DecodeMappedRecords`) ends at `start`'s return, and C11.06 begins at the entry's return and its cause. Between them is the **core call**: `cpu::prove` in Prove, `execute_with` in Execute. These two texts say what is there:
 the program of the input with its bytecode and the sponge's IV, the witness, the public input and, for Prove, the rate.
 
-- **`ProveProgramPrepared`**: each execution of a legal call of Prove comes to the call of `cpu::prove` with the program, or to a return before it, or to an end with a name.
+- **`ProveProgramPrepared`**: each execution of a legal call of Prove comes to the call of `cpu::prove` with the program, or to a return before it, or to an end with a name. If it stands still at the call's return address, it was not there before.
 - **`ExecuteProgramPrepared`**: the same for Execute and `execute_with`, and the execution was not at the call's return address before.
 
 The premises and the ends of each are those of C11.06 for the same entry. `PreparedOf.lean` has the proofs.
 
-**Not said**: for Prove, that the core call is the first time at this address; what the core call does (C11.03, C11.04, C11.09); records that spell no input.
+**Not said**: what the core call does (C11.03, C11.04, C11.09); for Prove, that a return with status 4 has a refused request for memory as its cause (`CauseOfStatus4`); records that spell no input.
 -/
 
 namespace ProverX64V3Clmul.Shim.ProveJoin.Rows
@@ -25,6 +25,7 @@ open ProverAsm.Runtime.Hrk (Seen)
 open ProverAsm.Statement.Closed (End NoMemory NotLeft)
 open ProverX64V3Clmul.DispKit (BackFrom Trace)
 open ProverX64V3Clmul.Shim.ExecuteJoin (AllPlaced AtExit)
+open ProverX64V3Clmul.Shim.ProveJoin (Halts1)
 open LeanVM LeanVM.Protocol.Verifier
 
 /-- **The program `p` at the address `a` of `d` is the one of the input `x`**: `start` made it from the input's records.
@@ -57,11 +58,13 @@ structure ExecuteCoreCall (c : ExecuteJoin.Call) (st : MachineState) : Prop wher
 
 /-- C11.02, Prove · **Each execution of a legal call comes to the call of `cpu::prove` with the program of the input; or it returns before, with nothing written but the status; or it is at an end with a name.** The status is 4, as `start` gave no program.
 
+**Before the core call and before that return it was not at the return address of the call**, at whatever RSP, if it stands still from its first place there on (`Halts1`). So do all executions that the join takes: those on the host with data at the return address.
+
 For a rate that is not taken the text also allows a return with status 16. The code makes the core call there too, and `cpu::prove` refuses the rate; but what is proved of the entry's code does not tell this return from one before the call. -/
 def ProveProgramPrepared : Prop :=
   ∀ r b x R M t tb off Sw S Sc kp ke V eno, ProveRun r b x R M t tb off Sw S Sc kp ke V eno →
-    ∃ n, ProveCoreCall b x (r n) ∨
-      (BackFrom b.m0 (r n) ∧ (status (r n).data = 4 ∨ ¬ x.RateOk ∧ status (r n).data = 16) ∧ OutputWritten (r n).data.dmem b.outp 0 0) ∨
+    ∃ n, (Halts1 (retOf b.m0) r → NotLeft r n) ∧ (ProveCoreCall b x (r n) ∨
+      (BackFrom b.m0 (r n) ∧ (status (r n).data = 4 ∨ ¬ x.RateOk ∧ status (r n).data = 16) ∧ OutputWritten (r n).data.dmem b.outp 0 0)) ∨
       StopAt r b tb off V eno n
 
 /-- C11.02, Execute · **Each execution of a legal call comes to the call of `execute_with` with the program of the input; or it returns before, with status 4 and nothing else written, after a request for memory in this call that got none; or it is at an end with a name.** Before that place it was not at the return address of the call, at whatever RSP. -/
