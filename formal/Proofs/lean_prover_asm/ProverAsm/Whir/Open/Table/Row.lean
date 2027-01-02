@@ -95,7 +95,7 @@ theorem lanes_size (h : 16 ≤ a.μ) : (openLanes a).size = 64 * (a.rest.length 
 /-- **One of the lanes' factors**, as a region with its words, and its block. -/
 theorem lane_word (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (B : Built rt S σ T pool wp tb cell sc a m0 lines e pt pw ct cw σ' own x Te (openLanes a).toList ws m) (h : OfrWord m0 11872 lp.toNat m) {i : Nat} (hi : i < (openLanes a).size) :
     Seen S m0 16 m.dmem (off lp (24 * i), 24) ∧ (∀ j : Fin 3, WordAt m.dmem (off lp (24 * i) + BitVec.ofNat 64 (8 * j.val)) 8 (((openLanes a).getD i 0).limb j).lane.toBitVec.toNat) ∧
-      ∃ b ∈ own, b ∉ x ∧ ∀ p, InRange (off lp (24 * i)) 24 p → InRange b.1 b.2 p := by
+      ∃ b ∈ own, b ∉ x ∧ (∀ p, InRange (off lp (24 * i)) 24 p → InRange b.1 b.2 p) ∧ b ∈ vecBlock m.dmem (ofr m0 11864) 24 := by
   have hv := lanes_at B h
   have hh : ∀ b ∈ vecBlock m.dmem (ofr m0 11864) 24, b ∈ own ∧ b ∉ x := fun b hb ↦ B.held (List.mem_append_right _ hb)
   have hi' : i < (openLanes a).toList.length := by rwa [Array.length_toList]
@@ -104,7 +104,7 @@ theorem lane_word (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (B : Built r
   have hg : (openLanes a).toList[i] = (openLanes a).getD i 0 := by simp [Array.getD_eq_getD_getElem?, hi]
   rw [hg] at hel
   have hes : EsAt m.dmem (off lp (24 * i)) [(openLanes a).getD i 0] := ⟨hs.noWrap, by rw [List.flatMap_cons, List.flatMap_nil, List.append_nil]; exact hel⟩
-  refine ⟨hs, fun j ↦ ?_, b, (hh b hb).1, (hh b hb).2, fun p hp ↦ ?_⟩
+  refine ⟨hs, fun j ↦ ?_, b, (hh b hb).1, (hh b hb).2, fun p hp ↦ ?_, hb⟩
   · have := Target.es_word hes (i := 0) (by simp) j
     rwa [Nat.mul_zero, Nat.zero_add] at this
   · obtain ⟨t, ht, rfl⟩ := range_ex hp
@@ -205,7 +205,7 @@ theorem claim_step (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (hn : a.res
   have R := h.rows
   have B := R.built
   have hi : 64 * c + l < (openLanes a).size := by rw [hsz]; omega
-  obtain ⟨L1, L2, b, hb, hbx, hbr⟩ := lane_word E B (B.word (o := 11872) (v := lp.toNat) List.mem_cons_self) hi
+  obtain ⟨L1, L2, b, hb, hbx, hbr, -⟩ := lane_word E B (B.word (o := 11872) (v := lp.toNat) List.mem_cons_self) hi
   obtain ⟨C1, hto, C2⟩ := cell_seen E R (u := rowLen a * l + c) (by omega)
   have hval := table_claim b1 hl hc
   have hrow := h.r14

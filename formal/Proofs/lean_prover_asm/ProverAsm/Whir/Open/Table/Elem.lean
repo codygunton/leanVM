@@ -227,7 +227,7 @@ theorem elem_sum (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (hw : w < 192
   · exact (bits_done E tW leafW rfl rfl (by decide) (by decide) h0 z1 z2 z3 h10 hp hz).mono fun u ⟨u1, u2, u3, _, u5⟩ ↦ ⟨u1, u2, u3, u5⟩
 
 /-- **One element of the ring is stored**, from directive 3748 back to it, or to 3688. -/
-theorem elem_step (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (hn : a.rest.length + 1 ≤ maxStackedClaims) (hl : l < 64) (hw : w < 192) (h : AtElem' l w st.data) (hpc : st.pc = Host.addrOf (k + 3748)) (hr : Reaches s0 st) :
+theorem elem_step (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (hl : l < 64) (hw : w < 192) (h : AtElem' l w st.data) (hpc : st.pc = Host.addrOf (k + 3748)) (hr : Reaches s0 st) :
     Eventually (step1 Host.exe) (fun z ↦ Reaches s0 z ∧ AtElem' l (w + 1) z.data ∧ ((w + 1 = 192 ∧ z.pc = Host.addrOf (k + 3688)) ∨ (w + 1 < 192 ∧ z.pc = Host.addrOf (k + 3748)))) st := by
   refine (elem_sum E hw h hpc hr).bind fun y ⟨hy, hpy, h, ha⟩ ↦ ?_
   have b1 := (Blocks.stack_facts E.pre).1
@@ -272,14 +272,14 @@ theorem elem_step (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (hn : a.rest
     omega
 
 /-- **All 192 elements of the ring in row `l`**, from directive 3748 to 3688. -/
-theorem elems_done (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (hn : a.rest.length + 1 ≤ maxStackedClaims) (hl : l < 64) (h : AtElem' l 0 st.data) (hpc : st.pc = Host.addrOf (k + 3748)) (hr : Reaches s0 st) :
+theorem elems_done (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (hl : l < 64) (h : AtElem' l 0 st.data) (hpc : st.pc = Host.addrOf (k + 3748)) (hr : Reaches s0 st) :
     Eventually (step1 Host.exe) (fun z ↦ Reaches s0 z ∧ z.pc = Host.addrOf (k + 3688) ∧ AtElem' l 192 z.data) st := by
   have loop : ∀ n w, 192 - w = n → w < 192 → ∀ y, Reaches s0 y → y.pc = Host.addrOf (k + 3748) → AtElem' l w y.data → Eventually (step1 Host.exe) (fun z ↦ Reaches s0 z ∧ z.pc = Host.addrOf (k + 3688) ∧ AtElem' l 192 z.data) y := fun n ↦ by
     induction n with
     | zero => exact fun w h1 h2 ↦ absurd h1 (by omega)
     | succ n ih =>
       intro w h1 h2 y hy hpy h
-      refine (elem_step E hn hl h2 h hpy hy).bind fun z ⟨hz, h', hx⟩ ↦ ?_
+      refine (elem_step E hl h2 h hpy hy).bind fun z ⟨hz, h', hx⟩ ↦ ?_
       rcases hx with ⟨he, hpz⟩ | ⟨hlt, hpz⟩
       · exact .done _ ⟨hz, hpz, he ▸ h'⟩
       · exact ih (w + 1) (by omega) hlt z hz hpz h'
