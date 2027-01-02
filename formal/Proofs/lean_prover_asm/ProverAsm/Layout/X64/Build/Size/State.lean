@@ -32,7 +32,7 @@ def sizeConsts : List (Label × List UInt8) :=
 /-- **The state at 2658**: the frame's 2888 bytes are data memory; the layout's placements, `len` entries at `p`, are
 data memory and off the frame; the public input's address `w` is at `472(%rsp)`; the constants are at their labels and
 off the frame. -/
-structure SizePre [Host] (p : BitVec 64) (len : Nat) (w : BitVec 64) (m : MachineData) : Prop where
+structure SizePre [Kraken.Labels] (p : BitVec 64) (len : Nat) (w : BitVec 64) (m : MachineData) : Prop where
   noWrap : NoWrap (rspOf m) 2888
   frame : Mapped m.dmem (rspOf m) 2888
   ptrW : WordAt m.dmem (frameAt m 1976) 8 p.toNat

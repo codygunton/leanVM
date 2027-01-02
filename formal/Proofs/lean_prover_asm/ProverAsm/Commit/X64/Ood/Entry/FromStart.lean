@@ -46,15 +46,25 @@ def frameLive (m : MachineData) : Prop :=
 abbrev startLoc : CommitLoc := locWith frameLive
 
 section
-variable [Host]
+variable [Kraken.Labels]
 
 /-- The commitment's tables and vtables. -/
 abbrev commitConsts : List (BitVec 64 × Nat) :=
   tableRegions commitTables ++ vtableRegions (dispatchVtables (commitVtables ++ transformVtables))
 
+end
+
+section
+variable [Host]
+
 /-- The commitment's read-only regions: its constants and the round constants. -/
 abbrev commitRo : List (BitVec 64 × Nat) :=
   commitConsts ++ [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)]
+
+end
+
+section
+variable [Kraken.Labels]
 
 /-- **What `prove_execution` knows before the transcript's code for `ood_sample`**, beside `CommitPre`: the clauses of
 `OodEntry` but the `ProverState`'s, for the regions but the proof's block, which does not exist yet; and
@@ -78,6 +88,11 @@ structure OodStart (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
   claim : ∀ q, InRange claimOnceSlot.1 claimOnceSlot.2 q →
     ¬ σ.own q ∧ ¬ scratchRet m S q ∧ ¬ Fragment.InFrag m 2888 q
   errno : ∀ q, InRange (gotAddr "__errno_location") 8 q → ¬ σ.own q
+
+end
+
+section
+variable [Host]
 
 variable {rt : Runtime} {S : Nat} {σ σ' : RtState} {slots : List (Nat × Nat)} {pv : VecHdr} {m m' : MachineData}
   {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K}

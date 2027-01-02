@@ -153,6 +153,9 @@ theorem find_res (hs : FindMountSpec rt S' tb) (he : Ent rt S σ0 tb m0) (hS : f
     · exact (hC1.reorder (mnt_perm (v := v)).symm).addRes (v := v) (by rw [show v.cr.toNat = n from hx]; exact w1) w2
         (by rw [show v.K.toNat = n from hx]; exact w3) w4 (by rw [show v.rl.toNat = b - a from hy]; exact w5)
 
+-- Both forms of the word at 40 occur. A build without kernel checks takes the first for each and would report the second.
+set_option linter.unusedTactic false in
+set_option linter.unreachableTactic false in
 /-- **After a mount point's function.** -/
 theorem e1452_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hex : FsExistsSpec rt S' tb) (hcp : MemcpySpec rt S')
     (hre : ReserveStdSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)

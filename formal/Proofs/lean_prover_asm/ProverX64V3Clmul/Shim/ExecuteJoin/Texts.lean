@@ -93,10 +93,10 @@ structure Call where
 namespace Call
 
 /-- The entry's state. -/
-def start [Host] (c : Call) : MachineState := ⟨c.m, Kraken.label! executeLabel⟩
+def start [Kraken.Labels] (c : Call) : MachineState := ⟨c.m, Kraken.label! executeLabel⟩
 
 /-- The pool's `WORKER_ID` of the thread. -/
-def cell [Host] (c : Call) : BitVec 64 := c.tb + addrOf workerIdDtpoffLabel
+def cell [Kraken.Labels] (c : Call) : BitVec 64 := c.tb + addrOf workerIdDtpoffLabel
 
 /-- RSP in the entry's own code. -/
 def base (c : Call) : BitVec 64 := rspOf c.m - 968#64

@@ -31,10 +31,15 @@ set_option linter.unusedSectionVars false
 @[expose] public section
 
 section
-variable [Host]
+variable [Kraken.Labels]
 
 /-- `IN_TASK`'s byte. -/
 abbrev itR (sc : Scratches) : BitVec 64 × Nat := (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)
+
+end
+
+section
+variable [Host]
 
 /-- The message of the commitment, the stack of `ood_sample`. -/
 abbrev msgR (m0 : MachineData) (msg : List K) : BitVec 64 × Nat := (proveCommitLoc.msg m0, 8 * msg.length)
@@ -42,12 +47,22 @@ abbrev msgR (m0 : MachineData) (msg : List K) : BitVec 64 × Nat := (proveCommit
 /-- The frame above the return address of the function's callees. -/
 abbrev frameR (m0 : MachineData) : BitVec 64 × Nat := (frameAt m0 8, 2880)
 
+end
+
+section
+variable [Kraken.Labels]
+
 /-- `OodPre`'s read-only regions. -/
 abbrev oodRo : List (BitVec 64 × Nat) := argRo (addrOf inTaskTlsIndexLabel)
 
 /-- The regions of `OodPre` outside the frame that keep their place: the message, `IN_TASK`, the read-only ones. -/
 abbrev heldR (sc : Scratches) (m0 : MachineData) (msg : List K) : List (BitVec 64 × Nat) :=
   msgR m0 msg :: itR sc :: oodRo
+
+end
+
+section
+variable [Host]
 
 /-- Those regions and the proof's block. -/
 abbrev startR (sc : Scratches) (m0 : MachineData) (msg : List K) (pv : VecHdr) : List (BitVec 64 × Nat) :=

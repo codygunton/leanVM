@@ -76,6 +76,11 @@ theorem CommitPre.swapRt {rt' : Runtime} {loc : CommitLoc} (h : CommitPre rt' S 
   obtain ⟨h1, h2, h3, ⟨h4, -, h5⟩, h6⟩ := h
   exact ⟨h1, h2, h3, ⟨h4, hi, h5⟩, h6⟩
 
+end
+
+section
+variable [Kraken.Labels]
+
 /-- **The blocks `bs` can be lent at `m`**: they are live; and none of their bytes is in a worker's
 scratch, one that the pool reads or its threads use, or one of what the commitment and `ood_sample` read, the GOT slot of `__errno_location` among them (`errno`). -/
 structure LendOff (σ : RtState) (S T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (msg : List K)
@@ -87,6 +92,12 @@ structure LendOff (σ : RtState) (S T : Nat) (pool wp cell : BitVec 64) (sc : Sc
   reads : ∀ q, InRegions bs q → ¬ InRegions ((proveCommitLoc.msg m, 8 * msg.length) :: itR sc :: claimOnceSlot ::
     (ProverAsm.Statement.TranscriptTier.panicCountAddr, 8) :: (commitConsts ++ oodRo)) q
   errno : ∀ q, InRegions bs q → ¬ InRange (gotAddr "__errno_location") 8 q
+
+end
+
+section
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {m m' : MachineData} {T : Nat}
+  {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K} {bs rs ro : List (BitVec 64 × Nat)}
 
 /-- A lent block is off the frame. -/
 theorem LendOff.frame (hb : LendOff σ S T pool wp cell sc msg bs m) (hla : LiveApart σ m.dmem)
