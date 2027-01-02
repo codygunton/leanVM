@@ -50,8 +50,8 @@ theorem ood_entry_first (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.co
       ⟨fun hc ↦ absurd (badIn_one hz hc) (by decide), fun _ _ hc ↦ absurd (badIn_one hz hc) (by decide)⟩
   -- to `add_root`'s entry, in the thread's base; then its contract
   have hE := FirstAt.keepsBase (ood_entry_genW (R := fun s ↦ ∃ (σ1 : RtState) (m2 : MachineData), s = ⟨m2, Kraken.Labels.label! ProverAsm.Statement.TranscriptTier.addRootSym⟩ ∧
-    AddRootPre rt Sx σ1 sponge proof [] ⟨pv, ⟨0, p⟩, []⟩ (commitRoot m0 msg) m2 ∧
-    ∀ s : MachineState, (s.pc = retOf m2 ∧ rspOf s.data = rspOf m2 + 8#64 ∧ AddRootPost rt Sx σ1 sponge proof [] ⟨pv, ⟨0, p⟩, []⟩ (commitRoot m0 msg) m2 s.data) →
+    ProverAsm.Statement.TranscriptTier.AddRootPre rt Sx σ1 sponge proof [] ⟨pv, ⟨0, p⟩, []⟩ (commitRoot m0 msg) m2 ∧
+    ∀ s : MachineState, (s.pc = retOf m2 ∧ rspOf s.data = rspOf m2 + 8#64 ∧ ProverAsm.Statement.TranscriptTier.AddRootPost rt Sx σ1 sponge proof [] ⟨pv, ⟨0, p⟩, []⟩ (commitRoot m0 msg) m2 s.data) →
       OodAt k rt S T pool wp cell sc msg sponge proof m0 s ∧ frameWord s.data 120 = proveCommitLoc.logN m0)
     hW hSx h e hq hdf fun σ1 m2 pre hQ ↦ .done _ ⟨σ1, m2, rfl, pre, hQ⟩)
   refine hE.bind ?_

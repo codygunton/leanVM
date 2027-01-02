@@ -794,7 +794,7 @@ theorem pool_ready (hF : HostFacts G C) (hT : ThreadFacts C) :
     have h := (first_state hF).worker
     have h1 : C workerIdDtpoffLabel + 8 ≤ 160 := (hF.cell _ proveImageAll_statics.worker).2
     have e : tbP + addrOf workerIdDtpoffLabel = BitVec.ofNat 64 (0x30000000 + C workerIdDtpoffLabel) :=
-      cell_addr hF proveImageAll_statics.worker
+      (cell_addr hF proveImageAll_statics.worker :)
     show ProverAsm.Runtime.WordAt (dW G C) (tbP + addrOf workerIdDtpoffLabel) 8 0
     rw [e] at h ⊢
     exact block_word hF (by omega) h
@@ -1070,7 +1070,7 @@ theorem ready (hF : HostFacts G C) (hT : ThreadFacts C) :
       have h := hR.inTask
       have h1 : C inTaskDtpoffLabel + 1 ≤ 160 := (hF.cell _ proveImageAll_statics.inTask).2
       have e : tbP + addrOf inTaskDtpoffLabel = BitVec.ofNat 64 (0x30000000 + C inTaskDtpoffLabel) :=
-        cell_addr hF proveImageAll_statics.inTask
+        (cell_addr hF proveImageAll_statics.inTask :)
       rw [e] at h ⊢
       exact block_word hF (by omega) h
     thread := fun _ hp => .inr (.inr (.inr (.inr hp))) }

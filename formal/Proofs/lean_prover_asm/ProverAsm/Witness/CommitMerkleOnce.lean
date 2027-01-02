@@ -241,6 +241,7 @@ theorem transform_preOnce_merkle [H : Host] (hl : @instLabelsOfHost H = labels) 
     TransformPreOnce InHole exe rt 0 Ss σ 1 0x4000 0x5000 0x6000 scr aTr jM JM HM sTr := by
   have hpre0 := transform_pre_merkle hl exe (2 ^ 64) L O hLa hOa hmodel
   have hpre := hpre0
+  have hpool : ∀ {q}, DispatchReads 0x4000 0x5000 1 0x6000 sTr.dmem q → (dm.get? q).isSome := fun hq ↦ PoolReady.reads_mapped (hl ▸ hpre0.2.2.2.1 : PoolReady ..) (.inl hq)
   unfold TransformPre at hpre
   rw [hl] at hpre
   unfold TransformPreOnce TransformPreOnceTo
