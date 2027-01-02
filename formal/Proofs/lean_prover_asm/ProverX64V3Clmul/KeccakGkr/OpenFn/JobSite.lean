@@ -68,7 +68,7 @@ def SiteG [Kraken.Labels] (K : DispSite) (c : OCall) (bl : List Region) (x : Bit
 among `calls`. Claim `cl` writes the bytes `Wc cl`, its worker's slot among them, and leaves `Q cl` there. -/
 structure SiteJob [Host] (K : DispSite) (c : OCall) (bl : List Region) (d0 : MachineData) (n S : Nat) (W : Slots) (J R Bf : BitVec 64 → Prop)
     (Wc : Claim → BitVec 64 → Prop) (Q : Claim → DataMem → Prop) (calls : List LibSite) : Prop where
-  lt : n < 2 ^ 48
+  lt : n < 2 ^ 58
   pos : 0 < n
   use : ∀ e : DataMem, (∀ x, SiteG K c bl x → e.get? x = d0.dmem.get? x) → SlotUse c.X.T n J W (fun _ ↦ R) Wc (fun cl _ ↦ Q cl) e
   post : ∀ cl d d', ClaimOf c.X.T n cl → Q cl d → (∀ q, Wc cl q → d'.get? q = d.get? q) → Q cl d'
