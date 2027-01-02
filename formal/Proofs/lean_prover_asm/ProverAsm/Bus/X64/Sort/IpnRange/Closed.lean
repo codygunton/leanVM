@@ -44,6 +44,19 @@ theorem ipnsort_closed (hp : SortPlaced) (hS : 112928 ≤ S) (rt : Runtime) :
   obtain ⟨_, hm⟩ := hp.median
   exact ipnsort_nostop hi (QsK.SsRng.quicksort_nostop hq hm hh h8 127 S (show 1408 + 24 + (40 + 864) + 864 * (127 + 1) ≤ S by omega))
 
+/-- **`ipnsort<Range<usize>>` of at most `201` ranges returns**, the slice sorted and the hole left alone, with `15296`
+bytes of stack: the recursion is at most `15` deep. -/
+theorem ipnsort_few (hp : SortPlaced) (hS : 15296 ≤ S) (rt : Runtime) {xs : List (Nat × Nat)} (hx : xs.length ≤ 201) (σ : RtState) :
+    SpecS NoStop (Kraken.label! ipnsortRangeLabel) (fun m => SortPre rt S σ PairAt 16 21 xs m ∧ True)
+      (fun m m' => SortPost rt S σ PairAt 16 (List.Pairwise fun x y ↦ x.1 ≤ y.1) xs m m' ∧ HoleKept m m') := by
+  obtain ⟨_, hi⟩ := hp.ipn
+  obtain ⟨_, hq⟩ := hp.quick
+  obtain ⟨_, h8⟩ := hp.sort8
+  obtain ⟨_, hh⟩ := hp.heap
+  obtain ⟨_, hm⟩ := hp.median
+  exact sort_holeX pairAt_mapped (X := fun _ _ => True) (fun _ _ h => h) (fun rt σ m hm' => ipnsort_at hi
+    (QsK.SsRng.quicksort_nostop hq hm hh h8 14 S (show 1408 + 24 + (40 + 864) + 864 * (14 + 1) ≤ S by omega)) (IpnKey.lim_le_few hx) m hm'.1) rt σ
+
 /-- **`ipnsort<Range<usize>>` returns, the slice sorted and the hole left alone.** -/
 theorem ipnsort_hole (hp : SortPlaced) (hS : 112928 ≤ S) (rt : Runtime) :
     SortHoleSpec ipnsortRangeLabel rt S PairAt 16 21 (List.Pairwise fun x y ↦ x.1 ≤ y.1) :=
@@ -54,5 +67,6 @@ end
 end
 
 #guard_axioms ipnsort_hole
+#guard_axioms ipnsort_few
 
 end ProverAsm.Bus.X64.Sort.IpnRange
