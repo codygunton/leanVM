@@ -1,7 +1,9 @@
 module
 
 public import ProverX64V3Clmul.Runtime.Witness.Joint.Launch.Values
+public import ProverAsm.Model.Segments.SegEmits
 import ProverAsm.Model.Execute.Dlog
+import ProverAsm.Model.Segments.Indep
 import ProverAsm.Heavy
 
 /-!
@@ -384,8 +386,8 @@ theorem seg_walk {a : Nat} (ha : a + 8 < 23) : ∀ n j, j + n = 8 → Walk (segM
   | n + 1, j, h => by
     exact .next seg_head (seg_reached.trans (by simp; omega)) (seg_step (by omega) ha) (seg_walk ha n (j + 1) (by omega))
 
-/-- The state where a segment starts is the model's. -/
-theorem seg_init {c : Nat} (hc : c < 2) : (segMachine thePlan).init (M (cellsK (5 + 8 * c)) 2, runK 5 5 5, #[]) pred [5, 13, 21] c = SegSt (5 + 8 * c) 0 := by
+/-- The state where a segment starts is the model's, from any cells. -/
+theorem seg_init_of {c : Nat} (hc : c < 2) (cs : Nat → Cell) : (segMachine thePlan).init (M cs 2, runK 5 5 5, #[]) pred [5, 13, 21] c = ((M cs 2, runK 5 5 5, #[]), (SegSt (5 + 8 * c) 0).2) := by
   have hc' : c = 0 ∨ c = 1 := by omega
   have e1 : [5, 13, 21].getD c 0 = 5 + 8 * c := by rcases hc' with rfl | rfl <;> rfl
   have e2 : [5, 13, 21].getD (c + 1) 0 = 5 + 8 * c + 8 := by rcases hc' with rfl | rfl <;> rfl
@@ -400,6 +402,53 @@ theorem seg_init {c : Nat} (hc : c < 2) : (segMachine thePlan).init (M (cellsK (
   unfold segInit SegSt segK runK cntK
   simp only [e1, e2, p1, p2, pa, pl, m1, m2, m3, List.foldl_nil, List.filter_nil, ite_self, ↓reduceIte, Nat.add_zero]
   simp [List.zipWith_toArray, pred]
+
+/-- The state where a segment starts is the model's. -/
+theorem seg_init {c : Nat} (hc : c < 2) : (segMachine thePlan).init (M (cellsK (5 + 8 * c)) 2, runK 5 5 5, #[]) pred [5, 13, 21] c = SegSt (5 + 8 * c) 0 := seg_init_of hc _
+
+/-- Below the frame `j` the cells are those of each later iteration. -/
+theorem cells_below {j k c : Nat} (hjk : j ≤ k) (h : c < F j) : cellsK k c = cellsK j c := by
+  have hF : F j ≤ F k := by unfold F; omega
+  have e : (65536 ≤ c ∧ c < F k) = (65536 ≤ c ∧ c < F j) := propext ⟨fun h' ↦ ⟨h'.1, h⟩, fun h' ↦ ⟨h'.1, by omega⟩⟩
+  unfold cellsK
+  simp only [e]
+
+/-- **A segment's walk from the dispatch's memory**: its result is the same, and its own cells are those of the last iteration. -/
+theorem seg_walk_from {c : Nat} (hc : c < 2) : ∃ y : WalkState GPow, Walk (segMachine thePlan).interp (.at 0 0 (5 + 8 * c + 8)) ((segMachine thePlan).init (St 5) pred [5, 13, 21] c) (.ok (true, (y, outK (5 + 8 * c)))) ∧
+    (∀ k, F 5 + 16 * c ≤ k → k < F 5 + 16 * c + 16 → y.1.cells k = cellsK 21 k) ∧
+    ∀ prog rs, SegRows thePlan prog (.at 0 0 (5 + 8 * c + 8)) (SegSt (5 + 8 * c) 0) rs → SegRows thePlan prog (.at 0 0 (5 + 8 * c + 8)) ((segMachine thePlan).init (St 5) pred [5, 13, 21] c) rs := by
+  have hw := seg_walk (a := 5 + 8 * c) (by omega) 8 0 rfl
+  have hsz : thePlan.prog.size ≤ maxIndex := by show 1 ≤ maxIndex; decide
+  have hF : ∀ k, F k = 65536 + 2 * k := fun _ ↦ rfl
+  let A : Nat → Prop := fun k ↦ ¬ (F 5 ≤ k ∧ k < F (5 + 8 * c))
+  have e := seg_init_of hc (cellsK 5)
+  have hs : Same A (toSegMem ((segMachine thePlan).init (St 5) pred [5, 13, 21] c)) (toSegMem (SegSt (5 + 8 * c) 0)) := by
+    show Same A (toSegMem ((segMachine thePlan).init (M (cellsK 5) 2, runK 5 5 5, #[]) pred [5, 13, 21] c)) _
+    rw [e]
+    refine ⟨rfl, ⟨rfl, rfl, rfl, rfl⟩, fun k hk ↦ ?_, fun k hk ↦ ?_, fun k hk ↦ ?_⟩
+    · show cellsK 5 k = cellsK (5 + 8 * c) k
+      by_cases h : k < F 5
+      · exact (cells_below (by omega) h).symm
+      · rw [cellsK_at (by omega), cellsK_at (by have hk : ¬ (F 5 ≤ k ∧ k < F (5 + 8 * c)) := hk; omega)]
+    · have hk : (Nat.ble (F (5 + 8 * c)) k && Nat.blt k (F (5 + 8 * c + 8)) || Nat.ble N0 k && Nat.blt k N0) = true := hk
+      simp only [Bool.or_eq_true, Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at hk
+      show ¬ (F 5 ≤ k ∧ k < F (5 + 8 * c))
+      omega
+    · have hk : ¬ (low ≤ k ∧ F 5 ≤ k) := hk
+      have : low ≤ F 5 := by decide
+      show ¬ (F 5 ≤ k ∧ k < F (5 + 8 * c))
+      omega
+  have h1 : ((segMachine thePlan).init (St 5) pred [5, 13, 21] c).2 = (SegSt (5 + 8 * c) 0).2 := by
+    show ((segMachine thePlan).init (M (cellsK 5) 2, runK 5 5 5, #[]) pred [5, 13, 21] c).2 = _
+    rw [e]
+  obtain ⟨⟨y, g⟩, hw', hs', hg⟩ := segWalk_same hsz hw rfl hs (congrArg Prod.fst h1) (congrArg (fun x ↦ x.2.2) h1)
+  obtain rfl : g = outK (5 + 8 * c) := hg
+  refine ⟨y, hw', fun k h1 h2 ↦ ?_, fun prog rs h ↦ segRows_same hsz hw rfl h hs (congrArg Prod.fst h1) (congrArg (fun x ↦ x.2.2) h1)⟩
+  have hc := hs'.cells k (by have := hF 5; have := hF (5 + 8 * c); show ¬ (F 5 ≤ k ∧ k < F (5 + 8 * c)); omega)
+  refine hc.trans (show cellsK (5 + 8 * c + 8) k = cellsK 21 k from (cells_below (by omega) ?_).symm)
+  have := hF 5
+  have := hF (5 + 8 * c + 8)
+  omega
 
 /-- **The segments run to their stops.** -/
 theorem segs_run : RunSegs (segMachine thePlan) pred (bounds 22 (segmentCount 22 2)) 0 (St 5) (some ((M (cellsK 21) 2, runK 5 5 5, #[]), [outK 5, outK 13])) := by
