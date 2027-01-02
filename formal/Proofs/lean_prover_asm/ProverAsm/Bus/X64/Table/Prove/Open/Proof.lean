@@ -47,8 +47,26 @@ theorem num_limit : ∀ n < 56, (CmpOp.ult.apply .W64 (BitVec.ofNat 64 n) (BitVe
 
 theorem num_last : ∀ n < 56, 0 < n → BinOp.add.apply .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 18446744073709551615) = BitVec.ofNat 64 (n - 1) := by decide +kernel
 
+/-! The walk for `n` rounds unrolls `3 n` words, so the kernel checks the numbers of rounds in parts, one declaration
+each: a check keeps all that it evaluated until its declaration ends. -/
+
+private theorem fillWalk1 : (List.range' 1 27).all FillWalk = true := by decide +kernel
+private theorem fillWalk2 : (List.range' 28 7).all FillWalk = true := by decide +kernel
+private theorem fillWalk3 : (List.range' 35 5).all FillWalk = true := by decide +kernel
+private theorem fillWalk4 : (List.range' 40 4).all FillWalk = true := by decide +kernel
+private theorem fillWalk5 : (List.range' 44 4).all FillWalk = true := by decide +kernel
+private theorem fillWalk6 : (List.range' 48 3).all FillWalk = true := by decide +kernel
+private theorem fillWalk7 : (List.range' 51 3).all FillWalk = true := by decide +kernel
+private theorem fillWalk8 : (List.range' 54 2).all FillWalk = true := by decide +kernel
+
 /-- **The walk that fills the point's buffer**, for each number of rounds. -/
-theorem fillWalk : ∀ n < 56, 0 < n → FillWalk n = true := by decide +kernel
+theorem fillWalk : ∀ n < 56, 0 < n → FillWalk n = true := by
+  have h : (List.range' 1 55).all FillWalk = true := by
+    rw [show List.range' 1 55 = List.range' 1 27 ++ List.range' 28 7 ++ List.range' 35 5 ++ List.range' 40 4 ++
+      List.range' 44 4 ++ List.range' 48 3 ++ List.range' 51 3 ++ List.range' 54 2 from rfl]
+    simp only [List.all_append, fillWalk1, fillWalk2, fillWalk3, fillWalk4, fillWalk5, fillWalk6, fillWalk7, fillWalk8,
+      Bool.and_self]
+  exact fun n hn h0 ↦ List.all_eq_true.1 h n (List.mem_range'_1.2 ⟨h0, by omega⟩)
 
 theorem fill_walk {n : Nat} (hn : n < 56) (h0 : 0 < n) : ∃ lf, run tableCode ProverX64V3Clmul.Bus.TableSumcheckProve.jumpTargets [5066] (fillT n).i (fillT n).S = some [lf] ∧ FillOk n lf = true := by
   have h := fillWalk n hn h0
