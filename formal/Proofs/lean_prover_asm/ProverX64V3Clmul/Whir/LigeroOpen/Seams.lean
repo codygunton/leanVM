@@ -34,12 +34,12 @@ def WE : List Write := [fw 32 (.var 2), fw 216 (.var 30), fw 224 (.var 32), fw 2
 /-- The words that the levels need too. -/
 def WM : List Write := [fw 8 (.lit 16), fw 48 (.var 25), fw 56 (.var 3), fw 72 (.var 24), fw 136 (.var 4), fw 152 (.var 28)] ++ WE
 
-def c193 : Cut2 := L.cut 193 [] [] [] [(.rsp, .ptr 0 8), (.rbp, .var 22), (.rbx, .var 28), (.r15, .var 27)] ([fw 328 (.var 33), fw 336 (.var 34), fw 344 (.var 35)] ++ WM)
+def c193 : Cut2 := L.cut 193 [] [] [] [(.rsp, .ptr 0 8), (.rbp, .var 22), (.rbx, .var 28), (.r15, .var 27)] ([fw 328 (.var 33), fw 336 (.var 34), fw 344 (.var 35)] ++ WM) (ret := 242)
 
 /-- The words of the groups and of the local tree. -/
 def WG : List Write := [fw 40 (.var 34), fw 248 (.var 33), fw 208 (.var 35), fw 88 (.var 36), fw 184 (.var 44)]
 
-def c356 : Cut2 := L.cut 356 [(4, 176)] [] [] [(.rsp, .ptr 0 8), (.rbp, .var 22), (.r15, .var 37), (.r13, .lit 16)] (⟨4, 152, 8, .var 43⟩ :: fw 80 (.var 27) :: (WG ++ WM)) (aliases := [(.var 4, 4, 0)]) (ret := 368)
+def c356 : Cut2 := L.cut 356 [(4, 176)] [] [] [(.rsp, .ptr 0 8), (.rbp, .var 22), (.r15, .var 37), (.r13, .lit 16)] (fw 80 (.var 27) :: (WG ++ WM)) (aliases := [(.var 4, 4, 0)]) (ret := 368)
 
 def c385 : Cut2 := L.cut 385 [] [] [] [(.rsp, .ptr 0 8), (.rbp, .var 22), (.r15, .var 37), (.r13, .lit 16), (.rbx, .var 25), (.r14, .var 38), (.r8, .var 39)]
   (fw 80 (.var 27) :: fw 144 (.var 43) :: (WG ++ WM)) (ret := 405)
@@ -132,7 +132,10 @@ structure Lo [Kraken.Labels] (v : Vw) (ob gp : BitVec 64) (gc : Nat) (lp : BitVe
   g43 : g 43 = BitVec.ofNat 64 (2 ^ v.a.N)
   g44 : g 44 = BitVec.ofNat 64 v.ps.length
 
-structure F356 [Kraken.Labels] (v : Vw) (ob gp : BitVec 64) (gc : Nat) (lp : BitVec 64) (g : Nat → BitVec 64) (d : MachineData) : Prop extends Lo v ob gp gc lp g where
+structure F356 [Kraken.Labels] (v : Vw) (ob gp : BitVec 64) (gc : Nat) (lp : BitVec 64) (g : Nat → BitVec 64) (d : MachineData) : Prop extends Gr v ob gp gc g where
+  g36 : g 36 = lp
+  g37 : g 37 = BitVec.ofNat 64 v.lc
+  g44 : g 44 = BitVec.ofNat 64 v.ps.length
   blk : Blk (v.locs lp ++ osG v ob gp gc) d.dmem
 
 structure F385 [Kraken.Labels] (v : Vw) (ob gp : BitVec 64) (gc : Nat) (lp qb : BitVec 64) (g : Nat → BitVec 64) (d : MachineData) : Prop extends Lo v ob gp gc lp g where
