@@ -140,19 +140,19 @@ theorem sumsOf_total (L : PassLay) (M : PassModel) {cs : List Claim} (ht : Tiles
   exact slots_total L M ht
 
 section
-variable {M : PassModel} {dst : BitVec 64} {cs : List Claim} {d : DataMem} {T : Nat}
+variable {M : PassModel} {L : PassLay} {dst : BitVec 64} {cs : List Claim} {d : DataMem} {T : Nat}
 
 omit [Host] in
 /-- The blocks of the slots. -/
-theorem slotsB_bufL (haft : ∀ w < T, (passSlot (foldLay sl dst) M).After w (cs.filter (·.worker == w)) d) :
-    slotsB (passSlot (foldLay sl dst) M) T d = bufL M.group (sumsOf (foldLay sl dst) M cs) (fun w ↦ slotBuf d (foldLay sl dst) w) T 0 := by
+theorem slotsB_bufL (haft : ∀ w < T, (passSlot L M).After w (cs.filter (·.worker == w)) d) :
+    slotsB (passSlot L M) T d = bufL M.group (sumsOf L M cs) (fun w ↦ slotBuf d L w) T 0 := by
   unfold slotsB bufL
   rw [Nat.sub_zero, ← List.range_eq_range']
   refine List.flatMap_congr fun w hw ↦ ?_
   have hw := haft w (List.mem_range.mp hw)
   unfold Layer.WSlot.After at hw
   unfold sumsOf
-  show (if wordOf d ((passSlot (foldLay sl dst) M).at_ w) 8 = Layer.emptyWord then [] else [(slotBuf d (foldLay sl dst) w, 38400 * M.group)]) = _
+  show (if wordOf d ((passSlot L M).at_ w) 8 = Layer.emptyWord then [] else [(slotBuf d L w, 38400 * M.group)]) = _
   by_cases hcs : cs.filter (·.worker == w) = []
   · rw [ite_eq_left hcs] at hw
     rw [ite_eq_left hw, ite_eq_left hcs]; rfl
