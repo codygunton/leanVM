@@ -76,10 +76,11 @@ def Fl.of (S : SState) : Fl → Option SBool
   | .cf => S.flags.cf | .zf => S.flags.zf | .sf => S.flags.sf
 
 /-- The registers a place of kind `k` reads: `LoopOk`'s, R12 and R13 (the phase, the remembered generation) and
-those of its `PlaceFact`. -/
+those of its `PlaceFact` (the park's futex arguments from the stage that sets each). -/
 def LK.regs (k : LK) : List Reg64 :=
   [.r12, .r13, .r14, .r15, .rbx, .rbp, .rsp] ++ match k with
-    | .park _ => [.r8, .rdi, .rsi, .rdx]
+    | .park n => (if 4 ≤ n then [.r8] else []) ++ (if 7 ≤ n then [.rdi] else []) ++
+        (if 8 ≤ n then [.rsi] else []) ++ (if 9 ≤ n then [.rdx] else [])
     | .gatedS | .gatedA | .gatedJ => [.rax, .rcx]
     | _ => []
 

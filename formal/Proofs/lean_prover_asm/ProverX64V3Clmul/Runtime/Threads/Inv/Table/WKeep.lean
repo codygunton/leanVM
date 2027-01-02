@@ -153,12 +153,12 @@ theorem facts_keep {K : LK} {tb : BitVec 64} {s l : MachineState} (hth : LoopTh 
     | idleC2 => exact ⟨hfrR hpf.1, by rw [h12, hrec]; exact hpf.2⟩
     | idleH => exact ⟨hfrR hpf.1, by rw [h12, hrec]; exact hpf.2⟩
     | park n =>
-      have hx : ∀ r, r = .r8 ∨ r = .rdi ∨ r = .rsi ∨ r = .rdx → reg l.data r = reg s.data r := fun r h ↦
-        hr r (by rcases h with rfl | rfl | rfl | rfl <;> simp [LK.regs])
       obtain ⟨p1, p2, p3, p4, p5, p6, p7, p8, p9⟩ := hpf
       refine ⟨by rw [h12, hrec]; exact p1, fun h ↦ by rw [h13, hrec]; exact p2 h, fun h ↦ ?_, fun h ↦ ?_,
-        fun h ↦ by rw [hx .r8 (by simp)]; exact p5 h, fun h j hj ↦ ?_, fun h ↦ by rw [hx .rdi (by simp)]; exact p7 h,
-        fun h ↦ by rw [hx .rsi (by simp), h13]; exact p8 h, fun h ↦ by rw [hx .rdx (by simp)]; exact p9 h⟩
+        fun h ↦ by rw [hr .r8 (by simp [LK.regs, h])]; exact p5 h, fun h j hj ↦ ?_,
+        fun h ↦ by rw [hr .rdi (by simp [LK.regs, h])]; exact p7 h,
+        fun h ↦ by rw [hr .rsi (by simp [LK.regs, h]), h13]; exact p8 h,
+        fun h ↦ by rw [hr .rdx (by simp [LK.regs, h])]; exact p9 h⟩
       · rw [hsp]; exact wordAt_of_agree (fun j hj ↦ hfr 24 (by omega) j hj) (p3 h)
       · have := hf .zf (by simp [LK.fls, h]); simp only [Fl.get] at this
         rw [this]; exact p4 h
