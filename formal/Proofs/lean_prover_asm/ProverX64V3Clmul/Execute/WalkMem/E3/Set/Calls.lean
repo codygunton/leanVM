@@ -234,9 +234,8 @@ theorem set_conflict (hpl : Placed ExecuteMem.code k) (hcf : MemConflictSpec c.r
 /-! ## `Mem::spread` -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable {env : Env}
 
-omit [Host] in
 /-- **The check `a < used`** (`cmp %r15, 736(%rsi)`; `ja`), R15 `a`, `used` the `Mem`'s word at
 `736`. -/
 theorem covered_eval {a u : Nat} (h15 : env.regs .r15 = BitVec.ofNat 64 a)

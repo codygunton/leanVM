@@ -78,7 +78,7 @@ theorem stop_frame (hp : Placed code k) {j : Nat} {lf : Leaf} {l : Label} {ri : 
     (hw : run code jumpTargets [] j stopFr = some [lf]) (hs : lf.stop = .call l ri)
     (hl : l = ProverAsm.Runtime.rawVecHandleErrorLabel ∧ ∃ x, lf.S.reg .rdi = some x ∧ (x = .lit 8 ∨ x = .reg .r14))
     {st : MachineState} (h14 : lf.S.reg .rdi = some (.reg .r14) → reg st.data .r14 = 8#64) (hpc : st.pc = Host.addrOf (k + j))
-    (hnw : NoWrap (rspOf st.data - 8#64) 2456)
+    (href : Host.refuses) (hnw : NoWrap (rspOf st.data - 8#64) 2456)
     (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 2456) :
     Eventually (step1 Host.exe) AllocAbort st := by
   let env := Env.ofMachine st.data [(rspOf st.data - 8#64, 2456)] (fun _ => 0)
@@ -111,7 +111,7 @@ theorem stop_frame (hp : Placed code k) {j : Nat} {lf : Leaf} {l : Label} {ri : 
     subst hlf
     have h := hh.2.2
     rw [hs] at h
-    refine .done _ (.of_raw (hl.1 ▸ h.1) ?_)
+    refine .done _ (.of_raw (hl.1 ▸ h.1) ?_ href)
     have h8 : reg st'.data .rdi = 8#64 := by
       obtain ⟨-, x, hx, rfl | rfl⟩ := hl
       · exact hh.1.regs .rdi _ hx
@@ -135,7 +135,8 @@ theorem stop_leaf_frame (hp : Placed code c.k) {C : Cut2} {i : Nat} {regs : List
     (hrsp : S.reg .rsp = some (.ptr 0 8)) {j : Nat} {lf : Leaf} {l : Label} {ri : Nat}
     (hw : run code jumpTargets [] j stopFr = some [lf]) (hs : lf.stop = .call l ri)
     (hl : l = ProverAsm.Runtime.rawVecHandleErrorLabel ∧ ∃ x, lf.S.reg .rdi = some x ∧ (x = .lit 8 ∨ x = .reg .r14))
-    (h14 : lf.S.reg .rdi = some (.reg .r14) → reg st'.data .r14 = 8#64) (hpc : st'.pc = Host.addrOf (c.k + j)) :
+    (h14 : lf.S.reg .rdi = some (.reg .r14) → reg st'.data .r14 = 8#64) (hpc : st'.pc = Host.addrOf (c.k + j))
+    (href : Host.refuses) :
     Eventually (step1 Host.exe) AllocAbort st' := by
   have hb0 := (sc_at hA hC).2
   have hr : rspOf st'.data = c.R := by
@@ -145,7 +146,7 @@ theorem stop_leaf_frame (hp : Placed code c.k) {C : Cut2} {i : Nat} {regs : List
     rw [hb0]
     exact BitVec.sub_add_cancel _ _
   have hr8 : rspOf st'.data - 8#64 = c.R - 8#64 := by rw [hr]
-  refine stop_frame hp hw hs hl h14 hpc ?_ fun i hi ↦ ?_
+  refine stop_frame hp hw hs hl h14 hpc href ?_ fun i hi ↦ ?_
   · obtain ⟨-, hR8, -, h1, h2⟩ := hso.toNats
     have h48 : 2448 ≤ (rspOf c.m0).toNat := by
       have e : (2448 : Nat) ≤ segRunFrame := Nat.le_add_right _ _
@@ -201,7 +202,8 @@ theorem allocA_leaves [ObPin] (hp : Placed code c.k) {s t yp : WalkState GPow} {
       st'.pc = Host.addrOf (c.k + cOneA.i) → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   set E := cAllocA.envAt c.k g st.data
-  obtain ⟨-, -, -, σ', xb, -, hH, -⟩ := hA.p
+  obtain ⟨-, -, -, σ', xb, hxb, hH, -⟩ := hA.p
+  have hrax : reg st.data .rax = g 70 := hA.m.regs .rax (.var 70) rfl
   have hb0 : E.base 0 = c.R - 8#64 := (sc_at hA rfl).2
   obtain ⟨hn60, h224, -⟩ := hH.setup
   have l232 : E.load 0 232 8 = BitVec.ofNat 64 (min p.at2.cursors.length p.dcur.length) :=
@@ -216,10 +218,11 @@ theorem allocA_leaves [ObPin] (hp : Placed code c.k) {s t yp : WalkState GPow} {
     exact absurd this (by decide)
   obtain ⟨lf, l, ri, hw, hs, hl, h1⟩ := wStop4967_ok
   refine At2.walk hp hA wAllocA ⟨trivial, trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- `4967`: `A` null, `handle_error`
     exact (stop_leaf_frame hp hA rfl hH.sofar hm wAllocA_rsp0 hw hs ⟨hl, _, h1, .inr rfl⟩
-      (fun _ ↦ hm.regs .r14 _ wAllocA_r14) hpc).mono fun _ h ↦ hR _ h
+      (fun _ ↦ hm.regs .r14 _ wAllocA_r14) hpc
+      (hxb.resolve_right fun h ↦ h.1 (hrax.trans ((cond_nz hc.1).mpr rfl))).2.2).mono fun _ h ↦ hR _ h
   · -- `2275` (`cVecA`): `nn ≥ 8`
     exact k1 st' ((ge8_232 l232 hn64 hc.1).mpr rfl) (hnz hc.2.1 rfl) hm
       (hm.sameOutside_within hA.wf wAllocA_within.1) hpc

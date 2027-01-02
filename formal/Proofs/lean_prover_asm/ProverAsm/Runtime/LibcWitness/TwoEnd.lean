@@ -406,7 +406,7 @@ theorem host_own {x C} (h : GInv x C) {w : Nat} {r : Running} (hr : C.thr w = so
   refine (host_malloc h h2 h3 h4.df h6 hb hroom).mono fun ⟨sd, spc⟩ ⟨e1, e2, e3, e4, σ', hA, hI⟩ ↦ ?_
   dsimp only at e1 e2 e3 e4 hA hI
   subst e1
-  exact ⟨_, _, e4, by rw [ho]; exact h7 σ' sd _ e2 hA e3, hI⟩
+  exact ⟨_, _, e4, by rw [ho]; exact h7 σ' sd _ e2 (hA.because fun _ ↦ host_refuses) e3, hI⟩
 
 /-- **The closure's allocation on the host.** -/
 theorem host_value {x C} (h : GInv x C) {w : Nat} {r : Running} (hr : C.thr w = some r) (hl : r.left = 3) (ho : r.once ≠ none) {b : Nat}
@@ -420,7 +420,7 @@ theorem host_value {x C} (h : GInv x C) {w : Nat} {r : Running} (hr : C.thr w = 
   refine (host_malloc h h2 h3 h4.df h6 hb hroom).mono fun ⟨sd, spc⟩ ⟨e1, e2, e3, e4, σ', hA, hI⟩ ↦ ?_
   dsimp only at e1 e2 e3 e4 hA hI
   subst e1
-  exact ⟨_, _, e4, by rw [ho]; exact h7 σ' sd _ e2 hA e3, hI⟩
+  exact ⟨_, _, e4, by rw [ho]; exact h7 σ' sd _ e2 (hA.because fun _ ↦ host_refuses) e3, hI⟩
 
 /-- **`Once::call` on the host, the word INCOMPLETE**: to the closure's entry, the word RUNNING. -/
 theorem host_open {k : Nat} (hp : NativeRustcX64.Placed libc k) {x C} (h : GInv x C) {w : Nat} {r : Running} (hr : C.thr w = some r) (hl : r.left = 4)

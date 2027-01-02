@@ -332,7 +332,7 @@ theorem On.of_alloc {L : Nat} {m m1 m' : MachineData} (h : On c s L m) (hsl : Sp
     unfold allocBlocks
     by_cases h0 : reg m' .rax = 0
     · simp only [h0, ↓reduceIte]
-      rcases hcase with ⟨-, hl⟩ | ⟨hne, -⟩
+      rcases hcase with ⟨-, hl, -⟩ | ⟨hne, -⟩
       · exact ⟨fun b ↦ by rw [hl]; simp, by simp⟩
       · exact absurd h0 hne
     · simp only [h0, ↓reduceIte]
@@ -374,7 +374,7 @@ theorem Step.of_alloc {L : Nat} {m m1 m' : MachineData} (h : On c s L m) (hsl : 
     unfold allocBlocks
     by_cases h0 : reg m' .rax = 0
     · simp only [h0, ↓reduceIte]
-      rcases hcase with ⟨-, hl⟩ | ⟨hne, -⟩
+      rcases hcase with ⟨-, hl, -⟩ | ⟨hne, -⟩
       · exact ⟨fun b ↦ by rw [hl]; simp, by simp⟩
       · exact absurd h0 hne
     · simp only [h0, ↓reduceIte]
@@ -462,7 +462,7 @@ theorem On.of_malloc {L : Nat} {m0 m m' : MachineData} (h : On c s L m0)
       ∀ b ∈ (if reg m' .rax = 0 then [] else [(reg m' .rax, n)]), 0 < b.2 := by
     by_cases h0 : reg m' .rax = 0
     · simp only [h0, ↓reduceIte]
-      rcases hcase with ⟨-, hl⟩ | ⟨hne, -⟩
+      rcases hcase with ⟨-, hl, -⟩ | ⟨hne, -⟩
       · exact ⟨fun b ↦ by rw [hl]; simp, by simp, by simp⟩
       · exact absurd h0 hne
     · simp only [h0, ↓reduceIte]
