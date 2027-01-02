@@ -70,7 +70,13 @@ variable [End] {es : List Ent}
 
 theorem const_at (hF : HostFacts G C) (hD : Data es) {l : Label} (hl : l ∈ constsK) {n v : Nat} (h : tableB l n v = true) (hn : n ≤ 0x4000) : ConstAt ObjK (dT G C es) l n v := by
   obtain ⟨p1, -, p3⟩ := label_place hF hl hn
-  obtain ⟨t, hf, h⟩ := Option.any_eq_true.mp h
+  unfold tableB at h
+  obtain ⟨t, hf⟩ : ∃ t, (proveImageAll.tables.find? fun t ↦ t.1 == l) = some t := Option.isSome_iff_exists.mp (by
+    cases hf : proveImageAll.tables.find? fun t ↦ t.1 == l
+    · rw [hf] at h
+      exact absurd h Bool.false_ne_true
+    · rfl)
+  rw [hf, Option.any_some] at h
   simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at h
   obtain rfl : t.1 = l := by simpa using List.find?_some hf
   have hb : HoldsAt (dT G C es) (addrOf t.1) t.2 := ((file_at hF hD).table t (List.mem_of_find?_eq_some hf)).1
@@ -78,7 +84,11 @@ theorem const_at (hF : HostFacts G C) (hD : Data es) {l : Label} (hl : l ∈ con
 
 theorem vt_at (hF : HostFacts G C) (hD : Data es) {l tramp : Label} (hl : l ∈ constsK) (h : (l, 40, tramp) ∈ proveImageAll.slots) : ProveVt ObjK (dT G C es) l tramp := by
   obtain ⟨p1, -, p3⟩ := label_place hF hl (n := 48) (by decide)
-  exact ⟨vtables_at hF hD (vs := [(l, tramp)]) (o := 40) (fun v hv ↦ by obtain rfl := List.mem_singleton.mp hv; exact h) List.mem_cons_self, p1, p3⟩
+  have hv : ∀ v ∈ [(l, tramp)], (v.1, 40, v.2) ∈ proveImageAll.slots := fun v hv ↦ by
+    rw [List.mem_singleton.mp hv]
+    exact h
+  have hw := vtables_at (G := G) (C := C) hF hD hv (v := (l, tramp)) (List.mem_singleton.mpr rfl)
+  exact ⟨hw, p1, p3⟩
 
 /-! ## The call -/
 
@@ -105,8 +115,10 @@ def callK (B S : Nat) (G C : Label → Nat) : Call where
   h := ⟨⟨0, 0⟩, ⟨0, 0⟩, []⟩
   m0 := mK G C
 
+omit [Kraken.Labels] [End] in
 theorem stack_keccak {m : MachineData} {n : Nat} (hm : rspOf m = BitVec.ofNat 64 0x22000008) (h : n ≤ 0x100000) : StackAt m n 0x21F00000 0x22000008 := ⟨hm, by omega, by decide, by decide⟩
 
+omit [End] in
 /-- A read byte by address. -/
 theorem obj_at (hF : HostFacts G C) {q : BitVec 64} (h : ObjK q) :
     ((0x20002000 ≤ q.toNat ∧ q.toNat < 0x20090000) ∨ (0x21000000 ≤ q.toNat ∧ q.toNat < 0x21800000)) ∨ (0x1000000 ≤ q.toNat ∧ q.toNat < 0x5000000) :=
@@ -117,6 +129,7 @@ theorem obj_shared (hF : HostFacts G C) (hT : ThreadFacts C) (hD : Data es) {q :
   · exact area_shared hF hT hD (by unfold Area; omega)
   · exact win_shared hF hT hD (consts_place l hl).2 h
 
+omit [Kraken.Labels] [End] in
 theorem not_in {A n : Nat} {q : BitVec 64} (hA : A + n < 2 ^ 64) (h : q.toNat < A ∨ A + n ≤ q.toNat) : ¬ InRange (BitVec.ofNat 64 A) n q := fun hq ↦ by
   have := rgN hq hA
   omega
@@ -248,7 +261,7 @@ theorem image_off {m : MachineData} (hF : HostFacts G C) (hT : ThreadFacts C) (h
   rw [ProverX64V3Clmul.Shim.ProveJoin.Rows.ImageOff, hm]
   refine ⟨file_at hF hD, fun q ⟨r, hr, hq⟩ ↦ ?_⟩
   have hlt := (fixed_off hF hr hq).1
-  refine ⟨dT_some hD (by omega), fun ho ↦ ?_, fun h ↦ ?_, fun ⟨b, hb, h⟩ ↦ ?_, not_in (by decide +revert) (.inl (by omega)), fun ⟨b, hb, _⟩ ↦ absurd hb List.not_mem_nil, fixed_write hF hT hD hr hq⟩
+  refine ⟨dT_some hD (by omega), fun ho ↦ ?_, fun h ↦ ?_, fun ⟨b, hb, h⟩ ↦ ?_, not_in (by show P + 288 < 2 ^ 64; omega) (.inl (by omega)), fun ⟨b, hb, _⟩ ↦ absurd hb List.not_mem_nil, fixed_write hF hT hD hr hq⟩
   · have := own_kinds ho
     omega
   · have := hs.inside h

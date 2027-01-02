@@ -35,10 +35,12 @@ variable [Kraken.Labels] [End] {G C : Label → Nat}
 theorem fc_regions : fromCommittedRegions (mFc G C) colV = [(BitVec.ofNat 64 0x220001F0, 88), (BitVec.ofNat 64 0x20040000, 262144)] := by
   show [(BitVec.ofNat 64 0x220001F0, 88), (BitVec.ofNat 64 0x20040000, 8 * colV.size)] = _
   rw [colV_size]
+  exact congrArg (fun n ↦ [_, (BitVec.ofNat 64 0x20040000, n)]) (by decide : 8 * 2 ^ 15 = 262144)
 
 theorem col_ks : KsAt (dT G C entK) (BitVec.ofNat 64 0x20040000) colV.toList :=
   ⟨by rw [Array.length_toList, colV_size]; unfold NoWrap; decide, col_holds⟩
 
+omit [End] in
 /-- The clauses on regions, for the library that owns the hole. -/
 theorem regions_hole {m : MachineData} {S : Nat} {rs ts : List (BitVec 64 × Nat)} (h : RegionsRo sT m S rs ts) (hp : ∀ r, r ∈ rs ∨ r ∈ ts → r.1.toNat + r.2 ≤ 2 ^ 62) : RegionsRo sK m S rs ts := by
   have key : ∀ r, r ∈ rs ∨ r ∈ ts → ∀ i < r.2, ¬ InHole (off r.1 i) := fun r hr i hi hh ↦ by
@@ -49,6 +51,7 @@ theorem regions_hole {m : MachineData} {S : Nat} {rs ts : List (BitVec 64 × Nat
   exact ⟨⟨fun r hr ↦ ⟨(h.1.1 r hr).1, fun i hi ho ↦ ho.elim ((h.1.1 r hr).2.1 i hi) (key r (.inl hr) i hi), (h.1.1 r hr).2.2⟩, h.1.2⟩,
     fun r hr ↦ ⟨(h.2.1 r hr).1, fun i hi ho ↦ ho.elim ((h.2.1 r hr).2.1 i hi) (key r (.inr hr) i hi), (h.2.1 r hr).2.2⟩, h.2.2⟩
 
+omit [Kraken.Labels] [End] in
 theorem rodata_hole {d : DataMem} {L : List (BitVec 64 × Nat)} (h : RodataSafe sT pE wE 2 d L) (hU : NoneOf InHole d) : RodataSafe sK pE wE 2 d L := fun r hr ↦
   ⟨(h r hr).1, fun i hi ↦ ⟨fun ho ↦ ho.elim ((h r hr).2 i hi).1 (hU.absurd ((h r hr).1 i hi)), ((h r hr).2 i hi).2⟩⟩
 
