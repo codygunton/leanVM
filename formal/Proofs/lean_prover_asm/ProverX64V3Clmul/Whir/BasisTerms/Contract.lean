@@ -15,7 +15,7 @@ sum of the patterns' tables, each times its weight on the block, then of the rin
 - `elemAt`: a new element. `basisTermsJob`: the job as an instance of the family's contract (`Chunks.ChunkJob`). `RingJ.Shape`: what the code needs of a ring. Each window is whole
   blocks: so no scalar tail of `RingFold::add_chunk` runs.
 - `objs` and `blks`: all the memory that the closure reads, as words at an address and as bytes at an address.
-- `BasisTermsRun`: what is to prove. `basisTerms_ok`, `basisTerms_mapped`: what the family asks of the job's data.
+- `BasisTermsRun`: the trampoline meets the contract (proved in `Run.lean`). `basisTerms_ok`, `basisTerms_mapped`: what the family asks of the job's data.
 - `datOf`: the data that `Terms::lift` gives the job. That the new elements are those of `Terms.lift`, and that this data has the shape: `Lift.lean`.
 -/
 
@@ -134,7 +134,7 @@ def basisTermsLabel : Label :=
 /-- The trampoline's own stack: six pushes, `6056` bytes of locals, and the return address of its calls. -/
 def frame : Nat := 6112
 
-/-- **To prove: the trampoline meets the contract** on `frame` bytes of stack besides the runtime's, and no claim stops. -/
+/-- **The trampoline meets the contract** on `frame` bytes of stack besides the runtime's, and no claim stops. -/
 def BasisTermsRun [Host] : Prop :=
   ∀ k, Placed BasisTermsClosure02.code k → ∀ rt S T vt cell A D nB Stp, frame + rt.budget ≤ S →
     (basisTermsJob A D nB).ChunksRun rt S T vt cell (Kraken.label! basisTermsLabel) Stp

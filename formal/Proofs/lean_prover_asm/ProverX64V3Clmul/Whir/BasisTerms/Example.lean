@@ -160,11 +160,11 @@ theorem basisTerms_example [Kraken.Labels] (h20 : 2 ^ 20 ≤ (addrOf ".LCPI668_0
     · exact .inr rfl
     · exact .inl ⟨rfl, zero_E (by simp), by rw [hl24]; decide, by rw [hl24]; decide⟩
     · have : (planar8 (Array.replicate 1024 0)).length = 24576 := by simp [planar8, List.length_flatMap, length_kBytes]
-      exact .inl ⟨rfl, zero_planar, by rw [this]; omega, by rw [this]; omega⟩
+      exact .inl ⟨rfl, by dsimp only; exact zero_planar, by rw [this]; omega, by rw [this]; omega⟩
     · exact .inl ⟨rfl, zero_E zero_rep, by rw [hl24, List.length_replicate]; decide, by rw [hl24, List.length_replicate]; decide⟩
     · exact .inl ⟨rfl, zero_E zero_rep, by rw [hl24, List.length_replicate]; decide, by rw [hl24, List.length_replicate]; decide⟩
-    · exact .inl ⟨rfl, zero_E (zero_look fun i ↦ (sz i).1), by rw [hl24, lk, Array.size_extract, hz]; omega, by rw [hl24, lk, Array.size_extract, hz]; omega⟩
-    · exact .inl ⟨rfl, zero_E (zero_look fun i ↦ (sz i).2), by rw [hl24, lk, Array.size_extract, hz]; omega, by rw [hl24, lk, Array.size_extract, hz]; omega⟩
+    · exact .inl ⟨rfl, by dsimp only; exact zero_E (zero_look fun i ↦ (sz i).1), by rw [hl24, lk, Array.size_extract, hz]; omega, by rw [hl24, lk, Array.size_extract, hz]; omega⟩
+    · exact .inl ⟨rfl, by dsimp only; exact zero_E (zero_look fun i ↦ (sz i).2), by rw [hl24, lk, Array.size_extract, hz]; omega, by rw [hl24, lk, Array.size_extract, hz]; omega⟩
   -- what the claim reads is below the buffer, or at the labels
   have hR : ∀ p, (basisTermsJob exAt exDat 1).Reads p → p.toNat < exB + 99808 ∨ 2 ^ 20 ≤ p.toNat := fun p hp ↦ by
     rcases hp with (hp | hp | hp) | ⟨o, ho, hp⟩ | ⟨b, hb', hp⟩
@@ -204,19 +204,19 @@ theorem basisTerms_example [Kraken.Labels] (h20 : 2 ^ 20 ≤ (addrOf ".LCPI668_0
     · rcases hobj o ho with ⟨s, h1, h2, h3, h4⟩ | rfl
       · rw [h1]
         refine ⟨N (by omega), fun i hi ↦ ?_⟩
-        rw [show exP (8 * s) + BitVec.ofNat 64 (8 * i) = exP (8 * (s + i)) by rw [← BitVec.ofNat_add]; congr 1; omega]
+        rw [show exP (8 * s) + BitVec.ofNat 64 (8 * i) = exP (8 * (s + i)) by rw [← BitVec.ofNat_add]; exact congrArg (BitVec.ofNat 64) (by omega)]
         exact W (s + i) _ ⟨by omega, h4 i hi⟩
-      · refine ⟨by unfold NoWrap; show _ + 8 * 1 ≤ _; omega, fun i hi ↦ ?_⟩
+      · refine ⟨by show (gotAddr "memset").toNat + 8 * 1 ≤ 2 ^ 64; omega, fun i hi ↦ ?_⟩
         obtain rfl : i = 0 := Nat.lt_one_iff.mp hi
         refine wordAt_of_bytes fun i hi ↦ ?_
         rw [hg, add_ofNat_add, add_ofNat_add]
-        refine (tb (32 + 8 * 0 + i) (by omega)).trans ?_
-        refine congrArg some ((List.getElem_append_right (show (shuffle ++ shuffle).length ≤ 32 + 8 * 0 + i from Nat.le_add_right 32 i)).trans ?_)
+        refine (tb (32 + (8 * 0 + i)) (by omega)).trans ?_
+        refine congrArg some ((List.getElem_append_right (show (shuffle ++ shuffle).length ≤ 32 + (8 * 0 + i) from Nat.le_add_right 32 _)).trans ?_)
         rw [List.getElem_map, List.getElem_range]
-        congr 1; show 32 + 8 * 0 + i - 32 = i; omega
+        congr 1; show 32 + (8 * 0 + i) - 32 = i; omega
     · rcases hblk b hb' with ⟨h1, h2, h3, -⟩ | rfl
-      · rw [h1]; exact ⟨N (by omega), Z h2 h3⟩
-      · refine ⟨by unfold NoWrap; show _ + 32 ≤ _; omega, fun i hi ↦ ?_⟩
+      · rw [h1]; exact ⟨N (Nat.le_trans (Nat.add_le_add_left h3 _) (by decide)), Z h2 h3⟩
+      · refine ⟨by show (addrOf ".LCPI668_0").toNat + 32 ≤ 2 ^ 64; omega, fun i hi ↦ ?_⟩
         have hi : i < 32 := hi
         refine (tb i (by omega)).trans ?_
         exact congrArg some (List.getElem_append_left (show i < (shuffle ++ shuffle).length from hi))
