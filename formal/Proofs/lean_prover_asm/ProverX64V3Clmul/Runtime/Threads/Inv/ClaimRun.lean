@@ -13,11 +13,11 @@ a run, but for memory, its view related to `s`'s memory by `Rel` (`Lift.At`): `C
 - `moves_end`: a move of a thread standing where a step within `Rel` stands (`StepAt`) is an end of the step, and
   the view after it is that end's memory;
 - `prog_frame`: `ClaimProg` stays when the view changes within `Rel` (`Gen.Claims.frame`);
-- `prog_step`: a move from `ClaimProg` not at the run's end stays in `ClaimProg` (`Gen.Claims.step`); `prog_done`: a
-  move out of the claim, which lands at the run's end, gives the claim's post (`Gen.Claims.done`);
-- `claims_of`: `Gen.Claims` with `Prog := ClaimProg`, from one-step facts of the instance: the rely holds across
-  agreement on the claim's and the claimer's private bytes, the claim's first step starts its run (`hstart`), a
-  thread in the claim is not at the run's end (`hnq`) and leaves it only there (`hend`), and the end gives `Post`.
+- `prog_step`: a move from `ClaimProg` not at the run's end stays in `ClaimProg` (`Gen.Claims.step`);
+- `claims_of`: `Gen.Claims` with `Prog c tb k := ClaimProg .. (Qc c tb k)`, from one-step facts of the instance: the
+  rely holds across agreement on the claim's and the claimer's private bytes, the claim's call starts its run
+  (`hstart`), a claimer not back in `drain` is not at the run's end (`hnq`) and is back only there (`hend`), and the
+  end gives the call's generation and kind and `Post` (`hpost`).
 -/
 
 namespace ProverAsm.Threads.Inv
@@ -89,47 +89,52 @@ theorem prog_step {l0 l : MachineState} {m : DataMem} {g g' : G} {es : List Ent}
     show (⟨{ l.data with dmem := (A).view m es }, l.pc⟩ : MachineState) = ⟨{ m₁ with dmem := (A).view m es }, l.pc⟩
     rw [hv, ← heq]
 
-/-- **A move out of a claim gives its post** (`Gen.Claims.done`): when the move from `ClaimProg` lands where the run
-has ended (`hend`: the claim is left only at the run's end), a post `Post` that the run's end gives of every view the
-rely relates to it (`hpost`) holds of the view after it. -/
-theorem prog_done {Post : DataMem → Prop} {l0 l : MachineState} {m : DataMem} {g g' : G} {es : List Ent}
-    (h : ClaimProg lib Call Spawn tb F W Rd Rel Lg Q l0 m)
-    (hnq : ∀ s, At Rel ⟨l0, tb, .run⟩ m s → ¬ Q s) (hLg : Lg g) (hmv : Moves A tb g (l0, m) g' (l, es))
-    (hend : ∀ s, At Rel ⟨l, tb, .run⟩ ((A).view m es) s → Eventually (StepA lib Call Spawn tb F W Rd Rel Lg) Q s →
-      Q s)
-    (hpost : ∀ s d, At Rel ⟨l, tb, .run⟩ d s → Q s → Post d) : Post ((A).view m es) :=
-  let ⟨s, hat, hev⟩ := prog_step h hnq hLg hmv
-  hpost s _ hat (hend s hat hev)
-
-/-- **The claims' sequential facts from the claims' runs within a rely** (`Gen.Claims`, `Prog := ClaimProg`): for
-each claim `c` and claimer `tb` a rely `Rel c tb`, transitive and implied by agreement on the claim's bytes and the
-claimer's private bytes, and the run's data (`Fc`, `Wc`, `Rdc`, its end `Qc`), from one-step facts: the library's
-states `Lg` kept by each move at a phase (`hkeep`), the claim's first step starting its run (`hstart`), a thread in
-claim `c` not at the run's end (`hnq`) and out of it only at the end (`hend`), the end giving `Post c` of every view
-related to it (`hpost`), itself stable off the claim's bytes (`hpf`). -/
+/-- **The claims' sequential facts from the claims' runs within a rely** (`Gen.Claims`, `Prog c tb k := ClaimProg ..
+(Qc c tb k)`, the run's end depending on the call `k`): for each claim `c` and claimer `tb` a rely `Rel c tb`,
+transitive and implied by agreement on the claim's bytes and the claimer's private bytes, and the run's data (`Fc`,
+`Wc`, `Rdc`, its end `Qc`), from one-step facts: the library's states `Lg` kept by each move at a phase (`hkeep`);
+the claim's call, the move from `got c` to no phase, starting its run (`hstart`); each move of a claimer not back in
+`drain` a claim's step keeping `Lg` (`hcs`), no spawn (`hsp`), no wait (`hwt`); a claim's states at no phase or at
+`take` (`hph`); a claimer not back in `drain` not at the run's end (`hnq`), back only at the end (`hend`); the end
+giving its call's generation and kind and `Post c` of every view related to it (`hpost`), itself stable off the
+claim's bytes (`hpf`). -/
 theorem claims_of {C : Gen.Cls MachineState} {P : Gen.Site} {V : DataMem}
     {Rel : Nat → BitVec 64 → DataMem → DataMem → Prop} {Fc Wc Rdc : Nat → BitVec 64 → BitVec 64 → Prop}
-    {Qc : Nat → BitVec 64 → MachineState → Prop} {Post : Nat → DataMem → Prop}
+    {Qc : Nat → BitVec 64 → MachineState → MachineState → Prop} {Post : Nat → DataMem → Prop}
     (htr : ∀ c tb a b d, Rel c tb a b → Rel c tb b d → Rel c tb a d)
     (hrel : ∀ c tb m m', Gen.Agree x64Rd (P.Xc c) m m' → Gen.Agree x64Rd (C.pv tb) m m' → Rel c tb m m')
     (hpf : ∀ c m m', Post c m → Gen.Agree x64Rd (P.Xc c) m m' → Post c m')
     (hkeep : ∀ tb g s m g' l es p, C.ph s = some p → Moves A tb g (s, m) g' (l, es) → Lg g → Lg g')
     (hstart : ∀ c tb g s m g' l es, P.Cl c → C.ph s = some (.got c) → Moves A tb g (s, m) g' (l, es) →
-      C.ph l = some (.claim c) → Gen.Agree x64Rd (P.Xc c) m V → Lg g →
-      ClaimProg lib Call Spawn tb (Fc c tb) (Wc c tb) (Rdc c tb) (Rel c tb) Lg (Qc c tb) l ((A).view m es))
-    (hnq : ∀ c tb l m s, C.ph l = some (.claim c) → At (Rel c tb) ⟨l, tb, .run⟩ m s → ¬ Qc c tb s)
-    (hend : ∀ c tb l m s, C.ph l ≠ some (.claim c) → At (Rel c tb) ⟨l, tb, .run⟩ m s →
-      Eventually (StepA lib Call Spawn tb (Fc c tb) (Wc c tb) (Rdc c tb) (Rel c tb) Lg) (Qc c tb) s → Qc c tb s)
-    (hpost : ∀ c tb l s d, At (Rel c tb) ⟨l, tb, .run⟩ d s → Qc c tb s → Post c d) :
+      C.ph l = none → Gen.Agree x64Rd (P.Xc c) m V → Lg g →
+      ClaimProg lib Call Spawn tb (Fc c tb) (Wc c tb) (Rdc c tb) (Rel c tb) Lg (Qc c tb s) l ((A).view m es))
+    (hcs : ∀ c tb k g s m g' l es, ClaimProg lib Call Spawn tb (Fc c tb) (Wc c tb) (Rdc c tb) (Rel c tb) Lg (Qc c tb k) s m →
+      C.ph s ≠ some .take → Moves A tb g (s, m) g' (l, es) → Lg g → Gen.CStep A x64Rd C P c tb s g' es ∧ Lg g')
+    (hsp : ∀ c tb k s m, ClaimProg lib Call Spawn tb (Fc c tb) (Wc c tb) (Rdc c tb) (Rel c tb) Lg (Qc c tb k) s m →
+      C.ph s ≠ some .take → ∀ g d g' l m' o, ¬ (A).spawn tb g (s, d) g' (l, m') o)
+    (hwt : ∀ c tb k s m, ClaimProg lib Call Spawn tb (Fc c tb) (Wc c tb) (Rdc c tb) (Rel c tb) Lg (Qc c tb k) s m →
+      C.ph s ≠ some .take → (A).wait s = none)
+    (hph : ∀ c tb k s m, ClaimProg lib Call Spawn tb (Fc c tb) (Wc c tb) (Rdc c tb) (Rel c tb) Lg (Qc c tb k) s m →
+      C.ph s = none ∨ C.ph s = some .take)
+    (hnq : ∀ c tb k l m s, C.ph l ≠ some .take → At (Rel c tb) ⟨l, tb, .run⟩ m s → ¬ Qc c tb k s)
+    (hend : ∀ c tb k l m s, C.ph l = some .take → At (Rel c tb) ⟨l, tb, .run⟩ m s →
+      Eventually (StepA lib Call Spawn tb (Fc c tb) (Wc c tb) (Rdc c tb) (Rel c tb) Lg) (Qc c tb k) s → Qc c tb k s)
+    (hpost : ∀ c tb k l s d, At (Rel c tb) ⟨l, tb, .run⟩ d s → Qc c tb k s → Gen.Keep C k l ∧ Post c d) :
     Gen.Claims A x64Rd C P V
-      (fun c tb ↦ ClaimProg lib Call Spawn tb (Fc c tb) (Wc c tb) (Rdc c tb) (Rel c tb) Lg (Qc c tb)) Post Lg where
-  frame c tb _ _ _ h hx hp := prog_frame (htr c tb) h (hrel c tb _ _ hx hp)
+      (fun c tb k ↦ ClaimProg lib Call Spawn tb (Fc c tb) (Wc c tb) (Rdc c tb) (Rel c tb) Lg (Qc c tb k)) Post Lg where
+  frame c tb _ _ _ _ h hx hp := prog_frame (htr c tb) h (hrel c tb _ _ hx hp)
   postFrame := hpf
   keep := hkeep
   start := hstart
-  step c tb _ s m _ _ _ h hs hmv _ hLg := prog_step h (fun s' ↦ hnq c tb s m s' hs) hLg hmv
-  done c tb _ s m _ l _ h hs hmv hl hLg :=
-    prog_done h (fun s' ↦ hnq c tb s m s' hs) hLg hmv (fun s' ↦ hend c tb l _ s' hl) (hpost c tb l)
+  step c tb k _ s m _ _ _ h hs hmv hLg :=
+    let ⟨hc, hg⟩ := hcs c tb k _ s m _ _ _ h hs hmv hLg
+    ⟨hc, hg, prog_step h (fun s' ↦ hnq c tb k s m s' hs) hLg hmv⟩
+  spawn := hsp
+  done c tb k s m h hs :=
+    let ⟨s', hat, hev⟩ := h
+    hpost c tb k s s' m hat (hend c tb k s m s' hs hat hev)
+  noPh := hph
+  wait := hwt
 
 end
 

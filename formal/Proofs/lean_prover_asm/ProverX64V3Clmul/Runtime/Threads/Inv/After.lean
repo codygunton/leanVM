@@ -420,7 +420,7 @@ def IdleRo (L : PoolLayout) (q : BitVec 64) : Prop :=
 section
 variable {S0 : Sys MachineState DataMem Ent G} {out : Int64} {I : MachineState → Prop}
   {Post : DataMem → Prop} {As : List Int64}
-  {Prog : Nat → BitVec 64 → MachineState → DataMem → Prop} {PostC : Nat → DataMem → Prop} {Lg : G → Prop}
+  {Prog : Nat → BitVec 64 → MachineState → MachineState → DataMem → Prop} {PostC : Nat → DataMem → Prop} {Lg : G → Prop}
   {rt : Runtime}
   (hX : X64Inst lib Call Spawn L C P out) (hW : WinInst lib Call Spawn L S0 out I Post As C P Prog PostC Lg)
   (hTA : ThreadsAt lib Call Spawn L S0) (hSO : SpawnOk Call Spawn rt L) {r : Run (arch lib Call Spawn)}
@@ -443,10 +443,10 @@ theorem aft_start {n : Nat} (hn : NotOut lib Call Spawn r out 0 n)
   have hI := hiv n le_rfl
   have hph := hW.outPh _ t0 hI ht0 hpc
   obtain ⟨-, -, -, -, -, -, hoff0, -, -⟩ := Gen.inv_out hW.claims hX.laws hI ht0 hph
-  obtain ⟨ls, ps, jc, hthr, hbT, -, -, -, hpr⟩ := hI
+  obtain ⟨ls, ms, ps, jc, hthr, hbT, -, -, -, -, hpr⟩ := hI
   have hT0 : 0 < P.T := (thr_bnd hX hTA h0 ht0).1
   have hex : ∀ j < P.T, ∃ t, (r.s n).thr j = some t := fun j hj ↦
-    Gen.thr_some (s := ls j) (by rw [hthr j]; simp [hj])
+    Gen.thr_some (s := ms j) (by rw [hthr j]; simp [hj])
   have htb : ∀ j < P.T, Gen.tbOf (r.s n) j = L.tb j := fun j hj ↦ by
     obtain ⟨t, ht⟩ := hex j hj
     rw [Gen.tbOf_some ht, (thr_bnd hX hTA h0 ht).2]
@@ -522,16 +522,17 @@ theorem pv_window {n k : Nat} (hn : NotOut lib Call Spawn r out 0 n) (hnk : n �
   · have := aft_frame hX hW hTA hSO h0 hD hinj hT0 hS h1 hi hjn (k - j) (by omega)
       (fun m h1' h2 ↦ hw m h1' (by omega))
     rwa [show j + (k - j) = k by omega] at this
-  · have hiv := win_inv hX hW h0 hn
-    obtain ⟨-, hV⟩ := fr_window hX.laws hX.ok hX.cls hi (n - j) (fun m h1' h2 ↦ hw m h1' (by omega))
-      (fun m _ h2 ↦ hiv m (by omega)) (fun m _ h2 t ht ho ↦ hn m (Nat.zero_le _) (by omega) t ht (hX.out _ ho))
+  · have hiv := win_invL hX hW h0 hn
+    obtain ⟨ls, ms, ps, jc, hIj⟩ := (hiv j (by omega)).1
+    obtain ⟨-, -, -, -, -, -, -, -, hV⟩ := fr_window hX.laws hX.ok hX.cls hW.claims hi hIj (n - j)
+      (fun m h1' h2 ↦ hw m h1' (by omega)) (fun m _ h2 ↦ (hiv m (by omega)).2)
+      (fun m _ h2 t ht ho ↦ hn m (Nat.zero_le _) (by omega) t ht (hX.out _ ho))
     rw [show j + (n - j) = n by omega] at hV
     have hA := aft_frame hX hW hTA hSO h0 hD hinj hT0 hS h1 hi le_rfl (k - n) (by omega)
       (fun m h1' h2 ↦ hw m (by omega) (by omega))
     rw [show n + (k - n) = k by omega] at hA
     have htb : Gen.tbOf (r.s j) i = L.tb i := by
-      obtain ⟨ls, ps, jc, hthr, -⟩ := hiv j (by omega)
-      obtain ⟨t, ht⟩ := Gen.thr_some (s := ls i) (by rw [hthr i]; simp [hi])
+      obtain ⟨t, ht⟩ := Gen.thr_some (s := ms i) (by rw [hIj.1 i]; simp [hi])
       rw [Gen.tbOf_some ht, (thr_bnd hX hTA h0 ht).2]
     exact fun x hx ↦ (hA x hx).trans (hV x (.inl (by rw [htb]; exact hx)))
 
@@ -547,16 +548,10 @@ theorem after_atomic {n k : Nat} (hn : NotOut lib Call Spawn r out 0 n)
   obtain ⟨hiT, htb⟩ := thr_bnd hX hTA h0 ht
   have h1 : 1 ≤ i := by omega
   obtain ⟨p, hp, hfree⟩ := pool_ph (aft_run hX hW hTA hSO h0 hD hinj hT0 hS k hnk le_rfl).pool h1 hiT ht
-  have hnc : ∀ c, p ≠ .claim c := fun c h ↦ by rw [h] at hfree; cases hfree
   have hV := pv_window hX hW hTA hSO h0 hn hnk hD hinj hT0 hS h1 hiT hj hwin
   refine ⟨fun q hq ↦ ?_, fun hlib q hwq j' h1' h2' t' ht' hst' hrd ↦ ?_⟩
-  · rcases hW.atom.reads _ _ _ _ q _ hp hone hq with h | ⟨c, hc, -⟩
-    · exact (hV q (htb ▸ h)).symm
-    · exact absurd hc (hnc c)
-  · have hpv : C.pv (L.tb i) q := by
-      rcases hW.atom.wr _ _ _ _ q _ hp hlib hwq with h | ⟨c, hc, -⟩
-      · exact htb ▸ h
-      · exact absurd hc (hnc c)
+  · exact (hV q (htb ▸ hW.atom.reads _ _ _ _ q _ hp hone hq)).symm
+  · have hpv : C.pv (L.tb i) q := htb ▸ hW.atom.wr _ _ _ _ q _ hp hlib hwq
     have hw' : r.who j' ≠ i := fun h ↦ hwin j' h1' h2' ⟨h, h ▸ hst'⟩
     obtain ⟨hwT, htb'⟩ := thr_bnd hX hTA h0 ht'
     have hne : L.tb i ≠ t'.tb := fun h ↦ hw' (hinj _ _ hwT hiT (htb' ▸ h).symm)
@@ -564,8 +559,13 @@ theorem after_atomic {n k : Nat} (hn : NotOut lib Call Spawn r out 0 n)
     have hph : ∀ p', C.ph t'.st = some p' → False := fun p' hp' ↦
       (hW.atom.others _ _ _ _ q p' hp' hrd).1 (L.tb i) hne hpv
     by_cases hjn : j' < n
-    · obtain ⟨-, -, p', hp'⟩ := inv_thr (hiv j' (by omega)) ht'
-      exact hph p' hp'
+    · -- before `out` the reader is at a phase or in its claim
+      obtain ⟨ls, ms, ps, jc, hthr, -, hphs, hms, hbody, -⟩ := hiv j' (by omega)
+      rcases Gen.thr_cases hthr hphs hms hbody hwT ht' with ⟨c, -, -, hprog⟩ | ⟨-, hp', -⟩
+      · by_cases htk : C.ph t'.st = some .take
+        · exact hph _ htk
+        · exact (hW.atom.cothers c _ _ _ _ _ q hprog htk hrd).1 (L.tb i) hne hpv
+      · exact hph _ hp'
     · by_cases h0' : r.who j' = 0
       · have hIS : IS r 0 j' := ⟨h0', h0' ▸ hst'⟩
         have ht0 : (r.s j').thr 0 = some t' := h0' ▸ ht'

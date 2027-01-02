@@ -55,18 +55,46 @@ x86 side:
 ## Open
 
 1. Every field below is one step from an invariant state (or a state fact at S0); none may stay a premise.
-2. `WinInst.claims` = `claims_of`'s hypotheses for the concrete instance. Choose `Rel c tb` := agreement on
-   `Xc c ∪ x64Pv tb` plus `Rd` (the GOT slots `GotSeen` reads: `P.rd := R ∨ Got`), `Fc`, `Wc c`, `Rdc` as
-   `Site.site_claim` does with `relyC`, `Qc` the claim's end (`RetOf .. ∨ stop`). Left:
-   - `hstart`: the got→claim move is the trampoline's call at `job.entry` from `ClaimPre`
-     (`Site.claimPre` from the drain walk), then `eventually_runStepIn` + `Lift.eventually_rel` on `claimsRun`;
-   - `hnq`, `hend`: the concrete `Gen.Cls` puts a thread in claim `c` exactly while its claim's run has not
-     returned (the return address's place leaves the phase). Define `Cls.ph` accordingly (with `X64Inst.own`, `pv`);
-   - `hpost`: `RetOf (SameOutside (eff c) ..)` at the end gives `PostC c` of every view agreeing on `Xc c`;
-   - `hkeep`: `Lg := Call.ok ∧ NoOwn (IdleW L) ∧ ..` kept by the moves at phases (`ok_keep`, `alloc_keeps`).
-   Then `WinInst.safe` at the claim phases from `StepA`'s existence (`Lift.can_step_buf2`, pattern of `step_upto3`).
-3. The ~20 easy `Classified` cases (Classify.lean has 5), `ownE`; the other fields; stage 4 (recorded-host
-   premises, the two-thread example).
+2. **Ghost claims (landed)**: `Gen.InvW S ls ms ps jc`: `ms i` the thread's actual state, `ls i` its protocol state
+   (during a claim: the call state at `got c`, read as `(ps i).pre`), `ps i` its phase, `jc` the claims taken.
+   A claim starts at the move from `got c` to no phase (`Gen.Claims.start`), its states are at no phase or at `take`
+   (`noPh`), each move not back at `take` is a `CStep` keeping `Prog` (`step`), back at `take` gives `Keep C k s` and
+   `Post c` (`done`); the claimer is settled there (`Gen.inv_settle`). `Prog c tb k s m` is per thread, `k` the call.
+   Upto's frame `Fr C P tb p` = private bytes, and the claim's when the ghost phase `p` is one (`fr_window` chains
+   the witnesses along the window, `Gen.inv_move_w`).
+3. **The claims' form, approved (Main), not yet in Lean: `ClaimGo`** replaces `SeqOffLib.Claims`/`RunStepOff` in
+   `SitePrem.claimsRun`, `claimsFenced` (`ClaimTrace`), `avoidClaims`. The old form is FALSE for every claim that
+   calls `__tls_get_addr`, the allocator or `__cxa_thread_atexit_impl` (RunStepOff has no step there), so SitePrem
+   was hollow for most sites. Design:
+   - steps in a segment `ClaimStep lib exe rt Rd Wr st post := (¬ lib st.pc ∧ step1In ..) ∨ LeafCallIn rt Rd Wr ..
+     (mem calls, calloc) ∨ OnceCallIn exe rt Rd Wr ..` (`Once::call` as one step, for TrampOk/Once sites);
+   - segment ends = the Bridge's `SegEnd` (Machine.lean) verbatim, footprint `AllocRd S R W m bs`/`AllocWr S W m bs`
+     of the held blocks `bs`: cut, atomic (AtomicAt on a shared word, `Sh`, `oR`, `oW`, `held` as SiteData fields per
+     claim), `FreeIn`, `ReallocIn`, `RtCallIn` (tls, dtor with `LibAbort → stop`, posix_memalign, malloc, calloc),
+     Once begin/end/done/wait. The continuation is `∃ bs', Held .. bs fr st st' bs' ∧ ClaimGo k bs' on' st'`
+     (`Held`: bs' is bs minus the freed bytes plus `NewBlock`s). So sites 1 (racy atomic), 36 (Once cells), 47/48/50
+     (TrampOk) fit WITHOUT changing the form again.
+   - `ClaimGo lib rt S tb R W m oR oW held Sh stop End : Nat → List block → Option OnceRun → MachineState → Prop`
+     as AllocGo (0: Eventually ClaimStep to `stop ∨ on = none ∧ End bs`; k+1: to `stop ∨ SegEnd .. G`).
+     SiteData gets `N`, `End c m bs st`, `Sh`, `oR`, `oW`, `held`. `ClaimTrace`: consecutive states related by
+     `∀ post, (ClaimStep .. ⊤ ⊤ ∨ RtCallIn .. ⊤ ⊤ ∨ FreeIn ∨ ReallocIn ∨ OnceBeginIn ∨ OnceDoneIn) s post → post s'`;
+     `avoidClaims` as `∀ tr, ClaimTrace .. tr → ∀ s ∈ tr, s.pc ∉ A`.
+   - Conversions (owed): ClaimRunIn (0 segments), ClaimRunTls (TlsGo), ClaimRunAlloc/ClaimRunSlots (AllocGo, with
+     `LibOffInstr lib` for the ¬lib of instruction steps: `step1In` at a library place has no instruction),
+     LocalJob rows (their AllocGo walks), and, OWED for later, sites 1 (grind_safe), 36 (ClaimRunOnce: OnceGo →
+     SegEnd's Once cases), 47, 48, 50 (TrampOk), with SegEnd's atomic/Once cases in ClaimProg.
+   - `ClaimProg c tb k l m := ∃ bs n on s, At (Rel c tb bs) ⟨l,tb,run⟩ m s ∧ ClaimGo-rest n bs on s`, `Qc k` from
+     the call `k`'s RetOf. Needs a FOURTH ghost in `InvW`: `hs i` the held blocks, exclusive, off every other
+     thread's writes, not the library's (AllocCalls' live blocks); `Fr` and `Claims.frame` over `Xc c ∪ pv tb ∪ hs`.
+     Then the Lift side: `StepAt` for `RtCallIn`/`FreeIn`/`ReallocIn` from the library's contracts (as
+     `stepAt_mem` for MemCalls).
+   - Step (1) of Main's ask (confirm in Lean that the old claimsRun fails on one tls job) not done: by reading,
+     at `__tls_get_addr@PLT` RunStepOff's step1In jumps into the library, where no RunStepOff step exists.
+4. `claims_of` (ClaimRun.lean) is restated for the ghost fields (hstart, hcs, hsp, hwt, hph, hnq, hend, hpost) over
+   the OLD ClaimProg; redo it over ClaimGo (3).
+5. The ~20 easy `Classified` cases (Classify.lean has 5), `ownE`; the other fields; stage 4 (recorded-host
+   premises; examples: Legal at `out` with two threads, AftSt; one claim example per kind: tls (RoundMsg or
+   MleEvalPar), allocator (FillStrips or Tramp.Run), destructor (GatheredRun seg 1)).
 
 ## The instance's fields (X64Inst, WinInst): status
 
@@ -82,15 +110,15 @@ the frame over `Xc c ∪ pv tb`, and fix what the concrete `Gen.Cls` must record
 | X64Inst.T, words | owed by: the concrete `Gen.Site` from the layout |
 | X64Inst.ok | owed by: `Site.Ok` from the layout and the claims' bytes |
 | X64Inst.cls (ev, own, now, spawn, wr, nowPv, td) | owed by: the per-instruction cases (Classify.lean has 5) |
-| X64Inst.out, freeSafe, dec, sleep | owed by: the concrete Cls, the walks, the loops' bounds |
-| WinInst.claims | reduced: `ClaimRun.claims_of` (proved) from `hstart`, `hnq`, `hend`, `hpost`, `hrel`, `hkeep` (owed, see Open 2) |
+| X64Inst.out, freeSafe, sleep; WinInst.dec (Dec and DecC), avoidC | owed by: the concrete Cls, the walks, the loops' bounds |
+| WinInst.claims | reduced: `ClaimRun.claims_of` (proved, old ClaimProg) from its one-step hypotheses; to redo over ClaimGo (Open 3, 4) |
 | WinInst.inv0, modes0 | owed by: `legal0`, `arrive`, `buf0`, `fenced`, the layout at S0 |
-| WinInst.atom (reads, wr, others) | owed by: the claims' footprints (`RunStepOff`), the walks |
-| WinInst.libf, lg0 | owed by: `Call.ok` along moves at phases, OwnApart, AllocCalls |
+| WinInst.atom (reads, wr, others; creads, cwr, cothers in a claim) | owed by: the claims' footprints (ClaimGo), the walks |
+| WinInst.libf (off, coff in a claim), lg0 | owed by: `Call.ok` along moves at phases, OwnApart, AllocCalls |
 | WinInst.lgIdle | owed by: the concrete `Lg` (definitional: ok and NoOwn of `IdleW`) |
 | WinInst.keepIdle | owed by: a free worker's calls (`alloc_keeps`, the pool's blocks live, futex and start calls) |
 | WinInst.freeOff | owed by: the free phases' walks, `OwnApart`, NoOwn `IdleW`, `AllocCalls` (image) |
-| WinInst.ro | owed by: the layout (`ThreadRo` off the pool's block); `x64Own`'s statics must leave out `ThreadRo` (the GOT slots of `threadSyms` if `L.statics` holds them): narrow `x64Own` then |
+| WinInst.ro | owed by: the layout (`ThreadRo` off the pool's block); `x64Own`'s statics now leave out `ThreadRo` |
 | Classified.ownE | owed by: the free phases' per-instruction cases (the join's `lock cmpxchg` on the entry word, futex calls) |
 | `ThreadsAt`, `SpawnOk` | Window's own premises (used by `window_of`) |
 | WinInst.safe | owed by: the walks and the claims' safety (hardest, second) |
@@ -100,27 +128,6 @@ the frame over `Xc c ∪ pv tb`, and fix what the concrete `Gen.Cls` must record
 | WinConcl.after, the whole of WinConcl | proved: `After.win_after`, `After.window_of` |
 | `Call.ok` at S0 | owed by: the library's state at the site's S0 |
 
-## Next: `WinInst.claims` (design, not started in Lean)
-
-- The claims' sequential facts are `SitePrem.claimsRun`'s `SeqOffLib.Claims`: from `ClaimPre` at `⟨m, job.entry⟩`,
-  `Eventually (RunStepOff lib Host.exe rt.loose Rd Wr) End` with `Rd = R ∨ W c ∨ scratchRet m S`, `Wr = W c ∨
-  scratchRet m S`. Their END is of the whole memory (`SameOutside (eff c m.dmem) m'.dmem (scratch m S)`), so
-  `Prog` cannot be "a state of that run": other threads change bytes outside the claim's footprint meanwhile.
-- Take the frame-stable form the window route already builds: `eventually_runStepIn` (Site/MemCall) with
-  `Lift.eventually_rel` turns the run into `Eventually (StepA lib Call Spawn tb F W Rd Rel Lg) Q` for a rely `Rel`
-  (`Site.site_claim` does it with drain's `relyC`). With `Rel := agreement on Rd ∪ Wr` (the claim's bytes `Xc c`,
-  here `P.rd := R` and `P.wr c := W c`, and the claimer's stack, inside `x64Pv`), set
-  `Prog c tb l m := ∃ s, At Rel ⟨l, tb, .run⟩ m s ∧ Eventually (StepA ..) Q s`: `Claims.frame` is `At.move`;
-  `step` is `StepAt`'s `EndIn`; `done` is `Q` at the return, with `Post c` the claim's effect on `W c` only.
-- Two gaps to close first: (1) `StepA` asks the library's state in a set `Lg` at each call; `Gen.Claims.step`
-  quantifies over every library state. Either `Gen.Claims` takes `Lg` and `Gen.Inv` is used only with
-  `S.lib ∈ Lg` (threaded from `LibFacts`' `lg_run`), or `Prog`'s calls are by `MemCalls` contracts that hold from
-  every state (check `MemCalls`). (2) `P.rd` must hold every byte the claims read that no thread writes (the GOT
-  slots `GotSeen` reads): `P.rd := R ∨ Got`.
-- `WinInst.safe` at the claim phases then comes from `StepA`'s step existence (`can_step_buf2` in Atom.lean's
-  `step_upto3` shows the pattern).
-
 ## Measured
 
-`Inv/`: about 6,900 lines; `Gen/` about 4,720, `Upto.lean` about 210, `Window.lean` 176, `After.lean` 677,
-`ClaimRun.lean` 134.
+`Inv/`: 7,550 lines (ghost claims landed); `Upto.lean` about 290, `ClaimRun.lean` about 140.

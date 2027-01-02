@@ -13,7 +13,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → BitVec 64 → L → M → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
+  {Prog : Nat → BitVec 64 → L → L → M → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
 
 theorem W_congr {S S' : Sys L M B G} {a : BitVec 64} (h : ∀ x, In8 a x → R.byte S'.mem x = R.byte S.mem x) :
     W R S' a = W R S a := wd_congr h
@@ -164,7 +164,7 @@ end ProverAsm.Threads.Inv.Gen
 namespace ProverAsm.Threads.Inv.Gen
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → BitVec 64 → L → M → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
+  {Prog : Nat → BitVec 64 → L → L → M → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
 
 /-- **A move staying at its phase** (outside a claim), keeping the remembered generation, leaving the tracked
 bytes. -/

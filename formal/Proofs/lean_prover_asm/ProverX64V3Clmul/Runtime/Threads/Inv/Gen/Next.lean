@@ -17,7 +17,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → BitVec 64 → L → M → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
+  {Prog : Nat → BitVec 64 → L → L → M → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
 
 /-! ## A step's data -/
 
@@ -122,9 +122,10 @@ theorem sd_word (hL : Laws A R) {S S' : Sys L M B G} {i : Nat} {s : L} {g : G} {
 
 /-! ## The private bytes -/
 
-/-- **A move of thread `i` keeps every other thread's pointer and its view of its private bytes.** -/
+/-- **A move of thread `i` keeps every other thread's pointer, its view of its private bytes and its state.** -/
 def PvK (A : Arch L M B G) (R : Rd M B) (C : Cls L) (P : Site) (S S' : Sys L M B G) (i : Nat) : Prop :=
-  ∀ j < P.T, j ≠ i → tbOf S' j = tbOf S j ∧ Agree R (C.pv (tbOf S j)) (S'.view A j) (S.view A j)
+  ∀ j < P.T, j ≠ i → tbOf S' j = tbOf S j ∧ Agree R (C.pv (tbOf S j)) (S'.view A j) (S.view A j) ∧
+    (S'.thr j).map Thr.st = (S.thr j).map Thr.st
 
 /-- **Thread `i`'s new view of a byte no entry landing at once names**: its old view with the step's entries
 applied. -/
@@ -155,13 +156,33 @@ theorem q_view (hL : Laws A R) {s : L} {m : M} {es : List B} (hq : Q A R P s m e
 
 /-! ## The claim map -/
 
-/-- The claim map reads memory, the buffers and the threads' pointers only. -/
+theorem thr_some {o : Option (Thr L)} {s : L} (h : o.map Thr.st = some s) : ∃ t, o = some t := by
+  cases o with
+  | none => cases h
+  | some t => exact ⟨t, rfl⟩
+
+/-- A thread still there at the same state. -/
+theorem thr_st {S S' : Sys L M B G} {j : Nat} (hs : (S'.thr j).map Thr.st = (S.thr j).map Thr.st) {t : Thr L}
+    (ht : S.thr j = some t) : ∃ t', S'.thr j = some t' ∧ t'.st = t.st := by
+  rw [ht] at hs
+  cases h : S'.thr j with
+  | none => rw [h] at hs; cases hs
+  | some t' => rw [h] at hs; exact ⟨t', rfl, Option.some.inj hs⟩
+
+/-- The claim map reads memory, the buffers, the threads' pointers and states only. -/
 theorem claimSt_congr {S S' : Sys L M B G} {ps : Nat → Ph} {ls : Nat → L} {c : Nat} (hm : S'.mem = S.mem)
-    (hb : S'.buf = S.buf) (ht : ∀ j, tbOf S' j = tbOf S j) (h : ClaimSt A R P V Prog Post S ps ls c) :
+    (hb : S'.buf = S.buf) (ht : ∀ j, tbOf S' j = tbOf S j)
+    (hs : ∀ j, (S'.thr j).map Thr.st = (S.thr j).map Thr.st) (h : ClaimSt A R P V Prog Post S ps ls c) :
     ClaimSt A R P V Prog Post S' ps ls c := by
-  unfold ClaimSt NoW W at *
-  simp only [Sys.view, hm, hb, ht]
-  exact h
+  have hv : ∀ j, S'.view A j = S.view A j := fun j ↦ by simp only [Sys.view, hm, hb]
+  rcases h with ⟨h1, h2, h3⟩ | ⟨k, hk, h1, h2, h3⟩ | ⟨k, hk, h1, ⟨t, htk, h2⟩, h3⟩ | ⟨h0, h1, k, hk, h2, h3⟩
+  · exact .inl ⟨by unfold W; rw [hm]; exact h1, by rw [hm]; exact h2, fun j hj ↦ by unfold NoW; rw [hb]; exact h3 j hj⟩
+  · exact .inr (.inl ⟨k, hk, h1, by rw [hm]; exact h2, fun j hj ↦ by unfold NoW; rw [hb]; exact h3 j hj⟩)
+  · obtain ⟨t', ht', he⟩ := thr_st (hs k) htk
+    exact .inr (.inr (.inl ⟨k, hk, h1, ⟨t', ht', by rw [he, ht, hv]; exact h2⟩,
+      fun j hj hjk ↦ by unfold NoW; rw [hb]; exact h3 j hj hjk⟩))
+  · exact .inr (.inr (.inr ⟨by unfold W; rw [hm]; exact h0, h1, k, hk, by rw [hv]; exact h2,
+      fun j hj hjk ↦ by unfold NoW; rw [hb]; exact h3 j hj hjk⟩))
 
 /-- **A move that is not claim `c`'s keeps its place in the ghost claim map**: thread `i` holds `c` neither
 before nor after (or stays at the same phase, outside a claim), claim `c`'s output keeps its memory, every view its
@@ -189,9 +210,12 @@ theorem claimSt_next (hcl : Claims A R C P V Prog Post Lc) {S S' : Sys L M B G} 
     · rw [← hji, h1] at hn; exact absurd rfl hn
   · have hji : j ≠ i := fun hji ↦ by
       subst hji; exact (hno (.inl (by rw [h1]; rfl))).2 c h1
-    refine .inr (.inr (.inl ⟨j, hj, by rw [hps j hji]; exact h1, ?_, fun k hk hkj ↦ hw k hk (h3 k hk hkj)⟩))
-    rw [hls j hji, (hpv j hj hji).1]
-    exact hcl.frame c _ _ _ _ h2 (fun x hx ↦ (hv j hj x hx).symm) fun x hx ↦ ((hpv j hj hji).2 x hx).symm
+    obtain ⟨t, ht, h2⟩ := h2
+    obtain ⟨t', ht', he⟩ := thr_st (hpv j hj hji).2.2 ht
+    refine .inr (.inr (.inl ⟨j, hj, by rw [hps j hji]; exact h1, ⟨t', ht', ?_⟩,
+      fun k hk hkj ↦ hw k hk (h3 k hk hkj)⟩))
+    rw [hls j hji, (hpv j hj hji).1, he]
+    exact hcl.frame c _ _ _ _ _ h2 (fun x hx ↦ (hv j hj x hx).symm) fun x hx ↦ ((hpv j hj hji).2.1 x hx).symm
   · refine .inr (.inr (.inr ⟨hd h0, fun k hk hkc ↦ ?_, j, hj, hcl.postFrame c _ _ h2 fun x hx ↦ (hv j hj x hx).symm,
       fun k hk hkj ↦ hw k hk (h3 k hk hkj)⟩))
     rcases hsame k with hk' | ⟨rfl, -, hn⟩

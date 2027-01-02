@@ -5,10 +5,11 @@ import ProverX64V3Clmul.Runtime.Threads.Inv.Shape
 
 Up to thread 0's first arrival at `out`, every state of the run is one of the invariant's (`Gen.inv_upto`). There a
 move that is not thread `i`'s leaves thread `i`'s view of the bytes `Fr` (its private bytes, and its claim's when it
-runs one: `Gen.step_keep`, `Gen.flush_keep`), and `Fr` itself. So, for an instance whose steps that read in several
-pieces read only `Fr`'s bytes, whose library calls write only them, and whose steps read no other thread's private
-byte and no output of a claim they do not run (`AtomFacts`), each step before `out` meets `Atomic`'s clause
-(`atomicAt_upto`).
+runs one: `Gen.step_keep`, `Gen.flush_keep`), and keeps its ghost phase (`Gen.inv_move_w`), so over a window in which
+thread `i` does not step, from the invariant's witnesses at the window's start (`fr_window`). So, for an instance
+whose steps that read in several pieces read only `Fr`'s bytes, whose library calls write only them, and whose steps
+read no other thread's private byte and no output of a claim they do not run (`AtomFacts`, at a phase and in a
+claim), each step before `out` meets `Atomic`'s clause (`atomicAt_upto`).
 -/
 
 namespace ProverAsm.Threads.Inv
@@ -20,72 +21,59 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
   {C : Gen.Cls MachineState} {P : Gen.Site}
 
-/-- **The bytes thread `i` may read in several pieces at `S`**: its private bytes, and its claim's when it runs
-one. -/
-def Fr (C : Gen.Cls MachineState) (P : Gen.Site) (S : Sys MachineState DataMem Ent G) (i : Nat)
-    (x : BitVec 64) : Prop :=
-  C.pv (Gen.tbOf S i) x ∨ ∃ c t, S.thr i = some t ∧ C.ph t.st = some (.claim c) ∧ P.Xc c x
+/-- **The bytes a thread may read in several pieces**: its private bytes (its thread pointer `tb`), and its claim's
+when its ghost phase `p` is one. -/
+def Fr (C : Gen.Cls MachineState) (P : Gen.Site) (tb : BitVec 64) (p : Gen.Ph) (x : BitVec 64) : Prop :=
+  C.pv tb x ∨ ∃ c, p = .claim c ∧ P.Xc c x
 
-variable (lib Call Spawn C P) in
-/-- **What `Atomic` asks of the instance's steps**, one step at a time, for a thread at a phase whose pointer is
-`tb`: a step that does not read in one piece reads only its private bytes and its claim's (`reads`); a library
-call writes only those and its claim's output (`wr`); and no step reads another thread's private byte, or the
-output of a claim it does not run (`others`). -/
+variable {V : DataMem} {Prog : Nat → BitVec 64 → MachineState → MachineState → DataMem → Prop}
+  {Post : Nat → DataMem → Prop} {Lc : G → Prop}
+
+variable (lib Call Spawn C P Prog) in
+/-- **What `Atomic` asks of the instance's steps**, one step at a time, for a thread whose pointer is `tb`: at a phase
+(never a claim's), a step that does not read in one piece reads only its private bytes (`reads`), a library call
+writes only those (`wr`), and no step reads another thread's private byte or a claim's output (`others`); in claim
+`c`, not back in `drain`, the same with the claim's bytes, its output, and no other claim's output (`creads`, `cwr`,
+`cothers`). -/
 structure AtomFacts : Prop where
-  reads : ∀ tb g s m q p, C.ph s = some p → ¬ OnePiece lib s m → Reads lib Call tb g s m q →
-    C.pv tb q ∨ ∃ c, p = .claim c ∧ P.Xc c q
-  wr : ∀ tb g s m q p, C.ph s = some p → lib s.pc → Call.wr tb g (view s m) q →
-    C.pv tb q ∨ ∃ c, p = .claim c ∧ P.wr c q
+  reads : ∀ tb g s m q p, C.ph s = some p → ¬ OnePiece lib s m → Reads lib Call tb g s m q → C.pv tb q
+  wr : ∀ tb g s m q p, C.ph s = some p → lib s.pc → Call.wr tb g (view s m) q → C.pv tb q
   others : ∀ tb g s m q p, C.ph s = some p → Reads lib Call tb g s m q →
-    (∀ tb', tb' ≠ tb → ¬ C.pv tb' q) ∧ ∀ c, P.Cl c → P.wr c q → p = .claim c
-
-variable {V : DataMem} {Prog : Nat → BitVec 64 → MachineState → DataMem → Prop} {Post : Nat → DataMem → Prop}
+    (∀ tb', tb' ≠ tb → ¬ C.pv tb' q) ∧ ∀ c, P.Cl c → ¬ P.wr c q
+  creads : ∀ c tb k s m g q, Prog c tb k s m → C.ph s ≠ some .take → ¬ OnePiece lib s m →
+    Reads lib Call tb g s m q → C.pv tb q ∨ P.Xc c q
+  cwr : ∀ c tb k s m g q, Prog c tb k s m → C.ph s ≠ some .take → lib s.pc → Call.wr tb g (view s m) q →
+    C.pv tb q ∨ P.wr c q
+  cothers : ∀ c tb k s m g q, Prog c tb k s m → C.ph s ≠ some .take → Reads lib Call tb g s m q →
+    (∀ tb', tb' ≠ tb → ¬ C.pv tb' q) ∧ ∀ c', P.Cl c' → P.wr c' q → c' = c
 
 local notation "A" => arch lib Call Spawn
 local notation "Iv" => Gen.Inv A x64Rd C P V Prog Post
+local notation "IW" => Gen.InvW A x64Rd C P V Prog Post
 
-/-- At a state of the invariant, thread `i`'s pointer and phase. -/
-theorem inv_thr {S : Sys MachineState DataMem Ent G} (hI : Iv S) {i : Nat} {t : Thr MachineState}
-    (ht : S.thr i = some t) : i < P.T ∧ Gen.tbOf S i = t.tb ∧ ∃ p, C.ph t.st = some p := by
-  obtain ⟨ls, ps, jc, hthr, -, hph, -⟩ := hI
-  obtain ⟨hi, hst⟩ := Gen.thr_ls hthr ht
-  exact ⟨hi, Gen.tbOf_some ht, ps i, by rw [hst]; exact (hph i hi).1⟩
-
-/-- **A move that is not thread `i`'s step keeps `Fr` and thread `i`'s view of it**, at a state of the invariant,
-thread 0 not stepping from `out`. -/
+/-- **A move that is not thread `i`'s step keeps thread `i`'s pointer, its view of `Fr`, and a witness of the
+invariant with its ghost phase and protocol state**, at a state of the invariant, thread 0 not stepping from
+`out`. -/
 theorem fr_move (hL : Gen.Laws A x64Rd) (hok : P.Ok) (hcls : Gen.Classified A x64Rd C P)
-    {S S' : Sys MachineState DataMem Ent G} (hI : Iv S) {w i : Nat} (hi : i < P.T)
+    (hC : Gen.Claims A x64Rd C P V Prog Post Lc) {S S' : Sys MachineState DataMem Ent G} {ls ms : Nat → MachineState}
+    {ps : Nat → Gen.Ph} {jc : Nat → Nat} (hI : IW S ls ms ps jc) (hlc : Lc S.lib) {w i : Nat} (hi : i < P.T)
     (h : Flush A w S S' ∨ (Step A w S S' ∧ w ≠ i ∧ ∀ t, S.thr w = some t → C.ph t.st ≠ some .out)) :
-    (∀ x, Fr C P S' i x ↔ Fr C P S i x) ∧ Gen.Agree x64Rd (Fr C P S i) (S'.view A i) (S.view A i) := by
-  have hk : Gen.tbOf S' i = Gen.tbOf S i ∧ Gen.Agree x64Rd (C.pv (Gen.tbOf S i)) (S'.view A i) (S.view A i) ∧
-      ∀ c t, S.thr i = some t → C.ph t.st = some (.claim c) →
-        Gen.Agree x64Rd (P.Xc c) (S'.view A i) (S.view A i) := by
-    rcases h with hf | ⟨hs, hwi, hno⟩
-    · exact Gen.flush_keep hL hok hI hf hi
-    · exact Gen.step_keep hL hok hcls hI hs hno hi (Ne.symm hwi)
-  have hst : ∀ t, S.thr i = some t → ∃ t', S'.thr i = some t' ∧ t'.st = t.st := fun t ht ↦ by
-    rcases h with hf | ⟨hs, hwi, -⟩
-    · exact ⟨t, by rw [(Gen.flush_shape hf).1]; exact ht, rfl⟩
-    · obtain ⟨⟨t', ht', he, -⟩, -⟩ := Gen.step_other hs (Ne.symm hwi) ht
-      exact ⟨t', ht', he⟩
-  have hst' : ∀ t', S'.thr i = some t' → ∃ t, S.thr i = some t ∧ t'.st = t.st := fun t' ht' ↦ by
-    obtain ⟨ls, ps, jc, hthr, -⟩ := hI
-    obtain ⟨t, ht⟩ := Gen.thr_some (s := ls i) (by rw [hthr i]; simp [hi])
-    obtain ⟨t'', h1, h2⟩ := hst t ht
-    rw [ht'] at h1; cases h1
-    exact ⟨t, ht, h2⟩
-  refine ⟨fun x ↦ ⟨fun hx ↦ ?_, fun hx ↦ ?_⟩, fun x hx ↦ ?_⟩
-  · rcases hx with hx | ⟨c, t', ht', hc, hx⟩
-    · exact .inl (hk.1 ▸ hx)
-    · obtain ⟨t, ht, he⟩ := hst' t' ht'
-      exact .inr ⟨c, t, ht, he ▸ hc, hx⟩
-  · rcases hx with hx | ⟨c, t, ht, hc, hx⟩
-    · exact .inl (hk.1.symm ▸ hx)
-    · obtain ⟨t', ht', he⟩ := hst t ht
-      exact .inr ⟨c, t', ht', he ▸ hc, hx⟩
-  · rcases hx with hx | ⟨c, t, ht, hc, hx⟩
-    · exact hk.2.1 x hx
-    · exact hk.2.2 c t ht hc x hx
+    Gen.tbOf S' i = Gen.tbOf S i ∧ Gen.Agree x64Rd (Fr C P (Gen.tbOf S i) (ps i)) (S'.view A i) (S.view A i) ∧
+      ∃ (ls' ms' : Nat → MachineState) (ps' : Nat → Gen.Ph) (jc' : Nat → Nat), IW S' ls' ms' ps' jc' ∧
+        ps' i = ps i ∧ ls' i = ls i := by
+  obtain ⟨hthr, hbT, hph, hms, hbody, -, hpr⟩ := id hI
+  rcases h with hf | ⟨hs, hwi, hno⟩
+  · obtain ⟨htb, hpv, hX⟩ := Gen.flush_keep hL hok hbT hbody hpr hf hi
+    refine ⟨htb, fun x hx ↦ ?_, ls, ms, ps, jc, Gen.inv_flush_w hL hC hok hI hf, rfl, rfl⟩
+    rcases hx with hx | ⟨c, hp, hx⟩
+    · exact hpv x hx
+    · exact hX c hp x hx
+  · obtain ⟨htb, hpv, hX⟩ := Gen.step_keep hL hok hcls hC hthr hph hms hbody hpr hlc hs hno hi (Ne.symm hwi)
+    obtain ⟨ls', ms', ps', jc', hI', hk⟩ := Gen.inv_move_w hL hC hok hcls hI hlc (.inr ⟨hs, hno⟩)
+    refine ⟨htb, fun x hx ↦ ?_, ls', ms', ps', jc', hI', (hk i (Ne.symm hwi)).1, (hk i (Ne.symm hwi)).2⟩
+    rcases hx with hx | ⟨c, hp, hx⟩
+    · exact hpv x hx
+    · exact hX c hp x hx
 
 /-- No step of thread `i` at the moment `m`: the move there is another thread's step, a flush, or none. -/
 theorem move_not_i {r : Run A} {i m : Nat} (hn : ¬ (r.who m = i ∧ Step A i (r.s m) (r.s (m + 1)))) :
@@ -96,32 +84,40 @@ theorem move_not_i {r : Run A} {i m : Nat} (hn : ¬ (r.who m = i ∧ Step A i (r
   · exact .inl hf
   · exact .inr (.inr he)
 
-/-- **The window's frame**: over moments at which thread `i` does not step, at states of the invariant, thread 0
-never stepping from `out`, `Fr` and thread `i`'s view of it stay. -/
-theorem fr_window (hL : Gen.Laws A x64Rd) (hok : P.Ok) (hcls : Gen.Classified A x64Rd C P) {r : Run A} {i j : Nat}
-    (hi : i < P.T) :
+/-- **The window's frame**: over moments at which thread `i` does not step, at states of the invariant whose
+library's state is in `Lc`, thread 0 never stepping from `out`, from a witness at the window's start: a witness at
+each moment with thread `i`'s ghost phase and protocol state, its pointer, and its view of `Fr` as they were. -/
+theorem fr_window (hL : Gen.Laws A x64Rd) (hok : P.Ok) (hcls : Gen.Classified A x64Rd C P)
+    (hC : Gen.Claims A x64Rd C P V Prog Post Lc) {r : Run A} {i j : Nat} (hi : i < P.T)
+    {ls ms : Nat → MachineState} {ps : Nat → Gen.Ph} {jc : Nat → Nat} (hI : IW (r.s j) ls ms ps jc) :
     ∀ d, (∀ m, j ≤ m → m < j + d → ¬ (r.who m = i ∧ Step A i (r.s m) (r.s (m + 1)))) →
-      (∀ m, j ≤ m → m < j + d → Iv (r.s m)) →
+      (∀ m, j ≤ m → m < j + d → Lc (r.s m).lib) →
       (∀ m, j ≤ m → m < j + d → ∀ t, (r.s m).thr 0 = some t → C.ph t.st ≠ some .out) →
-      (∀ x, Fr C P (r.s (j + d)) i x ↔ Fr C P (r.s j) i x) ∧
-        Gen.Agree x64Rd (Fr C P (r.s j) i) ((r.s (j + d)).view A i) ((r.s j).view A i)
-  | 0, _, _, _ => ⟨fun _ ↦ Iff.rfl, fun _ _ ↦ rfl⟩
-  | d + 1, hw, hiv, hno => by
-    obtain ⟨hF, hV⟩ := fr_window hL hok hcls hi d (fun m h1 h2 ↦ hw m h1 (by omega))
-      (fun m h1 h2 ↦ hiv m h1 (by omega)) (fun m h1 h2 ↦ hno m h1 (by omega))
-    have hI := hiv (j + d) (by omega) (by omega)
-    have hstep : (∀ x, Fr C P (r.s (j + d + 1)) i x ↔ Fr C P (r.s (j + d)) i x) ∧
-        Gen.Agree x64Rd (Fr C P (r.s (j + d)) i) ((r.s (j + d + 1)).view A i) ((r.s (j + d)).view A i) := by
+      ∃ (ls' ms' : Nat → MachineState) (ps' : Nat → Gen.Ph) (jc' : Nat → Nat), IW (r.s (j + d)) ls' ms' ps' jc' ∧
+        ps' i = ps i ∧ ls' i = ls i ∧ Gen.tbOf (r.s (j + d)) i = Gen.tbOf (r.s j) i ∧
+        Gen.Agree x64Rd (Fr C P (Gen.tbOf (r.s j) i) (ps i)) ((r.s (j + d)).view A i) ((r.s j).view A i)
+  | 0, _, _, _ => ⟨ls, ms, ps, jc, hI, rfl, rfl, rfl, fun _ _ ↦ rfl⟩
+  | d + 1, hw, hlc, hno => by
+    obtain ⟨ls', ms', ps', jc', hI', hp, hl, htb, hV⟩ := fr_window hL hok hcls hC hi hI d
+      (fun m h1 h2 ↦ hw m h1 (by omega)) (fun m h1 h2 ↦ hlc m h1 (by omega)) (fun m h1 h2 ↦ hno m h1 (by omega))
+    have hmv : r.s (j + d + 1) = r.s (j + d) ∨ Flush A (r.who (j + d)) (r.s (j + d)) (r.s (j + d + 1)) ∨
+        (Step A (r.who (j + d)) (r.s (j + d)) (r.s (j + d + 1)) ∧ r.who (j + d) ≠ i ∧
+          ∀ t, (r.s (j + d)).thr (r.who (j + d)) = some t → C.ph t.st ≠ some .out) := by
       rcases move_not_i (hw (j + d) (by omega) (by omega)) with hf | ⟨hs, hwi⟩ | he
-      · exact fr_move hL hok hcls hI hi (.inl hf)
-      · refine fr_move hL hok hcls hI hi (.inr ⟨hs, hwi, fun t ht ↦ ?_⟩)
+      · exact .inr (.inl hf)
+      · refine .inr (.inr ⟨hs, hwi, fun t ht ↦ ?_⟩)
         by_cases h0 : r.who (j + d) = 0
         · rw [h0] at ht; exact hno (j + d) (by omega) (by omega) t ht
-        · exact Gen.inv_no_out hI h0 ht
-      · rw [he]; exact ⟨fun _ ↦ Iff.rfl, fun _ _ ↦ rfl⟩
+        · exact Gen.inv_no_out hC ⟨_, _, _, _, hI'⟩ h0 ht
+      · exact .inl he
     rw [show j + (d + 1) = j + d + 1 by omega]
-    exact ⟨fun x ↦ (hstep.1 x).trans (hF x), fun x hx ↦
-      (hstep.2 x ((hF x).2 hx)).trans (hV x hx)⟩
+    rcases hmv with he | hm
+    · rw [he]; exact ⟨ls', ms', ps', jc', hI', hp, hl, htb, hV⟩
+    obtain ⟨htb', hV', ls'', ms'', ps'', jc'', hI'', hp', hl'⟩ :=
+      fr_move hL hok hcls hC hI' (hlc (j + d) (by omega) (by omega)) hi hm
+    rw [htb, hp] at hV'
+    exact ⟨ls'', ms'', ps'', jc'', hI'', hp'.trans hp, hl'.trans hl, htb'.trans htb,
+      fun x hx ↦ (hV' x hx).trans (hV x hx)⟩
 
 /-- **Thread `i` stands still over a window** in which it does not step: its state and pointer stay. -/
 theorem st_window {r : Run A} {i j : Nat} {t0 : Thr MachineState} (h0 : (r.s j).thr i = some t0) :
@@ -137,16 +133,59 @@ theorem st_window {r : Run A} {i j : Nat} {t0 : Thr MachineState} (h0 : (r.s j).
       exact ⟨t', ht', he.trans hs, hb'.trans hb⟩
     · rw [he]; exact ⟨t, ht, hs, hb⟩
 
-/-- **`Atomic`'s clause at each move up to thread 0's first arrival at `out`**: at states of the invariant, for an
-instance with `AtomFacts`. -/
+/-- **A thread of the invariant steps at a phase or in its claim**: what it reads in several pieces is in `Fr` of
+its pointer and ghost phase; a library call's writes are its private bytes or its claim's output. -/
+theorem fr_reads (hF : AtomFacts lib Call C P Prog) {S : Sys MachineState DataMem Ent G} {ls ms : Nat → MachineState}
+    {ps : Nat → Gen.Ph} {jc : Nat → Nat} (hI : IW S ls ms ps jc) {i : Nat} (hi : i < P.T) {t : Thr MachineState}
+    (ht : S.thr i = some t) {g : G} :
+    (¬ OnePiece lib t.st (S.view A i) → ∀ q, Reads lib Call t.tb g t.st (S.view A i) q → Fr C P t.tb (ps i) q) ∧
+      (lib t.st.pc → ∀ q, Call.wr t.tb g (view t.st (S.view A i)) q →
+        C.pv t.tb q ∨ ∃ c, ps i = .claim c ∧ P.wr c q) ∧
+      ∀ q, Reads lib Call t.tb g t.st (S.view A i) q →
+        (∀ tb', tb' ≠ t.tb → ¬ C.pv tb' q) ∧ ∀ c, P.Cl c → P.wr c q → ps i = .claim c := by
+  obtain ⟨hthr, -, hph, hms, hbody, -⟩ := id hI
+  rcases Gen.thr_cases hthr hph hms hbody hi ht with ⟨c, hpc, -, hprog⟩ | ⟨-, hp, -⟩
+  · by_cases htk : C.ph t.st = some .take
+    · refine ⟨fun hone q hq ↦ .inl (hF.reads _ _ _ _ q _ htk hone hq),
+        fun hl q hq ↦ .inl (hF.wr _ _ _ _ q _ htk hl hq), fun q hq ↦ ?_⟩
+      obtain ⟨h1, h2⟩ := hF.others _ _ _ _ q _ htk hq
+      exact ⟨h1, fun c' hc' hw ↦ absurd hw (h2 c' hc')⟩
+    · refine ⟨fun hone q hq ↦ ?_, fun hl q hq ↦ ?_, fun q hq ↦ ?_⟩
+      · rcases hF.creads c _ _ _ _ _ q hprog htk hone hq with h | h
+        · exact .inl h
+        · exact .inr ⟨c, hpc, h⟩
+      · rcases hF.cwr c _ _ _ _ _ q hprog htk hl hq with h | h
+        · exact .inl h
+        · exact .inr ⟨c, hpc, h⟩
+      · obtain ⟨h1, h2⟩ := hF.cothers c _ _ _ _ _ q hprog htk hq
+        exact ⟨h1, fun c' hc' hw ↦ by rw [h2 c' hc' hw]; exact hpc⟩
+  · refine ⟨fun hone q hq ↦ .inl (hF.reads _ _ _ _ q _ hp hone hq),
+      fun hl q hq ↦ .inl (hF.wr _ _ _ _ q _ hp hl hq), fun q hq ↦ ?_⟩
+    obtain ⟨h1, h2⟩ := hF.others _ _ _ _ q _ hp hq
+    exact ⟨h1, fun c' hc' hw ↦ absurd hw (h2 c' hc')⟩
+
+/-- **`Atomic`'s clause at each move up to thread 0's first arrival at `out`**: at states of the invariant whose
+library's state is in `Lc`, for an instance with `AtomFacts`. -/
 theorem atomicAt_upto (hL : Gen.Laws A x64Rd) (hok : P.Ok) (hcls : Gen.Classified A x64Rd C P)
-    (hF : AtomFacts lib Call C P) {r : Run A} {i k : Nat} (hiv : ∀ m ≤ k, Iv (r.s m))
+    (hC : Gen.Claims A x64Rd C P V Prog Post Lc) (hF : AtomFacts lib Call C P Prog) {r : Run A} {i k : Nat}
+    (hiv : ∀ m ≤ k, Iv (r.s m) ∧ Lc (r.s m).lib)
     (hno : ∀ m ≤ k, ∀ t, (r.s m).thr 0 = some t → C.ph t.st ≠ some .out) : Pool.AtomicAt lib Call Spawn r i k := by
   intro t _ _ ht hone j hj hwin
-  obtain ⟨hi, htb, p, hp⟩ := inv_thr (hiv k le_rfl) ht
-  -- thread `i` at the window's start, the same state
-  obtain ⟨ls, ps, jc, hthr, -⟩ := hiv j hj
-  obtain ⟨t0, h0⟩ := Gen.thr_some (s := ls i) (by rw [hthr i]; simp [hi])
+  obtain ⟨ls, ms, ps, jc, hIj⟩ := (hiv j hj).1
+  obtain ⟨lsk, msk, psk, jck, hIk⟩ := (hiv k le_rfl).1
+  have hi : i < P.T := (Gen.thr_ls hIk.1 ht).1
+  -- the window's witnesses, thread `i`'s ghost phase kept
+  have hch : ∀ m, j ≤ m → m ≤ k → ∃ (ls' ms' : Nat → MachineState) (ps' : Nat → Gen.Ph) (jc' : Nat → Nat),
+      IW (r.s m) ls' ms' ps' jc' ∧ ps' i = ps i ∧ Gen.tbOf (r.s m) i = Gen.tbOf (r.s j) i ∧
+      Gen.Agree x64Rd (Fr C P (Gen.tbOf (r.s j) i) (ps i)) ((r.s m).view A i) ((r.s j).view A i) := by
+    intro m h1 h2
+    obtain ⟨a, b, c, d, hw, hp, -, htb, hV⟩ := fr_window hL hok hcls hC hi hIj (m - j)
+      (fun m' h1' h2' ↦ hwin m' h1' (by omega)) (fun m' h1' h2' ↦ (hiv m' (by omega)).2)
+      (fun m' h1' h2' ↦ hno m' (by omega))
+    rw [show j + (m - j) = m by omega] at hw htb hV
+    exact ⟨a, b, c, d, hw, hp, htb, hV⟩
+  -- thread `i` at each moment of the window: the same state
+  obtain ⟨t0, h0⟩ := Gen.thr_some (s := ms i) (by rw [hIj.1 i]; simp [hi])
   have hsame : ∀ m, j ≤ m → m ≤ k → ∃ tm, (r.s m).thr i = some tm ∧ tm.st = t.st ∧ tm.tb = t.tb := by
     intro m h1 h2
     obtain ⟨tm, htm, hs, hb⟩ := st_window h0 (m - j) fun m' h1' h2' ↦ hwin m' h1' (by omega)
@@ -155,31 +194,28 @@ theorem atomicAt_upto (hL : Gen.Laws A x64Rd) (hok : P.Ok) (hcls : Gen.Classifie
     cases htk
     rw [show j + (m - j) = m by omega] at htm
     exact ⟨tm, htm, hs.trans hs'.symm, hb.trans hb'.symm⟩
-  obtain ⟨hFr, hV⟩ := fr_window hL hok hcls hi (k - j)
-    (fun m h1 h2 ↦ hwin m h1 (by omega)) (fun m h1 h2 ↦ hiv m (by omega)) (fun m h1 h2 ↦ hno m (by omega))
-  rw [show j + (k - j) = k by omega] at hFr hV
-  refine ⟨fun q hq ↦ ?_, fun hlib q hwq j' h1 h2 t' ht' hst hrd ↦ ?_⟩
-  · have hfq : Fr C P (r.s k) i q := by
-      rcases hF.reads _ _ _ _ q p hp hone hq with h | ⟨c, rfl, h⟩
-      · exact .inl (htb ▸ h)
-      · exact .inr ⟨c, t, ht, hp, h⟩
-    exact (hV q ((hFr q).1 hfq)).symm
+  obtain ⟨lsK, msK, psK, jcK, hIK, hpK, htbK, hVK⟩ := hch k hj le_rfl
+  have htbt : Gen.tbOf (r.s k) i = t.tb := Gen.tbOf_some ht
+  obtain ⟨hrd, hwr, -⟩ := fr_reads hF hIK hi ht (g := (r.s k).lib)
+  refine ⟨fun q hq ↦ ?_, fun hlib q hwq j' h1 h2 t' ht' hst hrd' ↦ ?_⟩
+  · have hfq := hrd hone q hq
+    rw [hpK, ← htbt, htbK] at hfq
+    exact (hVK q hfq).symm
   · -- another thread steps at `j'`, reading a byte the call writes
     have hw' : r.who j' ≠ i := fun h ↦ hwin j' h1 h2 ⟨h, h ▸ hst⟩
-    have hIj := hiv j' (by omega)
-    obtain ⟨hwT, htb', p', hp'⟩ := inv_thr hIj ht'
-    obtain ⟨hno1, hno2⟩ := hF.others _ _ _ _ q p' hp' hrd
-    obtain ⟨tm, htm, hsm, hbm⟩ := hsame j' h1 (by omega)
-    rcases hF.wr _ _ _ _ q p hp hlib hwq with h | ⟨c, rfl, h⟩
-    · obtain ⟨-, -, -, -, -, -, -, -, hpr⟩ := hIj
-      exact hno1 t.tb (fun he ↦ hpr.dtb i (r.who j') hi hwT (Ne.symm hw')
-        (by rw [Gen.tbOf_some htm, htb', hbm, he])) h
-    · obtain ⟨ls', ps', jc', hthr', -, hph', hbody', -⟩ := hIj
-      have hcm : C.ph tm.st = some (.claim c) := by rw [hsm]; exact hp
-      obtain ⟨-, hpi, hP, hc⟩ := Gen.inv_claim hthr' hph' hbody' htm hcm
+    obtain ⟨ls', ms', ps', jc', hI', hp', -, -⟩ := hch j' h1 (by omega)
+    have hwT : r.who j' < P.T := (Gen.thr_ls hI'.1 ht').1
+    obtain ⟨-, -, hno'⟩ := fr_reads hF hI' hwT ht' (g := (r.s j').lib)
+    obtain ⟨hno1, hno2⟩ := hno' q hrd'
+    obtain ⟨tm, htm, -, hbm⟩ := hsame j' h1 (by omega)
+    rcases hwr hlib q hwq with h | ⟨c, hpc, h⟩
+    · exact hno1 t.tb (fun he ↦ hI'.2.2.2.2.2.2.dtb i (r.who j') hi hwT (Ne.symm hw')
+        (by rw [Gen.tbOf_some htm, Gen.tbOf_some ht', hbm, he])) h
+    · rw [hpK] at hpc
+      have hpi : ps' i = .claim c := hp'.trans hpc
+      obtain ⟨hP, hc⟩ := Gen.inv_claim hI'.2.2.2.2.1 hi hpi
       have hpw := hno2 c hc h
-      obtain ⟨-, hpw', -⟩ := Gen.inv_claim hthr' hph' hbody' ht' (hpw ▸ hp')
-      exact hw' (hP.uniq _ _ c hwT hi (by rw [hpw']; rfl) (by rw [hpi]; rfl))
+      exact hw' (hP.uniq _ _ c hwT hi (by rw [hpw]; rfl) (by rw [hpi]; rfl))
 
 omit [Host] in
 /-- **A step's effect on the library's state**: none, or a move's from the state the thread stood at, or a spawn. -/
@@ -196,19 +232,27 @@ theorem step_lib {L M B G' : Type} {A' : Arch L M B G'} {S S' : Sys L M B G'} {i
   | resume ht' _ _ hmv _ => rw [ht] at ht'; cases ht'; exact .inr (.inl ⟨_, _, _, _, hmv, rfl⟩)
   | spawn j ht' _ _ _ hs => rw [ht] at ht'; cases ht'; exact .inr (.inr ⟨_, _, _, _, hs⟩)
 
-variable (lib Call Spawn C) in
+variable (lib Call Spawn C Prog) in
 /-- **What `LibOff` asks of the instance**: at a library's state of `Lg` (the claims' set, `Gen.Claims.keep` keeps
-it along the invariant's states), a step of a thread at a phase off the library touches no byte the library owns. -/
+it along the invariant's states), a step off the library of a thread at a phase (`off`) or in its claim, not back in
+`drain` (`coff`), touches no byte the library owns. -/
 structure LibFacts (Lg : G → Prop) : Prop where
   off : ∀ (g : G) (s : MachineState) (m : DataMem) (p : Gen.Ph), Lg g → C.ph s = some p → ¬ lib s.pc →
     stepS Host.exe (view s m) fun _ rs ws ↦ ∀ sp ∈ rs ++ ws, ∀ a ∈ addrs sp, ¬ Call.own g a
+  coff : ∀ (g : G) c tb k (s : MachineState) (m : DataMem), Lg g → Prog c tb k s m → C.ph s ≠ some .take →
+    ¬ lib s.pc → stepS Host.exe (view s m) fun _ rs ws ↦ ∀ sp ∈ rs ++ ws, ∀ a ∈ addrs sp, ¬ Call.own g a
 
 /-- **`LibOff`'s clause at a move from a state of the invariant** whose library's state is in `Lg`. -/
-theorem libOffAt_of {Lg : G → Prop} (hLF : LibFacts lib Call C Lg) {r : Run A} {i k : Nat} (hI : Iv (r.s k))
+theorem libOffAt_of {Lg : G → Prop} (hLF : LibFacts lib Call C Prog Lg) {r : Run A} {i k : Nat} (hI : Iv (r.s k))
     (hlg : Lg (r.s k).lib) : Pool.LibOffAt lib Call Spawn r i k := by
   intro t _ _ ht hnl
-  obtain ⟨-, -, p, hp⟩ := inv_thr hI ht
-  exact hLF.off _ _ _ p hlg hp hnl
+  obtain ⟨ls, ms, ps, jc, hthr, -, hph, hms, hbody, -⟩ := hI
+  have hi : i < P.T := (Gen.thr_ls hthr ht).1
+  rcases Gen.thr_cases hthr hph hms hbody hi ht with ⟨c, -, -, hprog⟩ | ⟨-, hp, -⟩
+  · by_cases htk : C.ph t.st = some .take
+    · exact hLF.off _ _ _ _ hlg htk hnl
+    · exact hLF.coff _ _ _ _ _ _ hlg hprog htk hnl
+  · exact hLF.off _ _ _ _ hlg hp hnl
 
 end
 

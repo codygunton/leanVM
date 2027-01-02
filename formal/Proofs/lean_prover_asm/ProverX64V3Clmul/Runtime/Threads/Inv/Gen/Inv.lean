@@ -133,8 +133,8 @@ end
 variable {L M B G : Type}
 
 section
-variable (A : Arch L M B G) (R : Rd M B) (C : Cls L) (P : Site) (V : M) (Prog : Nat → BitVec 64 → L → M → Prop)
-  (Post : Nat → M → Prop)
+variable (A : Arch L M B G) (R : Rd M B) (C : Cls L) (P : Site) (V : M)
+  (Prog : Nat → BitVec 64 → L → L → M → Prop) (Post : Nat → M → Prop)
 
 /-- The word at `a` in memory. -/
 abbrev W (S : Sys L M B G) (a : BitVec 64) : Nat := wd (R.byte S.mem) a
@@ -145,11 +145,13 @@ def tbOf (S : Sys L M B G) (i : Nat) : BitVec 64 := ((S.thr i).map Thr.tb).getD 
 /-- No entry of thread `j`'s buffer names a byte of claim `c`'s output. -/
 def NoW (S : Sys L M B G) (j c : Nat) : Prop := ∀ e ∈ (S.buf j).flatten, ∀ x, R.Names e x → ¬ P.wr c x
 
-/-- **The ghost claim map, for claim `c`**: not drawn; held with its ticket by `i`; under way by `i`; done. -/
+/-- **The ghost claim map, for claim `c`**: not drawn; held with its ticket by `i`; under way by `i` (its state in the
+claim, from its protocol state `ls i` at the call); done. -/
 def ClaimSt (S : Sys L M B G) (ps : Nat → Ph) (ls : Nat → L) (c : Nat) : Prop :=
   (W R S P.ctr ≤ c ∧ Agree R (P.wr c) S.mem V ∧ ∀ j < P.T, NoW R P S j c) ∨
   (∃ i < P.T, ps i = .got c ∧ Agree R (P.wr c) S.mem V ∧ ∀ j < P.T, NoW R P S j c) ∨
-  (∃ i < P.T, ps i = .claim c ∧ Prog c (tbOf S i) (ls i) (S.view A i) ∧ ∀ j < P.T, j ≠ i → NoW R P S j c) ∨
+  (∃ i < P.T, ps i = .claim c ∧ (∃ t, S.thr i = some t ∧ Prog c (tbOf S i) (ls i) t.st (S.view A i)) ∧
+    ∀ j < P.T, j ≠ i → NoW R P S j c) ∨
   (c < W R S P.ctr ∧ (∀ i < P.T, ¬ (ps i).holds c) ∧
     ∃ i < P.T, Post c (S.view A i) ∧ ∀ j < P.T, j ≠ i → NoW R P S j c)
 
@@ -205,15 +207,22 @@ structure Priv (S : Sys L M B G) : Prop where
   buf : ∀ i < P.T, ∀ e ∈ (S.buf i).flatten, ∀ x, R.Names e x → ∀ j < P.T, j ≠ i → ¬ C.pv (tbOf S j) x
   td : ∀ i < P.T, ∀ g ∈ S.buf i, TD R (C.pv (tbOf S i)) g
 
-/-- **The site's invariant**: the threads `0 .. T-1` and no other, each at a phase, thread 0 the dispatcher, and
+/-- **The site's invariant**: the threads `0 .. T-1` and no other, at the states `ms`, each at a phase `ps i`
+read off its protocol state `ls i` (`Ph.pre`), which is its state but in a claim, thread 0 the dispatcher, and
 `Pre` (no join yet) or `Pub`, with the ghost counts of joins; no buffer of a thread that is not there; each free
-worker's buffer on its own bytes; the private bytes kept (`Priv`). -/
-def Inv (S : Sys L M B G) : Prop :=
-  ∃ (ls : Nat → L) (ps : Nat → Ph) (jc : Nat → Nat),
-    (∀ j, (S.thr j).map Thr.st = if j < P.T then some (ls j) else none) ∧ (∀ j, P.T ≤ j → S.buf j = []) ∧
-    (∀ i < P.T, C.ph (ls i) = some (ps i) ∧ C.wk (ls i) = decide (i ≠ 0)) ∧
+worker's buffer on its own bytes; the private bytes kept (`Priv`). In a claim the phase (with its ticket) and the
+protocol state (the one at the claim's call) are ghost, as `jc` is: the machine keeps no copy of either after the
+call, and the claimer's state is linked to them only by `ClaimSt`'s `Prog`. -/
+abbrev InvW (S : Sys L M B G) (ls ms : Nat → L) (ps : Nat → Ph) (jc : Nat → Nat) : Prop :=
+  (∀ j, (S.thr j).map Thr.st = if j < P.T then some (ms j) else none) ∧ (∀ j, P.T ≤ j → S.buf j = []) ∧
+    (∀ i < P.T, C.ph (ls i) = some (ps i).pre ∧ C.wk (ls i) = decide (i ≠ 0)) ∧
+    (∀ i < P.T, (∀ c, ps i ≠ .claim c) → ms i = ls i) ∧
     ((Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post S ps ls jc) ∧ OwnBuf R C P S ps ∧
     Priv R C P S
+
+@[inherit_doc InvW]
+def Inv (S : Sys L M B G) : Prop :=
+  ∃ (ls ms : Nat → L) (ps : Nat → Ph) (jc : Nat → Nat), InvW A R C P V Prog Post S ls ms ps jc
 
 end
 

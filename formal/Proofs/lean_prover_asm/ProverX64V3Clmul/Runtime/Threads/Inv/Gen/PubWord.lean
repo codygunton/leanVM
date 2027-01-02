@@ -14,7 +14,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → BitVec 64 → L → M → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
+  {Prog : Nat → BitVec 64 → L → L → M → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
 
 /-- Two multiples of `b`, the one below the other, are `b` apart at least. -/
 theorem mul_step {b c c' : Nat} (h : c % b = 0) (h' : c' % b = 0) (hlt : c < c') : c + b ≤ c' := by

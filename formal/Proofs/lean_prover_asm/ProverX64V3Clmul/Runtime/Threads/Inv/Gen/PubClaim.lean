@@ -5,7 +5,8 @@ import ProverX64V3Clmul.Runtime.Threads.Inv.Gen.PubWord
 
 `pub_claim`: a step of claim `c` writes only `c`'s output among the tracked bytes, so every other claim's bytes,
 the words and the input keep their values in memory and in every view; its claimer's view goes on as the claim's
-sequential run does (`Claims.step`), and its new entries, on `c`'s output, are in its own buffer only.
+sequential run does (`Claims.step`), and its new entries, on `c`'s output, are in its own buffer only. The
+claimer's phase and protocol state (ghost) stay.
 -/
 
 namespace ProverAsm.Threads.Inv.Gen
@@ -13,7 +14,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → BitVec 64 → L → M → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
+  {Prog : Nat → BitVec 64 → L → L → M → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
 
 theorem upd_self {α : Type} (f : Nat → α) (i : Nat) : upd f i (f i) = f := by
   funext j; by_cases h : j = i
@@ -23,7 +24,7 @@ theorem upd_self {α : Type} (f : Nat → α) (i : Nat) : upd f i (f i) = f := b
 /-- The claim under way is thread `i`'s, in the ghost map. -/
 theorem pub_claimR {S : Sys L M B G} {ps : Nat → Ph} {ls : Nat → L} {jc : Nat → Nat}
     (hP : Pub A R C P V Prog Post S ps ls jc) {i c : Nat} (hi : i < P.T) (hp : ps i = .claim c) (hc : P.Cl c) :
-    Prog c (tbOf S i) (ls i) (S.view A i) ∧ ∀ j < P.T, j ≠ i → NoW R P S j c := by
+    (∃ t, S.thr i = some t ∧ Prog c (tbOf S i) (ls i) t.st (S.view A i)) ∧ ∀ j < P.T, j ≠ i → NoW R P S j c := by
   have hh : (ps i).holds c := by rw [hp]; rfl
   rcases hP.claims c hc with ⟨h1, -⟩ | ⟨j, hj, h1, -⟩ | ⟨j, hj, h1, h2, h3⟩ | ⟨-, h1, -⟩
   · exact absurd h1 (Nat.not_le.mpr (hP.tick i c hi hh).2)
@@ -31,19 +32,27 @@ theorem pub_claimR {S : Sys L M B G} {ps : Nat → Ph} {ls : Nat → L} {jc : Na
   · have := hP.uniq j i c hj hi (by rw [h1]; rfl) hh; subst this; exact ⟨h2, h3⟩
   · exact absurd hh (h1 i hi)
 
+/-- **A claimer's state is its claim's** (`Prog` at its thread pointer and protocol state). -/
+theorem claim_prog {S : Sys L M B G} {ps : Nat → Ph} {ls : Nat → L} {jc : Nat → Nat}
+    (hP : Pub A R C P V Prog Post S ps ls jc) {i c : Nat} (hi : i < P.T) (hp : ps i = .claim c) {t : Thr L}
+    (ht : S.thr i = some t) : Prog c t.tb (ls i) t.st (S.view A i) := by
+  have hc : P.Cl c := ⟨hP.tcl i c hi hp, (hP.tick i c hi (by rw [hp]; rfl)).1⟩
+  obtain ⟨⟨t0, ht0, h⟩, -⟩ := pub_claimR hP hi hp hc
+  rw [ht] at ht0; cases ht0
+  have htb : tbOf S i = t.tb := by simp [tbOf, ht]
+  rwa [htb] at h
+
 /-- **A step of claim `c`** keeps `Pub`. -/
 theorem pub_claim (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc) (hok : P.Ok) {S S' : Sys L M B G}
     {ps : Nat → Ph} {ls : Nat → L} {jc : Nat → Nat} (hP : Pub A R C P V Prog Post S ps ls jc) {i c : Nat}
-    (hi : i < P.T) {tb : BitVec 64} {g0 g : G} {l : L} {es : List B} (hsd : SD A S S' i (ls i) g es)
+    (hi : i < P.T) {tb : BitVec 64} {s l : L} {g : G} {es : List B} (hsd : SD A S S' i s g es)
     (hpv : PvK A R C P S S' i)
     (hown : tbOf S i = tb ∧ tbOf S' i = tb ∧ Agree R (C.pv tb) (S'.view A i) (A.view (S.view A i) es))
-    (hnow : ∀ e ∈ es, A.now (ls i) g e = true → ∀ x, P.Trk x → ¬ R.Names e x)
-    (hmv : Moves A tb g0 (ls i, S.view A i) g (l, es)) (hlc : Lc g0) (hp : ps i = .claim c)
-    (hph : C.ph (ls i) = some (.claim c)) (hphl : C.ph l = some (.claim c)) (hk : Keep C (ls i) l)
+    (hnow : ∀ e ∈ es, A.now s g e = true → ∀ x, P.Trk x → ¬ R.Names e x) (hp : ps i = .claim c)
+    (hl : ∃ t, S'.thr i = some t ∧ t.st = l) (hprog : Prog c tb (ls i) l (A.view (S.view A i) es))
     (htd : TD R P.Trk es) (hwr : ∀ e ∈ es, ∀ x, R.Names e x → P.Trk x → P.wr c x) :
-    Pub A R C P V Prog Post S' (upd ps i (.claim c)) (upd ls i l) jc := by
+    Pub A R C P V Prog Post S' ps ls jc := by
   have hc : P.Cl c := ⟨hP.tcl i c hi hp, (hP.tick i c hi (by rw [hp]; rfl)).1⟩
-  rw [← hp, upd_self]
   have hoff : ∀ x, P.Trk x → ¬ P.wr c x → ∀ e ∈ es, ¬ R.Names e x := fun x hx hw e he hn ↦ hw (hwr e he x hn hx)
   -- memory and every view keep the tracked bytes off `c`'s output
   have hmv' : (∀ x, P.Trk x → ¬ P.wr c x → R.byte S'.mem x = R.byte S.mem x) ∧
@@ -73,11 +82,11 @@ theorem pub_claim (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc) (hok : P.
       exact (List.mem_append.mp he).imp id held_mem
     · rw [hb'] at he; cases he
   have hR := pub_claimR hP hi hp hc
-  refine pub_next hP (fun _ _ ↦ rfl) (fun j hj ↦ upd_ne ls l hj) (fun _ _ ↦ rfl) hsd.1
+  refine pub_next hP (fun _ _ ↦ rfl) (fun _ _ ↦ rfl) (fun _ _ ↦ rfl) hsd.1
     (fun _ ↦ hP.p0) (fun h1 ↦ hP.pw i h1 hi) (by rw [hw _ fun x ↦ Site.wd_gen]; exact hP.gen)
     (Nat.le_of_eq (hw _ fun x ↦ Site.wd_gen).symm)
-    (fun h1 hs ↦ by rw [upd_same, hk.1, hw _ fun x ↦ Site.wd_gen]; exact hP.rem i h1 hi hs)
-    (fun h1 ↦ by rw [upd_same, hk.1]; exact hP.cap i h1 hi) hP.jc0
+    (fun h1 hs ↦ by rw [hw _ fun x ↦ Site.wd_gen]; exact hP.rem i h1 hi hs)
+    (fun h1 ↦ hP.cap i h1 hi) hP.jc0
     (by rw [hw _ fun x ↦ Site.wd_ent]; exact hP.ent) (by rw [hw _ fun x ↦ Site.wd_exi]; exact hP.bal)
     hP.wait hP.out (by rw [hw _ fun x ↦ Site.wd_ctr, hw _ fun x ↦ Site.wd_exi]; exact hP.ctr)
     (Nat.le_of_eq (hw _ fun x ↦ Site.wd_ctr).symm)
@@ -106,21 +115,74 @@ theorem pub_claim (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc) (hok : P.
       · rw [hsd.1 j hji] at he; exact hn e he x hne hx
   by_cases hcc : c' = c
   · subst hcc
-    refine .inr (.inr (.inl ⟨i, hi, hp, ?_, fun j hj hji e he ↦ by
+    obtain ⟨t', ht', hst⟩ := hl
+    refine .inr (.inr (.inl ⟨i, hi, hp, ⟨t', ht', ?_⟩, fun j hj hji e he ↦ by
       rw [hsd.1 j hji] at he; exact hR.2 j hj hji e he⟩))
-    rw [upd_same, hown.2.1]
-    have hR1 := hR.1
-    rw [hown.1] at hR1
-    refine hC.frame c' tb l _ _ (hC.step c' tb g0 (ls i) (S.view A i) g l es hR1 hph hmv hphl hlc) (fun x hx ↦ ?_)
-      fun x hx ↦ (hown.2.2 x hx).symm
+    rw [hown.2.1, hst]
+    refine hC.frame c' tb _ l _ _ hprog (fun x hx ↦ ?_) fun x hx ↦ (hown.2.2 x hx).symm
     rw [byte_view hL, sd_view hL hnow hsd (Site.trk_xc hc' hx)]
   · have hd : ∀ x, P.wr c' x → ¬ P.wr c x := fun x h1 h2 ↦ hcc (hok.ww c' c x hc' hc h1 h2)
-    exact claimSt_next hC (hP.claims c' hc') hpv (fun _ _ ↦ rfl) (fun j hj ↦ upd_ne ls l hj)
+    exact claimSt_next hC (hP.claims c' hc') hpv (fun _ _ ↦ rfl) (fun _ _ ↦ rfl)
       (fun h ↦ by rw [hp] at h; rcases h with h | h <;> exact absurd h (Ne.symm hcc))
       (fun x hx ↦ hm x (Site.trk_wr hc' hx) (hd x hx))
       (fun j _ x hx ↦ hv j x (Site.trk_xc hc' hx)
         (hx.elim (fun h h' ↦ hok.rw c x hc h' h) (hd x)))
       (hNoW c' hc' hd) (fun h ↦ by rw [hw _ fun x ↦ Site.wd_ctr]; exact h)
       (fun h ↦ by rw [hw _ fun x ↦ Site.wd_ctr]; exact h)
+
+/-- **A claimer back in `drain` is at `take`** (no move: the ghost phase and protocol state catch up with the
+state): claim `c` is done, with its claimer's view `Post c`; the claimer's state, whose remembered generation and
+kind are its call's (`Keep`), is its protocol state again. -/
+theorem pub_settle (hC : Claims A R C P V Prog Post Lc) {S : Sys L M B G} {ps : Nat → Ph} {ls : Nat → L}
+    {jc : Nat → Nat} (hP : Pub A R C P V Prog Post S ps ls jc) {i c : Nat} (hi : i < P.T) (hp : ps i = .claim c)
+    {s : L} (hk : Keep C (ls i) s) (hpost : Post c (S.view A i)) :
+    Pub A R C P V Prog Post S (upd ps i .take) (upd ls i s) jc := by
+  have hc : P.Cl c := ⟨hP.tcl i c hi hp, (hP.tick i c hi (by rw [hp]; rfl)).1⟩
+  have hR := pub_claimR hP hi hp hc
+  have hpv : PvK A R C P S S i := fun _ _ _ ↦ ⟨rfl, fun _ _ ↦ rfl, rfl⟩
+  have hps : ∀ j, j ≠ i → upd ps i .take j = ps j := fun j hj ↦ upd_ne ps _ hj
+  have hJ : nJ P (upd ps i .take) = nJ P ps := nJ_any hi (by rw [hp]; rfl)
+  have hX : nX P (upd ps i .take) = nX P ps := by
+    have := nX_any (ps := ps) (p' := .take) hi (by rw [hp]; rfl) rfl
+    rw [hp] at this; simpa [Ph.xs] using this
+  have h0 : ∀ {α : Type} (f : Ph → α), f .take = f (.claim c) → f (upd ps i .take 0) = f (ps 0) := fun f hf ↦ by
+    by_cases h0 : i = 0
+    · subst h0; rw [upd_same, hp]; exact hf
+    · rw [hps 0 (Ne.symm h0)]
+  have hb : (upd ps i .take 0 = .bump) ↔ (ps 0 = .bump) := by
+    have := h0 (fun p ↦ decide (p = .bump)) rfl
+    simpa using this
+  refine pub_next hP hps (fun j hj ↦ upd_ne ls s hj) (fun _ _ ↦ rfl) (fun _ _ ↦ rfl)
+    (fun h0 ↦ by subst h0; rw [upd_same]; rfl) (fun _ ↦ by rw [upd_same]; rfl)
+    (by rw [hP.gen]; simp only [hb]) (Nat.le_refl _)
+    (fun h1 _ ↦ by rw [upd_same, hk.1]; exact hP.rem i h1 hi (by rw [hp]; simp))
+    (fun h1 ↦ by
+      refine ⟨fun h ↦ ?_, ?_, fun h ↦ ?_⟩
+      · rw [upd_same] at h; cases h
+      · rw [upd_same, hk.1]; exact (hP.cap i h1 hi).2.1
+      · rw [upd_same] at h; cases h) hP.jc0
+    (by rw [hP.ent, h0 Ph.cl0 rfl])
+    (by rw [hP.bal, hJ])
+    (fun j hj ↦ hP.wait j (by rw [← h0 (· = Ph.wait j) (by simp)]; exact hj))
+    (fun ho ↦ by rw [hJ]; exact hP.out (by rw [← h0 (· = Ph.out) (by simp)]; exact ho))
+    (by rw [hX]; exact hP.ctr) (Nat.le_refl _)
+    (fun c' h ↦ by rw [upd_same] at h; exact h.elim) (fun c' h ↦ by rw [upd_same] at h; cases h)
+    (fun c' h ↦ by rw [upd_same] at h; exact h.elim) hP.rd
+    (fun e he x hn hx ↦ ⟨(hP.bufT i hi e he x hn hx).1, .inr (upd_same ..)⟩)
+    (fun c' hc' ↦ ?_) (hP.td i hi)
+    (fun h ↦ hP.drawn (by rw [← h0 (fun p ↦ p.d0 P.n) rfl]; exact h))
+  by_cases hcc : c' = c
+  · subst hcc
+    refine .inr (.inr (.inr ⟨(hP.tick i c' hi (by rw [hp]; rfl)).2, fun k hk hh ↦ ?_, i, hi, hpost, hR.2⟩))
+    by_cases hki : k = i
+    · subst hki; rw [upd_same] at hh; exact hh
+    · rw [hps k hki] at hh; exact hki (hP.uniq k i c' hk hi hh (by rw [hp]; rfl))
+  · exact claimSt_next hC (hP.claims c' hc') hpv hps (fun j hj ↦ upd_ne ls s hj)
+      (fun h ↦ by
+        rw [upd_same, hp] at h
+        rcases h with h | h
+        · exact absurd h (Ne.symm hcc)
+        · exact h.elim)
+      (fun _ _ ↦ rfl) (fun _ _ _ _ ↦ rfl) (fun _ _ h ↦ h) id id
 
 end ProverAsm.Threads.Inv.Gen

@@ -86,6 +86,18 @@ def Ph.free : Ph → Bool
   | .start | .idle | .gated => true
   | _ => false
 
+/-- **The phase a thread's protocol state is read at** (`Cls.ph`): its phase, but in claim `c` the phase at the
+claim's call, `got c`. A thread's state in a claim is the claim's and no phase of the pool's: its protocol state is
+the one it had at the call (ghost, as the machine keeps no copy of the ticket after it). -/
+def Ph.pre : Ph → Ph
+  | .claim c => .got c
+  | p => p
+
+theorem Ph.pre_of {p : Ph} (h : ∀ c, p ≠ .claim c) : p.pre = p := by
+  cases p with
+  | claim c => exact absurd rfl (h c)
+  | _ => rfl
+
 /-- **The pool's site.** -/
 structure Site where
   T : Nat
@@ -208,11 +220,9 @@ def Ev : Ph → L → M → L → List B → Prop
         C.ph l = some (.got (wd (R.byte m) P.ctr)) ∧ A.direct s ∧
           Sets A R P m es P.ctr ((wd (R.byte m) P.ctr + P.b) % 2 ^ 64))
   | .got c, s, m, l, es => Keep C s l ∧ Q A R P s m es ∧
-      (C.ph l = some (.got c) ∨ c < P.n ∧ C.ph l = some (.claim c) ∨
+      (C.ph l = some (.got c) ∨ c < P.n ∧ C.ph l = none ∨
         P.n ≤ c ∧ C.ph l = some (if C.wk s then .exit else .close))
-  | .claim c, s, _, l, es => Keep C s l ∧
-      (C.ph l = some (.claim c) ∧ TD R P.Trk es ∧ (∀ e ∈ es, ∀ x, R.Names e x → P.Trk x → P.wr c x) ∨
-        C.ph l = some .take ∧ Off R P.Trk es)
+  | .claim _, _, _, _, _ => False
   | .exit, s, m, l, es => Keep C s l ∧
       (C.ph l = some .exit ∧ Q A R P s m es ∨
         C.ph l = some .idle ∧ A.direct s ∧ Sets A R P m es P.exi ((wd (R.byte m) P.exi + 1) % 2 ^ 64))
@@ -231,7 +241,8 @@ def Ev : Ph → L → M → L → List B → Prop
       (C.ph l = some (.wait j) ∨ C.ph l = some .out ∧ wd (R.byte m) P.exi = j)
   | .out, _, _, _, _ => True
 
-/-- **The machine's steps are classified**: every move of a thread at a phase is that phase's `Ev`; a free
+/-- **The machine's steps are classified**: every move of a thread at a phase is that phase's `Ev` (no state is read
+as in a claim: a claim's steps are `Claims.step`'s); a free
 worker's buffered step adds entries on its own bytes only (`Cls.own`), not merely on no tracked byte, and any move of
 a free worker, a locked step on memory or a futex call among them, names only its own bytes or the entry word
 (`ownE`) with the entries that do not land at once; an entry that
@@ -244,6 +255,7 @@ structure Classified : Prop where
     ∀ e ∈ A.held s g' es, ∀ x, R.Names e x → C.own tb x
   ownE : ∀ tb g s m g' l es p, C.ph s = some p → p.free → Moves A tb g (s, m) g' (l, es) →
     ∀ e ∈ A.held s g' es, ∀ x, R.Names e x → C.own tb x ∨ In8 P.ent x
+  noClaim : ∀ s c, C.ph s ≠ some (.claim c)
   now : ∀ s g e x, C.ph s ≠ none → A.now s g e = true → R.Names e x → ¬ P.Trk x
   spawn : ∀ tb g s m g' l m' o, A.spawn tb g (s, m) g' (l, m') o → C.ph s = none
   wr : ∀ tb g s m g' l es p, C.ph s = some p → Moves A tb g (s, m) g' (l, es) →
@@ -251,22 +263,41 @@ structure Classified : Prop where
   nowPv : ∀ s g e x tb, C.ph s ≠ none → A.now s g e = true → R.Names e x → ¬ C.pv tb x
   td : ∀ tb g s m g' l es p, C.ph s = some p → Moves A tb g (s, m) g' (l, es) → TD R (C.pv tb) es
 
+/-- **A claim's step, as the invariant needs it** (claim `c`, the claimer's thread pointer `tb`, from `s`, the
+library's state `g` after it, to `l` with the entries `es`): its entries on the tracked bytes are on `c`'s output, no
+two of a group on one; none is on another thread's private byte, none two on one of its own; an entry landing at
+once names no tracked byte and no private byte (what `Classified` gives of a move at a phase). -/
+def CStep (c : Nat) (tb : BitVec 64) (s : L) (g : G) (es : List B) : Prop :=
+  TD R P.Trk es ∧ (∀ e ∈ es, ∀ x, R.Names e x → P.Trk x → P.wr c x) ∧
+    (∀ e ∈ es, ∀ x, R.Names e x → ∀ tb', tb' ≠ tb → ¬ C.pv tb' x) ∧ TD R (C.pv tb) es ∧
+    ∀ e ∈ es, A.now s g e = true → ∀ x, R.Names e x → ¬ P.Trk x ∧ ∀ tb', ¬ C.pv tb' x
+
 /-- **The claims' sequential facts**, for the state `V` thread 0 published and the library's states `Lc` in which the
-claims' calls hold (kept by every move of a thread at a phase: `keep`): `Prog c tb` (the claimer's thread pointer
-`tb`) is stable off the claim's bytes and the claimer's private bytes, started by the claim's first step from a view
-agreeing with `V`, kept by the claim's steps, and at its end gives `Post c`, itself stable off the claim's bytes; the
-three from a library's state in `Lc`. -/
-structure Claims (V : M) (Prog : Nat → BitVec 64 → L → M → Prop) (Post : Nat → M → Prop) (Lc : G → Prop) :
+claims' calls hold (kept by every move of a thread at a phase: `keep`). `Prog c tb k s m`: the claimer, its thread
+pointer `tb`, at the call `k` (its protocol state, ghost), stands in claim `c` at `s` with the view `m`. It is stable
+off the claim's bytes and the claimer's private bytes, started by the claim's call (the move from `got c` to no
+phase) from a view agreeing with `V`; while the claimer is not back in `drain` (`take`) each move is a claim's step
+(`CStep`), keeps `Lc` and `Prog`, and spawns nothing; back in `drain`, the claimer has the generation and kind of
+its call, and its view `Post c`, itself stable off the claim's bytes. -/
+structure Claims (V : M) (Prog : Nat → BitVec 64 → L → L → M → Prop) (Post : Nat → M → Prop) (Lc : G → Prop) :
     Prop where
-  frame : ∀ c tb l m m', Prog c tb l m → Agree R (P.Xc c) m m' → Agree R (C.pv tb) m m' → Prog c tb l m'
+  frame : ∀ c tb k l m m', Prog c tb k l m → Agree R (P.Xc c) m m' → Agree R (C.pv tb) m m' → Prog c tb k l m'
   postFrame : ∀ c m m', Post c m → Agree R (P.Xc c) m m' → Post c m'
   keep : ∀ tb g s m g' l es p, C.ph s = some p → Moves A tb g (s, m) g' (l, es) → Lc g → Lc g'
   start : ∀ c tb g s m g' l es, P.Cl c → C.ph s = some (.got c) → Moves A tb g (s, m) g' (l, es) →
-    C.ph l = some (.claim c) → Agree R (P.Xc c) m V → Lc g → Prog c tb l (A.view m es)
-  step : ∀ c tb g s m g' l es, Prog c tb s m → C.ph s = some (.claim c) → Moves A tb g (s, m) g' (l, es) →
-    C.ph l = some (.claim c) → Lc g → Prog c tb l (A.view m es)
-  done : ∀ c tb g s m g' l es, Prog c tb s m → C.ph s = some (.claim c) → Moves A tb g (s, m) g' (l, es) →
-    C.ph l ≠ some (.claim c) → Lc g → Post c (A.view m es)
+    C.ph l = none → Agree R (P.Xc c) m V → Lc g → Prog c tb s l (A.view m es)
+  step : ∀ c tb k g s m g' l es, Prog c tb k s m → C.ph s ≠ some .take → Moves A tb g (s, m) g' (l, es) → Lc g →
+    CStep A R C P c tb s g' es ∧ Lc g' ∧ Prog c tb k l (A.view m es)
+  spawn : ∀ c tb k s m, Prog c tb k s m → C.ph s ≠ some .take → ∀ g d g' l m' o, ¬ A.spawn tb g (s, d) g' (l, m') o
+  done : ∀ c tb k s m, Prog c tb k s m → C.ph s = some .take → Keep C k s ∧ Post c m
+  noPh : ∀ c tb k s m, Prog c tb k s m → C.ph s = none ∨ C.ph s = some .take
+  wait : ∀ c tb k s m, Prog c tb k s m → C.ph s ≠ some .take → A.wait s = none
+
+variable {A R C P} in
+theorem Claims.not_out {V : M} {Prog : Nat → BitVec 64 → L → L → M → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
+    (hC : Claims A R C P V Prog Post Lc) {c : Nat} {tb : BitVec 64} {k s : L} {m : M} (h : Prog c tb k s m) :
+    C.ph s ≠ some .out := fun ho ↦ by
+  rcases hC.noPh _ _ _ _ _ h with h' | h' <;> rw [ho] at h' <;> cases h'
 
 end
 

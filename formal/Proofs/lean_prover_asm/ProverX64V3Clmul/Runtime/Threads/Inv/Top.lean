@@ -104,6 +104,8 @@ structure SiteData where
   stop : MachineState → Prop
   σ : RtState
   σ' : RtState
+  /-- The runtime's thread-local lines at the opening (`PoolAtOpen`'s, `Disp.lines`). -/
+  lines : Nat → BitVec 64 × Nat
   o₂ : MachineState
   o : MachineState
   /-- The invariant's reading of the threads' states (`Gen.Cls`: their protocol phases, the generation they
@@ -117,11 +119,12 @@ def x64Rd : Gen.Rd DataMem Ent := ⟨fun m q ↦ m.get? q, Ent.bytes, Ent.nt, En
 
 /-- **The bytes a free worker may write**, its thread pointer `tb`: that worker's thread record, thread-locals,
 `errno` word and stack, the workers' array, the statics the idle pool writes: the idle pool's bytes
-(`IdleBytes`) but the generation and `Pool::entry`, with the statics. -/
+(`IdleBytes`) but the generation and `Pool::entry`, with the statics but the read-only words only the threads' code
+reads (`ThreadRo`: `L.statics` holds `syscall`'s and `__errno_location`'s GOT slots, which no thread writes). -/
 def x64Own (L : PoolLayout) (tb q : BitVec 64) : Prop :=
   (∃ i, 0 < i ∧ i < L.T ∧ L.tb i = tb ∧ (InRange (L.record i) threadBytes q ∨ InRange (L.tls i).1 (L.tls i).2 q ∨
     InRange ((L.tb i) + L.errnoOff) 4 q ∨ InRange (L.stack i).1 (L.stack i).2 q)) ∨
-    InRange L.wp (workerBytes * L.T) q ∨ L.statics q
+    InRange L.wp (workerBytes * L.T) q ∨ (L.statics q ∧ ¬ ThreadRo q)
 
 /-- **A thread's private bytes**, its thread pointer `tb`: the program's thread-locals, the `errno` word and the stack
 of the thread of `L` whose block pointer is `tb` (`ThreadsOwn`'s regions of one thread; `LayoutApart` keeps two
@@ -136,7 +139,7 @@ theorem x64Own_mine {L : PoolLayout} {H : List (BitVec 64 × Nat)} {tb q : BitVe
   rcases h with ⟨i, h0, hi, -, hr⟩ | hw | hs'
   · exact hI (.inr (.inr (.inr ⟨i, h0, hi, hr⟩)))
   · exact hI (.inr (.inr (.inl hw)))
-  · exact hs hs'
+  · exact hs hs'.1
 
 /-- **The site's steps as the invariant reads them** (the x86 instance of `Inv/Gen`, the classification `C` and the
 site `P` of a site at the layout `L`): `x64Rd` reads the machine faithfully; a free worker may write `x64Own`; the
@@ -156,7 +159,6 @@ structure X64Inst (L : PoolLayout) (C : Gen.Cls MachineState) (P : Gen.Site) (ou
   out : ∀ l, C.ph l = some .out → l.pc = out
   freeSafe : ∀ (S : Sys MachineState DataMem Ent G) i t p, S.thr i = some t → t.mode = .run → S.buf i = [] →
     C.ph t.st = some p → p.free → (∃ S', Step (arch lib Call Spawn) i S S') ∨ EndStop lib t.st ∨ PanicStop lib t.st
-  dec : ∃ μ, Gen.Dec (arch lib Call Spawn) x64Rd C P μ
   sleep : ∀ l p, C.ph l = some p → (arch lib Call Spawn).wait l ≠ none → p.free
 
 /-- **A worker's start at `S0`** (`StartSafe`'s premises of the start's first moment, at the layout `L`): it stands at
@@ -175,7 +177,7 @@ def StartAt0 (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMem Ent 
 /-- **Every premise of the general site theorem**, for `DrainEnds`' parameters (`rt`, `L`, `S0`, `out`, `I`, `Post`,
 `H`, `A`) and the site's data `d`:
 
-- the program, once: the workers' loop and `drain` placed, the library off the program (`WinCode`); the library's
+- the program, once: the workers' loop and `drain` placed, the library off the program's instructions (`LibOffInstr`); the library's
   premises (`WinLib`);
 - POOL's layout, once and static (`WinSetup`'s fields that name no moment): the topology and the pool not wrapping,
   the thread count, the workers' parking writes in `Bo`, the start's box bytes off the frames and the words, `Bo` off
@@ -194,7 +196,15 @@ def StartAt0 (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMem Ent 
 structure SitePrem (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) (out : Int64)
     (I : MachineState → Prop) (Post : DataMem → Prop) (H : List (BitVec 64 × Nat)) (A : List Int64)
     (d : SiteData (G := G)) : Prop where
-  code : WinCode lib d.k d.kD
+  /-- The workers' loop and `drain` placed, the library's places off the program's instructions (`LibOffInstr`,
+  true at the recorded host: not `WinCode`'s `LibOffProg`, which is false there), the opening's two stores off them,
+  the stop labels alone. -/
+  hp : Placed Closure0Closure1Closure12.code d.k
+  hpD : Placed ParallelDrain.code d.kD
+  hlibI : LibOffInstr lib
+  hl201 : ¬ lib (Host.addrOf (d.k + 201))
+  hl205 : ¬ lib (Host.addrOf (d.k + 205))
+  hst0 : LabelsAlone ProverX64V3Clmul.DispKit.stopLabels
   libm : WinLib lib Call Spawn rt d.Bl d.Img d.Th
   htn : NoWrap (addrOf topologyLabel) topoBytes
   hnw : NoWrap L.p poolBytes
@@ -212,8 +222,15 @@ structure SitePrem (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMe
   hKb : ∀ i m q, d.Kb i m q → InRange (d.box i) 24 q
   placed : Placed d.P.code d.kS
   row : d.P.Ok = true
+  /-- The site's frame words its wait reads stay as they are during the dispatch (`Disp.SlotsOk` of its `slot` and
+  `priv` at the opening's view, the runtime's state `σ` and thread-local lines `lines`), proved by each site at its
+  sequential state; `hsite` takes it. -/
+  slots : ∀ stk mem, (dispOf rt d.S L.T d.tbs d.off d.job d.cell d.σ d.lines 0 (d.vw d.σ d.o) (d.slot (d.vw d.σ d.o))
+    d.priv d.stop stk mem).SlotsOk
   hsite : ∀ σ lines o, PoolAtOpen rt d.S L.T d.tbs d.off d.cell σ lines L.p L.wp d.job d.J d.Z o (d.vw σ o) →
     SiteAtOpen d.P d.kS rt d.S L.T d.cell L.p d.F d.job d.JobAt o (d.vw σ o) →
+    (∀ stk mem,
+      (dispOf rt d.S L.T d.tbs d.off d.job d.cell σ lines 0 (d.vw σ o) (d.slot (d.vw σ o)) d.priv d.stop stk mem).SlotsOk) →
     DispatchAt rt d.S L.T d.tbs d.off d.job d.cell σ lines L.wp o (d.vw σ o) (d.slot (d.vw σ o)) d.priv
       (Host.addrOf (d.kS + d.P.out)) (d.J₀ σ o)
       (Quiet.Inv ⟨L.p, d.vw σ o, d.P.pR, d.P.offs⟩ (d.kS + d.P.ret) d.P.table) d.stop
