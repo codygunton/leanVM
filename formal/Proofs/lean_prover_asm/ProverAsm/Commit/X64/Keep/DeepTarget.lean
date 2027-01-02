@@ -32,10 +32,10 @@ path that omits deep work. The frame/captures distinguish in-place and deferred 
 The real Keep window at entry supplies the sink/body, stack and footprint, not a generic sink.
 The return has the exact effective defer and plan (`ExactPlanAt`) and the returned effects at this specialization.
 
-The only other end is a failed allocation (`AllocAbort`): the growth of a thread's scratch, or one of the sink's. The
-sink's premise (`SinkSpecTo AllocAbort`) is that it has no other end; `keepSink_named` gives it for the real sink. A claim
-on a worker also registers a thread-local's destructor. The C library's own end there (no memory for the record) joins
-this end with the rebuild of the runtime's contracts. -/
+One of the two other ends is a failed allocation (`AllocAbort`): the growth of a thread's scratch, or one of the sink's. The
+sink's premise (`SinkSpecTo AllocAbort`) is that it has this end only; `keepSink_named` gives it for the real sink. A claim
+on a worker also registers a thread-local's destructor: the other end is the C library's own there, with no memory for the
+record (`LibAbort`). -/
 def DeepAndHandOver [Host] : Prop :=
   ∀ (c : Call) (Ss k Sc St Sg Sr : Nat) (σ0 : RtState) (sc0 : Scratches) (mCommit : MachineData)
       (msg : List K) (b w : Nat) (buf : BitVec 64) (pin : JPins) (mid : MachineState),
@@ -49,7 +49,7 @@ def DeepAndHandOver [Host] : Prop :=
     (∀ q, InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q → ¬ c.j.Fresh q) →
     c.AtM k c.inTask c842 (fun _ => True) mid →
     Eventually (step1 Host.exe) (fun sel => c.MidEnd k c.inTask sel ∧
-      Eventually (step1 Host.exe) (fun st => ProverX64V3Clmul.Runtime.AllocAbort st ∨
+      Eventually (step1 Host.exe) (fun st => (ProverX64V3Clmul.Runtime.AllocAbort st ∨ LibAbort st) ∨
         c.Returned st ∧ ExactPlanAt c.T c.a (reg c.m0 .rdi) st.data.dmem) sel) mid
 
 /-- **The premises of `DeepAndHandOver` on the call `c`**, without that on the state at 842. -/
@@ -70,8 +70,8 @@ public section
 
 theorem DeepAndHandOver_holds [Host] : DeepAndHandOver := by
   intro c Ss k Sc St Sg Sr σ0 sc0 mCommit msg b w buf pin mid _ _ _ _ _ H E hP hsink hst hC hfr h
-  have hr : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st ∨ c.Returned st →
-      ProverX64V3Clmul.Runtime.AllocAbort st ∨ c.Returned st ∧ ExactPlanAt c.T c.a (reg c.m0 .rdi) st.data.dmem :=
+  have hr : ∀ st, (ProverX64V3Clmul.Runtime.AllocAbort st ∨ LibAbort st) ∨ c.Returned st →
+      (ProverX64V3Clmul.Runtime.AllocAbort st ∨ LibAbort st) ∨ c.Returned st ∧ ExactPlanAt c.T c.a (reg c.m0 .rdi) st.data.dmem :=
     fun _ => Or.imp_right fun h => ⟨h, h.2.2.2.2⟩
   refine (Call.s842_1021 E.pre H.code E.itOk E.arg E.offShared E.inl E.pub E.caller E.callerPool h).mono fun sel h =>
     ⟨h, Eventually.mono ?_ hr⟩

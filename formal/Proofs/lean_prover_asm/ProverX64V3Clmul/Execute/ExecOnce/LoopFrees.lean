@@ -13,7 +13,7 @@ whose block starts at its buckets, `24 (mask + 1)` bytes rounded up to 16 below 
 - `c993_step`: `pops`' buffer freed if there is one;
 - `and_neg16`, `tab_start`: the block's start as the code computes it;
 - `c1009_step`: the table freed if there is one. The code skips the call for a table of no bytes too, which none is: a
-  live block has fewer than `2 ^ 63` bytes;
+  live block has fewer than `2 ^ 61` bytes;
 - `frees_step`: both.
 -/
 
@@ -130,7 +130,7 @@ theorem c1009_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hfree : 
       unfold HashTable.block
       rw [ite_eq_right h0]
       exact List.mem_singleton_self _)
-    exact (hrt.at'.2.1.2.2 _ ((hrt.live _).mpr (.inl hX))).2.2.2.1
+    exact Nat.lt_trans (hrt.at'.2.1.2.2 _ ((hrt.live _).mpr (.inl hX))).2.2.2.1 (by decide)
   refine At2.walk hp hA wk1009 ⟨trivial, trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨_, hc, _⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- no table

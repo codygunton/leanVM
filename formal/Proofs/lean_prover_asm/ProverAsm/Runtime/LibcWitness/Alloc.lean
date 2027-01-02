@@ -421,13 +421,17 @@ theorem free_spec (hp : Placed (libcOf N) k) (hdf : DfKept) : FreeSpec (wrt B) S
 
 /-- **`__cxa_thread_atexit_impl` meets its contract**, for the witness's runtime: it records
 nothing, and the runtime's state is unchanged. -/
-theorem cxaThreadAtexit_spec (hp : Placed (libcOf N) k) (hdf : DfKept) : CxaThreadAtexitSpec (wrt B) S := by
+theorem cxaThreadAtexit_spec (hp : Placed (libcOf N) k) (hdf : DfKept) : CxaReturnsSpec (wrt B) S := by
   intro σ
   refine spec_df' hdf (fun _ h => CallRule.df h.2.1) fun m ⟨hpre, _⟩ => ?_
   rw [lbl hp (i := 56) rfl]
-  exact Eventually.mono (ret0 hp rfl (by simp [cxa]) e_cxa rfl rfl rfl (by decide)
-    (st := ⟨m, _⟩) rfl (stackOk_zero hpre.1) rfl rfl) fun _ ⟨h1, h2, h3, _, h5⟩ =>
-    ⟨h1, h2, σ, rtPost_same hpre h5 h3 _, rfl, holeKept_of_eq h3⟩
+  have hc : (cxa0 ++ cxar).IsInfixAt Host.prog (k + off 56) := blk hp rfl (by simp [cxa0])
+  refine exec_then hc.append.1 e_cxa (Env.wf_nil _) (fun _ h => nomatch h) (match_nil _) fun st1 hm1 hpc1 => ?_
+  have hd1 : st1.data.dmem = m.dmem := hm1.dmem_eq (Env.wf_nil _) rfl
+  have hs1 : Saved m st1.data := Match.saved (match_nil _) hm1 (Env.wf_nil _) rfl (by decide)
+  exact Eventually.mono (ret_then hc.append.2 e_cxar rfl rfl rfl (by decide) hpc1 (stackOk_zero hpre.1)
+    (hm1.regs .rsp _ rfl) fun _ _ => by rw [hd1]) fun _ ⟨h1, h2, h3, h4, h5⟩ =>
+    ⟨h1, h2, ⟨σ, rtPost_same hpre (hs1.trans h5) (h3.trans hd1) _, rfl, holeKept_of_eq (h3.trans hd1)⟩, by rw [h4, show reg st1.data .rax = 0#64 from hm1.regs .rax _ rfl]; rfl⟩
 
 omit [Host] in
 /-- `MUL`'s carry: the product overflows. -/

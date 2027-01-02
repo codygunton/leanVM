@@ -16,7 +16,7 @@ import ProverAsm.Heavy
 
 The premises are those of `p05_prove`. They have the functions of the pinned prover (`ListPlaced`, `MorePlaced`) and the library with the prover's stacks (`ProveLibraryDf`).
 
-In the clause with no pool the setup of `POOL`, if it does not return, is at one of these six ends (`PoolStops`): a failed allocation; no thread made; a failed assertion of std on a thread's attributes; no thread id left; a new thread that could not make or set its thread-local key; or too many threads for the array of the workers. With `SetupConditions` for the runs from `r 0` it stops only at an end with a name (`NoPoolMet.run`; `ClausesAt` has the run from `r 0`).
+In the clause with no pool the setup of `POOL`, if it does not return, is at one of these seven ends (`PoolStops`): a failed allocation; no thread made; a failed assertion of std on a thread's attributes; no thread id left; a new thread that could not make or set its thread-local key, or had no memory for a destructor's record; no memory in the C library for a destructor's record of the calling thread; or too many threads for the array of the workers. With `SetupConditions` for the runs from `r 0` it stops only at an end with a name (`NoPoolMet.run`; `ClausesAt` has the run from `r 0`).
 
 **Not said**: that `r` reaches the build's start. It can end before, as `p05_prove` says.
 -/

@@ -74,6 +74,13 @@ theorem eventually_reachesAcc {Rd Wr : BitVec 64 → Prop} {Q : MachineState →
     exact .step _ (fun st ↦ mid st ∧ ∀ Q : MachineState → Prop, step1 Host.exe s Q → Q st) (allAcc_meet hs fun _ h1 h2 ↦ ⟨h1, h2⟩) fun st h ↦
       (ih st h.1).monoR fun _ h' ↦ ⟨h'.1, .step ⟨_, Kraken.Effects.AllAcc.all hs⟩ h.2 h'.2⟩
 
+/-- The stops of claims that may register a destructor are stop entries. -/
+theorem ClaimStop.atStop (hc : AllocExits calls) (h : ClaimStop calls st) : AtStop st := h.elim (fun h ↦ (h.alloc hc).atStop) fun h ↦ ⟨"abort", List.mem_cons_self, h⟩
+
+/-- **No claim's panic is a stop**, where the claims may register a destructor. -/
+theorem claimStop_ok (hc : AllocExits calls) : StopsOk (ClaimStop calls) :=
+  ⟨fun _ h ↦ h.atStop hc, .inl fun _ h ↦ h.elim (fun h ↦ (h.alloc hc).abortStop) fun h ↦ .inl ⟨_, by simp [abortEntries], h⟩⟩
+
 /-- **The stop after the failed call `s`**, from a run of the code alone that starts at the call's return. -/
 theorem ClaimNull.of_run {Rd Wr : BitVec 64 → Prop} {s : LibSite} (hs : s ∈ calls) (hpc : st.pc = s.ret) (h0 : s.fails (reg st.data .rax))
     (h : Eventually (step1Acc Rd Wr Host.exe) s.exit st) : Eventually (step1Acc Rd Wr Host.exe) (ClaimNull calls) st :=

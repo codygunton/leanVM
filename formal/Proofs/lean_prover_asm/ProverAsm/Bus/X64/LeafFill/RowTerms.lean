@@ -32,13 +32,13 @@ theorem ut_set (hx : Ok x) {j i : Nat} (hA : At k x bf ut (UtQ x j i) g st) (v :
   have one : ∀ {g : Nat → BitVec 64} (n : Nat) (w : BitVec 64), n < 4 → At k x bf ut (UtQ x j i) g st →
       At k x bf ut (UtQ x j i) (setG g (200 + n) w) st := fun {g} n w hi h ↦ by
     have hne : ∀ j < 200, setG g (200 + n) w j = g j := fun j hj ↦ setG_ne (by omega)
-    refine h.update (by omega) (fun p hp ↦ ?_) (by interval_cases n <;> decide +kernel) (fun _ ↦ Iff.rfl) ?_
+    refine h.update (by omega) (fun p hp ↦ ?_) (by interval_cases n <;> decide +kernel) ?_
     · have : ut.rs.all (fun p ↦ decide (p.1 < 200)) = true := by decide
       have := List.all_eq_true.mp this p hp
       rw [decide_eq_true_eq] at this
       omega
-    · obtain ⟨⟨hl, hc⟩, hL, hS, hi', h157, h158⟩ := h.p
-      exact ⟨⟨fun j h1 h2 ↦ (hne j (by omega)).trans (hl j h1 h2), hc⟩, hL.move hx (fun m hm ↦ hne m (by
+    · obtain ⟨-, hL, hS, hi', h157, h158⟩ := h.p
+      exact ⟨hL.move hx (fun m hm ↦ hne m (by
           simp only [rKept, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hm; omega)) ⟨fun _ _ ↦ rfl, fun _ h ↦ h⟩,
         hS.move fun m _ h2 ↦ hne m (by omega), hi', (hne 157 (by decide)).trans h157, (hne 158 (by decide)).trans h158⟩
   have h := one 3 (v 3) (by decide) (one 2 (v 2) (by decide) (one 1 (v 1) (by decide) (one 0 (v 0) (by decide) hA)))
@@ -61,8 +61,8 @@ theorem ent_word (hx : Ok x) {c : Nat} (hc : c < x.cols.length) {env : Env} {r n
   load_nat hr (by rw [show x.ent c + BitVec.ofNat 64 0 = x.ent c from BitVec.add_zero _]; exact (col_entry hx hc hd).1)
 
 /-- **A term**: from the head of the loop over the terms to the accumulation. -/
-theorem ut_step (hp : Placed code k) (hx : Ok x) {j i : Nat} (hA0 : At k x bf ut (UtQ x j i) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At k x bf uk (UkQ x j i) g' st') st := by
+theorem ut_step {ρ : RunCfg} {Sr : Nat} (hr : InRun ρ x Sr) (hp : Placed code k) (hx : Ok x) {j i : Nat} (hA0 : At k x bf ut (UtQ x j i) g st) :
+    Eventually ρ.tr (fun st' ↦ ∃ g', At k x bf uk (UkQ x j i) g' st') st := by
   let i1 := match (x.tm i).1 with | .col c => c | .prod c _ => c | .index => 0
   let i2 := match (x.tm i).1 with | .col _ => 0 | .prod _ c => c | .index => 0
   obtain ⟨g, hA, hv⟩ := ut_set hx hA0 fun m ↦ match m with
@@ -89,7 +89,7 @@ theorem ut_step (hp : Placed code k) (hx : Ok x) {j i : Nat} (hA0 : At k x bf ut
     rw [env_base (A := ut) (r := 9) (j := 158) (n := 48) rfl, h158]
     exact BitVec.add_zero _
   have hro := hL.rows hx
-  refine At2.walk hp hA wUt ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st' h ↦ ?_, fun st' h ↦ ?_, fun st' h ↦ ?_, trivial⟩
+  refine hA.walk hr hp hx wUt ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st' h ↦ ?_, fun st' h ↦ ?_, fun st' h ↦ ?_, trivial⟩
   · -- a column
     have hc := holds_cond h (c := zeroS (.load 9 0 8)) (b := true) (by decide +kernel)
     have hsrc : ∃ c, (x.tm i).1 = .col c := by
@@ -110,7 +110,7 @@ theorem ut_step (hp : Placed code k) (hx : Ok x) {j i : Nat} (hA0 : At k x bf ut
     have h88 : G 88 = x.ent c := h200
     have h140 : G 140 = x.cw c (x.zr j) := h202
     have hk := col_kinds hx hcl (z := x.zr j) (m := 1) hlen (by decide)
-    refine uc_step hp hx (c := c) (edgeF (B := uc) (Q' := UcQ x j i c) hx hA h.1 h.2.2 eUtC (l := [(155, 24), (88, 16), (140, 8)]) rfl (by decide)
+    refine uc_step hr hp hx (c := c) (edgeF (B := uc) (Q' := UcQ x j i c) hx hA h.1 h.2.2 eUtC (l := [(155, 24), (88, 16), (140, 8)]) rfl (by decide)
       (fun r q hq ↦ ?_) (fun q hq ↦ ?_) (fun q hq ↦ by cases hq) fun _ ↦
       ⟨hL', hS.move fun m h1 h2 ↦ gOf_none fun q hq he ↦ ?_, hi, h157, uco_of hx hA fun c hc ↦ by interval_cases c <;> rfl, h159, hsrc, h86, h88, h140⟩)
     · rcases r with _ | _ | _ | r
@@ -192,7 +192,7 @@ theorem ut_step (hp : Placed code k) (hx : Ok x) {j i : Nat} (hA0 : At k x bf ut
       rw [add_ofNat, add_ofNat] at this
       rw [add_ofNat]
       exact (hL'.inp _ (hx.tmIn (48 * i + (16 + t)) (by omega))).trans this
-    refine up_step hp hx (c := c) (c' := c') (edgeF (B := up) (Q' := UpQ x j i c c') hx hA h.1 h.2.2 eUtP
+    refine up_step hr hp hx (c := c) (c' := c') (edgeF (B := up) (Q' := UpQ x j i c c') hx hA h.1 h.2.2 eUtP
       (l := [(155, 24), (158, 48), (88, 16), (89, 16), (140, 8), (141, 8)]) rfl (by decide)
       (fun r q hq ↦ ?_) (fun q hq ↦ ?_) (fun q hq ↦ by cases hq) fun _ ↦
       ⟨hL', hS.move fun m h1 h2 ↦ gOf_none fun q hq he ↦ ?_, hi, h157, uco_of hx hA fun c hc ↦ by interval_cases c <;> rfl, h158', hsrc, h86, h88, h89, h140, h141⟩)
@@ -232,8 +232,8 @@ theorem ut_step (hp : Placed code k) (hx : Ok x) {j i : Nat} (hA0 : At k x bf ut
       rw [decide_eq_true_eq] at this; omega
 
 /-- **The accumulation**, then the next term or the reduction. -/
-theorem uk_step (hp : Placed code k) (hx : Ok x) {j i : Nat} (hA : At k x bf uk (UkQ x j i) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At k x bf uv (UvQ x j) g' st' ∨ At k x bf ut (UtQ x j (i + 1)) g' st') st := by
+theorem uk_step {ρ : RunCfg} {Sr : Nat} (hr : InRun ρ x Sr) (hp : Placed code k) (hx : Ok x) {j i : Nat} (hA : At k x bf uk (UkQ x j i) g st) :
+    Eventually ρ.tr (fun st' ↦ ∃ g', At k x bf uv (UvQ x j) g' st' ∨ At k x bf ut (UtQ x j (i + 1)) g' st') st := by
   obtain ⟨-, hL, hS, hi, h157, hC, h159, h173⟩ := hA.p
   have hsum : ∀ {c : Nat}, c < 3 → red ((xo (lo64 (.var (170 + c)) (.var 173)) (.var (160 + 2 * c))).eval (uk.envAt k g st.data))
       ((xo (hi64 (.var (170 + c)) (.var 173)) (.var (161 + 2 * c))).eval (uk.envAt k g st.data)) = lm (x.psum (x.zr j) (i + 1)) c := fun {c} hc ↦ by
@@ -251,7 +251,7 @@ theorem uk_step (hp : Placed code k) (hx : Ok x) {j i : Nat} (hA : At k x bf uk 
     congr 1
     rw [end_iff h1 h2 h3]
     exact propext ⟨fun h ↦ by omega, fun h ↦ by rw [h]⟩
-  refine At2.walk hp hA wUk ⟨trivial, trivial, trivial⟩ ⟨fun st' h ↦ ?_, fun st' h ↦ ?_, trivial⟩
+  refine hA.walk hr hp hx wUk ⟨trivial, trivial, trivial⟩ ⟨fun st' h ↦ ?_, fun st' h ↦ ?_, trivial⟩
   · have h0 := hc.symm.trans (holds_cond h (b := true) (by decide +kernel))
     rw [decide_eq_true_eq] at h0
     refine .done _ ⟨gOf sUacc (uk.envAt k g st.data), .inl (edgeF (B := uv) (Q' := UvQ x j) hx hA h.1 h.2.2 eUkV (l := [(155, 24)]) rfl (by decide)
@@ -274,13 +274,13 @@ theorem uk_step (hp : Placed code k) (hx : Ok x) {j i : Nat} (hA : At k x bf uk 
       congr 1 <;> (interval_cases c <;> rfl)
 
 /-- **All the terms of a row.** -/
-theorem ut_loop (hp : Placed code k) (hx : Ok x) {j n : Nat} : ∀ {i : Nat} {g : Nat → BitVec 64} {st : MachineState}, x.T - i = n →
-    At k x bf ut (UtQ x j i) g st → Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At k x bf uv (UvQ x j) g' st') st := by
+theorem ut_loop {ρ : RunCfg} {Sr : Nat} (hr : InRun ρ x Sr) (hp : Placed code k) (hx : Ok x) {j n : Nat} : ∀ {i : Nat} {g : Nat → BitVec 64} {st : MachineState}, x.T - i = n →
+    At k x bf ut (UtQ x j i) g st → Eventually ρ.tr (fun st' ↦ ∃ g', At k x bf uv (UvQ x j) g' st') st := by
   induction n with
   | zero => intro i g st hn hA; have := hA.p.2.2.2.1; omega
   | succ n ih =>
     intro i g st hn hA
-    refine (ut_step hp hx hA).bind fun st1 ⟨g1, h1⟩ ↦ (uk_step hp hx h1).bind fun st2 ⟨g2, h2⟩ ↦ ?_
+    refine (ut_step hr hp hx hA).bindR fun st1 ⟨g1, h1⟩ ↦ (uk_step hr hp hx h1).bindR fun st2 ⟨g2, h2⟩ ↦ ?_
     rcases h2 with h2 | h2
     · exact .done _ ⟨g2, h2⟩
     · exact ih (by omega) h2

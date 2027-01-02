@@ -135,14 +135,16 @@ theorem resume_apart (hX : lay.structuralOkExt spec X = true) (h : stopsApart sp
   exact fun l hl ↦ stop_ne hX h (key l hl).1 (key l hl).2.1
     (stop_ne.stop_some h (by decide +kernel) (by decide +kernel)) (key l hl).2.2
 
-/-- `raw_vec::handle_error` is at none of the aborting entries' addresses: the premise of `joinStop_least`. -/
-theorem handleError_apart (hX : lay.structuralOkExt spec X = true) (h : stopsApart spec lay X = true) :
+/-- `raw_vec::handle_error` is at none of the aborting entries' addresses: the premise of `joinStop_least`. `ha`: the C library's `abort` has an
+address in the layout. -/
+theorem handleError_apart (hX : lay.structuralOkExt spec X = true) (h : stopsApart spec lay X = true) (ha : (layoutAddr spec lay X "abort").isSome) :
     letI : Host := mkX64HostExt spec lay X hX
     ∀ l ∈ abortEntries, Kraken.label! rawVecHandleErrorLabel ≠ Kraken.label! l := by
   let : Host := mkX64HostExt spec lay X hX
-  have key : ∀ l ∈ abortEntries, l ∈ stopEntries ∧ l ∉ importedStops ∧ rawVecHandleErrorLabel ≠ l := by decide +kernel
-  exact fun l hl ↦ stop_ne hX h (key l hl).1 (key l hl).2.1
-    (stop_ne.stop_some h (by decide +kernel) (by decide +kernel)) (key l hl).2.2
+  have key : ∀ l ∈ abortEntries, l ∈ stopEntries ∧ (l ∉ importedStops ∨ l = "abort") ∧ l ≠ rawVecHandleErrorLabel := by decide +kernel
+  intro l hl
+  have hs : (layoutAddr spec lay X l).isSome := (key l hl).2.1.elim (stop_ne.stop_some h (key l hl).1) fun e ↦ e ▸ ha
+  exact (stop_ne hX h (s := rawVecHandleErrorLabel) (by decide +kernel) (by decide +kernel) hs (key l hl).2.2).symm
 
 end
 

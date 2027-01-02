@@ -328,7 +328,7 @@ of `run_layers`.
 structure MsgAt [Host] {Loc : Type} (D : Disp) (x : MsgArgs) (k ka kf kr N0 : Nat) (P : SinkParts Loc) (Bad : BitVec 64 → Prop) : Prop where
   entryOk : LocalJob.EntryOk D
   bar : BarFix D
-  null : ∀ st, ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → D.stop st
+  null : ∀ st, ClaimStop (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → D.stop st
   code : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.WithMessageClosure1.code k
   reserve : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka
   grow : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf

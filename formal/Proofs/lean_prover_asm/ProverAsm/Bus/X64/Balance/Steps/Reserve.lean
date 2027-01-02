@@ -354,7 +354,7 @@ theorem grown_stepE (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {sz
     · rw [hc, show (0 : BitVec 64).toNat = 0 from rfl, Nat.mul_zero]
       exact Nat.two_pow_pos _
     · have hx := (hblkF (g gp, sz * (g gc).toNat) (by rw [block_pos hc]; exact List.mem_cons_self)).2.2
-      exact (hs1.1.2.1.1.2.2 _ hx).2.2.2.1
+      exact Nat.lt_trans (hs1.1.2.1.1.2.2 _ hx).2.2.2.1 (by decide)
   have hmapO : Mapped st1.data.dmem (g gp) (sz * (g gc).toNat) := by
     by_cases hc : g gc = 0
     · intro o ho

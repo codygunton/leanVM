@@ -60,14 +60,14 @@ theorem BrJob.pool (J : BrJob X c x kb ka kf kr N0) {st : MachineState} (R : Arm
     (hd : DrainSpecMachine c.rt S c.cell c.sc.off) {P : MachineState → Prop}
     (join : ∀ s2, Joined X c k x.Out x.Q st.data s2 →
       Eventually (step1 Host.exe) (fun s => Released c.pool s2.data.dmem s.data.dmem ∧ P s) s2) :
-    Eventually (step1 Host.exe) (fun s => ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) s ∨ (P s ∧ Ended X c x.Out x.All 1 s.data.dmem ∧
+    Eventually (step1 Host.exe) (fun s => ClaimStop (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) s ∨ (P s ∧ Ended X c x.Out x.All 1 s.data.dmem ∧
       ∀ i, 8 ≤ i → i < 616 → (∀ w ∈ X.wr, i < w.1 ∨ w.1 + w.2 ≤ i) →
         s.data.dmem.get? (c.fr i) = st.data.dmem.get? (c.fr i))) st := by
   have hSd : S + drainFrame + 608 ≤ c.S := by
     unfold drainFrame
     omega
   exact pool_end (S := S) R hk hX hp hi hO hr hT hSd (by omega) hpc hd
-    (claimNull_ok (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls_exits (kf := kf))) (Rs := fun _ => x.R) (W := x.W) (Q := x.Q)
+    (claimStop_ok (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls_exits (kf := kf))) (Rs := fun _ => x.R) (W := x.W) (Q := x.Q)
     (n := ProverX64V3Clmul.Ntt.BuiltRows.segs) (B := fun D => ProverX64V3Clmul.Ntt.BuiltRows.BrBd kb ka kf D x)
     J.writes (fun _ _ _ hq => hq.1) J.all all_stable (fun hS0 o m E slot hsl stk mem D hD EA hBF P =>
       ProverX64V3Clmul.Ntt.BuiltRows.localJob (E.brAt hS0 hX hp hSd J hO hr (fun q hq => R.reads hX hp hq) hrt hN0 hsl
@@ -81,7 +81,7 @@ theorem BrJob.inline (J : BrJob X c x kb ka kf kr N0) {d1 : MachineData} {s : Ma
     (hrsp : rspOf s.data = c.fbase) (hdi : reg s.data .rdi = c.fr X.env) (hsi : reg s.data .rsi = 0)
     (hdx : reg s.data .rdx = reg d1 X.nR) (hdf : s.data.df = d1.df) (hkp : Kept d1.dmem s.data.dmem)
     (hsm : SameOutside d1.dmem s.data.dmem (InRange c.fbase 8)) :
-    Eventually (step1 Host.exe) (fun st => ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st ∨ ((st.pc = retOf s.data ∧ rspOf st.data = c.fbase + 8#64 ∧
+    Eventually (step1 Host.exe) (fun st => ClaimStop (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st ∨ ((st.pc = retOf s.data ∧ rspOf st.data = c.fbase + 8#64 ∧
       st.data.df = false ∧ ∀ r, calleeSaved r = true → reg st.data r = reg s.data r) ∧
       Ended X c x.Out x.All 1 st.data.dmem ∧
       ∀ i, 8 ≤ i → i < 616 → st.data.dmem.get? (c.fr i) = d1.dmem.get? (c.fr i))) s := by

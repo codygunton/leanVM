@@ -34,7 +34,7 @@ import ProverAsm.Heavy
 - **the build's progress** (`P05BuildProgressFixed`): the state at 118 has `BuildPreHeld` in place of the frozen `BuildPre`, and the exponent of each table's height is below 64 (`TausFit`). New premises: four relations
   between the stacks, and the placed code of the functions that the build runs and `BuildBodies` does not name (`BuildBodiesMore`). Dropped: the premises that the proof does not use;
 - **the build with no pool** (`P05BuildNoPool`), new: a build that starts with no pool and two threads or more. `BuildPreHeld` is false there. The clause says what the build does to the pool, and what each call of a table's
-  fill gets, before and after the setup. The setup of `POOL` ends only at one of the six named ends of its contract (`PoolInitEnd`); under the conditions of the two setups (`SetupConditions`) at one of the ends of `PoolSetupEnd`, with more said of the cause;
+  fill gets, before and after the setup. The setup of `POOL` ends only at one of the seven named ends of its contract (`PoolInitEnd`); under the conditions of the two setups (`SetupConditions`) at one of the ends of `PoolSetupEnd`, with more said of the cause;
 - **the linked file** in `P05Dispatch`, `P05BuildEntry`, `P05BuildColdSetup` and `P05FreshPlacement`: today's `ImageLink`, in place of the frozen one, which asks that the read-only objects are pairwise apart. A linker that merges
   equal constants can make that false. Each of these four clauses gives the frozen one (`coldProgress`, `buildEntry`, `buildColdSetup`, `freshPlacement`);
 - **where a run ends that does not return.** A fill ends at a stop only where a row of the trace is not one of its table. The setup of `POOL` ends at a named end of its contract, in the dispatches (`PoolEndIn`) and in the build's first setup
@@ -151,9 +151,9 @@ def NoPoolRun [Host] (Ep : MachineState → Prop) (rt : Runtime) (Sbuild Si k : 
 open ProverAsm.Contract.Prove.EntryImage (ColdLibsDf BuildRest) in
 open ProverAsm.Contract.Prove.Handoff (ProgramPowersAt) in
 open ProverX64V3Clmul.DispKit (Runs SetupConditions PoolSetupEnd) in
-/-- **The build with no pool at 118**, where two threads or more are detected: the first dispatch sets the pool up. The run is `NoPoolRun`, where the setup of `POOL`, if it does not return, is at one of six ends (`PoolStopFrom`): a failed allocation; no thread made; a failed assertion of std on a thread's attributes; no thread id left; a new thread that could not make or set its thread-local key; or too many threads for the array of the workers; and with `SetupConditions` for the runs from a
-state `s0` that comes to this start, the setup stops only at a `PoolSetupEnd`: a failed allocation, a refused thread, or a refused start of a new thread (`StartRefused`: the thread is at the function that
-reports a failed `pthread_setspecific`, or at the one that prints a failed `pthread_key_create`).
+/-- **The build with no pool at 118**, where two threads or more are detected: the first dispatch sets the pool up. The run is `NoPoolRun`, where the setup of `POOL`, if it does not return, is at one of seven ends (`PoolStopFrom`): a failed allocation; no thread made; a failed assertion of std on a thread's attributes; no thread id left; a new thread that could not make or set its thread-local key, or had no memory for a destructor's record; no memory in the C library for a destructor's record of the calling thread; or too many threads for the array of the workers; and with `SetupConditions` for the runs from a
+state `s0` that comes to this start, the setup stops only at a `PoolSetupEnd`: a failed allocation, a refused thread, no memory for a destructor's record (`DtorEnd`), or a refused start of a new thread
+(`StartRefused`: the thread is at the function that reports a failed `pthread_setspecific`, at the one that prints a failed `pthread_key_create`, or at the C library's `abort`).
 
 **No example is shown**: no state, on any host, is shown to meet the premises together. `p05_fixed_at_prove` has them, but for `SetupConditions`, at the start that a given execution of Prove comes to with no pool. -/
 def P05BuildNoPool [Host] (rt : Runtime) (tb : BitVec 64) (off : Nat) : Prop :=
@@ -221,7 +221,7 @@ In `Wave0.Runtime.P05ClaimLib` and `P05DispatchFixed`: `LibDf`, or its part on `
 In `P05BuildNoPool`, a clause of its own:
 
 - `RunCode`, the placed code: `runCode`; `ColdLibsDf`, the library and the stacks, with `POOL`'s setup that returns with the direction flag clear: `ColdLibsDf.of_contracts`; `Entry`, `ProgramPowersAt` and `BuildRest`, the state at 118: `ProgressStart`. `noPoolMet_of_start`;
-- `SetupConditions`, only for the named ends: conditions on the library, and on the system at each setup that the run from the call of the prover makes. Not shown for a process, and with them that a new thread's start ends only at `StartRefused`. Without them the setup ends at one of the six ends of its contract (`PoolInitEnd`).
+- `SetupConditions`, only for the named ends: conditions on the library, and on the system at each setup that the run from the call of the prover makes. Not shown for a process, and with them that a new thread's start ends only at `StartRefused`. Without them the setup ends at one of the seven ends of its contract (`PoolInitEnd`).
 
 `ImageLink`, in four clauses: the state at 118 has it (`Entry.link`). Two tables of equal bytes of one group may be at one address.
 

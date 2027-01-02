@@ -44,10 +44,13 @@ def Spawn.noKeysMessageLabel : Label := ".Lanon.d74135bdccc798679365a46b1d65ca28
 def Spawn.zeroKeyMessageLabel : Label := ".Lanon.d74135bdccc798679365a46b1d65ca28.180"
 
 /-- **A new thread could not make or set its thread-local key**: its start is at the function that reports a failed `pthread_setspecific` or `pthread_key_delete`, or at the
-one that prints a message, called with one of the two messages on keys (its address in RSI). So the same function with another message is not meant. -/
+one that prints a message, called with one of the two messages on keys (its address in RSI). So the same function with another message is not meant.
+**Or the C library had no memory to record a destructor of the thread** and ended the process (`LibAbort`). That memory was refused is not
+part of this end: it says only that the process is at `abort`, and does not exclude that std aborted first. -/
 def Spawn.StartRefused [Kraken.Labels] (st : MachineState) : Prop :=
   st.pc = Kraken.label! keyFailLabel ∨
-    st.pc = Kraken.label! stderrFmtLabel ∧ (reg st.data .rsi = addrOf noKeysMessageLabel ∨ reg st.data .rsi = addrOf zeroKeyMessageLabel)
+    (st.pc = Kraken.label! stderrFmtLabel ∧ (reg st.data .rsi = addrOf noKeysMessageLabel ∨ reg st.data .rsi = addrOf zeroKeyMessageLabel)) ∨
+    LibAbort st
 
 /-- **One step can lead from `a` to `b`**: `b` is in each set that the step surely reaches. -/
 def _root_.ProverX64V3Clmul.DispKit.StepTo (exe : Executable) (a b : MachineState) : Prop := ∀ Q : MachineState → Prop, step1 exe a Q → Q b
@@ -58,11 +61,6 @@ def _root_.ProverX64V3Clmul.DispKit.Trace [Host] (t : Nat → MachineState) : Pr
 
 /-- **`r` is a return of the call entered with `c`**: at its return address, with RSP 8 above. -/
 def _root_.ProverX64V3Clmul.DispKit.BackFrom (c : MachineData) (r : MachineState) : Prop := r.pc = retOf c ∧ rspOf r.data = rspOf c + 8#64
-
-/-- **A possible run from `a` to `b`**: each state before `b` can step, and the next one is among the results of its step, whatever the machine leaves open. -/
-inductive Reaches [Host] : MachineState → MachineState → Prop
-  | refl (a : MachineState) : Reaches a a
-  | step {a b c : MachineState} : (∃ Q, step1 Host.exe a Q) → (∀ Q : MachineState → Prop, step1 Host.exe a Q → Q b) → Reaches b c → Reaches a c
 
 /-- **A possible run from `s0` calls the C library's function `l`**, from the call that returns to `e`: at `c`. -/
 def CallsAt [Host] (s0 : MachineState) (l : Label) (e : Int64) (c : MachineState) : Prop :=
@@ -79,7 +77,8 @@ def Answered [Host] (s0 : MachineState) (l : Label) (e : Int64) (C : BitVec 32 �
 - `thread`: no thread was made: `pthread_create` returned an error, or `pthread_attr_setstacksize` did so again for the rounded stack size;
 - `attr`: std's assertion on `pthread_attr_init`, on `pthread_attr_setstacksize` (an error other than `EINVAL`, 22) or on `pthread_attr_destroy` failed;
 - `ids`: std has no thread id left: its counter is `2 ^ 64 - 1`;
-- `start`: a new thread could not make or set its thread-local key;
+- `start`: a new thread could not make or set its thread-local key, or the C library had no memory to record a destructor of that thread;
+- `dtor`: the C library had no memory to record a destructor of the calling thread, at a call of `__cxa_thread_atexit_impl` on the run;
 - `capacity`: `TOPOLOGY` has so many threads that their array has `2 ^ 63` bytes or more.
 
 In `thread`, `attr` and `ids` the state is where the code has just seen it, and nothing is said of what follows. **Not proved, by reading**: after `thread` the closure prints a message and
@@ -100,6 +99,8 @@ inductive PoolInitEnd [Host] (s0 st : MachineState) : Prop
       (call : retOf st.data = Host.addrOf (k + 630)) (used : WordAt st.data.dmem (addrOf X64.PoolInit.threadIdCounterLabel) 8 18446744073709551615)
   | start {k : Nat} {c : MachineState} (code : Placed ProverX64V3Clmul.Pool.ParallelPoolClosure02.code k)
       (call : CallsAt s0 "pthread_create" (Host.addrOf (k + 491)) c) (at_ : Spawn.StartRefused st)
+  | dtor {c : MachineState} (call : Reaches s0 c) (entry : c.pc = Kraken.label! "__cxa_thread_atexit_impl") (handle : reg c.data .rdx = addrOf dsoHandleWordLabel)
+      (at_ : DtorNoMemory c.data st)
   | capacity {T : Nat} (at_ : st.pc = Kraken.label! X64.PoolInit.capacityOverflowLabel) (many : 2 ^ 63 ≤ 24 * T) (topo : TopologyAt T st.data.dmem)
 
 end
