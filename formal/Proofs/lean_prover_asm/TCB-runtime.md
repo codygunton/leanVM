@@ -228,6 +228,8 @@ The end statements follow the calling thread and the pool's workers. They take t
 
 A `SPAWN_HOOKS` list belongs to its thread, so no other thread writes the caller's.
 
+**`LIB-BLOCKS-OFF-IMAGE`, an assumption about the process.** No live block of the C library's allocator has a byte of the program's image (`HostImage`: the file's loaded pieces), in every state of the library in order, the state at a theorem's start included: glibc's blocks lie in its heaps and its mappings, never in the file's segments. The third conjunct of `AllocCalls`' clause on states in order (`Design/X64.lean`, lemma `block_not_img`). The blocks handed out during a run were the library's bytes, which the image never is (`img_not_own`, `handed_img`); the clause covers the blocks the process already holds.
+
 **`STD-KEY`, an assumption about the entry.** A nonzero key in `DTORS` (`dtorsKeyLabel`) is one that `pthread_key_create` gave to this copy of std and that nobody deleted. Only std's `LazyKey` writes the word. It deletes a key only when another thread stored one first. A new worker hands the key to `pthread_setspecific`, and aborts if that call fails. Not modeled: it is a fact about the C library's key table.
 
 **What stays out of scope for the caller's process.** An earlier normal use of std is in scope. These cases are not:
@@ -254,6 +256,7 @@ The contracts use the labels' values. On a real program each fact below comes fr
 | `ELF-TLS-TP` | The thread pointer is the end of the thread's block | relaxed | Trust in the loader |
 | `ELF-SYMTAB` | The address of a static that no checked instruction names (`ENV_LOCK`, `STATX_SAVED_STATE`) is its symbol's. A check would trust the file's symbol table for it | both | No check |
 | `ELF-STATIC-USE` | The code of std that uses `ENV_LOCK` (`getenv`) and `STATX_SAVED_STATE` (`try_statx`) reads and writes at these symbols' addresses. The symbol table does not show it. Closed for a static when the code that uses it is ingested: then each operand is compared with the static's address | both | Open |
+| `ELF-BIND-NOW` | The loader binds every symbol before the program runs, so the GOT slots are written only by the loader, never by `_dl_fixup` at a first call through them: the thread model counts them in the image (`HostImage`), which no library call writes (`AllocCalls`' `Img` with `frame`) | both | Checked for the pinned file: `DT_FLAGS` is `DF_BIND_NOW` and `DT_FLAGS_1` has `DF_1_NOW`, read off the certificate's bytes (`bind_now`, `ProverAsm/P03/HostImage.lean`); `.got` lies in `GNU_RELRO` |
 
 ## Not yet stated
 

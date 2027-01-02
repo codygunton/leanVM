@@ -673,30 +673,70 @@ def AllocCallIn [Host] {G : Type} (rt : Runtime) (A : AllocEntries) (C : LibCall
       Handed C B (fun _ ↦ False) g g' m' (BitVec.ofNat 64 (wordOf m'.dmem (reg m .rdi) 8)) (reg m .rdx).toNat ∧
         (BitVec.ofNat 64 (wordOf m'.dmem (reg m .rdi) 8)).toNat % (reg m .rsi).toNat = 0)) g st P
 
-/-- **The program's image, as the Host places it**: the bytes of each directive of `Host.exe` (its code and data),
-at the directive's address for its size. It is never larger than the image the loader maps, so `AllocCalls` with it
-cannot be false for that reason; every end statement and row instantiates `AllocCalls`' image with it, and the
-parameter stays only inside lemmas. (To become the checked layout's loaded segments, `.bss` included.) -/
+/-- **The program's image, as the Host places it**: the bytes of the host's sections (`Host.secs`, each at its address
+for its length) but those that start at an entry of the host's library (`Host.library.entry`). On the end theorems'
+host (`mkX64HostExt` of the certificate's pieces `Xs` and the library's sections `lib`) the sections are the pieces
+that have a byte: the prover's functions, the read-only tables, the GOT slots, each static of `.data` and `.bss` (its
+label and its bytes: `TOPOLOGY`, `POOL`, std's `DTORS` key and `ThreadId` counter among them), the paddings and the
+`__tls_get_addr` stub; and the library's one-byte placeholders, one at each of its entries, which the filter drops
+(they stand for the library's text, which no live block and no byte of the allocator's ever is). The directives that
+only fill a gap between two sections are in no section, so the gaps (where the heap, the threads' stacks and the
+library are) are not the image; `Host.secs_law` makes each section the bytes of directives of the program.
+
+At the recorded host (`ProverAsm/P03/HostImage.lean`) this is the image's 2322 pieces with a byte, below `0x1a6da8`
+(the end of `.bss`): no byte of a template of thread-locals (`.tdata` has no piece, `.tbss` no address of its own),
+and the piece `[0, 16)` of the thread-locals' `@TLSLD` labels, below any mapping, so no block and no owned byte is
+there. Each static the pool's threads use is a piece, so in the image, but the pool's statics are deliberately not
+in `Mine`, which leaves out `L.statics`. Every byte of it is a byte the library never owns in a state in order
+(`AllocCalls`' `Img`): the loaded segments, and the `[0, 16)` piece of the `@TLSLD` labels, below every mapping; every
+end statement and row instantiates `AllocCalls`' image with it, and the parameter stays only inside lemmas. -/
 def HostImage [Host] (q : BitVec 64) : Prop :=
-  ∃ k x, Host.exe.program[k]? = some x ∧ InRange (Host.exe.addrOf k).toBitVec x.size q
+  ∃ s ∈ Host.secs, ¬ Host.library.entry (Int64.ofNat s.1) ∧ InRange (BitVec.ofNat 64 s.1) s.2 q
 
 /-- **The allocator in the thread model** (trusted of the allocator that the program is linked with, whose entries
 are `A`: `glibcAlloc` at the current pin), a structure apart from `StartCalls` so that it can be dropped as a whole:
 a block's size is told by its address; in a state in order the library owns no byte of a live block and none of the
 program's own image `Img` (`HostImage` in every end statement and row): glibc's use of a chunk's last word as the next
-chunk's `prev_size` applies only to a FREE chunk; at each of its entries (`HeapPc A`) a call by any thread is
+chunk's `prev_size` applies only to a FREE chunk; and no live block has a byte of the image (glibc's blocks are in
+its heaps and its mappings, never in the file's segments; the blocks the process holds when a theorem's run starts
+included, which no other clause covers, the blocks handed out later having been the library's); at each of its
+entries (`HeapPc A`) a call by any thread is
 `AllocCallIn` on the thread's view and the library's state, reading `libRd` and writing `libWr` with the footprints
 `heapR` and `heapW` (the thread's `errno` word `off` from its block, as `ErrnoCalls`); and a call whose contract's
 premises hold returns. -/
 def AllocCalls [Host] {G : Type} (rt : Runtime) (A : AllocEntries) (C : LibCalls G) (off : BitVec 64)
     (B : G → BitVec 64 → Nat → Prop) (K : G → Nat → Prop) (Img : BitVec 64 → Prop) : Prop :=
   (∀ g p n n', B g p n → B g p n' → n = n') ∧
-  (∀ g, C.ok g → (∀ p n, B g p n → ∀ i < n, ¬ C.own g (p + BitVec.ofNat 64 i)) ∧ ∀ q, Img q → ¬ C.own g q) ∧
+  (∀ g, C.ok g → (∀ p n, B g p n → ∀ i < n, ¬ C.own g (p + BitVec.ofNat 64 i)) ∧ (∀ q, Img q → ¬ C.own g q) ∧
+    ∀ p n, B g p n → ∀ i < n, ¬ Img (p + BitVec.ofNat 64 i)) ∧
   ∀ tb g st, HeapPc A st.pc →
     C.rd tb g st = libRd rt (heapR A B g st.pc) st.data ∧
       C.wr tb g st = libWr rt (heapW A B g (tb + off) st.pc) st.data ∧
       (∀ P, C.call tb g st P ↔ AllocCallIn rt A C off tb B K g st P) ∧
       (C.call tb g st (fun _ _ ↦ True) → ∃ g' st', ∀ P, C.call tb g st P → P g' st')
+
+/-- **The library owns no byte of the image** in a state in order (`AllocCalls`' `Img`). -/
+theorem img_not_own [Host] {G : Type} {rt : Runtime} {A : AllocEntries} {C : LibCalls G} {off : BitVec 64}
+    {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop} {Img : BitVec 64 → Prop} (hA : AllocCalls rt A C off B K Img)
+    {g : G} (hok : C.ok g) {q : BitVec 64} (hq : Img q) : ¬ C.own g q :=
+  (hA.2.1 g hok).2.1 q hq
+
+/-- **No live block has a byte of the image** in a state in order (`AllocCalls`). -/
+theorem block_not_img [Host] {G : Type} {rt : Runtime} {A : AllocEntries} {C : LibCalls G} {off : BitVec 64}
+    {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop} {Img : BitVec 64 → Prop} (hA : AllocCalls rt A C off B K Img)
+    {g : G} (hok : C.ok g) {p : BitVec 64} {n : Nat} (hB : B g p n) {i : Nat} (hi : i < n) :
+    ¬ Img (p + BitVec.ofNat 64 i) :=
+  (hA.2.1 g hok).2.2 p n hB i hi
+
+/-- **The library hands out no byte of the image**: a block handed out from a state in order is the library's bytes
+there, or `Old`'s (`realloc`'s old block), so a byte of the image in it is `Old`'s. With `Old` empty (`malloc`,
+`calloc`, `posix_memalign`) the block has no byte of the image. -/
+theorem handed_img [Host] {G : Type} {rt : Runtime} {A : AllocEntries} {C : LibCalls G} {off : BitVec 64}
+    {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop} {Img : BitVec 64 → Prop} (hA : AllocCalls rt A C off B K Img)
+    {Old : BitVec 64 → Prop} {g g' : G} {m' : MachineData} {p : BitVec 64} {n : Nat} (hok : C.ok g)
+    (h : Handed C B Old g g' m' p n) {i : Nat} (hi : i < n) (hq : Img (p + BitVec.ofNat 64 i)) :
+    Old (p + BitVec.ofNat 64 i) :=
+  (h.2.2.1 i hi).1.resolve_left (img_not_own hA hok hq)
 
 /-! ## Every call: no byte of the caller's unmapped; the other functions; the library's text -/
 
