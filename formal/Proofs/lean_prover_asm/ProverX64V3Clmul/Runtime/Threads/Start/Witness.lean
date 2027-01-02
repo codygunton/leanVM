@@ -15,7 +15,7 @@ blocks (one size for each address), live keys and owned bytes, none of the hole 
 - `libCallAt_agree`: from a memory that agrees on a set `F` that holds its footprint, every return is one from the
   old memory with the same registers, agreeing with it on `F`: the old memory with the return's bytes of `F`, of the
   library after the call and of the library before it that the return maps merged in (`mergeIf`, `mergeL`);
-- `libCallAt_ret`: a call returns to the state `retWith` builds, its memory as it was, when that state meets the
+- `libCallAt_retW`: a call returns to the state `retWith` builds, its memory as it was, when that state meets the
   contract's post. The pthread calls and the allocations return an error, or nothing; `free` frees;
   `__errno_location` returns `tb + off`;
 - `libCallAt_retM`: the same with a memory that differs from the old one only on the call's footprint `W` and maps
@@ -291,7 +291,7 @@ theorem fatal_agree {lib : Int64 → Prop} {g : WLib Th} {st : MachineState} {P 
     · rw [hout q hH]; exact hn
 
 /-- **A call returns** to `retWith`'s state, its memory as it was, when that state meets the contract's post. -/
-theorem libCallAt_ret {g g' : WLib Th} {st : MachineState} {P : WLib Th → MachineState → Prop} {rax : BitVec 64}
+theorem libCallAt_retW {g g' : WLib Th} {st : MachineState} {P : WLib Th → MachineState → Prop} {rax : BitVec 64}
     (h : LibCallAt rt C0 l R W Rel Pre Post g st P) (hP : Post g' st.data (retWith st.data rax st.data.dmem).data) :
     P g' (retWith st.data rax st.data.dmem) :=
   let ⟨_, _, _, hdf, _, _, _, hpost⟩ := h
@@ -682,17 +682,17 @@ theorem start_ret (hS : StartApart A) {rt : Runtime} {lib : Int64 → Prop} {off
     ⟨⟨fun _ _ h ↦ h, fun _ h _ ↦ h⟩, fun _ h ↦ h⟩
   dsimp only [StartCallIn] at h
   rcases h with ⟨h, -⟩ | h | h | h | h | h <;> have hpc := h.1
-  · refine libCallAt_ret h ⟨?_, ?_⟩
+  · refine libCallAt_retW h ⟨?_, ?_⟩
     · rw [hkeep (by rw [hpc]; apart) (by rw [hpc]; apart)]; exact hlive
     · rw [hrax (by rw [hpc]; apart) (by rw [hpc]; apart)]; decide
-  · exact libCallAt_ret h (by rw [hkeep (by rw [hpc]; apart) (by rw [hpc]; apart)]; exact hlive)
-  · exact libCallAt_ret h (by rw [hkeep (by rw [hpc]; apart) (by rw [hpc]; apart)]; exact hlive)
-  · exact libCallAt_ret h (by rw [hkeep (by rw [hpc]; apart) (by rw [hpc]; apart)]; exact hlive)
-  · refine libCallAt_ret h ⟨?_, ?_, ?_⟩
+  · exact libCallAt_retW h (by rw [hkeep (by rw [hpc]; apart) (by rw [hpc]; apart)]; exact hlive)
+  · exact libCallAt_retW h (by rw [hkeep (by rw [hpc]; apart) (by rw [hpc]; apart)]; exact hlive)
+  · exact libCallAt_retW h (by rw [hkeep (by rw [hpc]; apart) (by rw [hpc]; apart)]; exact hlive)
+  · refine libCallAt_retW h ⟨?_, ?_, ?_⟩
     · rw [hkeep (by rw [hpc]; apart) (by rw [hpc]; apart)]; exact ⟨fun _ _ h ↦ h, fun _ h _ ↦ h⟩
     · rw [hkeep (by rw [hpc]; apart) (by rw [hpc]; apart)]; exact fun _ h ↦ h
     · rw [hrax (by rw [hpc]; apart) (by rw [hpc]; apart)]; decide
-  · refine libCallAt_ret h ⟨?_, fun h0 ↦ ?_⟩
+  · refine libCallAt_retW h ⟨?_, fun h0 ↦ ?_⟩
     · rw [hkeep (by rw [hpc]; apart) (by rw [hpc]; apart)]; exact hlive
     · have hr : reg (retSt A st).data .rax = 1#64 := by simp only [retSt, retWith_rax, hpc, true_or, ite_true]
       rw [hr] at h0
@@ -712,7 +712,7 @@ theorem alloc_ret (hS : StartApart A) {rt : Runtime} {off tb : BitVec 64} {g : W
   rcases h with h | h | h | h | h <;> have hpc := h.1
   · have hg : retG A g st = g.free (reg st.data .rdi) := by simp only [retG, hpc, ite_true]
     rw [hnm (by rw [hpc]; apart)]
-    refine libCallAt_ret h ?_
+    refine libCallAt_retW h ?_
     rw [hg]
     exact ⟨⟨fun p n hB hp ↦ ⟨hB, hp⟩, fun _ hk ↦ hk⟩, fun _ h ↦ .inl h, fun _ n hB ↦ ⟨fun _ h ↦ h.2 rfl,
       fun i hi ↦ .inr ⟨n, hB, i, hi, rfl⟩⟩⟩
@@ -728,7 +728,7 @@ theorem alloc_ret (hS : StartApart A) {rt : Runtime} {off tb : BitVec 64} {g : W
         simp only [retA, hpc, hok, ite_true]
       rw [hr]
       have ⟨_, hnl, hnw, hmap, hown⟩ := hok
-      refine libCallAt_ret h ⟨hkp, fun _ ↦ ?_⟩
+      refine libCallAt_retW h ⟨hkp, fun _ ↦ ?_⟩
       rw [retWith_rax]
       exact ⟨⟨.inr ⟨hok, rfl, rfl⟩, fun n' h ↦ (hnl n' h).elim,
         fun i hi ↦ ⟨.inl (hown i hi), fun ho ↦ ho.2 ⟨hok, i, hi, rfl⟩⟩, hmap, hnw⟩, mallocAt_aligned _⟩
@@ -738,16 +738,16 @@ theorem alloc_ret (hS : StartApart A) {rt : Runtime} {off tb : BitVec 64} {g : W
       exact libCallAt_retM h (fun _ hq ↦ setErrno_out hq) (fun q ↦ setErrno_isSome _ q _)
         ⟨hkp, fun h0 ↦ absurd (retWith_rax _ _ _) h0⟩
   · rw [hnm (by rw [hpc]; apart)]
-    refine libCallAt_ret h ?_
+    refine libCallAt_retW h ?_
     rw [hkeep (by rw [hpc]; apart) (by rw [hpc]; apart)]
     exact ⟨⟨fun _ _ h _ ↦ h, fun _ h ↦ h⟩, fun h0 ↦ absurd (hrax (by rw [hpc]; apart) (by rw [hpc]; apart)) h0⟩
   · rw [hnm (by rw [hpc]; apart)]
-    refine libCallAt_ret h ?_
+    refine libCallAt_retW h ?_
     rw [hkeep (by rw [hpc]; apart) (by rw [hpc]; apart)]
     exact fun _ _ ↦ ⟨fun _ ↦ ⟨⟨fun _ _ h _ ↦ h, fun _ h ↦ h⟩, fun _ _ ↦ rfl⟩,
       fun h0 ↦ absurd (hrax (by rw [hpc]; apart) (by rw [hpc]; apart)) h0⟩
   · rw [hnm (by rw [hpc]; apart)]
-    refine libCallAt_ret h ?_
+    refine libCallAt_retW h ?_
     rw [hkeep (by rw [hpc]; apart) (by rw [hpc]; apart)]
     have hr : reg (retSt A st).data .rax = 1#64 := by simp only [retSt, retWith_rax, hpc, or_true, ite_true]
     exact ⟨⟨fun _ _ h _ ↦ h, fun _ h ↦ h⟩, fun h0 ↦ absurd h0 (by rw [hr]; decide)⟩
@@ -815,7 +815,7 @@ theorem errno_ret {rt : Runtime} {off tb : BitVec 64} {g : WLib Th} {st : Machin
     {P : WLib Th → MachineState → Prop} (h : ErrnoCallIn rt C0 off tb g st P) :
     P g (retWith st.data (tb + off) st.data.dmem) := by
   dsimp only [ErrnoCallIn] at h
-  exact libCallAt_ret h ⟨rfl, by simp only [retWith_rax]⟩
+  exact libCallAt_retW h ⟨rfl, by simp only [retWith_rax]⟩
 
 /-! ## The futex -/
 
@@ -927,14 +927,14 @@ theorem wake_ret {rt : Runtime} {off tb : BitVec 64} {g : WLib Th} {st : Machine
     {P : WLib Th → MachineState → Prop} (h : FutexWakeIn rt C0 off tb g st P) :
     P g (retWith st.data 0#64 st.data.dmem) := by
   dsimp only [FutexWakeIn] at h
-  exact libCallAt_ret h ⟨rfl, .inl fun _ _ ↦ rfl⟩
+  exact libCallAt_retW h ⟨rfl, .inl fun _ _ ↦ rfl⟩
 
 /-- The witness's futex wait returns RAX `0`, the library's state and memory as they were. -/
 theorem wait_ret {rt : Runtime} {off tb : BitVec 64} {g : WLib Th} {st : MachineState}
     {P : WLib Th → MachineState → Prop} (h : FutexWaitIn rt C0 off tb g st P) :
     P g (retWith st.data 0#64 st.data.dmem) := by
   dsimp only [FutexWaitIn] at h
-  exact libCallAt_ret h ⟨rfl, .inl ⟨by simp only [retWith_rax], fun _ _ ↦ rfl⟩⟩
+  exact libCallAt_retW h ⟨rfl, .inl ⟨by simp only [retWith_rax], fun _ _ ↦ rfl⟩⟩
 
 /-! ## The witness's futex -/
 
