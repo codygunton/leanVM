@@ -62,21 +62,6 @@ section
 variable [Host] {rt : Runtime} {S Sr Sd : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E}
   {m0 : MachineData} {own : List (BitVec 64 × Nat)} {lines' : Nat → BitVec 64 × Nat} {k kg : Nat} {st s0 : MachineState}
 
-/-- **A division** of the recursive prover's code at directive `i`, with its rest. -/
-theorem div_rest (hp : Placed recCode k) {w : Width} (hw : w = .W32 ∨ w = .W64) {r : Reg64} {i : Nat} (hi : recCode[i]? = some (divDir w r)) (hpc : st.pc = Host.addrOf (k + i)) (hdx : reg st.data .rdx = 0)
-    (hne : low w (reg st.data r) ≠ 0) (hr : Reaches s0 st) {R : MachineState → Prop} (cont : ∀ st', st'.pc = Host.addrOf (k + (i + 1)) → st'.data.dmem = st.data.dmem → st'.data.df = st.data.df → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) →
-      rspOf st'.data = rspOf st.data → reg st'.data .rax = udivW w (reg st.data .rax) (reg st.data r) → reg st'.data .rdx = umodW w (reg st.data .rax) (reg st.data r) → Reaches s0 st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
-  obtain ⟨m, pc⟩ := st
-  change pc = _ at hpc
-  subst hpc
-  let qr : Nat → BitVec 64 := fun j ↦ if j = 0 then udivW w (reg m .rax) (reg m r) else umodW w (reg m .rax) (reg m r)
-  have hm : Match (Env.ofMachine m [] qr 0) (init []) m := match_ofMachine trivial trivial trivial trivial trivial
-  have h := step_div hw (i := 0) (j := 1) (placed_infix hp hi) hm (by rw [show m.regs.get64 .rdx = 0 from hdx]; rcases hw with rfl | rfl <;> rfl) hne rfl rfl
-  refine (eventually_reaches h).bind fun s ⟨⟨h1, h2⟩, hr'⟩ ↦ ?_
-  have hk : ∀ r, calleeSaved r = true → (afterDiv 0 1 (init [])).reg r = some (.reg r) := by intro r; cases r <;> decide
-  exact cont s h1 (h2.dmem_eq (Env.wf_nil _ _ _) rfl) h2.df (fun r hr ↦ h2.regs r _ (hk r hr)) (h2.regs .rsp (.reg .rsp) rfl) (h2.regs .rax (.var 0) rfl) (h2.regs .rdx (.var 1) rfl) (hr.trans hr')
-
 set_option maxHeartbeats 800000 in
 /-- **The buffer of the packs**: `G` groups of queries, `2 ^ h` packs of each. -/
 theorem packs_room (hp : Placed recCode k) (hmem : PosixMemalignSpec rt Sr) (hSr : Sr + (recFrame + 8) ≤ S) (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecImage S σ T pool wp tb cell sc a m0) (htb : sc.tbs 0 = tb)
