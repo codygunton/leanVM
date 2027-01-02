@@ -51,11 +51,12 @@ abbrev DrainEnd (m : MachineData) (Post : Ghost → DataMem → Prop) (out : Int
     (st : MachineState) : Prop :=
   stop st ∨ st.pc = out ∧ I st ∧ (∃ j < entryClosed, Waited (reg m .rdi) j st.data.dmem) ∧ ∃ γ, Post γ st.data.dmem
 
-/-- `t` is a successor of `s` at the host: an answer of the library at one of its entries, else a state the machine's
-step can reach (not all of its ends differ from `t`). -/
+/-- `t` is a successor of `s` at the host: an answer of the library at one of its entries, else an end of the machine's
+step, which has no failing branch (`All` of `True`) and not all of whose ends differ from `t`. -/
 def HostSucc (s t : MachineState) : Prop :=
   (Host.library.entry s.pc ∧ Host.library.ans s t) ∨
-    (¬ Host.library.entry s.pc ∧ ¬ (Executable.step Host.exe s .done).All (· ≠ t))
+    (¬ Host.library.entry s.pc ∧ (Executable.step Host.exe s .done).All (fun _ ↦ True) ∧
+      ¬ (Executable.step Host.exe s .done).All (· ≠ t))
 
 omit [Host] in
 /-- Every end of an effect is one of its ends. -/
@@ -74,7 +75,7 @@ theorem step1_succ {s : MachineState} {Q : MachineState → Prop} (h : step1 Hos
     step1 Host.exe s fun t ↦ Q t ∧ HostSucc s t := fun hb ↦ by
   rcases h hb with ⟨he, ha⟩ | ⟨he, hm⟩
   · exact .inl ⟨he, fun t ht ↦ ⟨ha t ht, .inl ⟨he, ht⟩⟩⟩
-  · exact .inr ⟨he, all_ends hm fun t ht ↦ .inr ⟨he, ht⟩⟩
+  · exact .inr ⟨he, all_ends hm fun t ht ↦ .inr ⟨he, Sym.all_mono (fun _ _ ↦ trivial) hm, ht⟩⟩
 
 /-- **An answer to the call of `drain` at `st₀`**, at this host: for every instance whose premises hold, whose opening
 `o` reaches `st₀` through states of `J` (so `st₀` is this site's call, on `o`'s memory), and whose site is at `st₀`
