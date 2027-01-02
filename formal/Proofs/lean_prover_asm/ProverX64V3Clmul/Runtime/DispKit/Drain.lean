@@ -62,6 +62,19 @@ public theorem callRegsOk_krW {K : DispSite} {rs : List (Reg64 × Sym)} {kr : Li
   · exact List.mem_cons_of_mem _ hx
   · exact hx
 
+/-- The registers after `drain`'s call need no others of the head's walk. -/
+public theorem callRegsOk_but {K : DispSite} {rs : List (Reg64 × Sym)} {kr : List Reg64} {P : Reg64 → Bool} (h : callRegsOk K rs kr = true) (hP : ∀ q ∈ K.callRegs, ¬P q.1 = true) :
+    callRegsOk K (rs.filter fun q ↦ !P q.1) kr = true := by
+  unfold callRegsOk at h ⊢
+  refine List.all_eq_true.mpr fun r hr ↦ ?_
+  have h1 := Bool.and_eq_true_iff.mp (List.all_eq_true.mp h r hr)
+  refine Bool.and_eq_true_iff.mpr ⟨h1.1, ?_⟩
+  have h2 := h1.2
+  split at h2
+  · obtain ⟨q, hq, e⟩ := List.any_eq_true.mp h2
+    exact List.any_eq_true.mpr ⟨q, List.mem_filter.mpr ⟨hq, by rw [of_decide_eq_true e]; simpa using hP r hr⟩, e⟩
+  · exact h2
+
 public section
 
 variable [Host] {c : DispCtx} {K : DispSite} {lines : Nat → BitVec 64 × Nat}
