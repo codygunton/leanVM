@@ -523,6 +523,8 @@ a stop that the claims may reach (`DrainStop`, which names `Host.refuses` for a 
 holds of the memory for some ghost state. (This memory is a view: it agrees with the real one on every byte that the runtime does not own; workers that did not join can still be
 inside the C library, LibraryView in `TCB-runtime.md`.)
 
+And `Post` holds the FIRST time after `o` that the wait is over (`Over`), if no claim stopped before: the machine goes on from no state with `Over`. So a state with `Over` and without `Post` is no way to a later end.
+
 The job's `Post` must hold for every real end, not only for the machine's: the claims' stacks and the counts are others (`EndMem`), and the pool's threads may have
 started late, slept or woken (`Late`). So a `Post` that states a byte of a worker's stack or record, of another worker's thread-local words, of the runtime's memory or
 of memory that was unmapped, other than in a block that the job holds, cannot be proved. This is intended: the contract would be false for it.
@@ -549,7 +551,9 @@ def DrainSpecMachine [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : N
       D.SlotsOk ∧ ∃ (X : Type) (Inv : X → Conf → Prop) (fp : X → Conf → Nat → Foot), @Safe (Host.because short) D (fun γ M ↦ ∀ j < entryClosed, ∀ d, EndMem S T stk m j M d →
         ∀ σ' d', Late rt T wp tbs γ.rt d σ' d' → Post { γ with rt := σ' } d') X Inv fp) →
     Eventually (step1 Host.exe) (fun st ↦ DrainStop stop st ∨
-      st.pc = out ∧ I st ∧ (∃ j < entryClosed, Waited (reg m .rdi) j st.data.dmem) ∧ ∃ γ, Post γ st.data.dmem) o
+      st.pc = out ∧ I st ∧ (∃ j < entryClosed, Waited (reg m .rdi) j st.data.dmem) ∧ ∃ γ, Post γ st.data.dmem) o ∧
+      let Over := fun st : MachineState ↦ st.pc = out ∧ I st ∧ ∃ j < entryClosed, Waited (reg m .rdi) j st.data.dmem
+      step1 Host.exe o (Eventually (fun s P ↦ ¬ Over s ∧ step1 Host.exe s P) fun st ↦ DrainStop stop st ∨ Over st ∧ ∃ γ, Post γ st.data.dmem)
 
 /-- **The pool's dispatch contract**, for every job: `DrainSpecMachine`. -/
 abbrev DrainSpec [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : Prop := DrainSpecMachine rt S cell off

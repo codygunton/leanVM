@@ -91,7 +91,7 @@ theorem tlm_dispatch (hd : DrainSpecMachine rt S cell off)
   refine (hd T job 0 σ tbs lines (fun γ d => LocalReal
     (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop (fun _ => 0) m.dmem) True t.ClaimW (t.ClaimQ d0) γ d)
     slot out priv J₀ I (fun short st => @ClaimStop (Host.because short) (@ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls (Host.because short) kf) st ∨ stop st) μ _ o m hA.pre hA.cellEq hA.rtAt hA.tls hA.cells hA.loc hA.there hA.room hA.entry0
-    hA.exited0 hopen hA.quiet (hC.ok hA.stops) fun short stk mem P => ⟨hA.slots stk mem, ?_⟩).mono fun st h => h.imp hC.drain ?_
+    hA.exited0 hopen hA.quiet (hC.ok hA.stops) fun short stk mem P => ⟨hA.slots stk mem, ?_⟩).1.mono fun st h => h.imp hC.drain ?_
   · exact @LocalJob.dispatch (Host.because short) _ _ _ _ _ _ _ _ ((hA.restop (hC.ok hA.stops short)).entry stk mem) P
       (@tlm_local (Host.because short) _ _ _ _ _ _ _ hp hkr hka hkf ((hS stk mem P).1.because short _ fun _ => .inr) (fun _ => .inl) (hS stk mem P).2)
   · rintro ⟨hpc, hi, ⟨j, -, hw⟩, γ, hγ⟩

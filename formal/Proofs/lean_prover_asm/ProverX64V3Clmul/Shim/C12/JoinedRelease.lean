@@ -98,7 +98,7 @@ theorem joinedDispatchReleaseAt_holds [Host] {code : List Directive} {K : DispSi
   have hrun := hd T job 0 σ c.X.tbs lines post ctx.Slot (Host.addrOf (k + K.back + w)) priv J
     (Quiet.Inv ctx (k + K.back) tb) (fun _ _ ↦ False) μ wp o m hpre hcellE hrt htls hready.2.1 hloc hthere hroom
     (by rw [hrdi]; exact hjoin.entry) (by rw [hrdi]; exact hjoin.exited) hopen (by rw [hrdi]; exact hqw) (fun _ ↦ hstops) hsafe
-  refine hrun.mono fun u hu ↦ ?_
+  refine hrun.1.mono fun u hu ↦ ?_
   rcases hu with hfalse | ⟨hpcu, hIu, ⟨j, hj, hwj⟩, γ, hγ⟩
   · exact hfalse.elim fun _ h ↦ h.2.elim
   obtain ⟨hres, hrtu, hthr, ⟨ls, htlsu, hoffu⟩, hmapu, hkeep, hfix, hwok, hidsu, hlivep, hthrl⟩ := hγ
