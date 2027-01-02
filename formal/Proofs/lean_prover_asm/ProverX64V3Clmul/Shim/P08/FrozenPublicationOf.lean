@@ -126,7 +126,7 @@ def ExecutorObjects (c : Call) : Prop :=
     ∀ o ∈ [((reg c.m .rdi, 296) : HeapBlock), (reg c.m .rsi, 216), (reg c.m .r8, 48)], ∀ q, InRange o.1 o.2 q → ¬ InRegions execRest.readOnly q
 
 /-- **No own instruction of `cpu::prove` before 67 or of `prove_execution` before 112 is at the return address of the call.** The text has the return address among its exits. -/
-def ReturnOutside [Host] (c : Call) : Prop := RetOutside c.kp c.ke (retOf c.m)
+def ReturnOutside (c : Call) : Prop := RetOutside c.kp c.ke (retOf c.m)
 
 end
 

@@ -71,7 +71,7 @@ theorem program_execution_path_ends_on [shape : ProverAsm.Model.End.Repr.CallSha
     (fun n _ ↦ (show r 0 = ⟨(progCtx kp rt T σ m).m0, Host.addrOf (progCtx kp rt T σ m).k⟩ from h0) ▸ hr.runs (Nat.zero_le n)) (I.atProve hM kp) (publish_start I.pre I.shared I.apart hρ L.path) I.loaded I.tables
     (fun _ _ _ _ ↦ trivial) (fun _ _ _ _ _ ↦ trivial) (fun _ _ _ _ ↦ trivial)
     hrep fun hz h hR hM' ↦ poolStart_of_known (b := progCtx kp rt T σ m) (runCode hl hm hke) B hr hbase hz h hR hM').at_start
-      fun hd h ↦ h.setup (runCode hl hm hke) B hr fun hu ↦ hN (hd hu)
+      fun hd h ↦ h.setup (runCode hl hm hke) B hr hbase fun hu ↦ hN (hd hu)
 
 /-- **One given execution of a Rust caller's call of `cpu::prove`** from its entry, with a program in memory (`ProgramCall`) in the layout `shape`, on one path. -/
 theorem program_execution_path_on [shape : ProverAsm.Model.End.Repr.CallShape] {rt : Runtime} {T : Nat} {H : BitVec 64 → Prop}

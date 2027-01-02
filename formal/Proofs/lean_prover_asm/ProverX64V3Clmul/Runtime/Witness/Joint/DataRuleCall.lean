@@ -41,7 +41,7 @@ theorem dataRule_joint : ∃ (k : Nat) (σ : RtState) (m : MachineData), Placed 
   have hoff : ∀ q, InRange 0x20002000#64 296 q → ¬ scratchRet mCpy (64 + 8) q ∧ ¬ sT.own q := fun q hq ↦
     area_off hs (A := 0x20002000) (n := 296) (by decide) (by decide) hq
   refine ⟨k, sT, mCpy, hk, h2, wrt_fixes 64 (by decide) (by decide),
-    step1_mono (got_edge (S := 64) (l := "memcpy") hk (by decide) (by decide +kernel) memcpy_ok h2 rfl) fun c e ↦ ?_⟩
+    step1_mono (got_edge (S := 64) (i := 2631) (l := "memcpy") hk (by decide) (by decide +kernel) memcpy_ok h2 rfl) fun c e ↦ ?_⟩
   have ed : reg c.data .rdi = 0x20002000#64 := e.args .rdi (by simp)
   have es : reg c.data .rsi = 0x20003000#64 := e.args .rsi (by simp)
   have en : reg c.data .rdx = 296#64 := e.args .rdx (by simp)

@@ -95,7 +95,7 @@ structure TFrame (t : Tbl) (Q : Parts) (F tls sf : BitVec 64) (h : VecHdr) (n en
   wP : WordAt m.dmem (slot F 152) 8 Q.P
 
 section
-variable [Host]
+variable [Kraken.Labels]
 
 /-- **What a tasks' loop keeps**, the runtime at `σ`, the tasks' `Vec` `h` (of 32-byte tasks), memory `d`: the runtime's
 state; the tasks' block live and below `2^63` bytes; the frame and the stack below it (`low`) data memory that the runtime
@@ -165,12 +165,12 @@ structure RTab (tb : Tbl) (m0 : MachineData) (Kr Z : BitVec 64 → Prop) (B : Li
   bBuf : ∀ b ∈ hc0.block 24, b ∈ B
   bChunks : ∀ c < c0, (cp0 c, tb.cb) ∈ B
 
-omit [Host] in
+omit [Kraken.Labels] in
 /-- A block that is neither the table's chunks' buffer nor one of its `c0` chunks. -/
 def OtherBlk (tb : Tbl) (hc0 : VecHdr) (c0 : Nat) (cp0 : Nat → BitVec 64) (b : BitVec 64 × Nat) : Prop :=
   b ∉ hc0.block 24 ∧ ∀ c < c0, b ≠ (cp0 c, tb.cb)
 
-omit [Host] in
+omit [Kraken.Labels] in
 /-- **The job's sources at the entry** `m0`: chunk `c` of part `p` holding its rows at `src p c`, each row read as `SrcRow`
 with the bytes `bytes`; its `Vec`'s words, its rows and its part's offsets in blocks of `B`, none of them the table's chunks'
 buffer or one of its chunks (`OtherBlk`). The last is Rust's ownership: `RowSet::append` takes `&mut self` and the parts as
@@ -212,11 +212,11 @@ structure XTls (K : BitVec 64 → Prop) (d : DataMem) : Prop where
   off : WordAt d (addrOf inTaskTlsld + 8#64) 8 0
   keep : ∀ i < 16, K (addrOf inTaskTlsld + BitVec.ofNat 64 i)
 
-omit [Host] in
+omit [Kraken.Labels] in
 /-- The `XOR` table's length in the `RowSet` `sf`. -/
 def xorLen (sf : BitVec 64) : BitVec 64 := sf + BitVec.ofNat 64 (Tbl.xor.H + 24)
 
-omit [Host] in
+omit [Kraken.Labels] in
 /-- The word that the stack holds at `F + 8` at the entry `m`. -/
 def tls0 (F : BitVec 64) (m : MachineData) : BitVec 64 := BitVec.ofNat 64 (wordOf m.dmem (slot F 8) 8)
 
@@ -350,7 +350,7 @@ def TG.Wr (tb : Tbl) (sf : BitVec 64) (g : TG) (q : BitVec 64) : Prop :=
   InRange (sf + BitVec.ofNat 64 tb.H) 32 q ∨ InRegions (g.hc0.block 24) q ∨ ∃ c < g.c0, InRange (g.cp0 c) tb.cb q
 
 section
-variable [Host]
+variable [Kraken.Labels]
 
 /-- A byte of a worker's scratch (its cell or its lines), after `n` tables: off the frame, the stack below it and the saved
 registers' words, off the later tables' kept bytes, the pool's memory at the entry `m0`, `IN_TASK` and the runtime's GOT
