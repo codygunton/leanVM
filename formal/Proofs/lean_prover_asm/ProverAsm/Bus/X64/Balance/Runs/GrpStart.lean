@@ -51,7 +51,7 @@ theorem grpCtx_of {S0 Sw offS : Nat} (hB : BusCalls c.rt S0 Sw c.tb c.cell offS)
     grow := placed_at hB (d := 10) (i := 13) rfl rfl
     malloc := hmal.up (by omega)
     realloc := hre.up (by omega)
-    sortFew := fun xs _ σ ↦ (sort_holeX pairAt_mapped (X := fun _ _ ↦ True) (fun _ _ h ↦ h) (fun rt σ m hm ↦ InsUU.insertion_uu_nostop hins σ xs m hm.1) c.rt σ).spec
+    sortFew := fun xs _ σ ↦ (sort_holeX pairAt_mapped (X := fun _ _ ↦ True) (fun _ _ h ↦ h) c.rt (fun _ _ σ m hm ↦ InsUU.insertion_uu_nostop hins σ xs m hm.1) σ).spec
     sortMany := fun xs hx σ ↦ (IpnUU.ipnsort_few hipn (by omega) c.rt hx σ).spec
     stack := by omega
     mem := List.mem_append_right _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_left _ (by rw [vb, ite_eq_right (by omega)]; exact List.mem_singleton_self _))))
