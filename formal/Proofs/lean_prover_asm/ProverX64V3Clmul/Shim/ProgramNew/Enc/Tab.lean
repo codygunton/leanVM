@@ -74,7 +74,7 @@ theorem ks_usize {d : DataMem} {a : BitVec 64} {xs : List LeanVM.Parameters.K} (
 /-! ## `TABLES` built -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`TABLES` built**: its first table's buffer `buf` (at `TABLES + 8`), live, one of its
 buffers, of `2^16` powers of `g` (its length, at `TABLES + 16`). -/
@@ -105,7 +105,7 @@ theorem built_tables {σ : RtState} {d : DataMem} (ht : GPowTablesAt σ d)
 end
 
 section
-variable [Kraken.Labels] (rt : Runtime) (r : Run)
+variable [Host] (rt : Runtime) (r : Run)
 
 /-- **At `tab j b`**: the inner facts with `TABLES` built; ghost `74` its first table's buffer. -/
 def Ptab (pc j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -199,7 +199,7 @@ theorem callEdge_writes {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {A 
   exact hcok.1.1.1.1.2
 
 /-- RDI at a call of `g_pow` on the offset in ghost `q`. -/
-theorem rdi_of [Kraken.Labels] {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy d)
+theorem rdi_of [Host] {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy d)
     {q e : Nat} (h : rdiOk q Sy = true) (hq : env.vars q = BitVec.ofNat 64 e) (he : e < 2 ^ 32) :
     (reg d .rdi).toNat % 2 ^ 32 = e := by
   have he64 : e < 2 ^ 64 := lt_trans he (by decide)
@@ -391,7 +391,7 @@ end
 /-! ## The edge to the stores -/
 
 /-- The address the stores compute for tuple word `k`. -/
-theorem stAddr_eval [Kraken.Labels] (env : Env) (k : Nat) :
+theorem stAddr_eval [Host] (env : Env) (k : Nat) :
     (stAddr k).eval env = env.vars 48 + env.vars 32 * 8#64 + BitVec.ofNat 64 k * env.vars 46 := by
   have hrdx : ∀ k, (stRdx k).eval env =
       env.vars 48 + env.vars 32 * 8#64 + BitVec.ofNat 64 k * env.vars 46 := by

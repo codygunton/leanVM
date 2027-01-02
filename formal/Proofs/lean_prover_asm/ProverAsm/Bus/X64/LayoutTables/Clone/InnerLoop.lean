@@ -24,7 +24,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- At `iv i`: key `i`'s copy, its length (23) and buffer (32), the node so far. -/
-def Piv [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (h : Nat) (n : Node)
+def Piv [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (h : Nat) (n : Node)
     (i : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ ∃ key, (keysOf n)[i]? = some key ∧ (g 23).toNat = key.2.1.length ∧
     g 32 ≠ 0 ∧ (g 32).toNat % 8 = 0 ∧ key.2.1.length < 2 ^ 63 ∧
@@ -37,7 +37,7 @@ def σv (i : Nat) : List (Nat × Sym) := [(36, srcVal i 0), (37, srcVal i 1), (3
 
 /-- After child `i + 1`'s clone `c`: its root (33), height (34) and count (35), key `i`'s copy and
 value; the node so far, the clone's blocks spare. -/
-def Pch [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (h : Nat) (n : Node)
+def Pch [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (h : Nat) (n : Node)
     (i : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ ∃ key c e, (keysOf n)[i]? = some key ∧ (g 23).toNat = key.2.1.length ∧
     g 32 ≠ 0 ∧ (g 32).toNat % 8 = 0 ∧ key.2.1.length < 2 ^ 63 ∧

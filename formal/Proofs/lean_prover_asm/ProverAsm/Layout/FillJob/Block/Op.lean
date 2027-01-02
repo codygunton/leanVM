@@ -80,7 +80,7 @@ theorem OpAt.set_byte {d : DataMem} {a : BitVec 64} {o : Nat} {k : E} (h : OpAt 
 
 
 section
-variable [Kraken.Labels] {env : Env} {r : Nat}
+variable [Host] {env : Env} {r : Nat}
 
 /-- **The `Op` whose tag byte is `2`** (`cmpb $2`) is a `SET`. -/
 theorem OpAt.set_of_tag {op : Op} (h : OpAt env.mem0 (env.base r) op)

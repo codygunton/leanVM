@@ -7,6 +7,7 @@ public import ProverAsm.Contract.Prove.ReadyState
 public import ProverAsm.Runtime.LibcWitness.AnyHost
 import ProverX64V3Clmul.Shim.Main
 import ProverAsm.Heavy
+public meta import ProverAsm.Contract.Prove.ImageListsAll
 
 /-!
 # The clauses at Prove's entry, for its whole image
@@ -88,9 +89,9 @@ structure HostFacts [Kraken.Labels] (G C : Label → Nat) : Prop where
   near : ∀ j ∈ proveImageAll.jumps, ∀ l ∈ j.2, (addrOf l).toNat < 2 ^ 31
   cxa : CxaThreadAtexitLinked
 
-theorem syms_got : ∀ b ∈ runtimeSyms, b ∉ proveImageAll.got ++ proveImageAll.weak := by decide +kernel
+theorem syms_got : ∀ b ∈ runtimeSyms, b ∉ proveImageAll.got ++ proveImageAll.weak := by heavy_decide
 
-theorem syms_nodup : runtimeSyms.Nodup := by decide +kernel
+theorem syms_nodup : runtimeSyms.Nodup := by heavy_decide
 
 /-! ## The memory -/
 
@@ -127,6 +128,7 @@ theorem stack_low {n : Nat} (hn : n ≤ 0x4000) :
 /-- The entry's state: `EntryLoaded`'s with this memory. -/
 def mP (G C : Label → Nat) : MachineData where
   regs := { rsp := 0x40000008, rdi := 0x28000000, rsi := 0x28000300 }
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
   dmem := dP G C
 
 theorem dP_get (p : BitVec 64) :
@@ -229,7 +231,7 @@ def zeroLabels : List Label :=
 omit [Kraken.Labels] in
 /-- No piece has one of these labels. -/
 theorem zero_off : ∀ k ∈ zeroLabels.map NativeRustc.ElfWitness.labelKey,
-    k ∉ pieceLabels.map NativeRustc.ElfWitness.labelKey := by decide +kernel
+    k ∉ pieceLabels.map NativeRustc.ElfWitness.labelKey := by heavy_decide
 
 omit [Kraken.Labels] in
 theorem zero_labels : ∀ l ∈ zeroLabels, l ∈ proveLabels := fun l hl => by
@@ -300,7 +302,7 @@ theorem tls_zero {A n : Nat} (h : 0x30000000 ≤ A ∧ A + n ≤ 0x31000000)
 omit [Kraken.Labels] in
 theorem locals_ne : ((scratchDtpoffLabel, scratchCellBytes) : Label × Nat) ≠ (workerIdDtpoffLabel, 8) ∧
     ((scratchDtpoffLabel, scratchCellBytes) : Label × Nat) ≠ (inTaskDtpoffLabel, 1) ∧
-    ((scratchDtpoffLabel, scratchCellBytes) : Label × Nat) ≠ (spawnHooksDtpoffLabel, 16) := by decide +kernel
+    ((scratchDtpoffLabel, scratchCellBytes) : Label × Nat) ≠ (spawnHooksDtpoffLabel, 16) := by heavy_decide
 
 /-- A thread-local besides `SCRATCH` is `0`. -/
 theorem cell_zero (hF : HostFacts G C) {l : Label} {k : Nat} (hc : (l, k) ∈ proveImageAll.locals)
@@ -439,7 +441,7 @@ omit [Kraken.Labels] in
 /-- `POOL`'s panics, std's lock and the other statics that `first_state` needs are among the labels with zeros. -/
 theorem zero_mem : (globalPanicCountLabel ∈ zeroLabels ∧ envLockLabel ∈ zeroLabels ∧ minStackDlsymLabel ∈ zeroLabels) ∧
     spawnMinLabel ∈ zeroLabels ∧ hrkAvail ∈ zeroLabels ∧ hrkInsecure ∈ zeroLabels ∧ hrkDevice ∈ zeroLabels := by
-  decide +kernel
+  heavy_decide
 
 theorem first_state (hF : HostFacts G C) : FirstState proveImageAll tbP (dP G C) where
   once := prove_onceAt (holds hF) hF.data

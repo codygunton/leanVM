@@ -19,7 +19,7 @@ open ProverX64V3Clmul.Pool.ParallelPoolClosure02
 @[expose] public section
 
 /-- **What the name's text takes of the image**: the template's bytes and the formatter's constants, read-only. -/
-structure NameText [Kraken.Labels] (Sc : Nat) (σ : RtState) (c P tb : BitVec 64) (m : MachineData) : Prop where
+structure NameText [Host] (Sc : Nat) (σ : RtState) (c P tb : BitVec 64) (m : MachineData) : Prop where
   template : ReadOnly Sc σ c P tb m (addrOf poolNameTemplateLabel, 12)
   bytes : BytesAt m.dmem (addrOf poolNameTemplateLabel) (fmtTemplate namePieces)
   regions : ∀ r ∈ fmtConstRegions, ReadOnly Sc σ c P tb m r
@@ -34,7 +34,7 @@ variable [Host] {k : Nat} {rt : Runtime} {Sc : Nat} {σ σ1 : RtState} {c P tb p
 
 omit [Host] in
 /-- Read-only bytes, during the turn. -/
-theorem TurnAt.ro_text [Kraken.Labels] (hi : TurnAt rt Sc σ c P tb off T m p wp i σ1 tbs Bs R d) {a : BitVec 64} {n : Nat}
+theorem TurnAt.ro_text [Host] (hi : TurnAt rt Sc σ c P tb off T m p wp i σ1 tbs Bs R d) {a : BitVec 64} {n : Nat}
     {bs : List UInt8} (hr : ReadOnly Sc σ c P tb m (a, n)) (hn : bs.length = n) (hb : BytesAt m.dmem a bs) :
     BytesAt d.dmem a bs := fun j hj ↦ by
   have h1 : a.toNat + n ≤ 2 ^ 64 := hr.2.1

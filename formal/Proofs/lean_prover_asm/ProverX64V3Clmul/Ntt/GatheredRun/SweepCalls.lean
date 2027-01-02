@@ -79,7 +79,7 @@ def Slot (m0 : MachineData) (r : BitVec 64 × Nat) : Prop :=
 namespace LoopCx
 
 /-- **In the layers of the window's first block**, at the machine state `m`, from the memory `e0` at 1002. -/
-structure InS [Kraken.Labels] (X : LoopCx) (ws : List (Nat × BitVec 64)) (G : Nat → Nat → K) (e0 : DataMem)
+structure InS [Host] (X : LoopCx) (ws : List (Nat × BitVec 64)) (G : Nat → Nat → K) (e0 : DataMem)
     (m : MachineData) : Prop where
   r15 : reg m .r15 = X.y.pass
   df : m.df = false
@@ -136,7 +136,7 @@ def BlockCall [Host] (r N : Nat) : Prop :=
       ∀ q, calleeSaved q = true → reg s.data q = reg st.data q) st
 
 /-- **What a leaf's entry has**, for the block of `n` bytes at `p`. -/
-structure LeafAt [Kraken.Labels] (X : LoopCx) (S : Nat) (m : MachineData) (p : BitVec 64) (n : Nat) : Prop where
+structure LeafAt [Host] (X : LoopCx) (S : Nat) (m : MachineData) (p : BitVec 64) (n : Nat) : Prop where
   align : (rspOf m).toNat % 16 = 8
   stack : StackOk m S
   up : ∀ q, scratchRet m S q → scratchRet X.m0 X.D.S q

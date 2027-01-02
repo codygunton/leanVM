@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.DrainCause
 public import ProverX64V3Clmul.KeccakGkr.OpenFolds.Blocks
 public import ProverX64V3Clmul.KeccakGkr.SlotSlices.Dispatch
 import ProverAsm.Heavy
@@ -157,17 +158,22 @@ variable {off : Nat} {wp : BitVec 64} {σ : RtState} {lines : Nat → BitVec 64 
     (∀ q, J q → ¬ scratch D.m (D.S + drainFrame) q ∧ ¬ D.Id q ∧ ¬ D.Barred q ∧ OffRt D.σ D.T D.tbs D.off D.lines q) ∧
     ∀ t < y.gs.length, ∀ q, InRange (y.outA t) 56 q → ¬ D.Fixed q
 
+/-- The job's memory does not name the cause of a refusal. -/
+theorem JobIn.because (h : JobIn k y rt S S' R job J e) (short : Prop) : @JobIn K (Host.because short) k y rt S S' R job J e :=
+  @JobIn.mk K (Host.because short) _ _ _ _ _ _ _ _ _ h.data h.entry h.tasks h.room h.budget h.lay h.outNw h.read h.out
+
 /-- **The folds' dispatch**: a claim stops, or the site is at `out` in a state of `I`, the wait over, and group `t`'s place in the output holds the `BitFold` of the group's
 row; the blocks are those that the claims kept (`SlotReal`). -/
 theorem dispatch_of (hd : DrainSpecMachine rt S cell off) (hA : DispatchAt rt S T tbs off job cell σ lines wp o m slot priv out J₀ I stp)
-    (walk : ∀ x : Ctx K, x.Ok → x.stp = stp → x.Go (Done x) (x.y.segsN x.start (x.stop - x.start)) [] ⟨x.m0, Host.addrOf (k + 0)⟩)
+    {N : Host → MachineState → Prop} (hok : ∀ short, StopsOk (orCause N stp short)) (hN : ∀ st, DrainStop (orCause N stp) st → stp st)
+    (claims : ∀ short, @ClaimRunSlots (Host.because short) rt S T tbs False job cell J Slots.none (fun _ ↦ R) (outW y) (foldsQ y) (fun c ↦ y.segsN c.start (c.stop - c.start)) (orCause N stp short) m.dmem)
     (hj : JobIn k y rt S S' R job J m.dmem)
     (hJ : ∀ stk mem, JobPlace y (dispOf rt S T tbs off job cell σ lines 0 m slot priv stp stk mem) J) (hhu : HoleUnmapped m.dmem) :
     Eventually (step1 Host.exe) (fun st ↦ stp st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ γ, SlotReal (dispOf rt S T tbs off job cell σ lines 0 m slot priv stp (fun _ ↦ 0) m.dmem) False False Slots.none (outW y) (foldsQ y) γ st.data.dmem) ∧
       ∀ t < y.gs.length, ∃ T N, FoldAt st.data.dmem (y.outA t) (y.row t) T N) o := by
-  refine (ClaimRunSlots.dispatch hd hA (claims_of walk hj) (folds_use hj) (fun stk mem ↦ ?_) hhu fun h ↦ h.elim).mono fun st h ↦
-    h.imp_right fun ⟨h1, h2, h3, γ, h4⟩ ↦ ⟨h1, h2, h3, ⟨γ, h4⟩, fun t ht ↦ ?_⟩
+  refine (ClaimRunSlots.dispatch hd hA hok claims (folds_use hj) (fun stk mem ↦ ?_) hhu fun h ↦ h.elim).mono fun st h ↦
+    h.imp (hN st) fun ⟨h1, h2, h3, γ, h4⟩ ↦ ⟨h1, h2, h3, ⟨γ, h4⟩, fun t ht ↦ ?_⟩
   · obtain ⟨P1, P2, P3⟩ := hJ stk mem
     have hn := hj.tasks
     refine ⟨P1, P2, fun c q _ hq ↦ .inl (hj.read q hq).1, fun c q hc ⟨t, h1, h2, h3⟩ ↦ ?_⟩

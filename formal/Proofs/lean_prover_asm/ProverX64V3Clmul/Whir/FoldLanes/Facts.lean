@@ -106,7 +106,7 @@ theorem wd_of {d : DataMem} {a v : BitVec 64} (h : ∀ j < 8, d.get? (a + BitVec
 theorem wd_congr {d d' : DataMem} {a : BitVec 64} (h : ∀ j < 8, d'.get? (a + BitVec.ofNat 64 j) = d.get? (a + BitVec.ofNat 64 j)) : wd d' a = wd d a := by
   rw [wd, wd, wordOf_congr h]
 
-theorem load_wd [Kraken.Labels] {env : Env} {r off : Nat} {a : BitVec 64} (ha : env.base r + BitVec.ofNat 64 off = a)
+theorem load_wd [Host] {env : Env} {r off : Nat} {a : BitVec 64} (ha : env.base r + BitVec.ofNat 64 off = a)
     (hm : ∀ j < 8, (env.mem0.get? (a + BitVec.ofNat 64 j)).isSome) : env.load r off 8 = wd env.mem0 a :=
   LibcWitness.load_of_wordAt ⟨by rw [ha]; exact hm, by rw [ha]⟩
 

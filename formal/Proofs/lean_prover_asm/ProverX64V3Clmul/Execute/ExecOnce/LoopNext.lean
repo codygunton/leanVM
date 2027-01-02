@@ -40,7 +40,7 @@ public section
 theorem ok_c852' : edgeOk2 σ492 c852 lp79 13 wk852.S0 lim0 = true := ok_c852F
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- `cmpq $0` on a ghost. -/
 theorem cmp0E {j : Nat} : (SBool.cmp .eq .W64 (.var j) (.lit 0)).eval E = decide (E.vars j = 0#64) := by

@@ -49,7 +49,7 @@ theorem blocks_links (h : SegHdrs) : h.blocks = linksBefore h ++
       HashTable.block 16 h.cx.ctrl h.cx.t.mask ++ h.lv) ++ [] := by
   simp [SegHdrs.blocks, linksBefore, List.append_assoc]
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {d d' : DataMem}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {d d' : DataMem}
   {sa F : BitVec 64} {h : SegHdrs} {s : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64}
   {n : Nat} {gh : GPowHdr} {tb : Option GPowHdr} {m m' : MachineData}
 

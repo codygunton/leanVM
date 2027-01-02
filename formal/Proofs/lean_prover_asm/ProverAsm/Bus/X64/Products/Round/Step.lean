@@ -54,7 +54,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' σ'' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {g : ProductsArgs} {m0 m m' : MachineData} {rw' : List (BitVec 64 × Nat)}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' σ'' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {g : ProductsArgs} {m0 m m' : MachineData} {rw' : List (BitVec 64 × Nat)}
   {lines lines' : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)}
 
 /-- **The openings' blocks are live at each cut**: they are none of the blocks that the call takes, and no scratch line. -/
@@ -143,10 +143,10 @@ theorem InRound.move (h : InRound rt S σ T pool wp tb cell sc g m0 j r n x y c 
 variable (H : Home rt S σ T pool wp tb cell sc (g.taken ++ g.ps.proofBlock) rw' (g.regions m0) m0) (hr : ∀ b ∈ (reg m0 .rdx, TranscriptTier.psSize) :: psRest g, b ∈ rw') (hl : ∀ b ∈ psRest g, b ∈ σ.live)
 include H hr hl
 
-omit [Kraken.Labels] H hr hl in
+omit [Host] H hr hl in
 theorem held_subT {b : BitVec 64 × Nat} (hb : b ∈ roundHeldT g B P R) : b ∈ roundBlocksT g B P R := (List.mem_append.mp hb).elim (fun h ↦ List.mem_append_left _ (List.mem_append_left _ h)) (List.mem_append_right _)
 
-omit [Kraken.Labels] H hr hl in
+omit [Host] H hr hl in
 theorem held_sub {b : BitVec 64 × Nat} (hb : b ∈ roundHeld g B P R L) : b ∈ roundBlocks g B P R L := (List.mem_append.mp hb).elim (fun h ↦ List.mem_append_left _ (List.mem_append_left _ h)) (List.mem_append_right _)
 
 /-- **A round's state across a step that changes trees** and leaves the `ProverState` alone. -/

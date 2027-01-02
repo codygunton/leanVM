@@ -33,7 +33,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The read-only data that the code from 820 on needs**: the `call` slot of the vtable of `replicate`'s job, and
 `IN_TASK`'s `tls_index`. -/
@@ -71,7 +71,7 @@ theorem Call.MidAt.congr {c : Call} {it : BitVec 64} {g g' : Nat → BitVec 64} 
 
 /-- **At cut `B` from 820 on**, with the facts `Q` of its ghosts, the record, and the window's rows before the deep
 layers. -/
-def Call.AtM [Host] (c : Call) (k : Nat) (it : BitVec 64) (B : Cut2) (Q : (Nat → BitVec 64) → Prop)
+def Call.AtM (c : Call) (k : Nat) (it : BitVec 64) (B : Cut2) (Q : (Nat → BitVec 64) → Prop)
     (s : MachineState) : Prop :=
   ∃ g σ ls, At2 k c.m0 fsz c.Out (fun _ _ => False) B (fun g d => c.MidAt it g d ∧ Q g) g s (rtRel c.RtGone) ∧
     c.LateM it σ ls s.data.dmem ∧ c.RowsD s.data.dmem

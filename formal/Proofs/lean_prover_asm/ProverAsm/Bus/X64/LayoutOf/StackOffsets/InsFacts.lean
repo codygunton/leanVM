@@ -25,7 +25,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- `insertion_sort_shift_left`'s precondition (`InsertionSpec`'s). -/
-abbrev Pre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : List Nat)
+abbrev Pre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : List Nat)
     (sp : BitVec 64) (m : MachineData) : Prop :=
   SortPre rt S σ (fun d e ↦ SizesRefAt d e sp sizes) 16 sizes xs sp m ∧ 2 ≤ xs.length
 

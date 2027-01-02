@@ -88,9 +88,9 @@ variable [Host] {rt : Runtime} {T k : Nat} {σ : RtState} {x : ProverAsm.Stateme
   {H : BitVec 64 → Prop} {m : MachineData} {Block : Type} {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {ex : Execution x.prog} {e : Nat → MachineState}
 
 /-- What each run comes to, each execution has among its states. -/
-private theorem met_of_ends {Q : MachineState → Prop} {P : List MachineState → Prop} {s : MachineState} (ht : Trace e) (h0 : e 0 = s) (h : Eventually (step1 Host.exe) Q s) (hP : ∀ L f, f ∈ L → Q f → P L) : ∃ n, Met e P n := by
+private theorem met_of_ends {Q : MachineState → Prop} {P : List MachineState → Prop} {s : MachineState} (ht : Trace e) (hbase : (e 0).data.fsBase = Host.tp) (h0 : e 0 = s) (h : Eventually (step1 Host.exe) Q s) (hP : ∀ L f, f ∈ L → Q f → P L) : ∃ n, Met e P n := by
   subst h0
-  exact CanEach.met (i := 0) (.next h fun q hq _ _ ↦ .pure fun L hL ↦ hP L q (hL.subset (List.mem_append_right _ (List.mem_singleton_self q))) hq) ht
+  exact CanEach.met (i := 0) (.next h fun q hq _ _ ↦ .pure fun L hL ↦ hP L q (hL.subset (List.mem_append_right _ (List.mem_singleton_self q))) hq) ht hbase
 
 /-- **`cpu::prove` on each execution, where the statement's executor halts.** -/
 theorem program_run_trace [shape : CallShape]
@@ -104,7 +104,7 @@ theorem program_run_trace [shape : CallShape]
     -- The state at the call, and the program is the input's.
     (I : ProgramCall shape rt T σ x program bl tb off H m) (hM : StartProgram x program) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `e` is one execution from `cpu::prove`'s entry.
-    (ht : Trace e) (h0 : e 0 = ⟨m, Host.addrOf k⟩)
+    (ht : Trace e) (hbase : (e 0).data.fsBase = Host.tp) (h0 : e 0 = ⟨m, Host.addrOf k⟩)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     ∃ n, Met e (ProgramCallEnd Block (progCtx k rt T σ m) tb off cd S H x program bl) n := by
@@ -157,7 +157,7 @@ theorem program_run_trace [shape : CallShape]
         · exact .setup h
         · exact .segment (.inr ⟨h.1, h.2.1⟩)
   rw [← h0] at both
-  obtain ⟨n, h⟩ := CanEach.met (i := 0) both ht
+  obtain ⟨n, h⟩ := CanEach.met (i := 0) both ht hbase
   refine ⟨n, h.mono fun l hl ⟨j1, j2⟩ ↦ ?_⟩
   rw [h0] at hl j1 j2 ⊢
   by_cases hn : ∃ q ∈ (⟨m, Host.addrOf k⟩ :: l : List MachineState), Stop q
@@ -183,7 +183,7 @@ theorem program_fault_trace [shape : CallShape] {pc : Nat} {f : Exec.Fault}
     -- The state at the call, and the program is the input's.
     (I : ProgramCall shape rt T σ x program bl tb off H m) (hM : StartProgram x program) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `e` is one execution from `cpu::prove`'s entry.
-    (ht : Trace e) (h0 : e 0 = ⟨m, Host.addrOf k⟩)
+    (ht : Trace e) (hbase : (e 0).data.fsBase = Host.tp) (h0 : e 0 = ⟨m, Host.addrOf k⟩)
     -- The statement's executor fails at `pc` with `f`.
     (hx : x.execution = .error (pc, f)) :
     ∃ n, Met e (ProgramCallEnd Block (progCtx k rt T σ m) tb off cd S H x program bl) n := by
@@ -201,12 +201,12 @@ theorem program_fault_trace [shape : CallShape] {pc : Nat} {f : Exec.Fault}
   have fails (err : ExecError) (hf : RunFails x program err) (hal : x.FaultsWith err.fault.code err.pc) : ∃ n, Met e (ProgramCallEnd Block (progCtx k rt T σ m) tb off cd S H x program bl) n := by
     have go := publish_fault hk hcw A hs (once_tied_fault_closed_on (Block := Block) hpl hps hkm c1 c2 c3 hs I.loaded hM hv hf B.contracts B.df key h1 h2 h3 ⟨m, Host.addrOf k⟩) hlib.1 hlib.2.2.2.2.2.2.2.2.1 (by show S + segRunFrame + frameSize + 672 ≤ T - 1024; omega) (by show 1024 ≤ T; omega)
     rw [hpc] at go
-    exact met_of_ends ht h0 (untie (.refl _) (go.mono fun _ h ↦ h.symm)) fun _ _ hf' h ↦ h.1.elim (fun h ↦ .inside hf' (h.imp_right (Or.imp_right .inr))) (.fault (b := progCtx k rt T σ m) hf' hf hal)
+    exact met_of_ends ht hbase h0 (untie (.refl _) (go.mono fun _ h ↦ h.symm)) fun _ _ hf' h ↦ h.1.elim (fun h ↦ .inside hf' (h.imp_right (Or.imp_right .inr))) (.fault (b := progCtx k rt T σ m) hf' hf hal)
   rcases faultRun_of_fails hv hM hx with ⟨m1, y, es, hser, hne, hR⟩ | hb | ⟨m1, err, hf, hal, -⟩
   · have hu : (serialExec (Block := Block) program y es).unconstrainedReads ≠ [] := fun h ↦ hne (Array.toList_eq_nil_iff.1 h)
     have go := publish_unwritten K.head B hk hcw A hs (once_tied_on (Block := Block) hpl hps hkm c1 c2 c3 hs I.loaded hM hv hser B.contracts B.df key h1 h2 h3 ⟨m, Host.addrOf k⟩) hlib.1 (by show S + segRunFrame + frameSize + 672 ≤ T - 1024; omega) hu
     rw [hpc] at go
-    exact met_of_ends ht h0 (untie (.refl _) (go.mono fun _ h ↦ h.symm)) fun _ _ hf' h ↦ h.1.elim (fun h ↦ .inside hf' (h.imp And.left (Or.imp_right .inl))) (.noted (b := progCtx k rt T σ m) hf' hser hne hR)
+    exact met_of_ends ht hbase h0 (untie (.refl _) (go.mono fun _ h ↦ h.symm)) fun _ _ hf' h ↦ h.1.elim (fun h ↦ .inside hf' (h.imp And.left (Or.imp_right .inl))) (.noted (b := progCtx k rt T σ m) hf' hser hne hR)
   · have hF := execution_of_frame hv (hb.trans_eq (mainFrame_onePlan hv hM))
     exact fails ⟨0, .outOfMemory⟩ (.inr ⟨hb, rfl⟩) ⟨by decide, by decide, .inl ⟨0, .outOfMemory, hF, rfl, rfl⟩⟩
   · exact fails err (.inl ⟨m1, hf⟩) hal
@@ -223,19 +223,19 @@ theorem program_call_trace [shape : CallShape]
     -- The state at the call, and the program is the input's.
     (I : ProgramCall shape rt T σ x program bl tb off H m) (hM : StartProgram x program) (hv : ProverAsm.Statement.ValidInput x)
     -- `e` is one execution from `cpu::prove`'s entry.
-    (ht : Trace e) (h0 : e 0 = ⟨m, Host.addrOf k⟩)
+    (ht : Trace e) (hbase : (e 0).data.fsBase = Host.tp) (h0 : e 0 = ⟨m, Host.addrOf k⟩)
     (hRp : ∀ {ex}, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps) :
     ∃ n, Met e (ProgramCallEnd Block (progCtx k rt T σ m) tb off cd S H x program bl) n := by
   by_cases hρ : 1 ≤ x.rho ∧ x.rho ≤ 4
   · cases hx : x.execution with
     | ok ex =>
       obtain ⟨Rp, hparts⟩ := hRp hx
-      exact program_run_trace hl hm hk hcd L E B hge h1 h2 h3 I hM hv hρ ht h0 hx Rp hparts
-    | error r => exact program_fault_trace hl hm hk hcd L B hge h1 h2 h3 I hM hv hρ ht h0 hx
+      exact program_run_trace hl hm hk hcd L E B hge h1 h2 h3 I hM hv hρ ht hbase h0 hx Rp hparts
+    | error r => exact program_fault_trace hl hm hk hcd L B hge h1 h2 h3 I hM hv hρ ht hbase h0 hx
   · have b1 := B.build
     have go := publish_rate (C := faultCallees (Block := Block) ⟨0, .outOfMemory⟩) (Stp := fun _ ↦ False) hk (I.atProve hM k) hρ (by show 1024 ≤ T; omega)
     rw [show Kraken.label! cpuProveLabel = Host.addrOf k from hk.label (j := 0) rfl] at go
-    exact met_of_ends ht h0 go fun _ _ hf h ↦ let ⟨a, b, c⟩ := h.resolve_right id; .rate (b := progCtx k rt T σ m) hf hρ a b c
+    exact met_of_ends ht hbase h0 go fun _ _ hf h ↦ let ⟨a, b, c⟩ := h.resolve_right id; .rate (b := progCtx k rt T σ m) hf hρ a b c
 
 end
 

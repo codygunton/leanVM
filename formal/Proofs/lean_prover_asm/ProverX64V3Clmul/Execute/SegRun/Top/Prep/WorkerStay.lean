@@ -81,9 +81,8 @@ theorem LIn.segRo (L : LIn c s t yp p n es' bl own σ tb ob pg r st)
     Safe c σ st.data.dmem q ∧ ¬ InRegions σ.live q ∧ st.data.dmem.get? q = c.m0.dmem.get? q :=
   L.placed L.orig.segRo.2 (fun _ h ↦ L.segRo_notTable h) hq
 
-omit [Host] in
 /-- `LOW` is one of `segments::run`'s read-only objects. -/
-theorem low_mem [Kraken.Labels] : (addrOf ownLowLabel, 4) ∈ segRunRoRegions :=
+theorem low_mem : (addrOf ownLowLabel, 4) ∈ segRunRoRegions :=
   List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
 
 /-- The `Run` is one of the call's objects. -/

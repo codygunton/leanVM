@@ -25,7 +25,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 
 public section
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 namespace Entry
 
@@ -104,7 +104,7 @@ theorem rtPre_call {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d : MachineDa
 
 end Entry
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte unmapped now is heapish. -/
 theorem heapish_of_none {d : DataMem} (hk : KeptOff c.σ.own c.m0.dmem d) {a : BitVec 64} (h : (d.get? a).isNone) :
     Heapish c a := by
@@ -117,7 +117,7 @@ theorem heapish_of_none {d : DataMem} (hk : KeptOff c.σ.own c.m0.dmem d) {a : B
     · have := hk a ho (by rw [h0]; rfl)
       rw [Option.isNone_iff_eq_none.mp h] at this; cases this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The bytes of a block handed out from the entry are heapish. -/
 theorem heapish_handed {σ' : RtState} {d : MachineData} {b : BitVec 64} {n : Nat}
     (h : Handed c.n c.σ σ' (fun _ ↦ False) c.m0 d b n) : ∀ i < n, Heapish c (b + BitVec.ofNat 64 i) :=

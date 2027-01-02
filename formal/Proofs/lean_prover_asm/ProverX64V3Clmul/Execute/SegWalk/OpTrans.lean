@@ -37,7 +37,7 @@ open ProverAsm.Model.Hints (GPow)
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ1 σ2 : RtState} {sa : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ1 σ2 : RtState} {sa : BitVec 64}
   {h h1 h2 : SegHdrs} {s s1 s2 : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64}
   {n : Nat} {gh : GPowHdr} {tb tb1 tb2 : Option GPowHdr} {W1 W2 : BitVec 64 → Prop}
   {rb rb1 : List Region} {m m1 m2 : MachineData}
@@ -347,7 +347,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : HCtx}
+variable [Host] {c : HCtx}
 
 /-- **What `ExecError::new` reads lies outside the blocks `rb`**: the program's sites (by the
 bytes `P` of a `SitesFoot` at the entry) and the strings. -/

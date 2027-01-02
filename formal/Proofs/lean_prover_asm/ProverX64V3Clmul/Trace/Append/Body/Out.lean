@@ -48,7 +48,7 @@ def OutB (tb : Tbl) (C : CallG) (hc : VecHdr) (cp : Nat → BitVec 64) (q : BitV
 a new chunk's capacity is `2 ^ 14`. Row `i` from `start` on is the row that the dispatch writes, and each other byte of an old
 chunk is the entry's. The chunks and the buffer do not wrap around, and no two chunks share a byte. The buffer is the entry's, or
 not at `0` and 8-byte aligned, as each new chunk is. -/
-structure TabOut [Kraken.Labels] (tb : Tbl) (C : CallG) (m : MachineData) (hc : VecHdr) (cp : Nat → BitVec 64) (d : DataMem) :
+structure TabOut [Host] (tb : Tbl) (C : CallG) (m : MachineData) (hc : VecHdr) (cp : Nat → BitVec 64) (d : DataMem) :
     Prop where
   vec : RawVecAt d (C.sf + BitVec.ofNat 64 tb.H) hc
   cnt : WordAt d (C.sf + BitVec.ofNat 64 tb.H + 16#64) 8 (chunksOf (rowsE C tb))
@@ -78,12 +78,12 @@ def BufSep (tb : Tbl) (C : CallG) (hc : VecHdr) (cp : Nat → BitVec 64) : Prop 
   ∀ c < chunksOf (rowsE C tb), ∀ q, InRange (cp c) tb.cb q → ¬ InRange hc.ptr (24 * hc.cap.toNat) q
 
 /-- **`TabOut`, the chunks off their buffer** (`BufSep`). -/
-structure TabOutSep [Kraken.Labels] (tb : Tbl) (C : CallG) (m : MachineData) (hc : VecHdr) (cp : Nat → BitVec 64) (d : DataMem) : Prop
+structure TabOutSep [Host] (tb : Tbl) (C : CallG) (m : MachineData) (hc : VecHdr) (cp : Nat → BitVec 64) (d : DataMem) : Prop
     extends TabOut tb C m hc cp d where
   bufSep : BufSep tb C hc cp
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The entry's saved registers and return address in the frame** (`F + 168` to `F + 224`), the runtime at `σ`, memory `d`:
 still those of the entry `m` (`PSaved`); their bytes data memory, not the runtime's and in no live block. -/
@@ -181,20 +181,20 @@ public section
 
 /-! ## The blocks and the bytes -/
 
-theorem Foreign.toOutside [Kraken.Labels] {C : CallG} {m : MachineData} {b : BitVec 64 × Nat} (h : Foreign C m b) : Outside C b :=
+theorem Foreign.toOutside [Host] {C : CallG} {m : MachineData} {b : BitVec 64 × Nat} (h : Foreign C m b) : Outside C b :=
   ⟨h.live, h.notSf, h.line⟩
 
-theorem Foreign.off [Kraken.Labels] {C : CallG} {m : MachineData} {b : BitVec 64 × Nat} (h : Foreign C m b) {q : BitVec 64} (hq : InRange b.1 b.2 q) :
+theorem Foreign.off [Host] {C : CallG} {m : MachineData} {b : BitVec 64 × Nat} (h : Foreign C m b) {q : BitVec 64} (hq : InRange b.1 b.2 q) :
     OffPool C m q := fun hT ↦ h.pool hT q hq
 
-theorem OutAtOff.foreign [Kraken.Labels] {n S : Nat} {C : CallG} {m : MachineData} {σ : RtState} {d : DataMem} (o : OutAtOff n S C m σ d)
+theorem OutAtOff.foreign [Host] {n S : Nat} {C : CallG} {m : MachineData} {σ : RtState} {d : DataMem} (o : OutAtOff n S C m σ d)
     (b : BitVec 64 × Nat) (fb : Foreign C m b) : b ∈ σ.live ∧ (∀ q, InRange b.1 b.2 q → d.get? q = m.dmem.get? q) ∧
       (2 ≤ C.T → ∀ l, TlsScratch σ C.T C.tbs C.off l d → ∀ i < C.T, 0 < (l i).2 → lineBlock (l i) ≠ b) :=
   have k := o.outside b fb.toOutside
   ⟨k.1, fun q hq ↦ k.2.1 q hq (fb.off hq), k.2.2⟩
 
 /-- **`OutAt` from `OutAtOff`**: a `Foreign` block is an `Outside` one with each byte `OffPool`. -/
-theorem OutAtOff.toOutAt [Kraken.Labels] {n S : Nat} {C : CallG} {m : MachineData} {σ : RtState} {d : DataMem} (o : OutAtOff n S C m σ d) :
+theorem OutAtOff.toOutAt [Host] {n S : Nat} {C : CallG} {m : MachineData} {σ : RtState} {d : DataMem} (o : OutAtOff n S C m σ d) :
     OutAt n S C m σ d :=
   { o.toSavedAt with
     idle := o.idle
@@ -300,10 +300,10 @@ theorem rows_apart {tb : Tbl} {cp : Nat → BitVec 64} {E : Nat}
 /-! ## What a table holds -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {tb : Tbl} {hc : VecHdr}
+variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {tb : Tbl} {hc : VecHdr}
   {cp : Nat → BitVec 64} {d d' : DataMem}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of one of the table's `RowSet` words. -/
 theorem hdr_byte {o i : Nat} (h : o + i < 32) : C.Hdr tb (C.sf + BitVec.ofNat 64 tb.H + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := by
   unfold CallG.Hdr
@@ -550,9 +550,9 @@ end
 /-! ## The pool, the lines and the frees -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
+variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A step keeps the saved registers** if it keeps each of their bytes: its value, not the runtime's, in no live block. -/
 theorem SavedAt.step {σ σ' : RtState} {d d' : DataMem} (h : SavedAt C m σ d)
     (he : ∀ q, upper C.F q → (d.get? q).isSome → ¬ σ.own q → ¬ InLive σ q →
@@ -643,7 +643,7 @@ theorem lines_eq {σ σ' : RtState} {T : Nat} {tbs : Nat → BitVec 64} {off : N
   obtain ⟨-, b2, b3, -⟩ := (h' i hi).1
   exact Prod.ext (BitVec.eq_of_toNat_eq (a3.2.symm.trans b3.2)) (a2.2.symm.trans b2.2)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A dispatch's new lines are none of the blocks that were live and no line**: they are made of the runtime's bytes at its
 start (`RtMem`), of what was unmapped there and of the old lines. -/
 theorem newLines_ne {σ : RtState} {T : Nat} {l l2 : Nat → BitVec 64 × Nat} {d d' : DataMem} (hla : LiveApart σ d) (hk : Kept d d')

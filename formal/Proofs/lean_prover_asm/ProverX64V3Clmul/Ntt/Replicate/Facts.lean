@@ -37,7 +37,7 @@ def n : Nat := replStack R.S
 /-- The closure's own frame: the 64 bytes below the entry's RSP. -/
 def F : BitVec 64 := stackBelow R.m0 replFrame
 /-- `ReplPre` of the run. -/
-def Pre [Kraken.Labels] : Prop := ReplPre R.S R.c R.m0
+def Pre [Host] : Prop := ReplPre R.S R.c R.m0
 
 /-- Task `t`'s first word in the window. -/
 def off (t : Nat) : Nat := t % R.c.replicas * R.c.msgLen + R.c.start t

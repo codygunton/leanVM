@@ -43,14 +43,14 @@ theorem closure_in [Host] {C : RunCfg} (P : ClosurePlaced) (hC : C.OkW) {S : Nat
   have hins : ∀ {T}, C.rt.budget ≤ T → ExtendProof.InsertIn C AllocAbort T := fun hT σ h t h58 ↦
     Insert.insert_alloc_run_spec hC h5 hT σ h t h58
   have hgrow : ExtendProof.GrowIn C AllocAbort (Si + insertFrame) :=
-    GrowProof.grow_one_run hC h6 h7 (Sr := Si - 48) (fun _ ↦ AllocAbort.of_raw) (by omega)
+    GrowProof.grow_one_run hC h6 h7 (Sr := Si - 48) (fun _ h hr ↦ AllocAbort.of_raw h hr.1 hr.2) (by omega)
       (by simp only [insertFrame]; omega)
   have hext : ∀ n, n < 2 ^ 30 → NewProof.ExtendIn C AllocAbort (Si + insertFrame) n := fun n hn σ h t m ⟨⟨hpre, hn'⟩, hself, hrd⟩ hstk ↦
     extend_run hC h3 (by omega) (by simp only [insertFrame]; omega) (hins (by omega)) hgrow σ h t m
       ⟨hpre, hself, hrd, fun hge ↦ absurd hge (by omega)⟩ hstk
   refine closure_run hC h1 (by omega) (fun σ ↦ gpow_new_run hC h2 (by simp only [insertFrame]; omega) (by omega) (fun _ h ↦ h)
     (fun σ ↦ IndexNewProof.index_new_run hC h4 (by omega) σ) (hins (by omega)) (· < 2 ^ 30) hext σ) (hins (by omega))
-    fun Rd Wr ↦ Field.Inv.inv_specR (Rd := Rd) (Wr := Wr) (fun _ _ h ↦ h) h8 h9
+    fun Rd Wr ↦ Field.Inv.inv_specR (Rd := Rd) (Wr := Wr) (fun _ _ h ↦ .single h) h8 h9
 
 end
 

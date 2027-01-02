@@ -28,7 +28,7 @@ open ProverAsm.Model.Witness.Tables (runRows)
 /-- **The cuts' facts**: before the rows (`preFact`), at the rows' head, at the end; no run is at another cut of a
 row,
 since `rows_run` goes from the head to the end. -/
-def factB [Kraken.Labels] (J : Job) (n : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
+def factB [Host] (J : Job) (n : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
   if n < 102 then preFact J n else if n = 102 then fun g m => ∃ j, RowH J j g m
   else if n < nE then fun _ _ => False else EAt J
 
@@ -40,7 +40,7 @@ section
 variable [Host] {k : Nat} {J : Job}
 
 omit [Host] in
-theorem factB_ok [Kraken.Labels] : FactOk factB := fun J n hn => by simp only [factB, hn, ↓reduceIte]
+theorem factB_ok [Host] : FactOk factB := fun J n hn => by simp only [factB, hn, ↓reduceIte]
 
 /-- At the rows' head on entry, of a smaller measure. -/
 theorem to_head {j n : Nat} {g g' : Nat → BitVec 64} {d : MachineData} {st' : MachineState}

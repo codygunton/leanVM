@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Sort.Sort8K.Steps
+public import ProverAsm.Bus.X64.Sort.Stop
 
 /-!
 # `sort8_stable`: the merge
@@ -135,7 +136,7 @@ structure MAt (lt : Nat × Nat → Nat × Nat → Bool) (xs : List (Nat × Nat))
 /-! ## The merge's pointers -/
 
 /-- A pointer to element `t` of the scratch. -/
-theorem el_at [Kraken.Labels] {E : Env} {r t : Nat} {b C : BitVec 64} {L : List (Nat × Nat)}
+theorem el_at [Host] {E : Env} {r t : Nat} {b C : BitVec 64} {L : List (Nat × Nat)}
     (hr : E.regions[r]? = some (b, 16)) (hb : b = C + BitVec.ofNat 64 (16 * t))
     (hs : ElemsAt PairAt 16 E.mem0 C L) (ht : t < L.length) : elAt E r 0 = L.getD t default :=
   elAt_eq hr (by rw [add_ofNat_zero, hb]; exact pair_of hs ht)
@@ -383,9 +384,9 @@ theorem m_step (hp : Placed W.code k) (hpre : Sort8Pre rt S σ PairAt 16 xs m0) 
     (hj : j < 3) {σ' : List (Nat × Sym)} {S0 : SState}
     (hE : Edge W.code W.jt (cuts s) σ' (cm s j) (cm s (j + 1)) 3
       [(1, 16 * j, 16 * j + 16), (1, 16 * (7 - j), 16 * (7 - j) + 16)] S0)
-    (hsig : ∀ [Kraken.Labels] (E : Env), SigM M.lt σ' E)
+    (hsig : ∀ [Host] (E : Env), SigM M.lt σ' E)
     (hcp : UpW M.lt S0 (16 * j) ∧ DownW M.lt S0 (16 * (7 - j)))
-    (hal : ∀ [Kraken.Labels] (g : Nat → BitVec 64) (d d' : MachineData) (ret ret' : BitVec 64),
+    (hal : ∀ [Host] (g : Nat → BitVec 64) (d d' : MachineData) (ret ret' : BitVec 64),
       AlHyp (cm s j) ((cm s j).toCut.env g d ret) →
       AlIn (cm s (j + 1)) ((cm s (j + 1)).toCut.env (gOf σ' ((cm s j).toCut.env g d ret)) d' ret'))
     {g : Nat → BitVec 64} {st : MachineState}
@@ -462,10 +463,10 @@ theorem m_step (hp : Placed W.code k) (hpre : Sort8Pre rt S σ PairAt 16 xs m0) 
         · simp only [hc, Bool.false_eq_true, ↓reduceIte]; exact ma.rrb
 
 
-/-- Where a run of `sort8_stable` ends: its return with `Sort8Post`, or a stop entry. -/
+/-- Where a run of `sort8_stable` ends: its return with `Sort8Post`. -/
 def Done (rt : Runtime) (S : Nat) (σ : RtState) (xs : List (Nat × Nat)) (Le : Nat × Nat → Nat × Nat → Prop)
     (m0 : MachineData) (st : MachineState) : Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ Sort8Post rt S σ PairAt 16 Le xs m0 st.data) ∨ AtStop st
+  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ Sort8Post rt S σ PairAt 16 Le xs m0 st.data) ∨ NoStop st
 
 include M in
 /-- **The last step from each end, the ends' check and the return**: from `cm 3`, `dst` holds `sort8M`; the ends
@@ -587,9 +588,9 @@ theorem x_step (hp : Placed W.code k) (hpre : Sort8Pre rt S σ PairAt 16 xs m0) 
       exact keep_pair rfl hA.wf hm hww d2 (far i (by omega) h3 h4)
 
 include M in
-/-- **A `sort8_stable` of the shape meets its contract**, with `40` bytes of stack. -/
-theorem sort8_spec (hp : Placed W.code k) (hl : Kraken.label! W.l = Host.addrOf (k + 0)) (hS : 40 ≤ S) :
-    Sort8Spec W.l rt S PairAt 16 M.Le := by
+/-- **A `sort8_stable` of the shape meets its contract without a stop**, with `40` bytes of stack. -/
+theorem sort8_nostop (hp : Placed W.code k) (hl : Kraken.label! W.l = Host.addrOf (k + 0)) (hS : 40 ≤ S) :
+    Sort8S NoStop W.l rt S PairAt 16 M.Le := by
   intro σ xs m0 hpre
   rw [hl, Nat.add_zero]
   have hL := lay_of hpre hS

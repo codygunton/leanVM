@@ -109,7 +109,7 @@ theorem Fn.witM_padding (c : Fn) : c.witM.padding = if c.w < 2 ^ c.sh.nLog / 512
   · rw [ite_eq_right (show ¬ c.w < c.sh.nBlocks from hlt), ite_eq_right hlt]
     rfl
 
-variable [Kraken.Labels] {c : Fn} {σ3 : RtState} {l2 : Nat → BitVec 64 × Nat} {vp ext pad : BitVec 64} {e : MachineData}
+variable [Host] {c : Fn} {σ3 : RtState} {l2 : Nat → BitVec 64 × Nat} {vp ext pad : BitVec 64} {e : MachineData}
 
 /-- **The postcondition.** -/
 theorem Back.post (B : Back c σ3 l2 vp ext pad e) (hc : c.Pre) (hdf : e.df = false)

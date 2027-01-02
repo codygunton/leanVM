@@ -56,17 +56,18 @@ def capOk : SBool :=
 def hsBlk (K : Nat) (p : BitVec 64) : List Region := if K = 0 then [] else [(p, 4 * K)]
 
 /-- **After `malloc(4 K)`** (414): its result (ghost 53), a block unless null. -/
-structure PHsRet [Kraken.Labels] (c : Call) (g0 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop)
+structure PHsRet [Host] (c : Call) (g0 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop)
     (K : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   df : d.df = false
   ghosts : ∀ j < 53, g j = g0 j
   nz : K ≠ 0
+  null : g 53 = 0 → Host.refuses
   rt : g 53 ≠ 0 → ∃ σ', c.fr.RtNow σ' ((g 53, 4 * K) :: bl) d
   new : g 53 ≠ 0 → (g 53, 4 * K) ∉ bl
   mem : M d.dmem
 
 /-- **At 451**: `hint_streams`' buffer (ghost 53), `4` for no hint, and its capacity `K` (ghost 54). -/
-structure PHs [Kraken.Labels] (c : Call) (g0 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop)
+structure PHs [Host] (c : Call) (g0 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop)
     (K : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends PAft c g0 (hsBlk K (g 53) ++ bl) M g d where
   buf : K = 0 → g 53 = 4#64
@@ -83,7 +84,7 @@ theorem hsBlk_pos {K : Nat} (h : K ≠ 0) (p : BitVec 64) : hsBlk K p = [(p, 4 *
 /-! ## The capacity test -/
 
 section
-variable [Kraken.Labels] {E : Env} {K : Nat}
+variable [Host] {E : Env} {K : Nat}
 
 theorem k4S_eval (h43 : E.vars 43 = BitVec.ofNat 64 K) : k4S.eval E = BitVec.ofNat 64 (4 * K) := by
   simp only [k4S, Sym.eval, BinOp.apply, low_W64, ext_W64]
@@ -233,6 +234,7 @@ theorem al4_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hmal : Mal
         { df := hdf2
           ghosts := fun j hj ↦ (hgk j hj).trans (hP.ghosts j hj)
           nz := by omega
+          null := fun h0 ↦ (hcase.resolve_right fun h ↦ h.1 h0).2.2
           rt := fun hne ↦ ?_
           new := fun hne hmem ↦ ?_
           mem := hM _ _ (fun _ ha ↦ held_call he hrt1 hrsp1 hkm hpost ha) hmem1 }
@@ -262,7 +264,8 @@ theorem hsRet_step (hp : Placed code k) (he : Entry c) (h43 : g0 43 = BitVec.ofN
   have hP : PHsRet c g0 bl M K g st.data := hA.p
   have hrs : hsRet.rs = baseRs ++ [(52, 32), (156, 16)] := rfl
   refine At2.walk hp hA wk414 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ (.inr (.of_raw hpc.1 (by rw [show reg st'.data .rdi = 4#64 from hm.regs .rdi (.lit 4) (by decide +kernel)]; decide))), fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inr (.of_raw hpc.1 (by rw [show reg st'.data .rdi = 4#64 from hm.regs .rdi (.lit 4) (by decide +kernel)]; decide)
+        (hP.null (of_decide_eq_true (zE.symm.trans hc.1))))), fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   have h53 : g 53 ≠ 0 := fun h0 ↦ by
     have := zE.symm.trans hc.1
     exact absurd h0 (of_decide_eq_false this)

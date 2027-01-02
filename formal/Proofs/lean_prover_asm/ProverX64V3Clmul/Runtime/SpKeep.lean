@@ -147,7 +147,7 @@ private theorem rmw_sp {m : MachineData} (hm : Sp b c m) (addr : BitVec 64) (w :
     | none => rw [hop] at h2; exact hret _ _ hm h2
     | some v => rw [hop] at h2; exact hret _ _ hm h2
 
-variable [Kraken.Labels] [AddressSize]
+variable [Host] [AddressSize]
 
 private theorem regOrMem_sp {w : Width} (o : RegOrMem w) (p : Std.Rco Int64) {m : MachineData} (hm : Sp b c m) {ret₁ ret₂ : w.type → MachineData → Effects}
     {P Q : MachineState → Prop} (hret : ∀ v m₁, Sp b c m₁ → (ret₁ v m₁).All P → (ret₂ v m₁).All Q) (h : (o.interp m p ret₁).All P) : (o.interp m p ret₂).All Q := by
@@ -209,11 +209,11 @@ private theorem interpLowBytes_sp {w : AvxWidth} (o : AvxRegOrMem w) (bytes : Na
   | mem a =>
     unfold AvxRegOrMem.interpLowBytes at h ⊢
     refine require_read_frame _ _ (fun h1 => ?_) h
-    cases hl : Mem.loadInt m.dmem ((a.interp m.regs p).zeroExtend 64) bytes with
+    cases hl : Mem.loadInt m.dmem (m.linear a p) bytes with
     | none => rw [hl] at h1; exact False.elim h1
     | some v => rw [hl] at h1; exact hret _ m hm h1
 
-omit [Kraken.Labels] [AddressSize] in
+omit [Host] [AddressSize] in
 private theorem foldr_sp {α β : Type} (l : List α) {f₁ f₂ : α → (β → MachineData → Effects) → β → MachineData → Effects} {k₁ k₂ : β → MachineData → Effects}
     {P Q : MachineState → Prop} (hk : ∀ v m₁, Sp b c m₁ → (k₁ v m₁).All P → (k₂ v m₁).All Q)
     (hf : ∀ i {g₁ g₂ : β → MachineData → Effects}, (∀ v m₁, Sp b c m₁ → (g₁ v m₁).All P → (g₂ v m₁).All Q) →
@@ -223,7 +223,7 @@ private theorem foldr_sp {α β : Type} (l : List α) {f₁ f₂ : α → (β �
   | nil => exact hk
   | cons i is ih => exact hf i ih
 
-omit [Kraken.Labels] [AddressSize] in
+omit [Host] [AddressSize] in
 private theorem foldr_sp' {α : Type} (l : List α) {f₁ f₂ : α → (MachineData → Effects) → MachineData → Effects} {k₁ k₂ : MachineData → Effects}
     {P Q : MachineState → Prop} (hk : ∀ m₁, Sp b c m₁ → (k₁ m₁).All P → (k₂ m₁).All Q)
     (hf : ∀ i {g₁ g₂ : MachineData → Effects}, (∀ m₁, Sp b c m₁ → (g₁ m₁).All P → (g₂ m₁).All Q) → ∀ m₁, Sp b c m₁ → (f₁ i g₁ m₁).All P → (f₂ i g₂ m₁).All Q) :
@@ -232,14 +232,14 @@ private theorem foldr_sp' {α : Type} (l : List α) {f₁ f₂ : α → (Machine
   | nil => exact hk
   | cons i is ih => exact hf i ih
 
-omit [Kraken.Labels] [AddressSize] in
+omit [Host] [AddressSize] in
 private theorem loadMasked_sp {m : MachineData} (hm : Sp b c m) (addr : BitVec 64) (n : Width) {w : AvxWidth} (mask : BitVec w.bits)
     {ret₁ ret₂ : w.type → MachineData → Effects} {P Q : MachineState → Prop} (hret : ∀ v m₁, Sp b c m₁ → (ret₁ v m₁).All P → (ret₂ v m₁).All Q)
     (h : (m.loadMasked addr n mask ret₁).All P) : (m.loadMasked addr n mask ret₂).All Q := by
   unfold MachineData.loadMasked at h ⊢
   exact foldr_sp _ hret (fun _ _ _ hg _ _ h1 h2 => ite_All (fun h3 => load_sp h1 _ n (fun _ _ h4 h5 => hg _ _ h4 h5) h3) (fun h3 => hg _ _ h1 h3) h2) _ _ hm h
 
-omit [Kraken.Labels] [AddressSize] in
+omit [Host] [AddressSize] in
 private theorem storeMasked_sp {m : MachineData} (hm : Sp b c m) (addr : BitVec 64) (n : Width) {w : AvxWidth} (mask v : BitVec w.bits)
     {ret₁ ret₂ : MachineData → Effects} {P Q : MachineState → Prop} (hret : ∀ m₁, Sp b c m₁ → (ret₁ m₁).All P → (ret₂ m₁).All Q)
     (h : (m.storeMasked addr n mask v ret₁).All P) : (m.storeMasked addr n mask v ret₂).All Q := by
@@ -297,7 +297,7 @@ private theorem avx_sp {w : AvxWidth} (op : AvxOperation w) (hop : flatAvx op = 
     | with_reducible exact hnext _ (hm.setReg hop _) h
     | exact hnext _ hm h
 
-omit [Kraken.Labels] [AddressSize] in
+omit [Host] [AddressSize] in
 private theorem udivSet_sp {w : Width} (d : w.type) (n : Nat) {s : MachineData} (hs : Sp b c s) : Sp b c (udivSet w d n s) := by
   cases w with
   | W8 => exact hs.setReg (r := .low .rax .W16) rfl _
@@ -466,11 +466,11 @@ private theorem infix_one (hd : Host.prog[k]? = some (.instr i)) : [Kraken.Direc
     exact hd
 
 /-- A machine step from the address of an instruction runs this instruction. -/
-private theorem interp_of_step1 (hd : Host.prog[k]? = some (.instr i)) {m : MachineData} (h : step1 Host.exe ⟨m, Host.addrOf k⟩ P) :
+private theorem interp_of_step1 (hd : Host.prog[k]? = some (.instr i)) {m : MachineData} (h : _root_.step1 Host.exe ⟨m, Host.addrOf k⟩ P) :
     (Directive.interp (.instr i) m ⟨Host.addrOf k, Host.addrOf (k + 1)⟩ (fun s' => .done ⟨s', Host.addrOf (k + 1)⟩) (fun a s' => .done ⟨s', a⟩)).All P := by
   have hsucc := Host.addrOf_succ hd
   obtain ⟨n, hsize⟩ : ∃ n, Host.layout.size k = n + 1 := ⟨_, (Nat.succ_pred_eq_of_pos (instr_size_pos hd)).symm⟩
-  unfold step1 Executable.step at h
+  unfold _root_.step1 Executable.step at h
   dsimp only at h
   rw [show Host.exe = Host.prog.toExecutable from rfl,
     Directives.interp_directivesAtAddress_of_zeroSizePrefix (p := Host.prog) (Host.directivesAtAddress_addrOf hd (by omega))] at h
@@ -479,8 +479,8 @@ private theorem interp_of_step1 (hd : Host.prog[k]? = some (.instr i)) {m : Mach
   exact h
 
 /-- **A machine step from the address of an instruction that does not write RSP** keeps RSP and the direction flag. -/
-theorem step1_flat (hd : Host.prog[k]? = some (.instr i)) (hi : flatInstr i = true) (hpc : s.pc = Host.addrOf k) (h : step1 Host.exe s P) :
-    step1 Host.exe s fun s' ↦ P s' ∧ Sp (rspOf s.data) s.data.df s'.data := by
+theorem step1_flat (hd : Host.prog[k]? = some (.instr i)) (hi : flatInstr i = true) (hpc : s.pc = Host.addrOf k) (h : _root_.step1 Host.exe s P) :
+    _root_.step1 Host.exe s fun s' ↦ P s' ∧ Sp (rspOf s.data) s.data.df s'.data := by
   obtain ⟨m, pc⟩ := s
   obtain rfl : pc = _ := hpc
   refine step1_of_interp (infix_one hd) ?_
@@ -502,8 +502,8 @@ theorem step1_flat (hd : Host.prog[k]? = some (.instr i)) (hi : flatInstr i = tr
     exact fun _ h1 h2 ↦ ⟨h2, h1⟩
 
 /-- **A machine step from the address of a call** sets RSP 8 lower, keeps the direction flag and writes only the 8 bytes below RSP. -/
-theorem step1_call (hd : Host.prog[k]? = some (.instr i)) (hi : isCall i = true) (hpc : s.pc = Host.addrOf k) (h : step1 Host.exe s P) :
-    step1 Host.exe s fun s' ↦ P s' ∧ Sp (rspOf s.data - 8#64) s.data.df s'.data ∧ SameOutside s.data.dmem s'.data.dmem (InRange (rspOf s.data - 8#64) 8) := by
+theorem step1_call (hd : Host.prog[k]? = some (.instr i)) (hi : isCall i = true) (hpc : s.pc = Host.addrOf k) (h : _root_.step1 Host.exe s P) :
+    _root_.step1 Host.exe s fun s' ↦ P s' ∧ Sp (rspOf s.data - 8#64) s.data.df s'.data ∧ SameOutside s.data.dmem s'.data.dmem (InRange (rspOf s.data - 8#64) 8) := by
   obtain ⟨m, pc⟩ := s
   obtain rfl : pc = _ := hpc
   refine step1_of_interp (infix_one hd) ?_
@@ -519,7 +519,7 @@ theorem step1_call (hd : Host.prog[k]? = some (.instr i)) (hi : isCall i = true)
   · cases hi
 
 /-- **Each machine step keeps the data memory mapped.** -/
-theorem step1_mapped (h : step1 Host.exe s P) : step1 Host.exe s fun s' ↦ Kept s.data.dmem s'.data.dmem := by
+theorem step1_mapped (h : _root_.step1 Host.exe s P) : _root_.step1 Host.exe s fun s' ↦ Kept s.data.dmem s'.data.dmem := by
   obtain ⟨m, pc⟩ := s
   refine step1_frame_dmem (NativeRustc.MemFrame.init (NativeRustc.MemSub.refl m.dmem)) h fun m₁ d pc' hf _ p hp ↦ ?_
   cases h1 : m₁.dmem.get? p with

@@ -84,7 +84,7 @@ theorem mul8_eval (y : BitVec 64) :
 
 section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- An equality test (`cmp`, `je`). -/
 theorem cond_eqv {E : Env} {a b : Sym} {bb : Bool} (h : (SBool.cmp .eq .W64 a b).eval E = bb) :

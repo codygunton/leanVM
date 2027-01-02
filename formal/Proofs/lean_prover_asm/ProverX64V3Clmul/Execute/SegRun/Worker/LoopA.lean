@@ -31,7 +31,7 @@ variable {T : Type}
 /-! ## Values -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem laneW_eval (E : Env) (o : Nat) :
     (laneW o).eval E = E.load 16 o 8 + E.load 15 o 8 * (E.vars 30 + 18446744073709551614#64) := by
@@ -78,7 +78,7 @@ theorem cond_ge8 {E : Env} {j n : Nat} (hj : E.vars j = BitVec.ofNat 64 n) (hn :
 end
 
 section
-variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T}
+variable [GPowTable T] [SharedGPowTable T] [Host] {c : Call T}
 
 /-- **The value a loop writes** at entry `i0 + j`: the windows of the steps and the cursors at
 entry `i0`, `k = a`, read as at the entry; `start(a)`'s cursor. -/
@@ -144,7 +144,7 @@ theorem and_mask (x k m : Nat) (hm : m ≤ k) (hx : x < 2 ^ k) :
   · simp [hi]
 
 section
-variable [Kraken.Labels] {E : Env} {n : Nat}
+variable [Host] {E : Env} {n : Nat}
 
 theorem eval_n8 (h : E.vars 39 = BitVec.ofNat 64 n) (hn : n < 2 ^ 60) :
     (n8S.eval E).toNat = 8 * n := by
@@ -187,7 +187,7 @@ end
 /-! ## Writes of a loop's leaf -/
 
 /-- **A word a leaf writes**: 8 bytes at `o` of region `r`, as `findWrite` finds them. -/
-theorem word_of_write [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
+theorem word_of_write [Host] {env : Env} {S : SState} {m : MachineData}
     (hm : Match env S m) {r o : Nat} {b : BitVec 64} {sz : Nat}
     (hb : env.regions[r]? = some (b, sz)) (hle : o + 8 ≤ sz) {v : Sym}
     (hw : ∀ i < 8, findWrite r (o + i) S.mem = some (v, i)) :
@@ -204,7 +204,7 @@ theorem Filled.ext {c : Call T} {d : DataMem} {b : BitVec 64} {k m n : Nat} (h :
     rwa [show m + (i - m) = i by omega] at this
 
 section
-variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T}
+variable [GPowTable T] [SharedGPowTable T] [Host] {c : Call T}
 
 /-- **A block's first entries stay** under a loop leaf's writes: the frame and the block's window
 past them. -/
@@ -258,13 +258,14 @@ theorem alloc1_step (hp : Placed code k) (he : c.Entry) {ρ : RunCfg} (hρ : On 
   have hk : ∀ {d : MachineData} {S : SState}, Match E S d → Kept st.data.dmem d.dmem :=
     fun hm ↦ hm.kept_ro hA.wf
   refine At2.walkE hρ.ok hp hA (hρ.cut15 he hA rfl rfl (by decide) hg hhi) wAlloc1 ⟨trivial, trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
-  · exact (stop_leaf he hρ hp (B := alloc1) rfl hA hm r0 ok_abort.1 (by decide) hpc).monoR fun _ h ↦ .inl (.inr h)
+    ⟨fun st' ⟨hm, hc0, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  · exact (stop_leaf he hρ hp (B := alloc1) rfl hA hm r0 ok_abort.1 (by decide) hpc
+      ((hblk.resolve_right fun h ↦ h.1 (nz_null (E := E) (x := .var 40) (v := g 40) rfl hc0.1)).2.2)).monoR fun _ h ↦ .inl (.inr h)
   all_goals
     have h40 : g 40 ≠ 0 := fun h0' ↦ absurd ((nz_eval (E := E) (x := .var 40) (n := 0)
       (by show g 40 = _; rw [h0']; rfl) (by decide)).symm.trans hc.2.1) (by decide)
     have hxb : xb = [(g 40, c.blk)] := by
-      rcases hblk with ⟨h, -⟩ | ⟨-, h⟩
+      rcases hblk with ⟨h, -, -⟩ | ⟨-, h⟩
       · exact absurd h h40
       · exact h
     subst hxb
@@ -405,7 +406,7 @@ theorem cov_loop {A : Cut2} (hA : A.dirty = lim0) {E E' : Env} {D : List (Nat ×
 
 omit [GPowTable T] [SharedGPowTable T] [Host] in
 /-- A byte of a block's window is heapish. -/
-theorem win_heapish [Kraken.Labels] {cc : Nat} {σ' : RtState} {bl : Nat → List Region}
+theorem win_heapish [Host] {cc : Nat} {σ' : RtState} {bl : Nat → List Region}
     {xb : List Region} {d : MachineData} (hrt : c.fr.RtNow σ' (xb ++ doneBlocks bl c.lo cc) d)
     {blk : BitVec 64} (hq : (blk, c.blk) ∈ xb) {o sz : Nat} (hle : o + sz ≤ c.blk) (hpos : 0 < sz)
     {E : Env} (h17 : E.regions[17]? = some (blk + BitVec.ofNat 64 o, sz)) :
@@ -528,10 +529,10 @@ theorem to_alloc2 (he : c.Entry) {ρ : RunCfg} (hρ : On ρ c) {A : Cut2} {w sz 
     · exact .inr (.inl h)
   · rcases hal.2 with ⟨h0', hlive⟩ | ⟨h0', hH, -, hlive⟩
     · exact ⟨cc, [(g2 41, c.blk)], by
-        rw [g41]; exact hInS _ (Fr.RtNow.same hmid1'.rt hmid1'.kept.toRel hal.1 hlive hal.2.2) hmid1'.xbFoot
+        rw [g41]; exact hInS _ (Fr.RtNow.same hmid1'.rt hmid1'.kept.toRel hal.1 hlive.1 hal.2.2) hmid1'.xbFoot
           hmid1'.xbDisj,
         hpg', hlg', hsp, by omega, by rw [g41]; exact h41, hfil2,
-        .inl ⟨h0', by rw [g41]⟩⟩
+        .inl ⟨h0', by rw [g41], hlive.2⟩⟩
     · have hrt2 := Fr.RtNow.alloc he.ok hmid1'.rt hmid1'.kept.toRel hal.1 hH hlive hal.2.2
       have hap : Apart (g2 42) c.blk (g2 41) c.blk := by
         rw [g41]

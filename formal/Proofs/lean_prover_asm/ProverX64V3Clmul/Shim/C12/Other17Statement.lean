@@ -22,11 +22,11 @@ The pinned code calls `log10` with an absolute value that it has compared with z
 def log10GotReturn [Host] (rt : Runtime) (S k : Nat) (m : MachineData) : Prop :=
   Log10Spec rt S →
     Host.prog[k]? = some (.instr (.regular .W64 .W64
-      (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel "log10")) .after_current_instruction⟩)))) →
+      (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel "log10")) .after_current_instruction, none⟩)))) →
     SlotBound m "log10" → StackOk m 8 →
-    step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "log10" ∧
+    _root_.step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "log10" ∧
       retOf st.data = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m - 8#64) ∧
-    (∀ a, step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.data = a) →
+    (∀ a, _root_.step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.data = a) →
       StackOk a S ∧ CallRule a ∧ 0 < a.zmms.zmm0.toNat % 2 ^ 64 ∧ a.zmms.zmm0.toNat % 2 ^ 64 < 2 ^ 63 ∧ rt.DataOk (scratchRet a S) a.dmem → Eventually (step1 Host.exe)
         (fun st ↦ st.pc = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m ∧ (NoEffectPost S a st.data))
         ⟨m, Host.addrOf k⟩)
@@ -38,7 +38,7 @@ def destructorTailReturn [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (m : M
   CxaThreadAtexitSpec rt S → CxaThreadAtexitLinked →
   Host.prog[k]? = some (.instr (.regular .W64 .W64
     (.jmp (.mem ⟨some .rip, none,
-      .sub (.label (gotLabel "__cxa_thread_atexit_impl")) .after_current_instruction⟩)))) →
+      .sub (.label (gotLabel "__cxa_thread_atexit_impl")) .after_current_instruction, none⟩)))) →
   SlotBound m "__cxa_thread_atexit_impl" → RtPre rt S σ m → CallRule m → reg m .rdx = addrOf dsoHandleWordLabel →
   Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧
     rspOf st.data = rspOf m + 8#64 ∧ st.data.df = false ∧ (reg st.data .rax).setWidth 32 = 0#32 ∧

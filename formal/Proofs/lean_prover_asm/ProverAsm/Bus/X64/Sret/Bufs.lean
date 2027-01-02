@@ -74,7 +74,7 @@ theorem prodsAt_snoc {d : DataMem} {a : BitVec 64} {ps : List (Nat × Nat × E)}
     simp only [List.getElem_concat_length]
     exact ⟨h1, h2, h3⟩
 
-variable [Kraken.Labels] {rt : Runtime} {S rsz : Nat} {σ0 σ : RtState} {m0 d : MachineData} {bl : List Blk}
+variable [Host] {rt : Runtime} {S rsz : Nat} {σ0 σ : RtState} {m0 d : MachineData} {bl : List Blk}
 
 theorem Held.usize (H : Held rt S rsz σ0 m0 bl σ d) {a : BitVec 64} {n : Nat} (h : UsizeAt m0.dmem a n)
     (hr : ∀ i < 8, Rd S rsz σ0 m0 (a + BitVec.ofNat 64 i)) : UsizeAt d.dmem a n :=
@@ -84,9 +84,9 @@ theorem Held.esAt (H : Held rt S rsz σ0 m0 bl σ d) {a : BitVec 64} {xs : List 
     (hr : ∀ i < 24 * xs.length, Rd S rsz σ0 m0 (a + BitVec.ofNat 64 i)) : EsAt d.dmem a xs :=
   esAt_congr h fun i hi ↦ H.same (hr i hi)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A load of a word.** -/
-theorem load_usize [Kraken.Labels] {env : NativeRustcX64.Sym.Env} {r o n : Nat} {a : BitVec 64} (hb : env.base r = a)
+theorem load_usize [Host] {env : NativeRustcX64.Sym.Env} {r o n : Nat} {a : BitVec 64} (hb : env.base r = a)
     (h : UsizeAt env.mem0 (off a o) n) : env.load r o 8 = BitVec.ofNat 64 n := by
   refine LayoutTables.load_of_bytes fun i hi ↦ ?_
   rw [hb]

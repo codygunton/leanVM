@@ -33,7 +33,7 @@ open LeanVM.Parameters LeanVM.Prover LeanVM.Protocol LeanVM.Protocol.KeccakHash 
 @[expose] public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S T : Nat} {σ σ' σ3 : RtState} {pool wp cell : BitVec 64} {sc : Scratches}
+variable [Host] {rt : Runtime} {S T : Nat} {σ σ' σ3 : RtState} {pool wp cell : BitVec 64} {sc : Scratches}
   {lines : Nat → BitVec 64 × Nat} {freed bs : List (BitVec 64 × Nat)} {m m' m3 : MachineData} {d : DataMem}
 
 /-- **The memory that a warm call's statics hold**, the byte `p` of it: the pool's and its threads', the scratches, the
@@ -47,7 +47,7 @@ def WarmMem (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (cel
 /-- A byte of the calls' stack, or of the frame with its return slot. -/
 def CodeByte (S : Nat) (m : MachineData) (q : BitVec 64) : Prop := scratchRet m S q ∨ Fragment.InFrag m 2888 q
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem codeByte_rsp (h : rspOf m' = rspOf m) : CodeByte S m' = CodeByte S m := by
   unfold CodeByte scratchRet Fragment.InFrag Fragment.fragBase
   rw [h]
@@ -67,12 +67,12 @@ def KeepByte (sc : Scratches) (d : DataMem) (q : BitVec 64) : Prop :=
 theorem KeepByte.warm {q : BitVec 64} (h : KeepByte sc d q) : WarmMem σ T pool wp sc cell d q :=
   h.elim (fun h => .inr (.inr h)) fun h => .inr (.inl (.inr (.inr (.inl h))))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem cell_regions {i : Nat} (hi : i < T) {q : BitVec 64}
     (h : InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q) : InRegions (sc.regions T) q :=
   ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, h⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem line_regions {i : Nat} (hi : i < T) {q : BitVec 64}
     (h : InRange (lineBlock (sc.lines i)).1 (lineBlock (sc.lines i)).2 q) : InRegions (sc.regions T) q :=
   ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, h⟩

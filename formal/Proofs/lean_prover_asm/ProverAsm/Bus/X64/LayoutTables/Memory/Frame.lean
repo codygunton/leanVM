@@ -64,7 +64,7 @@ theorem tab_lab (hc : FlushesConstsAt σ0 S areas m0) {t : Label × List UInt8} 
 
 omit [Host] in
 /-- **`E::GEN`'s words** in any region. -/
-theorem gen_words [Kraken.Labels] {d : DataMem} {a : BitVec 64} (hx : EsAt d a [eGen]) {env : Env} {r : Nat} :
+theorem gen_words [Host] {d : DataMem} {a : BitVec 64} (hx : EsAt d a [eGen]) {env : Env} {r : Nat} :
     ∀ w ∈ litsW r [2, 0, 0], ∀ i < w.n, d.get? (a + BitVec.ofNat 64 (w.off + i)) = some (byteOf (w.v.eval env) i) := by
   intro w hw i hi
   simp only [Arith.litsW, List.zipIdx_cons, List.zipIdx_nil, List.map_cons, List.map_nil, List.mem_cons,
@@ -76,7 +76,7 @@ theorem gen_words [Kraken.Labels] {d : DataMem} {a : BitVec 64} (hx : EsAt d a [
 
 omit [Host] in
 /-- **`E::ONE`'s words** in any region. -/
-theorem one_words [Kraken.Labels] {d : DataMem} {a : BitVec 64} (hx : EsAt d a [eNew 1 0 0]) {env : Env} {r : Nat} :
+theorem one_words [Host] {d : DataMem} {a : BitVec 64} (hx : EsAt d a [eNew 1 0 0]) {env : Env} {r : Nat} :
     ∀ w ∈ litsW r [1, 0, 0], ∀ i < w.n, d.get? (a + BitVec.ofNat 64 (w.off + i)) = some (byteOf (w.v.eval env) i) := by
   intro w hw i hi
   simp only [Arith.litsW, List.zipIdx_cons, List.zipIdx_nil, List.map_cons, List.map_nil, List.mem_cons,

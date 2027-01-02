@@ -26,7 +26,7 @@ open ProverX64V3Clmul.Shim (Ctx EntryBase frameSize)
 public section
 
 /-- **The value from the loaded file.** -/
-theorem pathMask_of_loaded [Kraken.Labels] {f : NativeRustc.Binary.Elf64.File} {d : DataMem} (hT : TablesIn f ProverAsm.Statement.X64.proverRodata) (hL : ReadOnlyLoaded f d) :
+theorem pathMask_of_loaded [Host] {f : NativeRustc.Binary.Elf64.File} {d : DataMem} (hT : TablesIn f ProverAsm.Statement.X64.proverRodata) (hL : ReadOnlyLoaded f d) :
     PathMaskAt d := bytes_of_loaded hT hL pathMask_pinned
 
 variable [Host] {b : Ctx} {x : Input} {R : BitVec 64 → Prop} {tb : BitVec 64} {off : Nat} {m : MachineData}

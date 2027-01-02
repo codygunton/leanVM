@@ -149,7 +149,7 @@ theorem ks_get {d : DataMem} {a : BitVec 64} {xs : List K} (h : KsAt d a xs) {i 
   exact congrArg some (Option.some.inj this)
 
 /-- **A byte of a load**: byte `c` of the 8-byte load at `o` in region `r`, as a number. -/
-theorem load_byteN [Kraken.Labels] (env : Env) (r o : Nat) {c : Nat} (hc : c < 8) :
+theorem load_byteN [Host] (env : Env) (r o : Nat) {c : Nat} (hc : c < 8) :
     byteN (env.load r o 8).toNat c =
       ((env.mem0.get? (env.base r + BitVec.ofNat 64 (o + c))).getD 0).toNat := by
   rw [← byteOf_load hc (le_refl 8), byteOf]
@@ -167,7 +167,7 @@ theorem reg_of_keeps {S : SState} {rs : List Reg64} (h : keeps S rs = true) {r :
   exact beq_iff_eq.mp (h r hr)
 
 /-- **A register a walk keeps** is the environment's. -/
-theorem Match.reg_kept [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem Match.reg_kept [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {rs : List Reg64} (h : keeps S rs = true) {r : Reg64} (hr : r ∈ rs) :
     reg m r = env.regs r :=
   hm.regs r _ (reg_of_keeps h hr)

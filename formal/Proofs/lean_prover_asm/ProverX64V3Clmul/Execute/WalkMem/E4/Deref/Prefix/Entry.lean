@@ -63,7 +63,7 @@ omit [Host] in
 /-- **A leaf's one-byte spill**: where the leaf's newest write to region `0`'s byte `o + 8` is
 `v`'s low byte, a value below `256`, slot `o` holds it. -/
 theorem spill_byte {m m' : MachineData} {ex : List Region} {ro : List Nat} {ret : BitVec 64}
-    [Kraken.Labels] {S : SState} (hm : Match (c.env m ex ro ret) S m') {o : Nat}
+    [Host] {S : SState} (hm : Match (c.env m ex ro ret) S m') {o : Nat}
     (hle : o + 8 + 1 ≤ frameBytes) {v : Sym} (hw : findWrite 0 (o + 8) S.mem = some (v, 0))
     (hv : (v.eval (c.env m ex ro ret)).toNat < 256) :
     WordAt m'.dmem (c.slot o) 1 (v.eval (c.env m ex ro ret)).toNat := by
@@ -88,7 +88,7 @@ theorem ensure_of_lt {x : ProverAsm.Model.Execute.Mem GPow} {a : Nat} (h : a < x
 
 omit [Host] in
 /-- The low byte of a register below `256`. -/
-theorem trunc8_eval [Kraken.Labels] {env : Env} {r : Reg64} (h : (env.regs r).toNat < 256) :
+theorem trunc8_eval [Host] {env : Env} {r : Reg64} (h : (env.regs r).toNat < 256) :
     (Sym.un .trunc .W8 (.reg r)).eval env = env.regs r := by
   apply BitVec.eq_of_toNat_eq
   show (UnOp.apply .trunc .W8 (env.regs r)).toNat = _

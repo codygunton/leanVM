@@ -481,7 +481,7 @@ theorem src_out_f {freed : List Region} (hf : ∀ r ∈ freed, r ∈ h.blocks) {
 
 omit [Host] hc in
 /-- The free loop's count less one, as a condition. -/
-theorem count_cond [Kraken.Labels] {env : Env} {N i : Nat} (hi : i < N) (hN : N < 2 ^ 64)
+theorem count_cond [Host] {env : Env} {N i : Nat} (hi : i < N) (hN : N < 2 ^ 64)
     (h23 : env.vars 23 = BitVec.ofNat 64 (N - i)) :
     SBool.eval env (.cmp .eq .W64 (.bin .sub .W64 (.var 23) (.lit 1)) (.lit 0)) =
       (BitVec.ofNat 64 (N - i - 1) == 0) := by

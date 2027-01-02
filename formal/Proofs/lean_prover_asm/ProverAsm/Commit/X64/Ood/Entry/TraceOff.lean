@@ -36,7 +36,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels] {rt rt₀ : Runtime} {S : Nat} {σ σ' : RtState} {m m' : MachineData} {T : Nat}
+variable [Host] {rt rt₀ : Runtime} {S : Nat} {σ σ' : RtState} {m m' : MachineData} {T : Nat}
   {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K} {bs : List (BitVec 64 × Nat)} {d : DataMem}
 
 /-- The static data that the commitment's facts speak of: the dispatcher's `IN_TASK` byte, the word of the claim's

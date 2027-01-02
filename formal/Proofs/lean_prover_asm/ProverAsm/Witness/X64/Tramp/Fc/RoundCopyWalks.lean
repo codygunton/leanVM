@@ -161,7 +161,7 @@ theorem and_106432 : ∀ h < 64,
   decide
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **The distance**: `rhS` is `hOf D`, `D` the destination, when its bytes do not wrap. -/
 theorem eval_rhS {D : BitVec 64} (hd : rdS.eval env = D) (hnw : D.toNat + 102400 ≤ 2 ^ 64) :

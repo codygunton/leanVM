@@ -25,7 +25,7 @@ open ProverX64V3Clmul.Mle.FillTab (Disp DispAt AreaRo mleDisp DispParts)
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {rs ts ro : List (BitVec 64 × Nat)} {m : MachineData}
 
 /-- **A region of `ts` is an `AreaRo`** at any offset `o`, from its `n` mapped bytes there. -/
@@ -53,7 +53,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S Sc : Nat} {σ : RtState} {T : Nat}
+variable [Host] {rt : Runtime} {S Sc : Nat} {σ : RtState} {T : Nat}
   {pool wp cell : BitVec 64} {sc : Scratches} {table : List K} {point : List E} {m : MachineData}
 
 /-- **What the job reads of the entry**, from the precondition, for the dispatch `mleDisp` of the

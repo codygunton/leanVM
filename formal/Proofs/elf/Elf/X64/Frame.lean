@@ -667,6 +667,10 @@ private theorem operation_interp_frame [Kraken.Labels] [AddressSize] {w : Width}
     dsimp only [Operation.interp] at h ⊢
     refine operand_frame src p hf (fun v m₁ d₂' hf1 h1 => ?_) h
     exact set_frame dst v p hf1 hnext h1
+  | movbe dst src =>
+    dsimp only [Operation.interp] at h ⊢
+    refine operand_frame src p hf (fun v m₁ d₂' hf1 h1 => ?_) h
+    exact set_frame dst _ p hf1 hnext h1
   | movsx dst src =>
     dsimp only [Operation.interp] at h ⊢
     refine regOrMem_frame src p hf (fun v m₁ d₂' hf1 h1 => ?_) h
@@ -1104,7 +1108,7 @@ private theorem operation_interp_frame [Kraken.Labels] [AddressSize] {w : Width}
     refine hnext _ d₂ ?_ h
     exact hf
   | nop => exact hnext _ _ hf h
-  | pause | fence _ => exact hnext _ _ hf h
+  | pause | fence _ | endbr64 => exact hnext _ _ hf h
   | ud2 => simp only [Operation.interp, Kraken.Effects.AllAcc] at h
   | cbw =>
     dsimp only [Operation.interp, MachineData.setReg] at h ⊢
@@ -1164,6 +1168,11 @@ private theorem interp64_frame [Kraken.Labels] [AddressSize] {w : AvxWidth}
   | avx r => exact hret _ m d₂ hf h
   | mem a => exact load_frame hf _ .W64 hret h
 
+omit [MemSim Rd Wr Rel] in
+/-- An operand's address does not depend on memory. -/
+private theorem linear_dmem [Kraken.Labels] [AddressSize] (m : MachineData) (d : DataMem) (a : AddrExpr) (p : Std.Rco Int64) :
+    ({ m with dmem := d } : MachineData).linear a p = m.linear a p := rfl
+
 /-- Reading the low `bytes` bytes of an AVX operand (`AvxRegOrMem.interpLowBytes`) frames. -/
 private theorem interpLowBytes_frame [Kraken.Labels] [AddressSize]
     {w : AvxWidth} (o : AvxRegOrMem w) (bytes : Nat) (p : Std.Rco Int64) (hbytes : bytes < 2 ^ 64)
@@ -1178,14 +1187,15 @@ private theorem interpLowBytes_frame [Kraken.Labels] [AddressSize]
   | mem a =>
     unfold AvxRegOrMem.interpLowBytes at h ⊢
     refine require_read_sim _ bytes hbytes (fun hr h1 => ?_) h
-    cases hl : Mem.loadInt m.dmem ((a.interp m.regs p).zeroExtend 64) bytes with
+    cases hl : Mem.loadInt m.dmem (m.linear a p) bytes with
     | none =>
       rw [hl] at h1
       exact False.elim h1
     | some v =>
       rw [hl] at h1
       refine ⟨MemAcc.load (Rd := Rd) (Wr := Wr) (Rd' := Rd') (Wr' := Wr') (Rel := Rel) hf hr hl, ?_⟩
-      rw [MemSim.load (Rd := Rd) (Wr := Wr) hf (fun i hi => .inl (hr i hi)) hl]
+      rw [linear_dmem, show Mem.loadInt d₂ (m.linear a p) bytes = some v from
+        MemSim.load (Rd := Rd) (Wr := Wr) hf (fun i hi => .inl (hr i hi)) hl]
       exact hret _ m d₂ hf h1
 
 omit [MemSim Rd Wr Rel] [MemAcc Rd Wr Rd' Wr' Rel] in
@@ -1265,7 +1275,7 @@ private theorem avxOperation_interp_frame [Kraken.Labels] [AddressSize] {w : Avx
   cases op
   all_goals
     dsimp only [AvxOperation.interp, MachineData.setAvxReg, MachineData.setAvxLegacyReg,
-      MachineData.setReg] at h ⊢
+      MachineData.setReg, linear_dmem] at h ⊢
     repeat
       first
       | with_reducible exact setAvx_frame _ _ p _ hf hnext h
@@ -1428,37 +1438,37 @@ theorem MemFrame.eq_self {d d₁ d₂ : DataMem} (hf : MemFrame d d d₁ d₂) :
 through any instruction, is mapped in the memory it starts from. Kraken's loads and stores ask `Mem.loadInt` of the
 bytes they check, and fail where one is unmapped. -/
 theorem step1_mapped [Host] {m : MachineData} {pc : Int64} {P : MachineState → Prop}
-    (h : step1 Host.exe ⟨m, pc⟩ P) :
+    (h : _root_.step1 Host.exe ⟨m, pc⟩ P) :
     Sym.step1Acc (MappedIn m.dmem) (MappedIn m.dmem) Host.exe ⟨m, pc⟩ P :=
   step1Acc_simAcc (Rel := MemFrame m.dmem m.dmem) (MemFrame.init (MemSub.refl _)) (Kraken.Effects.AllAcc.of_all h)
     fun m₁ d₂' _ hf hp ↦ by rw [MemFrame.eq_self hf]; exact hp
 
-/-- Single-step data-memory framing for x86-64 `step1`. -/
+/-- Single-step data-memory framing for the machine's own step. A call of a library beside the program has no such rule: its answers can depend on all of the memory. -/
 theorem step1_frame_dmem [Host] {d₀ d₂₀ : DataMem} {m : MachineData} {pc : Int64}
     {d₂ : DataMem} {P Q : MachineState → Prop}
     (hf : MemFrame d₀ d₂₀ m.dmem d₂)
-    (hstep : step1 Host.exe ⟨m, pc⟩ P)
+    (hstep : _root_.step1 Host.exe ⟨m, pc⟩ P)
     (hPQ : ∀ m₁ d₂' pc', MemFrame d₀ d₂₀ m₁.dmem d₂' → P ⟨m₁, pc'⟩ →
       Q ⟨{ m₁ with dmem := d₂' }, pc'⟩) :
-    step1 Host.exe ⟨{ m with dmem := d₂ }, pc⟩ Q :=
+    _root_.step1 Host.exe ⟨{ m with dmem := d₂ }, pc⟩ Q :=
   Kraken.Effects.AllAcc.all (step1Acc_sim hf (Kraken.Effects.AllAcc.of_all hstep) hPQ)
 
-/-- **Multi-step data-memory framing for x86-64 `Host`**: any execution that terminates in a
+/-- **Multi-step data-memory framing of the machine's own runs**: any execution that terminates in a
 sub-memory `m.dmem ⊆ d₂` terminates identically in `d₂`, preserving every byte outside
 `dom(m.dmem)` and the exact mapped domain of `m.dmem`. -/
-theorem Eventually.frame_dmem [Host] {m : MachineData} {pc : Int64} {d₂ : DataMem}
+theorem Eventually.raw_frame_dmem [Host] {m : MachineData} {pc : Int64} {d₂ : DataMem}
     {Q : MachineState → Prop}
     (hsub : MemSub m.dmem d₂)
-    (hev : Eventually (step1 Host.exe) Q ⟨m, pc⟩) :
-    Eventually (step1 Host.exe)
+    (hev : Eventually (_root_.step1 Host.exe) Q ⟨m, pc⟩) :
+    Eventually (_root_.step1 Host.exe)
       (fun st₂ => ∃ d₁',
         MemFrame m.dmem d₂ d₁' st₂.data.dmem ∧
         Q ⟨{ st₂.data with dmem := d₁' }, st₂.pc⟩)
       ⟨{ m with dmem := d₂ }, pc⟩ := by
   have hgen : ∀ (st : MachineState),
-      Eventually (step1 Host.exe) Q st →
+      Eventually (_root_.step1 Host.exe) Q st →
       ∀ (d₂' : DataMem), MemFrame m.dmem d₂ st.data.dmem d₂' →
-      Eventually (step1 Host.exe)
+      Eventually (_root_.step1 Host.exe)
         (fun st₂ => ∃ d₁',
           MemFrame m.dmem d₂ d₁' st₂.data.dmem ∧
           Q ⟨{ st₂.data with dmem := d₁' }, st₂.pc⟩)
@@ -1474,10 +1484,22 @@ theorem Eventually.frame_dmem [Host] {m : MachineData} {pc : Int64} {d₂ : Data
       exact step1_frame_dmem hf hstep (fun m₁ d₂'' pc' hf' hmid => ih ⟨m₁, pc'⟩ hmid d₂'' hf')
   exact hgen ⟨m, pc⟩ hev d₂ (MemFrame.init hsub)
 
-/-- Convenience framing corollary lifting an execution on `restrictMemory d areas` to `d`. -/
-theorem Eventually.frame_restrict [Host] {m : MachineData} {pc : Int64}
+/-- **Multi-step data-memory framing for x86-64 `Host`**: a run of the program alone (`Host.alone`) in a sub-memory is a run of the host in the larger memory. -/
+theorem Eventually.frame_dmem [h : Host] {m : MachineData} {pc : Int64} {d₂ : DataMem}
+    {Q : MachineState → Prop}
+    (hsub : MemSub m.dmem d₂)
+    (hev : Eventually (@step1 h.alone (@Host.exe h.alone)) Q ⟨m, pc⟩) :
+    Eventually (step1 Host.exe)
+      (fun st₂ => ∃ d₁',
+        MemFrame m.dmem d₂ d₁' st₂.data.dmem ∧
+        Q ⟨{ st₂.data with dmem := d₁' }, st₂.pc⟩)
+      ⟨{ m with dmem := d₂ }, pc⟩ :=
+  Eventually.ofThread fun hb ↦ Eventually.beside (Eventually.raw_frame_dmem hsub (@Eventually.ofNone h.alone (fun _ h ↦ h) _ _ hev hb))
+
+/-- Convenience framing corollary lifting an execution of the program alone on `restrictMemory d areas` to `d`. -/
+theorem Eventually.frame_restrict [h : Host] {m : MachineData} {pc : Int64}
     {areas : List (BitVec 64 × Nat)} {Q : MachineState → Prop}
-    (hev : Eventually (step1 Host.exe) Q ⟨{ m with dmem := restrictMemory m.dmem areas }, pc⟩) :
+    (hev : Eventually (@step1 h.alone (@Host.exe h.alone)) Q ⟨{ m with dmem := restrictMemory m.dmem areas }, pc⟩) :
     Eventually (step1 Host.exe)
       (fun st₂ => ∃ d₁',
         MemFrame (restrictMemory m.dmem areas) m.dmem d₁' st₂.data.dmem ∧
@@ -1591,16 +1613,28 @@ private theorem addrOf_map_stripSized (e : Executable) (k : Nat) :
   simp only [Kraken.Executable.addrOf, sizeBefore_map_stripSized]
 
 /-- Strip every instruction `K` does not keep from a Kraken `Host`, preserving all addresses,
-sizes, and labels. -/
+sizes, and labels. There is no library beside the stripped program: what the strip proves of each step is not true of each answer of a library. -/
 @[expose, instance_reducible] def stripHost (h : Host) : Host where
   prog := stripProg K h
   layout := stripLayout h (stripProg K h)
+  tp := h.tp
   addr_determines_offset := by
     intro j k haddr
     rw [apply_strip] at haddr ⊢
     rw [addrOf_map_stripSized, addrOf_map_stripSized] at haddr
     rw [sizeBefore_map_stripSized, sizeBefore_map_stripSized]
     exact h.addr_determines_offset j k haddr
+  refuses := h.refuses
+  library := .none _ _
+  secs := h.secs
+  secs_law s hs := by
+    obtain ⟨hp, k, n, h1, h2, h3⟩ := h.secs_law s hs
+    refine ⟨hp, k, n, ?_, ?_, ?_⟩
+    · simpa [stripProg, Host.exe, Kraken.Layout.apply] using h1
+    · rw [apply_strip, addrOf_map_stripSized]
+      exact h2
+    · rw [apply_strip, sizeBefore_map_stripSized, sizeBefore_map_stripSized]
+      exact h3
 
 /-- Strip every AVX/`cld`/`std` instruction from a Kraken `Host` (`stripHost zmmsDfKeep`). -/
 @[expose, reducible] def stripZmmsDfHost (h : Host) : Host := stripHost zmmsDfKeep h
@@ -1942,6 +1976,10 @@ private theorem operation_preserves_zmms_df [Kraken.Labels] [AddressSize] {w : W
     dsimp only [Operation.interp] at h ⊢
     refine operand_preserves_zmms_df src p (fun v m₁ hz hd h1 => ?_) h
     exact set_preserves_zmms_df dst v p (fun m₂ hz2 hd2 => hnext m₂ (hz2.trans hz) (hd2.trans hd)) h1
+  | movbe dst src =>
+    dsimp only [Operation.interp] at h ⊢
+    refine operand_preserves_zmms_df src p (fun v m₁ hz hd h1 => ?_) h
+    exact set_preserves_zmms_df dst _ p (fun m₂ hz2 hd2 => hnext m₂ (hz2.trans hz) (hd2.trans hd)) h1
   | movsx dst src =>
     dsimp only [Operation.interp] at h ⊢
     refine regOrMem_preserves_zmms_df src p (fun v m₁ hz hd h1 => ?_) h
@@ -2192,7 +2230,7 @@ private theorem operation_preserves_zmms_df [Kraken.Labels] [AddressSize] {w : W
     exact load_preserves_zmms_df _ .W64 (fun _ _ hz hd h1 => hjmp _ _ hz hd h1) h
   | nop =>
     exact hnext _ rfl rfl h
-  | pause | fence _ => exact hnext _ rfl rfl h
+  | pause | fence _ | endbr64 => exact hnext _ rfl rfl h
   | ud2 => simp only [Operation.interp, Kraken.Effects.All] at h
   | cbw =>
     dsimp only [Operation.interp] at h ⊢
@@ -2321,10 +2359,10 @@ private theorem directives_strip_lift [Kraken.Labels] {R : MachineData → Machi
 to the start, when each instruction `K` keeps keeps `R`. -/
 theorem step1_lift_strip [h : Host] {R : MachineData → MachineData → Prop} (hR : Kept' R)
     (hins : ∀ ins, K.ok (.instr ins) = true → InstrKeeps R ins) {s : MachineState}
-    {P Q : MachineState → Prop} (hstep : step1 (@Host.exe (stripHost K h)) s P)
+    {P Q : MachineState → Prop} (hstep : _root_.step1 (@Host.exe (stripHost K h)) s P)
     (hPQ : ∀ st', R st'.data s.data → P st' → Q st') :
-    step1 Host.exe s Q := by
-  unfold step1 Executable.step at hstep ⊢
+    _root_.step1 Host.exe s Q := by
+  unfold _root_.step1 Executable.step at hstep ⊢
   have hL := stripHost_labels K h
   simp only [instLabelsOfHost] at hL
   dsimp only at hstep ⊢
@@ -2338,14 +2376,18 @@ theorem step1_lift_strip [h : Host] {R : MachineData → MachineData → Prop} (
 `h`, its end `R`-related to its start. -/
 theorem Eventually.lift_strip [h : Host] {R : MachineData → MachineData → Prop} (hR : Kept' R)
     (hins : ∀ ins, K.ok (.instr ins) = true → InstrKeeps R ins) {s : MachineState}
-    {Q : MachineState → Prop} (hev : Eventually (step1 (@Host.exe (stripHost K h))) Q s) :
+    {Q : MachineState → Prop} (hev : Eventually (@step1 (stripHost K h) (@Host.exe (stripHost K h))) Q s) :
     Eventually (step1 Host.exe) (fun st => Q st ∧ R st.data s.data) s := by
+  refine Eventually.ofThread fun hb ↦ ?_
+  replace hev := @Eventually.ofNone (stripHost K h) (fun _ h ↦ h) _ _ hev hb
+  refine Eventually.beside ?_
+  clear hb
   induction hev with
   | done s' hq => exact Eventually.done _ ⟨hq, hR.refl _⟩
   | step s' mid hstep _ ih =>
     refine Eventually.step _ _ ?_ (fun _ hnext => hnext)
     exact step1_lift_strip K hR hins hstep fun st' h1 hmid =>
-      Eventually.mono (ih st' hmid) fun st ⟨hq, h2⟩ => ⟨hq, hR.trans h2 h1⟩
+      eventually_weaken _ _ _ _ (fun st ⟨hq, h2⟩ => ⟨hq, hR.trans h2 h1⟩) (ih st' hmid)
 
 /-! ### `zmms` and `df` -/
 
@@ -2367,22 +2409,22 @@ private theorem instrKeeps_zmmsDf [Kraken.Labels] (ins : Instr) (hno : noZmmsDf 
 /-- Any step that succeeds in `stripZmmsDfHost h` succeeds identically in `h` and preserves both
 `zmms` and `df`. -/
 theorem step1_lift_stripZmmsDf [h : Host] {s : MachineState} {P Q : MachineState → Prop}
-    (hstep : step1 (@Host.exe (stripZmmsDfHost h)) s P)
+    (hstep : _root_.step1 (@Host.exe (stripZmmsDfHost h)) s P)
     (hPQ : ∀ st', st'.data.zmms = s.data.zmms → st'.data.df = s.data.df → P st' → Q st') :
-    step1 Host.exe s Q :=
+    _root_.step1 Host.exe s Q :=
   step1_lift_strip zmmsDfKeep keptZmmsDf instrKeeps_zmmsDf hstep fun st' h1 => hPQ st' h1.1 h1.2
 
 /-- **Multi-step lifting and `zmms`/`df` preservation**: any execution that succeeds in
 `stripZmmsDfHost h` succeeds identically in the full host `h` (even when `h` contains arbitrary
 AVX/`cld`/`std` instructions elsewhere) and preserves `zmms` and `df` from start to finish. -/
 theorem Eventually.lift_stripZmmsDf [h : Host] {s : MachineState} {Q : MachineState → Prop}
-    (hev : Eventually (step1 (@Host.exe (stripZmmsDfHost h)))
+    (hev : Eventually (@step1 (stripZmmsDfHost h) (@Host.exe (stripZmmsDfHost h)))
       Q s) :
     Eventually (step1 Host.exe)
       (fun st => Q st ∧ st.data.zmms = s.data.zmms ∧ st.data.df = s.data.df) s :=
   Eventually.lift_strip zmmsDfKeep keptZmmsDf instrKeeps_zmmsDf hev
 
-/-- Every step keeps the direction flag. -/
+/-- Every step keeps the direction flag. This is for a host with no library: of an answer of a library, its contract says what the flag is. -/
 def DfKept [Host] : Prop := ∀ (s : MachineState) (Q : MachineState → Prop),
   step1 Host.exe s Q → step1 Host.exe s (fun s' ↦ Q s' ∧ s'.data.df = s.data.df)
 
@@ -2410,8 +2452,10 @@ private theorem stripSized_idem (sd : Kraken.Sized Directive) :
 /-- In `stripZmmsDfHost h` every step keeps the direction flag: no directive writes it. -/
 theorem dfKept_stripZmmsDf (h : Host) : @DfKept (stripZmmsDfHost h) := by
   letI : Host := stripZmmsDfHost h
-  intro s Q hstep
-  unfold step1 Executable.step at hstep ⊢
+  intro s Q hstep ht
+  replace hstep := hstep ht
+  rw [stepOn_empty (fun _ h ↦ h)] at hstep ⊢
+  unfold _root_.step1 Executable.step at hstep ⊢
   dsimp only at hstep ⊢
   rw [directivesAtAddress_strip zmmsDfKeep h] at hstep ⊢
   have hid : ∀ ds : List (Kraken.Sized Directive),
@@ -2572,7 +2616,7 @@ private theorem interpLowBytes_df [Kraken.Labels] [AddressSize] {w : AvxWidth} (
   | mem a =>
     unfold AvxRegOrMem.interpLowBytes at h ⊢
     refine require_read_frame _ _ (fun h1 => ?_) h
-    cases hl : Mem.loadInt m.dmem ((a.interp m.regs p).zeroExtend 64) bytes with
+    cases hl : Mem.loadInt m.dmem (m.linear a p) bytes with
     | none => rw [hl] at h1; exact False.elim h1
     | some v => rw [hl] at h1; exact hret _ m hm h1
 
@@ -2656,7 +2700,7 @@ private theorem avxOperation_preserves_df [Kraken.Labels] [AddressSize] {w : Avx
   cases op
   all_goals
     dsimp only [AvxOperation.interp, MachineData.setAvxReg, MachineData.setAvxLegacyReg,
-      MachineData.setReg] at h ⊢
+      MachineData.setReg, linear_dmem] at h ⊢
     repeat
       first
       | with_reducible exact setAvx_df _ _ p _ hm hnext h
@@ -2702,7 +2746,7 @@ private theorem instrKeeps_df [Kraken.Labels] (ins : Instr) (hno : noDf (.instr 
 /-- **Lifting AVX code and keeping `df`**: any execution that succeeds in `stripDfHost h`
 succeeds identically in `h` (even when `h` contains `cld` and `std` elsewhere) and keeps `df`. -/
 theorem Eventually.lift_stripDf [h : Host] {s : MachineState} {Q : MachineState → Prop}
-    (hev : Eventually (step1 (@Host.exe (stripDfHost h))) Q s) :
+    (hev : Eventually (@step1 (stripDfHost h) (@Host.exe (stripDfHost h))) Q s) :
     Eventually (step1 Host.exe) (fun st => Q st ∧ st.data.df = s.data.df) s :=
   Eventually.lift_strip dfKeep keptDf instrKeeps_df hev
 

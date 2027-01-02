@@ -18,7 +18,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime 
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The row closure's captures: its environment, `pairs`' header, buffer and length, the challenge's address, `pairs` and the challenge. -/
 structure PairsIn where
@@ -152,7 +152,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {x : Cx} {A : PairsIn} {g g' : Nat → BitVec 64} {d : MachineData}
+variable [Host] {x : Cx} {A : PairsIn} {g g' : Nat → BitVec 64} {d : MachineData}
 
 theorem Hyp.src_inv (h : Hyp x A) : (srcOf A x.n).Inv x.m0.dmem := h.hsrc ▸ h.inv.srcInv
 

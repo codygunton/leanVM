@@ -25,7 +25,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S H : Nat} {σ0 : RtState} {m0 : MachineData} {bP bL : Buf} {lP lL : Nat}
+variable [Host] {rt : Runtime} {S H : Nat} {σ0 : RtState} {m0 : MachineData} {bP bL : Buf} {lP lL : Nat}
   {rs blocks : List (BitVec 64 × Nat)}
 
 /-- **A region that the method reads or writes**: data memory off the stack, none of it the runtime's. -/

@@ -41,13 +41,13 @@ theorem eq_of_inRange_one {a q : BitVec 64} (h : InRange a 1 q) : q = a := by
   bv_omega
 
 /-- `transform`'s regions at `commit_keeping`'s call (`TransformPre`'s) are `callRegions`. -/
-theorem callRegions_eq [Kraken.Labels] (m0 : MachineData) (msg : List K) (b w : Nat) (buf ev tb : BitVec 64) :
+theorem callRegions_eq [Host] (m0 : MachineData) (msg : List K) (b w : Nat) (buf ev tb : BitVec 64) :
     (keepArgs m0 msg b w buf).regions (frameAt m0 480) (frameAt m0 1712) ev tb ++
       ProverAsm.Statement.tableRegions transformTables = callRegions m0 msg buf (8 * winWords m0 b) ev tb :=
   List.append_assoc _ _ _
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {msg : List K} {m0 : MachineData}
 
 /-! ## The bytes a dispatch reads -/
@@ -191,7 +191,7 @@ theorem blk_byte (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     · exact rtMem_not_prot hm ((regP_table h hSr hrt hd hr').2.2 q hin).1
   · exact hsc ⟨r', hr', hin⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a block live at `σ` and off the scratches' lines is none the runtime could change there. -/
 theorem live_not_rtMem {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : DataMem} (hla : LiveApart σ d)
     {r : BitVec 64 × Nat} (hr : r ∈ σ.live) (hoff : OffLines T lines r) {q : BitVec 64} (hq : InRange r.1 r.2 q)

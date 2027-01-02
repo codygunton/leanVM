@@ -33,7 +33,7 @@ structure ExecLink [Kraken.Labels] : Prop where
 
 /-- **The memory of the program that the run from the entry `m` may write**: the call's objects and stack (`CallByte`), the image's statics and thread-locals, and the
 memory `M` that the pool of an earlier call keeps. -/
-def EntryMine [Kraken.Labels] (tb : BitVec 64) (n unit : Nat) (R : BitVec 64 → Prop) (buf : BitVec 64) (cap : Nat) (m : MachineData) (M : BitVec 64 → Prop)
+def EntryMine [Host] (tb : BitVec 64) (n unit : Nat) (R : BitVec 64 → Prop) (buf : BitVec 64) (cap : Nat) (m : MachineData) (M : BitVec 64 → Prop)
     (q : BitVec 64) : Prop :=
   CallByte n unit R buf cap m q ∨ InRegions execImage.writable q ∨ InRegions (execImage.cells tb) q ∨ M q
 

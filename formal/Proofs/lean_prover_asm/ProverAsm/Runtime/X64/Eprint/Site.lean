@@ -32,7 +32,7 @@ def SiteRead [Kraken.Labels] (σ : RtState) (S L : Nat) (tb : BitVec 64) (m : Ma
   SiteOff σ S L m p ∧ ¬ InRegions (eprintStatics tb) p
 
 /-- **What a caller of `__eprint` has**, its frame the `L` bytes from RSP on, with `S` bytes of stack for `__eprint`. -/
-structure Site [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (tb : BitVec 64) (L : Nat) (m : MachineData) : Prop where
+structure Site [Host] (rt : Runtime) (S : Nat) (σ : RtState) (tb : BitVec 64) (L : Nat) (m : MachineData) : Prop where
   rtp : RtPre rt (S + 8) σ m
   df : m.df = false
   align : (rspOf m).toNat % 16 = 0
@@ -53,7 +53,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S L : Nat} {σ : RtState} {tb : BitVec 64} {m m1 : MachineData} {M : Message}
+variable [Host] {rt : Runtime} {S L : Nat} {σ : RtState} {tb : BitVec 64} {m m1 : MachineData} {M : Message}
 
 /-- A byte that the caller writes: of the frame, or on the stack below. -/
 theorem Site.wr (h : Site rt S σ tb L m) {p : BitVec 64} (hp : SiteW L m p) : (m.dmem.get? p).isSome ∧ ¬ σ.own p ∧

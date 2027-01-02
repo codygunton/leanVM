@@ -35,7 +35,7 @@ def VLanes (m : MachineData) (r : RegMm) (vs : List (BitVec 64)) : Prop :=
   ∀ j, 64 * j < 512 → lane64 (m.zmms.get512 r) j = vs.getD j 0
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem vlaneAt_eval (env : Env) (ls : List Sym) (j : Nat) :
     (vlaneAt ls j).eval env = (ls.map (·.eval env)).getD j 0 := by
@@ -57,7 +57,7 @@ theorem vecOk_of {env : Env} {ls : List Sym} {m : MachineData} {r : RegMm}
     {vs : List (BitVec 64)} (h : VLanes m r vs) (hv : ls.map (·.eval env) = vs) :
     VecOk env ls (m.zmms.get512 r) := fun j hj ↦ by rw [h j hj, vlaneAt_eval, hv]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem vlookup_mem {r : RegMm} {ls : List Sym} :
     ∀ {vs : List (RegMm × List Sym)}, vlookup r vs = some ls → (r, ls) ∈ vs
   | [], h => by cases h
@@ -76,7 +76,7 @@ theorem Match.withV {env : Env} {S : SState} {m : MachineData} (hm : Match env S
 end
 
 /-- **A known vector lane**: lane `j` of a register whose lanes are `vs`. -/
-theorem vreg_eval [Kraken.Labels] {m : MachineData} {r : RegMm} {vs : List (BitVec 64)}
+theorem vreg_eval [Host] {m : MachineData} {r : RegMm} {vs : List (BitVec 64)}
     (h : VLanes m r vs) {env : Env} (he : env.zmms r = m.zmms.get512 r) {j : Nat}
     (hj : 64 * j < 512) : (Sym.vreg r j).eval env = vs.getD j 0 := by
   show lane64 (env.zmms r) j = _
@@ -124,7 +124,7 @@ end
 
 /-- **`F64::inv`'s precondition** from a call on the `Mem` with `S` bytes of stack, `F64::inv`'s
 within them. -/
-theorem invPre_of [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {ma : BitVec 64}
+theorem invPre_of [Host] {rt : Runtime} {S : Nat} {σ : RtState} {ma : BitVec 64}
     {hm : MemHdrs} {x : Mem GPow} {tb : Option Hints.GPowHdr} {m : MachineData}
     (P : MemCallPre rt S σ ma hm x tb m) (hS : Field.Inv.invStack ≤ S) : Field.Inv.InvPre m := by
   have hst := P.rt.1
@@ -138,7 +138,7 @@ theorem invPre_of [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {ma : 
 
 /-- **`F64::inv` as a call on the `Mem` that leaves it**: its stack, `F64::inv`'s within the call's
 `S` bytes, is the call's scratch; it hands out no block. -/
-theorem memCallPost_inv [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {ma : BitVec 64}
+theorem memCallPost_inv [Host] {rt : Runtime} {S : Nat} {σ : RtState} {ma : BitVec 64}
     {hm : MemHdrs} {x : Mem GPow} {tb : Option Hints.GPowHdr} {m m' : MachineData}
     (P : MemCallPre rt S σ ma hm x tb m) (hS : Field.Inv.invStack ≤ S)
     (hq : Field.Inv.InvPost m m') {ret : MemHdrs → MachineData → Prop} (hret : ret hm m') :
@@ -192,7 +192,7 @@ theorem or3_eq_zero (x y z : BitVec 64) : (y ||| x ||| z = 0#64) ↔ x = 0#64 �
   tauto
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **The zero test** of `k`'s word `v`, its lanes in RDI, RAX, RSI. -/
 theorem zeroK_eval {v : E} (h0 : (BQ.selK 0).eval env = v.c0.lane.toBitVec)

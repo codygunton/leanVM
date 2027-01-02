@@ -42,21 +42,21 @@ def OwnP {T : Type} (s : SegMem T) (c : Nat) : Prop :=
   (s.seg.own.1.1 ≤ c ∧ c < s.seg.own.1.2) ∨ (s.seg.own.2.1 ≤ c ∧ c < s.seg.own.2.2)
 
 /-- A symbol holds `x` in its low 32 bits. -/
-def Lo32 [Kraken.Labels] (env : Env) (e : Sym) (x : Nat) : Prop :=
+def Lo32 [Host] (env : Env) (e : Sym) (x : Nat) : Prop :=
   (e.eval env).setWidth 32 = BitVec.ofNat 32 x
 
 end
 
 public section
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ult_ofNat32 {x y : Nat} (hx : x < 2 ^ 32) (hy : y < 2 ^ 32) :
     (BitVec.ofNat 32 x).ult (BitVec.ofNat 32 y) = decide (x < y) := by
   simp only [BitVec.ult, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hx, Nat.mod_eq_of_lt hy]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem beq_ofNat32 {x y : Nat} (hx : x < 2 ^ 32) (hy : y < 2 ^ 32) :
     (BitVec.ofNat 32 x == BitVec.ofNat 32 y) = decide (x = y) := by
   by_cases h : x = y
@@ -129,7 +129,7 @@ theorem pageF_eval {c : Sym} {t n : Nat} (hc : Lo32 env c t) (h46 : env.vars 46 
   rw [hs, h46, FrameAddress.ult_ofNat (by omega) hn]
   by_cases h : t / 65536 < n <;> simp [h]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word's low 32 bits. -/
 theorem lo32_ofNat {x t : Nat} (h : x % 2 ^ 32 = t) :
     (BitVec.ofNat 64 x).setWidth 32 = BitVec.ofNat 32 t := by
@@ -166,14 +166,14 @@ theorem lo32_of_eval {e : Sym} {x : Nat} (h : e.eval env = BitVec.ofNat 64 x) :
   show (e.eval env).setWidth 32 = _
   rw [h, lo32_ofNat rfl]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A number's `u32` truncation. -/
 theorem trunc_ofNat (x : Nat) : (UnOp.apply .trunc .W32 (BitVec.ofNat 64 x)).toNat = x % 2 ^ 32 := by
   show (((BitVec.ofNat 64 x).setWidth 32).setWidth 64).toNat = _
   rw [lo32_ofNat rfl, BitVec.toNat_setWidth, BitVec.toNat_ofNat, Nat.mod_mod,
     Nat.mod_eq_of_lt (Nat.lt_of_lt_of_le (Nat.mod_lt x (by decide)) (by decide))]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **`own`** as the ranges' numbers. -/
 theorem own_iff {T : Type} (s : SegMem T) (c : Nat) :
     s.own c = ((decide (s.seg.own.1.1 ≤ c) && decide (c < s.seg.own.1.2)) ||
@@ -181,7 +181,7 @@ theorem own_iff {T : Type} (s : SegMem T) (c : Nat) :
   simp only [SegMem.own, ProverAsm.Model.Segments.inRange]
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Both cells own, as numbers. -/
 theorem both_own {T : Type} {s : SegMem T} {a b : Nat} (h : OwnP s a ∧ OwnP s b) :
     (s.own a && s.own b) = true := by
@@ -189,7 +189,7 @@ theorem both_own {T : Type} {s : SegMem T} {a b : Nat} (h : OwnP s a ∧ OwnP s 
   simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq]
   exact h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Not both cells own, as numbers. -/
 theorem not_both {T : Type} {s : SegMem T} {a b : Nat} (h : ¬ (OwnP s a ∧ OwnP s b)) :
     (s.own a && s.own b) = false := by
@@ -200,14 +200,14 @@ theorem not_both {T : Type} {s : SegMem T} {a b : Nat} (h : ¬ (OwnP s a ∧ Own
   simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at h'
   exact h'
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- One cell own, as numbers. -/
 theorem own_of {T : Type} {s : SegMem T} {a : Nat} (h : OwnP s a) : s.own a = true := by
   rw [own_iff]
   simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq]
   exact h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- One cell not own, as numbers. -/
 theorem not_own {T : Type} {s : SegMem T} {a : Nat} (h : ¬ OwnP s a) : s.own a = false := by
   rw [Bool.eq_false_iff]

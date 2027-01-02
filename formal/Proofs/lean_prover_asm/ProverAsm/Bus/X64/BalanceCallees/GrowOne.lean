@@ -3,6 +3,7 @@ module
 public import ProverAsm.Runtime.X64.GrowOne
 public meta import ProverAsm.Runtime.X64.GrowOne
 public import ProverAsm.Contract.Bus.BalanceCallees
+public import ProverX64V3Clmul.Runtime.GrowOneAbort
 public import ProverAsm.Heavy
 public import Bridge.ProverX64V3Clmul.Code.Bus.LeafLeafBlockGrowOne
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.LeafLeafBlockGrowOne
@@ -19,7 +20,8 @@ public meta import Bridge.ProverX64V3Clmul.Code.Bus.LeafColumnClaimGrowOne
 `LeafBlock`'s, `(Source, F192)`'s, `(usize, usize)`'s and `ColumnClaim`'s `grow_one`, all `lean_vm_core`'s, meet their
 contracts (`Contract.Bus.BalanceCallees`) by `GrowOne.grow_one_fg`, from their two walks (`<copy>WE`, the call of
 `lean_vm_core`'s `finish_grow` with the layout's immediates; `<copy>WP`, after the call) and that `finish_grow`'s
-contract (`FinishGrow.fg_spec`).
+contract (`FinishGrow.fg_spec`). `term_grow_one_abort`, `leaf_block_grow_one_abort`: for a `Vec` whose new layout is valid the only other end
+is a refused allocation.
 -/
 
 namespace ProverAsm.Bus.X64.BalanceCallees.GrowOne
@@ -86,8 +88,22 @@ theorem column_claim_grow_one_spec (hp : Placed LeafColumnClaimGrowOne.code k) (
   grow_one_fg hp rfl (columnClaimWE.trans (rfl : _ = some [callLeaf fgSym 8 (some 56) 16]))
     (columnClaimWP.trans rfl) hfg hS (by decide) (by decide) (by decide) (by decide)
 
+/-- **`RawVec<LeafBlock>::grow_one` returns or an allocation is refused**, for a `Vec` whose new layout is valid. -/
+theorem leaf_block_grow_one_abort (hp : Placed LeafLeafBlockGrowOne.code k) (hfg : FgSpec fgSym rt Sf 88)
+    (hS : Sf + 48 ≤ S) : ProverX64V3Clmul.Runtime.GrowOneAbortFor leafBlockGrowOneLabel 88 8 rt S :=
+  ProverX64V3Clmul.Runtime.grow_one_abort hp rfl (leafBlockWE.trans (rfl : _ = some [callLeaf fgSym 8 (some 88) 16]))
+    (leafBlockWP.trans rfl) hfg hS (by decide) (by decide) (by decide) (by decide)
+
+/-- **`RawVec<(Source, F192)>::grow_one` returns or an allocation is refused**, for a `Vec` whose new layout is valid. -/
+theorem term_grow_one_abort (hp : Placed LeafSourceGrowOne.code k) (hfg : FgSpec fgSym rt Sf 48)
+    (hS : Sf + 48 ≤ S) : ProverX64V3Clmul.Runtime.GrowOneAbortFor termGrowOneLabel 48 8 rt S :=
+  ProverX64V3Clmul.Runtime.grow_one_abort hp rfl (termWE.trans (rfl : _ = some [callLeaf fgSym 8 (some 48) 16]))
+    (termWP.trans rfl) hfg hS (by decide) (by decide) (by decide) (by decide)
+
 end
 
+#guard_axioms leaf_block_grow_one_abort
+#guard_axioms term_grow_one_abort
 #guard_axioms leaf_block_grow_one_spec
 #guard_axioms term_grow_one_spec
 #guard_axioms pair_grow_one_spec

@@ -38,7 +38,7 @@ theorem apart_of_bytes {b b2 : BitVec 64} {n n2 : Nat} (hn : 0 < n) (hn2 : 0 < n
 theorem self_getD {x : Option UInt8} (h : x.isSome) : x = some (x.getD 0) := by
   cases x <;> simp_all
 
-variable [Kraken.Labels] {C : Copy} {c : Ctx C}
+variable [Host] {C : Copy} {c : Ctx C}
 
 theorem entry_regions (c : Ctx C) : C.entry.regions (gE c) = baseRegs c := rfl
 

@@ -23,7 +23,7 @@ open ProverAsm.Bus.X64.Sort (ev_add ev_eq)
 @[expose] public section
 
 /-- At `c14`: the ghosts are the entry's, and memory too. -/
-def P14 [Kraken.Labels] (x : Cx) (A : PairsIn) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P14 [Host] (x : Cx) (A : PairsIn) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   g = gE x A ∧ d.dmem = x.m0.dmem ∧ d.df = false
 
 end
@@ -98,7 +98,7 @@ theorem atBack (h : Hyp x A) {st : MachineState} (hd : st.data.dmem = x.m0.dmem)
 
 omit [Host] in
 /-- The ghosts from the slot's cut on. -/
-theorem slot_ghosts [Kraken.Labels] {E : Env} (hc : Holds E.vars (cst x A)) (h38 : E.vars 38 = BitVec.ofNat 64 x.c.worker) :
+theorem slot_ghosts [Host] {E : Env} (hc : Holds E.vars (cst x A)) (h38 : E.vars 38 = BitVec.ofNat 64 x.c.worker) :
     Holds (gOf slotσ E) (cst x A) ∧ Holds (gOf slotσ E) (cstH x A) := by
   refine ⟨hc.keep fun p hp ↦ ?_, fun p hp ↦ ?_⟩
   · have hb : ∀ j ∈ (cst x A).map (·.1), sv slotσ j = .var j := by
@@ -117,7 +117,7 @@ theorem slot_ghosts [Kraken.Labels] {E : Env} (hc : Holds E.vars (cst x A)) (h38
 
 omit [Host] in
 /-- The addresses that `c23'` knows. -/
-theorem slot_alias [Kraken.Labels] {E : Env} (hc : Holds E.vars (cst x A)) (hh : Holds E.vars (cstH x A)) (h38 : E.vars 38 = BitVec.ofNat 64 x.c.worker)
+theorem slot_alias [Host] {E : Env} (hc : Holds E.vars (cst x A)) (hh : Holds E.vars (cstH x A)) (h38 : E.vars 38 = BitVec.ofNat 64 x.c.worker)
     (hb : ∀ r ∈ [(10, 26), (11, 40), (12, 41)], E.base r.1 = E.vars r.2) :
     ∀ q ∈ c23'.aliases, q.1.eval E = E.base q.2.1 + BitVec.ofInt 64 q.2.2 := by
   have at' : ∀ (i : Nat) {p : Nat × BitVec 64}, (cst x A)[i]? = some p → E.vars p.1 = p.2 := fun _ _ hi ↦ hc _ (List.mem_of_getElem? hi)
@@ -167,7 +167,7 @@ theorem s14_leaf (h : Hyp x A) {st st1 : MachineState} (hA : At2 k x.m0 x.fsz x.
 
 omit [Host] in
 /-- **The words of the header and of the challenge.** -/
-theorem head_vals [Kraken.Labels] (h : Hyp x A) {g : Nat → BitVec 64} {d : MachineData} (hK : Keep x d) (hh : Holds g (cstH x A))
+theorem head_vals [Host] (h : Hyp x A) {g : Nat → BitVec 64} {d : MachineData} (hK : Keep x d) (hh : Holds g (cstH x A))
     (kn : ∀ w ∈ headW, ∀ i < 8, d.dmem.get? ([(11, g 40), (12, g 41)].lookup w.1 |>.getD 0 |> (· + BitVec.ofNat 64 (w.2.1 + i))) =
       some (Sym.byteOf (g w.2.2) i)) : Holds g (cstW A) := by
   obtain ⟨-, s1, -, i6, -, -, w3, -, w7⟩ := h.src_inv

@@ -29,7 +29,7 @@ end
 
 public section
 
-theorem minS_eval [Kraken.Labels] {env : Env} (a b : Sym) :
+theorem minS_eval [Host] {env : Env} (a b : Sym) :
     ((minS a b).eval env).toNat = min (a.eval env).toNat (b.eval env).toNat := by
   show (if CmpOp.apply .ult .W64 (a.eval env) (b.eval env) = true then a.eval env else b.eval env).toNat = _
   rw [ult64]

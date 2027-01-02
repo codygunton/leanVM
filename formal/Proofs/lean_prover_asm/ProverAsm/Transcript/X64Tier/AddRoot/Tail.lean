@@ -353,7 +353,7 @@ theorem slot_spec (hp : Placed code k) {c : Call} (he : Entry c)
 
 omit [Host] in
 /-- `Mid` reads the machine state's memory only. -/
-theorem Mid.congr [Kraken.Labels] {c : Call} {σ' : RtState} {pv : VecHdr} {d d' : MachineData}
+theorem Mid.congr [Host] {c : Call} {σ' : RtState} {pv : VecHdr} {d d' : MachineData}
     (h : d'.dmem = d.dmem) (hm : Mid c σ' pv d) : Mid c σ' pv d' where
   inv := by rw [h]; exact hm.inv
   liveApart := by rw [h]; exact hm.liveApart
@@ -378,7 +378,7 @@ theorem Mid.congr [Kraken.Labels] {c : Call} {σ' : RtState} {pv : VecHdr} {d d'
 omit [Host] in
 /-- The proof's pointer and length, as an environment over the `ProverState` (region 1) loads
 them. -/
-theorem Mid.loads [Kraken.Labels] {c : Call} {σ' : RtState} {pv : VecHdr} {d : MachineData}
+theorem Mid.loads [Host] {c : Call} {σ' : RtState} {pv : VecHdr} {d : MachineData}
     (hm : Mid c σ' pv d) {E : Env} (hd : E.mem0 = d.dmem) (hb : E.base 1 = c.ps) :
     E.load 1 248 8 = pv.ptr ∧ E.load 1 256 8 = BitVec.ofNat 64 c.proof.length := by
   obtain ⟨⟨-, h8, h16, -⟩, -⟩ := hm.vec

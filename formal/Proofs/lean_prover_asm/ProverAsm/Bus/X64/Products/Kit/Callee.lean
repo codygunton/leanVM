@@ -41,14 +41,14 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {rw W : List (BitVec 64 × Nat)}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {rw W : List (BitVec 64 × Nat)}
   {m0 m : MachineData} {lines' : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {f : Nat} {q : BitVec 64} {ts rs : List (BitVec 64 × Nat)}
 
 local notation "Kept'" => KeptAt rt S σ T pool wp tb cell sc
 local notation "Home'" => Home rt S σ T pool wp tb cell sc blocks rw W m0
 local notation "Ro'" => RoAt S σ T pool wp tb cell sc blocks rw m0
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem inRange_lt' {a : BitVec 64} {n i : Nat} (hi : i < n) : InRange a n (a + BitVec.ofNat 64 i) := by
   unfold InRange
   rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
@@ -373,4 +373,3 @@ end
 end
 
 end ProverAsm.Bus.X64.Products.Kit
-

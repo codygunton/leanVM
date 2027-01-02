@@ -145,7 +145,7 @@ theorem rax_movRax (m : MachineData) (v : BitVec 64) : reg (movRax m v) .rax = v
   show (m.regs.set64 .rax v).get64 .rax = v from get64_set64_self _ _ _
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {ld : _root_.Label} {tb : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {ld : _root_.Label} {tb : BitVec 64}
   {m m' : MachineData}
 
 /-- The 8 bytes below RSP are data memory. -/
@@ -173,14 +173,14 @@ theorem rtPre_called (h : RtPre rt (S + 8) σ m) (A : BitVec 64) (ret : Int64) :
 
 /-! ## What the model gives -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem below_called {m1 : MachineData} (hr : rspOf m1 = rspOf m - 8#64) {p : BitVec 64}
     (h : scratch m1 S p) : scratch m (S + 8) p := by
   unfold scratch InRange at h ⊢
   rw [hr, BitVec.sub_sub, show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, ← BitVec.ofNat_add, Nat.add_comm] at h
   exact Nat.lt_add_right 8 h
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem slot_below {p : BitVec 64} (h : InRange (rspOf m - 8#64) 8 p) : scratch m (S + 8) p := by
   unfold InRange at h
   unfold scratch InRange
@@ -189,7 +189,7 @@ private theorem slot_below {p : BitVec 64} (h : InRange (rspOf m - 8#64) 8 p) : 
   intro h
   bv_omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- What a call changes from `m1`, the state after a push of 8 bytes from `m`, it changes from `m`. -/
 private theorem frame_called {m1 : MachineData}
     (hr : rspOf m1 = rspOf m - 8#64) (hk : Kept m.dmem m1.dmem)
@@ -255,7 +255,7 @@ theorem CallPost.slot (hpre : RtPre rt (S + 8) σ m) {A : BitVec 64} {ret : Int6
 
 /-! ## What the move gives -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem movRax_saved (m : MachineData) (v : BitVec 64) {r : Reg64} (hr : calleeSaved r = true) :
     (movRax m v).regs.get64 r = m.regs.get64 r :=
   get64_set64_ne _ _ fun h ↦ by subst h; exact absurd hr (by decide)

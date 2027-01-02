@@ -71,7 +71,7 @@ theorem live_nodup {σ : RtState} {d : DataMem} (h : LiveApart σ d) : σ.live.N
     omega
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m d : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {m d : MachineData}
 
 /-- The runtime's facts after a change of memory off its bytes and its GOT slots. -/
 theorem rt_keep (h : RtPre rt S σ m) (hk : Kept m.dmem d.dmem) {W : BitVec 64 → Prop}

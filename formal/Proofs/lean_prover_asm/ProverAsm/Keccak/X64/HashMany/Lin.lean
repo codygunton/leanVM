@@ -127,9 +127,9 @@ theorem Lin.keep_spec {m : Nat} {f g : Lin} (h : f.keep m = some g) : f.ok m = t
   · cases h
 
 section
-variable [Kraken.Labels] {env : Env} {atom : Sym → Option Lin} {m L X : Nat}
+variable [Host] {env : Env} {atom : Sym → Option Lin} {m L X : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem linBin_spec {op : BinOp} {w : Width} {y : Sym} {fx fy : Option Lin} {f : Lin}
     (h : linBin m op w y fx fy = some f) {U V : BitVec 64}
     (hx : ∀ f, fx = some f → (U.toNat : Int) = f.val L X)

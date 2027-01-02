@@ -92,13 +92,13 @@ theorem Pre.inv_stack (P : r.Pre) {d : MachineData} (hr : rspOf d = r.c.R - 8#64
 
 omit [Host] in
 /-- `gC` of the call keeps every ghost but RAX's `47`. -/
-theorem gC_keep [Kraken.Labels] {env : Env} {d2 : MachineData} {j : Nat} (h : j ≠ 47) :
+theorem gC_keep [Host] {env : Env} {d2 : MachineData} {j : Nat} (h : j ≠ 47) :
     gC [] [(.rax, 47)] [] env d2 j = env.vars j := by
   simp [gC, beq_false_of_ne (Ne.symm h), sv, Sym.eval]
 
 omit [Host] in
 /-- `gC` of the call: ghost `47` is RAX after. -/
-theorem gC_rax [Kraken.Labels] {env : Env} {d2 : MachineData} :
+theorem gC_rax [Host] {env : Env} {d2 : MachineData} :
     gC [] [(.rax, 47)] [] env d2 47 = d2.regs.get64 .rax := by
   simp [gC]
 

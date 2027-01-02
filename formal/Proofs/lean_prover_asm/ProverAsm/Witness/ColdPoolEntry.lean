@@ -49,7 +49,7 @@ example [Host] {rt : Runtime} {σ : RtState} {T : Nat} {tb cell : BitVec 64} {of
     h.library.plt
 
 section
-variable [Kraken.Labels] {G C : Label → Nat} {S : Nat}
+variable [Host] {G C : Label → Nat} {S : Nat}
 
 /-- The stack of the call is off the image. -/
 theorem setupStackC (hF : HostFacts G C) (hS : S ≤ 0x1000000) : SetupStack proveImage S σC tbP scratchEmpty (mC G C) := by

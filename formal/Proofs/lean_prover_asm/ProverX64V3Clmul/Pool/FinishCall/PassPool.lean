@@ -53,7 +53,7 @@ structure PassJob where
 namespace SiteG
 
 section
-variable [Kraken.Labels] (F : SiteG)
+variable [Host] (F : SiteG)
 
 /-- The job that the site publishes: its data are the frame's words from `ed`. -/
 abbrev jobOf (j : PassJob) : Job := ⟨F.R + BitVec.ofNat 64 j.ed, addrOf j.vt, j.n, Kraken.label! j.entry⟩
@@ -172,7 +172,7 @@ namespace SiteG
 public section
 
 section
-variable [Kraken.Labels] {F : SiteG} {rt : Runtime} {j : PassJob} {lo : Nat} {e d d' : DataMem}
+variable [Host] {F : SiteG} {rt : Runtime} {j : PassJob} {lo : Nat} {e d d' : DataMem}
 
 /-! ## The published job -/
 
@@ -367,7 +367,7 @@ theorem Pub.jobOk (P : F.Pub j lo e d) (h : F.PassCtx rt) (hx : F.JobPreWide j) 
       rw [hd]
       exact P.near.kept _ (h.stk_off (h.drain_stk hrsp (inRange_add (by omega) hi))).1⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The words of a `SCRATCH` cell fix its line. -/
 theorem line_of_cell {d d' : DataMem} {a : BitVec 64} {l l' : BitVec 64 × Nat} (h : ScratchAt d a l) (h' : ScratchAt d' a l')
     (e : ∀ q, InRange a scratchCellBytes q → d'.get? q = d.get? q) : l' = l := by

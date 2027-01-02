@@ -1,6 +1,8 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.Tables.A.Fmt
+public meta import ProverAsm.Bus.X64.LayoutTables.Tables.A.Fmt
+import ProverAsm.Heavy
 
 /-!
 # `tables`' phase A: the checks of the `out_` loop
@@ -16,9 +18,9 @@ set_option Elab.async false
 
 public section
 
-theorem chkF2_ok : ∀ j < 36, chkLit (aF2 j) (aF2R j) tmplOut j = true := by decide +kernel
+theorem chkF2_ok : ∀ j < 36, chkLit (aF2 j) (aF2R j) tmplOut j = true := by heavy_decide
 
-theorem chkF2P_ok : ∀ j < 36, chkPush (aF2R j) (nxtF 36 aF2 (aF3 0) j) (43 + j) 1416 = true := by decide +kernel
+theorem chkF2P_ok : ∀ j < 36, chkPush (aF2R j) (nxtF 36 aF2 (aF3 0) j) (43 + j) 1416 = true := by heavy_decide
 
 end
 

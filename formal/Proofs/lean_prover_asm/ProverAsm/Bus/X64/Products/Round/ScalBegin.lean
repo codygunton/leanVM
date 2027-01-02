@@ -192,8 +192,8 @@ theorem begin_tree (H : Home') (hp : Placed productsCode k) (hop : ∀ b ∈ ope
   have y1680 : FW m0 st2.data 1680 (lwk 0 c).toNat := ha2.frame.word rfl (by decide) x1680
   have y1688 : FW m0 st2.data 1688 (lwk 1 c).toNat := ha2.frame.word rfl (by decide) x1688
   have y1696 : FW m0 st2.data 1696 (lwk 2 c).toNat := ha2.frame.word rfl (by decide) x1696
-  rcases hcs with ⟨hx, rfl⟩ | ⟨hx, h8, rfl⟩
-  · exact refused_at (c := st1) H hp ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ null_ok.1 null_ok.2 rfl (fs := [(128, .lit 8)]) ⟨y128, trivial⟩ rfl rfl rfl rfl (.head _) P2 (ha2.pc.trans hst1.2) hx ha2.answered (by decide) hst1.2 alloc_called rfl stop
+  rcases hcs with ⟨hx, rfl, why⟩ | ⟨hx, h8, rfl⟩
+  · exact refused_at (c := st1) H hp ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ null_ok.1 null_ok.2 rfl (fs := [(128, .lit 8)]) ⟨y128, trivial⟩ rfl rfl rfl rfl (.head _) P2 (ha2.pc.trans hst1.2) hx why ha2.answered (by decide) hst1.2 alloc_called rfl stop
   generalize hq : reg st2.data .rax = q at hx h8 P2
   have hqn : (q, 96 * rows) ∉ hold := fun h ↦ by
     have nd := (List.nodup_cons.mp (List.perm_middle.nodup_iff.mp (own_nodup P2.kept))).1

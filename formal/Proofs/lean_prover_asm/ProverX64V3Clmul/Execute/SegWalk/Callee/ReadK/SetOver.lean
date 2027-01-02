@@ -168,7 +168,7 @@ theorem bytesAt_bytesOf {d : DataMem} {a : BitVec 64} {k : Nat} (h : Mapped d a 
 
 section
 
-variable [Kraken.Labels] {σ : RtState} {d d' : DataMem} {sa : BitVec 64} {h : SegHdrs}
+variable [Host] {σ : RtState} {d d' : DataMem} {sa : BitVec 64} {h : SegHdrs}
   {s : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr}
   {tb : Option GPowHdr}
 

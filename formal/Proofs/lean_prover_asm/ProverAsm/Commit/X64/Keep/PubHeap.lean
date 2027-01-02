@@ -104,7 +104,7 @@ theorem readHeap_sub {lanes : Nat} {m0 : MachineData} {pin : JPins} :
   fun _ _ hb ↦ List.mem_append_left _ hb
 
 /-- **`SinkSees` with `readHeap` says that the builder's blocks are live** in the runtime state of the segment. -/
-theorem live_of_sees [Kraken.Labels] {lanes : Nat} {m0 : MachineData} {pin : JPins} {rt : Runtime} {S : Nat}
+theorem live_of_sees [Host] {lanes : Nat} {m0 : MachineData} {pin : JPins} {rt : Runtime} {S : Nat}
     {j : SinkJob} {J : BitVec 64 → Prop} {xs : List K} {σ₀ : RtState} {m : MachineData} {d : DataMem}
     (hs : SinkSees rt S j J (readHeap lanes m0 pin) xs σ₀ m d) :
     ∀ r ∈ (pinRegions lanes m0 pin).tail, r ∈ σ₀.live :=

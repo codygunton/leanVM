@@ -54,9 +54,9 @@ theorem SlotDone.keep {x : Ctx} {R : Nat} {d d' : DataMem} (h : SlotDone x R d)
     omega⟩
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem blockLanesWords_eq : blockLanesWords x.depth = x.len := by
   unfold blockLanesWords Ctx.len Ctx.q
   omega
@@ -80,7 +80,7 @@ theorem col_of_segDone (hx : Ok x) {buf : BitVec 64} {d : DataMem} (h : SegDone 
     omega
   rwa [e] at hw
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word's bytes, as a `usize`. -/
 theorem usizeAt_of_wordAt {d : DataMem} {a : BitVec 64} {n : Nat} (h : WordAt d a 8 n) :
     UsizeAt d a n := by

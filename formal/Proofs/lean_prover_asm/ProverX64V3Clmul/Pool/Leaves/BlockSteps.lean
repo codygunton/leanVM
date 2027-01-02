@@ -37,7 +37,7 @@ theorem and8_ofNat {r : Nat} (hr : r < 2 ^ 64) :
   rw [and_mask8, toNat_ofNat_lt hr, toNat_ofNat_lt (by omega)]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `24 (pos / 4)` as the fours' loop computes it. -/
 theorem q2_eval {env : Env} {pos : Nat} (h55 : env.vars 55 = BitVec.ofNat 64 pos) (hp : pos < 2 ^ 60) :

@@ -32,7 +32,7 @@ open ProverX64V3Clmul.DispKit (isNone_of_kept)
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {c : Call} {tb cell : BitVec 64} {off Sc : Nat} {σs : RtState} {ms : MachineData} {r1 : RtState}
+variable [Host] {rt : Runtime} {c : Call} {tb cell : BitVec 64} {off Sc : Nat} {σs : RtState} {ms : MachineData} {r1 : RtState}
   {H1 M : BitVec 64 → Prop} {d1 m : MachineData} {t : Option GPowHdr} {q : BitVec 64} {Sh : Shared} {d : DataMem} {e : PlanEnv}
   {ls : List (List RHint × Nat)} {hp : Nat → BitVec 64}
 
@@ -60,7 +60,7 @@ end
 /-! ## The state after the inline path -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {c : Call} {tb cell : BitVec 64} {off Sc : Nat} {σs : RtState} {ms : MachineData} {r1 σ' : RtState}
+variable [Host] {rt : Runtime} {c : Call} {tb cell : BitVec 64} {off Sc : Nat} {σs : RtState} {ms : MachineData} {r1 σ' : RtState}
   {H1 M : BitVec 64 → Prop} {d1 s m1 m : MachineData} {t : Option GPowHdr} {bs : List Region} {W Nm : BitVec 64 → Prop} {tasks : Nat} {slot : Nat → BitVec 64}
   {part : Nat → List (String × Nat) × List Nat × Bool} {ph : Nat → PartHdr}
 

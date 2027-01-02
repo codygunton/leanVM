@@ -38,7 +38,7 @@ open ProverX64V3Clmul.Runtime.Witness.Joint (Granted granted blocksAt nexts)
 abbrev bump0 : Nat := 0x10000510
 
 /-- **The two-thread state after the allocations `bl`**, with a call's data. -/
-structure Grown [Kraken.Labels] [End] (G C : Label → Nat) (σ : RtState) (d : DataMem) (bl : List (BitVec 64 × Nat)) : Prop where
+structure Grown [Host] [End] (G C : Label → Nat) (σ : RtState) (d : DataMem) (bl : List (BitVec 64 × Nat)) : Prop where
   own' : ∀ q, σ.own q → sT.own q ∨ 0x40001000 ≤ q.toNat
   threads : SameThreads sT σ
   live : ∀ b, b ∈ σ.live ↔ b ∈ bl ∨ b ∈ sT.live
@@ -60,7 +60,7 @@ public section
 theorem empty_data : Data [] := ⟨fun _ h ↦ absurd h List.not_mem_nil, ⟨fun _ h ↦ absurd h List.not_mem_nil, List.Pairwise.nil⟩, fun _ h ↦ absurd h List.not_mem_nil⟩
 
 section
-variable [Kraken.Labels] [End] {G C : Label → Nat}
+variable [Host] [End] {G C : Label → Nat}
 
 /-- **The blocks of the sizes `ns`, and the data `es` in them and in `Area`.** -/
 theorem grown (hF : HostFacts G C) {ns : List Nat} {es : List Ent} (h0 : ∀ n ∈ ns, 0 < n) (hn : nexts bump0 ns ≤ 0x1fffff00) (hlen : ∀ e ∈ es, e.2.2.length = e.2.1)
@@ -120,7 +120,7 @@ theorem grown (hF : HostFacts G C) {ns : List Nat} {es : List Ent} (h0 : ∀ n �
 end
 
 section
-variable [Kraken.Labels] {G C : Label → Nat} {σ : RtState} {d : DataMem} {S lo R : Nat} {bl rs ts L : List (BitVec 64 × Nat)} {m : MachineData} {q : BitVec 64}
+variable [Host] {G C : Label → Nat} {σ : RtState} {d : DataMem} {S lo R : Nat} {bl rs ts L : List (BitVec 64 × Nat)} {m : MachineData} {q : BitVec 64}
 
 theorem busy_low (hF : HostFacts G C) : ∀ l, Win l q → q.toNat < 0x5000000 := fun _ h ↦ (win_low hF h).2
 
@@ -141,8 +141,8 @@ theorem tls_busy (hT : ThreadFacts C) {i : Nat} (hi : i < 2) (h : TlsByte (scW C
 
 /-! ## What is only read -/
 
-omit [Kraken.Labels] in
-theorem callee_slots : ∀ v ∈ ProverAsm.Statement.Whir.X64.whirVtables ++ transformVtables ++ rowsVtables ++ fillEqVtables, (v.1, vtableCall, v.2) ∈ proveImageAll.slots := by decide +kernel
+omit [Host] in
+theorem callee_slots : ∀ v ∈ ProverAsm.Statement.Whir.X64.whirVtables ++ transformVtables ++ rowsVtables ++ fillEqVtables, (v.1, vtableCall, v.2) ∈ proveImageAll.slots := by heavy_decide
 
 /-! ## The clauses -/
 
@@ -251,7 +251,7 @@ theorem Grown.jump (hF : HostFacts G C) {j : Label × List Label} (hj : j ∈ pr
 
 theorem Grown.index (hF : HostFacts G C) {l : Label} (hl : l ∈ proveImageAll.tls) : TlsIndexAt d (addrOf l) := by
   obtain ⟨h1, h2, -⟩ := index_at hF empty_data hl
-  refine ⟨fun i hi ↦ H.some _ ?_, h2, (H.loader (m := { regs := {}, dmem := d }) hF rfl).tls l hl⟩
+  refine ⟨fun i hi ↦ H.some _ ?_, h2, (H.loader (m := { regs := {}, dmem := d, fsBase := 0 }) hF rfl).tls l hl⟩
   have := win_low hF (win_of0 hF (tls_label hl) (n := 16) (by decide) (ProverAsm.Runtime.inRange_add hi))
   omega
 

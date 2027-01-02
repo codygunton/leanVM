@@ -21,7 +21,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 
 /-- **The templates' shared ghosts** at the call `c`, `IN_TASK` at `it`, the template's own ghosts
 `own`. -/
-def baseGhosts [Kraken.Labels] (c : Ctx) (it : BitVec 64) (own : Nat → BitVec 64) (j : Nat) :
+def baseGhosts [Host] (c : Ctx) (it : BitVec 64) (own : Nat → BitVec 64) (j : Nat) :
     BitVec 64 :=
   if j < 18 then fixedG c.m0 Serial.frameSize j
   else if j = 18 then gotAddr "malloc"
@@ -42,7 +42,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Ctx} {it : BitVec 64} {own : Nat → BitVec 64}
+variable [Host] {c : Ctx} {it : BitVec 64} {own : Nat → BitVec 64}
 
 /-- The entry's ghosts, below 18. -/
 theorem baseGhosts_low {j : Nat} (hj : j < 18) :
@@ -67,7 +67,7 @@ theorem baseGhosts_own {j : Nat} (hj : 45 ≤ j) : baseGhosts c it own j = own j
   simp only [baseGhosts, h0, h18, h19, h20, h21, h22, h23, h24, h40, h41, h42, h43, h44,
     ↓reduceIte]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- An 8-byte word, as a `BitVec 64` and back. -/
 theorem toNat_ofNat_wordOf8 (d : DataMem) (a : BitVec 64) :
     (BitVec.ofNat 64 (wordOf d a 8)).toNat = wordOf d a 8 := by

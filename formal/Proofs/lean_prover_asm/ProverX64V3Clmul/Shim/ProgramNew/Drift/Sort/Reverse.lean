@@ -24,7 +24,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **An entry a leaf moved**: the 32 bytes of region `r` from region `r'`'s, word by word. -/
-theorem ent_leaf [Kraken.Labels] {E : Env} {Sy : SState} {m : MachineData} (hm : Match E Sy m) {r r' : Nat}
+theorem ent_leaf [Host] {E : Env} {Sy : SState} {m : MachineData} (hm : Match E Sy m) {r r' : Nat}
     {b b' : BitVec 64} (hb : E.regions[r]? = some (b, 32)) (hb' : E.regions[r']? = some (b', 32))
     (hw : ∀ o ∈ [0, 8, 16, 24], ∀ t < 8, findWrite r (o + t) Sy.mem = some (.load r' o 8, t)) {e : Ent}
     (he : EntAt E.mem0 b' e) : EntAt m.dmem b e := by

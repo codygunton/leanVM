@@ -50,7 +50,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S' : Nat} {σ0 σ : RtState} {tb : BitVec 64} {R L : List Blk}
+variable [Host] {rt : Runtime} {S S' : Nat} {σ0 σ : RtState} {tb : BitVec 64} {R L : List Blk}
   {m0 m m1 : MachineData} {ex : List (Nat × BitVec 64)} {G : BitVec 64 → Prop}
 
 /-- **A call that writes the blocks `L` of its caller, and `G`**, and nothing of the runtime's. -/
@@ -70,7 +70,7 @@ theorem eff_writes (h : CallOk rt S' σ L m) (hG : ∀ p, G p → (m.dmem.get? p
   exact ((Body.start h1 hR).write hW hsv.2 hs fun p hp ↦ hp.elim (fun h ↦ .inl (.inl h)) fun hp ↦
     hp.elim (fun h ↦ .inl (.inr h)) .inr).eff hR (.refl _) (fun _ h ↦ h) hsv.1 hd
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The stack of a call does not wrap around. -/
 theorem stack_noWrap (h : StackOk m S') : NoWrap (rspOf m - BitVec.ofNat 64 S') (S' + 8) := by
   have h1 := h.1

@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Whir.FnDisp.Heap
 public import ProverX64V3Clmul.Whir.FnDisp.Entry
 public import ProverX64V3Clmul.KeccakGkr.RowsSums.Eval
 public import ProverX64V3Clmul.Whir.Slots.Vals
+import all ProverX64V3Clmul.Whir.FoldLsbFn.Walks
 import ProverAsm.Heavy
 import all ProverX64V3Clmul.Whir.FoldLsbFn.Walks
 
@@ -55,7 +56,7 @@ def BufAt (new : List (BitVec 64 × Nat)) (p : BitVec 64) (h : Nat) : Prop :=
   p ≠ 0 ∧ p.toNat % 8 = 0 ∧ if h = 0 then new = [] else new = [(p, 24 * h)]
 
 /-- `malloc`'s return, for `n` inputs. -/
-def P19 [Kraken.Labels] (sc : Scratches) (n : Nat) (new : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (_ : MachineData) : Prop :=
+def P19 [Host] (sc : Scratches) (n : Nat) (new : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (_ : MachineData) : Prop :=
   Gs sc g ∧ g 23 = BitVec.ofNat 64 (n / 2) ∧ 0 < n / 2 ∧ Got [] new (g 21) (24 * (n / 2))
 
 def P25 [Kraken.Labels] (sc : Scratches) (n : Nat) (new : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (_ : MachineData) : Prop :=
@@ -97,7 +98,7 @@ theorem k42_c : edgeC F sT c42 c59 w42.S1 limT = true := by decide +kernel
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {xs : List E} {r : E} {m : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {xs : List E} {r : E} {m : MachineData}
 
 theorem ro_mem : (addrOf inTaskTlsIndexLabel, 16) ∈ ro := by simp [ro, tlsIndexRegions]
 theorem it_mem : (itA sc, 1) ∈ rw xs sc m := by simp [rw, itA]
@@ -151,9 +152,9 @@ theorem regsB (h : FoldLsbPre rt S σ T pool wp cell sc xs r m) (hS : F ≤ S) {
     simp only [hg.it]
     exact .inl ⟨(hc.apart.entry (List.mem_append_left _ it_mem)).1.1, by decide, fun i hi ↦ inRange_lt hi⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem shL0 (i : Nat) (regs words vr al ret) : Shape L0 [] [] [(20, 1)] (L0.cut i [] [] [(20, 1)] regs words vr al ret) := Lay.cut_shape ..
-omit [Kraken.Labels] in
+omit [Host] in
 theorem shL1 (i : Nat) (regs words vr al ret) : Shape L1 [] [] [(20, 1)] (L1.cut i [] [] [(20, 1)] regs words vr al ret) := Lay.cut_shape ..
 
 theorem len_lt (h : FoldLsbPre rt S σ T pool wp cell sc xs r m) : xs.length < 2 ^ 60 := by
@@ -278,7 +279,7 @@ theorem toBuffer (hp : Placed Whir.WhirFoldLsb.code k) (h : FoldLsbPre rt S σ T
         · rw [e] at hne; exact absurd rfl hne
         · refine ⟨⟨hg.topo, hg.got, hg.it⟩, h23, e1, e2 3 (by decide) (by omega), ?_⟩
           rw [ite_eq_right (by omega)]; exact e3
-    · refine (nullFrom_malloc (s0 := ⟨m, Host.addrOf k⟩) r1 hpc.1 (hpc.2.trans hB.at2.pc.symm) r2 ?_ (hax.trans e0)).stop (exit := ProverAsm.Contract.Prove.Cut.RefusedExit) ?_ r3 (.inl ⟨hpc3, hdi⟩)
+    · refine (nullFrom_malloc (s0 := ⟨m, Host.addrOf k⟩) r1 hpc.1 (hpc.2.trans hB.at2.pc.symm) r2 ?_ (hax.trans e0)).stop (exit := ProverAsm.Contract.Prove.Cut.RefusedExit) ?_ r3 (.inl ⟨hpc3, hdi, (hgot.cases.resolve_right fun h ↦ h.1 e0).2.2⟩)
       · rw [hsp1, show rspOf st2.data = _ from hB.at2.m.regs .rsp _ k19_r.2.1]
         show (c19.envAt k g2 st2.data).base 0 + BitVec.ofInt 64 8 = _
         rw [← base_eq hB.at2.fixed]; rfl

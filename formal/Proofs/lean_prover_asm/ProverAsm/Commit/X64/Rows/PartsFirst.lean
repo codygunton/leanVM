@@ -70,7 +70,7 @@ structure Num1 (N deep n : Nat) (ps : List Nat) (r : Nat) (g : Nat → BitVec 64
 /-- After the `malloc` of the parts. -/
 def AtPv (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (N deep n : Nat) (ps : List Nat) (r : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  Num1 N deep n ps r g ∧
+  Num1 N deep n ps r g ∧ (g 41 = 0 → Host.refuses) ∧
     (g 41 ≠ 0 → Arm rt σ0 m0 N deep n ps [partB 4 g, outB n ps.length g] g d)
 
 /-- **In the loop over the runs**: `i` positions are in `parts`, whose block has room for `cap`. -/
@@ -116,7 +116,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr N start deep n : Nat} {σ0 : RtSt
 sym_walk wEr0 := run code jtQ [] erD.i erD.S
 sym_walk wEr1 := run code jtQ [] (er 1358 1362).i (er 1358 1362).S
 
-theorem er0_stop (hp : Placed code k)
+theorem er0_stop (hp : Placed code k) (href : Host.refuses)
     (hA : At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) erD (fun g _ => g 58 = 8#64) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) AllocAbort st := by
   refine At2.walk hp hA (cuts := []) (jt := jtQ) wEr0 ⟨rfl, trivial⟩ ?_
@@ -124,15 +124,15 @@ theorem er0_stop (hp : Placed code k)
     rw [show reg st1.data .rdi = _ from hm.regs .rdi (.var 58) rfl]
     show g 58 ≠ 0
     rw [hA.p]
-    decide)), trivial⟩
+    decide) href), trivial⟩
 
-theorem er1_stop (hp : Placed code k)
+theorem er1_stop (hp : Placed code k) (href : Host.refuses)
     (hA : At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) (er 1358 1362) P g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) AllocAbort st := by
   refine At2.walk hp hA (cuts := []) (jt := jtQ) wEr1 ⟨rfl, trivial⟩ ?_
   exact ⟨fun st1 ⟨hm, _, hpc⟩ => .done _ (.of_raw hpc.1 (by
     rw [show reg st1.data .rdi = 8#64 from hm.regs .rdi (.lit 8) rfl]
-    decide)), trivial⟩
+    decide) href), trivial⟩
 
 /-! ## The output -/
 
@@ -181,7 +181,7 @@ sym_walk wQd := run code jtQ cutsQ qd.i qd.S
 theorem qd_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 608 ≤ S)
     (hW : ArmPre rt S σ0 N n ps xs w m0) (h : Filled1 k rt S σ0 m0 N deep n ps st) :
     Eventually (step1 Host.exe) (fun st' => AllocAbort st' ∨ ∃ g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) om
-      (fun g d => g 38 = BitVec.ofNat 64 (n * ps.length) ∧ (g 40 ≠ 0 → AtOut rt σ0 m0 N deep n ps g d)) g st'
+      (fun g d => g 38 = BitVec.ofNat 64 (n * ps.length) ∧ (g 40 = 0 → Host.refuses) ∧ (g 40 ≠ 0 → AtOut rt σ0 m0 N deep n ps g d)) g st'
       (rtRel σ0.own)) st := by
   have hS : 608 ≤ S := by omega
   have hC := hW.ctx hS
@@ -216,7 +216,7 @@ theorem qd_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 608 �
       (by decide +kernel) (by decide) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl rfl rfl
       (by decide +kernel) fun d2 g' hg' hdf hs hcase => ?_) fun _ h => .inr h
     subst hg'
-    refine ⟨htot, fun h0 => ⟨hA.p.more hdf hs (bs' := [outB n ps.length _]) ?_ (fun j hj => ?_), htot⟩⟩
+    refine ⟨htot, fun h0 => ProverAsm.Runtime.cause_of_null hcase h0, fun h0 => ⟨hA.p.more hdf hs (bs' := [outB n ps.length _]) ?_ (fun j hj => ?_), htot⟩⟩
     · exact (hcase.resolve_left fun h => h0 h.1).2
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
       rcases hj with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
@@ -228,17 +228,17 @@ sym_walk wOm := run code jtQ cutsQ om.i om.S
 /-- **After it**: a null block ends at `handle_error`. -/
 theorem om_step (hp : Placed code k) (hS : 608 ≤ S) (hW : ArmPre rt S σ0 N n ps xs w m0)
     (hA : At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) om
-      (fun g d => g 38 = BitVec.ofNat 64 (n * ps.length) ∧ (g 40 ≠ 0 → AtOut rt σ0 m0 N deep n ps g d)) g st
+      (fun g d => g 38 = BitVec.ofNat 64 (n * ps.length) ∧ (g 40 = 0 → Host.refuses) ∧ (g 40 ≠ 0 → AtOut rt σ0 m0 N deep n ps g d)) g st
       (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => AllocAbort st' ∨ ∃ g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) ou
       (fun g d => AtOut rt σ0 m0 N deep n ps g d ∧ g 32 = off (reg m0 .r9) (8 * 0)) g st' (rtRel σ0.own)) st := by
   have hC := hW.ctx hS
   have hc : Std1 om = true := by decide +kernel
   have hstd := hW.std7' hS hc hA
-  obtain ⟨-, hP⟩ := hA.p
+  obtain ⟨-, hR, hP⟩ := hA.p
   refine At2.walk hp hA (cuts := cutsQ) (jt := jtQ) wOm ⟨trivial, trivial, trivial⟩ ?_
-  refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, fun st1 ⟨hm, hc1, hpc⟩ => ?_, trivial⟩
-  · exact Eventually.mono (er0_stop hp (to_edge hA hc hm (B := erD) hpc (σs := [(58, .lit 8)]) (lim := [(0, 0, 608)])
+  refine ⟨fun st1 ⟨hm, hc0, hpc⟩ => ?_, fun st1 ⟨hm, hc1, hpc⟩ => ?_, trivial⟩
+  · exact Eventually.mono (er0_stop hp (hR ((zero_test (.var 40) hc0.1).mp rfl)) (to_edge hA hc hm (B := erD) hpc (σs := [(58, .lit 8)]) (lim := [(0, 0, 608)])
       (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl rfl (by decide +kernel) (al := []) rfl
       (fun q hq => by cases hq) (fresh2_none (by decide)) (P' := fun g _ => g 58 = 8#64) rfl)) fun _ h => .inl h
   · have h0 : g 40 ≠ 0 := fun h => by
@@ -288,7 +288,7 @@ theorem to_read (hC : Ctx 608 S [] σ0 m0) (hW : ArmPre rt S σ0 N n ps xs w m0)
 
 omit [Host] in
 /-- An address at 8 times a count. -/
-theorem addr8 [Kraken.Labels] {env : Env} {a b : Sym} {x : BitVec 64} {i : Nat} (ha : a.eval env = x)
+theorem addr8 [Host] {env : Env} {a b : Sym} {x : BitVec 64} {i : Nat} (ha : a.eval env = x)
     (hb : b.eval env = BitVec.ofNat 64 i) :
     (Sym.bin .add .W64 a (.bin .mul .W64 b (.lit 8))).eval env = off x (8 * i) := by
   show BinOp.apply .add .W64 (a.eval env) ((Sym.bin .mul .W64 b (.lit 8)).eval env) = _
@@ -435,7 +435,7 @@ theorem f1_run (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 608 �
         (by decide +kernel) rfl rfl rfl (by decide +kernel) (P' := AtPv rt σ0 m0 N deep n ps ps.length)
         fun d2 g' hg' hdf hs hcase => ?_) fun _ ⟨g', h⟩ => .inr ⟨1356, ps.length, g', .inr rfl, h⟩
       subst hg'
-      refine ⟨⟨h38, ⟨by omega, by omega, fun j hj => ?_, fun h => by omega⟩, h21, ?_, h38⟩, fun h0 =>
+      refine ⟨⟨h38, ⟨by omega, by omega, fun j hj => ?_, fun h => by omega⟩, h21, ?_, h38⟩, fun h0 => ProverAsm.Runtime.cause_of_null hcase h0, fun h0 =>
         harm.more hdf hs (hcase.resolve_left fun h => h0 h.1).2 fun j hj => ?_⟩
       · rcases Nat.lt_or_ge j i with h | h
         · exact hsame j h
@@ -480,7 +480,7 @@ theorem f2_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 608 �
       (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl rfl rfl (by decide +kernel)
       (P' := AtPv rt σ0 m0 N deep n ps r) fun d2 g' hg' hdf hs hcase => ?_) fun _ ⟨g', h⟩ => ⟨1226, r, g', .inl rfl, h⟩
     subst hg'
-    refine ⟨⟨h38, hrun, h28, sub_ev e21 e28 hle, e45⟩, fun h0 =>
+    refine ⟨⟨h38, hrun, h28, sub_ev e21 e28 hle, e45⟩, fun h0 => ProverAsm.Runtime.cause_of_null hcase h0, fun h0 =>
       harm.more hdf hs (hcase.resolve_left fun h => h0 h.1).2 fun j hj => ?_⟩
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
     rcases hj with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
@@ -500,7 +500,7 @@ theorem pv_edge (hS : 608 ≤ S) (hW : ArmPre rt S σ0 N n ps xs w m0) {i : Nat}
     ∃ g', At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) fs (AtFs rt σ0 m0 N deep n ps r) g' st1 (rtRel σ0.own) := by
   have hC := hW.ctx hS
   have hstd := hW.std7' hS hc hA
-  obtain ⟨hnum, harm⟩ := hA.p
+  obtain ⟨hnum, -, harm⟩ := hA.p
   have harm := harm h0
   have h1 := harm.leaf hC hA hstd (no_reg (Nat.le_refl 7)) hm (edgeOk2_within hok) hl
     (g' := gOf [(33, .var 41)] ((pv i).envAt k g st.data)) (fun j hj => ghostsKept_gOf (by decide +kernel) hj)
@@ -525,10 +525,11 @@ theorem pv_step (hp : Placed code k) (hS : 608 ≤ S) (hW : ArmPre rt S σ0 N n 
     Eventually (step1 Host.exe) (fun st' => AllocAbort st' ∨ ∃ r g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) fs
       (AtFs rt σ0 m0 N deep n ps r) g st' (rtRel σ0.own)) st := by
   obtain ⟨i, r, g, hi, hA⟩ := h
+  obtain ⟨-, hR, -⟩ := hA.p
   rcases hi with rfl | rfl
   · refine At2.walk hp hA (cuts := cutsQ) (jt := jtQ) wPv ⟨trivial, trivial, trivial⟩ ?_
-    refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, fun st1 ⟨hm, hc1, hpc⟩ => ?_, trivial⟩
-    · exact Eventually.mono (er1_stop hp (to_edge hA (by decide +kernel) hm (B := er 1358 1362) hpc (σs := [])
+    refine ⟨fun st1 ⟨hm, hc0, hpc⟩ => ?_, fun st1 ⟨hm, hc1, hpc⟩ => ?_, trivial⟩
+    · exact Eventually.mono (er1_stop hp (hR ((zero_test (.var 41) hc0.1).mp rfl)) (to_edge hA (by decide +kernel) hm (B := er 1358 1362) hpc (σs := [])
         (lim := []) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl rfl (by decide +kernel) (al := [])
         rfl
         (fun q hq => by cases hq) (fresh2_none (by decide)) (P' := fun _ _ => True) trivial)) fun _ h => .inl h
@@ -536,13 +537,13 @@ theorem pv_step (hp : Placed code k) (hS : 608 ≤ S) (hW : ArmPre rt S σ0 N n 
         have := (zero_test (.var 41) hc1.1).mpr h
         cases this) (by decide +kernel) (by decide +kernel) (by decide +kernel)⟩)
   · refine At2.walk hp hA (cuts := cutsQ) (jt := jtQ) wPv' ⟨trivial, trivial, trivial⟩ ?_
-    refine ⟨fun st1 ⟨hm, hc1, hpc⟩ => ?_, fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
+    refine ⟨fun st1 ⟨hm, hc1, hpc⟩ => ?_, fun st1 ⟨hm, hc0, hpc⟩ => ?_, trivial⟩
     · have hz : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 41) (.var 41)) (.lit 0)).eval
           ((pv 1356).envAt k g st.data) = false := (Bool.not_eq_true' _).mp hc1.1
       exact .done _ (.inr ⟨r, pv_edge hS hW (by decide +kernel) hA hm hpc (fun h => by
         have := (zero_test (.var 41) hz).mpr h
         cases this) (by decide +kernel) (by decide +kernel) (by decide +kernel)⟩)
-    · exact Eventually.mono (er1_stop hp (to_edge hA (by decide +kernel) hm (B := er 1358 1362) hpc (σs := [])
+    · exact Eventually.mono (er1_stop hp (hR ((zero_test (.var 41) ((Bool.not_eq_false' _).mp hc0.1)).mp rfl)) (to_edge hA (by decide +kernel) hm (B := er 1358 1362) hpc (σs := [])
         (lim := []) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl rfl (by decide +kernel) (al := [])
         rfl
         (fun q hq => by cases hq) (fresh2_none (by decide)) (P' := fun _ _ => True) trivial)) fun _ h => .inl h

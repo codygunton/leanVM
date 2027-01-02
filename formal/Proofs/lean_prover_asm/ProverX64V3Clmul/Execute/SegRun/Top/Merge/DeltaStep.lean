@@ -75,7 +75,7 @@ end
 public section
 
 /-- **`test x, x`; `je`** at 64 bits: `x` is zero. -/
-theorem cond_test0 [Kraken.Labels] {E : Env} {x : Sym} {u : Nat} {b : Bool}
+theorem cond_test0 [Host] {E : Env} {x : Sym} {u : Nat} {b : Bool}
     (hx : x.eval E = BitVec.ofNat 64 u) (hu : u < 2 ^ 64)
     (h : (SBool.cmp .eq .W64 (.bin .and .W64 x x) (.lit 0)).eval E = b) : u = 0 ↔ b = true := by
   subst h

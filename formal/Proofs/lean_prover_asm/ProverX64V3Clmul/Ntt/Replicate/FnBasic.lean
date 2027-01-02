@@ -104,7 +104,7 @@ def env : BitVec 64 := X.fb + BitVec.ofNat 64 48
 def B : Nat → UInt8 := msgBytes X.m0.dmem X.msgA
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The dispatcher's `IN_TASK`. -/
 def it : BitVec 64 := X.sc.tbs 0 + addrOf inTaskDtpoffLabel
@@ -164,7 +164,7 @@ theorem not_both_apart {a b q : BitVec 64} {n m : Nat} (h : Apart a n b m) (ha :
   omega
 
 /-- Bytes off the runtime's GOT slots (`GotApart` each) are apart from a slot. -/
-theorem got_apart [Kraken.Labels] {l : Label} (hl : l ∈ runtimeSyms) {a : BitVec 64} {n : Nat} (hn : 0 < n)
+theorem got_apart [Host] {l : Label} (hl : l ∈ runtimeSyms) {a : BitVec 64} {n : Nat} (hn : 0 < n)
     (h : ∀ i < n, GotApart (a + BitVec.ofNat 64 i) 1) : Apart (gotAddr l) 8 a n :=
   ProverX64V3Clmul.Trace.apart_of_not_inRange (by decide) hn fun i hi hin ↦ by
     obtain ⟨j, hj, he⟩ := eq_add_of_inRange' hin
@@ -173,7 +173,7 @@ theorem got_apart [Kraken.Labels] {l : Label} (hl : l ∈ runtimeSyms) {a : BitV
 /-! ## The precondition's parts -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {X : RX}
+variable [Host] {rt : Runtime} {X : RX}
 
 namespace RX.Pre
 
@@ -209,10 +209,10 @@ theorem inTask (h : X.Pre rt) : WordAt X.m0.dmem X.it 1 0 := h.sh.itByte
 
 /-! ### The regions -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem win_mem : winRegion X.w X.numNtts X.held ∈ X.rs := List.mem_cons_self
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem msg_mem (hd : reg X.m0 .rdx ≠ 0) : (reg X.m0 .rdx, 8 * X.msgW.length) ∈ X.rs := by
   unfold RX.rs fnArgs
   rw [ite_eq_right hd]
@@ -257,16 +257,16 @@ theorem reads (h : X.Pre rt) {q : BitVec 64} (hq : DispatchReads X.pool X.wp X.T
 theorem reads_some (h : X.Pre rt) {q : BitVec 64} (hq : DispatchReads X.pool X.wp X.T X.cell X.m0.dmem q) :
     (X.m0.dmem.get? q).isSome := PoolReady.reads_mapped h.ready (.inl hq)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem cell_mem {i : Nat} (hi : i < X.T) :
     (scratchCell (X.sc.tbs i) X.sc.off, scratchCellBytes) ∈ X.sc.regions X.T :=
   List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem line_mem {i : Nat} (hi : i < X.T) : lineBlock (X.sc.lines i) ∈ X.sc.regions X.T :=
   List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_of_mem _ List.mem_cons_self⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A mapped byte that is not the runtime's and in no scratch is none that the runtime may change. -/
 theorem not_rt {q : BitVec 64} (h1 : ¬ X.σ.own q) (h2 : (X.m0.dmem.get? q).isSome)
     (h3 : ∀ s ∈ X.sc.regions X.T, ¬ InRange s.1 s.2 q) : ¬ X.Rt q := by
@@ -306,7 +306,7 @@ theorem reads_not_rt (h : X.Pre rt) {q : BitVec 64} (hq : DispatchReads X.pool X
     ¬ X.Rt q :=
   not_rt (h.reads hq).2.1 (h.reads_some hq) fun s hs hqs ↦ (h.reads hq).2.2.2 ⟨s, List.mem_append_left _ hs, hqs⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A worker's entry is in the workers' array. -/
 theorem entry_arr {wp q : BitVec 64} {T i : Nat} (hi : i < T)
     (hq : InRange (wp + BitVec.ofNat 64 (workerBytes * i)) workerBytes q) : InRange wp (workerBytes * T) q := by
@@ -420,7 +420,7 @@ live; the runtime owns only what it could change at the entry; the scratches in 
 blocks newly live
 in that memory; no block newly live but a line; the threads the same, the hole unmapped, the workers' array as `Woken`
 says. -/
-structure RInv [Kraken.Labels] (rt : Runtime) (X : RX) (σc : RtState) (lc : Nat → BitVec 64 × Nat) (d : DataMem) :
+structure RInv [Host] (rt : Runtime) (X : RX) (σc : RtState) (lc : Nat → BitVec 64 × Nat) (d : DataMem) :
     Prop where
   kept : KeptOff X.Rt X.m0.dmem d
   same : ∀ q, ¬ X.Chg q → d.get? q = X.m0.dmem.get? q
@@ -441,7 +441,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {X : RX}
+variable [Host] {rt : Runtime} {X : RX}
 
 namespace RInv
 

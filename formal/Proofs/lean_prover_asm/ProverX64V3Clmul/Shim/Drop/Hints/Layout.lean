@@ -24,14 +24,14 @@ open ProverX64V3Clmul.KeccakGkr ProverAsm.Model.End ProverX64V3Clmul.Isa.IsaRHin
 @[expose] public section
 
 /-- The jump table's address. -/
-abbrev jtA [Kraken.Labels] : BitVec 64 := (Kraken.label! hintsJtLabel).toBitVec
+abbrev jtA [Host] : BitVec 64 := (Kraken.label! hintsJtLabel).toBitVec
 
 /-- The drop's objects: the map's 32 bytes and the jump table. -/
-abbrev objs [Kraken.Labels] (h : BitVec 64) : List Blk := [(h, 32), (jtA, 64)]
+abbrev objs [Host] (h : BitVec 64) : List Blk := [(h, 32), (jtA, 64)]
 
 /-- **What the drop needs besides `Pre`**: the map at RDI, its blocks `all`, its table well formed,
 the jump table's. -/
-def HX [Kraken.Labels] (h : BitVec 64) (all : List Blk) (m : MachineData) : Prop :=
+def HX [Host] (h : BitVec 64) (all : List Blk) (m : MachineData) : Prop :=
   reg m .rdi = h ∧ all = hintsBlocks m.dmem h ∧ HintsTableOk m.dmem h ∧ HintsJtAt m.dmem
 
 /-- The control bytes' address. -/
@@ -44,7 +44,7 @@ abbrev msk (m0 : MachineData) (h : BitVec 64) : Nat := fieldOf m0.dmem h 1
 abbrev itm (m0 : MachineData) (h : BitVec 64) : Nat := fieldOf m0.dmem h 3
 
 /-- The frame's base. -/
-abbrev fb [Kraken.Labels] (m0 : MachineData) : BitVec 64 := stackBelow m0 (hF.P + 8)
+abbrev fb [Host] (m0 : MachineData) : BitVec 64 := stackBelow m0 (hF.P + 8)
 
 /-- The `t`th full bucket's address. -/
 abbrev bk (m0 : MachineData) (h : BitVec 64) (t : Nat) : BitVec 64 :=

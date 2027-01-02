@@ -57,7 +57,7 @@ theorem outF_eq {c : Call T} (i : Nat) : c.outF + BitVec.ofNat 64 i = c.fb (888 
   addr_add _ _ _
 
 section
-variable [Kraken.Labels] {c : Call T}
+variable [Host] {c : Call T}
 
 /-- The walk's objects in the frame are off a copy to frame `t ≥ 784`. -/
 theorem src_not_copy (he : c.Entry) {d : MachineData} {t n : Nat} (ht : t + n ≤ frameSize)

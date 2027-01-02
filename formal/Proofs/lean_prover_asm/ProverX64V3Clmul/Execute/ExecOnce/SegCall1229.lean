@@ -38,7 +38,7 @@ open LeanVM.Parameters (E)
 /-- **What the walk knows at the call** besides the callee's precondition: its runtime `σ'` in `d`, the data memory kept, each area of the entry with
 the entry's bytes, and the shared reads (`wb pb`: the witness's blocks, the plan's buffers) none of its memory; the links'
 table of its `Mem` has the static empty group. -/
-structure CallKeep [Kraken.Labels] (c : Call) (wb pb : List Region) (σ' : RtState) (d : MachineData) : Prop where
+structure CallKeep [Host] (c : Call) (wb pb : List Region) (σ' : RtState) (d : MachineData) : Prop where
   now : ∃ B, c.fr.RtNow σ' B d
   keeps : c.fr.Keeps d
   same : ∀ {a : BitVec 64} {n : Nat}, c.fr.Area a n → ∀ q, InRange a n q → d.dmem.get? q = c.m0.dmem.get? q
@@ -257,7 +257,7 @@ private theorem PlanGhosts.of {nc L K : Nat} {g0 g g' : Nat → BitVec 64} {lp h
   exact h
 
 omit [Host] in
-private theorem planGhosts [Kraken.Labels] {bl : List Region} {M : DataMem → Prop} {u n used n' : Nat} {h : GPowHdr} {pt : VecHdr} {pg : Nat → BitVec 64}
+private theorem planGhosts [Host] {bl : List Region} {M : DataMem → Prop} {u n used n' : Nat} {h : GPowHdr} {pt : VecHdr} {pg : Nat → BitVec 64}
     {cells : Nat → ProverAsm.Model.Execute.Cell} {g : Nat → BitVec 64} {d : MachineData} (hDs : DispSeg cp mf lp E' G g0)
     (a5 : HsG (planPCx c cp.prog.size cp.hints wit g1 Es F ph pn hp) (planPCx c cp.prog.size cp.hints wit g1 Es F ph pn hp).T n' g)
     (hP : PMem c g0 bl M u h pt pg n used cells g d) :

@@ -40,15 +40,15 @@ theorem regionsOk_map : ∀ (es : List (BitVec 64 × Nat)), RegionsOk (es.map (�
   | (_, _) :: es => ⟨rfl, regionsOk_map es⟩
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem add64 (x y : BitVec 64) : BinOp.apply .add .W64 x y = x + y := by simp only [BinOp.apply, low_W64, ext_W64]
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sub64 (x y : BitVec 64) : BinOp.apply .sub .W64 x y = x - y := by simp only [BinOp.apply, low_W64, ext_W64]
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mul64 (x y : BitVec 64) : BinOp.apply .mul .W64 x y = x * y := by simp only [BinOp.apply, low_W64, ext_W64]
-omit [Kraken.Labels] in
+omit [Host] in
 theorem and64 (x y : BitVec 64) : BinOp.apply .and .W64 x y = x &&& y := by simp only [BinOp.apply, low_W64, ext_W64]
 
 theorem ixW_eval (b i : Sym) : (ixW b i).eval env = b.eval env + i.eval env * BitVec.ofNat 64 8 := by

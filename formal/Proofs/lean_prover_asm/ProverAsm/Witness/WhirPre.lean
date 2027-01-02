@@ -7,6 +7,8 @@ public import ProverAsm.Witness.Commit
 public import ProverAsm.Heavy
 public import ProverAsm.Bus.X64.Kit
 public import ProverAsm.Contract.Layout.ArgsUnique
+public meta import Bridge.ProverAsm.Statement.Whir.X64
+public meta import ProverAsm.Contract.Whir.PcsOpen
 
 /-!
 # The opening's entry hypotheses hold together
@@ -457,7 +459,7 @@ theorem length_nibble (t : Array E) : (ProverAsm.Contract.Whir.nibbleTables t).l
   rw [length_flatMap_const _ 64 (fun o ↦ ?_), List.length_range]
   rw [length_flatMap_const _ 32 (fun h ↦ by simp), List.length_range]
 
-theorem length_queriesBytes : queriesBytes.length = 960 := by decide +kernel
+theorem length_queriesBytes : queriesBytes.length = 960 := by heavy_decide
 
 theorem ents_len : ∀ e ∈ ents, e.2.2.length = e.2.1 := by
   intro e he
@@ -654,6 +656,13 @@ theorem scratchPre (rs : List (BitVec 64 × Nat))
       (r.1.toNat + r.2 ≤ r'.1.toNat ∨ r'.1.toNat + r'.2 ≤ r.1.toNat)) : ScratchPre 1 scW rs :=
   regionsApart_of _ _ h
 
+/-- No byte of the scratch is on the stack or the return address. -/
+theorem scratchOffStack (m : MachineData) (S : Nat)
+    (h : ∀ r ∈ scW.regions 1, ∀ r' ∈ [(rspOf m - BitVec.ofNat 64 S, S + 8)], r.1.toNat + r.2 ≤ 2 ^ 64 ∧
+      r'.1.toNat + r'.2 ≤ 2 ^ 64 ∧ (r.1.toNat + r.2 ≤ r'.1.toNat ∨ r'.1.toNat + r'.2 ≤ r.1.toNat)) :
+    ∀ p, InRegions (scW.regions 1) p → ¬ scratchRet m S p :=
+  fun p hp hs ↦ scratchPre _ h p hp ⟨_, List.mem_singleton_self _, hs⟩
+
 theorem regions_of (m : MachineData) (S : Nat) (rs : List (BitVec 64 × Nat))
     (h1 : ∀ r ∈ rs, ProverAsm.Witness.Commit.OffStackD m S r.1 r.2)
     (h2 : rs.Pairwise fun r r' ↦ r.1.toNat + r.2 ≤ r'.1.toNat ∨ r'.1.toNat + r'.2 ≤ r.1.toNat)
@@ -838,7 +847,7 @@ def mO : MachineData :=
   { regs := { rsp := UInt64.ofBitVec rspO, rdi := UInt64.ofBitVec aPs, rsi := 16,
               rdx := UInt64.ofBitVec aStackVec, rcx := UInt64.ofBitVec aData, r8 := UInt64.ofBitVec aConfig,
               r9 := UInt64.ofBitVec aClaims },
-    dmem := dm }
+    dmem := dm, fsBase := 0 }
 
 theorem stackOkO : StackOk mO S0 :=
   ⟨by decide, by decide, mapped_of (hold 11 (by decide) 0 (by decide)) (S0 + 8) (List.length_replicate (a := (0 : UInt8))).ge⟩
@@ -1179,7 +1188,7 @@ theorem open_pre : OpenPre rt S0 σ0 1 0x4000 0x5000 tbW 0x6000 scW oa mO := by
     fun b hb ↦ by rw [show mO.dmem = dm from rfl, taken_eq] at hb; exact hb, by decide, ?_, ?_,
     sharedApart_w S0 mO rfl _ (by decide +kernel) (by decide +kernel), jobTablesAt mO rfl (by decide), jumpsW,
     tlsIndexW _ (by decide), tlsIndexW _ (by decide), rodataSafe_of _ (by decide +kernel) openRo_mapped,
-    scratchPre _ (by decide +kernel), by unfold OffStack NoWrap Apart; decide, claimOnceVtableAt_dm,
+    scratchPre _ (by decide +kernel), scratchOffStack _ _ (by decide +kernel), claimOnceVtableAt_dm,
     ⟨(show gotAddr "__errno_location" = (0x6A40 : BitVec 64) by decide) ▸
         mapped_of (hold 17 (by decide) 9 (by decide)) 8 (by decide),
       noWrap_of (by decide), by unfold scratchRet InRange; decide⟩,
@@ -1217,7 +1226,7 @@ def mR : MachineData :=
   { regs := { rsp := UInt64.ofBitVec rspR, rdi := UInt64.ofBitVec aConfig, rsi := 16,
               rdx := UInt64.ofBitVec aStackVec, rcx := UInt64.ofBitVec aBasis, r8 := UInt64.ofBitVec aTarget,
               r9 := UInt64.ofBitVec aData },
-    dmem := dm }
+    dmem := dm, fsBase := 0 }
 
 theorem stackOkR : StackOk mR SR :=
   ⟨by decide, by decide, mapped_of (hold 11 (by decide) 2 (by decide)) (SR + 8) (List.length_replicate (a := (0 : UInt8))).ge⟩
@@ -1374,7 +1383,7 @@ theorem rec_taken : ra.taken mR.dmem = owned0 := by
 theorem rec_entry : RecEntry rt SR σ0 1 0x4000 0x5000 tbW 0x6000 scW ra (Array.replicate (2 ^ 16) 0) mR where
   pre := rec_pre
   jobs := ⟨regionsRo_of mR SR _ _ (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel), rodataSafe_of _ (by decide +kernel) fun r hr ↦ openRo_mapped r (recRo_sub r hr),
-    scratchPre _ (by decide +kernel), by unfold OffStack NoWrap Apart; decide, jumpsW, tlsIndexW _ (by decide), tlsIndexW _ (by decide), claimOnceVtableAt_dm,
+    scratchPre _ (by decide +kernel), scratchOffStack _ _ (by decide +kernel), jumpsW, tlsIndexW _ (by decide), tlsIndexW _ (by decide), claimOnceVtableAt_dm,
     ⟨(show gotAddr "__errno_location" = (0x6A40 : BitVec 64) by decide) ▸ mapped_of (hold 17 (by decide) 9 (by decide)) 8 (by decide), noWrap_of (by decide),
       by unfold scratchRet InRange; decide⟩,
     by unfold ScratchDtpoff; decide, by unfold CxaThreadAtexitLinked; decide⟩
@@ -1413,7 +1422,7 @@ theorem lanesAt : ProverAsm.Contract.Whir.LaneRoundsAt dm aLanes lr0 terms0 := b
     u 12 (by decide) rfl rfl (by decide), u 13 (by decide) rfl rfl (by decide), by decide, by decide⟩
 
 /-- The fragments' state: RSP `rspF`. -/
-def mF : MachineData := { regs := { rsp := UInt64.ofBitVec rspF }, dmem := dm }
+def mF : MachineData := { regs := { rsp := UInt64.ofBitVec rspF }, dmem := dm, fsBase := 0 }
 
 theorem stackOkF : StackOk mF S0 :=
   ⟨by decide, by decide, mapped_of (hold 11 (by decide) 4 (by decide)) (S0 + 8) (List.length_replicate (a := (0 : UInt8))).ge⟩
@@ -1525,7 +1534,7 @@ theorem basis_pre : BasisPre rt S0 σ0 1 0x4000 0x5000 tbW 0x6000 scW basisLoc s
 /-- The ring switch's state at `open_batch_mixed_whir_stacked`'s site (`openRingLoc`): RSP `rspF`, its frame
 holding the `RingSwitchOpen`'s claims' buffer at `104`, the `ProverState` at `280` and the `RingSwitchOpen` at
 `18072`; RBX the claims' count `1`. -/
-def mG : MachineData := { regs := { rsp := UInt64.ofBitVec rspF, rbx := 1 }, dmem := dm }
+def mG : MachineData := { regs := { rsp := UInt64.ofBitVec rspF, rbx := 1 }, dmem := dm, fsBase := 0 }
 
 theorem stackOkG : StackOk mG S0 :=
   ⟨by decide, by decide, mapped_of (hold 11 (by decide) 4 (by decide)) (S0 + 8) (List.length_replicate (a := (0 : UInt8))).ge⟩
@@ -1626,7 +1635,7 @@ theorem ring_pre : RingPre rt S0 σ0 1 0x4000 0x5000 0x6000 tlsW scW openRingLoc
 def mFR : MachineData :=
   { regs := { rsp := UInt64.ofBitVec rspR, rdi := UInt64.ofBitVec aOut, rsi := UInt64.ofBitVec aW, rdx := 0,
               rcx := 1, r8 := UInt64.ofBitVec aTarget },
-    dmem := dm }
+    dmem := dm, fsBase := 0 }
 
 /-- **`fold_rows`' entry hypotheses hold**, its table `.LCPI693_0` among the callees' at its label. -/
 theorem foldRows_pre : FoldRowsPre rt SR σ0 [] 1 0 mFR := by
@@ -1642,7 +1651,7 @@ theorem foldRows_pre : FoldRowsPre rt SR σ0 [] 1 0 mFR := by
 def mFR2 : MachineData :=
   { regs := { rsp := UInt64.ofBitVec rspR, rdi := UInt64.ofBitVec aStates, rsi := UInt64.ofBitVec aOut,
               rdx := 2, rcx := 1, r8 := UInt64.ofBitVec aTarget },
-    dmem := dm }
+    dmem := dm, fsBase := 0 }
 
 /-- A prefix of held bytes is held. -/
 theorem holdsAt_prefix {d : DataMem} {a : BitVec 64} {bs bs' : List UInt8} (h : HoldsAt d a bs)

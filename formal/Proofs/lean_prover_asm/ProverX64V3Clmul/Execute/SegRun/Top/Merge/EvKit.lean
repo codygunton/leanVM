@@ -36,7 +36,7 @@ variable {hm : MemHdrs} {x : Mem GPow}
 /-- **A result apart from the `Mem` and `TABLE`**: the `n` bytes at `out`, apart from the `Mem`'s
 regions, its links' static empty group and `TABLE` and its blocks, miss the `Mem`'s footprint and
 `TABLE`'s memory. -/
-theorem memHeld_out_off [Kraken.Labels] {ma : BitVec 64} {σ : RtState} {tb : Option GPowHdr} {d : DataMem}
+theorem memHeld_out_off [Host] {ma : BitVec 64} {σ : RtState} {tb : Option GPowHdr} {d : DataMem}
     (H : MemHeld σ d ma hm x tb) {out : BitVec 64} {n : Nat}
     (hnw : NoWrap out n) (hreg : ∀ r ∈ memRegions ma hm x, Apart out n r.1 r.2)
     (hemp : hm.t.mask = 0 → Apart hm.ctrl 16 out n) (hoff : OffTable tb [(out, n)]) :

@@ -38,7 +38,7 @@ def eoPart (nc : Nat) (hs : List (Nat × List RHint)) (t : Nat) : PartT := numbe
 
 /-- **The two constants of the image that the loop reads**: the static empty group, off what the function writes for its
 caller, and the pool of the names' `reserve_rehash`. -/
-structure LoopRo [Kraken.Labels] (c : Call) : Prop where
+structure LoopRo [Host] (c : Call) : Prop where
   grp : c.fr.Area (addrOf anon14) 16 ∧ Apart (addrOf anon14) 16 c.res 296 ∧ Apart (addrOf anon14) 16 c.vec 24
   grpAl : (addrOf anon14).toNat % 16 = 0
   grpB : BytesAt c.m0.dmem (addrOf anon14) (List.replicate 16 HashTable.ctrlEmpty)
@@ -49,7 +49,7 @@ structure LoopRo [Kraken.Labels] (c : Call) : Prop where
   hole : HoleUnmapped c.m0.dmem
 
 /-- **What the loop reads of the entry, unchanged in `d`.** -/
-structure SrcAt [Kraken.Labels] (c : Call) (d : DataMem) : Prop where
+structure SrcAt [Host] (c : Call) (d : DataMem) : Prop where
   wit : ∀ i < c.n, ∀ j < 48, d.get? (c.entryAt i + BitVec.ofNat 64 j) = c.m0.dmem.get? (c.entryAt i + BitVec.ofNat 64 j)
   names : ∀ i (hi : i < c.n), ∀ p : BitVec 64, WordAt c.m0.dmem (c.entryAt i + 8#64) 8 p.toNat →
     ∀ j < c.names[i].utf8ByteSize, d.get? (p + BitVec.ofNat 64 j) = c.m0.dmem.get? (p + BitVec.ofNat 64 j)
@@ -74,7 +74,7 @@ structure NamesOk (c : Call) (hs : List (Nat × List RHint)) (R : BitVec 64 → 
 that it may have changed, `g` the ghosts at its end: part `t` in the slot `t` of the parts' buffer, in the `Vec`s `ph t`,
 its names' bytes among `R`; the blocks are the parts' buffer, the parts' and `E`, which hold `F`; no byte of an area of the
 entry is in `D`. -/
-structure PlanParts [Kraken.Labels] (R : BitVec 64 → Prop) (c : Call) (nc : Nat) (hs : List (Nat × List RHint))
+structure PlanParts [Host] (R : BitVec 64 → Prop) (c : Call) (nc : Nat) (hs : List (Nat × List RHint))
     (M : DataMem → Prop) (D : BitVec 64 → Prop) (bl : List Region) (g : Nat → BitVec 64) (E : List Region)
     (F : DataMem → Prop) (ph : Nat → PartHdr) : Prop where
   perm : bl.Perm (slotsBlk (eoTasks hs) (g 48) ++ (RemBlk ph (eoTasks hs) 0 ++ E))
@@ -85,7 +85,7 @@ structure PlanParts [Kraken.Labels] (R : BitVec 64 → Prop) (c : Call) (nc : Na
   area : ∀ a n, c.fr.Area a n → ∀ i < n, ¬ D (a + BitVec.ofNat 64 i)
 
 /-- **The loop's data**: `g` the ghosts at 381, `hp` `hint_streams`' buffer, `wit` the witness. -/
-def planPCx [Kraken.Labels] (c : Call) (nc : Nat) (hs : List (Nat × List RHint))
+def planPCx [Host] (c : Call) (nc : Nat) (hs : List (Nat × List RHint))
     (wit : List (String × List (List LeanVM.Parameters.E))) (g : Nat → BitVec 64) (E : List Region)
     (F : DataMem → Prop) (ph : Nat → PartHdr) (pn : Nat → Nat → BitVec 64) (hp : BitVec 64) : PCx where
   T := eoTasks hs
@@ -101,7 +101,7 @@ def planPCx [Kraken.Labels] (c : Call) (nc : Nat) (hs : List (Nat × List RHint)
   wit := wit
 
 /-- The streams' buffers before the first stream: no block, the table over the static empty group. -/
-def hdr0 [Kraken.Labels] : StrHdr where
+def hdr0 [Host] : StrHdr where
   s := ⟨0, 8⟩
   p := ⟨0, 8⟩
   ctrl := addrOf anon14
@@ -115,7 +115,7 @@ public section
 /-! ## The entry's bytes -/
 
 section
-variable [Kraken.Labels] {c : Call} {d : DataMem}
+variable [Host] {c : Call} {d : DataMem}
 
 theorem srcAt_held (he : Entry c) (hro : LoopRo c) {bl : List Region} : HeldM c bl (SrcAt c) := fun _ _ hs h ↦
   { wit := fun i hi j hj ↦ (hs _ (held_area (he.wit i hi).1 j hj)).trans (h.wit i hi j hj)
@@ -284,7 +284,7 @@ theorem sum_le {α : Type} {f h : α → Nat} (hle : ∀ a, f a ≤ h a) : ∀ l
 /-! ## The loop's data -/
 
 section
-variable [Kraken.Labels] {R : BitVec 64 → Prop} {c : Call} {nc : Nat} {hs : List (Nat × List RHint)}
+variable [Host] {R : BitVec 64 → Prop} {c : Call} {nc : Nat} {hs : List (Nat × List RHint)}
   {wit : List (String × List (List LeanVM.Parameters.E))} {M : DataMem → Prop} {D : BitVec 64 → Prop} {bl : List Region}
   {g g' : Nat → BitVec 64} {E : List Region} {F : DataMem → Prop} {ph : Nat → PartHdr} {pn : Nat → Nat → BitVec 64}
   {hp : BitVec 64} {d : DataMem} {m : MachineData}
@@ -298,7 +298,7 @@ theorem left_le {f : PartT → Nat} (hf : ∀ l, f (numberTask l) ≤ l.length) 
   rw [Nat.sub_zero, ← List.range_eq_range']
   exact sum_le (fun t ↦ hf _) _
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The parts' names' addresses**, fixed. -/
 theorem pn_exists (h : ∀ t < eoTasks hs, PartNamesIn R d (ph t) (eoPart nc hs t).1) :
     ∃ pn : Nat → Nat → BitVec 64, ∀ t < eoTasks hs, ∀ i (hi : i < (eoPart nc hs t).1.length),

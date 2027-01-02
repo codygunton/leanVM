@@ -93,7 +93,7 @@ theorem lm_of_bytes {d : DataMem} {a : BitVec 64} {v : E} (hnw : NoWrap a 24) (h
   exact BitVec.eq_of_toNat_eq (by simp)
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **A load** of a word that memory holds. -/
 theorem load_bytes {r o : Nat} {b x : BitVec 64} {n : Nat} (hb : env.regions[r]? = some (b, n))
@@ -114,7 +114,7 @@ theorem load_lm {r o : Nat} {b : BitVec 64} {n : Nat} {v : E} (hb : env.regions[
     have := lm_of_bytes hnw h hc ht
     rwa [BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, ← BitVec.ofNat_add, ← Nat.add_assoc] at this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word that a leaf wrote whole. -/
 theorem wordIn_find {S : SState} {r o : Nat} {w : Sym} (h : wordIn S r o = some w) :
     ∀ t < 8, findWrite r (o + t) S.mem = some (w, t) := by

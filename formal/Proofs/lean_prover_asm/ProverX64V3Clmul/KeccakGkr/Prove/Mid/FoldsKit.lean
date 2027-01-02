@@ -29,7 +29,7 @@ sym_walk k1Open := run code jt (sCuts [790]) 761 (lockS 2016)
 
 /-- **The lock's walk to the opening** (directive `790`): the job's words written, `Pool::entry` unwritten, the groups' count still
 in R14. -/
-theorem open1 [Kraken.Labels] : run code jt (sCuts [790]) kitH1.pool (lockS 2016) = some (lvOf (run code jt (sCuts [790]) 761 (lockS 2016))) :=
+theorem open1 [Host] : run code jt (sCuts [790]) kitH1.pool (lockS 2016) = some (lvOf (run code jt (sCuts [790]) 761 (lockS 2016))) :=
   k1Open.trans (by rw [k1Open]; rfl)
 
 theorem open1_ok : ProverX64V3Clmul.DispKit.leavesOk (fun lf ↦ ProverX64V3Clmul.DispKit.lockCore kitK1.kit kitRs1 .r15 790 lf &&

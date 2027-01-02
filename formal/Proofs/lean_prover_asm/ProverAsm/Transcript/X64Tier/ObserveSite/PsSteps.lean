@@ -28,13 +28,13 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 public section
 
 section
-variable [Kraken.Labels] {s : Site} {rt : Runtime} {S n : Nat} {σ σ' : RtState} {sponge sponge' : Sponge}
+variable [Host] {s : Site} {rt : Runtime} {S n : Nat} {σ σ' : RtState} {sponge sponge' : Sponge}
   {proof proof' : List UInt8} {openings : List (List UInt8)} {h : PsHeap} {pv pv' : VecHdr} {ps : BitVec 64}
   {m d d' : MachineData}
 
 /-! ## The call -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The return slot is on the stack below RSP. -/
 theorem slot_num (h8 : 8 ≤ (rspOf m).toNat) {q : BitVec 64} (hq : InRange (Fragment.fragBase m) 8 q) :
     (rspOf m).toNat ≤ q.toNat + 8 ∧ q.toNat < (rspOf m).toNat := by
@@ -43,7 +43,7 @@ theorem slot_num (h8 : 8 ≤ (rspOf m).toNat) {q : BitVec 64} (hq : InRange (Fra
   rw [inRange_iff (by omega)] at hq
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The stack below RSP, by address. -/
 theorem scratch_num (hS : S ≤ (rspOf m).toNat) {q : BitVec 64} :
     scratch m S q ↔ (rspOf m).toNat ≤ q.toNat + S ∧ q.toNat < (rspOf m).toNat := by
@@ -150,7 +150,7 @@ theorem trStep_of_grown (hS : S ≤ (rspOf m).toNat) (hn : n + 8 ≤ S) (hrsp : 
 
 /-! ## What a step keeps -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A block of the state after a step is the new one or an old one. -/
 theorem blocks_step {b : Region} (hb : b ∈ ({ h with proof := pv } : PsHeap).blocks) :
     b ∈ pv.block 1 ∨ b ∈ h.blocks := by
@@ -160,7 +160,7 @@ theorem blocks_step {b : Region} (hb : b ∈ ({ h with proof := pv } : PsHeap).b
   · exact .inr (.inl (.inr hb))
   · exact .inr (.inr hb)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The proof's block is one of the state's. -/
 theorem proof_block {b : Region} (hb : b ∈ h.proof.block 1) : b ∈ h.blocks :=
   List.mem_append_left _ (List.mem_append_left _ hb)
@@ -204,7 +204,7 @@ theorem TrStep.kept_all (hla : LiveApart σ m.dmem) (hlv : ∀ b ∈ h.proof.blo
   exact (ht.safe b.1 hm ho fun ⟨b', hb1, hb2⟩ =>
     live_not_both hla hb (hlv b' hb1) (fun e => hn (e ▸ hb1)) h0 hb2).2.2 ⟨b, hc, h0⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `PsKept` of two runs, one after the other. -/
 theorem _root_.ProverAsm.Contract.Whir.GrindPoly.PsKept.trans {σ1 σ2 : RtState} {pv0 pv1 pv2 : VecHdr}
     {m0 m1 m2 : MachineData} (h1 : PsKept S ps σ pv0 m0 σ1 pv1 m1) (h2 : PsKept S ps σ1 pv1 m1 σ2 pv2 m2)
@@ -334,7 +334,7 @@ theorem siteAt_congr (h1 : SiteAt s rt S σ sponge proof openings h ps m) (hd : 
   · unfold frameAt at a9 ⊢
     rwa [hd, hr]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The stack below RSP is in a later call's stack. -/
 theorem scratch_grind {mc : MachineData} {N : Nat} (hS : S ≤ (rspOf m).toNat) (hSS : S ≤ N + 8)
     (hrsp : rspOf mc = rspOf m - 8#64) (hstk : StackOk mc N) {q : BitVec 64} (hq : scratch m S q) :

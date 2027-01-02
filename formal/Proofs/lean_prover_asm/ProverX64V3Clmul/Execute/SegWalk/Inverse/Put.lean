@@ -53,7 +53,7 @@ structure StartAt (X : PCtx) : Prop where
   ex : X.ex = []
 
 /-- At the entry: the kit's facts on the entry's machine. -/
-def PS [Kraken.Labels] (X : PCtx) : (Nat → BitVec 64) → MachineData → Prop :=
+def PS [Host] (X : PCtx) : (Nat → BitVec 64) → MachineData → Prop :=
   PF X fr X.d.s fun _ ↦ True
 
 end
@@ -177,7 +177,7 @@ theorem start_ens (hp : On ρ k X.d) (H : LPre X fr alOs) (S : StartAt X) {g : N
   have hg : Gh X g := hA.p.1
   have hu : X.d.s.seg.used < 2 ^ 64 := FrameAddress.wordAt_lt H.on.held.full.seg.used
   have hc : X.t < 2 ^ 28 := H.tlt
-  refine hp.walk hA (obs_cut hp hA.p) wS ⟨trivial, trivial⟩ ⟨fun st' hl ↦ ?_, trivial⟩
+  refine hp.walk hA (run_cut hp hA.p) wS ⟨trivial, trivial⟩ ⟨fun st' hl ↦ ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hl
   have hσ : ∀ j, PutKit.KeptG j →
       ([(47, PutKit.usedT (.var 33))] : List (Nat × Sym)).lookup j = none :=

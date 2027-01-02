@@ -116,13 +116,13 @@ end
 /-! ## `ImageSource.link` -/
 
 section
-variable [Kraken.Labels] {s : Stop}
+variable [Host] {s : Stop}
 
 theorem linkOff_of {r : Blk} (hl : linkOff r = true) : LinkOff r := by
   simp only [linkOff, Bool.and_eq_true] at hl
   exact ⟨gotApart_of hl.1, fun q hq hx ↦ sepB_of hl.2 (inRegions_of_mem (List.mem_singleton_self _) hq) hx⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The pairs that `sharedPairs` lists are those that are not apart. -/
 theorem pairs_apart {l : List (String × Blk)}
     (h : (l.zipIdx.flatMap fun (a, i) ↦ (l.drop (i + 1)).filterMap fun b ↦

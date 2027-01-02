@@ -40,7 +40,7 @@ def frA : List (Nat × Nat) := [(1092, 4)]
 
 /-- **At a cut from `chk2` on**: the ghosts, the direction flag, the machine stepped from the entry
 to `s'`. -/
-def PS [Kraken.Labels] (c : HCtx) (ptr size nf : Nat) (s' : SegMem GPow) (g : Nat → BitVec 64)
+def PS [Host] (c : HCtx) (ptr size nf : Nat) (s' : SegMem GPow) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   Gh c ptr size nf g ∧ d.df = false ∧ PutKit.Stepped (px c) frA s' (fun _ ↦ True) d
 
@@ -48,7 +48,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {σ : RtState} {d d' : DataMem} {sa : BitVec 64} {h : SegHdrs}
+variable [Host] {σ : RtState} {d d' : DataMem} {sa : BitVec 64} {h : SegHdrs}
   {s s' : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr}
   {tb : Option GPowHdr}
 

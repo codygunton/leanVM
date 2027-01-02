@@ -52,13 +52,13 @@ structure Ghosts (c : Call T) (g : Nat → BitVec 64) (cc : Nat) : Prop where
 
 /-- **At segment `cc`'s head**: `lo ≤ cc < hi`, the closures' ghosts, segments `lo` to `cc - 1`
 done, the direction flag clear. -/
-def Ph [GPowTable T] [SharedGPowTable T] [Kraken.Labels] (c : Call T) (g : Nat → BitVec 64)
+def Ph [GPowTable T] [SharedGPowTable T] [Host] (c : Call T) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   ∃ cc σ' bl, c.lo ≤ cc ∧ cc < c.hi ∧ Ghosts c g cc ∧ Between c cc σ' bl d ∧ d.df = false
 
 /-- **At the return**: every segment of the range done (up to `max lo hi`), the direction flag
 clear. -/
-def Pfin [GPowTable T] [SharedGPowTable T] [Kraken.Labels] (c : Call T) (_ : Nat → BitVec 64)
+def Pfin [GPowTable T] [SharedGPowTable T] [Host] (c : Call T) (_ : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   ∃ σ' bl, Between c (max c.lo c.hi) σ' bl d ∧ d.df = false
 
@@ -87,7 +87,7 @@ theorem wordAt_lt8 {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 8 v) 
   exact digitSum_lt _ (fun _ ↦ UInt8.toNat_lt _) 8
 
 section
-variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T}
+variable [GPowTable T] [SharedGPowTable T] [Host] {c : Call T}
 
 /-- **A word the worker reads is as at the entry.** -/
 theorem Between.word (he : c.Entry) {cc : Nat} (hcc : cc ≤ max c.lo c.hi) {σ' : RtState}
@@ -185,13 +185,13 @@ theorem aliases_head {g : Nat → BitVec 64} {cc : Nat} (hg : Ghosts c g cc) {en
       show BitVec.ofInt 64 8 = BitVec.ofNat 64 8 from rfl, ← BitVec.ofNat_add]
     congr 2
 
-omit [GPowTable T] [SharedGPowTable T] [Kraken.Labels] in
+omit [GPowTable T] [SharedGPowTable T] [Host] in
 /-- A word below `2 ^ 64`, as a `BitVec`'s number. -/
 theorem toNat_of_word {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 8 v) :
     (BitVec.ofNat 64 v).toNat = v := by
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (wordAt_lt8 h)]
 
-omit [GPowTable T] [SharedGPowTable T] [Kraken.Labels] in
+omit [GPowTable T] [SharedGPowTable T] [Host] in
 /-- `getD` at an index in range. -/
 theorem getD_of_lt {l : List Nat} {i : Nat} (h : i < l.length) : l.getD i 0 = l[i] := by
   simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]

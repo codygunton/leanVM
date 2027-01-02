@@ -39,7 +39,7 @@ open ProverX64V3Clmul.Trace (eval_load add_ofNat_zero add_ofInt_zero get?_of_unw
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The bytes the head's walk writes**: `IN_TASK`, the frame's lowest `16` bytes and the site's
 slots (`DispW` but the pool's memory and the callees' stack). -/
@@ -390,7 +390,7 @@ end
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The pool's facts after `POOL`'s setup** (`HeadInv.pool`), in the setup's memory `d`, the
 runtime at `σ'` after it, `σ` and data `m` at the call: from `PoolInitSpec`'s post (`PoolAt`,

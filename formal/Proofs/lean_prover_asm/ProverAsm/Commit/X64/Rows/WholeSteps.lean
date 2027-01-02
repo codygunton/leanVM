@@ -32,7 +32,7 @@ set_option Elab.async false
 /-! ## Values -/
 
 section
-variable [Kraken.Labels] {env : Env} {a b : Sym} {m n : Nat}
+variable [Host] {env : Env} {a b : Sym} {m n : Nat}
 
 /-- A word of a region, from its `usize`. -/
 theorem load_usize {r o v : Nat} {x : BitVec 64} (hb : env.base r = x) (h : UsizeAt env.mem0 (off x o) v) :
@@ -64,7 +64,7 @@ end
 /-! ## The state of the loop -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- Where byte `j` of the result is in the codeword: in the row of position `j / (8 n)`, at byte `j % (8 n)`. -/
 def srcOf (ps : List Nat) (n j : Nat) : Nat := 8 * (ps.getD (j / (8 * n)) 0 * n) + j % (8 * n)
@@ -109,7 +109,7 @@ def fixS (n cnt : Nat) : List (Nat × BitVec 64) :=
 
 omit [Host] in
 /-- The words of a list that fits are less than `2 ^ 61`. -/
-theorem size_shr [Kraken.Labels] {env : Env} {a : Sym} {s : Nat} (ha : a.eval env = BitVec.ofNat 64 s)
+theorem size_shr [Host] {env : Env} {a : Sym} {s : Nat} (ha : a.eval env = BitVec.ofNat 64 s)
     (hs : 8 * s < 2 ^ 63) : (Sym.bin .shr .W64 a (.lit 61)).eval env = 0#64 := by
   show BinOp.apply .shr .W64 (a.eval env) (BitVec.ofNat 64 61) = 0#64
   refine BitVec.eq_of_toNat_eq ?_
@@ -119,7 +119,7 @@ theorem size_shr [Kraken.Labels] {env : Env} {a : Sym} {s : Nat} (ha : a.eval en
 
 omit [Host] in
 /-- Its bytes are at most `2 ^ 63 - 8`. -/
-theorem size_le [Kraken.Labels] {env : Env} {a : Sym} {s : Nat} (ha : a.eval env = BitVec.ofNat 64 s)
+theorem size_le [Host] {env : Env} {a : Sym} {s : Nat} (ha : a.eval env = BitVec.ofNat 64 s)
     (hs : 8 * s < 2 ^ 63) : (SBool.or (.cmp .ult .W64 (.bin .mul .W64 a (.lit 8)) (.lit 9223372036854775800))
       (.cmp .eq .W64 (.bin .mul .W64 a (.lit 8)) (.lit 9223372036854775800))).eval env = true := by
   have h2 : (Sym.bin .mul .W64 a (.lit 8)).eval env = BitVec.ofNat 64 (s * 8) := mul_ev ha rfl
@@ -135,7 +135,7 @@ theorem size_le [Kraken.Labels] {env : Env} {a : Sym} {s : Nat} (ha : a.eval env
 
 omit [Host] in
 /-- **The test of a list's size does not fail for a list that fits**: `s` words, `8 * s` bytes. -/
-theorem size_fits [Kraken.Labels] {env : Env} {a : Sym} {s : Nat} (ha : a.eval env = BitVec.ofNat 64 s)
+theorem size_fits [Host] {env : Env} {a : Sym} {s : Nat} (ha : a.eval env = BitVec.ofNat 64 s)
     (hs : 8 * s < 2 ^ 63)
     (h : (SBool.cmp .eq .W8 (.bin .and .W8
       (.bin .merge .W8 (.bin .shr .W64 a (.lit 61)) (.ite (.cmp .eq .W64 (.bin .shr .W64 a (.lit 61)) (.lit 0))
@@ -155,7 +155,7 @@ theorem size_fits [Kraken.Labels] {env : Env} {a : Sym} {s : Nat} (ha : a.eval e
 
 omit [Host] in
 /-- `size_fits` for the test as the other arm has it. -/
-theorem size_fits' [Kraken.Labels] {env : Env} {a : Sym} {s : Nat} (ha : a.eval env = BitVec.ofNat 64 s)
+theorem size_fits' [Host] {env : Env} {a : Sym} {s : Nat} (ha : a.eval env = BitVec.ofNat 64 s)
     (hs : 8 * s < 2 ^ 63)
     (h : (SBool.cmp .eq .W8 (.bin .or .W8
       (.bin .merge .W8 (.lit 9223372036854775800) (.ite (.and
@@ -383,11 +383,11 @@ theorem post_step (hp : Placed code k) (hW : Whole rt S σ0 N n ps xs w m0) (hS 
   have hp0 := hW.ps0
   have hnl := hW.cwn.1
   refine At2.walk hp hA (cuts := cutsW) (jt := jtW) wPost ⟨rfl, trivial, trivial, trivial, trivial⟩ ?_
-  refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, fun st1 ⟨_, hc1, _⟩ => ?_, fun st1 ⟨_, hc1, _⟩ => ?_, fun st1 ⟨hm, hc1, hpc⟩ => ?_,
+  refine ⟨fun st1 ⟨hm, hc1, hpc⟩ => ?_, fun st1 ⟨_, hc1, _⟩ => ?_, fun st1 ⟨_, hc1, _⟩ => ?_, fun st1 ⟨hm, hc1, hpc⟩ => ?_,
     trivial⟩
   · exact .done _ (.inl (.of_raw hpc.1 (by
       rw [show reg st1.data .rdi = 8#64 from hm.regs .rdi (.lit 8) rfl]
-      decide)))
+      decide) (hcase.resolve_right fun h => h.1 ((zero_test (.var 24) hc1.1).mp rfl)).2.2))
   · have h0 : g 21 = 0 := (zero_test (.var 21) hc1.1).mp rfl
     have := congrArg BitVec.toNat (h21.symm.trans h0)
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), show (0 : BitVec 64).toNat = 0 from rfl] at this

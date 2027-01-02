@@ -76,7 +76,7 @@ theorem toNat_addc {x : BitVec 64} {B c : Nat} (hx : NoWrap x B) (hc : c + 64 â‰
   toNat_add_ofNat_of (by unfold NoWrap at hx; omega)
 
 section
-variable [Kraken.Labels] {L : NtLoop} {A Sv : BitVec 64} {B c : Nat} {d : MachineData}
+variable [Host] {L : NtLoop} {A Sv : BitVec 64} {B c : Nat} {d : MachineData}
 
 theorem nt_wf (hL : L.Ok) (hl : NtOk A Sv B) (h : NtHead L A Sv B c d) (hc : c + 64 â‰¤ B) :
     (ntEnv L d A Sv B c).WFRo := by

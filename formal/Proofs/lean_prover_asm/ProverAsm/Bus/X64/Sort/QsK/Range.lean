@@ -104,7 +104,7 @@ sym_walk wFeA := run code rngJt (cuts rng) (feA rng).i (feA rng).S
 pivot's (region 2). -/
 def anC : SBool := .not (.cmp .ult .W64 (.load 2 0 8) (.load 1 0 8))
 
-theorem hanC [Kraken.Labels] (E : Env) : anC.eval E = true ↔
+theorem hanC [Host] (E : Env) : anC.eval E = true ↔
     (fun x y : Nat × Nat => x.1 ≤ y.1) ((E.load 1 0 8).toNat, (E.load 1 8 8).toNat)
       ((E.load 2 0 8).toNat, (E.load 2 8 8).toNat) := by
   show (!(SBool.cmp .ult .W64 (.load 2 0 8) (.load 1 0 8)).eval E) = true ↔ _
@@ -132,14 +132,14 @@ theorem merge_bit (c : Prop) [Decidable c] :
       if c then BitVec.ofNat 64 1 else BitVec.ofNat 64 0 := by
   by_cases h : c <;> simp only [h, ↓reduceIte] <;> decide
 
-theorem ev_ult [Kraken.Labels] {E : Env} {a b : Sym} {x y : Nat} (ha : a.eval E = BitVec.ofNat 64 x)
+theorem ev_ult [Host] {E : Env} {a b : Sym} {x y : Nat} (ha : a.eval E = BitVec.ofNat 64 x)
     (hb : b.eval E = BitVec.ofNat 64 y) (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) :
     (Sym.ite (.cmp .ult .W64 a b) (.lit 1) (.lit 0)).eval E =
       if x < y then BitVec.ofNat 64 1 else BitVec.ofNat 64 0 := by
   simp only [Sym.eval, SBool.eval, ha, hb, Coarsen.ult64, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hx,
     Nat.mod_eq_of_lt hy, decide_eq_true_eq]
 
-theorem hcnt [Kraken.Labels] (E : Env) (eq : Bool) (k x0 x1 k' : Sym) (p x : Nat × Nat) (h : cntOk eq k x0 x1 k' = true)
+theorem hcnt [Host] (E : Env) (eq : Bool) (k x0 x1 k' : Sym) (p x : Nat × Nat) (h : cntOk eq k x0 x1 k' = true)
     (hp : PivW false E.vars p) (h0 : x0.eval E = BitVec.ofNat 64 x.1) (_ : x1.eval E = BitVec.ofNat 64 x.2)
     (hx0 : x.1 < 2 ^ 64) (_ : x.2 < 2 ^ 64) (hp0 : p.1 < 2 ^ 64) (_ : p.2 < 2 ^ 64) :
     (k'.eval E = k.eval E + 1 ∧ (if eq then x.1 ≤ p.1 else ¬p.1 ≤ x.1)) ∨

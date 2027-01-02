@@ -43,7 +43,7 @@ structure Rk (m0 : MachineData) (P : Pm) (i : Nat) (m : MachineData) : Prop wher
   rbx : reg m .rbx = P.q
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
   (P : Pm) (i : Nat)
 
 /-- **The state at the CPU `i`**: the blocks `Lx` and the words `ex` besides the loop's. -/
@@ -83,7 +83,7 @@ theorem Rk.call {m0 : MachineData} {P : Pm} {i : Nat} {m m1 : MachineData} (h : 
 /-! ## A call's facts -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S' : Nat} {σ0 σ : RtState} {tb ctrl : BitVec 64} {t : SetTab}
+variable [Host] {rt : Runtime} {S S' : Nat} {σ0 σ : RtState} {tb ctrl : BitVec 64} {t : SetTab}
   {R L Lx : List Blk} {m0 m m1 : MachineData} {ex : List (Nat × BitVec 64)} {p : BitVec 64} {d : Nat}
 
 /-- **The setup's image facts at a call of `perf_cores`.** -/
@@ -105,10 +105,10 @@ theorem img_at (hk : TopoKeys S' σ tb m) {l : Label} {n : Nat} (hl : (l, n) ∈
   let ⟨h1, h2, h3⟩ := hk.2.2.2.2.2.2.2.1 _ (topoReads_lab hl)
   ⟨h1, h2, fun _ hi ↦ ⟨(h3 _ (inRange_at h2 hi)).2.1, (h3 _ (inRange_at h2 hi)).1⟩⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem readOk_of {n : Nat} (h : CallerBytes σ S' m p n) : ReadOk S' m p n := ⟨h.1, h.2.1, fun i hi ↦ (h.2.2 i hi).2⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem caller_take {n n' : Nat} (h : CallerBytes σ S' m p n) (hn : n' ≤ n) : CallerBytes σ S' m p n' :=
   ⟨fun i hi ↦ h.1 i (by omega), Nat.le_trans (Nat.add_le_add_left hn _) h.2.1, fun i hi ↦ h.2.2 i (by omega)⟩
 
@@ -145,7 +145,7 @@ theorem ioG_ok (he : Ent rt S σ0 tb m0) (h : IoG p) : WrC S tb m0 p ∧ ¬ Stat
     exact (he.std.2.2 p ⟨_, statx_std, h⟩).2.2
       (.inr ⟨r, List.mem_append_left _ (List.mem_append_left _ hr), hq⟩)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A string's bytes stay. -/
 theorem StrAt.agree {d d' : DataMem} {a : BitVec 64} {n : Nat} (h : StrAt d a n)
     (hs : ∀ i < n, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) : StrAt d' a n := by

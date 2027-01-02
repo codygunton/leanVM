@@ -146,10 +146,10 @@ theorem krowIn_at {d : DataMem} {a : BitVec 64} (h : Mapped d a 176) : KrowAt d 
 
 namespace FinG
 
-variable [Kraken.Labels] {F : FinG} {rt : Runtime} {σ2 σ' : RtState} {l2 : Nat → BitVec 64 × Nat} {m2 d1 dS : DataMem}
+variable [Host] {F : FinG} {rt : Runtime} {σ2 σ' : RtState} {l2 : Nat → BitVec 64 × Nat} {m2 d1 dS : DataMem}
   {hh : VecHdr} {pp : BitVec 64} {m : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem readParts_get (M : DataMem) {p : Nat} (hp : p < (F.readParts M).length) :
     p < F.L ∧ (F.readParts M)[p] = (F.readSet M p, F.readOffs M p) := by
   have h : p < F.L := by simpa [readParts] using hp

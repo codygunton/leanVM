@@ -71,9 +71,9 @@ theorem byteOf_ofNat {v i : Nat} (hi : i < 8) :
   exact Nat.mod_mod_of_dvd _ hd
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Word `i` of a tile: its row and its lane. -/
 theorem idx_split {rw i : Nat} : i = i / rw * rw + i % rw := (Nat.div_add_mod' i rw).symm
 
@@ -92,7 +92,7 @@ theorem Filled.succ {b : BitVec 64} {t lane : Nat} {d : DataMem} (h : Filled x b
     have := hr _ hrow
     rwa [← hle, ← idx_split] at this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The rows of a lane in a block of `chunk` words. -/
 theorem row_lt {r lane : Nat} (hg : x.c.Geometry) (hr : r < x.c.tileRows) (hl : lane < x.c.rowWords) :
     r * x.c.rowWords + lane < x.c.chunk := by
@@ -101,22 +101,22 @@ theorem row_lt {r lane : Nat} (hg : x.c.Geometry) (hr : r < x.c.tileRows) (hl : 
   rw [Nat.succ_mul] at this
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem lane_mod {rw r lane : Nat} (hl : lane < rw) : (r * rw + lane) % rw = lane := by
   rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hl]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem lane_div {rw r lane : Nat} (hl : lane < rw) : (r * rw + lane) / rw = r := by
   rw [Nat.add_comm, Nat.add_mul_div_right _ _ (by omega), Nat.div_eq_of_lt hl, Nat.zero_add]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A padding lane's word**: zeros. -/
 theorem pad_word {t r lane : Nat} (hl : lane < x.c.pad) (hrw : lane < x.c.rowWords) :
     x.c.tileBytes x.m0.dmem t (r * x.c.rowWords + lane) = List.replicate 8 0 := by
   unfold TCapture.tileBytes TCapture.srcIdx
   simp only [lane_mod hrw, hl, ↓reduceIte]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A message lane's word**: the message's word `msgIdx`. -/
 theorem msg_word {t r lane : Nat} (hl : x.c.pad ≤ lane) (hrw : lane < x.c.rowWords) :
     x.c.tileBytes x.m0.dmem t (r * x.c.rowWords + lane) =
@@ -124,7 +124,7 @@ theorem msg_word {t r lane : Nat} (hl : x.c.pad ≤ lane) (hrw : lane < x.c.rowW
   unfold TCapture.tileBytes TCapture.srcIdx msgIdx
   simp only [lane_mod hrw, Nat.not_lt.mpr hl, ↓reduceIte, lane_div hrw]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word of the scratch's lines: data memory, not wrapping, its bytes the lines'. -/
 theorem lineWord {d : DataMem} {l : BitVec 64 × Nat} {f len : Nat} (hF : ScratchF d x.cell l f len)
     {j : Nat} (hj : j < 8 * l.2) :
@@ -173,7 +173,7 @@ the message (read-only). -/
 end
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 /-- **The lane loop's new regions**: words of the buffer, pairwise different, and words of the
 message. -/

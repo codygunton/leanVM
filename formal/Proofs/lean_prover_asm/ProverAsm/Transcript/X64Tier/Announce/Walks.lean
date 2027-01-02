@@ -4,6 +4,7 @@ public import ProverAsm.Transcript.X64Tier.Announce.Cuts
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Transcript.X64Tier.Announce.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
+import ProverAsm.Heavy
 
 /-!
 # `announce_public` inlined into `cpu::prove_execution`: the walks and their checks
@@ -91,19 +92,19 @@ theorem ok7 : SiteOk s7 wP7.S0 wP7.S1 wR7.S0 wW7.S0 :=
 /-- `wL`'s leaf: the sizes in their registers and the last table's at `192(%rsp)`. -/
 theorem wL_ok : writesWithin wL.S0 [(0, 200, 208)] = true ∧ regsIn wL.S0 (rspR :: s0.regs) = true ∧
     ∀ i < 8, findWrite 0 (200 + i) wL.S0.mem = some (.var 26, i) := by
-  decide +kernel
+  heavy_decide
 
 /-- `wD`'s leaf, at the call of `duplex`: the challenge at `480` (RDI), the state at `960` (RSI). -/
 theorem wD_ok : writesWithin wD.S0 [(0, 0, 8)] = true ∧ regsIn wD.S0 r4 = true ∧
     wD.S0.reg .rdi = some (.ptr 0 488) ∧ wD.S0.reg .rsi = some (.ptr 0 968) ∧
     wD.S0.reg .rsp = some (.ptr 0 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- `wE`'s leaf: the words at `848` and `880`. -/
 theorem wE_ok : writesWithin wE.S0 [(0, 856, 864), (0, 888, 896)] = true ∧ regsIn wE.S0 (rspR :: r8) = true ∧
     (∀ i < 8, findWrite 0 (856 + i) wE.S0.mem = some (.lit 2, i)) ∧
     ∀ i < 8, findWrite 0 (888 + i) wE.S0.mem = some (.lit 0, i) := by
-  decide +kernel
+  heavy_decide
 
 end
 

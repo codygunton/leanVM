@@ -19,7 +19,7 @@ open ProverAsm.Contract.Transcript (ProveFrame)
 
 @[expose] public section
 
-def proveFrameB [Kraken.Labels] (R : Rec) (s : Stop) (S : Nat) : Bool :=
+def proveFrameB [Host] (R : Rec) (s : Stop) (S : Nat) : Bool :=
   decide ((s.reg .rsp).toNat % 16 = 0) && rtPreB R s S && noWrapB (s.reg .rsp) 2888 &&
     mappedAtB s (s.reg .rsp) 2888 && notOwnedB R s (s.reg .rsp) 2888 && gotApartB (s.reg .rsp) 2888 && rcAtB s &&
     noWrapB ProverAsm.Statement.TranscriptTier.rcAddr ProverAsm.Statement.TranscriptTier.rcSize &&
@@ -28,7 +28,7 @@ def proveFrameB [Kraken.Labels] (R : Rec) (s : Stop) (S : Nat) : Bool :=
       (s.reg .rsp - BitVec.ofNat 64 S) (S + 2888)
 
 /-- **`proveFrameB` gives `ProveFrame`**, given the runtime's invariant of the chosen state. -/
-theorem proveFrame_of [Kraken.Labels] {R : Rec} {s : Stop} {S : Nat} {rt : Runtime} (h : proveFrameB R s S = true)
+theorem proveFrame_of [Host] {R : Rec} {s : Stop} {S : Nat} {rt : Runtime} (h : proveFrameB R s S = true)
     (hinv : rt.Inv (s.σ R) s.data.dmem) : ProveFrame rt S (s.σ R) s.data := by
   simp only [proveFrameB, Bool.and_eq_true, decide_eq_true_eq] at h
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨hal, hrt⟩, hnw⟩, hmap⟩, hown⟩, hgot⟩, hrc⟩, hrnw⟩, hrown⟩, hrap⟩ := h

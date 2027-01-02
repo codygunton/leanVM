@@ -23,7 +23,7 @@ open ProverAsm.Statement (NatAt KAt F192At SliceAt ElemsAt VecAt VecEAt KeccakOp
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The outer memory once the transcript's proof grew: `Out` and the proof's old block. -/
 def OutT (c : Call) (p : BitVec 64) : Prop := Out c p ∨ ProofB c p

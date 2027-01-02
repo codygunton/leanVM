@@ -6,6 +6,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsSegment
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 import Mathlib.Tactic.IntervalCases
+import ProverAsm.Heavy
 
 /-!
 # `walk::<Segment>`'s `KECCAK` handler (x86-64), the cells: the walks from the cuts
@@ -59,42 +60,42 @@ public section
 
 theorem ent_leaves : run code jt [4747] 4689 entryCut.S = some [⟨[], wEnt.S0, .at 4747⟩] := wEnt
 
-theorem ent_chk : edgeChk σE entryCut (loopCut 0) wEnt.S0 limE = true := by decide +kernel
+theorem ent_chk : edgeChk σE entryCut (loopCut 0) wEnt.S0 limE = true := by heavy_decide
 
 theorem leaves0 : LoopLeaves 0 wL0.S0 wL0.S1 wL0.S2 := wL0
-theorem chk0 : loopChk 0 wL0.S0 wL0.S1 wL0.S2 = true := by decide +kernel
+theorem chk0 : loopChk 0 wL0.S0 wL0.S1 wL0.S2 = true := by heavy_decide
 theorem leaves1 : LoopLeaves 1 wL1.S0 wL1.S1 wL1.S2 := wL1
-theorem chk1 : loopChk 1 wL1.S0 wL1.S1 wL1.S2 = true := by decide +kernel
+theorem chk1 : loopChk 1 wL1.S0 wL1.S1 wL1.S2 = true := by heavy_decide
 theorem leaves2 : LoopLeaves 2 wL2.S0 wL2.S1 wL2.S2 := wL2
-theorem chk2 : loopChk 2 wL2.S0 wL2.S1 wL2.S2 = true := by decide +kernel
+theorem chk2 : loopChk 2 wL2.S0 wL2.S1 wL2.S2 = true := by heavy_decide
 theorem leaves3 : LoopLeaves 3 wL3.S0 wL3.S1 wL3.S2 := wL3
-theorem chk3 : loopChk 3 wL3.S0 wL3.S1 wL3.S2 = true := by decide +kernel
+theorem chk3 : loopChk 3 wL3.S0 wL3.S1 wL3.S2 = true := by heavy_decide
 theorem leaves4 : LoopLeaves 4 wL4.S0 wL4.S1 wL4.S2 := wL4
-theorem chk4 : loopChk 4 wL4.S0 wL4.S1 wL4.S2 = true := by decide +kernel
+theorem chk4 : loopChk 4 wL4.S0 wL4.S1 wL4.S2 = true := by heavy_decide
 theorem leaves5 : LoopLeaves 5 wL5.S0 wL5.S1 wL5.S2 := wL5
-theorem chk5 : loopChk 5 wL5.S0 wL5.S1 wL5.S2 = true := by decide +kernel
+theorem chk5 : loopChk 5 wL5.S0 wL5.S1 wL5.S2 = true := by heavy_decide
 theorem leaves6 : LoopLeaves 6 wL6.S0 wL6.S1 wL6.S2 := wL6
-theorem chk6 : loopChk 6 wL6.S0 wL6.S1 wL6.S2 = true := by decide +kernel
+theorem chk6 : loopChk 6 wL6.S0 wL6.S1 wL6.S2 = true := by heavy_decide
 theorem leaves7 : LoopLeaves 7 wL7.S0 wL7.S1 wL7.S2 := wL7
-theorem chk7 : loopChk 7 wL7.S0 wL7.S1 wL7.S2 = true := by decide +kernel
+theorem chk7 : loopChk 7 wL7.S0 wL7.S1 wL7.S2 = true := by heavy_decide
 theorem leaves8 : LoopLeaves 8 wL8.S0 wL8.S1 wL8.S2 := wL8
-theorem chk8 : loopChk 8 wL8.S0 wL8.S1 wL8.S2 = true := by decide +kernel
+theorem chk8 : loopChk 8 wL8.S0 wL8.S1 wL8.S2 = true := by heavy_decide
 theorem leaves9 : LoopLeaves 9 wL9.S0 wL9.S1 wL9.S2 := wL9
-theorem chk9 : loopChk 9 wL9.S0 wL9.S1 wL9.S2 = true := by decide +kernel
+theorem chk9 : loopChk 9 wL9.S0 wL9.S1 wL9.S2 = true := by heavy_decide
 theorem leaves10 : LoopLeaves 10 wL10.S0 wL10.S1 wL10.S2 := wL10
-theorem chk10 : loopChk 10 wL10.S0 wL10.S1 wL10.S2 = true := by decide +kernel
+theorem chk10 : loopChk 10 wL10.S0 wL10.S1 wL10.S2 = true := by heavy_decide
 theorem leaves11 : LoopLeaves 11 wL11.S0 wL11.S1 wL11.S2 := wL11
-theorem chk11 : loopChk 11 wL11.S0 wL11.S1 wL11.S2 = true := by decide +kernel
+theorem chk11 : loopChk 11 wL11.S0 wL11.S1 wL11.S2 = true := by heavy_decide
 theorem leaves12 : LoopLeaves 12 wL12.S0 wL12.S1 wL12.S2 := wL12
-theorem chk12 : loopChk 12 wL12.S0 wL12.S1 wL12.S2 = true := by decide +kernel
+theorem chk12 : loopChk 12 wL12.S0 wL12.S1 wL12.S2 = true := by heavy_decide
 theorem leaves13 : LoopLeaves 13 wL13.S0 wL13.S1 wL13.S2 := wL13
-theorem chk13 : loopChk 13 wL13.S0 wL13.S1 wL13.S2 = true := by decide +kernel
+theorem chk13 : loopChk 13 wL13.S0 wL13.S1 wL13.S2 = true := by heavy_decide
 theorem leaves14 : LoopLeaves 14 wL14.S0 wL14.S1 wL14.S2 := wL14
-theorem chk14 : loopChk 14 wL14.S0 wL14.S1 wL14.S2 = true := by decide +kernel
+theorem chk14 : loopChk 14 wL14.S0 wL14.S1 wL14.S2 = true := by heavy_decide
 theorem leaves15 : LoopLeaves 15 wL15.S0 wL15.S1 wL15.S2 := wL15
-theorem chk15 : loopChk 15 wL15.S0 wL15.S1 wL15.S2 = true := by decide +kernel
+theorem chk15 : loopChk 15 wL15.S0 wL15.S1 wL15.S2 = true := by heavy_decide
 theorem leaves16 : LoopLeaves 16 wL16.S0 wL16.S1 wL16.S2 := wL16
-theorem chk16 : loopChk 16 wL16.S0 wL16.S1 wL16.S2 = true := by decide +kernel
+theorem chk16 : loopChk 16 wL16.S0 wL16.S1 wL16.S2 = true := by heavy_decide
 
 /-- **Each cell's walk and its leaves' checks.** -/
 theorem loop_ok : ∀ j < 17, ∃ S0 S1 S2, LoopLeaves j S0 S1 S2 ∧ loopChk j S0 S1 S2 = true := by

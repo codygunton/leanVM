@@ -240,7 +240,7 @@ theorem pvLim_keep : keepOffs.all (fun w ↦
 
 omit [Host] in
 /-- `len << 4` of a small length. -/
-theorem shl4_eval [Kraken.Labels] {env : Env} {o len : Nat}
+theorem shl4_eval [Host] {env : Env} {o len : Nat}
     (h : env.load 0 o 8 = BitVec.ofNat 64 len) (_hl : len < 2 ^ 32) :
     (Sym.bin .shl .W64 (.load 0 o 8) (.lit 4)).eval env = BitVec.ofNat 64 (16 * len) := by
   apply BitVec.eq_of_toNat_eq

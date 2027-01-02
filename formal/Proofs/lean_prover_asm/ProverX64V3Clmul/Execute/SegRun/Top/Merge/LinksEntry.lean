@@ -38,7 +38,7 @@ open ProverX64V3Clmul.Execute.ExecOnce.MemDrop (align16)
 
 /-- **At `cTake`**: the ghosts' words. Output `j` (ghost `45`) at the frame's word `176`, its links' control
 bytes (`47`) at its word `440`; `RawTable::NEW` (`46`); memory's links' control bytes (`90`) and mask (`91`). -/
-def TakeQ [Kraken.Labels] (c : Ctx) : (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
+def TakeQ [Host] (c : Ctx) : (Nat → BitVec 64) → MachineData → Prop := fun g m ↦
   WordAt m.dmem (c.R + 176#64) 8 (g 45).toNat ∧ WordAt m.dmem (g 45 + 440#64) 8 (g 47).toNat ∧
     g 46 = addrOf emptyTableLabel ∧ WordAt m.dmem (c.ma + 696#64) 8 (g 90).toNat ∧
     WordAt m.dmem (c.ma + 704#64) 8 (g 91).toNat

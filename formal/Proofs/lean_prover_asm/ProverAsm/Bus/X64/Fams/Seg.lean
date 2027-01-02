@@ -154,7 +154,7 @@ abbrev FoldP (pairs rows : Nat) (identity : List (Nat × Nat)) (values : Array E
 
 omit [Host] in
 /-- The task's facts and the fold's addresses, kept by an edge that sets none of their ghosts. -/
-theorem tqfa_keep {σ : List (Nat × Sym)} {env : Env} [Kraken.Labels] {g : Nat → BitVec 64} (hv : env.vars = g)
+theorem tqfa_keep {σ : List (Nat × Sym)} {env : Env} [Host] {g : Nat → BitVec 64} (hv : env.vars = g)
     (h : [22, 32, 33, 44, 45, 46, 60, 63, 64].all (fun j => σ.lookup j == none) = true)
     (tq : TQ pairs rows index m0 g) (fa : FA identity index m0 g) :
     TQ pairs rows index m0 (gOf σ env) ∧ FA identity index m0 (gOf σ env) := by
@@ -378,7 +378,7 @@ theorem h_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity val
 
 omit [Host] in
 /-- The segment's end: the smaller of the rows' end and `x`. -/
-theorem minS_toNat [Kraken.Labels] {env : Env} {x : Sym} :
+theorem minS_toNat [Host] {env : Env} {x : Sym} :
     ((minS x).eval env).toNat = min (env.vars 33).toNat (x.eval env).toNat := by
   show (if CmpOp.apply .ult .W64 (env.vars 33) (x.eval env) = true then env.vars 33 else x.eval env).toNat = _
   exact ite_ult_toNat _ _

@@ -25,10 +25,10 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 abbrev Bit := Sym × Nat
 
 /-- The bit's value. -/
-def bitVal [Kraken.Labels] (env : Env) (b : Bit) : Bool := (b.1.eval env).getLsbD b.2
+def bitVal [Host] (env : Env) (b : Bit) : Bool := (b.1.eval env).getLsbD b.2
 
 /-- The exclusive or of the bits `l`. -/
-def xval [Kraken.Labels] (env : Env) : List Bit → Bool
+def xval [Host] (env : Env) : List Bit → Bool
   | [] => false
   | b :: l => bitVal env b ^^ xval env l
 
@@ -75,13 +75,13 @@ def wordsOk (ws : List Write) (r n : Nat) (f : Nat → Nat → Bit) : Bool :=
       | _ => false
 
 /-- A window: data memory that the claim may read. -/
-structure WinOk [Kraken.Labels] (x : Ctx) (bs : List (BitVec 64 × Nat)) (d : DataMem) (r : BitVec 64 × Nat) : Prop where
+structure WinOk [Host] (x : Ctx) (bs : List (BitVec 64 × Nat)) (d : DataMem) (r : BitVec 64 × Nat) : Prop where
   mapped : Mapped d r.1 r.2
   noWrap : NoWrap r.1 r.2
   rd : ∀ i < r.2, x.rd bs (r.1 + BitVec.ofNat 64 i)
 
 /-- **The windows of a walk**: each is only read (`ro`), or the claim's to write and apart from the others. -/
-structure Wins [Kraken.Labels] (x : Ctx) (bs : List (BitVec 64 × Nat)) (d : DataMem) (rs : List (BitVec 64 × Nat)) (ro : List Nat) : Prop where
+structure Wins [Host] (x : Ctx) (bs : List (BitVec 64 × Nat)) (d : DataMem) (rs : List (BitVec 64 × Nat)) (ro : List Nat) : Prop where
   each : ∀ r ∈ rs, WinOk x bs d r
   ro : ∀ i r, rs[i]? = some r → i ∈ ro ∨ ((∀ j < r.2, x.wr bs (r.1 + BitVec.ofNat 64 j)) ∧
     ∀ j r', j ≠ i → rs[j]? = some r' → Apart r.1 r.2 r'.1 r'.2)
@@ -95,7 +95,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem xval_addBit (b : Bit) : ∀ l, xval env (addBit b l) = (bitVal env b ^^ xval env l)
   | [] => rfl
@@ -109,7 +109,7 @@ theorem xval_addBits : ∀ k l, xval env (addBits k l) = (xval env k ^^ xval env
   | [], l => by simp [addBits, xval]
   | b :: k, l => by rw [addBits, xval_addBits k, xval_addBit, xval, ← Bool.xor_assoc, Bool.xor_comm (xval env k), Bool.xor_assoc]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem lit_bit {c i : Nat} (hi : i < 64) : (BitVec.ofNat 64 c).getLsbD i = c.testBit i := by
   rw [BitVec.getLsbD, BitVec.toNat_ofNat, Nat.testBit_mod_two_pow]; simp [hi]
 
@@ -199,7 +199,7 @@ theorem bnf_sound (x : Sym) (i : Nat) (l : List Bit) (hi : i < 64) (h : bnf x i 
   | case25 => cases h
   | case26 => cases h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- In aligned words of region `r`, the write at byte `8 q + b` is the one at `8 q`. -/
 theorem findWrite_word {r q b : Nat} (hb : b < 8) : ∀ {ws : List Write}, (∀ w ∈ ws, w.r = r → w.n = 8 ∧ w.off % 8 = 0) →
     findWrite r (8 * q + b) ws = (findWrite r (8 * q) ws).map fun p ↦ (p.1, p.2 + b)
@@ -257,7 +257,7 @@ theorem Wins.wf {m : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat}
     fun _ _ _ _ _ _ hr hne hb hb' ↦ ((h.ro _ _ hb).resolve_left hr).2 _ _ (Ne.symm hne) hb'⟩
 
 /-- **A walk of a loop's body**, by the steps of any relation `tr` that has the code's own steps on the segment's bytes. -/
-theorem Wins.walkR {tr : MachineState → (MachineState → Prop) → Prop} (hl : ∀ s P, step1Acc (x.rd bs) (x.wr bs) Host.exe s P → tr s P) {code : List Directive} (hp : Placed code k) {cuts : List Nat} {i : Nat} {S : SState} {lv : List Leaf} {jt' : List (Nat × Nat)}
+theorem Wins.walkR {tr : MachineState → (MachineState → Prop) → Prop} (hl : ∀ s P, step1Acc (x.rd bs) (x.wr bs) Host.exe s P → Eventually tr P s) {code : List Directive} (hp : Placed code k) {cuts : List Nat} {i : Nat} {S : SState} {lv : List Leaf} {jt' : List (Nat × Nat)}
     (hw : run code jt' cuts i S = some lv) {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64} {st : MachineState} (h : Wins x bs st.data.dmem rs ro)
     (hpc : st.pc = Host.addrOf (k + i)) (hm : Match (wenv st.data rs ro ret) S st.data) (hret : AllOf (fun lf ↦ lf.stop.RetOk (wenv st.data rs ro ret) k) lv)
     {P : MachineState → Prop} (cont : AllOf (fun lf ↦ ∀ st', lf.Holds (wenv st.data rs ro ret) k st' → Eventually tr P st') lv) :
@@ -265,7 +265,7 @@ theorem Wins.walkR {tr : MachineState → (MachineState → Prop) → Prop} (hl 
   obtain ⟨m, pc⟩ := st
   simp only at hpc
   subst hpc
-  refine eventually_trans _ _ _ _ (Eventually.of_imp (fun s P h ↦ hl s P (step1Acc_iff.mpr h)) (run_reachesIn (Rd := x.rd bs) (Wr := x.wr bs) hp hw h.wf
+  refine eventually_trans _ _ _ _ (Eventually.of_lift (fun s P h ↦ hl s P (step1Acc_iff.mpr h)) (run_reachesIn (Rd := x.rd bs) (Wr := x.wr bs) hp hw h.wf
     (fun _ h ↦ mem_of_allOf hret h) hm (fun r b n hb i hi ↦ (h.each _ (List.mem_of_getElem? hb)).rd i hi) fun r b n hb hr i hi ↦ ((h.ro r _ hb).resolve_left hr).1 i hi))
     fun st ⟨lf, hlf, h⟩ ↦ mem_of_allOf cont hlf st h
 
@@ -274,7 +274,7 @@ theorem Wins.walk {code : List Directive} (hp : Placed code k) {cuts : List Nat}
     (hw : run code jt' cuts i S = some lv) {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64} {st : MachineState} (h : Wins x bs st.data.dmem rs ro)
     (hpc : st.pc = Host.addrOf (k + i)) (hm : Match (wenv st.data rs ro ret) S st.data) (hret : AllOf (fun lf ↦ lf.stop.RetOk (wenv st.data rs ro ret) k) lv)
     {P : MachineState → Prop} (cont : AllOf (fun lf ↦ ∀ st', lf.Holds (wenv st.data rs ro ret) k st' → Eventually (x.tr bs) P st') lv) :
-    Eventually (x.tr bs) P st := h.walkR (fun _ _ h ↦ .inl (step1Acc_iff.mp h)) hp hw hpc hm hret cont
+    Eventually (x.tr bs) P st := h.walkR (fun _ _ h ↦ .single (Or.inl (step1Acc_iff.mp h))) hp hw hpc hm hret cont
 
 /-- A walk changes only what it writes. -/
 theorem Wins.same {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64} (h : Wins x bs m.dmem rs ro) {S : SState}
@@ -375,7 +375,7 @@ theorem cnt_eq {a b n : Nat} (h : n = a + b) : BitVec.ofNat 64 a + BitVec.ofNat 
 
 omit [Host] in
 /-- **The checks of a slice pass**, `slice_index_fail`'s: of `n` (`a`), the more than `c` elements from `s` (`b`) are there. -/
-theorem rest_ok [Kraken.Labels] {env : Env} {a b : Sym} {n s c : Nat} (ha : a.eval env = BitVec.ofNat 64 n) (hb : b.eval env = BitVec.ofNat 64 s)
+theorem rest_ok [Host] {env : Env} {a b : Sym} {n s c : Nat} (ha : a.eval env = BitVec.ofNat 64 n) (hb : b.eval env = BitVec.ofNat 64 s)
     (h : s + c < n) (hn : n < 2 ^ 64) (hc : c < 2 ^ 64) : (SBool.cmp .ult .W64 a b).eval env = false ∧
       (SBool.or (.cmp .ult .W64 (.bin .sub .W64 a b) (.lit c)) (.cmp .eq .W64 (.bin .sub .W64 a b) (.lit c))).eval env = false := by
   have e : (Sym.bin .sub .W64 a b).eval env = BitVec.ofNat 64 (n - s) := by

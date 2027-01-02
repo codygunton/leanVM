@@ -43,4 +43,3 @@ theorem call_step {l : Label} {P : MachineData → Prop} {Q : MachineData → Ma
 end
 
 end ProverAsm.Bus.X64.Products.Kit
-

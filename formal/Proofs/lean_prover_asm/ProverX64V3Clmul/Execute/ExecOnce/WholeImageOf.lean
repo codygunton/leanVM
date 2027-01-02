@@ -51,7 +51,7 @@ structure _root_.ProverAsm.Contract.Prove.EntryImage.Image.SameRest (J I : Image
 def proveRest : Image := proveImageAll.beyond proveImage
 
 /-- **What the C entry's relation lacks of `proveImageAll`**: the objects of `proveRest`. -/
-abbrev WholeAt [Kraken.Labels] := ObjectsAt proveImage proveRest
+abbrev WholeAt [Host] := ObjectsAt proveImage proveRest
 
 end
 
@@ -92,7 +92,7 @@ theorem proveAll_sameRest : proveImageAll.SameRest proveImage where
   groups := by decide +kernel
 
 section
-variable [Kraken.Labels] {I J : Image} {M R : BitVec 64 → Prop} {σ : RtState} {tb buf : BitVec 64} {off n unit cap : Nat} {m : MachineData}
+variable [Host] {I J : Image} {M R : BitVec 64 → Prop} {σ : RtState} {tb buf : BitVec 64} {off n unit cap : Nat} {m : MachineData}
 
 /-- **The relation for fewer objects.** -/
 theorem _root_.ProverAsm.Contract.Prove.EntryImage.CallImage.of_sub (h : CallImage J σ tb off n unit R buf cap m) (hs : I.Sub J) :

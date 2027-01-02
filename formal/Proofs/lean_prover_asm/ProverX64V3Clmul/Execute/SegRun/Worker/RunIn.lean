@@ -69,7 +69,7 @@ structure On [Host] {T : Type} (ρ : RunCfg) (c : Call T) : Prop where
 
 /-- **The bytes that `Prediction::own` takes**: its stack, the result to write; to read, the prediction, its cursors and steps, its constant. Nothing that it may
 write is frozen. -/
-structure OwnIn [Kraken.Labels] {A : Type} (ρ : RunCfg) (S : Nat) (σ : RtState) (p : Prediction A) (hc hd : VecHdr) (m : MachineData) : Prop where
+structure OwnIn [Host] {A : Type} (ρ : RunCfg) (S : Nat) (σ : RtState) (p : Prediction A) (hc hd : VecHdr) (m : MachineData) : Prop where
   stk : ρ.OnStk (S + ownFrame) m
   out : Owns ρ (InRange (reg m .rdi) 16)
   pred : Reads ρ (InRange (reg m .rsi) predBytes)
@@ -84,7 +84,7 @@ def OwnE [Host] {A : Type} (ρ : RunCfg) (rt : Runtime) (S : Nat) : Prop :=
 
 /-- **The bytes that `Prediction::args` takes**: its stack, the result to write; to read, the prediction, its arguments, the empty table and the constants. Nothing
 that it may write is frozen. -/
-structure ArgsIn [Kraken.Labels] (ρ : RunCfg) (S : Nat) (σ : RtState) (p : Prediction Arg) (ha : VecHdr) (m : MachineData) : Prop where
+structure ArgsIn [Host] (ρ : RunCfg) (S : Nat) (σ : RtState) (p : Prediction Arg) (ha : VecHdr) (m : MachineData) : Prop where
   stk : ρ.OnStk (S + Args.argsFrame) m
   out : Owns ρ (InRange (reg m .rdi) 32)
   pred : Reads ρ (InRange (reg m .rsi) predBytes)
@@ -102,7 +102,7 @@ def ArgsE [Host] (ρ : RunCfg) (rt : Runtime) (S : Nat) : Prop :=
 
 /-- **The bytes that the output's drop takes** beside the output's blocks, which are live: its stack, the output, the static data that its tables may point to.
 Nothing that it may write is frozen. -/
-structure OutDropIn [Kraken.Labels] {T : Type} (ρ : RunCfg) (K : WalkKit T) (S : Nat) (σ : RtState) (bl : List Region) (m : MachineData) : Prop where
+structure OutDropIn [Host] {T : Type} (ρ : RunCfg) (K : WalkKit T) (S : Nat) (σ : RtState) (bl : List Region) (m : MachineData) : Prop where
   stk : ρ.OnStk S m
   out : Owns ρ (InRange (reg m .rdi) outBytes)
   ro : Reads ρ (InRegions K.ro)
@@ -127,7 +127,7 @@ theorem CallEff.full {E : Env} {Out : BitVec 64 → Prop} {m0 : MachineData} {B 
   ⟨h.frame, h.rc, h.apart, hk, h.saved⟩
 
 /-- A call that released nothing. -/
-theorem _root_.ProverAsm.Runtime.RtPostRel.full [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {G R : BitVec 64 → Prop} {m m' : MachineData}
+theorem _root_.ProverAsm.Runtime.RtPostRel.full [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {G R : BitVec 64 → Prop} {m m' : MachineData}
     (h : RtPostRel rt S σ σ' G R m m') (hk : Kept m.dmem m'.dmem) : RtPost rt S σ σ' G m m' :=
   ⟨⟨h.1.1, fun p _ hp ↦ hk p hp⟩, h.2⟩
 
@@ -147,13 +147,13 @@ theorem frame (hρ : On ρ c) (he : c.Entry) {q : BitVec 64} (h : InRange c.fr.b
 theorem onStk (hρ : On ρ c) (he : c.Entry) {d : MachineData} (hd : rspOf d = c.fr.base) : ρ.OnStk c.S d := fun q hq ↦ hρ.stk q (he.ok.scratch_sub hd hq)
 
 theorem malloc (hρ : On ρ c) (σ : RtState) : ρ.Fn c.S (Kraken.label! "malloc") (fun m ↦ RtPre c.rt c.S σ m ∧ 0 < (reg m .rdi).toNat ∧ CallRule m)
-    (fun m m' ↦ (∃ σ', Allocated c.rt c.S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false) := by
+    (fun m m' ↦ (∃ σ', Allocated c.rt c.S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat) Host.refuses) ∧ m'.df = false) := by
   have hb := hρ.budget
   rw [hρ.rt] at hb ⊢
   exact hρ.ok.malloc _ hb σ
 
 theorem calloc (hρ : On ρ c) (σ : RtState) : ρ.Fn c.S (Kraken.label! "calloc")
-    (fun m ↦ RtPre c.rt c.S σ m ∧ 0 < (reg m .rdi).toNat * (reg m .rsi).toNat ∧ CallRule m) (fun m m' ↦ CallocPost c.rt c.S σ m m' ∧ m'.df = false) := by
+    (fun m ↦ RtPre c.rt c.S σ m ∧ 0 < (reg m .rdi).toNat * (reg m .rsi).toNat ∧ CallRule m) (fun m m' ↦ CallocPost c.rt c.S σ m m' Host.refuses ∧ m'.df = false) := by
   have hb := hρ.budget
   rw [hρ.rt] at hb ⊢
   exact hρ.ok.calloc _ hb σ

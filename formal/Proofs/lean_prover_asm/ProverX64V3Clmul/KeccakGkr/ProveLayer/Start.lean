@@ -27,7 +27,7 @@ open ProverX64V3Clmul.KeccakGkr.Skip
 
 /-- **Closure1's environment** in `prove_layer`'s frame: the slots at `p`, the weights `W`, the rounds
 `R`, the witness `q`, the groups `G`. -/
-def skipE [Kraken.Labels] (c : DispCtx) (p W R q G : BitVec 64) : SkipEnv where
+def skipE [Host] (c : DispCtx) (p W R q G : BitVec 64) : SkipEnv where
   env := c.base + BitVec.ofNat 64 1152
   view := c.base + BitVec.ofNat 64 11472
   run := c.base + BitVec.ofNat 64 3024
@@ -47,13 +47,13 @@ def skipE [Kraken.Labels] (c : DispCtx) (p W R q G : BitVec 64) : SkipEnv where
 
 /-- **The job's bytes outside the frame and the slots**: the weights, the rounds, the groups,
 `WORKER_ID` and its `tls_index`, Closure1's constants, the witness's bytes. -/
-def SkipX [Kraken.Labels] (c : DispCtx) (M : SkipModel) (WitFp : BitVec 64 → Prop) (W R G : BitVec 64)
+def SkipX [Host] (c : DispCtx) (M : SkipModel) (WitFp : BitVec 64 → Prop) (W R G : BitVec 64)
     (p : BitVec 64) : Prop :=
   InRange (addrOf workerIdTlsIndexLabel) 16 p ∨ InRange c.X.cell 8 p ∨ InRange W (24 * M.ws.size) p ∨
     InRange R (8 * (M.W.rounds M.step).length) p ∨ InRange G (24 * M.nGroups) p ∨ SkipConstFp p ∨ WitFp p
 
 /-- **What the caller holds at `2425`** (`prove_layer` before the job's closures are built). -/
-structure SkipStart [Kraken.Labels] (c : DispCtx) (X : BitVec 64 → Prop) (M : SkipModel)
+structure SkipStart [Host] (c : DispCtx) (X : BitVec 64 → Prop) (M : SkipModel)
     (WitInv : DataMem → Prop) (WitFp : BitVec 64 → Prop) (W R q G : BitVec 64) (lg : Nat) (σ : RtState)
     (lines : Nat → BitVec 64 × Nat) (m : MachineData) : Prop where
   /-- The dispatch's context: the frame and the stack below it, the runtime, `TOPOLOGY`, `IN_TASK`
@@ -105,7 +105,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : DispCtx} {r : Nat} {X : BitVec 64 → Prop} {dr : List (Nat × Nat)}
+variable [Host] {c : DispCtx} {r : Nat} {X : BitVec 64 → Prop} {dr : List (Nat × Nat)}
   {m0 m : MachineData} {σ σ' : RtState} {lines : Nat → BitVec 64 × Nat}
 
 /-- The dispatch's shared bytes are the same where the caller's bytes are kept. -/
@@ -199,6 +199,7 @@ theorem skipRd_cases {M : SkipModel} {WitFp : BitVec 64 → Prop} {W R q G p x :
   · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr h))))))
   · exact h.elim
 
+omit [Host] in
 /-- What the dispatch writes is `IN_TASK`, the call's stack or the pool's memory. -/
 theorem dispW_cases (hf : FrameOk skipK c) {d0 : MachineData} {p : BitVec 64} (h : DispW skipK c d0 p) :
     p = c.X.it ∨ (skipK.Stk c p ∧ ∀ j, 1024 ≤ j → j < 74480 → p ≠ c.base + BitVec.ofNat 64 j) ∨

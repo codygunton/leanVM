@@ -42,11 +42,11 @@ theorem own_iff {T : Type} (s : SegMem T) (c : Nat) :
       (s.seg.own.2.1 ≤ c ∧ c < s.seg.own.2.2) := by
   simp [SegMem.own, ProverAsm.Model.Segments.inRange, Nat.ble_eq, Nat.blt_eq]
 
-theorem pageIdx_ok [Kraken.Labels] : PageIdx pageIdx := fun env c hc h30 ↦ by
+theorem pageIdx_ok [Host] : PageIdx pageIdx := fun env c hc h30 ↦ by
   simp only [pageIdx, acS, Sym.eval, h30, trunc32 hc]
   exact shr16 hc
 
-theorem cellOff_ok [Kraken.Labels] : CellOff cellOffS := fun env c h30 ↦ by
+theorem cellOff_ok [Host] : CellOff cellOffS := fun env c h30 ↦ by
   have e : (Sym.un (.zext .W16) .W32 acS).eval env = BitVec.ofNat 64 (c % 65536) := by
     simp only [acS, Sym.eval, h30]
     apply BitVec.eq_of_toNat_eq
@@ -62,7 +62,7 @@ theorem cellOff_ok [Kraken.Labels] : CellOff cellOffS := fun env c h30 ↦ by
   omega
 
 /-- The page test, the cell's `u32` shifted. -/
-theorem page_test [Kraken.Labels] {env : Env} {hc : SegHdrs} {sc : SegMem GPow} {pgt : BitVec 64}
+theorem page_test [Host] {env : Env} {hc : SegHdrs} {sc : SegMem GPow} {pgt : BitVec 64}
     {n c : Nat} (L : SegLoads env hc sc pgt n) (h30 : env.vars 30 = BitVec.ofNat 64 c)
     (hac : c < 2 ^ 32) :
     (SBool.not (.cmp .ult .W64 (.bin .shr .W32 (.un .trunc .W32 (.var 30)) (.lit 16))

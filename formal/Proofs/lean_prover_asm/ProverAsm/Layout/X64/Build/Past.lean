@@ -32,7 +32,7 @@ open ProverAsm.Commit.X64.Keep (FreshK)
 @[expose] public section
 
 /-- **`DispatchRt`, for a pool that is ready or not set up** (`PoolAtStart`). -/
-def DispatchRtAt [Kraken.Labels] (cold : Option Nat) (rt : Runtime) (σ σ' : RtState) (pool wp cell : BitVec 64)
+def DispatchRtAt [Host] (cold : Option Nat) (rt : Runtime) (σ σ' : RtState) (pool wp cell : BitVec 64)
     (T : Nat)
     (sc : Scratches) (freed : List (BitVec 64 × Nat)) (lines' : Nat → BitVec 64 × Nat) (m m' : MachineData) : Prop :=
   RtAt rt σ' m'.dmem ∧ (∀ b ∈ σ.live, b ∉ sc.blocks T → b ∉ freed → b ∈ σ'.live) ∧
@@ -46,7 +46,7 @@ def DispatchRtAt [Kraken.Labels] (cold : Option Nat) (rt : Runtime) (σ σ' : Rt
 
 /-- **The runtime and the pool at a later point `d`**, with the runtime at `σ`, from the start `m0`; `IN_TASK` at
 `it`. -/
-structure PastAt [Kraken.Labels] (cold : Option Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat)
+structure PastAt [Host] (cold : Option Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat)
     (pool wp cell : BitVec 64) (sc : Scratches) (a : BuildArgs)
     (it : BitVec 64) (m0 : MachineData) (σ : RtState) (d : MachineData) : Prop where
   rt : DispatchRtAt cold rt σ0 σ pool wp cell T sc a.taken sc.lines m0 d
@@ -59,7 +59,7 @@ structure PastAt [Kraken.Labels] (cold : Option Nat) (rt : Runtime) (S : Nat) (�
       InRange it 1 q
 
 /-- **`PastAt` for a pool that is ready.** -/
-abbrev Past [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
+abbrev Past [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : BuildArgs)
     (it : BitVec 64) (m0 : MachineData) (σ : RtState) (d : MachineData) : Prop :=
   PastAt none rt S σ0 T pool wp cell sc a it m0 σ d
@@ -69,7 +69,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt rt₀ : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {cold : Option Nat}
+variable [Host] {rt rt₀ : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {cold : Option Nat}
     {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs}
   {m0 d : MachineData}
 
@@ -166,7 +166,7 @@ theorem Along.poolAt (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc prove
   have hb := pool_byte h hq
   hr.fixedAt ⟨hb.1, hb.2.1, hb.2.2.1, hb.2.2.2.1⟩ (pool_mapped h hT hq)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A `SCRATCH` cell in a memory with the same cell and the line mapped. -/
 theorem scratchAt_of {d d' : DataMem} {c : BitVec 64} {l : BitVec 64 × Nat} (h : ScratchAt d c l)
     (hs : ∀ q, InRange c scratchCellBytes q → d'.get? q = d.get? q) (hl : Mapped d' l.1 (lineBytes * l.2)) :

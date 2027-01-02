@@ -25,13 +25,13 @@ open ProverAsm.Contract.Layout.FillJobKeccak (code frameSize bufOff FrameAt)
 /-! ## The facts past the gather, kept -/
 
 /-- `n & 60` (32 bits) for `n ≤ 32`: `4 ⌊n/4⌋`. -/
-theorem grSym_eval [Kraken.Labels] {E : Env} {n : Nat} (hn : n ≤ 32) (h : E.vars 1006 = BitVec.ofNat 64 n) :
+theorem grSym_eval [Host] {E : Env} {n : Nat} (hn : n ≤ 32) (h : E.vars 1006 = BitVec.ofNat 64 n) :
     grSym.eval E = BitVec.ofNat 64 (4 * (n / 4)) := by
   simp only [grSym, Sym.eval, h]
   interval_cases n <;> decide +kernel
 
 /-- `cC1`'s test: `n & 60` is zero exactly for `n < 4`. -/
-theorem grCond_eval [Kraken.Labels] {E : Env} {n : Nat} (hn : n ≤ 32) (h : E.vars 1006 = BitVec.ofNat 64 n) :
+theorem grCond_eval [Host] {E : Env} {n : Nat} (hn : n ≤ 32) (h : E.vars 1006 = BitVec.ofNat 64 n) :
     (SBool.cmp .eq .W32 grSym (.lit 0)).eval E = decide (n < 4) := by
   simp only [grSym, SBool.eval, Sym.eval, h]
   interval_cases n <;> decide +kernel
@@ -42,7 +42,7 @@ variable [Host] {k : Nat} {J : Job}
 omit [Host] in
 /-- **Past the gather, the facts at another state**: the common facts and the words there, the frame from `3592`
 the same. -/
-theorem OAt.keep [Kraken.Labels] {p : Nat} {g g' : Nat → BitVec 64} {m m' : MachineData} (h : OAt J p g m)
+theorem OAt.keep [Host] {p : Nat} {g g' : Nat → BitVec 64} {m m' : MachineData} (h : OAt J p g m)
     (hC : Common J g' m') (hW : PostW J g')
     (hs : ∀ o, o < frameSize → 3592 ≤ o →
       m'.dmem.get? (rspOf J.m0 + BitVec.ofNat 64 o) = m.dmem.get? (rspOf J.m0 + BitVec.ofNat 64 o)) :
@@ -61,7 +61,7 @@ theorem OAt.keep [Kraken.Labels] {p : Nat} {g g' : Nat → BitVec 64} {m m' : Ma
 
 omit [Host] in
 /-- `PostW` with its ghosts kept. -/
-theorem PostW.keep [Kraken.Labels] {g g' : Nat → BitVec 64} (h : PostW J g)
+theorem PostW.keep [Host] {g g' : Nat → BitVec 64} (h : PostW J g)
     (hk : ∀ x ∈ [1006, 1007, 1040, 1043, 1117, 107], g' x = g x) : PostW J g' := by
   obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
   exact ⟨(hk _ (by decide)).trans h1, (hk _ (by decide)).trans h2, (hk _ (by decide)).trans h3,
@@ -98,7 +98,7 @@ theorem node_cA : ∀ q < 8, node (70 + 4 * q) = cA q := by
   interval_cases q <;> rfl
 
 omit [Host] in
-theorem preFact_cGr [Kraken.Labels] (J : Job) {q : Nat} (hq : q < 8) :
+theorem preFact_cGr [Host] (J : Job) {q : Nat} (hq : q < 8) :
     preFact J (67 + 4 * q) = GrAt J q false := by
   unfold preFact
   simp only [show ¬ 67 + 4 * q = 0 by omega, show ¬ 67 + 4 * q = 1 by omega, show ¬ 67 + 4 * q < 66 by omega,
@@ -106,7 +106,7 @@ theorem preFact_cGr [Kraken.Labels] (J : Job) {q : Nat} (hq : q < 8) :
     show (67 + 4 * q - 67) / 4 = q by omega, ↓reduceIte]
 
 omit [Host] in
-theorem preFact_cM1 [Kraken.Labels] (J : Job) {q : Nat} (hq : q < 8) :
+theorem preFact_cM1 [Host] (J : Job) {q : Nat} (hq : q < 8) :
     preFact J (68 + 4 * q) = GrAt J q true := by
   unfold preFact
   simp only [show ¬ 68 + 4 * q = 0 by omega, show ¬ 68 + 4 * q = 1 by omega, show ¬ 68 + 4 * q < 66 by omega,
@@ -114,7 +114,7 @@ theorem preFact_cM1 [Kraken.Labels] (J : Job) {q : Nat} (hq : q < 8) :
     show (68 + 4 * q - 67) / 4 = q by omega, ↓reduceIte]
 
 omit [Host] in
-theorem preFact_cP [Kraken.Labels] (J : Job) {q : Nat} (hq : q < 8) :
+theorem preFact_cP [Host] (J : Job) {q : Nat} (hq : q < 8) :
     preFact J (69 + 4 * q) = fun _ _ => False := by
   unfold preFact
   simp only [show ¬ 69 + 4 * q = 0 by omega, show ¬ 69 + 4 * q = 1 by omega, show ¬ 69 + 4 * q < 66 by omega,
@@ -122,7 +122,7 @@ theorem preFact_cP [Kraken.Labels] (J : Job) {q : Nat} (hq : q < 8) :
     ↓reduceIte]
 
 omit [Host] in
-theorem preFact_cA [Kraken.Labels] (J : Job) {q : Nat} (hq : q < 8) :
+theorem preFact_cA [Host] (J : Job) {q : Nat} (hq : q < 8) :
     preFact J (70 + 4 * q) = AAt J q := by
   unfold preFact
   simp only [show ¬ 70 + 4 * q = 0 by omega, show ¬ 70 + 4 * q = 1 by omega, show ¬ 70 + 4 * q < 66 by omega,
@@ -130,7 +130,7 @@ theorem preFact_cA [Kraken.Labels] (J : Job) {q : Nat} (hq : q < 8) :
     show (70 + 4 * q - 67) / 4 = q by omega, ↓reduceIte]
 
 omit [Host] in
-theorem preFact_cR [Kraken.Labels] (J : Job) : preFact J 99 = fun g m => OAt J (4 * (J.n / 4)) g m ∧ R14At J g := by
+theorem preFact_cR [Host] (J : Job) : preFact J 99 = fun g m => OAt J (4 * (J.n / 4)) g m ∧ R14At J g := by
   simp [preFact]
 
 /-! ## The steps -/

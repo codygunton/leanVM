@@ -32,7 +32,7 @@ open ProverX64V3Clmul.Hints (inRange_off0)
 @[expose] public section
 
 /-- What `Held` reads besides the `Mem` and `TABLE`: `HeldReadsX` but `TABLE`'s memory. -/
-def HeldReadsY [Kraken.Labels] (c : Ctx) (s : LS) (p : BitVec 64) : Prop :=
+def HeldReadsY [Host] (c : Ctx) (s : LS) (p : BitVec 64) : Prop :=
   InRange (c.slot 92) 4 p ∨ InRange (c.slot 956) 4 p ∨ InRange c.rows 192 p ∨
     InRange c.ra runBytes p ∨ InRange c.la 24 p ∨ InRegions s.otherBlocks p ∨
     (s.hm.t.mask = 0 ∧ InRange s.hm.ctrl 16 p) ∨

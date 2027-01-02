@@ -141,7 +141,7 @@ theorem wR3_regs : wR3.S0.reg .rdi = some (.bin .add .W64 roS (.load 0 104 8)) â
 /-! ## Arithmetic -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **The distance**: `rhS` is `hOf D`, `D` the destination, when its bytes do not wrap. -/
 theorem eval_rhS {D : BitVec 64} (hd : rdS.eval env = D) (hnw : D.toNat + 102400 â‰¤ 2 ^ 64) :

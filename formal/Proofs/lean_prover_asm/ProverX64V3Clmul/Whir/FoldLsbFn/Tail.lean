@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Whir.FoldLsbFn.Tasks
 public import ProverAsm.Bus.X64.Kit
 public import ProverAsm.Keccak.X64.HashMany.TlOut
+import all ProverX64V3Clmul.Whir.FoldLsbFn.Walks
 import ProverAsm.Heavy
 import all ProverX64V3Clmul.Whir.FoldLsbFn.Walks
 
@@ -22,7 +23,7 @@ open ProverX64V3Clmul.Whir.FnDisp (Since off_of_inRange)
 set_option Elab.async false
 
 /-- The ghosts at the tasks' end. -/
-private def gT [Kraken.Labels] (sc : Scratches) (m : MachineData) (h : BitVec 64) (p : BitVec 64) (j : Nat) : BitVec 64 :=
+private def gT [Host] (sc : Scratches) (m : MachineData) (h : BitVec 64) (p : BitVec 64) (j : Nat) : BitVec 64 :=
   if j = 20 then itA sc else if j = 23 then h else if j = 24 then p else fixedG m F j
 
 def limX : List (Nat × Nat × Nat) := [(1, 0, 1), (2, 0, 24)]

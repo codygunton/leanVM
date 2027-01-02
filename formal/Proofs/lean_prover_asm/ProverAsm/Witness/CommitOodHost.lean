@@ -65,7 +65,7 @@ real Merkle sink, then `finish`, `add_root` and `ood_sample`, with `log_n = 16` 
 and the heap has room for `a` more bytes.
 
 - `hF`, `hT`: the host's addresses. `hP`: the commitment's code. `hp`, `hno`, `hc`, `hs`: the library and its two
-copies.
+copies. `hR`: the library may refuse.
 - `htr`: `transform` runs from the commitment's calls to its return, does not stop, and takes at most `t` bytes of the
   heap. `ht`: the heap has room for two such calls.
 
@@ -74,7 +74,7 @@ theorem commit_ood_two (hF : HostFacts G C) (hT : ThreadFacts C) (hP : CodePlace
     {kl kc ks : Nat} {lt lo lp : Option String}
     (hp : NativeRustcX64.Placed (libcOf { topology := lt, once := lo, pool := lp }) kl)
     (hno : (libcOf { topology := lt, once := lo, pool := lp }).all noZmmsDf = true)
-    (hc : NativeRustcX64.Placed Common.Memcpy.code kc) (hs : NativeRustcX64.Placed Common.Memset.code ks) {t a : Nat}
+    (hc : NativeRustcX64.Placed Common.Memcpy.code kc) (hs : NativeRustcX64.Placed Common.Memset.code ks) (hR : Host.refuses) {t a : Nat}
     (ht : 2 * t + a ≤ 0xF000000)
     (htr : ∀ r, TransformTo (fun _ => False) (wrtR 64 (t + r)) (wrt 64) (wrtR 64 r) (transformStack 64) (sinkStack 64)
       4 sT 2 pE wE cellW (scW C) (zs 1024) (mC G C)) :
@@ -87,7 +87,7 @@ theorem commit_ood_two (hF : HostFacts G C) (hT : ThreadFacts C) (hP : CodePlace
   obtain ⟨_, hpT⟩ := hC.claimShim
   obtain ⟨_, hpE⟩ := hC.evalParRow
   obtain ⟨h1, -, h3⟩ := commit_premises_two (G := G) hF hT
-  have hL : ∀ S, CContracts (wrt 64) S tbP := fun S => cContracts hp hno hc hs
+  have hL : ∀ S, CContracts (wrt 64) S tbP := fun S => cContracts hp hno hc hs hR
   have hlen : (zs 1024).length = 1024 := List.length_replicate
   have hlog := (commit_sizes (G := G) (C := C)).1
   have hi : (wrtR 64 (commitOodRoom (mC G C) t 0 0 2 + a)).Inv sT (mC G C).dmem := by

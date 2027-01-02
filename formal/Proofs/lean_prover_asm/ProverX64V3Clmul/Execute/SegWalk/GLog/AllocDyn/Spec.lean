@@ -37,9 +37,9 @@ end
 
 public section
 
-variable [Kraken.Labels] {z : HCtx}
+variable [Host] {z : HCtx}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem kept_saved : ∀ r ∈ kept, calleeSaved r = true := by decide
 
 /-- **A quiet leaf keeps `Inv`.** -/

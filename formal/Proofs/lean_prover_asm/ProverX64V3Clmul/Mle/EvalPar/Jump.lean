@@ -39,7 +39,7 @@ theorem isNone_of_kept {d d' : DataMem} (hk : Kept d d') {p : BitVec 64}
     rw [Option.isNone_iff_eq_none.mp h] at this
     cases this
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A dispatch's return, moved back to `m`**: `DispatchPost` stated against `m'`, whose memory is
 `m`'s but on `m`'s stack and keeps `m`'s mapped bytes, with `m`'s RSP and callee-saved registers,

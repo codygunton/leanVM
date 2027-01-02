@@ -64,7 +64,7 @@ theorem exists_mem (P Q : BitVec 64 → Prop) (a b : DataMem) : ∃ d : DataMem,
   · cases ha : a[q]? <;> cases hb : b[q]? <;> simp [h, h']
 
 section
-variable [Kraken.Labels] {σ σ' : RtState} {tb cell : BitVec 64} {off n unit : Nat} {R M : BitVec 64 → Prop}
+variable [Host] {σ σ' : RtState} {tb cell : BitVec 64} {off n unit : Nat} {R M : BitVec 64 → Prop}
   {buf : BitVec 64} {cap : Nat} {m : MachineData} {d d' : DataMem} {t : Option GPowHdr} {q : BitVec 64}
 
 /-- The objects of the image that `start` writes. -/
@@ -72,7 +72,7 @@ variable [Kraken.Labels] {σ σ' : RtState} {tb cell : BitVec 64} {off n unit : 
   [.static (gPowTablesLabel, 56), .cell (keysDtpoffLabel, 24), .static (hrkDevice, 8), .static (hrkAvail, 1),
     .static (hrkInsecure, 1), .static (hrkOsFunctions, 8)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem written_in : ∀ a ∈ writtenObjs, a.In proveImageAll := by decide +kernel
 
 theorem written_obj (h : InRegions (startWrites tb) q) : ∃ a ∈ writtenObjs, InRange (a.at tb).1 (a.at tb).2 q := by

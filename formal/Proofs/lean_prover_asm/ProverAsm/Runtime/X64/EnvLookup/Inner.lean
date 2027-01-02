@@ -37,11 +37,11 @@ abbrev g0 [Kraken.Labels] (m : MachineData) : Nat → BitVec 64 := entryG m 464 
 abbrev fb (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 464
 
 /-- After `memcpy`: the key's copy at `16` of the frame. -/
-def KeyP [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m : MachineData) (_ : Nat → BitVec 64) (d : MachineData) : Prop :=
+def KeyP [Host] (rt : Runtime) (σ0 : RtState) (m : MachineData) (_ : Nat → BitVec 64) (d : MachineData) : Prop :=
   (∃ σ, RtNow rt σ0 σ m d) ∧ BytesAt d.dmem (fb m + 16#64) dbgProfKey
 
 /-- After the closure: the tag "no value" at `400` of the frame. -/
-def NoneP [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m : MachineData) (_ : Nat → BitVec 64) (d : MachineData) : Prop :=
+def NoneP [Host] (rt : Runtime) (σ0 : RtState) (m : MachineData) (_ : Nat → BitVec 64) (d : MachineData) : Prop :=
   (∃ σ, RtNow rt σ0 σ m d) ∧ ∀ i < 8, d.dmem.get? (fb m + 400#64 + BitVec.ofNat 64 i) = some (byteOf 18446744073709551615#64 i)
 
 end

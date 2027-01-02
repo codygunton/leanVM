@@ -18,7 +18,7 @@ open ProverAsm.Model.Execute (Op RHint)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`TABLES` across a call**, its 56 bytes from `d` to `d'`: as they were, or not built (the `Once` word `3`) and now built (the word `0`). -/
 def TabSince (d d' : DataMem) : Prop :=
@@ -58,7 +58,7 @@ end
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The return of `Contract.lean`. -/
 theorem ProgramNewPostTab.post {rt : Runtime} {S : Nat} {σ : RtState} {cbs : List UInt8} {prog : List Op} {cbl : List HeapBlock} {m m' : MachineData}

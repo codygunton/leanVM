@@ -30,7 +30,7 @@ open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.KeccakGkr.Closure1Closur
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The rows' address at a machine state: `R14 + [RSP + 64] + 8·RAX`. -/
 def rowsOf (m : MachineData) : BitVec 64 :=
@@ -64,7 +64,7 @@ end
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 theorem GatherOk.frameOk {m : MachineData} (h : GatherOk m) : Transpose.FrameOk lanesT m :=
   ⟨h.align, h.frame, h.noWrap, h.consts⟩

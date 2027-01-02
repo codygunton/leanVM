@@ -34,7 +34,7 @@ def chunkLen (s : Stop) : Nat := usizeOf s ((chunkEnvOf s).v + 16#64)
 def scalarOf (s : Stop) (a : BitVec 64) : E := (esOf s a 1).getD 0 0
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 def foldLsbAtOf (s : Stop) : FoldLsbAt :=
   let env := chunkEnvOf s; let u := ptrOf s env.cl

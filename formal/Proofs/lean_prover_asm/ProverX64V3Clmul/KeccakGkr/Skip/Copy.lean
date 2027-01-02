@@ -24,7 +24,7 @@ open ProverX64V3Clmul.Pool (exec_at_ro load_eq_wordOf pc_cond_false pc_cond_true
 @[expose] public section
 
 /-- The value of a vector iteration's word `t`: the word at `24 t` of region 0. -/
-theorem vv_eval [Kraken.Labels] (env : Env) {t : Nat} (ht : t < 16) :
+theorem vv_eval [Host] (env : Env) {t : Nat} (ht : t < 16) :
     (vv t).eval env = env.load 0 (24 * t) 8 := by
   rcases vv_form t ht with h | h | h
   · rw [h]; rfl
@@ -87,7 +87,7 @@ theorem setb_and (a b : BitVec 64) (p q : Bool) :
 
 omit [Host] in
 /-- A block from `noS`: the registers it keeps. -/
-theorem noS_reg [Kraken.Labels] {S' : SState} {m m' : MachineData} {rs : List Reg64}
+theorem noS_reg [Host] {S' : SState} {m m' : MachineData} {rs : List Reg64}
     (hm : Match (Env.ofMachine m []) S' m') (hk : KeepsBut S' rs) {r : Reg64}
     (hr : rs.all (· != r) = true) : reg m' r = reg m r := by
   rw [NativeRustcX64.reg, hm.regs r _ (hk r (mem_allRegs r) hr)]
@@ -541,7 +541,7 @@ theorem all_ne2 {a b r : Reg64} (h1 : r ≠ a) (h2 : r ≠ b) : [a, b].all (· !
 /-- **`handle_error`** (`b168`): from `b168`, the frame at RSP, the exit of a failed `Vec` allocation. -/
 theorem handle_error_call (hp : Placed code k) {F : BitVec 64} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b168Offset)) (hrsp : rspOf st.data = F)
-    (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) :
+    (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) (href : Host.refuses) :
     Eventually (step1 Host.exe) VecExit st := by
   let env : Env := Env.ofMachine st.data [(F - 8#64, 33896)] (fun _ ↦ 0)
     (Host.addrOf (k + b168Offset + b168.length)).toBitVec
@@ -554,7 +554,7 @@ theorem handle_error_call (hp : Placed code k) {F : BitVec 64} {st : MachineStat
     exact hrsp
   obtain ⟨hx, -⟩ := p168_out
   refine exec_at (b168_in_code.trans hp.1 (by decide)) p168.run hwf (fun _ _ ↦ rfl) hpc hm
-    fun st2 hm2 hpc2 ↦ .done _ ⟨?_, ?_⟩
+    fun st2 hm2 hpc2 ↦ .done _ ⟨?_, ?_, href⟩
   · rw [hx] at hpc2
     exact hpc2.1
   · rw [NativeRustcX64.reg, hm2.regs .rdi _ p168_rdi]
@@ -565,12 +565,12 @@ RSP, `handle_error`. -/
 theorem alloc_fail (hp : Placed code k) {F : BitVec 64} {st : MachineState} {c : Nat} (hc : c < 3)
     (hpc : st.pc = Host.addrOf (k + [b165Offset, b166Offset, b167Offset].getD c 0))
     (hrsp : rspOf st.data = F)
-    (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) :
+    (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) (href : Host.refuses) :
     Eventually (step1 Host.exe) VecExit st := by
   have hgo : ∀ st1 : MachineState, st1.pc = Host.addrOf (k + b168Offset) →
       st1.data.dmem = st.data.dmem → reg st1.data .rsp = reg st.data .rsp →
       Eventually (step1 Host.exe) VecExit st1 := fun st1 hpc1 hd1 hr1 ↦
-    handle_error_call hp hpc1 (hr1.trans hrsp) (by rw [hd1]; exact hfrM) hfrN
+    handle_error_call hp hpc1 (hr1.trans hrsp) (by rw [hd1]; exact hfrM) hfrN href
   match c, hc with
   | 0, _ =>
     obtain ⟨hx0, hmem0, hk0⟩ := p165_out
@@ -604,6 +604,7 @@ theorem copy0_run (hp : Placed code k) {F W buf : BitVec 64} {st : MachineState}
     (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64)
     (hrax : reg st.data .rax = buf) (hrbx : reg st.data .rbx = W)
     (hWM : Mapped st.data.dmem W 38400) (hWN : NoWrap W 38400)
+    (hnull : buf = 0 → Host.refuses)
     (hbuf : buf ≠ 0 → Mapped st.data.dmem buf 12800 ∧ NoWrap buf 12800 ∧ Apart W 38400 buf 12800) :
     Eventually (step1 Host.exe) (fun st' ↦ (buf = 0 ∧ VecExit st') ∨ (buf ≠ 0 ∧
       st'.pc = Host.addrOf (k + b17Offset) ∧
@@ -631,7 +632,7 @@ theorem copy0_run (hp : Placed code k) {F W buf : BitVec 64} {st : MachineState}
       rw [show (Env.ofMachine st.data []).regs .rax = buf from hrax, hc1]
       simp [hb0]
     exact (alloc_fail hp (c := 0) (by decide) hpc1 ((hreg1 .rsp).trans hrsp) (by rw [hd1]; exact hfrM)
-      hfrN).mono
+      hfrN (hnull hb0)).mono
       fun _ h ↦ .inl ⟨hb0, h⟩
   obtain ⟨hbM, hbN, hap⟩ := hbuf hb0
   have hpc1 : st1.pc = Host.addrOf (k + b10Offset) := by

@@ -127,7 +127,7 @@ theorem add64_toNat (x y : BitVec 64) :
   simp [BinOp.apply, low, ext, Width.bits, BitVec.toNat_add]
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **The flags' word** the entry writes to `1416(%rsp)`: R10 the flags' byte `0`, the op's `u16`
 at `2` its bytes `1` and `2`, R9's low byte its byte `3`. -/
@@ -145,7 +145,7 @@ end
 /-! ## The entry's words -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem sym_reg (r : Reg64) : (Sym.reg r).eval env = env.regs r := rfl
 
@@ -162,10 +162,10 @@ theorem sym_shr32 (t : Sym) (k : Nat) (hk : k < 32) :
 
 theorem sym_load (i o n : Nat) : (Sym.load i o n).eval env = env.load i o n := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem toNat_le_one (b : Bool) : b.toNat ≤ 1 := by cases b <;> decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem slot_off (c : Ctx) (o n : Nat) : c.slot o + BitVec.ofNat 64 n = c.slot (o + n) := by
   unfold Ctx.slot
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]

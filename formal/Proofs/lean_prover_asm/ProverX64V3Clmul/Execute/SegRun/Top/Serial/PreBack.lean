@@ -226,7 +226,7 @@ a failure leaves them. -/
 theorem _root_.ProverX64V3Clmul.Execute.ExecOnce.SegRunPre.malloc (hpre : EntryPre c) (hL : Layout c) {m m' : MachineData}
     (h : SegRunPre c.K c.E c.rt c.S σ c.plan c.prog c.threads x es bl tb (c.virt m.dmem)) (hso : Sofar c σ (bl ++ own) tb m.dmem)
     (hrsp : rspOf m = c.R - 8#64) {q : BitVec 64} {n : Nat} {al : BitVec 64 → Prop}
-    (ha : Allocated c.rt (c.S + walkFrame) σ σ' m m' q n al) (hP : PoolAt c σ tb (bl ++ own) m.dmem) :
+    (ha : Allocated c.rt (c.S + walkFrame) σ σ' m m' q n al Host.refuses) (hP : PoolAt c σ tb (bl ++ own) m.dmem) :
     ∃ own', ((q = 0#64 ∧ own' = own) ∨ (q ≠ 0#64 ∧ own' = (q, n) :: own)) ∧ Sofar c σ' (bl ++ own') tb m'.dmem ∧
       SegRunPre c.K c.E c.rt c.S σ' c.plan c.prog c.threads x es bl tb (c.virt m'.dmem) ∧
       (WordAt m'.dmem (c.R + BitVec.ofNat 64 64) 8 (itOf c).toNat → PoolAt c σ' tb (bl ++ own') m'.dmem) := by

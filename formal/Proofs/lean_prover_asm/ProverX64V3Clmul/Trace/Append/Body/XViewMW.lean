@@ -23,7 +23,7 @@ open ProverX64V3Clmul.Execute.RowSetAppend
 
 /-- **The view before its return address**: `o`'s memory with `Pool::entry` `0` and the generation one more, `o`'s registers but RBX
 `24 T`. -/
-def xmW [Kraken.Labels] (C : CallG) (o : MachineData) : MachineData :=
+def xmW [Host] (C : CallG) (o : MachineData) : MachineData :=
   { o with regs := o.regs.set64 .rbx (BitVec.ofNat 64 (24 * C.T)),
            dmem := Open.put (Open.put o.dmem (C.p + BitVec.ofNat 64 poolEntry) 0#64 8) C.p
              (BitVec.ofNat 64 (wordOf o.dmem C.p 8) + 1#64) 8 }

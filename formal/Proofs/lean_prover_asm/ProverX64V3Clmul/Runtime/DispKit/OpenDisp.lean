@@ -29,13 +29,13 @@ open ProverX64V3Clmul.Trace (apart_of_not_inRange)
 @[expose] public section
 
 /-- **A byte that a dispatch's own code does not write**: none of the call's stack, not `IN_TASK`, none of the pool's memory. -/
-def OffPub [Kraken.Labels] (K : DispSite) (c : DispCtx) (d0 : DataMem) (q : BitVec 64) : Prop :=
+def OffPub [Host] (K : DispSite) (c : DispCtx) (d0 : DataMem) (q : BitVec 64) : Prop :=
   ¬ K.Stk c q ∧ q ≠ c.X.it ∧ ¬ PoolMem c.X.p c.X.wp c.X.T d0 q
 
 /-- **The head as the pool's entry**: `EntryOk` with the call's stack from `c.lo` up to the frame's lowest `24` bytes; the vtable's slot none of what
 a late worker writes, the workers' `WORKER_ID` and `SCRATCH` cells and the words that only the threads' code reads none of what the dispatch's own
 code writes, and what a late worker writes none of the stack, `IN_TASK`, the statics and the dispatcher's `WORKER_ID`. -/
-structure OpenPre [Kraken.Labels] (K : DispSite) (c : DispCtx) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (d0 : MachineData) : Prop where
+structure OpenPre [Host] (K : DispSite) (c : DispCtx) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (d0 : MachineData) : Prop where
   E : EntryOk c.rt (c.S + 8) σc c.X.T c.X.p c.X.wp c.X.cell ⟨c.X.tbs, c.X.off, lines⟩ [] (addrOf K.vt) d0
   vtL : ∀ q, InRange (addrOf K.vt + BitVec.ofNat 64 vtableCall) 8 q → ¬ LateMem σc c.X.T c.X.tbs q
   ids : ∀ q, IdMem c.X.T σc.tls q → OffPub K c d0.dmem q
@@ -196,7 +196,7 @@ theorem PubKeep.rtAt (hI : HeadInv K c σc lines d0) {sl : List (Nat × Nat × D
 
 omit [Host] in
 /-- The workers' scratches across writes off their cells. -/
-theorem tls_of_same [Kraken.Labels] {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat} {d d' : DataMem} {R : BitVec 64 → Prop}
+theorem tls_of_same [Host] {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat} {d d' : DataMem} {R : BitVec 64 → Prop}
     (h : TlsScratch σ T tbs off lines d) (hk : Kept d d') (hs : SameOutside d d' R)
     (hr : ∀ i < T, ∀ q, InRange (scratchCell (tbs i) off) scratchCellBytes q → ¬ R q) : TlsScratch σ T tbs off lines d' := fun i hi ↦
   ⟨(h i hi).1.of_sameOutside hk hs fun j hj _ ↦ hr i hi _ (ProverX64V3Clmul.Runtime.inRange_add (by decide) hj), (h i hi).2.1, (h i hi).2.2.1,
@@ -362,19 +362,20 @@ theorem _root_.ProverAsm.Runtime.DrainEnd.waitMem (hend : DrainEnd Sd c.X.T (K.j
     { m with dmem := d2 } σ' lines') (hrdi : reg m .rdi = c.X.p) (heff : ∀ cl d, SameOutside d (eff cl d) Bf) : WaitMem c σc lines Bf Sd m d2 σ' lines' :=
   ⟨fun _ e1 e2 e3 e4 e5 ↦ wait_keeps hrdi heff hend e1 e2 e3 e4 e5, hend.saved.2, hend.step, hend.ids⟩
 
-/-- **`LocalReal` says so too**, for claims that share nothing and may keep blocks: each writes its bytes `W c`, all of them in the output. -/
-theorem _root_.ProverAsm.Runtime.LocalReal.waitMem {W : Claim → BitVec 64 → Prop} {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {γ : Ghost}
+/-- **`LocalReal` says so too**, for claims that share nothing and may keep blocks: each writes its bytes `W c`, all of them in the output. The
+workers' scratch lines are the old ones. -/
+theorem _root_.ProverAsm.Runtime.LocalReal.waitMemL {W : Claim → BitVec 64 → Prop} {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {γ : Ghost}
     {slot priv : BitVec 64 → Prop} {stop : MachineState → Prop} {stk : Nat → BitVec 64} {mem : DataMem}
     (h : LocalReal (dispOf c.rt Sd c.X.T c.X.tbs c.X.off (K.job c n) c.X.cell σc lines 0 m slot priv stop stk mem) False W Q γ d2)
     (hwp : WordAt m.dmem (c.X.p + BitVec.ofNat 64 poolWorkers) 8 c.X.wp.toNat) (hrdi : reg m .rdi = c.X.p)
     (hW : ∀ cl q, ClaimOf c.X.T n cl → W cl q → Bf q) :
     ∃ (cs : List Claim) (gs : Claim → List (BitVec 64 × Nat)) (lines' : Nat → BitVec 64 × Nat), Tiles c.X.T 0 n cs ∧ (∀ cl ∈ cs, Q cl (gs cl) d2 ∧ ∀ b ∈ gs cl, b ∈ γ.rt.live ∧ (∀ w < c.X.T, b ∉ lineTok (lines' w)) ∧
       (b ∉ σc.live ∨ ∃ w < c.X.T, b ∈ lineTok (lines w))) ∧ (∀ cl ∈ cs, ∀ cl' ∈ cs, cl ≠ cl' → ∀ b ∈ gs cl, b ∉ gs cl') ∧
-      WaitMem c σc lines Bf Sd m d2 γ.rt lines' ∧ Woken c.X.T c.X.wp σc.thr m.dmem d2 := by
+      WaitMem c σc lines Bf Sd m d2 γ.rt lines' ∧ Woken c.X.T c.X.wp σc.thr m.dmem d2 ∧ ∀ w < c.X.T, lines' w = lines w := by
   have hwE : BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + BitVec.ofNat 64 poolWorkers) 8) = c.X.wp := by
     rw [hrdi, hwp.2]; simp
   obtain ⟨⟨cs, gs, l', ht, hQ, hdis, hU, hst, -, -, hkept, -, hso⟩, hw, hid⟩ := h
-  refine ⟨cs, gs, l', ht, hQ, hdis, ⟨fun q e1 e2 e3 e4 e5 ↦ ?_, hkept, hst, fun wp h1 h2 ↦ ?_⟩, hwE ▸ hw⟩
+  refine ⟨cs, gs, l', ht, hQ, hdis, ⟨fun q e1 e2 e3 e4 e5 ↦ ?_, hkept, hst, fun wp h1 h2 ↦ ?_⟩, hwE ▸ hw, (hU id).1⟩
   · by_cases hs : ∃ w < c.X.T, InRange (scratchCell (c.X.tbs w) c.X.off) scratchCellBytes q
     · obtain ⟨w, hw, hs⟩ := hs
       exact (hU id).2 w hw q hs
@@ -400,6 +401,18 @@ theorem _root_.ProverAsm.Runtime.LocalReal.waitMem {W : Claim → BitVec 64 → 
         WorkerIdsSet c.X.T (BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + BitVec.ofNat 64 poolWorkers) 8)) c.X.tbs d2 := hid
     rw [hwE] at h5
     exact h5 h2
+
+/-- `LocalReal.waitMemL` without the lines. -/
+theorem _root_.ProverAsm.Runtime.LocalReal.waitMem {W : Claim → BitVec 64 → Prop} {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {γ : Ghost}
+    {slot priv : BitVec 64 → Prop} {stop : MachineState → Prop} {stk : Nat → BitVec 64} {mem : DataMem}
+    (h : LocalReal (dispOf c.rt Sd c.X.T c.X.tbs c.X.off (K.job c n) c.X.cell σc lines 0 m slot priv stop stk mem) False W Q γ d2)
+    (hwp : WordAt m.dmem (c.X.p + BitVec.ofNat 64 poolWorkers) 8 c.X.wp.toNat) (hrdi : reg m .rdi = c.X.p)
+    (hW : ∀ cl q, ClaimOf c.X.T n cl → W cl q → Bf q) :
+    ∃ (cs : List Claim) (gs : Claim → List (BitVec 64 × Nat)) (lines' : Nat → BitVec 64 × Nat), Tiles c.X.T 0 n cs ∧ (∀ cl ∈ cs, Q cl (gs cl) d2 ∧ ∀ b ∈ gs cl, b ∈ γ.rt.live ∧ (∀ w < c.X.T, b ∉ lineTok (lines' w)) ∧
+      (b ∉ σc.live ∨ ∃ w < c.X.T, b ∈ lineTok (lines w))) ∧ (∀ cl ∈ cs, ∀ cl' ∈ cs, cl ≠ cl' → ∀ b ∈ gs cl, b ∉ gs cl') ∧
+      WaitMem c σc lines Bf Sd m d2 γ.rt lines' ∧ Woken c.X.T c.X.wp σc.thr m.dmem d2 := by
+  obtain ⟨cs, gs, lines', h1, h2, h3, h4, h5, -⟩ := h.waitMemL hwp hrdi hW
+  exact ⟨cs, gs, lines', h1, h2, h3, h4, h5⟩
 
 /-- **From the end of the wait to the dispatch's end**: the pool closed with the workers gone (`Waited`), the memory from the
 view `m` of the call changed in the callees' stack, the pool's counts, what a late worker writes, the runtime's memory and `Bf` (`keep`), and the runtime

@@ -40,7 +40,7 @@ def profKeyLabel : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.456"
 
 /-- **The state at the lookup's call**: in the frame, the runtime with the blocks `bl` at `σ'`; the result at `216`, the
 key and its length; the entry's areas as at the entry. -/
-structure EnvCallPre [Kraken.Labels] (c : Call) (σ' : RtState) (bl : List Region) (d : MachineData) : Prop where
+structure EnvCallPre [Host] (c : Call) (σ' : RtState) (bl : List Region) (d : MachineData) : Prop where
   rt : c.fr.RtNow σ' bl d
   rsp : rspOf d = c.fr.base
   kept : c.fr.Keeps d
@@ -52,7 +52,7 @@ structure EnvCallPre [Kraken.Labels] (c : Call) (σ' : RtState) (bl : List Regio
 
 /-- **What the lookup leaves**: `Err(VarError::NotPresent)`, the words `1` and `2 ^ 64 - 1`; the live blocks the same,
 nothing given to the runtime. -/
-structure EnvCallPost [Kraken.Labels] (c : Call) (σ' : RtState) (d d' : MachineData) : Prop where
+structure EnvCallPost [Host] (c : Call) (σ' : RtState) (d d' : MachineData) : Prop where
   df : d'.df = false
   rt : ∃ σ'', RtPost c.rt c.S σ' σ'' (InRange (c.fr.base + 216#64) 32) d d' ∧ NoGift σ' σ'' d ∧ σ''.live = σ'.live ∧
     HoleKept d d'
@@ -65,7 +65,7 @@ def EnvLookupP [Host] (c : Call) : Prop :=
 
 /-- **The stack argument `segments`**: the byte above the return address, an area of the entry apart
 from the result and the `Vec`. -/
-structure SegArg [Kraken.Labels] (c : Call) (seg : Bool) : Prop where
+structure SegArg [Host] (c : Call) (seg : Bool) : Prop where
   word : WordAt c.m0.dmem (rspOf c.m0 + 8#64) 1 seg.toNat
   area : c.fr.Area (rspOf c.m0 + 8#64) 1
   res : Apart (rspOf c.m0 + 8#64) 1 c.res 296
@@ -85,7 +85,7 @@ theorem dead_tag [Host] {E : Env} (h : (E.vars 171).toNat = 1) (hc : tagZero.eva
   exact absurd h (by decide)
 
 /-- The `jle` at 1212 is taken (1213 is dead): the lookup's second word `2 ^ 64 - 1` has its sign set. -/
-theorem dead_niche [Kraken.Labels] {E : Env} (h : (E.vars 172).toNat = 2 ^ 64 - 1) :
+theorem dead_niche [Host] {E : Env} (h : (E.vars 172).toNat = 2 ^ 64 - 1) :
     nicheLe.eval E = true := by
   have hm : (E.vars 172).msb = true := by
     rw [BitVec.msb_eq_decide, h]

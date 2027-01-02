@@ -46,7 +46,7 @@ theorem regs5 {c : Cut} {v sz : Nat} (hc : c.rs = rs0 ++ [(v, sz)]) {g : Nat →
   | r + 5, h => simp [rs0] at h
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {sponge : Sponge}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {sponge : Sponge}
   {proof : List UInt8} {O : List (List UInt8)} {h : PsHeap} {m0 : MachineData}
 
 /-- **A cut's element new at an edge.** -/

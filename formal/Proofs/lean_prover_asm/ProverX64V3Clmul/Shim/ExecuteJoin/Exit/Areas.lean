@@ -18,7 +18,7 @@ open ProverX64V3Clmul.Shim.ExecuteJoin (Call entryFrame)
 /-- The block keeps the registers `rs` of its start state `S0`. -/
 def keepB (S0 : SState) (rs : List Reg64) (S' : SState) : Bool := rs.all fun r ↦ decide (S'.reg r = S0.reg r) && (S0.reg r).isSome
 
-theorem keepB_reg [Kraken.Labels] {env : Env} {S0 S' : SState} {rs : List Reg64} {m m' : MachineData} (h : keepB S0 rs S' = true) (hm : Match env S0 m) (hm' : Match env S' m') : ∀ r ∈ rs, m'.regs.get64 r = m.regs.get64 r := fun r hr ↦ by
+theorem keepB_reg [Host] {env : Env} {S0 S' : SState} {rs : List Reg64} {m m' : MachineData} (h : keepB S0 rs S' = true) (hm : Match env S0 m) (hm' : Match env S' m') : ∀ r ∈ rs, m'.regs.get64 r = m.regs.get64 r := fun r hr ↦ by
   have := List.all_eq_true.mp h r hr
   simp only [Bool.and_eq_true, decide_eq_true_eq] at this
   obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp this.2

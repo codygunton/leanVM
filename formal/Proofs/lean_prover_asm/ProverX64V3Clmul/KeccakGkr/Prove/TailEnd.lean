@@ -31,7 +31,7 @@ open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- A `Vec<F192>`'s block, capacity `cap` at `ptr`: none for capacity `0`. -/
 def vecBl (cap ptr : BitVec 64) : List Region := if cap = 0 then [] else [(ptr, 24 * cap.toNat)]
@@ -72,7 +72,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call} {lines : Nat → BitVec 64 × Nat} {bl : List Region}
+variable [Host] {c : Call} {lines : Nat → BitVec 64 × Nat} {bl : List Region}
   {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {d d' : MachineData}
 
 open ProverX64V3Clmul.KeccakGkr.SlotWeights (Frame.drop_gift since_give) in

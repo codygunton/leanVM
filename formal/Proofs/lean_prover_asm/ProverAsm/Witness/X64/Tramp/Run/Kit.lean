@@ -147,7 +147,7 @@ def symAvoids (J : List Nat) : Sym → Bool
   | _ => false
 
 /-- **A value that avoids `J`** is the same in two environments whose ghosts agree outside `J`. -/
-theorem eval_avoids [Kraken.Labels] {J : List Nat} {env env' : Env}
+theorem eval_avoids [Host] {J : List Nat} {env env' : Env}
     (hv : ∀ j, j ∉ J → env.vars j = env'.vars j) : ∀ v : Sym, symAvoids J v = true → v.eval env = v.eval env'
   | .var j, h => hv j (by simpa [symAvoids] using h)
   | .lit _, _ => rfl

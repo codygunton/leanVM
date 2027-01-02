@@ -56,7 +56,7 @@ def win (x : Ctx) (c : Nat) : BitVec 64 × Nat := x.a.windows.getD c (0, 0)
 def rowsOf (x : Ctx) (t : Nat) : Nat := min runRows (x.a.height - runRows * t)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The claim's rows of tasks `[start, t)` hold the effect's bytes.** -/
 def Done (x : Ctx) (t : Nat) (d : DataMem) : Prop :=
@@ -130,12 +130,12 @@ theorem regions_rs10 {c : Cut2} (hc : c.rs = rs10) {g : Nat → BitVec 64} {r : 
 /-! ## The job's bytes the regions hold -/
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 /-- `clmul`'s mask's table. -/
 def maskTable : Label × List UInt8 := (cpiL, List.replicate 8 0x88)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem maskTable_mem : maskTable ∈ tableFillTables ++ unwrittenCellTables ++
     ProverAsm.Statement.Keccak.keccakFTables :=
   List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
@@ -152,16 +152,16 @@ theorem env_reads {r : BitVec 64 × Nat} (hr : r ∈ fillEnvRegions .keccak x.y)
     FillReads .keccak x.y x.a (r.1 + BitVec.ofNat 64 i) :=
   .inl ⟨r, List.mem_append_left _ hr, inRange_off _ hi⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem data_mem : (x.y.data, 40) ∈ fillEnvRegions .keccak x.y := by simp [fillEnvRegions]
-omit [Kraken.Labels] in
+omit [Host] in
 theorem hp_mem : (x.y.hp, 8) ∈ fillEnvRegions .keccak x.y := by simp [fillEnvRegions]
-omit [Kraken.Labels] in
+omit [Host] in
 theorem np_mem : (x.y.np, 8) ∈ fillEnvRegions .keccak x.y := by simp [fillEnvRegions]
-omit [Kraken.Labels] in
+omit [Host] in
 theorem pad_mem : (x.y.pad, 8 * runRows * TableKind.keccak.nCommittedColumns) ∈ fillEnvRegions .keccak x.y := by
   simp [fillEnvRegions]
-omit [Kraken.Labels] in
+omit [Host] in
 theorem wo_mem : (x.y.wo, 16 * TableKind.keccak.nCommittedColumns) ∈ fillEnvRegions .keccak x.y := by
   simp [fillEnvRegions]
 

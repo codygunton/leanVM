@@ -58,7 +58,7 @@ theorem dec32 (n : Nat) :
   rw [h64, ← Nat.add_assoc, Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow 2 (by decide : 32 ≤ 64)),
     Nat.add_mul_mod_self_left]
 
-theorem eval_ult32 [Kraken.Labels] (E : Env) (a : Sym) {n : Nat} (hn : n < 2 ^ 32) :
+theorem eval_ult32 [Host] (E : Env) (a : Sym) {n : Nat} (hn : n < 2 ^ 32) :
     (SBool.cmp .ult .W32 a (.lit n)).eval E = decide ((a.eval E).toNat % 2 ^ 32 < n) := by
   show ((low .W32 (a.eval E)).ult (low .W32 (BitVec.ofNat 64 n))) = _
   simp only [low, BitVec.ult, BitVec.toNat_setWidth, BitVec.toNat_ofNat, Width.bits]
@@ -79,7 +79,7 @@ theorem dec32_lt3 (n : Nat) :
 
 /-- **`FieldLimbs`'s length check** `(len - 1) as u32 < 3`, the walk's `-1` the literal `N`
 (`2^64 - 1`), kept a variable so that the kernel never evaluates it. -/
-theorem len_check [Kraken.Labels] (E : Env) (a : Sym) {N : Nat} (hN : N = 2 ^ 64 - 1) :
+theorem len_check [Host] (E : Env) (a : Sym) {N : Nat} (hN : N = 2 ^ 64 - 1) :
     (SBool.cmp .ult .W32 (.un .trunc .W32 (.bin .add .W64 a (.lit N))) (.lit 3)).eval E =
       decide (1 ≤ (a.eval E).toNat % 2 ^ 32 ∧ (a.eval E).toNat % 2 ^ 32 ≤ 3) := by
   rw [eval_ult32 _ _ (by decide), toNat_trunc32, Nat.mod_mod]
@@ -92,7 +92,7 @@ theorem len_check [Kraken.Labels] (E : Env) (a : Sym) {N : Nat} (hN : N = 2 ^ 64
   exact dec32_lt3 _
 
 /-- `x + y · z` of three words below `2^32` does not wrap. -/
-theorem win_sum [Kraken.Labels] (E : Env) (x y z : Sym) (hx : (x.eval E).toNat < 2 ^ 32)
+theorem win_sum [Host] (E : Env) (x y z : Sym) (hx : (x.eval E).toNat < 2 ^ 32)
     (hy : (y.eval E).toNat < 2 ^ 32) (hz : (z.eval E).toNat < 2 ^ 32) :
     ((Sym.bin .add .W64 x (.bin .mul .W64 y z)).eval E).toNat =
       (x.eval E).toNat + (z.eval E).toNat * (y.eval E).toNat := by
@@ -106,18 +106,18 @@ theorem win_sum [Kraken.Labels] (E : Env) (x y z : Sym) (hx : (x.eval E).toNat <
     Nat.mul_comm]
 
 /-- **The destination's word**: word `3` its low half, word `4` its high. -/
-theorem destSym_lo [Kraken.Labels] (E : Env) :
+theorem destSym_lo [Host] (E : Env) :
     (destSym.eval E).toNat % 2 ^ 32 = ((Sym.load 3 24 8).eval E).toNat % 2 ^ 32 := by
   unfold destSym
   rw [eval_lohi_lo, eval_orhl_lo]
 
-theorem destSym_hi [Kraken.Labels] (E : Env) :
+theorem destSym_hi [Host] (E : Env) :
     (destSym.eval E).toNat / 2 ^ 32 % 2 ^ 32 = ((Sym.load 3 32 8).eval E).toNat % 2 ^ 32 := by
   unfold destSym
   rw [eval_lohi_hi]
 
 /-- A `Some` start cell's word: `1` low, the cell high. -/
-theorem someSym_lo [Kraken.Labels] (E : Env) (b : Sym) :
+theorem someSym_lo [Host] (E : Env) (b : Sym) :
     ((Sym.bin .or .W64 (.lit 1) (.bin .shl .W64 b (.lit 32))).eval E).toNat % 2 ^ 32 = 1 := by
   have := eval_orhl_lo E (.lit 1) b
   rw [show (Sym.bin .or .W64 (.lit 1) (.bin .shl .W64 b (.lit 32))).eval E =
@@ -127,7 +127,7 @@ theorem someSym_lo [Kraken.Labels] (E : Env) (b : Sym) :
   rw [this]
   rfl
 
-theorem someSym_hi [Kraken.Labels] (E : Env) (b : Sym) :
+theorem someSym_hi [Host] (E : Env) (b : Sym) :
     ((Sym.bin .or .W64 (.lit 1) (.bin .shl .W64 b (.lit 32))).eval E).toNat / 2 ^ 32 % 2 ^ 32 =
       (b.eval E).toNat % 2 ^ 32 := by
   have := eval_orhl_hi E (.lit 1) b (by show (BitVec.ofNat 64 1).toNat < 2 ^ 32; decide)
@@ -137,12 +137,12 @@ theorem someSym_hi [Kraken.Labels] (E : Env) (b : Sym) :
       simp only [BinOp.apply, BitVec.or_comm]]
   exact this
 
-theorem lit_mod32 [Kraken.Labels] (E : Env) (n : Nat) (h : n < 2 ^ 32 := by decide) :
+theorem lit_mod32 [Host] (E : Env) (n : Nat) (h : n < 2 ^ 32 := by decide) :
     ((Sym.lit n).eval E).toNat % 2 ^ 32 = n := by
   show (BitVec.ofNat 64 n).toNat % 2 ^ 32 = n
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (Nat.lt_trans h lt32_64), Nat.mod_eq_of_lt h]
 
-theorem trunc_mod [Kraken.Labels] (E : Env) (a : Sym) {x : Nat} (ha : (a.eval E).toNat = x)
+theorem trunc_mod [Host] (E : Env) (a : Sym) {x : Nat} (ha : (a.eval E).toNat = x)
     (hx : x < 2 ^ 32) : ((Sym.un .trunc .W32 a).eval E).toNat % 2 ^ 32 = x := by
   rw [toNat_trunc32, Nat.mod_mod, ha, Nat.mod_eq_of_lt hx]
 

@@ -36,7 +36,7 @@ end
 
 public section
 
-theorem GrowIn.toL [Kraken.Labels] {E : RunCfg} {σ : RtState} {S size : Nat} {h : VecHdr} {m : MachineData} (H : GrowIn E σ S size h m) :
+theorem GrowIn.toL [Host] {E : RunCfg} {σ : RtState} {S size : Nat} {h : VecHdr} {m : MachineData} (H : GrowIn E σ S size h m) :
     GrowInL E σ S size h m := ⟨H.stk, fun q hq ↦ .inl fun d ↦ H.hdr d q hq, H.thaw, H.fit⟩
 
 theorem GrowOneL.toE [Host] {E : RunCfg} {sym : Label} {size align : Nat} {rt : Runtime} {S : Nat} (H : GrowOneL E sym size align rt S) :

@@ -39,7 +39,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : SCtx} {s : St} {th mh : VecHdr} {todo ps : List Nat} {i : Nat}
+variable [Host] {c : SCtx} {s : St} {th mh : VecHdr} {todo ps : List Nat} {i : Nat}
   {m : MachineData}
 
 /-- **A leaf that writes nothing** and keeps RBX, RBP and R13 keeps a cell of a pass's facts. -/
@@ -54,7 +54,7 @@ theorem Elem.leaf0 (E : Elem c s th todo mh ps i m) (hP : c.Pre)
     (fun q _ ↦ by rw [hd]) (leaf_keep hm hk (by simp)) (leaf_keep hm hk (by simp))
     (leaf_keep hm hk (by simp))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The `i`th of a list, from its drop. -/
 theorem drop_cons {l ps0 : List Nat} {i p : Nat} (h : l.drop i = p :: ps0) :
     ∃ hi : i < l.length, l[i] = p ∧ l.drop (i + 1) = ps0 := by

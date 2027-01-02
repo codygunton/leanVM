@@ -31,24 +31,24 @@ open ProverX64V3Clmul.Witness.Closure0Closure2
 
 /-- The head's bytes of window `c`'s copy: up to the destination's next 64-byte boundary, at most
 the block's bytes. -/
-def headN [Kraken.Labels] (x : Ctx) (t c : Nat) : Nat :=
+def headN [Host] (x : Ctx) (t c : Nat) : Nat :=
   min (8 * rowsOf x t) ((64 - (dstA x t c).toNat % 64) % 64)
 
 /-- The middle's bytes: the whole 64-byte chunks after the head. -/
-def midN [Kraken.Labels] (x : Ctx) (t c : Nat) : Nat :=
+def midN [Host] (x : Ctx) (t c : Nat) : Nat :=
   (8 * rowsOf x t - headN x t c) - (8 * rowsOf x t - headN x t c) % 64
 
 /-- Window `c` is of the height. -/
 def WinOn (x : Ctx) (c : Nat) : Prop := ∃ hc : c < x.a.windows.length, x.a.windows[c].2 ≠ 0
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem win_eq {c : Nat} (hc : c < x.a.windows.length) : win x c = x.a.windows[c] := by
   unfold win; rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hc, Option.getD_some]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A task's rows within the height. -/
 theorem rows_le {t : Nat} (ht : 32 * t < x.a.height) :
     256 * t + 8 * rowsOf x t ≤ 8 * x.a.height ∧ 0 < rowsOf x t ∧ rowsOf x t ≤ 32 := by
@@ -81,7 +81,7 @@ theorem Ok.rowsByte (hx : Ok x) {t c : Nat} {p : BitVec 64} (h : RowsAt x t c p)
   ⟨hJ, fun hs ↦ hx.noJ p hs hJ, .inr (rowsAt_out h ht1 ht2), hk _ (hx.colMapped (inWords_col h.2.2
       (Nat.min_le_right _ _)))⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The written prefix grows** by the bytes copied from the buffer. -/
 theorem ColBytes.ext {t c n m : Nat} {d d' : DataMem} (h : ColBytes x t c n d)
     (hs : ∀ i < n, d'.get? (dstA x t c + BitVec.ofNat 64 i) = d.get? (dstA x t c + BitVec.ofNat 64 i))
@@ -94,7 +94,7 @@ theorem ColBytes.ext {t c n m : Nat} {d d' : DataMem} (h : ColBytes x t c n d)
   · have := hb (i - n) (by omega)
     rwa [show n + (i - n) = i by omega] at this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The written prefix survives a change of memory off it. -/
 theorem ColBytes.frame {t c n : Nat} {d d' : DataMem} (h : ColBytes x t c n d) {W : BitVec 64 → Prop}
     (hs : SameOutside d d' W) (hW : ∀ i < n, ¬ W (dstA x t c + BitVec.ofNat 64 i)) : ColBytes x t c n d' :=

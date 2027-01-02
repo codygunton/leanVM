@@ -56,7 +56,7 @@ structure IdsG (g1 : Nat → BitVec 64) (ip gp hp : BitVec 64) (m n l0 j : Nat) 
   g112 : g 112 = BitVec.ofNat 64 (l0 + j)
 
 /-- **At 823**: id `j`'s slot at ghost 113. -/
-structure PId [Kraken.Labels] (c : Call) (g0 g1 : Nat → BitVec 64) (bl : List Region) (ip gp hp : BitVec 64)
+structure PId [Host] (c : Call) (g0 g1 : Nat → BitVec 64) (bl : List Region) (ip gp hp : BitVec 64)
     (m n l0 j : Nat) (M : DataMem → Prop) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends PAft c g0 bl M g d where
   gh : IdsG g1 ip gp hp m n l0 j g
@@ -64,7 +64,7 @@ structure PId [Kraken.Labels] (c : Call) (g0 g1 : Nat → BitVec 64) (bl : List 
   slot : g 113 = ip + BitVec.ofNat 64 (4 * j)
 
 /-- **At 831**: id `j` is `x` (ghost 114), below `n`; its global id's slot at ghost 118. -/
-structure PGid [Kraken.Labels] (c : Call) (g0 g1 : Nat → BitVec 64) (bl : List Region) (ip gp hp : BitVec 64)
+structure PGid [Host] (c : Call) (g0 g1 : Nat → BitVec 64) (bl : List Region) (ip gp hp : BitVec 64)
     (m n l0 j x : Nat) (M : DataMem → Prop) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends PAft c g0 bl M g d where
   gh : IdsG g1 ip gp hp m n l0 j g
@@ -74,7 +74,7 @@ structure PGid [Kraken.Labels] (c : Call) (g0 g1 : Nat → BitVec 64) (bl : List
   slot : g 118 = gp + BitVec.ofNat 64 (4 * x)
 
 /-- **At 817**: the value `v` to write (ghost 115); `hint_streams`' slot at ghost 119. -/
-structure PPush [Kraken.Labels] (c : Call) (g0 g1 : Nat → BitVec 64) (bl : List Region) (ip gp hp : BitVec 64)
+structure PPush [Host] (c : Call) (g0 g1 : Nat → BitVec 64) (bl : List Region) (ip gp hp : BitVec 64)
     (m n l0 j v : Nat) (M : DataMem → Prop) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends PAft c g0 bl M g d where
   gh : IdsG g1 ip gp hp m n l0 j g
@@ -83,7 +83,7 @@ structure PPush [Kraken.Labels] (c : Call) (g0 g1 : Nat → BitVec 64) (bl : Lis
   slot : g 119 = hp + BitVec.ofNat 64 (4 * (l0 + j))
 
 /-- **At 835**: all the part's ids pushed, `hint_streams`' length at ghost 112. -/
-structure PIdsE [Kraken.Labels] (c : Call) (g0 g1 : Nat → BitVec 64) (bl : List Region) (n1 : Nat)
+structure PIdsE [Host] (c : Call) (g0 g1 : Nat → BitVec 64) (bl : List Region) (n1 : Nat)
     (M : DataMem → Prop) (g : Nat → BitVec 64) (d : MachineData) : Prop extends PAft c g0 bl M g d where
   keep : ∀ i < 110, g i = g1 i
   len : g 112 = BitVec.ofNat 64 n1
@@ -143,7 +143,7 @@ theorem IdsG.of_keep {g1 g g' : Nat → BitVec 64} {ip gp hp : BitVec 64} {m n l
   g112 := (hg 112 (by decide)).trans h.g112
 
 /-- Both orders of a base and an index reach region `r`'s base. -/
-theorem both_ok [Kraken.Labels] {E : Env} {a b : Sym} {r : Nat} (h : a.eval E + b.eval E = E.base r) :
+theorem both_ok [Host] {E : Env} {a b : Sym} {r : Nat} (h : a.eval E + b.eval E = E.base r) :
     ∀ q ∈ both a b r, q.1.eval E = E.base q.2.1 + BitVec.ofInt 64 q.2.2 := fun q hq ↦ by
   have hz : ∀ y : BitVec 64, y = y + BitVec.ofInt 64 0 := fun y ↦ (BitVec.add_zero y).symm
   simp only [both, List.mem_cons, List.not_mem_nil, or_false] at hq

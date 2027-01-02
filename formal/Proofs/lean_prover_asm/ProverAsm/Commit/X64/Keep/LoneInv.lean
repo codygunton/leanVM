@@ -144,7 +144,7 @@ runtime at `σ'`, for the job's bytes `J` and its heap `H`:
 - `same`, `kept`, `hole`: other bytes than the call's stack and the job's are as at the entry, each byte that is not the
   runtime's stays data memory, and the hole stays unmapped;
 - `job`: the call's stack and the job's bytes are data memory and not the runtime's. -/
-structure LoneInv [Kraken.Labels] (rt : Runtime) (Ss : Nat) (J : BitVec 64 → Prop)
+structure LoneInv [Host] (rt : Runtime) (Ss : Nat) (J : BitVec 64 → Prop)
     (H : DataMem → List (BitVec 64 × Nat)) (σ σ' : RtState) (m : MachineData) (d : DataMem) : Prop where
   runtime : RtAt rt σ' d
   own : ∀ q, σ'.own q → σ.own q ∨ (m.dmem.get? q).isNone
@@ -160,7 +160,7 @@ structure LoneInv [Kraken.Labels] (rt : Runtime) (Ss : Nat) (J : BitVec 64 → P
 
 /-- **What the allocation of a block `b` gave**, from the memory `m` with the runtime at `σ` to `d` with the runtime at
 `σ'`. -/
-structure Grown [Kraken.Labels] (rt : Runtime) (σ σ' : RtState) (m : MachineData) (d : DataMem)
+structure Grown [Host] (rt : Runtime) (σ σ' : RtState) (m : MachineData) (d : DataMem)
     (b : BitVec 64 × Nat) : Prop where
   runtime : RtAt rt σ' d
   own : ∀ q, σ'.own q → σ.own q ∨ (m.dmem.get? q).isNone
@@ -177,7 +177,7 @@ theorem isNone_absurd {o : Option UInt8} (h : o.isNone) (h' : o.isSome) : False 
   | some v => cases h
 
 section
-variable [Kraken.Labels] {rt : Runtime} {Ss : Nat} {J : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
+variable [Host] {rt : Runtime} {Ss : Nat} {J : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
   {σ σ' : RtState} {m : MachineData} {d d' : DataMem}
 
 /-- A byte of a live block. -/

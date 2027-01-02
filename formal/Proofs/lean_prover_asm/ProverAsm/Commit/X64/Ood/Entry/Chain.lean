@@ -44,7 +44,7 @@ public section
 /-! ## The image across a quiet piece -/
 
 section
-variable [Kraken.Labels] {S : Nat} {σ σ' : RtState} {T : Nat} {cell : BitVec 64} {sc : Scratches}
+variable [Host] {S : Nat} {σ σ' : RtState} {T : Nat} {cell : BitVec 64} {sc : Scratches}
   {m m' : MachineData} {bs : List (BitVec 64 × Nat)} {r : BitVec 64 × Nat}
 
 /-- **A mapped region of the image is left alone**: it is off the stack, the frame, the runtime's memory and the live

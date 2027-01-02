@@ -7,6 +7,9 @@ public import ProverAsm.Witness.PlaceHost
 public import ProverAsm.Witness.BusEntry
 import ProverAsm.Heavy
 import all ProverAsm.Contract.Bus.Lanes
+public meta import ProverAsm.Bus.X64.Table.Jobs.Evals
+public meta import ProverAsm.Bus.X64.Table.Jobs.Fold
+public meta import ProverAsm.Witness.SeqHost
 
 /-!
 # The premises of the three jobs hold together
@@ -64,7 +67,7 @@ def labels : List Label :=
     workerIdTlsIndexLabel] ++ runtimeSyms.map gotLabel
 
 theorem bytes_ok : bytes (joined fns) ≤ ProverAsm.Witness.PlaceHost.dataAt := Nat.le_trans (joined_bytes fns) (by decide +kernel)
-theorem count_ok : labels.length ≤ 2 ^ 20 := by decide +kernel
+theorem count_ok : labels.length ≤ 2 ^ 20 := by heavy_decide
 theorem own_ok : (fns.flatMap (·.own)).Nodup := by decide +kernel
 theorem apart_ok : ∀ l ∈ labels, ownOf l ∉ fns.flatMap (·.own) := by decide +kernel
 
@@ -173,9 +176,9 @@ def datas : List Ent :=
 
 def ents : List Ent := consts ++ datas ++ chainEnts y1.chain ++ chainEnts y2.chain ++ chainEnts y3.chain
 
-theorem lay_ok : LayOk (ents.map fun e ↦ (e.1, e.2.1)) := by decide +kernel
+theorem lay_ok : LayOk (ents.map fun e ↦ (e.1, e.2.1)) := by heavy_decide
 
-theorem len_ok : ∀ e ∈ ents, e.2.2.length = e.2.1 := by decide +kernel
+theorem len_ok : ∀ e ∈ ents, e.2.2.length = e.2.1 := by heavy_decide
 
 /-- The memory. -/
 @[irreducible] def mem : DataMem := storeAll {} ents
@@ -500,11 +503,11 @@ end
 theorem jobs_sat (rt : Runtime) : ∃ (h : Host) (e : DataMem) (k : Fin 9 → Nat) (y1 : ExpandJob) (y2 : FoldJob) (y3 : EvalsJob) (S : Nat) (j1 j2 j3 : Job)
     (J1 J2 J3 : BitVec 64 → Prop), (∀ i : Fin 9, @NativeRustcX64.Placed h (fns.getD i fnA).code (k i)) ∧
       (40 ≤ S ∧ @Entered h rt (k 0) j1 y1.data (taskCount y1.blocks taskBlocks) expandFrame (expandFrame + S) S ∧ @ExpandJob.In (@instLabelsOfHost h) y1 e ∧
-        @Places (@instLabelsOfHost h) y1.T j1.tasks J1 (@ExpandJob.objs (@instLabelsOfHost h) y1) y1.slotV y1.own ∧ j1.tasks = 1) ∧
+        @Places h y1.T j1.tasks J1 (@ExpandJob.objs (@instLabelsOfHost h) y1) y1.slotV y1.own ∧ j1.tasks = 1) ∧
       (@Entered h rt (k 2) j2 y2.data (taskCount y2.blocks foldBlocks) foldFrame (foldFrame + S) S ∧ @FoldJob.In (@instLabelsOfHost h) y2 e ∧
-        @Places (@instLabelsOfHost h) y2.T j2.tasks J2 (@FoldJob.objs (@instLabelsOfHost h) y2) y2.slotV y2.own ∧ j2.tasks = 1) ∧
+        @Places h y2.T j2.tasks J2 (@FoldJob.objs (@instLabelsOfHost h) y2) y2.slotV y2.own ∧ j2.tasks = 1) ∧
       (@Entered h rt (k 3) j3 y3.data y3.cols.length (evalsFrame + mleFrame) (evalsFrame + mleFrame + S) S ∧ @EvalsJob.In (@instLabelsOfHost h) y3 e ∧
-        @Places (@instLabelsOfHost h) 1 j3.tasks J3 (@EvalsJob.objs (@instLabelsOfHost h) y3) (fun _ _ ↦ False) y3.own ∧
+        @Places h 1 j3.tasks J3 (@EvalsJob.objs (@instLabelsOfHost h) y3) (fun _ _ ↦ False) y3.own ∧
         @GotClear (@instLabelsOfHost h) J3 ∧ j3.tasks = 1) := by
   have hp : ∀ i : Fin 9, ∃ k, @NativeRustcX64.Placed host (fns.getD i fnA).code k := fun i ↦ by
     have hi : (i : Nat) < fns.length := i.isLt

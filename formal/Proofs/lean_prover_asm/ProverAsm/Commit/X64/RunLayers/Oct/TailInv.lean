@@ -186,7 +186,7 @@ theorem TailG.nz (h : OctPre S a m0) {s : Bool} {g : Nat → BitVec 64} {d : Mac
     (ht : TailG S a m0 s g d i c) : s = true → g 59 ≠ 0 := ht.2.2.2.2.1.nz h ht.1 ht.2.1
 
 omit [Host] in
-theorem a84_eval [Kraken.Labels] {E : Env} {b c : Nat} {x : BitVec 64} (hb : E.vars b = x)
+theorem a84_eval [Host] {E : Env} {b c : Nat} {x : BitVec 64} (hb : E.vars b = x)
     (h76 : E.vars 76 = BitVec.ofNat 64 c) : (a84 b).eval E = x + BitVec.ofNat 64 (8 * (c + 4)) := by
   show BinOp.apply .add .W64 (E.vars b)
     (BinOp.apply .mul .W64 (BinOp.apply .add .W64 (E.vars 76) (BitVec.ofNat 64 4)) (BitVec.ofNat 64 8)) = _
@@ -209,13 +209,13 @@ theorem TailG.keep {s : Bool} {E : Env} {g : Nat → BitVec 64} {d d' : MachineD
 
 omit [Host] in
 /-- The chunks' ghosts under an edge that sets only ghosts from `110`. -/
-theorem ChunkG.keep [Kraken.Labels] {E : Env} {g : Nat → BitVec 64} (hE : E.vars = g) {i c : Nat}
+theorem ChunkG.keep [Host] {E : Env} {g : Nat → BitVec 64} (hE : E.vars = g) {i c : Nat}
     (hch : ChunkG a g i c) {σ : List (Nat × Sym)} (hk : ∀ q ∈ σ, 110 ≤ q.1) :
     ChunkG a (gOf σ E) i c :=
   hch.of_low fun _ hj => (gOf_below hj hk).trans (congrFun hE _)
 
 omit [Host] in
-theorem SrcG.keep [Kraken.Labels] {E : Env} {g : Nat → BitVec 64} (hE : E.vars = g) {i c : Nat}
+theorem SrcG.keep [Host] {E : Env} {g : Nat → BitVec 64} (hE : E.vars = g) {i c : Nat}
     (hs : SrcG a g i c) {σ : List (Nat × Sym)} (hk : ∀ q ∈ σ, 110 ≤ q.1) :
     SrcG a (gOf σ E) i c := by
   obtain ⟨p, len, hs, hr⟩ := hs

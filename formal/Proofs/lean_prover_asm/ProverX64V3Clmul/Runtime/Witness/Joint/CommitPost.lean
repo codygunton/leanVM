@@ -42,7 +42,7 @@ def grantEnts (h n : Nat) : List Ent :=
   [(0x10000000#64, 8, Commit.w (bumpNext h n)), (BitVec.ofNat 64 (h + 8), 8, Commit.w n)]
 
 /-- The runtime's facts at the bump value `h`. -/
-def HeapAt [Kraken.Labels] (σ : RtState) (d : DataMem) (h : Nat) : Prop :=
+def HeapAt [Host] (σ : RtState) (d : DataMem) (h : Nat) : Prop :=
   HeapInv σ d h ∧ LiveApart σ d ∧ GotSlots σ d
 
 /-! ## The state -/
@@ -101,7 +101,7 @@ def Written (q : BitVec 64) : Prop :=
     (0x20100A80 ≤ q.toNat ∧ q.toNat < 0x20100B48)
 
 section
-variable [Kraken.Labels] [End]
+variable [Host] [End]
 
 /-- The memory after the allocations. -/
 def dA (G C : Label → Nat) : DataMem := storeAll (dT G C esC) allocEnts
@@ -115,6 +115,7 @@ def mPost (G C : Label → Nat) : MachineData where
             r13 := UInt64.ofBitVec (BitVec.ofNat 64 (frameWord (mC G C) 136)),
             r14 := UInt64.ofBitVec (BitVec.ofNat 64 (frameWord (mC G C) 1840)) }
   dmem := dP3 G C
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 end
 
@@ -170,7 +171,7 @@ theorem storeAll_append (d : DataMem) (a b : List Ent) : storeAll d (a ++ b) = s
   | cons e a ih => exact ih _
 
 section
-variable [Kraken.Labels] {G C : Label → Nat}
+variable [Host] {G C : Label → Nat}
 
 /-- **An allocation**, from the two words that `malloc` writes. -/
 theorem HeapAt.step {σ : RtState} {d : DataMem} {h n h' : Nat} (H : HeapAt σ d h) (h0 : 0 < n) (hn : h + n ≤ 0x1fffffe0)
@@ -200,7 +201,7 @@ theorem HeapAt.step {σ : RtState} {d : DataMem} {h n h' : Nat} (H : HeapAt σ d
       ProverAsm.Runtime.WordAt (storeAll d (grantEnts h n)) a 8 v := fun {a v} hv hm => by
     have := ProverAsm.Witness.TranscriptTier.wordAt8 (w := UInt64.ofNat v) (hh _ hm)
     rwa [UInt64.toNat_ofNat', Nat.mod_eq_of_lt hv] at this
-  have A := HeapInv.alloc (m := { regs := {}, dmem := d }) (d := storeAll d (grantEnts h n)) H.1 H.2.1 H.2.2 h0 hn
+  have A := HeapInv.alloc (m := { fsBase := ProverAsm.Runtime.LibcWitness.modelTp, regs := {}, dmem := d }) (d := storeAll d (grantEnts h n)) H.1 H.2.1 H.2.2 h0 hn
     (word hnext List.mem_cons_self) (word (by omega) (List.mem_cons_of_mem _ List.mem_cons_self)) (fun p h1 h2 => ?_)
     (storeAll_kept _ _ fun e he => by
       rw [hlen e he]
@@ -251,7 +252,7 @@ theorem res_nat {i : Nat} {a : BitVec 64} {v : Nat} (h : resEnts[i]? = some (a, 
   have := ProverAsm.Witness.TranscriptTier.wordAt8 (w := UInt64.ofNat v) (res_holds (G := G) (C := C) (List.mem_of_getElem? h))
   rwa [UInt64.toNat_ofNat', Nat.mod_eq_of_lt hv] at this
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem res_at {e : Ent} (he : e ∈ resEnts) : (e.1, e.2.1) ∈ resLay :=
   show _ ∈ resEnts.map (fun e ↦ (e.1, e.2.1)) from List.mem_map.mpr ⟨e, he, rfl⟩
 
@@ -279,7 +280,7 @@ theorem post_some {q : BitVec 64} (h : q.toNat < 0x40001000) : ((dP3 G C).get? q
 
 /-! ## The runtime -/
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 /-- What the runtime owns after the allocations it owned before, off the three blocks. -/
 theorem own_post {q : BitVec 64} (h : σP.own q) : sT.own q ∧ ¬ (0x10000520 ≤ q.toNat ∧ q.toNat < 0x10000730) ∧
     ¬ (0x10000740 ≤ q.toNat ∧ q.toNat < 0x10010F40) ∧ ¬ (0x10010F50 ≤ q.toNat ∧ q.toNat < 0x10030F30) :=
@@ -324,7 +325,7 @@ theorem rt_post_room (hF : HostFacts G C) {r : Nat} (hr : 0x10030F30 + r ≤ 0x1
 theorem inv_start (hF : HostFacts G C) {r : Nat} (hr : 0x10000510 + r ≤ 0x1fffffe0) : (wrtR 64 r).Inv sT (mC G C).dmem :=
   ⟨_, (heap_start hF).1, hr⟩
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem live_post : σP.live = (0x10010F50#64, 131040) :: (0x10000740#64, 67584) :: (0x10000520#64, 528) :: sT.live := rfl
 
 omit [End] in

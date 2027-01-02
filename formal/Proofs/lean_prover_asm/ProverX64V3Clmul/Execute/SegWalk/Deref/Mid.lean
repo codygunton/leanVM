@@ -132,7 +132,7 @@ in place, the machine on its segment at `m` (`SegOn`, `FrameOk`), the lookups ap
 the rows' blocks apart from the machine (`RowsOff`); the read's count pending (`nbump = 1`), the
 two bumps' room (`CountsFit 2`), table `3`'s rows as at the entry; RSP's alignment, the segment's
 pointer at `0(%rsp)`, `DerefFrame`'s words, `fp` at `124(%rsp)`, `a1`'s count at `160(%rsp)`. -/
-structure Mid [Kraken.Labels] (c : OpCtx) (s : SegMem GPow) (m : MachineData) : Prop
+structure Mid [Host] (c : OpCtx) (s : SegMem GPow) (m : MachineData) : Prop
     extends OpEnd c (fw c) m where
   step : ∃ σ' h' tb', SegStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W
       σ' h' s tb' c.m0 m ∧ RowsAt σ' m.dmem c.R s.seg c.rs ∧
@@ -165,7 +165,7 @@ structure Mid [Kraken.Labels] (c : OpCtx) (s : SegMem GPow) (m : MachineData) : 
 /-- **Before the write**: `Mid`, the mode byte at `144(%rsp)`, `fp` at `64(%rsp)`, RBP the pc's
 `pc + 2`, the field's reduction constant at `96(%rsp)` (`27`, `0`; `HintLocals`' `c27`), which
 `vpclmulqdq` reads. -/
-structure Early [Kraken.Labels] (c : OpCtx) (mode : DerefMode) (s : SegMem GPow)
+structure Early [Host] (c : OpCtx) (mode : DerefMode) (s : SegMem GPow)
     (m : MachineData) : Prop extends Mid c s m where
   modeW : WordAt m.dmem (c.R + 144#64) 1 (modeByte mode)
   fp64W : WordAt m.dmem (c.R + 64#64) 8 c.fp
@@ -175,7 +175,7 @@ structure Early [Kraken.Labels] (c : OpCtx) (mode : DerefMode) (s : SegMem GPow)
 /-- **At `a2`'s entry** (directive 5456, `.LBB520_982`, `GLog.derefA`'s entry), after the read:
 `p`'s base coordinate `pAddr` in RBX, its other two at `112(%rsp)` and `24(%rsp)` (the
 `WildPointer`'s payload), `o2` in R13D, `o3` (the op's `u32`) at `48(%rsp)`, the segment in RDI. -/
-structure A2Pre [Kraken.Labels] (c : OpCtx) (o2 o3 : Nat) (mode : DerefMode) (pAddr : K) (p : E)
+structure A2Pre [Host] (c : OpCtx) (o2 o3 : Nat) (mode : DerefMode) (pAddr : K) (p : E)
     (s : SegMem GPow) (m : MachineData) : Prop extends Early c mode s m where
   rbx : reg m .rbx = pAddr.lane.toBitVec
   c1W : WordAt m.dmem (c.R + 112#64) 8 p.c1.lane.toNat
@@ -188,7 +188,7 @@ structure A2Pre [Kraken.Labels] (c : OpCtx) (o2 o3 : Nat) (mode : DerefMode) (pA
 /-- **At `a3`'s entry** (directive 6485, `.LBB520_1050`, `GLog.derefB`'s join): `a2` at
 `32(%rsp)` (a `u32`), below `MAX_CELLS`; `o3` (a `u32`, which `a3`'s 64-bit sum `fp + o3`
 needs) at `48(%rsp)`. -/
-structure A3Pre [Kraken.Labels] (c : OpCtx) (o3 : Nat) (mode : DerefMode) (a2 : Nat)
+structure A3Pre [Host] (c : OpCtx) (o3 : Nat) (mode : DerefMode) (a2 : Nat)
     (s : SegMem GPow) (m : MachineData) : Prop extends Early c mode s m where
   a2Lt : a2 < maxCells
   a2W : WordAt m.dmem (c.R + 32#64) 4 a2
@@ -197,7 +197,7 @@ structure A3Pre [Kraken.Labels] (c : OpCtx) (o3 : Nat) (mode : DerefMode) (a2 : 
 
 /-- **At the write's entry** (directive 6503, `.LBB520_1053`): `a2` at `32(%rsp)` (a `u32`),
 `a3` at `48(%rsp)`, both below `MAX_CELLS`. -/
-structure WritePre [Kraken.Labels] (c : OpCtx) (mode : DerefMode) (a2 a3 : Nat) (s : SegMem GPow)
+structure WritePre [Host] (c : OpCtx) (mode : DerefMode) (a2 a3 : Nat) (s : SegMem GPow)
     (m : MachineData) : Prop extends Early c mode s m where
   a2Lt : a2 < maxCells
   a3Lt : a3 < maxCells
@@ -209,7 +209,7 @@ structure WritePre [Kraken.Labels] (c : OpCtx) (mode : DerefMode) (a2 a3 : Nat) 
 8325) and `48(%rsp)` (its own-range tests, 8382), both below `MAX_CELLS`. The row (8525 to
 8536) stores the pc (`12(%rsp)`), `fp` (`124`), the three counts (`160`, `64`, `32`) and the op's
 count (`816`): the model records no row, so only the table's shape is kept. -/
-structure BumpsPre [Kraken.Labels] (c : OpCtx) (a2 a3 : Nat) (s : SegMem GPow) (m : MachineData) :
+structure BumpsPre [Host] (c : OpCtx) (a2 a3 : Nat) (s : SegMem GPow) (m : MachineData) :
     Prop extends Mid c s m where
   a2Lt : a2 < maxCells
   a3Lt : a3 < maxCells

@@ -52,7 +52,7 @@ theorem and_four {x : Nat} (h : x < 2 ^ 60) : x &&& 1152921504606846972 = 4 * (x
   omega
 
 /-- **The length as a multiple of four**, as the code computes it. -/
-theorem round_eval [Kraken.Labels] {env : Env} {n : Nat} (h0 : 0 < n) (hn : n < 2 ^ 58) (h : env.vars 24 = BitVec.ofNat 64 n) : roundS.eval env = BitVec.ofNat 64 (n + pad n) := by
+theorem round_eval [Host] {env : Env} {n : Nat} (h0 : 0 < n) (hn : n < 2 ^ 58) (h : env.vars 24 = BitVec.ofNat 64 n) : roundS.eval env = BitVec.ofNat 64 (n + pad n) := by
   have h1 : CmpOp.ult.apply .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 1) = false := by
     rw [Begin.ult64, ofNat_word (by omega), ofNat_word (by decide)]
     exact decide_eq_false (by omega)

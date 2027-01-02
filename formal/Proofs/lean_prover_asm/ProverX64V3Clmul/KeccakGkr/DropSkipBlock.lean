@@ -9,6 +9,7 @@ public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockSkipBlock
 public import ProverAsm.Runtime.X64.CallRule
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockSkipBlock
 import ProverAsm.Runtime.X64.CallRuleTac
+import ProverAsm.Heavy
 
 /-!
 # The drop of a `SkipBlock` (x86-64)
@@ -71,7 +72,7 @@ def VecOk (σ : RtState) (m : MachineData) (S : Nat) (v : VecBuf) (o : Nat) : Pr
 precondition with `16` more bytes of stack, the calling rule, the vectors' 72 bytes data
 memory the runtime does not own, apart from the stack, and `free`'s GOT slot; the three vectors,
 whose buffers, when their capacities are not zero, are distinct. -/
-def DropPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (v1 v2 v3 : VecBuf)
+def DropPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (v1 v2 v3 : VecBuf)
     (m : MachineData) : Prop :=
   RtPre rt (S + 16) σ m ∧ CallRule m ∧ Mapped m.dmem (hdrOf m) 72 ∧ NoWrap (hdrOf m) 72 ∧
     Apart (hdrOf m) 72 (rspOf m - BitVec.ofNat 64 (S + 16)) (S + 24) ∧
@@ -89,11 +90,11 @@ def DropPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (v1 v2 v3 :
 
 /-- The regions: the 16 bytes below the entry's RSP and the return address, the vectors, `free`'s
 GOT slot. -/
-def regsOf [Kraken.Labels] (m0 : MachineData) : List (BitVec 64 × Nat) :=
+def regsOf [Host] (m0 : MachineData) : List (BitVec 64 × Nat) :=
   [(stackBelow m0 16, 16 + 8), (hdrOf m0, 72), (gotAddr "free", 8)]
 
 /-- The environment of `m` with the entry `m0`'s regions. -/
-abbrev midEnv [Kraken.Labels] (m0 m : MachineData) (ret : BitVec 64) : Env :=
+abbrev midEnv [Host] (m0 m : MachineData) (ret : BitVec 64) : Env :=
   Env.ofMachine m (regsOf m0) (fun _ ↦ 0) ret
 
 /-- The state at entry. -/
@@ -110,12 +111,12 @@ def midS : SState :=
 def capZero (o : Nat) : SBool := .cmp .eq .W64 (.load 1 o 8) (.lit 0)
 
 /-- A byte none of the drop's runs gives back: off its stack, the vectors, and `free`'s GOT slot. -/
-def Off [Kraken.Labels] (m0 : MachineData) (S : Nat) (a : BitVec 64) : Prop :=
+def Off [Host] (m0 : MachineData) (S : Nat) (a : BitVec 64) : Prop :=
   ¬ scratchRet m0 (S + 16) a ∧ ¬ InRange (hdrOf m0) 72 a ∧ ¬ InRange (gotAddr "free") 8 a
 
 /-- After the push: RSP 8 lower, the entry's RBX in the 8 bytes there, nothing else written, and
 the runtime's precondition with `S + 8` bytes. -/
-structure Pushed [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m0 mp : MachineData) :
+structure Pushed [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m0 mp : MachineData) :
     Prop where
   rsp : rspOf mp = rspOf m0 - 8#64
   kept : Kept m0.dmem mp.dmem
@@ -126,7 +127,7 @@ structure Pushed [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m0 mp 
 /-- **At a test**: RSP 8 below the entry's, RBX the block, the direction flag clear, the other
 callee-saved registers the entry's, and the run's effect since the push `mp` a `Frame` that gives
 back `G`, the live blocks `live`. -/
-structure Mid [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 mp : MachineData)
+structure Mid [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 mp : MachineData)
     (G : BitVec 64 → Prop) (live : List (BitVec 64 × Nat)) (st : MachineState) : Prop where
   rsp : rspOf st.data = rspOf m0 - 8#64
   rbx : reg st.data .rbx = reg m0 .rdi
@@ -213,21 +214,21 @@ end
 
 public section
 
-variable [Kraken.Labels] {m0 mp : MachineData} {S : Nat}
+variable [Host] {m0 mp : MachineData} {S : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ptr8 : stackBelow m0 16 + BitVec.ofInt 64 8 = rspOf m0 - 8#64 := by
   unfold stackBelow
   rw [show BitVec.ofInt 64 8 = 8#64 by decide]
   bv_omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The 8 bytes below RSP, as numbers. -/
 theorem slot_iff (h8 : 8 ≤ (rspOf m0).toNat) {a : BitVec 64} :
     InRange (rspOf m0 - 8#64) 8 a ↔ (rspOf m0).toNat - 8 ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat :=
   by rw [inRange_num (toNat_sub_of_le h8) (by have := (rspOf m0).isLt; omega)]; omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The scratch stack after the push lies in the entry's stack, below the saved RBX. -/
 theorem scratch_mp (hr : rspOf mp = rspOf m0 - 8#64) (hT : S + 16 ≤ (rspOf m0).toNat)
     (htop : (rspOf m0).toNat + 8 ≤ 2 ^ 64) {a : BitVec 64} (h : scratch mp (S + 8) a) :
@@ -237,7 +238,7 @@ theorem scratch_mp (hr : rspOf mp = rspOf m0 - 8#64) (hT : S + 16 ≤ (rspOf m0)
   rw [scratchRet_iff hT htop, slot_iff (by omega), scratch_iff hT]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem scratchRet_mp (hr : rspOf mp = rspOf m0 - 8#64) (hT : S + 16 ≤ (rspOf m0).toNat)
     (htop : (rspOf m0).toNat + 8 ≤ 2 ^ 64) {a : BitVec 64} (h : scratchRet mp (S + 8) a) :
     scratchRet m0 (S + 16) a := by
@@ -246,33 +247,33 @@ theorem scratchRet_mp (hr : rspOf mp = rspOf m0 - 8#64) (hT : S + 16 ≤ (rspOf 
   rw [scratchRet_iff hT htop]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem slot_scratchRet (hT : S + 16 ≤ (rspOf m0).toNat) (htop : (rspOf m0).toNat + 8 ≤ 2 ^ 64)
     {a : BitVec 64} (h : InRange (rspOf m0 - 8#64) 8 a) : scratchRet m0 (S + 16) a := by
   rw [slot_iff (by omega)] at h
   rw [scratchRet_iff hT htop]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem slot_scratch (hT : S + 16 ≤ (rspOf m0).toNat) {a : BitVec 64}
     (h : InRange (rspOf m0 - 8#64) 8 a) : scratch m0 (S + 16) a := by
   rw [slot_iff (by omega)] at h
   rw [scratch_iff hT]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ret_scratchRet (hT : S + 16 ≤ (rspOf m0).toNat) (htop : (rspOf m0).toNat + 8 ≤ 2 ^ 64)
     {j : Nat} (hj : j < 8) : scratchRet m0 (S + 16) (rspOf m0 + BitVec.ofNat 64 j) := by
   rw [scratchRet_iff hT htop, toNat_add_of_lt (by omega)]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ret_not_slot (hT : S + 16 ≤ (rspOf m0).toNat) (htop : (rspOf m0).toNat + 8 ≤ 2 ^ 64)
     {j : Nat} (hj : j < 8) : ¬ InRange (rspOf m0 - 8#64) 8 (rspOf m0 + BitVec.ofNat 64 j) := by
   rw [slot_iff (by omega), toNat_add_of_lt (by omega)]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ret_not_scratch_mp (hr : rspOf mp = rspOf m0 - 8#64) (hT : S + 16 ≤ (rspOf m0).toNat)
     (htop : (rspOf m0).toNat + 8 ≤ 2 ^ 64) {j : Nat} (hj : j < 8) :
     ¬ scratch mp (S + 8) (rspOf m0 + BitVec.ofNat 64 j) := fun h ↦ by
@@ -280,14 +281,14 @@ theorem ret_not_scratch_mp (hr : rspOf mp = rspOf m0 - 8#64) (hT : S + 16 ≤ (r
   rw [scratch_iff hT, toNat_add_of_lt (by omega)] at this
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem stack_scratchRet (hT : S + 16 ≤ (rspOf m0).toNat) (htop : (rspOf m0).toNat + 8 ≤ 2 ^ 64)
     {i : Nat} (hi : i < 24) : scratchRet m0 (S + 16) (stackBelow m0 16 + BitVec.ofNat 64 i) := by
   have h16 : (stackBelow m0 16).toNat = (rspOf m0).toNat - 16 := stackBelow_toNat (by omega)
   rw [scratchRet_iff hT htop, toNat_add_of_lt (by omega), h16]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem stackBelow_add_8 : stackBelow m0 16 + BitVec.ofNat 64 8 = rspOf m0 - 8#64 := by
   unfold stackBelow
   bv_omega
@@ -1014,8 +1015,6 @@ end
 
 end
 
-/-- info: 'ProverX64V3Clmul.KeccakGkr.DropSkipBlock.drop_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms drop_spec
+#guard_axioms drop_spec
 
 end ProverX64V3Clmul.KeccakGkr.DropSkipBlock

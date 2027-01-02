@@ -95,7 +95,7 @@ public section
 
 /-! ## The witness -/
 
-theorem counts_small : ProverAsm.Model.End.countsOf #[sStep] = [1, 0, 0, 0, 0, 0] := by decide +kernel
+theorem counts_small : ProverAsm.Model.End.countsOf #[sStep] = [1, 0, 0, 0, 0, 0] := by heavy_decide
 
 theorem tabs_small : rows0.tabs.toList.map (·.size) = [1, 0, 0, 0, 0, 0] := Eq.trans replay_small.rows counts_small
 
@@ -226,7 +226,7 @@ theorem tableBlock_eq {heights rows : List Nat} {b : BusBlock} (hb : b ∈ (busB
   exact (ProverAsm.Model.Layout.busBlocks_shaped heights rows b hb f hf t
     ((ProverAsm.Model.Layout.Verifier.FormRs.ofForm_perm f).mem_iff.mp ht)).1
 
-private theorem seps : sepState.c0 = sepStateK ∧ sepMem.c0 = sepMemK ∧ sepBytecode.c0 = sepBytecodeK := by decide +kernel
+private theorem seps : sepState.c0 = sepStateK ∧ sepMem.c0 = sepMemK ∧ sepBytecode.c0 = sepBytecodeK := by heavy_decide
 
 set_option maxRecDepth 100000 in
 theorem push_frame : (ProverAsm.Model.Layout.frameworkPush 1 2).map ofLayoutBlock = frameworkPush 2 1 := by
@@ -264,7 +264,7 @@ theorem Honest.sides (h : Honest W) : sidesOf W.layout = sides0 := by
   unfold sidesOf sides0
   rw [h1, h2, h3, h.memory, h.code.2, List.map_append, List.map_append, push_frame, pull_frame, t fun b hb ↦ by simp [hb], t fun b hb ↦ by simp [hb], t fun b hb ↦ by simp [hb]]
 
-theorem sides0_ok : sideOk sides0.1 = true ∧ sideOk sides0.2.1 = true ∧ sideOk sides0.2.2 = true := by decide +kernel
+theorem sides0_ok : sideOk sides0.1 = true ∧ sideOk sides0.2.1 = true ∧ sideOk sides0.2.2 = true := by heavy_decide
 
 /-! ## The layout's clauses -/
 
@@ -273,7 +273,7 @@ private theorem mu_eq (bs : List Block) : (layout bs).mu = (ProverAsm.Witness.La
   rfl
 
 private theorem mus : (ProverAsm.Witness.LayoutHeap.stackOffsetsK (sides0.2.1.map (·.kappa))).2 = (ProverAsm.Witness.LayoutHeap.stackOffsetsK (sides0.1.map (·.kappa))).2 ∧
-    (ProverAsm.Witness.LayoutHeap.stackOffsetsK (sides0.2.2.map (·.kappa))).2 ≤ (ProverAsm.Witness.LayoutHeap.stackOffsetsK (sides0.1.map (·.kappa))).2 := by decide +kernel
+    (ProverAsm.Witness.LayoutHeap.stackOffsetsK (sides0.2.2.map (·.kappa))).2 ≤ (ProverAsm.Witness.LayoutHeap.stackOffsetsK (sides0.1.map (·.kappa))).2 := by heavy_decide
 
 theorem sideOk_mem {bs : List Block} (h : sideOk bs = true) : bs.length ≤ 64 ∧ ∀ b ∈ bs, b.coords.length ≤ 16 ∧ b.kappa ≤ 30 ∧ b.rows < 2 ^ 64 ∧ ∀ c ∈ b.coords, flatOk c = true := by
   simp only [sideOk, blockOk, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at h

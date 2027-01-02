@@ -22,7 +22,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- `testb $1, x` with `je`: the branch is taken when `x` is even. -/
 theorem par_test (x : Sym) {b : Bool}

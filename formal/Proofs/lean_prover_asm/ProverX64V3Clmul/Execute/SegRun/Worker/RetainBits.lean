@@ -84,7 +84,7 @@ theorem low16_eq_fullBits {t : RawTable Nat Cell} (hs : t.Shape) {G : Nat}
 /-! ## The group's load (`VPMOVMSKB`) -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **The 16 bytes at region `r` are `t`'s control bytes from `p`.** -/
 def CtrlAt (env : Env) (r : Nat) (t : RawTable Nat Cell) (p : Nat) : Prop :=
@@ -201,7 +201,7 @@ theorem before_apply {i m n : Nat} (hm : m + 1 = 2 ^ n) (hn : n ≤ 64) :
 /-! ## The walks' values -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **The iterator's step, as the walks compute it**: from ghost 77 `x`, whose low 16 bits are
 `F >>> j0 <<< j0` and not zero, the bucket `b` (the first full one of `F` from `j0`): ghost 79
@@ -282,7 +282,7 @@ theorem find?_range_congr {f g : Nat → Bool} {n : Nat} (h : ∀ j < n, f j = g
   exact h j (List.mem_range.mp hj)
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **The `EMPTY` mask, bit by bit**: bit `q` of `empS r` is set exactly when `q < 16` and byte
 `q` at region `r` is `EMPTY`. -/
@@ -307,7 +307,7 @@ theorem empS_getLsbD {r : Nat} {t : RawTable Nat Cell} {p : Nat} (hm : CtrlAt en
     rfl
   · simp [hq]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem empS_lt {x : BitVec 64} (hx : ∀ q, 16 ≤ q → x.getLsbD q = false) : x.toNat < 2 ^ 16 :=
   Nat.lt_pow_two_of_testBit _ fun i hi ↦ by rw [BitVec.testBit_toNat]; exact hx i hi
 

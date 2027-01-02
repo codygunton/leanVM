@@ -74,7 +74,7 @@ theorem low8_zero (x : BitVec 64) : low .W8 x = low .W8 (BitVec.ofNat 64 0) ↔ 
   exact Iff.rfl
 
 section
-variable [Kraken.Labels] {env : Env} {r : Nat} {odd : Bool}
+variable [Host] {env : Env} {r : Nat} {odd : Bool}
 
 /-- A byte of region `r` before the walk. -/
 def was (env : Env) (r o : Nat) : UInt8 := (env.mem0.get? (env.base r + BitVec.ofNat 64 o)).getD 0

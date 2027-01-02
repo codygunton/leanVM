@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Runtime.BodyStep
 public import ProverX64V3Clmul.Runtime.FirstArrival
+import ProverAsm.Runtime.X64.HostStep
 import ProverAsm.Heavy
 
 /-!
@@ -221,9 +222,9 @@ private theorem shut_placed (hp : Placed code k) : @Placed (H.mask (AtBad Bad)) 
           exact absurd hz (Nat.lt_irrefl 0)).2 0 Nat.one_pos
       | _ => exact trivial
 
-/-- **A walk that stops at each instruction of the function at an address of `Bad` makes no step from `Bad`.** `hC`: these instructions are at cuts of the walk. `hi`: it does not start at one. The leaves are those that the executor found on the whole function. -/
-theorem run_shut (hp : Placed code k) (hC : ∀ c, BadIn Bad code k c → ShutAt cuts code c) {i : Nat} (hi : OpenAt (BadIn Bad code k) cuts code i) {env : Env} {S : SState} {lv : List Leaf} (hw : run code jt cuts i S = some lv) (hwf : env.WFRo)
-    (hret : ∀ lf ∈ lv, lf.stop.RetOk env k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + i)) (hm : Match env S st.data) : FirstAt Bad (fun st' ↦ ∃ lf ∈ lv, lf.Holds env k st') st := by
+/-- `run_shut` in the host's thread, where no address of `Bad` is an entry of the library. -/
+private theorem run_shut_tp (hL : ∀ a, Bad a → ¬ Host.library.entry a) (hp : Placed code k) (hC : ∀ c, BadIn Bad code k c → ShutAt cuts code c) {i : Nat} (hi : OpenAt (BadIn Bad code k) cuts code i) {env : Env} {S : SState} {lv : List Leaf} (hw : run code jt cuts i S = some lv) (hwf : env.WFRo)
+    (hret : ∀ lf ∈ lv, lf.stop.RetOk env k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + i)) (hb : st.data.fsBase = Host.tp) (hm : Match env S st.data) : FirstAt Bad (fun st' ↦ ∃ lf ∈ lv, lf.Holds env k st') st := by
   obtain ⟨d, pc⟩ := st
   obtain rfl : pc = _ := hpc
   have hw' : run (shutCode Bad code k) jt cuts i S = some lv := by
@@ -237,7 +238,17 @@ theorem run_shut (hp : Placed code k) (hC : ∀ c, BadIn Bad code k c → ShutAt
     | callAt l j => rw [hs] at h; simpa only [Stop.RetOk, hs, mask_addrOf] using h
     | _ => trivial) d (by rw [mask_inst]; exact hm)
   rw [mask_addrOf] at h
-  exact (firstAt_iff.2 h).mono fun _ ⟨lf, hlf, hh⟩ ↦ ⟨lf, hlf, holds_mask.1 hh⟩
+  exact ((firstAt_iff hL hb).2 h).mono fun _ ⟨lf, hlf, hh⟩ ↦ ⟨lf, hlf, holds_mask.1 hh⟩
+
+/-- A run of the program with no library beside it, in any thread, is one of the host: it calls no library. -/
+theorem firstAt_of_alone {b : UInt64} {G : MachineState → Prop} {s : MachineState} (h : @FirstAt (H.bodyAt b) Bad G s) : FirstAt Bad G s :=
+  eventually_beside (I := fun a ↦ ¬ Bad a.pc) (h.of_imp fun _ _ h ↦ ⟨h.1, (h.2.resolve_left fun h ↦ False.elim h.1).2⟩)
+
+/-- **A walk that stops at each instruction of the function at an address of `Bad` makes no step from `Bad`.** `hC`: these instructions are at cuts of the walk. `hi`: it does not start at one. The leaves are those that the executor found on the whole function.
+A walk calls no library, so it is taken at the host with none, in the thread of `st`. -/
+theorem run_shut (hp : Placed code k) (hC : ∀ c, BadIn Bad code k c → ShutAt cuts code c) {i : Nat} (hi : OpenAt (BadIn Bad code k) cuts code i) {env : Env} {S : SState} {lv : List Leaf} (hw : run code jt cuts i S = some lv) (hwf : env.WFRo)
+    (hret : ∀ lf ∈ lv, lf.stop.RetOk env k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + i)) (hm : Match env S st.data) : FirstAt Bad (fun st' ↦ ∃ lf ∈ lv, lf.Holds env k st') st :=
+  firstAt_of_alone (b := st.data.fsBase) (@run_shut_tp (H.bodyAt st.data.fsBase) Bad code k jt cuts (fun _ _ h ↦ False.elim h) hp hC i hi env S lv hw hwf hret st hpc rfl hm)
 
 /-- **The walks of a placed function make no step from `Bad`**, if its instructions there are at cuts of the walks, and the cut `A` is not at one. -/
 theorem walks_shut (hp : Placed code k) (hC : ∀ c, BadIn Bad code k c → ShutAt cuts code c) {A : Cut2} (hi : OpenAt (BadIn Bad code k) cuts code A.i) : Walks (stepOn fun a ↦ ¬ Bad a) code k jt cuts A :=

@@ -32,7 +32,7 @@ def exD (ctrl : BitVec 64) (t : SetTab) (m0 : MachineData) (b : Nat) : List (Nat
 
 /-- **The loop's state** in the old table's group `G`: the new table `u` holds the strings `l`, and the full buckets
 from `n` on are left. -/
-structure Lp [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List Blk) (ctrl : BitVec 64) (t : SetTab)
+structure Lp [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List Blk) (ctrl : BitVec 64) (t : SetTab)
     (m0 : MachineData) (σ : RtState) (nb : BitVec 64) (b G n : Nat) (u : SetTab) (l : List Str) (m : MachineData) :
     Prop where
   mid : Mid rt S σ0 R ctrl t m0 σ nb b (exD ctrl t m0 b) 8 u l m
@@ -47,7 +47,7 @@ structure Lp [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List 
   rdi : reg m .rdi = ctrl
 
 /-- **The state while bucket `i` is moved.** -/
-structure Cur [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List Blk) (ctrl : BitVec 64) (t : SetTab)
+structure Cur [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List Blk) (ctrl : BitVec 64) (t : SetTab)
     (m0 : MachineData) (σ : RtState) (nb : BitVec 64) (b G i : Nat) (u : SetTab) (l : List Str) (m : MachineData) :
     Prop where
   mid : Mid rt S σ0 R ctrl t m0 σ nb b (exD ctrl t m0 b) 8 u l m
@@ -85,9 +85,9 @@ public section
 /-! ## Values -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ofNat_self (x : BitVec 64) : BitVec.ofNat 64 x.toNat = x := by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 theorem neg_eval {env : Env} {x : Sym} : (Sym.un .neg .W64 x).eval env = -x.eval env := by
@@ -124,7 +124,7 @@ theorem h2_full (x : BitVec 64) : (UInt8.ofNat (x.toNat / 2 ^ 57)).toNat < 0x80 
 /-! ## The states -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S' : Nat} {σ0 σ σ' : RtState} {ctrl : BitVec 64} {t : SetTab}
+variable [Host] {rt : Runtime} {S S' : Nat} {σ0 σ σ' : RtState} {ctrl : BitVec 64} {t : SetTab}
   {m0 m m1 m2 : MachineData} {R L : List Blk} {ex : List (Nat × BitVec 64)} {d G n i : Nat} {nb : BitVec 64} {b : Nat}
   {u : SetTab} {l : List Str}
 
@@ -155,7 +155,7 @@ theorem old_mem (he : Ent rt S σ0 ctrl t m0) (h0 : t.mask ≠ 0) :
   rw [he.blk h0]
   exact List.mem_cons_of_mem _ (List.mem_singleton_self _)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ctrl_at (j : Nat) : oldAt ctrl t + BitVec.ofNat 64 (24 * (t.mask + 1) + j) = ctrl + BitVec.ofNat 64 j := by
   rw [← addr_add, ← ctrl_eq]
 

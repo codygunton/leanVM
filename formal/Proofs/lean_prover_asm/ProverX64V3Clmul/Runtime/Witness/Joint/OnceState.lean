@@ -33,14 +33,14 @@ variable [Host] {k ks ke km Sw kp cd T : Nat} {σ : RtState} {x : ProverAsm.Stat
   {tb : BitVec 64} {off : Nat} {H : BitVec 64 → Prop} {m : MachineData} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit}
 
 /-- **`execute_once`'s contract in the call** (`once_closed`). -/
-theorem ExecPremises.onceClosed (E : ExecPremises k ks ke km Sw σ x program bl tb off T H m m1 y es) :
+theorem ExecPremises.onceClosed (E : ExecPremises 1312 k ks ke km Sw σ x program bl tb off T H m m1 y es) :
     ExecuteOnceSharedIn OnceStop (publishVocab tb off σ m m.dmem) (ProverAsm.Model.End.Repr.shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩)
       (pagedRepr Unit) ((wrt 1312).withBudget 1312) (8000 + segRunFrame + frameSize) x (fun q ↦ callMine T m q ∨ HeldMem σ H q) σ m :=
   once_closed E.once E.seg E.spread E.code E.segCode E.extra E.start E.loaded E.made E.valid E.serial E.runtime E.df E.env (Nat.le_refl _) E.worker (by decide)
     join_onceStop fun _ ↦ .inl
 
 /-- **From the call of `cpu::prove` to that of `execute_once`**, with its precondition. -/
-theorem to_once_call (P : CallPremises shimShape (wrt 1312) T Sw kp cd σ x program bl tb off H m Lw) (E : ExecPremises k ks ke km Sw σ x program bl tb off T H m m1 y es)
+theorem to_once_call (P : CallPremises shimShape (wrt 1312) T Sw kp cd σ x program bl tb off H m Lw) (E : ExecPremises 1312 k ks ke km Sw σ x program bl tb off T H m m1 y es)
     (hmc : ∀ S, MemcpySpec (wrt 1312) S) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Kraken.label! executeOnceLabel ∧
       ExecuteOncePre (publishVocab tb off σ m m.dmem) (fun q ↦ callMine T m q ∨ HeldMem σ H q) σ m (ProverAsm.Model.End.Repr.shimRepr.only (· = program)) ((wrt 1312).withBudget 1312)
@@ -68,7 +68,7 @@ returns with the postcondition or comes to a stop (`OnceStop`, `once_closed`). -
 theorem p08_once_state : ∃ (_ : Host) (k ks ke km Sw : Nat) (σ : RtState) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program) (bl : List ProverAsm.Model.End.HeapBlock)
     (tb : BitVec 64) (off T : Nat) (H : BitVec 64 → Prop) (m : MachineData) (m1 : ProverAsm.Model.Execute.Mem GPow) (y : WalkState GPow) (es : List ProverAsm.Model.Trace.Emit)
     (t : Nat → MachineState) (j : Nat),
-    ExecPremises k ks ke km Sw σ x program bl tb off T H m m1 y es ∧
+    ExecPremises 1312 k ks ke km Sw σ x program bl tb off T H m m1 y es ∧
       ProverX64V3Clmul.DispKit.Trace t ∧ t 0 = ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ ∧ (t j).pc = Kraken.label! executeOnceLabel ∧
       ExecuteOncePre (publishVocab tb off σ m m.dmem) (fun q ↦ callMine T m q ∨ HeldMem σ H q) σ m (ProverAsm.Model.End.Repr.shimRepr.only (· = program)) ((wrt 1312).withBudget 1312)
         (8000 + segRunFrame + frameSize) σ H x program bl true (t j).data ∧
@@ -79,8 +79,8 @@ theorem p08_once_state : ∃ (_ : Host) (k ks ke km Sw : Nat) (σ : RtState) (x 
   obtain ⟨_⟩ := ProverAsm.Witness.WarmProve.end_exists
   obtain ⟨kp, cd, Sw, P, -⟩ := call_premises shaped_shim
   obtain ⟨k, ks, ke, km, m1, y, es, E⟩ := exec_premises_of P
-  obtain ⟨t, ht, h0⟩ := ProverX64V3Clmul.DispKit.trace_exists ⟨_, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩
-  obtain ⟨j, -, hpc, hpre⟩ := (to_once_call P E memcpy2).along_trace ht h0
+  obtain ⟨t, ht, h0⟩ := ProverX64V3Clmul.DispKit.trace_exists (fun _ h ↦ absurd h (P.noLib _)) ⟨_, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩
+  obtain ⟨j, -, hpc, hpre⟩ := (to_once_call P E memcpy2).along_trace ht (by rw [h0]; rfl) h0
   have h := E.onceClosed _ _ _ _ _ _ hpre
   rw [← hpc] at h
   exact ⟨_, k, ks, ke, km, Sw, _, _, _, _, _, _, _, _, _, m1, y, es, t, j, E, ht, h0, hpc, hpre, h⟩

@@ -112,7 +112,7 @@ variable {Rd Wr : BitVec 64 → Prop} {tr : MachineState → (MachineState → P
 
 /-- **`frobenius` meets its contract on `frobenius64`, under any step relation** that takes the steps within `Rd` and
 `Wr`, which hold its stack and its table (`FrobeniusIn`). -/
-theorem frobenius64_specR (hlift : ∀ s P, NativeRustcX64.Sym.step1Acc Rd Wr Host.exe s P → tr s P)
+theorem frobenius64_specR (hlift : ∀ s P, NativeRustcX64.Sym.step1Acc Rd Wr Host.exe s P → Eventually tr P s)
     (hp : Placed Gf264Frobenius.code k) (tbl : Nat → BitVec 64) :
     Sym.Cfg.SpecR tr (Kraken.Labels.label! ProverX64V3Clmul.Field.Gf264Frobenius.entryLabel)
       (fun m => FrobPre tbl m ∧ Calib.Frobenius.FrobeniusIn Rd Wr m) (FrobPost tbl) := by

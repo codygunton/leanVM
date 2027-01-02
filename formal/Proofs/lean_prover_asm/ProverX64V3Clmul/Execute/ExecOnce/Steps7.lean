@@ -29,7 +29,7 @@ open ProverX64V3Clmul.Execute.ExecuteExecuteOnce (code)
 @[expose] public section
 
 /-- **The parts' loop's first state**: nothing pushed yet. -/
-structure PInit [Kraken.Labels] (c : Call) (g0 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop)
+structure PInit [Host] (c : Call) (g0 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop)
     (K : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends PAft c g0 (hsBlk K (g 70) ++ bl) M g d where
   hsBuf : K = 0 → g 70 = 4#64
@@ -42,18 +42,18 @@ structure PInit [Kraken.Labels] (c : Call) (g0 : Nat → BitVec 64) (bl : List R
   prnt : g 67 = 0#64
 
 /-- **At the drop's head with no part** (893): the iterator (ghost 80) at the parts' buffer. -/
-def PNone [Kraken.Labels] (c : Call) (g0 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop) (K T : Nat)
+def PNone [Host] (c : Call) (g0 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop) (K T : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PInit c g0 bl M K g d ∧ T = 0 ∧ g 80 = g0 48
 
 /-- **At 470**: a first part. -/
-def PFst [Kraken.Labels] (c : Call) (g0 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop) (K T : Nat)
+def PFst [Host] (c : Call) (g0 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop) (K T : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PHs c g0 bl M K g d ∧ T ≠ 0
 
 /-- **At the loop's head on the first part** (492): the part (ghost 55), the next (68), the names' capacity
 (71). -/
-structure PLp0 [Kraken.Labels] (c : Call) (g0 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop)
+structure PLp0 [Host] (c : Call) (g0 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop)
     (K T : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop extends PInit c g0 bl M K g d where
   nz : T ≠ 0
   part : g 55 = g0 48

@@ -33,12 +33,35 @@ def patternsBlocks (d : DataMem) (a : BitVec 64) (np : Nat) : List (BitVec 64 ×
 /-- The blocks of `nr` rings in the `Vec` at `a`, and the `Vec`'s. -/
 def ringsBlocks (d : DataMem) (a : BitVec 64) (nr : Nat) : List (BitVec 64 × Nat) := vecBlock d a 120 ++ (List.range nr).flatMap fun i ↦ ringBlocks d (elemAt d a i)
 
+/-- The `n` bytes from `a` in `d` are from `b` in `d'`. -/
+def Moves (d d' : DataMem) (a b : BitVec 64) (n : Nat) : Prop := ∀ i < n, d'.get? (b + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)
+
 end
 
 public section
 
 section
-variable {α : Type} {d d' : DataMem} {a p : BitVec 64} {size align n k : Nat} {elem elem' : BitVec 64 → α → Prop} {xs : List α} {bs : List (BitVec 64 × Nat)}
+variable {d d' : DataMem} {a b : BitVec 64} {n o k : Nat}
+
+theorem Moves.sub (h : Moves d d' a b n) (hk : o + k ≤ n) : Moves d d' (off a o) (off b o) k := fun i hi ↦ by
+  rw [off, off, BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add]
+  exact h _ (by omega)
+
+theorem Moves.mono (h : Moves d d' a b n) (hk : k ≤ n) : Moves d d' a b k := fun i hi ↦ h i (by omega)
+
+theorem Moves.bytes {bs : List UInt8} (h : Moves d d' a b n) (hl : bs.length ≤ n) (hb : BytesAt d a bs) : BytesAt d' b bs := fun i hi ↦ (h i (by omega)).trans (hb i hi)
+
+theorem Moves.usize {v : Nat} (h : Moves d d' a b 8) (hw : UsizeAt d a v) : UsizeAt d' b v := ⟨hw.1, h.bytes (Nat.le_refl _) hw.2⟩
+
+theorem Moves.word (h : Moves d d' a b 8) : wordOf d' b 8 = wordOf d a 8 := by
+  unfold wordOf
+  refine congrArg _ (List.map_congr_left fun i hi ↦ ?_)
+  rw [h i (List.mem_range.mp hi)]
+
+end
+
+section
+variable {α : Type} {d d' : DataMem} {a b p : BitVec 64} {size align n k : Nat} {elem elem' : BitVec 64 → α → Prop} {xs : List α} {bs : List (BitVec 64 × Nat)}
 
 theorem ofNat_toNat' (x : BitVec 64) : BitVec.ofNat 64 x.toNat = x := by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
@@ -66,17 +89,17 @@ theorem _root_.ProverAsm.Contract.Whir.VecOfAt.held (h : VecOfAt d a p size alig
   · rw [ite_eq_right h0]
     exact .inr ⟨_, List.mem_singleton_self _, rfl, Nat.mul_le_mul_left _ h1⟩
 
-theorem vecBlock_same (h : Eqs d d' a 24) (size : Nat) : vecBlock d' a size = vecBlock d a size := by
+theorem vecBlock_same (h : Moves d d' a b 24) (size : Nat) : vecBlock d' b size = vecBlock d a size := by
   unfold vecBlock
   rw [(h.mono (by omega)).word, (h.sub (o := 8) (by omega)).word]
 
-theorem elemAt_same (h : Eqs d d' a 24) (i : Nat) : elemAt d' a i = elemAt d a i := by
+theorem elemAt_same (h : Moves d d' a b 24) (i : Nat) : elemAt d' b i = elemAt d a i := by
   unfold elemAt
   rw [(h.sub (o := 8) (by omega)).word]
 
 /-- **A `Vec` later**, each element by itself. -/
-theorem _root_.ProverAsm.Contract.Whir.VecOfAt.keep (h : VecOfAt d a p size align elem xs) (he : Eqs d d' a 24) (hx : ∀ i (hi : i < xs.length), elem (off p (size * i)) xs[i] → elem' (off p (size * i)) xs[i]) :
-    VecOfAt d' a p size align elem' xs := by
+theorem _root_.ProverAsm.Contract.Whir.VecOfAt.keep (h : VecOfAt d a p size align elem xs) (he : Moves d d' a b 24) (hx : ∀ i (hi : i < xs.length), elem (off p (size * i)) xs[i] → elem' (off p (size * i)) xs[i]) :
+    VecOfAt d' b p size align elem' xs := by
   obtain ⟨⟨cap, h0, h1, h2⟩, h3, h4, h5, h6, h7, h8⟩ := h
   exact ⟨⟨cap, (he.mono (by omega)).usize h0, h1, h2⟩, (he.sub (by omega)).usize h3, (he.sub (by omega)).usize h4, h5, h6, h7, fun i hi ↦ hx i hi (h8 i hi)⟩
 
@@ -85,8 +108,8 @@ theorem elem_same (h : VecOfAt d a p size align elem xs) (ho : OwnSame (vecBlock
   (Eqs.ofOwn ho h.held).sub (by rw [← Nat.mul_succ]; exact Nat.mul_le_mul_left _ hi)
 
 /-- **A `Vec` of plain elements later**: no element names a block. -/
-theorem vec_keep_plain (h : VecOfAt d a p size align elem xs) (he : Eqs d d' a 24) (ho : OwnSame (vecBlock d a size) d d') (hx : ∀ b x, Eqs d d' b size → elem b x → elem' b x) :
-    VecOfAt d' a p size align elem' xs := h.keep he fun _ hi ↦ hx _ _ (elem_same h ho hi)
+theorem vec_keep_plain (h : VecOfAt d a p size align elem xs) (he : Moves d d' a b 24) (ho : OwnSame (vecBlock d a size) d d') (hx : ∀ c x, Eqs d d' c size → elem c x → elem' c x) :
+    VecOfAt d' b p size align elem' xs := h.keep he fun _ hi ↦ hx _ _ (elem_same h ho hi)
 
 theorem eAt_keep {x : E} (h : Eqs d d' a 24) (hx : EAt d a x) : EAt d' a x := h.bytes (Nat.le_of_eq (NativeProver.Transcript.length_toBytes x)) hx
 
@@ -97,20 +120,20 @@ theorem factorAt_keep {f : Factor} (h : Eqs d d' a 32) (hx : FactorAt d a f) : F
   | fixed b => exact ⟨(h.mono (k := 1) (by omega)).bytes (Nat.le_refl _) hx.1, boolAt_keep (h.sub (by omega)) hx.2⟩
   | eq p => exact ⟨(h.mono (k := 1) (by omega)).bytes (Nat.le_refl _) hx.1, eAt_keep (h.sub (by omega)) hx.2⟩
 
-theorem rangeAt_keep {r : Nat × Nat} (h : Eqs d d' a 16) (hx : UsizeAt d a r.1 ∧ UsizeAt d (off a 8) r.2) : UsizeAt d' a r.1 ∧ UsizeAt d' (off a 8) r.2 :=
+theorem rangeAt_keep {r : Nat × Nat} (h : Moves d d' a b 16) (hx : UsizeAt d a r.1 ∧ UsizeAt d (off a 8) r.2) : UsizeAt d' b r.1 ∧ UsizeAt d' (off b 8) r.2 :=
   ⟨(h.mono (by omega)).usize hx.1, (h.sub (by omega)).usize hx.2⟩
 
-theorem _root_.ProverAsm.Contract.Whir.VecEOf.keep {xs : List E} (h : VecEOf d a xs) (he : Eqs d d' a 24) (ho : OwnSame (vecBlock d a 24) d d') : VecEOf d' a xs :=
+theorem _root_.ProverAsm.Contract.Whir.VecEOf.keep {xs : List E} (h : VecEOf d a xs) (he : Moves d d' a b 24) (ho : OwnSame (vecBlock d a 24) d d') : VecEOf d' b xs :=
   let ⟨p, h⟩ := h
   ⟨p, vec_keep_plain h he ho fun _ _ h hx ↦ eAt_keep h hx⟩
 
 /-- The bytes of packed elements, in the `Vec`'s block. -/
-theorem packed_keep {bytes : List UInt8} (h : VecOfAt d a p size align (fun _ (_ : Unit) ↦ True) (List.replicate n ())) (hl : bytes.length = size * n) (he : Eqs d d' a 24)
-    (ho : OwnSame (vecBlock d a size) d d') (hb : BytesAt d p bytes) : VecOfAt d' a p size align (fun _ _ ↦ True) (List.replicate n ()) ∧ BytesAt d' p bytes :=
+theorem packed_keep {bytes : List UInt8} (h : VecOfAt d a p size align (fun _ (_ : Unit) ↦ True) (List.replicate n ())) (hl : bytes.length = size * n) (he : Moves d d' a b 24)
+    (ho : OwnSame (vecBlock d a size) d d') (hb : BytesAt d p bytes) : VecOfAt d' b p size align (fun _ _ ↦ True) (List.replicate n ()) ∧ BytesAt d' p bytes :=
   ⟨h.keep he fun _ _ _ ↦ trivial, (Eqs.ofOwn ho h.held).bytes (by rw [List.length_replicate, hl]) hb⟩
 
-theorem _root_.ProverAsm.Contract.Whir.PackedAt.keep {bytes : List UInt8} (h : PackedAt d a size n bytes) (hl : bytes.length = size * n) (he : Eqs d d' a 24) (ho : OwnSame (vecBlock d a size) d d') :
-    PackedAt d' a size n bytes :=
+theorem _root_.ProverAsm.Contract.Whir.PackedAt.keep {bytes : List UInt8} (h : PackedAt d a size n bytes) (hl : bytes.length = size * n) (he : Moves d d' a b 24) (ho : OwnSame (vecBlock d a size) d d') :
+    PackedAt d' b size n bytes :=
   let ⟨p, h, hb⟩ := h
   ⟨p, packed_keep h hl he ho hb⟩
 
@@ -154,23 +177,23 @@ theorem nibbleTables_length (w : Array E) : (nibbleTables w).length = 64 * (24 *
 /-! ## The patterns and the rings -/
 
 section
-variable {d d' : DataMem} {a : BitVec 64}
+variable {d d' : DataMem} {a b : BitVec 64}
 
 theorem ownSame_append {bs bs' : List (BitVec 64 × Nat)} : OwnSame (bs ++ bs') d d' ↔ OwnSame bs d d' ∧ OwnSame bs' d d' :=
   ⟨fun h ↦ ⟨h.sub fun _ hb ↦ List.mem_append_left _ hb, h.sub fun _ hb ↦ List.mem_append_right _ hb⟩, fun h b hb ↦ (List.mem_append.mp hb).elim (h.1 b) (h.2 b)⟩
 
 theorem off_off (x : BitVec 64) (i j : Nat) : off (off x i) j = off x (i + j) := by rw [off, off, off, BitVec.add_assoc, ← BitVec.ofNat_add]
 
-theorem patternBlocks_same (h : Eqs d d' a 120) : patternBlocks d' a = patternBlocks d a := by
+theorem patternBlocks_same (h : Moves d d' a b 120) : patternBlocks d' b = patternBlocks d a := by
   unfold patternBlocks
   rw [vecBlock_same (h.mono (by omega)), vecBlock_same (h.sub (o := 24) (by omega)), vecBlock_same (h.sub (o := 48) (by omega)), vecBlock_same (h.sub (o := 72) (by omega)),
     vecBlock_same (h.sub (o := 96) (by omega))]
 
-theorem ringBlocks_same (h : Eqs d d' a 120) : ringBlocks d' a = ringBlocks d a := by
+theorem ringBlocks_same (h : Moves d d' a b 120) : ringBlocks d' b = ringBlocks d a := by
   unfold ringBlocks
   rw [vecBlock_same (h.mono (by omega)), vecBlock_same (h.sub (o := 24) (by omega)), vecBlock_same (h.sub (o := 56) (by omega)), vecBlock_same (h.sub (o := 80) (by omega))]
 
-theorem _root_.ProverAsm.Contract.Whir.PatternAt.keep {p : Pattern} (h : PatternAt d a p) (he : Eqs d d' a 120) (ho : OwnSame (patternBlocks d a) d d') : PatternAt d' a p := by
+theorem _root_.ProverAsm.Contract.Whir.PatternAt.keep {p : Pattern} (h : PatternAt d a p) (he : Moves d d' a b 120) (ho : OwnSame (patternBlocks d a) d d') : PatternAt d' b p := by
   unfold patternBlocks at ho
   simp only [ownSame_append] at ho
   obtain ⟨⟨⟨⟨o1, o2⟩, o3⟩, o4⟩, o5⟩ := ho
@@ -178,7 +201,7 @@ theorem _root_.ProverAsm.Contract.Whir.PatternAt.keep {p : Pattern} (h : Pattern
   exact ⟨⟨p1, vec_keep_plain h1 (he.mono (by omega)) o1 fun _ _ h hx ↦ factorAt_keep h hx⟩, ⟨p2, vec_keep_plain h2 (he.sub (by omega)) o2 fun _ _ h hx ↦ h.usize hx⟩,
     h3.keep (planar8_length _) (he.sub (by omega)) o3, h4.keep (pairs8_length _) (he.sub (by omega)) o4, ⟨p5, vec_keep_plain h5 (he.sub (by omega)) o5 fun _ _ h hx ↦ boolAt_keep h hx⟩⟩
 
-theorem _root_.ProverAsm.Contract.Whir.RingAt.keep {r : Ring} (h : RingAt d a r) (he : Eqs d d' a 120) (ho : OwnSame (ringBlocks d a) d d') : RingAt d' a r := by
+theorem _root_.ProverAsm.Contract.Whir.RingAt.keep {r : Ring} (h : RingAt d a r) (he : Moves d d' a b 120) (ho : OwnSame (ringBlocks d a) d d') : RingAt d' b r := by
   unfold ringBlocks at ho
   simp only [ownSame_append] at ho
   obtain ⟨⟨⟨o1, o2⟩, o3⟩, o4⟩ := ho

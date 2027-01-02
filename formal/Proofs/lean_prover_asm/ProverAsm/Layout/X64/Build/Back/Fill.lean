@@ -52,7 +52,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {σ0 σ σ' : RtState} {m0 d d' : MachineData} {a : BuildArgs} {g g' : Nat → BitVec 64}
+variable [Host] {σ0 σ σ' : RtState} {m0 d d' : MachineData} {a : BuildArgs} {g g' : Nat → BitVec 64}
     {ba : BufAddrs} {b b1 b2 : Bufs}
   {wins W : Array Win} {n κ : Nat}
 
@@ -116,7 +116,7 @@ theorem _root_.ProverAsm.Layout.X64.Build.BufMem.fill (hb : BufMem σ0 m0 a g ba
       rw [NativeRustcX64.Sym.toNat_add_ofNat _ _ (by omega)]
       omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The first five windows** are pieces of the stack, `build`'s windows and `split_stack`'s alike. -/
 theorem win_col (hM : ModelAt a n wins b) {c : Nat} (hc : c < 5) :
     (winsB a wins).getD c Win.empty = wins.getD c Win.empty ∧ (wins.getD c Win.empty).buf = .stack ∧
@@ -126,7 +126,7 @@ theorem win_col (hM : ModelAt a n wins b) {c : Nat} (hc : c < 5) :
   rw [show (bufs0 n (stepsOf a)).q.size = n from Array.size_replicate ..] at e2
   exact ⟨(back_clear h1 hsz h5 h2 a.fill c hc).1, e1, e2⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The windows' lengths from their words. -/
 theorem lens_of {x : BitVec 64} {c v : Nat} (h : WinsAt d.dmem x ba W) (hc : c < W.size)
     (hw : WordAt d.dmem (off x (16 * c + 8)) 8 v) :
@@ -139,7 +139,7 @@ theorem lens_of {x : BitVec 64} {c v : Nat} (h : WinsAt d.dmem x ba W) (hc : c <
     ∃ c, cs c ∧ InRange (colOf ba wins c)
   (8 * lenOf wins c) q
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a window, from the stack's start. -/
 theorem win_in {c : Nat} {q : BitVec 64} (hc : (wins.getD c Win.empty).off + lenOf wins c ≤ n)
     (hq : InRange (colOf ba wins c) (8 * lenOf wins c) q) :
@@ -204,14 +204,14 @@ theorem wins_done {cs : Nat → Prop} (hq : b1.q.size = n) (hcs : ∀ c, cs c �
         rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none h] at hlt
         exact absurd hlt (Nat.not_lt_zero _)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The memory's length, a power of two, is whole blocks when it is a block or more. -/
 theorem block_dvd (hκ : a.mem.len = 2 ^ κ) (hle : block ≤ a.mem.len) : block ∣ a.mem.len := by
   have hb10 : block = 2 ^ 10 := by decide
   rw [hκ, hb10] at hle ⊢
   exact Nat.pow_dvd_pow 2 ((Nat.pow_le_pow_iff_right (by decide)).1 hle)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two of the first five windows share no slot; `b` has written no slot of them. -/
 theorem model_clear (hM : ModelAt a n wins b) : (∀ c c', c ≠ c' → Off (wins.getD c Win.empty) (wins.getD c' Win.empty))
     ∧
@@ -220,7 +220,7 @@ theorem model_clear (hM : ModelAt a n wins b) : (∀ c c', c ≠ c' → Off (win
   have hx := back_clear h1 hsz h5 h2 a.fill
   exact ⟨(split_clear h1).1, fun c hc ↦ (hx c hc).1 ▸ (hx c hc).2⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The stack's length is the model's. -/
 theorem model_q (hM : ModelAt a n wins b) : b.q.size = n := by
   have h0 : SameLen b (bcF a (winsB a wins) b) := by
@@ -228,7 +228,7 @@ theorem model_q (hM : ModelAt a n wins b) : b.q.size = n := by
     exact ((SameLen.refl b).memF a _).writeRun _ _ _
   exact (h0.1 .stack).symm.trans (model_len hM (winsB a wins)).1
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- After the memory's fill the fifth window is not written, and the stack is as long. -/
 theorem memF_clear (hκ : a.mem.len = 2 ^ κ) (hM : ModelAt a n wins b) (hlen : ∀ c < 4, lenOf wins c = a.mem.len) :
     (memF a (winsB a wins) b).q.size = n ∧ Clear (wins.getD 4 Win.empty) (memF a (winsB a wins) b) := by

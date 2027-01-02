@@ -64,7 +64,7 @@ theorem testBit7_eq (b : UInt8) : b.toNat.testBit 7 = !decide (b.toNat < 0x80) :
   · rw [show b.toNat / 2 ^ 7 = 1 by omega]; simp [h]
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- Byte `q < 16` of region `r`'s two lanes is memory's. -/
 theorem byteV_grp {r q : Nat} (hq : q < 16) :
@@ -243,7 +243,7 @@ theorem low16_zero (x : BitVec 64) :
   rw [← BitVec.toNat_inj, low16_toNat, low16_toNat]
   simp
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`test r16, r16`; `jne`**: the low 16 bits of `x` are not zero. -/
 theorem cond_ne16 {x : Sym} {bb : Bool}

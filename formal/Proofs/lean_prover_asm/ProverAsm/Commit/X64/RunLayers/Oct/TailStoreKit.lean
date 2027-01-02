@@ -114,7 +114,7 @@ theorem out_LO {a : OctArgs} {d0 : DataMem} {i l j : Nat} (hj : j < 8) :
   exact this.symm
 
 /-- **An output's word** is the lane's output. -/
-theorem kOf_out [Kraken.Labels] {a : OctArgs} {d0 : DataMem} {E : Env} {i c : Nat}
+theorem kOf_out [Host] {a : OctArgs} {d0 : DataMem} {E : Env} {i c : Nat}
     (hl : LanesG a.shape d0 i c a.n 200 E.vars LO) {j h t : Nat} (hj : j < 8) (hh : h < 2)
     (ht : t < 4) (hn : c + 4 * h + t < a.n) :
     kOf (oWord j h t) E = (a.shape.out d0 i (c + 4 * h + t)).getD j 0 := by
@@ -152,7 +152,7 @@ theorem TailG.keepR (h : OctPre S a m0) {s : Bool} {E : Env} {g : Nat → BitVec
 
 omit [Host] in
 /-- The chunks' ghosts under an edge that sets only `116` and `117`. -/
-theorem ChunkG.keepR [Kraken.Labels] {E : Env} {g : Nat → BitVec 64} (hE : E.vars = g) {i c : Nat}
+theorem ChunkG.keepR [Host] {E : Env} {g : Nat → BitVec 64} (hE : E.vars = g) {i c : Nat}
     (hch : ChunkG a g i c) {σ : List (Nat × Sym)} (hk : ∀ q ∈ σ, q.1 = 116 ∨ q.1 = 117) :
     ChunkG a (gOf σ E) i c := fun r hr =>
   ((gOf_not_mem fun q hq he => by rcases hk q hq with h | h <;> omega).trans (congrFun hE _)).trans
@@ -351,7 +351,7 @@ theorem rows_end (h : OctPre S a m0) {E : Env} (hwf : E.WFRo) {Sy : SState}
 
 omit [Host] in
 /-- **A store's destination**: row `k / 2`'s chunk at lane `c + 4 (k % 2)`. -/
-theorem dstS_eval [Kraken.Labels] {E : Env} {s : Bool} {i c k' : Nat} (hL : LaneG a E.vars s i c)
+theorem dstS_eval [Host] {E : Env} {s : Bool} {i c k' : Nat} (hL : LaneG a E.vars s i c)
     (hk : k' < 16) :
     (dstS k').eval E = a.blk + BitVec.ofNat 64 (8 * ((k' / 2 * a.e + i) * a.n + (c + 4 * (k' % 2)))) := by
   have h76 := hL.2.2.1

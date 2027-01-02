@@ -53,7 +53,7 @@ theorem callWr_at (hs : ∀ q, scratchRet m' Ss q = scratchRet m Ss q) (hr : reg
   rw [hs, hr, hw]
 
 /-- **`callRd` at a state `m'` with the call's stack**, its environment word in place. -/
-theorem callRd_at [Kraken.Labels] (hs : ∀ q, scratchRet m' Ss q = scratchRet m Ss q)
+theorem callRd_at [Host] (hs : ∀ q, scratchRet m' Ss q = scratchRet m Ss q)
     (hr : reg m' .rdi = frameAt m0 296) (hw : word m'.dmem (frameAt m0 296) = frameAt m0 1344) (q : BitVec 64) :
     callRd Ss m' q ↔ claimRd Ss m0 m q := by
   have hW := callWr_at hs hr hw q
@@ -103,7 +103,7 @@ abbrev SegSet : Type :=
   Claim → Nat → RtState → MachineData → Nat → DataMem × (Claim → MLoc) → BitVec 64 → Prop
 
 /-- **`Rd`**: `claimRd` at the boundaries `0` and `1`, and `later` after them. -/
-def sinkRd [Kraken.Labels] (Ss : Nat) (m0 : MachineData) (later : SegSet) : SegSet
+def sinkRd [Host] (Ss : Nat) (m0 : MachineData) (later : SegSet) : SegSet
   | _, _, _, m, 0, _, q => claimRd Ss m0 m q
   | _, _, _, m, 1, _, q => claimRd Ss m0 m q
   | c, i, σ, m, b + 2, s, q => later c i σ m (b + 2) s q

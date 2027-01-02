@@ -24,7 +24,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.FieldE ProverX64V3Clmul.Field.In
 @[expose] public section
 
 /-- `FrobeniusAt` at the stop: the three tables, 256 words each. -/
-def frobeniusAtB [Kraken.Labels] (s : Stop) : Bool :=
+def frobeniusAtB [Host] (s : Stop) : Bool :=
   allBelow (fun j ↦ allBelow (fun i ↦
     wordAtG s (addrOf frobLabel + BitVec.ofNat 64 (2048 * j) + BitVec.ofNat 64 (8 * i)) (frobeniusTable (sqCount j) i)) 256) 3
 
@@ -32,7 +32,7 @@ end
 
 public section
 
-theorem frobeniusAt_of [Kraken.Labels] {s : Stop} (h : frobeniusAtB s = true) : FrobeniusAt s.data.dmem (addrOf frobLabel) := by
+theorem frobeniusAt_of [Host] {s : Stop} (h : frobeniusAtB s = true) : FrobeniusAt s.data.dmem (addrOf frobLabel) := by
   intro j hj i hi
   have := wordAtG_of (allBelow_iff.mp (allBelow_iff.mp h j hj) i hi)
   simpa [tableVec] using this

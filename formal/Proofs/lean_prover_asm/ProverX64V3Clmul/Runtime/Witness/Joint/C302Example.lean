@@ -55,6 +55,7 @@ variable [End] {G C : Label → Nat} {iv pi : Digest256}
 def mI (G C : Label → Nat) (iv pi : Digest256) : MachineData where
   regs := { rsp := 0x20100000, rbp := 0x20002F48, r9 := 0x20004000 }
   dmem := dT G C (esI iv pi)
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 omit [End] in
 theorem dataI (iv pi : Digest256) : Data (esI iv pi) where

@@ -33,7 +33,7 @@ def runBl (g : ProductsArgs) (n : Nat) (B : Fin 3 → BitVec 64) : List (BitVec 
   (List.finRange 3).flatMap fun t ↦ if t.val < n then (Buf.mk (B t) (g.leaves t).ones.length).block 16 else []
 
 /-- **The first `n` lists of runs are copied**, to the blocks `B`; the frame has the words `ws`; the caller's blocks and the regions that the function writes are as at the entry. -/
-structure Inv [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (g : ProductsArgs) (m0 : MachineData) (f n : Nat) (ws : List (Nat × Nat))
+structure Inv [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (g : ProductsArgs) (m0 : MachineData) (f n : Nat) (ws : List (Nat × Nat))
     (B : Fin 3 → BitVec 64) (σ' : RtState) (m : MachineData) : Prop where
   kept : KeptAt rt S σ T pool wp tb cell sc f (taken g) (g.regions m0) m0 σ' sc.lines (runBl g n B ++ taken g) m
   rbp : reg m .rbp = rspOf m0 - 8#64

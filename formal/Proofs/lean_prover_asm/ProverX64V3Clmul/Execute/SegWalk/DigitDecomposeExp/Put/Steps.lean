@@ -36,7 +36,7 @@ open ProverX64V3Clmul.Execute.SegWalk.Arith.Put (outFlag_low own_false own_true1
 def fr : List (Nat × Nat) := [(192, 24), (808, 4)]
 
 /-- **A copy's facts**: the kit's (`LPre`), the word's zero lanes. -/
-structure PPre [Kraken.Labels] (X : PCtx) : Prop extends LPre X fr [] where
+structure PPre [Host] (X : PCtx) : Prop extends LPre X fr [] where
   v1 : X.v.c1.lane.toNat = 0
   v2 : X.v.c2.lane.toNat = 0
 

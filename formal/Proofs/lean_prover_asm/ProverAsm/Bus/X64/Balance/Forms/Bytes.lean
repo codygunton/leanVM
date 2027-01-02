@@ -36,7 +36,7 @@ def LimOk (A : Cut2) (E : List Nat) (lim : List (Nat × Nat × Nat)) : Bool :=
     decide (q.2.2 ≤ sizeAt A.toCut q.1)
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData}
 
 /-- **A byte of the entry's stack** is data memory then and none of the runtime's. -/
 theorem stack_entry (h : BalanceInputs rt S σ0 a m0) {p : BitVec 64} (hs : scratchRet m0 S p) :
@@ -52,7 +52,7 @@ theorem stack_entry (h : BalanceInputs rt S σ0 a m0) {p : BitVec 64} (hs : scra
     (by rw [hlo]; omega) (by rw [hlo]; omega)
   exact hpre.1.2.2 i hi
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of the entry's data memory, none of the runtime's then, is not where the blocks come from. -/
 theorem not_src {p : BitVec 64} (hm : (m0.dmem.get? p).isSome) (hn : ¬σ0.own p) : ¬(σ0.own p ∨ Unm m0 p) :=
   fun h => h.elim hn fun hu => by unfold Unm at hu; rw [Option.isNone_iff_eq_none.mp hu] at hm; cases hm
@@ -93,7 +93,7 @@ theorem inBlk_of {x : BitVec 64 × Nat} (hx : x ∈ L) (hnw : NoWrap x.1 x.2) {i
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData} {σ : RtState}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData} {σ : RtState}
     {d : MachineData}
   {L : List (BitVec 64 × Nat)} {A : Cut2} {E : List Nat} {g : Nat → BitVec 64}
 
@@ -114,7 +114,7 @@ theorem RegOk.bytes (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) (hreg : R
     exact ⟨hno, .inr fun hs => not_src (stack_entry h hs).1 (stack_entry h hs).2 hsrc⟩
 
 /-- **A byte a leaf writes** is `Below` the pushes and on the entry's stack, or a block's. -/
-theorem lim_byte [Host] (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) (hreg : RegOk σ0 S m0 A E g L)
+theorem lim_byte (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) (hreg : RegOk σ0 S m0 A E g L)
     {lim : List (Nat × Nat × Nat)} (hl : LimOk A E lim = true) {k : Nat} {p : BitVec 64}
     (hp : InLim (A.envAt k g d) lim p) : (Below S m0 p ∧ scratchRet m0 S p) ∨ InBlk L p := by
   obtain ⟨hS0, hS1⟩ := stack_facts h.toBalanceEntry
@@ -146,7 +146,7 @@ theorem lim_byte [Host] (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) (hreg
   · exact .inr ⟨x, hx, by omega, by omega⟩
 
 /-- **The runtime's state across a leaf** that writes `LimOk` ranges. -/
-theorem leaf_rt [Host] {k : Nat} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+theorem leaf_rt {k : Nat} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {st st' : MachineState}
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) (hA : At2 k m0 fsz (Quiet σ0 S a m0) H A P g st (rtRel σ0.own))
     (hreg : RegOk σ0 S m0 A E g L) (hrt : RtAt rt σ0 m0 σ st.data) (hB : Blocks σ0 m0 σ st.data L)
@@ -165,7 +165,7 @@ theorem leaf_rt [Host] {k : Nat} {H : (Nat → BitVec 64) → BitVec 64 → Prop
       exact not_src hm8 (hno i hi) (blk_byte hB hb).1
 
 /-- **The inputs across a leaf** that writes `LimOk` ranges. -/
-theorem leaf_inputs [Host] {k : Nat} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+theorem leaf_inputs {k : Nat} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {st st' : MachineState}
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) (hA : At2 k m0 fsz (Quiet σ0 S a m0) H A P g st (rtRel σ0.own))
     (hreg : RegOk σ0 S m0 A E g L) (hB : Blocks σ0 m0 σ st.data L)

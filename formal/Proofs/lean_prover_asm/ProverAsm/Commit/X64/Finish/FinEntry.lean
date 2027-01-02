@@ -34,25 +34,25 @@ def NpSame (st : Builder) (np : BitVec 64) (m0 d : MachineData) : Prop :=
   ∀ i < 32 * lenOf st, d.dmem.get? (np + BitVec.ofNat 64 i) = m0.dmem.get? (np + BitVec.ofNat 64 i)
 
 /-- At `h`: the flags (ghosts 19, 20) initialized, the first `g 21` set. -/
-def PFh [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (st : Builder) (np : BitVec 64) (fp : Option (BitVec 64 × Nat))
+def PFh [Host] (rt : Runtime) (σ0 : RtState) (st : Builder) (np : BitVec 64) (fp : Option (BitVec 64 × Nat))
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ RtIn rt σ0 m0 (Xf st np) σ0 d ∧ NpSame st np m0 d ∧
     fp = some (g 19, (g 20).toNat) ∧ (g 21).toNat ≤ (g 20).toNat ∧
     ∀ i < (g 21).toNat, m0.dmem.get? (g 19 + BitVec.ofNat 64 i) ≠ some 0
 
 /-- At `l`: as `h`, a flag left, the one at ghost 22. -/
-def PFl [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (st : Builder) (np : BitVec 64) (fp : Option (BitVec 64 × Nat))
+def PFl [Host] (rt : Runtime) (σ0 : RtState) (st : Builder) (np : BitVec 64) (fp : Option (BitVec 64 × Nat))
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PFh rt σ0 st np fp m0 g d ∧ (g 21).toNat < (g 20).toNat ∧ g 22 = g 19 + g 21
 
 /-- After `realloc`: the builder's words (ghosts 24, 26, 27, 28), the tree, and `realloc`'s result
 (ghost 23): null, which only `Full` allows, with the runtime's live blocks as they were, or the nodes' new buffer. -/
-def PFrv [Kraken.Labels] (rt : Runtime) (Full : Prop) (σ0 : RtState) (st : Builder) (np : BitVec 64) (fp : Option
+def PFrv [Host] (rt : Runtime) (Full : Prop) (σ0 : RtState) (st : Builder) (np : BitVec 64) (fp : Option
     (BitVec 64 × Nat))
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (g 24).toNat = lenOf st ∧ g 26 = np ∧ (g 27).toNat = st.cut ∧
     (g 28).toNat = st.numLeaves ∧ st.finish.isSome ∧ (∃ f nf, fp = some (f, nf)) ∧
-    ∃ σ1, RtIn rt σ0 m0 (Xf st np) σ1 d ∧ SameThreads σ0 σ1 ∧ ((g 23 = 0 ∧ Full ∧ σ1.live = σ0.live) ∨
+    ∃ σ1, RtIn rt σ0 m0 (Xf st np) σ1 d ∧ SameThreads σ0 σ1 ∧ ((g 23 = 0 ∧ Full ∧ σ1.live = σ0.live ∧ Host.refuses) ∨
       (g 23 ≠ 0 ∧ σ1.live = (g 23, 32 * lenOf st) :: σ0.live.erase (np, 32 * lenOf st) ∧
         BytesAt d.dmem (g 23) (bytesOf m0.dmem np (32 * lenOf st)) ∧ NoWrap (g 23) (32 * lenOf st) ∧
         (g 23).toNat % 16 = 0 ∧

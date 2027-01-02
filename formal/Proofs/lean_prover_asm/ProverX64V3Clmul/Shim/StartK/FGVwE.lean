@@ -253,8 +253,8 @@ theorem entry5_vwE (h : SHyp c) (hvw : Callees.VecWith.VwSpecAl Callees.VecWith.
       by omega, g41, ?_, ?_, ?_⟩
     · rw [hsv 40 (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h40
     · rw [hsv 97 (by decide) (by decide) (by decide) (by decide) (by decide)]; exact h97
-    · rcases vwOut8 hout with ⟨hw0, hby, rfl⟩ | ⟨hw0, hw16, hq0, hq8, hcap', rfl⟩
-      · exact .inl ⟨⟨by rw [g69, hw0], hby⟩, hcore [] (by simpa only [List.append_assoc] using hb2)⟩
+    · rcases vwOut8 hout with ⟨hw0, hby, rfl, hrf⟩ | ⟨hw0, hw16, hq0, hq8, hcap', rfl⟩
+      · exact .inl ⟨⟨by rw [g69, hw0], hby, hrf (by rw [hlen']; have := (area_ok h (j := 7) (by decide)).1; change c.A.values.length < _ at this; omega)⟩, hcore [] (by simpa only [List.append_assoc] using hb2)⟩
       · refine .inr ⟨⟨by rw [g69, hw0, hlen'], by rw [g71, hw16], by rw [g70]; exact hq0,
           by rw [g70]; exact hq8, by rw [hlen'] at hcap'; omega⟩, hcore _ ?_⟩
         rw [g69, g70, hw0]
@@ -278,7 +278,7 @@ theorem vwE_dropS (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState}
     hbr⟩ := hA.p
   have henv : (vwE.envAt c.k g s.data).vars = g := rfl
   have h69 : g 69 = BitVec.ofNat 64 18446744073709551615 := cond_eqT hc
-  obtain ⟨⟨-, hby⟩, hE⟩ : AllocFailedAt c g s.data 69 ∧
+  obtain ⟨⟨-, hby, hrf⟩, hE⟩ : AllocFailedAt c g s.data 69 ∧
       EntryCore c g s.data names prog byPc w k ke j es [] := by
     rcases hbr with hr | ⟨⟨hn, -, -, -, hcap⟩, -⟩
     · exact hr
@@ -314,7 +314,7 @@ theorem vwE_dropS (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState}
   unfold PDropS
   rw [hk' 89 (by decide), hk' 90 (by decide), hk' 95 (by decide), hk' 96 (by decide),
     hk' 97 (by decide)]
-  refine ⟨⟨o ++ [false], allocFailed, w, hfail, ?_, by decide, ?_, ?_, hG'.wit⟩, fun h0 ↦ ?_, ?_⟩
+  refine ⟨⟨o ++ [false], allocFailed, w, ⟨hfail, fun _ ↦ hrf⟩, ?_, by decide, ?_, ?_, hG'.wit⟩, fun h0 ↦ ?_, ?_⟩
   · rw [gOf_some rfl]
     show (Sym.bytesOf (g 70) 0 4).toNat = _
     rw [bytesOf04, h70, hst]

@@ -27,18 +27,18 @@ open ProverAsm.Bus.X64 (RtAt NewBlk)
 
 /-- At the call of `malloc`: `rN n` above 512, `max(rN n, 48)` (ghost 21) is it, its bytes (ghost
 22); `v` holds `xs`; the runtime as at the entry. -/
-def PMa [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (xs : List Nat)
+def PMa [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (xs : List Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (g 20).toNat = rN xs.length ∧ 512 < rN xs.length ∧ (g 21).toNat = rN xs.length ∧
     (g 22).toNat = 8 * rN xs.length ∧ UsizesAt d.dmem (reg m0 .rdi) xs ∧ RtAt rt σ0 m0 σ0 d
 
 /-- After `malloc`: RAX (ghost 23) null with the live blocks as they were, or a block of `8 rN n`
 bytes handed out, now live. -/
-def PPm [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (xs : List Nat)
+def PPm [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (xs : List Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (g 20).toNat = rN xs.length ∧ 512 < rN xs.length ∧ (g 21).toNat = rN xs.length ∧
     UsizesAt d.dmem (reg m0 .rdi) xs ∧ ∃ σ, RtAt rt σ0 m0 σ d ∧
-      ((g 23 = 0 ∧ σ.live = σ0.live) ∨
+      ((g 23 = 0 ∧ σ.live = σ0.live ∧ Host.refuses) ∨
         (g 23 ≠ 0 ∧ σ.live = (g 23, 8 * rN xs.length) :: σ0.live ∧
           NewBlk σ0 m0 σ d (g 23) (8 * rN xs.length)))
 
@@ -51,19 +51,19 @@ def Scr (σ0 : RtState) (m0 : MachineData) (n : Nat) (σ : RtState) (g : Nat →
       NewBlk σ0 m0 σ d (g 23) (8 * rN n))
 
 /-- At the call of `drift::sort`: `v` holds `xs`, the scratch. -/
-def PDs [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (xs : List Nat)
+def PDs [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (xs : List Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (g 20).toNat = rN xs.length ∧ UsizesAt d.dmem (reg m0 .rdi) xs ∧
     ∃ σ, RtAt rt σ0 m0 σ d ∧ Scr σ0 m0 xs.length σ g d
 
 /-- After `drift::sort`: `v` holds `xs` sorted, the scratch. -/
-def PRd [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes xs : List Nat)
+def PRd [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes xs : List Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (g 20).toNat = rN xs.length ∧ UsizesAt d.dmem (reg m0 .rdi) (keySort sizes xs) ∧
     ∃ σ, RtAt rt σ0 m0 σ d ∧ Scr σ0 m0 xs.length σ g d
 
 /-- At the return: `v` holds `xs` sorted, the live blocks the entry's. -/
-def PX [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes xs : List Nat)
+def PX [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (sizes xs : List Nat)
     (_ : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ UsizesAt d.dmem (reg m0 .rdi) (keySort sizes xs) ∧
     ∃ σ, RtAt rt σ0 m0 σ d ∧ σ.live = σ0.live

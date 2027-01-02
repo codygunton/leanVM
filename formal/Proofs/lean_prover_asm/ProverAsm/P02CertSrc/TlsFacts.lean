@@ -55,9 +55,9 @@ theorem tls_label (F : LinkedFileFacts bs fs ts Xs k top) {sym : String} (hsym :
 theorem tlsSyms_ne : ∀ ld ∈ OldElf.tlsIndexSyms, OldElf.tlsSymOf ld ≠ "" := by decide +kernel
 
 /-- **`h_tls`**: the file's one thread-local segment, and each of the nine thread-locals at its offset from the thread pointer. `hl`: each `@DTPOFF` label of the nine is in the layout (`Cert.tls_labels`). -/
-theorem tls_of_facts (F : LinkedFileFacts bs fs ts Xs k top) (hX : (layOf fs ts).structuralOkExt (specOf fs ts) Xs = true)
+theorem tls_of_facts (F : LinkedFileFacts bs fs ts Xs k top) {Lb Rf tp} (hX : (layOf fs ts).structuralOkExt (specOf fs ts) Xs = true)
     (hl : ∀ ld ∈ OldElf.tlsIndexSyms, (layoutAddr (specOf fs ts) (layOf fs ts) Xs (OldElf.dtpoffLabelOf ld)).isSome = true) :
-    letI : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX
+    letI : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX Lb Rf tp
     OldElf.LinkedTlsLayout bs := by
   obtain ⟨f, hf, -⟩ := F.parse
   obtain ⟨va, memsz, al, hseg, hal, -⟩ := seg_of_block hf (F.block f hf)
@@ -72,9 +72,9 @@ theorem tls_of_facts (F : LinkedFileFacts bs fs ts Xs k top) (hX : (layOf fs ts)
   exact congrArg some (int64_ofInt_of_mod h5).symm
 
 /-- **`h_scratch`**: `SCRATCH`'s offset from the thread pointer, of the file and of the host. -/
-theorem scratch_of_facts (F : LinkedFileFacts bs fs ts Xs k top) (hX : (layOf fs ts).structuralOkExt (specOf fs ts) Xs = true)
+theorem scratch_of_facts (F : LinkedFileFacts bs fs ts Xs k top) {Lb Rf tp} (hX : (layOf fs ts).structuralOkExt (specOf fs ts) Xs = true)
     (hl : (layoutAddr (specOf fs ts) (layOf fs ts) Xs ProverAsm.Runtime.scratchDtpoffLabel).isSome = true) :
-    letI : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX
+    letI : _root_.Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX Lb Rf tp
     OldElf.linkedScratchOff bs = some Frozen.hostScratchOff := by
   obtain ⟨a, ha⟩ := Option.isSome_iff_exists.mp hl
   have e : ProverAsm.Runtime.scratchDtpoffLabel = ProverAsm.Runtime.scratchLabel ++ "@DTPOFF" := by decide

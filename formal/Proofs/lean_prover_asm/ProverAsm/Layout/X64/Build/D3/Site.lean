@@ -106,7 +106,7 @@ variable [Host] {k : Nat} {rt₀ rt : Runtime} {S : Nat} {σ0 σ : RtState} {T :
 
 omit [Host] in
 /-- **`IN_TASK`'s byte** is one that a job may use. -/
-theorem inTask_job [Kraken.Labels] {d : MachineData} (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a
+theorem inTask_job [Host] {d : MachineData} (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a
     m0)
     (hS8 : 8 ≤ S)
     (P : PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ d) :
@@ -477,7 +477,7 @@ theorem run_visits (hp : PlacedBut 2010 ProverX64V3Clmul.Prove.CpuProveExecution
   have capB : ∀ i < 8, InRange (rspOf m0) 2888 (rspOf m0 + 2192#64 + BitVec.ofNat 64 i) := fun i hi ↦ by
     rw [show rspOf m0 + 2192#64 + BitVec.ofNat 64 i = _ from add_ofNat_add _ 2192 i]
     exact inR _ (by omega)
-  rcases H.pc with hpc | ⟨hpc, h2⟩
+  rcases H.pc with ⟨hpc, -⟩ | ⟨hpc, h2⟩
   · -- the trampoline on the build's own thread
     have h8 : 8 ≤ (rspOf m0).toNat := h.frame.1
     have e1 : (rspOf m0 - 8#64).toNat = (rspOf m0).toNat - 8 := Fragment.sub_toNat (n := 8) h8

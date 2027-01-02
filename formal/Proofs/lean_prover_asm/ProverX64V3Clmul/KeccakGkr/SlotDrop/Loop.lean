@@ -111,7 +111,7 @@ drop frees, its capacity `cap0` at `capOff`; `free`'s GOT slot; the blocks the `
 free live and distinct; the slots in the buffer `(buf, nOut)`, live and not among them, if there are
 slots; the buffer live if the capacity is not zero, which it is not if there are slots; every live
 block apart from the stack. -/
-structure Pre [Kraken.Labels] (L : Lay) (rt : Runtime) (S : Nat) (σ : RtState) (cap0 buf q : BitVec 64)
+structure Pre [Host] (L : Lay) (rt : Runtime) (S : Nat) (σ : RtState) (cap0 buf q : BitVec 64)
     (len nOut : Nat) (bl : Nat → List Blk) (m : MachineData) : Prop where
   pre : RtPre rt (S + L.P + 8) σ m
   df : CallRule m
@@ -132,7 +132,7 @@ structure Pre [Kraken.Labels] (L : Lay) (rt : Runtime) (S : Nat) (σ : RtState) 
 
 /-- **The precondition of a `Vec`'s drop**: `Pre` for its header, the capacity `cap0`, the buffer
 `p` and the length `lenBV` at bytes 0, 8 and 16, the slots at the buffer's start. -/
-structure VecPre [Kraken.Labels] (L : Lay) (rt : Runtime) (S : Nat) (σ : RtState) (cap0 p lenBV : BitVec 64)
+structure VecPre [Host] (L : Lay) (rt : Runtime) (S : Nat) (σ : RtState) (cap0 p lenBV : BitVec 64)
     (nOut : Nat) (bl : Nat → List Blk) (m : MachineData) : Prop
     extends Pre L rt S σ cap0 p p lenBV.toNat nOut bl m where
   wptr : KeccakF.WordAt m.dmem (reg m .rdi + BitVec.ofNat 64 8) p
@@ -140,7 +140,7 @@ structure VecPre [Kraken.Labels] (L : Lay) (rt : Runtime) (S : Nat) (σ : RtStat
 
 /-- **The drop's postcondition**: the runtime's `RtPostFree` with the blocks the slots free and the
 buffer given back, and the live blocks without them. -/
-def Post [Kraken.Labels] (L : Lay) (rt : Runtime) (S : Nat) (σ : RtState) (cap0 buf : BitVec 64)
+def Post [Host] (L : Lay) (rt : Runtime) (S : Nat) (σ : RtState) (cap0 buf : BitVec 64)
     (len nOut : Nat) (bl : Nat → List Blk) (m m' : MachineData) : Prop :=
   let ds := upTo bl len ++ outl cap0 buf nOut
   ∃ σ', RtPostFree rt (S + L.P + 8) σ σ' (InBlocks ds) m m' ∧ σ'.live = eraseAll ds σ.live ∧ m'.df = false
@@ -174,11 +174,11 @@ abbrev hEnv (L : Lay) (m0 : MachineData) (q : BitVec 64) (i : Nat) (m : MachineD
   Env.ofMachine m [frm L m0, (sb L q i, L.W)] (fun _ ↦ 0) ret
 
 /-- The environment at the entry and the end. -/
-abbrev tEnv [Kraken.Labels] (L : Lay) (m0 m : MachineData) (ret : BitVec 64) : Env :=
+abbrev tEnv [Host] (L : Lay) (m0 m : MachineData) (ret : BitVec 64) : Env :=
   Env.ofMachine m [frm L m0, (reg m0 .rdi, L.H), (gotAddr "free", 8)] (fun _ ↦ 0) ret
 
 /-- Each register of `tregs` holds, in `S` and the environment `env`, what the loop keeps in it. -/
-def TregsOk [Kraken.Labels] (L : Lay) (env : Env) (S : SState) (m0 : MachineData) (buf : BitVec 64) : Prop :=
+def TregsOk [Host] (L : Lay) (env : Env) (S : SState) (m0 : MachineData) (buf : BitVec 64) : Prop :=
   ∀ x ∈ L.tregs, ∃ v, S.reg x.1 = some v ∧ v.eval env = x.2.val m0 buf x.1
 
 end
@@ -237,21 +237,21 @@ theorem not_mem_of_prefix {d r l : List Blk} {b : Blk} (hp : d ++ b :: r <+: l) 
   exact fun h ↦ hn'.2.2 b h b List.mem_cons_self rfl
 
 /-- A test of a capacity against zero, taken iff its buffer is not freed. -/
-theorem cap_test [Kraken.Labels] {env : Env} {r o : Nat} {v : BitVec 64} (h : env.load r o 8 = v) :
+theorem cap_test [Host] {env : Env} {r o : Nat} {v : BitVec 64} (h : env.load r o 8 = v) :
     (SBool.cmp .eq .W64 (.load r o 8) (.lit 0)).eval env = !(v != 0) := by
   simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, h]
   rw [bne, Bool.not_not]
   rfl
 
 /-- `cap_test` by `testq x, x`. -/
-theorem cap_test_and [Kraken.Labels] {env : Env} {o : Nat} {v : BitVec 64} (h : env.load 1 o 8 = v) :
+theorem cap_test_and [Host] {env : Env} {o : Nat} {v : BitVec 64} (h : env.load 1 o 8 = v) :
     (SBool.cmp .eq .W64 (.bin .and .W64 (.load 1 o 8) (.load 1 o 8)) (.lit 0)).eval env = !(v != 0) := by
   simp only [SBool.eval, Sym.eval, BinOp.apply, CmpOp.apply, low_W64, ext_W64, h, BitVec.and_self]
   rw [bne, Bool.not_not]
   rfl
 
 /-- The frame's base, 8 bytes up, is RSP after the pushes. -/
-theorem frm8 [Kraken.Labels] {L : Lay} {m0 : MachineData} :
+theorem frm8 [Host] {L : Lay} {m0 : MachineData} :
     stackBelow m0 (L.P + 8) + BitVec.ofInt 64 8 = rspOf m0 - BitVec.ofNat 64 L.P := by
   unfold stackBelow
   rw [show BitVec.ofInt 64 8 = 8#64 by decide, BitVec.ofNat_add]
@@ -259,7 +259,7 @@ theorem frm8 [Kraken.Labels] {L : Lay} {m0 : MachineData} :
   bv_omega
 
 /-- The frame's base is a call's return address's slot after the pushes. -/
-theorem frm0 [Kraken.Labels] {L : Lay} {m0 : MachineData} :
+theorem frm0 [Host] {L : Lay} {m0 : MachineData} :
     stackBelow m0 (L.P + 8) + BitVec.ofInt 64 0 = rspOf m0 - BitVec.ofNat 64 L.P - 8#64 := by
   unfold stackBelow
   rw [show BitVec.ofInt 64 0 = 0#64 by decide, BitVec.ofNat_add]

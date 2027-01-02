@@ -95,7 +95,7 @@ theorem commitArgs_of_witness {R : BitVec 64 → Prop} {q : List K} {virtOut vir
 /-- **The commitment's arguments from the layout and the build**: the `layout_of` fragment's `Ok` exit from `m0`, where
 the run's execution and program are, then the build with that layout, from `m1`, at a rate in `1..=4` (R13). The
 `Witness` at 2656 is that of some `w`, whose stack is the message. -/
-theorem commitArgs_of_layout [Kraken.Labels] {rt : Runtime} {S S0 T : Nat} {σ σ0 : RtState}
+theorem commitArgs_of_layout [Host] {rt : Runtime} {S S0 T : Nat} {σ σ0 : RtState}
     {pool wp cell tb : BitVec 64} {sc : Scratches} {m m0 m0' m1 : MachineData} {prog : LeanIsaProgram} {κ : Nat}
     {img : MemoryImage κ} {steps : Array Step} {a : BuildArgs}
     (h0 : LayoutOfFragOk rt S0 σ0 proveLayoutOfLoc m0 m0') (hr : RunRows prog img steps a)

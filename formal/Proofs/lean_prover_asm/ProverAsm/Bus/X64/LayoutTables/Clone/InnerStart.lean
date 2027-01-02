@@ -32,7 +32,7 @@ abbrev innerK (h : Nat) (n : Node) (i : Nat) : Copy :=
       cs.map Node.entries = ((edgesOf n).take (i + 1)).map Node.entries ∧ (g 30).toNat = count t⟩
 
 /-- At `il i`: key `i` of the source, the node so far. -/
-def Pil [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (h : Nat) (n : Node)
+def Pil [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (h : Nat) (n : Node)
     (i : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ i < (keysOf n).length ∧ ∃ σ t, (innerK h n i).C g t ∧ t.addr = g 29 ∧
     Built rt σ0 m0 σ d h t []

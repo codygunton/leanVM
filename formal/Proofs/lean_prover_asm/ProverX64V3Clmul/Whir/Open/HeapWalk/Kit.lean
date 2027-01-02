@@ -53,7 +53,7 @@ def Out (q : BitVec 64) : Prop := ¬ (x.Fr q ∨ x.Rd q)
 end Fx
 
 /-- **What the call finds.** -/
-structure Ok [Kraken.Labels] (x : Fx) : Prop where
+structure Ok [Host] (x : Fx) : Prop where
   stk : StackOk x.m0 x.S
   room : x.F ≤ x.S
   al : (rspOf x.m0).toNat % 16 = 8
@@ -63,7 +63,7 @@ structure Ok [Kraken.Labels] (x : Fx) : Prop where
   rd : ∀ q, x.Rd q → ¬ HeapBase x.σ0 x.m0 x.gv q ∧ ¬ x.St q
 
 /-- **The heap at a state**: the function holds the blocks `new`. -/
-def Hp [Kraken.Labels] (x : Fx) (new : List (BitVec 64 × Nat)) (d : MachineData) : Prop :=
+def Hp [Host] (x : Fx) (new : List (BitVec 64 × Nat)) (d : MachineData) : Prop :=
   (∃ σ, Heap x.rt x.σ0 x.m0 x.St x.gv new [] σ d) ∧ d.df = false
 
 /-- `n` bytes from `b` of the bytes `X`. -/
@@ -167,7 +167,7 @@ theorem Part.apart {c : BitVec 64 × Nat} (hc : NoWrap c.1 c.2) {o o' n n' : Nat
   omega
 
 section
-variable [Kraken.Labels] {x : Fx} {new : List (BitVec 64 × Nat)} {d : MachineData}
+variable [Host] {x : Fx} {new : List (BitVec 64 × Nat)} {d : MachineData}
 
 theorem Ok.rsp (h : Ok x) : x.S ≤ (rspOf x.m0).toNat ∧ (rspOf x.m0).toNat + 8 ≤ 2 ^ 64 := ⟨h.stk.1, h.stk.2.1⟩
 
@@ -198,7 +198,7 @@ theorem Ok.fb (h : Ok x) {g : Nat → BitVec 64} (hf : Fixed x.m0 x.F g) : (g 17
   have := (g 17).isLt
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The frame's base, as an address. -/
 theorem base_eq {g : Nat → BitVec 64} (hf : Fixed x.m0 x.F g) : g 17 = rspOf x.m0 - BitVec.ofNat 64 x.F := by
   rw [← hf.base, BitVec.add_sub_cancel]
@@ -273,7 +273,7 @@ theorem Hp.live (h : Hp x new d) (hx : Ok x) {q : BitVec 64} (hq : Live x new q)
 
 variable {L : Lay} {rd rb ow : List (Nat × Nat)} {A B : Cut2} {g : Nat → BitVec 64}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Shape.get (hs : Shape L rd rb ow B) {r : Nat} {b : BitVec 64} {n : Nat} (hr : r ≠ 0) (hb : (B.regions g)[r]? = some (b, n)) :
     (r ∈ B.ro ∧ r ∉ B.born ∧ ∃ p ∈ L.ro ++ rd, b = g p.1 ∧ n = p.2) ∨ (r ∈ B.ro ∧ r ∈ B.born ∧ ∃ p ∈ rb, b = g p.1 ∧ n = p.2) ∨
       (∃ i p, r = (L.ro ++ rd ++ rb).length + 1 + i ∧ r ∉ B.ro ∧ r ∈ B.born ∧ ow[i]? = some p ∧ b = g p.1 ∧ n = p.2) := by
@@ -334,12 +334,12 @@ theorem Shape.regs (hs : Shape L rd rb ow B) (hF : L.F = x.F) (hal : ∀ o ∈ L
       · exact absurd (by rw [ei, ei', hl]) hne
       · have := hpw i' i l2 l1 hl; rw [f, f'] at this; exact sym this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Other blocks may come. -/
 theorem Regs.more (h : Regs x A new g) {new' : List (BitVec 64 × Nat)} (hs : ∀ c ∈ new, c ∈ new') : Regs x A new' g :=
   { h with get := fun r b n hr hb ↦ (h.get r b n hr hb).imp_right fun ⟨h1, h2⟩ ↦ ⟨h1, h2.imp_right fun ⟨c, hc, hp⟩ ↦ ⟨c, hs c hc, hp⟩⟩ }
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a region besides the frame. -/
 theorem Regs.live (h : Regs x A new g) {r : Nat} {b : BitVec 64} {n : Nat} (hr : r ≠ 0) (hb : (A.regions g)[r]? = some (b, n)) {i : Nat} (hi : i < n) :
     Live x new (b + BitVec.ofNat 64 i) := by
@@ -348,7 +348,7 @@ theorem Regs.live (h : Regs x A new g) {r : Nat} {b : BitVec 64} {n : Nat} (hr :
   · exact .inr (.inl (h i hi))
   · exact .inr (.inr ⟨c, hc, h.in_ hi⟩)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Regs.frame (h : Regs x A new g) {b : BitVec 64} {n : Nat} (hb : (A.regions g)[0]? = some (b, n)) : b = g 17 ∧ n = x.F + 8 := by
   rw [Cut.regions_get, h.fr] at hb
   simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb
@@ -536,6 +536,36 @@ theorem HAt.edge (h : HAt x k A new P g st) (hx : Ok x) {S : SState} (hm : Match
     · exact .inr (.inr (.inl (hx.out h.hp (h.limW h3 hq))))
   · exact hq.elim
 
+/-- **What a leaf leaves of the caller's memory.** -/
+theorem HAt.outside (h : HAt x k A new P g st) (hx : Ok x) {S : SState} (hm : Match (A.envAt k g st.data) S st'.data) {lim : List (Nat × Nat × Nat)}
+    (hw : writesWithin S ((0, 0, x.F) :: lim) = true) (hl : ∀ q ∈ lim, q.1 ∈ A.born ∧ q.2.2 ≤ sizeAt A.toCut q.1) :
+    SameOutside x.m0.dmem st'.data.dmem (fun q ↦ x.σ0.own q ∨ scratch x.m0 x.S q ∨ x.Wr q ∨ (x.m0.dmem.get? q).isNone ∨ InRegions x.gv q) := by
+  have hp := (h.leaf hx hm hw hl).1
+  have h4 := h.at2.frame.trans (hm.sameOutside_within h.at2.wf hw)
+  refine fun q hq ↦ ?_
+  by_cases hb : HeapBase x.σ0 x.m0 x.gv q
+  · exact absurd (hb.imp_right fun hb ↦ .inr (.inr hb)) hq
+  by_cases hst : x.St q
+  · have hwr : ¬ x.Wr q := fun h' ↦ hq (.inr (.inr (.inl h')))
+    have hsr := hst.resolve_right hwr
+    have hns : ¬ scratch x.m0 x.S q := fun h' ↦ hq (.inr (.inl h'))
+    -- a byte of the return address
+    have hfr : x.Fr q := by
+      have h1 := (hx.scrR q).1 hsr
+      have h2 := mt (hx.scr q).2 hns
+      unfold Fx.Fr; omega
+    have hF : ¬ InLim (A.envAt k g st.data) [(0, 0, x.F)] q := fun h' ↦ hns (h.limF hx h').1
+    refine h4 q fun h' ↦ ?_
+    rcases h' with (h' | h' | h' | h') | h'
+    · exact hF (h.regs.dirty ▸ h')
+    · exact h'.elim
+    · exact h' (.inl hfr)
+    · exact hb (.inr (.inl h'))
+    · rcases inLim_append.mp (show InLim (A.envAt k g st.data) ([(0, 0, x.F)] ++ lim) q from h') with h' | h'
+      · exact hF h'
+      · exact hx.out h.hp (h.limW hl h') (.inl hfr)
+  · exact hp.1.choose_spec.mem hb hst
+
 /-- **The return**: the caller's registers, and the heap as at the last cut. -/
 theorem HAt.leave (h : HAt x k A new P g st) (hx : Ok x) {S : SState} (hm : Match (A.envAt k g st.data) S st'.data) {a : Sym}
     (hpc : st'.pc = Int64.ofBitVec (a.eval (A.envAt k g st.data))) {lim : List (Nat × Nat × Nat)} (hok : exitOk x.F A.toCut S a ((0, 0, x.F) :: lim) = true)
@@ -550,31 +580,7 @@ theorem HAt.leave (h : HAt x k A new P g st) (hx : Ok x) {S : SState} (hm : Matc
     exact this.2
   obtain ⟨e1, e2, e3⟩ := h.at2.fixed.exit hm hpc hok
   obtain ⟨hp, hs⟩ := h.leaf hx hm hw hl
-  obtain ⟨-, -, -, h4⟩ := h.at2.exit hm hpc hok
-  refine ⟨e1, e2, e3, hp, hs, fun q hq ↦ ?_⟩
-  by_cases hb : HeapBase x.σ0 x.m0 x.gv q
-  · exact absurd (hb.imp_right fun hb ↦ .inr (.inr hb)) hq
-  by_cases hst : x.St q
-  · have hwr : ¬ x.Wr q := fun h' ↦ hq (.inr (.inr (.inl h')))
-    have hsr := hst.resolve_right hwr
-    have hns : ¬ scratch x.m0 x.S q := fun h' ↦ hq (.inr (.inl h'))
-    -- a byte of the return address
-    have hfr : x.Fr q := by
-      have h1 := (hx.scrR q).1 hsr
-      have h2 := mt (hx.scr q).2 hns
-      unfold Fx.Fr; omega
-    refine h4 q fun h' ↦ ?_
-    rcases h' with h' | h' | h' | h'
-    · rw [h.regs.dirty] at h'
-      rcases inLim_append.mp (show InLim (A.envAt k g st.data) ([(0, 0, x.F), (0, 0, x.F)] ++ lim) q from h') with h' | h'
-      · obtain ⟨r, hr, h'⟩ := h'
-        have : r = (0, 0, x.F) := by simpa using hr
-        exact hns (h.limF hx ⟨r, by rw [this]; exact List.mem_singleton_self _, h'⟩).1
-      · exact hx.out h.hp (h.limW hl h') (.inl hfr)
-    · exact h'.elim
-    · exact h' (.inl hfr)
-    · exact hb (.inr (.inl h'))
-  · exact hp.1.choose_spec.mem hb hst
+  exact ⟨e1, e2, e3, hp, hs, h.outside hx hm hw hl⟩
 
 end
 

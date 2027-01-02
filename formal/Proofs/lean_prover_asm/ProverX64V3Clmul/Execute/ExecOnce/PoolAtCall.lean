@@ -15,7 +15,7 @@ at 118, the pool there, the six fills with their returns, and the pool at 2656 (
 
 The premises are joined once: the placed code, the linked file, the library, the state at the call, the input, and the replay of an execution.
 
-**The clauses for one thread** (`inlineEntry`, `inlineExit`) say what a dispatch does with fewer than two threads. By reading, no launch of Prove has fewer than two threads, so no state of `r` is such a dispatch; no theorem here says so.
+**The clauses for one thread** (`inlineEntry`, `inlineExit`) say what a dispatch does with fewer than two threads. No launch has fewer than two threads (`Frozen.P05.P05LaunchTwoThreads`), so the prover does not take that way.
 
 **Not said**: which places of `r` before 23 are calls of the pool (`segments::run`'s dispatches, cold or with a pool). That is P.06's text. Which stop entry a run of the library's setups can come to, but by `Et` and `Ep`.
 -/
@@ -114,12 +114,12 @@ theorem pool_at_program
     -- The replay of an execution.
     (hrep : ∀ ex, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps)
     -- `r` is one execution from `cpu::prove`'s entry.
-    (hr : Trace r) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
     -- The ends of the two setups that are allowed: `Et` for `TOPOLOGY`'s, `Ep` for `POOL`'s, or a state that is at no place of `r`. Asked where the pool is not set up at the entry.
     (hN : PoolUninit m.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) rt tb off) :
     PoolAtCall rt Sw tb (tb + addrOf workerIdDtpoffLabel) off
       (CallEnds r Block PagesOf Et Ep Et (LayoutStop r rt (T - 3968) ke) kp ke (progCtx kp rt T σ m) tb off H (fun _ _ ↦ True) (PoolStartAt r (progCtx kp rt T σ m) ke tb off x) x σ program bl m 0) :=
-  poolAtCall_of hl B (program_ends hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hr h0 hN).ends
+  poolAtCall_of hl B (program_ends hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hr hbase h0 hN).ends
 
 end
 
@@ -142,13 +142,13 @@ theorem pool_at_prove {Refused : Nat → Prop}
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hrate : x.rho < 2 ^ 32)
     -- `r` is one execution from Prove's entry. `hstart`: `start`'s contract on `r`. It allows a refusal.
-    (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) (hstart : StartOnTrace r Refused shimRepr b tb x R)
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) (hstart : StartOnTrace r Refused shimRepr b tb x R)
     -- The ends of the two setups that are allowed: `Et` for `TOPOLOGY`'s, `Ep` for `POOL`'s, or a state that is at no place of `r`. Asked where the pool is not set up at the entry.
     (hN : PoolUninit b.m0.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) b.rt tb off)
     -- The replay of an execution.
     (hrep : ∀ ex, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps) :
     PoolAtCall b.rt Sw tb cell off (PublicationEnds r Block PagesOf Et Ep (LayoutStop r b.rt (execStack b) ke) kp ke b tb off R M t (PoolStartAt r b ke tb off x) x ∨ ∃ k, Refused k) :=
-  poolAtCall_of hl B (publication_ends hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 ⟨I.hyp.align, I.hyp.df⟩ I hMx hv hrate hr h0 hstart hN hrep)
+  poolAtCall_of hl B (publication_ends hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 ⟨I.hyp.align, I.hyp.df⟩ I hMx hv hrate hr hbase h0 hstart hN hrep)
 
 end
 

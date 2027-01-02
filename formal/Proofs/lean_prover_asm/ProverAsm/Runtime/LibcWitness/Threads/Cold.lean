@@ -62,7 +62,8 @@ variable [Host] {k : Nat}
 
 /-- The premises of a cold setup, with the stacks as given: `cold_contracts` takes those of `budgets_fit`. Two hosts with this code have them with the same stacks. -/
 theorem cold_contracts_at (hp : ColdPlaced k) (hcur : ∀ B, (wrt B).current = addrOf currentDtpoffLabel) (htn : NoWrap (addrOf topologyLabel) topoBytes) (hP : addrOf poolLabel ≠ 0) {Sl lib Sc B Sw : Nat}
-    (h1 : Sl + 400 ≤ Sc) (h2 : 416 ≤ Sc) (h3 : Sc + 896 ≤ B) (h5 : B + 51888 ≤ Sw) (h6 : B = Sl + 1312) (hstk : ∀ rt : Runtime, rt.budget = B → ProverAsm.Runtime.Spawn.StackLeft rt Sc Sw lib) (off : Nat) :
+    (h1 : Sl + 400 ≤ Sc) (h2 : 416 ≤ Sc) (h3 : Sc + 896 ≤ B) (h5 : B + 51888 ≤ Sw) (h6 : B = Sl + 1312) (hstk : ∀ rt : Runtime, rt.budget = B → ProverAsm.Runtime.Spawn.StackLeft rt Sc Sw lib) (off : Nat)
+    (hR : Host.refuses := by trivial) :
       SpawnExternal (wrt B) Sc Sl off refAttrs noKeys Sw lib StartRefused ∧
       RuntimeContracts (wrt B) (wrt B).budget Sw (BitVec.ofNat 64 tlsBase)
         (BitVec.ofNat 64 tlsBase + addrOf workerIdDtpoffLabel) off ∧
@@ -77,22 +78,22 @@ theorem cold_contracts_at (hp : ColdPlaced k) (hcur : ∀ B, (wrt B).current = a
   obtain ⟨_, haf⟩ := hp.affinity
   obtain ⟨⟨_, a1⟩, ⟨_, a2⟩, ⟨_, a3⟩, -, ⟨_, a5⟩, ⟨_, a6⟩, ⟨_, a7⟩, ⟨_, a8⟩⟩ := hp.threads
   obtain ⟨_, hst⟩ := hp.start
-  have C := cContracts (B := B) (S := Sl) hlib hno hmc hms
+  have C := cContracts (B := B) (S := Sl) hlib hno hmc hms hR
   have L : LibraryAt (wrt B) Sl (BitVec.ofNat 64 tlsBase) := ⟨C.memcpy, C.memmove, C.memset, C.bcmp, C.malloc, C.calloc, C.realloc,
     C.memalign, C.free, C.futexWake, C.tls, C.plt, C.log10, C.cxa⟩
   have hlc : SpawnLibc (wrt B) refAttrs Sc := spawnLibc_threads a1 a2 a3 a5 a6 a7
   have H : SpawnExternal (wrt B) Sc Sl off refAttrs noKeys Sw lib StartRefused :=
     ⟨hlc, create_refuses a8, getenv_unset hge _, hstk _ rfl, start_refused hst⟩
   have hT : TopologyInitSpec (wrt B) B (BitVec.ofNat 64 tlsBase) :=
-    TopoStop.topologyInit_witness hlib hno hmc hms hon t1 t2 t3 t4 hp.opens haf (by omega)
+    TopoStop.topologyInit_witness (hR := hR) hlib hno hmc hms hon t1 t2 t3 t4 hp.opens haf (by omega)
   exact ⟨H, runtimeContracts_of_library hp.setup L h1 h2 h3 ⟨Nat.le_refl _, hcur B, fun _ ↦ trivial⟩ rfl hT
-    (fun _ _ _ ↦ drain_code hlib hno hmc hms hon hdr htn) (Nat.le_trans (Nat.le_add_right B 51888) h5) hP H,
+    (fun _ _ _ ↦ drain_code hlib hno hmc hms hon hdr hR htn) (Nat.le_trans (Nat.le_add_right B 51888) h5) hP H,
     poolInitIn_of_library hp.setup L h1 h2 h3 hP H⟩
 
 /-- **The premises of a cold setup hold together** on each host with this code, `POOL` not at the address `0`. -/
 theorem cold_contracts (hp : ColdPlaced k) (hcur : ∀ B, (wrt B).current = addrOf currentDtpoffLabel)
     (htn : NoWrap (addrOf topologyLabel) topoBytes) (hP : addrOf poolLabel ≠ 0) {Sl lib : Nat} (hl : Sl + lib + 53664 ≤ 2097152)
-    (off : Nat) : ∃ Sc B Sw, B = Sl + 1312 ∧ B + 51888 ≤ Sw ∧
+    (off : Nat) (hR : Host.refuses := by trivial) : ∃ Sc B Sw, B = Sl + 1312 ∧ B + 51888 ≤ Sw ∧
       SpawnExternal (wrt B) Sc Sl off refAttrs noKeys Sw lib StartRefused ∧
       RuntimeContracts (wrt B) (wrt B).budget Sw (BitVec.ofNat 64 tlsBase)
         (BitVec.ofNat 64 tlsBase + addrOf workerIdDtpoffLabel) off ∧

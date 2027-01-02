@@ -111,7 +111,7 @@ theorem formSlice_append {d : DataMem} {a : BitVec 64} {fs fs2 : List FormRs} {t
 /-! ## The `Vec` built so far -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The result so far**: at `a` in `d`, a `Vec<Form>` holding `fs` in the blocks `sh`, below `2^63` bytes; the
 live blocks the entry's and `sh`'s, each handed out during the call, pairwise apart. -/
@@ -144,10 +144,10 @@ theorem buf_mem {b : Buf} {size l : Nat} (hl : l ≤ b.cap) (h0 : 0 < l) : (b.pt
   · exact List.mem_singleton_self _
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ0 σ : RtState} {m0 d1 d2 : MachineData} {v : BitVec 64}
+variable [Host] {rt : Runtime} {σ0 σ : RtState} {m0 d1 d2 : MachineData} {v : BitVec 64}
   {fs fs2 : List FormRs} {sh : FormsShape} {Sr : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A capacity that a call keeps**: room for `N` forms stays, unless `W`. -/
 theorem kept_room {W : Prop} {N c c' : Nat} {d : DataMem} {v : BitVec 64} (hN : W ∨ N ≤ c) (hk : W ∨ UsizeAt d v c)
     (h : UsizeAt d v c') : W ∨ N ≤ c' := by

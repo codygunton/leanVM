@@ -54,7 +54,7 @@ theorem byteOf_toNat {x y : BitVec 64} {t t' : Nat} (h : x.toNat / 2 ^ (8 * t) %
   simp only [UInt8.toNat_ofNat']
   exact h
 
-theorem toNat_bytes [Kraken.Labels] (E : Env) (x : Sym) {s n : Nat} (hn : n ≤ 8) :
+theorem toNat_bytes [Host] (E : Env) (x : Sym) {s n : Nat} (hn : n ≤ 8) :
     ((Sym.un (.bytes s n) .W64 x).eval E).toNat = (x.eval E).toNat / 2 ^ (8 * s) % 2 ^ (8 * n) := by
   show (NativeRustcX64.Sym.bytesOf (x.eval E) s n).toNat = _
   unfold NativeRustcX64.Sym.bytesOf
@@ -71,12 +71,12 @@ theorem digit_shift (v s n i : Nat) (hi : i < n) :
     Nat.div_div_eq_div_mul, ← Nat.pow_add, Nat.mul_add]
 
 /-- **A byte of some bytes of `x`** is `x`'s. -/
-theorem byteOf_bytes [Kraken.Labels] (E : Env) (x : Sym) {s n i : Nat} (hn : n ≤ 8) (hi : i < n) :
+theorem byteOf_bytes [Host] (E : Env) (x : Sym) {s n i : Nat} (hn : n ≤ 8) (hi : i < n) :
     byteOf ((Sym.un (.bytes s n) .W64 x).eval E) i = byteOf (x.eval E) (s + i) := by
   refine byteOf_toNat ?_
   rw [toNat_bytes E x hn, digit_shift _ _ _ _ hi]
 
-theorem toNat_cat [Kraken.Labels] (E : Env) (a r : Sym) (ha : (a.eval E).toNat < 256) :
+theorem toNat_cat [Host] (E : Env) (a r : Sym) (ha : (a.eval E).toNat < 256) :
     ((cat a r).eval E).toNat = (a.eval E).toNat + 256 * ((r.eval E).toNat % 2 ^ 56) := by
   have hr := (r.eval E).isLt
   show (BinOp.apply .add .W64 (a.eval E) (BinOp.apply .shl .W64 (r.eval E) (BitVec.ofNat 64 8))).toNat = _
@@ -91,14 +91,14 @@ theorem toNat_cat [Kraken.Labels] (E : Env) (a r : Sym) (ha : (a.eval E).toNat <
   exact Nat.mul_le_mul_left _ hX
 
 /-- **The low byte of `cat a r`** is `a`'s. -/
-theorem byteOf_cat0 [Kraken.Labels] (E : Env) (a r : Sym) (ha : (a.eval E).toNat < 256) :
+theorem byteOf_cat0 [Host] (E : Env) (a r : Sym) (ha : (a.eval E).toNat < 256) :
     byteOf ((cat a r).eval E) 0 = byteOf (a.eval E) 0 := by
   refine byteOf_toNat ?_
   rw [toNat_cat E a r ha]
   simp only [Nat.mul_zero, Nat.pow_zero, Nat.div_one, Nat.add_mul_mod_self_left]
 
 /-- **Byte `j + 1` of `cat a r`** is `r`'s byte `j`, for `j < 7`. -/
-theorem byteOf_catS [Kraken.Labels] (E : Env) (a r : Sym) (ha : (a.eval E).toNat < 256) {j : Nat}
+theorem byteOf_catS [Host] (E : Env) (a r : Sym) (ha : (a.eval E).toNat < 256) {j : Nat}
     (hj : 0 < j) (hj8 : j < 8) : byteOf ((cat a r).eval E) j = byteOf (r.eval E) (j - 1) := by
   refine byteOf_toNat ?_
   rw [toNat_cat E a r ha]
@@ -110,16 +110,16 @@ theorem byteOf_catS [Kraken.Labels] (E : Env) (a r : Sym) (ha : (a.eval E).toNat
   rw [Nat.mul_zero, Nat.pow_zero, Nat.div_one, show 8 * 7 = 56 from rfl, Nat.zero_add] at this
   exact this
 
-theorem b1_lt [Kraken.Labels] (E : Env) (t : Nat) (x : Sym) : ((b1 t x).eval E).toNat < 256 := by
+theorem b1_lt [Host] (E : Env) (t : Nat) (x : Sym) : ((b1 t x).eval E).toNat < 256 := by
   rw [b1, toNat_bytes E x (by decide)]
   exact Nat.mod_lt _ (by decide)
 
-theorem byteOf_b1 [Kraken.Labels] (E : Env) (t : Nat) (x : Sym) :
+theorem byteOf_b1 [Host] (E : Env) (t : Nat) (x : Sym) :
     byteOf ((b1 t x).eval E) 0 = byteOf (x.eval E) t := by
   rw [b1, byteOf_bytes E x (by decide) (by decide), Nat.add_zero]
 
 /-- **A byte of the copy's middle piece**: `x`'s bytes `4` to `7`, then `y`'s `0` to `3`. -/
-theorem byteOf_cpMid [Kraken.Labels] (E : Env) (x y : Sym) {j : Nat} (hj : j < 8) :
+theorem byteOf_cpMid [Host] (E : Env) (x y : Sym) {j : Nat} (hj : j < 8) :
     byteOf ((cpMid x y).eval E) j =
       if j < 4 then byteOf (x.eval E) (4 + j) else byteOf (y.eval E) (j - 4) := by
   unfold cpMid
@@ -129,7 +129,7 @@ theorem byteOf_cpMid [Kraken.Labels] (E : Env) (x y : Sym) {j : Nat} (hj : j < 8
     byteOf_b1, Nat.reduceSub, Nat.reduceAdd, ↓reduceIte, Nat.reduceLT]
 
 /-- **The copy's byte `t`** is byte `t mod 8` of the result's word `t / 8` (ghosts `42` to `44`). -/
-theorem byteOf_cp [Kraken.Labels] (E : Env) {t : Nat} (ht : t < 24) :
+theorem byteOf_cp [Host] (E : Env) {t : Nat} (ht : t < 24) :
     byteOf ((cpSym t).eval E) (cpIdx t) = byteOf ((Sym.var (42 + t / 8)).eval E) (t % 8) := by
   unfold cpSym cpIdx
   by_cases h8 : t < 8
@@ -150,7 +150,7 @@ theorem byteOf_cp [Kraken.Labels] (E : Env) {t : Nat} (ht : t < 24) :
 
 /-- **The copied `Vec`**: the frame's 24 bytes from `32` the walk's pieces (`cpSym`) make the
 result's words (ghosts `42` to `44`). -/
-theorem vecAt_copy [Kraken.Labels] {E : Env} {Sy : SState} {d : MachineData} (hm : Match E Sy d)
+theorem vecAt_copy [Host] {E : Env} {Sy : SState} {d : MachineData} (hm : Match E Sy d)
     {m0 : MachineData} {n : Nat} (hr : E.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 frameSize, n))
     (hn : 56 ≤ n) (hf : ∀ t < 24, findWrite 0 (32 + t) Sy.mem = some (cpSym t, cpIdx t)) :
     VecAt d.dmem m0 (E.vars 42).toNat (E.vars 43).toNat (E.vars 44).toNat := by

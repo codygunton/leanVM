@@ -28,7 +28,7 @@ open ProverX64V3Clmul.Execute.ExecOnce
 @[expose] public section
 
 /-- **`Ctx` with a condition on the outputs' array.** -/
-structure CtxPin [Kraken.Labels] where
+structure CtxPin [Host] where
   K : MemWalkKit
   /-- The segment workers' kit's shared reads (`Ctx.KS`). -/
   KSreads : BitVec 64 → Prop
@@ -51,7 +51,7 @@ structure CtxPin [Kraken.Labels] where
   pin : BitVec 64 → Prop := fun _ ↦ True
 
 /-- The context without the condition. -/
-def CtxPin.toCtx [Kraken.Labels] (c : CtxPin) : Ctx :=
+def CtxPin.toCtx [Host] (c : CtxPin) : Ctx :=
   ⟨c.K, c.KSreads, c.KSentries, c.E, c.rt, c.S, c.σ0, c.plan, c.prog, c.threads, c.x0, c.es0, c.bl0, c.tb0, c.m0, c.k⟩
 
 end

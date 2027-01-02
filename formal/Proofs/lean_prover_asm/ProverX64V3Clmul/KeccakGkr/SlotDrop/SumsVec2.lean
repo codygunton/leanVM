@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.KeccakGkr.SlotDrop.Slots
 public meta import ProverX64V3Clmul.KeccakGkr.SlotDrop.Slots
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverSumsVec2
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverSumsVec2
+import ProverAsm.Heavy
 
 /-!
 # The drop of a vector of one-vector `Sums` slots (x86-64)
@@ -30,7 +31,7 @@ open ProverX64V3Clmul.KeccakGkr.DropSkipBlock (VecBuf)
 abbrev L : Lay := vecL 640 8
 
 /-- **The drop's precondition**: `VecPre` for the blocks the slots free, and each slot's words. -/
-structure Sums2Pre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (cap0 p lenBV : BitVec 64)
+structure Sums2Pre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (cap0 p lenBV : BitVec 64)
     (nOut : Nat) (xs : Nat → VecBuf) (m : MachineData) : Prop
     extends VecPre L rt S σ cap0 p lenBV nOut (fun i ↦ sums2Blocks (xs i)) m where
   slots : ∀ i < lenBV.toNat, VecAt m.dmem (sb L p i) 0 (xs i)
@@ -122,7 +123,7 @@ theorem label_6_eq : label_6Offset = b9Offset := by decide +kernel
 theorem l_ok : L.Ok := vecL_ok (by decide)
 
 /-- `jle` after `cmpq $0` is taken iff the capacity's top bit is set or it is zero. -/
-theorem le0_eval [Kraken.Labels] {env : Env} {v : BitVec 64} (h : env.load 1 0 8 = v) :
+theorem le0_eval [Host] {env : Env} {v : BitVec 64} (h : env.load 1 0 8 = v) :
     le0.eval env = !!(v.msb || v == 0) := by
   simp [SBool.eval, Sym.eval, CmpOp.apply, low_W64, h, show (0#64).signed = 0 from rfl]
 
@@ -228,8 +229,6 @@ theorem drop_spec (hp : Placed code k)
 
 end
 
-/-- info: 'ProverX64V3Clmul.KeccakGkr.SlotDrop.SumsVec2.drop_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms drop_spec
+#guard_axioms drop_spec
 
 end ProverX64V3Clmul.KeccakGkr.SlotDrop.SumsVec2

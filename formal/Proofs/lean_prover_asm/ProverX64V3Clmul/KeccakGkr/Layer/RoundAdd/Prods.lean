@@ -85,9 +85,9 @@ theorem mlVal_toNat {q w s : ℕ → BitVec 64} {q' w' s' : ℕ → ℕ} (hq : �
   rw [← wordsPoly_eq_wordsAt, wordsAt_addMul (by norm_num) wq ww, eq, ew, es, ← mlSlots_poly, ← wordsPoly_carry]
   simp only [wordsPoly, mlVal, toPoly_xor', mul_add, Finset.sum_add_distrib]
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mlPairs_lt {t : ℕ} : ∀ p ∈ mlPairs t, p.1 < 6 ∧ p.2 < 3 := by
   intro p hp
   obtain ⟨a, ha, h⟩ := List.mem_flatMap.mp hp
@@ -133,13 +133,13 @@ theorem eval_mlOut {q w s : ℕ → Sym} {q' w' s' : ℕ → BitVec 64} (hq : �
 
 /-! ## `to_poly` -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem zext8_toNat (x : BitVec 64) : ((UnOp.zext .W8).apply .W32 x).toNat = x.toNat % 256 := by
   simp only [UnOp.apply, NativeRustcX64.Sym.ext, NativeRustcX64.Sym.low, Width.bits]
   simp [BitVec.toNat_setWidth]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tri_toNat {a : BitVec 64} (h : a.toNat < 256) :
     (BinOp.apply .add .W64 a (BinOp.apply .mul .W64 a (BitVec.ofNat 64 2))).toNat = 3 * a.toNat ∧
     (BinOp.apply .mul .W64 (BinOp.apply .add .W64 a (BinOp.apply .mul .W64 a (BitVec.ofNat 64 2))) (BitVec.ofNat 64 8)).toNat =

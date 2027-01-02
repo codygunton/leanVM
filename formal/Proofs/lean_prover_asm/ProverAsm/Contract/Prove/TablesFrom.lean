@@ -39,7 +39,7 @@ theorem ImageRead.vcJt {areas : List (BitVec 64 × Nat)} (h : ImageRead layoutIm
 
 omit [Host] in
 /-- A byte of the first 32 bytes of `String`'s `fmt::Write` table is one of a piece that `formatImage` lists. -/
-theorem strVt_piece [Kraken.Labels] {i : Nat} (hi : i < 32) :
+theorem strVt_piece [Host] {i : Nat} (hi : i < 32) :
     ∃ r ∈ formatImage.fixed, ∃ j < r.2, addrOf strWriteVtLabel + BitVec.ofNat 64 i = r.1 + BitVec.ofNat 64 j := by
   have h1 : (addrOf strWriteVtLabel + BitVec.ofNat 64 0, 8) ∈ formatImage.fixed :=
     mem_fixed_slot (s := (strWriteVtLabel, 0, stringDropLabel)) List.mem_cons_self

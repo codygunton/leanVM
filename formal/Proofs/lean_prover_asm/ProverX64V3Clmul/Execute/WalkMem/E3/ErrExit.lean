@@ -71,7 +71,7 @@ theorem w8113_leaf : (∀ i < 8, findWrite 1 (0 + i) w8113.S0.mem = some (.reg .
 /-! ## The staged bytes -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- `lowS`'s byte `0`: CL. -/
 theorem byteOf_lowS0 : Sym.byteOf (lowS.eval env) 0 = Sym.byteOf (env.regs .rcx) 0 := by

@@ -86,14 +86,14 @@ theorem prove_run_ends_on {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {Lc
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps)
     -- `r` is one execution from the entry, which goes on as long as the machine can step.
-    {r : Nat → MachineState} (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
+    {r : Nat → MachineState} (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
     -- The ends of the two setups on `r`.
     (hN : SetupsEnd (OrOff Et r) (OrOff Ep r) b.rt tb off) :
     ∃ n, Met r (fun L ↦ RunOut md (fun st ↦ AtStop st ∨ OrOff Et r st ∨ OrOff Ep r st) (OrOff Et r) (OrOff Ep r) Lc C₀ b tb off cd S k ks ke M t x Rp L ∧
       ∀ q ∈ L, RunStop md (OrOff Et r) (OrOff Ep r) Lc (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q → RunStop md Et Ep Lc (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q) n := by
   have h := prove_run_causes_each (C₀ := C₀) (md := md) (W := fun st ↦ AtStop st ∨ OrOff Et r st ∨ OrOff Ep r st) hLc hmd (fun _ ↦ .inl) (fun _ h ↦ .inr (.inl h)) (fun _ h ↦ .inr (.inr h)) (fun _ ↦ hN)
     hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
-  obtain ⟨n, h1, L', h2, h3⟩ := EachTrace.met (h0 ▸ h) hr
+  obtain ⟨n, h1, L', h2, h3⟩ := EachTrace.met (h0 ▸ h) hr hbase
   refine ⟨n, h1, L', h2, h3, fun q hq h ↦ ?_⟩
   obtain ⟨i, rfl⟩ : ∃ i, r i = q := by
     rcases List.mem_cons.1 (names_mem h2 hq) with rfl | h
@@ -103,8 +103,8 @@ theorem prove_run_ends_on {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {Lc
   exact h.on
 
 /-- The two setups' trusted contracts, at each stack of at least the library's. -/
-theorem setupsEnd_run {r : Nat → MachineState} {So : Nat} (hr : Trace r) (B : ProveLibraryDf b.rt b.S Sw So tb cell off) : SetupsEnd (OrOff (TopoOwn r b.rt tb) r) (OrOff (PoolOwn r b.rt tb off) r) b.rt tb off :=
-  setupsEnd_own hr B.df
+theorem setupsEnd_run {r : Nat → MachineState} {So : Nat} (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (B : ProveLibraryDf b.rt b.S Sw So tb cell off) : SetupsEnd (OrOff (TopoOwn r b.rt tb) r) (OrOff (PoolOwn r b.rt tb off) r) b.rt tb off :=
+  setupsEnd_own hr hbase B.df
 
 /-- **One execution of Prove, where a stop inside a setup has its call in the same execution** (`TopoOwn`, `PoolOwn`). -/
 theorem prove_run_own {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode}
@@ -125,10 +125,10 @@ theorem prove_run_own {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode}
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps)
     -- `r` is one execution from the entry, which goes on as long as the machine can step.
-    {r : Nat → MachineState} (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) :
+    {r : Nat → MachineState} (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) :
     ∃ n, Met r (fun L ↦ RunOut md (fun st ↦ AtStop st ∨ OrOff (TopoOwn r b.rt tb) r st ∨ OrOff (PoolOwn r b.rt tb off) r st) (OrOff (TopoOwn r b.rt tb) r) (OrOff (PoolOwn r b.rt tb off) r) AllocCause C₀ b tb off cd S k ks ke M t x Rp L ∧
       ∀ q ∈ L, RunStop md (OrOff (TopoOwn r b.rt tb) r) (OrOff (PoolOwn r b.rt tb off) r) AllocCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q → RunStop md (TopoOwn r b.rt tb) (PoolOwn r b.rt tb off) AllocCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q) n :=
-  prove_run_ends_on hasAlloc_alloc hmd hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts hr h0 (setupsEnd_run hr B)
+  prove_run_ends_on hasAlloc_alloc hmd hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts hr hbase h0 (setupsEnd_run hr hbase B)
 
 end
 

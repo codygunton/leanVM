@@ -27,7 +27,7 @@ theorem stopsOk_false [Kraken.Labels] : StopsOk (fun _ ↦ False) :=
 
 /-- **The wait's slots `F + 8` and `F + 24`** (`Quiet.Ctx` with offsets `[8, 24]` at the view `md` of `drain`'s call, RSP
 `F - 8`): in the call's stack, off `drain`'s. -/
-theorem xwait_slots [Kraken.Labels] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
+theorem xwait_slots [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
     (h : AppendCallPre rt S Sw Sd C m) {p : BitVec 64} {md : MachineData} (hrsp : rspOf md = C.F - 8#64) {q : BitVec 64}
     (hq : (⟨p, md, .r13, [8, 24]⟩ : Quiet.Ctx).Slot q) :
     scratchRet m (S + 224) q ∧ ¬ scratchRet md (Sd + drainFrame) q := by

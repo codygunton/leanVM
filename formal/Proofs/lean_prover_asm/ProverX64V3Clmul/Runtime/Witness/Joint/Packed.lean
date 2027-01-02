@@ -26,6 +26,7 @@ def mPacked : MachineData where
   regs := { r9 := 0x1040, rbp := 96, r13 := 1 }
   zmms := { zmm1 := 0xc3d8eef59982b4af6c77415a362d1b00c3d8eef59982b4af6c77415a362d1b00#512 }
   dmem := dPacked
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem dPacked_get (p : BitVec 64) :
     dPacked.get? p = if (p - 0x1000#64).toNat < 192 then some 0 else none := by

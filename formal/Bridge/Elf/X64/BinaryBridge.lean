@@ -220,7 +220,7 @@ def extractX64LabelAddend : ConstExpr → Option (Label × Int)
 /-- Extract any RIP-relative `.rodata` label reference from a matched `(expected, decoded)` `AddrExpr` pair. -/
 def extractRipAddrRef (nextPc : Nat) (a1 a2 : AddrExpr) : Option (Label × Nat) :=
   match a1, a2 with
-  | ⟨some .rip, _, d1⟩, ⟨some .rip, _, .int64 disp⟩ =>
+  | ⟨some .rip, _, d1, none⟩, ⟨some .rip, _, .int64 disp, none⟩ =>
     match extractX64LabelAddend d1 with
     | some (lbl, addend) =>
       let absAddr := (Int64.ofNat nextPc + disp).toBitVec.toNat
@@ -238,8 +238,8 @@ def gotSymOf? (l : Label) : Option Label :=
 `AddrExpr` pair, as the symbol and the slot's address. -/
 def extractGotAddrRef (nextPc : Nat) (a1 a2 : AddrExpr) : Option (Label × Nat) :=
   match a1, a2 with
-  | ⟨some .rip, _, .sub (.label lbl) .after_current_instruction⟩, ⟨some .rip, _, .int64 disp⟩
-  | ⟨some .rip, _, .label lbl⟩, ⟨some .rip, _, .int64 disp⟩ =>
+  | ⟨some .rip, _, .sub (.label lbl) .after_current_instruction, none⟩, ⟨some .rip, _, .int64 disp, none⟩
+  | ⟨some .rip, _, .label lbl, none⟩, ⟨some .rip, _, .int64 disp, none⟩ =>
     (gotSymOf? lbl).map fun sym => (sym, (Int64.ofNat nextPc + disp).toBitVec.toNat)
   | _, _ => none
 
@@ -592,11 +592,13 @@ theorem verifyX64Elf_bytes {spec : X64ElfSpec} {elfBytes : ByteArray} {lay : X64
   rw [verifyX64Elf_structuralOk hok] at hok
   simpa using hok
 
-/-- Construct a valid Kraken `Host` from any structurally certified x86-64 layout. -/
+/-- Construct a valid Kraken `Host` from any structurally certified x86-64 layout, for the thread whose FS base is `tp`. The file does not say what that base is, so a theorem on a linked file is for each `tp`:
+then it speaks of each state, by the host with that state's base. There is no C library beside the program: the code has to call none. `refuses` is `True`: no cause of a refused request is claimed on this host. -/
 @[instance_reducible]
-def mkX64Host (spec : X64ElfSpec) (lay : X64ElfLayout) (hst : lay.structuralOk spec = true) :
+def mkX64Host (spec : X64ElfSpec) (lay : X64ElfLayout) (hst : lay.structuralOk spec = true) (tp : UInt64) :
     Host where
   prog := lay.flatProg spec
+  tp := tp
   layout := (lay.flatLayout spec).toLayout _
   addr_determines_offset := by
     rw [Sizes.toLayout_apply]
@@ -607,6 +609,14 @@ def mkX64Host (spec : X64ElfSpec) (lay : X64ElfLayout) (hst : lay.structuralOk s
       simp only [X64ElfLayout.structuralOk, Bool.and_eq_true] at hst'
       exact flatSecsOk_addr_determines_offset (Const := ConstExpr) (lay.flatLayout spec)
         (.int64 0) (lay.sortedSections spec) hne rfl hst'.1.2
+  library := .none _ _
+  refuses := True
+  secs := flatSecRanges (lay.sortedSections spec)
+  secs_law := by
+    rw [Sizes.toLayout_apply]
+    have hst' := hst
+    simp only [X64ElfLayout.structuralOk, Bool.and_eq_true] at hst'
+    exact flatSecRanges_law (lay.flatLayout spec) (.int64 0) (lay.sortedSections spec) rfl hst'.1.2
 
 private theorem mkX64Host_nodup (spec : X64ElfSpec) (lay : X64ElfLayout)
     (hst : lay.structuralOk spec = true) :
@@ -664,14 +674,14 @@ private theorem mem_of_lookupGot {lay : X64ElfLayout} {l : Label} {a : Nat}
 
 /-- A section `[.label l, …]` of the sorted sections puts `l` at the section's address. -/
 private theorem label_of_headSec (spec : X64ElfSpec) (lay : X64ElfLayout)
-    (hst : lay.structuralOk spec = true) {s : FlatSec Instr ConstExpr}
+    (hst : lay.structuralOk spec = true) (tp : UInt64) {s : FlatSec Instr ConstExpr}
     (hs : s ∈ lay.sortedSections spec) {l : Label} {rest : Program} (hp : s.prog = .label l :: rest) :
-    @Kraken.Labels.label! (@instLabelsOfHost (mkX64Host spec lay hst)) l = Int64.ofNat s.vaddr := by
+    @Kraken.Labels.label! (@instLabelsOfHost (mkX64Host spec lay hst tp)) l = Int64.ofNat s.vaddr := by
   have hst' := hst
   simp only [X64ElfLayout.structuralOk, Bool.and_eq_true, decide_eq_true_eq] at hst'
   obtain ⟨⟨_, hflatOk⟩, _⟩ := hst'
   have hnodup := mkX64Host_nodup spec lay hst
-  let host := mkX64Host spec lay hst
+  let host := mkX64Host spec lay hst tp
   let secs := lay.sortedSections spec
   obtain ⟨m, hm, hsec_eq⟩ := List.mem_iff_getElem.mp hs
   have hinf : secs[m].prog.IsInfixAt host.prog (flatOffsetOf secs m) :=
@@ -701,8 +711,8 @@ that `mkX64Host` builds from `spec` and `lay` holds every code function of `spec
 (`Placed`), resolves every `.rodata` label to its address in `lay.rodataAddrs`, and resolves the
 GOT slot label of each symbol of `lay.gotAddrs` (`gotLabel`) to its slot's address. -/
 theorem X64ElfLayout.structuralOk_layout (spec : X64ElfSpec) (lay : X64ElfLayout)
-    (hst : lay.structuralOk spec = true) :
-    let host := mkX64Host spec lay hst
+    (hst : lay.structuralOk spec = true) (tp : UInt64) :
+    let host := mkX64Host spec lay hst tp
     (∀ i (hi : i < spec.codeFns.length), ∃ k, @Placed host spec.codeFns[i].2 k) ∧
     (∀ j (hj : j < spec.rodataSecs.length),
       @Kraken.Labels.label! (@instLabelsOfHost host) spec.rodataSecs[j].1 =
@@ -714,7 +724,7 @@ theorem X64ElfLayout.structuralOk_layout (spec : X64ElfSpec) (lay : X64ElfLayout
   simp only [X64ElfLayout.structuralOk, Bool.and_eq_true, decide_eq_true_eq] at hst'
   obtain ⟨⟨⟨⟨⟨hlenC, hlenS⟩, hlenR⟩, _⟩, hflatOk⟩, _⟩ := hst'
   have hnodup := mkX64Host_nodup spec lay hst
-  let host := mkX64Host spec lay hst
+  let host := mkX64Host spec lay hst tp
   let secs := lay.sortedSections spec
   refine ⟨?_, ?_, fun l a hl => ?_⟩
   · intro i hi
@@ -739,9 +749,9 @@ theorem X64ElfLayout.structuralOk_layout (spec : X64ElfSpec) (lay : X64ElfLayout
       have hj' : j < lay.rodataAddrs.length := by omega
       simp [List.getD, hj']
     rw [hgetD]
-    exact label_of_headSec spec lay hst ((mem_sortByVaddr _ _).mpr (mem_rawSections_rodata spec lay hlenR hj))
+    exact label_of_headSec spec lay hst tp ((mem_sortByVaddr _ _).mpr (mem_rawSections_rodata spec lay hlenR hj))
       (rest := [_]) rfl
-  · exact label_of_headSec spec lay hst
+  · exact label_of_headSec spec lay hst tp
       ((mem_sortByVaddr _ _).mpr (mem_rawSections_got spec lay (mem_of_lookupGot hl))) (rest := [_]) rfl
 
 /-- **Layout theorem for `verifyX64Elf`.** If `verifyX64Elf` accepts `lay`, the `Host` that
@@ -752,16 +762,16 @@ so the theorem is a fact about the layout `lay` and says nothing about `elfBytes
 of `verifyX64ElfBytes` (decoded instructions, `.rodata` contents, GOT relocations, segment
 permissions) are executable checks that no theorem uses. -/
 theorem verifyX64Elf_layout (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLayout)
-    (hok : verifyX64Elf spec elfBytes lay = .ok ()) :
+    (hok : verifyX64Elf spec elfBytes lay = .ok ()) (tp : UInt64) :
     let hst := verifyX64Elf_structuralOk hok
-    let host := mkX64Host spec lay hst
+    let host := mkX64Host spec lay hst tp
     (∀ i (hi : i < spec.codeFns.length), ∃ k, @Placed host spec.codeFns[i].2 k) ∧
     (∀ j (hj : j < spec.rodataSecs.length),
       @Kraken.Labels.label! (@instLabelsOfHost host) spec.rodataSecs[j].1 =
         Int64.ofNat (lay.rodataAddrs.getD j 0)) ∧
     (∀ l a, lay.lookupGot l = some a →
       @Kraken.Labels.label! (@instLabelsOfHost host) (gotLabel l) = Int64.ofNat a) :=
-  X64ElfLayout.structuralOk_layout spec lay (verifyX64Elf_structuralOk hok)
+  X64ElfLayout.structuralOk_layout spec lay (verifyX64Elf_structuralOk hok) tp
 
 /-- Soundness of the self-discovering entry point `checkLinkedElfX64`. -/
 theorem checkLinkedElfX64_verify {spec : X64ElfSpec} {elfBytes : ByteArray}

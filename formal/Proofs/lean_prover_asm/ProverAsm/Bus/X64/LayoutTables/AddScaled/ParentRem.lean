@@ -42,7 +42,7 @@ theorem rem_arith : ∀ a < 16, ∀ b < 4, ∀ c < 4,
   decide +kernel
 
 /-- **A child's link words a leaf wrote**: the parent (the ghost `v`) at 0, the index `J` at 536. -/
-theorem relink_leaf [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m) {r : Nat}
+theorem relink_leaf [Host] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m) {r : Nat}
     {cA : BitVec 64} (hb : env.regions[r]? = some (cA, 544)) {x : Sym} {J : Nat} (hJ : J < 2 ^ 16)
     (hx : x.eval env = BitVec.ofNat 64 J) {v : Nat} (w0 : ∀ t < 8, findWrite r (0 + t) Sy.mem = some (.var v, t))
     (w536 : ∀ t < 2, findWrite r (536 + t) Sy.mem = some (x, t)) :
@@ -53,7 +53,7 @@ theorem relink_leaf [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} 
   exact this
 
 /-- **A child's link words**, the bytes a relink writes. -/
-theorem relink_lim [Kraken.Labels] {env : Env} {r : Nat} {cA : BitVec 64} (hb : env.regions[r]? = some (cA, 544))
+theorem relink_lim [Host] {env : Env} {r : Nat} {cA : BitVec 64} (hb : env.regions[r]? = some (cA, 544))
     (hnw : NoWrap cA 544) {q : BitVec 64} (h : InLim env [(r, 536, 538), (r, 0, 8)] q) :
     InW cA [(0, 8), (536, 2)] q := by
   obtain ⟨qq, hq, b', sz, hb', h1, h2⟩ := h
@@ -65,7 +65,7 @@ theorem relink_lim [Kraken.Labels] {env : Env} {r : Nat} {cA : BitVec 64} (hb : 
     exact inW_link hnw (by omega)
 
 /-- A byte of a child's region of a cut, in its first 544 bytes. -/
-theorem child_range [Kraken.Labels] {env : Env} {r : Nat} {cA : BitVec 64} (hb : env.regions[r]? = some (cA, 544))
+theorem child_range [Host] {env : Env} {r : Nat} {cA : BitVec 64} (hb : env.regions[r]? = some (cA, 544))
     (hnw : NoWrap cA 544) {qq : Nat × Nat × Nat} (hqq : qq.1 = r ∧ qq.2.2 ≤ 544) {b' : BitVec 64} {sz : Nat}
     (hb' : env.regions[qq.1]? = some (b', sz)) {q : BitVec 64} (h1 : b'.toNat + qq.2.1 ≤ q.toNat)
     (h2 : q.toNat < b'.toNat + qq.2.2) : InRange cA 544 q := by
@@ -83,7 +83,7 @@ theorem lenByte_of {m0 : MachineData} (hnw : NoWrap (reg m0 .rdi) 24) {q : BitVe
   omega
 
 /-- **`self`'s length one more**, as an exit to `v` writes it. -/
-theorem len_wrote [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
+theorem len_wrote [Host] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
     {a : BitVec 64} (hb5 : env.regions[5]? = some (a, 24)) {w : Nat} (hw : UsizeAt env.mem0 (off a 16) w)
     (hw1 : w + 1 < 2 ^ 64)
     (hwr : ∀ t < 8, findWrite 5 (16 + t) Sy.mem = some (.bin .add .W64 (.load 5 16 8) (.lit 1), t)) :

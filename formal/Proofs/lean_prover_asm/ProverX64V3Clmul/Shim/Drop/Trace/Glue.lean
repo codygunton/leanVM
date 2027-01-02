@@ -107,7 +107,7 @@ theorem rowSetOk_cap {d : DataMem} {T : BitVec 64} (h : RowSetOk d T) : CapOk d 
 
 /-- **The chunks' headers lie in the block at their buffer**: a read inside a block of `bl` that
 meets the block at its start is inside that block, two live blocks being apart. -/
-theorem rowsOk_glue [Kraken.Labels] {σ : RtState} {d : DataMem} {T : BitVec 64} {bl : List Blk}
+theorem rowsOk_glue [Host] {σ : RtState} {d : DataMem} {T : BitVec 64} {bl : List Blk}
     (hA : bl.map (·.1) = traceFree d T) (hlive : ∀ b ∈ bl, b ∈ σ.live ∧ 0 < b.2) (hdis : LiveDisjoint σ)
     (hk : bl.Pairwise fun b b' ↦ b.1 ≠ b'.1) (hok : RowSetOk d T)
     (hr : ∀ r ∈ rowSetReads d T, ∃ b ∈ bl, Within r.1 r.2 b.1 b.2) : RowsOk (szOf bl) d T := by

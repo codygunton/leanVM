@@ -37,7 +37,7 @@ def c432 : Cut2 where
   regs := [(.rsp, .ptr 0 8), (.r9, .var 78), (.r12, .var 4), (.r13, .var 40), (.r14, .var 45), (.r15, .var 2),
     (.rbp, .var 8)]
   words := sampW
-  dirty := dirtyF ++ [(7, 0, 240)]
+  dirty := dirtyE ++ [(7, 0, 240)]
   born := [7]
   aliases := [(.var 30, 7, 0)]
   labels := labsF
@@ -121,7 +121,7 @@ theorem LysAt.rtCall (h : BalanceEntry rt S σ0 a m0) {Sr : Nat} (hSr : Sr + fsz
       (rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact hbyte hnb33 _ (by omega))
   · obtain ⟨l0, l2, l3, lu, lb⟩ := hlays j hj
     refine ⟨l0, l2, l3, usizesAt_of_eq lu fun i hi => ?_,
-      lb.imp id fun hb => ⟨hlive _ hb.1, hnew hb.2⟩⟩
+      lb.imp id fun hb => ⟨⟨hlive _ hb.1.1, hb.1.2⟩, hnew hb.2⟩⟩
     rw [offsets_len] at hi
     rcases lb with he | ⟨-, hb⟩
     · rw [he] at hi; exact absurd hi (Nat.not_lt_zero _)
@@ -145,27 +145,26 @@ theorem gC_rax79 [Kraken.Labels] (env : Env) (d : MachineData) {i : Nat} (hi : i
 /-- **`w`'s `malloc`** (432 to 437): `w`'s block, null or a new live block apart from the others. -/
 theorem malloc432 (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr)
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) (hSr : Sr + fsz ≤ S)
-    {Q : (Nat → BitVec 64) → Prop} (hQ : ∀ g g' : Nat → BitVec 64, (∀ i < 78, g' i = g i) → Q g → Q g') {n : Nat}
+    {Q : (Nat → BitVec 64) → Prop} (hQ : ∀ g g' : Nat → BitVec 64, (∀ i < 79, g' i = g i) → Q g → Q g') {n : Nat}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c432 (P432 rt σ0 m0 a Q n) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually (step1 Host.exe) (fun st' => ∃ c, Reaches st c ∧ Returned k 436 "malloc" c st' ∧ ∃ g',
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c437 (P437 rt σ0 m0 a Q n) g' st' (rtRel σ0.own)) st := by
   have hfz : fsz = 2464 := rfl
   obtain ⟨hS0, hS1⟩ := stack_facts h.toBalanceEntry
   obtain ⟨⟨σ, hL, hpk⟩, hq⟩ := hA.p
   have hrc := rc_kept h hS hA (rest := [(30, 240)]) rfl rfl fun q hq => by
-    simp only [c432, dirtyF, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hq
-    rcases hq with rfl | rfl | rfl
+    simp only [c432, dirtyE, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl
     · exact .inl ⟨rfl, by decide⟩
-    · exact .inr (.inl ⟨rfl, le_refl _⟩)
     · exact .inr (.inr ⟨by decide, 30, 240, rfl, le_refl _⟩)
   have hfs : FsAt st.data.dmem (psOf m0) a.ps.sponge := by
     obtain ⟨B, hB, hat⟩ := (pre_ps h.toBalanceEntry).1.1
     refine ⟨B, hB, fun i hi => ?_⟩
     have h240 := ProverAsm.Transcript.X64Tier.stateBytes_length hB
     rw [hpk.2.1 _ (ps240_in (ProverAsm.Transcript.X64Tier.inRange_add _ (by omega))), hat i hi]
-  refine At2.walk hp hA (cuts := cutsS) (jt := jumpTargets) w432 ⟨rfl, trivial⟩
-    ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  refine At2.walkReach hp hA (cuts := cutsS) (jt := jumpTargets) w432 ⟨rfl, trivial⟩
+    ⟨fun st1 ⟨hm, _, hpc⟩ hreach => ?_, trivial⟩
   have h0 : c432.rs[0]? = some (17, fsz + 72) := rfl
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hk0 : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem := hA.kept.trans hk1
@@ -200,11 +199,11 @@ theorem malloc432 (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr)
     · rw [Cut.regions_get, List.getElem?_eq_none] at hrA
       · cases hrA
       · simp only [c432, rsS, rsF_eq, List.length_append, List.length_cons, List.length_nil]; omega
-  refine Eventually.mono (At2.call (B := c437) (H' := Hp σ0 m0) (P' := P437 rt σ0 m0 a Q n) hA hm hpc (hmal σ)
+  refine Eventually.mono (eventually_reaches (At2.call (B := c437) (H' := Hp σ0 m0) (P' := P437 rt σ0 m0 a Q n) hA hm hpc (hmal σ)
     ⟨hPc, by rw [hrdi]; decide, ProverAsm.Runtime.CallRule.of_sub h.toBalanceEntry.align hrsp (by decide) (hm.df.trans hL.1)⟩ rfl (σ := []) (res := [(.rax, 79)]) (resM := []) (p := 8) (lim :=
       limE) (clim := [])
-    (cp := []) (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ False ∨ (st1.data.dmem.get? q).isNone) e432.1 ?_)
-    fun st2 h2 => ⟨_, h2⟩
+    (cp := []) (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ False ∨ (st1.data.dmem.get? q).isNone) e432.1 ?_))
+    fun st2 ⟨h2, hr2⟩ => ⟨st1, hreach, ⟨hpc.1, hpc.2, hr2, h2.pc.trans hpc.2.symm, by rw [cut_rsp h2 rfl rfl, hrsp]⟩, _, h2⟩
   rintro st2 ⟨⟨σ1, hal⟩, hdf2⟩
   have hpost := hal.1
   rw [hrdi] at hal
@@ -217,12 +216,12 @@ theorem malloc432 (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr)
     · exact hk0.isNoneRt h1
     · exact h1.elim⟩
   have hlive : ∀ b ∈ σ.live, b ∈ σ1.live := fun b hb => by
-    rcases hal.2.1 with ⟨-, hl⟩ | ⟨-, -, -, hl⟩ <;> rw [hl]
+    rcases hal.2.1 with ⟨-, hl, -⟩ | ⟨-, -, -, hl⟩ <;> rw [hl]
     · exact hb
     · exact List.mem_cons_of_mem _ hb
   have hpk2 := (hpk.leaf h.toBalanceEntry hS hA h0 hm hw).rtCall h.toBalanceEntry hSr hrt1 hrsp hpost (fun _ _ h => h)
       hlive hk0 hal.2.2 fun b hb => by
-        rcases hal.2.1 with ⟨-, hl⟩ | ⟨-, hH, -, hl⟩ <;> rw [hl] at hb
+        rcases hal.2.1 with ⟨-, hl, -⟩ | ⟨-, hH, -, hl⟩ <;> rw [hl] at hb
         · exact .inl hb
         rcases List.mem_cons.mp hb with rfl | hb
         swap
@@ -247,8 +246,8 @@ theorem malloc432 (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr)
       rw [Cut.regions_get, show c437.rs = rsS from rfl, rsS_eq]; rfl) |>.trans ?_) h.align (by omega)
     rw [e' 17 (by decide)]
     exact base17 hA
-  rcases hal.2.1 with ⟨h0', -⟩ | ⟨h0', hH, -, hl⟩
-  · exact .inl (e79.trans h0')
+  rcases hal.2.1 with ⟨h0', -, hr⟩ | ⟨h0', hH, -, hl⟩
+  · exact .inl ⟨e79.trans h0', hr⟩
   have hnbw : NewBlk σ0 m0 σ1 st2.data (g' 79) 384 := by
     rw [e79]
     refine ⟨hH.1, hH.2.1, fun i hi => ⟨?_, (hH.2.2 i hi).2.1⟩⟩
@@ -266,9 +265,9 @@ theorem malloc432 (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr)
   have hL2 := (hL.rtCall h.toBalanceEntry hSr hs1 (hm.kept_ro hA.wf) hrsp hpost (fun _ h => h.elim) hrt2 hlive
       hdf2).congr
     (le_refl _) fun i hi => e' i (by omega)
-  refine .inr ⟨σ1, ⟨hL2, hpk2.s, by rw [e79, hl]; exact List.mem_cons_self, hnbw,
+  refine .inr ⟨by rw [e79]; exact h0', σ1, ⟨hL2, hpk2.s, by rw [e79, hl]; exact List.mem_cons_self, hnbw,
     ⟨by rw [e' 33 (by decide)]; exact hdis _ hL.2.2.2.2.2.2.2.2.1, fun l hl hne => by
-      rw [e' _ (by omega)]; exact hdis _ ((hL.2.2.2.2.2.2.2.2.2.2 l hl).2.2.2.2.resolve_left hne).1⟩,
+      rw [e' _ (by omega)]; exact hdis _ ((hL.2.2.2.2.2.2.2.2.2.2 l hl).2.2.2.2.resolve_left hne).1.1⟩,
     hQ g g' (fun i hi => e' i (by omega)) hq, fun i hi => ?_⟩, ?_, fun i hi => absurd hi (Nat.not_lt_zero _)⟩
   · have hi' : i < rcSize := (show ProverAsm.Statement.Keccak.rcBytes.length = rcSize from rfl) ▸ hi
     obtain ⟨hoff, hown, -⟩ := rc_region h.toBalanceEntry
@@ -286,16 +285,20 @@ theorem malloc432 (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr)
     have h240 := ProverAsm.Transcript.X64Tier.stateBytes_length hB
     rw [hpk2.2.1 _ (ps240_in (ProverAsm.Transcript.X64Tier.inRange_add _ (by omega))), hat i hi]
 
-/-- **The samples from `check_bus_shape`** (432 to 776): `w`'s block, then seventeen draws, or a stop. -/
+/-- **The samples from `check_bus_shape`** (432 to 776): `w`'s block, then seventeen draws, or the exit of its refused
+allocation `r`. -/
 theorem samples_from432 (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr) (hD : DuplexSpec)
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) (hSr : Sr + fsz ≤ S)
     (hDS : duplexStack + fsz ≤ S) {Q : (Nat → BitVec 64) → Prop}
-    (hQ : ∀ g g' : Nat → BitVec 64, (∀ i < 78, g' i = g i) → Q g → Q g') {n : Nat} {g : Nat → BitVec 64}
+    (hQ : ∀ g g' : Nat → BitVec 64, (∀ i < 79, g' i = g i) → Q g → Q g') {n : Nat} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c432 (P432 rt σ0 m0 a Q n) g st
     (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g',
+    Eventually (step1 Host.exe) (fun st' => (∃ c r, Reaches st c ∧ Returned k 436 "malloc" c r ∧ NativeRustcX64.reg r.data .rax = 0 ∧
+        Reaches r st' ∧ VecExit st') ∨ ∃ g',
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) cB (PSm rt σ0 m0 a Q n 17) g' st' (rtRel σ0.own)) st :=
-  Eventually.bind (malloc432 hp hmal h hS hSr hQ hA) fun _ ⟨_, hB⟩ => samples_step hp hD h.toBalanceEntry hS hDS hQ hB
+  Eventually.bind (malloc432 hp hmal h hS hSr hQ hA) fun r ⟨c, h1, h2, _, hB⟩ =>
+    (eventually_reaches (samples_step hp hD h.toBalanceEntry hS hDS hQ hB)).mono fun _ ⟨h3, h4⟩ =>
+      h3.imp_left fun h3 => ⟨c, r, h1, h2, h3.1, h4, h3.2⟩
 
 end
 

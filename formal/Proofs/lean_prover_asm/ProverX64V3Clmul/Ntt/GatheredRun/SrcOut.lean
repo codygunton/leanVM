@@ -35,7 +35,7 @@ def envU (b pass : BitVec 64) (d : MachineData) : Env :=
   { Env.ofMachine d [(b, 520), (pass, 193)] with roRegions := [1] }
 
 /-- **What the way to a copy reads**: the frame's words, the pass's words. -/
-structure PlainPre [Kraken.Labels] (c : PlainOut) (d : DataMem) (b pass s v12 : BitVec 64) (R n : Nat)
+structure PlainPre [Host] (c : PlainOut) (d : DataMem) (b pass s v12 : BitVec 64) (R n : Nat)
     (Stk Rd : BitVec 64 → Prop) : Prop where
   pmap : Mapped d pass 193
   pnw : NoWrap pass 193
@@ -104,7 +104,7 @@ theorem div_reg [Host] {k i : Nat} {Rd Wr : BitVec 64 → Prop} {st : MachineSta
   · exact congrArg (fun d : DataMem => d.get? q) (hm.dmem_eq_ro hwf rfl)
 
 section
-variable [Kraken.Labels] {env : Env} {x y : Sym} {m n : Nat}
+variable [Host] {env : Env} {x y : Sym} {m n : Nat}
 
 /-- A number that is not 0 does not pass the test for 0. -/
 theorem cZeroO_eval (hx : x.eval env = BitVec.ofNat 64 n) (h0 : 0 < n) (hn : n < 2 ^ 64) :
@@ -190,7 +190,7 @@ theorem envU_acc {d : MachineData} (E : SpreadEnv d0 x s b R n I S Stk Rd Wr)
 
 omit [Host] in
 /-- A word that the way reads, from the frame (region 0) or the pass (region 1). -/
-theorem envU_load [Kraken.Labels] {d : MachineData} (hd : ∀ q, d.dmem.get? q = d0.get? q) {o v : Nat} :
+theorem envU_load [Host] {d : MachineData} (hd : ∀ q, d.dmem.get? q = d0.get? q) {o v : Nat} :
     (WordAt d0 (b + BitVec.ofNat 64 o) 8 v → (envU b pass d).load 0 o 8 = BitVec.ofNat 64 v) ∧
       (WordAt d0 (pass + BitVec.ofNat 64 o) 8 v → (envU b pass d).load 1 o 8 = BitVec.ofNat 64 v) :=
   ⟨fun h => ProverX64V3Clmul.Trace.eval_load (h.of_agree fun _ _ => hd _),

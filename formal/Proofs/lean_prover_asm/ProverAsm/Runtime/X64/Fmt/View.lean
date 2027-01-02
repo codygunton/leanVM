@@ -29,7 +29,7 @@ set_option Elab.async false
 /-- **The bytes that a run of these functions may use**: `rd` those that its own steps read, `wr` those that they write,
 `stk` the stack, for the runtime's functions too, and `fr` the runtime's memory at the entry with what was not data
 memory then, where the buffer lies: only the runtime's functions write there. -/
-class View [Kraken.Labels] where
+class View [Host] where
   rd : BitVec 64 → Prop
   wr : BitVec 64 → Prop
   stk : BitVec 64 → Prop
@@ -40,7 +40,7 @@ class View [Kraken.Labels] where
 
 /-- `tr` takes the steps that read and write only the view's bytes. -/
 class TakesV [Host] [View] (tr : Steps) : Prop where
-  lift : ∀ s P, step1Acc View.rd View.wr Host.exe s P → tr s P
+  lift : ∀ s P, step1Acc View.rd View.wr Host.exe s P → Eventually tr P s
 
 /-- **The library under `tr`**, with `S` bytes of stack, for a caller whose live blocks are `L` and its buffer: the
 allocator's calls, and `memcpy` into the buffer. -/
@@ -49,14 +49,14 @@ structure LibV [Host] [View] (tr : Steps) (rt : Runtime) (S : Nat) (L : List (Bi
     (fun m ↦ (RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ CallRule m) ∧ σ.live = L ∧
       (∀ q, scratchRet m S q → View.stk q) ∧ ∀ q, σ.own q → View.fr q)
     (fun m m' ↦ (∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
-      (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false)
+      (MallocAligned (reg m .rdi).toNat) Host.refuses) ∧ m'.df = false)
   realloc : ∀ σ n0, SpecR tr (Kraken.label! "realloc")
     (fun m ↦ (RtPre rt S σ m ∧ (reg m .rdi, n0) ∈ σ.live ∧ Mapped m.dmem (reg m .rdi) n0 ∧
       NoWrap (reg m .rdi) n0 ∧ (∀ i < n0, ¬ scratchRet m S (reg m .rdi + BitVec.ofNat 64 i)) ∧
       0 < (reg m .rsi).toNat ∧ CallRule m) ∧ σ.live = (reg m .rdi, n0) :: L ∧
       (∀ q, scratchRet m S q → View.stk q) ∧ (∀ q, σ.own q → View.fr q) ∧ ∀ q, InRange (reg m .rdi) n0 q → View.fr q)
     (fun m m' ↦ let p := reg m .rdi; let n := (reg m .rsi).toNat; let q := reg m' .rax
-      (∃ σ', ((q = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∨
+      (∃ σ', ((q = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧ Host.refuses) ∨
         (q ≠ 0 ∧ RtPostRel rt S σ σ' (InRange p n0) (InRange p n0) m m' ∧ Handed S σ σ' (InRange p n0) m m' q n ∧
           MallocAligned n q ∧ BytesAt m'.dmem q (bytesOf m.dmem p (min n0 n)) ∧
           σ'.live = (q, n) :: σ.live.erase (p, n0))) ∧ HoleKept m m') ∧ m'.df = false)
@@ -77,7 +77,7 @@ structure AtF [Host] [View] (k : Nat) (m0 : MachineData) (F : Nat) (Out : BitVec
     View.wr (b + BitVec.ofNat 64 i)
 
 /-- A region that a function uses besides its frame (`Own`), in the view. -/
-def OwnV [Kraken.Labels] [View] (σ0 : RtState) (S F : Nat) (X : BitVec 64 → Prop) (m0 : MachineData) (x : BitVec 64 × Nat) : Prop :=
+def OwnV [Host] [View] (σ0 : RtState) (S F : Nat) (X : BitVec 64 → Prop) (m0 : MachineData) (x : BitVec 64 × Nat) : Prop :=
   Own σ0 S F X m0 x ∧ ∀ i < x.2, View.rd (x.1 + BitVec.ofNat 64 i)
 
 end
@@ -125,7 +125,7 @@ theorem entryV (hpre : RtPre rt S σ0 m0) (hF : F ≤ S) (hX : ∀ p, X p → ¬
 
 omit [Host] [View] in
 /-- **A GOT slot** is the function's to read (`own_got`), in the view. -/
-theorem own_gotV [Kraken.Labels] [View] (hpre : RtPre rt S σ0 m0) (hF : F ≤ S)
+theorem own_gotV [Host] [View] (hpre : RtPre rt S σ0 m0) (hF : F ≤ S)
     (hX : ∀ p, X p → ∀ l ∈ runtimeSyms, ∀ i < 8, p ≠ gotAddr l + BitVec.ofNat 64 i) {l : Label}
     (hl : l ∈ runtimeSyms) (hne : l ≠ "__tls_get_addr" := by decide) : OwnV σ0 S F X m0 (gotAddr l, 8) :=
   ⟨own_got hpre hF hX hl, View.got l hl hne⟩

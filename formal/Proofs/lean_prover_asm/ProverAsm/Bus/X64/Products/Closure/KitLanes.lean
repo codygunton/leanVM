@@ -137,7 +137,7 @@ theorem onesGroup_eq :
 
 /-- **A walk's writes of twelve words** (`findWrite`, register `k`'s qword `j` at `o + 32 k + 8 j` of
 region `r`): the words at the leaf. -/
-theorem wordsAt_of_writes [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem wordsAt_of_writes [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {r n o : Nat} {b : BitVec 64} (hb : env.regions[r]? = some (b, n)) (hn : o + 96 ≤ n)
     {sy : Fin 3 → Fin 4 → Sym}
     (hfw : ∀ (k : Fin 3) (j : Fin 4) (t : Nat), t < 8 →

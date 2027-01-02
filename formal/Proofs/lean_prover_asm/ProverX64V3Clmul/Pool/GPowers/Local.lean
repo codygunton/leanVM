@@ -17,7 +17,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Pool
 public section
 
 /-- **The job's invariant needs only what the trampoline reads, and the job's bytes mapped.** -/
-theorem gPowersInv_of_mapped [Kraken.Labels] {data e v base : BitVec 64} {n : Nat} {d d' : DataMem}
+theorem gPowersInv_of_mapped [Host] {data e v base : BitVec 64} {n : Nat} {d d' : DataMem}
     (h : GPowersInv data e v base n d) (hag : ∀ p, GPowersR data e v p → d'.get? p = d.get? p)
     (hm : ∀ p, GPowersJ data e v base n p → (d'.get? p).isSome) : GPowersInv data e v base n d' := by
   obtain ⟨h0, h1, h2, h3, h4, hv, -, hb, hc, hca, hw, hcb⟩ := h
@@ -28,7 +28,7 @@ theorem gPowersInv_of_mapped [Kraken.Labels] {data e v base : BitVec 64} {n : Na
     hc.of_agree fun i hi ↦ hag _ (.inr (inRange_ofNat hi (by decide))), hca, hw, hcb⟩
 
 /-- What the trampoline reads is off its buffer. -/
-theorem gPowersR_off [Kraken.Labels] {data e v base : BitVec 64} {n : Nat} {d : DataMem} (h : GPowersInv data e v base n d)
+theorem gPowersR_off [Host] {data e v base : BitVec 64} {n : Nat} {d : DataMem} (h : GPowersInv data e v base n d)
     {q : BitVec 64} (hq : GPowersR data e v q) : ¬ InRange base (8 * n) q := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, hw, hcb⟩ := h
   have hoff : ∀ {a : BitVec 64} {N : Nat}, InRange a N q → q = a + BitVec.ofNat 64 (q - a).toNat := fun {a N} _ ↦ by

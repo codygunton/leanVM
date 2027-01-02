@@ -76,7 +76,7 @@ theorem fold1_ok : foldOk 309 366 cnd1 (run ProverX64V3Clmul.KeccakGkr.SlotSlice
 /-- The nibbles' mask. -/
 abbrev Mask14 (m : MachineData) : Prop := VLit m .mm14 (List.replicate 4 0x0f0f0f0f0f0f0f0f)
 
-theorem mask_lane : ∀ j < 4, BitVec.ofNat 64 ((List.replicate 4 0x0f0f0f0f0f0f0f0f).getD j 0) = lane64 nibbleMask j := by decide +kernel
+theorem mask_lane : ∀ j < 4, BitVec.ofNat 64 ((List.replicate 4 0x0f0f0f0f0f0f0f0f).getD j 0) = lane64 nibbleMask j := by heavy_decide
 
 theorem mask14 {m : MachineData} (h : Mask14 m) : (m.zmms.get512 .mm14).setWidth 256 = nibbleMask := by
   refine ProverAsm.Lanes.eq_of_lane_eq 64 4 fun j hj ↦ ?_
@@ -89,7 +89,7 @@ theorem mask14 {m : MachineData} (h : Mask14 m) : (m.zmms.get512 .mm14).setWidth
   exact mask_lane j hj
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem acc_vec {env : Env} {m : MachineData} (hz : env.zmms = m.zmms.get512) {r : RegMm} {A : BitVec 256} (h : m.zmms.get512 r = A.setWidth 512) :
     VecOk env (atomsL r) A :=

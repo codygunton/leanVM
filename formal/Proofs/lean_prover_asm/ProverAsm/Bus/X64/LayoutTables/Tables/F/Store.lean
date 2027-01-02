@@ -30,13 +30,13 @@ set_option Elab.async false
 
 /-- F's facts: the records `r0` and the forms `fs`, the blocks `bl` being filled, the ghost facts `Q`; the first `c`
 columns of `cols` in their ghosts (F's seven by default). -/
-abbrev FS [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (r0 : GRecs)
+abbrev FS [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (r0 : GRecs)
     (fs : List (Nat × FormRs)) (bl : List (Nat × Nat)) (Q : (Nat → BitVec 64) → Prop) (c : Nat := 7) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => GFacts rt σ0 m0 c { r0 with fs := fs } (blksAt bl g) g d ∧ Q g
 
 /-- `FS` after a `malloc` of `sz` bytes, its result the ghost `j`. -/
-abbrev FM [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (r0 : GRecs)
+abbrev FM [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (r0 : GRecs)
     (fs : List (Nat × FormRs)) (bl : List (Nat × Nat)) (j sz : Nat) (Q : (Nat → BitVec 64) → Prop) (c : Nat := 7) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => GMal rt σ0 m0 c { r0 with fs := fs } (blksAt bl g) j sz g d ∧ Q g
@@ -122,7 +122,7 @@ theorem f_blkL (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 �
     {c iA retA : Nat} {buf : Bool} {labs : List (Label × Nat × Nat)} {regsA : List (Reg64 × Sym)} {wA : List Write}
     {bl : List (Nat × Nat)} {B : Cut2}
     {cs : List Nat} {c1 c2 : List (SBool × Bool)} {S1 Sy : SState} {l : Label} {j sz : Nat}
-    (hw : run code jt cs iA (cutG iA regsA wA bl retA buf labs).S = some [⟨c1, S1, .call l retA⟩,
+    (hw : run code jt cs iA (cutG iA regsA wA bl retA buf labs).S = some [⟨(SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0), true) :: c1, S1, .call l retA⟩,
       ⟨(SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0), false) :: c2, Sy, .at B.i⟩])
     (hl : StopLeaf Stp l S1) (hA0 : Std0 (cutG iA regsA wA bl retA buf labs) = true) (hB0 : Std0 B = true)
     (hbn : BornG (cutG iA regsA wA bl retA buf labs) = true)
@@ -139,7 +139,7 @@ theorem f_blkL (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 �
     Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
       (FS rt σ0 m0 r0 fs (bl ++ [(j, sz)]) Q c) g' st') st := by
   refine At2.walk hp hA (cuts := cs) (jt := jt) hw ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_leaf hm hl)),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_leaf hm hl (hA.p.1.resolve_right fun h => h.1 ((zero_test (.var j) hc.1).mp rfl)).2.2)),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g j ≠ 0 := fun h0 => by
     have := (zero_test (.var j) hc.1).mpr h0
@@ -253,7 +253,7 @@ stops at the error handler `l`; a block is `B`'s next region, among the blocks b
 theorem f_blk (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S)
     {c iA retA : Nat} {regsA : List (Reg64 × Sym)} {wA : List Write} {bl : List (Nat × Nat)} {B : Cut2}
     {cs : List Nat} {c1 c2 : List (SBool × Bool)} {S1 Sy : SState} {l : Label} {j sz : Nat}
-    (hw : run code jt cs iA (cutG iA regsA wA bl retA).S = some [⟨c1, S1, .call l retA⟩,
+    (hw : run code jt cs iA (cutG iA regsA wA bl retA).S = some [⟨(SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0), true) :: c1, S1, .call l retA⟩,
       ⟨(SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0), false) :: c2, Sy, .at B.i⟩])
     (hl : StopLeaf Stp l S1) (hA0 : Std0 (cutG iA regsA wA bl retA) = true) (hB0 : Std0 B = true)
     (hbn : BornG (cutG iA regsA wA bl retA) = true)

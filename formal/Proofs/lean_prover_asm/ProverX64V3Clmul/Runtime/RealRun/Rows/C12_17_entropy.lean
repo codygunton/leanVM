@@ -62,6 +62,7 @@ def rowC12_17_entropy : Row :=
       placedPremise "Placed#5" (ProverX64V3Clmul.Runtime.IsInterrupted.code),
       placedPremise "Placed#6" (ProverX64V3Clmul.Isa.OnceCall.code),
       .notChecked "Trace" "free: r, the execution: a record has states of one run, not all of it",
+      .notChecked "fsBase" "free: the thread pointer of the host, which the theorem takes as the thread's FS base: no record refutes it",
       .notChecked "HrkCallsOn.errno" "a contract over all states",
       .notChecked "HrkCallsOn.getrandom" "free: r and V: a contract for each call in the execution",
       .notChecked "HrkCallsOn.syscall" "free: r and V: a contract for each call in the execution",

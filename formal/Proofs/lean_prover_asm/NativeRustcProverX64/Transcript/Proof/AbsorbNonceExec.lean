@@ -28,6 +28,9 @@ open NativeRustcX64 NativeRustcX64.Sym
 
 @[expose] public section
 
+/-! The kernel decides these walks in the normal build too: the transcript's theorems have Lean's three axioms in each build. -/
+set_option proverAsm.kernelChecks true
+
 /-- The state `exec ds S` ends in (`S` where it fails). -/
 def after (ds : List Directive) (S : SState) : SState :=
   match exec ds S with
@@ -55,6 +58,9 @@ def midS (c : Nat) : SState :=
   init [240, 40] [(.rbx, .ptr 0 0), (.rsp, .ptr 1 8), (.rdi, .lit (4 * c))]
 
 end
+
+-- The kernel decides these walks in the normal build too: the transcript's theorems have Lean's three axioms in each build.
+set_option proverAsm.kernelChecks true
 
 sym_block run_b0 := exec b0 entryS
 sym_block run_b1 := exec b1 (after b0 entryS)

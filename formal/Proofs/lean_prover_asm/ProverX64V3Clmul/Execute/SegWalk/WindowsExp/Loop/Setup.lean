@@ -56,21 +56,21 @@ abbrev LV.base (V : LV) : Nat := V.bb + V.pos
 
 /-- **The loop's ghosts** at iteration `i`: `i`, the word's lanes, the bits' base, `count`, the
 hint, `start`, `width`, `pos`, the lookup. -/
-def loopEx [Kraken.Labels] (q : BitVec 64) (V : LV) (i : Nat) : List (Nat × BitVec 64) :=
+def loopEx [Host] (q : BitVec 64) (V : LV) (i : Nat) : List (Nat × BitVec 64) :=
   [(50, BitVec.ofNat 64 i), (51, V.w.c0.lane.toBitVec), (52, V.w.c1.lane.toBitVec),
     (53, V.w.c2.lane.toBitVec), (54, BitVec.ofNat 64 V.bb), (55, BitVec.ofNat 64 V.count),
     (56, q), (57, BitVec.ofNat 64 V.start), (58, BitVec.ofNat 64 V.width),
     (59, BitVec.ofNat 64 V.pos), (69, addrOf spillLabel)]
 
 /-- **The window's part**: a piece over the handler's context, no cell, no word. -/
-def Xw [Kraken.Labels] (c : HCtx) (V : LV) (i : Nat) : PCtx := ⟨c, 0, wordOf 0, loopEx c.q V i⟩
+def Xw [Host] (c : HCtx) (V : LV) (i : Nat) : PCtx := ⟨c, 0, wordOf 0, loopEx c.q V i⟩
 
 /-- The window's part's writes: the whole frame (and the word's copy at `192(%rsp)`, a range of
 its edges). -/
 def frW : List (Nat × Nat) := [(0, 2800), (192, 24)]
 
 /-- **The loop's ghosts** among a cut's. -/
-structure LGh [Kraken.Labels] (q : BitVec 64) (V : LV) (i : Nat) (g : Nat → BitVec 64) : Prop where
+structure LGh [Host] (q : BitVec 64) (V : LV) (i : Nat) (g : Nat → BitVec 64) : Prop where
   i : g 50 = BitVec.ofNat 64 i
   l0 : g 51 = V.w.c0.lane.toBitVec
   l1 : g 52 = V.w.c1.lane.toBitVec
@@ -132,7 +132,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {q : BitVec 64} {V : LV} {i : Nat}
+variable [Host] {q : BitVec 64} {V : LV} {i : Nat}
 
 /-- The loop's ghosts are numbered from `50`, each once. -/
 theorem loopEx_ok {d : HCtx} {t : Nat} {v : E} : ExOk ⟨d, t, v, loopEx q V i⟩ := by

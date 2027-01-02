@@ -168,7 +168,7 @@ theorem psBlocks_pos {h : PsHeap} {b : Region} (hb : b ∈ h.blocks) : 0 < b.2 :
 
 /-- A block of positive size whose first byte is none of the dispatch's shared bytes is no scratch
 line. -/
-theorem ne_line [Kraken.Labels] {X : Disp} {lines : Nat → BitVec 64 × Nat} {d : DataMem}
+theorem ne_line [Host] {X : Disp} {lines : Nat → BitVec 64 × Nat} {d : DataMem}
     {b : Region} (hpos : 0 < b.2) (hb : ¬X.Shared lines d b.1) :
     ∀ i < X.T, b ≠ lineBlock (lines i) := fun i hi he ↦
   hb (.inl (.inr (.inr ⟨i, hi, by rw [← he]; exact inRange_first hpos⟩)))
@@ -179,7 +179,7 @@ end
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- What `prove`'s run writes itself or lets a callee write, besides the heap: the call's stack and
 its return address, the transcript's `288` bytes, and the dispatches' bytes (`X.W` of the entry's
@@ -218,16 +218,16 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call} {lines : Nat → BitVec 64 × Nat}
+variable [Host] {c : Call} {lines : Nat → BitVec 64 × Nat}
   {bl : List Region} {sp' : Sponge} {σc : RtState} {d d' : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem not_unm_of_isSome {m : MachineData} {p : BitVec 64} (h : (m.dmem.get? p).isSome = true) :
     ¬Unm m p := fun hu ↦ by
   unfold Unm at hu
   cases hp : m.dmem.get? p <;> simp_all
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The proof's block is one of the transcript's. -/
 theorem proofB_ps {p : BitVec 64} (hp : ProofB c p) : PsBytes c p := by
   obtain ⟨b, hb, hin⟩ := hp
@@ -383,7 +383,7 @@ theorem RunAt.there (he : Entry c) (h : RunAt c lines bl sp' σc d) (hT : 2 ≤ 
   · exact hW (.inr (.inr hx))
   · exact not_isNone_of_isSome (he.disp.mapped q hs) hx
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `Disp.Started` across a second stretch. -/
 theorem started_trans {X : Disp} {e e1 e2 : DataMem} (h : X.Started e e1) (h' : X.Started e1 e2) : X.Started e e2 :=
   fun i hi hs ↦ by

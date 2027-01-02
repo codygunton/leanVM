@@ -50,7 +50,7 @@ theorem shuffle_lane2 {M : BitVec 128} {s : Nat → BitVec 64}
   rw [hM', lane64_eq_lane, ProverAsm.FieldLanes64.lane_gSpill H j (by show j < 2; exact hj),
     hH j hj]
 
-variable [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
+variable [Host] {env : Env} {S : SState} {m : MachineData}
 
 /-- **A lookup's two lanes as variables.** -/
 theorem Match.lookupVars2 {r : RegMm} {M : List Sym} {s : Nat → BitVec 64} {i : Nat}
@@ -89,7 +89,7 @@ end
 
 /-- What the tail of a level of `h` entries per half reads: the frame at `F` (the coordinate's
 spills), `out` at `O` (`lo`'s entries `L e`), the table, and the registers. -/
-structure TailAt [Kraken.Labels] (h : Nat) (rk : E) (L : Nat → E) (F O : BitVec 64)
+structure TailAt [Host] (h : Nat) (rk : E) (L : Nat → E) (F O : BitVec 64)
     (st : MachineState) : Prop where
   rsp : reg st.data .rsp = F
   rdx : reg st.data .rdx = O
@@ -133,12 +133,12 @@ end
 public section
 
 /-- The environment of the tail. -/
-abbrev tailEnv [Kraken.Labels] (h : Nat) (rk : E) (L : Nat → E) (F O : BitVec 64) (st : MachineState) : Env :=
+abbrev tailEnv [Host] (h : Nat) (rk : E) (L : Nat → E) (F O : BitVec 64) (st : MachineState) : Env :=
   { Env.ofMachine st.data [(F, 160), (O, 48 * h), (addrOf spill16, 16)]
       (tSpillVar (ProverAsm.Mle.F192.ofE rk) fun e ↦ ProverAsm.Mle.F192.ofE (L e)) with
     roRegions := [0, 2] }
 
-variable [Kraken.Labels] {h : Nat} {rk : E} {L : Nat → E} {F O : BitVec 64} {st : MachineState}
+variable [Host] {h : Nat} {rk : E} {L : Nat → E} {F O : BitVec 64} {st : MachineState}
 
 theorem TailAt.wf (ht : TailAt h rk L F O st) : (tailEnv h rk L F O st).WFRo := by
   refine Env.wf_of_ro ⟨⟨ht.frame, ht.nwF⟩, ⟨ht.out, ht.nwO⟩, ⟨ht.spill.1, ht.nwT⟩, trivial⟩ ?_
@@ -222,7 +222,7 @@ theorem TailAt.atoms (ht : TailAt h rk L F O st) :
   ld e he := load_of_EAt (env := tailEnv h rk L F O st) (r := 1) (ht.lo e he)
   vars _ _ := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem limb_store (a b : E) (q : Nat) :
     limb (ProverAsm.Mle.F192.ofE a) q ^^^
         limb (ProverAsm.FieldE.mul (ProverAsm.Mle.F192.ofE a) (ProverAsm.Mle.F192.ofE b)) q =

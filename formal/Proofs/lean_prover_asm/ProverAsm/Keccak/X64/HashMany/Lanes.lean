@@ -93,7 +93,7 @@ theorem perm_xor {l1 l2 : List (BitVec 64)} (h : l1.Perm l2) :
     rw [← BitVec.xor_assoc, ← BitVec.xor_assoc, BitVec.xor_comm x y]
   | trans _ _ ih1 ih2 => exact ih1.trans ih2
 
-variable [Kraken.Labels]
+variable [Host]
 
 theorem eval_xorLeaves (env : Env) :
     ∀ s : Sym, s.eval env = ((xorLeaves s).map (·.eval env)).foldr (· ^^^ ·) 0
@@ -176,7 +176,7 @@ theorem parChk_spec {E : Env} {S : SState} {d : MachineData} (hm : Match E S d)
     perm_xor ((List.isPerm_iff.mp hnf).map _), ← eval_xorLeaves]
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem testBit_ofBytes (f : Nat → UInt8) :
     ∀ n t, (Nat.ofBytes ((List.range n).map f)).testBit t =
       (decide (t < 8 * n) && (f (t / 8)).toNat.testBit (t % 8))
@@ -196,7 +196,7 @@ theorem testBit_ofBytes (f : Nat → UInt8) :
       · simp [h1, show ¬t < 8 * (n + 1) by omega,
           ProverAsm.Model.Keccak.Sponge.testBit_byte _ (show 8 ≤ t - 8 * n by omega)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **An eight-byte load is the little-endian word of its bytes.** -/
 theorem laneOf_load (f : Nat → UInt8) :
     UInt64.ofBitVec (BitVec.ofInt 64 (Int.ofBytes ((List.range 8).map f))) = laneOf f := by

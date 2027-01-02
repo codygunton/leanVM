@@ -27,126 +27,8 @@ open ProverAsm.Bus.X64.LayoutOf.DyingNext (load_usize)
 
 @[expose] public section
 
-/-! ## The model -/
-
-/-- **Limb `k` of a sum** is the XOR of the summands' limbs `k`. -/
-theorem limbW_add (x y : LeanVM.Parameters.E) (k : Nat) : limbW (x + y) k = limbW x k ^^^ limbW y k := by
-  unfold limbW
-  split <;> exact UInt64.toNat_xor _ _
-
-/-- **An `E` is zero** when its three limbs are. -/
-theorem eq_zero_iff (x : LeanVM.Parameters.E) : x = 0 ↔ ∀ k < 3, limbW x k = 0 := by
-  obtain ⟨⟨a⟩, ⟨b⟩, ⟨c⟩⟩ := x
-  have e : ∀ u : UInt64, u.toNat = 0 ↔ u = 0 := fun u => by
-    rw [← UInt64.toNat_inj]
-    rfl
-  show LeanVM.Parameters.E.ofLimbs ⟨a⟩ ⟨b⟩ ⟨c⟩ = LeanVM.Parameters.E.ofLimbs ⟨0⟩ ⟨0⟩ ⟨0⟩ ↔ _
-  simp only [LeanVM.Parameters.E.ofLimbs.injEq, LeanVM.Parameters.K.ofLane.injEq]
-  constructor
-  · rintro ⟨rfl, rfl, rfl⟩ k hk
-    interval_cases k <;> rfl
-  · intro h
-    exact ⟨(e a).mp (h 0 (by decide)), (e b).mp (h 1 (by decide)), (e c).mp (h 2 (by decide))⟩
-
-/-- **The delta's terms after `t` of `group[j + 1]`'s**: `add_term` folded over them from `group[j]`'s. -/
-def dts (bs : List LeafBlock) (j t : Nat) : Array Term :=
-  ((bs.getD (j + 1) default).terms.toList.take t).foldl addTerm (bs.getD j default).terms
-
-/-- Term `t` of `group[j + 1]`. -/
-def uT (bs : List LeafBlock) (j t : Nat) : Term := (bs.getD (j + 1) default).terms.getD t default
-
-theorem dts_zero (bs : List LeafBlock) (j : Nat) : dts bs j 0 = (bs.getD j default).terms := by
-  simp [dts]
-
-theorem dts_succ {bs : List LeafBlock} {j t : Nat} (ht : t < (bs.getD (j + 1) default).terms.size) :
-    dts bs j (t + 1) = addTerm (dts bs j t) (uT bs j t) := by
-  unfold dts uT
-  rw [List.take_add_one, List.foldl_append, List.getElem?_eq_getElem (by simpa using ht)]
-  rw [List.getD_eq_getElem?_getD] at ht
-  simp [Array.getD, ht]
-
-/-- After all of `group[j + 1]`'s terms, the delta's. -/
-theorem dts_all (bs : List LeafBlock) (j : Nat) :
-    dts bs j (bs.getD (j + 1) default).terms.size =
-      ((bs.getD j default).delta (bs.getD (j + 1) default)).terms := by
-  unfold dts LeafBlock.delta
-  rw [List.take_of_length_le (by simp), Array.foldl_toList]
-
-/-- **`add_term` of a new source** pushes the term. -/
-theorem addTerm_push {ts : Array Term} {u : Term} (h : ∀ k (hk : k < ts.size), ts[k].1 ≠ u.1) :
-    addTerm ts u = ts.push u := by
-  unfold addTerm
-  rw [Array.findIdx?_eq_none_iff.mpr fun v hv => by
-    obtain ⟨k, hk, rfl⟩ := Array.mem_iff_getElem.mp hv
-    simpa using h k hk]
-
-/-- **`add_term` of a source at `i`** (its first): the coefficients summed there, the entry dropped when zero. -/
-theorem addTerm_found {ts : Array Term} {u : Term} {i : Nat} (hi : i < ts.size) (hs : ts[i].1 = u.1)
-    (hf : ∀ k (hk : k < ts.size), k < i → ts[k].1 ≠ u.1) :
-    addTerm ts u = if ts[i].2 + u.2 = 0 then swapRemove (ts.setIfInBounds i (u.1, ts[i].2 + u.2)) i
-      else ts.setIfInBounds i (u.1, ts[i].2 + u.2) := by
-  unfold addTerm
-  rw [Array.findIdx?_eq_some_iff_getElem.mpr ⟨hi, by simpa using hs, fun k hk => by
-    simpa using hf k (by omega) hk⟩]
-  simp only [getElem!_pos ts i hi, Array.set!_eq_setIfInBounds]
-
-/-- The entries of `swap_remove(i)` of `a`: entry `i` the last, the others kept. -/
-theorem swapRemove_get {α : Type} [Inhabited α] {a : Array α} {i k : Nat} (hi : i < a.size)
-    (hk : k + 1 < a.size) :
-    (swapRemove a i).getD k default = if k = i then a.getD (a.size - 1) default else a.getD k default := by
-  unfold swapRemove
-  split
-  · rename_i hlt
-    simp only [Array.getD_eq_getD_getElem?, Array.getElem?_pop, Array.set!_eq_setIfInBounds,
-      Array.getElem?_setIfInBounds]
-    simp only [Array.size_setIfInBounds, show k < a.size - 1 by omega, ↓reduceIte]
-    split
-    · rename_i h
-      subst h
-      simp [Array.back!, getElem!_pos a (a.size - 1) (by omega),
-        Array.getElem?_eq_getElem (by omega : a.size - 1 < a.size)]
-    · rename_i h
-      simp [Ne.symm h]
-  · rename_i hge
-    simp only [Array.getD_eq_getD_getElem?, Array.getElem?_pop]
-    simp only [show k < a.size - 1 by omega, ↓reduceIte, show k ≠ i by omega]
-
-theorem swapRemove_size {α : Type} [Inhabited α] (a : Array α) (i : Nat) :
-    (swapRemove a i).size = a.size - 1 := by
-  unfold swapRemove
-  split <;> simp
-
-/-- `add_term` adds at most one entry. -/
-theorem addTerm_size_le (ts : Array Term) (u : Term) : (addTerm ts u).size ≤ ts.size + 1 := by
-  unfold addTerm
-  split
-  · dsimp only
-    split
-    · rw [swapRemove_size, Array.set!_eq_setIfInBounds, Array.size_setIfInBounds]
-      omega
-    · rw [Array.set!_eq_setIfInBounds, Array.size_setIfInBounds]
-      omega
-  · simp
-
-/-- Terms added one by one: at most one entry each. -/
-theorem foldl_addTerm_size_le : ∀ (l : List Term) (a : Array Term), (l.foldl addTerm a).size ≤ a.size + l.length
-  | [], a => by simp
-  | u :: l, a => by
-    have h1 := foldl_addTerm_size_le l (addTerm a u)
-    have h2 := addTerm_size_le a u
-    simp only [List.foldl_cons, List.length_cons]
-    omega
-
-/-- The delta after `t` of `group[j + 1]`'s terms: at most `group[j]`'s terms and `t` more. -/
-theorem dts_size_le (bs : List LeafBlock) (j t : Nat) :
-    (dts bs j t).size ≤ (bs.getD j default).terms.size + t := by
-  have h1 := foldl_addTerm_size_le ((bs.getD (j + 1) default).terms.toList.take t) (bs.getD j default).terms
-  have h2 := List.length_take_le t (bs.getD (j + 1) default).terms.toList
-  unfold dts
-  omega
-
 /-- `48 x`, as the delta's loop computes it. -/
-theorem nbytes3_eval [Kraken.Labels] {env : Env} {x : Sym} {n : Nat} (hx : x.eval env = BitVec.ofNat 64 n)
+theorem nbytes3_eval [Host] {env : Env} {x : Sym} {n : Nat} (hx : x.eval env = BitVec.ofNat 64 n)
     (hn : 48 * n < 2 ^ 64) : (nbytes3 x).eval env = BitVec.ofNat 64 (48 * n) := by
   show BinOp.apply .shl .W64 (BinOp.apply .add .W64 (x.eval env) (BinOp.apply .mul .W64 (x.eval env)
     (BitVec.ofNat 64 2))) (BitVec.ofNat 64 4) = _
@@ -164,27 +46,15 @@ theorem slot8 (b : BitVec 64) (j : Nat) :
 
 /-! ## A term in memory -/
 
-/-- **A source's words**: the tag at `0`, then its fields at `8` and `16` as the kind has them. -/
-def SrcW (tag f8 f16 : BitVec 64) : Source → Prop
-  | .col c => tag = BitVec.ofNat 64 0 ∧ f8 = BitVec.ofNat 64 c ∧ c < 2 ^ 64
-  | .prod a b => tag = BitVec.ofNat 64 1 ∧ f8 = BitVec.ofNat 64 a ∧ f16 = BitVec.ofNat 64 b ∧ a < 2 ^ 64 ∧ b < 2 ^ 64
-  | .index => tag = BitVec.ofNat 64 2
-
-/-- A source's tag. -/
-def tagOf : Source → Nat
-  | .col _ => 0
-  | .prod _ _ => 1
-  | .index => 2
-
 /-- **A term's coefficient's limbs** in the frame's slots `16`, `32`, `64` (ghosts 1002, 1004, 1008). -/
 def CoefG (g : Nat → BitVec 64) (c : LeanVM.Parameters.E) : Prop :=
   g 1004 = BitVec.ofNat 64 (limbW c 0) ∧ g 1008 = BitVec.ofNat 64 (limbW c 1) ∧
     g 1002 = BitVec.ofNat 64 (limbW c 2)
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The low 4 bytes of a small `usize`. -/
 theorem load4_small {r o n : Nat} (hn : n < 3) (h : UsizeAt env.mem0 (env.base r + BitVec.ofNat 64 o) n) :
     env.load r o 4 = BitVec.ofNat 64 n := by
@@ -212,39 +82,6 @@ theorem term_loads {r : Nat} {v : Term} (h : TermAt env.mem0 (env.base r) v) :
     · exact load4_small (by decide) (by rw [b0]; exact hs)
 
 end
-
-/-- A source's tag, from its words' tag. -/
-theorem tag_of_srcW {tag f8 f16 : BitVec 64} {s : Source} (hs : SrcW tag f8 f16 s) {τ : Nat}
-    (ht : tag = BitVec.ofNat 64 τ) (hτ : τ < 3) : tagOf s = τ := by
-  rcases s with _ | _ | _ <;> dsimp only [SrcW] at hs <;> dsimp only [tagOf]
-  · exact ofNat_inj (by decide) (by omega) (hs.1.symm.trans ht)
-  · exact ofNat_inj (by decide) (by omega) (hs.1.symm.trans ht)
-  · exact ofNat_inj (by decide) (by omega) (hs.symm.trans ht)
-
-/-- A source's words' tag is below 3. -/
-theorem srcW_tag {tag f8 f16 : BitVec 64} {s : Source} (hs : SrcW tag f8 f16 s) :
-    tag = BitVec.ofNat 64 0 ∨ tag = BitVec.ofNat 64 1 ∨ tag = BitVec.ofNat 64 2 := by
-  rcases s with _ | _ | _ <;> dsimp only [SrcW] at hs
-  · exact .inl hs.1
-  · exact .inr (.inl hs.1)
-  · exact .inr (.inr hs)
-
-/-- **A term from its words**: the source's words and the coefficient's limbs at `a`. -/
-theorem term_of_words {d : DataMem} {a tag f8 f16 : BitVec 64} {s : Source} {c : LeanVM.Parameters.E}
-    (hs : SrcW tag f8 f16 s) (h0 : UsizeAt d a tag.toNat) (h8 : UsizeAt d (off a 8) f8.toNat)
-    (h16 : UsizeAt d (off a 16) f16.toNat) (hc : ∀ k < 3, UsizeAt d (off a (24 + 8 * k)) (limbW c k)) :
-    TermAt d a (s, c) := by
-  refine ⟨?_, usize_e fun k hk => by rw [off_off]; exact hc k hk⟩
-  rcases s with _ | _ | _ <;> dsimp only [SrcW] at hs ⊢
-  · obtain ⟨rfl, rfl, hc⟩ := hs
-    rw [toNat_ofNat_lt hc] at h8
-    exact ⟨h0, h8⟩
-  · obtain ⟨rfl, rfl, rfl, ha, hb⟩ := hs
-    rw [toNat_ofNat_lt ha] at h8
-    rw [toNat_ofNat_lt hb] at h16
-    exact ⟨h0, h8, h16⟩
-  · subst hs
-    exact h0
 
 /-! ## The window's context -/
 
@@ -319,7 +156,7 @@ def DeltaV (Ld : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineDa
 /-! ## Kits for the edges -/
 
 /-- The ghosts an edge's `σ` does not set keep their values. -/
-theorem keepG [Kraken.Labels] {A B : Cut2} {Sy : SState} {σl : List (Nat × Sym)} (hσ : sigmaOf A B Sy = σl)
+theorem keepG [Host] {A B : Cut2} {Sy : SState} {σl : List (Nat × Sym)} (hσ : sigmaOf A B Sy = σl)
     (env : Env) {qs : List Nat} (h : qs.all (fun q => !(σl.map Prod.fst).contains q) = true) :
     ∀ q ∈ qs, gOf (sigmaOf A B Sy) env q = env.vars q := fun q hq => by
   have hn := List.all_eq_true.mp h q hq

@@ -53,7 +53,7 @@ theorem off_ne {x : BitVec 64} {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) (
   exact h (ofNat_eq ha hb h')
 
 section
-variable [Kraken.Labels] {c : Call} {bl0 : List Region} {M0 : DataMem → Prop} {h : StrHdr} {ss : List StrE}
+variable [Host] {c : Call} {bl0 : List Region} {M0 : DataMem → Prop} {h : StrHdr} {ss : List StrE}
   {ps : List Nat} {tm : String → Option Nat} {σ' : RtState} {d : MachineData} {d0 d' : DataMem} {n i : Nat}
   {s : String} {p : BitVec 64}
 

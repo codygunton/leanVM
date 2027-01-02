@@ -54,14 +54,14 @@ end
 /-! ## A run's new blocks -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {sa : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {sa : BitVec 64}
   {h h' : SegHdrs} {s s' : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat}
   {gh : GPowHdr} {tb tb' : Option GPowHdr} {W : BitVec 64 → Prop} {rb rb' : List Region}
   {m m' : MachineData}
 
 public section
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A byte of a handed-out block** was the runtime's, unmapped or the gift's, and is none of the
 runtime's after nor of the call's stack. -/
 theorem handed_at {G : BitVec 64 → Prop} {b : BitVec 64} {k : Nat}
@@ -79,14 +79,14 @@ blocks. -/
 def OldB (σ : RtState) (m : MachineData) (o : List Region) (p : BitVec 64) : Prop :=
   ¬ σ.own p ∧ (m.dmem.get? p).isSome ∧ ¬ InRegions o p
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem oldB_not_newB {o : List Region} {p : BitVec 64} (h : OldB σ m o p) : ¬ NewB σ m o p := by
   rintro (h1 | h1 | h1)
   · exact h.1 h1
   · exact not_isNone_of_isSome h.2.1 h1
   · exact h.2.2 h1
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A gift in two parts is one in the regions' list. -/
 theorem inRegions_or {o o' : List Region} {p : BitVec 64} (h : InRegions o p ∨ InRegions o' p) :
     InRegions (o ++ o') p := by
@@ -131,7 +131,7 @@ end
 /-! ## The loop across a run -/
 
 section
-variable [Kraken.Labels] {c : Ctx} {s : LS} {m m' : MachineData}
+variable [Host] {c : Ctx} {s : LS} {m m' : MachineData}
 
 public section
 
@@ -139,7 +139,7 @@ public section
 def Ctx.calleeStack (c : Ctx) (p : BitVec 64) : Prop :=
   InRange (c.R - 8#64 - BitVec.ofNat 64 c.hS) (c.hS + 16) p
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The handler's callees' stack at RSP `R` is the callees' stack below the frame. -/
 theorem scratchRet_callee (hrsp : rspOf m = c.R) {p : BitVec 64}
     (hp : scratchRet m (c.hS + 8) p) : c.calleeStack p := by
@@ -147,7 +147,7 @@ theorem scratchRet_callee (hrsp : rspOf m = c.R) {p : BitVec 64}
   rw [hrsp, c.win_eq, show c.hS + 8 + 8 = c.hS + 16 by omega] at hp
   exact hp
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two different members of a pairwise apart list are apart. -/
 theorem pairwise_apart {l : List Region} (hl : l.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2)
     {a b : Region} (ha : a ∈ l) (hb : b ∈ l) (hne : a ≠ b) : Apart a.1 a.2 b.1 b.2 := by

@@ -312,7 +312,7 @@ theorem laneIxG_le : ∀ q ∈ laneIxG, q.2 ≤ 24 := by decide
 omit [Host] in
 /-- **A failed bounds check of row `j` does not hold** under the gather's words: each lane's index
 `c · h + 32 t + j` is below `25 h ≤` the lanes' length. -/
-theorem panic_false [Kraken.Labels] {E : Env} {ib : BitVec 64} {j : Nat} (hG : GatherW J E.vars ib)
+theorem panic_false [Host] {E : Env} {ib : BitVec 64} {j : Nat} (hG : GatherW J E.vars ib)
     (hsz : J.a.inputs.size < 2 ^ 64) (h25 : 25 * J.a.height ≤ J.a.inputs.size) (hjh : J.st + j < J.a.height) :
     ∀ c ∈ panicConds j, c.eval E = false := by
   obtain ⟨h104, hlx, h1096, -⟩ := hG
@@ -340,7 +340,7 @@ theorem panic_false [Kraken.Labels] {E : Env} {ib : BitVec 64} {j : Nat} (hG : G
 
 omit [Host] in
 /-- The gather's words with every ghost kept. -/
-theorem GatherW.keep [Kraken.Labels] {g g' : Nat → BitVec 64} {ib : BitVec 64} (h : GatherW J g ib)
+theorem GatherW.keep [Host] {g g' : Nat → BitVec 64} {ib : BitVec 64} (h : GatherW J g ib)
     (hk : ∀ x ∈ gatherKeep, g' x = g x) : GatherW J g' ib := by
   obtain ⟨h104, hlx, h1096, h1124, h1123, h1042, h115, h1125⟩ := h
   have k : ∀ x, x ∈ gatherKeep → g' x = g x := hk
@@ -365,7 +365,7 @@ theorem inputs_ctx (hJ : Start J) :
 
 omit [Host] in
 /-- The running sum before lane `l + 3`: `ib + 8 ((l + 2) h + 32 t + j)`. -/
-theorem laneSum_eval [Kraken.Labels] {env : Env} {ib : BitVec 64} {j : Nat}
+theorem laneSum_eval [Host] {env : Env} {ib : BitVec 64} {j : Nat}
     (h1124 : env.vars 1124 = ib + BitVec.ofNat 64 (8 * J.st))
     (h1042 : env.vars 1042 = BitVec.ofNat 64 (16 * J.a.height)) (h115 : env.vars 115 = BitVec.ofNat 64
         (8 * J.a.height)) :
@@ -383,7 +383,7 @@ theorem laneSum_eval [Kraken.Labels] {env : Env} {ib : BitVec 64} {j : Nat}
 
 omit [Host] in
 /-- **Lane `l`'s address** (`laneKey j l`), from the gather's words: `ib + 8 (l h + 32 t + j)`. -/
-theorem laneKey_eval [Kraken.Labels] {env : Env} {ib : BitVec 64} {j l : Nat}
+theorem laneKey_eval [Host] {env : Env} {ib : BitVec 64} {j l : Nat}
     (h1124 : env.vars 1124 = ib + BitVec.ofNat 64 (8 * J.st))
     (h1123 : env.vars 1123 = ib + BitVec.ofNat 64 (8 * (J.a.height + J.st)))
     (h1042 : env.vars 1042 = BitVec.ofNat 64 (16 * J.a.height)) (h115 : env.vars 115 = BitVec.ofNat 64
@@ -585,13 +585,13 @@ theorem node_cL : ∀ j < 32, node (3 + 2 * j) = cL j := by
   interval_cases j <;> rfl
 
 omit [Host] in
-theorem preFact_cG [Kraken.Labels] (J : Job) {j : Nat} (hj : j < 32) : preFact J (2 + 2 * j) = GAt J j := by
+theorem preFact_cG [Host] (J : Job) {j : Nat} (hj : j < 32) : preFact J (2 + 2 * j) = GAt J j := by
   unfold preFact
   simp only [show ¬ 2 + 2 * j = 0 by omega, show ¬ 2 + 2 * j = 1 by omega, show 2 + 2 * j < 66 by omega,
     show (2 + 2 * j) % 2 = 0 by omega, show (2 + 2 * j - 2) / 2 = j by omega, ↓reduceIte]
 
 omit [Host] in
-theorem preFact_cL [Kraken.Labels] (J : Job) {j : Nat} (hj : j < 32) : preFact J (3 + 2 * j) = LAt J j := by
+theorem preFact_cL [Host] (J : Job) {j : Nat} (hj : j < 32) : preFact J (3 + 2 * j) = LAt J j := by
   unfold preFact
   simp only [show ¬ 3 + 2 * j = 0 by omega, show ¬ 3 + 2 * j = 1 by omega, show 3 + 2 * j < 66 by omega,
     show ¬ (3 + 2 * j) % 2 = 0 by omega, show (3 + 2 * j - 3) / 2 = j by omega, ↓reduceIte]

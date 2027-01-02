@@ -43,7 +43,7 @@ def swSc : Nat := 2208
 def swRoomB (n S : Nat) : Bool := decide (ProverX64V3Clmul.Mle.EqTab.frameSize + ProverX64V3Clmul.Mle.FillTab.stackFor n swSc ≤ S)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `Apart`, or one of the two is empty. -/
 def apartOrB (a b : BitVec 64 × Nat) : Bool := apartB a.1 a.2 b.1 b.2 || a.2 == 0 || b.2 == 0
@@ -78,7 +78,7 @@ def swParts (R : Rec) (s : Stop) (S : Nat) : Parts :=
     ("s16", fun _ ↦ constB s spill16 16 spillWord), ("s16Al", fun _ ↦ alignedB spill16 16), ("s16A", fun _ ↦ areaDB R s S' (addrOf spill16) 16),
     ("disp", fun _ ↦ dispAtB R s), ("stackX", fun _ ↦ stackDB R s S'), ("there", fun _ ↦ thereB R s)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `SwFits` of the shape, the claim, `first` and `count` at the entry. -/
 def swFitsB (s : Stop) : Bool :=
   let sh := swShape s; let c := swClaim s; let count := (s.reg .r9).toNat
@@ -104,7 +104,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {R : Rec} {s : Stop} {S : Nat} {a : BitVec 64} {n : Nat}
+variable [Host] {R : Rec} {s : Stop} {S : Nat} {a : BitVec 64} {n : Nat}
 
 /-- `Area` with the dispatch's own bytes as `D`. -/
 theorem swArea_of (hf : fits s.dataRegions = true) (h : areaRoB R s (S + frameBytes) a n = true) :
@@ -127,14 +127,14 @@ theorem swAreaX_of (hf : fits s.dataRegions = true) (h : areaDB R s (S + frameBy
   rw [Stop.rsp_data]
   exact Or.symm (apart_of hs.2)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem pairsApart_of {rs : List (BitVec 64 × Nat)} (h : pairsApartB rs = true) : rs.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2 ∨ a.2 = 0 ∨ b.2 = 0 := by
   have h : rs.Pairwise fun a b ↦ apartOrB a b = true := of_decide_eq_true h
   refine h.imp fun h ↦ ?_
   simp only [apartOrB, Bool.or_eq_true, beq_iff_eq] at h
   exact h.elim (fun h ↦ h.elim (fun h ↦ .inl (apart_of h)) fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr h)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem swFits_of (h : swFitsB s = true) : SwFits (swShape s) (swClaim s) (s.reg .r8).toNat (s.reg .r9).toNat := by
   unfold SwFits; simpa only [swFitsB, decide_eq_true_eq] using h
 

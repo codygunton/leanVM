@@ -142,6 +142,7 @@ def mR : MachineData where
   regs := { rsp := 0x21000010, rax := UInt64.ofBitVec (tbE 0), rbx := 1,
             r13 := UInt64.ofNat (wordOf dR (BitVec.ofNat 64 0x21000000 + BitVec.ofNat 64 56) 8) }
   dmem := dR
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 /-- The head's state at `execute_once`'s placement `k`. -/
 def stR (k : Nat) : MachineState := ⟨mR, Host.addrOf (k + eoK.head)⟩

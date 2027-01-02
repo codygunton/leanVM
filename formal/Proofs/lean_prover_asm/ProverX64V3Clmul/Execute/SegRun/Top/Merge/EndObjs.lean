@@ -45,7 +45,7 @@ def nextAt (h : VecHdr) (i : Nat) : BitVec 64 := h.ptr + BitVec.ofNat 64 (40 * i
 
 /-- **The words the merge's end writes**: the counts' maximum, the run's `fp` and `next_free`, the cursors of the `n`
 streams in `h`. -/
-def RunEndW [Kraken.Labels] (c : Ctx) (h : VecHdr) (n : Nat) (p : BitVec 64) : Prop :=
+def RunEndW [Host] (c : Ctx) (h : VecHdr) (n : Nat) (p : BitVec 64) : Prop :=
   InRange (c.ma + 760#64) 4 p ∨ InRange (c.ra + 276#64) 8 p ∨ ∃ i < n, InRange (nextAt h i) 8 p
 
 end

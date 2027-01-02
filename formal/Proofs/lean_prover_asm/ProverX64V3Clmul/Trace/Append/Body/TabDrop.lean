@@ -103,7 +103,7 @@ structure TRaw (tb : Tbl) (K : BitVec 64 → Prop) (rt : Runtime) (S : Nat) (C :
 end
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **Table `tb`'s bytes**: `IN_TASK`, its `RowSet` words, its chunks' rows and its chunks' buffer. -/
 def TTab (tb : Tbl) (C : CallG) (hc : VecHdr) (cp : Nat → BitVec 64) (q : BitVec 64) : Prop :=

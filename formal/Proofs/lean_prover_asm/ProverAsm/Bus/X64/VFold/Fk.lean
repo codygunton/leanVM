@@ -46,7 +46,7 @@ def vFold (inputs : Fin 3 → Vertical.Input) (r : E) (t n : Nat) : Vertical.Gro
 
 /-- The pairs folded (`fk`): `Ph`, the folded group's words (ghosts 200 to 391, `outW`'s layout)
 the task's group `g` (ghost 31) folded. -/
-structure Pfk [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (r : E) (dst : Fin 3 → BitVec 64)
+structure Pfk [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (r : E) (dst : Fin 3 → BitVec 64)
     (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Ph S inputs dst i m0 g d where
   grp : groupOf (stG g 200) = vFold inputs r (task inputs i).1 (g 31).toNat

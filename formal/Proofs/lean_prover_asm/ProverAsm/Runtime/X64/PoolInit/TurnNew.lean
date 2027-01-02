@@ -47,7 +47,7 @@ variable [Host] {k : Nat} {rt : Runtime} {Sc : Nat} {σ σ1 σ2 : RtState} {c P 
 omit [Host] in
 /-- **A call that takes and gives no block**: the turn after it; its blocks, and the statics and the frame's words that the
 call does not write, are as they were. -/
-theorem turn_call0 [Kraken.Labels] (h : ClosurePre rt Sc σ c P T m) (hs : SpawnReady Sc σ c P tb m)
+theorem turn_call0 [Host] (h : ClosurePre rt Sc σ c P T m) (hs : SpawnReady Sc σ c P tb m)
     (hi : TurnAt rt Sc σ c P tb off T m p wp i σ1 tbs Bs R d) (hr : rspOf d = fb m)
     (he : Eff rt Sc σ1 σ2 G [] [] d d') (hG : ∀ q, G q → TurnW Sc tb m q) :
     (∃ R', TurnAt rt Sc σ c P tb off T m p wp i σ2 tbs Bs R' d') ∧
@@ -161,7 +161,7 @@ theorem hooks_dropped (hp : NativeRustcX64.Placed code k) (hdrop : HooksDropSpec
 
 omit [Host] in
 /-- **The kept statics after a stretch that wrote this thread's `SPAWN_HOOKS`**, which holds no hook after it. -/
-theorem vals_hooks [Kraken.Labels] (hs : SpawnReady Sc σ c P tb m)
+theorem vals_hooks [Host] (hs : SpawnReady Sc σ c P tb m)
     (hw : SameOutside d.dmem d'.dmem (WalkW Sc m [(spawnHooksCell tb, 16)])) (hv : StdVals 1 tb d.dmem)
     (h0 : WordAt d'.dmem (spawnHooksCell tb) 8 0) (hb : ∃ b ≤ 1, WordAt d'.dmem (spawnHooksCell tb + 8#64) 1 b)
     {ph : Nat} (hz : 2 ≤ ph → WordAt d'.dmem (spawnHooksCell tb + 8#64) 1 0) : StdVals ph tb d'.dmem := by

@@ -89,7 +89,7 @@ theorem removeBy_spec {q : Sym → Bool} : ∀ {ys ys' : List Sym}, removeBy q y
       obtain ⟨y', hq, hp⟩ := removeBy_spec hz
       exact ⟨y', hq, (hp.cons y).trans (.swap y' y zs)⟩
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem eval_xorTerms : ∀ s : Sym, s.eval env = xorL ((xorTerms s).map (·.eval env))
   | .bin op w a b => by
@@ -119,12 +119,12 @@ theorem matchTerms_sound {p : Sym → Sym → Bool} (hp : ∀ x y, p x y = true 
         matchTerms_sound hp h]
     · cases h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem apply_clmul_comm (x y : BitVec 64) :
     BinOp.apply .clmul .W64 x y = BinOp.apply .clmul .W64 y x := by
   rw [apply_clmul, apply_clmul, ProverAsm.Field.clmul_comm]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem apply_clmulhi_comm (x y : BitVec 64) :
     BinOp.apply .clmulhi .W64 x y = BinOp.apply .clmulhi .W64 y x := by
   rw [apply_clmulhi, apply_clmulhi, ProverAsm.Field.clmul_comm]

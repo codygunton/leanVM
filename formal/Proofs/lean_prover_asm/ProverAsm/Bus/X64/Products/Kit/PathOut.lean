@@ -159,12 +159,12 @@ theorem Path.out (H : Home') (hps : PsIn rw ps t) (hop : ∀ b ∈ openBlocks t.
 /-- **`__rust_alloc(n, 8)`**: a refusal, or a block more. -/
 theorem Path.alloc (H : Home') (hps : PsIn rw ps t) (hal : RustAllocSpec rt Sr) (hSr : Sr + 3184 ≤ S) (hop : ∀ b ∈ openBlocks t.heap, b ∈ σ.live) {n : Nat}
     (P : Path' L hold h0 lines (depth m0 + 8) l1 l2 σ' pv sp bytes st.data) (hpc : st.pc = Kraken.label! rustAllocLabel) (hdi : (reg st.data .rdi).toNat = n) (hsi : (reg st.data .rsi).toNat = 8) (hn : 0 < n) (hs : Reaches s0 st)
-    (cont : ∀ st' σ'' l2', (reg st'.data .rax = 0 ∧ l2' = l2 ∨ reg st'.data .rax ≠ 0 ∧ (reg st'.data .rax).toNat % 8 = 0 ∧ l2' = (reg st'.data .rax, n) :: l2) → Path' L hold h0 lines (depth m0) l1 l2' σ'' pv sp bytes st'.data →
+    (cont : ∀ st' σ'' l2', (reg st'.data .rax = 0 ∧ l2' = l2 ∧ Host.refuses ∨ reg st'.data .rax ≠ 0 ∧ (reg st'.data .rax).toNat % 8 = 0 ∧ l2' = (reg st'.data .rax, n) :: l2) → Path' L hold h0 lines (depth m0) l1 l2' σ'' pv sp bytes st'.data →
       After m0 rw s0 st rustAllocLabel [] (l1 ++ pv.block 1 ++ l2) st' → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   refine rust_alloc_step H hal hSr P.kept hpc hdi hsi hn hs fun st' σ'' own' hc hk ha ↦ ?_
   have pin : ∀ b ∈ pv.block 1, b ∈ l1 ++ pv.block 1 ++ l2 := fun b hb ↦ List.mem_append_left _ (List.mem_append_right _ hb)
-  rcases hc with ⟨hx, rfl⟩ | ⟨hx, h8, rfl⟩
-  · exact cont st' σ'' l2 (.inl ⟨hx, rfl⟩) (P.after hk ha (by unfold within; rfl) (fun _ h ↦ h) (fun b hb ↦ P.mem hb) P.sub (tr_after H hps hop P.tr hk ha fun b hb ↦ ⟨pin b hb, pin b hb⟩)) ha
+  rcases hc with ⟨hx, rfl, why⟩ | ⟨hx, h8, rfl⟩
+  · exact cont st' σ'' l2 (.inl ⟨hx, rfl, why⟩) (P.after hk ha (by unfold within; rfl) (fun _ h ↦ h) (fun b hb ↦ P.mem hb) P.sub (tr_after H hps hop P.tr hk ha fun b hb ↦ ⟨pin b hb, pin b hb⟩)) ha
   · refine cont st' σ'' _ (.inr ⟨hx, h8, rfl⟩) (P.after (hk.perm List.perm_middle) ha (by unfold within; rfl) (fun _ h ↦ h) (fun b hb ↦ P.mem hb) (fun b hb ↦ ?_)
       (tr_after H hps hop P.tr hk ha fun b hb ↦ ⟨List.mem_cons_of_mem _ (pin b hb), pin b hb⟩)) ha
     exact (List.mem_append.mp (P.sub b hb)).elim (List.mem_append_left _) fun h ↦ List.mem_append_right _ (List.mem_cons_of_mem _ h)

@@ -115,7 +115,7 @@ theorem sl_in [Host] {k a n : Nat} (hp : Placed eCode k) (h : a + n ≤ eCode.le
 /-! ## Words and tests -/
 
 /-- An environment's load of the 4 bytes that hold the word `v`. -/
-theorem load4_of_wordAt [Kraken.Labels] {env : Env} {r off v : Nat}
+theorem load4_of_wordAt [Host] {env : Env} {r off v : Nat}
     (h : WordAt env.mem0 (env.base r + BitVec.ofNat 64 off) 4 v) :
     env.load r off 4 = BitVec.ofNat 64 v := by
   rw [Env.load, ofBytes_natCast, BitVec.ofInt_natCast, ← h.2, LibcWitness.wordOf_eq_ofBytes]
@@ -133,7 +133,7 @@ theorem wordOf_lt4 (d : DataMem) (a : BitVec 64) : wordOf d a 4 < 2 ^ 32 := by
   omega
 
 /-- `cmpq $-1` of a word: whether it is the `Ok` niche. -/
-theorem cmpN_eval [Kraken.Labels] {env : Env} {x : Sym} {w : Nat} (hx : x.eval env = BitVec.ofNat 64 w)
+theorem cmpN_eval [Host] {env : Env} {x : Sym} {w : Nat} (hx : x.eval env = BitVec.ofNat 64 w)
     (hw : w < 2 ^ 64) :
     (SBool.cmp .eq .W64 x (.lit 18446744073709551615)).eval env = decide (w = 18446744073709551615) := by
   simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, hx]
@@ -147,7 +147,7 @@ theorem cmpN_eval [Kraken.Labels] {env : Env} {x : Sym} {w : Nat} (hx : x.eval e
       Nat.mod_eq_of_lt (show 18446744073709551615 < 2 ^ 64 by decide)] at this
 
 /-- `cmpl $5` of a 4-byte word: whether it is `Fault::Witness`'s tag. -/
-theorem cTag_eval [Kraken.Labels] {env : Env} {w : Nat} (hl : env.load 1 24 4 = BitVec.ofNat 64 w)
+theorem cTag_eval [Host] {env : Env} {w : Nat} (hl : env.load 1 24 4 = BitVec.ofNat 64 w)
     (hw : w < 2 ^ 32) : cTag.eval env = !decide (w = 5) := by
   have e : (SBool.cmp .eq .W32 (.load 1 24 4) (.lit 5)).eval env = decide (w = 5) := by
     simp only [SBool.eval, Sym.eval, CmpOp.apply, hl]
@@ -184,7 +184,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sf : Nat} {σ : RtState} {m0 mp : Ma
 abbrev oObj (m0 : MachineData) : List Blk := [(reg m0 .rdi, 48)]
 
 /-- The environment of the `Result` and `free`'s GOT slot. -/
-abbrev tEnv [Kraken.Labels] (m0 m : MachineData) (ret : BitVec 64) : Env :=
+abbrev tEnv (m0 m : MachineData) (ret : BitVec 64) : Env :=
   Env.ofMachine m [frm tF m0, (reg m0 .rdi, 48), (gotAddr "free", 8)] (fun _ ↦ 0) ret
 
 /-- The frame's environment. -/

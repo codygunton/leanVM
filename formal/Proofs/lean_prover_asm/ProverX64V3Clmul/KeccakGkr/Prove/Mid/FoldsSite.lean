@@ -21,7 +21,7 @@ open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)
 open ProverAsm.Statement.TranscriptTier (Region)
 open ProverX64V3Clmul.KeccakGkr.OpenFolds (JobIn JobPlace)
-open ProverX64V3Clmul.KeccakGkr.OpenFolds2 (foldCalls)
+open ProverX64V3Clmul.KeccakGkr.OpenFolds2 (foldCalls foldCalls_exits)
 open ProverX64V3Clmul.BitFold (newStack)
 
 @[expose] public section
@@ -64,9 +64,8 @@ theorem nG_le {d : MachineData} (hP : P746 c g d) : 24 * nG c ≤ 2 ^ 64 := by
   unfold nG
   omega
 
-omit [Host] in
 /-- The output's buffer is a block of the run. -/
-theorem buf_blk [Kraken.Labels] {d : MachineData} (hP : P746 c g d) {q : BitVec 64} (hq : InRange (g 108) (56 * nG c) q) :
+theorem buf_blk {d : MachineData} (hP : P746 c g d) {q : BitVec 64} (hq : InRange (g 108) (56 * nG c) q) :
     ∃ b ∈ bufBl g, InRange b.1 b.2 q := by
   refine mem_capBl ?_ hq
   have hn := hP.p.p.p.groups.1
@@ -156,18 +155,8 @@ theorem folds_jobIn (he : Entry c) {kT : Nat} (hpT : Placed OpenStepSumsClosure0
     rw [← e]
     exact ProverX64V3Clmul.Mle.FillTab.inRange_self _⟩
 
-/-- A claim's refused allocation ends in the allocator's failure. -/
-theorem foldCalls_exits {kT kn : Nat} : AllocExits (foldCalls kT kn) := fun s hs st h ↦ by
-  unfold foldCalls at hs
-  rcases List.mem_cons.1 hs with rfl | hs
-  · exact .inr h
-  · rcases List.mem_cons.1 hs with rfl | hs
-    · exact .inr h
-    · exact BitFold.nullCalls_exits s hs st h
-
-omit [Host] in
 /-- A new block's bytes are none that the dispatches keep fixed: they were the runtime's, unmapped or in an old line at the head. -/
-theorem newBlocks_fixed [Kraken.Labels] {d0 : MachineData} {σ' : RtState} {lines' : Nat → BitVec 64 × Nat} {nb : List Region}
+theorem newBlocks_fixed {d0 : MachineData} {σ' : RtState} {lines' : Nat → BitVec 64 × Nat} {nb : List Region}
     (hdisp : DispAt c.X σc lines d0.dmem) (hN : NewBlocks c σc lines d0 σ' lines' nb) : ∀ b ∈ nb, ∀ q, InRange b.1 b.2 q → ¬ c.X.Fixed d0.dmem q := fun b hb q hq hf ↦ by
   have hS := Disp.shared_iff.mpr (.inl hf : _ ∨ ∃ i < c.X.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q)
   rcases ((hN b hb).2 q hq).1 with h | h | ⟨i, hi, h⟩

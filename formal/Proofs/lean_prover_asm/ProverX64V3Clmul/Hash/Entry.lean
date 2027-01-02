@@ -55,7 +55,7 @@ theorem apart_not_mem {a b : BitVec 64} {n m : Nat} (h : Apart a n b m) (ha : No
 
 /-! ## The entry -/
 
-variable [Kraken.Labels] {C : Copy} {c : Ctx C}
+variable [Host] {C : Copy} {c : Ctx C}
 
 /-- **A table's block**: its buckets, then its control bytes. -/
 @[expose] def blkOf (esz : Nat) (ctrl : BitVec 64) (mask : Nat) : Region :=

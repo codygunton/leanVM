@@ -56,7 +56,7 @@ attribute [local instance high] instLabelsOfHost
 /-- The return address of the state, `0x600000`: between the functions and the data, where no directive begins. -/
 abbrev retAddr : Int64 := Int64.ofNat 0x600000
 
-private theorem codes_low : (codes.map (·.size)).sum < 0x600000 := by decide +kernel
+private theorem codes_low : (codes.map (·.size)).sum < 0x600000 := by heavy_decide
 
 /-- **No directive with bytes is at the return address.** -/
 private theorem off_ret (F : List Directive) (k : Nat) : ¬ InBody k F.length retAddr := fun ⟨j, _, _, e⟩ ↦ by
@@ -140,7 +140,7 @@ theorem runtime_at_places (hp : Placed Prove.CpuProve.code kp) (he : Placed Prov
     @RuntimeContracts (exitHost (textPlaces kp ke retAddr)) (wrt 1312) 1312 Sw EntryProve.tbP (EntryProve.tbP + addrOf workerIdDtpoffLabel) off ∧ @GetenvDbgProfSpec (exitHost (textPlaces kp ke retAddr)) (wrt 1312) 1312 := by
   obtain ⟨⟨k, C⟩, _, hg⟩ := cold_off hp he
   have e : @instLabelsOfHost (exitHost (textPlaces kp ke retAddr)) = @instLabelsOfHost host2 := mask_inst
-  obtain ⟨_, B, Sw, hB, hSw, -, hR, -⟩ := @cold_contracts (exitHost (textPlaces kp ke retAddr)) k C (by rw [e]; exact current2) (by rw [e]; exact topology_wrap2) (by rw [e]; exact pool_ne2) 0 0 (by decide) off
+  obtain ⟨_, B, Sw, hB, hSw, -, hR, -⟩ := @cold_contracts (exitHost (textPlaces kp ke retAddr)) k C (by rw [e]; exact current2) (by rw [e]; exact topology_wrap2) (by rw [e]; exact pool_ne2) 0 0 (by decide) off trivial
   obtain rfl : B = 1312 := hB
   rw [e] at hR
   exact ⟨Sw, hSw, hR, @getenv_anyHost (exitHost (textPlaces kp ke retAddr)) _ hg _ _⟩
@@ -184,15 +184,16 @@ theorem first_premises_example : ∃ (_ : Host) (kp ke kl S Sl Sw : Nat) (rt : R
   obtain ⟨m1, y, es, hser, -⟩ := Execute.ExecOnce.serialRun_of_execute P.valid P.made hex
   obtain ⟨kl, hkl⟩ := poolSetup_in
   refine ⟨host2, kp, ke, kl, _, 24528, Sw, _, _, _, _, _, _, _, _, y, es, _, fun hs ↦ {
-    file := ⟨P.prove, P.execution, P.list, P.more, P.link, P.secs, hs, hkl, topology_ne2, pool_ne2⟩
+    file := ⟨P.prove, P.execution, P.list, P.more, P.link, P.secs, hs, fun _ _ h ↦ h.elim, hkl, topology_ne2, pool_ne2⟩
     room := ⟨by decide, by decide, by decide, by decide, Nat.le_trans (by decide) hSw⟩
     system := fun h ↦ absurd h P.warm
     call := P.call
     back := by
-      intro F _ k _ a ha
+      refine ⟨fun F _ k _ a ha ↦ ?_, fun h ↦ h⟩
       obtain rfl := List.mem_singleton.1 ha
       rw [ret_eq]
       exact off_ret F k
+    thread := rfl
     rate := P.rate
     valid := P.valid
     made := P.made

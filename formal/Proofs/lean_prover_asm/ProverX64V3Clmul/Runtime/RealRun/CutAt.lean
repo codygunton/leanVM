@@ -50,7 +50,7 @@ def dirtyOkB (rs : List (BitVec 64 × Nat)) (lim : List (Nat × Nat × Nat)) : B
   lim.all fun q ↦ (rs[q.1]?).any fun b ↦ decide (q.2.1 < q.2.2 ∧ q.2.2 ≤ b.2) && noWrapB b.1 b.2
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- Each byte of `s0` outside the runtime's memory there and the regions `free` is the same at `s`. -/
 def sameOutB (R : Rec) (s0 s : Stop) (free : List (BitVec 64 × Nat)) : Bool :=

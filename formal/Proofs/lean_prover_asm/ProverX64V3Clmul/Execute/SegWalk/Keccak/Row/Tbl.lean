@@ -19,7 +19,7 @@ open ProverX64V3Clmul.Execute.SegWalk.RowKit
 public section
 
 /-- `176 x` at 64 bits, as `imulq $176` forms it. -/
-theorem mul176_eval [Kraken.Labels] {E : Env} {x : Sym} {n : Nat}
+theorem mul176_eval [Host] {E : Env} {x : Sym} {n : Nat}
     (hx : x.eval E = BitVec.ofNat 64 n) :
     (mkBin .mul .W64 x (.lit 176)).eval E = BitVec.ofNat 64 (176 * n) := by
   rw [eval_mkBin]

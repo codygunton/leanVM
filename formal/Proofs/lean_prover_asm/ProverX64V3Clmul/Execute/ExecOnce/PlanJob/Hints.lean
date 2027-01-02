@@ -28,7 +28,7 @@ open ProverX64V3Clmul.Execute.ExecOnce
 /-- **The hints at the entry**: event `i`'s hints at `hp i`, the pointer of the `i`-th bucket's `Vec`,
 not null; their 40 bytes each and their names' bytes areas of the entry; each hint's tag and stream
 name, the name shorter than `2 ^ 63` bytes; fewer than `2 ^ 32` in all. `EoHints.of_map` gives it. -/
-structure EoHints [Kraken.Labels] (c : Call) (nc : Nat) (hs : List (Nat × List RHint))
+structure EoHints [Host] (c : Call) (nc : Nat) (hs : List (Nat × List RHint))
     (ctrl : BitVec 64) (N : Nat) (hp : Nat → BitVec 64) : Prop where
   ptr : ∀ i < hs.length, WordAt c.m0.dmem (bucketAt c ctrl N i + 16#64) 8 (hp i).toNat
   nz : ∀ i < hs.length, hp i ≠ 0#64
@@ -47,7 +47,7 @@ structure EoHints [Kraken.Labels] (c : Call) (nc : Nat) (hs : List (Nat × List 
   count : ((eoLists nc hs).flatMap (·.1)).length < 2 ^ 32
 
 /-- **Event `i`'s hints' address**: the pointer of the `i`-th full bucket's `Vec`. -/
-def hintPtr [Kraken.Labels] (c : Call) (ctrl : BitVec 64) (N i : Nat) : BitVec 64 :=
+def hintPtr [Host] (c : Call) (ctrl : BitVec 64) (N i : Nat) : BitVec 64 :=
   BitVec.ofNat 64 (wordOf c.m0.dmem (bucketAt c ctrl N i + 16#64) 8)
 
 end
@@ -87,7 +87,7 @@ end
 /-! ## One entry's hints -/
 
 section
-variable [Kraken.Labels] {c : Call} {R : BitVec 64 → Prop} {hs : List (Nat × List RHint)}
+variable [Host] {c : Call} {R : BitVec 64 → Prop} {hs : List (Nat × List RHint)}
   {ctrl : BitVec 64} {N : Nat}
 
 /-- The word at a bucket's `16` is `hintPtr`. -/
@@ -120,7 +120,7 @@ theorem hint_vec (h : HintMapAt R c.m0.dmem c.prog hs ctrl N) {i : Nat} (hi : i 
   · rw [e]
     exact ⟨hnw, hr, hel⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Hints of `40` bytes each, one after the other, are data memory together. -/
 theorem mapped_of_hints {d : DataMem} {p : BitVec 64} {l : List RHint}
     (h : ∀ j (hj : j < l.length), HintIn R d (p + BitVec.ofNat 64 (40 * j)) l[j]) :
@@ -128,7 +128,7 @@ theorem mapped_of_hints {d : DataMem} {p : BitVec 64} {l : List RHint}
   have hm := (h (k / 40) (by omega)).2.2.1 (k % 40) (Nat.mod_lt _ (by decide))
   rwa [BitVec.add_assoc, ← BitVec.ofNat_add, Nat.div_add_mod] at hm
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A witness hint's name**: its `&str`'s pointer and length at `24` and `32`, its bytes among the
 reads. -/
 theorem hint_name {d : DataMem} {a : BitVec 64} {x : RHint} (h : HintIn R d a x) {s : String}

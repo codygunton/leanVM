@@ -132,9 +132,9 @@ variable {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr Const
 
 /-- **At each `leaq` of a `tls_index` of a section with `SecCode`, the host has the pair**, with the sizes 7 and 5, at the address `vaddr + secOffset s j`; and the file's 12 bytes there
 are the linker's. -/
-theorem SecCode.pair_site (hX : lay.structuralOkExt spec X = true) {s : FlatSec Instr ConstExpr} (hs : s ∈ lay.rawSectionsExt spec X)
+theorem SecCode.pair_site {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {s : FlatSec Instr ConstExpr} (hs : s ∈ lay.rawSectionsExt spec X)
     (h : SecCode f adr s) {l : Label} (hl : l.endsWith "@TLSLD" = true) {j : Nat} (hj : s.prog[j]? = (accessPair l)[0]?) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∃ k, (TlsPair.pairCode l).IsInfixAt Host.prog k ∧ Host.layout.size k = 7 ∧ Host.layout.size (k + 1) = 5 ∧
       Host.addrOf k = Int64.ofNat (s.vaddr + secOffset s j) ∧
       ∀ bs, f.vaddrToSlice s.vaddr s.byteLen = some bs → (bs.extract (secOffset s j) (secOffset s j + 12)).data.toList = relaxedBytes := by
@@ -168,17 +168,17 @@ open ProverAsm.Runtime.TlsPair ProverX64V3Clmul.Runtime ProverAsm.Statement Nati
 /-- **`relaxed_refines` at a place of the file**: at the `leaq` of a `tls_index` in a section with `SecCode`, the file's 12 bytes there are the linker's, and if the machine's step at them is
 `MovFs0 tp` (the reading of the instruction, `hmov`), then what the code after the pair reaches from each state that the contract gives (`PairPost`), it reaches from the model's pair
 and from the machine at the 12 bytes. -/
-theorem SecCode.relaxed_refines (hX : lay.structuralOkExt spec X = true) {s : FlatSec Instr ConstExpr} (hs : s ∈ lay.rawSectionsExt spec X)
+theorem SecCode.relaxed_refines {Lb Rf} (hX : lay.structuralOkExt spec X = true) {s : FlatSec Instr ConstExpr} (hs : s ∈ lay.rawSectionsExt spec X)
     (h : SecCode f adr s) {l : Label} (hl : l.endsWith "@TLSLD" = true) {j : Nat} (hj : s.prog[j]? = (accessPair l)[0]?)
-    {rt : Runtime} {S : Nat} {σ : RtState} {tp : BitVec 64} :
-    letI : Host := mkX64HostExt spec lay X hX
+    {rt : Runtime} {S : Nat} {σ : RtState} {tp : UInt64} :
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∃ k, Host.addrOf k = Int64.ofNat (s.vaddr + secOffset s j) ∧
       (∀ bs, f.vaddrToSlice s.vaddr s.byteLen = some bs → (bs.extract (secOffset s j) (secOffset s j + 12)).data.toList = relaxedBytes) ∧
       (TlsGetAddrSpec rt S tp → PltJmp "__tls_get_addr" → ∀ {m : MachineData}, PairPre rt S σ l m → WordAt m.dmem tp 8 tp.toNat →
         ∀ {s' : MachineState}, MovFs0 tp ⟨m, Host.addrOf k⟩ s' → ∀ {Q : MachineState → Prop},
         (∀ m', PairPost rt S σ tp m m' → Eventually (step1 Host.exe) Q ⟨m', Host.addrOf (k + 2)⟩) →
         Eventually (step1 Host.exe) Q ⟨m, Host.addrOf k⟩ ∧ Eventually (step1 Host.exe) Q s') := by
-  let host : Host := mkX64HostExt spec lay X hX
+  let host : Host := mkX64HostExt spec lay X hX Lb Rf tp
   obtain ⟨k, hinf, h7, h5, hadr, hby⟩ := h.pair_site hX hs hl hj
   exact ⟨k, hadr, hby, @fun htls hplt _ hpre hself _ hmov _ cont ↦ TlsPair.relaxed_refines htls hplt hinf h7 h5 hpre hself hmov cont⟩
 

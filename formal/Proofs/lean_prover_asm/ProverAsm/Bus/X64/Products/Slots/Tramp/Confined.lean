@@ -91,11 +91,11 @@ theorem AtTls.back (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W O c m) {st
 
 /-- **A slot trampoline's claims, confined**: `tc` placed at `k` and the job's trampoline; the closure's contract on the tasks under every bound on the writes,
 with `S'` bytes of stack, `S' + fr n ≤ S`, which the runtime's functions need too. -/
-theorem slot_runIn (hp : Placed tc.code k) {i : Fin 6} (hentry : trampoline i = tc.entry) {rt : Runtime} (hb : rt.budget ≤ S')
+theorem slot_runInAt (hp : Placed tc.code k) {i : Fin 6} (hentry : trampoline i = tc.entry) {rt : Runtime} (hb : rt.budget ≤ S')
     (hS : S' + fr (3 * tc.m3) ≤ S) (hstride : y.stride = tc.stride) (hk : 3 * y.k = 4 * (3 * tc.m3)) {vt : BitVec 64}
     {val : Nat → List E} {out : Nat → DataMem → DataMem} {outs : Nat → List (BitVec 64 × Nat)} {Q : Nat → DataMem → Prop}
     (hcl : ∀ Wr, SlotTaskSpec (.claim rt Wr) (fun _ ↦ False) rt.loose S' tc.cl y tasks P inputs val outs Q) (hok : OutsOk y tasks W val out outs Q) :
-    SlotRunIn rt S cell i y vt tasks P inputs val out outs W := by
+    SlotRunInAt rt S cell i y vt tasks P inputs val out outs W := by
   rintro tbs stop e hgood hgo c hc m ks ⟨hrdi, hrsi, hrdx, hst, hal, hJ, -, -, -, hdf⟩ hgs hnum hJm _ hme hI _
   obtain ⟨⟨hws, -, hsnw, hst8, htls, htlsS, hdnw, hvnw⟩, hro, hreads, hR, hWs⟩ := hgood
   have N := hnum trivial
@@ -235,6 +235,15 @@ theorem slot_runIn (hp : Placed tc.code k) {i : Fin 6} (hentry : trampoline i = 
     rw [hr3 q (hWA q (hslW q hq)), List.foldl_append, List.foldl_cons, List.foldl_nil, SlotView.get?_slotEff hk64, slotBytes_eq hvals, length_outBytes,
       length_accAt hok.len _ (SlotView.length_vals _ _), ite_eq_left_of_eq_true _ _ (eq_true (by omega)), hpi]
     rw [h3.slot _ hlt, ← hpi]
+
+/-- **`slot_runInAt` for each cause of a refused request.** -/
+theorem slot_runIn (hp : Placed tc.code k) {i : Fin 6} (hentry : trampoline i = tc.entry) {rt : Runtime} (hb : rt.budget ≤ S')
+    (hS : S' + fr (3 * tc.m3) ≤ S) (hstride : y.stride = tc.stride) (hk : 3 * y.k = 4 * (3 * tc.m3)) {vt : BitVec 64}
+    {val : Nat → List E} {out : Nat → DataMem → DataMem} {outs : Nat → List (BitVec 64 × Nat)} {Q : Nat → DataMem → Prop}
+    (hcl : ∀ Wr, SlotTaskSpec (.claim rt Wr) (fun _ ↦ False) rt.loose S' tc.cl y tasks P inputs val outs Q) (hok : OutsOk y tasks W val out outs Q) :
+    SlotRunIn rt S cell i y vt tasks P inputs val out outs W := fun short ↦ by
+  have t := @slot_runInAt (Host.because short)
+  exact t hp hentry hb hS hstride hk hcl hok
 
 #guard_axioms slot_runIn
 

@@ -30,7 +30,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.Hrk ProverAsm.Runtime.X6
 public section
 
 /-- **The value of the path's constant, from the file's check and the loader's rule.** -/
-theorem pathMask_of_check [Kraken.Labels] {f : NativeRustc.Binary.Elf64.File} {d : DataMem} {adr : Label → Option Nat} (hL : FileLoaded f d)
+theorem pathMask_of_check [Host] {f : NativeRustc.Binary.Elf64.File} {d : DataMem} {adr : Label → Option Nat} (hL : FileLoaded f d)
     (hadr : ∀ l a, adr l = some a → (addrOf l).toNat = a) (h : imageOk f adr pathMaskImage = true) : PathMaskAt d :=
   pathMaskImage_iff.mp (fileAt_of_check hL hadr h)
 

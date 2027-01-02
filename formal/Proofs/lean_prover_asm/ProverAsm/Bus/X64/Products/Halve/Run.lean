@@ -298,9 +298,9 @@ theorem second (H : Home') (hp : Placed productsCode k) (hre : ReallocSpec rt Sr
           have W2 := W1.keep f2 c2 c1 bg
           have hret := ((run_calls t ht).2)
           have hold2 : ∀ b ∈ hold, b ∈ l1 ++ l2 := fun b hb ↦ (List.mem_append.mp (P.sub b hb)).elim (List.mem_append_left _) fun h ↦ (List.mem_append.mp h).elim (fun h ↦ absurd (List.mem_singleton.mp (vb hV ▸ h) ▸ hb) hn) (List.mem_append_right _)
-          refine Path.regrow H (psIn g m0) hre hre' hSr hop (c := (V.ptr, 16 * V.cap)) hn (by rw [vb hV] at P2; exact P2) (n := 16 * nc) hst.1 r2.1 ?_ (by omega) hs2 (fun st3 σ3 hx P3 ha ↦ ?_) fun st3 σ3 hx hal hby P3 ha ↦ ?_
+          refine Path.regrow H (psIn g m0) hre hre' hSr hop (c := (V.ptr, 16 * V.cap)) hn (by rw [vb hV] at P2; exact P2) (n := 16 * nc) hst.1 r2.1 ?_ (by omega) hs2 (fun st3 σ3 hx why P3 ha ↦ ?_) fun st3 σ3 hx hal hby P3 ha ↦ ?_
           · exact .inr ⟨rfl, (congrArg BitVec.toNat r2.2.2.2.2.2.1).trans (c16.trans (by rw [hfull])), (congrArg BitVec.toNat r2.2.2.2.2.2.2.1).trans rfl, (congrArg BitVec.toNat r2.2.2.2.2.2.2.2.1).trans e16⟩
-          · exact refused (c := st2) H hp ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ (grew_ok t ht).2 sStuck rfl rfl rfl rfl rfl (.head _) P3 (ha.pc.trans hst.2) hx ha.answered c4 hst.2 hret rfl stop
+          · exact refused (c := st2) H hp ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ (grew_ok t ht).2 sStuck rfl rfl rfl rfl rfl (.head _) P3 (ha.pc.trans hst.2) hx why ha.answered c4 hst.2 hret rfl stop
           · -- the new `Vec`
             let V' : Buf := ⟨reg st3.data .rax, nc⟩
             have hV' : 0 < V'.cap := by show 0 < nc; omega
@@ -495,8 +495,8 @@ theorem first (H : Home') (hp : Placed productsCode k) (hmal : MallocSpec rt Sr)
       have W1 : Wd (hv t) m0 e b st1.data := ⟨w1.1, fun p hp' ↦ f1.word (be p hp').1 (be p hp').2 (W p hp').1⟩
       have hst := G1.stop _ rfl
       refine Path.malloc H (psIn g m0) hmal hSr hop P1 hst.1 (n := 64) (by rw [r1.1]; rfl) (by decide) hs1 fun st2 σ2 l2' hc P2 ha ↦ ?_
-      rcases hc with ⟨hx, rfl⟩ | ⟨hx, hal, rfl⟩
-      · exact refused (c := st1) H hp ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ (first_ok t ht).2 sNull rfl rfl rfl rfl rfl (.head _) P2 (ha.pc.trans hst.2) hx ha.answered c3 hst.2 (run_calls t ht).1 rfl stop
+      rcases hc with ⟨hx, rfl, why⟩ | ⟨hx, hal, rfl⟩
+      · exact refused (c := st1) H hp ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ (first_ok t ht).2 sNull rfl rfl rfl rfl rfl (.head _) P2 (ha.pc.trans hst.2) hx why ha.answered c3 hst.2 (run_calls t ht).1 rfl stop
       · let V : Buf := ⟨reg st2.data .rax, 4⟩
         have vb : V.block 16 = [(V.ptr, 64)] := rfl
         have vm : (V.ptr, 64) ∈ l1 ++ pv.block 1 ++ (V.block 16 ++ l2) := List.mem_append_right _ (.head _)

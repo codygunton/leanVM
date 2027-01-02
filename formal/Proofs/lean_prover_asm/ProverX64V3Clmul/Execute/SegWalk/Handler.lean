@@ -76,7 +76,7 @@ read, so it needs to be apart only from what a handler writes: not from the read
 table and its blocks, the page table, the static empty groups or a GOT slot (the loop's `Held`
 does not give those). A handler that writes through such a region takes that apartness from its
 own precondition. -/
-structure HintOk [Kraken.Labels] (c : HCtx) : Prop where
+structure HintOk [Host] (c : HCtx) : Prop where
   mapped : Mapped c.m0.dmem c.q hintBytes
   noWrap : NoWrap c.q hintBytes
   notOwned : NotOwned c.σ [(c.q, hintBytes)]
@@ -88,7 +88,7 @@ structure HintOk [Kraken.Labels] (c : HCtx) : Prop where
 /-- **The frame of a handler's piece** at its entry `c.m0`: RSP `R`, the machine on the segment,
 the loop's frame, the lookups apart from `TABLE`. The frame's lemmas (`FrameAddress/Setup.lean`,
 `Call.lean`) need only this, so they serve a piece entered after the handler's own entry. -/
-structure HFrame [Kraken.Labels] (c : HCtx) : Prop where
+structure HFrame [Host] (c : HCtx) : Prop where
   rsp : rspOf c.m0 = c.R
   on : SegOn c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.m0
   align : c.R.toNat % 16 = 0
@@ -184,7 +184,7 @@ with `c.m0` on `P`; `P` data memory, not the runtime's, and apart from what a ca
 (`SegW`, the segment's blocks among it), `TABLE` and the handler (`c.W`) write, so that a step
 keeps it (`SitesFoot.step`). The sites lie in read-only data; `SitesFoot.of_sitesAt` takes
 `P := sitesFoot`. -/
-structure SitesFoot [Kraken.Labels] (c : HCtx) (P : BitVec 64 → Prop) : Prop where
+structure SitesFoot [Host] (c : HCtx) (P : BitVec 64 → Prop) : Prop where
   sites : ∀ d : DataMem, (∀ p, P p → d.get? p = c.m0.dmem.get? p) →
     SitesAt d (BitVec.ofNat 64 c.prog)
   /-- The sites' bytes (`sitesFoot`) in such memory are among `P`. -/
@@ -200,7 +200,7 @@ structure SitesFoot [Kraken.Labels] (c : HCtx) (P : BitVec 64 → Prop) : Prop w
 program's sites by their bytes (`SitesFoot`), the strings `ExecError::new` reads. A handler's
 entry adds R10 the segment (`HCore`); a piece entered after R10 is clobbered (`Alloc`'s path at
 4242, after `GPow::find`) has only this. -/
-structure PieceCore [Kraken.Labels] (c : HCtx) : Prop extends HFrame c where
+structure PieceCore [Host] (c : HCtx) : Prop extends HFrame c where
   locals : HintLocals c.m0.dmem c.R c.sa c.fp c.prog c.pc
   sites : ∃ P, SitesFoot c P
   /-- The strings `ExecError::new` reads (`ErrBytesAt`): not wrapping, apart from the callees'
@@ -215,12 +215,12 @@ structure PieceCore [Kraken.Labels] (c : HCtx) : Prop extends HFrame c where
 
 /-- **What every handler's precondition holds** at its entry `c.m0`, hint or opcode: a piece's
 core (`PieceCore`) and R10 the segment. -/
-structure HCore [Kraken.Labels] (c : HCtx) : Prop extends PieceCore c where
+structure HCore [Host] (c : HCtx) : Prop extends PieceCore c where
   r10 : reg c.m0 .r10 = c.sa
 
 /-- **A hint handler's precondition** at its entry `c.m0`: `HCore`, RDI the hint, the hint's
 40 bytes. -/
-structure HandlerPre [Kraken.Labels] (c : HCtx) : Prop extends HCore c where
+structure HandlerPre [Host] (c : HCtx) : Prop extends HCore c where
   rdi : reg c.m0 .rdi = c.q
   /-- The dispatch keeps the hint's pointer at `32(%rsp)`. -/
   hintW : WordAt c.m0.dmem (c.R + 32#64) 8 c.q.toNat
@@ -240,7 +240,7 @@ structure HandlerEnd (c : HCtx) (fw : BitVec 64 → Prop) (kept : List Reg64) (m
     m.dmem.get? p = c.m0.dmem.get? p
 
 /-- **At the next hint**: the handler's end, the machine stepped to `s'`. -/
-structure HandlerNext [Kraken.Labels] (c : HCtx) (fw : BitVec 64 → Prop) (kept : List Reg64)
+structure HandlerNext [Host] (c : HCtx) (fw : BitVec 64 → Prop) (kept : List Reg64)
     (s' : SegMem GPow) (m : MachineData) : Prop extends HandlerEnd c fw kept m where
   step : ∃ σ' h' tb', SegStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W
     σ' h' s' tb' c.m0 m
@@ -253,7 +253,7 @@ handed out, none of `eb` the machine's or `TABLE`'s new blocks; the new tables' 
 groups old ones (`SegStep.empty`); the hole left alone (`HoleKept`); the error `Res eb m` (as
 `ErrAt` at `192(%rsp)` with its fault's tag, or partly in registers at an exit that has not stored
 it). -/
-structure ErrOut [Kraken.Labels] (c : HCtx) (fw : BitVec 64 → Prop) (kept : List Reg64)
+structure ErrOut [Host] (c : HCtx) (fw : BitVec 64 → Prop) (kept : List Reg64)
     (s' : SegMem GPow) (Res : List Region → MachineData → Prop) (m : MachineData) : Prop
     extends HandlerEnd c fw kept m where
   err : ∃ σ' h' tb' eb,
@@ -282,7 +282,7 @@ theorem errStored_eq (c : HCtx) (tag : Nat) : ErrStored c tag = ErrStoredAt c 19
 
 /-! ## The program's sites across a handler -/
 
-variable [Kraken.Labels] {c : HCtx} {P : BitVec 64 → Prop}
+variable [Host] {c : HCtx} {P : BitVec 64 → Prop}
 
 /-- **The constructor from `SitesAt`**: the sites at `c.m0` and their bytes (`sitesFoot`) apart
 from the runtime, the segment's writes, `TABLE` and the handler's writes. -/

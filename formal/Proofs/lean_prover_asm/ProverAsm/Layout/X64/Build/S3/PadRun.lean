@@ -54,7 +54,7 @@ def Past3 (a : BuildArgs) (L : Nat) : Prop := (a.blocks.size + 511) / 512 < 2 ^ 
 
 /-- **The padding block's lanes**: the `Vec` of `block_lanes_into`, its capacity ghost 206, its buffer 207: live, no
 worker's line, of bytes that the runtime could give, apart from the build's blocks. -/
-structure PadAt [Kraken.Labels] (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (g : Nat → BitVec 64)
+structure PadAt [Host] (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (g : Nat → BitVec 64)
     (σ : RtState) (ba : BufAddrs) (b : Bufs)
     (d : MachineData) : Prop where
   live : (g 207, 8 * (g 206).toNat) ∈ σ.live
@@ -173,7 +173,7 @@ theorem past_cmp {n r : Nat} {x y : BitVec 64} {v : Bool} (hx : x = BitVec.ofNat
 
 omit [Host] in
 /-- The execution is one of the regions of the build's cuts. -/
-theorem kept_exec [Kraken.Labels] {it : BitVec 64} : (proveBuildLoc.exec m0, 296) ∈ keptRegions it m0 := by
+theorem kept_exec [Host] {it : BitVec 64} : (proveBuildLoc.exec m0, 296) ∈ keptRegions it m0 := by
   unfold keptRegions buildRegions
   exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
     (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self)))))

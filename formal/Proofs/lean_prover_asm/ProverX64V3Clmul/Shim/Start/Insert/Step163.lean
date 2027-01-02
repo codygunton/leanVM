@@ -53,7 +53,7 @@ theorem ones_word : (BitVec.ofNat 64 18446744073709551615).toNat % 256 ^ 8 = 2 ^
   decide
 
 /-- A write's byte. -/
-theorem memByte_of [Kraken.Labels] {env : Env} {r j : Nat} {b : BitVec 64} {v : Sym} {t : Nat}
+theorem memByte_of [Host] {env : Env} {r j : Nat} {b : BitVec 64} {v : Sym} {t : Nat}
     (h : findWrite r j memX = some (v, t)) : memByte env memX r b j = some (byteOf (v.eval env) t) := by
   unfold memByte
   rw [h]

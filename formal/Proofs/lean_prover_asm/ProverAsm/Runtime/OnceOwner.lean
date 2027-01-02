@@ -125,8 +125,8 @@ variable [Host] {rt : Runtime} {σ₀ : RtState} {tb : BitVec 64} {Rd Wr : BitVe
   {P : MachineState → Prop}
 
 /-- **An atomic access changes only its word**, on every host. -/
-theorem atomicAt_writes {a : BitVec 64 × Nat} (ha : AtomicAt Host.exe [a] st) (h : step1 Host.exe st P) :
-    step1 Host.exe st fun s' ↦ P s' ∧ SameOutside st.data.dmem s'.data.dmem (InRange a.1 a.2) := by
+theorem atomicAt_writes {a : BitVec 64 × Nat} (ha : AtomicAt Host.exe [a] st) (h : _root_.step1 Host.exe st P) :
+    _root_.step1 Host.exe st fun s' ↦ P s' ∧ SameOutside st.data.dmem s'.data.dmem (InRange a.1 a.2) := by
   obtain ⟨m, pc⟩ := st
   obtain ⟨k, i, sz, hk, hsz, hpc, x, hx, hf⟩ := ha
   rw [List.mem_singleton.mp hx] at hf
@@ -150,8 +150,8 @@ theorem atomicAt_writes {a : BitVec 64 × Nat} (ha : AtomicAt Host.exe [a] st) (
   | avx _ _ _ => exact hf.elim
   | regular as ow op =>
     have hs : ∀ e, ow.bytes = a.2 ∧
-        operandAddr as e m.regs ⟨Host.addrOf k, Host.addrOf (k + 1)⟩ = a.1 → ∀ m₁ : MachineData,
-        SameOutside m.dmem m₁.dmem (InRange (operandAddr as e m.regs
+        operandAddr as e m.regs m.fsBase ⟨Host.addrOf k, Host.addrOf (k + 1)⟩ = a.1 → ∀ m₁ : MachineData,
+        SameOutside m.dmem m₁.dmem (InRange (operandAddr as e m.regs m.fsBase
           ⟨Host.addrOf k, Host.addrOf k + .ofNat (Host.layout.size k)⟩) ow.bytes) →
         SameOutside m.dmem m₁.dmem (InRange a.1 a.2) := fun e he m₁ h1 ↦ by
       obtain ⟨hw, he⟩ := he
@@ -209,20 +209,20 @@ def IsLoad (i : Instr) : Prop :=
 
 /-- The machine at `st` is about to run an atomic access to the word `a` that is not a load: a `lock`-prefixed
 instruction or an `xchg`. -/
-def AtomicWrite [Kraken.Labels] (exe : Executable) (a : BitVec 64 × Nat) (st : MachineState) : Prop :=
+def AtomicWrite [Host] (exe : Executable) (a : BitVec 64 × Nat) (st : MachineState) : Prop :=
   ∃ k i sz, exe.program[k]? = some { directive := .instr i, size := sz } ∧ 0 < sz ∧ exe.addrOf k = st.pc ∧
-    ¬ IsLoad i ∧ AtomicForm i st.data.regs ⟨exe.addrOf k, exe.addrOf (k + 1)⟩ a.1 a.2
+    ¬ IsLoad i ∧ AtomicForm i st.data.regs st.data.fsBase ⟨exe.addrOf k, exe.addrOf (k + 1)⟩ a.1 a.2
 
 omit [Host] in
-theorem AtomicWrite.at [Kraken.Labels] {exe : Executable} {a : BitVec 64 × Nat} (h : AtomicWrite exe a st) :
+theorem AtomicWrite.at [Host] {exe : Executable} {a : BitVec 64 × Nat} (h : AtomicWrite exe a st) :
     AtomicAt exe [a] st := by
   obtain ⟨k, i, sz, hk, hsz, hpc, -, hf⟩ := h
   exact ⟨k, i, sz, hk, hsz, hpc, a, List.mem_singleton.mpr rfl, hf⟩
 
 /-- **An atomic access that is no write changes no memory**, on every host. -/
 theorem atomicAt_load {a : BitVec 64 × Nat} (ha : AtomicAt Host.exe [a] st) (hn : ¬ AtomicWrite Host.exe a st)
-    (h : step1 Host.exe st P) :
-    step1 Host.exe st fun s' ↦ P s' ∧ SameOutside st.data.dmem s'.data.dmem fun _ ↦ False := by
+    (h : _root_.step1 Host.exe st P) :
+    _root_.step1 Host.exe st fun s' ↦ P s' ∧ SameOutside st.data.dmem s'.data.dmem fun _ ↦ False := by
   obtain ⟨m, pc⟩ := st
   obtain ⟨k, i, sz, hk, hsz, hpc, x, hx, hf⟩ := ha
   rw [List.mem_singleton.mp hx] at hf

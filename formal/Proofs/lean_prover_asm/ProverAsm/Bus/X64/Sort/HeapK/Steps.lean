@@ -176,7 +176,7 @@ theorem ea_zero (m0 : MachineData) : reg m0 .rdi = ea s m0 0 := by
   rw [ea, Nat.mul_zero, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
 
 omit [Host] [Inhabited α] in
-theorem elem_of (C : Code s At le) [Kraken.Labels] {E : Env} {x : Sym} {j : Nat} (h5 : E.vars 5 = reg m0 .rdi) (hj : j < 2 ^ 64)
+theorem elem_of (C : Code s At le) [Host] {E : Env} {x : Sym} {j : Nat} (h5 : E.vars 5 = reg m0 .rdi) (hj : j < 2 ^ 64)
     (hx : x.eval E = BitVec.ofNat 64 j) : (s.elemAt x).eval E = ea s m0 j := by
   rw [C.helem, h5, hx, toNat_ofNat_of hj]
 

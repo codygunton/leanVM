@@ -25,7 +25,7 @@ abbrev AtD [Host] (k : Nat) (c : Call) (D : BitVec 64 → Prop) (B : Cut2)
 
 /-- **The label regions past the dispatch** (`rs2`'s 10 and 11) are areas of the entry:
 `RawTable::NEW`'s template and `.LCPI475_0`. -/
-structure EoLabs [Kraken.Labels] (c : Call) : Prop where
+structure EoLabs [Host] (c : Call) : Prop where
   table : c.fr.Area (addrOf anon15) 32
   lcpi : c.fr.Area (addrOf lcpi0) 16
 
@@ -34,7 +34,7 @@ end
 public section
 
 /-- The ghosts below `σ`'s are kept. -/
-theorem gOf_below [Kraken.Labels] {σ : List (Nat × Sym)} {E : Env} {n : Nat} (hσ : ∀ q ∈ σ, n ≤ q.1)
+theorem gOf_below [Host] {σ : List (Nat × Sym)} {E : Env} {n : Nat} (hσ : ∀ q ∈ σ, n ≤ q.1)
     {j : Nat} (hj : j < n) : gOf σ E j = E.vars j := by
   have h : σ.lookup j = none := List.lookup_eq_none_iff.mpr fun q hq ↦ by
     have := hσ q hq

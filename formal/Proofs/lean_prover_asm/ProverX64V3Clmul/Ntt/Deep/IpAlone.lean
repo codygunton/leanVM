@@ -36,7 +36,7 @@ set_option Elab.async false
 
 /-- **The sink's part for a claim that runs alone**: the places and the blocks are `P`'s, there is no split call, and
 the representation says only that the ghost state holds and where the heap's blocks come from. -/
-def aloneParts [Kraken.Labels] {Loc : Type} (D : Disp) (P : SinkParts Loc) : SinkParts Unit where
+def aloneParts [Host] {Loc : Type} (D : Disp) (P : SinkParts Loc) : SinkParts Unit where
   S := P.S
   sink := P.sink
   j := P.j
@@ -76,7 +76,7 @@ structure IpRun [Host] {Loc : Type} (Stp : MachineState → Prop) (D : Disp) (x 
   rsp : rspOf m0 = D.stk c.worker
 
 /-- **What the sink asks at a call** (`SinkSpecR`'s precondition), with the runtime at `σ`. -/
-def SinkCalled [Kraken.Labels] (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : BitVec 64 → Prop)
+def SinkCalled [Host] (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : BitVec 64 → Prop)
     (H : DataMem → List (BitVec 64 × Nat)) (σ : RtState) (k first : Nat) (xs : List K) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ reg m .rdi = sink.data ∧ (reg m .rsi).toNat = first ∧
     (reg m .rcx).toNat = xs.length ∧ KsAt m.dmem (reg m .rdx) xs ∧ j.Inv m.dmem ∧ j.Pre first xs m.dmem ∧
@@ -88,7 +88,7 @@ def SinkCalled [Kraken.Labels] (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJ
     RowsOffHeap H m xs ∧ (∀ p, RtMem σ 0 noLines m.dmem p → j.Fresh p) ∧ HeapOffStack S H m
 
 /-- **What the sink leaves at its return** (`SinkSpecR`'s postcondition), with the runtime from `σ` to `σ'`. -/
-def SinkBack [Kraken.Labels] (rt : Runtime) (S : Nat) (j : SinkJob) (J : BitVec 64 → Prop)
+def SinkBack [Host] (rt : Runtime) (S : Nat) (j : SinkJob) (J : BitVec 64 → Prop)
     (H : DataMem → List (BitVec 64 × Nat)) (σ σ' : RtState) (first : Nat) (xs : List K) (m m' : MachineData) : Prop :=
   (SinkRel j (RtFrame S σ σ' 0 noLines noLines m) m'.dmem (j.eff first xs m.dmem) ∧
       HandOver.SinkPost rt H σ σ' m.dmem m'.dmem ∧

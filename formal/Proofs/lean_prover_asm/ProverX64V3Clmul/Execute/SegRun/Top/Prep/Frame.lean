@@ -66,7 +66,7 @@ open ProverAsm.Commit.X64 (InRange.exists)
 @[expose] public section
 
 /-- The `Mem`'s g-power table's bytes as at `Ready`. -/
-def TabKept [Kraken.Labels] (c : Ctx) (r : Fx) (d : DataMem) : Prop :=
+def TabKept [Host] (c : Ctx) (r : Fx) (d : DataMem) : Prop :=
   ∀ p, InTab c p → d.get? p = r.d.get? p
 
 end

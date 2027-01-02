@@ -56,8 +56,8 @@ theorem c617_state : ∃ (_ : Host) (k : Nat) (t : Nat → MachineState) (i j : 
       (t i = ⟨c.m0, Host.addrOf c.k⟩ ∧ SegRun.Top.Leave.StartPre c ∧ Contracts c.rt 1312 (c.σ0.tls 0) cell off ∧ 1312 ≤ c.S ∧ PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem) ∧
       (i ≤ j ∧ LoopBy c.x0 ∧ ShortBy c.x0 ∧ Face44 c c.x0 (t j)) := by
   obtain ⟨_, k, ks, ke, km, Sw, σ, x, program, bl, tb, off, S0, H, m0, m1, y, es, t0, j0, T, E, ⟨f1, f2, f3, f4⟩, -, -, -, hpre, hheap, hrsp, hT⟩ := once_ready
-  obtain ⟨t, i, c, R, H1, r, bl1, tab, ht, h0, hi, -, ⟨L, -, -, hst, hc, hS, hpool, hx, hx'⟩, -, -, -, -, -, rfl⟩ := seg_call_meets E hpre hheap hrsp hT f1 f2 f3 f4
-  obtain ⟨j, hj, h⟩ := ((PredictionAndSeeds_holds c _ off 1312 _ L).1 hst hc hS hpool).along_trace ht hi
+  obtain ⟨t, i, c, R, H1, r, bl1, tab, ht, h0, hb, hi, -, ⟨L, -, -, hst, hc, hS, hpool, hx, hx'⟩, -, -, -, -, -, rfl⟩ := seg_call_meets E hpre hheap hrsp hT f1 f2 f3 f4
+  obtain ⟨j, hj, h⟩ := ((PredictionAndSeeds_holds c _ off 1312 _ L).1 hst hc hS hpool).along_trace ht hb hi
   exact ⟨_, k, t, i, j, c, _, off, _, E.once, ht, h0, L, ⟨hi, hst, hc, hS, hpool⟩, hj, hx, hx', h⟩
 
 /-- **C6.18: the premises on the host hold together**, for a call of `segments::run` in a state as in `c617_state`, and the worker's code is placed. No launch is shown: the program has no loop. -/
@@ -69,7 +69,7 @@ theorem c618_host_joint : ∃ (_ : Host) (c : SegRun.Top.Ctx) (cell : BitVec 64)
   obtain ⟨kp, cd, Sw, P, hT⟩ := call_premises shaped_shim
   obtain ⟨k, ks, ke, km, m1, y, es, E⟩ := exec_premises_of P
   obtain ⟨t, j, ht, h0, h1, h2, h3, h4, h5⟩ := ready_of P E memcpy2 rfl (heapQ ProverAsm.Witness.ColdLib.hostFacts2).1 hT
-  obtain ⟨t', i, c, R, H1, r, bl1, tab, -, -, -, -, ⟨L, F, -⟩, -, -, hk, hn, hp, he⟩ := seg_call_meets E h2 h3 h4 h5 rfl rfl rfl rfl
+  obtain ⟨t', i, c, R, H1, r, bl1, tab, -, -, -, -, -, ⟨L, F, -⟩, -, -, hk, hn, hp, he⟩ := seg_call_meets E h2 h3 h4 h5 rfl rfl rfl rfl
   exact ⟨_, c, _, _, _, _, F.closure, he ▸ L, F, hk, hn, fun x p bs i ↦ hp ▸ walkRoom_start P.valid P.made P.reads x p bs i⟩
 
 /-- **C6.10, a call that the model refuses: the premises on the host hold together**, with 2896 bytes for `execute_once`. No state of such a call is shown. -/
@@ -84,7 +84,7 @@ theorem walkRows_joint : ∃ (_ : Host) (rt : Runtime), WalkLib rt (8000 + 2448)
     ∃ (F : List Region) (S0 T : Nat) (R W Z : BitVec 64 → Prop) (m0 : MachineData), ProverX64V3Clmul.Hints.ClaimTable F S0 R W Z m0 m0.dmem ∧
       (∃ k, NativeRustcX64.Placed SegmentsSegment.code k) ∧ (∃ k, NativeRustcX64.Placed TraceRowSetRowSet.code k) ∧ SegWalk.CalleeCode ∧ ProverX64V3Clmul.Hints.DlogPlaced ∧ rt.budget + 6128 ≤ T := by
   obtain ⟨_, k, ks, ke, km, Sw, σ, x, program, bl, tb, off, S0, H, m0, m1, y, es, t0, j0, T, E, ⟨f1, f2, f3, f4⟩, -, -, -, hpre, hheap, hrsp, hT⟩ := once_ready
-  obtain ⟨t, j, c, R, H1, r, bl1, tab, -, -, -, -, -, -, ⟨hP, -⟩, -⟩ := seg_call_meets E hpre hheap hrsp hT f1 f2 f3 f4
+  obtain ⟨t, j, c, R, H1, r, bl1, tab, -, -, -, -, -, -, -, ⟨hP, -⟩, -⟩ := seg_call_meets E hpre hheap hrsp hT f1 f2 f3 f4
   have hal := E.loaded.align (l := ".LCPI195_0") (n := 32) (by decide +kernel)
   obtain ⟨h1, h2, C, D, -⟩ := workerPlaced_of_codes E.segCode E.extra hal
   have hsub : WalkMem.walkMemCode ⊆ (WalkMem.walkMemCode.map fun b ↦ (("", b) : Kraken.Label × List Directive)).map Prod.snd := by
@@ -103,7 +103,7 @@ variable [Host]
 /-- **From the call of `cpu::prove` to that of `execute_with`**, with its precondition. -/
 theorem to_with_call {k ks ke km Sw kp cd T Te : Nat} {σ : RtState} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {bl Lw : List HeapBlock}
     {tb : BitVec 64} {off : Nat} {H : BitVec 64 → Prop} {m : MachineData} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit}
-    (P : CallPremises shimShape (wrt 1312) T Sw kp cd σ x program bl tb off H m Lw) (E : ExecPremises k ks ke km Sw σ x program bl tb off T H m m1 y es) (hT : Te + 1024 ≤ T) :
+    (P : CallPremises shimShape (wrt 1312) T Sw kp cd σ x program bl tb off H m Lw) (E : ExecPremises 1312 k ks ke km Sw σ x program bl tb off T H m m1 y es) (hT : Te + 1024 ≤ T) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Kraken.label! executeWithLabel ∧
       ProverX64V3Clmul.Shim.ExecuteWith.In (publishVocab tb off σ m m.dmem) (fun q ↦ callMine T m q ∨ HeldMem σ H q) σ m (callRepr.only (· = program)) ((wrt 1312).withBudget 1312) Te σ H x program bl st.data)
       ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ := by
@@ -143,8 +143,8 @@ theorem c620_state : ∃ (_ : Host) (rt : Runtime) (tb : BitVec 64) (off S0 Sw S
   obtain ⟨-, -, -, hvar, hget⟩ := execFns_of_listPlaced P.list P.more
   obtain ⟨kw, hw⟩ := (PlacedCode.runCode P.list P.more P.execution).executeWith
   obtain ⟨C, -, hC⟩ := callees_one (Block := Unit) (serialExec wProgram y es) ⟨y.2.2.toList⟩
-  obtain ⟨t, ht, h0⟩ := trace_exists ⟨_, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩
-  obtain ⟨j, -, hpc, hj⟩ := (to_with_call (Te := 8000 + segRunFrame + frameSize + 672) P E (by decide)).along_trace ht h0
+  obtain ⟨t, ht, h0⟩ := trace_exists (fun _ h ↦ absurd h (P.noLib _)) ⟨_, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩
+  obtain ⟨j, -, hpc, hj⟩ := (to_with_call (Te := 8000 + segRunFrame + frameSize + 672) P E (by decide)).along_trace ht (by rw [h0]; exact P.base) h0
   refine ⟨_, (wrt 1312).withBudget 1312, _, _, _, Sw, 7440, 8000, _, kw, _, _, _, _, _, _, t, j, ⟨hw, ⟨k, E.once⟩, ⟨ks, E.seg⟩, ⟨km, E.spread⟩, hvar, hget, E.code, E.segCode, E.extra⟩,
     ⟨E.start, E.loaded, E.made, E.valid, P.reads⟩, ⟨E.runtime.withBudget, .of_contracts ProverAsm.Witness.ColdLib.dfKept2 E.runtime.withBudget, P.getenv⟩, ⟨by decide, E.worker, by decide, Nat.le_refl _⟩,
     ⟨m1, y, es, E.serial, C, hC _⟩, ht, h0, ?_, hj⟩

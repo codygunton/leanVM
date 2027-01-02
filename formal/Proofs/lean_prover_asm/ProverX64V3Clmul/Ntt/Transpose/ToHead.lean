@@ -35,15 +35,15 @@ captures. -/
 def roRegions [Kraken.Labels] (x : Ctx) : List (BitVec 64 × Nat) := (bodyRegions x.c x.a).tail
 
 /-- The bytes the closure only reads hold in `d` what they held at the entry. -/
-def MemOk [Kraken.Labels] (x : Ctx) (d : DataMem) : Prop :=
+def MemOk [Host] (x : Ctx) (d : DataMem) : Prop :=
   ∀ q ∈ roRegions x, ∀ p, InRange q.1 q.2 p → (x.m0.dmem.get? p).isSome → d.get? p = x.m0.dmem.get? p
 
 /-- At `c16`: RAX's ghost the dispatcher's block, ghost `20` the closure, ghost `29` the cell. -/
-def P16 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P16 [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   g 42 = x.tbs 0 ∧ g 20 = x.c.cl ∧ g 29 = x.cell ∧ MemOk x d.dmem ∧ RtKept x d.dmem ∧ d.df = false
 
 /-- At `c17`: and the closure's words, ghost `41` the cell's `Vec`. -/
-def P17 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P17 [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   g 20 = x.c.cl ∧ g 21 = x.c.fp ∧ g 22 = x.c.view ∧ g 29 = x.cell ∧ g 41 = x.cell + 8#64 ∧
     MemOk x d.dmem ∧ RtKept x d.dmem ∧ d.df = false
 
@@ -55,7 +55,7 @@ def HG (x : Ctx) (g : Nat → BitVec 64) : Prop :=
 /-- The runtime and the scratches as the pool's `RtStep` has them from the entry, worker `0`'s
 holding some lines, the runtime owning only outer memory or what was not data memory at the
 entry, no new live block but worker `0`'s lines; the hole left alone. -/
-def RtNow [Kraken.Labels] (x : Ctx) (d : MachineData) : Prop :=
+def RtNow [Host] (x : Ctx) (d : MachineData) : Prop :=
   ∃ σ l, RtStep x.rt x.T x.tbs x.off x.σ0 x.lines σ (Function.update x.lines 0 l) x.m0 d ∧
     ((∀ p, σ.own p → x.Out p ∨ Unm x.m0 p) ∧ NewLiveIn x.σ0 σ x.T x.lines (Function.update x.lines 0 l) []) ∧
     x.HoleIn d.dmem
@@ -74,7 +74,7 @@ def Hh [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (p : BitVec 64) : Prop 
 /-- **At the task loop's head**: the regions' ghosts, the tile `t` (ghost `30`) in `[lo, hi)`, the
 tiles before it done, the bytes the closure only reads as at the entry, the runtime (`RtNow`), the
 direction flag clear. -/
-def Ph [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def Ph [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   HG x g ∧ (reg x.m0 .rsi).toNat ≤ (g 30).toNat ∧ (g 30).toNat < (reg x.m0 .rdx).toNat ∧
     Done x (g 30).toNat d.dmem ∧ MemOk x d.dmem ∧ RtNow x d ∧ d.df = false
 
@@ -86,7 +86,7 @@ def Foot [Kraken.Labels] (x : Ctx) (p : BitVec 64) : Prop :=
 
 /-- **What the closure's own code reads outside the buffer and the output**: the call's stack, the worker's `SCRATCH`
 cell, the bytes it only reads, the GOT slots of `memcpy` and `memset`. -/
-def BodyRd [Kraken.Labels] (x : Ctx) (q : BitVec 64) : Prop :=
+def BodyRd [Host] (x : Ctx) (q : BitVec 64) : Prop :=
   scratchRet x.m0 x.n q ∨ InRange x.cell scratchCellBytes q ∨ (∃ r ∈ roRegions x, InRange r.1 r.2 q) ∨
     InRange (gotAddr "memcpy") 8 q ∨ InRange (gotAddr "memset") 8 q
 
@@ -120,7 +120,7 @@ theorem mapped8 {d : DataMem} {a w : BitVec 64} (h : KeccakF.WordAt d a w) : Map
   fun i hi ↦ by rw [h i (by simpa using hi)]; rfl
 
 /-- A region the closure only reads stays data memory. -/
-theorem Ok.roKept [Kraken.Labels] {x : Ctx} (hx : Ok x) {a : BitVec 64} {n : Nat} (hq : (a, n) ∈ roRegions x)
+theorem Ok.roKept [Host] {x : Ctx} (hx : Ok x) {a : BitVec 64} {n : Nat} (hq : (a, n) ∈ roRegions x)
     (hma : Mapped x.m0.dmem a n) {d : DataMem} (hk : KeptRel (rtRel x.Rel) x.m0.dmem d) : Mapped d a n :=
   fun i hi ↦ by
     have hc := hx.regions _ (List.mem_of_mem_tail hq) _ (inRange_self hi)
@@ -143,19 +143,19 @@ theorem regions_some {c : Cut2} {g : Nat → BitVec 64} {r : Nat} {b : BitVec 64
     simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb
     exact ⟨q, rfl, hb.1.symm, hb.2.symm⟩
 
-theorem cl_mem {x : Ctx} [Kraken.Labels] : (x.c.cl, 16) ∈ roRegions x := by
+theorem cl_mem {x : Ctx} [Host] : (x.c.cl, 16) ∈ roRegions x := by
   simp [roRegions, bodyRegions, TCapture.reads]
-theorem fp_mem {x : Ctx} [Kraken.Labels] : (x.c.fp, 8) ∈ roRegions x := by
+theorem fp_mem {x : Ctx} [Host] : (x.c.fp, 8) ∈ roRegions x := by
   simp [roRegions, bodyRegions, TCapture.reads]
-theorem view_mem {x : Ctx} [Kraken.Labels] : (x.c.view, 24) ∈ roRegions x := by
+theorem view_mem {x : Ctx} [Host] : (x.c.view, 24) ∈ roRegions x := by
   simp [roRegions, bodyRegions, TCapture.reads]
-theorem cap_mem {x : Ctx} [Kraken.Labels] : (x.c.cap, 56) ∈ roRegions x := by
+theorem cap_mem {x : Ctx} [Host] : (x.c.cap, 56) ∈ roRegions x := by
   simp [roRegions, bodyRegions, TCapture.reads]
 
 end
 
 public section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 theorem Ok.noWrapR (hx : Ok x) : ∀ r ∈ bodyRegions x.c x.a, NoWrap r.1 r.2 :=
   hx.2.2.2.2.2.2.2.2.2.1

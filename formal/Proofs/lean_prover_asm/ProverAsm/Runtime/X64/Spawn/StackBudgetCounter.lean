@@ -52,7 +52,7 @@ def d0 : Disp where
   σ := { own := fun _ ↦ False, live := [], tls := fun _ ↦ 0, thr := fun _ ↦ 0, arg := fun _ ↦ 0 }
   lines := fun _ ↦ (0, 0)
   first := 0
-  m := {}
+  m := {fsBase := 0}
   stk := fun _ ↦ 0
   mem := ∅
   idAt := fun _ ↦ 0
@@ -66,7 +66,7 @@ theorem claimedStackBudgetAt_not_provable : ¬ ∀ (h : Host) (S Sw nominal guar
     (base : BitVec 64) (usable : Nat) (D : Disp) (w : Nat) (jobEntry : MachineState),
     @ClaimedStackBudgetAt h S Sw nominal guard tls desc align startFrame workerFrame trampFrame base usable D w jobEntry := by
   intro H
-  exact absurd (H emptyHost 0 0 0 0 0 0 0 0 0 0 0 0 d0 1 ⟨{}, 0⟩ (by decide) (by decide) rfl).1 (by decide)
+  exact absurd (H emptyHost 0 0 0 0 0 0 0 0 0 0 0 0 d0 1 ⟨{ fsBase := 0 }, 0⟩ (by decide) (by decide) rfl).1 (by decide)
 
 #guard_axioms claimedStackBudgetAt_not_provable
 

@@ -73,7 +73,7 @@ theorem shl63_msb (x : BitVec 64) :
   simpa using h0
 
 /-- **The mask of a tag**: all ones when its low bit is set, else zero. -/
-theorem mask_eval [Kraken.Labels] (env : Env) (s : Sym) :
+theorem mask_eval [Host] (env : Env) (s : Sym) :
     (maskS s).eval env = if (s.eval env).toNat % 2 = 1 then BitVec.allOnes 64 else 0 := by
   simp only [maskS, Sym.eval, SBool.eval, low_W64, shl63_msb]
   by_cases h : (s.eval env).toNat % 2 = 1
@@ -81,7 +81,7 @@ theorem mask_eval [Kraken.Labels] (env : Env) (s : Sym) :
   · simp only [h, decide_false, ite_false, Bool.false_eq_true]; rfl
 
 /-- **A lane after a slot**: its limb under the tag's mask, XORed into the running lane. -/
-theorem laneS_eval [Kraken.Labels] (env : Env) (t v a : Sym) :
+theorem laneS_eval [Host] (env : Env) (t v a : Sym) :
     (laneS t v a).eval env =
       (if (t.eval env).toNat % 2 = 1 then v.eval env else 0) ^^^ a.eval env := by
   simp only [laneS, Sym.eval, BinOp.apply, low_W64, ext_W64, mask_eval]
@@ -202,7 +202,7 @@ theorem zero_of_vecOk [Kraken.Labels] {env : Env} {z : BitVec 512} (h : VecOk en
   rcases j with _ | _ | j <;> rfl
 
 /-- XMM3 holding `v`, as a walk's state of its two lanes sees it. -/
-theorem vecOk_z3 [Kraken.Labels] {m : MachineData} {regions : List (BitVec 64 × Nat)}
+theorem vecOk_z3 [Host] {m : MachineData} {regions : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {v : BitVec 192} (h : Z3 (m.zmms.get512 .mm3) v) :
     VecOk (Env.ofMachine m regions vars ret) (atoms2 .mm3) (m.zmms.get512 .mm3) := fun j hj ↦ by
   rcases j with _ | _ | j
@@ -223,7 +223,7 @@ theorem vecOk_atoms_z3 [Kraken.Labels] {env : Env} {z : BitVec 512} {v : BitVec 
     rfl
 
 /-- XMM3's lanes from a walk's state of its two lanes. -/
-theorem z3_of_vecOk [Kraken.Labels] {env : Env} {z : BitVec 512} {a b : Sym} {v : BitVec 192}
+theorem z3_of_vecOk [Host] {env : Env} {z : BitVec 512} {a b : Sym} {v : BitVec 192}
     (h : VecOk env [a, b] z) (ha : a.eval env = v.extractLsb' 0 64) (hb : b.eval env = v.extractLsb' 64 64) :
     Z3 z v := fun j hj ↦ by
   rw [h j hj]
@@ -233,7 +233,7 @@ theorem z3_of_vecOk [Kraken.Labels] {env : Env} {z : BitVec 512} {a b : Sym} {v 
   · rfl
 
 /-- XMM3 kept by a walk whose state names its two lanes as at the walk's start. -/
-theorem z3_keep [Kraken.Labels] {m : MachineData} {regions : List (BitVec 64 × Nat)}
+theorem z3_keep [Host] {m : MachineData} {regions : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {z : BitVec 512} {v : BitVec 192}
     (h : VecOk (Env.ofMachine m regions vars ret) (atoms2 .mm3) z) (hz : Z3 (m.zmms.get512 .mm3) v) :
     Z3 z v := fun j hj ↦ by
@@ -525,7 +525,7 @@ theorem tag_cond {x : Nat} (hx : x < 2 ^ 64) {c : Bool}
 
 omit [Host] in
 /-- The third limb a pair's walk reads under a tag `c`. -/
-theorem third_eval [Kraken.Labels] {env : Env} {x o : Nat} {c : Bool} (hc : c = decide (x % 2 = 0))
+theorem third_eval [Host] {env : Env} {x o : Nat} {c : Bool} (hc : c = decide (x % 2 = 0))
     {w : BitVec 64} (hw : (Sym.load 1 o 8).eval env = w) :
     (if c then Sym.lit 0 else Sym.load 1 o 8).eval env = if x % 2 = 1 then w else 0 := by
   subst hc

@@ -120,7 +120,7 @@ theorem input_fault : InputAt argR (frameMem dm) (BitVec.ofNat 64 0x28000000) fI
 /-! ## The state -/
 
 /-- The objects of the image do not depend on the values in the memory. -/
-theorem heldApart_dmem [Kraken.Labels] {I : Image} {σ : RtState} {tb buf : BitVec 64} {n unit cap : Nat} {R : BitVec 64 → Prop} {m : MachineData} {d : DataMem} (hs : ∀ p, (d.get? p).isSome = (m.dmem.get? p).isSome)
+theorem heldApart_dmem [Host] {I : Image} {σ : RtState} {tb buf : BitVec 64} {n unit cap : Nat} {R : BitVec 64 → Prop} {m : MachineData} {d : DataMem} (hs : ∀ p, (d.get? p).isSome = (m.dmem.get? p).isSome)
     (h : HeldApart I σ tb n unit R buf cap m) : HeldApart I σ tb n unit R buf cap { m with dmem := d } where
   held := fun r hr ↦ ⟨fun i hi ↦ (hs _).trans ((h.held r hr).1 i hi), (h.held r hr).2⟩
   cells := fun r hr ↦ ⟨fun i hi ↦ (hs _).trans ((h.cells r hr).1 i hi), (h.cells r hr).2⟩
@@ -150,12 +150,11 @@ theorem proveInput_dmem [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x x' : ProverAsm
   out := I.out
   buf := I.buf
   outWrap := I.outWrap
-  empty := I.empty
   got := I.got
   live := I.live
 
 section
-variable [Kraken.Labels] {G C : Label → Nat}
+variable [Host] {G C : Label → Nat}
 
 /-- The state of the call. -/
 @[expose] def mF (G C : Label → Nat) : MachineData := { mX G C with dmem := frameMem (dX G C) }
@@ -205,17 +204,17 @@ private theorem firstFault (hF : HostFacts G C) (hX : InWindows) : FirstState en
       (fun o ho ↦ ⟨List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (once_small o (mem_nil ho)).1)), (once_small o (mem_nil ho)).2⟩) hX
     panic := windowF0 hX zero_mem.1.1 (n := 8) (by decide)
     std := by
-      have h1 := cellF hF hs (by decide) h.std.2.2.1
-      have h2 := FirstCall.cell_word (k := 8) (n := 1) hF hs (by decide) (cell_zero hF hs locals_ne.2.2 (o := 8) (n := 1) (by decide))
+      have h1 := (cellF hF hs (by decide) h.std.2.2.1 :)
+      have h2 := (FirstCall.cell_word (k := 8) (n := 1) hF hs (by decide) (cell_zero hF hs locals_ne.2.2 (o := 8) (n := 1) (by decide) :) :)
       refine ⟨windowF0 hX zero_mem.1.2.1 (n := 4) (by decide), .inr (.inl (windowF0 hX zero_mem.1.2.2 (n := 8) (by decide))), h1, ⟨0, by decide, wordF h2 fun i hi ↦ .inr ?_⟩, .inl (windowF0 hX zero_mem.2.1 (n := 8) (by decide))⟩
-      have e : spawnHooksCell tbP = BitVec.ofNat 64 (0x30000000 + C spawnHooksDtpoffLabel) := cell_addr hF hs
+      have e : spawnHooksCell tbP = BitVec.ofNat 64 (0x30000000 + C spawnHooksDtpoffLabel) := (cell_addr hF hs :)
       have hm := (hF.cell _ hs).2
       dsimp only at hm
       rw [ProverAsm.Runtime.add_ofNat_add, e, nat_add (by omega)]
       omega
     random := ⟨⟨0, by decide, windowF0 hX zero_mem.2.2.1 (n := 1) (by decide)⟩, ⟨0, by decide, windowF0 hX zero_mem.2.2.2.1 (n := 1) (by decide)⟩, .inr (windowF0 hX zero_mem.2.2.2.2 (n := 4) (by decide))⟩
-    inTask := cellF hF proveImageAll_statics.inTask (Nat.le_refl _) h.inTask
-    worker := cellF hF proveImageAll_statics.worker (Nat.le_refl _) h.worker }
+    inTask := (cellF hF proveImageAll_statics.inTask (Nat.le_refl _) h.inTask :)
+    worker := (cellF hF proveImageAll_statics.worker (Nat.le_refl _) h.worker :) }
 
 /-- **The loaded image**, with the changed input. -/
 theorem loadedFault (hF : HostFacts G C) (hX : InWindows) : LoadedImage entryImage σ0 tbP (C scratchDtpoffLabel) stackX 1 argR 0#64 0 (mF G C) where
@@ -247,7 +246,7 @@ private theorem startFault (hF : HostFacts G C) : ProcessStart σ0 tbP (C scratc
 end
 
 /-- The first call on the changed input, with Prove's code at `k` and `B` bytes of stack for the library. -/
-@[expose] def bFault [Kraken.Labels] (k B : Nat) (G C : Label → Nat) : ProverX64V3Clmul.Shim.Ctx := { bF k B G C with m0 := mF G C }
+@[expose] def bFault [Host] (k B : Nat) (G C : Label → Nat) : ProverX64V3Clmul.Shim.Ctx := { bF k B G C with m0 := mF G C }
 
 section
 variable [Host] {G C : Label → Nat} {k B : Nat}

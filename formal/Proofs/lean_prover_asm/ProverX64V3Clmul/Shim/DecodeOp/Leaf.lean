@@ -41,8 +41,9 @@ def stdRs : List (Nat × Nat) :=
 section
 variable [Host]
 
+omit [Host] in
 /-- The jump table's address. -/
-def tab : BitVec 64 := (Kraken.label! tableLabel).toBitVec
+def tab [Kraken.Labels] : BitVec 64 := (Kraken.label! tableLabel).toBitVec
 
 /-- **The jump table** `.LJTI20_0` in `d`: data memory, not wrapping, its `j`th `i32` the offset of
 arm `j`'s address (the code placed at `k`) from the table. -/
@@ -153,7 +154,7 @@ theorem rec_kept (h : Pre k m0) (hrs : A.rs = stdRs)
   kept_of h hrs hdirty hA h.frameRec h.recNw h.recMap hi
 
 omit [Host] in
-theorem load8' [Kraken.Labels] (env : Env) (r off : Nat) :
+theorem load8' [Host] (env : Env) (r off : Nat) :
     env.load r off 8 = BitVec.ofNat 64 (wordOf env.mem0 (env.base r + BitVec.ofNat 64 off) 8) := by
   rw [Env.load, ofBytes_natCast, BitVec.ofInt_natCast, wordOf_eq_ofBytes]
   congr 3
@@ -217,7 +218,7 @@ theorem exit_final (h : Pre k m0) (hrs : A.rs = stdRs) (hdirty : A.dirty.all (·
 /-! ## The result's bytes -/
 
 omit [Host] in
-theorem byte_find [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
+theorem byte_find [Host] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
     {b : BitVec 64} (hr : env.regions[1]? = some (b, 48)) {o : Nat} (ho : o < 48) {v : Sym}
     {t : Nat} (hf : findWrite 1 o S.mem = some (v, t)) :
     d.dmem.get? (b + BitVec.ofNat 64 o) = some (byteOf (v.eval env) t) := by
@@ -226,7 +227,7 @@ theorem byte_find [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm
   rw [hf]
 
 omit [Host] in
-theorem byteAt_find [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
+theorem byteAt_find [Host] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
     {b : BitVec 64} (hr : env.regions[1]? = some (b, 48)) {o : Nat} (ho : o < 48) {v : Sym}
     {t : Nat} (hf : findWrite 1 o S.mem = some (v, t)) :
     byteAt d.dmem b o = (byteOf (v.eval env) t).toNat := by
@@ -245,7 +246,7 @@ theorem digit_eq (x : Nat) (s i : Nat) (hi : i < 4) :
 
 omit [Host] in
 /-- **A `u32` of the result** from a write of `v` covering it, at `v`'s byte `s`. -/
-theorem u32_find [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
+theorem u32_find [Host] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
     {b : BitVec 64} (hr : env.regions[1]? = some (b, 48)) {o : Nat} (ho : o + 4 ≤ 48) {v : Sym}
     {s : Nat} (hf : ∀ i < 4, findWrite 1 (o + i) S.mem = some (v, s + i)) :
     u32At d.dmem b o = (v.eval env).toNat / 2 ^ (8 * s) % 2 ^ 32 := by
@@ -260,7 +261,7 @@ theorem u32_find [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm 
 
 omit [Host] in
 /-- **A `u64` of the result** from an 8-byte write of `v`. -/
-theorem u64_find [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
+theorem u64_find [Host] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
     {b : BitVec 64} (hr : env.regions[1]? = some (b, 48)) {o : Nat} (ho : o + 8 ≤ 48) {v : Sym}
     (hf : ∀ i < 8, findWrite 1 (o + i) S.mem = some (v, i)) :
     u64At d.dmem b o = (v.eval env).toNat := by
@@ -272,7 +273,7 @@ theorem u64_find [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm 
 
 omit [Host] in
 /-- **An error leaf**: the tag `0xff` and the status `1`. -/
-theorem err_post [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
+theorem err_post [Host] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
     {b : BitVec 64} (hr : env.regions[1]? = some (b, 48))
     (hf0 : findWrite 1 0 S.mem = some (.lit 255, 0))
     (hf4 : ∀ i < 4, findWrite 1 (4 + i) S.mem = some (.lit 1, 0 + i)) {r : Except Nat ProverAsm.Model.Execute.Op}
@@ -291,24 +292,24 @@ end
 
 /-! ## The conditions and values a leaf has -/
 
-theorem eval_not [Kraken.Labels] (env : Env) (b : SBool) : (SBool.not b).eval env = !b.eval env := rfl
+theorem eval_not [Host] (env : Env) (b : SBool) : (SBool.not b).eval env = !b.eval env := rfl
 
-theorem eval_and [Kraken.Labels] (env : Env) (b c : SBool) :
+theorem eval_and [Host] (env : Env) (b c : SBool) :
     (SBool.and b c).eval env = (b.eval env && c.eval env) := rfl
 
-theorem eval_eq0 [Kraken.Labels] (env : Env) (a : Sym) :
+theorem eval_eq0 [Host] (env : Env) (a : Sym) :
     (SBool.cmp .eq .W64 a (.lit 0)).eval env = decide ((a.eval env).toNat = 0) := by
   show (low .W64 (a.eval env) == low .W64 (BitVec.ofNat 64 0)) = _
   rw [low_W64, low_W64, Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, ← BitVec.toNat_inj]
   rfl
 
-theorem eval_eqn [Kraken.Labels] (env : Env) (a : Sym) {n : Nat} (hn : n < 2 ^ 64) :
+theorem eval_eqn [Host] (env : Env) (a : Sym) {n : Nat} (hn : n < 2 ^ 64) :
     (SBool.cmp .eq .W64 a (.lit n)).eval env = decide ((a.eval env).toNat = n) := by
   show (low .W64 (a.eval env) == low .W64 (BitVec.ofNat 64 n)) = _
   rw [low_W64, low_W64, Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, ← BitVec.toNat_inj,
     BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn]
 
-theorem toNat_shr32 [Kraken.Labels] (env : Env) (a : Sym) :
+theorem toNat_shr32 [Host] (env : Env) (a : Sym) :
     ((Sym.bin .shr .W64 a (.lit 32)).eval env).toNat = (a.eval env).toNat / 2 ^ 32 := by
   show (BinOp.apply .shr .W64 (a.eval env) (BitVec.ofNat 64 32)).toNat = _
   have hs : shiftCount .W64 (BitVec.ofNat 64 32) = 32 := by decide
@@ -316,7 +317,7 @@ theorem toNat_shr32 [Kraken.Labels] (env : Env) (a : Sym) :
   show ((a.eval env) >>> 32).toNat = _
   rw [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
 
-theorem eval_or [Kraken.Labels] (env : Env) (a b : Sym) :
+theorem eval_or [Host] (env : Env) (a b : Sym) :
     ((Sym.bin .or .W64 a b).eval env).toNat = (a.eval env).toNat ||| (b.eval env).toNat := by
   show (BinOp.apply .or .W64 (a.eval env) (b.eval env)).toNat = _
   simp only [BinOp.apply, ext_W64, low_W64, BitVec.toNat_or]
@@ -329,18 +330,18 @@ theorem or_shr_zero {x y : Nat} : (x ||| y) / 2 ^ 32 = 0 ↔ x / 2 ^ 32 = 0 ∧ 
   simp only [Nat.div_eq_zero_iff, show (2 : Nat) ^ 32 ≠ 0 by decide, false_or]
   exact or_lt_iff
 
-theorem eval_ult [Kraken.Labels] (env : Env) (a : Sym) {n : Nat} (hn : n < 2 ^ 64) :
+theorem eval_ult [Host] (env : Env) (a : Sym) {n : Nat} (hn : n < 2 ^ 64) :
     (SBool.cmp .ult .W64 a (.lit n)).eval env = decide ((a.eval env).toNat < n) := by
   show ((low .W64 (a.eval env)).ult (low .W64 (BitVec.ofNat 64 n))) = _
   rw [low_W64, low_W64, BitVec.ult, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn]
 
-theorem toNat_trunc32 [Kraken.Labels] (env : Env) (a : Sym) :
+theorem toNat_trunc32 [Host] (env : Env) (a : Sym) :
     ((Sym.un .trunc .W32 a).eval env).toNat = (a.eval env).toNat % 2 ^ 32 := by
   show (ext .W32 (low .W32 (a.eval env))).toNat = _
   simp only [ext, low, BitVec.toNat_setWidth, Width.bits]
   omega
 
-theorem toNat_trunc8 [Kraken.Labels] (env : Env) (a : Sym) :
+theorem toNat_trunc8 [Host] (env : Env) (a : Sym) :
     ((Sym.un .trunc .W8 a).eval env).toNat = (a.eval env).toNat % 256 := by
   show (ext .W8 (low .W8 (a.eval env))).toNat = _
   simp only [ext, low, BitVec.toNat_setWidth, Width.bits]
@@ -356,7 +357,7 @@ theorem low8_replaceLow (x : BitVec 64) (y : BitVec 8) : low .W8 (x.replaceLow y
   simp [hi8, show i < 64 by omega]
 
 /-- A tag byte `movb $t, %r11b`. -/
-theorem toNat_merge8 [Kraken.Labels] (env : Env) (x : Sym) {t : Nat} (ht : t < 256) :
+theorem toNat_merge8 [Host] (env : Env) (x : Sym) {t : Nat} (ht : t < 256) :
     ((Sym.un .trunc .W8 (.bin .merge .W8 x (.lit t))).eval env).toNat % 256 = t := by
   show (ext .W8 (low .W8 ((x.eval env).replaceLow (low .W8 (BitVec.ofNat 64 t))))).toNat % 256 = t
   rw [low8_replaceLow]
@@ -469,42 +470,42 @@ theorem split_join' (x : BitVec 64) :
   · simp [h, hi]
   · simp [h, hi, Nat.add_sub_cancel' (Nat.le_of_not_lt h)]
 
-theorem eval_lohi_lo [Kraken.Labels] (env : Env) (a b : Sym) :
+theorem eval_lohi_lo [Host] (env : Env) (a b : Sym) :
     ((Sym.bin .or .W64 (.un .trunc .W32 a) (.bin .shl .W64 b (.lit 32))).eval env).toNat % 2 ^ 32 =
       (a.eval env).toNat % 2 ^ 32 :=
   lohi_lo _ _
 
-theorem eval_lohi_hi [Kraken.Labels] (env : Env) (a b : Sym) :
+theorem eval_lohi_hi [Host] (env : Env) (a b : Sym) :
     ((Sym.bin .or .W64 (.un .trunc .W32 a) (.bin .shl .W64 b (.lit 32))).eval env).toNat / 2 ^ 32
       % 2 ^ 32 = (b.eval env).toNat % 2 ^ 32 :=
   lohi_hi _ _
 
-theorem eval_split_join [Kraken.Labels] (env : Env) (a : Sym) :
+theorem eval_split_join [Host] (env : Env) (a : Sym) :
     (Sym.bin .or .W64 (.un .trunc .W32 a)
       (.bin .shl .W64 (.bin .shr .W64 a (.lit 32)) (.lit 32))).eval env = a.eval env :=
   split_join _
 
-theorem eval_split_join' [Kraken.Labels] (env : Env) (a : Sym) :
+theorem eval_split_join' [Host] (env : Env) (a : Sym) :
     (Sym.bin .or .W64 (.bin .shl .W64 (.bin .shr .W64 a (.lit 32)) (.lit 32))
       (.un .trunc .W32 a)).eval env = a.eval env :=
   split_join' _
 
-theorem eval_add_lo [Kraken.Labels] (env : Env) (a b : Sym) :
+theorem eval_add_lo [Host] (env : Env) (a b : Sym) :
     ((Sym.bin .add .W64 a (.bin .shl .W64 b (.lit 32))).eval env).toNat % 2 ^ 32 =
       (a.eval env).toNat % 2 ^ 32 :=
   (lohi2 _ _).1
 
-theorem eval_add_hi [Kraken.Labels] (env : Env) (a b : Sym) (ha : (a.eval env).toNat < 2 ^ 32) :
+theorem eval_add_hi [Host] (env : Env) (a b : Sym) (ha : (a.eval env).toNat < 2 ^ 32) :
     ((Sym.bin .add .W64 a (.bin .shl .W64 b (.lit 32))).eval env).toNat / 2 ^ 32 % 2 ^ 32 =
       (b.eval env).toNat % 2 ^ 32 :=
   (lohi2_hi _ _ ha).1
 
-theorem eval_orhl_lo [Kraken.Labels] (env : Env) (a b : Sym) :
+theorem eval_orhl_lo [Host] (env : Env) (a b : Sym) :
     ((Sym.bin .or .W64 (.bin .shl .W64 b (.lit 32)) a).eval env).toNat % 2 ^ 32 =
       (a.eval env).toNat % 2 ^ 32 :=
   (lohi2 _ _).2
 
-theorem eval_orhl_hi [Kraken.Labels] (env : Env) (a b : Sym) (ha : (a.eval env).toNat < 2 ^ 32) :
+theorem eval_orhl_hi [Host] (env : Env) (a b : Sym) (ha : (a.eval env).toNat < 2 ^ 32) :
     ((Sym.bin .or .W64 (.bin .shl .W64 b (.lit 32)) a).eval env).toNat / 2 ^ 32 % 2 ^ 32 =
       (b.eval env).toNat % 2 ^ 32 :=
   (lohi2_hi _ _ ha).2
@@ -516,7 +517,7 @@ def tagIs (S : SState) (t : Nat) : Bool :=
   | some (.un .trunc .W8 (.bin .merge .W8 _ (.lit n)), 0) => n == t
   | _ => false
 
-theorem tag_find [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
+theorem tag_find [Host] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
     {b : BitVec 64} (hr : env.regions[1]? = some (b, 48)) {t : Nat} (ht : t < 256)
     (h : tagIs S t = true) : byteAt d.dmem b 0 = t := by
   unfold tagIs at h

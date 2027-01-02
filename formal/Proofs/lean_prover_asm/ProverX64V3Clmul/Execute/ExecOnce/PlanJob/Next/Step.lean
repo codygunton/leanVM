@@ -24,7 +24,7 @@ open ProverX64V3Clmul.Execute.ExecutePlanNext (code)
 public section
 
 section
-variable [Kraken.Labels] {c : NC}
+variable [Host] {c : NC}
 
 /-! ## The base ghosts -/
 
@@ -40,7 +40,7 @@ theorem BaseG.keep {g g' : Nat → BitVec 64} (h : BaseG c g) (hk : ∀ j < 25, 
     by rw [hk 22 (by decide)]; exact h.g22, by rw [hk 23 (by decide)]; exact h.g23,
     by rw [hk 24 (by decide)]; exact h.g24⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `σ` gives no ghost below all of its own. -/
 theorem lookup_lt {σ : List (Nat × Sym)} {m : Nat} (h : ∀ q ∈ σ, m ≤ q.1) {j : Nat} (hj : j < m) :
     σ.lookup j = none := by
@@ -62,7 +62,7 @@ theorem BaseG.gOf {g : Nat → BitVec 64} (hb : BaseG c g) {σ : List (Nat × Sy
     (hσ : ∀ q ∈ σ, 25 ≤ q.1) {env : Env} (henv : env.vars = g) : BaseG c (gOf σ env) :=
   hb.keep fun j hj ↦ by rw [gOf_lt hσ hj, henv]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A cut's windows: its regions from 7 on. -/
 theorem regions_tail {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = baseRs ++ more) (g : Nat → BitVec 64) {r : Nat}
     (hr : 7 ≤ r) : (B.regions g)[r]? = more[r - 7]?.map fun p ↦ (g p.1, p.2) := by
@@ -121,7 +121,7 @@ theorem wordAt_zero {d : DataMem} {a : BitVec 64} {n v : Nat} :
   rw [show a + BitVec.ofNat 64 0 = a from BitVec.add_zero a]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A load of a word** memory holds. -/
 theorem load_wordAt {env : Env} {r off v : Nat}
@@ -134,7 +134,7 @@ theorem load_wordAt' {env : Env} {r off : Nat} {x : BitVec 64}
     (h : WordAt env.mem0 (env.base r + BitVec.ofNat 64 off) 8 x.toNat) : env.load r off 8 = x := by
   rw [load_wordAt h, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A region's base. -/
 theorem base_of {env : Env} {r : Nat} {b : BitVec 64} {n : Nat} (h : env.regions[r]? = some (b, n)) :
     env.base r = b := Env.base_eq h

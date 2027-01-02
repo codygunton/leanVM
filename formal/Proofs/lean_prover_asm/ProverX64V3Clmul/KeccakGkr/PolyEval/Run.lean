@@ -38,12 +38,12 @@ abbrev nOf (m0 : MachineData) : Nat := (reg m0 .rdx).toNat
 
 /-- What the run may write: the stack below the entry's RSP, `out`, and memory that was the
 runtime's or unmapped at the entry. -/
-def Wr [Kraken.Labels] (S : Nat) (σ : RtState) (m0 : MachineData) (p : BitVec 64) : Prop :=
+def Wr [Host] (S : Nat) (σ : RtState) (m0 : MachineData) (p : BitVec 64) : Prop :=
   scratch m0 (Tb S) p ∨ InRange (reg m0 .rdi) 24 p ∨ Fresh σ m0 p
 
 /-- The run from the entry `m0` to `d`, the runtime from `σ` to `σc`: memory changed only in `Wr`,
 nothing given to the runtime. -/
-abbrev Fr [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData) (σc : RtState)
+abbrev Fr [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData) (σc : RtState)
     (d : MachineData) : Prop :=
   Frame rt σ σc (Wr S σ m0) (fun _ ↦ False) m0 d
 
@@ -59,7 +59,7 @@ def okW (w : Write) : Bool :=
 
 /-- **In the frame, past `powers`**, the runtime in state `σc`: `powers`' vector of `8 n` elements
 (`s^j` in `E`) at `pbuf`, live and `Fresh` for `n > 0`. -/
-structure In [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s : F192) (m0 : MachineData)
+structure In [Host] (rt : Runtime) (S : Nat) (σ : RtState) (s : F192) (m0 : MachineData)
     (pbuf : BitVec 64) (σc : RtState) (d : MachineData) : Prop where
   rsp : rspOf d = spOf m0
   df : d.df = false
@@ -77,7 +77,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σc : RtState} {s : F192} {m0 d d' : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ σc : RtState} {s : F192} {m0 d d' : MachineData}
 
 /-! ## Addresses -/
 
@@ -89,14 +89,14 @@ theorem fw_toNat (P : PolyEvalPre rt S σ s m0) {o : Nat} (ho : o < 6600) :
   have := P.top
   rw [fw, toNat_add_of_lt (by rw [stkBase_toNat P]; omega), stkBase_toNat P]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem spOf_eq : spOf m0 = fw m0 8 := by
   unfold spOf fw stkBase
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_ofNat]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem fw_add (o i : Nat) : fw m0 o + BitVec.ofNat 64 i = fw m0 (o + i) := by
   rw [fw, fw, BitVec.add_assoc, ← BitVec.ofNat_add]
 
@@ -122,7 +122,7 @@ theorem not_fresh_stack (P : PolyEvalPre rt S σ s m0) {p : BitVec 64}
   · unfold scratchRet at hp
     exact not_isNone_of_isSome (Mapped.of_inRange P.rt.1.2.2 hp) h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of an area of the precondition is not `Fresh`. -/
 theorem not_fresh_area {T : Nat} {a p : BitVec 64} {n : Nat} (h : Area T σ m0 a n)
     (hp : InRange a n p) : ¬ Fresh σ m0 p := by
@@ -241,7 +241,7 @@ theorem fw_mapped (P : PolyEvalPre rt S σ s m0)
   unfold scratchRet at this
   exact hk _ (fun h ↦ h.elim (P.rt.2.2.2.1 _ this) id) (Mapped.of_inRange P.rt.1.2.2 this)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- An `F192` whose 24 bytes a change misses. -/
 theorem F192At.of_same {d0 d1 : DataMem} {X : BitVec 64 → Prop} (hs : SameOutside d0 d1 X)
     {a : BitVec 64} {e : F192} (he : F192At d0 a e) (h : ∀ i < 24, ¬ X (a + BitVec.ofNat 64 i)) :
@@ -257,7 +257,7 @@ theorem F192At.of_same {d0 d1 : DataMem} {X : BitVec 64 → Prop} (hs : SameOuts
 
 /-! ## Bytes a step keeps -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem add_ofNat_add' (a : BitVec 64) (x y : Nat) :
     a + BitVec.ofNat 64 x + BitVec.ofNat 64 y = a + BitVec.ofNat 64 (x + y) := by
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
@@ -314,7 +314,7 @@ theorem keep_fw (P : PolyEvalPre rt S σ s m0) {σc' : RtState} {W' : BitVec 64 
     rw [fw_add]
     exact ⟨hf0.not_own P (fw_scratchRet P (by omega)), h i hi⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem savedAt_off : ∀ q ∈ savedAt, 6544 ≤ q.2 ∧ q.2 + 8 ≤ 6592 := by decide
 
 /-- `powers`' buffer is less than `2^63` bytes. -/
@@ -472,7 +472,7 @@ theorem In.after (P : PolyEvalPre rt S σ s m0) (I : In rt S σ s m0 pbuf σc d)
   let h := I.block P hm hall
   I.step P h.1 h.2 hrsp hdf I.plive
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem stk_ofInt (o : Nat) : stkBase m0 + BitVec.ofInt 64 (o : Int) = fw m0 o := by
   rw [fw, BitVec.ofInt_natCast]
 

@@ -23,7 +23,7 @@ open ProverAsm.Bus.X64.LayoutOf.DyingNext (add_eq mul_eq)
 public section
 
 /-- `x + 8 * (3 * y)`. -/
-theorem x24_eq [Kraken.Labels] {env : Env} (x y : Sym) : (Sym.bin .add .W64 x (.bin .mul .W64 (.bin .add .W64 y
+theorem x24_eq [Host] {env : Env} (x y : Sym) : (Sym.bin .add .W64 x (.bin .mul .W64 (.bin .add .W64 y
     (.bin .mul .W64 y (.lit 2))) (.lit 8))).eval env = off (x.eval env) (24 * (y.eval env).toNat) := by
   show BinOp.apply .add .W64 _ (BinOp.apply .mul .W64 (BinOp.apply .add .W64 _ (BinOp.apply .mul .W64 _
     (BitVec.ofNat 64 2))) (BitVec.ofNat 64 8)) = _

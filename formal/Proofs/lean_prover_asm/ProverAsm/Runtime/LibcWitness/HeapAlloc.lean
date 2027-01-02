@@ -18,7 +18,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Mem ProverAsm.Runtime
 public section
 
 /-- **An allocation of `n` bytes at the bump value `h`**, from its two words. -/
-theorem HeapInv.alloc [Kraken.Labels] {σ : RtState} {m : MachineData} {d : DataMem} {h n : Nat}
+theorem HeapInv.alloc [Host] {σ : RtState} {m : MachineData} {d : DataMem} {h n : Nat}
     (hi : HeapInv σ m.dmem h) (hla : LiveApart σ m.dmem) (hg : GotSlots σ m.dmem) (h0 : 0 < n)
     (hn : h + n ≤ 0x1fffffe0) (hw0 : WordAt d bumpW 8 (bumpNext h n)) (hwH : WordAt d (BitVec.ofNat 64 (h + 8)) 8 n)
     (hout : ∀ p : BitVec 64, ¬ (0x10000000 ≤ p.toNat ∧ p.toNat < 0x10000008) →

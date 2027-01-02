@@ -24,7 +24,7 @@ open ProverX64V3Clmul.Field.Inv
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`FROBENIUS` at the entry**: its tables, data memory off the stack, none of the runtime's, apart from the
 result. -/

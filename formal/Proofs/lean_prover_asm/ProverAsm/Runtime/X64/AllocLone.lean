@@ -41,7 +41,7 @@ structure LonePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (R W 
 abbrev LoneWr (S : Nat) (W : BitVec 64 → Prop) (m0 : MachineData) (p : BitVec 64) : Prop := W p ∨ scratchRet m0 S p
 
 /-- **A state `m` of the function** entered at `m0`, which holds the blocks `bs`. -/
-structure LoneAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (W : BitVec 64 → Prop) (cs K : List Blk) (m0 : MachineData)
+structure LoneAt [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (W : BitVec 64 → Prop) (cs K : List Blk) (m0 : MachineData)
     (σ : RtState) (bs : List Blk) (m : MachineData) : Prop where
   body : Body rt σ0 cs (LoneWr S W m0) K m0 σ bs m
   live : σ.live.Perm (bs ++ K)
@@ -51,7 +51,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S' n : Nat} {σ0 σ σ' : RtState} {R W G X : BitVec 64 → Prop}
+variable [Host] {rt : Runtime} {S S' n : Nat} {σ0 σ σ' : RtState} {R W G X : BitVec 64 → Prop}
   {cs K bs tk gv L : List Blk} {m0 m m' : MachineData} {p q : BitVec 64}
 
 theorem LonePre.wr (h : LonePre rt S σ0 R W cs K m0) : WrOk σ0 cs m0 (LoneWr S W m0) :=
@@ -251,16 +251,16 @@ theorem AllocCall.lone (L : LoneLib rt tb) (h0 : LonePre rt S σ0 R W cs K m0) (
     Eventually (step1 Host.exe) (fun st' ↦ ∃ σ' bs', LoneAt rt S σ0 W cs K m0 σ' bs' st'.data ∧ G bs' st') st := by
   -- The two results of `malloc` and `calloc`.
   have given : ∀ {S' n : Nat} {σ' : RtState} {A : BitVec 64 → Prop} {st' : MachineState}, HeapCall rt S S' m0 st →
-      Allocated rt S' σ σ' st.data st'.data (reg st'.data .rax) n A → st'.data.df = false → st'.pc = retOf st.data →
+      Allocated rt S' σ σ' st.data st'.data (reg st'.data .rax) n A Host.refuses → st'.data.df = false → st'.pc = retOf st.data →
       rspOf st'.data = rspOf st.data + 8#64 → CallBack S S' R W m0 bs (fun _ ↦ False) st st' ∧ ∃ bs',
-        LoneAt rt S σ0 W cs K m0 σ' bs' st'.data ∧ (reg st'.data .rax = 0 ∧ bs' = bs ∨
+        LoneAt rt S σ0 W cs K m0 σ' bs' st'.data ∧ (reg st'.data .rax = 0 ∧ bs' = bs ∧ Host.refuses ∨
           NewBlock S R W m0 bs st'.data.dmem (reg st'.data .rax) n ∧ A (reg st'.data .rax) ∧ bs' = (reg st'.data .rax, n) :: bs) := by
     intro S' n σ' A st' hat ha hd hpc hsp
     have e := Eff.of_allocated ha hd
     refine ⟨h.back (tk := []) h0 e (.refl _) (fun _ h ↦ h) hpc hsp, ?_⟩
     have hl : ∀ R, σ.live.Perm ([] ++ R) →
         σ'.live.Perm ((if reg st'.data .rax = 0 then [] else [(reg st'.data .rax, n)]) ++ R) := fun R hR ↦ by
-      rcases ha.2.1 with ⟨h1, h2⟩ | ⟨h1, -, -, h2⟩
+      rcases ha.2.1 with ⟨h1, h2, -⟩ | ⟨h1, -, -, h2⟩
       · rw [ite_eq_left h1, h2]
         exact hR
       · rw [ite_eq_right h1, h2]
@@ -268,7 +268,7 @@ theorem AllocCall.lone (L : LoneLib rt tb) (h0 : LonePre rt S σ0 R W cs K m0) (
     have hn := h.call hat e hl (.refl _) fun _ h ↦ h.elim
     rcases ha.2.1 with ⟨h1, -⟩ | ⟨h1, -, h2, -⟩
     · rw [ite_eq_left h1] at hn
-      exact ⟨_, hn, .inl ⟨h1, rfl⟩⟩
+      exact ⟨_, hn, .inl ⟨h1, rfl, ha.2.1.elim (·.2.2) fun e ↦ absurd h1 e.1⟩⟩
     · rw [ite_eq_right h1] at hn
       exact ⟨_, hn, .inr ⟨hn.block h0, h2, rfl⟩⟩
   have live : ∀ {b : Blk}, b ∈ bs → bs.Perm ([b] ++ bs.erase b) := fun hb ↦ List.perm_cons_erase hb
@@ -308,14 +308,14 @@ theorem AllocCall.lone (L : LoneLib rt tb) (h0 : LonePre rt S σ0 R W cs K m0) (
       · exact h0.got l hl i hi h'
       · exact h0.rt.2.2.2.2.2 l hl i hi h'
       · exact h.body.at_.2.2.2.1 b (h.body.mem_live hb) l hl i hi h'
-    · rcases h3 with ⟨a1, q, a2, a3, a4, a5, a6, a7⟩ | ⟨a1, a2, a3⟩
+    · rcases h3 with ⟨a1, q, a2, a3, a4, a5, a6, a7⟩ | ⟨a1, a2, a3, hr'⟩
       · have e := eff_memalign a2 a3 a5 a7 h5 h4
         have hs := h.call (tk := []) hat e (fun _ hR ↦ a7 ▸ hR.cons _) (.refl _) fun p hp ↦ (out p hp).1
         exact ⟨σ', _, hs, hn st' _ (h.back (tk := []) h0 e (.refl _) (fun _ h ↦ h) h1 h2)
           (.inr ⟨a1, q, a4, hs.block h0, a6, rfl⟩)⟩
       · have e := eff_quiet a2 a3 h5 h4
         exact ⟨σ', bs, h.call hat e (fun _ hR ↦ a3 ▸ hR) (.refl _) fun _ h ↦ h.elim,
-          hn st' bs (h.back (tk := []) h0 e (.refl _) (fun _ h ↦ h.elim) h1 h2) (.inl ⟨a1, rfl⟩)⟩
+          hn st' bs (h.back (tk := []) h0 e (.refl _) (fun _ h ↦ h.elim) h1 h2) (.inl ⟨a1, rfl, hr'⟩)⟩
   | @free S' hat hpc b hb harg hn =>
     have hlb := h.body.mem_live hb
     have hm := h.body.at_.2.1.2.2 b hlb
@@ -350,11 +350,11 @@ theorem AllocCall.lone (L : LoneLib rt tb) (h0 : LonePre rt S σ0 R W cs K m0) (
     refine (call_at (L.realloc.up hat.budget σ n0) hpc ⟨h.pre h0 hat, hlb, hm.1, hm.2.1, fun i hi hs ↦ ?_, hpos, hat.df⟩).monoR
       fun st' ⟨h1, h2, ⟨σ', hcs, hh⟩, h4⟩ ↦ ?_
     · exact (h0.out (R := R) (.inr (.inr (hat.sub _ hs)))).2 (h.body.zone _ ⟨_, hb, inRange_at hm.2.1 hi⟩)
-    · rcases hcs with ⟨a1, a2, a3⟩ | ⟨a1, a2, a3, a4, a5, a6⟩
+    · rcases hcs with ⟨a1, a2, a3, hr'⟩ | ⟨a1, a2, a3, a4, a5, a6⟩
       · have e := eff_quiet a2 a3 hh h4
         exact ⟨σ', bs, h.call hat e (fun _ hR ↦ a3 ▸ hR) (.refl _) fun _ h ↦ h.elim,
-          hn st' bs (.inl ⟨a1, h.back (tk := []) h0 e (.refl _) (fun _ h ↦ h) h1 h2, rfl⟩)⟩
-      · have e := Eff.of_realloc hh h4 (.inr ⟨a1, a2, a3, a6⟩)
+          hn st' bs (.inl ⟨a1, h.back (tk := []) h0 e (.refl _) (fun _ h ↦ h) h1 h2, rfl, hr'⟩)⟩
+      · have e := Eff.of_realloc (why := Host.refuses) hh h4 (.inr ⟨a1, a2, a3, a6⟩)
         rw [ite_eq_right a1] at e
         have hs := h.call hat e (fun R hR ↦ by
           rw [a6]

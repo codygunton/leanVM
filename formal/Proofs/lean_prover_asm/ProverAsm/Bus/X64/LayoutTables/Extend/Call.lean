@@ -29,7 +29,7 @@ set_option Elab.async false
 abbrev resW : List (Nat × Nat × Nat) := [(0, 24, 36), (0, 32, 37), (0, 40, 38)]
 
 /-- A load of a `usize` is its value. -/
-theorem load_usize [Kraken.Labels] {env : Env} {r o v : Nat}
+theorem load_usize [Host] {env : Env} {r o v : Nat}
     (hu : UsizeAt env.mem0 (env.base r + BitVec.ofNat 64 o) v) : env.load r o 8 = BitVec.ofNat 64 v := by
   rw [load_word (Counted.usize_mapped hu)]
   exact word_of_usizeAt hu

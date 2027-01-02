@@ -92,11 +92,11 @@ theorem p05_program {rt : Runtime} {T : Nat} {σ : RtState} {program : ProverAsm
     -- The replay of an execution.
     (hrep : ∀ ex, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps)
     -- `r` is one execution from `cpu::prove`'s entry.
-    (hr : Trace r) (h0 : r 0 = ⟨m, Host.addrOf kp⟩) :
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨m, Host.addrOf kp⟩) :
     (∀ S', Wave0.Runtime.P05Rest rt S' Sw tb (tb + addrOf workerIdDtpoffLabel) off) ∧
       CallEnds r Block PagesOf (TopologyInitEnd AtStop) (PoolStops (progCtx kp rt T σ m) tb off) (TopologyInitEnd AtStop) (LayoutStop r rt (T - 3968) ke) kp ke (progCtx kp rt T σ m) tb off H (fun _ _ ↦ True) (PoolBuildAt r (progCtx kp rt T σ m) ke tb off x) x σ program bl m 0 :=
-  ⟨fun _ ↦ Wave0.Runtime.p05Rest, (program_ends (Block := Block) hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hr h0 fun _ ↦ setupsEnd_entry).ends.start_mono fun _ _ _ _ _ _ h ↦
-    ⟨h, h.setup (b := progCtx kp rt T σ m) (runCode hl hm hke) B hr fun _ ↦ setupsEnd_entry⟩⟩
+  ⟨fun _ ↦ Wave0.Runtime.p05Rest, (program_ends (Block := Block) hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hr hbase h0 fun _ ↦ setupsEnd_entry).ends.start_mono fun _ _ _ _ _ _ h ↦
+    ⟨h, h.setup (b := progCtx kp rt T σ m) (runCode hl hm hke) B hr hbase fun _ ↦ setupsEnd_entry⟩⟩
 
 /-- **P.05 for one given execution of Prove, from its C entry**, for a valid input and any rate below `2 ^ 32`; or `start` got no random bytes for its hash table: a request failed and std panics (`StartRefusedAt`), or it is asked again for ever (`StartEndlessAt`), or it does not return (`StartBlockedAt`). The premises are for the second part only. -/
 theorem p05_prove {b : ProverX64V3Clmul.Shim.Ctx} {R : BitVec 64 → Prop} {cell : BitVec 64} {M : BitVec 64 → Prop} {t : Option GPowHdr} {V : Hrk.Seen} {eno : BitVec 64}
@@ -112,7 +112,7 @@ theorem p05_prove {b : ProverX64V3Clmul.Shim.Ctx} {R : BitVec 64 → Prop} {cell
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hrate : x.rho < 2 ^ 32)
     -- `r` is one execution from Prove's entry.
-    (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
     -- The calls on `r` that ask for random bytes, and the 16 bytes of the constant `.LCPI1124_0` at the entry. `hT0`: `TABLES` is not at address 0.
     (hL : HrkCallsOn r b.rt b.rt.budget eno V) (hmask : PathMaskAt b.m0.dmem) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
     -- The replay of an execution.
@@ -121,8 +121,8 @@ theorem p05_prove {b : ProverX64V3Clmul.Shim.Ctx} {R : BitVec 64 → Prop} {cell
       (PublicationEnds r Block PagesOf (TopologyInitEnd AtStop) (PoolStops b tb off) (LayoutStop r b.rt (execStack b) ke) kp ke b tb off R M t (PoolBuildAt r b ke tb off x) x ∨
         ∃ k, StartRefusedAt b V eno r k ∨ StartEndlessAt b eno r k ∨ StartBlockedAt b r k) := by
   obtain rfl := I.cellEq
-  exact ⟨fun _ ↦ Wave0.Runtime.p05Rest, (publication_ends (Block := Block) hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 ⟨I.hyp.align, I.hyp.df⟩ I hMx hv hrate hr h0 (startOnTrace_calls hl B hT0 hr hL I.image hmask) (fun _ ↦ setupsEnd_entry) hrep).imp_left fun h ↦ h.start_mono fun _ _ _ _ _ _ h ↦
-    ⟨h, h.setup (runCode hl hm hke) B hr fun _ ↦ setupsEnd_entry⟩⟩
+  exact ⟨fun _ ↦ Wave0.Runtime.p05Rest, (publication_ends (Block := Block) hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 ⟨I.hyp.align, I.hyp.df⟩ I hMx hv hrate hr hbase h0 (startOnTrace_calls hl B hT0 hr hbase hL I.image hmask) (fun _ ↦ setupsEnd_entry) hrep).imp_left fun h ↦ h.start_mono fun _ _ _ _ _ _ h ↦
+    ⟨h, h.setup (runCode hl hm hke) B hr hbase fun _ ↦ setupsEnd_entry⟩⟩
 
 end
 

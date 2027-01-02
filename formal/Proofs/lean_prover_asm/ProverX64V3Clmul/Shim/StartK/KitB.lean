@@ -496,21 +496,21 @@ end
 
 /-! ## Ghosts and conditions at a leaf -/
 
-theorem gOfN [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {j : Nat}
+theorem gOfN [Host] {σ : List (Nat × Sym)} {env : Env} {j : Nat}
     (h : σ.lookup j = none) : gOf σ env j = env.vars j := by
   show (sv σ j).eval env = _
   unfold sv
   rw [h]
   rfl
 
-theorem gOfS [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {j : Nat} {x : Sym}
+theorem gOfS [Host] {σ : List (Nat × Sym)} {env : Env} {j : Nat} {x : Sym}
     (h : σ.lookup j = some x) : gOf σ env j = x.eval env := by
   show (sv σ j).eval env = _
   unfold sv
   rw [h]
   rfl
 
-theorem gCsv [Kraken.Labels] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)}
+theorem gCsv [Host] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)}
     {resM : List (Nat × Nat × Nat)} {env : Env} {d : MachineData} {j : Nat}
     (h1 : res.find? (fun q ↦ q.2 == j) = none) (h2 : resM.find? (fun q ↦ q.2.2 == j) = none) :
     gC σ res resM env d j = (sv σ j).eval env := by
@@ -519,15 +519,15 @@ theorem gCsv [Kraken.Labels] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)
   simp only
   rw [h2]
 
-theorem condUlt [Kraken.Labels] {env : Env} {a b : Sym}
+theorem condUlt [Host] {env : Env} {a b : Sym}
     (h : (SBool.cmp .ult .W64 a b).eval env = true) : BitVec.ult (a.eval env) (b.eval env) = true := by
   simpa [SBool.eval, CmpOp.apply] using h
 
-theorem condEq [Kraken.Labels] {env : Env} {a b : Sym}
+theorem condEq [Host] {env : Env} {a b : Sym}
     (h : (SBool.not (SBool.cmp .eq .W64 a b)).eval env = false) : a.eval env = b.eval env := by
   simpa [SBool.eval, CmpOp.apply] using h
 
-theorem condNe [Kraken.Labels] {env : Env} {a b : Sym}
+theorem condNe [Host] {env : Env} {a b : Sym}
     (h : (SBool.not (SBool.cmp .eq .W64 a b)).eval env = true) : a.eval env ≠ b.eval env := by
   simpa [SBool.eval, CmpOp.apply] using h
 
@@ -542,14 +542,14 @@ theorem lookupNone {σ : List (Nat × Sym)} {j : Nat} (h : ∀ q ∈ σ, j ≠ q
     exact ih fun q' h' ↦ h q' (List.mem_cons_of_mem _ h')
 
 /-- A ghost's test against `0`. -/
-theorem cnd0 [Kraken.Labels] {env : Env} {j : Nat} {b : Bool}
+theorem cnd0 [Host] {env : Env} {j : Nat} {b : Bool}
     (h : (SBool.cmp .eq .W64 (.var j) (.lit 0)).eval env = b) : env.vars j = 0#64 ↔ b = true := by
   rw [ev_eqlit0] at h
   rw [← h]
   exact decide_eq_true_iff.symm
 
 /-- A ghost's test against `0`, negated. -/
-theorem cnd0n [Kraken.Labels] {env : Env} {j : Nat} {b : Bool}
+theorem cnd0n [Host] {env : Env} {j : Nat} {b : Bool}
     (h : (SBool.cmp .eq .W64 (.var j) (.lit 0)).not.eval env = b) :
     env.vars j = 0#64 ↔ b = false := by
   rw [ev_not, ev_eqlit0] at h
@@ -577,7 +577,7 @@ theorem byteOf_shr32 (x : BitVec 64) (t : Nat) :
   omega
 
 
-theorem ev_trunc32 [Kraken.Labels] (env : Env) (v : Sym) :
+theorem ev_trunc32 [Host] (env : Env) (v : Sym) :
     (Sym.un .trunc .W32 v).eval env = BitVec.ofNat 64 ((v.eval env).toNat % 2 ^ 32) := by
   show UnOp.apply .trunc .W32 (v.eval env) = _
   apply BitVec.eq_of_toNat_eq
@@ -586,7 +586,7 @@ theorem ev_trunc32 [Kraken.Labels] (env : Env) (v : Sym) :
   show (ext .W32 (low .W32 (v.eval env))).toNat = _
   rw [toNat_ext, toNat_low]
 
-theorem ev_shrw32 [Kraken.Labels] (env : Env) (v : Sym) :
+theorem ev_shrw32 [Host] (env : Env) (v : Sym) :
     (Sym.bin .shr .W64 v (.lit 32)).eval env = BitVec.ofNat 64 ((v.eval env).toNat / 2 ^ 32) := by
   have hs : shiftCount .W64 (BitVec.ofNat 64 32) = 32 := by decide
   show BinOp.apply .shr .W64 (v.eval env) (BitVec.ofNat 64 32) = _
@@ -599,7 +599,7 @@ theorem ev_shrw32 [Kraken.Labels] (env : Env) (v : Sym) :
 
 /-- **A word from its halves**: the low half's four bytes (a 32-bit truncation) and the high
 half's (the word shifted right by `32`, truncated) are the word's eight. -/
-theorem halves_bytes [Kraken.Labels] (env : Env) {d : DataMem} {a : BitVec 64} {v : Sym}
+theorem halves_bytes [Host] (env : Env) {d : DataMem} {a : BitVec 64} {v : Sym}
     (hlo : ∀ i < 4, d.get? (a + BitVec.ofNat 64 i) =
       some (byteOf ((Sym.un .trunc .W32 v).eval env) i))
     (hhi : ∀ i < 4, d.get? (a + BitVec.ofNat 64 (4 + i)) =
@@ -622,7 +622,7 @@ theorem wordBytes {d : DataMem} {a x : BitVec 64}
     exact h i hi).2
 
 /-- **A word a leaf wrote** in region `r` at `o`: the memory's `fieldOf`. -/
-theorem written_word [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
+theorem written_word [Host] {env : Env} {S : SState} {m : MachineData}
     (hm : Match env S m) {r : Nat} {b : BitVec 64} {n o : Nat} {v : Sym}
     (hb : env.regions[r]? = some (b, n)) (hon : o + 8 ≤ n)
     (hw : ∀ i < 8, findWrite r (o + i) S.mem = some (v, i)) :

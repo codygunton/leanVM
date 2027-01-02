@@ -27,14 +27,14 @@ open ProverX64V3Clmul.Execute.SegWalk (AgreeAt wAgree)
 public section
 
 /-- **What the objects read besides the `Run`** (`ObjsFoot` but its second part). -/
-@[expose] def ObjsFootOff [Kraken.Labels] (c : Ctx) (tb : Option GPowHdr) (d : DataMem)
+@[expose] def ObjsFootOff [Host] (c : Ctx) (tb : Option GPowHdr) (d : DataMem)
     (bl : List Region) (p : BitVec 64) : Prop :=
   InRange c.ma WalkMem.memBytes p ∨ InRange c.la 24 p ∨ InRegions bl p ∨ c.K.reads p ∨
     TableMem tb p ∨
     ∃ ctrl : BitVec 64, WordAt d (c.ma + 696#64) 8 ctrl.toNat ∧ WordAt d (c.ma + 704#64) 8 0 ∧
       InRange ctrl 16 p
 
-theorem ObjsFootOff.foot [Kraken.Labels] {c : Ctx} {tb : Option GPowHdr} {d : DataMem}
+theorem ObjsFootOff.foot [Host] {c : Ctx} {tb : Option GPowHdr} {d : DataMem}
     {bl : List Region} {p : BitVec 64} (h : ObjsFootOff c tb d bl p) : ObjsFoot c tb d bl p := by
   rcases h with h | h | h | h | h | h
   exacts [.inl h, .inr (.inr (.inl h)), .inr (.inr (.inr (.inl h))),

@@ -289,7 +289,7 @@ theorem word_bytes {d : DataMem} {a w : BitVec 64} (h : ∀ u < 8, d.get? (a + B
     unfold word
     rw [loadInt_of_get? d a 8 (fun i => (d.get? (a + BitVec.ofNat 64 i)).getD 0) fun i hi => by rw [h i hi]; rfl]
     rfl
-  have hl : (Env.ofMachine ({ dmem := d } : MachineData) [(a, 8)]).load 0 0 8 = w :=
+  have hl : (Env.ofMachine ({ fsBase := 0, dmem := d } : MachineData) [(a, 8)]).load 0 0 8 = w :=
     load8_of_bytes fun u hu => by rw [Nat.zero_add]; exact h u hu
   rw [hw, ← hl]
   unfold Env.load

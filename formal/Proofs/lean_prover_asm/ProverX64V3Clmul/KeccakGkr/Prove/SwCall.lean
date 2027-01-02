@@ -34,7 +34,7 @@ open ProverX64V3Clmul.Mle.EqEval (EAt EsAt)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **Before `slot_weights`** (`c252`, `c253`): `P244`, the output's `block_weights` (ghosts `54`
 its buffer, `55` its length, read bytes), the segments `24 / depth` (`56`), the remainder (`63`). -/
@@ -92,7 +92,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 /-- **The output's `block_weights`** at the entry: their buffer at `R9 + 56`, their length at
 `R9 + 64`, read bytes. -/
@@ -104,7 +104,7 @@ theorem bw_vec (he : Entry c) : ∃ bptr : Nat,
   simp only [ProverAsm.Statement.at', add_add_ofNat, Array.length_toList] at hp hl
   exact ⟨bptr, hp, hl, hsl⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Mu0.regh {g g' : Nat → BitVec 64} (h : Mu0 c g) (hk : ∀ i ∈ [48, 49, 50], g' i = g i) :
     Mu0 c g' := by
   unfold Mu0
@@ -160,7 +160,7 @@ theorem blockArea (he : Entry c) {lines : Nat → BitVec 64 × Nat} {bl : List R
     h.frame.2.2.2.2.2.1.2.1 b (h.blocks b hb).1,
     fun _ hi ↦ ⟨(h.block_off hb (inRange_of_lt _ hi)).1, (h.blOff b hb _ (inRange_of_lt _ hi)).1⟩⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two ranges whose bytes have exclusive properties are apart. -/
 theorem apart_sep {a b : BitVec 64} {n m : Nat} (hn : 0 < n) (hm : 0 < m)
     {P Q : BitVec 64 → Prop} (hP : ∀ i < n, P (a + BitVec.ofNat 64 i))
@@ -186,7 +186,7 @@ theorem RunAt.sub {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sp
   ⟨h.frame, h.keep, fun b hb ↦ h.blocks b (hs b hb), fun b hb ↦ h.blOff b (hs b hb), h.disp,
     h.linesFrom, h.stackX, h.ps, h.since⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Elements from `ptr`: the first at `ptr`, the rest from `ptr + 24`. -/
 theorem elems_cons {d : DataMem} {ptr : Nat} {x : LeanVM.Parameters.E}
     {xs : List LeanVM.Parameters.E} (hx : F192At (fun _ ↦ True) d (BitVec.ofNat 64 ptr) x)

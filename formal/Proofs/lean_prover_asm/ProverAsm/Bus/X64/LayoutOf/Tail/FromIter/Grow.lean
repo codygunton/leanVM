@@ -35,13 +35,13 @@ theorem AtO.regrow (C : z.Ok) (hA : AtO z k nb wr A (fun _ ↦ (q, n0) :: rest) 
     (hG : ∀ d2, G' (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2)) (hQ : Loc rest [] Q)
     (hmv : ∀ d d' p, Qe q d → Same d d' q p (min n0 n) → Qe p d') :
     Eventually (step1 Host.exe) (fun st2 ↦
-      (∃ g', AtO z k nb wr B (fun _ ↦ (q, n0) :: rest) (fun g _ ↦ g j = 0) g' st2) ∨
+      (∃ g', AtO z k nb wr B (fun _ ↦ (q, n0) :: rest) (fun g _ ↦ g j = 0 ∧ Host.refuses) g' st2) ∨
       ∃ p g', AtO z k nb wr B (fun _ ↦ (p, n) :: rest) (fun g d ↦ (G' g ∧ g j = p ∧ p ≠ 0 ∧ Al8 p) ∧ (Qe p d ∧ Q d)) g'
         st2) st1 := by
   refine (AtO.callT (Stp := fun _ ↦ False) (τ := Option (BitVec 64))
     (bl' := fun t _ ↦ match t with | none => (q, n0) :: rest | some p => (p, n) :: rest)
     (P' := fun t g d ↦ match t with
-      | none => g j = 0
+      | none => g j = 0 ∧ Host.refuses
       | some p => (G' g ∧ g j = p ∧ p ≠ 0 ∧ Al8 p) ∧ (Qe p d ∧ Q d)) C hA hm hpc
     (fun σ ↦ Spec.to (hre σ n0)) hok hck hSr (rest := rest)
     (fun a h ↦ by rw [hop] at h; exact (inRegions_nil h).elim) (fun σ H hrt hsp ↦ ?_)
@@ -59,11 +59,11 @@ theorem AtO.regrow (C : z.Ok) (hA : AtO z k nb wr A (fun _ ↦ (q, n0) :: rest) 
       simp only [List.find?_cons_of_pos, beq_self_eq_true]
     have hl := H.block (b := (q, n0)) List.mem_cons_self
     obtain ⟨hmap, -⟩ := H.apart.2.2 _ hl
-    rcases hres with ⟨h0, hpost, hlive⟩ | ⟨h0, hpost, hh, hal, hby, hlive⟩
+    rcases hres with ⟨h0, hpost, hlive, hcs⟩ | ⟨h0, hpost, hh, hal, hby, hlive⟩
     · refine ⟨none, σ2, [(q, n0)], [(q, n0)], ⟨?_, hpost.1.1, hdf, hhole, ⟨σ.live.erase (q, n0),
         List.perm_cons_erase hl, by rw [hlive]; exact List.perm_cons_erase hl⟩,
         fun b hb a ha ↦ .inr (.inr ⟨b, hb, ha⟩)⟩, .rfl, .rfl,
-        fun _ _ _ ↦ hgj.trans h0⟩
+        fun _ _ _ ↦ ⟨hgj.trans h0, hcs⟩⟩
       exact frame_split hpost (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) fun x h ↦ by
         obtain ⟨_, h, _⟩ := h
         cases h

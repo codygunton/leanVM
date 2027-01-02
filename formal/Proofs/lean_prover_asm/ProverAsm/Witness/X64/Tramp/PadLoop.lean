@@ -35,7 +35,7 @@ theorem wL_leaves : ∃ c, run code (jumpTable code) [padLoopAt, padLoopOut] pad
 
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The loop's regions at offset `c`: the destination's and the source's 64 bytes. -/
 @[expose] public def lRegions (A Sv : BitVec 64) (c : Nat) : List (BitVec 64 × Nat) :=
@@ -65,7 +65,7 @@ public structure LHead (A Sv : BitVec 64) (B c : Nat) (d : MachineData) : Prop w
 @[expose] public def LKeep (d d' : MachineData) : Prop :=
   (∀ r, r ≠ .rax → r ≠ .rcx → d'.regs.get64 r = d.regs.get64 r) ∧ d'.df = d.df
 
-omit [Kraken.Labels] in
+omit [Host] in
 public theorem LKeep.trans {a b c : MachineData} (h1 : LKeep a b) (h2 : LKeep b c) : LKeep a c :=
   ⟨fun r h h' ↦ (h2.1 r h h').trans (h1.1 r h h'), h2.2.trans h1.2⟩
 
@@ -82,14 +82,14 @@ public structure LOk (A Sv : BitVec 64) (B : Nat) : Prop where
 end
 
 section
-variable [Kraken.Labels] {A Sv : BitVec 64} {B c : Nat} {d : MachineData}
+variable [Host] {A Sv : BitVec 64} {B c : Nat} {d : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem toNat_addc {x : BitVec 64} {B c : Nat} (hx : NoWrap x B) (hc : c + 64 ≤ B) :
     (x + BitVec.ofNat 64 c).toNat = x.toNat + c :=
   toNat_add_ofNat_of (by unfold NoWrap at hx; omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem l_wf (hl : LOk A Sv B) (h : LHead A Sv B c d) (hc : c + 64 ≤ B) : (lEnv d A Sv B c).WFRo := by
   have hdw := hl.dstNoWrap
   have hsw := hl.srcNoWrap

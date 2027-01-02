@@ -25,7 +25,7 @@ open ProverAsm.Model.Witness.Tables (TableKind runRows)
 /-- **The job's environment in `KECCAK`'s frame** from `fb`: its five words at `2272`, the height's word at `40`, the
 padding block at `37344`, the rows' count's word at `56`, the closure at `64` and the height's copy it points to at
 `48`, the windows' array at `80`; the trace `ta`. -/
-def yOf [Kraken.Labels] (c : Call) (ta : BitVec 64) : FillEnv :=
+def yOf [Host] (c : Call) (ta : BitVec 64) : FillEnv :=
   ⟨fb O c + BitVec.ofNat 64 2272, fb O c + BitVec.ofNat 64 40, fb O c + BitVec.ofNat 64 37344,
     fb O c + BitVec.ofNat 64 56, fb O c + BitVec.ofNat 64 64, fb O c + BitVec.ofNat 64 80, c.ctx, ta,
     fb O c + BitVec.ofNat 64 48, 0⟩

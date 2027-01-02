@@ -1,8 +1,11 @@
 module
 
 public import Elf.X64.Sym.Sound
+public import Elf.X64.Sym.Cfg.Step1
 import all Kraken.X64.Semantics
+public import Elf.X64.Sym.Cfg.Step1
 import all Kraken.X64.OmniSemantics
+public import Elf.X64.Sym.Cfg.Step1
 import ProverAsm.Heavy
 
 /-!
@@ -23,17 +26,9 @@ theorem step1_op [Host] {env : Env} {S S' : SState} {x : Exit} {m : MachineData}
     (hd : Host.prog[k]? = some (.instr (.regular .W64 w op))) (hwf : env.WFRo) (hm : Match env S m)
     (h : stepOp op S = some (S', x)) (hret : ∀ l, x = .call l → env.ret = (Host.addrOf (k + 1)).toBitVec) :
     step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st => Match env S' st.data ∧ PcOk env x (Host.addrOf (k + 1)) st) := by
-  have hz : 0 < Host.layout.size k := by
-    have := Host.layout.instrSize_pos k
-    simpa [Kraken.Layout.size, hd] using this
-  have hsucc := Host.addrOf_succ hd
-  have hs := (stepOp_ok op S S' x m ⟨Host.addrOf k, Host.addrOf (k + 1)⟩ hwf hm h hret).all
-  unfold step1 Executable.step
-  dsimp only
-  rw [show Host.exe = Host.prog.toExecutable from rfl,
-    Directives.interp_directivesAtAddress_of_zeroSizePrefix (p := Host.prog) (Host.directivesAtAddress_addrOf hd hz)]
-  simp only [Directives.interp, hsucc] at hs ⊢
-  exact hs
+  exact stepOp_step1 (p := []) (List.isInfixAt_iff_getElem?.mpr fun j hj ↦ by
+    obtain rfl : j = 0 := by simpa using hj
+    exact hd) hwf hm h hret
 
 /-- The symbolic executor on directive `i` of `F`, where it is a scalar instruction. -/
 @[expose] def stepAt (F : List Directive) (i : Nat) (S : SState) : Option (SState × Exit) :=

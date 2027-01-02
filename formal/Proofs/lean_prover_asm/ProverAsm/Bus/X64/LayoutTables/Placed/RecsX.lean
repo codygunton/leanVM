@@ -406,8 +406,8 @@ theorem held_mallocX (hmal : MallocSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : S
   show HMal rt σ0 m0 F Q r (padF _) j sz _ st2.data
   unfold HMal
   rw [hj st2.data, hpad st2.data]
-  rcases hal.2 with ⟨h0, hl2⟩ | ⟨h0, hH, hal8, hl2⟩
-  · exact .inl ⟨h0, hdf2, hQ st2.data, hpk, σ', s, hrt2, by rw [hl2]; exact hperm, hnb2, hat2⟩
+  rcases hal.2 with ⟨h0, hl2, hr⟩ | ⟨h0, hH, hal8, hl2⟩
+  · exact .inl ⟨h0, ⟨hdf2, hQ st2.data, hpk, σ', s, hrt2, by rw [hl2]; exact hperm, hnb2, hat2⟩, hr⟩
   · have h8' : (reg st2.data .rax).toNat % 8 = 0 := hal8 3 (by decide) h8
     refine .inr ⟨h0, hdf2, hQ st2.data, fun x hx => ?_, σ', s, hrt2, ?_, fun x hx => ?_, hat2⟩
     · rcases List.mem_append.mp hx with hx | hx

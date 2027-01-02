@@ -19,7 +19,7 @@ open NativeRustc NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.S
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The environment of a block that may write the regions `wr` and reads the tables `ts`: `wr` then the
 tables' regions, the tables read-only. -/
@@ -49,7 +49,7 @@ theorem allOf_of_forall {α : Type} {P : α → Prop} : ∀ {l : List α}, (∀ 
 theorem tables_pos : ∀ t ∈ standardTables, 0 < t.2.length := by decide
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {dim : Nat} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {dim : Nat} {m0 : MachineData}
 
 /-- **A block's environment with tables is well formed.** -/
 theorem roEnv_wf (c : Env0 rt S σ0 dim m0) {d : MachineData} (ht : Traj rt S σ0 m0 σ d.dmem)
@@ -120,7 +120,7 @@ end
 
 /-- **A table's known words**: the words `ws` of region `r` of a symbolic state, where the region holds the bytes
 `bs` whose `8 j`-th word is `ws[j]`. -/
-theorem match_kw [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {r : Nat}
+theorem match_kw [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {r : Nat}
     {a : BitVec 64} (hb : env.base r = a) {bs : List UInt8} (hB : BytesAt env.mem0 a bs) {ws : List Nat}
     (h : ∀ p ∈ ws.zipIdx, ∀ i < 8, bs[8 * p.2 + i]? = some (byteOf (BitVec.ofNat 64 p.1) i)) :
     Match env (kw r ws S) m := by
@@ -142,9 +142,9 @@ theorem match_kw [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm 
 end
 
 public section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {dim : Nat} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {dim : Nat} {m0 : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem regionsOk_of_map : ∀ {ss : List Nat} {es : List (BitVec 64 × Nat)}, ss = es.map (·.2) → RegionsOk ss es
   | [], _, _ => trivial
   | _ :: _, [], h => by simp at h
@@ -159,7 +159,7 @@ theorem regionsOk_tables {ss ws : List Nat} {wr : List (BitVec 64 × Nat)} {ts :
   rw [List.map_append, hw, h, tableRegions, List.map_map]
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem inRange_add {a : BitVec 64} {n i : Nat} (hi : i < n) (hn : n < 2 ^ 64) :
     InRange a n (a + BitVec.ofNat 64 i) := by
   unfold InRange

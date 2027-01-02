@@ -61,7 +61,7 @@ abbrev argCell (c : Call) (i : Nat) : Cell := (c.p.args.getD i (0, Cell.unwritte
 /-- The `i`th argument's 48 bytes. -/
 abbrev argAddr (c : Call) (i : Nat) : BitVec 64 := c.ha.ptr + BitVec.ofNat 64 (argBytes * i)
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- At the entry: the entry's state. -/
 def Pe0 (c : Call) (_ : Nat → BitVec 64) (d : MachineData) : Prop := d = c.m0

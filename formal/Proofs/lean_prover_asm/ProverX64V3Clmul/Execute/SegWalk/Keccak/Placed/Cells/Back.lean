@@ -6,6 +6,7 @@ public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.Cells.Goal
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.Cells.Walks
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.Cells.Stop
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.Cells.CallM
+import ProverAsm.Runtime.X64.AllocStop
 
 /-!
 # `walk::<Segment>`'s `KECCAK` handler (x86-64), the placed write's cells: the walk's back half
@@ -33,28 +34,28 @@ open ProverAsm.Model.Hints (GPow)
 @[expose] public section
 
 /-- **At 10562**, back from `free`: the error in the residual, its blocks the temporary ones. -/
-def QX [Kraken.Labels] (q : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def QX [Host] (q : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   g 28 = gotAddr "free" ∧ maxCells < q.base + placedCells q.cc ∧ ∃ eb, ErrG g eb ∧ q.St eb d
 
 /-- **At 10546**, the residual an error: the cells' block and the error's. -/
-def QF [Kraken.Labels] (q : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def QF [Host] (q : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   g 28 = gotAddr "free" ∧ g 47 ≠ 0 ∧ maxCells < q.base + placedCells q.cc ∧
     ∃ eb, ErrG g eb ∧ q.St ((g 47, 16) :: eb) d
 
 /-- **At 7535**, all `n` cells. -/
-def QC [Kraken.Labels] (q : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def QC [Host] (q : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   g 28 = gotAddr "free" ∧ g 47 ≠ 0 ∧ q.base + placedCells q.cc ≤ maxCells ∧
     CellsG q (placedCells q.cc) g ∧ q.St [(g 47, 16)] d
 
 /-- **At 7550**, back from `malloc(16 n)`. -/
-def QR [Kraken.Labels] (q : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def QR [Host] (q : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   g 28 = gotAddr "free" ∧ g 47 ≠ 0 ∧ q.base + placedCells q.cc ≤ maxCells ∧
     CellsG q (placedCells q.cc) g ∧
-    ((g 54 = 0 ∧ q.St [(g 47, 16)] d) ∨
+    ((g 54 = 0 ∧ q.St [(g 47, 16)] d ∧ Host.refuses) ∨
       (g 54 ≠ 0 ∧ q.St [(g 47, 16), (g 54, 16 * placedCells q.cc)] d))
 
 /-- **At 7823**, the prior words' block. -/
-def QD [Kraken.Labels] (q : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def QD [Host] (q : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   g 28 = gotAddr "free" ∧ g 47 ≠ 0 ∧ q.base + placedCells q.cc ≤ maxCells ∧
     CellsG q (placedCells q.cc) g ∧ g 54 ≠ 0 ∧
     q.St [(g 47, 16), (g 54, 16 * placedCells q.cc)] d
@@ -65,7 +66,7 @@ public section
 
 /-! ## The walks' tests -/
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem c44_eval (j : Nat) :
     (SBool.cmp .eq .W32 (.var j) (.lit 1)).eval env = decide (u32v (env.vars j) = 1) := by
@@ -87,7 +88,7 @@ theorem null_eval (j : Nat) :
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq]
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem u32v_trunc (x : BitVec 64) : u32v (UnOp.apply .trunc .W32 x) = u32v x := by
   show (((x.setWidth 32).setWidth 64).setWidth 32).toNat = (x.setWidth 32).toNat
   simp only [BitVec.toNat_setWidth]
@@ -368,7 +369,7 @@ end
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A frame pointer's value**: region `0`'s `o + 8`, the frame from `R - 8`. -/
 theorem ptrF {E : Env} {R : BitVec 64} (hb0 : E.base 0 = R - 8#64) (o : Nat) (i : Int)
@@ -379,29 +380,29 @@ theorem ptrF {E : Env} {R : BitVec 64} (hb0 : E.base 0 = R - 8#64) (o : Nat) (i 
 
 theorem eval_not' {env : Env} (b : SBool) : (SBool.not b).eval env = !(b.eval env) := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A value below `2^64` is its own `toNat` through `BitVec.ofNat 64`. -/
 theorem toNat_ofNat_lt {v : Nat} (h : v < 2 ^ 64) : (BitVec.ofNat 64 v).toNat = v := by
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem lt64 {v : Nat} (h : v < 2 ^ 40) : v < 2 ^ 64 := Nat.lt_of_lt_of_le h (by decide)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem p2564 : (256 : Nat) ^ 4 = 4294967296 := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `ones` is not a word below `2^63`. -/
 theorem ne_ones {x : BitVec 64} (h : x.toNat < 2 ^ 63) : x ≠ ones := fun he ↦ by
   rw [he] at h
   exact absurd h (by decide)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two words at the same bytes are equal. -/
 theorem wordAt_uniq {d : DataMem} {a : BitVec 64} {n v v' : Nat} (h : WordAt d a n v)
     (h' : WordAt d a n v') : v = v' := h.2.symm.trans h'.2
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The error's ghosts** from the error `ExecError::new` wrote at `528` and the cut's words. -/
 theorem errG_of_new {d : DataMem} {R : BitVec 64} {f : Nat → Option UInt8} {pc : Nat}
     {eb : List Region} (hN : NewErrAt d (R + 528#64) f pc eb) (h6 : WordAt d (R + 552#64) 4 6)
@@ -502,7 +503,7 @@ theorem alias_nil [Kraken.Labels] {B : Cut2} (h : B.aliases = []) {P : Sym × Na
     ∀ q ∈ B.aliases, P q := fun _ hq ↦ by rw [h] at hq; cases hq
 
 omit [Host] in
-theorem eval_notB [Kraken.Labels] {env : Env} (b : SBool) :
+theorem eval_notB [Host] {env : Env} (b : SBool) :
     (SBool.not b).eval env = !(b.eval env) := rfl
 
 /-- **Region `4` of a cut with the cells' block** (`(28, 8)` then `(47, 16)` past the base
@@ -559,7 +560,7 @@ theorem mret2_run (K : KOk ρ k q) {n : Nat} (hn : n = placedCells q.cc) {S0 : S
   obtain ⟨hrsp, hr15⟩ := nextChk_regs hck
   obtain ⟨-, hwl⟩ := nextChk_lim hck
   have hcut : (mret2 (placedCells q.cc)).In (ρ.Rd st.data.dmem) (ρ.Wr st.data.dmem) g :=
-    hcase.elim (fun h ↦ K.cut47 rfl ⟨List.mem_cons_self, List.mem_cons_of_mem _ List.mem_cons_self⟩ hg h28 List.mem_cons_self h.2) fun h ↦ K.cut47 rfl ⟨List.mem_cons_self, List.mem_cons_of_mem _ List.mem_cons_self⟩ hg h28 List.mem_cons_self h.2
+    hcase.elim (fun h ↦ K.cut47 rfl ⟨List.mem_cons_self, List.mem_cons_of_mem _ List.mem_cons_self⟩ hg h28 List.mem_cons_self h.2.1) fun h ↦ K.cut47 rfl ⟨List.mem_cons_self, List.mem_cons_of_mem _ List.mem_cons_self⟩ hg h28 List.mem_cons_self h.2
   refine K.under.walk hA hcut hw ⟨trivial, trivial, trivial⟩
     ⟨fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, trivial⟩
   · obtain ⟨hm, ⟨hc, -⟩, hpc⟩ := hl
@@ -586,8 +587,11 @@ theorem mret2_run (K : KOk ρ k q) {n : Nat} (hn : n = placedCells q.cc) {S0 : S
           · exact .inr hap
     exact .done _ (done_goal K (nextM0 hA hm hpc hck hfr (alias_nil rfl)
       (Q' := QD q) ⟨h28, h47, hle, hcells, h54, S2⟩))
-  · obtain ⟨hm, -, hpc⟩ := hl
-    exact stop_goal K hrs hA hm hrsp hpc fun m hmap hnw hs ↦ stop_alloc K.under.ok K.under.code allocErr10709_walk hmap hnw hs
+  · obtain ⟨hm, ⟨hc, -⟩, hpc⟩ := hl
+    rw [eval_notB, null_eval] at hc
+    have h54 : g 54 = 0 := by simp at hc; exact hc
+    exact stop_goal K hrs hA hm hrsp hpc fun m hmap hnw hs ↦
+      stop_alloc K.under.ok K.under.code allocErr10709_walk hmap hnw hs (ProverAsm.Runtime.cause_of_null hcase h54)
 
 /-! ## At 7535 -/
 

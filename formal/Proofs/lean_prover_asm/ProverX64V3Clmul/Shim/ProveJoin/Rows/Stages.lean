@@ -10,7 +10,7 @@ import ProverAsm.Heavy
 |---|---|---|---|
 | the entry | the call of `leaf::prove_balance` | `BusCallInputs` | C8.01 |
 | that call | its return | `BytecodeShareReturn` | C8.07 |
-| that return | the call of `table_sumcheck::prove` | `BusToTables` | C8.08 |
+| that return | the call of `table_sumcheck::prove` | `BusToTables`, proved (`busToTables`, `BusTables/WholeTarget.lean`) | C8.08 |
 | that call | its return | `TableReturn` | C8.10 |
 | that return | the call of `Witness::from_committed` | `TablesToRebuild` | C9.11:toKeccak |
 | that call | the call of `Witness::prove` | `RebuildToReduction` | C9.12:proveEntry |
@@ -46,7 +46,7 @@ def InExecution [Host] (cd : Nat) (x : ProverAsm.Statement.Input) (rt : Runtime)
   ∃ (Block : Type) (C : Callees (EntryTypes RunTrace Block)) (Rel : OnceRel RunTrace Block) (b : ProverX64V3Clmul.Shim.Ctx) (Hm : DataMem → BitVec 64 → Prop) (Sw So : Nat) (σ0 : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock)
     (m : MachineData) (e : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block)) (ks : ProverAsm.Model.Orch.Blocks), (rt = b.rt ∧ S = b.S - 1024) ∧ RunCode cd ∧ ListPlaced ∧ MorePlaced ∧ ProveLink ∧ (∃ szs secs sp sq sv, LayoutSecs szs secs sp sq sv) ∧
     ProveLibraryDf b.rt b.S Sw So tb cell off ∧ b.rt.budget + 68736 ≤ Sw ∧ (HoleOff rt) ∧ ProveModel C Rel x ∧ AtProveExecution C b tb cell off Hm x σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc ∧
-    Trace r ∧ r i = ⟨mx, Kraken.label! ProverAsm.Contract.Prove.proveExecutionLabel⟩
+    Trace r ∧ (r 0).data.fsBase = Host.tp ∧ r i = ⟨mx, Kraken.label! ProverAsm.Contract.Prove.proveExecutionLabel⟩
 
 /-- **A stretch of `prove_execution`'s own code**, from directive `lo` to directive `hi`, on an execution from its entry: from a place `j` with `A` it comes to a place with `B`, or to a refused allocation of its own or of a function that it calls there. `A` may speak of the places before `j`. -/
 def Stretch [Host] (lo hi : Nat)
@@ -98,10 +98,6 @@ end
 
 /-- The directive after the call of `prove_balance`. -/
 def busNext : Nat := balanceCall + 1
-
-/-- **C8.08, the stretch**: from the bus's return to the call of the table sumcheck. It draws `ξ` and makes the six inputs. -/
-def BusToTables [Host] : Prop := Stretch busNext tableCall (fun cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r i j ↦ BusReturned cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r i j)
-  fun cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r _ j ↦ TablesCalled cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r j
 
 /-- **C9.11:toKeccak, the stretch**: from the table sumcheck's return to the call of `from_committed`: the drops, the eight draws, the output claim, `finish_claims`. -/
 def TablesToRebuild [Host] : Prop := Stretch (tableCall + 1) fromCommittedCall (fun cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r i j ↦ TablesReturned cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r i j)

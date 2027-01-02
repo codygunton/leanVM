@@ -44,7 +44,7 @@ abbrev tabsLen (c : Call) : Nat := tableBytes * c.nc
 /-- The nibble block's bytes. -/
 abbrev nibsLen (c : Call) : Nat := entryBytes * (24 * c.nc)
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- After `memset`: chunk `j` (ghost 23), tables `0` to `j - 1` in the block (ghost 21), the stack
 table zero, region 5 the chunk's weights. -/
@@ -103,7 +103,7 @@ structure Pa2 (B : BitVec 64 → Prop) (c : Call) (g : Nat → BitVec 64) (d : M
   g22 : g 22 = BitVec.ofNat 64 c.nc
   df : d.df = false
   t0 : g 21 ≠ 0
-  rt : ∃ σ', (g 26 = 0 ∧ RtNow c σ' [(g 21, tabsLen c)] d) ∨
+  rt : ∃ σ', (g 26 = 0 ∧ RtNow c σ' [(g 21, tabsLen c)] d ∧ Host.refuses) ∨
     (g 26 ≠ 0 ∧ RtNow c σ' [(g 26, nibsLen c), (g 21, tabsLen c)] d)
   tabs : TabsAt c (g 21) c.nc d.dmem
   inB : g 26 ≠ 0 → ∀ q, InRange (g 26) (nibsLen c) q → B q
@@ -200,7 +200,7 @@ structure MalRet (c : Call) (σ' : RtState) (bl : List (BitVec 64 × Nat)) (n : 
   rsp : rspOf st'.data = rspOf st.data + 8#64
   df : st'.data.df = false
   eff : RtEff c σ' st.data st'.data
-  res : ∃ σ'', reg st'.data .rax = 0 ∧ RtNow c σ'' bl st'.data ∨ reg st'.data .rax ≠ 0 ∧ RtNow c σ'' ((reg st'.data .rax, n) :: bl) st'.data
+  res : ∃ σ'', reg st'.data .rax = 0 ∧ RtNow c σ'' bl st'.data ∧ Host.refuses ∨ reg st'.data .rax ≠ 0 ∧ RtNow c σ'' ((reg st'.data .rax, n) :: bl) st'.data
 
 end
 

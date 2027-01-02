@@ -30,7 +30,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The plan's numbers** in the ghosts that a gathered pass reads. -/
 structure Call.PlanW (c : Call) (g : Nat → BitVec 64) : Prop where
@@ -46,7 +46,7 @@ structure Call.PlanW (c : Call) (g : Nat → BitVec 64) : Prop where
 
 variable {c : Call} {it : BitVec 64} {s t : Nat} {g g' : Nat → BitVec 64} {d d' : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The plan's numbers for ghosts that agree below `30`. -/
 theorem Call.PlanW.congr (h : c.PlanW g) (hg : ∀ j < 30, g' j = g j) : c.PlanW g' where
   rows := (congrArg BitVec.toNat (hg 20 (by decide))).trans h.rows
@@ -59,12 +59,12 @@ theorem Call.PlanW.congr (h : c.PlanW g) (hg : ∀ j < 30, g' j = g j) : c.PlanW
   maxG := (congrArg BitVec.toNat (hg 27 (by decide))).trans h.maxG
   num := (congrArg BitVec.toNat (hg 29 (by decide))).trans h.num
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The plan's numbers after a transpose. -/
 theorem Call.PlanT.planW (h : c.PlanT g) : c.PlanW g :=
   ⟨h.rows, h.logD, h.deep, h.parLog, h.l2, h.floor, h.deepStart, h.maxG, h.num⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The plan's numbers for a first pass that reads the lanes. -/
 theorem Call.PlanAt.planW (h : c.PlanAt g) : c.PlanW g := by
   obtain ⟨h20, h21, h22, h23, h24, h25, h26, h27, h29, -⟩ := h
@@ -186,7 +186,7 @@ theorem c461k_word : ∀ w ∈ c461k.words, w.r = 0 ∧ w.off = 8 → w = ⟨0, 
 
 omit [Host] in
 /-- `σ461t`'s ghosts. -/
-theorem σ461t_vals [Kraken.Labels] (E : Env) : gOf σ461t E 80 = E.vars 2 ∧ gOf σ461t E 82 = 1#64 ∧
+theorem σ461t_vals [Host] (E : Env) : gOf σ461t E 80 = E.vars 2 ∧ gOf σ461t E 82 = 1#64 ∧
     ∀ j, j ≠ 80 → j ≠ 82 → gOf σ461t E j = E.vars j := by
   refine ⟨rfl, rfl, fun j h1 h2 => gOf_none ?_ E⟩
   have e1 : (j == 80) = false := beq_eq_false_iff_ne.mpr h1

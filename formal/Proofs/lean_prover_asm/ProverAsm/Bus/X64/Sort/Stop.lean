@@ -8,6 +8,7 @@ public import ProverAsm.Contract.Sort.Unstable
 
 `SpecOrStop` lets a run end at any stop entry. `SpecS Stp` lets it end where `Stp` says: `SpecS AtStop` is `SpecOrStop`,
 and `SpecS NoStop` is `Spec` (`SpecS.spec`). The unstable sorts' shapes follow (`UnstableS`, `QuicksortS`, `Median3S`,
+`Sort8S`, `SortS`,
 `IpnsortS`), each the contract of `Contract.Sort` for `AtStop` by definition. A proof of a sort is thus read twice: with
 the stop, as its callers have it, and without one, when its callees have none (`IpnP.ipnsort_nostop`).
 -/
@@ -41,6 +42,16 @@ def QuicksortS [Host] (Stp : MachineState → Prop) {α : Type} (l : Label) (rt 
 def Median3S [Host] (Stp : MachineState → Prop) {α : Type} (l : Label) (rt : Runtime) (S : Nat)
     (At : DataMem → BitVec 64 → α → Prop) (sz : Nat) : Prop :=
   ∀ σ xs v, SpecS Stp (Kraken.label! l) (Median3Pre rt S σ At sz xs v) (Median3Post rt S σ sz xs.length v)
+
+/-- `Sort8Spec`, a run ending at its return or at `Stp`. -/
+def Sort8S [Host] (Stp : MachineState → Prop) {α : Type} (l : Label) (rt : Runtime) (S : Nat)
+    (At : DataMem → BitVec 64 → α → Prop) (sz : Nat) (Le : α → α → Prop) : Prop :=
+  ∀ σ xs, SpecS Stp (Kraken.label! l) (Sort8Pre rt S σ At sz xs) (Sort8Post rt S σ At sz Le xs)
+
+/-- A sort of `n0` or more elements in place, a run ending at its return or at `Stp`. -/
+def SortS [Host] (Stp : MachineState → Prop) {α : Type} (l : Label) (rt : Runtime) (S : Nat)
+    (At : DataMem → BitVec 64 → α → Prop) (sz n0 : Nat) (Sorted : List α → Prop) : Prop :=
+  ∀ σ xs, SpecS Stp (Kraken.label! l) (SortPre rt S σ At sz n0 xs) (SortPost rt S σ At sz Sorted xs)
 
 /-- `IpnsortSpec`, a run ending at its return or at `Stp`. -/
 def IpnsortS [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) : Prop :=

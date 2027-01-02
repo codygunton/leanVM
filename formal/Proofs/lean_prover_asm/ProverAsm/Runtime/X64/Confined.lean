@@ -45,13 +45,13 @@ def Off [Host] (N : BitVec 64 → Prop) : Steps := fun s P ↦
 
 /-- **`tr` takes the steps that stay off what the runtime owns, and the library's calls.** -/
 class Takes [Host] (rt : Runtime) (tr : Steps) : Prop where
-  lift : ∀ σ d, rt.Inv σ d → ∀ s P, step1Acc (fun q ↦ ¬ σ.own q) (fun q ↦ ¬ σ.own q) Host.exe s P → tr s P
+  lift : ∀ σ d, rt.Inv σ d → ∀ s P, step1Acc (fun q ↦ ¬ σ.own q) (fun q ↦ ¬ σ.own q) Host.exe s P → Eventually tr P s
   lib : ∀ l ∈ libLabels, ∀ (P : MachineData → Prop) (Q : MachineData → MachineData → Prop),
     Spec (Kraken.label! l) P Q → SpecR tr (Kraken.label! l) P Q
 
 /-- `tr` also takes the steps that read the `n` bytes at `a`, a constant of the image. -/
 def TakesRd [Host] (rt : Runtime) (tr : Steps) (a : BitVec 64) (n : Nat) : Prop :=
-  ∀ σ d, rt.Inv σ d → ∀ s P, step1Acc (fun q ↦ ¬ σ.own q ∨ InRange a n q) (fun q ↦ ¬ σ.own q) Host.exe s P → tr s P
+  ∀ σ d, rt.Inv σ d → ∀ s P, step1Acc (fun q ↦ ¬ σ.own q ∨ InRange a n q) (fun q ↦ ¬ σ.own q) Host.exe s P → Eventually tr P s
 
 /-- `SpecOrStop` under `tr`. -/
 def SpecOrStopR [Host] (tr : Steps) (entry : Int64) (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) :
@@ -74,7 +74,7 @@ variable [Host] {rt : Runtime} {tr : Steps} {P : MachineData → Prop} {Q : Mach
 
 /-- One machine step takes them. -/
 instance takes_step1 : Takes rt (step1 Host.exe) where
-  lift := fun _ _ _ _ _ h ↦ Kraken.Effects.AllAcc.all h
+  lift := fun _ _ _ _ _ h ↦ Kraken.Effects.AllAcc.step1 h
   lib := fun _ _ _ _ h ↦ h
 
 /-- A library function's contract, as a callee that may stop. -/

@@ -7,6 +7,11 @@ import ProverX64V3Clmul.Shim.Main
 import ProverAsm.Heavy
 -- the body of `InMem`
 import all ProverAsm.Contract.Prove.FirstCall
+public meta import ProverAsm.Witness.EntryProve
+public meta import ProverAsm.Witness.FirstCall
+public meta import ProverAsm.Witness.SeqHost
+public meta import ProverX64V3Clmul.Execute.ExecOnce.ImageFrom
+public meta import ProverX64V3Clmul.Execute.ExecOnce.ProveFirst
 
 /-!
 # A state at a later call of Prove
@@ -69,7 +74,7 @@ theorem idx_entry {l : Label} (h : l ∈ windowLabels) : idxAddr windowLabels l 
 theorem fits_of_eq {I : Image} {A A' W : Label → Nat} (h : Fits I A W) (e : ∀ l ∈ labels I, A' l = A l) : Fits I A' W :=
   { h with align := fun a ha ↦ by rw [e _ (align_labels ha)]; exact h.align a ha }
 
-theorem holds_split [Kraken.Labels] {L T : List Label} {P : List Piece} {d : DataMem} (h : Holds (L ++ T) P d) : Holds L P d := fun a h1 h2 ↦ by
+theorem holds_split [Host] {L T : List Label} {P : List Piece} {d : DataMem} (h : Holds (L ++ T) P d) : Holds L P d := fun a h1 h2 ↦ by
   have hl : (a - 0x1000000) / 0x4000 < L.length := by omega
   refine (h a h1 (by rw [List.length_append]; omega)).trans (congrArg some ?_)
   unfold imgByte
@@ -82,14 +87,15 @@ theorem few_windows : windowLabels.length ≤ entryLabels.length ∧ entryLabels
   omega
 
 section
-variable [Kraken.Labels] {G C : Label → Nat}
+variable [Host] {G C : Label → Nat}
 
+omit [Host] in
 /-- **The host has a window for each label of the image.** -/
-def InWindows : Prop := ∀ l ∈ windowLabels, addrOf l = BitVec.ofNat 64 (idxAddr windowLabels l)
+def InWindows [Kraken.Labels] : Prop := ∀ l ∈ windowLabels, addrOf l = BitVec.ofNat 64 (idxAddr windowLabels l)
 
 /-! ## The image in the memory of the first call -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem fitsL : Fits entryImage (idxAddr windowLabels) (fun _ ↦ 0x4000) := fits_of_eq FirstCall.entry_fits fun _ hl ↦ idx_entry (window_labels hl)
 
 theorem windowsL (hF : HostFacts G C) (hX : InWindows) :
@@ -149,7 +155,7 @@ theorem region_lt (hF : HostFacts G C) (hX : InWindows) {r : BitVec 64 × Nat} (
 @[irreducible] def tabBytes (k : Nat) : List UInt8 :=
   ((List.range (2 ^ 16)).map fun i ↦ LeanVM.Parameters.g ^ (2 ^ (16 * k) * i)).flatMap LeanVM.Parameters.K.toBytes
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tabBytes_length (k : Nat) : (tabBytes k).length = 0x80000 := by
   unfold tabBytes
   rw [ProverAsm.Contract.Commit.length_flatMap_toBytes, List.length_map, List.length_range]
@@ -208,14 +214,14 @@ theorem dL_some {p : BitVec 64} (h : p.toNat < 0x40001000) : ((dB bp G C).get? p
 theorem dL_mapped {A n : Nat} (h : A + n ≤ 0x40001000) : Mapped (dB bp G C) (BitVec.ofNat 64 A) n := fun i hi ↦
   dL_some (by rw [nat_add (by omega)]; omega)
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 private theorem some_getD {d : DataMem} {p : BitVec 64} (h : (d.get? p).isSome) : some ((d.get? p).getD 0) = d.get? p := by
   obtain ⟨x, hx⟩ := Option.isSome_iff_exists.1 h
   rw [hx]
   rfl
 
-omit [Kraken.Labels] [End] in
-theorem gPow_static : ((gPowTablesLabel, 56) : Label × Nat) ∈ proveImageAll.statics := by decide +kernel
+omit [Host] [End] in
+theorem gPow_static : ((gPowTablesLabel, 56) : Label × Nat) ∈ proveImageAll.statics := by heavy_decide
 
 omit [End] in
 /-- `TABLES` is below the heap. -/
@@ -289,9 +295,9 @@ theorem hdr_byte (hF : HostFacts G C) {o : Nat} (ho : o < 56) : (dB bp G C).get?
   refine congrArg (hdrBytes.getD · 0) ?_
   rw [BitVec.add_comm, BitVec.add_sub_cancel, nat_ofNat (by omega)]
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 private theorem hdr_words : ∀ j < 7, ∀ i < 8, hdrBytes.getD (8 * j + i) 0 =
-    (LeanVM.Protocol.KeccakHash.wordBytes (([0x10000, 0x100004D0, 0x10000, 0x10000, 0x100804E0, 0x10000, 0] : List Nat).getD j 0).toUInt64).getD i 0 := by decide +kernel
+    (LeanVM.Protocol.KeccakHash.wordBytes (([0x10000, 0x100004D0, 0x10000, 0x10000, 0x100804E0, 0x10000, 0] : List Nat).getD j 0).toUInt64).getD i 0 := by heavy_decide
 
 /-- The word `j` of `TABLES`. -/
 theorem hdr_usize (hF : HostFacts G C) {j v : Nat} (hj : j < 7) (hv : ([0x10000, 0x100004D0, 0x10000, 0x10000, 0x100804E0, 0x10000, 0] : List Nat).getD j 0 = v) (hv' : v < 2 ^ 64) :
@@ -318,15 +324,15 @@ theorem buf_at {k : Nat} (hk : k < 2) : BytesAt (dB bp G C) (BitVec.ofNat 64 (0x
 /-- **The runtime's state**: after the pool's setup it has handed out `TABLES`' buffers and the caller's block. -/
 def σL : RtState := grant (grant (grant σ2 (BitVec.ofNat 64 (0x100004C0 + 16)) 0x80000) (BitVec.ofNat 64 (0x100804D0 + 16)) 0x80000) (BitVec.ofNat 64 (0x101004E0 + 16)) 0x260
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 /-- Its own bytes are some of those after the setup. -/
 theorem own_sub {q : BitVec 64} (h : σL.own q) : σ2.own q := h.1.1.1
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 /-- **Worker `1` exists.** -/
 theorem tls_oneL : σL.tls 1 ≠ 0 := by decide
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem live_eqL : σL.live = [inputBlock, (0x100804E0#64, 0x80000), (0x100004D0#64, 0x80000)] ++ σ2.live := by
   have h1 : BitVec.ofNat 64 (0x100004C0 + 16) = 0x100004D0#64 := by decide
   have h2 : BitVec.ofNat 64 (0x100804D0 + 16) = 0x100804E0#64 := by decide
@@ -335,19 +341,19 @@ theorem live_eqL : σL.live = [inputBlock, (0x100804E0#64, 0x80000), (0x100004D0
   rw [h1, h2, h3]
   rfl
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem live_oldL {b : BitVec 64 × Nat} (h : b ∈ σ2.live) : b ∈ σL.live := by
   rw [live_eqL]
   exact List.mem_append_right _ h
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem live_newL {b : BitVec 64 × Nat} (h : b ∈ inputBlock :: bufs) : b ∈ σL.live := by
   rw [live_eqL]
   refine List.mem_append_left _ ?_
   simp only [bufs, List.mem_cons, List.not_mem_nil, or_false] at h ⊢
   tauto
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem live_atL {b : BitVec 64 × Nat} (hb : b ∈ σL.live) {q : BitVec 64} (h : InRange b.1 b.2 q) :
     ((0x10000080 ≤ q.toNat ∧ q.toNat < 0x10000380) ∧ b ∈ σ2.live) ∨ ((0x100004D0 ≤ q.toNat ∧ q.toNat < 0x101004E0) ∧ b ∈ bufs) ∨
       ((0x101004F0 ≤ q.toNat ∧ q.toNat < 0x10100750) ∧ b = inputBlock) := by
@@ -450,7 +456,7 @@ theorem same_bump {w : Nat} {p : BitVec 64} (h : ¬ (0x10000000 ≤ p.toNat ∧ 
     · rw [ite_eq_right h1, ite_eq_right h1]
   rw [dL_get, dL_get, e]
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 /-- **The heap's state does not read the bytes from the bump value on.** -/
 theorem heapInv_above {σ : RtState} {d d' : DataMem} {h : Nat} (hi : HeapInv σ d h) (hb : ProverAsm.Runtime.WordAt d' bumpW 8 h)
     (he : ∀ p : BitVec 64, 0x10000008 ≤ p.toNat → p.toNat < h → d'.get? p = d.get? p) (hm : ∀ p : BitVec 64, h ≤ p.toNat → p.toNat < heapEnd → (d'.get? p).isSome) :
@@ -522,7 +528,7 @@ theorem heap0 (hF : HostFacts G C) : HeapOk G C σ2 0x100004C0 := by
 theorem heap_next {σ : RtState} {h n h' : Nat} (H : HeapOk G C σ h) (hn : (h = 0x100004C0 ∧ n = 0x80000) ∨ (h = 0x100804D0 ∧ n = 0x80000) ∨ (h = 0x101004E0 ∧ n = 0x260))
     (hb : bumpNext h n = h') (h64 : h' < 2 ^ 64) : HeapOk G C (grant σ (BitVec.ofNat 64 (h + 16)) n) h' := by
   subst hb
-  have A := HeapInv.alloc (m := { regs := {}, dmem := dB h G C }) (d := dB (bumpNext h n) G C) H.1 H.2.1 H.2.2 (by omega) (by omega) (bump_at h64) (size_at hn)
+  have A := HeapInv.alloc (m := { fsBase := ProverAsm.Runtime.LibcWitness.modelTp, regs := {}, dmem := dB h G C }) (d := dB (bumpNext h n) G C) H.1 H.2.1 H.2.2 (by omega) (by omega) (bump_at h64) (size_at hn)
     (fun p h1 _ ↦ same_bump h1) fun p hp ↦ dL_some (by
       have hp : ((dB h G C).get? p).isSome := hp
       rw [dL_get] at hp
@@ -545,6 +551,7 @@ theorem apartL (hF : HostFacts G C) : LiveApart σL (dL G C) := (heapL hF).2.1
 noncomputable def mL (G C : Label → Nat) : MachineData where
   regs := { rsp := 0x40000008, rdi := 0x101004F0, rsi := 0x28000300 }
   dmem := dL G C
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem stack_okL : StackOk (mL G C) stackX := by
   refine ⟨show 0x20000 ≤ (0x40000008#64).toNat by decide, show (0x40000008#64).toNat + 8 ≤ 2 ^ 64 by decide, fun i hi ↦ dL_some ?_⟩
@@ -741,7 +748,7 @@ theorem cells_prove {r : BitVec 64 × Nat} (h : r ∈ entryImage.cells tbP) : r 
 
 omit [Host] [End] in
 /-- No piece of the image has the label of a `tls_index`. -/
-theorem tls_off : ∀ k ∈ proveImageAll.tls.map labelKey, k ∉ ((ImageWindows.pieces entryImage).map (·.label)).map labelKey := by decide +kernel
+theorem tls_off : ∀ k ∈ proveImageAll.tls.map labelKey, k ∉ ((ImageWindows.pieces entryImage).map (·.label)).map labelKey := by heavy_decide
 
 /-- The image, mapped and off the runtime and the heap. -/
 theorem imageL (hF : HostFacts G C) (hX : InWindows) : ∀ r ∈ (entryImage.fixed ++ entryImage.writable) ++ entryImage.cells tbP,
@@ -1014,7 +1021,6 @@ theorem input0 (hF : HostFacts G C) (k : Nat) : ProveInput (b0 k G C) wInput arg
       exact ⟨Nat.not_lt_zero _, fun h ↦ by have := stk h; omega, EntryLoaded.not_own (by omega)⟩
     buf := fun _ hp ↦ absurd hp (Nat.not_lt_zero _)
     outWrap := show (0x28000300#64).toNat + 32 ≤ 2 ^ 64 by decide
-    empty := fun _ o _ ↦ .inr (show (0#64).toNat + 0 ≤ o.1.toNat from Nat.zero_le _)
     got := got_args hF rfl
     live := fun _ h ↦ nomatch h }
 
@@ -1080,7 +1086,6 @@ theorem inputL (hF : HostFacts G C) (k : Nat) : ProveInput (bL k G C) wInput inp
       exact ⟨Nat.not_lt_zero _, fun h ↦ by have := stack_atL h; omega, own (by omega)⟩
     buf := fun _ hp ↦ absurd hp (Nat.not_lt_zero _)
     outWrap := show (0x28000300#64).toNat + 32 ≤ 2 ^ 64 by decide
-    empty := fun _ o _ ↦ .inr (show (0#64).toNat + 0 ≤ o.1.toNat from Nat.zero_le _)
     got := fun p hp ↦ hp.elim (fun hp ↦ WarmProve.got_byte hF (by unfold inputR at hp; omega)) fun hp ↦ got_args hF (m := mL G C) rfl p (.inr hp)
     live := fun a ha ↦ by
       have hst : StackOk (bL k G C).m0 (ProverX64V3Clmul.Shim.frameSize + (bL k G C).S) := by
@@ -1168,7 +1173,7 @@ def otherTargets : List Label := (proveImageAll.jumps.filter fun j ↦ !Nat.beq 
 /-- The labels with a window. -/
 def hostLabels : List Label := windowLabels ++ (otherTargets ++ ["__cxa_thread_atexit_impl"])
 
-theorem few_host : hostLabels.length ≤ 0x3C00 := by decide +kernel
+theorem few_host : hostLabels.length ≤ 0x3C00 := by heavy_decide
 
 /-- **The labels with small addresses**: the thread-locals' offsets below `160`, those of the prover's module and of std, then the GOT slots. -/
 def cells : List (Label × Nat) :=
@@ -1184,9 +1189,9 @@ def front : Program := cellProg cells ++ (.nops (PlaceHost.dataAt - bytes (cellP
 /-- The program: Prove's code comes last. -/
 def prog : Program := front ++ proveCode
 
-theorem cells_size : bytes (cellProg cells) ≤ PlaceHost.dataAt := by decide +kernel
+theorem cells_size : bytes (cellProg cells) ≤ PlaceHost.dataAt := by heavy_decide
 
-theorem code_size : bytes proveCode ≤ 0x10000 := by decide +kernel
+theorem code_size : bytes proveCode ≤ 0x10000 := by heavy_decide
 
 /-- For variables: a step that compares the bytes of two programs evaluates both. -/
 private theorem size_lt {a b n D : Nat} (hD : D ≤ 0x1000000) (h1 : a ≤ D) (h2 : b ≤ 0x10000) (hn : n ≤ 0x3C00) : a + (D - a + 0x4000 * n) + b < 2 ^ 31 := by omega
@@ -1271,12 +1276,12 @@ theorem host_near {l : Label} (h : l ∈ progLabels prog) : (@addrOf (@instLabel
 
 /-- The targets of Prove's jump table are labels of its code. -/
 theorem own_targets : ((proveImageAll.jumps.filter fun j ↦ Nat.beq (labelKey j.1) (labelKey ProverX64V3Clmul.Shim.jumpTableLabel)).all fun j ↦
-    j.2.all fun l ↦ (progLabels proveCode).any (Nat.beq (labelKey l) <| labelKey ·)) = true := by decide +kernel
+    j.2.all fun l ↦ (progLabels proveCode).any (Nat.beq (labelKey l) <| labelKey ·)) = true := by heavy_decide
 
 /-- The address of the GOT slot of `l`. -/
 def slotOf (l : Label) : Nat := startOf cellsAt (gotLabel l)
 
-theorem slots_in : ∀ l ∈ slotLabels, (gotLabel l, slotOf l) ∈ cellsAt ∧ 160 ≤ slotOf l ∧ slotOf l + 8 ≤ 4744 := by decide +kernel
+theorem slots_in : ∀ l ∈ slotLabels, (gotLabel l, slotOf l) ∈ cellsAt ∧ 160 ≤ slotOf l ∧ slotOf l + 8 ≤ 4744 := by heavy_decide
 
 theorem locals_in : (∀ c ∈ proveImageAll.locals, (c.1, startOf cellsAt c.1) ∈ cellsAt ∧ startOf cellsAt c.1 + c.2 ≤ 160) ∧
     ∀ a ∈ proveImageAll.locals, ∀ b ∈ proveImageAll.locals, a ≠ b →
@@ -1288,7 +1293,7 @@ theorem warm_in : (∀ c ∈ warmLocals, (c.1, startOf cellsAt c.1) ∈ cellsAt 
       startOf cellsAt a.1 + a.2 ≤ startOf cellsAt b.1 ∨ startOf cellsAt b.1 + b.2 ≤ startOf cellsAt a.1 := by
   constructor <;> decide +kernel
 
-theorem cells_order : cellsAt.Pairwise fun a b ↦ a.2 + 8 ≤ b.2 := by decide +kernel
+theorem cells_order : cellsAt.Pairwise fun a b ↦ a.2 + 8 ≤ b.2 := by heavy_decide
 
 /-- **The host has all addresses that the first state needs.** -/
 theorem host_facts : @HostFacts (@instLabelsOfHost hostL) slotOf (startOf cellsAt) := by

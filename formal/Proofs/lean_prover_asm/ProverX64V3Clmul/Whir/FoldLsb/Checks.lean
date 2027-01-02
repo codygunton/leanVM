@@ -8,6 +8,7 @@ public import Bridge.ProverX64V3Clmul.Code.Whir.Closure0Closure0Closure0
 public meta import ProverX64V3Clmul.Whir.FoldLsb.Cuts
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Bridge.ProverX64V3Clmul.Code.Whir.Closure0Closure0Closure0
+import ProverAsm.Heavy
 
 /-!
 # `fold_lsb`'s job: the code between the cuts
@@ -99,24 +100,24 @@ public section
 
 /-! ## The edges -/
 
-theorem eE : edgeB L σE cE cH wE.S1 = true := by decide +kernel
-theorem eC : edgeB L σC cC cK wC.S0 = true := by decide +kernel
-theorem eKT : edgeB L [] cK cT wK.S2 = true := by decide +kernel
-theorem eKV : edgeB L σK cK cV wK.S3 = true := by decide +kernel
+theorem eE : edgeB L σE cE cH wE.S1 = true := by heavy_decide
+theorem eC : edgeB L σC cC cK wC.S0 = true := by heavy_decide
+theorem eKT : edgeB L [] cK cT wK.S2 = true := by heavy_decide
+theorem eKV : edgeB L σK cK cV wK.S3 = true := by heavy_decide
 theorem eV : edgeB L σV cV cP wV.S0 = true := by decide +kernel
 theorem eP : edgeB L σP cP cO wP.S0 = true := by decide +kernel
 theorem eOV : edgeW L σO cO cV wO.S0 9 192 = true := by decide +kernel
 theorem eOT : edgeW L σO cO cT wO.S0 9 192 = true := by decide +kernel
-theorem eTN : edgeB L [] cT cN wT.S0 = true := by decide +kernel
-theorem eTS : edgeB L σT cT cS wT.S1 = true := by decide +kernel
+theorem eTN : edgeB L [] cT cN wT.S0 = true := by heavy_decide
+theorem eTS : edgeB L σT cT cS wT.S1 = true := by heavy_decide
 theorem eS : edgeB L σS cS cM wS.S0 = true := by decide +kernel
 theorem eMS : edgeW L σM cM cS wM.S0 9 24 = true := by decide +kernel
 theorem eMN : edgeW L σM cM cN wM.S0 9 24 = true := by decide +kernel
-theorem eNH : edgeB L σN cN cH wN.S0 = true := by decide +kernel
-theorem eNX : edgeB L [] cN cX wN.S0 = true := by decide +kernel
+theorem eNH : edgeB L σN cN cH wN.S0 = true := by heavy_decide
+theorem eNX : edgeB L [] cN cX wN.S0 = true := by heavy_decide
 
 /-- **The return.** -/
-theorem eX : leaveOk L cX wX.S0 (.var 16) = true := by decide +kernel
+theorem eX : leaveOk L cX wX.S0 (.var 16) = true := by heavy_decide
 
 /-! ## The words -/
 

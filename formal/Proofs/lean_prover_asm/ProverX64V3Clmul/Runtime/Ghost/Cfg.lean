@@ -56,12 +56,12 @@ def Fn (E : RunCfg) (S : Nat) (entry : Int64) (P : MachineData → Prop) (Q : Ma
   SpecR E.tr entry (fun m ↦ P m ∧ E.OnStk S m) Q
 
 /-- **A contract whose run may stop** (`E.Stp`) under the run `E`. -/
-def SpecStop [Kraken.Labels] (E : RunCfg) (entry : Int64) (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) : Prop :=
+def SpecStop [Host] (E : RunCfg) (entry : Int64) (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) : Prop :=
   ∀ m, P m → Eventually E.tr (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ E.Stp st) ⟨m, entry⟩
 
 /-- **What a proof may take of the run `E`** (see the module's docstring). -/
 structure Ok [Host] (E : RunCfg) : Prop where
-  stop : ∀ st, AtAllocFailure st → AbortStop st → E.Stp st
+  stop : ∀ st, AtAllocFailure st → AbortStop st ∧ Host.refuses → E.Stp st
   run : ∀ s P, Eventually (step1Acc (E.Rd s.data.dmem) (E.Wr s.data.dmem) Host.exe) P s → Eventually E.tr P s
   own : ∀ d q, E.RB q → E.Rd d q
   ownW : ∀ d q, E.WB q → E.Wr d q
@@ -70,15 +70,15 @@ structure Ok [Host] (E : RunCfg) : Prop where
   got : ∀ d, ∀ l ∈ runtimeSyms, l ≠ "__tls_get_addr" → ∀ q, InRange (gotAddr l) 8 q → E.Rd d q
   malloc : ∀ S, E.rt.budget ≤ S → ∀ σ, E.Fn S (Kraken.label! "malloc")
     (fun m ↦ RtPre E.rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ CallRule m)
-    (fun m m' ↦ (∃ σ', Allocated E.rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false)
+    (fun m m' ↦ (∃ σ', Allocated E.rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat) Host.refuses) ∧ m'.df = false)
   calloc : ∀ S, E.rt.budget ≤ S → ∀ σ, E.Fn S (Kraken.label! "calloc")
     (fun m ↦ RtPre E.rt S σ m ∧ 0 < (reg m .rdi).toNat * (reg m .rsi).toNat ∧ CallRule m)
-    (fun m m' ↦ CallocPost E.rt S σ m m' ∧ m'.df = false)
+    (fun m m' ↦ CallocPost E.rt S σ m m' Host.refuses ∧ m'.df = false)
   realloc : ∀ S, E.rt.budget ≤ S → ∀ σ n0, E.Fn S (Kraken.label! "realloc")
     (fun m ↦ RtPre E.rt S σ m ∧ (reg m .rdi, n0) ∈ σ.live ∧ (∀ i < n0, ¬ scratchRet m S (reg m .rdi + BitVec.ofNat 64 i)) ∧
       0 < (reg m .rsi).toNat ∧ CallRule m ∧ ∀ q, InRange (reg m .rdi) n0 q → ¬ E.Frozen m.dmem q)
     (fun m m' ↦ let p := reg m .rdi; let n := (reg m .rsi).toNat; let q := reg m' .rax
-      (∃ σ', ((q = 0 ∧ RtPost E.rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∨
+      (∃ σ', ((q = 0 ∧ RtPost E.rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧ Host.refuses) ∨
         (q ≠ 0 ∧ RtPostRel E.rt S σ σ' (InRange p n0) (InRange p n0) m m' ∧ Handed S σ σ' (InRange p n0) m m' q n ∧
           MallocAligned n q ∧ BytesAt m'.dmem q (bytesOf m.dmem p (min n0 n)) ∧
           σ'.live = (q, n) :: σ.live.erase (p, n0))) ∧ HoleKept m m') ∧ m'.df = false)
@@ -210,7 +210,7 @@ theorem RunCfg.Ok.withStp (h : E.Ok) {Stp : MachineState → Prop} (hs : ∀ st,
   { h with stop := fun st h' _ ↦ hs st h' }
 
 /-- **A run with its stop set named**: any set that contains the failed allocations. -/
-theorem RunCfg.Ok.stopAt (h : E.Ok) {Stp : MachineState → Prop} (hs : ∀ st, AtAllocFailure st → AbortStop st → Stp st) :
+theorem RunCfg.Ok.stopAt (h : E.Ok) {Stp : MachineState → Prop} (hs : ∀ st, AtAllocFailure st → AbortStop st ∧ Host.refuses → Stp st) :
     ({ E with Stp := Stp } : RunCfg).Ok :=
   { h with stop := hs }
 

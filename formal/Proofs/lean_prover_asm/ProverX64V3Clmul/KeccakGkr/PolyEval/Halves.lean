@@ -38,7 +38,7 @@ def halves : Sym → Bool → Option (List (Sym × Bool))
   | .bin .shr .W64 a (.lit 32), h => if h then some [] else halves a true
   | s, h => some [(s, h)]
 
-variable [Kraken.Labels] (env : Env)
+variable [Host] (env : Env)
 
 /-- The xor of the leaves' halves. -/
 def xorH (l : List (Sym × Bool)) : BitVec 32 := l.foldr (fun p acc ↦ half (p.1.eval env) p.2 ^^^ acc) 0
@@ -63,12 +63,12 @@ theorem xorH_perm {l l' : List (Sym × Bool)} (h : l.Perm l') : xorH env l = xor
       BitVec.xor_comm (half _ q.2)]
   | trans _ _ ih1 ih2 => rw [ih1, ih2]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem half_xor (x y : BitVec 64) (h : Bool) : half (x ^^^ y) h = half x h ^^^ half y h := by
   ext i hi
   cases h <;> simp [half]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem half_or (x y : BitVec 64) (h : Bool) : half (x ||| y) h = half x h ||| half y h := by
   ext i hi
   cases h <;> simp [half]
@@ -185,7 +185,7 @@ theorem halvesIs_eval {s : Sym} {h : Bool} {e : List (Sym × Bool)} (hc : halves
     rw [halves_eval env hl, xorH_perm env (List.isPerm_iff.mp hc)]
   · cases hc
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A value is its two halves. -/
 theorem eq_of_half {x y : BitVec 64} (h0 : half x false = half y false)
     (h1 : half x true = half y true) : x = y := by
@@ -208,7 +208,7 @@ def cellOk (ws : List Write) (r o : Nat) (P : Sym → Bool) : Bool :=
   | some (v, 0) => (List.range 8).all (fun i ↦ findWrite r (o + i) ws == some (v, i)) && P v
   | _ => false
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem cellOk_spec {ws : List Write} {r o : Nat} {P : Sym → Bool} (h : cellOk ws r o P = true) :
     ∃ v, (∀ i < 8, findWrite r (o + i) ws = some (v, i)) ∧ P v = true := by
   unfold cellOk at h

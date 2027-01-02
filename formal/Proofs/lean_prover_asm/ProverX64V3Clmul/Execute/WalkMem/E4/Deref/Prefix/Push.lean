@@ -73,7 +73,7 @@ theorem read_word_count {x : ProverAsm.Model.Execute.Mem GPow} {a : Nat} (hu : a
 def pushSlot (h : VecHdr) (n : Nat) : BitVec 64 := h.ptr + BitVec.ofNat 64 (4 * n)
 
 omit [Host] in
-theorem trunc32_ofNat [Kraken.Labels] {env : Env} {r : Reg64} {a : Nat}
+theorem trunc32_ofNat [Host] {env : Env} {r : Reg64} {a : Nat}
     (h : env.regs r = BitVec.ofNat 64 a) (ha : a < 2 ^ 32) :
     (Sym.un .trunc .W32 (.reg r)).eval env = BitVec.ofNat 64 a := by
   apply BitVec.eq_of_toNat_eq

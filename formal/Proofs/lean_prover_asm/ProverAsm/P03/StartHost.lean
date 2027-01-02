@@ -29,10 +29,10 @@ theorem fn_sec_rec {g : FnAt} (hg : g ∈ fs) : fnSec g ∈ (layOf fs ts).rawSec
   exact List.mem_append_left _ (List.mem_map_of_mem hg)
 
 /-- **A code of the certificate's functions is placed** in the recorded host. -/
-theorem placed_fs {c : List Directive} (h : (fs.any fun f ↦ decide (f.1.2 = c)) = true) :
-    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout
+theorem placed_fs {Lb Rf tp} {c : List Directive} (h : (fs.any fun f ↦ decide (f.1.2 = c)) = true) :
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout Lb Rf tp
     ∃ k, Placed c k := by
-  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout
+  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout Lb Rf tp
   obtain ⟨g, hg, e⟩ := List.any_eq_true.mp h
   obtain ⟨k, hP, -⟩ := X64ElfLayout.structuralOkExt_addrOf lib_layout (fn_sec_rec hg)
   have hc : (fnSec g).prog = c := of_decide_eq_true e
@@ -46,11 +46,11 @@ theorem regEnd_ok : (fs.any fun f ↦ decide (f.1.2 = ProverX64V3Clmul.Runtime.R
 
 /-- **`register` is placed, and its end is at no place of the library** (`start_safe`'s `hkrT`), in the recorded
 host. -/
-theorem regEnd_recorded :
-    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout
+theorem regEnd_recorded {Lb Rf tp} :
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout Lb Rf tp
     ∃ kr, Placed ProverX64V3Clmul.Runtime.Register.code kr ∧
-      ¬ Instance.LibEntry lib (Host.addrOf (kr + ProverX64V3Clmul.Runtime.Register.code.length)) := by
-  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout
+      ¬ LibEntry lib (Host.addrOf (kr + ProverX64V3Clmul.Runtime.Register.code.length)) := by
+  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout Lb Rf tp
   obtain ⟨g, hg, e⟩ := List.any_eq_true.mp regEnd_ok
   obtain ⟨e1, e2⟩ := Bool.and_eq_true_iff.mp e
   have hc : (fnSec g).prog = ProverX64V3Clmul.Runtime.Register.code := of_decide_eq_true e1
@@ -71,26 +71,26 @@ theorem labels_ok : (placeOf "__cxa_thread_atexit_impl").any (· != 0) = true �
   decide +kernel
 
 /-- **`__cxa_thread_atexit_impl` is linked** in the recorded host. -/
-theorem cxa_recorded :
-    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout
+theorem cxa_recorded {Lb Rf tp} :
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout Lb Rf tp
     CxaThreadAtexitLinked := by
-  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout
+  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout Lb Rf tp
   obtain ⟨a, ha, hne⟩ := opt_any labels_ok.1
   intro e
-  have h := place_label ha
+  have h := place_label ha (Lb := Lb) (Rf := Rf) (tp := tp)
   rw [e] at h
   have h0 : a = 0 := h.symm.trans (by simp)
   subst h0
   simp at hne
 
 /-- **std's `DTORS` key is 8-aligned** in the recorded host. -/
-theorem dtors_align_recorded :
-    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout
+theorem dtors_align_recorded {Lb Rf tp} :
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout Lb Rf tp
     (addrOf dtorsKeyLabel).toNat % 8 = 0 := by
-  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout
+  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout Lb Rf tp
   obtain ⟨a, ha, h8⟩ := opt_any labels_ok.2
   show (Kraken.label! dtorsKeyLabel).toBitVec.toNat % 8 = 0
-  rw [place_label ha]
+  rw [place_label ha (Lb := Lb) (Rf := Rf) (tp := tp)]
   simpa using h8
 
 /-- The start's codes are the certificate's functions. -/
@@ -104,10 +104,10 @@ theorem start_codes_ok :
   decide +kernel
 
 /-- **The stub `__tls_get_addr@PLT` is placed** in the recorded host: the linker's stub section. -/
-theorem stub_recorded :
-    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout
+theorem stub_recorded {Lb Rf tp} :
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout Lb Rf tp
     ∃ k, Placed tlsStubCode k := by
-  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout
+  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout Lb Rf tp
   have hs : Code.stubSec ∈ Xs := (List.mem_filter.mp (ProverAsm.P03.Cert.stub_only ▸ List.mem_singleton_self Code.stubSec)).1
   obtain ⟨k, hP, -⟩ := X64ElfLayout.structuralOkExt_addrOf lib_layout
     (List.mem_append_right ((layOf fs ts).rawSections (specOf fs ts)) (List.mem_append_left lib hs))
@@ -115,8 +115,8 @@ theorem stub_recorded :
 
 /-- **`start_safe`'s premises on the host, at the recorded host**: `CxaThreadAtexitLinked`, `DTORS` 8-aligned, the
 start's twelve codes placed, and `register`'s end at no place of the library. -/
-theorem startHost_recorded :
-    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout
+theorem startHost_recorded {Lb Rf tp} :
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout Lb Rf tp
     CxaThreadAtexitLinked ∧ (addrOf dtorsKeyLabel).toNat % 8 = 0 ∧
     (∃ k, Placed ProverX64V3Clmul.Runtime.ThreadStart.code k) ∧ (∃ k, Placed tlsStubCode k) ∧
     (∃ k, Placed ProverX64V3Clmul.Runtime.LazyKeyLazyInit.code k) ∧
@@ -129,9 +129,9 @@ theorem startHost_recorded :
     (∃ k, Placed ProverX64V3Clmul.Isa.OnceCall.code k) ∧
     (∃ k, Placed ProverX64V3Clmul.Runtime.ThreadCellInitClosure.code k) ∧
     ∃ kr, Placed ProverX64V3Clmul.Runtime.Register.code kr ∧
-      ¬ Instance.LibEntry lib (Host.addrOf (kr + ProverX64V3Clmul.Runtime.Register.code.length)) := by
-  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout
-  have hc := fun c (h : c ∈ _) ↦ placed_fs (List.all_eq_true.mp start_codes_ok c h)
+      ¬ LibEntry lib (Host.addrOf (kr + ProverX64V3Clmul.Runtime.Register.code.length)) := by
+  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout Lb Rf tp
+  have hc := fun c (h : c ∈ _) ↦ placed_fs (Lb := Lb) (Rf := Rf) (tp := tp) (List.all_eq_true.mp start_codes_ok c h)
   exact ⟨cxa_recorded, dtors_align_recorded, hc _ (by simp), stub_recorded, hc _ (by simp), hc _ (by simp),
     hc _ (by simp), hc _ (by simp), hc _ (by simp), hc _ (by simp), hc _ (by simp), hc _ (by simp), hc _ (by simp),
     regEnd_recorded⟩

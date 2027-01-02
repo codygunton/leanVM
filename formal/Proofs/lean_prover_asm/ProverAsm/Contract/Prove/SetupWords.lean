@@ -26,7 +26,7 @@ open ProverAsm.Statement.Commit.X64 (InRegions Scratches PoolReady)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The workers' thread-locals are off the dispatcher's `KEYS`**, at each name of a pool with two threads or more that the memory `d` shows. -/
 def KeysOff (σ : RtState) (tb cell : BitVec 64) (off : Nat) (d : DataMem) : Prop :=
@@ -37,7 +37,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {I : Image} {σ : RtState} {tb cell : BitVec 64} {off : Nat} {M : BitVec 64 → Prop} {d : DataMem}
+variable [Host] {I : Image} {σ : RtState} {tb cell : BitVec 64} {off : Nat} {M : BitVec 64 → Prop} {d : DataMem}
 
 /-- The workers' thread-locals of a warm pool are in `M` and off `Still`, at each of the pool's names. -/
 theorem PoolWarmFrozen.worker (h : PoolWarmFrozen σ tb cell off M d) {T : Nat} {pool wp : BitVec 64} {sc : Scratches} (ho : sc.off = off) (hr : PoolReady σ T pool wp cell sc d) {i : Nat} (hi : i < T)

@@ -29,7 +29,7 @@ variable {T : Type}
 /-! ## The segment's blocks in another order -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `RtNow` depends on its blocks' membership only. -/
 theorem _root_.ProverX64V3Clmul.Execute.SegRun.Fr.RtNow.perm {f : Fr} {σ' : RtState} {bl bl' : List Region} {d : MachineData}
@@ -61,11 +61,11 @@ end
 /-! ## Bytes a `free` from a later cut keeps -/
 
 section
-variable [Kraken.Labels] {c : Call T}
+variable [Host] {c : Call T}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The worker's frame and the shared reads are not what the runtime may hand out.** -/
-theorem reads_not_heapish [Kraken.Labels] (he : c.Entry) {q : BitVec 64} (h : c.K.reads q) :
+theorem reads_not_heapish [Host] (he : c.Entry) {q : BitVec 64} (h : c.K.reads q) :
     ¬c.fr.Heapish q := by
   have hr := he.rOk q (.inr (.inl h))
   rintro (ho | hu)
@@ -130,9 +130,9 @@ theorem free_keeps (he : c.Entry) {E : Env} (h0 : E.regions[0]? = some (c.fr.bas
 end
 
 section
-variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T}
+variable [GPowTable T] [SharedGPowTable T] [Host] {c : Call T}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The output's decision across writes** off its blocks, the shared reads and the frame's copy
 of the out's rest. -/
 theorem Decided.keep {g : Nat → BitVec 64} {cc : Nat}

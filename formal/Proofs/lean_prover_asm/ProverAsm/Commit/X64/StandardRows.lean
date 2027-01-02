@@ -55,7 +55,7 @@ def rowVals (dim i : Nat) : List (BitVec 64) :=
     BitVec.ofNat 64 (dim - i - 1), BitVec.ofNat 64 (aOf dim i + 1)]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **Along the rows**: `Core`, the basis's block and the vector's, live. -/
 structure RowsSt (rt : Runtime) (S : Nat) (σ0 : RtState) (dim : Nat) (m0 : MachineData) (σ : RtState)
@@ -63,8 +63,6 @@ structure RowsSt (rt : Runtime) (S : Nat) (σ0 : RtState) (dim : Nat) (m0 : Mach
   blkB : Blk σ0 m0 σ B (8 * dim)
   blkP : Blk σ0 m0 σ P (8 * nOf dim)
   live : σ.live = (P, 8 * nOf dim) :: (B, 8 * dim) :: σ0.live
-
-variable [Host]
 
 variable (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (dim : Nat) (m0 : MachineData) (σ : RtState)
   (B P : BitVec 64)
@@ -260,13 +258,13 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {dim : Nat} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {dim : Nat} {m0 : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Slots.get {d : DataMem} {os : List Nat} {xs : List (BitVec 64)} (h : Slots d m0 os xs) {o : Nat}
     {x : BitVec 64} (hp : (o, x) ∈ os.zip xs) : W d (fbase m0 + BitVec.ofNat 64 o) x := h _ hp
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Frame words kept where memory is the same. -/
 theorem Slots.keep {d d' : DataMem} {R : BitVec 64 → Prop} {os : List Nat} {xs : List (BitVec 64)}
     (h : Slots d m0 os xs) (hs : SameOutside d d' R)
@@ -307,7 +305,7 @@ theorem same_of_writes2 {env : Env} {S' : SState} {m : MachineData} (hm : Match 
     rw [inRange_iff (hwf.noWrap 1 _ _ h1)]
     omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A window of a block is a region a block may write. -/
 theorem Blk.wrOk {P : BitVec 64} {N o n : Nat} {d : DataMem} (hb : Blk σ0 m0 σ P N) (hm : Mapped d P N)
     (ho : o + n ≤ N) (hn : 0 < n) : WrOk σ0 m0 d (P + BitVec.ofNat 64 o, n) := by
@@ -330,7 +328,7 @@ theorem Blk.apart_frame (c : Env0 rt S σ0 dim m0) {P : BitVec 64} {N o n : Nat}
     (by unfold NoWrap; omega) hn (by decide) (fun i hi => ?_) fun i hi => c.frame_byte hi
   rw [addr_add]; exact hb.fresh _ (by omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two windows of a block apart in it are apart. -/
 theorem Blk.apart_words {P : BitVec 64} {N o n o' n' : Nat} (hb : Blk σ0 m0 σ P N) (ho : o + n ≤ N)
     (ho' : o' + n' ≤ N) (hn : 0 < n) (hn' : 0 < n') (h : o + n ≤ o' ∨ o' + n' ≤ o) :

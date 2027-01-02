@@ -116,7 +116,7 @@ structure MsgIn [Kraken.Labels] (E : MsgEnv) (F G : ℕ → F192) (e : DataMem) 
   empty : ∀ w < E.T, ¬ full e (E.slot w)
 
 /-- **Where the job's bytes are**, `B` all of them: the slots are apart from what the job reads and from the runtime's GOT slots. -/
-structure MsgPlaces [Kraken.Labels] (E : MsgEnv) (B : BitVec 64 → Prop) : Prop where
+structure MsgPlaces [Host] (E : MsgEnv) (B : BitVec 64 → Prop) : Prop where
   read : ∀ q, InRegions E.objs q → B q
   slot : ∀ w < E.T, ∀ q, E.slotV w q → B q ∧ ¬ HeapGot q ∧ ¬ InRegions E.objs q
 
@@ -190,9 +190,9 @@ theorem total_append (F G : ℕ → F192) (n : Nat) (ks : List Claim) (c : Claim
 /-! ## The job -/
 
 section
-variable [Kraken.Labels] {E : MsgEnv} {F G : ℕ → F192} {e : DataMem} {B : BitVec 64 → Prop}
+variable [Host] {E : MsgEnv} {F G : ℕ → F192} {e : DataMem} {B : BitVec 64 → Prop}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Slots of different workers are apart. -/
 theorem slotV_inj (h : NoWrap E.slots (128 * E.T)) {w w' : Nat} (h1 : w < E.T) (h3 : w' < E.T) {q : BitVec 64} (hq : E.slotV w q) (hq' : E.slotV w' q) : w = w' := by
   unfold NoWrap at h

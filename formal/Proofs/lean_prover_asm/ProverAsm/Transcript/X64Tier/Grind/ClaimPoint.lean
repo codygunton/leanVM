@@ -256,14 +256,14 @@ theorem idx_ne {r : Reg64} (h : r ≠ .rax) : r.idx ≠ 0 := by
   cases r <;> first | exact absurd rfl h | decide
 
 omit [Host] in
-theorem load_best [Kraken.Labels] {d : MachineData} (h : WordAt d.dmem best 8 v) :
+theorem load_best [Host] {d : MachineData} (h : WordAt d.dmem best 8 v) :
     (atomE best d).load 0 0 8 = BitVec.ofNat 64 v :=
   load8 (r := 0) (off := 0) (env := atomE best d) (w0 h)
 
 /-- An instruction whose operand is `(%r15)`, in one of the atomic forms, is about to access `best` as a whole. -/
 theorem atomicAt (hp : Placed FiatShamirProverFiatShamirStateClosure0.code k) {i : Nat} {ins : Instr} (hi : FiatShamirProverFiatShamirStateClosure0.code[i]? = some (.instr ins))
     (hpc : st.pc = Host.addrOf (k + i))
-    (hf : ∀ p, operandAddr .W64 casAddr st.data.regs p = best → AtomicForm ins st.data.regs p best 8)
+    (hf : ∀ p, operandAddr .W64 casAddr st.data.regs st.data.fsBase p = best → AtomicForm ins st.data.regs st.data.fsBase p best 8)
     (h15 : st.data.regs.get64 .r15 = best) : AtomicAt Host.exe [(best, 8)] st := by
   have hd : Host.prog[k + i]? = some (.instr ins) := hp.1.getElem?_of hi rfl
   refine ⟨k + i, ins, Host.layout.size (k + i), by rw [Host.exe_getElem?, hd]; rfl, instr_size_pos hd, hpc.symm,
@@ -273,7 +273,7 @@ theorem atomicAt (hp : Placed FiatShamirProverFiatShamirStateClosure0.code k) {i
 /-- **The load of `best`** (directives 20 and 40): one atomic machine step that puts the word into RAX. -/
 theorem load_step (hp : Placed FiatShamirProverFiatShamirStateClosure0.code k) {i : Nat} (hi : i = 20 ∨ i = 40) (hpc : st.pc = Host.addrOf (k + i))
     (h15 : st.data.regs.get64 .r15 = best) (hw : WordAt st.data.dmem best 8 v) (hn : NoWrap best 8) :
-    AtomicAt Host.exe [(best, 8)] st ∧ step1 Host.exe st fun st' => st'.pc = Host.addrOf (k + i + 1) ∧
+    AtomicAt Host.exe [(best, 8)] st ∧ _root_.step1 Host.exe st fun st' => st'.pc = Host.addrOf (k + i + 1) ∧
       st'.data.dmem = st.data.dmem ∧ st'.data.df = st.data.df ∧ st'.data.regs.get64 .rax = BitVec.ofNat 64 v ∧
       ∀ r, r ≠ .rax → st'.data.regs.get64 r = st.data.regs.get64 r := by
   have hc : FiatShamirProverFiatShamirStateClosure0.code[i]? = some loadD := by rcases hi with rfl | rfl; exacts [loadD_at.1, loadD_at.2]
@@ -302,7 +302,7 @@ set; else RAX takes the word, memory is as it was and ZF is clear. -/
 theorem cas_step (hp : Placed FiatShamirProverFiatShamirStateClosure0.code k) (hpc : st.pc = Host.addrOf (k + 46)) (h15 : st.data.regs.get64 .r15 = best)
     {u : Nat} (hu : u < 2 ^ 64) (hax : st.data.regs.get64 .rax = BitVec.ofNat 64 u) (hw : WordAt st.data.dmem best 8 v)
     (hn : NoWrap best 8) :
-    AtomicAt Host.exe [(best, 8)] st ∧ step1 Host.exe st fun st' => st'.pc = Host.addrOf (k + 47) ∧ st'.data.df = st.data.df ∧
+    AtomicAt Host.exe [(best, 8)] st ∧ _root_.step1 Host.exe st fun st' => st'.pc = Host.addrOf (k + 47) ∧ st'.data.df = st.data.df ∧
       ((v = u ∧ st'.data.status.zf = true ∧ WordAt st'.data.dmem best 8 (st.data.regs.get64 .rcx).toNat ∧
           SameOutside st.data.dmem st'.data.dmem (InRange best 8) ∧
           ∀ r, st'.data.regs.get64 r = st.data.regs.get64 r) ∨

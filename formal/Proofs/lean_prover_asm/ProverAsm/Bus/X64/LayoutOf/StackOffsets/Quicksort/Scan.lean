@@ -46,7 +46,7 @@ def Parts (m0 : MachineData) (q : Nat → Bool) (n : Nat) (ys : List Nat) (d : M
 /-- **A partition's scan after `i` words** with the side `q`, its end `t`: the loop's facts, the
 pivot `pp` and its word (ghost 28), `sizes` (ghosts 43, 44), the scan's registers (ghosts 30 to 32,
 34), the scratch's parts. -/
-def ScanW [Kraken.Labels] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+def ScanW [Host] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
     (e c sp : BitVec 64) (pp i t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   LF L ℓ m0 sizes xs A cur B e c g d ∧ 1 ≤ ℓ ∧ Piv cur pp g ∧
     g 28 = BitVec.ofNat 64 (cur.getD pp 0) ∧ g 43 = sp ∧ g 44 = BitVec.ofNat 64 sizes.length ∧
@@ -57,34 +57,34 @@ def ScanW [Kraken.Labels] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (s
     Parts m0 q cur.length (cur.take i) d
 
 /-- **The first partition's scan after `i` words**: the side `is_less(x, cur[pp])`. -/
-abbrev Scan [Kraken.Labels] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+abbrev Scan [Host] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
     (e c sp : BitVec 64) (pp i t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ScanW (qP sizes cur pp) L ℓ m0 sizes xs A cur B e c sp pp i t g d
 
 /-- At a partition's unrolled loop's head with the side `q`: four words left before the end, R10
 at `v + 8 (t - 3)`. -/
-def PA0W [Kraken.Labels] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+def PA0W [Host] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
     (e c sp : BitVec 64) (pp i t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ScanW q L ℓ m0 sizes xs A cur B e c sp pp i t g d ∧ g 33 = g 22 + BitVec.ofNat 64 (8 * (t - 3)) ∧
     i + 4 ≤ t
 
 /-- At a partition's single-word loop's head with the side `q`: a word left, R10 at `v + 8 t`. -/
-def PB0W [Kraken.Labels] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+def PB0W [Host] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
     (e c sp : BitVec 64) (pp i t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ScanW q L ℓ m0 sizes xs A cur B e c sp pp i t g d ∧ g 33 = g 22 + BitVec.ofNat 64 (8 * t) ∧ i < t
 
 /-- At the first partition's unrolled loop's head (`a0`). -/
-abbrev PA0 [Kraken.Labels] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+abbrev PA0 [Host] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
     (e c sp : BitVec 64) (pp i t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PA0W (qP sizes cur pp) L ℓ m0 sizes xs A cur B e c sp pp i t g d
 
 /-- At the first partition's single-word loop's head (`b0`). -/
-abbrev PB0 [Kraken.Labels] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+abbrev PB0 [Host] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
     (e c sp : BitVec 64) (pp i t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PB0W (qP sizes cur pp) L ℓ m0 sizes xs A cur B e c sp pp i t g d
 
 /-- At the pivot's turn (`pv`): the scan at the pivot, its slot below the right part (ghost 57). -/
-def PPV [Kraken.Labels] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+def PPV [Host] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
     (e c sp : BitVec 64) (pp : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Scan L ℓ m0 sizes xs A cur B e c sp pp pp pp g d ∧
     g 57 = reg m0 .rdx + BitVec.ofNat 64
@@ -99,7 +99,7 @@ def PAN [Kraken.Labels] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : Lis
 /-! ## The code's arithmetic -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem ev_ult (a b : Sym) :
     (SBool.cmp .ult .W64 a b).eval E = decide ((a.eval E).toNat < (b.eval E).toNat) := by

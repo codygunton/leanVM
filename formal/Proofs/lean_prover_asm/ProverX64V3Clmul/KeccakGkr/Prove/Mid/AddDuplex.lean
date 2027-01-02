@@ -31,14 +31,14 @@ open ProverX64V3Clmul.Runtime (not_inRange_of_apart)
 public section
 
 /-- A test `x ≠ n` the walk took. -/
-theorem ne_of_cmpNot [Kraken.Labels] {env : Env} {x : Sym} {n : Nat}
+theorem ne_of_cmpNot [Host] {env : Env} {x : Sym} {n : Nat}
     (h : (SBool.cmp .eq .W64 x (.lit n)).not.eval env = true) : x.eval env ≠ BitVec.ofNat 64 n := by
   simp only [SBool.eval, CmpOp.apply, low_W64, Sym.eval, Bool.not_eq_eq_eq_not, Bool.not_true,
     beq_eq_false_iff_ne] at h
   exact h
 
 /-- A test `x = n` the walk took. -/
-theorem eq_of_cmpNot [Kraken.Labels] {env : Env} {x : Sym} {n : Nat}
+theorem eq_of_cmpNot [Host] {env : Env} {x : Sym} {n : Nat}
     (h : (SBool.cmp .eq .W64 x (.lit n)).not.eval env = false) : x.eval env = BitVec.ofNat 64 n := by
   simp only [SBool.eval, CmpOp.apply, low_W64, Sym.eval, Bool.not_eq_eq_eq_not, Bool.not_false,
     beq_iff_eq] at h
@@ -57,7 +57,7 @@ theorem duplexed_pending (s : Sponge) : (duplexed s).pending = [] := rfl
 theorem tabRs_pre : ∀ r < 8, (rs0 ++ [(93, 16)])[r]? = rs0[r]? := fun r hr ↦
   List.getElem?_append_left (by rw [rs0_eq]; simp only [List.length_cons, List.length_nil]; omega)
 
-variable [Kraken.Labels] {c : Call} {sp : Sponge} {g : Nat → BitVec 64} {d : MachineData}
+variable [Host] {c : Call} {sp : Sponge} {g : Nat → BitVec 64} {d : MachineData}
 
 /-- The transcript's state at `PAcc`. -/
 theorem PAcc.fsAt (h : PAcc c sp g d) : FsAt d.dmem (reg c.m0 .rdx) sp := by
@@ -150,7 +150,7 @@ end
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **After `duplex`** (`c1608`): the accumulators freed, the transcript's sponge `duplexed`, four
 scalars having waited, no grind's challenge, region `8` the table. -/

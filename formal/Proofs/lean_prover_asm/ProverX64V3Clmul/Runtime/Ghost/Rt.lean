@@ -30,11 +30,11 @@ open NativeRustcX64
 @[expose] public section
 
 /-- The byte `q` is in a GOT slot of the runtime. -/
-def AnyGot [Kraken.Labels] (q : BitVec 64) : Prop := ∃ l ∈ runtimeSyms, InRange (gotAddr l) 8 q
+def AnyGot [Host] (q : BitVec 64) : Prop := ∃ l ∈ runtimeSyms, InRange (gotAddr l) 8 q
 
 /-- The bytes of a claim entered at `m`, without its blocks. The bytes `X` are none of the runtime's, and the claim may not use them: those of a value that
 several claims share, as long as the claim has not seen it published. -/
-def GBase [Kraken.Labels] (S : Nat) (R W X : BitVec 64 → Prop) (m : MachineData) (q : BitVec 64) : Prop :=
+def GBase [Host] (S : Nat) (R W X : BitVec 64 → Prop) (m : MachineData) (q : BitVec 64) : Prop :=
   AllocRd S R W m [] q ∨ AnyGot q ∨ X q
 
 /-- A block of `L` starts at `p`. -/
@@ -64,7 +64,7 @@ def Marked (d : DataMem) (p : BitVec 64) : Prop :=
   ((d.get? (BitVec.ofNat 64 (2 ^ 62 + p.toNat / 4))).getD 0).toNat / 16 / 2 ^ (p.toNat % 4) % 2 = 1
 
 /-- What a claim may read in its ghost memory `d`. -/
-def GRd [Kraken.Labels] (S : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (d : DataMem) (q : BitVec 64) : Prop :=
+def GRd [Host] (S : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (d : DataMem) (q : BitVec 64) : Prop :=
   AllocRd S R W m [] q ∨ Marked d q
 
 /-- What a claim may write in its ghost memory `d`. The blocks `H` are live, but the claim may only read them: other claims read them too. -/
@@ -72,7 +72,7 @@ def GWr (S : Nat) (W : BitVec 64 → Prop) (H : List (BitVec 64 × Nat)) (m : Ma
   ¬ InHole q ∧ (W q ∨ scratchRet m S q ∨ Marked d q ∧ ¬ InWords H q)
 
 /-- **`d` is the claim's ghost memory at the state `σ`**, as far as the ghost runtime's own bytes tell. -/
-structure GInv [Kraken.Labels] (S : Nat) (tb : BitVec 64) (R W X : BitVec 64 → Prop) (m : MachineData) (σ : RtState) (d : DataMem) : Prop where
+structure GInv [Host] (S : Nat) (tb : BitVec 64) (R W X : BitVec 64 → Prop) (m : MachineData) (σ : RtState) (d : DataMem) : Prop where
   own : ∀ q, σ.own q ↔ ¬ GBase S R W X m q ∧ ¬ InWords σ.live q
   hole : ∀ q, InHole q → σ.own q
   base : ∀ q, GBase S R W X m q → ¬ InWords σ.live q
@@ -82,7 +82,7 @@ structure GInv [Kraken.Labels] (S : Nat) (tb : BitVec 64) (R W X : BitVec 64 →
   thr : ∀ i, σ.thr i = 0
 
 /-- **The ghost runtime**, with the real one's stack budget. -/
-def ghostRt [Kraken.Labels] (rt : Runtime) (S : Nat) (tb : BitVec 64) (R W X : BitVec 64 → Prop) (m : MachineData) : Runtime where
+def ghostRt [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (R W X : BitVec 64 → Prop) (m : MachineData) : Runtime where
   budget := rt.budget
   current := rt.current
   pre := fun _ ↦ True
@@ -149,7 +149,7 @@ theorem blocks_of_marks {L L' : List (BitVec 64 × Nat)} (h : ∀ q, InHole q �
 
 theorem inWords_nil {q : BitVec 64} : ¬ InWords [] q := fun ⟨_, h, _⟩ ↦ nomatch h
 
-theorem allocRd_iff [Kraken.Labels] {S : Nat} {R W : BitVec 64 → Prop} {m : MachineData} {bs : List (BitVec 64 × Nat)} {q : BitVec 64} :
+theorem allocRd_iff [Host] {S : Nat} {R W : BitVec 64 → Prop} {m : MachineData} {bs : List (BitVec 64 × Nat)} {q : BitVec 64} :
     AllocRd S R W m bs q ↔ AllocRd S R W m [] q ∨ InWords bs q := by
   unfold AllocRd
   constructor
@@ -174,7 +174,7 @@ theorem inWords_append {L L' : List (BitVec 64 × Nat)} {q : BitVec 64} : InWord
   simp only [InWords, List.mem_append, or_and_right, exists_or]
 
 /-- The claim reads the shared blocks `H` as bytes of its own: they are blocks of the ghost memory. -/
-theorem allocRd_shared [Kraken.Labels] {S : Nat} {R W : BitVec 64 → Prop} {m : MachineData} {bs H : List (BitVec 64 × Nat)} {q : BitVec 64} :
+theorem allocRd_shared [Host] {S : Nat} {R W : BitVec 64 → Prop} {m : MachineData} {bs H : List (BitVec 64 × Nat)} {q : BitVec 64} :
     AllocRd S (fun q ↦ R q ∨ InWords H q) W m bs q ↔ AllocRd S R W m (bs ++ H) q := by
   unfold AllocRd
   rw [inWords_append]
@@ -213,7 +213,7 @@ theorem BlocksGood.nodup {L : List (BitVec 64 × Nat)} (h : BlocksGood L) : L.No
 theorem live_nodup {σ : RtState} {d : DataMem} (h : LiveApart σ d) : σ.live.Nodup := (BlocksGood.of_live h).nodup
 
 section
-variable [Kraken.Labels] {S : Nat} {tb : BitVec 64} {R W X : BitVec 64 → Prop} {m : MachineData} {σ σ' : RtState} {d : DataMem}
+variable [Host] {S : Nat} {tb : BitVec 64} {R W X : BitVec 64 → Prop} {m : MachineData} {σ σ' : RtState} {d : DataMem}
 
 /-- The marks tell the blocks' bytes. -/
 theorem GInv.marked (h : GInv S tb R W X m σ d) {q : BitVec 64} : Marked d q ↔ InWords σ.live q := by

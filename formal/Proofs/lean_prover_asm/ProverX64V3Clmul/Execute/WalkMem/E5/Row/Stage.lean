@@ -28,7 +28,7 @@ open ProverAsm.Model.Trace (Emit esCnt esBc rowCounts)
 @[expose] public section
 
 /-- **The row count's test** (`movzwl 1672(%rsp)`; `test $16383`): its low 14 bits zero. -/
-theorem chunkZ_eval [Kraken.Labels] {env : Env} {n : Nat}
+theorem chunkZ_eval [Host] {env : Env} {n : Nat}
     (h : env.load 0 1680 2 = BitVec.ofNat 64 (n % 256 ^ 2)) :
     chunkZ.eval env = decide (n % chunkRows = 0) := by
   show CmpOp.apply .eq .W32 (BinOp.apply .and .W32 (UnOp.apply (.zext .W16) .W32 (env.load 0 1680 2))

@@ -31,12 +31,12 @@ set_option Elab.async false
 public section
 
 section
-variable [Kraken.Labels] {rt rt₀ : Runtime} {σ0 σ σ' : RtState} {tb p wp pool wp0 cell : BitVec 64} {off n S Si : Nat}
+variable [Host] {rt rt₀ : Runtime} {σ0 σ σ' : RtState} {tb p wp pool wp0 cell : BitVec 64} {off n S Si : Nat}
     {line line0 : BitVec 64 × Nat}
     {gone fr : List (BitVec 64 × Nat)} {l : Nat → BitVec 64 × Nat}
   {m0 m d e : MachineData} {d' : DataMem} {q : BitVec 64} {a : BuildArgs}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The 16 bytes below the frame are on the stack. -/
 theorem below_stack (h16 : 16 ≤ S) (hS : S ≤ (rspOf m0).toNat) (hq : InRange (rspOf m0 - 16#64) 16 q) :
     scratchRet m0 S q := by

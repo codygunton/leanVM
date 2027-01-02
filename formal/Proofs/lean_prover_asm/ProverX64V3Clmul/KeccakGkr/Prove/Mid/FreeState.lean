@@ -31,7 +31,7 @@ open ProverAsm.Statement.Commit (UsizeAt off)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The blocks `FK` reads: the run's kept blocks, `committed_weights`', the sums'. -/
 def baseBlF (c : Call) (g : Nat → BitVec 64) : List Region :=
@@ -137,12 +137,12 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call} {g g' : Nat → BitVec 64} {d d' : MachineData}
+variable [Host] {c : Call} {g g' : Nat → BitVec 64} {d d' : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem nM_pos : 0 < nM c := Nat.two_pow_pos _
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The sums' block: `48 n` bytes. -/
 theorem capBl_sums (h : g 81 = g 83) (h83 : g 83 = BitVec.ofNat 64 (nM c)) (hn : nM c < 2 ^ 58) :
     capBl (g 82) (g 81) 48 = [(g 82, 48 * nM c)] := by
@@ -155,7 +155,7 @@ theorem capBl_sums (h : g 81 = g 83) (h83 : g 83 = BitVec.ofNat 64 (nM c)) (hn :
   unfold capBl
   rw [ite_eq_right_of_eq_false _ _ (eq_false hne), h, h83, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The sums across a change of memory** that keeps their `24` bytes an element. -/
 theorem pairsAt_keep {a : Nat} {xs : Array LeanVM.Parameters.E}
     (h : PairsAt (fun _ ↦ True) d.dmem a xs)
@@ -182,14 +182,14 @@ theorem FK.keep (h : FK c g d) (hk : AgreeBl (keptBl c g) d.dmem d'.dmem)
     sums := pairsAt_keep h.sums (by rw [toNat_ofNat_eq, h.sumsLen.1]; exact hs.mono (by omega))
     cw := sliceE_keepCap h.cw (by simpa using h.cwLen.2.1) hcw }
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `FoldHdr` across a change of memory that keeps its `40` bytes. -/
 theorem FoldHdr.keep {a T N : BitVec 64} {nc : Nat} (h : FoldHdr d.dmem a nc T N)
     (ha : AgreeOn d.dmem d'.dmem a 40) : FoldHdr d'.dmem a nc T N :=
   ⟨usizeAt_keep h.1 (ha.mono (by omega)), usizeAt_keep h.2.1 (ha.sub (by omega)),
     usizeAt_keep h.2.2.1 (ha.sub (by omega)), usizeAt_keep h.2.2.2 (ha.sub (by omega))⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The folds' headers across a change of memory that keeps the folds' buffer. -/
 theorem FoldsH.keep {tns : List (BitVec 64 × BitVec 64)} (h : FoldsH c g tns d)
     (hag : AgreeBl (capBl (g 108) (g 107) 56) d.dmem d'.dmem) : FoldsH c g tns d' := by
@@ -217,7 +217,7 @@ theorem mu_of_frame (he : Entry c) {dd dd' : DataMem}
   rw [ofNat_fr, hl, show (1560 + 16 : Nat) = 16 + 1560 from rfl, ← add_add_ofNat]
   exact h.sub (by omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `MidK` reads only ghosts below `84`. -/
 theorem MidK.congr84 (h : MidK c g d) (e : ∀ i < 84, g' i = g i) : MidK c g' d := by
   have e30 := e 30 (by decide); have e31 := e 31 (by decide); have e56 := e 56 (by decide)
@@ -232,7 +232,7 @@ theorem MidK.congr84 (h : MidK c g d) (e : ∀ i < 84, g' i = g i) : MidK c g' d
 /-- The ghosts the facts read: below `84` (and `100`–`121` for the loop's). -/
 abbrev KeepG (g g' : Nat → BitVec 64) : Prop := ∀ i < 122, (i < 84 ∨ 89 < i) → g' i = g i
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem baseBlF_congr (e : KeepG g g') : baseBlF c g' = baseBlF c g := by
   simp only [baseBlF, keptBl, segBl, capBl, e 35 (by decide) (by decide), e 36 (by decide) (by decide),
     e 38 (by decide) (by decide), e 43 (by decide) (by decide), e 51 (by decide) (by decide),
@@ -249,14 +249,14 @@ theorem FK.congr (h : FK c g d) (e : KeepG g g') : FK c g' d := by
     by rw [e 112 (by decide) (by decide), e 113 (by decide) (by decide)]; exact h.tls,
     by rw [e' 82 (by decide)]; exact h.sumsAl⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The folds' facts read only ghosts below `122`. -/
 theorem FoldsH.congr {tns : List (BitVec 64 × BitVec 64)} (h : FoldsH c g tns d)
     (e : ∀ i < 122, g' i = g i) : FoldsH c g' tns d := by
   exact ⟨h.len, by rw [e 102 (by decide)]; exact h.g102, by rw [e 107 (by decide)]; exact h.g107,
     by rw [e 108 (by decide)]; exact h.buf, by rw [e 108 (by decide)]; exact h.hdr⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem bl1178_congr (e : ∀ i < 122, g' i = g i) : bl1178 c g' = bl1178 c g := by
   simp only [bl1178, bl1184, bl1191, bl1197, baseBlF_congr (fun i hi _ ↦ e i hi),
     e 100 (by decide), e 101 (by decide), e 103 (by decide), e 104 (by decide), e 105 (by decide),

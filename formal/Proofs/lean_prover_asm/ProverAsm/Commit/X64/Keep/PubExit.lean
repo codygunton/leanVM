@@ -129,7 +129,7 @@ value in ghost `44`, the group's size in `38` and the unit's in `31`. Their sum 
 reads the frame and the builder's header and writes the frame alone, under each step relation that takes such steps.
 Nothing is asked of the counter's value in memory, of the nodes or of the flags. -/
 theorem cXa_exitR {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
-    (hlift : ∀ s Q, step1Acc Rd Wr Host.exe s Q → tr s Q)
+    (hlift : ∀ s Q, step1Acc Rd Wr Host.exe s Q → Eventually tr Q s)
     (hk : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code k) {st : MachineState}
     (hA : At2 k m0 Complete.fsz Out H Complete.cXa P g st rel) (hd : st.data.dmem = m0.dmem) (hdf : st.data.df = false)
     (hlt : (g 44).toNat + (g 38).toNat < 2 ^ 64) (hne : (g 44).toNat + (g 38).toNat ≠ (g 31).toNat)

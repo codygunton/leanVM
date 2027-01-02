@@ -41,7 +41,7 @@ theorem row_run (hst : B.Stops) (hp : Placed code k) (hpre : B.Pre shape) (hS8 :
 end
 
 /-- **The facts at the start**, from the block's precondition. -/
-theorem atHd_start [Kraken.Labels] {B : Blk} (hpre : B.Pre shape) : AtHd B (startG B.y B.m0) B.m0 := by
+theorem atHd_start [Host] {B : Blk} (hpre : B.Pre shape) : AtHd B (startG B.y B.m0) B.m0 := by
   obtain ⟨hrbx, -, hrax, h8, h16, h24, -⟩ := hpre.1
   have w : ∀ {o v : Nat}, slotAt B.m0 o v →
       (BitVec.ofNat 64 (wordOf B.m0.dmem (rspOf B.m0 + BitVec.ofNat 64 o) 8)).toNat = v := fun h => by

@@ -20,6 +20,7 @@ import Elf.X64.Sym.Cfg.Step1
 public meta import ProverAsm.Runtime.LibcWitness.Pinned.TopoStop
 public meta import ProverAsm.Witness.StopLib
 import ProverAsm.Heavy
+public meta import ProverAsm.Witness.EntryProve
 
 /-!
 # The premises of `coldTopology_ends_named` hold together, in a run that stops early (x86-64)
@@ -200,23 +201,24 @@ theorem entry_of_cold {rt : Runtime} {Sc : Nat} {tb : BitVec 64} {σ : RtState} 
 
 end
 
-/-- std's `process::abort` and the C library's `abort` are not at the address of `raw_vec::handle_error`. -/
-@[expose] def AbortApart [Host] : Prop := Kraken.label! "_RNvNtCs8ZKwes1zzDd_3std7process5abort" ≠ Kraken.label! rawVecHandleErrorLabel ∧ Kraken.label! "abort" ≠ Kraken.label! rawVecHandleErrorLabel
+/-- std's `process::abort` and `abort_internal` and the C library's `abort` are not at the address of `raw_vec::handle_error`. -/
+@[expose] def AbortApart [Host] : Prop := Kraken.label! "_RNvNtCs8ZKwes1zzDd_3std7process5abort" ≠ Kraken.label! rawVecHandleErrorLabel ∧ Kraken.label! "abort" ≠ Kraken.label! rawVecHandleErrorLabel ∧
+  Kraken.label! "_RNvNtNtNtCs8ZKwes1zzDd_3std3sys3pal4unix14abort_internal" ≠ Kraken.label! rawVecHandleErrorLabel
 
 /-- **A run to the first failed allocation**, from its proof on this host and on the one where `Ends` is masked. `hW`: the 64 bytes below RSP there are in `W`; what the run calls after it writes only these. -/
 theorem stopRun_of [H : Host] {W : BitVec 64 → Prop} {m0 : MachineData} {e : Int64} {k0 k1 k2 k3 k4 : Nat} {P P' : MachineState → Prop} (hE : EndsPlaced) (hc : ChainPlaced k0 k1 k2 k3 k4) (ha : AbortApart)
-    (h : Eventually (OnlyW W) P ⟨m0, e⟩) (h' : Eventually (step1 (@Host.exe (H.mask (AtBad Ends)))) P' ⟨m0, e⟩)
+    (hlib : ∀ a, ¬ Host.library.entry a) (hb : m0.fsBase = Host.tp) (h : Eventually (OnlyW W) P ⟨m0, e⟩) (h' : Eventually (@NativeRustcX64.step1 (H.mask (AtBad Ends)) (@Host.exe (H.mask (AtBad Ends)))) P' ⟨m0, e⟩)
     (hP : ∀ st, P st → ProverX64V3Clmul.Runtime.AllocAbort st) (hW : ∀ st, P st → ∀ p, InRange (rspOf st.data - 64#64) 64 p → W p)
     (hP' : ∀ st, P' st → ProverX64V3Clmul.Runtime.AllocAbort st ∧ st.pc = Kraken.label! rawVecHandleErrorLabel ∧ (reg st.data .r13).toNat - (reg st.data .rbp).toNat < 2 ^ 56) : FirstStop W ⟨m0, e⟩ := by
   refine ⟨fun st hr ↦ ?_, fun st hr ↦ ?_⟩
   · rcases runs_past h hr with h1 | ⟨p, ⟨hp, h1⟩, hr'⟩
     · exact h1
-    rcases abort_runs hc ha.1 ha.2 (hP p hp) hr' with rfl | h2
+    rcases abort_runs hc ha.1 ha.2.1 ha.2.2 (hP p hp) hr' with rfl | h2
     · exact h1
     · exact fun q hq ↦ ((h2.at hc).2 q fun hx ↦ hq (hW p hp q hx)).trans (h1 q hq)
-  · rcases each_state (I := fun s ↦ ¬ Ends s.pc) (eventually_shut h') hr with h1 | ⟨p, hp, hr'⟩
+  · rcases each_state (I := fun s ↦ ¬ Ends s.pc) (eventually_shut (fun a _ ↦ hlib a) hb h') hr with h1 | ⟨p, hp, hr'⟩
     · exact .inl h1
-    rcases abort_runs hc ha.1 ha.2 (hP' p hp).1 hr' with rfl | h2
+    rcases abort_runs hc ha.1 ha.2.1 ha.2.2 (hP' p hp).1 hr' with rfl | h2
     · exact .inr (hP' _ hp).2
     · exact .inl (chain_off hE hc h2)
 
@@ -224,17 +226,17 @@ theorem stopRun_of [H : Host] {W : BitVec 64 → Prop} {m0 : MachineData} {e : I
 theorem topology_states [H : Host] {B Sc : Nat} {σ : RtState} {m0 : MachineData} {k k' kp ko kl k0 k1 k2 k3 k4 : Nat} (hp : Placed codeI k) (hp' : Placed codeC k') (hpp : Placed codeP kp)
     (hq : Placed ProverX64V3Clmul.Isa.OnceCall.code ko) (hl : Placed lib0 kl) (hE : EndsPlaced) (hch : ChainPlaced k0 k1 k2 k3 k4) (ha : AbortApart)
     (hc : ∀ F ∈ [codeI, codeC, codeP, ProverX64V3Clmul.Isa.OnceCall.code, lib0], Clear Ends F) (ht0 : addrOf topologyLabel ≠ 0) (hS : 896 ≤ Sc)
-    (h : Entry (wrt B) Sc σ m0) (hf : Full m0.dmem) : FirstStop (WF Sc m0) ⟨m0, Kraken.label! topologyInitLabel⟩ := by
+    (hlib : ∀ a, ¬ Host.library.entry a) (hR : Host.refuses) (hb : m0.fsBase = Host.tp) (h : Entry (wrt B) Sc σ m0) (hf : Full m0.dmem) : FirstStop (WF Sc m0) ⟨m0, Kraken.label! topologyInitLabel⟩ := by
   rw [show Kraken.label! topologyInitLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]
   have ms : ∀ {F : List Directive} {k : Nat}, F ∈ [codeI, codeC, codeP, ProverX64V3Clmul.Isa.OnceCall.code, lib0] → Placed F k → @Placed (H.mask (AtBad Ends)) F k := fun hF hp ↦
     hp.mask fun i hi hz ↦ hc _ hF _ hp i hi hz
   have hm := @topology_full (H.mask (AtBad Ends)) k k' Sc σ m0 B kp ko kl (ms (by simp) hp) (ms (by simp) hp') (ms (by simp) hpp) (ms (by simp) hq) (ms (by simp) hl)
     (by rw [mask_inst]; exact ht0) hS (by rw [mask_inst]; exact h) hf
   rw [mask_addrOf] at hm
-  refine stopRun_of hE hch ha (topology_full hp hp' hpp hq hl ht0 hS h hf) hm.step1 (fun _ h ↦ .of_raw h.1 (by rw [h.2.1]; decide)) (fun _ h ↦ h.2.2.2) fun st hs ↦ ?_
+  refine stopRun_of hE hch ha hlib hb (topology_full hp hp' hpp hq hl ht0 hS h hf) (letI := H.mask (AtBad Ends); hm.step1) (fun _ h ↦ .of_raw h.1 (by rw [h.2.1]; decide) hR) (fun _ h ↦ h.2.2.2) fun st hs ↦ ?_
   have h1 := hs.1
   rw [mask_inst] at h1
-  refine ⟨.of_raw h1 (by rw [hs.2.1]; decide), h1, ?_⟩
+  refine ⟨.of_raw h1 (by rw [hs.2.1]; decide) hR, h1, ?_⟩
   have := hs.2.2.1
   unfold Low at this
   omega
@@ -242,17 +244,17 @@ theorem topology_states [H : Host] {B Sc : Nat} {σ : RtState} {m0 : MachineData
 /-! ## The memory of the first entry -/
 
 section
-variable [Kraken.Labels] {G C : Label → Nat}
+variable [Host] {G C : Label → Nat}
 open ProverAsm.Witness.ImageWindows ProverAsm.Witness.EntryProve ProverAsm.Witness.EntryLoaded
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem topo_keys : NativeRustc.ElfWitness.labelKey topologyLabel ∉ (proveImageAll.tables.map (·.1) ++ (proveImageAll.parts.map (·.1) ++ (proveImageAll.slots.map (·.1) ++
-    proveImageAll.jumps.map (·.1)))).map NativeRustc.ElfWitness.labelKey := by decide +kernel
+    proveImageAll.jumps.map (·.1)))).map NativeRustc.ElfWitness.labelKey := by heavy_decide
 
-omit [Kraken.Labels] in
-private theorem topo_once : ∀ o ∈ proveImageAll.onces, o.1 = topologyLabel → 16 ≤ o.2 := by decide +kernel
+omit [Host] in
+private theorem topo_once : ∀ o ∈ proveImageAll.onces, o.1 = topologyLabel → 16 ≤ o.2 := by heavy_decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The image has no byte for the first two words of `TOPOLOGY`. -/
 theorem topo_piece : ∀ q ∈ ImageWindows.pieces proveImageAll, q.label = topologyLabel → 16 ≤ q.off := fun q hq e ↦ by
   have hn : topologyLabel ∉ proveImageAll.tables.map (·.1) ++ (proveImageAll.parts.map (·.1) ++ (proveImageAll.slots.map (·.1) ++ proveImageAll.jumps.map (·.1))) :=
@@ -296,16 +298,16 @@ theorem topo_zero (hF : HostFacts G C) : ∀ i < 16, (dP G C).get? (addrOf topol
   rw [hF.data _ hl]
   exact img_before (holds hF) hl (by decide) topo_piece
 
-omit [Kraken.Labels] in
-private theorem counter_keys : ∀ k ∈ [X64.PoolInit.threadIdCounterLabel].map NativeRustc.ElfWitness.labelKey, k ∉ pieceLabels.map NativeRustc.ElfWitness.labelKey := by decide +kernel
+omit [Host] in
+private theorem counter_keys : ∀ k ∈ [X64.PoolInit.threadIdCounterLabel].map NativeRustc.ElfWitness.labelKey, k ∉ pieceLabels.map NativeRustc.ElfWitness.labelKey := by heavy_decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The counter of the thread ids is a static of the image. -/
-theorem counter_static : ((X64.PoolInit.threadIdCounterLabel, 8) : Label × Nat) ∈ proveImageAll.statics := by decide +kernel
+theorem counter_static : ((X64.PoolInit.threadIdCounterLabel, 8) : Label × Nat) ∈ proveImageAll.statics := by heavy_decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- It has another window than `TOPOLOGY` and `POOL`. -/
-theorem counter_apart : proveLabels.idxOf X64.PoolInit.threadIdCounterLabel ≠ proveLabels.idxOf topologyLabel ∧ proveLabels.idxOf X64.PoolInit.threadIdCounterLabel ≠ proveLabels.idxOf poolLabel := by decide +kernel
+theorem counter_apart : proveLabels.idxOf X64.PoolInit.threadIdCounterLabel ≠ proveLabels.idxOf topologyLabel ∧ proveLabels.idxOf X64.PoolInit.threadIdCounterLabel ≠ proveLabels.idxOf poolLabel := by heavy_decide
 
 /-- **The counter of the thread ids is `0`** at the first entry. -/
 theorem counter_zero (hF : HostFacts G C) : ProverAsm.Runtime.WordAt (dP G C) (addrOf X64.PoolInit.threadIdCounterLabel) 8 0 := by
@@ -322,7 +324,7 @@ theorem static_window (hF : HostFacts G C) {s : Label × Nat} (hs : s ∈ proveI
   unfold idxAddr at h1 h2
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The bump word of the first entry is at the start of the heap. -/
 theorem heap_first {d : DataMem} {x : Nat} (hi : HeapInv σ0 d x) : x ≤ 0x1fffffe0 := by
   have ho : σ0.own (BitVec.ofNat 64 0x10000010) := (ProverAsm.Runtime.LibcWitness.SetupRun.heapInvS.free _ (by decide) (by decide)).1
@@ -382,6 +384,9 @@ theorem abortS : AbortApart := ⟨fun e ↦ by
   decide, fun e ↦ by
   obtain ⟨ka, ha⟩ := StopLib.abort_in
   obtain ⟨kh, hh⟩ := endsS.error
+  exact off_entry hh ha (by decide +kernel) (j := 1) (by decide) (Sym.instr_size_pos (at_index ha (e := 1) rfl)) 1 (by decide) (Sym.instr_size_pos (at_index hh (e := 1) rfl)) ((label_next hh (e := 0) rfl).symm.trans (e.symm.trans (label_next ha (e := 0) rfl))), fun e ↦ by
+  obtain ⟨ka, ha⟩ := StopLib.placedS (f := Place.Runtime1.fAbortInternal) (ProverAsm.Witness.ColdLib.in_Runtime1 (by simp [Place.Runtime1.fns]))
+  obtain ⟨kh, hh⟩ := endsS.error
   exact off_entry hh ha (by decide +kernel) (j := 1) (by decide) (Sym.instr_size_pos (at_index ha (e := 1) rfl)) 1 (by decide) (Sym.instr_size_pos (at_index hh (e := 1) rfl)) ((label_next hh (e := 0) rfl).symm.trans (e.symm.trans (label_next ha (e := 0) rfl)))⟩
 
 /-- The setup's functions are at none of the ends. -/
@@ -432,7 +437,7 @@ theorem topology_start (B : Nat) : ∃ (σ : RtState) (m : MachineData), ColdTop
   obtain ⟨ko, hq⟩ := StopLib.setupCodeS.once
   obtain ⟨kl, hlib⟩ := StopLib.libc_in
   obtain ⟨k0, k1, k2, k3, k4, hch⟩ := chainS
-  have run := topology_states hp hp' hpp hq hlib endsS hch abortS clearS topology_ne (by decide) he hf
+  have run := topology_states hp hp' hpp hq hlib endsS hch abortS clearS topology_ne (by decide) (fun _ h ↦ h) trivial rfl he hf
   have z : ∀ i < 16, d'.get? (addrOf topologyLabel + BitVec.ofNat 64 i) = some 0 := fun i hi ↦ (hreg _ (ProverAsm.Runtime.inRange_add (by omega))).trans (topo_zero hF i hi)
   have z1 : ProverAsm.Runtime.WordAt d' (addrOf topologyLabel) 8 0 := by
     have := word8 z (n := 0) (by decide)

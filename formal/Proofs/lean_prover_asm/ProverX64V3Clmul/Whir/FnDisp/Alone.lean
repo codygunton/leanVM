@@ -29,7 +29,9 @@ theorem alone_of {L : Lay} {k : Nat} {J : ChunkJob} {S : Nat} (ok : J.Ok) (hF : 
   have hoff' : ChunkJob.Off J m S := hoff
   have ht := tasks_pos hw hn
   have h : ChunkWalk.Ok L.F ⟨J, ⟨0, tasks J, 0⟩, m, S⟩ := ⟨ht, Nat.le_refl _, h1, h2, h3, h4, hF, h5, hoff, hi, ok, mapped⟩
-  have l := run _ m h (step1 Host.exe) fun s P hs ↦ Kraken.Effects.AllAcc.all hs
+  have l' := run _ m h (fun s Q ↦ Eventually (step1 Host.exe) Q s) fun s P hs ↦ .one (Kraken.Effects.AllAcc.all hs)
+  have l : Loop _ L k (step1 Host.exe) G A X Q QX := ⟨l'.enter.of_lift fun _ _ h ↦ h, fun t g st h1 h2 h3 ↦ (l'.turn t g st h1 h2 h3).of_lift fun _ _ h ↦ h,
+    fun g dT a b st h1 ↦ (l'.leave g dT a b st h1).of_lift fun _ _ h ↦ h⟩
   have loop : ∀ n t g st, t + n = tasks J → At2 k m L.F (Ctx.Out L.F ⟨J, ⟨0, tasks J, 0⟩, m, S⟩) ChunkWalk.noH A (PB ⟨J, ⟨0, tasks J, 0⟩, m, S⟩ L.N G st.data.dmem (J.lo t) (J.lo t) (Q t)) g st → 0 < n →
       J.Grown m S (J.lo 0) (J.lo t) m.dmem st.data.dmem → Eventually (step1 Host.exe)
         (fun st' ↦ (∃ g dT a b, At2 k m L.F (Ctx.Out L.F ⟨J, ⟨0, tasks J, 0⟩, m, S⟩) ChunkWalk.noH X (PB ⟨J, ⟨0, tasks J, 0⟩, m, S⟩ L.N G dT a b QX) g st') ∧

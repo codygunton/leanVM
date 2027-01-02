@@ -426,7 +426,7 @@ theorem jM_offRt {q : BitVec 64} (h : JM q) : OffRt σ 1 scr.tbs scr.off scr.lin
 program `exe` whose sink code realizes the claims' steps, call by call (`hreal`, with the aligned words `L` and
 `O`). That realization is decision 10's open obligation (the sink's `SinkCodeSteps`, assembled by `AbsorbSegs`):
 the witness's window has two tasks, so it is not trivial. -/
-theorem transform_pre_merkle (exe : Executable) (Ss : Nat) (L : DataMem → List (BitVec 64 × Nat))
+theorem transform_pre_merkle [H : Host] (hl : @instLabelsOfHost H = labels) (exe : Executable) (Ss : Nat) (L : DataMem → List (BitVec 64 × Nat))
     (O : List (BitVec 64 × Nat)) (hLa : ∀ d, AlignedWords (L d)) (hOa : AlignedWords O)
     (hreal : SinkStepsRealized exe rt Ss aTr.sink jM JM HM 1 2 aTr.firstRow (aTr.blockLog 1) blkM L O
       (Ctx.mStepsL (cstep cxW pM wBase wUptr 2 0 ArenaM (fun _ ↦ aM)) 0) l0
@@ -441,7 +441,7 @@ theorem transform_pre_merkle (exe : Executable) (Ss : Nat) (L : DataMem → List
   have hn : aTr.windowRows / 2 ^ aTr.blockLog 1 = 2 := by rw [hk]; rfl
   have hrows : ∀ i, aTr.firstRow + i * 2 ^ aTr.blockLog 1 = i := fun i ↦ by
     rw [hk]; show 0 + i * 1 = i; omega
-  refine transform_pre_of exe Ss jM JM HM ⟨invM, fun _ _ _ hd ↦ not_once hd.1, fun i hi ↦ ?_⟩
+  refine transform_pre_of hl exe Ss jM JM HM ⟨invM, fun _ _ _ hd ↦ not_once hd.1, fun i hi ↦ ?_⟩
     (fun p hs hj ↦ apart (regionsApart_of ownLay [(rspOf sTr - BitVec.ofNat 64 0, 0 + 8)] (by decide +kernel))
       (jM_in hj) (inRegions_head hs))
     (fun i hi hj ↦ apart (regionsApart_of ownLay [(0x31000, 16)] (by decide +kernel)) (jM_in hj)
@@ -465,7 +465,7 @@ theorem transform_pre_merkle (exe : Executable) (Ss : Nat) (L : DataMem → List
       (fun q ha hf ↦ arena_none ha (mapped_free hf))
       ⟨by unfold NoWrap; decide, fun i hi ↦ gap_arena (inRange_add (by rw [G0_W] at hi; omega))⟩ rfl hk rfl rfl
       (by decide) (Nat.dvd_zero _) (fun q hq ↦ ⟨hq, fun hr ↦ apart (regionsApart_of ownLay _ (by decide +kernel))
-        (jM_in hq) hr⟩) (fun _ ↦ jM_offRt) (fun d q hB _ ↦ ⟨(flagsPtr pM d, flagsLen pM d), ?_, hB.2⟩) (fun i hi ↦ ?_)
+        (jM_in hq) hr⟩) (fun _ hq ↦ by rw [hl]; exact jM_offRt hq) (fun d q hB _ ↦ ⟨(flagsPtr pM d, flagsLen pM d), ?_, hB.2⟩) (fun i hi ↦ ?_)
       exe rt Ss L O hLa hOa hreal
     · unfold HM merkleHeap
       split

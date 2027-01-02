@@ -110,8 +110,8 @@ theorem fold_tree (H : Home') (hp : Placed productsCode k) (hop : ∀ b ∈ open
   obtain ⟨-, f1, -, r1, x1, -⟩ := G1.live rfl
   have hst1 := G1.stop _ rfl
   refine Path.alloc H (psIn g m0) hal hSr hop P1 hst1.1 (n := 96) (by rw [r1.1]; rfl) (by rw [r1.2.1]; rfl) (by decide) hs1 fun st2 σ2 l2' hcs P2 ha2 ↦ ?_
-  rcases hcs with ⟨hx, rfl⟩ | ⟨hx, h8, rfl⟩
-  · exact refused (c := st1) H hp ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ null_ok.1 null_ok.2 rfl rfl rfl rfl rfl (.head _) P2 (ha2.pc.trans hst1.2) hx ha2.answered (by decide) hst1.2 last_called rfl stop
+  rcases hcs with ⟨hx, rfl, why⟩ | ⟨hx, h8, rfl⟩
+  · exact refused (c := st1) H hp ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ null_ok.1 null_ok.2 rfl rfl rfl rfl rfl (.head _) P2 (ha2.pc.trans hst1.2) hx why ha2.answered (by decide) hst1.2 last_called rfl stop
   generalize hq : reg st2.data .rax = q at hx h8 P2
   have y2 : ∀ {o v : Nat}, o + 8 ≤ 3072 → v < 2 ^ 64 → FW m0 st1.data o (BitVec.ofNat 64 v).toNat → FW m0 st2.data o v := fun h1 h2 h3 ↦ ha2.frame.word rfl h1 (word_nat h2 h3)
   obtain ⟨x40, x56, x96, x128, x160, -, -⟩ := x1

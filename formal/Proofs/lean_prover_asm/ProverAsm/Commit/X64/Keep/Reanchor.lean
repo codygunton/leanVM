@@ -40,7 +40,7 @@ def sboolFree : SBool → Bool
 end
 
 section
-variable [Kraken.Labels] {env : Env} {d : DataMem}
+variable [Host] {env : Env} {d : DataMem}
 
 mutual
 /-- A value that reads no memory is the same whatever the memory. -/

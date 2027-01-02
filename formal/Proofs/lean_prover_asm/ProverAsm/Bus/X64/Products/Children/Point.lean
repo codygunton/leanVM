@@ -86,14 +86,14 @@ theorem ask_point (hop : ∀ b ∈ openBlocks g.ps.heap, b ∈ σ.live) (hmal : 
   have hrs2 : atM0.regions (ghosts m0 [0, reg st2.data .rax]) = frameReg m0 :: [] := rfl
   have T2 : (∀ b ∈ pv.block 1, b ∈ own') → TranscriptIn σ2 st2.data.dmem (reg m0 .rdx) g.ps sp bytes pv := fun h ↦
     tr_after H (psIn g m0) hop P1.tr hk ha fun b hb ↦ ⟨h b hb, List.mem_append_left _ (List.mem_append_right _ hb)⟩
-  rcases hc with ⟨hx, rfl⟩ | ⟨hx, hal, rfl⟩
+  rcases hc with ⟨hx, rfl, why⟩ | ⟨hx, hal, rfl⟩
   · refine tmpl_walk H hk hp wM0 hrs2 (fun _ hr ↦ by cases hr) .nil hpc2 (fun p hp' ↦ ?_) (fun _ h ↦ by cases h) (fun _ h ↦ by cases h) (fun _ h ↦ by cases h) (fun _ h ↦ by cases h)
       (fun _ h ↦ by cases h) ⟨rfl, trivial, trivial⟩ (Reaches.refl _) ⟨fun st3 hl3 hr3 ↦ .done _ (stop _ ?_), fun st3 hl3 _ ↦ ?_, trivial⟩
     · simp only [atM0, frameCut, List.mem_cons, List.not_mem_nil, or_false] at hp'
       rcases hp' with rfl | rfl
       · exact (hk.rsp.trans H.gf0.symm).trans (frame_ptr H hrs2 0).symm
       · rfl
-    · refine lib_stop (i := 2999) (l := "malloc@GOTPCREL") (by decide +kernel) rfl ?_ (.inr hl3.2.2.1)
+    · refine lib_stop (i := 2999) (l := "malloc@GOTPCREL") (by decide +kernel) rfl ?_ (.inr ⟨hl3.2.2.1, why⟩)
       rw [← hl.2.2.2]
       exact ha.answered _ hx _ hr3
     · have := eq64 (show CmpOp.eq.apply .W64 (BinOp.and.apply .W64 (reg st2.data .rax) (reg st2.data .rax)) (BitVec.ofNat 64 0) = false from hl3.2.1.1)

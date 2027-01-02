@@ -24,7 +24,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Co
 /-! ## The ends -/
 
 /-- The exit of a refused allocation: `raw_vec::handle_error` with a layout, or `handle_alloc_error`. -/
-def RefusedExit [Kraken.Labels] (st : MachineState) : Prop := VecExit st ∨ BoxExit st
+def RefusedExit [Host] (st : MachineState) : Prop := VecExit st ∨ BoxExit st
 
 /-- The allocation that a direct or a GOT call names, with the answers that are a refusal: `posix_memalign` a code in EAX that is not `0`, each other one the pointer `0`. -/
 def allocOf : List (Label × Label × (BitVec 64 → Prop)) :=
@@ -39,20 +39,32 @@ def sitesOf [Host] (k : Nat) (calls : List (Nat × Label)) : List LibSite :=
 /-- **The calls of an allocation by its name in the code `F`, placed at `k`, from directive `lo` to `hi`**: each with its return address, its refusal and its exit. -/
 def allocsOf [Host] (F : List Directive) (k lo hi : Nat) : List LibSite := sitesOf k ((callsIn F lo hi).map fun c ↦ (c.1, c.2.getD ""))
 
+/-- **The prover's functions in whose calls a claim may register the destructor of a thread-local**: those that run a pass of the additive NTT on the pool, and those that call them, up to `pcs::open`. They are
+`transform`, `rows`, `DeepPass::with_message`, `LigeroWitness::open`, `recursive_prover_with_prepared_basis`, `open_batch_mixed_whir_stacked` and `pcs::open`. In the pinned code no other claim calls
+`thread_local::destructors::register`. The list is read from the assembly and is no premise: for a function that it misses, the end in question is not among the ends of a stage, so a row that needs it has no proof. -/
+def dtorFns : List Label :=
+  [transformLabel, rowsLabel, "_RNvMNtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul3ntt4deepNtB2_8DeepPass12with_message", "_RNvMNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul4whirNtB2_13LigeroWitness4open",
+    "_RNvNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul4whir36recursive_prover_with_prepared_basis", "_RNvNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul10stack_open29open_batch_mixed_whir_stacked",
+    "_RNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3pcs4open"]
+
+/-- The functions of `dtorFns` that the code `F` calls from directive `lo` to `hi`. -/
+def dtorsOf (F : List Directive) (lo hi : Nat) : List Label := ((callsIn F lo hi).filterMap (·.2)).filter (· ∈ dtorFns)
+
 /-- **The stage of the code `F` at `k`, from directive `lo` to `hi`**: its own allocations, and each of the prover's functions that it calls and that is no stop entry, with a refused
-allocation as its only end (`AllocAbort`: the place, without the call that was refused). -/
+allocation as its end (`AllocAbort`: the place, without the call that was refused). A callee of `dtorsOf` has one end more: the C library had no memory for a destructor's record. -/
 def stageOf [Host] (F : List Directive) (k lo hi : Nat) : Stage where
   libs := allocsOf F k lo hi
   subs := (((callsIn F lo hi).filterMap (·.2)).filter fun l ↦ l ∉ stopEntries ∧ '@' ∉ l.toList).dedup.map fun l ↦ SubSite.place l ProverX64V3Clmul.Runtime.AllocAbort
+  dtors := dtorsOf F lo hi
 
 /-- Whether a directive takes an allocation's address as data, in any register or place. -/
 def takesAlloc : Directive → Bool
-  | .instr (.regular _ _ (.mov _ (.regOrMem (.mem ⟨_, _, .sub (.label l) _⟩)))) => (allocOf.lookup l).isSome
+  | .instr (.regular _ _ (.mov _ (.regOrMem (.mem ⟨_, _, .sub (.label l) _, _⟩)))) => (allocOf.lookup l).isSome
   | _ => false
 
 /-- The register and the name of a directive that loads a named word into a register, as `movq calloc@GOTPCREL(%rip), %r15`. -/
 def loads : Directive → Option (Reg64 × Label)
-  | .instr (.regular _ _ (.mov (.reg (.low r _)) (.regOrMem (.mem ⟨_, _, .sub (.label l) _⟩)))) => some (r, l)
+  | .instr (.regular _ _ (.mov (.reg (.low r _)) (.regOrMem (.mem ⟨_, _, .sub (.label l) _, _⟩)))) => some (r, l)
   | _ => none
 
 /-- **The calls of an allocation through a register**, each with its directive and the allocation: the register's nearest load before the call, in the order of the text, is the allocation's address.
@@ -93,6 +105,15 @@ def Saved (slots : List (Reg64 × BitVec 64)) (m0 : MachineData) (d : DataMem) :
 end
 
 public section
+
+/-- **An end of a callee for want of memory** is a named stop of a stage that has the callee in both lists. -/
+theorem _root_.ProverAsm.Runtime.StageStop.call [Host] {G : Stage} {l : Label} {s0 c st : MachineState} (hs : SubSite.place l ProverX64V3Clmul.Runtime.AllocAbort ∈ G.subs) (hd : l ∈ G.dtors) (hr : Reaches s0 c)
+    (hc : c.pc = Kraken.label! l) (h : Reaches c st) (ha : ProverX64V3Clmul.Runtime.MemoryAbort st) : StageStop G s0 st :=
+  ha.elim (fun ha ↦ .sub hs hr hc ⟨h, ha⟩) fun ha ↦ .record hd hr hc h ha
+
+/-- A function of `dtorFns` that the code calls at directive `i` is one of `dtorsOf`. -/
+theorem mem_dtorsOf {F : List Directive} {lo hi i : Nat} {l : Label} (h : (i, some l) ∈ callsIn F lo hi) (hl : l ∈ dtorFns) : l ∈ dtorsOf F lo hi :=
+  List.mem_filter.mpr ⟨List.mem_filterMap.mpr ⟨_, h, rfl⟩, decide_eq_true hl⟩
 
 variable {d : DataMem} {a p : BitVec 64}
 

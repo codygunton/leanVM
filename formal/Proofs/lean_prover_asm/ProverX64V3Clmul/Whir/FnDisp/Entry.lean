@@ -77,12 +77,12 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Fn} {q : BitVec 64}
+variable [Host] {c : Fn} {q : BitVec 64}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem off_of_inRange {a q : BitVec 64} {n : Nat} (h : InRange a n q) : ∃ i < n, q = a + BitVec.ofNat 64 i := exists_off (b := (a, n)) h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem inRange_one {a q : BitVec 64} (h : InRange a 1 q) : q = a := by
   obtain ⟨i, hi, rfl⟩ := off_of_inRange h
   obtain rfl : i = 0 := by omega

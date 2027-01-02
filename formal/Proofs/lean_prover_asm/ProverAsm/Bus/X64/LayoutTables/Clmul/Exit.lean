@@ -6,6 +6,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutTables.Clmul.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.FieldClmul
+import ProverAsm.Heavy
 
 /-!
 # `clmul`: from the reversal to the return
@@ -53,7 +54,7 @@ variable [Host] {k S : Nat} {m0 : MachineData}
 variable {Rd Wr : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
 
 /-- **From the reversal to the return**, under `tr`. -/
-theorem rev_step (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) (hpre : ClmulPre S m0) (hS : 48 ≤ S)
+theorem rev_step (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s) (hpre : ClmulPre S m0) (hS : 48 ≤ S)
     (hp : Placed code k) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 NoOut NoH rev (PRev S m0) g st) (hin : rev.In Rd Wr g) :
     Eventually tr
@@ -98,7 +99,7 @@ def ClmulSpecR (tr : MachineState → (MachineState → Prop) → Prop) (Rd Wr :
 
 /-- **`verifier::field::clmul` meets its contract under any step relation** that takes the steps within `Rd` and `Wr`,
 with 48 bytes of stack. -/
-theorem clmul_specR (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) (hp : Placed code k) (hS : 48 ≤ S) :
+theorem clmul_specR (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s) (hp : Placed code k) (hS : 48 ≤ S) :
     ClmulSpecR tr Rd Wr S := by
   intro m0 ⟨hpre, hstk, hro⟩
   have hl : Kraken.label! clmulLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
@@ -109,15 +110,13 @@ theorem clmul_specR (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) (h
 /-- **`verifier::field::clmul` meets its contract**, with 48 bytes of stack. -/
 theorem clmul_spec (hp : Placed code k) (hS : 48 ≤ S) : ClmulSpec S := fun m0 hpre =>
   clmul_specR (Rd := fun _ => True) (Wr := fun _ => True) (tr := step1 Host.exe)
-    (fun _ _ h => Kraken.Effects.AllAcc.all h) hp hS m0
+    (fun _ _ h => Kraken.Effects.AllAcc.step1 h) hp hS m0
     ⟨hpre, fun _ _ => ⟨trivial, trivial⟩, fun _ _ _ _ => trivial⟩
 
 end
 
 end
 
-/-- info: 'ProverAsm.Bus.X64.LayoutTables.Clmul.clmul_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms clmul_spec
+#guard_axioms clmul_spec
 
 end ProverAsm.Bus.X64.LayoutTables.Clmul

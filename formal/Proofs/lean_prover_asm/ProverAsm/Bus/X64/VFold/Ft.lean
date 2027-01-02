@@ -39,7 +39,7 @@ def tbuf (m0 : MachineData) : BitVec 64 := word m0.dmem (off (envW m0 0) 8)
 abbrev task (inputs : Fin 3 → Vertical.Input) (i : Nat) : Nat × Nat := (vfoldTasks (vNOut inputs)).getD i (0, 0)
 
 /-- At `ft`: as at `f`, the tasks' buffer (ghost 33) and the task's entry in it (ghost 26). -/
-structure Pft [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
+structure Pft [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
     (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Penv S inputs dst i m0 g d where
   buf : g 33 = tbuf m0

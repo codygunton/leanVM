@@ -28,7 +28,7 @@ open ProverAsm.Model.Hints (GPow babyTable)
 
 public section
 
-variable [Kraken.Labels] {c : SCtx} {s : St} {tmp : List Region} {m : MachineData}
+variable [Host] {c : SCtx} {s : St} {tmp : List Region} {m : MachineData}
 
 /-- **A part of the frame below the pushes** is apart from a range apart from the call's stack. -/
 theorem SCtx.Pre.apart_sub (hP : c.Pre) {o n : Nat} (hon : o + n ≤ 352) {a : BitVec 64} {k : Nat}

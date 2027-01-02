@@ -59,7 +59,7 @@ end
 public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-! ## Two images together -/
 
@@ -69,7 +69,7 @@ private theorem add_readOnly {r : BitVec 64 × Nat} (h : r ∈ (I.add J).readOnl
   simp only [Image.readOnly, Image.add, ProverAsm.Statement.tableRegions, List.map_append, List.mem_append] at h ⊢
   tauto
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem add_nil (hJ : ObjectsOnly J) : (I.add J).got = I.got ∧ (I.add J).weak = I.weak ∧ (I.add J).tls = I.tls ∧ (I.add J).statics = I.statics ∧
     (I.add J).locals = I.locals ∧ (I.add J).groups = I.groups := by
   simp only [Image.add, hJ.got, hJ.weak, hJ.tls, hJ.statics, hJ.locals, hJ.groups, List.append_nil, and_self]
@@ -138,7 +138,7 @@ theorem _root_.ProverAsm.Contract.Prove.EntryImage.CallImage.add (h : CallImage 
     · rw [e5]
       exact h.held.cellsApart
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `execOnly` lists read-only objects only. -/
 theorem execOnly_objects : ObjectsOnly execOnly := ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
 
@@ -148,7 +148,7 @@ theorem _root_.ProverAsm.Contract.Prove.EntryImage.CallImage.exec (h : CallImage
 
 /-! ## The address `0` -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A mapped object is not at `0`** where no data memory is there. -/
 theorem addr_ne_zero {d : DataMem} {a : BitVec 64} {k : Nat} (h : Mapped d a k) (hk : 0 < k) (h0 : d.get? 0 = none) : a ≠ 0 := by
   rintro rfl

@@ -49,13 +49,13 @@ theorem before (p : BitVec 64) {x : BitVec 64} {e : Nat} (h : x.toNat = e + 1) :
   rw [BitVec.add_assoc, eq_ofNat (dec_toNat h)]
 
 section
-variable [Kraken.Labels] {env : Env} {a b : Sym} {w : Width} {x y c : Nat}
+variable [Host] {env : Env} {a b : Sym} {w : Width} {x y c : Nat}
 
 theorem lit_toNat (h : c < 2 ^ 64) : ((Sym.lit c).eval env).toNat = c := by
   show (BitVec.ofNat 64 c).toNat = c
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem beq_toNat {n : Nat} {x y : BitVec n} : (x == y) = decide (x.toNat = y.toNat) := by
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, BitVec.toNat_inj]
 
@@ -143,7 +143,7 @@ theorem rootBit (v : BitVec 64) {t s : Nat} (ht : t ≤ 1) (hs : s ≤ 1) :
   rcases h1 with rfl | rfl <;> rcases h2 with rfl | rfl <;> rfl
 
 /-- `test $1` of a byte that is `0` or `1`. -/
-theorem and_one [Kraken.Labels] {env : Env} {a : Sym} {x : Nat} (h : (a.eval env).toNat = x) (hx : x ≤ 1) :
+theorem and_one [Host] {env : Env} {a : Sym} {x : Nat} (h : (a.eval env).toNat = x) (hx : x ≤ 1) :
     ((Sym.bin .and .W8 a (.lit 1)).eval env).toNat % 2 ^ Width.W8.bits = x := by
   show (BinOp.apply .and .W8 (a.eval env) (BitVec.ofNat 64 1)).toNat % 2 ^ Width.W8.bits = x
   rw [eq_ofNat h]
@@ -151,7 +151,7 @@ theorem and_one [Kraken.Labels] {env : Env} {a : Sym} {x : Nat} (h : (a.eval env
   rcases h1 with rfl | rfl <;> rfl
 
 /-- A loaded byte zero-extended is itself. -/
-theorem zext_val [Kraken.Labels] {env : Env} {a : Sym} {x : Nat} (h : (a.eval env).toNat = x) (hx : x < 256) :
+theorem zext_val [Host] {env : Env} {a : Sym} {x : Nat} (h : (a.eval env).toNat = x) (hx : x < 256) :
     ((Sym.un (.zext .W8) .W32 a).eval env).toNat = x := by
   show (ext .W32 ((low .W8 (a.eval env)).zeroExtend Width.W32.bits)).toNat = x
   rw [toNat_ext, BitVec.zeroExtend, BitVec.toNat_setWidth, toNat_low, h]
@@ -159,7 +159,7 @@ theorem zext_val [Kraken.Labels] {env : Env} {a : Sym} {x : Nat} (h : (a.eval en
   omega
 
 /-- A register's low byte, zero-extended. -/
-theorem zext_mod [Kraken.Labels] {env : Env} {a : Sym} {x : Nat} (h : (a.eval env).toNat % 256 = x) :
+theorem zext_mod [Host] {env : Env} {a : Sym} {x : Nat} (h : (a.eval env).toNat % 256 = x) :
     ((Sym.un (.zext .W8) .W32 a).eval env).toNat = x := by
   show (ext .W32 ((low .W8 (a.eval env)).zeroExtend Width.W32.bits)).toNat = x
   rw [toNat_ext, BitVec.zeroExtend, BitVec.toNat_setWidth, toNat_low]
@@ -167,14 +167,14 @@ theorem zext_mod [Kraken.Labels] {env : Env} {a : Sym} {x : Nat} (h : (a.eval en
   omega
 
 /-- The low byte of a byte write. -/
-theorem merge_mod [Kraken.Labels] {env : Env} {a b : Sym} {x : Nat} (h : (b.eval env).toNat % 256 = x) :
+theorem merge_mod [Host] {env : Env} {a b : Sym} {x : Nat} (h : (b.eval env).toNat % 256 = x) :
     ((Sym.bin .merge .W8 a b).eval env).toNat % 256 = x := by
   have h1 := congrArg BitVec.toNat (low_merge (a.eval env) (b.eval env))
   rw [toNat_low, toNat_low] at h1
   exact h1.trans h
 
 /-- A sum of bytes. -/
-theorem add8_mod [Kraken.Labels] {env : Env} {a b : Sym} {x y : Nat} (ha : (a.eval env).toNat % 256 = x)
+theorem add8_mod [Host] {env : Env} {a b : Sym} {x y : Nat} (ha : (a.eval env).toNat % 256 = x)
     (hb : (b.eval env).toNat % 256 = y) : ((Sym.bin .add .W8 a b).eval env).toNat % 256 = (x + y) % 256 := by
   show (ext .W8 (low .W8 (a.eval env) + low .W8 (b.eval env))).toNat % 256 = _
   rw [toNat_ext, BitVec.toNat_add, toNat_low, toNat_low]
@@ -182,21 +182,21 @@ theorem add8_mod [Kraken.Labels] {env : Env} {a b : Sym} {x y : Nat} (ha : (a.ev
   rw [ha, hb, Nat.mod_mod]
 
 /-- A register's low byte, stored. -/
-theorem trunc_val [Kraken.Labels] {env : Env} {a : Sym} {x : Nat} (h : (a.eval env).toNat % 256 = x) :
+theorem trunc_val [Host] {env : Env} {a : Sym} {x : Nat} (h : (a.eval env).toNat % 256 = x) :
     ((Sym.un .trunc .W8 a).eval env).toNat = x := by
   show (ext .W8 (low .W8 (a.eval env))).toNat = x
   rw [toNat_ext, toNat_low]
   exact h
 
 /-- The first byte of a word. -/
-theorem byte0_val [Kraken.Labels] {env : Env} {a : Sym} {x : Nat} {w : Width} (h : (a.eval env).toNat % 256 = x) :
+theorem byte0_val [Host] {env : Env} {a : Sym} {x : Nat} {w : Width} (h : (a.eval env).toNat % 256 = x) :
     ((Sym.un (.bytes 0 1) w a).eval env).toNat = x := by
   show (BitVec.ofNat 64 ((a.eval env).toNat / 1 % 256)).toNat = x
   rw [Nat.div_one, h, BitVec.toNat_ofNat]
   omega
 
 /-- `test` of a byte that is `0` or `1`. -/
-theorem and_self8 [Kraken.Labels] {env : Env} {a : Sym} {x : Nat} (h : (a.eval env).toNat = x) (hx : x ≤ 1) :
+theorem and_self8 [Host] {env : Env} {a : Sym} {x : Nat} (h : (a.eval env).toNat = x) (hx : x ≤ 1) :
     ((Sym.bin .and .W8 a a).eval env).toNat % 2 ^ Width.W8.bits = x := by
   show (BinOp.apply .and .W8 (a.eval env) (a.eval env)).toNat % 2 ^ Width.W8.bits = x
   rw [eq_ofNat h]
@@ -204,14 +204,14 @@ theorem and_self8 [Kraken.Labels] {env : Env} {a : Sym} {x : Nat} (h : (a.eval e
   rcases h1 with rfl | rfl <;> rfl
 
 /-- A byte loaded with zeros above it, stored. -/
-theorem trunc_zext_val [Kraken.Labels] {env : Env} {a : Sym} {x : Nat} (h : (a.eval env).toNat = x) (hx : x < 256) :
+theorem trunc_zext_val [Host] {env : Env} {a : Sym} {x : Nat} (h : (a.eval env).toNat = x) (hx : x < 256) :
     ((Sym.un .trunc .W8 (.un (.zext .W8) .W32 a)).eval env).toNat = x := by
   show (ext .W8 (low .W8 ((Sym.un (.zext .W8) .W32 a).eval env))).toNat = x
   rw [toNat_ext, toNat_low, zext_val h hx]
   exact Nat.mod_eq_of_lt hx
 
 /-- A literal compared as a byte. -/
-theorem lit8 [Kraken.Labels] {env : Env} {c x : Nat} (h : c < 2 ^ 64) (hx : c % 256 = x) :
+theorem lit8 [Host] {env : Env} {c x : Nat} (h : c < 2 ^ 64) (hx : c % 256 = x) :
     ((Sym.lit c).eval env).toNat % 2 ^ Width.W8.bits = x := by
   rw [lit_toNat h]
   exact hx

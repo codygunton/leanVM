@@ -27,7 +27,7 @@ open ProverX64V3Clmul.Execute.ExecOnce.Disp (initKr eoVt)
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {c : Call} {tb cell : BitVec 64} {off T : Nat} {σs : RtState} {ms : MachineData} {r r1 : RtState}
+variable [Host] {rt : Runtime} {c : Call} {tb cell : BitVec 64} {off T : Nat} {σs : RtState} {ms : MachineData} {r r1 : RtState}
   {H H1 M Hq : BitVec 64 → Prop} {d d1 s : MachineData} {t : Option GPowHdr} {p wp : BitVec 64} {sc : Scratches} {q : BitVec 64} {L : List Region}
 
 /-! ## The walk's bytes -/
@@ -172,13 +172,13 @@ theorem plan_lock (hp' : NativeRustcX64.Placed site.code k) (he : Entry c) (he2 
     (R : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H st.data.dmem) (E : Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T)
     (hHq : ∀ q, H q → Hq q) (hrt : c.fr.RtNow (plainView r Hq) (eoBlks g hs bl) st.data) (hk : c.fr.Keeps st.data) (hH : EoHints c nc hs ctrl N hp) (hG : EoGot c nc hs hp) (hro : EoPlanRo c)
     (hvt : EoVt c) {Sd : Nat} (hSd : Sd + drainFrame ≤ c.S) (hbud : rt.budget ≤ Sd + drainFrame) {stop : MachineState → Prop} (hst : StopsOk stop)
-    (hd : DrainSpecMachine rt Sd cell off) (hcl : ∀ tb', ClosFn rt Sd tb' stop) (A : AtLock k c tb cell off σs ms n T r1 H1 d1 p wp sc M t s) :
+    (hd : DrainSpecMachine rt Sd cell off) (hcl : ∀ tb', ClosFns rt Sd tb' stop) (A : AtLock k c tb cell off σs ms n T r1 H1 d1 p wp sc M t s) :
     Eventually (step1 Host.exe) (fun st' ↦ stop st' ∨ ∃ σ1 l1, SiteTo site k rt T p wp cell sc (siteF c) Sd sc.lines r1
       (planJ s.data.dmem (eoPlan c g hs.length) (eoLists nc hs) hp)
       (fun _ d σ' l' ↦ PlanEnd s.data.dmem (eoPlan c g hs.length) (eoLists nc hs) hp T r1 sc.lines d σ' l') ((eoPlan c g hs.length).Slots 0 (eoPlan c g hs.length).tasks)
       s.data σ1 l1 st') s :=
   plan_site hp' (lock_pt he A.st E.real A.voc A.mem A.names A.T2 hSd fun q hq hx ↦ area_heapish he hvt.2 hq (E.heap hHq hrt hk (.inl hx))) A.pc A.st.rsp A.st.df hbud hst
-    (lock_plan he he2 hA R E hHq hrt hk hH hG hro hvt hSd A) (by rw [A.names.2.1]; exact hd) fun _ _ ↦ hcl _
+    (lock_plan he he2 hA R E hHq hrt hk hH hG hro hvt hSd A) (by rw [A.names.2.1]; exact hd) fun _ ↦ hcl _
 
 end
 

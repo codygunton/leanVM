@@ -31,7 +31,7 @@ def σ514 : List (Nat × Sym) :=
     (.bin .add .W64 (.var 85) (.bin .mul .W64 (.var 85) (.lit 2))) (.lit 8)))]
 
 /-- **At 595, before name `i`** of the part's `n`: the global ids' buffer (ghost 72) one of the function's blocks. -/
-structure PNm [Kraken.Labels] (c : Call) (g0 g1 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop)
+structure PNm [Host] (c : Call) (g0 g1 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop)
     (h : PartHdr) (part : List (String × Nat) × List Nat × Bool) (i : Nat) (g : Nat → BitVec 64)
     (d : MachineData) : Prop extends PAft c g0 (hsBlk part.1.length (g 72) ++ bl) M g d where
   hdr : PartG g1 h part g
@@ -77,7 +77,8 @@ theorem c514_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) {a : BitVe
   have hrs : c514.rs = baseRs ++ [(52, 32), (156, 16)] := rfl
   have hk : edgeOk2 σ514 c514 nm82 12 wk514.S1 limP = true := ok_c514
   refine At2.walk hp hA wk514 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ (.inr (.of_raw hpc.1 (by rw [show reg st'.data .rdi = 4#64 from hm.regs .rdi (.lit 4) (by decide +kernel)]; decide))), fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inr (.of_raw hpc.1 (by rw [show reg st'.data .rdi = 4#64 from hm.regs .rdi (.lit 4) (by decide +kernel)]; decide)
+        (hP.null (of_decide_eq_true (zE.symm.trans hc.1))))), fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   have h72 : g 72 ≠ 0 := fun h0 ↦ by
     have := zE.symm.trans hc.1
     exact absurd h0 (of_decide_eq_false this)

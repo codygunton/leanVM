@@ -52,7 +52,7 @@ abbrev E429 (a : BalanceArgs) : (Nat → BitVec 64) → Prop := Wide a [138] (si
 
 theorem mul_apply (x y : BitVec 64) : BinOp.apply .mul .W64 x y = x * y := by simp [BinOp.apply, low, ext]
 
-theorem endS_eval [Kraken.Labels] (env : Env) :
+theorem endS_eval [Host] (env : Env) :
     endS.eval env = env.vars 2 + (env.vars 8 + env.vars 8 * BitVec.ofNat 64 4) * BitVec.ofNat 64 8 := by
   simp only [endS, mul40S, addS, mulS, Sym.eval, add_apply, mul_apply]
 
@@ -113,17 +113,25 @@ into side `l`'s blocks and whose counts at `os` are blocks `i0` to `i0 + c`'s, t
 theorem wide_take (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {l : Nat} (hl : l < 2) {A B : Cut2}
     {E : (Nat → BitVec 64) → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) A (PSh rt σ0 m0 a n E) g st (rtRel σ0.own))
-    {rest : List (Nat × Nat)} (hrs : A.rs = rsF ++ rest) (hlab : A.labels = labsF) (hd : A.dirty = dirtyF)
+    {rest : List (Nat × Nat)} (hrs : A.rs = rsF ++ rest) (hlab : A.labels = labsF) (hd : A.dirty = dirtyE)
     {b9 w : Nat} (h9 : (A.regions g)[9]? = some (sideP m0 l + BitVec.ofNat 64 b9, w)) {i0 c : Nat}
     (hc : i0 + c ≤ (sideBs a l).length) {os : List Nat} (hos : ∀ m < c, ∃ o ∈ os, b9 + o = 40 * (i0 + m) + 16)
+    (hos' : ∀ o ∈ os, ∃ m < c, b9 + o = 40 * (i0 + m) + 16)
     {σ : List (Nat × Sym)} (hok : maxOk A B σ os = true) (hB : (jOf B.i).isEmpty = false)
     (hfl : flOf A.i = true → ∀ t ∈ flipT, t.eval (A.envAt k g st.data) = BitVec.ofNat 64 (2 ^ 63))
     (hW : Wide a (jOf A.i) (doneP a l i0).1 (doneP a l i0).2 g) :
     Wide a (jOf B.i) (doneP a l (i0 + c)).1 (doneP a l (i0 + c)).2 (gOf σ (A.envAt k g st.data)) := by
-  refine wide_step hok hB hfl hW fun l' i hi => (doneP_add hl hi).imp id fun ⟨e1, e2, e3⟩ => ?_
-  subst e1
-  obtain ⟨o, ho, he⟩ := hos (i - i0) (by omega)
-  exact ⟨o, ho, cnt_load h hS hA hrs hlab hd hl h9 (by rw [he, Nat.add_sub_cancel' e2]) (by omega)⟩
+  refine wide_step hok hB hfl hW (fun l' i hi => (doneP_add hl hi).imp id fun ⟨e1, e2, e3⟩ => ?_) fun o ho => ?_
+  swap
+  · subst e1
+    obtain ⟨o, ho, he⟩ := hos (i - i0) (by omega)
+    exact ⟨o, ho, Nat.le_of_eq (cnt_load h hS hA hrs hlab hd hl h9 (by rw [he, Nat.add_sub_cancel' e2]) (by omega))⟩
+  · obtain ⟨m, hm, he⟩ := hos' o ho
+    have hit : i0 + m < (sideBs a l).length := by omega
+    rw [← cnt_load h hS hA hrs hlab hd hl h9 he hit]
+    unfold cntOf
+    rw [List.getElem?_eq_getElem hit]
+    exact coords_le h.bounded hl _ (List.getElem_mem hit)
 
 /-- **A scalar round's widest**: an edge from `cS1 l` that `maxOk` checks with the count at 0 takes block `i0`. -/
 theorem sc_wide (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {l : Nat} (hl : l < 2)
@@ -139,7 +147,8 @@ theorem sc_wide (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {l : Nat} (hl
   obtain ⟨hj, hf, -⟩ := cS1_i hl
   rw [← hjB]
   exact wide_take h hS hl hA (rest := [(131, 8), (132, 16), (133, 8)]) rfl rfl rfl (by rw [h9, h133]) (c := 1)
-    (by omega) (fun m hm => ⟨0, List.mem_singleton_self _, by omega⟩) (edgeSh_max hok) (by rw [hjB]; rfl)
+    (by omega) (fun m hm => ⟨0, List.mem_singleton_self _, by omega⟩)
+    (fun o ho => by obtain rfl := List.mem_singleton.mp ho; exact ⟨0, by omega, by omega⟩) (edgeSh_max hok) (by rw [hjB]; rfl)
     (fun h => by rw [hf] at h; cases h) (by rw [hj]; exact hW)
 
 /-- **A scalar round**: from `cS1 l` with `i0 + 1` blocks not the last, back at `cS1 l` with block `i0` taken. -/
@@ -191,7 +200,7 @@ theorem dec_zero {x : BitVec 64} (h1 : 1 ≤ x.toNat) : x - BitVec.ofNat 64 1 = 
 
 omit [Host] in
 /-- A scalar round's test, `x - 1 ≠ 0`. -/
-theorem dec_cond [Kraken.Labels] {env : Env} {b : Bool}
+theorem dec_cond [Host] {env : Env} {b : Bool}
     (h : (SBool.not (.cmp .eq .W64 (subS (.var 134) (.lit 1)) (.lit 0))).eval env = b) :
     (env.vars 134 - BitVec.ofNat 64 1 = 0#64) = (b = false) := by
   simp only [subS, SBool.eval, Sym.eval, CmpOp.apply, sub_apply, low, Width.bits, BitVec.setWidth_eq] at h
@@ -200,7 +209,7 @@ theorem dec_cond [Kraken.Labels] {env : Env} {b : Bool}
 
 omit [Host] in
 /-- The pull side's test, `R15 = end`. -/
-theorem end_cond [Kraken.Labels] {env : Env} {b : Bool} (h : (SBool.cmp .eq .W64 (.var 2) endS).eval env = b) :
+theorem end_cond [Host] {env : Env} {b : Bool} (h : (SBool.cmp .eq .W64 (.var 2) endS).eval env = b) :
     (env.vars 2 + (env.vars 8 + env.vars 8 * BitVec.ofNat 64 4) * BitVec.ofNat 64 8 = env.vars 2) = (b = true) := by
   simp only [SBool.eval, CmpOp.apply, low, Width.bits, BitVec.setWidth_eq, endS_eval] at h
   subst h

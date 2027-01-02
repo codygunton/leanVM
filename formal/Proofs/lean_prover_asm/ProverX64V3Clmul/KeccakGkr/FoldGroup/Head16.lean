@@ -86,7 +86,7 @@ public section
 /-- The frame's facts from the entry's: its base as a number, the stack arguments not wrapping,
 and its `2800` bytes (to the stack argument `out`) mapped. -/
 theorem frame_facts {S S' : Nat} (hS : frame 16 + S' ≤ S) {ws : List E} {cs : List K} {n : Nat}
-    {slots : List Nat} {start : Nat} {out : BitVec 64} {m0 : MachineData} [Kraken.Labels]
+    {slots : List Nat} {start : Nat} {out : BitVec 64} {m0 : MachineData} [Host]
     (hpre : FoldGroupPre 16 S ws cs n slots start out m0) :
     2784 + S' ≤ S ∧ (rspOf m0).toNat + 24 ≤ 2 ^ 64 ∧ S ≤ (rspOf m0).toNat ∧
       (base m0).toNat = (rspOf m0).toNat - 2784 ∧ Mapped m0.dmem (base m0) 2800 := by
@@ -364,7 +364,7 @@ theorem stepA {ws : List E} {cs : List K} {n : Nat} {slots : List Nat} {start : 
 
 omit [Host] in
 /-- The slot's index, as the walks compute it: `r8 + slot · r13`, slot `i`'s word index. -/
-theorem idx_eval [Kraken.Labels] {env : Env} {sl nn st0 : Nat} (h8 : env.regs .r8 = BitVec.ofNat 64 st0)
+theorem idx_eval [Host] {env : Env} {sl nn st0 : Nat} (h8 : env.regs .r8 = BitVec.ofNat 64 st0)
     (h13 : env.regs .r13 = BitVec.ofNat 64 nn) (hl : env.load 1 0 8 = BitVec.ofNat 64 sl) :
     idxS.eval env = BitVec.ofNat 64 (sl * nn + st0) := by
   simp only [idxS, Sym.eval, BinOp.apply, low_W64, ext_W64]

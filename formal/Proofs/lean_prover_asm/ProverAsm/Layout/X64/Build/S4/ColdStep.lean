@@ -40,12 +40,12 @@ set_option Elab.async false
 public section
 
 /-- The stops are the same for the arguments without the steps' lanes. -/
-theorem stopOk_freed [Kraken.Labels] {Stp : MachineState → Prop} {a : BuildArgs} {i j : BitVec 64 → Prop}
+theorem stopOk_freed [Host] {Stp : MachineState → Prop} {a : BuildArgs} {i j : BitVec 64 → Prop}
     (h : StopOk Stp { a with inputs := i }) : StopOk Stp { a.freeLanes with inputs := j } :=
   ⟨h.fail, h.panic.imp_left fun f ↦ ⟨f.span, f.memLen, f.rows, f.len, f.height, f.heightLt, f.window, f.memory, f.ops⟩⟩
 
 /-- `stopOk_freed` for the panics alone. -/
-theorem panicOk_freed [Kraken.Labels] {Stp : MachineState → Prop} {a : BuildArgs} {i j : BitVec 64 → Prop}
+theorem panicOk_freed [Host] {Stp : MachineState → Prop} {a : BuildArgs} {i j : BitVec 64 → Prop}
     (h : PanicOk Stp { a with inputs := i }) : PanicOk Stp { a.freeLanes with inputs := j } :=
   ⟨h.panic.imp_left fun f ↦ ⟨f.span, f.memLen, f.rows, f.len, f.height, f.heightLt, f.window, f.memory, f.ops⟩⟩
 

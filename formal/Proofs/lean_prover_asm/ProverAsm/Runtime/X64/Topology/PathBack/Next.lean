@@ -60,7 +60,7 @@ section
 variable {S S0 : Nat} {p : BitVec 64} {n len R : Nat} {m0 m : MachineData}
 
 /-- The tag, in the word that the function loads and copies. -/
-theorem tag_val [Kraken.Labels] (F' : Fn S 128 80 (NextG m0) rs m0) (h : In S 128 (NextG m0) rs kp m0 m) {E : Env}
+theorem tag_val [Host] (F' : Fn S 128 80 (NextG m0) rs m0) (h : In S 128 (NextG m0) rs kp m0 m) {E : Env}
     {Rs : List (BitVec 64 × Nat)} (hE : EnvOf E m (regsOf 128 m0 (outs m0) Rs)) {t : Nat}
     (ht : WordAt m.dmem (fr 128 m0 + BitVec.ofNat 64 24) 1 t) : ((Sym.load 0 24 8).eval E).toNat % 256 = t := by
   have h1 := wordAt_self (h.frame F' (o := 24) (n := 8) (by decide))
@@ -76,7 +76,7 @@ theorem byte_lt {d : DataMem} {a : BitVec 64} {t : Nat} (h : WordAt d a 1 t) : t
   exact wordOf_lt_pow _ _ 1
 
 /-- The entry's test for a finished iterator fails: neither state is `3`, and the front's is below the back's. -/
-theorem no_end [Kraken.Labels] {env : Env} (u v : Sym) :
+theorem no_end [Host] {env : Env} (u v : Sym) :
     ((Sym.bin .or .W8 (.bin .merge .W8 (.bin .merge .W8 u (.lit 0)) (.lit 0)) (.bin .merge .W8 (.bin .merge .W8 v
       (.lit 0))
       (.bin .or .W8 (.bin .merge .W8 v (.lit 0)) (.bin .merge .W8 u (.lit 0))))).eval env).toNat % 2 ^ Width.W8.bits =

@@ -126,7 +126,7 @@ def wordIn (w : Write) : Bool :=
     ((w.r == 2 || w.r == 3) && decide (w.off + w.n ≤ 16))
 
 /-- The jump tables' entries go where the tables say. -/
-def JtOk [Kraken.Labels] (V : Nat → BitVec 64) : Prop :=
+def JtOk [Host] (V : Nat → BitVec 64) : Prop :=
   ∀ t < 2, ∀ j < 4, ∀ env : Env, env.vars = V →
     Int64.ofBitVec ((jtSym t j).eval env) = Kraken.Labels.label! (blk ((jtTargets t).getD j 0))
 

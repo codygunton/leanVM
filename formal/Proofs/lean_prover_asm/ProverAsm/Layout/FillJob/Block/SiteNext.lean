@@ -78,7 +78,7 @@ def tIs : List (Nat × Sym) := [(40, .load 5 8 8), (41, .load 5 32 8)]
 
 /-- **A table's sites' indices**: site `s`'s index at its cuts (`idx s`), from the row's facts before it; the row's
 address (ghost 90); every site's index below `2^32`, in a block of the shape. -/
-structure SiteIx [Kraken.Labels] (sh : Shape) (K : Sites) where
+structure SiteIx [Host] (sh : Shape) (K : Sites) where
   idx : Nat → Sym
   idx_eval : ∀ {B : Blk} {j s : Nat} {g : Nat → BitVec 64} {d : MachineData} (E : Env), 1 ≤ s → K.TF B j s g d →
     E.vars = g → (idx s).eval E = BitVec.ofNat 64 (K.x B j s)
@@ -91,7 +91,7 @@ theorem ofNat_lt64 {x : Nat} (h : x < 2 ^ 32) : x < 2 ^ 64 := by omega
 /-! ## Index arithmetic -/
 
 /-- **The `TABLES[0]` index**: `x mod 2^16`. -/
-theorem loIx_eval [Kraken.Labels] {env : Env} {e : Sym} {x : Nat} (hx : e.eval env = BitVec.ofNat 64 x) :
+theorem loIx_eval [Host] {env : Env} {e : Sym} {x : Nat} (hx : e.eval env = BitVec.ofNat 64 x) :
     ((loIx e).eval env).toNat = x % 2 ^ 16 := by
   show (UnOp.apply (.zext .W16) .W32 (e.eval env)).toNat = _
   rw [hx]
@@ -99,7 +99,7 @@ theorem loIx_eval [Kraken.Labels] {env : Env} {e : Sym} {x : Nat} (hx : e.eval e
   omega
 
 /-- **The `TABLES[1]` index**, of an index `x < 2^32`: `x / 2^16`. -/
-theorem hiIx_eval [Kraken.Labels] {env : Env} {e : Sym} {x : Nat} (hx : e.eval env = BitVec.ofNat 64 x)
+theorem hiIx_eval [Host] {env : Env} {e : Sym} {x : Nat} (hx : e.eval env = BitVec.ofNat 64 x)
     (hx32 : x < 2 ^ 32) : (hiIx e).eval env = BitVec.ofNat 64 (x / 2 ^ 16) := by
   show BinOp.apply .shr .W32 (UnOp.apply .trunc .W32 (e.eval env)) (BitVec.ofNat 64 16) = _
   rw [hx]
@@ -109,7 +109,7 @@ theorem hiIx_eval [Kraken.Labels] {env : Env} {e : Sym} {x : Nat} (hx : e.eval e
   omega
 
 /-- **`x / 2^16 = 0`**, as the walks test it, of an index `x < 2^32`. -/
-theorem c16_eval [Kraken.Labels] {env : Env} {e : Sym} {x : Nat} (hx : e.eval env = BitVec.ofNat 64 x)
+theorem c16_eval [Host] {env : Env} {e : Sym} {x : Nat} (hx : e.eval env = BitVec.ofNat 64 x)
     (hx32 : x < 2 ^ 32) : (c16 e).eval env = decide (x / 2 ^ 16 = 0) := by
   simp only [c16, SBool.eval, Sym.eval]
   rw [hiIx_eval hx hx32]
@@ -132,7 +132,7 @@ theorem gC_clmul [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {d : Machi
     show (45 == x) = false from beq_false_of_ne (Ne.symm h45)]
 
 /-- A cut's region `r`'s base, ghost `v`. -/
-theorem base_of [Kraken.Labels] [Host] {k : Nat} {c : Cut2} {r v n : Nat} (h : c.rs[r]? = some (v, n))
+theorem base_of [Host] {k : Nat} {c : Cut2} {r v n : Nat} (h : c.rs[r]? = some (v, n))
     (g : Nat → BitVec 64) (d : MachineData) : (c.envAt k g d).base r = g v := by
   show (((c.regions g)[r]?).map (·.1)).getD 0 = g v
   rw [Cut.regions_get, h]
@@ -146,7 +146,7 @@ theorem alias_of {c : Cut2} {l : List (Sym × Nat × Int)} (h : c.aliases = l) {
   exact hx
 
 section
-variable [Kraken.Labels] {sh : Shape} {K : Sites} {B : Blk}
+variable [Host] {sh : Shape} {K : Sites} {B : Blk}
 
 /-- **A site's facts** from the row's (`RowF`, its ghosts kept), the table's and the phase's. -/
 theorem site_of {s ph j : Nat} {g g' : Nat → BitVec 64} {d d' : MachineData} (hgh : Gh sh B g)
@@ -160,7 +160,7 @@ theorem site_of {s ph j : Nat} {g g' : Nat → BitVec 64} {d d' : MachineData} (
     ⟨by rw [hk 26 (by decide)]; exact g26, hjc, (hk 27 (by decide)).trans g27, by rw [hk 36 (by decide)]; exact g36,
       hbuf⟩, hT, hph⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **`j < 32`**, a row of the block. -/
 theorem row_lt32 {j : Nat} {g : Nat → BitVec 64} {d : MachineData} (hrow : RowF sh B j g d) : (g 26).toNat < 32 := by
   have := hrow.1

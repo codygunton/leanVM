@@ -61,20 +61,20 @@ def numOf (s : Stop) : Nat := wordVal s (dpOf s + 40#64) 8
 def wpOf (s : Stop) : BitVec 64 := wordB s (poolOf s + BitVec.ofNat 64 poolWorkers)
 
 /-- **`StartBox`'s words**, the ghosts read from them. -/
-def startBoxB [Kraken.Labels] (s : Stop) : Bool :=
+def startBoxB [Host] (s : Stop) : Bool :=
   let box := boxOf s; let dp := dpOf s
   wordAtB s box 8 (tpOf s).toNat && wordAtB s (box + 8#64) 8 dp.toNat &&
     wordAtB s (box + 16#64) 8 (addrOf startVtableLabel).toNat && wordAtB s dp 8 0 && wordAtB s (dp + 16#64) 8 0 &&
     wordAtB s (dp + 24#64) 8 0 && wordAtB s (dp + 32#64) 8 (poolOf s).toNat && wordAtB s (dp + 40#64) 8 (numOf s)
 
 /-- **`FreshTls`'s words.** -/
-def freshTlsB [Kraken.Labels] (s : Stop) : Bool :=
+def freshTlsB [Host] (s : Stop) : Bool :=
   let tb := startTb s
   wordAtB s (tb + addrOf currentDtpoffLabel) 8 0 && wordAtB s (tb + addrOf startIdLabel) 8 0 &&
     wordAtB s (tb + addrOf spawnHooksDtpoffLabel) 8 0 && wordAtB s (tb + addrOf spawnHooksDtpoffLabel + 8#64) 1 1
 
 /-- **`ThreadImage`'s words.** -/
-def threadImageB [Kraken.Labels] (s : Stop) : Bool :=
+def threadImageB [Host] (s : Stop) : Bool :=
   threadSyms.all (slotBoundB s) &&
     wordAtB s (addrOf startVtableLabel + 24#64) 8 (addrOf startCallLabel).toNat &&
     wordAtB s (addrOf handleVtableLabel + 32#64) 8 (addrOf handleClosureLabel).toNat &&
@@ -97,7 +97,7 @@ def startStackB (s : Stop) : Bool :=
     sp.toNat % 16 == 8
 
 /-- **`StartTls`'s facts**: each thread-local word the start touches (`startTlsWords`) mapped, not wrapping. -/
-def startTlsB [Kraken.Labels] (s : Stop) : Bool :=
+def startTlsB [Host] (s : Stop) : Bool :=
   [(currentDtpoffLabel, 8), (startIdLabel, 8), (spawnHooksDtpoffLabel, 9), (workerIdDtpoffLabel, 8),
     (inTaskDtpoffLabel, 1)].all fun (w : Label × Nat) ↦
     mappedAtB s (startTb s + addrOf w.1) w.2 && decide ((startTb s + addrOf w.1).toNat + w.2 ≤ 2 ^ 64)
@@ -121,7 +121,7 @@ def startRecordB (s : Stop) : Bool :=
     mappedAtB s (wp + BitVec.ofNat 64 (workerBytes * num + workerThread)) 8
 
 /-- **`StartEnd.ready`'s facts** at the generation load `s`, from the entry `s0`. -/
-def readyB [Kraken.Labels] (s0 s : Stop) : List (String × Bool) :=
+def readyB [Host] (s0 s : Stop) : List (String × Bool) :=
   let tb := startTb s; let tp := tpOf s0; let wp := wpOf s0; let num := numOf s0
   [("rsp", s.reg .rsp == s0.reg .rsp - 376#64), ("r14", s.reg .r14 == poolOf s0), ("r13", s.reg .r13 == 0#64),
     ("tb", tb == startTb s0),
@@ -141,7 +141,7 @@ end
 
 public section
 
-theorem startBox_of [Kraken.Labels] {s : Stop} (h : startBoxB s = true) :
+theorem startBox_of [Host] {s : Stop} (h : startBoxB s = true) :
     WordAt s.data.dmem (boxOf s) 8 (tpOf s).toNat ∧ WordAt s.data.dmem (boxOf s + 8#64) 8 (dpOf s).toNat ∧
       WordAt s.data.dmem (boxOf s + 16#64) 8 (addrOf startVtableLabel).toNat ∧ WordAt s.data.dmem (dpOf s) 8 0 ∧
       WordAt s.data.dmem (dpOf s + 16#64) 8 0 ∧ WordAt s.data.dmem (dpOf s + 24#64) 8 0 ∧
@@ -150,7 +150,7 @@ theorem startBox_of [Kraken.Labels] {s : Stop} (h : startBoxB s = true) :
   exact ⟨wordAt_of h.1.1.1.1.1.1.1, wordAt_of h.1.1.1.1.1.1.2, wordAt_of h.1.1.1.1.1.2, wordAt_of h.1.1.1.1.2,
     wordAt_of h.1.1.1.2, wordAt_of h.1.1.2, wordAt_of h.1.2, wordAt_of h.2⟩
 
-theorem freshTls_of [Kraken.Labels] {s : Stop} (h : freshTlsB s = true) :
+theorem freshTls_of [Host] {s : Stop} (h : freshTlsB s = true) :
     WordAt s.data.dmem (startTb s + addrOf currentDtpoffLabel) 8 0 ∧
       WordAt s.data.dmem (startTb s + addrOf startIdLabel) 8 0 ∧
       WordAt s.data.dmem (startTb s + addrOf spawnHooksDtpoffLabel) 8 0 ∧
@@ -158,7 +158,7 @@ theorem freshTls_of [Kraken.Labels] {s : Stop} (h : freshTlsB s = true) :
   simp only [freshTlsB, Bool.and_eq_true] at h
   exact ⟨wordAt_of h.1.1.1, wordAt_of h.1.1.2, wordAt_of h.1.2, wordAt_of h.2⟩
 
-theorem threadImage_of [Kraken.Labels] {s : Stop} (h : threadImageB s = true) : ThreadImage s.data.dmem := by
+theorem threadImage_of [Host] {s : Stop} (h : threadImageB s = true) : ThreadImage s.data.dmem := by
   simp only [threadImageB, Bool.and_eq_true, List.all_eq_true] at h
   exact ⟨fun l hl ↦ wordAt_of (h.1.1.1 l hl), wordAt_of h.1.1.2, wordAt_of h.1.2, fun l hl ↦ wordAt_of (h.2 l hl)⟩
 
@@ -201,7 +201,7 @@ def stackGotApartB [Kraken.Labels] (s : Stop) : Bool :=
 /-- **`StartStackApart`'s regions** that the record fixes (the box, the closure's data, the workers' array, the
 record's words, the handle's `ArcInner`, the name's copied bytes, `DTORS`, the thread-local words), each apart from
 the stack's region below RSP; the image's words and the layout's blocks (`L` free) are not checked. -/
-def stackApartB [Kraken.Labels] (s : Stop) : Bool :=
+def stackApartB [Host] (s : Stop) : Bool :=
   let sp := s.reg .rsp; let D := startFramesR + startBudget; let lo := (sp - BitVec.ofNat 64 D).toNat
   let wp := wpOf s; let num := numOf s; let tb := startTb s
   let apart : BitVec 64 × Nat → Bool := fun (a, n) ↦ a.toNat + n ≤ lo || lo + (D + 8) ≤ a.toNat
@@ -215,7 +215,7 @@ def stackApartB [Kraken.Labels] (s : Stop) : Bool :=
 record fixes (the stack's region below RSP, the box, the closure's data, the workers' array, the record's words, the
 handle's words at `tp + 16`, the name's copied bytes, the thread-local words); the image's words and `L`'s blocks are
 not checked. -/
-def countApartB [Kraken.Labels] (s : Stop) : Bool :=
+def countApartB [Host] (s : Stop) : Bool :=
   let sp := s.reg .rsp; let D := startFramesR + startBudget
   let wp := wpOf s; let num := numOf s; let tb := startTb s; let tp := (tpOf s).toNat
   let apart : BitVec 64 × Nat → Bool := fun (a, n) ↦ a.toNat + n ≤ tp || tp + 8 ≤ a.toNat
@@ -226,7 +226,7 @@ def countApartB [Kraken.Labels] (s : Stop) : Bool :=
     (tb + addrOf inTaskDtpoffLabel, 1)].all apart
 
 /-- The start's thread-local words at the block `tb` (`startTlsWords`). -/
-def tlsWordsR [Kraken.Labels] (s : Stop) : List (BitVec 64 × Nat) :=
+def tlsWordsR [Host] (s : Stop) : List (BitVec 64 × Nat) :=
   let tb := startTb s
   [(tb + addrOf currentDtpoffLabel, 8), (tb + addrOf startIdLabel, 8), (tb + addrOf spawnHooksDtpoffLabel, 9),
     (tb + addrOf workerIdDtpoffLabel, 8), (tb + addrOf inTaskDtpoffLabel, 1)]
@@ -240,20 +240,20 @@ def pairsApartR : List (BitVec 64 × Nat) → Bool
   | a :: l => l.all (apartR a) && pairsApartR l
 
 /-- **`StartWordsApart.cells`**: the cells `SPAWN_HOOKS` (16), `WORKER_ID`, `IN_TASK` at the block, pairwise apart. -/
-def wordsCellsB [Kraken.Labels] (s : Stop) : Bool :=
+def wordsCellsB [Host] (s : Stop) : Bool :=
   let tb := startTb s
   pairsApartR [(tb + addrOf spawnHooksDtpoffLabel, 16), (tb + addrOf workerIdDtpoffLabel, 8),
     (tb + addrOf inTaskDtpoffLabel, 1)]
 
 /-- **`StartWordsApart.std`**: `CURRENT` and `ID` apart from each other thread-local word. -/
-def wordsStdB [Kraken.Labels] (s : Stop) : Bool :=
+def wordsStdB [Host] (s : Stop) : Bool :=
   match tlsWordsR s with
   | c :: d :: rest => apartR c d && rest.all (apartR c) && rest.all (apartR d)
   | _ => false
 
 /-- The blocks of `startBlocks` that the record fixes: the thread-local words, the record's words, `DTORS`, the
 handle's `ArcInner` (the `errno` word's block is `L`'s, free). -/
-def wordsBlocksR [Kraken.Labels] (s : Stop) : List (List (BitVec 64 × Nat)) :=
+def wordsBlocksR [Host] (s : Stop) : List (List (BitVec 64 × Nat)) :=
   let wp := wpOf s; let num := numOf s
   [tlsWordsR s, [(wp + BitVec.ofNat 64 (workerBytes * num + workerThread), 8), (onceAddr wp num, 4)],
     [(addrOf dtorsKeyLabel, 8)], [(tpOf s, 40)]]
@@ -264,7 +264,7 @@ def blocksApartR : List (List (BitVec 64 × Nat)) → Bool
   | x :: l => l.all (fun y ↦ x.all fun r ↦ y.all (apartR r)) && blocksApartR l
 
 /-- **`StartWordsApart.blocks`** on the blocks the record fixes. -/
-def wordsBlocksB [Kraken.Labels] (s : Stop) : Bool := blocksApartR (wordsBlocksR s)
+def wordsBlocksB [Host] (s : Stop) : Bool := blocksApartR (wordsBlocksR s)
 
 /-- `StartImage`'s regions: the GOT slots of `threadSyms` and `startRtSyms`, the worker closure's vtable, the handle
 closure's slot, the `tls_index`es and `DTORS`' destructor word. -/
@@ -285,12 +285,12 @@ def boxOthersR [Kraken.Labels] (s : Stop) : List (BitVec 64 × Nat) :=
 
 /-- **`StartBoxApart`'s regions** that the record fixes: the box's 24 bytes, not wrapping, apart from each of
 `boxOthersR`. It gives the premise (`boxApart_of`, `RealRun/C12_09StartOf.lean`). -/
-def boxApartB [Kraken.Labels] (s : Stop) : Bool :=
+def boxApartB [Host] (s : Stop) : Bool :=
   decide ((boxOf s).toNat + 24 ≤ 2 ^ 64) && (boxOthersR s).all (boxApartR (boxOf s))
 
 /-- **`StartWordsApart.reads`**: each stored region the record fixes apart from the box, the closure's data, the
 workers' array, the name's copied bytes and the image's words (`DTORS` among them). -/
-def wordsReadsB [Kraken.Labels] (s : Stop) : Bool :=
+def wordsReadsB [Host] (s : Stop) : Bool :=
   let others := [(boxOf s, 24), (dpOf s, 56), (poolOf s + BitVec.ofNat 64 poolWorkers, 16),
     (npOf s, min (nlOf s - 1) 15)] ++ startImageR
   (wordsBlocksR s).all fun x ↦ x.all fun r ↦ others.all (apartR r)

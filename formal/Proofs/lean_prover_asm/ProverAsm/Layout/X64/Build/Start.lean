@@ -24,7 +24,7 @@ open ProverAsm.Statement.Build.X64
 @[expose] public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {cold : Option Nat}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m : MachineData}
 
 /-- **A nonempty region of `buildReads` or `IN_TASK`'s byte is apart from the frame** with its return slot: apart

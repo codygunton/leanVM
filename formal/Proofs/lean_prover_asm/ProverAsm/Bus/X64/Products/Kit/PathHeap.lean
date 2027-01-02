@@ -28,12 +28,12 @@ local notation "Path'" => Path rt S σ T pool wp tb cell sc blocks W m0 ps t
 /-- **`malloc(n)`**: a refusal, or a block more. -/
 theorem Path.malloc (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) (hps : PsIn rw ps t) (hmal : MallocSpec rt Sr) (hSr : Sr + 3184 ≤ S) (hop : ∀ b ∈ openBlocks t.heap, b ∈ σ.live)
     (P : Path' L hold h0 lines (depth m0 + 8) l1 l2 σ' pv sp bytes st.data) (hpc : st.pc = Kraken.label! "malloc") (hdi : (reg st.data .rdi).toNat = n) (hn : 0 < n) (hs : Reaches s0 st)
-    (cont : ∀ st' σ'' l2', (reg st'.data .rax = 0 ∧ l2' = l2 ∨ reg st'.data .rax ≠ 0 ∧ MallocAligned n (reg st'.data .rax) ∧ l2' = (reg st'.data .rax, n) :: l2) → Path' L hold h0 lines (depth m0) l1 l2' σ'' pv sp bytes st'.data →
+    (cont : ∀ st' σ'' l2', (reg st'.data .rax = 0 ∧ l2' = l2 ∧ Host.refuses ∨ reg st'.data .rax ≠ 0 ∧ MallocAligned n (reg st'.data .rax) ∧ l2' = (reg st'.data .rax, n) :: l2) → Path' L hold h0 lines (depth m0) l1 l2' σ'' pv sp bytes st'.data →
       After m0 rw s0 st "malloc" [] (l1 ++ pv.block 1 ++ l2) st' → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   refine malloc_step H hmal hSr P.kept hpc hdi hn hs fun st' σ'' own' hc hk ha ↦ ?_
   have pin : ∀ b ∈ pv.block 1, b ∈ l1 ++ pv.block 1 ++ l2 := fun b hb ↦ List.mem_append_left _ (List.mem_append_right _ hb)
-  rcases hc with ⟨hx, rfl⟩ | ⟨hx, hal, rfl⟩
-  · exact cont st' σ'' l2 (.inl ⟨hx, rfl⟩) (P.after hk ha (by unfold within; rfl) (fun _ h ↦ h) (fun b hb ↦ P.mem hb) P.sub (tr_after H hps hop P.tr hk ha fun b hb ↦ ⟨pin b hb, pin b hb⟩)) ha
+  rcases hc with ⟨hx, rfl, why⟩ | ⟨hx, hal, rfl⟩
+  · exact cont st' σ'' l2 (.inl ⟨hx, rfl, why⟩) (P.after hk ha (by unfold within; rfl) (fun _ h ↦ h) (fun b hb ↦ P.mem hb) P.sub (tr_after H hps hop P.tr hk ha fun b hb ↦ ⟨pin b hb, pin b hb⟩)) ha
   · refine cont st' σ'' _ (.inr ⟨hx, hal, rfl⟩) (P.after (hk.perm List.perm_middle) ha (by unfold within; rfl) (fun _ h ↦ h) (fun b hb ↦ P.mem hb) (fun b hb ↦ ?_)
       (tr_after H hps hop P.tr hk ha fun b hb ↦ ⟨List.mem_cons_of_mem _ (pin b hb), pin b hb⟩)) ha
     exact (List.mem_append.mp (P.sub b hb)).elim (List.mem_append_left _) fun h ↦ List.mem_append_right _ (List.mem_cons_of_mem _ h)
@@ -42,7 +42,7 @@ theorem Path.malloc (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) (hps 
 theorem Path.regrow (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) (hps : PsIn rw ps t) (hre : ReallocSpec rt Sr) (hre' : RustReallocSpec rt Sr) (hSr : Sr + 3184 ≤ S) (hop : ∀ b ∈ openBlocks t.heap, b ∈ σ.live)
     {c : BitVec 64 × Nat} (hc : c ∉ hold) (P : Path' L hold h0 lines (depth m0 + 8) l1 (c :: l2) σ' pv sp bytes st.data) {l : Label} (hpc : st.pc = Kraken.label! l) (hdi : reg st.data .rdi = c.1)
     (hl : l = "realloc" ∧ (reg st.data .rsi).toNat = n ∨ l = rustReallocLabel ∧ (reg st.data .rsi).toNat = c.2 ∧ (reg st.data .rdx).toNat = 8 ∧ (reg st.data .rcx).toNat = n) (hn : 8 ≤ n) (hs : Reaches s0 st)
-    (null : ∀ st' σ'', reg st'.data .rax = 0 → Path' L hold h0 lines (depth m0) l1 (c :: l2) σ'' pv sp bytes st'.data → After m0 rw s0 st l [] (l1 ++ pv.block 1 ++ (c :: l2)) st' → Eventually (step1 Host.exe) R st')
+    (null : ∀ st' σ'', reg st'.data .rax = 0 → Host.refuses → Path' L hold h0 lines (depth m0) l1 (c :: l2) σ'' pv sp bytes st'.data → After m0 rw s0 st l [] (l1 ++ pv.block 1 ++ (c :: l2)) st' → Eventually (step1 Host.exe) R st')
     (cont : ∀ st' σ'', reg st'.data .rax ≠ 0 → (reg st'.data .rax).toNat % 8 = 0 → BytesAt st'.data.dmem (reg st'.data .rax) (NativeRustcX64.bytesOf st.data.dmem c.1 (min c.2 n)) →
       Path' L hold h0 lines (depth m0) l1 ((reg st'.data .rax, n) :: l2) σ'' pv sp bytes st'.data → After m0 rw s0 st l [] ((l1 ++ pv.block 1 ++ (c :: l2)).filter (· ∉ [c])) st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
@@ -53,8 +53,8 @@ theorem Path.regrow (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) (hps 
   have hsub : ∀ x ∈ l1 ++ pv.block 1 ++ l2, x ∈ (l1 ++ pv.block 1 ++ (c :: l2)).filter (· ∉ [c]) := fun x hx ↦
     List.mem_filter.mpr ⟨hperm.mem_iff.mpr (List.mem_cons_of_mem _ hx), decide_eq_true fun hx' ↦ hnd.1 (List.mem_singleton.mp hx' ▸ hx)⟩
   have sub2 : ∀ b ∈ hold, b ∈ l1 ++ l2 := fun b hb ↦ (List.mem_append.mp (P.sub b hb)).elim (List.mem_append_left _) fun h ↦ (List.mem_cons.mp h).elim (fun e ↦ absurd (e ▸ hb) hc) (List.mem_append_right _)
-  have N : ∀ st' σ'', reg st'.data .rax = 0 → KeptAt rt S σ T pool wp tb cell sc (depth m0) blocks W m0 σ'' lines (l1 ++ pv.block 1 ++ (c :: l2)) st'.data → After m0 rw s0 st l [] (l1 ++ pv.block 1 ++ (c :: l2)) st' → Eventually (step1 Host.exe) R st' :=
-    fun st' σ'' hx hk ha ↦ null st' σ'' hx (P.after hk ha (by unfold within; rfl) (fun _ h ↦ h) (fun b hb ↦ P.mem hb) P.sub (tr_after H hps hop P.tr hk ha fun b hb ↦
+  have N : ∀ st' σ'', reg st'.data .rax = 0 → Host.refuses → KeptAt rt S σ T pool wp tb cell sc (depth m0) blocks W m0 σ'' lines (l1 ++ pv.block 1 ++ (c :: l2)) st'.data → After m0 rw s0 st l [] (l1 ++ pv.block 1 ++ (c :: l2)) st' → Eventually (step1 Host.exe) R st' :=
+    fun st' σ'' hx why hk ha ↦ null st' σ'' hx why (P.after hk ha (by unfold within; rfl) (fun _ h ↦ h) (fun b hb ↦ P.mem hb) P.sub (tr_after H hps hop P.tr hk ha fun b hb ↦
       have := List.mem_append_left (c :: l2) (List.mem_append_right l1 hb); ⟨this, this⟩)) ha
   have C : ∀ st' σ'', reg st'.data .rax ≠ 0 → (reg st'.data .rax).toNat % 8 = 0 → BytesAt st'.data.dmem (reg st'.data .rax) (NativeRustcX64.bytesOf st.data.dmem c.1 (min c.2 n)) →
       KeptAt rt S σ T pool wp tb cell sc (depth m0) blocks W m0 σ'' lines ((reg st'.data .rax, n) :: (l1 ++ pv.block 1 ++ (c :: l2)).filter (· ∉ [c])) st'.data →

@@ -124,7 +124,7 @@ theorem kc1_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
           (rtRel σ0.own) ∧
         μ .kc2 g'' < μ .kc1 g') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wKc1 ⟨rfl, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g' 39, hc, hA.p))),
     fun st' ⟨hm, hcd, hpc⟩ => ?_, trivial⟩
   have h39 : g' 39 ≠ 0 := fun h0 => by have := (zero_test (.var 39) hcd.1).mpr h0; cases this
   exact .done _ (.inr ⟨_, next_as hA hm hpc (B := kc2) (σ := []) (p := 6) (lim := []) (by decide +kernel)
@@ -143,7 +143,7 @@ theorem er_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0)
         μ .er2 g'' < μ .er g') st := by
   have hc : Std0 er = true := by decide +kernel
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wEr ⟨rfl, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g' 39, hc, hA.p))),
     fun st' ⟨hm, hcd, hpc⟩ => ?_, trivial⟩
   have h39 : g' 39 ≠ 0 := fun h0 => by have := (zero_test (.var 39) hcd.1).mpr h0; cases this
   have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf

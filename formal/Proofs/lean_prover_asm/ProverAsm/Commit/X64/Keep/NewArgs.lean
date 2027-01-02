@@ -74,7 +74,7 @@ theorem add_neg {x : BitVec 64} {L c k : Nat} (hx : x.toNat = L) (hc : c ≤ L) 
 theorem pow_W64 : (2 : Nat) ^ Width.W64.bits = 2 ^ 64 := rfl
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem blockS_eval {L : Nat} (h25 : (env.vars 25).toNat = L) (hL : 6 ≤ L) :
     blockS.eval env = BitVec.ofNat 64 (L - 6) := by

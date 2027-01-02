@@ -19,15 +19,15 @@ open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Produ
 
 public section
 
-theorem gOf_keep [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {j : Nat} (h : σ.lookup j = none) :
+theorem gOf_keep [Host] {σ : List (Nat × Sym)} {env : Env} {j : Nat} (h : σ.lookup j = none) :
     gOf σ env j = env.vars j := by
   simp [gOf, sv, h, Sym.eval]
 
-theorem gOf_lookup [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {j : Nat} {T : Sym}
+theorem gOf_lookup [Host] {σ : List (Nat × Sym)} {env : Env} {j : Nat} {T : Sym}
     (h : σ.lookup j = some T) : gOf σ env j = T.eval env := by
   simp [gOf, sv, h]
 
-theorem gOf_low [Kraken.Labels] {σ : List (Nat × Sym)} (hk : σ.all (fun q => decide (18 ≤ q.1)) = true)
+theorem gOf_low [Host] {σ : List (Nat × Sym)} (hk : σ.all (fun q => decide (18 ≤ q.1)) = true)
     {env : Env} {j : Nat} (hj : j < 18) : gOf σ env j = env.vars j := by
   simp only [gOf, fixed_sv hk hj, Sym.eval]
 
@@ -38,12 +38,12 @@ theorem edgeOk2_low [Kraken.Labels] {σ : List (Nat × Sym)} {A B : Cut2} {p : N
   simp only [edgeOk2, Bool.and_eq_true] at hok; exact hok.1.1.1.1.1.1.1.1
 
 /-- The frame's ghosts kept by an edge. -/
-theorem fixed_gOf [Kraken.Labels] {m0 : MachineData} {g : Nat → BitVec 64} (hf : Fixed m0 440 g)
+theorem fixed_gOf [Host] {m0 : MachineData} {g : Nat → BitVec 64} (hf : Fixed m0 440 g)
     {σ : List (Nat × Sym)} {env : Env} (hv : env.vars = g) (h18 : σ.all (fun q => decide (18 ≤ q.1)) = true) :
     Fixed m0 440 (gOf σ env) :=
   hf.of_low fun j hj => by rw [gOf_low h18 hj, hv]
 
-theorem cut_region0 [Kraken.Labels] {c : Cut2} (h0 : c.rs[0]? = some (17, 448)) {k : Nat} {g : Nat → BitVec 64}
+theorem cut_region0 {c : Cut2} (h0 : c.rs[0]? = some (17, 448)) {k : Nat} {g : Nat → BitVec 64}
     {d : MachineData} [Host] : (c.envAt k g d).regions[0]? = some (g 17, 448) := by
   show (c.regions g)[0]? = _
   rw [Cut.regions_get, h0]; rfl

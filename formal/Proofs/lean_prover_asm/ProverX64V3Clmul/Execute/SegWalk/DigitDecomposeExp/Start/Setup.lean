@@ -88,7 +88,7 @@ theorem gh_n {g : Nat → BitVec 64} (hg : Gh (X2 c y t n) g) :
     hg.ex _ (List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self))⟩
 
 /-- **A step of the machine across pieces** of the same context. -/
-theorem stepped_retarget [Kraken.Labels] {X X' : PCtx} (hd : X'.d = X.d) {fr : List (Nat × Nat)}
+theorem stepped_retarget [Host] {X X' : PCtx} (hd : X'.d = X.d) {fr : List (Nat × Nat)}
     {s' : SegMem GPow} {Q : SegHdrs → Prop} {m : MachineData}
     (h : Stepped X fr s' Q m) : Stepped X' fr s' Q m := by
   obtain ⟨d, t, v, ex⟩ := X

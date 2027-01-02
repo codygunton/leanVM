@@ -58,7 +58,7 @@ def heldBlocks (a : Start) (s : LS) (eb : List Region) : List Region :=
   s.h.blocks ++ s.blocks ++ eb ++ tableNew a.tb0 s.tb
 
 /-- **The run since the entry**, to the loop's state `s` at `m`, the error's blocks `eb`. -/
-structure Acc [Kraken.Labels] (c : Ctx) (a : Start) (s : LS) (eb : List Region) (m : MachineData) :
+structure Acc [Host] (c : Ctx) (a : Start) (s : LS) (eb : List Region) (m : MachineData) :
     Prop where
   /-- At the entry: the runtime's live blocks apart, the start's blocks live, the walk's stack,
   `TABLE` in the start's state `tb0`. -/

@@ -38,7 +38,7 @@ set_option Elab.async false
 variable {Tb : Prop}
 
 section
-variable [Kraken.Labels] (rt : Runtime) (r : Run)
+variable [Host] (rt : Runtime) (r : Run)
 
 /-- **At the initializer's call** of arm `j`: the inner facts, `TABLES` not built (its `Once`
 word not `0`). -/

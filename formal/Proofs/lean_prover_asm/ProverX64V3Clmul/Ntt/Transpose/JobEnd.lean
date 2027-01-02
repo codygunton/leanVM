@@ -256,16 +256,17 @@ theorem grow_seg (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.
         (SegPost D True A t.ClaimW Q n B c m0 i γ st)) st := by
   by_cases hax : (reg st.data .rax).setWidth 32 = 0
   · exact (grow_ok hkf h w (b.ok hax) hA0 hn hB).monoR fun _ hs => .inr hs
-  rcases b with b | ⟨S, line, len, sv, nc, hcl, a, -⟩
+  rcases b with b | ⟨S, line, len, sv, nc, hcl, a, hno⟩
   · exact (grow_ok hkf h w (.inl b) hA0 hn hB).monoR fun _ hs => .inr hs
+  have href : Host.refuses := (hno.resolve_right fun ⟨_, _, h, _⟩ => hax h).2.2
   -- no block: `handle_error`
   have h0 : StackOk m0 D.S := S.pre.2.2.2.1
   have hR : ReservePcsSeg.Room (resOf k m0 (cellAt D c) line sv) st.data.dmem :=
     w.room h h0 S.stk (fun _ h => h) (fun _ _ => rfl) a.scr.2.2.2.2.2.2.2.2.2
   rcases a.place with ⟨-, hpc, hM⟩ | ⟨-, hpc, hM, hcap⟩
-  · exact (ReservePcsSeg.null_new (C := jConf D t c m0 γ) hka hkf hpc a.rsp hM hax hR (acc_of h h0 S.pre.2.2.2.2.1)).monoR
+  · exact (ReservePcsSeg.null_new (C := jConf D t c m0 γ) hka hkf hpc a.rsp hM hax hR (acc_of h h0 S.pre.2.2.2.2.1) href).monoR
       fun s hs => .inl (hnull s hs)
-  · exact (ReservePcsSeg.null_old (C := jConf D t c m0 γ) hka hkf hpc a.rsp hM hcap hax hR (acc_of h h0 S.pre.2.2.2.2.1)).monoR
+  · exact (ReservePcsSeg.null_old (C := jConf D t c m0 γ) hka hkf hpc a.rsp hM hcap hax hR (acc_of h h0 S.pre.2.2.2.2.1) href).monoR
       fun s hs => .inl (hnull s hs)
 
 /-- **At the return of `do_reserve_and_handle`**, reached from the memory `d`: the borrowed scratch has the new lines

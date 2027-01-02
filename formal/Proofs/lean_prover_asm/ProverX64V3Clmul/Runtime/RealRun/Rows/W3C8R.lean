@@ -77,7 +77,8 @@ def balanceCallK : List Premise := [
   atHost "entry" "BalanceCall.bytecodeRo" (fun h s ↦ letI : Host := h; sepB [(argP s 4, 8 * argW s 5)]
       (tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++ tableRegions balanceRodata ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++ threadRoRanges))
     (fun _ s ↦ s!"the bytecode's slice: {argW s 5} words at {argW s 4}") "a.L.bytecode.length := stackArg 5",
-  .notChecked "BalanceCall.hole" "no check yet"]
+  .notChecked "BalanceCall.hole" "no check yet",
+  .notChecked "BalanceCall.rcOff" "no check yet"]
 
 /-- The `ProverState` at `prove_balance`'s entry: the eighth stack word. -/
 def balancePs (s : Stop) : BitVec 64 := BitVec.ofNat 64 (wordVal s (s.reg .rsp + BitVec.ofNat 64 64) 8)
@@ -87,11 +88,11 @@ def balancePreRs (s : Stop) : List (BitVec 64 × Nat) :=
   (s.reg .rsp + 8#64, 64) :: (s.reg .rdi, 120) :: (balancePs s, ProverAsm.Statement.TranscriptTier.psSize) :: psBlocks s (balancePs s)
 
 /-- `preRs m₀ a ++ [(rcAddr, rcSize)]`. -/
-def balanceRegions [Kraken.Labels] (s : Stop) : List (BitVec 64 × Nat) :=
+def balanceRegions [Host] (s : Stop) : List (BitVec 64 × Nat) :=
   balancePreRs s ++ [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)]
 
 /-- **`BalanceEntry rt S (s.σ R) a m₀`** by its parts, but `rt.Inv`, `S := buildStack`, `a.ps` read at `balancePs` (`psOf`). -/
-def balanceEntryParts [Kraken.Labels] (R : Rec) (s : Stop) : List (String × Bool) :=
+def balanceEntryParts [Host] (R : Rec) (s : Stop) : List (String × Bool) :=
   let ps := balancePs s
   [("df", dfB s), ("align", decide ((s.reg .rsp).toNat % 16 = 8)), ("rt", rtPreB R s (buildStack s)), ("result", mappedAtB s (s.reg .rdi) 120),
    ("top", decide ((s.reg .rsp).toNat + 72 ≤ 2 ^ 64)), ("args", mappedAtB s (s.reg .rsp + 8#64) 64),

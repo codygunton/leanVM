@@ -43,7 +43,7 @@ open ProverX64V3Clmul.Pool.Fixups (byteV movmsk_cmpeq_lt toNat_ofNat_toNat)
 
 /-- **How the scan ended**: at cell `k` (ghost `90`), `held`'s end `hi` in the frame's word `36`; the
 end reached and the check passed, or not reached and failed. -/
-def StopQ [Kraken.Labels] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
+def StopQ [Host] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg) (n j : Nat)
     (g : Nat → BitVec 64) (d : DataMem) : Prop :=
   ∃ k hi : Nat, g 90 = BitVec.ofNat 64 k ∧ k < 2 ^ 32 ∧ WordAt d (c.R + 36#64) 4 hi ∧
     (hi ≤ k ∧ HeldOk c p n j yp ∨ k < hi ∧ ¬ HeldOk c p n j yp)
@@ -59,7 +59,7 @@ end
 public section
 
 /-- The larger of two `u32`s, as the code computes it. -/
-theorem eval_max [Kraken.Labels] {E : Env} {a b : Sym} {lo hi : Nat}
+theorem eval_max [Host] {E : Env} {a b : Sym} {lo hi : Nat}
     (ha : a.eval E = BitVec.ofNat 64 hi) (hb : b.eval E = BitVec.ofNat 64 lo) (h1 : lo < 2 ^ 32)
     (h2 : hi < 2 ^ 32) :
     (Sym.ite (.and (.not (.cmp .ult .W32 a b)) (.not (.cmp .eq .W32 a b))) a b).eval E =

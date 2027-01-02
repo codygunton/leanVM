@@ -30,7 +30,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {S S' j : Nat} {rt : Runtime} {σ σ' σ0 : RtState} {tb p : BitVec 64} {m m' m0 : MachineData}
+variable [Host] {S S' j : Nat} {rt : Runtime} {σ σ' σ0 : RtState} {tb p : BitVec 64} {m m' m0 : MachineData}
 
 theorem hrkRegions_read {r : BitVec 64 × Nat} (h : r ∈ hrkReads) : r ∈ hrkRegions := List.mem_append_right _ h
 

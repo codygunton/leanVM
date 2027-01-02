@@ -21,7 +21,7 @@ namespace ProverAsm.Threads.Start
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64
 
 section
-variable [Kraken.Labels] {L : PoolLayout} {i : Nat} {tb box tp dp p wp np : BitVec 64} {nl num : Nat}
+variable [Host] {L : PoolLayout} {i : Nat} {tb box tp dp p wp np : BitVec 64} {nl num : Nat}
   {l : Label} {n : Nat}
 
 /-- A thread-local word of the start is in the thread's block (`StartTlsIn`), by its label and size. -/
@@ -48,14 +48,39 @@ theorem rec_dtors (hwa : StartWordsApart L i tb box tp dp p wp np nl num) :
   exact fun q hr ↦ hr.elim (fun h ↦ h1 _ List.mem_cons_self _ List.mem_cons_self q h)
     (fun h ↦ h1 _ (List.mem_cons_of_mem _ List.mem_cons_self) _ List.mem_cons_self q h)
 
-omit [Kraken.Labels] in
+/-- **The start's writes outside the record are off the record** (`StartWrO` against `RecW`): the thread's stack by
+`hrs` (the record is a block of the heap, the stack `pthread`'s mapping), the thread-local words, `DTORS`, the
+`errno` word and the count by `StartWordsApart.blocks`, the box by `StartWordsApart.reads`. So a walk that writes
+within `StartWrO` keeps the record's 12 bytes. -/
+theorem rec_off (hrs : ∀ q, RecW wp num q → ¬ InRange (L.stack i).1 (L.stack i).2 q)
+    (hwa : StartWordsApart L i tb box tp dp p wp np nl num) :
+    ∀ q, StartWrO L i tb box tp wp num q → ¬ RecW wp num q := by
+  have hb := hwa.blocks
+  unfold startBlocks at hb
+  have he := (List.pairwise_cons.1 (List.pairwise_cons.1 hb).2).1 _ (List.mem_cons_of_mem _ List.mem_cons_self)
+  have hm : [(wp + BitVec.ofNat 64 (workerBytes * num + workerThread), 8), (onceAddr wp num, 4)] ∈
+      startBlocks L i tb tp wp num := List.mem_cons_of_mem _ List.mem_cons_self
+  intro q h hr
+  rcases h with h | ⟨-, w, hw, h⟩ | h | h | h | h
+  · exact hrs q hr h
+  · exact rec_tls (l := w.1) (n := w.2) hwa hw q h hr
+  · rcases hr with hr | hr
+    · exact (hwa.reads _ hm _ List.mem_cons_self q hr).1 h
+    · exact (hwa.reads _ hm _ (List.mem_cons_of_mem _ List.mem_cons_self) q hr).1 h
+  · exact rec_tp hwa q hr (in_wide h (by decide))
+  · exact rec_dtors hwa q hr h
+  · rcases hr with hr | hr
+    · exact he _ List.mem_cons_self _ List.mem_cons_self q hr h
+    · exact he _ (List.mem_cons_of_mem _ List.mem_cons_self) _ List.mem_cons_self q hr h
+
+omit [Host] in
 /-- The record's `Once` word does not wrap (`StartRecord.noWrap`, its 12 bytes). -/
 theorem once_noWrap (h : NoWrap (wp + BitVec.ofNat 64 (workerBytes * num + workerThread)) 12) :
     NoWrap (onceAddr wp num) 4 := by
   unfold NoWrap onceAddr workerBytes workerThread workerOnce at *
   bv_omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The record's address (R13 from the bounds check) is its handle word's. -/
 theorem rec_addr : wp + BitVec.ofNat 64 num * 24#64 = wp + BitVec.ofNat 64 (workerBytes * num + workerThread) := by
   unfold workerBytes workerThread
@@ -75,7 +100,7 @@ theorem hd_arr (hsys : lib (Kraken.label! "syscall"))
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {sp box tp dp p wp np : BitVec 64} {num nl : Nat} {o : Nat → Nat} {M : Nat}
     (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
-    (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp)
+    (hFW : ∀ q, StartWrO L i (L.tb i) box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp)
     (htls : StartTlsIn L i (L.tb i)) (hap : StartStackApart L i rt sp box tp dp p wp np nl num)
     (hca : StartCountApart L i box tp dp p wp np nl num)
     (hwa : StartWordsApart L i (L.tb i) box tp dp p wp np nl num)
@@ -111,7 +136,7 @@ theorem hd_arr (hsys : lib (Kraken.label! "syscall"))
       InRange (L.tls i).1 (L.tls i).2 q := tls_in htls workerId_mem
   rcases wordO_upto hsys hsp hlib hy hG hcnt hown hFW hca
       (a := blockOf (L.tb i) (addrOf workerIdDtpoffLabel)) (len := 8) (fun q hq ↦ .inr (.inl (hid q hq)))
-      (fun q hq ↦ .inr (.inl (hid q hq))) (tls_dtors' hwa workerId_mem) (Ok₀ := HeadPc)
+      (fun q hq ↦ StartWrO.tls htls workerId_mem hq) (tls_dtors' hwa workerId_mem) (Ok₀ := HeadPc)
       hok (fun _ _ ↦ trivial)
       (tls12_run hkl hpc (by rw [hrax]; rfl) (tls_map f.tlsMap workerId_mem).1 (tls_map f.tlsMap workerId_mem).2)
       hp hmM hc
@@ -133,7 +158,7 @@ theorem hd_arr (hsys : lib (Kraken.label! "syscall"))
       InRange (L.tls i).1 (L.tls i).2 q := tls_in htls inTask_mem
   rcases wordO_upto hsys hsp hlib hy hG hcnt hown hFW hca
       (a := blockOf (L.tb i) (addrOf inTaskDtpoffLabel)) (len := 1) (fun q hq ↦ .inr (.inl (hit q hq)))
-      (fun q hq ↦ .inr (.inl (hit q hq))) (tls_dtors' hwa inTask_mem) (Ok₀ := HeadPc)
+      (fun q hq ↦ StartWrO.tls htls inTask_mem hq) (tls_dtors' hwa inTask_mem) (Ok₀ := HeadPc)
       hok (fun _ _ ↦ trivial)
       (tls13_run hkl hpc1 (by rw [hregs1, hrax]; rfl) (tls_map f1.tlsMap inTask_mem).1
         (tls_map f1.tlsMap inTask_mem).2)
@@ -212,7 +237,7 @@ theorem hd_cur (hsys : lib (Kraken.label! "syscall"))
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
     (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
-    (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp)
+    (hFW : ∀ q, StartWrO L i (L.tb i) box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp)
     (htls : StartTlsIn L i (L.tb i)) (hap : StartStackApart L i rt sp box tp dp p wp np nl num)
     (hca : StartCountApart L i box tp dp p wp np nl num)
     (hwa : StartWordsApart L i (L.tb i) box tp dp p wp np nl num)
@@ -242,7 +267,7 @@ theorem hd_cur (hsys : lib (Kraken.label! "syscall"))
   have hcu := tls_in htls current_mem
   rcases wordO_upto hsys hsp hlib hy hG hcnt hown hFW hca
       (a := blockOf (L.tb i) (addrOf currentDtpoffLabel)) (len := 8) (fun q hq ↦ .inr (.inl (hcu q hq)))
-      (fun q hq ↦ .inr (.inl (hcu q hq))) (tls_dtors' hwa current_mem) (Ok₀ := HeadPc)
+      (fun q hq ↦ StartWrO.tls htls current_mem hq) (tls_dtors' hwa current_mem) (Ok₀ := HeadPc)
       hok (fun _ _ ↦ trivial)
       (tls24_run hkl hat.pc (by rw [hrax]; rfl) (tls_map f.tlsMap current_mem).1 (tls_map f.tlsMap current_mem).2)
       hp hmM hc (hKi := KeptIn.a) with
@@ -284,7 +309,7 @@ theorem hd_cur (hsys : lib (Kraken.label! "syscall"))
   rcases rmw_upto hsys hsp r i n hlib hy hG hkl code27 incStep27.1 hsp27 hat2.pc hb27 hnw8
       (fun d hd j hj ↦ hy.mapped _ _ hd _ (.inr (LibcWitness.inRange_ofNat hj (by decide))) (hf2 j hj)) hp2 hm2M
       Lift.noReadOn_none hcnt hown hc2 (fun q hq hd ↦ (dtors_apart hwa).2.2 _ hd (in_wide hq (by decide))) with
-    hrun | ⟨m3', s3, hm3, hm3M, ⟨⟨hpc3, hregs3, hdf3, hmap3⟩, hkept3⟩, hp3, hoeq, d, hxd, hw3, hfl3, -, -, hd3⟩
+    hrun | ⟨m3', s3, hm3, hm3M, ⟨⟨hpc3, hregs3, hdf3, hmap3⟩, hkept3⟩, hp3, hoeq, d, hxd, hw3, hfl3, -, -, hd3, -⟩
   · exact .inl hrun
   have hole : o m3' ≤ x0 := by
     have hnm : n ≤ m := hp.1.1.1
@@ -343,9 +368,8 @@ theorem hd_once (hsys : lib (Kraken.label! "syscall"))
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {sp box tp dp p wp np : BitVec 64} {num nl : Nat} {o : Nat → Nat} {M : Nat}
     (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
-    (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp)
+    (hFW : ∀ q, StartWrO L i (L.tb i) box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp)
     (htls : StartTlsIn L i (L.tb i)) (hap : StartStackApart L i rt sp box tp dp p wp np nl num)
-    (hca : StartCountApart L i box tp dp p wp np nl num)
     (hwa : StartWordsApart L i (L.tb i) box tp dp p wp np nl num)
     (hG : Guard r i F R Lg (fun _ ↦ True) n n M) (hcnt : CountOn r i F tp o n M)
     (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
@@ -368,17 +392,15 @@ theorem hd_once (hsys : lib (Kraken.label! "syscall"))
         (∀ g, g ≠ .rax → g ≠ .rdi → g ≠ .rsi → reg s'.data g = reg s.data g) ∧ s'.data.df = s.data.df := by
   have hfl := stkFrame f.stack (o := 376) (len := 128) (by decide) (by decide)
   have hok : ∀ pc, HeadPc pc → StartPlace lib pc := fun _ ⟨k, j, hp, hj, he⟩ ↦ place_head hp hj he
-  have hin : ∀ q, InRange (onceAddr wp num) 4 q → RecW wp num q := fun _ h ↦ .inr h
-  -- 31: the `Once` word's load
-  rcases wordO_upto hsys hsp hlib hy hG hcnt hown hFW hca (a := onceAddr wp num) (len := 4)
-      (fun q hq ↦ .inr (.inr (.inr (.inr (.inr (.inl hq)))))) (fun q hq ↦ .inr (.inr (.inr (.inr (.inr (.inl hq))))))
-      (fun q hq ↦ rec_dtors hwa q (hin q hq)) (Ok₀ := HeadPc) hok (fun _ _ ↦ trivial)
+  -- 31: the `Once` word's load, read only
+  rcases roO_upto_st hsys hsp hlib hy hG hcnt hown (a := onceAddr wp num) (len := 4)
+      (fun q hq ↦ .inr (.inr (.inr (.inr (.inr (.inl hq)))))) (Ok₀ := HeadPc) hok (fun _ _ ↦ trivial)
       (once31_run hkl hat.pc (by
           rw [hr13, show BitVec.ofInt 64 (-8) = 0#64 - 8#64 by decide]
           unfold onceAddr workerBytes workerOnce
           bv_omega) honce.1 (once_noWrap hrn))
       hp hmM hc (hKi := KeptIn.a) with
-    hrun | ⟨m1, s1, hm1, hm1M, ⟨hpc1, hrax1, hregs1, hdf1, hmem1⟩, hp1, hc1, hd1⟩
+    hrun | ⟨m1, s1, hm1, hm1M, ⟨hpc1, hrax1, hregs1, hdf1, hmem1⟩, hp1, hc1, hd1, -, -⟩
   · exact .inl hrun
   have hat1 : HAt kl (sp - 376#64) p 32 s1 :=
     ⟨hpc1, (hregs1 .rsp (by decide)).trans hat.rsp, (hregs1 .r14 (by decide)).trans hat.r14,

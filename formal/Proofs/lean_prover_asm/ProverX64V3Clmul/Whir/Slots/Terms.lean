@@ -40,7 +40,7 @@ public section
 
 theorem lookN_named {N : Nat} {e : Tab} {g : Nat} (h : 100 ≤ g ∧ g < 100 + N) : lookN N e g = some [(0, .v (g - 100))] := ite_eq_left h
 
-theorem tabOf_sound [Kraken.Labels] {N : Nat} {env : Env} {b : Nat → BitVec 64} {σ : List (Nat × Sym)} {gs : List Nat} {e : Tab}
+theorem tabOf_sound [Host] {N : Nat} {env : Env} {b : Nat → BitVec 64} {σ : List (Nat × Sym)} {gs : List Nat} {e : Tab}
     (he : ∀ g l, lookN N e g = some l → env.vars g = den b l) {g : Nat} {l : List Term} (h : List.lookup g (tabOf N σ gs e) = some l) : gOf σ env g = den b l := by
   unfold tabOf at h
   induction gs with

@@ -49,9 +49,9 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {tb : BitVec 64} {m0 : MachineData} {gv : List Blk}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {tb : BitVec 64} {m0 : MachineData} {gv : List Blk}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The result stays if its bytes stay. -/
 theorem Res.keep {d d' : DataMem} (h : Res m0 gv d) (hw : NoWrap (reg m0 .rdi) 40)
     (h1 : ∀ p, InRange (reg m0 .rdi) 40 p → d'.get? p = d.get? p)

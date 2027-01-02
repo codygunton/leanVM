@@ -128,7 +128,7 @@ theorem jump_block {env : Env} {S0 S' : SState} {bt : List Directive} {kt : Nat}
 
 omit [Host] in
 /-- A register a block leaves as it found it. -/
-theorem reg_kept [Kraken.Labels] {env : Env} {S0 S' : SState} {m m' : MachineData} {r : Reg64}
+theorem reg_kept [Host] {env : Env} {S0 S' : SState} {m m' : MachineData} {r : Reg64}
     (hm : Match env S0 m) (hm' : Match env S' m') (h : S'.reg r = S0.reg r)
     (hs : (S0.reg r).isSome = true) : m'.regs.get64 r = m.regs.get64 r := by
   obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hs

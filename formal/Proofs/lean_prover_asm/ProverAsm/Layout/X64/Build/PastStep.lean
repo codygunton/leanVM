@@ -25,7 +25,7 @@ open ProverAsm.Commit.X64.Keep (FreshK)
 
 public section
 
-variable [Kraken.Labels] {rt₀ rt : Runtime} {S Sr : Nat} {σ0 σ σ2 : RtState} {T : Nat} {cold : Option Nat}
+variable [Host] {rt₀ rt : Runtime} {S Sr : Nat} {σ0 σ σ2 : RtState} {T : Nat} {cold : Option Nat}
     {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs}
   {m0 d d1 d2 : MachineData}
 

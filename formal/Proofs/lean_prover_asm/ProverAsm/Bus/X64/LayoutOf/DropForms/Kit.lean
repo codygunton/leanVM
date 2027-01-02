@@ -167,7 +167,7 @@ theorem key_off (b : BitVec 64) (X : Nat) :
   ac_rfl
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- `cmpq $0` with `je`. -/
 theorem c_eq0 {x : Sym} : (SBool.cmp .eq .W64 x (.lit 0)).eval env = decide ((x.eval env).toNat = 0) := by

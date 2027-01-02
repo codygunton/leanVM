@@ -31,7 +31,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The plan `transform` returned** for the last window of `2^b`, ghosts 52 to 56: `log_d` the codeword's log
 `N`, `num_ntts` `row_words`, `start` `log_inv_rate`, `deep_start` `deep`, `max_g` `maxG`; with `ResultAt`'s facts on
@@ -121,7 +121,7 @@ def JFree (rt : Runtime) (Sr : Nat) (σ0 : RtState) (T : Nat) (sc : Scratches) (
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {msg : List K} {m0 : MachineData}
 
 /-- A byte of the start's stack or return address is protected. -/
@@ -132,7 +132,7 @@ theorem prot_ret (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
   have := hRt.1.2.2 _ hsr
   rwa [eq_add_off] at this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A byte of the codeword's rows is the window's buffer's**: the word of row `r`, lane `l`, of the one window
 of the whole domain. -/
 theorem rows_inRange (buf : BitVec 64) {r l i : Nat}
@@ -157,7 +157,7 @@ theorem prot_below (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
     (hp : InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) p) : Prot σ0 T sc m0 p :=
   prot_ret h (by unfold scratchRet InRange at *; omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The plan's words** at `480` (`ResultAt`'s) as the loads of region 0 (the frame from `fragBase`), and the
 defer flag's byte at `520`. -/
 theorem res_loads {env : Env} (h0 : env.regions[0]? = some (Fragment.fragBase m0, 2888 + 8))

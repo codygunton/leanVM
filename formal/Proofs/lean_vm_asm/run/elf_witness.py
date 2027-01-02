@@ -70,13 +70,14 @@ private theorem lay_ok : lay.structuralOk vmX64ElfSpec = true :=
   structuralOk_of_linear vmX64ElfSpec lay
     (by decide +kernel) (by decide +kernel) (by decide +kernel) flat_bound linear_ok labels_unique
 
-instance host : Host := mkX64Host vmX64ElfSpec lay lay_ok
+/-- The host of the thread whose FS base is 0, as in `init`: the snapshot has no FS base. The code does not read it, and the theorems hold for each one. -/
+instance host : Host := mkX64Host vmX64ElfSpec lay lay_ok 0
 
 theorem livePlacement : AllPlaced ∧
     (∀ j (hj : j < vmX64ElfSpec.rodataSecs.length),
-      label vmX64ElfSpec.rodataSecs[j].1 = Int64.ofNat (lay.rodataAddrs.getD j 0)) ∧
-    (∀ l, Labels.gotSlot l = Int64.ofNat ((lay.lookupGot l).getD 0)) :=
-  X64ElfLayout.structuralOk_layout vmX64ElfSpec lay lay_ok
+      Kraken.label! vmX64ElfSpec.rodataSecs[j].1 = Int64.ofNat (lay.rodataAddrs.getD j 0)) ∧
+    (∀ l a, lay.lookupGot l = some a → Kraken.label! (gotLabel l) = Int64.ofNat a) :=
+  X64ElfLayout.structuralOk_layout vmX64ElfSpec lay lay_ok 0
 
 ''')
 
@@ -250,6 +251,7 @@ def snapshot_registers(out, snapshot):
                          for name, data in snapshot[f"vectors_{when}"].items())
 
     out.write(f'''def init : MachineData where
+  fsBase := 0
   regs := {{ {registers(entry)} }}
   zmms := {{ {zmms("entry")} }}
   status := {{ {status(eflags)} }}
@@ -257,6 +259,7 @@ def snapshot_registers(out, snapshot):
   dmem := memory
 
 private def observedReturn : MachineData where
+  fsBase := 0
   regs := {{ {registers(exit_)} }}
   zmms := {{ {zmms("exit")} }}
   status := {{ {status(xflags)} }}

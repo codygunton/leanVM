@@ -82,7 +82,7 @@ theorem restH_pn {hd : Header} {prog : List Op} {byPc : List (Nat × List RHint)
 /-! ## What phase H's cuts hold -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The witness's drop's facts** for the blocks `wbl`: the `Vec` at `240(%rsp)` within its
 capacities, `wbl` the blocks its drop frees, covering what it reads. -/
@@ -128,7 +128,7 @@ variable [Host] {c : SC}
 
 omit [Host] in
 /-- The witness's drop's facts in memory that agrees on the `Vec` and on the blocks. -/
-theorem WitOk.congr [Kraken.Labels] {d d' : DataMem} {wbl : List HeapBlock} (h : WitOk c d wbl)
+theorem WitOk.congr [Host] {d d' : DataMem} {wbl : List HeapBlock} (h : WitOk c d wbl)
     (h24 : AgreeAt d d' c.witA 24) (hag : ∀ b ∈ wbl, AgreeAt d d' b.1 b.2)
     (hnw : ∀ b ∈ wbl, NoWrap b.1 b.2) : WitOk c d' wbl := by
   obtain ⟨hok, hfree, hreads⟩ := h
@@ -149,7 +149,7 @@ theorem WitOk.congr [Kraken.Labels] {d d' : DataMem} {wbl : List HeapBlock} (h :
 
 omit [Host] in
 /-- The witness's drop's facts in memory that agrees everywhere. -/
-theorem WitOk.of_same [Kraken.Labels] {d d' : DataMem} {wbl : List HeapBlock} (h : WitOk c d wbl)
+theorem WitOk.of_same [Host] {d d' : DataMem} {wbl : List HeapBlock} (h : WitOk c d wbl)
     (heq : ∀ a, d'.get? a = d.get? a) : WitOk c d' wbl := by
   obtain ⟨hok, hfree, hreads⟩ := h
   obtain ⟨hF, hR, hOk⟩ := witness_congr (fun _ _ ↦ heq _) (fun _ _ _ _ ↦ heq _) hok
@@ -182,7 +182,7 @@ omit [Host] in
 /-- **The hint map's blocks and table, the witness's drop's facts**, in memory `d'` that agrees with
 `d` on the map's blocks, on `wbl`, and on the frame's bytes of the witness's `Vec` and the map's
 table. -/
-theorem tailFacts [Kraken.Labels] {d d' : DataMem} {wbl : List HeapBlock}
+theorem tailFacts [Host] {d d' : DataMem} {wbl : List HeapBlock}
     (hok : HintsTableOk d c.mapA) (hw : WitOk c d wbl) (hnw : ∀ b ∈ wbl, NoWrap b.1 b.2)
     (hagH : ProverAsm.Model.End.Agree d d' (ProverAsm.Model.End.hintsBlocks d c.mapA))
     (hagW : ∀ b ∈ wbl, AgreeAt d d' b.1 b.2)
@@ -228,7 +228,7 @@ theorem witA_field {A : Cut2} (hA0 : A.rs[0]? = some (17, fsz + 8))
   exact this
 
 omit [Host] in
-theorem ev_or [Kraken.Labels] (env : Env) (a b : Nat) :
+theorem ev_or [Host] (env : Env) (a b : Nat) :
     (Sym.bin .or .W64 (.var a) (.var b)).eval env = env.vars a ||| env.vars b := by
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
 
@@ -307,7 +307,7 @@ theorem h564_final (h : SHyp c) (hp : Placed code c.k) (hfree : FreeSpec c.rt c.
   exact errNames_final h hp hfree _ s1 (edge_step h hrs hA hb hm hpc (B := errNames)
     (P' := PErrNames c) (σs := [(29, .lit 1)]) (p := 6) (lim := []) (by decide +kernel) rfl
     (by decide +kernel) (fresh2_none (by decide +kernel)) (fun _ hq ↦ (List.not_mem_nil hq).elim)
-    (fun _ hq ↦ (List.not_mem_nil hq).elim) fun hb1 _ ↦ ⟨o, 1, hlead, rfl, by decide, hb1⟩)
+    (fun _ hq ↦ (List.not_mem_nil hq).elim) fun hb1 _ ↦ ⟨o, 1, ⟨hlead, fun h ↦ absurd h (by decide)⟩, rfl, by decide, hb1⟩)
 
 /-- **After the instructions' buffer's `free`**: the witness dropped, then `h564`. -/
 theorem h561_final (h : SHyp c) (hp : Placed code c.k) (C : StartCalleesCore c.rt c.S c.H) :
@@ -469,7 +469,7 @@ theorem tail_final (h : SHyp c) (hp : Placed code c.k) (C : StartCalleesCore c.r
         simp only [List.mem_singleton] at hq; subst hq; exact ⟨rfl, .inr (by change i < 320; omega)⟩))
       (fun i h1 h2 ↦ hsame _ (frame_not_in h hrs hA.fixed (by omega) fun q hq ↦ by
         simp only [List.mem_singleton] at hq; subst hq; exact ⟨rfl, .inl (by change 328 ≤ i; omega)⟩))
-    exact ⟨o, 1, _, hlead, rfl, by decide, by rw [hHB]; exact hb1, hok1, hwit1⟩
+    exact ⟨o, 1, _, ⟨hlead, fun h ↦ absurd h (by decide)⟩, rfl, by decide, by rw [hHB]; exact hb1, hok1, hwit1⟩
   · -- Past the checks: `h649`, memory as at `tail` (the `orq` writes `0` over `0`).
     have hc1 : (SBool.cmp .eq .W64 (.bin .shr .W64 (.load 2 128 8) (.lit 32)) (.lit 0)).eval
         (tail.envAt c.k g s.data) = true := hc.1
@@ -573,7 +573,6 @@ theorem tail_final (h : SHyp c) (hp : Placed code c.k) (C : StartCalleesCore c.r
 /-! ## Past the checks: the names' buffer freed (649 to 669) -/
 
 section
-variable [Kraken.Labels]
 
 /-- **The hint map at `a` holds `byPc`**, as `Program::new` reads it: `MapHolds` unless the table is
 the empty singleton (`mask` `0`), whose entries are none. -/
@@ -598,7 +597,7 @@ def P669 (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 end
 
 omit [Host] in
-theorem MapOk.of_holds [Kraken.Labels] {d : DataMem} {a : BitVec 64} {byPc : List (Nat × List RHint)}
+theorem MapOk.of_holds [Host] {d : DataMem} {a : BitVec 64} {byPc : List (Nat × List RHint)}
     (h : MapHolds c d a byPc) : MapOk c d a byPc := by
   refine ⟨fun _ ↦ h, fun hm ↦ ?_⟩
   obtain ⟨ctrl, t, mp, hraw, hrep, hok, hitems, -⟩ := h
@@ -609,7 +608,7 @@ theorem MapOk.of_holds [Kraken.Labels] {d : DataMem} {a : BitVec 64} {byPc : Lis
 
 omit [Host] in
 /-- The hint map (`MapOk`) and its blocks in memory that agrees on its 48 bytes and its blocks. -/
-theorem MapOk.frame [Kraken.Labels] {d d' : DataMem} {a : BitVec 64} {byPc : List (Nat × List RHint)}
+theorem MapOk.frame [Host] {d d' : DataMem} {a : BitVec 64} {byPc : List (Nat × List RHint)}
     (h : MapOk c d a byPc) (hhdr : AgreeAt d d' a 48)
     (hbl : ProverAsm.Model.End.Agree d d' (ProverAsm.Model.End.hintsBlocks d a))
     (hok : HintsTableOk d a) :

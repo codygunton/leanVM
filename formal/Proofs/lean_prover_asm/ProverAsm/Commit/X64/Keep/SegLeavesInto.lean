@@ -66,8 +66,8 @@ theorem BlockCalls.confined {rt' : Runtime} {Sl Sh Sm : Nat} (hbl : rt'.budget �
 /-- `absorb`'s own steps, under the confined step relation. -/
 theorem liftO_confined {rt' : Runtime} {Rd Wr : BitVec 64 → Prop} (hRd : ∀ q, blockRd S m0 st np first xs q → Rd q)
     (hWr : ∀ q, blockWr S m0 st np first xs q → Wr q) : LiftO S m0 (step0In Host.exe rt' Rd Wr) := fun _ _ hs ↦
-  .inl (step1Acc_iff.mp
-    (Kraken.Effects.AllAcc.mono (fun q hq ↦ hRd q (leadRd_block hq)) (fun q hq ↦ hWr q (.inl hq)) hs))
+  .step _ _ (.inl (step1Acc_iff.mp
+    (Kraken.Effects.AllAcc.mono (fun q hq ↦ hRd q (leadRd_block hq)) (fun q hq ↦ hWr q (.inl hq)) hs))) fun _ h ↦ .done _ h
 
 /-- **From the claimed block to `complete`'s entry in an uncut tree**, under any step relation that takes `absorb`'s own
 steps and has its callees' contracts: the machine gets to `complete`'s entry, every return of `complete` in

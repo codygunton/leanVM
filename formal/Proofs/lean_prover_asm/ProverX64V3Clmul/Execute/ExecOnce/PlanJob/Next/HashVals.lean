@@ -64,7 +64,7 @@ theorem and_even {n : Nat} :
     exact fun h _ ↦ h
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- **`Fold`'s product**: its halves xored. -/
 theorem foldK_eval {x : Sym} {n : Nat} (hx : x.eval E = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) :

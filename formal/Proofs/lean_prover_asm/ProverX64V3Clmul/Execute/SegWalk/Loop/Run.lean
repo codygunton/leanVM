@@ -244,7 +244,7 @@ theorem Pass.walk_err (pass : Pass c a s0) {e : ProverAsm.Model.Execute.ExecErro
   pass.rel.2 _ (Walk.fail pass.head pass.notReached hy)
 
 /-- **The room at the head of a pass**: for its hints' looks and its instruction, and the Keccak steps' list is short, if the run needs it. -/
-theorem Pass.roomAt [Kraken.Labels] {E : RunCfg} (pass : Pass c a s0) (hCI : CallIn E c a) :
+theorem Pass.roomAt [Host] {E : RunCfg} (pass : Pass c a s0) (hCI : CallIn E c a) :
     Room E s0.mem (c.plan.readsAt s0.r.pc + 6) 64 ∧ (AnyStop E ∨ s0.ks.size ≤ maxSteps) :=
   ⟨hCI.room.imp_right fun h ↦ (h _ pass.rel.1 pass.head pass.lim).1, hCI.room.imp_right fun h ↦ (h _ pass.rel.1 pass.head pass.lim).2⟩
 
@@ -322,7 +322,7 @@ theorem state_eta {st : MachineState} {pc : Int64} (h : st.pc = pc) : st = ⟨st
   cases st; simp only at h; subst h; rfl
 
 section
-variable [Kraken.Labels] {c : Ctx} {a : Start} {s s' : LS} {eb : List Region} {m m' : MachineData}
+variable [Host] {c : Ctx} {a : Start} {s s' : LS} {eb : List Region} {m m' : MachineData}
 
 /-- **An error off the blocks of `TABLE` built since the entry**: a step from `s` whose error
 blocks `eb` are none of `TABLE`'s new ones in the step are none of those built since the entry
@@ -377,6 +377,14 @@ section
 variable [Host] {E : RunCfg} {k : Nat} {c : Ctx} {a : Start} {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime}
   {S : Nat}
 
+/-- **The model at a hint handler's entry**: the cache is sound, and the segment has room for what the hint and an op add. -/
+theorem hint_model (hCI : CallIn E c a) {s0 s : LS} {l : HintList} {i : Nat} (hi : i < l.hints.length) (pass : Pass c a s0) (hl : c.plan.lists s0.r.pc = some l)
+    (hup : hintsUpTo l.hints i s0.r s0.mem = .ok (s.r, s.mem)) : MemOk a s.r s.mem ∧ Room E s.mem (l.hints[i].1.reads + 6) 64 :=
+  ⟨pass.mem.hints hup, (pass.roomAt hCI).1.imp_right fun hr ↦ by
+    have hr' : ProverAsm.Model.Segments.RoomIn s0.mem ((l.hints.map fun x ↦ x.1.reads).sum + 6) 64 := by
+      rw [← hintsAt_of hl]; exact hr
+    exact hint_room hi hr' hup⟩
+
 /-- **A hint handler**: from its entry, the next hint or the error exit. -/
 theorem hint_step (hok : ∀ t : Fin 16, HintOk E K LK rt S t) (hpl : Placed SegmentsSegment.code k)
     (hc : c.Is K LK rt S) (hCI : CallIn E c a) {s0 : LS} {i : Nat} {st : MachineState} (hH : HintSt k c a s0 i st) :
@@ -386,12 +394,8 @@ theorem hint_step (hok : ∀ t : Fin 16, HintOk E K LK rt S t) (hpl : Placed Seg
   rw [state_eta hpc]
   have hown : s.mem.seg.own = a.x0.2.2.1.own := (hintsUpTo_grows hup).1.trans pass.own
   have hregs := hintsUpTo_regs hup
-  have hM : MemOk a s.r s.mem := pass.mem.hints hup
-  have hroom : Room E s.mem (h.reads + 6) 64 := (pass.roomAt hCI).1.imp_right fun hr ↦ by
-    have hr' : ProverAsm.Model.Segments.RoomIn s0.mem ((l.hints.map fun x ↦ x.1.reads).sum + 6) 64 := by
-      rw [← hintsAt_of hl]; exact hr
-    have := hint_room hi hr' hup
-    rwa [hh] at this
+  obtain ⟨hM, hroom⟩ := hint_model hCI hi pass hl hup
+  rw [hh] at hroom
   refine (hok ⟨hintTag h, hintTag_lt h⟩ k hpl c s i l.hints.length _ _ h sid st.data hc rfl
     pre (hCI.loopIn pre.on acc.toAcc hM) hroom).monoR fun st' hpost ↦ ?_
   rcases hpost with ⟨hkeep, ⟨hpc', s', hon', hstp, hrun, hks', hrows', hold⟩ |
@@ -441,12 +445,12 @@ theorem hints_run (hP : Pieces E K LK rt S k) (hok : ∀ t : Fin 16, HintOk E K 
       · exact .done _ (.inr (.inr h1))
     · exact .done _ (.inr (.inr h0))
 
-/-- **An op handler**: from its entry, the back edge or the error exit. -/
-theorem op_step (hok : ∀ t : Fin 6, OpOk E K LK rt S t) (hpl : Placed SegmentsSegment.code k)
-    (hc : c.Is K LK rt S) (hCI : CallIn E c a) {s0 : LS} {st : MachineState} (hO : OpSt k c a s0 st) :
-    Eventually E.tr (fun st ↦ BackSt k c a s0 st ∨ ErrSt k c a st ∨ E.Stp st) st := by
-  obtain ⟨s, m1, r1, op, pass, hf, hr1, hp1, hn1, hop, hfrom, hks, pre, acc, hpc⟩ := hO
-  rw [state_eta hpc]
+/-- **The model at an op handler's entry**: after the pass's hints and the cover of the powers, the op's model state (`OpModel`), and room for what it adds. -/
+theorem op_model (hCI : CallIn E c a) {s0 s : LS} {m1 : SegMem GPow} {r1 : Run} (pass : Pass c a s0) (hf : (c.plan.hintsAt s0.r.pc).foldlM hintStepS s0.r s0.mem = .ok (r1, m1))
+    (hr1 : m1.seg.rows = s0.mem.seg.rows) (hp1 : m1.seg.pending = s0.mem.seg.pending) (hn1 : m1.seg.nbump = s0.mem.seg.nbump) (hfrom : (s.mem, s.r) = opFrom m1 r1) (hks : s.ks = s0.ks)
+    (hpc : s.r.pc + 1 < 2 ^ 32) :
+    MemOk a s.r s.mem ∧ CountsFit (cellBumps * (maxSteps - (s0.r.steps + 1)) + cellBumps) s.mem ∧ OpModel s ∧ Room E s.mem 6 64 ∧ (AnyStop E ∨ s.ks.size ≤ maxSteps) ∧
+      ∀ i, s.r.bytecodeCount i ≤ s0.r.steps + 1 := by
   have hm0 : s.mem = (opFrom m1 r1).1 := (Prod.mk.inj hfrom).1
   have hm : s.mem = m1.gGrow (max (r1.pc + 2) r1.fp) := hm0
   have hr : s.r = (opFrom m1 r1).2 := (Prod.mk.inj hfrom).2
@@ -461,8 +465,6 @@ theorem op_step (hok : ∀ t : Fin 6, OpOk E K LK rt S t) (hpl : Placed Segments
     have := pass.counts i
     rw [← hregs.2.2.2] at this
     split <;> omega
-  have hown : s.mem.seg.own = a.x0.2.2.1.own := by
-    rw [hm]; exact (gGrow_grows m1 _).1.trans ((fold_grows hf).1.trans pass.own)
   have hrows : ∀ t, s.mem.seg.rows t ≤ s.r.steps := fun t ↦ by
     rw [hm, gGrow_rows, hr1, hsteps]; exact pass.rows t
   -- The hints and the g-power cover raise no count: the pass's room, `cellBumps` per step left.
@@ -479,7 +481,7 @@ theorem op_step (hok : ∀ t : Fin 6, OpOk E K LK rt S t) (hpl : Placed Segments
     ⟨hsteps ▸ pass.lim, hrows, by
       rw [Drained, hm, gGrow_pending, gGrow_nbump, hp1, hn1]; exact pass.drained,
       hroom.mono (by have := three_le_cellBumps; omega), hsteps ▸ hcounts _,
-      by have := pre.on.held.plan.fits; have := pre.pcLt; omega,
+      hpc,
       hroom.mono (Nat.le_add_left _ _)⟩
   have hroomE : Room E s.mem 6 64 := (pass.roomAt hCI).1.imp_right fun hr ↦ by
     have h1 : ProverAsm.Model.Segments.RoomIn m1 6 64 := hints_room _ (hr.mono (Nat.le_of_eq (Nat.add_comm _ _)) (Nat.le_refl _)) hf
@@ -490,6 +492,22 @@ theorem op_step (hok : ∀ t : Fin 6, OpOk E K LK rt S t) (hpl : Placed Segments
     · exact .refl _
     · exact .abandon _
   have hlanes : AnyStop E ∨ s.ks.size ≤ maxSteps := hks ▸ (pass.roomAt hCI).2
+  exact ⟨hM, hroom, hmodel, hroomE, hlanes, hcounts⟩
+
+/-- **An op handler**: from its entry, the back edge or the error exit. -/
+theorem op_step (hok : ∀ t : Fin 6, OpOk E K LK rt S t) (hpl : Placed SegmentsSegment.code k)
+    (hc : c.Is K LK rt S) (hCI : CallIn E c a) {s0 : LS} {st : MachineState} (hO : OpSt k c a s0 st) :
+    Eventually E.tr (fun st ↦ BackSt k c a s0 st ∨ ErrSt k c a st ∨ E.Stp st) st := by
+  obtain ⟨s, m1, r1, op, pass, hf, hr1, hp1, hn1, hop, hfrom, hks, pre, acc, hpc⟩ := hO
+  rw [state_eta hpc]
+  have hm0 : s.mem = (opFrom m1 r1).1 := (Prod.mk.inj hfrom).1
+  have hm : s.mem = m1.gGrow (max (r1.pc + 2) r1.fp) := hm0
+  have hr : s.r = (opFrom m1 r1).2 := (Prod.mk.inj hfrom).2
+  have hregs := fold_regs _ _ _ hf
+  have hsteps : s.r.steps = s0.r.steps := by rw [hr]; exact hregs.2.2.1
+  have hown : s.mem.seg.own = a.x0.2.2.1.own := by
+    rw [hm]; exact (gGrow_grows m1 _).1.trans ((fold_grows hf).1.trans pass.own)
+  obtain ⟨hM, hroom, hmodel, hroomE, hlanes, hcounts⟩ := op_model hCI pass hf hr1 hp1 hn1 hfrom hks (by have := pre.on.held.plan.fits; have := pre.pcLt; omega)
   have hrun_eq : ∀ x, runOpS c.plan s.ks s.r op s.mem = x →
       runOpS c.plan s0.ks (opFrom m1 r1).2 c.plan.prog[r1.pc]! (opFrom m1 r1).1 = x := by
     intro x hx
@@ -553,7 +571,7 @@ theorem op_step (hok : ∀ t : Fin 6, OpOk E K LK rt S t) (hpl : Placed Segments
     swap
     · rw [runOpS_counts c.plan s.ks s.r op s.mem _ _ hrun]; exact hcounts i
     have := hrows'.1 t
-    have := hrows t
+    have := hmodel.rows t
     omega
   · exact .inr (.inl ⟨hpc', s', eb, hon', acc.toAcc.step pre.on hown hstp, herr,
       ⟨_, pass.walk_err (step_opErr pass.lim pass.notAbandoned hf (hrun_eq _ hrun))⟩,

@@ -55,9 +55,9 @@ end
 public section
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ofNat_inj' {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) : BitVec.ofNat 64 a = BitVec.ofNat 64 b ↔ a = b :=
   ⟨fun h ↦ by
     have := congrArg BitVec.toNat h
@@ -133,7 +133,7 @@ theorem q4_ev {d a b : Nat} (hd : (E.vars 225).toNat % 2 ^ 32 = d) (ha : (E.vars
     omega
   · rintro rfl; rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mul_ofNat (a b : Nat) : BinOp.apply .mul .W64 (BitVec.ofNat 64 a) (BitVec.ofNat 64 b) = BitVec.ofNat 64 (a * b) :=
   ProverX64V3Clmul.Trace.mul_apply a b
 
@@ -170,9 +170,9 @@ end
 /-! ## The model -/
 
 section
-variable [Kraken.Labels] {c : Ctx} {X : PredX} {a : List Arg}
+variable [Host] {c : Ctx} {X : PredX} {a : List Arg}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A serial piece's rows are its steps. -/
 theorem reaches_of_rows {S Er α : Type} {I : Interp S Er} {row : S → α} {s t : S} {rs : List α}
     (h : ReachRows I row s t rs) : Reaches I s t := by
@@ -201,7 +201,7 @@ theorem _root_.ProverX64V3Clmul.Execute.SegRun.Top.Serial.PredM.args (hM : PredM
   rw [hM.f1Len]
   exact (predictArgs_some ha x hx).1
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The qualification, spelled out. -/
 theorem qual_iff {n nf0 heap0 segs : Nat} {p : Prediction Arg} : qualifies p n nf0 heap0 segs ProverAsm.Model.Execute.maxCells = true ↔
     (2 ≤ segs ∧ p.at2.fp + (n - 3 + 1) * p.stride ≤ nf0) ∧ p.dnf = heap0 ∧ reach p n < 2 ^ 28 := by

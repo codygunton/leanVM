@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Table.Small.TailTabs
 public import ProverAsm.Bus.X64.Table.Small.GrpLoop
+import ProverAsm.Heavy
 
 /-!
 # `table_sumcheck::message_small`: the message from the two sums
@@ -36,9 +37,9 @@ def tailL : List (Nat × Nat) := [(8, 40), (88, 248), (440, 760), (776, 1384)]
 
 end
 
-theorem tailChain_ok : tailChain.any (sameT · outTab) = true := by decide +kernel
+theorem tailChain_ok : tailChain.any (sameT · outTab) = true := by heavy_decide
 
-theorem laneSum_op : ∀ c < 3, (laneSum 48 c true).all (fun t ↦ t.1 = 0) = true ∧ (laneSum 56 c true).all (fun t ↦ t.1 = 0) = true := by decide +kernel
+theorem laneSum_op : ∀ c < 3, (laneSum 48 c true).all (fun t ↦ t.1 = 0) = true ∧ (laneSum 56 c true).all (fun t ↦ t.1 = 0) = true := by heavy_decide
 
 theorem eqFr_lt : ∀ e ∈ eqFr, e.2.length = 4 ∧ ∀ j < 4, ∀ i, e.2.getD j none = some i → i < 24 := by decide
 
@@ -111,7 +112,7 @@ def Known (p : Ph) (bs : List (BitVec 64 × Nat)) (ks : List (RegMm × List Sym)
 
 /-- **One segment with known vector registers.** -/
 theorem seg_known {Rd Wr : BitVec 64 → Prop} {p : Ph} {bs : List (BitVec 64 × Nat)} {i j : Nat} {m0 : MachineData} {vl vl' : List RegMm} {b : Nat → BitVec 64} {tab tab' : Tab}
-    {ks ks' : List (RegMm × List Sym)} {cand : List Loc} (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) (hp : Placed code k) (hin : p.In Rd Wr bs)
+    {ks ks' : List (RegMm × List Sym)} {cand : List Loc} (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s) (hp : Placed code k) (hin : p.In Rd Wr bs)
     (h : PSt p bs k i m0 vl b tab st) (hk : Known p bs ks st.data) (hlit : ks'.all (fun q ↦ q.2.all closedV) = true)
     (hc : segK p i j vl vl' ks ks' cand tab = some tab') {R : MachineState → Prop}
     (cont : ∀ st', PSt p bs k j m0 vl' b tab' st' → Known p bs ks' st'.data → Eventually tr R st') : Eventually tr R st := by
@@ -149,7 +150,7 @@ theorem seg_known {Rd Wr : BitVec 64 → Prop} {p : Ph} {bs : List (BitVec 64 ×
   · cases hc
 
 /-- **The message from the two sums.** -/
-theorem tail_step (hlift : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → tr s P) (hp : Placed code k) (h : AtS x k 578 st) (htb : TblAt smallTbl x)
+theorem tail_step (hlift : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → Eventually tr P s) (hp : Placed code k) (h : AtS x k 578 st) (htb : TblAt smallTbl x)
     (hR : ∀ a, x.R a → st.data.dmem.get? a = x.m0.dmem.get? a) {E F Q : BitVec 64} (oE : WObj x E 192) (aE : E.toNat % 32 = 0) (hc : reg st.data .rcx = E)
     (oF : Obj x F 96) (hF : rdF x st.data (fL 760 0) = F) (oQ : WObj x Q 48) (hQ : reg st.data .rbx = Q) (ap : Apart E 192 Q 48)
     {f0 fq : Nat → F192} {kc : F192} (v0 : VecW st.data.dmem E f0) (hq : EqS x st.data fq) (hk : ∀ c < 3, WAt st.data.dmem (off F 72) (8 * c) (limb kc c))

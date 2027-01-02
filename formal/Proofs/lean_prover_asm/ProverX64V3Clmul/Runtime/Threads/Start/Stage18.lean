@@ -142,7 +142,7 @@ theorem adv_atHooks (hsys : lib (Kraken.label! "syscall"))
     {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}
     (hL : StartLibs lib Call Spawn rt L.errnoOff B K Lg)
     (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
-    (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
+    (hFW : ∀ q, StartWrO L i tb box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num)
     (hca : StartCountApart L i box tp dp p wp np nl num) (hba : StartBoxApart box dp p np nl)
     (hwa : StartWordsApart L i tb box tp dp p wp np nl num) (htbL : tb = (L.tb i))
@@ -274,7 +274,7 @@ theorem adv_atHooks (hsys : lib (Kraken.label! "syscall"))
             (tls_at hL.tls hy' hL.tlsLib hL.tls_ne_sys
               (fun g _ g' st' o hpc hS ↦ (hL.spawnOff _ _ _ _ _ _ hS).2.1 hpc) (fun g h ↦ hL.ok g h.1) hstko
               (fun q hq hc ↦ hq.elim (fun hF ↦ hFW q (.inl (hsite.stk q hc)) hF) fun h ↦ h.1 hc) hEo
-              (fun q hq he ↦ hq.elim (fun hF ↦ hFW q (.inr (.inr (.inr (.inr (.inr (.inr (.inr he))))))) hF)
+              (fun q hq he ↦ hq.elim (fun hF ↦ hFW q (.inr (.inr (.inr (.inr (.inr he))))) hF)
                 fun h ↦ h.2.1 he) hsite hce5
               (fun g d _ hd ↦ by
                 have hm := common4.roMapped.1 spawnHooksTlsIndexLabel hcur
@@ -336,7 +336,7 @@ theorem adv_atHooks (hsys : lib (Kraken.label! "syscall"))
       blockOf (L.tb i) (addrOf spawnHooksDtpoffLabel) := by
     rw [hrax7, ← hcell, hr147]; rfl
   rcases word_upto hsys hsp hlib hy hG hcnt hown hFW hca (a := blockOf (L.tb i) (addrOf spawnHooksDtpoffLabel))
-      (len := 9) (fun q hq ↦ .inr (.inl (hcellT q hq))) (fun q hq ↦ .inr (.inl (hcellT q hq)))
+      (len := 9) (fun q hq ↦ .inr (.inl (hcellT q hq))) (fun q hq ↦ StartWrO.tls htls hh0 hq)
       (fun q hq ↦ hwa.tls_dtors _ hh0 q hq) (Ok₀ := CodePc) (fun _ h ↦ h) (fun _ _ ↦ trivial)
       (Hooks.state15_run hkh hat7.pc hax7 hcellM.1 hcellM.2) hp7 hm7M hc7 (hKi := KeptIn.a) with
     hrun | ⟨m8, s8, hm8, hm8M, ⟨hpc8, hrax8, hrg8, hdf8, hmem8⟩, hp8, hc8, hd8⟩

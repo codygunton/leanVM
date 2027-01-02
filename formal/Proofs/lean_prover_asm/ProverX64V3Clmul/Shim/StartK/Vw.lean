@@ -31,9 +31,10 @@ open ProverX64V3Clmul.Shim.Callees.VecWith (VwSpecAl)
 `ALLOC_FAILED` (the capacity word all ones, the status `4` at byte `8`), or the `Vec` of capacity
 `n` and length `0`, its pointer the dangling `al` for `n = 0`, else a new block of `size · n`
 bytes. -/
-def VwOut (al size : Nat) (n : BitVec 64) (d : DataMem) (out : BitVec 64) (new : List HeapBlock) :
+def VwOut [Host] (al size : Nat) (n : BitVec 64) (d : DataMem) (out : BitVec 64) (new : List HeapBlock) :
     Prop :=
-  (word d out = BitVec.ofNat 64 (2 ^ 64 - 1) ∧ BytesAt d (out + 8#64) [4, 0, 0, 0] ∧ new = []) ∨
+  (word d out = BitVec.ofNat 64 (2 ^ 64 - 1) ∧ BytesAt d (out + 8#64) [4, 0, 0, 0] ∧ new = [] ∧
+      (size * n.toNat + al ≤ 2 ^ 63 → Host.refuses)) ∨
     (word d out = n ∧ word d (out + 16#64) = 0#64 ∧
       ((n.toNat = 0 ∧ word d (out + 8#64) = BitVec.ofNat 64 al ∧ new = []) ∨
         (n.toNat ≠ 0 ∧ word d (out + 8#64) ≠ 0 ∧ (word d (out + 8#64)).toNat % al = 0 ∧
@@ -76,7 +77,7 @@ theorem obj_frame (h : SHyp c) {σ : RtState} {d : MachineData} (hn : RtNow c.rc
 theorem vw_new {al size : Nat} (hsz : 0 < size) {σ σ' : RtState} {m m' : MachineData}
     {out n : BitVec 64}
     (hres : (word m'.dmem out = BitVec.ofNat 64 (2 ^ 64 - 1) ∧
-        BytesAt m'.dmem (out + 8#64) [4, 0, 0, 0] ∧ σ'.live = σ.live) ∨
+        BytesAt m'.dmem (out + 8#64) [4, 0, 0, 0] ∧ σ'.live = σ.live ∧ (size * n.toNat + al ≤ 2 ^ 63 → Host.refuses)) ∨
       (word m'.dmem out = n ∧ word m'.dmem (out + 16#64) = 0#64 ∧
         ((n.toNat = 0 ∧ word m'.dmem (out + 8#64) = BitVec.ofNat 64 al ∧ σ'.live = σ.live) ∨
           (n.toNat ≠ 0 ∧ word m'.dmem (out + 8#64) ≠ 0 ∧ (word m'.dmem (out + 8#64)).toNat % al = 0 ∧
@@ -87,8 +88,8 @@ theorem vw_new {al size : Nat} (hsz : 0 < size) {σ σ' : RtState} {m m' : Machi
       (∀ b ∈ new, 0 < b.2 ∧ ∀ i < b.2,
         σ.own (b.1 + BitVec.ofNat 64 i) ∨ (m.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone) ∧
       VwOut al size n m'.dmem out new := by
-  rcases hres with ⟨h1, h2, h3⟩ | ⟨h1, h2, ⟨h3, h4, h5⟩ | ⟨h3, h4, h5, h6, h7, h8⟩⟩
-  · exact ⟨[], h3, List.nodup_nil, fun _ hb ↦ (List.not_mem_nil hb).elim, .inl ⟨h1, h2, rfl⟩⟩
+  rcases hres with ⟨h1, h2, h3, hrf⟩ | ⟨h1, h2, ⟨h3, h4, h5⟩ | ⟨h3, h4, h5, h6, h7, h8⟩⟩
+  · exact ⟨[], h3, List.nodup_nil, fun _ hb ↦ (List.not_mem_nil hb).elim, .inl ⟨h1, h2, rfl, hrf⟩⟩
   · exact ⟨[], h5, List.nodup_nil, fun _ hb ↦ (List.not_mem_nil hb).elim,
       .inr ⟨h1, h2, .inl ⟨h3, h4, rfl⟩⟩⟩
   · refine ⟨[_], h8, List.nodup_singleton _, fun b hb ↦ ?_, .inr ⟨h1, h2, .inr ⟨h3, h4, h5, h6, rfl⟩⟩⟩

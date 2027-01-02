@@ -25,8 +25,8 @@ variable [Host] {k : Nat}
 
 /-- Copy `0` as a `CopyGoal`. -/
 theorem copy0_goal (hp : Placed code k) : CopyGoal 0 (k + b9Offset) (k + b17Offset) := by
-  intro F W buf st hpc hrsp hfrM hfrN hrax hrbx hWM hWN hbuf
-  refine (copy0_run hp hpc hrsp hfrM hfrN hrax hrbx hWM hWN hbuf).mono fun st' h ↦ ?_
+  intro F W buf st hpc hrsp hfrM hfrN hrax hrbx hWM hWN hnull hbuf
+  refine (copy0_run hp hpc hrsp hfrM hfrN hrax hrbx hWM hWN hnull hbuf).mono fun st' h ↦ ?_
   refine h.imp id fun ⟨h1, h2, h3, h4, h5, h6, h7⟩ ↦ ⟨h1, h2, h3, h4, h5, fun e he ↦ ?_, h7⟩
   simpa only [Nat.mul_zero, Nat.zero_add] using h6 e he
 
@@ -69,9 +69,9 @@ theorem alloc_copy {rt : Runtime} {S' : Nat} (hmal : MallocSpec rt S') {c kT kE 
   have hrbx1 : reg st1.data .rbx = W := (hsv1.1 .rbx rfl).trans hrbx
   have hWM1 : Mapped st1.data.dmem W 38400 := fun i hi ↦
     hsv1.2 _ (hW _ (inRange_add (by decide) hi)).1 (hWM i hi)
-  rcases ha with ⟨h0, -⟩ | ⟨hne, hh, hl⟩
+  rcases ha with ⟨h0, -, href⟩ | ⟨hne, hh, hl⟩
   · -- A null block: `handle_error`.
-    exact (skipStop_of hs hpc1' h0 ((hcopy hpc1' hrsp1' hfrM1 hfrN rfl hrbx1 hWM1 hWN (fun h ↦ absurd h0 h)).mono
+    exact (skipStop_of hs hpc1' h0 href ((hcopy hpc1' hrsp1' hfrM1 hfrN rfl hrbx1 hWM1 hWN (fun _ ↦ href) (fun h ↦ absurd h0 h)).mono
       fun _ h ↦ (h.resolve_right fun h' ↦ h'.1 h0).2)).mono fun _ h ↦ .inl h
   set buf := reg st1.data .rax with hbufDef
   have h12800 : (reg st.data .rdi).toNat = 12800 := by rw [hrdi]; rfl
@@ -88,7 +88,7 @@ theorem alloc_copy {rt : Runtime} {S' : Nat} (hmal : MallocSpec rt S') {c kT kE 
       · exact h1 h
       · exact not_isNone_of_isSome h2 h
       · exact h
-  refine (hcopy hpc1' hrsp1' hfrM1 hfrN rfl hrbx1 hWM1 hWN fun _ ↦ ⟨hbM, hbN, hap⟩).mono
+  refine (hcopy hpc1' hrsp1' hfrM1 hfrN rfl hrbx1 hWM1 hWN (fun h ↦ absurd h hne) fun _ ↦ ⟨hbM, hbN, hap⟩).mono
     fun st2 h ↦ h.imp (fun h ↦ absurd h.1 hne) fun ⟨_, hpc2, hreg2, hk2, hso2, hw2, hdf2⟩ ↦ ?_
   have hown1 : ∀ p, InRange buf 12800 p → ¬ σ1.own p := fun p hp ↦ by
     obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hp

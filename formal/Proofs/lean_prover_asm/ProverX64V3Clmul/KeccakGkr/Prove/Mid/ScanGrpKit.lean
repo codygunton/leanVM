@@ -29,9 +29,9 @@ open ProverAsm.Model.KeccakGkr (grpSize shr_clz_eq)
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem clz_le63 {x : BitVec 64} (hx : x ≠ 0) : x.clz.toNat ≤ 63 := by
   have h := BitVec.clz_lt_iff_ne_zero.mpr hx
   rw [BitVec.lt_def] at h
@@ -57,12 +57,12 @@ theorem gsize_eval {env : Env} {x : BitVec 64} (h : env.vars 71 = x) (hx : x ≠
   rw [BitVec.toNat_ofNat (2 ^ Nat.log2 x.toNat), Nat.mod_eq_of_lt hlt]
   exact shr_clz_eq hx
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `grpSize` from the code's two branches: the size below `8`, or `8`. -/
 theorem grpSize_lt8 {n : Nat} (h : 2 ^ Nat.log2 n < 8) : grpSize n = 2 ^ Nat.log2 n := by
   unfold grpSize; omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem grpSize_ge8 {n : Nat} (h : ¬2 ^ Nat.log2 n < 8) : grpSize n = 8 := by
   unfold grpSize; omega
 
@@ -94,7 +94,7 @@ theorem grpAt_congr {env env' : Env} (h1 : env.vars 101 = env'.vars 101)
     (h2 : env.vars 102 = env'.vars 102) : grpAt.eval env = grpAt.eval env' := by
   simp only [grpAt, Sym.eval, h1, h2]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem rs0_lt21 : ∀ q ∈ rs0, q.1 < 21 := by decide
 
 end
@@ -200,19 +200,19 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call} {g g' : Nat → BitVec 64} {d d' : MachineData}
+variable [Host] {c : Call} {g g' : Nat → BitVec 64} {d d' : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tblBl_sub_grps {t : Nat} (ht : t < 2) : ∀ b ∈ tblBl g t, b ∈ grpsBl g := fun b hb ↦ by
   rcases (show t = 0 ∨ t = 1 by omega) with rfl | rfl <;> simp [grpsBl, hb]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem grpBl_sub_grps : ∀ b ∈ grpBl g, b ∈ grpsBl g := fun b hb ↦ by simp [grpsBl, hb]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tblBl_zero : tblBl g 0 = capBl (g 103) (g 104) 8 := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tblBl_one : tblBl g 1 = capBl (g 105) (g 106) 8 := rfl
 
 /-- The tables scanned, across a change of memory that keeps the scans' blocks. -/
@@ -250,7 +250,7 @@ theorem grp_write (he : Entry c) {k j : Nat} {gs : List (Nat × List Nat)}
 @[expose] def GrpKeep (g g' : Nat → BitVec 64) : Prop :=
   (∀ i < 64, g' i = g i) ∧ ∀ i ∈ [67, 70, 72, 100, 101, 102, 103, 104, 105, 106], g' i = g i
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem grpsBl_congr (e : GrpKeep g g') : grpsBl g' = grpsBl g := by
   have e2 := e.2
   simp only [grpsBl, grpBl, tblBl_congr (fun i hi ↦ e2 i (by simp at hi ⊢; omega)),

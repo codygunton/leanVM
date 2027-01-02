@@ -30,7 +30,7 @@ open ProverAsm.Statement.TranscriptTier (Region)
 
 public section
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 /-- **A runtime call from the frame that gives nothing** keeps the call's stack above the
 callee's. -/

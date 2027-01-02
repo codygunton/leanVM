@@ -25,7 +25,7 @@ open ProverX64V3Clmul.Execute.SegRun.Top.Serial.Pred (PCore PHeld base_13 ev_hi3
 @[expose] public section
 
 /-- The pass as `predict`'s loop has it. -/
-def Ps.X [Kraken.Labels] (c : Ctx) (p : Ps) : PredX := twX c p.s p.y p.t p.u p.mark p.es' p.bl p.tb
+def Ps.X [Host] (c : Ctx) (p : Ps) : PredX := twX c p.s p.y p.t p.u p.mark p.es' p.bl p.tb
 
 /-- The stride, in 32 bits. -/
 def sdS : Sym := .bin .sub .W32 (hi32 105) (hi32 61)
@@ -59,7 +59,7 @@ theorem end_ghosts : (∀ j ∈ 132 :: stGh, sv σd j = .var j) ∧ (∀ j ∈ 1
   decide
 
 /-- The stride's value. -/
-theorem sdS_val [Kraken.Labels] {E : Env} {a b : Nat} (h105 : (E.vars 105).toNat / 2 ^ 32 = a) (h61 : (E.vars 61).toNat / 2 ^ 32 = b)
+theorem sdS_val [Host] {E : Env} {a b : Nat} (h105 : (E.vars 105).toNat / 2 ^ 32 = a) (h61 : (E.vars 61).toNat / 2 ^ 32 = b)
     (hab : b ≤ a) : sdS.eval E = BitVec.ofNat 64 (a - b) := by
   have ha : a < 2 ^ 32 := by have := (E.vars 105).isLt; omega
   show BinOp.apply .sub .W32 ((hi32 105).eval E) ((hi32 61).eval E) = _
@@ -69,7 +69,7 @@ theorem sdS_val [Kraken.Labels] {E : Env} {a b : Nat} (h105 : (E.vars 105).toNat
   omega
 
 /-- `=` in 32 bits. -/
-theorem eq32' [Kraken.Labels] {E : Env} {x y : Sym} {a b : Nat} {r : Bool} (hx : x.eval E = BitVec.ofNat 64 a)
+theorem eq32' [Host] {E : Env} {x y : Sym} {a b : Nat} {r : Bool} (hx : x.eval E = BitVec.ofNat 64 a)
     (hy : y.eval E = BitVec.ofNat 64 b) (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) (h : (SBool.cmp .eq .W32 x y).eval E = r) :
     a = b ↔ r = true := by
   subst h
@@ -77,7 +77,7 @@ theorem eq32' [Kraken.Labels] {E : Env} {x y : Sym} {a b : Nat} {r : Bool} (hx :
   rw [hx, hy, Merge.eq32_apply ha hb, decide_eq_true_eq]
 
 /-- A negated condition. -/
-theorem not_iff_b [Kraken.Labels] {E : Env} {b : SBool} {r : Bool} (h : (SBool.not b).eval E = r) : b.eval E = !r := by
+theorem not_iff_b [Host] {E : Env} {b : SBool} {r : Bool} (h : (SBool.not b).eval E = r) : b.eval E = !r := by
   subst h
   simp [SBool.eval]
 

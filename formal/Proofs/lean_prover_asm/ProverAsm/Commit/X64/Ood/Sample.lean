@@ -38,7 +38,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The facts at `c0`: the state is the start. -/
 def P0 (m0 : MachineData) (_ : Nat → BitVec 64) (d : MachineData) : Prop := d = m0
@@ -64,7 +64,7 @@ def PS (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc :
       Unm m0 (BitVec.ofNat 64 zp + BitVec.ofNat 64 i)) ∧
     (∀ q, InRange buf cap0 q → d.dmem.get? q = m0.dmem.get? q) ∧ HoleKept m0 d
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of the range `(0, 0, 8)` of the frame region is one of the callees' return slot. -/
 theorem retSlot_of_inLim {m0 : MachineData} (h8 : 8 ≤ (rspOf m0).toNat) (hnw : NoWrap (rspOf m0) 2888)
     {env : Env} (h0 : env.regions[0]? = some (Fragment.fragBase m0, 2896)) {a : BitVec 64}
@@ -79,7 +79,7 @@ theorem retSlot_of_inLim {m0 : MachineData} (h8 : 8 ≤ (rspOf m0).toNat) (hnw :
   rw [inRange_iff (by rw [hfb]; omega)]
   exact ⟨by simpa using h1, h2⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a frame slot `(o, n)` is in the range `(0, o + 8, o + 8 + n)` of the frame region. -/
 theorem inLim_slot {m0 : MachineData} (h8 : 8 ≤ (rspOf m0).toNat) (hnw : NoWrap (rspOf m0) 2888)
     {env : Env} (h0 : env.regions[0]? = some (Fragment.fragBase m0, 2896)) {o n : Nat} (hon : o + n ≤ 2888)
@@ -91,7 +91,7 @@ theorem inLim_slot {m0 : MachineData} (h8 : 8 ≤ (rspOf m0).toNat) (hnw : NoWra
   rw [inRange_iff (by rw [hfa]; omega), hfa] at h
   exact ⟨_, List.mem_singleton_self _, _, _, h0, by simp only; omega, by simp only; omega⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem apart_symm {a b : BitVec 64} {n m : Nat} (h : Apart a n b m) : Apart b m a n := by
   unfold Apart at *
   omega
@@ -292,21 +292,18 @@ theorem c0_step (hp : Placed code k) {m0 : MachineData} {Out : BitVec 64 → Pro
 variable {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {sponge : Sponge} {proof : List UInt8} {buf : BitVec 64} {cap0 : Nat} {stack : List K} {m0 : MachineData}
 
-omit [Host] in
-theorem oodPre_weak [Kraken.Labels] {rt rt' : Runtime} (hw : ProverAsm.Contract.Commit.Room.Weaker rt rt') {S : Nat}
+theorem oodPre_weak {rt rt' : Runtime} (hw : ProverAsm.Contract.Commit.Room.Weaker rt rt') {S : Nat}
     {σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {sponge : Sponge} {proof : List UInt8}
     {buf : BitVec 64} {cap0 : Nat} {stack : List K} {m : MachineData}
     (h : OodPre rt S σ T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m) :
     OodPre rt' S σ T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m :=
   ⟨h.1, h.2.1, h.2.2.1, RtPre.weak hw h.2.2.2.1, h.2.2.2.2⟩
 
-omit [Host] in
-theorem rtF_weak [Kraken.Labels] {rt rt' : Runtime} (hw : ProverAsm.Contract.Commit.Room.Weaker rt rt') {σ0 σ : RtState}
+theorem rtF_weak {rt rt' : Runtime} (hw : ProverAsm.Contract.Commit.Room.Weaker rt rt') {σ0 σ : RtState}
     {T : Nat} {sc : Scratches} {m0 d : MachineData} (h : Fragment.RtF rt σ0 T sc m0 σ d) :
     Fragment.RtF rt' σ0 T sc m0 σ d := ⟨hw _ _ h.1, h.2⟩
 
-omit [Host] in
-theorem dispatchRt_weak [Kraken.Labels] {rt rt' : Runtime} (hw : ProverAsm.Contract.Commit.Room.Weaker rt rt')
+theorem dispatchRt_weak {rt rt' : Runtime} (hw : ProverAsm.Contract.Commit.Room.Weaker rt rt')
     {σ σ' : RtState} {pool wp cell : BitVec 64} {T : Nat} {sc : Scratches} {freed : List (BitVec 64 × Nat)}
     {lines : Nat → BitVec 64 × Nat} {m m' : MachineData} (h : DispatchRt rt σ σ' pool wp cell T sc freed lines m m') :
     DispatchRt rt' σ σ' pool wp cell T sc freed lines m m' := ⟨⟨hw _ _ h.1.1, h.1.2⟩, h.2⟩

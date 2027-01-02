@@ -167,7 +167,7 @@ def rcN (o : Nat) : NF := .atom (.load 1 o 8)
 
 section
 
-variable [Kraken.Labels] (env : Env)
+variable [Host] (env : Env)
 
 /-- The four states' lanes at `L`, lane `i` of state `j` at `L[i]`. -/
 def lanesV (L : Vector Loc 25) : Vector (Vector UInt64 4) 25 :=
@@ -177,11 +177,11 @@ def lanesV (L : Vector Loc 25) : Vector (Vector UInt64 4) 25 :=
 def parV (P : Vector RegMm 5) : Vector (Vector UInt64 4) 5 :=
   Vector.ofFn fun x => Vector.ofFn fun j => UInt64.ofBitVec ((Sym.vreg P[x] j).eval env)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem round_nfOps_rc (r : NF) (a out : Vector NF 25) (c : Vector NF 5) (rc : UInt64) :
     round (nfOps r) 5 a out c rc = round (nfOps r) 5 a out c 0 := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Lane `j` of the 4-way round is the round of state `j` (`round_proj_fst`). -/
 theorem round_avx2_lane (A : Vector (Vector UInt64 4) 25) (C : Vector (Vector UInt64 4) 5)
     (rc : UInt64) (j : Fin 4) (i : Nat) (h : i < 25) :

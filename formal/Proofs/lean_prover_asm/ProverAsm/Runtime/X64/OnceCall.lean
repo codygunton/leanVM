@@ -53,7 +53,7 @@ theorem state_at (m : MachineData) (i : Nat) :
   rw [← addr_add, show rspOf m - 112#64 + BitVec.ofNat 64 40 = onceStateAt m by unfold onceStateAt; bv_omega]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The return address, where a walk's environment holds the entry's. -/
 theorem ret_of {env : Env} (hb : env.base 0 = rspOf m - 112#64)
@@ -271,7 +271,7 @@ theorem word_one {ret : BitVec 64} {t : MachineData} (hm : Match (envE m f.toBit
   rw [hb]
   rcases (by omega : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3) with rfl | rfl | rfl | rfl <;> rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A known word `w` of the walk's region 1. -/
 theorem word_known {d : DataMem} {w : Nat} (hw : WordAt d (reg m .rdi) 4 w) (hwv : (BitVec.ofNat 64 w).toNat = w) :
     ∀ i < 4, d.get? (reg m .rdi + BitVec.ofNat 64 (0 + i)) = some (byteOf (BitVec.ofNat 64 w) i) := fun i hi ↦ by

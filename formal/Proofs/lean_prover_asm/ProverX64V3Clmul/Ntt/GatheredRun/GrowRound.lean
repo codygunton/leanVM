@@ -20,7 +20,7 @@ set_option Elab.async false
 
 public section
 
-variable [Kraken.Labels] {env : Env} {n len cap : Nat}
+variable [Host] {env : Env} {n len cap : Nat}
 
 /-- The test that `n` is a multiple of 8. -/
 theorem remS_round (h13 : env.regs .r13 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) :

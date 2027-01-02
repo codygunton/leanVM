@@ -143,7 +143,7 @@ theorem outputClaim_of {a : BitVec 64} (h : outputB s rd a = true) :
   · exact split (P := InRegions rd) (fun i hi ↦ inRd_of h4.2 hi) (fun i hi ↦ inRd_of h5.2 hi) fun i hi ↦ inRd_of h6.2 hi
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem constR_of {l : Label} {n v : Nat} (h : constRB s rd l n v = true) : ConstAt (InRegions rd) s.data.dmem l n v := by
   simp only [constRB, Bool.and_eq_true] at h

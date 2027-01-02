@@ -61,7 +61,7 @@ def FoldRowsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (rows : 
 /-- `fold_rows`'s return: at the result a `Vec<F192>` in a fresh heap block holding the model's
 `foldRows`; memory changes only in the result, the runtime's memory and the stack; the runtime given
 nothing (`NoGift`). -/
-def FoldRowsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (rows : List E) (width : Nat) (r : E)
+def FoldRowsPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (rows : List E) (width : Nat) (r : E)
     (m m' : MachineData) : Prop :=
   ∃ σ' ptr cap, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ NoGift σ σ' m ∧ KeepsLive σ σ' ∧
     m'.df = false ∧

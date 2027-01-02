@@ -31,7 +31,7 @@ set_option Elab.async false
 variable {Tb : Prop} {rel : Option (BitVec 64 → Prop)}
 
 section
-variable [Kraken.Labels] (rt : Runtime) (r : Run)
+variable [Host] (rt : Runtime) (r : Run)
 
 /-- **A level's context**: the nodes `ns` in `d0`, linked, `k` entries out of them; the key's entry
 `nT`, `v`; the right half `nR`, detached; the function's blocks in `d`. -/
@@ -67,7 +67,7 @@ end
 /-! ## Ghosts -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {r : Run}
+variable [Host] {rt : Runtime} {r : Run}
 
 theorem pbase_ghosts {cj w : Nat} {ns : List FNode} {ex : List HeapBlock} {g g' : Nat → BitVec 64}
     {d : MachineData} (hg : ∀ j < 96, g' j = g j) (h : PBase rt r cj w ns ex g d) :
@@ -81,7 +81,7 @@ theorem pbase_ghosts {cj w : Nat} {ns : List FNode} {ex : List HeapBlock} {g g' 
   · rw [hg 74 (by omega), hg 31 (by omega)]; exact h74
   · rw [hg 71 (by omega)]; exact h71
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem midOk_ghosts {cj w : Nat} {g g' : Nat → BitVec 64} (hg : ∀ j < 96, g' j = g j)
     (h : MidOk cj w g) : MidOk cj w g' := by
   unfold MidOk at h ⊢
@@ -135,7 +135,7 @@ variable [Host] {rt : Runtime} {S : Nat} {r : Run}
 
 omit [Host] in
 /-- A store's bytes, the leaf's: `stF`'s claim. -/
-theorem xmap_leaf [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
+theorem xmap_leaf [Host] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
     {rX : Nat} {b a : BitVec 64} {g : Nat → BitVec 64} {d0 : DataMem} {f : Nat → Option Src}
     (hb : env.regions[rX]? = some (b, 464)) (hX : XMap g d0 env.mem0 a b f)
     {ws : List (Nat × Sym × Nat)} (hws : storesOk Sy rX ws = true)
@@ -193,15 +193,14 @@ theorem xmap_leaf [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (h
         · exact .inl ⟨q, hq, h1, h2⟩
       · exact .inr h
 
-theorem gC_nil [Kraken.Labels] (A : Cut2) (k : Nat) (g : Nat → BitVec 64) (d d2 : MachineData) :
+theorem gC_nil (A : Cut2) (k : Nat) (g : Nat → BitVec 64) (d d2 : MachineData) :
     gC [] [] [] (A.envAt k g d) d2 = g := rfl
 
-theorem gOf_nil [Kraken.Labels] (A : Cut2) (k : Nat) (g : Nat → BitVec 64) (d : MachineData) :
+theorem gOf_nil (A : Cut2) (k : Nat) (g : Nat → BitVec 64) (d : MachineData) :
     gOf [] (A.envAt k g d) = g := rfl
 
-omit [Host] in
 /-- A held block's bytes. -/
-theorem held_in [Kraken.Labels] {σ0 : RtState} {m0 : MachineData} {nb : List HeapBlock}
+theorem held_in {σ0 : RtState} {m0 : MachineData} {nb : List HeapBlock}
     {d : MachineData} (hrt : RtIn Tb rt σ0 m0 nb d) {y : HeapBlock} (hy : y ∈ nb) {i : Nat}
     (hi : i < y.2) : InRange y.1 y.2 (y.1 + BitVec.ofNat 64 i) := by
   obtain ⟨σ, -, -, hnw, hlt, -, -⟩ := nb_block hrt hy
@@ -438,7 +437,7 @@ theorem qi_call (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤
 
 omit [Host] in
 /-- **A child's address**: the word at `X`'s edge slot `e` (now) is its edge `e'` (in `d0`). -/
-theorem edge_load [Kraken.Labels] {env : Env} {rX : Nat} {X : FNode} {g : Nat → BitVec 64}
+theorem edge_load [Host] {env : Env} {rX : Nat} {X : FNode} {g : Nat → BitVec 64}
     {d0 : DataMem} {f : Nat → Option Src} (hb : env.regions[rX]? = some (X.a, 464))
     (hmap : XMap g d0 env.mem0 X.a X.a f) (hat : X.At d0) (hh : 0 < X.h) {e e' : Nat}
     (he' : e' < X.edges.length) (he : 368 + 8 * e + 8 ≤ 464)

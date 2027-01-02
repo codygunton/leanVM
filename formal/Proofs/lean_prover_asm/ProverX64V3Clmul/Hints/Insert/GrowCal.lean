@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Hints.Insert.GrowCall
 public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.AllocStop
 import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
@@ -169,7 +170,7 @@ abbrev tblk (g : Nat → BitVec 64) (t : Index) : Region := (g 33, 2 * t.slots.s
 
 /-- After `calloc` with a block: both new blocks tracked, the slots zero, the tags zero, the slots'
 header new, the tags' header old. -/
-structure CI [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
+structure CI [Host] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   gc : GC rt S σ hc t m0 (LS σ [] [nblk g t, tblk g t])
     (tblk g t :: nblk g t :: hc.blocks t.slots.size) d
@@ -178,12 +179,12 @@ structure CI [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (hc : Index
   hdr : VecHdrAt d.dmem (aOf m0) ⟨BitVec.ofNat 64 (2 * t.slots.size), g 29⟩ (2 * t.slots.size)
   otags : VecHdrAt d.dmem (aOf m0 + 24#64) ⟨BitVec.ofNat 64 t.slots.size, hc.tags⟩ t.slots.size
 
-/-- At `78`, after `calloc(2 n, 1)`: the tags' block in ghost `33` (maybe null), the old slots in
+/-- At `78`, after `calloc(2 n, 1)`: the tags' block in ghost `33` (null only if the host refuses), the old slots in
 ghost `34`, their capacity in ghost `37`. -/
-def PC [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
+def PC [Host] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   BasePre rt S σ hc t m0 ∧ g 21 = BitVec.ofNat 64 t.slots.size ∧ t.slots.size < 2 ^ 58 ∧ d.df = false ∧ g 34 = hc.slots ∧
-    g 37 = BitVec.ofNat 64 t.slots.size ∧ g 29 ≠ 0 ∧ (g 33 ≠ 0 → CI rt S σ hc t m0 g d)
+    g 37 = BitVec.ofNat 64 t.slots.size ∧ g 29 ≠ 0 ∧ (g 33 = 0 → Host.refuses) ∧ (g 33 ≠ 0 → CI rt S σ hc t m0 g d)
 
 end
 
@@ -265,7 +266,7 @@ theorem cal_edge (hC : C.OkW) (hac : InsIn C S m0) (hSb : C.rt.budget ≤ S) {g 
           hb5 (lim := [(5, 0, 32)]) (by decide) (by decide) ⟨_, List.mem_singleton_self _, hrest⟩))
     · exact .inr (.inl h)
   · -- `PC` after the call.
-    refine ⟨z.gc.pre, z.n, h58, hdf2, l8, l0, z.blk, fun hne ↦ ?_⟩
+    refine ⟨z.gc.pre, z.n, h58, hdf2, l8, l0, z.blk, fun h0 ↦ ProverAsm.Runtime.cause_of_null hcase h0, fun hne ↦ ?_⟩
     have hg33 : NativeRustcX64.Sym.Cfg.gC σC [(.rax, 33)] [] (l14C.envAt k g st.data) st2.data 33 =
         reg st2.data .rax := rfl
     rw [hg33] at hne

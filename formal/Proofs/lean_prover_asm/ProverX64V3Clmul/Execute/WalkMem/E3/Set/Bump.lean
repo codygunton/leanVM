@@ -26,7 +26,7 @@ open ProverAsm.Model.Hints (GPow)
 /-! ## The bump's arithmetic -/
 
 section
-variable [Kraken.Labels] {env : Env} {u v : Nat}
+variable [Host] {env : Env} {u v : Nat}
 
 /-- The count one more, in 32 bits. -/
 theorem cntS_eval (h : env.load 6 24 4 = BitVec.ofNat 64 u) (hu : u + 1 < 2 ^ 32) :

@@ -80,7 +80,7 @@ def DecodeMappedRecords [Host] (fns : List (Kraken.Label × List Directive)) (rt
   RuntimeContracts rt libcStack workerStack tls cell off → GetenvDbgProfSpec rt libcStack → Frozen.P06.SeedLinked fns → LibDf rt libcStack tls off →
     Frozen.P06.SeedStacks startStack libcStack workerStack →
     ∀ k, Placed ProverX64V3Clmul.Prove.LeanvmProverPinStart.code k →
-    ∀ (r : Nat → MachineState) (i : Nat) (V : Hrk.Seen) (e : BitVec 64), ProverX64V3Clmul.DispKit.Trace r → Hrk.HrkCallsOn r rt libcStack e V →
+    ∀ (r : Nat → MachineState) (i : Nat) (V : Hrk.Seen) (e : BitVec 64), ProverX64V3Clmul.DispKit.Trace r → (r 0).data.fsBase = Host.tp → Hrk.HrkCallsOn r rt libcStack e V →
     ∀ σ x R buf cap m, r i = ⟨m, Host.addrOf k⟩ → σ.tls 0 = tls →
       ProverX64V3Clmul.Shim.StartK.StartPreK rt startStack (Frozen.P06.StartWrites tls) tls σ x R buf cap m → Hrk.PathMaskAt m.dmem →
       ∃ j, i ≤ j ∧ ((r j).pc = retOf m ∧ rspOf (r j).data = rspOf m + 8#64 ∧ Frozen.P06.StartPostTables rt startStack σ x m (r j).data ∨
@@ -179,7 +179,7 @@ example : ∃ (rt : Runtime) (S L Sw off : Nat) (tls : BitVec 64) (x : Input) (r
   have B := P.library
   have b1 := B.build
   have b2 := B.worker
-  obtain ⟨i, h⟩ := start_at_prove P.list P.prove P.link ⟨P.legal.hyp.align, P.legal.hyp.df⟩ P.legal P.trace P.entry P.random P.mask
+  obtain ⟨i, h⟩ := start_at_prove P.list P.prove P.link ⟨P.legal.hyp.align, P.legal.hyp.df⟩ P.legal P.trace P.base P.entry P.random P.mask
   have hf : ProverX64V3Clmul.Shim.Start.fsz = 976 := rfl
   exact ⟨b.rt, b.S, b.rt.budget, Sw, _, _, _, T, i, _, _, B.contracts, P.getenv, seedLinked_of P.list P.more P.tables, B.df, ⟨by omega, by omega⟩, h⟩
 

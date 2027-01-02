@@ -77,7 +77,7 @@ theorem apart_of_bytes {P : BitVec 64 → Prop} {a b : BitVec 64} {n k : Nat} (h
   ProverAsm.Bus.X64.LayoutTables.apart_of_sep hn hk ha hb
 
 section
-variable [Kraken.Labels] {σ : RtState} {m : MachineData} {S : Nat}
+variable [Host] {σ : RtState} {m : MachineData} {S : Nat}
 
 /-- A byte a call's regions may hold: off its stack, none of the runtime's and apart from its GOT slots
 (what `SinkCallAt` gives of the job's bytes `J`). -/
@@ -188,7 +188,7 @@ end
 /-! ## `absorb`'s regions from the call's -/
 
 section
-variable [Kraken.Labels] {σ : RtState} {m : MachineData} {S : Nat} {cx : Ctx} {p np up : BitVec 64}
+variable [Host] {σ : RtState} {m : MachineData} {S : Nat} {cx : Ctx} {p np up : BitVec 64}
   {uptr : Nat → BitVec 64} {N cut : Nat} {lh : LeafHasher} {tabs : List (BitVec 64 × List UInt8)}
   {Arena Free : BitVec 64 → Prop} {d0 : DataMem} {f0 : Nat} {ls : Claim → MLoc} {x : MerkleConf}
   {ups : List (BitVec 64)} {xs : List K} {sb : List UInt8}
@@ -210,7 +210,7 @@ theorem absorbTabs_pos (hsb : sb.length = 8) : ∀ t ∈ absorbTabs sb, 0 < t.2.
   · exact h t' ht'
   · rw [hsb]; decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The flags of `flagsOf` are `G0` bytes of `Arena`, not wrapping, when represented. -/
 theorem flags_of_rep (hL : Layout p np uptr N cut Arena Free)
     (hR : Rep cx p np uptr N cut d0 Arena Free f0 (m.dmem, ls) x) {f : BitVec 64 × Nat}

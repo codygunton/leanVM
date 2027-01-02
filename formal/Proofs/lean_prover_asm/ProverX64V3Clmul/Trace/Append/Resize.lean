@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Runtime.X64.AllocStop
 public import ProverX64V3Clmul.Runtime.StopIn
 public import Bridge.ProverAsm.Statement.Prove
 public import ProverX64V3Clmul.Trace.Append.SetLeaves
@@ -116,7 +117,7 @@ def centry (p : BitVec 64) (c : Nat) : BitVec 64 := p + BitVec.ofNat 64 (24 * c)
 /-- The chunks `end` rows fill: `end.div_ceil(2^14)`. -/
 def chunksOf (E : Nat) : Nat := (E + 16383) / 16384
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What the resize keeps**, the runtime at `σ`: the runtime's state; the frame and the stack
 below it (`low`) and the chunks' header data memory that the runtime does not own and no live block
@@ -206,7 +207,7 @@ an old live block's bytes. -/
 theorem RsRt.malloc {rt : Runtime} {S : Nat} {m0 : MachineData} {F : BitVec 64}
     {K : BitVec 64 → Prop} {hb : BitVec 64} {σ σ' : RtState} {m m' : MachineData} {p : BitVec 64}
     {n : Nat} {al : BitVec 64 → Prop} (hr : RsRt rt S m0 F K hb σ m.dmem) (hy : RHyp S F K hb)
-    (hrsp : rspOf m = F - 8#64) (ha : Allocated rt S σ σ' m m' p n al) :
+    (hrsp : rspOf m = F - 8#64) {why : Prop} (ha : Allocated rt S σ σ' m m' p n al why) :
     RsRt rt S m0 F K hb σ' m'.dmem ∧
       (∀ q, ¬ σ.own q → (m.dmem.get? q).isSome → ¬ low F S q → m'.dmem.get? q = m.dmem.get? q) ∧
       (∀ q, InRange (F - 8#64) 176 q → m'.dmem.get? q = m.dmem.get? q) ∧
@@ -236,7 +237,7 @@ theorem RsRt.malloc {rt : Runtime} {S : Nat} {m0 : MachineData} {F : BitVec 64}
   -- The live blocks of `σ'`: `σ`'s, and a block handed out.
   have hlive : ∀ q, InLive σ' q → InLive σ q ∨ σ.own q ∨ (m.dmem.get? q).isNone := by
     rintro q ⟨b, hb, hin⟩
-    rcases hcase with ⟨-, e⟩ | ⟨-, ⟨-, -, hh⟩, -, e⟩
+    rcases hcase with ⟨-, e, -⟩ | ⟨-, ⟨-, -, hh⟩, -, e⟩
     · rw [e] at hb
       exact .inl ⟨b, hb, hin⟩
     · rw [e] at hb
@@ -254,7 +255,7 @@ theorem RsRt.malloc {rt : Runtime} {S : Nat} {m0 : MachineData} {F : BitVec 64}
       · exact h2 h
       · exact isSome_not_isNone h1 h
   have hsub : ∀ b ∈ σ.live, b ∈ σ'.live := fun b hb ↦ by
-    rcases hcase with ⟨-, e⟩ | ⟨-, -, -, e⟩ <;> rw [e]
+    rcases hcase with ⟨-, e, -⟩ | ⟨-, -, -, e⟩ <;> rw [e]
     · exact hb
     · exact List.mem_cons_of_mem _ hb
   refine ⟨⟨⟨hinv', hla', hgs'.1⟩, fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_⟩,
@@ -302,7 +303,7 @@ variable [Host]
 /-- `raw_vec::handle_error`'s block (`.LBB507_691`) reaches the stop, RSP the frame's. -/
 theorem fail_stop {Stp : MachineState → Prop} [AllocEnds Stp] {T : Tab} (hT : T.RszOk) {k : Nat} (hp : Placed T.fail k) {F : BitVec 64}
     {st : MachineState} (hpc : st.pc = Kraken.label! T.lFail) (hrsp : reg st.data .rsp = F)
-    (hmap : Mapped st.data.dmem (F - 8#64) 176) (hnw : NoWrap (F - 8#64) 176) :
+    (hmap : Mapped st.data.dmem (F - 8#64) 176) (hnw : NoWrap (F - 8#64) 176) (href : Host.refuses) :
     Eventually (step1 Host.exe) Stp st := by
   let env : Env := Env.ofMachine st.data [(F - 8#64, 176)] (fun _ ↦ 0) (Host.addrOf (k + 4)).toBitVec
   have hwf : env.WF := Env.wf_of ⟨⟨hmap, hnw⟩, trivial⟩ (List.pairwise_singleton _ _)
@@ -313,7 +314,7 @@ theorem fail_stop {Stp : MachineState → Prop} [AllocEnds Stp] {T : Tab} (hT : 
   have hpc0 : st.pc = Host.addrOf (k + 0) := hpc.trans (hp.label hT.lFail)
   refine walk_then hp hT.fail hwf.toWFRo ⟨rfl, trivial⟩ hpc0 hm0 ⟨?_, trivial⟩
   rintro st' ⟨hm1, -, hpc', -⟩
-  exact .done _ (AllocEnds.alloc (.of_raw hpc' (Eq.trans_ne (b := 4#64) (hm1.regs .rdi (.lit 4) rfl) (by decide))))
+  exact .done _ (AllocEnds.alloc (.of_raw hpc' (Eq.trans_ne (b := 4#64) (hm1.regs .rdi (.lit 4) rfl) (by decide)) href))
 
 end
 
@@ -360,7 +361,7 @@ theorem sf_of_hb0 {sf hb : BitVec 64} {H : Nat} (h : hb = sf + BitVec.ofNat 64 H
   rw [BitVec.ofInt_neg, BitVec.ofInt_natCast, ← BitVec.sub_eq_add_neg, BitVec.add_sub_cancel]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The resize's state**, the runtime at `σ`, the chunks' `Vec` `hc`, `j` chunks of pointers `cp`,
 the header's length `len`, in memory `d`: what the resize keeps; the frame from `F` as at the start; the
@@ -473,7 +474,7 @@ theorem frame_of_inRange {S : Nat} {F q : BitVec 64} (hF : FrameFit S F) (h : In
   omega
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- A frame word of the start, in the state. -/
 theorem AState.word {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
@@ -529,7 +530,7 @@ theorem AState.malloc {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64
     {X : RCtx} {σ σ' : RtState} {hc : VecHdr} {cp : Nat → BitVec 64} {j len : Nat}
     {m m' : MachineData} {p : BitVec 64} {n : Nat} {al : BitVec 64 → Prop}
     (hs : AState rt S m0 K X σ hc cp j len m.dmem) (hy : RHyp S X.F K X.hb)
-    (hrsp : rspOf m = X.F - 8#64) (ha : Allocated rt S σ σ' m m' p n al) :
+    (hrsp : rspOf m = X.F - 8#64) {why : Prop} (ha : Allocated rt S σ σ' m m' p n al why) :
     AState rt S m0 K X σ' hc cp j len m'.dmem ∧
       (p ≠ 0 → (p, n) ∈ σ'.live ∧ ∀ i < n, ¬ low X.F S (p + BitVec.ofNat 64 i) ∧
         ¬ hdr X.hb (p + BitVec.ofNat 64 i) ∧ ¬ K (p + BitVec.ofNat 64 i) ∧
@@ -881,8 +882,9 @@ theorem mal_step {Stp : MachineState → Prop} [AllocEnds Stp] {k k1 : Nat} (hT 
     ⟨?_, ?_, ?_, ?_, trivial⟩
   · -- `malloc` failed.
     rintro st3 ⟨hm3, ⟨hc1, -⟩, hpc3⟩
+    have href : Host.refuses := ProverAsm.Runtime.cause_of_null ha.2.1 (by simpa using hA.symm.trans hc1)
     refine Eventually.mono (fail_stop (Stp := Stp) hT hp1 hpc3 ((hm3.regs .rsp _ rfl).trans (fb_add8 X.F))
-      (fun i hi ↦ hm3.kept hwf2 _ (hfm2 i hi)) hF.noWrap) fun _ h ↦ .inr h
+      (fun i hi ↦ hm3.kept hwf2 _ (hfm2 i hi)) hF.noWrap href) fun _ h ↦ .inr h
   · -- The next chunk.
     rintro ⟨d3, pc3⟩ ⟨hm3, ⟨hc1, hc2, -⟩, hpc3⟩
     simp only [Stop.Ok] at hpc3
@@ -1065,7 +1067,7 @@ theorem and16383_apply {E : Nat} (hE : E < 2 ^ 64) :
   rw [Nat.mod_eq_of_lt hE, show 16383 % 2 ^ 64 % 2 ^ 32 = 2 ^ 14 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
   omega
 
-theorem symC_eval [Kraken.Labels] {env : Env} {E : Nat} (hE : E < 2 ^ 64)
+theorem symC_eval [Host] {env : Env} {E : Nat} (hE : E < 2 ^ 64)
     (h : env.load 0 24 8 = BitVec.ofNat 64 E) : symC.eval env = BitVec.ofNat 64 (chunksOf E) := by
   show BinOp.apply .sub .W64 (BinOp.apply .sub .W64 (BinOp.apply .shr .W64 (env.load 0 24 8)
     (BitVec.ofNat 64 14)) (BitVec.ofNat 64 18446744073709551615))
@@ -1085,7 +1087,7 @@ theorem chunksOf_lt {E : Nat} (hE : E < 2 ^ 64) : chunksOf E < 2 ^ 64 := by
   unfold chunksOf; omega
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The resize's start in memory `d`, at `σ0` and `hc0`: what the resize keeps; the chunks' `Vec`'s
 header, the table's `c0` chunks within the capacity, its buffer live, the chunks' pointers `cp0`,
@@ -1391,9 +1393,9 @@ theorem mem_block24 {h : VecHdr} {b : BitVec 64 × Nat} (hb : b ∈ h.block 24) 
   · exact List.mem_singleton.mp hb
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The 16 bytes of the chunks' `RawVecInner` are the header's. -/
 theorem hdr_of_vec {hb q : BitVec 64} (hq : InRange hb 16 q) : hdr hb q := by
   unfold hdr InRange at *
@@ -1560,7 +1562,7 @@ theorem AState.of_reserve {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVe
 end
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The start survives** a change of memory in the frame and the stack (`low`) that keeps data
 memory mapped. -/

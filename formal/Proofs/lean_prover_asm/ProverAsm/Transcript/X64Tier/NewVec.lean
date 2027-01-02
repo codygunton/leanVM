@@ -52,18 +52,18 @@ def W (F B N : Nat) (m0 : MachineData) (buf : BitVec 64) (a : BitVec 64) : Prop 
     InRange buf B a
 
 /-- The base of `malloc`'s GOT slot, ghost 18. -/
-def Labs [Kraken.Labels] (g : Nat → BitVec 64) : Prop := g 18 = gotAddr "malloc"
+def Labs [Host] (g : Nat → BitVec 64) : Prop := g 18 = gotAddr "malloc"
 
 /-- What `malloc` did, called from `m1` with RSP the frame's base, returning `buf` in `m2`, and
 memory since at `d` (`W`). -/
-def Mal [Kraken.Labels] (F B : Nat) (rt : Runtime) (Sm N : Nat) (σ : RtState) (m0 : MachineData)
+def Mal [Host] (F B : Nat) (rt : Runtime) (Sm N : Nat) (σ : RtState) (m0 : MachineData)
     (buf : BitVec 64) (d : MachineData) : Prop :=
   0 < B ∧ B < 2 ^ 63 ∧
     ∃ (m1 m2 : MachineData) (σ' : RtState),
       reg m1 .rdi = BitVec.ofNat 64 B ∧
       rspOf m1 = rspOf m0 - BitVec.ofNat 64 F ∧ SameOutside m0.dmem m1.dmem (Frame F m0) ∧
       KeptRel (rtRel σ.own) m0.dmem m1.dmem ∧
-      Allocated rt Sm σ σ' m1 m2 buf B (MallocAligned B) ∧
+      Allocated rt Sm σ σ' m1 m2 buf B (MallocAligned B) Host.refuses ∧
       Kept m2.dmem d.dmem ∧ SameOutside m2.dmem d.dmem (W F B N m0 buf) ∧ d.df = false
 
 /-- A range the precondition gives: data memory at the entry, not wrapping, not the runtime's. -/
@@ -75,7 +75,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {F B Sm N : Nat} {σ : RtState} {m0 : MachineData}
+variable [Host] {rt : Runtime} {F B Sm N : Nat} {σ : RtState} {m0 : MachineData}
 
 /-- **Memory since `malloc` after a step** that keeps mapped memory and the direction flag and
 writes only in `W`. -/
@@ -93,7 +93,7 @@ theorem Mal.df {buf : BitVec 64} {d : MachineData} (hmal : Mal F B rt Sm N σ m0
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, h⟩ := hmal
   exact h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A byte mapped at `malloc`'s call and not the runtime's is no byte of the block.** -/
 theorem handed_ne {S : Nat} {σ σ' : RtState} {m1 m2 : MachineData} {buf : BitVec 64} {n : Nat}
     (hh : Handed S σ σ' (fun _ ↦ False) m1 m2 buf n) {q : BitVec 64}
@@ -107,7 +107,7 @@ theorem handed_ne {S : Nat} {σ σ' : RtState} {m1 m2 : MachineData} {buf : BitV
     exact absurd hmap (by decide)
   · exact h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Ranges that share no byte and do not wrap are apart. -/
 theorem apart_of_ne {a b : BitVec 64} {n n' : Nat} (hn : 0 < n) (hn' : 0 < n') (ha : NoWrap a n)
     (h : ∀ i < n, ∀ j < n', a + BitVec.ofNat 64 i ≠ b + BitVec.ofNat 64 j) : Apart a n b n' := by
@@ -157,7 +157,7 @@ theorem buf_apart {buf : BitVec 64} {d : MachineData} (hmal : Mal F B rt Sm N σ
     rw [← he, h] at this
     exact absurd this (by decide)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `malloc`'s scratch stack, below the frame, is on the callees' stack. -/
 theorem scratch_below {m1 : MachineData} (hr1 : rspOf m1 = rspOf m0 - BitVec.ofNat 64 F)
     (hSm : Sm + F ≤ N) (hN : N ≤ (rspOf m0).toNat) {a : BitVec 64}
@@ -201,7 +201,7 @@ end
 
 /-- **The call's precondition**, with `N` bytes of stack: the transcript at RSI (`sp`, `pf`, `os`, its heap `ph`), the
 result's 24 bytes at RDI, and what every call site has (RSP `8` modulo `16`, both objects off the GOT slots). -/
-structure Base [Kraken.Labels] (rt : Runtime) (N : Nat) (σ : RtState) (sp : Sponge) (pf : List UInt8)
+structure Base [Host] (rt : Runtime) (N : Nat) (σ : RtState) (sp : Sponge) (pf : List UInt8)
     (os : List (List UInt8)) (ph : PsHeap) (m0 : MachineData) : Prop where
   rtPre : RtPre rt N σ m0
   df : m0.df = false
@@ -220,7 +220,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {F B N : Nat} {σ : RtState} {sp : Sponge} {pf : List UInt8}
+variable [Host] {rt : Runtime} {F B N : Nat} {σ : RtState} {sp : Sponge} {pf : List UInt8}
   {os : List (List UInt8)} {ph : PsHeap} {m0 : MachineData}
 
 /-! ## Ranges of the precondition -/
@@ -253,7 +253,7 @@ theorem Base.apart (h : Base rt N σ sp pf os ph m0) {i j : Nat} {a b : Region}
   exact hp i j hi hj hij
 
 /-- The numbers of the precondition's ranges. -/
-structure Nums (N : Nat) (m0 : MachineData) [Kraken.Labels] : Prop where
+structure Nums (N : Nat) (m0 : MachineData) [Host] : Prop where
   r8 : (rspOf m0).toNat + 8 ≤ 2 ^ 64
   hN : N ≤ (rspOf m0).toNat
   out : (reg m0 .rdi).toNat + 24 ≤ (rspOf m0).toNat - N ∨ (rspOf m0).toNat + 8 ≤ (reg m0 .rdi).toNat
@@ -334,7 +334,7 @@ theorem Base.fs_map (h : Base rt N σ sp pf os ph m0) {p : BitVec 64}
 
 /-! ## The runtime's postcondition -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The call's scratch stack, with the return address. -/
 theorem scratchRet_of {S : Nat} {a : BitVec 64} (h : scratch m0 S a) : scratchRet m0 S a :=
   InRange.mono h (by omega)
@@ -415,7 +415,7 @@ theorem rtPost_alloc {Sm : Nat} (h : Base rt N σ sp pf os ph m0)
 
 /-! ## The `ProverState` and the `Vec` -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The `ProverState`'s 288 bytes are data memory. -/
 theorem ps_mapped {d : DataMem} {a : BitVec 64} {s : Sponge}
     (hps : ProverStateAt σ d a s pf os ph) : Mapped d a psSize := by
@@ -442,7 +442,7 @@ theorem ps_mapped {d : DataMem} {a : BitVec 64} {s : Sponge}
   · have := hv 264 ho (i - 264) (by omega)
     rwa [show 264 + (i - 264) = i by omega] at this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The `ProverState`'s blocks: live, data memory, not wrapping. -/
 theorem blocks_live {d : DataMem} {a : BitVec 64} {s : Sponge}
     (hps : ProverStateAt σ d a s pf os ph) :
@@ -478,7 +478,7 @@ theorem notW_of_solid {Sm : Nat} (h : Base rt N σ sp pf os ph m0) (hN : F ≤ N
   · exact not_inRange_of_apart (ProverAsm.Commit.X64.Apart.symm (buf_apart hmal hne hs)) hs.2.1
       (hmal.handed hne).1 hi hw
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a range apart from another is not one of the other's. -/
 theorem apart_notIn {a b p : BitVec 64} {n m : Nat} (h : Apart a n b m) (ha : NoWrap a n)
     (hb : NoWrap b m) (hp : InRange a n p) : ¬ InRange b m p := by
@@ -602,7 +602,7 @@ theorem Base.ps_not_frame (h : Base rt N σ sp pf os ph m0) (hN : F ≤ N) {i : 
 
 /-- The block's numbers: in range, apart from the stack, `out`, the transcript, the round
 constants and `malloc`'s GOT slot. -/
-structure BNums (N B : Nat) (m0 : MachineData) (buf : BitVec 64) [Kraken.Labels] : Prop where
+structure BNums (N B : Nat) (m0 : MachineData) (buf : BitVec 64) [Host] : Prop where
   nw : buf.toNat + B ≤ 2 ^ 64
   st : buf.toNat + B ≤ (rspOf m0).toNat - N ∨ (rspOf m0).toNat + 8 ≤ buf.toNat
   out : buf.toNat + B ≤ (reg m0 .rdi).toNat ∨ (reg m0 .rdi).toNat + 24 ≤ buf.toNat

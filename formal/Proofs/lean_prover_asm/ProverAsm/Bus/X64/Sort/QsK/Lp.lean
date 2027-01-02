@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Sort.QsK.Piv
+public import ProverAsm.Bus.X64.Sort.Stop
 
 /-!
 # The 16-byte quicksorts: the loop's head
@@ -25,7 +26,7 @@ set_option Elab.async false
 /-! ## The code's arithmetic -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem ev_and_self64 (x : Sym) : (Sym.bin .and .W64 x x).eval E = x.eval E := by
   show BinOp.apply .and .W64 (x.eval E) (x.eval E) = _
@@ -140,11 +141,11 @@ def PivNext (s : Shape) (Le : T → T → Prop) (rt : Runtime) (S L : Nat) (σ :
     (∃ i g, AtK s k S σ xs m0 (pc s s.iPl (posOf i).1 (posOf i).2)
       (Piv PairAt 16 Le rt S L σ xs m0 (fun _ _ j => PosK (posOf i).1 (posOf i).2 j)) g st ∧ g 21 = n)
 
-/-- Where a step of the loop goes: the function's end or a stop; `m3`; the ancestor test; a partition's start; ghost
+/-- Where a step of the loop goes: the function's end; `m3`; the ancestor test; a partition's start; ghost
 21 `n`. -/
 def LpNext (s : Shape) (Le : T → T → Prop) (rt : Runtime) (S L : Nat) (σ : RtState) (xs : List T)
     (m0 : MachineData) (k : Nat) (n : BitVec 64) (st : MachineState) : Prop :=
-  DoneP PairAt 16 Le rt S σ xs m0 st ∨
+  DonePS NoStop PairAt 16 Le rt S σ xs m0 st ∨
     (∃ g, AtK s k S σ xs m0 (m3 s) (PM3 PairAt 16 Le rt S L σ xs m0) g st ∧ g 21 = n) ∨
     PivNext s Le rt S L σ xs m0 k n st
 
@@ -161,13 +162,13 @@ theorem σPiv_parts {σ' : List (Nat × Sym)} {piv : Sym → Bool} (h : σPiv σ
   exact ⟨h.1.1.1.1, h.1.1.1.2, h.1.1.2, h.1.2, h.2⟩
 
 omit [Host] in
-theorem gC28_other [Kraken.Labels] {σ' : List (Nat × Sym)} {E : Env} {d : MachineData} {j : Nat} (hj : j ≠ 28) :
+theorem gC28_other [Host] {σ' : List (Nat × Sym)} {E : Env} {d : MachineData} {j : Nat} (hj : j ≠ 28) :
     gC σ' [(.rax, 28)] [] E d j = (sv σ' j).eval E := by
   have h : (28 == j) = false := by simp only [beq_eq_false_iff_ne]; omega
   simp [gC, List.find?, h]
 
 omit [Host] in
-theorem gC28 [Kraken.Labels] {σ' : List (Nat × Sym)} {E : Env} {d : MachineData} :
+theorem gC28 [Host] {σ' : List (Nat × Sym)} {E : Env} {d : MachineData} :
     gC σ' [(.rax, 28)] [] E d 28 = d.regs.get64 .rax := by
   simp [gC, List.find?]
 
@@ -265,8 +266,8 @@ theorem pl_next (hs : FrameOk s) (hpre : Pre Le rt S L σ xs m0) (hS : s.F ≤ S
 the median of the candidates, to the ancestor test or a partition's start. -/
 theorem lp_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) (hS' : S' + s.F ≤ S)
     (hp : Placed C.code k) {n0 n1 : Nat} (hn0 : n0 ≤ 33) (hn1 : xs.length ≤ n1)
-    (hheap : UnstableSpec C.lH rt S PairAt 16 n0 n1 C.Le)
-    (hm3 : Median3Spec C.lM rt S' PairAt 16)
+    (hheap : UnstableS NoStop C.lH rt S PairAt 16 n0 n1 C.Le)
+    (hm3 : Median3S NoStop C.lM rt S' PairAt 16)
     (hA : AtK s k S σ xs m0 (lp s) (PLp PairAt 16 C.Le rt S L σ xs m0) g st) :
     Eventually (step1 Host.exe) (LpNext s C.Le rt S L σ xs m0 k (g 21)) st := by
   have hS : s.F ≤ S := by omega

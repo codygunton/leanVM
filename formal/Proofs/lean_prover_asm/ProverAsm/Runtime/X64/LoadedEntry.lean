@@ -21,7 +21,7 @@ public section
 
 /-- **The file part of both images at a state with the memory `d`.** `hL` is the loader's rule, `hadr` the labels'
 addresses; `hP` and `hE` are checks on the file. -/
-theorem entry_images [Kraken.Labels] {f : File} {d : DataMem} {adr : Label → Option Nat} (hL : FileLoaded f d)
+theorem entry_images [Host] {f : File} {d : DataMem} {adr : Label → Option Nat} (hL : FileLoaded f d)
     (hadr : ∀ l a, adr l = some a → (addrOf l).toNat = a) (hP : imageOk f adr proveImageAll = true)
     (hE : imageOk f adr execOnly = true) :
     FileAt proveImageAll d ∧ (∀ r ∈ proveImageAll.readOnly, Mapped d r.1 r.2) ∧

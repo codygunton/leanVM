@@ -55,7 +55,7 @@ theorem published_span {x : Input} {program : ProverAsm.Model.Shim.Program} {y :
   omega
 
 /-- **`ReplayRows`** of arguments that hold the published run, at a layout entry whose memory holds the run and the program. -/
-theorem replayRows_of_completed [Kraken.Labels] {x : Input} {program : ProverAsm.Model.Shim.Program} {y : WalkState GPow} {es : List Emit}
+theorem replayRows_of_completed [Host] {x : Input} {program : ProverAsm.Model.Shim.Program} {y : WalkState GPow} {es : List Emit}
     (hsp : Shim.StartProgram x program) (h : Completed x program y es) {a : ProverAsm.Contract.Layout.BuildArgs} {P : Nat} (hp : Publishes program y es P a) {layout : MachineData}
     (he : ProverAsm.Contract.Layout.ExecAt layout.dmem (ProverAsm.Contract.Layout.execAt layout) a)
     (hpr : ProverAsm.Contract.Layout.ProgAt layout.dmem (reg layout .rsi) a.prog) : ReplayRows x layout a := by
@@ -65,12 +65,12 @@ theorem replayRows_of_completed [Kraken.Labels] {x : Input} {program : ProverAsm
   exact ⟨hrows, layoutWords_of_args hrows he hpr⟩
 
 /-- `ProgramPowersPreserved` from the shared memory's state. -/
-theorem powers_preserved [Kraken.Labels] {tb cell : BitVec 64} {off : Nat} {σs σ σ' : RtState} {ms : MachineData} {w d : DataMem} {H : BitVec 64 → Prop}
+theorem powers_preserved [Host] {tb cell : BitVec 64} {off : Nat} {σs σ σ' : RtState} {ms : MachineData} {w d : DataMem} {H : BitVec 64 → Prop}
     (h : ((readyVocab tb cell off σs ms).tabled w).Sh.At σ' d H) : ProgramPowersPreserved σ σ' w d :=
   fun hb ↦ ProverAsm.Contract.Prove.EntryImage.powers_kept h hb.2
 
 /-- `ReplayRows` where the layout entry's memory holds the run at other addresses: `a'` has the layout entry's pointers, `a` the build's. -/
-theorem replayRows_of_published [Kraken.Labels] {x : Input} {program : ProverAsm.Model.Shim.Program} {y : WalkState GPow} {es : List Emit} (hsp : Shim.StartProgram x program)
+theorem replayRows_of_published [Host] {x : Input} {program : ProverAsm.Model.Shim.Program} {y : WalkState GPow} {es : List Emit} (hsp : Shim.StartProgram x program)
     (h : Completed x program y es) {a a' : ProverAsm.Contract.Layout.BuildArgs} {P : Nat} (hp : Publishes program y es P a) (hp' : Publishes program y es P a') {layout : MachineData}
     (he : ProverAsm.Contract.Layout.ExecAt layout.dmem (ProverAsm.Contract.Layout.execAt layout) a') (hpr : ProverAsm.Contract.Layout.ProgAt layout.dmem (reg layout .rsi) a'.prog) :
     ReplayRows x layout a := fun hv specRun hex replay hparts ↦ by

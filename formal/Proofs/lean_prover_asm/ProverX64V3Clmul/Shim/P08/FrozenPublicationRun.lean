@@ -68,14 +68,14 @@ theorem runTo_along (h : Eventually (CleanStep E) Q s) : Eventually (CleanStep E
   induction h with
   | done s hq => exact .done _ ⟨hq, .refl s⟩
   | step s mid hs _ ih =>
-    exact .step _ (fun st ↦ mid st ∧ StepTo Host.exe s st) ⟨hs.1, hs.2.1, hs.2.2.1, all_meet hs.2.2.2⟩ fun st h ↦ Eventually.monoR (ih st h.1) fun _ h' ↦ ⟨h'.1, .step h.2 h'.2⟩
+    exact .step _ (fun st ↦ mid st ∧ StepTo Host.exe s st) ⟨hs.1, hs.2.1, hs.2.2.1, fun hb ↦ stepOn_mono (fun _ h ↦ ⟨h.1, h.2.2⟩) (stepOn_meet (hs.2.2.2 hb))⟩ fun st h ↦ Eventually.monoR (ih st h.1) fun _ h' ↦ ⟨h'.1, .step h.2 h'.2⟩
 
 end
 
 /-! ## The functions' own instructions -/
 
 private theorem sites : (siteOk Prove.CpuProve.code 0 && siteOk Prove.CpuProve.code 23 && siteOk Prove.CpuProve.code 67 && siteOk Prove.CpuProveExecution.code 69 && siteOk Prove.CpuProveExecution.code 112 && siteOk Prove.CpuProveExecution.code 118 &&
-    noStops Prove.CpuProve.code && noStops Prove.CpuProveExecution.code && apart Prove.CpuProve.code Prove.CpuProveExecution.code && decide (67 ≤ Prove.CpuProve.code.length) && decide (112 ≤ Prove.CpuProveExecution.code.length)) = true := by decide +kernel
+    noStops Prove.CpuProve.code && noStops Prove.CpuProveExecution.code && apart Prove.CpuProve.code Prove.CpuProveExecution.code && decide (67 ≤ Prove.CpuProve.code.length) && decide (112 ≤ Prove.CpuProveExecution.code.length)) = true := by heavy_decide
 
 section
 variable [Host] {F G : List Directive} {k b i n kp ke : Nat} {a : Int64}
@@ -88,7 +88,7 @@ theorem not_before (h : siteOk F i = true) (hF : Placed F k) (hn : n ≤ i) : ¬
   omega
 
 theorem clean_of {On : Int64 → Prop} {E : List Int64} (h1 : ∀ x ∈ E, ¬ On x) (h2 : ∀ x, On x → ∀ l ∈ stopLabels, x ≠ Kraken.label! l) {s : MachineState} {P : MachineState → Prop} (h : stepOn On s P) : CleanStep E s P :=
-  ⟨fun hx ↦ h1 _ hx h.1, fun ⟨l, hl, e⟩ ↦ h2 _ h.1 l (List.mem_append_left _ hl) e, fun ⟨l, hl, e⟩ ↦ h2 _ h.1 l (List.mem_append_right _ hl) e, h.2⟩
+  ⟨fun hx ↦ h1 _ hx h.1, fun ⟨l, hl, e⟩ ↦ h2 _ h.1 l (List.mem_append_left _ hl) e, fun ⟨l, hl, e⟩ ↦ h2 _ h.1 l (List.mem_append_right _ hl) e, fun _ ↦ h.2⟩
 
 /-- **`cpu::prove` from its entry to 23.** -/
 theorem own23 (hs : LabelsAlone stopLabels) (hp : Placed Prove.CpuProve.code kp) (ha : RetOutside kp ke a) {s : MachineState} {P : MachineState → Prop} (h : stepOn (OnTo23 kp) s P) :

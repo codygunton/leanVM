@@ -33,7 +33,7 @@ def KappasAt (d : DataMem) (p : BitVec 64) (bs : List Block) : Prop :=
 blocks' `kappa`s at RSI, their count in RDX; each `kappa` below `64`, their powers of two summing below `2^64`
 (`stack_offsets`' bounds); the result and the blocks apart, off the stack, none the runtime's; `stack_offsets`'
 constant pools; the calling rule. -/
-def LeafLayoutPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (bs : List Block) (m : MachineData) : Prop :=
+def LeafLayoutPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (bs : List Block) (m : MachineData) : Prop :=
   let a := reg m .rdi; let p := reg m .rsi
   RtPre rt S σ m ∧ Mapped m.dmem a 32 ∧ KappasAt m.dmem p bs ∧ (reg m .rdx).toNat = bs.length ∧
     (∀ b ∈ bs, b.kappa < 64) ∧ ((bs.map fun b ↦ 2 ^ b.kappa).sum < 2 ^ 64) ∧
@@ -43,7 +43,7 @@ def LeafLayoutPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (bs : 
 result holds the model's `layout`, its offsets in a `Vec<usize>` of capacity `n`, the buffer `q` a block of `8 n`
 bytes handed out during the call and the one new live block (none for no blocks); the hole left alone (`HoleKept`); the
 direction flag clear. -/
-def LeafLayoutPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (bs : List Block) (m m' : MachineData) :
+def LeafLayoutPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (bs : List Block) (m m' : MachineData) :
     Prop :=
   let a := reg m .rdi; let n := bs.length
   ∃ (σ' : RtState) (q : BitVec 64), RtPost rt S σ σ' (InRange a 32) m m' ∧ NoGift σ σ' m ∧

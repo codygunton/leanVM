@@ -183,7 +183,7 @@ theorem pSegs_round_run (cx : Ctx) (p base : BitVec 64) (uptr : Nat → BitVec 6
 /-! ## The call of `complete` in the sink call -/
 
 section
-variable [Kraken.Labels] {Ss Sc S0 : Nat} {m0 m : MachineData} {pin : JPins} {cx : Ctx} {C : Complete.Call}
+variable [Host] {Ss Sc S0 : Nat} {m0 m : MachineData} {pin : JPins} {cx : Ctx} {C : Complete.Call}
 
 /-- The stack of `complete` is in the sink call's. -/
 theorem CallIn.stack (hxC : CallIn Sc S0 m0 pin cx m C) (hSc : Sc + Absorb.fsz ≤ Ss) {q : BitVec 64}
@@ -214,7 +214,7 @@ def roundWr (Ss : Nat) (m0 : MachineData) (pin : JPins) (m : MachineData) (L F n
 
 /-- **What a round reads** before its `lock xadd`, for the group it climbs: what it writes, the counters' outer box, the
 builder's header without its `OnceLock`, the tables, and the GOT slot of `memcpy`. -/
-def roundRd [Kraken.Labels] (Ss : Nat) (m0 : MachineData) (pin : JPins) (m : MachineData) (L F n : Nat)
+def roundRd [Host] (Ss : Nat) (m0 : MachineData) (pin : JPins) (m : MachineData) (L F n : Nat)
     (q : BitVec 64) : Prop :=
   roundWr Ss m0 pin m L F n q ∨ InRange pin.up (16 * pin.ups.length) q ∨ Absorb.headO (frameAt m0 1344) q ∨
     (∃ t ∈ tableRegions absorbTables, InRange t.1 t.2 q) ∨ InRange (gotAddr "memcpy") 8 q
@@ -409,7 +409,7 @@ theorem sinkClimb_roundN {ka kq : Nat}
       (∀ f' L' F' n', s'.2 c (callRow cx m0 msg pin w i / 2 ^ cx.sh.b) = some (.node f' L' F' n') → f' + 1 = fuel) ∧
       Eventually (SegStepIn Host.exe { rt with pre := pr } Rd Wr) (fun st₁ ↦ Stp st₁ ∨
         (AtomicAt Host.exe (L st₁.data.dmem) st₁ ∧
-          step1 Host.exe st₁ (SinkClimb rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m · s')) ∨
+          _root_.step1 Host.exe st₁ (SinkClimb rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m · s')) ∨
         (SinkClimb rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m st₁ s' ∧
           s'.2 c (callRow cx m0 msg pin w i / 2 ^ cx.sh.b) = some .done)) st := by
   intro s'
@@ -654,7 +654,7 @@ theorem sinkAtX_segN {ka kq b : Nat} (hb3 : 3 ≤ b)
     Eventually (SegStepIn Host.exe { rt with pre := pr } Rd Wr)
       (fun st₁ ↦ Stp st₁ ∨
         (b + 1 < segs.length ∧ AtomicAt Host.exe (L st₁.data.dmem) st₁ ∧
-          step1 Host.exe st₁ (SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (b + 1) · s')) ∨
+          _root_.step1 Host.exe st₁ (SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (b + 1) · s')) ∨
         SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (b + 1) st₁ s') st := by
   intro segs s'
   have hF : Absorb.fsz + Complete.fsz ≤ Ss := by omega
@@ -727,7 +727,7 @@ theorem sinkAt2_segXN {Nd : BitVec 64 → Prop} {ka kq : Nat}
     Eventually (SegStepIn Host.exe { rt with pre := pr } Rd Wr)
       (fun st₁ ↦ Stp st₁ ∨
         (2 + 1 < segs.length ∧ AtomicAt Host.exe (L st₁.data.dmem) st₁ ∧
-          step1 Host.exe st₁ (SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (2 + 1) · s')) ∨
+          _root_.step1 Host.exe st₁ (SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (2 + 1) · s')) ∨
         SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (2 + 1) st₁ s') st := by
   intro segs s'
   obtain ⟨x, m1, -, -, -, -, hloc, -, -⟩ := sinkAt2_arriveN (Stp := Stp) (pr := pr) hpa hpq h hS hRI hps hcx hfa hSs h2 hsees hbl

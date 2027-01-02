@@ -48,7 +48,7 @@ def CS (R : BitVec 64) (Sc : Nat) (p : BitVec 64) : Prop :=
 
 /-- **The exits' environment** at `m`: the frame (`F` bytes from `R - 8`), `free`'s GOT slot, then
 `ex`; all but the frame read-only; `ret` the return address of the walk's calls. -/
-def denv [Kraken.Labels] (F : Nat) (R : BitVec 64) (m : MachineData) (ex : List Region)
+def denv [Host] (F : Nat) (R : BitVec 64) (m : MachineData) (ex : List Region)
     (ret : BitVec 64) : Env :=
   { Env.ofMachine m ((R - 8#64, F) :: (gotAddr "free", 8) :: ex) (ret := ret) with roRegions := [1, 2] }
 
@@ -66,7 +66,7 @@ runtime's precondition for calls with `Sc` bytes of stack; the frame (`F` bytes 
 memory, not wrapping, none the runtime's, apart from its GOT slots; the loop's blocks `bl` live,
 pairwise apart, of positive size, none the runtime's, apart from the frame and the callees'
 stack. -/
-structure Base [Kraken.Labels] (rt : Runtime) (Sc F : Nat) (R : BitVec 64) (σ : RtState)
+structure Base [Host] (rt : Runtime) (Sc F : Nat) (R : BitVec 64) (σ : RtState)
     (bl : List Region) (me : MachineData) : Prop where
   rsp : rspOf me = R
   /-- RSP is aligned at the calls of `free`. -/
@@ -98,7 +98,7 @@ structure Dropping [Kraken.Labels] (rt : Runtime) (Sc : Nat) (R : BitVec 64) (σ
 
 /-- **The exit's run that also leaves the hole alone** (`HoleKept`), as `walk::<Segment>`'s error
 exit needs it for `SegWalkPost`: its walks write data memory, `free`'s post states it. -/
-structure DroppingH [Kraken.Labels] (rt : Runtime) (Sc : Nat) (R : BitVec 64) (σ : RtState)
+structure DroppingH [Host] (rt : Runtime) (Sc : Nat) (R : BitVec 64) (σ : RtState)
     (EW X : BitVec 64 → Prop) (me : MachineData) (d : List Region) (σ' : RtState)
     (m : MachineData) : Prop extends Dropping rt Sc R σ EW X me d σ' m where
   hole : HoleKept me m
@@ -111,7 +111,7 @@ end
 /-! ## Addresses around the frame -/
 
 public section
-variable [Kraken.Labels] {rt : Runtime} {Sc F : Nat} {R : BitVec 64} {σ : RtState} {bl : List Region}
+variable [Host] {rt : Runtime} {Sc F : Nat} {R : BitVec 64} {σ : RtState} {bl : List Region}
   {me : MachineData}
 
 /-- The numbers of `R` and the stack below it. -/
@@ -205,7 +205,7 @@ end
 /-! ## The exit's run -/
 
 public section
-variable [Kraken.Labels] {rt : Runtime} {Sc F : Nat} {R : BitVec 64} {σ σ' : RtState}
+variable [Host] {rt : Runtime} {Sc F : Nat} {R : BitVec 64} {σ σ' : RtState}
   {bl d : List Region} {me m : MachineData} {EW X : BitVec 64 → Prop}
 
 /-- **No run yet.** -/
@@ -305,7 +305,7 @@ theorem Dropping.wf (D : Dropping rt Sc R σ EW X me d σ' m) (B : Base rt Sc F 
       rw [List.getElem?_eq_none (by omega)] at hb
       cases hb
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `R - 8 + 8 = R`. -/
 theorem R_sub_add (R : BitVec 64) : R - 8#64 + BitVec.ofInt 64 8 = R := by
   rw [show BitVec.ofInt 64 8 = 8#64 from rfl, BitVec.sub_add_cancel]
@@ -469,7 +469,7 @@ end
 /-! ## Memory along the exit's run -/
 
 public section
-variable [Kraken.Labels] {rt : Runtime} {Sc F : Nat} {R : BitVec 64} {σ σ' : RtState}
+variable [Host] {rt : Runtime} {Sc F : Nat} {R : BitVec 64} {σ σ' : RtState}
   {bl d : List Region} {me m : MachineData} {EW X : BitVec 64 → Prop}
 
 /-- **A frame byte at or above `R` the exit has not written** keeps its value along the exit's
@@ -534,7 +534,7 @@ end
 /-! ## `bounded_dlog`'s table along the exit -/
 
 public section
-variable [Kraken.Labels] {rt : Runtime} {Sc : Nat} {R : BitVec 64} {σ σ' : RtState}
+variable [Host] {rt : Runtime} {Sc : Nat} {R : BitVec 64} {σ σ' : RtState}
   {d : List Region} {me m : MachineData} {EW X : BitVec 64 → Prop}
 
 /-- **`bounded_dlog`'s table stays along the exit's run**: `TABLE` and the blocks of the table
@@ -580,12 +580,12 @@ end
 
 /-- **Where a block the walk comes to hold may lie**: the runtime's at the start `σ0`, unmapped then,
 or one of the start's blocks `bl0`; not the walk's stack (`S0` bytes below the entry's RSP). -/
-@[expose] public def Origin [Kraken.Labels] (σ0 : RtState) (m0 : MachineData) (S0 : Nat)
+@[expose] public def Origin [Host] (σ0 : RtState) (m0 : MachineData) (S0 : Nat)
     (bl0 : List Region) (p : BitVec 64) : Prop :=
   (σ0.own p ∨ (m0.dmem.get? p).isNone ∨ InRegions bl0 p) ∧ ¬ scratchRet m0 S0 p
 
 public section
-variable [Kraken.Labels] {rt : Runtime} {Sc F : Nat} {R : BitVec 64} {σ0 σ σ' : RtState}
+variable [Host] {rt : Runtime} {Sc F : Nat} {R : BitVec 64} {σ0 σ σ' : RtState}
   {bl0 bl held ds : List Region} {m0 me m : MachineData} {S0 : Nat} {EW X W : BitVec 64 → Prop}
 
 /-- A byte of a block the walk holds was the runtime's, unmapped or a start's block's. -/

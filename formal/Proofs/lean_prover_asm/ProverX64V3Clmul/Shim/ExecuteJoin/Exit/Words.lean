@@ -56,7 +56,7 @@ theorem third {l : Nat} (h : 3 * l < 2 ^ 64) : BinOp.apply .shr .W64 (BinOp.appl
   omega
 
 /-- **A word that a block writes.** -/
-theorem word_written [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {r o sz : Nat} {b : BitVec 64} (hb : env.regions[r]? = some (b, sz)) (ho : o + 8 ≤ sz) {v : Sym}
+theorem word_written [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {r o sz : Nat} {b : BitVec 64} (hb : env.regions[r]? = some (b, sz)) (ho : o + 8 ≤ sz) {v : Sym}
     (hw : ∀ i < 8, findWrite r (o + i) S.mem = some (v, i)) : wordOf m.dmem (b + BitVec.ofNat 64 o) 8 = (v.eval env).toNat :=
   (LibcWitness.wordAt_of_byteOf (hm.bytesAt_write hb ho hw)).2
 

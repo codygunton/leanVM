@@ -23,14 +23,14 @@ open ProverX64V3Clmul.Execute.SegRun (Fr)
 abbrev labs : List (Label × Nat) := gotLabs gotSyms
 
 /-- The entry's ghosts. -/
-abbrev gE [Kraken.Labels] (c : Call) : Nat → BitVec 64 := entryG c.m0 frameSize labs
+abbrev gE [Host] (c : Call) : Nat → BitVec 64 := entryG c.m0 frameSize labs
 
 end
 
 public section
 
 section
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 theorem entry_regions (c : Call) :
     entry.regions (gE c) = [(c.fr.base, frameSize + 8), (c.res, 296), (c.prog, 216), (c.pub, 48),

@@ -31,10 +31,10 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
   (tf tg : Option Node)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A tree's height, by its nodes' bytes**: a node of at least `544` bytes at each height. -/
 theorem height_le_blocks {d : DataMem} : ∀ {h : Nat} {par : Option (BitVec 64 × Nat)} {n : Node},
     NodeAt d h par n → 544 * (h + 1) ≤ (n.blocks.map (·.2)).sum
@@ -72,7 +72,7 @@ def PRn (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
 
 /-- `rp2`: after `malloc(640)` (176): null, or the new root. -/
 def PRp2 (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
-  g' 176 = 0 ∨ PRn rt S σ0 m0 f g tf tg g' d
+  (g' 176 = 0 ∧ Host.refuses) ∨ PRn rt S σ0 m0 f g tf tg g' d
 
 /-- `rp4`: the new root's parent `0` and first edge, the old root; the height plus one (178) not zero. -/
 def PRp4 (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -229,7 +229,7 @@ theorem rp1_step (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr 
   rw [hrdi, show (BitVec.ofNat 64 640).toNat = 640 from rfl] at hal
   rcases hmalU hal hdf2 (g'' := g'') (fun j hj => hg j (by unfold UpG at hj; omega)
     (by unfold UpG at hj; omega)) with h0 | ⟨hp0, -, hU2⟩
-  · exact .inl (by rw [g176]; exact h0)
+  · exact .inl ⟨by rw [g176]; exact h0.1, h0.2⟩
   refine .inr ⟨by rw [g176]; exact hp0, g177.trans (hg 170 (by decide) (by decide)).symm, l, kup, r,
     by rw [hg 170 (by decide) (by decide), g176]; exact hU2, ?_, (hg 175 (by decide) (by decide)).trans h175⟩
   obtain ⟨k1, k2, k3, k4, k5⟩ := hK
@@ -247,10 +247,10 @@ theorem rp2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
         μ (.rp 3) g'' < μ (.rp 2) g') st := by
   have hc : Std0 rp2 = true := by decide +kernel
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wRp2 ⟨rfl, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g' 176, hc, hA.p))),
     fun st' ⟨hm, hcd, hpc⟩ => ?_, trivial⟩
   have h176 : g' 176 ≠ 0 := fun h0 => by have := (zero_test (.var 176) hcd.1).mpr h0; cases this
-  obtain ⟨-, h177, l, kup, r, hU, hK, h175⟩ := hA.p.resolve_left h176
+  obtain ⟨-, h177, l, kup, r, hU, hK, h175⟩ := hA.p.resolve_left fun h => h176 h.1
   have hmem := mem_same hm hA.wf (by decide +kernel)
   have hk0 : KeptRel (rtRel σ0.own) m0.dmem st.data.dmem := hA.kept
   obtain ⟨σ, bl, hWM, -, hbl, -⟩ := up_worldM hU

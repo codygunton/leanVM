@@ -67,7 +67,7 @@ theorem eq_add_sub (b p : BitVec 64) : p = b + BitVec.ofNat 64 (p - b).toNat := 
 /-! ## `TABLES` -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `TABLES`' 56 bytes. -/
 abbrev T56 (p : BitVec 64) : Prop := InRange (addrOf gPowTablesLabel) 56 p
@@ -150,21 +150,21 @@ end
 /-! ## The environment and the read-only data -/
 
 section
-variable [Kraken.Labels] {kind : TableKind} {y : FillEnv} {a : FillArgs}
+variable [Host] {kind : TableKind} {y : FillEnv} {a : FillArgs}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem envReg {r : BitVec 64 × Nat} (hr : r ∈ fillEnvRegions kind y) {o i : Nat} (h : o + i < r.2)
     {P : BitVec 64 → Prop} (hag : ∀ p, InRegions (fillEnvRegions kind y) p → P p) :
     P (r.1 + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
   hag _ ⟨r, hr, off_add_inRange _ h⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem envReg0 {r : BitVec 64 × Nat} (hr : r ∈ fillEnvRegions kind y) {i : Nat} (h : i < r.2)
     {P : BitVec 64 → Prop} (hag : ∀ p, InRegions (fillEnvRegions kind y) p → P p) :
     P (r.1 + BitVec.ofNat 64 i) :=
   hag _ ⟨r, hr, inRange_off _ h⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The closure reads its bytes and the context's.** -/
 theorem fillClosureAt_agree (h : FillClosureAt d kind y)
     (hag : ∀ p, InRegions (fillClosureRegions kind y) p → d'.get? p = d.get? p)
@@ -207,7 +207,7 @@ theorem fillClosureAt_agree (h : FillClosureAt d kind y)
       wordAt_agree c2 fun i hi ↦ hc0 _ (List.mem_cons_of_mem _ List.mem_cons_self) i (by simp only; omega),
       wordAt_agree c3 fun i hi ↦ hco _ List.mem_cons_self 8 i (by simp only; omega)⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **`FillEnvAt` reads its environment's bytes** (`fillEnvRegions`, the context's first 96 among them). -/
 theorem fillEnvAt_agree (h : FillEnvAt d kind y a) (hlen : a.windows.length = kind.nCommittedColumns)
     (hag : ∀ p, InRegions (fillEnvRegions kind y) p → d'.get? p = d.get? p) :
@@ -255,7 +255,7 @@ theorem fillEnvAt_agree (h : FillEnvAt d kind y a) (hlen : a.windows.length = ki
     exact ⟨wordAt_agree w1 fun j hj ↦ envReg hwo (by simp only; omega) hag,
       fun hne ↦ usizeAt_agree (w2 hne) fun j hj ↦ envReg hwo (by simp only; omega) hag⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem length_rcBytes : ProverAsm.Statement.Keccak.rcBytes.length = 192 := by
   unfold ProverAsm.Statement.Keccak.rcBytes
   have h : ∀ l : List UInt64, (l.flatMap LeanVM.Protocol.KeccakHash.wordBytes).length = 8 * l.length := by

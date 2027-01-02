@@ -28,7 +28,7 @@ open LeanVM.Parameters (E)
 @[expose] public section
 
 /-- **Phase G's facts in a state with the same data memory**, `SBase` there. -/
-theorem GCore.of_dmem [Kraken.Labels] {c : SC} {g : Nat → BitVec 64} {d d' : MachineData}
+theorem GCore.of_dmem [Host] {c : SC} {g : Nat → BitVec 64} {d d' : MachineData}
     {names : List String} {prog : List Op} {byPc : List (Nat × List RHint)}
     {w : List (String × List (List E))} {more : List HeapBlock}
     (hG : GCore c g d names prog byPc w more) (he : d'.dmem = d.dmem)
@@ -40,7 +40,7 @@ theorem GCore.of_dmem [Kraken.Labels] {c : SC} {g : Nat → BitVec 64} {d d' : M
   exact ⟨hb, hn, ho, hm, hw, hs, hc⟩
 
 /-- **A ghost an edge leaves**: not one its substitution names. -/
-theorem gOf_off [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {g : Nat → BitVec 64}
+theorem gOf_off [Host] {σ : List (Nat × Sym)} {env : Env} {g : Nat → BitVec 64}
     (henv : env.vars = g) {j : Nat} (hj : ∀ q ∈ σ, j ≠ q.1) : gOf σ env j = g j := by
   rw [gOf_none (lookup_none hj), henv]
 
@@ -161,7 +161,7 @@ theorem streams_errWit (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState}
     fun j hj ↦ gOf_off henv fun q hq ↦ by simp only [σStreams0_errWit, List.mem_singleton] at hq; subst hq; exact hj
   have hG' := GCore.congr (g' := gOf σStreams0_errWit (streams.envAt c.k g s.data))
     (fun j h1 h2 ↦ hk' j (by omega)) (fun j h1 h2 ↦ hk' j (by omega)) (hG.of_dmem hdm hb1)
-  exact ⟨o ++ [], badInput, w, hfail, by rw [gOf_some rfl]; rfl, by decide, hG'.base,
+  exact ⟨o ++ [], badInput, w, ⟨hfail, fun h ↦ absurd h (by decide)⟩, by rw [gOf_some rfl]; rfl, by decide, hG'.base,
     hG'.map.tableOk, hG'.wit⟩
 
 

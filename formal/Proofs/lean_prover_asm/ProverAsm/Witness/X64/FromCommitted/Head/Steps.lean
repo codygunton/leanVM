@@ -121,7 +121,7 @@ theorem h22_step (hp : Placed code k) (hy : Ok y)
 
 omit [Host] in
 /-- The extent's words and bytes. -/
-theorem ext_eval [Kraken.Labels] {env : Env} (h : env.vars 30 = BitVec.ofNat 64 y.w) :
+theorem ext_eval [Host] {env : Env} (h : env.vars 30 = BitVec.ofNat 64 y.w) :
     extS.eval env = BitVec.ofNat 64 (320000 * y.w) ∧
       (Sym.bin .mul .W64 extS (.lit 8)).eval env = BitVec.ofNat 64 (2560000 * y.w) := by
   have e : extS.eval env = BitVec.ofNat 64 (320000 * y.w) := by

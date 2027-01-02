@@ -82,6 +82,8 @@ def rowC11_03 : Row where
     .notChecked "Legal.contracts.Contracts.RuntimeFits" "open: no check is written for this entry",
     .notChecked "Legal.contracts.Contracts.cell" "open: no check is written for this entry",
     .notChecked "Legal.link" "open: no check has the links of both images",
+    .notChecked "Legal.thread" "free: the thread pointer of the host, which the theorem takes as the thread's FS base: no record refutes it",
+    .notChecked "Legal.back" "open: no check compares the return address with the library's entries",
     .notChecked "Legal.outside" "open: no check compares the return address with each function",
     .notChecked "Legal.contracts.Contracts.MemcpySpec" "a contract over all states",
     .notChecked "Legal.contracts.Contracts.MemmoveSpec" "a contract over all states",

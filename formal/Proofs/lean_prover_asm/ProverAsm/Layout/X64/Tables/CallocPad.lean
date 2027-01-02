@@ -40,7 +40,7 @@ def gotEntry (F : Nat) : SState :=
     2 0 8 (.label "calloc")
 
 /-- `gotEntry`'s environment at `m`, returning to `ret` from a call. -/
-abbrev gotEnv [Kraken.Labels] (F : Nat) (m : MachineData) (ret : BitVec 64) : Env :=
+abbrev gotEnv [Host] (F : Nat) (m : MachineData) (ret : BitVec 64) : Env :=
   Env.ofMachine m [(stackBelow m F, F + 8), (reg m .rdi, 24), (gotAddr "calloc", 8)] (fun _ ↦ 0) ret
 
 /-- The padding's entry state: 16 bytes of frame. -/
@@ -90,7 +90,7 @@ structure PadCode [Host] (k k3 n : Nat) (lbl : Label) (b0 b1 b2 b3 : List Direct
 
 /-- The precondition, with `S` bytes of stack: the runtime's, the calling rule, `out` data memory off the
 stack and none of the runtime's, and `calloc`'s GOT slot. -/
-def PadPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
+def PadPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   let out := reg m .rdi
   RtPre rt S σ m ∧ CallRule m ∧ Mapped m.dmem out 24 ∧ NoWrap out 24 ∧
     Apart out 24 (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧ GotAt m S [(out, 24)] ["calloc"] ∧
@@ -101,13 +101,13 @@ def PadPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineD
 with `CallocPost`, the direction flag clear and a nonzero buffer; memory then changed only in `out`, the frame and
 the buffer; `out` holds the capacity `n`, the buffer and the length `n`; RAX is `out`; the callee-saved registers
 are the entry's, the direction flag `m2`'s; the buffer holds `row` if it is apart from `out`. -/
-def PadPost [Kraken.Labels] (rt : Runtime) (Sc j : Nat) (σ : RtState) (n : Nat) (row : List UInt8)
+def PadPost [Host] (rt : Runtime) (Sc j : Nat) (σ : RtState) (n : Nat) (row : List UInt8)
     (m m' : MachineData) : Prop :=
   let out := reg m .rdi
   let fr := rspOf m - BitVec.ofNat 64 j
   ∃ m1 m2 : MachineData, reg m1 .rdi = BitVec.ofNat 64 (8 * n) ∧ reg m1 .rsi = 1#64 ∧
     rspOf m1 = fr ∧ Kept m.dmem m1.dmem ∧ SameOutside m.dmem m1.dmem (InRange fr j) ∧
-    CallocPost rt Sc σ m1 m2 ∧ m2.df = false ∧ reg m2 .rax ≠ 0 ∧ Kept m2.dmem m'.dmem ∧
+    CallocPost rt Sc σ m1 m2 Host.refuses ∧ m2.df = false ∧ reg m2 .rax ≠ 0 ∧ Kept m2.dmem m'.dmem ∧
     SameOutside m2.dmem m'.dmem (fun a ↦ InRange out 24 a ∨ InRange fr j a ∨ InRange (reg m2 .rax) (8 * n) a) ∧
     UsizeAt m'.dmem out n ∧ UsizeAt m'.dmem (out + 8#64) (reg m2 .rax).toNat ∧ UsizeAt m'.dmem (out + 16#64) n ∧
     reg m' .rax = out ∧ m'.df = m2.df ∧ (∀ q ∈ savedRegs, m'.regs.get64 q = m.regs.get64 q) ∧
@@ -154,7 +154,7 @@ theorem PadCode.of [Host] {code : List Directive} {k o o3 n : Nat} {lbl : Label}
 
 /-- **The entry of a function with `F` bytes of frame that calls `calloc`**: with `S ≥ F` bytes of stack, `out`
 mapped off the stack and `calloc`'s GOT slot, the environment is well formed and describes `m`. -/
-theorem gotEntry_ok [Kraken.Labels] {m : MachineData} {S F : Nat} (hst : StackOk m S) (hF : F ≤ S)
+theorem gotEntry_ok [Host] {m : MachineData} {S F : Nat} (hst : StackOk m S) (hF : F ≤ S)
     (hom : Mapped m.dmem (reg m .rdi) 24) (honw : NoWrap (reg m .rdi) 24)
     (hoap : Apart (reg m .rdi) 24 (rspOf m - BitVec.ofNat 64 S) (S + 8))
     (hgot : GotAt m S [(reg m .rdi, 24)] ["calloc"]) (ret : BitVec 64) :
@@ -206,7 +206,7 @@ theorem gotEntry_ok [Kraken.Labels] {m : MachineData} {S F : Nat} (hst : StackOk
       List.getElem?_cons_zero, Option.map_some, Option.getD_some, Nat.zero_add, Sym.eval]
       using hgot.byte hgl hi
 
-theorem tst_eval [Kraken.Labels] (m : MachineData) (regions : List (BitVec 64 × Nat))
+theorem tst_eval [Host] (m : MachineData) (regions : List (BitVec 64 × Nat))
     (vars : Nat → BitVec 64) (ret : BitVec 64) :
     tstC.eval (Env.ofMachine m regions vars ret) = (NativeRustcX64.reg m .rax == 0) := by
   simp [tstC, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low, ext, Env.ofMachine, NativeRustcX64.reg]
@@ -353,8 +353,7 @@ theorem pad_runN (hc : PadCode k k3 n lbl b0 b1 b2 b3) {rt : Runtime} {S Sc : Na
     refine exec_atReach hc.in3 hx3 hwf2 (fun _ _ ↦ rfl) hpc2 hm3 fun st3 hm4 hpc3 hr4 ↦ .done _
       (.inr ⟨⟨hpc3.1, ?_⟩, _, st, st', ⟨hr1, hpc.1, hpc.2⟩, hr2, hpc', hrsp', hz, trivial, hr3.trans hr4⟩)
     rw [show reg st3.data .rdi = _ from hm4.regs .rdi _ hrdi3]
-    show BitVec.ofNat 64 8 ≠ 0
-    decide
+    exact ⟨(by decide : BitVec.ofNat 64 8 ≠ 0), let ⟨_, hal, _⟩ := hcp; hal.cause hz⟩
   · -- `calloc` succeeded: fill `out` and return.
     replace hpc2 : st2.pc = Host.addrOf (k + b0.length + b1.length) := by
       simp only [ht, beq_iff_eq, hz, ↓reduceIte] at hpc2
@@ -438,7 +437,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sc n : Nat} {σ σ' : RtState} {W G R : BitVec 64 → Prop}
+variable [Host] {rt : Runtime} {S Sc n : Nat} {σ σ' : RtState} {W G R : BitVec 64 → Prop}
   {m m1 m2 m' : MachineData} {p : BitVec 64}
 
 /-- **A run's effect, then writes to bytes `R`** that the runtime does not own, none of its GOT slots. -/
@@ -467,7 +466,7 @@ theorem rtPost_of_frame (hs : ∀ r, calleeSaved r = true → m'.regs.get64 r = 
       · exact .inr (.inr (.inl h))
       · exact .inr (.inr (.inr h))), hf.2.2.2.2.1, hf.2.2.2.2.2⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Byte `i` of `n` bytes that do not wrap around is in their range. -/
 theorem inRange_of_noWrap {a : BitVec 64} {i : Nat} (h : NoWrap a n) (hi : i < n) : InRange a n (a + BitVec.ofNat 64 i) := by
   unfold NoWrap at h
@@ -475,7 +474,7 @@ theorem inRange_of_noWrap {a : BitVec 64} {i : Nat} (h : NoWrap a n) (hi : i < n
   rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   exact hi
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The bytes of a region that are mapped and none of the runtime's, by address. -/
 theorem inRange_mine {d : DataMem} {a : BitVec 64} (hmap : Mapped d a n) (hown : ∀ i < n, ¬ σ.own (off a i))
     {q : BitVec 64} (hq : InRange a n q) : (d.get? q).isSome ∧ ¬ σ.own q := by
@@ -483,7 +482,7 @@ theorem inRange_mine {d : DataMem} {a : BitVec 64} (hmap : Mapped d a n) (hown :
     rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
   exact ⟨he ▸ hmap _ hq, he ▸ hown _ hq⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A handed-out byte is none of the caller's**: it was the runtime's or unmapped at the allocation, so not a byte
 mapped at `m` (before it) that the runtime does not own. -/
 theorem handed_not_mine (hk1 : Kept m.dmem m1.dmem) (hand : Handed Sc σ σ' (fun _ ↦ False) m1 m2 p n) {q : BitVec 64}
@@ -528,7 +527,7 @@ theorem flatMap_zero (n : Nat) : (List.replicate n (0 : K)).flatMap K.toBytes = 
 
 /-- **`PadPost` is `Table::padding`'s postcondition** for a table whose padding row is `kind.padding`, from
 `Table::padding`'s precondition with `S` bytes of stack, `Sc + j` of them `calloc`'s and the frame's. -/
-theorem paddingPost_of [Kraken.Labels] {rt : Runtime} {S Sc j : Nat} {σ : RtState} {kind : TableKind}
+theorem paddingPost_of [Host] {rt : Runtime} {S Sc j : Nat} {σ : RtState} {kind : TableKind}
     {m m' : MachineData} (hpre : PaddingPre rt S σ kind m) (hS : Sc + j ≤ S) (hn : 0 < kind.padding.size)
     (hb : 8 * kind.padding.size < 2 ^ 63)
     (h : PadPost rt Sc j σ kind.padding.size (kind.padding.toList.flatMap K.toBytes) m m') :

@@ -32,9 +32,9 @@ theorem lanesOf_lanesBytes (s : LeanVM.Semantics.KeccakState) :
   rw [List.getD_eq_getElem?_getD, Vector.getElem?_toList, Vector.getElem?_eq_getElem hi]
   rfl
 
-theorem preFact_cK [Kraken.Labels] (J : Job) : preFact J 100 = KAt J false := by simp [preFact]
+theorem preFact_cK [Host] (J : Job) : preFact J 100 = KAt J false := by simp [preFact]
 
-theorem preFact_cKr [Kraken.Labels] (J : Job) : preFact J 101 = KAt J true := by simp [preFact]
+theorem preFact_cKr [Host] (J : Job) : preFact J 101 = KAt J true := by simp [preFact]
 
 /-! ## The values `cR` and `cKr` compute -/
 
@@ -44,7 +44,7 @@ theorem ult_ofNat {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
   simp only [BitVec.ult, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb]
 
 /-- `kNS`: the block's rows `min 32 (min (h - 32 t) (nRows - 32 t))`, ghost 1039 `-32 t`. -/
-theorem kNS_eval [Kraken.Labels] {E : Env} {st h r : Nat} (hh : st ≤ h) (hr : st ≤ r) (hh64 : h < 2 ^ 64)
+theorem kNS_eval [Host] {E : Env} {st h r : Nat} (hh : st ≤ h) (hr : st ≤ r) (hh64 : h < 2 ^ 64)
     (hr64 : r < 2 ^ 64) (h1039 : E.vars 1039 = BitVec.ofNat 64 (2 ^ 64 - st))
     (h1007 : E.vars 1007 = BitVec.ofNat 64 h) (h1117 : E.vars 1117 = BitVec.ofNat 64 r) :
     kNS.eval E = BitVec.ofNat 64 (min 32 (min (h - st) (r - st))) := by
@@ -72,19 +72,19 @@ theorem kNS_eval [Kraken.Labels] {E : Env} {st h r : Nat} (hh : st ≤ h) (hr : 
     rw [show min 32 (min (h - st) (r - st)) = 32 by omega]
 
 /-- `kRbx`: `200 (n mod 4)`, for `n ≤ 32`. -/
-theorem kRbx_eval [Kraken.Labels] {E : Env} {n : Nat} (hn : n ≤ 32) (h : kNS.eval E = BitVec.ofNat 64 n) :
+theorem kRbx_eval [Host] {E : Env} {n : Nat} (hn : n ≤ 32) (h : kNS.eval E = BitVec.ofNat 64 n) :
     kRbx.eval E = BitVec.ofNat 64 (200 * (n % 4)) := by
   simp only [kRbx, Sym.eval, h]
   interval_cases n <;> decide +kernel
 
 /-- `cR`'s test: `n mod 4` zero, for `n ≤ 32`. -/
-theorem rCond_eval [Kraken.Labels] {E : Env} {n : Nat} (hn : n ≤ 32) (h : E.vars 1006 = BitVec.ofNat 64 n) :
+theorem rCond_eval [Host] {E : Env} {n : Nat} (hn : n ≤ 32) (h : E.vars 1006 = BitVec.ofNat 64 n) :
     rCond.eval E = decide (n % 4 = 0) := by
   simp only [rCond, SBool.eval, Sym.eval, h]
   interval_cases n <;> decide +kernel
 
 /-- RBX less 200, as `cKr` computes it. -/
-theorem kSub_eval [Kraken.Labels] {E : Env} {s : Nat} (hs : 1 ≤ s) (hs4 : s ≤ 3)
+theorem kSub_eval [Host] {E : Env} {s : Nat} (hs : 1 ≤ s) (hs4 : s ≤ 3)
     (h : E.vars 101 = BitVec.ofNat 64 (200 * s)) :
     (Sym.bin .add .W64 (.lit 18446744073709551416) (.var 101)).eval E = BitVec.ofNat 64 (200 * (s - 1)) := by
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, h]
@@ -92,7 +92,7 @@ theorem kSub_eval [Kraken.Labels] {E : Env} {s : Nat} (hs : 1 ≤ s) (hs4 : s �
     show 200 * s - 200 = 200 * (s - 1) by omega]
 
 /-- `cKr`'s test: another state, RBX less 200 not zero. -/
-theorem krCond_eval [Kraken.Labels] {E : Env} {s : Nat} (hs : 1 ≤ s) (hs4 : s ≤ 3)
+theorem krCond_eval [Host] {E : Env} {s : Nat} (hs : 1 ≤ s) (hs4 : s ≤ 3)
     (h : E.vars 101 = BitVec.ofNat 64 (200 * s)) : krCond.eval E = !decide (s = 1) := by
   simp only [krCond, SBool.eval]
   rw [kSub_eval hs hs4 h]

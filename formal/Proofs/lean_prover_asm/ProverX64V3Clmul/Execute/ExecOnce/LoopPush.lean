@@ -45,7 +45,7 @@ end
 public section
 
 /-- The new `Stream`'s address: `40` bytes a stream. -/
-theorem strA_eval [Kraken.Labels] {E : Env} :
+theorem strA_eval [Host] {E : Env} :
     strA.eval E = E.vars 57 + BitVec.ofNat 64 (40 * (E.vars 58).toNat) := by
   simp only [strA, Sym.eval, BinOp.apply, low_W64, ext_W64]
   congr 1

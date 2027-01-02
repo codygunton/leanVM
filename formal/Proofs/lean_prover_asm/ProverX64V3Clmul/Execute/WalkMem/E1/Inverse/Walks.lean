@@ -11,6 +11,7 @@ public meta import ProverX64V3Clmul.Execute.WalkMem.HintEntry
 public meta import ProverX64V3Clmul.Execute.WalkMem.Jt
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
+import ProverAsm.Heavy
 
 /-!
 # `walk::<Mem>`'s `Inverse` handler (x86-64): the walks
@@ -160,7 +161,7 @@ theorem err_leaf : wErr.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 6�
     wErr.S0.reg .rsi = some (.load 0 80 8) ∧ wErr.S0.reg .rsp = some (.ptr 0 0) ∧
     writesWithin wErr.S0 [(0, 0, 8), (0, 472, 476)] = true ∧
     frameFree true [] [(0, 0, 8), (0, 472, 476)] = true ∧
-    dxOk wErr.S0 = true := by decide +kernel
+    dxOk wErr.S0 = true := by heavy_decide
 
 /-- **`wErrRet`'s error leaf** (7658). -/
 theorem errRet_leaf : copiesAt wErrRet.S0.mem 1 0 104 152 = true ∧
@@ -181,7 +182,7 @@ theorem err2_leaf : wErr2.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 
     wErr2.S0.reg .rsi = some (.load 0 80 8) ∧ wErr2.S0.reg .rsp = some (.ptr 0 0) ∧
     writesWithin wErr2.S0 [(0, 0, 8), (0, 472, 476)] = true ∧
     frameFree true [] [(0, 0, 8), (0, 472, 476)] = true ∧
-    dxOk wErr2.S0 = true := by decide +kernel
+    dxOk wErr2.S0 = true := by heavy_decide
 
 /-- **`wErr2Ret`'s error leaf** (7658). -/
 theorem err2Ret_leaf : copiesAt wErr2Ret.S0.mem 1 0 104 152 = true ∧

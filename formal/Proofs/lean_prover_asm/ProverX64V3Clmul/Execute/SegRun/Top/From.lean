@@ -25,7 +25,7 @@ open ProverX64V3Clmul.Hints (GPowHdr TableMem DlogTableAt)
 
 /-- **The call `c` is the call `e` at a later start**: the same code, arguments and start of the model's run, and what the caller of `e` may know of the runtime and the
 memory where `c` starts. `c` is `e`, or starts at the end of a setup of the pool in it. -/
-structure Later [Kraken.Labels] (e c : Ctx) : Prop where
+structure Later [Host] (e c : Ctx) : Prop where
   code : c.k = e.k
   kit : c.K = e.K
   workerKit : c.KS = e.KS
@@ -53,7 +53,7 @@ structure Later [Kraken.Labels] (e c : Ctx) : Prop where
   tableAt : DlogTableAt c.σ0 c.m0.dmem c.tb0
 
 /-- **`Later`, and the pool's threads**: a pool that was set up at the entry of `e` has the same threads where `c` starts. -/
-structure From [Kraken.Labels] (e c : Ctx) : Prop extends Later e c where
+structure From [Host] (e c : Ctx) : Prop extends Later e c where
   threads : ThreadsStep e.σ0 c.σ0 e.m0 c.m0
 
 end
@@ -65,7 +65,7 @@ theorem _root_.ProverAsm.Contract.Prove.RtMove.absorb {W W' : BitVec 64 → Prop
     {d d' : MachineData} (h : RtMove W' Fd r d r' d') (hW : ∀ q, W' q → W q ∨ Source r d Fd q) : RtMove W Fd r d r' d' :=
   { h with same := fun q hq ↦ h.same q fun hx ↦ hq (hx.elim .inl fun hx ↦ (hW q hx).symm) }
 
-variable [Kraken.Labels] {e c : Ctx} {σ σ1 : RtState} {lv : List Region} {tb : Option GPowHdr} {d d1 : DataMem} {q : BitVec 64} {W W' : BitVec 64 → Prop}
+variable [Host] {e c : Ctx} {σ σ1 : RtState} {lv : List Region} {tb : Option GPowHdr} {d d1 : DataMem} {q : BitVec 64} {W W' : BitVec 64 → Prop}
 
 /-- **The entry.** -/
 theorem Later.refl (hT : DlogTableAt e.σ0 e.m0.dmem e.tb0) : Later e e where

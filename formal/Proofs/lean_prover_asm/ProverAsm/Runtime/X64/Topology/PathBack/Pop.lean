@@ -91,18 +91,18 @@ theorem fn0 (h : StackOk m0 S) (hS : 176 ≤ S) : Fn S 176 176 NoG [] m0 :=
 theorem fn (h : StackOk m0 S) (hS : 176 ≤ S) : Fn S 176 136 NoG rs m0 := (fn0 h hS).re (by decide) (by decide)
 
 /-- The function where it writes the length. -/
-theorem fnG [Kraken.Labels] (h : Pre S p n m0) (hS : 176 ≤ S) : Fn S 176 136 (G m0) rs m0 :=
+theorem fnG [Host] (h : Pre S p n m0) (hS : 176 ≤ S) : Fn S 176 136 (G m0) rs m0 :=
   ⟨h.stk, hS, by decide, by decide, fun q hq ↦ by
     obtain ⟨j, hj, rfl⟩ := inRange_off hq
     rw [addr_add]
     exact h.vec.2.2 _ (by omega)⟩
 
 /-- The length's word. -/
-theorem len_off [Kraken.Labels] (h : Pre S p n m0) : Off S m0 (reg m0 .rdi + BitVec.ofNat 64 16) 8 :=
+theorem len_off [Host] (h : Pre S p n m0) : Off S m0 (reg m0 .rdi + BitVec.ofNat 64 16) 8 :=
   h.vec.part (by decide) (by decide)
 
 /-- The path is not written. -/
-theorem path_out [Kraken.Labels] (h : Pre S p n m0) : ∀ i < n, ¬ G m0 (p + BitVec.ofNat 64 i) := fun i hi hq ↦ by
+theorem path_out [Host] (h : Pre S p n m0) : ∀ i < n, ¬ G m0 (p + BitVec.ofNat 64 i) := fun i hi hq ↦ by
   have h1 := h.vec.2.1
   have h2 := (Sym.inRange_iff (len_off h).2.1).mp hq
   unfold NoWrap at h1
@@ -111,12 +111,12 @@ theorem path_out [Kraken.Labels] (h : Pre S p n m0) : ∀ i < n, ¬ G m0 (p + Bi
     (Hrk.inRange_at h.path.2.1 hi)
 
 /-- The registers of the body, as the walks name them. -/
-theorem Bs.regs [Kraken.Labels] (h : Bs S m0 m) {E : Env} {Os Rs : List (BitVec 64 × Nat)}
+theorem Bs.regs [Host] (h : Bs S m0 m) {E : Env} {Os Rs : List (BitVec 64 × Nat)}
     (hE : EnvOf E m (regsOf 176 m0 Os Rs)) : AllOf (fun v : Reg64 × Sym ↦ m.regs.get64 v.1 = v.2.eval E) body :=
   ⟨h.rsp.trans (hE.ptr (r := 0) (o := 8) rfl rfl).symm, h.rbp.trans (hE.ptr (r := 0) (o := 168) rfl rfl).symm, trivial⟩
 
 /-- The vector's address, from its length's. -/
-theorem vec_ptr [Kraken.Labels] {E : Env} {Rs : List (BitVec 64 × Nat)}
+theorem vec_ptr [Host] {E : Env} {Rs : List (BitVec 64 × Nat)}
     (hE : EnvOf E m (regsOf 176 m0 [(reg m0 .rdi + BitVec.ofNat 64 16, 8)] Rs)) :
     (Sym.ptr 1 (-16)).eval E = reg m0 .rdi := by
   show E.base 1 + BitVec.ofInt 64 (-16) = _
@@ -175,7 +175,7 @@ theorem walk_len (hp : NativeRustcX64.Placed code k) (hP : Pre S p n m0) (hS : 1
 
 omit [Host] in
 /-- `cmpb $0, a; js`: the byte is not a byte of ASCII. -/
-theorem high_byte [Kraken.Labels] {E : Env} {a : Sym} {v : Nat} (hv : (a.eval E).toNat = v) (hb : v < 256)
+theorem high_byte [Host] {E : Env} {a : Sym} {v : Nat} (hv : (a.eval E).toNat = v) (hb : v < 256)
     (h : (SBool.not (.msb .W8 (.bin .sub .W8 a (.lit 0)))).eval E = false) : 128 ≤ v := by
   simp only [SBool.eval, Sym.eval, BinOp.apply, Bool.not_eq_false'] at h
   rw [low_ext, show low .W8 (BitVec.ofNat 64 0) = 0#8 by decide, BitVec.msb_eq_decide] at h

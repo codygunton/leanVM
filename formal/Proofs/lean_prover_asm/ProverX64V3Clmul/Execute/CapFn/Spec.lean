@@ -34,7 +34,7 @@ open ProverX64V3Clmul.Runtime (AllocAbort)
 
 /-- **`fallible_with_capacity(out, size, capacity)`'s precondition** (RDI, RSI, RDX) in a claim: the 32 bytes at `out` are `W`'s, which is
 data memory off the stack; a capacity of 1 to `2^34` for entries of at most 64 bytes. It takes no block. -/
-structure CapPre [Kraken.Labels] (S : Nat) (_R W : BitVec 64 → Prop) (cs : List (BitVec 64 × Nat)) (m : MachineData) : Prop where
+structure CapPre [Host] (S : Nat) (_R W : BitVec 64 → Prop) (cs : List (BitVec 64 × Nat)) (m : MachineData) : Prop where
   stack : StackOk m S
   df : CallRule m
   got : HeapSeen m S
@@ -64,7 +64,7 @@ def CapPost (m : MachineData) (cs' : List (BitVec 64 × Nat)) (m' : MachineData)
 def pu : List (Reg64 × Nat) := [(.rbx, 16), (.r12, 24), (.r13, 32), (.r14, 40), (.r15, 48), (.rbp, 56)]
 
 /-- **A state of the body**: the frame, and the function's own bytes as at the entry. -/
-structure Body [Kraken.Labels] (S : Nat) (W : BitVec 64 → Prop) (m0 m : MachineData) : Prop where
+structure Body [Host] (S : Nat) (W : BitVec 64 → Prop) (m0 m : MachineData) : Prop where
   frm : Frm S 64 8 [] pu m0 m
   same : ∀ q, W q ∨ HeapGot q → m.dmem.get? q = m0.dmem.get? q
   rbx : reg m .rbx = reg m0 .rdi
@@ -88,7 +88,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {S : Nat} {R W : BitVec 64 → Prop} {m0 m : MachineData} {bs : List (BitVec 64 × Nat)}
+variable [Host] {S : Nat} {R W : BitVec 64 → Prop} {m0 m : MachineData} {bs : List (BitVec 64 × Nat)}
 
 theorem CapPre.offStack (h : CapPre S R W [] m0) {q : BitVec 64} (hq : W q ∨ HeapGot q) : ¬ scratchRet m0 S q := by
   rcases hq with hq | ⟨l, hl, hne, hq⟩
@@ -153,7 +153,7 @@ theorem at64 (hp : NativeRustcX64.Placed code k) (hstop : ∀ st, AllocAbort st 
     (hbu : rt.budget ≤ Sc) (hS : 64 + Sc ≤ S) (hb : Body S W m0 st.data) (hn : BkOk (reg m0 .rdx).toNat n)
     (h13 : (reg st.data .r13).toNat = n) (h14 : (reg st.data .r14).toNat = n + 16)
     (hbp : reg st.data .rbp = BitVec.ofNat 64 (ctrlOff (reg m0 .rsi).toNat n))
-    (hr : reg st.data .rax = 0 ∧ bs = [] ∨ NewBlock S R W m0 [] st.data.dmem (reg st.data .rax) (nbN (reg m0 .rsi).toNat n) ∧
+    (hr : reg st.data .rax = 0 ∧ bs = [] ∧ Host.refuses ∨ NewBlock S R W m0 [] st.data.dmem (reg st.data .rax) (nbN (reg m0 .rsi).toNat n) ∧
       MallocAligned (nbN (reg m0 .rsi).toNat n) (reg st.data .rax) ∧ bs = [(reg st.data .rax, nbN (reg m0 .rsi).toNat n)])
     (hpc : st.pc = Host.addrOf (k + 64)) : Go rt S tb R W m0 stop 0 bs st := by
   have hS' : 64 ≤ S := by omega
@@ -166,7 +166,12 @@ theorem at64 (hp : NativeRustcX64.Placed code k) (hstop : ∀ st, AllocAbort st 
     (by decide +kernel) (by decide +kernel) (by decide) fun lf hlf st1 hh hk hs hoff ↦ ?_
   rcases List.mem_cons.mp hlf with rfl | hlf
   · -- `malloc` failed: `handle_alloc_error`.
-    obtain ⟨hm, -, hpc1⟩ := hh
+    obtain ⟨hm, hcn, hpc1⟩ := hh
+    have href : Host.refuses := by
+      refine hr.elim (·.2.2) fun e ↦ absurd ?_ e.1.1
+      have h0 := hcn.1
+      simp [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply] at h0
+      exact h0
     have hf1 := hb.frm.next (Ws := []) h.stack hS' (fun _ h ↦ nomatch h) hm hk hs (b := 8) rfl (by decide +kernel) (d' := 8) rfl
     refine goWalk hp w109 (F := 64) (Ws := []) (Rs := []) h.stack hS' hf1.stk (fun _ h ↦ nomatch h) (fun _ h ↦ nomatch h) .nil
       (fun _ h ↦ nomatch h) hpc1 (j := 113) (by decide +kernel) rfl ⟨rfl, trivial⟩ ⟨hf1.fm.rsp, trivial⟩ trivial
@@ -174,7 +179,7 @@ theorem at64 (hp : NativeRustcX64.Placed code k) (hstop : ∀ st, AllocAbort st 
       fun lf hlf st2 hh _ _ _ ↦ goStop (hstop _ ?_)
     rw [List.mem_singleton] at hlf
     subst hlf
-    exact .of_alloc hh.2.2.1
+    exact .of_alloc hh.2.2.1 href
   · rw [List.mem_singleton] at hlf
     subst hlf
     obtain ⟨hm, hc, hpc1⟩ := hh

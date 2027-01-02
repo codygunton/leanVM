@@ -120,7 +120,7 @@ end
 public section
 
 /-- A ghost's low half, a `u32` below `2^32`. -/
-theorem trunc_ofNat [Kraken.Labels] {env : Env} {s : Sym} {b : Nat}
+theorem trunc_ofNat [Host] {env : Env} {s : Sym} {b : Nat}
     (h : s.eval env = BitVec.ofNat 64 b) (hb : b < 2 ^ 32) :
     (Sym.un .trunc .W32 s).eval env = BitVec.ofNat 64 b := by
   apply BitVec.eq_of_toNat_eq

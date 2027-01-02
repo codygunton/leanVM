@@ -80,7 +80,7 @@ theorem claim_cold_lone {Full : MachineState → Prop} {rt' : Runtime} (hwk : Ro
     · cases e : m.dmem.get? q with
       | none => exact .inr rfl
       | some v => exact (isNone_absurd hn (hk0 q ho (by rw [e]; rfl))).elim
-  refine (OnceInit.once_init_to (tr := step1 Host.exe) hpi hpi0 fun _ _ h ↦ Kraken.Effects.AllAcc.all h).bindR
+  refine (OnceInit.once_init_to (tr := step1 Host.exe) hpi hpi0 fun _ _ h ↦ Kraken.Effects.AllAcc.step1 h).bindR
     fun s hs ↦ ?_
   rcases hs with ⟨hn, -⟩ | ⟨-, a, hl, hret⟩
   · exact (hn rfl).elim

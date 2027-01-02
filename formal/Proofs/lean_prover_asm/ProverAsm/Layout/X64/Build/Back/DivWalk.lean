@@ -207,7 +207,7 @@ theorem AtT.divWalkB {c : Nat} (hp : PlacedBut c code k) (hA : AtT k m0 A P g st
 
 omit [Host] in
 /-- **An edge of a walk**, from a leaf at a directive that is no stop's call. -/
-theorem _root_.ProverAsm.Layout.X64.Build.T.LeafIs.toEdge [Kraken.Labels] {lim : List (Nat × Nat × Nat)} {stp : Bool}
+theorem _root_.ProverAsm.Layout.X64.Build.T.LeafIs.toEdge [Host] {lim : List (Nat × Nat × Nat)} {stp : Bool}
     {tgt : Nat → Option Tgt} {lf : Leaf} (h : LeafIs A lim stp tgt lf) {t : Tgt}
     (hs : lf.stop = .at t.e.B.i) (hn : stopSites.contains t.e.B.i = false) (ht : tgt t.e.B.i = some t) :
     edgeT A lim t lf.S = true := by

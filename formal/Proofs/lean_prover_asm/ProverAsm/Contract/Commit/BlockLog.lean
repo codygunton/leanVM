@@ -112,7 +112,7 @@ theorem rebuildsFromLanes_iff (T N numNtts start : Nat) :
   tauto
 
 /-- **`transform`'s precondition gives `BlockLog` of the chosen block size**, on a pool of `T` threads. -/
-theorem blockLog_of_pre [Kraken.Labels] {exe : Executable} {rt : ProverAsm.Runtime.Runtime} {S Ss : Nat} {σ : ProverAsm.Runtime.RtState}
+theorem blockLog_of_pre [Host] {exe : Executable} {rt : ProverAsm.Runtime.Runtime} {S Ss : Nat} {σ : ProverAsm.Runtime.RtState}
     {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {a : TransformArgs} {j : SinkJob}
     {J : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} {m : MachineData}
     (h : TransformPre exe rt S Ss σ T pool wp cell sc a j J H m) :

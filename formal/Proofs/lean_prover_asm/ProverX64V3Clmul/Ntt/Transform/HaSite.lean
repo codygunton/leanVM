@@ -72,7 +72,7 @@ theorem handVt_mem : (handOverVtableLabel, (transformVtables.lookup handOverVtab
   decide +kernel
 
 /-- `hand_over` has at most `2 ^ 62` tasks: the window's words do not wrap around. -/
-theorem Pre.handTasks_le [Kraken.Labels] {c : Call} (hp : Pre c) :
+theorem Pre.handTasks_le [Host] {c : Call} (hp : Pre c) :
     c.a.windowRows / 2 ^ c.a.blockLog c.T ≤ 2 ^ 62 := by
   obtain ⟨ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hR, -⟩ := hp.args
   have hnw : NoWrap c.a.w (8 * (c.a.windowRows * c.a.numNtts)) :=
@@ -83,7 +83,7 @@ theorem Pre.handTasks_le [Kraken.Labels] {c : Call} (hp : Pre c) :
   generalize c.a.windowRows * c.a.numNtts = n at hnw
   omega
 
-theorem handSite_ok [Kraken.Labels] : handSite.Ok where
+theorem handSite_ok [Host] : handSite.Ok where
   env := by decide
   vt := handVt_mem
   tasks := fun _ hp => hp.handTasks_le

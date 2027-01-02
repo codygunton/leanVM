@@ -186,7 +186,7 @@ theorem aM1_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064
       (fun g d => AFacts rt σ0 m0 rH1 [(g 104, 3288)] g d ∧ (g 104).toNat % 8 = 0) g' st') st := by
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wAM1 ⟨trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_,
-      fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))), trivial⟩
+      fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 104, hc, hA.p))), trivial⟩
   have hnz : g 104 ≠ 0 := fun h0 => by
     have h1 := hc.1
     have h2 := (zero_test (.var 104) (env := aM1.envAt k g st.data) rfl).mpr h0

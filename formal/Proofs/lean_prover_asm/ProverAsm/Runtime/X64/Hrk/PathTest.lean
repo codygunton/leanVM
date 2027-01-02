@@ -23,18 +23,18 @@ public section
 @[expose] def Two (m : MachineData) (r : RegMm) (a b : Nat) : Prop :=
   ∀ i, i < 8 → lane64 (m.zmms.get512 r) i = BitVec.ofNat 64 ([a, b].getD i 0)
 
-theorem two_eval (env : Env) [Kraken.Labels] (a b i : Nat) :
+theorem two_eval (env : Env) [Host] (a b i : Nat) :
     (vlaneAt [.lit a, .lit b] i).eval env = BitVec.ofNat 64 ([a, b].getD i 0) := by
   unfold vlaneAt
   match i with
   | 0 | 1 | _ + 2 => rfl
 
 /-- The register's words in a walk's state are the machine's. -/
-theorem Two.of [Kraken.Labels] {m : MachineData} {env : Env} {S : SState} {r : RegMm} {a b : Nat} (hm : Match env S m)
+theorem Two.of [Host] {m : MachineData} {env : Env} {S : SState} {r : RegMm} {a b : Nat} (hm : Match env S m)
     (h : S.vreg r = some [.lit a, .lit b]) : Two m r a b := fun i hi ↦ by
   rw [hm.vregs r _ h i (show 64 * i < 512 by omega), two_eval]
 
-theorem Two.ok [Kraken.Labels] {m : MachineData} {env : Env} {r : RegMm} {a b : Nat} (h : Two m r a b) :
+theorem Two.ok [Host] {m : MachineData} {env : Env} {r : RegMm} {a b : Nat} (h : Two m r a b) :
     VecOk env [.lit a, .lit b] (m.zmms.get512 r) := fun i hi ↦ by
   have hi : 64 * i < 512 := hi
   rw [h i (by omega), two_eval]
@@ -161,7 +161,7 @@ theorem vecOk_atom [Kraken.Labels] {E : Env} {r : RegMm} (h : E.zmms r = m.zmms.
 
 omit [Host] in
 /-- **The comparison's word is one of `masks`**, whatever the path's last three bytes. -/
-theorem zeroW_mem [Kraken.Labels] {E : Env} (hX : ((Sym.load 0 16 8).eval E).toNat % 2 ^ 32 = 1836016750) :
+theorem zeroW_mem [Host] {E : Env} (hX : ((Sym.load 0 16 8).eval E).toNat % 2 ^ 32 = 1836016750) :
     ∃ v ∈ masks, zeroW.eval E = BitVec.ofNat 64 v := by
   have hz : ∀ i < 4, (zeroB i).eval E = false := fun i hi ↦ by
     rw [zeroB, eq64]

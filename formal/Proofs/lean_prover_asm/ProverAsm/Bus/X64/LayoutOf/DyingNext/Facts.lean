@@ -53,14 +53,14 @@ abbrev Rl (σ0 : RtState) (fr : Front) : Option (BitVec 64 → Prop) := rtRel (R
 /-- **The runtime at `σ` in `d`** after the blocks `F` were freed: its invariant, its live blocks
 apart and mapped, its GOT slots; it owns what it owned at the entry, what was not data memory then
 and the blocks freed; its live blocks the entry's without `F`; its threads the entry's. -/
-def RtI [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (F : List (BitVec 64 × Nat))
+def RtI [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (F : List (BitVec 64 × Nat))
     (σ : RtState) (d : MachineData) : Prop :=
   RtAt rt σ d.dmem ∧ (∀ a, σ.own a → σ0.own a ∨ Unm m0 a ∨ InBlocks F a) ∧
     σ.live = F.foldl List.erase σ0.live ∧ HoleKept m0 d ∧ SameThreads σ0 σ
 
 /-- **The memory at a cut**, the blocks `F` freed: the direction flag clear, the runtime, the
 blocks not freed. -/
-def Mem [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (bs F : List (BitVec 64 × Nat))
+def Mem [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (bs F : List (BitVec 64 × Nat))
     (d : MachineData) : Prop :=
   d.df = false ∧ (∃ σ, RtI rt σ0 m0 F σ d) ∧ Keep m0 bs F d
 

@@ -55,7 +55,7 @@ theorem lookup_lt {σ : List (Nat × Sym)} {k : Nat} (h : ∀ q ∈ σ, k ≤ q.
 theorem loopGhosts_lt : ∀ j ∈ loopGhosts, j < 79 := by decide
 
 section
-variable [Kraken.Labels] {rt : Runtime} {r : Run}
+variable [Host] {rt : Runtime} {r : Run}
 
 /-- `PBase` with other ghosts that agree on the loop's. -/
 theorem pbase_ghosts {cj w : Nat} {ns : List FNode} {ex : List HeapBlock} {g g' : Nat → BitVec 64}
@@ -82,7 +82,7 @@ theorem nT'_val {i : Nat} (hi : i ≤ 11) {n : FNode} (h11 : n.vals.length = 11)
     List.getElem_insertIdx_self]
 
 /-- The key's half with the key: its memory, from the walk's writes. -/
-theorem nT'_at [Kraken.Labels] {i : Nat} (hi : i ≤ 11) {n : FNode} (h11 : n.vals.length = 11)
+theorem nT'_at [Host] {i : Nat} (hi : i ≤ 11) {n : FNode} (h11 : n.vals.length = 11)
     (h0 : n.h = 0) {g : Nat → BitVec 64} (hna : n.a = g 80) {env : Env} {Sy : SState}
     {d d1 : MachineData} (hm : Match env Sy d1)
     (hb : env.regions[sxr i]? = some (nbase (sxr i) g, 368)) (hg78 : env.vars 78 = g 78)

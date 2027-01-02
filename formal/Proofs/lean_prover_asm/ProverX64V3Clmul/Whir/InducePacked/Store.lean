@@ -33,7 +33,7 @@ theorem place_inj {b : BitVec 64} {x y : Nat} (hx : b.toNat + x < 2 ^ 64) (hy : 
   omega
 
 omit [Host] in
-theorem lastP_eval [Kraken.Labels] {env : Env} (hfit : A.base.toNat + 192 * (Gr weights * t + Gr weights) < 2 ^ 64) (hpG : p < Gr weights)
+theorem lastP_eval [Host] {env : Env} (hfit : A.base.toNat + 192 * (Gr weights * t + Gr weights) < 2 ^ 64) (hpG : p < Gr weights)
     (hS : Pk A weights t p env.vars) : lastP.eval env = decide (p + 1 = Gr weights) := by
   rw [lastP, ev_eq]
   refine decide_eq_decide.mpr ?_
@@ -43,7 +43,7 @@ theorem lastP_eval [Kraken.Labels] {env : Env} (hfit : A.base.toNat + 192 * (Gr 
   omega
 
 omit [Host] in
-theorem lastT_eval [Kraken.Labels] {env : Env} {stop : Nat} (hst : t < stop) (hsl : stop < 2 ^ 64) (g50 : env.vars 50 = BitVec.ofNat 64 t)
+theorem lastT_eval [Host] {env : Env} {stop : Nat} (hst : t < stop) (hsl : stop < 2 ^ 64) (g50 : env.vars 50 = BitVec.ofNat 64 t)
     (g3 : env.vars 3 = BitVec.ofNat 64 stop) : lastT.eval env = decide (t + 1 = stop) := by
   rw [lastT, ev_eq]
   refine decide_eq_decide.mpr ?_

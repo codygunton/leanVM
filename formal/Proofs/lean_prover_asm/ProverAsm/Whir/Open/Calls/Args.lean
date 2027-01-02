@@ -24,7 +24,7 @@ open ProverAsm.Contract.Whir ProverAsm.Contract.Prove.Cut ProverAsm.Whir.Rec.Kit
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : OpenArgs} {m0 m : MachineData} {q : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : OpenArgs} {m0 m : MachineData} {q : BitVec 64}
   {f : Nat} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {r : BitVec 64 × Nat}
 
 local notation "taken" => a.owned ++ a.psBufs.blocks
@@ -100,7 +100,25 @@ section
 variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64}
   {m0 : MachineData} {F n : Nat} {k : Nat} {A : Cut2} {g : Nat → BitVec 64} {s0 st : MachineState} {rs : List (BitVec 64 × Nat)}
 
-/-- **A walk from a template with the frame and the regions `rs`**, with its aliases, and with words of any size. -/
+/-- **A walk** from a template with the frame and the regions `rs`, with vector registers and bounds. -/
+theorem walk_all (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr : Args σ T pool wp tb cell sc blocks ps m0 n) (hS : F + 8 ≤ S)
+    (hfm : Mapped st.data.dmem (frameReg m0 F n).1 (frameReg m0 F n).2) {code : List Directive} (hpl : Placed code k) {jt : List (Nat × Nat)} {cuts : List Nat}
+    {lv : List Leaf} (hw : run code jt cuts A.i A.S = some lv) (hv : ∀ p ∈ A.vregs, VecOk (A.envAt k g st.data) p.2 (st.data.zmms.get512 p.1)) (hbd : ∀ p ∈ A.bounds, (p.1.eval (A.envAt k g st.data)).toNat < p.2) (hrs : A.regions g = frameReg m0 F n :: rs) (hr : ∀ r ∈ rs, Seen S m0 n st.data.dmem r)
+    (hp : rs.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) (hpc : st.pc = Host.addrOf (k + A.i)) (hregs : ∀ p ∈ A.regs, reg st.data p.1 = p.2.eval (A.envAt k g st.data))
+    (hwords : ∀ w ∈ A.words, WordAt st.data.dmem ((A.envAt k g st.data).base w.r + BitVec.ofNat 64 w.off) w.n (w.v.eval (A.envAt k g st.data)).toNat)
+    (hlab : ∀ p ∈ A.labels, (A.envAt k g st.data).base p.2 = (Kraken.Labels.label! p.1).toBitVec)
+    (hal : ∀ p ∈ A.aliases, p.1.eval (A.envAt k g st.data) = (A.envAt k g st.data).base p.2.1 + BitVec.ofInt 64 p.2.2)
+    (hret : AllOf (fun lf ↦ lf.stop.RetOk (A.envAt k g st.data) k) lv) (hs : Reaches s0 st)
+    {R : MachineState → Prop} (cont : AllOf (fun lf ↦ ∀ st', lf.Holds (A.envAt k g st.data) k st' → Reaches s0 st' → Eventually (step1 Host.exe) R st') lv) : Eventually (step1 Host.exe) R st := by
+  refine walk_step hpl hw hpc (tmpl_wf H hAr hS hfm hrs hr hp) (Cut2.match_of hregs (fun w hw i hi ↦ ?_) hlab hal hv hbd) hret hs cont
+  · have h := (hwords w hw).byte hi
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add] at h
+    refine h.trans ?_
+    unfold Sym.byteOf
+    rw [Nat.pow_mul]
+    rfl
+
+/-- `walk_all` for a template with neither. -/
 theorem walk_al (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr : Args σ T pool wp tb cell sc blocks ps m0 n) (hS : F + 8 ≤ S)
     (hfm : Mapped st.data.dmem (frameReg m0 F n).1 (frameReg m0 F n).2) {code : List Directive} (hpl : Placed code k) {jt : List (Nat × Nat)} {cuts : List Nat}
     {lv : List Leaf} (hw : run code jt cuts A.i A.S = some lv) (hv : A.vregs = []) (hbd : A.bounds = []) (hrs : A.regions g = frameReg m0 F n :: rs) (hr : ∀ r ∈ rs, Seen S m0 n st.data.dmem r)
@@ -109,18 +127,8 @@ theorem walk_al (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr : Args
     (hlab : ∀ p ∈ A.labels, (A.envAt k g st.data).base p.2 = (Kraken.Labels.label! p.1).toBitVec)
     (hal : ∀ p ∈ A.aliases, p.1.eval (A.envAt k g st.data) = (A.envAt k g st.data).base p.2.1 + BitVec.ofInt 64 p.2.2)
     (hret : AllOf (fun lf ↦ lf.stop.RetOk (A.envAt k g st.data) k) lv) (hs : Reaches s0 st)
-    {R : MachineState → Prop} (cont : AllOf (fun lf ↦ ∀ st', lf.Holds (A.envAt k g st.data) k st' → Reaches s0 st' → Eventually (step1 Host.exe) R st') lv) : Eventually (step1 Host.exe) R st := by
-  refine walk_step hpl hw hpc (tmpl_wf H hAr hS hfm hrs hr hp) (Cut2.match_of hregs (fun w hw i hi ↦ ?_) hlab hal (fun p hp ↦ ?_) fun p hp ↦ ?_) hret hs cont
-  · have h := (hwords w hw).byte hi
-    rw [BitVec.add_assoc, ← BitVec.ofNat_add] at h
-    refine h.trans ?_
-    unfold Sym.byteOf
-    rw [Nat.pow_mul]
-    rfl
-  · rw [hv] at hp
-    cases hp
-  · rw [hbd] at hp
-    cases hp
+    {R : MachineState → Prop} (cont : AllOf (fun lf ↦ ∀ st', lf.Holds (A.envAt k g st.data) k st' → Reaches s0 st' → Eventually (step1 Host.exe) R st') lv) : Eventually (step1 Host.exe) R st :=
+  walk_all H hAr hS hfm hpl hw (fun _ hp ↦ by rw [hv] at hp; cases hp) (fun _ hp ↦ by rw [hbd] at hp; cases hp) hrs hr hp hpc hregs hwords hlab hal hret hs cont
 
 end
 

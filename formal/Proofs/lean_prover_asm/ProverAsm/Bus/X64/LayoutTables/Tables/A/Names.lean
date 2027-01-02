@@ -2,6 +2,8 @@ module
 
 public import ProverAsm.Bus.X64.LayoutTables.Tables.A.Push
 public meta import ProverAsm.Bus.X64.LayoutTables.Tables.A.Lab
+public meta import ProverAsm.Bus.X64.LayoutTables.Tables.G.Call
+import ProverAsm.Heavy
 
 /-!
 # `tables`' phase A: `KECCAK_HEAD`'s names
@@ -33,13 +35,13 @@ def nameBytes (j : Nat) : List UInt8 := (keccakHeadNames.getD j ("", [])).2
 /-- The cut after name `j`'s push: name `j + 1`'s loop head, or the `in_` loop's head after the last. -/
 def nxt (j : Nat) : Cut2 := if j = 17 then aF1 0 else aN (j + 1)
 
-theorem khW_sub : ∀ j < 18, ∀ w ∈ khW j, w ∈ labWB := by decide +kernel
+theorem khW_sub : ∀ j < 18, ∀ w ∈ khW j, w ∈ labWB := by heavy_decide
 
 /-- Name `j` as `keccak_columns` has it: `KECCAK_HEAD`'s name `j`, its bytes, its length. -/
 theorem name_rs : ∀ j < 18, (keccakColumnsRs.getD j "").toUTF8.toList = nameBytes j ∧
     (keccakColumnsRs.getD j "").utf8ByteSize = nameLen j ∧ 0 < nameLen j ∧ nameLen j < 64 ∧
     j < keccakHeadNames.length ∧ (nameBytes j).length = nameLen j := by
-  decide +kernel
+  heavy_decide
 
 /-! ## The checks -/
 
@@ -113,11 +115,11 @@ def chkNC (j : Nat) : Bool :=
       ((rA (j + 1) cbP).recs.all fun q => untouched S0 0 q.1 q.2)
   | _ => false
 
-theorem chkN_ok : ∀ j < 18, chkN j = true := by decide +kernel
+theorem chkN_ok : ∀ j < 18, chkN j = true := by heavy_decide
 
-theorem chkNM_ok : ∀ j < 18, chkNM j = true := by decide +kernel
+theorem chkNM_ok : ∀ j < 18, chkNM j = true := by heavy_decide
 
-theorem chkNB_ok : ∀ j < 18, chkNB j = true := by decide +kernel
+theorem chkNB_ok : ∀ j < 18, chkNB j = true := by heavy_decide
 
 theorem chkNC_ok : ∀ j < 18, chkNC j = true := by decide +kernel
 
@@ -191,7 +193,7 @@ theorem aNM_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064
   obtain ⟨⟨hok, hw0⟩, hal⟩ := hc
   have hlen := (name_rs j hj).2.2.1
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) hw ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm hal)),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm hal (null_cause g 105, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   have hnz : g 105 ≠ 0 := fun h0 => by
     have h1 := hc.1

@@ -174,11 +174,11 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {sa : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {sa : BitVec 64}
   {h h' : SegHdrs} {s s' : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat}
   {gh : GPowHdr} {tb tb' : Option GPowHdr} {W : BitVec 64 → Prop} {m m' : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The rows' area is the frame's. -/
 theorem rowsArea_frame {R p : BitVec 64} (hp : rowsArea R p) :
     InRange (frameReg R).1 (frameReg R).2 p := by

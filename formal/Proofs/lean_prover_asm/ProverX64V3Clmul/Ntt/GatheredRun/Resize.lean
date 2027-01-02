@@ -44,7 +44,7 @@ structure Sized [Host] (k : Nat) {κ : SrcKind} (y : GJob κ) (m0 : MachineData)
 
 /-- **Where the resize works**, from the memory `d`: `N` bytes of stack at the closure's entry, `S` for `memset`; the
 cell and the lines off the stack and off each other; the GOT slot of `memset` in place, off all three. -/
-structure ResizeAt [Kraken.Labels] (N S : Nat) (m0 : MachineData) (cell : BitVec 64) (line : BitVec 64 × Nat)
+structure ResizeAt [Host] (N S : Nat) (m0 : MachineData) (cell : BitVec 64) (line : BitVec 64 × Nat)
     (d : DataMem) (Rd Wr : BitVec 64 → Prop) : Prop where
   stk : StackOk m0 N
   room : S + 512 ≤ N
@@ -93,7 +93,7 @@ def envC (m0 : MachineData) (cell : BitVec 64) (d : MachineData) : Env :=
   { Env.ofMachine d [(fr m0 0, 520), (cell, scratchCellBytes)] with roRegions := [0, 1] }
 
 /-- The environment of `wD`, with the GOT slot of `memset`. -/
-def envD (m0 : MachineData) (cell : BitVec 64) (d : MachineData) (ret : BitVec 64) [Kraken.Labels] : Env :=
+def envD (m0 : MachineData) (cell : BitVec 64) (d : MachineData) (ret : BitVec 64) [Host] : Env :=
   { Env.ofMachine d [(fr m0 0, 520), (cell, scratchCellBytes), (gotAddr "memset", 8)] (ret := ret) with
     roRegions := [1, 2] }
 
@@ -135,7 +135,7 @@ theorem wf3 {d : MachineData} {ret a b c : BitVec 64} {ro : List Nat} {na nb nc 
        omega)
 
 /-- A byte of a walk's memory that no write covers. -/
-theorem keep_byte [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {r : Nat}
+theorem keep_byte [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {r : Nat}
     {b : BitVec 64} {n : Nat} (hb : env.regions[r]? = some (b, n)) {ws : List (Nat × Nat)}
     (hk : ProverX64V3Clmul.Runtime.keepsOff r n ws S.mem = true) {o : Nat} (ho : o < n)
     (hw : ∀ ab ∈ ws, ¬ (ab.1 ≤ o ∧ o < ab.2)) :

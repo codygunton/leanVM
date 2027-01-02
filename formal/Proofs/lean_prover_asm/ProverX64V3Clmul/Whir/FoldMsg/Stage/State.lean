@@ -138,7 +138,7 @@ theorem mapped_els {n : Nat} {f : ℕ → F192} (h : F192sAt d a n f) {q : BitVe
 
 end
 
-variable [Kraken.Labels] {A : StageAt} {F G : ℕ → F192} {r : F192} {m : MachineData}
+variable [Host] {A : StageAt} {F G : ℕ → F192} {r : F192} {m : MachineData}
 
 theorem nums (h : StagePre A F G r m) : 48 * A.k ≤ 2 ^ 64 ∧ 24 * A.N ≤ 2 ^ 64 := by
   have h1 := h.noWrap.2.2.1
@@ -306,7 +306,7 @@ theorem Made.ext (h : StagePre A F G r m) {b : Bool} {n c : Nat} (hn : n + c ≤
 theorem Made.keep (h : StagePre A F G r m) {b : Bool} {n : Nat} (hn : n ≤ A.k) {d d' : DataMem} (hM : Made A F G r b n d) (hs : SameOutside d d' (scratch m 920)) : Made A F G r b n d' :=
   Made.ext h (c := 0) hn hM (hs.mono fun _ h ↦ .inl h) fun _ hi ↦ absurd hi (Nat.not_lt_zero _)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The first array done is the second half's start. -/
 theorem Made.next {d : DataMem} (hM : Made A F G r false A.k d) : Made A F G r true 0 d := ⟨hM.1, hM.2⟩
 
@@ -348,7 +348,7 @@ theorem prods_of {env : Env} {σ : List (Nat × Sym)} {b : Bool} {p c : Nat} (hr
     rw [xor64, limb_add, show 48 * e + 8 * l = 24 * (2 * e) + 8 * l by omega, show 48 * e + 24 + 8 * l = 24 * (2 * e + 1) + 8 * l by omega,
       hL _ (by omega) l hl, hL _ (by omega) l hl, show A.s + 2 * p + 2 * e = A.s + 2 * (p + e) by omega, show A.s + 2 * p + (2 * e + 1) = A.s + 2 * (p + e) + 1 by omega]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A fold's limb**: the first input's, and the product's. -/
 theorem fold_limb (X : ℕ → F192) (r : F192) (s j l : ℕ) :
     limb (foldF X r s j) l = limb (X (s + 2 * j)) l ^^^ ChunkWalk.limb (r.toE * ((X (s + 2 * j)).toE + (X (s + 2 * j + 1)).toE)) l := by

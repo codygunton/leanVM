@@ -146,18 +146,18 @@ theorem walk_exp [Host] {E : RunCfg} (hE : E.Ok) {code : List Directive} {k : Na
     · exact allOf_mono' (fun e h S hS st' ⟨h1, h2, h3⟩ ↦ h S hS st' h1 h2 h3) cont
   · cases hw
 
-variable [Kraken.Labels] {F a : BitVec 64} {st : MachineData} {rs : List (BitVec 64 × Nat)}
+variable [Host] {F a : BitVec 64} {st : MachineData} {rs : List (BitVec 64 × Nat)}
   {ro : List Nat} {ret : BitVec 64}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The base of region 2. -/
 theorem renv_base2 {b : BitVec 64} {n : Nat} : (renv F a st [(b, n)] ro ret).base 2 = b := by
   simp [Env.base, Env.ofMachine]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem renv_base1 : (renv F a st rs ro ret).base 1 = a := by simp [Env.base, Env.ofMachine]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem renv_base0 : (renv F a st rs ro ret).base 0 = F := by simp [Env.base, Env.ofMachine]
 
 /-- **`bodyS`'s state describes a body state**: RSP at the frame's offset `8`, R12 the segment; the

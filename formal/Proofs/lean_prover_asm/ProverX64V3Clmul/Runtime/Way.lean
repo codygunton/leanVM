@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Runtime.OnRun
 public import ProverX64V3Clmul.Runtime.Trace
 public import ProverAsm.Runtime.X64.StopSite
+import ProverAsm.Runtime.X64.HostStep
 import ProverAsm.Runtime.AtomicLoad
 import ProverAsm.Heavy
 
@@ -25,7 +26,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 @[expose] public section
 
 /-- **A machine step from a state in `On`.** -/
-def stepOn [Host] (On : Int64 → Prop) (s : MachineState) (P : MachineState → Prop) : Prop := On s.pc ∧ step1 Host.exe s P
+def stepOn [Host] (On : Int64 → Prop) (s : MachineState) (P : MachineState → Prop) : Prop := On s.pc ∧ Host.step s P
 
 section
 variable (code : List Directive)
@@ -127,7 +128,7 @@ private theorem label_target (hp : Placed code k) {l : Label} {j : Nat} (h : tar
 /-- One instruction of the way is one machine step. -/
 private theorem opAt_step1 (hp : Placed code k) (hwf : env.WFRo) {i : Nat} {S : SState} {q : SState × Exit} (h : opAt code i S = some q)
     (hret : ∀ l, q.2 = .call l → env.ret = (Host.addrOf (k + i + 1)).toBitVec) {st : MachineState} (hpc : st.pc = Host.addrOf (k + i)) (hm : Match env S st.data) :
-    step1 Host.exe st fun st' ↦ Match env q.1 st'.data ∧ PcOk env q.2 (Host.addrOf (k + i + 1)) st' := by
+    Host.step st fun st' ↦ Match env q.1 st'.data ∧ PcOk env q.2 (Host.addrOf (k + i + 1)) st' := by
   unfold opAt at h
   split at h
   · rename_i op hi

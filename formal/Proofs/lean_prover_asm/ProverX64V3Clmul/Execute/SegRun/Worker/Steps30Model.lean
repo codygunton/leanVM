@@ -94,7 +94,7 @@ theorem emptySeg_rep {V : Type} (v : V) : (emptySeg v).Rep (fun _ ↦ none) wher
 /-! ## The segment's start -/
 
 section
-variable {T : Type} [Kraken.Labels] {c : Call T}
+variable {T : Type} [Host] {c : Call T}
 
 /-- Iteration `k`'s predicted frame fits a `u32`, `k` a bound. -/
 theorem fp_lt (he : c.Entry) {i : Nat} (hi : i < c.bs.length) :
@@ -144,18 +144,18 @@ theorem parLo_lt (he : c.Entry) : ProverAsm.Model.Segments.parLo c.p c.bs < 2 ^ 
 
 variable [GPowTable T] [SharedGPowTable T]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Segment `cc`'s start's memory is the run's but for its cells. -/
 theorem x0_off (cc : Nat) : { (c.x0 cc).1.1 with cells := c.s.1.cells } = c.s.1 :=
   (ProverAsm.Model.Segments.segInit_frame c.s c.p c.bs cc).1.2
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **Segment `cc`'s start's pages** are the run's. -/
 theorem x0_pages (cc : Nat) : (c.x0 cc).1.1.pages = c.s.1.pages := by
   have := congrArg Mem.pages (x0_off (c := c) cc)
   exact this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **Segment `cc`'s start's g-power table** is the run's. -/
 theorem x0_g (cc : Nat) : (c.x0 cc).1.1.g = c.s.1.g := by
   have := congrArg Mem.g (x0_off (c := c) cc)
@@ -185,13 +185,13 @@ theorem x0_cells_off (he : c.Entry) {cc : Nat} (hcc : cc + 1 < c.bs.length) {k :
         (c.bs.getD (cc + 1) 0 - 2) * c.p.stride) (by omega) (Nat.le_max_left _ _)⟩
     rw [hk] at this; cases this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **Segment `cc`'s start's streams**: as many as the worker copies. -/
 theorem x0_streams_size (cc : Nat) : (c.x0 cc).2.1.streams.size = c.ns := by
   simp [Call.x0, ProverAsm.Model.Segments.segMachine, segInit, Prediction.start, Call.ns, Call.nn, Array.size_zipWith,
     List.length_zipWith]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **Stream `i` of segment `cc`'s start**: the run's, its cursor `start(a)`'s. -/
 theorem x0_stream {cc i : Nat} (hi : i < (c.x0 cc).2.1.streams.size) :
     ∃ hs : i < c.s.2.1.streams.size, (c.x0 cc).2.1.streams[i] =

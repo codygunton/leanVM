@@ -36,7 +36,7 @@ local macro "sdec" : tactic =>
 `w` words, with RDX at the loop's first word `i` (ghost 30) and RCX at `n - i` words, four lower at
 `q4` (ghost 31); the word (ghost 35), the four words' sizes' addresses and the pivot's (ghosts 36 to
 40), the pivot's size (ghost 56), the word's side (ghost 55) and its slot (ghost 57). -/
-def PQW [Kraken.Labels] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+def PQW [Host] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
     (e c sp : BitVec 64) (pp i t j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   LF L ℓ m0 sizes xs A cur B e c g d ∧ 1 ≤ ℓ ∧ Piv cur pp g ∧
     g 28 = BitVec.ofNat 64 (cur.getD pp 0) ∧ g 43 = sp ∧ g 44 = BitVec.ofNat 64 sizes.length ∧
@@ -55,7 +55,7 @@ def PQW [Kraken.Labels] (q : Nat → Bool) (L ℓ : Nat) (m0 : MachineData) (siz
       (8 * slot q cur.length (cur.take (i + j - 1)) (cur.getD (i + j - 1) 0))
 
 /-- At the unrolled loop's store `j` (`q1` to `q4`) of the first partition. -/
-abbrev PQ [Kraken.Labels] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+abbrev PQ [Host] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
     (e c sp : BitVec 64) (pp i t j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PQW (qP sizes cur pp) L ℓ m0 sizes xs A cur B e c sp pp i t j g d
 
@@ -68,13 +68,13 @@ variable [Host] {rt : Runtime} {S L : Nat} {σ : RtState} {sizes xs : List Nat}
 omit [Host] in
 /-- An edge's ghost `j` read off its substitution: `sv σ' j = s` is a syntactic check, so the kernel
 never evaluates the edge's other ghosts. -/
-theorem gOf_sv [Kraken.Labels] {σ' : List (Nat × Sym)} {E : Env} {j : Nat} {s : Sym}
+theorem gOf_sv [Host] {σ' : List (Nat × Sym)} {E : Env} {j : Nat} {s : Sym}
     (h : sv σ' j = s) : gOf σ' E j = s.eval E := by
   show (sv σ' j).eval E = _
   rw [h]
 
 omit [Host] in
-theorem ev_ite [Kraken.Labels] {E : Env} (c : SBool) (a b : Sym) :
+theorem ev_ite [Host] {E : Env} (c : SBool) (a b : Sym) :
     (Sym.ite c a b).eval E = if c.eval E then a.eval E else b.eval E := rfl
 
 /-- A cut's ghost `j` in its environment. -/

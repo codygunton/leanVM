@@ -111,7 +111,7 @@ the view of `T` slots at `base`, one per chunk (`1`); the vectors `p` at `pp`, `
 least as long; each slot an `Option<F192>` of 32 bytes of data memory; the `tls_index` of
 `WORKER_ID`'s module (`tlsIdxLabel`, offset `0`); the table `.LCPI677_0`, `16`-aligned; the words,
 the table, the slots and the rows not wrapping and apart. -/
-def RecDrainInv [Kraken.Labels] (T : Nat) (data v rc mc pv ev cell base pp ep : BitVec 64) (p eq : List E)
+def RecDrainInv [Host] (T : Nat) (data v rc mc pv ev cell base pp ep : BitVec 64) (p eq : List E)
     (d : DataMem) : Prop :=
   WordAt d data 8 v.toNat ∧ WordAt d (data + 8#64) 8 rc.toNat ∧ WordAt d v 8 base.toNat ∧
     WordAt d (v + 8#64) 8 1 ∧ WordAt d (v + 16#64) 8 T ∧ WordAt d rc 8 mc.toNat ∧
@@ -130,7 +130,7 @@ def RecDrainInv [Kraken.Labels] (T : Nat) (data v rc mc pv ev cell base pp ep : 
     Apart pp (24 * p.length) base (slotBytes * T) ∧ Apart ep (24 * eq.length) base (slotBytes * T)
 
 /-- The job's bytes: the words, `WORKER_ID`, the `tls_index`, the table, the slots, the rows. -/
-def RecDrainJ [Kraken.Labels] (T : Nat) (data v rc mc pv ev cell base pp ep : BitVec 64) (p eq : List E)
+def RecDrainJ [Host] (T : Nat) (data v rc mc pv ev cell base pp ep : BitVec 64) (p eq : List E)
     (a : BitVec 64) : Prop :=
   (∃ r ∈ envRegions data v rc mc pv ev cell, InRange r.1 r.2 a) ∨
     InRange (Kraken.label! tlsIdxLabel).toBitVec 16 a ∨ InRange (Kraken.label! tabLabel).toBitVec 16 a ∨
@@ -138,7 +138,7 @@ def RecDrainJ [Kraken.Labels] (T : Nat) (data v rc mc pv ev cell base pp ep : Bi
     InRange pp (24 * p.length) a ∨ InRange ep (24 * eq.length) a
 
 /-- The job the dispatch publishes: `⌈n / 2048⌉` tasks. -/
-def recDrainJob [Kraken.Labels] (data vt : BitVec 64) (n : Nat) : Job :=
+def recDrainJob [Host] (data vt : BitVec 64) (n : Nat) : Job :=
   ⟨data, vt, (n + roundChunk - 1) / roundChunk, Kraken.label! recDrainLabel⟩
 
 /-- **The trampoline's contract with the stops `Stp`**, as `RecDrainSpec`. -/

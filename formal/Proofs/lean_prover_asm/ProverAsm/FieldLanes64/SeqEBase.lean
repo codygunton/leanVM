@@ -113,7 +113,7 @@ theorem mulBase_spec [Kraken.Labels] (n : Fin 29 → Nat) (s : MachineData) (pc 
       Operation.interp, RegOrMem.interp, Operand.interp, MachineData.set, MachineData.setReg,
       MachineData.load, MachineData.loadAvx, Kraken.Effects.All_require_read_access, RegZmms.get,
       RegZmms.set, RegZmms.get512, RegZmms.set512, AvxReg.base, ConstExpr.interp!, AvxWidth.bits,
-      AvxWidth.bytes, Width.bits, Width.bytes, AddrExpr.interp, Reg64s.get, Reg64s.set,
+      AvxWidth.bytes, Width.bits, Width.bytes, MachineData.linear, MachineData.linearAt, AddrExpr.interp, Reg64s.get, Reg64s.set,
       Reg64s.get64, Reg64s.set64, Reg.base, Reg.offset, BitVec.toAddressSize, BitVec.signed,
       take_64_self, addr_disp', add_zero_64, addr_rip, Int64.toBitVec_ofNat, ha01, ha2, hk, ht,
       htal, Bool.false_and, Bool.false_eq_true, ite_false, Bool.not_true, Bool.and_false,

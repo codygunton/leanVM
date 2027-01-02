@@ -54,7 +54,7 @@ end
 
 section
 
-variable [Kraken.Labels] {σ : RtState} {d : DataMem} {R sa : BitVec 64} {h : SegHdrs}
+variable [Host] {σ : RtState} {d : DataMem} {R sa : BitVec 64} {h : SegHdrs}
   {s : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr}
   {tb : Option GPowHdr}
 
@@ -306,7 +306,7 @@ end
 
 section
 
-variable [Kraken.Labels] {σ : RtState} {d d' : DataMem} {sa : BitVec 64} {h : SegHdrs}
+variable [Host] {σ : RtState} {d d' : DataMem} {sa : BitVec 64} {h : SegHdrs}
   {s : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr}
   {tb : Option GPowHdr}
 
@@ -376,7 +376,7 @@ end
 /-! ## A frame byte a step does not write -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S' : Nat} {σ σ' : RtState} {sa : BitVec 64}
+variable [Host] {rt : Runtime} {S' : Nat} {σ σ' : RtState} {sa : BitVec 64}
   {h h' : SegHdrs} {s s' : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat}
   {gh : GPowHdr} {tb tb' : Option GPowHdr} {W : BitVec 64 → Prop} {m m' : MachineData}
   {R : BitVec 64} {d0 : DataMem}
@@ -404,7 +404,7 @@ end
 
 section
 
-variable [Kraken.Labels] {σ : RtState} {d : DataMem} {sa : BitVec 64} {h : SegHdrs}
+variable [Host] {σ : RtState} {d : DataMem} {sa : BitVec 64} {h : SegHdrs}
   {s : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr}
   {tb : Option GPowHdr}
 
@@ -504,12 +504,12 @@ theorem MulMid.event (H : OpPre c) (M : MulMid c aa ab ac s m) (hk : Kept m.dmem
 
 omit [Host] in
 /-- **The 32 bytes at `a` lie in a block of the tables** that hold `s` at `d`, the handler's g-power table kept. -/
-@[expose] def InBlock [Kraken.Labels] (c : OpCtx) (s : SegMem GPow) (d : MachineData) (a : BitVec 64) : Prop :=
+@[expose] def InBlock (c : OpCtx) (s : SegMem GPow) (d : MachineData) (a : BitVec 64) : Prop :=
   ∃ σ h tb, c.rt.Inv σ d.dmem ∧ LiveApart σ d.dmem ∧ SegHeld σ d.dmem c.sa h s c.pg c.pgt c.ga c.n c.gh tb ∧ s.mem.g = c.s.mem.g ∧
     ∃ b ∈ h.blocks, ∃ o, o + 32 ≤ b.2 ∧ a = b.1 + BitVec.ofNat 64 o
 
 omit [Host] in
-theorem InBlock.of_same [Kraken.Labels] {d d' : MachineData} {a : BitVec 64} (h : InBlock c s d a) (he : ∀ p, d'.dmem.get? p = d.dmem.get? p) : InBlock c s d' a := by
+theorem InBlock.of_same [Host] {d d' : MachineData} {a : BitVec 64} (h : InBlock c s d a) (he : ∀ p, d'.dmem.get? p = d.dmem.get? p) : InBlock c s d' a := by
   obtain ⟨σ, hd, tb, hinv, hla, H, hg, hb⟩ := h
   have hk : Kept d.dmem d'.dmem := fun p hp ↦ by rw [he]; exact hp
   exact ⟨σ, hd, tb, c.rt.inv_frame σ _ _ hinv fun p _ ↦ he p, ProverX64V3Clmul.Runtime.LiveApart.of_kept hla hk, H.agree hk fun p _ ↦ he p, hg, hb⟩

@@ -42,7 +42,7 @@ open ProverAsm.Model.Hints (GPow)
 
 /-- **At a pop's `chk`**: the pop's ghosts, the run `b + len` within `MAX_CELLS`; the machine
 stepped from the entry to `s0`, writing what the handler writes. -/
-def PC [Kraken.Labels] (c : HCtx) (r : Run) (sp : BitVec 64) (b len : Nat) (s0 : SegMem GPow)
+def PC [Host] (c : HCtx) (r : Run) (sp : BitVec 64) (b len : Nat) (s0 : SegMem GPow)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   GhP c r sp b len g ∧ d.df = false ∧ b + len ≤ maxCells ∧
     ∃ σ0 h0 tb0, SegStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W σ0 h0
@@ -53,7 +53,7 @@ model's pop of `vs` leaving the streams `st`; the result `Ok` (its first 4 bytes
 `ro(%rsp)` of the values at `ptr`, `vs.length` of them, each a word of the shared reads `rd`; the
 streams `st` in memory; the machine stepped from the entry to `s0` writing also the stream's
 cursor. -/
-def POk [Kraken.Labels] (c : HCtx) (rd : BitVec 64 → Prop) (r : Run) (sp : BitVec 64)
+def POk [Host] (c : HCtx) (rd : BitVec 64 → Prop) (r : Run) (sp : BitVec 64)
     (es : Nat → BitVec 64 × Nat) (b len ro : Nat) (s0 : SegMem GPow) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   GhP c r sp b len g ∧ d.df = false ∧ b + len ≤ maxCells ∧
@@ -120,7 +120,7 @@ theorem byte_of {a p : BitVec 64} {n : Nat} (hp : InRange a n p) :
 
 omit [Host] in
 /-- The stream's address as the code forms it, `sp + (sid + 4 sid) 8`. -/
-theorem streamSym_eval [Kraken.Labels] {env : Env} (h39 : env.vars 39 = sp)
+theorem streamSym_eval [Host] {env : Env} (h39 : env.vars 39 = sp)
     (h43 : env.vars 43 = BitVec.ofNat 64 c.sid) : streamSym.eval env = blk sp c.sid := by
   simp only [streamSym, Sym.eval, h39, h43, BinOp.apply, low_W64, ext_W64, blk]
   rw [show 40 * c.sid = (c.sid + c.sid * 4) * 8 by omega, BitVec.ofNat_mul, BitVec.ofNat_add,
@@ -150,7 +150,7 @@ theorem _root_.ProverX64V3Clmul.Execute.SegWalk.StreamBlockOk.not_foot (H : HFra
 omit [Host] in
 /-- **A step's footprint was the start's**, the runtime's or not data memory: its tables' new
 blocks and `TABLE`'s were handed out, its empty groups old ones. -/
-theorem _root_.ProverX64V3Clmul.Execute.SegWalk.SegStep.foot_src [Kraken.Labels] {rt : Runtime}
+theorem _root_.ProverX64V3Clmul.Execute.SegWalk.SegStep.foot_src [Host] {rt : Runtime}
     {S : Nat} {σ σ' : RtState} {sa : BitVec 64} {h h' : SegHdrs} {s s' : SegMem GPow}
     {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr}
     {tb tb' : Option GPowHdr} {W : BitVec 64 → Prop} {m m' : MachineData}
@@ -500,7 +500,7 @@ theorem streamAt_of_agree {d d' : DataMem} {a : BitVec 64} {e : BitVec 64 × Nat
 
 /-- **What a call changed that is outside a cut's regions**: the callees' outer memory or
 unmapped at the entry, and in none of the regions of `E` (`FrameAddress.RcIns`'s). -/
-@[expose] def RcOut [Kraken.Labels] (E : Env) (c : HCtx) (a : BitVec 64) : Prop :=
+@[expose] def RcOut (E : Env) (c : HCtx) (a : BitVec 64) : Prop :=
   (Out c a ∨ Unm c.m0 a) ∧
     ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) →
       ∀ i < n, b + BitVec.ofNat 64 i ≠ a

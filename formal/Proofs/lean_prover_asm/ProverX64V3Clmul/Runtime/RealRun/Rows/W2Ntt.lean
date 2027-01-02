@@ -104,19 +104,19 @@ def tfRegions (s : Stop) (a : TfArgs) : List (BitVec 64 × Nat) :=
 /-! ## `CallerMem` and `DispatchOff` -/
 
 /-- `CallerByte S σ T pool wp cell sc a m q` for each byte `q` of `r`. -/
-def callerByteParts [Kraken.Labels] (R : Rec) (s : Stop) (S : Nat) (a : TfArgs) (r : BitVec 64 × Nat) : List (String × Bool) :=
+def callerByteParts [Host] (R : Rec) (s : Stop) (S : Nat) (a : TfArgs) (r : BitVec 64 × Nat) : List (String × Bool) :=
   [ ("mapped", mappedAtB s r.1 r.2), ("not own", offOwnB R s r), ("no GOT slot", gotApartB r.1 r.2), ("off the stack", offStackB s S [r]),
     ("in no scratch", regionsApartB [r] (s.scratches.regions s.threadCount)), ("not the source", apartB r.1 r.2 a.src 32),
     ("not the window's words", apartB r.1 r.2 a.w (8 * a.len)), ("none of DispatchReads/WorkerMem", regionsApartB [r] (readsRanges R s)) ]
 
 /-- `PassTableAt`: the gathered pass's jump table. -/
-def passTableB [Kraken.Labels] (s : Stop) : Bool :=
+def passTableB [Host] (s : Stop) : Bool :=
   noWrapB (addrOf passTable) 16 && (List.range passArms.length).all fun i ↦
     let a := addrOf passTable + BitVec.ofNat 64 (4 * i)
     mappedAtB s a 4 && decide ((BitVec.ofNat 32 (wordVal s a 4)).signExtend 64 + addrOf passTable = addrOf (passArms.getD i ""))
 
 /-- **`CallerMem`**, clause by clause, at `transform`'s entry with `S` bytes of stack. -/
-def callerMemParts [Kraken.Labels] (R : Rec) (s : Stop) (S : Nat) : List (String × Bool) :=
+def callerMemParts [Host] (R : Rec) (s : Stop) (S : Nat) : List (String × Bool) :=
   let a := tfArgs s; let it := inTaskB s; let arg := s.reg .rsp + 8#64; let T := s.threadCount
   let sub := fun (pre : String) (ps : List (String × Bool)) ↦ ps.map fun (x, b) ↦ (s!"{pre}: {x}", b)
   sub "arg" (callerByteParts R s S a (arg, 8)) ++
@@ -134,7 +134,7 @@ def callerMemParts [Kraken.Labels] (R : Rec) (s : Stop) (S : Nat) : List (String
 
 /-- **`DispatchOff S σ T pool wp sc m`**: no scratch byte on the stack, and with two threads or more the `call` slots of `transform`'s vtables off all
 that the call and the pool's threads write. -/
-def dispatchOffParts [Kraken.Labels] (R : Rec) (s : Stop) (S : Nat) : List (String × Bool) :=
+def dispatchOffParts [Host] (R : Rec) (s : Stop) (S : Nat) : List (String × Bool) :=
   let T := s.threadCount
   ("DispatchOff.scr", offStackB s S (s.scratches.regions T)) ::
     transformVtables.map fun v ↦
@@ -155,7 +155,7 @@ def keepParts [Kraken.Labels] (s : Stop) : List (String × Bool) :=
     ("0 < w ≤ 2^b, firstRow = windowRows * (w - 1)", decide (0 < keepW a ∧ keepW a ≤ 2 ^ keepB a ∧ a.firstRow = a.rows * (keepW a - 1))) ]
 
 /-- The state clauses of `TransformPre`'s `∃ ev tb, …` but `SinkAdmissible`, `ev` and `tb` the table's buffers in memory. -/
-def tfPreParts [Kraken.Labels] (R : Rec) (s : Stop) (S : Nat) : List (String × Bool) :=
+def tfPreParts [Host] (R : Rec) (s : Stop) (S : Nat) : List (String × Bool) :=
   let a := tfArgs s; let T := s.threadCount; let rs := tfRegions s a; let ts := tableRegions transformTables
   [ ("NttAt", nttAtB s (s.reg .rsi) a.N),
     ("WindowAt", usizeAtB s a.win a.w.toNat && usizeAtB s (a.win + 8#64) a.len && usizeAtB s (a.win + 16#64) a.numNtts &&

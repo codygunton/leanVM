@@ -61,7 +61,7 @@ theorem pair_end (h : Hyp x A I) {d0 : DataMem} {g0 g1 : Nat → BitVec 64} {d :
 
 omit [Host] in
 /-- **The loop's condition.** -/
-theorem pair_cond [Kraken.Labels] {E : Env} {R : BitVec 64} {m : Nat} (h54 : (Sym.var 54).eval E = R + BitVec.ofNat 64 (96 * (1024 * t)))
+theorem pair_cond [Host] {E : Env} {R : BitVec 64} {m : Nat} (h54 : (Sym.var 54).eval E = R + BitVec.ofNat 64 (96 * (1024 * t)))
     (h66 : (Sym.var 66).eval E = BitVec.ofNat 64 (48 * p)) (h63 : (Sym.var 63).eval E = R + BitVec.ofNat 64 (96 * (1024 * t) + 192 * m))
     (hm : 96 * (1024 * t) + 192 * m < 2 ^ 64) (hp : p < m) :
     SBool.eval E (.not (.cmp .eq .W64 (ad (ad (.var 54) (ml (.var 66) 4)) (.lit 192)) (.var 63))) = !decide (p + 1 = m) := by

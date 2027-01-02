@@ -52,7 +52,7 @@ def OodPacketAt3748 [Host] : Prop :=
         m.dmem.get? (frameAt m 2720 + BitVec.ofNat 64 i)) ⟨m, Host.addrOf (k + 3677)⟩
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ' σe : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ' σe : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K}
   {sponge sponge' : Sponge} {proof proof' : List UInt8} {pv : VecHdr} {p : BitVec 64} {m0 m d : MachineData} {lines : Nat → BitVec 64 × Nat}
   {buf : BitVec 64} {cap : Nat}
 

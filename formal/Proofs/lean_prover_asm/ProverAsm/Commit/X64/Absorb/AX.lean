@@ -30,7 +30,7 @@ set_option Elab.async false
 
 /-- At `cX`: the claim's facts, the block's index `first >> log2 n` (ghost 27) below the blocks' count, the
 `OnceLock`'s pointer (ghost 26) and count (the blocks'), CL `1` (ghost 28). -/
-def PX [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st : Builder)
+def PX [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st : Builder)
     (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat) (xs : List K) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   PO rt S σ0 m0 X Y st fp done first xs g d ∧ (g 27).toNat = first >>> (g 25).toNat ∧

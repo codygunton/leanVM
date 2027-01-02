@@ -33,7 +33,7 @@ end
 /-! ## `NewPre`'s clauses -/
 
 public section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {nl rw dw lw : Nat}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {nl rw dw lw : Nat}
 
 theorem _root_.ProverAsm.Contract.Commit.Merkle.NewPre.df (hpre : NewPre rt S σ0 nl rw dw lw m0) : m0.df = false := hpre.2.1
 
@@ -89,7 +89,7 @@ theorem apart_comm {a b : BitVec 64} {n m : Nat} (h : Apart a n b m) : Apart b m
 theorem ent_notOut {a : BitVec 64} (h : Ent Srt σ0 m0 a) : ¬Out Srt σ0 m0 a := fun ho =>
   ho.elim h.2.1 h.2.2
 
-theorem ent_notOwn [Kraken.Labels] {σ : RtState} {d : DataMem} (hf : RtF rt σ0 m0 σ d) {a : BitVec 64}
+theorem ent_notOwn [Host] {σ : RtState} {d : DataMem} (hf : RtF rt σ0 m0 σ d) {a : BitVec 64}
     (h : Ent Srt σ0 m0 a) : ¬σ.own a := fun ho => by
   rcases hf.own a ho with h1 | h1
   · exact h.2.1 h1

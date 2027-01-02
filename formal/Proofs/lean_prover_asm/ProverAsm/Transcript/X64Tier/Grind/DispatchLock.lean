@@ -84,7 +84,7 @@ public theorem lockWrites :
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The offsets of the `Pool` that the lock writes: the publication's but the generation's and `Pool::entry`'s, which the site
 writes from the opening on. -/

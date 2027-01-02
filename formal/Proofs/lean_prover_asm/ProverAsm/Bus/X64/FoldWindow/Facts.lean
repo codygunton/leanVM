@@ -85,10 +85,10 @@ end
 /-! ## The entry state -/
 
 @[expose] public section
-variable [Kraken.Labels] {S : Nat} {identity : List (Nat × Nat)} {values : Array E} {r : E} {base n : Nat}
+variable [Host] {S : Nat} {identity : List (Nat × Nat)} {values : Array E} {r : E} {base n : Nat}
   {inputs : BitVec 64 → Prop} {m0 : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The environment's facts in `d`, the words its own. -/
 theorem envAt_parts {d : DataMem} {e : BitVec 64} (h : FoldWindowEnvAt inputs d e identity values r) :
     ∃ c f v x p q, PtrAt d e c ∧ PtrAt d (off e 8) f ∧ PtrAt d f v ∧ PtrAt d (off f 8) x ∧
@@ -294,7 +294,7 @@ def cTabs : List (Label × List UInt8) :=
   [(".LCPI398_0", wordsLE [0, 1, 0, 0]), (".LCPI398_1", wordsLE [0, 0, 1, 0]),
     (".LCPI398_2", wordsLE [1, 0, 0, 1]), (".LCPI398_3", reduceNibbles ++ reduceNibbles)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem cTabs_sub : ∀ t ∈ cTabs, t ∈ productsRodata := by decide
 
 theorem table_at (hI : Inp S identity values r base n m0) {t : Label × List UInt8} (ht : t ∈ cTabs) :

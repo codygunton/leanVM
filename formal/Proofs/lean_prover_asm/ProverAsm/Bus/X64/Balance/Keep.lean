@@ -63,7 +63,7 @@ theorem VecOf.keep {d d' : DataMem} {a : BitVec 64} {b : BitVec 64 × Nat} {len 
 end
 
 section
-variable [Kraken.Labels] {c : Call} {L : List (Nat × Nat)} {bs own own' : List (BitVec 64 × Nat)} {m m' : MachineData} {σ' σ'' : RtState} {lines lines' : Nat → BitVec 64 × Nat} {δ δ' : Nat} {F : Fix}
+variable [Host] {c : Call} {L : List (Nat × Nat)} {bs own own' : List (BitVec 64 × Nat)} {m m' : MachineData} {σ' σ'' : RtState} {lines lines' : Nat → BitVec 64 × Nat} {δ δ' : Nat} {F : Fix}
   {o n : Nat} {q : BitVec 64}
 
 /-- **The bytecode is the same**: it is an input. -/
@@ -73,7 +73,7 @@ theorem Body.bytecode (hE : AtEntry c) (h : Body c σ' lines own δ m) (h' : Bod
   have hl := length_flatMap K_length c.a.L.bytecode
   exact fun i hi ↦ ((key h').2 i (by omega)).trans ((key h).2 i (by omega)).symm
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem pubCol_len (a : BalanceArgs) {i : Nat} (hi : i < (pubCols a).length) : i < 2 ^ busBits ∧ (pubCols a)[i].length ≤ a.L.bytecode.length / 2 ^ busBits := by
   have h0 : i < 2 ^ busBits := by rwa [pubCols, List.length_map, Array.length_toList, ProverAsm.Model.Bus.Leaves.publicCols, Array.size_ofFn] at hi
   refine ⟨h0, ?_⟩
@@ -83,7 +83,7 @@ theorem pubCol_len (a : BalanceArgs) {i : Nat} (hi : i < (pubCols a).length) : i
   generalize i * n = x
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Column `i` of the bytecode is in the bytecode. -/
 theorem pubCol_within (hlen : c.a.L.bytecode.length = 2 ^ c.a.L.logBytecode * 2 ^ busBits) {i : Nat} (hi : i < (pubCols c.a).length) :
     i < 2 ^ busBits ∧ (pubBufs c).getD i 0 = off (BitVec.ofNat 64 (stackArg c.m0 4)) (8 * (i * 2 ^ c.a.L.logBytecode)) ∧
@@ -122,12 +122,12 @@ theorem Words0.keep (hE : AtEntry c) (hb : Body c σ' lines own δ m) (hb' : Bod
     rw [← k2] at this
     exact this.ks g5
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem WordsP.keep (h : WordsP c m) (hs : Stay c L bs m m') (hc : wordsPClear L = true) : WordsP c m' := by
   simp only [wordsPClear, Bool.and_eq_true] at hc
   exact ⟨hs.fw h.len hc.1.1 (by omega), hs.fw h.ptr hc.1.2 (by omega), hs.fw h.bytes hc.2 (by omega)⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The sides**, over a step that leaves their weights. -/
 theorem SidesOk.keep {w : List E} {beta : E} (h : SidesOk c F w beta m) (hs : Stay c L bs m m') (hc : sidesClear L = true) (hw : (F.w, 384) ∈ bs) (hcw : (F.cw, 384) ∈ bs) : SidesOk c F w beta m' := by
   simp only [sidesClear, Bool.and_eq_true, List.all_eq_true, List.mem_range] at hc
@@ -145,7 +145,7 @@ theorem SidesOk.keep {w : List E} {beta : E} (h : SidesOk c F w beta m) (hs : St
     · exact ⟨_, hw, rfl, Nat.le_refl _⟩
   · exact (hs.eqs (n := 24) (hb (by omega) (by omega)) (by omega)).bytes (Nat.le_of_eq (NativeProver.Transcript.length_toBytes _)) (h.betas l hl)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The point**, over a step that leaves its block. -/
 theorem PointOk.keep {z : BitVec 64 × Nat} {zeta : List E} (h : PointOk c z zeta m) (hs : Stay c L bs m m') (hc : clear L 1392 24 = true) (hz : ∀ b ∈ vb 24 z, b ∈ bs) : PointOk c z zeta m' :=
   ⟨h.1.keep (hs.eqs hc (by omega)), (hs.held (held_vb hz h.1.le)).es h.2⟩

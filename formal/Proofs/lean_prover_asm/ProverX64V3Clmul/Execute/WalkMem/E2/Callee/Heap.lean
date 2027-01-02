@@ -70,7 +70,7 @@ theorem zero_mapped {d : DataMem} {a : BitVec 64} (h : ∀ i < 3, WordAt d (a + 
   rwa [BitVec.add_assoc, ← BitVec.ofNat_add, Nat.div_add_mod] at this
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {hm : MemHdrs} {x : Mem GPow}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {hm : MemHdrs} {x : Mem GPow}
   {tb : Option GPowHdr} {m : MachineData}
 
 /-- **`heap_base`'s precondition from a call on the `Mem`** at RSI. -/

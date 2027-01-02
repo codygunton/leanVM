@@ -62,7 +62,7 @@ def Saved3 (d : MachineData) : Prop := ∀ r ∈ [Reg64.rbp, .r12, .r13], reg d 
 end Ctx
 
 /-- **The loop's head**, task `t`, the calls so far leaving `G` unstated and the runtime at `σ`. -/
-structure Head [Kraken.Labels] (x : Ctx) (G : BitVec 64 → Prop) (σ : RtState) (t : Nat) (d : MachineData) :
+structure Head [Host] (x : Ctx) (G : BitVec 64 → Prop) (σ : RtState) (t : Nat) (d : MachineData) :
     Prop where
   lo : x.c.start ≤ t
   hi : t < x.c.stop
@@ -79,7 +79,7 @@ structure Head [Kraken.Labels] (x : Ctx) (G : BitVec 64 → Prop) (σ : RtState)
 
 /-! ## Words -/
 
-theorem load_usize [Kraken.Labels] {env : Env} {r o n : Nat}
+theorem load_usize [Host] {env : Env} {r o n : Nat}
     (h : UsizeAt env.mem0 (env.base r + BitVec.ofNat 64 o) n) : env.load r o 8 = BitVec.ofNat 64 n := by
   rw [NativeRustcProverX64.Transcript.load_word h.2]
   rfl
@@ -89,7 +89,7 @@ theorem add_ofNat_zero (a : BitVec 64) : a + BitVec.ofNat 64 0 = a := BitVec.add
 theorem ofNat_toNat' (a : BitVec 64) : BitVec.ofNat 64 a.toNat = a := by
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
-theorem load_byte [Kraken.Labels] {env : Env} {r : Nat} {v : Nat}
+theorem load_byte [Host] {env : Env} {r : Nat} {v : Nat}
     (h : BytesAt env.mem0 (env.base r) [UInt8.ofNat v]) (hv : v < 256) : env.load r 0 1 = BitVec.ofNat 64 v := by
   rw [ProverX64V3Clmul.Pool.load_eq_wordOf]
   have h0 : env.mem0.get? (env.base r) = some (UInt8.ofNat v) := by

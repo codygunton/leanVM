@@ -32,7 +32,7 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Cl
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What the code from `RowSet::append`'s entry `m` to a dispatch must keep for the pool**, the runtime at `σ`, the
 workers' lines `lines`, memory `d`: only the runtime's bytes and the blocks `CallG.regs` may be unmapped or taken, and the
@@ -111,7 +111,7 @@ public section
 /-! ## The way to a cut of the tasks' loop -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
+variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 
 /-- **The way to a cut of the `XOR` table's tasks' loop.** The loop gives the runtime only blocks that it got from it, so all
 that the pool uses is as at the entry. `dS` is the memory at the loop's start, which differs from the entry's in the frame. -/
@@ -193,7 +193,7 @@ end
 /-! ## From the way to the dispatch -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S' : Nat} {T : Nat} {σ0 σ : RtState} {pool wp cell : BitVec 64}
+variable [Host] {rt : Runtime} {S S' : Nat} {T : Nat} {σ0 σ : RtState} {pool wp cell : BitVec 64}
   {sc : ProverAsm.Statement.Commit.X64.Scratches} {rs : List (BitVec 64 × Nat)} {m md : MachineData} {job : Job}
   {lines : Nat → BitVec 64 × Nat} {slot priv : BitVec 64 → Prop}
 

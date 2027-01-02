@@ -31,7 +31,7 @@ theorem frameCut_d1 : FrameCut d1 := ⟨rfl, fun q hq => by simpa [d1, scanC, mc
 
 /-- **The facts after a scan's bounds checks** (`a1`, `d1`): the scan's head's, the word (39) at its
 address (38), its size's address (40). -/
-def PScanC [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c sp : BitVec 64)
+def PScanC [Host] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c sp : BitVec 64)
     (dsc : Bool) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PScan m0 sizes xs eager c sp dsc g d ∧ UsizeAt d.dmem (g 38) (g 39).toNat ∧
     g 40 = g 66 + g 39 * BitVec.ofNat 64 8

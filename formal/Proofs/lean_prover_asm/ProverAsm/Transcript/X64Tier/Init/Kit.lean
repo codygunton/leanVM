@@ -153,7 +153,7 @@ theorem frame_mapped {m : MachineData} {S : Nat} (hstk : StackOk m S) (hS : 8 �
     rwa [← Fragment.fragBase_add m (by omega)] at this
 
 section
-variable [Kraken.Labels] {env : Env} {m : MachineData}
+variable [Host] {env : Env} {m : MachineData}
 
 /-- **A word a walk wrote to a frame slot**, byte by byte. -/
 theorem slot_written (h0 : env.regions[0]? = some (Fragment.fragBase m, 2896)) {T : SState} {d : MachineData}
@@ -164,7 +164,7 @@ theorem slot_written (h0 : env.regions[0]? = some (Fragment.fragBase m, 2896)) {
   rw [addr_add, frag_at m (by omega), show o + 8 + i - 8 = o + i by omega] at h
   simpa using h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of ranges of the frame region, by its address. -/
 theorem lim_addr (h0 : env.regions[0]? = some (Fragment.fragBase m, 2896)) (h8 : 8 ≤ (rspOf m).toNat)
     {lim : List (Nat × Nat × Nat)} (hl : lim.all (fun q => q.1 == 0) = true) {a : BitVec 64} (h : InLim env lim a) :
@@ -223,7 +223,7 @@ theorem length_rc : Statement.Keccak.rcBytes.length = rcSize := by
   rfl
 
 /-- A byte the fragment reads and never writes is below the stack or above the frame. -/
-theorem reads_off [Kraken.Labels] {S : Nat} {iv pi : Digest256} {m : MachineData} (h : InitPre S iv pi m) {r : Region}
+theorem reads_off [Host] {S : Nat} {iv pi : Digest256} {m : MachineData} (h : InitPre S iv pi m) {r : Region}
     (hr : r ∈ initReads m) {i : Nat} (hi : i < r.2) :
     ¬ ((rspOf m).toNat - S ≤ (r.1 + BitVec.ofNat 64 i).toNat ∧
       (r.1 + BitVec.ofNat 64 i).toNat < (rspOf m).toNat + 2888) := by

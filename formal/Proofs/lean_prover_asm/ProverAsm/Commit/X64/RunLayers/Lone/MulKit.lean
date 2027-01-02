@@ -86,7 +86,7 @@ theorem shr60_lt (x : BitVec 64) : (x >>> 60).toNat < 16 := by
   exact Nat.div_lt_of_lt_mul (lt_of_lt_of_eq x.isLt (by norm_num))
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem eval_nib {T : Sym} {vs : Nat → Sym} {j : Nat} (hj : j < 4) :
     (vlaneAt (nibQ T vs) j).eval E = ph ((vs j).eval E) (T.eval E) >>> 60 := by
@@ -160,7 +160,7 @@ end
 /-! ## A leaf's two chunks -/
 
 /-- A word of memory as `K`, from its load. -/
-theorem kAt_load [Kraken.Labels] {env : Env} {r : Nat} {b : BitVec 64} {n : Nat}
+theorem kAt_load [Host] {env : Env} {r : Nat} {b : BitVec 64} {n : Nat}
     (hr : env.regions[r]? = some (b, n)) (o : Nat) :
     K.ofLane (UInt64.ofBitVec (env.load r o 8)) = kAt env.mem0 (b + BitVec.ofNat 64 o) := by
   rw [load_eq, Env.base_eq hr]
@@ -168,7 +168,7 @@ theorem kAt_load [Kraken.Labels] {env : Env} {r : Nat} {b : BitVec 64} {n : Nat}
 
 /-- **A mul leaf's chunks**, word `t`: the top row's `u + t · v`, the bottom row's that plus `v`,
 with `u`, `v` the words before and `t` the twiddle (ghost `29`). -/
-theorem mul_leaf [Kraken.Labels] {env : Env} {Sy : SState} {d' : MachineData}
+theorem mul_leaf [Host] {env : Env} {Sy : SState} {d' : MachineData}
     (hm : Match env Sy d') {b13 b14 : BitVec 64} {n13 n14 : Nat}
     (h13 : env.regions[13]? = some (b13, n13)) (h14 : env.regions[14]? = some (b14, n14))
     (hn13 : 32 ≤ n13) (hn14 : 32 ≤ n14)
@@ -239,7 +239,7 @@ theorem Rows.bfly_step {a : LoneArgs} {d0 d d' : DataMem} {j c m : Nat} (h : Row
 /-- **The mul loop's step on four lanes**: a leaf that writes `mulTopS` to row pair `j`'s top row
 from lane `c` (region `13`) and `mulBotS` to its bottom row's (region `14`), writing nothing else of the
 block, is `c + 4` lanes done. -/
-theorem Rows.mchunk [Kraken.Labels] {a : LoneArgs} {d0 : DataMem} {env : Env} {Sy : SState}
+theorem Rows.mchunk [Host] {a : LoneArgs} {d0 : DataMem} {env : Env} {Sy : SState}
     {d' : MachineData} (hm : Match env Sy d') (hwf : env.WFRo) {j c n13 n14 : Nat}
     (h : Rows a d0 env.mem0 j c) (htw : K.ofLane (UInt64.ofBitVec (env.vars 29)) = a.tw)
     (hj : j < a.half) (hcm : c + 4 ≤ a.n)

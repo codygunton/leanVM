@@ -28,7 +28,7 @@ set_option Elab.async false
 /-! ## A segment's end -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ : RtState} {d0 : DataMem} {S : Nat} {m : MachineData}
+variable [Host] {rt : Runtime} {σ : RtState} {d0 : DataMem} {S : Nat} {m : MachineData}
 
 /-- **The runtime's precondition at `rt`**, for the very state that the one with the hole owned was stated for. -/
 theorem rtPre_unhole (hi : rt.Inv σ m.dmem) (h : RtPre (holeRt rt d0) S (withHole σ d0) m) :
@@ -298,7 +298,7 @@ end
 /-! ## The contract -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {d0 : DataMem} {S T off : Nat} {tbs : Nat → BitVec 64} {cell wp : BitVec 64} {σ : RtState}
+variable [Host] {rt : Runtime} {d0 : DataMem} {S T off : Nat} {tbs : Nat → BitVec 64} {cell wp : BitVec 64} {σ : RtState}
   {lines : Nat → BitVec 64 × Nat} {job : Job} {m : MachineData}
 
 /-- `WorkerIdsOk` says the same of the runtime with the hole owned. -/
@@ -369,19 +369,20 @@ theorem drainSpec_hole [Host] {rt : Runtime} {d0 : DataMem} {S : Nat} {cell : Bi
   have hoff : ∀ p, scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p := fun p hp ↦ offRt_unhole (hoff p hp)
   have hth := poolThere_unhole hth
   refine (h T job c σ tbs lines (fun γ d ↦ Post (upGhost d0 γ) d) slot out priv J I stop μ wp o m hpre hcell hrt htl hgot hoff hth hroom hent hex
-    ⟨hqo.shut, hqo.opens, hqo.same, hqo.mapped, hqo.woken, hqo.others, hqo.quiet, hqo.last⟩ hqw hst fun stk mem hP ↦ ?_).mono
+    ⟨hqo.shut, hqo.opens, hqo.same, hqo.mapped, hqo.woken, hqo.others, hqo.quiet, hqo.last⟩ hqw hst fun short stk mem hP ↦ ?_).mono
     fun st hs ↦ hs.imp_right fun ⟨a, b, c, γ, e⟩ ↦ ⟨a, b, c, _, e⟩
   have hP' : Placed S T stk (withHole σ d0) m mem := ⟨hP.room, fun w hw q hq ↦ let ⟨a, b⟩ := hP.new w hw q hq
     ⟨a, b.imp_right fun ⟨x, y, z⟩ ↦ ⟨x, fun ho ↦ ho.elim y fun ho ↦ z ho.1, z⟩⟩, hP.same⟩
-  have hj := hjob stk mem hP'
+  have hj := hjob short stk mem hP'
   rw [workerIdsOk_hole hn] at hj
-  let D : Disp := ⟨rt, S, T, tbs, off, job, cell, σ, lines, c, m, stk, mem, fun w ↦ tbs w + addrOf workerIdDtpoffLabel, WorkerIdsOk S T tbs off cell σ lines m, slot, priv, stop⟩
-  obtain ⟨hslot, X, Inv, fp, hs⟩ : (upDisp d0 D).SlotsOk ∧ ∃ (X : Type) (Inv : X → Conf → Prop) (fp : X → Conf → Nat → Foot), Safe (upDisp d0 D) _ Inv fp := hj
+  let D : Disp := ⟨rt, S, T, tbs, off, job, cell, σ, lines, c, m, stk, mem, fun w ↦ tbs w + addrOf workerIdDtpoffLabel, WorkerIdsOk S T tbs off cell σ lines m, slot, priv, stop short⟩
+  obtain ⟨hslot, X, Inv, fp, hs⟩ : (upDisp d0 D).SlotsOk ∧ ∃ (X : Type) (Inv : X → Conf → Prop) (fp : X → Conf → Nat → Foot), @Safe (Host.because short) (upDisp d0 D) _ X Inv fp := hj
   have hwp : D.wp = wp := by
     show BitVec.ofNat 64 (wordOf m.dmem _ 8) = wp
     rw [hth.array.1.2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   have hl : ∀ q, D.Local q → _ := fun q hq ↦ local_start (D := D) hP hrt htl hpre.1 hpre.2.2.2.2.1.1 hoff (hwp ▸ hth) hcell rfl hq
   have hP : Placed D.S D.T D.stk D.σ D.m D.mem := hP
+  letI : Host := Host.because short
   refine ⟨fun q hq ↦ let ⟨a, b, c, e, f, g⟩ := hslot q hq; ⟨a, b, c, e, offRt_unhole f, g⟩, X, HoleInv D d0 Inv, fun x C ↦ fp x (upConf d0 C),
     safe_unhole (rt.inv_frame _ _ _ hrt.1 fun q ho ↦ ?_) hl (fun γ M hM hp j hj d hd σ' d' hlate ↦ ?_) hs⟩
   · refine hP.eq fun hx ↦ (hl q (.inl (.inl hx))).2.1 ho

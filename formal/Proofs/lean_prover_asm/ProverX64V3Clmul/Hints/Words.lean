@@ -118,7 +118,7 @@ theorem apart_of_notIn {a b : BitVec 64} {n n' : Nat} (hn : 0 < n) (hn' : 0 < n'
 
 /-- **A runtime GOT slot as `GotAt` has it**, for a call with `n` bytes of stack and an area apart
 from the runtime's GOT slots. -/
-theorem gotAt_of_rt [Kraken.Labels] {rt : Runtime} {n : Nat} {σ : RtState} {m : MachineData}
+theorem gotAt_of_rt [Host] {rt : Runtime} {n : Nat} {σ : RtState} {m : MachineData}
     (h : RtPre rt n σ m) {a : BitVec 64} {len : Nat} (hlen : 0 < len) (hnw : NoWrap a len)
     (hga : GotApart a len) {l : Label} (hl : l ∈ runtimeSyms) : GotAt m n [(a, len)] [l] := by
   refine ⟨fun l' hl' ↦ ?_, List.pairwise_singleton _ _⟩
@@ -267,7 +267,7 @@ theorem BytesAt.of_agree {d d' : DataMem} {a : BitVec 64} {bs : List UInt8} (h :
     BytesAt d' a bs := fun i hi ↦ by rw [hag i hi]; exact h i hi
 
 /-- A constant area stays apart from a stack inside the one it was apart from. -/
-theorem ConstArea.of_stack [Kraken.Labels] {σ : RtState} {m m' : MachineData} {n n' : Nat}
+theorem ConstArea.of_stack [Host] {σ : RtState} {m m' : MachineData} {n n' : Nat}
     {a : BitVec 64} {len : Nat} (h : ConstArea σ m n a len) (hn : n ≤ (rspOf m).toNat)
     (hn' : n' ≤ (rspOf m').toNat) (h1 : (rspOf m).toNat - n ≤ (rspOf m').toNat - n')
     (h2 : (rspOf m').toNat ≤ (rspOf m).toNat) : ConstArea σ m' n' a len := by
@@ -279,7 +279,7 @@ theorem ConstArea.of_stack [Kraken.Labels] {σ : RtState} {m m' : MachineData} {
   omega
 
 /-- A byte of the module's constants. -/
-@[expose] def ConstByte [Kraken.Labels] (p : BitVec 64) : Prop :=
+@[expose] def ConstByte [Host] (p : BitVec 64) : Prop :=
   (∃ l ∈ lookupLabels, InRange (addrOf l) 16 p) ∨ InRange (addrOf Field.Inv.frobLabel) 6144 p ∨ InRange errnoSlot 8 p
 
 /-- `n` bytes stay data memory where memory agrees on them. -/
@@ -288,7 +288,7 @@ theorem mapped_of_agree {d d' : DataMem} {a : BitVec 64} {n : Nat} (h : Mapped d
   fun i hi ↦ by rw [hag _ (inRange_off0 hi)]; exact h i hi
 
 /-- **The constants stay** where memory agrees on them, for a stack inside the one they were apart from. -/
-theorem HintsConsts.of_agree [Kraken.Labels] {σ : RtState} {m m' : MachineData} {n n' : Nat}
+theorem HintsConsts.of_agree [Host] {σ : RtState} {m m' : MachineData} {n n' : Nat}
     (h : HintsConsts σ m n) (hag : ∀ p, ConstByte p → m'.dmem.get? p = m.dmem.get? p)
     (hn : n ≤ (rspOf m).toNat) (hn' : n' ≤ (rspOf m').toNat)
     (h1 : (rspOf m).toNat - n ≤ (rspOf m').toNat - n') (h2 : (rspOf m').toNat ≤ (rspOf m).toNat) :
@@ -304,7 +304,7 @@ theorem HintsConsts.of_agree [Kraken.Labels] {σ : RtState} {m m' : MachineData}
     exact inRange_off0 (by omega)
 
 /-- **`bounded_dlog`'s table stays** where memory agrees on `TABLE` and its blocks. -/
-theorem DlogTableAt.of_agree [Kraken.Labels] {σ : RtState} {d d' : DataMem} {tb : Option GPowHdr}
+theorem DlogTableAt.of_agree [Host] {σ : RtState} {d d' : DataMem} {tb : Option GPowHdr}
     (h : DlogTableAt σ d tb) (hag : ∀ p, TableMem tb p → d'.get? p = d.get? p) :
     DlogTableAt σ d' tb := by
   obtain ⟨hmap, hnw, hown, hgot, hw⟩ := h
@@ -325,7 +325,7 @@ theorem DlogTableAt.of_agree [Kraken.Labels] {σ : RtState} {d d' : DataMem} {tb
 
 /-- A `Frame` whose gifts move to the writes `W'` (bytes the runtime does not own after it, still mapped:
 the `Frame` lets a gift go) or to the gifts `G'`. -/
-theorem frame_shift [Kraken.Labels] {rt : Runtime} {σ σ' : RtState}
+theorem frame_shift [Host] {rt : Runtime} {σ σ' : RtState}
     {W G W' G' : BitVec 64 → Prop} {m m' : MachineData} (h : KeccakGkr.Frame rt σ σ' W G m m')
     (hW : ∀ p, W p → W' p) (hG : ∀ p, G p → (¬ σ'.own p ∧ W' p ∧ ((m.dmem.get? p).isSome → (m'.dmem.get? p).isSome)) ∨ G' p) :
     KeccakGkr.Frame rt σ σ' W' G' m m' := by

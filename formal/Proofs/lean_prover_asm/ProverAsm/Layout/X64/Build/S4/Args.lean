@@ -29,7 +29,7 @@ set_option Elab.async false
 /-! ## The `FillCtx`'s words -/
 
 /-- **A word a leaf holds whole** (`wordIs8`), written or one of its cut's known words, is a `usize`. -/
-theorem usize_wordIs8 [Kraken.Labels] {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy d) {r : Nat}
+theorem usize_wordIs8 [Host] {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy d) {r : Nat}
     {b : BitVec 64} {n : Nat} (hr : env.regions[r]? = some (b, n)) {o : Nat} (hn : o + 8 ≤ n) {s : Sym}
     (hw : wordIs8 Sy r o s = true) : UsizeAt d.dmem (b + BitVec.ofNat 64 o) (s.eval env).toNat := by
   refine ProverAsm.Bus.X64.usizeAt_of_bytes fun u hu => ?_
@@ -52,7 +52,7 @@ theorem ctxWords_fst (t : Nat) :
     (ctxWords t).map (·.1) = [1352, 1360, 1368, 1376, 1384, 1392, 1400, 1408, 1416, 1424, 1432, 1440, 1448] := rfl
 
 /-- **A word of the `FillCtx`** at a leaf that passes `fillOk`, region 0 the frame from `b`. -/
-theorem ctx_word [Kraken.Labels] {t : Nat} {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy d)
+theorem ctx_word [Host] {t : Nat} {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy d)
     {b : BitVec 64} (h0 : env.regions[0]? = some (b, 2896)) (hc : (ctxWords t).all (fun q ↦ wordIs8 Sy 0 q.1 q.2) =
     true) {o : Nat} {s : Sym}
     (hq : (o, s) ∈ ctxWords t) : UsizeAt d.dmem (b + BitVec.ofNat 64 o) (s.eval env).toNat := by
@@ -62,7 +62,7 @@ theorem ctx_word [Kraken.Labels] {t : Nat} {env : Env} {Sy : SState} {d : Machin
   exact usize_wordIs8 hm h0 (by omega) (List.all_eq_true.mp hc _ hq)
 
 /-- `IN_TASK` clear at a leaf that passes `fillOk`, region 4 `IN_TASK`'s byte at `it`. -/
-theorem inTask_zero [Kraken.Labels] {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy d)
+theorem inTask_zero [Host] {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy d)
     {it : BitVec 64} (h4 : env.regions[4]? = some (it, 1)) (hi : (findWrite 4 0 (Sy.mem ++ Sy.known) == some
     (.lit 0, 0)) = true) :
     ProverAsm.Runtime.WordAt d.dmem it 1 0 := by
@@ -134,7 +134,7 @@ theorem CtxWords.agree {d d' : DataMem} {c : BitVec 64} {kind : TableKind} {fa :
 fill's call: the padding row's `Vec` (ghosts 223 to 225), the trace and the memory (in the execution, region 1), `gpow`
 (22, 26), the instructions (221, 21), the `KECCAK` input lanes (204 and `50 << g 93`) and the height
 (`1 << g (44 + t)`), each `fa`'s. -/
-theorem ctxWords4 [Kraken.Labels] {t : Nat} {env : Env} {Sy : SState} {d : MachineData}
+theorem ctxWords4 [Host] {t : Nat} {env : Env} {Sy : SState} {d : MachineData}
     (hm : Match env Sy d) {b : BitVec 64} (h0 : env.regions[0]? = some (b, 2896)) (hc : (ctxWords t).all (fun q ↦
     wordIs8 Sy 0 q.1 q.2) = true)
     {fa : FillArgs}
@@ -253,7 +253,7 @@ def selfTables (t : Nat) : List (Label × List UInt8) :=
 execution's 296 and the trace's blocks, the memory's pages and their `Vec`'s buffer, `gpow`'s buffer (ghost 22),
 the instructions (221), the `KECCAK` input lanes (204), the padding row (224) and the receiver's bytes
 (`selfTables`). -/
-def fa4 [Kraken.Labels] (a : BuildArgs) (W : Array Win) (t : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : DataMem)
+def fa4 [Host] (a : BuildArgs) (W : Array Win) (t : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : DataMem)
     :
     FillArgs where
   trace := a.trace
@@ -290,7 +290,7 @@ def ArgReads (a : BuildArgs) (m0 : MachineData) (pb q : BitVec 64) : Prop :=
 /-- **The context is read from `fa4`'s bytes**: a memory `d'` that agrees with `d` on them holds the `FillCtx` and
 the windows' slices; `d` holds the context's words, the padding row, `gpow`, the `KECCAK` input lanes and the
 windows' slices, and agrees with the start `m0` on the arguments' bytes (`ArgReads`), where they are. -/
-theorem fa4_det [Kraken.Labels] {a : BuildArgs} {W : Array Win} {t : Nat} {m0 : MachineData} {g : Nat → BitVec 64}
+theorem fa4_det [Host] {a : BuildArgs} {W : Array Win} {t : Nat} {m0 : MachineData} {g : Nat → BitVec 64}
     {d : DataMem} (hw : CtxWords d (Fragment.fragBase m0 + BitVec.ofNat 64 1352) (kindOf t) (fa4 a W t m0 g d)
       (g 224) (off (proveBuildLoc.exec m0) 56) (proveBuildLoc.exec m0) (g 22) (g 221) (g 204))
     (hpp : KsAt d (g 224) (kindOf t).padding.toList ∧ g 224 ≠ 0 ∧ (g 224).toNat % 8 = 0)

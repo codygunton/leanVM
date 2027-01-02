@@ -18,7 +18,7 @@ open ProverX64V3Clmul.Execute.SegRun (Fr)
 public section
 
 /-- The ghosts of `rs2`'s regions are kept by an edge that names none of them. -/
-theorem rs2_gOf [Kraken.Labels] {σ : List (Nat × Sym)} {E : Env}
+theorem rs2_gOf [Host] {σ : List (Nat × Sym)} {E : Env}
     (h : (rs2.all fun q ↦ (σ.lookup q.1).isNone) = true) : ∀ q ∈ rs2, gOf σ E q.1 = E.vars q.1 := fun q hq ↦ by
   have h' := List.all_eq_true.mp h q hq
   unfold gOf sv

@@ -27,7 +27,7 @@ open ProverAsm.Model.Hints (GPow babyTable)
 public section
 
 /-- **The table in the claim's memory is the cell as the claim sees it.** -/
-theorem tabAt_cell [Kraken.Labels] {σ : RtState} {d : DataMem} {tb : Option GPowHdr} {Z : BitVec 64 → Prop} (h : DlogTableAt σ d tb) (hl : LiveApart σ d) (hg : GotSlots σ d)
+theorem tabAt_cell [Host] {σ : RtState} {d : DataMem} {tb : Option GPowHdr} {Z : BitVec 64 → Prop} (h : DlogTableAt σ d tb) (hl : LiveApart σ d) (hg : GotSlots σ d)
     (hz : ∀ q, InWords σ.live q → ¬ Z q) :
     TabAt (cellView Z) σ d tb := by
   refine ⟨(TabAt.of_seq h hl).1, ?_⟩

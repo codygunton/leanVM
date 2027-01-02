@@ -59,12 +59,12 @@ theorem later_at [Host] {t : Nat → MachineState} {G : Nat → Prop} {s st : Ma
 theorem entry_on_trace [Host] {t' : Nat → MachineState} {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off : Nat} {M : BitVec 64 → Prop}
     {t : Option ProverX64V3Clmul.Hints.GPowHdr} {G : Nat → Prop} (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (L : BuildRunLink) (I : LegalCall b x R tb cell off M t)
     -- `t'` is one execution from Prove's entry.
-    (ht : Trace t') (h0 : t' 0 = ⟨b.m0, Host.addrOf b.k⟩)
+    (ht : Trace t') (hbase : (t' 0).data.fsBase = Host.tp) (h0 : t' 0 = ⟨b.m0, Host.addrOf b.k⟩)
     -- The contract of `start`.
     (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     (hA : ∀ k, AllocAbort (t' k) → G k)
     (h : ∀ r, StartReturned shimRepr b tb x r → Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ r → Eventually (step1 Host.exe) (Later t' 0 G) r) : ∃ k, G k := by
-  have := (later_of_eventually ht (entry_started_cont (Q := Later t' 0 G) I.hyp I.image hp (fun m hat hm hk ↦ (hstart m hat hm).bind fun r h ↦ ?_) L.path I.hole I.ready.random I.live (fun q hq hx ↦
+  have := (later_of_eventually ht hbase (entry_started_cont (Q := Later t' 0 G) I.hyp I.image hp (fun m hat hm hk ↦ (hstart m hat hm).bind fun r h ↦ ?_) L.path I.hole I.ready.random I.live (fun q hq hx ↦
     I.apart q (.inl (.inl (.inl (I.ready.tablesMem q hq)))) (.inr (.inl hx))) fun r hr ↦ later_at ht h0 (h r hr))) 0 (Nat.le_refl _) h0
   · exact this.imp fun _ h ↦ h.2
   · rcases h with h | h

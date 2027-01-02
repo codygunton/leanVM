@@ -99,7 +99,7 @@ theorem entry_eq : entryOffset = b0Offset := by decide +kernel
 theorem label_1_eq : label_1Offset = b2Offset := by decide +kernel
 
 /-- The test of the word `v` in EAX. -/
-theorem wordNe_eval [Kraken.Labels] {env : Env} {v : Nat} (h : env.regs .rax = BitVec.ofNat 64 v) (hv : v < 2 ^ 32) :
+theorem wordNe_eval [Host] {env : Env} {v : Nat} (h : env.regs .rax = BitVec.ofNat 64 v) (hv : v < 2 ^ 32) :
     wordNe.eval env = decide (v ≠ 0) := by
   simp only [wordNe, SBool.eval, Sym.eval, BinOp.apply, CmpOp.apply, low, ext, Width.bits, h]
   rw [Bool.eq_iff_iff]
@@ -111,7 +111,7 @@ end
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The stack of `OnceLock::initialize` with its frame, for the closure with `S` bytes below its frame. -/
 abbrev initStack (S : Nat) : Nat := onceStack S + initFrame
@@ -130,7 +130,7 @@ structure InitPre (C : RunCfg) (V : TableView) (S : Nat) (σ : RtState) (tb : Op
   rd : ∀ q, ConstByte q ∨ InRange (addrOf vtableLabel + 32#64) 8 q → ∀ d, C.Rd d q
 
 /-- **`OnceLock::initialize` for `TABLE` under the run `C`.** -/
-def InitIn [Host] (C : RunCfg) (V : TableView) (S : Nat) : Prop :=
+def InitIn (C : RunCfg) (V : TableView) (S : Nat) : Prop :=
   ∀ σ tb, C.FnS AllocAbort (initStack S) (Kraken.label! tableInitLabel) (InitPre C V S σ tb)
     (fun m m' ↦ m'.df = false ∧ ∃ σ' h, RtPost C.rt (initStack S) σ σ' (TableMem (some h)) m m' ∧
       TabOut C V (initStack S) σ σ' tb h m m')

@@ -118,8 +118,8 @@ theorem moved_self (rt : Runtime) (σ : RtState) (d : DataMem) : (currentAt rt r
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {cur : BitVec 64} {S n : Nat} {σ σ' : RtState} {G Rel : BitVec 64 → Prop} {m m' : MachineData}
-  {p : BitVec 64} {al : BitVec 64 → Prop}
+variable [Host] {rt : Runtime} {cur : BitVec 64} {S n : Nat} {σ σ' : RtState} {G Rel : BitVec 64 → Prop} {m m' : MachineData}
+  {p : BitVec 64} {al : BitVec 64 → Prop} {why : Prop}
 
 /-- No worker that `σ` names has its moved block at `0`. -/
 @[expose] def MoveOk (δ : BitVec 64) (σ : RtState) : Prop := ∀ i, 0 < i → σ.tls i ≠ 0 → (σ.moveTls δ).tls i ≠ 0
@@ -152,8 +152,8 @@ theorem RtPostRel.moved (h : RtPostRel rt S (σ.moveTls (cur - rt.current)) σ' 
 theorem RtPost.moved (h : RtPost rt S (σ.moveTls (cur - rt.current)) σ' G m m') (g : MoveOk (cur - rt.current) σ) :
     RtPost (currentAt rt cur) S σ (σ'.withTlsOf σ) G m m' := RtPostRel.moved h g
 
-theorem Allocated.moved (h : Allocated rt S (σ.moveTls (cur - rt.current)) σ' m m' p n al) (g : MoveOk (cur - rt.current) σ) :
-    Allocated (currentAt rt cur) S σ (σ'.withTlsOf σ) m m' p n al := ⟨h.1.moved g, h.2⟩
+theorem Allocated.moved (h : Allocated rt S (σ.moveTls (cur - rt.current)) σ' m m' p n al why) (g : MoveOk (cur - rt.current) σ) :
+    Allocated (currentAt rt cur) S σ (σ'.withTlsOf σ) m m' p n al why := ⟨h.1.moved g, h.2⟩
 
 end
 
@@ -194,6 +194,10 @@ theorem CxaThreadAtexitSpec.moved (h : CxaThreadAtexitSpec rt S) (cur : BitVec 6
   have ⟨hp, g⟩ := hp.of_moved
   (h _ m hp h1 h2).mono fun _ ↦ .imp_left fun ⟨e1, e2, ⟨_, ha, hk⟩, e3⟩ ↦ ⟨e1, e2, ⟨_, ha.moved g, hk⟩, e3⟩
 
+theorem CxaReturnsSpec.moved (h : CxaReturnsSpec rt S) (cur : BitVec 64) : CxaReturnsSpec (currentAt rt cur) S := fun _ m ⟨hp, h1⟩ ↦
+  have ⟨hp, g⟩ := hp.of_moved
+  (h _ m ⟨hp, h1⟩).mono fun _ ⟨e1, e2, ⟨⟨_, ha, hk⟩, hx⟩, e3⟩ ↦ ⟨e1, e2, ⟨⟨_, ha.moved g, hk⟩, hx⟩, e3⟩
+
 /-- `TOPOLOGY`'s setup reads the dispatcher's block only, which does not move. -/
 theorem TopologyInitSpec.moved (h : TopologyInitSpec rt S tb) (cur : BitVec 64) : TopologyInitSpec (currentAt rt cur) S tb :=
   fun _ m ⟨hp, h1⟩ ↦
@@ -210,13 +214,13 @@ variable [Host] {k kc ks ko kd B : Nat} {N : Names} {cur : BitVec 64}
 theorem CContracts.moved {rt : Runtime} {S : Nat} {tb : BitVec 64} (h : CContracts rt S tb) (cur : BitVec 64) : CContracts (currentAt rt cur) S tb :=
   ⟨h.memcpy.of_inv fun _ d hi ↦ ⟨_, d, hi.1, fun _ hq ↦ ⟨hq, rfl⟩⟩, h.memmove.of_inv fun _ d hi ↦ ⟨_, d, hi.1, fun _ hq ↦ ⟨hq, rfl⟩⟩, h.memset.of_inv fun _ d hi ↦ ⟨_, d, hi.1, fun _ hq ↦ ⟨hq, rfl⟩⟩, h.bcmp, h.malloc.moved cur, h.calloc.moved cur, h.realloc.moved cur, h.memalign.moved cur,
     h.free.moved cur, h.futexWake, h.tls.moved cur, h.plt, h.log10.of_inv fun _ _ hi ↦ ⟨_, hi.1, fun _ hq ↦ hq⟩,
-    h.cxa.moved cur⟩
+    h.cxa.moved cur, h.cxaReturns.moved cur⟩
 
 /-- **The pinned `drain`**, on a host of one thread. -/
 theorem drain_moved (hp : NativeRustcX64.Placed (libcOf N) k) (hno : (libcOf N).all noZmmsDf = true)
     (hc : NativeRustcX64.Placed Common.Memcpy.code kc) (hs : NativeRustcX64.Placed Common.Memset.code ks)
     (ho : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code ko)
-    (hd : NativeRustcX64.Placed ProverX64V3Clmul.Pool.ParallelDrain.code kd)
+    (hd : NativeRustcX64.Placed ProverX64V3Clmul.Pool.ParallelDrain.code kd) (hR : Host.refuses := by trivial)
     (htn : NoWrap (addrOf topologyLabel) topoBytes) {S off : Nat} :
     DrainSpec (pooled (currentAt (wrt B) cur)) S (BitVec.ofNat 64 tlsBase + addrOf workerIdDtpoffLabel) off := by
   intro T job c σ tbs lines Post slot out priv J I stop μ wp o m hpre hce hrt _ _ hoff P _ hen hex hqo hq _ hsafe
@@ -230,9 +234,9 @@ theorem drain_moved (hp : NativeRustcX64.Placed (libcOf N) k) (hno : (libcOf N).
     (L.free.moved cur).withPool, (L.realloc.moved cur).withPool⟩
   refine (DrainWalk.drain_alone hd ho L' ((lib_pinned (B := B) hp hno hc hs ho).futexWake _)
     (fun σ σ' d h h' ↦ DrainWalk.ownFixed_witness B (σ.moveTls _) (σ'.moveTls _) d h.1.1 h'.1.1) htn htb hpre hce hrt hoff P hen hex hqo hq
-    hsafe).mono ?_
+    (hsafe Host.refuses)).mono ?_
   rintro st (h | ⟨h1, h2, h3, γ, h4, h5⟩)
-  · exact .inl h
+  · exact .inl ⟨_, id, h⟩
   · exact .inr ⟨h1, h2, ⟨0, by decide, h3⟩, _, h5 _ _ (Late.refl h4)⟩
 
 /-- **All of the runtime's contracts beside the pinned code, at the offset of `CURRENT` that the host has**, in a process
@@ -241,7 +245,7 @@ that has its pool, from the contract of `TOPOLOGY`'s setup. The contract of `POO
 theorem runtime_moved (hp : NativeRustcX64.Placed (libcOf N) k) (hno : (libcOf N).all noZmmsDf = true)
     (hc : NativeRustcX64.Placed Common.Memcpy.code kc) (hs : NativeRustcX64.Placed Common.Memset.code ks)
     (ho : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code ko)
-    (hd : NativeRustcX64.Placed ProverX64V3Clmul.Pool.ParallelDrain.code kd)
+    (hd : NativeRustcX64.Placed ProverX64V3Clmul.Pool.ParallelDrain.code kd) (hR : Host.refuses := by trivial)
     (htn : NoWrap (addrOf topologyLabel) topoBytes) {S off : Nat} (hB : B ≤ S)
     (hT : TopologyInitSpec (wrt B) S (BitVec.ofNat 64 tlsBase)) (Sw : Nat) :
     RuntimeContracts (pooled (currentAt (wrt B) (addrOf currentDtpoffLabel))) S Sw (BitVec.ofNat 64 tlsBase)
@@ -249,8 +253,8 @@ theorem runtime_moved (hp : NativeRustcX64.Placed (libcOf N) k) (hno : (libcOf N
   have C := ((cContracts (B := B) (S := S) hp hno hc hs).moved (addrOf currentDtpoffLabel)).withPool
   ⟨⟨⟨hB, rfl, fun _ ↦ trivial⟩, rfl, C.memcpy, C.memmove, C.memset, C.bcmp, C.malloc, C.calloc, C.realloc, C.memalign, C.free,
     C.futexWake, C.tls, C.plt, C.log10, C.cxa, (hT.moved _).withPool, poolInit_withPool _ _ _ _,
-    drain_moved hp hno hc hs ho hd htn, OnceWalk.onceCall_spec ho⟩,
-    fun _ _ _ ↦ drain_moved hp hno hc hs ho hd htn, fun _ ↦ OnceWalk.onceCall_spec ho⟩
+    drain_moved hp hno hc hs ho hd hR htn, OnceWalk.onceCall_spec ho⟩,
+    fun _ _ _ ↦ drain_moved hp hno hc hs ho hd hR htn, fun _ ↦ OnceWalk.onceCall_spec ho⟩
 
 end LibcWitness
 

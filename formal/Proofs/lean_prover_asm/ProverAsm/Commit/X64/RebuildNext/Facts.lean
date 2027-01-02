@@ -63,12 +63,12 @@ def Base (a : NextArgs) (m0 : MachineData) (g : Nat → BitVec 64) : Prop :=
   g 17 = rspOf m0 - BitVec.ofNat 64 80 ∧ g 5 = a.out ∧ g 4 = a.it
 
 omit [Host] in
-theorem base_of [Kraken.Labels] (hpre : NextPre rt S σ0 a m0) (hF : Fixed m0 80 g) : Base a m0 g :=
+theorem base_of [Host] (hpre : NextPre rt S σ0 a m0) (hF : Fixed m0 80 g) : Base a m0 g :=
   ⟨by rw [← hF.base, BitVec.add_sub_cancel], (hF.regs .rdi).trans hpre.2.2.1, (hF.regs .rsi).trans hpre.2.2.2.1⟩
 
 omit [Host] in
 /-- **The regions of a standard cut**, from its bases. -/
-theorem regions_base [Kraken.Labels] (hb : Base a m0 g) (hx : ∀ p ∈ fixA a, g p.1 = p.2) (hc : Std c = true) {i : Nat}
+theorem regions_base [Host] (hb : Base a m0 g) (hx : ∀ p ∈ fixA a, g p.1 = p.2) (hc : Std c = true) {i : Nat}
     (hi : i < 8) : (c.regions g)[i]? = (Rg a m0)[i]? := by
   obtain ⟨h17, h5, h4⟩ := hb
   obtain ⟨h18, h20, h23, h24, h25, -⟩ := ghost hx
@@ -81,7 +81,7 @@ theorem regions_base [Kraken.Labels] (hb : Base a m0 g) (hx : ∀ p ∈ fixA a, 
 
 omit [Host] in
 /-- **The regions of a standard cut.** -/
-theorem regions8 [Kraken.Labels] (hpre : NextPre rt S σ0 a m0) (hF : Fixed m0 80 g) (hx : ∀ p ∈ fixA a, g p.1 = p.2)
+theorem regions8 [Host] (hpre : NextPre rt S σ0 a m0) (hF : Fixed m0 80 g) (hx : ∀ p ∈ fixA a, g p.1 = p.2)
     (hc : Std c = true) {i : Nat} (hi : i < 8) : (c.regions g)[i]? = (Rg a m0)[i]? :=
   regions_base (base_of hpre hF) hx hc hi
 
@@ -107,7 +107,7 @@ theorem list_mapped {d : DataMem} {p : BitVec 64} {xs : List Nat} (h : UsizesAt 
 
 omit [Host] in
 /-- The regions a call writes and the ones it reads. -/
-theorem mem_rw_ro [Kraken.Labels] (hpre : NextPre rt S σ0 a m0) :
+theorem mem_rw_ro [Host] (hpre : NextPre rt S σ0 a m0) :
     (∀ x ∈ a.rw, Mem8 S σ0 m0 x) ∧ (∀ x ∈ a.ro, Mem8 S σ0 m0 x) ∧ (∀ t ∈ a.ro, ∀ r ∈ a.rw, Apart t.1 t.2 r.1 r.2) ∧
       Apart a.out 48 a.it 48 ∧ Apart a.out 48 a.pn 8 ∧ Apart a.it 48 a.pn 8 := by
   obtain ⟨-, -, -, -, hmo, h0, h1, h2, h3, h4, h5, hl, hn, hg, hg', hr, -, -, ⟨hrw, hp⟩, hro, hap⟩ := hpre
@@ -148,7 +148,7 @@ theorem mal_sym : "malloc" ∈ runtimeSyms := by simp [runtimeSyms]
 
 omit [Host] in
 /-- `malloc`'s slot is apart from the regions. -/
-theorem Mem8.got [Kraken.Labels] {x : BitVec 64 × Nat} (h : Mem8 S σ0 m0 x) (hn : 0 < x.2) :
+theorem Mem8.got [Host] {x : BitVec 64 × Nat} (h : Mem8 S σ0 m0 x) (hn : 0 < x.2) :
     Apart (gotAddr "malloc") 8 x.1 x.2 :=
   apart_of_pt (by decide) hn fun i hi j hj he => h.2.2.2 _ mal_sym i hi (by rw [he]; exact inRange_add _ hj)
 
@@ -241,7 +241,7 @@ def SrcBlk (a : NextArgs) (i n : Nat) (b : BitVec 64) : Prop :=
   0 < n ∧ i + n ≤ a.subs.length ∧ b = a.p + BitVec.ofNat 64 (8 * i)
 
 omit [Host] in
-theorem SrcBlk.toNat [Kraken.Labels] (hpre : NextPre rt S σ0 a m0) {i n : Nat} {b : BitVec 64} (h : SrcBlk a i n b) :
+theorem SrcBlk.toNat [Host] (hpre : NextPre rt S σ0 a m0) {i n : Nat} {b : BitVec 64} (h : SrcBlk a i n b) :
     b.toNat = a.p.toNat + 8 * i ∧ a.p.toNat + 8 * a.subs.length ≤ 2 ^ 64 := by
   have hnw : NoWrap a.p (8 * a.subs.length) := hpre.2.2.2.2.2.2.2.2.2.2.2.1.1
   unfold NoWrap at hnw
@@ -250,7 +250,7 @@ theorem SrcBlk.toNat [Kraken.Labels] (hpre : NextPre rt S σ0 a m0) {i n : Nat} 
 
 omit [Host] in
 /-- A part of the slice is a region of the entry state, apart from the regions a call writes. -/
-theorem SrcBlk.mem [Kraken.Labels] (hpre : NextPre rt S σ0 a m0) {i n : Nat} {b : BitVec 64} (h : SrcBlk a i n b) :
+theorem SrcBlk.mem [Host] (hpre : NextPre rt S σ0 a m0) {i n : Nat} {b : BitVec 64} (h : SrcBlk a i n b) :
     Mem8 S σ0 m0 (b, 8 * n) ∧ ∀ r ∈ a.rw, Apart b (8 * n) r.1 r.2 := by
   obtain ⟨-, hro, hap, -⟩ := mem_rw_ro hpre
   obtain ⟨hm, ⟨hnw, hs⟩, ho, hg⟩ := hro (a.p, 8 * a.subs.length) (by simp [NextArgs.ro])

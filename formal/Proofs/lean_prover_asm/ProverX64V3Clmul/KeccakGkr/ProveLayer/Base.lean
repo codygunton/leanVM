@@ -30,7 +30,7 @@ public section
 @[expose] def OffR (dr : List (Nat × Nat)) (j : Nat) : Prop := ∀ ab ∈ dr, ¬ (ab.1 ≤ j ∧ j < ab.2)
 
 /-- **The state between cuts** (see the module's docstring). -/
-structure LSt [Kraken.Labels] (c : DispCtx) (r : Nat) (X : BitVec 64 → Prop) (dr : List (Nat × Nat))
+structure LSt [Host] (c : DispCtx) (r : Nat) (X : BitVec 64 → Prop) (dr : List (Nat × Nat))
     (m0 : MachineData) (σ : RtState) (m : MachineData) : Prop where
   fr : FrameOk skipK c
   off : ∀ q, X q → ¬ skipK.Stk c q
@@ -44,7 +44,7 @@ structure LSt [Kraken.Labels] (c : DispCtx) (r : Nat) (X : BitVec 64 → Prop) (
     m.dmem.get? (c.base + BitVec.ofNat 64 j) = m0.dmem.get? (c.base + BitVec.ofNat 64 j)
   hole : HoleKept m0 m
 
-variable [Kraken.Labels] {c : DispCtx} {r : Nat} {X : BitVec 64 → Prop} {dr : List (Nat × Nat)}
+variable [Host] {c : DispCtx} {r : Nat} {X : BitVec 64 → Prop} {dr : List (Nat × Nat)}
   {m0 m m' : MachineData} {σ σ' : RtState}
 
 theorem gotApart_ne {q : BitVec 64} (h : GotApart q 1) {l : Label} (hl : l ∈ runtimeSyms) {i : Nat}
@@ -120,25 +120,21 @@ theorem LSt.rtPre (h : LSt c 8 X dr m0 σ m) {Si : Nat} (hSi : Si + 8 ≤ c.S) :
   exact ⟨stackOk_of h.fr h.rsp hSi fun q hq ↦ (h.stk q hq).1, hinv, hla, fun q hq ↦ (h.stk q (hst q hq)).2.1, hgs,
     fun l hl i hi hq ↦ gotApart_ne (h.stk _ (hst _ hq)).2.2 hl hi rfl⟩
 
-/-- **The state at a callee's return**, from its effect: it writes its stack, the frame's ranges
+/-- **The state after what may run on the stack below the frame** (`Z`: any byte of the stack but the frame's from `16` on), from its effect: it writes `Z`, the frame's ranges
 `dr` and bytes `D` off the caller's and the stack, and it may take the bytes `G`, off both too. -/
-theorem LSt.call (h : LSt c 8 X dr m0 σ m) {Si : Nat} (hSi : Si + 8 ≤ c.S)
-    {W G D : BitVec 64 → Prop} (hF : Skip.Frame c.rt σ σ' W G m m') (hr : rspOf m' = rspOf m + 8#64)
-    (hdf : m'.df = false)
-    (hW : ∀ q, W q → scratch m Si q ∨ (∃ ab ∈ dr, ∃ j < 74480, ab.1 ≤ j ∧ j < ab.2 ∧
+theorem LSt.callZ (h : LSt c r X dr m0 σ m) {Z W G D : BitVec 64 → Prop} (hF : Skip.Frame c.rt σ σ' W G m m') (hr : rspOf m' = c.base + 16#64)
+    (hdf : m'.df = false) (hZ : ∀ q, Z q → skipK.Stk c q ∧ ∀ j < 74480, 16 ≤ j → q ≠ c.base + BitVec.ofNat 64 j)
+    (hW : ∀ q, W q → Z q ∨ (∃ ab ∈ dr, ∃ j < 74480, ab.1 ≤ j ∧ j < ab.2 ∧
       q = c.base + BitVec.ofNat 64 j) ∨ D q)
     (hD : ∀ q, D q → ¬ X q ∧ ¬ skipK.Stk c q) (hG : ∀ q, G q → ¬ X q ∧ ¬ skipK.Stk c q) :
     LSt c 16 X dr m0 σ' m' := by
-  have hst : ∀ q, scratch m Si q → skipK.Stk c q := fun q hq ↦
-    scratchRet_stk h.fr h.rsp hSi (scratchRet_of_scratch hq)
   have hown : ∀ q, (m.dmem.get? q).isSome → ¬ σ.own q → ¬ G q → ¬ σ'.own q := fun q h1 h2 h3 ho ↦ by
     rcases hF.2.2.2.2.1 q ho with h' | h' | h'
     · exact h2 h'
     · exact not_isNone_of_isSome h1 h'
     · exact h3 h'
-  refine ⟨h.fr, h.off, ?_, hdf, fun q hq ↦ ?_, ⟨hF.2.1, hF.2.2.1, hF.2.2.2.2.2.1⟩, fun q hq ↦ ?_, h.low,
+  refine ⟨h.fr, h.off, hr, hdf, fun q hq ↦ ?_, ⟨hF.2.1, hF.2.2.1, hF.2.2.2.2.2.1⟩, fun q hq ↦ ?_, h.low,
     fun j hj ho ↦ ?_, h.hole.trans hF.hole⟩
-  · rw [hr, h.rsp, show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, add_add_ofNat]
   · obtain ⟨h1, h2, h3⟩ := h.stk q hq
     have hg : ¬ G q := fun h' ↦ (hG q h').2 hq
     exact ⟨hF.1 q (fun h' ↦ h'.elim h2 hg) h1, hown q h1 h2 hg, h3⟩
@@ -148,7 +144,7 @@ theorem LSt.call (h : LSt c 8 X dr m0 σ m) {Si : Nat} (hSi : Si + 8 ≤ c.S)
     rcases h' with h' | h' | h' | h'
     · exact h3 h'
     · rcases hW q h' with h' | ⟨ab, -, j, hj, -, -, rfl⟩ | h'
-      · exact h.off q hq (hst q h')
+      · exact h.off q hq (hZ q h').1
       · exact h.off _ hq (h.fr.frame_stack hj)
       · exact (hD q h').1 hq
     · exact hg h'
@@ -160,15 +156,9 @@ theorem LSt.call (h : LSt c 8 X dr m0 σ m) {Si : Nat} (hSi : Si + 8 ≤ c.S)
     · exact h2 h'
     · have hbj := h.fr.base_add (o := j) hj
       rcases hW _ h' with h' | ⟨ab, hab, j', hj', h1', h2', he⟩ | h'
-      · rcases callee_low h.fr h.rsp hSi h' with h' | h'
-        · have hj16 : j < 16 := by
-            have := h.fr.top
-            have := h.fr.f24
-            rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), hbj] at h'
-            omega
-          exact ho _ h.low ⟨Nat.zero_le _, hj16⟩
-        · have := (h.fr.out_stack h').2
-          omega
+      · refine ho _ h.low ⟨Nat.zero_le _, ?_⟩
+        by_contra hj16
+        exact (hZ _ h').2 j hj (by simpa using hj16) rfl
       · have := congrArg BitVec.toNat he
         rw [hbj, h.fr.base_add hj'] at this
         obtain rfl : j = j' := by omega
@@ -177,7 +167,28 @@ theorem LSt.call (h : LSt c 8 X dr m0 σ m) {Si : Nat} (hSi : Si + 8 ≤ c.S)
     · exact (hG _ h').2 hsj
     · exact not_isNone_of_isSome h1 h'
 
-omit [Kraken.Labels] in
+/-- **The state at a callee's return**, from its effect: it writes its stack, the frame's ranges
+`dr` and bytes `D` off the caller's and the stack, and it may take the bytes `G`, off both too. -/
+theorem LSt.call (h : LSt c 8 X dr m0 σ m) {Si : Nat} (hSi : Si + 8 ≤ c.S)
+    {W G D : BitVec 64 → Prop} (hF : Skip.Frame c.rt σ σ' W G m m') (hr : rspOf m' = rspOf m + 8#64)
+    (hdf : m'.df = false)
+    (hW : ∀ q, W q → scratch m Si q ∨ (∃ ab ∈ dr, ∃ j < 74480, ab.1 ≤ j ∧ j < ab.2 ∧
+      q = c.base + BitVec.ofNat 64 j) ∨ D q)
+    (hD : ∀ q, D q → ¬ X q ∧ ¬ skipK.Stk c q) (hG : ∀ q, G q → ¬ X q ∧ ¬ skipK.Stk c q) :
+    LSt c 16 X dr m0 σ' m' := by
+  have h16 : rspOf m' = c.base + 16#64 := by rw [hr, h.rsp, show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, add_add_ofNat]
+  refine h.callZ hF h16 hdf (fun q hq ↦ ⟨scratchRet_stk h.fr h.rsp hSi (scratchRet_of_scratch hq), fun j hj h1 e ↦ ?_⟩) hW hD hG
+  subst e
+  have hbj := h.fr.base_add (o := j) hj
+  rcases callee_low h.fr h.rsp hSi hq with h' | h'
+  · have := h.fr.top
+    have := h.fr.f24
+    rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), hbj] at h'
+    omega
+  · have := (h.fr.out_stack h').2
+    omega
+
+omit [Host] in
 /-- **A callee's stack and return address** from region `0`'s `8`: the frame's lowest `16` bytes or
 the callees' stack below the frame. -/
 theorem scratchRet_low {K : DispSite} (hf : FrameOk K c) {m : MachineData} (hr : rspOf m = c.base + 8#64) {Si : Nat}
@@ -249,7 +260,7 @@ return address `ret`. -/
 @[expose] def Reg1 (c : DispCtx) (m : MachineData) (e : BitVec 64 × Nat) : Prop :=
   0 < e.2 ∧ Mapped m.dmem e.1 e.2 ∧ NoWrap e.1 e.2 ∧ ∀ q, InRange e.1 e.2 q → ¬ InRange c.base 74480 q
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two ranges without a common byte are apart. -/
 theorem apart_of_off {a b : BitVec 64} {n l : Nat} (ha : NoWrap a n) (hb : NoWrap b l) (hn : 0 < n)
     (hl : 0 < l) (h : ∀ q, InRange a n q → ¬ InRange b l q) : Apart b l a n := by
@@ -329,9 +340,9 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : DispCtx} {m : MachineData}
+variable [Host] {c : DispCtx} {m : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem regionsOk_append : ∀ {ss ss' : List Nat} {es es' : List (BitVec 64 × Nat)}, RegionsOk ss es →
     ss.length = es.length → RegionsOk ss' es' → RegionsOk (ss ++ ss') (es ++ es')
   | [], _, [], _, _, _, h => h

@@ -66,7 +66,7 @@ abbrev EQm (m : Nat) : HFacts := fun P j g' =>
 theorem insP_addr (p : Node) (i : Nat) (l : Node) (kup : KV) (r : Node) : (insP p i l kup r).addr = p.addr := rfl
 
 /-- **A word of a region the leaf did not write**, in memory after the leaf: as the walk loads it. -/
-theorem load_ro [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m) {r n : Nat}
+theorem load_ro [Host] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m) {r n : Nat}
     {b : BitVec 64} (hb : env.regions[r]? = some (b, n)) (hn : 8 ≤ n)
     (hno : ∀ t < 8, findWrite r (0 + t) Sy.mem = none) {v : Nat} (hv : UsizeAt m.dmem b v) :
     env.load r 0 8 = BitVec.ofNat 64 v := by

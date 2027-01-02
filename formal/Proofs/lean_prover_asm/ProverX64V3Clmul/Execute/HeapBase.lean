@@ -96,7 +96,7 @@ def Away (m : MachineData) (S : Nat) (a : BitVec 64) (n : Nat) : Prop :=
 16-aligned at the call; the result's 48 bytes the caller's, apart from the stack; the `Mem` and
 `Cell::UNWRITTEN` data memory apart from the stack and the result; the `GPow` as `GPow::log_miss`'s
 contract asks it (with the budget's stack), and apart from the result. -/
-structure HeapCore [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (h : GPowHdr) (t : GPow)
+structure HeapCore [Host] (rt : Runtime) (S : Nat) (σ : RtState) (h : GPowHdr) (t : GPow)
     (tb : Option GPowHdr) (m : MachineData) : Prop where
   rt : RtPre rt (budget S) σ m
   df : m.df = false
@@ -139,7 +139,7 @@ table's length at `16` (11), its pointer at `8` (15), the entry `8` bytes per pa
 (10, 17), the cell `32` bytes at `32·(c mod 2^16)` (14, 16), its limbs at `0`, `8`, `16` (25-27),
 `Cell::UNWRITTEN`'s 24 bytes (23); the walk keeps it as `SegRun.MemAt` and `KeccakConsts`
 (`HeapFullPre.of_mem`). -/
-structure HeapFullPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (pt : VecHdr)
+structure HeapFullPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (pt : VecHdr)
     (pg : Nat → BitVec 64) (mm : Mem GPow) (h : GPowHdr) (tb : Option GPowHdr) (m : MachineData) :
     Prop extends HeapCore rt S σ h mm.g tb m where
   pages : SegRun.PagesAt m.dmem (reg m .rsi) pt pg mm.pages mm.cells
@@ -167,7 +167,7 @@ def FaultOut (d : DataMem) (out wp wl : BitVec 64) : Fault → Prop
 stack and the result's 48 bytes written, `bounded_dlog`'s table built at most, the new `GPow` and its
 blocks apart from the table and its blocks (`OffTable`), the runtime owning none of the run's writes
 but the `GPow`'s old blocks. -/
-def HeapRun [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (h : GPowHdr) (t t' : GPow)
+def HeapRun [Host] (rt : Runtime) (S : Nat) (σ : RtState) (h : GPowHdr) (t t' : GPow)
     (tb : Option GPowHdr) (m m' : MachineData) : Prop :=
   ∃ σ' h' tb', GPowPost rt (budget S) σ σ' (gpOf m) h h' t t'
       (fun p ↦ InRange (reg m .rdi) 48 p ∨ TableMem tb' p) tb tb' m m' ∧
@@ -179,7 +179,7 @@ open ProverAsm.Model.Execute (Mem heapBase) in
 /-- **`heap_base::<Mem>`'s postcondition**, as the model's `heapBase mm c` (`c` the cell): the run's
 effect (`HeapRun`) with the `GPow` from `mm.g` to `heapG mm c`; `Ok (k, _)` the result `Ok k` (the
 word `-1` and `k` at `4`), an error `f` the fault (`FaultOut`). -/
-def HeapFullPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (mm : Mem GPow)
+def HeapFullPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (mm : Mem GPow)
     (h : GPowHdr) (tb : Option GPowHdr) (m m' : MachineData) : Prop :=
   HeapRun rt S σ h mm.g (heapG mm (cellOf m)) tb m m' ∧
     match heapBase mm (cellOf m) with

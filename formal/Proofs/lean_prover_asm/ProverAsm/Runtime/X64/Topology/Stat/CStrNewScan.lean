@@ -89,7 +89,7 @@ end
 
 public section
 
-theorem Ctx.kp [Kraken.Labels] {p : BitVec 64} {n : Nat} {m m' : MachineData} (h : Ctx p n m) (hk : Kp scanCl m m') :
+theorem Ctx.kp [Host] {p : BitVec 64} {n : Nat} {m m' : MachineData} (h : Ctx p n m) (hk : Kp scanCl m m') :
     Ctx p n m' :=
   ⟨by rw [hk.regs .r14 rfl]; exact h.hn, by rw [hk.mem]; exact h.rd, by rw [hk.mem]; exact h.cs, h.al, h.h23⟩
 

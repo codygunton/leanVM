@@ -169,6 +169,7 @@ variable [End]
 def mB : MachineData where
   regs := { rsp := 0x20100008, rdi := 0x20010000, rsi := 0, rdx := 0, rcx := 1 }
   dmem := dT slotOf (startOf cellsAt) esB
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem mB_dmem : mB.dmem = dT slotOf (startOf cellsAt) esB := by unfold mB; rfl
 
@@ -281,7 +282,7 @@ def allocEnts (h n : Nat) : List Ent := [(bumpW, 8, w (bumpNext h n)), (BitVec.o
 theorem alloc_step {σ : RtState} {d : DataMem} {h n : Nat} (hi : HeapInv σ d h) (hla : LiveApart σ d)
     (hg : GotSlots σ d) (h0 : 0 < n) (hn : h + n ≤ 0x1fffffe0) (hh : 0x10000010 ≤ h)
     (e1 : (bumpNext h n).toUInt64.toNat = bumpNext h n) (e2 : n.toUInt64.toNat = n) :
-    AllocOk σ { dmem := d } (storeAll d (allocEnts h n)) (BitVec.ofNat 64 (h + 16)) n ∧
+    AllocOk σ { fsBase := ProverAsm.Runtime.LibcWitness.modelTp, dmem := d } (storeAll d (allocEnts h n)) (BitVec.ofNat 64 (h + 16)) n ∧
       HeapInv (grant σ (BitVec.ofNat 64 (h + 16)) n) (storeAll d (allocEnts h n)) (bumpNext h n) := by
   have hb : bumpW.toNat = 0x10000000 := rfl
   have hH : (BitVec.ofNat 64 (h + 8)).toNat = h + 8 := by rw [BitVec.toNat_ofNat]; omega
@@ -302,7 +303,7 @@ theorem alloc_step {σ : RtState} {d : DataMem} {h n : Nat} (hi : HeapInv σ d h
   dsimp only [allocEnts] at w0 w1
   rw [e1] at w0
   rw [e2] at w1
-  refine HeapInv.alloc (m := { dmem := d }) hi hla hg h0 hn w0 w1 (fun p h1 h2 => storeAll_off fun e he => ?_)
+  refine HeapInv.alloc (m := { fsBase := ProverAsm.Runtime.LibcWitness.modelTp, dmem := d }) hi hla hg h0 hn w0 w1 (fun p h1 h2 => storeAll_off fun e he => ?_)
     (storeAll_kept _ _ fun e he => ?_)
   · refine ⟨hlen e he, ?_⟩
     simp only [allocEnts, List.mem_cons, List.not_mem_nil, or_false] at he
@@ -460,6 +461,7 @@ variable [End]
 def mF : MachineData where
   regs := { rsp := 0x20100008, rdi := 0x20030000, rsi := 0x20010000 }
   dmem := storeAll baseMem esF
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem mF_dmem : mF.dmem = storeAll baseMem esF := by unfold mF; rfl
 
@@ -594,6 +596,7 @@ variable [End]
 def mA : MachineData where
   regs := { rsp := 0x20100008, rdi := 0x20010000, rsi := 0, rdx := 0x20040000, rcx := 1 }
   dmem := storeAll baseMem esA
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem mA_dmem : mA.dmem = storeAll baseMem esA := by unfold mA; rfl
 

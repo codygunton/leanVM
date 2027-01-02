@@ -20,7 +20,7 @@ open ProverAsm.Model.Ntt (rebuildGp)
 public section
 
 section
-variable [Kraken.Labels] {x : RbArgs} {d d' : DataMem}
+variable [Host] {x : RbArgs} {d d' : DataMem}
 
 /-- **The job's words move to memory that agrees on the job's regions.** -/
 theorem RbArgs.Words.of_agree (h : x.Words d) (hag : ∀ q, InRegions x.rs q → d'.get? q = d.get? q) : x.Words d' := by

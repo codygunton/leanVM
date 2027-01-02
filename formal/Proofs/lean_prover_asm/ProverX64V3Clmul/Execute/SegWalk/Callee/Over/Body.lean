@@ -34,7 +34,7 @@ open ProverX64V3Clmul.Hints (inRange_off0 apart_symm)
 
 /-- **What a run reads and does not write**, at its entry `m0`: the segment `s`'s scalars, its
 seeds' table `t` at `sc`, its `n` pages, `pg i` at `pgt`, the two constants; and the overlay held. -/
-structure Fix [Kraken.Labels] (c : OCtx) (m0 : MachineData) (σ0 : RtState) (ctrl0 : BitVec 64) (g0 : OverG)
+structure Fix [Host] (c : OCtx) (m0 : MachineData) (σ0 : RtState) (ctrl0 : BitVec 64) (g0 : OverG)
     (s : SegMem GPow) (x : Nat) (sc : BitVec 64) (t : ProverAsm.Model.Segments.RawTable Cell)
     (pg : Nat → BitVec 64) (pgt : BitVec 64) (n : Nat) : Prop where
   G : c.Geo
@@ -71,7 +71,7 @@ structure Fix [Kraken.Labels] (c : OCtx) (m0 : MachineData) (σ0 : RtState) (ctr
 
 /-- **A run from the entry `m0`**: the overlay's table `g` at `ctrl`, holding `mp`; the `abandoned`
 byte `ab`. -/
-structure Run [Kraken.Labels] (c : OCtx) (m0 : MachineData) (σ0 : RtState) (ctrl0 : BitVec 64) (g0 : OverG)
+structure Run [Host] (c : OCtx) (m0 : MachineData) (σ0 : RtState) (ctrl0 : BitVec 64) (g0 : OverG)
     (mp : Nat → Option OverV) (ab : Bool) (σ : RtState) (ctrl : BitVec 64) (g : OverG)
     (m : MachineData) : Prop where
   step : OStep c σ0 (ob ctrl0 g0) σ (ob ctrl g) m0 m
@@ -126,7 +126,7 @@ theorem word_move {d d' : DataMem} {a a' : BitVec 64} {n v : Nat} (h : WordAt d 
   wordAt_of_digits (ProverX64V3Clmul.Pool.Fixups.wordAt_lt h) fun i hi ↦ (hm i hi).trans (h.byte hi)
 
 /-- The walks of the frame's first 128 bytes. -/
-theorem frame_writes [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem frame_writes [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     (hwf : env.WFRo) {F : BitVec 64} (hb0 : env.regions[0]? = some (F, 184)) {mem : List Write}
     (hmem : S.mem = mem) (hall : mem.all (fun w ↦ w.r == 0 && decide (w.off + w.n ≤ 128)) = true) :
     SameOutside env.mem0 m.dmem (InRange F 128) := by
@@ -141,7 +141,7 @@ theorem frame_writes [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} 
 
 section lemmas
 
-variable [Kraken.Labels] {c : OCtx} {m0 m m' : MachineData} {σ0 σ : RtState} {ctrl0 ctrl : BitVec 64}
+variable [Host] {c : OCtx} {m0 m m' : MachineData} {σ0 σ : RtState} {ctrl0 ctrl : BitVec 64}
   {g0 g : OverG} {s : SegMem GPow} {x : Nat} {sc : BitVec 64}
   {t : ProverAsm.Model.Segments.RawTable Cell} {pg : Nat → BitVec 64} {pgt : BitVec 64} {n : Nat}
   {mp mp0 : Nat → Option OverV} {ab : Bool}
@@ -174,7 +174,7 @@ theorem Run.frame (R : Run c m0 σ0 ctrl0 g0 mp ab σ ctrl g m) (G : c.Geo)
   refine ⟨R.step.trans h0.la h0.live h1, h2, R.ab.of_agree fun i hi ↦ hs _ fun h ↦ ?_, R.emp⟩
   exact frame_seg G (frame_stk G h) (inRange_part (o := 264) (k := 1) G.selfNw (by decide) (inRange_off0 hi))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Sv.frame {F : BitVec 64} (hF : F.toNat + 184 ≤ 2 ^ 64) {d d' : DataMem} (h : Sv F m0 d)
     (hs : SameOutside d d' (InRange F 128)) : Sv F m0 d' := fun q hq ↦ by
   refine (h q hq).of_agree fun i hi ↦ hs _ fun h' ↦ ?_
@@ -244,11 +244,11 @@ omit Φ R
 variable {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64} {S : SState}
   {ks : List Reg64} {vr : List (RegMm × List Sym)} {rv : List (Reg64 × Sym)} {mem : List Write}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem oenv_base0 {F sa : BitVec 64} {vars : Nat → BitVec 64} : (oenv F sa m rs ro vars ret).base 0 = F := by
   simp [Env.base, Env.ofMachine]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem oenv_base1 {F sa : BitVec 64} {vars : Nat → BitVec 64} : (oenv F sa m rs ro vars ret).base 1 = sa := by
   simp [Env.base, Env.ofMachine]
 
@@ -279,7 +279,7 @@ theorem Body.leaf (B : Body c m0 s x pgt n m) (G : c.Geo)
     by rw [k _ (by simp [bodyK])]; exact B.r12,
     fun q hq ↦ (vbyte_congr (lanes_of_xL (O.vr _ h3)) hq).trans (B.mm3 q hq)⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `Fr` where only registers changed. -/
 theorem Fr.same (B : Fr c m0 x m) (h : SameOn ks m m') (h1 : .rsi ∈ ks) (h2 : .r14 ∈ ks) :
     Fr c m0 x m' := by
@@ -287,7 +287,7 @@ theorem Fr.same (B : Fr c m0 x m) (h : SameOn ks m m') (h1 : .rsi ∈ ks) (h2 : 
   exact ⟨hr.trans B.rsp, hdi.trans B.rdi, by rw [hk _ h1]; exact B.rsi, by rw [hk _ h2]; exact B.r14,
     hdf.trans B.df, hd ▸ B.sv⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `Body` where only registers it does not name changed. -/
 theorem Body.same (B : Body c m0 s x pgt n m) (h : SameOn ks m m') (hk : bodyK ⊆ ks) :
     Body c m0 s x pgt n m' := by

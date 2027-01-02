@@ -139,7 +139,7 @@ theorem lane_num {b : Nat} (x : BitVec b) (j : Nat) :
 
 omit [Host] in
 /-- **A vector of literal lanes is the number.** -/
-theorem lit_ok [Kraken.Labels] {env : Env} {w : AvxWidth} {ls : List Sym} {a : w.type} {x : Nat}
+theorem lit_ok [Host] {env : Env} {w : AvxWidth} {ls : List Sym} {a : w.type} {x : Nat}
     (h : litV ls (vlanes w) 0 = some x) (ha : VecOk env ls a) : a = BitVec.ofNat _ x := by
   have hb : w.bits = 64 * vlanes w := by cases w <;> rfl
   have hl : ∀ j < vlanes w, lane64 a j = lane64 (BitVec.ofNat w.bits x) j := fun j hj ↦ by
@@ -169,7 +169,7 @@ theorem lanes_ok [Kraken.Labels] {env : Env} {w : AvxWidth} (x : w.type) : VecOk
     VecOk.mkLanes (vlanes w) (bits_eq_lanes w) fun j _ ↦ lane_num x j
 
 omit [Host] in
-theorem lit1_ok [Kraken.Labels] {env : Env} {w : AvxWidth} (f : w.type → w.type) (la r : List Sym) (a : w.type)
+theorem lit1_ok [Host] {env : Env} {w : AvxWidth} (f : w.type → w.type) (la r : List Sym) (a : w.type)
     (h : lit1 w f la = some r) (ha : VecOk env la a) : VecOk env r (f a) := by
   unfold lit1 at h
   split at h
@@ -180,7 +180,7 @@ theorem lit1_ok [Kraken.Labels] {env : Env} {w : AvxWidth} (f : w.type → w.typ
   · cases h
 
 omit [Host] in
-theorem lit2_ok [Kraken.Labels] {env : Env} {w : AvxWidth} (f : w.type → w.type → w.type) (la lb r : List Sym)
+theorem lit2_ok [Host] {env : Env} {w : AvxWidth} (f : w.type → w.type → w.type) (la lb r : List Sym)
     (a b : w.type) (h : lit2 w f la lb = some r) (ha : VecOk env la a) (hb : VecOk env lb b) : VecOk env r (f a b) := by
   unfold lit2 at h
   split at h
@@ -208,7 +208,7 @@ theorem stepX_ok {d : Directive} {p : Program} {k : Nat} (hdp : (d :: p).IsInfix
   · cases h
 
 omit [Host] in
-theorem lo8_ok [Kraken.Labels] {env : Env} (e : Sym) : ∀ {v : BitVec 8}, lo8 e = some v →
+theorem lo8_ok [Host] {env : Env} (e : Sym) : ∀ {v : BitVec 8}, lo8 e = some v →
     (e.eval env).setWidth 8 = v := by
   fun_induction lo8 e with
   | case1 n =>
@@ -231,7 +231,7 @@ theorem lo8_ok [Kraken.Labels] {env : Env} (e : Sym) : ∀ {v : BitVec 8}, lo8 e
     cases h
 
 omit [Host] in
-theorem bval_ok [Kraken.Labels] {env : Env} (c : SBool) : ∀ {v : Bool}, bval c = some v → c.eval env = v := by
+theorem bval_ok [Host] {env : Env} (c : SBool) : ∀ {v : Bool}, bval c = some v → c.eval env = v := by
   fun_induction bval c with
   | case1 b =>
     intro v h

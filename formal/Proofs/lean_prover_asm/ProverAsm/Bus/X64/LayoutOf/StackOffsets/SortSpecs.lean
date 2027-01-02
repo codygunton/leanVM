@@ -116,7 +116,7 @@ def ancRegion (a : BitVec 64) : List (BitVec 64 × Nat) := if a = 0 then [] else
 
 /-- An in-place sort's return: memory changes only in `G` (`RtPost`, the runtime as it was), the
 `xs.length` words at `v` hold `keySort sizes xs`, the direction flag clear. -/
-def SortedPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : List Nat) (v : BitVec 64)
+def SortedPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : List Nat) (v : BitVec 64)
     (G : BitVec 64 → Prop) (m m' : MachineData) : Prop :=
   RtPost rt S σ σ G m m' ∧ UsizesAt m'.dmem v (keySort sizes xs) ∧ m'.df = false
 
@@ -125,7 +125,7 @@ def SortedPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs
 /-- `sort4_stable`'s entry: the four words `xs` at RDI, the 32 bytes at RSI it writes, `sizes` at RDX,
 its length in RCX, each word an index of `sizes`; the three apart, off the stack, none the runtime's;
 the calling rule. -/
-def Sort4Pre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : List Nat) (m : MachineData) : Prop :=
+def Sort4Pre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : List Nat) (m : MachineData) : Prop :=
   let v := reg m .rdi; let dst := reg m .rsi; let sp := reg m .rdx
   RtPre rt S σ m ∧ xs.length = 4 ∧ UsizesAt m.dmem v xs ∧ Mapped m.dmem dst 32 ∧
     UsizesAt m.dmem sp sizes ∧ (reg m .rcx).toNat = sizes.length ∧ (∀ x ∈ xs, x < sizes.length) ∧
@@ -133,7 +133,7 @@ def Sort4Pre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs :
 
 /-- `sort4_stable`'s return: memory changes only in the 32 bytes at RSI, which hold `keySort sizes
 xs`. -/
-def Sort4Post [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : List Nat) (m m' : MachineData) :
+def Sort4Post [Host] (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : List Nat) (m m' : MachineData) :
     Prop :=
   SortedPost rt S σ sizes xs (reg m .rsi) (InRange (reg m .rsi) 32) m m'
 
@@ -148,7 +148,7 @@ def Sort4Spec [Host] (rt : Runtime) (S : Nat) : Prop :=
 first `len / 2` of the `len ≥ 2` words, `len` in RSI, no word repeated; the `8 len` bytes at RDX it
 writes; the captured `sizes` at `c` in RCX, at `sp`; the four apart, off the stack, none the
 runtime's; the calling rule. -/
-def MergePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes l r : List Nat) (sp : BitVec 64)
+def MergePre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (sizes l r : List Nat) (sp : BitVec 64)
     (m : MachineData) : Prop :=
   let v := reg m .rdi; let dst := reg m .rdx; let c := reg m .rcx; let n := (l ++ r).length
   RtPre rt S σ m ∧ UsizesAt m.dmem v (l ++ r) ∧ (reg m .rsi).toNat = n ∧ l.length = n / 2 ∧
@@ -159,7 +159,7 @@ def MergePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes l r 
 
 /-- `bidirectional_merge`'s return: memory changes only in the `8 len` bytes at RDX, which hold the
 merge of `l` and `r`. -/
-def MergePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes l r : List Nat) (m m' : MachineData) :
+def MergePost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (sizes l r : List Nat) (m m' : MachineData) :
     Prop :=
   let dst := reg m .rdx
   RtPost rt S σ σ (InRange dst (8 * (l ++ r).length)) m m' ∧
@@ -175,7 +175,7 @@ def MergeSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 /-- `median3_rec`'s entry: RDI, RSI, RDX three runs of the `n ≥ 1` (RCX) words of `xs` at `v`, each
 word an index of `sizes`; the closure at `e` in R8; `xs`, `sizes`, the closure and the captured
 `sizes` apart, off the stack, none the runtime's; the calling rule. -/
-def Median3Pre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : List Nat) (v c sp : BitVec 64)
+def Median3Pre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : List Nat) (v c sp : BitVec 64)
     (m : MachineData) : Prop :=
   let n := (reg m .rcx).toNat; let e := reg m .r8
   RtPre rt S σ m ∧ UsizesAt m.dmem v xs ∧ (∀ x ∈ xs, x < sizes.length) ∧ 1 ≤ n ∧
@@ -184,7 +184,7 @@ def Median3Pre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs
     Regions σ m S [(v, 8 * xs.length), (sp, 8 * sizes.length), (e, 8), (c, 16)] ∧ CallRule m
 
 /-- `median3_rec`'s return: memory as it was but for the stack, RAX the address of a word of `xs`. -/
-def Median3Post [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Nat) (v : BitVec 64)
+def Median3Post [Host] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Nat) (v : BitVec 64)
     (m m' : MachineData) : Prop :=
   RtPost rt S σ σ (fun _ ↦ False) m m' ∧ (∃ i < xs.length, reg m' .rax = off v (8 * i)) ∧
     m'.df = false
@@ -203,7 +203,7 @@ closure, the captured `sizes`, the stack argument and the ancestor pivot apart, 
 the runtime's; the calling rule; `v`'s end below `2^64`, as the partition's end pointer
 `v + 8 len` (directive 222) must not wrap. The GOT slot of `memcpy` is the runtime's (`RtPre`'s
 `GotSlots`). -/
-def QuicksortPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (L : Nat)
+def QuicksortPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (L : Nat)
     (sizes xs : List Nat) (e c sp : BitVec 64) (m : MachineData) : Prop :=
   let v := reg m .rdi; let scr := reg m .rdx; let k := (reg m .rcx).toNat; let a := reg m .r9
   let rs := [(v, 8 * xs.length), (scr, 8 * k), (sp, 8 * sizes.length), (e, 8), (c, 16),
@@ -215,7 +215,7 @@ def QuicksortPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (L : Na
     v.toNat + 8 * xs.length < 2 ^ 64
 
 /-- `quicksort`'s return: memory changes only in `xs` and the scratch, `xs` sorted in place. -/
-def QuicksortPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : List Nat) (m m' : MachineData) :
+def QuicksortPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : List Nat) (m m' : MachineData) :
     Prop :=
   let v := reg m .rdi
   SortedPost rt S σ sizes xs v
@@ -231,7 +231,7 @@ def QuicksortSpec [Host] (rt : Runtime) (S L : Nat) : Prop :=
 /-- `drift::sort`'s entry: as `quicksort`'s, with `k ≥ len - len / 2`, no limit and no ancestor, the
 closure at `e` in R9; when `eager`, the eager flag (R8's low byte) set; `v`'s end below `2^64`, for
 `quicksort`'s partition. -/
-def DriftSortPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (eager : Bool)
+def DriftSortPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (eager : Bool)
     (sizes xs : List Nat) (c sp : BitVec 64) (m : MachineData) : Prop :=
   let v := reg m .rdi; let scr := reg m .rdx; let k := (reg m .rcx).toNat; let e := reg m .r9
   let rs := [(v, 8 * xs.length), (scr, 8 * k), (sp, 8 * sizes.length), (e, 8), (c, 16)]
@@ -242,7 +242,7 @@ def DriftSortPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (eager 
     Regions σ m S rs ∧ CallRule m ∧ v.toNat + 8 * xs.length < 2 ^ 64
 
 /-- `drift::sort`'s return: memory changes only in `xs` and the scratch, `xs` sorted in place. -/
-def DriftSortPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : List Nat) (m m' : MachineData) :
+def DriftSortPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : List Nat) (m m' : MachineData) :
     Prop :=
   let v := reg m .rdi
   SortedPost rt S σ sizes xs v
@@ -277,7 +277,7 @@ def QuicksortS [Host] (Stp : MachineState → Prop) (rt : Runtime) (S L : Nat) :
 
 /-- `DriftSortPre` with `v` not empty: the code divides by its length first (`merge_tree_scale_factor`); its
 callers sort at least one word. -/
-def DriftSortPreP [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (eager : Bool)
+def DriftSortPreP [Host] (rt : Runtime) (S : Nat) (σ : RtState) (eager : Bool)
     (sizes xs : List Nat) (c sp : BitVec 64) (m : MachineData) : Prop :=
   let v := reg m .rdi; let scr := reg m .rdx; let k := (reg m .rcx).toNat; let e := reg m .r9
   let rs := [(v, 8 * xs.length), (scr, 8 * k), (sp, 8 * sizes.length), (e, 8), (c, 16)]
@@ -287,7 +287,7 @@ def DriftSortPreP [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (eager
     ClosAt m.dmem e c sp sizes ∧
     Regions σ m S rs ∧ CallRule m ∧ v.toNat + 8 * xs.length < 2 ^ 64 ∧ 0 < xs.length
 
-theorem DriftSortPreP.pre [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {eager : Bool} {sizes xs : List Nat}
+theorem DriftSortPreP.pre [Host] {rt : Runtime} {S : Nat} {σ : RtState} {eager : Bool} {sizes xs : List Nat}
     {c sp : BitVec 64} {m : MachineData} (h : DriftSortPreP rt S σ eager sizes xs c sp m) :
     DriftSortPre rt S σ eager sizes xs c sp m := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, -⟩ := h

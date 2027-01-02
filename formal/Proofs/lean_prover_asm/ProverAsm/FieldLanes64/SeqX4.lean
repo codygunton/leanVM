@@ -171,7 +171,7 @@ theorem mulSum_spec [Kraken.Labels] (n : Fin 39 → Nat) (s : MachineData) (pc :
       AvxRegOrMem.interp, MachineData.setAvx, MachineData.setAvxReg, MachineData.loadAvx,
       Kraken.Effects.All_require_read_access, RegZmms.get, RegZmms.set, RegZmms.get512,
       RegZmms.set512, AvxReg.base, ConstExpr.interp!, AvxWidth.bits, AvxWidth.bytes, Width.bits,
-      AddrExpr.interp, Reg64s.get64, BitVec.toAddressSize, BitVec.signed, take_64_self, addr_disp,
+      MachineData.linear, MachineData.linearAt, AddrExpr.interp, Reg64s.get64, BitVec.toAddressSize, BitVec.signed, take_64_self, addr_disp,
       Int64.toBitVec_ofNat, add_zero_64, hal320, hal64, hal128, hal32, hal96, hal0, Bool.not_true,
       Bool.and_false, Bool.false_eq_true, ite_false, ha0, ha1, ha2, hb0, hb1, hb2,
       ofInt_toNat, take_zeroExtend_256, imm_0_take, imm_17_take]
@@ -183,7 +183,7 @@ theorem mulSum_spec [Kraken.Labels] (n : Fin 39 → Nat) (s : MachineData) (pc :
     simp only [Directive.interp, Instr.interp, Kraken.Effects.All, AvxOperation.interp,
       AvxRegOrMem.interp, MachineData.setAvx, MachineData.setAvxReg, RegZmms.get, RegZmms.set,
       RegZmms.get512, RegZmms.set512, AvxReg.base, ConstExpr.interp!, AvxWidth.bits,
-      AddrExpr.interp, Reg64s.get64, BitVec.toAddressSize, BitVec.signed, take_64_self, addr_disp,
+      MachineData.linear, MachineData.linearAt, AddrExpr.interp, Reg64s.get64, BitVec.toAddressSize, BitVec.signed, take_64_self, addr_disp,
       Int64.toBitVec_ofNat, take_zeroExtend_256]
   refine All_storeAvx' ?_ ?_ ?_
   · exact hal352
@@ -193,7 +193,7 @@ theorem mulSum_spec [Kraken.Labels] (n : Fin 39 → Nat) (s : MachineData) (pc :
     simp only [Directive.interp, Instr.interp, Kraken.Effects.All, AvxOperation.interp,
       AvxRegOrMem.interp, MachineData.setAvx, MachineData.setAvxReg, RegZmms.get, RegZmms.set,
       RegZmms.get512, RegZmms.set512, AvxReg.base, ConstExpr.interp!, AvxWidth.bits,
-      AddrExpr.interp, Reg64s.get64, BitVec.toAddressSize, BitVec.signed, take_64_self, addr_disp,
+      MachineData.linear, MachineData.linearAt, AddrExpr.interp, Reg64s.get64, BitVec.toAddressSize, BitVec.signed, take_64_self, addr_disp,
       Int64.toBitVec_ofNat, take_zeroExtend_256]
   refine All_storeAvx' ?_ ?_ ?_
   · exact hal384

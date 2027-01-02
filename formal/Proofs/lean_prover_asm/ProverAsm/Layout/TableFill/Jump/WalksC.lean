@@ -9,6 +9,9 @@ public meta import Elf.X64.Sym.WalkCmd
 public import Bridge.ProverX64V3Clmul.Code.Witness.TableFill3
 public meta import Bridge.ProverX64V3Clmul.Code.Witness.TableFill3
 import Elf.X64.Sym.Cfg.DecideFast
+public meta import Elf.X64.Sym.Cfg.DecideFast
+public meta import ProverAsm.Layout.TableFill.Chunks
+import ProverAsm.Heavy
 
 /-!
 # `JumpTable::fill`: the walks from the windows' checks' end
@@ -43,75 +46,75 @@ theorem wJ_ok : (match run code jt cuts cJ.i cJ.S with
 /-- `memcpy`'s call: RDI the copy, RSI the block, RDX its bytes, RSP the frame's base. -/
 theorem wJ_regs : wJ.S14.reg .rdi = some (.ptr 0 448) ∧ wJ.S14.reg .rsi = some (.ptr 0 4032) ∧
     wJ.S14.reg .rdx = some (.lit 3584) ∧ wJ.S14.reg .rsp = some (.ptr 0 0) := by
-  decide +kernel
+  heavy_decide
 
 /-! `memcpy`'s edge to `cM`, its words 64 at a time. -/
 
 theorem wJ_rest : callRest σJ [] [] cJ cM 11 wJ.S14 frF = true := by
-  decide +kernel
+  heavy_decide
 theorem wJ_w0 : (chunk 64 0 cM.words).all (cwordOk2 σJ [] [] cJ.toCut cM.toCut wJ.S14 clim [] 11) = true := by
-  decide +kernel
+  heavy_decide
 theorem wJ_w1 : (chunk 64 1 cM.words).all (cwordOk2 σJ [] [] cJ.toCut cM.toCut wJ.S14 clim [] 11) = true := by
-  decide +kernel
+  heavy_decide
 theorem wJ_w2 : (chunk 64 2 cM.words).all (cwordOk2 σJ [] [] cJ.toCut cM.toCut wJ.S14 clim [] 11) = true := by
-  decide +kernel
+  heavy_decide
 theorem wJ_w3 : (chunk 64 3 cM.words).all (cwordOk2 σJ [] [] cJ.toCut cM.toCut wJ.S14 clim [] 11) = true := by
-  decide +kernel
+  heavy_decide
 theorem wJ_w4 : (chunk 64 4 cM.words).all (cwordOk2 σJ [] [] cJ.toCut cM.toCut wJ.S14 clim [] 11) = true := by
-  decide +kernel
+  heavy_decide
 theorem wJ_w5 : (chunk 64 5 cM.words).all (cwordOk2 σJ [] [] cJ.toCut cM.toCut wJ.S14 clim [] 11) = true := by
-  decide +kernel
+  heavy_decide
 theorem wJ_w6 : (chunk 64 6 cM.words).all (cwordOk2 σJ [] [] cJ.toCut cM.toCut wJ.S14 clim [] 11) = true := by
-  decide +kernel
+  heavy_decide
 theorem wJ_w7 : (chunk 64 7 cM.words).all (cwordOk2 σJ [] [] cJ.toCut cM.toCut wJ.S14 clim [] 11) = true := by
-  decide +kernel
+  heavy_decide
 theorem wJ_w8 : (chunk 64 8 cM.words).all (cwordOk2 σJ [] [] cJ.toCut cM.toCut wJ.S14 clim [] 11) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wJ_call : callOk2 σJ [] [] cJ cM 11 wJ.S14 frF clim [] = true :=
   callOk2_of_chunks 64 9 (by decide +kernel) wJ_rest fun i hi => by
     interval_cases i
     exacts [wJ_w0, wJ_w1, wJ_w2, wJ_w3, wJ_w4, wJ_w5, wJ_w6, wJ_w7, wJ_w8]
 theorem wJ_cov : (cJ.dirty ++ frF ++ clim).all (covered σJ [] cJ cM) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem cM'_words : cM.words.filter offBlock ++ copyW 4032 448 3584 cM.words = cM'.words := by
-  decide +kernel
+  heavy_decide
 
 sym_walk wM := run code jt cuts cM'.i cM'.S
 
 /-! `__tls_get_addr`'s edge to `cT`, its words 64 at a time. -/
 
 theorem wM_rest : callRest σT [(.rax, 63)] [] cM' cT 11 wM.S0 fr = true := by
-  decide +kernel
+  heavy_decide
 theorem wM_w0 : (chunk 64 0 cT.words).all (cwordOk2 σT [(.rax, 63)] [] cM'.toCut cT.toCut wM.S0 [] [] 11) = true := by
-  decide +kernel
+  heavy_decide
 theorem wM_w1 : (chunk 64 1 cT.words).all (cwordOk2 σT [(.rax, 63)] [] cM'.toCut cT.toCut wM.S0 [] [] 11) = true := by
-  decide +kernel
+  heavy_decide
 theorem wM_w2 : (chunk 64 2 cT.words).all (cwordOk2 σT [(.rax, 63)] [] cM'.toCut cT.toCut wM.S0 [] [] 11) = true := by
-  decide +kernel
+  heavy_decide
 theorem wM_w3 : (chunk 64 3 cT.words).all (cwordOk2 σT [(.rax, 63)] [] cM'.toCut cT.toCut wM.S0 [] [] 11) = true := by
-  decide +kernel
+  heavy_decide
 theorem wM_w4 : (chunk 64 4 cT.words).all (cwordOk2 σT [(.rax, 63)] [] cM'.toCut cT.toCut wM.S0 [] [] 11) = true := by
-  decide +kernel
+  heavy_decide
 theorem wM_w5 : (chunk 64 5 cT.words).all (cwordOk2 σT [(.rax, 63)] [] cM'.toCut cT.toCut wM.S0 [] [] 11) = true := by
-  decide +kernel
+  heavy_decide
 theorem wM_w6 : (chunk 64 6 cT.words).all (cwordOk2 σT [(.rax, 63)] [] cM'.toCut cT.toCut wM.S0 [] [] 11) = true := by
-  decide +kernel
+  heavy_decide
 theorem wM_w7 : (chunk 64 7 cT.words).all (cwordOk2 σT [(.rax, 63)] [] cM'.toCut cT.toCut wM.S0 [] [] 11) = true := by
-  decide +kernel
+  heavy_decide
 theorem wM_w8 : (chunk 64 8 cT.words).all (cwordOk2 σT [(.rax, 63)] [] cM'.toCut cT.toCut wM.S0 [] [] 11) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wM_1 : callOk2 σT [(.rax, 63)] [] cM' cT 11 wM.S0 fr [] [] = true :=
   callOk2_of_chunks 64 9 (by decide +kernel) wM_rest fun i hi => by
     interval_cases i
     exacts [wM_w0, wM_w1, wM_w2, wM_w3, wM_w4, wM_w5, wM_w6, wM_w7, wM_w8]
 theorem wM_cov : (cM'.dirty ++ fr).all (covered σT [63] cM' cT) = true := by
-  decide +kernel
+  heavy_decide
 theorem wM_regs : wM.S0.reg .rdi = some (.label ProverAsm.Runtime.inTaskTlsIndexLabel) ∧
     wM.S0.reg .rsp = some (.ptr 0 0) := by
-  decide +kernel
+  heavy_decide
 
 end
 

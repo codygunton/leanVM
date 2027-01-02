@@ -34,7 +34,7 @@ set_option Elab.async false
 RSI; the scratch's `k` (RCX) words at RDX, data memory; the ranges `rm` it only reads, data memory;
 `v`, the scratch and `rm` apart, off the stack, none the runtime's; the calling rule; `v`'s
 end below `2^64`. -/
-def Base [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Nat)
+def Base [Host] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Nat)
     (rm : List (BitVec 64 × Nat)) (m0 : MachineData) : Prop :=
   RtPre rt S σ m0 ∧ UsizesAt m0.dmem (reg m0 .rdi) xs ∧ (reg m0 .rsi).toNat = xs.length ∧
     Mapped m0.dmem (reg m0 .rdx) (8 * (reg m0 .rcx).toNat) ∧ (∀ x ∈ rm, Mapped m0.dmem x.1 x.2) ∧

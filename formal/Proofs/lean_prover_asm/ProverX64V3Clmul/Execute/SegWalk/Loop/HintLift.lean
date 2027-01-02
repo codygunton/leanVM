@@ -161,9 +161,9 @@ theorem hintKeepOffsNF_ok :
   decide
 
 section
-variable [Kraken.Labels] {c : Ctx}
+variable [Host] {c : Ctx}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A `HintKeep` byte is in one of `hintKeepOffs`' ranges. -/
 theorem hintKeep_offs {p : BitVec 64} (h : HintKeep c p) :
     ∃ r ∈ hintKeepOffs, InRange (c.slot r.1) r.2 p := by
@@ -187,7 +187,7 @@ theorem hintKeep_offs {p : BitVec 64} (h : HintKeep c p) :
   · exact ⟨(1152, 160), hm (by simp), h⟩
   · exact ⟨(1424, 32), hm (by simp), h⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A `HintKeepNF` byte is in one of `hintKeepOffsNF`' ranges. -/
 theorem HintKeepNF.offs {p : BitVec 64} (h : HintKeepNF c p) :
     ∃ r ∈ hintKeepOffsNF, InRange (c.slot r.1) r.2 p := by
@@ -220,14 +220,14 @@ theorem HintKeepNF.offs {p : BitVec 64} (h : HintKeepNF c p) :
   · exact ⟨(1152, 160), hm (by simp), h⟩
   · exact ⟨(1424, 32), hm (by simp), h⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A `HintKeepNF` byte is a `HintKeep` byte. -/
 theorem HintKeepNF.hintKeep {p : BitVec 64} (h : HintKeepNF c p) : HintKeep c p := by
   rcases h with h | h | h | h | h | h
   exacts [.inl (.inl h), .inl (.inr (.inl h)), .inl (.inr (.inr (.inr h))), .inr (.inl h),
     .inr (.inr (.inl h)), .inr (.inr (.inr h))]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A `HintKeepNF` byte is none of `next_free`'s.** -/
 theorem HintKeepNF.not_nf (hnw : NoWrap (c.R - 8#64) frameRegBytes) {p : BitVec 64}
     (h : HintKeepNF c p) : ¬ InRange (c.slot 524) 4 p := fun h5 ↦ by
@@ -237,7 +237,7 @@ theorem HintKeepNF.not_nf (hnw : NoWrap (c.R - 8#64) frameRegBytes) {p : BitVec 
   exact scratch_miss (q := (524, 4)) hintKeepOffsNF_ok.2 hnw hr hok.1 hok.2 hp
     List.mem_cons_self h5
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A `HintKeep` byte is `next_free`'s or a `HintKeepNF` byte.** -/
 theorem hintKeep_nf {p : BitVec 64} (h : HintKeep c p) :
     InRange (c.slot 524) 4 p ∨ HintKeepNF c p := by
@@ -246,7 +246,7 @@ theorem hintKeep_nf {p : BitVec 64} (h : HintKeep c p) :
     .inr (.inr (.inr (.inr (.inl h)))), .inr (.inr (.inr (.inr (.inr (.inl h))))),
     .inr (.inr (.inr (.inr (.inr (.inr h)))))]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A `HintKeep` byte is the frame's.** -/
 theorem hintKeep_inFrame (hnw : NoWrap (c.R - 8#64) frameRegBytes) {p : BitVec 64}
     (h : HintKeep c p) : c.inFrame p := by
@@ -260,7 +260,7 @@ theorem hintKeep_inFrame (hnw : NoWrap (c.R - 8#64) frameRegBytes) {p : BitVec 6
   rw [ProverX64V3Clmul.Runtime.inRange_iff hnw']
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **Scratch that `FwFreeIn hintKeepOffs` passes misses `HintKeep`.** -/
 theorem hintKeep_scratch {sc : List (Nat × Nat)} (hsc : FwFreeIn hintKeepOffs sc = true)
     (hnw : NoWrap (c.R - 8#64) frameRegBytes) {p : BitVec 64} (hk : HintKeep c p) :
@@ -270,7 +270,7 @@ theorem hintKeep_scratch {sc : List (Nat × Nat)} (hsc : FwFreeIn hintKeepOffs s
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
   exact scratch_miss hsc hnw hr hok.1 hok.2 hp hq hw
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A hint handler's frame writes miss `HintKeep`**, given `FwFreeIn hintKeepOffs`. -/
 theorem hintFw_free {oc : OpCtx} (hR : oc.R = c.R) {l : List (Nat × Nat)}
     (hl : FwFreeIn hintKeepOffs l = true) (hnw : NoWrap (c.R - 8#64) frameRegBytes)
@@ -280,7 +280,7 @@ theorem hintFw_free {oc : OpCtx} (hR : oc.R = c.R) {l : List (Nat × Nat)}
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
   exact frameW_miss hR hl hnw hw hr hok.1 hok.2 hp
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A hint handler's frame writes touch of `HintKeep` only `next_free`**, given
 `FwFreeIn hintKeepOffsNF` (`hint_postNF`'s `hfw`). -/
 theorem hintFwNF_free {oc : OpCtx} (hR : oc.R = c.R) {l : List (Nat × Nat)}
@@ -382,7 +382,7 @@ end
 /-! ## A hint's run as an op's -/
 
 section
-variable [Kraken.Labels] {c : Ctx} {s : LS} {m m' : MachineData}
+variable [Host] {c : Ctx} {s : LS} {m m' : MachineData}
 
 /-- **A row block's byte is in no block a run hands out** from the segment's blocks (nor in a
 segment's block): the rows' bytes are mapped, none of the runtime's, apart from the segment's. -/
@@ -573,9 +573,9 @@ end
 /-! ## A pop's streams -/
 
 section
-variable [Kraken.Labels] {c : Ctx} {s : LS} {d d' : DataMem}
+variable [Host] {c : Ctx} {s : LS} {d d' : DataMem}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The taken parts after a pop**: the streams after in the taken streams' block at `d'`, each
 the old one but its cursor, their count kept; the bytecode counts kept; memory kept on the counts'
 block and the shared reads (the entries' slices, `K.entries_frame`, which `K.entries_next` carries
@@ -614,7 +614,7 @@ theorem TakenAt.popped (h : TakenAt c s d) {σ' : RtState} {mem' : SegMem GPow} 
 end
 
 /-- **An error exit's end with a weaker result.** -/
-theorem _root_.ProverX64V3Clmul.Execute.SegWalk.ErrOut.mono [Kraken.Labels] {c : HCtx}
+theorem _root_.ProverX64V3Clmul.Execute.SegWalk.ErrOut.mono [Host] {c : HCtx}
     {fw : BitVec 64 → Prop} {kept : List Reg64} {s' : SegMem GPow}
     {R R' : List Region → MachineData → Prop} {m : MachineData} (h : ErrOut c fw kept s' R m)
     (hR : ∀ eb, R eb m → R' eb m) : ErrOut c fw kept s' R' m :=
@@ -623,7 +623,7 @@ theorem _root_.ProverX64V3Clmul.Execute.SegWalk.ErrOut.mono [Kraken.Labels] {c :
       ⟨σ', h', tb', eb, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, hR eb a11⟩ }
 
 /-- **A byte of the frame stays data memory** over a hint's step on the segment's machine. -/
-theorem On.frame_keptS [Kraken.Labels] {c : Ctx} {s : LS} {m m' : MachineData} (h : On c s m) {σ' : RtState} {W : BitVec 64 → Prop}
+theorem On.frame_keptS [Host] {c : Ctx} {s : LS} {m m' : MachineData} (h : On c s m) {σ' : RtState} {W : BitVec 64 → Prop}
     (hf : Frame c.rt s.σ σ' W (InRegions s.h.blocks) m m') {p : BitVec 64} (hp : c.inFrame p) : (m'.dmem.get? p).isSome := by
   obtain ⟨h1, h2⟩ := h.held.frame_mapped hp
   exact hf.1 p (fun h' ↦ h'.elim h2 fun ⟨b, hb, hin⟩ ↦ h.held.frame_apart (.inl hb) hp hin) h1

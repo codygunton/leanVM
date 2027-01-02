@@ -31,21 +31,21 @@ def SlotG (x : Ctx) (g : Nat → BitVec 64) : Prop :=
     g 37 = BitVec.ofNat 64 x.depth
 
 /-- A task's facts from the slot's read on, but the state's and `u`'s allocations. -/
-def PT [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def PT [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   BaseG x g ∧ TaskG x g ∧ ExtDone x x.start (g 25).toNat d.dmem ∧ d.df = false ∧ SlotG x g ∧
     g 32 ≠ 0 ∧ Mapped d.dmem (g 32) 102400 ∧ NoWrap (g 32) 102400 ∧ InpOk x g d.dmem
 
 /-- After the state's allocation (`c141`), the claim holding `bs`. -/
-def P141 [Kraken.Labels] (x : Ctx) (bs : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P141 [Host] (x : Ctx) (bs : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PT x g d ∧ Alloc x (g 33) [(g 32, 102400)] bs d.dmem
 
 /-- After `u`'s allocation (`c147`): the state allocated. -/
-def P147 [Kraken.Labels] (x : Ctx) (bs : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P147 [Host] (x : Ctx) (bs : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PT x g d ∧ g 33 ≠ 0 ∧ Mapped d.dmem (g 33) 102400 ∧ NoWrap (g 33) 102400 ∧
     Alloc x (g 34) [(g 33, 102400), (g 32, 102400)] bs d.dmem
 
 /-- At the slice's start (`c150`): the three blocks held, `u` zeros. -/
-def P150 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P150 [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PT x g d ∧ g 33 ≠ 0 ∧ Mapped d.dmem (g 33) 102400 ∧ NoWrap (g 33) 102400 ∧
     g 34 ≠ 0 ∧ Mapped d.dmem (g 34) 102400 ∧ NoWrap (g 34) 102400 ∧
     BufIs d.dmem (g 34) 12800 (fun _ ↦ 0) ∧ x.Held (blks g)
@@ -251,14 +251,14 @@ theorem c141_step (hp : Placed code k) (hx : Ok x) {bs : List (BitVec 64 × Nat)
   obtain ⟨hT, halloc⟩ := hA.p
   have hb := hT.1
   have f20 := hb.1.1
-  refine null_of_run (by decide) hA.pc (At2.walkR (fun _ _ h ↦ h) hp hA (cut_in hx hA rfl rfl rfl hb bs) (cuts := cuts) (jt := jumpTable code)
+  refine null_of_run (by decide) hA.pc (At2.walkR (fun _ _ h ↦ .single h) hp hA (cut_in hx hA rfl rfl rfl hb bs) (cuts := cuts) (jt := jumpTable code)
     w141 ⟨trivial, rfl, trivial⟩ ?_)
-  refine ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ (stopLeaf hp hx hA rfl f20 hm w141_regs.1 w141_rdi (by decide) hpc).monoR fun _ h ↦
+  refine ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ (stopLeaf (halloc.resolve_right fun h ↦ h.1 (eq_of_test hc.1)).2 hp hx hA rfl f20 hm w141_regs.1 w141_rdi (by decide) hpc).monoR fun _ h ↦
       .inr ⟨(hA.m.regs .rax (.var 33) rfl).trans (eq_of_test hc.1), h⟩,
     fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   let env := c141.envAt k g st.data
   have h33 : g 33 ≠ 0 := ne_of_test (env := env) hc.1 rfl
-  obtain ⟨hne, hmap33, hnw33, -, hrt, rfl⟩ := halloc.resolve_left h33
+  obtain ⟨hne, hmap33, hnw33, -, hrt, rfl⟩ := halloc.resolve_left fun h ↦ h33 h.1
   have hW := hm.sameOutside_within hA.wf (lim := [(4, 0, 8), (4, 48, 56)]) w141_within
   have hWs : ∀ a, InLim env [(4, 0, 8), (4, 48, 56)] a → scratchRet x.m0 x.S a :=
     fun a h ↦ hx.limIn (c := c141) (by rfl) f20 (by decide) h
@@ -309,14 +309,14 @@ theorem c147_step (hp : Placed code k) (hx : Ok x) {bs : List (BitVec 64 × Nat)
   obtain ⟨hT, h33, hmap33, hnw33, halloc⟩ := hA.p
   have hb := hT.1
   have f20 := hb.1.1
-  refine null_of_run (by decide) hA.pc (At2.walkR (fun _ _ h ↦ h) hp hA (cut_in hx hA rfl rfl rfl hb bs) (cuts := cuts) (jt := jumpTable code)
+  refine null_of_run (by decide) hA.pc (At2.walkR (fun _ _ h ↦ .single h) hp hA (cut_in hx hA rfl rfl rfl hb bs) (cuts := cuts) (jt := jumpTable code)
     w147 ⟨trivial, trivial, trivial⟩ ?_)
-  refine ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ (stopLeaf hp hx hA rfl f20 hm w147_rsp w147_rdi (by decide) hpc).monoR fun _ h ↦
+  refine ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ (stopLeaf (halloc.resolve_right fun h ↦ h.1 (eq_of_test hc.1)).2 hp hx hA rfl f20 hm w147_rsp w147_rdi (by decide) hpc).monoR fun _ h ↦
       .inr ⟨(hA.m.regs .rax (.var 34) rfl).trans (eq_of_test hc.1), h⟩,
     fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   let env := c147.envAt k g st.data
   have h34 : g 34 ≠ 0 := ne_of_test (env := env) hc.1 rfl
-  obtain ⟨hne, hmap34, hnw34, hz, hrt, rfl⟩ := halloc.resolve_left h34
+  obtain ⟨hne, hmap34, hnw34, hz, hrt, rfl⟩ := halloc.resolve_left fun h ↦ h34 h.1
   have hW := hm.sameOutside_within hA.wf (lim := [(4, 32, 40)]) w147_within
   have hWs : ∀ a, InLim env [(4, 32, 40)] a → scratchRet x.m0 x.S a :=
     fun a h ↦ hx.limIn (c := c147) (by rfl) f20 (by decide) h

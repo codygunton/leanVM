@@ -33,14 +33,14 @@ open LeanVM.Prover LeanVM.Parameters LeanVM.Semantics LeanVM.Extraction LeanVM
 
 /-- **What a call with no pool asks of the caller**: what the build reads through its arguments is off the image, and
 the bytes that are read late are off the statics and the thread-locals that the code writes. -/
-structure ColdCaller [Kraken.Labels] (tb : BitVec 64) (bl : List HeapBlock) (mx : MachineData) : Prop where
+structure ColdCaller [Host] (tb : BitVec 64) (bl : List HeapBlock) (mx : MachineData) : Prop where
   reads : RegionsApart (imageList tb)
     (([(reg mx .rdx, 296), (reg mx .rcx, 24), (reg mx .rsi, 216)] : List (BitVec 64 × Nat)) ++ bl)
   late : RegionsApart (proveImage.writable ++ proveImage.cells tb) (lateObjs mx)
 
 /-- **What is asked of a pool that is not set up at the entry** `mx`, beside `WarmBaseAt`: the process has none
 (`ColdAt`), and the caller's data are off the image (`ColdCaller`). A pool that is ready asks nothing. -/
-def PoolGiven [Kraken.Labels] (rt : Runtime) (σ : RtState) (tb : BitVec 64) (off : Nat) (bl : List HeapBlock)
+def PoolGiven [Host] (rt : Runtime) (σ : RtState) (tb : BitVec 64) (off : Nat) (bl : List HeapBlock)
     (mx : MachineData) (sc : Scratches) : Option Nat → Prop
   | none => True
   | some n => n < 2 ^ 64 ∧ ∃ line, sc = coldScratch tb off line ∧ ColdAt proveImage rt σ tb off line mx ∧
@@ -50,12 +50,12 @@ end
 
 public section
 
-private theorem prove_sub_list [Kraken.Labels] {tb : BitVec 64} : imageRegions proveImage tb ⊆ imageList tb :=
+private theorem prove_sub_list [Host] {tb : BitVec 64} : imageRegions proveImage tb ⊆ imageList tb :=
   fun _ hr ↦ (List.mem_append.mp hr).elim (fun h ↦ List.mem_append_left _ (prove_sub_all.all h))
     fun h ↦ List.mem_append_right _ (prove_sub_all.cells tb h)
 
 /-- The addresses of the image's part that the build uses, from those of the whole image. -/
-theorem ImageLink.prove [Kraken.Labels] {tb : BitVec 64} (h : ImageLink proveImageAll tb) :
+theorem ImageLink.prove [Host] {tb : BitVec 64} (h : ImageLink proveImageAll tb) :
     ImageLink proveImage tb where
   link := h.link.of_sub prove_sub_all
   cellsNoWrap r hr := h.cellsNoWrap r (prove_sub_all.cells tb hr)
@@ -65,7 +65,7 @@ theorem ImageLink.prove [Kraken.Labels] {tb : BitVec 64} (h : ImageLink proveIma
   path := h.path
 
 /-- The bytes that are read late do not wrap around: the program's IV is inside the program. -/
-theorem lateObjs_noWrap [Kraken.Labels] {mx : MachineData} {σ : RtState} {S : Nat}
+theorem lateObjs_noWrap [Host] {mx : MachineData} {σ : RtState} {S : Nat}
     (hobj : ∀ b ∈ ([(reg mx .rdi, 296), (reg mx .rsi, 216), (reg mx .rdx, 296), (reg mx .rcx, 24),
       (reg mx .r8, 48)] : List (BitVec 64 × Nat)), Mapped mx.dmem b.1 b.2 ∧ NoWrap b.1 b.2 ∧
       ∀ i < b.2, ¬ σ.own (b.1 + BitVec.ofNat 64 i) ∧ ¬ scratchRet mx S (b.1 + BitVec.ofNat 64 i)) :

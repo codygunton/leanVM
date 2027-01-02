@@ -24,7 +24,7 @@ open ProverAsm.Runtime.Topo.Read (osf la OwnSame)
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S' F d : Nat} {σ0 σ σ' : RtState} {tb e : BitVec 64}
+variable [Host] {rt : Runtime} {S S' F d : Nat} {σ0 σ σ' : RtState} {tb e : BitVec 64}
   {take R L : List Blk} {gs : List (BitVec 64)} {m0 m m1 : MachineData}
   {ex : List (Nat × BitVec 64)} {ws : List (Nat × Nat × BitVec 64)} {G : BitVec 64 → Prop}
 
@@ -64,7 +64,7 @@ theorem St.errno_rd (h : St rt S F σ0 take R gs m0 d σ L ex ws m) (c : Ctx rt 
     (he : ErrnoOwned σ m.dmem e) : RdOk S gs m0 m (e, 4) :=
   c.rd_zone (Nat.succ_pos 3) he.1 he.2.1 fun i hi ↦ h.body.own _ (he.2.2 i hi)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Writes to the frame only miss the headers. -/
 theorem missG_fr {lim : List (Nat × Nat × Nat)} (h : lim.all (fun q ↦ q.1 == 0) = true) : missG ws lim = true :=
   List.all_eq_true.mpr fun w _ ↦ List.all_eq_true.mpr fun q hq ↦ by

@@ -32,7 +32,7 @@ open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverAsm.Statement.Comm
 - `live`: the job's heap is live; `src`: what the runtime can hand out is in `Fresh`;
 - `trans`, `agree`: the job's `Same` composes, and it relates memories that are the same off the job's bytes, `Fresh`
   and the scratches' cells. -/
-structure SinkStart [Kraken.Labels] {Loc : Type} (P : SinkParts Loc) (S : Nat) (σ : RtState) (T : Nat)
+structure SinkStart [Host] {Loc : Type} (P : SinkParts Loc) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp cell : BitVec 64) (sc : Scratches) (m : MachineData) : Prop where
   inv : P.j.Inv m.dmem
   reads : HeapReads P.J P.H
@@ -53,7 +53,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {Loc : Type} {P : SinkParts Loc} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
+variable [Host] {Loc : Type} {P : SinkParts Loc} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
   {pool wp cell : BitVec 64} {sc : Scratches} {m : MachineData}
 
 /-- **`transform`'s precondition says it.** -/

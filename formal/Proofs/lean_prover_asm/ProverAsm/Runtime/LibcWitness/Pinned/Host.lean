@@ -238,12 +238,12 @@ theorem runtime_pinned (hp : NativeRustcX64.Placed (libcOf { topology := lt, onc
     (hc : NativeRustcX64.Placed Common.Memcpy.code kc) (hs : NativeRustcX64.Placed Common.Memset.code ks)
     (ho : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code ko)
     (ht : NativeRustcX64.Placed (stopAt topologyInitLabel) kt) {kq : Nat}
-    (hq : NativeRustcX64.Placed (jumpTo poolInitLabel handleAllocErrorLabel) kq) {S : Nat} (hf : RuntimeFits (wrt B) S) (Sw off : Nat) :
+    (hq : NativeRustcX64.Placed (jumpTo poolInitLabel handleAllocErrorLabel) kq) (hR : Host.refuses := by trivial) {S : Nat} (hf : RuntimeFits (wrt B) S) (Sw off : Nat) :
     RuntimeContracts (wrt B) S Sw (BitVec.ofNat 64 tlsBase)
       (BitVec.ofNat 64 tlsBase + addrOf workerIdDtpoffLabel) off :=
   have C := cContracts (B := B) (S := S) hp hno hc hs
   ⟨⟨hf, rfl, C.memcpy, C.memmove, C.memset, C.bcmp, C.malloc, C.calloc, C.realloc, C.memalign, C.free, C.futexWake,
-    C.tls, C.plt, C.log10, C.cxa, fun _ m _ ↦ (jumpTo_run ht m).mono fun _ h ↦ .inr (.stop ⟨"abort", by decide +kernel, h⟩), fun _ _ m _ ↦ (jumpTo_run hq m).mono fun _ h ↦ .inr (.alloc (.inl h)), drain_pinned hp hno hc hs ho,
+    C.tls, C.plt, C.log10, C.cxa, fun _ m _ ↦ (jumpTo_run ht m).mono fun _ h ↦ .inr (.stop ⟨"abort", by decide +kernel, h⟩), fun _ _ m _ ↦ (jumpTo_run hq m).mono fun _ h ↦ .inr (.alloc ⟨.inl h, hR⟩), drain_pinned hp hno hc hs ho,
     OnceWalk.onceCall_spec ho⟩, fun _ _ _ ↦ drain_pinned hp hno hc hs ho, fun _ ↦ OnceWalk.onceCall_spec ho⟩
 
 end

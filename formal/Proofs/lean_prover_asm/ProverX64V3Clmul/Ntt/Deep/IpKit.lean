@@ -114,14 +114,14 @@ end
 /-! ## Leaves -/
 
 section
-variable [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
+variable [Host] {env : Env} {S : SState} {m : MachineData}
 
 /-- A register of a leaf. -/
 theorem regs_get (hm : Match env S m) {rs : List (Reg64 × Sym)} (h : regsOk rs S = true) {r : Reg64} {v : Sym}
     (hin : (r, v) ∈ rs) : reg m r = v.eval env :=
   hm.regs r v (of_decide_eq_true (List.all_eq_true.mp h _ hin))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem regsOk_tail {p : Reg64 × Sym} {rs : List (Reg64 × Sym)} (h : regsOk (p :: rs) S = true) :
     regsOk rs S = true := (Bool.and_eq_true_iff.mp (show (_ && regsOk rs S) = true from h)).2
 

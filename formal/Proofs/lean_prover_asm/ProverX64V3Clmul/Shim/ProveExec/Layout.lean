@@ -24,7 +24,7 @@ open ProverX64V3Clmul.Shim.Drop
 @[expose] public section
 
 /-- **What the layout's fragment needs of the entry `m`**, with `N` bytes of stack, besides `HeadPre`. -/
-structure LayoutPre [Kraken.Labels] (N : Nat) (σ : RtState) (m : MachineData) : Prop where
+structure LayoutPre [Host] (N : Nat) (σ : RtState) (m : MachineData) : Prop where
   align : (rspOf m).toNat % 16 = 8
   live : StackOffLive σ (rspOf m - BitVec.ofNat 64 (hF.P + 8)) (hF.P + 8)
   map : Mapped m.dmem (off (reg m .rsi) 16) 8
@@ -39,7 +39,7 @@ structure LayoutPre [Kraken.Labels] (N : Nat) (σ : RtState) (m : MachineData) :
 
 /-- A region of the caller's: data memory that does not wrap around, none of the runtime's, off the call's stack and
 the GOT slots. -/
-structure Clean [Kraken.Labels] (N : Nat) (σ : RtState) (m : MachineData) (r : Blk) : Prop where
+structure Clean [Host] (N : Nat) (σ : RtState) (m : MachineData) (r : Blk) : Prop where
   map : Mapped m.dmem r.1 r.2
   noWrap : NoWrap r.1 r.2
   off_ : ∀ i < r.2, ¬ σ.own (r.1 + BitVec.ofNat 64 i) ∧ ¬ scratchRet m N (r.1 + BitVec.ofNat 64 i)

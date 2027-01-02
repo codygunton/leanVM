@@ -41,7 +41,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The ranges the fragment keeps off its outer memory: the start's regions, the claim's slices (`1536` bytes), its
 point of `n` coordinates, and the read-only data (`ringRodata`: the tables and `duplex`'s round constants). -/
@@ -75,7 +75,7 @@ def BaseR (m0 : MachineData) (g : Nat → BitVec 64) : Prop :=
 def Grown (σ0 : RtState) (m0 : MachineData) (σ : RtState) : Prop :=
   SameThreads σ0 σ ∧ ∀ b ∈ σ.live, b ∈ σ0.live ∨ ∀ i < b.2, σ0.own (b.1 + BitVec.ofNat 64 i) ∨ Unm m0 (b.1 + BitVec.ofNat 64 i)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Grown.start (σ0 : RtState) (m0 : MachineData) : Grown σ0 m0 σ0 := ⟨⟨rfl, rfl⟩, fun _ h ↦ .inl h⟩
 
 /-- A call that takes no block. -/
@@ -85,12 +85,12 @@ theorem Grown.same {rt : Runtime} {S : Nat} {G : BitVec 64 → Prop} {σ0 σ σ'
   ⟨⟨ht.1.trans h.1.1, ht.2.trans h.1.2⟩, fun b hb ↦ h.2 b (hl ▸ hb)⟩
 
 /-- An allocation. -/
-theorem Grown.alloc {rt : Runtime} {S n : Nat} {p : BitVec 64} {al : BitVec 64 → Prop} {σ0 σ σ' : RtState} {m0 m m' : MachineData} (h : Grown σ0 m0 σ)
-    (hk : KeptRel (rtRel σ0.own) m0.dmem m.dmem) (hσ : ∀ a, σ.own a → σ0.own a ∨ Unm m0 a) (ha : Allocated rt S σ σ' m m' p n al) : Grown σ0 m0 σ' := by
+theorem Grown.alloc {rt : Runtime} {S n : Nat} {p : BitVec 64} {al : BitVec 64 → Prop} {why : Prop} {σ0 σ σ' : RtState} {m0 m m' : MachineData} (h : Grown σ0 m0 σ)
+    (hk : KeptRel (rtRel σ0.own) m0.dmem m.dmem) (hσ : ∀ a, σ.own a → σ0.own a ∨ Unm m0 a) (ha : Allocated rt S σ σ' m m' p n al why) : Grown σ0 m0 σ' := by
   have ht : SameThreads σ σ' := ha.1.2.2.2.2.2.2
   refine ⟨⟨ht.1.trans h.1.1, ht.2.trans h.1.2⟩, fun b hb ↦ ?_⟩
   rcases ha.2.1 with ⟨-, hl⟩ | ⟨-, hH, -, hl⟩
-  · exact h.2 b (hl ▸ hb)
+  · exact h.2 b (hl.1 ▸ hb)
   · rw [hl] at hb
     rcases List.mem_cons.mp hb with rfl | hb
     · refine .inr fun i hi ↦ ?_
@@ -106,7 +106,7 @@ aligned as `malloc`'s. -/
 def PM (rt : Runtime) (σ0 : RtState) (sc : Scratches) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   d.df = false ∧ BaseR m0 g ∧ ∃ σ, Grown σ0 m0 σ ∧ RtF rt σ0 0 sc m0 σ d ∧
-    (g 26 = 0 ∨ (g 26 ≠ 0 ∧ FreshF σ0 σ m0 (g 26, 1560) d ∧ MallocAligned 1560 (g 26)))
+    ((g 26 = 0 ∧ Host.refuses) ∨ (g 26 ≠ 0 ∧ FreshF σ0 σ m0 (g 26, 1560) d ∧ MallocAligned 1560 (g 26)))
 
 /-- The facts from `cN` on: the direction flag clear; the regions' ghosts the start's; the runtime along the
 fragment at some `σ`; the states' buffer (ghost 26) `1560` bytes handed out along the fragment, aligned as
@@ -130,7 +130,7 @@ def copyB (n : Nat) (g : Nat → BitVec 64) : List (BitVec 64 × Nat) :=
 aligned as `malloc`'s and apart from the states' buffer. -/
 def PP (rt : Runtime) (σ0 : RtState) (sc : Scratches) (m0 : MachineData) (sHat : List E) (n : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PS rt σ0 sc m0 sHat (copyB n) g d ∧ 0 < n ∧
+  PS rt σ0 sc m0 sHat (copyB n) g d ∧ 0 < n ∧ (g 27 = 0 → Host.refuses) ∧
     (g 27 ≠ 0 → MallocAligned (24 * n) (g 27) ∧ Apart (g 26) 1560 (g 27) (24 * n))
 
 /-- The point's copy (ghost 27) from `cQ` on: `8` for an empty point, else a block of `24 len` bytes, aligned as
@@ -155,7 +155,7 @@ def PC (rt : Runtime) (σ0 : RtState) (sc : Scratches) (m0 : MachineData) (sHat 
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PJ rt σ0 sc m0 sHat point g d ∧ BytesAt d.dmem (g 26 + BitVec.ofNat 64 24) (sHat.flatMap E.toBytes)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The point's copy is kept by a change of memory that keeps the copy's bytes. -/
 theorem CopyAt.frame {point : List E} {g : Nat → BitVec 64} {dm dm' : DataMem} (h : CopyAt point g dm)
     (hs : point ≠ [] → g 27 ≠ 0 → Apart (g 26) 1560 (g 27) (24 * point.length) → ∀ i < 24 * point.length,
@@ -414,13 +414,13 @@ theorem c0_call (hp : Placed code k)
     · exact .inl h
     · exact hk1.isNoneRt h
     · exact h.elim
-  · rcases hal.2.1 with ⟨-, hl⟩ | ⟨-, -, -, hl⟩
+  · rcases hal.2.1 with ⟨-, hl, -⟩ | ⟨-, -, -, hl⟩
     · exact hl ▸ hb'
     · exact hl ▸ List.mem_cons_of_mem _ hb'
-  · show reg st2.data .rax = 0 ∨ (reg st2.data .rax ≠ 0 ∧ FreshF σ0 σ1 m0 (reg st2.data .rax, 1560) st2.data ∧
+  · show (reg st2.data .rax = 0 ∧ Host.refuses) ∨ (reg st2.data .rax ≠ 0 ∧ FreshF σ0 σ1 m0 (reg st2.data .rax, 1560) st2.data ∧
       MallocAligned 1560 (reg st2.data .rax))
-    rcases hal.2.1 with ⟨h0, -⟩ | ⟨h0, hH, hal', hl⟩
-    · exact .inl h0
+    rcases hal.2.1 with ⟨h0, -, hr⟩ | ⟨h0, hH, hal', hl⟩
+    · exact .inl ⟨h0, hr⟩
     · rw [hrdi] at hH hal' hl
       exact .inr ⟨h0, freshF_of_handed_rt hRt.2.2.1 hk1 (fun _ h => .inl h) hH (hl ▸ List.mem_cons_self)
           (show 0 < 1560 by decide),
@@ -443,12 +443,13 @@ theorem cM_step (hp : Placed code k)
   refine At2.walkReach (cuts := cuts) (jt := jt) hp hA wM ⟨trivial, trivial, trivial⟩ ⟨fun st' hh hr => ?_, fun st' hh _ => ?_,
       trivial⟩
   · obtain ⟨hm, hc, hpc⟩ := hh
-    exact (eventually_reaches (fail_leaf hp hA rfl hm hrsp0 (by decide +kernel) (.inr rfl) hpc)).mono fun _ ⟨hs, hr'⟩ =>
+    exact (eventually_reaches (fail_leaf hp hA rfl hm hrsp0 (by decide +kernel) (.inr rfl) hpc
+      (ProverAsm.Runtime.cause_of_null (p := g 26) (hcase.imp_left fun h ↦ ⟨h.1, trivial, h.2⟩) ((ProverAsm.Bus.X64.LayoutTables.zero_test (.var 26) hc.1).mp rfl)))).mono fun _ ⟨hs, hr'⟩ =>
       .inr ⟨(ProverAsm.Bus.X64.LayoutTables.zero_test (.var 26) hc.1).mp rfl, hr.trans hr', hs⟩
   obtain ⟨hm, hc, hpc⟩ := hh
   have h0 : g 26 ≠ 0 := fun h0 =>
     absurd ((ProverAsm.Bus.X64.LayoutTables.zero_test (.var 26) hc.1).mpr h0) (by decide)
-  obtain ⟨-, hfresh, halign⟩ := hcase.resolve_left h0
+  obtain ⟨-, hfresh, halign⟩ := hcase.resolve_left fun h => h0 h.1
   have hrt' := RtF.walk hF hRt.1 hS hA rfl hrt hm (by decide) hwr
   have hfresh' := hfresh.post hrt'.2.1 fun _ h => h
   refine .done _ (.inl ⟨_, hA.next (B := cN) hm hpc (σ := []) (p := 5) (lim := []) hok ?_
@@ -902,7 +903,7 @@ theorem cS_call (hp : Placed code k)
   intro st2 ⟨⟨⟨σ2, hal⟩, hdf2⟩, hsp2, hr2⟩
   have hpost := hal.1
   have hkl : KeepsLive σ1 σ2 := fun b' hb' => by
-    rcases hal.2.1 with ⟨-, hl⟩ | ⟨-, -, -, hl⟩
+    rcases hal.2.1 with ⟨-, hl, -⟩ | ⟨-, -, -, hl⟩
     · exact hl ▸ hb'
     · exact hl ▸ List.mem_cons_of_mem _ hb'
   have hng : NoGift σ1 σ2 st1.data := fun a ha =>
@@ -914,7 +915,7 @@ theorem cS_call (hp : Placed code k)
     fun c hc => absurd hc List.not_mem_nil, fresh2_none (by decide), fun q hq => by simp [cP, cS] at hq,
     fun q hq => by simp [cP, cS] at hq, fun a ha => ?_,
     ⟨⟨⟨hdf2, hbase.congr fun j h26 h27 => ?_, h0, halign, σ2, hgr.alloc hk1 hrt1.2.2.2.1 hal, hrt2, hfresh.post hpost.2.2.1 hkl, ?_⟩, ?_⟩,
-      hnpos, ?_⟩, fun h0 => ⟨st1, ⟨hr1, hpc.1, hpc.2⟩, by rw [hpc.2, ← hpc.1] at hr2; exact hr2, hsp2, h0⟩⟩
+      hnpos, fun h0 => ProverAsm.Runtime.cause_of_null hal.2.1 h0, ?_⟩, fun h0 => ⟨st1, ⟨hr1, hpc.1, hpc.2⟩, by rw [hpc.2, ← hpc.1] at hr2; exact hr2, hsp2, h0⟩⟩
   · have hl := ha.resolve_right fun h => h
     exact .inl (covered_all (gC_gok [] [(.rax, 27)] [] (cS.envAt k g st.data) st2.data) hcov hl)
   · show gC [] [(.rax, 27)] [] _ _ j = g j
@@ -972,13 +973,14 @@ theorem cP_call (hp : Placed code k)
     rw [ProverAsm.Bus.X64.LayoutTables.esBytes_length, hlen]
   replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 ringRodata := hF
   have hstk : StackOk m0 S := hRt.1
-  obtain ⟨⟨⟨hdf, hbase, h0, halign, σ1, hgr, hrt, hfresh, hxs⟩, hcp⟩, hnpos, hcpy⟩ := hA.p
+  obtain ⟨⟨⟨hdf, hbase, h0, halign, σ1, hgr, hrt, hfresh, hxs⟩, hcp⟩, hnpos, hnull, hcpy⟩ := hA.p
   obtain ⟨hok, hcov, hwr, hrspS, hrdiS, hrsiS, hrdxS, hrsp0⟩ := wP_ok
   have h17 : g 17 = Fragment.fragBase m0 := base17 hA
   refine At2.walkReach (cuts := cuts) (jt := jt) hp hA wP ⟨trivial, rfl, trivial⟩
     ⟨fun st' hh hr => ?_, fun st1 hh _ => ?_, trivial⟩
   · obtain ⟨hm, hc, hpc⟩ := hh
-    exact (eventually_reaches (fail_leaf hp hA rfl hm hrsp0 (by decide +kernel) (.inl rfl) hpc)).mono fun _ ⟨hs, hr'⟩ =>
+    exact (eventually_reaches (fail_leaf hp hA rfl hm hrsp0 (by decide +kernel) (.inl rfl) hpc
+      (hnull ((ProverAsm.Bus.X64.LayoutTables.zero_test (.var 27) hc.1).mp rfl)))).mono fun _ ⟨hs, hr'⟩ =>
       .inr ⟨(ProverAsm.Bus.X64.LayoutTables.zero_test (.var 27) hc.1).mp rfl, hr.trans hr', hs⟩
   obtain ⟨hm, hc, hpc⟩ := hh
   have h27 : g 27 ≠ 0 := fun h0 =>

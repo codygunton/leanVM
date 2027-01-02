@@ -156,7 +156,7 @@ theorem wZ3_regs : wZ3.S0.reg .rdi = some (.bin .add .W64 (.load 0 56 8) zoS) âˆ
 /-! ## Arithmetic -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **The aligned destination**: `zaS` is `D + hOf D`, when `D`'s bytes do not wrap. -/
 theorem eval_zaS {D : BitVec 64} (hd : zdS.eval env = D) (hnw : D.toNat + 102400 â‰¤ 2 ^ 64) :

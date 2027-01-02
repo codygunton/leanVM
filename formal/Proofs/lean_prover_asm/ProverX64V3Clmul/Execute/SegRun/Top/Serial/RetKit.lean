@@ -30,7 +30,7 @@ public section
 /-! ## The conditions of the leaves -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- The result's first word is not `Ok`'s. -/
 theorem tag_ne {j : Nat}

@@ -30,7 +30,7 @@ def epiS : SState :=
     2 0 8 (.label "free")
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The environment of `b127`. -/
 def epiEnv (m0 d : MachineData) : Env :=
@@ -123,7 +123,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {dim : Nat} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {dim : Nat} {m0 : MachineData}
 
 /-- A byte of the entry's stack or return address is mapped at the entry and not the runtime's along the run. -/
 theorem Traj.scratchRet_not_own (c : Env0 rt S σ0 dim m0) {d : DataMem} (ht : Traj rt S σ0 m0 σ d) {p : BitVec 64}
@@ -147,7 +147,7 @@ theorem rtPre_top (c : Env0 rt S σ0 dim m0) {d : MachineData} (ht : Traj rt S �
     rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
     exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hi)) (hS.2.2 i hi)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte the entry had mapped and not the runtime's is none of a fresh block's. -/
 theorem fresh_ne {p q : BitVec 64} (hq : σ0.own q ∨ (m0.dmem.get? q).isNone)
     (hp : (m0.dmem.get? p).isSome ∧ ¬ σ0.own p) : q ≠ p := fun he => by
@@ -174,7 +174,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {dim : Nat} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {dim : Nat} {m0 : MachineData}
 
 /-- The return address's bytes. -/
 theorem ret_scratchRet (c : Env0 rt S σ0 dim m0) {i : Nat} (hi : i < 8) : scratchRet m0 S (rspOf m0 + BitVec.ofNat 64 i) := by

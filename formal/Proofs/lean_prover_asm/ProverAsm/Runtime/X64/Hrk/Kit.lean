@@ -100,20 +100,20 @@ theorem load_word {env : Env} {r off n v : Nat} {a : BitVec 64} (ha : env.base r
   rw [addr_add]
 
 /-- A symbolic load's value. -/
-theorem load_eval [Kraken.Labels] {env : Env} {r off n v : Nat} {a : BitVec 64}
+theorem load_eval [Host] {env : Env} {r off n v : Nat} {a : BitVec 64}
     (ha : env.base r + BitVec.ofNat 64 off = a) (h : WordAt env.mem0 a n v) :
     (Sym.load r off n).eval env = BitVec.ofNat 64 v := by
   simp only [Sym.eval]
   exact load_word ha h
 
 /-- A symbolic load of a saved register. -/
-theorem load_reg [Kraken.Labels] {env : Env} {r off : Nat} {a x : BitVec 64}
+theorem load_reg [Host] {env : Env} {r off : Nat} {a x : BitVec 64}
     (ha : env.base r + BitVec.ofNat 64 off = a) (h : WordAt env.mem0 a 8 x.toNat) :
     (Sym.load r off 8).eval env = x := by
   rw [load_eval ha h, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 /-- A register the return pops: its load's value. -/
-theorem popped [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem popped [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {l : List (Reg64 × Nat)} (hl : AllOf (fun q ↦ S.reg q.1 = some (.load 0 q.2 8)) l) {f : Reg64 → BitVec 64}
     (h : ∀ q ∈ l, (Sym.load 0 q.2 8).eval env = f q.1) : ∀ q ∈ l, m.regs.get64 q.1 = f q.1 := fun q hq ↦ by
   have h1 : S.reg q.1 = some (.load 0 q.2 8) :=
@@ -137,7 +137,7 @@ theorem _root_.ProverAsm.Runtime.WordAt.bytes {d : DataMem} {b x : BitVec 64} {o
   rw [← addr_add, h.byte hi, byteOf, Nat.pow_mul]
 
 /-- The word a walk leaves where it wrote `v`. -/
-theorem word_written [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {r o n : Nat}
+theorem word_written [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {r o n : Nat}
     {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz)) (hle : o + n ≤ sz) {v : Sym}
     (hw : ∀ i < n, findWrite r (o + i) S.mem = some (v, i)) (hv : (v.eval env).toNat < 256 ^ n) :
     WordAt m.dmem (b + BitVec.ofNat 64 o) n (v.eval env).toNat :=

@@ -39,7 +39,7 @@ def minCap (size : Nat) : Nat := if size = 1 then 8 else if size ≤ 1024 then 4
 
 /-- `grow_one`'s precondition with `Layout::array`'s bound: the new capacity's bytes plus the alignment at most
 `2 ^ 63`. -/
-def GrowOnePreForAlloc [Kraken.Labels] (size align : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (h : VecHdr)
+def GrowOnePreForAlloc [Host] (size align : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (h : VecHdr)
     (m : MachineData) : Prop :=
   GrowOnePreFor size rt S σ h m ∧ max (2 * h.cap.toNat) (minCap size) * size + align ≤ 2 ^ 63
 
@@ -61,7 +61,7 @@ public section
 section
 open NativeRustcX64.Sym
 open ProverX64V3Clmul.Pool.Fixups (byteV)
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem byteV_onesL {q : Nat} (hq : q < 16) : byteV env onesL q = 0xFF := by
   have h8 : q / 8 < 2 := by omega
@@ -119,7 +119,7 @@ namespace ProverX64V3Clmul.Execute.SegRun
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 
-variable [Kraken.Labels] {f : Fr}
+variable [Host] {f : Fr}
 
 public section
 

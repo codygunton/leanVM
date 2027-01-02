@@ -115,6 +115,13 @@ variable [Host] {rt : Runtime} {S T off : Nat} {tbs : Nat → BitVec 64} {job : 
   {lines : Nat → BitVec 64 × Nat} {o : MachineState} {m : MachineData} {slot priv : BitVec 64 → Prop} {out : Int64}
   {J₀ I stop : MachineState → Prop} {k ka kf kr N0 : Nat} {κ : SrcKind} [κ.Win] {y : GJob κ}
 
+omit [κ.Win] in
+/-- The site's facts name no stop, and no cause of a refused request. -/
+theorem SrcSite.because {D : Disp} (h : SrcSite D y N0) (short : Prop) (stop : MachineState → Prop) : @SrcSite (Host.because short) { D with stop } κ y N0 := by
+  have a := h.site.because short stop
+  have b : GrowOk { D with stop } y := ⟨h.grow.room, h.grow.cells, h.grow.small, h.grow.fits⟩
+  because_of h at short
+
 /-- **A dispatch of the job of a pass on the window**, from its opening to the end of the site's wait. -/
 theorem dispatch_src (hd : DrainSpecMachine rt S cell off)
     (hA : DispatchAt rt S T tbs off job cell σ lines wp o m slot priv out J₀ I stop)
@@ -122,7 +129,7 @@ theorem dispatch_src (hd : DrainSpecMachine rt S cell off)
     (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr)
     (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka)
     (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf)
-    (hT : ∀ X : SrcCx κ, SrcOk X N0 → TaskRun X k)
+    (hT : ∀ (short : Prop) (X : SrcCx κ), @SrcOk (Host.because short) κ X N0 → @TaskRun (Host.because short) κ X k)
     (hgp : y.gp.Ok) (hg : y.gp.g ≤ 18) (hfit : y.need ≤ 2 ^ 58) (hroom : rt.budget + 640 ≤ S)
     (hn : y.winLen ≤ 2 ^ 64) (hm : Mapped m.dmem y.w y.winLen)
     (hstop : ∀ st, ClaimStop (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → stop st)
@@ -133,7 +140,7 @@ theorem dispatch_src (hd : DrainSpecMachine rt S cell off)
       (∃ σ' lines', DrainEnd S T job 0 y.eff (CellsLate σ wp T tbs off) rt σ tbs off lines m
         { m with dmem := st.data.dmem } σ' lines') ∧ Woken T wp σ.thr m.dmem st.data.dmem) o :=
   dispatch_last hd hA hk hkr hka hkf hgp hg hfit hroom hn hm hstop fun stk mem P =>
-    ⟨(hS stk mem P).site, src_last_run hk hT (hS stk mem P)⟩
+    ⟨(hS stk mem P).site, fun short own _ => @src_last_run (Host.because short) _ _ _ _ _ _ hk (hT short) ((hS stk mem P).because short own)⟩
 
 end
 

@@ -194,7 +194,7 @@ def CutBase (S : Nat) (blk : BitVec 64) (n : Nat) (m0 d : MachineData) : Prop :=
   d.df = false ∧ SameOutside m0.dmem d.dmem (fun p ↦ InRange blk n p ∨ scratch m0 S p)
 
 /-- A cut's base, from its regions. -/
-theorem base_of [Kraken.Labels] {B : Cut} {g : Nat → BitVec 64} {d : MachineData} {ret : BitVec 64}
+theorem base_of [Host] {B : Cut} {g : Nat → BitVec 64} {d : MachineData} {ret : BitVec 64}
     {L : List (BitVec 64 × Nat)} (hR : B.regions g = L) (r : Nat) :
     (B.env g d ret).base r = ((L[r]?).map (·.1)).getD 0 := by
   show ((B.regions g)[r]?.map (·.1)).getD 0 = _
@@ -212,7 +212,7 @@ theorem ofBytes_range (f : Nat → UInt8) (n : Nat) :
       List.length_range, Nat.mul_comm]
 
 /-- A load of a word the memory holds. -/
-theorem load_eq [Kraken.Labels] {env : Env} {r o n : Nat} :
+theorem load_eq [Host] {env : Env} {r o n : Nat} :
     env.load r o n = BitVec.ofNat 64 (wordOf env.mem0 (env.base r + BitVec.ofNat 64 o) n) := by
   unfold Env.load
   rw [ofBytes_natCast, ofBytes_range, BitVec.ofInt_natCast]
@@ -253,7 +253,7 @@ theorem kAt_of_word {d : DataMem} {p v : BitVec 64} (h : wordOf d p 8 = v.toNat)
   simp
 
 /-- A word whose bytes a leaf writes as a value's. -/
-theorem word_write [Kraken.Labels] {env : Env} {Sy : SState} {d' : MachineData}
+theorem word_write [Host] {env : Env} {Sy : SState} {d' : MachineData}
     (hm : Match env Sy d') {r : Nat} {b : BitVec 64} {n : Nat} (hr : env.regions[r]? = some (b, n))
     {o : Nat} (hn : o + 8 ≤ n) {s : Sym} (hw : ∀ u < 8, findWrite r (o + u) Sy.mem = some (s, u)) :
     wordOf d'.dmem (b + BitVec.ofNat 64 o) 8 = (s.eval env).toNat := by
@@ -264,7 +264,7 @@ theorem word_write [Kraken.Labels] {env : Env} {Sy : SState} {d' : MachineData}
     exact this
 
 /-- A word a leaf writes as a value's, or keeps from its cut's known words. -/
-theorem word_known [Kraken.Labels] {env : Env} {Sy : SState} {d' : MachineData}
+theorem word_known [Host] {env : Env} {Sy : SState} {d' : MachineData}
     (hm : Match env Sy d') {r : Nat} {b : BitVec 64} {n : Nat} (hr : env.regions[r]? = some (b, n))
     {o : Nat} (hn : o + 8 ≤ n) {s : Sym}
     (hw : ∀ u < 8, findWrite r (o + u) (Sy.mem ++ Sy.known) = some (s, u)) :

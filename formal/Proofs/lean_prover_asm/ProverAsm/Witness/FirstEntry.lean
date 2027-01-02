@@ -43,7 +43,7 @@ private theorem zero_exec : ∀ k ∈ zeroLabels.map labelKey, k ∉ ((ImageWind
 private theorem once_small : ∀ o ∈ proveImageAll.onces, o.1 ∈ proveImageAll.statics.map (·.1) ∧ o.2 + 4 ≤ 0x4000 := by decide +kernel
 
 section
-variable [Kraken.Labels] {G C : Label → Nat}
+variable [Host] {G C : Label → Nat}
 
 /-- The bytes of the labels with no piece are `0`. -/
 theorem zeroF (hX : InWindows) {l : Label} (hl : l ∈ zeroLabels) {o n : Nat} (hn : o + n ≤ 0x4000) :
@@ -125,7 +125,7 @@ end
 /-! ## The call -/
 
 /-- **The first call**, with Prove's code at `k` and `B` bytes of stack for the library. -/
-@[expose] def bF [Kraken.Labels] (k B : Nat) (G C : Label → Nat) : ProverX64V3Clmul.Shim.Ctx where
+@[expose] def bF [Host] (k B : Nat) (G C : Label → Nat) : ProverX64V3Clmul.Shim.Ctx where
   k := k
   m0 := mX G C
   rt := wrt B
@@ -142,7 +142,7 @@ theorem stack_eqF : ProverX64V3Clmul.Shim.frameSize + (bF k B G C).S = stackX :=
 /-- **The caller's part.** The runtime's invariant does not name the budget. -/
 theorem inputF (hF : HostFacts G C) : ProveInput (bF k B G C) wInput argR := by
   have I := inputX hF
-  exact ⟨I.input, I.output, I.align, I.df, I.rt, I.hole, I.areas, I.out, I.buf, I.outWrap, I.empty, I.got, I.live⟩
+  exact ⟨I.input, I.output, I.align, I.df, I.rt, I.hole, I.areas, I.out, I.buf, I.outWrap, I.got, I.live⟩
 
 /-- **What a first call has at its entry**, on each host with these addresses and with Prove's code at `k`. -/
 theorem premisesF (hF : HostFacts G C) (hX : InWindows) (hk : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code k) :

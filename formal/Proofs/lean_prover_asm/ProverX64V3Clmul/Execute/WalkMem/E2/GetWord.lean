@@ -124,9 +124,8 @@ theorem wordE_of_lanes {d : DataMem} {a : BitVec 64} {v : E}
   rwa [show BitVec.ofNat 64 (8 * 0) = 0#64 from rfl, BitVec.add_zero] at this
 
 section
-variable [Kraken.Labels] {env : Env}
+variable {env : Env}
 
-omit [Host] in
 /-- `cellR`'s value, the cell below `2^32` in RAX. -/
 theorem cellR_eval {wide : Bool} {cell : Nat} (hc : env.regs .rax = BitVec.ofNat 64 cell)
     (hcl : cell < 2 ^ 32) : (cellR wide).eval env = BitVec.ofNat 64 cell := by
@@ -136,7 +135,6 @@ theorem cellR_eval {wide : Bool} {cell : Nat} (hc : env.regs .rax = BitVec.ofNat
     omega
   · exact hc
 
-omit [Host] in
 /-- **`Mem::get`'s test**: `used ≤ cell`, the cell in RAX. -/
 theorem usedCW_eval {wide : Bool} {used cell : Nat} (hu : env.load 2 736 8 = BitVec.ofNat 64 used)
     (hul : used < 2 ^ 64) (hc : env.regs .rax = BitVec.ofNat 64 cell) (hcl : cell < 2 ^ 32) :
@@ -159,7 +157,6 @@ theorem usedCW_eval {wide : Bool} {used cell : Nat} (hu : env.load 2 736 8 = Bit
     rw [hne, Bool.or_false]
     exact decide_eq_decide.mpr (by omega)
 
-omit [Host] in
 /-- The page of the cell in RAX, in 64 bits. -/
 theorem pageW_eval {a : Nat} (h : env.regs .rax = BitVec.ofNat 64 a) (ha : a < 2 ^ 32) :
     (Sym.bin .shr .W64 (.reg .rax) (.lit 16)).eval env = BitVec.ofNat 64 (a / pageCells) := by
@@ -173,7 +170,7 @@ end
 omit [Host] in
 /-- **R14 at a leaf of `Mem::get`'s walks** (`r14S`) from `d`: as at `d`, given R14 the hint
 (region `r` at `a`) unless `nh`. -/
-theorem r14_leaf [Kraken.Labels] {nh : Bool} {d d' : MachineData} {ex : List Region}
+theorem r14_leaf [Host] {nh : Bool} {d d' : MachineData} {ex : List Region}
     {ro : List Nat} {ret : BitVec 64} {S : SState} {r sz : Nat} {a : BitVec 64}
     (hm : Match (c.env d ex ro ret) S d') (hS : S.reg .r14 = some (r14S nh r))
     (hb : (c.env d ex ro ret).regions[r]? = some (a, sz)) (h0 : nh = false → reg d .r14 = a) :

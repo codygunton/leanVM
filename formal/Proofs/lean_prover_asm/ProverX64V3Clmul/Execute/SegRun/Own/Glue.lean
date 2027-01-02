@@ -26,7 +26,7 @@ open ProverX64V3Clmul.Execute.SegRun.Fr (not_own_clean heapish_not_clean)
 variable {A : Type}
 
 /-- Each region of `E` is clean or lies in one of the blocks `bl`. -/
-def RegsOk [Kraken.Labels] (c : Call A) (bl : List (BitVec 64 × Nat)) (E : Env) : Prop :=
+def RegsOk [Host] (c : Call A) (bl : List (BitVec 64 × Nat)) (E : Env) : Prop :=
   ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) →
     Clean c b n ∨ ∃ q ∈ bl, Within b n q
 
@@ -44,7 +44,7 @@ theorem entry_labels : entry.labels = baseLabels := rfl
 /-! ## Ghosts an edge does not give -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem gOf_keep' {σ : List (Nat × Sym)} {j : Nat} (h : σ.lookup j = none) {env : Env} :
     gOf σ env j = env.vars j := by
@@ -135,7 +135,7 @@ theorem rsp_of {B : Cut2} {more : List (Nat × Nat)} (hrs : B.rs = baseRs ++ mor
 
 omit [Host] in
 /-- **The spills' alignment** at any cut whose region 0 is the frame. -/
-theorem align_ok [Kraken.Labels] (he : Entry c) {env : Env} {n : Nat}
+theorem align_ok [Host] (he : Entry c) {env : Env} {n : Nat}
     (h0 : env.regions[0]? = some (c.base, n)) : ∀ q ∈ spillAligned, (q.1.eval env).toNat < q.2 := by
   obtain ⟨h1, h2, h3, h4⟩ := he.rsp_toNat
   have hO : ownFrame = 128 := rfl

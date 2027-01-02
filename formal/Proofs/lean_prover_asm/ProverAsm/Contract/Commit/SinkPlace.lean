@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.DrainCause
 public import ProverAsm.Contract.Commit.SinkPool
 public import ProverAsm.Runtime.Placed
 import ProverAsm.Heavy
@@ -39,7 +40,7 @@ structure PoolSince (D : Disp) (γ : Ghost) (M : DataMem) : Prop where
 - `held`: the job's heap is live;
 - `old`: a live block's byte in `Fresh` is off what the pool's code uses;
 - `src`: what blocks come from is in `Fresh`. -/
-structure JobPlace [Kraken.Labels] {Loc : Type} (D : Disp) (P : SinkParts Loc) : Prop where
+structure JobPlace [Host] {Loc : Type} (D : Disp) (P : SinkParts Loc) : Prop where
   off : ∀ q, JobByte P.J P.H D.mem q → ¬ D.Local q ∧ (D.mem.get? q).isSome ∧ ¬ LocalJob.S0 D q ∧ ¬ D.Barred q ∧
     ∀ w < D.T, ¬ InRange (scratchCell (D.tbs w) D.off) scratchCellBytes q
   fix : ∀ q, JobByte P.J P.H D.mem q → (P.J q → ¬ P.Ro q) → ¬ D.Fixed q
@@ -48,7 +49,7 @@ structure JobPlace [Kraken.Labels] {Loc : Type} (D : Disp) (P : SinkParts Loc) :
   src : ∀ q, LocalJob.S0 D q → P.j.Fresh q
 
 /-- **`JobPlace` on the memory of the call of `drain`**, without the claims' stacks. -/
-structure JobEntry [Kraken.Labels] {Loc : Type} (D : Disp) (P : SinkParts Loc) : Prop where
+structure JobEntry [Host] {Loc : Type} (D : Disp) (P : SinkParts Loc) : Prop where
   reads : HeapReads P.J P.H
   off : ∀ q, JobByte P.J P.H D.m.dmem q → ¬ scratch D.m (D.S + drainFrame) q ∧ ¬ D.Id q ∧ ¬ D.Barred q ∧
     (D.m.dmem.get? q).isSome ∧ ¬ RtMem D.σ D.T D.lines D.m.dmem q ∧
@@ -73,7 +74,7 @@ def SinkFoot {Loc : Type} (D : Disp) (P : SinkParts Loc) (q : BitVec 64) : Prop 
   keeps its blocks; `known`: each other held block was held at the entry;
 - `since`, `ghost`, `rest`: the runtime's state, each worker at rest;
 - `ids`, `same`: the workers' numbers and all memory off `SinkFoot` are as at the entry. -/
-structure SinkLeft [Host] {Loc : Type} (D : Disp) (P : SinkParts Loc)
+structure SinkLeft [Kraken.Labels] {Loc : Type} (D : Disp) (P : SinkParts Loc)
     (steps : Claim → List (DataMem × Loc → DataMem × Loc)) (l0 : Claim → Loc) (Same : DataMem → DataMem → Prop)
     (γ : Ghost) (M : DataMem) (cs : List Claim) (s : DataMem × (Claim → Loc)) : Prop where
   tiles : Tiles D.T D.first D.job.tasks cs
@@ -98,6 +99,23 @@ end
 
 public section
 
+/-- What the claims leave does not name the dispatch's stops. -/
+theorem SinkEnd.toStop [Host] {Loc : Type} {D : Disp} {P : SinkParts Loc} {steps : Claim → List (DataMem × Loc → DataMem × Loc)} {l0 : Claim → Loc} {Same : DataMem → DataMem → Prop}
+    {γ : Ghost} {M : DataMem} (h : SinkEnd D P steps l0 Same γ M) (stop : MachineState → Prop) : SinkEnd { D with stop } P steps l0 Same γ M := by
+  obtain ⟨cs, s, h⟩ := h
+  have a : PoolSince { D with stop } γ M := by
+    have p := h.since
+    because_of p
+  exact ⟨cs, s, by because_of h⟩
+
+/-- The places of the job's bytes name no stop, and no cause of a refused request. -/
+theorem JobPlace.because [Host] {Loc : Type} {D : Disp} {P : SinkParts Loc} (h : JobPlace D P) (short : Prop) (stop : MachineState → Prop) : @JobPlace (Host.because short) Loc { D with stop } P := by
+  because_of h at short
+
+end
+
+public section
+
 /-! ## The runtime's state since the entry -/
 
 section
@@ -116,7 +134,7 @@ theorem PoolSince.view (h : PoolSince D γ M) (he : ∀ q, (M'.get? q).isSome = 
   ⟨h.since.view he, h.gone, h.tok⟩
 
 /-- **One segment of worker `w`** that changes no worker's own blocks and frees no byte. -/
-theorem PoolSince.step [Kraken.Labels] {rt : Runtime} {w : Nat} (h : PoolSince D γ M) (hG : GhostOk rt D.T γ M)
+theorem PoolSince.step [Host] {rt : Runtime} {w : Nat} (h : PoolSince D γ M) (hG : GhostOk rt D.T γ M)
     (hG' : GhostOk rt D.T γ' M') (hw : w < D.T) (hs : GhostStep w γ γ' M M') (htok : γ'.tok = γ.tok)
     (hgone : ∀ q, γ'.gone q → γ.gone q) (hh : ∀ p, InHole p → (M.get? p).isNone → (M'.get? p).isNone) :
     PoolSince D γ' M' where
@@ -178,7 +196,7 @@ theorem JobPlace.byte (J : JobPlace D P) (E : LocalJob.EntryOk D) (hS : PoolSinc
 
 omit [Host] in
 /-- **The premise `fresh` of `TrampOk`.** -/
-theorem JobPlace.fresh [Kraken.Labels] (J : JobPlace D P) (hS : PoolSince D γ M) :
+theorem JobPlace.fresh [Host] (J : JobPlace D P) (hS : PoolSince D γ M) :
     RtFresh P.j γ.rt M ∧ ∀ w < D.T, ∀ q, InWords (γ.tok w) q → P.j.Fresh q := by
   refine ⟨fun q hq ↦ J.src q ?_, fun w hw q hq ↦ J.src q (hS.tok w hw q hq)⟩
   rcases hq with hq | hq | ⟨i, hi, -⟩

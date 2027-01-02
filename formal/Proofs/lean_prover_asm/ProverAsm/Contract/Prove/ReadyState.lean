@@ -88,7 +88,7 @@ theorem HasStatics.mono {I J : Image} (hs : I.Sub J) (h : HasStatics I) : HasSta
 theorem proveImage_statics : HasStatics proveImage := executeImage_statics.mono execute_sub_prove
 
 section
-variable [Kraken.Labels] {I : Image} {rt : Runtime} {σ : RtState} {tb cell : BitVec 64} {off n unit : Nat}
+variable [Host] {I : Image} {rt : Runtime} {σ : RtState} {tb cell : BitVec 64} {off n unit : Nat}
   {R M : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat} {m : MachineData} {d d' : DataMem}
 
 /-! ## The state -/
@@ -425,7 +425,7 @@ theorem ownThread_safe (h : LoadedImage I σ tb off n unit R buf cap m) (hS : Ha
   rintro ⟨r, hr, hq⟩
   exact h.held.cellsOff r hr c hc p hq hin
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The empty scratch has no lines. -/
 theorem no_line (p : BitVec 64) : ¬ InRange (lineBlock scratchEmpty).1 (lineBlock scratchEmpty).2 p := by
   have h0 : (lineBlock scratchEmpty).2 = 0 := rfl

@@ -32,7 +32,7 @@ def preM (values : Array E) (ones : List (Nat × Nat)) (eq : SplitEq) (task j : 
   if j / 2 ^ shiftOf eq ≠ m.block then { Vertical.Message.flush eq m with block := j / 2 ^ shiftOf eq } else m
 
 /-- The loop's facts at a message `m`: `Bs`, `LoopQ` of `m`, `PH`'s accumulators `m`'s sums. -/
-def LPm [Kraken.Labels] (S : Nat) (values : Array E) (ones : List (Nat × Nat)) (eq : SplitEq) (task : Nat)
+def LPm [Host] (S : Nat) (values : Array E) (ones : List (Nat × Nat)) (eq : SplitEq) (task : Nat)
     (m0 : MachineData) (j : Nat) (m : Vertical.Message) : (Nat → BitVec 64) → MachineData → Prop :=
   PH (fun g d => Bs S m0 g d ∧ LoopQ values ones eq task m0 j m g) (msgN m.sums)
 

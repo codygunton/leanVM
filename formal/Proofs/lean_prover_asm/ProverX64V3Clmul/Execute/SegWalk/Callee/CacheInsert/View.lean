@@ -224,7 +224,7 @@ theorem Tbl.put (h : Tbl a ctrl key mp g gm d) (hN : BlkN 16 ctrl g.mask) {I : N
     exact this
 
 /-- **What the search reads.** -/
-theorem Tbl.search [Kraken.Labels] {E : RunCfg} {F rbx rbp : BitVec 64} (h : Tbl a ctrl key mp g gm d) (hb : CBase F a d)
+theorem Tbl.search [Host] {E : RunCfg} {F rbx rbp : BitVec 64} (h : Tbl a ctrl key mp g gm d) (hb : CBase F a d)
     (hN : g.mask ≠ 0 → BlkN 16 ctrl g.mask)
     (hblk : ∀ r ∈ regions 16 ctrl g.mask, COff F a d r.1 r.2) (hU : Frd E F a)
     (hrd : ∀ q, InRegions (regions 16 ctrl g.mask) q → E.Rd d q) :

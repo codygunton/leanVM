@@ -65,7 +65,7 @@ def sysR : DispWake code R → Bool
 end DispWake
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A site's walks to the dispatch's end on the pool's path**, with their checks: the head
 (`H`, its registers `rs`), the lock (`lockS` from `H.pool` to the wake loop's setup `wake0`, the

@@ -22,7 +22,7 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- **The opening's stage**, its code at `k`. `calls` are the calls by which a claim of the recursive prover's jobs can fail. The opening's own jobs allocate nothing. -/
+/-- **The opening's stage**, its code at `k`. `calls` are the calls by which a claim of the recursive prover's jobs can fail. The opening's own jobs allocate nothing. The recursive prover has the C library's end too (`dtorsOf`). -/
 def openStage [Host] (k : Nat) (calls : List LibSite) : Stage :=
   { stageOf code k 0 code.length with libs := allocsOf code k 0 code.length ++ regAllocsOf code k, disps := [⟨Kraken.label! recursiveLabel, calls⟩] }
 

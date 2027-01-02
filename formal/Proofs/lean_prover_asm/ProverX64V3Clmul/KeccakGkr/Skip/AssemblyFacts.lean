@@ -40,13 +40,13 @@ end
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem rspOf_belowPushes (m : MachineData) (d : DataMem) :
     rspOf (belowPushes m d) = rspOf m - 56#64 := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Below the pushes, the scratch stack and the return address are the entry's stack below the
 pushes. -/
 theorem scratchRet_belowPushes {m : MachineData} {d : DataMem} {S : Nat} (hS : 56 ≤ S)
@@ -58,7 +58,7 @@ theorem scratchRet_belowPushes {m : MachineData} {d : DataMem} {S : Nat} (hS : 5
     rspOf_belowPushes, h56]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem scratch_of_belowPushes {m : MachineData} {d : DataMem} {S : Nat} (hS : 56 ≤ S)
     (hst : S ≤ (rspOf m).toNat) {p : BitVec 64} (h : scratchRet (belowPushes m d) (S - 56) p) :
     scratch m S p := by
@@ -115,7 +115,7 @@ theorem SkipRd.wit (h : WitFp p) : SkipRd E M WitFp Keep p :=
   .inr <| .inr <| .inr <| .inr <| .inr <| .inr <| .inr <| .inr <| .inr <| .inr <| .inr <| .inr <|
     .inr <| .inr <| .inr <| .inl h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word of a region `R` reads in a memory that agrees on `R`. -/
 theorem WordAt.of_region {d d' : DataMem} {R : BitVec 64 → Prop}
     (hag : ∀ p, R p → d'.get? p = d.get? p) {a : BitVec 64} {n o v : Nat} (hn : n ≤ 2 ^ 64)
@@ -123,19 +123,19 @@ theorem WordAt.of_region {d d' : DataMem} {R : BitVec 64 → Prop}
     WordAt d' (a + BitVec.ofNat 64 o) 8 v :=
   h.of_agree fun i hi ↦ hag _ (hR _ (inRange_off (by omega) hn))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Mapped.of_region {d d' : DataMem} {R : BitVec 64 → Prop}
     (hag : ∀ p, R p → d'.get? p = d.get? p) {a : BitVec 64} {n : Nat} (hn : n ≤ 2 ^ 64)
     (hR : ∀ p, InRange a n p → R p) (h : Mapped d a n) : Mapped d' a n := fun i hi ↦ by
   rw [hag _ (hR _ (inRange_ofNat hi hn))]
   exact h i hi
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Word `0` of `n` words. -/
 theorem WordsAt.zero {d : DataMem} {a : BitVec 64} {n : Nat} {f : ℕ → BitVec 64} (h : WordsAt d a n f)
     (hn : 0 < n) : WordAt d (a + BitVec.ofNat 64 0) 8 (f 0).toNat := h 0 hn
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A mapped word is the word it holds. -/
 theorem wordAt_wordAt {d : DataMem} {a : BitVec 64} (h : Mapped d a 8) :
     WordAt d a 8 (wordAt d a).toNat :=
@@ -144,7 +144,7 @@ theorem wordAt_wordAt {d : DataMem} {a : BitVec 64} (h : Mapped d a 8) :
     exact (Nat.mod_eq_of_lt (lt_of_lt_of_eq (ProverX64V3Clmul.Pool.GPowers.wordOf_lt d a 8)
       (by norm_num))).symm⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Eight zero bytes are the word `0`. -/
 theorem wordAt_zero {d : DataMem} {a : BitVec 64} (h : ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some 0) :
     WordAt d a 8 0 := by
@@ -157,7 +157,7 @@ theorem wordAt_zero {d : DataMem} {a : BitVec 64} (h : ∀ i < 8, d.get? (a + Bi
 
 /-! ## The tasks' memory -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A round of a step: at most `24`. -/
 theorem round_le (Wt : Layer.LayerWitness) (step s : Nat) : (Wt.rounds step).getD s 0 ≤ 24 := by
   unfold Layer.LayerWitness.rounds
@@ -314,7 +314,7 @@ theorem taskWrap_of {WitInv : DataMem → Prop} {d : DataMem} (hI : SkipInv E M 
   exact ⟨hNfold, hNwp, hNnbp, hNlay, hNrnds, noWrap_sub hNslots (by omega) (by decide), hbox, hbuf,
     hwb, hNgv, hNgp⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The rows fit**: a task below `len · written` has `2 · row + 1` below `2 ^ 64` when the
 model's sizes fit (`SkipInv.rowsIn`). -/
 theorem taskRow_fit {written nb len t : Nat} (ht : t < len * written)

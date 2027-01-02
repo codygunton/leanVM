@@ -16,14 +16,14 @@ open ProverX64V3Clmul.Whir.Chunks
 
 public section
 
-variable [Kraken.Labels] {s : Stop} {J : ChunkJob} {rd : List (BitVec 64 × Nat)} {S : Nat} {entry : Int64} {vt : BitVec 64}
+variable [Host] {s : Stop} {J : ChunkJob} {rd : List (BitVec 64 × Nat)} {S : Nat} {entry : Int64} {vt : BitVec 64}
 
 /-- What `ChunksRun` asks of the state at a claim's entry. -/
 @[expose] def ChunkEntry (S : Nat) (J : ChunkJob) (vt : BitVec 64) (entry : Int64) (s : Stop) : Prop :=
   ClaimOf s.threadCount (J.job vt entry).tasks (claimOf s) ∧
     ClaimPre S (J.job vt entry) (ownCell s) J.ChunkInv J.Bytes (fun _ _ ↦ True) (claimOf s) s.data ∧ GotSeen s.data S
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem reads_in (hRd : ∀ p, J.Rd p → InRegions rd p) {p : BitVec 64} (h : J.Reads p) : InRegions (chunkReads J rd) p := by
   simp only [chunkReads, inRegions_cons]
   rcases h with (h | h | h) | h
@@ -32,7 +32,7 @@ theorem reads_in (hRd : ∀ p, J.Rd p → InRegions rd p) {p : BitVec 64} (h : J
   · exact .inr (.inr (.inl h))
   · exact .inr (.inr (.inr (hRd p h)))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem chunkInv_of (h : (chunkParts J rd s).all (·.2 ()) = true) (hRd : ∀ p, J.Rd p → InRegions rd p) (hs : J.Src s.data.dmem) : J.ChunkInv s.data.dmem := by
   simp only [chunkParts, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true, decide_eq_true_eq] at h
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩ := h

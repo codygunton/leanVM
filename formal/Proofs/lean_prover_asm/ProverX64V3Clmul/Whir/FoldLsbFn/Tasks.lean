@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Whir.FoldLsbFn.Head
 public import ProverX64V3Clmul.Whir.FoldLsbFn.Site
 public import ProverX64V3Clmul.Whir.FnDisp.Alone
 public import ProverX64V3Clmul.Whir.FoldLsb.Run
+import all ProverX64V3Clmul.Whir.FoldLsbFn.Walks
 import ProverAsm.Heavy
 import all ProverX64V3Clmul.Whir.FoldLsbFn.Walks
 
@@ -32,10 +33,10 @@ set_option Elab.async false
 def F0 (m : MachineData) : BitVec 64 := rspOf m - 184#64
 
 /-- What the function writes besides its stack and its buffer: `IN_TASK`, the result. -/
-def Xw [Kraken.Labels] (sc : Scratches) (m : MachineData) (q : BitVec 64) : Prop := InRange (itA sc) 1 q ∨ InRange (reg m .rdi) 24 q
+def Xw [Host] (sc : Scratches) (m : MachineData) (q : BitVec 64) : Prop := InRange (itA sc) 1 q ∨ InRange (reg m .rdi) 24 q
 
 /-- The frame's words that the tail reads, by their offset from RSP: `IN_TASK`'s address, the return address, the caller's registers. -/
-def frameW [Kraken.Labels] (sc : Scratches) (m : MachineData) : List (Nat × BitVec 64) :=
+def frameW [Host] (sc : Scratches) (m : MachineData) : List (Nat × BitVec 64) :=
   [(8, itA sc), (184, word m.dmem (rspOf m)), (176, reg m .rbp), (168, reg m .r15), (160, reg m .r14), (152, reg m .r13), (144, reg m .r12), (136, reg m .rbx)]
 
 /-- **The job's environment**, in the frame, with the buffer `p`. -/
@@ -49,7 +50,7 @@ def envOf (m : MachineData) (p : BitVec 64) : FoldLsbAt where
   xp := reg m .rsi
   rp := reg m .rcx
 
-abbrev jobOf [Kraken.Labels] (m : MachineData) (p : BitVec 64) (xs : List E) (r : E) : Chunks.ChunkJob := foldLsbJob (envOf m p) xs r (xs.length / 2)
+abbrev jobOf [Host] (m : MachineData) (p : BitVec 64) (xs : List E) (r : E) : Chunks.ChunkJob := foldLsbJob (envOf m p) xs r (xs.length / 2)
 
 /-- **The elements made**: each pair of `xs` folded at `r`. -/
 def Made (d : DataMem) (p : BitVec 64) (xs : List E) (r : E) : Prop :=

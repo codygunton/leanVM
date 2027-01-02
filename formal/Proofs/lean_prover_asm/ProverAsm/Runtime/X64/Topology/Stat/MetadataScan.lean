@@ -106,7 +106,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {p : BitVec 64} {n : Nat} {m m' : MachineData}
+variable [Host] {p : BitVec 64} {n : Nat} {m m' : MachineData}
 
 theorem Ctx.kp (h : Ctx p n m) (hk : Kp scanCl m m') : Ctx p n m' :=
   ⟨by rw [hk.regs .rbp rfl]; exact h.hbp, (hk.regs .r15 rfl).trans h.h15, by rw [hk.regs .r14 rfl]; exact h.hn,

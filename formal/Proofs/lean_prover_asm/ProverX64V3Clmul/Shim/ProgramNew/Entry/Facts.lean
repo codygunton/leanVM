@@ -88,7 +88,7 @@ theorem ofNat_beq_zero {a : Nat} (ha : a < 2 ^ 64) :
     rfl
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The test `n = 0` (`testq %r12, %r12`). -/
 theorem n0_eval {env : Env} {x : BitVec 64} (hx : env.load 2 16 8 = x) :
@@ -172,7 +172,7 @@ end
 /-! ## The compiled program and the first instruction -/
 
 /-- A load is the word `wordOf` reads at the region's base. -/
-theorem env_load [Kraken.Labels] (env : Env) (r off n : Nat) :
+theorem env_load [Host] (env : Env) (r off n : Nat) :
     env.load r off n = BitVec.ofNat 64 (wordOf env.mem0 (env.base r + BitVec.ofNat 64 off) n) := by
   rw [Env.load, ofBytes_natCast, BitVec.ofInt_natCast, ProverAsm.Runtime.LibcWitness.wordOf_eq_ofBytes]
   congr 3

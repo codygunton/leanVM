@@ -121,7 +121,7 @@ theorem apply_clmul_hi (x y : BitVec 64) :
     BinOp.apply .clmulhi .W64 x y = hi (BitVec.clmul x y) := by
   simp [BinOp.apply, hi, ext, Width.bits]
 
-variable [Kraken.Labels] (env : Env)
+variable [Host] (env : Env)
 
 /-- The values row `i`'s lane `j` reads: the row's words `a`, the split constants' `sp`, Barrett's
 third word `b2` and the modulus' words `md`. -/
@@ -221,7 +221,7 @@ theorem slots_poly (l r : ℕ → BitVec 64) :
   simp only [toPoly_xor', toPoly_clmul]
   ring
 
-variable [Kraken.Labels] {env : Env} {lS rS : ℕ → ℕ → Sym}
+variable [Host] {env : Env} {lS rS : ℕ → ℕ → Sym}
 
 theorem eval_slotS (op : BinOp) (ho : op = .clmul ∨ op = .clmulhi) {t e : ℕ} (ht : t < 5)
     {l r : ℕ → BitVec 64} (hl : ∀ a < 3, (lS a e).eval env = l a)
@@ -256,13 +256,13 @@ theorem eval_accOut {acc : Sym} {t w : ℕ} (ht : t < 5) {l r : ℕ → ℕ → 
   · rw [h1 _ (.inl rfl), h2 _ (.inl rfl), lo_xor]; rfl
   · rw [h1 _ (.inr rfl), h2 _ (.inr rfl), hi_xor]; rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A register's two lanes added, as a polynomial. -/
 theorem toPoly_ymmSum (a : Ymm) :
     toPoly (Ymm.sum a) = toPoly (a 0) + X ^ 64 * toPoly (a 1) + (toPoly (a 2) + X ^ 64 * toPoly (a 3)) := by
   rw [Ymm.sum, toPoly_xor', toPoly_append, toPoly_append]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **An iteration adds its four entries' products to the accumulator's polynomial**: in slot `t`,
 lane `0` (words `0`, `1`) gets entries `0` and `1`'s slot, lane `1` entries `2` and `3`'s. -/
 theorem accPoly_step {acc acc' : ℕ → Ymm} {l r : ℕ → ℕ → BitVec 64}

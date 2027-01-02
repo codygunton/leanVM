@@ -58,7 +58,7 @@ variable [Host] {D : Disp} {x : BrArgs} {k ka kf kr N0 : Nat} {c : Claim} {m0 : 
 
 omit [Host] in
 /-- A task's registers at a leaf of a walk that keeps them. -/
-theorem Task.leaf [Kraken.Labels] {env : Env} {S : SState} {m m1 : MachineData} (h : Task x i (reg m))
+theorem Task.leaf [Host] {env : Env} {S : SState} {m m1 : MachineData} (h : Task x i (reg m))
     (hm : Match env S m1) (he : ∀ r, env.regs r = reg m r) {rs : List (Reg64 × Sym)} (hr : regsOk rs S = true)
     (hs : ∀ w ∈ keepRs, w ∈ rs) : Task x i (reg m1) := by
   have g : ∀ r, (r, Sym.reg r) ∈ keepRs → reg m1 r = reg m r := fun r hin =>

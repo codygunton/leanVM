@@ -23,7 +23,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
 @[expose] public section
 
 /-- **A pool at the build's end**: it is ready, with its placement, and `IN_TASK` is clear. -/
-def PoolUpAt2656 [Kraken.Labels] (tb : BitVec 64) (tlsOff : Nat) (m : MachineData) : Prop :=
+def PoolUpAt2656 [Host] (tb : BitVec 64) (tlsOff : Nat) (m : MachineData) : Prop :=
   ∃ σ T pool wp sc, sc.tbs 0 = tb ∧ sc.off = tlsOff ∧ PoolReady σ T pool wp (tb + addrOf workerIdDtpoffLabel) sc m.dmem ∧
     PoolPlacementAt σ T pool wp (tb + addrOf workerIdDtpoffLabel) sc m.dmem ∧ ProverAsm.Runtime.WordAt m.dmem (tb + addrOf inTaskDtpoffLabel) 1 0
 

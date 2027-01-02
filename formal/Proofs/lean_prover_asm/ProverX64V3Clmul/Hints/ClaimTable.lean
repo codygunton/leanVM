@@ -21,7 +21,7 @@ open ProverAsm.Statement.TranscriptTier (Region)
 @[expose] public section
 
 /-- **`TABLE` and the shared blocks `F` against a claim's bytes** and the job's bytes `Z` (`OnceCell.Z`: the pages), in the memory `d` of its entry (see the module's docstring). -/
-structure ClaimTable [Kraken.Labels] (F : List Region) (S : Nat) (R W Z : BitVec 64 → Prop) (m : MachineData) (d : DataMem) : Prop where
+structure ClaimTable [Host] (F : List Region) (S : Nat) (R W Z : BitVec 64 → Prop) (m : MachineData) (d : DataMem) : Prop where
   /-- The claim's own bytes are off `TABLE`. -/
   off : ∀ q, R q ∨ W q ∨ scratchRet m S q → ¬ InRange (addrOf tableLabel) tableBytes q
   got : GotApart (addrOf tableLabel) tableBytes
@@ -47,13 +47,13 @@ private theorem byte_of {d : DataMem} {a q : BitVec 64} {n : Nat} (h : Mapped d 
   have := h _ hq
   rwa [at_off] at this
 
-private theorem not_got [Kraken.Labels] {a q : BitVec 64} {n : Nat} (h : GotApart a n) {l : Label} (hl : l ∈ runtimeSyms) (hq : InRange (gotAddr l) 8 q) : ¬ InRange a n q := fun ha ↦
+private theorem not_got [Host] {a q : BitVec 64} {n : Nat} (h : GotApart a n) {l : Label} (hl : l ∈ runtimeSyms) (hq : InRange (gotAddr l) 8 q) : ¬ InRange a n q := fun ha ↦
   h l hl _ hq (by rwa [at_off])
 
 namespace ClaimTable
 
 section
-variable [Kraken.Labels] {F : List Region} {S : Nat} {R W Z : BitVec 64 → Prop} {m : MachineData} {d : DataMem}
+variable [Host] {F : List Region} {S : Nat} {R W Z : BitVec 64 → Prop} {m : MachineData} {d : DataMem}
 
 /-- Each byte that the claim's ghost memory shares with the machine's is mapped. -/
 theorem base (h : ClaimTable F S R W Z m d) {q : BitVec 64} (hq : GBase S R W (tableCellZ Z).B m q) : (d.get? q).isSome := by
@@ -110,7 +110,7 @@ theorem runAt (h : ClaimTable F S0 R W Z m d) (hS : rt.budget ≤ S) (P : Machin
 theorem start (rt : Runtime) {st : MachineState} (h : ClaimTable F S0 R W Z m st.data.dmem)
     (hgot : ∀ l ∈ runtimeSyms, WordAt st.data.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat ∧ NoWrap (gotAddr l) 8)
     (hgp : runtimeSyms.Pairwise fun l l' ↦ Apart (gotAddr l) 8 (gotAddr l') 8)
-    (hF : ∀ b ∈ F, Mapped st.data.dmem b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 61 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64)
+    (hF : ∀ b ∈ F, Mapped st.data.dmem b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 56 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64)
     (hFp : F.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) (hFo : ∀ q, InWords F q → ¬ GBase S0 R W (tableCellZ Z).B m q) (hFg : ∀ b ∈ F, GotApart b.1 b.2) :
     ∃ (g : DataMem) (σ : RtState), OSim (tableCellZ Z) F S0 tb R W m .closed ⟨{ st.data with dmem := g }, st.pc⟩ st [] ∧
       RtAt (ghostRt rt S0 tb R W (tableCellZ Z).B m) σ g ∧ σ.live = F ∧ DlogTableAt σ g none ∧

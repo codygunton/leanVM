@@ -121,21 +121,21 @@ theorem byteOf_step (x b : BitVec 64) (s : Nat) {t : Nat} (ht : t < 8) :
       if t = 0 then byteOf (Sym.bytesOf x s 1) 0 else byteOf b (t - 1) :=
   byteOf_add_shl _ _ (bytesOf1_lt x s) ht
 
-theorem eval_shl8 [Kraken.Labels] (env : Env) (a : Sym) :
+theorem eval_shl8 [Host] (env : Env) (a : Sym) :
     (Sym.bin .shl .W64 a (.lit 8)).eval env = a.eval env <<< 8 := by
   show BinOp.apply .shl .W64 (a.eval env) (BitVec.ofNat 64 8) = _
   simp only [BinOp.apply, low_W64, ext_W64, shiftCount_8]
 
-theorem eval_add [Kraken.Labels] (env : Env) (a b : Sym) :
+theorem eval_add [Host] (env : Env) (a b : Sym) :
     (Sym.bin .add .W64 a b).eval env = a.eval env + b.eval env := by
   show BinOp.apply .add .W64 (a.eval env) (b.eval env) = _
   simp only [BinOp.apply, low_W64, ext_W64]
 
-theorem eval_bytes [Kraken.Labels] (env : Env) (j s n : Nat) :
+theorem eval_bytes [Host] (env : Env) (j s n : Nat) :
     (Sym.un (.bytes s n) .W64 (.var j)).eval env = Sym.bytesOf (env.vars j) s n := rfl
 
 /-- **`cat12 a b`'s bytes**: bytes `4` to `7` of `a`, then bytes `0` to `3` of `b`. -/
-theorem byteOf_cat12 [Kraken.Labels] (env : Env) (a b : Nat) {t : Nat} (ht : t < 8) :
+theorem byteOf_cat12 [Host] (env : Env) (a b : Nat) {t : Nat} (ht : t < 8) :
     byteOf ((cat12 a b).eval env) t =
       if t < 4 then byteOf (env.vars a) (t + 4) else byteOf (env.vars b) (t - 4) := by
   unfold cat12
@@ -147,7 +147,7 @@ theorem byteOf_cat12 [Kraken.Labels] (env : Env) (a b : Nat) {t : Nat} (ht : t <
 
 /-- **The copy's two words** from a leaf whose writes over the frame's 16 bytes from `o` are the
 copy of `a`, `b` (`copyAt`): `a`'s 8 bytes, then `b`'s. -/
-theorem copy12_of_match [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
+theorem copy12_of_match [Host] {env : Env} {S : SState} {m : MachineData}
     (hm : Match env S m) {base : BitVec 64} {n o a b : Nat} (hb : env.regions[0]? = some (base, n))
     (hn : o + 16 ≤ n) (hc : copyAt S o a b = true) :
     (∀ i < 8, m.dmem.get? (base + BitVec.ofNat 64 (o + i)) = some (byteOf (env.vars a) i)) ∧

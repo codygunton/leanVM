@@ -101,7 +101,7 @@ theorem exOk_putEx {X : PCtx} {a3 v32 : Nat} (hex : X.ex = putEx a3 v32) : ExOk 
 
 omit [Host] in
 /-- A `u32` truncation of a number. -/
-theorem trunc_val [Kraken.Labels] {env : Env} {e : Sym} {x : Nat}
+theorem trunc_val [Host] {env : Env} {e : Sym} {x : Nat}
     (h : e.eval env = BitVec.ofNat 64 x) :
     (Sym.un .trunc .W32 e).eval env = BitVec.ofNat 64 (x % 2 ^ 32) := by
   apply BitVec.eq_of_toNat_eq
@@ -117,7 +117,7 @@ theorem zext_state (cs : ProverAsm.Model.Execute.CellState) :
 
 omit [Host] in
 /-- A `u32` shifted right by 16. -/
-theorem shr16_val [Kraken.Labels] {env : Env} {c : Sym} {t : Nat} (hc : Lo32 env c t)
+theorem shr16_val [Host] {env : Env} {c : Sym} {t : Nat} (hc : Lo32 env c t)
     (ht : t < 2 ^ 32) :
     (Sym.bin .shr .W32 c (.lit 16)).eval env = BitVec.ofNat 64 (t / 65536) := by
   apply BitVec.eq_of_toNat_eq
@@ -274,7 +274,7 @@ theorem w2_tests (HL : LPre X fr2 cellOs) (hv : v32 % 2 ^ 32 = X.t) {g : Nat →
     ltF_eval lx (lo32_u32v (show (sl2.envAt k g d).vars 43 = _ from hg.own3) o3) (by omega) o3⟩
 
 omit [Host] in
-theorem lo32_toNat [Kraken.Labels] {env : Env} {e : Sym} {t : Nat} (h : Lo32 env e t)
+theorem lo32_toNat [Host] {env : Env} {e : Sym} {t : Nat} (h : Lo32 env e t)
     (ht : t < 2 ^ 32) : ((e.eval env).setWidth 32).toNat = t := by
   have h' : (e.eval env).setWidth 32 = BitVec.ofNat 32 t := h
   rw [h', BitVec.toNat_ofNat, Nat.mod_eq_of_lt ht]

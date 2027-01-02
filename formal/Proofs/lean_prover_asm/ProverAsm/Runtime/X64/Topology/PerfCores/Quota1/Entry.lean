@@ -77,7 +77,7 @@ variable [Host] {rt : Runtime} {S S' k : Nat} {σ0 σ : RtState} {tb : BitVec 64
 
 omit [Host] in
 /-- The words of a result in the frame, added to those kept. -/
-theorem Cr.addRes [Kraken.Labels] {L : List Blk} {v : JV} {m : MachineData}
+theorem Cr.addRes [Host] {L : List Blk} {v : JV} {m : MachineData}
     (h : Cr rt S σ0 tb R m0 8 σ L (pW C P E D Q N u.ws) m)
     (h1 : WordAt m.dmem (HashSet.fr fsz m0 + BitVec.ofNat 64 328) 8 v.cr.toNat)
     (h2 : WordAt m.dmem (HashSet.fr fsz m0 + BitVec.ofNat 64 336) 8 v.M.toNat)
@@ -153,6 +153,9 @@ theorem find_res (hs : FindMountSpec rt S' tb) (he : Ent rt S σ0 tb m0) (hS : f
     · exact (hC1.reorder (mnt_perm (v := v)).symm).addRes (v := v) (by rw [show v.cr.toNat = n from hx]; exact w1) w2
         (by rw [show v.K.toNat = n from hx]; exact w3) w4 (by rw [show v.rl.toNat = b - a from hy]; exact w5)
 
+-- Both forms of the word at 40 occur. A build without kernel checks takes the first for each and would report the second.
+set_option linter.unusedTactic false in
+set_option linter.unreachableTactic false in
 /-- **After a mount point's function.** -/
 theorem e1452_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hex : FsExistsSpec rt S' tb) (hcp : MemcpySpec rt S')
     (hre : ReserveStdSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)

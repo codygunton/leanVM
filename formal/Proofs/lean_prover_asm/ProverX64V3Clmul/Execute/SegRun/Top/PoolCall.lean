@@ -28,7 +28,7 @@ open NativeRustcX64 ProverAsm.Runtime
 
 public section
 
-variable [Kraken.Labels] {I J : Image} {S : Nat} {σ : RtState} {tb : BitVec 64} {off : Nat} {m : MachineData}
+variable [Host] {I J : Image} {S : Nat} {σ : RtState} {tb : BitVec 64} {off : Nat} {m : MachineData}
 
 theorem cells_sub (hs : J.Sub I) : J.cells tb ⊆ I.cells tb := fun r hr ↦ by
   obtain ⟨l, hl, rfl⟩ := List.mem_map.1 hr
@@ -83,7 +83,7 @@ def PoolCall [Host] (c : Ctx) (cell : BitVec 64) (off Sd : Nat) : Prop :=
       ∀ q, c.E.writes c.m0 q ↔ ColdWr (c.σ0.tls 0) c.threads off line q
 
 /-- The call with the write set `W` in its environment. -/
-def Ctx.withW [Kraken.Labels] (c : Ctx) (W : BitVec 64 → Prop) : Ctx := { c with E := ExecOnce.topoEnv W }
+def Ctx.withW [Host] (c : Ctx) (W : BitVec 64 → Prop) : Ctx := { c with E := ExecOnce.topoEnv W }
 
 end
 

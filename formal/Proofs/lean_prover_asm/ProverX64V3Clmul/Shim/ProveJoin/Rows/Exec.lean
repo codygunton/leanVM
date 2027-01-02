@@ -83,7 +83,7 @@ def poolOf (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) 
 
 /-- **The whole stack of the call entered at `mx`**, `S` bytes below its RSP with its return address, at a state `m` of the body: it is data memory, and none of it is the runtime's, in a live heap block, or a GOT
 slot. The body and its callees write their frames there. RSP is as at the entry, `8` modulo `16`; the stack begins above address `8`, which is the buffer's address in an empty `Vec`. -/
-structure FrameKept [Kraken.Labels] (S : Nat) (mx : MachineData) (σ' : RtState) (m : MachineData) : Prop where
+structure FrameKept [Host] (S : Nat) (mx : MachineData) (σ' : RtState) (m : MachineData) : Prop where
   rule : (rspOf mx).toNat % 16 = 8
   stack : StackOk {m with regs := mx.regs} S
   low : S + 8 ≤ (rspOf mx).toNat
@@ -99,25 +99,25 @@ structure FrameKept [Kraken.Labels] (S : Nat) (mx : MachineData) (σ' : RtState)
 - `places`: where the pool and its threads are (`PoolPlaces`), with two threads or more.
 
 It does not say that what the program only reads is off what the threads only read: the linker can make one `tls_index` for both. -/
-structure ImageKept [Kraken.Labels] (mx : MachineData) (tb cell : BitVec 64) (σ' : RtState) (T' : Nat) (pool' wp' : BitVec 64) (sc' : Scratches) (m : MachineData) : Prop where
+structure ImageKept [Host] (mx : MachineData) (tb cell : BitVec 64) (σ' : RtState) (T' : Nat) (pool' wp' : BitVec 64) (sc' : Scratches) (m : MachineData) : Prop where
   same : ∀ q, FixedByte q → m.dmem.get? q = mx.dmem.get? q
   off : ∀ q, InRegions ((proveImageAll.fixed ++ proveImageAll.writable) ++ proveImageAll.cells tb) q → (m.dmem.get? q).isSome ∧ ¬ σ'.own q ∧ ∀ b ∈ σ'.live, ¬ InRange b.1 b.2 q
   threads : ∀ i < T', ∀ q, TlsByte sc' i q → ¬ FixedByte q
   places : 2 ≤ T' → PoolPlaces σ' T' pool' wp' cell sc' m.dmem
 
 /-- **What the call entered at `mx` may change up to a cut**: its stack, the runtime's memory, unmapped memory, the statics and the pool (`ReturnW`), the result, the two arguments' structures and the blocks that the call takes. -/
-def ExecWrites [Kraken.Labels] (S : Nat) (σ : RtState) (cold : Option Nat) (T : Nat) (pool wp tb : BitVec 64) (sc : Scratches) (ebl kbl : List HeapBlock) (mx : MachineData) (p : BitVec 64) : Prop :=
+def ExecWrites [Host] (S : Nat) (σ : RtState) (cold : Option Nat) (T : Nat) (pool wp tb : BitVec 64) (sc : Scratches) (ebl kbl : List HeapBlock) (mx : MachineData) (p : BitVec 64) : Prop :=
   scratch mx S p ∨ σ.own p ∨ (mx.dmem.get? p).isNone ∨ ReturnW σ tb (poolOf cold T pool wp sc) mx.dmem p ∨
     InRegions ((reg mx .rdi, 296) :: (reg mx .rdx, 296) :: (reg mx .rcx, 24) :: (ebl ++ kbl)) p
 
 /-- A byte of `gpow`'s tables: of their static, or of one of their two blocks. -/
-def PowByte [Kraken.Labels] (d : DataMem) (q : BitVec 64) : Prop := InRange (addrOf gPowTablesLabel) 56 q ∨ InRegions (gPowBlocks d) q
+def PowByte [Host] (d : DataMem) (q : BitVec 64) : Prop := InRange (addrOf gPowTablesLabel) 56 q ∨ InRegions (gPowBlocks d) q
 
 /-- **The call's own memory is apart from what it shares**, at a state `m` of the call entered at `mx`, which holds the blocks `own`:
 
 - `mine`: a byte of the stack or of a held block is none that a dispatch reads, none of the pool's threads' words or of `IN_TASK`, and none of `gpow`'s tables;
 - `powers`: `gpow`'s tables are data memory, and no code after the build changes them: they are none of the runtime's, of the scratches', or of the pool's and its threads' memory. -/
-structure ApartKept [Kraken.Labels] (S : Nat) (mx : MachineData) (σ' : RtState) (T' : Nat) (pool' wp' tb cell : BitVec 64) (sc' : Scratches) (own : List (BitVec 64 × Nat)) (m : MachineData) : Prop where
+structure ApartKept [Host] (S : Nat) (mx : MachineData) (σ' : RtState) (T' : Nat) (pool' wp' tb cell : BitVec 64) (sc' : Scratches) (own : List (BitVec 64 × Nat)) (m : MachineData) : Prop where
   mine : ∀ q, scratchRet mx S q ∨ InRegions own q → ¬ DispatchReads pool' wp' T' cell m.dmem q ∧ ¬ WorkerMem σ' wp' T' sc'.tbs m.dmem q ∧ (∀ i < T', ¬ TlsByte sc' i q) ∧
     q ≠ tb + addrOf inTaskDtpoffLabel ∧ (2 ≤ T' → ¬ ThreadRo q) ∧ ¬ PowByte m.dmem q
   powers : ∀ q, PowByte m.dmem q → (m.dmem.get? q).isSome ∧ ¬ σ'.own q ∧ ¬ InRegions (sc'.regions T') q ∧ ¬ PoolMem pool' wp' T' m.dmem q ∧ (2 ≤ T' → ¬ LateMem σ' T' sc'.tbs q) ∧
@@ -134,7 +134,7 @@ call takes.
 - `source`: what the code may change from here on, it may change at the entry;
 - `taken`, `offLines`, `own`: the held blocks are in their places, none is a block that the caller keeps, and none is a scratch's lines, which a dispatch may take;
 - `frame`, `image`, `apart`: the call's stack and the linked file's objects are in their places, and the call's own memory is apart from what it shares. -/
-structure ExecKept [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (cold : Option Nat) (T : Nat) (pool wp tb cell : BitVec 64) (off : Nat) (sc : Scratches) (ebl kbl : List HeapBlock)
+structure ExecKept [Host] (rt : Runtime) (S : Nat) (σ : RtState) (cold : Option Nat) (T : Nat) (pool wp tb cell : BitVec 64) (off : Nat) (sc : Scratches) (ebl kbl : List HeapBlock)
     (mx : MachineData) (σ' : RtState) (T' : Nat) (pool' wp' : BitVec 64) (sc' : Scratches) (own : List (BitVec 64 × Nat)) (δ : Nat) (m : MachineData) : Prop where
   rsp : rspOf m = xf mx 0 - BitVec.ofNat 64 δ
   df : m.df = false
@@ -167,13 +167,14 @@ def Views (own : List (BitVec 64 × Nat)) (W : Witness) (q : BitVec 64) (a : Bal
       | some p => a.colBufs.getD i 0 = off q (8 * p.index)
       | none => Held own (a.colBufs.getD i 0) (8 * (a.cols.getD i []).length)
 
-/-- **The commitment that the opening takes**, still there: the stack `q` in its `Vec` at 1824, with the words of the specification's stack; the `ProverData`, the out-of-domain claim and the sizes at 2192; their
+/-- **The commitment that the opening takes**, still there: the stack `q` in its `Vec` at 1824, with the words of the specification's stack, whole lanes as many as the layout has, so each column that the layout places is in the buffer; the `ProverData`, the out-of-domain claim and the sizes at 2192; their
 buffers held; and the plan that the `ProverData` was made with, for `T` threads (`DataBacking`), from which the opening rebuilds rows. -/
 def CommitmentKept (own : List (BitVec 64 × Nat)) (T : Nat) (x : ProverAsm.Statement.Input) (W : Witness) (z : List E × E) (mx : MachineData) (q : BitVec 64) (stack : List K) (bufs : DataBufs) (zb : BitVec 64)
     (m : MachineData) : Prop :=
   ProverAsm.Model.OrchA.StackCut stack.toArray W.stack W.layout.stackLog ∧ VecKAt m.dmem (xf mx 1824) q stack ∧ Held own q (8 * stack.length) ∧
     ProverAsm.Contract.Whir.CommittedAt m.dmem (xf mx 2192) bufs W.layout.stackLog x.rho stack zb z.1 z.2 ∧ Held own zb (24 * z.1.length) ∧ (∀ b ∈ dataBlocks bufs m.dmem (xf mx 2192), b ∈ own) ∧
-    Deployment.C4.Target.DataBacking m.dmem (xf mx 2192) T W.layout.stackLog x.rho stack
+    Deployment.C4.Target.DataBacking m.dmem (xf mx 2192) T W.layout.stackLog x.rho stack ∧
+    stack.length = W.layout.stackLanes * 2 ^ (W.layout.stackLog - 6)
 
 /-! ### The words of the frame that the code after the bus reads -/
 
@@ -192,8 +193,9 @@ def LiveBlocks.all (b : LiveBlocks) (n : Nat) : List (BitVec 64 × Nat) := (b.sp
 open ProverX64V3Clmul.DropGlue (vecFree vecVecFree vecVecReads VecOk) in
 /-- **The words of the frame that the code from the bus to the return still reads**, and that no other clause of a cut names, for the call entered at `mx`:
 
-- `spans`, `slices`: the tables' spans, the slices of the columns, and their number;
-- `owners`, `columns`, `layout`: the three owners' `Vec`s, the two `Vec`s of virtual columns and the `Layout`, each with the blocks that its drop frees. The `Layout` is the witness's;
+- `spans`, `slices`, `aligned`: the tables' spans, the slices of the columns, whose array is aligned, and their number;
+- `owners`, `columns`, `layout`: the three owners' `Vec`s, the two `Vec`s of virtual columns and the `Layout`, each with the blocks that its drop frees. The `Layout` is the one that `layout_of` makes for the witness (`layoutOf_live`): its
+  placements are the witness's, but it has none for a column on a slot of `q_keccak` (`stackedPlacements`);
 - `virtual`: a column that is not committed has a block of its own among `columns`;
 - `shape`: the three numbers that `Witness::from_committed` takes;
 - `input`: the limbs of the public input, `result`: the result's address;
@@ -201,17 +203,30 @@ open ProverX64V3Clmul.DropGlue (vecFree vecVecFree vecVecReads VecOk) in
 structure LiveWords [Kraken.Labels] (own others : List (BitVec 64 × Nat)) (x : ProverAsm.Statement.Input) (W : Witness) (a : BalanceArgs) (mx : MachineData) (b : LiveBlocks) (m : MachineData) : Prop where
   spans : WordAt m.dmem (xf mx 96) 8 b.spans.toNat ∧ PairsAt m.dmem b.spans ProverAsm.Model.Bus.Balance.tableSpans
   slices : WordAt m.dmem (xf mx 120) 8 b.slices.toNat ∧ WordAt m.dmem (xf mx 144) 8 a.cols.length ∧ ColsAt m.dmem b.slices a.colBufs a.cols
+  aligned : b.slices.toNat % 8 = 0
   owners : b.owners.map (·.1) = (List.range 3).flatMap fun s ↦ vecFree m.dmem (xf mx (1264 + 24 * s))
   columns : b.columns.map (·.1) = vecVecFree m.dmem (xf mx 1848) ++ vecVecFree m.dmem (xf mx 1872) ∧ VecOk m.dmem (xf mx 1848) ∧ VecOk m.dmem (xf mx 1872) ∧
     ∀ r ∈ vecVecReads m.dmem (xf mx 1848) ++ vecVecReads m.dmem (xf mx 1872), ∃ c ∈ b.columns, Shim.Drop.Within r.1 r.2 c.1 c.2
   virtual : ∀ i < a.cols.length, W.layout.placements.getD i none = none → (∃ n, (a.colBufs.getD i 0#64, n) ∈ b.columns) ∧
     ∀ j < i, W.layout.placements.getD j none = none → a.colBufs.getD j 0#64 ≠ a.colBufs.getD i 0#64
-  layout : ProverAsm.Contract.Bus.Callees.LayoutIn m.dmem (xf mx 1896) b.layout b.L ∧ b.L.placements = W.layout.placements ∧ b.L.taus.toList = W.layout.tableLogHeights ∧ b.L.rows.toList = W.rows
+  layout : ProverAsm.Contract.Bus.Callees.LayoutIn m.dmem (xf mx 1896) b.layout b.L ∧ b.L.placements = ProverAsm.Model.Witness.Columns.stackedPlacements W.layout ∧ b.L.taus.toList = W.layout.tableLogHeights ∧ b.L.rows.toList = W.rows
   shape : WordAt m.dmem (xf mx 2112) 8 (ProverAsm.Model.Orch.shape (W.rows.getD LeanVM.Protocol.Verifier.opKeccak 0)).nLog ∧ WordAt m.dmem (xf mx 2120) 8 (ProverAsm.Model.Orch.shape (W.rows.getD LeanVM.Protocol.Verifier.opKeccak 0)).depth ∧
     WordAt m.dmem (xf mx 2128) 8 (W.rows.getD LeanVM.Protocol.Verifier.opKeccak 0)
   input : ∀ p ∈ [(912, 0), (1336, 1), (128, 3), (904, 4)], WordAt m.dmem (xf mx p.1) 8 ((ProverAsm.Statement.publicInputWords x.input).getD p.2 0)
   result : WordAt m.dmem (xf mx 1816) 8 (reg mx .rdi).toNat
   held : (∀ c ∈ b.all a.cols.length, c ∈ own) ∧ (b.all a.cols.length).Nodup ∧ others.Nodup ∧ ∀ c ∈ others, c ∉ b.all a.cols.length
+
+/-- **The model's `Layout` of a witness meets the clause `layout` of `LiveWords`**: `layout_of`, at the witness's sizes and rows. -/
+theorem layoutOf_live {prog : LeanIsaProgram} {input : PublicInput} {t : LeanVM.Semantics.Execution prog} {W : Witness} (hW : witness? prog input t = some W) :
+    let L := ProverAsm.Model.Layout.layoutOf W.layout.logBytecode W.layout.logMemory (ProverAsm.Model.OrchA.rowsVec W.rows)
+    L.placements = ProverAsm.Model.Witness.Columns.stackedPlacements W.layout ∧ L.taus.toList = W.layout.tableLogHeights ∧ L.rows.toList = W.rows := by
+  have h := ProverAsm.Model.OrchA.buildLayout_of_witness hW
+  obtain ⟨hlen, hm, -⟩ := ProverAsm.Model.Layout.buildLayout_some h
+  have hr := ProverAsm.Model.OrchA.toList_rowsVec hlen
+  rw [← hr] at h
+  obtain ⟨h1, -, -, -, h5, -⟩ := ProverAsm.Model.Layout.layoutOf_eq h
+  rw [hm]
+  exact ⟨h5, h1, hr⟩
 
 /-- **The blocks that the opening takes**, at the state `m`: the transcript's, the commitment's, and each held block at the stack `q` or at the out-of-domain point `zb`. -/
 def takenLater (own : List (BitVec 64 × Nat)) (h : ProverAsm.Statement.TranscriptTier.PsHeap) (bufs : DataBufs) (q zb : BitVec 64) (mx m : MachineData) : List (BitVec 64 × Nat) :=
@@ -245,7 +260,7 @@ def FromExecution [Host] (jobs : List LibSite → Prop) (hi : Nat)
     (Hm : DataMem → BitVec 64 → Prop) szs secs sp sq sv (Sw So cd : Nat), ProverAsm.Contract.Prove.PlacedCode.RunCode cd → ListPlaced → MorePlaced → ProveLink → LayoutSecs szs secs sp sq sv →
     ProveLibraryDf b.rt b.S Sw So tb cell off → b.rt.budget + 68736 ≤ Sw → ProveModel C Rel x → ∀ σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc,
     AtProveExecution C b tb cell off Hm x σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc →
-    ∀ (r : Nat → MachineState) (i : Nat), ProverX64V3Clmul.DispKit.Trace r → r i = ⟨mx, Kraken.label! ProverAsm.Contract.Prove.proveExecutionLabel⟩ → ∃ j, i ≤ j ∧ (Cut cd x b.rt (b.S - 1024) σ cold T pool wp tb cell off sc ebl kbl mx (r j) ∨
+    ∀ (r : Nat → MachineState) (i : Nat), ProverX64V3Clmul.DispKit.Trace r → (r 0).data.fsBase = Host.tp → r i = ⟨mx, Kraken.label! ProverAsm.Contract.Prove.proveExecutionLabel⟩ → ∃ j, i ≤ j ∧ (Cut cd x b.rt (b.S - 1024) σ cold T pool wp tb cell off sc ebl kbl mx (r j) ∨
       FrontErr (warmHold σ tb T pool wp sc mx.dmem) C b.rt (execStack b) cd σ x program e ks ebl kbl x.rho mx (r j) ∨ ExecRefused jobs cd hi cold r b.rt tb off (r i) (r j) ∨ ManyThreads r j)
 
 /-- **C8.01, the bus's inputs** (`cpu/mod.rs`): from the entry of `prove_execution` to its call of `leaf::prove_balance`, over the witness's build, the stack's commitment and the out-of-domain value.
@@ -264,6 +279,8 @@ are as the opening will take them.
 - `vtablesOff`: `pool.image` (the linked file). `proveImageAll.reads` must name these vtables whole, 48 bytes each, as `commitVtableReads` does for the commitment's; `slots` has only the `call` words of
   `balanceVtables` and `gkrVtables`. The precondition's clauses on whole vtables (`BalancePre`, `VtablesOff`) need the same;
 - `bytecode`: the program's `Vec` in `bl`, whose buffer the slice is;
+- `bytecodeRo`: that buffer is a live block, and the statics that the call and the threads only read are in the linked file;
+- `rcOff`: the linked file has the `tls_index` in its GOT and the round constants in its read-only data;
 - `hole`: `AtProveExecution.pool` (`WarmBaseAt.hole`) and `kept.hole`.
 
 The ends are the cut, a return with an error of the input before the build, a refused allocation, an end for the count of threads, and, only where the process has no pool yet, an end of the pool's setup. The call is made once, so the run comes to
@@ -280,8 +297,8 @@ def ViewHandoff [Host] : Prop :=
       a.L = W.layout ∧ a.colsA = W.cols ∧ Views own W q a ∧ VecKAt st.data.dmem (xf mx 1824) q stack ∧ ProverAsm.Model.OrchA.StackCut stack.toArray W.stack W.layout.stackLog ∧ a.InputsAt st.data st.data.dmem
 
 theorem viewHandoff_of [Host] (h : BusCallInputs) : ViewHandoff := by
-  intro Block C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd h1 h1' h1'' h2 h3 h4 hw h5 σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc h6 r i hr hi
-  refine (h C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd h1 h1' h1'' h2 h3 h4 hw h5 σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc h6 r i hr hi).imp fun j h ↦ h.imp_right fun h ↦ h.imp_left ?_
+  intro Block C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd h1 h1' h1'' h2 h3 h4 hw h5 σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc h6 r i hr hbase hi
+  refine (h C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd h1 h1' h1'' h2 h3 h4 hw h5 σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc h6 r i hr hbase hi).imp fun j h ↦ h.imp_right fun h ↦ h.imp_left ?_
   rintro ⟨W, z, ps, σ', T', pool', wp', sc', own, a, q, stack, bufs, zb, h⟩
   obtain ⟨⟨t, ht, hW⟩, -⟩ := h.start
   exact ⟨h.pc, t, W, own, a, q, stack, ht, hW, h.data.1, h.data.2, h.views, h.commitment.2.1, h.commitment.1, h.call.inputs.inputsAt⟩
@@ -311,6 +328,7 @@ theorem busStart_unique {x : ProverAsm.Statement.Input} {W W' : Witness} {z z' :
 
 #guard_axioms viewHandoff_of
 #guard_axioms busStart_unique
+#guard_axioms layoutOf_live
 #guard_axioms BusStart.honest
 #guard_axioms balance_stack
 #guard_axioms runJob_allocs

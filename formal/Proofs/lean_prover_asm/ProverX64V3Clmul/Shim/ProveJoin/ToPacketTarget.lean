@@ -138,6 +138,7 @@ theorem failStage_stop {calls : List (Label × Int64)} {s0 st : MachineState} (h
     exact (show FailStop st from at_).atStop
   | sub mem => exact nomatch mem
   | claim mem => exact nomatch mem
+  | record mem => exact nomatch mem
 
 /-- **`mle_eval_par` returns, or its run has a named end**: for a table that fits and fewer than `2^56` threads, an end of its stage; for any count of threads, a stop entry. -/
 theorem mleEnds_of {cd : Nat} (K : ProverAsm.Contract.Prove.PlacedCode.RunCode cd) {rt : Runtime} {S0 Sw : Nat} {cell tb : BitVec 64} {off T len n km ke kp kf : Nat} (hR : RuntimeContracts rt S0 Sw tb cell off)
@@ -195,6 +196,7 @@ theorem AtBuildEnd.run {kn ks kf kg kc kv kh km ke kp kq : Nat} (hl : ListPlaced
   cases h with
   | lib mem => exact nomatch mem
   | claim mem => exact nomatch mem
+  | record mem => exact nomatch mem
   | sub mem call entry ends =>
     simp only [oodCallStage, List.mem_cons, List.not_mem_nil, or_false] at mem
     rcases mem with rfl | rfl | rfl | rfl
@@ -205,7 +207,7 @@ theorem AtBuildEnd.run {kn ks kf kg kc kv kh km ke kp kq : Nat} (hl : ListPlaced
 
 /-- **From the start of the build (118) to its end**, or a stop of the build, in the execution `r`. -/
 theorem start_to_end {r : Nat → MachineState} {i1 : Nat} {pi : BitVec 64} {Rp : ReplayFacts x.prog x.input ex} (h118 : (r i1).pc = Host.addrOf (cd + 118)) (F : Entry b.rt (execStack b + 8) σ tb tlsOff x pi ex.memory Rp.steps hold a (r i1).data)
-    (hR : BuildRest (execStack b + 8) σ tb tlsOff a (r i1).data) (hpow : ProgramPowersAt σ (r i1).data.dmem) (hready : ReadyState σ tb (tb + addrOf workerIdDtpoffLabel) tlsOff M (r i1).data.dmem) (hsafe : MemSafe proveImageAll σ M) (hr : Trace r)
+    (hR : BuildRest (execStack b + 8) σ tb tlsOff a (r i1).data) (hpow : ProgramPowersAt σ (r i1).data.dmem) (hready : ReadyState σ tb (tb + addrOf workerIdDtpoffLabel) tlsOff M (r i1).data.dmem) (hsafe : MemSafe proveImageAll σ M) (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp)
     (hl : ListPlaced) (hm : MorePlaced) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd) (B : ProveLibraryDf b.rt b.S Sw So tb cell tlsOff)
     (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8)) (hW : witness? x.prog x.input ex = some W) :
     ∃ i, i1 ≤ i ∧ (BuildStopOf (PoolOwn r b.rt tb tlsOff) b.rt cd tb tlsOff (r i1).data (r i) ∨
@@ -213,29 +215,29 @@ theorem start_to_end {r : Nat → MachineState} {i1 : Nat} {pi : BitVec 64} {Rp 
   have b1 := B.build
   have hB : ColdLibsDf b.rt (execStack b + 8) b.rt.budget (b.rt.budget + 51888) (max b.rt.budget 39656) b.rt.budget (b.rt.budget + 8) tb tlsOff :=
     ColdLibsDf.of_contracts B.contracts B.df (by show b.rt.budget + 124488 ≤ b.S - 3968 + 8; omega) B.worker
-  have hE := (setupsEnd_run hr B).hole B.df (Nat.le_add_right _ 8) (pool_at_build B)
+  have hE := (setupsEnd_run hr hbase B).hole B.df (Nat.le_add_right _ 8) (pool_at_build B)
   have hs : r i1 = ⟨(r i1).data, Host.addrOf (cd + 118)⟩ := by rw [← h118]
   have on : ∀ {i : Nat}, BuildStopOf (OrOff (PoolOwn r b.rt tb tlsOff) r) b.rt cd tb tlsOff (r i1).data (r i) → BuildStopOf (PoolOwn r b.rt tb tlsOff) b.rt cd tb tlsOff (r i1).data (r i) :=
     fun h => h.imp_right fun ⟨h1, h2, Si, h3, σ, T, h⟩ => ⟨h1, h2, Si, h3, σ, T, h.1.on, h.2⟩
-  obtain ⟨i2, a2, h⟩ := (packets_retained_all_ends (fun _ => hE) (runCode hl hm hcd) F hB hpow hR hready hsafe).along_trace hr hs
+  obtain ⟨i2, a2, h⟩ := (packets_retained_all_ends (fun _ => hE) (runCode hl hm hcd) F hB hpow hR hready hsafe).along_trace hr hbase hs
   rcases h with h | ⟨-, _, -, h⟩
   · exact ⟨i2, a2, .inl (on h)⟩
-  obtain ⟨i3, a3, h⟩ := h.along_trace hr rfl
+  obtain ⟨i3, a3, h⟩ := h.along_trace hr hbase rfl
   rcases h with h | ⟨-, -, h⟩
   · exact ⟨i3, Nat.le_trans a2 a3, .inl (on h)⟩
-  obtain ⟨i4, a4, h⟩ := h.along_trace hr rfl
+  obtain ⟨i4, a4, h⟩ := h.along_trace hr hbase rfl
   rcases h with h | ⟨p4, h⟩
   · exact ⟨i4, Nat.le_trans a2 (Nat.le_trans a3 a4), .inl (on h)⟩
   exact ⟨i4, Nat.le_trans a2 (Nat.le_trans a3 a4), .inr (RetainedCut.atBuildEnd h p4 F hR (Nat.le_add_left _ _) hw hW)⟩
 
 /-- **From the start of the build (118) to its end**, or a stop of the build, in the execution `r`, from `BuildStart`. -/
-theorem BuildStart.to_buildEnd {r : Nat → MachineState} {i0 i1 : Nat} {Rp : ReplayFacts x.prog x.input ex} (h : BuildStart b H tb tlsOff cd x ex.memory Rp.steps (r i0) (r i1) σ M hold a) (hr : Trace r)
+theorem BuildStart.to_buildEnd {r : Nat → MachineState} {i0 i1 : Nat} {Rp : ReplayFacts x.prog x.input ex} (h : BuildStart b H tb tlsOff cd x ex.memory Rp.steps (r i0) (r i1) σ M hold a) (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp)
     (hl : ListPlaced) (hm : MorePlaced) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd) (B : ProveLibraryDf b.rt b.S Sw So tb cell tlsOff)
     (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8)) (hW : witness? x.prog x.input ex = some W) :
     ∃ i, i1 ≤ i ∧ (BuildStopOf (PoolOwn r b.rt tb tlsOff) b.rt cd tb tlsOff (r i1).data (r i) ∨
       ∃ σ' T pool wp sc msg p len, AtBuildEnd cd b.rt (execStack b + 8) σ' T pool wp tb tlsOff sc msg x W p len (reg (r i0).data .r8) (r i)) := by
   obtain ⟨-, h118, F, hR, hpow, _, _, _, _, _, _, _, _, _, _, -, -, -, hfrom, -, -⟩ := h
-  exact (start_to_end h118 F hR hpow hfrom.ready hfrom.safe hr hl hm hcd B hw hW).imp fun _ h => h.imp_right fun h => h.imp_right fun ⟨σ', T, pool, wp, sc, msg, p, len, h, _⟩ => ⟨σ', T, pool, wp, sc, msg, p, len, h⟩
+  exact (start_to_end h118 F hR hpow hfrom.ready hfrom.safe hr hbase hl hm hcd B hw hW).imp fun _ h => h.imp_right fun h => h.imp_right fun ⟨σ', T, pool, wp, sc, msg, p, len, h, _⟩ => ⟨σ', T, pool, wp, sc, msg, p, len, h⟩
 
 /-- **The ends of `r` before the end of the build**, as `BuildEach` has them. -/
 inductive EarlierEnd (md : SegRun.Top.SegMode) {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (tlsOff cd : Nat) (M : BitVec 64 → Prop)
@@ -268,13 +270,13 @@ theorem prove_to_buildEnd_each {R : BitVec 64 → Prop} {S Sc k ks ke : Nat} {t 
     (I : LegalCall b x R tb cell tlsOff M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) (hW : witness? x.prog x.input ex = some W)
     -- One execution, and the five functions for random bytes in it.
-    {r : Nat → MachineState} (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) {V : ProverAsm.Runtime.Hrk.Seen} {e : BitVec 64} (hL : ProverAsm.Runtime.Hrk.HrkCallsOn r b.rt b.rt.budget e V)
+    {r : Nat → MachineState} (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) {V : ProverAsm.Runtime.Hrk.Seen} {e : BitVec 64} (hL : ProverAsm.Runtime.Hrk.HrkCallsOn r b.rt b.rt.budget e V)
     (hmask : ProverAsm.Runtime.Hrk.PathMaskAt b.m0.dmem) :
     (∃ i σ T pool wp sc msg p len w, AtBuildEnd cd b.rt (execStack b + 8) σ T pool wp tb tlsOff sc msg x W p len w (r i)) ∨
       EarlierEnd md C₀ b tb tlsOff cd M t x V e r := by
-  rcases ProverAsm.Wave0.Build.buildEach (C₀ := C₀) hmd hl hm hp hcd hpl hks hke L.toBuildRunLink E hlk hxo hT0 B hge h1 h2 h3 ⟨I.hyp.align, I.hyp.df⟩ I hMx hv hρ hex Rp hparts hr h0 hL hmask with
+  rcases ProverAsm.Wave0.Build.buildEach (C₀ := C₀) hmd hl hm hp hcd hpl hks hke L.toBuildRunLink E hlk hxo hT0 B hge h1 h2 h3 ⟨I.hyp.align, I.hyp.df⟩ I hMx hv hρ hex Rp hparts hr hbase h0 hL hmask with
     (⟨i0, i1, σ, M', hold, a, -, h, -⟩ | ⟨-, ⟨i, h⟩ | ⟨i, program, m1, y, es, a1, a2, h⟩ | ⟨i, h, -⟩⟩) | ⟨-, i, h⟩
-  · obtain ⟨i, hi, h' | ⟨σ', T, pool, wp, sc, msg, p, len, hb⟩⟩ := BuildStart.to_buildEnd h hr hl hm hcd B L.claim hW
+  · obtain ⟨i, hi, h' | ⟨σ', T, pool, wp, sc, msg, p, len, hb⟩⟩ := BuildStart.to_buildEnd h hr hbase hl hm hcd B L.claim hW
     · exact .inr (.build hi h.2.1 h')
     · exact .inl ⟨i, σ', T, pool, wp, sc, msg, p, len, _, hb⟩
   · exact .inr (.early h)

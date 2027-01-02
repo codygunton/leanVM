@@ -28,20 +28,20 @@ def toEndLabel : Label :=
 
 /-- **What one probe did** to the `Vec` at `v`, `len` of `cap` bytes at `p`: RAX is `0`, and RDX, at most 32, bytes were
 read and appended; or RAX is `1`, RDX an error, and the `Vec` is as long as it was. -/
-def ProbePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (v p : BitVec 64) (cap len : Nat)
+def ProbePost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (v p : BitVec 64) (cap len : Nat)
     (m m' : MachineData) : Prop :=
   ∃ σ' p' cap' len', Eff rt S σ σ' (IoW v) (bufBlk p cap) (bufBlk p' cap') m m' ∧ VecAt m'.dmem v p' cap' len' ∧
     ((reg m' .rax = 0#64 ∧ len' = len + (reg m' .rdx).toNat ∧ (reg m' .rdx).toNat ≤ 32) ∨
       (reg m' .rax = 1#64 ∧ IoErrOk (reg m' .rdx) ∧ len' = len))
 
 /-- **What reading to the end did**: the `Vec` is not shorter; RAX is `0`, or it is `1` and RDX is an error. -/
-def ToEndPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (v p : BitVec 64) (cap len : Nat)
+def ToEndPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (v p : BitVec 64) (cap len : Nat)
     (m m' : MachineData) : Prop :=
   ∃ σ' p' cap' len', Eff rt S σ σ' (IoW v) (bufBlk p cap) (bufBlk p' cap') m m' ∧ VecAt m'.dmem v p' cap' len' ∧
     len ≤ len' ∧ (reg m' .rax = 0#64 ∨ (reg m' .rax = 1#64 ∧ IoErrOk (reg m' .rdx)))
 
 /-- The entry of a function that reads from the descriptor at `fd` into the `Vec` at `v`. -/
-def ReadPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (fd v p : BitVec 64) (cap len : Nat)
+def ReadPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (fd v p : BitVec 64) (cap len : Nat)
     (m : MachineData) : Prop :=
   CallOk rt S σ (bufBlk p cap) m ∧ IoArgs σ S (bufBlk p cap) v [(fd, 4)] m ∧ VecAt m.dmem v p cap len
 

@@ -61,16 +61,16 @@ theorem program_ends_on [shape : ProverAsm.Model.End.Repr.CallShape]
     -- The replay of an execution.
     (hrep : ∀ ex, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps)
     -- `r` is one execution from `cpu::prove`'s entry.
-    (hr : Trace r) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
     -- The ends of the two setups that are allowed: `Et` for `TOPOLOGY`'s, `Ep` for `POOL`'s, or a state that is at no place of `r`. Asked where the pool is not set up at the call.
     (hN : PoolUninit m.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) rt tb off) :
     CallEndsTo69 r Block PagesOf Et Ep Et (LayoutStop r rt (T - 3968) ke) kp ke (progCtx kp rt T σ m) tb off H (fun _ _ ↦ True) (PoolStartAt r (progCtx kp rt T σ m) ke tb off x) x σ program bl m 0 :=
   have hst : PublishStart rt tb off T x program bl x.rho σ H m := publish_start I.pre I.shared I.apart hρ L.path
-  call_endsTo69 (b := progCtx kp rt T σ m) (Hm := fun _ ↦ H) (N := PagesOf) (fun h ↦ h.1) hl hm hke hkp L E B hv hρ hr (fun n _ ↦ (show r 0 = ⟨(progCtx kp rt T σ m).m0, Host.addrOf (progCtx kp rt T σ m).k⟩ from h0) ▸ hr.runs (Nat.zero_le n)) (I.atProve hM kp) I.apart I.tables
+  call_endsTo69 (b := progCtx kp rt T σ m) (Hm := fun _ ↦ H) (N := PagesOf) (fun h ↦ h.1) hl hm hke hkp L E B hv hρ hr hbase (fun n _ ↦ (show r 0 = ⟨(progCtx kp rt T σ m).m0, Host.addrOf (progCtx kp rt T σ m).k⟩ from h0) ▸ hr.runs (Nat.zero_le n)) (I.atProve hM kp) I.apart I.tables
     (h0.trans (by rw [show Kraken.label! cpuProveLabel = Host.addrOf kp from hkp.label (j := 0) rfl]))
     (fun hser ↦ once_run (b := progCtx kp rt T σ m) (Sc := Sc) hf hl hm B hge h1 h2 h3 hv hM hst I.loaded hN hser) (fun hrun ↦ once_fault (b := progCtx kp rt T σ m) (Sc := Sc) hf hl hm B hge h1 h2 h3 hv hM hst I.loaded hN hrun)
     (fun _ _ _ _ ↦ trivial) (fun _ _ _ _ _ ↦ trivial) (fun _ _ _ _ ↦ trivial)
-    hrep fun hz h hR hM ↦ poolStart_of_known (b := progCtx kp rt T σ m) (runCode hl hm hke) B hr hz h hR hM
+    hrep fun hz h hR hM ↦ poolStart_of_known (b := progCtx kp rt T σ m) (runCode hl hm hke) B hr hbase hz h hR hM
 
 /-- **What one given execution of a Rust caller's call of `cpu::prove` comes to.** `T`: the stack below the call.  The C entry's layout (`shimShape`): `program_ends_on`. -/
 theorem program_ends
@@ -87,11 +87,11 @@ theorem program_ends
     -- The replay of an execution.
     (hrep : ∀ ex, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps)
     -- `r` is one execution from `cpu::prove`'s entry.
-    (hr : Trace r) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
     -- The ends of the two setups that are allowed: `Et` for `TOPOLOGY`'s, `Ep` for `POOL`'s, or a state that is at no place of `r`. Asked where the pool is not set up at the call.
     (hN : PoolUninit m.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) rt tb off) :
     CallEndsTo69 r Block PagesOf Et Ep Et (LayoutStop r rt (T - 3968) ke) kp ke (progCtx kp rt T σ m) tb off H (fun _ _ ↦ True) (PoolStartAt r (progCtx kp rt T σ m) ke tb off x) x σ program bl m 0 :=
-  program_ends_on hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hr h0 hN
+  program_ends_on hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hr hbase h0 hN
 
 
 /-- **`execute_once` in a call of `cpu::prove` that comes with `TOPOLOGY` set**, for a run that halts: no listed stop is inside `TOPOLOGY`'s setup, and `TOPOLOGY` is set at the return. -/
@@ -127,16 +127,16 @@ theorem program_ends_set_on [shape : ProverAsm.Model.End.Repr.CallShape]
     -- The replay of an execution.
     (hrep : ∀ ex, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps)
     -- `r` is one execution from `cpu::prove`'s entry.
-    (hr : Trace r) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
     -- The ends of the two setups for a run that fails: `Ef` for `TOPOLOGY`'s, `Ep` for `POOL`'s. Asked where the pool is not set up at the call.
     (hN : PoolUninit m.dmem → SetupsEnd (OrOff Ef r) (OrOff Ep r) rt tb off) :
     CallEndsTo69 r Block PagesOf (fun _ ↦ False) Ep Ef (LayoutStop r rt (T - 3968) ke) kp ke (progCtx kp rt T σ m) tb off H (fun _ _ ↦ True) (PoolStartAt r (progCtx kp rt T σ m) ke tb off x) x σ program bl m 0 true :=
   have hst : PublishStart rt tb off T x program bl x.rho σ H m := publish_start I.pre I.shared I.apart hρ L.path
-  call_endsTo69_from (tp := true) (b := progCtx kp rt T σ m) (Hm := fun _ ↦ H) (N := PagesOf) (fun h ↦ h.1) hl hm hke hkp L E B hv hρ hr (fun n _ ↦ (show r 0 = ⟨(progCtx kp rt T σ m).m0, Host.addrOf (progCtx kp rt T σ m).k⟩ from h0) ▸ hr.runs (Nat.zero_le n)) (I.atProve hM kp) I.apart I.tables (fun _ ↦ hT)
+  call_endsTo69_from (tp := true) (b := progCtx kp rt T σ m) (Hm := fun _ ↦ H) (N := PagesOf) (fun h ↦ h.1) hl hm hke hkp L E B hv hρ hr hbase (fun n _ ↦ (show r 0 = ⟨(progCtx kp rt T σ m).m0, Host.addrOf (progCtx kp rt T σ m).k⟩ from h0) ▸ hr.runs (Nat.zero_le n)) (I.atProve hM kp) I.apart I.tables (fun _ ↦ hT)
     (h0.trans (by rw [show Kraken.label! cpuProveLabel = Host.addrOf kp from hkp.label (j := 0) rfl]))
     (fun hser σ' H' program' bl' seg m' hm' ↦ (once_set (b := progCtx kp rt T σ m) (Sc := Sc) hf hl hm B hge h1 h2 h3 hv hM hst I.loaded (fun hu ↦ (hN hu).poolEnds) hser σ' H' program' bl' seg m' hm').mono fun _ h ↦ h.imp_right (·.imp_left (·.imp_right (·.imp_left fun ⟨_, _, _, _, h⟩ ↦ h.1.elim))))
     (fun hrun ↦ once_fault (b := progCtx kp rt T σ m) (Sc := Sc) hf hl hm B hge h1 h2 h3 hv hM hst I.loaded hN hrun) (fun _ _ _ _ ↦ trivial) (fun _ _ _ _ _ ↦ trivial) (fun _ _ _ _ ↦ trivial)
-    hrep fun hz h hR hM ↦ poolStart_of_known (b := progCtx kp rt T σ m) (runCode hl hm hke) B hr hz h hR hM
+    hrep fun hz h hR hM ↦ poolStart_of_known (b := progCtx kp rt T σ m) (runCode hl hm hke) B hr hbase hz h hR hM
 
 /-- **The same for a call that comes with `TOPOLOGY` set**: for a run that halts, the listed stops are a failed allocation and an end inside `POOL`'s setup. `hT` is a premise on the state at the entry; no caller is shown to meet it. A return with 17 or 18 leaves `TOPOLOGY` set.  The C entry's layout (`shimShape`): `program_ends_set_on`. -/
 theorem program_ends_set
@@ -155,11 +155,11 @@ theorem program_ends_set
     -- The replay of an execution.
     (hrep : ∀ ex, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps)
     -- `r` is one execution from `cpu::prove`'s entry.
-    (hr : Trace r) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
     -- The ends of the two setups for a run that fails: `Ef` for `TOPOLOGY`'s, `Ep` for `POOL`'s. Asked where the pool is not set up at the call.
     (hN : PoolUninit m.dmem → SetupsEnd (OrOff Ef r) (OrOff Ep r) rt tb off) :
     CallEndsTo69 r Block PagesOf (fun _ ↦ False) Ep Ef (LayoutStop r rt (T - 3968) ke) kp ke (progCtx kp rt T σ m) tb off H (fun _ _ ↦ True) (PoolStartAt r (progCtx kp rt T σ m) ke tb off x) x σ program bl m 0 true :=
-  program_ends_set_on hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hT hrep hr h0 hN
+  program_ends_set_on hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hT hrep hr hbase h0 hN
 
 
 end

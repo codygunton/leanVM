@@ -36,7 +36,7 @@ end
 public section
 
 /-- The calls left after a `decq`. -/
-theorem dec_eval [Kraken.Labels] {env : Env} (h1 : 1 ≤ (env.vars 26).toNat) :
+theorem dec_eval [Host] {env : Env} (h1 : 1 ≤ (env.vars 26).toNat) :
     ((Sym.bin .sub .W64 (.var 26) (.lit 1)).eval env).toNat = (env.vars 26).toNat - 1 := by
   show (ext .W64 (low .W64 (env.vars 26) - low .W64 (BitVec.ofNat 64 1))).toNat = _
   rw [low_W64, low_W64, ext_W64, BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; simp; omega)]

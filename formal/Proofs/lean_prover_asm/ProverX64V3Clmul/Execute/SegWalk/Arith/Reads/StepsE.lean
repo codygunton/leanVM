@@ -42,12 +42,12 @@ theorem low32_of {x : BitVec 64} {c : Nat} (h : (x.setWidth 32).toNat = c) (hc :
   show (x.setWidth 32).toNat = _
   rw [h, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hc]
 
-theorem eval_not [Kraken.Labels] {env : Env} (b : SBool) : (SBool.not b).eval env = !(b.eval env) :=
+theorem eval_not [Host] {env : Env} (b : SBool) : (SBool.not b).eval env = !(b.eval env) :=
   rfl
 
 /-- **`read b`'s `ensure`, then `read a`'s `nbump`**: from `t` but its `nbump` (`nb`), memory
 changed on the footprint only in the scalars, which hold `t.ensure c`'s. -/
-theorem held_J [Kraken.Labels] {σ : RtState} {d d' : DataMem} {sa : BitVec 64} {h : SegHdrs}
+theorem held_J [Host] {σ : RtState} {d d' : DataMem} {sa : BitVec 64} {h : SegHdrs}
     {t : SegMem GPow} {nb c : Nat} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat}
     {gh : GPowHdr} {tb : Option GPowHdr}
     (H : SegHeld σ d sa h { t with seg.nbump := nb } pg pgt ga n gh tb) (hk : Kept d d')

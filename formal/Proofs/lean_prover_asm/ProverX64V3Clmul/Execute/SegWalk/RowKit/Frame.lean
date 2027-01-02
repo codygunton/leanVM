@@ -65,12 +65,12 @@ namespace RC
 abbrev ctx (r : RC) : HCtx := pctx r.c r.σ r.h r.s r.tb r.m
 
 /-- **The callees' outer memory**: `FrameAddress.Out` of the piece's context, the rows' blocks. -/
-def O [Kraken.Labels] (r : RC) (p : BitVec 64) : Prop :=
+def O [Host] (r : RC) (p : BitVec 64) : Prop :=
   FrameAddress.Out r.ctx p ∨ InRegions (rowBlocks r.c.rs) p
 
 /-- What the piece's callees and its born regions write: the outer memory, or what was not data
 memory at the entry. -/
-def OutU [Kraken.Labels] (r : RC) (_ : Nat → BitVec 64) (p : BitVec 64) : Prop :=
+def OutU [Host] (r : RC) (_ : Nat → BitVec 64) (p : BitVec 64) : Prop :=
   r.O p ∨ Unm r.m p
 
 /-- **The piece's own precondition** at its entry `m`, what the piece's walks need: the handler's
@@ -79,7 +79,7 @@ end so far for its writes `fw`; the rows' tables in place, the machine `s` on it
 the own cells the entry's; RSP's alignment, the frame's words the pieces reload. How the handler
 reached `m` is `Pre`'s: a handler that ran other steps before the piece (`KECCAK`'s
 `keccak_steps` push) states the piece from `Loc` and composes the piece's step with its own. -/
-structure Loc [Kraken.Labels] (r : RC) : Prop where
+structure Loc [Host] (r : RC) : Prop where
   mid : OpEnd r.c r.fw r.m
   rows : RowsAt r.σ r.m.dmem r.c.R r.s.seg r.c.rs
   on : SegOn r.c.rt (r.c.S + 8) r.σ r.c.sa r.h r.s r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh r.tb r.m
@@ -97,24 +97,24 @@ structure Loc [Kraken.Labels] (r : RC) : Prop where
 
 /-- **The piece's precondition** at its entry `m`: its own (`Loc`), the handler's entry
 (`OpPre`), the machine `s` stepped from the handler's entry (`SegStep`). -/
-structure Pre [Kraken.Labels] (r : RC) : Prop extends Loc r where
+structure Pre [Host] (r : RC) : Prop extends Loc r where
   op : OpPre r.c
   step : SegStep r.c.rt (r.c.S + 8) r.c.σ r.c.sa r.c.h r.c.s r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh
     r.c.tb r.c.W r.σ r.h r.s r.tb r.c.m0 r.m
   /-- The handler's entry, for chaining the piece's step (`SegStep.trans`). -/
   entry : rspOf r.c.m0 = r.c.R ∧ LiveApart r.c.σ r.c.m0.dmem ∧ BlocksLive r.c.σ r.c.m0.dmem r.c.h.blocks
 
-instance [Kraken.Labels] {r : RC} : CoeOut r.Pre r.Loc := ⟨Pre.toLoc⟩
+instance [Host] {r : RC} : CoeOut r.Pre r.Loc := ⟨Pre.toLoc⟩
 
 /-- **The ghosts every cut keeps**: the frame, the segment, `malloc`'s GOT slot, the pc. -/
-structure Gh [Kraken.Labels] (r : RC) (g : Nat → BitVec 64) : Prop where
+structure Gh [Host] (r : RC) (g : Nat → BitVec 64) : Prop where
   base : g 17 = r.c.R - 8#64
   sa : g 20 = r.c.sa
   got : g 27 = gotAddr "malloc"
   pc : g 33 = BitVec.ofNat 64 r.c.pc
 
 /-- **The piece's facts at a cut**: the ghosts, the direction flag clear, the cut's own `Q`. -/
-def PF [Kraken.Labels] (r : RC) (Q : (Nat → BitVec 64) → MachineData → Prop)
+def PF [Host] (r : RC) (Q : (Nat → BitVec 64) → MachineData → Prop)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   r.Gh g ∧ d.df = false ∧ Q g d
 
@@ -125,7 +125,7 @@ abbrev At [Host] (k : Nat) (r : RC) (B : Cut2) (Q : (Nat → BitVec 64) → Mach
 
 /-- **The entry's ghosts**: the fixed ones of `m` with `fsz = 8`; the segment, the GOT slot, the
 pc, and the piece's own `x` from `18` on (its cell, its tag). -/
-def gE [Kraken.Labels] (r : RC) (x : Nat → BitVec 64) (j : Nat) : BitVec 64 :=
+def gE [Host] (r : RC) (x : Nat → BitVec 64) (j : Nat) : BitVec 64 :=
   if j < 18 then fixedG r.m 8 j
   else if j = 20 then r.c.sa else if j = 27 then gotAddr "malloc"
   else if j = 33 then BitVec.ofNat 64 r.c.pc else x j

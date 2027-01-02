@@ -61,7 +61,7 @@ structure Others where
 
 /-- **The runtime at `σ'` in `d`**: its memory heap at the entry or `X`, its live blocks the function's `bl` and
 the others `Lr`, each of `bl` once, made of bytes heap at the entry or `X`; the hole left alone, the threads the same. -/
-structure RtX [Kraken.Labels] (c : Call) (X : BitVec 64 → Prop) (Lr : Others) (σ' : RtState)
+structure RtX [Host] (c : Call) (X : BitVec 64 → Prop) (Lr : Others) (σ' : RtState)
     (bl : List Region) (d : MachineData) : Prop where
   at' : RtAt Lr.rt σ' d.dmem
   own : ∀ p, σ'.own p → c.fr.Heapish p ∨ X p
@@ -79,7 +79,7 @@ def KeptB (c : Call) (R : BitVec 64 → Prop) (a : BitVec 64) : Prop :=
 
 /-- **A cut's facts after the run**: the blocks `bl` the function has, the ghosts below 233 as `g0`, the bytes of `K` and
 of `bl` as in `d1`. -/
-structure PG [Kraken.Labels] (c : Call) (X : BitVec 64 → Prop) (Lr : Others) (K : BitVec 64 → Prop)
+structure PG [Host] (c : Call) (X : BitVec 64 → Prop) (Lr : Others) (K : BitVec 64 → Prop)
     (g0 : Nat → BitVec 64) (d1 : MachineData) (bl : List Region) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   df : d.df = false
   rt : ∃ σ', RtX c X Lr σ' bl d
@@ -87,7 +87,7 @@ structure PG [Kraken.Labels] (c : Call) (X : BitVec 64 → Prop) (Lr : Others) (
   same : ∀ a, K a ∨ InRegions bl a → d.dmem.get? a = d1.dmem.get? a
 
 /-- **A cut's facts** among the drops: `bl` the blocks still to give back. -/
-abbrev PX [Kraken.Labels] (c : Call) (X R : BitVec 64 → Prop) (Lr : Others) (g0 : Nat → BitVec 64)
+abbrev PX [Host] (c : Call) (X R : BitVec 64 → Prop) (Lr : Others) (g0 : Nat → BitVec 64)
     (d1 : MachineData) (bl : List Region) : (Nat → BitVec 64) → MachineData → Prop :=
   PG c X Lr (KeptB c R) g0 d1 bl
 

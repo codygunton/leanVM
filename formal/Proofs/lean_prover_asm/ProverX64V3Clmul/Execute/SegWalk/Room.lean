@@ -35,7 +35,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {T : Type} {E : RunCfg} {s t : SegMem T} {n r k j : Nat}
+variable [Host] {T : Type} {E : RunCfg} {s t : SegMem T} {n r k j : Nat}
 
 theorem Room.mono {n' r' : Nat} (h : Room E s n r) (hn : n' ≤ n) (hr : r' ≤ r) : Room E s n' r' := h.imp_right (·.mono hn hr)
 

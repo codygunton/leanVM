@@ -27,7 +27,7 @@ theorem flag_low (x : BitVec 64) : low .W8 (BinOp.apply .merge .W8 x 0) = 0 := b
   exact h
 
 /-- The size test of the output: both parts of it are false below `2 ^ 63` bytes. -/
-theorem size_fits2 [Kraken.Labels] {env : Env} {a y z : Sym} {s : Nat} (ha : a.eval env = BitVec.ofNat 64 s)
+theorem size_fits2 [Host] {env : Env} {a y z : Sym} {s : Nat} (ha : a.eval env = BitVec.ofNat 64 s)
     (hs : 8 * s < 2 ^ 63)
     (h : (SBool.cmp .eq .W8 (.bin .or .W8
       (.bin .merge .W8 y (.ite (.and

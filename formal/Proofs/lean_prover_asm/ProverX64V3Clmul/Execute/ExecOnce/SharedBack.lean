@@ -24,7 +24,7 @@ public section
 /-! ## The walk's runtime -/
 
 section
-variable [Kraken.Labels] {f : Fr} {Sh : Shared} {rt : Runtime} {W : BitVec 64 → Prop} {Fd : HeapBlock → Prop} {r r' : RtState} {d d' : MachineData}
+variable [Host] {f : Fr} {Sh : Shared} {rt : Runtime} {W : BitVec 64 → Prop} {Fd : HeapBlock → Prop} {r r' : RtState} {d d' : MachineData}
   {H H' : BitVec 64 → Prop} {L bs : List HeapBlock}
 
 /-- **The walk's runtime after a step at the real runtime.** The step may free only blocks of the shared memory (`hF`); the shared state holds after it with the

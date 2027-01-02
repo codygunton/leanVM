@@ -34,7 +34,7 @@ open LeanVM.Parameters (E ofK)
 open ProverX64V3Clmul.Execute.WalkMem.E4.Deref.Modes (powS)
 
 @[expose] public section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- `jae`'s condition on two values below `2^32`, in 32 bits. -/
 theorem geC32_eval {a b : Sym} {x y : Nat} (ha : a.eval env = BitVec.ofNat 64 x)

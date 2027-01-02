@@ -293,12 +293,12 @@ theorem cs_in : ∀ e ∈ csW, ∃ b ∈ blocksFrom heapFrom sizesW, b.1.toNat �
   exact h (e.1, e.2.1) (layH_eq ▸ List.mem_map.mpr ⟨e, he, rfl⟩)
 
 /-- **The memory `d` of the small opening**, the runtime `rt` at `σ`. -/
-structure Mem [Kraken.Labels] [End] (G C : Label → Nat) (rt : Runtime) (σ : RtState) (d : DataMem) : Prop where
+structure Mem [Host] [End] (G C : Label → Nat) (rt : Runtime) (σ : RtState) (d : DataMem) : Prop where
   near : Near G C esW rt (heapBlocks sizesW) σ d
   heap : ∀ e ∈ csW, HoldsAt d e.1 e.2.2
 
 /-- **There is such a memory**, on each host with the two facts. -/
-theorem mem_exists [Kraken.Labels] [End] {G C : Label → Nat} {rt : Runtime} (hF : HostFacts G C)
+theorem mem_exists [Host] [End] {G C : Label → Nat} {rt : Runtime} (hF : HostFacts G C)
     (hrt : ∀ σ d h, ProverAsm.Runtime.LibcWitness.HeapInv σ d h → (∀ q, Far q → (d.get? q).isNone) → rt.Inv σ d) :
     Mem G C rt (heapState sizesW) (heapMem G C esW sizesW csW) := by
   have h := near_heap (ns := sizesW) (cs := csW) hF dataW (by decide) (by decide) csW_len (by rw [layH_eq]; decide +kernel) cs_in hrt

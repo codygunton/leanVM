@@ -30,7 +30,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The site at the opening `o`, for the check of the window: RSP the frame's base plus `8`, no slot of its own. -/
 def Call.poCtx (c : Call) (X : PubSite) (S : Nat) (thr : Nat → BitVec 64) (o : MachineData) : Open.Ctx where

@@ -211,7 +211,7 @@ theorem wakeSt_mono {S S' : Nat} {R q : BitVec 64} (hF : FrameFit S R) (h : S' â
   omega
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- RSP at the frame's offset `8`. -/
 theorem renv_rsp {R : BitVec 64} {st : MachineData} {rs : List (BitVec 64 Ã— Nat)} {ro : List Nat}

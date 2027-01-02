@@ -31,7 +31,7 @@ structure Geo (c : Fn) (F : BitVec 64) (N d S1 : Nat) : Prop where
   low : S1 + d ≤ c.S
 
 /-- **Before the tasks of `J`**, at the state `s`: the buffer is a new block; a byte that the claims read is in the frame, and none of `Fw`, or in an argument's region. -/
-structure JobIn [Kraken.Labels] (c : Fn) (J : ChunkJob) (F : BitVec 64) (N : Nat) (Fw : BitVec 64 → Prop) (σ1 : RtState) (s : MachineData) (X : BitVec 64 → Prop) : Prop where
+structure JobIn [Host] (c : Fn) (J : ChunkJob) (F : BitVec 64) (N : Nat) (Fw : BitVec 64 → Prop) (σ1 : RtState) (s : MachineData) (X : BitVec 64 → Prop) : Prop where
   before : Before c σ1 s X
   wr : ∀ q, X q → InRegions c.rw q ∧ (c.m.dmem.get? q).isSome
   ok : J.Ok
@@ -43,7 +43,7 @@ structure JobIn [Kraken.Labels] (c : Fn) (J : ChunkJob) (F : BitVec 64) (N : Nat
   fw : ∀ q, Fw q → scratch c.m c.S q
 
 /-- **After the tasks**, at `e`, from `s`. -/
-structure Done [Kraken.Labels] (c : Fn) (J : ChunkJob) (F : BitVec 64) (Fw : BitVec 64 → Prop) (s : MachineData) (X : BitVec 64 → Prop) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat)
+structure Done [Host] (c : Fn) (J : ChunkJob) (F : BitVec 64) (Fw : BitVec 64 → Prop) (s : MachineData) (X : BitVec 64 → Prop) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat)
     (e : MachineData) : Prop where
   since : Since c σ2 l2 e X
   out : ∀ j < J.n, ∀ i < J.sz, e.dmem.get? (J.base + BitVec.ofNat 64 (J.sz * j + i)) = some (J.new s.dmem j i)
@@ -146,7 +146,7 @@ end
 /-! ## The bytes of the job -/
 
 section
-variable [Kraken.Labels] {c : Fn} {J : ChunkJob} {F : BitVec 64} {N d S1 : Nat} {Fw : BitVec 64 → Prop} {σ1 : RtState} {s : MachineData} {X : BitVec 64 → Prop} {q : BitVec 64}
+variable [Host] {c : Fn} {J : ChunkJob} {F : BitVec 64} {N d S1 : Nat} {Fw : BitVec 64 → Prop} {σ1 : RtState} {s : MachineData} {X : BitVec 64 → Prop} {q : BitVec 64}
 
 theorem JobIn.size (h : JobIn c J F N Fw σ1 s X) : 0 < J.sz * J.n := Nat.mul_pos h.ok.size h.pos
 

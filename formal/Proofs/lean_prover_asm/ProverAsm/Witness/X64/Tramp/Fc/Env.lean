@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.DrainCause
 public import ProverAsm.Witness.X64.Tramp.Fc.Facts
 public import ProverAsm.Runtime.ClaimAlloc
 public import ProverAsm.Runtime.DispatchRt
@@ -48,7 +49,7 @@ def ws : List (BitVec 64 × Nat) :=
 def extSize : Nat := 8 * (25 * (12800 * e.written))
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The regions the trampoline reads: the committed column, the constants. -/
 def rs : List (BitVec 64 × Nat) :=
@@ -60,7 +61,7 @@ end
 def bufs : List Buf := [extBuf e.ext e.written]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The job's invariant**: `SiteInv`, the constants at their labels. -/
 def Inv (d : DataMem) : Prop := SiteInv e.ws e.rs e.bufs d ∧ TablesIn d fcRdTables
@@ -75,7 +76,7 @@ def eff : Claim → DataMem → DataMem :=
   blocksEff (bufsRanges e.bufs) (decodeCommitted e.cm (25 * e.n)) (fromCommittedVal e.n e.written e.ext)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What does not depend on memory**: the stacks, the regions not wrapping and apart. -/
 structure Ok (S S' : Nat) : Prop where
@@ -96,7 +97,7 @@ structure Ok (S S' : Nat) : Prop where
 end
 
 /-- What a claim reads: the words, the committed column, the constants. -/
-def Rd [Kraken.Labels] (p : BitVec 64) : Prop := (∃ w ∈ e.ws, InRange w.1 8 p) ∨ ∃ r ∈ e.rs, InRange r.1 r.2 p
+def Rd [Host] (p : BitVec 64) : Prop := (∃ w ∈ e.ws, InRange w.1 8 p) ∨ ∃ r ∈ e.rs, InRange r.1 r.2 p
 
 /-- A claim's calls into the allocator: six for each of its tasks, three blocks allocated and given back. -/
 def calls (cl : Claim) : Nat := 6 * (cl.stop - cl.start)
@@ -112,7 +113,11 @@ end
 
 public section
 
-variable [Kraken.Labels] {e : FcEnv} {S S' : Nat}
+variable [Host] {e : FcEnv} {S S' : Nat}
+
+/-- What the job asks does not name the cause of a refused request. -/
+theorem FcEnv.Ok.because (he : e.Ok S S') (short : Prop) : @FcEnv.Ok e (Host.because short) S S' := by
+  because_of he at short
 
 theorem FcEnv.Ok.bufsOk (he : e.Ok S S') : BufsOk e.bufs := by
   refine ⟨fun b hb ↦ ?_, fun b hb ↦ ?_, fun b hb ↦ ?_, fun b hb b' hb' hne ↦ ?_⟩ <;>

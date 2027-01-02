@@ -79,7 +79,7 @@ theorem retCells_first {T : Type} (c : Call T) (t0 : RawTable Nat Cell) (v v' : 
     retCells c 0 t0 v = retCells c 0 t0 v' := rfl
 
 /-- **The key's test** (`cmp $65536`; `jb`): below `LOW`. -/
-theorem cond_key [Kraken.Labels] {E : Env} {x : Nat} (hx : x < 2 ^ 32)
+theorem cond_key [Host] {E : Env} {x : Nat} (hx : x < 2 ^ 32)
     (hl : E.load 16 0 4 = BitVec.ofNat 64 x) {bb : Bool}
     (h : (SBool.cmp .ult .W32 (.load 16 0 4) (.lit 65536)).eval E = bb) :
     x < ProverAsm.Model.Segments.low ↔ bb = true := by
@@ -89,7 +89,7 @@ theorem cond_key [Kraken.Labels] {E : Env} {x : Nat} (hx : x < 2 ^ 32)
   rw [Nat.mod_eq_of_lt (show x < 2 ^ 64 by omega), Nat.mod_eq_of_lt hx]
 
 /-- **`decq`; `je`**: the full buckets left, less one, zero. -/
-theorem cond_left [Kraken.Labels] {E : Env} {bb : Bool}
+theorem cond_left [Host] {E : Env} {bb : Bool}
     (h : (SBool.cmp .eq .W64 (.bin .sub .W64 (.var 72) (.lit 1)) (.lit 0)).eval E = bb) :
     E.vars 72 - 1#64 = 0#64 ↔ bb = true := by
   rw [← cond_eqf h]

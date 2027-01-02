@@ -56,19 +56,19 @@ theorem newLiveFrom_of_handed (hh : Handed S σ σ' G m m' p n) (hG : ∀ q, G q
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ σ' : RtState} {m m' : MachineData} {S n : Nat}
+variable [Host] {rt : Runtime} {σ σ' : RtState} {m m' : MachineData} {S n : Nat}
   {p : BitVec 64}
 
 /-- **`malloc`, `calloc`, `__rust_alloc`, `__rust_alloc_zeroed`** (`Allocated`), for each runtime. -/
 theorem _root_.ProverAsm.Runtime.Allocated.newLiveFrom {align : BitVec 64 → Prop}
-    (h : Allocated rt S σ σ' m m' p n align) : NewLiveFrom σ m σ' ∧ HoleKept m m' := by
+    (h : Allocated rt S σ σ' m m' p n align Host.refuses) : NewLiveFrom σ m σ' ∧ HoleKept m m' := by
   obtain ⟨-, h2, h3⟩ := h
   refine ⟨?_, h3⟩
-  rcases h2 with ⟨-, hl⟩ | ⟨-, hh, -, hl⟩
+  rcases h2 with ⟨-, hl, -⟩ | ⟨-, hh, -, hl⟩
   · exact newLiveFrom_of_sub fun b hb ↦ hl ▸ hb
   · exact newLiveFrom_of_handed hh (fun _ h ↦ h.elim) fun b hb ↦ List.mem_cons.mp (hl ▸ hb)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **`realloc`'s success** (and `__rust_realloc`'s): the new block may reuse the old one, which was live. -/
 theorem newLiveFrom_realloc {q : BitVec 64} {n0 : Nat} (hh : Handed S σ σ' (InRange p n0) m m' q n)
     (hb : (p, n0) ∈ σ.live) (hl : σ'.live = (q, n) :: σ.live.erase (p, n0)) : NewLiveFrom σ m σ' :=
@@ -76,12 +76,12 @@ theorem newLiveFrom_realloc {q : BitVec 64} {n0 : Nat} (hh : Handed S σ σ' (In
     (List.mem_cons.mp (hl ▸ hx)).imp_right List.mem_of_mem_erase
 
 /-- **`posix_memalign`**, for each runtime. -/
-theorem _root_.ProverAsm.Runtime.PosixMemalignPost.newLiveFrom (h : PosixMemalignPost rt S σ m m') :
+theorem _root_.ProverAsm.Runtime.PosixMemalignPost.newLiveFrom (h : PosixMemalignPost rt S σ m m' Host.refuses) :
     ∃ σ', NewLiveFrom σ m σ' ∧ HoleKept m m' ∧ rt.Inv σ' m'.dmem := by
   obtain ⟨σ', h1 | h1, h2⟩ := h
   · obtain ⟨-, q, hrt, -, -, hh, -, hl⟩ := h1
     exact ⟨σ', newLiveFrom_of_handed hh (fun _ h ↦ h.elim) fun b hb ↦ List.mem_cons.mp (hl ▸ hb), h2, hrt.2.1⟩
-  · obtain ⟨-, hrt, hl⟩ := h1
+  · obtain ⟨-, hrt, hl, -⟩ := h1
     exact ⟨σ', newLiveFrom_of_sub fun b hb ↦ hl ▸ hb, h2, hrt.2.1⟩
 
 /-- **`free`**, for each runtime. -/

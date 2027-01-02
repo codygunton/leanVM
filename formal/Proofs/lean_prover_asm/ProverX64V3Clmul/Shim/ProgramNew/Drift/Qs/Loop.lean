@@ -26,7 +26,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **The entry state**, with the ancestor's bytes the function's to read. -/
-theorem base_ex [Kraken.Labels] {rt : Runtime} {S L : Nat} {σ : RtState} {xs : List Ent} {m0 : MachineData}
+theorem base_ex [Host] {rt : Runtime} {S L : Nat} {σ : RtState} {xs : List Ent} {m0 : MachineData}
     (h : QsPre rt S σ L xs m0) : ∃ rm, Base rt S σ xs rm m0 ∧
       (reg m0 .r9 = 0 ∨ reg m0 .r9 ≠ 0 ∧ (reg m0 .r9, 32) ∈ rm) := by
   obtain ⟨hrt, hdf, hv, hn, -, hms, -, -, hr, hend⟩ := h

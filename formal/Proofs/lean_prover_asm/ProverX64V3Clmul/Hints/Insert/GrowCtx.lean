@@ -20,7 +20,7 @@ open ProverAsm.Runtime ProverAsm.Statement.TranscriptTier ProverX64V3Clmul.Kecca
 @[expose] public section
 
 /-- **The growth's context**, at memory `d`. -/
-structure GC [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
+structure GC [Host] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
     (m0 : MachineData) (Q : RtState → Prop) (bs : List Region) (d : MachineData) : Prop where
   pre : BasePre rt S σ hc t m0
   grow : t.slots.size < 2 * (t.len + 1)
@@ -45,7 +45,7 @@ theorem disjoint_perm {L L' : List Region} (hp : L.Perm L') (h : Disjoint L) : D
 theorem disjoint_sublist {L L' : List Region} (hs : L'.Sublist L) (h : Disjoint L) : Disjoint L' :=
   ⟨fun r hr ↦ h.1 r (hs.subset hr), h.2.sublist hs⟩
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {hc : IndexHdr} {t : Index}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {hc : IndexHdr} {t : Index}
   {m0 : MachineData} {Q : RtState → Prop} {bs : List Region} {d : MachineData}
 
 theorem GC.geo (h : GC rt S σ hc t m0 Q bs d) :
@@ -110,7 +110,7 @@ theorem GC.stk_apart (h : GC rt S σ hc t m0 Q bs d) {p : BitVec 64}
     unfold Apart at ha
     omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Slots in place where memory agrees on their block. -/
 theorem slots_of_agree {d d' : DataMem} {b : BitVec 64} {s : Array (K × Nat)}
     (h : ∀ i (hi : i < s.size), SlotAt d (b + BitVec.ofNat 64 (16 * i)) s[i])

@@ -41,7 +41,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {z : HCtx}
+variable [Host] {z : HCtx}
 
 /-- **`GI` after a leaf** that stores nothing, RSP `R`, RAX the `GPow`. -/
 theorem GI.quiet {m m' : MachineData} {ex : List Region} {ret : BitVec 64} {S : SState}
@@ -73,7 +73,7 @@ end
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- A register a leaf keeps (`S.reg r` its atom): the walk's start's. -/
 theorem RegsE.keep {E : MachineData → List Region → Env} (hE : RegsE E) {m m' : MachineData}

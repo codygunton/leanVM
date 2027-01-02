@@ -24,7 +24,7 @@ set_option Elab.async false
 def phT (last : Bool) (g : Nat → BitVec 64) : Nat := if last then 2 ^ 66 + (g 39).toNat else 2 ^ 67 + (g 35).toNat
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `substG`'s value: the term's under the edge's ghosts. -/
 theorem ev_substG {σ' : List (Nat × Sym)} {E : Env} :
@@ -48,17 +48,17 @@ theorem keeps_eq {σ' : List (Nat × Sym)} {js : List Nat} (h : keeps σ' js = t
   show (sv σ' j).eval E = _
   rw [this]; rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `2^64 - sz` is `-sz`. -/
 theorem neg_sz {sz : Nat} (h : sz ≤ 2 ^ 64) : BitVec.ofNat 64 (2 ^ 64 - sz) + BitVec.ofNat 64 sz = 0#64 := by
   rw [← BitVec.ofNat_add, Nat.sub_add_cancel h]; decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem add_neg_sz (x : BitVec 64) {sz : Nat} (h : sz ≤ 2 ^ 64) :
     x + BitVec.ofNat 64 (2 ^ 64 - sz) + BitVec.ofNat 64 sz = x := by
   rw [BitVec.add_assoc, neg_sz h, BitVec.add_zero]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The gap advanced: `sz + (a + sz) - sz`. -/
 theorem gap_step (a : BitVec 64) {sz : Nat} (h : sz ≤ 2 ^ 64) :
     BitVec.ofNat 64 sz + (a + BitVec.ofNat 64 sz) + BitVec.ofNat 64 (2 ^ 64 - sz) = a + BitVec.ofNat 64 sz := by
@@ -151,7 +151,7 @@ theorem tcut_i (s : Shape) (eq last same : Bool) : (tcut s eq last same).i = (tc
   cases last <;> cases eq <;> rfl
 
 omit [Host] [Inhabited α] in
-theorem tEdge_parts [Kraken.Labels] {A B : Cut2} {eq last same : Bool} {lf : Leaf}
+theorem tEdge_parts [Host] {A B : Cut2} {eq last same : Bool} {lf : Leaf}
     (h : tEdge s A B eq last same lf = true) :
     edgeOk2 (σOf B lf.S) A B 1 lf.S (limOf A) = true ∧ keeps (σOf B lf.S) [20, 21, 22, 23] = true ∧
       turnW s same last lf.S.mem = true ∧ sv (σOf B lf.S) 30 = s.cntOf eq (xW s last (s.ko / 8)) ∧

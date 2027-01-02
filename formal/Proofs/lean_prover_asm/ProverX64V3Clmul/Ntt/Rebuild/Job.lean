@@ -447,6 +447,10 @@ theorem row_one (hnw : NoWrap x.out (8 * (x.outRows * x.n))) {r r' : Nat} (hr : 
     rw [Nat.succ_mul] at this
     omega
 
+/-- The site's facts do not name the cause of a refused request. -/
+theorem _root_.ProverX64V3Clmul.Ntt.Rebuild.RbAt.because (h : RbAt D x k ka kf kr kl N0) (short : Prop) (hs : ∀ st, @ClaimStop (Host.because short) (@ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls (Host.because short) kf) st → D.stop st) : @RbAt (Host.because short) D x k ka kf kr kl N0 := by
+  because_of h at short
+
 /-- **The job of `Rebuild::run` is a `LocalJob`**: its claims share what they read,
     and each claim leaves the rows of its
 batches in the rows built. -/

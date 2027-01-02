@@ -115,7 +115,7 @@ theorem byteOf_ofNat64 {v : Nat} (hv : v < 2 ^ 64) (i : Nat) :
 theorem lt_two64 {v w : Nat} (hw : w ≤ 8) (h : v < 256 ^ w) : v < 2 ^ 64 :=
   Nat.lt_of_lt_of_le h (Nat.le_trans (Nat.pow_le_pow_right (by decide) hw) (by decide))
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **A word a walk starts from**: the bytes `Match.withKnownBytes` asks, from the word in the environment's
 memory. -/
@@ -138,7 +138,7 @@ theorem wordAt_leaf {Sy : SState} {m : MachineData} (hm : Match env Sy m) {r o w
   simp only
   rw [hv, byteOf_ofNat64 (lt_two64 hw hx)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A word a walk loads.** -/
 theorem load_word {r o x : Nat} (h : WordAt env.mem0 (env.base r + BitVec.ofNat 64 o) 8 x) :
     env.load r o 8 = BitVec.ofNat 64 x := by
@@ -156,7 +156,7 @@ theorem load_word {r o x : Nat} (h : WordAt env.mem0 (env.base r + BitVec.ofNat 
   simp only [BitVec.toNat_ofInt, BitVec.toNat_ofNat]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The return address a walk loads**: the entry's, while memory keeps its 8 bytes. -/
 theorem retOf_load {r o : Nat} {m : MachineData}
     (hmap : ∀ j < 8, (m.dmem.get? (rspOf m + BitVec.ofNat 64 j)).isSome)
@@ -179,7 +179,7 @@ theorem ptr0_eval (env : Env) (r : Nat) : (Sym.ptr r 0).eval env = env.base r :=
   show env.base r + BitVec.ofInt 64 0 = _
   rw [show BitVec.ofInt 64 0 = 0#64 by decide, BitVec.add_zero]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A 64-bit sum. -/
 theorem add_apply (x y : BitVec 64) : BinOp.apply .add .W64 x y = x + y := by simp [BinOp.apply, low, ext]
 
@@ -246,7 +246,7 @@ theorem Fr.none (hf : Fr rt σ σ' W m m') {p : BitVec 64} (h : (m'.dmem.get? p)
     σ.own p ∨ (m.dmem.get? p).isNone :=
   (Frame.none_at hf h).imp_left fun h ↦ h.elim id False.elim
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A change that unmaps nothing keeps what is asked of any run. -/
 theorem kept_off {R : BitVec 64 → Prop} {d d' : DataMem} (h : Kept d d') : KeptOff R d d' := fun p _ ↦ h p
 

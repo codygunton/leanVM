@@ -29,12 +29,12 @@ set_option Elab.async false
 @[expose] public section
 
 /-- The regions that the code reads, and its frame. -/
-def mineRs [Kraken.Labels] (a : PcsOpenArgs) (m0 : MachineData) : List (BitVec 64 × Nat) :=
+def mineRs [Host] (a : PcsOpenArgs) (m0 : MachineData) : List (BitVec 64 × Nat) :=
   [(rspOf m0 - BitVec.ofNat 64 336, 344), (a.committed, committedBytes), (a.stackVec, 24), (gotAddr "malloc", 8),
     (gotAddr "memcpy", 8), (gotAddr "free", 8), (a.claims, stackClaimBytes * a.rest.length)]
 
 /-- The cuts' outer memory. -/
-def Out [Kraken.Labels] (a : PcsOpenArgs) (m0 : MachineData) (q : BitVec 64) : Prop := ¬InRegions (mineRs a m0) q
+def Out [Host] (a : PcsOpenArgs) (m0 : MachineData) (q : BitVec 64) : Prop := ¬InRegions (mineRs a m0) q
 
 /-- The cuts have no heap part. -/
 abbrev NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ => False
@@ -46,13 +46,13 @@ theorem sub_nat {x : BitVec 64} {n : Nat} (h : n ≤ x.toNat) : (x - BitVec.ofNa
   omega
 
 /-- The heap in a cut's facts: the call holds the blocks `new`, pairwise apart, which hold the strings `txt`. -/
-def HeapAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (old new : List (BitVec 64 × Nat))
+def HeapAt [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (old new : List (BitVec 64 × Nat))
     (txt : List (BitVec 64 × List UInt8)) (d : MachineData) : Prop :=
   (∃ σ, Heap rt σ0 m0 (scratchRet m0 S) old new txt σ d) ∧ d.df = false ∧
     new.Pairwise fun x y => Apart x.1 x.2 y.1 y.2
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp tb cell : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp tb cell : BitVec 64}
   {sc : Scratches} {a : PcsOpenArgs} {m0 : MachineData}
 
 /-! ## The entry's facts -/
@@ -237,7 +237,7 @@ theorem base_align (hS : 336 ≤ S) : (rspOf m0 - BitVec.ofNat 64 336).toNat % 1
   rw [rsp_sub hE hS]
   omega
 
-omit [Kraken.Labels] hE in
+omit [Host] hE in
 theorem and15 {x : BitVec 64} (h : x.toNat % 16 = 0) : (x &&& BitVec.ofNat 64 15).toNat < 1 := by
   rw [BitVec.toNat_and, show (BitVec.ofNat 64 15).toNat = 2 ^ 4 - 1 by decide, Nat.and_two_pow_sub_one_eq_mod]
   omega
@@ -333,7 +333,7 @@ theorem leaf_rsp (hA : At2 k m0 336 (Out a m0) NoH A P g st rel) {Sy : SState}
 
 omit [Host] in
 /-- A callee's stack is on the entry's. -/
-theorem callee_scr [Kraken.Labels] (hE : Entry rt S σ0 a m0) {Sg : Nat} (hSg : Sg + 336 ≤ S) {d : MachineData}
+theorem callee_scr [Host] (hE : Entry rt S σ0 a m0) {Sg : Nat} (hSg : Sg + 336 ≤ S) {d : MachineData}
     (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 336) {q : BitVec 64} (hq : scratchRet d Sg q) :
     (rspOf m0).toNat - 336 - Sg ≤ q.toNat ∧ q.toNat < (rspOf m0).toNat - 336 + 8 := by
   have h := stk hE
@@ -350,7 +350,7 @@ theorem scratch_ret {d : MachineData} {Sg : Nat} {q : BitVec 64} (h : scratch d 
 
 omit [Host] in
 /-- A callee's scratch stack is below the frame. -/
-theorem callee_below [Kraken.Labels] (hE : Entry rt S σ0 a m0) {Sg : Nat} (hSg : Sg + 336 ≤ S) {d : MachineData}
+theorem callee_below [Host] (hE : Entry rt S σ0 a m0) {Sg : Nat} (hSg : Sg + 336 ≤ S) {d : MachineData}
     (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 336) {q : BitVec 64} (hq : scratch d Sg q) :
     q.toNat < (rspOf m0).toNat - 336 := by
   have h := stk hE
@@ -362,14 +362,14 @@ theorem callee_below [Kraken.Labels] (hE : Entry rt S σ0 a m0) {Sg : Nat} (hSg 
   omega
 
 omit [Host] in
-theorem callee_st [Kraken.Labels] (hE : Entry rt S σ0 a m0) {Sg : Nat} (hSg : Sg + 336 ≤ S) {d : MachineData}
+theorem callee_st [Host] (hE : Entry rt S σ0 a m0) {Sg : Nat} (hSg : Sg + 336 ≤ S) {d : MachineData}
     (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 336) {q : BitVec 64} (hq : scratchRet d Sg q) : scratchRet m0 S q := by
   have := callee_scr hE hSg hd hq
   exact (scr_iff hE).mpr (by omega)
 
 omit [Host] in
 /-- **A callee's runtime precondition.** -/
-theorem callee_rtPre [Kraken.Labels] (hE : Entry rt S σ0 a m0) (ho : ∀ b ∈ old, b = a.oodBlock m0.dmem) {Sg : Nat}
+theorem callee_rtPre [Host] (hE : Entry rt S σ0 a m0) (ho : ∀ b ∈ old, b = a.oodBlock m0.dmem) {Sg : Nat}
     (hSg : Sg + 336 ≤ S) {σ : RtState} {d : MachineData} (h : Heap rt σ0 m0 (scratchRet m0 S) old new txt σ d)
     (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 336) : RtPre rt Sg σ d := by
   have h0 := stk hE

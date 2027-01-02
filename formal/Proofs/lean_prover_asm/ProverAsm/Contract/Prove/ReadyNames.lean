@@ -19,7 +19,7 @@ open ProverAsm.Statement.Commit.X64 (InRegions Scratches PoolReady)
 @[expose] public section
 
 /-- **The names over a step** that frees none of the shared memory's blocks. -/
-structure NameStep [Kraken.Labels] (V : ExecVocab) (St : BitVec 64 → Prop) (r : RtState) (H : BitVec 64 → Prop) (d : MachineData) (r1 : RtState)
+structure NameStep [Host] (V : ExecVocab) (St : BitVec 64 → Prop) (r : RtState) (H : BitVec 64 → Prop) (d : MachineData) (r1 : RtState)
     (H1 : BitVec 64 → Prop) (d1 : MachineData) : Prop where
   wr : ∀ q, ¬ Source r d (fun _ ↦ False) q → ¬ St q → ¬ V.writes r d.dmem H q → d1.dmem.get? q = d.dmem.get? q
   next : ∀ q, V.writes r1 d1.dmem H1 q → V.writes r d.dmem H q ∨ Source r d (fun _ ↦ False) q
@@ -30,10 +30,10 @@ end
 public section
 
 section
-variable [Kraken.Labels] {σ : RtState} {tb cell cell' : BitVec 64} {off : Nat} {M M' : BitVec 64 → Prop} {d : DataMem} {T T' : Nat} {p p' wp wp' : BitVec 64}
+variable [Host] {σ : RtState} {tb cell cell' : BitVec 64} {off : Nat} {M M' : BitVec 64 → Prop} {d : DataMem} {T T' : Nat} {p p' wp wp' : BitVec 64}
   {sc sc' : Scratches} {l l' : BitVec 64 × Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte that holds `0` as a 1-byte word. -/
 theorem zero_byte {a : BitVec 64} (h : WordAt d a 1 0) : d.get? a = some 0 := by
   obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp (h.1 0 (by decide))
@@ -53,7 +53,7 @@ theorem topologyAt_unique (h : TopologyAt T d) (h' : TopologyAt T' d) : T = T' :
   obtain ⟨a', b', h1', h2', -, h3', -⟩ := h'
   rw [h3, h3', h1.2.symm.trans h1'.2, h2.2.symm.trans h2'.2]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem scratchAt_unique (h : ScratchAt d cell l) (h' : ScratchAt d cell l') : l = l' :=
   Prod.ext (BitVec.eq_of_toNat_eq (h.2.2.1.2.symm.trans h'.2.2.1.2)) (h.2.1.2.symm.trans h'.2.1.2)
 
@@ -142,7 +142,7 @@ theorem frees_cold {σs : RtState} {ms : MachineData} {H : BitVec 64 → Prop} {
 end
 
 section
-variable [Kraken.Labels] {V : ExecVocab} {St W : BitVec 64 → Prop} {r r1 r2 : RtState} {H H1 H2 : BitVec 64 → Prop} {d d1 d2 : MachineData}
+variable [Host] {V : ExecVocab} {St W : BitVec 64 → Prop} {r r1 r2 : RtState} {H H1 H2 : BitVec 64 → Prop} {d d1 d2 : MachineData}
 
 theorem NameStep.refl : NameStep V St r H d r H d := ⟨fun _ _ _ _ ↦ rfl, fun _ ↦ .inl, fun _ ↦ .inl⟩
 

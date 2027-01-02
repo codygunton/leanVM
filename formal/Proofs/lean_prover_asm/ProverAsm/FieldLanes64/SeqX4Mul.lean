@@ -222,7 +222,7 @@ theorem mul_spec [Kraken.Labels] (n : Fin 70 → Nat) (s : MachineData) (pc : In
       AvxRegOrMem.interp, MachineData.setAvx, MachineData.setAvxReg, MachineData.loadAvx,
       Kraken.Effects.All_require_read_access, AvxShiftCount.interp, RegZmms.get, RegZmms.set,
       RegZmms.get512, RegZmms.set512, AvxReg.base, ConstExpr.interp!, AvxWidth.bits,
-      AvxWidth.bytes, Width.bits, AddrExpr.interp, Reg64s.get64, BitVec.toAddressSize,
+      AvxWidth.bytes, Width.bits, MachineData.linear, MachineData.linearAt, AddrExpr.interp, Reg64s.get64, BitVec.toAddressSize,
       BitVec.signed, take_64_self, addr_disp', addr_rip, Int64.toBitVec_ofNat,
       hal2144, hal2176,
       hal2208, hal2336, hal2368, hal2400, ha0, ha1, ha2, hb0, hb1, hb2, ht, htal, Bool.not_true,
@@ -236,7 +236,7 @@ theorem mul_spec [Kraken.Labels] (n : Fin 70 → Nat) (s : MachineData) (pc : In
     simp only [Directive.interp, Instr.interp, Kraken.Effects.All, AvxOperation.interp,
       AvxRegOrMem.interp, MachineData.setAvx, MachineData.setAvxReg, AvxShiftCount.interp,
       RegZmms.get, RegZmms.set, RegZmms.get512, RegZmms.set512, AvxReg.base, ConstExpr.interp!,
-      AvxWidth.bits, Width.bits, AddrExpr.interp, Reg64s.get64, BitVec.toAddressSize,
+      AvxWidth.bits, Width.bits, MachineData.linear, MachineData.linearAt, AddrExpr.interp, Reg64s.get64, BitVec.toAddressSize,
       BitVec.signed, take_64_self, addr_disp', Int64.toBitVec_ofNat,
       take_zeroExtend_256, take_3_8, take_60_8, show 60 < 64 from by decide,
       show 3 < 64 from by decide, ite_true, Width.toLaneWidth]
@@ -246,7 +246,7 @@ theorem mul_spec [Kraken.Labels] (n : Fin 70 → Nat) (s : MachineData) (pc : In
     simp only [Directive.interp, Instr.interp, Kraken.Effects.All, AvxOperation.interp,
       AvxRegOrMem.interp, MachineData.setAvx, MachineData.setAvxReg, AvxShiftCount.interp,
       RegZmms.get, RegZmms.set, RegZmms.get512, RegZmms.set512, AvxReg.base, ConstExpr.interp!,
-      AvxWidth.bits, Width.bits, AddrExpr.interp, Reg64s.get64, BitVec.toAddressSize,
+      AvxWidth.bits, Width.bits, MachineData.linear, MachineData.linearAt, AddrExpr.interp, Reg64s.get64, BitVec.toAddressSize,
       BitVec.signed, take_64_self, addr_disp', Int64.toBitVec_ofNat,
       take_zeroExtend_256, take_3_8, take_60_8, show 60 < 64 from by decide,
       show 3 < 64 from by decide, ite_true, Width.toLaneWidth]

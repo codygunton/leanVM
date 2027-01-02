@@ -45,10 +45,10 @@ theorem fill_specIn (hp : Placed code k)
         (FillTabPost rt S' σ' X lines' r') := fun S' σ' lines' r' hlt ↦
     ih r'.length (hn ▸ hlt) r' S' σ' lines' rfl
   exact head hp hpF hpre fun st h ↦
-    low_spec hp hpF hmal hNam hpre h fun st σc lo h ↦
-      high_spec hp hmal hNam hpre ih' h fun st σc linesc hi h ↦
-        rows_spec hp hfew htls hplt hpre h fun st σc linesc R h ↦
-          task_spec hp hpre h (fun st' h' ↦ inline_path hp hpT hfree hpre h')
+    low_spec hp hpF hmal hNam (fun _ ↦ .inr) hpre h fun st σc lo h ↦
+      high_spec hp hmal hNam (fun _ ↦ .inr) hpre ih' h fun st σc linesc hi h ↦
+        rows_spec hp (fun hT st hs ↦ .inr (hfew hT st hs)) htls hplt hpre h fun st σc linesc R _ h ↦
+          task_spec hp hpre h (fun st' _ h' ↦ inline_path hp hpT hfree hpre h')
             fun st' _ hT h' ↦ pool_path hp hpT hfree hd hSd h24 hbud hpre hT h'
 
 end

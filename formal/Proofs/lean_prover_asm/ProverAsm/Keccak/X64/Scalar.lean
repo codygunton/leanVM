@@ -4,6 +4,7 @@ public import Elf.X64.Sym.Cfg.Acc
 public import Elf.X64.Sym.WalkIn
 public import ProverAsm.Keccak.X64.ScalarHead
 public import ProverAsm.Keccak.X64.ScalarMid
+import ProverAsm.Heavy
 
 /-!
 # The scalar `keccak_f` of the `x86v3clmul` tier meets its contract
@@ -41,7 +42,7 @@ theorem node_odd (q : Nat) : node (2 * q + 1) = mid q := by
 theorem entry_label : ProverX64V3Clmul.Keccak.Keccak256KeccakF.code[0]? = some (.label Statement.Keccak.keccakFSym) := rfl
 
 section
-variable [Kraken.Labels] {m0 : MachineData} {g : Nat → BitVec 64}
+variable [Host] {m0 : MachineData} {g : Nat → BitVec 64}
 
 /-- The entry's regions, the frame of `n` bytes and the state, are within `keccakFRdAt n` and
 `keccakFWrAt n`. -/
@@ -153,8 +154,6 @@ end
 
 end
 
-/-- info: 'ProverAsm.Keccak.X64.Scalar.keccakF_correct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms keccakF_correct
+#guard_axioms keccakF_correct
 
 end ProverAsm.Keccak.X64.Scalar

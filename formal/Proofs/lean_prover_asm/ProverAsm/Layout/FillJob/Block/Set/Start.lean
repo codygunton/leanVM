@@ -49,7 +49,7 @@ end
 /-! ## The `Rows`' bytes -/
 
 section
-variable [Kraken.Labels] {y : FillEnv} {a : FillArgs} {tb : List (BitVec 64 × Nat)} {d : DataMem}
+variable [Host] {y : FillEnv} {a : FillArgs} {tb : List (BitVec 64 × Nat)} {d : DataMem}
 
 /-- **The `SET` rows' `Rows`** at `ta + 64`, in memory restricted to the bytes `reads`. -/
 theorem rowsAt_reads (h : FillInv .set y a tb d) :

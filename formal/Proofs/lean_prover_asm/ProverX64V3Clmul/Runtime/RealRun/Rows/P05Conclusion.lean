@@ -703,9 +703,8 @@ def p05Open : List (Nat × List String) := [
     "c1:holeWait:QuietWait.others",
     "c1:holeWait:QuietWait.quiet",
     "c1:holeWait:QuietWait.ends",
-    "c1:holeWait:StopsOk.forall",
-    "c1:holeWait:StopsOk.Or",
-    "c1:holeWait:forall#2"]),
+    "c1:holeWait:forall#2",
+    "c1:holeWait:forall#3"]),
   (10, [
     "c1:wait:QuietOpen.shut",
     "c1:wait:QuietOpen.opens",
@@ -719,9 +718,8 @@ def p05Open : List (Nat × List String) := [
     "c1:wait:QuietWait.others",
     "c1:wait:QuietWait.quiet",
     "c1:wait:QuietWait.ends",
-    "c1:wait:StopsOk.forall",
-    "c1:wait:StopsOk.Or",
-    "c1:wait:forall#2"]),
+    "c1:wait:forall#2",
+    "c1:wait:forall#3"]),
   (11, [
     "c1:setup:c3:pre.P"]),
   (12, [

@@ -46,7 +46,7 @@ theorem entryM_toNat {m : MachineData} (h : (rspOf m).toNat + 2888 ≤ 2 ^ 64) :
   rw [entryM_rsp]
   exact toNat_add_ofNat (rspOf m) 2880 (Nat.lt_of_lt_of_le (Nat.add_lt_add_left (by decide) _) h)
 
-theorem gotApart_byte [Kraken.Labels] {a q : BitVec 64} {n : Nat} (h : GotApart a n) (hq : InRange a n q) :
+theorem gotApart_byte [Host] {a q : BitVec 64} {n : Nat} (h : GotApart a n) (hq : InRange a n q) :
     GotApart q 1 :=
   fun l hl i hi hin ↦ h l hl i hi (BarFix.one hin ▸ hq)
 
@@ -74,7 +74,7 @@ theorem stackOk_of {m : MachineData} {n : Nat} (h1 : n ≤ (rspOf m).toNat) (h2 
   ⟨h1, h2, fun _ hi ↦ h _ (inRange_ofLt hi)⟩
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb : BitVec
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb : BitVec
     64} {sc : Scratches}
   {a : BuildArgs} {m : MachineData}
 

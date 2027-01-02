@@ -24,7 +24,7 @@ open ProverAsm.Bus.X64.Coarsen (add64 sub64 and64 eq64 ult64)
 @[expose] public section
 
 section
-variable [Kraken.Labels] (B : Blk)
+variable [Host] (B : Blk)
 
 /-- **The facts at the start**: the regions' bases, the start's memory, `32 t` (ghost 27), the trace rows' count
 (49), the height (46), `-32 t` (47), the block's row count (48). -/

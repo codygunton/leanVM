@@ -179,7 +179,7 @@ theorem apart_of_not_mem {a A : BitVec 64} {n N : Nat} (hn : 0 < n) (hN : 0 < N)
 theorem lt_of_wordAt8 {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 8 v) : v < 2 ^ 64 := by
   rw [← h.2]; exact wordOf_lt _ _
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- A load of a word. -/
 theorem load_word {env : Env} {r off v : Nat}

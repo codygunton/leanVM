@@ -42,11 +42,11 @@ theorem own_iff {T : Type} (s : SegMem T) (c : Nat) :
       (s.seg.own.2.1 ≤ c ∧ c < s.seg.own.2.2) := by
   simp [SegMem.own, ProverAsm.Model.Segments.inRange, Nat.ble_eq, Nat.blt_eq]
 
-theorem pageIdx_ok [Kraken.Labels] : PageIdx pageIdx := fun env c hc h30 ↦ by
+theorem pageIdx_ok [Host] : PageIdx pageIdx := fun env c hc h30 ↦ by
   simp only [pageIdx, acS, Sym.eval, h30]
   exact shr16 hc
 
-theorem cellOff_ok [Kraken.Labels] : CellOff cellOffS := fun env c h30 ↦ by
+theorem cellOff_ok [Host] : CellOff cellOffS := fun env c h30 ↦ by
   have e : (Sym.un (.zext .W16) .W32 (.un (.bytes 0 2) .W64 acS)).eval env =
       BitVec.ofNat 64 (c % 65536) := by
     simp only [acS, Sym.eval, h30]
@@ -64,26 +64,26 @@ theorem cellOff_ok [Kraken.Labels] : CellOff cellOffS := fun env c h30 ↦ by
   omega
 
 /-- The table's test on the tag's byte: `XOR`'s tag is `0`. -/
-theorem tag_eval [Kraken.Labels] {E : Env} {isXor : Bool}
+theorem tag_eval [Host] {E : Env} {isXor : Bool}
     (h : E.vars 32 = BitVec.ofNat 64 (tagOf isXor)) :
     (SBool.cmp .eq .W8 (.un (.bytes 0 1) .W64 (.var 32)) (.lit 0)).eval E = isXor := by
   show CmpOp.apply .eq .W8 (UnOp.apply (.bytes 0 1) .W64 (E.vars 32)) (BitVec.ofNat 64 0) = _
   rw [h]
   cases isXor <;> decide
 
-theorem tagNot_eval [Kraken.Labels] {E : Env} {isXor : Bool}
+theorem tagNot_eval [Host] {E : Env} {isXor : Bool}
     (h : E.vars 32 = BitVec.ofNat 64 (tagOf isXor)) :
     (SBool.not (.cmp .eq .W8 (.un (.bytes 0 1) .W64 (.var 32)) (.lit 0))).eval E = !isXor := by
   show (!_) = _
   rw [tag_eval h]
 
 /-- **The table's test at a leaf**, the tag in ghost 32: the op's table. -/
-theorem tag_test [Kraken.Labels] {E : Env} {isXor b : Bool}
+theorem tag_test [Host] {E : Env} {isXor b : Bool}
     (hc : (SBool.cmp .eq .W8 (.un (.bytes 0 1) .W64 (.var 32)) (.lit 0)).eval E = b)
     (h : E.vars 32 = BitVec.ofNat 64 (tagOf isXor)) : isXor = b :=
   (tag_eval h).symm.trans hc
 
-theorem tagNot_test [Kraken.Labels] {E : Env} {isXor b : Bool}
+theorem tagNot_test [Host] {E : Env} {isXor b : Bool}
     (hc : (SBool.not (.cmp .eq .W8 (.un (.bytes 0 1) .W64 (.var 32)) (.lit 0))).eval E = b)
     (h : E.vars 32 = BitVec.ofNat 64 (tagOf isXor)) : isXor = !b := by
   rw [← hc, tagNot_eval h, Bool.not_not]

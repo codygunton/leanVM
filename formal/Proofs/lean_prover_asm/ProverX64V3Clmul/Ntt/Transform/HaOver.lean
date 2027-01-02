@@ -25,7 +25,7 @@ set_option Elab.async false
 /-- **`hand_over`'s setup is over**, the runtime at `σ`, the workers' lines `ls`: the task count in R14, `IN_TASK`'s
 address at `(%rsp)`, and the frame's words for the return, too. No layer is left for a deep pass (`over`), so the
 window is the whole domain. -/
-structure Call.HandSet [Kraken.Labels] (c : Call) (Ss : Nat) (it : BitVec 64) (ls : Nat → BitVec 64 × Nat)
+structure Call.HandSet [Host] (c : Call) (Ss : Nat) (it : BitVec 64) (ls : Nat → BitVec 64 × Nat)
     (σ : RtState) (m : MachineData) : Prop where
   rsp : rspOf m = c.fbase + 8#64
   df : m.df = false
@@ -45,7 +45,7 @@ structure Call.HandSet [Kraken.Labels] (c : Call) (Ss : Nat) (it : BitVec 64) (l
       WordAt m.dmem (c.fr y.1) 8 y.2
 
 /-- **At directive 1246**: the setup is over, and the pool is ready for the dispatch. -/
-structure Call.HandAt [Kraken.Labels] (c : Call) (Ss : Nat) (it : BitVec 64) (ls : Nat → BitVec 64 × Nat) (σ : RtState)
+structure Call.HandAt [Host] (c : Call) (Ss : Nat) (it : BitVec 64) (ls : Nat → BitVec 64 × Nat) (σ : RtState)
     (m : MachineData) : Prop extends c.HandSet Ss it ls σ m where
   site : PoolSite handSite c it ls σ m
 
@@ -59,7 +59,7 @@ variable [Host] {Stp StpS : MachineState → Prop} {k kh S Ss : Nat} {c : Call} 
 
 omit [Host] in
 /-- No pass was deferred. -/
-theorem Call.HandSet.noDefer [Kraken.Labels] (h : c.HandSet Ss it ls σ s) : false = true ↔ c.ds < c.a.N :=
+theorem Call.HandSet.noDefer [Host] (h : c.HandSet Ss it ls σ s) : false = true ↔ c.ds < c.a.N :=
   ⟨fun e => absurd e Bool.false_ne_true, fun hlt => absurd h.over (Nat.not_le.mpr hlt)⟩
 
 /-- The words of the frame for the return: no pass was deferred. -/
@@ -79,10 +79,12 @@ theorem Call.HandAt.tramp (h : c.HandAt Ss it ls σ s)
     (hso : c.SinkOff it) (hS : S + drainFrame + 624 ≤ c.S) (hSs : Ss + 32 ≤ S) (hC : c.j.Composes c.J c.H)
     (hfr : ∀ q, InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q → ¬ c.j.Fresh q) :
     c.TrampAt Stp handSite it k S Ss ls σ s.dmem Bad := by
-  intro m o E stk mem D En hB Pl Loc P e1 e2 e3 e4 e5 e6 e7 e8 J r hlen hwords Q steps l0
-  exact ⟨_, ProverX64V3Clmul.Ntt.HandOver.hoTrampOk J (E.hoAt h.site hp hs hv hin hso hP.2.2.2.2.2.2.1 hS h.win hkh hfr
+  refine ⟨_, .none, ?_⟩
+  intro m o E stk mem D En hB Pl Loc P e1 e2 e3 e4 e5 e6 e7 e8 J r hlen hwords Q steps l0 short stop _
+  have t := @ProverX64V3Clmul.Ntt.HandOver.hoTrampOk (Host.because short)
+  exact ⟨_, t (J.because short stop) ((E.hoAt h.site hp hs hv hin hso hP.2.2.2.2.2.2.1 hS h.win hkh hfr
     hSs (by rw [e3, e4, e5]; exact hC) hBad (fun q hq => (hP.1 q hq).1)
-    (SinkStart.of_pre (by rw [e3, e4, e5]; exact hP)) e1 e2 e3 e4 e5 e6 e7 e8 En hB Pl) r hlen hwords⟩
+    (SinkStart.of_pre (by rw [e3, e4, e5]; exact hP)) e1 e2 e3 e4 e5 e6 e7 e8 En hB Pl).because short stop) (r.because short stop) hlen hwords⟩
 
 end
 

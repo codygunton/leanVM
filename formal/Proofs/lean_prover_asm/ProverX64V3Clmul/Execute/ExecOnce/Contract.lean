@@ -55,7 +55,7 @@ assembly, line 449305), the `dyn Fn(usize, usize)` vtable of `map_collect`'s clo
 in `d`: no drop (`0`), size `8`, align `8`, then `call_once` the shim `ExecuteRunShim` (at `24`),
 `call_mut` and `call` the closure `ExecuteRunClosure0` (at `32` and at `vtableCall`, the word the
 pool's `drain` calls). -/
-def SegWorkerVtAt [Kraken.Labels] (d : DataMem) : Prop :=
+def SegWorkerVtAt [Host] (d : DataMem) : Prop :=
   WordAt d (addrOf SegRun.segWorkerVt) 8 0 ∧ WordAt d (addrOf SegRun.segWorkerVt + 8#64) 8 8 ∧
     WordAt d (addrOf SegRun.segWorkerVt + 16#64) 8 8 ∧
     WordAt d (addrOf SegRun.segWorkerVt + 24#64) 8 (addrOf ExecuteRunShim.entryLabel).toNat ∧
@@ -67,7 +67,7 @@ def SegWorkerVtAt [Kraken.Labels] (d : DataMem) : Prop :=
 the static empty group's address (`SegRun.Args.emptyGroupLabel`), then three zero words (mask, growth,
 items). `merge` loads it (`mem::take` of a segment's links); `Prediction::args` and the worker
 start their tables from it. -/
-def EmptyRawTableAt [Kraken.Labels] (d : DataMem) : Prop :=
+def EmptyRawTableAt [Host] (d : DataMem) : Prop :=
   WordAt d (addrOf SegRun.Args.emptyTableLabel) 8 (addrOf SegRun.Args.emptyGroupLabel).toNat ∧
     ∀ i < 3, WordAt d (addrOf SegRun.Args.emptyTableLabel + BitVec.ofNat 64 (8 * (i + 1))) 8 0
 
@@ -75,7 +75,7 @@ def EmptyRawTableAt [Kraken.Labels] (d : DataMem) : Prop :=
 pass (`fixVt`, its trampoline `finishFixupsTrampoline`) and of the counts' pass (`cntVt`,
 `finishCountsTrampoline`), which the pool's `drain` calls, each vtable not wrapping; the fixups'
 jump table (`fixupsJT`, six entries, `JTEntryAt`), not wrapping. -/
-def FinishRoAt [Kraken.Labels] (d : DataMem) : Prop :=
+def FinishRoAt [Host] (d : DataMem) : Prop :=
   WordAt d ((Kraken.label! fixVt).toBitVec + BitVec.ofNat 64 vtableCall) 8
       (Kraken.label! finishFixupsTrampoline).toBitVec.toNat ∧
     NoWrap (Kraken.label! fixVt).toBitVec (vtableCall + 8) ∧
@@ -88,7 +88,7 @@ def FinishRoAt [Kraken.Labels] (d : DataMem) : Prop :=
 each of its six dispatches' vtables (`appendVts`) holding its table's trampoline
 (`RowKind.trampoline`), each vtable not wrapping; `IN_TASK`'s TLS descriptor (`inTaskTlsld`, 16
 bytes, which `XOR`'s publication hands `__tls_get_addr`) not wrapping, its offset word `0`. -/
-def AppendRoAt [Kraken.Labels] (d : DataMem) : Prop :=
+def AppendRoAt [Host] (d : DataMem) : Prop :=
   (∀ v ∈ appendVts, WordAt d ((Kraken.label! v.1).toBitVec + BitVec.ofNat 64 vtableCall) 8
       (Kraken.label! v.2.trampoline).toBitVec.toNat ∧
     NoWrap (Kraken.label! v.1).toBitVec (vtableCall + 8)) ∧
@@ -100,20 +100,20 @@ constants of `Prediction::args` and the worker (`SegRun.Args.argsConsts`: the st
 lookups, `.LCPI502_2`, the seeds' pool), `Prediction::own`'s `LOW` (`SegRun.ownLowLabel`),
 `finish`'s (`FinishRoAt`), `RowSet::append`'s at `finish`'s call (`AppendRoAt`) and the jump tables
 of the segment worker's `walk::<Segment>` (`SegRun.SegJtAt`, for `SegRun.WorkerPre.jt`). -/
-def SegRunRoAt [Kraken.Labels] (d : DataMem) : Prop :=
+def SegRunRoAt [Host] (d : DataMem) : Prop :=
   SegWorkerVtAt d ∧ EmptyRawTableAt d ∧
     (∀ q ∈ SegRun.Args.argsConsts, BytesAt d (addrOf q.1) q.2 ∧ (addrOf q.1).toNat % 16 = 0) ∧
     BytesAt d (addrOf SegRun.ownLowLabel) [0, 0, 1, 0] ∧ FinishRoAt d ∧ AppendRoAt d ∧
     SegRun.SegJtAt d
 
 /-- The regions of `AppendRoAt`'s objects: each vtable's `call` word, the TLS descriptor. -/
-def appendRoRegions [Kraken.Labels] : List Region :=
+def appendRoRegions [Host] : List Region :=
   appendVts.map (fun v ↦ ((Kraken.label! v.1).toBitVec + BitVec.ofNat 64 vtableCall, 8)) ++
     [(addrOf inTaskTlsld, 16)]
 
 /-- The regions of `SegRunRoAt`'s objects (of `finish`'s and `RowSet::append`'s vtables, the `call`
 word). -/
-def segRunRoRegions [Kraken.Labels] : List Region :=
+def segRunRoRegions [Host] : List Region :=
   [(addrOf SegRun.segWorkerVt, vtableCall + 8), (addrOf SegRun.Args.emptyTableLabel, 32),
     (addrOf SegRun.ownLowLabel, 4),
     ((Kraken.label! fixVt).toBitVec + BitVec.ofNat 64 vtableCall, 8),
@@ -125,7 +125,7 @@ def segRunRoRegions [Kraken.Labels] : List Region :=
 /-- The regions of `SegRunImage`'s data, and the segment workers' pools
 (`SegWalk.segPoolRegions`, read-only data their kit's `walkConsts` holds), which `SegRunPre.wOk`
 keeps off what the run writes. -/
-def segRunImageRegions [Kraken.Labels] : List Region :=
+def segRunImageRegions [Host] : List Region :=
   roData ++ constRegs ++ errConstRegions ++ ProverAsm.Statement.tableRegions runRoData ++
     (segRunRoRegions ++ SegWalk.segPoolRegions)
 

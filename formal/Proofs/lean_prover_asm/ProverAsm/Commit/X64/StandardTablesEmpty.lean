@@ -41,7 +41,7 @@ end
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The parts from part `t` on empty**: the row's state, the buffer's first `256 t` words. -/
 structure Emp (rt : Runtime) (S : Nat) (σ0 : RtState) (dim : Nat) (m0 : MachineData) (σ : RtState)

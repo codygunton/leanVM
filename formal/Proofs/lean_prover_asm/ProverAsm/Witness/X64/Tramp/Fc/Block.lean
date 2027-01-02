@@ -28,13 +28,13 @@ def RoundSt (x : Ctx) (g : Nat → BitVec 64) (r : Nat) (d : DataMem) : Prop :=
     BufIs d (g 34) 12800 (states (inputsOf x (g 25).toNat) r).2
 
 /-- A block task's facts: the task's, the state and `u` allocated, the three blocks live. -/
-def PB [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def PB [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PT x g d ∧ g 33 ≠ 0 ∧ Mapped d.dmem (g 33) 102400 ∧ NoWrap (g 33) 102400 ∧
     g 34 ≠ 0 ∧ Mapped d.dmem (g 34) 102400 ∧ NoWrap (g 34) 102400 ∧
     x.Held [(g 34, 102400), (g 33, 102400), (g 32, 102400)]
 
 /-- After the slice (`c653`): the state the inputs sliced, `u` zeros. -/
-def P653 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P653 [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PB x g d ∧ RoundSt x g 0 d.dmem
 
 /-- The slice's frame ranges, as ranges of the frame's region. -/

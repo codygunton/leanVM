@@ -77,7 +77,7 @@ def memsetPreB (s : Stop) : Bool :=
 
 /-- `callq *l@GOTPCREL(%rip)`. -/
 def gotCall (l : Label) : Directive :=
-  .instr (.regular .W64 .W64 (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel l)) .after_current_instruction⟩)))
+  .instr (.regular .W64 .W64 (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel l)) .after_current_instruction, none⟩)))
 
 /-- The program's directive `k` is `d`. -/
 def instrAtB [Host] (k : Nat) (d : Directive) : Bool := decide (Host.prog[k]? = some d)

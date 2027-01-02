@@ -42,7 +42,7 @@ theorem zext16_apply (v : BitVec 64) {q : Nat} (hq : q < 2 ^ 16) :
     Nat.mod_eq_of_lt (by omega)]
 
 section
-variable [Kraken.Labels] {env : Env} {κ : Nat}
+variable [Host] {env : Env} {κ : Nat}
 
 theorem kS_eval (he : env.load 4 0 8 = BitVec.ofNat 64 κ) (hκ : κ < 64) : kS.eval env = BitVec.ofNat 64 κ := by
   show BinOp.apply .and .W32 (env.load 4 0 8) (BitVec.ofNat 64 63) = _

@@ -118,8 +118,8 @@ theorem get?_of_word {d : DataMem} {a : BitVec 64} (hmap : Mapped d a 8) {i : Na
     unfold word
     rw [loadInt_of_get? d a 8 _ hget]
     rfl
-  have hb := byteOf_load (env := (Env.ofMachine ({ dmem := d } : MachineData) [(a, 8)])) (r := 0) (off := 0) hi (by decide)
-  have hl : (Env.ofMachine ({ dmem := d } : MachineData) [(a, 8)]).load 0 0 8 = word d a := by
+  have hb := byteOf_load (env := (Env.ofMachine ({ fsBase := 0, dmem := d } : MachineData) [(a, 8)])) (r := 0) (off := 0) hi (by decide)
+  have hl : (Env.ofMachine ({ fsBase := 0, dmem := d } : MachineData) [(a, 8)]).load 0 0 8 = word d a := by
     rw [hw]
     unfold Env.load
     simp only [Nat.zero_add]

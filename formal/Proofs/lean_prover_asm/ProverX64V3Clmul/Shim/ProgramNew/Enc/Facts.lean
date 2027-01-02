@@ -36,7 +36,7 @@ variable {Tb : Prop}
 /-! ## The facts -/
 
 section
-variable [Kraken.Labels] (rt : Runtime) (r : Run)
+variable [Host] (rt : Runtime) (r : Run)
 
 /-- **Instruction `pc`, of tag `j`**: the loop's ghosts (`32` `pc`, `34` the bytes left, `35` its
 address, `EncG`), the runtime holding the stacked buffer, `TABLES` built past the first
@@ -67,7 +67,7 @@ def F (pc j : Nat) (known : List Nat) (b : Bool) (g : Nat → BitVec 64) (d : Ma
 
 end
 
-theorem parm_iff [Kraken.Labels] {rt : Runtime} {r : Run} {pc j : Nat} {g : Nat → BitVec 64}
+theorem parm_iff [Host] {rt : Runtime} {r : Run} {pc j : Nat} {g : Nat → BitVec 64}
     {d : MachineData} : PArm rt r pc j g d ↔ Core rt r pc j g d := by
   constructor
   · rintro ⟨h, ht, -, h32, h34, h35, hg, hrt, hw⟩
@@ -77,7 +77,7 @@ theorem parm_iff [Kraken.Labels] {rt : Runtime} {r : Run} {pc j : Nat} {g : Nat 
 
 /-- **`Core` with other ghosts and memory**: the loop's ghosts (`30` to `55`) kept, the runtime and
 the stacked words at the new state. -/
-theorem core_ghosts [Kraken.Labels] {rt : Runtime} {r : Run} {pc j : Nat} {g g' : Nat → BitVec 64}
+theorem core_ghosts [Host] {rt : Runtime} {r : Run} {pc j : Nat} {g g' : Nat → BitVec 64}
     {d d' : MachineData} (h : Core rt r pc j g d) (hg : ∀ q, 30 ≤ q → q < 56 → g' q = g q)
     (hrt : RtIn (0 < pc) rt r.σ0 r.m0 [(g 31, 128 * r.prog.length)] d')
     (hws : WordsAt d'.dmem (g 31).toNat

@@ -47,7 +47,7 @@ theorem flat_length {α : Type} (F : Nat → List α) (P : Nat) :
     ((List.range P).flatMap F).length = ((List.range P).map fun p ↦ (F p).length).sum := List.length_flatMap
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sw Sd : Nat} {G : CallG} {m : MachineData} {tb : Tbl}
+variable [Host] {rt : Runtime} {S Sw Sd : Nat} {G : CallG} {m : MachineData} {tb : Tbl}
   {hr : Nat → RowsHdr} {N : Nat → Nat}
 
 /-- **A part's values are its `Rows`'**: its chunks' number, their addresses and their rows. -/

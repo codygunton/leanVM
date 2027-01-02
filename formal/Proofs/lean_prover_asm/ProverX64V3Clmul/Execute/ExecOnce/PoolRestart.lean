@@ -25,13 +25,13 @@ open ProverX64V3Clmul.Execute.ExecOnce.PlanJob (PartHdr)
 public section
 
 /-- The walk's names after the dispatch have `POOL`'s bytes. -/
-theorem topoVocab_pool [Kraken.Labels] {V : ExecVocab} (hV : HasPool V.whole) {σ : RtState} {H : BitVec 64 → Prop} {m : MachineData} {F0 : HeapBlock → Prop} {h0 : HistPre V.whole σ H m F0} {X : BitVec 64 → Prop} {w : DataMem} :
+theorem topoVocab_pool [Host] {V : ExecVocab} (hV : HasPool V.whole) {σ : RtState} {H : BitVec 64 → Prop} {m : MachineData} {F0 : HeapBlock → Prop} {h0 : HistPre V.whole σ H m F0} {X : BitVec 64 → Prop} {w : DataMem} :
     HasPool (topoVocab V σ H m F0 h0 X w) := fun h q hq ↦
   let ⟨⟨_, h1, _, _, h4⟩, _, _⟩ := h
   (h4.held q).2 (.inl (.inl (hV h1 q hq)))
 
 /-- **`PoolOf W` at the entry gives it at the entry with another `TOPOLOGY`.** -/
-theorem poolOf_topo [Kraken.Labels] {W : BitVec 64 → Prop} {d d2 : DataMem} (h : PoolOf W d) (hout : SameOutside d d2 InTopo) (hd : ∀ q, InPool q → ¬ InTopo q) : PoolOf W d2 := h.step fun q hq ↦ hout q (hd q hq)
+theorem poolOf_topo [Host] {W : BitVec 64 → Prop} {d d2 : DataMem} (h : PoolOf W d) (hout : SameOutside d d2 InTopo) (hd : ∀ q, InPool q → ¬ InTopo q) : PoolOf W d2 := h.step fun q hq ↦ hout q (hd q hq)
 
 variable [Host] {V : ExecVocab} {hV : HasPool V} {W : BitVec 64 → Prop} {Z : BitVec 64 → Prop} {σ0 σ : RtState} {m0 m : MachineData} {PR : ProgramRepr} {rt : Runtime} {S : Nat} {H : BitVec 64 → Prop}
   {x : Input} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {seg : Bool} {k nc : Nat} {hs : List (Nat × List RHint)} {M F : DataMem → Prop} {D R : BitVec 64 → Prop} {bl' E : List Region}

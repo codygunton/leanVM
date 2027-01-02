@@ -28,7 +28,7 @@ open ProverAsm.Statement.Build.X64 (gPowBlocks GPowTablesAt)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`PoolPlaces` without `words`.** -/
 structure PoolPlacesFrozen (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (d : DataMem) : Prop where
@@ -66,7 +66,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {σ : RtState} {tb cell : BitVec 64} {off T : Nat} {M : BitVec 64 → Prop} {d : DataMem} {pool wp : BitVec 64} {sc : Scratches}
+variable [Host] {σ : RtState} {tb cell : BitVec 64} {off T : Nat} {M : BitVec 64 → Prop} {d : DataMem} {pool wp : BitVec 64} {sc : Scratches}
 
 /-- `PoolPlaces` is the three clauses and `WordsOff`. -/
 theorem poolPlaces_iff : PoolPlaces σ T pool wp cell sc d ↔ PoolPlacesFrozen σ T pool wp cell sc d ∧ WordsOff T sc.tbs sc.off :=

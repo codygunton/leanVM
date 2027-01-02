@@ -36,7 +36,7 @@ def SlotAt (d : DataMem) (a : BitVec 64) : Option (BitVec 64) → Prop
 
 /-- `block_lanes_into`'s entry state on no inputs: `BlockLanesIntoPre` with `slot` at RDX, its bytes among
 the caller's regions and apart from the read-only data. -/
-def BlockLanesPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (depth : Nat)
+def BlockLanesPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (depth : Nat)
     (slot : Option (BitVec 64)) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ (rspOf m).toNat % 16 = 8 ∧ m.df = false ∧ (reg m .rsi).toNat = depth ∧ 0 < depth ∧
     depth ∣ 24 ∧ SlotAt m.dmem (reg m .rdx) slot ∧ Mapped m.dmem (reg m .rdx) 24 ∧
@@ -53,7 +53,7 @@ def BlockLanesPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (depth
 block, the only new live one, word `i` the model's padding block's committed lanes; with a slot `base`, its
 `320000` words the model's one-block extent's; memory changed only in the result, the slot's bytes and the
 runtime's; the runtime owns nothing that was the caller's (`NoGift`); the hole left alone. -/
-def BlockLanesPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (depth : Nat)
+def BlockLanesPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (depth : Nat)
     (slot : Option (BitVec 64)) (m m' : MachineData) : Prop :=
   let r := ProverAsm.Model.KeccakGkr.Witness.blockLanesInto depth #[] (slot.map fun _ ↦ ⟨0, 12800⟩)
     ⟨fun _ ↦ 0, fun _ ↦ 0⟩

@@ -236,7 +236,7 @@ theorem wordAt_leNat {A : BitVec 64} {bs : List UInt8} (h : BytesAt d A bs) (hn 
 /-! ## The image -/
 
 section
-variable [Kraken.Labels] (hL : FileLoaded f d) (hadr : ∀ l a, adr l = some a → (addrOf l).toNat = a)
+variable [Host] (hL : FileLoaded f d) (hadr : ∀ l a, adr l = some a → (addrOf l).toNat = a)
 include hadr
 
 theorem addr_ofNat {l : Label} {a : Nat} (h : adr l = some a) : addrOf l = BitVec.ofNat 64 a := by
@@ -315,7 +315,7 @@ end
 
 /-- **The body of `held` for the read-only objects.** `ho`, that no byte is the runtime's, the heap's or the call's, is
 the process's. -/
-theorem held_of_check [Kraken.Labels] {m : MachineData} (hL : FileLoaded f m.dmem)
+theorem held_of_check [Host] {m : MachineData} (hL : FileLoaded f m.dmem)
     (hadr : ∀ l a, adr l = some a → (addrOf l).toNat = a) (h : imageOk f adr I = true) {σ : RtState} {n unit cap : Nat}
     {R : BitVec 64 → Prop} {buf : BitVec 64}
     (ho : ∀ r ∈ I.readOnly, ∀ q, InRange r.1 r.2 q → OffRun σ n unit R buf cap m q) :

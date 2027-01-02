@@ -37,7 +37,7 @@ def L2 (k : Nat) : Loop where
   lE := label_20
 
 /-- The registers the inner loop keeps: the index, the inner buffer, the outer buffer, `free`. -/
-def kv2 [Kraken.Labels] (j p q : BitVec 64) : Reg64 → BitVec 64
+def kv2 [Host] (j p q : BitVec 64) : Reg64 → BitVec 64
   | .r13 => j
   | .r15 => p
   | .rbx => q

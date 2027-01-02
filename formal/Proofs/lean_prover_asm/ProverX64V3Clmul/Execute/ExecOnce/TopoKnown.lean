@@ -29,7 +29,7 @@ open ProverX64V3Clmul.Hints (tableLabel tableBytes TableMem)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `TOPOLOGY`'s bytes in `d` are those in `w`. -/
 def TopoIs (w d : DataMem) : Prop := ∀ p, InRange (addrOf topologyLabel) 24 p → d.get? p = w.get? p
@@ -69,7 +69,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {V V' : ExecVocab} {rt : Runtime} {K P X H H' : BitVec 64 → Prop} {σ' : RtState} {σ : RtState} {d d' w : DataMem} {T : Nat}
+variable [Host] {V V' : ExecVocab} {rt : Runtime} {K P X H H' : BitVec 64 → Prop} {σ' : RtState} {σ : RtState} {d d' w : DataMem} {T : Nat}
 
 theorem topoIs_at (h : TopoIs w d) (ht : TopologyAt T w) : TopologyAt T d :=
   ProverX64V3Clmul.Runtime.TopologyAt.of_agree ht fun i hi ↦ h _ (inRange_add (by unfold topoBytes at hi; omega))
@@ -114,13 +114,13 @@ theorem known_step {Fd : BitVec 64 × Nat → Prop} {Q : DataMem → Prop} {hQ :
 section
 variable {I : Image} {S : Nat} {tb cell : BitVec 64} {off : Nat} {σs : RtState} {ms m : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem topo_mem : (topologyLabel, 24) ∈ proveImage.statics := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem table_mem : (tableLabel, tableBytes) ∈ proveImage.statics := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem locals_mem : (scratchDtpoffLabel, scratchCellBytes) ∈ proveImage.locals ∧ (workerIdDtpoffLabel, 8) ∈ proveImage.locals ∧
     (inTaskDtpoffLabel, 1) ∈ proveImage.locals ∧ (spawnHooksDtpoffLabel, 16) ∈ proveImage.locals := by decide +kernel
 

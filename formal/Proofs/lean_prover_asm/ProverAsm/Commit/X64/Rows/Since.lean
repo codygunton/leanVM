@@ -12,7 +12,7 @@ statement's
 dispatch may change), and the new live blocks: `bs`, and the lines of the scratches.
 
 - `Since.step`: across a stretch that may dispatch, and that may free blocks that were not live at the entry.
-- `Since.post`: at the return, `RowsPost`; and `RowsPostOff`, if the result is no line of a scratch.
+- `Since.post`: at the return, `RowsPostOff`.
 -/
 
 namespace ProverAsm.Commit.X64.Rows
@@ -26,7 +26,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The runtime, the pool and memory at `m`, since the entry `m0`**, the runtime at `σ`, the scratches with the lines
 `ls`. -/
@@ -124,23 +124,19 @@ theorem Since.post {N start n : Nat} {lane : Nat → Array K} {ps : List Nat} {o
     (hsz : 8 * (n * ps.length) < 2 ^ 63) (h0 : out ≠ 0) (h8 : out.toNat % 8 = 0)
     (hlive : (out, 8 * (n * ps.length)) ∈ σ.live) (hnew : (out, 8 * (n * ps.length)) ∉ σ0.live ∨
       ∃ i < T, (out, 8 * (n * ps.length)) = lineBlock (sc.lines i))
+    (hline : ∀ i < T, (out, 8 * (n * ps.length)) ≠ lineBlock (ls i))
     (hbytes : ∀ i < 8 * (n * ps.length), RtMem σ0 T sc.lines m0.dmem (out + BitVec.ofNat 64 i) ∧
       ¬scratchRet m0 S (out + BitVec.ofNat 64 i))
     (hrows : KsAt m.dmem out (rowsOut N start n lane ps)) (w0 : UsizeAt m.dmem (reg m0 .rdi) (n * ps.length))
     (w8 : UsizeAt m.dmem (off (reg m0 .rdi) 8) out.toNat)
     (w16 : UsizeAt m.dmem (off (reg m0 .rdi) 16) (n * ps.length)) :
-    RowsPost rt S σ0 T pool wp cell sc N start n lane ps m0 m ∧
-      ((∀ i < T, (out, 8 * (n * ps.length)) ≠ lineBlock (ls i)) → RowsPostOff rt S σ0 T pool wp cell sc N start n lane ps m0 m) := by
-  suffices hp : DispatchPostAt rt S σ0 σ pool wp cell T sc (fun p ↦ InRange (reg m0 .rdi) 24 p ∨ InRange out (8 * (n * ps.length)) p) m0.dmem ls m0 m ∧
-      VecKAt m.dmem (reg m0 .rdi) out (rowsOut N start n lane ps) ∧ UsizeAt m.dmem (reg m0 .rdi) (n * ps.length) ∧
-      FreshD S σ0 σ T sc.lines m0 m out (8 * (n * ps.length)) from
-    ⟨⟨σ, out, n * ps.length, ⟨ls, hp.1⟩, hp.2.1, hp.2.2.1, hp.2.2.2⟩, fun hl => ⟨σ, ls, out, n * ps.length, hp.1, hp.2.1, hp.2.2.1, hp.2.2.2, hl⟩⟩
+    RowsPostOff rt S σ0 T pool wp cell sc N start n lane ps m0 m := by
   have hlen : (rowsOut N start n lane ps).length = n * ps.length := length_rowsOut ps
   have hla := h.disp.1.2.1
-  refine ⟨⟨h.disp, ⟨hregs, h.kept⟩, hdf, fun q hq => ?_⟩,
+  refine ⟨σ, ls, out, n * ps.length, ⟨h.disp, ⟨hregs, h.kept⟩, hdf, fun q hq => ?_⟩,
     ⟨⟨n * ps.length, w0, w8, ?_, ?_, by omega, h0, h8⟩, hrows⟩, w0,
     ⟨⟨(hla.2.2 _ hlive).1, (hla.2.2 _ hlive).2.1, fun i hi => ⟨.inr (.inr (hbytes i hi).1), hla.1 _ hlive i hi,
-      (hbytes i hi).2⟩⟩, hlive, hnew⟩⟩
+      (hbytes i hi).2⟩⟩, hlive, hnew⟩, hline⟩
   · by_cases hin : InRange out (8 * (n * ps.length)) q
     · exact absurd (.inr (.inr hin)) hq
     refine h.same q fun hx => hq ?_

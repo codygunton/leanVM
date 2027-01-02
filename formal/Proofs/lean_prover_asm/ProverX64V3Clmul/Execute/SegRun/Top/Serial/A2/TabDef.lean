@@ -42,7 +42,7 @@ structure MemL [Host] (X : Px a2Fx) (mm : Mem GPow) (hd : MemHdrs) : Prop where
 
 /-- **The table `T` at `ctrl`** in memory `d`: aligned control bytes, each full bucket's entry; its block `nb`, or
 hashbrown's static empty group and no block. -/
-structure TabD [Kraken.Labels] (ctrl : BitVec 64) (T : RawTable Nat Cell) (nb : List Region) (d : DataMem) : Prop where
+structure TabD [Host] (ctrl : BitVec 64) (T : RawTable Nat Cell) (nb : List Region) (d : DataMem) : Prop where
   align : ctrl.toNat % 16 = 0
   bytes : ∀ i < T.mask + 16, d.get? (ctrl + BitVec.ofNat 64 i) = some (T.ctrl i)
   entry : ∀ i ≤ T.mask, T.Full i → seedEntryAt d (ctrl - BitVec.ofNat 64 (40 * (i + 1))) (T.key i) (T.val i)
@@ -53,7 +53,7 @@ structure TabD [Kraken.Labels] (ctrl : BitVec 64) (T : RawTable Nat Cell) (nb : 
 
 /-- **A cut's facts in the scan**: the table, the scan's fixed ghosts (the control bytes 253, the mask 254, `used`
 260, the pages 261 and their count 262), and `Q`. -/
-def TQ [Kraken.Labels] (mm : Mem GPow) (hd : MemHdrs) (ctrl : BitVec 64) (T : RawTable Nat Cell) (nb : List Region)
+def TQ [Host] (mm : Mem GPow) (hd : MemHdrs) (ctrl : BitVec 64) (T : RawTable Nat Cell) (nb : List Region)
     (Q : (Nat → BitVec 64) → Prop) (g : Nat → BitVec 64) (d : DataMem) : Prop :=
   TabD ctrl T nb d ∧ (g 253 = ctrl ∧ g 254 = BitVec.ofNat 64 T.mask ∧ g 260 = BitVec.ofNat 64 mm.used ∧
     g 261 = hd.pt.ptr ∧ g 262 = BitVec.ofNat 64 mm.pages) ∧ Q g
@@ -204,7 +204,7 @@ theorem TabD.keep (D : TabD ctrl T nb d) (hX : X.Ok) (hS : Since X.c X.tb (X.bl 
 
 omit [Host] in
 /-- **`Prediction::args`' table.** -/
-theorem TabD.of [Kraken.Labels] {a : BitVec 64} {mp : Nat → Option Cell} (h : SeedTableAt d a ctrl T mp)
+theorem TabD.of [Host] {a : BitVec 64} {mp : Nat → Option Cell} (h : SeedTableAt d a ctrl T mp)
     (hblk : (T.mask = 0 ∧ ctrl = addrOf emptyGroupLabel ∧ nb = []) ∨ (3 ≤ T.mask ∧ nb = [tabBlk 40 ctrl T.mask])) :
     TabD ctrl T nb d ∧ WordAt d (a + 24#64) 8 T.fullList.length := by
   obtain ⟨hR, hrep⟩ := h

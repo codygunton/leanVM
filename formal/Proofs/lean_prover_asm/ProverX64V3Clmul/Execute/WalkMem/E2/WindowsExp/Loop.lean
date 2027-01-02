@@ -69,7 +69,7 @@ def AtLoop [Host] (c : Ctx) (k : Nat) (s : LS) (L : Nat) (m : MachineData) (W : 
   st.pc = Host.addrOf (k + 1927) ∧ t < W.count ∧ Core c s L m W t st.data
 
 /-- A frame slot's `u32`, written as four bytes. -/
-theorem slotWord4 [Kraken.Labels] {c : Ctx} {m' : MachineData} {env : Env} {S : SState}
+theorem slotWord4 [Host] {c : Ctx} {m' : MachineData} {env : Env} {S : SState}
     (hm : Match env S m') (hb0 : env.regions[0]? = some (c.R - 8#64, frameBytes)) {o : Nat}
     (ho : o + 12 ≤ frameBytes) {e : Sym} (hw : ∀ i < 4, findWrite 0 (o + 8 + i) S.mem = some (e, i))
     (hlt : (e.eval env).toNat < 2 ^ 32) : WordAt m'.dmem (c.slot o) 4 (e.eval env).toNat := by
@@ -82,7 +82,7 @@ theorem slotWord4 [Kraken.Labels] {c : Ctx} {m' : MachineData} {env : Env} {S : 
     simpa [Sym.byteOf, Nat.pow_mul] using this
 
 /-- `u32` addition below `2^32`. -/
-theorem add32_eval [Kraken.Labels] {env : Env} {e1 e2 : Sym} {a b : Nat}
+theorem add32_eval [Host] {env : Env} {e1 e2 : Sym} {a b : Nat}
     (h1 : e1.eval env = BitVec.ofNat 64 a) (h2 : e2.eval env = BitVec.ofNat 64 b)
     (hab : a + b < 2 ^ 32) : (Sym.bin .add .W32 e1 e2).eval env = BitVec.ofNat 64 (a + b) :=
   WindowArith.add32_eval h1 h2 hab

@@ -35,7 +35,7 @@ def lessId (sa sb xa xb : Sym) : SBool :=
   .not (.cmp .eq .W8 (.bin .and .W8 (Sort4.lessBit sa sb xa xb) (Sort4.lessBit sa sb xa xb)) (.lit 0))
 
 /-- **A failed bounds check is refuted** by the index's bound. -/
-theorem panic_false [Kraken.Labels] {env : Env} {x y : Sym}
+theorem panic_false [Host] {env : Env} {x y : Sym}
     (h : (SBool.not (.cmp .ult .W64 x y)).eval env = true)
     (hxy : (x.eval env).toNat < (y.eval env).toNat) : False := by
   simp only [SBool.eval, CmpOp.apply, low, Bool.not_eq_true'] at h
@@ -84,7 +84,7 @@ theorem ins_done (sizes xs : List Nat) {o i h : Nat} (hi : o + i < xs.length) (h
   exact (keySort_perm sizes _).append_right _
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem lessIb_eval (sa sb xa xb : Sym) :
     (lessIb sa sb xa xb).eval env =
@@ -143,7 +143,7 @@ theorem load_size' (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {env : Env
 
 omit [Host] in
 /-- **A word of a piece**, read from a region at it. -/
-theorem load_piece [Kraken.Labels] {env : Env} {r o t n : Nat} {ys : List Nat}
+theorem load_piece [Host] {env : Env} {r o t n : Nat} {ys : List Nat}
     (hr : env.regions[r]? = some (reg m0 .rdx + BitVec.ofNat 64 (8 * (o + t)), n))
     (hp : UsizesAt env.mem0 (reg m0 .rdx + BitVec.ofNat 64 (8 * o)) ys) (ht : t < ys.length) :
     env.load r 0 8 = BitVec.ofNat 64 (ys.getD t 0) := by

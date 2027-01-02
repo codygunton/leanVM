@@ -35,7 +35,7 @@ theorem natOfBytes_range (f : Nat → UInt8) (n : Nat) :
       List.length_range, Nat.mul_comm (256 ^ n)]
 
 /-- An 8-byte load is the word there. -/
-theorem load_toNat [Kraken.Labels] (env : Env) (r off : Nat) :
+theorem load_toNat [Host] (env : Env) (r off : Nat) :
     (env.load r off 8).toNat = wordOf env.mem0 (env.base r + BitVec.ofNat 64 off) 8 := by
   unfold Env.load wordOf
   have hlt := ofBytes_nonneg_lt ((List.range 8).map fun i ↦
@@ -74,7 +74,7 @@ def OwnSrc (freed : List Region) (p : BitVec 64) : Prop :=
 
 /-- **The heap**: the runtime at `σ'` in `d`, its GOT slots in place, its threads the entry's, the
 `Vec<u8>` at `a` holding `bytes` in `hp`. -/
-structure HeapAt [Kraken.Labels] (freed : List Region) (d : DataMem) (a : BitVec 64)
+structure HeapAt [Host] (freed : List Region) (d : DataMem) (a : BitVec 64)
     (bytes : List UInt8) (σ' : RtState) (hp : VecHdr) : Prop where
   inv : rt.Inv σ' d
   apart : LiveApart σ' d

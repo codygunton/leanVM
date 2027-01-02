@@ -129,7 +129,7 @@ theorem merkleInv_of_builderAt {d : DataMem} {p np up : BitVec 64} {ups : List (
 /-! ## `absorb`'s return -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder} {np up : BitVec 64}
+variable [Host] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder} {np up : BitVec 64}
   {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {first : Nat} {xs : List K}
   {m0 m' : MachineData}
 

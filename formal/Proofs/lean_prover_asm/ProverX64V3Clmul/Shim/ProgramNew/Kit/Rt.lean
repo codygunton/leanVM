@@ -36,13 +36,13 @@ set_option Elab.async false
 variable {Tb : Prop}
 
 /-- `RtIn`'s body at the runtime state `σ`. -/
-def RtB [Kraken.Labels] (Tb : Prop) (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (nb : List HeapBlock)
+def RtB [Host] (Tb : Prop) (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (nb : List HeapBlock)
     (σ : RtState) (d : MachineData) : Prop :=
   ProverAsm.Bus.X64.RtAt rt σ0 m0 σ d ∧ GPowTablesAt σ d.dmem ∧ KeepsLive σ0 σ ∧
     NewLiveIn σ0 σ d.dmem nb ∧ Owned σ0 m0 σ nb ∧ NewFrom σ0 m0 σ ∧ (∀ b ∈ nb, b ∉ gPowBlocks d.dmem) ∧
     TabFrom Tb σ0 m0 d.dmem ∧ HoleKept m0 d
 
-theorem rtIn_iff [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 : MachineData}
+theorem rtIn_iff [Host] {rt : Runtime} {σ0 : RtState} {m0 : MachineData}
     {nb : List HeapBlock} {d : MachineData} :
     RtIn Tb rt σ0 m0 nb d ↔ d.df = false ∧ ∃ σ, RtB Tb rt σ0 m0 nb σ d := Iff.rfl
 
@@ -75,7 +75,7 @@ theorem live_nodup {σ : RtState} {d : DataMem} (h : LiveApart σ d) : σ.live.N
     omega
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`TABLES` at another runtime state**, its 56 bytes none of its memory, its buffers live. -/
 theorem GPowTablesAt.relive {σ σ' : RtState} {d : DataMem} (h : GPowTablesAt σ d)

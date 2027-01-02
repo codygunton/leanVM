@@ -131,7 +131,7 @@ theorem vec_low {S : Nat} {F : BitVec 64} (h : FrameFit S F) {q : BitVec 64}
   omega
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {m0 : MachineData} {σL : RtState} {dS : DataMem} {F : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {m0 : MachineData} {σL : RtState} {dS : DataMem} {F : BitVec 64}
   {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {fo : Nat} {Q : Parts} {start : Nat} {σ : RtState} {h : VecHdr}
 
 /-! ## What the loop keeps -/
@@ -198,14 +198,14 @@ theorem doneAt_after_frame {p c : Nat} (hy : THyp fo S m0 F K Z B Q start) {env 
     have hlt := Q.idx_lt_of_before hc hbf
     exact (hl.lowOk _ (low_of_frame hy.frame hin)).2.2 (entry_inBlock (by omega) hj hl.cap)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem TFrame.of_same {t : Tbl} {Q : Parts} {F tls sf : BitVec 64} {h : VecHdr} {n e : Nat} {m m' : MachineData}
     (hf : TFrame t Q F tls sf h n e m) (hd : m'.dmem = m.dmem) (hrsp : reg m' .rsp = F) (hdf : m'.df = m.df) :
     TFrame t Q F tls sf h n e m' :=
   ⟨hrsp, hdf.trans hf.df, hd ▸ hf.cap, hd ▸ hf.ptr, hd ▸ hf.wn, hd ▸ hf.wend, hd ▸ hf.last,
     hd ▸ hf.wtls, hd ▸ hf.wsf, hf.le, fun hk ↦ hd ▸ hf.wpp hk, hd ▸ hf.wP⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem TRegs.of_same {t : Tbl} {Q : Parts} {F : BitVec 64} {h : VecHdr} {p c : Nat} {m m' : MachineData}
     (hr : TRegs t Q F h p c m) (hd : m'.dmem = m.dmem)
     (hk : ∀ r ∈ t.loopRegs, reg m' r = reg m r) :
@@ -215,14 +215,14 @@ theorem TRegs.of_same {t : Tbl} {Q : Parts} {F : BitVec 64} {h : VecHdr} {p c : 
     (hk _ (by simp [Tbl.loopRegs])).trans hr.r14, (hk _ (by simp [Tbl.loopRegs])).trans hr.vec,
     (hk _ (by simp [Tbl.loopRegs])).trans hr.cend, hd ▸ hr.part⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem loopRegs_saved : ∀ t : Tbl, ∀ r ∈ t.loopRegs.tail, calleeSaved r = true
   | .xor | .mul | .set | .deref | .jump | .kec => by decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem partSlot_out (t : Tbl) : t.partSlot + 8 ≤ 56 ∨ 72 ≤ t.partSlot := by cases t <;> decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem partSlot_le (t : Tbl) : t.partSlot + 16 ≤ 176 := by cases t <;> decide
 
 /-! ## `grow_one` -/

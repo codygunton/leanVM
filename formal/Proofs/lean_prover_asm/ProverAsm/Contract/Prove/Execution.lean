@@ -111,7 +111,7 @@ def ExecuteWithPre [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (
 live, memory changed in the slot and the `Vec`; the `Vec` holds the model's lanes; the slot holds
 the model's run (its first word not the error's niche `-1`) or its error, as `ResultAt` has
 `ProveError::Execution` one word further. The run's and the lanes' blocks are handed out. -/
-def ExecuteWithPostM [Kraken.Labels] {Trace Block : Type} (C : Callees (EntryTypes Trace Block))
+def ExecuteWithPostM [Host] {Trace Block : Type} (C : Callees (EntryTypes Trace Block))
     (XR : ExecRepr Trace Block) (rt : Runtime) (S : Nat) (σ : RtState) (x : Input)
     (program : ProverAsm.Model.Shim.Program) (m m' : MachineData) : Prop :=
   let res := reg m .rdi; let v := reg m .r9
@@ -152,7 +152,7 @@ at RCX (both moved in), their blocks live and off the call's stack; the public i
     in `1..=4`; the slot,
 the program, the run, the `Vec` and the public input apart from the runtime's memory and the
 call's stack. -/
-def ProveExecutionPre [Kraken.Labels] {Trace Block : Type} (PR : ProgramRepr)
+def ProveExecutionPre [Host] {Trace Block : Type} (PR : ProgramRepr)
     (XR : ExecRepr Trace Block) (rt : Runtime) (S : Nat) (σ : RtState) (x : Input)
     (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock)
     (e : Execution (EntryTypes Trace Block)) (ks : Blocks) (ebl kbl : List HeapBlock) (ρ : Nat)
@@ -170,7 +170,7 @@ def ProveExecutionPre [Kraken.Labels] {Trace Block : Type} (PR : ProgramRepr)
 /-- `prove_execution`'s postcondition: the runtime from `σ` to some `σ'`, memory changed in the
 slot, the moved run and `Vec` and their blocks, which go back to the runtime; every other live
 block that is not empty still live; the slot holds `proveExecBytes` (`ResultAt`), its blocks handed out. -/
-def ProveExecutionPostM [Kraken.Labels] {Trace Block : Type}
+def ProveExecutionPostM [Host] {Trace Block : Type}
     (C : Callees (EntryTypes Trace Block)) (rt : Runtime) (S : Nat) (σ : RtState) (x : Input)
     (program : ProverAsm.Model.Shim.Program) (e : Execution (EntryTypes Trace Block)) (ks : Blocks)
     (ebl kbl : List HeapBlock) (ρ : Nat) (m m' : MachineData) : Prop :=

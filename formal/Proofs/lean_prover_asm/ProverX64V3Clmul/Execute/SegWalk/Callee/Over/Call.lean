@@ -26,10 +26,10 @@ open ProverX64V3Clmul.Execute.Links (withVal valMap)
 
 public section
 
-variable [Kraken.Labels] {c : OCtx} {σ σ' : RtState} {d d' : DataMem} {ctrl ctrl' : BitVec 64}
+variable [Host] {c : OCtx} {σ σ' : RtState} {d d' : DataMem} {ctrl ctrl' : BitVec 64}
   {g g' : OverG} {mp mp' : Nat → Option OverV} {m m' : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The callee's stack is written. -/
 theorem stk_wr {p : BitVec 64} (h : scratchRet m c.S p) (hrsp : rspOf m = c.F) : c.Wr p := by
   unfold scratchRet at h
@@ -56,7 +56,7 @@ theorem tab_agree (h : OH c σ d ctrl g mp) (hhdr : AgreeAt d d' c.hdr 32)
     rw [bucket_base ctrl hi] at hp
     exact inRange_part (h.blk hb).2.1 (by simp only [tblk]; omega) hp
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem hdr_nw (hnw : NoWrap c.a 272) : NoWrap c.hdr 32 := by
   unfold NoWrap at hnw ⊢
   rw [OCtx.hdr, ProverX64V3Clmul.KeccakGkr.toNat_add_of_lt (by omega)]; omega
@@ -120,7 +120,7 @@ theorem regions_one (h : OH c σ d ctrl g mp) :
     exact ⟨tblk ctrl g.mask, by simp only [HashTable.regions, hm, ↓reduceIte, tableBlock_eq hm],
       (h.blk hb).2.1, fun p n h1 h2 h3 ↦ h.apart_blk hb h1 h2 fun q hq ↦ .inl (h3 q hq)⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Four regions pairwise apart. -/
 theorem disjoint4 {a b r e : Region} (ha : NoWrap a.1 a.2) (hb : NoWrap b.1 b.2)
     (hr : NoWrap r.1 r.2) (he : NoWrap e.1 e.2) (hab : Apart a.1 a.2 b.1 b.2)
@@ -221,7 +221,7 @@ theorem tblIn {σ1 : RtState} {B1 : List Region} {m1 : MachineData} (G : c.Geo) 
         · exact .inr (.inr (.inr h))
     exact hT d (fun p hp ↦ (hd p fun h ↦ hp (hsub p h)).trans (hs.frame.2.2.2.1 p hp)) q (hsub q hq)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A block moved: what it was, or bytes handed out. -/
 theorem moved_src {S : Nat} {old new : List Region} (h : Moved S σ σ' m m' old new) :
     ∀ p, InRegions new p → σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions old p := by

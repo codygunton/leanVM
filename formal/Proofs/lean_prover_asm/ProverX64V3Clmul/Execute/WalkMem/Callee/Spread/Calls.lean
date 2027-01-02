@@ -23,7 +23,7 @@ open ProverAsm.Model.Hints (babyTable)
 
 public section
 
-variable [Kraken.Labels] {c : SCtx} {s : St} {tmp : List Region} {m m' : MachineData}
+variable [Host] {c : SCtx} {s : St} {tmp : List Region} {m m' : MachineData}
 
 /-- **A callee's stack inside the call's**, RSP between the frame's base and the entry's. -/
 theorem SCtx.Pre.within (hP : c.Pre) (h1 : (rspOf c.m0).toNat - 352 ≤ (rspOf m).toNat)
@@ -184,7 +184,7 @@ theorem SCtx.Pre.sinv0 (hP : c.Pre) : SInv c ⟨c.σ0, c.hm0, c.x0, c.tb0⟩ [] 
     fun _ _ ↦ rfl, fun h0 ↦ ⟨h0, rfl⟩, fun _ h ↦ absurd h List.not_mem_nil, List.Pairwise.nil,
     fun _ h ↦ absurd h List.not_mem_nil, P.df, rfl⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A handed block is apart** from a range of data memory that was not the runtime's. -/
 theorem handed_apart {S : Nat} {σ σ' : RtState} {m0 m1 : MachineData} {p : BitVec 64} {n : Nat}
     (hh : Handed S σ σ' (fun _ ↦ False) m0 m1 p n) (hn : 0 < n) {a : BitVec 64} {k : Nat}
