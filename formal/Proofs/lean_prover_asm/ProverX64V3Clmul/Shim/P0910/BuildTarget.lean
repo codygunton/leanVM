@@ -22,19 +22,19 @@ open ProverAsm.Model.End.Repr (shimRepr)
 open ProverAsm.Model.Orch (Callees)
 open NativeRustc.ElfWitness (Sizes FlatSec)
 open ProverX64V3Clmul ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
-open ProverX64V3Clmul.DispKit (Trace)
+open ProverX64V3Clmul.DispKit (Trace LibraryAnswers)
 open ProverAsm.Runtime.Hrk (HrkCallsOn PathMaskAt Seen)
 
 /-- **P.09: one execution of Prove comes to the build's start, and from there to the window at 1856**, or a stop of the build before the window
-with its claim (`CutOrStop`); or it is at no state at 118 with `BuildStart`, and Prove returned, or it is at a listed state, or `start` got no random
-bytes: they were refused, are asked again for ever, or a request has no answer (`BuildOrStartEnd`).
+(`CutOrStopFirst`); or it is at no state at 118 with `BuildStart`, and Prove returned, or it is at a listed state, or `start` got no random
+bytes: they were refused, are asked again for ever, or a request has no answer (`FirstOrStartEnd`).
 
 **Why it starts at Prove's entry.** The run from directive 118 of `prove_execution` needs, at 118, facts that `Entry` does not give (`P09Gaps`, `P10Gaps`: the placed code of the whole run, the stacks of `ColdLibsDf`, the
 link, bytes and mapping of the whole image `proveImageAll` where `Entry` speaks of `proveImage`, the clauses of `BuildRest`, `TABLES` built for P.09). From the entry of the C shim `leanvm_prover_prove` they are conclusions
 at 118 (`BuildStart`), and so is `Entry`. So it speaks of one execution `r` from there, and says nothing of a state at 118 that the execution does not reach with `BuildStart`. A text that starts at 118 for every state with
 `Entry` can not be proved from its premises (`Frozen.P09`, `Frozen.P10`; `p09_frozen` and `p10_frozen` derive them with exactly these facts as hypotheses).
 
-**Premises.** The placed code, the link, and the executor's read-only objects (`ExecOnlyAt`); the legal call of the shim (`LegalCall`); the library's contracts and stacks (`ProveLibraryDf`, with `LibDf`,
+**Premises.** The placed code, the link, and the executor's read-only objects (`ExecOnlyAt`); the legal call of the shim (`LegalCall`); the library's contracts and stacks (`ProveLibraryDf`, with `LibDf`, `LibraryAnswers`; `PassesNoCut`;
 `GetenvDbgProfSpec`, `h1`–`h3`); the tables' label at a nonzero address (`hT0`); the contracts of the five functions for random bytes on the execution (`HrkCallsOn`), and the path's constant at the entry (`PathMaskAt`); the
 statement's executor halts, with its replay's facts; and `md.Ok x.adv`.
 
@@ -43,9 +43,10 @@ statement's executor halts, with its replay's facts; and `md.Ok x.adv`.
 
 **What is allowed at 118.** The bytecode counts' buffer has alignment 4, not 8 (`TraceAt`), and tables of equal bytes may share an address (`LinkOk`).
 
-**Limit:** a stop excludes, at the places from the last cut up to it, the next cut with its claim, not the cut's address: a run that is at
-1856, 2009 or 2656 without the claim there and fails an allocation later meets this theorem's stop arm. Excluding the address needs the
-library's stopping contracts (`SpecOrStop`) to keep the caller's frame up to the stop, which they do not say.
+**First arrival.** From the last cut on, each place at the address of 1856, 2009 or 2656 before the one that the theorem names is inside a dispatch of the pool: the execution called `drain`, and the end that `drain`'s contract names for the call has not come (`InDispatch`). So a run that is at a cut without its claim outside the
+dispatches, and fails an allocation later, does not meet this theorem. For this two facts on code with no dispatch in it are premises (`PassesNoCut`): the setup of `POOL`, and the stub of `__tls_get_addr`, pass neither a cut nor `drain`'s entry.
+
+**Limits.** Inside a dispatch no place is excluded, as `drain`'s contract says where a dispatch ends, and not which addresses it passes. Where `r` is at no state at 118 with `BuildStart`, nothing is said of its places at 1856, 2009 and 2656. The place at 2658 is one after 2656 with its claim, not the first one.
 
 **The caller** follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). `LegalCall` has the same two facts; the premise is stated here so that a reader sees it. -/
 def p09 [Host] : Prop :=
@@ -63,6 +64,8 @@ def p09 [Host] : Prop :=
     (_hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
     (_B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (_hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    -- The C library's answers. The setup of `POOL` and the stub of `__tls_get_addr` pass neither a cut nor `drain`'s entry. Of a dispatch nothing is asked but its contract.
+    (_hA : LibraryAnswers b.rt b.rt.budget tb) (_hP : PassesNoCut cd b.rt tb off)
     (_h1 : b.rt.budget + 6128 ≤ Sc) (_h2 : Sc + SegRun.workerFrame ≤ Sw) (_h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (_hrule : CallRule b.m0)
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
@@ -73,7 +76,7 @@ def p09 [Host] : Prop :=
     {r : Nat → MachineState} (_hr : Trace r) (_hbase : (r 0).data.fsBase = Host.tp) (_h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
     -- The five functions for random bytes: what holds if a call returns. Not that it returns, nor that it succeeds. `_hmask`: 16 bytes of a constant are as in the file.
     {V : Seen} {e : BitVec 64} (_hL : HrkCallsOn r b.rt b.rt.budget e V) (_hmask : PathMaskAt b.m0.dmem),
-    BuildOrStartEnd md C₀ b tb off cd M t x Rp V e r
+    FirstOrStartEnd md C₀ b tb off cd Sw M t x Rp V e r
 
 theorem p09_eq [Host] : Deployment.P09.Target.p09 = ProverAsm.Wave0.Build.P09 := rfl
 
@@ -87,12 +90,10 @@ end Deployment.P09.Target
 namespace Deployment.P10.Target
 
 /-- **P.10: from the window, the join at 2009, the packet at 2656 and, after the trace's drop, at 2658**, or a stop of the build after the cuts
-it passed and before the next one with its claim. It is P.09's (`Deployment.P09.Target.p09`), one statement for both rows; its premises and
+it passed. It is P.09's (`Deployment.P09.Target.p09`), one statement for both rows; its premises and
 its other ends are explained there.
 
-**Limit:** a stop excludes, at the places from the last cut up to it, the next cut with its claim, not the cut's address: a run that is at
-1856, 2009 or 2656 without the claim there and fails an allocation later meets this theorem's stop arm. Excluding the address needs the
-library's stopping contracts (`SpecOrStop`) to keep the caller's frame up to the stop, which they do not say.
+**First arrival** and its limits are P.09's, for the cuts at 2009 and 2656.
 
 **The caller** follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). `LegalCall` has the same two facts; the premise is stated here so that a reader sees it. -/
 def p10 [Host] : Prop := Deployment.P09.Target.p09
