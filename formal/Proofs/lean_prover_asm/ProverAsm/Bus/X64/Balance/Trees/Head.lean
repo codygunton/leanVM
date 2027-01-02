@@ -92,6 +92,7 @@ theorem vec3_in {E : Env} {o i a b d : Nat} (hb : E.base 0 = rspOf c.m0 - BitVec
   · exact ⟨rfl, by rw [hb]; exact fw_in h2 e2⟩
   · exact ⟨rfl, by rw [hb]; exact fw_in h3 e3⟩
 
+omit [Host] in
 theorem ownT_zero (X : List (BitVec 64 × Nat)) : blT c B V G ts s O 0 ++ X = B.blocks c.a s ++ levBlocks V (levels2 c.a s) ++ G.blocks (groupsM c.a s) ++ vb 24 ts ++ X := by
   simp only [blT, List.range_zero, List.flatMap_nil, List.append_nil]
 
@@ -112,9 +113,9 @@ theorem trees_start (hp : Placed code k) (hE : AtEntry c) (hS : 2464 ≤ c.S) (h
   have hv : ∀ k < 3, ∀ i < 3, vs.getD (9 * k + 3 * i) 0 = N (capT c s k i) ∧ vs.getD (9 * k + 3 * i + 1) 0 = V k i ∧ vs.getD (9 * k + 3 * i + 2) 0 = N (sizT c s k i) := fun k hk i hi ↦ by
     interval_cases k <;> interval_cases i <;> exact ⟨rfl, rfl, rfl⟩
   have hlev : ∀ k < 3, ∀ i < 3, FW c st.data (levOff k + 24 * i) (capT c s k i) ∧ FW c st.data (levOff k + 24 * i + 8) (V k i).toNat ∧ FW c st.data (levOff k + 24 * i + 16) (sizT c s k i) := fun k hk i hi ↦ by
-    obtain ⟨⟨⟨-, u1, u2, -⟩, u3⟩, -⟩ := h.levels k hk i hi
-    rw [bf_off] at u2 u3
-    exact ⟨ProverAsm.Bus.X64.wordAt_of_usizeAt u1, ProverAsm.Bus.X64.wordAt_of_usizeAt u2, ProverAsm.Bus.X64.wordAt_of_usizeAt u3⟩
+    obtain ⟨⟨⟨-, -, u1, u2, -⟩, u3⟩, -⟩ := h.levels k hk i hi
+    rw [bf_off] at u1 u2
+    exact ⟨ProverAsm.Bus.X64.wordAt_of_usizeAt u3, ProverAsm.Bus.X64.wordAt_of_usizeAt u1, ProverAsm.Bus.X64.wordAt_of_usizeAt u2⟩
   have hn : 88 * (lbsOf c.a s).length < 2 ^ 64 := by
     obtain ⟨hv, hw, -⟩ := h.blocks.blocks
     have := hv.le
@@ -125,9 +126,9 @@ theorem trees_start (hp : Placed code k) (hE : AtEntry c) (hS : 2464 ≤ c.S) (h
       omega
   refine tm_walk hE b hS hp [] [] vs hw hpc rfl rfl (Nat.zero_le _) (fun _ h ↦ absurd h List.not_mem_nil) .nil (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil) (fun x hx ↦ ?_) (fun _ h ↦ absurd h List.not_mem_nil)
     (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil) ⟨trivial, trivial⟩ ⟨fun st1 hl1 hr1 hk1 ↦ .done _ ?_, trivial⟩
-  · have V1 : ∀ {k i : Nat}, k < 3 → i < 3 → ∀ x ∈ vec3 (levOff k + 24 * i) (9 * k + 3 * i), x.n = 8 ∧ WordAt st.data.dmem (((q0.envAt k (gh c.m0 ([] ++ []) vs) st.data)).base x.r + BitVec.ofNat 64 x.off) 8 (x.v.eval (q0.envAt k (gh c.m0 ([] ++ []) vs) st.data)).toNat := fun {k i} hk hi ↦
-      have ⟨a1, a2, a3⟩ := hlev k hk i hi
-      have ⟨e1, e2, e3⟩ := hv k hk i hi
+  · have V1 : ∀ {n i : Nat}, n < 3 → i < 3 → ∀ x ∈ vec3 (levOff n + 24 * i) (9 * n + 3 * i), x.n = 8 ∧ WordAt st.data.dmem (((q0.envAt k (gh c.m0 ([] ++ []) vs) st.data)).base x.r + BitVec.ofNat 64 x.off) 8 (x.v.eval (q0.envAt k (gh c.m0 ([] ++ []) vs) st.data)).toNat := fun {n i} hk hi ↦
+      have ⟨a1, a2, a3⟩ := hlev n hk i hi
+      have ⟨e1, e2, e3⟩ := hv n hk i hi
       have gv : ∀ j, (Sym.var (40 + j)).eval (q0.envAt k (gh c.m0 ([] ++ []) vs) st.data) = vs.getD j 0 := fun j ↦ by
         show gh c.m0 ([] ++ []) vs (40 + j) = _
         unfold gh
@@ -135,24 +136,24 @@ theorem trees_start (hp : Placed code k) (hE : AtEntry c) (hS : 2464 ≤ c.S) (h
       vec3_in rfl a1 a2 a3 (by rw [gv, e1, ofNat_nat (by have := (hcap hk hi).1; omega)]) (by rw [gv, e2]) (by rw [gv, e3, ofNat_nat (by have := (hcap hk hi).2; omega)])
     simp only [List.mem_append] at hx
     rcases hx with ((((((((hx | hx) | hx) | hx) | hx) | hx) | hx) | hx) | hx) | hx
-    · exact V1 (k := 0) (i := 0) (by decide) (by decide) x hx
-    · exact V1 (k := 0) (i := 1) (by decide) (by decide) x hx
-    · exact V1 (k := 0) (i := 2) (by decide) (by decide) x hx
-    · exact V1 (k := 1) (i := 0) (by decide) (by decide) x hx
-    · exact V1 (k := 1) (i := 1) (by decide) (by decide) x hx
-    · exact V1 (k := 1) (i := 2) (by decide) (by decide) x hx
-    · exact V1 (k := 2) (i := 0) (by decide) (by decide) x hx
-    · exact V1 (k := 2) (i := 1) (by decide) (by decide) x hx
-    · exact V1 (k := 2) (i := 2) (by decide) (by decide) x hx
+    · exact V1 (n := 0) (i := 0) (by decide) (by decide) x hx
+    · exact V1 (n := 0) (i := 1) (by decide) (by decide) x hx
+    · exact V1 (n := 0) (i := 2) (by decide) (by decide) x hx
+    · exact V1 (n := 1) (i := 0) (by decide) (by decide) x hx
+    · exact V1 (n := 1) (i := 1) (by decide) (by decide) x hx
+    · exact V1 (n := 1) (i := 2) (by decide) (by decide) x hx
+    · exact V1 (n := 2) (i := 0) (by decide) (by decide) x hx
+    · exact V1 (n := 2) (i := 1) (by decide) (by decide) x hx
+    · exact V1 (n := 2) (i := 2) (by decide) (by decide) x hx
     · obtain rfl := List.mem_singleton.mp hx
       exact ⟨rfl, fw_in h.bytes (ofNat_nat hn)⟩
-  · obtain ⟨K, ⟨r1, r2, r3, -⟩, hws⟩ := lf_out rfl (Nat.zero_le _) n0 rfl hl1 hk1
+  · obtain ⟨K, ⟨r1, r2, r3, -⟩, hws⟩ := lf_out hl1 hk1 n0
     have hst : Stay c [(272, 576)] (psRegion c :: (ownT c F B V G ts s O 0 ++ [])) st.data st1.data := K.stay0 hE b (fun y hy ↦ List.mem_cons.mp hy) rfl rfl
     have rd : ∀ {y}, y ∈ ownT c F B V G ts s O 0 → y ∈ psRegion c :: (ownT c F B V G ts s O 0 ++ []) := fun h ↦ List.mem_cons_of_mem _ (List.mem_append_left _ h)
-    have hwd : ∀ k < 3, ∀ i < 3, ∀ j < 3, FW c st1.data (itOff k + 24 * i + 8 * j) (vs.getD (9 * k + 3 * i + j) 0).toNat := fun k hk i hi j hj ↦
-      mem_of_allOf hws (a := (itOff k + 24 * i + 8 * j, va (9 * k + 3 * i + j))) (List.mem_flatMap.mpr ⟨k, List.mem_range.mpr hk, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩⟩⟩) |> fun h ↦ by
-        have gv : (Sym.var (40 + (9 * k + 3 * i + j))).eval (q0.envAt ‹Nat› (gh c.m0 ([] ++ []) vs) st.data) = vs.getD (9 * k + 3 * i + j) 0 := by
-          show gh c.m0 ([] ++ []) vs (40 + (9 * k + 3 * i + j)) = _
+    have hwd : ∀ n < 3, ∀ i < 3, ∀ j < 3, FW c st1.data (itOff n + 24 * i + 8 * j) (vs.getD (9 * n + 3 * i + j) 0).toNat := fun n hk i hi j hj ↦
+      mem_of_allOf hws (a := (itOff n + 24 * i + 8 * j, va (9 * n + 3 * i + j))) (List.mem_flatMap.mpr ⟨n, List.mem_range.mpr hk, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩⟩⟩) |> fun h ↦ by
+        have gv : (Sym.var (40 + (9 * n + 3 * i + j))).eval (q0.envAt k (gh c.m0 ([] ++ []) vs) st.data) = vs.getD (9 * n + 3 * i + j) 0 := by
+          show gh c.m0 ([] ++ []) vs (40 + (9 * n + 3 * i + j)) = _
           unfold gh
           rw [ite_eq_right (by omega), ite_eq_right (by omega), Nat.add_sub_cancel_left]
         rw [← gv]
@@ -167,12 +168,13 @@ theorem trees_start (hp : Placed code k) (hE : AtEntry c) (hS : 2464 ≤ c.S) (h
       have w0 := hwd k hk i hi 0 (by decide)
       have w1 := hwd k hk i hi 1 (by decide)
       have w2 := hwd k hk i hi 2 (by decide)
-      rw [Nat.add_zero, e1, ofNat_nat (by have := (hcap hk hi).1; omega)] at w0
+      rw [Nat.add_zero, Nat.add_zero, e1, ofNat_nat (by have := (hcap hk hi).1; omega)] at w0
       rw [e2] at w1
       rw [e3, ofNat_nat (by have := (hcap hk hi).2; omega)] at w2
       exact ⟨w0, w1, w2⟩
     · exact slotsAt_keep (h.levels k hk i hi).2 (hst.held (.inr ⟨_, rd (lev_ownT hk hi), rfl, Nat.mul_le_mul_left _ siz_capT⟩))
 
+omit [Host] in
 theorem none_dec {x : Nat} (hx : x < 2 ^ 60) (h : CmpOp.eq.apply .W64 (N x) (BitVec.ofNat 64 18446744073709551615) = true) : False := by
   have h1 := congrArg BitVec.toNat (of_decide_eq_true (eq_dec h).symm)
   rw [ofNat_nat (by omega), BitVec.toNat_ofNat] at h1
@@ -209,23 +211,23 @@ theorem head_step (hp : Placed code k) (hE : AtEntry c) (hS : 2464 ≤ c.S) (h :
     · exact h3
   · simp only [List.mem_append] at hx
     rcases hx with ((hx | hx) | hx) | hx
-    · exact vec3_in rfl a1 a2 a3 (ofNat_nat (by omega)) rfl (ofNat_nat (by omega)) x hx
-    · exact vec3_in rfl a4 a5 a6 (ofNat_nat (by omega)) rfl (ofNat_nat (by omega)) x hx
-    · exact vec3_in rfl a7 a8 a9 (ofNat_nat (by omega)) rfl (ofNat_nat (by omega)) x hx
+    · exact vec3_in (E := (q1 l).envAt k (gh c.m0 ([] ++ []) vs) st.data) (i := 1) rfl a1 a2 a3 (show (N (capT c s 0 l)).toNat = _ from ofNat_nat (by omega)) rfl (show (N (sizT c s 0 l)).toNat = _ from ofNat_nat (by omega)) x hx
+    · exact vec3_in (E := (q1 l).envAt k (gh c.m0 ([] ++ []) vs) st.data) (i := 4) rfl a4 a5 a6 (show (N (capT c s 1 l)).toNat = _ from ofNat_nat (by omega)) rfl (show (N (sizT c s 1 l)).toNat = _ from ofNat_nat (by omega)) x hx
+    · exact vec3_in (E := (q1 l).envAt k (gh c.m0 ([] ++ []) vs) st.data) (i := 7) rfl a7 a8 a9 (show (N (capT c s 2 l)).toNat = _ from ofNat_nat (by omega)) rfl (show (N (sizT c s 2 l)).toNat = _ from ofNat_nat (by omega)) x hx
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
       rcases hx with rfl | rfl
       · exact ⟨rfl, fw_in h.nBlocks (ofNat_nat (by omega))⟩
       · exact ⟨rfl, fw_in h.first rfl⟩
   · -- no block
-    obtain ⟨K, ⟨r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12, r13, r14, r15, -⟩, ⟨w1, -⟩⟩ := lf_out rfl (Nat.zero_le _) n3 rfl hl1 hk1
+    obtain ⟨K, ⟨r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12, r13, r14, r15, -⟩, ⟨w1, -⟩⟩ := lf_out hl1 hk1 n3
     have hst : Stay c scanL (psRegion c :: (ownT c F B V G ts s O l ++ [])) st.data st1.data := K.stay0 hE b (fun y hy ↦ List.mem_cons.mp hy) rfl rfl
     have h0 := congrArg BitVec.toNat (of_decide_eq_true (eq_dec (show CmpOp.eq.apply .W64 (N (lbsOf c.a s).length) (BitVec.ofNat 64 0) = true from hl1.2.1.1)).symm)
     rw [ofNat_nat (by omega)] at h0
     have h0 : (lbsOf c.a s).length = 0 := h0
-    have e0 : onesM c.a s l = [] := by rw [ones_eq, h0, acc_zero]; rfl
-    refine ⟨⟨σ', h.keep hE (by omega) K.body hst⟩, hl1.2.2, by rw [e0]; exact Nat.zero_le _, Nat.two_pow_pos _, by rw [e0]; exact ⟨by decide, fun i hi ↦ absurd hi (Nat.not_lt_zero _)⟩, ⟨r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12, r13, r14, trivial⟩, ?_, w1⟩
+    have e0 : onesM c.a s l = [] := by rw [ones_eq, h0, acc_zero]; exact List.mergeSort_nil
+    refine ⟨⟨σ', h.keep hE (by omega) K.body hst⟩, hl1.2.2, by rw [e0]; exact Nat.zero_le _, Nat.two_pow_pos _, by rw [e0]; exact ⟨show (8 : BitVec 64).toNat + 16 * 0 ≤ 2 ^ 64 by decide, fun i hi ↦ absurd hi (Nat.not_lt_zero _)⟩, ⟨r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12, r13, r14, trivial⟩, ?_, w1⟩
     · rw [e0]; exact r15
-  · obtain ⟨K, ⟨r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, -⟩, ⟨w1, w2, w3, w4, w5, w6, -⟩⟩ := lf_out rfl (Nat.zero_le _) n4 rfl hl1 hk1
+  · obtain ⟨K, ⟨r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, -⟩, ⟨w1, w2, w3, w4, w5, w6, -⟩⟩ := lf_out hl1 hk1 n4
     have hst : Stay c scanL (psRegion c :: (ownT c F B V G ts s O l ++ [])) st.data st1.data := K.stay0 hE b (fun y hy ↦ List.mem_cons.mp hy) rfl rfl
     have h0 := of_decide_eq_false (eq_dec (show CmpOp.eq.apply .W64 (N (lbsOf c.a s).length) (BitVec.ofNat 64 0) = false from hl1.2.1.1)).symm
     have h0 : 0 < (lbsOf c.a s).length := Nat.pos_of_ne_zero fun e ↦ h0 (by rw [e])

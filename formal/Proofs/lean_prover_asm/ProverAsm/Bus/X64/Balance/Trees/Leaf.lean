@@ -42,14 +42,15 @@ variable [Host] {c : Call} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {o
   {words : List Write} {labels : List (Label × Nat)} {vregs : List (RegMm × List Sym)} {bounds : List (Sym × Nat)} {al : List (Sym × Nat × Int)} {vs : List (BitVec 64)} {lim : List (Nat × Nat × Nat)}
 
 /-- **What a checked leaf has.** -/
-theorem lf_out (hns : ns = (rw ++ rr).map (·.2)) (hl : (rw ++ rr).length ≤ 20) {o δ' : Nat} {lf : Leaf} {rs : List (Reg64 × Sym)} {ws : List (Nat × Sym)} (h : lfOk ns w (tm i ns w regs words labels ret vregs bounds al) o lim rs ws lf.S = true)
-    (ho : o + δ' = 8) (hh : lf.Holds ((tm i ns w regs words labels ret vregs bounds al).envAt k (gh c.m0 (rw ++ rr) vs) st.data) k st1)
-    (hk : ∀ {o δ' : Nat} (lim : List (Nat × Nat × Nat)), lf.S.reg .rsp = some (.ptr 0 (o : Int)) → o + δ' = 8 → writesWithin lf.S lim = true → limOk ns w lim = true → Kp c σ' lines own rw lim δ' st.data st1.data) :
-    Kp c σ' lines own rw lim δ' st.data st1.data ∧ AllOf (fun p : Reg64 × Sym ↦ reg st1.data p.1 = p.2.eval ((tm i ns w regs words labels ret vregs bounds al).envAt k (gh c.m0 (rw ++ rr) vs) st.data)) rs ∧
+theorem lf_out {lf : Leaf} (hh : lf.Holds ((tm i ns w regs words labels ret vregs bounds al).envAt k (gh c.m0 (rw ++ rr) vs) st.data) k st1)
+    (hk : ∀ {o δ' : Nat} (lim : List (Nat × Nat × Nat)), lf.S.reg .rsp = some (.ptr 0 (o : Int)) → o + δ' = 8 → writesWithin lf.S lim = true → limOk ns w lim = true → Kp c σ' lines own rw lim δ' st.data st1.data)
+    {o : Nat} {rs : List (Reg64 × Sym)} {ws : List (Nat × Sym)} (h : lfOk ns w (tm i ns w regs words labels ret vregs bounds al) o lim rs ws lf.S = true) (ho : o ≤ 8 := by decide) (hns : ns = (rw ++ rr).map (·.2) := by rfl)
+    (hl : (rw ++ rr).length ≤ 20 := by exact Nat.le_of_ble_eq_true rfl) :
+    Kp c σ' lines own rw lim (8 - o) st.data st1.data ∧ AllOf (fun p : Reg64 × Sym ↦ reg st1.data p.1 = p.2.eval ((tm i ns w regs words labels ret vregs bounds al).envAt k (gh c.m0 (rw ++ rr) vs) st.data)) rs ∧
       AllOf (fun p : Nat × Sym ↦ FW c st1.data p.1 (p.2.eval ((tm i ns w regs words labels ret vregs bounds al).envAt k (gh c.m0 (rw ++ rr) vs) st.data)).toNat) ws := by
   simp only [lfOk, Bool.and_eq_true, List.all_eq_true, beq_iff_eq] at h
   obtain ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩ := h
-  refine ⟨hk lim h3 ho h1 h2, allOf_intro fun p hp ↦ hh.1.regs _ _ (h4 p hp), allOf_intro fun p hp ↦ ?_⟩
+  refine ⟨hk lim h3 (by omega) h1 h2, allOf_intro fun p hp ↦ hh.1.regs _ _ (h4 p hp), allOf_intro fun p hp ↦ ?_⟩
   have hrs := tm_regionsG (al := al) (i := i) (w := w) (ret := ret) (regs := regs) (words := words) (labels := labels) (vregs := vregs) (bounds := bounds) (m0 := c.m0) (vs := vs) hns hl
   have := leaf_word hh.1 (h5 p hp) (show ((tm i ns w regs words labels ret vregs bounds al).regions (gh c.m0 (rw ++ rr) vs))[0]? = some (frameReg c.m0 2456 64) by rw [hrs]; rfl)
   have e := congrArg (fun a ↦ ProverAsm.Runtime.WordAt st1.data.dmem a 8 (p.2.eval ((tm i ns w regs words labels ret vregs bounds al).envAt k (gh c.m0 (rw ++ rr) vs) st.data)).toNat) (frame_slot (m0 := c.m0) (F := 2456) (n := 64) p.1)
