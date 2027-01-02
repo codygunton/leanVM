@@ -72,6 +72,21 @@ theorem holeOff_unmapped (h : ∀ q, InHole q → U q) : HoleOff (rt.unmapped U)
   rw [hU q (h q hq)]
   rfl
 
+/-- The runtime with `U` fixes the bytes that it owns too. -/
+theorem ownFixed_unmapped (h : OwnFixed rt) : OwnFixed (rt.unmapped U) := by
+  rintro _ _ d ⟨r, rfl, h1, -⟩ ⟨r', rfl, h', -⟩ q ho
+  exact ho.imp_left (h r r' d h1 h' q)
+
+/-- A block can go out of the list of the live ones. -/
+theorem erase_unmapped (h : ∀ (σ : RtState) d b, rt.Inv σ d → rt.Inv { σ with live := σ.live.erase b } d) (σ : RtState) (d : DataMem) (b : BitVec 64 × Nat) (hi : (rt.unmapped U).Inv σ d) : (rt.unmapped U).Inv { σ with live := σ.live.erase b } d := by
+  obtain ⟨r, rfl, h1, hU⟩ := hi
+  exact ⟨_, rfl, h r d b h1, hU⟩
+
+/-- `errno` stays in the runtime's memory. -/
+theorem errno_unmapped {e : BitVec 64} (h : ∀ σ d, rt.Inv σ d → Hrk.ErrnoOwned σ d e) (σ : RtState) (d : DataMem) (hi : (rt.unmapped U).Inv σ d) : Hrk.ErrnoOwned σ d e := by
+  obtain ⟨r, rfl, h1, -⟩ := hi
+  exact ⟨(h r d h1).1, (h r d h1).2.1, fun i hi ↦ .inl ((h r d h1).2.2 i hi)⟩
+
 theorem NoneOf.absurd {d : DataMem} (h : NoneOf U d) {q : BitVec 64} (hs : (d.get? q).isSome) : ¬ U q := fun hq ↦ by
   rw [h q hq] at hs
   cases hs
@@ -243,8 +258,7 @@ theorem drain_unmapped (hL : ∀ a, ¬ Host.library.entry a) (hR : Host.refuses)
   have C : CContracts ((wrt B).unmapped U) B (BitVec.ofNat 64 tlsBase) := (cContracts (B := B) (S := B) hp hno hc hs hR).unmapped hL
   have L : LoneLib ((wrt B).unmapped U) (BitVec.ofNat 64 tlsBase) := ⟨(loneLib_pinned (B := B) hp hno hc hs ho hR).mem.of_inv (by rintro _ d ⟨r, rfl, h, -⟩; exact ⟨r, d, h, fun _ hq ↦ ⟨.inl hq, rfl⟩⟩), C.plt, C.tls, C.cxa, C.memalign, C.malloc, C.calloc, C.free, C.realloc⟩
   refine (DrainWalk.drain_alone hd ho L C.futexWake ?_ htn htb hpre hce hrt hoff P hen hex hqo hq (hsafe Host.refuses)).mono ?_
-  · rintro _ _ d ⟨r, rfl, h, -⟩ ⟨r', rfl, h', -⟩ q ho
-    exact ho.imp_left (DrainWalk.ownFixed_witness B r r' d h h' q)
+  · exact ownFixed_unmapped (DrainWalk.ownFixed_witness B)
   rintro st (h | ⟨h1, h2, h3, γ, h4, h5⟩)
   · exact .inl ⟨_, id, h⟩
   · exact .inr ⟨h1, h2, ⟨0, by decide, h3⟩, _, h5 _ _ (Late.refl h4)⟩

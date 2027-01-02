@@ -276,6 +276,23 @@ theorem mask_none [H : Host] {M : Nat → Prop} [DecidablePred M] (h : ∀ k, ¬
 /-- No directive is at the call's return address, so the host with data there is the same one. -/
 theorem exit_same : Frozen.P08.exitHost [noCode] = host2 := mask_none fun k hk ↦ noCode_ne k (List.mem_singleton.1 hk).symm
 
+/-- A call that returns on each run does so without passing the return address of Execute's call. -/
+private theorem call_off {T : Nat → MachineState} {st : MachineState} {P : MachineState → Prop} (hT : Trace T) (hb : (T 0).data.fsBase = Host.tp) (h : Eventually (step1 Host.exe) P st) (hP : ∀ r, P r → BackFrom st.data r) : CallOff (· ∈ [noCode]) T st P := by
+  have h' : ∀ H : Host, H = host2 → Eventually (step1 (@Host.exe H)) P st := by
+    rintro _ rfl
+    exact h
+  exact fun i hi ↦ NativeRustcX64.Eventually.callOff (Bad := (· ∈ [noCode])) (fun _ _ h ↦ h) (by rw [← hi]; exact (hT.base i).trans hb) (h' _ exit_same) hT hP i hi
+
+/-- **The model's library that is code keeps off the return address** in the calls for random bytes of an execution of `host2`. -/
+theorem random_off {B : Nat} {T : Nat → MachineState} (hT : Trace T) (hb : (T 0).data.fsBase = Host.tp) : @ProverAsm.Runtime.Hrk.HrkCallsWith (Frozen.P08.exitHost [noCode]) (wrt B) (CallOff (· ∈ [noCode]) T) (fun _ _ _ _ ↦ True) B bumpW anyAnswer := by
+  have h := hrkCalls_of_lib dfKept2 entropy2 libc_in B B
+  have weak : ∀ {l : Label} {P : MachineData → Prop} {Q Q' : MachineData → MachineData → Prop}, (∀ m m', Q m m' → Q' m m') → CallSpec ProverAsm.Runtime.Hrk.Comes l P Q → CallSpec (CallOff (· ∈ [noCode]) T) l P Q' := fun hQ h m hm ↦
+    call_off hT hb ((h m hm).mono fun _ h ↦ ⟨h.1, h.2.1, hQ _ _ h.2.2⟩) fun _ h ↦ ⟨h.1, h.2.1⟩
+  have key : ∀ H : Host, H = host2 → @ProverAsm.Runtime.Hrk.HrkCallsWith H (wrt B) (CallOff (· ∈ [noCode]) T) (fun _ _ _ _ ↦ True) B bumpW anyAnswer := by
+    rintro _ rfl
+    exact ⟨h.errno, fun σ ↦ weak (fun _ _ h ↦ ⟨h.1, h.2.1, trivial⟩) (h.getrandom σ), fun σ ↦ weak (fun _ _ h ↦ ⟨h.1, h.2.1, trivial⟩) (h.syscall σ), fun σ ↦ weak (fun _ _ h ↦ ⟨h.1, h.2.1, trivial⟩) (h.read σ), fun σ ↦ weak (fun _ _ h ↦ ⟨h.1, trivial⟩) (h.open64 σ)⟩
+  exact key _ exit_same
+
 /-! ## The host with a library beside the program -/
 
 /-- **The host of the examples**: `host2`'s program beside the C library of `Witness/ModelLibrary.lean`, which grants each `malloc` that has room. -/

@@ -27,6 +27,7 @@ open ProverX64V3Clmul.DispKit (BackFrom Trace)
 open ProverX64V3Clmul.Runtime.Witness.Joint (execute_warm)
 open ProverX64V3Clmul.Shim.StartK
 open ProverAsm.Witness ProverAsm.Witness.ColdCall ProverAsm.Witness.ColdLib
+open ProverAsm.Witness.EntryProve (tbP)
 
 attribute [local instance high] instLabelsOfHost
 attribute [local instance high] hostE
@@ -36,17 +37,17 @@ private theorem exit_call : ∃ i, Prove.LeanvmProverExecute.code[12]? = some (.
 
 /-- **The library beside an execution**, for the call of `start` at `s` in the entry's code. -/
 theorem beside_E {S : Nat} {s : MachineState} {k : Nat} (hk : Placed Prove.LeanvmProverExecute.code k) (hr : retOf s.data = Host.addrOf (k + 12)) {r : Nat → MachineState} (ht : Trace r) : LibraryBeside (wrt (400 + 1312)) S tbP (startExits s) r seenE bumpW := by
-  have M : Meets (wrt (400 + 1312)) tbP bumpW := meetsM
+  have M : LibcWitness.Meets (wrt (400 + 1312)) tbP bumpW := meetsM
   have back : ∀ a ∈ startExits s, ¬ Host.library.entry a := fun a ha ↦ by
     rcases List.mem_cons.1 ha with rfl | ha
     · obtain ⟨_, hi⟩ := exit_call
       rw [hr]
-      exact fun he ↦ Host.library.off _ _ (hk.1.getElem?_of hi rfl) (instr_size_pos (hk.1.getElem?_of hi rfl)) he
+      exact fun he ↦ Host.library.off _ _ (hk.1.getElem?_of hi rfl) (NativeRustcX64.Sym.instr_size_pos (hk.1.getElem?_of hi rfl)) he
     · obtain ⟨l, hl, rfl⟩ := List.mem_map.1 ha
       exact stops_offM (List.mem_append_right _ hl)
-  have N : @Meets (exitHost (startExits s)) (wrt (400 + 1312)) tbP bumpW := M.mask
-  exact ⟨(answersM S).alloc, @Meets.memcpy (exitHost (startExits s)) _ _ _ _ N, @Meets.memmove (exitHost (startExits s)) _ _ _ _ N, @Meets.memset (exitHost (startExits s)) _ _ _ _ N, @Meets.free (exitHost (startExits s)) _ _ _ _ N,
-    @Meets.tls (exitHost (startExits s)) _ _ _ _ N, @Meets.plt (exitHost (startExits s)) _ _ _ N, M.calls ht back, back⟩
+  have N : @LibcWitness.Meets (exitHost (startExits s)) (wrt (400 + 1312)) tbP bumpW := M.mask
+  exact ⟨(answersM S).alloc, @LibcWitness.Meets.memcpy (exitHost (startExits s)) _ _ _ _ N, @LibcWitness.Meets.memmove (exitHost (startExits s)) _ _ _ _ N, @LibcWitness.Meets.memset (exitHost (startExits s)) _ _ _ _ N, @LibcWitness.Meets.free (exitHost (startExits s)) _ _ _ _ N,
+    @LibcWitness.Meets.tls (exitHost (startExits s)) _ _ _ _ N, @LibcWitness.Meets.plt (exitHost (startExits s)) _ _ _ N, M.calls ht back, back⟩
 
 /-- **`start` beside a library, with a pool of two threads.** There is a legal call `c` of `leanvm_prover_execute` with such a pool, and an execution from it. Each one comes to the call of `start`, at a place `i`, and from there:
 
@@ -59,14 +60,15 @@ theorem start_cause_two : ∃ (c : Call) (k : Nat), AllPlaced ∧ Placed Prove.L
         RandomBytesEnd r seenE bumpW i j)) ∧
       ∀ n, (r n).pc = Kraken.label! "malloc" → GrantsM (400 + 1312) (r n) (r (n + 1)) := by
   obtain ⟨σ, K, m, a, r, ⟨ha, hl, hL, hB, hI, hC, hr, h0, -, hU, hT⟩, -, h1⟩ := execute_warm
-  obtain ⟨c, hc, em, ec, eσ, -, -, -, -, et, -⟩ := legal_of hL hB hI hC
+  obtain ⟨c, hc, em, ert, eσ, -, -, -, -, et, -⟩ := legal_of hL hB hI hC
   have hAll : AllPlaced := ⟨fun f hf ↦ hl f (List.mem_append_left _ hf), fun f hf ↦ hl f (List.mem_append_right _ hf)⟩
   obtain ⟨k, hk⟩ : ∃ k, Placed Prove.LeanvmProverExecute.code k := hl (_, _) (List.mem_append_left _ (List.mem_flatten.mpr ⟨_, List.mem_of_getElem? (i := 9) (a := X64.proveFns) rfl, List.mem_of_getElem? (i := 5) rfl⟩))
   refine ⟨c, k, hAll, hk, hc, em ▸ hT, em ▸ hU, eσ ▸ h1, ⟨r, hr, by rw [h0, ← em]; rfl⟩, fun r hr h0 ↦ ?_⟩
   have hb : (r 0).data.fsBase = Host.tp := by rw [h0]; exact hc.thread
   obtain ⟨i, -, A⟩ := (entry_to_start c k hAll hk hc).along_trace hr hb (i := 0) h0
-  have h := start_cause hAll hk ha hc hr hb (V := seenE) (e := bumpW) (Meets.callsOn (meetsM (rt := c.rt) (tb := tbP)) hr) A (by rw [ec, et]; exact beside_E hk A.frame.ret hr)
-  exact ⟨i, A, h, StartCaused.granted h, fun n hn ↦ (ansM.1 (trace_ans hr (by rw [hn]; exact @Meets.entry hostE _ _ _ meetsM .malloc))).2.1⟩
+  have calls : Hrk.HrkCallsOn r c.rt c.rt.budget bumpW seenE := by rw [ert]; exact LibcWitness.Meets.callsOn (meetsM (rt := wrt (400 + 1312)) (tb := tbP)) hr
+  have h := start_cause hAll hk ha hc hr hb (V := seenE) (e := bumpW) calls A (by rw [ert, et]; exact beside_E hk A.frame.ret hr)
+  exact ⟨i, A, h, StartCaused.granted h, fun n hn ↦ (ansM.1 (trace_ans hr (by rw [hn]; exact @LibcWitness.Meets.entry hostE _ _ _ meetsM .malloc))).2.1⟩
 
 end ProverX64V3Clmul.Shim.ExecuteJoin
 

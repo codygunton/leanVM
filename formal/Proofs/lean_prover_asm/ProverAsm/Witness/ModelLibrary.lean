@@ -263,7 +263,10 @@ theorem stops_offM {l : Label} (hl : l ∈ stopLabels) : ¬ (@Host.library (host
   obtain ⟨i, hi⟩ := spot_label spots2 f
   obtain ⟨b, hG⟩ := lib2_in
   have hp : (@Host.prog host2)[b + i]? = some (.label f.label) := hG.1.getElem?_of hi rfl
-  have hm : f.label ∈ stopLabels := (@LabelsAlone.alone host2 _ alone2) l hl (b + i) f.label hp ((@NativeRustcX64.Placed.label host2 _ _ _ _ _ hG hi).symm.trans e.symm)
+  have el : @Kraken.Labels.label! (@instLabelsOfHost host2) f.label = @Host.addrOf host2 (b + i) := by
+    let _ := host2
+    exact hG.label hi
+  have hm : f.label ∈ stopLabels := (@LabelsAlone.alone host2 _ alone2) l hl (b + i) f.label hp (el.symm.trans e.symm)
   have no : ∀ f ∈ LibcWitness.Fn.all, f.label ∉ stopLabels := by decide +kernel
   exact no f (by cases f <;> simp [LibcWitness.Fn.all]) hm
 
