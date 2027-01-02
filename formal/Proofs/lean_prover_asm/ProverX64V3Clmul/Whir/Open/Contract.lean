@@ -134,7 +134,7 @@ structure WitnessAt (a : OpenArgs) (d : DataMem) : Prop where
 - the calling rule, the runtime at `σ`, the pool of `T` threads set up with the workers' scratches `sc`;
 - the result's 48 bytes at RDI, the witness at RSI, the queries, at least one and each a row, at RDX and RCX;
 - the commitment (`WitnessAt`), its leaves the codeword's rows;
-- the sizes: a domain of `2` rows or more whose codeword has at most `2 ^ 61` words, and so few queries that no list overflows its layout;
+- the sizes: a domain of `2` rows or more whose codeword has at most `2 ^ 61` words, and so few queries that neither a list nor the bytes of the opening overflow their layout;
 - the constants: the tables with their bytes, the vtables and the `tls_index`es of the dispatch, `SCRATCH`'s linked offset;
 - what is apart: the regions from each other, the stack, the runtime and its GOT slots, the scratches, the pool and what its threads read; the dispatcher's `IN_TASK` and the read-only data of
   the dispatch from all that the call may write. Conditions not shown together: no example state meets the whole entry. -/
