@@ -471,7 +471,7 @@ theorem front_openC {G : Stage} [StopOkC G Stp a]
           (PD rt S σ0 (threadsOf cold T) k tb (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨ Stp e) st := fun hA ↦
     (cZ_step hp h hSr htls hplt hA).bind fun s ⟨g, hA⟩ ↦ (cT_step hp h hS8 hA).bind fun s ⟨g, hA⟩ ↦
     (cD_step hp h hS8 hA).bind fun s hs ↦ by
-      rcases hs with ⟨g, hA⟩ | hs
+      rcases hs with ⟨-, g, hA⟩ | hs
       · exact (inline_run hp h hS8 hA).mono fun e ⟨g, hA⟩ ↦ .inl (.inl ⟨g, { hA with p := inline_front h hA.p }⟩)
       · obtain ⟨hT, g, hn, hA⟩ := hs
         refine .done _ (.inl (.inr ⟨hT, g, ?_, hA⟩))

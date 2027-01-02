@@ -45,6 +45,8 @@ def headR : List (Nat × Nat) := [(320, 24), (816, 8), (928, 8), (1344, 56), (21
 abbrev setU : SBool × Bool := (.not (.cmp .eq .W8 (.load 1 0 1) (.lit 0)), true)
 abbrev topoU : SBool × Bool := (.not (.cmp .eq .W32 (.bin .and .W32 (.load 2 16 4) (.load 2 16 4)) (.lit 0)), true)
 abbrev twoU : SBool × Bool := (.cmp .ult .W64 (.bin .add .W64 (.load 2 8 8) (.load 2 0 8)) (.lit 2), false)
+abbrev oneU : SBool × Bool := (.cmp .ult .W64 (.bin .add .W64 (.load 2 8 8) (.load 2 0 8)) (.lit 2), true)
+abbrev fewU : SBool × Bool := (.cmp .ult .W64 (.reg .r12) (.lit 513), true)
 
 def headRegs : List (Reg64 × Sym) :=
   [(.rsp, .ptr 0 0), (.rbx, .reg .rbx), (.r12, .reg .r12), (.r13, .reg .r13), (.r14, .load 0 224 8),
@@ -54,7 +56,7 @@ def headRegs : List (Reg64 × Sym) :=
 hold.
 -/
 def headLeaf (lf : Leaf) : Bool :=
-  isAt lf.stop && (((decide (lf.stop = .at 2003) || decide (lf.stop = .at 1892) && lf.conds.contains twoU) &&
+  isAt lf.stop && (((decide (lf.stop = .at 2003) && (lf.conds.contains oneU || lf.conds.contains fewU) || decide (lf.stop = .at 1892) && lf.conds.contains twoU) &&
     headRegs.all (fun p ↦ lf.S.reg p.1 == some p.2) && headW.all (fun w ↦ wroteAt w.r w.off w.n w.v lf.S.mem) &&
     wroteAt 1 0 1 (.lit 1) lf.S.mem && lf.S.mem.all (fun w ↦ w.r == 1 || w.r == 0 && SiteC.inW headR w) && writesIn
         [0, 1] lf.S) ||
@@ -68,7 +70,7 @@ def headOk : Bool :=
 /-- **After the head**, from the state `s0` at its start, with `TOPOLOGY`'s counts `perf` and `eff`. -/
 structure HeadEnd [Host] (k : Nat) (F it : BitVec 64) (perf eff : Nat) (s0 : MachineData) (st : MachineState) :
     Prop where
-  pc : st.pc = Host.addrOf (k + 2003) ∨ st.pc = Host.addrOf (k + 1892) ∧ 2 ≤ perf + eff
+  pc : st.pc = Host.addrOf (k + 2003) ∧ ((perf + eff) % 2 ^ 64 < 2 ∨ (reg s0 .r12).toNat < 513) ∨ st.pc = Host.addrOf (k + 1892) ∧ 2 ≤ perf + eff
   rsp : rspOf st.data = F
   rbx : reg st.data .rbx = reg s0 .rbx
   r12 : reg st.data .r12 = reg s0 .r12
@@ -265,8 +267,18 @@ theorem head_run (hp : PlacedBut 2010 code k) {st : MachineState} (hpc : st.pc =
         hwv ⟨0, 816, 8, .reg .r15⟩ (by decide),
     hwv ⟨0, 336, 8, .lit 50⟩ (by decide), hwv ⟨0, 328, 8, .reg .rbp⟩ (by decide), ?_⟩
   · rcases Bool.or_eq_true_iff.mp hst6 with hs | hs
-    · rw [of_decide_eq_true hs] at hpc6
-      exact .inl hpc6
+    · obtain ⟨hs, hc⟩ := Bool.and_eq_true_iff.mp hs
+      rw [of_decide_eq_true hs] at hpc6
+      refine .inl ⟨hpc6, (Bool.or_eq_true_iff.mp hc).imp (fun hc ↦ ?_) fun hc ↦ ?_⟩
+      · have h1 := mem_of_allOf hcs6 (List.contains_iff_mem.1 hc)
+        simp only [SBool.eval, Sym.eval, hL20, hL28, CmpOp.apply, BinOp.apply, low_W64, ext_W64] at h1
+        have h2 : (BitVec.ofNat 64 eff + BitVec.ofNat 64 perf).toNat < 2 := by simpa [BitVec.ult] using h1
+        rw [BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat] at h2
+        omega
+      · have h1 := mem_of_allOf hcs6 (List.contains_iff_mem.1 hc)
+        simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64] at h1
+        have h2 : (env.regs .r12).toNat < 513 := by simpa [BitVec.ult] using h1
+        exact h2
     · obtain ⟨hs, hc⟩ := Bool.and_eq_true_iff.mp hs
       rw [of_decide_eq_true hs] at hpc6
       refine .inr ⟨hpc6, ?_⟩

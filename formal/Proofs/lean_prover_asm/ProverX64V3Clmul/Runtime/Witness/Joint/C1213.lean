@@ -9,11 +9,9 @@ The starting states of these rows are large. So this shows the outer premises (p
 the stacks) together on the joint host `Place.Stand.hostS`, and names the missing state.
 
 - **C12.12** (`Deployment.C12.Target.powersClaimsSafe`, `PowersSafeTarget.lean`): `powers_outer` has the trampoline
-  `Pool.Closure0Closure0` placed, a stack of `64 ≥ 40` bytes, two threads, one word in a buffer of `8` bytes. **Missing
-  state**: a `g_powers` dispatch at `drain`'s call, `m` with the job published (`JobAt`), the job's words and buffer
-  (`GPowersInv`, the buffer a live block of `σ`), the workers' `WORKER_ID` words (`WorkerIdsOk`) apart from the buffer and
-  the job's reads, and for one stack view (`Placed`) `drain`'s entry (`EntryAt`, with `PoolThere`, so a ready pool of two
-  threads), `BarFix` and `JobOk`. No host has a state at a `g_powers` dispatch.
+  `Pool.Closure0Closure0` placed, a stack of `64 ≥ 40` bytes, two threads, one word in a buffer of `8` bytes. The
+  other premises speak of `drain`'s call in a `g_powers` dispatch. They are not shown on this host; a run from the build's entry
+  reaches a state that meets all of them (`Deployment.C12.Openings.to_powers_claims`, `Shim/C12/Openings/Build.lean`).
 - **C12.13** (`Deployment.C12.Target.joinedDispatchRelease`, `JoinedReleaseTarget.lean`): `release_outer`, at the dispatch
   of `Plan::new` in `execute_once` (`Disp.eoK`, `Disp.eoD`, the site of `ReadyHead.lean`) with `ReadyHead.ctxR`, has
   `execute_once` placed, the site's cut order `back < un < done`, two tasks, `drain`'s stack within the frame's, the
