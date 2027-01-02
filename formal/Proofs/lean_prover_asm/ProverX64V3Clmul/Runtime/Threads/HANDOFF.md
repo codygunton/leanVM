@@ -1552,6 +1552,34 @@ words, or the opening's three stores in order), which is `BetweenJobs`' and the 
 - `DispLay`;
 - item 7's `hwk` after ThreadStart27, and `hJs` after LibModel2.
 
+## Step 2, forty-third part (worker `ThreadPool42`, branch `a-threads3`; the internal limits)
+
+Every Threads module of `/tmp/tp41-mods` built before each commit; not `all`. No trusted change, no `sorry`, no
+`WindowThm`/`WinSetup`/`WinStart`/`WinRely` name or field changed (only `RefusedIn.off`'s statement, now to
+`RefusedOff … N`).
+
+- **The internal limits** (`drafts/live/WINDOW-HORIZONS.md`, Status): `site_feet` and `repl_site_feet` ask every
+  moment premise up to `b` (`m ≤ b`, a move `m < b`), but `hnone`, `hT` (invariants of `ThreadsAt`) and `hPF0`'s
+  `ParkFeet` fields. Each inner lemma asks them up to its own horizon: `WordsOff r p i N` (`a6827369d7`, from
+  ThreadPool41's patch), `WorkerHyp`'s `mapF`/`mapG`/`mapE`/`xown`, the memory's entry word and `exited` mapped in
+  the worker/joins/window lemmas (`51c1d3781c`; the one-move lemmas at the one moment), `hok`/`hlivP`/`notOwn_of`,
+  `Carry.lean`'s tail (`N` with `M ≤ N`), `RefusedOff k r i F N`, `StartIn … N`, `OffHyp.mapF`/`mapG`, the start's
+  tail (`spos_step`: quiet up to `Nf`, its position below `Nf`) (`c121652c24`), `OffHyp.park`/`OffPark` (`n₀ ≤ N`),
+  `feet_starts`' `hD`/`hmap` (`47835080af`). `pool_feet` and `pool_feet_at` take `N` with `Hz m → m < N`.
+- **Left of the internal limits, with its design** (WINDOW-HORIZONS, "Open"): the library's facts and K2 that
+  `ParkFeet` carries (`hok`, `hlibA`, `hcown`, `hI`) and that reach `ParkRun`/`ParkHyp` (`lg`, `cown`, the parking
+  bytes mapped) and `OffHyp.xown`. Findings: `ParkFeet.after` carries them into the next window (as `WinStart` did the
+  start's facts before `WinRely`); and the parking path has two horizons, the footprints' `N` and the library's,
+  which must be the start's `Ns` (a step at `N` reads the library at `N + 1`, and `hH1` has the library only up to
+  `m + 1` for `OffHyp … (m + 1) (m + 1)`). Plan: `Ns` into `ParkHyp`, `ParkRun`, `ParkPool`, `OffPark`; the four
+  fields out of `ParkFeet`, as `pool_feet_at`/`site_feet` premises up to `b` (`hlibA` from `hlivP`; `hcown`, K2 new
+  `WinSetup` fields limited to `WinHz`: a `WindowThm` change, tell `WindowExample`).
+- **`hlivP`** is no invariant of `PoolLive`: that no call frees the pool is a fact of every thread's calls. It stays
+  a premise up to `b`, from `WinSetup.poolLive`. `hok` is one (`ok_run`), given a spawn keeping `ok`.
+- **Left after this**: the above; condition 4 (recorded rows for the window theorem's premises at `replicate` and
+  `step_sums::<1>`, not started); the start line's merge (re-base `StartIn` at `b`, `startIn_of_safe`'s `hlg`
+  bounded, `LibOffProg` → `LibOffInstr`), the `Spawn` slot change; the window theorem's proof.
+
 ## Step 2, forty-second part (worker `ThreadPool41`, branch `a-threads3`; a stop at `out`, `Kb` absolute, thread 0's phase)
 
 Every Threads module of `/tmp/tp41-mods` (`tp39-mods` with `Pool.Phase0`) built; not `all`. No trusted change, no
