@@ -62,7 +62,7 @@ structure At471 [Host] (k : Nat) (c : LCall) (P d : Nat) (rounds wt ob sb : BitV
 
 /-! ## The walks -/
 
-def gtS (f : Label) : SState := vS [8] [1] [(.rsp, .ptr 0 16)] [⟨1, 0, 8, .label f⟩] [] [(.label (f ++ "@GOTPCREL"), 1, 0)]
+def libS (f : Label) : SState := vS [8] [1] [(.rsp, .ptr 0 16)] [⟨1, 0, 8, .label f⟩] [] [(.label (f ++ "@GOTPCREL"), 1, 0)]
 def nullD : List (SBool × Bool) := [(.cmp .eq .W64 (.bin .and .W64 (.reg .rax) (.reg .rax)) (.lit 0), true)]
 
 def gpA : SState := vS [8] [1] [(.rsp, .ptr 0 16)] [⟨1, 0, 8, .label "free"⟩, ⟨0, 11472, 8, .var 0⟩] [] [(.label "free@GOTPCREL", 1, 0)]
@@ -116,11 +116,11 @@ public section
 
 sym_walk kgpA := run Row.layerCode jumpTargets [337] 328 gpA
 sym_walk kgpB := run Row.layerCode jumpTargets [] 337 gpB
-sym_walk kgpC := run Row.layerCode jumpTargets [10499] 346 (gtS "calloc")
+sym_walk kgpC := run Row.layerCode jumpTargets [10499] 346 (libS "calloc")
 sym_walk kgpD := run Row.layerCode jumpTargets [365, 9943, 10504] 352 gpD
-sym_walk kgpE := run Row.layerCode jumpTargets [] 365 (gtS "malloc")
+sym_walk kgpE := run Row.layerCode jumpTargets [] 365 (libS "malloc")
 sym_walk kgpF := run Row.layerCode jumpTargets [385, 10376] 368 gpF
-sym_walk kgpG := run Row.layerCode jumpTargets [] 465 (gtS "free")
+sym_walk kgpG := run Row.layerCode jumpTargets [] 465 (libS "free")
 sym_walk kgpH := run Row.layerCode jumpTargets [365, 471] 467 cpT
 sym_walk krf346 := run Row.layerCode jumpTargets [] 346 rf51
 sym_walk krf352 := run Row.layerCode jumpTargets [] 352 rf51
@@ -128,11 +128,11 @@ sym_walk krf368 := run Row.layerCode jumpTargets [] 368 rf51
 
 theorem okgpA : ∃ lv, run Row.layerCode jumpTargets [337] 328 gpA = some lv ∧ lv.all (fun lf ↦ deadLf [(.cmp .eq .W64 (.var 0) (.lit 0), true)] lf || [toGpA].any (·.ok lf)) = true := ⟨_, kgpA, by heavy_decide⟩
 theorem okgpB : ∃ lv, run Row.layerCode jumpTargets [] 337 gpB = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toGpB].any (·.ok lf)) = true := ⟨_, kgpB, by heavy_decide⟩
-theorem okgpC : ∃ lv, run Row.layerCode jumpTargets [10499] 346 (gtS "calloc") = some lv ∧ lv.all (fun lf ↦ deadLf nullD lf || [toGpC].any (·.ok lf)) = true := ⟨_, kgpC, by heavy_decide⟩
+theorem okgpC : ∃ lv, run Row.layerCode jumpTargets [10499] 346 (libS "calloc") = some lv ∧ lv.all (fun lf ↦ deadLf nullD lf || [toGpC].any (·.ok lf)) = true := ⟨_, kgpC, by heavy_decide⟩
 theorem okgpD : ∃ lv, run Row.layerCode jumpTargets [365, 9943, 10504] 352 gpD = some lv ∧ lv.all (fun lf ↦ deadLf nullD lf || [toGpD].any (·.ok lf)) = true := ⟨_, kgpD, by heavy_decide⟩
-theorem okgpE : ∃ lv, run Row.layerCode jumpTargets [] 365 (gtS "malloc") = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toGpE].any (·.ok lf)) = true := ⟨_, kgpE, by heavy_decide⟩
+theorem okgpE : ∃ lv, run Row.layerCode jumpTargets [] 365 (libS "malloc") = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toGpE].any (·.ok lf)) = true := ⟨_, kgpE, by heavy_decide⟩
 theorem okgpF : ∃ lv, run Row.layerCode jumpTargets [385, 10376] 368 gpF = some lv ∧ lv.all (fun lf ↦ deadLf nullD lf || [toGpF].any (·.ok lf)) = true := ⟨_, kgpF, by heavy_decide⟩
-theorem okgpG : ∃ lv, run Row.layerCode jumpTargets [] 465 (gtS "free") = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toGpG].any (·.ok lf)) = true := ⟨_, kgpG, by heavy_decide⟩
+theorem okgpG : ∃ lv, run Row.layerCode jumpTargets [] 465 (libS "free") = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toGpG].any (·.ok lf)) = true := ⟨_, kgpG, by heavy_decide⟩
 theorem okgpH : ∃ lv, run Row.layerCode jumpTargets [365, 471] 467 cpT = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toGpH 365 true, toGpH 471 false].any (·.ok lf)) = true := ⟨_, kgpH, by heavy_decide⟩
 theorem okrf346 : ∃ lv, run Row.layerCode jumpTargets [] 346 rf51 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr 10503 2].any (·.ok lf)) = true := ⟨_, krf346, by heavy_decide⟩
 theorem okrf352 : ∃ lv, run Row.layerCode jumpTargets [] 352 rf51 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr 10508 2].any (·.ok lf)) = true := ⟨_, krf352, by heavy_decide⟩

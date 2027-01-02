@@ -51,11 +51,11 @@ end
 
 public section
 
-sym_walk kpkA := run Row.layerCode jumpTargets [] 959 (gtS "malloc")
+sym_walk kpkA := run Row.layerCode jumpTargets [] 959 (libS "malloc")
 sym_walk kpkF := run Row.layerCode jumpTargets [10527] 962 pkF
 sym_walk krf962 := run Row.layerCode jumpTargets [] 962 rf51
 
-theorem okpkA : ∃ lv, run Row.layerCode jumpTargets [] 959 (gtS "malloc") = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toPkA].any (·.ok lf)) = true := ⟨_, kpkA, by heavy_decide⟩
+theorem okpkA : ∃ lv, run Row.layerCode jumpTargets [] 959 (libS "malloc") = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toPkA].any (·.ok lf)) = true := ⟨_, kpkA, by heavy_decide⟩
 theorem okpkF : ∃ lv, run Row.layerCode jumpTargets [10527] 962 pkF = some lv ∧ lv.all (fun lf ↦ deadLf nullD lf || [toPkF].any (·.ok lf)) = true := ⟨_, kpkF, by heavy_decide⟩
 theorem okrf962 : ∃ lv, run Row.layerCode jumpTargets [] 962 rf51 = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr 10531 8].any (·.ok lf)) = true := ⟨_, krf962, by heavy_decide⟩
 theorem call961 : (961, some "malloc@GOTPCREL") ∈ callsIn Row.layerCode 0 Row.layerCode.length := by decide +kernel

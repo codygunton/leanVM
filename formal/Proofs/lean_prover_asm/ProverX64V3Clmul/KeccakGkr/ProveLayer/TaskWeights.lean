@@ -58,13 +58,13 @@ structure At328 [Host] (k : Nat) (c : LCall) (P d : Nat) (rounds eqb wt : BitVec
 /-! ## The walks -/
 
 /-- `n_blocks` from the witness's `n_log`, the variable `i`. -/
-def nbS (i : Nat) : Sym := .bin .shr .W64 (.bin .shl .W64 (.lit 1) (.un (.zext .W8) .W32 (.un (.bytes 0 1) .W64 (.var i)))) (.lit 9)
+def blkS (i : Nat) : Sym := .bin .shr .W64 (.bin .shl .W64 (.lit 1) (.un (.zext .W8) .W32 (.un (.bytes 0 1) .W64 (.var i)))) (.lit 9)
 def heldS (a b : Sym) : Sym := .bin .add .W64 a (.ite (.cmp .ult .W64 a b) (.lit 1) (.lit 0))
 
 def twA : SState := withV [] (vS [88] [1] [(.rsp, .ptr 0 16)] [⟨0, 1120, 8, .lit 2⟩, ⟨0, 1128, 8, .ptr 1 0⟩, ⟨0, 11480, 8, .var 0⟩, ⟨1, 64, 8, .var 1⟩, ⟨1, 80, 8, .var 2⟩] [] [])
 def toTwA : To where
   stop := .at 143
-  regs := same [.r15] ++ [(.rdx, .lit 2), (.rdi, .ptr 1 0), (.r14, .var 0), (.r12, nbS 1), (.r13, .bin .mul .W64 (heldS (.var 2) (nbS 1)) (.lit 2))]
+  regs := same [.r15] ++ [(.rdx, .lit 2), (.rdi, .ptr 1 0), (.r14, .var 0), (.r12, blkS 1), (.r13, .bin .mul .W64 (heldS (.var 2) (blkS 1)) (.lit 2))]
 
 /-- `24` times R13. -/
 def s24 : Sym := .bin .add .W64 (.bin .mul .W64 (.reg .r13) (.lit 8)) (.bin .mul .W64 (.bin .mul .W64 (.reg .r13) (.lit 8)) (.lit 2))
@@ -85,7 +85,7 @@ def toTwC : To where
 
 /-- A task's numbers, to the division. -/
 def twD : SState := withV [] (vS [88] [1] [(.rsp, .ptr 0 16), (.r11, .lit 1)] [⟨0, 112, 8, .ptr 1 0⟩, ⟨1, 64, 8, .var 0⟩, ⟨1, 80, 8, .var 1⟩] [] [])
-def hS : Sym := heldS (.var 1) (nbS 0)
+def hS : Sym := heldS (.var 1) (blkS 0)
 def twDdead : List (SBool × Bool) := [(.cmp .eq .W64 hS (.lit 0), true)]
 def toTwD (j : Nat) (b : Bool) (ax : Sym) : To where
   stop := .stuck j
@@ -264,7 +264,7 @@ theorem tw_loop (hp : Placed Row.layerCode k) (he : LEntry c) (N : Nums c P d) {
     rw [← t5] at w3
     have kr : ∀ r ∈ twR, reg st.data r = reg s.data r := K.regs
     have hS' : hS.eval (VEnv st.data c.dc [(c.wit, 88)] [1] (vals [BitVec.ofNat 64 (P + 4), BitVec.ofNat 64 c.w.written])) = BitVec.ofNat 64 held := by
-      simp only [hS, heldS, nbS, ev_bin, ev_un, ev_lit, ev_var, ev_ite, ev_cmp, env_var, vals, List.getD_cons_zero, List.getD_cons_succ]
+      simp only [hS, heldS, blkS, ev_bin, ev_un, ev_lit, ev_var, ev_ite, ev_cmp, env_var, vals, List.getD_cons_zero, List.getD_cons_succ]
       rw [nb_eval N.low N.high, ← hnb, held_ap hw hn, hh]
     have step : Eventually (step1 Host.exe) (fun st2 ↦ AtL k c lines ((wt, 24 * (2 * held)) :: bl0) c.sp c.pf c.h.proof σc 227 st2 ∧ Ke c tkR [(0, 16)] (fun _ ↦ False) (fun _ ↦ False) σc σc st st2 ∧
         reg st2.data .r10 = BitVec.ofNat 64 c.w.written ∧ reg st2.data .rdx = BitVec.ofNat 64 (i % held) ∧ reg st2.data .r8 = eqb + BitVec.ofNat 64 (24 * (nb * (i / held)))) st := by
@@ -373,13 +373,13 @@ theorem weights_run (hp : Placed Row.layerCode k) (L : Lib c S) (he : LEntry c) 
   rw [h2] at H
   refine H.goR hp he [(c.wit, 88)] (vals [eqb, BitVec.ofNat 64 (P + 4), BitVec.ofNat 64 c.w.written]) oktwA ⟨rfl, trivial⟩ rfl rfl ⟨H.run.wit_reg he N, trivial⟩ trivial
     ⟨Q.words.get 9 rfl, ptrW (Q.words.get 10 rfl), Q.words.get 1 rfl, w1, w3, trivial⟩ trivial trivial trivial ⟨fun st1 H1 W1 ↦ ?_, trivial⟩
-  have hnbS : (nbS 1).eval (VEnv st.data c.dc [(c.wit, 88)] [1] (vals [eqb, BitVec.ofNat 64 (P + 4), BitVec.ofNat 64 c.w.written])) = BitVec.ofNat 64 (2 ^ (P - 5)) := by
-    simp only [nbS, ev_bin, ev_un, ev_lit, ev_var, env_var, vals, List.getD_cons_zero, List.getD_cons_succ]
+  have hnbS : (blkS 1).eval (VEnv st.data c.dc [(c.wit, 88)] [1] (vals [eqb, BitVec.ofNat 64 (P + 4), BitVec.ofNat 64 c.w.written])) = BitVec.ofNat 64 (2 ^ (P - 5)) := by
+    simp only [blkS, ev_bin, ev_un, ev_lit, ev_var, env_var, vals, List.getD_cons_zero, List.getD_cons_succ]
     exact nb_eval N.low N.high
-  have e13 : reg st1.data .r13 = BitVec.ofNat 64 (2 * heldOf c.w.written (2 ^ (P - 5))) := W1.reg (v := .bin .mul .W64 (heldS (.var 2) (nbS 1)) (.lit 2)) (by simp [toTwA]) (by
+  have e13 : reg st1.data .r13 = BitVec.ofNat 64 (2 * heldOf c.w.written (2 ^ (P - 5))) := W1.reg (v := .bin .mul .W64 (heldS (.var 2) (blkS 1)) (.lit 2)) (by simp [toTwA]) (by
     simp only [heldS, ev_bin, ev_lit, ev_ite, ev_cmp, hnbS, ev_var, env_var, vals, List.getD_cons_zero, List.getD_cons_succ]
     rw [held_ap hw hn, ProverX64V3Clmul.Trace.mul_apply, Nat.mul_comm])
-  have e12 : reg st1.data .r12 = BitVec.ofNat 64 (2 ^ (P - 5)) := W1.reg (v := nbS 1) (by simp [toTwA]) hnbS
+  have e12 : reg st1.data .r12 = BitVec.ofNat 64 (2 ^ (P - 5)) := W1.reg (v := blkS 1) (by simp [toTwA]) hnbS
   have e14 : reg st1.data .r14 = eqb := W1.reg (v := .var 0) (by simp [toTwA]) rfl
   have edi : reg st1.data .rdi = c.wit := W1.reg (v := .ptr 1 0) (by simp [toTwA]) (ProverX64V3Clmul.Trace.add_ofInt_zero _)
   have edx : reg st1.data .rdx = 2#64 := W1.reg (v := .lit 2) (by simp [toTwA]) rfl
