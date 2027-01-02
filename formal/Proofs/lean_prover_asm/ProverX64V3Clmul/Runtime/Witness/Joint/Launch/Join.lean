@@ -53,17 +53,17 @@ variable [Host] {c : SegRun.Top.Ctx} {tls : BitVec 64} {off Sw : Nat} {P : PoolP
 local notation "ec" => call2 c σ0 d0
 
 /-- **The state of the pass at the join.** -/
-abbrev JoinOf (e : SegRun.Top.Ctx) (P : PoolPlace) (l : Nat → BitVec 64 × Nat) (σ : RtState) (d : DataMem) : Prop :=
-  PassOf e P l (oblO 0 ++ oblO 1) (outP1 0 5 ++ outP1 1 13) 21 (outF (addrOf SegRun.Args.emptyGroupLabel)) σ d
+abbrev JoinOf (e : SegRun.Top.Ctx) (σ : RtState) (d : DataMem) : Prop :=
+  PassOf e (oblO 0 ++ oblO 1) (outP1 0 5 ++ outP1 1 13) 21 (outF (addrOf SegRun.Args.emptyGroupLabel)) σ d
 
 /-- There is one. -/
-theorem join_of (R : Real c tls off Sw P l) (E : EntryOf c P l σ0 xb d0) : ∃ σ d, JoinOf ec P l σ d := by
-  have h := pass_of R E 21 (outF (addrOf SegRun.Args.emptyGroupLabel)) outSizes (outP1 0 5 ++ outP1 1 13) (by decide) (by rw [blocks_out.2]; decide) rfl
-  rw [blocks_out.1] at h
-  exact h
+theorem join_of (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) (S : Warm ec P l (InRange pl 1872) σ0 objB d0) : ∃ σ d, JoinOf ec σ d ∧ Warm ec P l (InRange pl 1872) σ (blV ++ (ownV ++ (oblO 0 ++ oblO 1))) d := by
+  obtain ⟨σ, d, h, hw, -, -⟩ := pass_of R E (warm_carried (E.lib R).2.layout) S false nofun 21 (outF (addrOf SegRun.Args.emptyGroupLabel)) outSizes (outP1 0 5 ++ outP1 1 13) (by decide) (by rw [blocks_out.2]; decide) rfl
+  rw [blocks_out.1] at h hw
+  exact ⟨σ, d, h, hw⟩
 
 /-- **Each output and its blocks have their bytes.** -/
-theorem outHas (H : JoinOf ec P l σ d) {j : Nat} (hj : j < 2) :
+theorem outHas (H : JoinOf ec σ d) {j : Nat} (hj : j < 2) :
     OutHas d (addrOf SegRun.Args.emptyGroupLabel) (pl + 288#64) (SegRun.slot obA j) (stO j) (cnO j) (roO j) (ckO j) (5 + 8 * j) := by
   have hf : Has d (obA, 1168, outF (addrOf SegRun.Args.emptyGroupLabel)) := H.bytes _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_left _ (by simp [ownP]))))
   have hx : ∀ x ∈ outP1 0 5 ++ outP1 1 13, Has d x := fun x hx ↦ H.bytes x (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _ hx)))
@@ -97,12 +97,12 @@ theorem obl_pos {j : Nat} : ∀ b ∈ oblO j, 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 
   rcases hb with rfl | rfl | rfl | rfl <;> split <;> exact ⟨by decide, by decide⟩
 
 /-- The cells in the pages. -/
-theorem cells_held (H : JoinOf ec P l σ d) : ∀ i < 131072, CellAt d (cellAddr pgA i) (cellsK 21 i) :=
+theorem cells_held (H : JoinOf ec σ d) : ∀ i < 131072, CellAt d (cellAddr pgA i) (cellsK 21 i) :=
   cells_of (pt := ptA) (fun x hx ↦ H.bytes x (List.mem_append_left _ (List.mem_append_left _ (by simp only [blP, List.mem_append]; exact .inl (.inl (.inl (.inl hx)))))))
     (fun i ↦ by unfold cellsK; split <;> (try split) <;> first | decide | (dsimp only; decide))
 
 /-- **The segments' results.** -/
-theorem ran_segs (R : Real c tls off Sw P l) (H : JoinOf ec P l σ d) : RanSegs ec (St 5) pred 22 obA pgA oblO (ownV ++ (oblO 0 ++ oblO 1)) d := by
+theorem ran_segs (R : Real c tls off Sw) (H : JoinOf ec σ d) : RanSegs ec (St 5) pred 22 obA pgA oblO (ownV ++ (oblO 0 ++ oblO 1)) d := by
   have hsg : segmentCount 22 (SegRun.Top.Ctx.threads ec) = 2 := ec_seg R
   have hbs : Pass.bs 22 (SegRun.Top.Ctx.threads ec) = [5, 13, 21] := ec_bs R
   obtain ⟨g1, g2⟩ := H.env.2.consts _ List.mem_cons_self
@@ -171,11 +171,11 @@ def machine (e : SegRun.Top.Ctx) (i : Nat) (d : DataMem) : MachineState :=
   ⟨{ e.m0 with regs := { e.m0.regs with rsp := ⟨e.R⟩, rbx := ⟨1168#64⟩ }, dmem := d }, Host.addrOf (e.k + i)⟩
 
 /-- **The base of a cut**. -/
-theorem base_of {P : PoolPlace} {ex : List Region} {exP : List Put} {k : Nat} {f : Nat → UInt8} (R : Real c tls off Sw P l) (E : EntryOf c P l σ0 xb d0) (H : PassOf ec P l ex exP k f σ d) (i : Nat) :
+theorem base_of {ex : List Region} {exP : List Put} {k : Nat} {f : Nat → UInt8} (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) (H : PassOf ec ex exP k f σ d) (i : Nat) :
     Base ec i σ (blV ++ (ownV ++ ex)) (ec).tb0 (machine ec i d) := ⟨⟨rfl, rfl⟩, (E.lib R).1.df, saved_of H, H.so⟩
 
 /-- **The state at the workers' join**, 2131. -/
-theorem joined (R : Real c tls off Sw P l) (E : EntryOf c P l σ0 xb d0) (H : JoinOf ec P l σ d) :
+theorem joined (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) (H : JoinOf ec σ d) (S : Warm ec P l (InRange pl 1872) σ (blV ++ (ownV ++ (oblO 0 ++ oblO 1))) d) :
     Merge.AtRan ec (St 0) (St 0) (St 5) pred 22 (ems 5) blV (ownV ++ (oblO 0 ++ oblO 1)) σ (ec).tb0 (machine ec 2131 d) := by
   have hsg : segmentCount 22 (SegRun.Top.Ctx.threads ec) = 2 := ec_seg R
   have hT : SegRun.Top.Ctx.threads ec = 2 := R.threads
@@ -204,7 +204,7 @@ theorem joined (R : Real c tls off Sw P l) (E : EntryOf c P l σ0 xb d0) (H : Jo
       base := base_of R E H 2131
       pass := ⟨St 5, pass5 rfl rfl hT, prepared.symm⟩
       passE := passE5 rfl rfl rfl hT rfl
-      site := ⟨P, l, (site_of H).1⟩
+      site := ⟨P, l, (site_of H S).1⟩
       slots := ⟨_, slots_of H⟩
       ran := ⟨obA, pgA, oblO, RS⟩
       ownLive := fun b hb ↦ ⟨hlive b hb, (H.so.apart.2.2 b (hlive b hb)).2.2.2.2.1⟩ }
@@ -278,15 +278,15 @@ theorem finishFrame_met : ∃ (_ : Host) (libcStack workerStack : Nat) (tls cell
     RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) ∧
     mergeAll (segMachine c.plan) p (Pass.bs n c.threads) ((Pass.bs n c.threads).length - 1) 0 s' gs = some w ∧
     ∀ P l, AtSite c P σ l tb (bl ++ own) st.data.dmem → z.Fit (c.S + WalkMem.walkFrame) P.Sd := by
-  obtain ⟨_, c, tls, off, Sw, P, l, R⟩ := real_exists
-  obtain ⟨σ0, xb, d0, E⟩ := entry_of R
-  obtain ⟨σ, d, H⟩ := join_of R E
+  obtain ⟨_, c, tls, off, Sw, P, l, R, hB, S0⟩ := real_exists
+  obtain ⟨σ0, xb, d0, E, S1, -⟩ := entry_of R (warm_carried R.layout) S0
+  obtain ⟨σ, d, H, S⟩ := join_of R E (E.warm S1)
   obtain ⟨hS, L⟩ := E.lib R
   have hb : Pass.bs 22 (SegRun.Top.Ctx.threads (call2 c σ0 d0)) = ProverAsm.Model.Segments.bounds 22 (segmentCount 22 2) := (ec_bs R).trans bounds_eq.symm
-  have hst : (call2 c σ0 d0).S = 8000 := R.stack
-  refine ⟨_, 1312, Sw, tls, _, off, call2 c σ0 d0, St 0, St 0, St 5, pred, 22, ems 5, blV, ownV ++ (oblO 0 ++ oblO 1), σ, _, machine (call2 c σ0 d0) 2131 d, obA, _, [outK 5, outK 13], _,
-    ⟨8000 + walkFrame, 8000 + walkFrame, 8000 + walkFrame, 8000 + walkFrame - 232, 0⟩, ⟨R.threads, rfl⟩, R.runtime, by rw [hst]; decide, ⟨mergeCode_sub, R.list⟩, R.df, L.placed, fun _ h ↦ h,
-    ⟨_, by show NoWrap pl 48; unfold NoWrap; decide, hS.toSegRunPre, .inl rfl⟩, joined R E H, ⟨P, l, (site_of H).1, fun _ ↦ (site_of H).2⟩, fr H 536 _ rfl (by decide) rfl, fun k ↦ Nat.zero_le _,
+  have hst : (call2 c σ0 d0).S = 8000 := R.stack.trans (by rw [hB])
+  refine ⟨_, c.rt.budget, Sw, tls, _, off, call2 c σ0 d0, St 0, St 0, St 5, pred, 22, ems 5, blV, ownV ++ (oblO 0 ++ oblO 1), σ, _, machine (call2 c σ0 d0) 2131 d, obA, _, [outK 5, outK 13], _,
+    ⟨8000 + walkFrame, 8000 + walkFrame, 8000 + walkFrame, 8000 + walkFrame - 232, 0⟩, ⟨R.threads, rfl⟩, R.runtime, by rw [hst, hB]; decide, ⟨mergeCode_sub, R.list⟩, R.df, L.placed, fun _ h ↦ h,
+    ⟨_, by show NoWrap pl 48; unfold NoWrap; decide, hS.toSegRunPre, .inl rfl⟩, joined R E H S, ⟨P, l, (site_of H S).1, fun _ ↦ (site_of H S).2⟩, fr H 536 _ rfl (by decide) rfl, fun k ↦ Nat.zero_le _,
     hb ▸ segs_run, hb ▸ segs_merge, fun P' l' h ↦ ?_⟩
   have hsd : P'.Sd + drainFrame + 232 ≤ (call2 c σ0 d0).S + walkFrame := h.ctx.stack.sd
   rw [hst] at hsd ⊢

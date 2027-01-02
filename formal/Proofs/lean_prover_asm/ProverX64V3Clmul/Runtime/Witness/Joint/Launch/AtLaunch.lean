@@ -63,14 +63,16 @@ variable [Host] {c : SegRun.Top.Ctx} {tls : BitVec 64} {off Sw : Nat} {P : PoolP
 local notation "ec" => call2 c σ0 d0
 
 /-- **The state of the pass at the launch.** -/
-abbrev LaunchOf (e : SegRun.Top.Ctx) (P : PoolPlace) (l : Nat → BitVec 64 × Nat) (σ : RtState) (d : DataMem) : Prop := PassOf e P l [] [] 5 (fun _ ↦ 0) σ d
+abbrev LaunchOf (e : SegRun.Top.Ctx) (σ : RtState) (d : DataMem) : Prop := PassOf e [] [] 5 (fun _ ↦ 0) σ d
 
 /-- There is one. -/
-theorem launch_of (R : Real c tls off Sw P l) (E : EntryOf c P l σ0 xb d0) : ∃ σ d, LaunchOf ec P l σ d :=
-  pass_of R E 5 (fun _ ↦ 0) [] [] (fun _ h ↦ by cases h) (by show 0x12060800 ≤ _; decide) rfl
+theorem launch_of (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) {Q : RtState → List Region → DataMem → Prop} (K : Carried ec Q) (q0 : Q σ0 objB d0) (full : Bool) (h1 : full = true → σ0.tls 1 = 0) :
+    ∃ σ d, LaunchOf ec σ d ∧ Q σ (blV ++ (ownV ++ [])) d ∧ (full = true → ProverAsm.Witness.StopRun.Full d) ∧ ∀ p, (d.get? p).isSome → (d0.get? p).isSome :=
+  pass_of R E K q0 full h1 5 (fun _ ↦ 0) [] [] (fun _ h ↦ by cases h) (by show 0x12060800 ≤ _; decide) rfl
 
 /-- **The call's read-only bytes are none of the pool's.** -/
-theorem quietRo_of {ex : List Region} {exP : List Put} {k : Nat} {f : Nat → UInt8} (R : Real c tls off Sw P l) (E : EntryOf c P l σ0 xb d0) (H : PassOf ec P l ex exP k f σ d) {q : BitVec 64} (hq : RoByte ec q) :
+theorem quietRo_of {ex : List Region} {exP : List Put} {k : Nat} {f : Nat → UInt8} (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) (H : PassOf ec ex exP k f σ d)
+    (S : Warm ec P l (InRange pl 1872) σ (blV ++ (ownV ++ ex)) d) {q : BitVec 64} (hq : RoByte ec q) :
     QuietRo (site ec P σ l d) q := by
   have h0 := (H.so.image q hq).1
   rcases hq with hi | hp | hp
@@ -84,26 +86,26 @@ theorem quietRo_of {ex : List Region} {exP : List Put} {k : Nat} {f : Nat → UI
       · exact h0.2.2.2 ⟨b, List.mem_append_right _ hb, hin⟩
     have e : c.σ0.tls 0 = (ec).σ0.tls 0 := congrFun E.ok.so.threads.1.symm 0
     have at' : ∀ o ∈ setupObjs, ∀ n ≤ (o.at (c.σ0.tls 0)).2, ¬ InRange (o.at (c.σ0.tls 0)).1 n q := fun o h n hn hin ↦ ho o h (Nat.lt_of_lt_of_le hin hn)
-    refine ⟨still_off H.site.2.2 hn g m2 m1 m3, ?_, fun h ↦ ?_⟩
+    refine ⟨still_off S.site.2.2 hn g m2 m1 m3, ?_, fun h ↦ ?_⟩
     · rintro (h | h | h)
       · exact at' (.static (topologyLabel, 24)) (by decide +kernel) topoBytes (by show topoBytes ≤ 24; decide) h
       · exact at' (.static (poolLabel, 16)) (by decide +kernel) poolStaticBytes (by show poolStaticBytes ≤ 16; decide) h
       · exact at' (.static (globalPanicCountLabel, 8)) (by decide +kernel) 8 (Nat.le_refl _) h
-    · have e1 : P.cell = P.tbs 0 + addrOf workerIdDtpoffLabel := H.site.1.ready.1.2.2.2.2.1
+    · have e1 : P.cell = P.tbs 0 + addrOf workerIdDtpoffLabel := S.site.1.ready.1.2.2.2.2.1
       refine at' (.cell (workerIdDtpoffLabel, 8)) (by decide +kernel) 8 (Nat.le_refl _) ?_
       show InRange (c.σ0.tls 0 + addrOf workerIdDtpoffLabel) 8 q
-      rw [e, ← H.site.2.1, ← e1]
+      rw [e, ← S.site.2.1, ← e1]
       exact h
-  · have h := H.quiet q hp
+  · have h := S.quiet q hp
     exact ⟨h.1, h.2.1, h.2.2.1⟩
-  · have h := H.quiet q (Nat.lt_of_lt_of_le hp (by decide))
+  · have h := S.quiet q (Nat.lt_of_lt_of_le hp (by decide))
     exact ⟨h.1, h.2.1, h.2.2.1⟩
 
 /-- **The facts of the call.** -/
-theorem callFacts (R : Real c tls off Sw P l) (E : EntryOf c P l σ0 xb d0) : CallFacts ec := ⟨(E.lib R).2.pre, (E.lib R).2.layout, (E.lib R).2.kit⟩
+theorem callFacts (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) : CallFacts ec := ⟨(E.lib R).2.pre, (E.lib R).2.layout, (E.lib R).2.kit⟩
 
 /-- **The launch**, 2006. -/
-theorem launched (R : Real c tls off Sw P l) (E : EntryOf c P l σ0 xb d0) (H : LaunchOf ec P l σ d) :
+theorem launched (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) (H : LaunchOf ec σ d) :
     LaunchSeed ec (St 0) (St 0) (St 5) pred 22 (ems 5) blV (ownV ++ []) σ (ec).tb0 obA (machine ec 2006 d) := by
   have hsg : segmentCount 22 (SegRun.Top.Ctx.threads ec) = 2 := ec_seg R
   have hbs : Pass.bs 22 (SegRun.Top.Ctx.threads ec) = [5, 13, 21] := ec_bs R
@@ -172,14 +174,14 @@ theorem launched (R : Real c tls off Sw P l) (E : EntryOf c P l σ0 xb d0) (H : 
         simp [blV]
 
 /-- **The pool at the launch**, for the claims' stack. -/
-theorem warm_of (R : Real c tls off Sw P l) (E : EntryOf c P l σ0 xb d0) (H : LaunchOf ec P l σ d) :
-    WarmLaunch ec { P with Sd := 7440 + SegRun.workerFrame, off := off } σ l (ec).tb0 (blV ++ (ownV ++ [])) d 1312 Sw tls (tls + addrOf workerIdDtpoffLabel) off := by
-  obtain ⟨A, h0, hh⟩ := H.site
+theorem warm_of (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) (H : LaunchOf ec σ d) (S : Warm ec P l (InRange pl 1872) σ (blV ++ (ownV ++ [])) d) :
+    WarmLaunch ec { P with Sd := c.rt.budget + 6128 + SegRun.workerFrame, off := off } σ l (ec).tb0 (blV ++ (ownV ++ [])) d c.rt.budget Sw tls (tls + addrOf workerIdDtpoffLabel) off := by
+  obtain ⟨A, h0, hh⟩ := S.site
   have ho : BitVec.ofNat 64 off = BitVec.ofNat 64 P.off := R.lib.finish.scr.trans hh.fit.symm
   have ht : (ec).σ0.tls 0 = tls := (congrFun E.ok.so.threads.1 0).trans R.tls0
   have hroom := R.launch.room
-  have ro : ∀ q, RoByte ec q → QuietRo (site ec { P with Sd := 7440 + SegRun.workerFrame, off := off } σ l d) q := fun q hq ↦ by
-    have h := quietRo_of R E H hq
+  have ro : ∀ q, RoByte ec q → QuietRo (site ec { P with Sd := c.rt.budget + 6128 + SegRun.workerFrame, off := off } σ l d) q := fun q hq ↦ by
+    have h := quietRo_of R E H S hq
     exact ⟨⟨h.1.m, offRt_off ho h.1.off, h.1.stk, h.1.it, h.1.pool⟩, h.2⟩
   have hma : Has d ((ec).ma, 768, wf (maW ptA (addrOf SegRun.Args.emptyGroupLabel) (pl + 80#64) gN (GPow.new 0) N0 2)) := H.bytes _ (List.mem_append_right _ (by simp [objP]))
   have hls : LinksStatic d (ec).ma := fun ctrl h1 _ ↦ BitVec.eq_of_toNat_eq (h1.2.symm.trans (has_word hma 696 (addrOf SegRun.Args.emptyGroupLabel).toNat rfl (by decide) rfl).2)
@@ -189,7 +191,7 @@ theorem warm_of (R : Real c tls off Sw P l) (E : EntryOf c P l σ0 xb d0) (H : L
   exact {
     place := A.withPlace hroom ho
     main := ⟨h0.trans ht, hcell, rfl⟩
-    clear := by rw [← ht]; exact H.clear
+    clear := by rw [← ht]; exact S.clear
     writes := (hh.withPlace ho).wr
     reads := ⟨ro, fun ctrl h1 h2 q hq ↦ (ro q (hls.ro ctrl h1 h2 q hq)).1⟩
     room := ⟨Nat.le_refl _, R.worker, hroom⟩ }
@@ -206,13 +208,13 @@ theorem warm_met : ∃ (_ : Host) (rt : Runtime) (libcStack workerStack : Nat) (
       c.rt = rt ∧ c.σ0.tls 0 = tls ∧ NativeRustcX64.Placed SegmentsRun.code c.k ∧ NativeRustcX64.Placed ExecuteRunClosure0.code kw ∧ CallFacts c ∧ (∃ W, c.E = ExecOnce.topoEnv W) ∧ ShortTexts c ∧ EventsRoom c.plan ∧
       LaunchSeed c s t yp p n es bl own σ tb ob st ∧ RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) ∧
       WarmLaunch c P σ l tb (bl ++ own) st.data.dmem libcStack workerStack tls cell off := by
-  obtain ⟨_, c, tls, off, Sw, P, l, R⟩ := real_exists
-  obtain ⟨σ0, xb, d0, E⟩ := entry_of R
-  obtain ⟨σ, d, H⟩ := launch_of R E
+  obtain ⟨_, c, tls, off, Sw, P, l, R, -, S0⟩ := real_exists
+  obtain ⟨σ0, xb, d0, E, S1, -⟩ := entry_of R (warm_carried R.layout) S0
+  obtain ⟨σ, d, H, S, -, -⟩ := launch_of R E (warm_carried (E.lib R).2.layout) (E.warm S1) false nofun
   obtain ⟨kw, hkw⟩ := R.launch.closure
   have hb : Pass.bs 22 (SegRun.Top.Ctx.threads (call2 c σ0 d0)) = ProverAsm.Model.Segments.bounds 22 (segmentCount 22 2) := (ec_bs R).trans bounds_eq.symm
-  exact ⟨_, _, 1312, Sw, tls, _, off, ⟨R.runtime, R.linked, R.df⟩, call2 c σ0 d0, kw, St 0, St 0, St 5, pred, 22, ems 5, blV, ownV ++ [], σ, _, machine (call2 c σ0 d0) 2006 d, obA, _, [outK 5, outK 13], _, l,
-    ⟨R.threads, rfl⟩, rfl, (congrFun E.ok.so.threads.1 0).trans R.tls0, (E.lib R).2.placed, hkw, callFacts R E, ⟨_, rfl⟩, loop_short, loop_room, launched R E H, hb ▸ segs_run, warm_of R E H⟩
+  exact ⟨_, _, c.rt.budget, Sw, tls, _, off, ⟨R.runtime, R.linked, R.df⟩, call2 c σ0 d0, kw, St 0, St 0, St 5, pred, 22, ems 5, blV, ownV ++ [], σ, _, machine (call2 c σ0 d0) 2006 d, obA, _, [outK 5, outK 13], _, l,
+    ⟨R.threads, rfl⟩, rfl, (congrFun E.ok.so.threads.1 0).trans R.tls0, (E.lib R).2.placed, hkw, callFacts R E, ⟨_, rfl⟩, loop_short, loop_room, launched R E H, hb ▸ segs_run, warm_of R E H S⟩
 
 /-- **All premises of the clause from the entry to the launch hold together**, at the entry, with the pool of two threads set up. -/
 theorem launch_goes_met : ∃ (_ : Host) (rt : Runtime) (libcStack workerStack : Nat) (tls cell : BitVec 64) (off : Nat),
@@ -221,14 +223,12 @@ theorem launch_goes_met : ∃ (_ : Host) (rt : Runtime) (libcStack workerStack :
       c.rt = rt ∧ c.σ0.tls 0 = tls ∧ libcStack + 3344 ≤ c.S ∧ NativeRustcX64.Placed SegmentsRun.code c.k ∧ CallFacts c ∧ LoopBy s ∧
       (Leave.StartPre c ∧ PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem ∧ s = c.x0 ∧ entry.data = c.m0 ∧ entry.pc = Host.addrOf c.k ∨ ∃ es bl σ tb, Head c s es bl σ tb entry) ∧
       Walk (execDriver c.plan).toInterp .first s (.ok (true, t)) ∧ prep (execDriver c.plan) c.threads t (.ready p n v) := by
-  obtain ⟨_, c, tls, off, Sw, P, l, R⟩ := real_exists
-  obtain ⟨σ0, xb, d0, E⟩ := entry_of R
-  have hit : itOf (call2 c σ0 d0) = itOf c := by
-    show σ0.tls 0 + _ = c.σ0.tls 0 + _
-    rw [E.ok.so.threads.1]
+  obtain ⟨_, c, tls, off, Sw, P, l, R, -, S0⟩ := real_exists
+  obtain ⟨σ0, xb, d0, E, S1, -⟩ := entry_of R (warm_carried R.layout) S0
+  have S := E.warm S1
   have hT : (call2 c σ0 d0).threads = 2 := R.threads
-  exact ⟨_, _, 1312, Sw, tls, _, off, ⟨R.runtime, R.linked, R.df⟩, call2 c σ0 d0, St 0, St 0, St 5, pred, 22, ⟨(call2 c σ0 d0).m0, Host.addrOf (call2 c σ0 d0).k⟩, hT, rfl, (congrFun E.ok.so.threads.1 0).trans R.tls0,
-    by show 1312 + 3344 ≤ c.S; rw [R.stack]; decide, (E.lib R).2.placed, callFacts R E, loopBy0, .inl ⟨(E.lib R).1, E.site.rest (hit ▸ E.clear) E.ok.links (by rw [hT]; decide), rfl, rfl, rfl⟩, first, by rw [hT]; exact ready⟩
+  exact ⟨_, _, c.rt.budget, Sw, tls, _, off, ⟨R.runtime, R.linked, R.df⟩, call2 c σ0 d0, St 0, St 0, St 5, pred, 22, ⟨(call2 c σ0 d0).m0, Host.addrOf (call2 c σ0 d0).k⟩, hT, rfl, (congrFun E.ok.so.threads.1 0).trans R.tls0,
+    by show c.rt.budget + 3344 ≤ c.S; rw [R.stack]; omega, (E.lib R).2.placed, callFacts R E, loopBy0, .inl ⟨(E.lib R).1, S.site.rest S.clear E.ok.links (by rw [hT]; decide), rfl, rfl, rfl⟩, first, by rw [hT]; exact ready⟩
 
 /-- **So the clauses speak of runs with two threads**: the entry comes to a launch of two segments, and a launch to its join, or to a refused allocation. -/
 theorem events_two : (∃ (_ : Host) (c : SegRun.Top.Ctx) (entry : MachineState), c.threads = 2 ∧ Eventually (step1 Host.exe) (fun st ↦ AllocationAbort st ∨ c.At 2006 st) entry) ∧

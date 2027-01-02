@@ -43,7 +43,8 @@ So neither of the two texts gives the other.
 
 **At the prover's own calls** (`EventsAtProve.lean`, `SeedAtProve.lean`): `events_at_prove` shows all premises of each clause, at each pass.
 
-**Not shown**: a state on a model host that meets all premises of one clause.
+**A state on a model host with two threads meets all premises of each clause**: `Runtime/Witness/Joint/FixedCalls.lean` has one for the serial walk, `Runtime/Witness/Joint/Launch/AtLaunch.lean` one from the entry to the launch and one from
+the launch with the pool set up, and `Runtime/Witness/Joint/Launch/ColdLaunch.lean` one from the launch with no pool.
 -/
 
 namespace Frozen.P06

@@ -52,7 +52,8 @@ theorem at1216_built (he : Entry c) (hlb : EoLabRo c) (hro : LoopRo c) (hh : Hin
     ∃ (G F : DataMem → Prop) (ph : Nat → PlanJob.PartHdr) (pn : Nat → Nat → BitVec 64) (hp lp : BitVec 64) (lq : Nat → BitVec 64) (st : MachineState),
       DispSeg cp 0 lp [(gz seg c 32, 4 * cp.prog.size)] G (gz seg c) ∧
       At1216 k c (fun _ ↦ False) (gz seg c) (planPCx c cp.prog.size cp.hints wit (gz seg c) [] F ph pn hp) lp cp.hints.length lq (listLen cp.hints) (listFirst cp.prog.size cp.hints)
-        [(gz seg c 32, 4 * cp.prog.size)] G 0 cp.prog.size v0 v1 seg st := by
+        [(gz seg c 32, 4 * cp.prog.size)] G 0 cp.prog.size v0 v1 seg st ∧
+      ∀ q, ¬ r.own q → ¬ InRange c.fr.base 2896 q → st.data.dmem.get? q = c.m0.dmem.get? q := by
   obtain ⟨r', d', G⟩ := granted sizes r c.m0.dmem bump0 hi hla hgs (by decide) (by rw [nexts_eq]; decide)
   rw [blocks_eq, nexts_eq] at G
   have hF : c.fr.F = 2896 := rfl
@@ -144,7 +145,7 @@ theorem at1216_built (he : Entry c) (hlb : EoLabRo c) (hro : LoopRo c) (hh : Hin
   let ph : Nat → PlanJob.PartHdr := fun _ ↦ ⟨⟨0, 8⟩, ⟨0, 8⟩⟩
   let pn : Nat → Nat → BitVec 64 := fun _ _ ↦ 0
   let G0 : DataMem → Prop := fun d ↦ AtOk d idxP 1 (ProverX64V3Clmul.Execute.ExecOnce.hmFold 1 [] 0).1
-  refine ⟨G0, F, ph, pn, 4, 8, fun _ ↦ 0, st, ?_, ?_⟩
+  refine ⟨G0, F, ph, pn, 4, 8, fun _ ↦ 0, st, ?_, ?_, fun q h1 h2 ↦ (hout q h1 h2).trans (G.same q h1)⟩
   · rw [h1]
     exact ⟨fun _ h ↦ by rw [h1, h2]; exact h, by rw [h1]; exact List.mem_singleton_self _, rfl, by rw [h1]; rfl, rfl, by rw [h2]; rfl, by rw [h2]; rfl⟩
   rw [h1, h2]

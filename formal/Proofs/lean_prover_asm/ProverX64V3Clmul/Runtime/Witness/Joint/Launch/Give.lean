@@ -1,6 +1,8 @@
 import ProverX64V3Clmul.Runtime.Witness.Joint.Launch.Again
 import ProverX64V3Clmul.Runtime.Witness.Joint.Grants
 import ProverX64V3Clmul.Execute.SegRun.Top.PoolStart
+import ProverX64V3Clmul.Execute.SegRun.Top.ColdMove
+import ProverAsm.Witness.FullHeap
 import ProverAsm.Heavy
 
 /-!
@@ -9,6 +11,8 @@ import ProverAsm.Heavy
 A state inside the call is built, not reached: the contracts let each allocation fail.
 
 - `give`: the facts of the call (`Sofar`) after the library gave out the blocks `bl` (`Granted`), and the step that the pool takes (`SiteStep`);
+- `granted_full`: after such blocks the rest of the heap is given out, to no block that is live;
+- `Carried`: a fact on the pool that stays over each such step; `Warm`, `Cold`: the facts with the pool set up and with no pool (`warm_carried`, `cold_carried`);
 - `SiteFor`: the pool that is set up, at a point of a call, for the calling thread and with what its dispatches write;
 - **`AgainOk.site`**: the pool at the call made again; `AgainOk.readsOff`: that call's writes stay off its reads.
 -/
@@ -82,6 +86,81 @@ theorem SiteFor.write {P : PoolPlace} {l : Nat → BitVec 64 × Nat} (A : SiteFo
     (hW : ∀ p, W p → Wable c lv p) (hso : SameOutside d d' W) (hk : Kept d d') : SiteFor c σ tb lv d' P l :=
   A.step hL so (.of_write hW hso hk) so' fun b hb _ hq ↦ .inr (.inr ⟨b, hb, hq⟩)
 
+/-! ## The facts on the pool over the steps -/
+
+/-- **`Q` stays over each step of the call `c`** that changes only what the call may write, `TABLE` at its place. -/
+def Carried (c : SegRun.Top.Ctx) (Q : RtState → List Region → DataMem → Prop) : Prop :=
+  ∀ {σ σ' : RtState} {lv lv' : List Region} {d d' : DataMem}, Q σ lv d → Sofar c σ lv c.tb0 d → SiteStep c σ c.tb0 lv [] d σ' d' → Sofar c σ' lv' c.tb0 d' →
+    (∀ b ∈ lv', ∀ q, InRange b.1 b.2 q → σ.own q ∨ (d.get? q).isNone ∨ InRegions lv q) → Q σ' lv' d'
+
+section
+variable {Q : RtState → List Region → DataMem → Prop} {lv' : List Region}
+
+theorem Carried.write (K : Carried c Q) (h : Q σ lv d) (so : Sofar c σ lv c.tb0 d) (so' : Sofar c σ lv c.tb0 d') {W : BitVec 64 → Prop} (hW : ∀ p, W p → Wable c lv p) (hso : SameOutside d d' W) (hk : Kept d d') :
+    Q σ lv d' := K h so (.of_write hW hso hk) so' fun b hb _ hq ↦ .inr (.inr ⟨b, hb, hq⟩)
+
+theorem Carried.perm (K : Carried c Q) (h : Q σ lv d) (so : Sofar c σ lv c.tb0 d) (so' : Sofar c σ lv' c.tb0 d) (hp : ∀ b ∈ lv', b ∈ lv) : Q σ lv' d :=
+  K h so (.of_write (W := fun _ ↦ False) (fun _ h ↦ h.elim) (fun _ _ ↦ rfl) fun _ h ↦ h) so' fun b hb _ hq ↦ .inr (.inr ⟨b, hp b hb, hq⟩)
+
+end
+
+/-- **The pool is set up**, no job of the calling thread runs, and no dispatch reads or writes the bytes `Z` but by its job. -/
+structure Warm (c : SegRun.Top.Ctx) (P : PoolPlace) (l : Nat → BitVec 64 × Nat) (Z : BitVec 64 → Prop) (σ : RtState) (lv : List Region) (d : DataMem) : Prop where
+  site : SiteFor c σ c.tb0 lv d P l
+  clear : WordAt d (itOf c) 1 0
+  quiet : ∀ q, Z q → Quiet (SegRun.Top.site c P σ l d) q
+
+theorem warm_carried {P : PoolPlace} {l : Nat → BitVec 64 × Nat} {Z : BitVec 64 → Prop} (hL : Layout c) : Carried c (Warm c P l Z) := fun h so H so' hlv ↦
+  ⟨h.site.step hL so H so' hlv, h.site.clear so H h.clear, fun q hq ↦ h.site.quiet so H (h.quiet q hq)⟩
+
+/-- **No pool is set up**, for the image `I` and the dispatcher's scratch line `line`, no job of the calling thread runs, and std has given out no thread id. -/
+structure Cold (c : SegRun.Top.Ctx) (I : ProverAsm.Contract.Prove.EntryImage.Image) (off : Nat) (line : BitVec 64 × Nat) (σ : RtState) (lv : List Region) (d : DataMem) : Prop where
+  site : ColdSite I c σ (c.σ0.tls 0) off line d
+  away : ColdOff I c (c.σ0.tls 0) line c.tb0 lv
+  clear : WordAt d (itOf c) 1 0
+  ids : WordAt d (addrOf ProverAsm.Runtime.X64.PoolInit.threadIdCounterLabel) 8 0
+
+theorem cold_carried {I : ProverAsm.Contract.Prove.EntryImage.Image} {off : Nat} {line : BitVec 64 × Nat} (hL : Layout c) : Carried c (Cold c I off line) := fun {σ σ' lv lv' d d'} h so H so' hlv ↦ by
+  obtain ⟨h1, h2⟩ := h.site.step h.away H so' hlv hL.hole fun _ hq ↦ .inl hq
+  have keep : ∀ {q}, ColdByte I (c.σ0.tls 0) line q → d'.get? q = d.get? q := fun {q} hB ↦ H.same _ fun h' ↦ by
+    obtain ⟨g1, g2, g3⟩ := h.site.byte hB
+    rcases h' with h' | h' | h' | h' | h'
+    · exact g2 h'
+    · rw [Option.isNone_iff_eq_none.1 h'] at g1
+      cases g1
+    · exact g3 h'
+    · exact (h.away _ hB).1 h'
+    · exact (h.away _ hB).2 h'
+  have cnt : ((.static (ProverAsm.Runtime.X64.PoolInit.threadIdCounterLabel, 8)) : ProverAsm.Contract.Prove.EntryImage.Obj) ∈ ProverAsm.Contract.Prove.EntryImage.setupObjs := by decide +kernel
+  exact ⟨h1, h2, h.clear.of_agree fun i hi ↦ keep (.inl ⟨_, h.site.it_region, ProverAsm.Runtime.inRange_add hi⟩),
+    h.ids.of_agree fun i hi ↦ keep (.inl ⟨_, ProverAsm.Contract.Prove.EntryImage.Obj.region (ProverAsm.Contract.Prove.EntryImage.setupObj_in h.site.sub cnt), ProverAsm.Runtime.inRange_add hi⟩)⟩
+
+omit [Host] in
+/-- **The rest of the heap is given out** after the blocks `bl`, to no live block: the heap ends at its last byte. -/
+theorem granted_full [Kraken.Labels] {r r' : RtState} (G : Granted r r' d d' h bl) (h1 : r'.tls 1 = 0) (hh : h ≤ 0x1fffffe0) : ∃ r'' d'', Granted r r'' d d'' 536870912 bl := by
+  obtain ⟨own', d'', a1, -, a3, a4, a5, a6⟩ := ProverAsm.Witness.StopRun.heap_full_out G.inv h1 hh
+  refine ⟨_, d'', {
+    inv := a1
+    apart := ⟨fun b hb i hi ho ↦ G.apart.1 b hb i hi (a3 _ ho), G.apart.2.1, fun b hb ↦ ⟨fun i hi ↦ a5 _ ((G.apart.2.2 b hb).1 i hi), (G.apart.2.2 b hb).2⟩⟩
+    got := ⟨fun l hl ↦ ⟨(G.got.1 l hl).1.of_agree fun i hi ↦ a4 _ ((G.got.1 l hl).2.2 i hi), (G.got.1 l hl).2.1, fun i hi ho ↦ (G.got.1 l hl).2.2 i hi (a3 _ ho)⟩, G.got.2⟩
+    live := G.live
+    own := fun p hp ↦ G.own p (a3 p hp)
+    from' := G.from'
+    same := fun p hp ↦ (a4 p fun h ↦ hp (G.own p h)).trans (G.same p hp)
+    kept := fun p hp ↦ a5 p (G.kept p hp)
+    unm := fun p hp ↦ ?_
+    threads := ⟨G.threads.1, G.threads.2⟩ }⟩
+  have hn : (d'.get? p).isNone := by rw [G.unm p hp]; exact hp
+  have no : (d'.get? p).isSome → False := fun h ↦ by rw [Option.isNone_iff_eq_none.1 hn] at h; cases h
+  refine (a6 p (fun ⟨h1, h2⟩ ↦ no ?_) fun ⟨h1, h2⟩ ↦ no ?_).trans (G.unm p hp)
+  · have e : LibcWitness.bumpW + BitVec.ofNat 64 (p.toNat - 0x10000000) = p := BitVec.eq_of_toNat_eq (by
+      rw [BitVec.toNat_add, show LibcWitness.bumpW.toNat = 0x10000000 from rfl, BitVec.toNat_ofNat]
+      omega)
+    have := G.inv.bump.1 (p.toNat - 0x10000000) (by omega)
+    rwa [e] at this
+  · have hE : LibcWitness.heapEnd = 0x20000000 := rfl
+    exact (G.inv.free p (by omega) (by omega)).2
+
 end
 
 section
@@ -120,6 +199,25 @@ theorem site (S : SiteFor c σ c.tb0 (xb ++ c.bl0) d P l) : SiteFor (again c (En
     blks := fun b hb ↦ S.blks b (List.mem_append_left _ (A.objsIn b hb).1)
     table := fun q hq ↦ let H := S.table q hq; ⟨⟨H.1.m, H.1.off, H.1.stk, H.1.it, H.1.pool⟩, H.2⟩ }, h0.trans (congrFun A.so.threads.1 0).symm, hh.fit, fun q hq ↦ .inl (hh.wr q hq)⟩
 
+/-- **No pool at the new call.** -/
+theorem cold {I : ProverAsm.Contract.Prove.EntryImage.Image} {off : Nat} {line : BitVec 64 × Nat} (S : Cold c I off line σ (xb ++ c.bl0) d) : Cold (again c (EnvW c) K pl plan prog x es σ nb d) I off line σ nb d := by
+  obtain ⟨S, hoff, hc, hn⟩ := S
+  have e : c.σ0.tls 0 = σ.tls 0 := (congrFun A.so.threads.1 0).symm
+  have e' : itOf c = itOf (again c (EnvW c) K pl plan prog x es σ nb d) := congrArg (· + addrOf inTaskDtpoffLabel) e
+  rw [e] at S hoff
+  rw [e'] at hc
+  exact ⟨{
+    cold :=
+      let C := S.cold
+      ⟨C.run, C.once, C.std, C.worker, C.threads, C.scratch, C.panic, C.random, C.file, ⟨C.loader.got, C.loader.weak, C.loader.tls, C.loader.scratch, C.loader.cxa⟩, C.image, C.hole⟩
+    link := S.link
+    sub := S.sub
+    topo := S.topo
+    two := S.two
+    lt := S.lt
+    rt := S.rt
+    stk := S.stk }, fun q hq ↦ ⟨fun ⟨r, hr, hin⟩ ↦ (hoff q hq).1 ⟨r, (List.mem_append.1 hr).elim (List.mem_append_left _) fun hr ↦ List.mem_append_right _ (List.mem_append_left _ (A.objsIn r hr).1), hin⟩, (hoff q hq).2⟩, hc, hn⟩
+
 /-- **The new call's writes stay off what it reads of the pool.** -/
 theorem readsOff (hr : ReadsOff c) : ReadsOff (again c (EnvW c) K pl plan prog x es σ nb d) := by
   obtain ⟨W0, hE⟩ := A.topo
@@ -142,6 +240,9 @@ end
 
 #guard_axioms give
 #guard_axioms AgainOk.site
+#guard_axioms AgainOk.cold
+#guard_axioms cold_carried
+#guard_axioms granted_full
 #guard_axioms AgainOk.readsOff
 
 end ProverX64V3Clmul.Runtime.Witness.Joint.Launch

@@ -140,22 +140,15 @@ theorem sofar_perm (so : Sofar c σ lv tb d) (hp : lv.Perm lv') : Sofar c σ lv'
     fresh := fun b hb ↦ so.fresh b ((hm b).1 hb)
     wOk := fun p hw ↦ so.wOk p (hw.imp_right fun ⟨r, hr, h⟩ ↦ ⟨r, (List.mem_append.1 hr).elim (List.mem_append_left _) fun h ↦ List.mem_append_right _ ((hm r).1 h), h⟩) }
 
-/-- The pool does not either. -/
-theorem SiteFor.perm {P : PoolPlace} {l : Nat → BitVec 64 × Nat} (A : SiteFor c σ tb lv d P l) (hp : lv.Perm lv') : SiteFor c σ tb lv' d P l :=
-  ⟨{ A.1 with blks := fun b hb ↦ A.1.blks b (hp.symm.mem_iff.1 hb) }, A.2⟩
-
 /-- **The state of the pass** in the call `e`: the blocks `ex` with the bytes `exP` beside the pass's own, the pages with the cells of `St k`, the outputs with the bytes `f`. -/
-structure PassOf (e : SegRun.Top.Ctx) (P : PoolPlace) (l : Nat → BitVec 64 × Nat) (ex : List Region) (exP : List Put) (k : Nat) (f : Nat → UInt8) (σ : RtState) (d : DataMem) : Prop where
+structure PassOf (e : SegRun.Top.Ctx) (ex : List Region) (exP : List Put) (k : Nat) (f : Nat → UInt8) (σ : RtState) (d : DataMem) : Prop where
   so : Sofar e σ (blV ++ (ownV ++ ex)) e.tb0 d
   nodup : (blV ++ (ownV ++ ex)).Nodup
   bytes : ∀ x ∈ blP k ++ (ownP f ++ exP) ++ objP e, Has d x
   plan : Has d (pl, 1872, wf pW)
   frame : Has d (e.R, 2440, wf (fW e))
   ret : ∀ i < 8, d.get? (e.R + 2440#64 + BitVec.ofNat 64 i) = e.m0.dmem.get? (e.R + 2440#64 + BitVec.ofNat 64 i)
-  site : SiteFor e σ e.tb0 (blV ++ (ownV ++ ex)) d P l
-  clear : WordAt d (itOf e) 1 0
   env : RunEnv e σ e.tb0 d ∧ ArgsEnv e σ d
-  quiet : ∀ q, InRange pl 1872 q → Quiet (SegRun.Top.site e P σ l d) q
 
 /-! ## The run from the entry -/
 
@@ -195,30 +188,25 @@ theorem frame_write {e : SegRun.Top.Ctx} (so : Sofar e σ lv tb d) (hL : Layout 
     exact (hso3 _ fun h ↦ hsc (frame_stack hrsp (by decide) h).1).trans (h i hi)
 
 section
-variable {tls : BitVec 64} {off Sw : Nat} {P : PoolPlace} {l : Nat → BitVec 64 × Nat} {xb : List Region}
+variable {tls : BitVec 64} {off Sw : Nat} {xb : List Region}
 
 /-- What the serial part takes at the entry for the loop. -/
-theorem EntryOf.lib (R : Real c tls off Sw P l) (E : EntryOf c P l σ xb d) : Leave.StartPre (call2 c σ d) ∧ Serial.Lib (call2 c σ d) := by
+theorem EntryOf.lib (R : Real c tls off Sw) (E : EntryOf c σ xb d) : Leave.StartPre (call2 c σ d) ∧ Serial.Lib (call2 c σ d) := by
   have hS := E.ok.start R.start R.layout
-  exact ⟨hS, Serial.lib_of_entry R.lib.join.lib.placed hS (fun _ h ↦ h) (by show NoWrap pl 48; unfold NoWrap; decide) R.topo R.aligned R.runtime.1 (by show 1312 ≤ c.S; rw [R.stack]; decide)⟩
+  exact ⟨hS, Serial.lib_of_entry R.lib.join.lib.placed hS (fun _ h ↦ h) (by show NoWrap pl 48; unfold NoWrap; decide) R.topo R.aligned R.runtime.1 (by show c.rt.budget ≤ c.S; rw [R.stack]; omega)⟩
 
-/-- **The state of the pass.** `exS`: the sizes of the other blocks. -/
-theorem pass_of (R : Real c tls off Sw P l) (E : EntryOf c P l σ xb d) (k : Nat) (f : Nat → UInt8) (exS : List Nat) (exP : List Put) (h0 : ∀ n ∈ exS, 0 < n) (hn : nexts 0x12060800 exS ≤ 0x1fffff00)
-    (hx : exP.map reg = blocksAt 0x12060800 exS) : ∃ σ' d', PassOf (call2 c σ d) P l (blocksAt 0x12060800 exS) exP k f σ' d' := by
+/-- **The state of the pass.** `exS`: the sizes of the other blocks; `Q`: a fact on the pool; `full`: the rest of the heap is given out too. -/
+theorem pass_of (R : Real c tls off Sw) (E : EntryOf c σ xb d) {Q : RtState → List Region → DataMem → Prop} (K : Carried (call2 c σ d) Q) (q0 : Q σ objB d) (full : Bool) (h1 : full = true → σ.tls 1 = 0) (k : Nat) (f : Nat → UInt8) (exS : List Nat) (exP : List Put) (h0 : ∀ n ∈ exS, 0 < n) (hn : nexts 0x12060800 exS ≤ 0x1fffff00)
+    (hx : exP.map reg = blocksAt 0x12060800 exS) : ∃ σ' d', PassOf (call2 c σ d) (blocksAt 0x12060800 exS) exP k f σ' d' ∧ Q σ' (blV ++ (ownV ++ blocksAt 0x12060800 exS)) d' ∧ (full = true → ProverAsm.Witness.StopRun.Full d') ∧
+      ∀ p, (d'.get? p).isSome → (d.get? p).isSome := by
   obtain ⟨hS, L⟩ := E.lib R
   have hL := L.layout
   have hbd := E.bytes
   have hb := E.heap
-  have site0 := E.site
-  have hcl : WordAt d (itOf (call2 c σ d)) 1 0 := by
-    have e : itOf (call2 c σ d) = itOf c := by
-      show σ.tls 0 + _ = c.σ0.tls 0 + _
-      rw [E.ok.so.threads.1]
-    rw [e]
-    exact E.clear
-  have hinv : ∀ {σ' d'}, HeapInv σ' d' (nexts 0x12000000 (passSizes ++ exS)) → (call2 c σ d).rt.Inv σ' d' := fun h ↦ by
+  have hinv : ∀ {σ' d' h}, HeapInv σ' d' h → (call2 c σ d).rt.Inv σ' d' := fun h ↦ by
+    obtain ⟨_, e⟩ := R.rt
     show c.rt.Inv _ _
-    rw [R.rt]
+    rw [e]
     exact ⟨_, h⟩
   have hnd : objB.Nodup := E.ok.apart
   have hm0 : ∀ q, (call2 c σ d).m0.dmem.get? q = d.get? q := fun _ ↦ rfl
@@ -232,7 +220,14 @@ theorem pass_of (R : Real c tls off Sw P l) (E : EntryOf c P l σ xb d) (k : Nat
     rw [nexts_append, blocks_pass.2]
     exact hn
   have e3 : ∀ n ∈ passSizes ++ exS, 0 < n := fun n hn ↦ (List.mem_append.1 hn).elim (fun h ↦ (by decide : ∀ n ∈ passSizes, 0 < n) n h) (h0 n)
-  obtain ⟨σ', d1, G⟩ := granted (passSizes ++ exS) σ d _ hb so0.apart so0.got e3 e2
+  obtain ⟨he, σ', d1, G, hfull⟩ : ∃ he σ' d1, Granted σ σ' d d1 he (blocksAt 0x12000000 (passSizes ++ exS)) ∧ (full = true → he = 536870912 ∧ σ'.tls 1 = 0) := by
+    obtain ⟨σ', d1, G⟩ := granted (passSizes ++ exS) σ d _ hb so0.apart so0.got e3 e2
+    cases full with
+    | false => exact ⟨_, σ', d1, G, nofun⟩
+    | true =>
+      have ht : σ'.tls 1 = 0 := (congrFun G.threads.1 1).trans (h1 rfl)
+      obtain ⟨σ2, d2, G2⟩ := granted_full G ht (by omega)
+      exact ⟨_, σ2, d2, G2, fun _ ↦ ⟨rfl, (congrFun G2.threads.1 1).trans (h1 rfl)⟩⟩
   have nd := blocksAt_nodup _ 0x12000000 e3 e2
   rw [e1] at G nd
   obtain ⟨so1, st1, hlv⟩ := give so0 htab G (hinv G.inv)
@@ -242,23 +237,28 @@ theorem pass_of (R : Real c tls off Sw P l) (E : EntryOf c P l σ xb d) (k : Nat
     have hl := so0.live_of_lv hb
     have hp := (so0.apart.2.2 a hl).2.2.2.2.1
     exact so0.apart.1 a hl 0 hp (G.from' a ha 0 hp)⟩)
-  have s1 := (site0.step hL so0 st1 so1 hlv)
-  have c1 := site0.clear so0 st1 hcl
-  have q1 := fun q hq ↦ site0.quiet so0 st1 (E.quiet q hq)
+  have s1 := K q0 so0 st1 so1 hlv
   have so1' := sofar_perm so1 hp
-  have s1' := s1.perm hp
+  have s1' := K.perm s1 so1 so1' fun b hb ↦ hp.symm.mem_iff.1 hb
   generalize hex : blocksAt 0x12060800 exS = ex at *
   have hreg : (blP k ++ (ownP f ++ exP)).map reg = blV ++ (ownV ++ ex) := by rw [List.map_append, List.map_append, blP_reg, ownP_reg, hx]
   obtain ⟨so2, hbt, hso, hk⟩ := puts (lb := blP k ++ (ownP f ++ exP)) (lo := objP (call2 c σ d)) so1' hL hdisj (fun x hx ↦ hreg ▸ List.mem_map_of_mem hx) (hreg ▸ nd2) rfl
-  have s2 := s1'.write hL so1' so2 (fun _ h ↦ .inr h) hso hk
-  have c2 := s1'.clear so1' (.of_write (fun _ h ↦ .inr h) hso hk) c1
-  have q2 := fun q hq ↦ s1'.quiet so1' (.of_write (fun _ h ↦ .inr h) hso hk) (q1 q hq)
-  generalize putAll d1 (blP k ++ (ownP f ++ exP) ++ objP (call2 c σ d)) = d2 at so2 hbt hso hk s2 c2 q2
+  have s2 := K.write s1' so1' so2 (fun _ h ↦ .inr h) hso hk
+  have hun : ∀ p, ((putAll d1 (blP k ++ (ownP f ++ exP) ++ objP (call2 c σ d))).get? p).isSome → (d.get? p).isSome := fun p hp ↦ by
+    have h1 : (d1.get? p).isSome := by
+      by_cases hw : InRegions (objRegions (call2 c σ d) ++ (blV ++ (ownV ++ ex))) p
+      · exact (so1'.wOk p (.inr hw)).2.2.2.2
+      · exact hso p hw ▸ hp
+    cases h : d.get? p with
+    | some _ => rfl
+    | none =>
+      rw [G.unm p (by rw [h]; rfl), h] at h1
+      cases h1
+  generalize putAll d1 (blP k ++ (ownP f ++ exP) ++ objP (call2 c σ d)) = d2 at so2 hbt hso hk s2 hun
   have hrsp : (call2 c σ d).S + segRunFrame ≤ (rspOf (call2 c σ d).m0).toNat := so2.rtPre.1.1
   obtain ⟨d3, so3, hfr, hW, hso3, hk3, hcarry⟩ := frame_write so2 hL (wf (fW (call2 c σ d)))
-  have s3 := s2.write hL so2 so3 hW hso3 hk3
-  have c3 := s2.clear so2 (.of_write hW hso3 hk3) c2
-  have q3 := fun q hq ↦ s2.quiet so2 (.of_write hW hso3 hk3) (q2 q hq)
+  have s3 := K.write s2 so2 so3 hW hso3 hk3
+  have inv3 : HeapInv σ' d3 he := (G.inv.frame fun p hp ↦ hso p fun hw ↦ (so1'.wOk p (.inr hw)).1 hp).frame fun p hp ↦ hso3 p fun hw ↦ (so2.wOk p (hW p hw)).1 hp
   -- a byte that no write touches
   have out : ∀ q, ¬ σ.own q → ¬ InRegions (objRegions (call2 c σ d) ++ (blV ++ (ownV ++ ex))) q → ¬ InRange (call2 c σ d).R 2440 q → d3.get? q = d.get? q := fun q q1 q2 q3 ↦
     (hso3 q q3).trans ((hso q q2).trans (G.same q q1))
@@ -278,11 +278,13 @@ theorem pass_of (R : Real c tls off Sw P l) (E : EntryOf c P l σ xb d) (k : Nat
     plan := has_plR (hbd _ (by simp [newPuts])) fun q hq ↦ ro q (.inr (.inl hq))
     frame := hfr
     ret := fun i hi ↦ ?_
-    site := s3
-    clear := c3
-    quiet := q3
     env := ⟨RunEnv.next so0 env1 so3 (so3.table _ htab).1 L.kit fun q hq ↦ ?_, (env2.swap fun q hq ↦ .inl (G.own q hq)).agree fun q hq ↦
-      ro q (constRead_ro (.inr (.inr (.inr (.inr (.inr (.inr hq)))))))⟩ }⟩
+      ro q (constRead_ro (.inr (.inr (.inr (.inr (.inr (.inr hq)))))))⟩ }, s3, fun hf ↦ by
+      obtain ⟨rfl, ht⟩ := hfull hf
+      exact ProverAsm.Witness.StopRun.full_of_inv inv3 ht, fun p hp ↦ hun p (by
+      by_cases hw : InRange (call2 c σ d).R 2440 p
+      · exact (so2.wOk p (hW p hw)).2.2.2.2
+      · exact hso3 p hw ▸ hp)⟩
   · have hin : InRange (call2 c σ d).R 2448 ((call2 c σ d).R + 2440#64 + BitVec.ofNat 64 i) := by unfold InRange; bv_omega
     have hsc := (frame_stack hrsp (by decide) hin).1
     refine out _ (so0.rtPre.2.2.2.1 _ hsc) (fun ⟨r, hr, h⟩ ↦ ?_) (by unfold InRange; bv_omega)

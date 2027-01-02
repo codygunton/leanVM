@@ -10,7 +10,8 @@ From the real call (`Real`), the library gives out a first block, then the block
 objects, the same code is called with the loop's program.
 
 - `call2`: that call;
-- **`entry_of`**: it starts as `segments::run` asks (`AgainOk`), with the pool set up, and its memory has the bytes `newPuts`, `objPuts`.
+- **`entry_of`**: it starts as `segments::run` asks (`AgainOk`), and its memory has the bytes `newPuts`, `objPuts`; a fact on the pool that each step keeps (`Carried`) holds there;
+- `EntryOf.warm`, `EntryOf.cold`: the pool, set up or not, at the new call.
 -/
 
 namespace ProverX64V3Clmul.Runtime.Witness.Joint.Launch
@@ -206,13 +207,13 @@ theorem counts0 : CountsOk (St 0).1 (St 0).2.1 ∧ (St 0).1.cnt = ProverAsm.Mode
   · show (if i = 0 then 0 else 0) = _
     split <;> rfl
 
-variable {c : SegRun.Top.Ctx} {tls : BitVec 64} {off Sw : Nat} {P : PoolPlace} {l : Nat → BitVec 64 × Nat}
+variable {c : SegRun.Top.Ctx} {tls : BitVec 64} {off Sw : Nat}
 
 /-- The layout of the real call. -/
-theorem Real.layout (R : Real c tls off Sw P l) : Layout c := R.lib.join.lib.layout
+theorem Real.layout (R : Real c tls off Sw) : Layout c := R.lib.join.lib.layout
 
 /-- Its dispatches write no read-only data. -/
-theorem Real.writes (R : Real c tls off Sw P l) {q : BitVec 64} (hq : InRegions segRunImageRegions q) : ¬ EnvW c q := fun h ↦ by
+theorem Real.writes (R : Real c tls off Sw) {q : BitVec 64} (hq : InRegions segRunImageRegions q) : ¬ EnvW c q := fun h ↦ by
   obtain ⟨⟨h1, h2, -, h3⟩, -⟩ := (Leave.Sofar.entry R.start).image q (.inl hq)
   rcases h with h | h | h | h
   · exact (R.lib.finish.ro q (.inl hq)).2.1 h
@@ -223,17 +224,14 @@ theorem Real.writes (R : Real c tls off Sw P l) {q : BitVec 64} (hq : InRegions 
     exact h3 ⟨b, List.mem_append_right _ hb, h⟩
 
 /-- **The entry for the loop.** `xb`: the blocks that the library gave out. -/
-structure EntryOf (c : SegRun.Top.Ctx) (P : PoolPlace) (l : Nat → BitVec 64 × Nat) (σ : RtState) (xb : List Region) (d : DataMem) : Prop where
+structure EntryOf (c : SegRun.Top.Ctx) (σ : RtState) (xb : List Region) (d : DataMem) : Prop where
   ok : AgainOk c (EnvW c) theKit pl thePlan theProg (St 0) [] σ xb [(pl, 1872)] objB d
   blocks : ∀ b ∈ newB, b ∈ xb
   heap : HeapInv σ d 0x12000000
   bytes : ∀ e ∈ newPuts ++ objPuts c, Has d e
-  site : SiteFor (call2 c σ d) σ c.tb0 objB d P l
-  clear : WordAt d (itOf c) 1 0
-  /-- No dispatch reads or writes the plan but by its job. -/
-  quiet : ∀ q, InRange pl 1872 q → Quiet (SegRun.Top.site (call2 c σ d) P σ l d) q
 
-theorem entry_of (R : Real c tls off Sw P l) : ∃ σ xb d, EntryOf c P l σ xb d := by
+theorem entry_of (R : Real c tls off Sw) {Q : RtState → List Region → DataMem → Prop} (K : Carried c Q) (h0 : Q c.σ0 c.bl0 c.m0.dmem) : ∃ σ xb d, EntryOf c σ xb d ∧ Q σ (xb ++ c.bl0) d ∧
+    ∀ p, (d.get? p).isSome → (c.m0.dmem.get? p).isSome := by
   obtain ⟨hb, hle, hi⟩ := R.heap
   have hlo := hi.lo
   have so0 := Leave.Sofar.entry R.start
@@ -255,17 +253,26 @@ theorem entry_of (R : Real c tls off Sw P l) : ∃ σ xb d, EntryOf c P l σ xb 
       omega) (by rw [en]; decide)
   rw [en, eb] at G
   have inv : ∀ {d}, HeapInv σ d 0x12000000 → c.rt.Inv σ d := fun h ↦ by
-    rw [R.rt]
+    obtain ⟨_, e⟩ := R.rt
+    rw [e]
     exact ⟨_, h⟩
   obtain ⟨so1, st1, hlv⟩ := give so0 R.start.table.1 G (inv G.inv)
   let xb : List Region := (BitVec.ofNat 64 (hb + 16), 0x10400000 - hb - 16) :: (newB ++ [(BitVec.ofNat 64 (h5 + 16), 0x12000000 - h5 - 16)])
   have hL := R.layout
   obtain ⟨so2, hbt, hso, hk⟩ := puts (lb := newPuts) (lo := objPuts c) so1 hL (List.pairwise_append.1 R.start.disj.2).1
     (fun e he ↦ List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_append_left _ (newPuts_reg ▸ List.mem_map_of_mem he)))) (newPuts_reg ▸ newB_nodup) rfl
-  have S2 : SiteFor c σ c.tb0 (xb ++ c.bl0) (putAll d1 (newPuts ++ objPuts c)) P l := (R.site.step hL so0 st1 so1 hlv).write hL so1 so2 (fun _ h ↦ .inr h) hso hk
-  have hcl : WordAt (putAll d1 (newPuts ++ objPuts c)) (itOf c) 1 0 :=
-    (R.site.step hL so0 st1 so1 hlv).clear so1 (.of_write (fun _ h ↦ .inr h) hso hk) (R.site.clear so0 st1 R.clear)
-  generalize putAll d1 (newPuts ++ objPuts c) = d at so2 hbt hso hk S2 hcl
+  have S2 : Q σ (xb ++ c.bl0) (putAll d1 (newPuts ++ objPuts c)) := K.write (K h0 so0 st1 so1 hlv) so1 so2 (fun _ h ↦ .inr h) hso hk
+  have hun : ∀ p, ((putAll d1 (newPuts ++ objPuts c)).get? p).isSome → (c.m0.dmem.get? p).isSome := fun p hp ↦ by
+    have h1 : (d1.get? p).isSome := by
+      by_cases hw : InRegions (objRegions c ++ (xb ++ c.bl0)) p
+      · exact (so1.wOk p (.inr hw)).2.2.2.2
+      · exact hso p hw ▸ hp
+    cases h : c.m0.dmem.get? p with
+    | some _ => rfl
+    | none =>
+      rw [G.unm p (by rw [h]; rfl), h] at h1
+      cases h1
+  generalize putAll d1 (newPuts ++ objPuts c) = d at so2 hbt hso hk S2 hun
   have ho : ∀ p, σ.own p → d.get? p = d1.get? p := fun p hp ↦ hso p fun hw ↦ (so1.wOk p (.inr hw)).1 hp
   have hI : SegRunImage d := R.start.entry.image.of_agree fun q hq ↦ (so2.image q (.inl hq)).2.2
   obtain ⟨g1, g2⟩ := hI.segRo.2.2.1 _ List.mem_cons_self
@@ -307,9 +314,17 @@ theorem entry_of (R : Real c tls off Sw P l) : ∃ σ xb d, EntryOf c P l σ xb 
       exact ⟨⟨by decide, by decide⟩, fun v hv ↦ by cases hv⟩
     old := R.old
     writes := fun q hq ↦ R.writes hq }
-  refine ⟨σ, xb, d, A, fun b hb ↦ List.mem_cons_of_mem _ (List.mem_append_left _ hb), G.inv.frame ho, hbt, A.site S2, hcl, fun q hq ↦ ?_⟩
-  have hb : (pl, 1872) ∈ xb := List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_cons_self ..))
-  have h := quiet_live S2.1.ctx S2.1.ready S2.1.image so2 (A.live hb) (S2.1.blks _ (List.mem_append_left _ hb)) hq
+  exact ⟨σ, xb, d, ⟨A, fun b hb ↦ List.mem_cons_of_mem _ (List.mem_append_left _ hb), G.inv.frame ho, hbt⟩, S2, hun⟩
+
+/-- **The pool at the new call**; no dispatch reads or writes the plan but by its job. -/
+theorem EntryOf.warm {σ : RtState} {xb : List Region} {d : DataMem} {P : PoolPlace} {l : Nat → BitVec 64 × Nat} (E : EntryOf c σ xb d) (S : Warm c P l (fun _ ↦ False) σ (xb ++ c.bl0) d) :
+    Warm (call2 c σ d) P l (InRange pl 1872) σ objB d := by
+  have e : itOf (call2 c σ d) = itOf c := by
+    show σ.tls 0 + _ = c.σ0.tls 0 + _
+    rw [E.ok.so.threads.1]
+  refine ⟨E.ok.site S.site, e ▸ S.clear, fun q hq ↦ ?_⟩
+  have hb : (pl, 1872) ∈ xb := E.blocks _ (List.mem_cons_self ..)
+  have h := quiet_live S.site.1.ctx S.site.1.ready S.site.1.image E.ok.so (E.ok.live hb) (S.site.1.blks _ (List.mem_append_left _ hb)) hq
   exact ⟨⟨h.1.m, h.1.off, h.1.stk, h.1.it, h.1.pool⟩, h.2⟩
 
 end
