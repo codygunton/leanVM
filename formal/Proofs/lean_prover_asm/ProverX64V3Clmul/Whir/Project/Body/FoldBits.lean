@@ -29,9 +29,6 @@ def one (c : Cut2) (bs : List (Sym × Nat)) (n : Nat) (P : SState → Bool) : Bo
   | some [⟨[], S, .at m⟩] => Nat.beq m n && P S
   | _ => false
 
-/-- A walk wrote a word at byte `o` of region `r`, and its bit `p` is the bit `f p` of a word. -/
-def wbits (S : SState) (r o : Nat) (f : Nat → Sym × Nat) : Bool := wok S r o && bitsOf (wat S r o) == mk fun p ↦ [f p]
-
 /-- A swap of the bits under `m` with those `n` above them, as the code computes it. -/
 def dsw (n m : Nat) (a : Sym) : Sym := xo (.bin .or .W64 (.bin .shl .W64 (dm n m a) (.lit n)) (dm n m a)) a
 where dm (n m : Nat) (a : Sym) : Sym := .bin .and .W64 (.bin .xor .W64 (.bin .shr .W64 a (.lit n)) a) (.lit m)

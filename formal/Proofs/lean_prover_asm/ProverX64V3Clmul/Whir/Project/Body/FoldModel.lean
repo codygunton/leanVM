@@ -16,7 +16,7 @@ namespace ProverX64V3Clmul.Whir.Project.Body
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters LeanVM.Prover ProverAsm.Runtime ProverX64V3Clmul.Whir.Project.Walk ProverX64V3Clmul.Whir.Kernels
 open ProverX64V3Clmul.Whir.ChunkWalk
-open ProverAsm.Witness.X64 (bitsOf bitsOf_sound val_single mk mk_at)
+open ProverAsm.Witness.X64 (bitsOf mk mk_at)
 open ProverAsm.Contract.Whir (nibbleTables)
 open ProverAsm.Model.Whir.StackOpen (rowFold)
 open ProverAsm.Field.Lanes (lane8_bit)
@@ -98,8 +98,8 @@ theorem shuf_bit {tl lm : List Sym} {w c e n : Nat} (hw : w < 4) (hc : c < 8) (h
   rw [hl, hmb, hms, ite_eq_right (by simp), hnn, Nat.mod_eq_of_lt hn, show 16 * ((8 * w + c) / 16) + n = 8 * (2 * (w / 2) + n / 8) + n % 8 by omega, lane8_bit he,
     ← hT _ (by omega), getLsbD_lane64, decide_eq_true (by omega : 8 * (n % 8) + e < 64), Bool.true_and]
 
-theorem bits_get {s : Sym} {f : Nat → Sym × Nat} (h : (bitsOf s == mk fun p ↦ [f p]) = true) {p : Nat} (hp : p < 64) : (s.eval env).getLsbD p = ((f p).1.eval env).getLsbD (f p).2 := by
-  rw [bitsOf_sound env s p hp, eq_of_beq h, mk_at _ hp, val_single]
+theorem bits_get {s : Sym} {f : Nat → Sym × Nat} (h : (bitsOf s == mk fun p ↦ [f p]) = true) {p : Nat} (hp : p < 64) : (s.eval env).getLsbD p = ((f p).1.eval env).getLsbD (f p).2 :=
+  ProverAsm.Witness.X64.getLsbD_of_bitIs env hp (by rw [ProverAsm.Witness.X64.bitIs, eq_of_beq h, mk_at _ hp]; exact beq_self_eq_true _)
 
 theorem dsw_eval (n m : Nat) {a a' : Sym} {env' : Env} (h : a.eval env = a'.eval env') : (dsw n m a).eval env = (dsw n m a').eval env' := by
   simp only [dsw, dsw.dm, xo, Sym.eval, h]
