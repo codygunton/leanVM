@@ -52,7 +52,7 @@ abbrev cAl1 : Cut2 := tm 3748 3756 [(.rbp, .var 18)] [fw 1912 (L 59), fw 1936 (L
 abbrev cNul1 : Cut2 := tm 3756 7239 [(.rbp, .var 18), (.rbx, L 59), (.rax, .var 19)] []
 abbrev cAl2 : Cut2 := tm 3758 3769 [(.rbp, .var 18), (.rbx, L 59), (.rax, .ptr 1 0)] [got 2 "malloc"] [(40, 48), (41, 8)] [2] [(gotLabel "malloc", 2)]
 abbrev cNul2 : Cut2 := tm 3769 7862 [(.r13, .var 20), (.rbx, L 59), (.rax, .var 19)] []
-abbrev cTabs : Cut2 := tm 3771 3784 [(.r13, .ptr 1 0), (.rbx, L 59), (.rax, .ptr 2 0)] (rws 1 0 20 6) [(40, 48), (41, 48)] [1]
+abbrev cTabs : Cut2 := tm 3771 3784 [(.r13, .ptr 2 0), (.rbx, L 59), (.rax, .ptr 1 0)] (rws 2 0 20 6) [(40, 48), (41, 48)] [2]
 abbrev cIter : Cut2 := tm 3784 0 [(.r13, .var 20), (.rbx, L 59)] [fw 480 (.var 21), fw 488 (.ptr 1 0), fw 496 (L 6)] [(40, 624)]
 
 /-! ## A table: the push and the pull side -/
@@ -113,16 +113,16 @@ abbrev cFr3 : Cut2 := tm 4346 4352 [(.rbx, L 49), (.r12, L 118), (.r14, .var 24)
 /-- Region 1 is the list of all sources, 167 pairs. -/
 abbrev cOwn1 : Cut2 := tm 4352 4371 [(.r12, L 167), (.r14, .ptr 1 0)] [fw 72 (L 59)] [(40, 2672)] [1]
 abbrev cOwn1' : Cut2 := tm 4371 4510 [(.rax, .var 18), (.rbx, L 1416), (.r15, L 59), (.r12, L 167), (.r14, .var 19), (.rbp, L 2672), (.r13, .var 20)] [fw 72 (L 59)]
-/-- One block of the push side, with the source `v`: region 1 its pair, region 2 its owner. -/
+/-- One block of the push side, with the source `v`: region 1 its owner, region 2 its pair. -/
 abbrev basesL : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.222"
 abbrev baseW (r : Nat) : List Write := [⟨r, 0, 8, L 6⟩, ⟨r, 8, 8, L 21⟩, ⟨r, 16, 8, L 36⟩, ⟨r, 24, 8, L 44⟩, ⟨r, 32, 8, L 59⟩, ⟨r, 40, 8, L 73⟩]
-abbrev cBlk1 (v : Nat) : Cut2 := tm 4401 0 [(.rax, .var 18), (.rcx, .ptr 2 16), (.rdx, .var 19), (.r9, L 59), (.r10, L 8), (.r12, .var 20), (.r13, .var 21), (.r14, .ptr 1 0), (.r15, L 59), (.rbp, .var 22)] (⟨1, 0, 8, L v⟩ :: baseW 3)
-  [(40, 16), (41, 24), (42, 48)] [1, 3] [(basesL, 3)]
+abbrev cBlk1 (v : Nat) : Cut2 := tm 4401 0 [(.rax, .var 18), (.rcx, .ptr 1 16), (.rdx, .var 19), (.r9, L 59), (.r10, L 8), (.r12, .var 20), (.r13, .var 21), (.r14, .ptr 2 0), (.r15, L 59), (.rbp, .var 22)] (⟨2, 0, 8, L v⟩ :: baseW 3)
+  [(40, 24), (41, 16), (42, 48)] [2, 3] [(basesL, 3)]
 abbrev cOwn2 : Cut2 := tm 4417 4439 [(.rax, .var 18), (.r9, L 59), (.r10, L 8), (.r13, .ptr 1 2672), (.r14, .ptr 1 944), (.r15, L 59)] [fw 88 (L 59), fw 136 (L 49)] [(40, 2672)] [1]
 abbrev cOwn2' : Cut2 := tm 4439 4510 [(.rax, .var 18), (.rbx, L 1416), (.rbp, L 59), (.r12, L 49), (.r13, .var 19), (.r14, .var 20), (.r15, L 59)] []
 /-- One block of the pull side (`s` is 1) or of the count side. -/
-abbrev cBlk (s v : Nat) : Cut2 := tm (if s = 1 then 4465 else 4534) 0 [(.rax, .var 18), (.rdx, .ptr 2 16), (.rcx, .var 19), (.rbp, L 59), (.r12, L 49), (.r13, .var 21), (.r14, .ptr 1 0), (.r15, .var 20)] (⟨1, 0, 8, L v⟩ :: baseW 3)
-  [(40, 16), (41, 24), (42, 48)] [1, 3] [(basesL, 3)]
+abbrev cBlk (s v : Nat) : Cut2 := tm (if s = 1 then 4465 else 4534) 0 [(.rax, .var 18), (.rdx, .ptr 1 16), (.rcx, .var 19), (.rbp, L 59), (.r12, L 49), (.r13, .var 21), (.r14, .ptr 2 0), (.r15, .var 20)] (⟨2, 0, 8, L v⟩ :: baseW 3)
+  [(40, 24), (41, 16), (42, 48)] [2, 3] [(basesL, 3)]
 abbrev cOwn3 : Cut2 := tm 4482 4503 [(.rax, .var 18), (.rbp, L 59), (.r12, L 49), (.r13, .ptr 1 2672), (.r14, .ptr 1 1888), (.r15, L 59)] [] [(40, 2672)] [1]
 abbrev cOwn3' : Cut2 := tm 4503 4510 [(.rax, .var 18), (.rbx, L 1176), (.r12, L 49), (.r13, .var 19), (.r14, .var 20), (.r15, L 49)] []
 
@@ -186,7 +186,7 @@ abbrev eNul1 : List Exp := [into allocErrL 7239 [(isZ (.var 19), true)] [] [] []
 abbrev eAl2 : List Exp := [intoW "malloc" 3769 [(.rbx, L 59), (.rdi, L 48), (.r13, .ptr 1 0)] ([fw 1264 (L 3), fw 1272 (.ptr 1 0), fw 1280 (L 3)] ++ [⟨1, 0, 8, L 0⟩, ⟨1, 8, 8, L 0⟩, ⟨1, 16, 8, L 1⟩, ⟨1, 24, 8, L 0⟩, ⟨1, 32, 8, L 0⟩, ⟨1, 40, 8, .var 18⟩])
   [(1264, 1288)] [(1, 0, 48)]]
 abbrev eNul2 : List Exp := [into handleL 7862 [(isZ (.var 19), true)] [(.rdi, L 8)] [] [], here 3771 [(isZ (.var 19), false)] [(.rax, .var 19), (.rbx, L 59), (.r13, .var 20)] [] []]
-abbrev eTabs : List Exp := [intoW tablesL 3784 [(.rbx, L 59), (.rdi, fp 480), (.r13, .ptr 1 0)] ([fw 320 (L 0), fw 328 (L 8), fw 336 (L 0), fw 1712 (L 3), fw 1720 (.ptr 2 0), fw 1728 (L 3)] ++ rws 2 0 20 6) [(320, 344), (1712, 1736)] [(2, 0, 48)]]
+abbrev eTabs : List Exp := [intoW tablesL 3784 [(.rbx, L 59), (.rdi, fp 480), (.r13, .ptr 2 0)] ([fw 320 (L 0), fw 328 (L 8), fw 336 (L 0), fw 1712 (L 3), fw 1720 (.ptr 1 0), fw 1728 (L 3)] ++ rws 1 0 20 6) [(320, 344), (1712, 1736)] [(1, 0, 48)]]
 abbrev eIter : List Exp := [here 3801 [] [(.rax, .ptr 1 0), (.rbp, L 3), (.r12, .ptr 1 0), (.r13, .var 20), (.r14, L 3)] [fw 72 (L 59), fw 80 (.var 21), fw 96 (.ptr 1 0), fw 104 (.ptr 1 624)] [(72, 88), (96, 112), (1344, 1352), (1360, 1376)]]
 
 /-- No room for `n` more: the capacity less the length is smaller. -/
@@ -255,16 +255,16 @@ abbrev eFr3 : List Exp := eFr 4352 (.var 22) (.var 23) 167 [] []
 abbrev eOwn1 : List Exp := [into allocL 4371 [] [(.rbx, L 1416), (.rbp, L 2672), (.rsi, L 8), (.rdi, L 1416), (.r12, L 167), (.r13, .ptr 1 2672), (.r14, .ptr 1 0), (.r15, L 59)] [fw 80 (.ptr 1 0)] [(80, 88)]]
 abbrev eOwn1' : List Exp := [here 4401 [(nz (.var 18), true)] [(.rax, .var 18), (.rcx, ad (.var 18) (L 16)), (.rdx, L 0), (.rbp, L 2672), (.r9, L 59), (.r10, L 8), (.r12, L 167), (.r13, .var 20), (.r14, .var 19), (.r15, L 59)] [] [],
   into handleL 4510 [(nz (.var 18), false)] [(.rdi, L 8)] [] []]
-/-- The owner of a block with the source `v`, in region 2: none for the framework's sources. -/
-abbrev ownW (v : Nat) : List Write := if v < 2 then [⟨2, 0, 8, L 0⟩] else [⟨2, 0, 8, L 1⟩, ⟨2, 8, 8, L (v - 2)⟩, ⟨2, 16, 8, L ([6, 21, 36, 44, 59, 73].getD (v - 2) 0)⟩]
-abbrev eBlk1 (v : Nat) : List Exp := let rs : List (Reg64 × Sym) := [(.rax, .var 18), (.rcx, .ptr 2 40), (.rdx, ad (.var 19) (L 1)), (.rbp, ad (L 18446744073709551600) (.var 22)), (.r9, L 59), (.r10, L 8), (.r12, .var 20), (.r13, .var 21), (.r14, .ptr 1 16), (.r15, L 59)]
-  [here 4414 [(isZ (.var 22), true)] [] [] [], here 4417 [(isE (L 59) (ad (.var 19) (L 1)), true), (isZ (.var 22), false)] rs (ownW v) [] [] [(2, 0, 24)], here 4401 [(isE (L 59) (ad (.var 19) (L 1)), false), (isZ (.var 22), false)] rs (ownW v) [] [] [(2, 0, 24)]]
+/-- The owner of a block with the source `v`, in region 1: none for the framework's sources. -/
+abbrev ownW (v : Nat) : List Write := if v < 2 then [⟨1, 0, 8, L 0⟩] else [⟨1, 0, 8, L 1⟩, ⟨1, 8, 8, L (v - 2)⟩, ⟨1, 16, 8, L ([6, 21, 36, 44, 59, 73].getD (v - 2) 0)⟩]
+abbrev eBlk1 (v : Nat) : List Exp := let rs : List (Reg64 × Sym) := [(.rax, .var 18), (.rcx, .ptr 1 40), (.rdx, ad (.var 19) (L 1)), (.rbp, ad (L 18446744073709551600) (.var 22)), (.r9, L 59), (.r10, L 8), (.r12, .var 20), (.r13, .var 21), (.r14, .ptr 2 16), (.r15, L 59)]
+  [here 4414 [(isZ (.var 22), true)] [] [] [], here 4417 [(isE (L 59) (ad (.var 19) (L 1)), true), (isZ (.var 22), false)] rs (ownW v) [] [] [(1, 0, 24)], here 4401 [(isE (L 59) (ad (.var 19) (L 1)), false), (isZ (.var 22), false)] rs (ownW v) [] [] [(1, 0, 24)]]
 abbrev eOwn2 : List Exp := [into allocL 4439 [] [(.rbx, L 1416), (.rbp, L 59), (.rsi, L 8), (.rdi, L 1416), (.r12, L 49), (.r13, .ptr 1 2672), (.r14, .ptr 1 944), (.r15, L 59)] [fw 480 (L 59), fw 488 (.var 18), fw 496 (L 59)] [(480, 504)]]
 abbrev eOwn2' : List Exp := [here 4465 [(nz (.var 18), true)] [(.rax, .var 18), (.rcx, L 0), (.rdx, ad (.var 18) (L 16)), (.rbp, L 59), (.r12, L 49), (.r13, .var 19), (.r14, .var 20), (.r15, L 59)] [] [], into handleL 4510 [(nz (.var 18), false)] [(.rdi, L 8)] [] []]
 abbrev eBlk (s v : Nat) : List Exp := let n := if s = 1 then 59 else 49
-  let rs : List (Reg64 × Sym) := [(.rax, .var 18), (.rcx, ad (.var 19) (L 1)), (.rdx, .ptr 2 40), (.rbp, L 59), (.r12, L 49), (.r13, .var 21), (.r14, .ptr 1 16), (.r15, .var 20)]
-  [here (if s = 1 then 4478 else 4549) [(isE (.ptr 1 0) (.var 21), true)] [] [] [], here (if s = 1 then 4482 else 4547) [(isE (L n) (ad (.var 19) (L 1)), true), (isE (.ptr 1 0) (.var 21), false)] rs (ownW v) [] [] [(2, 0, 24)],
-    here (if s = 1 then 4465 else 4534) [(isE (L n) (ad (.var 19) (L 1)), false), (isE (.ptr 1 0) (.var 21), false)] rs (ownW v) [] [] [(2, 0, 24)]]
+  let rs : List (Reg64 × Sym) := [(.rax, .var 18), (.rcx, ad (.var 19) (L 1)), (.rdx, .ptr 1 40), (.rbp, L 59), (.r12, L 49), (.r13, .var 21), (.r14, .ptr 2 16), (.r15, .var 20)]
+  [here (if s = 1 then 4478 else 4549) [(isE (.ptr 2 0) (.var 21), true)] [] [] [], here (if s = 1 then 4482 else 4547) [(isE (L n) (ad (.var 19) (L 1)), true), (isE (.ptr 2 0) (.var 21), false)] rs (ownW v) [] [] [(1, 0, 24)],
+    here (if s = 1 then 4465 else 4534) [(isE (L n) (ad (.var 19) (L 1)), false), (isE (.ptr 2 0) (.var 21), false)] rs (ownW v) [] [] [(1, 0, 24)]]
 abbrev eOwn3 : List Exp := [into allocL 4503 [] [(.rbx, L 1176), (.rsi, L 8), (.rdi, L 1176), (.r12, L 49), (.r13, .ptr 1 2672), (.r14, .ptr 1 1888), (.r15, L 49)] [fw 504 (L 59), fw 512 (.var 18), fw 520 (L 59)] [(504, 528)]]
 abbrev eOwn3' : List Exp := [here 4534 [(nz (.var 18), true)] [(.rax, .var 18), (.rcx, L 0), (.rdx, ad (.var 18) (L 16)), (.r12, L 49), (.r13, .var 19), (.r14, .var 20), (.r15, L 49)] [] [], into handleL 4510 [(nz (.var 18), false)] [(.rdi, L 8)] [] []]
 /-- The owners' three `Vec`s, at 1344. -/
