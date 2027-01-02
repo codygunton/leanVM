@@ -123,23 +123,24 @@ private theorem no_label {p : List Directive} {l : Label} (h : l ∉ progLabels 
   obtain ⟨j, hj, e⟩ := List.getElem_of_mem hd
   exact mem_label ((List.getElem?_eq_getElem hj).trans (congrArg some e))
 
-private theorem fn_apart {f : SeqHost.Fn} (hf : f ∈ functions) : apart f.code lib2 = true := by
+/-- **No function shares its first label with a library apart from the code**, nor the library its first label with a function. -/
+theorem fn_apart_of {lib : Program} (hl : ∃ l, lib[0]? = some (Kraken.Directive.label l)) (hc : ∀ l ∈ progLabels lib, ownOf l ∉ codes.flatMap (·.own)) {f : SeqHost.Fn} (hf : f ∈ functions) : apart f.code lib = true := by
   have own : ∀ {l}, l ∈ progLabels f.code → ownOf l ∈ codes.flatMap (·.own) := fun h ↦ joined_owned (joined_label h (List.mem_append_right _ hf))
-  obtain ⟨l', hl'⟩ := lib2_head
+  obtain ⟨l', hl'⟩ := hl
   have h := List.all_eq_true.1 heads f hf
   split at h
   · next l e =>
     unfold apart
     rw [e, hl']
-    show (!f.code.any (·.isLabel l') && !lib2.any (·.isLabel l)) = true
-    rw [no_label fun h ↦ code2 _ (mem_label hl') (own h), no_label fun h ↦ code2 _ h (own (mem_label e))]
+    show (!f.code.any (·.isLabel l') && !lib.any (·.isLabel l)) = true
+    rw [no_label fun h ↦ hc _ (mem_label hl') (own h), no_label fun h ↦ hc _ h (own (mem_label e))]
     rfl
   · cases h
 
 /-- **No function has an entry of the library.** -/
 theorem fn_off {f : SeqHost.Fn} (hf : f ∈ functions) {k : Nat} (hp : @NativeRustcX64.Placed host2 f.code k) :
     ∀ i < f.code.length, 0 < @Kraken.Layout.size _ _ (@Host.prog host2) (@Host.layout host2) (k + i) → ¬ @LibEntry (@instLabelsOfHost host2) (@Host.addrOf host2 (k + i)) :=
-  let ⟨_, hG⟩ := lib2_in; fun _ hi hz ↦ @entries_off host2 _ _ hG spots2 _ _ hp (fn_apart hf) _ hi hz
+  let ⟨_, hG⟩ := lib2_in; fun _ hi hz ↦ @entries_off host2 _ _ hG spots2 _ _ hp (fn_apart_of lib2_head code2 hf) _ hi hz
 
 section
 variable {rt : Runtime} {tb : BitVec 64} {gives : MachineState → MachineState → Prop}

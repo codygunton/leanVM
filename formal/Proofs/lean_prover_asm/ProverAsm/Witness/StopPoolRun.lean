@@ -219,15 +219,14 @@ private theorem below_fb (h : RtPre rt (Sc + 736) σ m) (hSc : 64 ≤ Sc) {q : B
   have h4 := (inRange_num h3 (by omega)).1 hq
   exact (sr_iff h).2 ⟨by omega, by omega⟩
 
-/-- **`POOL`'s setup with a full heap is at `raw_vec::handle_error`** at its first allocation, with its layout's alignment in RDI. Up to there each step writes only `WP`, and the 64 bytes below RSP are in it. -/
-theorem pool_full {B kc ko kl : Nat} (hp : NativeRustcX64.Placed codeE k) (hp' : NativeRustcX64.Placed codeL kc) (hq : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code ko)
-    (hl : NativeRustcX64.Placed lib0 kl) (hP : addrOf poolLabel ≠ 0) (h : Entry (wrt B) Sc σ 2 tb m0) (hf : Full m0.dmem) (hSc : 64 ≤ Sc) :
-    Eventually (OnlyW (WP Sc m0)) (fun st ↦ st.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg st.data .rdi = 8#64 ∧ (st.data.regs.get64 .r13).toNat ≤ (rspOf m0).toNat ∧
-      ∀ p, InRange (rspOf st.data - 64#64) 64 p → WP Sc m0 p) ⟨m0, Host.addrOf (k + 0)⟩ := by
-  obtain ⟨_, hi⟩ := h.rtp.2.1
-  have own : ∀ p, σ.own p → ¬ WP Sc m0 p := fun p ho hw ↦ hw.elim (fun hw ↦ h.rtp.2.2.2.1 p hw ho) fun hw ↦ h.pOwn p (word_in hw) ho
-  have hfull : ∀ {d : DataMem}, SameOutside m0.dmem d (WP Sc m0) → Full d := fun hs ↦
-    ⟨hf.bump.of_agree fun i h8 ↦ hs _ (own _ (hi.ownBump i (by omega))), hf.thr.of_agree fun i h8 ↦ hs _ (own _ (hi.ownThr h8))⟩
+/-- **The setup at its first `malloc`**: what its code needs of the state after the call. -/
+def AtFirst (rt : Runtime) (Sc : Nat) (σ : RtState) (kc : Nat) (m0 : MachineData) (st : MachineState) : Prop :=
+  st.pc = Kraken.label! "malloc" ∧ retOf st.data = Host.addrOf (kc + 35) ∧ ∃ (m1 : MachineData) (c P : BitVec 64), ClosurePre rt Sc σ c P 2 m1 ∧ rspOf st.data = fb m1 ∧ Kept m1.dmem st.data.dmem ∧
+    (st.data.regs.get64 .r13).toNat ≤ (rspOf m0).toNat ∧ ∀ q, scratchRet m1 (Sc + 736) q → WP Sc m0 q
+
+/-- **From the setup's entry to its first `malloc`.** -/
+theorem to_firstP {kc ko : Nat} (hp : NativeRustcX64.Placed codeE k) (hp' : NativeRustcX64.Placed codeL kc) (hq : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code ko) (hP : addrOf poolLabel ≠ 0) (h : Entry rt Sc σ 2 tb m0) :
+    Eventually (OnlyW (WP Sc m0)) (fun st ↦ AtFirst rt Sc σ kc m0 st ∧ SameOutside m0.dmem st.data.dmem (WP Sc m0)) ⟨m0, Host.addrOf (k + 0)⟩ := by
   refine (sameW (to_closureP hp hq h)).bindR fun st1 ⟨⟨hpc1, hk, hc, h13⟩, hs1⟩ ↦ ?_
   have hW : ∀ q, scratchRet st1.data (Sc + 736) q → WP Sc m0 q := fun q hq ↦ .inl (hk.stack q hq)
   have hR := r0 h.rtp
@@ -236,17 +235,15 @@ theorem pool_full {B kc ko kl : Nat} (hp : NativeRustcX64.Placed codeE k) (hp' :
   obtain ⟨d1, q1⟩ := st1
   simp only at hpc1
   rw [hpc1, show Kraken.label! poolOnceClosureLabel = Host.addrOf (kc + 0) from hp'.label (j := 0) rfl]
-  refine (sameW (to_mallocP hp' hc hP hW hcW)).bindR fun st2 ⟨⟨hpc2, hret2, hsp2, hk2, h13b⟩, hs2⟩ ↦ ?_
-  have hfb := fb_noWrap hc.rtp
-  have hmp := fb_mapped hc.rtp fun q _ hq ↦ hk2 q hq
-  have s2 : StackOk st2.data 0 := by
-    refine ⟨Nat.zero_le _, ?_, fun i hi ↦ ?_⟩
-    · rw [hsp2]
-      unfold NoWrap at hfb
-      omega
-    · rw [hsp2, show fb d1 - BitVec.ofNat 64 0 = fb d1 from BitVec.sub_zero _]
-      exact hmp i (by omega)
-  refine (malloc_full hl (hfull fun p hp ↦ (hs2 p hp).trans (hs1 p hp)) s2 hpc2 rfl).bindR fun st3 ⟨hpc3, hsp3, hd3, ha3, h13c, _⟩ ↦ ?_
+  exact (sameW (to_mallocP hp' hc hP hW hcW)).bindR fun st2 ⟨⟨hpc2, hret2, hsp2, hk2, h13b⟩, hs2⟩ ↦
+    .done _ ⟨⟨hpc2, hret2, d1, _, _, hc, hsp2, hk2, (congrArg BitVec.toNat h13b).trans_le h13, hW⟩, fun p hp ↦ (hs2 p hp).trans (hs1 p hp)⟩
+
+/-- **From the return of a refused first `malloc` to `raw_vec::handle_error`.** -/
+theorem from_refusedP {kc : Nat} {st st3 : MachineState} (hp' : NativeRustcX64.Placed codeL kc) (hSc : 64 ≤ Sc) (h : AtFirst rt Sc σ kc m0 st) (hpc3 : st3.pc = retOf st.data) (hsp3 : rspOf st3.data = rspOf st.data + 8#64)
+    (hd3 : st3.data.dmem = st.data.dmem) (ha3 : st3.data.regs.get64 .rax = 0#64) (h13c : st3.data.regs.get64 .r13 = st.data.regs.get64 .r13) :
+    Eventually (OnlyW (WP Sc m0)) (fun st ↦ st.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg st.data .rdi = 8#64 ∧ (st.data.regs.get64 .r13).toNat ≤ (rspOf m0).toNat ∧
+      ∀ p, InRange (rspOf st.data - 64#64) 64 p → WP Sc m0 p) st3 := by
+  obtain ⟨-, hret2, d1, _, _, hc, hsp2, hk2, h13, hW⟩ := h
   have hwf := frame_wf hc.rtp (d := st3.data) (fun q _ hq ↦ hd3 ▸ hk2 q hq) (Host.addrOf (kc + 743)).toBitVec
   refine walkE0 hp' cF hwf (fun x hw ↦ ?_) (fun lf hlf ↦ ?_) (hpc3.trans hret2) ?_ fun lf hlf st' hh ↦ ?_
   · obtain ⟨r, b, n, hreg, hnr, i, hi, rfl⟩ := hw
@@ -261,9 +258,31 @@ theorem pool_full {B kc ko kl : Nat} (hp : NativeRustcX64.Placed codeE k) (hp' :
     exact (hsp3.trans (congrArg (· + 8#64) hsp2)).trans (rsp8 rfl).symm
   · simp only [List.mem_singleton] at hlf
     subst hlf
-    refine .done _ ⟨hh.2.2.1, hh.1.regs .rdi (.lit 8) rfl, by rw [hh.1.regs .r13 (.reg .r13) rfl]; exact (congrArg BitVec.toNat (h13c.trans h13b)).trans_le h13, fun p hp ↦ hW p ?_⟩
+    refine .done _ ⟨hh.2.2.1, hh.1.regs .rdi (.lit 8) rfl, by rw [hh.1.regs .r13 (.reg .r13) rfl]; exact (congrArg BitVec.toNat h13c).trans_le h13, fun p hp ↦ hW p ?_⟩
     have h3 : rspOf st'.data = fb d1 := (hh.1.regs .rsp (.ptr 0 0) rfl).trans (BitVec.add_zero _)
     exact below_fb hc.rtp hSc (h3 ▸ hp)
+
+/-- **`POOL`'s setup with a full heap is at `raw_vec::handle_error`** at its first allocation, with its layout's alignment in RDI. Up to there each step writes only `WP`, and the 64 bytes below RSP are in it. -/
+theorem pool_full {B kc ko kl : Nat} (hp : NativeRustcX64.Placed codeE k) (hp' : NativeRustcX64.Placed codeL kc) (hq : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code ko)
+    (hl : NativeRustcX64.Placed lib0 kl) (hP : addrOf poolLabel ≠ 0) (h : Entry (wrt B) Sc σ 2 tb m0) (hf : Full m0.dmem) (hSc : 64 ≤ Sc) :
+    Eventually (OnlyW (WP Sc m0)) (fun st ↦ st.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg st.data .rdi = 8#64 ∧ (st.data.regs.get64 .r13).toNat ≤ (rspOf m0).toNat ∧
+      ∀ p, InRange (rspOf st.data - 64#64) 64 p → WP Sc m0 p) ⟨m0, Host.addrOf (k + 0)⟩ := by
+  obtain ⟨_, hi⟩ := h.rtp.2.1
+  have own : ∀ p, σ.own p → ¬ WP Sc m0 p := fun p ho hw ↦ hw.elim (fun hw ↦ h.rtp.2.2.2.1 p hw ho) fun hw ↦ h.pOwn p (word_in hw) ho
+  have hfull : ∀ {d : DataMem}, SameOutside m0.dmem d (WP Sc m0) → Full d := fun hs ↦
+    ⟨hf.bump.of_agree fun i h8 ↦ hs _ (own _ (hi.ownBump i (by omega))), hf.thr.of_agree fun i h8 ↦ hs _ (own _ (hi.ownThr h8))⟩
+  refine (to_firstP hp hp' hq hP h).bindR fun st2 ⟨hA, hs2⟩ ↦ ?_
+  obtain ⟨hpc2, -, d1, _, _, hc, hsp2, hk2, -⟩ := id hA
+  have hfb := fb_noWrap hc.rtp
+  have hmp := fb_mapped hc.rtp fun q _ hq ↦ hk2 q hq
+  have s2 : StackOk st2.data 0 := by
+    refine ⟨Nat.zero_le _, ?_, fun i hi ↦ ?_⟩
+    · rw [hsp2]
+      unfold NoWrap at hfb
+      omega
+    · rw [hsp2, show fb d1 - BitVec.ofNat 64 0 = fb d1 from BitVec.sub_zero _]
+      exact hmp i (by omega)
+  exact (malloc_full hl (hfull hs2) s2 hpc2 rfl).bindR fun st3 ⟨hpc3, hsp3, hd3, ha3, h13c, _⟩ ↦ from_refusedP hp' hSc hA hpc3 hsp3 hd3 ha3 h13c
 
 end Run
 

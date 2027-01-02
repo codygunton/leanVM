@@ -242,6 +242,11 @@ theorem trace_hostL {tls : BitVec 64} (s : MachineState) : ∃ r, @DispKit.Trace
 /-- The stub of `__tls_get_addr` holds its contract also where a directive of the program is data. -/
 theorem stub_hostL {tls : BitVec 64} (n : Nat) : @PltJmp (DispKit.cutHost (hostL tls) n) "__tls_get_addr" := @Meets.plt (DispKit.cutHost (hostL tls) n) _ _ _ (@Meets.mask (hostL tls) _ _ _ meetsM _)
 
+/-- **A host with `host2`'s labels and addresses where the outer premises hold**, with the code of `segments::run` at the same places, the stub, and an execution from each state. -/
+theorem host_met {tls : BitVec 64} {off : Nat} (hF : @EventsLinked host2 pinnedFns off) : ∃ (K : Host) (_ : HostSameAt ExecuteMem.code K host2), @OuterMet K (wrt 1312) 1312 53200 tls (tls + @addrOf (@instLabelsOfHost host2) workerIdDtpoffLabel) off ∧
+    (∀ k, @NativeRustcX64.Placed host2 SegmentsRun.code k → @NativeRustcX64.Placed K SegmentsRun.code k) ∧ (∀ n, @PltJmp (DispKit.cutHost K n) "__tls_get_addr") ∧ ∀ s, ∃ r, @DispKit.Trace K r ∧ r 0 = s :=
+  ⟨hostL tls, same_hostL, outer_met hF, fun _ ↦ placedM_at (f := ProverAsm.Witness.Place.Execute4.fSegmentsRun) (ProverAsm.Witness.Place.Lists.in_Execute4 (by simp [ProverAsm.Witness.Place.Execute4.fns])), stub_hostL, trace_hostL⟩
+
 end
 
 /-! ## The premises -/
@@ -264,12 +269,12 @@ theorem warm_met : ∃ (_ : Host) (rt : Runtime) (libcStack workerStack : Nat) (
     obtain rfl : B = 1312 := by rw [h] at hB; exact hB
     exact h
   obtain ⟨w1, w2, w3, w4, w5, w6⟩ := warm_of R E H S
-  have O := outer_met (tls := tls) R.linked
-  have Q := same_hostL (tls := tls)
-  obtain ⟨kw, hkw⟩ := @EventsLinked.segRun (hostL tls) _ _ O.linked ExecuteRunClosure0.code (List.mem_append_right _ (.head _))
-  obtain ⟨r, hr, h0⟩ := trace_hostL (tls := tls) (machine (call2 c σ0 d0) 2006 d)
-  refine ⟨hostL tls, wrt 1312, 1312, 53200, tls, _, off, O, (call2 c σ0 d0).to Q.toHostSame, kw, St 0, St 0, St 5, pred, 22, ems 5, blV, ownV ++ [], σ, _, machine (call2 c σ0 d0) 2006 d, obA, _, [outK 5, outK 13], r, _, l,
-    ⟨R.threads, rfl⟩, hr, h0, R.base, hrt, (congrFun E.ok.so.threads.1 0).trans R.tls0, ProverAsm.Witness.ColdLib.placedM_at (f := ProverAsm.Witness.Place.Execute4.fSegmentsRun) segs_fn (E.lib R).2.placed, hkw, ?_, ⟨_, ExecOnce.topoEnv_to Q.toHostSame⟩, ?_, loop_room, ?_, hb ▸ segs_run, ?_⟩
+  obtain ⟨K, Q, O, hseg, -, htr⟩ := host_met (tls := tls) R.linked
+  let _ : Host := ProverAsm.Witness.ColdLib.host2
+  obtain ⟨kw, hkw⟩ := @EventsLinked.segRun K _ _ (@OuterMet.linked K _ _ _ _ _ _ O) ExecuteRunClosure0.code (List.mem_append_right _ (.head _))
+  obtain ⟨r, hr, h0⟩ := htr (machine (call2 c σ0 d0) 2006 d)
+  refine ⟨K, wrt 1312, 1312, 53200, tls, _, off, O, (call2 c σ0 d0).to Q.toHostSame, kw, St 0, St 0, St 5, pred, 22, ems 5, blV, ownV ++ [], σ, _, machine (call2 c σ0 d0) 2006 d, obA, _, [outK 5, outK 13], r, _, l,
+    ⟨R.threads, rfl⟩, hr, h0, R.base.trans (congrArg id Q.tp).symm, hrt, (congrFun E.ok.so.threads.1 0).trans R.tls0, hseg _ (E.lib R).2.placed, hkw, ?_, ⟨_, ExecOnce.topoEnv_to Q.toHostSame⟩, ?_, loop_room, ?_, hb ▸ segs_run, ?_⟩
   · rw [CallFacts.hostSame _ _ Q]
     exact callFacts R E
   · rw [ShortTexts.hostSame _ _ Q.toHostSame]
@@ -294,15 +299,16 @@ theorem launch_goes_met : ∃ (H : Host) (rt : Runtime) (libcStack workerStack :
     obtain ⟨B, h⟩ := R.rt
     obtain rfl : B = 1312 := by rw [h] at hB; exact hB
     exact h
-  have Q := same_hostL (tls := tls)
-  refine ⟨hostL tls, wrt 1312, 1312, 53200, tls, _, off, outer_met R.linked, (call2 c σ0 d0).to Q.toHostSame, St 0, St 0, St 5, pred, 22, ⟨(call2 c σ0 d0).m0, Host.addrOf (call2 c σ0 d0).k⟩, hT, stub_hostL _, R.base, hrt, (congrFun E.ok.so.threads.1 0).trans R.tls0,
-    by show 1312 + 3344 ≤ c.S; rw [R.stack]; omega, ProverAsm.Witness.ColdLib.placedM_at (f := ProverAsm.Witness.Place.Execute4.fSegmentsRun) segs_fn (E.lib R).2.placed, ?_, loopBy0, .inl ⟨?_, ?_, rfl, rfl, (ProverAsm.Witness.ColdLib.addrM _).symm⟩, first,
+  obtain ⟨K, Q, O, hseg, hplt, -⟩ := host_met (tls := tls) R.linked
+  let _ : Host := ProverAsm.Witness.ColdLib.host2
+  refine ⟨K, wrt 1312, 1312, 53200, tls, _, off, O, (call2 c σ0 d0).to Q.toHostSame, St 0, St 0, St 5, pred, 22, ⟨(call2 c σ0 d0).m0, Host.addrOf (call2 c σ0 d0).k⟩, hT, hplt _, R.base.trans (congrArg id Q.tp).symm, hrt, (congrFun E.ok.so.threads.1 0).trans R.tls0,
+    by show 1312 + 3344 ≤ c.S; rw [R.stack]; omega, hseg _ (E.lib R).2.placed, ?_, loopBy0, .inl ⟨?_, ?_, rfl, rfl, (congrFun Q.addr _).symm⟩, first,
     by show prep _ c.threads _ _; rw [R.threads]; exact ready⟩
   · rw [CallFacts.hostSame _ _ Q]
     exact callFacts R E
   · rw [Leave.StartPre.hostSame _ _ Q]
     exact (E.lib R).1
-  · show @PoolRest (hostL tls) ((call2 c σ0 d0).to Q.toHostSame) (call2 c σ0 d0).σ0 (call2 c σ0 d0).tb0 (call2 c σ0 d0).bl0 (call2 c σ0 d0).m0.dmem
+  · show @PoolRest K ((call2 c σ0 d0).to Q.toHostSame) (call2 c σ0 d0).σ0 (call2 c σ0 d0).tb0 (call2 c σ0 d0).bl0 (call2 c σ0 d0).m0.dmem
     rw [PoolRest.hostSame _ _ Q.toHostSame]
     exact S.site.rest S.clear E.ok.links (by rw [hT]; decide)
 

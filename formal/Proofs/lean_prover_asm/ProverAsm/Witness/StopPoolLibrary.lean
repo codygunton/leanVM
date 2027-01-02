@@ -4,9 +4,10 @@ public import ProverAsm.Runtime.LibcWitness.Threads.Cold
 public import ProverAsm.Witness.EntryProve
 public import ProverAsm.Witness.PoolLibrary
 public import ProverAsm.Witness.StopLib
+public import ProverAsm.Witness.StopLibFacts
+public import ProverX64V3Clmul.Runtime.LibraryAnswers
 import ProverAsm.Runtime.LibcWitness.AnyHost
 import ProverAsm.Runtime.LibcWitness.Threads.Refuse
-import ProverAsm.Witness.StopLibFacts
 import ProverAsm.Heavy
 
 /-!
@@ -32,16 +33,19 @@ attribute [local instance high] instLabelsOfHost
 
 attribute [local instance high] hostS
 
+/-- **The code of the setup's closure, at `kl`, and of all that it calls**, on a host with each of `setupFns`. -/
+theorem loop_of [Host] {kl : Nat} (hl : NativeRustcX64.Placed ProverX64V3Clmul.Pool.ParallelPoolClosure02.code kl) (h : ∀ {f : Fn}, f ∈ setupFns → ∃ k, NativeRustcX64.Placed f.code k) : LoopPlaced kl :=
+  ⟨hl,
+    ⟨h (f := Place.Runtime1.fThreadNew) (List.mem_append_left _ (by simp [Place.Runtime1.fns])),
+      h (f := Place.Runtime1.fCStringFromVec) (List.mem_append_left _ (by simp [Place.Runtime1.fns])),
+      h (f := Place.Isa1.fRawVecInnerFinishGrow) (List.mem_append_right _ (List.mem_append_left _ (by simp [Place.Isa1.fns]))),
+      h (f := Place.Runtime1.fRegister) (List.mem_append_left _ (by simp [Place.Runtime1.fns])),
+      h (f := Place.Runtime1.fSpawnHooksDrop) (List.mem_append_left _ (by simp [Place.Runtime1.fns]))⟩,
+    fmt_of h, h (f := Place.Runtime1.fGetenv0) (List.mem_append_left _ (by simp [Place.Runtime1.fns]))⟩
+
 /-- **The code of the setup's closure is on the host**, with all that it calls. -/
-theorem loopS : ∃ kl, LoopPlaced kl := by
-  obtain ⟨kl, h⟩ := placedS (f := Place.Pool1.fParallelPoolClosure02) (inPool1 _ (by simp [Place.Pool1.fns]))
-  exact ⟨kl, h,
-    ⟨placedS (f := Place.Runtime1.fThreadNew) (inRuntime1 _ (by simp [Place.Runtime1.fns])),
-      placedS (f := Place.Runtime1.fCStringFromVec) (inRuntime1 _ (by simp [Place.Runtime1.fns])),
-      placedS (f := Place.Isa1.fRawVecInnerFinishGrow) (inIsa1 _ (by simp [Place.Isa1.fns])),
-      placedS (f := Place.Runtime1.fRegister) (inRuntime1 _ (by simp [Place.Runtime1.fns])),
-      placedS (f := Place.Runtime1.fSpawnHooksDrop) (inRuntime1 _ (by simp [Place.Runtime1.fns]))⟩,
-    fmtS, placedS (f := Place.Runtime1.fGetenv0) (inRuntime1 _ (by simp [Place.Runtime1.fns]))⟩
+theorem loopS : ∃ kl, LoopPlaced kl :=
+  (placedS (f := Place.Pool1.fParallelPoolClosure02) (inPool1 _ (by simp [Place.Pool1.fns]))).imp fun _ hl ↦ loop_of hl fun h ↦ placedS (setup_in h)
 
 /-- `POOL` is not at the address `0`. -/
 theorem poolS_ne : addrOf poolLabel ≠ 0 := by
@@ -61,6 +65,25 @@ theorem spawnS {B Sp S0 Sw lib : Nat} (hs : StackLeft (wrt B) Sp Sw lib) (off : 
   obtain ⟨_, hge⟩ := getenv_in
   obtain ⟨_, hst⟩ := start_in
   exact ⟨spawnLibc_threads a1 a2 a3 a5 a6 a7, create_refuses a8, getenv_unset hge _, hs, start_refused hst⟩
+
+/-- **The code of `POOL`'s setup, without the C library's**: the pinned functions, the closure's at `kl`, and the functions about threads and the environment. -/
+structure PoolPieces [Host] (kl : Nat) : Prop where
+  entry : ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Pool.ParallelPoolClosure0.code k
+  once : ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code k
+  loop : LoopPlaced kl
+  threads : (∃ i, NativeRustcX64.Placed attrInitCode i) ∧ (∃ i, NativeRustcX64.Placed attrStackCode i) ∧ (∃ i, NativeRustcX64.Placed attrDestroyCode i) ∧ (∃ i, NativeRustcX64.Placed sysconfCode i) ∧
+    (∃ i, NativeRustcX64.Placed dlsymCode i) ∧ (∃ i, NativeRustcX64.Placed minStackCode i) ∧ ∃ i, NativeRustcX64.Placed createCode i
+  getenv : ∃ i, NativeRustcX64.Placed getenvCode i
+  start : ∃ i, NativeRustcX64.Placed startCode i
+
+/-- **The premises on `POOL`'s setup, beside a library that answers.** -/
+theorem poolLibrary_beside [Host] {rt : Runtime} {tb : BitVec 64} {kl : Nat} (T : PoolPieces kl) (L : ∀ S, ProverX64V3Clmul.DispKit.LibraryAnswers rt S tb) (hplt : PltJmp "__tls_get_addr") (hP : addrOf poolLabel ≠ 0) (h1 : 1312 ≤ rt.budget)
+    (h2 : rt.budget ≤ 2096688) (off : Nat) : ∃ Sp S0 k0 k1 St lib, PoolLibrary rt Sp S0 k0 k1 kl St lib tb off refAttrs noKeys StartRefused := by
+  obtain ⟨⟨k0, e0⟩, ⟨k1, e1⟩, hl, ⟨⟨_, a1⟩, ⟨_, a2⟩, ⟨_, a3⟩, ⟨_, a5⟩, ⟨_, a6⟩, ⟨_, a7⟩, ⟨_, a8⟩⟩, ⟨_, hge⟩, ⟨_, hst⟩⟩ := T
+  have C := fun S ↦ ((L S).contracts hplt).1
+  exact ⟨416, 16, k0, k1, rt.budget, 0, by show 416 + 736 + onceFrame + 48 ≤ _; have : onceFrame = 112 := rfl; omega, e0, e1, hl, hP,
+    ⟨spawnLibc_threads a1 a2 a3 a5 a6 a7, create_refuses a8, getenv_unset hge _, ⟨Nat.le_refl _, by unfold threadStack; omega⟩, start_refused hst⟩, by decide, by decide,
+    (C _).malloc, (C _).realloc, (C _).memalign, (C _).memcpy, (C _).cxa, (C _).tls, hplt⟩
 
 /-- **The premises on `POOL`'s setup hold together on `hostS`**, for each place `kl` of the closure's code and all stacks that fit: `S0` for a call of the library, `Sp` for the closure's callees, `Sw` for a job. -/
 theorem poolLibrary_stacks {B Sp S0 Sw lib kl : Nat} (hl : LoopPlaced kl) (h1 : S0 + 400 ≤ Sp) (h2 : 416 ≤ Sp) (h3 : initStack Sp ≤ B)

@@ -222,6 +222,41 @@ theorem stopRun_of [H : Host] {W : BitVec 64 → Prop} {m0 : MachineData} {e : I
     · exact .inr (hP' _ hp).2
     · exact .inl (chain_off hE hc h2)
 
+/-- **The same run where the allocation is a call of a C library beside the program**, whose one answer to the call at `s` is `g s`. -/
+theorem stopRun_call [H : Host] {W : BitVec 64 → Prop} {m0 : MachineData} {e : Int64} {k0 k1 k2 k3 k4 : Nat} {A A' P P' : MachineState → Prop} {g : MachineState → MachineState} (hE : EndsPlaced) (hc : ChainPlaced k0 k1 k2 k3 k4) (ha : AbortApart)
+    (hlib : ∀ a, Ends a → ¬ Host.library.entry a) (hb : m0.fsBase = Host.tp) (h : Eventually (OnlyW W) A ⟨m0, e⟩) (h' : Eventually (@NativeRustcX64.step1 (H.mask (AtBad Ends)) (@Host.exe (H.mask (AtBad Ends)))) A' ⟨m0, e⟩)
+    (hA : ∀ s, A s ∨ A' s → Host.library.entry s.pc ∧ ∀ t, Host.library.ans s t → t = g s) (hg : ∀ s, (g s).data.dmem = s.data.dmem ∧ (g s).data.fsBase = s.data.fsBase)
+    (k : ∀ s, A s → Eventually (OnlyW W) P (g s)) (k' : ∀ s, A' s → Eventually (@NativeRustcX64.step1 (H.mask (AtBad Ends)) (@Host.exe (H.mask (AtBad Ends)))) P' (g s))
+    (hP : ∀ st, P st → ProverX64V3Clmul.Runtime.AllocAbort st) (hW : ∀ st, P st → ∀ p, InRange (rspOf st.data - 64#64) 64 p → W p)
+    (hP' : ∀ st, P' st → ProverX64V3Clmul.Runtime.AllocAbort st ∧ st.pc = Kraken.label! rawVecHandleErrorLabel ∧ (reg st.data .r13).toNat - (reg st.data .rbp).toNat < 2 ^ 56) : FirstStop W ⟨m0, e⟩ := by
+  have next : ∀ {p st : MachineState}, A p ∨ A' p → Runs Host.exe p st → st = p ∨ Runs Host.exe (g p) st := fun hp hr ↦ by
+    cases hr with
+    | refl => exact .inl rfl
+    | step _ _ h3 h4 =>
+      have e := h3 (· = g _) (.inl (hA _ hp))
+      subst e
+      exact .inr h4
+  refine ⟨fun st hr ↦ ?_, fun st hr ↦ ?_⟩
+  · rcases runs_past h hr with h1 | ⟨p, ⟨hp, h1⟩, hr'⟩
+    · exact h1
+    rcases next (.inl hp) hr' with rfl | hr'
+    · exact h1
+    rcases runs_past (k p hp) hr' with h2 | ⟨q, ⟨hq, h2⟩, hr2⟩ <;> rw [(hg p).1] at h2
+    · exact fun x hx ↦ (h2 x hx).trans (h1 x hx)
+    rcases abort_runs hc ha.1 ha.2.1 ha.2.2 (hP q hq) hr2 with rfl | h3
+    · exact fun x hx ↦ (h2 x hx).trans (h1 x hx)
+    · exact fun x hx ↦ ((h3.at hc).2 x fun hy ↦ hx (hW q hq x hy)).trans ((h2 x hx).trans (h1 x hx))
+  · rcases each_state (I := fun s ↦ ¬ Ends s.pc) (eventually_shut hlib hb h') hr with h1 | ⟨p, hp, hr'⟩
+    · exact .inl h1
+    have hbp : (g p).data.fsBase = Host.tp := (hg p).2.trans ((runs_base hr').symm.trans ((runs_base hr).trans hb))
+    rcases next (.inr hp) hr' with rfl | hr'
+    · exact .inl fun hx ↦ hlib _ hx (hA _ (.inr hp)).1
+    rcases each_state (I := fun s ↦ ¬ Ends s.pc) (eventually_shut hlib hbp (k' p hp)) hr' with h1 | ⟨q, hq, hr2⟩
+    · exact .inl h1
+    rcases abort_runs hc ha.1 ha.2.1 ha.2.2 (hP' q hq).1 hr2 with rfl | h2
+    · exact .inr (hP' _ hq).2
+    · exact .inl (chain_off hE hc h2)
+
 /-- **Each state of the run of `TOPOLOGY`'s setup with a full heap.** -/
 theorem topology_states [H : Host] {B Sc : Nat} {σ : RtState} {m0 : MachineData} {k k' kp ko kl k0 k1 k2 k3 k4 : Nat} (hp : Placed codeI k) (hp' : Placed codeC k') (hpp : Placed codeP kp)
     (hq : Placed ProverX64V3Clmul.Isa.OnceCall.code ko) (hl : Placed lib0 kl) (hE : EndsPlaced) (hch : ChainPlaced k0 k1 k2 k3 k4) (ha : AbortApart)

@@ -90,15 +90,13 @@ private theorem three_ne {x : BitVec 64} (h : x = 3#64) : x.setWidth 32 ≠ -1#3
   rw [h]
   decide
 
-/-- **`TopoLibc`** for the kernel's functions. -/
-theorem topoLibc_of (hdf : DfKept) {N : Names} (hp : KernelPlaced N) (S : Nat) (e : BitVec 64) : TopoLibc rt S e := by
-  have z : ∀ {l : Label}, l ∈ zeroLabels → ∀ {σ : RtState} {m : MachineData}, CallPre rt S σ m → Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ st'.data.dmem = m.dmem ∧
+/-- **`TopoLibc`** from the kernel's functions beside `read`, and the contract of the system call `statx`. -/
+theorem topoLibc_parts (hdf : DfKept) (hp : ∀ l ∈ zeroLabels, l ≠ "read" → ∃ k, NativeRustcX64.Placed (zeroCode l) k) (hs : ∃ k, NativeRustcX64.Placed Threads.sysconfCode k) {S : Nat} {e : BitVec 64} (hx : StatxSyscallSpec rt S e) : TopoLibc rt S e := by
+  have z : ∀ {l : Label}, l ∈ zeroLabels ∧ l ≠ "read" → ∀ {σ : RtState} {m : MachineData}, CallPre rt S σ m → Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ st'.data.dmem = m.dmem ∧
       Saved m st'.data ∧ reg st'.data .rax = 0#64 ∧ st'.data.df = false) ⟨m, Kraken.label! l⟩ := fun hl _ _ h ↦ by
-    obtain ⟨_, hz⟩ := hp.zero _ hl
+    obtain ⟨_, hz⟩ := hp _ hl.1 hl.2
     exact zero_run hdf hz h
-  obtain ⟨_, hs⟩ := hp.sysconf
-  obtain ⟨_, hl⟩ := hp.libc
-  have hy : NativeRustcX64.Placed syscallCode _ := ProverX64V3Clmul.Trace.Append.Placed.infix hl (in_libc (i := 16) (b := sysc) rfl) (by simp [syscallCode])
+  obtain ⟨_, hs⟩ := hs
   exact {
     affinity := fun σ ↦ onRuns_of fun m h ↦ (z (by simp [zeroLabels]) h.1).mono fun _ ⟨h1, h2, h3, h4, _, h6⟩ ↦ ⟨h1, h2, once_ok h.1 h3 h4 h6⟩
     sysconf := fun σ ↦ onRuns_of fun m h ↦ (fn_run (b := sc0) hdf hs rfl e_sc0 rfl rfl rfl (by decide) h.1).mono fun _ ⟨h1, h2, h3, h4, _, h6⟩ ↦ ⟨h1, h2, once_ok h.1 h3 h4 h6⟩
@@ -107,7 +105,13 @@ theorem topoLibc_of (hdf : DfKept) {N : Names} (hp : KernelPlaced N) (S : Nat) (
     fstat64 := fun σ ↦ onRuns_of fun m h ↦ (z (by simp [zeroLabels]) h.1).mono fun _ ⟨h1, h2, h3, h4, _, h6⟩ ↦ ⟨h1, h2, once_ok h.1 h3 h4 h6⟩
     stat64 := fun σ ↦ onRuns_of fun m h ↦ (z (by simp [zeroLabels]) h.1).mono fun _ ⟨h1, h2, h3, h4, _, h6⟩ ↦ ⟨h1, h2, once_ok h.1 h3 h4 h6⟩
     statx := fun σ ↦ onRuns_of fun m h ↦ (z (by simp [zeroLabels]) h.2.1).mono fun _ ⟨h1, h2, h3, h4, _, h6⟩ ↦ ⟨h1, h2, once_ok h.2.1 h3 h4 h6, fun hm ↦ h3 ▸ hm⟩
-    statxSys := fun σ ↦ onRuns_of fun m h ↦ (fn_run (b := sy0) hdf hy rfl e_sy0 rfl rfl rfl (by decide) h.1).mono fun _ ⟨h1, h2, h3, h4, _, h6⟩ ↦ ⟨h1, h2, once_ok h.1 h3 h4 h6, fun hm ↦ h3 ▸ hm⟩ }
+    statxSys := hx }
+
+/-- **`TopoLibc`** for the kernel's functions. -/
+theorem topoLibc_of (hdf : DfKept) {N : Names} (hp : KernelPlaced N) (S : Nat) (e : BitVec 64) : TopoLibc rt S e := by
+  obtain ⟨_, hl⟩ := hp.libc
+  have hy : NativeRustcX64.Placed syscallCode _ := ProverX64V3Clmul.Trace.Append.Placed.infix hl (in_libc (i := 16) (b := sysc) rfl) (by simp [syscallCode])
+  exact topoLibc_parts hdf (fun _ hl _ ↦ hp.zero _ hl) hp.sysconf fun σ ↦ onRuns_of fun m h ↦ (fn_run (b := sy0) hdf hy rfl e_sy0 rfl rfl rfl (by decide) h.1).mono fun _ ⟨h1, h2, h3, h4, _, h6⟩ ↦ ⟨h1, h2, once_ok h.1 h3 h4 h6, fun hm ↦ h3 ▸ hm⟩
 
 omit [Host] in
 private theorem zero_ne {x : BitVec 64} (h : x = 0#64) : x ≠ -1#64 := by

@@ -131,24 +131,30 @@ private theorem bytes_get (d : DataMem) (a : BitVec 64) (n i : Nat) (h : i < (by
 
 private theorem short_ne {n : BitVec 64} (h1 : 0 < n.toNat) (h2 : n.toNat ≤ 16) : n ≠ -1#64 ∧ n ≠ 0 := ⟨by bv_omega, by bv_omega⟩
 
-private theorem back_rsp : rspOf (back m v d).data = rspOf m + 8#64 := by
+/-- RSP at the return. -/
+theorem back_rsp : rspOf (back m v d).data = rspOf m + 8#64 := by
   show ((m.regs.set64 .rsp (rspOf m + 8#64)).set64 .rax v).get64 .rsp = _
   rw [get64_set64_ne _ _ (by decide), get64_set64_self]
 
-private theorem back_rax : reg (back m v d).data .rax = v := by
+/-- RAX at the return. -/
+theorem back_rax : reg (back m v d).data .rax = v := by
   show ((m.regs.set64 .rsp (rspOf m + 8#64)).set64 .rax v).get64 .rax = v
   exact get64_set64_self _ _ _
 
-private theorem back_saved (h : Kept m.dmem d) : Saved m (back m v d).data := by
+/-- The return has the callee-saved registers. -/
+theorem back_saved (h : Kept m.dmem d) : Saved m (back m v d).data := by
   refine ⟨fun r hr ↦ ?_, h⟩
   show ((m.regs.set64 .rsp (rspOf m + 8#64)).set64 .rax v).get64 r = _
   rw [get64_set64_ne _ _ (by rintro rfl; cases hr), get64_set64_ne _ _ (by rintro rfl; cases hr)]
 
-private theorem kept_self : Kept d d := fun _ h ↦ h
+/-- No byte goes. -/
+theorem kept_self : Kept d d := fun _ h ↦ h
 
-private theorem ret_back {Q : MachineData → MachineData → Prop} (h : Q m (back m v d).data) : Ret Q m (back m v d) := ⟨rfl, back_rsp, h⟩
+/-- It is a return. -/
+theorem ret_back {Q : MachineData → MachineData → Prop} (h : Q m (back m v d).data) : Ret Q m (back m v d) := ⟨rfl, back_rsp, h⟩
 
-private theorem hole_back : HoleKept m (back m v m.dmem).data := fun _ _ h ↦ h
+/-- It leaves the hole alone. -/
+theorem hole_back : HoleKept m (back m v m.dmem).data := fun _ _ h ↦ h
 
 private theorem effect_back {S : Nat} : NoEffectPost S m (back m v m.dmem).data := ⟨fun _ _ ↦ rfl, back_saved kept_self⟩
 
@@ -156,7 +162,8 @@ variable [Labels] {rt : Runtime} {S : Nat} {σ : RtState}
 
 private theorem post_back (h : RtPre rt S σ m) (G : BitVec 64 → Prop) : RtPost rt S σ σ G m (back m v m.dmem).data := rtPost_same h (back_saved kept_self) rfl G
 
-private theorem io_back {G : BitVec 64 → Prop} {again : MachineData → Prop} (h : CallPre rt S σ m) (ha : ¬ again (back m v m.dmem).data) : IoPostWith rt noAgain S σ G again m (back m v m.dmem).data :=
+/-- **A return of a call for bytes that writes nothing.** -/
+theorem io_back {G : BitVec 64 → Prop} {again : MachineData → Prop} (h : CallPre rt S σ m) (ha : ¬ again (back m v m.dmem).data) : IoPostWith rt noAgain S σ G again m (back m v m.dmem).data :=
   ⟨⟨σ, post_back h.1 G, fun _ h ↦ .inl h, rfl, hole_back, fun h ↦ absurd h ha⟩, h.2.1⟩
 
 private theorem null_back {n : Nat} {al : BitVec 64 → Prop} (h : RtPre rt S σ m) : Allocated rt S σ σ m (back m 0 m.dmem).data (reg (back m 0 m.dmem).data .rax) n al :=
@@ -176,7 +183,8 @@ end
 section
 variable [Labels] {rt : Runtime} {tb e : BitVec 64} {m : MachineData}
 
-private theorem malloc_ok : Fn.malloc.Ok rt tb e m (back m 0 m.dmem) := fun _ σ h ↦ ret_back ⟨⟨σ, null_back h.1⟩, h.2.2.2⟩
+/-- A `malloc` may return null. -/
+theorem malloc_refused : Fn.malloc.Ok rt tb e m (back m 0 m.dmem) := fun _ σ h ↦ ret_back ⟨⟨σ, null_back h.1⟩, h.2.2.2⟩
 
 private theorem calloc_ok : Fn.calloc.Ok rt tb e m (back m 0 m.dmem) := fun _ σ h ↦ ret_back ⟨⟨σ, null_back h.1, fun h ↦ absurd back_rax h⟩, h.2.2.2⟩
 
@@ -266,7 +274,7 @@ end
 private theorem ok_exists [Labels] {rt : Runtime} {tb e : BitVec 64} {m : MachineData} (hfree : ∀ (σ : RtState) d b, rt.Inv σ d → rt.Inv { σ with live := σ.live.erase b } d) (herr : ∀ σ d, rt.Inv σ d → ErrnoOwned σ d e) (f : Fn) :
     ∃ t, f.Ok rt tb e m t ∧ t.data.fsBase = m.fsBase := by
   cases f with
-  | malloc => exact ⟨_, malloc_ok, rfl⟩
+  | malloc => exact ⟨_, malloc_refused, rfl⟩
   | calloc => exact ⟨_, calloc_ok, rfl⟩
   | realloc => exact ⟨_, realloc_ok, rfl⟩
   | memalign => exact ⟨_, memalign_ok, rfl⟩

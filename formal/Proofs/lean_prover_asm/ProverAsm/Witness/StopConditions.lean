@@ -76,6 +76,33 @@ theorem pool_states [H : Host] {B Sc : Nat} {σ : RtState} {tb : BitVec 64} {m0 
   have h1 : (reg st.data .r13).toNat ≤ (rspOf m0).toNat := hs.2.2.1
   omega
 
+/-- **The same where the allocation is a call of a C library beside the program** that refuses a `malloc` (`back`: the return with null and the memory as it is). The heap need not be full. -/
+theorem pool_states_call [H : Host] {B Sc : Nat} {σ : RtState} {tb : BitVec 64} {m0 : MachineData} {k kc ko k0 k1 k2 k3 k4 : Nat} (hp : Placed codeE k) (hp' : Placed codeL kc)
+    (hq : Placed ProverX64V3Clmul.Isa.OnceCall.code ko) (hE : EndsPlaced) (hch : ChainPlaced k0 k1 k2 k3 k4) (ha : AbortApart)
+    (hc : ∀ F ∈ [codeE, codeL, ProverX64V3Clmul.Isa.OnceCall.code], Clear Ends F) (hP : addrOf poolLabel ≠ 0) (hlib : ∀ a, Ends a → ¬ Host.library.entry a) (hR : Host.refuses)
+    (hmal : ∀ s, s.pc = Kraken.label! "malloc" → Host.library.entry s.pc ∧ ∀ t, Host.library.ans s t → t = back s.data 0#64 s.data.dmem)
+    (hb : m0.fsBase = Host.tp) (h : Entry (wrt B) Sc σ 2 tb m0) (hSc : 64 ≤ Sc) (hr : (rspOf m0).toNat < 2 ^ 56) : FirstStop (WP Sc m0) ⟨m0, Kraken.label! poolInitLabel⟩ := by
+  rw [show Kraken.label! poolInitLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]
+  have ms : ∀ {F : List Directive} {k : Nat}, F ∈ [codeE, codeL, ProverX64V3Clmul.Isa.OnceCall.code] → Placed F k → @Placed (H.mask (AtBad Ends)) F k := fun hF hp ↦
+    hp.mask fun i hi hz ↦ hc _ hF _ hp i hi hz
+  have hm := @to_firstP (H.mask (AtBad Ends)) k (wrt B) Sc σ tb m0 kc ko (ms (by simp) hp) (ms (by simp) hp') (ms (by simp) hq) (by rw [mask_inst]; exact hP) (by rw [mask_inst]; exact h)
+  rw [mask_addrOf] at hm
+  have rb : ∀ m : MachineData, (back m 0#64 m.dmem).data.regs.get64 .rax = 0#64 ∧ (back m 0#64 m.dmem).data.regs.get64 .r13 = m.regs.get64 .r13 ∧ rspOf (back m 0#64 m.dmem).data = rspOf m + 8#64 := fun m ↦ by
+    refine ⟨?_, ?_, ?_⟩ <;> simp [back, rspOf, reg]
+  refine stopRun_call (g := fun s ↦ back s.data 0#64 s.data.dmem) hE hch ha hlib hb (to_firstP hp hp' hq hP h) (letI := H.mask (AtBad Ends); hm.step1) (fun s hs ↦ hmal s ?_) (fun _ ↦ ⟨rfl, rfl⟩)
+    (fun s hs ↦ from_refusedP hp' hSc hs.1 rfl (rb _).2.2 rfl (rb _).1 (rb _).2.1)
+    (fun s hs ↦ letI := H.mask (AtBad Ends); (from_refusedP (ms (by simp) hp') hSc hs.1 rfl (rb _).2.2 rfl (rb _).1 (rb _).2.1).step1) (fun _ h ↦ .of_raw h.1 (by rw [h.2.1]; decide) hR) (fun _ h ↦ h.2.2.2) fun st hs ↦ ?_
+  · rcases hs with hs | hs
+    · exact hs.1.1
+    · have h1 := hs.1.1
+      rw [mask_inst] at h1
+      exact h1
+  have h1 := hs.1
+  rw [mask_inst] at h1
+  refine ⟨.of_raw h1 (by rw [hs.2.1]; decide) hR, h1, ?_⟩
+  have h1 : (reg st.data .r13).toNat ≤ (rspOf m0).toNat := hs.2.2.1
+  omega
+
 attribute [local instance high] instLabelsOfHost
 attribute [local instance high] hostS
 
