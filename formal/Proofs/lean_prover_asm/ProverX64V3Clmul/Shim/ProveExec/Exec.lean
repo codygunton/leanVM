@@ -125,8 +125,8 @@ theorem pe_labels : pe[0]? = some (.label ProverX64V3Clmul.Prove.CpuProveExecuti
     pe[48]? = some (.label ".LCpuProveExecution_8") ∧ pe[56]? = some (.label ".LCpuProveExecution_11") ∧
     pe[69]? = some (.label ".LCpuProveExecution_13") := by decide +kernel
 
-/-- A part of the first 69 directives is in the program, if they are placed. -/
-theorem head_in [Host] {k a n : Nat} (hp : Placed (pe.take 69) k) (h : a + n ≤ 69) (_ : 0 < n) : (sl pe a n).IsInfixAt Host.prog (k + a) := by
+/-- A part of the first `N` directives is in the program, if they are placed. -/
+theorem head_in [Host] {k a n N : Nat} (hp : Placed (pe.take N) k) (h : a + n ≤ N) (_ : 0 < n) (hN : N ≤ 118 := by decide) : (sl pe a n).IsInfixAt Host.prog (k + a) := by
   have hl := pe_len
   refine List.isInfixAt_iff_getElem?.2 fun i hi ↦ ?_
   rw [sl_len (by omega)] at hi
@@ -136,7 +136,7 @@ theorem head_in [Host] {k a n : Nat} (hp : Placed (pe.take 69) k) (h : a + n ≤
   rw [ite_pos (by omega), ite_pos (by omega)]
 
 /-- A label among them is where it is. -/
-theorem head_label [Host] {k j : Nat} {l : Kraken.Label} (hp : Placed (pe.take 69) k) (hj : j < 69) (h : pe[j]? = some (.label l)) : Kraken.label! l = Host.addrOf (k + j) :=
+theorem head_label [Host] {k j N : Nat} {l : Kraken.Label} (hp : Placed (pe.take N) k) (hj : j < N) (h : pe[j]? = some (.label l)) : Kraken.label! l = Host.addrOf (k + j) :=
   hp.label (by rw [List.getElem?_take, ite_pos hj]; exact h)
 
 /-- **The entry's block**, then `Err(UnconstrainedReads)`'s. -/

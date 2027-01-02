@@ -246,6 +246,10 @@ set_option Elab.async false
 /-- **Each function of `proverFunctions` is in the program.** -/
 def ListPlaced [Host] : Prop := ∀ f ∈ proverFunctions, ∃ k, Placed f.2 k
 
+/-- **Each function of `proverFunctions` but two is in the program**: the pool's `drain` (place 10 of directory 8) and `prove_execution` (place 1 of directory 9). This holds too at a host with data at the entry of `drain` and at a place in `prove_execution`. -/
+structure ListPlacedBut [Host] : Prop where
+  at_ : ∀ {a b : Nat} {dir : List (String × Program)} {l : String} {F : Program}, proverDirs[a]? = some dir → dir[b]? = some (l, F) → (a, b) ≠ (8, 10) → (a, b) ≠ (9, 1) → ∃ k, Placed F k
+
 /-- **Each function of `proverFunctionsMain`, those of `proverFunctionsMore` but the last (`proverFunctionsAside`), is in
 the program.** -/
 def MorePlaced [Host] : Prop := ∀ f ∈ proverFunctionsMain, ∃ k, Placed f.2 k
@@ -263,6 +267,12 @@ public section
 
 variable [Host]
 
+/-- The whole list has them. -/
+theorem ListPlaced.but (h : ListPlaced) : ListPlacedBut where
+  at_ ha hb _ _ := h (_, _) (List.mem_flatten.mpr ⟨_, List.mem_of_getElem? ha, List.mem_of_getElem? hb⟩)
+
+instance : Coe ListPlaced ListPlacedBut := ⟨ListPlaced.but⟩
+
 /-- The second list has these functions. -/
 theorem MorePlaced.layout (h : MorePlaced) : LayoutMorePlaced where
   dropMap := h (ProverX64V3Clmul.Verifier.MapBTreeMap.entryLabel, ProverX64V3Clmul.Verifier.MapBTreeMap.code) (by
@@ -274,27 +284,27 @@ theorem MorePlaced.layout (h : MorePlaced) : LayoutMorePlaced where
     simp only [proverFunctionsMain, List.mem_cons, true_or, or_true])
 
 /-- The function at place `b` of the directory at place `a`. -/
-private theorem placed_at (h : ListPlaced) (a : Nat) {b : Nat} {dir : List (String × Program)} {l : String}
-    {F : Program} (ha : proverDirs[a]? = some dir) (hb : dir[b]? = some (l, F)) : ∃ k, Placed F k :=
-  h (l, F) (List.mem_flatten.mpr ⟨dir, List.mem_of_getElem? ha, List.mem_of_getElem? hb⟩)
+private theorem placed_at (h : ListPlacedBut) (a : Nat) {b : Nat} {dir : List (String × Program)} {l : String}
+    {F : Program} (ha : proverDirs[a]? = some dir) (hb : dir[b]? = some (l, F)) (h1 : (a, b) ≠ (8, 10)) (h2 : (a, b) ≠ (9, 1)) : ∃ k, Placed F k :=
+  h.at_ ha hb h1 h2
 
-private theorem busAt (h : ListPlaced) (b : Nat) {l : String} {F : Program} (hb : busFns[b]? = some (l, F)) :
-    ∃ k, Placed F k := placed_at h 0 rfl hb
+private theorem busAt (h : ListPlacedBut) (b : Nat) {l : String} {F : Program} (hb : busFns[b]? = some (l, F)) :
+    ∃ k, Placed F k := placed_at h 0 rfl hb (by simp) (by simp)
 
-private theorem isaAt (h : ListPlaced) (b : Nat) {l : String} {F : Program} (hb : isaFns[b]? = some (l, F)) :
-    ∃ k, Placed F k := placed_at h 4 rfl hb
+private theorem isaAt (h : ListPlacedBut) (b : Nat) {l : String} {F : Program} (hb : isaFns[b]? = some (l, F)) :
+    ∃ k, Placed F k := placed_at h 4 rfl hb (by simp) (by simp)
 
-private theorem runtimeAt (h : ListPlaced) (b : Nat) {l : String} {F : Program} (hb : runtimeFns[b]? = some (l, F)) :
-    ∃ k, Placed F k := placed_at h 10 rfl hb
+private theorem runtimeAt (h : ListPlacedBut) (b : Nat) {l : String} {F : Program} (hb : runtimeFns[b]? = some (l, F)) :
+    ∃ k, Placed F k := placed_at h 10 rfl hb (by simp) (by simp)
 
-private theorem verifierAt (h : ListPlaced) (b : Nat) {l : String} {F : Program} (hb : verifierFns[b]? = some (l, F)) :
-    ∃ k, Placed F k := placed_at h 13 rfl hb
+private theorem verifierAt (h : ListPlacedBut) (b : Nat) {l : String} {F : Program} (hb : verifierFns[b]? = some (l, F)) :
+    ∃ k, Placed F k := placed_at h 13 rfl hb (by simp) (by simp)
 
-private theorem witnessAt (h : ListPlaced) (b : Nat) {l : String} {F : Program} (hb : witnessFns[b]? = some (l, F)) :
-    ∃ k, Placed F k := placed_at h 15 rfl hb
+private theorem witnessAt (h : ListPlacedBut) (b : Nat) {l : String} {F : Program} (hb : witnessFns[b]? = some (l, F)) :
+    ∃ k, Placed F k := placed_at h 15 rfl hb (by simp) (by simp)
 
 /-- **The code of `format!`** from the list. -/
-theorem fmtPlaced (h : ListPlaced) : FmtPlaced where
+theorem fmtPlaced (h : ListPlacedBut) : FmtPlaced where
   inner := runtimeAt h 26 rfl
   write := runtimeAt h 24 rfl
   writeStr := runtimeAt h 57 rfl
@@ -310,7 +320,7 @@ theorem fmtPlaced (h : ListPlaced) : FmtPlaced where
   u32 := runtimeAt h 22 rfl
 
 /-- **`layout_of`'s own callees** from the list and `LayoutMorePlaced`. -/
-theorem placedL (h : ListPlaced) (e : LayoutMorePlaced) : PlacedL where
+theorem placedL (h : ListPlacedBut) (e : LayoutMorePlaced) : PlacedL where
   grow := busAt h 44 rfl
   reserve := runtimeAt h 47 rfl
   finish := runtimeAt h 13 rfl
@@ -346,7 +356,7 @@ theorem placedL (h : ListPlaced) (e : LayoutMorePlaced) : PlacedL where
   sort3 := verifierAt h 58 rfl
 
 /-- **`tables()` and its callees** from the list. -/
-theorem placedT (h : ListPlaced) : PlacedT where
+theorem placedT (h : ListPlacedBut) : PlacedT where
   tables := verifierAt h 52 rfl
   keccakF := verifierAt h 16 rfl
   arith := verifierAt h 26 rfl
@@ -387,7 +397,7 @@ theorem placedT (h : ListPlaced) : PlacedT where
   format := fmtPlaced h
 
 /-- **The placed code of `layout_of`** (81 functions) from the list and `LayoutMorePlaced`. -/
-theorem layoutCode (h : ListPlaced) (e : LayoutMorePlaced) : LayoutCode where
+theorem layoutCode (h : ListPlacedBut) (e : LayoutMorePlaced) : LayoutCode where
   code := witnessAt h 15 rfl
   callees := placedL h e
   tables := placedT h
@@ -395,7 +405,7 @@ theorem layoutCode (h : ListPlaced) (e : LayoutMorePlaced) : LayoutCode where
 /-- **`layout_of` meets `LayoutOfNamed` on a linked file**, its code at `k`: each stop is at a named failed allocation. The premises are those of
 `layoutOf_linked_alloc`. -/
 theorem layoutOf_linked_named {rt : Runtime} {S Sr k : Nat} {l : Sizes} {secs : List (FlatSec Instr ConstExpr)}
-    {p q v : FlatSec Instr ConstExpr} (hp : Placed ProverX64V3Clmul.Witness.LayoutLayoutOf.code k) (h : ListPlaced) (e : LayoutMorePlaced)
+    {p q v : FlatSec Instr ConstExpr} (hp : Placed ProverX64V3Clmul.Witness.LayoutLayoutOf.code k) (h : ListPlacedBut) (e : LayoutMorePlaced)
     (E : LayoutSecs l secs p q v) (L : LayoutLib rt Sr) (hr : 176 ≤ Sr) (h1 : 2 * Sr + 5616 ≤ S) (h2 : Sr + 23040 ≤ S) (h3 : 24320 ≤ S) :
     LayoutOfNamed k rt S := layoutOf_placed_named ⟨layoutCode h e, L, E, hr, h1, h2, h3⟩ hp
 
@@ -404,14 +414,14 @@ allocation**: the functions of the first list and three of the second are
 placed (`h`, `e`), the three sections of the file are checked (`E`), the library functions meet their contracts with
 `Sr` bytes of stack (`L`), and there are `S` bytes of stack. For `1280 ≤ Sr ≤ 17424`, `S = Sr + 23040` is sufficient. -/
 theorem layoutOf_linked_alloc {rt : Runtime} {S Sr : Nat} {l : Sizes} {secs : List (FlatSec Instr ConstExpr)}
-    {p q v : FlatSec Instr ConstExpr} (h : ListPlaced) (e : LayoutMorePlaced) (E : LayoutSecs l secs p q v)
+    {p q v : FlatSec Instr ConstExpr} (h : ListPlacedBut) (e : LayoutMorePlaced) (E : LayoutSecs l secs p q v)
     (L : LayoutLib rt Sr) (hr : 176 ≤ Sr) (h1 : 2 * Sr + 5616 ≤ S) (h2 : Sr + 23040 ≤ S) (h3 : 24320 ≤ S) :
     LayoutOfAllocSpec rt S :=
   layoutOf_placed_alloc ⟨layoutCode h e, L, E, hr, h1, h2, h3⟩
 
 /-- **`layout_of` meets its contract in a run on a linked file**, from the premises of `layoutOf_linked_alloc`. -/
 theorem layoutOf_linked {rt : Runtime} {S Sr : Nat} {l : Sizes} {secs : List (FlatSec Instr ConstExpr)}
-    {p q v : FlatSec Instr ConstExpr} (h : ListPlaced) (e : LayoutMorePlaced) (E : LayoutSecs l secs p q v)
+    {p q v : FlatSec Instr ConstExpr} (h : ListPlacedBut) (e : LayoutMorePlaced) (E : LayoutSecs l secs p q v)
     (L : LayoutLib rt Sr) (hr : 176 ≤ Sr) (h1 : 2 * Sr + 5616 ≤ S) (h2 : Sr + 23040 ≤ S) (h3 : 24320 ≤ S) :
     LayoutOfRun rt S :=
   (layoutOf_linked_alloc h e E L hr h1 h2 h3).run

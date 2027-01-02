@@ -272,7 +272,7 @@ theorem run_passes_of_started_in_with {μ : ChainKind} {md : ProverX64V3Clmul.Ex
       obtain ⟨_, _, h, -⟩ := vocab_iff.1 A.shared.shared.1
       exact (h.thr.2 hn).2 hu)
     have once := once_mode (md := md) hW hEt hEp (Block := Block) hpl hks hkm c1 c2 c3 hs hld A.made hv hser B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨b.m0, Host.addrOf b.k⟩ hmd hN0
-    have hcpu := publish_late_error_causes hLc K L E B hcp hcw A hs once hlib.1 (by omega) fun P hP C hC ↦ runsProg_of_serial hv A.made hser hex Rp hparts hP (hC _ _ _)
+    have hcpu := publish_late_error_causes hLc K.front L E B hcp hcw A hs once hlib.1 (by omega) fun P hP C hC ↦ runsProg_of_serial hv A.made hser hex Rp hparts hP (hC _ _ _)
     have hret := late_from_call I hxo L.path hp hlib'.2.2.2.2.2.2.2.2.1 hlib0.2.2.2.2.2.2.2.2.1
       (fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh hf (by omega)) hlib'.1 hρ Z hM hup hnew hfr A hs hld hE (hcpu.mono fun _ h ↦ or_left_comm.1 h)
     refine .next hret fun f hf k0 k1 ↦ .pure fun _ hL ↦ ⟨f, hL, ?_⟩

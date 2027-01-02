@@ -20,7 +20,7 @@ open ProverAsm.Model.End.Repr (CallShape)
 open NativeRustcX64 LeanVM LeanVM.Semantics LeanVM.Extraction LeanVM.Prover
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
-open ProverAsm.Contract.Prove.PlacedCode (ListPlaced MorePlaced runCode)
+open ProverAsm.Contract.Prove.PlacedCode (ListPlaced ListPlacedBut MorePlaced runCode)
 open ProverAsm.Model.End (HeapBlock EntryTypes)
 open ProverAsm.Model.End.Repr (shimRepr)
 open ProverAsm.Model.Orch (Execution Blocks Callees)
@@ -58,8 +58,8 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
   {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr}
 
 /-- A function of the shim is in the program. -/
-theorem isa_placed (h : ListPlaced) (i : Nat) {l : String} {F : Program} (hi : ProverAsm.Statement.X64.isaFns[i]? = some (l, F)) : ∃ k, Placed F k :=
-  h (l, F) (List.mem_flatten.mpr ⟨ProverAsm.Statement.X64.isaFns, by simp [ProverAsm.Statement.X64.proverDirs], List.mem_of_getElem? hi⟩)
+theorem isa_placed (h : ListPlacedBut) (i : Nat) {l : String} {F : Program} (hi : ProverAsm.Statement.X64.isaFns[i]? = some (l, F)) : ∃ k, Placed F k :=
+  h.at_ (a := 4) rfl hi (by simp) (by simp)
 
 /-- **`leanvm_prover_prove` from its entry to the cuts of its build**, for each legal call with a valid input. -/
 theorem prove_to_packets

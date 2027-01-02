@@ -22,7 +22,7 @@ open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 LeanVM LeanVM.Protocol.Verifier LeanVM.Semantics LeanVM.Extraction LeanVM.Prover
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
-open ProverAsm.Contract.Prove.PlacedCode (RunCode)
+open ProverAsm.Contract.Prove.PlacedCode (RunCode FrontCode)
 open ProverAsm.Model.End (HeapBlock fieldOf)
 open ProverX64V3Clmul.DispKit (Runs)
 open ProverX64V3Clmul.Shim.ProveExec (At69)
@@ -64,7 +64,7 @@ theorem AtBuildStartFrom.after {s s0 st : MachineState} (h : AtBuildStartFrom b 
   exact ⟨hpc, mx, σ1, cold, T, pool, wp, sc, d, σ', hr.trans h1, h⟩
 
 /-- **`publish_late_error_causes` for an entry that may have `TOPOLOGY` set** (`hT`), from the contract of `execute_once` for such calls. For `tp = true` this is a premise on the state at the entry; no caller is shown to meet it. -/
-theorem publish_late_error_from [CallShape] {tp : Bool} {Lc : LayoutEnds} (hLc : HasAlloc Lc) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
+theorem publish_late_error_from [CallShape] {tp : Bool} {Lc : LayoutEnds} (hLc : HasAlloc Lc) (K : FrontCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
     (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k')
     {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} {Stp : MachineState → Prop}
     {e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks}
@@ -120,7 +120,7 @@ theorem publish_late_error_from [CallShape] {tp : Bool} {Lc : LayoutEnds} (hLc :
         · exact .inr ⟨(reg m .r8, 48), by simp, by rwa [g6.r8] at hq⟩
     obtain ⟨cold, T, pool, wp, sc, hrun⟩ := execution_late_error_causes hLc (Bs := OwnBlocks σ (Hm m.dmem)) K L E B (hX P hP C hC) A (hC _ _ _) hE
       ⟨g2.1.2, hnew, g6.rsp, g6.rdi, g6.rsi, g6.r8, g6.rdx, g6.rcx⟩ g7
-    rw [show Kraken.label! proveExecutionLabel = Host.addrOf cd from K.main.label (j := 0) rfl]
+    rw [show Kraken.label! proveExecutionLabel = Host.addrOf cd from K.entry]
     by_cases hr : Runs Host.exe ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ ⟨mx, Host.addrOf cd⟩
     swap
     · exact .done _ (.inr (.inr hr))
@@ -142,7 +142,7 @@ theorem publish_late_error_from [CallShape] {tp : Bool} {Lc : LayoutEnds} (hLc :
     · exact hst.mono fun _ h ↦ h.elim (fun h ↦ .inr (.inr (.inl h))) fun h ↦ h.elim (fun h ↦ .inr (h.elim .inl fun h ↦ .inr (.inr (.inl h)))) fun h ↦ .inl (.inr h)
 
 /-- **`publish_late_error` for any causes `Lc` of a stop in `layout_of`** that have a failed allocation. -/
-theorem publish_late_error_causes [CallShape] {Lc : LayoutEnds} (hLc : HasAlloc Lc) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
+theorem publish_late_error_causes [CallShape] {Lc : LayoutEnds} (hLc : HasAlloc Lc) (K : FrontCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
     (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k')
     {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} {Stp : MachineState → Prop}
     {e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks}

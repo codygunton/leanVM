@@ -1,5 +1,6 @@
 import ProverX64V3Clmul.Execute.ExecOnce.ExitUnmask
 import ProverX64V3Clmul.Runtime.FirstArrival
+import ProverX64V3Clmul.Shim.ExecuteJoin.OffCode
 import ProverX64V3Clmul.Shim.ExecuteJoin.Texts
 import ProverX64V3Clmul.Shim.P08.ExitSetups
 import ProverAsm.Heavy
@@ -30,9 +31,6 @@ open ProverX64V3Clmul.DispKit
 open ProverX64V3Clmul.Execute.ExecOnce
 
 /-! ## The call at that host -/
-
-/-- **The address `a` is not in the prover's own code.** -/
-def OffCode [Host] (a : Int64) : Prop := ∀ f ∈ ProverAsm.Statement.X64.proverFunctions ++ ProverAsm.Statement.X64.proverFunctionsMain, ∀ k, Placed f.2 k → ∀ i < f.2.length, a ≠ Host.addrOf (k + i)
 
 /-- Each listed function begins with a label. -/
 private theorem list_labels : ((ProverAsm.Statement.X64.proverFunctions ++ ProverAsm.Statement.X64.proverFunctionsMain).all fun f ↦ match f.2[0]? with | some (Kraken.Directive.label _) => true | _ => false) = true := by heavy_decide

@@ -516,6 +516,80 @@ theorem InDispatch.ahead {rt : Runtime} {S Sw : Nat} {cell : BitVec 64} {off : N
   · -- the base is kept, so the opening has it too
     exact absurd ((run_base (hR.trans h5)).symm.trans ((hr.base l).trans hb)) ho
 
+/-! ## One dispatch on the execution -/
+
+/-- A step of an execution is in each set that the step surely reaches. -/
+private theorem trace_step (hr : Trace r) {n : Nat} {Q : MachineState → Prop} (h : Host.step (r n) Q) : Q (r (n + 1)) ∧ (∃ R, Host.step (r n) R) ∧ StepTo Host.exe (r n) (r (n + 1)) := by
+  have h1 := (hr n).resolve_right fun h' ↦ h'.1 ⟨Q, h⟩
+  exact ⟨h1.2 Q h, h1.1, h1.2⟩
+
+/-- **The dispatch of the instance `x` on an execution `r` that is at its opening at the place `p`**: `r` comes to the end that `drain`'s contract names, and each place between is a state of the site's window (`x.J`), or is inside the dispatch. `hw`: the library's answers to a futex wake are as its contract says. -/
+theorem dispatch_trace {rt : Runtime} {S Sw S' : Nat} {cell : BitVec 64} {off : Nat} {x : DrainInstance} (P : DrainPremises rt S' cell off x) (hS : S ≤ S') (hS' : S' ≤ Sw) (C : DrainSpecMachine rt S' cell off) (he : Host.library.entry (Kraken.label! "syscall"))
+    (hw : ∀ S', rt.budget ≤ S' → Answers (Kraken.label! "syscall") (fun m ↦ FutexWakePre S' m ∧ CallRule m) fun m m' ↦ NoEffectPost S' m m' ∧ m'.df = false) (hr : Trace r) (hb : (r 0).data.fsBase = Host.tp) (hp : r p = x.o) :
+    ∃ j, p ≤ j ∧ DrainEnd x (r j) ∧ ∀ l, p < l → l < j → x.J (r l) ∨ InDispatch rt S Sw cell off r p l := by
+  have base : ∀ n, (r n).data.fsBase = Host.tp := fun n ↦ (hr.base n).trans hb
+  have hE := drainSpec_iff.1 C x P
+  -- from the call of `drain` at the place `i`
+  have inside : ∀ i, p ≤ i → DrainCall rt S' cell off (r i) (DrainEnd x) → ∀ s, Eventually (step1 Host.exe) (DrainEnd x) s → ∀ l, r l = s → i ≤ l → RunsBy Host.exe (DrainEnd x) (r i) s →
+      ∃ j, l ≤ j ∧ DrainEnd x (r j) ∧ ∀ m, l ≤ m → m < j → InDispatch rt S Sw cell off r p m := fun i hi hc s h ↦ by
+    induction h with
+    | done s h => exact fun l e _ _ ↦ ⟨l, Nat.le_refl _, e ▸ h, fun m h1 h2 ↦ absurd h1 (Nat.not_le.2 h2)⟩
+    | step s mid hs _ ih =>
+      rintro l rfl hl hR
+      by_cases hx : DrainEnd x (r l)
+      · exact ⟨l, Nat.le_refl _, hx, fun m h1 h2 ↦ absurd h1 (Nat.not_le.2 h2)⟩
+      have hL : ¬ DrainEnd x (r l) := hx
+      obtain ⟨t1, t2, t3⟩ := trace_step hr (hs (base l))
+      obtain ⟨j, j1, j2, j3⟩ := ih _ t1 (l + 1) rfl (Nat.le_succ_of_le hl) (hR.trans (.step hL t2 t3 (.refl _)))
+      refine ⟨j, Nat.le_of_succ_le j1, j2, fun m h1 h2 ↦ ?_⟩
+      rcases Nat.eq_or_lt_of_le h1 with rfl | h1
+      · exact ⟨i, hi, hl, S', _, hS, hS', hc, hR, hL⟩
+      · exact j3 m h1 h2
+  -- in the site's window
+  have window : ∀ s, Eventually (step1 Host.exe) (DrainEnd x) s → ∀ l, r l = s → p < l → x.J s → RunsBy Host.exe (DrainEnd x) x.o s →
+      ∃ j, l ≤ j ∧ DrainEnd x (r j) ∧ ∀ m, l ≤ m → m < j → x.J (r m) ∨ InDispatch rt S Sw cell off r p m := fun s h ↦ by
+    induction h with
+    | done s h => exact fun l e _ _ _ ↦ ⟨l, Nat.le_refl _, e ▸ h, fun m h1 h2 ↦ absurd h1 (Nat.not_le.2 h2)⟩
+    | step s mid hs hmid ih =>
+      rintro l rfl hl hJ hR
+      by_cases hx : DrainEnd x (r l)
+      · exact ⟨l, Nat.le_refl _, hx, fun m h1 h2 ↦ absurd h1 (Nat.not_le.2 h2)⟩
+      have hL : ¬ DrainEnd x (r l) := hx
+      obtain ⟨t1, t2, t3⟩ := trace_step hr (hs (base l))
+      have next : x.J (r (l + 1)) → ∃ j, l ≤ j ∧ DrainEnd x (r j) ∧ ∀ m, l ≤ m → m < j → x.J (r m) ∨ InDispatch rt S Sw cell off r p m := fun h ↦ by
+        obtain ⟨j, j1, j2, j3⟩ := ih _ t1 (l + 1) rfl (Nat.lt_succ_of_lt hl) h (hR.trans (.step hL t2 t3 (.refl _)))
+        refine ⟨j, Nat.le_of_succ_le j1, j2, fun m h1 h2 ↦ ?_⟩
+        rcases Nat.eq_or_lt_of_le h1 with rfl | h1
+        · exact .inl hJ
+        · exact j3 m h1 h2
+      rcases P.opening.quiet (r l) hJ with ⟨hpc, hsp, hdi⟩ | ⟨a, -, hs1⟩ | ⟨a, -, -, hs1⟩ | ⟨S1, g1, -, -, hpc, hfw, hcr, hret⟩
+      · obtain ⟨j, j1, j2, j3⟩ := inside l (Nat.le_of_lt hl) ⟨x, P, hJ, hR, hpc, hsp, hdi, rfl⟩ _ (.step _ mid hs hmid) l rfl (Nat.le_refl _) (.refl _)
+        exact ⟨j, j1, j2, fun m h1 h2 ↦ .inr (j3 m h1 h2)⟩
+      · exact next (trace_step hr (step_moves hs1 fun h ↦ absurd h.2 (Nat.lt_irrefl _))).1.1
+      · exact next (trace_step hr (step_moves hs1 fun h ↦ absurd h.2 (Nat.lt_irrefl _))).1.1
+      · have he' : Host.library.entry (r l).pc := hpc ▸ he
+        have ha : Host.library.ans (r l) (r (l + 1)) := t3 _ (.inl ⟨he', fun _ h ↦ h⟩)
+        refine next (hret _ ?_).1
+        have hbl := base l
+        generalize r l = s at hpc hfw hcr ha hbl ⊢
+        obtain ⟨d, pc⟩ := s
+        obtain rfl : pc = _ := hpc
+        exact hw S1 g1 d ⟨hfw, hcr⟩ hbl _ ha
+  by_cases hEo : DrainEnd x x.o
+  · exact ⟨p, Nat.le_refl _, hp ▸ hEo, fun l h1 h2 ↦ absurd (Nat.lt_trans h1 h2) (Nat.lt_irrefl _)⟩
+  cases hE with
+  | done _ h => exact absurd h hEo
+  | step _ mid hs hmid =>
+    have shut : ¬ (WordAt x.o.data.dmem (reg x.m .rdi + BitVec.ofNat 64 poolEntry) 8 0 ∧ x.J x.o) := by
+      rintro ⟨h0, -⟩
+      obtain ⟨v, hv, hv'⟩ := P.opening.shut
+      obtain rfl : v = 0 := hv'.2.symm.trans h0.2
+      exact absurd hv (by unfold entryClosed; decide)
+    have h1 := trace_step hr (n := p) (hp ▸ step_moves P.opening.opens shut)
+    have h2 := trace_step hr (n := p) (hp ▸ hs (hp ▸ base p))
+    obtain ⟨j, j1, j2, j3⟩ := window _ (hmid _ h2.1) (p + 1) rfl (Nat.lt_succ_self p) h1.1.2 (hp ▸ .step (hp ▸ hEo) h2.2.1 h2.2.2 (.refl _))
+    exact ⟨j, Nat.le_of_succ_le j1, j2, fun l h1 h2 ↦ j3 l h1 h2⟩
+
 /-! ## The first arrival -/
 
 omit H in
@@ -614,6 +688,7 @@ end ProverX64V3Clmul.DispKit
 #guard_axioms ProverX64V3Clmul.DispKit.drainSpec_iff
 #guard_axioms ProverX64V3Clmul.DispKit.standHost_drain
 #guard_axioms ProverX64V3Clmul.DispKit.InDispatch.ahead
+#guard_axioms ProverX64V3Clmul.DispKit.dispatch_trace
 #guard_axioms ProverX64V3Clmul.DispKit.standHost_trace
 #guard_axioms ProverX64V3Clmul.DispKit.runsBy_stand
 #guard_axioms ProverX64V3Clmul.DispKit.first_outside

@@ -6,7 +6,7 @@ import ProverAsm.Heavy
 /-!
 # The premises of P.09 and P.10 at calls with two threads (x86-64)
 
-**`build_premises_warm`**, **`build_premises_detected`**: all premises of `prove_build_on`, which are those of `Deployment.P09.Target.p09` (and so of `p10`, the same text) but for `LibraryAnswers` and `PassesNoCut`, hold together, with no premise, at one call of Prove and on one execution from it:
+**`build_premises_warm`**, **`build_premises_detected`**: all premises of `prove_build_on`, which are those of `Deployment.P09.Target.p09` (and so of `p10`, the same text) but for `LibraryAnswers` and `PassesFront`, hold together, with no premise, at one call of Prove and on one execution from it:
 
 - at a call that finds a ready pool of two threads, whose second worker is there;
 - at a call that finds no pool and two processors counted in `TOPOLOGY`, so that the setup of the pool is one for two threads.

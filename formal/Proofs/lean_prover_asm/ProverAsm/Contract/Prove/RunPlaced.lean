@@ -31,7 +31,7 @@ namespace ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Layout
 open NativeRustc.ElfWitness (Sizes FlatSec)
-open ProverAsm.Contract.Prove.PlacedCode (RunCode)
+open ProverAsm.Contract.Prove.PlacedCode (RunCode FrontCode)
 
 public section
 
@@ -44,11 +44,18 @@ open LeanVM.Prover LeanVM.Protocol LeanVM.Parameters
 variable [Host] {rt : Runtime} {S cd : Nat}
 
 /-- **What the call of `layout_of` needs**, from the placed code, the library, the checked sections and the stack. -/
+theorem LayoutCall.of_front {Sr : Nat} {l : Sizes} {secs : List (FlatSec Instr ConstExpr)}
+    {p q v : FlatSec Instr ConstExpr} (K : FrontCode cd) (L : LayoutLib rt Sr) (E : LayoutSecs l secs p q v)
+    (hr : 176 ≤ Sr) (h1 : 2 * Sr + 5616 ≤ S) (h2 : Sr + 23040 ≤ S) (h3 : 24320 ≤ S) :
+    LayoutCall rt S Sr l secs p q v :=
+  ⟨K.layout, L, E, hr, h1, h2, h3⟩
+
+/-- `LayoutCall.of_front` where all the code is placed. -/
 theorem LayoutCall.of_run {Sr : Nat} {l : Sizes} {secs : List (FlatSec Instr ConstExpr)}
     {p q v : FlatSec Instr ConstExpr} (K : RunCode cd) (L : LayoutLib rt Sr) (E : LayoutSecs l secs p q v)
     (hr : 176 ≤ Sr) (h1 : 2 * Sr + 5616 ≤ S) (h2 : Sr + 23040 ≤ S) (h3 : 24320 ≤ S) :
     LayoutCall rt S Sr l secs p q v :=
-  ⟨K.layout, L, E, hr, h1, h2, h3⟩
+  .of_front K.front L E hr h1 h2 h3
 
 /-- **From the build's end (2656) to the end of `ood_sample` (3748)**, or to a stop entry. `Sf` is the stack of `free`
 in the trace's drop. -/

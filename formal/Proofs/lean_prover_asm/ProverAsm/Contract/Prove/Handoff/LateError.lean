@@ -25,7 +25,7 @@ open ProverAsm.Model.End.Repr (CallShape)
 open NativeRustcX64 LeanVM LeanVM.Protocol.Verifier LeanVM.Semantics LeanVM.Extraction LeanVM.Prover
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
-open ProverAsm.Contract.Prove.PlacedCode (RunCode)
+open ProverAsm.Contract.Prove.PlacedCode (RunCode FrontCode)
 open ProverAsm.Model.End (HeapBlock fieldOf)
 open ProverX64V3Clmul.Shim.ProveExec (hF At69 headRepr_run headPre_of head_spec range_exit ErrPost all_sub)
 open ProverX64V3Clmul.DispKit (Runs eventually_runsBy)
@@ -259,7 +259,7 @@ variable [Host] {Block : Type} {b : ProverX64V3Clmul.Shim.Ctx} {C : ProverAsm.Mo
   {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input} {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr}
 
 /-- **`execution_late_error` for any causes `Lc` of a stop in `layout_of`** that have a failed allocation. -/
-theorem execution_late_error_causes [CallShape] {Bs : HeapBlock → Prop} {Lc : LayoutEnds} (hLc : HasAlloc Lc) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+theorem execution_late_error_causes [CallShape] {Bs : HeapBlock → Prop} {Lc : LayoutEnds} (hLc : HasAlloc Lc) (K : FrontCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     (B : ProveLibraryDf b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
     {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {mx : MachineData}
     {σ1 : RtState} {H : BitVec 64 → Prop} {e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks} {ebl kbl : List HeapBlock}
@@ -290,7 +290,7 @@ theorem execution_late_error_causes [CallShape] {Bs : HeapBlock → Prop} {Lc : 
   have hlib := contracts_up B.contracts.1 (Nat.le_refl _)
   have hcell : cell = tb + addrOf workerIdDtpoffLabel := B.contracts.1.2.1
   subst hcell
-  have hlo := LayoutCall.of_run K (LayoutLib.of_contracts B.contracts.1 (Nat.le_add_right _ 176)) E (S := execStack b) (by omega) (by omega) (by omega) (by omega)
+  have hlo := LayoutCall.of_front K (LayoutLib.of_contracts B.contracts.1 (Nat.le_add_right _ 176)) E (S := execStack b) (by omega) (by omega) (by omega) (by omega)
   obtain ⟨cold, T, pool, wp, sc, W, hT, hpre, hpl, hG, hPo⟩ := pool_shared he' A.shared.image A.shared.writes A.shared.hole L.path ht
   obtain ⟨_, hp2⟩ := K.dropTrace
   obtain ⟨_, hp3⟩ := K.dropLayout

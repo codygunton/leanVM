@@ -174,7 +174,7 @@ theorem LayoutStopAlloc.cause {st : MachineState} (h : LayoutStopAlloc rt S k d 
 
 /-- **`layout_cut_to` for any step relation** `tr` with the stretch's two walks and its one call. -/
 theorem layout_cut_leg {tc tr : MachineState → (MachineState → Prop) → Prop} {Stp : MachineState → Prop} {H : HoldSet} {a : RunMem} {B : BitVec 64 → Nat}
-    (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hW : WalksAt tr (Layout.X64.Frag.LengthsIn d) ProverX64V3Clmul.Prove.CpuProveExecution.code k Layout.X64.Frag.jt Layout.X64.Frag.cuts Layout.X64.Frag.c0) (hW' : Walks tr ProverX64V3Clmul.Prove.CpuProveExecution.code k Layout.X64.Frag.jt Layout.X64.Frag.cuts Layout.X64.Frag.cL)
+    (hp : ProverAsm.Layout.X64.Frag.FrontPlaced k) (hW : WalksAt tr (Layout.X64.Frag.LengthsIn d) ProverX64V3Clmul.Prove.CpuProveExecution.code k Layout.X64.Frag.jt Layout.X64.Frag.cuts Layout.X64.Frag.c0) (hW' : Walks tr ProverX64V3Clmul.Prove.CpuProveExecution.code k Layout.X64.Frag.jt Layout.X64.Frag.cuts Layout.X64.Frag.cL)
     (hcall : CallsBy tc tr (Kraken.label! ProverAsm.Contract.Bus.Callees.layoutOfLabel) (Host.addrOf (k + 104)) Stp)
     (hSl : Sl ≤ S)
     (hlo : ∀ r, ReturnsBy tc Stp (Kraken.label! layoutOfLabel) (LayoutEntry rt Sl k d r) (LayoutBack rt Sl d r))

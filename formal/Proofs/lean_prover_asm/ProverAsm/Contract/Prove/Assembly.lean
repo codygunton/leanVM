@@ -332,7 +332,7 @@ theorem front_cut_leg {tc tr : MachineState → (MachineState → Prop) → Prop
     (hlay : CallsBy tc tr (Kraken.label! ProverAsm.Contract.Bus.Callees.layoutOfLabel) (Host.addrOf (k + 104)) Stp)
      (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf cap T pool wp cell sc)
     (hT : GPowTablesAt σ₀ m₀.dmem)
-    (hla : LiveApart σ₀ m₀.dmem) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k)
+    (hla : LiveApart σ₀ m₀.dmem) (hp : ProverAsm.Layout.X64.Frag.FrontPlaced k)
     (hX : HeadRepr XR)
     (h : ProveExecutionHeldPre (warmHold σ₀ tb T pool wp sc m₀.dmem) PR XR rt (S + hF.P + 8)
         σ x program bl e ks ebl kbl ρ
@@ -426,7 +426,7 @@ theorem front_cut_leg {tc tr : MachineState → (MachineState → Prop) → Prop
 /-- **`front_cut` for any set `Stp` of stops of `layout_of`** at the call of this stretch (`hlo`). -/
 theorem front_cut_to {Stp : MachineState → Prop} (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf cap T pool wp cell sc)
     (hT : GPowTablesAt σ₀ m₀.dmem)
-    (hla : LiveApart σ₀ m₀.dmem) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k)
+    (hla : LiveApart σ₀ m₀.dmem) (hp : ProverAsm.Layout.X64.Frag.FrontPlaced k)
     (hX : HeadRepr XR)
     (h : ProveExecutionHeldPre (warmHold σ₀ tb T pool wp sc m₀.dmem) PR XR rt (S + hF.P + 8)
         σ x program bl e ks ebl kbl ρ
@@ -440,7 +440,7 @@ theorem front_cut_to {Stp : MachineState → Prop} (W : WarmBaseAt cold σ₀ m�
       (st.pc = Host.addrOf (k + 112) ∧
         LayoutOfFragHeldErr (warmHold σ₀ tb T pool wp sc m₀.dmem) rt (S + 8) σ d st.data) ∨ Stp st)
       ⟨d, Host.addrOf (k + 69)⟩ :=
-  front_cut_leg (walks_exe hp) (walks_exe hp) callsIn_exe W hT hla hp hX h hL hM hu hA hw hlo
+  front_cut_leg hp.walk0 hp.walkL callsIn_exe W hT hla hp hX h hL hM hu hA hw hlo
 
 /-- **`layout_of` at the call of this stretch**, with a stop that a run from `d` at 69 reaches: a failed allocation in this call (`LayoutStopAlloc`). -/
 theorem layoutAlloc_ends {S Sr k : Nat} {rt : Runtime} {szs : NativeRustc.ElfWitness.Sizes} {secs : List (NativeRustc.ElfWitness.FlatSec Instr ConstExpr)} {sp sq sv : NativeRustc.ElfWitness.FlatSec Instr ConstExpr} (hlo : LayoutCall rt S Sr szs secs sp sq sv) (d : MachineData) (r : RtState) :
@@ -450,7 +450,7 @@ theorem layoutAlloc_ends {S Sr k : Nat} {rt : Runtime} {szs : NativeRustc.ElfWit
 /-- **`front_cut` with the narrow end**: a stop is at the entry of a failed allocation, inside this call of `layout_of`. -/
 theorem front_cut_alloc (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf cap T pool wp cell sc)
     (hT : GPowTablesAt σ₀ m₀.dmem)
-    (hla : LiveApart σ₀ m₀.dmem) (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {Sl : Nat}
+    (hla : LiveApart σ₀ m₀.dmem) (hp : ProverAsm.Layout.X64.Frag.FrontPlaced k) {Sl : Nat}
     (hX : HeadRepr XR) (hlo : LayoutCall rt S Sl szs secs sp sq sv)
     (h : ProveExecutionHeldPre (warmHold σ₀ tb T pool wp sc m₀.dmem) PR XR rt (S + hF.P + 8)
         σ x program bl e ks ebl kbl ρ
