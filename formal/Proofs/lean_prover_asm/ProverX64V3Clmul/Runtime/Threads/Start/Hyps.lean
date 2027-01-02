@@ -9,8 +9,9 @@ below, as `drain_safe` takes `Hyp` (Main's decision, with the plan owner).
 - `StartLibs`: the library's contracts (`LibContracts`, the trusted contract assumptions that the end theorem takes
   once for all threads, at one `errno` offset: `StartSafe`'s `LibModel`). With them: the library in order in every
   state of `Lg`, the entries the start calls at places of the library, and `pthread_create` (`Spawn`) at none of them.
-- `DtorsLive`: once std's `DTORS` holds a nonzero key, that key stays live. An internal premise, discharged at the
-  pool's setup.
+- `DtorsOthers`, `BoxOthers`: the other threads' moves keep `DTORS`' key live and the box a live block while the start
+  needs them; the start's own steps keep them by its code and its calls' contracts (the stages' `StageLib`). Internal
+  premises, discharged at the pool's setup.
 - `StartNoRead`: no other thread reads the thread's stack, the box or its `errno` word while the thread starts. An
   internal premise, discharged at the pool's setup.
 -/
@@ -74,21 +75,9 @@ theorem StartLibs.free_ne_sys (h : StartLibs lib Call Spawn rt off B K Lg) :
 
 end
 
-/-- **Once std's `DTORS` holds a nonzero key, that key stays live** (thread `i`'s view, from `n` up to `M`): a nonzero
-word `v` in `DTORS` at a moment `k` is a live key (`K`, its low 32 bits: `pthread_key_t`) of the library's state at
-every moment from `k` on. An internal premise of `start_safe`, discharged at the pool's setup: the program never
-deletes `DTORS`' key, and `lazy_init` deletes only a key it made itself and lost the race to publish, never the one
-published (`LazyKey::lazy_init`, the `lock cmpxchg` at 30 and the delete at 33). -/
-def DtorsLive [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
-    {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
-    (r : Run (arch lib Call Spawn)) (i : Nat) (K : G → Nat → Prop) (n M : Nat) : Prop :=
-  ∀ k, n ≤ k → k ≤ M → ∀ v, v ≠ 0 →
-    WordAt ((r.s k).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 v →
-    ∀ k', k ≤ k' → k' ≤ M → K (r.s k').lib (v % 2 ^ 32)
-
 /-- **A key thread `i`'s start made stays live across the others' moves** (from `n` up to `M`): a key `v` that a step
 of thread `i` made live at some `j` (not live before it) and that has been live since, is still live after another
-thread's move at `k`. An internal premise of `start_safe` beside `DtorsLive`, discharged at the pool's setup: only a
+thread's move at `k`. An internal premise of `start_safe` beside `DtorsOthers`, discharged at the pool's setup: only a
 key's maker deletes it, and each live key is distinct. The program's deletes of a pthread key are the two in std's
 `LazyKey::lazy_init` (22 and 33), each of a key that `lazy_init` made itself; thread 0 makes and deletes no pthread key
 between dispatches (the between-calls scan lists `pthread_key_delete` only in std's thread-local destructor fallback,
@@ -153,20 +142,6 @@ the GOT. No fact of the start's premises gives it: `StartStackApart` keeps apart
 The row checks it (`+ StackGotApart`). -/
 def StackGotApart [Kraken.Labels] (rt : Runtime) (sp : BitVec 64) : Prop :=
   GotApart (sp - BitVec.ofNat 64 (startDepth rt)) (startDepth rt + 8)
-
-/-- **The box is a live block of the library's, of 24 bytes, while it is live** (thread `i`'s start, from `n` up to
-`M`, `B` the live blocks of `LibContracts`): at each moment thread `i` stands where its box is live (`BoxLive`), the
-box's 24 bytes at `box` are a block of `B` in the library's state, in the form of `between_jobs`' `LiveHeld` for the
-one block `(box, 24)`. What `free`'s contract asks of the block it takes (the box, at 66). An internal premise of
-`start_safe`, discharged at the pool's setup from `AllocCalls`: the `Box<ThreadInit>` is allocated by the spawning
-thread (thread 0, in std's `spawn_unchecked_`, and handed to `pthread_create`), and stays live in `B` until
-`thread_start`'s `free` at 66. -/
-def BoxBlock [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
-    {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
-    (r : Run (arch lib Call Spawn)) (i : Nat) (sp box : BitVec 64) (B : G → BitVec 64 → Nat → Prop) (n M : Nat) :
-    Prop :=
-  ∀ k, n ≤ k → k ≤ M → (∃ t, (r.s k).thr i = some t ∧ BoxLive sp t.st) →
-    ∀ p m, (p, m) ∈ [(box, 24)] → B (r.s k).lib p m
 
 /-- **No other thread reads the thread's stack, the box or its `errno` word while it starts** (from `n` up to `M`,
 while thread `i`'s steps kept `F`): what `Atomic`'s clause (b) asks of the start's library calls, whose writes are the

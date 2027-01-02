@@ -2683,6 +2683,19 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     directives 109-127 at none of `stopLs`), `start_a1_recorded`. Row C12.09: `partly`.
   - Next: the split (plan above, ThreadStart33's entry), then (a2) at the same state (`startSafe_of`'s `DtorsLive`,
     `BoxBlock`), then example (b) C12.15 and `once_mem`/`once_buf`.
+- **Worker `ThreadStart35`, the split** (committed by `ThreadStart36`: the gate list `/tmp/ts35-nop03.txt` green with
+  `--dev` and normally, `ProverAsm.P03.StartHost`, `TlsLayout`, `StartA1` green, `realrun` up to date,
+  `run.py complete --rows C12_09Start` ok, 41 keys; PREMISES-SHOWN/SETUP-OWED rows on Lucy updated): the split is
+  written end to end. Stages 0–15 are `AdvanceL` (hyps `hIB hdo hbo` last; Stage0/Stage1 take
+  `hIB` after `hI`); `tcall_upto` carries `StageLib` (`hkeep` from `call_keeps`); lz pieces output `StandsAt Inv`
+  and `OwnOn`; `lz_cas`/`lz_30`/`lz_run` take `StageLib 7` and return `StageLib 8` and `KeyOn` (`MadeHeld` or
+  `DTORS`' key by `DtorsKey`; `KeyOn.span`); `free_upto` takes `BoxOthers` and `B` at its entry; create/delete
+  posts return `LiveKept`. Theorem.lean is cut over (`DtorsOthers`/`BoxOthers` in `start_safe` and `startSafe_of`'s
+  hrun, `StartAt.boxLive`); `DtorsLive`, `BoxBlock` and the old `stages_safe`/`startSafeAt_of` are deleted (the `L`
+  versions renamed to them). Every Start module up to Theorem dev-builds (`--dev`, kernel off) and `check` is clean
+  on the stages. Left: the gate list dev then normally (ask Main before P03), realrun (hrun changed) and
+  `run.py complete --rows C12_09Start`, commit, push; PREMISES-SHOWN/SETUP-OWED rows (Lucy) for
+  `DtorsOthers`/`BoxOthers`; then (a2), example (b).
 - **Worker `ThreadStart35`** (the split; gate list `/tmp/ts34-gate.txt` on Lucy, `/tmp/ts35-nop03.txt` the same
   without its 3 P03 modules): 6a15c10422 (green, pushed) is **the split's kit**, no statement change:
   - The new premises (Hyps.lean), which replace `DtorsLive`/`BoxBlock` at the cutover: `DtorsOthers r i F K n M`

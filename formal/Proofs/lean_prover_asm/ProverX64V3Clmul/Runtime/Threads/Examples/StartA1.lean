@@ -15,8 +15,8 @@ pass `a1Check`, with `replicate` placed and its wait at none of the stops' entri
 the library states `exLg` (the empty one), the rely `exRr` (`StartEx.exR` on the kept bytes), `F` empty, the others
 holding one reference to the handle (`o = 1`, `x0 = 1`). The recorded host's closure is `ProverAsm/P03/StartA1.lean`.
 
-`startSafe_of`'s premises over the worker's own moves (`DtorsLive`, `BoxBlock`) are not shown here: they need the
-split of `Threads/HANDOFF.md` ("Worker ThreadStart33").
+`startSafe_of`'s premises on the library's state (`DtorsOthers`, `KeysHeld`, `BoxOthers`) and `StackGotApart`,
+`StartNoRead` are not shown here (example (a2), `Threads/HANDOFF.md`).
 -/
 
 namespace ProverAsm.Threads.Examples

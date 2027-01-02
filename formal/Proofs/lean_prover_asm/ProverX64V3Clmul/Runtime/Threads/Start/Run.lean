@@ -946,10 +946,17 @@ theorem dtorsKey_span {F : BitVec 64 → Prop} {M : Nat} (hdo : DtorsOthers r i 
     · obtain ⟨h1, h2⟩ := hdo.2 (a + e) (by omega) (by omega) (hq.mono (by omega)) hIS ih
       exact ⟨h1, fun v hv hw ↦ h2 v hv (ihw v hv hw)⟩
 
+/-- **Thread `i`'s steps keep `F` across a wait** (none of them from `a` up to `b`). -/
+theorem quiet_wait {F : BitVec 64 → Prop} {a b : Nat} (hq : Lift.Quiet r i F n a)
+    (hno : ∀ j, a ≤ j → j < b → ¬ Lift.IS r i j) : Lift.Quiet r i F n b := fun j h1 h2 hj ↦
+  (Nat.lt_or_ge j a).elim (fun h ↦ hq j h1 h hj) fun h ↦
+    (Nat.lt_or_ge j b).elim (fun h' ↦ absurd hj (hno j h h')) fun h' ↦ absurd h2 (by omega)
+
 /-- **The box's block along the start** (`B`): from `a` up to `b` (at most `M`), thread `i` standing where its box is
-live, the others keep it (`BoxOthers`), and thread `i`'s steps keep it (`OwnOn`). -/
+live, the others keep it (`BoxOthers`), and thread `i`'s steps keep it (as `OwnOn` does). -/
 theorem box_span {F : BitVec 64 → Prop} {sp : BitVec 64} {M : Nat} (hbo : BoxOthers r i F sp box B n M) {a b : Nat}
-    (hna : n ≤ a) (hbM : b ≤ M) (hq : Lift.Quiet r i F n b) (hown : OwnOn r i K B box n a b)
+    (hna : n ≤ a) (hbM : b ≤ M) (hq : Lift.Quiet r i F n b)
+    (hown : ∀ k, a ≤ k → k < b → Lift.IS r i k → B (r.s k).lib box 24 → B (r.s (k + 1)).lib box 24)
     (hst : ∀ j, a ≤ j → j < b → StandsAt r i (BoxLive sp) j) (h : B (r.s a).lib box 24) :
     ∀ e, a + e ≤ b → B (r.s (a + e)).lib box 24
   | 0, _ => h
@@ -957,7 +964,7 @@ theorem box_span {F : BitVec 64 → Prop} {sp : BitVec 64} {M : Nat} (hbo : BoxO
     have ih := box_span hbo hna hbM hq hown hst h e (by omega)
     rw [show a + (e + 1) = a + e + 1 by omega]
     by_cases hIS : Lift.IS r i (a + e)
-    · exact (hown (a + e) (by omega) (by omega) hIS).2.2 ih
+    · exact hown (a + e) (by omega) (by omega) hIS ih
     · exact hbo.2 (a + e) (by omega) (by omega) (hq.mono (by omega)) hIS (hst (a + e) (by omega) (by omega)) ih
 
 end

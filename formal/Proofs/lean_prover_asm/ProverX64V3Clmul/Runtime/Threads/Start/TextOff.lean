@@ -206,8 +206,8 @@ theorem not_lib_codePc (hT : TextOk lib) (hR : RegTail lib) {pc : Int64} (h : Co
   simp only [startCodes, List.mem_cons, List.not_mem_nil, or_false] at hc
   rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   all_goals first
-    | exact not_lib_code hT hp (by decide +kernel) hj
     | exact not_lib_reg hT hR hp hj
+    | exact not_lib_code hT hp (by decide +kernel) hj
 
 /-- A directive of `lazy_init` is at no place of the library. -/
 theorem not_lib_lz (hT : TextOk lib) {pc : Int64} (h : LzPc pc) : ¬ lib pc := by
