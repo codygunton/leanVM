@@ -61,7 +61,7 @@ def nullT : Cut2 where
 /-- **Before the store to `IN_TASK`**, region 1. Region 2 is `TOPOLOGY`. Ghosts: 24 the buffer's bytes, 25 the buffer, 26 the number of columns, 27 and 28 the two counts of `TOPOLOGY`. -/
 def taskT : Cut2 where
   i := 5135
-  rs := [(17, 3848), (19, 1), (20, 24)]
+  rs := [(17, 3848), (19, 1), (20, 20)]
   regs := keepR ++ [(.r12, .var 24), (.r14, .var 25), (.rax, .ptr 1 0)]
   words := [fw 256 (.var 26), ⟨2, 16, 4, .lit 0⟩, ⟨2, 0, 8, .var 27⟩, ⟨2, 8, 8, .var 28⟩]
   labels := [(topologyLabel, 2)]

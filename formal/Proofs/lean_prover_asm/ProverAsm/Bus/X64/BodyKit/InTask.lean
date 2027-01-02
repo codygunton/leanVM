@@ -25,9 +25,9 @@ set_option linter.unusedSectionVars false
 /-- The state `m` with the byte at `a` cleared. -/
 def clr (a : BitVec 64) (m : MachineData) : MachineData := { m with dmem := m.dmem.insert a 0 }
 
-/-- **The leaf writes the ranges `lim` of the frame, a callee's return address and the one byte of region `j` alone**, and has RSP at offset `o` of region `0`. -/
-def TaskLeaf [LocalArea] (S : SState) (j o : Nat) (lim : List (Nat × Nat)) : Bool :=
-  decide (S.reg .rsp = some (.ptr 0 (o : Nat))) && (writesWithin S ((j, 0, 1) :: (0, 0, 8) :: lim.map fun r ↦ (0, r.1 + 8, r.2 + 8)) && lim.all fun r ↦ Nat.ble (r.2 + 8) frameSize)
+/-- **The leaf writes the ranges `lim` of the frame, a callee's return address, the one byte of region `j` and the first `w.2` bytes of region `w.1` alone**, and has RSP at offset `o` of region `0`. -/
+def TaskLeaf [LocalArea] (S : SState) (j : Nat) (w : Nat × Nat) (o : Nat) (lim : List (Nat × Nat)) : Bool :=
+  decide (S.reg .rsp = some (.ptr 0 (o : Nat))) && (writesWithin S ((w.1, 0, w.2) :: (j, 0, 1) :: (0, 0, 8) :: lim.map fun r ↦ (0, r.1 + 8, r.2 + 8)) && lim.all fun r ↦ Nat.ble (r.2 + 8) frameSize)
 
 end
 
@@ -112,19 +112,20 @@ variable [LocalArea] [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : 
 
 local notation "it" => tb + addrOf inTaskDtpoffLabel
 
-/-- **A walk while `IN_TASK` may be set.** `j` is its region in the template; if the template has none, any number of no region. -/
+/-- **A walk while `IN_TASK` may be set.** `j` is its region in the template; if the template has none, any number of no region. `w`: a region and the number of its first bytes that the leaves may write, `V`, in the held blocks. -/
 theorem task_walk (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) (h : KeptAt rt S σ T pool wp tb cell sc (depth m0) blocks W m0 σ' lines' own (clr it st.data)) (hi : (st.data.dmem.get? it).isSome)
     {code : List Directive} (hpl : Placed code k)
     {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf} (hw : run code jt cuts A.i A.S = some lv) (hrs : A.regions g = frameReg m0 :: rs) (hr : ∀ r ∈ rs, Seen S m0 st.data.dmem r)
-    (hp : SepRo A.ro 1 rs) {j : Nat} (hj : ∀ r, (A.regions g)[j]? = some r → r = (it, 1)) (hpc : st.pc = Host.addrOf (k + A.i)) (hregs : ∀ p ∈ A.regs, reg st.data p.1 = p.2.eval (A.envAt k g st.data))
+    (hp : SepRo A.ro 1 rs) {j : Nat} (hj : ∀ r, (A.regions g)[j]? = some r → r = (it, 1)) {w : Nat × Nat} {V : BitVec 64 → Prop}
+    (hw2 : ∀ r, (A.regions g)[w.1]? = some r → w.2 ≤ r.2 ∧ ∀ q, InRange r.1 w.2 q → V q) (hV : ∀ q, V q → InRegions own q) (hpc : st.pc = Host.addrOf (k + A.i)) (hregs : ∀ p ∈ A.regs, reg st.data p.1 = p.2.eval (A.envAt k g st.data))
     (hwords : ∀ w ∈ A.words, ByteWord st.data.dmem ((A.envAt k g st.data).base w.r + BitVec.ofNat 64 w.off) w.n (w.v.eval (A.envAt k g st.data)))
     (hlab : ∀ p ∈ A.labels, (A.envAt k g st.data).base p.2 = (Kraken.Labels.label! p.1).toBitVec)
     (hal : ∀ p ∈ A.aliases, p.1.eval (A.envAt k g st.data) = (A.envAt k g st.data).base p.2.1 + BitVec.ofInt 64 p.2.2)
     (hv : ∀ p ∈ A.vregs, VecOk (A.envAt k g st.data) p.2 (st.data.zmms.get512 p.1)) (hb : ∀ p ∈ A.bounds, (p.1.eval (A.envAt k g st.data)).toNat < p.2)
     (hret : AllOf (fun lf ↦ lf.stop.RetOk (A.envAt k g st.data) k) lv) (hs : Reaches s0 st)
-    (cont : AllOf (fun lf ↦ ∃ o lim f', TaskLeaf lf.S j o lim = true ∧ o + f' = depth m0 + 8 ∧ ∀ st1, lf.Holds (A.envAt k g st.data) k st1 → Reaches s0 st1 →
+    (cont : AllOf (fun lf ↦ ∃ o lim f', TaskLeaf lf.S j w o lim = true ∧ o + f' = depth m0 + 8 ∧ ∀ st1, lf.Holds (A.envAt k g st.data) k st1 → Reaches s0 st1 →
       KeptAt rt S σ T pool wp tb cell sc f' blocks W m0 σ' lines' own (clr it st1.data) → (st1.data.dmem.get? it).isSome → FrSame m0 lim (clr it st.data).dmem (clr it st1.data).dmem →
-      (∀ q, ¬ scratchRet m0 S q → (clr it st1.data).dmem.get? q = (clr it st.data).dmem.get? q) → Eventually (step1 Host.exe) R st1) lv) : Eventually (step1 Host.exe) R st := by
+      (∀ q, ¬ scratchRet m0 S q → ¬ V q → (clr it st1.data).dmem.get? q = (clr it st.data).dmem.get? q) → Eventually (step1 Host.exe) R st1) lv) : Eventually (step1 Host.exe) R st := by
   have hb0 : (A.regions g)[0]? = some (frameReg m0) := by rw [hrs]; rfl
   have h1 := H.rsp
   have h2 := H.base_nat
@@ -158,11 +159,16 @@ theorem task_walk (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) (h : Ke
   have hi' : (st'.data.dmem.get? it).isSome := hk _ hi
   have hsome' := fun q ↦ clr_some (q := q) hi'
   let X : BitVec 64 → Prop := fun q ↦ (frameBase m0).toNat ≤ q.toNat ∧ q.toNat < (frameBase m0).toNat + 8 ∨ ∃ r ∈ lim, r.2 + 8 ≤ frameSize ∧ (frameBase m0).toNat + (r.1 + 8) ≤ q.toNat ∧ q.toNat < (frameBase m0).toNat + (r.2 + 8)
-  have hX : SameOutside (clr it st.data).dmem (clr it st'.data).dmem X := fun q hq ↦ by
+  have hX : SameOutside (clr it st.data).dmem (clr it st'.data).dmem fun q ↦ X q ∨ V q := fun q hq ↦ by
     by_cases e : q = it
     · rw [e, clr_self, clr_self]
     rw [clr_off e, clr_off e]
     refine hsame q fun ⟨p, hp, b, n, hb, h5, h6⟩ ↦ ?_
+    rcases List.mem_cons.mp hp with rfl | hp
+    · obtain ⟨h7, h8⟩ := hw2 _ hb
+      have hn := hwf.noWrap _ b n hb
+      simp only at h5 h6 h7 h8
+      exact hq (.inr (h8 q ((inRange_iff (by omega)).mpr (by omega))))
     rcases List.mem_cons.mp hp with rfl | hp
     · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (hj _ hb)
       exact e (BitVec.eq_of_toNat_eq (by simp only at h5 h6; omega))
@@ -171,23 +177,29 @@ theorem task_walk (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) (h : Ke
       exact (Prod.mk.inj (Option.some.inj (hb.symm.trans hb0))).1
     rcases List.mem_cons.mp hp with rfl | hp
     · obtain rfl := hbf rfl
-      exact hq (.inl ⟨by simpa using h5, h6⟩)
+      exact hq (.inl (.inl ⟨by simpa using h5, h6⟩))
     obtain ⟨r, hm, rfl⟩ := List.mem_map.mp hp
     obtain rfl := hbf rfl
-    exact hq (.inr ⟨r, hm, Nat.le_of_ble_eq_true (List.all_eq_true.mp ok3 r hm), h5, h6⟩)
+    exact hq (.inl (.inr ⟨r, hm, Nat.le_of_ble_eq_true (List.all_eq_true.mp ok3 r hm), h5, h6⟩))
   have hXm : ∀ q, X q → (rspOf m0).toNat - S ≤ q.toNat ∧ q.toNat < (rspOf m0).toNat - 48 := fun q hq ↦ by
     rcases hq with hq | ⟨r, -, h7, hq⟩ <;> unfold frameSize at * <;> omega
-  refine hc st' hl hr' (h.walk H (by omega) hrsp (hl.1.df.trans rfl) (fun q hq ↦ ?_) hX fun q hq ↦ ?_) hi' (fun i hl hr ↦ hX _ fun hq ↦ ?_) fun q hq ↦ hX q fun hx ↦ hq (H.stkR.mpr (by have := hXm q hx; omega))
+  refine hc st' hl hr' (h.walk H (by omega) hrsp (hl.1.df.trans rfl) (fun q hq ↦ ?_) hX fun q hq ↦ ?_) hi' (fun i hl hr ↦ hX _ fun hq ↦ ?_) fun q hq hv ↦ hX q fun hx ↦ hx.elim (fun hx ↦ hq (H.stkR.mpr (by have := hXm q hx; omega))) hv
   · rw [hsome] at hq
     rw [hsome']
     exact hk q hq
-  · have := hXm q hq
+  · rcases hq with hq | hq
+    swap
+    · exact .inr (.inr (hV q hq))
+    have := hXm q hq
     exact .inl ⟨H.stk.mpr (by omega), fun hx ↦ by have := (H.pushes (by omega)).mp hx; omega⟩
   · have hn := H.gf_nat (o := i) (by omega)
-    rcases hq with hq | ⟨r, hm, -, hq⟩
-    · omega
-    · have := hr r hm
-      omega
+    rcases hq with hq | hq
+    · rcases hq with hq | ⟨r, hm, -, hq⟩
+      · omega
+      · have := hr r hm
+        omega
+    · obtain ⟨b, hb, hin⟩ := hV _ hq
+      exact h.own_stk H hb hin (H.slot_stk (by omega))
 
 /-- **A call while `IN_TASK` is set** that writes the `n` bytes at `o` of the frame, is given nothing and keeps the live blocks. -/
 theorem task_call (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) (h : KeptAt rt S σ T pool wp tb cell sc (depth m0 + 8) blocks W m0 σ' lines' own (clr it st.data)) (hi : (st.data.dmem.get? it).isSome)
