@@ -33,7 +33,7 @@ set_option Elab.async false
 def fx [Kraken.Labels] (rt : Runtime) (σ : RtState) (m : MachineData) (S : Nat) : Fx := Fx.of rt σ m S 64 ["malloc", "free", "memset"] (tableRegions tables) [(reg m .rdi, 24)]
 
 /-- **The function returned at `st'`**, with the values in the block at `v.sp`. -/
-structure Fin [Kraken.Labels] (x : Fx) (v : Cx) (st' : MachineState) : Prop where
+structure Fin [Host] (x : Fx) (v : Cx) (st' : MachineState) : Prop where
   pc : st'.pc = retOf x.m0
   rsp : rspOf st'.data = rspOf x.m0 + 8#64
   saved : ∀ r, calleeSaved r = true → st'.data.regs.get64 r = x.m0.regs.get64 r

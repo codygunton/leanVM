@@ -36,7 +36,7 @@ variable {A : FillAt} {D : FillData} {c : Claim} {m : MachineData} {S s N : Nat}
 theorem evals_len (D : Nat) : (nttEvals D).length = evalStart D D := length_flatMap_evalRow D D
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A word of the byte tables.** -/
 theorem tabWord (h : Clm A D c m S) (hs : s < D.dim) {j : Nat} (hj : j < 768) {d : DataMem} (hd : ∀ q, Fixs A D q → d.get? q = m.dmem.get? q) :
@@ -93,7 +93,7 @@ theorem twS_eval (h : Clm A D c m S) (hs : s < D.dim) (hN : N < 2 ^ (D.dim - 1 -
   show BinOp.apply .xor .W64 (BinOp.apply .xor .W64 _ _) _ = _
   rw [xor64, xor64, l0, l1, l2, BitVec.xor_comm (((nttTable D.dim s).getD (256 + N / 256 % 256) 0).lane.toBitVec)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem zero_lane : (0 : K).lane.toBitVec = 0 := rfl
 
 /-- **The words of the step's row** at the bits of `N`. -/

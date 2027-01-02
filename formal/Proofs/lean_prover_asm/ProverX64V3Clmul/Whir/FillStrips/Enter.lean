@@ -34,7 +34,7 @@ theorem round32 {x : BitVec 64} {p : Nat} (hp : p < 32) (hb : (x.toNat + 1064) %
   omega
 
 /-- **The frame's base**, by the caller's RSP: `8` below a multiple of `32`. -/
-theorem base32 [Kraken.Labels] (h : Clm A D c m S) (hb : padR m = b) {x : Fx} (hok : Ok (L (pd b)).F x) (hx : rspOf x.m0 = rspOf m) {g : Nat → BitVec 64}
+theorem base32 [Host] (h : Clm A D c m S) (hb : padR m = b) {x : Fx} (hok : Ok (L (pd b)).F x) (hx : rspOf x.m0 = rspOf m) {g : Nat → BitVec 64}
     (hf : Fixed x.m0 (L (pd b)).F g) : ((g 17).toNat + 1064) % 32 = 0 ∧ (g 17).toNat + 1120 + pd b ≤ 2 ^ 64 ∧ pd b < 32 := by
   have h1 := hok.fb hf
   have h2 := hok.rsp

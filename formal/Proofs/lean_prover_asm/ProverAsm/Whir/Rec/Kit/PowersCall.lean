@@ -22,7 +22,7 @@ public section
 
 theorem powersTables_sub : ∀ t ∈ powersTables, t ∈ recTables ++ calleeTables := by decide +kernel
 
-variable [Kraken.Labels] {rt : Runtime} {S N : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E} {m0 m m' : MachineData}
+variable [Host] {rt : Runtime} {S N : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E} {m0 m m' : MachineData}
   {F f' o o' n : Nat} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {x : E}
 
 local notation "taken" => a.owned ++ a.psBufs.blocks

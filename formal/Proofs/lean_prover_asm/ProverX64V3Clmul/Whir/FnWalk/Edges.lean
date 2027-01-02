@@ -99,7 +99,7 @@ theorem Has.at (h : Has l g) {n : Nat} {v : BitVec 64} (hn : l.lookup n = some v
     · rw [show (n == m) = false by simpa using e] at hn
       exact ih (fun q hq ↦ h q (List.mem_cons_of_mem _ hq)) hn
 
-theorem Has.gOf [Kraken.Labels] (h : Has l g) {σ : List (Nat × Sym)} {env : Env} (he : env.vars = g) (hσ : (l.all fun p ↦ (σ.lookup p.1).isNone) = true) : Has l (gOf σ env) :=
+theorem Has.gOf [Host] (h : Has l g) {σ : List (Nat × Sym)} {env : Env} (he : env.vars = g) (hσ : (l.all fun p ↦ (σ.lookup p.1).isNone) = true) : Has l (gOf σ env) :=
   fun p hp ↦ by rw [gOf_none (Option.isNone_iff_eq_none.mp (List.all_eq_true.mp hσ p hp)), he]; exact h p hp
 
 theorem Has.append (h : Has l g) (h' : Has l' g) : Has (l ++ l') g := fun p hp ↦ (List.mem_append.mp hp).elim (h p) (h' p)

@@ -112,7 +112,7 @@ def fillRd [Kraken.Labels] (A : FillAt) (D : FillData) (p : BitVec 64) : Prop :=
     InRange A.tb (tableBytes * D.dim) p ∨ InRange (addrOf ".LCPI688_0") 32 p ∨ InRange (addrOf ".LCPI688_6") 32 p ∨ ∃ c ∈ consts, InRange (addrOf c.1) 8 p
 
 /-- **What memory holds there.** -/
-structure FillSrc [Kraken.Labels] (A : FillAt) (D : FillData) (d : DataMem) : Prop where
+structure FillSrc [Host] (A : FillAt) (D : FillData) (d : DataMem) : Prop where
   env : ∀ i v, [A.winP, A.occV, A.nzV, A.lwP, A.ntt, A.ldP, A.rowsP, A.stripP, A.stageP, A.keepP][i]? = some v →
     WordAt d (A.env + BitVec.ofNat 64 (8 * i)) 8 v.toNat
   nums : ∀ q ∈ [(A.winP, 1024), (A.lwP, 10), (A.ldP, D.dim), (A.rowsP, 2 ^ D.k), (A.stripP, 16), (A.stageP, A.stage.toNat), (A.keepP, 2 ^ D.k * 1024)],
@@ -137,7 +137,7 @@ structure FillPlace [Kraken.Labels] (A : FillAt) (D : FillData) : Prop where
   stage : A.stage.toNat + 24 * 2 ^ D.dim < 2 ^ 64
 
 /-- **The job's invariant**: the data, `stage` data memory, apart from all that a claim reads. -/
-structure FillInv [Kraken.Labels] (A : FillAt) (D : FillData) (d : DataMem) : Prop where
+structure FillInv [Host] (A : FillAt) (D : FillData) (d : DataMem) : Prop where
   fit : D.Fit
   place : FillPlace A D
   src : FillSrc A D d

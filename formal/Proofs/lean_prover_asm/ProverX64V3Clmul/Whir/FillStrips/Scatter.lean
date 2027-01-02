@@ -88,7 +88,7 @@ theorem scT_next (f : D.Fit) (hi : D.first w + i < D.first (w + 1)) (j : Nat) :
     rw [Array.getD_eq_getD_getElem?, Array.getElem?_setIfInBounds_ne (Ne.symm h), ← Array.getD_eq_getD_getElem?]
 
 /-- **A nonzero's words in memory.** -/
-theorem nzAt [Kraken.Labels] (h : Clm A D c m S) {i : Nat} (hi : i < D.nz.length) {d : DataMem} (hd : ∀ q, Fixs A D q → d.get? q = m.dmem.get? q) :
+theorem nzAt [Host] (h : Clm A D c m S) {i : Nat} (hi : i < D.nz.length) {d : DataMem} (hd : ∀ q, Fixs A D q → d.get? q = m.dmem.get? q) :
     Reg (Fixs A D) (A.nzB + BitVec.ofNat 64 (32 * i)) 32 ∧
       ∀ j < 3, WordAt d (A.nzB + BitVec.ofNat 64 (32 * i) + BitVec.ofNat 64 (8 * j + 8)) 8 (limb (D.nz.getD i (0, 0)).2 j).toNat := by
   have hN := h.inv.place.nz

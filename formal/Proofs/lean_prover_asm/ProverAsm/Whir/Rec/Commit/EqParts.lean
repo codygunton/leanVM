@@ -42,7 +42,7 @@ public section
 theorem eqTabs_sub : ∀ t ∈ eqTabs, t ∈ recTables ++ calleeTables := by heavy_decide
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E}
   {m0 m : MachineData} {own : List (BitVec 64 × Nat)} {lines' : Nat → BitVec 64 × Nat} {rs : List (BitVec 64 × Nat)}
 
 theorem eqRo_sub : ∀ r ∈ (eqRo : List (BitVec 64 × Nat)), r ∈ (readOnly : List (BitVec 64 × Nat)) := fun r hr ↦ by

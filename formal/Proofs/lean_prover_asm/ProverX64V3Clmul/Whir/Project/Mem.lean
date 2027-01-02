@@ -64,7 +64,7 @@ theorem W8.of_wordAt {n : Nat} (h : WordAt d a 8 n) : W8 d a (BitVec.ofNat 64 n)
   ChunkWalk.byte_of_word h (by rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (LibcWitness.WordAt.lt64 h)) ht
 
 /-- **A walk's load of a word.** -/
-theorem load8 [Kraken.Labels] {env : Env} {r o : Nat} (hb : env.base r = b) (h : W8 env.mem0 (b + BitVec.ofNat 64 o) v) : (Sym.load r o 8).eval env = v :=
+theorem load8 [Host] {env : Env} {r o : Nat} (hb : env.base r = b) (h : W8 env.mem0 (b + BitVec.ofNat 64 o) v) : (Sym.load r o 8).eval env = v :=
   load_word (env := env) (by rw [hb]) h.wordAt
 
 theorem findWrite_word {r o : Nat} (ho : o % 8 = 0) {v : Sym} : ∀ {ws : List Write}, (ws.all fun w ↦ !(Nat.beq w.r r) || (Nat.beq w.n 8 && Nat.beq (w.off % 8) 0)) = true →
@@ -116,7 +116,7 @@ theorem Bl.sub0 {new : List (BitVec 64 × Nat)} {b : BitVec 64} {n n' : Nat} (h 
   rwa [show b + BitVec.ofNat 64 0 = b from BitVec.add_zero b] at this
 
 /-- The bytes of a part of a block. -/
-theorem Bl.byte [Kraken.Labels] {x : Fx} {new : List (BitVec 64 × Nat)} {d : MachineData} (hp : Hp x new d) {b : BitVec 64} {n : Nat} (h : Bl new b n) :
+theorem Bl.byte [Host] {x : Fx} {new : List (BitVec 64 × Nat)} {d : MachineData} (hp : Hp x new d) {b : BitVec 64} {n : Nat} (h : Bl new b n) :
     NoWrap b n ∧ ∀ q, InRange b n q → ∃ c ∈ new, InRange c.1 c.2 q := by
   obtain ⟨c, hc, h⟩ := h
   have hw := h.noWrap (hp.noWrap hc)
@@ -175,7 +175,7 @@ theorem HAt.enter [Host] {x : Fx} {k : Nat} {A : Cut2} {new : List (BitVec 64 ×
 /-! ## A call of another function of the claim -/
 
 section
-variable [Kraken.Labels] {x : Fx} {m d' : MachineData} {F : Nat} {W : BitVec 64 → Prop} {new new' : List (BitVec 64 × Nat)}
+variable [Host] {x : Fx} {m d' : MachineData} {F : Nat} {W : BitVec 64 → Prop} {new new' : List (BitVec 64 × Nat)}
 
 theorem Ok.callSub (hx : Ok x) (hp : Hp x new m) (hr : rspOf m = rspOf x.m0 - BitVec.ofNat 64 x.F) (hF : F + x.F ≤ x.S1) (h16 : F % 16 = 0) (hW : ∀ q, W q → x.Bd q) :
     Ok (x.sub m F W) := by

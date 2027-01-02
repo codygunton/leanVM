@@ -69,7 +69,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem spS_eval (h : Sym) : (spS h).eval env = spill (h.eval env >>> 60) := by
   have := sh4_eval (env := env) (h0 := h) (h1 := h) (h2 := h) (h3 := h) (j := 0) (by decide)

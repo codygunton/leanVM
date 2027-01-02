@@ -34,7 +34,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' σ2 : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' σ2 : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs}
   {m0 m m' : MachineData} {l2 : Nat → BitVec 64 × Nat} {own mid : List (BitVec 64 × Nat)} {i c0 : Nat} {level next : Whir.Level} {before s : LevelState} {z : List E} {qs : List Nat} {lam : E} {pw ptr : BitVec 64}
 
 /-- **The state when the weights are glued**, for any glued weight `W`. `ptr`: the weight's buffer; `mid`: the blocks that the stretch did not write; `pw`: the buffer of the powers that it made. -/

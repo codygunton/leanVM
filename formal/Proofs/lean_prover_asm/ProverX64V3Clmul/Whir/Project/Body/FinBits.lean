@@ -30,7 +30,7 @@ def Kw (x : Fx) (Q : Projection) (i n : Nat) (d : DataMem) : Prop :=
   ∀ w < 192, ∃ v, W8 d (x.fb + BitVec.ofNat 64 (664 + 8 * w)) v ∧ ∀ b < 64, v.getLsbD b = kbit (sg Q) i n w b
 
 section
-variable [Kraken.Labels] (x : Fx) (y : Project.Lay) (t : Nat) (o : BitVec 64) (b : Pt) (Q : Projection)
+variable [Host] (x : Fx) (y : Project.Lay) (t : Nat) (o : BitVec 64) (b : Pt) (Q : Projection)
 
 /-- **The facts of these cuts**, the row without the ring's terms. -/
 structure AtBf (i n : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop where

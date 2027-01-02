@@ -46,7 +46,7 @@ theorem rN : N177.S0.reg .rdi = some (.lit 8) ∧ N264.S0.reg .rdi = some (.lit 
 /-! ## Numbers of turns, and tests for null -/
 
 section
-variable [Kraken.Labels] {E : Env} {i N : Nat}
+variable [Host] {E : Env} {i N : Nat}
 
 theorem cntA_eval (h : (E.vars i).toNat = N) (h1 : 1 ≤ N) : ((cntA i).eval E).toNat = (N - 1) / 8 * 8 := by
   have hN := (E.vars i).isLt

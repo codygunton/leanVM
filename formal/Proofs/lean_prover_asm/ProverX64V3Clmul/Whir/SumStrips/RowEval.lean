@@ -92,7 +92,7 @@ theorem and_m64 (v : BitVec 64) : (v &&& BitVec.ofNat 64 (2 ^ 64 - 64)).toNat = 
 theorem hd_lt (a : BitVec 64) : hd a < 64 := Nat.mod_lt _ (by decide)
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- `gapS` and `gap2S`, and the smaller of them and the row's bytes. -/
 theorem head_eval {ds rw : Sym} {a : BitVec 64} (h : ds.eval env = a) (hw : rw.eval env = BitVec.ofNat 64 384) (ha : a.toNat + 64 ≤ 2 ^ 64) :
@@ -163,7 +163,7 @@ theorem new_byte (f : D.Fit) (hr : r < D.rows) (hs : s < 64) {e o : Nat} (he : e
   rw [show (48 * r + (24 * e + o) / 8) / 3 = r * 16 + e by omega, show (48 * r + (24 * e + o) / 8) % 3 = o / 8 by omega, show (24 * e + o) % 8 = o % 8 by omega]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The place of a row's strip.** -/
 theorem dst_in (h : Clm A D c m S) (hr : r < D.rows) (hs1 : c.start ≤ s) (hs2 : s < c.stop) : (dst A r s).toNat = A.kept.toNat + 24 * el0 r s ∧

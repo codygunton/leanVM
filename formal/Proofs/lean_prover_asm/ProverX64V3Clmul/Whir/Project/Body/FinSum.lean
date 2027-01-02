@@ -28,7 +28,7 @@ open ProverAsm.Model.Whir.StackOpen (Projection)
 @[expose] public section
 
 section
-variable [Kraken.Labels] (y : Project.Lay) (t : Nat) (o : BitVec 64) (b : Pt) (Q : Projection)
+variable [Host] (y : Project.Lay) (t : Nat) (o : BitVec 64) (b : Pt) (Q : Projection)
 
 /-- The eight entries and the eight dots of turn `k` are known. -/
 structure AtEiR (p i k : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop where

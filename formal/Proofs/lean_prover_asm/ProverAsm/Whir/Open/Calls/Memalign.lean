@@ -31,16 +31,8 @@ theorem memalign_step (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr 
     (h16 : (F + 8) % 16 = 0) (h : CallKept rt S σ T pool wp tb cell sc (F + 8) blocks ps m0 σ' lines' own st.data) (hpc : st.pc = Kraken.label! "posix_memalign") (ho : o + 8 + 48 ≤ F)
     (hdi : reg st.data .rdi = slot m0 F o) (hsi : reg st.data .rsi = BitVec.ofNat 64 al) (hal : al < 2 ^ 64 ∧ ∃ j, 3 ≤ j ∧ al = 2 ^ j) (hdx : (reg st.data .rdx).toNat = N) (h0 : 0 < N) (hr : Reaches s0 st)
     (cont : ∀ st' σ'', st'.pc = retOf st.data → rspOf st'.data = rspOf st.data + 8#64 → Stay ps m0 F n [(o, o + 8)] own st.data st'.data → Reaches st st' → Reaches s0 st' →
-<<<<<<< HEAD
       ((reg st'.data .rax).setWidth 32 ≠ 0 ∧ Host.refuses ∧ CallKept rt S σ T pool wp tb cell sc F blocks ps m0 σ'' lines' own st'.data) ∨
-        ((reg st'.data .rax).setWidth 32 = 0 ∧ ∃ q : BitVec 64, WordAt st'.data.dmem (slot m0 F o) 8 q.toNat ∧ q.toNat % 64 = 0 ∧ (q, N) ∉ own ∧
-||||||| 98db9c5866
-      ((reg st'.data .rax).setWidth 32 ≠ 0 ∧ CallKept rt S σ T pool wp tb cell sc F blocks ps m0 σ'' lines' own st'.data) ∨
-        ((reg st'.data .rax).setWidth 32 = 0 ∧ ∃ q : BitVec 64, WordAt st'.data.dmem (slot m0 F o) 8 q.toNat ∧ q.toNat % 64 = 0 ∧ (q, N) ∉ own ∧
-=======
-      ((reg st'.data .rax).setWidth 32 ≠ 0 ∧ CallKept rt S σ T pool wp tb cell sc F blocks ps m0 σ'' lines' own st'.data) ∨
         ((reg st'.data .rax).setWidth 32 = 0 ∧ ∃ q : BitVec 64, WordAt st'.data.dmem (slot m0 F o) 8 q.toNat ∧ q.toNat % al = 0 ∧ (q, N) ∉ own ∧
->>>>>>> 8aa2952f0c
           CallKept rt S σ T pool wp tb cell sc F blocks ps m0 σ'' lines' ((q, N) :: own) st'.data) → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have h1 := H.rsp
   have V := spot_slot (Sr := Sr) (old := []) H hAr h hF hSr (fun _ hb ↦ absurd hb List.not_mem_nil) ho

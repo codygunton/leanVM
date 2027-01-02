@@ -70,7 +70,7 @@ open ProverX64V3Clmul.Whir.RunReplica (tw)
 /-- **What a claim only reads during a window's steps**: also its block `local`. -/
 def Fix2 [Kraken.Labels] (A : FillAt) (D : FillData) (b2 : BitVec 64 × Nat) (q : BitVec 64) : Prop := Fixs A D q ∨ InRange b2.1 b2.2 q
 
-abbrev RS2 [Kraken.Labels] (A : FillAt) (D : FillData) (c : Claim) (ids : Prop) (tb : BitVec 64) (b2 : BitVec 64 × Nat) (q : BitVec 64) : Prop :=
+abbrev RS2 [Host] (A : FillAt) (D : FillData) (c : Claim) (ids : Prop) (tb : BitVec 64) (b2 : BitVec 64 × Nat) (q : BitVec 64) : Prop :=
   RS A D c ids tb q ∨ InRange b2.1 b2.2 q
 
 /-- **At a cut of a window's steps**, `data` in the block `b1`, `local` in `b2` and `blocks` in `b3`. -/
@@ -98,7 +98,7 @@ def lp' (D : FillData) (w i : Nat) : Nat := pos D (D.first w + i) - w <<< 10
 abbrev lpW (D : FillData) (w i : Nat) : BitVec 64 := BitVec.ofNat 64 (lp' D w i)
 
 /-- **A window's three blocks at the start of its steps**, and the facts of the claim that they need. -/
-structure Hd [Kraken.Labels] (A : FillAt) (D : FillData) (c : Claim) (m : MachineData) (S : Nat) (b1 b2 b3 : BitVec 64 × Nat) (w : Nat) (d : DataMem) : Prop where
+structure Hd [Host] (A : FillAt) (D : FillData) (c : Claim) (m : MachineData) (S : Nat) (b1 b2 b3 : BitVec 64 × Nat) (w : Nat) (d : DataMem) : Prop where
   clm : Clm A D c m S
   sg : Sg (Fixs A D) (fillW A D c) m S [b3, b2, b1] d
   z1 : b1.2 = 24576
@@ -120,7 +120,7 @@ theorem Bk.of (h : Bk D c b1 b2 b3 w g) (e : ∀ i < 55, g' i = g i) : Bk D c b1
   ⟨h.toWin.of fun i hi ↦ e i (by omega), (e 51 (by decide)).trans h.g51, (e 52 (by decide)).trans h.g52, (e 54 (by decide)).trans h.g54⟩
 
 /-- **The nonzeros do not fill the address space**: a block lies beside them. -/
-theorem nzlt' [Kraken.Labels] {bs : List (BitVec 64 × Nat)} (h : Clm A D c m S) (hs : Sg (Fixs A D) (fillW A D c) m S bs d) {b' : BitVec 64 × Nat} (hb : b' ∈ bs) : D.nz.length < 2 ^ 59 := by
+theorem nzlt' [Host] {bs : List (BitVec 64 × Nat)} (h : Clm A D c m S) (hs : Sg (Fixs A D) (fillW A D c) m S bs d) {b' : BitVec 64 × Nat} (hb : b' ∈ bs) : D.nz.length < 2 ^ 59 := by
   refine Nat.lt_of_le_of_ne h.nzlt fun e ↦ ?_
   obtain ⟨h1, h2⟩ := hs.blk b' hb
   have h3 := hs.pos b' hb
@@ -134,7 +134,7 @@ theorem nzlt' [Kraken.Labels] {bs : List (BitVec 64 × Nat)} (h : Clm A D c m S)
 theorem apart_symm {a b : BitVec 64} {n n' : Nat} (h : Apart a n b n') : Apart b n' a n := by unfold Apart at h ⊢; omega
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem Hd.cnt (h : Hd A D c m S b1 b2 b3 w d) : w < D.wins ∧ 0 < cnt' D w ∧ cnt' D w ≤ 2 ^ 59 ∧ D.first w < D.first (w + 1) ∧ D.first (w + 1) ≤ D.nz.length := by
   have hw : w < D.wins := by have := h.clm.le; have := h.lt; omega

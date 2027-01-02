@@ -97,7 +97,7 @@ theorem Moves.codeword {N s w : Nat} {lane : Nat → Array K} {msg : List K} (h 
 end
 
 /-- Two words with one value have the same bytes. -/
-theorem moves_word [Kraken.Labels] {m m' : MachineData} {p p' : BitVec 64} {v : Nat} (h : WordAt m.dmem p 8 v) (h' : WordAt m'.dmem p' 8 v) : Moves m.dmem m'.dmem p p' 8 := fun i hi ↦ by
+theorem moves_word [Host] {m m' : MachineData} {p p' : BitVec 64} {v : Nat} (h : WordAt m.dmem p 8 v) (h' : WordAt m'.dmem p' 8 v) : Moves m.dmem m'.dmem p p' 8 := fun i hi ↦ by
   have e : (BitVec.ofNat 64 v).toNat = v := by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (h.2 ▸ wordOf_lt m.dmem p)]
   rw [known_word (d := m') (v := BitVec.ofNat 64 v) (by rw [e]; exact h') hi, known_word (d := m) (v := BitVec.ofNat 64 v) (by rw [e]; exact h) hi]
 

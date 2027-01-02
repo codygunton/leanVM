@@ -19,7 +19,7 @@ open ProverX64V3Clmul.Whir.ChunkWalk (toNat_sub toNat_off)
 
 public section
 
-variable [Kraken.Labels] {x : Fx} {m d' : MachineData} {F : Nat} {W : BitVec 64 → Prop} {new add : List (BitVec 64 × Nat)}
+variable [Host] {x : Fx} {m d' : MachineData} {F : Nat} {W : BitVec 64 → Prop} {new add : List (BitVec 64 × Nat)}
 
 theorem Ok.own (hx : Ok x) (hp : Hp x new m) (hr : rspOf m = rspOf x.m0 - BitVec.ofNat 64 x.F) (hF : F + x.F ≤ x.S1) (h16 : F % 16 = 0) (hW : ∀ q, W q → x.Bd q) : Ok (x.own new m F W) :=
   let h := hx.callSub hp hr hF h16 hW

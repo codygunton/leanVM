@@ -22,7 +22,7 @@ open ProverX64V3Clmul.Whir.ChunkWalk (noH toNat_ofNat_of toNat_off)
 @[expose] public section
 
 /-- What a claim reads outside its stack, on the thread whose storage is at `tb`. -/
-abbrev RS [Kraken.Labels] (A : SumAt) (D : SumData) (c : Claim) (ids : Prop) (tb : BitVec 64) : BitVec 64 → Prop := RdNum ids tb (RdGot (fun _ ↦ sumRd A D) c)
+abbrev RS [Host] (A : SumAt) (D : SumData) (c : Claim) (ids : Prop) (tb : BitVec 64) : BitVec 64 → Prop := RdNum ids tb (RdGot (fun _ ↦ sumRd A D) c)
 
 /-- **A step of a segment** that holds the blocks `bs`. -/
 abbrev Tr [Host] (rt : Runtime) (A : SumAt) (D : SumData) (c : Claim) (ids : Prop) (tb : BitVec 64) (m : MachineData) (S : Nat) (bs : List (BitVec 64 × Nat)) :
@@ -46,7 +46,7 @@ theorem byteOfRange {b q : BitVec 64} {n : Nat} (hN : NoWrap b n) (h : InRange b
   exact addr_of_range this.1 this.2
 
 /-- **What a claim only reads is data memory.** -/
-theorem Clm.mapped [Kraken.Labels] (h : Clm A D c m S) : ∀ q, Fixs A D q → (m.dmem.get? q).isSome := by
+theorem Clm.mapped [Host] (h : Clm A D c m S) : ∀ q, Fixs A D q → (m.dmem.get? q).isSome := by
   have s := h.inv.src
   have pl := h.inv.place
   have B : ∀ {b : BitVec 64} {l : List UInt8} {n : Nat}, NativeRustcX64.BytesAt m.dmem b l → l.length = n → NoWrap b n → ∀ q, InRange b n q → (m.dmem.get? q).isSome :=

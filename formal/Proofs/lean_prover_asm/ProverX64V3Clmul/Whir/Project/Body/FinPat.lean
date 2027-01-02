@@ -27,7 +27,7 @@ def keepsG (L : List Nat) (σ : List (Nat × Sym)) : Bool := σ.all fun p ↦ Na
 def clm (y : Project.Lay) (p i : Nat) : Nat := (y.pat p).claims.getD i 0
 
 section
-variable [Kraken.Labels] (y : Project.Lay) (t : Nat) (o : BitVec 64) (b : Pt) (Q : Projection)
+variable [Host] (y : Project.Lay) (t : Nat) (o : BitVec 64) (b : Pt) (Q : Projection)
 
 /-- The numbers that the code found before the loop. -/
 structure Kp (g : Nat → BitVec 64) : Prop where
@@ -127,9 +127,9 @@ theorem keepsG_out [Kraken.Labels] (h : keepsG L σ = true) {j : Nat} (hj : j < 
 end
 
 section
-variable [Kraken.Labels] {y : Project.Lay} {t : Nat} {o : BitVec 64} {b : Pt} {Q : Projection} {p i n : Nat} {R R' : Array E} {g g' : Nat → BitVec 64} {d d' : MachineData}
+variable [Host] {y : Project.Lay} {t : Nat} {o : BitVec 64} {b : Pt} {Q : Projection} {p i n : Nat} {R R' : Array E} {g g' : Nat → BitVec 64} {d d' : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Kp.to (H : Kp y g) (hg : ∀ j ∈ [93, 94, 195], g' j = g j) : Kp y g' :=
   ⟨by rw [hg _ (by simp)]; exact H.v93, by rw [hg _ (by simp)]; exact H.v94, by rw [hg _ (by simp)]; exact H.v195⟩
 

@@ -70,7 +70,7 @@ theorem word_of_bits {v w : BitVec 64} (h : ∀ i < 8, ∀ e < 8, v.getLsbD (8 *
     rwa [Nat.div_add_mod] at this
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **A bit of a byte shuffle** of 256 bits, its index below `16`. -/
 theorem shuf_bit {tl lm : List Sym} {w c e n : Nat} (hw : w < 4) (hc : c < 8) (he : e < 8) (hn : n < 16)

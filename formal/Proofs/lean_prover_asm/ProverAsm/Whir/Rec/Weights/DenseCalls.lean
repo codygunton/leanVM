@@ -37,7 +37,7 @@ theorem invTables_sub : ∀ t ∈ invTables, t ∈ recTables ++ calleeTables := 
   · exact List.mem_append_right _ (List.mem_append_right _ ht)
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S N : Nat} {σ σ' σ'' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64} {m0 m m' : MachineData}
+variable [Host] {rt : Runtime} {S N : Nat} {σ σ' σ'' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64} {m0 m m' : MachineData}
   {F f' : Nat} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)}
 
 /-- **The cut after a call that hands out one block.** -/

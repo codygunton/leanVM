@@ -29,7 +29,7 @@ end
 public section
 
 /-- The end of a loop whose counter goes up by `a` to `n`. -/
-theorem turn_eq [Kraken.Labels] {E : Env} {i a n : Nat} {v : Bool} (h : (SBool.not (.cmp .eq .W64 (.bin .add .W64 (.lit a) (.var i)) (.lit n))).eval E = v) (hi : a + (E.vars i).toNat < 2 ^ 64) (hn : n < 2 ^ 64) :
+theorem turn_eq [Host] {E : Env} {i a n : Nat} {v : Bool} (h : (SBool.not (.cmp .eq .W64 (.bin .add .W64 (.lit a) (.var i)) (.lit n))).eval E = v) (hi : a + (E.vars i).toNat < 2 ^ 64) (hn : n < 2 ^ 64) :
     (a + (E.vars i).toNat = n) = (v = false) := by
   have e : (Sym.eval E (.bin .add .W64 (.lit a) (.var i))).toNat = a + (E.vars i).toNat := by
     show (BinOp.apply .add .W64 (BitVec.ofNat 64 a) (E.vars i)).toNat = _

@@ -17,7 +17,7 @@ open ProverAsm.Model.Whir.StackOpen (Projection)
 @[expose] public section
 
 /-- **The closure's return** with the row's block `p`: the `Vec` of the row of task `t` is at `o`. -/
-structure Done [Kraken.Labels] (x : Fx) (y : Project.Lay) (t : Nat) (o p : BitVec 64) (st : MachineState) : Prop where
+structure Done [Host] (x : Fx) (y : Project.Lay) (t : Nat) (o p : BitVec 64) (st : MachineState) : Prop where
   pc : st.pc = retOf x.m0
   rsp : rspOf st.data = rspOf x.m0 + 8#64
   saved : ∀ r, calleeSaved r = true → st.data.regs.get64 r = x.m0.regs.get64 r

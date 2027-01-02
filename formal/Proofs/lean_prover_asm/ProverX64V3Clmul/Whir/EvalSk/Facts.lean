@@ -46,7 +46,7 @@ def Cx.lb (v : Cx) : BitVec 64 × Nat := (v.lp, 8 * v.n)
 def Cx.two (v : Cx) : List (BitVec 64 × Nat) := [v.lb, v.sb]
 
 /-- **What the call is.** -/
-structure Ok' [Kraken.Labels] (x : Fx) (v : Cx) : Prop where
+structure Ok' [Host] (x : Fx) (v : Cx) : Prop where
   ok : Ok x
   F : x.F = 64
   n : v.n ≤ 62
@@ -217,7 +217,7 @@ theorem ev_xor [Kraken.Labels] (env : Env) (a b : Sym) : (Sym.bin .xor .W64 a b)
   simp only [BinOp.apply, low_W64, ext_W64]
 
 /-- **The inlined `next_s`.** -/
-theorem eval_nxS [Kraken.Labels] (env : Env) (v s : Sym) : (nxS v s).eval env = mul64 (s.eval env) (s.eval env) ^^^ mul64 (v.eval env) (s.eval env) := by
+theorem eval_nxS [Host] (env : Env) (v s : Sym) : (nxS v s).eval env = mul64 (s.eval env) (s.eval env) ^^^ mul64 (v.eval env) (s.eval env) := by
   have hm : ∀ a b : Sym, mul64 (a.eval env) (b.eval env) = (Sym.bin .clmul .W64 a b).eval env ^^^ (Sym.bin .clmul .W64 (.bin .clmulhi .W64 a b) (.lit 27)).eval env ^^^ (sh a b).eval env :=
     fun a b ↦ (ProverAsm.Commit.X64.Standard.eval_mulT env a b).symm.trans ((ev_xor env _ _).trans (congrArg (· ^^^ (sh a b).eval env) (ev_xor env _ _)))
   have hn : (nxS v s).eval env = ((((Sym.bin .clmul .W64 s s).eval env ^^^ (Sym.bin .clmul .W64 (.bin .clmulhi .W64 s s) (.lit 27)).eval env) ^^^ (Sym.bin .clmul .W64 v s).eval env) ^^^

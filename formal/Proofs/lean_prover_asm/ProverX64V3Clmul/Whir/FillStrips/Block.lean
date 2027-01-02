@@ -143,7 +143,7 @@ theorem blk_le (hs : s < 10) (hj : j < 2 ^ (9 - s)) : 3 * (2 * j * 2 ^ s) + 2 * 
   omega
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A block of the loops.** -/
 theorem Hd.bc (h : Hd A D c m S b1 b2 b3 w d) (hs : s < 10) (hj : j < 2 ^ (9 - s)) (hn : n ≤ cnt' D w) (t : BitVec 64) :

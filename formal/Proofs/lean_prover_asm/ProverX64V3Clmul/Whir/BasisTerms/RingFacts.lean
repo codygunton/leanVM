@@ -225,7 +225,7 @@ end
 public section
 
 section nm
-variable [Kraken.Labels] {env : Env} {s t : Sym} {c : SBool} {x y : Nat}
+variable [Host] {env : Env} {s t : Sym} {c : SBool} {x y : Nat}
 
 theorem Nm.add (h : Nm env s x) (h' : Nm env t y) (hlt : x + y < 2 ^ 64) : Nm env (.bin .add .W64 s t) (x + y) :=
   ⟨by show BinOp.apply .add .W64 (s.eval env) (t.eval env) = _; rw [h.1, h'.1, add64, nadd], hlt⟩
@@ -345,7 +345,7 @@ variable {A : BasisTermsAt} {D : Dat} {h i d b d' b' : Nat} {g w w' : Nat → Bi
 theorem St.sub (hg : St l w g) (hl : l'.all (l.contains ·) = true) : St l' w g := fun j hj ↦ hg j (by
   simpa using List.all_eq_true.mp hl j hj)
 
-theorem St.keep [Kraken.Labels] {env : Env} {σ : List (Nat × Sym)} (hg : St l w env.vars) (hσ : free σ l = true) : St l w (gOf σ env) := fun j hj ↦
+theorem St.keep [Host] {env : Env} {σ : List (Nat × Sym)} (hg : St l w env.vars) (hσ : free σ l = true) : St l w (gOf σ env) := fun j hj ↦
   (gOf_none (Option.isNone_iff_eq_none.mp (List.all_eq_true.mp hσ j hj))).trans (hg j hj)
 
 theorem St.app (hg : St l w g) (hg' : St l' w g) : St (l ++ l') w g := fun j hj ↦ (List.mem_append.mp hj).elim (hg j) (hg' j)
@@ -441,7 +441,7 @@ theorem Arr.of_bytes {p : BitVec 64} {F : Nat → BitVec 64} {N : Nat} (h : ∀ 
     exact h2
 
 /-- **A walk's load of an entry's word.** -/
-theorem Arr.load [Kraken.Labels] {env : Env} (h : Arr m env.mem0 o n lo hi v) {r off p x l : Nat} (hb : env.base r = lc m p) (h1 : lo ≤ x) (h2 : x < hi) (hl : l < n)
+theorem Arr.load [Host] {env : Env} (h : Arr m env.mem0 o n lo hi v) {r off p x l : Nat} (hb : env.base r = lc m p) (h1 : lo ≤ x) (h2 : x < hi) (hl : l < n)
     (e : p + off = o + 8 * (n * x + l)) : env.load r off 8 = v x l :=
   load_word (by rw [hb, lc, add_ofNat_add, e]; rfl) (wordAt_of_bytes (a := lc m (o + 8 * (n * x + l))) fun t ht ↦ by
     rw [lc, add_ofNat_add]; exact h x h1 h2 l hl t ht)

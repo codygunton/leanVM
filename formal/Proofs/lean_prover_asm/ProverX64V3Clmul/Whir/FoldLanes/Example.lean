@@ -43,7 +43,7 @@ end
 public section
 
 /-- **The precondition holds in a state**, for a claim of a pool of two threads. -/
-theorem foldLanes_example [Kraken.Labels] (h20 : 2 ^ 20 ≤ (addrOf ".LCPI669_0").toNat) (h32 : (addrOf ".LCPI669_0").toNat % 32 = 0)
+theorem foldLanes_example [Host] (h20 : 2 ^ 20 ≤ (addrOf ".LCPI669_0").toNat) (h32 : (addrOf ".LCPI669_0").toNat % 32 = 0)
     (h64 : (addrOf ".LCPI669_0").toNat + 40 ≤ 2 ^ 64) (hg : gotAddr "memset" = addrOf ".LCPI669_0" + BitVec.ofNat 64 32) (vt : BitVec 64) (entry : Int64) :
     ClaimOf 2 ((foldLanesJob exAt exLanes 8).job vt entry).tasks ⟨0, 1, 0⟩ ∧
       ClaimPre 32768 ((foldLanesJob exAt exLanes 8).job vt entry) (exP 384) (foldLanesJob exAt exLanes 8).ChunkInv

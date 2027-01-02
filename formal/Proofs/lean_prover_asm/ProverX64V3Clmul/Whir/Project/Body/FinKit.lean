@@ -66,7 +66,7 @@ open ProverAsm.Model.Whir.StackOpen (Projection)
 def six (y : Project.Lay) (t : Nat) (b : Pt) : List (BitVec 64 × Nat) := (b.r, 24 * y.nT) :: five y t b
 
 /-- **The facts of every cut of the finish**: the flushed projection `Q` in its blocks, and the row `R`. -/
-structure AtF [Kraken.Labels] (y : Project.Lay) (t : Nat) (o : BitVec 64) (b : Pt) (Q : Projection) (R : Array E) (g : Nat → BitVec 64) (d : MachineData) : Prop where
+structure AtF [Host] (y : Project.Lay) (t : Nat) (o : BitVec 64) (b : Pt) (Q : Projection) (R : Array E) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   gh : Gh y t o b g
   pj : Pj y t b Q d.dmem
   sz : R.size = y.nT

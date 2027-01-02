@@ -130,7 +130,7 @@ def RecDrainInvOf [Host] (On : Nat → Prop) (T : Nat) (data v rc mc pv ev cell 
     Apart pp (24 * p.length) base (slotBytes * T) ∧ Apart ep (24 * eq.length) base (slotBytes * T)
 
 /-- **The job's invariant** (`RecDrainInvOf`), of all slots. -/
-def RecDrainInv [Kraken.Labels] (T : Nat) (data v rc mc pv ev cell base pp ep : BitVec 64) (p eq : List E) (d : DataMem) : Prop :=
+def RecDrainInv [Host] (T : Nat) (data v rc mc pv ev cell base pp ep : BitVec 64) (p eq : List E) (d : DataMem) : Prop :=
   RecDrainInvOf (fun _ ↦ True) T data v rc mc pv ev cell base pp ep p eq d
 
 /-- The job's bytes: the words, `WORKER_ID`, the `tls_index`, the table, the slots, the rows. -/

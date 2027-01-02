@@ -51,7 +51,7 @@ theorem condF [Kraken.Labels] {E : Env} {b : SBool} (h : b.eval E = false) (hok 
   rw [nb_eval b hok, (nbP_iff b).2 h'] at h; cases h
 
 /-- The end of a loop by a count that goes up by one. -/
-theorem inc_eq [Kraken.Labels] {E : Env} {i j : Nat} {v : Bool} (h : (SBool.cmp .eq .W64 (.bin .add .W64 (.var i) (.lit 1)) (.var j)).eval E = v) (hi : (E.vars i).toNat + 1 < 2 ^ 64) :
+theorem inc_eq [Host] {E : Env} {i j : Nat} {v : Bool} (h : (SBool.cmp .eq .W64 (.bin .add .W64 (.var i) (.lit 1)) (.var j)).eval E = v) (hi : (E.vars i).toNat + 1 < 2 ^ 64) :
     ((E.vars i).toNat + 1 = (E.vars j).toNat) = (v = true) := by
   rw [ChunkWalk.ev_eq] at h
   have e : (Sym.eval E (.bin .add .W64 (.var i) (.lit 1))).toNat = (E.vars i).toNat + 1 := by

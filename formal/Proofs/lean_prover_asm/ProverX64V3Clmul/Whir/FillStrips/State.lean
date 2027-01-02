@@ -49,11 +49,11 @@ theorem stageB [Kraken.Labels] (f : D.Fit) (p : FillPlace A D) {u o : Nat} (hu :
   rw [e, show (24 * u + o) / 24 = u by omega]
   exact ⟨⟨h1, h2⟩, h3⟩
 
-theorem Kd.of [Kraken.Labels] (h : Clm A D c m S) {d0 d' : DataMem} (hw : w ≤ c.stop) (hk : Kd A D c w d0) (hs : ∀ q, fillW A D c q → d'.get? q = d0.get? q) : Kd A D c w d' :=
+theorem Kd.of [Host] (h : Clm A D c m S) {d0 d' : DataMem} (hw : w ≤ c.stop) (hk : Kd A D c w d0) (hs : ∀ q, fillW A D c q → d'.get? q = d0.get? q) : Kd A D c w d' :=
   fun u hu h1 h2 h3 o ho ↦ (hs _ (stageB h.inv.fit h.inv.place hu ho h1 (by omega) h3)).trans (hk u hu h1 h2 h3 o ho)
 
 /-- **The strips are the effect's.** -/
-theorem kd_eff [Kraken.Labels] (h : Clm A D c m S) (hk : Kd A D c c.stop d) {q : BitVec 64} (hq : fillW A D c q) : d.get? q = (fillEff A D c m.dmem).get? q := by
+theorem kd_eff [Host] (h : Clm A D c m S) (hk : Kd A D c c.stop d) {q : BitVec 64} (hq : fillW A D c q) : d.get? q = (fillEff A D c m.dmem).get? q := by
   have hN := h.inv.place.stage
   obtain ⟨q1, q2, q3⟩ := hq
   have eq : A.stage + BitVec.ofNat 64 (q - A.stage).toNat = q := by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm]; exact BitVec.sub_add_cancel _ _

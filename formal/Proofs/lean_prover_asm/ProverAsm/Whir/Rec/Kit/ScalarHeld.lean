@@ -42,7 +42,7 @@ theorem es_get {d : DataMem} {p : BitVec 64} {xs : List E} {j : Nat} {x : E} (h 
   simp only [ht, Nat.add_sub_cancel_left]
   exact List.getElem_append_left hi
 
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E} {m0 m : MachineData}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E} {m0 m : MachineData}
   {F o n : Nat} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {sp : Sponge} {proof : List UInt8} {openings : List (List UInt8)} {pb : PsBufs} {ptr : BitVec 64}
 
 /-- **A call of `add_scalar` at a cut meets its precondition**, the scalar `o` bytes into the held block `(ptr, n)`. -/

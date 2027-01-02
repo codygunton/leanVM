@@ -15,7 +15,7 @@ open ProverAsm.Field.Lanes (rp red pl ph spill tabV4 red_asm)
 
 public section
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem shM_eval {l : Nat} (hl : l < 4) : (shM l).eval env = spill ((hiM l).eval env >>> 60) := by
   have e : ∀ j < 4, (vlaneAt ((List.range 4).map fun l ↦ shr60 (hiM l)) j).eval env = (hiM j).eval env >>> 60 := fun j hj ↦ by

@@ -59,7 +59,7 @@ theorem occ_eval [Kraken.Labels] {env : Env} {a : BitVec 64} {v : Bool} (hb : en
   cases v <;> decide
 
 /-- Window `w`'s byte of `occupied`. -/
-theorem occ_byte [Kraken.Labels] (h : Clm A D c m S) (hw : w < D.wins) {d : DataMem} (hd : ∀ q, Fixs A D q → d.get? q = m.dmem.get? q) :
+theorem occ_byte [Host] (h : Clm A D c m S) (hw : w < D.wins) {d : DataMem} (hd : ∀ q, Fixs A D q → d.get? q = m.dmem.get? q) :
     Reg (Fixs A D) (A.occB + BitVec.ofNat 64 w) 1 ∧ d.get? (A.occB + BitVec.ofNat 64 w) = some (if D.occ.getD w false then 1 else 0) := by
   have f := h.inv.fit
   have hs := f.occ

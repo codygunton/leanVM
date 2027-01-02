@@ -24,7 +24,7 @@ theorem ptr_eq {c : BitVec 64} {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
   ⟨fun h ↦ by have := congrArg BitVec.toNat h; simp only [BitVec.toNat_add, BitVec.toNat_ofNat] at this; have := c.isLt; omega, fun h ↦ by rw [h]⟩
 
 /-- The end of a loop by a count that goes up by one. -/
-theorem inc_lt [Kraken.Labels] {E : Env} {i j : Nat} {v : Bool} (h : (SBool.not (.cmp .ult .W64 (.bin .add .W64 (.var i) (.lit 1)) (.var j))).eval E = v) (hi : (E.vars i).toNat + 1 < 2 ^ 64) :
+theorem inc_lt [Host] {E : Env} {i j : Nat} {v : Bool} (h : (SBool.not (.cmp .ult .W64 (.bin .add .W64 (.var i) (.lit 1)) (.var j))).eval E = v) (hi : (E.vars i).toNat + 1 < 2 ^ 64) :
     ((E.vars i).toNat + 1 < (E.vars j).toNat) = (v = false) := by
   have e : (Sym.eval E (.bin .add .W64 (.var i) (.lit 1))).toNat = (E.vars i).toNat + 1 := by
     show (BinOp.apply .add .W64 (E.vars i) (BitVec.ofNat 64 1)).toNat = _

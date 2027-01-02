@@ -26,7 +26,7 @@ open ProverX64V3Clmul.Whir.ChunkWalk (noH toNat_ofNat_of toNat_off toNat_sub apa
 @[expose] public section
 
 /-- **A claim at its entry**, in its machine `m` with `S` bytes of stack; `R` is what the contract lets it read. -/
-structure Cl [Kraken.Labels] (L : Lay) (G : Nat → BitVec 64) (Fix W R : BitVec 64 → Prop) (m : MachineData) (S : Nat) : Prop where
+structure Cl [Host] (L : Lay) (G : Nat → BitVec 64) (Fix W R : BitVec 64 → Prop) (m : MachineData) (S : Nat) : Prop where
   stk : StackOk m S
   room : L.F ≤ S
   h16 : (rspOf m).toNat % 16 = 8
@@ -71,7 +71,7 @@ theorem byteOfRange {b q : BitVec 64} {n : Nat} (hN : NoWrap b n) (h : InRange b
 variable {L : Lay} {G : Nat → BitVec 64} {Fix W R : BitVec 64 → Prop} {m : MachineData} {S : Nat} {bs : List (BitVec 64 × Nat)} {d : DataMem}
 
 /-- A claim starts a segment without blocks. -/
-theorem Cl.sg0 [Kraken.Labels] (c : Cl L G Fix W R m S) (hW : ∀ q, W q → (m.dmem.get? q).isSome) : Sg Fix W m S [] m.dmem where
+theorem Cl.sg0 [Host] (c : Cl L G Fix W R m S) (hW : ∀ q, W q → (m.dmem.get? q).isSome) : Sg Fix W m S [] m.dmem where
   fix := fun _ _ ↦ rfl
   stk := fun q hq ↦ by
     obtain ⟨i, hi, rfl⟩ := byteOfRange (by have := c.stk.1; have := c.stk.2.1; unfold NoWrap; rw [toNat_sub c.stk.1]; omega) hq
@@ -83,7 +83,7 @@ theorem Cl.sg0 [Kraken.Labels] (c : Cl L G Fix W R m S) (hW : ∀ q, W q → (m.
   ret := rfl
 
 /-- **A segment is a call's entry.** -/
-theorem Cl.ok [Kraken.Labels] (c : Cl L G Fix W R m S) (hs : Sg Fix W m S bs d) : Ok L.F (fxOf Fix W m S bs d) where
+theorem Cl.ok [Host] (c : Cl L G Fix W R m S) (hs : Sg Fix W m S bs d) : Ok L.F (fxOf Fix W m S bs d) where
   stk := ⟨c.stk.1, c.stk.2.1, fun i hi ↦ hs.stk _ (by
     have h1 := c.stk.1
     have h2 := c.stk.2.1
@@ -99,7 +99,7 @@ theorem Cl.ok [Kraken.Labels] (c : Cl L G Fix W R m S) (hs : Sg Fix W m S bs d) 
   ownMap := fun q hq ↦ hq.elim (hs.out q) fun ⟨b, hb, hi⟩ ↦ ((hs.blk b hb).2 q hi).1
 
 /-- **What an edge leaves as it was** that writes to the block `b` at most: the bytes of the job and of the other blocks. -/
-theorem Sg.keep [Kraken.Labels] (c : Cl L G Fix W R m S) (hs : Sg Fix W m S bs d) {b : BitVec 64 × Nat} (hb : b ∈ bs) {X : BitVec 64 → Prop} (hX : ∀ q, X q → InRange b.1 b.2 q)
+theorem Sg.keep [Host] (c : Cl L G Fix W R m S) (hs : Sg Fix W m S bs d) {b : BitVec 64 × Nat} (hb : b ∈ bs) {X : BitVec 64 → Prop} (hX : ∀ q, X q → InRange b.1 b.2 q)
     {d0 d' : DataMem} (h : ∀ q, ¬ scratch m S q → ¬ X q → d'.get? q = d0.get? q) :
     (∀ q, W q → d'.get? q = d0.get? q) ∧ ∀ b' ∈ bs, b' ≠ b → ∀ q, InRange b'.1 b'.2 q → d'.get? q = d0.get? q := by
   refine ⟨fun q hq ↦ h q (fun hsc ↦ (c.off q (LibcWitness.scratch_scratchRet hsc)).2 hq) fun hx ↦ ((hs.blk b hb).2 q (hX q hx)).2.2.1 hq, fun b' hb' hne q hq ↦
@@ -118,7 +118,7 @@ theorem Sg.keep [Kraken.Labels] (c : Cl L G Fix W R m S) (hs : Sg Fix W m S bs d
   unfold Apart at h3; omega
 
 /-- **What an edge leaves as it was** that writes to the frame only. -/
-theorem Sg.keep0 [Kraken.Labels] (c : Cl L G Fix W R m S) (hs : Sg Fix W m S bs d) {env : Env} {d0 d' : DataMem}
+theorem Sg.keep0 [Host] (c : Cl L G Fix W R m S) (hs : Sg Fix W m S bs d) {env : Env} {d0 d' : DataMem}
     (h : ∀ q, ¬ scratch m S q → ¬ InLim env [] q → d'.get? q = d0.get? q) : Same W bs d0 d' := fun q hq ↦
   h q (fun hsc ↦ ((c.ok hs).off q (LibcWitness.scratch_scratchRet hsc)).2 hq) (by rintro ⟨_, h, _⟩; cases h)
 

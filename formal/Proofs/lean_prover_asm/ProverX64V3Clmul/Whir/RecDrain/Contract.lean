@@ -60,9 +60,9 @@ end
 
 public section
 
-variable [Kraken.Labels] {P : Prm} {e d : DataMem} {B : BitVec 64 → Prop}
+variable [Host] {P : Prm} {e d : DataMem} {B : BitVec 64 → Prop}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The value in a slot** is what its bytes say. -/
 theorem optOf_at {a : BitVec 64} {o : Option E} (h : OptEAt d a o) : optOf d a = o := by
   cases o with
@@ -86,7 +86,7 @@ theorem optOf_at {a : BitVec 64} {o : Option E} (h : OptEAt d a o) : optOf d a =
     have u : ∀ j : Fin 3, (x.limb j).lane.toNat.toUInt64 = (x.limb j).lane := fun j ↦ UInt64.ofNat_toNat
     rw [u, u, u]; rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A value's bytes in memory. -/
 theorem optE_of_bytes {a : BitVec 64} {x : E} (h : BytesAt d a (optBytes (some x))) : OptEAt d a (some x) := by
   have hl := ChunkWalk.length_wordBytes 1
@@ -103,7 +103,7 @@ theorem optE_of_bytes {a : BitVec 64} {x : E} (h : BytesAt d a (optBytes (some x
     rw [BitVec.add_assoc, show (8#64 : BitVec 64) + BitVec.ofNat 64 i = BitVec.ofNat 64 (8 + i) by rw [BitVec.ofNat_add], h1, List.getElem_append_right (by omega)]
     simp only [hl, Nat.add_sub_cancel_left]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A slot in later memory. -/
 theorem optE_keep {a : BitVec 64} {o : Option E} (h : OptEAt d a o) {d' : DataMem} (hs : ∀ q, InRange a 32 q → d'.get? q = d.get? q) : OptEAt d' a o := by
   have r : ∀ i < 32, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i) := fun i hi ↦ hs _ (inRange_self (by decide) hi)
@@ -154,7 +154,7 @@ theorem RecIn.any (hi : RecIn P e) : ∃ cell, (atCell P cell).Inv e := by
   · exact ⟨BitVec.ofNat 64 (2 ^ 63), hi.inv _ (by unfold NoWrap; decide) (.inr (by rw [BitVec.toNat_ofNat]; omega))⟩
   · exact ⟨0#64, hi.inv _ (by unfold NoWrap; decide) (.inl (by show 0 + 8 ≤ _; omega))⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A slot's byte is one of the slots'. -/
 theorem slot_sub {w : Nat} (hw : w < P.T) {q : BitVec 64} (h : InRange (P.slot w) 32 q) : InRange P.base (slotBytes * P.T) q := by
   rw [eq_base_add (P.slot w) q]
@@ -216,7 +216,7 @@ theorem ok (hi : RecIn P e) (hpl : RecPlaces P B) : (tasksOf P).Ok P.T P.tasks B
 
 /-! ## The sum over all chunks -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem slotSum_val (p eq : List E) (s t : Nat) (o : Option E) :
     (slotSum p eq o s t).getD 0 = o.getD 0 + ((List.range' s (t - s)).map (dotChunk p eq)).sum := by
   unfold slotSum
@@ -227,7 +227,7 @@ theorem slotSum_val (p eq : List E) (s t : Nat) (o : Option E) :
     rw [List.foldl_cons, ih, List.map_cons, List.sum_cons, ← add_assoc]
     cases o <;> simp
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem claimsSum_val (ks : List Claim) : (claimsSum P ks).getD 0 = (ks.map fun c ↦ ((SlotTasks.tasks c).map (dotChunk P.p P.eq)).sum).sum := by
   have : ∀ (o : Option E), (ks.foldl (fun o c ↦ slotSum P.p P.eq o c.start c.stop) o).getD 0 = o.getD 0 + (ks.map fun c ↦ ((SlotTasks.tasks c).map (dotChunk P.p P.eq)).sum).sum := by
     induction ks with
@@ -235,7 +235,7 @@ theorem claimsSum_val (ks : List Claim) : (claimsSum P ks).getD 0 = (ks.map fun 
     | cons c ks ih => intro o; rw [List.foldl_cons, ih, slotSum_val, List.map_cons, List.sum_cons, add_assoc]; rfl
   exact (this none).trans (zero_add _)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The slots' values add up to the sum over all chunks**: worker `w`'s slot holds the sum of its claims. -/
 theorem slots_total {cs : List Claim} (ht : Tiles P.T 0 P.tasks cs) {v : ℕ → Option E} (hv : ∀ w < P.T, v w = claimsSum P (cs.filter (·.worker == w))) :
     ∑ w ∈ Finset.range P.T, (v w).getD 0 = ((List.range P.tasks).map (dotChunk P.p P.eq)).sum := by

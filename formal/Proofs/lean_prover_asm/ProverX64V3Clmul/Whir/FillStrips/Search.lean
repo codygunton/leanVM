@@ -93,7 +93,7 @@ theorem Srch.last {bs : Nat} (h : Srch D t bs 1) (f : D.Fit) : cntB D t = bs + i
     have := h.ge; omega
 
 /-- The nonzeros are few. -/
-theorem Clm.nzlt [Kraken.Labels] (h : Clm A D c m S) : D.nz.length ≤ 2 ^ 59 := by
+theorem Clm.nzlt [Host] (h : Clm A D c m S) : D.nz.length ≤ 2 ^ 59 := by
   have := h.inv.place.nz; unfold NoWrap at this; omega
 
 /-- An occupied window has a nonzero. -/
@@ -111,7 +111,7 @@ theorem nzBytes_length (D : FillData) : (nzBytes D).length = 32 * D.nz.length :=
   | cons x l ih => rw [List.flatMap_cons, List.length_append, ih, nz32, List.length_cons]; omega
 
 /-- **A nonzero's position in memory.** -/
-theorem posAt [Kraken.Labels] (h : Clm A D c m S) {i : Nat} (hi : i < D.nz.length) {d : DataMem} (hd : ∀ q, Fixs A D q → d.get? q = m.dmem.get? q) :
+theorem posAt [Host] (h : Clm A D c m S) {i : Nat} (hi : i < D.nz.length) {d : DataMem} (hd : ∀ q, Fixs A D q → d.get? q = m.dmem.get? q) :
     Reg (Fixs A D) (A.nzB + BitVec.ofNat 64 (32 * i)) 8 ∧ WordAt d (A.nzB + BitVec.ofNat 64 (32 * i)) 8 (pos D i) ∧ pos D i < 2 ^ 27 := by
   have f := h.inv.fit
   have hN := h.inv.place.nz

@@ -30,7 +30,7 @@ theorem withProof_self {pb : PsBufs} (h : pb.proof.2 < 2 ^ 63) : withProof pb (h
 
 theorem slot_add (m0 : MachineData) (F o i : Nat) : slot m0 F o + BitVec.ofNat 64 i = slot m0 F (o + i) := by unfold slot; rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 
-variable [Kraken.Labels] {rt : Runtime} {S N : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E} {m0 m m' : MachineData}
+variable [Host] {rt : Runtime} {S N : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E} {m0 m m' : MachineData}
   {F f' o D n : Nat} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {sp : Sponge} {proof : List UInt8} {openings : List (List UInt8)} {pb : PsBufs}
 
 local notation "taken" => a.owned ++ a.psBufs.blocks

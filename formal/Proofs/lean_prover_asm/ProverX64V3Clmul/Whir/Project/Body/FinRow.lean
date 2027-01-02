@@ -24,7 +24,7 @@ open ProverAsm.Model.Whir.StackOpen (Projection)
 def Cp (x : Fx) (Q : Projection) (d : DataMem) : Prop := ∀ w < 192, W8 d (x.fb + BitVec.ofNat 64 (cpO w)) (ksW Q w).lane.toBitVec
 
 section
-variable [Kraken.Labels] (x : Fx) (y : Project.Lay) (t : Nat) (o : BitVec 64) (b : Pt) (Q : Projection)
+variable [Host] (x : Fx) (y : Project.Lay) (t : Nat) (o : BitVec 64) (b : Pt) (Q : Projection)
 
 /-- The first `w` terms of the ring are in the row. -/
 structure AtK (w : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop where

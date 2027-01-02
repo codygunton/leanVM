@@ -156,11 +156,11 @@ theorem Kd.keep {d' : DataMem} (h : Kd A D c s d) (hkp : A.kept.toNat + 24 * D.k
   rw [hx, show (24 * u + o) / 24 = u by omega]
   exact ⟨by omega, h1, by omega⟩
 
-theorem Clm.keep [Kraken.Labels] (h : Clm A D c m S) {s : Nat} {d' : DataMem} (hk : Kd A D c s d) (hs : s ≤ c.stop) (e : ∀ q, sumW A D c q → d'.get? q = d.get? q) : Kd A D c s d' :=
+theorem Clm.keep [Host] (h : Clm A D c m S) {s : Nat} {d' : DataMem} (hk : Kd A D c s d) (hs : s ≤ c.stop) (e : ∀ q, sumW A D c q → d'.get? q = d.get? q) : Kd A D c s d' :=
   hk.keep h.inv.place.kept hs e
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The replicas are few. -/
 theorem Clm.reps (h : Clm A D c m S) : 2 ^ D.R < 2 ^ 60 := by

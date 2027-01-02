@@ -20,7 +20,7 @@ open ProverAsm.Model.Whir.StackOpen (Projection)
 @[expose] public section
 
 /-- The sum is known, and the claim's entry of the row is a region. -/
-structure AtSuR [Kraken.Labels] (y : Project.Lay) (t : Nat) (o : BitVec 64) (b : Pt) (Q : Projection) (p i : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop where
+structure AtSuR [Host] (y : Project.Lay) (t : Nat) (o : BitVec 64) (b : Pt) (Q : Projection) (p i : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   su : AtSu y t o b Q p i g d
   v177 : g 177 = b.r + BitVec.ofNat 64 (24 * clm y p i)
 

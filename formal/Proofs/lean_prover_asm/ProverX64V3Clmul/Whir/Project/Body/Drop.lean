@@ -48,7 +48,7 @@ theorem left_mem {new : List (BitVec 64 × Nat)} {cs : Nat → BitVec 64 × Nat}
   | i + 1, h => (List.mem_erase_of_ne (h i (by omega)).symm).2 (left_mem hc i fun j hj ↦ h j (by omega))
 
 section
-variable [Kraken.Labels] {x : Fx} {new kp : List (BitVec 64 × Nat)} {d : MachineData}
+variable [Host] {x : Fx} {new kp : List (BitVec 64 × Nat)} {d : MachineData}
 
 theorem Hp.sub (h : Hp x new d) (hk : kp.Sublist new) : Hp x kp d := ⟨h.df, h.stk, h.wr, h.kp, fun c hc ↦ h.blk c (hk.subset hc), h.sep.sublist hk⟩
 end

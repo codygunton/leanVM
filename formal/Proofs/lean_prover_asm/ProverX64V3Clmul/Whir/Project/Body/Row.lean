@@ -21,7 +21,7 @@ open ProverAsm.Model.Whir.StackOpen (Projection)
 @[expose] public section
 
 /-- **Where the finish begins**: the flushed projection `P` and the cleared row. -/
-structure AtRow [Kraken.Labels] (y : Project.Lay) (t : Nat) (o : BitVec 64) (b : Pt) (P : Projection) (g : Nat → BitVec 64) (d : MachineData) : Prop where
+structure AtRow [Host] (y : Project.Lay) (t : Nat) (o : BitVec 64) (b : Pt) (P : Projection) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   gh : Gh y t o b g
   pj : Pj y t b P d.dmem
   row : Els d.dmem b.r y.nT fun _ ↦ 0

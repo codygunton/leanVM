@@ -45,7 +45,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' σ'' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E} {m0 m m' : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' σ'' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E} {m0 m m' : MachineData}
   {own mid own' : List (BitVec 64 × Nat)} {qb qb' : List (BitVec 64)} {i : Nat} {level next : Whir.Level} {before s : LevelState} {z : List E} {sp sp' : Sponge} {pf pf' : List UInt8}
   {L : List (Nat × Nat)}
 

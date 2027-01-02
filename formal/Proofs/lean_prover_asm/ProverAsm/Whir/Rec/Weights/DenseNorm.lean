@@ -36,7 +36,7 @@ public section
 
 theorem xor_six (p q r s t u : BitVec 64) : p ^^^ r ^^^ q ^^^ s ^^^ t ^^^ u = (p ^^^ q ^^^ r) ^^^ (s ^^^ t ^^^ u) := by ac_rfl
 
-theorem eval_nxD [Kraken.Labels] (env : Env) (v s : NativeRustcX64.Sym) : (nxD v s).eval env = mul64 (s.eval env) (s.eval env) ^^^ mul64 (v.eval env) (s.eval env) := by
+theorem eval_nxD [Host] (env : Env) (v s : NativeRustcX64.Sym) : (nxD v s).eval env = mul64 (s.eval env) (s.eval env) ^^^ mul64 (v.eval env) (s.eval env) := by
   have hm : ∀ a b : NativeRustcX64.Sym, mul64 (a.eval env) (b.eval env) = (NativeRustcX64.Sym.bin .clmul .W64 a b).eval env ^^^ (NativeRustcX64.Sym.bin .clmul .W64 (.bin .clmulhi .W64 a b) (.lit 27)).eval env ^^^ (sh a b).eval env :=
     fun a b ↦ (ProverAsm.Commit.X64.Standard.eval_mulT env a b).symm.trans ((ev_xor env _ _).trans (congrArg (· ^^^ (sh a b).eval env) (ev_xor env _ _)))
   rw [hm s s, hm v s]

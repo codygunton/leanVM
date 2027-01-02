@@ -23,14 +23,14 @@ open ProverX64V3Clmul.Whir.ChunkWalk (toNat_sub toNat_off apart_of)
 def Fx.Bd (x : Fx) (q : BitVec 64) : Prop := (rspOf x.m0).toNat - x.F + 8 ≤ q.toNat ∧ q.toNat < (rspOf x.m0).toNat
 
 /-- **A callee's effect**: it keeps the blocks `kp` and leaves `new'`; of the frame and of the live bytes it changes those of `W`. -/
-structure Eff [Kraken.Labels] (x : Fx) (kp new' : List (BitVec 64 × Nat)) (d d' : MachineData) (W : BitVec 64 → Prop) : Prop where
+structure Eff [Host] (x : Fx) (kp new' : List (BitVec 64 × Nat)) (d d' : MachineData) (W : BitVec 64 → Prop) : Prop where
   saved : ∀ r, calleeSaved r = true → d'.regs.get64 r = d.regs.get64 r
   hp : Hp x new' d'
   keep : ∀ c ∈ kp, c ∈ new'
   same : ∀ q, x.Fr q ∨ Live x kp q → ¬ W q → d'.dmem.get? q = d.dmem.get? q
 
 /-- **The state at a callee's return.** -/
-structure Back [Kraken.Labels] (x : Fx) (kp new' : List (BitVec 64 × Nat)) (st st' : MachineState) (W : BitVec 64 → Prop) : Prop where
+structure Back [Host] (x : Fx) (kp new' : List (BitVec 64 × Nat)) (st st' : MachineState) (W : BitVec 64 → Prop) : Prop where
   pc : st'.pc = retOf st.data
   rsp : rspOf st'.data = rspOf st.data + 8#64
   eff : Eff x kp new' st.data st'.data W
@@ -78,7 +78,7 @@ theorem Bl.part {new : List (BitVec 64 × Nat)} {c : BitVec 64 × Nat} (hc : c �
   ⟨c, hc, o, rfl, h, h0⟩
 
 /-- **The regions of a cut of this shape**, each by its fact. -/
-theorem Shape.good [Kraken.Labels] {x : Fx} {new : List (BitVec 64 × Nat)} {d : MachineData} {L : Lay} {rd rb ow : List (Nat × Nat)} {B : Cut2} {g : Nat → BitVec 64}
+theorem Shape.good [Host] {x : Fx} {new : List (BitVec 64 × Nat)} {d : MachineData} {L : Lay} {rd rb ow : List (Nat × Nat)} {B : Cut2} {g : Nat → BitVec 64}
     (hs : Shape L rd rb ow B) (hF : L.F = x.F) (hal : ∀ o ∈ L.al, (o + 8) % 16 = 0)
     (hcal : ∀ p ∈ L.cal, 0 < p.1 ∧ p.2 < 64 ∧ ∃ q, L.ro[p.1 - 1]? = some q ∧ (g q.1).toNat % 2 ^ p.2 = 0) (hx : Ok x) (hp : Hp x new d) (h1 : AllOf (fun p ↦ In x.Rd (g p.1) p.2) (L.ro ++ rd))
     (h2 : AllOf (fun p ↦ Bl new (g p.1) p.2) rb) (h3 : AllOf (fun p ↦ In x.Wr (g p.1) p.2 ∨ Bl new (g p.1) p.2) ow)

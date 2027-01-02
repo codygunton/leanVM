@@ -62,7 +62,7 @@ variable (x : Fx)
 def Fr (q : BitVec 64) : Prop := (rspOf x.m0).toNat ≤ q.toNat + x.F ∧ q.toNat < (rspOf x.m0).toNat + 8
 
 /-- The bytes that the claim only reads. -/
-def Rd [Kraken.Labels] (q : BitVec 64) : Prop := x.c.R q ∨ HeapGot q
+def Rd [Host] (q : BitVec 64) : Prop := x.c.R q ∨ HeapGot q
 
 /-- The outer memory of the cuts. -/
 def Out [Kraken.Labels] (q : BitVec 64) : Prop := ¬ (x.Fr q ∨ x.Rd q)
@@ -82,7 +82,7 @@ structure Ok [Kraken.Labels] (x : Fx) : Prop where
   rdMap : ∀ q, x.Rd q → (x.m0.dmem.get? q).isSome
 
 /-- **A block that the claim holds** besides the blocks `old`. -/
-structure Blk [Kraken.Labels] (x : Fx) (d : DataMem) (c : BitVec 64 × Nat) : Prop where
+structure Blk [Host] (x : Fx) (d : DataMem) (c : BitVec 64 × Nat) : Prop where
   pos : 0 < c.2
   lt : c.2 < 2 ^ 63
   ne : c.1 ≠ 0
@@ -91,7 +91,7 @@ structure Blk [Kraken.Labels] (x : Fx) (d : DataMem) (c : BitVec 64 × Nat) : Pr
   off : ∀ q, InRange c.1 c.2 q → ¬ AllocRd x.c.S x.c.R x.c.W x.c.mc x.old q
 
 /-- **The function's memory at a state**: it holds the blocks `new`, and the claim's other bytes are as at the entry. -/
-structure Hp [Kraken.Labels] (x : Fx) (new : List (BitVec 64 × Nat)) (d : MachineData) : Prop where
+structure Hp [Host] (x : Fx) (new : List (BitVec 64 × Nat)) (d : MachineData) : Prop where
   df : d.df = false
   stk : ∀ q, scratchRet x.m0 x.S1 q → (d.dmem.get? q).isSome
   wr : ∀ q, x.Wr q → (d.dmem.get? q).isSome
@@ -203,7 +203,7 @@ theorem Part.apart {c : BitVec 64 × Nat} (hc : NoWrap c.1 c.2) {o o' n n' : Nat
   omega
 
 section
-variable [Kraken.Labels] {x : Fx} {new : List (BitVec 64 × Nat)} {d : MachineData}
+variable [Host] {x : Fx} {new : List (BitVec 64 × Nat)} {d : MachineData}
 
 theorem Ok.rsp (h : Ok x) : x.S1 ≤ (rspOf x.m0).toNat ∧ (rspOf x.m0).toNat + 8 ≤ 2 ^ 64 := ⟨h.stk.1, h.stk.2.1⟩
 
@@ -234,7 +234,7 @@ theorem Ok.fb (h : Ok x) {g : Nat → BitVec 64} (hf : Fixed x.m0 x.F g) : (g 17
   have := (g 17).isLt
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The frame's base, as an address. -/
 theorem base_eq {g : Nat → BitVec 64} (hf : Fixed x.m0 x.F g) : g 17 = rspOf x.m0 - BitVec.ofNat 64 x.F := by
   rw [← hf.base, BitVec.add_sub_cancel]
@@ -308,7 +308,7 @@ theorem Hp.mapped (h : Hp x new d) (hx : Ok x) {q : BitVec 64} (hq : x.Fr q ∨ 
 
 variable {L : Lay} {rd rb ow : List (Nat × Nat)} {A B : Cut2} {g : Nat → BitVec 64}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Shape.get (hs : Shape L rd rb ow B) {r : Nat} {b : BitVec 64} {n : Nat} (hr : r ≠ 0) (hb : (B.regions g)[r]? = some (b, n)) :
     (r ∈ B.ro ∧ r ∉ B.born ∧ ∃ p ∈ L.ro ++ rd, b = g p.1 ∧ n = p.2) ∨ (r ∈ B.ro ∧ r ∈ B.born ∧ ∃ p ∈ rb, b = g p.1 ∧ n = p.2) ∨
       (∃ i p, r = (L.ro ++ rd ++ rb).length + 1 + i ∧ r ∉ B.ro ∧ r ∈ B.born ∧ ow[i]? = some p ∧ b = g p.1 ∧ n = p.2) := by

@@ -26,9 +26,9 @@ theorem byteOf_xor (u v : BitVec 64) (i : Nat) : byteOf (u ^^^ v) i = byteOf u i
   simp only [byteOf, UInt8.toBitVec_xor, UInt8.toBitVec_ofNat', BitVec.getLsbD_xor, BitVec.getLsbD_ofNat, BitVec.toNat_xor, Nat.testBit_div_two_pow, Nat.testBit_xor]
   simp [ht]
 
-variable [Kraken.Labels] {env : Env} {s t : Sym} {n x k : Nat}
+variable [Host] {env : Env} {s t : Sym} {n x k : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A byte of a load** of a word. -/
 theorem byte_load (env : Env) (r o : Nat) {i : Nat} (hi : i < 8) : byteOf (env.load r o 8) i = (env.mem0.get? (env.base r + BitVec.ofNat 64 (o + i))).getD 0 :=
   byteOf_load hi (Nat.le_refl 8)

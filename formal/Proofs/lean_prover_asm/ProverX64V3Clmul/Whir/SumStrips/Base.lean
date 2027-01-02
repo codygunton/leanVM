@@ -32,7 +32,7 @@ abbrev CX [Kraken.Labels] (A : SumAt) (D : SumData) (c : Claim) (m : MachineData
   ⟨{ m with dmem := d }, S, Fixs A D, Ownb A D c bs⟩
 
 /-- **What a claim finds at its entry.** -/
-structure Clm [Kraken.Labels] (A : SumAt) (D : SumData) (c : Claim) (m : MachineData) (S : Nat) : Prop where
+structure Clm [Host] (A : SumAt) (D : SumData) (c : Claim) (m : MachineData) (S : Nat) : Prop where
   inv : SumInv A D m.dmem
   gap : GotApart A.kept (24 * D.keep)
   got : ∀ l ∈ ["malloc", "free", "memcpy"], WordAt m.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat ∧ NoWrap (gotAddr l) 8
@@ -94,9 +94,9 @@ variable {A : SumAt} {D : SumData} {c : Claim} {m : MachineData} {S : Nat} {bs :
 theorem sumW_kept {q : BitVec 64} (h : sumW A D c q) : InRange A.kept (24 * D.keep) q := h.1
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem got_mem {l : Label} (hl : l ∈ ["malloc", "free", "memcpy"]) : l ∈ runtimeSyms ∧ l ≠ "__tls_get_addr" := by
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
   rcases hl with rfl | rfl | rfl <;> exact ⟨by decide, by decide⟩
@@ -159,7 +159,7 @@ theorem conOk (h : Clm A D c m S) : ConOk (CX A D c m S bs d) L (Gj A D) := by
   · exact T "free" (by simp)
   · exact T "memcpy" (by simp)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- An element of a strip lies in `stage`. -/
 theorem at_lt (f : D.Fit) {w t e : Nat} (hw : w < D.occ.size) (ht : t < 64) (he : e < 16) : D.at' w t e < D.stage.size := by
   have hp := Nat.two_pow_pos D.k

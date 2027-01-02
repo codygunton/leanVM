@@ -67,7 +67,7 @@ theorem sent_proof (xs : List E) : ∀ ps : ProverState, (sent π xs ps).proof.l
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' σ'' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E} {m0 m m' m'' : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' σ'' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E} {m0 m m' m'' : MachineData}
   {own mid own' : List (BitVec 64 × Nat)} {qb qb' : List (BitVec 64)} {i : Nat} {level : Whir.Level} {before s : LevelState} {sp sp' : Sponge} {pf pf' : List UInt8} {L : List (Nat × Nat)}
 
 /-- **`LastPiece` in a later memory.** -/

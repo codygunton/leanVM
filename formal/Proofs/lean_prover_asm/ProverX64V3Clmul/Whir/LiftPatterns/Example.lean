@@ -53,7 +53,7 @@ end
 public section
 
 /-- **The precondition holds in a state**, for a claim of a pool of two threads. -/
-theorem liftPatterns_example [Kraken.Labels] (h20 : 2 ^ 20 ≤ (addrOf ".LCPI667_0").toNat) (h16 : (addrOf ".LCPI667_0").toNat % 16 = 0) (vt : BitVec 64)
+theorem liftPatterns_example [Host] (h20 : 2 ^ 20 ≤ (addrOf ".LCPI667_0").toNat) (h16 : (addrOf ".LCPI667_0").toNat % 16 = 0) (vt : BitVec 64)
     (entry : Int64) : ClaimOf 2 ((liftPatternsJob exAt exT [1]).job vt entry).tasks ⟨0, 1, 0⟩ ∧
       ClaimPre 104 ((liftPatternsJob exAt exT [1]).job vt entry) (exP 416) (liftPatternsJob exAt exT [1]).ChunkInv
         (liftPatternsJob exAt exT [1]).Bytes (fun _ _ ↦ True) ⟨0, 1, 0⟩ (exM exWords (addrOf ".LCPI667_0") shuffle 536 0 1) := by

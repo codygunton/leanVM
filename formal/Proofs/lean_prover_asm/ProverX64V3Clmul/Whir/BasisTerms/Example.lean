@@ -98,7 +98,7 @@ theorem ex_tail {s : Nat} (h : 43 ≤ s) : exWords.getD s 0 = 0 := by
 theorem ex_head {s : Nat} (h : s < 43) : exWords.getD s 0 = exHead.getD s 0 := List.getD_append _ _ _ _ (show s < exHead.length from h)
 
 /-- **The precondition holds in a state**, for a claim of a pool of two threads. -/
-theorem basisTerms_example [Kraken.Labels] (h20 : 2 ^ 20 ≤ (addrOf ".LCPI668_0").toNat) (h32 : (addrOf ".LCPI668_0").toNat % 32 = 0)
+theorem basisTerms_example [Host] (h20 : 2 ^ 20 ≤ (addrOf ".LCPI668_0").toNat) (h32 : (addrOf ".LCPI668_0").toNat % 32 = 0)
     (h64 : (addrOf ".LCPI668_0").toNat + 40 ≤ 2 ^ 64) (hg : gotAddr "memset" = addrOf ".LCPI668_0" + BitVec.ofNat 64 32) (vt : BitVec 64) (entry : Int64) :
     ClaimOf 2 ((basisTermsJob exAt exDat 1).job vt entry).tasks ⟨0, 1, 0⟩ ∧
       ClaimPre 32768 ((basisTermsJob exAt exDat 1).job vt entry) (exP 124384) (basisTermsJob exAt exDat 1).ChunkInv

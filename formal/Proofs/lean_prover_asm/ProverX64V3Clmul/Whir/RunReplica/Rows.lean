@@ -89,7 +89,7 @@ theorem w0_zero (hr : r < D.rows) (ho : D.occ.getD (rep * D.rows + r) false = fa
   rw [w0_row hr hs, rowE, ite_eq_right (by rw [ho]; decide), limb_zero]
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **The test of a window.** -/
 theorem zero_eval {a : BitVec 64} {v : Bool} (hb : env.base 15 = a) (h : env.mem0.get? a = some (if v then 1 else 0)) : zeroS.eval env = !v := by

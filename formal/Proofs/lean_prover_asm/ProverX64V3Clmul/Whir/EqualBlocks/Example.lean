@@ -56,7 +56,7 @@ theorem exWords_tail {j : Nat} (hj : 6 ≤ j) : exWords.getD j 0 = 0 := by
   exact zeros_getD _ _
 
 /-- **The precondition holds in a state**, for a claim of a pool of two threads. -/
-theorem equalBlocks_example [Kraken.Labels] (h20 : 2 ^ 20 ≤ (gotAddr "bcmp").toNat) (h64 : (gotAddr "bcmp").toNat + 8 ≤ 2 ^ 64) (vt : BitVec 64) (entry : Int64) :
+theorem equalBlocks_example [Host] (h20 : 2 ^ 20 ≤ (gotAddr "bcmp").toNat) (h64 : (gotAddr "bcmp").toNat + 8 ≤ 2 ^ 64) (vt : BitVec 64) (entry : Int64) :
     ClaimOf 2 (exAt.job exStack vt entry).tasks ⟨0, 2, 0⟩ ∧
       ClaimPre 192 (exAt.job exStack vt entry) (exP 16440) (exAt.Inv exStack) (exAt.Bytes exStack) (fun _ _ ↦ True) ⟨0, 2, 0⟩
         (exM exWords (gotAddr "bcmp") exGot 16664 0 2) := by

@@ -63,7 +63,7 @@ def Gj [Kraken.Labels] (A : FillAt) (D : FillData) : Nat → BitVec 64
   | _ => 0
 
 /-- **What a claim finds at its entry.** -/
-structure Clm [Kraken.Labels] (A : FillAt) (D : FillData) (c : Claim) (m : MachineData) (S : Nat) : Prop where
+structure Clm [Host] (A : FillAt) (D : FillData) (c : Claim) (m : MachineData) (S : Nat) : Prop where
   inv : FillInv A D m.dmem
   gap : GotApart A.stage (24 * 2 ^ D.dim)
   got : ∀ l ∈ ["malloc", "free", "memcpy"], WordAt m.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat ∧ NoWrap (gotAddr l) 8
@@ -79,7 +79,7 @@ structure Clm [Kraken.Labels] (A : FillAt) (D : FillData) (c : Claim) (m : Machi
   rdx : reg m .rdx = BitVec.ofNat 64 c.stop
 
 /-- What the contract lets a claim read, on the thread whose storage is at `tb`. -/
-abbrev RS [Kraken.Labels] (A : FillAt) (D : FillData) (c : Claim) (ids : Prop) (tb : BitVec 64) : BitVec 64 → Prop := RdNum ids tb (RdGot (fun _ ↦ fillRd A D) c)
+abbrev RS [Host] (A : FillAt) (D : FillData) (c : Claim) (ids : Prop) (tb : BitVec 64) : BitVec 64 → Prop := RdNum ids tb (RdGot (fun _ ↦ fillRd A D) c)
 
 /-- **A segment's cut.** -/
 abbrev AT [Host] (A : FillAt) (D : FillData) (c : Claim) (m : MachineData) (S k : Nat) (b : Bool) (bs : List (BitVec 64 × Nat)) (d : DataMem) (B : Cut2)
@@ -117,9 +117,9 @@ theorem sizes (f : D.Fit) : D.wins ≤ 2 ^ 17 ∧ 2 ^ D.dim = D.wins * 1024 ∧ 
   exact ⟨Nat.pow_le_pow_right (by decide) (by omega), by rw [e, Nat.pow_add], by omega, h, Nat.pow_le_pow_right (by decide) (by omega), Nat.two_pow_pos _⟩
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem got_mem {l : Label} (hl : l ∈ ["malloc", "free", "memcpy"]) : l ∈ runtimeSyms ∧ l ≠ "__tls_get_addr" := by
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
   rcases hl with rfl | rfl | rfl <;> exact ⟨by decide, by decide⟩

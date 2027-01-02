@@ -23,7 +23,7 @@ variable {A : SumAt} {D : SumData} {c : Claim} {m : MachineData} {S : Nat} {bs :
 theorem sX1 : Shape L [] [] cX1 := ⟨rfl, rfl, rfl, rfl⟩
 
 /-- **The strips are the effect's.** -/
-theorem kd_eff [Kraken.Labels] (h : Clm A D c m S) (hk : Kd A D c c.stop d) {q : BitVec 64} (hq : sumW A D c q) : d.get? q = (sumEff A D c m.dmem).get? q := by
+theorem kd_eff [Host] (h : Clm A D c m S) (hk : Kd A D c c.stop d) {q : BitVec 64} (hq : sumW A D c q) : d.get? q = (sumEff A D c m.dmem).get? q := by
   have hkp := h.inv.place.kept
   obtain ⟨q1, q2, q3⟩ := hq
   have eq : A.kept + BitVec.ofNat 64 (q - A.kept).toNat = q := by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm]; exact BitVec.sub_add_cancel _ _

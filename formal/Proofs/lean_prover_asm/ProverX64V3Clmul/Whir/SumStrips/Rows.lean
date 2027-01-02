@@ -80,13 +80,13 @@ theorem edge_lim {σ : List (Nat × Sym)} {A' B : Cut2} {SS : SState} (h : edge 
   exact h.1.1.1.1.1.2
 
 /-- A copy's memory, when the stack changes. -/
-theorem Cop.stk {n : Nat} {d' : DataMem} [Kraken.Labels] (hcl : Clm A D c m S) (hr : r < D.rows) (h1 : c.start ≤ s) (h2 : s < c.stop) (h : Cop A D m S s r d0 n d) (hn : n ≤ 384)
+theorem Cop.stk {n : Nat} {d' : DataMem} [Host] (hcl : Clm A D c m S) (hr : r < D.rows) (h1 : c.start ≤ s) (h2 : s < c.stop) (h : Cop A D m S s r d0 n d) (hn : n ≤ 384)
     (e : ∀ q, ¬ scratchRet m S q → d'.get? q = d.get? q) : Cop A D m S s r d0 n d' := by
   obtain ⟨-, -, hN, hW⟩ := dst_in hcl hr h1 h2
   exact ⟨fun q a1 a2 ↦ (e q a1).trans (h.off q a1 a2), fun i hi ↦ (e _ fun hsc ↦ (hcl.fix_stk hsc).2 (hW _ (by rw [inRange_iff hN, toNat_off hN (by omega)]; omega))).trans (h.copied i hi)⟩
 
 /-- **More bytes of the row.** -/
-theorem Cop.more {n e : Nat} {d' : DataMem} [Kraken.Labels] (hcl : Clm A D c m S) (hr : r < D.rows) (h1 : c.start ≤ s) (h2 : s < c.stop) (h : Cop A D m S s r d0 n d) (hn : n + e ≤ 384)
+theorem Cop.more {n e : Nat} {d' : DataMem} [Host] (hcl : Clm A D c m S) (hr : r < D.rows) (h1 : c.start ≤ s) (h2 : s < c.stop) (h : Cop A D m S s r d0 n d) (hn : n + e ≤ 384)
     (off : ∀ q, ¬ scratchRet m S q → ¬ InRange (dst A r s + BitVec.ofNat 64 n) e q → d'.get? q = d.get? q)
     (new : ∀ i < e, d'.get? (dst A r s + BitVec.ofNat 64 (n + i)) = some (rb D s r (n + i))) : Cop A D m S s r d0 (n + e) d' := by
   obtain ⟨-, -, hN, hW⟩ := dst_in hcl hr h1 h2

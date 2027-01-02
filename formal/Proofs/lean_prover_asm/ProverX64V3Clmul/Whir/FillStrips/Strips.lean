@@ -99,7 +99,7 @@ theorem ks_all (h : KS A D c w 64 d) : Kd A D c (w + 1) d := fun u hu h1 h2 ↦ 
   · exact .inl (by omega))
 
 /-- **One more strip**: its bytes are those of `data`, the others are kept. -/
-theorem KS.next [Kraken.Labels] (h : Clm A D c m S) (hw : w < D.wins) (hc : cc < 64) {d' : DataMem} (hK : KS A D c w cc d) (hT : DW b1 (tw (D.win w)) d)
+theorem KS.next [Host] (h : Clm A D c m S) (hw : w < D.wins) (hc : cc < 64) {d' : DataMem} (hK : KS A D c w cc d) (hT : DW b1 (tw (D.win w)) d)
     (hwc : w < c.stop) (h1 : ∀ i < 384, d'.get? (A.stage + BitVec.ofNat 64 (24 * u0 D w cc) + BitVec.ofNat 64 i) = d.get? (b1.1 + BitVec.ofNat 64 (384 * cc) + BitVec.ofNat 64 i))
     (h2 : ∀ q, fillW A D c q → ¬ InRange (A.stage + BitVec.ofNat 64 (24 * u0 D w cc)) 384 q → d'.get? q = d.get? q) : KS A D c w (cc + 1) d' := by
   intro u hu s1 s2 ho o hoo
