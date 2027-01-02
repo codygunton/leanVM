@@ -18,21 +18,17 @@ open ProverX64V3Clmul ProverX64V3Clmul.Execute ProverX64V3Clmul.Runtime
 open ProverX64V3Clmul.Trace.Append ProverX64V3Clmul.Trace.Append.Body
 open ProverX64V3Clmul.Execute.RowSetAppend (b521Offset)
 
-/-- The ends of `Rows::append` that are no return: a failed allocation, or the capacity overflow of a raw vector. -/
-def AppendStops [Host] (out : MachineState) : Prop :=
-  AllocAbort out ∨
-    out.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec17capacity_overflow" ∨
-    (out.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg out.data .rdi = 0#64)
-
 /-- **C6.05: the tasks, the resize and the chunk addresses of one append.** From the entry of `RowSet::append` the run reaches the head of the XOR copies (`AtCopied`): the tasks of the parts are in order, the rows' old
-initialized prefix is kept, and the addresses of the chunks are collected. Or it ends at a failed allocation or at a raw vector's capacity overflow (`AppendStops`). The two growths are premises with these ends; the trusted
-contracts allow every stop entry. -/
+initialized prefix is kept, and the addresses of the chunks are collected. Or an allocation failed (`AllocAbort`), as in C6.06: a run that
+ends at a raw vector's capacity overflow (`capacity_overflow`, or `raw_vec::handle_error` with RDI zero) does not meet the end. The two
+growths have this one end by premise, for lengths in bounds, and the append calls them only with such: `event_abort` and `reserve_core_few`
+prove the premises from the placed code. -/
 def AppendResizeTasks [Host] (rt : Runtime) (S Sw Sd k : Nat) (C : CallG)
     (m : MachineData) (st : MachineState) : Prop :=
-  Placed RowSetAppend.code k → GrowOneStopFor AppendStops eventGrowOneSym 32 8 rt S →
-  MallocSpec rt S → ReserveStopFor AppendStops coreReserveSym 24 8 rt S →
+  Placed RowSetAppend.code k → GrowOneStopFor AllocAbort eventGrowOneSym 32 8 rt S →
+  MallocSpec rt S → ReserveStopFor AllocAbort coreReserveSym 24 8 rt S →
   AppendCallPre rt S Sw Sd C m → AtStart k rt S C m st →
-  Eventually (step1 Host.exe) (fun out ↦ AtCopied k rt S C m out ∨ AppendStops out) st
+  Eventually (step1 Host.exe) (fun out ↦ AtCopied k rt S C m out ∨ AllocAbort out) st
 
 /-- **C6.06: the XOR and the MUL rows.** From the head of the XOR copies the run has copied the rows of both tables, each dispatched to the pool or inline, and is at the start of the SET copies (`SetStartAt`) with the pool's
 lock free, or an allocation failed (`AllocAbort`). The two growths have this one end by premise, for lengths in bounds, and the append calls them only with such: `event_abort` and `reserve_core_few` prove the
@@ -69,20 +65,17 @@ def AppendJumpKeccak [Host] (rt : Runtime) (S Sw Sd k kd kk : Nat) (C : CallG)
   AppendCallSite rt S Sw Sd C m → NextAt .deref .jump (k + b521Offset) rt S C m σ l st →
   Eventually (step1 Host.exe) (fun out ↦ AllocAbort out ∨ ∃ σ' l', AppendRet rt S C m σ' l' out) st
 
-theorem append_ends [Host] : AllocEnds AppendStops := ⟨.inl⟩
-
 theorem AppendResizeTasks_holds [Host] {rt S Sw Sd k C m st} : AppendResizeTasks rt S Sw Sd k C m st := by
   intro hc hg hm hr hp hs
-  have := append_ends
-  refine (append_tasks (Stp := AppendStops) hc hg hp hs).bind fun s2 h2 ↦ ?_
+  refine (append_tasks (Stp := AllocAbort) hc hg hp hs).bind fun s2 h2 ↦ ?_
   rcases h2 with h2 | h2
   swap
   · exact .done _ (.inr h2)
-  refine (append_resize (Stp := AppendStops) hc hm hr hp h2).bind fun s3 h3 ↦ ?_
+  refine (append_resize (Stp := AllocAbort) hc hm hr hp h2).bind fun s3 h3 ↦ ?_
   rcases h3 with h3 | h3
   swap
   · exact .done _ (.inr h3)
-  exact append_copy (Stp := AppendStops) hc hm hp h3
+  exact append_copy (Stp := AllocAbort) hc hm hp h3
 
 theorem AppendXorMul_holds [Host] {rt S Sw Sd k kd C m st} : AppendXorMul rt S Sw Sd k kd C m st := by
   intro hk hkd hd hf hg hm hr h56 hb hs hc ht hplt
