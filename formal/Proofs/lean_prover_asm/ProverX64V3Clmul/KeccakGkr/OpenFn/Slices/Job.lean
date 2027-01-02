@@ -181,7 +181,7 @@ theorem envOk (hrl : x.rs.length = c.nv) : (sliceEnv c Q x.rs).Ok (c.of 256) (sl
     have := eAt_byte (H.tabs.highAt (i / 24) (by omega)) (Nat.mod_lt i (by decide))
     rwa [Prove.add_add_ofNat, Nat.div_add_mod] at this
   have hc : ∀ i < 8 * c.col.size, sliceRd c Q (c.colP + BitVec.ofNat 64 i) ∧ e.get? (c.colP + BitVec.ofNat 64 i) = some ((sliceEnv c Q x.rs).cb i) := fun i hi ↦ by
-    obtain ⟨h1, h2⟩ := col_ro (Q := Q) (x := x) he hi
+    obtain ⟨h1, h2⟩ := col_img (Q := Q) (x := x) he hi
     exact ⟨.inr (.inr h1), by rw [Z.rd he (.inr (.inr h1)), (R.ro_get he h1).1]; exact h2⟩
   have hnb : ∀ a < 768, ∀ h < 2, ∀ i < 32, e.get? (Q.nbP + BitVec.ofNat 64 (64 * a + 32 * h + i)) = some ((sliceEnv c Q x.rs).nibs a h i) := fun a ha h hh i hi ↦ by
     rw [Z.rd he (bk mn (show 64 * a + 32 * h + i < 49152 by omega))]; exact H.tabs.nibs a ha h hh i hi

@@ -130,7 +130,7 @@ section
 variable [Host] {k k1 S : Nat} {c : OCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {m : MachineData} {inP ptP sl : BitVec 64} {Q : TabPtrs} {x : StepState} {e : DataMem}
 
 /-- A byte of the committed column is one that the call only reads. -/
-theorem col_ro (he : OEntry c) {i : Nat} (hi : i < 8 * c.col.size) : RoB c (c.colP + BitVec.ofNat 64 i) ∧ c.m0.dmem.get? (c.colP + BitVec.ofNat 64 i) = some ((sliceEnv c Q x.rs).cb i) := by
+theorem col_img (he : OEntry c) {i : Nat} (hi : i < 8 * c.col.size) : RoB c (c.colP + BitVec.ofNat 64 i) ∧ c.m0.dmem.get? (c.colP + BitVec.ofNat 64 i) = some ((sliceEnv c Q x.rs).cb i) := by
   have hl : i / 8 < c.col.toList.length := by rw [Array.length_toList]; omega
   obtain ⟨h1, h2, h3⟩ := he.colAt.2.2.2 (i / 8) hl
   have hw := ProverX64V3Clmul.KeccakGkr.Prove.wordAt_of_natAt ⟨h1, h2, h3⟩
@@ -168,5 +168,5 @@ end
 
 end ProverX64V3Clmul.KeccakGkr.OpenFn
 
-#guard_axioms ProverX64V3Clmul.KeccakGkr.OpenFn.col_ro
+#guard_axioms ProverX64V3Clmul.KeccakGkr.OpenFn.col_img
 #guard_axioms ProverX64V3Clmul.KeccakGkr.OpenFn.slice_model

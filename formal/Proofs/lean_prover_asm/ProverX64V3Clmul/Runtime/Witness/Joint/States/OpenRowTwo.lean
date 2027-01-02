@@ -8,7 +8,7 @@ import ProverAsm.Heavy
 # The premises of `open`'s contract hold together, with two threads
 
 `open_row_two`: on the model host `ColdLib.host2` with its one model library `holeLib`, all premises of the rows C9.16 and C9.17, with the library whose states have no data in the hole (`HoleOff`), hold at one call of `open::open` with a
-ready pool of two threads and the stack `openStack`. `open_ctx_two`: so `OpenCtx` holds there, the premise of `openAbort_of`'s stretches.
+ready pool of two threads and the stack `openStack`. `open_ctx_two`: so `OpenCtx` holds there, the premises of `OpenLibs.run`.
 
 The call is that of `OpenTwo.lean`, for a library that also owns the hole. The state is built: no run is shown to reach it. Nothing uses where the library's code is.
 -/

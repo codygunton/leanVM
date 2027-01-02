@@ -171,7 +171,7 @@ theorem NextEnd.reduce (L : Lib c S) (hp : Placed openCode k) (he : OEntry c) (h
     have L1 := lanes_of_ok (hM.vregs _ _ v1)
     have L2 := lanes_of_ok (hM.vregs _ _ v2)
     have L3 := lanes_of_ok (hM.vregs _ _ v3)
-    have rg : ∀ {q : Reg64} {i : Nat}, i < 12 → rg9.getD i .rax = q → (Sym.reg q).eval env = sumW a i := fun h e ↦ by rw [← e]; exact ac _ h
+    have rg : ∀ {q : Reg64} {i : Nat}, i < 12 → rg9.getD i .rax = q → (Sym.reg q).eval env = sumWd a i := fun h e ↦ by rw [← e]; exact ac _ h
     have f360' : reg s2.data .rbx = c.ps := (W.regs (.rbx, .load 0 376 8) (by simp [toR])).trans ((ev_loadV f360).trans (by simp))
     exact
       { lt := by omega

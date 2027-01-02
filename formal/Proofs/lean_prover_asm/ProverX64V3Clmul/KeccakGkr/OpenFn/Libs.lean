@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.Rows.Stack
 public import ProverX64V3Clmul.KeccakGkr.OpenFn.OpenStart
+public import ProverX64V3Clmul.KeccakGkr.OpenFn.Slices.Run
 public import ProverX64V3Clmul.KeccakGkr.OpenFn.Round.NextRound
 public import ProverX64V3Clmul.KeccakGkr.OpenFn.SlotRound
 public import ProverX64V3Clmul.KeccakGkr.ProveLayer.ToSkip.Libs
@@ -13,6 +14,7 @@ import ProverAsm.Runtime.X64.RustAlloc
 import ProverAsm.Runtime.X64.FinishGrowKg
 import ProverAsm.Runtime.X64.GrowOneKg
 import ProverAsm.Contract.Prove.RunLibs
+import ProverX64V3Clmul.Runtime.AllocAbortOf
 import ProverAsm.Heavy
 
 /-!
@@ -28,7 +30,7 @@ namespace ProverX64V3Clmul.KeccakGkr.OpenFn
 
 open NativeRustcX64 hiding rcAddr
 open ProverAsm.Runtime hiding Disp eq_add_of_inRange line_pos
-open ProverAsm.Statement.TranscriptTier (addScalarStack)
+open ProverAsm.Statement.TranscriptTier (addScalarStack DuplexSpec)
 open ProverAsm.Contract.Bus.Rows (BusCalls)
 open ProverAsm.Contract.Prove.EntryImage (proveImageAll FixedByte)
 open ProverAsm.Runtime.X64.GrowOneCopies (f192GrowOneSym)
@@ -69,6 +71,7 @@ structure OpenLibs [Host] (S0 k : Nat) (c : OCall) : Prop where
   rustAlloc : RustAllocSpec c.rt (S0 + 16)
   eqTable : EqTableAbort c.rt (calleeStack S0) c.X
   start : ∃ kf kn kg ks k3, StartLib k c (S0 + 96) (frameSize + stackFor 1 (calleeStack S0)) (calleeStack S0) (claimRoom S0) S0 kf kn kg ks k3
+  slices : SlicesCtx k S0 (calleeStack S0) S0 (claimRoom S0) (S0 + 16) c
   addScalar : AddScalarAt c.rt (S0 + 80)
   duplex : DuplexSpec
   growPoint : GrowOneAbortFor f192GrowOneSym 24 8 c.rt (S0 + 96)
@@ -222,8 +225,8 @@ theorem OpenCtx.libs (C : OpenCtx S0 Sw tb cell off k c) : OpenLibs S0 k c := by
         lib := ⟨fits (by omega), v5, v6, v8, v9, v3, v1⟩
         realloc := v7
         grow := fun _ _ _ ⟨hm, hf⟩ ↦ (ProverAsm.Runtime.X64.GrowOneKg.grow_one_run q4 (ProverAsm.Runtime.X64.FinishGrowKg.fg_spec q5 h5 h7 (S := S0 + 48) (Nat.le_refl _)) (by omega) hm).mono
-          fun _ h ↦ h.imp_right fun h ↦ (h.2 hf).alloc
-        rustAlloc := ProverAsm.Runtime.X64.RustAlloc.rust_alloc_spec q1 (contracts_up hC.1 (show S0 ≤ S0 + 96 - 16 by omega)).2.2.2.2.1 v8 (by omega)
+          fun _ h ↦ h.imp_right fun h ↦ .of_stop (h.2 hf).alloc
+        rustAlloc := ProverAsm.Runtime.X64.RustAlloc.rust_alloc_spec q1 v5 h8 (by omega)
         tls := by rw [he.block, t1]; exact v11
         plt := h12
         duplex := duplex
@@ -249,6 +252,26 @@ theorem OpenCtx.libs (C : OpenCtx S0 Sw tb cell off k c) : OpenLibs S0 k c := by
           unfold StepSums.stackRoom claimRoom
           omega⟩
         vts := ⟨he.vts _ (by decide), he.vts _ (by decide)⟩ }⟩
+    slices := {
+      code := C.placed
+      jobs := ⟨[kf, kn, kg, ks], .cons r2 (.cons r3 (.cons q7 (.cons r4 .nil)))⟩
+      lib := {
+        lib := ⟨fits (by omega), h5, h6, h8, h9, h3, h1⟩
+        eq := heq
+        eqS := by omega
+        eqF := fits (heqS _ (by omega))
+        eqF8 := fits (heqS _ (by decide))
+        fold := bitFold_abort r3 h5 h3 h1
+        foldF := fits (by
+          have e : BitFold.newStack S0 = BitFold.newFrame + S0 := rfl
+          have e' : BitFold.newFrame ≤ 7000 := by decide
+          omega) }
+      alloc := rustAlloc
+      allocRoom := fits (by omega)
+      site := site
+      siteRoom := by unfold claimRoom; omega
+      file := ⟨he.imgFree, he.facts.index _ (by decide +kernel), he.vts _ (by decide)⟩
+      threads := by omega }
     addScalar := ProveLayer.ToSkip.addScalar_at hL hC C.hole
     duplex := duplex
     growPoint := Layer.Bind.f192_grow_abort q6 q7 h5 h7 (Nat.le_refl _)
@@ -280,7 +303,7 @@ theorem OpenLibs.steps (L : OpenLibs S0 k c) : ∃ k1 k2, StepsCtx k k1 k2 S0 (c
     file := ⟨L.site.free, L.idx, L.vts _ (by decide), L.vts _ (by decide)⟩
     threads := L.threads
     add := L.addScalar
-    addRoom := L.fits (by unfold addScalarStack; omega)
+    addRoom := L.fits (by unfold addScalarStack ProverAsm.Statement.TranscriptTier.duplexStack; omega)
     duplex := L.duplex }⟩
 
 end

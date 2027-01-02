@@ -43,13 +43,13 @@ set_option Elab.async false
 /-- The registers of the sums, each with its word. -/
 abbrev rgX : List (Reg64 × Nat) := [(.rbp, 0), (.rsi, 1), (.rdi, 2), (.rdx, 3), (.r13, 6), (.r14, 7), (.r15, 8), (.r12, 9)]
 /-- The words of the sums in the lanes of XMM8 and XMM9. -/
-def lanesX (s : Sums) (j : Nat) : BitVec 64 := [sumW s 10, sumW s 4, sumW s 11, sumW s 5].getD j 0
+def lanesX (s : Sums) (j : Nat) : BitVec 64 := [sumWd s 10, sumWd s 4, sumWd s 11, sumWd s 5].getD j 0
 
 /-- The registers hold the words of the sums `s`. -/
 structure AccX (m : MachineData) (s : Sums) : Prop where
-  regs : ∀ p ∈ rgX, reg m p.1 = sumW s p.2
-  lo : Lanes (m.zmms.get512 .mm8) [sumW s 10, sumW s 4]
-  hi : Lanes (m.zmms.get512 .mm9) [sumW s 11, sumW s 5]
+  regs : ∀ p ∈ rgX, reg m p.1 = sumWd s p.2
+  lo : Lanes (m.zmms.get512 .mm8) [sumWd s 10, sumWd s 4]
+  hi : Lanes (m.zmms.get512 .mm9) [sumWd s 11, sumWd s 5]
 
 /-! ## The walks' ends -/
 
@@ -86,8 +86,8 @@ abbrev fsR : List (Nat × Nat) := [(0, 16), (80, 104), (136, 144), (384, 400)]
 
 /-- **The words of the sums** across the call of `free`: in registers that it keeps, and in the frame. -/
 structure AccF (c : OCall) (m : MachineData) (s : Sums) : Prop where
-  regs : ∀ p ∈ ([(.rbp, 0), (.rbx, 3), (.r13, 6), (.r14, 7), (.r15, 8), (.r12, 9)] : List (Reg64 × Nat)), reg m p.1 = sumW s p.2
-  words : ∀ p ∈ [(120, 2), (80, 1), (64, 10), (72, 4), (368, 11), (376, 5)], FW c m p.1 (sumW s p.2).toNat
+  regs : ∀ p ∈ ([(.rbp, 0), (.rbx, 3), (.r13, 6), (.r14, 7), (.r15, 8), (.r12, 9)] : List (Reg64 × Nat)), reg m p.1 = sumWd s p.2
+  words : ∀ p ∈ [(120, 2), (80, 1), (64, 10), (72, 4), (368, 11), (376, 5)], FW c m p.1 (sumWd s p.2).toNat
 
 /-- `zRed` and `fB` as the code has them for the third coefficient. -/
 def zT (h : Sym) : Sym := xoS h (.bin .add .W64 h h)
@@ -183,8 +183,8 @@ theorem first_turns (hp : Placed openCode k) (he : OEntry c) (hT : 128 * T < 2 ^
         reg s1.data .rcx = BitVec.ofNat 64 (128 * T) ∧ reg s1.data .rbx = E.slots ∧ AccX s1.data (accN s0.data.dmem E (j + 1)) := fun {i e t s1} W ↦ by
       have hc1 := ndE.symm.trans (W.conds (neC, e) (by simp [toX]))
       have hc2 := tagE.symm.trans (W.conds (tgC, !t) (by simp [toX]))
-      have up : ∀ {u : Nat} (r : Sym), u < 12 → r.eval env = sumW (accN s0.data.dmem E j) u → (if t then xoS r (.load 1 (8 + 8 * u) 8) else r).eval env = sumW (accN s0.data.dmem E (j + 1)) u := fun {u} r hu hr ↦ by
-        show _ = sumW (xorP _ _) u
+      have up : ∀ {u : Nat} (r : Sym), u < 12 → r.eval env = sumWd (accN s0.data.dmem E j) u → (if t then xoS r (.load 1 (8 + 8 * u) 8) else r).eval env = sumWd (accN s0.data.dmem E (j + 1)) u := fun {u} r hu hr ↦ by
+        show _ = sumWd (xorP _ _) u
         rw [sumW_xor]
         cases t with
         | false =>
@@ -249,12 +249,12 @@ theorem FirstEnd.sums {R : MachineState → Prop} (L : Lib c S) (hp : Placed ope
     have L8 := lanes_of_ok (hM.vregs _ _ hmore.1)
     have L9 := lanes_of_ok (hM.vregs _ _ hmore.2)
     refine ⟨fun p hp ↦ ?_, ?_, ?_⟩
-    · show _ = sumW (unredZero, unredZero) _
+    · show _ = sumWd (unredZero, unredZero) _
       rw [sumW_zero]
       exact W.regs (p.1, .lit 0) (List.mem_append_right _ (List.mem_map.mpr ⟨p, hp, rfl⟩))
-    · show Lanes _ [sumW (unredZero, unredZero) 10, sumW (unredZero, unredZero) 4]
+    · show Lanes _ [sumWd (unredZero, unredZero) 10, sumWd (unredZero, unredZero) 4]
       rw [sumW_zero, sumW_zero]; exact L8
-    · show Lanes _ [sumW (unredZero, unredZero) 11, sumW (unredZero, unredZero) 5]
+    · show Lanes _ [sumWd (unredZero, unredZero) 11, sumWd (unredZero, unredZero) 5]
       rw [sumW_zero, sumW_zero]; exact L9
   refine withReach (P := fun st' ↦ AtL k c lines ((sl, 128 * c.X.T) :: P.blocks c c.n) sp pf pv σ 1151 st' ∧ Stay c ((sl, 128 * c.X.T) :: P.blocks c c.n) [(0, 16)] st.data.dmem st'.data.dmem ∧ reg st'.data .rbx = sl ∧
       AccX st'.data (accN st.data.dmem (firstE c P sl) c.X.T))
@@ -277,8 +277,8 @@ theorem FirstEnd.sums {R : MachineState → Prop} (L : Lib c S) (hp : Placed ope
   refine AtCall.freeAt (l1 := []) (b := (sl, 128 * c.X.T)) L he ((h0.trans W.reach).trans (r2.trans (W3.reach.trans W5.reach))) A5 ((k5 _ (by simp)).trans ((W3.regs (.rdi, .reg .rbx) (by simp [toXf])).trans bx2)) fun s4 σ4 A4 K4 Y4' r4 ↦ ?_
   have Y4 : Stay c (P.blocks c c.n) [(0, 16)] s3.data.dmem s4.data.dmem := (Y5.mono (fun _ h ↦ List.mem_cons_of_mem _ h) fun _ h ↦ h).trans Y4'
   have Y34 : Stay c (P.blocks c c.n) fsR s2.data.dmem s4.data.dmem := (Y3.mono (fun _ h ↦ List.mem_cons_of_mem _ h) fun _ h ↦ h).trans (Stay.mono Y4 (fun _ h ↦ h) (by decide))
-  have ws : ∀ {o i : Nat} {v : Sym}, (0, o + 16, v) ∈ toXf.words → v.eval _ = sumW a i → okF [(0, 16)] o 8 = true → FW c s4.data o (sumW a i).toNat := fun {o i v} hm hv ho ↦ Stay.fw Y4 ho (by rw [FW, of_eq]; exact W3.fw hm hv)
-  have rs : ∀ {r q : Reg64} {i : Nat}, calleeSaved r = true ∧ r ∈ [Reg64.rdi, .rbx, .rbp, .r12, .r13, .r14, .r15] → (r, Sym.reg q) ∈ toXf.regs → (q, i) ∈ rgX → reg s4.data r = sumW a i := fun h1 h2 h3 ↦ (K4 _ h1.1).trans ((k5 _ h1.2).trans ((W3.regs _ h2).trans (ac2.regs _ h3)))
+  have ws : ∀ {o i : Nat} {v : Sym}, (0, o + 16, v) ∈ toXf.words → v.eval _ = sumWd a i → okF [(0, 16)] o 8 = true → FW c s4.data o (sumWd a i).toNat := fun {o i v} hm hv ho ↦ Stay.fw Y4 ho (by rw [FW, of_eq]; exact W3.fw hm hv)
+  have rs : ∀ {r q : Reg64} {i : Nat}, calleeSaved r = true ∧ r ∈ [Reg64.rdi, .rbx, .rbp, .r12, .r13, .r14, .r15] → (r, Sym.reg q) ∈ toXf.regs → (q, i) ∈ rgX → reg s4.data r = sumWd a i := fun h1 h2 h3 ↦ (K4 _ h1.1).trans ((k5 _ h1.2).trans ((W3.regs _ h2).trans (ac2.regs _ h3)))
   refine cont s4 σ4 A4 ⟨?_, ?_⟩ ((Y2.mono (fun _ h ↦ List.mem_cons_of_mem _ h) (by decide)).trans Y34) r4
   · intro p hp
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
@@ -355,9 +355,9 @@ theorem FirstEnd.reduce (L : Lib c S) (hp : Placed openCode k) (he : OEntry c) (
   have L1 := lanes_of_ok (hM.vregs _ _ v1)
   have L2 := lanes_of_ok (hM.vregs _ _ v2)
   have L3 := lanes_of_ok (hM.vregs _ _ v3)
-  have rg : ∀ {q : Reg64} (i : Nat), (q, i) ∈ ([(.rbp, 0), (.rbx, 3), (.r13, 6), (.r14, 7), (.r15, 8), (.r12, 9)] : List (Reg64 × Nat)) → (Sym.reg q).eval env = sumW a i := fun i h ↦ ac.regs _ h
-  have rw' : ∀ {o : Nat} (i : Nat), (o, i) ∈ [(120, 2), (80, 1), (64, 10), (72, 4), (368, 11), (376, 5)] → (Sym.load 0 (o + 16) 8).eval env = sumW a i := fun i h ↦ (ev_loadV (raw (ac.words _ h))).trans (by simp)
-  have red : ∀ {x y : BitVec 64} {i : Nat}, x = sumW a i → y = sumW a (i + 1) → ProverAsm.Field.reduceHalves x y = ProverAsm.Field.reduceHalves (sumW a i) (sumW a (i + 1)) := fun h1 h2 ↦ by rw [h1, h2]
+  have rg : ∀ {q : Reg64} (i : Nat), (q, i) ∈ ([(.rbp, 0), (.rbx, 3), (.r13, 6), (.r14, 7), (.r15, 8), (.r12, 9)] : List (Reg64 × Nat)) → (Sym.reg q).eval env = sumWd a i := fun i h ↦ ac.regs _ h
+  have rw' : ∀ {o : Nat} (i : Nat), (o, i) ∈ [(120, 2), (80, 1), (64, 10), (72, 4), (368, 11), (376, 5)] → (Sym.load 0 (o + 16) 8).eval env = sumWd a i := fun i h ↦ (ev_loadV (raw (ac.words _ h))).trans (by simp)
+  have red : ∀ {x y : BitVec 64} {i : Nat}, x = sumWd a i → y = sumWd a (i + 1) → ProverAsm.Field.reduceHalves x y = ProverAsm.Field.reduceHalves (sumWd a i) (sumWd a (i + 1)) := fun h1 h2 ↦ by rw [h1, h2]
   have f9 : ∀ {o : Nat} {v : Sym} {y : BitVec 64}, (0, o + 16, v) ∈ toXe.words → v.eval env = y → FW c s2.data o y.toNat := fun {o v y} hm hy ↦ by rw [FW, of_eq]; exact W.fw hm hy
   have ps1 : (Sym.load 0 376 8).eval env = c.ps := (ev_loadV f360).trans (by simp)
   have hrl : ((firstStep c gamma).rows c.n).length = 4 * c.n := by simp [StepState.rows, List.length_flatMap, Nat.mul_comm]

@@ -53,7 +53,7 @@ def toCd (i : Nat) (b : SBool) : To where
   conds := [(b, true)]
   fr := [(0, 840)]
 /-- At `free` of `v`, the registers `ks` kept. -/
-def toFr (j : Nat) (v : Sym) (ks : List Reg64) : To where
+def toFrR (j : Nat) (v : Sym) (ks : List Reg64) : To where
   stop := .call "free" j
   rsp := 8
   regs := (.rdi, v) :: same ks
@@ -89,9 +89,9 @@ public section
 theorem l1Run : ∃ lv, run code jumpTargets [1856] 1840 (withB [frAl] (withV [] (vS [48] [1] [(.rsp, .ptr 0 16)] [] [] [(.reg .rdi, 1, 0)]))) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toL1].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
 theorem l0Run : ∃ lv, run code jumpTargets [] 1856 (freeS [] []) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toL0].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
 theorem l2Run : ∃ lv, run code jumpTargets [1868] 1857 (freeS [8, 24] [(.ptr 0 904, 2, 0), (.load 2 0 8, 3, 0)]) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toCd 1868 eaC, toL2].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
-theorem l3Run : ∃ lv, run code jumpTargets [1873] 1868 (freeS [] []) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toCd 1873 (zrS .rbp), toFr 1873 (.reg .r15) [.rbx, .r12, .r13, .r14]].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
-theorem l4Run : ∃ lv, run code jumpTargets [1878] 1873 (freeS [] []) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toCd 1878 (zrS .r13), toFr 1878 (.reg .r14) [.rbx, .r12]].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
-theorem l5Run : ∃ lv, run code jumpTargets [1883] 1878 (freeS [] []) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toCd 1883 (zrS .r12), toFr 1883 (.reg .rbx) []].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
+theorem l3Run : ∃ lv, run code jumpTargets [1873] 1868 (freeS [] []) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toCd 1873 (zrS .rbp), toFrR 1873 (.reg .r15) [.rbx, .r12, .r13, .r14]].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
+theorem l4Run : ∃ lv, run code jumpTargets [1878] 1873 (freeS [] []) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toCd 1878 (zrS .r13), toFrR 1878 (.reg .r14) [.rbx, .r12]].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
+theorem l5Run : ∃ lv, run code jumpTargets [1883] 1878 (freeS [] []) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toCd 1883 (zrS .r12), toFrR 1883 (.reg .rbx) []].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
 
 section
 variable [Host] {k S i j : Nat} {c : OCall} {lines : Nat → BitVec 64 × Nat} {l1 l2 : List Region} {b : Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {s st : MachineState} {R : MachineState → Prop} {P : StepPtrs} {x : StepState}
@@ -126,7 +126,7 @@ theorem AtCall.freeAt (L : Lib c S) (he : OEntry c) (h0 : Reaches s st) (H : AtC
 
 /-- **A stretch that frees a block** if its capacity is not zero, which it is not. -/
 theorem AtL.free (L : Lib c S) (hp : Placed openCode k) (he : OEntry c) (h0 : Reaches s st) (H : AtL k c lines (l1 ++ b :: l2) sp pf pv σ i st) {cap p : Reg64} {ks : List Reg64} {u : Nat}
-    (hw : ∃ lv, run code jumpTargets [u] i (freeS [] []) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toCd u (zrS cap), toFr j (.reg p) ks].any (·.ok lf)) = true) (hc : reg st.data cap ≠ 0) (hdi : reg st.data p = b.1)
+    (hw : ∃ lv, run code jumpTargets [u] i (freeS [] []) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toCd u (zrS cap), toFrR j (.reg p) ks].any (·.ok lf)) = true) (hc : reg st.data cap ≠ 0) (hdi : reg st.data p = b.1)
     (hks : ∀ r ∈ ks, calleeSaved r = true)
     (cont : ∀ st' σ', AtL k c lines (l1 ++ l2) sp pf pv σ' j st' → (∀ r ∈ ks, reg st'.data r = reg st.data r) → Stay c (l1 ++ l2) [(0, 16)] st.data.dmem st'.data.dmem → Reaches s st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by

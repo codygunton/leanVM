@@ -33,7 +33,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- The registers `rg` hold the words of the sums `s`. -/
-def AccR (rg : List Reg64) (m : MachineData) (s : Sums) : Prop := ∀ i < 12, reg m (rg.getD i .rax) = sumW s i
+def AccR (rg : List Reg64) (m : MachineData) (s : Sums) : Prop := ∀ i < 12, reg m (rg.getD i .rax) = sumWd s i
 
 /-- The registers of the sums in the dispatch that folds the rows. -/
 abbrev rg9 : List Reg64 := [.r12, .r14, .r13, .rbx, .rsi, .r8, .r10, .r15, .r9, .r11, .rdi, .rbp]
@@ -52,7 +52,7 @@ def toS (i : Nat) (e t : Bool) : To where
   more := if t then nrm accX [] else fun _ ↦ true
 
 abbrev ntC : SBool := .cmp .eq .W64 (.bin .and .W64 (.reg .rbx) (.reg .rbx)) (.lit 0)
-def toSd : To where
+def toSdR : To where
   stop := .at 1621
   conds := [(ntC, true)]
 def toSs : To where
@@ -80,7 +80,7 @@ def toF3 : To where
   regs := [(.r11, .load 0 656 8), (.r10, .load 0 584 8), (.r9, .load 0 184 8), (.r8, .load 0 256 8), (.rdi, .load 0 384 8), (.rsi, .load 0 96 8)] ++ same [.rbx, .rbp, .r12, .r13, .r14, .r15]
 
 /-- What the stretch writes of the frame. -/
-abbrev sumR : List (Nat × Nat) := [(0, 16), (96, 104), (184, 192), (256, 264), (384, 392), (584, 592), (656, 664)]
+abbrev sumRgR : List (Nat × Nat) := [(0, 16), (96, 104), (184, 192), (256, 264), (384, 392), (584, 592), (656, 664)]
 
 /-- The round's pointers with the new rows at `p`. -/
 def StepPtrs.next (P : StepPtrs) (p : BitVec 64) : StepPtrs := { P with rwP := p }
@@ -89,7 +89,7 @@ end
 
 public section
 
-theorem ssRun : ∃ lv, run code jumpTargets [1565, 1621] 1539 (withB [] (withV [] (vS [] [] [(.rsp, .ptr 0 16)] [] [] []))) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toSd, toSs].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
+theorem ssRun : ∃ lv, run code jumpTargets [1565, 1621] 1539 (withB [] (withV [] (vS [] [] [(.rsp, .ptr 0 16)] [] [] []))) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toSdR, toSs].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
 theorem stRun : ∃ lv, run code jumpTargets [1565, 1634] 1565 (withB [] (withV [] (vS [128] [1] [(.rsp, .ptr 0 16)] [] [] [(.bin .add .W64 (.load 0 80 8) (.reg .rax), 1, 0)]))) = some lv ∧
     lv.all (fun lf ↦ deadLf [] lf || [toS 1634 true false, toS 1565 false false, toS 1634 true true, toS 1565 false true].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
 theorem f1Run : ∃ lv, run code jumpTargets [1652, 1664] 1634 (vS [8] [1] [(.rsp, .ptr 0 16)] [⟨1, 0, 8, .label "free"⟩] [] [(.label "free@GOTPCREL", 1, 0)]) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toFd 1652 f1C, toF1].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
@@ -153,7 +153,7 @@ theorem next_turns (hp : Placed openCode k) (he : OEntry c) (hT : 128 * T < 2 ^ 
       have hc1 := ndE.symm.trans (W.conds (ndC, e) (by simp [toS]))
       have hc2 := tagE.symm.trans (W.conds (tgC, !t) (by simp [toS]))
       refine ⟨hc1, Y.trans (stay_of he H.run W.lst (fun _ h ↦ h) (fun _ h ↦ h) fun _ _ _ _ ↦ ⟨id, heap0 rfl⟩), (W.regs (.rax, nxS) (by simp [toS])).trans nx, (W.regs (.rdx, .reg .rdx) (by simp [toS])).trans dx, fun u hu ↦ ?_⟩
-      show _ = sumW (xorP _ _) u
+      show _ = sumWd (xorP _ _) u
       rw [sumW_xor]
       cases t with
       | false =>
@@ -185,7 +185,7 @@ theorem next_turns (hp : Placed openCode k) (he : OEntry c) (hT : 128 * T < 2 ^ 
 
 /-- **From the end of the dispatch to the reduction**: the sums of the slots in registers, the slots and the old rows freed. -/
 theorem NextEnd.sums {R : MachineState → Prop} (L : Lib c S) (hp : Placed openCode k) (he : OEntry c) (hT : 128 * c.X.T < 2 ^ 63) (H : NextEnd c r lines P x ch sp pf pv σ rwN sl pe ef st.data) (hpc : st.pc = Host.addrOf (k + 1539)) (h0 : Reaches s st)
-    (cont : ∀ st' σ', AtL k c lines ((P.next rwN).blocks c (2 ^ (c.nv - (r + 1)))) sp pf pv σ' 1664 st' → AccR rg9 st'.data (accN st.data.dmem (nextE c rwN sl) c.X.T) → Stay c ((P.next rwN).blocks c (2 ^ (c.nv - (r + 1)))) sumR st.data.dmem st'.data.dmem →
+    (cont : ∀ st' σ', AtL k c lines ((P.next rwN).blocks c (2 ^ (c.nv - (r + 1)))) sp pf pv σ' 1664 st' → AccR rg9 st'.data (accN st.data.dmem (nextE c rwN sl) c.X.T) → Stay c ((P.next rwN).blocks c (2 ^ (c.nv - (r + 1)))) sumRgR st.data.dmem st'.data.dmem →
       Reaches s st' → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have hT1 : 1 ≤ c.X.T := by obtain ⟨_, _, _, _, _, _, hT1⟩ := H.body.run.disp.pub.topo; exact hT1
   have hN : 2 ≤ 2 ^ (c.nv - r) := by rw [half_rows H.lt]; have := Nat.two_pow_pos (c.nv - (r + 1)); omega
@@ -201,7 +201,7 @@ theorem NextEnd.sums {R : MachineState → Prop} (L : Lib c S) (hp : Placed open
   rw [FW, of_eq] at pe'
   -- The registers are zero.
   refine A0.goW hp he [] (fun _ ↦ 0) (ro := []) (dead := []) ssRun trivial rfl trivial ap_nil trivial trivial trivial trivial trivial trivial ⟨ours0 rfl, ours0 rfl, trivial⟩ ⟨fun s1 _ W ↦ ?_, fun s1 A1 W ↦ ?_, trivial⟩
-  · have hc : decide (reg st.data .rbx &&& reg st.data .rbx = BitVec.ofNat 64 0) = true := W.conds (ntC, true) (by simp [toSd])
+  · have hc : decide (reg st.data .rbx &&& reg st.data .rbx = BitVec.ofNat 64 0) = true := W.conds (ntC, true) (by simp [toSdR])
     rw [H.rbx, BitVec.and_self, decNat (by omega) (by decide), decide_eq_true_eq] at hc
     omega
   have Y1 : Stay c (headBl c P r rwN sl) [(0, 16)] st.data.dmem s1.data.dmem := stay_of he R0 W.lst (fun _ h ↦ h) (fun _ h ↦ h) fun _ _ _ _ ↦ ⟨id, heap0 rfl⟩
@@ -211,7 +211,7 @@ theorem NextEnd.sums {R : MachineState → Prop} (L : Lib c S) (hp : Placed open
     rw [ev_loadV pe', H.rbp, ProverX64V3Clmul.Trace.shl_apply _ 7 (by decide), ProverX64V3Clmul.Trace.shl_apply _ 7 (by decide), ← BitVec.ofNat_add, ← H.sum]
     exact congrArg _ (by omega)
   have ac0 : AccR rg9 s1.data (accN st.data.dmem (nextE c rwN sl) 0) := fun i hi ↦ by
-    show _ = sumW (unredZero, unredZero) i
+    show _ = sumWd (unredZero, unredZero) i
     rw [sumW_zero]
     have hm : rg9.getD i .rax ∈ rg9 := by rw [List.getD_eq_getElem _ _ (show i < rg9.length from hi)]; exact List.getElem_mem _
     exact W.regs (_, .lit 0) (List.mem_append_right _ (List.mem_map.mpr ⟨_, hm, rfl⟩))
@@ -228,13 +228,13 @@ theorem NextEnd.sums {R : MachineState → Prop} (L : Lib c S) (hp : Placed open
     rw [ev_loadV f600, decNat (by omega) (by decide), decide_eq_true_eq] at hc
     omega
   have A3 := W3.call he A2 (ours0 rfl) rfl rfl
-  have Y3 : Stay c (headBl c P r rwN sl) sumR s2.data.dmem s3.data.dmem := stay_of he A2.run W3.lst (fun _ h ↦ h) (fun _ h ↦ h) fun _ _ _ _ ↦ ⟨id, heap0 rfl⟩
+  have Y3 : Stay c (headBl c P r rwN sl) sumRgR s2.data.dmem s3.data.dmem := stay_of he A2.run W3.lst (fun _ h ↦ h) (fun _ h ↦ h) fun _ _ _ _ ↦ ⟨id, heap0 rfl⟩
   have hbl := R0.blApart
   simp only [headBl, List.pairwise_cons] at hbl
   have sl3 : reg s3.data .rdi = sl := (W3.regs (.rdi, .load 0 80 8) (by simp [toF1])).trans ((ev_loadV f64).trans (by simp))
   refine A3.free L he ((h0.trans W.reach).trans (r2.trans W3.reach)) (b := (sl, 128 * c.X.T)) sl3 m1 (bl' := (rwN, 96 * 2 ^ (c.nv - (r + 1))) :: P.blocks c (2 ^ (c.nv - r))) (List.sublist_cons_self ..) (fun h ↦ R0.blk_ne he (hbl.1 _ h) m1 rfl) fun s4 σ4 A4 K4 B4 r4 ↦ ?_
-  have Y4 : Stay c ((rwN, 96 * 2 ^ (c.nv - (r + 1))) :: P.blocks c (2 ^ (c.nv - r))) sumR s3.data.dmem s4.data.dmem := Stay.mono ⟨K4.lst.frame, B4⟩ (fun _ h ↦ h) (by decide)
-  have Y04 : Stay c ((rwN, 96 * 2 ^ (c.nv - (r + 1))) :: P.blocks c (2 ^ (c.nv - r))) sumR st.data.dmem s4.data.dmem := (((Y2.mono (fun _ h ↦ h) (by decide)).trans Y3).mono (fun _ h ↦ List.mem_cons_of_mem _ h) fun _ h ↦ h).trans Y4
+  have Y4 : Stay c ((rwN, 96 * 2 ^ (c.nv - (r + 1))) :: P.blocks c (2 ^ (c.nv - r))) sumRgR s3.data.dmem s4.data.dmem := Stay.mono ⟨K4.lst.frame, B4⟩ (fun _ h ↦ h) (by decide)
+  have Y04 : Stay c ((rwN, 96 * 2 ^ (c.nv - (r + 1))) :: P.blocks c (2 ^ (c.nv - r))) sumRgR st.data.dmem s4.data.dmem := (((Y2.mono (fun _ h ↦ h) (by decide)).trans Y3).mono (fun _ h ↦ List.mem_cons_of_mem _ h) fun _ h ↦ h).trans Y4
   have f88 := Y04.fw (o := 88) rfl H.old.1
   have f96 := Y04.fw (o := 96) rfl H.old.2
   rw [FW, of_eq] at f88 f96
@@ -271,7 +271,7 @@ theorem NextEnd.sums {R : MachineState → Prop} (L : Lib c S) (hp : Placed open
     (List.perm_middle (l₁ := [(P.inP, 98304), (P.suP, 24 * c.n), (P.pkP, 24 * 2 ^ c.P), (P.ptP, 24 * c.nv)]) (l₂ := c.mv.taken)).symm
   have B6' := A6.permB hperm
   have inb : ∀ b ∈ (P.next rwN).blocks c (2 ^ (c.nv - (r + 1))), b ∈ (rwN, 96 * 2 ^ (c.nv - (r + 1))) :: P.blocks c (2 ^ (c.nv - r)) := fun b hb ↦ hsub.subset (hperm.mem_iff.mpr hb)
-  have Y6 : Stay c ((P.next rwN).blocks c (2 ^ (c.nv - (r + 1)))) sumR s5.data.dmem s6.data.dmem := Stay.mono ⟨K6.lst.frame, B6⟩ (fun _ h ↦ hperm.mem_iff.mpr h) (by decide)
+  have Y6 : Stay c ((P.next rwN).blocks c (2 ^ (c.nv - (r + 1)))) sumRgR s5.data.dmem s6.data.dmem := Stay.mono ⟨K6.lst.frame, B6⟩ (fun _ h ↦ hperm.mem_iff.mpr h) (by decide)
   have Y56 := (Y5.mono inb (dr' := [(0, 16)]) fun _ h ↦ h).trans (Stay.mono ⟨K6.lst.frame, B6⟩ (fun _ h ↦ hperm.mem_iff.mpr h) fun _ h ↦ h)
   have Y36 : ∀ {o v : Nat}, okF [(0, 16)] o 8 = true → FW c s3.data o v → FW c s6.data o v := fun h hw ↦ Y56.fw h (Stay.fw (bl := (rwN, 96 * 2 ^ (c.nv - (r + 1))) :: P.blocks c (2 ^ (c.nv - r))) ⟨K4.lst.frame, B4⟩ h hw)
   refine B6'.goW hp he [] (fun _ ↦ 0) (ro := []) (dead := []) f3Run trivial rfl trivial ap_nil trivial trivial trivial trivial trivial trivial ⟨ours0 rfl, trivial⟩ ⟨fun s7 A7 W7 ↦ ?_, trivial⟩

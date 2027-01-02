@@ -11,7 +11,7 @@ import ProverAsm.Heavy
 /-!
 # The slots' sums in registers, and their reduction (x86-64)
 
-- `sumW`: the twelve words of two sums that are not reduced, and where a slot has them (`slot_word`);
+- `sumWd`: the twelve words of two sums that are not reduced, and where a slot has them (`slot_word`);
 - `accN`: the sums of the first slots, which the code adds up before it reduces them;
 - `fA`, `fB`: a lane of the code's reduction, in its two orders, and its value (`fA_eval`, `fB_eval`);
 - `uE_limbs`: an element's words from its sum's;
@@ -39,7 +39,7 @@ def unW (u : F192Unreduced) (i : Nat) : BitVec 64 :=
   if i % 2 = 0 then p.setWidth 64 else (p >>> 64).setWidth 64
 
 /-- Word `i` of two sums. -/
-def sumW (s : Sums) (i : Nat) : BitVec 64 := if i < 6 then unW s.1 i else unW s.2 (i - 6)
+def sumWd (s : Sums) (i : Nat) : BitVec 64 := if i < 6 then unW s.1 i else unW s.2 (i - 6)
 
 /-- Two sums, added. -/
 def xorP (s t : Sums) : Sums := (s.1.xor t.1, s.2.xor t.2)
@@ -66,16 +66,16 @@ theorem unW_xor (u v : F192Unreduced) (i : Nat) : unW (u.xor v) i = unW u i ^^^ 
   unfold unW F192Unreduced.xor
   split <;> [skip; split] <;> split <;> simp [BitVec.setWidth_xor, BitVec.ushiftRight_xor_distrib]
 
-theorem sumW_xor (s t : Sums) (i : Nat) : sumW (xorP s t) i = sumW s i ^^^ sumW t i := by
-  unfold sumW xorP
+theorem sumW_xor (s t : Sums) (i : Nat) : sumWd (xorP s t) i = sumWd s i ^^^ sumWd t i := by
+  unfold sumWd xorP
   split <;> exact unW_xor _ _ _
 
 theorem unW_zero (i : Nat) : unW unredZero i = 0 := by
   unfold unW unredZero
   split <;> [skip; split] <;> split <;> simp
 
-theorem sumW_zero (i : Nat) : sumW (unredZero, unredZero) i = 0 := by
-  unfold sumW
+theorem sumW_zero (i : Nat) : sumWd (unredZero, unredZero) i = 0 := by
+  unfold sumWd
   split <;> exact unW_zero _
 
 theorem xorP_zero (s : Sums) : xorP s (unredZero, unredZero) = s := by
@@ -124,9 +124,9 @@ theorem unred_word {d : DataMem} {a : BitVec 64} (hm : ∀ i < 48, (d.get? (a + 
 
 /-- **The words of a full slot's sums.** -/
 theorem slot_word {d : DataMem} {a : BitVec 64} (hm : ∀ i < 128, (d.get? (a + BitVec.ofNat 64 i)).isSome) {i : Nat} (hi : i < 12) :
-    WordAt d (a + BitVec.ofNat 64 (8 + 8 * i)) 8 (sumW (unredAt d (a + 8#64), unredAt d (a + 56#64)) i).toNat := by
+    WordAt d (a + BitVec.ofNat 64 (8 + 8 * i)) 8 (sumWd (unredAt d (a + 8#64), unredAt d (a + 56#64)) i).toNat := by
   have h1 : ∀ o, o + 48 ≤ 128 → ∀ i < 48, (d.get? (a + BitVec.ofNat 64 o + BitVec.ofNat 64 i)).isSome := fun o ho i hi ↦ by rw [Prove.add_add_ofNat]; exact hm _ (by omega)
-  unfold sumW
+  unfold sumWd
   split
   · have := unred_word (h1 8 (by decide)) (i := i) (by assumption)
     rw [Prove.add_add_ofNat] at this

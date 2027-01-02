@@ -4,15 +4,16 @@ import ProverAsm.Heavy
 /-!
 # C9.16: the rounds over the step of the opening
 
-`OpenStepRounds` is the row's text, on the entry and the cuts of `Rows/Open.lean`. An example of its premises, with two threads, is `open_rows_two` (`Runtime/Witness/Joint/States`).
+`OpenStepRounds` is the row's text, on the entry and the cuts of `Rows/Open.lean`. An example of its premises, with two threads, is `open_row_two` (`Runtime/Witness/Joint/States/OpenRowTwo.lean`).
 -/
 
 namespace Deployment.C9.Target
 
 open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Statement.Bus (EsAt)
+open ProverAsm.Model.KeccakGkr.Stage
 open ProverX64V3Clmul.KeccakGkr.Prove (drive)
-open ProverX64V3Clmul.KeccakGkr.Rows hiding OpenStepRounds
+open ProverX64V3Clmul.KeccakGkr.Rows
 
 /-- **C9.16, the rounds over the step** (`step_sumcheck`): from the entry of `open` to two cuts.
 

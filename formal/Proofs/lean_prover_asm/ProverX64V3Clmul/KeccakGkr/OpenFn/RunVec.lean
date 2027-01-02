@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.OpenFn.Alloc
+public import ProverX64V3Clmul.KeccakGkr.ProveLayer.RunVec
 
 /-!
 # Walks with vector registers, and elements in lanes (x86-64)
@@ -8,7 +9,7 @@ public import ProverX64V3Clmul.KeccakGkr.OpenFn.Alloc
 - `AtL.goV`: `AtL.go` with known vector registers; `Went.lanes` gives those of a leaf;
 - `AtL.goR`: a walk that writes the frame only, to places of the body;
 - `Ke`: what a stretch keeps: some registers, the frame and the caller's bytes but those that it writes; `Ke.trans`, `Went.ke`;
-- `Sym.hl`: a value that was moved by halves is the value; `To.nrm` asks a leaf for registers up to it;
+- `Sym.hl` (of `prove_layer`'s kit): a value that was moved by halves is the value; `To.nrm` asks a leaf for registers up to it;
 - `ev`: the values of a leaf's terms and conditions, from the registers' values as numbers;
 - `Reg1.sub`: a part of a region; `EAt.loads`: an element as three loads; `ofE_add`: a sum's limbs.
 -/
@@ -29,16 +30,7 @@ open LeanVM.Parameters LeanVM.Protocol.Compile
 /-- `S` with the vector registers `vr`. -/
 def withV (vr : List (RegMm × List Sym)) (S : SState) : SState := { S with vregs := vr }
 
-/-- `s`, or `x` where `s` is `x`'s low half with `x`'s high half. -/
-def hlB (o : BinOp) (w : Width) (a b : Sym) : Sym := match o, w, b with
-  | .or, .W64, .bin .shl .W64 (.bin .shr .W64 x (.lit 32)) (.lit 32) => if a = .un .trunc .W32 x then x else .bin o w a b
-  | _, _, _ => .bin o w a b
-
-/-- **The term without the moves by halves** (`vpshufd`, `vpblendd` and `vpermq` of whole lanes). -/
-def _root_.NativeRustcX64.Sym.hl : Sym → Sym
-  | .bin o w a b => hlB o w a.hl b.hl
-  | .un o w a => .un o w a.hl
-  | s => s
+export ProverX64V3Clmul.KeccakGkr.ProveLayer (hlB hlB_eval hl_eval)
 
 /-- A check of a leaf's registers up to `Sym.hl`. -/
 def nrm (rg : List (Reg64 × Sym)) (vr : List (RegMm × List Sym)) (S : SState) : Bool :=
@@ -54,12 +46,6 @@ def Lanes (x : BitVec 512) (l : List (BitVec 64)) : Prop := ∀ j, 64 * j < 512 
 structure Ke [Kraken.Labels] (c : OCall) (rs : List Reg64) (dr : List (Nat × Nat)) (G D : BitVec 64 → Prop) (σc σ' : RtState) (st st' : MachineState) : Prop where
   regs : ∀ r ∈ rs, reg st'.data r = reg st.data r
   lst : LSt c.dc 16 (KeepBut c σc st.data.dmem G D) dr st.data σ' st'.data
-
-/-- The directive of a place, `0` at any other stop. -/
-def _root_.NativeRustcX64.Sym.Stop.ix : Stop → Nat
-  | .at j => j
-  | .stuck j => j
-  | _ => 0
 
 /-- The leaf stays in the body and writes the frame only. -/
 def To.plain (T : To) : Bool := T.hp.isEmpty && decide (T.rsp = 16) && match T.stop with | .at _ => true | .stuck _ => true | _ => false
@@ -127,30 +113,6 @@ theorem xor_ap (a b : BitVec 64) : BinOp.apply .xor .W64 a b = a ^^^ b := by sim
 theorem load_ap {r o : Nat} {b x : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz)) (h : WordAt env.mem0 (b + BitVec.ofNat 64 o) 8 x.toNat) : env.load r o 8 = x := by
   rw [ProverX64V3Clmul.Trace.eval_load (v := x.toNat) (by rw [Env.base_eq hb]; exact h), BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
-theorem hlB_eval (o : BinOp) (w : Width) (a b : Sym) : (hlB o w a b).eval env = o.apply w (a.eval env) (b.eval env) := by
-  unfold hlB
-  split
-  · next x =>
-    split
-    · next h =>
-      subst h
-      simp only [ev_bin, ev_un, ev_lit]
-      generalize x.eval env = v
-      have h1 : shiftCount .W64 (BitVec.ofNat 64 32) = 32 := rfl
-      simp only [BinOp.apply, UnOp.apply, h1, ext, low]
-      apply BitVec.eq_of_getLsbD_eq
-      intro i hi
-      by_cases h : i < 32
-      · simp [h, hi]
-      · simp [h, hi, show 32 + (i - 32) = i by omega]
-    · rfl
-  · rfl
-
-theorem hl_eval : ∀ s : Sym, s.hl.eval env = s.eval env
-  | .bin o w a b => by rw [Sym.hl, hlB_eval, hl_eval a, hl_eval b]; rfl
-  | .un o w a => by rw [Sym.hl, ev_un, hl_eval a]; rfl
-  | .lit _ | .reg _ | .var _ | .ptr _ _ | .label _ | .load _ _ _ | .loadx _ _ _ _ | .retAddr | .vreg _ _ | .tern _ _ _ _ _ | .ite _ _ _ => rfl
-
 theorem lanes_of_ok {ls : List Sym} {x : BitVec 512} (h : VecOk env ls x) : Lanes x (ls.map (·.eval env)) := fun j hj ↦ (h j hj).trans (by
   unfold vlaneAt
   rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_map]
@@ -164,7 +126,7 @@ theorem ok_of_lanes {ls : List Sym} {x : BitVec 512} (h : Lanes x (ls.map (·.ev
 end
 
 /-- **The values of a leaf's terms and conditions**, from the values of the registers and the variables as numbers. -/
-macro "ev" "[" ts:Lean.Parser.Tactic.simpLemma,* "]" loc:(Lean.Parser.Tactic.location)? : tactic =>
+macro (priority := high) "ev" "[" ts:Lean.Parser.Tactic.simpLemma,* "]" loc:(Lean.Parser.Tactic.location)? : tactic =>
   `(tactic| simp (disch := omega) only [ev_bin, ev_un, ev_lit, ev_reg, ev_var, ev_ite, ev_cmp, ev_not, ev_or, ev_and, env_reg, env_var, vals, List.getD_cons_zero, List.getD_cons_succ, sub_apply, addp_apply, and8_ap, and_self_ap, ProverX64V3Clmul.Trace.add_ofNat_apply,
       ProverX64V3Clmul.Trace.mul_apply, ProverX64V3Clmul.Trace.ult_apply, ProverX64V3Clmul.Trace.eq_apply, $ts,*] $(loc)?)
 
@@ -211,10 +173,6 @@ theorem EsF.agree {d d' : DataMem} {p : BitVec 64} {n : Nat} {f : Nat → E} (h 
     obtain rfl := List.mem_singleton.mp hb
     obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
     exact ha j hj) (List.mem_singleton_self _) (Nat.le_refl _)
-
-/-- An element at `a + o`, by its three words. -/
-theorem _root_.ProverX64V3Clmul.Mle.EqEval.EAt.at3 {d : DataMem} {a : BitVec 64} {x : E} (h : EAt d a x) : WordAt d (a + BitVec.ofNat 64 0) 8 (lE x).c0.toNat ∧ WordAt d (a + BitVec.ofNat 64 8) 8 (lE x).c1.toNat ∧
-    WordAt d (a + BitVec.ofNat 64 16) 8 (lE x).c2.toNat := ⟨by rw [show a + BitVec.ofNat 64 0 = a from BitVec.add_zero _]; exact h.1, h.2.1, h.2.2⟩
 
 theorem eAt_of3 {d : DataMem} {a : BitVec 64} {x : E} (h0 : WordAt d (a + BitVec.ofNat 64 0) 8 (lE x).c0.toNat) (h1 : WordAt d (a + BitVec.ofNat 64 8) 8 (lE x).c1.toNat) (h2 : WordAt d (a + BitVec.ofNat 64 16) 8 (lE x).c2.toNat) :
     EAt d a x := ⟨by rw [show a + BitVec.ofNat 64 0 = a from BitVec.add_zero _] at h0; exact h0, h1, h2⟩

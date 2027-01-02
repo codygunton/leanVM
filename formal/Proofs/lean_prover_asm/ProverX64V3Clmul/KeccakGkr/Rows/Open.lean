@@ -16,7 +16,7 @@ import ProverAsm.Heavy
 /-!
 # C9.16 and C9.17: `open::open`, the opening of the Keccak GKR
 
-What the two rows share, and the text of C9.17 (`SlotSumcheck`). The text of C9.16 is beside its proof (`OpenFn/OpenStepsTarget.lean`).
+What the two rows share. Their texts are beside their proofs (`OpenFn/OpenStepsTarget.lean`, `OpenFn/OpenSlotsTarget.lean`).
 
 Both rows start at the ENTRY of `open` with its landed precondition (`OpenKPre`, `OpenImage`) and the facts that the code needs besides (`OpenEntry`), and use the form of C9.13 and C9.14 (`Layer.lean`). The
 state at a cut is the specification's own state inside its opening (`openSteps`, `openSlots`, `Model/KeccakGkr/Stage/OpenAt.lean`).
@@ -185,24 +185,6 @@ def SlotsHeld (own : List (BitVec 64 × Nat)) (m0 : MachineData) (n : Nat) (x : 
 def FromOpening [Host] (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) (off : Nat) (Cut : (S : Nat) → (a : OpenCall) → (m0 : MachineData) → MachineState → Prop) : Prop :=
   BusCalls rt S0 Sw tb cell off → HoleOff rt → ∀ k, Placed openCode k → ∀ S a m0, openStack S0 ≤ S → rt.budget = S0 → OpenEntry rt S tb cell off a m0 →
     Eventually (step1 Host.exe) (fun st ↦ Cut S a m0 st ∨ OpenRefused k ⟨m0, Kraken.label! openSym⟩ st) ⟨m0, Kraken.label! openSym⟩
-
-/-- **C9.17, the slots, the slices and the whole opening** (`slot_slices`, `slot_sumcheck`): from the entry of `open` to three cuts.
-
-*The head of each of the six rounds over the slot* (block 426): the machine holds the specification's state (`openSlots r`). For `r = 0` the slices' table has the 64 slices of each of the 64 slots at the steps'
-point, also of the slots that no claim weighs, and the weights' table the three claims' weights, batched.
-
-*The rounds are done* (block 446): one slot is left. Its 64 slices are at R14, and the point has six challenges more, at R12. No slice is sent yet.
-
-*The return*: the landed postcondition (`OpenKPost`): the transcript has the whole opening, so the 64 slices are sent once and in their order, and the result has the point, the steps' challenges before the slots', and
-the slices. `OpenEntry.model` says that this is the specification's opening. So the three give `open`'s contract with a refused allocation as its one other end. -/
-def SlotSumcheck [Host] (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) (off : Nat) : Prop :=
-  (∀ r < qkeccakSlotBits, FromOpening rt S0 Sw tb cell off fun S a m0 st ↦ st.pc = Kraken.label! ".LOpenOpen_426" ∧ ∃ σ' lines own x sp pf, OpenKept rt S tb a m0 σ' lines own st.data ∧
-    drive (a.input.openSlots r) a.sponge a.proof = some (x, sp, pf) ∧ OpenTranscript own σ' a m0 sp pf st.data ∧ SlotsHeld own m0 (2 ^ (qkeccakSlotBits - r)) x st.data) ∧
-  (FromOpening rt S0 Sw tb cell off fun S a m0 st ↦ st.pc = Kraken.label! ".LOpenOpen_446" ∧ ∃ σ' lines own x sp pf, OpenKept rt S tb a m0 σ' lines own st.data ∧
-    drive (a.input.openSlots qkeccakSlotBits) a.sponge a.proof = some (x, sp, pf) ∧ OpenTranscript own σ' a m0 sp pf st.data ∧
-    reg st.data .r13 = 64 ∧ BufHeld own st.data.dmem (reg st.data .r14) x.slices ∧ reg st.data .rbp = BitVec.ofNat 64 x.rs.length ∧ BufHeld own st.data.dmem (reg st.data .r12) x.rs ∧ StepPoint own m0 x.steps.rs st.data) ∧
-  FromOpening rt S0 Sw tb cell off fun S a m0 st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
-    OpenKPost rt S a.σ a.X a.lines a.shape a.col a.claim a.moved a.sponge a.proof a.openings a.heap m0 st.data
 
 /-! ## The checks -/
 

@@ -12,7 +12,7 @@ import ProverAsm.Heavy
 - `OpenRefused.row`: a refused allocation is the row's one other end;
 - `RoundCut.rowsHeld`, `StepPt.held`, `SplitW.at_`, `SlotCut.held`: the values at the cuts, in the words of the rows;
 - `open_steps_row`: both parts of C9.16;
-- `open_slots_row`: the three parts of C9.17, with the open stretch of `Join.lean`.
+- `open_slots_row`: the three parts of C9.17.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.OpenFn
@@ -187,8 +187,8 @@ theorem open_steps_row (hB : BusCalls rt S0 Sw tb cell off) (hO : HoleOff rt) (h
     L.toRow rfl (L.toSteps C.entry rfl hpc) fun st ⟨p, lines, inP, ptP, x, sp, pf, pv, σ, H⟩ ↦ ⟨p.trans h303.symm, σ, lines, _, x, sp, pf, H.body.kept h hS, H.drive, H.body.transcript, H.wordsB.gamma,
       H.point.held (openSteps_length H.drive) (List.mem_append_right _ (by simp)), H.onInputs.at_, H.onInstance.at_⟩⟩
 
-/-- **The three cuts of C9.17**, each from the entry of `open`, or an allocation was refused, with the open stretch. -/
-theorem open_slots_row (G : SlicesStretch k (a.toCall rt S m0)) (hB : BusCalls rt S0 Sw tb cell off) (hO : HoleOff rt) (hp : Placed openCode k) (hS : openStack S0 ≤ S) (hb : rt.budget = S0) (h : OpenEntry rt S tb cell off a m0) :
+/-- **The three cuts of C9.17**, each from the entry of `open`, or an allocation was refused. -/
+theorem open_slots_row (hB : BusCalls rt S0 Sw tb cell off) (hO : HoleOff rt) (hp : Placed openCode k) (hS : openStack S0 ≤ S) (hb : rt.budget = S0) (h : OpenEntry rt S tb cell off a m0) :
     (∀ r < 6, Eventually (step1 Host.exe) (fun st ↦ (st.pc = Kraken.label! ".LOpenOpen_426" ∧ ∃ σ' lines own x sp pf, OpenKept rt S tb a m0 σ' lines own st.data ∧
       drive (a.input.openSlots r) a.sponge a.proof = some (x, sp, pf) ∧ OpenTranscript own σ' a m0 sp pf st.data ∧ SlotsHeld own m0 (2 ^ (6 - r)) x st.data) ∨ Rows.OpenRefused k ⟨m0, Kraken.label! openSym⟩ st) ⟨m0, Kraken.label! openSym⟩) ∧
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = Kraken.label! ".LOpenOpen_446" ∧ ∃ σ' lines own x sp pf, OpenKept rt S tb a m0 σ' lines own st.data ∧
@@ -202,8 +202,8 @@ theorem open_slots_row (G : SlicesStretch k (a.toCall rt S m0)) (hB : BusCalls r
   have h426 : Kraken.label! ".LOpenOpen_426" = Host.addrOf (k + 2748) := hp.label (j := 2748) (by decide +kernel)
   have h446 : Kraken.label! ".LOpenOpen_446" = Host.addrOf (k + 3058) := hp.label (j := 3058) (by decide +kernel)
   have hpc : Kraken.label! openSym = Host.addrOf (k + 0) := hp.label (j := 0) rfl
-  refine ⟨fun r hr ↦ L.toRow rfl (L.toSlot C.entry G hr rfl hpc) fun st ⟨p, lines, P, x, sp, pf, pv, σ, H⟩ ↦ ⟨p.trans h426.symm, σ, lines, _, x, sp, pf, H.body.kept h hS, H.drive, H.body.transcript, H.held⟩,
-    L.toRow rfl (L.toSlots C.entry G rfl hpc) fun st ⟨p, lines, P, x, sp, pf, pv, σ, H⟩ ↦ ?_, L.toRow rfl (L.run C.entry G rfl hpc) fun st h ↦ h⟩
+  refine ⟨fun r hr ↦ L.toRow rfl (L.toSlot C.entry hr rfl hpc) fun st ⟨p, lines, P, x, sp, pf, pv, σ, H⟩ ↦ ⟨p.trans h426.symm, σ, lines, _, x, sp, pf, H.body.kept h hS, H.drive, H.body.transcript, H.held⟩,
+    L.toRow rfl (L.toSlots C.entry rfl hpc) fun st ⟨p, lines, P, x, sp, pf, pv, σ, H⟩ ↦ ?_, L.toRow rfl (L.run C.entry rfl hpc) fun st h ↦ h⟩
   obtain ⟨h1, h2⟩ := openSlots_length H.drive
   have hm : ∀ b ∈ P.blocks (a.toCall rt S m0), b ∈ pv.block 1 ++ P.blocks (a.toCall rt S m0) := fun _ h ↦ List.mem_append_right _ h
   refine ⟨p.trans h446.symm, σ, lines, _, x, sp, pf, H.body.kept h hS, H.drive, H.body.transcript, H.r13, ⟨.inr ⟨vecBlock P.slices, hm _ (by simp [SlotPtrs.blocks]), H.r14.symm, ?_⟩, by rw [H.r14]; exact H.slices⟩,

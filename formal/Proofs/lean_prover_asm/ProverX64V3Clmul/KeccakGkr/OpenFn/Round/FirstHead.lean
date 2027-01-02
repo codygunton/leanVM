@@ -80,13 +80,13 @@ def freeS' (f : Label) (rs : List Nat) (al : List (Sym × Nat × Int)) : SState 
 
 abbrev pkS : Sym := .bin .add .W64 (.lit 18446744073709551612) (.reg .r14)
 abbrev pgC : SBool := .and (.not (.cmp .ult .W64 pkS (.load 2 16 8))) (.not (.cmp .eq .W64 pkS (.load 2 16 8)))
-def toH1 : To where
+def toH1R : To where
   stop := .at 760
   conds := [(pgC, false)]
   regs := [(.rbx, .ptr 0 696), (.rdx, pkS), (.rsi, .load 2 8 8), (.rdi, .ptr 0 696), (.r12, .load 1 64 8), (.r15, .load 1 40 8), (.r13, .reg .r13)]
   words := [(0, 144, .load 1 56 8), (0, 504, .load 1 48 8), (0, 56, .load 1 32 8), (0, 152, .load 1 24 8), (0, 600, .load 1 8 8), (0, 592, .load 1 0 8), (0, 608, .load 1 16 8)]
   fr := [(56, 64), (144, 160), (504, 512), (592, 616)]
-def toH2 : To where
+def toH2R : To where
   stop := .call Field.MultilinearEqTable.entryLabel 761
   rsp := 8
   regs := same [.rdi, .rsi, .rdx, .rbx, .r12, .r13, .r15]
@@ -122,8 +122,8 @@ end
 
 public section
 
-theorem h1Run : ∃ lv, run code jumpTargets [760, 3240] 737 (withB [frAl] (withV [] (vS [72, 24] [1, 2] [(.rsp, .ptr 0 16), (.rbp, .ptr 1 0), (.rbx, .ptr 2 0)] [] [] []))) = some lv ∧ lv.all (fun lf ↦ deadLf [(pgC, true)] lf || [toH1].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
-theorem h2Run : ∃ lv, run code jumpTargets [] 760 (vS [] [] [(.rsp, .ptr 0 16)] [] [] []) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toH2].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
+theorem h1Run : ∃ lv, run code jumpTargets [760, 3240] 737 (withB [frAl] (withV [] (vS [72, 24] [1, 2] [(.rsp, .ptr 0 16), (.rbp, .ptr 1 0), (.rbx, .ptr 2 0)] [] [] []))) = some lv ∧ lv.all (fun lf ↦ deadLf [(pgC, true)] lf || [toH1R].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
+theorem h2Run : ∃ lv, run code jumpTargets [] 760 (vS [] [] [(.rsp, .ptr 0 16)] [] [] []) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toH2R].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
 theorem h3Run : ∃ lv, run code jumpTargets [774] 761 (freeS' "malloc" [] []) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toHdR 774 nvC true, toH3].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
 theorem h4Run : ∃ lv, run code jumpTargets [770, 794] 768 (freeS' "malloc" [8] [(.ptr 0 896, 2, 0)]) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toH4, toHdR 794 rwC false, toHdR 770 (.not raxC) false].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
 theorem h5Run : ∃ lv, run code jumpTargets [821] 802 (vS [] [] [(.rsp, .ptr 0 16)] [] [] []) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toHn, toH5].any (·.ok lf)) = true := ranOk_get (by heavy_decide)
@@ -257,18 +257,18 @@ theorem SumsCut.toMid (L : Lib c S) (hp : Placed openCode k) (he : OEntry c) (he
     rw [pkE, t16, ProverX64V3Clmul.Trace.ult_apply (by omega) (by omega), decide_eq_true (by omega), Bool.not_true, Bool.false_and]
     exact Bool.false_ne_true
   have Y1 : Stay c ((inP, 98304) :: (suP, 24 * c.n) :: c.mv.taken) [(0, 16), (56, 64), (144, 160), (504, 512), (592, 616)] st.data.dmem s1.data.dmem := stay_of he R0 W1.lst (fun _ h ↦ h) (fun _ h ↦ h) fun _ _ _ _ ↦ ⟨id, heap0 rfl⟩
-  have f1 : ∀ {o : Nat} {v : Sym} {y : Nat}, (0, o + 16, v) ∈ toH1.words → v.eval env = BitVec.ofNat 64 y → y < 2 ^ 64 → FW c s1.data o y := fun {o v y} hm hy hl ↦ by
+  have f1 : ∀ {o : Nat} {v : Sym} {y : Nat}, (0, o + 16, v) ∈ toH1R.words → v.eval env = BitVec.ofNat 64 y → y < 2 ^ 64 → FW c s1.data o y := fun {o v y} hm hy hl ↦ by
     have := W1.fw hm hy
     rw [FW, of_eq]; rwa [nat64 hl] at this
-  have L1 : FWL c s1.data (midW1 c) := .cons (f1 (by simp [toH1]) q32 (BitVec.isLt _)) (.cons (f1 (by simp [toH1]) q24 hcb) (.cons (f1 (by simp [toH1]) q56 (BitVec.isLt _)) (.cons (f1 (by simp [toH1]) q48 hbb)
-    (.cons (f1 (by simp [toH1]) q0 hsb) (.cons (f1 (by simp [toH1]) q8 (BitVec.isLt _)) (.cons (f1 (by simp [toH1]) q16 (by omega)) .nil))))))
+  have L1 : FWL c s1.data (midW1 c) := .cons (f1 (by simp [toH1R]) q32 (BitVec.isLt _)) (.cons (f1 (by simp [toH1R]) q24 hcb) (.cons (f1 (by simp [toH1R]) q56 (BitVec.isLt _)) (.cons (f1 (by simp [toH1R]) q48 hbb)
+    (.cons (f1 (by simp [toH1R]) q0 hsb) (.cons (f1 (by simp [toH1R]) q8 (BitVec.isLt _)) (.cons (f1 (by simp [toH1R]) q16 (by omega)) .nil))))))
   have L0 : FWL c st.data (midW0 c inP suP) := by
     obtain ⟨a1, a2, a3, a4, a5⟩ := H.wordsA
     obtain ⟨b1, b2, b3, b4, b5, -, b7⟩ := H.wordsB
     obtain ⟨d1, d2, d3⟩ := H.sums
     exact .cons a1 (.cons a2 (.cons a3 (.cons a4 (.cons a5 (.cons b1 (.cons b2 (.cons b3 (.cons b4 (.cons b5 (.cons b7 (.cons H.nv (.cons d1 (.cons d2 (.cons d3 .nil))))))))))))))
   have k1 : reg s1.data .r12 = 4096#64 ∧ reg s1.data .r15 = 4096#64 ∧ reg s1.data .r13 = c.ea ∧ reg s1.data .rbx = c.of 680 :=
-    ⟨(W1.regs (.r12, .load 1 64 8) (by simp [toH1])).trans q64, (W1.regs (.r15, .load 1 40 8) (by simp [toH1])).trans q40, (W1.regs (.r13, .reg .r13) (by simp [toH1])).trans H.r13, (W1.regs (.rbx, .ptr 0 696) (by simp [toH1])).trans ((ev_ptrV 696).trans (of_eq c 680).symm)⟩
+    ⟨(W1.regs (.r12, .load 1 64 8) (by simp [toH1R])).trans q64, (W1.regs (.r15, .load 1 40 8) (by simp [toH1R])).trans q40, (W1.regs (.r13, .reg .r13) (by simp [toH1R])).trans H.r13, (W1.regs (.rbx, .ptr 0 696) (by simp [toH1R])).trans ((ev_ptrV 696).trans (of_eq c 680).symm)⟩
   refine A1.go hp he [] [] (fun _ ↦ 0) (Host.addrOf (k + 761)).toBitVec (dead := []) h2Run trivial trivial ap_nil trivial trivial trivial trivial trivial ⟨rfl, trivial⟩ ⟨ours0 rfl, trivial⟩ ⟨fun s2 W2 _ ↦ ?_, trivial⟩
   have A2 := W2.call he A1 (ours0 rfl) rfl rfl
   have Y2 : Stay c ((inP, 98304) :: (suP, 24 * c.n) :: c.mv.taken) [(0, 16)] s1.data.dmem s2.data.dmem := stay_of he A1.run W2.lst (fun _ h ↦ h) (fun _ h ↦ h) fun _ _ _ _ ↦ ⟨id, heap0 rfl⟩
@@ -282,8 +282,8 @@ theorem SumsCut.toMid (L : Lib c S) (hp : Placed openCode k) (he : OEntry c) (he
     rw [h2] at h1
     exact eAt_agree h1 fun t ht ↦ by rw [Prove.add_add_ofNat]; exact R2.claim_get he (hpb _ (inRange_of_lt _ (by omega)))
   -- The packs' equality table.
-  refine A2.eqTable (Sc := Sc) heq hSc he (h0.trans (W1.reach.trans W2.reach)) first_calls.1 (xs := xs) (by omega) (by rw [hxl]; exact hS) (o := 696) ((k2 .rdi (by simp)).trans ((W1.regs (.rdi, .ptr 0 696) (by simp [toH1])).trans (ev_ptrV 696))) (by decide) (by decide)
-    (a := c.pb.1) ((k2 .rsi (by simp)).trans ((W1.regs (.rsi, .load 2 8 8) (by simp [toH1])).trans (t8.trans (by simp)))) ((k2 .rdx (by simp)).trans ((W1.regs (.rdx, pkS) (by simp [toH1])).trans (by rw [hxl]; exact pkE)))
+  refine A2.eqTable (Sc := Sc) heq hSc he (h0.trans (W1.reach.trans W2.reach)) first_calls.1 (xs := xs) (by omega) (by rw [hxl]; exact hS) (o := 696) ((k2 .rdi (by simp)).trans ((W1.regs (.rdi, .ptr 0 696) (by simp [toH1R])).trans (ev_ptrV 696))) (by decide) (by decide)
+    (a := c.pb.1) ((k2 .rsi (by simp)).trans ((W1.regs (.rsi, .load 2 8 8) (by simp [toH1R])).trans (t8.trans (by simp)))) ((k2 .rdx (by simp)).trans ((W1.regs (.rdx, pkS) (by simp [toH1R])).trans (by rw [hxl]; exact pkE)))
     (by rw [hxl]; exact R2.rs_area he A2.rsp A2.df hS psN' fun q hq ↦ clb_rs (hpb q hq)) (.inl (by
       rw [hxl]
       have hfN : NoWrap (c.l + BitVec.ofNat 64 696) 24 := by have := of_noWrap (c := c) he (o := 680) (n := 24) (by decide) (by decide); rwa [of_eq] at this
