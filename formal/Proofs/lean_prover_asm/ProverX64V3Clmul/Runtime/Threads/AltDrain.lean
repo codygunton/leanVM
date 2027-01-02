@@ -90,6 +90,71 @@ def DrainAt (st₀ t : MachineState) : Prop :=
         reg st₀.data .rdi = reg m .rdi →
         Eventually (step1 Host.exe) (DrainEnd m Post out I stop) t)
 
+/-- **A state at the contract's end for the call of `drain` at `st₀`**: for every instance whose premises hold and
+whose opening reaches `st₀`, `t` is at `DrainEnd` (the wait over at `out`, or a stop). The real end at `out`,
+relocated, must be one: then it answers the call (`drainAt_of_endAt`) whether the answer sits at `drain`'s call or at
+the opening. -/
+def EndAt (st₀ t : MachineState) : Prop :=
+  ∀ (rt : Runtime) (S : Nat) (cell : BitVec 64) (off T : Nat) (job : Job) (c : Nat) (σ : RtState)
+    (tbs : Nat → BitVec 64) (lines : Nat → BitVec 64 × Nat) (Post : Ghost → DataMem → Prop) (slot : BitVec 64 → Prop)
+    (out : Int64) (priv : BitVec 64 → Prop) (J I stop : MachineState → Prop) (μ : MachineState → Nat)
+    (wp : BitVec 64) (o : MachineState) (m : MachineData),
+    DrainPrem rt S cell off T job c σ tbs lines Post slot out priv J I stop μ wp o m
+      (Relation.ReflTransGen (fun s s' ↦ J s' ∧ HostSucc s s') o st₀ → rspOf st₀.data = rspOf m →
+        reg st₀.data .rdi = reg m .rdi → DrainEnd m Post out I stop t)
+
+/-- A state at the contract's end answers the call. -/
+theorem drainAt_of_endAt {st₀ t : MachineState} (h : EndAt st₀ t) : DrainAt st₀ t :=
+  fun rt S cell off T job c σ tbs lines Post slot out priv J I stop μ wp o m h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12
+    h13 h14 hr hs hd ↦
+  .done t (h rt S cell off T job c σ tbs lines Post slot out priv J I stop μ wp o m h1 h2 h3 h4 h5 h6 h7 h8 h9 h10
+    h11 h12 h13 h14 hr hs hd)
+
+/-- **`DrainPrem`'s premises, bundled.** -/
+structure DrainPremB (rt : Runtime) (S : Nat) (cell : BitVec 64) (off T : Nat) (job : Job) (c : Nat) (σ : RtState)
+    (tbs : Nat → BitVec 64) (lines : Nat → BitVec 64 × Nat) (Post : Ghost → DataMem → Prop) (slot : BitVec 64 → Prop)
+    (out : Int64) (priv : BitVec 64 → Prop) (J I stop : MachineState → Prop) (μ : MachineState → Nat)
+    (wp : BitVec 64) (o : MachineState) (m : MachineData) : Prop where
+  pre : DrainPre S T job cell c 0 m
+  cellAt : cell = tbs 0 + addrOf workerIdDtpoffLabel
+  rtAt : RtAt rt σ m.dmem
+  scratch : TlsScratch σ T tbs off lines m.dmem
+  got : CellsGot T tbs off
+  offRt : ∀ p, scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p
+  there : PoolThere S T tbs off cell σ lines job wp m
+  room : CounterRoom T job.tasks c
+  entry0 : WordAt m.dmem (reg m .rdi + BitVec.ofNat 64 poolEntry) 8 0
+  exited0 : WordAt m.dmem (reg m .rdi + BitVec.ofNat 64 poolExited) 8 0
+  qopen : QuietOpen Host.exe rt S T wp σ slot priv o m J μ
+  qwait : QuietWait Host.exe (reg m .rdi) slot m J out I
+  stops : StopsOk stop
+  safe : ∀ stk mem, Placed S T stk σ m mem →
+    let D : Disp := ⟨rt, S, T, tbs, off, job, cell, σ, lines, c, m, stk, mem,
+      fun w ↦ tbs w + addrOf workerIdDtpoffLabel, WorkerIdsOk S T tbs off cell σ lines m, slot, priv, stop⟩
+    D.SlotsOk ∧ ∃ (X : Type) (Inv : X → Conf → Prop) (fp : X → Conf → Nat → Foot),
+      Safe D (fun γ M ↦ ∀ j < entryClosed, ∀ d, EndMem S T stk m j M d →
+        ∀ σ' d', Late rt T wp tbs γ.rt d σ' d' → Post { γ with rt := σ' } d') Inv fp
+
+theorem DrainPrem.of_bundled {rt S cell off T job c σ tbs lines Post slot out priv J I stop μ wp o m} {C : Prop}
+    (h : DrainPremB rt S cell off T job c σ tbs lines Post slot out priv J I stop μ wp o m → C) :
+    DrainPrem rt S cell off T job c σ tbs lines Post slot out priv J I stop μ wp o m C :=
+  fun h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 ↦ h ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩
+
+theorem DrainPrem.bundled {rt S cell off T job c σ tbs lines Post slot out priv J I stop μ wp o m} {C : Prop}
+    (h : DrainPrem rt S cell off T job c σ tbs lines Post slot out priv J I stop μ wp o m C)
+    (hb : DrainPremB rt S cell off T job c σ tbs lines Post slot out priv J I stop μ wp o m) : C :=
+  h hb.pre hb.cellAt hb.rtAt hb.scratch hb.got hb.offRt hb.there hb.room hb.entry0 hb.exited0 hb.qopen hb.qwait
+    hb.stops hb.safe
+
+/-- **The answers at the opening `o`**: a state at the contract's end for every instance whose premises hold at `o`
+(the answer sitting at the opening store itself, the seam form: then no reach is needed, the instance names `o`). -/
+def EndAtO (o t : MachineState) : Prop :=
+  ∀ (rt : Runtime) (S : Nat) (cell : BitVec 64) (off T : Nat) (job : Job) (c : Nat) (σ : RtState)
+    (tbs : Nat → BitVec 64) (lines : Nat → BitVec 64 × Nat) (Post : Ghost → DataMem → Prop) (slot : BitVec 64 → Prop)
+    (out : Int64) (priv : BitVec 64 → Prop) (J I stop : MachineState → Prop) (μ : MachineState → Nat)
+    (wp : BitVec 64) (m : MachineData),
+    DrainPrem rt S cell off T job c σ tbs lines Post slot out priv J I stop μ wp o m (DrainEnd m Post out I stop t)
+
 /-- **A step of the machine at an entry of the library leaves the state as it is** (`Start.step_lib_stays`, from
 `HostLib.off`): the directives there have no bytes, or are data, where the machine stops. -/
 theorem step_entry_stays {s : MachineState} {P : MachineState → Prop} (hl : Host.library.entry s.pc)
@@ -250,5 +315,40 @@ theorem drainSpec_drainHost
   exact absurd hv (by unfold entryClosed; decide)
 
 end Spec
+
+/-! ## The real end at `out` in the answers at the opening (round 8, (3)) -/
+
+section Reloc
+
+/-- A state with its memory relocated by `fd`. -/
+abbrev relocSt (fd : DataMem → DataMem) (st : MachineState) : MachineState :=
+  ⟨{ st.data with dmem := fd st.data.dmem }, st.pc⟩
+
+/-- **The real end at `out`, relocated, is an answer at the placement's opening** (`EndAtO`), the seam form: each
+instance at the placement (host `M`, opening `oₚ`) is carried to one at the real host `K` and opening `oᵣ` whose
+`Post`, `I` and `stop` read the relocated state (`htr`, the one obligation of the transfer: the real instance's
+premises from the placement's); the real window gives that instance's end at `tᵣ` (`hwin`); its end is the
+placement's at the relocated `tᵣ`, by construction, but for `Waited`, which reads `Pool::entry` and `exited` (`hW`:
+the relocation keeps them, or `DrainEnd` stops naming the one it strips). -/
+theorem endAtO_reloc {K M : Host} {fd : DataMem → DataMem} {oᵣ tᵣ oₚ : MachineState} (hwin : @EndAtO K oᵣ tᵣ)
+    (htr : ∀ rt S cell off T job c σ tbs lines Post slot out priv J I stop μ wp m,
+      @DrainPremB M rt S cell off T job c σ tbs lines Post slot out priv J I stop μ wp oₚ m →
+      ∃ J' μ' m', reg m' .rdi = reg m .rdi ∧
+        @DrainPremB K rt S cell off T job c σ tbs lines (fun γ d ↦ Post γ (fd d)) slot out priv J'
+          (fun st ↦ I (relocSt fd st)) (fun st ↦ stop (relocSt fd st)) μ' wp oᵣ m')
+    (hW : ∀ p j, Waited p j tᵣ.data.dmem → Waited p j (fd tᵣ.data.dmem)) :
+    @EndAtO M oₚ (relocSt fd tᵣ) := by
+  intro rt S cell off T job c σ tbs lines Post slot out priv J I stop μ wp m
+  refine DrainPrem.of_bundled fun hb ↦ ?_
+  obtain ⟨J', μ', m', hrdi, hb'⟩ := htr rt S cell off T job c σ tbs lines Post slot out priv J I stop μ wp m hb
+  have he : DrainEnd m' (fun γ d ↦ Post γ (fd d)) out (fun st ↦ I (relocSt fd st)) (fun st ↦ stop (relocSt fd st))
+      tᵣ := by
+    let _ : Host := K
+    exact (hwin rt S cell off T job c σ tbs lines _ slot out priv J' _ _ μ' wp m').bundled hb'
+  rcases he with hs | ⟨hpc, hI, ⟨j, hj, hw⟩, γ, hP⟩
+  · exact .inl hs
+  · exact .inr ⟨hpc, hI, ⟨j, hj, hrdi ▸ hW _ j hw⟩, γ, hP⟩
+
+end Reloc
 
 end ProverAsm.Threads.AltLib
