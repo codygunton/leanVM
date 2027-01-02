@@ -188,16 +188,26 @@ theorem push_stk {i : Nat} (hi : i < 56) : scratchRet m0 S (rspOf m0 - 48#64 + B
 theorem ran {d d' : DataMem} (hs : SameOutside d d' (Lo S' m0)) (hk : Kept d d') : Ran S W m0 bs d d' := ⟨hs.mono fun _ h ↦ .inr (.inl (c.lo_stk h)), hk⟩
 
 omit c in
+/-- **A walk of the code**, by any steps `tr` that take its instructions. -/
+theorem runL {tr : MachineState → (MachineState → Prop) → Prop} (hl : FoldGroup.Lift tr (AllocRd S R W m0 bs) (AllocWr S W m0 bs)) (hp : Placed code k) {st : MachineState} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64} (hr : ∀ i r, rs[i]? = some r → RgOk S R W m0 bs st.data.dmem rs ro i r)
+    {cuts : List Nat} {i : Nat} {S0 : SState} {lv : List Leaf} (hw : Sym.run code jumps cuts i S0 = some lv) (hpc : st.pc = Host.addrOf (k + i)) (hm : Match (gE st.data rs ro ret) S0 st.data)
+    (hret : ∀ lf ∈ lv, lf.stop.RetOk (gE st.data rs ro ret) k) {P : MachineState → Prop}
+    (cont : (gE st.data rs ro ret).WFRo → ∀ lf ∈ lv, ∀ st1, Match (gE st.data rs ro ret) lf.S st1.data → CondsOk (gE st.data rs ro ret) lf.conds → lf.stop.Ok (gE st.data rs ro ret) k st1 →
+      st1.data.df = st.data.df → Eventually tr P st1) :
+    Eventually tr P st := by
+  have hwf : (gE st.data rs ro ret).WFRo := ⟨fun i b n h ↦ (hr i _ h).nw, fun i b n h ↦ (hr i _ h).map, fun i i' b b' n n' hro hne h h' ↦ ((hr i _ h).wr.resolve_left hro).2 i' _ (Ne.symm hne) h'⟩
+  have hin : EnvIn (AllocRd S R W m0 bs) (AllocWr S W m0 bs) (gE st.data rs ro ret) := fun i b n h j hj ↦ ⟨(hr i _ h).rd j hj, fun hro ↦ ((hr i _ h).wr.resolve_left hro).1 j hj⟩
+  exact eventually_trans _ _ _ _ (walk_dfR hp hl hw hwf hin hret hpc hm) fun st1 ⟨lf, hlf, ⟨h1, h2, h3⟩, h4⟩ ↦ cont hwf lf hlf st1 h1 h2 h3 h4
+
+omit c in
 /-- **A walk of the code.** -/
 theorem run (hp : Placed code k) {st : MachineState} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64} (hr : ∀ i r, rs[i]? = some r → RgOk S R W m0 bs st.data.dmem rs ro i r)
     {cuts : List Nat} {i : Nat} {S0 : SState} {lv : List Leaf} (hw : Sym.run code jumps cuts i S0 = some lv) (hpc : st.pc = Host.addrOf (k + i)) (hm : Match (gE st.data rs ro ret) S0 st.data)
     (hret : ∀ lf ∈ lv, lf.stop.RetOk (gE st.data rs ro ret) k) {P : MachineState → Prop}
     (cont : (gE st.data rs ro ret).WFRo → ∀ lf ∈ lv, ∀ st1, Match (gE st.data rs ro ret) lf.S st1.data → CondsOk (gE st.data rs ro ret) lf.conds → lf.stop.Ok (gE st.data rs ro ret) k st1 →
       st1.data.df = st.data.df → Eventually (Conf.claim rt (AllocRd S R W m0 bs) (AllocWr S W m0 bs)).tr P st1) :
-    Eventually (Conf.claim rt (AllocRd S R W m0 bs) (AllocWr S W m0 bs)).tr P st := by
-  have hwf : (gE st.data rs ro ret).WFRo := ⟨fun i b n h ↦ (hr i _ h).nw, fun i b n h ↦ (hr i _ h).map, fun i i' b b' n n' hro hne h h' ↦ ((hr i _ h).wr.resolve_left hro).2 i' _ (Ne.symm hne) h'⟩
-  have hin : EnvIn (AllocRd S R W m0 bs) (AllocWr S W m0 bs) (gE st.data rs ro ret) := fun i b n h j hj ↦ ⟨(hr i _ h).rd j hj, fun hro ↦ ((hr i _ h).wr.resolve_left hro).1 j hj⟩
-  exact eventually_trans _ _ _ _ (walk_dfR hp (Conf.lift _) hw hwf hin hret hpc hm) fun st1 ⟨lf, hlf, ⟨h1, h2, h3⟩, h4⟩ ↦ cont hwf lf hlf st1 h1 h2 h3 h4
+    Eventually (Conf.claim rt (AllocRd S R W m0 bs) (AllocWr S W m0 bs)).tr P st :=
+  runL (fun s P h ↦ (Conf.claim rt (AllocRd S R W m0 bs) (AllocWr S W m0 bs)).lift s P h) hp hr hw hpc hm hret cont
 
 /-- **The regions of a walk**: the frame with the word below it, and regions of the claim's own bytes. -/
 theorem regs {d : DataMem} (pm : Pm S R W m0 d) {rs : List (BitVec 64 × Nat)} (hrs : ∀ r ∈ rs, Own R W d r) :
