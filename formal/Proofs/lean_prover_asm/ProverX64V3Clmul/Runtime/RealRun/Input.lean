@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.RealRun.SpecFast
 public import ProverX64V3Clmul.Runtime.RealRun.Check
 public import ProverAsm.Model.Shim.Decode
 public import ProverAsm.Model.Execute.Decode

@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.RealRun.SpecFast
 public import ProverX64V3Clmul.Runtime.RealRun.Transcript
 public import ProverX64V3Clmul.Runtime.RealRun.Layouts
 public import ProverAsm.Contract.Commit.Merkle

@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.RealRun.SpecFast
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C8State
 public import ProverX64V3Clmul.Runtime.RealRun.LayerAt
 public import ProverAsm.Model.KeccakGkr.Stage.LayerAt

@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.RealRun.SpecFast
 public import ProverX64V3Clmul.Runtime.RealRun.Kinds
 public import ProverX64V3Clmul.Runtime.RealRun.Code
 public import ProverX64V3Clmul.Runtime.RealRun.Fast

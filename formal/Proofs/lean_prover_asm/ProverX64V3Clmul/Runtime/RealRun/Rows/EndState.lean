@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.RealRun.SpecFast
 public import ProverX64V3Clmul.Runtime.RealRun.Commit
 public import ProverX64V3Clmul.Runtime.RealRun.Layouts
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.AppendState

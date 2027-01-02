@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.RealRun.SpecFast
 public import ProverX64V3Clmul.Runtime.RealRun.Rt
 public import ProverX64V3Clmul.Runtime.RealRun.Regions
 public import Bridge.ProverAsm.Statement.TranscriptTier.Layout
