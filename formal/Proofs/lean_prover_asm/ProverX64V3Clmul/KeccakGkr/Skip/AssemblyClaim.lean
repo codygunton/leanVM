@@ -174,10 +174,10 @@ theorem slotReady_full [Kraken.Labels] {σ0 σ : RtState} {m : MachineData} {S :
     rw [(hhdr c hc).2] at h2
     exact ⟨h1, h2⟩
 
-/-- **A new slot's blocks**: none wraps around; each byte was the runtime's or unmapped before, is
+/-- **The new blocks**: none wraps around; each byte was the runtime's or unmapped before, is
 not the runtime's after, and is data memory. -/
-theorem NewSlot.blocks [Kraken.Labels] {σ0 σ : RtState} {m0 : MachineData} {S : Nat} {W slot : BitVec 64}
-    {pl : Place} {d : DataMem} (hN : NewSlot σ0 σ m0 S W slot pl d) :
+theorem NewBlocks.blocks [Kraken.Labels] {σ0 σ : RtState} {m0 : MachineData} {S : Nat} {W : BitVec 64}
+    {pl : Place} {d : DataMem} (hN : NewBlocks σ0 σ m0 S W pl d) :
     ∀ b ∈ pl.blocks, NoWrap b.1 b.2 ∧ ∀ i < b.2,
       (σ0.own (b.1 + BitVec.ofNat 64 i) ∨ (m0.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone) ∧
       ¬ σ.own (b.1 + BitVec.ofNat 64 i) ∧ (d.get? (b.1 + BitVec.ofNat 64 i)).isSome := by
