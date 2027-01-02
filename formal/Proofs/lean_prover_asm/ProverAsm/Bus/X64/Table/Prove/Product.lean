@@ -111,6 +111,7 @@ theorem eval_rdQ (lo h : Sym) : (rdQ lo h).eval env = ProverAsm.Field.reduceHalv
   simp only [rdQ, eval_xr, eval_spQ, eval_zS]
   rw [show ∀ s : Sym, (Sym.bin .mul .W64 s (.lit 8)).eval env = s.eval env * 8#64 from fun s ↦ by simp only [Sym.eval, BinOp.apply, low_W64, ext_W64], eval_zS, mul8_eq]
 
+omit [Kraken.Labels] in
 /-- The reduction of a product, by words. -/
 theorem reduce_halves (u : F192Unreduced) : u.reduce = ⟨ProverAsm.Field.reduceHalves (lo64 u.d0) (hi64 u.d0), ProverAsm.Field.reduceHalves (lo64 u.d1) (hi64 u.d1), ProverAsm.Field.reduceHalves (lo64 u.d2) (hi64 u.d2)⟩ := by
   have h (p : BitVec 128) : ProverAsm.Field.reduce p = ProverAsm.Field.reduceHalves (lo64 p) (hi64 p) := by rw [reduce_eq_lanes, ProverAsm.Field.lane_zero, ProverAsm.Field.lane_one]

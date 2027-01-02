@@ -31,8 +31,8 @@ set_option Elab.async false
 /-- The registers of the loop: the mask, the table, the tables' end. -/
 abbrev loopR : List (Reg64 × Sym) := [(.rsp, .ptr 0 8), (.rbp, .var 18), (.r14, .lit 10293942005418276), (.r15, .ptr 1 0), (.r12, .var 20)]
 
-/-- **The head of the loop.** Region 1 is the table's record, region 2 the constant of the reduction. Ghosts: 20 the tables' end, 21 the round's variable, 22 to 24 the limbs of the factor or the challenge, 25 to 27 those of the
-weight, 28 the table's height; 29 to 31 the limbs of the factor of an active table's weight. -/
+/-- **The head of the loop.** Region 1 is the table's record, region 2 the constant of the reduction. Ghosts: 20 the tables' end, 22 the round's variable, 23 the table's height, 25 to 27 the limbs of the
+weight, 28 to 30 those of the challenge, 31 to 33 those of the factor of an active table's weight. -/
 def turnT : Cut2 where
   i := 3499
   rs := [(17, 3848), (19, 224), (21, 16)]
@@ -56,26 +56,3 @@ sym_walk wStep := run code jumpTargets [3499, 4697] stepT.i stepT.S
 end
 
 end ProverAsm.Bus.X64.Table.Prove.Bind
-public meta section
-open NativeRustcX64.Sym in
-partial def pS : NativeRustcX64.Sym → String
-  | .var i => s!"v{i}"
-  | .lit n => s!"#{n}"
-  | .ptr r o => s!"p{r}+{o}"
-  | .bin .xor _ a b => s!"({pS a}^{pS b})"
-  | .bin .clmul _ a b => s!"L[{pS a},{pS b}]"
-  | .bin .clmulhi _ a b => s!"H[{pS a},{pS b}]"
-  | .bin .add _ a b => s!"({pS a}+{pS b})"
-  | .bin .mul _ a b => s!"({pS a}*{pS b})"
-  | .bin .shl _ a b => s!"({pS a}<<{pS b})"
-  | .bin .shr _ a b => s!"({pS a}>>{pS b})"
-  | _ => "?"
-end
-open ProverAsm.Bus.X64.Table.Prove.Bind NativeRustcX64.Sym.Cfg NativeRustcX64.Sym
-meta def q (S : SState) (o : Nat) : IO Unit := IO.println <| "\n".intercalate <| (S.mem.filter fun w => w.r == 1 && w.off == o).map fun w => s!"{w.off} {w.n} " ++ pS w.v
-#eval q wTurn.S0 200
-#eval q wTurn.S0 208
-#eval q wTurn.S0 216
-#eval q wTurn.S1 200
-#eval q wTurn.S1 208
-#eval q wTurn.S1 216
