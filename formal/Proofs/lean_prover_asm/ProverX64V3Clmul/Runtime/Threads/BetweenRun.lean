@@ -160,7 +160,7 @@ theorem lib_step {S S' : Sys MachineState DataMem Ent G} {i : Nat} {t : Thr Mach
         (Call.fenced t.tb S.lib (view t.st (S.view (arch lib Call Spawn) i))) x.2 ∧
         P x.1 (heldStep glibcAlloc s.pc s.data x.1.data H) ∧ (∀ q, IdleW L q → Call.own S.lib q → Call.own g' q) ∧
         Keeps (fun q ↦ IdleW L q ∧ ¬ Call.own S.lib q ∧ ¬ Call.own g' q) (S.view (arch lib Call Spawn) i)
-          x.1.data.dmem) (.inl ⟨hl', hc⟩)
+          x.1.data.dmem) (.inl ⟨hl', Call.mono _ _ _ _ _ (fun _ _ h _ ↦ h) hc⟩)
   have hwF := (hsl S.lib _ hg hag).2.1
   -- the entries of the call that join the buffer name no byte of `IdleW L`
   have hoff : ∀ d g' (l : MachineState) (es : List Ent), view t.st d = view s d →

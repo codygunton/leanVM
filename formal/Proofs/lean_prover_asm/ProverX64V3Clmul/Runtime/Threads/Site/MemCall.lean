@@ -171,6 +171,11 @@ theorem retWith_rsp (m : MachineData) (rax : BitVec 64) (dm : DataMem) :
   get64_set64_self (m.regs.set64 .rax rax) .rsp _
 
 omit [Host] in
+/-- A return keeps the caller's FS base. -/
+theorem retWith_fs (m : MachineData) (rax : BitVec 64) (dm : DataMem) : (retWith m rax dm).data.fsBase = m.fsBase :=
+  rfl
+
+omit [Host] in
 theorem retWith_rax (m : MachineData) (rax : BitVec 64) (dm : DataMem) : reg (retWith m rax dm).data .rax = rax :=
   (get64_set64_ne (m.regs.set64 .rax rax) (r := .rsp) (r' := .rax) _ (by decide)).trans (get64_set64_self _ _ _)
 
@@ -234,32 +239,32 @@ theorem upTo_self {Q : MachineData → MachineData → Prop} {m m' : MachineData
     (hk : Kept m.dmem m'.dmem) : UpToScratch S Q m m' :=
   ⟨⟨m'.dmem, hQ, fun _ _ ↦ rfl⟩, hk⟩
 
-/-- **A call returns**: to `retWith`'s state, which every post of the call meets. -/
+/-- **A call returns**: to `retWith`'s state, with the caller's FS base, which every post of the call meets. -/
 theorem memRet (hA : LibApart) {rt : Runtime} {st : MachineState} {Q₀ : MachineState → Prop}
     (h : MemCallIn rt (memRd rt st) (memWr rt st) st Q₀) :
-    ∃ st', ∀ Q, MemCallIn rt (memRd rt st) (memWr rt st) st Q → Q st' := by
+    ∃ st', st'.data.fsBase = st.data.fsBase ∧ ∀ Q, MemCallIn rt (memRd rt st) (memWr rt st) st Q → Q st' := by
   obtain ⟨n13, n14, n23, n24, n34, -, -⟩ := hA.ne
   rcases h with ⟨S, -, hpc, hpre, -, hdf, -⟩ | ⟨S, -, hpc, hpre, hdf, -⟩ |
     ⟨S, -, hpc, hpre, -, hdf, -⟩ | ⟨S, -, hpc, hpre, hdf, -⟩
-  · refine ⟨retWith st.data (reg st.data .rdi) (copied st.data), fun Q hQ ↦ ?_⟩
+  · refine ⟨retWith st.data (reg st.data .rdi) (copied st.data), rfl, fun Q hQ ↦ ?_⟩
     rcases hQ with ⟨S', -, -, -, -, -, -, -, hp⟩ | ⟨S', -, -, -, -, -, -, hp⟩ | ⟨_, -, h', -⟩ | ⟨_, -, h', -⟩
     · exact hp _ ⟨rfl, retWith_rsp _ _ _, upTo_self S' (copied_post hpre.2.2.2.1) (kept_writeBytes _ _ _ _), hdf.call.df⟩
     · exact hp _ ⟨rfl, retWith_rsp _ _ _, upTo_self S' (copied_post hpre.2.2.2.1) (kept_writeBytes _ _ _ _), hdf.call.df⟩
     · exact absurd (hpc.symm.trans h') n13
     · exact absurd (hpc.symm.trans h') n14
-  · refine ⟨retWith st.data (reg st.data .rdi) (copied st.data), fun Q hQ ↦ ?_⟩
+  · refine ⟨retWith st.data (reg st.data .rdi) (copied st.data), rfl, fun Q hQ ↦ ?_⟩
     rcases hQ with ⟨S', -, -, -, -, -, -, -, hp⟩ | ⟨S', -, -, -, -, -, -, hp⟩ | ⟨_, -, h', -⟩ | ⟨_, -, h', -⟩
     · exact hp _ ⟨rfl, retWith_rsp _ _ _, upTo_self S' (copied_post hpre.2.2.2.1) (kept_writeBytes _ _ _ _), hdf.call.df⟩
     · exact hp _ ⟨rfl, retWith_rsp _ _ _, upTo_self S' (copied_post hpre.2.2.2.1) (kept_writeBytes _ _ _ _), hdf.call.df⟩
     · exact absurd (hpc.symm.trans h') n23
     · exact absurd (hpc.symm.trans h') n24
-  · refine ⟨retWith st.data (reg st.data .rdi) (filled st.data), fun Q hQ ↦ ?_⟩
+  · refine ⟨retWith st.data (reg st.data .rdi) (filled st.data), rfl, fun Q hQ ↦ ?_⟩
     rcases hQ with ⟨_, -, h', -⟩ | ⟨_, -, h', -⟩ | ⟨S', -, -, -, -, -, -, -, hp⟩ | ⟨_, -, h', -⟩
     · exact absurd (h'.symm.trans hpc) n13
     · exact absurd (h'.symm.trans hpc) n23
     · exact hp _ ⟨rfl, retWith_rsp _ _ _, upTo_self S' (filled_post hpre.2.2.1) (kept_writeBytes _ _ _ _), hdf.call.df⟩
     · exact absurd (hpc.symm.trans h') n34
-  · refine ⟨retWith st.data (cmpRax st.data) st.data.dmem, fun Q hQ ↦ ?_⟩
+  · refine ⟨retWith st.data (cmpRax st.data) st.data.dmem, rfl, fun Q hQ ↦ ?_⟩
     rcases hQ with ⟨_, -, h', -⟩ | ⟨_, -, h', -⟩ | ⟨_, -, h', -⟩ | ⟨S', -, -, -, -, -, -, hp⟩
     · exact absurd (h'.symm.trans hpc) n14
     · exact absurd (h'.symm.trans hpc) n24
@@ -310,8 +315,8 @@ theorem stepAt_mem {rt : Runtime} (hC : MemCalls rt Call) (hA : LibApart) (hlib 
   refine ⟨fun g' st' o hs ↦ hsp _ _ _ _ _ _ hs hpc, fun q hq hFq ↦ hF q hFq (hwv q hq),
     fun q hq ↦ hM g hg q (hwv q hq), ?_, ⟨wl, fun q hq ↦ hwl q (hwv q hq)⟩, hRo,
     fun Q hQ ↦ (hiff' Q).2 (memCallIn_mono ?_ hv2)⟩
-  · obtain ⟨st', hst'⟩ := memRet hA ((hiff' _).1 hv)
-    exact ⟨g, st', fun _ h ↦ h, fun Q hQ ↦ hst' (Q g) ((hiff' Q).1 hQ)⟩
+  · obtain ⟨st', hfs, hst'⟩ := memRet hA ((hiff' _).1 hv)
+    exact ⟨g, st', hfs, fun _ h ↦ h, fun Q hQ ↦ hst' (Q g) ((hiff' Q).1 hQ)⟩
   rintro st' ⟨⟨s₁, ⟨hP, hso1⟩, hpc', hdata, hag1⟩, hso2⟩
   refine hQ g st' (fun _ _ h ↦ h) ⟨s₁.data, by rw [hpc']; exact hP, hW _ _ _ _ hd
     (fun q hq ↦ hso1 q fun hw ↦ hq (hwr q hw)) (fun q hq ↦ hso2 q fun hw ↦ hq (hwr q hw)) fun q hq ↦ ?_, hdata⟩
