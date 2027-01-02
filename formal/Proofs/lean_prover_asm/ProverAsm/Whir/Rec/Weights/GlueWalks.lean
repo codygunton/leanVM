@@ -30,7 +30,7 @@ set_option Elab.async false
 /-- The targets of the jumps on the way. -/
 def jtU : List (Nat × Nat) := [(6298, 9210), (6309, 6320), (6316, 9009), (6319, 6311), (6323, 7233), (6328, 9470), (6332, 6337), (6336, 6341), (6371, 6376), (6375, 6380), (6389, 9217), (6394, 7236), (6397, 6503), (6401, 6503)]
 
-def cutsU : List Nat := [6320, 6335, 6340, 6341, 6373, 6378, 6380, 6395, 6402, 6503, 6508, 6511, 9009, 9210, 9217, 9470, 7233, 7236]
+def cutsU : List Nat := [6320, 6335, 6340, 6373, 6378, 6380, 6402, 6503, 6508, 6511, 9009, 9210, 9217, 9470, 7233, 7236]
 
 /-- The queries' table is there (directive 6264). -/
 def atD : Cut2 where
@@ -59,7 +59,7 @@ def atW : Cut2 where
 /-- The number of the threads is read (directive 6320), for the width of a chunk. -/
 def atN0 : Cut2 where
   i := 6320
-  rs := [(17, 7832), (30, 20)]
+  rs := [(17, 7840), (30, 20)]
   regs := [(.rsp, .ptr 0 8)]
   words := [fw 88 (.var 19)] ++ topoW
   labels := [(topoL, 1)]
