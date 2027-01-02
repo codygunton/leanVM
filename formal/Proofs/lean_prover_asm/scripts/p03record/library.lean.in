@@ -266,7 +266,7 @@ theorem other_apart :
 /-! ## The library's text (`TextOk`) -/
 
 /-- **The library's sections pass `libSecOk`**: each is labels and one byte. -/
-theorem lib_secOk : lib.all ProverAsm.Threads.Instance.libSecOk = true := by
+theorem lib_secOk : lib.all NativeRustcX64.BinaryBridge.libSecOk = true := by
   decide +kernel
 
 /-- Each function that the contracts name (`libEntries`) is an import, and a section of `lib` is at its address. -/
@@ -282,9 +282,9 @@ theorem entries_ok : entriesB = true := by
 name is at one (`entries`), and a directive of the host with bytes at one is data (`off`, `libEntry_off`). -/
 theorem text_ok :
     letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout
-    ProverAsm.Threads.X64.TextOk (ProverAsm.Threads.Instance.LibEntry lib) := by
+    ProverAsm.Threads.X64.TextOk (NativeRustcX64.BinaryBridge.LibEntry lib) := by
   let host : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout
-  refine ⟨fun l hl ↦ ?_, ProverAsm.Threads.Instance.libEntry_off lib_layout lib_secOk⟩
+  refine ⟨fun l hl ↦ ?_, NativeRustcX64.BinaryBridge.libEntry_off lib_layout lib_secOk⟩
   obtain ⟨hi, he⟩ := Bool.and_eq_true_iff.mp (List.all_eq_true.mp entries_ok l hl)
   split at he
   · next a ha =>

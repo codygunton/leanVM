@@ -31,6 +31,12 @@ open ProverX64V3Clmul.DispKit (InBody siteOk noStops off_stops offOk off_site st
 /-- **No function of `Fs` has an instruction at an address of `A`.** -/
 def Clear [Host] (Fs : List (List Directive)) (A : List Int64) : Prop := ∀ F ∈ Fs, ∀ k, Placed F k → ∀ a ∈ A, ¬ InBody k F.length a
 
+/-- **A step of the thread of `Host.tp` from no address of `A`.** From a state with another FS base it says nothing, as `step1` does. -/
+def OffStep [Host] (A : List Int64) (st : MachineState) (next : MachineState → Prop) : Prop := st.data.fsBase = Host.tp → st.pc ∉ A ∧ Host.step st next
+
+/-- **Where an address of `A` is the C library's, the library does not come back from it**: the state there is one of its answers, as for `abort`. -/
+def QuietAt [Host] (A : List Int64) : Prop := ∀ s : MachineState, s.pc ∈ A → Host.library.entry s.pc → Host.library.ans s s
+
 /-- `layout_of` and the functions that it runs, but the library's. -/
 def layoutBodies : List (List Directive) :=
   [Witness.LayoutLayoutOf.code, Bus.LeafBlockGrowOne.code, Runtime.ReserveCore.code, Runtime.FinishGrowCore.code, Runtime.ReserveVerifier.code, Isa.RawVecInnerFinishGrow2.code, Witness.LayoutOfClosure2.code,
@@ -51,8 +57,28 @@ section
 variable [H : Host] {A : List Int64} {Fs : List (List Directive)} {P : MachineState → Prop} {s : MachineState}
 
 /-- **A run at `exitHost A` steps from no address of `A`.** -/
-theorem run_of_exitHost (hb : s.data.fsBase = Host.tp) (h : Eventually (@NativeRustcX64.step1 (exitHost A) (@Host.exe (exitHost A))) P s) : Eventually (fun st next ↦ st.pc ∉ A ∧ _root_.step1 Host.exe st next) P s :=
-  eventually_shut hb h
+theorem run_of_exitHost (hE : QuietAt A) (h : Eventually (@NativeRustcX64.step1 (exitHost A) (@Host.exe (exitHost A))) P s) : Eventually (OffStep A) P s := by
+  have h1 := eventually_unmask h
+  clear h
+  induction h1 with
+  | done s hp => exact .done _ hp
+  | step s mid hs _ ih =>
+    by_cases hb : s.data.fsBase = Host.tp
+    · rcases hs hb with h | h
+      · by_cases ha : s.pc ∈ A
+        · exact ih s (h.2 s (hE s ha h.1))
+        · exact .step _ mid (fun _ ↦ ⟨ha, .inl h⟩) ih
+      · refine .step _ mid (fun _ ↦ ⟨fun ha ↦ h.2.1 fun k _ e _ ↦ ?_, .inr ⟨h.1, h.2.2⟩⟩) ih
+        unfold AtBad
+        rwa [e]
+    · exact .step _ (fun _ ↦ False) (fun h ↦ absurd h hb) fun _ h ↦ h.elim
+
+/-- A failed allocation there is one here. -/
+theorem allocAbort_exitHost : @AllocAbort (exitHost A) = AllocAbort := by
+  funext st
+  unfold AllocAbort
+  rw [mask_inst]
+  rfl
 
 theorem Clear.placed (h : Clear Fs A) {F : List Directive} {k : Nat} (hF : F ∈ Fs) (hp : Placed F k) : @Placed (exitHost A) F k :=
   hp.mask fun j hj hz hc ↦ h F hF k hp _ hc ⟨j, hj, hz, rfl⟩
@@ -68,18 +94,18 @@ theorem layoutCode_exitHost (h : Clear layoutBodies A) (C : LayoutCode) : @Layou
 variable {rt : Runtime} {S Sr : Nat} {l : Sizes} {secs : List (FlatSec Instr ConstExpr)} {p q v : FlatSec Instr ConstExpr}
 
 /-- **`layout_of` returns with its contract, or stops at a failed allocation, and it steps from no address of `A` before.** `hL`: the library's contracts at the host with no code at `A`. `h0` to `h3`: the stacks, as in `LayoutCall`. -/
-theorem layoutOf_first (C : LayoutCode) (E : LayoutSecs l secs p q v) (hA : Clear layoutBodies A) (hL : @LayoutLib (exitHost A) rt Sr) (h0 : 176 ≤ Sr) (h1 : 2 * Sr + 5616 ≤ S) (h2 : Sr + 23040 ≤ S) (h3 : 24320 ≤ S)
+theorem layoutOf_first (C : LayoutCode) (E : LayoutSecs l secs p q v) (hA : Clear layoutBodies A) (hE : QuietAt A) (hL : @LayoutLib (exitHost A) rt Sr) (h0 : 176 ≤ Sr) (h1 : 2 * Sr + 5616 ≤ S) (h2 : Sr + 23040 ≤ S) (h3 : 24320 ≤ S)
     {σ : RtState} {logBc logMem : Nat} {rows : Vector Nat 6} {m : MachineData} (hm : LayoutOfFormatPre rt S σ logBc logMem rows m) :
-    Eventually (fun st next ↦ st.pc ∉ A ∧ step1 Host.exe st next)
+    Eventually (OffStep A)
       (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ LayoutOfPost rt S σ logBc logMem rows m st.data) ∨ AllocAbort st) ⟨m, Kraken.label! layoutOfLabel⟩ := by
-  have hE : @LayoutSecs (@instLabelsOfHost (exitHost A)) l secs p q v := by
+  have hS : @LayoutSecs (@instLabelsOfHost (exitHost A)) l secs p q v := by
     rw [mask_inst]
     exact E
-  have h := @layoutOf_placed_alloc (exitHost A) rt S Sr l secs p q v (@LayoutCall.mk (exitHost A) _ _ _ _ _ _ _ _ (layoutCode_exitHost hA C) hL hE h0 h1 h2 h3) σ logBc logMem rows m (by
+  have h := @layoutOf_placed_alloc (exitHost A) rt S Sr l secs p q v (@LayoutCall.mk (exitHost A) _ _ _ _ _ _ _ _ (layoutCode_exitHost hA C) hL hS h0 h1 h2 h3) σ logBc logMem rows m (by
     rw [mask_inst]
     exact hm)
-  refine run_of_exitHost ?_
-  rw [mask_inst] at h
+  refine run_of_exitHost hE ?_
+  rw [allocAbort_exitHost, mask_inst] at h
   exact h
 
 end

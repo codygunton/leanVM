@@ -120,10 +120,9 @@ theorem poolsRo_of
   rw [(ro q hq).1]
   exact (key q hq).1
 
-omit [Host] in
 /-- The segment workers' pools among `walkConsts` and `segConsts`: the rest is constant data the
 call's callees read. -/
-theorem mem_image_args [Kraken.Labels] {q : Kraken.Label × List UInt8} (hq : q ∈ argsConsts) :
+theorem mem_image_args {q : Kraken.Label × List UInt8} (hq : q ∈ argsConsts) :
     (addrOf q.1, 16) ∈ segRunImageRegions := by
   unfold segRunImageRegions segRunRoRegions
   exact List.mem_append_right _ (List.mem_append_left _ (List.mem_append_right _

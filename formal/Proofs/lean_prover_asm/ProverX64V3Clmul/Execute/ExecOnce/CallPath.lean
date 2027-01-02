@@ -153,7 +153,7 @@ theorem call_path_on [CallShape] (hfit : ProverAsm.Model.Segments.eventsFit x.ad
     (start : ∀ {z : Nat} {σB : RtState} {pi : BitVec 64} {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {M : BitVec 64 → Prop}, (r z).pc = Host.addrOf (ke + 118) → BuildKnown b tb off x σB pi hold a (r z).data →
       ReadyState σB tb (tb + addrOf workerIdDtpoffLabel) off M (r z).data.dmem → MemSafe proveImageAll σB M → Y z σB pi hold a M) :
     CallPath r Block Et Ef Ep kp ke k ks kw b tb off S Hm X Y x σ program bl m c := by
-  have R : CallRuns r Block Et Ef Ep b tb off S kp k ks kw Hm x σ program bl m c := call_runs (tp := false) hfit (.of_setups hN) (.of_setups hNf) nofun hl hm hke hkp hk hks hkw B hge h1 h2 h3 hr hc (hs c (Nat.le_refl c)) A hst hld hb hv
+  have R : CallRuns r Block Et Ef Ep b tb off S kp k ks kw Hm x σ program bl m c := call_runs (tp := false) hfit (.of_setups hN) (.of_setups hNf) nofun hl hm hke hkp hk hks hkw B hge h1 h2 h3 hr hbase hc (hs c (Nat.le_refl c)) A hst hld hb hv
   -- a run that halts
   have halt : ∀ {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit}, SerialRun x program m1 y es →
       (y.1.unwrittenReads ≠ #[] ∧ x.ReadsUnwritten ∧ ∃ pc ft, x.execution = .error (pc, ft)) ∨ (y.1.unwrittenReads = #[] ∧ ∃ ex, x.execution = .ok ex) → CallPath r Block Et Ef Ep kp ke k ks kw b tb off S Hm X Y x σ program bl m c := fun {m1 y es} hser hrd ↦ by

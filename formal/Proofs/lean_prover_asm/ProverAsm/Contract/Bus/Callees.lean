@@ -152,7 +152,7 @@ wider than the verifier's window; the result's `mu` is not bounded here (`Layout
 At the call the direction flag is clear and RSP is `8` modulo `16`: the frame has a fixed size, and
 `verifier::layout::tables`, which `layout_of` calls, asks both (`TablesPre`). What the code reads of the loaded image is
 in `LayoutOfImageSpec` (`Contract/Prove/LayoutHeld.lean`). -/
-def LayoutOfPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (logBc logMem : Nat) (rows : Vector Nat 6)
+def LayoutOfPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (logBc logMem : Nat) (rows : Vector Nat 6)
     (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 208 ∧ (reg m .rsi).toNat = logBc ∧ (reg m .rdx).toNat = logMem ∧
     Words6At m.dmem (reg m .rcx) rows ∧ Regions σ m S [(reg m .rdi, 208), (reg m .rcx, 48)] ∧
@@ -181,7 +181,7 @@ structure LayoutLeft (σ σ' : RtState) (m m' : MachineData) (a : BitVec 64) (bs
 fresh and live (`Fresh`: none of the runtime's after it, off the stack), so that the caller's code after it may
 take the layout's bytes as its own (`LayoutLeft`); memory changed only in the result, the runtime's memory and the
 stack; the runtime given nothing (`NoGift`). -/
-def LayoutOfPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (logBc logMem : Nat) (rows : Vector Nat 6)
+def LayoutOfPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (logBc logMem : Nat) (rows : Vector Nat 6)
     (m m' : MachineData) : Prop :=
   ∃ σ' bs, RtPost rt S σ σ' (InRange (reg m .rdi) 208) m m' ∧ NoGift σ σ' m ∧ KeepsLive σ σ' ∧
     (∀ b ∈ bs, Fresh S σ σ' m m' b.1 b.2) ∧
