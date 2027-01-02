@@ -14,17 +14,17 @@ public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SlotSumcheckClosure0
 24 bytes `out` at RDI, the table's pointer and length in RSI and RDX, `&c` in RCX. `Vec::from_iter`
 takes the first entry, allocates `max(4, lower size hint + 1)` entries by `malloc` (`64` here),
 then pushes the rest, growing the `Vec` by `do_reserve_and_handle` (`ReserveKg.reserveSym`) when it
-is full. Its one other end is a refused allocation (`AllocAbort`): no size overflows, as the table is in memory.
+is full. Its one other end is a refused allocation (`AllocAbort`): no size overflows, as the table has few entries.
 
 `FoldPre rt S σ T cp tab c`: the runtime's precondition with `S` bytes for the callees below the
-function's `400` (`RtPre rt (S + 400) σ`), at least `next`'s `8`; the direction flag clear; the
-table's `tab.length ≥ 128` entries at `T` (nonzero, ending below the top of the address space),
-`c` at `cp`, `next`'s reduction table at `.LCPI259_0` (16-aligned); `out`, the table, `c` and the
+function's `400` (`RtPre rt (S + 400) σ`), at least `next`'s `8`; the calling rule (`CallRule`); the
+table's `tab.length ≥ 128` entries at `T` (fewer than `2 ^ 57`, `T` nonzero, ending below
+the top of the address space), `c` at `cp`, `next`'s reduction table at `.LCPI259_0` (16-aligned); `out`, the table, `c` and the
 reduction table data memory, apart from the stack, from the runtime's memory and from its GOT, and
 pairwise apart.
 
-`FoldPost rt S σ tab c`: the callee-saved registers and mapped memory kept, the direction flag
-clear; `out` holds `(cap, buf, 64 P)` with `P = tab.length / 128` pairs and `64 P ≤ cap`, entry `i`
+`FoldPost rt S σ tab c`: the callee-saved registers and the mapped memory that the runtime did not own kept, the
+direction flag clear; `out` holds `(cap, buf, 64 P)` with `P = tab.length / 128` pairs and `64 P ≤ cap`, entry `i`
 at `buf + 24 i` the model's `foldSlots tab c`; the run's effect a `Frame` from the entry that writes
 the stack and `out` and gives the runtime nothing; `buf`'s block of `cap` entries live, its bytes the
 runtime's or no data memory at the entry; the live blocks of positive size still live; the hole of the
@@ -51,7 +51,7 @@ structure FoldPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T cp 
     (tab : List E) (c : E) (m : MachineData) : Prop where
   rt : RtPre rt (S + 400) σ m
   hS : 8 ≤ S
-  df : m.df = false
+  rule : CallRule m
   tabR : reg m .rsi = T
   lenR : reg m .rdx = BitVec.ofNat 64 tab.length
   cR : reg m .rcx = cp
@@ -60,6 +60,8 @@ structure FoldPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T cp 
   t0 : T ≠ 0
   /-- The table ends below the top of the address space. -/
   tLt : T.toNat + 24 * tab.length < 2 ^ 64
+  /-- Few entries: no capacity overflows as the `Vec` grows. -/
+  few : tab.length < 2 ^ 57
   cAt : EAt m.dmem cp c
   table : WordAt m.dmem (addrOf nextTable) 16 spillWord
   table16 : (addrOf nextTable).toNat % 16 = 0
@@ -74,7 +76,7 @@ structure FoldPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T cp 
 def FoldPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (tab : List E) (c : E)
     (m m' : MachineData) : Prop :=
   let len := 64 * (tab.length / 128); let out := reg m .rdi
-  Saved m m' ∧ m'.df = false ∧ ∃ (σ' : RtState) (cap buf : BitVec 64),
+  SavedOff σ.own m m' ∧ m'.df = false ∧ ∃ (σ' : RtState) (cap buf : BitVec 64),
     Frame rt σ σ' (fun p ↦ scratch m (S + 400) p ∨ InRange out 24 p) (fun _ ↦ False) m m' ∧
     WordAt m'.dmem out 8 cap.toNat ∧ WordAt m'.dmem (out + 8#64) 8 buf.toNat ∧
     WordAt m'.dmem (out + 16#64) 8 len ∧ len ≤ cap.toNat ∧ cap.toNat < 2 ^ 59 ∧

@@ -19,7 +19,7 @@ The copy of `RawVecInner::reserve::do_reserve_and_handle` in `keccak_gkr` (`rese
 frame lemmas and `PostQ` it uses) with the least capacity 4 and the size 24 in its code (no layout
 argument), calling `keccak_gkr`'s `finish_grow` (`FinishGrowKg.lean`). `reserve_spec` proves
 `ReserveSpecFor reserveSym 24 8 false` from `finish_grow`'s contract, `reserve_kg_spec` from the
-allocator's.
+allocator's. `reserve_kg_alloc`: under bounds that exclude an overflow, its one other end is a refused allocation.
 -/
 
 namespace ProverAsm.Runtime.X64.ReserveKg
@@ -71,7 +71,7 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 open ProverAsm.Runtime.X64.FinishGrow (rsp_sub add_ofNat_sub inRange_nat toNat_off unm_of_kept
   wfro_of NoH bytesOf_congr)
 open ProverAsm.Runtime.X64.Reserve (OutR EntR frameR pre_parts stack_okR frame_factsR cut_regionsR
-  regions_entR okq inLim_entR not_entR RtAtR PostQ bytesAt_prefix apart_of wordAt_at load_wordAt
+  regions_entR okq inLim_entR not_entR RtAtR PostQ PostQX ResStop AtHandleError newCap cOvf_carry bytesAt_prefix apart_of wordAt_at load_wordAt
   inLim_frame rtpre_calleeR inLim_outR entry_atR g0R sumS dblS m1S max_ite ult_eq cOvf
   not_got_stackR frame_not_got raw_not_got)
 
@@ -112,6 +112,31 @@ theorem ncapKg_spec [Kraken.Labels] {env : Env} (hov : cOvf.eval env = false) :
     simp only [this, h5, decide_false, Bool.not_false, ite_true]
     omega
 
+/-- **The new capacity is at most `newCap`'s** (the word at region 1 the capacity). -/
+theorem ncapKg_le [Kraken.Labels] {env : Env} :
+    (ncapKgS.eval env).toNat ≤ newCap (env.vars 4).toNat (env.vars 3).toNat (env.load 1 0 8).toNat 24 := by
+  have e1 : m1S.eval env = if (!(sumS.eval env).ult (dblS.eval env) &&
+      !(sumS.eval env) == (dblS.eval env)) = true then sumS.eval env else dblS.eval env := by
+    simp only [m1S, Sym.eval, SBool.eval, CmpOp.apply, low, Width.bits, BitVec.setWidth_eq]
+  have e2 : ncapKgS.eval env = if (!(m1S.eval env).ult (BitVec.ofNat 64 5)) = true then m1S.eval env
+      else BitVec.ofNat 64 4 := by
+    simp only [ncapKgS, Sym.eval, SBool.eval, CmpOp.apply, low, Width.bits, BitVec.setWidth_eq]
+  have hs : (sumS.eval env).toNat ≤ (env.vars 3).toNat + (env.vars 4).toNat := by
+    simp only [sumS, Sym.eval, BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq, BitVec.toNat_add]
+    exact Nat.mod_le _ _
+  have hd : (dblS.eval env).toNat ≤ 2 * (env.load 1 0 8).toNat := by
+    simp only [dblS, Sym.eval, BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq, BitVec.toNat_add]
+    have := Nat.mod_le ((env.load 1 0 8).toNat + (env.load 1 0 8).toNat) (2 ^ 64)
+    omega
+  have h4 : (BitVec.ofNat 64 4).toNat = 4 := rfl
+  have h24 : (if (24 : Nat) = 1 then 8 else 4) = 4 := rfl
+  unfold newCap
+  rw [h24, e2]
+  split
+  · rw [e1]
+    split <;> omega
+  · omega
+
 /-! ## The proof -/
 
 section
@@ -122,8 +147,9 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sf : Nat} {σ0 : RtState} {h : VecHd
 theorem entry_step (hp : NativeRustcX64.Placed code k) (hfg : FinishGrowKg.FgSpecKg rt Sf 24)
     (hS : Sf + 48 ≤ S) (hpre : ReservePreFor 24 8 false rt S σ0 h m0) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 48 (OutR σ0 S 24 h m0) NoH ovf (fun _ _ => True) g' st') ∨
-      (∃ g', At2 k m0 48 (OutR σ0 S 24 h m0) NoH post (PostQ 8 rt σ0 S 24 h m0) g' st' (rtRel (Reserve.RlsR σ0 24 h))))
+      (2 ^ 64 ≤ (reg m0 .rsi).toNat + (reg m0 .rdx).toNat ∧
+        ∃ g', At2 k m0 48 (OutR σ0 S 24 h m0) NoH ovf (fun _ _ => True) g' st') ∨
+      (∃ g', At2 k m0 48 (OutR σ0 S 24 h m0) NoH post (PostQX 8 rt σ0 S 24 h m0) g' st' (rtRel (Reserve.RlsR σ0 24 h))))
       ⟨m0, Host.addrOf k⟩ := by
   have hS48 : 48 ≤ S := by omega
   have hA : At2 k m0 48 (OutR σ0 S 24 h m0) NoH entry (fun _ d => d.df = false) (g0R m0)
@@ -138,7 +164,9 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hfg : FinishGrowKg.FgSpe
   refine At2.walk hp hA (cuts := [29]) (jt := jumpTable code) wEntry ⟨trivial, rfl, trivial⟩ ?_
   refine ⟨?_, ?_, trivial⟩
   · intro st' ⟨hm, hc, hpc⟩
-    exact .done _ (.inl ⟨_, hA.next (B := ovf) hm hpc (σ := []) (p := 2) (lim := [(0, 0, 48)])
+    have hcarry := cOvf_carry hc.1
+    rw [show (entry.envAt k (g0R m0) m0).vars = g0R m0 from rfl, hg3, hg4] at hcarry
+    exact .done _ (.inl ⟨by omega, _, hA.next (B := ovf) hm hpc (σ := []) (p := 2) (lim := [(0, 0, 48)])
       (by decide +kernel) (fresh2_none (by decide)) (fun q hq => by cases hq)
       (fun q hq => by cases hq)
       (fun a h => .inl (covered_all (ex := []) (l := entry.dirty ++ [(0, 0, 48)]) (fun _ _ => rfl)
@@ -179,6 +207,12 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hfg : FinishGrowKg.FgSpe
   have hrcx1 : reg st1.data .rcx = ncapKgS.eval (entry.envAt k (g0R m0) m0) := hm.regs .rcx ncapKgS rfl
   have hr8 : (reg st1.data .r8).toNat = 24 := by
     rw [show reg st1.data .r8 = BitVec.ofNat 64 24 from hm.regs .r8 (.lit 24) rfl]; rfl
+  have hncap_le : (ncapKgS.eval (entry.envAt k (g0R m0) m0)).toNat ≤
+      newCap (reg m0 .rsi).toNat (reg m0 .rdx).toNat h.cap.toNat 24 := by
+    have hle := ncapKg_le (env := entry.envAt k (g0R m0) m0)
+    rw [show (entry.envAt k (g0R m0) m0).vars = g0R m0 from rfl, hg3, hg4,
+      load_wordAt (by rw [hb1, BitVec.add_zero]; exact hraw.1), BitVec.ofNat_toNat, BitVec.setWidth_eq] at hle
+    exact hle
   have hhdr : FinishGrow.hdr st1.data = h := by
     cases h; simp only [FinishGrow.hdr, hrsi1, hrdx1]
   have hold1 : FinishGrow.old 24 st1.data = h.block 24 := by
@@ -293,19 +327,28 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hfg : FinishGrowKg.FgSpe
     · have := hk1 _ he.1
       rw [Option.isNone_iff_eq_none.mp ha] at this
       cases this
-  · -- `PostQ`
+  · -- `PostQX`
     have hn1' : (g0R m0 3).toNat + (g0R m0 4).toNat ≤
         (ncapKgS.eval (entry.envAt k (g0R m0) m0)).toNat := hn1
     rw [hg4, hg3] at hn1'
-    refine ⟨hdf2, by rw [hg20]; omega, by rw [hg20]; exact hn4, ?_⟩
+    have hnb' : FinishGrow.nbOf 24 st1.data = 24 * (ncapKgS.eval (entry.envAt k (g0R m0) m0)).toNat := by
+      unfold FinishGrow.nbOf; rw [hrcx1]
+    refine ⟨⟨hdf2, by rw [hg20]; omega, by rw [hg20]; exact hn4, ?_⟩, by rw [hg20]; exact hncap_le,
+      fun h1 hB => ?_⟩
+    rotate_left
+    · -- `finish_grow`'s error on a valid layout is an `AllocError`: its first word is not zero
+      rw [hg21] at h1
+      rw [hg20] at hB
+      rw [hg22]
+      rcases hres with ⟨-, -, hq, -⟩ | ⟨hw0, -⟩
+      · exact hq (by rw [hnb']; exact hB)
+      · exact absurd (hw0.symm.trans h1) (by decide)
     rw [hg21, hg22, hg20]
     rcases hres with ⟨hw, -⟩ | ⟨hw0, hb, hq, hal, hH, hby, hlv, hhk⟩
     · exact .inl hw
     have hhk2 : HoleKept m0 st2.data :=
       (HoleKept.of_sameOutside hso1 fun a hin => (stack_okR hpre (by have := (hfr a hin).1; omega)
         (by have := (hfr a hin).2; omega)).1).trans hhk
-    have hnb' : FinishGrow.nbOf 24 st1.data = 24 * (ncapKgS.eval (entry.envAt k (g0R m0) m0)).toNat := by
-      unfold FinishGrow.nbOf; rw [hrcx1]
     rw [hnb'] at hb hH hby hlv
     rw [hold1] at hH hlv
     rw [hhdr] at hby
@@ -353,20 +396,33 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hfg : FinishGrowKg.FgSpe
 new capacity and block, and the function returns. -/
 theorem post_step (hp : NativeRustcX64.Placed code k) (hpre : ReservePreFor 24 8 false rt S σ0 h m0)
     (hS48 : 48 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (OutR σ0 S 24 h m0) NoH post (PostQ 8 rt σ0 S 24 h m0) g st (rtRel (Reserve.RlsR σ0 24 h))) :
+    (hA : At2 k m0 48 (OutR σ0 S 24 h m0) NoH post (PostQX 8 rt σ0 S 24 h m0) g st (rtRel (Reserve.RlsR σ0 24 h))) :
     Eventually (step1 Host.exe) (fun st' => (st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ ReservePostFor 24 8 rt S σ0 h m0 st'.data) ∨
-      AtStop st') st := by
+      (AtHandleError st' ∧ (24 * (g 20).toNat + 8 ≤ 2 ^ 63 → reg st'.data .rdi ≠ 0))) st := by
   obtain ⟨hS1, hS0, hnwa, hapa, holdp, -⟩ := pre_parts hpre
   have hlo := rsp_sub (x := rspOf m0) hS0
   have hreg : (post.envAt k g st.data).regions = frameR m0 := cut_regionsR (c := post) rfl hA.fixed
   have hb1 : (post.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 16) := by rw [hreg]; rfl
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wPost ⟨rfl, trivial, trivial⟩ ?_
+  obtain ⟨⟨hdf, hn1, hn4, htag⟩, -, hX⟩ := hA.p
   refine ⟨?_, ?_, trivial⟩
-  · intro st' ⟨hm, hc, hpc⟩
-    exact .done _ (.inr (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
+  · -- `finish_grow`'s error: `handle_error` with its first word (ghost 22) in RDI
+    intro st' ⟨hm, hc, hpc⟩
+    have h21 : g 21 = 1#64 := by
+      rcases htag with h | ⟨h0, -⟩
+      · exact h
+      · exfalso
+        have hc1 : (SBool.cmp .eq .W32 (.un (.bytes 0 4) .W64 (.var 21)) (.lit 1)).eval
+            (post.envAt k g st.data) = true := hc.1
+        have hv : (post.envAt k g st.data).vars 21 = 0#64 := h0
+        simp only [SBool.eval, Sym.eval, hv] at hc1
+        revert hc1
+        decide
+    refine .done _ (.inr ⟨hpc.1, fun hB => ?_⟩)
+    rw [show reg st'.data .rdi = g 22 from hm.regs .rdi (.var 22) rfl]
+    exact hX h21 hB
   intro st' ⟨hm, hc, hpc⟩
-  obtain ⟨hdf, hn1, hn4, htag⟩ := hA.p
   have h21 : g 21 ≠ 1#64 := fun h1 => by
     have hc1 : (SBool.cmp .eq .W32 (.un (.bytes 0 4) .W64 (.var 21)) (.lit 1)).eval
         (post.envAt k g st.data) = false := hc.1
@@ -470,26 +526,39 @@ theorem post_step (hp : NativeRustcX64.Placed code k) (hpre : ReservePreFor 24 8
 theorem ovf_step (hp : NativeRustcX64.Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     {Q : MachineState → Prop}
     (hA : At2 k m0 48 (OutR σ0 S 24 h m0) NoH ovf (fun _ _ => True) g st) :
-    Eventually (step1 Host.exe) (fun st' => Q st' ∨ AtStop st') st := by
+    Eventually (step1 Host.exe) (fun st' => Q st' ∨ (AtHandleError st' ∧ reg st'.data .rdi = 0)) st := by
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wOvf ⟨rfl, trivial⟩ ?_
   refine ⟨?_, trivial⟩
   intro st' ⟨hm, hc, hpc⟩
-  exact .done _ (.inr (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
+  refine .done _ (.inr ⟨hpc.1, ?_⟩)
+  rw [show reg st'.data .rdi = _ from hm.regs .rdi _ rfl]
+  simp [Sym.eval]
 
 end
 
+
+/-- **`do_reserve_and_handle` of `keccak_gkr` returns grown or stops at `handle_error`**, with RDI as `ResStop` says,
+given `finish_grow`'s contract with 48 bytes less of stack. -/
+theorem reserve_he [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {rt : Runtime} {S Sf : Nat}
+    (hfg : FinishGrowKg.FgSpecKg rt Sf 24) (hS : Sf + 48 ≤ S) (σ0 : RtState) (h : VecHdr) (m0 : MachineData)
+    (hpre : ReservePreFor 24 8 false rt S σ0 h m0) :
+    Eventually (step1 Host.exe) (fun st => (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+      ReservePostFor 24 8 rt S σ0 h m0 st.data) ∨ ResStop 24 8 h m0 st) ⟨m0, Kraken.label! reserveSym⟩ := by
+  rw [show Kraken.label! reserveSym = Host.addrOf k from hp.label (j := 0) rfl]
+  refine Eventually.bind (entry_step hp hfg hS hpre) fun st hst => ?_
+  rcases hst with ⟨hov, g, hA⟩ | ⟨g, hA⟩
+  · exact (ovf_step hp hA).mono fun _ hs => hs.imp_right fun ⟨he, hr⟩ => ⟨he, .inl ⟨hov, hr⟩⟩
+  · obtain ⟨⟨-, hn1, -, -⟩, hle, -⟩ := hA.p
+    exact (post_step hp hpre (by omega) hA).mono fun _ hs => hs.imp_right
+      fun ⟨he, hr⟩ => ⟨he, .inr ⟨by have := (g 20).isLt; omega, fun hB =>
+        hr (Nat.le_trans (Nat.add_le_add_right (Nat.mul_le_mul_left _ hle) _) hB)⟩⟩
 
 /-- **`do_reserve_and_handle` of `keccak_gkr` meets `ReserveSpecFor reserveSym 24 8 false`**, given
 `finish_grow`'s contract with 48 bytes less of stack. -/
 theorem reserve_spec [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {rt : Runtime} {S Sf : Nat}
     (hfg : FinishGrowKg.FgSpecKg rt Sf 24) (hS : Sf + 48 ≤ S) :
-    ReserveSpecFor reserveSym 24 8 false rt S := by
-  intro σ0 h m0 hpre
-  rw [show Kraken.label! reserveSym = Host.addrOf k from hp.label (j := 0) rfl]
-  refine Eventually.bind (entry_step hp hfg hS hpre) fun st hst => ?_
-  rcases hst with ⟨g, hA⟩ | ⟨g, hA⟩
-  · exact ovf_step hp hA
-  · exact post_step hp hpre (by omega) hA
+    ReserveSpecFor reserveSym 24 8 false rt S := fun σ0 h m0 hpre =>
+  (reserve_he hp hfg hS σ0 h m0 hpre).mono fun _ hst => hst.imp_right fun hr => hr.1.atStop
 
 /-- **`do_reserve_and_handle` of `keccak_gkr`**, from the allocator's contracts: `finish_grow`
 takes 48 bytes of stack and the allocator `Sr`, `do_reserve_and_handle` 48 more. -/
@@ -499,7 +568,20 @@ theorem reserve_kg_spec [Host] {k kf : Nat} (hp : NativeRustcX64.Placed code k)
     ReserveSpecFor reserveSym 24 8 false rt S :=
   reserve_spec hp (FinishGrowKg.fg_spec hpf hmal hre (S := Sr + 48) (Nat.le_refl _)) (by omega)
 
+/-- **Where neither the length nor the layout overflows, `do_reserve_and_handle` of `keccak_gkr` returns grown or stops
+at a refused allocation**: `handle_error` with RDI not zero. -/
+theorem reserve_kg_alloc [Host] {k kf : Nat} (hp : NativeRustcX64.Placed code k)
+    (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow4.code kf) {rt : Runtime} {S Sr : Nat}
+    (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 96 ≤ S) (σ0 : RtState) (h : VecHdr) (m0 : MachineData)
+    (hpre : ReservePreFor 24 8 false rt S σ0 h m0) (hB1 : (reg m0 .rsi).toNat + (reg m0 .rdx).toNat < 2 ^ 64)
+    (hB2 : 24 * newCap (reg m0 .rsi).toNat (reg m0 .rdx).toNat h.cap.toNat 24 + 8 ≤ 2 ^ 63) :
+    Eventually (step1 Host.exe) (fun st => (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+      ReservePostFor 24 8 rt S σ0 h m0 st.data) ∨ (AtHandleError st ∧ reg st.data .rdi ≠ 0)) ⟨m0, Kraken.label! reserveSym⟩ :=
+  (reserve_he hp (FinishGrowKg.fg_spec hpf hmal hre (S := Sr + 48) (Nat.le_refl _)) (by omega) σ0 h m0 hpre).mono
+    fun _ hs => hs.imp_right fun ⟨he, hr⟩ => ⟨he, hr.elim (fun ⟨hc, _⟩ => absurd hc (by omega)) fun ⟨_, hr⟩ => hr hB2⟩
+
 end
 
 #guard_axioms reserve_kg_spec
+#guard_axioms reserve_kg_alloc
 end ProverAsm.Runtime.X64.ReserveKg
