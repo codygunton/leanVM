@@ -18,7 +18,7 @@ outer premises hold together on `hostS` (`c1211_outer`). Here:
 
 | # | Clause | Missing site state (definition) | Reached? |
 |---|---|---|---|
-| 1 | `Ntt.RowsDisp.Opened.drainEntry` | `RowsDisp.Opened` (`Ntt/RowsDisp/Lock.lean:35`), `Pre` (`Ntt/RowsDisp/Site.lean:150`), `PoolSite` (`:163`) | open |
+| 1 | `Ntt.RowsDisp.Opened.drainEntry` | `RowsDisp.Opened` (`Ntt/RowsDisp/Lock.lean:35`), `Pre` (`Ntt/RowsDisp/Site.lean:150`), `PoolSite` (`:163`) | reached: `Openings.to_rebuild` |
 | 2 | `Ntt.Transform.Opened.drainEntry` | `Transform.Opened` (`Ntt/Transform/PoLock.lean:33`), `Pre` (`Ntt/Transform/Facts.lean:69`), `PubShared`, `VtOff`, `PoolSite` (`Ntt/Transform/PoSite.lean:145`) | reached: `Openings.to_deep` |
 | 3 | `Trace.Append.Body.AtSOpen.quietOpen` | `AppendCallSite` (`Trace/Append/CallPre.lean:224`), `AtSOpen` (`Trace/Append/Body/SetOpen.lean:48`) | reached: `Openings.Append.to_set` |
 | 4 | `Trace.Append.Body.AtDOpen.quietOpen` | `AppendCallSite`, `AtDOpen` (`Trace/Append/Body/DrowSite.lean:32`), `P.Ok` of the site's `DrowPool` | reached: `Openings.Append.to_deref`, `to_jump`, `to_mul` |

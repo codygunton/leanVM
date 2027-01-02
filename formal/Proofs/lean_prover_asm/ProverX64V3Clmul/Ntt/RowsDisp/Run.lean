@@ -146,14 +146,14 @@ theorem run_call (hk : NativeRustcX64.Placed code k) {B : BitVec 64} {st : Machi
     ⟨fun _ ⟨hm, _, hpc'⟩ => .done _ (tlsAt_of (by decide +kernel) hwf hm hpc'), trivial⟩
 
 /-- **From the return of the call to the dispatch** (605) with two batches and two threads or more, else to the inline
-path (717); `it` is `IN_TASK`'s byte, which is `0`, and `L` the log at `16(%rsp)`. -/
+path (717), with fewer than two batches or one thread; `it` is `IN_TASK`'s byte, which is `0`, and `L` the log at `16(%rsp)`. -/
 theorem run_flag (hk : NativeRustcX64.Placed code k) {B : BitVec 64} {st : MachineState} {it tb : BitVec 64}
     {T L : Nat} (hwf : (fgEnv B it tb st.data).WFRo) (hpc : st.pc = Host.addrOf (k + 585))
     (hsp : rspOf st.data = B + 8#64) (hax : reg st.data .rax = tb) (he : it = tb + addrOf inTaskDtpoffLabel)
     (h0 : st.data.dmem.get? it = some 0) (ht : TopologyAt T st.data.dmem) (hT : T < 2 ^ 60)
     (hL : WordAt st.data.dmem (B + BitVec.ofNat 64 24) 8 L) (h63 : L ≤ 63) :
     Eventually (step1 Host.exe) (fun s => RunFlag B it (2 ^ L / 8) st.data s.data ∧
-      ((s.pc = Host.addrOf (k + 605) ∧ 2 ≤ T) ∨ s.pc = Host.addrOf (k + 717))) st := by
+      ((s.pc = Host.addrOf (k + 605) ∧ 2 ≤ T) ∨ (s.pc = Host.addrOf (k + 717) ∧ (2 ^ L / 8 < 2 ∨ T = 1)))) st := by
   have hT0 : 1 ≤ T := by
     obtain ⟨_, _, -, -, -, rfl, h1⟩ := ht
     exact h1
@@ -219,13 +219,18 @@ theorem run_flag (hk : NativeRustcX64.Placed code k) {B : BitVec 64} {st : Machi
     rw [Nat.add_zero] at hf
     rw [hf, show it + BitVec.ofNat 64 0 = it from BitVec.add_zero _] at h
     exact h.trans (congrArg some (show NativeRustcX64.Sym.byteOf (BitVec.ofNat 64 1) 0 = 1 by decide))
-  · rcases hst with ⟨⟨h1, -⟩, h3⟩ | ⟨h1, -⟩
+  · rcases hst with ⟨⟨h1, -⟩, h3⟩ | ⟨h1, h2⟩
     · rw [h1] at hpc'
       exact .inl ⟨hpc', by
         have := of_decide_eq_false (c2 _ h3)
         omega⟩
     · rw [h1] at hpc'
-      exact .inr hpc'
+      refine .inr ⟨hpc', h2.imp (fun h => ?_) fun h => of_decide_eq_true (c2 _ h)⟩
+      have h4 : CmpOp.apply .ult .W32 ((fgEnv B it tb st.data).load 0 24 8) (BitVec.ofNat 64 4) = true := c1 _ _ h
+      rw [l24] at h4
+      have key : ∀ L < 64, CmpOp.apply .ult .W32 (BitVec.ofNat 64 L) (BitVec.ofNat 64 4) = true → 2 ^ L / 8 < 2 := by
+        decide
+      exact key L (by omega) h4
 
 /-- **The release of the pool's locks after `Rebuild::run`** (665 to 724). -/
 theorem run_join (hk : NativeRustcX64.Placed code k) (hp : Pre runSite c) (hT : 2 ≤ c.T) (A : ArgOk c O)
@@ -272,15 +277,18 @@ theorem run_clear (hk : NativeRustcX64.Placed code k) (hp : Pre runSite c) (hi :
     rw [← ProverX64V3Clmul.Ntt.Transform.eq_one hx]
     exact ProverX64V3Clmul.Runtime.inRange_add (by decide) (by omega)
 
-/-- **`rows`' second dispatch**, from 583 to 729: `S` bytes of stack for a claim, `Sc` for `__tls_get_addr`. -/
-theorem run_dispatch (hk : NativeRustcX64.Placed code k) (hp : Pre runSite c) (hi : TaskOk c) (hh : HeadOk c)
-    (J : RbJob runSite c x kb ka kf kr kl N0) (hO : OutOk c x.Out) (hr : OutRo c runSite x.Out) (A : ArgOk c x.Out)
-    (hSc : Sc + 608 ≤ c.S) (hS : S + 1368 ≤ c.S) (hrt : c.rt.budget + 448 ≤ S)
-    (hN0 : c.rt.budget + N0 + 368 ≤ S) (hF : 504 ≤ S) (htls : TlsGetAddrSpec c.rt Sc (c.sc.tbs 0))
-    (hlib : LoneLib c.rt (c.sc.tbs 0)) (hd : DrainSpecMachine c.rt S c.cell c.sc.off) {st : MachineState}
+/-- **The head of `rows`' second dispatch** (583): the run is armed for the job, at the site's first directive with two
+threads or more, else at the inline path with fewer than two batches or one thread. -/
+theorem run_head (hk : NativeRustcX64.Placed code k) (hp : Pre runSite c) (hi : TaskOk c) (hh : HeadOk c)
+    (J : RbJob runSite c x kb ka kf kr kl N0) (hO : OutOk c x.Out) (hSc : Sc + 608 ≤ c.S)
+    (htls : TlsGetAddrSpec c.rt Sc (c.sc.tbs 0)) (hlib : LoneLib c.rt (c.sc.tbs 0)) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 583)) (hm : st.data.dmem = c.m0.dmem) (hsp : rspOf st.data = c.fbase + 8#64)
     (hdf : st.data.df = false) (hw : RunPre c x st.data) :
-    Eventually (step1 Host.exe) (fun s => ClaimStop (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) s ∨ RunEnd c x k st.data s) st := by
+    Eventually (step1 Host.exe) (fun s1 => ∃ σ, Armed runSite c x.Out σ c.sc.lines s1.data ∧
+      (reg s1.data .r13).toNat = 2 ^ x.ls / 8 ∧ WordAt s1.data.dmem (c.fr 64) 8 c.it.toNat ∧
+      WordAt s1.data.dmem (c.fr 320) 8 (reg st.data .r15).toNat ∧
+      (∀ r ∈ [Reg64.rbp, .r12, .r14, .r15], reg s1.data r = reg st.data r) ∧
+      ((s1.pc = Host.addrOf (k + 605) ∧ 2 ≤ c.T) ∨ (s1.pc = Host.addrOf (k + 717) ∧ (c.n < 2 ∨ c.T = 1)))) st := by
   have L0 : c.Rec x.Out c.σ c.sc.lines st.data.dmem := by
     rw [hm]
     exact Call.Rec.base hp
@@ -288,14 +296,13 @@ theorem run_dispatch (hk : NativeRustcX64.Placed code k) (hp : Pre runSite c) (h
     have := J.shape.dim
     unfold RbArgs.ls ProverAsm.Model.Ntt.Plan.logSub
     omega
-  have hn0 : 1 ≤ c.n := Nat.lt_of_le_of_lt (Nat.zero_le _) (J.batch 0)
   refine (tls_head hp hi hO hh hSc htls hlib.plt hm hdf (run_call hk (L0.tcEnv_wf hp) hpc hsp)).bind
     fun s2 ⟨p1, hax, σ, F⟩ => ?_
   have hlog : WordAt s2.data.dmem (c.fbase + BitVec.ofNat 64 24) 8 x.ls := hw.log.of_agree fun i hlt => by
     rw [show c.fr 24 + BitVec.ofNat 64 i = c.fr (24 + i) from po_off _ _ _]
     exact F.frame _ (by omega) (by omega)
   refine (run_flag hk (F.record.fgEnv_wf (tb := c.sc.tbs 0) hp hi hO) p1 F.rsp hax rfl F.zero
-    (F.record.ready hp hi hO).1.1 hp.T_lt hlog h63).bind fun s1 ⟨T1, hdst⟩ => ?_
+    (F.record.ready hp hi hO).1.1 hp.T_lt hlog h63).mono fun s1 ⟨T1, hdst⟩ => ?_
   have regs : ∀ r ∈ [Reg64.rbp, .r12, .r14, .r15], reg s1.data r = reg st.data r := fun r hr =>
     (T1.regs r hr).trans (F.regs r (by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
@@ -308,6 +315,37 @@ theorem run_dispatch (hk : NativeRustcX64.Placed code k) (hp : Pre runSite c) (h
   have w15 : WordAt s1.data.dmem (c.fr 320) 8 (reg st.data .r15).toNat := by
     rw [← F.regs .r15 (by simp [Open.callee])]
     exact T1.r15
+  refine ⟨σ, R, T1.r13, T1.task, w15, regs, hdst.imp_right fun h => ?_⟩
+  rw [← J.cnt]
+  exact h
+
+/-- **The store that opens the dispatch of `Rebuild::run`'s job is reached** from the head (583), with two batches and two
+threads or more. -/
+theorem run_opened (hk : NativeRustcX64.Placed code k) (hp : Pre runSite c) (hi : TaskOk c) (hh : HeadOk c)
+    (J : RbJob runSite c x kb ka kf kr kl N0) (hO : OutOk c x.Out) (hr : OutRo c runSite x.Out) (hSc : Sc + 608 ≤ c.S)
+    (htls : TlsGetAddrSpec c.rt Sc (c.sc.tbs 0)) (hlib : LoneLib c.rt (c.sc.tbs 0)) {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + 583)) (hm : st.data.dmem = c.m0.dmem) (hsp : rspOf st.data = c.fbase + 8#64)
+    (hdf : st.data.df = false) (hw : RunPre c x st.data) (hT : 2 ≤ c.T) (hn : 2 ≤ c.n) :
+    Eventually (step1 Host.exe) (fun o => ∃ σ m1, PoolSite runSite c c.sc.lines σ m1 ∧
+      o.pc = Host.addrOf (k + runSite.opens) ∧ Opened runSite c m1 o.data) st := by
+  refine (run_head hk hp hi hh J hO hSc htls hlib hpc hm hsp hdf hw).bind fun s1 ⟨σ, R, _, _, _, _, h⟩ => ?_
+  rcases h with ⟨hpc1, -⟩ | ⟨-, h⟩
+  · have hS := R.record.poolSite hp hi hO (fun q hq => ⟨hr.ro hT q hq, hr.vt q hq⟩) hT R.rsp R.df R.tasks
+    exact (hS.opened hk runSite_ok hp hpc1).mono fun o h => ⟨σ, _, hS, h⟩
+  · omega
+
+/-- **`rows`' second dispatch**, from 583 to 729: `S` bytes of stack for a claim, `Sc` for `__tls_get_addr`. -/
+theorem run_dispatch (hk : NativeRustcX64.Placed code k) (hp : Pre runSite c) (hi : TaskOk c) (hh : HeadOk c)
+    (J : RbJob runSite c x kb ka kf kr kl N0) (hO : OutOk c x.Out) (hr : OutRo c runSite x.Out) (A : ArgOk c x.Out)
+    (hSc : Sc + 608 ≤ c.S) (hS : S + 1368 ≤ c.S) (hrt : c.rt.budget + 448 ≤ S)
+    (hN0 : c.rt.budget + N0 + 368 ≤ S) (hF : 504 ≤ S) (htls : TlsGetAddrSpec c.rt Sc (c.sc.tbs 0))
+    (hlib : LoneLib c.rt (c.sc.tbs 0)) (hd : DrainSpecMachine c.rt S c.cell c.sc.off) {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + 583)) (hm : st.data.dmem = c.m0.dmem) (hsp : rspOf st.data = c.fbase + 8#64)
+    (hdf : st.data.df = false) (hw : RunPre c x st.data) :
+    Eventually (step1 Host.exe) (fun s => ClaimStop (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) s ∨ RunEnd c x k st.data s) st := by
+  have hn0 : 1 ≤ c.n := Nat.lt_of_le_of_lt (Nat.zero_le _) (J.batch 0)
+  refine (run_head hk hp hi hh J hO hSc htls hlib hpc hm hsp hdf hw).bind
+    fun s1 ⟨σ, R, h13, wt, w15, regs, hdst⟩ => ?_
   -- the head's two words at the job's end
   have words : ∀ d : DataMem, (∀ i, 8 ≤ i → i < 616 → (∀ w ∈ runSite.wr, i < w.1 ∨ w.1 + w.2 ≤ i) →
       d.get? (c.fr i) = s1.data.dmem.get? (c.fr i)) →
@@ -319,11 +357,11 @@ theorem run_dispatch (hk : NativeRustcX64.Placed code k) (hp : Pre runSite c) (h
         have hw : w ∈ [(0, 8), (16, 8), (216, 8), (136, 4)] := hw
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
         rcases hw with rfl | rfl | rfl | rfl <;> simp only <;> omega
-    exact ⟨go (.inl rfl) T1.task, go (.inr rfl) w15⟩
+    exact ⟨go (.inl rfl) wt, go (.inr rfl) w15⟩
   have clear : ∀ s, RunAt c x k st.data s →
       Eventually (step1 Host.exe) (fun s => ClaimStop (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) s ∨ RunEnd c x k st.data s) s := fun s h =>
     (run_clear hk hp hi hO h).mono fun _ => .inr
-  rcases hdst with ⟨hpc1, hT⟩ | hpc1
+  rcases hdst with ⟨hpc1, hT⟩ | ⟨hpc1, -⟩
   · -- the pool
     have hv : WordAt c.m0.dmem (c.fr 616) 8 (reg st.data .rbp).toNat := by
       rw [← hm]
@@ -340,7 +378,7 @@ theorem run_dispatch (hk : NativeRustcX64.Placed code k) (hp : Pre runSite c) (h
     · exact b6.trans (regs .r14 (by simp))
   · -- this thread
     have hne : (reg s1.data .r13).toNat ≠ 0 := by
-      rw [T1.r13, J.cnt]
+      rw [h13, J.cnt]
       omega
     refine (inline_run hk (nR := .r13) (o := runSite.env) wRunTest (by decide +kernel) wRunCall (by decide +kernel)
       (by simp [Open.callee]) (R.record.tcEnv_wf hp) hpc1 R.rsp hne).bind
@@ -359,6 +397,7 @@ end
 
 end
 
+#guard_axioms run_opened
 #guard_axioms run_dispatch
 
 end ProverX64V3Clmul.Ntt.RowsDisp
