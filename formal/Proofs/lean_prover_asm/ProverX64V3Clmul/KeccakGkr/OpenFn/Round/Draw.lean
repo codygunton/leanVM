@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.KeccakGkr.OpenFn.Round.Model
 public meta import ProverX64V3Clmul.KeccakGkr.OpenFn.RunArr
 public meta import ProverX64V3Clmul.KeccakGkr.OpenFn.Alloc
 public import ProverX64V3Clmul.KeccakGkr.ProveLayer.Round.Read
+public import ProverX64V3Clmul.KeccakGkr.OpenFn.Round.RowsModel
 public meta import ProverX64V3Clmul.KeccakGkr.ProveLayer.Round.Read
 import ProverAsm.Bus.X64.FoldWindow.Inv
 import ProverAsm.Transcript.X64Tier.Draw
@@ -73,6 +74,8 @@ structure DrawnCut [Kraken.Labels] (c : OCall) (r : Nat) (lines : Nat → BitVec
   inputs : EsAt m.dmem P.inP c.inputsT.toList
   pointAt : EsAt m.dmem P.ptP (x.rs ++ [ch])
   rowsAt : EsAt m.dmem P.rwP (x.rows (2 ^ (c.nv - r)))
+  held : HeldAs c c.tabs m
+  shape : Shaped (2 ^ (c.nv - r)) x.st
   drive : drive (c.input.openSteps (r + 1)) c.sp c.pf = some (nextStep x ch, sp, pf)
 
 /-! ## The walks' ends -/
@@ -258,6 +261,18 @@ theorem RoundWords.stay [Kraken.Labels] {m m' : MachineData} {g : E} {r' : Nat} 
 omit [Host] in
 theorem RoundCut.words [Kraken.Labels] {m : MachineData} (H : RoundCut c r lines P x sp pf pv σ m) : RoundWords c P x.gamma r m := ⟨H.wordsA, H.wordsB, H.wordsC, H.wordsD, H.lim, H.pos, H.point, H.sumsV, H.packV, H.inSumsV⟩
 
+omit [Host] in
+/-- The two tables of weights are blocks of a round. -/
+theorem tabs_blocks {n : Nat} : ∀ b ∈ c.tabs, b ∈ P.blocks c n := fun b hb ↦ by
+  rcases List.mem_cons.mp hb with rfl | hb
+  · simp [StepPtrs.blocks, Prove.OpenMoved.taken]
+  · rw [List.mem_singleton.mp hb]
+    simp [StepPtrs.blocks, Prove.OpenMoved.taken]
+
+omit [Host] in
+/-- The state's two pairs of tables, along the rounds. -/
+theorem OEntry.shape [Kraken.Labels] (he : OEntry c) (hr : r ≤ c.nv) (h : drive (c.input.openSteps r) c.sp c.pf = some (x, sp, pf)) : Shaped (2 ^ (c.nv - r)) x.st := openSteps_shape (i := c.input) he.facts.eq hr h
+
 /-- **A round sends its two values and draws the challenge.** -/
 theorem RoundCut.draw (hp : Placed openCode k) (he : OEntry c) (hadd : AddScalarAt c.rt S) (hSi : Fits c (addScalarStack S)) (hdup : DuplexSpec) (H : RoundCut c r lines P x sp pf pv σ st.data) (hpc : st.pc = Host.addrOf (k + 1224))
     (h0 : Reaches s st) (cont : ∀ st' σ' pv' ch sp' pf', DrawnCut c r lines P x ch sp' pf' pv' σ' st'.data → st'.pc = Host.addrOf (k + 1273) → Reaches s st' → Eventually (step1 Host.exe) (OutL k s A) st') :
@@ -401,7 +416,7 @@ theorem RoundCut.draw (hp : Placed openCode k) (he : OEntry c) (hadd : AddScalar
   have hro : (x.rows (2 ^ (c.nv - r))).length = 4 * 2 ^ (c.nv - r) := by simp [StepState.rows, List.length_flatMap, Nat.mul_comm]
   exact cont s9 σ5 pv5 ch _ _ ⟨H.lt, A9.body, (cr .rbp (by simp)).trans ((r4 .rbp (by simp)).trans ((r3 .rbp rfl).trans ((r2 .rbp (by simp)).trans bp1))), (cr .r12 (by simp)).trans ((r4 .r12 (by simp)).trans ((r3 .r12 rfl).trans r12)),
     (cr .r13 (by simp)).trans ((r4 .r13 (by simp)).trans ((r3 .r13 rfl).trans ((r2 .r13 (by simp)).trans b13))), c14, (cr .r15 (by simp)).trans r15, WW, YY.fw rfl H.rows, Y9.es rfl (Y8.es rfl z9),
-    YY.blk (b := (P.inP, 98304)) (by simp) (by rw [hz]) H.inputs, hpt, YY.blk (b := (P.rwP, 96 * 2 ^ (c.nv - r))) (by simp) (by rw [hro]; omega) H.rowsAt, openSteps_next H.drive⟩ A9.pc (h7.trans (W8.reach.trans W9.reach))
+    YY.blk (b := (P.inP, 98304)) (by simp) (by rw [hz]) H.inputs, hpt, YY.blk (b := (P.rwP, 96 * 2 ^ (c.nv - r))) (by simp) (by rw [hro]; omega) H.rowsAt, YY.held (fun b hb ↦ by rcases List.mem_cons.mp hb with rfl | hb <;> [skip; rw [List.mem_singleton.mp hb]] <;> simp [Prove.OpenMoved.taken]) H.held, he.shape (Nat.le_of_lt H.lt) H.drive, openSteps_next H.drive⟩ A9.pc (h7.trans (W8.reach.trans W9.reach))
 
 end
 
