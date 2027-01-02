@@ -109,7 +109,7 @@ theorem first_pass (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : Rec
     (h12 : ∀ b ∈ own1, b ∈ own2) (h2 : ∀ b ∈ own2, b ∈ own) (hoff : ∀ b ∈ own2, b.1 ≠ v) (r14 : reg st.data .r14 = BitVec.ofNat 64 D.wins) (w8 : FrWord m0 8 (itAt tb).toNat st.data) (hpc : st.pc = Host.addrOf (k + 4949)) (hr : Reaches s0 st)
     (stopped : ∀ st', ClaimNull (fillCalls kf) st' → Reaches s0 st' → R st')
     (cont : ∀ st' σ2 l2, Mid rt S σ T pool wp tb cell sc taken a.ps m0 d1 own1 recFrame σ2 l2 own (L ++ [(48, 52), (16, 24)]) st'.data → FrSame m0 recFrame frN [(48, 52), (16, 24)] st.data.dmem st'.data.dmem → OwnSame own2 st.data.dmem st'.data.dmem →
-      (∀ u < 2 ^ D.dim, D.occ.getD (D.winOf u) false = true → BytesAt st'.data.dmem (v + BitVec.ofNat 64 (24 * u)) (D.new u).toBytes) → st'.pc = Host.addrOf (k + 5105) → Reaches s0 st' → Eventually (step1 Host.exe) R st') :
+      (∀ u < 2 ^ D.dim, D.occ.getD (D.winOf u) false = true → BytesAt st'.data.dmem (v + BitVec.ofNat 64 (24 * u)) (D.new u).toBytes) → reg st'.data .r12 = reg st.data .r12 → st'.pc = Host.addrOf (k + 5105) → Reaches s0 st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have hrf : recFrame = 7816 := rfl
   have hdr : drainFrame = 128 := rfl
@@ -120,8 +120,8 @@ theorem first_pass (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : Rec
   have hro := (ro_of hE hI).sub fillRo_sub
   refine arm_job (C := site59) (own2 := own2) (stop := ClaimNull (fillCalls kf)) H hAr hp rfl (code59 hw0 hw62) ok59 rfl (fun _ h ↦ h) (by decide) (by decide) rfl rfl rfl (siteRoF hE hI) hro hS hT0 hT (by omega) hd hlib hhole (claimNull_ok (fillCalls_exits kf)) hM.kept
     (fun hF L0 hf ↦ fill_body H hro hpf hsort hb hQ (fun _ h ↦ h) (by omega) hM.kept hh hfit src L0 hF hf) h2 (fun b hb q hq hv ↦ hoff b hb (congrArg Prod.fst (ProverAsm.Whir.Open.own_eq hM.kept (h2 b hb) hh.stage hq hv))) r14 w8 hpc hr stopped
-    fun s1 σ2 l2 cs d hM1 ht hd1 hd2 _ hpc1 hr1 ↦ ?_
-  refine cont s1 σ2 l2 (hM.trans_keep (hM1.less h12)) hM1.frame hM1.same (fun u hu ho i hi ↦ ?_) hpc1 hr1
+    fun s1 σ2 l2 cs d hM1 ht hd1 hd2 h12k hpc1 hr1 ↦ ?_
+  refine cont s1 σ2 l2 (hM.trans_keep (hM1.less h12)) hM1.frame hM1.same (fun u hu ho i hi ↦ ?_) (h12k (by simp [site59])) hpc1 hr1
   rw [eBytes_length] at hi
   have hst := own_live hM.kept hh.stage
   have hK : 24 * 2 ^ D.dim ≤ 18446744073709551616 := by omega

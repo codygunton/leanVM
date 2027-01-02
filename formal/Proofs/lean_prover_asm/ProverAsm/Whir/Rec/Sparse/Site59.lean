@@ -42,7 +42,7 @@ def site59 : SiteC where
   fin := 5102
   pR := .rbx
   slots := []
-  regs := []
+  regs := [(.r12, .kept)]
   lk := none
   lslot := some 16
   frW := [(48, 4), (16, 8)]

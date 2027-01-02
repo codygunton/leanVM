@@ -78,17 +78,17 @@ variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool w
   {p o : BitVec 64} {n N : Nat} {ys : List (Nat × E)}
 
 /-- **The marks' loop** (4899), `t` nonzeros before. -/
-theorem marks_loop (C : Cx k rt S σ T pool wp tb cell sc blocks ps m0) {mA : MachineData} (h1 : ∀ b ∈ own1, b ∈ own) (hp : (p, 32 * n) ∈ own) (hno : (o, N) ∉ own) (hl : ys.length = n) (hn : n < 2 ^ 20) (hN : N < 2 ^ 20)
+theorem marks_loop {q12 : BitVec 64} (C : Cx k rt S σ T pool wp tb cell sc blocks ps m0) {mA : MachineData} (h1 : ∀ b ∈ own1, b ∈ own) (hp : (p, 32 * n) ∈ own) (hno : (o, N) ∉ own) (hl : ys.length = n) (hn : n < 2 ^ 20) (hN : N < 2 ^ 20)
     (hys : ElemsAt UsizeEAt 32 mA.dmem p ys) (hlt : ∀ pv ∈ ys, pv.1 < N * 1024) (ws : Ws m0 [(944, 10), (384, o.toNat), (392, N)] mA)
-    (cont : ∀ st', Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 recFrame σ' lines ((o, N) :: own) L st'.data → StepKept m0 own mA st'.data → MarksAt st'.data.dmem o N ys → reg st'.data .r13 = 1 → st'.pc = Host.addrOf (k + 4910) → Reaches s0 st' →
+    (cont : ∀ st', Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 recFrame σ' lines ((o, N) :: own) L st'.data → StepKept m0 own mA st'.data → MarksAt st'.data.dmem o N ys → reg st'.data .r13 = 1 → reg st'.data .r12 = q12 → st'.pc = Host.addrOf (k + 4910) → Reaches s0 st' →
       Eventually (step1 Host.exe) R st') :
     ∀ (r : Nat) {t : Nat} {st : MachineState}, t + r = n → 0 < r → Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 recFrame σ' lines ((o, N) :: own) L st.data → StepKept m0 own mA st.data → MarksAt st.data.dmem o N (ys.take t) →
-      reg st.data .rcx = p → reg st.data .rdx = BitVec.ofNat 64 (32 * t) → reg st.data .rax = BitVec.ofNat 64 (32 * n) → reg st.data .r13 = 1 → st.pc = Host.addrOf (k + 4899) → Reaches s0 st → Eventually (step1 Host.exe) R st := by
+      reg st.data .rcx = p → reg st.data .rdx = BitVec.ofNat 64 (32 * t) → reg st.data .rax = BitVec.ofNat 64 (32 * n) → reg st.data .r13 = 1 → reg st.data .r12 = q12 → st.pc = Host.addrOf (k + 4899) → Reaches s0 st → Eventually (step1 Host.exe) R st := by
   intro r
   induction r with
   | zero => intro _ _ _ h; exact absurd h (Nat.lt_irrefl 0)
   | succ r ih => ?_
-  intro t st ht _ hM hs hK rcx rdx rax r13 hpc hr
+  intro t st ht _ hM hs hK rcx rdx rax r13 r12 hpc hr
   have ht' : t < ys.length := by omega
   have hp' : (p, 32 * n) ∈ (o, N) :: own := List.mem_cons_of_mem _ hp
   have ho' : (o, N) ∈ (o, N) :: own := List.mem_cons_self
@@ -154,11 +154,11 @@ theorem marks_loop (C : Cx k rt S σ T pool wp tb cell sc blocks ps m0) {mA : Ma
     show FrWord m0 392 (BitVec.ofNat 64 N).toNat st.data
     rwa [nat64 (by omega)]
   · obtain ⟨a1, a2, a3, rg⟩ := step hh rfl (by decide +kernel) (by decide +kernel)
-    exact ih (t := t + 1) (by omega) ((more hh.2.1.1).mp rfl) a1 a2 a3 (rg .rcx rfl) ((rg .rdx rfl).trans ed) (rg .rax rfl) ((rg .r13 rfl).trans r13) hh.2.2 hr1
+    exact ih (t := t + 1) (by omega) ((more hh.2.1.1).mp rfl) a1 a2 a3 (rg .rcx rfl) ((rg .rdx rfl).trans ed) (rg .rax rfl) ((rg .r13 rfl).trans r13) ((rg .r12 rfl).trans r12) hh.2.2 hr1
   · obtain ⟨a1, a2, a3, rg⟩ := step hh rfl (by decide +kernel) (by decide +kernel)
     have hm := mt (more hh.2.1.1).mpr (by decide)
     rw [show t + 1 = ys.length by omega, List.take_length] at a3
-    exact cont s1 a1 a2 a3 ((rg .r13 rfl).trans r13) hh.2.2 hr1
+    exact cont s1 a1 a2 a3 ((rg .r13 rfl).trans r13) ((rg .r12 rfl).trans r12) hh.2.2 hr1
   · exact (add_same _ _).trans (BitVec.add_zero _).symm
   · refine (show _ = BinOp.apply .add .W64 o (BinOp.apply .shr .W64 (BitVec.ofNat 64 ys[t].1) (BitVec.ofNat 64 10)) from rfl).trans ?_
     rw [esh, add_same]
@@ -170,7 +170,7 @@ theorem marks_set {D : Nat} (C : Cx k rt S σ T pool wp tb cell sc blocks ps m0)
     (ws : Ws m0 [(936, D), (944, 10), (616, p.toNat), (624, n)] st.data) (r13 : reg st.data .r13 = 1) (hpc : st.pc = Host.addrOf (k + 4870)) (hr : Reaches s0 st) (stop : ∀ st', StageStop (recStage k) s0 st' → R st')
     (cont : ∀ st' σ'' o, Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 recFrame σ'' lines ((o, 2 ^ (D - 10)) :: own) (L ++ frOf limH ++ frOf limI) st'.data → FrSame m0 recFrame frN (frOf limH ++ frOf limI) st.data.dmem st'.data.dmem →
       OwnSame own st.data.dmem st'.data.dmem → (o, 2 ^ (D - 10)) ∉ own → Ws m0 [(200, D - 10), (1912, 10), (376, 2 ^ (D - 10)), (384, o.toNat), (392, 2 ^ (D - 10))] st'.data → MarksAt st'.data.dmem o (2 ^ (D - 10)) ys →
-      reg st'.data .r13 = 1 → st'.pc = Host.addrOf (k + 4910) → Reaches s0 st' → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      reg st'.data .r13 = 1 → reg st'.data .r12 = BitVec.ofNat 64 D → st'.pc = Host.addrOf (k + 4910) → Reaches s0 st' → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have hfr : recFrame = 7816 := rfl
   have hpow : 2 ^ (D - 10) < 2 ^ 20 := Nat.pow_lt_pow_right (by decide) (by omega)
   have hpos : 0 < 2 ^ (D - 10) := Nat.two_pow_pos _
@@ -230,10 +230,10 @@ theorem marks_set {D : Nat} (C : Cx k rt S σ T pool wp tb cell sc blocks ps m0)
     rw [e1, e2, List.getElem_replicate]
     rfl
   refine marks_loop C h1 hp hno hl hn hpow hys3 (fun pv h ↦ hD2 ▸ hlt pv h) (Ws.cons (o := 944) (v := 10) ((W2.keep f3 rfl).get (by simp)) (Ws.cons (W3.get (by simp)) (Ws.cons (W3.get (by simp)) .nil)))
-    (fun s4 hM4 sk4 hm4 r134 hpc4 hr4 ↦ ?_) n (t := 0) (by omega) hn0 hM3 .refl hz0 (rg3 .rcx rfl) (rg3 .rdx rfl) ((rg3 .rax rfl).trans ?_) ((rg3 .r13 rfl).trans ((hsv2 .r13 rfl).trans (rg1 .r13 rfl))) h3.2.2 hr3
+    (fun s4 hM4 sk4 hm4 r134 r124 hpc4 hr4 ↦ ?_) n (t := 0) (by omega) hn0 hM3 .refl hz0 (rg3 .rcx rfl) (rg3 .rdx rfl) ((rg3 .rax rfl).trans ?_) ((rg3 .r13 rfl).trans ((hsv2 .r13 rfl).trans (rg1 .r13 rfl))) ((rg3 .r12 rfl).trans ((hsv2 .r12 rfl).trans (rg1 .r12 rfl))) h3.2.2 hr3
   · have f14 := f13.trans sk4.1
     rw [List.append_nil] at f14
-    exact cont s4 σ2 _ hM4 f14 (o13.trans sk4.2) hno (W4.keep sk4.1 rfl) hm4 r134 hpc4 hr4
+    exact cont s4 σ2 _ hM4 f14 (o13.trans sk4.2) hno (W4.keep sk4.1 rfl) hm4 r134 r124 hpc4 hr4
   · exact (shl_nat n (by decide : 5 < 64)).trans (by rw [Nat.mul_comm]; rfl)
 
 end

@@ -69,14 +69,14 @@ theorem Cx.malloc (C : Cx k rt S σ T pool wp tb cell sc blocks ps m0) (hz : Mal
 theorem to_live {N : Nat} (C : Cx k rt S σ T pool wp tb cell sc blocks ps m0) (hmal : MallocSpec rt Sr) (hz : RustAllocZeroedSpec rt Sr) (hSr : Sr + (recFrame + 8) ≤ S) (hM : Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 recFrame σ' lines own L st.data)
     (h1 : ∀ b ∈ own1, b ∈ own) (h0 : 0 < N) (hN : N < 2 ^ 62) (w456 : FrWord m0 456 N st.data) (hpc : st.pc = Host.addrOf (k + 5105)) (hr : Reaches s0 st) (stop : ∀ st', StageStop (recStage k) s0 st' → R st')
     (cont : ∀ st' σ'' e q, Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 recFrame σ'' lines ((q, N) :: (e, 8) :: own) (L ++ frOf limM ++ frOf limN ++ frOf limO) st'.data → FrSame m0 recFrame frN (frOf limM ++ frOf limN ++ frOf limO) st.data.dmem st'.data.dmem →
-      OwnSame own st.data.dmem st'.data.dmem → (e, 8) ∉ own → (q, N) ∉ (e, 8) :: own → Ws m0 [(40, N), (96, q.toNat)] st'.data → WordAt st'.data.dmem e 8 0 → BytesAt st'.data.dmem q (List.replicate N 0) → reg st'.data .rbx = e →
+      OwnSame own st.data.dmem st'.data.dmem → (e, 8) ∉ own → (q, N) ∉ (e, 8) :: own → Ws m0 [(40, N), (96, q.toNat)] st'.data → WordAt st'.data.dmem e 8 0 → BytesAt st'.data.dmem q (List.replicate N 0) → reg st'.data .rbx = e → reg st'.data .r12 = reg st.data .r12 →
       st'.pc = Host.addrOf (k + 5491) → Reaches s0 st' → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have hfr : recFrame = 7816 := rfl
   obtain ⟨hE, hgw⟩ := got_region C.home hM.kept (l := "malloc") (by decide)
   refine C.go hM hpc hr tA (A := bA) (g := gv st.data [] (rspOf m0 - BitVec.ofNat 64 (recFrame + 8)) [gotAddr "malloc"]) (es := [(gotAddr "malloc", 8)]) rfl hE ⟨.inl rfl, trivial⟩ ⟨⟨rfl, .inr ⟨0, _, rfl, rfl, hgw⟩⟩, trivial⟩ ⟨rfl, trivial⟩
     ⟨fun s1 hh1 hr1 ↦ ?_, trivial⟩ (labels := ⟨⟨0, _, rfl, rfl, rfl⟩, trivial⟩)
   obtain ⟨hM1, f1, o1, -, rg1, -⟩ := C.end0 hM hh1 hE rfl (recFrame + 8) 0 rfl (by omega) limM (by decide +kernel) (by decide)
-  refine C.malloc hmal hSr site_end hM1 hh1.2.2.1 hh1.2.2.2 hr1 (n := 8) (by decide) (congrArg BitVec.toNat (rg1 .rdi rfl)) (fun s2 σ2 hM2 hpc2 h00 sk2 _ hr2 hstop ↦ ?_) fun s2 σ2 hM2 sk2 hpc2 h00 hal hno _ hr2 ↦ ?_
+  refine C.malloc hmal hSr site_end hM1 hh1.2.2.1 hh1.2.2.2 hr1 (n := 8) (by decide) (congrArg BitVec.toNat (rg1 .rdi rfl)) (fun s2 σ2 hM2 hpc2 h00 sk2 _ hr2 hstop ↦ ?_) fun s2 σ2 hM2 sk2 hpc2 h00 hal hno hsv2 hr2 ↦ ?_
   -- `malloc` refused.
   · refine C.go hM2 hpc2 (.refl s2) tB0 (A := bB0) (g := gv s2.data [] (rspOf m0 - BitVec.ofNat 64 (recFrame + 8)) []) (es := []) rfl noExtra ⟨.inl rfl, .inr (.inr h00), trivial⟩ trivial ⟨trivial, trivial⟩ ⟨fun s3 h3 hr3 ↦ ?_, trivial⟩
     obtain ⟨hM3, -, -, -, -, -⟩ := C.end0 hM2 h3 noExtra rfl recFrame 8 rfl (by omega) [] (by decide +kernel) rfl
@@ -138,7 +138,7 @@ theorem to_live {N : Nat} (C : Cx k rt S σ T pool wp tb cell sc blocks ps m0) (
   have keep1 : ∀ i < 8, s5.data.dmem.get? (reg s2.data .rax + BitVec.ofNat 64 i) = s3.data.dmem.get? (reg s2.data .rax + BitVec.ofNat 64 i) := fun i hi ↦
     (Eqs.ofOwn o5 (.inr ⟨_, i2 _ he, rfl, Nat.le_refl _⟩) i hi).trans (Eqs.ofOwn sk4.2 (.inr ⟨_, he, rfl, Nat.le_refl _⟩) i hi)
   refine cont s5 σ4 _ _ hM5 f15 ((o13.trans (sk4.2.sub fun b hb ↦ List.mem_cons_of_mem _ hb)).trans (o5.sub fun b hb ↦ i2 b (List.mem_cons_of_mem _ hb))) hno hno4 (.cons (f5.frWord (sk4.1.frWord w3 rfl (by decide)) (by decide) (by decide)) (.cons (fw5 (o := 96) (v := .var 18) (by decide +kernel)) .nil))
-    (he0.of_agree keep1) (fun i hi ↦ ?_) ((rg5 .rbx rfl).trans ((hsv4 .rbx rfl).trans rbx3)) h5.2.2 hr5
+    (he0.of_agree keep1) (fun i hi ↦ ?_) ((rg5 .rbx rfl).trans ((hsv4 .rbx rfl).trans rbx3)) ((rg5 .r12 rfl).trans ((hsv4 .r12 rfl).trans ((rg3 .r12 rfl).trans ((hsv2 .r12 rfl).trans (rg1 .r12 rfl))))) h5.2.2 hr5
   rw [List.length_replicate] at hi
   exact (Eqs.ofOwn o5 (.inr ⟨_, List.mem_cons_self, rfl, Nat.le_refl _⟩) i hi).trans (hzs i (by rw [List.length_replicate]; exact hi))
 

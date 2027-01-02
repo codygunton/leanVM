@@ -42,10 +42,10 @@ variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool w
 
 /-- **The first pass's buffer is there**, for `2 ^ D` elements, at a multiple of 8, and the closure's data. -/
 theorem stage_taken (C : Cx k rt S σ T pool wp tb cell sc blocks ps m0) (halloc : RustAllocSpec rt Sr) (hSr : Sr + (recFrame + 8) ≤ S) (hM : Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 recFrame σ' lines own L st.data)
-    (hD : D ≤ 27) (hN : N < 2 ^ 64) (ws : Ws m0 [(936, D), (392, N)] st.data) (r13 : reg st.data .r13 = 1) (hpc : st.pc = Host.addrOf (k + 4910)) (hr : Reaches s0 st) (stop : ∀ st', StageStop (recStage k) s0 st' → R st')
+    (hD : D ≤ 27) (hN : N < 2 ^ 64) (ws : Ws m0 [(936, D), (392, N)] st.data) (r13 : reg st.data .r13 = 1) (r12 : reg st.data .r12 = BitVec.ofNat 64 D) (hpc : st.pc = Host.addrOf (k + 4910)) (hr : Reaches s0 st) (stop : ∀ st', StageStop (recStage k) s0 st' → R st')
     (cont : ∀ st' σ'' v, Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 recFrame σ'' lines ((v, 24 * 2 ^ D) :: own) (L ++ frOf limK ++ frOf limL) st'.data → FrSame m0 recFrame frN (frOf limK ++ frOf limL) st.data.dmem st'.data.dmem →
       OwnSame own st.data.dmem st'.data.dmem → (v, 24 * 2 ^ D) ∉ own → v.toNat % 8 = 0 → Ws m0 [(336, 2 ^ D), (344, v.toNat), (352, 2 ^ D), (952, v.toNat)] st'.data → (∀ i < 10, FrWord m0 (3136 + 8 * i) (fr m0 (env1.getD i 0)).toNat st'.data) →
-      reg st'.data .r13 = 1 → reg st'.data .r14 = BitVec.ofNat 64 N → st'.pc = Host.addrOf (k + 4949) → Reaches s0 st' → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      reg st'.data .r13 = 1 → reg st'.data .r14 = BitVec.ofNat 64 N → reg st'.data .r12 = BitVec.ofNat 64 D → st'.pc = Host.addrOf (k + 4949) → Reaches s0 st' → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have hfr : recFrame = 7816 := rfl
   have hpow : 2 ^ D < 2 ^ 28 := Nat.pow_lt_pow_right (by decide) (by omega)
   have hpos : 0 < 2 ^ D := Nat.two_pow_pos _
@@ -88,7 +88,7 @@ theorem stage_taken (C : Cx k rt S σ T pool wp tb cell sc blocks ps m0) (halloc
     rwa [wide_ptr hA2 (env1.getD i 0)] at this
   have f13 := (f1.trans sk2.1).trans f3
   rw [List.append_nil] at f13
-  exact cont s3 σ2 _ hM3 f13 ((o1.trans sk2.2).trans (o3.sub fun _ hb ↦ List.mem_cons_of_mem _ hb)) hno hal8 W3 E3 (rg3 .r13 rfl) (rg3 .r14 rfl) h3.2.2 hr3
+  exact cont s3 σ2 _ hM3 f13 ((o1.trans sk2.2).trans (o3.sub fun _ hb ↦ List.mem_cons_of_mem _ hb)) hno hal8 W3 E3 (rg3 .r13 rfl) (rg3 .r14 rfl) ((rg3 .r12 rfl).trans ((hsv2 .r12 rfl).trans ((rg1 .r12 rfl).trans r12))) h3.2.2 hr3
 
 end
 
