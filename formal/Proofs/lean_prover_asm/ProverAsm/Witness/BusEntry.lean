@@ -615,6 +615,13 @@ theorem scratchPreE (rs : List (BitVec 64 × Nat))
       (r.1.toNat + r.2 ≤ r'.1.toNat ∨ r'.1.toNat + r'.2 ≤ r.1.toNat)) : ScratchPre 1 scr rs :=
   regionsApart_of _ _ h
 
+/-- No byte of the scratch is on the stack or the return address. -/
+theorem scratchOffStackE (m : MachineData)
+    (h : ∀ r ∈ scr.regions 1, ∀ r' ∈ [(rspOf m - BitVec.ofNat 64 0, 0 + 8)], r.1.toNat + r.2 ≤ 2 ^ 64 ∧
+      r'.1.toNat + r'.2 ≤ 2 ^ 64 ∧ (r.1.toNat + r.2 ≤ r'.1.toNat ∨ r'.1.toNat + r'.2 ≤ r.1.toNat)) :
+    ∀ p, InRegions (scr.regions 1) p → ¬ scratchRet m 0 p :=
+  fun p hp hs ↦ scratchPreE _ h p hp ⟨_, List.mem_singleton_self _, hs⟩
+
 /-- `GLOBAL_PANIC_COUNT`, at `0x3800`, is apart from the stack and the regions `rs`. -/
 theorem panicFreeE (m : MachineData) (rs : List (BitVec 64 × Nat))
     (hoff : OffStack m 0 0x3800 8) (hap : RegionsApart [(0x3800, 8)] rs) : PanicFree 0 rs m := by
@@ -791,7 +798,7 @@ theorem products_pre : ProductsPre rt 0 σE 1 0x4000 0x5000 0x6000 scr aP sP := 
         rw [hta]
         exact mapped_of htl 16 (by decide))),
     regionsE _ _ (by decide) (by decide) (by decide), scratchPreE _ (by decide),
-    by unfold OffStack NoWrap Apart; decide,
+    scratchOffStackE _ (by decide),
     sharedApartE 0 sP rfl _ (by decide) (by decide), by rw [hta]; exact mapped_of htl 16 (by decide),
     by rw [hta]; exact ⟨mapped_at htl 8 8 (by decide), (wordOf_at htl 8 8 (by decide)).trans (by decide)⟩,
     by rw [show scr.tbs 0 + addrOf inTaskDtpoffLabel = (0x39000 : BitVec 64) by decide]
@@ -864,7 +871,7 @@ theorem table_pre : TablePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aT sT := by
       (mapped_tables ht) mappedSharedE) tlsMappedE) mappedTableVtE),
     regionsRoE _ _ _ (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel),
     scratchPreE _ (by decide +kernel),
-    by unfold OffStack NoWrap Apart; decide,
+    scratchOffStackE _ (by decide),
     sharedApartE 0 sT rfl _ (by decide +kernel) (by decide +kernel), tlsIndexE _ (by decide), tlsIndexE _ (by decide),
     inTaskClearE⟩
   obtain rfl | rfl | rfl | rfl | rfl | rfl : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 := by omega
@@ -1113,7 +1120,7 @@ theorem balance_pre : BalancePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aB sB := by
     panicFreeE _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
     rodataSafeE _ (by decide) (mapped_regions_append (mapped_tables ht) mappedSharedE),
     regionsRoE _ _ _ (by decide) (by decide) (by decide) (by decide), rodataSafeE _ (by decide) hro,
-    scratchPreE _ (by decide), by unfold OffStack NoWrap Apart; decide,
+    scratchPreE _ (by decide), scratchOffStackE _ (by decide),
     sharedApartE 0 sB rfl _ (by decide) (by decide), tlsIndexE _ (by decide), tlsIndexE _ (by decide),
     inTaskClearE, jumpTabE (by decide) (by decide) (by decide), jumpTabE (by decide) (by decide) (by decide), ?_⟩
   · intro d hd

@@ -295,7 +295,7 @@ theorem table_pre_two {rt : Runtime} (hi : rt.Inv σ d) (hF : HostFacts G C) (hT
     tab_shape, tab_cols, rfl, ⟨show ptA.toNat + 24 * 4 ≤ 2 ^ 64 by decide, hd (ptA, 96, es (List.replicate 4 1)) (List.mem_of_getElem? (i := 0) rfl)⟩, Nat.le_of_eq tab_n, ps_tab H hd hF,
     ⟨htab, fun q ⟨r, hr0, hq⟩ ⟨r', hr', hq'⟩ => ?_⟩, fun v hv => H.slot hF (v := (v.1, vtableCall, v.2)) (tableSlots v hv),
     ⟨hs.low_off (panic_low hF).1, fun q ⟨r0, h0, hq⟩ ⟨r, h, hin⟩ => ?_⟩, H.rodata hm fun r h => ?_, tab_regions H hF hT hS, scratchPre hT fun r h => (kinds r h).imp_right (Or.imp_right (hst r)),
-    scratch_off hT hs, H.shared hF hT hm kinds hst hs, H.index hF oodIndex_mem.1, H.index hF oodIndex_mem.2, H.inTask hF hT⟩
+    fun _ h ↦ hs.scratch hF hT h, H.shared hF hT hm kinds hst hs, H.index hF oodIndex_mem.1, H.index hF oodIndex_mem.2, H.inTask hF hT⟩
   · have := (NativeRustcX64.Sym.inRange_iff (by decide : (0x20001000#64).toNat + 24 ≤ 2 ^ 64)).mp (ProverAsm.Runtime.inRange_add (a := 0x20001000#64) hi)
     have e : (0x20001000#64).toNat = 0x20001000 := rfl
     show (0x20001000#64 + BitVec.ofNat 64 i).toNat < _

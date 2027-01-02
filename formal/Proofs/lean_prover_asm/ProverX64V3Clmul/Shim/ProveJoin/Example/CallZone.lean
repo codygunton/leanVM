@@ -497,7 +497,6 @@ theorem properProve_base (B : Base p σ K m lo0) (hlo : lo ≤ 4096) (T : Again 
     input := callM_input hlo h
     output := callM_output hlo hs (.inl rfl) hc1
     wrap := show (0x3F000000#64).toNat + 32 ≤ 2 ^ 64 by decide
-    empty := fun h ↦ absurd h h0
     align := show (0x40000008#64).toNat % 16 = 8 by decide
     flag := rfl
     outside := fun f hm k hk i hi ↦ by rw [hret]; exact hout f hm k hk i hi

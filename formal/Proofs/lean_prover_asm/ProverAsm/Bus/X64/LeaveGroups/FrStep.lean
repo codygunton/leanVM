@@ -181,7 +181,7 @@ theorem blocks_split {s : Nat} {p : BitVec 64} {n : Nat} (hfb : (fb b)[s]? = som
 theorem Inp.blocks_nodup : b.blocks.Nodup := by
   have hsub : b.blocks.Sublist (preRegs m0 ly b) := by
     simp only [preRegs]
-    exact ((List.Sublist.refl _).cons _ |>.cons _).trans (List.sublist_append_right _ _)
+    exact ((List.sublist_append_right _ _).cons _).trans (List.sublist_append_right _ _)
   refine (I.pairwise.sublist hsub).imp_of_mem fun hx _ hap he ↦ ?_
   subst he
   have hpos : 0 < _ := (List.mem_filter.mp hx).2 |> of_decide_eq_true

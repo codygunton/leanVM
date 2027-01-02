@@ -84,7 +84,10 @@ theorem one_mem (m0 : MachineData) (ly : Layer) (b : LayerBufs) : (oneAddr, 24) 
   exact List.mem_cons_self
 
 omit I in
-theorem ones_mem (m0 : MachineData) (ly : Layer) (b : LayerBufs) : (b.op, 16 * ly.ones.length) ∈ preRegs m0 ly b := by simp [preRegs]
+theorem ones_mem (m0 : MachineData) {ly : Layer} (b : LayerBufs) (h : 0 < ly.ones.length) :
+    (b.op, 16 * ly.ones.length) ∈ preRegs m0 ly b := by
+  rw [preRegs_ones h]
+  simp
 
 /-- `F192::ONE` at its label. -/
 theorem Inp.one_bytes : BytesAt m0.dmem oneAddr (wordsLE [1, 0, 0]) ∧ Mapped m0.dmem oneAddr 24 :=

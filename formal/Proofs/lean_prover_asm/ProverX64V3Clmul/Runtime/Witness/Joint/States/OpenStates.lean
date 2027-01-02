@@ -139,7 +139,8 @@ theorem ood_block (hM : Mem G C rt σ d) : pa.oodBlock d = (aZ, 384) := by
 theorem regions_pcs (hM : Mem G C rt σ d) : pa.regions ++ pa.owned ++ [pa.oodBlock d] ++ pa.psBufs.blocks = rsP := by
   have h1 : pa.regions = [(aPs, 288), (aData, 240), (aStackVec, 24), (aClaims, 8120), (aRing, 32), (aRingClaim, 48), (aPoint, 240), (aSlices, 1536)] ++ ptsR := by
     unfold PcsOpenArgs.regions
-    rw [show (List.zip pa.claimPtrs pa.rest).map (fun pc ↦ (pc.1, 24 * (pointOf pa.μ pc.2).lowPoint.length)) = ptsR from rest_regions,
+    rw [show ((List.zip pa.claimPtrs pa.rest).map fun pc ↦ (pc.1, 24 * (pointOf pa.μ pc.2).lowPoint.length)).filter (0 < ·.2) = ptsR from
+        (congrArg (List.filter _) rest_regions).trans (by decide +kernel),
       show pa.rest.length = 145 from rest_len]
     rfl
   rw [h1, ood_block hM]
@@ -150,7 +151,8 @@ theorem regions_open : oa.regions ++ oa.owned ++ oa.psBufs.blocks = rsO := by
   have h1 : oa.regions = [(aPs, 288), (aStackVec, 24), (aData, 168), (aConfig, 64), (aClaims, 8176), (aRing, 32), (aRingClaim, 48), (aPoint, 240), (aSlices, 1536)] ++
       [(aRates, 24), (aFolds, 24), (aQueries, 24)] ++ (ptsR ++ [(aZc, 384)]) := by
     unfold OpenArgs.regions
-    rw [show (List.zip oa.claimPtrs oa.rest).map (fun pc ↦ (pc.1, 24 * (pointOf oa.μ pc.2).lowPoint.length)) = ptsR ++ [(aZc, 384)] from all_regions,
+    rw [show ((List.zip oa.claimPtrs oa.rest).map fun pc ↦ (pc.1, 24 * (pointOf oa.μ pc.2).lowPoint.length)).filter (0 < ·.2) = ptsR ++ [(aZc, 384)] from
+        (congrArg (List.filter _) all_regions).trans (by decide +kernel),
       show oa.rest.length = 146 from all_len]
     rfl
   rw [h1]
@@ -507,7 +509,7 @@ theorem pcs_entry_two (hF : HostFacts G C) (hT : ThreadFacts C) (hM : Mem G C rt
       exact fun r h ↦ (hro r h).2
     consts := ⟨hN.tables hF rfl hs jobTables_mem, fun j hj ↦ hN.jump hF (jumps_mem j hj)⟩
     tls := ⟨hN.index hF (index_mem _ (by decide)), hN.index hF (index_mem _ (by decide))⟩
-    safe := ⟨hN.rodata fun r h ↦ ⟨(hro r h).1.1, (hro r h).1.2.1⟩, scratchPre (σ := σ) hT fun r h ↦ .inr (.inr (hro r h).1), scratch_off hT hs⟩
+    safe := ⟨hN.rodata fun r h ↦ ⟨(hro r h).1.1, (hro r h).1.2.1⟩, scratchPre (σ := σ) hT fun r h ↦ .inr (.inr (hro r h).1), fun _ h ↦ hs.scratch hF hT h⟩
     once := ⟨hN.slot hF (once_slot _ List.mem_cons_self), hN.errno hF rfl hs⟩
     links := ⟨(hN.loader (m := mP d) hF rfl).scratch, hF.cxa⟩
     backing := backing_at hM }
@@ -529,7 +531,7 @@ theorem open_pre_two (hF : HostFacts G C) (hT : ThreadFacts C) (hM : Mem G C rt 
     hN.mapped (a := off rspO 8) (by decide) (by decide), owned_live hM, fun _ h ↦ h, proof_live hM,
     hN.regionsRo hF hr hro hs, scratch_args hF hT openTables_mem hr, hN.shared hF hT rfl hs hr.calm, hN.tables hF rfl hs jobTables_mem, fun j hj ↦ hN.jump hF (jumps_mem j hj),
     hN.index hF (index_mem _ (by decide)), hN.index hF (index_mem _ (by decide)), hN.rodata fun r h ↦ ⟨(hro r h).1, (hro r h).2.1⟩, scratchPre (σ := σ) hT fun r h ↦ .inr (.inr (hro r h)),
-    scratch_off hT hs, hN.slot hF (once_slot _ List.mem_cons_self), hN.errno hF rfl hs, (hN.loader (m := mO d) hF rfl).scratch, hF.cxa, ?_⟩
+    fun _ h ↦ hs.scratch hF hT h, hN.slot hF (once_slot _ List.mem_cons_self), hN.errno hF rfl hs, (hN.loader (m := mO d) hF rfl).scratch, hF.cxa, ?_⟩
   · decide
   · exact (hM.word (a := off rspO 8) (n := 146) (by decide +kernel)).trans all_len.symm
   · exact (List.length_replicate).trans placement_vars.symm

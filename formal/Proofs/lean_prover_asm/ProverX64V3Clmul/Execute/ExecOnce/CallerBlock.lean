@@ -124,7 +124,6 @@ theorem later_in_block (h : KeptState b.σ₀ tb off M t b.m0) (C : ProveInput b
       out := C.out
       buf := C.buf
       outWrap := C.outWrap
-      empty := C.empty
       got := C.got
       live := fun a ha ↦ by
         rcases List.mem_cons.1 ha with rfl | ha
