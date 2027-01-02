@@ -155,6 +155,7 @@ theorem find_res (hs : FindMountSpec rt S' tb) (he : Ent rt S σ0 tb m0) (hS : f
 
 -- `first` tries a literal and a load: a build without the kernel's checks takes the first for both goals.
 set_option linter.unusedTactic false in
+set_option linter.unreachableTactic false in
 /-- **After a mount point's function.** -/
 theorem e1452_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hex : FsExistsSpec rt S' tb) (hcp : MemcpySpec rt S')
     (hre : ReserveStdSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
