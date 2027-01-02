@@ -45,7 +45,7 @@ theorem _root_.ProverX64V3Clmul.DispKit.PoolInitEnds.spec {S : Nat} (h : PoolIni
 theorem spawnTurn_named_ends (hp : LoopPlaced k) (H : SpawnExternal rt Sc S0 off A K Sw lib StartRefused) (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc)
     (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hmc : MemcpySpec rt S0) (hcxa : CxaThreadAtexitSpec rt S0) (hln : CxaThreadAtexitLinked) :
     SpawnTurnOr rt Sc off k tb (fun st ↦ PoolInitEnd s0 st ∨ ¬ Runs Host.exe s0 st) := fun σ c P T m p wp h hs ↦
-  spawnTurn_known_at hp H (fun _ h ↦ .inl (.alloc h))
+  spawnTurn_known_at hp H (fun _ h ↦ .inl (.alloc h.1))
     (fun c h1 h2 ↦ (Classical.em (Runs Host.exe s0 c)).imp (fun hr _ h ↦ .inl (.start hp.closure ⟨reaches_of_runs hr, h1, h2⟩ h)) .inr)
     (fun c h1 h2 ↦ (Classical.em (Runs Host.exe s0 c)).imp (fun hr _ h ↦ .inl (.dtor (reaches_of_runs hr) h1 h2 h)) .inr)
     (fun _ h _ _ _ ↦ .done _ (.inl (.ids hp.closure h.1 h.2.1 h.2.2)))
@@ -66,7 +66,7 @@ theorem poolInitEnds_of_spawn (hp0 : NativeRustcX64.Placed ProverX64V3Clmul.Pool
   obtain rfl : σ.tls 0 = tb := hm.2.1
   refine (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) (poolInit_or (E := fun st ↦ PoolInitEnd ⟨m, Kraken.label! poolInitLabel⟩ st ∨ ¬ Runs Host.exe ⟨m, Kraken.label! poolInitLabel⟩ st)
     hp0 hp.closure (OnceWalk.onceCallOr_of_placed hp1) (hmal.up (S' := Sc) (by omega)) hpos htls hplt
-    { alloc := fun _ h ↦ .inl (.alloc h), empty := fun h ↦ absurd h hP, cap := fun hT _ h1 h2 ↦ .inl (.capacity h1 (by unfold threadCap at hT; omega) h2) }
+    { alloc := fun _ h ↦ .inl (.alloc h.1), empty := fun h ↦ absurd h hP, cap := fun hT _ h1 h2 ↦ .inl (.capacity h1 (by unfold threadCap at hT; omega) h2) }
     (fun hT2 ↦ spawnTurn_named_ends hp H hS hS' hmal hre hmc hcxa (hm.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 hT2).1) σ m hm)).mono fun _ ⟨h, hr⟩ ↦ ?_
   exact h.imp_right fun h ↦ h.resolve_right fun hn ↦ hn hr
 

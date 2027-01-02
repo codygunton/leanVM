@@ -241,7 +241,7 @@ theorem HeadCold.vtAt (hc : HeadCold I K c σ tb off line d) (h : ColdAt I rt σ
       ∀ i < 8, ¬ K.Stk c (addrOf K.vt + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i) ∧
         ¬ SharedU c line (addrOf K.vt + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i) ∧
         ¬ σ.own (addrOf K.vt + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i) := by
-  have hvtf : (addrOf K.vt + BitVec.ofNat 64 vtableCall, 8) ∈ imageRegions I tb := fixed_region (slot_fixed hc.vtSlot)
+  have hvtf : (addrOf K.vt + BitVec.ofNat 64 vtableCall, 8) ∈ imageRegions I tb := fixed_region (slot_fixed (I := I) (s := (K.vt, vtableCall, K.tramp)) hc.vtSlot :)
   refine ⟨⟨h.file.slot (K.vt, vtableCall, K.tramp) hc.vtSlot, hc.vtNw⟩, fun i hi ↦ ?_⟩
   have hvb : InRange (addrOf K.vt + BitVec.ofNat 64 vtableCall) 8
       (addrOf K.vt + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i) := ProverAsm.Runtime.inRange_add hi

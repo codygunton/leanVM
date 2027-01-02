@@ -31,11 +31,11 @@ structure OsReady [Host] (Sc : Nat) (σ : RtState) (m : MachineData) : Prop wher
   slot : ∀ q, InRange (gotAddr "pthread_attr_destroy") 8 q → ¬ InRange (addrOf hrkOsFunctions) 8 q
 
 /-- What the run may write until the abort: what the loop may write, and `OS_FUNCTIONS`. -/
-def VR [Kraken.Labels] (Sc : Nat) (σ : RtState) (c P tb : BitVec 64) (m : MachineData) (q : BitVec 64) : Prop :=
+def VR [Host] (Sc : Nat) (σ : RtState) (c P tb : BitVec 64) (m : MachineData) (q : BitVec 64) : Prop :=
   VT Sc σ c P tb m q ∨ InRange (addrOf hrkOsFunctions) 8 q
 
 /-- **Between two calls after a refusal** that holds the blocks `Bs`, the other live blocks `R`. -/
-structure Refused [Kraken.Labels] (rt : Runtime) (Sc : Nat) (σ : RtState) (c P tb : BitVec 64) (m : MachineData) (σ1 : RtState)
+structure Refused [Host] (rt : Runtime) (Sc : Nat) (σ : RtState) (c P tb : BitVec 64) (m : MachineData) (σ1 : RtState)
     (Bs R : List Topo.Blk) (d : MachineData) : Prop where
   df : d.df = false
   fr : Fr rt σ σ1 (VR Sc σ c P tb m) m d
