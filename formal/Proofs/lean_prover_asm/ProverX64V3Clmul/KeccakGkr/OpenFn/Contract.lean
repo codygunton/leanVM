@@ -120,7 +120,7 @@ end OCall
 - `proof`: the proof so far is short, by which no buffer of it has too large a size;
 - `room`: the stack for the frame and the C library;
 - `ready`, `inTask`: the pool is set up, with one thread too, and `IN_TASK` is the thread's;
-- `args`: the three words of the arguments on the stack, which the code reads again after its dispatches, are in no memory that the call or a dispatch may write. The caller's frame. -/
+- `argsTop`, `args`: the three words of the arguments on the stack, below the end of the address space, which the code reads again after its dispatches, are in no memory that the call or a dispatch may write, and none of the linked file's or of its GOT. The caller's frame. -/
 structure OpenFacts [Kraken.Labels] (c : OCall) : Prop where
   link : LinkOk proveImageAll
   steps : 5 ≤ c.P
@@ -134,7 +134,8 @@ structure OpenFacts [Kraken.Labels] (c : OCall) : Prop where
   room : 8520 ≤ c.N
   ready : PoolReady c.σ c.X.T c.X.p c.X.wp c.X.cell c.sc c.m0.dmem
   inTask : c.X.it = c.X.tbs 0 + addrOf inTaskDtpoffLabel
-  args : ∀ p, InRange c.argP 24 p → ¬c.σ.own p ∧ ¬InRegions c.rs p ∧ ¬InRange c.ps psSize p ∧ ¬InRegions c.h.blocks p ∧ ¬c.X.Shared c.lines c.m0.dmem p
+  argsTop : (rspOf c.m0).toNat + 32 ≤ 2 ^ 64
+  args : ∀ p, InRange c.argP 24 p → ¬c.σ.own p ∧ ¬InRegions c.rs p ∧ ¬InRange c.ps psSize p ∧ ¬InRegions c.h.blocks p ∧ ¬c.X.Shared c.lines c.m0.dmem p ∧ GotApart p 1 ∧ ¬InRegions proveImageAll.fixed p
 
 /-- **The entry of a call.** -/
 structure OEntry [Kraken.Labels] (c : OCall) : Prop where

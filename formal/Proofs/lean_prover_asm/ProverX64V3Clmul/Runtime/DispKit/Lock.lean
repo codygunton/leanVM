@@ -67,10 +67,10 @@ def DispSite.dataSym (K : DispSite) : Sym :=
   | some r => .reg r
   | none => .ptr 0 K.data
 
-/-- The `w` bytes at region `0`'s `o` lie in the frame's `(K.fsz - 8)` bytes above the calls' slot and in
+/-- The `w` bytes at region `0`'s `o` lie in the site's region above the calls' slot and in
 none of the site's slots. -/
 def frameFree (K : DispSite) (o w : Nat) : Bool :=
-  decide (16 ≤ o ∧ o + w ≤ (K.fsz - 8)) && K.slots.all fun s ↦ decide (s.1 + s.2.1 ≤ o ∨ o + w ≤ s.1)
+  decide (16 ≤ o ∧ o + w ≤ K.fsz) && K.slots.all fun s ↦ decide (s.1 + s.2.1 ≤ o ∨ o + w ≤ s.1)
 
 /-- `s` at the walks' starts holds the head's `t`: a register the head's walk names with `t`
 (`rs`), or the frame word `t` off the slots. -/

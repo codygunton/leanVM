@@ -207,11 +207,11 @@ theorem free_vec (hp : Placed openCode k) (L : Lib c S) (he : OEntry c) {i n o p
 
 /-! ## `__rust_alloc` -/
 
-/-- **A call of `__rust_alloc`** of `n` bytes, aligned to `al`: its block, or the piece ends. -/
-theorem AtCall.rustAlloc {A : MachineState → Prop} {Sr i : Nat} (hra : RustAllocSpec c.rt Sr) (hSr : Fits c Sr) (hp : Placed openCode k) (he : OEntry c) (h0 : Reaches s st) (H : AtCall k c lines bl sp' pf' pv σc rustAllocLabel (i + 1) st) {n al : Nat}
-    (hn : (reg st.data .rdi).toNat = n) (hal : (reg st.data .rsi).toNat = al) (hpw : PowTwo al) (hpos : 0 < n) (hi : (i, some rustAllocLabel) ∈ callsIn openCode 0 openCode.length) {cuts : List Nat} {e v : Nat} (hv : (BitVec.ofNat 64 v) ≠ 0)
-    {kn : List (Reg64 × Sym)} (hkn : ∀ st' : MachineState, (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → AllOf (fun p ↦ reg st'.data p.1 = p.2.eval (VEnv st'.data c.dc [] [] (fun _ ↦ 0) (Host.addrOf (k + e)).toBitVec)) kn)
-    (hw : walkOk cuts (i + 1) (vS [] [] ((.rsp, .ptr 0 16) :: (.rax, .lit 0) :: kn) []) [] [toErr e v] = true)
+/-- **A call of `__rust_alloc`** of `n` bytes, aligned to `al`: its block, or the piece ends; `ref` runs the code after a refusal. -/
+theorem AtCall.rustAllocR {A : MachineState → Prop} {Sr i : Nat} (hra : RustAllocSpec c.rt Sr) (hSr : Fits c Sr) (he : OEntry c) (h0 : Reaches s st) (H : AtCall k c lines bl sp' pf' pv σc rustAllocLabel (i + 1) st) {n al : Nat}
+    (hn : (reg st.data .rdi).toNat = n) (hal : (reg st.data .rsi).toNat = al) (hpw : PowTwo al) (hpos : 0 < n) (hi : (i, some rustAllocLabel) ∈ callsIn openCode 0 openCode.length)
+    (ref : ∀ st' σ', AtL k c lines bl sp' pf' pv σ' (i + 1) st' → reg st'.data .rax = 0 → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) →
+      Eventually (step1 Host.exe) (fun st2 ↦ ProverAsm.Contract.Prove.Cut.RefusedExit st2 ∧ Reaches st' st2) st')
     (cont : ∀ st' σ', AtL k c lines ((reg st'.data .rax, n) :: bl) sp' pf' pv σ' (i + 1) st' → reg st'.data .rax ≠ 0 → (reg st'.data .rax).toNat % al = 0 → Kp c σc [(0, 16)] (fun _ ↦ False) (fun _ ↦ False) σ' st st' →
       BlSame bl st.data.dmem st'.data.dmem → Reaches s st' → Eventually (step1 Host.exe) (OutL k s A) st') : Eventually (step1 Host.exe) (OutL k s A) st := by
   obtain ⟨hpre, hcr, -⟩ := H.run.callPre he H.rsp H.df hSr
@@ -223,14 +223,19 @@ theorem AtCall.rustAlloc {A : MachineState → Prop} {Sr i : Nat} (hra : RustAll
   rw [hn, hal] at ha
   rcases ha with ⟨e0, hl⟩ | ⟨hne, hH, hal', hl⟩
   · have H' := H.back he h1 h3' (fun q hq ↦ hq.elim False.elim False.elim) (a2 hl)
-    refine ((H'.go hp he [] [] (fun _ ↦ 0) (Host.addrOf (k + e)).toBitVec (known := (.rax, .lit 0) :: kn) (walkOk.ex hw) trivial trivial (ap_ro (by simp)) ⟨e0, hkn st' hr⟩ trivial trivial trivial trivial ⟨rfl, trivial⟩
-      ⟨(fun q h ↦ absurd h.choose_spec.1 List.not_mem_nil), trivial⟩ ⟨fun st2 W _ ↦ .done _ ⟨.inl ⟨W.stop.1, ?_⟩, W.reach⟩, trivial⟩ :
-        Eventually (step1 Host.exe) (fun st2 ↦ ProverAsm.Contract.Prove.Cut.RefusedExit st2 ∧ Reaches st' st2) st')).mono fun st2 ⟨g1, g2⟩ ↦ .inr ?_
-    · rw [W.regs (.rdi, .lit v) (List.mem_singleton_self _)]
-      exact hv
-    · exact .inl (stop_lib (mem_libs hi rfl) h0 H.pc H.ret hre h1 h2 e0 g2 g1)
+    exact (ref st' σ' H' e0 hr).mono fun st2 ⟨g1, g2⟩ ↦ .inr (.inl (stop_lib (mem_libs hi rfl) h0 H.pc H.ret hre h1 h2 e0 g2 g1))
   · obtain ⟨b1, b2, -⟩ := a3 _ _ hne hH hl
     exact cont st' σ' (H.back he h1 h3' (fun q hq ↦ hq.elim False.elim False.elim) b2) hne hal' ⟨hr, h3'⟩ ((⟨hr, h3'⟩ : Kp ..).bl he H.run (fun _ h ↦ h) fun _ _ _ _ ↦ ⟨id, id⟩) (h0.trans hre)
+
+/-- **A call of `__rust_alloc`** of `n` bytes, aligned to `al`: its block, or the piece ends. -/
+theorem AtCall.rustAlloc {A : MachineState → Prop} {Sr i : Nat} (hra : RustAllocSpec c.rt Sr) (hSr : Fits c Sr) (hp : Placed openCode k) (he : OEntry c) (h0 : Reaches s st) (H : AtCall k c lines bl sp' pf' pv σc rustAllocLabel (i + 1) st) {n al : Nat}
+    (hn : (reg st.data .rdi).toNat = n) (hal : (reg st.data .rsi).toNat = al) (hpw : PowTwo al) (hpos : 0 < n) (hi : (i, some rustAllocLabel) ∈ callsIn openCode 0 openCode.length) {cuts : List Nat} {e v : Nat} (hv : (BitVec.ofNat 64 v) ≠ 0)
+    {kn : List (Reg64 × Sym)} (hkn : ∀ st' : MachineState, (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → AllOf (fun p ↦ reg st'.data p.1 = p.2.eval (VEnv st'.data c.dc [] [] (fun _ ↦ 0) (Host.addrOf (k + e)).toBitVec)) kn)
+    (hw : walkOk cuts (i + 1) (vS [] [] ((.rsp, .ptr 0 16) :: (.rax, .lit 0) :: kn) []) [] [toErr e v] = true)
+    (cont : ∀ st' σ', AtL k c lines ((reg st'.data .rax, n) :: bl) sp' pf' pv σ' (i + 1) st' → reg st'.data .rax ≠ 0 → (reg st'.data .rax).toNat % al = 0 → Kp c σc [(0, 16)] (fun _ ↦ False) (fun _ ↦ False) σ' st st' →
+      BlSame bl st.data.dmem st'.data.dmem → Reaches s st' → Eventually (step1 Host.exe) (OutL k s A) st') : Eventually (step1 Host.exe) (OutL k s A) st :=
+  H.rustAllocR hra hSr he h0 hn hal hpw hpos hi (fun st' σ' H' e0 hr ↦ H'.go hp he [] [] (fun _ ↦ 0) (Host.addrOf (k + e)).toBitVec (known := (.rax, .lit 0) :: kn) (walkOk.ex hw) trivial trivial (ap_ro (by simp)) ⟨e0, hkn st' hr⟩ trivial trivial trivial
+    trivial ⟨rfl, trivial⟩ ⟨(fun q h ↦ absurd h.choose_spec.1 List.not_mem_nil), trivial⟩ ⟨fun st2 W _ ↦ .done _ ⟨.inl ⟨W.stop.1, by rw [W.regs (.rdi, .lit v) (List.mem_singleton_self _)]; exact hv⟩, W.reach⟩, trivial⟩) cont
 
 /-! ## An element of a block is sent -/
 
