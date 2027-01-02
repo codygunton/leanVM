@@ -20,7 +20,7 @@ set_option linter.unusedSectionVars false
 
 /-- The tables of the three callees are in the file. -/
 theorem run_tables : (∀ t ∈ scaledTables, t ∈ proveImageAll.tables ∧ 0 < t.2.length) ∧ (∀ t ∈ powersTables, t ∈ proveImageAll.tables ∧ 0 < t.2.length) ∧
-    (ProverAsm.Statement.Keccak.rcLabel, ProverAsm.Statement.Keccak.rcBytes) ∈ proveImageAll.tables ∧ ProverAsm.Statement.Keccak.rcBytes.length = 192 := by decide +kernel
+    (ProverAsm.Statement.Keccak.rcLabel, ProverAsm.Statement.Keccak.rcBytes) ∈ proveImageAll.tables ∧ (".LCPI334_0", 16) ∈ proveImageAll.aligns ∧ ProverAsm.Statement.Keccak.rcBytes.length = 192 := by decide +kernel
 
 section
 variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {cold : Option Nat} {T : Nat} {pool wp tb cell : BitVec 64} {offS : Nat} {sc : Scratches} {ebl kbl : List HeapBlock} {mx : MachineData}
@@ -46,14 +46,12 @@ theorem fixed_got {ts : List (BitVec 64 × Nat)} (hm : ∀ r ∈ ts, r ∈ prove
 
 /-- **What the three callees of the stretch read** is there. -/
 theorem run_ro : RunRo S σ' T' pool' wp' tb cell sc' own [] (atEntry mx m) := by
-  obtain ⟨t1, t2, t3, t4⟩ := run_tables
+  obtain ⟨t1, t2, t3, ta, t4⟩ := run_tables
   have r1 := C.table_regions t1
   have r2 := C.table_regions t2
   have t5 := C.file.table _ t3
   refine ⟨⟨C.image_ro r1, C.tables_at t1, ?_, C.fixed_got r1⟩, ⟨C.image_ro r2, C.tables_at t2, C.fixed_got r2⟩, C.image_ro fun r hr ↦ ?_, t5.1⟩
-  · have := (C.file.table _ (t1 _ List.mem_cons_self).1).2
-    have e : ProverAsm.Statement.tableAlign ".LCPI334_0" = 16 := by decide +kernel
-    rwa [e] at this
+  · exact C.link.align _ ta
   · obtain rfl := List.mem_singleton.mp hr
     have := table_fixed t3
     rw [t4] at this
