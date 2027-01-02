@@ -264,7 +264,18 @@ theorem host_errnoGot : gotAddr "__errno_location" = 0xA068#64 :=
   (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 _ 0xA068 (by decide +kernel))).trans (by decide)
 
 /-- No directive is at address `0` but the first ones, `SCRATCH`'s label among them. -/
-theorem host_addr_ne : ∀ k < Host.prog.length, 8 ≤ k → Host.addrOf k ≠ 0 := by decide +kernel
+theorem host_addr_ne : ∀ k < Host.prog.length, 8 ≤ k → Host.addrOf k ≠ 0 := by
+  -- The sizes before a directive grow with it: the ends decide it, and no address is computed for each `k`.
+  have h8 : 0 < Host.exe.startAddr.toBitVec.toNat + Host.exe.sizeBefore 8 := by decide +kernel
+  have hno : Host.exe.startAddr.toBitVec.toNat + Host.exe.sizeBefore Host.exe.program.length < 2 ^ 64 := by
+    decide +kernel
+  intro k _ hk h
+  have hm := Host.exe.sizeBefore_mono hk
+  have ht := NativeRustc.ElfWitness.sizeBefore_le_total Host.exe k
+  have h0 := congrArg (·.toBitVec.toNat) h
+  change (Host.exe.startAddr + Int64.ofNat (Host.exe.sizeBefore k)).toBitVec.toNat = 0 at h0
+  rw [NativeRustc.ElfWitness.int64_add_ofNat_toNat_eq (by omega)] at h0
+  omega
 
 theorem host_topo : addrOf topologyLabel = topoW := by
   have := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.1 0 (by decide)
