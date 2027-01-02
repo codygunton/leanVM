@@ -104,11 +104,11 @@ def headEnv (c : Call) (d : MachineData) : Env :=
 end DispSite
 
 /-- A site's head walk (the kit's `HeadCode`). -/
-abbrev HeadCode [Kraken.Labels] (code : List Directive) (K : DispSite) (rs : List (Reg64 × Sym)) :=
+abbrev HeadCode [Host] (code : List Directive) (K : DispSite) (rs : List (Reg64 × Sym)) :=
   ProverX64V3Clmul.DispKit.HeadCode code K.kit rs
 
 /-- A site's walks on the pool's path (the kit's `DispCode`). -/
-abbrev DispCode [Kraken.Labels] (code : List Directive) (K : DispSite) :=
+abbrev DispCode [Host] (code : List Directive) (K : DispSite) :=
   ProverX64V3Clmul.DispKit.DispCode code K.kit
 
 /-- A site's inline path and clear (the kit's `InlCode`). -/

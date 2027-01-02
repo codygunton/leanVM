@@ -79,7 +79,7 @@ omit H in
 private theorem closure_noData : noData ProverX64V3Clmul.Pool.ParallelPoolClosure02.code = true := by decide +kernel
 
 /-- **A possible run of the masked host is one of the first host.** -/
-theorem runsBy_unmask {R : MachineState → Prop} {s s' : MachineState} (h : RunsBy (@Host.exe (H.mask N)) R s s') : RunsBy Host.exe R s s' := by
+theorem runsBy_unmask {R : MachineState → Prop} {s s' : MachineState} (h : @RunsBy (H.mask N) (@Host.exe (H.mask N)) R s s') : RunsBy Host.exe R s s' := by
   induction h with
   | refl a => exact .refl a
   | step h1 h2 h3 _ ih =>

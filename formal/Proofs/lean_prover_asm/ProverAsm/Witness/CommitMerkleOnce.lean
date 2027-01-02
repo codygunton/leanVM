@@ -232,14 +232,14 @@ theorem callerMem_merkle (hvt : VtablesAt dm transformVtables) :
 
 /-- **The Merkle sink's job meets `transform`'s preconditions off the hole**, in a program `exe` whose sink code
 realizes the claims' steps for the calls whose stacks are off the hole (`hsink`). -/
-theorem transform_preOnce_merkle (exe : Executable) (Ss : Nat) (L : DataMem → List (BitVec 64 × Nat))
+theorem transform_preOnce_merkle [H : Host] (hl : @instLabelsOfHost H = labels) (exe : Executable) (Ss : Nat) (L : DataMem → List (BitVec 64 × Nat))
     (O : List (BitVec 64 × Nat)) (hLa : ∀ d, AlignedWords (L d)) (hOa : AlignedWords O)
     (hmodel : SinkStepsRealized exe rt (2 ^ 64) aTr.sink jM JM HM 1 2 aTr.firstRow (aTr.blockLog 1) blkM L O
       (Ctx.mStepsL (cstep cxW pM wBase wUptr 2 0 ArenaM (fun _ ↦ aM)) 0) l0
       (jM.Ready aTr.firstRow aTr.windowRows (aTr.blockLog 1) blkM) (MerkleSame pM ArenaM FreeM))
     (hsink : SinkAdmissibleOnce InHole (dispatchRo 1) exe rt Ss 1 aTr jM JM HM) :
     TransformPreOnce InHole exe rt 0 Ss σ 1 0x4000 0x5000 0x6000 scr aTr jM JM HM sTr := by
-  have hpre := transform_pre_merkle exe (2 ^ 64) L O hLa hOa hmodel
+  have hpre := transform_pre_merkle hl exe (2 ^ 64) L O hLa hOa hmodel
   have hs : StackOk sTr 0 := hpre.2.2.1.1
   have hvt : VtablesAt dm transformVtables := by
     obtain ⟨-, -, -, -, -, -, -, -, -, hvt, -⟩ := id hpre

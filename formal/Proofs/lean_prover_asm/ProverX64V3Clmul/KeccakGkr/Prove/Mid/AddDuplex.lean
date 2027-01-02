@@ -150,7 +150,7 @@ end
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **After `duplex`** (`c1608`): the accumulators freed, the transcript's sponge `duplexed`, four
 scalars having waited, no grind's challenge, region `8` the table. -/
