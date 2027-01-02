@@ -394,7 +394,12 @@ theorem Now.bytecodeRo : ∀ q', InRange (BitVec.ofNat 64 (stackArg (mE d W z ps
   rw [P.argWord 4 0x101000 (by decide) rfl (by decide), show (argsE W ps sp).L.bytecode.length = 32 from P.vals.honest.code_length] at hq
   have hq := (NativeRustcX64.Sym.inRange_iff (by decide)).mp hq
   have hq : 0x101000 ≤ q'.toNat ∧ q'.toNat < 0x101000 + 256 := hq
-  refine ⟨fun ⟨r, hr, hx⟩ ↦ ?_, ProverAsm.Witness.TwoState.free_ro P.proc.hF (.inl ⟨by omega, by omega⟩)⟩
+  refine ⟨fun ⟨r, hr, hx⟩ ↦ ?_, fun h ↦ ?_⟩
+  swap
+  · rcases ProverAsm.Witness.TwoState.ro_at P.proc.hF h with h | ⟨_, -, h⟩
+    · omega
+    · have := ProverAsm.Witness.TwoState.win_low P.proc.hF h
+      omega
   have st : Fix r := by
     rcases List.mem_append.mp hr with hr | hr
     · exact fix_ro r (List.mem_append_left _ hr)

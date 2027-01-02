@@ -285,15 +285,15 @@ theorem malloc_sites : (45, some "malloc@GOTPCREL") ∈ callsIn balanceCode 0 ba
 /-- **`leaf::layout` returns**, or ends at a refused allocation: from its code and that of its sort. -/
 theorem leafLayout_of {S0 Sw offS S : Nat} (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hS : S0 + 23488 ≤ S) : LeafLayoutOr AllocAbort c.rt S := by
   obtain ⟨-, -, hcp, -, -, -, hmal, hcal, -, -, hfr, -⟩ := hB.contracts.1
-  obtain ⟨_, a0⟩ := placed_at hB (d := 0) (i := 62) rfl rfl
-  obtain ⟨_, a1⟩ := placed_at hB (d := 13) (i := 55) rfl rfl
-  obtain ⟨_, a2⟩ := placed_at hB (d := 13) (i := 59) rfl rfl
-  obtain ⟨_, a3⟩ := placed_at hB (d := 13) (i := 62) rfl rfl
-  obtain ⟨_, a4⟩ := placed_at hB (d := 13) (i := 61) rfl rfl
-  obtain ⟨_, a5⟩ := placed_at hB (d := 13) (i := 60) rfl rfl
-  obtain ⟨_, a6⟩ := placed_at hB (d := 13) (i := 56) rfl rfl
-  obtain ⟨_, a7⟩ := placed_at hB (d := 13) (i := 57) rfl rfl
-  obtain ⟨_, a8⟩ := placed_at hB (d := 13) (i := 58) rfl rfl
+  obtain ⟨_, a0⟩ : ∃ k, Placed ProverX64V3Clmul.Bus.LeafLayout.code k := placed_at hB (d := 0) (i := 62) rfl rfl
+  obtain ⟨_, a1⟩ : ∃ k, Placed ProverX64V3Clmul.Verifier.MultilinearStackOffsets.code k := placed_at hB (d := 13) (i := 55) rfl rfl
+  obtain ⟨_, a2⟩ : ∃ k, Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure04.code k := placed_at hB (d := 13) (i := 59) rfl rfl
+  obtain ⟨_, a3⟩ : ∃ k, Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Vec.code k := placed_at hB (d := 13) (i := 62) rfl rfl
+  obtain ⟨_, a4⟩ : ∃ k, Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure06.code k := placed_at hB (d := 13) (i := 61) rfl rfl
+  obtain ⟨_, a5⟩ : ∃ k, Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure05.code k := placed_at hB (d := 13) (i := 60) rfl rfl
+  obtain ⟨_, a6⟩ : ∃ k, Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure0.code k := placed_at hB (d := 13) (i := 56) rfl rfl
+  obtain ⟨_, a7⟩ : ∃ k, Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure02.code k := placed_at hB (d := 13) (i := 57) rfl rfl
+  obtain ⟨_, a8⟩ : ∃ k, Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure03.code k := placed_at hB (d := 13) (i := 58) rfl rfl
   exact ProverAsm.Bus.X64.LeafLayout.leafLayout_abort a0 a1 a2 a3 a4 a5 a6 a7 a8 hmal hcal hfr (hcp.up (S' := S0 + 1280) (by omega)) (by omega) (by omega) (by omega)
 
 /-- **From the entry to the drawn challenges** (directives 0 to 776), or a refused allocation: of the bytecode's columns or of the weights, or inside `leaf::layout`. -/

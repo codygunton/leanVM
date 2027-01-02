@@ -149,7 +149,7 @@ theorem lent_of (hE : AtEntry c) (b : Body c σ' lines own 8 m) (hS : 2464 ≤ c
 theorem depth_small {rt : Runtime} {S : Nat} {σ : RtState} {m : MachineData} {p : BitVec 64} {b : LeavesBufs} {l : LeafVecs} (hR : RtPre rt S σ m) (h : LeavesAt m.dmem p b l) (hb : ∀ x ∈ b.blocks, x ∈ σ.live) :
     LeanVM.log2Ceil l.values.length ≤ 56 := by
   obtain ⟨⟨⟨⟨cap, c1, -, -, hle, -⟩, -⟩, c2⟩, -⟩ := h
-  have e : cap = b.values.2 := c1.2.symm.trans c2.2
+  have e : cap = b.values.2 := (ProverAsm.Bus.X64.wordAt_of_usizeAt c1).2.symm.trans (ProverAsm.Bus.X64.wordAt_of_usizeAt c2).2
   refine ProverAsm.Bus.X64.LayoutOf.log2Ceil_le_of_le ?_
   rcases Nat.eq_zero_or_pos b.values.2 with h0 | h0
   · omega
