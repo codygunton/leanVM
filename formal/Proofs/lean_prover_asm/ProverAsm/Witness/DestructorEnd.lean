@@ -3,6 +3,7 @@ module
 public import Bridge.ProverAsm.Statement.Runtime.SetupEnds
 public import Elf.X64.HostExt
 public import ProverAsm.Runtime.LibcWitness.PairJob
+public import ProverAsm.Runtime.X64.Cause.Library
 import ProverAsm.Runtime.LibcWitness.States
 import ProverAsm.Heavy
 
@@ -14,6 +15,7 @@ glibc's `calloc` has no memory for the record. Each other call does not come bac
 
 - `refused_ends`: a call of `__cxa_thread_atexit_impl` with 8 bytes of stack ends at `DtorNoMemory`.
 - `refused_spec`: so this library meets `CxaThreadAtexitSpec`, and no call of it returns.
+- `refused_answers`: each answer is as `RecordAnswers` says.
 - `refused_text`, `refused_live`: it has the two properties that an end theorem asks for.
 - `dtorNoMemory_reached`: a call that the contract covers reaches the end, in a state with two threads (`pairRt`): the dispatcher calls, and the pool's worker is alive.
 -/
@@ -109,6 +111,18 @@ theorem refused_ends {m : MachineData} {S : Nat} (hs : StackOk m S) (h8 : 8 ≤ 
     bv_omega
   · exact absurd refused_atexit h
 
+/-- **Each answer to a call of `__cxa_thread_atexit_impl` is as `RecordAnswers` says**: the end of the process at `abort`. -/
+theorem refused_answers {rt : Runtime} {S : Nat} (h8 : 8 ≤ S) : Cause.RecordAnswers rt S where
+  entry := refused_entry List.mem_cons_self
+  ans σ m h _ _ _ t ht := by
+    have hs := h.1
+    rcases ht with ⟨-, rfl⟩ | ⟨h, -⟩
+    · refine .inr ⟨refused_abort.symm, ?_⟩
+      have := hs.1; have := hs.2.1
+      show (rspOf m - 8#64).toNat < _
+      bv_omega
+    · exact absurd refused_atexit h
+
 /-- **This library meets the contract.** -/
 theorem refused_spec {rt : Runtime} {S : Nat} (h8 : 8 ≤ S) : CxaThreadAtexitSpec rt S :=
   fun _ _ h _ _ ↦ (refused_ends h.1 h8).mono fun _ ↦ .inr
@@ -185,7 +199,7 @@ theorem refusedWords_apart : refusedWords.Pairwise fun x y ↦ ∀ i < 8, ¬ InR
   exact List.pairwise_map.1 h
 
 /-- **The end is reached, with two threads**: on one host a library with an answer for each call meets the contract, and a call that the contract covers, in a state that names a second live thread, ends at the named end. -/
-theorem dtorNoMemory_reached : ∃ (_ : Host) (rt : Runtime) (σ : RtState) (m : MachineData), TextOk ∧ Host.library.Live ∧ m.fsBase = Host.tp ∧ CxaThreadAtexitSpec rt 16 ∧ RtPre rt 16 σ m ∧ CallRule m ∧
+theorem dtorNoMemory_reached : ∃ (_ : Host) (rt : Runtime) (σ : RtState) (m : MachineData), TextOk ∧ Host.library.Live ∧ m.fsBase = Host.tp ∧ CxaThreadAtexitSpec rt 16 ∧ Cause.RecordAnswers rt 16 ∧ RtPre rt 16 σ m ∧ CallRule m ∧
     (σ.tls 0 ≠ 0 ∧ σ.tls 1 ≠ 0 ∧ σ.tls 0 ≠ σ.tls 1) ∧ reg m .rdx = (Kraken.label! dsoHandleWordLabel).toBitVec ∧ Eventually (step1 Host.exe) (DtorNoMemory m) ⟨m, Kraken.label! "__cxa_thread_atexit_impl"⟩ := by
   have hW := words_at refusedWords_apart
   have hst : StackOk refusedData 16 := ⟨by decide, by decide, fun i hi ↦ by
@@ -204,7 +218,7 @@ theorem dtorNoMemory_reached : ∃ (_ : Host) (rt : Runtime) (σ : RtState) (m :
     intro l hl; rw [refused_got l hl]; exact this l hl
   have h0 := hW (0x100010#64, 0x120010#64) List.mem_cons_self
   have own : ∀ p, InRange 0x100010#64 8 p → 0x100010 ≤ p.toNat := fun p hp ↦ by unfold InRange at hp; bv_omega
-  refine ⟨refusedHost, pairRt, ⟨InRange 0x100010#64 8, [], pairTls, pairThr, fun _ ↦ 0⟩, refusedData, refused_text, refused_live, rfl, refused_spec (by decide), ⟨hst, ⟨rfl, rfl, rfl, h0⟩,
+  refine ⟨refusedHost, pairRt, ⟨InRange 0x100010#64 8, [], pairTls, pairThr, fun _ ↦ 0⟩, refusedData, refused_text, refused_live, rfl, refused_spec (by decide), refused_answers (by decide), ⟨hst, ⟨rfl, rfl, rfl, h0⟩,
     ⟨fun _ h ↦ (nomatch h), List.Pairwise.nil, fun _ h ↦ (nomatch h)⟩, ?_, ⟨fun l hl' ↦ ⟨?_, ?_, ?_⟩, fun _ h ↦ (nomatch h), ?_⟩, ?_⟩, ⟨by decide, rfl⟩, ⟨by decide, by decide, by decide⟩, rfl, refused_ends hst (by decide)⟩
   · intro p hp ho
     have h1 := own p ho
