@@ -167,13 +167,14 @@ def Views (own : List (BitVec 64 × Nat)) (W : Witness) (q : BitVec 64) (a : Bal
       | some p => a.colBufs.getD i 0 = off q (8 * p.index)
       | none => Held own (a.colBufs.getD i 0) (8 * (a.cols.getD i []).length)
 
-/-- **The commitment that the opening takes**, still there: the stack `q` in its `Vec` at 1824, with the words of the specification's stack; the `ProverData`, the out-of-domain claim and the sizes at 2192; their
+/-- **The commitment that the opening takes**, still there: the stack `q` in its `Vec` at 1824, with the words of the specification's stack, whole lanes as many as the layout has, so each column that the layout places is in the buffer; the `ProverData`, the out-of-domain claim and the sizes at 2192; their
 buffers held; and the plan that the `ProverData` was made with, for `T` threads (`DataBacking`), from which the opening rebuilds rows. -/
 def CommitmentKept (own : List (BitVec 64 × Nat)) (T : Nat) (x : ProverAsm.Statement.Input) (W : Witness) (z : List E × E) (mx : MachineData) (q : BitVec 64) (stack : List K) (bufs : DataBufs) (zb : BitVec 64)
     (m : MachineData) : Prop :=
   ProverAsm.Model.OrchA.StackCut stack.toArray W.stack W.layout.stackLog ∧ VecKAt m.dmem (xf mx 1824) q stack ∧ Held own q (8 * stack.length) ∧
     ProverAsm.Contract.Whir.CommittedAt m.dmem (xf mx 2192) bufs W.layout.stackLog x.rho stack zb z.1 z.2 ∧ Held own zb (24 * z.1.length) ∧ (∀ b ∈ dataBlocks bufs m.dmem (xf mx 2192), b ∈ own) ∧
-    Deployment.C4.Target.DataBacking m.dmem (xf mx 2192) T W.layout.stackLog x.rho stack
+    Deployment.C4.Target.DataBacking m.dmem (xf mx 2192) T W.layout.stackLog x.rho stack ∧
+    stack.length = W.layout.stackLanes * 2 ^ (W.layout.stackLog - 6)
 
 /-! ### The words of the frame that the code after the bus reads -/
 
@@ -192,8 +193,9 @@ def LiveBlocks.all (b : LiveBlocks) (n : Nat) : List (BitVec 64 × Nat) := (b.sp
 open ProverX64V3Clmul.DropGlue (vecFree vecVecFree vecVecReads VecOk) in
 /-- **The words of the frame that the code from the bus to the return still reads**, and that no other clause of a cut names, for the call entered at `mx`:
 
-- `spans`, `slices`: the tables' spans, the slices of the columns, and their number;
-- `owners`, `columns`, `layout`: the three owners' `Vec`s, the two `Vec`s of virtual columns and the `Layout`, each with the blocks that its drop frees. The `Layout` is the witness's;
+- `spans`, `slices`, `aligned`: the tables' spans, the slices of the columns, whose array is aligned, and their number;
+- `owners`, `columns`, `layout`: the three owners' `Vec`s, the two `Vec`s of virtual columns and the `Layout`, each with the blocks that its drop frees. The `Layout` is the one that `layout_of` makes for the witness (`layoutOf_live`): its
+  placements are the witness's, but it has none for a column on a slot of `q_keccak` (`stackedPlacements`);
 - `virtual`: a column that is not committed has a block of its own among `columns`;
 - `shape`: the three numbers that `Witness::from_committed` takes;
 - `input`: the limbs of the public input, `result`: the result's address;
@@ -201,17 +203,30 @@ open ProverX64V3Clmul.DropGlue (vecFree vecVecFree vecVecReads VecOk) in
 structure LiveWords [Kraken.Labels] (own others : List (BitVec 64 × Nat)) (x : ProverAsm.Statement.Input) (W : Witness) (a : BalanceArgs) (mx : MachineData) (b : LiveBlocks) (m : MachineData) : Prop where
   spans : WordAt m.dmem (xf mx 96) 8 b.spans.toNat ∧ PairsAt m.dmem b.spans ProverAsm.Model.Bus.Balance.tableSpans
   slices : WordAt m.dmem (xf mx 120) 8 b.slices.toNat ∧ WordAt m.dmem (xf mx 144) 8 a.cols.length ∧ ColsAt m.dmem b.slices a.colBufs a.cols
+  aligned : b.slices.toNat % 8 = 0
   owners : b.owners.map (·.1) = (List.range 3).flatMap fun s ↦ vecFree m.dmem (xf mx (1264 + 24 * s))
   columns : b.columns.map (·.1) = vecVecFree m.dmem (xf mx 1848) ++ vecVecFree m.dmem (xf mx 1872) ∧ VecOk m.dmem (xf mx 1848) ∧ VecOk m.dmem (xf mx 1872) ∧
     ∀ r ∈ vecVecReads m.dmem (xf mx 1848) ++ vecVecReads m.dmem (xf mx 1872), ∃ c ∈ b.columns, Shim.Drop.Within r.1 r.2 c.1 c.2
   virtual : ∀ i < a.cols.length, W.layout.placements.getD i none = none → (∃ n, (a.colBufs.getD i 0#64, n) ∈ b.columns) ∧
     ∀ j < i, W.layout.placements.getD j none = none → a.colBufs.getD j 0#64 ≠ a.colBufs.getD i 0#64
-  layout : ProverAsm.Contract.Bus.Callees.LayoutIn m.dmem (xf mx 1896) b.layout b.L ∧ b.L.placements = W.layout.placements ∧ b.L.taus.toList = W.layout.tableLogHeights ∧ b.L.rows.toList = W.rows
+  layout : ProverAsm.Contract.Bus.Callees.LayoutIn m.dmem (xf mx 1896) b.layout b.L ∧ b.L.placements = ProverAsm.Model.Witness.Columns.stackedPlacements W.layout ∧ b.L.taus.toList = W.layout.tableLogHeights ∧ b.L.rows.toList = W.rows
   shape : WordAt m.dmem (xf mx 2112) 8 (ProverAsm.Model.Orch.shape (W.rows.getD LeanVM.Protocol.Verifier.opKeccak 0)).nLog ∧ WordAt m.dmem (xf mx 2120) 8 (ProverAsm.Model.Orch.shape (W.rows.getD LeanVM.Protocol.Verifier.opKeccak 0)).depth ∧
     WordAt m.dmem (xf mx 2128) 8 (W.rows.getD LeanVM.Protocol.Verifier.opKeccak 0)
   input : ∀ p ∈ [(912, 0), (1336, 1), (128, 3), (904, 4)], WordAt m.dmem (xf mx p.1) 8 ((ProverAsm.Statement.publicInputWords x.input).getD p.2 0)
   result : WordAt m.dmem (xf mx 1816) 8 (reg mx .rdi).toNat
   held : (∀ c ∈ b.all a.cols.length, c ∈ own) ∧ (b.all a.cols.length).Nodup ∧ others.Nodup ∧ ∀ c ∈ others, c ∉ b.all a.cols.length
+
+/-- **The model's `Layout` of a witness meets the clause `layout` of `LiveWords`**: `layout_of`, at the witness's sizes and rows. -/
+theorem layoutOf_live {prog : LeanIsaProgram} {input : PublicInput} {t : LeanVM.Semantics.Execution prog} {W : Witness} (hW : witness? prog input t = some W) :
+    let L := ProverAsm.Model.Layout.layoutOf W.layout.logBytecode W.layout.logMemory (ProverAsm.Model.OrchA.rowsVec W.rows)
+    L.placements = ProverAsm.Model.Witness.Columns.stackedPlacements W.layout ∧ L.taus.toList = W.layout.tableLogHeights ∧ L.rows.toList = W.rows := by
+  have h := ProverAsm.Model.OrchA.buildLayout_of_witness hW
+  obtain ⟨hlen, hm, -⟩ := ProverAsm.Model.Layout.buildLayout_some h
+  have hr := ProverAsm.Model.OrchA.toList_rowsVec hlen
+  rw [← hr] at h
+  obtain ⟨h1, -, -, -, h5, -⟩ := ProverAsm.Model.Layout.layoutOf_eq h
+  rw [hm]
+  exact ⟨h5, h1, hr⟩
 
 /-- **The blocks that the opening takes**, at the state `m`: the transcript's, the commitment's, and each held block at the stack `q` or at the out-of-domain point `zb`. -/
 def takenLater (own : List (BitVec 64 × Nat)) (h : ProverAsm.Statement.TranscriptTier.PsHeap) (bufs : DataBufs) (q zb : BitVec 64) (mx m : MachineData) : List (BitVec 64 × Nat) :=
@@ -313,6 +328,7 @@ theorem busStart_unique {x : ProverAsm.Statement.Input} {W W' : Witness} {z z' :
 
 #guard_axioms viewHandoff_of
 #guard_axioms busStart_unique
+#guard_axioms layoutOf_live
 #guard_axioms BusStart.honest
 #guard_axioms balance_stack
 #guard_axioms runJob_allocs
