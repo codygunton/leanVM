@@ -74,7 +74,7 @@ public theorem final [Host] {c : TCall} {k Sr : Nat} {σ' : RtState} {lines : Na
       rw [show reg st4.data .rdi = BitVec.ofNat 64 8 from tmpl_reg hl4 (show wNull.S0.reg .rdi = some (.lit 8) by decide +kernel)]
       decide)
     exact refused_malloc (i := 5077) (by decide) hx (hl1.2.2.2 ▸ a2.answered (· = 0) h0 st4 r4)
-  obtain ⟨h0, rfl⟩ | ⟨-, -, rfl⟩ := hown
+  obtain ⟨h0, rfl⟩ | ⟨-, hal, rfl⟩ := hown
   · have h := hl3.2.1.1
     change CmpOp.eq.apply .W64 (BinOp.and.apply .W64 (reg st2.data .rax) (reg st2.data .rax)) (BitVec.ofNat 64 0) = false at h
     rw [zero64] at h
@@ -105,7 +105,7 @@ public theorem final [Host] {c : TCall} {k Sr : Nat} {σ' : RtState} {lines : Na
     rw [List.append_nil, List.append_assoc]
     exact List.perm_middle
   have hB := hF.body.stay he H s (k5.perm hpm) fun _ hb ↦ List.mem_append_right _ hb
-  refine ⟨by decide, rfl, sent_zero h.run, hF.stay hB s h6.le hl.le fun _ hb ↦ List.mem_append_left _ (List.mem_append_left _ hb), ⟨?_, ?_, ?_, ?_⟩, rg5 (v := .lit 0) (by decide +kernel),
+  refine ⟨by decide, rfl, sent_zero h.run, hF.stay hB s h6.le hl.le fun _ hb ↦ List.mem_append_left _ (List.mem_append_left _ hb), ⟨hal 3 (by decide) (by decide), ?_, ?_, ?_, ?_⟩, rg5 (v := .lit 0) (by decide +kernel),
     rg5 (v := .var 20) (by decide +kernel), rg5 (v := .var 19) (by decide +kernel), fun _ hj ↦ absurd hj (Nat.not_lt_zero _)⟩
   · have := tw5 (o := 32) (v := .bin .add .W64 (.var 21) (.label inTaskDtpoffLabel)) (by decide +kernel)
     exact (congrArg (fun x : BitVec 64 ↦ WordAt st5.data.dmem (gf c.m0 32) 8 x.toNat) (add64 c.tb (addrOf inTaskDtpoffLabel))).mp this

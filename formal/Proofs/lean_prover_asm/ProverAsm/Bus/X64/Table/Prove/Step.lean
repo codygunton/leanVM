@@ -107,7 +107,7 @@ theorem Words2.stay [Kraken.Labels] (h : Words2 c m) (s : Stay c L bs m m') (hc 
   ⟨s.word hc (by decide) h.inTask, s.word hc (by decide) h.fs, s.word hc (by decide) h.last, h.zeta.stay s hz⟩
 
 theorem WordsC.stay [Kraken.Labels] {res : BitVec 64} (h : WordsC c res m) (s : Stay c L bs m m') (hc : clearAll L [32, 224, 352, 1120] = true := by decide) : WordsC c res m' :=
-  ⟨s.word hc (by decide) h.inTask, s.word hc (by decide) h.res, s.word hc (by decide) h.six, s.word hc (by decide) h.proof⟩
+  ⟨h.align, s.word hc (by decide) h.inTask, s.word hc (by decide) h.res, s.word hc (by decide) h.six, s.word hc (by decide) h.proof⟩
 
 /-- A block of the frame is one that the step leaves, or it is empty. -/
 theorem Ptrs.block_same {d d' : DataMem} {P : Ptrs} {n : Nat} (h : OwnSame bs d d') (hb : ∀ b ∈ P.blocks n, b ∈ bs) {b : BitVec 64 × Nat} (hm : b ∈ [(P.eqr.1, 24 * P.eqr.2), (P.chi, 24 * n)]) :

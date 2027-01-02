@@ -409,8 +409,9 @@ def ClaimsTo (d : DataMem) (res : BitVec 64) (dr : Driver) (cb : List ClaimBufs)
     Statement.Bus.EsAt d cb[j].1.1 (dr.chi.take (dr.tables.getD j default).tau) ∧
     BufAt d (off res (claimsBytes * j + 24)) cb[j].2 (evalsAt dr j).length ∧ Statement.Bus.EsAt d cb[j].2.1 (evalsAt dr j)
 
-/-- **The words of the loop over the claims**: `IN_TASK`'s address, the result's buffer, the number of tables, the address of the proof's `Vec`. -/
+/-- **The words of the loop over the claims**: `IN_TASK`'s address, the result's buffer, the number of tables, the address of the proof's `Vec`. The buffer is aligned for a `usize`. -/
 structure WordsC [Kraken.Labels] (c : TCall) (res : BitVec 64) (m : MachineData) : Prop where
+  align : res.toNat % 8 = 0
   inTask : FW c m 32 (c.tb + addrOf inTaskDtpoffLabel).toNat
   res : FW c m 224 res.toNat
   six : FW c m 352 6
@@ -429,12 +430,13 @@ structure ClaimCut [Kraken.Labels] (c : TCall) (i : Nat) (σ' : RtState) (lines 
   rbx : reg m .rbx = BitVec.ofNat 64 c.a.n
   claims : ClaimsTo m.dmem res d cb
 
-/-- **The values of table `i` in the buffer `ev`**, and the words that say so: its address and capacity, the number of values, the table's height. -/
+/-- **The values of table `i` in the buffer `ev`**, and the words that say so: its address and capacity, the number of values, the table's height. The buffer is aligned for a `usize`. -/
 structure EvalsHeld (c : TCall) (i : Nat) (d : Driver) (ev : BitVec 64 × Nat) (m : MachineData) : Prop where
   buf : FW c m 96 ev.1.toNat ∧ FW c m 160 ev.2
   len : FW c m 256 (evalsAt d i).length ∧ (evalsAt d i).length ≤ ev.2
   tau : FW c m 576 (d.tables.getD i default).tau
   vals : Statement.Bus.EsAt m.dmem ev.1 (evalsAt d i)
+  align : ev.1.toNat % 8 = 0
 
 /-- The blocks that the frame holds while it makes the claim of a table: those of the claims built, and the values' buffer. -/
 def evalBlocks (res : BitVec 64) (cb : List ClaimBufs) (ev : BitVec 64 × Nat) : List (BitVec 64 × Nat) := claimBlocks res cb ++ [(ev.1, 24 * ev.2)]
@@ -492,6 +494,7 @@ structure DoneCut [Kraken.Labels] (c : TCall) (σ' : RtState) (lines : Nat → B
   finals : Finals c σ' lines P d (claimBlocks res cb) sp bytes pv m
   r14 : reg m .r14 = res
   rcx : reg m .rcx = 6#64
+  align : res.toNat % 8 = 0
   claims : ClaimsTo m.dmem res d cb
 
 end

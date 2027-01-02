@@ -47,6 +47,13 @@ def copyT : Cut2 where
   labels := [(gotLabel "memcpy", 1)]
   ro := [1]
 
+/-- **The point is copied**; its buffer in R14 (ghost 20). -/
+def copiedT : Cut2 where
+  i := 5407
+  rs := [(17, 3848)]
+  regs := [(.rsp, .ptr 0 8), (.rbp, .var 18), (.r13, .var 21), (.r15, .var 22), (.rbx, .var 23), (.r14, .var 20)]
+  words := []
+
 /-- **The point's buffer was refused.** -/
 def nullT : Cut2 where
   i := 5835
@@ -66,6 +73,7 @@ def recT : Cut2 where
 
 sym_walk wSent := run code jumpTargets [5410] sentT.i sentT.S
 sym_walk wCopy := run code jumpTargets [5410, 5835] copyT.i copyT.S
+sym_walk wCopied := run code jumpTargets [5410] copiedT.i copiedT.S
 sym_walk wNull := run code jumpTargets [5410] nullT.i nullT.S
 sym_walk wRec := run code jumpTargets [5090, 5523] recT.i recT.S
 
