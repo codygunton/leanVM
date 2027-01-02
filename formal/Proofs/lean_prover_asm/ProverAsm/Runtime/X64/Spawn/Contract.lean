@@ -124,7 +124,7 @@ def GrowBytesSpecR [Host] (tr : Steps) (rt : Runtime) (S : Nat) : Prop :=
     (fun m ↦ CallOk rt S σ (bufBlk (reg m .rdx) (reg m .rsi).toNat) m ∧ OutOk σ S m (reg m .rdi) 24 ∧
       OffBlks (bufBlk (reg m .rdx) (reg m .rsi).toNat) (reg m .rdi) 24 ∧
       (reg m .rsi).toNat ≤ (reg m .rcx).toNat ∧ 0 < (reg m .rcx).toNat ∧ (reg m .rcx).toNat < 2 ^ 63)
-    (fun m m' ↦ (WordAt m'.dmem (reg m .rdi) 8 1 ∧ WordAt m'.dmem (reg m .rdi + 8#64) 8 1 ∧
+    (fun m m' ↦ (WordAt m'.dmem (reg m .rdi) 8 1 ∧ WordAt m'.dmem (reg m .rdi + 8#64) 8 1 ∧ Host.refuses ∧
         ∃ σ', Eff rt S σ σ' (InRange (reg m .rdi) 24) (bufBlk (reg m .rdx) (reg m .rsi).toNat)
           (bufBlk (reg m .rdx) (reg m .rsi).toNat) m m') ∨
       (WordAt m'.dmem (reg m .rdi) 8 0 ∧ ∃ σ' q, WordAt m'.dmem (reg m .rdi + 8#64) 8 q.toNat ∧

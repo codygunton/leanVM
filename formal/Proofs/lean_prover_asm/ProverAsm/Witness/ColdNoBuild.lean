@@ -95,7 +95,7 @@ theorem library_no_build (hb : BuildPlaced ke k1 k2 k3 k4 k5) {Sl : Nat} (hs : S
   obtain ⟨_, hq⟩ := closed_placed hb
   have e := closed_inst (H := host2) (fs := buildFns ke k1 k2 k3 k4 k5)
   have r1 := (cold_contracts_at hp current2 topology_wrap2 pool_ne2 h1 h2 h3 h5 h6 h7 off).2.1
-  have r2 := (@cold_contracts_at (closedHost (buildFns ke k1 k2 k3 k4 k5)) _ hq (by rw [e]; exact current2) (by rw [e]; exact topology_wrap2) (by rw [e]; exact pool_ne2) _ _ _ _ _ h1 h2 h3 h5 h6 h7 off).2.1
+  have r2 := (@cold_contracts_at (closedHost (buildFns ke k1 k2 k3 k4 k5)) _ hq (by rw [e]; exact current2) (by rw [e]; exact topology_wrap2) (by rw [e]; exact pool_ne2) _ _ _ _ _ h1 h2 h3 h5 h6 h7 off trivial).2.1
   obtain ⟨_, hg⟩ := lib_shut hb getenv_in (by decide +kernel)
   rw [congrFun (congrArg (@addrOf) e) workerIdDtpoffLabel] at r2
   exact ⟨B, Sw, h6, h5, r1, ⟨r2, @getenv_anyHost (closedHost (buildFns ke k1 k2 k3 k4 k5)) _ hg _ _⟩,

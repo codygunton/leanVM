@@ -195,7 +195,7 @@ theorem tags_edge (hC : C.OkW) (hac : InsIn C S m0) (hp : Placed code k) (hSb : 
     (hA : AtI k S σ m0 (hc.blocks t.slots.size) cC (PC C.rt S σ hc t m0) g st) :
     Eventually C.tr (fun st' ↦ AllocAbort st' ∨
       ∃ g', AtI k S σ m0 (hc.blocks t.slots.size) fC (FI C.rt S σ hc t m0) g' st') st := by
-  obtain ⟨hpre, h21, h58, -, h34, h37, -, hci⟩ := hA.p
+  obtain ⟨hpre, h21, h58, -, h34, h37, -, hnull, hci⟩ := hA.p
   have hB := base5_ghosts hA rfl rfl
   have hb1 : (cC.envAt k g st.data).base 1 = aOf m0 := by rw [← hB.a]; rfl
   have hr0 : (cC.envAt k g st.data).regions[0]? = some (rspOf m0 - 80#64, 88) := by
@@ -207,9 +207,12 @@ theorem tags_edge (hC : C.OkW) (hac : InsIn C S m0) (hp : Placed code k) (hSb : 
       BitVec.and_self, beq_eq_false_iff_ne] at h
     exact h
   refine At2.walkE hC.toOk hp hA (cut_in (c := cC) hC hac hpre rfl (by decide) (by decide) hB (fun b n h ↦ by cases h)) wC ⟨trivial, trivial, rfl, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hC hp hA rfl (fun i hi ↦ by rw [hB.f]; exact hac.frame hC hpre.1.1.1 hpre.1.1.2.1 (by omega))
-        hm wC_S0_rsp s181 hpc).monoR fun _ h ↦ .inl (.of_raw h.1 fun h0 ↦
-          let ⟨_, hv, hne⟩ := s181_rdi; hne ((h.2 _ hv).symm.trans h0)),
+    ⟨fun st' ⟨hm, hcs, hpc⟩ ↦ (stop_leaf hC hp hA rfl (fun i hi ↦ by rw [hB.f]; exact hac.frame hC hpre.1.1.1 hpre.1.1.2.1 (by omega))
+        hm wC_S0_rsp s181 hpc).monoR fun _ h ↦ .inl (.of_raw h.1 (fun h0 ↦
+          let ⟨_, hv, hne⟩ := s181_rdi; hne ((h.2 _ hv).symm.trans h0)) (hnull (by
+            have h := hcs.1
+            simp only [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.and_self, beq_iff_eq] at h
+            exact h))),
       fun st' ⟨hm, hcs, hpc⟩ ↦ ?_, fun st' ⟨hm, hcs, hpc⟩ ↦ ?_, trivial⟩
   · -- The old tags' capacity is `n`, never `0`.
     exfalso

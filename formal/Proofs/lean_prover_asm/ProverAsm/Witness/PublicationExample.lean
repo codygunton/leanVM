@@ -140,7 +140,7 @@ theorem runtime_at_places (hp : Placed Prove.CpuProve.code kp) (he : Placed Prov
     @RuntimeContracts (exitHost (textPlaces kp ke retAddr)) (wrt 1312) 1312 Sw EntryProve.tbP (EntryProve.tbP + addrOf workerIdDtpoffLabel) off ∧ @GetenvDbgProfSpec (exitHost (textPlaces kp ke retAddr)) (wrt 1312) 1312 := by
   obtain ⟨⟨k, C⟩, _, hg⟩ := cold_off hp he
   have e : @instLabelsOfHost (exitHost (textPlaces kp ke retAddr)) = @instLabelsOfHost host2 := mask_inst
-  obtain ⟨_, B, Sw, hB, hSw, -, hR, -⟩ := @cold_contracts (exitHost (textPlaces kp ke retAddr)) k C (by rw [e]; exact current2) (by rw [e]; exact topology_wrap2) (by rw [e]; exact pool_ne2) 0 0 (by decide) off
+  obtain ⟨_, B, Sw, hB, hSw, -, hR, -⟩ := @cold_contracts (exitHost (textPlaces kp ke retAddr)) k C (by rw [e]; exact current2) (by rw [e]; exact topology_wrap2) (by rw [e]; exact pool_ne2) 0 0 (by decide) off trivial
   obtain rfl : B = 1312 := hB
   rw [e] at hR
   exact ⟨Sw, hSw, hR, @getenv_anyHost (exitHost (textPlaces kp ke retAddr)) _ hg _ _⟩

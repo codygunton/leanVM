@@ -425,8 +425,8 @@ theorem mal_step (hp : Placed code k) (hE : E.Ok) (hpre : Pre E rt S σ0 m0) (hS
     fresh2_none (by decide), (fun q hq ↦ by cases hq), (fun q hq ↦ by cases hq),
     fun a h ↦ .inl (covered_all (ex := exOf [(.rax, 26)] []) (l := mal.dirty ++ [(0, 0, 8)] ++ [])
       (gC_gok _ _ _ _ _) (by decide +kernel) (h.elim id False.elim)), hdf2, hname, hne, ?_⟩
-  rcases hres with ⟨h0', -⟩ | ⟨hne', hH, -, hl⟩
-  · exact .inl h0'
+  rcases hres with ⟨h0', -, hr⟩ | ⟨hne', hH, -, hl⟩
+  · exact .inl ⟨h0', hr⟩
   · refine .inr ⟨σ', ⟨hpost.2.1, hpost.2.2.1, hpost.tail, fun a ha ↦ ?_, hP1.2.2.2.trans hhk⟩, hne',
       handed_up hpre hk1 hH, fun b ↦ ?_⟩
     · rcases hpost.2.2.2.2.1 a ha with h | h | h
@@ -446,11 +446,13 @@ theorem malRet_step (hstp : ∀ st, ProverAsm.Statement.AtAllocFailure st → Pr
   obtain ⟨hdf, hname, hne, hres⟩ := hA.p
   have h0 := mk_h0 hA
   refine At2.walkE hE hp hA (cut_in hE hpre hS (mk_regions hA) (by decide) (by decide) (by decide) _ more0) (cuts := [91]) (jt := jumpTable code) wMalRet ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inr (hstp _ ⟨_, by decide, hpc.1⟩ (.inr ⟨hpc.1, by rw [show reg st'.data .rdi = 1#64 from hm.regs .rdi (.lit 1) rfl]; decide⟩))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inr (hstp _ ⟨_, by decide, hpc.1⟩
+        ⟨.inr ⟨hpc.1, by rw [show reg st'.data .rdi = 1#64 from hm.regs .rdi (.lit 1) rfl]; decide⟩,
+          hres.elim And.right fun ⟨_, _, h, _⟩ ↦ absurd (of_decide_eq_true (cZero_spec (x := .var 26) hc.1).symm) h⟩)),
       fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   have h26 : g 26 ≠ 0 := fun h ↦
     absurd ((cZero_spec (x := .var 26) hc.1).trans (decide_eq_true h)) Bool.false_ne_true
-  have hb := hres.resolve_left h26
+  have hb := hres.resolve_left fun h ↦ h26 h.1
   exact hnext _ _ (step_to (B := mcp) hA hm hpc (σ := []) (p := 4) (lim := [])
     (by decide +kernel) (fresh2_none (by decide)) (fun q hq ↦ by cases hq) rfl (by decide +kernel)
     ⟨hm.df.trans hdf, hname, hne, hb.step hpre (hm.sameOutside_within hA.wf (lim := [])

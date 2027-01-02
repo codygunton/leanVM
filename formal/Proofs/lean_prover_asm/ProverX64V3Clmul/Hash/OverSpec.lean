@@ -18,7 +18,7 @@ open ProverAsm.Runtime.HashTable ProverAsm.Statement.TranscriptTier
 public section
 
 /-- `48 x`, as the code computes it. -/
-theorem mul48_eval [Host] (env : Env) (x : Sym) :
+theorem mul48_eval [Kraken.Labels] (env : Env) (x : Sym) :
     (mul48 x).eval env = BitVec.ofNat 64 48 * x.eval env := by
   show BinOp.apply .shl .W64 (BinOp.apply .add .W64 (x.eval env) (BinOp.apply .mul .W64 (x.eval env)
     (BitVec.ofNat 64 2))) (BitVec.ofNat 64 4) = _

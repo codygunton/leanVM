@@ -243,7 +243,7 @@ theorem runtime_pinned (hp : NativeRustcX64.Placed (libcOf { topology := lt, onc
       (BitVec.ofNat 64 tlsBase + addrOf workerIdDtpoffLabel) off :=
   have C := cContracts (B := B) (S := S) hp hno hc hs
   ⟨⟨hf, rfl, C.memcpy, C.memmove, C.memset, C.bcmp, C.malloc, C.calloc, C.realloc, C.memalign, C.free, C.futexWake,
-    C.tls, C.plt, C.log10, C.cxa, fun _ m _ ↦ (jumpTo_run ht m).mono fun _ h ↦ .inr (.stop ⟨"abort", by decide +kernel, h⟩), fun _ _ m _ ↦ (jumpTo_run hq m).mono fun _ h ↦ .inr (.alloc (.inl h)), drain_pinned hp hno hc hs ho,
+    C.tls, C.plt, C.log10, C.cxa, fun _ m _ ↦ (jumpTo_run ht m).mono fun _ h ↦ .inr (.stop ⟨"abort", by decide +kernel, h⟩), fun _ _ m _ ↦ (jumpTo_run hq m).mono fun _ h ↦ .inr (.alloc ⟨.inl h, hR⟩), drain_pinned hp hno hc hs ho,
     OnceWalk.onceCall_spec ho⟩, fun _ _ _ ↦ drain_pinned hp hno hc hs ho, fun _ ↦ OnceWalk.onceCall_spec ho⟩
 
 end

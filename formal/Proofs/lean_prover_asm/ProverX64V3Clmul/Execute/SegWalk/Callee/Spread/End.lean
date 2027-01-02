@@ -188,7 +188,7 @@ theorem SInv.free_step {x : St} {tmp : List Region} {st : MachineState} (h : SIn
 
 /-- **The entry**: the pop with the stack `[c]`, or an allocation failure. -/
 theorem entry_step (P : c.Pre) (hE : c.E.Ok) (hp : Placed code k) (hS : c.E.rt.budget ≤ c.S) :
-    Eventually c.E.tr (fun st ↦ AtTop c k c.s [u32Arg c.m0 .rsi] st ∨ AtAllocFailure st ∧ AbortStop st)
+    Eventually c.E.tr (fun st ↦ AtTop c k c.s [u32Arg c.m0 .rsi] st ∨ AtAllocFailure st ∧ AbortStop st ∧ Host.refuses)
       ⟨c.m0, Host.addrOf (k + 0)⟩ := by
   have hgot : "malloc" ∈ runtimeSyms := by decide
   have I0 := P.sinv0
@@ -244,7 +244,7 @@ theorem entry_step (P : c.Pre) (hE : c.E.Ok) (hp : Placed code k) (hS : c.E.rt.b
     have hm2 : Match env2 nullS st2.data :=
       match_body trivial hrsp2' h142 ⟨hp0, trivial⟩ trivial trivial
     exact walk_exp hE hp null_walk (I2.wf0 P) (P.env_in .nil) ⟨rfl, trivial⟩ hpc2 hm2
-      ⟨fun S2 hS2 st3 _ _ hpc3 ↦ .done _ (.inr (hfail _ _ hpc3)), trivial⟩
+      ⟨fun S2 hS2 st3 _ _ hpc3 ↦ have h := hfail _ _ hpc3; .done _ (.inr ⟨h.1, h.2, hl.2⟩), trivial⟩
   -- The stack's block.
   set p := reg st2.data .rax with hpdef
   let x2 : St := ⟨σ', c.h, c.s, c.tb⟩
@@ -280,7 +280,11 @@ theorem entry_step (P : c.Pre) (hE : c.E.Ok) (hp : Placed code k) (hS : c.E.rt.b
     show env3.base 3 + BitVec.ofInt 64 0 = p
     rw [ofInt0, hb3]
   refine walk_exp hE hp alloc_walk hwf3 hin3 ⟨rfl, trivial, trivial⟩ hpc2 hm3
-    ⟨fun S3 hS3 st3 _ _ hpc3 ↦ .done _ (.inr (hfail _ _ hpc3)), fun S3 hS3 st3 hm3' _ hpc3 ↦ ?_,
+    ⟨fun S3 hS3 st3 _ hc3 _ ↦ absurd (hp3.symm.trans (by
+        have h := hc3.1
+        simp only [zTest, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, Sym.low, Width.bits,
+          BitVec.setWidth_eq, BitVec.and_self, beq_iff_eq] at h
+        exact h)) hp0, fun S3 hS3 st3 hm3' _ hpc3 ↦ ?_,
       trivial⟩
   have O3 := OkAt.of hm3' hS3
   have I3 : SInv c x2 (th.block 4) st3.data := by

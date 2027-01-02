@@ -561,9 +561,8 @@ theorem rtPre_call [Host] {rt : Runtime} {σ σ' : RtState} {W G : BitVec 64 →
   · exact not_isNone_of_isSome (hmap0 p hp0) h
   · exact hG p h hp0
 
-omit [Host] in
 /-- Two runs in turn, with the same writes and gifts. -/
-theorem frame_cat [Kraken.Labels] {rt : Runtime} {σ σ1 σ2 : RtState} {W G : BitVec 64 → Prop}
+theorem frame_cat {rt : Runtime} {σ σ1 σ2 : RtState} {W G : BitVec 64 → Prop}
     {m m1 m2 : MachineData} (h1 : KeccakGkr.Frame rt σ σ1 W G m m1)
     (h2 : KeccakGkr.Frame rt σ1 σ2 W G m1 m2) : KeccakGkr.Frame rt σ σ2 W G m m2 :=
   (h1.trans h2).mono (fun _ hp ↦ hp.elim id id) (fun _ hp ↦ hp.elim id id)

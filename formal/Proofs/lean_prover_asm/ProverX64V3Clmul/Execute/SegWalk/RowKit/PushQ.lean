@@ -60,7 +60,7 @@ variable [Host]
 
 /-- After `malloc`. -/
 def qMret (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  r.nR % chunkRows = 0 ∧ (g 48 ≠ 0 → ∃ b σc, r.BaseOk b ∧
+  r.nR % chunkRows = 0 ∧ (g 48 = 0 → Host.refuses) ∧ (g 48 ≠ 0 → ∃ b σc, r.BaseOk b ∧
     r.Push b σc (r.ob ++ [(g 48, r.cb)]) d ∧ RowTableAl d.dmem r.tA r.xT ∧ (g 48).toNat % 8 = 0)
 
 /-- The chunks' `Vec` `o'` with room for the new chunk at `g 48`, the old chunks' headers in it. -/

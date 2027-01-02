@@ -126,7 +126,7 @@ theorem runPast_claim {ka ki : Nat} {on : Option OnceRun} {st : MachineState}
       (fun s' ↦ Stp s' ∨ ClaimAt rt Ss γ.rt x.1 pin.np pin.up pin.ups (flagsOf (frameAt m0 1344) st.data.dmem)
         (flagsDone (frameAt m0 1344) st.data.dmem) (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) ka
         { m with dmem := st.data.dmem } s') st := by
-    refine hback.thenR (fun _ _ h' ↦ Kraken.Effects.AllAcc.mono (fun q hq ↦ ?_) (fun _ h ↦ h.elim) h')
+    refine hback.thenR (fun _ _ h' ↦ .single (Kraken.Effects.AllAcc.mono (fun q hq ↦ ?_) (fun _ h ↦ h.elim) h'))
       fun s' ⟨hd, hB⟩ ↦ ?_
     · have hq' := hfrm _ (Nat.lt_of_lt_of_le hq (Nat.le_add_left 8 Absorb.fsz))
       rw [← ProverAsm.Runtime.eq_add_of_inRange hq] at hq'
@@ -170,7 +170,7 @@ theorem runPast_claim {ka ki : Nat} {on : Option OnceRun} {st : MachineState}
     rw [hf] at hA1
     have hLift : Absorb.LiftL Ss { m1 with dmem := d.dmem }
         (step1Acc (callRd Ss { m with dmem := st.data.dmem }) (scratchRet m Ss) Host.exe) := fun s P h' ↦
-      Kraken.Effects.AllAcc.mono (fun q hq ↦ .inr (.inl hq)) (fun _ h ↦ h) (liftL_call (S := Ss) hT1 s P h')
+      (liftL_call (S := Ss) hT1 s P h').of_imp fun _ _ h ↦ Kraken.Effects.AllAcc.mono (fun q hq ↦ .inr (.inl hq)) (fun _ h ↦ h) h
     have hsh : x.1.leaves = b.leaves ∧ x.1.cut = b.cut ∧ x.1.numLeaves = b.numLeaves :=
       ⟨xl.trans hbl.symm, xc.trans hbc.symm, xn.trans hbn.symm⟩
     rcases hpc with hpc | hpc

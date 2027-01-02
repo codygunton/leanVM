@@ -429,10 +429,10 @@ theorem to_malloc_many (hp : NativeRustcX64.Placed code k) (hE : ClosureEnds T P
       exact .inr e
 
 /-- **From `malloc`'s return with the array's block to `posix_memalign`'s call**, every worker written. -/
-theorem to_posix_many (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocStop st → E st) (h : RtPre rt (Sc + 736) σ m) (hT2 : 2 ≤ T)
+theorem to_posix_many (hp : NativeRustcX64.Placed code k) (h : RtPre rt (Sc + 736) σ m) (hT2 : 2 ≤ T)
     (hT : T < 2 ^ 59) {σ1 : RtState} {w : BitVec 64} {st : MachineState} (hpc : st.pc = Host.addrOf (k + 35))
     (hr : rspOf st.data = fb m + 8#64) (hi : Inv rt Sc σ c P T m σ1 st.data) (hb : Blk σ m σ1 st.data w (24 * T))
-    (hax : reg st.data .rax = w) (h15 : reg st.data .r15 = BitVec.ofNat 64 T) :
+    (hax : reg st.data .rax = w) (hw0 : w ≠ 0) (h15 : reg st.data .r15 = BitVec.ofNat 64 T) :
     Eventually (step1 Host.exe) (Reach E k "posix_memalign" 94 fun d ↦ Inv rt Sc σ c P T m σ1 d ∧ rspOf d = fb m ∧
       reg d .rdi = fb m + BitVec.ofNat 64 248 ∧ reg d .rsi = 128#64 ∧ reg d .rdx = 640#64 ∧ reg d .rbx = w ∧
       reg d .r14 = BitVec.ofNat 64 T ∧ reg d .r15 = BitVec.ofNat 64 T ∧ Blk σ m σ1 d w (24 * T) ∧
@@ -445,9 +445,9 @@ theorem to_posix_many (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocSto
     hb.off (hstk q hq).1 (hstk q hq).2 (Nat.lt_of_lt_of_le hq' (show 8 ≤ 24 * T by omega))
   refine Eventually.bind (array_run hp hT2 hT hb.1 hb.2.1 (fb_mapped h hi.fr.off) (fb_noWrap h) hfa hpc hr hi.df hi.w40
     hax h15) fun st1 hst1 ↦ ?_
-  rcases hst1 with ⟨hpc1, hf⟩ | ⟨hpc1, hr1, hk1⟩
+  rcases hst1 with ⟨hpc1, hf⟩ | ⟨-, hz⟩
   rotate_left
-  · exact (raw_at hp h hpc1 (hr1.trans hr) fun q ho hq ↦ hk1 q (hi.fr.off q ho hq)).mono fun _ h ↦ .inl (hA _ h)
+  · exact absurd hz hw0
   have hi1 : Inv rt Sc σ c P T m σ1 st1.data := hi.step h hf.kept hf.same (fun q hq ↦ .inr ⟨hb.new hq, by
     obtain ⟨i, hi', rfl⟩ := exists_of_inRange hq
     exact (hb.2.2 i hi').2⟩) hf.hole hf.df
@@ -509,14 +509,15 @@ theorem to_posix_many (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocSto
 
 /-- **From `posix_memalign`'s return with a block to the `SPAWN_HOOKS` access** (directive `114`): the pool made, no
 thread started. -/
-theorem to_tls (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocStop st → E st) (h : ClosurePre rt Sc σ c P T m) (hT2 : 2 ≤ T)
+theorem to_tls (hp : NativeRustcX64.Placed code k) (h : ClosurePre rt Sc σ c P T m) (hT2 : 2 ≤ T)
     (hT : T < 2 ^ 59) {σ2 : RtState} {w p : BitVec 64} {st : MachineState} (hpc : st.pc = Host.addrOf (k + 94))
     (hr : rspOf st.data = fb m + 8#64) (hi : Inv rt Sc σ c P T m σ2 st.data) (hbw : Blk σ m σ2 st.data w (24 * T))
     (hbp : Blk σ m σ2 st.data p 640) (hoff : ∀ q, InRange p 640 q → ¬ InRange w (24 * T) q)
     (hlive : σ2.live = (p, 640) :: (w, 24 * T) :: σ.live)
     (hout : WordAt st.data.dmem (fb m + BitVec.ofNat 64 248) 8 p.toNat) (hbx : reg st.data .rbx = w)
     (h14 : reg st.data .r14 = BitVec.ofNat 64 T) (h15 : reg st.data .r15 = BitVec.ofNat 64 T)
-    (hrow : ∀ j < T, RowNew st.data.dmem w j) (hal : p.toNat % 128 = 0) (tbs : Nat → BitVec 64) (off : Nat) :
+    (hrow : ∀ j < T, RowNew st.data.dmem w j) (hal : p.toNat % 128 = 0)
+    (hax : (reg st.data .rax).setWidth 32 = 0) (hp0 : p ≠ 0) (tbs : Nat → BitVec 64) (off : Nat) :
     Eventually (step1 Host.exe) (fun st' ↦ E st' ∨ (st'.pc = Host.addrOf (k + 114) ∧
       rspOf st'.data = fb m + 8#64 ∧ Inv rt Sc σ c P T m σ2 st'.data ∧
       WordAt st'.data.dmem (fb m + BitVec.ofNat 64 136) 8 p.toNat ∧
@@ -538,9 +539,6 @@ theorem to_tls (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocStop st �
     refine (hb.withKnownBytes ?_).withKnownBytes ?_
     · exact known_word (x := T) hi.w40 (by decide) rfl
     · exact known_word (x := p.toNat) hout (by decide) ((ptr0_eval env 1).trans (ofNat_toNat64 p).symm)
-  have hstop : ∀ st' : MachineState, st'.pc = Host.addrOf (k + 670) → rspOf st'.data = fb m + 8#64 →
-      Kept st.data.dmem st'.data.dmem → Eventually (step1 Host.exe) E st' := fun st' e1 e2 e3 ↦
-    (alloc_at (j' := 674) hp h.rtp s670 rfl e1 e2 fun q ho hq ↦ e3 q (hi.fr.off q ho hq)).mono fun _ ↦ hA _
   have htest : (SBool.cmp .ult .W64 (.var 0) (.lit 2)).eval env = false := by
     show CmpOp.apply .ult .W64 (BitVec.ofNat 64 T) (BitVec.ofNat 64 2) = false
     rw [ult_apply, toNat_ofNat_lt (by omega), toNat_ofNat_lt (by decide)]
@@ -551,8 +549,11 @@ theorem to_tls (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocStop st �
     rcases hlf with rfl | rfl | rfl | rfl <;> trivial) hpc hm) fun st' ⟨lf, hlf, hh, hdf⟩ ↦ ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   rcases hlf with rfl | rfl | rfl | rfl
-  · exact (hstop st' hh.2.2 ((hh.1.regs _ _ wP_rsp.1).trans (rsp8 rfl)) (hh.1.kept_ro hwf)).mono fun _ h ↦ .inl h
-  · exact (hstop st' hh.2.2 ((hh.1.regs _ _ wP_rsp.2.1).trans (rsp8 rfl)) (hh.1.kept_ro hwf)).mono fun _ h ↦ .inl h
+  · have hc : (SBool.not (.cmp .eq .W32 (.bin .and .W32 (.reg .rax) (.reg .rax)) (.lit 0))).eval env = true := hh.2.1.1
+    rw [test32_eval] at hc
+    simp only [Bool.not_eq_true', beq_eq_false_iff_ne] at hc
+    exact absurd hax hc
+  · exact absurd ((ptr0_eval env 1).symm.trans (zero_of_test hh.2.1.1)) hp0
   · exact absurd (htest.symm.trans hh.2.1.1) (by decide)
   have hm' : Match env wP.S2 st'.data := hh.1
   have hk' : Kept st.data.dmem st'.data.dmem := hm'.kept_ro hwf
@@ -918,20 +919,20 @@ theorem closure_to_loop (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec r
   · exact .done _ (.inr hs')
   refine Eventually.bind (malloc_step hp hE.alloc hmal h.rtp h.al (N := 24 * T) (by omega) (by omega) hpc1 hret1 hi1 hr1 hdi1)
     fun st2 hst2 ↦ ?_
-  rcases hst2 with hs' | ⟨hpc2, hr2, σ1, hi2, hbw, hl1, hsv⟩
+  rcases hst2 with hs' | ⟨hpc2, hr2, σ1, hi2, hbw, hl1, hw0, hsv⟩
   · exact .done _ (.inr hs')
-  refine Eventually.bind (to_posix_many hp hE.alloc h.rtp hT2 hT hpc2 hr2 hi2 hbw rfl ((hsv .r15 rfl).trans h151))
+  refine Eventually.bind (to_posix_many (E := E) hp h.rtp hT2 hT hpc2 hr2 hi2 hbw rfl hw0 ((hsv .r15 rfl).trans h151))
     fun st3 hst3 ↦ ?_
   rcases hst3 with hs' | ⟨hpc3, hret3, hi3, hr3, hdi3, hsi3, hdx3, hbx3, h143, h153, hbw3, hrow3⟩
   · exact .done _ (.inr hs')
   refine Eventually.bind (posix_step hp hE.alloc hpos h.rtp h.al hpc3 hret3 hi3 hr3 hdi3 hsi3 hdx3) fun st4 hst4 ↦ ?_
-  rcases hst4 with hs' | ⟨hpc4, hr4, σ2, p, hi4, hpost, hng, hhd, hl2, hout, hal⟩
+  rcases hst4 with hs' | ⟨hpc4, hr4, σ2, p, hi4, hpost, hng, hhd, hl2, hout, hal, hax, hp0⟩
   · exact .done _ (.inr hs')
   obtain ⟨hbw4, hag⟩ := hbw3.call h.rtp hr3 hpost hng fun q hq ↦ fb_sr h.rtp (by decide) (by decide) hq
-  refine Eventually.bind (to_tls hp hE.alloc h hT2 hT hpc4 hr4 hi4 hbw4 (blk_of_handed hi3.fr hhd) (hbw3.off_handed hhd)
+  refine Eventually.bind (to_tls (E := E) hp h hT2 hT hpc4 hr4 hi4 hbw4 (blk_of_handed hi3.fr hhd) (hbw3.off_handed hhd)
     (hl2.trans (congrArg (List.cons (p, 640)) hl1)) hout ((hpost.1.1 .rbx rfl).trans hbx3)
     ((hpost.1.1 .r14 rfl).trans h143) ((hpost.1.1 .r15 rfl).trans h153)
-    (fun j hj ↦ (hrow3 j hj).agree fun t ht ↦ hag _ (inRange_ofNat (by omega) (by omega))) hal (fun _ ↦ 0) off) fun st5 hst5 ↦ ?_
+    (fun j hj ↦ (hrow3 j hj).agree fun t ht ↦ hag _ (inRange_ofNat (by omega) (by omega))) hal hax hp0 (fun _ ↦ 0) off) fun st5 hst5 ↦ ?_
   rcases hst5 with hs' | ⟨hpc5, hr5, hi5, h136, hmade⟩
   · exact .done _ (.inr hs')
   have hnb : NewFromRt σ σ2 m := fun b hb hn q hq ↦ by

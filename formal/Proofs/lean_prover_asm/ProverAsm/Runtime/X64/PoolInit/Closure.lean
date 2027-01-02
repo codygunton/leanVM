@@ -367,12 +367,6 @@ theorem alloc_at (hp : NativeRustcX64.Placed code k) (h : RtPre rt (Sc + 736) σ
     (hk : KeptOff σ.own m.dmem st.data.dmem) (href : Host.refuses) : Eventually (step1 Host.exe) AllocStop st :=
   StopSite.stop_call_alloc hp hw hl hpc (site8 h hr hk) href
 
-/-- **The call of `raw_vec::handle_error`** at `739`, its argument the alignment `8`: a failed allocation. -/
-theorem raw_at (hp : NativeRustcX64.Placed code k) (h : RtPre rt (Sc + 736) σ m) {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + 739)) (hr : rspOf st.data = fb m + 8#64) (hk : KeptOff σ.own m.dmem st.data.dmem) (href : Host.refuses) :
-    Eventually (step1 Host.exe) AllocStop st :=
-  (StopSite.stop_call_fail (d' := 743) hp s739 rfl s739_rdi hpc (site8 h hr hk) (show (8#64 : BitVec 64) ≠ 0 by decide) href).mono fun _ h ↦ h.alloc
-
 /-- **The panic on an empty slot** at `664`. -/
 theorem empty_at (hp : NativeRustcX64.Placed code k) (h : RtPre rt (Sc + 736) σ m) (hE : ClosureEnds T P E) (h0 : P = 0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 664)) (hr : rspOf st.data = fb m + 8#64)
@@ -589,9 +583,9 @@ structure AtPosix [Kraken.Labels] (rt : Runtime) (Sc : Nat) (σ : RtState) (c P 
   once : WordAt d.dmem (w + BitVec.ofNat 64 8) 4 3
 
 /-- **From `malloc`'s return with a block to `posix_memalign(out, 128, 640)`**: the one `Worker` written. -/
-theorem to_posix (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocStop st → E st) (h : RtPre rt (Sc + 736) σ m) {st : MachineState}
+theorem to_posix (hp : NativeRustcX64.Placed code k) (h : RtPre rt (Sc + 736) σ m) {st : MachineState}
     {w : BitVec 64} (hpc : st.pc = Host.addrOf (k + 35)) (hr : rspOf st.data = fb m + 8#64)
-    (hi : Inv rt Sc σ c P 1 m σ1 st.data) (hb : Blk σ m σ1 st.data w 24) (hax : reg st.data .rax = w)
+    (hi : Inv rt Sc σ c P 1 m σ1 st.data) (hb : Blk σ m σ1 st.data w 24) (hax : reg st.data .rax = w) (hw0 : w ≠ 0)
     (h14 : reg st.data .r14 = 24#64) (h15 : reg st.data .r15 = 1#64) :
     Eventually (step1 Host.exe) (Reach E k "posix_memalign" 94 (AtPosix rt Sc σ c P m σ1 w)) st := by
   have hsym : "posix_memalign" ∈ runtimeSyms := by decide
@@ -645,8 +639,7 @@ theorem to_posix (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocStop st 
     rcases hlf with rfl | rfl <;> trivial) hpc hm) fun st' ⟨lf, hlf, hh, hdf⟩ ↦ ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   rcases hlf with rfl | rfl
-  · refine (raw_at hp h hh.2.2 ((hh.1.regs _ _ wW_rsp).trans (rsp8 rfl)) fun q ho hq ↦
-      hh.1.kept_ro hwf q (hi.fr.off q ho hq)).mono fun _ h ↦ .inl (hA _ h)
+  · exact absurd ((ptr0_eval env 1).symm.trans (zero_of_test hh.2.1.1)) hw0
   have hm' : Match env wW.S1 st'.data := hh.1
   obtain ⟨hrsp, hrdi, hrsi, hrdx, hrbx, hr14, hr15⟩ := wW_regs
   have hso := same_of_covers hm' hwf (L := [(0, 0, 8), (0, 248, 8), (1, 0, 24)]) (by rw [wW_mem]; decide)
@@ -720,13 +713,14 @@ theorem posix_failed (hp : NativeRustcX64.Placed code k) (h : RtPre rt (Sc + 736
 
 /-- **From `posix_memalign`'s return with a block to the closure's return**: the `Pool` written, its address stored in
 `POOL`; with one thread the spawning loop is not entered. -/
-theorem finish (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocStop st → E st) (h : ClosurePre rt Sc σ c P 1 m) {st : MachineState}
+theorem finish (hp : NativeRustcX64.Placed code k) (h : ClosurePre rt Sc σ c P 1 m) {st : MachineState}
     {w p : BitVec 64} (hpc : st.pc = Host.addrOf (k + 94)) (hr : rspOf st.data = fb m + 8#64)
     (hi : Inv rt Sc σ c P 1 m σ2 st.data) (hbw : Blk σ m σ2 st.data w 24) (hbp : Blk σ m σ2 st.data p 640)
     (hwp : Apart p 640 w 24) (hlive : σ2.live = (p, 640) :: (w, 24) :: σ.live)
     (hout : WordAt st.data.dmem (fb m + BitVec.ofNat 64 248) 8 p.toNat)
     (hbx : reg st.data .rbx = w) (h14 : reg st.data .r14 = 1#64) (h15 : reg st.data .r15 = 1#64)
-    (honce : WordAt st.data.dmem (w + BitVec.ofNat 64 8) 4 3) (hal : p.toNat % 128 = 0) :
+    (honce : WordAt st.data.dmem (w + BitVec.ofNat 64 8) 4 3) (hal : p.toNat % 128 = 0)
+    (hax : (reg st.data .rax).setWidth 32 = 0) (hp0 : p ≠ 0) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       ClosurePost rt Sc σ c P m st'.data) ∨ E st') st := by
   have h1 := h.rtp.1.1
@@ -762,17 +756,17 @@ theorem finish (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocStop st �
     · exact known_word (x := 1) hi.w40 (by decide) rfl
     · exact known_word (x := P.toNat) hi.w152 (by decide) ((ptr0_eval env 1).trans (ofNat_toNat64 P).symm)
     · exact known_word (x := p.toNat) hout (by decide) ((ptr0_eval env 2).trans (ofNat_toNat64 p).symm)
-  have hstop : ∀ st' : MachineState, st'.pc = Host.addrOf (k + 670) → rspOf st'.data = fb m + 8#64 →
-      Kept st.data.dmem st'.data.dmem → Eventually (step1 Host.exe) E st' := fun st' e1 e2 e3 ↦
-    (alloc_at (j' := 674) hp h.rtp s670 rfl e1 e2 fun q ho hq ↦ e3 q (hi.fr.off q ho hq)).mono fun _ ↦ hA _
   refine Eventually.bind (walk_df hp wR hwf (by
     intro lf hlf
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
     rcases hlf with rfl | rfl | rfl <;> trivial) hpc hm) fun st' ⟨lf, hlf, hh, hdf⟩ ↦ ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   rcases hlf with rfl | rfl | rfl
-  · exact (hstop st' hh.2.2 ((hh.1.regs _ _ wR_rsp.1).trans (rsp8 rfl)) (hh.1.kept_ro hwf)).mono fun _ h ↦ .inr h
-  · exact (hstop st' hh.2.2 ((hh.1.regs _ _ wR_rsp.2.1).trans (rsp8 rfl)) (hh.1.kept_ro hwf)).mono fun _ h ↦ .inr h
+  · have hc : (SBool.not (.cmp .eq .W32 (.bin .and .W32 (.reg .rax) (.reg .rax)) (.lit 0))).eval env = true := hh.2.1.1
+    rw [test32_eval] at hc
+    simp only [Bool.not_eq_true', beq_eq_false_iff_ne] at hc
+    exact absurd hax hc
+  · exact absurd ((ptr0_eval env 2).symm.trans (zero_of_test hh.2.1.1)) hp0
   have hm' : Match env wR.S2 st'.data := hh.1
   have hk' : Kept st.data.dmem st'.data.dmem := hm'.kept_ro hwf
   have hso := same_of_covers hm' hwf (L := [(0, 136, 8), (1, 0, 8), (2, 0, 640)]) (by rw [wR_mem]; decide)
@@ -868,7 +862,7 @@ theorem malloc_step (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocStop 
     (hdi : reg st.data .rdi = BitVec.ofNat 64 N) :
     Eventually (step1 Host.exe) (fun st' ↦ E st' ∨ (st'.pc = Host.addrOf (k + 35) ∧
       rspOf st'.data = fb m + 8#64 ∧ ∃ σ1, Inv rt Sc σ c P n m σ1 st'.data ∧
-        Blk σ m σ1 st'.data (reg st'.data .rax) N ∧ σ1.live = (reg st'.data .rax, N) :: σ.live ∧
+        Blk σ m σ1 st'.data (reg st'.data .rax) N ∧ σ1.live = (reg st'.data .rax, N) :: σ.live ∧ reg st'.data .rax ≠ 0 ∧
         ∀ r, calleeSaved r = true → st'.data.regs.get64 r = st.data.regs.get64 r)) st := by
   have hdn : (reg st.data .rdi).toNat = N := by rw [hdi]; exact toNat_ofNat_lt hN
   refine Eventually.bind (Spec.apply (hmal σ) hpc ⟨rtPre_below h hi.fr hr (Nat.le_refl _),
@@ -877,10 +871,10 @@ theorem malloc_step (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocStop 
   rw [hr] at hr2
   have hng : NoGift σ σ1 st.data := fun q hq ↦ (hpost.2.2.2.2.1 q hq).imp_right fun h ↦ h.elim id False.elim
   have hi2 : Inv rt Sc σ c P n m σ1 st2.data := hi.call h hr hpost hng (fun _ h ↦ h.elim) hh hdf2
-  rcases halt with ⟨h0, -, hr⟩ | ⟨-, hhd, -, hl⟩
+  rcases halt with ⟨h0, -, hr⟩ | ⟨hne, hhd, -, hl⟩
   · exact (malloc_failed hp h hpc2 hr2 h0 hi2.fr.off hr).mono fun _ h ↦ .inl (hA _ h)
   rw [hdn] at hhd hl
-  exact .done _ (.inr ⟨hpc2, hr2, σ1, hi2, blk_of_handed hi.fr hhd, hl, hpost.1.1⟩)
+  exact .done _ (.inr ⟨hpc2, hr2, σ1, hi2, blk_of_handed hi.fr hhd, hl, hne, hpost.1.1⟩)
 
 /-- **`posix_memalign(out, 128, 640)`** for the `Pool`, `out` the frame's slot at `248`, called by a run with `n`
 threads: the block at `p`, or `handle_alloc_error`. -/
@@ -893,7 +887,8 @@ theorem posix_step (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocStop s
       rspOf st'.data = fb m + 8#64 ∧ ∃ σ2 p, Inv rt Sc σ c P n m σ2 st'.data ∧
         RtPost rt Sc σ1 σ2 (InRange (fb m + BitVec.ofNat 64 248) 8) st.data st'.data ∧ NoGift σ1 σ2 st.data ∧
         Handed Sc σ1 σ2 (fun _ ↦ False) st.data st'.data p 640 ∧ σ2.live = (p, 640) :: σ1.live ∧
-        WordAt st'.data.dmem (fb m + BitVec.ofNat 64 248) 8 p.toNat ∧ p.toNat % 128 = 0)) st := by
+        WordAt st'.data.dmem (fb m + BitVec.ofNat 64 248) 8 p.toNat ∧ p.toNat % 128 = 0 ∧
+        (reg st'.data .rax).setWidth 32 = 0 ∧ p ≠ 0)) st := by
   have h1 := h.1.1
   have h2 := h.1.2.1
   have hslot : ∀ i < 8, scratchRet m (Sc + 736) (fb m + BitVec.ofNat 64 248 + BitVec.ofNat 64 i) := fun i hi ↦
@@ -914,7 +909,7 @@ theorem posix_step (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocStop s
     exact fun l hl i hi' hq ↦ h.2.2.2.2.2 l hl i hi' (fb_sr h (by decide) (by decide) hq)
   rw [hret] at hpc4
   rw [hr] at hr4
-  rcases halt with ⟨-, p, hpost2, hng2, hout, hhd2, hal, hl2⟩ | ⟨hne, hpost2, -, href⟩
+  rcases halt with ⟨hax, p, hpost2, hng2, hout, hhd2, hal, hl2⟩ | ⟨hne, hpost2, -, href⟩
   rotate_left
   · exact (posix_failed hp h hpc4 hr4 hne (fun q ho hq ↦ hpost2.1.2 q (fun h' ↦
       h'.elim (frame_own hi.fr hq ho) id) (hi.fr.off q ho hq)) href).mono fun _ h ↦ .inl (hA _ h)
@@ -922,7 +917,7 @@ theorem posix_step (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocStop s
   rw [hdx] at hhd2 hl2
   rw [hsi] at hal
   exact .done _ (.inr ⟨hpc4, hr4, σ2, p, hi.call h hr hpost2 hng2 (fun _ h ↦ h) hh4 hdf4, hpost2, hng2, hhd2, hl2,
-    hout, hal⟩)
+    hout, hal, hax, (hpost2.2.2.1.2.2 (p, 640) (by rw [hl2]; exact List.mem_cons_self)).2.2.1⟩)
 
 /-- **`POOL`'s closure with one thread meets its contract**, using the C library's two allocations with `Sc` bytes of
 stack, its ends in `E`. No thread is created. -/
@@ -936,14 +931,14 @@ theorem closure_one_or (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt
   · exact .done _ (.inr hs)
   refine Eventually.bind (malloc_step hp hE.alloc hmal h.rtp h.al (N := 24) (by decide) (by decide) hpc1 hret1 hi1 hr1 hdi1)
     fun st2 hst2 ↦ ?_
-  rcases hst2 with hs | ⟨hpc2, hr2, σ1, hi2, hbw, hl1, hsv⟩
+  rcases hst2 with hs | ⟨hpc2, hr2, σ1, hi2, hbw, hl1, hw0, hsv⟩
   · exact .done _ (.inr hs)
-  refine Eventually.bind (to_posix hp hE.alloc h.rtp hpc2 hr2 hi2 hbw rfl ((hsv .r14 rfl).trans h141)
+  refine Eventually.bind (to_posix (E := E) hp h.rtp hpc2 hr2 hi2 hbw rfl hw0 ((hsv .r14 rfl).trans h141)
     ((hsv .r15 rfl).trans h151)) fun st3 hst3 ↦ ?_
   rcases hst3 with hs | ⟨hpc3, hret3, a⟩
   · exact .done _ (.inr hs)
   refine Eventually.bind (posix_step hp hE.alloc hpos h.rtp h.al hpc3 hret3 a.inv a.rsp a.rdi a.rsi a.rdx) fun st4 hst4 ↦ ?_
-  rcases hst4 with hs | ⟨hpc4, hr4, σ2, p, hi4, hpost2, hng2, hhd2, hl2, hout, hal⟩
+  rcases hst4 with hs | ⟨hpc4, hr4, σ2, p, hi4, hpost2, hng2, hhd2, hl2, hout, hal, hax, hp0⟩
   · exact .done _ (.inr hs)
   generalize hw : reg st2.data .rax = w at hbw a hl1
   have hbp : Blk σ m σ2 st4.data p 640 := blk_of_handed a.inv.fr hhd2
@@ -951,10 +946,10 @@ theorem closure_one_or (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt
   obtain ⟨hbw4, hag⟩ := a.blk.call h.rtp a.rsp hpost2 hng2 fun q hq ↦ fb_sr h.rtp (by decide) (by decide) hq
   have honce : WordAt st4.data.dmem (w + BitVec.ofNat 64 8) 4 3 := a.once.of_agree fun i hi ↦
     hag _ (by rw [addr_add]; exact inRange_ofNat (by omega) (by omega))
-  exact finish hp hE.alloc h hpc4 hr4 hi4 hbw4 hbp
+  exact finish hp h hpc4 hr4 hi4 hbw4 hbp
     (apart_of_inRange (by decide) (by decide) hbp.2.1 a.blk.2.1 (a.blk.off_handed hhd2))
     (hl2.trans (congrArg (List.cons (p, 640)) hl1)) hout ((hpost2.1.1 .rbx rfl).trans a.rbx)
-    ((hpost2.1.1 .r14 rfl).trans a.r14) ((hpost2.1.1 .r15 rfl).trans a.r15) honce hal
+    ((hpost2.1.1 .r14 rfl).trans a.r14) ((hpost2.1.1 .r15 rfl).trans a.r15) honce hal hax hp0
 
 /-- **`POOL`'s closure with one thread meets its contract**, its ends the stop entries. -/
 theorem closure_one (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sc) (hpos : PosixMemalignSpec rt Sc)

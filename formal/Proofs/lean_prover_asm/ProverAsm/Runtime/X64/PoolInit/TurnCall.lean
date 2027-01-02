@@ -92,7 +92,7 @@ theorem turn_malloc (hmal : MallocSpec rt Sc) (h : ClosurePre rt Sc σ c P T m) 
       (∀ q, InRange (fb m) 744 q → st'.data.dmem.get? q = st.data.dmem.get? q) ∧
       (∀ q, InBlks Bs q → st'.data.dmem.get? q = st.data.dmem.get? q) ∧
       (∀ q, InStatics (spawnStatics tb) q → st'.data.dmem.get? q = st.data.dmem.get? q) ∧
-      ∃ σ2 R', (reg st'.data .rax = 0 ∧ TurnAt rt Sc σ c P tb off T m p wp i σ2 tbs Bs R' st'.data) ∨
+      ∃ σ2 R', (reg st'.data .rax = 0 ∧ TurnAt rt Sc σ c P tb off T m p wp i σ2 tbs Bs R' st'.data ∧ Host.refuses) ∨
         (reg st'.data .rax ≠ 0 ∧
           TurnAt rt Sc σ c P tb off T m p wp i σ2 tbs ((reg st'.data .rax, N) :: Bs) R' st'.data)) st := by
   have hdn : (reg st.data .rdi).toNat = N := by rw [hdi]; exact toNat_ofNat_lt hN
@@ -108,7 +108,7 @@ theorem turn_malloc (hmal : MallocSpec rt Sc) (h : ClosurePre rt Sc σ c P T m) 
     fun q hq ↦ hi0.blk_keep h hs hr he hG hno hq, fun q hq ↦ hi0.std_keep h hs hr he hq id, σ2, R', ?_⟩
   by_cases hz : reg st'.data .rax = 0
   · simp only [hz, ↓reduceIte, List.nil_append] at ht
-    exact .inl ⟨hz, ht⟩
+    exact .inl ⟨hz, ht, cause_of_null hal.2.1 hz⟩
   · simp only [hz, ↓reduceIte, List.cons_append, List.nil_append] at ht
     exact .inr ⟨hz, ht⟩
 

@@ -35,10 +35,10 @@ theorem allocErr_walk : ∃ l S' j, l ∈ allocFailureEntries ∧ (l = ProverAsm
 variable [Host] {E : RunCfg} {k : Nat}
 
 /-- **The allocation failure**: at `.LBB520_1699`, with the 8 bytes below RSP data memory that
-does not wrap around, the machine reaches the allocation failure's entry. -/
+does not wrap around, on a host that refuses, the machine reaches the allocation failure's entry. -/
 theorem stop10657 (hR : E.Ok) (hp : Placed code k) {m : MachineData}
     (hmap : Mapped m.dmem (rspOf m - 8#64) 8) (hnw : NoWrap (rspOf m - 8#64) 8)
-    (hs : ∀ q, InRange (rspOf m - 8#64) 8 q → E.Stk q) :
+    (hs : ∀ q, InRange (rspOf m - 8#64) 8 q → E.Stk q) (href : Host.refuses) :
     Eventually E.tr E.Stp ⟨m, Host.addrOf (k + 10657)⟩ := by
   obtain ⟨l, S', j, hl, ha, hw⟩ := allocErr_walk
   let env := stT.env m [(rspOf m - 8#64, 8)] (fun _ ↦ 0) (Host.addrOf (k + j)).toBitVec
@@ -65,9 +65,9 @@ theorem stop10657 (hR : E.Ok) (hp : Placed code k) {m : MachineData}
       exact hR.stk _ _ (hs _ (ProverAsm.Runtime.inRange_at _ hi))
     | j + 1 => simp at hb'
   refine walkE hR hp hw hwf ⟨rfl, trivial⟩ (fun j b n h i hi ↦ (hrg j b n h i hi).1) (fun j b n h _ i hi ↦ (hrg j b n h i hi).2) rfl hm ⟨fun st hl' ↦ ?_, trivial⟩
-  exact .done _ (hR.stop _ ⟨l, hl, hl'.2.2.1⟩ (.inr ⟨by rw [← ha.1]; exact hl'.2.2.1, by
+  exact .done _ (hR.stop _ ⟨l, hl, hl'.2.2.1⟩ ⟨.inr ⟨by rw [← ha.1]; exact hl'.2.2.1, by
     obtain ⟨-, v, hr, hv⟩ := ha
-    rw [show reg st.data .rdi = BitVec.ofNat 64 v from hl'.1.regs .rdi (.lit v) hr]; exact hv⟩))
+    rw [show reg st.data .rdi = BitVec.ofNat 64 v from hl'.1.regs .rdi (.lit v) hr]; exact hv⟩, href⟩)
 
 end
 

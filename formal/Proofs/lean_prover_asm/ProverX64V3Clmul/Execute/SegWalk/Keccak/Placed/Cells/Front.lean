@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.SegWalk.Keccak.Placed.Cells.Back
+import ProverAsm.Runtime.X64.AllocStop
 
 /-!
 # `walk::<Segment>`'s `KECCAK` handler (x86-64), the placed write's cells: the front half
@@ -52,7 +53,7 @@ def QN1 (q : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 def QM1 (q : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   g 28 = gotAddr "free" ∧ (g 40).toNat = q.base ∧ u32v (g 45) = q.base ∧ g 46 = ones ∧
     g 48 = BitVec.ofNat 64 (1 + 256 ^ 4 * placedCells q.cc) ∧
-    ((g 47 = 0 ∧ q.St [] d) ∨ (g 47 ≠ 0 ∧ q.St [(g 47, 16)] d))
+    ((g 47 = 0 ∧ q.St [] d ∧ Host.refuses) ∨ (g 47 ≠ 0 ∧ q.St [(g 47, 16)] d))
 
 /-- **Before the `next` that stores cell `j`** (`p1` for `j = 0`, `loopCut j` after): the cells
 `0` to `j - 1` stored, the cell `base + j` in EDX (ghost 45), the residual `Ok`, the iterator at
@@ -401,8 +402,12 @@ theorem m1_run (K : KOk ρ k q)
   obtain ⟨-, hwl⟩ := nextChk_lim chk_m1
   refine K.under.walk hA (K.cut hrs (by decide) hg h28 fun _ h ↦ by cases h) wM1 ⟨trivial, trivial, trivial⟩
     ⟨fun st1 hl ↦ ?_, fun st1 hl ↦ ?_, trivial⟩
-  · obtain ⟨hm, -, hpc⟩ := hl
-    exact stop_goal K hrs hA hm hrsp hpc fun m hmap hnw hs ↦ stop_alloc K.under.ok K.under.code allocErr10701_walk hmap hnw hs
+  · obtain ⟨hm, ⟨hc, -⟩, hpc⟩ := hl
+    dsimp only at hc
+    rw [null_eval] at hc
+    have h47 : g 47 = 0 := of_decide_eq_true hc
+    exact stop_goal K hrs hA hm hrsp hpc fun m hmap hnw hs ↦
+      stop_alloc K.under.ok K.under.code allocErr10701_walk hmap hnw hs (ProverAsm.Runtime.cause_of_null hcase h47)
   · obtain ⟨hm, ⟨hc, -⟩, hpc⟩ := hl
     dsimp only at hc
     rw [null_eval] at hc

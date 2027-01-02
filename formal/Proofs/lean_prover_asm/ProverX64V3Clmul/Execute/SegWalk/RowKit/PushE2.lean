@@ -100,6 +100,12 @@ theorem nullC_eval {E : Env} (h : nullC.eval E = false) : E.vars 48 ≠ 0 := by
     rw [h0, and64_self]; rfl
   rw [this] at h; cases h
 
+/-- The null test that holds. -/
+theorem nullC_true {E : Env} (h : nullC.eval E = true) : E.vars 48 = 0 := by
+  have h : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (E.vars 48) (E.vars 48)) (BitVec.ofNat 64 0) = true := h
+  rw [and64_self] at h
+  simpa [CmpOp.apply, Sym.low] using h
+
 /-- The full test: the chunks' `Vec`'s length and capacity. -/
 theorem fullC_eval {E : Env} {len cap : Nat} (hl : (Sym.load 0 (T.off + 24) 8).eval E = BitVec.ofNat 64 len)
     (hc : (Sym.load 0 (T.off + 8) 8).eval E = BitVec.ofNat 64 cap) (h1 : len < 2 ^ 64)
@@ -112,15 +118,16 @@ theorem fullC_eval {E : Env} {len cap : Nat} (hl : (Sym.load 0 (T.off + 24) 8).e
 theorem mret_stop {E : RunCfg} (hR : E.Ok) (hI : HIn E r.ctx) (hp : Placed code k) (W : DW T)
     {st' : MachineState} (hA : r.At k (mretCut T) r.qMret g st)
     (hm : Match ((mretCut T).envAt k g st.data) W.mret0 st'.data)
+    (hc : CondsOk ((mretCut T).envAt k g st.data) [(nullC, true)])
     (hpc : st'.pc = Host.addrOf (k + 10657)) :
     Eventually E.tr E.Stp st' := by
-  obtain ⟨hg, -⟩ := hA.p
+  obtain ⟨hg, -, -, hnull, -⟩ := hA.p
   have hrs : (mretCut T).rs = rs0 ++ [] := rfl
   obtain ⟨h0, -⟩ := RC.env_gh (k := k) hrs hg (d := st.data)
   obtain ⟨d', pc'⟩ := st'
   simp only at hpc hm
   subst hpc
-  exact RC.stop_at hI hA h0 hm W.rsp.1 fun m h1 h2 h3 ↦ stop10657 hR hp h1 h2 h3
+  exact RC.stop_at hI hA h0 hm W.rsp.1 fun m h1 h2 h3 ↦ stop10657 hR hp h1 h2 h3 (hnull (nullC_true hc.1))
 
 omit [Host] in
 theorem inR_mono {a p : BitVec 64} {n m : Nat} (h : n ≤ m) (hp : InRange a n p) : InRange a m p := by
@@ -143,7 +150,7 @@ theorem mret_pushed (P : r.Loc) (hTr : r.T = T) (W : DW T)
     (hc : CondsOk ((mretCut T).envAt k g st.data) [(fullC T, true), (nullC, false)])
     (hpc : st'.pc = Host.addrOf (k + (pushedCut T).i)) :
     r.At k (pushedCut T) r.qPushed (gOf (σPushed T) ((mretCut T).envAt k g st.data)) st' := by
-  obtain ⟨hg, hdf, hmod, hnn⟩ := hA.p
+  obtain ⟨hg, hdf, hmod, -, hnn⟩ := hA.p
   set E := (mretCut T).envAt k g st.data with hE
   have hrs : (mretCut T).rs = rs0 ++ [] := rfl
   have hchk := W.ok
@@ -191,7 +198,7 @@ theorem mret_grow {E : RunCfg} (hR : E.Ok) (hF : E.Full) (hI : HIn E r.ctx) (P :
     Eventually E.tr (fun st2 ↦
       r.At k (pushedCut T) r.qPushed (gC (σPushed T) [] [] ((mretCut T).envAt k g st.data)
         st2.data) st2 ∨ E.Stp st2) st1 := by
-  obtain ⟨hg, hdf, hmod, hnn⟩ := hA.p
+  obtain ⟨hg, hdf, hmod, -, hnn⟩ := hA.p
   set V := (mretCut T).envAt k g st.data with hV
   have hrs : (mretCut T).rs = rs0 ++ [] := rfl
   obtain ⟨h0, -, -, -, -⟩ := RC.env_gh (k := k) hrs hg (d := st.data)

@@ -345,9 +345,9 @@ theorem workerConsts_fixed (hI : setupImage.Sub I) :
   obtain ⟨h1, h2, h3, -⟩ := worker_reads
   unfold workerConsts
   refine List.forall_mem_append.mpr ⟨?_, List.forall_mem_cons.mpr
-    ⟨(tls_fixed (I := I) (hI.tls (h1 _ (by decide))) :), fun r hr => ?_⟩⟩
-  · exact List.forall_mem_cons.mpr ⟨(tls_fixed (I := I) (hI.tls (h1 _ (by decide))) :), List.forall_mem_cons.mpr
-      ⟨(tls_fixed (I := I) (hI.tls (h1 _ (by decide))) :), List.forall_mem_cons.mpr ⟨(reads_fixed (I := I) (hI.reads h2) :),
+    ⟨(tls_fixed (I := I) (hI.tls (h1 spawnHooksTlsIndexLabel (by decide))) :), fun r hr => ?_⟩⟩
+  · exact List.forall_mem_cons.mpr ⟨(tls_fixed (I := I) (hI.tls (h1 currentTlsIndexLabel (by decide))) :), List.forall_mem_cons.mpr
+      ⟨(tls_fixed (I := I) (hI.tls (h1 workerIdTlsIndexLabel (by decide))) :), List.forall_mem_cons.mpr ⟨(reads_fixed (I := I) (hI.reads h2) :),
         List.forall_mem_cons.mpr
         ⟨(reads_fixed (I := I) (hI.reads h3) :), List.forall_mem_cons.mpr ⟨(got_fixed (I := I) (hI.got errno_got) :),
           fun _ h => absurd h List.not_mem_nil⟩⟩⟩⟩⟩
