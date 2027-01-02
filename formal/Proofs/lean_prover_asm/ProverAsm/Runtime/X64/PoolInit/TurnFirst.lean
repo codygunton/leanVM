@@ -47,6 +47,7 @@ structure FirstHalf : Prop where
   getenv : Getenv0UnsetSpec rt Sc minStackKey
   new : ThreadNewSpec rt Sc
   reg : RegisterDtorSpec rt Sc
+  dtor : DtorsIn E
   drop : HooksDropSpec rt Sc
   malloc : MallocSpec rt Sc
   /-- A named option: the C library has `__cxa_thread_atexit_impl`. -/
@@ -98,8 +99,9 @@ theorem from_id (H : FirstHalf k rt Sc σ c P tb off T m p wp E) (h : ClosurePre
   refine Eventually.bind (turn_new H.alloc H.new h hs H.const H.constAl hnc hn63 hnz a1) fun st2 h2 ↦ ?_
   rcases h2 with h2 | ⟨hpc2, hr2, h132, h142, hw2, hv2, σ2, R2, s, hth, hi2⟩
   · exact .done _ (.inl h2)
-  refine Eventually.bind (to_packet_at H.placed H.reg H.drop H.cxa h hs hi1 hpc2 hr2 rfl h132 h142 hw2 hv2 hi2)
-    fun st3 ⟨⟨σ3, R3, a3⟩, hv3, hk3⟩ ↦ ?_
+  refine Eventually.bind (to_packet_at H.placed H.reg H.drop H.dtor H.cxa h hs hi1 hpc2 hr2 rfl h132 h142 hw2 hv2 hi2) fun st3 h3 ↦ ?_
+  rcases h3 with h3 | ⟨⟨σ3, R3, a3⟩, hv3, hk3⟩
+  · exact .done _ (.inl h3)
   have hth3 := hth.keep fun q hq ↦ hk3 q ⟨_, List.mem_cons_self, hq⟩
   exact (turn_blocks H.placed H.alloc H.malloc h hs H.attrSlot.1 H.attrSlot.2 a3 hth3.strong).mono fun st4 h4 ↦
     h4.imp_right fun ⟨σ4, R4, s', f, pk, a4⟩ ↦ ⟨σ4, R4, _, s, n + 1, _, st3.data.dmem, s', f, pk, hth3, hv3, a4⟩

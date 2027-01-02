@@ -178,6 +178,11 @@ theorem panic_in : ∃ k, @NativeRustcX64.Placed hostS panicCode k := kernel_in 
 
 theorem process_in : ∃ k, @NativeRustcX64.Placed hostS processCode k := kernel_in (infix_right (infix_right (infix_right (infix_right (infix_right (infix_right (self_infix _)))))))
 
+/-- The library's `abort`. -/
+theorem abort_in : ∃ k, @NativeRustcX64.Placed hostS ab k :=
+  let ⟨_, h⟩ := List.mem_iff_getElem?.1 (show ab ∈ blocksOf libNames by simp [blocksOf])
+  libS_part (infix_left (infix_left (List.isInfixAt_flatten h)))
+
 private theorem zeros_infix {l : Label} : ∀ {L : List Label}, l ∈ L → ∃ j, (zeroCode l).IsInfixAt (L.flatMap zeroCode) j
   | a :: L, h => by
     rcases List.mem_cons.1 h with rfl | h

@@ -14,7 +14,7 @@ Task `t` of the job (`task`, its group `grpOf`, its chunk's length `lenOf`, its 
 
 What the machine's memory holds of a state:
 
-- `LvAt y d0 lv d`: the output's bytes are those of the levels `lv` written over `d0`
+- `LvAt y O d0 lv d`: the output's bytes are those of the levels `lv` written over `d0`
   (`lvWrite`), `d0` the memory before the task (`before`);
 - `SlotsAt` (`Contract.Bus.Callees`) of the three stages in the frame.
 
@@ -69,9 +69,9 @@ def stB (t ci j : Nat) : Levels × Stages :=
 def before (start t : Nat) (d : DataMem) : DataMem :=
   (List.range' start (t - start)).foldl (fun d i ↦ leavesTask y i d) d
 
-/-- **The output's bytes are those of the levels `lv`** written over `d0`. -/
-def LvAt (d0 : DataMem) (lv : Levels) (d : DataMem) : Prop :=
-  ∀ p, y.Out p → d.get? p = (lvWrite y.bases lv d0).get? p
+/-- **The output's bytes `O` are those of the levels `lv`** written over `d0`. -/
+def LvAt (O : BitVec 64 → Prop) (d0 : DataMem) (lv : Levels) (d : DataMem) : Prop :=
+  ∀ p, O p → d.get? p = (lvWrite y.bases lv d0).get? p
 
 end
 
@@ -204,12 +204,12 @@ theorem lvAt_copy (hf : ∀ l < 3, ∀ s < 3, NoWrap (y.bases l s) (24 * y.level
     (hsz : ∀ l < 3, ∀ s < 3, (lv.get l s).size = y.levelLen l s)
     (hother : ∀ l' < 3, ∀ s' < 3, (l', s') ≠ (l, s) → lv'.get l' s' = lv.get l' s')
     (hset : lv'.get l s = writeAt (lv.get l s) pos src) (hpos : pos + src.size ≤ y.levelLen l s)
-    (hw : Written src src.size) {d0 d' : DataMem}
-    (hout : ∀ p, y.Out p → ¬ InRange (y.bases l s + BitVec.ofNat 64 (24 * pos)) (24 * src.size) p →
+    (hw : Written src src.size) {O : BitVec 64 → Prop} {d0 d' : DataMem}
+    (hout : ∀ p, O p → ¬ InRange (y.bases l s + BitVec.ofNat 64 (24 * pos)) (24 * src.size) p →
       d'.get? p = (lvWrite y.bases lv d0).get? p)
     (hbytes : ∀ q < src.size, ∀ v, src[q]? = some (some v) → ∀ r < 24,
       d'.get? (y.bases l s + BitVec.ofNat 64 (24 * pos) + BitVec.ofNat 64 (24 * q + r)) = some (eByte v r)) :
-    LvAt y d0 lv' d' := by
+    LvAt y O d0 lv' d' := by
   have hsz' : ∀ l < 3, ∀ s < 3, (lv'.get l s).size = y.levelLen l s := fun l1 hl1 s1 hs1 ↦ by
     by_cases he : (l1, s1) = (l, s)
     · obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
@@ -282,8 +282,8 @@ theorem lvAt_copy (hf : ∀ l < 3, ∀ s < 3, NoWrap (y.bases l s) (24 * y.level
     · rw [hother q.1 hq1 q.2 hq2 he]
 
 /-- **Fresh levels write nothing.** -/
-theorem lvAt_none (hf : ∀ l < 3, ∀ s < 3, NoWrap (y.bases l s) (24 * y.levelLen l s)) {d0 d : DataMem}
-    (h : ∀ p, y.Out p → d.get? p = d0.get? p) : LvAt y d0 (noLevels y.lens) d := fun p hp ↦ by
+theorem lvAt_none (hf : ∀ l < 3, ∀ s < 3, NoWrap (y.bases l s) (24 * y.levelLen l s)) {O : BitVec 64 → Prop} {d0 d : DataMem}
+    (h : ∀ p, O p → d.get? p = d0.get? p) : LvAt y O d0 (noLevels y.lens) d := fun p hp ↦ by
   rw [h p hp, lvWrite_get? hf fun l hl s _ ↦ size_noLevels y.lens hl s]
   exact (foldr_or_none fun a ha ↦ by
     rw [lvSlots_eq] at ha

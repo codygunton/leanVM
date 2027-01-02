@@ -55,6 +55,9 @@ def cE : Cut2 :=
 def mk (i : Nat) (sp : Int) (regs : List (Reg64 × Sym)) (words : List Write) : Cut2 :=
   { i, rs := rsB, ro := roB, born := [], labels := labsB, dirty := dirtyF, aliases := argA, regs := (.rsp, .ptr 0 sp) :: regs, words := words ++ (savedW ++ inW) }
 
+/-- The cut with the place where its call returns. -/
+def toRet (i : Nat) (c : Cut2) : Cut2 := { c with ret := i }
+
 def shlS (a : Sym) (n : Nat) : Sym := .bin .shl .W64 a (.lit n)
 /-- The chunk's first element. -/
 def baseS : Sym := shlS (.var 3) 11
@@ -84,7 +87,7 @@ def stageR (h : Bool) : List (Reg64 × Sym) :=
 
 /-- **The call of the inner closure.** -/
 def cC (h : Bool) : Cut2 :=
-  mk (if h then 139 else 252) 8
+  toRet (if h then 140 else 253) <| mk (if h then 139 else 252) 8
     (stageR h ++ [(.rdi, .ptr 0 320), (.rsi, .ptr 0 280), (.rdx, if h then .ptr 0 416 else .var 57), (.rcx, .var 73), (.r8, if h then .ptr 0 6560 else .var 58), (.r9, .var 73)])
     (⟨0, 8, 8, .var 59⟩ :: ⟨0, 16, 8, .var 56⟩ :: spillW ++ loopW)
 
@@ -92,7 +95,7 @@ def cC (h : Bool) : Cut2 :=
 def outW : List Write := (List.range 12).map fun i ↦ ⟨0, 320 + 8 * i, 8, .var (120 + i)⟩
 
 /-- **Its return.** -/
-def cR (h : Bool) : Cut2 := mk (if h then 140 else 253) 8 (stageR h) (outW ++ spillW ++ loopW)
+def cR (h : Bool) : Cut2 := toRet 163 <| mk (if h then 140 else 253) 8 (stageR h) (outW ++ spillW ++ loopW)
 
 /-- **A stage is done.** -/
 def cA : Cut2 := mk 68 24 [(.rbx, .var 8), (.r12, .var 9), (.r13, .var 65), (.rdx, baseS)] (outW ++ spillW ++ loopW)
@@ -116,12 +119,12 @@ def cI (h : Bool) : Cut2 :=
   mk (if h then 221 else 173) 24 (copyR' h ++ callR h ++ [(if h then .rbp else .r15, .var 102), (.rcx, .var 103), (.rdx, .var 104), (.rax, .var 105), (.rsi, .lit 0)]) (copyW h)
 
 /-- **The lines are copied.** -/
-def cJ (h : Bool) : Cut2 := mk (if h then 54 else 183) 24 (copyR' h ++ callR h ++ [(.rax, .var 105)]) (copyW h)
+def cJ (h : Bool) : Cut2 := toRet (if h then 64 else 194) <| mk (if h then 54 else 183) 24 (copyR' h ++ callR h ++ [(.rax, .var 105)]) (copyW h)
 
 /-- **A copy is done.** -/
 def cK (h : Bool) : Cut2 :=
   if h then mk 64 24 [] (outW ++ spillW ++ loopW)
-  else mk 194 24 [(.r12, .var 75), (.r13, .var 77), (.rbp, .var 72), (.r14, .label "memcpy")] (⟨0, 120, 8, .var 78⟩ :: (outW ++ spillW ++ loopW))
+  else toRet 210 <| mk 194 24 [(.r12, .var 75), (.r13, .var 77), (.rbp, .var 72), (.r14, .label "memcpy")] (⟨0, 120, 8, .var 78⟩ :: (outW ++ spillW ++ loopW))
 
 /-- **All stages are done**: the sums go to region `5`. -/
 def cF : Cut2 :=

@@ -1300,13 +1300,51 @@ later, the entry word is closed before `a` and after thread 0's close until `b`:
   it); `foot_still` (`WFoot`: `h0o` before thread 0's first step, from its buffer at `S0`; `S0` has thread 0 at the
   opening `o`, whose step is the store, so `h0o` is only `[0, s)` — `Q` covers `[s, n 0)` and `[e₀, b)`, `InD`
   `[n 0, e₀)`).
-- **K2, `hSo`/`hSw`/`hJs` (`SomeOn`)**: blocked on a trusted clause. `drafts/live/MAPSWR.diff` (Main approved the
-  form, 29th read pending): `LibContracts.mapsKept`, a call unmaps no byte it does not own after. Examples built:
-  `Pool/MapsKept.lean` (`unmapLib_maps`, `wrongLib_fails`). Open for the plan owner: the same of `Spawn`. Once it
-  lands: `LibKeepsAt` at every move from it and `LibCalls.frame`, then `mapInv_run` gives `SomeOn`.
+- **K2, `hSo`/`hSw`/`hJs` (`SomeOn`)**: the trusted clauses are in (the library-model change, `LibModel2`):
+  `LibContracts.mapsKept` (`MapsKept`, a call unmaps no byte it does not own after) and `SpawnOk` (the same of
+  `pthread_create`, a premise of `DrainEnds` and `StartSafe`). Examples: `LibExamples.lean`. Next: `LibKeepsAt` at
+  every move from them and `LibCalls.frame`, then `mapInv_run` gives `SomeOn`.
 
 **Next:** item 7's `hwk` (`Woken`: the start line's `once_mem`/`once_buf`) and `hSo`/`hSw` after MAPSWR; item 9
 (`OpenWindow`, `GenSite`, `hsite`, `WordsOff`, `hc0`/`hm0`, `DispLay`); 8; 10–12; POOL's setup.
+
+## The library model (worker `LibModel2`, 1 Jan 2027; branch `prover-fv/worker/a/a-libmodel`)
+
+Trusted text changed in `Design/X64.lean` (plan owner's rulings P0, P1, M3; reviewer's 29th and 30th reads):
+`LibCallAt`'s return keeps data memory off `own g' ∨ Rel` (not `own g ∨ own g' ∨ Rel`); `FatalEnd` unmaps nothing
+the library does not own at the end; `LibContracts` gains `mapsKept` (`MapsKept`), `others` (`OtherCalls`: group A
+of `otherRows`, 24 rows; no call at `pthread_create`), `otherApart` (`OtherApart`) and `text` (`TextOk lib`:
+`entries`, `off`, the rebuild's form); `DrainEnds` and `StartSafe` take `SpawnOk Call Spawn rt L` (32nd read, L1:
+the frame names the new thread's index by its block, `NewThr L i`, and holds the creator's stack scratch; the creator
+returns as a library call with EAX `0` exactly when a thread is made; the new thread starts at the routine (RDX),
+argument (RCX) in RDI, DF clear, RSP `8` modulo `16` in `L.stack i`). `StartLibs` loses its
+fields `sys`, `startLib`, `memLib`, `tlsLib`, `freeLib`: they are theorems from `text.entries` (same names).
+
+- The witness (`Start/Witness.lean`, `libModel_exists`) meets every clause: its merge set is
+  `mergeL F g g' d' = F ∨ own g' ∨ (own g ∧ mapped in d')`; group A by `rowAt` (unique by `OtherApart`, `other_uniq`).
+- Right and wrong libraries: `LibExamples.lean` (`unmapLib_maps`, `wrongLib_fails`, `wrongLib_not_others`,
+  `newSpawn_ok`, `unmapSpawn_fails`, `otherSpawn_fails`, `noThreadSpawn_fails`).
+- `TextOk.off` at P.02's host: `Instance.libEntry_off` (ported from the rebuild); `TextOk` whole and `OtherApart` at
+  the recorded host: `text_ok`, `other_apart` (`scripts/p03record/library.lean.in`).
+- Gate: `scripts/lib-calls-scan.sh` against `scripts/lib-calls-expected.txt` (61 external functions, syscall 202, 318,
+  332, 186; group A equal to `otherRows`; every entry the contracts name an external symbol of the pin), in
+  `check-all.sh`'s lean_prover_asm gate.
+- Next premises to get a giver (the pool's setup): `ThreadsAt`, `OwnApart`, and `L`'s stacks, blocks and records
+  apart (what makes `SpawnOk`'s `NewThr L i` no running thread's).
+- The stack rows: `sysconf` 8 KiB, `dlsym` 16 KiB, `__xpg_strerror_r` 4 KiB, checked against glibc 2.41's source and
+  the local glibc 2.44's code (stack painting): 1.4 KiB measured on `/sys`'s path, at most about 4.2 KiB on the
+  `sched_getaffinity` fallback (a 4 KiB mask, `getsysstats.c`); `dlsym` 1.4 KiB; `__xpg_strerror_r` 1.9 KiB for an
+  unknown number (C locale), 0.4 KiB for a known one.
+
+**Use parameters** (30th read; the end theorem fixes them; also at `DrainEnds` as a comment): `S0` (the site's state;
+`ThreadsAt` discharged from the setup), `L.p` (`reg m .rdi` at the site's call of `drain`), `L.tls` (the program's
+`PT_TLS` size, ending at the thread pointer), `L.stack` (the real stacks; a worker's the USABLE stack, below its static
+TLS and TCB, which glibc's `allocate_stack` puts at the top of its stack mapping: measured `[lo, tb - 0x130)`,
+REALRUN-LAYOUT.md), `L.statics` (lane B's rows 11 to 13), `L.errnoOff`, `L.rseqOff`, `L.record` (the real ones),
+`out` (the site's
+`DrainOutAt`), `I` (the site's `QuietWait` invariant), `Post` (the job's), `H` (from the job's `Post`), `A` (P.08's
+cuts), `rt` (the runtime); `StartSafe`'s `Lg` is `Call.ok`, its `R` framed by `StartHyp`, its `F` the complement of
+`StartWr`.
 
 ## `DrainEnds` at `out`, and no panic (worker `ThreadPool23`, 1 Jan 2027)
 
@@ -2367,8 +2405,249 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
   - Changed: `cas_upto` also gives `R` from the view at `m` to the view at `m'` (the wait); `call_upto_w`,
     `lcall_upto_w` also give "no step of thread `i` before `m'`"; `lret_run` also gives the frame mapped;
     `Frame.wordOf_lt4`.
-  - **Left**: item 2 (the hooks from `atHooks`, the loop head, `initialize`, `Once::call`, `start_safe`,
-    `#print axioms`, `once_mem`, `once_buf`).
+  - **Pushed**: d48987a74a (`adv_at90`, landed on main feb99ea1e0), a8c4300f6b (`KeptIn.img`; `got_upto_st` takes
+    `hKi`; `lcall_upto_k` = `lcall_upto_w` for any kept set and guard state), 05c7b83a5e (merge of fork main
+    feb99ea1e0; `fix-place-index` changed nothing; gate list built green; `Pool.SiteC` is gone from main, drop it
+    from the gate list). `run.py complete` after the merge printed a missing `RealRun.Rows.W2RowsMore` build:
+    rebuild `realrun` before the next row check.
+  - **The hooks stage** (finished by worker `ThreadStart26`, see below): `StartAt.atHkReg` (stage 19, at
+    `register`'s call 91; `startStages` 20; its `ret` is the `loadInt` form of the shim's 24 at `sp - 256`);
+    `CallSites.shHooks23`/`callLeaf_hooks23`; `HkSegs`: `HkRetKept`, `hkHead_run` also gives DF, the return word and
+    RDI, `hkRead_run`/`hkGetAddr_run`/`hkState_run`'s 91 case DF and the return word; `Hooks.hkState`/`hkTls` and
+    `HkAccess` narrowed to `SPAWN_HOOKS`' 9 bytes (the start's `startTlsWords` region); `lcall_upto_k` takes any
+    count `v`; `LzRun.dtors_box` renamed `box_dtors` (Stage13 has `dtors_box`). New `Start/Stage18.lean`
+    (`adv_atHooks`, `facts_callA`, `FactsOff.or`, `closure_tr`, `ret_tr`, `callEnd_kept`).
+- **Worker `ThreadStart26`** (the gate list = ThreadStart25's plus `Start.Stage18`, `Start.HkCallees`,
+  `Start.Stage20`, `Start.Stage21`, `Start.Stage22`: `/tmp/ts26-gate3.txt` on Lucy; built green before each commit;
+  `realrun` and the row rebuilt; `run.py complete --rows C12_09Start` ok, 37 keys; `all` not run):
+  - Pushed: 01b627c6b6 (`Stage18`: `adv_atHooks`, stage 18 → 19), 715b093c63 (`Stage20`: `adv_atHk92`, stage 20 →
+    21, the hooks from `register`'s return to the shim's 24; `HkCallees`: `sd_run` (`SpawnHooks::drop` of no hooks,
+    whole), `drop0_run` (`drop_glue` of an empty slice, whole); `HkF` and its `frame`/`same`/`cell`), f3e541afa8
+    (`Stage21`: `adv_atSh24`, stage 21 → 22, the shim to the loop head's TLS call at 11, `frO_upto`; `Stage22`:
+    `adv_atHd11`, stage 22 → 23, the loop head's TLS call back at 12, RAX the block; `factsD_frame`,
+    `factsD_callA`), then `StageKit`: `wordO_upto`, `roO_upto_st` (any places `Ok₀` of the program that are places
+    of the start; `word_upto`, `ro_upto_st` are them at `CodePc`). `startStages` 24; new `StartAt` constructors
+    `atHk92` (20), `atSh24` (21), `atHd11` (22), `atHd12` (23). `hdTls11` now cuts at `12 :: hOff` (its places
+    `HeadPc`).
+  - Note: `not_callStk`'s `n` must be given (`(n := …)`) when its range argument comes last. A stage proof past ~15
+    pieces times out (200000 heartbeats): split it (`hk_dropped` carries `adv_atHk92`'s part after the drop).
+  - Coming: agent `LibModel` rewrites `StartLibs`/`lib`'s premises (`HostLib.off`); build nothing new on
+    `LibOffProg`'s present form; after it lands, merge main and adapt. Every premise of `start_safe` must be shown
+    true at P.02's host or at the record before proofs rest on it.
+  - **Left**: stage 19 (`register`: the direct call at 91, `Register.head/tail` walks (`register_call`, 56 bytes
+    below the call's RSP), then `__cxa_thread_atexit_impl` through the GOT by `StartCalls`; its contract has
+    `FatalEnd`, so the library call's `P` must hold at a `FatalStop` too: a variant of `lcall_upto_k` whose end is
+    `LibBack` or `EndBy` with `StartEnd.fatal` is needed; back at the hooks' 92 = `StartAt.atHk92`); stage 23 on
+    (`atHd12`: `tls12`/`tls13` by `wordO_upto` at `HeadPc`, a `tls_apart` for `WORKER_ID`/`IN_TASK` like
+    `hooks_apart`, carry `WORKER_ID = num` and `IN_TASK = 1`; `sArr` reads the frame and the pool's words (a mixed
+    walk as `Stage16`'s `frun_upto` + `eventually_stepP_ok`); `tls24`, `inc27` (the count to `2 + c`), `once31`,
+    the cold path to `initialize` at 247, `Once::call`, the closure, `dec39`, `got48/49`, the end at 51
+    (`StartEnd.ready`)); `start_safe`, `#print axioms`, `once_mem`, `once_buf` (owed to the pool line).
+- **Worker `ThreadStart27`** (the gate list = ThreadStart26's plus `Start.HeadWalks`, `Start.HeadKit`,
+  `Start.HeadSegs`, `Start.HeadCalls`, `Start.Stage23`; merged fork main at MemModel's `Step.wake`). Statement
+  changes (approved by Main): `StartEnd.ready.w56` is `3 * num % 2 ^ 64`; `StartHandle.nz : tp ≠ 0`; `StartRecord`
+  has `poolNoWrap` (16 bytes at `p + 576`) and `noWrap` (12 bytes at the record), each proved from the setup's
+  block `NoWrap` by `StartRecord.poolNoWrap_of` / `noWrap_of`; row keys `tpNonzero`, `poolNoWrap`, `recordNoWrap`.
+  `Count.rmw_stepA`'s post also gives the word mapped. Stage 23 (`atHd12` → `EndBy`/`StartEnd.ready`, no new
+  `StartAt` constructor) is being split into pieces in `Stage23.lean`: `hd_arr` (12 → 24, green: the two TLS
+  stores, the bounds check by `mix_upto`, R13 the record, the frame's 56). Next pieces: `hd_cur` (24 → 31; a draft
+  is in `/tmp/s23b.lean` on pfv-a, unbuilt: `tls24` by `wordO_upto`, `sCur_run'` and `sInc_run'` by `frO_upto`,
+  `inc27` by `rmw_stepA`/`rmw_upto`/`cnt_inc`, the count to `2 + o`); then 31 → 250 (`once31` by `wordO_upto`,
+  `sOnce3_run`, `hInit247_run`); 250 → 251 (`hdInit250` by `plt_callOk`, `initialize`: `iHead3_run`, `iCall16`,
+  `Once::call`: `oGot_run`, `oCall76_run` (slot `sl` generalized), the closure, `oRet95_run`, `iRet_run`,
+  `iRet18_run`); 251 → 51 (`cOnceRet_run`, `cBack0_run`, GOT loads 48/49, `sGot_run'`), then `adv_atHd12` building
+  `StartEnd.ready`. Kit: `HeadKit.LhF` (the loop head's carried facts) with `LhF.off`, `wa_off`, `mix_upto`;
+  lessons: whnf timeouts at a declaration come from `Kraken.label?` evaluated in a defeq of `(l, n).1`-style
+  projections or `addrOf … + c` with metavariables: state helpers with label variables (`tls_in`, `tls_map`,
+  `tls_dtors'`) and generalize addresses (`sl`). Stage 19 and the library-facing parts wait for LibModel's
+  successor commit (HOLD).
+- **Worker `ThreadStart28`** (gate list = ThreadStart27's plus `Start.Stage23Init`, `Start.Stage23Adv`). Statement
+  change (approved by Main): `StartCommon.vtNoWrap` (the handle closure's vtable slot at `handleVtableLabel + 32`
+  does not wrap; `Once::call`'s call at 76 reads it), row key `vtNoWrap`; the pool's setup has it (`Setup.lean`).
+  **Stage 23 is proved**: `adv_atHd12` (`Stage23Adv.lean`) takes `StartAt.atHd12` to `EndBy` (`StartEnd.ready` at 51,
+  on the view by `StartHyp.keep`), by `hd_arr` (12 → 24), `hd_cur` (24 → 31), `hd_once` (31 → 250, `Stage23.lean`),
+  `hd_init` (250 → 251: `init_in`, `once_body`, `init_out`, `Stage23Init.lean`) and `hd_back` (251 → 51). Its
+  premises beyond stage 22's: `o n ≤ x0`, `x0 + 3 < 2 ^ 63` and the placements of `initialize`, `Once::call` and
+  the closure (`ki`, `ko`, `kc`). The frames below the loop head's (`sp - 376`): the call's return at `sp - 384`,
+  `initialize`'s 48 bytes at `sp - 424`, `Once::call`'s 112 at `sp - 536`, the closure's 16 at `sp - 552`; the
+  kit (`stk_off`, `stk_in`, `stk_apart` on `sp - a` addresses, `sr_upto` = `mix_upto` on the stack and the record's
+  words) is at the top of `Stage23Init.lean`. `OnceSegs`' walks now also give DF and the return address word
+  (`frW … 104`) kept, `cWalk_run` its regions mapped, `oCall76_run` `Once::call`'s frame kept. Left: stage 19,
+  `start_safe` (composing the stages, `startSafeAt_of`), `once_mem`, `once_buf` (HOLD for the library commit).
+- **Worker `ThreadStart29`** (gate list `/tmp/ts29-gate.txt` on Lucy = ThreadStart28's plus `LibExamples`,
+  `Start.RegWalks`, `Start.RegSegs`, `Start.AtexitCall`, `Start.Stage19`, `Start.Theorem`; built green before each
+  commit; `realrun` rebuilt after the trusted change; `run.py complete --rows C12_09Start` ok, 38 keys):
+  - a50c050eeb: merged fork main (the library model: `TextOk`, `SpawnOk` a premise of `StartSafe`; the start built
+    unchanged; `fix-place-index` changed nothing); `lcall_upto_kf` (`lcall_upto_k` for a step that may end at `Fat`).
+  - 8efdf9e0cc (trusted, plan owner's yes, 33rd read OK, landed by Main): `FatalEnd` covers only fatal ends whose
+    library state keeps every byte `g` owns; witness `fatal_exists` (the clause is not empty). Reviewer's optional
+    wording for a later commit: "gives none of its bytes back to the program".
+  - 78ef25afc0: `RegWalks` (`hkReg91`, `rgRun`), `RegSegs` (`rg_run`, the fallback excluded by
+    `CxaThreadAtexitLinked`), `LibCall.stepAt_libF`, `AtexitCall` (`CallFatal`, `lib_atF`).
+  - 61a1a39d40: **stage 19** (`adv_atHkReg`: 91 → `register` → `__cxa_thread_atexit_impl` → 92, or
+    `StartEnd.fatal`), **`start_safe`** and **`startSafe_of : … → StartSafe …`** (`Start/Theorem.lean`, `startRs`,
+    `reach_run`); `#print axioms`: `propext`, `Classical.choice`, `Quot.sound`. `SpawnOk` is not used.
+    `PREMISES-SHOWN.md` (Lucy, drafts/live) has the rows of `start_safe`'s internal premises.
+  - **Left**: (1) the re-basing for the pool (ThreadPool39/40): move `Run.after` (Pool/Carry.lean on a-threads3,
+    `s n := r.s (w + n)`, `who n := r.who (w + n)`, word for word, same name `ProverAsm.Threads.Run.after`) into a
+    Start module, and prove `StartSafeAt r i n F … (b + M)` with `n ≤ b` and no `StartEnd` of `i` at a moment in
+    `[n, b)` ⇒ `StartSafeAt (r.after b) i 0 F … M` (Quiet and `AtomOn` restrict: `AtomStep r i n (b+k)` gives
+    `AtomStep (r.after b) i 0 k` for `n ≤ b`; an end at `n' ≥ b` shifts to `n' - b`). Pool wraps it into `StartIn`
+    (`x0 + 5`) and shifts `RefusedOff` (a Pool definition). (2) `once_mem`/`once_buf` (form agreed with
+    ThreadPool39: on memory, at every move of worker `i` at `k` in its start up to its `StartEnd`, its own `Step` or
+    a `Flush` of its buffer: the `Once` word `0` stays `0` with `threadOf` unchanged; a move making it `0` leaves
+    `threadOf = tp`; while the word is `0` in memory, `i`'s buffer names neither word; under `StartSafe`'s premises).
+    Plan: the stage lemmas keep only the outer `F` (`SPos`'s `Quiet`); `StartWr` holds the record words, so no `F`
+    can hold them. Give stages 0..22 and stage 23 before `Once::call`'s `lock cmpxchg` an `hFW` on `StartWr` without
+    the record words (`StartWrN`), run them at `F ∨ RecW`, and then the three record writes (the cmpxchg to RUNNING,
+    the closure's handle store, the `xchg` to COMPLETE, both locked steps draining the buffer) by hand.
+- **Worker `ThreadStart30`** (gate list `/tmp/ts30-gate.txt` on Lucy = ts29's plus `Start.After`; built green before
+  each commit; `realrun` rebuilt; `run.py complete --rows C12_09Start` ok, 39 keys):
+  - 23aa1c0ea5: `Start/After.lean`: `Run.after` moved word for word from Pool (the pool line deleted its copy,
+    a-threads3 f64e0b4aae, and shifts `Kb`: `Kb j (b + m)`), `startSafeAt_after` (`StartSafeAt` on `r` at `b + M`,
+    entered at `n ≤ b`, no `StartEnd` in `[n, b)` ⇒ on `r.after b` from `0` at `M`), `quiet_after`, `atomOn_after`.
+  - 6a53d9f1d7 (trusted docstring): `FatalEnd`'s reviewer wording.
+  - 15c5e6c98c, the cut (trusted, plan owner's yes; read 34 with its S1: `Lg` only up to `M`, so `hown`, `Guard.of_all`,
+    `box_guard`, `free_upto` take bounds; `drafts/live/STARTSAFE-CUT.diff`): `FatalEnd rt C lib B K W g st P`
+    fences `g'` (owns every byte `g` owns, `LiveKept B K`); `StartSafe` at `n = 0`, its window before the first stop of
+    any thread (`NoStop (EndStop lib)`, `Ends`' form) and the start's end; `startSafe_of`'s hrun `∃ B K, LibContracts ∧`
+    the five facts in that window, `DtorsLive r i K 0 M` bounded (the old `∀ M'` was unsatisfiable: known-faults row
+    C12.09 "premises over the whole future"); `startSafeAt_carry`, `startSafeAt_upto`; `fatal_exists` (g' = g) and
+    `fatal_fresh` (a fresh block owned by g'); Witness's `libCallAt_ret` renamed `libCallAt_retW`. Pool's
+    `startOff_of_safe`, `startIn_of_safe` take a temporary `hstop : ∀ j, NoStop …` (ThreadPool41 replaces it).
+  - **Left, in Main's order**: (2) `LibOffInstr` (WindowExample's finding: `LibOffProg` is false beside
+    `lib (label! "syscall")`, the library's sections being placed code): `∀ c k j i, Placed c k → c[j]? = some (.instr i)
+    → ¬ lib (addrOf (k + j))`, proved from `TextOk.off` (an instruction has positive size, so at a library entry it
+    would be data); `ProgPc` then asks an instruction, and its builders (`progPc_of`, `CodePc.prog`, `HeadPc.prog`,
+    `stub_prog`, the kits' `hprog` from `Ok₀` at every index, labels included) need the instruction fact. A thread does
+    stand at a label's index (a jump's target), at the address of the next instruction (a label has size 0), so the
+    fact to carry is "the index reaches an instruction through labels only" (per code, by `decide`; check first that the
+    start's codes hold no other zero- or positive-size directive such as an alignment, else restrict `Ok₀`). Pattern
+    for the size: `Cfg.placed_infix hp hj`, `Kraken.Layout.size`, `Host.layout.instrSize_pos` (`Start/Count.lean`'s
+    `not_lib_at`, `Start/LazyCas.lean`). Done in b6d4d3d10d: `LibOffInstr` (WalkLib) and `Start.libOffInstr_of`
+    (from `TextOk`); the users still take `LibOffProg`. A cheaper switch than re-proving `ProgPc`: any instruction
+    `.instr i` at host index `k'` is placed code by itself (`Placed [.instr i] k'`: `labelFirst` is `True` off labels),
+    so a state whose step decodes an instruction at its pc is off `lib` by `LibOffInstr` directly; check whether the
+    kits' `hprog` can be replaced by that at the step (`step1Acc`'s decoded directive). Pool's users switch after the
+    merge (ThreadPool41). Pool's `startIn_of_safe`
+    still takes an unbounded `hstop` (its `StartIn` quantifies every `m`). (1) the split: the start's own
+    steps keep DTORS' key and the box block live (`LiveKept` of each call), proved in stages 0-17 (the invariant
+    threaded through `Advance`), so `DtorsLive`/`BoxBlock` speak only of the others' moves; then example (a)
+    (EXAMPLES-TWO-THREADS.tsv: a second worker at its start, thread 0 in the site's wait `QuietWait`, `wait_upto'` and
+    `waitPos_foot` of `Pool/Site0Run.lean`, witness library `libModel_exists`), then SETUP-OWED.md,
+    `once_mem`/`once_buf`, PREMISES-SHOWN's rows.
+- **Worker `ThreadStart31`** (gate list `/tmp/ts31-gate.txt` on Lucy = ts30's plus `Start.TextOff`):
+  - 5dea7cfda1: **`LibOffProg` gone from the start.** `Start/TextOff.lean`: `step_lib_stays` (a step at a place of
+    the library leaves the state as it is: zero-size directives or data there, by `TextOk.off`), `Eventually.offText`
+    (drop those steps: every `hprog : ∀ pc, Ok₀ pc → ProgPc pc` of the kits is gone, and `CodePc.prog`, `HeadPc.prog`,
+    `stub_prog`), `not_lib_code` (`RunCode c`: no data, last an instruction, `decide +kernel`), `not_lib_codePc`
+    (needs `RegTail`: `register` is cut at `.LRegister_2`), `not_lib_lz`, `not_lib_stub`. `start_safe`/`startSafe_of`
+    take `TextOk` from `hC.text`, and one new premise `hkrT` (the image's directive after `register`'s code is an
+    instruction; Main: prove it at the recorded host in `RecFacts`' form, else owed: `drafts/live/SETUP-OWED.md`).
+    `rmw_mem` takes `LibOffInstr` (Pool passes `H.hlib.instr`). Pool/Site/Drain still take `LibOffProg` (the next
+    pool worker switches them: `OffHyp.hlib` to `TextOk`, `ProgPc` uses by `offText`/`not_lib_code`).
+  - Merged fork main 1269e6d6e4 (a-thstart 63b6d453a3 landed there; `fix-place-index` changed nothing).
+  - 618a88cb1a: `libCalls_all_exist`/`libModel_exists` end with `(∀ g, C.ok g) ∧ ∀ g q, C.own g q ↔ g.O q`
+    (WindowExample2's request: `WLib.empty` is a state in order owning nothing). 6e607e73f5: a-winex's
+    `Threads/DrainEndsEx.lean` (e633e2089e) cherry-picked, its destructuring `⟨C, hLM, -, hOA, -, -⟩` (WindowExample2
+    makes the same edit). fef2ab8d12: `OneHostClash.lib_stays`/`data_stuck` were a copy of `Start.step_lib_stays`:
+    gone, `mallocSpec_empty` uses the start's. Gate list for these: `/tmp/ts31-gate2.txt` (ts31's plus `OneHostClash`,
+    `DrainEndsEx`).
+  - The split's one risk is checked (Main's order): every contract the start's calls use keeps `B` and `K`
+    (`MemCalls`, `TlsCalls`: library state unchanged; `ErrnoCallIn`, `FutexWakeIn`/`FutexWaitIn`: `g' = g`;
+    `StartCallIn`: `LiveKept`, `pthread_key_delete` but `keyOf m`; `AllocCallIn`: every key, every block but the one
+    freed or reallocated). No trusted change.
+  - 9eb67c30cd: `Threads/Examples/StartEx.lean` (gate list `/tmp/ts31-gate3.txt`): `exR`/`exR_hyp` (the rely below,
+    proved a `StartHyp`), `startS`/`start_global_of` (the two-thread state in `exL`, `StartSafe`'s first four
+    premises). Next for (a1): the entry memory `d` with `StartMid` at `StartAt.entry` and the worker's facts
+    (`StartStackIn`, `StartTlsIn`, the apart facts: choose `sp`, `box`, `tp`, `dp`, `np` in `exL`'s free space), closed
+    at the recorded host; then the run premises over thread 0's wait.
+  - (a1) notes: a rely for `StartHyp` at the example: `R d d' :=` kept bytes equal, a nonzero `DTORS` stays nonzero,
+    `DTORS` and the count stay mapped; `wr` holds as the thread's writes `X ⊆ StartWr` agree on `X` and `DtorsWhole X`;
+    `lib` needs `Lg g → ∀ q, StartKept q ∨ DTORS q ∨ count q → ¬ C.own g q`, true of every `g` the example reaches if
+    `Lg g := g = WLib.empty` along a window where thread 0 only waits (futex calls keep `g`). The entry memory at the
+    recorded host: `ProverAsm/P03/Loaded.lean` (`fileLoadedAt`, `fixed_seg`: the loaded file's words from the
+    recording), or `ProverAsm/Contract/Prove/ImageHere.lean`'s `threadImage` from `ImageHere`. `OneHostClash.clash`
+    does not hit (a1): `StartSafe` asks no one-thread contract (`MallocSpec`).
+  - **Order (Main)**: (a1) `StartSafe`'s premises together, T = 2, thread 0 in drain's wait loop, the worker at
+    `thread_start`'s entry; its row `partly` (startSafe_of's `DtorsLive`/`BoxBlock` over the worker's own moves not
+    shown); then the split; then (a2) `startSafe_of`'s premises at the same state (row `yes`).
+  - **(a1) plan.** Pattern: `Threads/DrainEndsEx.lean` + `ProverAsm/P03/DrainEndsEx.lean` (a-winex, b4a2e85c76; not in
+    a-thstart: merging a-winex brings a-threads3's pool work, so wait for it on main or copy `exL`/`exS`/
+    `threadsAt_noSpawn`): a host-free theorem over `RecFacts`-like facts, closed at the recorded host in
+    `ProverAsmP03`. The premises: `ThreadsAt`, `LibModel` (`libModel_exists`), `OwnApart`, `SpawnOk` as DrainEndsEx;
+    the worker's: `StartStackIn`, `StartTlsIn`, the four apart facts, `StartMid` at `StartAt.entry` (memory with
+    `StartCommon`: `ThreadImage` (Bridge `Statement/Runtime/Pool.lean`), the GOT slots of `startRtSyms`, the TLS
+    indexes, the vtables, the stack and TLS mapped, `StartHandle`, the workers' word, `DTORS` mapped; `StartBox`,
+    `FreshTls`, `StartRecord` with `Once` = 3, the count word `1 + c`); a memory for those exists in
+    `ProverAsm/Runtime/LibcWitness/Two.lean` (`m.dmem`: `image2 : ThreadImage`, `once2`, the pool's words, worker 1
+    pending; its host is `LibcWitness.host`, not the recorded one: either close a1 there, if `LibApart`/`TextOk`
+    hold of it, or put the words on `exS`'s memory). The run premises (`KeepOn`, `CountOn`, `BoxOn`, `BoxNotLib`,
+    `Lg`, `NoStop`) over a window where thread 0 waits: `wait_upto'`, `waitPos_foot` (`Pool/Site0Run.lean`); the
+    entry word must still be open, else the wait ends at once (ThreadPool41).
+  - **The split, plan and size.** Today `DtorsLive`/`BoxBlock` are over every move; the setup can only give the
+    others'. Thread a library-state invariant through the run kit (Main's choice; not `Lift.StepAt`, which Pool
+    shares): (1) premises `DtorsOthers`/`BoxOthers` (the others' moves keep "a nonzero `DTORS` word is a live key"
+    and "the box is in `B`"), the base at 0 from `StartMid`'s moment; (2) `SPos` (or the stage's `StartAt`) carries
+    the invariant at `m`, and each kit lemma (`spos_keep`, `step_upto_g`, `runsOk_of`, `frame_keep`, `lcall_upto_k`,
+    `lcall_upto_kf`, `free_upto`, `cas_upto`, `rmw_upto`, `got_upto_st`, `plt_stub`, `fr_upto_st`, `wordO_upto`,
+    `roO_upto_st`, `frO_upto`, `sr_upto`, the head kit) gives it at `m'`: an instruction step keeps the library's
+    state; a library call keeps it by its contract's post (`LiveKept` in `StartCalls`; check that `TlsCalls`,
+    `ErrnoCalls`, `MemCalls`, `AllocCalls` posts keep `B`/`K`: if one does not say, that is a trusted change, ask);
+    `free` (stage 15) drops the box, after which `BoxBlock` is not asked; `pthread_key_delete` (22, 33) drops only
+    `keyOf m`, not `DTORS`' key (`LiveKept … (· = keyOf m)`); (3) `start_safe` derives `DtorsLive`/`BoxBlock` from (1)
+    and (2). Size: the kit and stages 0-17 are ~7300 lines with 87 kit calls; ~15 kit lemmas and ~10 call kinds
+    change: 3-5 worker sessions.
+- **Worker `ThreadStart32`** (gate list `/tmp/ts32-gate3.txt` on Lucy = ts31-gate3 + `ProverAsm.P03.StartHost` +
+  `Examples.WaitRun`; P02Cert/P03Rec generated in a-thstart by `scripts/p03record/build.sh --generate-only`):
+  - 350c1edb35: **hkrT was false at every `mkX64HostExt` host** (`flattenProg` puts a `.word` filler after every
+    section; KNOWN-FAULTS-A). `RegTail lib` is now "register's end at no place of the library" (`not_lib_end`);
+    `ProverAsm/P03/StartHost.lean`: `startHost_recorded`, every premise of `start_safe` on code, labels and library
+    places at the recorded host (placements, `regEnd_recorded`, `cxa_recorded`, `dtors_align_recorded`).
+    `drafts/live/HOST-PREMISES.md` (section start_safe; WindowExample's rewrite had dropped it once).
+  - cb866be0d4: `Examples/WaitRun.lean` (`wait_run`: thread 0 waiting for ever at any `QuietWait` site, a `Run`),
+    `Examples/MemOf.lean` (a-winex's).
+  - **TLS repair (plan owner: APPROVED, form (b); trusted; NOT committed, in the worktree)**: at the recorded host
+    every @DTPOFF is negative: `tb` is the END of the program's TLS block (`drafts/live/TLS-LAYOUT.md`: block
+    [tb-160, tb), errno tb-264, rseq tb-352; the byte map, padding 89..95). Done in the worktree, gate list + Pool
+    FeetL/ReplFeet/SiteFeet GREEN: `PoolLayout.tb` (= `(tls).1 + size`), field `rseqOff`, `L.tp` dropped, `Rseq L i`,
+    `PoolLayout.regions`, `LayoutApart`, `TlsIn` (every label ending `@DTPOFF`: its bytes up to `tb` in `L.tls i`),
+    `ThreadsAt` = old two clauses + `LayoutApart L ∧ TlsIn L`; every `(L.tls i).1` meaning the block pointer is
+    `(L.tb i)` (perl, 36 files); `RealRun/IdleOf.lean` (`tls i := (s.tbs i, 0)`); `exL` real (160, -264, -352),
+    `exL_apart`, `exL_tlsIn (DtpoffIn 160)`, `threadsAt_noSpawn` takes both. Trusted diff:
+    `drafts/live/TLS-REPAIR-TRUSTED.diff` (Main sends it to the reader; lands with the recorded example).
+    **Left**: `ProverAsm/P03/TlsLayout.lean` (in ProverAsmP03's globs) builds but for `dtp_ok`: `decide +kernel`
+    does not reduce `String.endsWith` (well-founded). Replace the check by a kernel-reducible one (e.g.
+    `"@DTPOFF".toList <:+ l.toList` via `List.IsSuffix`, proving `l.endsWith "@DTPOFF" = true →` it, or state `TlsIn`
+    with the list suffix after the reader's yes); then `threads_two_recorded` (the two-thread example with the real
+    size) closes. Landed theorems that had ThreadsAt and StartTlsIn together (degenerate at the recorded host before
+    the repair): `Start.start_safe`, `Start.startSafe_of`, `Pool.startOff_of_safe` (and `StartSafe`'s statement).
+  - `Examples/ReplWait.lean` (untracked, fails): replicate's wait as `WaitRun`'s site; fixes: `omit [Host]` on
+    `repl_runCode`, its `decide +kernel` hits maxRecDepth (set it, or check `RunCode` on the wait's 19 directives
+    only), `replM_ret` (`Nat.mod_eq_of_lt` form `% 256 ^ 8`), `Ctx.Ok` has 6 fields, `get64_set64` lemma names.
+  - (a1) next: ReplWait, the worker's entry memory (`StartMid` at entry, with `fillW`), the run premises over
+    `wait_run`'s run, the P03 closure; row stays 'no, in work' until then.
+- **Worker `ThreadStart33`** (gate list `/tmp/ts33-gate.txt` on Lucy = ts32-gate3 without P03 + Pool `FeetL`,
+  `ReplFeet`, `SiteFeet`; with `realrun`, `ProverAsm.P03.StartHost`, `ProverAsm.P03.TlsLayout`; on fork main
+  161a22098d, P02Cert/P03Rec regenerated): the TLS repair landed in ONE commit with the 35th read's R1-R4
+  (`THREADS-review.md`):
+  - R1 (P1): `NewThr L i q` is `∃ r ∈ L.regions i, InRange r.1 r.2 q`: the new thread's block, `errno` word (which
+    `pthread_create` zeroes in the creator's call), `rseq` area, stack and record.
+  - R2: `TlsIn` keeps `String.endsWith`; `Start.startTlsIn_of` bridges it by core's
+    `String.endsWith_eq_endsWith_toSlice`, `Slice.endsWith_string_iff`, `copy_toSlice` (list suffix). A kernel scan
+    of every label for the suffix timed out (about 0.1 s a label): `dtpoffIn_recorded` now reads the certificate's
+    names check instead (`names_of_check` with `library_names`: every `@DTPOFF` label has `TlsBinding`, in the
+    block of 160 bytes of `linked_file`; `tls_off_le`).
+  - R3: `StartSafe`'s premise `StartTlsIn L i t0.tb` is now the label fact `StartTlsFit` (each start word: its label
+    resolves to `a`, its width ≤ `(0 - a).toNat`); `start_safe` derives `StartTlsIn` from `ThreadsAt`'s `TlsIn`
+    (`startTlsIn_of`); `startTlsFit_recorded` (P03/TlsLayout) proves it at the recorded host; row C12_09Start:
+    `byTheorem`, and `ThreadsAt.LayoutApart`, `ThreadsAt.TlsIn` added (41 keys).
+  - R4: `PoolLayout.regions` has the record `(L.record i, threadBytes)` as a fifth kind, so `LayoutApart` puts the
+    records apart; `exL_apart` covers it.
+  - Use parameters (above): a worker's `L.stack` is its usable stack, below its static TLS and TCB.
+  - `threads_two_recorded`: `DrainEnds`' premises with two threads in `exL` (real sizes) at the recorded host.
+  - Left: (a1) ReplWait (untracked in the worktree: `omit [Host]`, `maxRecDepth` applied; rest as above), the split,
+    (a2), example (b), `once_mem`/`once_buf`.
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`): `StartBox`,
   `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and the seventh worker, and
   `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight threads: the seventh to

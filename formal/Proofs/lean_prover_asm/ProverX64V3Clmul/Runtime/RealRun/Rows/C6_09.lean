@@ -19,7 +19,7 @@ public import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowCore
 /-!
 # C6.09: `segments::finish`, the drops
 
-`Deployment.Executor.FinishPublished`. Three stops of one call of `segments::run`: its entry (the state `c.m0`), directive 2028 (after a setup of the pool) and directive 3625 (`AtFin`, `finish`'s start). `RunEntry.lean` reads them. The stacks of the model are free: chosen by the row.
+`Deployment.C6.Target.FinishPublished`. Three stops of one call of `segments::run`: its entry (the state `c.m0`), directive 2028 (after a setup of the pool) and directive 3625 (`AtFin`, `finish`'s start). `RunEntry.lean` reads them. The stacks of the model are free: chosen by the row.
 What the walk's model state and the decoded plan decide is open. The run with one thread has no segments and does not reach the second stop.
 -/
 
@@ -34,7 +34,7 @@ def rowC6_09 : Row :=
   let w : StopReq := { id := RunE.setupId, sym := some (symOf ProverX64V3Clmul.Execute.SegmentsRun.code), directive := some 2028, after := some e.id, sameThread := true }
   let a : StopReq := { id := "segments_run@3625", sym := some (symOf ProverX64V3Clmul.Execute.SegmentsRun.code), directive := some 3625, after := some e.id, sameThread := true }
   let left := "the outputs' other blocks (events, links, hints)"
-  { id := "C6.09", thm := "Deployment.Executor.FinishPublished", work := ["C6.09"], stops := [e, w, a]
+  { id := "C6.09", thm := "Deployment.C6.Target.FinishPublished", work := ["C6.09"], stops := [e, w, a]
     premises := List.flatten [
       [placedP "Placed" ProverX64V3Clmul.Execute.SegmentsRun.code,
         placedP "Placed#2" ProverX64V3Clmul.Execute.ExecuteRunClosure02.code,

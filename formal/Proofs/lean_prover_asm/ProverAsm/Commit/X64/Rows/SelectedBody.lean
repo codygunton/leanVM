@@ -14,7 +14,7 @@ import ProverAsm.Heavy
 /-!
 # C4.08: `rows` for a codeword that is kept
 
-`selected_kept`: the run of `rows` from its entry to its return, or to a failed allocation, for a codeword that is kept whole
+`selected_kept`: the run of `rows` from its entry to its return, to a failed allocation or to the C library's `abort`, for a codeword that is kept whole
 (tag 0) or before its deep layers (tag 1), from the placed code and the library's contracts. A codeword that is not kept
 (tag 2) is not here.
 -/
@@ -63,7 +63,8 @@ theorem rowsEnv_of (hl : ListPlaced) {cell tb : BitVec 64} {off : Nat} (hR : Run
       lib := ProverAsm.Contract.Prove.EntryImage.loneLib_of_contracts hB.1 hbc
       drain := hB.2.1 _ (by omega) hSw }⟩
 
-/-- **`rows` of a codeword that is kept** returns with the rows, or the process ends at a failed allocation. -/
+/-- **`rows` of a codeword that is kept** returns with the rows, or the process ends: at a failed allocation, or at the C library's
+own `abort`, where a worker registers a thread-local's destructor and there is no memory for the record. -/
 theorem selected_kept (hl : ListPlaced) {σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
     {kr N start n : Nat} {lane : Nat → Array K} {msg : List K} {ps : List Nat} {m : MachineData}
     (hp : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.AdditiveNttF64Rows.code kr)
@@ -72,13 +73,13 @@ theorem selected_kept (hl : ListPlaced) {σ : RtState} {T : Nat} {pool wp cell :
     (hmore : RowsMore S σ T pool wp sc N n ps m)
     (ht : UsizeAt m.dmem (reg m .rdx) 0 ∨ UsizeAt m.dmem (reg m .rdx) 1) :
     Eventually (step1 Host.exe) (fun st => (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
-      RowsPost rt S σ T pool wp cell sc N start n lane ps m st.data) ∨ ProverX64V3Clmul.Runtime.AllocAbort st)
+      RowsPost rt S σ T pool wp cell sc N start n lane ps m st.data) ∨ ProverX64V3Clmul.Runtime.AllocAbort st ∨ LibAbort st)
       ⟨m, Kraken.label! rowsLabel⟩ := by
   have hB := hR.withBudget
   obtain ⟨-, -, hcpy, hmv, hset, -, hmal, hcal, hre, -, hfree, -⟩ := hB.1
   rw [show Kraken.label! rowsLabel = Host.addrOf (kr + 0) from hp.label (j := 0) rfl]
   rcases ht with h0 | h1
-  · exact rows_whole (rt := rt.withBudget S0) (Sr := S0) hp hmal hcpy (by omega) hpre hmore h0
+  · exact rows_whole (rt := rt.withBudget S0) (Sr := S0) hp hmal hcpy (by omega) hpre hmore h0 |>.mono fun _ h => h.imp_right .inl
   · obtain ⟨ka, kf, kg, hE⟩ := rowsEnv_of hl hR hbc hS hSw
     obtain ⟨kb, hkb⟩ := placed_at hl 7 (b := 12) (F := ProverX64V3Clmul.Ntt.OpeningsBuiltRowsClosure0.code) rfl rfl
     have hL : ProverX64V3Clmul.Execute.LibSpecs (rt.withBudget S0) S0 := ⟨hmal, hcal, hre, hfree, hcpy, hmv, hset⟩

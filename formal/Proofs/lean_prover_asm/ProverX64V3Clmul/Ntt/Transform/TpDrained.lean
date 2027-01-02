@@ -10,7 +10,7 @@ import ProverAsm.Heavy
 `Call.PoolT.transposedStop`: from the cut at 305, under the pool's contract, a stop, or directive 366 with the wait over and
 every tile of the output in memory, made from the message at 305 (`Transpose.TlmEnd`). Two cases of it:
 - `Call.PoolT.transposedNull`, for at most 4096 lanes: the only stop is that of a failed `posix_memalign` in a claim's
-  scratch (`ClaimNull (growCalls kf)`);
+  scratch (`ClaimStop (growCalls kf)`);
 - `Call.PoolT.transposed`: the stop is at any stop entry.
 
 The premises on the caller's memory are `Call.PubShared`, `Call.TpShared`, `Call.InlShared` and `Call.ScratchTls`.
@@ -48,7 +48,7 @@ variable [Host] {k kt kr ka kf : Nat} {c : Call} {Sc S : Nat} {it : BitVec 64}
 /-- **`transform`'s transpose on the pool**, from directive 305 to the end of the wait. `stop` holds the claims' stops:
 those of a failed call of the allocator (`hnull`), and those of a tile of `2 ^ 55` lines or more (`hbig`). -/
 theorem Call.PoolT.transposedStop {stop : MachineState → Prop} (hok : StopsOk stop)
-    (hnull : ∀ st, ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → stop st)
+    (hnull : ∀ st, ClaimStop (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → stop st)
     (hbig : 2 ^ 55 ≤ c.tcap.need → ∀ st : MachineState,
       st.pc = Kraken.label! ProverAsm.Runtime.X64.Reserve.handleErrorSym → stop st)
     (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k)
@@ -90,9 +90,9 @@ theorem Call.PoolT.transposedNull (hn : c.a.numNtts ≤ 4096) (hk : NativeRustcX
     (ht : c.ScratchTls it) (hS : S + drainFrame + 624 ≤ c.S) (hroom : c.rt.budget + 304 ≤ S)
     (hd : DrainSpecMachine c.rt S c.cell c.sc.off) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c305 (c.PoolT Sc it) g s (rtRel c.σ.own)) :
-    Eventually (step1 Host.exe) (fun st => ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st ∨
+    Eventually (step1 Host.exe) (fun st => ClaimStop (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st ∨
       ∃ σ m, c.Transposed it k S σ s.data.dmem m st) s :=
-  Call.PoolT.transposedStop (claimNull_ok ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls_exits) (fun _ h => h)
+  Call.PoolT.transposedStop (claimStop_ok ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls_exits) (fun _ h => h)
     (fun h => absurd (Nat.le_trans h (Call.tcap_need hp.num_pos hn)) (by decide))
     hk hkt hkr hka hkf hp hSc hsh hs hv hin ht hS hroom hd hA
 
@@ -108,7 +108,7 @@ theorem Call.PoolT.transposed (hk : NativeRustcX64.Placed AdditiveNttF64Transfor
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c305 (c.PoolT Sc it) g s (rtRel c.σ.own)) :
     Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ σ m, c.Transposed it k S σ s.data.dmem m st) s :=
   Call.PoolT.transposedStop stopsOk_atStop
-    (fun _ h => (h.alloc ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls_exits).atStop)
+    (fun _ h => h.atStop ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls_exits)
     (fun _ _ h => ProverAsm.Runtime.X64.Reserve.AtHandleError.atStop h)
     hk hkt hkr hka hkf hp hSc hsh hs hv hin ht hS hroom hd hA
 

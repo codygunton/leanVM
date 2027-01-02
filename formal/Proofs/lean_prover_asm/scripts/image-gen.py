@@ -55,10 +55,10 @@ NAMES = os.path.join(INGEST, "prover-names.txt")
 EXECUTE, PROVE = "leanvm_prover_execute", "leanvm_prover_prove"
 # Objects with addresses of data, or that `used` takes for a panic's, that the hand-written lists of the image need: an
 # address of data, a vtable that no ingested code names, the text of a panic, the search functions for the mount points
-# of the control groups, and the tables of slices of `layout_of`. `prove_covered` fails when one is missing.
+# of the control groups, the tables of slices of `layout_of`, and `WHIR_QUERIES`. `prove_covered` fails when one is missing.
 LISTED = {".Lanon.607ba1a7bd7acfc380732952602b524f.15", ".Lanon.5b0891c04f682e9f79adc2d5f0bf2573.38",
           ".Lanon.8452a034753561ef8dfe2924a1481160.106", ".Lanon.d74135bdccc798679365a46b1d65ca28.479"} | {
-              f".Lanon.94652743c5a109e45c8ff487e7f2c5e1.{n}" for n in (224, 236, 249, 253, 266, 283)}
+              f".Lanon.94652743c5a109e45c8ff487e7f2c5e1.{n}" for n in (187, 224, 236, 249, 253, 266, 283)}
 FROBENIUS = "5field6gf2_649FROBENIUS"  # the end of the table's symbol
 # functions that `prover-names.txt` does not have yet and whose data a proof will read: symbol -> the ingestion's name.
 # A line of `prover-names.txt` for one of them must give the same name.

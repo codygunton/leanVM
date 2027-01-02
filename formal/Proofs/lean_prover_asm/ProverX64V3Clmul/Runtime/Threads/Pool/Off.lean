@@ -1,6 +1,6 @@
 import ProverX64V3Clmul.Runtime.Threads.Pool.Position
 import ProverX64V3Clmul.Runtime.Threads.Pool.Park
-import ProverX64V3Clmul.Runtime.Threads.Start.Statement
+import ProverX64V3Clmul.Runtime.Threads.Start.After
 import ProverX64V3Clmul.Runtime.Threads.Start.LibCall
 import ProverX64V3Clmul.Runtime.Threads.Start.Count
 import ProverX64V3Clmul.Runtime.Threads.Pool.Joins
@@ -398,11 +398,12 @@ end
 
 /-! ## The futex wait -/
 
-/-- **Another thread's step leaves thread `i` as it is**, in any mode, but that a wake may wake it; and its buffer. -/
+/-- **Another thread's step leaves thread `i` as it is**, in any mode, but that a wake may wake it or find it off
+the queue (it runs again at its wait); and its buffer. -/
 theorem others_keep_any {S S' : Sys MachineState DataMem Ent G} {i j : Nat} {t : Thr MachineState}
     (hs : Step (arch lib Call Spawn) j S S') (hji : j ≠ i) (ht : S.thr i = some t) :
-    (S'.thr i = some t ∨ ((∃ a, t.mode = .asleep a) ∧ S'.thr i = some { t with mode := .woken })) ∧
-      S'.buf i = S.buf i := by
+    (S'.thr i = some t ∨ ((∃ a, t.mode = .asleep a) ∧ S'.thr i = some { t with mode := .woken }) ∨
+      ((∃ a, t.mode = .asleep a) ∧ S'.thr i = some { t with mode := .run })) ∧ S'.buf i = S.buf i := by
   have hij : i ≠ j := fun h => hji h.symm
   cases hs with
   | exec => simp [Sys.set, hij, ht]
@@ -410,12 +411,16 @@ theorem others_keep_any {S S' : Sys MachineState DataMem Ent G} {i j : Nat} {t :
   | sleep => simp [Sys.set, hij, ht]
   | spurious => simp [Sys.set, hij, ht]
   | resume => simp [Sys.set, hij, ht]
-  | wake W _ _ _ _ _ _ hW _ =>
+  | wake W R _ _ _ _ _ _ hW hR _ =>
     by_cases hw : W i
     · obtain ⟨t', ht', hm⟩ := hW i hw
       rw [ht] at ht'; cases ht'
-      exact ⟨.inr ⟨⟨_, hm⟩, by simp [hij, hw, ht]⟩, rfl⟩
-    · simp [hij, hw, ht]
+      exact ⟨.inr (.inl ⟨⟨_, hm⟩, by simp [hij, hw, ht]⟩), rfl⟩
+    · by_cases hrr : R i
+      · obtain ⟨⟨t', ht', hm⟩, -⟩ := hR i hrr
+        rw [ht] at ht'; cases ht'
+        exact ⟨.inr (.inr ⟨⟨_, hm⟩, by simp [hij, hw, hrr, ht]⟩), rfl⟩
+      · simp [hij, hw, hrr, ht]
   | spawn jj _ _ _ hj _ =>
     have hi : i ≠ jj := by intro e; subst e; rw [ht] at hj; cases hj
     simp [hij, hi, ht]
@@ -474,7 +479,7 @@ theorem futex_step {rt : Runtime} {off : BitVec 64} (hsys : lib (Kraken.label! "
   | sleep ht' hr hb _ _ =>
     rw [ht] at ht'; cases ht'
     exact .inl ⟨_, hr, hb, rfl⟩
-  | wake W ht' _ _ hw =>
+  | wake W R ht' _ _ hw =>
     rw [ht] at ht'; cases ht'; rw [hwake] at hw; cases hw
   | spurious ht' hm =>
     rw [ht] at ht'; cases ht'
@@ -1225,10 +1230,11 @@ theorem view_nil {S : Sys MachineState DataMem Ent G} (hb : S.buf i = []) :
   simp [Sys.view, Arch.view, hb]
 
 omit H in
-/-- **A move that is not a step of thread `i`** leaves it as it is, but that a wake may wake it, and does not grow
-its buffer. -/
+/-- **A move that is not a step of thread `i`** leaves it as it is, but that a wake may wake it or find it off the
+queue, and does not grow its buffer. -/
 theorem idle_keeps {m : Nat} (hn : ¬ Lift.IS r i m) {t : Thr MachineState} (ht : (r.s m).thr i = some t) :
-    ((r.s (m + 1)).thr i = some t ∨ ((∃ a, t.mode = .asleep a) ∧ (r.s (m + 1)).thr i = some { t with mode := .woken })) ∧
+    ((r.s (m + 1)).thr i = some t ∨ ((∃ a, t.mode = .asleep a) ∧ (r.s (m + 1)).thr i = some { t with mode := .woken }) ∨
+      ((∃ a, t.mode = .asleep a) ∧ (r.s (m + 1)).thr i = some { t with mode := .run })) ∧
       ((r.s m).buf i = [] → (r.s (m + 1)).buf i = []) := by
   refine ⟨?_, fun hb ↦ Lift.size_eq_zero (Nat.le_zero.1 (by
     have := (Lift.not_step_keeps r hn).1; rw [hb] at this; exact this))⟩
@@ -1347,7 +1353,7 @@ theorem cut_step {h : Bool} {m : Nat} (hm : n₀ ≤ m) (hN : NoStopBefore r T (
     obtain ⟨hq, hP⟩ := after_eq (F' := F) H ht hr htb hIS (step83 hp H.hlib hnf h1 h2 (H.aCount m hN'))
       fun u ⟨hu, h13, h12⟩ ↦ chain84 hp hnf hu h13 h12
     refine ⟨hq, hP ?_⟩
-    obtain ⟨hb0, hb1, l, -, -, -, hfl, hw, -⟩ := Start.rmw_mem H.hsys H.hsp H.hlib hp code83 incStep83.1 hIS.2 ht hr
+    obtain ⟨hb0, hb1, l, -, -, -, hfl, hw, -⟩ := Start.rmw_mem H.hsys H.hsp H.hlib.instr hp code83 incStep83.1 hIS.2 ht hr
       h1.pc (by rw [show BitVec.ofInt 64 16 = 16#64 by decide]; exact h2.2) (H.aCount m hN').1 (H.aCount m hN').2.1
     have hx0 : WordAt (r.s m).mem cur 8 x := by
       rw [← view_nil (lib := lib) (Call := Call) (Spawn := Spawn) hb0]; exact hc
@@ -1364,7 +1370,7 @@ theorem cut_step {h : Bool} {m : Nat} (hm : n₀ ≤ m) (hN : NoStopBefore r T (
       (step89 hp H.hlib hnf h1 h2 (H.aCount m hN') hc (by show 2 ≤ x + 1; omega))
       fun u ⟨hu, hz⟩ ↦ chain90 hp hnf hu hz
     refine ⟨hq, hP ?_⟩
-    obtain ⟨hb0, hb1, l, -, -, -, hfl, hw, -⟩ := Start.rmw_mem H.hsys H.hsp H.hlib hp code89 decStep89.1 hIS.2 ht hr
+    obtain ⟨hb0, hb1, l, -, -, -, hfl, hw, -⟩ := Start.rmw_mem H.hsys H.hsp H.hlib.instr hp code89 decStep89.1 hIS.2 ht hr
       h1.pc (by rw [show BitVec.ofInt 64 0 = 0#64 by decide, BitVec.add_zero]; exact h2) (H.aCount m hN').1
       (H.aCount m hN').2.1
     have hx0 : WordAt (r.s m).mem cur 8 (x + 1) := by
@@ -1504,7 +1510,7 @@ theorem no_step_at283 (hp : Placed Closure0Closure1Closure12.code k) (hlib : Lib
   | exec ht' _ _ _ _ _ hm => rw [ht] at ht'; cases ht'; exact hstep hm.1
   | execD ht' _ _ _ _ _ hm => rw [ht] at ht'; cases ht'; exact hstep hm.1
   | sleep ht' _ _ hw => rw [ht] at ht'; cases ht'; rw [hwt] at hw; cases hw
-  | wake W ht' _ _ hw => rw [ht] at ht'; cases ht'; rw [hwk] at hw; cases hw
+  | wake W R ht' _ _ hw => rw [ht] at ht'; cases ht'; rw [hwk] at hw; cases hw
   | spurious ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
   | resume ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
   | spawn _ ht' _ _ _ hsp' => rw [ht] at ht'; cases ht'; exact hl (by have := hsp _ _ _ _ _ _ hsp'.1; exact this)
@@ -1564,9 +1570,11 @@ theorem ppos_step {m : Nat} (hm : n₀ ≤ m) (hst : ¬ StopAt r i m) (hbk : ¬ 
           waitArgs_move (st := view t.st (Vw r i m)) H.nwF hcl.2.2.1 hfr hw, z24_move hfr hz⟩
       have hc' := cnt_keep hc (H.kc m hm hN hmN hIS)
       refine ⟨fun h ↦ absurd h hIS, ?_⟩
-      rcases hk with hk | ⟨-, hk⟩
+      rcases hk with hk | ⟨-, hk⟩ | ⟨-, hk⟩
       · exact .wait t hk hmode htb (hbk' hb) hfa' hc'
       · exact .wait _ hk (.inl rfl) htb (hbk' hb) hfa' hc'
+      · obtain ⟨a1, a2, a3, a4, a5, a6⟩ := hfa'
+        exact .here true _ hk rfl htb (.fut a1 a2 a3 a4 a5 a6 rfl) hc'
 
 /-- **A step of the worker from where it stands is quiet on `F`**, no stop entry and no way back at `m`, before the
 first stop entry of any worker, up to the horizon (`m ≤ N`: a step of the worker's own needs no move of the others at
@@ -2151,26 +2159,29 @@ theorem startOff_zero {r : Run (arch lib Call Spawn)} {F : BitVec 64 → Prop} {
   ⟨fun m hm ↦ absurd hm (Nat.not_lt_zero m), fun M _ ↦ h M⟩
 
 /-- **`StartOff` at the run's start from the start's statement `StartSafe`**, for a worker in its start at moment 0
-(`StartMid` on its view, the others holding `o 0 ≤ x0` of its handle's references): `StartSafe` at `n := 0` for every
-`M`, given the others' rely up to every `M` (`KeepOn … 0 0 M`, `CountOn … 0 M`), on every run. -/
+(`StartMid` on its view, the others holding `o 0 ≤ x0` of its handle's references): `StartSafe` for every `M ≤ N`, given
+the others' rely up to every `M` (`KeepOn … 0 0 M`, `CountOn … 0 M`), with no stop before `N` (`hstop`; `StartSafe`
+speaks only before the first stop, `Start.startSafeAt_upto`). -/
 theorem startOff_of_safe {rt : Runtime} {L : PoolLayout} {S0 : Sys MachineState DataMem Ent G} {Lg : G → Prop}
     {R : DataMem → DataMem → Prop} {F : BitVec 64 → Prop} (hS : Start.StartSafe lib Call Spawn rt L S0 Lg R F)
     (hTA : ThreadsAt lib Call Spawn L S0) (hLM : LibModel rt Call lib L.errnoOff) (hOA : OwnApart Call (ThreadsOwn L))
-    {r : Run (arch lib Call Spawn)} (hr0 : r.s 0 = S0) (hlg : ∀ k, Lg (r.s k).lib)
+    (hSO : SpawnOk Call Spawn rt L) {r : Run (arch lib Call Spawn)} (hr0 : r.s 0 = S0) (hlg : ∀ k, Lg (r.s k).lib)
     {i : Nat} {t0 : Thr MachineState} {sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat}
     (hH : Start.StartHyp Call Lg R tp (Start.StartKept L i box tp dp p wp np nl num) (Start.StartWr L i box tp wp num))
     (hF : ∀ q, Start.StartWr L i box tp wp num q → ¬ F q) (hx0 : x0 + 3 < 2 ^ 63)
     (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0) (ht0 : (r.s 0).thr i = some t0) (hrun : t0.mode = .run)
-    (hstk : Start.StartStackIn L i rt sp) (htls : Start.StartTlsIn L i t0.tb)
+    (hstk : Start.StartStackIn L i rt sp) (hfit : Start.StartTlsFit)
     (hap : Start.StartStackApart L i rt sp box tp dp p wp np nl num)
     (hca : Start.StartCountApart L i box tp dp p wp np nl num) (hba : Start.StartBoxApart box dp p np nl)
     (hwa : Start.StartWordsApart L i t0.tb box tp dp p wp np nl num)
     (hmid : Start.StartMid rt sp t0.tb box tp dp p wp np num nl (o 0) (view t0.st (Vw r i 0)) (Vw r i 0))
     (ho : o 0 ≤ x0) (hkeep : ∀ M, Lift.KeepOn r i F R 0 0 M) (hcount : ∀ M, Start.CountOn r i F tp o 0 M)
-    (hbox : ∀ M, Start.BoxOn r i F sp box 0 M) (hboxL : ∀ M, Start.BoxNotLib r i sp box 0 M) :
-    StartOff r F p i sp t0.tb wp tp x0 num 0 :=
-  startOff_zero fun M ↦ hS hTA hLM hOA r hr0 hlg i 0 M t0 sp box tp dp p wp np x0 num nl o (Nat.zero_le M) hH hF
-    hx0 hal ht0 hrun hstk htls hap hca hba hwa hmid (hkeep M) ho (hcount M) (hbox M) (hboxL M)
+    (hbox : ∀ M, Start.BoxOn r i F sp box 0 M) (hboxL : ∀ M, Start.BoxNotLib r i sp box 0 M) {N : Nat}
+    (hstop : ∀ j, j < N → NoStop (EndStop lib) (r.s j)) :
+    StartOffTo r F p i sp t0.tb wp tp x0 num 0 N :=
+  ⟨fun m hm ↦ absurd hm (Nat.not_lt_zero m), fun M _ hMN ↦ Start.startSafeAt_upto (fun M' _ hs he ↦
+    hS hTA hLM hOA hSO r hr0 i M' t0 sp box tp dp p wp np x0 num nl o (fun k _ ↦ hlg k) hH hF hx0 hal ht0 hrun hstk
+      hfit hap hca hba hwa hmid hs he (hkeep M') ho (hcount M') (hbox M') (hboxL M')) hstop M hMN⟩
 
 /-- **`StartOff` at the run's start for a worker at its start's end** (at 51, at a named abort, or refused). -/
 theorem startOff_end0 {r : Run (arch lib Call Spawn)} {F : BitVec 64 → Prop} {p : BitVec 64} {i : Nat}
@@ -2367,7 +2378,8 @@ theorem worker_off_start_to {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} 
     | ready code at_ rsp pool _ _ _ _ _ _ _ _ rbx rbp df w16 w56 =>
       rw [loop_placed_eq hp code] at at_
       have hR : WRegs sp cura q56 t'.st (Vw r i n₁) :=
-        ⟨rbx, rbp, df, by rw [hcura, ← hsp0]; exact w16, by rw [← hsp0, hq56]; exact w56⟩
+        ⟨rbx, rbp, df, by rw [hcura, ← hsp0]; exact w16, by
+          rw [← hsp0, hq56]; rwa [Nat.mod_eq_of_lt (hq56 ▸ q56.isLt)] at w56⟩
       have h0 : SPos k r i sp p cura q56 F n₁ := .l51 t' ht' hr' ⟨at_, rsp.trans hsp0, pool⟩ hR
       have hb1 : ¬ Back k r i n₁ := fun ⟨t'', ht'', hbp⟩ ↦ by
         rw [ht'] at ht''; cases ht''
@@ -2444,7 +2456,8 @@ theorem start_words {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {sp p cu
     have hx1 : XAt r i cura cv n₁ :=
       xat_of hcv (by rw [hcura]; exact current) hcnt (by omega) (by omega)
     have hR : WRegs sp cura q56 t'.st (Vw r i n₁) :=
-      ⟨rbx, rbp, df, by rw [hcura, ← hsp0]; exact w16, by rw [← hsp0, hq56]; exact w56⟩
+      ⟨rbx, rbp, df, by rw [hcura, ← hsp0]; exact w16, by
+        rw [← hsp0, hq56]; rwa [Nat.mod_eq_of_lt (hq56 ▸ q56.isLt)] at w56⟩
     -- from the start's end the worker writes only its loop frame
     have h0 : SPos k r i sp p cura q56 (fun q ↦ ¬ InRange (wframe sp) 80 q) n₁ :=
       .l51 t' ht' hr' ⟨at_, rsp.trans hsp0, pool⟩ hR

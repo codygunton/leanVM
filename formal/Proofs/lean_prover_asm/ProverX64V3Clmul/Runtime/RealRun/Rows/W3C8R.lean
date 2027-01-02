@@ -49,6 +49,31 @@ def busCallsK (stop : String) : List Premise := contractsOf "BusCalls.contracts"
       s!"not placed: {((ProverAsm.Statement.X64.proverFunctions ++ ProverAsm.Statement.X64.proverFunctionsMain).filter fun F ↦ !placedB F.2).map (·.1)}")
     "the lists of P.10"]
 
+/-- `BusCalls rt S0 Sw (sc.tbs 0) cell sc.off` as the module has it (`Contract/Bus/Rows/Balance.lean`). -/
+def busCallsLandedK (stop : String) : List Premise := contractsOf "BusCalls.contracts" ++ [
+  .notChecked "BusCalls.contracts.Contracts.RuntimeFits" "free: rt and S0, the C library's stack (RuntimeFits rt S0)",
+  eqCellK "BusCalls.contracts.Contracts.eq_cell"] ++ W3C7R.listsPlacedK "BusCalls.list" "BusCalls.more" stop ++ [
+  .notChecked "BusCalls.df" "a contract over all states (LibDf: the direction flag at a return)",
+  .notChecked "BusCalls.worker" "free: Sw, a worker's stack"]
+
+/-- The premises on the entry of `prove_balance`, at `entry`. The parts of `BalanceCall` stand beside them. -/
+def balanceCallK : List Premise := [
+  W3C7R.stackK "le" "entry" (W3C7R.budget + 73728) "busStack S0, S0 = rt.budget",
+  .notChecked "budget" "free: rt.budget",
+  .notChecked "off" "free: offS, chosen sc.off",
+  .notChecked "BalanceCall.pre" "not checked as one: the checks with + have parts of it",
+  .notChecked "BalanceCall.inputs" "not checked as one: the checks with + have parts of it",
+  .notChecked "BalanceCall.tbs" "free: tb, chosen sc.tbs 0",
+  .notChecked "BalanceCall.honest" "no check yet",
+  .notChecked "BalanceCall.vtables" "no check yet",
+  .notChecked "BalanceCall.threads" "no check yet",
+  .notChecked "BalanceCall.proof" "no check yet",
+  .notChecked "BalanceCall.inputsOff" "no check yet",
+  .notChecked "BalanceCall.inputsGot" "no check yet",
+  .notChecked "BalanceCall.vtablesOff" "no check yet",
+  .notChecked "BalanceCall.bytecode" "no check yet",
+  .notChecked "BalanceCall.hole" "no check yet"]
+
 /-- The `ProverState` at `prove_balance`'s entry: the eighth stack word. -/
 def balancePs (s : Stop) : BitVec 64 := BitVec.ofNat 64 (wordVal s (s.reg .rsp + BitVec.ofNat 64 64) 8)
 
@@ -132,7 +157,11 @@ def cutK (K stop : String) (d : Nat) : List Premise := [
   .notChecked s!"{K}.born" "needs the cut's ghosts g: its born regions",
   .notChecked s!"{K}.p" "needs the cut's ghosts g and the model's run (w, β, ζ, the claims, the forms, the transcript)"]
 
-/-- What the four rows share: the entry, the code placed and its bytes at `entry`, `BusCalls`. -/
+/-- The rows on landed texts: the entry, the code placed and its bytes at `entry`, `BusCalls`. The checks of the entry's parts and of a cut stand beside the premises. -/
+def landedK (ps : List Premise) : List Premise :=
+  busCallsLandedK "entry" ++ balanceCallK ++ [placedPremise "Placed" leafCode, codeAt (symOf leafCode) "entry"] ++ W3C7R.beside (entryK ++ ps)
+
+/-- What the two rows on drafts share: the entry, the code placed and its bytes at `entry`, `BusCalls`. -/
 def commonK : List Premise :=
   entryK ++ busCallsK "entry" ++ [placedPremise "Placed" leafCode, codeAt (symOf leafCode) "entry",
     W3C7R.stackK "le" "entry" (W3C7R.budget + 2464) "S0 + fsz (S0 = rt.budget = 2048, fsz = 2464: Balance/Cuts.lean)"]
@@ -144,15 +173,16 @@ open W3C8R
 /-- **C8.06, the sides loop** (`DecompositionLoop`): the entry `m₀` and the loop's head (4805, the first arrival: side 0). -/
 def w3C806 : Row := Row.gid {
   id := "C8.06"
-  thm := "DeploymentDraft.C8_06.DecompositionLoop"
+  thm := "ProverAsm.Contract.Bus.Rows.DecompositionLoop"
   work := ["C8.06"]
   stops := [entryStop leafCode, afterD "head" leafCode 4805 "entry"]
-  premises := commonK ++ cutK "At2" "head" 4805 }
+  premises := landedK (cutK "At2" "head" 4805) }
 
 /-- **C8.06:mle, the call of the evaluator at 5273** (`DecompositionMleCall`): the first arrival (side 0, job 0). -/
 def w3C806Mle : Row := Row.gid {
   id := "C8.06:mle"
   thm := "DeploymentDraft.C8_06.DecompositionMleCall"
+  draft := true
   work := ["C8.06"]
   stops := [entryStop leafCode, afterD "call" leafCode 5273 "entry"]
   premises := commonK ++ [
@@ -162,15 +192,16 @@ def w3C806Mle : Row := Row.gid {
 /-- **C8.07, the suffix** (`BytecodeShareReturn`): the entry `m₀` and the loop's fall-through at 5321 (`C8Dec.cDone`, the three sides done). -/
 def w3C807 : Row := Row.gid {
   id := "C8.07"
-  thm := "DeploymentDraft.C8_07.BytecodeShareReturn"
+  thm := "ProverAsm.Contract.Bus.Rows.BytecodeShareReturn"
   work := ["C8.07"]
   stops := [entryStop leafCode, afterD "done" leafCode 5321 "entry"]
-  premises := commonK ++ cutK "At2" "done" 5321 }
+  premises := landedK (cutK "At2" "done" 5321) }
 
 /-- **C8.07:slot, the public-slot MLE** (`PublicSlotMleCall`): the entry `m₀` and Share's cut at 5456 (`zSp`). -/
 def w3C807Slot : Row := Row.gid {
   id := "C8.07:slot"
   thm := "DeploymentDraft.C8_07.PublicSlotMleCall"
+  draft := true
   work := ["C8.07"]
   stops := [entryStop leafCode, afterD "cut" leafCode 5456 "entry"]
   premises := commonK ++ [.notChecked "le#2" "free: Sm, the evaluator's stack (Sm + fsz + 8 ≤ S)"] ++ cutK "At2" "cut" 5456 ++ [

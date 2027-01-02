@@ -3,13 +3,14 @@ module
 public import ProverAsm.Witness.PoolLibrary
 public import ProverX64V3Clmul.Runtime.ColdSetups
 public import ProverX64V3Clmul.Runtime.SetupStopIn
+import ProverAsm.Runtime.X64.Reach
 import ProverX64V3Clmul.Runtime.SetupNarrow
 import ProverAsm.Heavy
 
 /-!
 # The conditions of the two setups in a process with no pool, and their named ends (x86-64)
 
-A first call of the prover sets up `TOPOLOGY` and `POOL`. The trusted contracts give `TOPOLOGY`'s setup the ends of `TopologyInitEnd`, any stop entry among them, and `POOL`'s six named ends (`PoolInitEnd`). `SetupConditions` lists what the named ends take, in two groups:
+A first call of the prover sets up `TOPOLOGY` and `POOL`. The trusted contracts give `TOPOLOGY`'s setup the ends of `TopologyInitEnd`, any stop entry among them, and `POOL`'s seven named ends (`PoolInitEnd`). `SetupConditions` lists what the named ends take, in two groups:
 
 - `SetupSystem`, **the system**, on the possible runs from each entry of a setup that a run from `s0` comes to. For `TOPOLOGY`'s entry: no range of `2 ^ 61` bytes of memory, no range of `2 ^ 56` CPUs in the kernel's list. For `POOL`'s entry: fewer than
   `2 ^ 56` processors, thread ids left, a thread's attributes taken. Nothing is asked of the states before a setup, nor of a run that calls none (`SetupSystem.of_runs`: the same conditions on all runs from `s0` give it);
@@ -18,7 +19,7 @@ A first call of the prover sets up `TOPOLOGY` and `POOL`. The trusted contracts 
 **`SetupConditions.ends`**: with them a setup that a run from `s0` calls stops only at an end with a name:
 
 - `TOPOLOGY`'s at a `TopoEnd`: a call in the setup's code, std's inlined code too, for a failed allocation, for a kernel that gives no random bytes, or for a line of `/proc/self/cgroup` with an empty path, on which Rust's standard library panics. Or at an end that is no stop (`TopologyInitEnd`): a request to the system that gets no answer, or for ever one that asks for the same request again; a search of the mounts that reads for ever; or a cgroup mount whose path has no name;
-- `POOL`'s at a `PoolSetupEnd`: a failed allocation, a refused thread, or an end of a new thread's own start, in `W`.
+- `POOL`'s at a `PoolSetupEnd`: a failed allocation, a refused thread, an end of a new thread's own start, in `W`, or no memory for a destructor's record.
 
 `namedSetupStop_of` gives these ends for a stop inside a setup.
 
@@ -93,7 +94,8 @@ theorem SetupSystem.later {s1 : MachineState} (h : SetupSystem s0) (hr : Runs Ho
 
 /-- A named end of `POOL`'s setup on the runs from a later state is one on the runs from `s0`. -/
 theorem PoolSetupEnd.earlier {s1 : MachineState} (h : PoolSetupEnd kl W s1 st) (hr : Runs Host.exe s0 s1) : PoolSetupEnd kl W s0 st :=
-  h.imp_right (.imp_left (.imp (.imp_right fun ⟨c, h1, h2⟩ ↦ ⟨c, hr.trans h1, h2⟩) (.imp_right fun ⟨c, h1, h2⟩ ↦ ⟨c, hr.trans h1, h2⟩)))
+  h.imp_right (.imp (.imp (.imp_right fun ⟨c, h1, h2⟩ ↦ ⟨c, hr.trans h1, h2⟩) (.imp_right fun ⟨c, h1, h2⟩ ↦ ⟨c, hr.trans h1, h2⟩))
+    (.imp_right fun ⟨c, h1, h2⟩ ↦ ⟨c, (ProverAsm.Runtime.Runs.reaches hr).trans h1, h2⟩))
 
 /-- **The two setups end by name on the runs from `s0`.** The ends of a setup at an entry or at a state that no such run comes to are any. -/
 theorem SetupConditions.ends (h : SetupConditions rt tb off kl W s0) : SetupsEnd (OrUnmet (TopologyInitEnd TopoEnd) s0) (OrUnmet (PoolSetupEnd kl W s0) s0) rt tb off := by

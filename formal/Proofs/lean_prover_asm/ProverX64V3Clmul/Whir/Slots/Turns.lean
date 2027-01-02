@@ -263,7 +263,7 @@ theorem SlotTasks.run_of_turns {rt : Runtime} {tbs : Nat → BitVec 64} {job : J
         Eventually (RunStepIn Host.exe rt.loose (Rd J S (tbs c.worker) c m) (Wr J S c m))
           (fun st' ↦ L.At c.start st' ∧ Moved S (J.K.V c.worker) m d st'.data.dmem) st) :
     ClaimRunSlots rt S T tbs True job cell B J.K (fun _ ↦ J.R) J.W J.Q (fun _ ↦ 1) Stp e := by
-  intro c hc m ks hpre hgot hnum hB he hI hheld
+  intro c hc m ks hpre hgot hnum hB _ he hI hheld
   obtain ⟨p1, p2, p3, p4, p5, p6, -, -, -, p10⟩ := hpre
   have hnum := hnum trivial
   have hown : ∀ q, J.Own c q → ¬ J.K.V c.worker q := fun q ⟨t, ht, hq⟩ ↦

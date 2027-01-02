@@ -86,19 +86,21 @@ structure BlockInv (old : Buf E) (rk : E) (O : BitVec 64) (half B q : Nat)
   mapped : Mapped d.dmem O (48 * half)
   same : ∀ p, ¬ InRange O (48 * half) p → d.dmem.get? p = d0.dmem.get? p
   keptMem : Kept d0.dmem d.dmem
+  df : d.df = d0.df
 
 end
 
 public section
 
-variable [Host] {k : Nat}
+variable [Host] {k : Nat} {Rd Wr : BitVec 64 → Prop}
 
 /-- **One turn of the block loop.** -/
 theorem block_turn (hp : Placed code k) {old : Buf E} {rk : E} {O : BitVec 64} {half B q : Nat}
-    (hB : half = 4 * B) (hq : q < B) (hnw : NoWrap O (48 * half)) {d0 : MachineData}
+    (hB : half = 4 * B) (hq : q < B) (hnw : NoWrap O (48 * half))
+    (hRW : ∀ i < 48 * half, Rd (O + BitVec.ofNat 64 i) ∧ Wr (O + BitVec.ofNat 64 i)) {d0 : MachineData}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 64))
     (hI : BlockInv old rk O half B q d0 st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦
       (st'.pc = Host.addrOf (k + 64) ∧ q + 1 < B ∨ st'.pc = Host.addrOf (k + 160) ∧ q + 1 = B) ∧
       BlockInv old rk O half B (q + 1) d0 st'.data) st := by
   have hnw' : O.toNat + 48 * half ≤ 2 ^ 64 := hnw
@@ -136,7 +138,8 @@ theorem block_turn (hp : Placed code k) {old : Buf E} {rk : E} {O : BitVec 64} {
     rw [hlo, hhi]
     omega
   refine (block_step hp hpc hr9 hrbp hI.tab hI.rkr hL hmhi (by unfold NoWrap; omega)
-    (by unfold NoWrap; omega) hap).mono fun st' ⟨hbr, hkp, h9, h13, htab, hrk, hlo', hhi', hout⟩ ↦ ?_
+    (by unfold NoWrap; omega) hap (fun i hi ↦ by rw [addr_ofNat_add]; exact hRW _ (by omega))
+    fun i hi ↦ by rw [addr_ofNat_add]; exact hRW _ (by omega)).monoR fun st' ⟨hbr, hkp, h9, h13, htab, hrk, hlo', hhi', hout, hdf⟩ ↦ ?_
   -- Bytes of `out` outside the block's 192 are as they were.
   have hsame : ∀ x i, i < 24 → ¬ (4 * q ≤ x ∧ x < 4 * q + 4) →
       ¬ (half + 4 * q ≤ x ∧ x < half + 4 * q + 4) → x < 2 * half →
@@ -168,7 +171,7 @@ theorem block_turn (hp : Placed code k) {old : Buf E} {rk : E} {O : BitVec 64} {
       rwa [hhie] at this
     · rw [hsame x i hi hb hb' (by omega), out_addr]
       exact hI.mapped _ hj
-  refine ⟨?_, ⟨?_, ?_, ?_, fun q' hq' ↦ (hkp q' hq').trans (hI.kept q' hq'), htab, hrk, ?_, ?_, ?_, ?_⟩⟩
+  refine ⟨?_, ⟨?_, ?_, ?_, fun q' hq' ↦ (hkp q' hq').trans (hI.kept q' hq'), htab, hrk, ?_, ?_, ?_, ?_, hdf.trans hI.df⟩⟩
   · rw [h13'] at hbr
     rcases hbr with ⟨hpc', hne⟩ | ⟨hpc', heq⟩
     · refine .inl ⟨hpc', ?_⟩
@@ -229,17 +232,18 @@ theorem block_turn (hp : Placed code k) {old : Buf E} {rk : E} {O : BitVec 64} {
 
 /-- **The block loop**: from block `q < B`, all `B`. -/
 theorem block_loop (hp : Placed code k) {old : Buf E} {rk : E} {O : BitVec 64} {half B : Nat}
-    (hB : half = 4 * B) (hnw : NoWrap O (48 * half)) {d0 : MachineData} :
+    (hB : half = 4 * B) (hnw : NoWrap O (48 * half))
+    (hRW : ∀ i < 48 * half, Rd (O + BitVec.ofNat 64 i) ∧ Wr (O + BitVec.ofNat 64 i)) {d0 : MachineData} :
     ∀ (e q : Nat) (st : MachineState), e = B - q → q < B → st.pc = Host.addrOf (k + 64) →
       BlockInv old rk O half B q d0 st.data →
-      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 160) ∧
+      Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 160) ∧
         BlockInv old rk O half B B d0 st'.data) st := by
   intro e
   induction e with
   | zero => intro q st he hq; omega
   | succ e ih =>
     intro q st he hq hpc hI
-    refine Eventually.bind (block_turn hp hB hq hnw hpc hI) fun st' ⟨hbr, hI'⟩ ↦ ?_
+    refine Eventually.bindR (block_turn hp hB hq hnw hRW hpc hI) fun st' ⟨hbr, hI'⟩ ↦ ?_
     rcases hbr with ⟨hpc', hq'⟩ | ⟨hpc', hq'⟩
     · exact ih (q + 1) st' (by omega) hq' hpc' hI'
     · exact .done _ ⟨hpc', hq' ▸ hI'⟩

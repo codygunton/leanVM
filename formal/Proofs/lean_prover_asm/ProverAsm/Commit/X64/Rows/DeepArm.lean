@@ -9,7 +9,7 @@ public import ProverAsm.Commit.X64.Rows.PlacesEntry
 # `rows` of a codeword kept before its deep layers, but for its job
 
 - `JobDone`: what the dispatch of `built_rows` leaves at 1528, from the machine at 1386.
-- `deep_join`: from there to the return and `RowsPostOff`.
+- `deep_join`: from there to the return and `RowsPost`.
 - `before_run`: from the entry to the return, if the dispatch goes from 1386 to `JobDone`.
 -/
 
@@ -91,7 +91,7 @@ theorem deep_join {cap : Nat} {parts : List (Nat × Nat)} {g : Nat → BitVec 64
     (hd : JobDone k rt S σ T pool wp cell sc m0 (InRange (g 40) (8 * (n * ps.length)))
       (deepJob m0 N deep n ps xs w ev tb (g 40) (g 24) (g 41) parts) st1 st) :
     Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
-      RowsPostOff rt S σ0 T pool wp cell sc N start n lane ps m0 st'.data) st := by
+      RowsPost rt S σ0 T pool wp cell sc N start n lane ps m0 st'.data) st := by
   have hS : 608 ≤ S := by omega
   have hC := hW.ctx hS
   have hsz := hW.size
@@ -159,6 +159,11 @@ theorem deep_join {cap : Nat} {parts : List (Nat × Nat)} {g : Nat → BitVec 64
     subst he
     unfold Apart at h
     omega
+  have hsub : ∀ b ∈ [partB cap g, (g 24, 8 * ps.length)],
+      b ∈ [partB cap g, outB n ps.length g, (g 24, 8 * ps.length)] := fun b hb => by
+    rcases List.mem_cons.mp hb with rfl | hb
+    · exact List.mem_cons_self
+    · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb)
   have hoB : outB n ps.length g ∈ [partB cap g, outB n ps.length g, (g 24, 8 * ps.length)] :=
     List.mem_cons_of_mem _ List.mem_cons_self
   have hstkO : ∀ {q}, scratchRet m0 S q → ¬InRange (g 40) (8 * (n * ps.length)) q := fun {q} hq hin => by
@@ -246,12 +251,13 @@ theorem deep_join {cap : Nat} {parts : List (Nat × Nat)} {g : Nat → BitVec 64
     obtain ⟨_, -, -, hnb⟩ := hB
     exact (hnb _ hoB).2.1
   refine deep_end hp hfree hSr hpre hmore hW.toArmPre hj hs1 (fun q hq => hq) hlive
-    hline hnew
+    (fun b hb i hi => hline b (hsub b hb) i hi) hnew
     ⟨fun h => hneq (hpos _ List.mem_cons_self) ha02 h.symm, fun h => hneq (hpos _ List.mem_cons_self) ha01 h.symm,
       hneq (hpos _ hoB) ha12⟩ h8 (rows_ksAt hoLive.2.1 ?_)
   exact deepJob_rows hW hR.runs hd.rows
 
-/-- **`rows` of a codeword kept before its deep layers**, if its job runs: from the entry to a stop or the return. -/
+/-- **`rows` of a codeword kept before its deep layers**, if its job runs: from the entry to a stop or the return. A stop is a failed
+allocation, or the C library's end (`LibAbort`) where a claim on a worker registers a destructor. -/
 theorem before_run (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpec rt Sr)
     (hres : ReserveStopFor AllocAbort pcsReserveSym 48 8 rt Sr) (hSr : Sr + 608 ≤ S)
     (hpre : RowsPre rt S σ0 T pool wp cell sc N start n lane msg ps m0) (hmore : RowsMore S σ0 T pool wp sc N n ps m0)
@@ -261,19 +267,19 @@ theorem before_run (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeS
       σ.live = [partB cap g, outB n ps.length g, (g 24, 8 * ps.length)] ++ σ0.live →
       Since rt S σ0 T pool wp cell sc m0 σ sc.lines [partB cap g, outB n ps.length g, (g 24, 8 * ps.length)]
         (InRange (reg m0 .rdi) 24) { m0 with dmem := st1.data.dmem } →
-      Eventually (step1 Host.exe) (fun st => AllocAbort st ∨
+      Eventually (step1 Host.exe) (fun st => (AllocAbort st ∨ LibAbort st) ∨
         JobDone k rt S σ T pool wp cell sc m0 (InRange (g 40) (8 * (n * ps.length)))
           (deepJob m0 N deep n ps xs w ev tb (g 40) (g 24) (g 41) parts) st1 st) st1) :
     Eventually (step1 Host.exe) (fun st => (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
-      RowsPostOff rt S σ0 T pool wp cell sc N start n lane ps m0 st.data) ∨ AllocAbort st) ⟨m0, Host.addrOf k⟩ := by
+      RowsPost rt S σ0 T pool wp cell sc N start n lane ps m0 st.data) ∨ AllocAbort st ∨ LibAbort st) ⟨m0, Host.addrOf k⟩ := by
   have hS : 608 ≤ S := by omega
   have hN := hW.N_le
   refine (places_filled hp hmal hSr hW).bind fun s1 h1 => ?_
   rcases h1 with h1 | h1
-  · exact .done _ (.inr h1)
+  · exact .done _ (.inr (.inl h1))
   refine (parts_run hp hmal hres hSr hW.toArmPre (by omega) h1).bind fun s2 h2 => ?_
   rcases h2 with h2 | h2
-  · exact .done _ (.inr h2)
+  · exact .done _ (.inr (.inl h2))
   refine (dn_step hp hS hW.toArmPre h2).bind fun s3 h3 => ?_
   obtain ⟨cap, parts, g, hA⟩ := h3
   have hc : Std1 dq = true := by decide +kernel

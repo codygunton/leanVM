@@ -363,7 +363,7 @@ theorem append_xhead (hcode : Placed code K0) (h : AppendCallPre rt S Sw Sd C m)
       exact hpub.itStatics (e ▸ .inl (inRange_off0 hi (by decide)))
     · refine ⟨hd.live, hd.off, hd.noChunk, hd.fresh, fun c hcC ↦ ?_⟩
       have hl := hd.live (by omega)
-      have h63 : 8 * chunksOf (rszCtx C m σT dT).E < 2 ^ 63 := (hla.2.2 _ hl).2.2.2.1
+      have h63 : 8 * chunksOf (rszCtx C m σT dT).E < 2 ^ 63 := Nat.lt_trans (hla.2.2 _ hl).2.2.2.1 (by decide)
       refine (hd.copied c hcC).of_agree fun i hi ↦ liveH _ ⟨(dp, 8 * chunksOf (rszCtx C m σT dT).E), hl, ?_⟩
       show InRange dp (8 * chunksOf (rszCtx C m σT dT).E) (dp + BitVec.ofNat 64 (8 * c) + BitVec.ofNat 64 i)
       rw [add_ofNat_add_ofNat]

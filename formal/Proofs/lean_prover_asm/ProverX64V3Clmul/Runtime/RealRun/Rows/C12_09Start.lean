@@ -135,7 +135,7 @@ def readyB [Kraken.Labels] (s0 s : Stop) : List (String × Bool) :=
     ("rbx", s.reg .rbx == (Kraken.label! "syscall").toBitVec),
     ("rbp", s.reg .rbp == (Kraken.label! "__errno_location").toBitVec), ("df", dfB s),
     ("w16", wordAtB s (s0.reg .rsp - 376#64 + 16#64) 8 (tb + addrOf currentDtpoffLabel).toNat),
-    ("w56", wordAtB s (s0.reg .rsp - 376#64 + 56#64) 8 (3 * num))]
+    ("w56", wordAtB s (s0.reg .rsp - 376#64 + 56#64) 8 (3 * num % 2 ^ 64))]
 
 end
 
@@ -181,12 +181,16 @@ def startEntryB [Host] (s : Stop) : List (String × Bool) :=
     ("roMapped", (threadTlsIndexes.all fun l ↦ mappedAtB s (addrOf l) 16 && decide ((addrOf l).toNat + 16 ≤ 2 ^ 64)) &&
       mappedAtB s (addrOf startVtableLabel) 32 && decide ((addrOf startVtableLabel).toNat + 32 ≤ 2 ^ 64)),
     ("StartStack", startStackB s), ("StartTls", startTlsB s),
-    ("StartHandle", startHandleB s), ("StartRecord", startRecordB s),
+    ("StartHandle", startHandleB s), ("tpNonzero", tpOf s != 0), ("StartRecord", startRecordB s),
+    ("poolNoWrap", decide ((poolOf s + BitVec.ofNat 64 poolWorkers).toNat + 16 ≤ 2 ^ 64)),
+    ("recordNoWrap",
+      decide ((wpOf s + BitVec.ofNat 64 (workerBytes * numOf s + workerThread)).toNat + 12 ≤ 2 ^ 64)),
     ("count", mappedAtB s (tpOf s) 8 && decide (1 ≤ wordVal s (tpOf s) 8)),
     ("workers", mappedAtB s (poolOf s + BitVec.ofNat 64 poolWorkers) 8),
     ("DTORS", mappedAtB s (addrOf dtorsKeyLabel) 8),
     ("dtorsFn", mappedAtB s (addrOf dtorsKeyLabel + 8#64) 8),
-    ("gotNoWrap", (threadSyms ++ startRtSymsR).all fun l ↦ decide ((gotAddr l).toNat + 8 ≤ 2 ^ 64)), ("df", dfB s)]
+    ("gotNoWrap", (threadSyms ++ startRtSymsR).all fun l ↦ decide ((gotAddr l).toNat + 8 ≤ 2 ^ 64)),
+    ("vtNoWrap", decide ((addrOf handleVtableLabel + 32#64).toNat + 8 ≤ 2 ^ 64)), ("df", dfB s)]
 
 /-- **`StackGotApart`** (an internal premise of `start_safe`, no premise of the statement): the runtime's GOT slots
 (`runtimeSyms`) each apart from the stack's region below RSP. -/
@@ -335,11 +339,13 @@ def rowC12_09Start : Row where
   premises := [
       .notChecked "ThreadsAt.forall" "a statement on the model: the threads of every state that the run reaches",
       .notChecked "ThreadsAt.forall#2" "free: L (the layout's stacks)",
+      .notChecked "ThreadsAt.LayoutApart" "free: L (the threads' regions apart: blocks, errno words, rseq areas, stacks, records), discharged at the pool's setup",
+      .notChecked "ThreadsAt.TlsIn" "free: L (each block holds the program's thread-locals: at the recorded host, a block of the PT_TLS size 160 by dtpoffIn_recorded)",
       .notChecked "LibModel" "a statement on the model: the library's contracts over all states, at the layout's errno offset",
       .notChecked "OwnApart" "a statement on the model: the library's bytes in every state",
+      .notChecked "SpawnOk" "a statement on the model: every spawn of the library (pthread_create), trusted of glibc",
       .notChecked "s" "a statement on the model: the run's first state",
       .notChecked "forall" "free: Lg",
-      .notChecked "le" "a statement on the model: the moments n and M",
       .notChecked "StartHyp.refl" "free: R (the rely), discharged at the pool's setup",
       .notChecked "StartHyp.trans" "free: R (the rely), discharged at the pool's setup",
       .notChecked "StartHyp.keep" "free: R (the rely), discharged at the pool's setup",
@@ -349,11 +355,13 @@ def rowC12_09Start : Row where
       .notChecked "StartHyp.mapped" "free: R (the rely), discharged at the pool's setup",
       .notChecked "forall#2" "free: F (apart from the start's writes)",
       .notChecked "StartStackIn" "free: L (the layout's stacks), discharged at the pool's setup",
-      .notChecked "StartTlsIn" "free: L (the layout's blocks of thread-local storage), discharged at the pool's setup",
+      .byTheorem "StartTlsFit" "ProverAsm.P03.Recorded.startTlsFit_recorded" "a fact of the program's labels, at the recorded host" [],
       .notChecked "thr" "a statement on the model: the thread's slot in the system's state",
       .notChecked "mode" "a statement on the model: the thread's mode",
+      .notChecked "forall#3" "a statement on the model: no thread at a stop before M (StartSafe's window)",
+      .notChecked "forall#4" "a statement on the model: the start not ended before M (StartSafe's window)",
       .notChecked "KeepOn" "a statement on the model: the other threads' moves over the run",
-      .notChecked "le#2" "free: o (the other threads' references at n, at most x0)",
+      .notChecked "le" "free: o (the other threads' references at 0, at most x0)",
       .notChecked "CountOn" "a statement on the model: the other threads' moves on the count, discharged at the pool's setup",
       .notChecked "BoxOn" "a statement on the model: the other threads' moves on the live box, discharged at the pool's setup",
       .notChecked "BoxNotLib" "a statement on the model: the library's bytes while the box is live, discharged at the pool's setup"] ++
