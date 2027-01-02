@@ -103,9 +103,12 @@ def busNext : Nat := balanceCall + 1
 def BusToTables [Host] : Prop := Stretch busNext tableCall (fun cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r i j ↦ BusReturned cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r i j)
   fun cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r _ j ↦ TablesCalled cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r j
 
-/-- **C9.11:toKeccak, the stretch**: from the table sumcheck's return to the call of `from_committed`: the drops, the eight draws, the output claim, `finish_claims`. -/
-def TablesToRebuild [Host] : Prop := Stretch (tableCall + 1) fromCommittedCall (fun cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r i j ↦ TablesReturned cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r i j)
-  fun cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r _ j ↦ RebuildCalled cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r j
+/-- **C9.11:toKeccak, the stretch**: from the table sumcheck's return to the call of `from_committed`: the drops, the eight draws, the output claim, `finish_claims`. Its ends are those of `Stretch`, and a refused allocation in
+`do_reserve_and_handle`: the code makes room for the claims by a call of it that stands after the function's last return, out of the directives from `lo` to `hi`. -/
+def TablesToRebuild [Host] : Prop :=
+  ∀ cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r i, InExecution cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r i → ∀ j, i ≤ j → TablesReturned cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r i j →
+    ∃ j', j ≤ j' ∧ (RebuildCalled cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r j' ∨
+      StageStop { stageOf execCode cd (tableCall + 1) fromCommittedCall with subs := (stageOf execCode cd (tableCall + 1) fromCommittedCall).subs ++ [SubSite.place ProverAsm.Statement.RawVec.coreReserveSym AllocAbort] } (r j) (r j'))
 
 /-- **C9.12:proveEntry, the stretch**: from the call of `from_committed`, over that function, to the call of `Witness::prove`. `from_committed` has a proof (`fromCommitted_spec`), with `AtStop` as its end. Its job allocates, so the refused allocation can also be one of the job's. -/
 def RebuildToReduction [Host] : Prop := ∀ cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r i, InExecution cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r i → ∀ j, i ≤ j → RebuildCalled cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r j →

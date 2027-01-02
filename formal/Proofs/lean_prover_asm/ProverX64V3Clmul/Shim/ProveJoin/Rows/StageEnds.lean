@@ -51,6 +51,19 @@ theorem stage_abort {F : List Directive} {k lo hi : Nat} {s0 st : MachineState} 
   | claim mem _ _ _ _ => exact absurd mem List.not_mem_nil
   | record _ _ _ _ at_ => exact .inr at_
 
+/-- The same for a stage with one callee more. -/
+theorem stageMore_abort {F : List Directive} {k lo hi : Nat} {l : Label} {s0 st : MachineState} (h : StageStop { stageOf F k lo hi with subs := (stageOf F k lo hi).subs ++ [SubSite.place l AllocAbort] } s0 st) : MemoryAbort st := by
+  cases h with
+  | lib mem at_ _ => exact .inl (refusedExit_abort (sites_exit mem ▸ at_))
+  | sub mem _ _ ends =>
+    rcases List.mem_append.1 mem with mem | mem
+    · obtain ⟨_, -, rfl⟩ := List.mem_map.1 mem
+      exact .inl ends.2
+    · obtain rfl := List.mem_singleton.1 mem
+      exact .inl ends.2
+  | claim mem _ _ _ _ => exact absurd mem List.not_mem_nil
+  | record _ _ _ _ at_ => exact .inr at_
+
 omit [Host] in
 /-- `Witness::prove` calls no function in whose calls a claim registers a destructor. -/
 theorem keccak_dtors : dtorsOf ProverX64V3Clmul.KeccakGkr.WitnessProve.code 0 ProverX64V3Clmul.KeccakGkr.WitnessProve.code.length = [] := by decide +kernel

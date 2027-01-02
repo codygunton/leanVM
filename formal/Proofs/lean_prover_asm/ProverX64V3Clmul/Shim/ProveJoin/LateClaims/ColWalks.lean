@@ -26,6 +26,7 @@ theorem okColHead : walkOkJ colJ colCuts cColHead eColHead = true := by decide +
 theorem okPtBuf : walkOkJ colJ colCuts cPtBuf ePtBuf = true := by decide +kernel
 theorem okPtCopy : walkOkJ colJ colCuts cPtCopy ePtCopy = true := by decide +kernel
 theorem okCopied : walkOkJ colJ colCuts cCopied eCopied = true := by decide +kernel
+theorem okVals : walkOkJ colJ colCuts cVals eVals = true := by decide +kernel
 theorem okValue : walkOkJ colJ colCuts cValue eValue = true := by decide +kernel
 theorem okWrite : walkOkJ colJ colCuts cWrite eWrite = true := by decide +kernel
 theorem okNextCol : walkOkJ colJ colCuts cNextCol eNextCol = true := by decide +kernel

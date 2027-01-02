@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Shim.ProveJoin.BusTables.Frame
 public import ProverX64V3Clmul.Shim.ProveJoin.LateClaims.Cuts
 public import ProverAsm.Contract.Prove.Cut
+public import Bridge.ProverAsm.Statement.RawVec
 import ProverAsm.Heavy
 
 /-!
@@ -17,8 +18,11 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Prove.Cut ProverX64V3Cl
 
 @[expose] public section
 
+/-- **The stretch's calls that may refuse an allocation**: those from 5290 to 6326, and `do_reserve_and_handle`, which the code calls at 7445 and 7502, after the function's last return. -/
+def lateStage [Host] (k : Nat) : Stage := { stageOf peCode k 5290 6326 with subs := (stageOf peCode k 5290 6326).subs ++ [SubSite.place ProverAsm.Statement.RawVec.coreReserveSym ProverX64V3Clmul.Runtime.AllocAbort] }
+
 /-- **The stretch's end at a refused allocation**, for the run from `s0`. -/
-def Refused [Host] (k : Nat) (s0 st : MachineState) : Prop := StageStop (stageOf peCode k 5290 6326) s0 st
+def Refused [Host] (k : Nat) (s0 st : MachineState) : Prop := StageStop (lateStage k) s0 st
 
 /-- The stretch's calls, each with its directive. -/
 def lateCalls : List (Nat × Option Label) := callsIn peCode 5290 6326
@@ -53,8 +57,13 @@ theorem refused_malloc {i : Nat} (hi : (i, some "malloc@GOTPCREL") ∈ lateCalls
 /-- **A refused allocation inside a function that the code calls.** -/
 theorem refused_sub {l : Label} (hl : l ∈ lateSubs) {c : MachineState} (hc : Reaches s0 c) (hpc : c.pc = Kraken.label! l) (hr : Reaches c st) (ha : ProverX64V3Clmul.Runtime.AllocAbort st) : Refused k s0 st := by
   refine .sub (d := SubSite.place l ProverX64V3Clmul.Runtime.AllocAbort) ?_ hc hpc ⟨hr, ha⟩
+  refine List.mem_append_left _ ?_
   rw [stage_subs]
   exact List.mem_map.mpr ⟨l, hl, rfl⟩
+
+/-- **A refused allocation inside `do_reserve_and_handle`.** -/
+theorem refused_reserve {c : MachineState} (hc : Reaches s0 c) (hpc : c.pc = Kraken.label! ProverAsm.Statement.RawVec.coreReserveSym) (hr : Reaches c st) (ha : ProverX64V3Clmul.Runtime.AllocAbort st) : Refused k s0 st :=
+  .sub (d := SubSite.place ProverAsm.Statement.RawVec.coreReserveSym ProverX64V3Clmul.Runtime.AllocAbort) (List.mem_append_right _ List.mem_cons_self) hc hpc ⟨hr, ha⟩
 
 omit [Host] in
 theorem malloc_calls : ∀ i ∈ [5442, 5624, 5759, 5943], (i, some "malloc@GOTPCREL") ∈ lateCalls := by decide +kernel

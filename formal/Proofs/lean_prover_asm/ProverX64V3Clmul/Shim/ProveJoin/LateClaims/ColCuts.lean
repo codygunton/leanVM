@@ -23,7 +23,7 @@ open ProverX64V3Clmul.Shim.ProveJoin.BusTables
 /-- The jumps of this part. -/
 def colJ : List (Nat × Nat) := [(5853, 7440), (5876, 5884), (5883, 5976), (5892, 5877), (5895, 7591), (5904, 5927), (5926, 5877), (5931, 5922), (5935, 5958), (5945, 6005), (5956, 5964), (5957, 7457), (5963, 7457), (5972, 5906), (5975, 5906), (6007, 5991), (7446, 5854)]
 /-- Where its walks stop. -/
-def colCuts : List Nat := [5854, 5877, 5884, 5906, 5922, 5927, 5946, 5964, 5976, 7457, 7591]
+def colCuts : List Nat := [5854, 5877, 5884, 5906, 5922, 5927, 5946, 5964, 5966, 5976, 7457, 7591]
 
 abbrev reserveL : Label := ProverAsm.Statement.RawVec.coreReserveSym
 abbrev growL : Label := ProverAsm.Contract.Bus.BalanceCallees.columnClaimGrowOneLabel
@@ -94,9 +94,12 @@ abbrev cPtCopy : Cut2 := tm 5946 5951 (kR ++ [(.rax, .var 18), (.r13, .var 24), 
 abbrev ePtCopy : List Exp := [into "memcpy" 5951 [] (kR ++ [(.rdi, .var 18), (.rsi, .var 24), (.rdx, .var 25)]) [fw 144 (.var 18)] [(144, 152)]]
 abbrev cCopied : Cut2 := tm 5951 0 [(.r15, .var 20), (.rbx, .ptr 1 0), (.rbp, .var 22), (.r14, .var 23)] [fw 112 (.var 21), ⟨1, 40, 8, .var 26⟩] [(18, 48)] [1]
 abbrev eCopied : List Exp := [here 5964 [(valC, true)] (cR ++ [(.r15, .ptr 1 0)]) [] [], here 7457 [(valC, false)] [] [] []]
-/-- The value: in region 2. -/
-abbrev cValue : Cut2 := tm 5964 5975 (cR ++ [(.r15, .ptr 1 0)]) ([fw 256 (.var 24), fw 240 (.var 25), ⟨1, 32, 8, .var 26⟩] ++ rws 2 0 30 3) [(18, 48), (19, 24)] [1, 2] [] [] [1344] [(ad (.var 26) (.var 23), 2, 0)]
-abbrev eValue : List Exp := [here 5906 [(.not (isE (.var 24) (.var 25)), true)] (cR ++ [(.r15, .ptr 1 0), (.r13, .var 24)]) (fws 1344 30 3) [(1344, 1368)], into growL 5975 [(.not (isE (.var 24) (.var 25)), false)] [] [] [(1344, 1368)]]
+/-- The values' address. -/
+abbrev cVals : Cut2 := tm 5964 0 (cR ++ [(.r15, .ptr 1 0)]) [⟨1, 32, 8, .var 26⟩] [(18, 48)] [1]
+abbrev eVals : List Exp := [here 5966 [] (cR ++ [(.rax, .var 26), (.r15, .ptr 1 0)]) [] []]
+/-- The value, in region 1. -/
+abbrev cValue : Cut2 := tm 5966 5975 (cR ++ [(.rax, .var 26), (.r15, .var 27)]) ([fw 256 (.var 24), fw 240 (.var 25)] ++ rws 1 0 30 3) [(18, 24)] [1] [] [] [1344] [(ad (.var 26) (.var 23), 1, 0)]
+abbrev eValue : List Exp := [here 5906 [(.not (isE (.var 24) (.var 25)), true)] (cR ++ [(.r15, .var 27), (.r13, .var 24)]) (fws 1344 30 3) [(1344, 1368)], into growL 5975 [(.not (isE (.var 24) (.var 25)), false)] [] [] [(1344, 1368)]]
 /-- The claim is written in region 1. -/
 abbrev cWrite : Cut2 := tm 5906 0 (cR ++ [(.r15, .var 24), (.r13, .var 25)]) ([fw 248 (.var 26), fw 192 (.var 27), fw 144 (.var 28)] ++ fws 1344 30 3) [(18, 56)] [] [] [] [1344] [(ad (.var 26) (ml (.var 25) 56), 1, 0)]
 abbrev eWrite : List Exp := [here 5922 [] (cR ++ [(.r15, .var 24)]) ([fw 256 (ad (.var 25) (.lit 1)), ⟨1, 0, 8, .var 27⟩, ⟨1, 8, 8, .var 28⟩, ⟨1, 16, 8, .var 27⟩, ⟨1, 24, 8, ad (.var 21) (.var 22)⟩] ++ rws 1 32 30 3) [(256, 264)] [] [(1, 0, 56)]]

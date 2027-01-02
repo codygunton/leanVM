@@ -138,7 +138,7 @@ theorem execution_return [Host] (h1 : BusCallInputs) (h2 : ∀ rt S0 Sw tb cell 
   have l3 := l2.trans l3
   obtain ⟨j4, l4, a4 | a4⟩ := h5 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ H j3 l3 a3
   swap
-  · exact ⟨j4, l3.trans l4, .inr (.inr (.inl (stage_abort a4)))⟩
+  · exact ⟨j4, l3.trans l4, .inr (.inr (.inl (stageMore_abort a4)))⟩
   have l4 := l3.trans l4
   obtain ⟨j5, l5, a5 | ⟨_, hc, a5⟩⟩ := h6 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ H j4 l4 a4
   swap
