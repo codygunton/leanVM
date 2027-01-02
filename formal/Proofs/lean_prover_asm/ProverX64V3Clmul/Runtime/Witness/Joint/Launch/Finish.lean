@@ -2,6 +2,7 @@ import ProverX64V3Clmul.Runtime.Witness.Joint.Launch.Join
 import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeadNext
 import ProverX64V3Clmul.Execute.SegRun.Top.Merge.CountsOff
 import ProverX64V3Clmul.Shim.P08.AppendTarget
+import ProverX64V3Clmul.Runtime.Witness.Joint.AfterJoin
 import ProverAsm.Heavy
 
 /-!
@@ -23,6 +24,7 @@ open ProverAsm.Model.Segments (segmentCount segMachine SegOut RunSegs mergeAll L
 open ProverX64V3Clmul.Hints
 open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce ProverX64V3Clmul.Execute.WalkMem ProverX64V3Clmul.Execute.SegRun.Top
 open ProverX64V3Clmul.Execute.SegRun (CellAt cellAddr pageCells mergedSeg)
+open ProverAsm.Statement.RawVec ProverX64V3Clmul.Pool.FinishCall
 open Cells1216 (wf)
 
 section
@@ -172,7 +174,7 @@ theorem p08_met : ∃ (_ : Host) (c : SegRun.Top.Ctx) (s t yp : WalkState GPow) 
     exact e
   have hst : c.S = 8000 := R.stack.trans (by rw [hB])
   obtain ⟨A, hh⟩ := site_of H S
-  have h0 : P.tbs 0 = tls := S.site.main.trans R.tls0
+  have h0 : P.tbs 0 = tls := S.site.2.1.trans ((congrFun E.ok.so.threads.1 0).trans R.tls0)
   have ho : BitVec.ofNat 64 off = BitVec.ofNat 64 P.off := R.launch.scr.trans hh.fit.symm
   have hcell : P.cell = tls + addrOf workerIdDtpoffLabel := by
     have h1 : P.cell = P.tbs 0 + addrOf workerIdDtpoffLabel := A.ready.1.2.2.2.2.1
@@ -181,9 +183,16 @@ theorem p08_met : ∃ (_ : Host) (c : SegRun.Top.Ctx) (s t yp : WalkState GPow) 
   rw [hB, hrt] at hR
   have hw := R.worker
   rw [hB] at hw
-  obtain ⟨kt, kc, ka, kd, ks, kk, ko, kr, kg, Sf, z, hz, hrest⟩ := p08_callees (St 5).2.2.size.le.elim R.linked.segRun R.linked.extra hR hw
-  sorry
+  have hS8 : (call2 c σ0 d0).S = 8000 := hst
+  obtain ⟨kt, kc, ka, kd, ks, kk, ko, kr, kg, Sf, z, hz, hrest⟩ := p08_callees ((St 5).2.2.size ≤ (St 5).2.1.steps) R.linked.segRun R.linked.extra hR hw
+  refine ⟨_, call2 c σ0 d0, St 0, St 0, St 5, pred, 22, ems 5, blV, ownV ++ (oblO 0 ++ oblO 1), σ, _, machine (call2 c σ0 d0) 3625 d, { P with Sd := 7440 + SegRun.workerFrame, off := off }, l, z, kt, kc, ka, kd, ks, kk, ko, kr, kg, Sf,
+    R.threads, ec_seg R, finished R E H S, entryHeld_of_pre hS.toSegRunPre, ⟨A.toPoolSite.withPlace (by rw [hS8]; decide) ho, A.inTask, A.clear⟩, by rw [hS8]; exact hz, R.lib.code, ?_⟩
+  rw [show (call2 c σ0 d0).rt = wrt 1312 from hrt]
+  dsimp only
+  rw [h0, hcell]
+  exact hrest
 
 end ProverX64V3Clmul.Runtime.Witness.Joint.Launch
 
 #guard_axioms ProverX64V3Clmul.Runtime.Witness.Joint.Launch.finished
+#guard_axioms ProverX64V3Clmul.Runtime.Witness.Joint.Launch.p08_met

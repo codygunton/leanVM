@@ -188,8 +188,8 @@ open ProverX64V3Clmul.Shim.StartK in
 /-- **The ends of the request for random bytes** in an execution of which each of the library's calls that returns has its contract. -/
 theorem random_ends {S0 i : Nat} {r : Nat → MachineState} {V : Seen} {e : BitVec 64} {P : Nat → Prop} (hR : RandomPlaced) (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (hL : HrkCallsOn r rt S0 e V) :
     LeafLater r i (fun j ↦ P j ∨ ProverX64V3Clmul.Runtime.AllocAbort (r j) ∨ RandomBytesEnd r V e i j) rt S0 :=
-  leafLater_on hR hL hr hbase (fun h j _ h1 h2 h3 ↦ .inr (.inr (.refused ⟨h1, h2⟩ h3))) (fun h _ h1 h2 ↦ .inr (.inr (.endless h1 h2)))
-    fun h j _ h1 h2 ↦ .inr (.inr (.unanswered ⟨h1, let ⟨_, _, _, _, _, h, _⟩ := h2; h⟩ h2))
+  leafLater_on hR hL hr hbase (fun _ _ _ h1 h2 h3 ↦ .inr (.inr (.refused ⟨h1, h2⟩ h3))) (fun _ _ h1 h2 ↦ .inr (.inr (.endless h1 h2)))
+    fun _ _ _ h1 h2 ↦ .inr (.inr (.unanswered ⟨h1, let ⟨_, _, _, _, _, h, _⟩ := h2; h⟩ h2))
 
 /-- **The first clause.** -/
 private theorem start_fixed (hRC : RuntimeContracts rt libcStack workerStack tls cell off) (hF : SeedLinked fns) (hS : libcStack + 10608 + Shim.Start.fsz ≤ startStack) {k i : Nat} {r : Nat → MachineState} {V : Seen}

@@ -149,7 +149,7 @@ theorem seg_call_low_meets [Host] {B k ks ke km Sw S0 T : Nat} {σ : RtState} {x
   obtain ⟨W, -, hst, hcall, hpool, hro, hrd, htb, hfit⟩ := pool_of_call (c := e0) (Sd := 0) (hC.sub hTi.sub) (fun W hW ↦ (hP W hW).tight hTi) hG n1
   have hR := E.runtime.withBudget
   have hal' : (addrOf ".LCPI195_0").toNat % 32 = 0 := E.loaded.align (by decide +kernel)
-  have Lb : SegRun.Top.Serial.Lib (e0.withW W) := lib_of_entry E.seg hst (fun _ hq ↦ hq) hnw hC.here.noWrap.1 E.aligned hR.1 n2
+  have Lb : SegRun.Top.Serial.Lib (e0.withW W) := lib_of_entry (.inl E.seg) hst (fun _ hq ↦ hq) hnw hC.here.noWrap.1 E.aligned hR.1 n2
   have J := joinLib_of_contracts Lb hR E.segCode E.extra E.df.bcmp n3
   have w : WalkMem.WalkMemSpecIn (e0.withW W).K (e0.withW W).rt (e0.withW W).S := E.walkMem (S := (B + 6688)) n3
   have L : CallLib (e0.withW W) tb (tb + addrOf workerIdDtpoffLabel) off (B + 6128 + SegRun.workerFrame) := .of_contracts E.seg J w hR E.segCode.merge (E.segCode.finish E.extra)

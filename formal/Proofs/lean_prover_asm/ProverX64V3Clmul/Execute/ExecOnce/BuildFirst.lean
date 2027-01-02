@@ -70,7 +70,7 @@ private theorem runs_to {H' : Host} {Q R G : MachineState → Prop} {s : Machine
 theorem calleesAt {H H' : Host} {k n e : Nat} (hH : H' = cutHost H (k + n)) (hs : siteOk CpuProveExecution.code n = true) (K : @RunCode H k) (hb : PlacedBut e CpuProveExecution.code k) :
     ∃ kt kj kR kL kn kc km kr kf kb kl ka, BuildCodeBut e k kt kj kR kL kn kc km ∧ Callees1856 kr kf kb kl kn ∧ Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka ∧ S4.FillsCode := by
   have op : ∀ (i : Nat) {F : List Directive} {j : Nat}, calleeBodies[i]? = some F → @Placed H F j → Placed F j := fun i F j hi hp ↦ by
-    exact hH ▸ @placed_cut H _ _ _ _ (@RunCode.main H _ K) hs (List.all_eq_true.1 callee_apart F (List.mem_of_getElem? hi)) hp
+    exact hH ▸ @placed_cut H _ _ _ _ _ (@RunCode.main H _ K) hs (List.all_eq_true.1 callee_apart F (List.mem_of_getElem? hi)) hp
   obtain ⟨kt, kj, kR, kL, kn, kc, km, kr, kf, kb, kl, ⟨-, a1, a2, a3, a4, a5, a6, a7⟩, ⟨b1, b2, ⟨s1, s2, s3, s4, s5⟩, b3, b4, b5⟩⟩ := @RunCode.build H _ K
   obtain ⟨ka, hka⟩ := @RunCode.alloc H _ K
   obtain ⟨c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, ⟨p0, p1, p2, p3, p4⟩, ⟨q0, q1, q2, q3, q4⟩⟩ := @RunCode.fills H _ K
