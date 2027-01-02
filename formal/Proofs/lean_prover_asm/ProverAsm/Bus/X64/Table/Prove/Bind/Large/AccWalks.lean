@@ -55,13 +55,15 @@ def accT : Cut2 where
   bounds := frameBounds accB
   vregs := locR.map fun p ↦ (p.2, (List.range 4).map fun t ↦ .var (26 + 4 * p.1 + t))
 
-/-- **Behind the loop** (4451). Ghosts: 21 the slots, 22 the number of the threads, 23 to 25 nothing; the groups as at `accT`. -/
+/-- **Behind the loop** (4451). Ghosts: 21 the slots, 22 the number of the threads, 23 the address of `free`'s GOT slot, 24 and 25 nothing; the groups as at `accT`. -/
 def upT : Cut2 where
   i := 4451
   ret := 4484
-  rs := [(17, 3848)]
+  rs := [(17, 3848), (23, 8)]
   regs := [(.rsp, .ptr 0 8), (.rbp, .var 18), (.r15, .var 19), (.r12, .var 20), (.r14, .var 21)]
-  words := fw 1120 (.var 22) :: locM.flatMap fun p ↦ (List.range 4).map fun t ↦ fw (p.2 + 8 * t) (.var (26 + 4 * p.1 + t))
+  words := fw 1120 (.var 22) :: ⟨1, 0, 8, .label "free"⟩ :: locM.flatMap fun p ↦ (List.range 4).map fun t ↦ fw (p.2 + 8 * t) (.var (26 + 4 * p.1 + t))
+  labels := [(gotLabel "free", 1)]
+  ro := [1]
   bounds := frameBounds accB
   vregs := locR.map fun p ↦ (p.2, (List.range 4).map fun t ↦ .var (26 + 4 * p.1 + t))
 
