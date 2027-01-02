@@ -50,7 +50,7 @@ section
 variable [Kraken.Labels] {c : Call} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {own own' : List (BitVec 64 × Nat)} {δ : Nat} {m : MachineData}
 
 /-- The order of the held blocks does not matter. -/
-theorem Body.perm (h : Body c σ' lines own δ m) (hp : own.Perm own') : Body c σ' lines own' δ m :=
+theorem Body.permTo (h : Body c σ' lines own δ m) (hp : own.Perm own') : Body c σ' lines own' δ m :=
   ⟨{ h.call with
       old := fun b hb ↦ h.call.old b (hp.mem_iff.mpr hb)
       offLines := fun b hb ↦ h.call.offLines b (hp.mem_iff.mpr hb)
@@ -65,7 +65,7 @@ theorem AtEntry.side_pos [Kraken.Labels] {c : Call} (hE : AtEntry c) {l : Nat} (
   · simp [sideBlks, pull, sidesOf, frameworkPull]
   · simpa [sideBlks, count, sidesOf] using honest_count hE.call.honest
 
-theorem vb_pos {n : Nat} {b : BitVec 64 × Nat} (h : 0 < b.2) : vb n b = [(b.1, n * b.2)] := by
+theorem vb_of_pos {n : Nat} {b : BitVec 64 × Nat} (h : 0 < b.2) : vb n b = [(b.1, n * b.2)] := by
   unfold vb
   rw [ite_eq_right (by omega)]
 
@@ -184,9 +184,9 @@ theorem AtSide.live_blocks (hE : AtEntry c) (h : AtSide c 0 F z Fs Cs pv s [] []
     exact usize_eq h16 (vec_cap (h.side.words0.offs l hl).1).2.2.2
   have e : (List.range 3).flatMap (fun l ↦ vb 8 (F.offs l, (sideBlks c.a l).length)) = [(F.offs 0, 8 * (sideBlks c.a 0).length), (F.offs 1, 8 * (sideBlks c.a 1).length), (F.offs 2, 8 * (sideBlks c.a 2).length)] := by
     show vb 8 (F.offs 0, _) ++ (vb 8 (F.offs 1, _) ++ (vb 8 (F.offs 2, _) ++ [])) = _
-    rw [vb_pos (b := (F.offs 0, _)) (hE.side_pos (by decide)), vb_pos (b := (F.offs 1, _)) (hE.side_pos (by decide)), vb_pos (b := (F.offs 2, _)) (hE.side_pos (by decide))]
+    rw [vb_of_pos (b := (F.offs 0, _)) (hE.side_pos (by decide)), vb_of_pos (b := (F.offs 1, _)) (hE.side_pos (by decide)), vb_of_pos (b := (F.offs 2, _)) (hE.side_pos (by decide))]
     rfl
-  rw [e, vb_pos hz]
+  rw [e, vb_of_pos hz]
   show [(headG c d 33, 384), (headG c d 37, 384), (headG c d 38, 256), (headG c d 43, 8 * ((lays c.a).getD 0 ⟨0, []⟩).offsets.length), (headG c d 47, 8 * ((lays c.a).getD 1 ⟨0, []⟩).offsets.length),
     (headG c d 51, 8 * ((lays c.a).getD 2 ⟨0, []⟩).offsets.length), (headG c d 55, 24 * (headG c d 54).toNat)] = _
   rw [n1, n2, n3, n4 0 (by decide), n4 1 (by decide), n4 2 (by decide), n5, n6, hlen 0 (by decide), hlen 1 (by decide), hlen 2 (by decide)]
@@ -203,7 +203,7 @@ theorem AtSide.blocks (hE : AtEntry c) (h : AtSide c 0 F z Fs Cs pv s [] [] sp b
     · simp [h0]
     · rw [ite_eq_right h0, ite_eq_right fun hx ↦ h0 (by have := congrArg BitVec.toNat hx; rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at this; exact this)]
   have hl := h.live_blocks hE
-  refine h.side.body.perm ?_
+  refine h.side.body.permTo ?_
   rw [hc, hl]
   have e : Cs.blocks [] = vb 56 Cs.buf := List.append_nil _
   rw [e]
@@ -234,7 +234,7 @@ theorem sideOk_of {d : DataMem} {L : List (BitVec 64 × Nat)} {p : BitVec 64} {B
   rw [u2] at c0
   simp only [e] at f8 f16 p8 p16 c1 g5
   refine ⟨(B.coeffs t).1, ⟨hL _ (List.mem_cons_of_mem _ (List.mem_flatMap.mpr ⟨t, List.mem_range.mpr ht, List.mem_append_left _ ?_⟩)), n0, n8, ?_⟩, c0, f8, f16, c1, p8, fun j hj ↦ ?_⟩
-  · rw [vb_pos (by omega), u2]
+  · rw [vb_of_pos (by omega), u2]
     exact List.mem_singleton_self _
   · have := g2.2
     rwa [hl, flatMap_zero] at this

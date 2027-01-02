@@ -216,7 +216,7 @@ theorem AtSide.loopEnd (hE : AtEntry c) (hS : fsz ≤ c.S) {st0 : MachineState} 
     rcases hb with (rfl | rfl) | ⟨l, hl, hb⟩
     · exact mw
     · exact mpub
-    · rw [vb_pos (hE.side_pos hl)] at hb
+    · rw [vb_of_pos (hE.side_pos hl)] at hb
       exact List.mem_singleton.mp hb ▸ moff l hl
   -- the buffers
   obtain ⟨Fs', pts, p1, p2, p3, p4, p5⟩ := hX
@@ -241,7 +241,7 @@ theorem AtSide.loopEnd (hE : AtEntry c) (hS : fsz ≤ c.S) {st0 : MachineState} 
       dsimp only at h1
       omega
   refine ⟨hA.pc, Fs', Cs', pv3, fs, cs, sp3, bytes ++ bytes3, σ, lines1, {
-    body := hb.perm ?_
+    body := hb.permTo ?_
     sent := hst
     walked := hwalk
     words0 := h0.side.words0.keep hE h0.side.body hb stay (by decide) mfix

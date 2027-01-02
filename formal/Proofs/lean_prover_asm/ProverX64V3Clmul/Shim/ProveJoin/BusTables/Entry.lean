@@ -37,7 +37,7 @@ theorem entry {stc st : MachineState} (A : BusCall cd x rt S σ cold T pool wp t
       reg st.data .rbx = b.spans ∧ transcriptRun (busAt a.L a.colsA 3) a.ps.sponge = some (s, sp, bytes) ∧ sp.ground = none ∧
       TranscriptTier.ProverStateAt σ'' st.data.dmem (xf mx 960) sp (a.ps.proof ++ bytes) a.ps.openings { a.ps.heap with proof := pv } ∧ (∀ c ∈ pv.block 1, c ∈ ownB) ∧ (∀ c ∈ ownB, ¬ (c.1 = q ∨ c.1 = zb)) ∧ (∀ c ∈ a.ps.heap.blocks, c ∉ a.ps.proofBlock → c ∈ own.filter (· ∉ a.ps.proofBlock)) ∧
       BusNow (own.filter (· ∉ a.ps.proofBlock) ++ ownB) ownB { a.ps.heap with proof := pv } b T' x W z mx a s q stack bufs zb st.data := by
-  obtain ⟨σ'', ownB, s, sp, bytes, back, run, ⟨hg, pv, hps, hpv⟩, hcl, hpt, hfo, hdr⟩ := B
+  obtain ⟨σ'', ownB, s, sp, bytes, back, run, ⟨hg, pv, hps, hpv⟩, hcl, hpt, hfo, hdr, -⟩ := B
   obtain ⟨t1, t2, t3, t4, t5⟩ := A.transcript
   obtain ⟨b, hl, hrbx⟩ := A.live
   rw [t4] at back hps hdr
