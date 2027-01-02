@@ -416,7 +416,7 @@ code from a drain's return to the next opening, for these reasons:
   linked: `CxaThreadAtexitLinked`, which the setup's theorem gives with two threads or more.
 - the futex syscall: only on std's slow paths.
   - At each site, the contended paths of `Pool.dispatch` and `Pool.panic` (`Mutex::lock_contended` and the unlock's
-    wake). Dead under the pool invariant's K5 (`DispatchAlone`, HANDOFF and POOL-INV): thread 0 alone takes
+    wake). Dead under the pool invariant's K5 (`DispatchAlone`): thread 0 alone takes
     `Pool.dispatch`, so its `lock cmpxchg` always succeeds and its unlock always reads 1. `Pool.panic` is taken
     contended only on a worker's panic, which is excluded.
   - `Once::call` in `OnceLock` initialisations (the `isa` table, `bounded_dlog`, the topology, the Merkle sink,
