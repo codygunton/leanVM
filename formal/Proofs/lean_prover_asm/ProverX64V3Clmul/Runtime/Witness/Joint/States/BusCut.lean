@@ -198,6 +198,35 @@ theorem live_at [Kraken.Labels] {own others : List (BitVec 64 × Nat)} {dx : Dat
         have := (lay_mem_at H hy).2
         omega }
 
+theorem colsA_E (W : Witness) (ps : ProverState) (sp : Sponge) : (argsE W ps sp).colsA = W.cols := by
+  show ((W.cols.toList.map (·.toList)).map List.toArray).toArray = W.cols
+  rw [List.map_map, show (List.toArray ∘ fun c : Array K ↦ c.toList) = id from rfl, List.map_id]
+
+/-- **The columns are views.** -/
+theorem views_at {own : List (BitVec 64 × Nat)} (V : Vals W z ps sp q) (ho : ∀ c ∈ ownD, c ∈ own) : Views own W aQ (argsE W ps sp) := by
+  have h := V.honest
+  have e1 : (bufsP W).length = 210 := by unfold bufsP; rw [List.length_map, List.length_range]
+  refine ⟨e1.trans (places_len h).symm, (colsP_ok h).1.trans (places_len h).symm, fun i hi ↦ ?_⟩
+  have hi : i < 210 := by rw [← e1]; exact hi
+  show match W.layout.placements.getD i none with | some p => (bufsP W).getD i 0 = off aQ (8 * p.index) | none => ProverAsm.Contract.Prove.Cut.Held own ((bufsP W).getD i 0) (8 * ((colsP W).getD i []).length)
+  rw [bufs_get hi]
+  have hl := col_le h i
+  rcases buf_at V hi with ⟨p, hp, e, -⟩ | ⟨hp, h1, h2, e⟩
+  · rw [hp]; exact e
+  · rw [hp, e]
+    refine .inr ⟨(colP (i - 116), 0x40000), ho _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_map.2 ⟨i - 116, List.mem_range.2 (by omega), rfl⟩)))))), rfl, ?_⟩
+    dsimp only
+    omega
+
+/-- The blocks that the frame names are among those of this cut. -/
+theorem live_le (H : InMem d W z ps q) : ∀ c ∈ (liveE d).all 210, c ∈ ownD ∧ c.1.toNat ≤ 0x11245980 := fun c hx ↦ by
+  rcases List.mem_append.1 (show c ∈ moreB ++ (colsB ++ layC d) from hx) with h | h
+  · have := (show ∀ r ∈ moreB, r.1.toNat ≤ 0x11245980 by decide +kernel) c h
+    exact ⟨List.mem_append_right _ h, this⟩
+  have h : c ∈ ownC := (List.mem_append.1 h).elim (fun h ↦ List.mem_append_right _ (cols_ok.2.2.1 c h).1) fun h ↦ (lay_mem_at H h).1
+  have := ownC_le c h
+  exact ⟨List.mem_append_left _ h, by omega⟩
+
 /-- The blocks that the opening takes are none of those that the frame names. -/
 theorem tak_off (H : InMem d W z ps q) : ∀ c ∈ takP, c ∉ (liveE d).all 210 := fun c hx hy ↦ by
   have hx' := cols_ok.2.2.2 c hx
@@ -439,9 +468,7 @@ theorem Now.call (hS : S ≤ 0x1FF480) : BalanceCall ProverAsm.Witness.States.ho
     pre := P.pre hS
     inputs := P.inputs hS
     tbs := WarmProve.tb_eq.symm
-    honest := ⟨_, _, _, W, h.witness, rfl, by
-      show ((W.cols.toList.map (·.toList)).map List.toArray).toArray = W.cols
-      rw [List.map_map, show (List.toArray ∘ fun c : Array K ↦ c.toList) = id from rfl, List.map_id]⟩
+    honest := ⟨_, _, _, W, h.witness, rfl, colsA_E W ps sp⟩
     vtables := by
       rw [P.argWord 8 (0x3FE490 + 960) (by decide) rfl (by decide)]
       unfold VtablesOff
@@ -459,22 +486,6 @@ theorem Now.call (hS : S ≤ 0x1FF480) : BalanceCall ProverAsm.Witness.States.ho
     hole := B.hole }
 
 /-! ## The state -/
-
-theorem Now.views : Views ownD W aQ (argsE W ps sp) := by
-  have h := P.vals.honest
-  have e1 : (bufsP W).length = 210 := by unfold bufsP; rw [List.length_map, List.length_range]
-  refine ⟨e1.trans (places_len h).symm, (colsP_ok h).1.trans (places_len h).symm, fun i hi ↦ ?_⟩
-  have hi : i < 210 := by rw [← e1]; exact hi
-  have eb : (bufsP W).getD i 0 = bufP W i := by unfold bufsP; rw [List.getD_eq_getElem _ _ (by simpa using hi), List.getElem_map, List.getElem_range]
-  show match W.layout.placements.getD i none with | some p => (bufsP W).getD i 0 = off aQ (8 * p.index) | none => ProverAsm.Contract.Prove.Cut.Held ownD ((bufsP W).getD i 0) (8 * ((colsP W).getD i []).length)
-  rw [eb]
-  have hl := col_le h i
-  rcases buf_at P.vals hi with ⟨p, hp, e, -⟩ | ⟨hp, h1, h2, e⟩
-  · rw [hp]; exact e
-  · rw [hp, e]
-    refine .inr ⟨(colP (i - 116), 0x40000), List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_map.2 ⟨i - 116, List.mem_range.2 (by omega), rfl⟩))))), rfl, ?_⟩
-    dsimp only
-    omega
 
 end
 
@@ -495,10 +506,8 @@ theorem Now.busCall (cd : Nat) (P : Now G C σ d W z ps sp q (retW cd)) : BusCal
   start := P.vals.start
   kept := P.proc.kept (by show (0x3FE488#64 : BitVec 64) = _; decide)
   call := P.call (by decide)
-  data := ⟨rfl, by
-    show ((W.cols.toList.map (·.toList)).map List.toArray).toArray = W.cols
-    rw [List.map_map, show (List.toArray ∘ fun c : Array K ↦ c.toList) = id from rfl, List.map_id]⟩
-  views := P.views
+  data := ⟨rfl, colsA_E W ps sp⟩
+  views := views_at P.vals fun _ h ↦ h
   transcript := ⟨P.vals.holds, rfl, rfl, by
     unfold balancePs
     rw [P.argWord 8 (0x3FE490 + 960) (by decide) rfl (by decide), xf_eq]

@@ -1,5 +1,6 @@
 import ProverX64V3Clmul.Runtime.Witness.Joint.States.BusCut
 import ProverX64V3Clmul.Runtime.Witness.Joint.States.TablesValues
+import ProverX64V3Clmul.Shim.ProveJoin.BusTables.Call
 import ProverAsm.Heavy
 
 /-!
@@ -23,7 +24,8 @@ open ProverAsm.Model.OrchA.BusFollows (widthOf)
 open ProverAsm.Contract.Bus.Callees (fieldOf_of_usizeAt)
 open ProverAsm.Model.End (fieldOf)
 open ProverX64V3Clmul.DropGlue (vecFree ptrOf arrayFree)
-open ProverX64V3Clmul.Shim.ProveJoin.BusTables ProverX64V3Clmul.Shim.ProveJoin.Examples
+open ProverX64V3Clmul.Shim.ProveJoin.BusTables hiding fw
+open ProverX64V3Clmul.Shim.ProveJoin.Examples
 open ProverAsm.Witness.BodyState ProverAsm.Witness.CommitTwo ProverAsm.Witness.BusTwo ProverAsm.Witness.BusCut ProverAsm.Witness.SmallInput
 open ProverAsm.Witness.BusEntry (hdr HdrOk length_hdr length_w vecAt_of holdsAt_append es)
 open ProverAsm.Witness.Commit (Ent w LayOk usizeAt_of noWrap_of)
@@ -41,36 +43,45 @@ def uP (i : Nat) : BitVec 64 := BitVec.ofNat 64 (0x11345bf0 + 0x10010 * i)
 /-- Their size. -/
 abbrev uN : Nat := 0x10000
 
-/-- The new blocks, in the order of their allocation: the inputs' array, the proof, and 58 of one size. -/
-def newB : List (BitVec 64 × Nat) := (aIn, 576) :: (aPf, 0x100000) :: (List.range 58).map fun i ↦ (uP i, uN)
-def sizesT : List Nat := sizesD ++ 576 :: 0x100000 :: List.replicate 58 uN
+/-- The coefficients and the products of table `t`'s input. -/
+def cpP (t : Nat) : BitVec 64 := [0x11625ed0#64, 0x11635a60#64, 0x116455f0#64, 0x116550d0#64, 0x11664c60#64, 0x116747d0#64].getD t 0
+def ppP (t : Nat) : BitVec 64 := [0x11626050#64, 0x11635be0#64, 0x116456c0#64, 0x11655250#64, 0x11664dc0#64, 0x116754c0#64].getD t 0
+/-- The products' capacity in an input. -/
+abbrev capN : Nat := 1600
+/-- Where the inputs' buffers are. -/
+def gP (t : Nat) : Bufs3 := ⟨capN, cpP t, ppP t⟩
+
+/-- The sizes of the new blocks, in the order of their allocation: the inputs' array, the proof, 46 of one size for the bus's result, and the inputs' buffers. -/
+def newSizes : List Nat := 576 :: 0x100000 :: (List.replicate 46 uN ++ (List.range 6).flatMap fun t ↦ [24 * widthOf t, 40 * capN])
+def sizesT : List Nat := sizesD ++ newSizes
 
 /-- The blocks of the six inputs, of the bus's result with the proof, and those that are not the inputs'. -/
-def inputsB : List (BitVec 64 × Nat) := (List.range 12).map fun i ↦ (uP i, uN)
-def busB : List (BitVec 64 × Nat) := (aPf, 0x100000) :: (List.range 46).map fun i ↦ (uP (12 + i), uN)
+def inputsB : List (BitVec 64 × Nat) := (List.range 6).flatMap fun t ↦ formBlocks (cpP t) (widthOf t) (ppP t) capN
+def busB : List (BitVec 64 × Nat) := (aPf, 0x100000) :: (List.range 46).map fun i ↦ (uP i, uN)
 def restB : List (BitVec 64 × Nat) := ownD ++ busB
 /-- **The held blocks.** -/
 def ownT : List (BitVec 64 × Nat) := (aIn, 576) :: (inputsB ++ restB)
+/-- The new ones of them. -/
+def newB : List (BitVec 64 × Nat) := (aIn, 576) :: (inputsB ++ busB)
 
 theorem nextD_eq : nexts hp0 sizesD = 0x11245980 := by
   unfold sizesD
   rw [(blocksAt_append _ _ _).2, next_eq]
   decide +kernel
 
-theorem newB_eq : blocksAt 0x11245980 (576 :: 0x100000 :: List.replicate 58 uN) = newB ∧ nexts 0x11245980 (576 :: 0x100000 :: List.replicate 58 uN) ≤ 0x12000000 ∧
-    ∀ n ∈ 576 :: 0x100000 :: List.replicate 58 uN, 0 < n := by decide +kernel
+theorem newB_eq : (∀ b ∈ blocksAt 0x11245980 newSizes, b ∈ newB) ∧ (∀ b ∈ newB, b ∈ blocksAt 0x11245980 newSizes) ∧ nexts 0x11245980 newSizes ≤ 0x12000000 ∧ ∀ n ∈ newSizes, 0 < n := by decide +kernel
 
-theorem newB_ok : (∀ r ∈ newB, 0x11245990 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0x12000000 ∧ 0 < r.2) ∧ (∀ b ∈ newB, b ∈ (aIn, 576) :: (inputsB ++ busB)) ∧ (∀ b ∈ (aIn, 576) :: (inputsB ++ busB), b ∈ newB) ∧
-    LayOk ((aIn, 576) :: (inputsB ++ busB)) := by decide +kernel
+theorem newB_ok : (∀ r ∈ newB, 0x11245990 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0x12000000 ∧ 0 < r.2) ∧ LayOk newB := by decide +kernel
+
+theorem ownT_iff (b : BitVec 64 × Nat) : b ∈ ownT ↔ b ∈ ownD ∨ b ∈ newB := by
+  unfold ownT restB newB
+  simp only [List.mem_append, List.mem_cons]
+  tauto
 
 theorem ownT_mem (b : BitVec 64 × Nat) : b ∈ blocksAt hp0 sizesT ↔ b ∈ ownT := by
-  have e : blocksAt hp0 sizesT = ownD ++ newB := by unfold sizesT; rw [(blocksAt_append _ _ _).1, ownD_eq, nextD_eq, newB_eq.1]
-  have h1 := newB_ok.2.1 b
-  have h2 := newB_ok.2.2.1 b
-  rw [e]
-  unfold ownT restB
-  simp only [List.mem_append, List.mem_cons] at *
-  tauto
+  have e : blocksAt hp0 sizesT = ownD ++ blocksAt 0x11245980 newSizes := by unfold sizesT; rw [(blocksAt_append _ _ _).1, ownD_eq, nextD_eq]
+  rw [e, ownT_iff, List.mem_append]
+  exact or_congr_right ⟨newB_eq.1 b, newB_eq.2.1 b⟩
 
 theorem ownD_le : ∀ r ∈ ownD, 0x10100760 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0x11245980 := by
   intro r hr
@@ -81,10 +92,10 @@ theorem ownD_le : ∀ r ∈ ownD, 0x10100760 ≤ r.1.toNat ∧ r.1.toNat + r.2 �
   · exact (show ∀ r ∈ moreB, 0x10100760 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0x11245980 by decide +kernel) r h
 
 theorem ownT_lay : LayOk ownT := by
-  have h := newB_ok.2.2.2
-  have new : ∀ {a b : BitVec 64 × Nat}, a ∈ ownD → b ∈ (aIn, 576) :: (inputsB ++ busB) → a.1.toNat + a.2 ≤ b.1.toNat := fun {a b} ha hb ↦ by
+  have h := newB_ok.2
+  have new : ∀ {a b : BitVec 64 × Nat}, a ∈ ownD → b ∈ newB → a.1.toNat + a.2 ≤ b.1.toNat := fun {a b} ha hb ↦ by
     have := (ownD_le a ha).2
-    have := (newB_ok.1 b (newB_ok.2.2.1 b hb)).1
+    have := (newB_ok.1 b hb).1
     omega
   have hp := List.pairwise_cons.1 h.2
   have hq := List.pairwise_append.1 hp.2
@@ -99,9 +110,11 @@ theorem ownT_lay : LayOk ownT := by
     · exact (List.mem_append.1 hr).elim (fun hr ↦ .inr (new hr List.mem_cons_self)) fun hr ↦ hp.1 r (List.mem_append_right _ hr)
   · exact (List.mem_append.1 hb).elim (fun hb ↦ .inr (new hb (List.mem_cons_of_mem _ (List.mem_append_left _ ha)))) fun hb ↦ hq.2.2 a ha b hb
 
-theorem uP_at {i : Nat} (hi : i < 58) : (uP i).toNat = 0x11345bf0 + 0x10010 * i := by unfold uP; rw [BitVec.toNat_ofNat]; omega
+theorem buf_ok : ∀ t < 6, ((cpP t).toNat % 8 = 0 ∧ 0x11245990 ≤ (cpP t).toNat ∧ (cpP t).toNat + 24 * widthOf t ≤ 0x12000000) ∧ (ppP t).toNat % 8 = 0 ∧ 0x11245990 ≤ (ppP t).toNat ∧ (ppP t).toNat + 64000 ≤ 0x12000000 := by decide +kernel
 
-theorem uP_ok {i : Nat} (hi : i < 58) : uP i ≠ 0 ∧ (uP i).toNat % 8 = 0 := by
+theorem uP_at {i : Nat} (hi : i < 46) : (uP i).toNat = 0x11345bf0 + 0x10010 * i := by unfold uP; rw [BitVec.toNat_ofNat]; omega
+
+theorem uP_ok {i : Nat} (hi : i < 46) : uP i ≠ 0 ∧ (uP i).toNat % 8 = 0 := by
   have := uP_at hi
   exact ⟨fun h0 ↦ by rw [h0] at this; simp at this; omega, by omega⟩
 
@@ -113,11 +126,9 @@ def prodB (ps : List (Nat × Nat × E)) : List UInt8 := chunks ps.length fun i �
 def claimB (p : BitVec 64) (c : ColumnClaim) : List UInt8 := hdr 2730 p c.point.length ++ w c.column ++ c.value.toBytes
 /-- A form, its coefficients at `p`, its products at `p'`. -/
 def formB (p p' : BitVec 64) (f : BusForm) : List UInt8 := hdr 2730 p f.coeffs.size ++ hdr 1638 p' f.prods.length ++ f.constant.toBytes
-/-- An input of the sumcheck. -/
-def inputB (p p' sl : BitVec 64) (t : TableInputData) : List UInt8 := hdr 2730 p t.coeffs.length ++ hdr 1638 p' t.prods.length ++ t.constant.toBytes ++ w sl.toNat ++ w t.cols.length ++ w t.tau
-
-/-- The slice of table `t`'s columns. -/
-def sliceP (t : Nat) : BitVec 64 := off aSlices (16 * globalColumnBases.getD t 0)
+/-- The twelve words of an input of the sumcheck. -/
+def inputW (a : BalanceArgs) (s : BusState) (xi : E) (t : Nat) : List Nat :=
+  (formWords (widthOf t) (cpP t) capN (ppP t) (inputForm a s xi t).prods.length (inputForm a s xi t).constant).map (·.toNat) ++ [(off aSlices (16 * globalColumnBases.getD t 0)).toNat, widthOf t, a.L.tableLogHeights.getD t 0]
 
 section
 variable (a : BalanceArgs) (s : BusState) (xi : E)
@@ -126,14 +137,14 @@ variable (a : BalanceArgs) (s : BusState) (xi : E)
 def claimP (i : Nat) : ColumnClaim := (busProofOf a s).claims.getD i default
 
 /-- **The six inputs.** -/
-def inputE : List Ent := (aIn, 576, chunks 6 fun t ↦ inputB (uP (2 * t)) (uP (2 * t + 1)) (sliceP t) (tabP a s xi t)) ::
-  (List.range 6).flatMap fun t ↦ [(uP (2 * t), uN, pad uN (es (tabP a s xi t).coeffs)), (uP (2 * t + 1), uN, pad uN (prodB (tabP a s xi t).prods))]
+def inputE : List Ent := (aIn, 576, chunks 6 fun t ↦ (inputW a s xi t).flatMap w) ::
+  (List.range 6).flatMap fun t ↦ [(cpP t, 24 * widthOf t, es (inputForm a s xi t).coeffs.toList), (ppP t, 40 * capN, pad (40 * capN) (prodB (inputForm a s xi t).prods))]
 
 /-- **The bus's result.** -/
-def busE : List Ent := [(fA 480, 24, hdr 1170 (uP 12) 5), (fA 504, 24, hdr 2730 (uP 18) busD), (uP 12, uN, pad uN (chunks 5 fun i ↦ claimB (uP (13 + i)) (claimP a s i))), (uP 18, uN, pad uN (es s.point))] ++
-  ((List.range 5).map (fun i ↦ (uP (13 + i), uN, pad uN (es (claimP a s i).point))) ++
-    (List.range 3).flatMap fun l ↦ (fA (528 + 24 * l), 24, hdr 910 (uP (19 + 13 * l)) 6) :: (uP (19 + 13 * l), uN, pad uN (chunks 6 fun t ↦ formB (uP (20 + 13 * l + 2 * t)) (uP (21 + 13 * l + 2 * t)) (sideForm a s l t))) ::
-      (List.range 6).flatMap fun t ↦ [(uP (20 + 13 * l + 2 * t), uN, pad uN (es (sideForm a s l t).coeffs.toList)), (uP (21 + 13 * l + 2 * t), uN, pad uN (prodB (sideForm a s l t).prods))])
+def busE : List Ent := [(fA 480, 24, hdr 1170 (uP 0) 5), (fA 504, 24, hdr 2730 (uP 6) busD), (uP 0, uN, pad uN (chunks 5 fun i ↦ claimB (uP (1 + i)) (claimP a s i))), (uP 6, uN, pad uN (es s.point))] ++
+  ((List.range 5).map (fun i ↦ (uP (1 + i), uN, pad uN (es (claimP a s i).point))) ++
+    (List.range 3).flatMap fun l ↦ (fA (528 + 24 * l), 24, hdr 910 (uP (7 + 13 * l)) 6) :: (uP (7 + 13 * l), uN, pad uN (chunks 6 fun t ↦ formB (uP (8 + 13 * l + 2 * t)) (uP (9 + 13 * l + 2 * t)) (sideForm a s l t))) ::
+      (List.range 6).flatMap fun t ↦ [(uP (8 + 13 * l + 2 * t), uN, pad uN (es (sideForm a s l t).coeffs.toList)), (uP (9 + 13 * l + 2 * t), uN, pad uN (prodB (sideForm a s l t).prods))])
 
 end
 
@@ -166,9 +177,11 @@ theorem length_prodB (l : List (Nat × Nat × E)) : (prodB l).length = 40 * l.le
 
 theorem length_claimB (p : BitVec 64) (c : ColumnClaim) : (claimB p c).length = 56 := by unfold claimB; simp only [List.length_append, length_hdr, length_w]; rfl
 theorem length_formB (p p' : BitVec 64) (f : BusForm) : (formB p p' f).length = 72 := by unfold formB; simp only [List.length_append, length_hdr]; rfl
-theorem length_inputB (p p' sl : BitVec 64) (t : TableInputData) : (inputB p p' sl t).length = 96 := by unfold inputB; simp only [List.length_append, length_hdr, length_w]; rfl
+theorem length_inputW (a : BalanceArgs) (s : BusState) (xi : E) (t : Nat) : ((inputW a s xi t).flatMap w).length = 96 := by
+  rw [List.length_flatMap, List.map_congr_left (g := fun _ ↦ 8) fun _ _ ↦ length_w _]
+  rfl
 
-theorem length_inputs (f g h : Nat → BitVec 64) (T : Nat → TableInputData) : (chunks 6 fun t ↦ inputB (f t) (g t) (h t) (T t)).length = 576 := chunks_len (s := 96) 6 fun _ _ ↦ length_inputB _ _ _ _
+theorem length_inputs (f : Nat → List Nat) (h : ∀ t, ((f t).flatMap w).length = 96) : (chunks 6 fun t ↦ (f t).flatMap w).length = 576 := chunks_len (s := 96) 6 fun _ _ ↦ h _
 
 theorem claims_len (i : Nat) (hs : s.point.length = busD) : (claimP a s i).point.length ≤ busD := by
   have : ∀ c ∈ (busProofOf a s).claims, c.point.length ≤ busD := fun c hc ↦ by
@@ -183,7 +196,7 @@ theorem claims_len (i : Nat) (hs : s.point.length = busD) : (claimP a s i).point
   · exact this c (List.mem_of_getElem? h)
 
 /-- The sizes of a table's form and of a side's. -/
-theorem sizes_ok' (h : Honest W) (hL : a.L = W.layout) (hs : s.point.length = busD) {t : Nat} (ht : t < 6) : ((tabP a s xi t).coeffs.length = widthOf t ∧ (tabP a s xi t).prods.length ≤ 750) ∧
+theorem sizes_ok' (h : Honest W) (hL : a.L = W.layout) (hs : s.point.length = busD) {t : Nat} (ht : t < 6) : ((inputForm a s xi t).coeffs.toList.length = widthOf t ∧ (inputForm a s xi t).prods.length ≤ 750) ∧
     ∀ l < 3, (sideForm a s l t).coeffs.size = widthOf t ∧ (sideForm a s l t).prods.length ≤ 250 :=
   ⟨⟨(Array.length_toList).trans (input_ok (xi := xi) h hL hs ht).1.1, (input_ok (xi := xi) h hL hs ht).2⟩, fun _ hl ↦ ⟨(form_ok h hL hs hl ht).2.1.1, (form_ok h hL hs hl ht).2.2⟩⟩
 
@@ -192,15 +205,15 @@ theorem input_len (h : Honest W) (hL : a.L = W.layout) (hs : s.point.length = bu
   have hN : uN = 65536 := rfl
   have hD : busD = 15 := rfl
   rcases List.mem_cons.1 he with rfl | he
-  · exact length_inputs (fun t ↦ uP (2 * t)) (fun t ↦ uP (2 * t + 1)) sliceP (tabP a s xi)
+  · exact length_inputs (inputW a s xi) (length_inputW a s xi)
   obtain ⟨t, ht, he⟩ := List.mem_flatMap.1 he
   have ht := List.mem_range.1 ht
   obtain ⟨⟨h1, h2⟩, -⟩ := sizes_ok' (xi := xi) h hL hs ht
   have h3 := (widths_ok t ht).2.2.2
   simp only [List.mem_cons, List.not_mem_nil, or_false] at he
   rcases he with rfl | rfl
-  · exact pad_len (by rw [length_es, h1]; omega)
-  · exact pad_len (by rw [length_prodB]; omega)
+  · exact (length_es _).trans (by rw [h1])
+  · exact pad_len (by rw [length_prodB]; unfold capN; omega)
 
 theorem bus_len (h : Honest W) (hL : a.L = W.layout) (hs : s.point.length = busD) : ∀ e ∈ busE a s, e.2.2.length = e.2.1 := by
   intro e he
@@ -247,9 +260,9 @@ theorem call_len (hb : sp1.pending.length ≤ rateScalars) (hg : sp1.ground = no
 
 def regsLive : List (BitVec 64 × Nat) := [(fA 96, 8), (fA 120, 8), (fA 144, 8), (fA 1264, 72)] ++ moreB
 def regsCall : List (BitVec 64 × Nat) := [(0x3FE488#64, 8), (aPf, 0x100000), (fA 960, 240), (fA 1200, 8), (fA 1208, 8), (fA 1216, 8)]
-def regsBus : List (BitVec 64 × Nat) := [(fA 480, 24), (fA 504, 24), (uP 12, uN), (uP 18, uN)] ++ ((List.range 5).map (fun i ↦ (uP (13 + i), uN)) ++
-  (List.range 3).flatMap fun l ↦ (fA (528 + 24 * l), 24) :: (uP (19 + 13 * l), uN) :: (List.range 6).flatMap fun t ↦ [(uP (20 + 13 * l + 2 * t), uN), (uP (21 + 13 * l + 2 * t), uN)])
-def regsIn : List (BitVec 64 × Nat) := (aIn, 576) :: (List.range 6).flatMap fun t ↦ [(uP (2 * t), uN), (uP (2 * t + 1), uN)]
+def regsBus : List (BitVec 64 × Nat) := [(fA 480, 24), (fA 504, 24), (uP 0, uN), (uP 6, uN)] ++ ((List.range 5).map (fun i ↦ (uP (1 + i), uN)) ++
+  (List.range 3).flatMap fun l ↦ (fA (528 + 24 * l), 24) :: (uP (7 + 13 * l), uN) :: (List.range 6).flatMap fun t ↦ [(uP (8 + 13 * l + 2 * t), uN), (uP (9 + 13 * l + 2 * t), uN)])
+def regsIn : List (BitVec 64 × Nat) := (aIn, 576) :: (List.range 6).flatMap fun t ↦ [(cpP t, 24 * widthOf t), (ppP t, 40 * capN)]
 def regsFix : List (BitVec 64 × Nat) := CommitTwo.fw.map (fun p ↦ (fA p.1, 8)) ++ [(fA 1896, 208), (fA 2392, 24)]
 
 theorem places_rest : (restT W z ps q a s xi ret sp1 pf).map (fun e ↦ (e.1, e.2.1)) = regsFix ++ (ownC ++ (regsLive ++ (regsCall ++ (regsBus ++ regsIn)))) := by
@@ -300,9 +313,7 @@ theorem rest_place {e : Ent} (he : e ∈ restT W z ps q a s xi ret sp1 pf) : (0x
   have done : (e.1, e.2.1) ∈ regsFix ++ (regsLive ++ (regsCall ++ (regsBus ++ regsIn))) → (0x3FE480 ≤ e.1.toNat ∧ e.1.toNat + e.2.1 ≤ 0x3FF008) ∨ (e.1, e.2.1) ∈ ownT := fun h ↦ (key h).imp_right fun h ↦ by
     rcases List.mem_append.1 h with h | h
     · exact own (List.mem_append_right _ h)
-    · rcases List.mem_cons.1 (newB_ok.2.1 _ h) with h | h
-      · rw [h]; exact List.mem_cons_self
-      · exact List.mem_cons_of_mem _ ((List.mem_append.1 h).elim (List.mem_append_left _) fun h ↦ List.mem_append_right _ (List.mem_append_right _ h))
+    · exact (ownT_iff _).2 (.inr h)
   rcases List.mem_append.1 h with h | h
   · exact done (List.mem_append_left _ h)
   · exact (List.mem_append.1 h).elim (fun h ↦ .inr (own (List.mem_append_left _ h))) fun h ↦ done (List.mem_append_right _ h)
@@ -311,8 +322,8 @@ theorem rest_place {e : Ent} (he : e ∈ restT W z ps q a s xi ret sp1 pf) : (0x
 theorem partsT (V : Vals W z ps sp q) (hL : a.L = W.layout) (hs : s.point.length = busD) (hg : Good sp1) (hp : pf.length ≤ 0x100000) : Parts W sizesT ownT (restT W z ps q a s xi ret sp1 pf) where
   honest := V.honest
   args :=
-    { pos := fun n hn ↦ (List.mem_append.1 hn).elim ((argsD_ok (ret := 0) V).pos n) (newB_eq.2.2 n)
-      room := by unfold sizesT; rw [(blocksAt_append _ _ _).2, nextD_eq]; exact Nat.le_trans newB_eq.2.1 (by decide)
+    { pos := fun n hn ↦ (List.mem_append.1 hn).elim ((argsD_ok (ret := 0) V).pos n) (newB_eq.2.2.2 n)
+      room := by unfold sizesT; rw [(blocksAt_append _ _ _).2, nextD_eq]; exact Nat.le_trans newB_eq.2.2.1 (by decide)
       len := fun e he ↦ by
         rcases List.mem_append.1 he with he | he
         · exact es_len V e (List.mem_append_left _ he)
@@ -332,11 +343,11 @@ theorem partsT (V : Vals W z ps sp q) (hL : a.L = W.layout) (hs : s.point.length
   blocks := ownT_mem
   lay := ownT_lay
   at' r hr := by
-    rcases List.mem_append.1 (by rw [← ownT_mem] at hr; unfold sizesT at hr; rwa [show blocksAt hp0 (sizesD ++ 576 :: 0x100000 :: List.replicate 58 uN) = ownD ++ newB by rw [(blocksAt_append _ _ _).1, ownD_eq, nextD_eq, newB_eq.1]] at hr : r ∈ ownD ++ newB) with h | h
+    rcases (ownT_iff r).1 hr with h | h
     · have := ownD_le r h; omega
     · have := newB_ok.1 r h; omega
   pos r hr := by
-    rcases List.mem_append.1 (by rw [← ownT_mem] at hr; unfold sizesT at hr; rwa [show blocksAt hp0 (sizesD ++ 576 :: 0x100000 :: List.replicate 58 uN) = ownD ++ newB by rw [(blocksAt_append _ _ _).1, ownD_eq, nextD_eq, newB_eq.1]] at hr : r ∈ ownD ++ newB) with h | h
+    rcases (ownT_iff r).1 hr with h | h
     · exact (partsD (ret := 0) V).pos r h
     · exact (newB_ok.1 r h).2.2
   rest _ he := rest_place he
