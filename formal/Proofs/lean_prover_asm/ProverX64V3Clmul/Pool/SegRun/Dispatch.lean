@@ -25,7 +25,7 @@ the word at `16`; `IN_TASK` clear; each `Still` byte that the job does not write
 runtime and the pool since the start, up to the memory `d2` where `IN_TASK` is cleared, from which the site's context holds again (`PassCtx`, so the next
 dispatch can start); and the job's end `End`, from a view `m` of `drain`'s call to the memory `d` at the end of the wait, which `d2` agrees with but for
 the `Pool`'s bytes. -/
-structure SegOut [Kraken.Labels] (F : SiteG) (rt : Runtime) (j : PassJob)
+structure SegOut [Host] (F : SiteG) (rt : Runtime) (j : PassJob)
     (End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop) (b : BitVec 64) (st : MachineData) : Prop where
   rsp : reg st .rsp = F.R
   df : st.df = false
@@ -39,7 +39,7 @@ structure SegOut [Kraken.Labels] (F : SiteG) (rt : Runtime) (j : PassJob)
 
 /-- **What the site's head needs**, with a pool or without one: `run`'s stack is data memory; `TOPOLOGY` holds the number of threads, off the stack; and
 `IN_TASK` is neither on the stack nor in `TOPOLOGY`. -/
-structure HeadPlace [Kraken.Labels] (F : SiteG) : Prop where
+structure HeadPlace [Host] (F : SiteG) : Prop where
   frame : FrameFit F.S F.R
   map : ∀ q, FinishCall.stk F.R F.S q → (F.d.get? q).isSome
   topo : TopologyAt F.T F.d

@@ -13,6 +13,7 @@ at() {
   local name=$1 expected=$2 actual=0
   mkdir -p "$(dirname "$work/$name")"
   cat > "$work/$name"
+  git -C "$work" add -A -f
   python3 -I "$here/escape-scan.py" "$work/$name" > "$work/$name.out" 2>&1 || actual=$?
   if [ "$actual" != "$expected" ]; then
     cat "$work/$name.out"
@@ -197,4 +198,111 @@ grep -qF 'U+000D' "$work/lone_cr.lean.out"
 printf 'theorem t : True := trivial\n-- \377\n' | case_ bad_utf8 1
 grep -qF 'bad_utf8.lean:2: not valid UTF-8' "$work/bad_utf8.lean.out"
 if grep -q "^Traceback" "$work/bad_utf8.lean.out"; then exit 1; fi
+# Compiled-only code by file and declaration, and the import-graph rule behind `RealRun`'s caches. The scan reads the
+# tracked files of the work tree (`at` adds each one), as a project's modules.
+pa=formal/Proofs/lean_prover_asm
+rr=$pa/ProverX64V3Clmul/Runtime/RealRun
+mkdir -p "$work/$pa"
+echo 'name = "lean-prover-asm"' > "$work/$pa/lakefile.toml"
+# The allowed name passes; another name in the same file, and the same name in another file, fail.
+at $pa/cli/CheckHash.lean 0 <<'LEAN'
+unsafe def main (args : List String) : IO UInt32 := pure 0
+LEAN
+at $pa/cli/Premises.lean 0 <<'LEAN'
+unsafe def fetch (m : String) : IO Nat := pure 0
+unsafe def run (args : List String) : IO UInt32 := pure 0
+LEAN
+at $pa/cli/CheckHash.lean 1 <<'LEAN'
+unsafe def other (args : List String) : IO UInt32 := pure 0
+LEAN
+at $pa/cli/CheckHash.lean 1 <<'LEAN'
+unsafe def main (args : List String) : IO UInt32 := pure 0
+unsafe def mainx (args : List String) : IO UInt32 := pure 0
+LEAN
+at $pa/cli/Other.lean 1 <<'LEAN'
+unsafe def main (args : List String) : IO UInt32 := pure 0
+LEAN
+at $pa/cli/CheckHash.lean 1 <<'LEAN'
+@[implemented_by foo] def main := 1
+LEAN
+at $rr/Cache.lean 0 <<'LEAN'
+/-- compiled code only (`implemented_by`) -/
+@[noinline] unsafe def cached (f : Nat → Nat) (a : Nat) : Nat := f a
+LEAN
+at $rr/Cache.lean 1 <<'LEAN'
+@[noinline] unsafe def cachedTwo (f : Nat → Nat) (a : Nat) : Nat := f a
+LEAN
+at $rr/Cache.lean 1 <<'LEAN'
+@[implemented_by cached] def cached (f : Nat → Nat) (a : Nat) : Nat := f a
+LEAN
+at $rr/Code.lean 0 <<'LEAN'
+unsafe def Rec.mapCached (R : Nat) : Nat := R
+@[implemented_by Rec.mapCached] def Rec.labelMap (R : Nat) : Nat := R
+LEAN
+at $rr/Code.lean 1 <<'LEAN'
+@[implemented_by Rec.mapCached] def Rec.other (R : Nat) : Nat := R
+LEAN
+at $rr/Code.lean 1 <<'LEAN'
+unsafe def mapCached (R : Nat) : Nat := R
+LEAN
+at $rr/Fast.lean 0 <<'LEAN'
+unsafe def tableCached (h : Nat) : Nat := h
+@[implemented_by tableCached] def labelTable (h : Nat) : Nat := h
+LEAN
+at $rr/Fast.lean 1 <<'LEAN'
+@[implemented_by tableCached] def labelTables (h : Nat) : Nat := h
+LEAN
+at $rr/Other.lean 1 <<'LEAN'
+@[implemented_by tableCached] def labelTable (h : Nat) : Nat := h
+LEAN
+# Put the three cached files back as clean ones for the import cases.
+for f in Cache Code Fast; do
+  at $rr/$f.lean 0 <<'LEAN'
+def x := 1
+LEAN
+done
+# A module that imports a cache, directly or through others, holds no `heavy_decide`, native evaluation, `sym_walk`,
+# `sym_part` or `sym_block`.
+at $rr/Mid.lean 0 <<'LEAN'
+module
+public import ProverX64V3Clmul.Runtime.RealRun.Cache
+theorem t : True := trivial
+LEAN
+at $pa/ProverX64V3Clmul/Runtime/Top.lean 0 <<'LEAN'
+module
+public import ProverX64V3Clmul.Runtime.RealRun.Mid
+-- sym_walk heavy_decide in a comment
+theorem t : True := trivial
+LEAN
+for word in sym_walk sym_part sym_block heavy_decide; do
+  at $pa/ProverX64V3Clmul/Runtime/Top.lean 1 <<LEAN
+module
+public import ProverX64V3Clmul.Runtime.RealRun.Mid
+theorem t : True := by $word
+LEAN
+  grep -qF "behind \`RealRun\`" "$work/$pa/ProverX64V3Clmul/Runtime/Top.lean.out"
+done
+at $rr/Mid.lean 1 <<'LEAN'
+module
+public import ProverX64V3Clmul.Runtime.RealRun.Fast
+theorem t : True := by heavy_decide
+LEAN
+# A module that is not behind a cache is free of the rule.
+at $pa/ProverAsm/Free.lean 0 <<'LEAN'
+module
+theorem t : True := by heavy_decide
+LEAN
+# Nothing outside `RealRun` and `cli` imports the cache files.
+at $rr/Mid.lean 0 <<'LEAN'
+module
+public import ProverX64V3Clmul.Runtime.RealRun.Code
+LEAN
+at $pa/cli/Tool.lean 0 <<'LEAN'
+import ProverX64V3Clmul.Runtime.RealRun.Cache
+LEAN
+at $pa/ProverAsm/Outside.lean 1 <<'LEAN'
+module
+public import ProverX64V3Clmul.Runtime.RealRun.Fast
+LEAN
+grep -qF 'which only `RealRun` and `cli` may' "$work/$pa/ProverAsm/Outside.lean.out"
 echo "escape-scan: all cases behave"

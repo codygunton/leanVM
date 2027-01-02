@@ -58,7 +58,7 @@ theorem lookup_of_mem_nodup {α β : Type} [BEq α] [LawfulBEq α] :
 
 omit [Host] in
 /-- A table's full buckets by index, as `Repr.fullIdx` reads its control bytes. -/
-theorem fullIdx_eq [Kraken.Labels] {d : DataMem} {a ctrl : BitVec 64}
+theorem fullIdx_eq [Host] {d : DataMem} {a ctrl : BitVec 64}
     {t : ProverAsm.Runtime.HashTable.RawTable UInt32 VecWords}
     (hraw : ProverAsm.Runtime.HashTable.RawTableAtBy 32 hintE d a ctrl t) :
     Repr.fullIdx d ctrl.toNat t.mask = (List.range (t.mask + 1)).filter fun i ↦ decide (t.Full i) := by
@@ -76,7 +76,7 @@ omit [Host] in
 /-- **The hint map's entries in its buckets' order** (`HintsAt`, which `Program::new`'s
 precondition reads): a permutation `hs` of the entries `byPc` it holds (`MapOk`), its buckets data
 memory and its block not wrapping. -/
-theorem MapOk.hintsAt [Kraken.Labels] {d : DataMem} {a : BitVec 64}
+theorem MapOk.hintsAt [Host] {d : DataMem} {a : BitVec 64}
     {byPc : List (Nat × List RHint)} (h : MapOk c d a byPc)
     (hmap : fieldOf d a 1 ≠ 0 → ∀ i ≤ fieldOf d a 1, Mapped d (Repr.bucketAt (fieldOf d a 0) i) 32)
     (hnw : fieldOf d a 1 ≠ 0 → NoWrap (BitVec.ofNat 64 (fieldOf d a 0) - BitVec.ofNat 64 (32 * (fieldOf d a 1 + 1)))

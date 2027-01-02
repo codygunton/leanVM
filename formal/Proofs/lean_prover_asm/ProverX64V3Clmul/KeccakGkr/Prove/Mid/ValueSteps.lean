@@ -95,7 +95,7 @@ theorem mu_walk (he : Entry c) {H : (Nat → BitVec 64) → BitVec 64 → Prop} 
 
 omit [Host] in
 /-- `n >> 32 = 0` (`1247`'s branch to `divl`): `n < 2^32`. -/
-theorem nM_lt32 [Kraken.Labels] (he : Entry c) {env : Env} (h83 : env.vars 83 = BitVec.ofNat 64 (nM c))
+theorem nM_lt32 [Host] (he : Entry c) {env : Env} (h83 : env.vars 83 = BitVec.ofNat 64 (nM c))
     (h : (SBool.cmp .eq .W64 (.bin .shr .W64 (.var 83) (.lit 32)) (.lit 0)).eval env = true) :
     nM c < 2 ^ 32 := by
   have h32 : (BitVec.toNat (low Width.W8 32#64) &&& shiftMask Width.W64) = 32 := by decide

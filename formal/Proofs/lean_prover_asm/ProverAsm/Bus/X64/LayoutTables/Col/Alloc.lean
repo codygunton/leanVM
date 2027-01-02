@@ -39,26 +39,26 @@ sym_walk wPost2 := run code (jumpTable code) cuts post2.i post2.S
 
 
 /-- At `blk1`: the key's buffer of 8 bytes at ghost 21, the new live block. -/
-def PB1 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) : (Nat → BitVec 64) → MachineData → Prop :=
+def PB1 [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) : (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ g 21 ≠ 0 ∧ (g 21).toNat % 8 = 0 ∧ ∃ σ1, RtOk rt σ0 m0 σ1 d ∧
     σ1.live = (g 21, 8) :: σ0.live ∧ NewBlk σ0 m0 σ1 d (g 21) 8
 
 /-- At `pow`: `blk1`'s, and the value's words (ghosts 23, 24, 25) `gpow(exponent)`. -/
-def PPow [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) : (Nat → BitVec 64) → MachineData → Prop :=
+def PPow [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) : (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => PB1 rt σ0 m0 g d ∧ ofWords (g 23) (g 24) (g 25) = gpowRs (reg m0 .rdx).toNat
 
 /-- After the second `malloc`: the runtime at some `σ2`, the key's buffer, and RAX (ghost 22) null
 with the live blocks as they were, or the new live block of 544 bytes. -/
-def P2 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) : (Nat → BitVec 64) → MachineData → Prop :=
+def P2 [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) : (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ g 21 ≠ 0 ∧ (g 21).toNat % 8 = 0 ∧
     ofWords (g 23) (g 24) (g 25) = gpowRs (reg m0 .rdx).toNat ∧
     ∃ σ2, RtOk rt σ0 m0 σ2 d ∧ NewBlk σ0 m0 σ2 d (g 21) 8 ∧
-      ((g 22 = 0 ∧ σ2.live = (g 21, 8) :: σ0.live) ∨
+      ((g 22 = 0 ∧ σ2.live = (g 21, 8) :: σ0.live ∧ Host.refuses) ∨
         (g 22 ≠ 0 ∧ σ2.live = (g 22, 544) :: (g 21, 8) :: σ0.live ∧ NewBlk σ0 m0 σ2 d (g 22) 544 ∧
           (g 22).toNat % 8 = 0))
 
 /-- At `blk2`: the key's buffer and the leaf, the new live blocks. -/
-def PB2 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) : (Nat → BitVec 64) → MachineData → Prop :=
+def PB2 [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) : (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ g 21 ≠ 0 ∧ (g 21).toNat % 8 = 0 ∧ (g 22).toNat % 8 = 0 ∧
     ofWords (g 23) (g 24) (g 25) = gpowRs (reg m0 .rdx).toNat ∧
     ∃ σ2, RtOk rt σ0 m0 σ2 d ∧ NewBlk σ0 m0 σ2 d (g 21) 8 ∧ NewBlk σ0 m0 σ2 d (g 22) 544 ∧
@@ -83,7 +83,7 @@ theorem post1_step (hp : Placed code k) (hpre0 : ColPre rt S σ0 m0) (hS : 64 �
   have hstd := std0_cut hT hC hA hstd0
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wPost1 ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact .done _ (.inl (hpc.call_alloc hm (by decide +kernel)))
+  · exact .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 21, hc, hcase)))
   · have h0 : g 21 ≠ 0 := fun h => by
       have := (zero_test (.var 21) hc.1).mpr h
       cases this
@@ -338,7 +338,7 @@ theorem pow_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 64 �
   have hrdi : (reg st1.data .rdi).toNat = 544 := by
     rw [show reg st1.data .rdi = _ from hm.regs .rdi (.lit 544) rfl]; rfl
   rcases hal.2 with ⟨h0, hl2⟩ | ⟨h0, hH, hal8, hl2⟩
-  · exact .inl ⟨h0, by rw [hl2, hl]⟩
+  · exact .inl ⟨h0, by rw [hl2.1, hl], hl2.2⟩
   · rw [hrdi] at hl2 hH hal8
     exact .inr ⟨h0, by rw [hl2, hl], newBlk_of_handed_rt hk0 hrt1.2 hH, hal8 3 (by decide) (by decide)⟩
 
@@ -354,7 +354,7 @@ theorem post2_step (hp : Placed code k) (hpre0 : ColPre rt S σ0 m0) (hS : 64 �
   have hstd := std0_cut hT hC hA hstd0
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wPost2 ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact .done _ (.inl (hpc.call_alloc hm (by decide +kernel)))
+  · exact .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 22, hc, hcase)))
   · have h0 : g 22 ≠ 0 := fun h => by
       have := (zero_test (.var 22) hc.1).mpr h
       cases this

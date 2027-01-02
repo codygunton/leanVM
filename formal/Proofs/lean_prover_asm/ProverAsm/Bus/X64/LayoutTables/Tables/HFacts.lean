@@ -90,7 +90,7 @@ def hBlocks (g : Nat → BitVec 64) (s : HShape) : List (BitVec 64 × Nat) := (g
 `pad` new besides, `P` of the ghosts: the direction flag clear; `P g`; the runtime at some `σ`, whose live blocks
 are `pad`, the records' and the entry's, in some order, each new one handed out during the call; the records on
 the frame. Every phase's cuts state it, each with its own records. -/
-def Stage [Kraken.Labels] {Sh : Type} (rt : Runtime) (σ0 : RtState) (m0 : MachineData)
+def Stage [Host] {Sh : Type} (rt : Runtime) (σ0 : RtState) (m0 : MachineData)
     (P : (Nat → BitVec 64) → Prop) (B : (Nat → BitVec 64) → Sh → List (BitVec 64 × Nat))
     (At : DataMem → BitVec 64 → Sh → Prop) (pad : List (BitVec 64 × Nat)) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
@@ -102,14 +102,14 @@ def ResultBuf (g : Nat → BitVec 64) : Prop := g 22 ≠ 0 ∧ (g 22).toNat % 8 
 
 /-- **Phase H's facts** in `d`, JUMP's flushes at offset `fo` of the frame, the blocks `pad` new besides: `Stage`
 with the result's buffer (`ResultBuf`) and the records `HTables`, the buffer one of the new blocks. -/
-def HFacts [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (fo : Nat)
+def HFacts [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (fo : Nat)
     (pad : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Stage rt σ0 m0 ResultBuf hBlocks (fun dm fr s => HTables dm fr fo s) pad g d
 
 /-! ## Blocks -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {m0 d : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {m0 d : MachineData}
 
 /-- Any two live blocks are apart. -/
 theorem live_pairwise {L : List (BitVec 64 × Nat)} (hrt : RtOk rt σ0 m0 σ d) (hp : σ.live.Perm (L ++ σ0.live)) :
@@ -117,7 +117,7 @@ theorem live_pairwise {L : List (BitVec 64 × Nat)} (hrt : RtOk rt σ0 m0 σ d) 
   ((hp.pairwise_iff fun {a b} h => by unfold Apart at h ⊢; omega).mp hrt.1.2.1.2.1).sublist
     (List.sublist_append_left _ _)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a new block: the runtime's at the entry or not data memory then, not the runtime's now, not the
 caller's. -/
 theorem newBlk_byte {L : List (BitVec 64 × Nat)} (hnb : ∀ x ∈ L, NewBlk σ0 m0 σ d x.1 x.2) {p : BitVec 64}
@@ -130,7 +130,7 @@ theorem newBlk_byte {L : List (BitVec 64 × Nat)} (hnb : ∀ x ∈ L, NewBlk σ0
   obtain ⟨i, hi, rfl⟩ := addr_of_range hin.1 hin.2
   exact ⟨(h.2.2 i hi).1, (h.2.2 i hi).2, NewBlk.not_mine h hi, h.1 i hi⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Bytes of two blocks apart differ. -/
 theorem apart_ne {x y : BitVec 64 × Nat} (hxy : Apart x.1 x.2 y.1 y.2) (hx : NoWrap x.1 x.2) (hy : NoWrap y.1 y.2)
     {p : BitVec 64} (hpx : InRange x.1 x.2 p) (hpy : InRange y.1 y.2 p) : False := by
@@ -140,7 +140,7 @@ theorem apart_ne {x y : BitVec 64 × Nat} (hxy : Apart x.1 x.2 y.1 y.2) (hx : No
   unfold Apart at hxy
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of the first of pairwise apart blocks, none wrapping, is in none of the others. -/
 theorem not_in_rest {y : BitVec 64 × Nat} {L : List (BitVec 64 × Nat)}
     (hp : (y :: L).Pairwise fun b b' => Apart b.1 b.2 b'.1 b'.2) (hnw : ∀ x ∈ y :: L, NoWrap x.1 x.2)

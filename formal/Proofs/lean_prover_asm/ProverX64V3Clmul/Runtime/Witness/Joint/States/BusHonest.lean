@@ -7,6 +7,7 @@ public import ProverAsm.Bus.X64.Balance.Bounded
 public import ProverAsm.Witness.LayoutEmpty
 public import ProverAsm.Witness.SmallInput
 public import ProverAsm.Model.Witness.Columns.Witness
+public import ProverX64V3Clmul.Shim.ProveJoin.BusInputs.SidesModel
 import all ProverAsm.Witness.SmallInput
 import ProverAsm.Heavy
 
@@ -23,7 +24,7 @@ namespace ProverAsm.Witness.BusTwo
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Extraction LeanVM.Prover LeanVM.Protocol.Verifier
 open ProverAsm.Model.Bus.Balance ProverAsm.Contract.Bus.Balance
-open ProverAsm.Model.Bus.Leaves (isAtom coordTerm_atom)
+open ProverX64V3Clmul.Shim.ProveJoin.BusInputs (ofLayoutBlock sides_eq)
 open ProverAsm.Model.Witness.Columns (rowsOf_sizes)
 open ProverAsm.Witness.SmallInput
 open ProverAsm.Witness.LayoutHeap (layoutK layoutK_eq)
@@ -42,28 +43,6 @@ structure Honest (W : Witness) : Prop where
 
 /-- The prover's layout of the run's sizes. Irreducible, so that no unifier evaluates it. -/
 @[irreducible] def L1 : LayoutRs := layoutK 1 2 #v[1, 0, 0, 0, 0, 0]
-
-mutual
-
-/-- A coordinate of the layout's model as the balance's model has it: the same `leaf::Coord`. -/
-def ofLayout : ProverAsm.Model.Layout.Coord → Coord
-  | .const c => .const c
-  | .col i => .col i
-  | .scaled i c => .scaled i c
-  | .prod i j c => .prod i j c
-  | .index => .index
-  | .pub s => .publicCol s
-  | .sum cs => .sum (ofLayoutList cs)
-
-/-- `ofLayout` on a list. -/
-def ofLayoutList : List ProverAsm.Model.Layout.Coord → List Coord
-  | [] => []
-  | c :: cs => ofLayout c :: ofLayoutList cs
-
-end
-
-/-- A block of the layout's model as the balance's model has it. -/
-def ofLayoutBlock (b : ProverAsm.Model.Layout.Block) : Block := ⟨b.kappa, b.rows, b.coords.map ofLayout⟩
 
 /-- The sides' blocks, as the kernel evaluates them. -/
 def sides0 : List Block × List Block × List Block := (L1.push.map ofLayoutBlock, L1.pull.map ofLayoutBlock, L1.count.map ofLayoutBlock)
@@ -95,7 +74,7 @@ public section
 
 /-! ## The witness -/
 
-theorem counts_small : ProverAsm.Model.End.countsOf #[sStep] = [1, 0, 0, 0, 0, 0] := by decide +kernel
+theorem counts_small : ProverAsm.Model.End.countsOf #[sStep] = [1, 0, 0, 0, 0, 0] := by heavy_decide
 
 theorem tabs_small : rows0.tabs.toList.map (·.size) = [1, 0, 0, 0, 0, 0] := Eq.trans replay_small.rows counts_small
 
@@ -157,89 +136,6 @@ theorem Honest.col_size (h : Honest W) {i : Nat} (hi : i < W.cols.size) : W.cols
 
 /-! ## The sides -/
 
-theorem ofLayoutList_eq : ∀ cs : List ProverAsm.Model.Layout.Coord, ofLayoutList cs = cs.map ofLayout
-  | [] => rfl
-  | c :: cs => by rw [ofLayoutList, ofLayoutList_eq cs, List.map_cons]
-
-/-- `tables::coord`'s coordinate of a term, in the balance's model. -/
-private def termB (t : List Nat × E) : Coord :=
-  let c := t.2.c0
-  match t.1 with
-  | [] => Coord.const c
-  | [i] => if c == 1 then .col i else .scaled i c
-  | [i, j] => .prod i j c
-  | _ => .const 0
-
-private def joinB : List Coord → Coord
-  | [t] => t
-  | ts => .sum ts
-
-private theorem join_eq (l : List Coord) : (match l with | [t] => t | _ => .sum l) = joinB l := by
-  match l with
-  | [] => rfl
-  | [_] => rfl
-  | _ :: _ :: _ => rfl
-
-private theorem coordOfForm_eq (f : Form) : coordOfForm f = joinB ((f.terms.filter fun t ↦ t.2 != 0).map termB) :=
-  join_eq ((f.terms.filter fun t : List Nat × E ↦ t.2 != 0).map termB)
-
-private theorem term_eq {t : List Nat × E} (h : t.1.length ≤ 2) : termB t = ofLayout (ProverAsm.Model.Layout.coordTerm t) := by
-  obtain ⟨m, c⟩ := t
-  match m, h with
-  | [], _ => simp only [termB, ProverAsm.Model.Layout.coordTerm, ofLayout]
-  | [i], _ =>
-    simp only [termB, ProverAsm.Model.Layout.coordTerm, beq_iff_eq]
-    split <;> simp only [ofLayout]
-  | [i, j], _ => simp only [termB, ProverAsm.Model.Layout.coordTerm, ofLayout]
-
-private theorem offset_eq (base : Nat) {c : ProverAsm.Model.Layout.Coord} (h : isAtom c = true) :
-    offsetAtom base (ofLayout c) = ofLayout (ProverAsm.Model.Layout.offsetCoord base c) ∧ offsetCoord base (ofLayout c) = ofLayout (ProverAsm.Model.Layout.offsetCoord base c) := by
-  cases c <;> simp [isAtom, ofLayout, offsetAtom, offsetCoord, ProverAsm.Model.Layout.offsetCoord] at h ⊢
-
-/-- The two models of a table's coordinate agree. -/
-theorem coord_eq (base : Nat) (f : Form) (hf : ∀ t ∈ f.terms, t.1.length ≤ 2) :
-    offsetCoord base (coordOfForm f) = ofLayout (ProverAsm.Model.Layout.offsetCoord base (ProverAsm.Model.Layout.coordOf f)) := by
-  have e : (f.terms.filter fun t ↦ t.2 != 0).map termB = ((f.terms.filter fun t ↦ t.2 != 0).map ProverAsm.Model.Layout.coordTerm).map ofLayout := by
-    rw [List.map_map]
-    exact List.map_congr_left fun t ht ↦ term_eq (hf t (List.mem_filter.mp ht).1)
-  have ha : ∀ c ∈ (f.terms.filter fun t ↦ t.2 != 0).map ProverAsm.Model.Layout.coordTerm, isAtom c = true := fun c hc ↦ by
-    obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hc
-    exact coordTerm_atom t (hf t (List.mem_filter.mp ht).1)
-  rw [coordOfForm_eq, e]
-  unfold ProverAsm.Model.Layout.coordOf
-  generalize (f.terms.filter fun t ↦ t.2 != 0).map ProverAsm.Model.Layout.coordTerm = cs at ha
-  have sum : ∀ cs : List ProverAsm.Model.Layout.Coord, (∀ c ∈ cs, isAtom c = true) →
-      offsetCoord base (.sum (cs.map ofLayout)) = ofLayout (ProverAsm.Model.Layout.offsetCoord base (.sum cs)) := fun cs ha ↦ by
-    simp only [offsetCoord, ProverAsm.Model.Layout.offsetCoord, ofLayout, ofLayoutList_eq, List.map_map]
-    exact congrArg Coord.sum (List.map_congr_left fun c hc ↦ (offset_eq base (ha c hc)).1)
-  match cs, ha with
-  | [], ha => exact sum [] ha
-  | [c], ha => exact (offset_eq base (ha c List.mem_cons_self)).2
-  | c :: c' :: cs, ha => exact sum (c :: c' :: cs) ha
-
-/-- The two models of a table's block agree. -/
-theorem tableBlock_eq {heights rows : List Nat} {b : BusBlock} (hb : b ∈ (busBlocks heights rows).1 ++ (busBlocks heights rows).2.1 ++ (busBlocks heights rows).2.2) :
-    tableBlock b = ofLayoutBlock (ProverAsm.Model.Layout.blockOf b) := by
-  unfold tableBlock ofLayoutBlock ProverAsm.Model.Layout.blockOf
-  simp only [List.map_map, Block.mk.injEq, true_and]
-  refine List.map_congr_left fun f hf ↦ coord_eq _ _ fun t ht ↦ ?_
-  exact (ProverAsm.Model.Layout.busBlocks_shaped heights rows b hb f hf t
-    ((ProverAsm.Model.Layout.Verifier.FormRs.ofForm_perm f).mem_iff.mp ht)).1
-
-private theorem seps : sepState.c0 = sepStateK ∧ sepMem.c0 = sepMemK ∧ sepBytecode.c0 = sepBytecodeK := by decide +kernel
-
-set_option maxRecDepth 100000 in
-theorem push_frame : (ProverAsm.Model.Layout.frameworkPush 1 2).map ofLayoutBlock = frameworkPush 2 1 := by
-  obtain ⟨h1, h2, h3⟩ := seps
-  simp only [ProverAsm.Model.Layout.frameworkPush, ProverAsm.Model.Layout.bytecodeBlock, h1, h2, h3]
-  rfl
-
-set_option maxRecDepth 100000 in
-theorem pull_frame : (ProverAsm.Model.Layout.frameworkPull 1 2).map ofLayoutBlock = frameworkPull 2 1 := by
-  obtain ⟨h1, h2, h3⟩ := seps
-  simp only [ProverAsm.Model.Layout.frameworkPull, ProverAsm.Model.Layout.bytecodeBlock, h1, h2, h3]
-  rfl
-
 theorem Honest.code (h : Honest W) : W.layout.bytecode = bytecodeWords sInput.prog ∧ W.layout.logBytecode = 1 := witness_layout h.witness
 
 theorem Honest.memory (h : Honest W) : W.layout.logMemory = 2 := (ProverAsm.Model.Layout.buildLayout_some h.layout).2.1
@@ -254,17 +150,11 @@ theorem Honest.block_mem (h : Honest W) {b : BusBlock} (hb : b ∈ W.layout.push
 
 /-- **The sides' blocks.** -/
 theorem Honest.sides (h : Honest W) : sidesOf W.layout = sides0 := by
-  have e := ProverAsm.Model.Layout.layoutOf_eq (rows := #v[1, 0, 0, 0, 0, 0]) (show buildLayout (bytecodeWords sInput.prog) 2 (#v[1, 0, 0, 0, 0, 0] : Vector Nat 6).toList = some W.layout from h.layout)
+  have e := sides_eq (rows := #v[1, 0, 0, 0, 0, 0]) (show buildLayout (bytecodeWords sInput.prog) 2 (#v[1, 0, 0, 0, 0, 0] : Vector Nat 6).toList = some W.layout from h.layout)
   dsimp only at e
-  rw [h.code.2, layoutK_eq, show layoutK 1 2 #v[1, 0, 0, 0, 0, 0] = L1 by unfold L1; rfl] at e
-  obtain ⟨-, h1, h2, h3, -⟩ := e
-  have t : ∀ {bs : List BusBlock}, (∀ b ∈ bs, b ∈ W.layout.push ++ W.layout.pull ++ W.layout.count) → bs.map tableBlock = (bs.map ProverAsm.Model.Layout.blockOf).map ofLayoutBlock := fun {bs} hs ↦ by
-    rw [List.map_map]
-    exact List.map_congr_left fun b hb ↦ tableBlock_eq (h.block_mem (hs b hb))
-  unfold sidesOf sides0
-  rw [h1, h2, h3, h.memory, h.code.2, List.map_append, List.map_append, push_frame, pull_frame, t fun b hb ↦ by simp [hb], t fun b hb ↦ by simp [hb], t fun b hb ↦ by simp [hb]]
+  rwa [h.code.2, layoutK_eq, show layoutK 1 2 #v[1, 0, 0, 0, 0, 0] = L1 by unfold L1; rfl] at e
 
-theorem sides0_ok : sideOk sides0.1 = true ∧ sideOk sides0.2.1 = true ∧ sideOk sides0.2.2 = true := by decide +kernel
+theorem sides0_ok : sideOk sides0.1 = true ∧ sideOk sides0.2.1 = true ∧ sideOk sides0.2.2 = true := by heavy_decide
 
 /-! ## The layout's clauses -/
 
@@ -273,7 +163,7 @@ private theorem mu_eq (bs : List Block) : (layout bs).mu = (ProverAsm.Witness.La
   rfl
 
 private theorem mus : (ProverAsm.Witness.LayoutHeap.stackOffsetsK (sides0.2.1.map (·.kappa))).2 = (ProverAsm.Witness.LayoutHeap.stackOffsetsK (sides0.1.map (·.kappa))).2 ∧
-    (ProverAsm.Witness.LayoutHeap.stackOffsetsK (sides0.2.2.map (·.kappa))).2 ≤ (ProverAsm.Witness.LayoutHeap.stackOffsetsK (sides0.1.map (·.kappa))).2 := by decide +kernel
+    (ProverAsm.Witness.LayoutHeap.stackOffsetsK (sides0.2.2.map (·.kappa))).2 ≤ (ProverAsm.Witness.LayoutHeap.stackOffsetsK (sides0.1.map (·.kappa))).2 := by heavy_decide
 
 theorem sideOk_mem {bs : List Block} (h : sideOk bs = true) : bs.length ≤ 64 ∧ ∀ b ∈ bs, b.coords.length ≤ 16 ∧ b.kappa ≤ 30 ∧ b.rows < 2 ^ 64 ∧ ∀ c ∈ b.coords, flatOk c = true := by
   simp only [sideOk, blockOk, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at h

@@ -119,7 +119,7 @@ def low (F : BitVec 64) (S : Nat) : BitVec 64 → Prop := InRange (F - BitVec.of
 /-- `q` is in a live heap block. -/
 def InLive (σ : RtState) (q : BitVec 64) : Prop := ∃ b ∈ σ.live, InRange b.1 b.2 q
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What the tasks' loop keeps**, the runtime at `σ`, the tasks' `Vec` `h` (of 32-byte tasks):
 the runtime's state, the block live and below `2^63` bytes; the frame and `grow_one`'s stack data
@@ -319,7 +319,7 @@ theorem InLive.mono {σ σ' : RtState} (h : ∀ b ∈ σ.live, b ∈ σ'.live) {
 
 /-- **What the loop keeps survives** a change of memory outside the frame, `grow_one`'s stack and
 the tasks' block that keeps data memory mapped. -/
-theorem LoopRt.of_agree [Kraken.Labels] {rt : Runtime} {S : Nat} {m0 : MachineData} {F : BitVec 64}
+theorem LoopRt.of_agree [Host] {rt : Runtime} {S : Nat} {m0 : MachineData} {F : BitVec 64}
     {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {σ : RtState} {h : VecHdr} {d d' : DataMem}
     (hl : LoopRt rt S m0 F K Z B σ h d) (hk : Kept d d')
     (hgot : GotApart (F - BitVec.ofNat 64 (S + 8)) (S + 184)) (hKl : ∀ q, K q → ¬ low F S q)
@@ -378,7 +378,7 @@ theorem slot_add (F : BitVec 64) (o i : Nat) :
   rw [add_ofNat_add_ofNat]
 
 /-- A frame word a walk wrote. -/
-theorem frame_write [Kraken.Labels] {env : Env} {S' : SState} {m : MachineData} (hm : Match env S' m)
+theorem frame_write [Host] {env : Env} {S' : SState} {m : MachineData} (hm : Match env S' m)
     {F : BitVec 64} (hb : env.regions[0]? = some (F - 8#64, 176)) {o : Nat} (ho : o + 16 ≤ 176)
     {v : Sym} (hw : ∀ i < 8, findWrite 0 (o + 8 + i) S'.mem = some (v, i)) :
     WordAt m.dmem (slot F o) 8 (v.eval env).toNat := by
@@ -387,7 +387,7 @@ theorem frame_write [Kraken.Labels] {env : Env} {S' : SState} {m : MachineData} 
   exact wordAt_of_bytesAt this
 
 /-- A frame word a walk left. -/
-theorem frame_keep [Kraken.Labels] {env : Env} {S' : SState} {m : MachineData} (hm : Match env S' m)
+theorem frame_keep [Host] {env : Env} {S' : SState} {m : MachineData} (hm : Match env S' m)
     {F : BitVec 64} (hb : env.regions[0]? = some (F - 8#64, 176)) {o : Nat} (ho : o + 16 ≤ 176)
     (hw : ∀ i < 8, findWrite 0 (o + 8 + i) S'.mem = none) {v : Nat}
     (h0 : WordAt env.mem0 (slot F o) 8 v) : WordAt m.dmem (slot F o) 8 v :=
@@ -398,7 +398,7 @@ theorem frame_keep [Kraken.Labels] {env : Env} {S' : SState} {m : MachineData} (
     exact this
 
 /-- A frame word, read. -/
-theorem frame_load [Kraken.Labels] {env : Env} {F : BitVec 64} (hb : env.base 0 = F - 8#64) {o off v : Nat}
+theorem frame_load [Host] {env : Env} {F : BitVec 64} (hb : env.base 0 = F - 8#64) {o off v : Nat}
     (hoff : off = o + 8) (h : WordAt env.mem0 (slot F o) 8 v) :
     env.load 0 off 8 = BitVec.ofNat 64 v :=
   eval_load (by rw [hb, hoff, slot_eq]; exact h)
@@ -462,7 +462,7 @@ theorem FrameFit.slot_low {S : Nat} {F : BitVec 64} (h : FrameFit S F) {o i : Na
   exact h.frame_low (by omega)
 
 /-- The frame's region in the walks' environments is data memory, from what the loop keeps. -/
-theorem LoopRt.frameMapped [Kraken.Labels] {rt : Runtime} {S : Nat} {m0 : MachineData} {F : BitVec 64}
+theorem LoopRt.frameMapped [Host] {rt : Runtime} {S : Nat} {m0 : MachineData} {F : BitVec 64}
     {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {σ : RtState} {h : VecHdr} {d : DataMem} (hl : LoopRt rt S m0 F K Z B σ h d)
     (hF : FrameFit S F) : Mapped d (F - 8#64) 176 := fun _ hi ↦ (hl.lowOk _ (hF.frame_low hi)).1
 
@@ -472,7 +472,7 @@ theorem LoopRt.frameMapped [Kraken.Labels] {rt : Runtime} {S : Nat} {m0 : Machin
 GOT slots apart from the frame and `grow_one`'s stack, the parts in memory and fitting, their bytes
 among the kept bytes `K`, which are data memory and apart from the frame; the bytes `Z` and the
 blocks `B`'s bytes (each block nonempty) kept. -/
-structure THyp [Kraken.Labels] (S : Nat) (m0 : MachineData) (F : BitVec 64) (K : BitVec 64 → Prop)
+structure THyp [Host] (S : Nat) (m0 : MachineData) (F : BitVec 64) (K : BitVec 64 → Prop)
     (Z : BitVec 64 → Prop) (B : List (BitVec 64 × Nat)) (Q : Parts) (start : Nat) : Prop where
   frame : FrameFit S F
   got : GotApart (F - BitVec.ofNat 64 (S + 8)) (S + 184)
@@ -552,13 +552,13 @@ def TEnd (k : Nat) (rt : Runtime) (S : Nat) (m0 : MachineData) (F : BitVec 64)
 
 end
 
-theorem THyp.partsAt [Kraken.Labels] {rt : Runtime} {S : Nat} {m0 : MachineData} {F : BitVec 64}
+theorem THyp.partsAt [Host] {rt : Runtime} {S : Nat} {m0 : MachineData} {F : BitVec 64}
     {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat} (hy : THyp S m0 F K Z B Q start) {σ : RtState}
     {h : VecHdr} {d : DataMem} (hl : LoopRt rt S m0 F K Z B σ h d) : PartsAt 64 Q d :=
   hy.parts.of_agree fun q hq ↦ (hl.keep q (hy.keepParts q hq)).1
 
 /-- What the loop keeps, after a walk that writes only the frame. -/
-theorem LoopRt.after_frame [Kraken.Labels] {rt : Runtime} {S : Nat} {m0 : MachineData}
+theorem LoopRt.after_frame [Host] {rt : Runtime} {S : Nat} {m0 : MachineData}
     {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start : Nat} (hy : THyp S m0 F K Z B Q start)
     {σ : RtState} {h : VecHdr} {env : Env} {S' : SState} {m' : MachineData}
     (hl : LoopRt rt S m0 F K Z B σ h env.mem0) (hm' : Match env S' m') (hwf : env.WFRo)
@@ -756,7 +756,7 @@ theorem entry_inBlock {h : VecHdr} {t j : Nat} (ht : t < h.cap.toNat) (hj : j < 
   omega
 
 /-- The tasks survive a walk that writes only the frame. -/
-theorem DoneAt.after_frame [Kraken.Labels] {rt : Runtime} {S : Nat} {m0 : MachineData}
+theorem DoneAt.after_frame [Host] {rt : Runtime} {S : Nat} {m0 : MachineData}
     {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)} {Q : Parts} {start p c : Nat}
     (hy : THyp S m0 F K Z B Q start) {σ : RtState} {h : VecHdr} {env : Env} {S' : SState}
     {m' : MachineData} (hd : DoneAt env.mem0 h.ptr Q start p c)
@@ -1285,7 +1285,7 @@ theorem FrameFit.slot_off {S : Nat} {F : BitVec 64} (h : FrameFit S F) {o i : Na
   · rw [inRange_iff (by omega), e]
     omega
 
-variable [Kraken.Labels] in
+variable [Host] in
 /-- **`grow_one`'s precondition** at the call, RSP at the return slot `F - 8`, RDI the tasks' `Vec`. -/
 theorem grow_pre {rt : Runtime} {S : Nat} {m0 : MachineData} {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)}
     {Q : Parts} {start : Nat} (hy : THyp S m0 F K Z B Q start) {σ : RtState} {h : VecHdr}
@@ -1382,7 +1382,7 @@ theorem not_moved {S : Nat} {σ σ' : RtState} {m m' : MachineData} {h h' : VecH
     · exact isSome_not_isNone hmq h1
     · exact hqb h1
 
-variable [Kraken.Labels] in
+variable [Host] in
 /-- **After `grow_one`**: the runtime at some `σ'`, the tasks' `Vec` `h'` of capacity
 `max (2 cap) 4` holding the old block's bytes, the rest of the frame as it was, what the loop keeps. -/
 theorem grow_post {rt : Runtime} {S : Nat} {m0 : MachineData} {F : BitVec 64} {K Z : BitVec 64 → Prop} {B : List (BitVec 64 × Nat)}

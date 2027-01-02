@@ -117,9 +117,9 @@ theorem rangeOf_eq {gamma : Array E} {n c d e : Nat} (h1 : First (fun h ↦ gamm
 /-! ## An element that is zero -/
 
 section
-variable [Kraken.Labels] {env : Env} {r o : Nat} {a : BitVec 64} {x : E}
+variable [Host] {env : Env} {r o : Nat} {a : BitVec 64} {x : E}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem esAt_one {d : DataMem} (h : EAt d a x) (hw : NoWrap a 24) : EsAt d a [x] := by
   have hl : [x].flatMap E.toBytes = x.toBytes := by simp
   refine ⟨?_, by rw [hl]; exact h⟩
@@ -139,7 +139,7 @@ theorem limb_test (hb : env.base r + BitVec.ofNat 64 o = a) (hx : EsAt env.mem0 
     rw [h]
     rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem eq_zero_iff : x = 0 ↔ x.limb 0 = 0 ∧ x.limb 1 = 0 ∧ x.limb 2 = 0 := by
   constructor
   · rintro rfl

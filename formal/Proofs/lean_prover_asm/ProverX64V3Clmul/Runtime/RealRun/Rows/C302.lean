@@ -29,7 +29,7 @@ The variables, and how each is read from the record:
 
 What the theorem claims; look for a premise that hides in it (an existence, a disjunction):
 
-- claim Eventually (step1 exe) (fun st => (st.pc = addrOf (k + 3267) ∧ ∃ σ' pv, StartPost rt S σ (fiatShamirIv (bytecodeWords program)) (publicInputDigest pi) m st.data σ' pv ∧ ProverStateAt σ' st.data.dmem (frameAt m 960) (foldl Transcri …
+- claim Eventually (_root_.step1 exe) (fun st => (st.pc = addrOf (k + 3267) ∧ ∃ σ' pv, StartPost rt S σ (fiatShamirIv (bytecodeWords program)) (publicInputDigest pi) m st.data σ' pv ∧ ProverStateAt σ' st.data.dmem (frameAt m 960) (foldl Transcri …
 
 `StartPre.init` (`initPreIv_of`): `InitPre S iv digest m` with `iv := fiatShamirIv (bytecodeWords program)` and `digest := publicInputDigest pi`, the program and the public input decoded at `call`: `initPreB` at `start`, and the four IV words
 at `rbp + 184` and the public input's words at `r9` are these two digests, recomputed from the decoded program (Keccak-256 of the version tag and the bytecode's words). `StartPre.base` is `ProveFrame` in one check (`proveFrameB`,
@@ -51,7 +51,7 @@ def c302Iv (p : LeanVM.Semantics.LeanIsaProgram) : LeanVM.Protocol.Digest256 :=
   LeanVM.Protocol.Verifier.fiatShamirIv (LeanVM.bytecodeWords p)
 
 /-- **`initPreB` and the two digests give the text's `InitPre`.** -/
-theorem initPreIv_of [Kraken.Labels] {s : Stop} {S : Nat} {iv pi : LeanVM.Protocol.Digest256} (h : initPreB s S = true)
+theorem initPreIv_of [Host] {s : Stop} {S : Nat} {iv pi : LeanVM.Protocol.Digest256} (h : initPreB s S = true)
     (hiv : ivOf s = iv) (hpi : piOf s = pi) : ProverAsm.Contract.Transcript.InitPre S iv pi s.data :=
   hiv ▸ hpi ▸ initPre_of h
 

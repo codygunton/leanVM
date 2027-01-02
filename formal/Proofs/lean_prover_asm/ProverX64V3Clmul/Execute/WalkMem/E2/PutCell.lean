@@ -37,13 +37,13 @@ variable [Host] {k : Nat} {c : Ctx} {L : Nat} {hl : Bool}
 
 omit [Host] in
 /-- A leaf's condition that its list contains holds. -/
-theorem cond_of [Kraken.Labels] {env : Env} {cs : List (SBool × Bool)} (h : CondsOk env cs)
+theorem cond_of [Host] {env : Env} {cs : List (SBool × Bool)} (h : CondsOk env cs)
     {cb : SBool × Bool} (hc : cb ∈ cs) : cb.1.eval env = cb.2 :=
   mem_of_allOf h hc
 
 omit [Host] in
 /-- A register a leaf keeps (`keepsRegs`). -/
-theorem keeps_reg [Kraken.Labels] {env : Env} {S : SState} {m' : MachineData} (hm : Match env S m')
+theorem keeps_reg [Host] {env : Env} {S : SState} {m' : MachineData} (hm : Match env S m')
     {rs : List Reg64} (hk : keepsRegs rs S = true) {x : Reg64} (hx : x ∈ rs) :
     reg m' x = env.regs x := by
   simp only [keepsRegs, List.all_eq_true, beq_iff_eq] at hk
@@ -51,7 +51,7 @@ theorem keeps_reg [Kraken.Labels] {env : Env} {S : SState} {m' : MachineData} (h
 
 omit [Host] in
 /-- A register a lookup's leaf keeps (`keepsRegsM`), the `Mem` in `mr` at the walk's start. -/
-theorem keeps_regM [Kraken.Labels] {m : MachineData} {ex : List Region} {ro : List Nat}
+theorem keeps_regM [Host] {m : MachineData} {ex : List Region} {ro : List Nat}
     {ret : BitVec 64} {S : SState} {m' : MachineData} (hm : Match (c.env m ex ro ret) S m')
     {mr : Reg64} {rs : List Reg64} (hk : keepsRegsM mr rs S = true)
     (hmr : mr ∈ rs → reg m mr = c.ma) {x : Reg64} (hx : x ∈ rs) : reg m' x = reg m x := by

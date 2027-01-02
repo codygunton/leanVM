@@ -122,7 +122,7 @@ abbrev lA : BitVec 64 := 0x20FEDCE0
 def fieldW (s : E) : PowerField := fieldOf (basisAt s) s
 
 /-- **The frame's words**: word `k` is at `8 * k` from RSP. -/
-def frW [Kraken.Labels] (a : LayerArgs) (m0 : MachineData) (x : LayerState) (k : Nat) : BitVec 64 :=
+def frW [Host] (a : LayerArgs) (m0 : MachineData) (x : LayerState) (k : Nat) : BitVec 64 :=
   match k with
   | 1 => ptrsA.packW
   | 3 => a.X.it
@@ -227,7 +227,7 @@ def frW [Kraken.Labels] (a : LayerArgs) (m0 : MachineData) (x : LayerState) (k :
   | _ => 0
 
 /-- **The words that the state has more than the entry's**: the frame with the row maps and the saved registers; the transcript and its proof; what the blocks hold. -/
-def wordsF [Kraken.Labels] (a : LayerArgs) (d : Nat) (m0 : MachineData) (x : LayerState) (st pf : List UInt8) : List Put :=
+def wordsF [Host] (a : LayerArgs) (d : Nat) (m0 : MachineData) (x : LayerState) (st pf : List UInt8) : List Put :=
   [wput lA 6232 (fun k ↦ (frW a m0 x k).toNat), (lA + 49856#64, 24576, fun i ↦ UInt8.ofNat (nibbleTable (firstMats x (i / 768) (i % 768 / 32)) (i % 32))),
     wput 0x20FFFFD8 6 (fun k ↦ (reg m0 ([.rbx, .r12, .r13, .r14, .r15, .rbp].getD k .rbx)).toNat), (sA, 240, fun i ↦ st.getD i 0), lput (sA + 240#64) [65536, prA.toNat, pf.length, 0, 8, 0],
     (prA, 65536, fun i ↦ pf.getD i 0), wput ebA (3 * 2) (limbs ((List.range 2).map fun i ↦ (passEq (firstL a) (a.claim.point.drop 5)).getD i 0)), wput ptrsA.rounds 2 (fun k ↦ (BitVec.ofNat 64 ((roundsOf a d).getD k 0)).toNat),
@@ -242,7 +242,7 @@ def placesF : List (BitVec 64 × Nat) :=
   [(lA, 49856), (lA + 49856#64, 24576), (0x20FFFFD8, 48), (sA, 240), (sA + 240#64, 48), (prA, 65536), (ebA, 48), (ptrsA.rounds, 16), (ptrsA.basis, 147456), (ptrsA.toField, 147456), (ptrsA.polys, 38400), (ptrsA.point, 96),
     (ptrsA.eval, 442368), (ptrsA.split, 115200), (ptrsA.consts, 38400), (slA, 1280)]
 
-theorem wordsF_places [Kraken.Labels] (a : LayerArgs) (d : Nat) (m0 : MachineData) (x : LayerState) (st pf : List UInt8) : (wordsF a d m0 x st pf).map (fun e ↦ (e.1, e.2.1)) = placesF := rfl
+theorem wordsF_places [Host] (a : LayerArgs) (d : Nat) (m0 : MachineData) (x : LayerState) (st pf : List UInt8) : (wordsF a d m0 x st pf).map (fun e ↦ (e.1, e.2.1)) = placesF := rfl
 
 theorem placesF_room : ∀ r ∈ placesF, Room blocksF r := by unfold Room; decide +kernel
 
@@ -255,9 +255,10 @@ theorem placesF_cls : ∀ r ∈ placesF, (lA.toNat ≤ r.1.toNat ∧ r.1.toNat +
   decide +kernel
 
 /-- The state's registers, and the memory `d`. -/
-def mF [Kraken.Labels] (C : Label → Nat) (d : DataMem) : MachineData where
+def mF [Host] (C : Label → Nat) (d : DataMem) : MachineData where
   regs := { rsp := .ofBitVec lA, rbp := .ofBitVec 0x21000000, r9 := 2, rdi := .ofBitVec slA, r8 := 1280, r12 := 2, r13 := 2, r15 := .ofBitVec (XG C).it }
   dmem := d
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 /-! ## What the words say -/
 
@@ -313,7 +314,7 @@ theorem split_words {s : E} (hb : (ProverAsm.Model.KeccakGkr.Clmul.PowerBasis.ne
 /-! ## The state -/
 
 section
-variable [Kraken.Labels] [End] {G C : Label → Nat} {S B : Nat}
+variable [Host] [End] {G C : Label → Nat} {S B : Nat}
 
 /-- The arguments for a library that owns the hole. -/
 abbrev argsF (C : Label → Nat) (col : Array K) (cl : KeccakClaim) (σ : RtState) : LayerArgs := rowArgs (argsA C 1 col cl σ) InHole

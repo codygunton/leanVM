@@ -50,7 +50,7 @@ theorem add_one (x : Nat) : BinOp.apply .add .W64 (BitVec.ofNat 64 x) (BitVec.of
   rw [← BitVec.ofNat_add]
 
 /-- **The last form's test**: the forms left minus one is zero after form `i` of `n` exactly when `i + 1 = n`. -/
-theorem last_iff [Kraken.Labels] {env : Env} {bb : Bool} {i n : Nat} (hi : i < n) (hn : n < 2 ^ 64)
+theorem last_iff [Host] {env : Env} {bb : Bool} {i n : Nat} (hi : i < n) (hn : n < 2 ^ 64)
     (h34 : env.vars 34 = BitVec.ofNat 64 (n - i))
     (h : (SBool.cmp .eq .W64 (.bin .sub .W64 (.var 34) (.lit 1)) (.lit 0)).eval env = bb) :
     bb = true ↔ i + 1 = n := by

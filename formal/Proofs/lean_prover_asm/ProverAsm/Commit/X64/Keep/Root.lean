@@ -57,10 +57,10 @@ end
 /-! ## The facts across a frame walk -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {msg : List K} {m0 : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The tree after `finish` in memory that agrees** on its slot at `240` and on the memory the runtime could
 change at the start, which holds its nodes. -/
 theorem TreeK.keep {σ : RtState} {lines : Nat → BitVec 64 × Nat} {g : Nat → BitVec 64} {d d' : MachineData}
@@ -95,7 +95,7 @@ end
 /-! ## The root's region -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {msg : List K} {m0 : MachineData}
 
 /-- **The root's region at `cY`**, 32 bytes `32 · (len − 1)` into the nodes' block (`FreshD`, at least `32 · len`
@@ -376,7 +376,7 @@ theorem cX2_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
     Eventually (step1 Host.exe) (fun s => ∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cY2
       (fun g d => PY2 rt S σ0 T pool wp cell sc m0 msg g d ∧ E d.df) g' s (relK σ0 T sc m0)) st := by
   have hA' : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX2
-      (PX rt S σ0 T pool wp cell sc m0 msg fun _ _ _ _ _ => True) g st (relK σ0 T sc m0) :=
+      (PX rt S σ0 T pool wp cell sc m0 msg fun _ _ _ _ _ => Rebuilds T m0) g st (relK σ0 T sc m0) :=
     ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, hA.p.1⟩
   obtain ⟨-, -, -, ⟨ok, wr, cov⟩⟩ := wX_ok
   have hT : (g 58).toNat ≠ 0 := let ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, h, _⟩ := hA'.p; h.pos

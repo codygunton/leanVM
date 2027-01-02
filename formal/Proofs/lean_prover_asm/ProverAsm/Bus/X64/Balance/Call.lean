@@ -39,7 +39,7 @@ theorem not_inRange_of_apart {b b' p : BitVec 64} {n n' : Nat} (hap : Apart b n 
   omega
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp : BitVec 64}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp : BitVec 64}
   {sc : Scratches} {a : BalanceArgs} {m0 : MachineData}
 
 /-- The entry's runtime precondition. -/
@@ -202,21 +202,22 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp : BitVec 64}
   {sc : Scratches} {a : BalanceArgs} {m0 : MachineData} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+  {rel : Option (BitVec 64 → Prop)}
 
 /-- **The frame's base**: `fsz` below the entry's RSP. -/
-theorem base17 (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H c P g st (rtRel σ0.own)) : g 17 =
+theorem base17 (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H c P g st rel) : g 17 =
     rspOf m0 - BitVec.ofNat 64 fsz := by
   rw [← hA.fixed.base]; bv_omega
 
 /-- Region 0 of a cut whose first region is the frame. -/
-theorem region0 (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H c P g st (rtRel σ0.own)) (h0 : c.rs[0]? =
+theorem region0 (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H c P g st rel) (h0 : c.rs[0]? =
     some (17, fsz + 72)) {d : MachineData} :
     (c.envAt k g d).regions[0]? = some (rspOf m0 - BitVec.ofNat 64 fsz, fsz + 72) := by
   show (c.regions g)[0]? = _
   rw [Cut.regions_get, h0, Option.map_some, base17 hA]
 
 /-- **A call leaf's RSP** (the return slot, offset 0 of the frame): the callee's entry, `fsz` below the entry's. -/
-theorem call_rsp (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H c P g st (rtRel σ0.own)) (h0 : c.rs[0]? =
+theorem call_rsp (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H c P g st rel) (h0 : c.rs[0]? =
     some (17, fsz + 72))
     {Sy : SState} {d : MachineData} (hm : Match (c.envAt k g st.data) Sy d) (hr : Sy.reg .rsp = some (.ptr 0 0)) :
     rspOf d = rspOf m0 - BitVec.ofNat 64 fsz := by
@@ -229,7 +230,7 @@ theorem call_rsp (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H c P g st (rt
 the entry's stack and none of the runtime's at the entry. -/
 theorem frame_lim {rt : Runtime}
     {a : BalanceArgs} (h : BalanceEntry rt S σ0 a m0) (hS : fsz ≤ S)
-    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H c P g st (rtRel σ0.own)) (h0 : c.rs[0]? = some (17, fsz + 72))
+    (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H c P g st rel) (h0 : c.rs[0]? = some (17, fsz + 72))
       {d : MachineData}
     {p : BitVec 64} (hp : InLim (c.envAt k g d) [(0, 0, fsz)] p) :
     scratchRet m0 S p ∧ (m0.dmem.get? p).isSome ∧ ¬σ0.own p := by
@@ -254,7 +255,7 @@ theorem frame_lim {rt : Runtime}
 
 /-- **A cut's first seven regions are the start's**, when its regions begin with `rsF` and its labels are
 `labsF`: the frame's base is fixed, the result's is the entry's RDI, the GOT slots' their labels. -/
-theorem regions_rsF (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H c P g st (rtRel σ0.own)) {rest : List (Nat × Nat)}
+theorem regions_rsF (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H c P g st rel) {rest : List (Nat × Nat)}
     (hrs : c.rs = rsF ++ rest) (hl : c.labels = labsF) {r : Nat} (hr : r < 7) :
     (c.regions g)[r]? = (startRegions m0)[r]? := by
   have hlab : ∀ l j, labsF.lookup l = some j → (c.envAt k g st.data).base j = (Kraken.Labels.label! l).toBitVec :=
@@ -296,9 +297,9 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} 
 
 /-- **A cut's regions at a call**, the start's (its first seven): none of the runtime's at `σ`, none on the callee's
 stack. -/
-theorem regs_off7 (h : BalanceEntry rt S σ0 a m0) (hS : fsz ≤ S) (hSr : Sr + fsz ≤ S) {A : Cut2}
+theorem regs_off7 {rel : Option (BitVec 64 → Prop)} (h : BalanceEntry rt S σ0 a m0) (hS : fsz ≤ S) (hSr : Sr + fsz ≤ S) {A : Cut2}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H A P g st (rtRel σ0.own))
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 fsz (Out σ0 S pool wp T sc a m0) H A P g st rel)
     {rest : List (Nat × Nat)} (hrs : A.rs = rsF ++ rest) (hlab : A.labels = labsF) {σ : RtState} {d : MachineData}
     (hrt : RtAt rt σ0 m0 σ d) (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) :
     ∀ r < 7, ∀ (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) →

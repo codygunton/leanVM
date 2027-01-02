@@ -191,7 +191,8 @@ theorem pm_step (hp : Placed code k) (hS : 4176 ≤ S) (hpre : Pre rt S σ0 xs m
         FailStop st') st := by
   obtain ⟨hdf, h20, h128, h21, hv, hh, σ, hrt, hcase⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wPm ⟨rfl, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inr ⟨hpc.1, lit_ne hm (n := 8) (by decide +kernel) (by decide)⟩),
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨hpc.1, lit_ne hm (n := 8) (by decide +kernel) (by decide),
+      hcase.elim (·.2.2) fun h => absurd (by have := hc.1; simpa [SBool.eval, Sym.eval, eq64, and64] using this : g 23 = 0) h.1⟩),
     fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   have hc1 : (BinOp.apply .and .W64 (g 23) (g 23) == 0#64) = false := by
     have := hc.1; simpa [SBool.eval, Sym.eval, eq64] using this

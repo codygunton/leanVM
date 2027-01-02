@@ -37,7 +37,7 @@ abbrev firstBl (a : LayerArgs) (P : Ptrs3) (cw eb : BitVec 64) : List Region :=
   (eb, 24 * 2 ^ (firstPt a).length) :: (cw, 384) :: (P.toPtrs2.blocks a.claim.point.length ++ [(P.eval, 442368), (P.split, 115200), (P.consts, 38400)])
 
 /-- **What the code from the first table's dispatch to round `4` has of the state before it.** -/
-structure FirstL [Kraken.Labels] (a : LayerArgs) (m0 : MachineData) (P : Ptrs3) (x : LayerState) (padsW : Array WRow) (cw eb : BitVec 64) (m : MachineData) : Prop where
+structure FirstL [Host] (a : LayerArgs) (m0 : MachineData) (P : Ptrs3) (x : LayerState) (padsW : Array WRow) (cw eb : BitVec 64) (m : MachineData) : Prop where
   words0 : Words0 a m0 P.toPtrs1 m
   words1 : Words1 a m0 m
   words3 : Words3 a m0 P.toPtrs2 x m
@@ -70,7 +70,7 @@ abbrev firstR : List (Nat × Nat) := words0R ++ words1R ++ words3R ++ fieldR ++ 
 
 /-- **Before the first table's dispatch** (`5188`): an empty slot of 640 bytes for each thread, the job's view of them at `11456`, the closure's environment, and the write's: `RowMaps`' matrices at `49856`, `maps` at `1464`.
 The conditions hold together: `first_rows_two` in `LayerFirstTwo.lean`. -/
-structure FirstCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs3) (x : LayerState) (padsW : Array WRow) (sp : Sponge)
+structure FirstCut [Host] (rt : Runtime) (S : Nat) (a : LayerArgs) (d : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs3) (x : LayerState) (padsW : Array WRow) (sp : Sponge)
     (pf : List UInt8) (pv : VecHdr) (σ : RtState) (cw eb sl : BitVec 64) (m : MachineData) : Prop where
   pt : Base (a.call rt S m0) lines ((sl, 640 * a.X.T) :: firstBl a P cw eb) sp pf pv σ 16 m
   keep : FirstL a m0 P x padsW cw eb m
@@ -99,7 +99,7 @@ public section
 variable {a : LayerArgs} {m0 m m' : MachineData} {P : Ptrs3} {x : LayerState} {padsW : Array WRow} {cw eb : BitVec 64}
 
 /-- **The facts hold where the bytes they speak of are the same.** -/
-theorem FirstL.congr [Kraken.Labels] (H : FirstL a m0 P x padsW cw eb m) (hd : Same (FrB m0 firstR) m.dmem m'.dmem) (ho : Same (BlB (firstBl a P cw eb)) m.dmem m'.dmem) (hp : Same (InRange a.pads.1 76800) m.dmem m'.dmem) :
+theorem FirstL.congr [Host] (H : FirstL a m0 P x padsW cw eb m) (hd : Same (FrB m0 firstR) m.dmem m'.dmem) (ho : Same (BlB (firstBl a P cw eb)) m.dmem m'.dmem) (hp : Same (InRange a.pads.1 76800) m.dmem m'.dmem) :
     FirstL a m0 P x padsW cw eb m' := by
   have sf : ∀ {R : List (Nat × Nat)}, (∀ ab ∈ R, ab ∈ firstR) → Same (FrB m0 R) m.dmem m'.dmem := fun hR q hq ↦ hd q (hq.mem hR)
   have sb : ∀ {L : List Region}, (∀ b ∈ L, b ∈ firstBl a P cw eb) → Same (BlB L) m.dmem m'.dmem := fun hL q ⟨b, hb, hq⟩ ↦ ho q ⟨b, hL b hb, hq⟩

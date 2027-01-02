@@ -72,7 +72,7 @@ def firstSP (a : LayerArgs) (x : LayerState) (padsW : Array WRow) : PassModel :=
 abbrev firstPM (a : LayerArgs) (d : Nat) (x : LayerState) (padsW : Array WRow) (V : WitLayer.WitV) : PassModel := (firstSW a d x V).pass (firstSP a x padsW)
 
 /-- **Where a byte that the pass reads is.** -/
-def FirstAt [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (m0 : MachineData) (P : Ptrs3) (cw eb : BitVec 64) (q : BitVec 64) : Prop :=
+def FirstAt [Host] (rt : Runtime) (S : Nat) (a : LayerArgs) (m0 : MachineData) (P : Ptrs3) (cw eb : BitVec 64) (q : BitVec 64) : Prop :=
   (∃ o n, okFr ProveLayer.tabK o n = true ∧ InRange (lf m0 o) n q) ∨ BlB (firstBl a P cw eb) q ∨ InRange a.pads.1 (8 * a.pads.2) q ∨ RoB (a.call rt S m0) q
 
 /-- The bytes that the claims write: the slots and the table. -/
@@ -116,7 +116,7 @@ theorem first_groups (hP : 5 ≤ packLog a.steps) (hlen : a.claim.point.length =
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {a : LayerArgs} {d : Nat} {m0 : MachineData} {P : Ptrs3} {x : LayerState} {cw eb sl : BitVec 64} {V : WitLayer.WitV} {q : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {a : LayerArgs} {d : Nat} {m0 : MachineData} {P : Ptrs3} {x : LayerState} {cw eb sl : BitVec 64} {V : WitLayer.WitV} {q : BitVec 64}
 
 /-- **Where a byte that the pass reads is.** -/
 theorem firstRd_at (he : LEntry (a.call rt S m0)) (F : ImgFree (a.call rt S m0)) (N : Nums (a.call rt S m0) (packLog a.steps) d) (W : WitM (a.call rt S m0) (packLog a.steps) V) (hz : a.pads.2 = 9600) (hr : (roundsOf a d).length = 2)
@@ -377,7 +377,7 @@ theorem FirstCut.siteJob {kA : Nat} (hpF : NativeRustcX64.Placed ProverSumsClosu
   have hjob : ∀ n, (⟨(firstSE a m0 eb).env, addrOf ProveLayer.tabK.vt, n, Host.addrOf (k1 + 0)⟩ : Job) = ProveLayer.tabK.job (a.call rt S m0).dc n := fun n ↦ by
     unfold DispSite.job
     rw [show Kraken.label! ProveLayer.tabK.tramp = Host.addrOf (k1 + 0) from hpF.label rfl, show (firstSE a m0 eb).env = ProveLayer.tabK.e (a.call rt S m0).dc from lf_eq (a.call rt S m0) 1008]
-  refine ⟨?_, fun e hg ↦ (hI hg).mem.ok (.inr rfl), ⟨fun _ ↦ 2, fun e hg ↦ ?_⟩, fun _ h ↦ .inl h, fun q hq ↦ ?_, fun w hw q hq ↦ .inl (ok0.line_slots hw hq), fun cl q hcl hq ↦ ?_, fun q hq ↦ ⟨.inr hq, hB hq⟩, ?_⟩
+  refine ⟨?_, fun e hg ↦ (hI hg).mem.ok (.inr rfl), ⟨fun _ ↦ 2, fun e hg ↦ ?_⟩, fun e hg ↦ ?_, fun _ h ↦ .inl h, fun q hq ↦ ?_, fun w hw q hq ↦ .inl (ok0.line_slots hw hq), fun cl q hcl hq ↦ ?_, fun q hq ↦ ⟨.inr hq, hB hq⟩, ?_⟩
   · obtain ⟨z1, z2, z3, -⟩ := first_sizes N.low N.written
     have t1 : firstTasks a ≤ firstGroups a := (tasks_le z2 z3).1
     have h0 : 0 < (firstL a).m := by obtain ⟨b, hb⟩ := z3; rw [hb]; exact Nat.two_pow_pos b
@@ -393,15 +393,15 @@ theorem FirstCut.siteJob {kA : Nat} (hpF : NativeRustcX64.Placed ProverSumsClosu
     unfold PassRun passJob at this
     rw [hjob] at this
     exact this
+  · obtain ⟨stop, hC, hr⟩ := table_each table_runs (tbs := a.X.tbs) (cell := a.X.cell) (vt := addrOf ProveLayer.tabK.vt) hpF hpA (fun _ h ↦ h) (hI hg)
+    exact ⟨stop, hC, fun short ↦ ⟨fun _ ↦ 2, by rw [← hjob]; exact hr short⟩⟩
   · rcases hq with hq | hq
     · exact firstAt_site (firstRd_at he F.free N W H.keep.sizes.2 H.layer.2.2.1 hq)
     · exact .inr (.inl (hB hq))
   · rcases hq with hq | ⟨t, _, ht, hq⟩
     · exact .inl (ok0.line_slots hcl.2.2 hq)
     · exact .inr (ok0.taskOut_dst (Nat.lt_of_lt_of_le ht hcl.2.1) hq)
-  · intro s hs s' h
-    obtain rfl := List.mem_singleton.mp hs
-    exact .inr h
+  · exact tableCalls_exits
 
 /-- **The head of the site.** -/
 theorem FirstCut.head {k : Nat} (he : LEntry (a.call rt S m0)) (F : PassFile (a.call rt S m0)) (H : FirstCut rt S a d m0 lines P x padsW sp pf pv σ cw eb sl st.data) (hpc : st.pc = Host.addrOf (k + 5188))

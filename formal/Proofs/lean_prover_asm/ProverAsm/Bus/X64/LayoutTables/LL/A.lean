@@ -26,9 +26,9 @@ set_option Elab.async false
 def PK (P : (Nat → BitVec 64) → Prop) : Prop := ∀ g g' : Nat → BitVec 64, (∀ j < 50, g' j = g j) → P g → P g'
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sv_low {σs : List (Nat × Sym)} (hσ : ∀ q ∈ σs, 50 ≤ q.1) {j : Nat} (hj : j < 50) : sv σs j = .var j := by
   unfold sv
   suffices hn : σs.lookup j = none by rw [hn]; rfl
@@ -76,7 +76,7 @@ theorem am1_step (hp : Placed code k) (h : LayoutLimbPre rt S σ0 e o miss m0) (
     Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtLL k S σ0 m0 aN1
       (fun g' d => Held rt σ0 m0 544 (PL m0 P) (rL []) [(g' 50, 8)] g' d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wAM1 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 50, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨gOf [] (aM1.envAt k g st.data), ?_⟩), trivial⟩
   have hnz : g 50 ≠ 0 := fun h0 => by
     have := (zero_test (.var 50) hc.1).mpr h0
@@ -116,7 +116,7 @@ theorem am2_step (hp : Placed code k) (h : LayoutLimbPre rt S σ0 e o miss m0) (
     Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtLL k S σ0 m0 aN2
       (fun g' d => Held rt σ0 m0 544 (PL m0 P) (rL []) [(g' 50, 8), (g' 51, 544)] g' d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wAM2 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 51, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨gOf [] (aM2.envAt k g st.data), ?_⟩), trivial⟩
   have hnz : g 51 ≠ 0 := fun h0 => by
     have := (zero_test (.var 51) hc.1).mpr h0
@@ -170,7 +170,7 @@ theorem am3_step (hp : Placed code k) (h : LayoutLimbPre rt S σ0 e o miss m0) (
     Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtLL k S σ0 m0 aN3
       (fun g' d => Held rt σ0 m0 544 (PL m0 P) (rL [(168, F)]) [(g' 52, 16)] g' d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wAM3 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 52, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨gOf [] (aM3.envAt k g st.data), ?_⟩), trivial⟩
   have hnz : g 52 ≠ 0 := fun h0 => by
     have := (zero_test (.var 52) hc.1).mpr h0
@@ -203,7 +203,7 @@ theorem am4_step (hp : Placed code k) (h : LayoutLimbPre rt S σ0 e o miss m0) (
     Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtLL k S σ0 m0 aN4
       (fun g' d => Held rt σ0 m0 544 (PL m0 P) (rL [(168, F)]) [(g' 52, 16), (g' 53, 544)] g' d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wAM4 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 53, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨gOf [] (aM4.envAt k g st.data), ?_⟩), trivial⟩
   have hnz : g 53 ≠ 0 := fun h0 => by
     have := (zero_test (.var 53) hc.1).mpr h0

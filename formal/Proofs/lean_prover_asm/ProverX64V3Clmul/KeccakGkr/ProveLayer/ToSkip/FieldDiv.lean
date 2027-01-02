@@ -43,7 +43,7 @@ theorem shW_zero (f : Nat → BitVec 64) (j : Nat) : shW f 0 j = f j := by
   | succ j => rw [shW, BitVec.shiftLeft_zero, BitVec.ushiftRight_eq_zero (by omega), BitVec.xor_zero]
 
 section
-variable [Kraken.Labels] {env : Env} {D M b : Nat}
+variable [Host] {env : Env} {D M b : Nat}
 
 /-- **The words that a step writes.** -/
 theorem dv_word (hb : 192 ≤ b) (hb' : b < 385) (hl : ∀ n < 7, (lS (11472 + 8 * n)).eval env = wOf D n) (h0 : env.regs .r14 = wOf M 0) (h1 : env.regs .r12 = wOf M 1) (h2 : env.regs .rbx = wOf M 2) (h3 : wOf M 3 = 0) :
@@ -73,7 +73,7 @@ theorem dv_word (hb : 192 ≤ b) (hb' : b < 385) (hl : ∀ n < 7, (lS (11472 + 8
     | 2, _ => exact ⟨_, .tail _ (.tail _ (.head _)), by rw [e3 2 (by decide), xS, ev_bin, xor_ap, hL, xS, ev_bin, xor_ap, shL, shR, ev_bin, ev_bin, ev_reg, ev_reg, ev_lit, ev_lit, shl_ap _ hr, shr_ap _ hr hz, h1, h2, BitVec.xor_zero, BitVec.xor_comm, shW]⟩
     | 3, _ => exact ⟨_, .tail _ (.tail _ (.tail _ (.head _))), by rw [ite_eq_left (by omega), xS, ev_bin, xor_ap, xS, ev_bin, xor_ap, hL, shR, ev_bin, ev_reg, ev_lit, ev_lit, shr_ap _ hr hz, h2, shW, h3, show (0 : BitVec 64) <<< (b % 64) = 0#64 from BitVec.zero_shiftLeft _, BitVec.zero_xor]; ac_rfl⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The other words stay. -/
 theorem dv_other (hb : 192 ≤ b) (hM : ∀ j, 3 ≤ j → wOf M j = 0) {n : Nat} (h : n < b / 64 - 3 ∨ b / 64 < n) : wOf (D ^^^ 1 <<< b ^^^ M <<< (b - 192)) n = wOf D n := by
   rw [wOf_step D M hb, ite_eq_right (by omega)]

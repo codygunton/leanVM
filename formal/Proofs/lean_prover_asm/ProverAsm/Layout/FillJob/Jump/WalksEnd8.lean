@@ -18,6 +18,7 @@ public meta import ProverAsm.Layout.FillJob.Block.Buf
 public meta import ProverAsm.Layout.FillJob.Block.Mul
 public meta import ProverAsm.Bus.X64.LayoutTables.Leaf
 import Elf.X64.Sym.Cfg.DecideFast
+public meta import Elf.X64.Sym.Cfg.DecideFast
 
 /-!
 # `JUMP`'s block closure: the walks of lookup 8's cuts
@@ -45,91 +46,91 @@ sym_walk wG8 := run code jt cuts cG8.i cG8.S
 sym_walk wM8 := run code jt cuts cM8.i cM8.S
 theorem edge_cZ8_cV_0 :
     callOk2 (mkσ edgeCap [100] cZ8 cV wZ8.S0) [(.rax, 100)] [] cZ8 cV 10 wZ8.S0 dirtyAll [] [] = true :=
-  by decide +kernel
+  by heavy_decide
 theorem edge_cZ8_cR_1 : edgeOk2 (mkσ edgeCap [] cZ8 cR wZ8.S1) cZ8 cR 10 wZ8.S1 dirtyAll = true :=
   edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem key_cZ8_cR_1 : keysOk (mkσ edgeCap [] cZ8 cR wZ8.S1) = true := by decide +kernel
+theorem key_cZ8_cR_1 : keysOk (mkσ edgeCap [] cZ8 cR wZ8.S1) = true := by heavy_decide
 theorem edge_cZ8_cV_2 :
     callOk2 (mkσ edgeCap [100] cZ8 cV wZ8.S2) [(.rax, 100)] [] cZ8 cV 10 wZ8.S2 dirtyAll [] [] = true :=
-  by decide +kernel
+  by heavy_decide
 theorem edge_cZ8_cR_3 : edgeOk2 (mkσ edgeCap [] cZ8 cR wZ8.S3) cZ8 cR 10 wZ8.S3 dirtyAll = true :=
   edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem key_cZ8_cR_3 : keysOk (mkσ edgeCap [] cZ8 cR wZ8.S3) = true := by decide +kernel
+theorem key_cZ8_cR_3 : keysOk (mkσ edgeCap [] cZ8 cR wZ8.S3) = true := by heavy_decide
 theorem edge_cG8_cV_0 :
     callOk2 (mkσ edgeCap [100] cG8 cV wG8.S0) [(.rax, 100)] [] cG8 cV 10 wG8.S0 dirtyAll [] [] = true :=
-  by decide +kernel
+  by heavy_decide
 theorem edge_cG8_cR_1 : edgeOk2 (mkσ edgeCap [] cG8 cR wG8.S1) cG8 cR 10 wG8.S1 dirtyAll = true :=
   edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem key_cG8_cR_1 : keysOk (mkσ edgeCap [] cG8 cR wG8.S1) = true := by decide +kernel
+theorem key_cG8_cR_1 : keysOk (mkσ edgeCap [] cG8 cR wG8.S1) = true := by heavy_decide
 theorem edge_cG8_cV_2 :
     callOk2 (mkσ edgeCap [100] cG8 cV wG8.S2) [(.rax, 100)] [] cG8 cV 10 wG8.S2 dirtyAll [] [] = true :=
-  by decide +kernel
+  by heavy_decide
 theorem edge_cG8_cR_3 : edgeOk2 (mkσ edgeCap [] cG8 cR wG8.S3) cG8 cR 10 wG8.S3 dirtyAll = true :=
   edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem key_cG8_cR_3 : keysOk (mkσ edgeCap [] cG8 cR wG8.S3) = true := by decide +kernel
+theorem key_cG8_cR_3 : keysOk (mkσ edgeCap [] cG8 cR wG8.S3) = true := by heavy_decide
 theorem edge_cM8_cV_0 :
     callOk2 (mkσ edgeCap [100] cM8 cV wM8.S0) [(.rax, 100)] [] cM8 cV 10 wM8.S0 dirtyAll [] [] = true :=
-  by decide +kernel
+  by heavy_decide
 theorem edge_cM8_cR_1 : edgeOk2 (mkσ edgeCap [] cM8 cR wM8.S1) cM8 cR 10 wM8.S1 dirtyAll = true :=
   edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem key_cM8_cR_1 : keysOk (mkσ edgeCap [] cM8 cR wM8.S1) = true := by decide +kernel
+theorem key_cM8_cR_1 : keysOk (mkσ edgeCap [] cM8 cR wM8.S1) = true := by heavy_decide
 theorem edge_cM8_cV_2 :
     callOk2 (mkσ edgeCap [100] cM8 cV wM8.S2) [(.rax, 100)] [] cM8 cV 10 wM8.S2 dirtyAll [] [] = true :=
-  by decide +kernel
+  by heavy_decide
 theorem edge_cM8_cR_3 : edgeOk2 (mkσ edgeCap [] cM8 cR wM8.S3) cM8 cR 10 wM8.S3 dirtyAll = true :=
   edgeOk2_of_edgeOkF (k0 := 18) (by decide +kernel)
-theorem key_cM8_cR_3 : keysOk (mkσ edgeCap [] cM8 cR wM8.S3) = true := by decide +kernel
+theorem key_cM8_cR_3 : keysOk (mkσ edgeCap [] cM8 cR wM8.S3) = true := by heavy_decide
 theorem end_cG8_0 : svKeep (mkσ edgeCap [100] cG8 cV wG8.S0) (17 :: keepG ++ [220]) = true ∧
     wG8.S0.reg .rdi = some (.var 229) ∧ wG8.S0.reg .rsp = some (.ptr 0 0) ∧
     shape.frameOk false wG8.S0 = true := by
-  decide +kernel
+  heavy_decide
 theorem end_cG8_1 : svKeep (mkσ edgeCap [] cG8 cR wG8.S1) (17 :: keepG ++ [220, 225]) = true ∧
     svIs (mkσ edgeCap [] cG8 cR wG8.S1) [(27, .bin .add .W64 (.var 27) (.lit 1)), (28, .var 229)] = true ∧
     shape.frameOk false wG8.S1 = true := by
-  decide +kernel
+  heavy_decide
 theorem end_cG8_2 : svKeep (mkσ edgeCap [100] cG8 cV wG8.S2) (17 :: keepG ++ [220]) = true ∧
     wG8.S2.reg .rdi = some (mulR 9 (.var 229) (.var 228)) ∧ wG8.S2.reg .rsp = some (.ptr 0 0) ∧
     shape.frameOk false wG8.S2 = true := by
-  decide +kernel
+  heavy_decide
 theorem end_cG8_3 : svKeep (mkσ edgeCap [] cG8 cR wG8.S3) (17 :: keepG ++ [220, 225]) = true ∧
     svIs (mkσ edgeCap [] cG8 cR wG8.S3) [(27, .bin .add .W64 (.var 27) (.lit 1)),
       (28, mulR 9 (.var 229) (.var 228))] = true ∧
     shape.frameOk false wG8.S3 = true := by
-  decide +kernel
+  heavy_decide
 theorem end_cZ8_0 : svKeep (mkσ edgeCap [100] cZ8 cV wZ8.S0) (17 :: keepG ++ [220]) = true ∧
     wZ8.S0.reg .rdi = some (.var 229) ∧ wZ8.S0.reg .rsp = some (.ptr 0 0) ∧
     shape.frameOk false wZ8.S0 = true := by
-  decide +kernel
+  heavy_decide
 theorem end_cZ8_1 : svKeep (mkσ edgeCap [] cZ8 cR wZ8.S1) (17 :: keepG ++ [220, 225]) = true ∧
     svIs (mkσ edgeCap [] cZ8 cR wZ8.S1) [(27, .bin .add .W64 (.var 27) (.lit 1)), (28, .var 229)] = true ∧
     shape.frameOk false wZ8.S1 = true := by
-  decide +kernel
+  heavy_decide
 theorem end_cZ8_2 : svKeep (mkσ edgeCap [100] cZ8 cV wZ8.S2) (17 :: keepG ++ [220]) = true ∧
     wZ8.S2.reg .rdi = some (mulR 9 (.var 229) (.var 228)) ∧ wZ8.S2.reg .rsp = some (.ptr 0 0) ∧
     shape.frameOk false wZ8.S2 = true := by
-  decide +kernel
+  heavy_decide
 theorem end_cZ8_3 : svKeep (mkσ edgeCap [] cZ8 cR wZ8.S3) (17 :: keepG ++ [220, 225]) = true ∧
     svIs (mkσ edgeCap [] cZ8 cR wZ8.S3) [(27, .bin .add .W64 (.var 27) (.lit 1)),
       (28, mulR 9 (.var 229) (.var 228))] = true ∧
     shape.frameOk false wZ8.S3 = true := by
-  decide +kernel
+  heavy_decide
 theorem end_cM8_0 : svKeep (mkσ edgeCap [100] cM8 cV wM8.S0) (17 :: keepG ++ [220]) = true ∧
     wM8.S0.reg .rdi = some (.var 229) ∧ wM8.S0.reg .rsp = some (.ptr 0 0) ∧
     shape.frameOk false wM8.S0 = true := by
-  decide +kernel
+  heavy_decide
 theorem end_cM8_1 : svKeep (mkσ edgeCap [] cM8 cR wM8.S1) (17 :: keepG ++ [220, 225]) = true ∧
     svIs (mkσ edgeCap [] cM8 cR wM8.S1) [(27, .bin .add .W64 (.var 27) (.lit 1)), (28, .var 229)] = true ∧
     shape.frameOk false wM8.S1 = true := by
-  decide +kernel
+  heavy_decide
 theorem end_cM8_2 : svKeep (mkσ edgeCap [100] cM8 cV wM8.S2) (17 :: keepG ++ [220]) = true ∧
     wM8.S2.reg .rdi = some (mulR 9 (.var 229) (.var 228)) ∧ wM8.S2.reg .rsp = some (.ptr 0 0) ∧
     shape.frameOk false wM8.S2 = true := by
-  decide +kernel
+  heavy_decide
 theorem end_cM8_3 : svKeep (mkσ edgeCap [] cM8 cR wM8.S3) (17 :: keepG ++ [220, 225]) = true ∧
     svIs (mkσ edgeCap [] cM8 cR wM8.S3) [(27, .bin .add .W64 (.var 27) (.lit 1)),
       (28, mulR 9 (.var 229) (.var 228))] = true ∧
     shape.frameOk false wM8.S3 = true := by
-  decide +kernel
+  heavy_decide
 
 /-! ## The row's stores, one column at a time
 

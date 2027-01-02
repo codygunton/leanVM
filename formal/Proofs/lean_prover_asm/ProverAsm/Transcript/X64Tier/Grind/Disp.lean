@@ -108,7 +108,7 @@ theorem _root_.NativeRustcX64.Sym.Cfg.At2.ofPieceOff [Host] {k : Nat} {m0 : Mach
     exact hA.born r hr b n hb
 
 section
-variable [Kraken.Labels] {c : Call} (he : Entry c)
+variable [Host] {c : Call} (he : Entry c)
 include he
 
 /-- The entry's RSP, as a number, and the frame's. -/
@@ -156,7 +156,7 @@ theorem line_src {σ' : RtState} {lines' : Nat → BitVec 64 × Nat} {d : Machin
       List.mem_cons_of_mem _ (List.mem_cons_self ..)⟩, h⟩
   · cases hr
 
-omit [Kraken.Labels] he in
+omit [Host] he in
 /-- A byte in an entry scratch's cell. -/
 theorem cell_sc {i : Nat} (hi : i < c.T) {q : BitVec 64}
     (hq : InRange (scratchCell (c.sc.tbs i) c.sc.off) scratchCellBytes q) :
@@ -190,7 +190,7 @@ theorem disp_keep {σ' : RtState} {lines' : Nat → BitVec 64 × Nat} {d : Machi
   · rw [hF] at hf
     exact hfw hf
 
-omit [Kraken.Labels] he in
+omit [Host] he in
 /-- The dispatch's stack below `F` and the frame fit the call's stack. -/
 theorem ds_le : dispatchStack c.S + 664 ≤ c.n := by
   show c.S + drainFrame + 8 + 664 ≤ grindStack c.S

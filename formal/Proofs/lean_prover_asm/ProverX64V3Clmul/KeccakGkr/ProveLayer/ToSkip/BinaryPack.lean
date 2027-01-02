@@ -49,7 +49,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {m d : MachineData} {c : DispCtx} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64} {H0 g H1 h s : F192}
+variable [Host] {m d : MachineData} {c : DispCtx} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64} {H0 g H1 h s : F192}
 
 theorem bv_all (B : BvAt d g h) : AllOf (fun p ↦ Lanes (d.zmms.get512 p.1) (p.2.map (·.eval (VEnv m c rs ro (bE H0 g H1 h s) ret)))) bpV := by
   refine ⟨B.v1, ?_, ?_, ?_, ?_, B.t, trivial⟩ <;> simp only [List.map_cons, List.map_nil, ev_xV, env_var]

@@ -16,7 +16,7 @@ open ProverX64V3Clmul.Shim (RelJtAt)
 public section
 
 /-- **The jump's target** is the label of the entry `j`. -/
-theorem jump_to [Kraken.Labels] {env : Env} {r j o : Nat} {jt : Label} {ts : List Label} (hjt : RelJtAt env.mem0 jt ts) (hj : j < ts.length)
+theorem jump_to [Host] {env : Env} {r j o : Nat} {jt : Label} {ts : List Label} (hjt : RelJtAt env.mem0 jt ts) (hj : j < ts.length)
     (hj32 : j < 2 ^ 32) (ho : o = 4 * j) (hb : env.base r = addrOf jt) :
     Int64.ofBitVec ((Sym.bin .add .W64 (.label jt) (.un (.sext .W32) .W64 (.load r o 4))).eval env) = Kraken.label! (ts.getD j "") := by
   have h := ProverX64V3Clmul.Shim.DecodeHint.relJt_jump (r := r) (x := .lit j) hjt hj hj32 hb (fun _ _ ↦ rfl) (by

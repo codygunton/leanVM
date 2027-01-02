@@ -145,13 +145,13 @@ theorem StartKept.idle {q : BitVec 64} (hm : (m0.dmem.get? q).isSome) (ho : OffH
     exact ⟨K.same q f, hoff, K.off q f⟩
 
 omit F K [Host] in
-theorem rspOf_regs [Kraken.Labels] (hr : m1.regs = m0.regs) : rspOf m1 = rspOf m0 := by unfold rspOf; rw [hr]
+theorem rspOf_regs [Host] (hr : m1.regs = m0.regs) : rspOf m1 = rspOf m0 := by unfold rspOf; rw [hr]
 
 omit F K [Host] in
-theorem reg_regs [Kraken.Labels] (hr : m1.regs = m0.regs) (r : Reg64) : reg m1 r = reg m0 r := by unfold reg; rw [hr]
+theorem reg_regs [Host] (hr : m1.regs = m0.regs) (r : Reg64) : reg m1 r = reg m0 r := by unfold reg; rw [hr]
 
 omit F K [Host] in
-theorem frameAt_regs [Kraken.Labels] (hr : m1.regs = m0.regs) (o : Nat) : frameAt m1 o = frameAt m0 o := by
+theorem frameAt_regs [Host] (hr : m1.regs = m0.regs) (o : Nat) : frameAt m1 o = frameAt m0 o := by
   unfold frameAt; rw [rspOf_regs hr]
 
 include hreads hr in
@@ -247,13 +247,15 @@ theorem EndAt.back (hd : σ0.tls 0 = tb) (hd1 : σ1.tls 0 = tb)
     subst hx
     exact reg_regs hr .r12)
   have hlf := E.layoutFree
+  have hlp := E.layoutPool
   have hls := E.layoutSame
   have hwo := E.witnessOff
+  have hwp := E.witnessPool
   have how := E.owned
   have hiv := E.seedIv
   have hsz := E.sizes
-  rw [hlay] at hlf hls
-  rw [hw] at hwo how
+  rw [hlay] at hlf hlp hls
+  rw [hw] at hwo hwp how
   rw [reg_regs hr] at hiv hsz
   rcases ha with rfl | rfl
   all_goals exact {
@@ -283,7 +285,9 @@ theorem EndAt.back (hd : σ0.tls 0 = tb) (hd1 : σ1.tls 0 = tb)
     caps := E.caps
     witness := E.witness
     witnessOff := hwo
+    witnessPool := hwp
     layoutFree := hlf
+    layoutPool := hlp
     layoutAt := E.layoutAt
     layoutSame := hls
     mu := E.mu
@@ -314,7 +318,7 @@ variable {d0 : DataMem} {cell : BitVec 64}
 
 omit [Host] in
 /-- The frame's facts do not need the hole. -/
-theorem frame_unhole [Kraken.Labels] {size : Nat} {rs ro : List (BitVec 64 × Nat)}
+theorem frame_unhole [Host] {size : Nat} {rs ro : List (BitVec 64 × Nat)}
     (h : FragmentFrame (withHole σ' d0) p wp cell T sc S size rs m' ro) :
     FragmentFrame σ' p wp cell T sc S size rs m' ro := by
   obtain ⟨h1, h2, h3, h4, ⟨s1, s2, s3, s4, s5, s6⟩, h6, h7, h8⟩ := h
@@ -347,7 +351,7 @@ theorem EndAt.unhole (E : EndAt (holeRt rt d0) S (withHole σ0 d0) σ1 T p wp tb
     lateIn := { E.lateIn with off := fun q hq ↦ ⟨not_own_of_withHole (E.lateIn.off q hq).1, (E.lateIn.off q hq).2⟩ } }⟩
 
 omit [Host] in
-theorem TraceEnd.unhole [Kraken.Labels] {msg : List LeanVM.Parameters.K}
+theorem TraceEnd.unhole [Host] {msg : List LeanVM.Parameters.K}
     (E : TraceEnd S (withHole σ' d0) T p wp cell sc a msg bs m0 m') : TraceEnd S σ' T p wp cell sc a msg bs m0 m' :=
   { E with
     lend := { E.lend with }

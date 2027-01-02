@@ -70,12 +70,12 @@ theorem firstMats_hi (x : LayerState) (t o i : Nat) (hi : 64 ≤ i) : (firstMats
   rw [matrixOf_bit, decide_eq_false (by omega), Bool.false_and]
 
 /-- A bit of a load. -/
-theorem bitVal_load [Kraken.Labels] {env : Env} {r o v i : Nat} (h : (Sym.load r o 8).eval env = BitVec.ofNat 64 v) (hi : i < 64) : bitVal env (.load r o 8, i) = v.testBit i := by
+theorem bitVal_load [Host] {env : Env} {r o v i : Nat} (h : (Sym.load r o 8).eval env = BitVec.ofNat 64 v) (hi : i < 64) : bitVal env (.load r o 8, i) = v.testBit i := by
   show ((Sym.load r o 8).eval env).getLsbD i = _
   rw [h, BitVec.getLsbD, BitVec.toNat_ofNat, Nat.testBit_mod_two_pow]
   simp [hi]
 
-theorem qrm_got [Kraken.Labels] {env : Env} {Sf : SState} {m : MachineData} (h : qRM Sf = true) (hm : Match env Sf m) : QRegs m := fun p hp j hj ↦ by
+theorem qrm_got [Host] {env : Env} {Sf : SState} {m : MachineData} (h : qRM Sf = true) (hm : Match env Sf m) : QRegs m := fun p hp j hj ↦ by
   obtain ⟨_, q, e⟩ := laneIs_get (List.all_eq_true.mp (List.all_eq_true.mp h p hp) j (List.mem_range.mpr hj)) (by omega) hm
   rw [of_decide_eq_true q] at e
   exact e
@@ -88,7 +88,7 @@ theorem qregs_ok [Host] {env : Env} {m : MachineData} (h : QRegs m) (hz : ∀ r,
     exact (h p hp j (by simpa using hj)).trans rfl
 
 /-- A frame's word as a walk's start wants it, by its place. -/
-theorem lbytes [Kraken.Labels] {c : LCall} {m : MachineData} {fx : List Fx} {w r : List Region} {ret : BitVec 64} {o v : Nat} (h : WordAt m.dmem (c.l + BitVec.ofNat 64 o) 8 v) :
+theorem lbytes [Host] {c : LCall} {m : MachineData} {fx : List Fx} {w r : List Region} {ret : BitVec 64} {o v : Nat} (h : WordAt m.dmem (c.l + BitVec.ofNat 64 o) 8 v) :
     ∀ i < 8, m.dmem.get? ((sE m c fx w r ret).base 0 + BitVec.ofNat 64 (o + i)) = some (NativeRustcX64.Sym.byteOf (BitVec.ofNat 64 v) i) := fun i hi ↦ by
   have := WordAt.byte h hi
   rw [BitVec.add_assoc, ← BitVec.ofNat_add] at this
@@ -96,7 +96,7 @@ theorem lbytes [Kraken.Labels] {c : LCall} {m : MachineData} {fx : List Fx} {w r
   rw [NativeRustcX64.Sym.byteOf, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (ProverX64V3Clmul.Pool.FillEq.WordAt.lt64 h), Nat.pow_mul]
 
 /-- The frame's words off what a stretch writes, by their places. -/
-theorem Eff.fword [Kraken.Labels] {c : LCall} {K : List Region} {W : List (Nat × Nat)} {d1 d2 : DataMem} (E : Eff c K W d1 d2) {o v : Nat} (h1 : o + 8 ≤ 74480) (h2 : ∀ ab ∈ W, o + 8 ≤ ab.1 ∨ ab.2 ≤ o)
+theorem Eff.fword [Host] {c : LCall} {K : List Region} {W : List (Nat × Nat)} {d1 d2 : DataMem} (E : Eff c K W d1 d2) {o v : Nat} (h1 : o + 8 ≤ 74480) (h2 : ∀ ab ∈ W, o + 8 ≤ ab.1 ∨ ab.2 ≤ o)
     (h : WordAt d1 (c.l + BitVec.ofNat 64 o) 8 v) : WordAt d2 (c.l + BitVec.ofNat 64 o) 8 v := h.of_agree fun i hi ↦ by
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
   exact E _ (.inl ⟨o + i, by omega, fun ab hab hin ↦ by have := h2 ab hab; omega, rfl⟩)

@@ -79,7 +79,7 @@ def nonceW (p j : Nat) : Option (Sym × Nat) :=
 /-- **The state after the nonce's store**: the walk wrote `nonceW` over the state at region 1,
 `p < 4` scalars waiting; the state is the sponge's with the nonce `x` absorbed, tag
 `DS_POW_NONCE`. -/
-theorem fsAt_nonce [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
+theorem fsAt_nonce [Host] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
     {b : BitVec 64} {sz : Nat} (hb : env.regions[1]? = some (b, sz)) (hsz : 240 ≤ sz) {s : Sponge}
     (hfs : FsAt env.mem0 b s) {p : Nat} (hp : s.pending.length = p) (hp4 : p < 4)
     (hfw : ∀ j < 240, findWrite 1 j S.mem = nonceW p j) {x : UInt64}
@@ -137,7 +137,7 @@ theorem absorb_sH (c : Call) (y : E) :
   · rfl
 
 /-- At `ground`: `Pdup` of the sponge with the nonce `x` absorbed. -/
-def Pg [Kraken.Labels] (c : Call) (x : UInt64) : (Nat → BitVec 64) → MachineData → Prop :=
+def Pg [Host] (c : Call) (x : UInt64) : (Nat → BitVec 64) → MachineData → Prop :=
   Pdup c x (Id.run (absorb (m := Id) keccakF1600 c.sponge (LeanVM.Prover.nonceOf x.toNat) dsPowNonce))
 
 /-! ## From `join1` to `ground` -/

@@ -21,7 +21,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- A leaf's byte that its writes copy from a byte of region `r'`: that byte before the leaf. -/
-theorem byte_copy [Kraken.Labels] {E : Env} {Sy : SState} {d' : DataMem}
+theorem byte_copy [Host] {E : Env} {Sy : SState} {d' : DataMem}
     (hmem : ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) → ∀ i < n,
       d'.get? (b + BitVec.ofNat 64 i) = memByte E Sy.mem r b i)
     {r r' : Nat} {b b' : BitVec 64} {n n' o o' t : Nat} (hr : E.regions[r]? = some (b, n))
@@ -41,7 +41,7 @@ theorem byte_copy [Kraken.Labels] {E : Env} {Sy : SState} {d' : DataMem}
   cases E.mem0.get? (b' + BitVec.ofNat 64 (o' + t)) <;> simp
 
 /-- A leaf's byte that its writes leave: the byte before the leaf. -/
-theorem byte_none [Kraken.Labels] {E : Env} {Sy : SState} {d' : DataMem}
+theorem byte_none [Host] {E : Env} {Sy : SState} {d' : DataMem}
     (hmem : ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) → ∀ i < n,
       d'.get? (b + BitVec.ofNat 64 i) = memByte E Sy.mem r b i)
     {r : Nat} {b : BitVec 64} {n i : Nat} (hr : E.regions[r]? = some (b, n)) (hi : i < n)
@@ -281,8 +281,8 @@ theorem pcOk_parts {eq : Bool} {r : Nat} {o : Int} {lf : Leaf} (h : pcOk s eq r 
     lf.stop = .at B.i ∧ edgeOk2 σ' A B 1 lf.S (limOf A) = true ∧ keeps σ' [20, 21, 22, 23] = true ∧
       sv σ' 30 = .lit 0 ∧ sv σ' 44 = .bin .add .W64 (.var 20) (.lit (2 * s.sz)) ∧
       sv σ' 31 = .bin .add .W64 (sv σ' 44) (.lit (2 ^ 64 - s.sz)) ∧ sv σ' 32 = .bin .add .W64 (.var 20) s.nSz ∧
-      sv σ' 34 = .bin .add .W64 (.lit (2 ^ 64 - 3 * s.sz)) s.nSz ∧
-      sv σ' 35 = .bin .add .W64 (.lit (2 ^ 64 - 2 * s.sz)) s.nSz ∧ sv σ' 33 = .load r (o.toNat + s.ko) 8 ∧
+      sv σ' 34 = s.c34 ∧
+      sv σ' 35 = s.c35 ∧ sv σ' 33 = .load r (o.toNat + s.ko) 8 ∧
       (∀ j < s.sz / 8, sv σ' (45 + j) = .load 1 (cpo s o + 8 * j) 8) ∧ pcW s r o lf.S.mem = true := by
   simp only [pcOk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, List.mem_range] at h
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩, h12⟩ := h
@@ -465,13 +465,13 @@ theorem pc_step (C : Code s) (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) (
     · show (sv _ 32).eval E0 = _
       rw [h32, ev_add, ev_var, v20, hnSz, hkeep 20 (by simp), hys1]
     · show (sv _ 34).eval E0 = _
-      rw [h34, ev_add, ev_lit, hnSz, neg_add (c := 3 * s.sz) (by omega) hcx,
+      rw [h34, hs.hc34, hnSz, neg_add (c := 3 * s.sz) (by omega) hcx,
         show ys.length - 2 - 0 = cur.length - 3 by omega]
       obtain ⟨c, hc⟩ : ∃ c, cur.length = c + 3 := ⟨cur.length - 3, by omega⟩
       rw [hc, Nat.add_sub_cancel, Nat.mul_add]
       congr 1; omega
     · show (sv _ 35).eval E0 = _
-      rw [h35, ev_add, ev_lit, hnSz, neg_add (c := 2 * s.sz) (by omega) hcx,
+      rw [h35, hs.hc35, hnSz, neg_add (c := 2 * s.sz) (by omega) hcx,
         show ys.length - 1 - 0 = cur.length - 2 by omega]
       obtain ⟨c, hc⟩ : ∃ c, cur.length = c + 2 := ⟨cur.length - 2, by omega⟩
       rw [hc, Nat.add_sub_cancel, Nat.mul_add]

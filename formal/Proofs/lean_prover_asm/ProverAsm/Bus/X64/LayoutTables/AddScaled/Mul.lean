@@ -32,7 +32,7 @@ set_option Elab.async false
 theorem eNew_one : eNew 1 0 0 = 1 := rfl
 
 /-- **`HitAt` across ghosts** that agree on the ones it names. -/
-theorem hitAt_congr [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 : MachineData} {f g : FormRs}
+theorem hitAt_congr [Host] {rt : Runtime} {σ0 : RtState} {m0 : MachineData} {f g : FormRs}
     {tf tg : Option Node} {t : Node} {h k : Nat} {c : E} {T : Node} {ctx : Path} {nd : Node}
     {g' g'' : Nat → BitVec 64} {d : MachineData}
     (he : ∀ j ∈ [22, 23, 24, 25, 26, 27, 30, 49], g'' j = g' j)

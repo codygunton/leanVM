@@ -64,7 +64,7 @@ theorem q1_step (hp : Placed code k) (h : MemoryIfAnyPre rt S H σ0 bP bL lP lL 
       (fun g d => Held rt σ0 m0 912 (fun _ => True) (rF hzI [(272, fc)]) [(g 54, 544)] g d ∧ Occ 912 m0 272 d) g' st')
         st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wQ1 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 54, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ?_), trivial⟩
   have hnz : g 54 ≠ 0 := fun h0 => by
     have := (zero_test (.var 54) hc.1).mpr h0
@@ -159,7 +159,7 @@ theorem r2_step (hp : Placed code k) (h : MemoryIfAnyPre rt S H σ0 bP bL lP lL 
       (fun g d => Held rt σ0 m0 912 (AddrG m0 (reg m0 .rcx)) (rI [(496, constant eGen)] ([] ++ [(56, rowI fA vs fc)]))
         [(g 57, 8)] g d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wR2 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 57, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ?_), trivial⟩
   have hnz : g 57 ≠ 0 := fun h0 => by
     have := (zero_test (.var 57) hc.1).mpr h0
@@ -195,7 +195,7 @@ theorem r4_step (hp : Placed code k) (h : MemoryIfAnyPre rt S H σ0 bP bL lP lL 
       (fun g d => Held rt σ0 m0 912 (AddrG m0 (reg m0 .rcx)) (rI [(496, constant eGen)] ([] ++ [(56, rowI fA vs fc)]))
         [(g 57, 8), (g 58, 544)] g d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wR4 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 58, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ?_), trivial⟩
   have hnz : g 58 ≠ 0 := fun h0 => by
     have := (zero_test (.var 58) hc.1).mpr h0

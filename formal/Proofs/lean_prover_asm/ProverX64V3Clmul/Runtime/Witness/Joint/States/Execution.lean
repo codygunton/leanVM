@@ -1,5 +1,6 @@
 import ProverX64V3Clmul.Shim.ProveJoin.Rows.Stages
 import ProverX64V3Clmul.Runtime.Witness.Joint.ExecutionEntry
+import ProverX64V3Clmul.Runtime.Witness.Joint.States.InputRun
 import ProverX64V3Clmul.Runtime.Witness.Joint.States.BusCalls
 import ProverAsm.Witness.UnmappedEntry
 import ProverAsm.Witness.LinkPlaced
@@ -34,7 +35,7 @@ open ProverAsm.Witness.ColdLib ProverAsm.Witness.CallHost ProverAsm.Witness.Plac
 open ProverAsm.Witness.EntryProve (tbP)
 open ProverX64V3Clmul.Shim.ProveJoin.Rows
 
-/-- **All premises of a row from the entry of `prove_execution`**, `FromExecution`'s in its order, and that no state of the library has data in the hole. -/
+/-- **All premises of a row from the entry of `prove_execution`**, `FromExecution`'s in its order, with a valid input at a rate that is allowed. -/
 structure EntryPremises [Host] {Block : Type} (C : Callees (EntryTypes RunTrace Block)) (Rel : OnceRel RunTrace Block) (b : ProverX64V3Clmul.Shim.Ctx) (x : ProverAsm.Statement.Input) (tb cell : BitVec 64) (off : Nat)
     (Hm : DataMem → BitVec 64 → Prop) (Sw So cd : Nat) (σ0 : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData) (σ : RtState) (e : Execution (EntryTypes RunTrace Block)) (ks : Blocks)
     (ebl kbl : List HeapBlock) (mx : MachineData) (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (r : Nat → MachineState) (i : Nat) : Prop where
@@ -44,11 +45,12 @@ structure EntryPremises [Host] {Block : Type} (C : Callees (EntryTypes RunTrace 
   link : ProveLink
   secs : ∃ szs secs sp sq sv, LayoutSecs szs secs sp sq sv
   library : ProveLibraryDf b.rt b.S Sw So tb cell off
-  worker : b.rt.budget + 68736 ≤ Sw
+  worker : b.rt.budget + 68848 ≤ Sw
   hole : HoleOff b.rt
-  model : ProveModel C Rel x
+  model : InputModel C Rel x
   entry : AtProveExecution C b tb cell off Hm x σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc
   trace : ProverX64V3Clmul.DispKit.Trace r
+  base : (r 0).data.fsBase = Host.tp
   start : r i = ⟨mx, Kraken.label! ProverAsm.Contract.Prove.proveExecutionLabel⟩
   valid : ProverAsm.Statement.ValidInput x
   rate : x.RateOk
@@ -72,7 +74,7 @@ theorem entry_at [Two.End] (Block : Type) {σ : RtState} {d : DataMem} (H : OneM
   obtain ⟨C₀, hC, ho⟩ := callees_one (Block := Block) (run0 Block) lanes0
   have A := entry_of_more (B := libBudget) H hC shaped_shim hostFacts2 ColdFill.threads2 (fun l hl ↦ windows2 l hl) list2 (callMem_eq hostFacts2)
   have hole : ∀ {d : DataMem}, HoleUnmapped d → NoneOf InHole d := fun h q hq ↦ Option.isNone_iff_eq_none.mp (h q hq)
-  obtain ⟨t, ht, h0⟩ := ProverX64V3Clmul.DispKit.trace_exists ⟨mX d, Kraken.label! ProverAsm.Contract.Prove.proveExecutionLabel⟩
+  obtain ⟨t, ht, h0⟩ := ProverX64V3Clmul.DispKit.trace_exists (fun _ h ↦ False.elim h) ⟨mX d, Kraken.label! ProverAsm.Contract.Prove.proveExecutionLabel⟩
   have L := library_hole offH
   exact ⟨C₀, _, cd, t, {
     code := runCode P.list P.more P.execution
@@ -80,12 +82,13 @@ theorem entry_at [Two.End] (Block : Type) {σ : RtState} {d : DataMem} (H : OneM
     more := P.more
     link := { P.link with claim := EntryProve.claim_wrap hostFacts2, gPow := LaterCall.vtable_wrap hostFacts2 }
     secs := P.secs
-    library := ⟨L.1, L.2, (by decide : 1312 + 128448 ≤ FirstCall.stackX), (by decide : 2 * 1312 + 9936 ≤ FirstCall.stackX), (by decide : 0 + 1696 ≤ FirstCall.stackX), (by decide : 1312 + 51888 ≤ 1312 + 68736)⟩
+    library := ⟨L.1, L.2, (by decide : 1312 + 128448 ≤ FirstCall.stackX), (by decide : 2 * 1312 + 9936 ≤ FirstCall.stackX), (by decide : 0 + 1696 ≤ FirstCall.stackX), (by decide : 1312 + 51888 ≤ 1312 + 68848)⟩
     worker := Nat.le_refl _
     hole := holeOff_lib
-    model := model0 hC ho
+    model := input0 hC ho
     entry := A.addOwn (hole A.prove.shared.hole) (hole A.pool.hole)
     trace := ht
+    base := by rw [h0]; rfl
     start := h0
     valid := CallInput.valid_input
     rate := CallInput.rate_ok }⟩
@@ -106,7 +109,7 @@ theorem EntryPremises.inExecution [Host] {Block : Type} {C : Callees (EntryTypes
     {Hm : DataMem → BitVec 64 → Prop} {Sw So cd : Nat} {σ0 : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} {σ : RtState} {e : Execution (EntryTypes RunTrace Block)} {ks : Blocks}
     {ebl kbl : List HeapBlock} {mx : MachineData} {cold : Option Nat} {T : Nat} {pool wp : BitVec 64} {sc : Scratches} {r : Nat → MachineState} {i : Nat}
     (h : EntryPremises C Rel b x tb cell off Hm Sw So cd σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc r i) : InExecution cd x b.rt (b.S - 1024) σ cold T pool wp tb cell off sc ebl kbl mx r i :=
-  ⟨Block, C, Rel, b, Hm, Sw, So, σ0, program, bl, m, e, ks, ⟨rfl, rfl⟩, h.code, h.list, h.more, h.link, h.secs, h.library, h.worker, h.hole, h.model, h.entry, h.trace, h.start⟩
+  ⟨Block, C, Rel, b, Hm, Sw, So, σ0, program, bl, m, e, ks, ⟨rfl, rfl⟩, h.code, h.list, h.more, h.link, h.secs, h.library, h.worker, h.hole, h.model, h.entry, h.trace, h.base, h.start⟩
 
 /-- **The premises of C11.09 hold together** (`execution_return`, but for the rows, which it takes as premises too): the run is at the entry of `prove_execution`, with a valid input at a rate that is allowed. -/
 theorem inExecution_two : ∃ (cd : Nat) (x : ProverAsm.Statement.Input) (rt : Runtime) (S : Nat) (σ : RtState) (pool wp tb cell : BitVec 64) (off : Nat) (sc : Scratches) (ebl kbl : List HeapBlock) (mx : MachineData)
@@ -123,6 +126,6 @@ example [Host] {jobs : List ProverAsm.Runtime.LibSite → Prop} {hi : Nat} {Cut}
     {m : MachineData} {σ : RtState} {e : Execution (EntryTypes RunTrace Block)} {ks : Blocks} {ebl kbl : List HeapBlock} {mx : MachineData} {cold : Option Nat} {T : Nat} {pool wp : BitVec 64} {sc : Scratches} {r : Nat → MachineState} {i : Nat}
     (h : EntryPremises C Rel b x tb cell off Hm Sw So cd σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc r i) :=
   have ⟨szs, secs, sp, sq, sv, E⟩ := h.secs
-  row C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd h.code h.list h.more h.link E h.library h.worker h.model σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc h.entry r i h.trace h.start
+  row C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd h.code h.list h.more h.link E h.library h.worker h.hole h.model σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc h.entry r i h.trace h.base h.start
 
 end ProverAsm.Witness.States

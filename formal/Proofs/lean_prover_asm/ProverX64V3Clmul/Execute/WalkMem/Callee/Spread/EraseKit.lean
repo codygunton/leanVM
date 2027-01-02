@@ -97,7 +97,7 @@ theorem byteOf_trunc8 (x : BitVec 64) :
   congr 1
   omega
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A body leaf** (`bodyOk`): RSP at the frame's `8`, R12 the `Mem`, R15 `v`. -/
 theorem body_leaf {F ma vp : BitVec 64} {st st' : MachineData} {rs : List (BitVec 64 × Nat)}

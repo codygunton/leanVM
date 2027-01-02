@@ -24,13 +24,13 @@ open ProverX64V3Clmul.Ntt.TransposeLaneMajorClosure0Closure0
 
 /-- The runtime at some state `σ` in memory `d`, with the entry's live blocks, owning only what it
 owned at the entry or what was not data memory then; the threads those of the entry, the hole left alone. -/
-def RtKept [Kraken.Labels] (x : Ctx) (d : DataMem) : Prop :=
+def RtKept [Host] (x : Ctx) (d : DataMem) : Prop :=
   ∃ σ, RtAt x.rt σ d ∧ σ.live = x.σ0.live ∧ (∀ p, σ.own p → x.σ0.own p ∨ Unm x.m0 p) ∧
     SameThreads x.σ0 σ ∧ x.HoleIn d
 
 /-- At `c15`: RAX's ghost the dispatcher's block, ghost `20` the closure's address, the runtime with
 the entry's live blocks (`RtKept`), the direction flag clear. -/
-def P15 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P15 [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   g 42 = x.tbs 0 ∧ g 20 = x.c.cl ∧ RtKept x d.dmem ∧ d.df = false
 
 end

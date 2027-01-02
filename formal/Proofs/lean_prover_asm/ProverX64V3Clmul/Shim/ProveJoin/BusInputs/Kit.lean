@@ -126,12 +126,12 @@ theorem Nw.after {σ'' : RtState} {own'' : List (BitVec 64 × Nat)} {l : Label} 
 
 /-- **`malloc(n)`**: null, or a new block. -/
 theorem Nw.malloc (hmal : MallocSpec rt Sr) (hSr : Sr + 2888 + 112 ≤ S) (N : Now 2944 Xs σ' own st) (hpc : st.pc = Kraken.label! "malloc") (hdi : (reg st.data .rdi).toNat = n) (h0 : 0 < n)
-    (null : ∀ st', reg st'.data .rax = 0 → After m0 rw s0 st "malloc" [] own st' → ∀ σ'', KeptAt rt S σ T pool wp tb cell sc 2936 blocks W m0 σ'' lines' own st'.data → Eventually (step1 Host.exe) R st')
+    (null : ∀ st', reg st'.data .rax = 0 → Host.refuses → After m0 rw s0 st "malloc" [] own st' → ∀ σ'', KeptAt rt S σ T pool wp tb cell sc 2936 blocks W m0 σ'' lines' own st'.data → Eventually (step1 Host.exe) R st')
     (cont : ∀ st' σ'' own'', reg st'.data .rax ≠ 0 → MallocAligned n (reg st'.data .rax) → Now 2936 ((reg st'.data .rax, n) :: Xs) σ'' own'' st' → After m0 rw s0 st "malloc" [] own st' →
       OwnSame (Xs ++ own0) st.data.dmem st'.data.dmem → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   refine malloc_step H hmal hSr N.kept hpc hdi h0 N.reach fun st' σ'' own' hc hk A ↦ ?_
-  rcases hc with ⟨hz, rfl⟩ | ⟨hz, hal, rfl⟩
-  · exact null st' hz A σ'' hk
+  rcases hc with ⟨hz, rfl, why⟩ | ⟨hz, hal, rfl⟩
+  · exact null st' hz why A σ'' hk
   · have hn := List.nodup_cons.mp (own_nodup hk)
     exact cont st' σ'' _ hz hal (N.after A hk (List.nodup_cons.mpr ⟨fun h ↦ hn.1 (N.mem _ h), N.nd⟩) (fun b hb ↦ (List.mem_cons.mp hb).elim (fun e ↦ e ▸ List.mem_cons_self) fun h ↦ List.mem_cons_of_mem _ (N.mem b h))
       (fun b hb ↦ N.mem b (List.mem_append_right _ hb)) rfl) A fun b hb ↦ A.blocks b (N.mem b hb)
@@ -147,7 +147,7 @@ theorem Nw.free (hfree : FreeSpec rt Sr) (hSr : Sr + 2888 + 112 ≤ S) (N : Now 
 
 /-- **`__rust_alloc(n, 8)`**: null, or a new block. -/
 theorem Nw.alloc (hal : RustAllocSpec rt Sr) (hHole : HoleOff rt) (hSr : Sr + 2888 + 112 ≤ S) (N : Now 2944 Xs σ' own st) (hpc : st.pc = Kraken.label! allocL) (hdi : (reg st.data .rdi).toNat = n) (hsi : (reg st.data .rsi).toNat = 8) (h0 : 0 < n)
-    (null : ∀ st', reg st'.data .rax = 0 → After m0 rw s0 st allocL [] own st' → ∀ σ'', KeptAt rt S σ T pool wp tb cell sc 2936 blocks W m0 σ'' lines' own st'.data → Eventually (step1 Host.exe) R st')
+    (null : ∀ st', reg st'.data .rax = 0 → Host.refuses → After m0 rw s0 st allocL [] own st' → ∀ σ'', KeptAt rt S σ T pool wp tb cell sc 2936 blocks W m0 σ'' lines' own st'.data → Eventually (step1 Host.exe) R st')
     (cont : ∀ st' σ'' own'', reg st'.data .rax ≠ 0 → (reg st'.data .rax).toNat % 8 = 0 → Now 2936 ((reg st'.data .rax, n) :: Xs) σ'' own'' st' → After m0 rw s0 st allocL [] own st' →
       OwnSame (Xs ++ own0) st.data.dmem st'.data.dmem → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have h := N.kept
@@ -155,11 +155,11 @@ theorem Nw.alloc (hal : RustAllocSpec rt Sr) (hHole : HoleOff rt) (hSr : Sr + 28
   rw [hdi, hsi] at hc
   have hh : HoleKept st.data m' := fun p hq _ ↦ hHole _ _ hp.2.1 p hq
   have hf : own.filter (· ∉ ([] : List (BitVec 64 × Nat))) = own := List.filter_eq_self.mpr fun _ _ ↦ by simp
-  rcases hc with ⟨hx, hlv⟩ | ⟨hx, hha, hal, hlv⟩
+  rcases hc with ⟨hx, hlv, why⟩ | ⟨hx, hha, hal, hlv⟩
   · refine ⟨σ'', fun _ ↦ False, fun _ ↦ False, [], [], own, [], hp, hh, hdf, fun b ↦ by rw [hlv]; simp, fun _ hb ↦ absurd hb List.not_mem_nil, fun _ hx ↦ hx.elim, fun _ hx ↦ hx.elim, fun _ hx ↦ hx.elim,
       fun _ hb ↦ absurd hb List.not_mem_nil, fun b hb ↦ .inl ⟨hb, List.not_mem_nil⟩, own_nodup h, fun st' e hk ha ↦ ?_⟩
     subst e
-    exact null st' hx (hf ▸ ha) σ'' hk
+    exact null st' hx why (hf ▸ ha) σ'' hk
   · refine ⟨σ'', fun _ ↦ False, fun _ ↦ False, [], [(reg m' .rax, n)], (reg m' .rax, n) :: own, [], hp, hh, hdf, fun b ↦ by rw [hlv]; simp [or_comm], fun _ hb ↦ absurd hb List.not_mem_nil, fun _ hx ↦ hx.elim,
       fun _ hx ↦ hx.elim, fun _ hx ↦ hx.elim, fun b hb q hq ↦ ?_, fun b hb ↦ (List.mem_cons.mp hb).elim (fun e ↦ .inr (List.mem_singleton.mpr e)) fun hb ↦ .inl ⟨hb, List.not_mem_nil⟩,
       cons_nodup hp.2.2.1 hlv (fun c hc ↦ h.own.live c hc) (own_nodup h), fun st' e hk ha ↦ ?_⟩

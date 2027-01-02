@@ -29,7 +29,7 @@ theorem lim0_ok {R : Nat × Nat × Nat → Prop} : ∀ q ∈ lim0, q = (0, 0, fr
 variable {c : Call}
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The table's numbers are small**: its block does not wrap around. -/
 theorem Tbl.small {g : Nat → BitVec 64} {d : MachineData} {i : Nat} {t : RawTable Nat Cell} {σ' : RtState}

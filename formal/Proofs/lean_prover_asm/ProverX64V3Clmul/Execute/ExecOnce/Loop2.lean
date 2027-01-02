@@ -153,7 +153,7 @@ theorem low16_grpBits {x : BitVec 64}
     exact hx i hi
   · simp [hi]
 
-variable [Kraken.Labels] {env : Env} {r : Nat}
+variable [Host] {env : Env} {r : Nat}
 
 /-- **The complemented mask of a group's load** (`grp0` to `item`). -/
 theorem notGrp_grpBits

@@ -22,7 +22,7 @@ open ProverAsm.Commit.X64.Keep (OffHeap)
 @[expose] public section
 
 section
-variable [Kraken.Labels] {rt rt₀ : Runtime} {H : HoldSet} {S T : Nat} {σ σ1 σ2 : RtState} {pool wp cell tb : BitVec 64}
+variable [Host] {rt rt₀ : Runtime} {H : HoldSet} {S T : Nat} {σ σ1 σ2 : RtState} {pool wp cell tb : BitVec 64}
   {sc : Scratches} {me mx d m1 m2 : MachineData} {a : BuildArgs} {lines' : Nat → BitVec 64 × Nat}
 
 /-- The `n` bytes at `x` are data memory at 118 in no heap block, off the stack and the frame's slots, and not held. -/

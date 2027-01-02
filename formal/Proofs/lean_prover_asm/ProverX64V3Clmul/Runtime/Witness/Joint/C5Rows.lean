@@ -116,7 +116,7 @@ theorem atOodHeld_joint : ∃ m0 m, CommitPre (wrt 64) 65536 sT 2 Two.pE Two.wE 
   have hr := root_room (p := 0) (pv := ⟨0, 0⟩) (proof := []) (a := 0) ha hx hg hh (roomsM_host 64 64 h1 flagsS h2 h3) (by decide)
   have hq := TwoState.commit_end_two (S := 65536) (TwoState.rt_post_room factsS
     (r := ProverAsm.Contract.Commit.Room.blockRoom (capA ([] : List UInt8).length (0 : UInt64).toNat) + 0) (by decide)) factsS threadsS (Nat.le_refl _)
-  obtain ⟨st, hs⟩ := SetupRun.reached (ood_entryIn hk (wrtR_weak (Nat.zero_le _)) hr (by decide)
+  obtain ⟨st, hs⟩ := SetupRun.reached rfl (fun _ h ↦ False.elim h) (ood_entryIn hk (wrtR_weak (Nat.zero_le _)) hr (by decide)
     (h.of_inv (TwoState.inv_start factsS (by decide))) e hq rfl)
   rcases hs with ⟨-, ⟨σ', lines, buf, cap, hpre, haft, hho, hwd, hdat⟩, -⟩ | hs
   · exact ⟨_, st.data, h, e, σ', lines, buf, cap, ProverAsm.Commit.X64.Ood.oodPre_weak (wrtR_wrt 64 0) hpre, { haft with rt := ProverAsm.Commit.X64.Ood.dispatchRt_weak (wrtR_wrt 64 0) haft.rt },
@@ -212,7 +212,7 @@ theorem c504_loop_premises : ∃ (k : Nat) (m : MachineData) (pin : JPins) (cx :
     (MemsetSpec.weak hw hL.memset) hroom.2 (Nat.le_refl _) p1
   have p0 := p1.of_inv (TwoState.room_start factsS)
   obtain ⟨cx, hcx⟩ := exists_keepCtx (lanes := 4) p1 (by decide) (by decide)
-  obtain ⟨st, hs⟩ := SetupRun.reached (keep_to_windows hk p0 hc
+  obtain ⟨st, hs⟩ := SetupRun.reached rfl (fun _ h ↦ False.elim h) (keep_to_windows hk p0 hc
     (J := fun pin => JInst sT 2 scJ 4 _ (keepModel cx sT 2 scJ 4 _ (Commit.zs 1024) pin) pin)
     (jStart fun _ _ _ hps => keepModel_start (p0.weak hc.weaker) (by omega) hcx hps))
   rcases hs with ⟨pin, ⟨σ, d, hps⟩, g, hA⟩ | hs

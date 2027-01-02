@@ -37,13 +37,13 @@ def EP : QsL.Elem T sP.sz sP.ko where
 abbrev Le (x y : T) : Prop := x.2.2 ≤ y.2.2
 
 /-- The precondition. -/
-abbrev Pre [Kraken.Labels] (rt : Runtime) (S L : Nat) (σ : RtState) (xs : List T) (m0 : MachineData) : Prop :=
+abbrev Pre [Host] (rt : Runtime) (S L : Nat) (σ : RtState) (xs : List T) (m0 : MachineData) : Prop :=
   QsL.Pre sP EP rt S L σ xs m0
 
 /-! ## The code's arithmetic -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem ev_x3 {a : Sym} {m : Nat} (ha : a.eval E = BitVec.ofNat 64 m) :
     (x3 a).eval E = BitVec.ofNat 64 (3 * m) := by
@@ -95,7 +95,7 @@ end
 
 /-- The frame's base, 96 bytes below RSP at the entry, is 8 past a multiple of 16: the copy at `8` is 16-aligned
 (`bd0`). -/
-theorem bd0_ok [Kraken.Labels] {env : Env} {b : BitVec 64} (hb : env.regions[0]? = some (b, 104))
+theorem bd0_ok [Host] {env : Env} {b : BitVec 64} (hb : env.regions[0]? = some (b, 104))
     (hal : (b.toNat + 8) % 16 = 0) (hnw : b.toNat + 104 ≤ 2 ^ 64) :
     ∀ q ∈ bd0, (q.1.eval env).toNat < q.2 := by
   intro q hq

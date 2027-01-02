@@ -52,7 +52,7 @@ structure PieceOk (O : Offs) (fs bo : Nat) : Prop where
   al : O.fsz % 16 = 0
 
 section
-variable [Kraken.Labels] {O : Offs} {x : Ctx}
+variable [Host] {O : Offs} {x : Ctx}
 
 /-- The frame's base plus `8`, as a number. -/
 theorem Ok.rsp_toNat (hx : Ok O x) : (x.rsp O).toNat = (x.fr O).toNat + 8 := by
@@ -80,7 +80,7 @@ variable [Host] {O : Offs} {x : Ctx} {k : Nat}
 
 omit [Host] in
 /-- **The fill's invariant at a cut**: what the claims read is the entry's, the windows mapped. -/
-theorem Ok.invNow [Kraken.Labels] (hx : Ok O x) {d : MachineData} (hM : MemOk x d) (hk : Kept x.m0.dmem d.dmem) :
+theorem Ok.invNow [Host] (hx : Ok O x) {d : MachineData} (hM : MemOk x d) (hk : Kept x.m0.dmem d.dmem) :
     FillInv x.kind x.y x.a x.tb d.dmem :=
   fillInv_transfer hx.inv (fun p hp ↦ hM.out p (hx.readsOff hp)) fun p hp ↦ hk p (hx.winMapped hp)
 

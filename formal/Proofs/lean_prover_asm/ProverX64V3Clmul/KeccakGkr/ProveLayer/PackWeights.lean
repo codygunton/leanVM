@@ -45,7 +45,7 @@ def toPkF : To where
   regs := same [.r15] ++ [(.rcx, .lit 32), (.rdx, .reg .rax), (.rsi, .lit 5), (.rdi, .var 0), (.r14, .reg .rax)]
 
 /-- Bytes that no code writes. -/
-def RoOff [Kraken.Labels] (c : LCall) (a : BitVec 64) (n : Nat) : Prop := NoWrap a n ∧ 0 < n ∧ ∀ q, InRange a n q → ¬Prov c q ∧ ¬scratchRet c.m0 c.N q
+def RoOff [Host] (c : LCall) (a : BitVec 64) (n : Nat) : Prop := NoWrap a n ∧ 0 < n ∧ ∀ q, InRange a n q → ¬Prov c q ∧ ¬scratchRet c.m0 c.N q
 
 end
 
@@ -61,7 +61,7 @@ theorem okrf962 : ∃ lv, run Rows.layerCode jumpTargets [] 962 rf51 = some lv �
 theorem call961 : (961, some "malloc@GOTPCREL") ∈ callsIn Rows.layerCode 0 Rows.layerCode.length := by decide +kernel
 
 section
-variable [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {d : MachineData} {a : BitVec 64} {n : Nat}
+variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {d : MachineData} {a : BitVec 64} {n : Nat}
 
 theorem RoOff.of_claim (he : LEntry c) (hw : NoWrap a n) (h0 : 0 < n) (hq : ∀ q, InRange a n q → ClB c q) : RoOff c a n := ⟨hw, h0, fun q h ↦ ⟨(he.clb_off (hq q h)).2, (he.rsOff q (clb_rs (hq q h))).1⟩⟩
 

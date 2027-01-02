@@ -55,7 +55,7 @@ def W (c : Claim) (q : BitVec 64) : Prop := J.K.V c.worker q ∨ J.Own c q
 def Q (c : Claim) (bs : List (BitVec 64 × Nat)) (d : DataMem) : Prop := bs = [] ∧ ∀ t ∈ tasks c, J.New t d
 
 /-- **What a job of `n` tasks and `T` workers shows of its bytes**, `B` all of them, `e` the memory at the dispatch's start. -/
-structure Ok [Kraken.Labels] (T n : Nat) (B : BitVec 64 → Prop) (e : DataMem) : Prop where
+structure Ok [Host] (T n : Nat) (B : BitVec 64 → Prop) (e : DataMem) : Prop where
   noBlock : ∀ w d, J.K.H w d = []
   reads : ∀ q, J.R q → B q ∧ (∀ w < T, ¬ J.K.V w q) ∧ ∀ t < n, ¬ J.P t q
   slot : ∀ w < T, ∀ q, J.K.V w q → B q ∧ ∀ w' < T, J.K.V w' q → w = w'
@@ -71,7 +71,7 @@ structure Ok [Kraken.Labels] (T n : Nat) (B : BitVec 64 → Prop) (e : DataMem) 
 
 end SlotTasks
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The bytes that claim `c`, entered at `m`, may read. -/
 def Rd (J : SlotTasks) (S : Nat) (tb : BitVec 64) (c : Claim) (m : MachineData) (q : BitVec 64) : Prop :=
@@ -149,7 +149,7 @@ theorem Moved.trans {S : Nat} {W W' W'' : BitVec 64 → Prop} {m : MachineData} 
   ⟨fun q hq ↦ (h'.1 q fun hn ↦ hq (hn.imp_left (h2 q))).trans (h.1 q fun hn ↦ hq (hn.imp_left (h1 q))), fun q hq ↦ h'.2 q (h.2 q hq)⟩
 
 section
-variable [Kraken.Labels] {J : SlotTasks} {S T n f : Nat} {B : BitVec 64 → Prop} {e : DataMem} {data tb : BitVec 64} {c : Claim} {m : MachineData}
+variable [Host] {J : SlotTasks} {S T n f : Nat} {B : BitVec 64 → Prop} {e : DataMem} {data tb : BitVec 64} {c : Claim} {m : MachineData}
 
 /-- **The claims share nothing but their worker's slot.** -/
 theorem SlotTasks.Ok.use (ok : J.Ok T n B e) : SlotUse T n B J.K (fun _ ↦ J.R) J.W J.Q e where

@@ -28,14 +28,14 @@ local macro "ev" l:(Lean.Parser.Tactic.location)? : tactic =>
 @[expose] public section
 
 /-- **`filled` has the blocks `fs`** in window `j`, whose two pointers are read: the pointer to the next pair is at `104`. -/
-structure Aft [Kraken.Labels] (c : Call) (bs : List LeafBlock) (buf : BitVec 64 × Nat) (own1 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d1 : MachineData) (js : List Nat) (ps fb : BitVec 64 × Nat) (ft : Nat → BitVec 64 × Nat) (fs : List LeafBlock) (j : Nat)
+structure Aft [Host] (c : Call) (bs : List LeafBlock) (buf : BitVec 64 × Nat) (own1 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d1 : MachineData) (js : List Nat) (ps fb : BitVec 64 × Nat) (ft : Nat → BitVec 64 × Nat) (fs : List LeafBlock) (j : Nat)
     (X : List (BitVec 64 × Nat)) (m : MachineData) : Prop where
   fil : Fil c bs buf own1 lines d1 js ps fb ft fs X m
   pair : FW c m 104 (off ps.1 (8 * (j + 1))).toNat
   left : FW c m 608 (js.length - j)
 
 /-- **The words of a block to push**: its terms are in the buffer `q`, and its constant part has the limbs in the frame at `o0`, `o1` and in the register `r`. -/
-structure Loose [Kraken.Labels] (c : Call) (b : LeafBlock) (q : BitVec 64 × Nat) (o0 o1 : Nat) (r : Reg64) (m : MachineData) : Prop where
+structure Loose [Host] (c : Call) (b : LeafBlock) (q : BitVec 64 × Nat) (o0 o1 : Nat) (r : Reg64) (m : MachineData) : Prop where
   terms : TermsIn m.dmem q.1 b.terms
   le : b.terms.size ≤ q.2
   ok : q.1 ≠ 0 ∧ q.1.toNat % 8 = 0
@@ -48,7 +48,7 @@ structure Loose [Kraken.Labels] (c : Call) (b : LeafBlock) (q : BitVec 64 × Nat
   l2 : reg m r = BitVec.ofNat 64 (limbW b.constPart 2)
 
 /-- **The clone of block `j + 1` is made** (directive 2216), in the buffer `q`, beside the delta's buffer `dv`. -/
-structure Cln [Kraken.Labels] (c : Call) (bs : List LeafBlock) (buf : BitVec 64 × Nat) (own1 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d1 : MachineData) (js : List Nat) (ps fb : BitVec 64 × Nat) (ft : Nat → BitVec 64 × Nat) (j : Nat) (q dv : BitVec 64 × Nat)
+structure Cln [Host] (c : Call) (bs : List LeafBlock) (buf : BitVec 64 × Nat) (own1 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d1 : MachineData) (js : List Nat) (ps fb : BitVec 64 × Nat) (ft : Nat → BitVec 64 × Nat) (j : Nat) (q dv : BitVec 64 × Nat)
     (m : MachineData) : Prop where
   aft : Aft c bs buf own1 lines d1 js ps fb ft ((filledOf (blksOf bs js)).take (j + 1)) j (vb 48 q ++ vb 48 dv) m
   loose : Loose c (sBlk bs js (j + 1)) q 32 40 .r13 m

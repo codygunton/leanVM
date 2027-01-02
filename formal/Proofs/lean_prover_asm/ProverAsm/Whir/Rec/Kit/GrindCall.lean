@@ -30,7 +30,7 @@ theorem inRange_off {b q : BitVec 64} {o k n : Nat} (h : InRange (b + BitVec.ofN
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
   exact inRange_lt' (by omega)
 
-variable [Kraken.Labels] {rt : Runtime} {S n Sg : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {m0 m : MachineData} {q : BitVec 64}
+variable [Host] {rt : Runtime} {S n Sg : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {m0 m : MachineData} {q : BitVec 64}
   {f : Nat} {lines : Nat → BitVec 64 × Nat} {own blocks : List (BitVec 64 × Nat)} {ps : BitVec 64} {sp : Sponge} {proof : List UInt8} {openings : List (List UInt8)} {h : PsHeap}
 
 local notation "Kept'" => CallKept rt S σ T pool wp tb cell sc

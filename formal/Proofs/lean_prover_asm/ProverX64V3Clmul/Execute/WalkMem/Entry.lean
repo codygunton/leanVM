@@ -37,7 +37,7 @@ theorem addk (a : BitVec 64) {x y z : Nat} (h : x + y = z) :
   rw [BitVec.add_assoc, ← BitVec.ofNat_add, h]
 
 /-- **A word a leaf wrote**: the `n` bytes at `o` of region `r` are `v`'s. -/
-theorem wordAt_wrote [Kraken.Labels] {env : Env} {S : SState} {m' : MachineData}
+theorem wordAt_wrote [Host] {env : Env} {S : SState} {m' : MachineData}
     (hm : Match env S m') {r o n : Nat} {b : BitVec 64} {sz : Nat}
     (hb : env.regions[r]? = some (b, sz)) {v : Sym} (hw : wrote S.mem r o n v = true)
     (ho : o + n ≤ sz) {x : Nat} (hx : (v.eval env).toNat = x) (hxl : x < 256 ^ n) :
@@ -50,7 +50,7 @@ theorem wordAt_wrote [Kraken.Labels] {env : Env} {S : SState} {m' : MachineData}
   rw [this, Sym.byteOf, Nat.pow_mul]
 
 /-- **A load's value**, from a word at its address. -/
-theorem load_eq [Kraken.Labels] {env : Env} {r off n v : Nat} {b a : BitVec 64} (hb : env.base r = b)
+theorem load_eq [Host] {env : Env} {r off n v : Nat} {b a : BitVec 64} (hb : env.base r = b)
     (ha : b + BitVec.ofNat 64 off = a) (h : WordAt env.mem0 a n v) :
     (Sym.load r off n).eval env = BitVec.ofNat 64 v := by
   show env.load r off n = _
@@ -60,7 +60,7 @@ theorem pow_le64 {n : Nat} (hn : n ≤ 8) : 256 ^ n ≤ 2 ^ 64 := by
   rw [show (2 : Nat) ^ 64 = 256 ^ 8 from rfl]; exact Nat.pow_le_pow_right (by decide) hn
 
 /-- A load's value as a number, from a word at its address. -/
-theorem load_at [Kraken.Labels] {env : Env} {r off n v : Nat} {b a : BitVec 64} (hb : env.base r = b)
+theorem load_at [Host] {env : Env} {r off n v : Nat} {b a : BitVec 64} (hb : env.base r = b)
     (ha : b + BitVec.ofNat 64 off = a) (h : WordAt env.mem0 a n v) (hn : n ≤ 8) :
     ((Sym.load r off n).eval env).toNat = v ∧ v < 256 ^ n := by
   have hlt := lt_of_wordAt h
@@ -68,7 +68,7 @@ theorem load_at [Kraken.Labels] {env : Env} {r off n v : Nat} {b a : BitVec 64} 
   rw [load_eq hb ha h, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := pow_le64 hn; omega)]
 
 /-- A load of `n ≤ 8` bytes is below `256 ^ n`. -/
-theorem load_lt [Kraken.Labels] {env : Env} {r off n : Nat} (hn : n ≤ 8) :
+theorem load_lt [Host] {env : Env} {r off n : Nat} (hn : n ≤ 8) :
     ((Sym.load r off n).eval env).toNat < 256 ^ n := by
   show (env.load r off n).toNat < _
   have hw := Shim.wordOf_lt' env.mem0 (env.base r + BitVec.ofNat 64 off) n
@@ -100,7 +100,7 @@ theorem a3 (a : BitVec 64) {x y z w : Nat} (h : x + y + z = w) :
 theorem lt256 (v : BitVec 64) : v.toNat < 256 ^ 8 := v.isLt
 
 /-- **A frame slot a leaf wrote** (slot `o` at `o + 8` of region `0`). -/
-theorem slot_of [Kraken.Labels] {c : Ctx} {env : Env} {S : SState} {m' : MachineData}
+theorem slot_of [Host] {c : Ctx} {env : Env} {S : SState} {m' : MachineData}
     (hm : Match env S m') (hb0 : env.regions[0]? = some (c.R - 8#64, frameBytes)) {o n : Nat}
     {v : Sym} (hw : wrote S.mem 0 (o + 8) n v = true) (ho : o + 8 + n ≤ frameBytes) {x : Nat}
     (hx : (v.eval env).toNat = x) (hxl : x < 256 ^ n) : WordAt m'.dmem (c.slot o) n x := by
@@ -133,7 +133,7 @@ public abbrev entryEnv (c : Ctx) (m : MachineData) (ph : PlanHdr) : Env :=
 public section
 
 omit [Host] in
-theorem env_wf_of [Kraken.Labels] {c : Ctx} {ex : List Region} {ro : List Nat} {ret : BitVec 64}
+theorem env_wf_of [Host] {c : Ctx} {ex : List Region} {ro : List Nat} {ret : BitVec 64}
     (hmap : ∀ r ∈ c.fixedRegs, Mapped m.dmem r.1 r.2) (hd : Disjoint c.fixedRegs)
     (hex : ∀ e ∈ ex, Mapped m.dmem e.1 e.2 ∧ NoWrap e.1 e.2)
     (hfix : ∀ e ∈ ex, ∀ r ∈ c.fixedRegs, Apart e.1 e.2 r.1 r.2)

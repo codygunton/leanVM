@@ -41,7 +41,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem vecOk_v4 {ls : List Sym} {x : BitVec 256} (h : VecOk env ls x) : VecOk env (v4 ls) x :=
   h.fit 4 rfl

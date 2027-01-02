@@ -23,7 +23,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- At the piece's end (`c2481`): the head's facts, the task's ghosts, block `t` in the buffer. -/
 def P2481 (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=

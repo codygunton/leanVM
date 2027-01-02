@@ -216,12 +216,12 @@ theorem malloc432 (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr)
     · exact hk0.isNoneRt h1
     · exact h1.elim⟩
   have hlive : ∀ b ∈ σ.live, b ∈ σ1.live := fun b hb => by
-    rcases hal.2.1 with ⟨-, hl⟩ | ⟨-, -, -, hl⟩ <;> rw [hl]
+    rcases hal.2.1 with ⟨-, hl, -⟩ | ⟨-, -, -, hl⟩ <;> rw [hl]
     · exact hb
     · exact List.mem_cons_of_mem _ hb
   have hpk2 := (hpk.leaf h.toBalanceEntry hS hA h0 hm hw).rtCall h.toBalanceEntry hSr hrt1 hrsp hpost (fun _ _ h => h)
       hlive hk0 hal.2.2 fun b hb => by
-        rcases hal.2.1 with ⟨-, hl⟩ | ⟨-, hH, -, hl⟩ <;> rw [hl] at hb
+        rcases hal.2.1 with ⟨-, hl, -⟩ | ⟨-, hH, -, hl⟩ <;> rw [hl] at hb
         · exact .inl hb
         rcases List.mem_cons.mp hb with rfl | hb
         swap
@@ -246,8 +246,8 @@ theorem malloc432 (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr)
       rw [Cut.regions_get, show c437.rs = rsS from rfl, rsS_eq]; rfl) |>.trans ?_) h.align (by omega)
     rw [e' 17 (by decide)]
     exact base17 hA
-  rcases hal.2.1 with ⟨h0', -⟩ | ⟨h0', hH, -, hl⟩
-  · exact .inl (e79.trans h0')
+  rcases hal.2.1 with ⟨h0', -, hr⟩ | ⟨h0', hH, -, hl⟩
+  · exact .inl ⟨e79.trans h0', hr⟩
   have hnbw : NewBlk σ0 m0 σ1 st2.data (g' 79) 384 := by
     rw [e79]
     refine ⟨hH.1, hH.2.1, fun i hi => ⟨?_, (hH.2.2 i hi).2.1⟩⟩
@@ -265,7 +265,7 @@ theorem malloc432 (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr)
   have hL2 := (hL.rtCall h.toBalanceEntry hSr hs1 (hm.kept_ro hA.wf) hrsp hpost (fun _ h => h.elim) hrt2 hlive
       hdf2).congr
     (le_refl _) fun i hi => e' i (by omega)
-  refine .inr ⟨σ1, ⟨hL2, hpk2.s, by rw [e79, hl]; exact List.mem_cons_self, hnbw,
+  refine .inr ⟨by rw [e79]; exact h0', σ1, ⟨hL2, hpk2.s, by rw [e79, hl]; exact List.mem_cons_self, hnbw,
     ⟨by rw [e' 33 (by decide)]; exact hdis _ hL.2.2.2.2.2.2.2.2.1, fun l hl hne => by
       rw [e' _ (by omega)]; exact hdis _ ((hL.2.2.2.2.2.2.2.2.2.2 l hl).2.2.2.2.resolve_left hne).1.1⟩,
     hQ g g' (fun i hi => e' i (by omega)) hq, fun i hi => ?_⟩, ?_, fun i hi => absurd hi (Nat.not_lt_zero _)⟩

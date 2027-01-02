@@ -48,7 +48,7 @@ end
 public section
 
 section parts
-variable [Kraken.Labels] {r : Region}
+variable [Host] {r : Region}
 
 theorem mem_roData (h : r ∈ roData) : r ∈ segRunImageRegions := by
   simp only [segRunImageRegions, List.mem_append]; tauto
@@ -68,7 +68,7 @@ theorem mem_segRo (h : r ∈ segRunRoRegions) : r ∈ segRunImageRegions := by
 theorem mem_segPool (h : r ∈ SegWalk.segPoolRegions) : r ∈ segRunImageRegions := by
   simp only [segRunImageRegions, List.mem_append]; tauto
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem pos_of_all {rs : List Region} (h : rs.all (fun r ↦ decide (0 < r.2)) = true) : ∀ r ∈ rs, 0 < r.2 :=
   fun r hr ↦ of_decide_eq_true (List.all_eq_true.mp h r hr)
 

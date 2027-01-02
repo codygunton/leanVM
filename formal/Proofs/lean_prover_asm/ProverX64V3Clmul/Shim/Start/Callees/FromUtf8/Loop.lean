@@ -221,14 +221,14 @@ theorem sv_low (S : SState) {j : Nat} (h : j < 19 ∨ 22 < j) : sv (σOf S) j = 
     simp only [σOf, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl | rfl <;> (dsimp only; omega)
 
-theorem g_low [Kraken.Labels] (S : SState) (env : Env) {j : Nat} (h : j < 19 ∨ 22 < j) :
+theorem g_low [Host] (S : SState) (env : Env) {j : Nat} (h : j < 19 ∨ 22 < j) :
     gOf (σOf S) env j = env.vars j := by
   simp only [gOf, sv_low S h]; rfl
 
-theorem g19 [Kraken.Labels] (S : SState) (env : Env) :
+theorem g19 [Host] (S : SState) (env : Env) :
     gOf (σOf S) env 19 = ((S.reg .rax).getD (.lit 0)).eval env := rfl
 
-theorem g20 [Kraken.Labels] (S : SState) (env : Env) :
+theorem g20 [Host] (S : SState) (env : Env) :
     gOf (σOf S) env 20 = ((S.reg .rcx).getD (.lit 0)).eval env := rfl
 
 theorem g22 [Kraken.Labels] (S : SState) (env : Env) :
@@ -246,14 +246,14 @@ theorem zext8_lt (x : BitVec 64) : (UnOp.apply (.zext .W8) .W32 x).toNat < 256 :
   exact Nat.mod_lt _ (by decide)
 
 /-- A window cut's bound. -/
-theorem bd_win [Kraken.Labels] {env : Env} : ∀ q ∈ [(byte0, 256)], (q.1.eval env).toNat < q.2 := by
+theorem bd_win [Host] {env : Env} : ∀ q ∈ [(byte0, 256)], (q.1.eval env).toNat < q.2 := by
   intro q hq
   rw [List.mem_singleton] at hq
   subst hq
   exact zext8_lt _
 
 /-- A window cut's aliases. -/
-theorem al_win [Kraken.Labels] {env : Env} (hb : env.base 2 = env.vars 22)
+theorem al_win [Host] {env : Env} (hb : env.base 2 = env.vars 22)
     (h22 : env.vars 22 = env.vars 4 + env.vars 19) :
     ∀ q ∈ winAl, q.1.eval env = env.base q.2.1 + BitVec.ofInt 64 q.2.2 := by
   intro q hq

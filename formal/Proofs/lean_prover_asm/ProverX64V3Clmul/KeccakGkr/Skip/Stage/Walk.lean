@@ -94,7 +94,7 @@ theorem lowB_closed : ∀ s : Sym, lowB s = true → closedB s = true
   | .reg _, h | .load _ _ _, h | .loadx _ _ _ _, h | .retAddr, h | .vreg _ _, h | .ite _ _ _, h => by simp [lowB] at h
 
 /-- A value with low variables does not see the others. -/
-theorem eval_low [Kraken.Labels] {e1 e2 : Env} (hv : ∀ i < 30000, e1.vars i = e2.vars i) (hr : e1.regions = e2.regions) :
+theorem eval_low [Host] {e1 e2 : Env} (hv : ∀ i < 30000, e1.vars i = e2.vars i) (hr : e1.regions = e2.regions) :
     ∀ s : Sym, lowB s = true → s.eval e1 = s.eval e2
   | .lit _, _ => rfl
   | .var i, h => by
@@ -114,7 +114,7 @@ theorem eval_low [Kraken.Labels] {e1 e2 : Env} (hv : ∀ i < 30000, e1.vars i = 
   | .reg _, h | .load _ _ _, h | .loadx _ _ _ _, h | .retAddr, h | .vreg _ _, h | .ite _ _ _, h => by simp [lowB] at h
 
 section
-variable [Kraken.Labels] {V V' : Nat → BitVec 64} {m : MachineData} {T T' : CutT}
+variable [Host] {V V' : Nat → BitVec 64} {m : MachineData} {T T' : CutT}
 
 /-- A template with fewer registers, words and vector registers. -/
 theorem AtCut.sub (h : AtCut slay T V m) (hr : ∀ p ∈ T'.regs, m.regs.get64 p.1 = p.2.eval (slay.env m V)) (hw : ∀ w ∈ T'.words, w ∈ T.words)

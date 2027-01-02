@@ -62,9 +62,10 @@ def partsC : List (Label × Nat × Nat) :=
     [(ProverAsm.Statement.Keccak.rcLabel, 0, 192)]
 
 /-- **The entry.** -/
-def mC [Kraken.Labels] [End] (G C : Label → Nat) : MachineData where
+def mC [Host] [End] (G C : Label → Nat) : MachineData where
   regs := { rsp := 0x20100000, rbp := 0x1FFFFFFFFFFFFFFF }
   dmem := dT G C esC
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 end
 
@@ -128,7 +129,7 @@ theorem commit_parts : ∀ p ∈ partsC, Quiet p.1 ∧ p.2.1 + p.2.2 ≤ 0x4000 
     exact ⟨⟨table_label rc_table, hq⟩, by decide⟩
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem vt_parts (vs : List (Label × Label)) :
     vtableRegions (dispatchVtables vs) = (vs.map fun v ↦ (v.1, 0, 48)).map partOf := by
@@ -150,14 +151,14 @@ theorem regs_commit (hF : HostFacts G C) : CallRegs (rsC ++ partsC.map partOf) 0
     (parts_regs hF (fun p hp => (commit_parts p hp).1) (fun p hp => (commit_parts p hp).2) commit_quiet.2 (by decide))
     commit_parts
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The frame's slots are in the frame, off the message and the results. -/
 theorem frame_slots : (∀ r ∈ frC, 0x20100000 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0x20100B48) ∧
     ∀ r ∈ frC, ∀ s ∈ rsC, Apart r.1 r.2 s.1 s.2 := by
   unfold Apart
   decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a slot. -/
 theorem slot_byte {q : BitVec 64} (h : InRegions frC q) : 0x20100000 ≤ q.toNat ∧ q.toNat < 0x20100B48 := by
   obtain ⟨r, hr, h⟩ := h

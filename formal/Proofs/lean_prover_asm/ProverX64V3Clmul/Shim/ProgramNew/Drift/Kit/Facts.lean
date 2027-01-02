@@ -45,7 +45,7 @@ set_option Elab.async false
 length in RSI; the scratch's `k` (RCX) entries at RDX, data memory; the ranges `rm` it only reads,
 data memory; the slice, the scratch and `rm` apart, off the stack, none the runtime's; the direction
 flag clear; the slice's end below `2^64`. -/
-def Base [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Ent)
+def Base [Host] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Ent)
     (rm : List (BitVec 64 × Nat)) (m0 : MachineData) : Prop :=
   RtPre rt S σ m0 ∧ ElemsAt EntAt 32 m0.dmem (reg m0 .rdi) xs ∧ (reg m0 .rsi).toNat = xs.length ∧
     Mapped m0.dmem (reg m0 .rdx) (32 * (reg m0 .rcx).toNat) ∧ (∀ x ∈ rm, Mapped m0.dmem x.1 x.2) ∧
@@ -405,7 +405,7 @@ def BornApart (B : Cut2) (g : Nat → BitVec 64) : Prop :=
 
 /-- A cut's facts: the direction flag clear, the runtime's invariant, the hole left alone since the
 entry, the regions, the cut's own facts `Q`. -/
-def Pq [Kraken.Labels] (F : Nat) (rt : Runtime) (σ : RtState) (S : Nat) (m0 : MachineData) (B : Cut2)
+def Pq [Host] (F : Nat) (rt : Runtime) (σ : RtState) (S : Nat) (m0 : MachineData) (B : Cut2)
     (Q : (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ rt.Inv σ d.dmem ∧ HoleKept m0 d ∧ RegsOk F σ S m0 B g ∧ BornApart B g ∧ Q g d
 

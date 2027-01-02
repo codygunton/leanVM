@@ -70,10 +70,20 @@ theorem proveBalance_split (a : BalanceArgs) :
   unfold proveBalance prefixScript restScript
   simp only [script_bind_assoc, script_ret_bind]
 
-/-- The model's state at the sides loop's head: the prefix ran from the entry's sponge to `(w, β, ζ)`, `sp`,
+/-- **Where the part starts**: the sponge and the proof's bytes at the start of the prover's bus phase, and the ghosts of the loop's head. A part that is entered in the middle has a later sponge and a longer proof at
+its own entry. -/
+structure Origin where
+  sponge : Sponge
+  proof : List UInt8
+  ghosts : Nat → BitVec 64
+
+/-- The ghosts that no step of the loop changes: those of the loop's head but the claims' (34 to 36). -/
+def LoopG (j : Nat) : Prop := 31 ≤ j ∧ j < 78 ∧ j ≠ 34 ∧ j ≠ 35 ∧ j ≠ 36
+
+/-- The model's state at the sides loop's head: the prefix ran from the origin's sponge to `(w, β, ζ)`, `sp`,
 `bytes`. -/
-def DecModel (a : BalanceArgs) (w : List E) (beta : E) (zeta : List E) (sp : Sponge) (bytes : List UInt8) : Prop :=
-  transcriptRun (prefixScript a) a.ps.sponge = some ((w, beta, zeta), sp, bytes)
+def DecModel (a : BalanceArgs) (o : Origin) (w : List E) (beta : E) (zeta : List E) (sp : Sponge) (bytes : List UInt8) : Prop :=
+  transcriptRun (prefixScript a) o.sponge = some ((w, beta, zeta), sp, bytes)
 
 /-! ## The memory -/
 
@@ -131,28 +141,41 @@ def DecStatic (a : BalanceArgs) (σ0 : RtState) (m0 : MachineData) (w : List E) 
 /-- **The transcript at the sides loop's head**: the `ProverState` at the eighth stack argument holding `sp` and the proof
 so far with `bytes`, each byte of the proof's block the runtime's or not data memory at the entry, or the entry's proof
 block's (a `send` may move the proof into a block it frees later); the `ProverState`'s bytes and its
-blocks' data memory, none of the runtime's, off the entry's `S` bytes of stack and none of `U`'s. -/
-def DecTranscript (a : BalanceArgs) (S : Nat) (σ0 : RtState) (m0 : MachineData) (sp : Sponge)
+blocks' data memory, none of the runtime's, off the entry's `S` bytes of stack and none of `U`'s. The ghosts that no step changes are the origin's. -/
+def DecTranscript (a : BalanceArgs) (o : Origin) (S : Nat) (σ0 : RtState) (m0 : MachineData) (sp : Sponge)
     (bytes : List UInt8) (σ : RtState) (g : Nat → BitVec 64) (md : MachineData) (U : BitVec 64 → Prop) : Prop :=
-  ∃ pv, TranscriptTier.ProverStateAt σ md.dmem (g 30) sp (a.ps.proof ++ bytes) a.ps.openings
+  ∃ pv, TranscriptTier.ProverStateAt σ md.dmem (g 30) sp (o.proof ++ bytes) a.ps.openings
       { a.ps.heap with proof := pv } ∧ sp.ground = none ∧
     (∀ p, TranscriptTier.InRegions (pv.block 1) p → σ0.own p ∨ (m0.dmem.get? p).isNone ∨
       TranscriptTier.InRegions a.ps.proofBlock p) ∧
-    ∀ p, TranscriptTier.InRegions ((g 30, TranscriptTier.psSize) :: { a.ps.heap with proof := pv }.blocks) p →
-      ¬σ.own p ∧ ¬scratchRet m0 S p ∧ (md.dmem.get? p).isSome ∧ ¬U p
+    (∀ p, TranscriptTier.InRegions ((g 30, TranscriptTier.psSize) :: { a.ps.heap with proof := pv }.blocks) p →
+      ¬σ.own p ∧ ¬scratchRet m0 S p ∧ (md.dmem.get? p).isSome ∧ ¬U p) ∧
+    ∀ j, LoopG j → g j = o.ghosts j
 
 /-- `DecTranscript` with fewer bytes `U` to avoid. -/
-theorem DecTranscript.weaken {a : BalanceArgs} {S : Nat} {σ0 σ : RtState} {m0 md : MachineData} {sp : Sponge}
+theorem DecTranscript.weaken {a : BalanceArgs} {o : Origin} {S : Nat} {σ0 σ : RtState} {m0 md : MachineData} {sp : Sponge}
     {bytes : List UInt8} {g : Nat → BitVec 64} {U U' : BitVec 64 → Prop}
-    (h : DecTranscript a S σ0 m0 sp bytes σ g md U) (hU : ∀ p, U' p → U p) :
-    DecTranscript a S σ0 m0 sp bytes σ g md U' := by
-  obtain ⟨pv, h1, h2, h3, h4⟩ := h
-  exact ⟨pv, h1, h2, h3, fun p hp => ⟨(h4 p hp).1, (h4 p hp).2.1, (h4 p hp).2.2.1, fun hu => (h4 p hp).2.2.2 (hU p hu)⟩⟩
+    (h : DecTranscript a o S σ0 m0 sp bytes σ g md U) (hU : ∀ p, U' p → U p) :
+    DecTranscript a o S σ0 m0 sp bytes σ g md U' := by
+  obtain ⟨pv, h1, h2, h3, h4, h5⟩ := h
+  exact ⟨pv, h1, h2, h3, fun p hp => ⟨(h4 p hp).1, (h4 p hp).2.1, (h4 p hp).2.2.1, fun hu => (h4 p hp).2.2.2 (hU p hu)⟩, h5⟩
 
-/-- **The blocks the drops free**: the leaves' column pointers, `w`, `public`, the layouts' offsets, each live and
-handed out since the entry. -/
-def DecLive (σ0 : RtState) (m0 : MachineData) (σ : RtState) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∀ j ∈ [33, 37, 38, 43, 47, 51], ∃ n, 0 < n ∧ (g j, n) ∈ σ.live ∧ NewBlk σ0 m0 σ d (g j) n
+/-- The ghosts of the blocks that the function holds across the loop (`DecLive`). -/
+def liveGhosts : List Nat := [33, 37, 38, 43, 47, 51, 55]
+
+/-- **The size of the held block at ghost `j`**: the count side's weights and `w` (384 bytes), `public` (256), the point (its capacity at ghost 54), a layout's offsets. -/
+def liveN (a : BalanceArgs) (g : Nat → BitVec 64) (j : Nat) : Nat :=
+  if j = 33 ∨ j = 37 then 384 else if j = 38 then 256 else if j = 55 then 24 * (g 54).toNat else
+    8 * ((lays a).getD ((j - 43) / 4) ⟨0, []⟩).offsets.length
+
+theorem liveN_ghosts {a : BalanceArgs} {g g' : Nat → BitVec 64} (h : g' 54 = g 54) (j : Nat) : liveN a g' j = liveN a g j := by
+  unfold liveN
+  rw [h]
+
+/-- **The blocks that the function holds across the loop**: the count side's weights, `w`, `public`, the layouts' offsets and
+the point, each with its size, live and handed out since the entry. -/
+def DecLive (a : BalanceArgs) (σ0 : RtState) (m0 : MachineData) (σ : RtState) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  ∀ j ∈ liveGhosts, ∃ n, (0 < n ∧ n = liveN a g j) ∧ (g j, n) ∈ σ.live ∧ NewBlk σ0 m0 σ d (g j) n
 
 /-- **The runtime at the entry, widened by the entry's proof block**: what the runtime owned then, or a byte of
 the proof's block then. A `send` may free that block, and a later allocation may hand its bytes out again, so the
@@ -183,21 +206,10 @@ theorem sideRegs_mem {a : BalanceArgs} {w zeta : List E} {g : Nat → BitVec 64}
   unfold staticRegs
   rcases (by omega : l = 0 ∨ l = 1 ∨ l = 2) with rfl | rfl | rfl <;> simp only [List.mem_append] <;> tauto
 
-/-- The ghosts of the blocks the drops free (`DecLive`). -/
-def liveGhosts : List Nat := [33, 37, 38, 43, 47, 51]
-
 /-- **The bytes the `ProverState` keeps off**: those `DecStatic` reads and the first byte of each block the drops
 free. -/
 def DecAvoid (a : BalanceArgs) (w zeta : List E) (g : Nat → BitVec 64) (p : BitVec 64) : Prop :=
   (∃ x ∈ staticRegs a w zeta g, ∃ i < x.2, p = x.1 + BitVec.ofNat 64 i) ∨ ∃ j ∈ liveGhosts, p = g j
-
-/-- **What the decomposition needs at the sides loop's head**, of the parts before it: the model, the data, the
-transcript, its `ProverState` and blocks apart from the data's and the drops' blocks (`DecAvoid`), and the blocks the
-drops free. -/
-def DecNeed [Kraken.Labels] (a : BalanceArgs) (S : Nat) (σ0 : RtState) (m0 : MachineData) (σ : RtState)
-    (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ w beta zeta sp bytes, DecModel a w beta zeta sp bytes ∧ DecStatic a σ0 m0 w beta zeta σ g d ∧
-    DecTranscript a S σ0 m0 sp bytes σ g d (DecAvoid a w zeta g) ∧ DecLive σ0 m0 σ g d
 
 section
 variable {σ0 σ σ' : RtState} {m0 d d' : MachineData}
@@ -272,6 +284,29 @@ theorem DecStatic.held {a : BalanceArgs} {w zeta : List E} {beta : E} {g : Nat �
   · exact hside 1 (by decide) x hx
   · exact hside 2 (by decide) x hx
 
+/-- **`DecStatic` across a step** that keeps its regions' bytes, each region still in a block handed out since the entry. -/
+theorem DecStatic.held_frame {a : BalanceArgs} {w zeta : List E} {beta : E} {g : Nat → BitVec 64}
+    (h : DecStatic a σ0 m0 w beta zeta σ g d)
+    (hH : ∀ x ∈ staticRegs a w zeta g, Held σ0 m0 σ' d' x.1 x.2)
+    (hc : ∀ x ∈ staticRegs a w zeta g, RegKept d d' x.1 x.2) : DecStatic a σ0 m0 w beta zeta σ' g d' := by
+  obtain ⟨hz, hzH, hz1, hz2, hz3, hw, hwH, hw1, hs, hp1, hp2, hpH, hp⟩ := h
+  have mz : (g 55, 24 * zeta.length) ∈ staticRegs a w zeta g := by simp [staticRegs]
+  have mw : (g 37, 24 * w.length) ∈ staticRegs a w zeta g := by simp [staticRegs]
+  have mp : (g 38, 16 * 2 ^ busBits) ∈ staticRegs a w zeta g := by simp [staticRegs]
+  have ms : ∀ l < 3, (g (59 + 7 * l), 24 * (sideW w l).length) ∈ staticRegs a w zeta g ∧
+      (g (43 + 4 * l), 8 * ((lays a).getD l ⟨0, []⟩).offsets.length) ∈ staticRegs a w zeta g := fun l hl =>
+    ⟨sideRegs_mem hl _ (by simp [sideRegs]), sideRegs_mem hl _ (by simp [sideRegs])⟩
+  refine ⟨esAt_keep (hc _ mz) hz, hH _ mz, hz1, hz2, hz3, esAt_keep (hc _ mw) hw,
+    hH _ mw, hw1, fun l hl3 => ?_, hp1, hp2, hH _ mp,
+    fun s hs16 => ?_⟩
+  · obtain ⟨h1, h2, h3, h3H, h4, h5, ⟨h6n, h6⟩, h6H, h7, h8⟩ := hs l hl3
+    obtain ⟨ma, mb⟩ := ms l hl3
+    exact ⟨h1, h2, esAt_keep (hc _ ma) h3, hH _ ma, h4, h5,
+      ⟨h6n, fun i hi => usizeAt_keep (hc _ mb) (by omega) (h6 i hi)⟩, hH _ mb, h7, h8⟩
+  · obtain ⟨h1, h2⟩ := hp s hs16
+    have : 16 * s + 16 ≤ 16 * 2 ^ busBits := by omega
+    exact ⟨usizeAt_keep (hc _ mp) (by omega) h1, usizeAt_keep (hc _ mp) (by omega) h2⟩
+
 /-- **`DecStatic` across a step** that keeps its regions' blocks live and memory, gives the runtime none of them
 and keeps their bytes. -/
 theorem DecStatic.frame {a : BalanceArgs} {w zeta : List E} {beta : E} {g : Nat → BitVec 64}
@@ -281,24 +316,8 @@ theorem DecStatic.frame {a : BalanceArgs} {w zeta : List E} {beta : E} {g : Nat 
     (hk : KeptRel (rtRel σ.own) d.dmem d'.dmem)
     (ho : ∀ x ∈ staticRegs a w zeta g, 0 < x.2 → ∀ k, (x.1, k) ∈ σ.live → NewBlk σ0 m0 σ d x.1 k → ∀ i < k,
       ¬σ'.own (x.1 + BitVec.ofNat 64 i))
-    (hc : ∀ x ∈ staticRegs a w zeta g, RegKept d d' x.1 x.2) : DecStatic a σ0 m0 w beta zeta σ' g d' := by
-  obtain ⟨hz, hzH, hz1, hz2, hz3, hw, hwH, hw1, hs, hp1, hp2, hpH, hp⟩ := h
-  have mz : (g 55, 24 * zeta.length) ∈ staticRegs a w zeta g := by simp [staticRegs]
-  have mw : (g 37, 24 * w.length) ∈ staticRegs a w zeta g := by simp [staticRegs]
-  have mp : (g 38, 16 * 2 ^ busBits) ∈ staticRegs a w zeta g := by simp [staticRegs]
-  have ms : ∀ l < 3, (g (59 + 7 * l), 24 * (sideW w l).length) ∈ staticRegs a w zeta g ∧
-      (g (43 + 4 * l), 8 * ((lays a).getD l ⟨0, []⟩).offsets.length) ∈ staticRegs a w zeta g := fun l hl =>
-    ⟨sideRegs_mem hl _ (by simp [sideRegs]), sideRegs_mem hl _ (by simp [sideRegs])⟩
-  refine ⟨esAt_keep (hc _ mz) hz, hzH.keep (hl _ mz) hk (ho _ mz), hz1, hz2, hz3, esAt_keep (hc _ mw) hw,
-    hwH.keep (hl _ mw) hk (ho _ mw), hw1, fun l hl3 => ?_, hp1, hp2, hpH.keep (hl _ mp) hk (ho _ mp),
-    fun s hs16 => ?_⟩
-  · obtain ⟨h1, h2, h3, h3H, h4, h5, ⟨h6n, h6⟩, h6H, h7, h8⟩ := hs l hl3
-    obtain ⟨ma, mb⟩ := ms l hl3
-    exact ⟨h1, h2, esAt_keep (hc _ ma) h3, h3H.keep (hl _ ma) hk (ho _ ma), h4, h5,
-      ⟨h6n, fun i hi => usizeAt_keep (hc _ mb) (by omega) (h6 i hi)⟩, h6H.keep (hl _ mb) hk (ho _ mb), h7, h8⟩
-  · obtain ⟨h1, h2⟩ := hp s hs16
-    have : 16 * s + 16 ≤ 16 * 2 ^ busBits := by omega
-    exact ⟨usizeAt_keep (hc _ mp) (by omega) h1, usizeAt_keep (hc _ mp) (by omega) h2⟩
+    (hc : ∀ x ∈ staticRegs a w zeta g, RegKept d d' x.1 x.2) : DecStatic a σ0 m0 w beta zeta σ' g d' :=
+  h.held_frame (fun x hx => (h.held x hx).keep (hl x hx) hk (ho x hx)) hc
 
 /-- **`DecStatic` across a step** that keeps the live blocks and memory and the bytes of its regions' blocks. -/
 theorem DecStatic.keep {a : BalanceArgs} {w zeta : List E} {beta : E} {g : Nat → BitVec 64}
@@ -347,8 +366,8 @@ theorem DecStatic.widen (hw : ∀ p, σ0.own p → σ0'.own p) {a : BalanceArgs}
   obtain ⟨h1, h2, h3, h3H, h4, h5, h6, h6H, h7, h8⟩ := hs l hl
   exact ⟨h1, h2, h3, h3H.widen hw, h4, h5, h6, h6H.widen hw, h7, h8⟩
 
-theorem DecLive.widen (hw : ∀ p, σ0.own p → σ0'.own p) {g : Nat → BitVec 64} (h : DecLive σ0 m0 σ g d) :
-    DecLive σ0' m0 σ g d := fun j hj =>
+theorem DecLive.widen (hw : ∀ p, σ0.own p → σ0'.own p) {g : Nat → BitVec 64} {a : BalanceArgs} (h : DecLive a σ0 m0 σ g d) :
+    DecLive a σ0' m0 σ g d := fun j hj =>
   let ⟨n, hn, hlv, hnb⟩ := h j hj
   ⟨n, hn, hlv, NewBlk.widen hw hnb⟩
 

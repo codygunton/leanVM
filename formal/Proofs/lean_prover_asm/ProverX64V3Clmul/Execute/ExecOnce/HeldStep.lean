@@ -38,7 +38,7 @@ def HeldM (c : Call) (bl : List Region) (M : DataMem → Prop) : Prop :=
   ∀ d d', (∀ a, Held c bl a → d'.get? a = d.get? a) → M d → M d'
 
 /-- **At a cut past the dispatch**, `g0` the ghosts at 381. -/
-structure PAft [Kraken.Labels] (c : Call) (g0 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop)
+structure PAft [Host] (c : Call) (g0 : Nat → BitVec 64) (bl : List Region) (M : DataMem → Prop)
     (g : Nat → BitVec 64) (d : MachineData) : Prop where
   df : d.df = false
   ghosts : ∀ j < 53, g j = g0 j

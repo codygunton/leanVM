@@ -43,7 +43,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env}
+variable [Host] {σ : List (Nat × Sym)} {env : Env}
 
 theorem valsC_get {l : List (Nat × Sym)} (h : valsC σ l = true) {j : Nat} {s : Sym} (hm : (j, s) ∈ l) : gOf σ env j = s.eval env := by
   have := of_decide_eq_true (List.all_eq_true.mp h _ hm)

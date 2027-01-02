@@ -106,6 +106,19 @@ theorem placedBut_label (hp : Placed F k) {l : Label} (hl : F[c]? = some (.label
   rw [← Nat.add_assoc, Host.addrOf_succ hk]
   simp [Kraken.Layout.size, hk]
 
+/-- **No instruction of a placed function is an entry of the library.** -/
+theorem instr_noLib (hp : Placed F k) {i : Instr} (hi : F[c]? = some (.instr i)) : ¬ Host.library.entry (Host.addrOf (k + c)) := by
+  have hc : c < F.length := (List.getElem?_eq_some_iff.1 hi).1
+  exact instr_off (((List.isInfixAt_iff_getElem?.1 hp.1 c hc).trans (List.getElem?_eq_getElem hc).symm).trans hi)
+
+/-- The same for a label before an instruction. -/
+theorem label_noLib (hp : Placed F k) {l : Label} (hl : F[c]? = some (.label l)) {i : Instr} (hi : F[c + 1]? = some (.instr i)) : ¬ Host.library.entry (Host.addrOf (k + c)) := by
+  have hc : c < F.length := (List.getElem?_eq_some_iff.1 hl).1
+  have hk : Host.prog[k + c]? = some (.label l) := (List.isInfixAt_iff_getElem?.1 hp.1 c hc).trans ((List.getElem?_eq_getElem hc).symm.trans hl)
+  have h := instr_noLib hp hi
+  rw [← Nat.add_assoc, Host.addrOf_succ hk] at h
+  simpa [Kraken.Layout.size, hk] using h
+
 end
 
 /-- **`prove_execution` at the host with data at the end of each of its stretches**: 1856, 2009 and 2656. -/
@@ -124,20 +137,20 @@ variable {H H' : Host} {rt₀ rt : Runtime} {S Sr Sd S2 Sm : Nat} {σ0 : RtState
 /-- **1856 to 2009: the first place at the address of 2009 is the join, or a stop comes before it.** -/
 theorem site_first (hH : H' = cutHost H (cd + 2009)) (hp : @Placed H CpuProveExecution.code cd) [StopOk Stp a] (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR) (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
     (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hL : a.LanesHeld) (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget ≤ S2) (hS2 : S2 + 2728 ≤ Sd)
-    (hSd : Sd + 768 ≤ S) (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S2 + 1328) (Lo : LoneLib rt (sc.tbs 0)) (hA : AtT cd m0 c1856 (S3.PD none rt S σ0 T pool wp cell sc a cd tb m0) g s) :
+    (hSd : Sd + 768 ≤ S) (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S2 + 1328) (Lo : LoneLib rt (sc.tbs 0)) (hA : AtT cd m0 c1856 (S3.PD none rt S σ0 T pool wp cell sc a cd tb m0) g s) (hbase : s.data.fsBase = H.tp) :
     @FirstAt H (· = @Host.addrOf H (cd + 2009)) (fun st ↦ Stp st ∨ JoinedAt none rt S σ0 T pool wp cell sc a cd tb m0 g s st) s := by
   obtain ⟨_, h9⟩ := code_2009
   obtain ⟨_, h10⟩ := code_2010
   have hb : @PlacedBut H' 2010 CpuProveExecution.code cd := hH ▸ @placedBut_label H _ _ _ hp _ h9 _ h10
   have r := site_named (Stp := Stp) hb hpR hpL hpLin h hL hd hbud hS2 hSd hlin Lo g s hA
   subst hH
-  exact (@firstAt_iff H _ _ _).2 r
+  exact (@firstAt_iff H _ _ _ (fun a (e : a = @Host.addrOf H (cd + 2009)) ↦ by rw [e]; exact @label_noLib H _ _ _ hp _ h9 _ h10) hbase).2 r
 
 /-- **2009 to 2656: the first place at the address of 2656 is the build's end, or a stop comes before it.** -/
 theorem run_2009_first {Q : BitVec 64 × BitVec 64} (hH : H' = cutHost H (cd + 2656)) (hp : @Placed H CpuProveExecution.code cd) [PanicOk Stp a] (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code kc)
     (hpM : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code km) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hL : a.LanesHeld) (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget + 480 ≤ Sd)
     (hSf : Sd + drainFrame + 8 ≤ S) (hSr : Sr + 8 ≤ S) (hSm : Sm + 488 ≤ S) (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hcpyM : MemcpySpec rt Sm) (hκ : a.mem.len = 2 ^ κ) (hτ : TausFit a.layout)
-    (hfills : FillsRunP Stp rt S cd T pool wp cell tb sc) (h9 : At2009 none Stp Q rt S σ0 T pool wp cell sc a cd tb m0 st) :
+    (hfills : FillsRunP Stp rt S cd T pool wp cell tb sc) (h9 : At2009 none Stp Q rt S σ0 T pool wp cell sc a cd tb m0 st) (hbase : st.data.fsBase = H.tp) :
     @FirstAt H (· = @Host.addrOf H (cd + 2656)) (fun st' ↦ Stp st' ∨ st'.pc = @Host.addrOf H (cd + 2656) ∧ @BuildPostRtTabs (@instLabelsOfHost H) rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 st'.data ∧ StackAt Q st'.data) st := by
   obtain ⟨_, h56⟩ := code_2656
   have hb : @PlacedBut H' 2656 CpuProveExecution.code cd := hH ▸ @placedBut_mask H _ _ _ hp _ h56 _ rfl
@@ -146,7 +159,7 @@ theorem run_2009_first {Q : BitVec 64 × BitVec 64} (hH : H' = cutHost H (cd + 2
   subst hH
   rw [mask_inst] at r
   simp only [mask_addrOf] at r
-  exact (@firstAt_iff H _ _ _).2 r
+  exact (@firstAt_iff H _ _ _ (fun a (e : a = @Host.addrOf H (cd + 2656)) ↦ by rw [e]; exact @instr_noLib H _ _ _ hp _ h56) hbase).2 r
 
 end
 
@@ -154,6 +167,19 @@ end
 
 /-- At each of the three cuts there is an instruction, at 2009 after its label. -/
 theorem cut_sites : siteOk CpuProveExecution.code 1856 = true ∧ siteOk CpuProveExecution.code 2009 = true ∧ siteOk CpuProveExecution.code 2656 = true := by decide +kernel
+
+/-- No cut is at an entry of the C library: an instruction of `prove_execution` stands there. -/
+theorem cuts_noLib [Host] {k : Nat} (hp : Placed CpuProveExecution.code k) : ∀ n ∈ [1856, 2009, 2656], ∀ a, a = Host.addrOf (k + n) → ¬ Host.library.entry a := by
+  obtain ⟨_, h1⟩ := code_1856
+  obtain ⟨_, h2⟩ := code_2009
+  obtain ⟨_, h3⟩ := code_2010
+  obtain ⟨_, h4⟩ := code_2656
+  rintro n hn a rfl
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hn
+  rcases hn with rfl | rfl | rfl
+  · exact instr_noLib hp h1
+  · exact label_noLib hp h2 h3
+  · exact instr_noLib hp h4
 
 /-- The labels' addresses at the host with data at a cut. -/
 theorem cut_inst [H : Host] {n : Nat} : @instLabelsOfHost (cutHost H n) = @instLabelsOfHost H := mask_inst
@@ -174,18 +200,18 @@ theorem first_place_of [Host] {r : Nat → MachineState} {A : Int64} {P : Machin
       ∀ l, i2 ≤ l → l < i3 → (r l).pc ≠ A2) ∧
     ∀ l, i1 ≤ l → l < i2 → (r l).pc ≠ A1
 
-/-- The three stretches, one after the other on one execution. `X`, `Y`: what the next stretch takes at the first and at the second cut. -/
-theorem firstCuts_of [Host] {r : Nat → MachineState} {i1 : Nat} {A1 A2 A3 : Int64} {G St W X : MachineState → Prop} {V E E' Y : MachineState → MachineState → Prop} {s : MachineState} (hr : Trace r) (hs : r i1 = s)
-    (h1 : FirstAt (· = A1) (fun s ↦ X s ∨ G s) s) (h2 : ∀ s, X s → FirstAt (· = A2) (fun e ↦ G e ∨ e.pc = A2 ∧ V s e ∧ Y s e) s) (h3 : ∀ s e, Y s e → FirstAt (· = A3) (fun st ↦ G st ∨ st.pc = A3 ∧ E' s st) e)
+/-- The three stretches, one after the other on one execution of the host's thread (`hbase`). `X`, `Y`: what the next stretch takes at the first and at the second cut. -/
+theorem firstCuts_of [Host] {r : Nat → MachineState} {i1 : Nat} {A1 A2 A3 : Int64} {G St W X : MachineState → Prop} {V E E' Y : MachineState → MachineState → Prop} {s : MachineState} (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (hs : r i1 = s)
+    (h1 : FirstAt (· = A1) (fun s ↦ X s ∨ G s) s) (h2 : ∀ s, s.data.fsBase = Host.tp → X s → FirstAt (· = A2) (fun e ↦ G e ∨ e.pc = A2 ∧ V s e ∧ Y s e) s) (h3 : ∀ s e, e.data.fsBase = Host.tp → Y s e → FirstAt (· = A3) (fun st ↦ G st ∨ st.pc = A3 ∧ E' s st) e)
     (stop : ∀ i, i1 ≤ i → G (r i) → St (r i)) (hX : ∀ s, X s → s.pc = A1 ∧ W s) (hE : ∀ s st, X s → st.pc = A3 → E' s st → E s st) : FirstCuts r A1 A2 A3 St W V E i1 := by
   obtain ⟨i2, p2, q2, n2⟩ := first_place_of h1 hr hs
   refine ⟨i2, p2, ?_, n2⟩
   rcases q2 with q2 | q2
   swap
   · exact .inl (stop _ p2 q2)
-  obtain ⟨i3, p3, q3, n3⟩ := first_place_of (h2 _ q2) hr rfl
+  obtain ⟨i3, p3, q3, n3⟩ := first_place_of (h2 _ ((hr.base _).trans hbase) q2) hr rfl
   refine .inr ⟨(hX _ q2).1, (hX _ q2).2, i3, p3, q3.imp (stop _ (Nat.le_trans p2 p3)) fun ⟨a1, a2, q3⟩ ↦ ⟨a1, a2, ?_⟩, n3⟩
-  obtain ⟨i4, p4, q4, n4⟩ := first_place_of (h3 _ _ q3) hr rfl
+  obtain ⟨i4, p4, q4, n4⟩ := first_place_of (h3 _ _ ((hr.base _).trans hbase) q3) hr rfl
   exact ⟨i4, p4, q4.imp (stop _ (Nat.le_trans p2 (Nat.le_trans p3 p4))) fun ⟨a1, a2⟩ ↦ ⟨a1, hE _ _ q2 a1 a2⟩, n4⟩
 
 end

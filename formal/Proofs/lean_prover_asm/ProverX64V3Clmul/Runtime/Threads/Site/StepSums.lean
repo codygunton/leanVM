@@ -27,9 +27,9 @@ open ProverAsm.Runtime.DrainWalk (Geo)
 open ProverX64V3Clmul.KeccakGkr.StepSums (Layout Bytes RdG)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A claim's elements are bytes of the buffer. -/
 theorem sums_buf {y : Layout} {cl : Claim} {q : BitVec 64} (h : regionsW y.reg y.tasks cl q) :
     InRange y.buf (24 * y.N) q := by

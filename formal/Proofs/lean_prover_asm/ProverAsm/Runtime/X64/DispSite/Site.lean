@@ -24,7 +24,7 @@ open ProverX64V3Clmul.Trace.Append.Body (slotsOk_since)
 /-- **A byte that a job's claims may use** at `d`: data memory, none of the pool's, the runtime's or the workers'
 scratches', and not on the stack
 below the frame at `F`. -/
-structure JobByte [Kraken.Labels] (C : SiteC) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+structure JobByte [Host] (C : SiteC) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (mE : MachineData)
     (F : BitVec 64) (Sd : Nat) (l : Nat → BitVec 64 × Nat) (σ : RtState) (d : MachineData) (q : BitVec 64) : Prop where
   mapped : (d.dmem.get? q).isSome
@@ -35,7 +35,7 @@ structure JobByte [Kraken.Labels] (C : SiteC) (σ0 : RtState) (T : Nat) (pool wp
 
 /-- What a dispatch changes, but what its claims write: the bytes below the frame, the counts, what the workers' starts
 leave, the runtime's memory. -/
-def Hole [Kraken.Labels] (Sd T : Nat) (σ : RtState) (l : Nat → BitVec 64 × Nat) (Free : BitVec 64 → Prop)
+def Hole [Host] (Sd T : Nat) (σ : RtState) (l : Nat → BitVec 64 × Nat) (Free : BitVec 64 → Prop)
     (m : MachineData) (q : BitVec 64) : Prop :=
   scratch m (Sd + drainFrame) q ∨ (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Counts
       (reg m .rdi) q) ∨ Free q ∨ RtMem σ T l m.dmem q
@@ -44,7 +44,7 @@ def Hole [Kraken.Labels] (Sd T : Nat) (σ : RtState) (l : Nat → BitVec 64 × N
 step, no new hole, what is not the
 runtime's still mapped, each byte that no part of the dispatch and no claim (`Wr`) writes as in the view; and the job's
 own end `End`. -/
-structure JobEnd [Kraken.Labels] (rt : Runtime) (T : Nat) (wp : BitVec 64) (sc : Scratches) (Sd : Nat)
+structure JobEnd [Host] (rt : Runtime) (T : Nat) (wp : BitVec 64) (sc : Scratches) (Sd : Nat)
     (l : Nat → BitVec 64 × Nat) (σ : RtState)
     (Wr : BitVec 64 → Prop) (End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop) (m : MachineData)
         (d : DataMem) (σ1 : RtState)
@@ -57,7 +57,7 @@ structure JobEnd [Kraken.Labels] (rt : Runtime) (T : Nat) (wp : BitVec 64) (sc :
 
 /-- **What a job says of itself at a site**, from the state `s` before the publication, for `Sd` bytes of stack a claim: its environment, vtable and tasks, the bytes `J` that its claims
 use and the bytes `Wr` that they write. -/
-structure JobSt [Kraken.Labels] (C : SiteC) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (mE : MachineData) (F : BitVec 64) (Sd : Nat)
+structure JobSt [Host] (C : SiteC) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (mE : MachineData) (F : BitVec 64) (Sd : Nat)
     (l : Nat → BitVec 64 × Nat) (σ : RtState) (job : Job) (J Wr : BitVec 64 → Prop) (s : MachineData) : Prop where
   data : job.data = F + BitVec.ofNat 64 C.env
   vtable : job.vtable = addrOf C.vt
@@ -89,7 +89,7 @@ structure JobTo [Host] (C : SiteC) (rt : Runtime) (S : Nat) (σ0 : RtState) (T :
 
 
 /-- The site at the opening `o`, for the check of the window. -/
-def openCtx [Kraken.Labels] (C : SiteC) (pool wp F : BitVec 64) (T Sd : Nat) (thr : Nat → BitVec 64)
+def openCtx [Host] (C : SiteC) (pool wp F : BitVec 64) (T Sd : Nat) (thr : Nat → BitVec 64)
     (o : MachineData) : Open.Ctx where
   p := pool
   wp := wp
@@ -180,7 +180,7 @@ structure WaitEnd [Host] (C : SiteC) (k : Nat) (rt : Runtime) (T : Nat) (pool wp
   view : SameOutside d m.dmem fun q ↦ InRange (F - 8#64) 8 q ∨ InRange pool 8 q ∨ InRange
       (pool + BitVec.ofNat 64 256) 8 q ∨ PrivW C F q
   /-- The registers that the window stores. -/
-  wins : ∀ p ∈ C.wrs, WordAt m.dmem (F + BitVec.ofNat 64 p.1) 8 (reg s p.2).toNat
+  wins : ∀ p ∈ C.wrs, WordAt m.dmem (F + BitVec.ofNat 64 p.1) 8 (C.winV pool s p.2).toNat
   jview : ∀ q, J q → m.dmem.get? q = s.dmem.get? q
   pc : st.pc = Host.addrOf (k + (C.ret + C.out))
   rsp : rspOf st.data = F
@@ -264,17 +264,16 @@ variable {rt₀ : Runtime} {S' c0 : Nat} {tbs : Nat → BitVec 64} {off : Nat} {
 
 omit [Host] in
 /-- The pool's facts at a dispatch say nothing of the runtime's invariant. -/
-theorem barFix_rt [Kraken.Labels] (h : BarFix (dispOf rt₀ S' T tbs off job cell σ l c0 md slot priv stop stk mem)) :
+theorem barFix_rt [Host] (h : BarFix (dispOf rt₀ S' T tbs off job cell σ l c0 md slot priv stop stk mem)) :
     BarFix (dispOf rt S' T tbs off job cell σ l c0 md slot priv stop stk mem) := ⟨h.bar, h.fix, h.got⟩
 
 omit [Host] in
-theorem slotsOk_rt [Kraken.Labels]
+theorem slotsOk_rt [Host]
     (h : (dispOf rt₀ S' T tbs off job cell σ l c0 md slot priv stop stk mem).SlotsOk) :
     (dispOf rt S' T tbs off job cell σ l c0 md slot priv stop stk mem).SlotsOk := h
 
 end
 
-omit [Host] in
 /-- The register `r`'s variable at the opening. -/
 theorem regVar_eval [Kraken.Labels] {thr : Nat → BitVec 64} {d : MachineData} (r : Reg64) : (Sym.var (SiteC.regVar r)).eval ((openCtx C pool wp F T Sd thr d).E 0 1#64) = reg d r := by
   cases r <;> rfl
@@ -695,13 +694,20 @@ theorem disp_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt 
         st) o := by
   have A := at_call hC P O hJ.toJobSt
   have hDA := A.dispatchAt hC hp P O hbud hst
-  have hwin : ∀ p ∈ C.wrs, WordAt (callView C k pool wp F T Sd σ.thr o.data).dmem (F + BitVec.ofNat 64 p.1) 8 (reg s p.2).toNat := fun p hp ↦ by
+  have hwin : ∀ p ∈ C.wrs, WordAt (callView C k pool wp F T Sd σ.thr o.data).dmem (F + BitVec.ofNat 64 p.1) 8 (C.winV pool s p.2).toNat := fun p hp ↦ by
     have hfw := hC.fin
     unfold SiteC.finOk at hfw
     have ho : p.1 ∈ C.cert.wr := by rw [hC.cert.1]; exact List.mem_map_of_mem hp
-    have hv := beq_iff_eq.1 (List.all_eq_true.1 (Bool.and_eq_true_iff.1 hfw).2 p hp)
+    have hv := beq_iff_eq.1 (List.all_eq_true.1 (Bool.and_eq_true_iff.1 (Bool.and_eq_true_iff.1 hfw).2).2 p hp)
     have hb := ((Open.view_ok A.ctx hC.fixed (ret := Host.addrOf (k + C.ret)) (d := o.data)).wr p.1 ho _ hv).2
-    rw [Open.eval_seen (K := openCtx C pool wp F T Sd σ.thr o.data) rfl, regVar_eval, O.pub.wrs p hp] at hb
+    have hr : (C.winSym p.2).eval ((openCtx C pool wp F T Sd σ.thr o.data).E 0 1#64) = reg o.data p.2 := by
+      unfold SiteC.winSym
+      split
+      · rename_i e
+        rw [e]
+        exact O.pub.pR.symm
+      · exact regVar_eval p.2
+    rw [Open.eval_seen (K := openCtx C pool wp F T Sd σ.thr o.data) (by unfold SiteC.winSym; split <;> rfl), hr, O.pub.wrs p hp] at hb
     exact hb.wordAt (BitVec.isLt _)
   generalize callView C k pool wp F T Sd σ.thr o.data = m at A hDA hwin
   obtain ⟨hpRm, hkpm, hvim, -⟩ := A.keeps hC

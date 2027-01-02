@@ -27,7 +27,7 @@ set_option Elab.async false
 public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The claims may reach any stop entry**: `resume_unwind` is one, so the site may raise a claim's panic again. -/
 theorem stopsOk_atStop : StopsOk AtStop :=

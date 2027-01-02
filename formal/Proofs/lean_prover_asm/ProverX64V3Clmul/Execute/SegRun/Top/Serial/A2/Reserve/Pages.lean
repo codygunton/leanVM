@@ -25,7 +25,7 @@ public section
 /-! ## The push -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {hm : MemHdrs} {x : Mem GPow}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {hm : MemHdrs} {x : Mem GPow}
   {tb : Option GPowHdr} {m m' : MachineData} {h' : VecHdr} {ps : List (BitVec 64)}
 
 /-- **Pages pushed**: the run from `m` to `m'` swapped the page table's block for `h'`'s and the zeroed pages `ps`, and

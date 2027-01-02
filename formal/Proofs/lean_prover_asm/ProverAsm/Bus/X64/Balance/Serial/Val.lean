@@ -193,7 +193,7 @@ theorem shuf_tb [Kraken.Labels] (env : Env) (m : List Sym) (j : Nat) (hj : j < 2
 
 set_option linter.unusedSimpArgs false in
 set_option maxHeartbeats 8000000 in
-theorem qa_vals [Kraken.Labels] (env : Env) (x : E) (h3 : env.vars 43 = limbW x 0) (h4 : env.vars 44 = limbW x 1) (h5 : env.vars 45 = limbW x 2) :
+theorem qa_vals [Host] (env : Env) (x : E) (h3 : env.vars 43 = limbW x 0) (h4 : env.vars 44 = limbW x 1) (h5 : env.vars 45 = limbW x 2) :
     (vlaneAt qa31 0).eval env = limbW (x) 0 ∧ (vlaneAt qa31 1).eval env = limbW (x) 1 ∧ (qa43).eval env = limbW (x) 2 := by
   have := LeanVM.Parameters.instCharPK
   refine ⟨?_, ?_, ?_⟩ <;>
@@ -206,7 +206,7 @@ theorem qa_vals [Kraken.Labels] (env : Env) (x : E) (h3 : env.vars 43 = limbW x 
 
 set_option linter.unusedSimpArgs false in
 set_option maxHeartbeats 8000000 in
-theorem qb_vals [Kraken.Labels] (env : Env) (y x : E) (h6 : env.vars 46 = limbW y 2) (h7 : env.vars 47 = limbW y 0) (h8 : env.vars 48 = limbW y 1) (h3 : env.vars 43 = limbW x 0) (h4 : env.vars 44 = limbW x 1) (h5 : env.vars 45 = limbW x 2) :
+theorem qb_vals [Host] (env : Env) (y x : E) (h6 : env.vars 46 = limbW y 2) (h7 : env.vars 47 = limbW y 0) (h8 : env.vars 48 = limbW y 1) (h3 : env.vars 43 = limbW x 0) (h4 : env.vars 44 = limbW x 1) (h5 : env.vars 45 = limbW x 2) :
     (vlaneAt qb35 0).eval env = limbW (y * x) 0 ∧ (vlaneAt qb35 1).eval env = limbW (y * x) 1 ∧ (qb47).eval env = limbW (y * x) 2 := by
   have := LeanVM.Parameters.instCharPK
   refine ⟨?_, ?_, ?_⟩ <;>
@@ -219,7 +219,7 @@ theorem qb_vals [Kraken.Labels] (env : Env) (y x : E) (h6 : env.vars 46 = limbW 
 
 set_option linter.unusedSimpArgs false in
 set_option maxHeartbeats 8000000 in
-theorem qc_vals [Kraken.Labels] (env : Env) (y x : E) (h6 : env.vars 46 = limbW y 2) (h7 : env.vars 47 = limbW y 0) (h8 : env.vars 48 = limbW y 1) (h3 : env.vars 43 = limbW x 0) (h4 : env.vars 44 = limbW x 1) (h5 : env.vars 45 = limbW x 2) :
+theorem qc_vals [Host] (env : Env) (y x : E) (h6 : env.vars 46 = limbW y 2) (h7 : env.vars 47 = limbW y 0) (h8 : env.vars 48 = limbW y 1) (h3 : env.vars 43 = limbW x 0) (h4 : env.vars 44 = limbW x 1) (h5 : env.vars 45 = limbW x 2) :
     (vlaneAt qc35 0).eval env = limbW (y * x) 0 ∧ (vlaneAt qc35 1).eval env = limbW (y * x) 1 ∧ (qc47).eval env = limbW (y * x) 2 := by
   have := LeanVM.Parameters.instCharPK
   refine ⟨?_, ?_, ?_⟩ <;>

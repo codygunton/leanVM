@@ -152,7 +152,7 @@ class Op:
             base = "none"
             if parts[0] == "%rip":
                 need(len(parts) == 1 and disp, f"address {s}")
-                self.t = f"(.mk (some .rip) none (.sub {const(disp)} .after_current_instruction))"
+                self.t = f"(.mk (some .rip) none (.sub {const(disp)} .after_current_instruction) none)"
                 return
             if parts[0]:
                 r, w = REGS[parts[0][1:]]
@@ -164,7 +164,7 @@ class Op:
                 sc = {"1": ".W8", "2": ".W16", "4": ".W32", "8": ".W64"}[parts[2] if len(parts) == 3 else "1"]
                 need(w == ".W64" and r != "rsp", f"address {s}")
                 idx = f"(some (.mk .{r} {sc}))"
-            self.t = f"(.mk {base} {idx} {const(disp) if disp else num('0')})"
+            self.t = f"(.mk {base} {idx} {const(disp) if disp else num('0')} none)"
         else:
             self.k, self.t = "l", s
 

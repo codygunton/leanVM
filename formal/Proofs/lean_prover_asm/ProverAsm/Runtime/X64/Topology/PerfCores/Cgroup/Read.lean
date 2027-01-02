@@ -101,7 +101,7 @@ theorem wrote_iff {S1 : SState} {o n : Nat} {v : Sym} (h : wrote S1 o n v = true
   of_decide_eq_true (List.all_eq_true.mp h i (List.mem_range.mpr hi))
 
 /-- The size that the buffer grows to is not `0`. -/
-theorem grown_pos [Kraken.Labels] {env : Env} {a : Sym} :
+theorem grown_pos [Host] {env : Env} {a : Sym} :
     0 < ((Sym.ite (.not (.cmp .ult .W64 a (.lit 257))) a (.lit 256)).eval env).toNat := by
   cases h : (SBool.cmp .ult .W64 a (.lit 257)).eval env
   · rw [HashSet.ite_true (show (SBool.not (.cmp .ult .W64 a (.lit 257))).eval env = true by rw [SBool.eval, h]; rfl)]

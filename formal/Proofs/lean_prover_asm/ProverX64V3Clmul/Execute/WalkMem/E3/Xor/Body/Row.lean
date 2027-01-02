@@ -71,7 +71,7 @@ theorem emit_arith (prog : LeanVM.Semantics.LeanIsaProgram) (x : Mem GPow)
 /-! ## The tests -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **The row count's test** (`movzwl`; `test $16383`) at region `0`'s `o`: its low 14 bits zero. -/
 theorem chunkTest_at {o n : Nat} (h : env.load 0 o 2 = BitVec.ofNat 64 (n % 256 ^ 2)) :

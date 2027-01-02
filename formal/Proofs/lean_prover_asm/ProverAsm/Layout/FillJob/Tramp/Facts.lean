@@ -23,7 +23,7 @@ open ProverAsm.Model.Witness.Tables (TableKind runRows)
 @[expose] public section
 
 section
-variable [Kraken.Labels] {O : Offs} {x : Ctx}
+variable [Host] {O : Offs} {x : Ctx}
 
 /-! ## The job's invariant -/
 
@@ -169,13 +169,13 @@ theorem Ok.gotOff (hx : Ok O x) {l : Label} (hm : l ∈ runtimeSyms) {j : Nat} (
 
 /-! ## The memory facts survive the trampoline's writes -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The memory facts survive a write in the claim's stack and the windows of the height.** -/
 theorem MemOk.frame {d d' : MachineData} (h : MemOk x d) {W : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem W) (hW : ∀ p, W p → StkWin x p) (hdf : d'.df = false) : MemOk x d' :=
   ⟨fun p hp ↦ (hs p fun h ↦ hp (hW p h)).trans (h.out p hp), hdf⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The windows survive a write off them.** -/
 theorem WinMem.frame {kind : TableKind} {a : FillArgs} {W : Nat → Nat → Prop} {dS d d' : DataMem}
     (h : WinMem kind a W dS d) {R : BitVec 64 → Prop} (hs : SameOutside d d' R)

@@ -111,7 +111,7 @@ def capB (b : BitVec 64) : BitVec 64 :=
     (BinOp.apply .shr .W64 b (BitVec.ofNat 64 3))
 
 section
-variable [Kraken.Labels] (env : Env)
+variable [Host] (env : Env)
 
 theorem rS_eval (x : Sym) : (rS x).eval env = rB (x.eval env) := rfl
 
@@ -140,9 +140,9 @@ end
 /-! ## The bucket count -/
 
 /-- **The buckets hold `add` entries**: a power of two of at least `4` and at most `2^58`, whose
-capacity (`capOf`) is at least `add`. -/
+capacity (`capOf`) is at least `add`, and not more than `16 · add`. -/
 def BOk (add : Nat) (b : BitVec 64) : Prop :=
-  (∃ e, b.toNat = 2 ^ e ∧ 2 ≤ e) ∧ b.toNat ≤ 2 ^ 58 ∧ add ≤ capOf (b.toNat - 1)
+  (∃ e, b.toNat = 2 ^ e ∧ 2 ≤ e) ∧ b.toNat ≤ 2 ^ 58 ∧ add ≤ capOf (b.toNat - 1) ∧ b.toNat ≤ 16 * add
 
 private theorem mulhi64 (x y : BitVec 64) :
     BinOp.apply .mulhi .W64 x y = BitVec.ofNat 64 (x.toNat * y.toNat / 2 ^ 64) := by
@@ -160,12 +160,9 @@ private theorem ones_div {L : Nat} (hL : L < 64) :
   · rw [Nat.sub_mul, hpq, Nat.one_mul]; omega
   · rw [Nat.sub_add_cancel hp, hpq]; omega
 
-/-- **`capacity_to_buckets(x)` for `x ≥ 15`**: with `x ≤ 2^61 - 1` and the power at most
-`2^59 - 2` less one (the code's checks), a power `2^e` of at least `32` and at most `2^58` above
-`8 x / 7`. -/
-theorem rB_spec {x : BitVec 64} (h15 : 15 ≤ x.toNat) (h61 : x.toNat ≤ 2305843009213693951)
-    (hr : (rB x).toNat ≤ 576460752303423486) :
-    ∃ e, (rB x).toNat + 1 = 2 ^ e ∧ 5 ≤ e ∧ e ≤ 58 ∧ 8 * x.toNat < 7 * 2 ^ e + 7 := by
+/-- `capacity_to_buckets(x)` for `15 ≤ x ≤ 2^61 - 1`: a power of two between `8 x / 7` and `16 x`, less one. -/
+theorem rB_core {x : BitVec 64} (h15 : 15 ≤ x.toNat) (h61 : x.toNat ≤ 2305843009213693951)
+    : ∃ L, (rB x).toNat = 2 ^ (L + 1) - 1 ∧ 4 ≤ L ∧ 8 * x.toNat < 7 * 2 ^ (L + 1) + 7 ∧ 2 ^ (L + 1) ≤ 16 * x.toNat := by
   have e1 : (yB x).toNat = 8 * x.toNat := by
     simp only [yB, BinOp.apply, low_W64, ext_W64]
     rw [show shiftCount .W64 (BitVec.ofNat 64 3) = 3 from rfl, BitVec.toNat_shiftLeft,
@@ -235,18 +232,28 @@ theorem rB_spec {x : BitVec 64} (h15 : 15 ≤ x.toNat) (h61 : x.toNat ≤ 230584
     refine (BitVec.toNat_ushiftRight _ _).trans ?_
     show (2 ^ 64 - 1) >>> (63 - L) = _
     rw [Nat.shiftRight_eq_div_pow, ones_div hL63]
+  have hge : 2 ^ L ≤ tn - 1 := by rw [← hL]; exact Nat.log2_self_le hun
+  exact ⟨L, e9, hL4, by omega, by rw [Nat.pow_succ]; omega⟩
+
+/-- **`capacity_to_buckets(x)` for `x ≥ 15`**: with `x ≤ 2^61 - 1` and the power at most
+`2^59 - 2` less one (the code's checks), a power `2^e` of at least `32` and at most `2^58` above
+`8 x / 7`. -/
+theorem rB_spec {x : BitVec 64} (h15 : 15 ≤ x.toNat) (h61 : x.toNat ≤ 2305843009213693951)
+    (hr : (rB x).toNat ≤ 576460752303423486) :
+    ∃ e, (rB x).toNat + 1 = 2 ^ e ∧ 5 ≤ e ∧ e ≤ 58 ∧ 8 * x.toNat < 7 * 2 ^ e + 7 ∧ 2 ^ e ≤ 16 * x.toNat := by
+  obtain ⟨L, e9, hL4, h7, h16⟩ := rB_core h15 h61
   rw [e9] at hr ⊢
   have hp1 : 1 ≤ 2 ^ (L + 1) := Nat.one_le_two_pow
   have he : L + 1 ≤ 58 := by
     have : 2 ^ (L + 1) < 2 ^ 59 := by omega
     exact Nat.le_of_lt_succ ((Nat.pow_lt_pow_iff_right (by decide)).mp this)
-  refine ⟨L + 1, by omega, by omega, he, by omega⟩
+  exact ⟨L + 1, by omega, by omega, he, h7, h16⟩
 
 /-- **The bucket count for `x ≥ 15`** holds `x` entries. -/
 theorem bOk_big {x : BitVec 64} (h15 : 15 ≤ x.toNat) (h61 : x.toNat ≤ 2305843009213693951)
     (hr : (rB x).toNat ≤ 576460752303423486) :
     BOk x.toNat (BinOp.apply .add .W64 (rB x) (BitVec.ofNat 64 1)) := by
-  obtain ⟨e, he, h5, h58, h7⟩ := rB_spec h15 h61 hr
+  obtain ⟨e, he, h5, h58, h7, h16⟩ := rB_spec h15 h61 hr
   have hb : (BinOp.apply .add .W64 (rB x) (BitVec.ofNat 64 1)).toNat = 2 ^ e := by
     have h58' : 2 ^ e ≤ 2 ^ 58 := Nat.pow_le_pow_right (by decide) h58
     rw [add_toNat (by rw [BitVec.toNat_ofNat]; omega), BitVec.toNat_ofNat]
@@ -257,7 +264,7 @@ theorem bOk_big {x : BitVec 64} (h15 : 15 ≤ x.toNat) (h61 : x.toNat ≤ 230584
   have h32 : 4 ≤ 2 ^ (e - 3) := by
     calc 4 = 2 ^ 2 := rfl
       _ ≤ 2 ^ (e - 3) := Nat.pow_le_pow_right (by decide) (by omega)
-  refine ⟨⟨e, rfl, by omega⟩, Nat.pow_le_pow_right (by decide) h58, ?_⟩
+  refine ⟨⟨e, rfl, by omega⟩, Nat.pow_le_pow_right (by decide) h58, ?_, h16⟩
   unfold capOf
   simp only [show ¬(2 ^ e - 1 < 8) by omega, ite_false]
   rw [Nat.sub_add_cancel Nat.one_le_two_pow, h8, Nat.mul_div_cancel_left _ (by decide)]
@@ -267,7 +274,7 @@ theorem bOk_big {x : BitVec 64} (h15 : 15 ≤ x.toNat) (h61 : x.toNat ≤ 230584
 private theorem small_table : ∀ n : Fin 15, 1 ≤ n.val →
     ((smallB (BitVec.ofNat 64 n.val)).toNat = 4 ∨ (smallB (BitVec.ofNat 64 n.val)).toNat = 8 ∨
       (smallB (BitVec.ofNat 64 n.val)).toNat = 16) ∧
-    n.val ≤ capOf ((smallB (BitVec.ofNat 64 n.val)).toNat - 1) := by
+    n.val ≤ capOf ((smallB (BitVec.ofNat 64 n.val)).toNat - 1) ∧ (smallB (BitVec.ofNat 64 n.val)).toNat ≤ 16 * n.val := by
   decide +kernel
 
 /-- **The bucket count for `1 ≤ x < 15`** holds `x` entries. -/

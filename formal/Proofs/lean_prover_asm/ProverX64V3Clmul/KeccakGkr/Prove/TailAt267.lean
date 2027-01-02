@@ -33,7 +33,7 @@ open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-! ## The model's values -/
 

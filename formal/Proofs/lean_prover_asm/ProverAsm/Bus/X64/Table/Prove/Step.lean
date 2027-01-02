@@ -43,11 +43,11 @@ def Stretch [Host] (k i : Nat) (P : MachineData → Prop) (Q : MachineState → 
   ∀ m, P m → Eventually (step1 Host.exe) (fun st ↦ Q st ∨ TableRefused k ⟨m, Host.addrOf (k + i)⟩ st) ⟨m, Host.addrOf (k + i)⟩
 
 /-- **What a cut keeps of the call `c`**, RSP `f` below the entry's, with the blocks `own`. -/
-abbrev KeptC [Kraken.Labels] (c : TCall) (f : Nat) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (own : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
+abbrev KeptC [Host] (c : TCall) (f : Nat) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (own : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
   KeptAt c.rt c.S c.σ c.T c.pool c.wp c.tb c.cell c.sc f c.a.ps.proofBlock (c.a.written c.m0) c.m0 σ' lines own m
 
 /-- The entry, for the steps of the kit. -/
-abbrev HomeC [Kraken.Labels] (c : TCall) : Prop := Home c.rt c.S c.σ c.T c.pool c.wp c.tb c.cell c.sc c.a.ps.proofBlock (ownWrites c) (c.a.written c.m0) c.m0
+abbrev HomeC [Host] (c : TCall) : Prop := Home c.rt c.S c.σ c.T c.pool c.wp c.tb c.cell c.sc c.a.ps.proofBlock (ownWrites c) (c.a.written c.m0) c.m0
 
 /-- **What a step leaves as it was**, from `m` to `m'`: RBP, the frame but for the ranges `L`, the blocks `bs`, and the regions `W`. -/
 structure StayW (c : TCall) (W : List (BitVec 64 × Nat)) (L : List (Nat × Nat)) (bs : List (BitVec 64 × Nat)) (m m' : MachineData) : Prop where
@@ -109,7 +109,7 @@ theorem WordsZ.stay (h : WordsZ c m) (s : StayW c W L bs m m') (hc : clearAll L 
 
 theorem Words1.stay {P : Ptrs} (h : Words1 c P m) (s : StayW c W L bs m m') (hc : clearAll L [1344, 1352, 1360, 1280, 1288, 312, 1264, 1904] = true := by decide) : Words1 c P m' :=
   ⟨⟨s.word hc (by decide) h.tables.1, s.word hc (by decide) h.tables.2.1, s.word hc (by decide) h.tables.2.2⟩, ⟨s.word hc (by decide) h.eqr.1, s.word hc (by decide) h.eqr.2⟩,
-    ⟨s.word hc (by decide) h.chi.1, s.word hc (by decide) h.chi.2⟩, s.word hc (by decide) h.limit⟩
+    ⟨s.word hc (by decide) h.chi.1, s.word hc (by decide) h.chi.2⟩, s.word hc (by decide) h.limit, h.align⟩
 
 theorem Words2.stay [Kraken.Labels] (h : Words2 c m) (s : StayW c W L bs m m') (hc : clearAll L [88, 1912, 1920] = true := by decide) (hz : clearAll L [1712, 672] = true := by decide) : Words2 c m' :=
   ⟨s.word hc (by decide) h.inTask, s.word hc (by decide) h.fs, s.word hc (by decide) h.last, h.zeta.stay s hz⟩
@@ -338,7 +338,7 @@ theorem refused_malloc {i : Nat} (hi : i ∈ [33, 1211, 5077, 5399]) (hx : Refus
   refused_of (malloc_sites i hi) rfl hx ha
 
 /-- The machine is at `handle_error` with a layout. -/
-theorem refused_raw (hpc : st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error") (h0 : reg st.data .rdi ≠ 0) : RefusedExit st := .inl ⟨hpc, h0⟩
+theorem refused_raw (hpc : st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error") (h0 : reg st.data .rdi ≠ 0) (hr : Host.refuses) : RefusedExit st := .inl ⟨hpc, h0, hr⟩
 
 end
 

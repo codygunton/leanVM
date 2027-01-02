@@ -31,7 +31,7 @@ open LeanVM.Parameters (K)
 @[expose] public section
 
 /-- **The registers `ks` of `m` as the leaf state `E` has them**, in `env`. -/
-def RegsAt [Kraken.Labels] (E : SState) (env : Env) (ks : List Reg64) (m : MachineData) : Prop :=
+def RegsAt [Host] (E : SState) (env : Env) (ks : List Reg64) (m : MachineData) : Prop :=
   ∀ r ∈ ks, ∀ v, E.reg r = some v → reg m r = v.eval env
 
 /-- The cache has no items (the segment's `216`). -/
@@ -65,7 +65,7 @@ theorem leC_core (e : Nat) :
   simp only [Bool.or_eq_true, decide_eq_true_eq]
   omega
 
-variable [Kraken.Labels]
+variable [Host]
 
 section
 variable {env : Env} {x : Sym} {e : Nat}

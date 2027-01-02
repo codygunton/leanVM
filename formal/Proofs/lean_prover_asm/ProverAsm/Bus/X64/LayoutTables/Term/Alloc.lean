@@ -43,7 +43,7 @@ def GhostsKept (σ : List (Nat × Sym)) (ex : List Nat) (js : List Nat) : Bool :
   js.all fun j => !ex.contains j && (σ.lookup j).isNone
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The blocks the function allocated**: the direction flag clear, `xs` as at the entry, the ghosts `fix`
 at their values, and the runtime at some `σ`, its live blocks `bs` then the entry's, each handed out during
@@ -61,7 +61,7 @@ def AllocdPost (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (xs : List (Bit
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ KeptXs xs m0 d ∧ (∀ p ∈ fix, g p.1 = p.2) ∧ ∃ σ, RtOk rt σ0 m0 σ d ∧
     (∀ b ∈ bs, g b.1 ≠ 0 ∧ (g b.1).toNat % 8 = 0 ∧ NewBlk σ0 m0 σ d (g b.1) b.2) ∧
-    ((g j = 0 ∧ σ.live = blkLive bs g ++ σ0.live) ∨
+    ((g j = 0 ∧ σ.live = blkLive bs g ++ σ0.live ∧ Host.refuses) ∨
       (g j ≠ 0 ∧ σ.live = (g j, n) :: (blkLive bs g ++ σ0.live) ∧ NewBlk σ0 m0 σ d (g j) n ∧
         (g j).toNat % 8 = 0))
 
@@ -308,8 +308,8 @@ theorem malloc_call_of_rt {Rel : BitVec 64 → Prop} (hRl0 : ∀ a, σ0.own a �
   · have hj : gC σs [(.rax, j)] [] (c.envAt k g st.data) st2.data j = reg st2.data .rax := by
       simp only [gC, List.find?, beq_self_eq_true]
     rw [hj, blkLive_ghosts hgk]
-    rcases hal2.2 with ⟨h0, hl2⟩ | ⟨h0, hH, hal8, hl2⟩
-    · exact .inl ⟨h0, by rw [hl2, hl0]⟩
+    rcases hal2.2 with ⟨h0, hl2, hrf⟩ | ⟨h0, hH, hal8, hl2⟩
+    · exact .inl ⟨h0, by rw [hl2, hl0], hrf⟩
     · rw [hdi] at hl2 hH hal8
       exact .inr ⟨h0, by rw [hl2, hl0], newBlk_of_handed_rt hk0s hrt1.2 hH, hal8 3 (by decide) (by simpa using h8)⟩
 

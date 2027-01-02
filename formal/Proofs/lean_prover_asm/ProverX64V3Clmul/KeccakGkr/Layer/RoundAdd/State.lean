@@ -28,7 +28,7 @@ open ProverX64V3Clmul.Trace (writesIn get?_of_unwritten eval_load wordAt_of_byte
 @[expose] public section
 
 /-- The precondition of `AddSpecR`. -/
-structure AP [Kraken.Labels] (Rd Wr : BitVec 64 → Prop) (S : Nat) (A : Args) (F : PowerField) (tb : ℕ → ℕ → Limbs)
+structure AP [Host] (Rd Wr : BitVec 64 → Prop) (S : Nat) (A : Args) (F : PowerField) (tb : ℕ → ℕ → Limbs)
     (a c : ℕ → ℕ) (t : Fin 4 → ℕ → ℕ) (sums : Fin 8 → ℕ → ℕ) (eq : F192) (m : MachineData) : Prop where
   stk : StackOk m (S + addFrame)
   df : m.df = false
@@ -161,7 +161,7 @@ theorem fE_in (hf : ∀ i < f.2, Rd (f.1 + BitVec.ofNat 64 i) ∧ Wr (f.1 + BitV
     exact ⟨(hrs _ (List.mem_of_getElem? hr)).rd i hi, fun h ↦ absurd (hro r' (List.getElem?_eq_some_iff.mp hr).1) h⟩
 
 /-- What a walk that writes region `0` at the offsets `ws` leaves. -/
-theorem fE_same [Kraken.Labels] {b : BitVec 64} {N : Nat} {S : SState} {m' : MachineData} {ws : List (Nat × Nat)}
+theorem fE_same [Host] {b : BitVec 64} {N : Nat} {S : SState} {m' : MachineData} {ws : List (Nat × Nat)}
     (hm : Match (fE m (b, N) rs ro ret vars) S m') (hwf : (fE m (b, N) rs ro ret vars).WFRo) (hw : writesIn [0] S = true)
     (hk : keepsOff 0 N ws S.mem = true) :
     SameOutside m.dmem m'.dmem fun p ↦ ∃ o < N, p = b + BitVec.ofNat 64 o ∧ ∃ ab ∈ ws, ab.1 ≤ o ∧ o < ab.2 := by
@@ -175,12 +175,12 @@ theorem fE_same [Kraken.Labels] {b : BitVec 64} {N : Nat} {S : SState} {m' : Mac
       rw [List.mem_singleton] at hr; subst hr; cases hb; exact hin h
 
 /-- A word that a walk writes in region `0`. -/
-theorem put_word [Kraken.Labels] {env : Env} {S : SState} {m' : MachineData} {b : BitVec 64} {N : Nat} (hm : Match env S m')
+theorem put_word [Host] {env : Env} {S : SState} {m' : MachineData} {b : BitVec 64} {N : Nat} (hm : Match env S m')
     (hb : env.regions[0]? = some (b, N)) {ws : List (Nat × Sym)} (h : putsW ws S = true) {p : Nat × Sym} (hp : p ∈ ws)
     (hN : p.1 + 8 ≤ N) : WordAt m'.dmem (b + BitVec.ofNat 64 p.1) 8 (p.2.eval env).toNat :=
   wordAt_of_bytesAt (hm.bytesAt_write hb hN (wroteAt_get (List.all_eq_true.mp h p hp)))
 
-theorem regs_get [Kraken.Labels] {env : Env} {S : SState} {m' : MachineData} (hm : Match env S m') {rs : List (Reg64 × Sym)}
+theorem regs_get [Host] {env : Env} {S : SState} {m' : MachineData} (hm : Match env S m') {rs : List (Reg64 × Sym)}
     (h : regsAre rs S = true) {p : Reg64 × Sym} (hp : p ∈ rs) : reg m' p.1 = p.2.eval env :=
   hm.regs _ _ (of_decide_eq_true (List.all_eq_true.mp h p hp))
 
@@ -188,11 +188,11 @@ theorem lookup_mem {r : Reg64} {v : Sym} {l : List (Reg64 × Sym)} (h : l.lookup
   lookup_of_allOf (P := fun a b ↦ (a, b) ∈ l) (fun _ _ ↦ Reg64.eq_of_beq) (allOf_of_forall fun _ hx ↦ hx) h
 
 /-- The register `r`'s value by its entry of the list. -/
-theorem reg_at [Kraken.Labels] {env : Env} {S : SState} {m' : MachineData} (hm : Match env S m') {rs : List (Reg64 × Sym)}
+theorem reg_at [Host] {env : Env} {S : SState} {m' : MachineData} (hm : Match env S m') {rs : List (Reg64 × Sym)}
     (h : regsAre rs S = true) {r : Reg64} {v : Sym} (hl : rs.lookup r = some v) : reg m' r = v.eval env :=
   regs_get hm h (p := (r, v)) (lookup_mem hl)
 
-theorem keep_get [Kraken.Labels] {env : Env} {S : SState} {m' : MachineData} (hm : Match env S m') {rs : List Reg64}
+theorem keep_get [Host] {env : Env} {S : SState} {m' : MachineData} (hm : Match env S m') {rs : List Reg64}
     (h : keepRs rs S = true) {r : Reg64} (hr : r ∈ rs) : reg m' r = env.regs r :=
   hm.regs _ _ (of_decide_eq_true (List.all_eq_true.mp h r hr))
 
@@ -201,7 +201,7 @@ end
 /-! ## The state's steps -/
 
 section
-variable [Kraken.Labels] {Rd Wr : BitVec 64 → Prop} {S : Nat} {A : Args} {F : PowerField} {tb : ℕ → ℕ → Limbs} {a c : ℕ → ℕ}
+variable [Host] {Rd Wr : BitVec 64 → Prop} {S : Nat} {A : Args} {F : PowerField} {tb : ℕ → ℕ → Limbs} {a c : ℕ → ℕ}
   {t : Fin 4 → ℕ → ℕ} {sums : Fin 8 → ℕ → ℕ} {eq : F192} {m0 d d' : MachineData}
 
 theorem AP.of (h : AddPre S A F tb a c t sums eq m0) (h1 : ∀ r ∈ (A.sp, 576) :: A.reads, ∀ q, InRange r.1 r.2 q → Rd q)

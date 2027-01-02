@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.KeccakGkr.ProveLayer.SiteEnd
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.FoldsInl
 public import ProverX64V3Clmul.KeccakGkr.Layer.Slot
+public import ProverAsm.Runtime.X64.CauseDispatch
 
 /-!
 # A dispatch of `prove_layer` whose claims fill their workers' slots (x86-64)
@@ -33,7 +34,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **The site's walks and their checks.** -/
-structure SiteKit [Kraken.Labels] (K : DispSite) where
+structure SiteKit [Host] (K : DispSite) where
   D : DispCode code K
   I : InlCode code K D.rs
   C : SiteCert
@@ -61,17 +62,24 @@ structure SiteLib [Host] (c : LCall) (S : Nat) : Prop where
   lone : LoneLib c.rt (c.X.tbs 0)
 
 /-- **Where a job's bytes may be**: in the frame from `16` on, off the site's slots; among those that the run may write; among those that the call only reads. -/
-def SiteG [Kraken.Labels] (K : DispSite) (c : LCall) (bl : List Region) (x : BitVec 64) : Prop :=
+def SiteG [Host] (K : DispSite) (c : LCall) (bl : List Region) (x : BitVec 64) : Prop :=
   (∃ o, 16 ≤ o ∧ o < 74480 ∧ (∀ s ∈ K.slots, o < s.1 ∨ s.1 + s.2.1 ≤ o) ∧ x = c.l + BitVec.ofNat 64 o) ∨ Ours c bl x ∨ RoB c x
 
+/-- The claims' walk on slots for each cause of a refused request, with some number of segments. -/
+abbrev EachRun [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (job : Job) (cell : BitVec 64) (J : BitVec 64 → Prop) (K : Slots) (R W : Claim → BitVec 64 → Prop)
+    (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (e : DataMem) (stop : MachineState → Prop) : Prop :=
+  EachCause (fun h s ↦ ∃ N, @ClaimRunSlots h rt S T tbs True job cell J K R W Q N s e) stop
+
 /-- **The job at the head** `d0`, for `n` tasks on the slots `W`: its bytes `J`, of which the claims read `R` and write `Bf`; in each memory that has the bytes `SiteG` as at the head, the slots are empty and the claims' walk ends at its return or at a refused allocation
-among `calls`. Claim `cl` writes the bytes `O cl` of the output, and leaves `Q cl` there. -/
+among `calls` (`each`: for each cause of a refused request, as the pool's contract asks). Claim `cl` writes the bytes `O cl` of the output, and leaves `Q cl` there. -/
 structure SiteJob [Host] {α : Type} (K : DispSite) (c : LCall) (bl : List Region) (d0 : MachineData) (n S : Nat) (W : WSlot α) (J R Bf : BitVec 64 → Prop)
     (O : Claim → BitVec 64 → Prop) (Q : Claim → DataMem → Prop) (calls : List LibSite) : Prop where
   lt : n < 2 ^ 48
   ok : ∀ e : DataMem, (∀ x, SiteG K c bl x → e.get? x = d0.dmem.get? x) → W.Ok c.X.T n J R O Q e
   run : ∃ N : Claim → Nat, ∀ e : DataMem, (∀ x, SiteG K c bl x → e.get? x = d0.dmem.get? x) →
     ClaimRunSlots c.rt S c.X.T c.X.tbs True (K.job c.dc n) c.X.cell J W.slots (fun _ ↦ R) (W.Wr O) (fun cl _ ↦ Q cl) N (ClaimNull calls) e
+  each : ∀ e : DataMem, (∀ x, SiteG K c bl x → e.get? x = d0.dmem.get? x) →
+    EachRun c.rt S c.X.T c.X.tbs (K.job c.dc n) c.X.cell J W.slots (fun _ ↦ R) (W.Wr O) (fun cl _ ↦ Q cl) e (ClaimNull calls)
   reads : ∀ x, R x → J x
   src : ∀ x, J x → SiteG K c bl x
   line : ∀ w < c.X.T, ∀ x, W.Line w x → Bf x
@@ -81,7 +89,7 @@ structure SiteJob [Host] {α : Type} (K : DispSite) (c : LCall) (bl : List Regio
 
 /-- **The workers' slots after the claims `cs`** in the memory `d`, for the runtime `σ'` and the scratch lines `lines'` there: worker `w`'s slot is as its claims leave it; its blocks
 are live, come from what the runtime could hand out at the head's `d0`, and are neither another slot's nor a scratch line. -/
-structure SlotsAt [Kraken.Labels] {α : Type} (c : LCall) (W : WSlot α) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (d0 : DataMem) (n : Nat) (σ' : RtState) (lines' : Nat → BitVec 64 × Nat) (cs : List Claim)
+structure SlotsAt [Host] {α : Type} (c : LCall) (W : WSlot α) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (d0 : DataMem) (n : Nat) (σ' : RtState) (lines' : Nat → BitVec 64 × Nat) (cs : List Claim)
     (d : DataMem) : Prop where
   tiles : Tiles c.X.T 0 n cs
   after : ∀ w < c.X.T, W.After w (cs.filter (·.worker == w)) d
@@ -103,7 +111,7 @@ structure JobEnd [Host] {α : Type} (K : DispSite) (k : Nat) (c : LCall) (W : WS
 
 /-- **At the closure's entry**, called by the site with `S` bytes of stack, the head's data `d0`: the job's bytes as at the head, and none of them, of the stack and of the thread's own words the runtime's
 or each other's. -/
-structure InlPre [Kraken.Labels] (K : DispSite) (c : LCall) (bl : List Region) (J : BitVec 64 → Prop) (d0 : MachineData) (S : Nat) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData) : Prop where
+structure InlPre [Host] (K : DispSite) (c : LCall) (bl : List Region) (J : BitVec 64 → Prop) (d0 : MachineData) (S : Nat) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData) : Prop where
   read : ∀ x, SiteG K c bl x → m.dmem.get? x = d0.dmem.get? x
   kept : Kept d0.dmem m.dmem
   job : ∀ x, J x → (m.dmem.get? x).isSome ∧ ¬σc.own x ∧ GotApart x 1 ∧ ¬scratchRet m S x
@@ -114,7 +122,7 @@ structure InlPre [Kraken.Labels] (K : DispSite) (c : LCall) (bl : List Region) (
   num : ∀ x, Num (c.X.tbs 0) x → ¬σc.own x ∧ (m.dmem.get? x).isSome ∧ ¬J x ∧ ¬scratchRet m S x
 
 /-- **What the one thread did of the job itself**, from the memory of `m` to that of `d`: the bytes `Z` of its stack, the output, and what the runtime could hand out. -/
-structure InlEff [Kraken.Labels] {α : Type} (c : LCall) (W : WSlot α) (Bf : BitVec 64 → Prop) (Q : Claim → DataMem → Prop) (n : Nat) (Z : BitVec 64 → Prop) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData)
+structure InlEff [Host] {α : Type} (c : LCall) (W : WSlot α) (Bf : BitVec 64 → Prop) (Q : Claim → DataMem → Prop) (n : Nat) (Z : BitVec 64 → Prop) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData)
     (σ' : RtState) (cs : List Claim) (d : MachineData) : Prop where
   step : RtStep c.rt c.X.T c.X.tbs c.X.off σc lines σ' lines m d
   kept : KeptOff (RtMem σc c.X.T lines m.dmem) m.dmem d.dmem
@@ -123,7 +131,7 @@ structure InlEff [Kraken.Labels] {α : Type} (c : LCall) (W : WSlot α) (Bf : Bi
   post : ∀ cl ∈ cs, Q cl d.dmem
 
 /-- **The closure's return** `s`, called with `m`: what one claim on all tasks does alone. -/
-structure InlRet [Kraken.Labels] {α : Type} (c : LCall) (W : WSlot α) (Bf : BitVec 64 → Prop) (Q : Claim → DataMem → Prop) (n S : Nat) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData) (σ' : RtState)
+structure InlRet [Host] {α : Type} (c : LCall) (W : WSlot α) (Bf : BitVec 64 → Prop) (Q : Claim → DataMem → Prop) (n S : Nat) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData) (σ' : RtState)
     (s : MachineState) : Prop extends InlEff c W Bf Q n (scratchRet m S) σc lines m σ' [⟨0, n, 0⟩] s.data where
   pc : s.pc = retOf m
   rsp : rspOf s.data = rspOf m + 8#64
@@ -146,9 +154,8 @@ theorem LRun.fixed_rt (h : LRun c lines bl sp' pf' pv σc d0) {x : BitVec 64} (h
   · exact not_isNone_of_isSome (h.disp.mapped x hS) hx
   · exact h.disp.linesApart i hi x hx hf
 
-omit [Host] in
 /-- The slots across what leaves their bytes alone. -/
-theorem SlotsAt.move [Kraken.Labels] (hS : SlotsAt c W σc lines d1 n σ' lines' cs d2) {e : DataMem} (ok : W.Ok c.X.T n J R O Q e) {d3 : DataMem}
+theorem SlotsAt.move (hS : SlotsAt c W σc lines d1 n σ' lines' cs d2) {e : DataMem} (ok : W.Ok c.X.T n J R O Q e) {d3 : DataMem}
     (h : ∀ w < c.X.T, ∀ x, W.Line w x ∨ (∃ b ∈ W.slots.H w d2, InRange b.1 b.2 x) → d3.get? x = d2.get? x) : SlotsAt c W σc lines d1 n σ' lines' cs d3 := by
   have hH : ∀ w < c.X.T, W.slots.H w d3 = W.slots.H w d2 := fun w hw ↦ ok.held w _ _ fun x hx ↦ h w hw x (.inl hx)
   refine ⟨hS.tiles, fun w hw ↦ ok.use.keep w _ _ _ (hS.after w hw) fun x hx ↦ h w hw x (hx.imp_right fun hx ↦ hx), fun w hw b hb ↦ ?_, fun w hw b hb ↦ ?_⟩
@@ -190,8 +197,7 @@ theorem job_pool (P : SiteKit K) (hp : Placed code k) (he : LEntry c) (hK : Site
     rcases Nat.eq_zero_or_pos w with rfl | h0
     · exact hdisp.cellE ▸ L.cellNw
     · exact (HP.E.shared.2.2.2.2.2 hT).2.1.2 w h0 hw
-  obtain ⟨N, hrun⟩ := j.run
-  refine Eventually.bind (ClaimRunSlots.dispatch L.drain DA (hrun _ hag) ok.use (fun stk mem ↦ ?_) (L.hole σc _ OF.rtV) fun _ ↦ hids) fun st2 h2 ↦ h2.elim (fun h ↦ .done _ (.inl h)) ?_
+  refine Eventually.bind (ClaimRunSlots.dispatch_some L.drain DA (j.each _ hag) ok.use (fun stk mem ↦ ?_) (L.hole σc _ OF.rtV) fun _ ↦ hids) fun st2 h2 ↦ h2.elim (fun h ↦ .done _ (.inl h)) ?_
   · exact ⟨fun x hx ↦ OF.memV.keep.kept x (hsrc (j.src x hx)).map, fun x hx ↦ (hsrc (j.src x hx)).off hK he hr hT L.stack HP OF (P.C.wait c.X.p m).Slot stk mem, fun _ x _ hx ↦ .inl (j.reads x hx),
       fun cl x hcl hx ↦ ⟨(j.out x (j.wr cl x hcl hx)).1, SiteByte.fixedO hK he L.free hr hT OF (j.out x (j.wr cl x hcl hx)).2 (fun _ ↦ SiteCert.noSlot) stk mem⟩⟩
   rintro ⟨p1, p2, p3, γ, hSR⟩

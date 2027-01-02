@@ -35,14 +35,14 @@ open ProverAsm.Contract.Layout.FillJobKeccak (code frameSize bufOff keep regs Fr
 @[expose] public section
 
 /-- A fact table that is `preFact` before the rows (`preCuts`, `cK`, `cKr`). -/
-def FactOk [Kraken.Labels] (fact : Job → Nat → (Nat → BitVec 64) → MachineData → Prop) : Prop :=
+def FactOk [Host] (fact : Job → Nat → (Nat → BitVec 64) → MachineData → Prop) : Prop :=
   ∀ J n, n < 102 → fact J n = preFact J n
 
 /-- The ghosts an edge keeps: ghost 17 (the frame's base) and the start's (`keepG`). -/
 def keepOk (σ : List (Nat × Sym)) : Bool := svKeep σ (17 :: keepG)
 
 /-- An edge's ghost of `l` is the ghost before. -/
-theorem gOf_svKeep [Kraken.Labels] {σ : List (Nat × Sym)} {l : List Nat} (h : svKeep σ l = true) {env : Env} {x : Nat}
+theorem gOf_svKeep [Host] {σ : List (Nat × Sym)} {l : List Nat} (h : svKeep σ l = true) {env : Env} {x : Nat}
     (hx : x ∈ l) : gOf σ env x = env.vars x :=
   gOf_of_sv (beq_iff_eq.mp (List.all_eq_true.mp h x hx))
 
@@ -58,7 +58,7 @@ theorem writesWithin_nil {S : SState} (h : S.mem = []) (l : List (Nat × Nat × 
   simp [writesWithin, h]
 
 /-- **The start's guard**, `RCX ≤ R15` (unsigned). -/
-theorem c0Cond_eval [Kraken.Labels] {E : Env} {a b : Nat} (ha : (E.vars 101).toNat = a) (hb : (E.vars 115).toNat = b) :
+theorem c0Cond_eval [Host] {E : Env} {a b : Nat} (ha : (E.vars 101).toNat = a) (hb : (E.vars 115).toNat = b) :
     (SBool.or (.cmp .ult .W64 (.var 101) (.var 115)) (.cmp .eq .W64 (.var 101) (.var 115))).eval E = decide (a ≤ b) :=
         by
   simp only [SBool.eval, CmpOp.apply, Sym.eval, low_W64, BitVec.ult, ha, hb]
@@ -71,7 +71,7 @@ theorem c0Cond_eval [Kraken.Labels] {E : Env} {a b : Nat} (ha : (E.vars 101).toN
       simp [e, Nat.not_lt.mpr h, Nat.not_le.mpr h']
 
 /-- **The block's rows** as the start computes them: `min (RCX - R15) R14`, `R15 < RCX`. -/
-theorem nS_eval [Kraken.Labels] {E : Env} {a b c : Nat} (ha : (E.vars 101).toNat = a) (hb : (E.vars 115).toNat = b)
+theorem nS_eval [Host] {E : Env} {a b c : Nat} (ha : (E.vars 101).toNat = a) (hb : (E.vars 115).toNat = b)
     (hc : (E.vars 114).toNat = c) (hba : b < a) : nS.eval E = BitVec.ofNat 64 (min (a - b) c) := by
   have hle : E.vars 115 ≤ E.vars 101 := by rw [BitVec.le_def, ha, hb]; exact Nat.le_of_lt hba
   have hs : (E.vars 101 - E.vars 115).toNat = a - b := by rw [BitVec.toNat_sub_of_le hle, ha, hb]

@@ -27,7 +27,7 @@ variable {Stp : MachineState → Prop}
 theorem frameCut_pk : FrameCut pk := ⟨rfl, fun q hq => by simpa [pk] using hq⟩
 
 /-- The limit's low 32 bits, the limit. -/
-theorem ev_trunc32 [Kraken.Labels] {E : Env} {a : Sym} {ℓ : Nat} (ha : a.eval E = BitVec.ofNat 64 ℓ)
+theorem ev_trunc32 [Host] {E : Env} {a : Sym} {ℓ : Nat} (ha : a.eval E = BitVec.ofNat 64 ℓ)
     (hℓ : ℓ < 2 ^ 32) : (Sym.un .trunc .W32 a).eval E = BitVec.ofNat 64 ℓ := by
   show UnOp.apply .trunc .W32 (a.eval E) = _
   rw [ha]

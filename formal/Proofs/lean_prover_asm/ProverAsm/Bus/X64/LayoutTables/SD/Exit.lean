@@ -7,6 +7,7 @@ import Elf.X64.Sym.Cfg.RtPost
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutTables.SD.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.FlushesStateDerived
+import ProverAsm.Heavy
 
 /-!
 # `state_derived` meets its contract
@@ -552,9 +553,7 @@ theorem state_derived_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hpair
 
 end
 
-/-- info: 'ProverAsm.Bus.X64.LayoutTables.SD.state_derived_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms state_derived_spec
+#guard_axioms state_derived_spec
 
 end
 

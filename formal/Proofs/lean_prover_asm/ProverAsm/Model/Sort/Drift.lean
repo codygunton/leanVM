@@ -108,7 +108,7 @@ theorem lim_lit : ∀ b < 64, (BinOp.apply .xor .W32 (BinOp.apply .add .W32
   decide +kernel
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- `bsr` of a nonzero value: its base-2 logarithm, whatever the fallback. -/
 theorem bsrS_eval {x y : Sym} (hx : x.eval E ≠ 0) :

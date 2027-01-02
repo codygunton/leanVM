@@ -27,7 +27,7 @@ open LeanVM.Parameters (E)
 @[expose] public section
 
 section
-variable [Kraken.Labels] (x : Ctx)
+variable [Host] (x : Ctx)
 
 /-- The task of the ghosts `g`. -/
 abbrev tk (g : Nat → BitVec 64) : Nat := (g 22).toNat
@@ -114,7 +114,7 @@ end
 
 /-! ## The context's ghosts -/
 
-theorem BlockCtx.congr [Kraken.Labels] {x : Ctx} {g g' : Nat → BitVec 64} {ci j : Nat}
+theorem BlockCtx.congr [Host] {x : Ctx} {g g' : Nat → BitVec 64} {ci j : Nat}
     (h : BlockCtx x g ci j) (hg : KeepCtx g g') : BlockCtx x g' ci j := by
   have e : ∀ i, (i < 35 ∨ 80 < i) → g' i = g i := hg
   obtain ⟨⟨f20, f21, f81⟩, ⟨ht1, ht2, f22, f23⟩, ⟨f24, f25, f82, f26, f83, f27, f86, f28, f29, hci⟩,
@@ -131,7 +131,7 @@ theorem BlockCtx.congr [Kraken.Labels] {x : Ctx} {g g' : Nat → BitVec 64} {ci 
     ⟨hj, (e 31 (by decide)).trans f31, (e 85 (by decide)).trans f85, (e 32 (by decide)).trans f32⟩⟩
 
 /-- The ghosts after a call whose results and `σ` are ghosts from `35` to `80`. -/
-theorem keep_gC [Kraken.Labels] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {env : Env}
+theorem keep_gC [Host] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {env : Env}
     {d : MachineData} (hσ : ∀ j ∈ σ.map Prod.fst, 35 ≤ j ∧ j ≤ 80)
     (hres : ∀ j ∈ res.map Prod.snd, 35 ≤ j ∧ j ≤ 80) : KeepCtx env.vars (gC σ res [] env d) := by
   intro j hj
@@ -146,7 +146,7 @@ theorem keep_gC [Kraken.Labels] {σ : List (Nat × Sym)} {res : List (Reg64 × N
       omega
 
 /-- The ghosts after an edge whose `σ` is of ghosts from `35` to `80`. -/
-theorem keep_gOf [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env}
+theorem keep_gOf [Host] {σ : List (Nat × Sym)} {env : Env}
     (hσ : ∀ j ∈ σ.map Prod.fst, 35 ≤ j ∧ j ≤ 80) : KeepCtx env.vars (gOf σ env) := by
   intro j hj
   cases hl : σ.lookup j with

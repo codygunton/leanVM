@@ -94,7 +94,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {A : LiftPatternsAt} {T : Tms} {a : List E} {c : Claim} {m : MachineData} {S : Nat}
+variable [Host] {A : LiftPatternsAt} {T : Tms} {a : List E} {c : Claim} {m : MachineData} {S : Nat}
 
 /-- **The numbers of block `t` of the claim.** -/
 theorem nums (h : Ok L.F (Xc A T a c m S)) {t : Nat} (ht : t < c.stop) :

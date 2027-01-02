@@ -32,7 +32,7 @@ set_option Elab.async false
 
 /-- After a fill: ghost 221 is the program's buffer, `filled` (226) the column count (222); the padding row's block is
 S4's own. -/
-abbrev DoneS [Kraken.Labels] (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (t : Nat)
+abbrev DoneS [Host] (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (t : Nat)
     (fr : List (BitVec 64 × Nat)) :
     (Nat → BitVec 64 × Nat) → BufAddrs → Bufs → RtState → (Nat → BitVec 64) → MachineData → Prop :=
   fun l ba bP σ g _ ↦ g 221 = progB m0 ∧ g 226 = g 222 ∧ OwnB σ0 T sc m0 fr l ba bP σ g (g 224, rowBytes t)
@@ -350,7 +350,7 @@ theorem sg_fill (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuild
 
 omit [Host] in
 /-- **The table's columns are among the windows**: the bound checks before a fill never fail. -/
-theorem slice_dead [Kraken.Labels] {env : Env} (ht : t < 6) (h : (env.vars 222).toNat = (kindOf t).nCommittedColumns)
+theorem slice_dead [Host] {env : Env} (ht : t < 6) (h : (env.vars 222).toNat = (kindOf t).nCommittedColumns)
     {cs : List (SBool × Bool)} (hr : rfT t 2076 cs = true) (hc : CondsOk env cs) : False := by
   have hb : columnBases.getD t 0 + (kindOf t).nCommittedColumns ≤ 210 := by
     rcases (show t = 0 ∨ t = 1 ∨ t = 2 ∨ t = 3 ∨ t = 4 ∨ t = 5 by omega) with rfl | rfl | rfl | rfl | rfl | rfl <;>

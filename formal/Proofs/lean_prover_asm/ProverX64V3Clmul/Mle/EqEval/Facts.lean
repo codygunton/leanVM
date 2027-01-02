@@ -52,7 +52,7 @@ theorem ofE_toE (a : F192) : ProverAsm.Mle.F192.ofE a.toE = a := rfl
 theorem ofNat_toNat_eq (x : BitVec 64) : BitVec.ofNat 64 x.toNat = x := by simp
 
 /-- `n` bytes of an environment's region, as the runtime's word. -/
-theorem load_eq_wordOf' [Kraken.Labels] (env : Env) (r off n : Nat) :
+theorem load_eq_wordOf' [Host] (env : Env) (r off n : Nat) :
     env.load r off n =
       BitVec.ofNat 64 (wordOf env.mem0 (env.base r + BitVec.ofNat 64 off) n) := by
   have ha : ∀ i, env.base r + BitVec.ofNat 64 (off + i) =
@@ -62,7 +62,7 @@ theorem load_eq_wordOf' [Kraken.Labels] (env : Env) (r off n : Nat) :
     wordOf]
   simp only [ha]
 
-theorem load_of_wordAt' [Kraken.Labels] {env : Env} {r off n v : Nat}
+theorem load_of_wordAt' [Host] {env : Env} {r off n v : Nat}
     (h : WordAt env.mem0 (env.base r + BitVec.ofNat 64 off) n v) :
     env.load r off n = BitVec.ofNat 64 v := by
   rw [load_eq_wordOf', h.2]
@@ -79,7 +79,7 @@ theorem EAt.mapped {d : DataMem} {a : BitVec 64} {e : E} (h : EAt d a e) : Mappe
       show 16 + (i - 16) = i by omega] at this
 
 /-- An element's limbs, as an environment whose region `q` is at it loads them. -/
-theorem EAt.loads [Kraken.Labels] {env : Env} {q : Nat} {e : E}
+theorem EAt.loads [Host] {env : Env} {q : Nat} {e : E}
     (h : EAt env.mem0 (env.base q) e) :
     env.load q 0 8 = (ProverAsm.Mle.F192.ofE e).c0 ∧ env.load q 8 8 = (ProverAsm.Mle.F192.ofE e).c1 ∧
       env.load q 16 8 = (ProverAsm.Mle.F192.ofE e).c2 := by

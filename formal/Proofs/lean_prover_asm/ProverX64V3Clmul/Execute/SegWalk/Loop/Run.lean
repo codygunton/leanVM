@@ -244,7 +244,7 @@ theorem Pass.walk_err (pass : Pass c a s0) {e : ProverAsm.Model.Execute.ExecErro
   pass.rel.2 _ (Walk.fail pass.head pass.notReached hy)
 
 /-- **The room at the head of a pass**: for its hints' looks and its instruction, and the Keccak steps' list is short, if the run needs it. -/
-theorem Pass.roomAt [Kraken.Labels] {E : RunCfg} (pass : Pass c a s0) (hCI : CallIn E c a) :
+theorem Pass.roomAt [Host] {E : RunCfg} (pass : Pass c a s0) (hCI : CallIn E c a) :
     Room E s0.mem (c.plan.readsAt s0.r.pc + 6) 64 ∧ (AnyStop E ∨ s0.ks.size ≤ maxSteps) :=
   ⟨hCI.room.imp_right fun h ↦ (h _ pass.rel.1 pass.head pass.lim).1, hCI.room.imp_right fun h ↦ (h _ pass.rel.1 pass.head pass.lim).2⟩
 
@@ -322,7 +322,7 @@ theorem state_eta {st : MachineState} {pc : Int64} (h : st.pc = pc) : st = ⟨st
   cases st; simp only at h; subst h; rfl
 
 section
-variable [Kraken.Labels] {c : Ctx} {a : Start} {s s' : LS} {eb : List Region} {m m' : MachineData}
+variable [Host] {c : Ctx} {a : Start} {s s' : LS} {eb : List Region} {m m' : MachineData}
 
 /-- **An error off the blocks of `TABLE` built since the entry**: a step from `s` whose error
 blocks `eb` are none of `TABLE`'s new ones in the step are none of those built since the entry

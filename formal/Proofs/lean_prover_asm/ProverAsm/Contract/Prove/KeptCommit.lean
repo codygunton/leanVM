@@ -19,7 +19,7 @@ open ProverAsm.Commit.X64.Ood.Entry (Lent Quieted OodStop OodEntry proofHdr_eq)
 open LeanVM.Parameters LeanVM.Prover LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S T : Nat} {σ σ' σ3 : RtState} {pool wp cell : BitVec 64} {sc : Scratches}
+variable [Host] {rt : Runtime} {S T : Nat} {σ σ' σ3 : RtState} {pool wp cell : BitVec 64} {sc : Scratches}
   {lines : Nat → BitVec 64 × Nat} {freed bs : List (BitVec 64 × Nat)} {m m' m3 : MachineData} {q : BitVec 64}
 
 /-- **No stage from the state `m` on writes the byte `q`**, where the next stage hands the blocks `freed` back. -/

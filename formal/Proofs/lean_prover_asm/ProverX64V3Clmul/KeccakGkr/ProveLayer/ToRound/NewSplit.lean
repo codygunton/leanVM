@@ -152,7 +152,7 @@ theorem NewAt.toEval (hp : NativeRustcX64.Placed code k) (he : LEntry (a.call rt
       rw [raxZ_ev, show (oE _ (a.call rt S m0) _ _ _ _).regs .rax = _ from N4.rax] at this
       cases this
     · obtain rfl := List.mem_singleton.mp hT
-      exact refuse hp he (i := 10579) ⟨b5, W5.stop⟩ nh0Run call_3590 rfl N4.null a4.pc W5.reach
+      exact refuse hp he (i := 10579) ⟨b5, W5.stop⟩ nh0Run call_3590 rfl N4.null a4.pc W5.reach N4.why
   obtain ⟨σ4, a4⟩ := N4.at_
   generalize hV : reg s4.data .rax = V at *
   have E4 : Eff (a.call rt S m0) ((B, 442368) :: (C, 38400) :: (W, 38400) :: P.blocks a.claim.point.length) [(0, 16)] s3.data.dmem s4.data.dmem := N4.eff _ fun _ h ↦ .inl h

@@ -43,7 +43,7 @@ structure EndF (c : CC) (g : Nat → BitVec 64) (d : DataMem) (t : Nat) (hn ih :
   flag : (g 49).toNat % 256 = (numberTask (taskHints c.ls t)).2.2.toNat
 
 /-- At the task's end. -/
-def P_end [Kraken.Labels] (c : CC) (t : Nat) (cur : List Region) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P_end [Host] (c : CC) (t : Nat) (cur : List Region) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ hs hn ih, Cm c cur g d t hs (hn.block 24 ++ ih.block 4) ∧ g 29 = c.e.slots ∧ EndF c g d.dmem t hn ih
 
 end
@@ -70,7 +70,7 @@ theorem and16_nat {x : Nat} (hx : x < 2 ^ 64) : x &&& 18446744073709551600 = x /
   · simp [h4]
 
 section
-variable [Kraken.Labels] {c : CC} {cur : List Region} {g g' : Nat → BitVec 64} {t : Nat} {hs : Nat → PartHdr} {own own' : List Region}
+variable [Host] {c : CC} {cur : List Region} {g g' : Nat → BitVec 64} {t : Nat} {hs : Nat → PartHdr} {own own' : List Region}
 
 /-- **The task's state after a call** that leaves the blocks `cs'` with `rest`. -/
 theorem Cm.called {m m' : MachineData} (h : Cm c cur g m t hs own) (he : c.Entry) {cur' : List Region}
@@ -84,7 +84,7 @@ theorem Cm.called {m m' : MachineData} (h : Cm c cur g m t hs own) (he : c.Entry
       (fun q hq ↦ h2 q ((slot_num he a (Nat.lt_trans b h.hi)).2.2 q hq)) (fun q hq ↦ h1 q (.inl (he.names q hq)))
       fun q ⟨b', hb', hq⟩ ↦ h3 q ⟨b', mem_prevBlocks.mpr ⟨t', a, b, hb'⟩, hq⟩⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The part's facts stay while its bytes do. -/
 theorem EndF.agree {d d' : DataMem} {hn ih : VecHdr} (h : EndF c g d t hn ih) (h44 : g' 44 = g 44) (h49 : g' 49 = g 49)
     (hnw : ∀ b ∈ hn.block 24 ++ ih.block 4, NoWrap b.1 b.2)
@@ -134,7 +134,7 @@ theorem align_val {E : Env} {m : Nat} (h : (Sym.load 0 176 8).eval E = BitVec.of
   simp only [BinOp.apply, low_W64, ext_W64]
   rw [BitVec.toNat_and, toNat_of_ofNat rfl hm, toNat_of_ofNat rfl (by decide), and16_nat hm]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The free's size is not `-49`. -/
 theorem size_ne {m : Nat} (hm : 25 * m + 42 ≤ 2 ^ 64) (h4 : (m + 1) % 4 = 0) : (24 * m / 16 * 16 + m) % 2 ^ 64 ≠ 18446744073709551567 := by
   obtain ⟨q, rfl⟩ : ∃ q, m = 4 * q + 3 := ⟨m / 4, by omega⟩

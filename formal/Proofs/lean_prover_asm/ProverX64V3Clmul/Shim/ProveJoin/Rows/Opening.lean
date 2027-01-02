@@ -43,7 +43,7 @@ def PcsOpenRefused [Host] (k : Nat) (s0 st : MachineState) : Prop :=
   ∃ calls, jobAllocs calls ∧ StageStop { stageOf F k 0 F.length with disps := [⟨Kraken.label! pcsLabel, calls⟩] } s0 st
 
 /-- **`pcs::open` has returned at `st`**, from its call at `m0` with the arguments `a`. `PcsReturn` says what it gives. -/
-def OpeningBack [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : PcsOpenArgs) (m0 : MachineData) (st : MachineState) : Prop :=
+def OpeningBack [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : PcsOpenArgs) (m0 : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ PcsOpenPost rt S σ T pool wp cell tb sc a m0 st.data ∧
     (Accepts a.program (some a.script) a.sponge a.trees →
       match proveFrom keccakF1600 a.program (some a.script) (transcriptState a.sponge a.proof a.openings) a.trees with
@@ -62,7 +62,7 @@ def PcsReturn [Host] (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) (off : N
     Eventually (step1 Host.exe) (fun st ↦ OpeningBack rt S σ T pool wp tb cell sc a m0 st ∨ PcsOpenRefused k ⟨m0, Kraken.label! pcsLabel⟩ st) ⟨m0, Kraken.label! pcsLabel⟩
 
 /-- **`prove_execution` has returned at `st` with the result of the specification**: its proof, or the error of a grind where its prover makes none; the process is in a state that the rest of Prove and a later call can use (`ExecBack`). -/
-def ExecutionDone [Kraken.Labels] (x : ProverAsm.Statement.Input) (rt : Runtime) (S : Nat) (σ : RtState) (cold : Option Nat) (T : Nat) (pool wp tb cell : BitVec 64) (offS : Nat) (sc : Scratches) (ebl kbl : List ProverAsm.Model.End.HeapBlock) (mx : MachineData)
+def ExecutionDone [Host] (x : ProverAsm.Statement.Input) (rt : Runtime) (S : Nat) (σ : RtState) (cold : Option Nat) (T : Nat) (pool wp tb cell : BitVec 64) (offS : Nat) (sc : Scratches) (ebl kbl : List ProverAsm.Model.End.HeapBlock) (mx : MachineData)
     (st : MachineState) : Prop :=
   Halts x ∧ ∃ σ' T' pool' wp' sc' own, ExecBack rt S σ cold T pool wp tb cell offS sc ebl kbl mx σ' T' pool' wp' sc' own st ∧ ProofResult own x (reg mx .rdi) st.data.dmem
 

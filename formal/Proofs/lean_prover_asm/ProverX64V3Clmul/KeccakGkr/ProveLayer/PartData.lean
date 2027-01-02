@@ -32,14 +32,14 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **What the job needs of the linked file** besides the entry's facts. -/
-structure JobFile [Kraken.Labels] (c : LCall) : Prop where
+structure JobFile [Host] (c : LCall) : Prop where
   free : ImgFree c
   idx : WordAt c.m0.dmem (addrOf workerIdTlsIndexLabel + 8#64) 8 0
   vtN : NoWrap (addrOf partK.vt) (vtableCall + 8)
   cellNw : NoWrap c.X.cell 8
 
 /-- **The witness in memory** as the job reads it: `V`, with the blocks that the tasks ask for. -/
-structure WitM [Kraken.Labels] (c : LCall) (P : Nat) (V : WitLayer.WitV) : Prop where
+structure WitM [Host] (c : LCall) (P : Nat) (V : WitLayer.WitV) : Prop where
   at_ : WitLayer.WitAt c.wit V c.m0.dmem
   rd : ∀ q, WitLayer.WitFp c.wit V q → c.Rd q
   has : ∀ r ≤ 24, ∀ g < 2 ^ (P - 5), WitLayer.HasBlock V r g ∧ ∀ i, WitLayer.blocksOf V r g i = (c.w.layer r g i).toBitVec
@@ -73,34 +73,34 @@ def partM (c : LCall) (P d : Nat) (V : WitLayer.WitV) : PartModel where
   nW := c.tk P
 
 /-- **Where the job's bytes are**: in the frame above the site's slots, in a block of the run, or among those that the call only reads. -/
-def JSrc [Kraken.Labels] (c : LCall) (bl : List Region) (x : BitVec 64) : Prop := (∃ o, 1000 ≤ o ∧ o < 74480 ∧ x = c.l + BitVec.ofNat 64 o) ∨ (∃ b ∈ bl, InRange b.1 b.2 x) ∨ RoB c x
+def JSrc [Host] (c : LCall) (bl : List Region) (x : BitVec 64) : Prop := (∃ o, 1000 ≤ o ∧ o < 74480 ∧ x = c.l + BitVec.ofNat 64 o) ∨ (∃ b ∈ bl, InRange b.1 b.2 x) ∨ RoB c x
 
 end
 
 public section
 
 section
-variable [Kraken.Labels] {c : LCall} {P d : Nat} {V : WitLayer.WitV}
+variable [Host] {c : LCall} {P d : Nat} {V : WitLayer.WitV}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem partM_nBlocks (h : 5 ≤ P) : (partM c P d V).nBlocks = 2 ^ (P - 5) := by
   show 2 ^ (P + 4) / 512 = _
   rw [show P + 4 = P - 5 + 9 by omega, Nat.pow_add]
   exact Nat.mul_div_cancel _ (by decide)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem partM_ord (g p : Nat) : (partM c P d V).ord g p = ordOf (digF c g) p := by simp only [partM]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem partM_st (g p : Nat) : (partM c P d V).st g p = startsOf (digF c g) p := by simp only [partM]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem partM_held (h : 5 ≤ P) : (partM c P d V).held = heldOf c.w.written (2 ^ (P - 5)) := by
   unfold PartModel.held heldOf
   rw [partM_nBlocks h]
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem partM_tasks (h : 5 ≤ P) : (partM c P d V).tasks = c.tk P := by
   unfold PartModel.tasks
   rw [partM_held h]
@@ -109,11 +109,11 @@ theorem partM_tasks (h : 5 ≤ P) : (partM c P d V).tasks = c.tk P := by
 end
 
 section
-variable [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {m : MachineData} {P d : Nat} {V : WitLayer.WitV} {rounds wt ob sb q : BitVec 64}
+variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {m : MachineData} {P d : Nat} {V : WitLayer.WitV} {rounds wt ob sb q : BitVec 64}
 
 theorem partFit (J : JobFile c) : SiteFit partK := ⟨rfl, by decide, by decide +kernel, J.vtN⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A constant of the job is the file's. -/
 theorem lcpi_img {n : Nat} (hn : n ∈ lcpiNs) : (lcpi n, lcpiBytes n) ∈ proveImageAll.tables ∧ (lcpiAl n = true → (lcpi n, (lcpiBytes n).length) ∈ proveImageAll.aligns) := by
   have h : ∀ n ∈ lcpiNs, (lcpi n, lcpiBytes n) ∈ proveImageAll.tables ∧ (lcpiAl n = true → (lcpi n, (lcpiBytes n).length) ∈ proveImageAll.aligns) := by decide +kernel

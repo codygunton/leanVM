@@ -48,7 +48,7 @@ def rowsL (d : DataMem) (T : BitVec 64) (j : Nat) : List (BitVec 64) :=
 
 /-- What the drop needs of the blocks `bl` it frees from the `RowSet` at RDI: at `rowSetFree`'s
 addresses, none empty, each row within its capacity, what it reads in them inside one. -/
-structure BlOk [Kraken.Labels] (m0 : MachineData) (bl : List Blk) : Prop where
+structure BlOk [Host] (m0 : MachineData) (bl : List Blk) : Prop where
   addrs : bl.map (·.1) = rowSetFree m0.dmem (reg m0 .rdi)
   ok : RowSetOk m0.dmem (reg m0 .rdi)
   pos : ∀ b ∈ bl, 0 < b.2
@@ -190,7 +190,7 @@ theorem bytes_of_wordAt {d : DataMem} {a x : BitVec 64} (h : WordAt d a 8 x.toNa
   rw [UInt8.toNat_ofNat', Nat.pow_mul, ← hd]
 
 /-- A test of a word against zero, by `testq`. -/
-theorem tz_eval [Kraken.Labels] {env : Env} {o w : Nat} (hl : env.load 1 o 8 = BitVec.ofNat 64 w) (hw : w < 2 ^ 64) :
+theorem tz_eval [Host] {env : Env} {o w : Nat} (hl : env.load 1 o 8 = BitVec.ofNat 64 w) (hw : w < 2 ^ 64) :
     (tz o).eval env = decide (w = 0) := by
   simp only [SBool.eval, Sym.eval, BinOp.apply, CmpOp.apply, low_W64, ext_W64, hl, BitVec.and_self]
   by_cases h : w = 0
@@ -203,7 +203,7 @@ theorem tz_eval [Kraken.Labels] {env : Env} {o w : Nat} (hl : env.load 1 o 8 = B
     exact beq_false_of_ne this
 
 /-- A test of a word against zero, by `cmpq $0`. -/
-theorem cz_eval [Kraken.Labels] {env : Env} {o w : Nat} (hl : env.load 1 o 8 = BitVec.ofNat 64 w) (hw : w < 2 ^ 64) :
+theorem cz_eval [Host] {env : Env} {o w : Nat} (hl : env.load 1 o 8 = BitVec.ofNat 64 w) (hw : w < 2 ^ 64) :
     (cz o).eval env = decide (w = 0) := by
   simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, hl]
   by_cases h : w = 0
@@ -235,7 +235,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sf : Nat} {σ : RtState} {m0 mp : Ma
 abbrev tObj (m0 : MachineData) : List Blk := [(reg m0 .rdi, 184)]
 
 /-- The environment of the `RowSet`'s blocks: the frame, the `RowSet` and `free`'s GOT slot, only read. -/
-abbrev tEnv [Kraken.Labels] (m0 m : MachineData) (ret : BitVec 64) : Env :=
+abbrev tEnv (m0 m : MachineData) (ret : BitVec 64) : Env :=
   { Env.ofMachine m [frm tF m0, (reg m0 .rdi, 184), (gotAddr "free", 8)] (fun _ ↦ 0) ret with roRegions := [2] }
 
 /-- The environment of a chunk's `Vec` at `c`. -/
@@ -456,7 +456,7 @@ theorem nIn (dm : DataMem) (m : MachineData) : EnvIn (ρ.Rd dm) (ρ.Wr dm) (nEnv
 
 omit [Host] in
 /-- A register a block keeps (`Same`). -/
-theorem kept_of_same [Kraken.Labels] {env : Env} {S0 S' : SState} {m m' : MachineData} {rs : List Reg64}
+theorem kept_of_same [Host] {env : Env} {S0 S' : SState} {m m' : MachineData} {rs : List Reg64}
     (hm : Match env S0 m) (hm' : Match env S' m') (hs : Same rs S0 S') {r : Reg64} (hr : r ∈ rs) :
     m'.regs.get64 r = m.regs.get64 r :=
   reg_kept hm hm' (hs r hr).1 (hs r hr).2

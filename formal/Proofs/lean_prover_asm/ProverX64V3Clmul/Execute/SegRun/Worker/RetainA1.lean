@@ -113,7 +113,7 @@ private theorem sub_W64 (a b : BitVec 64) : BinOp.apply .sub .W64 a b = a - b :=
   simp only [BinOp.apply, low_W64, ext_W64]
 
 /-- **`cmp`; `jb` on 64 bits**. -/
-private theorem cond_ult64 [Kraken.Labels] {E : Env} {x y : Sym} {bb : Bool}
+private theorem cond_ult64 [Host] {E : Env} {x y : Sym} {bb : Bool}
     (h : (SBool.cmp .ult .W64 x y).eval E = bb) :
     (x.eval E).toNat < (y.eval E).toNat ↔ bb = true := by
   subst h
@@ -128,7 +128,7 @@ private theorem shr16_eval {x : BitVec 64} (hx : x.toNat < 2 ^ 32) :
   omega
 
 section
-variable {T : Type} [Kraken.Labels] {c : Call T}
+variable {T : Type} [Host] {c : Call T}
 
 /-- **A seed at or above `LOW` is the segment's own cell**: `Prediction::args(a)`'s cells are
 iteration `a`'s frame, below iteration `b`'s. -/

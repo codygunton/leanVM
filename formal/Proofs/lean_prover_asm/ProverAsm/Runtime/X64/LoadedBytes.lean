@@ -31,7 +31,7 @@ open ProverAsm.Contract.Prove.EntryImage
 @[expose] public section
 
 /-- **The file has each table of `T` at its label**, in a segment that is not writable. -/
-def TablesIn [Kraken.Labels] (f : File) (T : List (Label × List UInt8)) : Prop :=
+def TablesIn [Host] (f : File) (T : List (Label × List UInt8)) : Prop :=
   ∀ t ∈ T, f.isReadOnly (addrOf t.1).toNat t.2.length = true ∧
     ∃ s, f.vaddrToSlice (addrOf t.1).toNat t.2.length = some s ∧ s.data.toList = t.2
 
@@ -73,12 +73,12 @@ end
 public section
 
 section
-variable [Kraken.Labels] {f : File} {d : DataMem} {T : List (Label × List UInt8)} {I : Image} {σ : RtState}
+variable [Host] {f : File} {d : DataMem} {T : List (Label × List UInt8)} {I : Image} {σ : RtState}
   {n unit cap : Nat} {R : BitVec 64 → Prop} {buf : BitVec 64} {m : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Fewer tables. -/
-theorem TablesIn.mono [Kraken.Labels] {T' : List (Label × List UInt8)} (h : TablesIn f T) (hs : T' ⊆ T) : TablesIn f T' :=
+theorem TablesIn.mono [Host] {T' : List (Label × List UInt8)} (h : TablesIn f T) (hs : T' ⊆ T) : TablesIn f T' :=
   fun t ht ↦ h t (hs ht)
 
 /-- **A table's bytes in memory.** -/
@@ -114,7 +114,7 @@ theorem bytes_of_loaded (hT : TablesIn f T) (hL : ReadOnlyLoaded f d) {t : Label
       BitVec.ofNat_toNat, BitVec.setWidth_eq] at h
     exact h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mapped_of_bytes {a : BitVec 64} {bs : List UInt8} (h : BytesAt d a bs) : Mapped d a bs.length := fun i hi ↦ by
   rw [h i hi]
   rfl
@@ -168,7 +168,7 @@ theorem mapped_plain (hT : TablesIn f T) (hL : ReadOnlyLoaded f d) :
 
 /-! ## The whole image, with the rest named -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem split_mem {α : Type _} {p : α → Bool} {l : List α} {x : α} (h : x ∈ l) :
     x ∈ l.filter p ∨ x ∈ l.filter fun y ↦ !p y := by
   cases e : p x with
@@ -208,10 +208,10 @@ end
 
 /-- **An accepted file has the specification's read-only tables at their labels.** -/
 theorem tablesIn_of_verify {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
-    (hok : verifyX64Elf spec bs lay = .ok ()) (hX : lay.structuralOkExt spec X = true) :
-    letI : Host := mkX64HostExt spec lay X hX
+    {Lb Rf tp} (hok : verifyX64Elf spec bs lay = .ok ()) (hX : lay.structuralOkExt spec X = true) :
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∃ f, NativeRustc.Binary.Elf64.parse bs = .ok f ∧ TablesIn f spec.rodataSecs := by
-  letI : Host := mkX64HostExt spec lay X hX
+  letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
   obtain ⟨f, hp, h⟩ := table_bytes hok
   refine ⟨f, hp, fun t ht ↦ ?_⟩
   obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp ht

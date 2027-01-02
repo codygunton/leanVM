@@ -56,7 +56,7 @@ def Area (S : Nat) (σ : RtState) (m : MachineData) (a : BitVec 64) (n : Nat) : 
     ∀ i < n, ¬ σ.own (a + BitVec.ofNat 64 i)
 
 /-- `eq_table_serial`'s precondition. -/
-structure TabPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (r : List E)
+structure TabPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (r : List E)
     (m : MachineData) : Prop where
   rt : RtPre rt (S + frameSize) σ m
   df : CallRule m
@@ -76,7 +76,7 @@ structure TabPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (r : Li
   s16A : Area S σ m (addrOf spill16) 16
 
 /-- `eq_table_serial`'s postcondition. -/
-def TabPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (r : List E)
+def TabPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (r : List E)
     (m m' : MachineData) : Prop :=
   let N := 2 ^ r.length; let out := reg m .rdi
   SavedOff σ.own m m' ∧ ∃ buf : BitVec 64,
@@ -86,7 +86,7 @@ def TabPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (r : List E)
     buf ≠ 0 ∧ ∃ (m1 m2 : MachineData) (σ' : RtState),
       reg m1 .rdi = BitVec.ofNat 64 (24 * N) ∧
       rspOf m1 = rspOf m - BitVec.ofNat 64 frameSize ∧ SameOutside m.dmem m1.dmem (Frame m) ∧
-      Kept m.dmem m1.dmem ∧ Allocated rt S σ σ' m1 m2 buf (24 * N) (MallocAligned (24 * N)) ∧
+      Kept m.dmem m1.dmem ∧ Allocated rt S σ σ' m1 m2 buf (24 * N) (MallocAligned (24 * N)) Host.refuses ∧
       Kept m2.dmem m'.dmem ∧
       SameOutside m2.dmem m'.dmem (fun a ↦ Stk S m a ∨ InRange out 24 a ∨ InRange buf (24 * N) a)
 

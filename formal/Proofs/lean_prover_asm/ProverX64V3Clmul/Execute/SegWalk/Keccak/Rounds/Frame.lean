@@ -35,7 +35,7 @@ open LeanVM.Semantics (KeccakState)
 public section
 
 section opStep
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ1 : RtState} {sa : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ1 : RtState} {sa : BitVec 64}
   {h h1 : SegHdrs} {s s1 : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat}
   {gh : GPowHdr} {tb tb1 : Option GPowHdr} {W : BitVec 64 → Prop} {rb rb1 : List Region}
   {m0 m m' : MachineData}

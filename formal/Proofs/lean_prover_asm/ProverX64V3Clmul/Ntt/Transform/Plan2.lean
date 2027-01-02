@@ -100,7 +100,7 @@ theorem ofNat_of_toNat {x : BitVec 64} {n : Nat} (h : x.toNat = n) : x = BitVec.
   BitVec.eq_of_toNat_eq (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (h ▸ x.isLt), h])
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- `max(a, b)`. -/
 theorem max_eval {a b : Sym} {x y : Nat} (ha : a.eval env = BitVec.ofNat 64 x)
@@ -165,7 +165,7 @@ end
 /-! ## The walks' checks -/
 
 /-- `num_ntts` at `64(%rsp)`, four bytes: the divisor at 156. -/
-abbrev div156 : RegOrMem .W32 := .mem ⟨some (.reg .rsp), none, .int64 64⟩
+abbrev div156 : RegOrMem .W32 := .mem ⟨some (.reg .rsp), none, .int64 64, none⟩
 
 /-- `w140`'s state at 156: the L2 budget (RAX), `0` (RDX) and the divisor, `num_ntts`'s four low bytes. -/
 theorem w140_regs : w140.S1.reg .rax = some (.lit 131072) ∧ w140.S1.reg .rdx = some (.lit 0) ∧
@@ -201,13 +201,13 @@ theorem sv_low {σ : List (Nat × Sym)} (h : σ.all (fun q => decide (20 ≤ q.1
     omega
 
 /-- A ghost below `20` keeps its value. -/
-theorem gOf_low [Kraken.Labels] {σ : List (Nat × Sym)} (h : σ.all (fun q => decide (20 ≤ q.1)) = true)
+theorem gOf_low [Host] {σ : List (Nat × Sym)} (h : σ.all (fun q => decide (20 ≤ q.1)) = true)
     (env : Env) {j : Nat} (hj : j < 20) : gOf σ env j = env.vars j := by
   simp only [gOf, sv_low h hj]
   rfl
 
 /-- A ghost `σ` does not name keeps its value. -/
-theorem gOf_none [Kraken.Labels] {σ : List (Nat × Sym)} {j : Nat} (h : σ.lookup j = none) (env : Env) :
+theorem gOf_none [Host] {σ : List (Nat × Sym)} {j : Nat} (h : σ.lookup j = none) (env : Env) :
     gOf σ env j = env.vars j := by
   simp only [gOf, sv, h]
   rfl
@@ -215,7 +215,7 @@ theorem gOf_none [Kraken.Labels] {σ : List (Nat × Sym)} {j : Nat} (h : σ.look
 /-! ## The facts at `c140` and `c157` -/
 
 section
-variable [Kraken.Labels] {c : Call} {g g' : Nat → BitVec 64} {d d' : MachineData}
+variable [Host] {c : Call} {g g' : Nat → BitVec 64} {d d' : MachineData}
 
 /-- **At `.L…_27`** (`c140`): the facts at `c106`, and `par_log` (ghost `23`). -/
 def Call.P140 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=

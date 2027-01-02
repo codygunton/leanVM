@@ -44,7 +44,7 @@ open ProverX64V3Clmul.KeccakGkr (Frame)
 def frameSize : Nat := 64
 
 /-- **`eq_table`'s precondition.** -/
-structure EqTabPre [Kraken.Labels] (rt : Runtime) (S Sc : Nat) (σ : RtState) (X : Disp)
+structure EqTabPre [Host] (rt : Runtime) (S Sc : Nat) (σ : RtState) (X : Disp)
     (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop) (r : List E) (m : MachineData) :
     Prop where
   rt : RtPre rt S σ m
@@ -73,7 +73,7 @@ structure EqTabPre [Kraken.Labels] (rt : Runtime) (S Sc : Nat) (σ : RtState) (X
   dW : ∀ q, X.W lines m.dmem q → D q
 
 /-- **`eq_table`'s postcondition.** -/
-def EqTabPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
+def EqTabPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
     (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop) (r : List E) (m m' : MachineData) :
     Prop :=
   let N := 2 ^ r.length; let out := reg m .rdi

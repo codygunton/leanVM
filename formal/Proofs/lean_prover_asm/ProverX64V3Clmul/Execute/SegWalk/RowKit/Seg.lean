@@ -36,7 +36,7 @@ def W (r : RC) (p : BitVec 64) : Prop :=
 
 /-- **The machine at `d` on its segment as `sc`**, in the runtime `σc`, the tables `hc` and
 `TABLE` `tbc`: a step from the piece's entry, the own ranges kept. -/
-structure Seg [Kraken.Labels] (r : RC) (σc : RtState) (hc : SegHdrs) (sc : SegMem GPow)
+structure Seg [Host] (r : RC) (σc : RtState) (hc : SegHdrs) (sc : SegMem GPow)
     (tbc : Option GPowHdr) (d : MachineData) : Prop where
   own : sc.seg.own = r.s.seg.own
   step : SegStep r.c.rt (r.c.S + 8) r.σ r.c.sa r.h r.s r.c.pg r.c.pgt r.c.ga r.c.n r.c.gh r.tb
@@ -54,7 +54,7 @@ variable [Host] {r : RC}
 
 omit [Host] in
 /-- A step to a machine of the same memory. -/
-theorem SegStep.congr' [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {sa : BitVec 64}
+theorem SegStep.congr' [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {sa : BitVec 64}
     {h h' : SegHdrs} {s s' : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat}
     {gh : GPowHdr} {tb tb' : Option GPowHdr} {W : BitVec 64 → Prop} {m m1 m2 : MachineData}
     (hs : SegStep rt S σ sa h s pg pgt ga n gh tb W σ' h' s' tb' m m1) (hd : m2.dmem = m1.dmem) :

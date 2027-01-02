@@ -65,7 +65,7 @@ def tasksOf (c : Claim) : List Nat := List.range' c.start (c.stop - c.start)
 All are among the job's bytes `J`. The claims write only slots and outputs, so these are apart from what any claim reads, from
 each other and from the runtime's GOT slots. Two objects that are only read may share bytes: the linker merges equal constants,
 and a column may be used twice. -/
-structure Places [Kraken.Labels] (T n : Nat) (J : BitVec 64 → Prop) (objs : List (BitVec 64 × Nat)) (V : Nat → BitVec 64 → Prop)
+structure Places [Host] (T n : Nat) (J : BitVec 64 → Prop) (objs : List (BitVec 64 × Nat)) (V : Nat → BitVec 64 → Prop)
     (P : Claim → BitVec 64 → Prop) : Prop where
   noWrap : ∀ r ∈ objs, NoWrap r.1 r.2
   read : ∀ q, InRegions objs q → J q

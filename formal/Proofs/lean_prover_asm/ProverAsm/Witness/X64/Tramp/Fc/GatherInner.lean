@@ -81,7 +81,7 @@ theorem giT_some : ∀ r ∈ allRegs, (giT.S.reg r).isSome = true := by decide +
 @[expose] public def giSpan : Nat := 102208
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The iteration's regions: the inputs' four cells at `D + 800 j`, the source's four words at
 `R - 24 + 32 j`. -/
@@ -122,9 +122,9 @@ theorem add_add_ofNat (x : BitVec 64) (a b : Nat) :
     x + BitVec.ofNat 64 a + BitVec.ofNat 64 b = x + BitVec.ofNat 64 (a + b) := by
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem gi_wf {m : MachineData} {D R : BitVec 64} {j : Nat} (h : GIOk m D R j) :
     (giEnv m D R j).WFRo := by
   have hj := h.j

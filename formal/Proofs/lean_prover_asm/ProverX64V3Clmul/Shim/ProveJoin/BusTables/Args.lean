@@ -179,7 +179,7 @@ theorem colsAt_part {d : DataMem} {p : BitVec 64} {cs : List (BitVec 64)} {cols 
     exact this
 
 /-- **The input `t` is in the array.** -/
-theorem input_at [Kraken.Labels] {W : Witness} {a : BalanceArgs} {s : BusState} (V : BusValues W a s) (xi : E) {P : Nat → BitVec 64} {b : LiveBlocks} {pow arr : BitVec 64} {g : Nat → Bufs3} {d : DataMem} {t : Nat} (ht : t < 6)
+theorem input_at [Host] {W : Witness} {a : BalanceArgs} {s : BusState} (V : BusValues W a s) (xi : E) {P : Nat → BitVec 64} {b : LiveBlocks} {pow arr : BitVec 64} {g : Nat → Bufs3} {d : DataMem} {t : Nat} (ht : t < 6)
     (D : Done (busLoop a s xi P b pow) arr g 6 d) (hs : ColsAt d b.slices a.colBufs a.cols) (h8 : b.slices.toNat % 8 = 0) (h0 : b.slices ≠ 0) (hw : b.slices.toNat + 16 * a.cols.length < 2 ^ 64) (ha : arr.toNat + 576 ≤ 2 ^ 64) :
     TableInputAt d (off arr (tableInputBytes * t)) (callBufs a b g t) (callTable a s xi t) := by
   obtain ⟨X, F⟩ := D t ht
@@ -235,7 +235,7 @@ theorem input_at [Kraken.Labels] {W : Witness} {a : BalanceArgs} {s : BusState} 
 /-! ## The regions -/
 
 /-- **The call's regions are those of the tags**, at places whose regions are right. -/
-theorem regions_tags [Kraken.Labels] {W : Witness} {a : BalanceArgs} {s : BusState} (V : BusValues W a s) (xi : E) {b : LiveBlocks} {g : Nat → Bufs3} {ps : PsArgs} {m : MachineData} (hl : a.colBufs.length = a.cols.length) {R : Tag → BitVec 64 × Nat}
+theorem regions_tags [Host] {W : Witness} {a : BalanceArgs} {s : BusState} (V : BusValues W a s) (xi : E) {b : LiveBlocks} {g : Nat → Bufs3} {ps : PsArgs} {m : MachineData} (hl : a.colBufs.length = a.cols.length) {R : Tag → BitVec 64 × Nat}
     (h1 : R .res = (reg m .rdi, 24)) (h2 : R .ps = (reg m .r8, TranscriptTier.psSize)) (h3 : ∀ c, R (.heap c) = c) (h4 : R .arr = (reg m .rsi, 6 * tableInputBytes)) (h5 : R .point = (reg m .rdx, 24 * s.point.length))
     (h6 : ∀ t < 6, R (.coeffs t) = ((g t).cp, 24 * widthOf t) ∧ R (.prods t) = ((g t).pp, 40 * (inputForm a s xi t).prods.length) ∧ R (.slice t) = (b.slices + BitVec.ofNat 64 (16 * staOf t), 16 * widthOf t))
     (h7 : ∀ t < 6, ∀ i < widthOf t, R (.col (staOf t + i)) = (a.colBufs.getD (staOf t + i) 0, 8 * (a.cols.getD (staOf t + i) []).length)) : (callArgs a s xi b g ps).regions m = (tags ps.heap.blocks staOf widthOf).map R := by

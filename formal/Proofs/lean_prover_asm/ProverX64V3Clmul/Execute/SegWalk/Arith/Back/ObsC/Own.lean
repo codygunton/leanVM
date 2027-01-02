@@ -30,7 +30,7 @@ open ProverAsm.Model.Execute (Cell CellState)
 
 /-- **At `K1`** (4593): `c` own, its page in range, region 2 its cell; `a`'s first own range's
 bounds in ghosts 40, 41. -/
-def QK1 [Kraken.Labels] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def QK1 [Host] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   GhC r g ∧ MulMid r.c r.aa r.ab r.ac r.s d ∧ r.s.own r.ac = true ∧ r.ac / 65536 < r.c.n ∧
     g 63 = cellAddr r.c.pg r.ac ∧ g 40 = BitVec.ofNat 64 r.s.seg.own.1.1 ∧
     g 41 = BitVec.ofNat 64 r.s.seg.own.1.2
@@ -40,7 +40,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {env : Env} {x : Sym} {st : CellState}
+variable [Host] {env : Env} {x : Sym} {st : CellState}
 
 theorem stLinked_eval (hx : x.eval env = BitVec.ofNat 64 (stateCode st)) :
     (SBool.cmp .eq .W32 x (.lit 1)).eval env = decide (st = .linked) := by

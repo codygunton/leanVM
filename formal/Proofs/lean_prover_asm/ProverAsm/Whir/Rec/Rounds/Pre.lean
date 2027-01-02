@@ -37,7 +37,7 @@ theorem roundVt_ok : ∀ v ∈ roundVtables, v ∈ whirVtables := by decide +ker
 theorem foldVt_ok : ∀ v ∈ foldVtables, v ∈ whirVtables := by decide +kernel
 theorem lsbVt_ok : ∀ v ∈ ProverX64V3Clmul.Whir.FoldLsbFn.vtables, v ∈ whirVtables := by decide +kernel
 
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E}
   {m0 m : MachineData} {lines' : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)}
 
 section

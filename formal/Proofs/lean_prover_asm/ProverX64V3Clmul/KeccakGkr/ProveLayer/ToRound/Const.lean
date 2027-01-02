@@ -81,7 +81,7 @@ theorem leN_byte : ∀ (bs : List UInt8) {i : Nat}, i < bs.length → bs.length 
   simp
 
 section
-variable [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {m : MachineData} {env : Env}
+variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {m : MachineData} {env : Env}
 
 theorem ctW1_ok {r n : Nat} {bs : List UInt8} {b : BitVec 64} (hn : n ≤ 8) (hr : env.base r = b) (hb : BytesAt m.dmem b bs) : ∀ (k o : Nat), o + n * k ≤ bs.length →
     AllOf (fun w' : Write ↦ ∀ i < w'.n, m.dmem.get? (env.base w'.r + BitVec.ofNat 64 (w'.off + i)) = some (NativeRustcX64.Sym.byteOf (w'.v.eval env) i)) (ctW1 r n bs o k)

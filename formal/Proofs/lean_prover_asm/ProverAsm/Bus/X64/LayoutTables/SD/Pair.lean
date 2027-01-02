@@ -34,7 +34,7 @@ set_option Elab.async false
 abbrev frAt (m0 : MachineData) (o : Nat) : BitVec 64 := rspOf m0 - BitVec.ofNat 64 128 + BitVec.ofNat 64 o
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **After `pair`**: the moved forms' words in the ghosts 29 to 34; at the call, the runtime at `σ1` in
 `d1`, the blocks `bsI 8` its newest live ones, each handed out during the call, the old buffers as at the

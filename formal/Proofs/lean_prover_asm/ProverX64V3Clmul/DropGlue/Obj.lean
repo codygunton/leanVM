@@ -103,7 +103,7 @@ abbrev eEnv [Kraken.Labels] (F : Fr) (N : Nat) (m0 : MachineData) : Env :=
   Env.ofMachine m0 [frm F m0, (reg m0 .rdi, N)] (fun _ ↦ 0) 0
 
 /-- The environment after the pushes: the frame, the value and `free`'s GOT slot, only read. -/
-abbrev tEnv [Kraken.Labels] (F : Fr) (N : Nat) (m0 m : MachineData) (ret : BitVec 64) : Env :=
+abbrev tEnv [Host] (F : Fr) (N : Nat) (m0 m : MachineData) (ret : BitVec 64) : Env :=
   { Env.ofMachine m [frm F m0, (reg m0 .rdi, N), (gotAddr "free", 8)] (fun _ ↦ 0) ret with roRegions := [2] }
 
 /-- **A drop in the run `ρ`**: the code placed, the bytes that it takes and `free`'s contract with `Sf ≤ S` bytes of stack, the
@@ -145,7 +145,7 @@ abbrev cF : Fr := ⟨0, 0, []⟩
 
 /-- **What a callee drop's contract asks beyond `Pre`**: RDI its value at `c`, `ok`, the blocks `bl` at
 the addresses it frees, none empty, and what it reads inside one of them. -/
-def GlueX [Kraken.Labels] (ok : DataMem → BitVec 64 → Prop) (free : DataMem → BitVec 64 → List (BitVec 64))
+def GlueX [Host] (ok : DataMem → BitVec 64 → Prop) (free : DataMem → BitVec 64 → List (BitVec 64))
     (reads : DataMem → BitVec 64 → List HeapBlock) (c : BitVec 64) (bl : List Blk) (m : MachineData) : Prop :=
   reg m .rdi = c ∧ ok m.dmem c ∧ bl.map (·.1) = free m.dmem c ∧ (∀ b ∈ bl, 0 < b.2) ∧
     ∀ r ∈ reads m.dmem c, ∃ b ∈ bl, Within r.1 r.2 b.1 b.2
@@ -174,7 +174,7 @@ theorem fieldOf_off (d : DataMem) (a : BitVec 64) (o f : Nat) :
   rw [fieldOf, add_add_ofNat]
 
 /-- `jle`'s test, against the word `w`: `0`, or `2 ^ 63` and above as a signed number. -/
-theorem sle_eval [Kraken.Labels] {env : Env} {o w : Nat} (hl : env.load 1 o 8 = BitVec.ofNat 64 w)
+theorem sle_eval [Host] {env : Env} {o w : Nat} (hl : env.load 1 o 8 = BitVec.ofNat 64 w)
     (hw : w < 2 ^ 64) : (sle o).eval env = decide (w = 0 ∨ 2 ^ 63 ≤ w) := by
   have hv : (BitVec.ofNat 64 w).toNat = w := by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hw]
   have h1 : (sle o).eval env = ((BitVec.ofNat 64 w).msb || BitVec.ofNat 64 w == 0#64) := by

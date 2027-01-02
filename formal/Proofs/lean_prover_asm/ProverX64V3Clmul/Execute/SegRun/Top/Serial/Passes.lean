@@ -37,7 +37,7 @@ def Dispatched [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (
     DropsDone c s t yp p n es' bl own σ tb st ∧ PoolAt c σ tb (bl ++ own) st.data.dmem
 
 /-- **What each pass that goes on keeps of the model's state at the loop's head** (`LoopBy`). -/
-def PassKeeps [Kraken.Labels] (c : Ctx) (I : WalkState GPow → Prop) : Prop :=
+def PassKeeps [Host] (c : Ctx) (I : WalkState GPow → Prop) : Prop :=
   ∀ {s y w : WalkState GPow}, Walk (execInterp c.plan) .first s (.ok (true, y)) →
     body (execDriver c.plan) (segMachine c.plan) c.threads y (.cont w) → I s → I w
 

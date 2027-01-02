@@ -41,7 +41,7 @@ def pu : List (Reg64 × Nat) := [(.rbx, 48), (.r12, 56), (.r13, 64), (.r14, 72),
 def ys [Kraken.Labels] (fd : BitVec 64) : List Blk := [(fd, 4), (gotAddr "memcpy", 8)]
 
 /-- **A state of the function's body** in the read loop. -/
-structure Lp [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (v p : BitVec 64) (cap len : Nat) (fd : BitVec 64)
+structure Lp [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (v p : BitVec 64) (cap len : Nat) (fd : BitVec 64)
     (R : List Blk) (m0 : MachineData) (d : Nat) (σ : RtState) (m : MachineData) : Prop where
   st : St rt S σ0 (bufBlk p cap) v R m0 96 pu d σ (bufBlk p cap) [(40, v)] m
   vec : VecAt m.dmem v p cap len
@@ -52,7 +52,7 @@ structure Lp [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (v p : Bit
   r15 : reg m .r15 = fd
 
 /-- **A state after it**: RBX bytes were read; the `Vec` is now `cap1` bytes at `p1`. -/
-structure Md [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (v p : BitVec 64) (cap len : Nat) (R : List Blk)
+structure Md [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (v p : BitVec 64) (cap len : Nat) (R : List Blk)
     (m0 : MachineData) (σ : RtState) (p1 : BitVec 64) (cap1 : Nat) (m : MachineData) : Prop where
   st : St rt S σ0 (bufBlk p cap) v R m0 96 pu 8 σ (bufBlk p1 cap1) [(40, v)] m
   vec : VecAt m.dmem v p1 cap1 len

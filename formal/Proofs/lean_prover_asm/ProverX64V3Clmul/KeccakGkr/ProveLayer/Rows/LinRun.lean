@@ -79,7 +79,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : LCall} {P : Ptrs3} {rw' T Q Eb : BitVec 64} {s y : E} {np nr : Nat} {cs : List E} {K K' : List Region} {d0 : DataMem} {m m' : MachineData} {W : List (Nat × Nat)}
+variable [Host] {c : LCall} {P : Ptrs3} {rw' T Q Eb : BitVec 64} {s y : E} {np nr : Nat} {cs : List E} {K K' : List Region} {d0 : DataMem} {m m' : MachineData} {W : List (Nat × Nat)}
 
 theorem LnK.eff (H : LnK c P rw' T Q Eb s y np nr cs K d0 m) (E1 : Eff c K' W m.dmem m'.dmem) (hW : (offR twR W && offR kwR W && offR [(64, 80)] W) = true) (hb : ∀ b ∈ bE T Q K, b ∈ K') : LnK c P rw' T Q Eb s y np nr cs K d0 m' := by
   simp only [Bool.and_eq_true] at hW
@@ -99,7 +99,7 @@ theorem fr_ld {o i : Nat} {n : Nat} {f : Nat → E} (h : ElemsAt m.dmem (c.l + B
   rw [BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, ← BitVec.ofNat_add, ← Nat.add_assoc] at this
   exact ev_load0 this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- An element of the frame by its three words. -/
 theorem fr_el {o i : Nat} {d : DataMem} {z : E} (h : ∀ t < 3, WordAt d (c.l + BitVec.ofNat 64 (o + 24 * i + 8 * t)) 8 (limb (toF z) t).toNat) : ElemAt d (c.l + BitVec.ofNat 64 o + BitVec.ofNat 64 (24 * i)) z := by
   have e : ∀ t, c.l + BitVec.ofNat 64 (o + 24 * i + 8 * t) = c.l + BitVec.ofNat 64 o + BitVec.ofNat 64 (24 * i) + BitVec.ofNat 64 (8 * t) := fun t ↦ by rw [BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, ← BitVec.ofNat_add, Nat.add_assoc]
@@ -124,7 +124,7 @@ theorem fr_put {d d' : DataMem} {o n i : Nat} (E1 : Eff c K' [(0, 16), (o + 24 *
     have h2 : o + (24 * j + t) < o + 24 * i + 24 := hin.2
     omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem subW2 {a b c d : Nat} (h1 : c ≤ a) (h2 : b ≤ d) : subW [(0, 16), (a, b)] [(0, 16), (c, d)] = true := by simp [subW, h1, h2]
 
 /-- The walk's literal for a counter. -/
@@ -375,12 +375,12 @@ theorem mallocAG {lines : Nat → BitVec 64 × Nat} {bl : List Region} {pv : Vec
     (null : ∀ st', NullB k s0 c lines bl sp pf pv i "malloc" st' → Goes k s0 M st')
     (ok : ∀ st', NewB k c lines bl sp pf pv i n st st' → MallocAligned n (reg st'.data .rax) → Goes k s0 M st') : Goes k s0 M st := by
   refine Goes.cpsR (P := fun st' ↦ ∃ σ', st'.pc = retOf st.data ∧ (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ LSt c.dc 16 (Keep c σ st.data.dmem) [(0, 16)] st.data σ' st'.data ∧
-      ((reg st'.data .rax = 0 ∧ LRun c lines bl sp pf pv σ' st'.data) ∨ (Got c lines bl sp pf pv σ st.data.dmem (reg st'.data .rax) n σ' st'.data ∧ MallocAligned n (reg st'.data .rax))))
+      ((reg st'.data .rax = 0 ∧ LRun c lines bl sp pf pv σ' st'.data ∧ Host.refuses) ∨ (Got c lines bl sp pf pv σ st.data.dmem (reg st'.data .rax) n σ' st'.data ∧ MallocAligned n (reg st'.data .rax))))
     (fun R cont ↦ h.run.mallocA hmal hSi he h.rsp h.df h.pc hn hpos fun st' σ' a1 a2 a3 a4 ↦ cont st' ⟨σ', a1, a2, a3, a4⟩) ?_
   rintro st' ⟨σ', h1, h2, L, h4⟩ hre hr0
   have L' := L.sub (X' := KeepBut c σ st.data.dmem (fun _ ↦ False) fun _ ↦ False) fun q hq ↦ hq.1
-  rcases h4 with ⟨h4, R⟩ | ⟨⟨h4, R, -⟩, hal⟩
-  · exact null st' ⟨h4, ⟨σ', h.back he h1 h2 L' (fun q hq ↦ (hq.elim id id).elim) R⟩, ⟨st, ⟨hr0, h.pc, h1.symm⟩, hre, by rw [L.rsp, h.rsp, BitVec.add_assoc]; rfl, h4⟩⟩
+  rcases h4 with ⟨h4, R, why⟩ | ⟨⟨h4, R, -⟩, hal⟩
+  · exact null st' ⟨h4, ⟨σ', h.back he h1 h2 L' (fun q hq ↦ (hq.elim id id).elim) R⟩, ⟨st, ⟨hr0, h.pc, h1.symm⟩, hre, by rw [L.rsp, h.rsp, BitVec.add_assoc]; rfl, h4⟩, why⟩
   · exact ok st' ⟨h4, ⟨σ', h.back he h1 h2 L' (fun q hq ↦ (hq.elim id id).elim) R⟩, h2, fun K hK ↦ L.eff fun b hb q hq ↦ (hK b hb).keep he h.run hq⟩ hal
 
 /-- **The next claim's weights** (9792 to 9845), or a refused allocation. -/
@@ -401,7 +401,7 @@ theorem nexts (hp : Placed code k) (he : LEntry c) (hmal : MallocSpec c.rt S') (
       rw [raxZ_ev, show (oE _ c _ _ _ _).regs .rax = _ from N2.rax] at this
       cases this
     · obtain rfl := List.mem_singleton.mp hF
-      exact refuse hp he (i := 10738) ⟨b3, W3.stop⟩ th0Run call_9793 rfl N2.null a2.pc W3.reach
+      exact refuse hp he (i := 10738) ⟨b3, W3.stop⟩ th0Run call_9793 rfl N2.null a2.pc W3.reach N2.why
   obtain ⟨σ2, a2⟩ := N2.at_
   generalize hw1 : reg s2.data .rax = w1 at *
   have E2 := N2.eff (bC C Eb T Q K) fun _ h ↦ .inl h

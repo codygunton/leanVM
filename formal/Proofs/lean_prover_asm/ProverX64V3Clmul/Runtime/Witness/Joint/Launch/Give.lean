@@ -136,9 +136,8 @@ theorem cold_carried {I : ProverAsm.Contract.Prove.EntryImage.Image} {off : Nat}
   exact ⟨h1, h2, h.clear.of_agree fun i hi ↦ keep (.inl ⟨_, h.site.it_region, ProverAsm.Runtime.inRange_add hi⟩),
     h.ids.of_agree fun i hi ↦ keep (.inl ⟨_, ProverAsm.Contract.Prove.EntryImage.Obj.region (ProverAsm.Contract.Prove.EntryImage.setupObj_in h.site.sub cnt), ProverAsm.Runtime.inRange_add hi⟩)⟩
 
-omit [Host] in
 /-- **The rest of the heap is given out** after the blocks `bl`, to no live block: the heap ends at its last byte. -/
-theorem granted_full [Kraken.Labels] {r r' : RtState} (G : Granted r r' d d' h bl) (h1 : r'.tls 1 = 0) (hh : h ≤ 0x1fffffe0) : ∃ r'' d'', Granted r r'' d d'' 536870912 bl := by
+theorem granted_full {r r' : RtState} (G : Granted r r' d d' h bl) (h1 : r'.tls 1 = 0) (hh : h ≤ 0x1fffffe0) : ∃ r'' d'', Granted r r'' d d'' 536870912 bl := by
   obtain ⟨own', d'', a1, -, a3, a4, a5, a6⟩ := ProverAsm.Witness.StopRun.heap_full_out G.inv h1 hh
   refine ⟨_, d'', {
     inv := a1

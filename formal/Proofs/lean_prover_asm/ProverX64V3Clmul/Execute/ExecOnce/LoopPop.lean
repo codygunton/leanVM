@@ -39,10 +39,10 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : Call} {bl0 : List Region} {M0 : DataMem → Prop} {h : StrHdr} {ss : List StrE}
+variable [Host] {c : Call} {bl0 : List Region} {M0 : DataMem → Prop} {h : StrHdr} {ss : List StrE}
   {ps : List Nat} {tm : String → Option Nat} {σ' : RtState} {d : MachineData} {d' : DataMem} {nP : Nat} {en : StrE}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The name's bytes** are an area of the entry. -/
 theorem NmH.ok {bl : List Region} {M : DataMem → Prop} {X : Region} {o : Nat} {e p : BitVec 64} {s : String}
     (H : NmH c bl M X o e p s) : NameOk c p s := by

@@ -60,7 +60,7 @@ end
 
 public section
 
-theorem capZero_eval [Kraken.Labels] {E : Env} {j : Nat} :
+theorem capZero_eval [Host] {E : Env} {j : Nat} :
     (capZero j).eval E = decide (E.vars j = 0#64) := by
   simp only [capZero, SBool.eval, Sym.eval, CmpOp.apply, low_W64]
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff]

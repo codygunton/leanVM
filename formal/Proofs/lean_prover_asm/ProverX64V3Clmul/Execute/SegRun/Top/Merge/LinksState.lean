@@ -49,14 +49,14 @@ open ProverX64V3Clmul.Execute.WalkMem (MemHdrs MemHeld memBytes)
 
 /-- **What stays fixed while output `j`'s links move**: the merge's state at `Mid j` (the segments `gs`, output `g`
 the `j`-th, the memory `w.1` before it), the outputs' blocks `obl`, the table taken, `T` at `ctrl`, its `Vec`s `lvh`. -/
-structure LoopP [Kraken.Labels] where
+structure LoopP [Host] where
   (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n j : Nat) (es' : List ProverAsm.Model.Trace.Emit)
   (own ab : List Region) (ctrl : BitVec 64) (T : RawTable (List Nat)) (lvh : Nat → VecHdr) (s' : WalkState GPow)
   (gs : List SegOut) (w : WalkState GPow) (g : SegOut) (ob : BitVec 64) (obl : Nat → List Region)
 
 namespace LoopP
 
-variable [Kraken.Labels] (P : LoopP)
+variable [Host] (P : LoopP)
 
 /-- The segment at the cut, its links not yet moved. -/
 def seg : Segment := midSeg P.w.1 P.g (lastOf P.j P.gs.length)

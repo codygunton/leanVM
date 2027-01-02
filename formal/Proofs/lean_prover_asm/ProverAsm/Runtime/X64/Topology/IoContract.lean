@@ -45,12 +45,12 @@ def OsfG [Kraken.Labels] (p : BitVec 64) : Prop := InRange (Kraken.label! hrkOsF
 def IoG [Kraken.Labels] (p : BitVec 64) : Prop := OsfG p ∨ InRange (addrOf statxStateLabel) 1 p
 
 /-- **The entry of a file function** that takes the blocks `take`. -/
-def IoOk [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (tb : BitVec 64) (take : List Blk)
+def IoOk [Host] (rt : Runtime) (S : Nat) (σ : RtState) (tb : BitVec 64) (take : List Blk)
     (m : MachineData) : Prop :=
   CallOk rt S σ take m ∧ TopoKeys S σ tb m ∧ ∀ p, InBlks take p → ¬ Named tb p
 
 /-- **The `n` out bytes at `a`** of a file function: apart from the image and the statics too. -/
-def OutN [Kraken.Labels] (σ : RtState) (S : Nat) (tb : BitVec 64) (m : MachineData) (a : BitVec 64) (n : Nat) : Prop :=
+def OutN [Host] (σ : RtState) (S : Nat) (tb : BitVec 64) (m : MachineData) (a : BitVec 64) (n : Nat) : Prop :=
   OutOk σ S m a n ∧ OffNamed tb a n
 
 /-- No byte of the `n` at `a` is in one of the blocks. -/
@@ -135,7 +135,7 @@ def GrowAllocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 
 /-- **The `Vec` at `v`**, `len` of `cap` bytes at `p`, that a file function grows: its block is handed over, its header
 the caller's 24 bytes. -/
-def VecIn [Kraken.Labels] (rt : Runtime) (σ : RtState) (S : Nat) (tb : BitVec 64) (m : MachineData)
+def VecIn [Host] (rt : Runtime) (σ : RtState) (S : Nat) (tb : BitVec 64) (m : MachineData)
     (v p : BitVec 64) (cap len : Nat) : Prop :=
   IoOk rt S σ tb (bufBlk p cap) m ∧ OutN σ S tb m v 24 ∧ OffB (bufBlk p cap) v 24 ∧ VecAt m.dmem v p cap len
 

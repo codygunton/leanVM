@@ -97,7 +97,7 @@ public section
 /-! ## Regions as numbers -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem Rg.at_lo {r : Rg} (h : r.Fits) : r.at.1.toNat = r.lo := by
   unfold Rg.Fits Rg.lo at h
@@ -224,20 +224,20 @@ theorem section_lt (hX : lay.structuralOkExt spec X = true) {s : FlatSec Instr C
   flatSecsOk_lt (sections_ok hX) s ((mem_sortByVaddr _ _).mpr hs)
 
 /-- **A section's label is at the section's address.** -/
-theorem section_addr (hX : lay.structuralOkExt spec X = true) {s : FlatSec Instr ConstExpr}
+theorem section_addr {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {s : FlatSec Instr ConstExpr}
     (hs : s ∈ lay.rawSectionsExt spec X) {l : Label} {rest : Program} (hp : s.prog = .label l :: rest) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     (addrOf l).toNat = s.vaddr := by
-  have h := X64ElfLayout.structuralOkExt_label hX hs hp
+  have h := X64ElfLayout.structuralOkExt_label (L := Lb) (R := Rf) (tp := tp) hX hs hp
   have hlt := section_lt hX hs
   unfold addrOf
   rw [h, Int64.toBitVec_ofNat', BitVec.toNat_ofNat]
   exact Nat.mod_eq_of_lt (by omega)
 
 /-- `headAddr` is the label's address. -/
-theorem headAddr_addr (hX : lay.structuralOkExt spec X = true) {l : Label} {a : Nat}
+theorem headAddr_addr {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {l : Label} {a : Nat}
     (h : headAddr (lay.rawSectionsExt spec X) l = some a) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     (addrOf l).toNat = a := by
   obtain ⟨s, hs, hm⟩ := List.exists_of_findSome?_eq_some h
   split at hm
@@ -246,7 +246,7 @@ theorem headAddr_addr (hX : lay.structuralOkExt spec X = true) {l : Label} {a : 
     · next e =>
       subst e
       cases hm
-      exact section_addr hX hs hp
+      exact section_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX hs hp
     · cases hm
   · cases hm
 
@@ -278,21 +278,21 @@ theorem Span.mono {l : Label} {n k : Nat} (h : Span spec lay X l n) (hk : k ≤ 
   ⟨s, h1, h2, Nat.le_trans hk h3⟩
 
 /-- **The bytes of a label's section end below `2 ^ 64`.** -/
-theorem span_fits (hX : lay.structuralOkExt spec X = true) {r : Rg} (h : Span spec lay X r.1 (r.2.1 + r.2.2)) :
-    letI : Host := mkX64HostExt spec lay X hX
+theorem span_fits {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {r : Rg} (h : Span spec lay X r.1 (r.2.1 + r.2.2)) :
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     r.Fits := by
   obtain ⟨s, hs, ⟨_, hp⟩, hn⟩ := h
-  have e := section_addr hX hs hp
+  have e := section_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX hs hp
   have := section_lt hX hs
   unfold Rg.Fits Rg.lo
   rw [e]
   omega
 
-theorem span_noWrap (hX : lay.structuralOkExt spec X = true) {l : Label} {n : Nat} (h : Span spec lay X l n) :
-    letI : Host := mkX64HostExt spec lay X hX
+theorem span_noWrap {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {l : Label} {n : Nat} (h : Span spec lay X l n) :
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     NoWrap (addrOf l) n := by
-  letI : Host := mkX64HostExt spec lay X hX
-  have := Rg.at_noWrap (span_fits hX (r := (l, 0, n)) (by simpa using h))
+  letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
+  have := Rg.at_noWrap (span_fits (Lb := Lb) (Rf := Rf) (tp := tp) hX (r := (l, 0, n)) (by simpa using h))
   rwa [Rg.at_zero] at this
 
 private theorem pairwise_mem {α : Type _} {R : α → α → Prop} (hsym : ∀ {a b}, R a b → R b a) {l : List α}
@@ -306,10 +306,10 @@ private theorem pairwise_mem {α : Type _} {R : α → α → Prop} (hsym : ∀ 
   · exact hsym (h j i hj hi hij)
 
 /-- **The bytes of two labels are apart.** -/
-theorem span_off (hX : lay.structuralOkExt spec X = true) {r r' : Rg} (h : Span spec lay X r.1 (r.2.1 + r.2.2))
+theorem span_off {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {r r' : Rg} (h : Span spec lay X r.1 (r.2.1 + r.2.2))
     (h' : Span spec lay X r'.1 (r'.2.1 + r'.2.2))
     (hn : r.1 ≠ r'.1 ∨ r.2.1 + r.2.2 ≤ r'.2.1 ∨ r'.2.1 + r'.2.2 ≤ r.2.1) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     r.Off r' := by
   by_cases he : r.1 = r'.1
   · have hn := hn.resolve_left fun h ↦ h he
@@ -323,38 +323,38 @@ theorem span_off (hX : lay.structuralOkExt spec X = true) {r r' : Rg} (h : Span 
     rw [hp] at hp'
     exact he (Kraken.Directive.label.inj (List.cons.inj hp').1)
   have hap := pairwise_mem (fun h ↦ h.symm) (X64ElfLayout.structuralOkExt_pairwise hX) hs hs' hne
-  have e := section_addr hX hs hp
-  have e' := section_addr hX hs' hp'
+  have e := section_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX hs hp
+  have e' := section_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX hs' hp'
   unfold Rg.Off Rg.lo
   rw [e, e']
   omega
 
 /-- **Regions of different labels are pairwise apart.** -/
-theorem regions_pairwise (hX : lay.structuralOkExt spec X = true) {L : List (Label × Nat)}
+theorem regions_pairwise {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {L : List (Label × Nat)}
     (hs : ∀ p ∈ L, Span spec lay X p.1 p.2) (hn : (L.map Prod.fst).Nodup) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     (L.map fun p ↦ (addrOf p.1, p.2)).Pairwise fun r r' : BitVec 64 × Nat ↦ Apart r.1 r.2 r'.1 r'.2 := by
-  letI : Host := mkX64HostExt spec lay X hX
+  letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
   refine List.pairwise_map.mpr ((List.pairwise_map.mp hn).imp_of_mem fun {p p'} hp hp' hne ↦ ?_)
   have h : Span spec lay X p.1 (0 + p.2) := by simpa using hs p hp
   have h' : Span spec lay X p'.1 (0 + p'.2) := by simpa using hs p' hp'
-  have := Rg.at_apart (r := (p.1, 0, p.2)) (r' := (p'.1, 0, p'.2)) (span_fits hX h) (span_fits hX h')
+  have := Rg.at_apart (r := (p.1, 0, p.2)) (r' := (p'.1, 0, p'.2)) (span_fits (Lb := Lb) (Rf := Rf) (tp := tp) hX h) (span_fits (Lb := Lb) (Rf := Rf) (tp := tp) hX h')
     (span_off hX h h' (.inl hne))
   rwa [Rg.at_zero, Rg.at_zero] at this
 
 /-- **Each region of one list is apart from each of the other.** The conclusion is the shape of `BuildLink`. -/
-theorem regions_apart (hX : lay.structuralOkExt spec X = true) {L L' : List (Label × Nat)}
+theorem regions_apart {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {L L' : List (Label × Nat)}
     (hs : ∀ p ∈ L, Span spec lay X p.1 p.2) (hs' : ∀ p ∈ L', Span spec lay X p.1 p.2)
     (hn : ∀ p ∈ L, ∀ p' ∈ L', p.1 ≠ p'.1) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∀ r ∈ L.map (fun p ↦ (addrOf p.1, p.2)), ∀ v ∈ L'.map (fun p ↦ (addrOf p.1, p.2)), Apart r.1 r.2 v.1 v.2 := by
-  letI : Host := mkX64HostExt spec lay X hX
+  letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
   intro r hr v hv
   obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hr
   obtain ⟨p', hp', rfl⟩ := List.mem_map.mp hv
   have h : Span spec lay X p.1 (0 + p.2) := by simpa using hs p hp
   have h' : Span spec lay X p'.1 (0 + p'.2) := by simpa using hs' p' hp'
-  have := Rg.at_apart (r := (p.1, 0, p.2)) (r' := (p'.1, 0, p'.2)) (span_fits hX h) (span_fits hX h')
+  have := Rg.at_apart (r := (p.1, 0, p.2)) (r' := (p'.1, 0, p'.2)) (span_fits (Lb := Lb) (Rf := Rf) (tp := tp) hX h) (span_fits (Lb := Lb) (Rf := Rf) (tp := tp) hX h')
     (span_off hX h h' (.inl (hn p hp p' hp')))
   rwa [Rg.at_zero, Rg.at_zero] at this
 
@@ -362,14 +362,14 @@ theorem regions_apart (hX : lay.structuralOkExt spec X = true) {L L' : List (Lab
 
 /-- **`LinkOk I` on the host of a checked layout**: each object of `I` and each of the runtime's GOT slots is in a
 section (`hs`, `hg`), the names are as `ImageNames` says, and the listed alignments hold (`ha`). -/
-theorem linkOk_of_layout (hX : lay.structuralOkExt spec X = true) {I : Image} (N : ImageNames I)
+theorem linkOk_of_layout {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {I : Image} (N : ImageNames I)
     (hs : ∀ r ∈ roRg I ++ gotRg (I.got ++ I.weak) ++ tlsRg I ++ stRg I, Span spec lay X r.1 (r.2.1 + r.2.2))
     (hg : ∀ g ∈ I.groups, ∀ r ∈ groupRg g, Span spec lay X r.1 (r.2.1 + r.2.2))
     (hr : ∀ l ∈ runtimeSyms, Span spec lay X (gotLabel l) 8)
     (ha : ∀ a ∈ I.aligns, ∃ v, headAddr (lay.rawSectionsExt spec X) a.1 = some v ∧ v % a.2 = 0) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     LinkOk I := by
-  letI : Host := mkX64HostExt spec lay X hX
+  letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
   have hrt : ∀ g ∈ gotRg runtimeSyms, Span spec lay X g.1 (g.2.1 + g.2.2) := fun g hg ↦ by
     obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hg
     exact hr l hl
@@ -377,21 +377,21 @@ theorem linkOk_of_layout (hX : lay.structuralOkExt spec X = true) {I : Image} (N
       ∃ g ∈ roRg I ++ gotRg (I.got ++ I.weak) ++ tlsRg I ++ stRg I, g.at = r := fun h ↦
     (List.mem_append.mp h).elim (fun h ↦ let ⟨g, hg, e⟩ := fixed_at h; ⟨g, List.mem_append_left _ hg, e⟩)
       fun h ↦ let ⟨g, hg, e⟩ := writable_at h; ⟨g, List.mem_append_right _ hg, e⟩
-  have fits := fun {g} hg ↦ span_fits hX (r := g) (hs g hg)
+  have fits := fun {g} hg ↦ span_fits (Lb := Lb) (Rf := Rf) (tp := tp) hX (r := g) (hs g hg)
   refine ⟨fun r h ↦ ?_, fun r h ↦ ?_, fun r h w hw q hq ↦ ?_, fun a h ↦ ?_, fun a h b hb hne ↦ ?_, fun r h l hl ↦ ?_,
     fun l hl r h ↦ ?_, fun g h ↦ ?_⟩
   · obtain ⟨g, hg, rfl⟩ := all h
     exact Rg.at_noWrap (fits hg)
   · obtain ⟨g, hg, rfl⟩ := all h
     exact Rg.gotApart (fits hg) fun s hs' ↦
-      ⟨span_fits hX (hrt s hs'), span_off hX (hs g hg) (hrt s hs') (.inl (N.got g hg s hs'))⟩
+      ⟨span_fits (Lb := Lb) (Rf := Rf) (tp := tp) hX (hrt s hs'), span_off hX (hs g hg) (hrt s hs') (.inl (N.got g hg s hs'))⟩
   · obtain ⟨g, hg, rfl⟩ := fixed_at h
     obtain ⟨g', hg', rfl⟩ := writable_at hw
     have m := List.mem_append_left (stRg I) hg
     have m' := List.mem_append_right (roRg I ++ gotRg (I.got ++ I.weak) ++ tlsRg I) hg'
     exact Rg.not_both (fits m) (fits m') (span_off hX (hs g m) (hs g' m') (.inl (N.statics g hg g' hg'))) hq
   · obtain ⟨v, hv, hm⟩ := ha a h
-    rw [headAddr_addr hX hv]
+    rw [headAddr_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX hv]
     exact hm
   · have key : ∀ c ∈ I.statics, (c.1, 0, c.2) ∈ roRg I ++ gotRg (I.got ++ I.weak) ++ tlsRg I ++ stRg I := fun c hc ↦
       List.mem_append_right _ (List.mem_map.mpr ⟨c, hc, rfl⟩)
@@ -421,7 +421,7 @@ theorem linkOk_of_layout (hX : lay.structuralOkExt spec X = true) {I : Image} (N
   · refine .of_pairwise ?_
     rw [group_at]
     exact List.pairwise_map.mpr ((N.groups g h).imp_of_mem fun hr hr' hne ↦
-      Rg.at_apart (span_fits hX (hg g h _ hr)) (span_fits hX (hg g h _ hr'))
+      Rg.at_apart (span_fits (Lb := Lb) (Rf := Rf) (tp := tp) hX (hg g h _ hr)) (span_fits (Lb := Lb) (Rf := Rf) (tp := tp) hX (hg g h _ hr'))
         (span_off hX (hg g h _ hr) (hg g h _ hr') hne))
 
 end

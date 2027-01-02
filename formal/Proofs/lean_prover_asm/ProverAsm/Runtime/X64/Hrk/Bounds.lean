@@ -89,12 +89,12 @@ theorem HrkCallsWith.mono (hU : ∀ σ d σ' d', U σ d σ' d' → U' σ d σ' d
 theorem HrkLibc.calls (h : HrkLibc R S e V) : HrkCalls rt S e V := h.lowers.mono fun _ _ _ _ _ ↦ trivial
 
 /-- **Contracts by which each call returns give those for a given execution.** -/
-theorem HrkCallsWith.on {t : Nat → MachineState} (ht : ProverX64V3Clmul.DispKit.Trace t) (h : HrkCallsWith rt Comes U S e V) : HrkCallsWith rt (ProverX64V3Clmul.DispKit.CallThen t) U S e V where
+theorem HrkCallsWith.on {t : Nat → MachineState} (ht : ProverX64V3Clmul.DispKit.Trace t) (hb : (t 0).data.fsBase = Host.tp) (h : HrkCallsWith rt Comes U S e V) : HrkCallsWith rt (ProverX64V3Clmul.DispKit.CallThen t) U S e V where
   errno := h.errno
-  getrandom σ m hm := (h.getrandom σ m hm).callThen ht fun _ h ↦ ⟨h.1, h.2.1⟩
-  syscall σ m hm := (h.syscall σ m hm).callThen ht fun _ h ↦ ⟨h.1, h.2.1⟩
-  read σ m hm := (h.read σ m hm).callThen ht fun _ h ↦ ⟨h.1, h.2.1⟩
-  open64 σ m hm := (h.open64 σ m hm).callThen ht fun _ h ↦ ⟨h.1, h.2.1⟩
+  getrandom σ m hm := (h.getrandom σ m hm).callThen ht hb fun _ h ↦ ⟨h.1, h.2.1⟩
+  syscall σ m hm := (h.syscall σ m hm).callThen ht hb fun _ h ↦ ⟨h.1, h.2.1⟩
+  read σ m hm := (h.read σ m hm).callThen ht hb fun _ h ↦ ⟨h.1, h.2.1⟩
+  open64 σ m hm := (h.open64 σ m hm).callThen ht hb fun _ h ↦ ⟨h.1, h.2.1⟩
 
 /-- A contract at a state that is at the function's entry. -/
 theorem CallSpec.apply {Cm : CallRel} {l : Label} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} {st : MachineState} (h : CallSpec Cm l P Q) (hpc : st.pc = Kraken.label! l) (hP : P st.data) :

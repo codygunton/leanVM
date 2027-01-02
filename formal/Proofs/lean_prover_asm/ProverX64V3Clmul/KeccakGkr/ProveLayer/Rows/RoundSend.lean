@@ -221,7 +221,7 @@ omit [Host] in
 theorem low_9040 : lowOk σ9040 [] [19] = true := by decide +kernel
 
 omit [Host] in
-theorem got_free : ∀ [Kraken.Labels], gotAddr "free" = (Kraken.Labels.label! "free@GOTPCREL").toBitVec ∧ gotAddr "malloc" = (Kraken.Labels.label! "malloc@GOTPCREL").toBitVec := ⟨rfl, rfl⟩
+theorem got_free : ∀ [Host], gotAddr "free" = (Kraken.Labels.label! "free@GOTPCREL").toBitVec ∧ gotAddr "malloc" = (Kraken.Labels.label! "malloc@GOTPCREL").toBitVec := ⟨rfl, rfl⟩
 
 omit [Host] in
 theorem draw_9040 : ProverX64V3Clmul.Runtime.wroteAt 1 0 8 (.lit 0) w9040.S0.mem = true ∧ w9040.S0.reg .rsp = some (.ptr 0 8) ∧ w9040.S0.reg .rdi = some (.ptr 0 (.ofNat 1776)) ∧

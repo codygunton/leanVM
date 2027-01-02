@@ -27,7 +27,7 @@ open LeanVM.Prover LeanVM.Semantics LeanVM.Extraction LeanVM
 @[expose] public section
 
 /-- The image's clauses of the start at 118, for all that the build and the trace's drop read. -/
-structure WideImage [Kraken.Labels] (S : Nat) (σ : RtState) (tb : BitVec 64) (tlsOff : Nat) (m : MachineData) :
+structure WideImage [Host] (S : Nat) (σ : RtState) (tb : BitVec 64) (tlsOff : Nat) (m : MachineData) :
     Prop where
   link : ImageLink proveImageAll tb
   file : FileAt proveImageAll m.dmem
@@ -50,7 +50,7 @@ def callerObjs (m : MachineData) : List (BitVec 64 × Nat) :=
 - `tables`: no buffer of `TABLES` is the program's block or one of the layout's;
 - `layout`: no block of the layout is one that the build or the trace's drop frees;
 - `threads`: a worker's thread-local bytes are off what the image fixes. -/
-structure BuildRest [Kraken.Labels] (S : Nat) (σ : RtState) (tb : BitVec 64) (tlsOff : Nat) (a : BuildArgs)
+structure BuildRest [Host] (S : Nat) (σ : RtState) (tb : BitVec 64) (tlsOff : Nat) (a : BuildArgs)
     (m : MachineData) : Prop where
   image : WideImage S σ tb tlsOff m
   link : BuildLink
@@ -78,7 +78,7 @@ theorem callerObjs_sub {m : MachineData} : ∀ r ∈ callerObjs m, r ∈ buildRe
   tauto
 
 section
-variable [Kraken.Labels] {T T' : Nat} {d : DataMem} {σ : RtState} {pool pool' wp wp' cell : BitVec 64}
+variable [Host] {T T' : Nat} {d : DataMem} {σ : RtState} {pool pool' wp wp' cell : BitVec 64}
   {sc sc' : Scratches}
 
 /-- One memory shows one count of threads. -/

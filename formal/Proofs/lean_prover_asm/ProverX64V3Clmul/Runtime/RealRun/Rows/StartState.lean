@@ -39,7 +39,7 @@ def fragR (s : Stop) : Blk := (s.reg .rsp - 8#64, 2896)
 def traceR (s : Stop) : List Blk := traceBlocksOf s (s.frameAt 536)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 def poolBytesR (R : Rec) (s : Stop) : List Blk := poolRanges s ++ dispatchRanges s ++ [panicRange] ++ workerRanges R s
 def slotR : Blk := (addrOf claimOnceVtableLabel + BitVec.ofNat 64 vtableCallMut, 8)
@@ -190,7 +190,7 @@ def keepTls (e : String) : List Premise := (keepTlsPremises e).map fun p ↦
 /-! ## The image -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 def statR : List Blk := [(addrOf topologyLabel, topoBytes), (addrOf poolLabel, poolStaticBytes), (panicCountAddr, 8)]
 /-- `LinkOff`. -/

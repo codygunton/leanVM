@@ -28,7 +28,7 @@ public section
 /-! ## A word a leaf wrote -/
 
 section
-variable [Kraken.Labels] {env : Env} {S : SState} {m' : MachineData}
+variable [Host] {env : Env} {S : SState} {m' : MachineData}
 
 /-- **A word a leaf wrote**, its value given. -/
 theorem leaf_word (hm : Match env S m') {ws : List (Nat × Nat × Nat × Sym)}
@@ -37,7 +37,7 @@ theorem leaf_word (hm : Match env S m') {ws : List (Nat × Nat × Nat × Sym)}
     (hv : (v.eval env).toNat % 256 ^ k = val) : WordAt m'.dmem (b + BitVec.ofNat 64 o) k val :=
   hv ▸ ProverX64V3Clmul.Execute.Ends.Match.word_written hm hws hq hb hle
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem pow_le64 {k : Nat} (hk : k ≤ 8) : 256 ^ k ≤ 2 ^ 64 := by
   rw [show (2 : Nat) ^ 64 = 256 ^ 8 from rfl]; exact Nat.pow_le_pow_right (by decide) hk
 
@@ -50,7 +50,7 @@ theorem eval_load {r o k val : Nat} {b : BitVec 64} (hb : env.base r = b)
   rw [LoopEnv.load_of_wordAt hb h, BitVec.toNat_ofNat,
     Nat.mod_eq_of_lt (a := val) (b := 2 ^ 64) (by have := pow_le64 hk; omega), Nat.mod_eq_of_lt hlt]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A 64-bit value's word. -/
 theorem eval_word8 (x : BitVec 64) : x.toNat % 256 ^ 8 = x.toNat :=
   Nat.mod_eq_of_lt x.isLt
@@ -60,7 +60,7 @@ end
 /-! ## The leaf -/
 
 section
-variable [Kraken.Labels] {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat} {σ : RtState}
+variable [Host] {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat} {σ : RtState}
   {plan : Plan} {x : WalkState GPow × SegOut} {stop : ProverAsm.Model.Segments.Stop}
   {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {bl : List Region} {m : MachineData}
   (E : Opened K LK S σ plan x pg pgt ga n bl m)

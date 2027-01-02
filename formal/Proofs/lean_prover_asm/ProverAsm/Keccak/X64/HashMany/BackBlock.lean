@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Keccak.X64.HashMany.FullBack
 public meta import ProverAsm.Keccak.X64.HashMany.FullBack
+import ProverAsm.Heavy
 
 /-!
 # From after the 4-way Keccak-f back to the next whole block
@@ -60,13 +61,13 @@ theorem back_block_ok : edgeOk2 σbb backC blockC 10 wBack.S0 [(9, 0, 3136)] = t
 public theorem back_tail_ok : edgeOk2 σbt backC tailC 10 wBack.S0 [(9, 0, 3136)] = true :=
   edgeOk2_of_edgeOkF (k0 := 200) (by decide +kernel)
 
-public theorem back_writes : writesWithin wBack.S0 [(9, 0, 3136)] = true := by decide +kernel
+public theorem back_writes : writesWithin wBack.S0 [(9, 0, 3136)] = true := by heavy_decide
 
-theorem sv_bb_low : ∀ j < 50, sv σbb j = .var j := by decide +kernel
+theorem sv_bb_low : ∀ j < 50, sv σbb j = .var j := by heavy_decide
 
-theorem sv_bb_state : ∀ i < 25, sv σbb (100 + i) = .var (100 + i) := by decide +kernel
+theorem sv_bb_state : ∀ i < 25, sv σbb (100 + i) = .var (100 + i) := by heavy_decide
 
-theorem sv_bb_lane : ∀ q < 100, sv σbb (200 + q) = laneSym q := by decide +kernel
+theorem sv_bb_lane : ∀ q < 100, sv σbb (200 + q) = laneSym q := by heavy_decide
 
 theorem sv_bb_cnt : sv σbb 50 = .bin .add .W64 (.var 50) (.lit 1) ∧
     sv σbb 51 = .bin .add .W64 (.lit 136) (.var 51) ∧ sv σbb 52 = .bin .add .W64 (.lit 136) (.var 52) ∧
@@ -74,18 +75,18 @@ theorem sv_bb_cnt : sv σbb 50 = .bin .add .W64 (.var 50) (.lit 1) ∧
     sv σbb 55 = .bin .add .W64 m136 (.var 55) ∧ sv σbb 56 = .bin .add .W64 m136 (.var 56) ∧
     sv σbb 57 = .bin .add .W64 m136 (.var 57) ∧ sv σbb 58 = .bin .add .W64 (.lit 136) (.var 58) ∧
     ∀ i < 4, sv σbb (60 + i) = .ptr (10 + i) 136 := by
-  decide +kernel
+  heavy_decide
 
 theorem laneSym_eq : ∀ i < 25, ∀ j < 4, laneSym (4 * i + j) = match Full.inLoc[i]? with
     | some (.reg r) => .vreg r j
     | some (.slot o) => .load 9 (o + 8 * j) 8
     | none => .lit 0 := by
-  decide +kernel
+  heavy_decide
 
 public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A lane in `backC`'s atoms** is the machine's. -/
 theorem laneSym_eval {E : Env} {d : MachineData} (hmem : E.mem0 = d.dmem)

@@ -34,7 +34,7 @@ open ProverX64V3Clmul.Runtime (wroteAt wroteAt_get wordAt_zero_iff)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The tags of the first `n` slots of `128` bytes from `b` are `0`. -/
 def Tags0 (d : DataMem) (b : BitVec 64) (n : Nat) : Prop :=
@@ -149,7 +149,7 @@ theorem ofNat_beq {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
       rwa [toNat_ofNat_lt ha, toNat_ofNat_lt hb] at this)
     simp [this, h]
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `T - 1 < 3` (`1359`–`1364`), from `TOPOLOGY`'s two counts. -/
 theorem cnt_ult {env : Env} {T : Nat} (hT1 : 1 ≤ T) (hT : T < 2 ^ 64)
@@ -182,7 +182,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call} {g g' : Nat → BitVec 64} {d d' : MachineData}
+variable [Host] {c : Call} {g g' : Nat → BitVec 64} {d d' : MachineData}
 
 theorem PBuf.congr (h : PBuf c g d) (e : ∀ i < 132, g' i = g i) : PBuf c g' d where
   k := h.k.congr fun i hi ↦ e i (by omega)
@@ -204,7 +204,7 @@ theorem PPm.buf (h : PPm c g d) (h0 : (g 130).setWidth 32 = 0) : PBuf c g d := b
   · exact ⟨h.k, h.ai, h.tls, h.chunk, h.tasks, h.rem, h.T, h.T57, h.T1, h.cnt, hal, hrun⟩
   · exact absurd h0 hne
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Tags0.mono {b : BitVec 64} {n m : Nat} {dd : DataMem} (h : Tags0 dd b n) (hm : m ≤ n) :
     Tags0 dd b m := fun t ht ↦ h t (by omega)
 
@@ -263,7 +263,7 @@ theorem PBuf.keepStack (he : Entry c) (h : PBuf c g d) (hk : Kept d.dmem d'.dmem
     ai := h.ai.keep hag'
     run := ⟨⟨lines, σc, hr.write he hk hs fun p hp ↦ .inl (hW p hp)⟩, hpos, hdj⟩ }
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **Tags across a change of memory** that misses their words. -/
 theorem Tags0.keep {b : BitVec 64} {n : Nat} {W : BitVec 64 → Prop} (h : Tags0 d.dmem b n)
     (hs : SameOutside d.dmem d'.dmem W)

@@ -53,7 +53,7 @@ theorem RtState.not_guard (hH : ∀ p, H p → (m.dmem.get? p).isNone) {p : BitV
   rw [Option.isNone_iff_eq_none.mp (hH p h)] at hm; cases hm
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat}
+variable [Host] {rt : Runtime} {S : Nat}
 
 /-- **The call's precondition at the guarded runtime.** -/
 theorem RtPre.guard (h : RtPre rt S σ m) (hH : ∀ p, H p → (m.dmem.get? p).isNone) :

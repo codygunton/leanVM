@@ -25,7 +25,7 @@ set_option Elab.async false
 public section
 
 section
-variable [Kraken.Labels] {E : Env} {lf : Leaf} {x : Sym} {b : Bool} {l n : Nat}
+variable [Host] {E : Env} {lf : Leaf} {x : Sym} {b : Bool} {l n : Nat}
 
 /-- `steps ≤ x` as the conditional jump leaves it. -/
 theorem leCond_eval (hc : AllOf (fun p : SBool × Bool ↦ p.1.eval E = p.2) lf.conds) (h : leCond lf x b = true) :

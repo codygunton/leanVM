@@ -38,7 +38,7 @@ sym_walk wRow := run code jt [setT.fin] setT.row (rowCut setT).S
 
 public section
 
-theorem rowOffS_eval [Kraken.Labels] (E : Env) (x : Sym) (n : Nat)
+theorem rowOffS_eval [Host] (E : Env) (x : Sym) (n : Nat)
     (hx : x.eval E = BitVec.ofNat 64 n) :
     (rowOffS x).eval E = BitVec.ofNat 64 (rowBytes 2 * n) := by
   simp only [rowOffS, eval_mkBin, Sym.eval, hx]

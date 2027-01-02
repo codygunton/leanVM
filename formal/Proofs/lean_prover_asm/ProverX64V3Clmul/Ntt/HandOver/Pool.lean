@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.DrainCause
 public import ProverAsm.Contract.Commit.SinkPlace
 public import ProverAsm.Runtime.BarFix
 public import ProverX64V3Clmul.Ntt.HandOver.Call
@@ -314,6 +315,15 @@ theorem HoAt.own (o : HoAt D x k P Bad) (hp : HoPre D x c m0) :
   · exact .inl (hp.frame hS hi)
   · exact .inr (inRegions_of_tail ⟨q, (regionsH_tail q hq).1, inRange_add' hi⟩)
 
+/-- The site's facts name no stop, and no cause of a refused request. -/
+theorem HoAt.because (h : HoAt D x k P Bad) (short : Prop) (stop : MachineState → Prop) : @HoAt (Host.because short) Loc { D with stop } x k P Bad := by
+  have a := h.entryOk.toStop stop
+  have b := h.bar.toStop stop
+  because_of h at short
+
+theorem HoSinkRep.because (h : HoSinkRep D P) (short : Prop) (stop : MachineState → Prop) : @HoSinkRep (Host.because short) Loc { D with stop } P := by
+  because_of h at short
+
 /-- **The sink's contract gives `HoSinkRep`.** -/
 theorem HoSinkRep.of_code {n : Nat} {steps : Claim → List (DataMem × Loc → DataMem × Loc)} {l0 : Claim → Loc}
     {Pre : DataMem → Prop} {Same : DataMem → DataMem → Prop}
@@ -360,8 +370,8 @@ theorem ho_call (o : HoAt D x k P Bad) (r : HoSinkRep D P) (hcl : ClaimOf D.T D.
   have hwf : ((hoCtx D x c m0).headEnv k d.data).WFRo := (hoCtx D x c m0).headEnv_wfRo (by decide : 0 < 40) hfm hF hrm
     o.nw fun j hj h ↦ (o.rs _ (inRegions_of_tail h)).1 (hloc _ (hp.frame hS hj))
   have hlift : ∀ s P, step1Acc (fun q ↦ scratchRet m0 D.S q ∨ InRegions x.rs q) (scratchRet m0 D.S) Host.exe s P →
-      RunStepIn Host.exe D.rt.loose (fun q ↦ scratchRet m0 D.S q ∨ InRegions x.rs q) (scratchRet m0 D.S) s P :=
-    fun _ _ h ↦ .inl (step1Acc_iff.mp h)
+      Eventually (RunStepIn Host.exe D.rt.loose (fun q ↦ scratchRet m0 D.S q ∨ InRegions x.rs q) (scratchRet m0 D.S)) P s :=
+    fun _ _ h ↦ .single (.inl (step1Acc_iff.mp h))
   refine (to_sink (x := hoCtx D x c m0) (t := i) hlift hoCode o.code (o.own hp) o.num hF hfm hw hwf ht hrg.lo hsp hrg.re
     hpc).monoR fun d' h' ↦ ?_
   rcases h' with ⟨hc0, -⟩ | ⟨hc0, h'⟩
@@ -494,8 +504,8 @@ theorem ho_walk (o : HoAt D x k P Bad) (r : HoSinkRep D P) (hcl : ClaimOf D.T D.
   have hfm : Mapped st.data.dmem (hoF m0) 40 := fun j hj ↦ g.loc _ (hloc _ (hp.frame hS hj))
   have hw : x.Words st.data.dmem := o.words.of_agree g.words
   have hlift : ∀ s P, step1Acc (fun q ↦ scratchRet m0 D.S q ∨ InRegions x.rs q) (scratchRet m0 D.S) Host.exe s P →
-      RunStepIn Host.exe D.rt.loose (fun q ↦ scratchRet m0 D.S q ∨ InRegions x.rs q) (scratchRet m0 D.S) s P :=
-    fun _ _ h ↦ .inl (step1Acc_iff.mp h)
+      Eventually (RunStepIn Host.exe D.rt.loose (fun q ↦ scratchRet m0 D.S q ∨ InRegions x.rs q) (scratchRet m0 D.S)) P s :=
+    fun _ _ h ↦ .single (.inl (step1Acc_iff.mp h))
   rcases hO with ⟨rfl, hpc, hregs⟩ | ⟨hgt, hpc, hsp, hrg, hpush⟩
   · -- the closure's entry
     have hmem : (x.env, 8) ∈ x.rs := List.mem_cons_self

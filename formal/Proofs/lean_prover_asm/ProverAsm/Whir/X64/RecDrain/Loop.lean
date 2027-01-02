@@ -76,13 +76,13 @@ def Cur (o : Option E) (g : Nat → BitVec 64) : Prop :=
   | some x => (g 35).toNat % 2 = 1 ∧ g 36 = lw0 x ∧ g 37 = lw1 x ∧ g 38 = lw2 x
 
 /-- The slot's value at the entry. -/
-abbrev old [Kraken.Labels] (m0 : MachineData) (P : Prm) (c : Claim) : Option E :=
+abbrev old [Host] (m0 : MachineData) (P : Prm) (c : Claim) : Option E :=
   optOf m0.dmem (P.slot c.worker)
 
 /-! ## The cuts' facts -/
 
 section
-variable [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (P : Prm) (c : Claim)
+variable [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (P : Prm) (c : Claim)
 
 /-- **Every cut past the call**: the runtime at some `σ1` with the entry's live blocks, the bases. -/
 def Cm (g : Nat → BitVec 64) (d : MachineData) : Prop :=

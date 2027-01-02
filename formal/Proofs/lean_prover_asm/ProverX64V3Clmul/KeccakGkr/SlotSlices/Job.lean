@@ -60,7 +60,7 @@ structure JobIn [Host] (k : Nat) (x : Ctx) (tbs : Nat → BitVec 64) (ids : Prop
 def slotW (x : Ctx) (c : Claim) (q : BitVec 64) : Prop := InRange (slotOf x.arr c.worker) 24 q
 
 /-- **The claim `c` entered at `m`**, as a `Ctx`. -/
-def Ctx.at [Kraken.Labels] (x : Ctx) (tbs : Nat → BitVec 64) (ids : Prop) (δ : Nat → Nat → UInt8) (c : Claim) (m : MachineData) : Ctx :=
+def Ctx.at [Host] (x : Ctx) (tbs : Nat → BitVec 64) (ids : Prop) (δ : Nat → Nat → UInt8) (c : Claim) (m : MachineData) : Ctx :=
   { x with
     m0 := m
     tb := tbs c.worker

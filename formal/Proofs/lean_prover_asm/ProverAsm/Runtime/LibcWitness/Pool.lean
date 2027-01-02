@@ -34,7 +34,7 @@ theorem byte_digit (a n i : Nat) (hi : i < n) :
 
 /-- **The word a write leaves**: where the newest write covering the `n` bytes at `o` of region
 `r` is `v`'s, they hold `v`'s low `n` bytes. -/
-theorem wordAt_of_write [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem wordAt_of_write [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {r o n : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz))
     (hle : o + n ≤ sz) {v : Sym} (hw : ∀ i < n, findWrite r (o + i) S.mem = some (v, i))
     {x : Nat} (hx : (v.eval env).toNat % 256 ^ n = x) :

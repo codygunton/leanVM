@@ -74,7 +74,7 @@ theorem shuffle_spill : ∀ c : Fin 16,
       BitVec.ofNat 64 (spillByte c.val) := by
   decide +kernel
 
-variable [Kraken.Labels] (env : Env)
+variable [Host] (env : Env)
 
 /-- **The square's value** is the code's square. -/
 theorem eval_sqT (x : Sym) : (sqT x).eval env = sqP (x.eval env) := by

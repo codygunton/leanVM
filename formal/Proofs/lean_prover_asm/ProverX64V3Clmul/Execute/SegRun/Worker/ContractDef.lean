@@ -194,14 +194,14 @@ def ErrAt (d : DataMem) (a : BitVec 64) (eb : List Region) : Prop :=
 
 /-- `KECCAK`'s read-only tables (`WalkMem.keccakRoLabels`: the handler's own and its callee
 `place_value`'s pools, `WalkMem.placeValueRoLabels`) as regions. -/
-def keccakRoRegions [Kraken.Labels] : List Region :=
+def keccakRoRegions [Host] : List Region :=
   WalkMem.keccakRoLabels.map fun o ↦ (addrOf o.1, o.2)
 
 /-- **The read-only data a walk's callees read** (all in `.rodata`): `cpu::hints`' lookups
 (`lookupLabels`, 16 bytes each), `FROBENIUS` (6144 bytes), `TABLE`'s closure's vtable word (the 8
 bytes at 32), `Once::call`'s GOT slot (`Hints.errnoSlot`), the pools (`segPoolRegions`), hashbrown's static empty group (16 bytes), `KECCAK`'s
 tables (`keccakRoRegions`), the strings `ExecError::new` reads (`errConstRegions`). -/
-def walkConsts [Kraken.Labels] : List Region :=
+def walkConsts [Host] : List Region :=
   Hints.lookupLabels.map (fun l ↦ (addrOf l, 16)) ++
     [(addrOf Field.Inv.frobLabel, 6144), (addrOf Hints.vtableLabel + 32#64, 8), (Hints.errnoSlot, 8)] ++
     SegWalk.segPoolRegions ++ ((addrOf emptyGroupLabel, 16) :: keccakRoRegions) ++ errConstRegions
@@ -224,7 +224,7 @@ def segJtTargets : Nat → List Label
 
 /-- **The jump tables in `d`**: table `t`'s entry `j`, the `i32` at its label plus `4 j`, is its
 target's offset from the table. -/
-def SegJtAt [Kraken.Labels] (d : DataMem) : Prop :=
+def SegJtAt [Host] (d : DataMem) : Prop :=
   ∀ t < 2, ∀ j (hj : j < (segJtTargets t).length), ∃ v : BitVec 32,
     WordAt d (addrOf (segJtLabel t) + BitVec.ofNat 64 (4 * j)) 4 v.toNat ∧
       addrOf (segJtLabel t) + v.signExtend 64 = (Kraken.label! (segJtTargets t)[j]).toBitVec

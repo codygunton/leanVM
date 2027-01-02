@@ -18,7 +18,7 @@ open Round
 
 public section
 
-variable [Kraken.Labels] {env : Env} {T : Nat}
+variable [Host] {env : Env} {T : Nat}
 
 /-- The number of variables, from the low byte of its word. -/
 theorem nLogS_val (h : ((fL 1392).eval env).toNat % 256 = T + 4) (hT : T ≤ 51) : nLogS.eval env = BitVec.ofNat 64 (T + 4) := by
@@ -29,11 +29,11 @@ theorem nLogS_val (h : ((fL 1392).eval env).toNat % 256 = T + 4) (hT : T ≤ 51)
   rw [show 63 % 2 ^ 64 % 2 ^ 32 = 2 ^ 6 - 1 by decide, Nat.and_two_pow_sub_one_eq_mod]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem rows_num : ∀ T < 52, 5 ≤ T → BinOp.apply .and .W64 (BitVec.ofNat 64 72057594037927934) (BinOp.apply .shr .W64 (BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (BitVec.ofNat 64 (T + 4))) (BitVec.ofNat 64 8)) =
     BitVec.ofNat 64 (2 ^ (T - 4)) := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tab_num : ∀ T < 52, 5 ≤ T → BinOp.apply .mul .W64 (BinOp.apply .shl .W64 (BitVec.ofNat 64 (2 ^ (T - 4))) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 4800) = BitVec.ofNat 64 (4800 * 2 ^ (T - 3)) := by decide +kernel
 
 /-- **A segment's rows.** -/

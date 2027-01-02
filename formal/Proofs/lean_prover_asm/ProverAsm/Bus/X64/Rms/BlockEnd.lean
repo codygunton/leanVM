@@ -63,7 +63,7 @@ theorem σE_keys {Sy : SState} {B : Cut2} {p fresh : Nat} (h : B.rs.length ≤ p
   · exact σAt_keys q hq
 
 /-- `hi[block]`'s address, as the code computes it. -/
-theorem hiAt_val [Kraken.Labels] {env : Env} {a : BitVec 64} {b : Nat} (h40 : env.vars 40 = a)
+theorem hiAt_val [Host] {env : Env} {a : BitVec 64} {b : Nat} (h40 : env.vars 40 = a)
     (h45 : (env.vars 45).toNat = b) : hiAt.eval env = a + BitVec.ofNat 64 (24 * b) := by
   show BinOp.apply .add .W64 (env.vars 40) (BinOp.apply .mul .W64 (BinOp.apply .add .W64 (env.vars 45)
     (BinOp.apply .mul .W64 (env.vars 45) (BitVec.ofNat 64 2))) (BitVec.ofNat 64 8)) = _

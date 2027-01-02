@@ -50,7 +50,7 @@ abbrev fl (s : LS) (value : Nat) : Nat → E := limbOf (s.mem.word (s.r.fp + val
 /-! ## The values -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- `used ≤ a`. -/
 theorem usedLe_eval {t : Sym} {used a : Nat} (hu : env.load 2 736 8 = BitVec.ofNat 64 used)

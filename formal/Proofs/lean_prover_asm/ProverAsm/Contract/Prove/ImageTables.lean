@@ -27,7 +27,7 @@ open ProverAsm.Statement.Keccak (rcLabel keccakFTables hashManyTables firstNonce
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`TablesAt` from bytes and places.** -/
 theorem tablesAt_of {d : MachineData} {N : Nat} {ts : List (Label × List UInt8)} (hstk : StackOk d N)

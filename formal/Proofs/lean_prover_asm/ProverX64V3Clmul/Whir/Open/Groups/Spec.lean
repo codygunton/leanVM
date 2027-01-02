@@ -22,7 +22,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- The call of `groups` at `m`. -/
-def fx [Kraken.Labels] (rt : Runtime) (σ : RtState) (m : MachineData) (S n : Nat) : Fx := Fx.of rt σ m S 64 ["malloc"] [(reg m .rdx, 8 * n)] [(reg m .rdi, 24)]
+def fx [Host] (rt : Runtime) (σ : RtState) (m : MachineData) (S n : Nat) : Fx := Fx.of rt σ m S 64 ["malloc"] [(reg m .rdx, 8 * n)] [(reg m .rdi, 24)]
 
 def cx (m : MachineData) (c : Nat) (qs : List Nat) (p : BitVec 64) : Cx := ⟨qs.length, c, fun i ↦ qs.getD i 0, reg m .rdx, reg m .rdi, p⟩
 
@@ -130,7 +130,7 @@ theorem groups_named (hp : Placed code k) (hmal : MallocSpec rt S0) (hsort : Sor
 
 /-- **`CutTree::groups` meets its contract.** -/
 theorem groups_spec (hp : Placed code k) (hmal : MallocSpec rt S0) (hsort : Sorts.UsizeSpec rt S0) (hS : S0 + 64 ≤ S) : GroupsSpec rt S := fun σ t qs ↦
-  (groups_named hp hmal hsort hS σ t qs).orAbort ⟨fun s hs st h ↦ by obtain rfl := List.mem_singleton.mp hs; exact .of_raw h.1 h.2, fun _ h ↦ absurd h List.not_mem_nil, rfl, rfl⟩
+  (groups_named hp hmal hsort hS σ t qs).orAbort ⟨fun s hs st h ↦ by obtain rfl := List.mem_singleton.mp hs; exact .of_raw h.1 h.2.1 h.2.2, fun _ h ↦ absurd h List.not_mem_nil, rfl, rfl⟩
 
 end
 

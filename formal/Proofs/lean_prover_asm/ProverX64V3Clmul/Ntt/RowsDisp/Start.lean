@@ -26,7 +26,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **`IN_TASK` at the base**: its byte is `0`, and its `tls_index` is in place, off the call's stack. -/
-structure HeadOk [Kraken.Labels] (c : Call) : Prop where
+structure HeadOk [Host] (c : Call) : Prop where
   zero : c.m0.dmem.get? c.it = some 0
   idx : Mapped c.m0.dmem (addrOf inTaskTlsIndexLabel) 16
   idxNw : NoWrap (addrOf inTaskTlsIndexLabel) 16
@@ -35,7 +35,7 @@ structure HeadOk [Kraken.Labels] (c : Call) : Prop where
 
 /-- **After the call of `__tls_get_addr`**, from `d` at the head: the record, `IN_TASK`'s byte, which is `0`, the
 callee-saved registers and the frame, but for the call's return slot. -/
-structure Fresh [Kraken.Labels] (c : Call) (O : BitVec 64 → Prop) (σ : RtState) (ls : Nat → BitVec 64 × Nat)
+structure Fresh [Host] (c : Call) (O : BitVec 64 → Prop) (σ : RtState) (ls : Nat → BitVec 64 × Nat)
     (d d' : MachineData) : Prop where
   rsp : rspOf d' = c.fbase + 8#64
   df : d'.df = false

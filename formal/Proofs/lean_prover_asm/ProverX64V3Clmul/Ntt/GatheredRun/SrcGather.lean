@@ -55,7 +55,7 @@ structure GatherEnv (d0 : DataMem) (x s b : BitVec 64) (R n I S : Nat) (Stk Rd W
   facc : ∀ q, Stk q → Rd q ∧ Wr q
 
 /-- **At row `i`** of the loop, the frame as in the memory `f`. -/
-structure GRow [Kraken.Labels] (d0 f : DataMem) (x s b : BitVec 64) (R n I S i : Nat) (m : MachineData) : Prop where
+structure GRow [Host] (d0 f : DataMem) (x s b : BitVec 64) (R n I S i : Nat) (m : MachineData) : Prop where
   rsp : reg m .rsp = b + 8#64
   r13 : reg m .r13 = s + BitVec.ofNat 64 (i * (8 * n))
   r15 : reg m .r15 = x + BitVec.ofNat 64 (i * I)

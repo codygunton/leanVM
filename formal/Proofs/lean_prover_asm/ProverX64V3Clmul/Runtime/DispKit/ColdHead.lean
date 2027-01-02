@@ -38,7 +38,7 @@ def topoAll : List Obj := .static (topologyLabel, 24) :: topoObjs
 /-- **What a site shows of its dispatch in a process with no pool**, beside `ColdAt`: the dispatcher is worker `0`, its
 thread-locals are in the block at `tb`; the frame's numbers; the call's stack is data memory, off the runtime, the image,
 the scratch's line and the runtime's GOT slots; the job's vtable is in the image, its `call` slot the trampoline. -/
-structure HeadCold [Kraken.Labels] (I : Image) (K : DispSite) (c : DispCtx) (σ : RtState) (tb : BitVec 64) (off : Nat)
+structure HeadCold [Host] (I : Image) (K : DispSite) (c : DispCtx) (σ : RtState) (tb : BitVec 64) (off : Nat)
     (line : BitVec 64 × Nat) (d : MachineData) : Prop where
   it : c.X.it = tb + addrOf inTaskDtpoffLabel
   cell : c.X.cell = tb + addrOf workerIdDtpoffLabel
@@ -53,7 +53,7 @@ structure HeadCold [Kraken.Labels] (I : Image) (K : DispSite) (c : DispCtx) (σ 
   vtNw : NoWrap (addrOf K.vt) (vtableCall + 8)
 
 /-- **The state at the call of `TOPOLOGY`'s setup**, but for what `TopoInitPre` states. -/
-def ColdCall [Kraken.Labels] (I : Image) (rt : Runtime) (S : Nat) (tb : BitVec 64) (off : Nat) (line : BitVec 64 × Nat)
+def ColdCall [Host] (I : Image) (rt : Runtime) (S : Nat) (tb : BitVec 64) (off : Nat) (line : BitVec 64 × Nat)
     (σ : RtState) (m : MachineData) : Prop :=
   ColdAt I rt σ tb off line m ∧ WordAt m.dmem (addrOf topologyLabel + 16#64) 4 3 ∧
     ∀ q, scratchRet m S q → ¬ InRegions (imageRegions I tb) q ∧ ¬ InRange (lineBlock line).1 (lineBlock line).2 q
@@ -98,7 +98,7 @@ private theorem add_off (a q : BitVec 64) : a + BitVec.ofNat 64 (q - a).toNat = 
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
 
 section
-variable [Kraken.Labels] {I : Image} {K : DispSite} {c : DispCtx} {rt : Runtime} {σ : RtState} {tb : BitVec 64}
+variable [Host] {I : Image} {K : DispSite} {c : DispCtx} {rt : Runtime} {σ : RtState} {tb : BitVec 64}
   {off : Nat} {line : BitVec 64 × Nat} {d : MachineData} {q : BitVec 64}
 
 private theorem top_byte (h : InRange (addrOf topologyLabel) topoBytes q) : InRange (addrOf topologyLabel) 24 q :=
@@ -241,7 +241,7 @@ theorem HeadCold.vtAt (hc : HeadCold I K c σ tb off line d) (h : ColdAt I rt σ
       ∀ i < 8, ¬ K.Stk c (addrOf K.vt + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i) ∧
         ¬ SharedU c line (addrOf K.vt + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i) ∧
         ¬ σ.own (addrOf K.vt + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i) := by
-  have hvtf : (addrOf K.vt + BitVec.ofNat 64 vtableCall, 8) ∈ imageRegions I tb := fixed_region (slot_fixed hc.vtSlot)
+  have hvtf : (addrOf K.vt + BitVec.ofNat 64 vtableCall, 8) ∈ imageRegions I tb := fixed_region (slot_fixed (I := I) (s := (K.vt, vtableCall, K.tramp)) hc.vtSlot :)
   refine ⟨⟨h.file.slot (K.vt, vtableCall, K.tramp) hc.vtSlot, hc.vtNw⟩, fun i hi ↦ ?_⟩
   have hvb : InRange (addrOf K.vt + BitVec.ofNat 64 vtableCall) 8
       (addrOf K.vt + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i) := ProverAsm.Runtime.inRange_add hi

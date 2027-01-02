@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.AllocStop
 public import ProverX64V3Clmul.Execute.WalkMem.RowsFit
 public import ProverX64V3Clmul.Runtime.FailStop
 public import ProverX64V3Clmul.Runtime.AllocAbort
@@ -60,7 +61,7 @@ theorem set_hdrFinish (hpl : Placed ExecuteMem.code k) (hP : PostSt c s L m0 s' 
     {m1 m2 M5 m5 : MachineData} (hsl1 : SpillLeaf c s' m m1) (hce1 : CallEntry c m1)
     (hrdi1 : reg m1 .rdi = BitVec.ofNat 64 (rowBytes.getD 2 0 * chunkRows)) {σ1 : RtState}
     (hal : Allocated c.rt c.S s'.σ σ1 m1 m2 (reg m2 .rax) (rowBytes.getD 2 0 * chunkRows)
-      (MallocAligned (rowBytes.getD 2 0 * chunkRows)))
+      (MallocAligned (rowBytes.getD 2 0 * chunkRows)) Host.refuses)
     (hrax : reg m2 .rax ≠ 0) (hrsp2 : rspOf m2 = c.R) (hdf2 : m2.df = false)
     (hM5 : M5 = m2 ∨ ∃ m3 : MachineData, SpillLeaf c s' m2 m3 ∧ CallEntry c m3 ∧
       reg m3 .rdi = tableAddr c 2 ∧
@@ -342,14 +343,16 @@ theorem set_newChunk (hpl : Placed ExecuteMem.code k) (hmal : MallocSpec c.rt c.
       (hmX.regs .rbx _ hbxR).trans hl1576, hmX.regs .r15 _ h15R,
       (hmX.regs .r14 _ h14R).trans h14_2⟩
   refine walk_then hpl wMallocRet hwf2 ⟨trivial, trivial, trivial, trivial⟩ hpc2 hm2
-    ⟨fun sN ⟨hmN, _, hpcN⟩ ↦ ?_, fun sB ⟨hmB, hcB, hpcB⟩ ↦ ?_, fun sA ⟨hmA, hcA, hpcA⟩ ↦ ?_,
+    ⟨fun sN ⟨hmN, hcN, hpcN⟩ ↦ ?_, fun sB ⟨hmB, hcB, hpcB⟩ ↦ ?_, fun sA ⟨hmA, hcA, hpcA⟩ ↦ ?_,
       trivial⟩
   · -- Null: `handle_error`, a stop.
+    have hrax0 : reg st2.data .rax = 0 := null_eval_true hcN.1
     obtain ⟨hwfN, hmN'⟩ := mk sN.data (Host.addrOf (k + 8309)).toBitVec
       (hmN.dmem_eq_ro hwf2 null_leaf.1) (rsp_R hmN null_leaf.2)
     refine walk_then hpl wNull hwfN ⟨rfl, trivial⟩ hpcN hmN' ⟨fun st ⟨hmS, _, hpc⟩ ↦ ?_, trivial⟩
     obtain ⟨_, hv, hne⟩ := null_rdi
-    exact .done _ (.inr (.of_raw hpc.1 fun h0 ↦ hne ((hmS.regs .rdi _ hv).symm.trans h0)))
+    exact .done _ (.inr (.of_raw hpc.1 (fun h0 ↦ hne ((hmS.regs .rdi _ hv).symm.trans h0))
+      (ProverAsm.Runtime.cause_of_null hal.2.1 hrax0)))
   · -- The chunks' `Vec` has room: the header.
     have hrax : reg st2.data .rax ≠ 0 := null_eval hcB.2.1
     have hne : len ≠ T.outer.cap.toNat := by

@@ -66,7 +66,7 @@ theorem gC_47 [Host] {A : Cut2} {k : Nat} {g : Nat → BitVec 64} {d d2 : Machin
 
 /-- **`IN_TASK`'s `tls_index` at the entry**: in place, not in the source's record, and none of the bytes that may
 differ after the transpose. -/
-structure Call.InTaskTls [Kraken.Labels] (c : Call) (it : BitVec 64) : Prop where
+structure Call.InTaskTls [Host] (c : Call) (it : BitVec 64) : Prop where
   index : TlsIndexAt c.m0.dmem (addrOf inTaskTlsIndexLabel)
   source : ∀ q, InRange (addrOf inTaskTlsIndexLabel) 16 q → ¬ InRange (reg c.m0 .r8) 32 q
   off : ∀ q, InRange (addrOf inTaskTlsIndexLabel) 16 q → ¬ c.LateW it q

@@ -51,6 +51,7 @@ structure CContracts [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop whe
   plt : PltJmp "__tls_get_addr"
   log10 : Log10Spec rt S
   cxa : CxaThreadAtexitSpec rt S
+  cxaReturns : CxaReturnsSpec rt S
 
 /-- A contract on the stripped host is one on the host. -/
 theorem spec_of_strip [h : Host] {entry : Int64} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
@@ -67,10 +68,10 @@ theorem cxaReturns [h : Host] {N : Names} {k B S : Nat} (hp : NativeRustcX64.Pla
   rw [hL] at cxa
   exact fun σ => spec_of_strip (cxa σ)
 
-/-- **The 14 contracts hold on each host that places the library, `memcpy` and `memset`.** -/
+/-- **The 14 contracts hold on each host that places the library, `memcpy` and `memset`**, and whose allocator may refuse (`hR`): this one's heap is small. -/
 theorem cContracts [h : Host] {N : Names} {k kc ks B S : Nat} (hp : NativeRustcX64.Placed (libcOf N) k)
     (hno : (libcOf N).all noZmmsDf = true) (hc : NativeRustcX64.Placed Common.Memcpy.code kc)
-    (hs : NativeRustcX64.Placed Common.Memset.code ks) : CContracts (wrt B) S (BitVec.ofNat 64 tlsBase) := by
+    (hs : NativeRustcX64.Placed Common.Memset.code ks) (hR : Host.refuses := by trivial) : CContracts (wrt B) S (BitVec.ofNat 64 tlsBase) := by
   have hL : @instLabelsOfHost (stripZmmsDfHost h) = @instLabelsOfHost h := stripZmmsDfHost_labels h
   have hdf := dfKept_stripZmmsDf h
   have hp' := hp.toStripZmmsDf hno
@@ -87,13 +88,13 @@ theorem cContracts [h : Host] {N : Names} {k kc ks B S : Nat} (hp : NativeRustcX
   have tls : @TlsGetAddrSpec (stripZmmsDfHost h) (wrt B) S (BitVec.ofNat 64 tlsBase) :=
     @tlsGetAddr_spec (stripZmmsDfHost h) _ _ _ hp' hdf (wrt B)
   have malloc : @MallocSpec (stripZmmsDfHost h) (wrt B) S :=
-    @malloc_spec (stripZmmsDfHost h) _ _ _ _ hp' hdf
+    @malloc_spec (stripZmmsDfHost h) _ _ _ _ hp' hdf hR
   have calloc : @CallocSpec (stripZmmsDfHost h) (wrt B) S :=
-    @calloc_spec (stripZmmsDfHost h) _ _ _ _ hp' hdf hms
+    @calloc_spec (stripZmmsDfHost h) _ _ _ _ hp' hdf hms hR
   have realloc : @ReallocSpec (stripZmmsDfHost h) (wrt B) S :=
-    @realloc_spec (stripZmmsDfHost h) _ _ _ _ hp' hdf hmc
+    @realloc_spec (stripZmmsDfHost h) _ _ _ _ hp' hdf hmc hR
   have memalign : @PosixMemalignSpec (stripZmmsDfHost h) (wrt B) S :=
-    @posixMemalign_spec (stripZmmsDfHost h) _ _ _ _ hp' hdf
+    @posixMemalign_spec (stripZmmsDfHost h) _ _ _ _ hp' hdf hR
   have free : @FreeSpec (stripZmmsDfHost h) (wrt B) S :=
     @free_spec (stripZmmsDfHost h) _ _ _ _ hp' hdf
   have memcpy : @MemcpySpec (stripZmmsDfHost h) (wrt B) S :=
@@ -126,6 +127,7 @@ theorem cContracts [h : Host] {N : Names} {k kc ks B S : Nat} (hp : NativeRustcX
     memalign := fun σ => spec_of_strip (memalign σ)
     free := fun σ n => spec_of_strip (free σ n)
     cxa := (cxaReturns hp hno).spec
+    cxaReturns := cxaReturns hp hno
     memcpy := spec_of_strip memcpy
     memset := spec_of_strip memset
     plt := fun m hw => by

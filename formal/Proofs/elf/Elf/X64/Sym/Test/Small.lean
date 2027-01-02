@@ -35,7 +35,7 @@ abbrev ins {w : Width} (op : Operation w) : Directive := .instr (.regular .W64 w
 abbrev R (r : Reg64) (w : Width) : RegOrMem w := .reg (.low r w)
 
 /-- `off(%rsp)`. -/
-abbrev stk (off : Int64) {w : Width} : RegOrMem w := .mem ⟨some (.reg .rsp), none, .int64 off⟩
+abbrev stk (off : Int64) {w : Width} : RegOrMem w := .mem ⟨some (.reg .rsp), none, .int64 off, none⟩
 
 def blk : List Directive := [
   .label "L",
@@ -87,7 +87,7 @@ def blk2 : List Directive := [
   ins (.setcc .c (R .rdx .W8)),
   ins (.cmp (R .rsi .W64) (.imm (.int64 0))),
   ins (.cmovcc .z (.low .rax .W64) (R .rcx .W64)),
-  ins (.mov (R .rbx .W64) (.regOrMem (.mem ⟨some (.reg .rax), none, .int64 8⟩))),
+  ins (.mov (R .rbx .W64) (.regOrMem (.mem ⟨some (.reg .rax), none, .int64 8, none⟩))),
   ins (.ret : Operation .W64)]
 
 /-- RSP 32 bytes into region 0; RAX and RCX the regions' starts. -/
@@ -106,7 +106,7 @@ example : (exec blk2 start2).map (fun r => (r.1.reg .rdx, r.1.reg .rbx)) =
 
 /-- `off(%rbx,%rax)`, the index unscaled. -/
 abbrev idxd (off : Int64) {w : Width} : RegOrMem w :=
-  .mem ⟨some (.reg .rbx), some ⟨.rax, .W8⟩, .int64 off⟩
+  .mem ⟨some (.reg .rbx), some ⟨.rax, .W8⟩, .int64 off, none⟩
 
 /-- The inlined `sort4`'s pick of a 16-byte element: a carry bit zero-extended (`movzbl`) and
 shifted at 32 bits (`shll $4`) indexes the elements as `(%rbx,%rax)`; a load, a store and the load

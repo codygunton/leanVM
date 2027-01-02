@@ -83,7 +83,7 @@ theorem CallEff.outO_old (hoff : Fragment.RegionsOff (rtL σ0 T sc) S m0 (oodReg
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {sponge : Sponge} {proof : List UInt8} {buf : BitVec 64} {cap0 : Nat} {stack : List K}
   {m0 : MachineData}
 
@@ -644,11 +644,11 @@ end
 
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {sponge : Sponge} {proof : List UInt8} {buf : BitVec 64} {cap0 : Nat} {stack : List K}
   {m0 : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A block handed out from `m` to `d` is one to `d'` with the same bytes, `d`'s memory kept. -/
 theorem Handed.keep {S : Nat} {σ σ' : RtState} {G : BitVec 64 → Prop} {m d d' : MachineData} {p : BitVec 64}
     {n : Nat} (h : Handed S σ σ' G m d p n) (hk : Kept d.dmem d'.dmem) : Handed S σ σ' G m d' p n :=

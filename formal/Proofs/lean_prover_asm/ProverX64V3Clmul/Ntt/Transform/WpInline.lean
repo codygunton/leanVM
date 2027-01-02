@@ -40,7 +40,7 @@ sym_walk w729 := run AdditiveNttF64Transform.code jt [452] 729 retS
 sym_walk wInl := run AdditiveNttF64Transform.code jt [729] c728.i c728.S
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The claim's dispatch, `S` bytes of stack for it, from the closure's entry `e`. -/
 abbrev Call.ldisp (c : Call) (Stp : MachineState → Prop) (s S : Nat) (σ : RtState) (ls : Nat → BitVec 64 × Nat) (e : MachineData) : Disp :=

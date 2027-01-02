@@ -34,7 +34,7 @@ abbrev Call.fw (c : Call T) (o : Nat) : BitVec 64 := c.fr.base + BitVec.ofNat 64
 
 /-- **The frame's words at `walk::<Segment>`'s call** in `d`, valued in `E`: `atW`'s words in the
 frame past the return address. -/
-@[expose] def FW [Kraken.Labels] (c : Call T) (E : Env) (d : DataMem) : Prop :=
+@[expose] def FW [Host] (c : Call T) (E : Env) (d : DataMem) : Prop :=
   ∀ w ∈ atW.words, w.r = 0 → 8 ≤ w.off → ∀ i < w.n,
     d.get? (c.fw (w.off + i)) = some (Sym.byteOf (w.v.eval E) i)
 
@@ -48,7 +48,7 @@ theorem mem_segW {w : Write} (h : w ∈ segInitWords) : w ∈ atW.words :=
   List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ h))
 
 section
-variable [Kraken.Labels] {c : Call T} {E : Env} {d : DataMem}
+variable [Host] {c : Call T} {E : Env} {d : DataMem}
 
 /-- **A frame word**, its value `v`. -/
 theorem FW.word (h : FW c E d) {o n : Nat} {s : Sym} (hm : (⟨0, o, n, s⟩ : Write) ∈ atW.words)
@@ -95,7 +95,7 @@ end
 /-! ## The run, the segment, the steps, the stop -/
 
 section
-variable [Kraken.Labels] {c : Call T} (he : c.Entry) {cc : Nat}
+variable [Host] {c : Call T} (he : c.Entry) {cc : Nat}
   (hhi : cc < c.hi) {g : Nat → BitVec 64} {E : Env} (hv : ∀ j, E.vars j = g j)
   {d : MachineData} (hF : FW c E d.dmem)
 include he hhi hv hF
@@ -135,7 +135,7 @@ theorem pack32_hi {lo hi : Nat} (hl : lo < 2 ^ 32) (hh : hi < 2 ^ 32) :
   rw [e]; show (lo + 4294967296 * hi) / 4294967296 % 4294967296 = hi; omega
 
 /-- A literal's bytes past the first. -/
-theorem lit_part [Kraken.Labels] {E : Env} (x j m : Nat) (hx : x < 2 ^ 64) :
+theorem lit_part [Host] {E : Env} (x j m : Nat) (hx : x < 2 ^ 64) :
     ((Sym.lit x).eval E).toNat / 2 ^ (8 * j) % 2 ^ (8 * m) = x / 2 ^ (8 * j) % 2 ^ (8 * m) := by
   show (BitVec.ofNat 64 x).toNat / _ % _ = _
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hx]
@@ -144,7 +144,7 @@ theorem lit_part [Kraken.Labels] {E : Env} (x j m : Nat) (hx : x < 2 ^ 64) :
 
 /-- The segment's tables as the worker builds them: empty `Vec`s, the seeds' table `t` (frame 312,
 its control bytes `ctrl`), the overlay and the links hashbrown's empty table. -/
-@[expose] def segTabs [Kraken.Labels] (ctrl : BitVec 64) (t : RawTable Nat Cell) : SegTables where
+@[expose] def segTabs [Host] (ctrl : BitVec 64) (t : RawTable Nat Cell) : SegTables where
   events := ⟨0#64, 8#64⟩
   fixups := ⟨0#64, 4#64⟩
   pending := ⟨0#64, 4#64⟩
@@ -156,7 +156,7 @@ its control bytes `ctrl`), the overlay and the links hashbrown's empty table. -/
   links := emptySeg ([] : List Nat)
 
 section
-variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T} (he : c.Entry) {cc : Nat}
+variable [GPowTable T] [SharedGPowTable T] [Host] {c : Call T} (he : c.Entry) {cc : Nat}
   (hhi : cc < c.hi) {g : Nat → BitVec 64} {E : Env} (hv : ∀ j, E.vars j = g j)
   {d : MachineData} (hF : FW c E d.dmem)
 include he hhi hv hF
@@ -433,7 +433,7 @@ theorem segAt_of {σ' : RtState} {bl : Nat → List Region} {xb : List Region} {
     rw [e]
     simpa [Sym.eval] using hab
 
-omit [GPowTable T] [SharedGPowTable T] [Kraken.Labels] he hhi hv hF in
+omit [GPowTable T] [SharedGPowTable T] [Host] he hhi hv hF in
 theorem rows_mem {i : Nat} (hi : i < 6) :
     (⟨0, 544 + 32 * i, 8, .lit 0⟩ : Write) ∈ atW.words ∧
       (⟨0, 552 + 32 * i, 8, .lit 8⟩ : Write) ∈ atW.words ∧

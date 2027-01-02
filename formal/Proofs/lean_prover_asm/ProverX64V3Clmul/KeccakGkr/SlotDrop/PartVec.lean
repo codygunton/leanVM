@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.KeccakGkr.SlotDrop.Slots
 public meta import ProverX64V3Clmul.KeccakGkr.SlotDrop.Slots
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverPartVec
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverPartVec
+import ProverAsm.Heavy
 
 /-!
 # The drop of `pack_products_buckets`' slots, `Vec<PartSlot>` (x86-64)
@@ -30,7 +31,7 @@ open ProverX64V3Clmul.KeccakGkr.ProverPartVec
 abbrev L : Lay := vecL 128 56
 
 /-- **The drop's precondition**: `VecPre` for the blocks the slots free, and each slot's words. -/
-structure PartPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (cap0 p lenBV : BitVec 64)
+structure PartPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (cap0 p lenBV : BitVec 64)
     (nOut : Nat) (xs : Nat → PartSlot) (m : MachineData) : Prop
     extends VecPre L rt S σ cap0 p lenBV nOut (fun i ↦ (xs i).blocks) m where
   slots : ∀ i < lenBV.toNat, (xs i).At m.dmem (sb L p i)
@@ -297,8 +298,6 @@ theorem drop_spec (hp : Placed code k)
 
 end
 
-/-- info: 'ProverX64V3Clmul.KeccakGkr.SlotDrop.PartVec.drop_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms drop_spec
+#guard_axioms drop_spec
 
 end ProverX64V3Clmul.KeccakGkr.SlotDrop.PartVec

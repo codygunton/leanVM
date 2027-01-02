@@ -22,7 +22,7 @@ open ProverX64V3Clmul.Hints (GPowHdr TableMem)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A byte of the call's that is none of the pool's**: data memory, not the runtime's, off the stack, in no `SCRATCH`, not `IN_TASK`. -/
 def Away (c : Ctx) (P : PoolPlace) (σ : RtState) (l : Nat → BitVec 64 × Nat) (d : DataMem) (q : BitVec 64) : Prop :=
@@ -39,7 +39,7 @@ variable [Host] {c : Ctx} {P : PoolPlace} {σ : RtState} {l : Nat → BitVec 64 
 
 omit [Host] in
 /-- What a thread writes at any time is one of the pool's bytes. -/
-theorem late_poolBytes [Kraken.Labels] {T : Nat} {p wp cell : BitVec 64} {tbs : Nat → BitVec 64} (hT : 2 ≤ T) (h : LateMem σ T tbs q) :
+theorem late_poolBytes [Host] {T : Nat} {p wp cell : BitVec 64} {tbs : Nat → BitVec 64} (hT : 2 ≤ T) (h : LateMem σ T tbs q) :
     PoolBytes σ T p wp cell tbs d q := by
   rcases h with h | ⟨i, -, hi, h⟩
   · exact .inr (.inr ⟨hT, h⟩)
@@ -47,7 +47,7 @@ theorem late_poolBytes [Kraken.Labels] {T : Nat} {p wp cell : BitVec 64} {tbs : 
 
 omit [Host] in
 /-- A static that a dispatch reads is one of the pool's bytes. -/
-theorem static_poolBytes [Kraken.Labels] {T : Nat} {p wp cell : BitVec 64} {tbs : Nat → BitVec 64} (h : Statics q ∨ InRange cell 8 q) :
+theorem static_poolBytes [Host] {T : Nat} {p wp cell : BitVec 64} {tbs : Nat → BitVec 64} (h : Statics q ∨ InRange cell 8 q) :
     PoolBytes σ T p wp cell tbs d q := by
   rcases h with (h | h | h) | h
   · exact .inl (.inr (.inl h))

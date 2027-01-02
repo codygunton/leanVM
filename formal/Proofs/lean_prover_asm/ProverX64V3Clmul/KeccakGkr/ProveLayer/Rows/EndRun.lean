@@ -78,7 +78,7 @@ structure Sc3 (c : LCall) (e : LocalEntry) (m : MachineData) : Prop where
   t2 : ElemAt m.dmem (lf c.m0 3056) e.t2
 
 /-- **The value `y` in parts**: its limbs `0` and `1` are sums of two words, and the code's term `s7` is its limb `2`. -/
-structure VP [Kraken.Labels] (c : LCall) (y : E) (m : MachineData) : Prop where
+structure VP [Host] (c : LCall) (y : E) (m : MachineData) : Prop where
   parts : ∃ u0 u1 w0 w1 z : BitVec 64, FW c.m0 m 512 u0.toNat ∧ FW c.m0 m 520 u1.toNat ∧ FW c.m0 m 192 w0.toNat ∧ FW c.m0 m 200 w1.toNat ∧ FW c.m0 m 264 z.toNat ∧ u0 ^^^ w0 = (toF y).c0 ∧ u1 ^^^ w1 = (toF y).c1 ∧
     ∀ env : Env, (fL 264).eval env = z → env.regs .r14 = reg m .r14 → s7.eval env = (toF y).c2
 
@@ -97,7 +97,7 @@ theorem twL_in {c : LCall} {P : Ptrs3} {rw' T Q : BitVec 64} {s : E} {np nr : Na
   exact List.all_eq_true.mp (by decide : ([8, 312, 344, 464, 600, 680, 688, 832, 992, 1088, 1096, 1136, 1144, 1160, 1168, 1184, 1192, 1248, 1256, 1312, 1320, 1328, 1416, 1424, 1432, 1440, 1448, 1552, 1560, 1576, 1584, 1968].all fun o ↦ inR twR o 8) = true) _ h
 
 section
-variable [Kraken.Labels] {c : LCall} {P : Ptrs3} {rw' T Q : BitVec 64} {s : E} {np nr : Nat} {cs : List E} {K K' : List Region} {d0 : DataMem} {m m' : MachineData} {W : List (Nat × Nat)} {e : LocalEntry} {y : E}
+variable [Host] {c : LCall} {P : Ptrs3} {rw' T Q : BitVec 64} {s : E} {np nr : Nat} {cs : List E} {K K' : List Region} {d0 : DataMem} {m m' : MachineData} {W : List (Nat × Nat)} {e : LocalEntry} {y : E}
 
 /-- Across a stretch that keeps these words and blocks. -/
 theorem Hd.eff (H : Hd c P rw' T Q s np nr cs K d0 m) (E1 : Eff c K' W m.dmem m'.dmem) (hW : offR twR W = true) (hQ : (Q, 264) ∈ K') (hK : ∀ b ∈ K, b ∈ K') : Hd c P rw' T Q s np nr cs K d0 m' where
@@ -132,7 +132,7 @@ theorem xe_two {env : Env} (s t : Sym) : LeafFill.xe env [s, t] = s.eval env ^^^
 /-- The elements `b`, `x`, `a` of a product's checks. -/
 @[expose] def el3 (b x a : E) (n : Nat) : ProverAsm.FieldE.F192 := toF ([b, x, a].getD n 0)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `b x + a`. -/
 theorem val3 (b x a : E) : valE (el3 b x a) [.m [0] [1], .s [2]] = toF (a + b * x) := by
   rw [add_comm, toF_step]

@@ -32,7 +32,7 @@ open ProverX64V3Clmul.Trace (eval_load ofNat_toNat')
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The doubling before its floor `4`: `cap + cap`, `cap` nonzero. -/
 theorem dCap_eval {env : Env} {j a : Nat} (h : env.vars j = BitVec.ofNat 64 a) (ha0 : a ≠ 0)
@@ -74,7 +74,7 @@ theorem RtPost.monoG {rt : Runtime} {S : Nat} {σ σ' : RtState} {G G' : BitVec 
       hp (hx.imp_right (Or.imp_right (Or.imp_left (hG p)))),
     fun p hp ↦ (h.2.2.2.2.1 p hp).imp_right (Or.imp_right (hG p)), h.got, h.threads⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **`usize`s at a new address** whose bytes are the old ones'. -/
 theorem usizesAt_moved {d d' : DataMem} {a a' : BitVec 64} {xs : List Nat} (h : UsizesAt d a xs)
     (hcp : ∀ i < 8 * xs.length, d'.get? (a' + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i))
@@ -280,7 +280,7 @@ theorem realloc_stepB (he : Entry c) (hre : ReallocSpec c.rt c.S) {A B : Cut2} {
     have := congrArg BitVec.toNat h1
     rwa [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hL64] at this
   have hsO : sOf g' = sOf g := by simp only [sOf, e64']
-  have hPre : ∀ (hres : g' 77 = 0 ∨ g' 77 ≠ 0 ∧
+  have hPre : ∀ (hres : (g' 77 = 0 ∧ Host.refuses) ∨ g' 77 ≠ 0 ∧
       MidRun c (scanBl c g' (preBl g' t ++ [(g' 77, 8 * (g' 78).toNat)])) st2.data ∧
       UsizesAt st2.data.dmem (g' 77) (slotsUpto (wM c t) (sOf g'))), MidRun c keep st2.data →
       PRe c t g' st2.data := fun hres hrk ↦
@@ -317,12 +317,12 @@ theorem realloc_stepB (he : Entry c) (hre : ReallocSpec c.rt c.S) {A B : Cut2} {
     rw [Cut.regions_get, hBrs]
     show some (g' 17, 2016) = _
     rw [hkeepG 17 (by decide) (by decide), hA.fixed.base_eq]
-  · rcases hcase with ⟨h0, -, hl2⟩ | ⟨hne, -, hh, -, hbytes, hl2⟩
+  · rcases hcase with ⟨h0, -, hl2, hrf⟩ | ⟨hne, -, hh, -, hbytes, hl2⟩
     · -- `realloc` failed: the old block dropped from the scans' blocks
       have hrk := hrun [] (fun x hx _ ↦ by rw [hl2]; exact hx) (fun x hx ↦ by cases hx)
         List.Pairwise.nil fun x hx ↦ .inl (by rwa [hl2] at hx)
       rw [List.append_nil] at hrk
-      exact hPre (.inl (by rw [hg77]; exact h0)) hrk
+      exact hPre (.inl ⟨by rw [hg77]; exact h0, hrf⟩) hrk
     · -- the new block, holding the slots
       set q := reg st2.data .rax
       rw [hrdi1, hrsi1] at hh hbytes hl2
@@ -393,7 +393,7 @@ theorem regrow_push (he : Entry c) {A B : Cut2} {t : Nat} (ht : t ≤ 1) {g : Na
   have hb0 := region0 hA hA0
   have hs := hm.sameOutside_within hA.wf hWm
   have hk1 := hm.kept_ro hA.wf
-  obtain ⟨-, hrun, hu⟩ := hP.res.resolve_left hne
+  obtain ⟨-, hrun, hu⟩ := hP.res.resolve_left fun h ↦ hne h.1
   set L := (slotsUpto (wM c t) (sOf g)).length with hL
   have hcap4 := hP.cap4
   have hfull : L = (slotsCap g t).toNat := hP.full

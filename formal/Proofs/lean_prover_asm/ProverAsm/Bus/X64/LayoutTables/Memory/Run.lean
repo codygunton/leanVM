@@ -104,7 +104,7 @@ theorem m1_step (hp : Placed code k) (h : MemoryPre rt S H σ0 bP bL lP lL fA tA
     Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 208 S σ0 m0 b1
       (fun g d => Held rt σ0 m0 208 (fun _ => True) (rM []) [(g 50, 544)] g d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wM1 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 50, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ?_), trivial⟩
   have hnz : g 50 ≠ 0 := fun h0 => by
     have := (zero_test (.var 50) hc.1).mpr h0
@@ -209,7 +209,7 @@ theorem m2_step (hp : Placed code k) (h : MemoryPre rt S H σ0 bP bL lP lL fA tA
     Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 208 S σ0 m0 b2
       (fun g d => Held rt σ0 m0 208 (AddrG m0 (reg m0 .rsi)) (rC2 m0 fA vs) [(g 51, 8)] g d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wM2 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 51, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ?_), trivial⟩
   have hnz : g 51 ≠ 0 := fun h0 => by
     have := (zero_test (.var 51) hc.1).mpr h0
@@ -244,7 +244,7 @@ theorem m3_step (hp : Placed code k) (h : MemoryPre rt S H σ0 bP bL lP lL fA tA
       (fun g d => Held rt σ0 m0 208 (AddrG m0 (reg m0 .rsi)) (rC2 m0 fA vs) [(g 51, 8), (g 52, 544)] g d) g' st')
       st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wM3 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 52, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ?_), trivial⟩
   have hnz : g 52 ≠ 0 := fun h0 => by
     have := (zero_test (.var 52) hc.1).mpr h0

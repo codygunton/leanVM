@@ -106,7 +106,7 @@ theorem allocA_step (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S + WalkMem.wal
     {P' : (Nat → BitVec 64) → MachineData → Prop}
     (hP' : ∀ (st2 : MachineState) (σ' : RtState) (al : BitVec 64 → Prop),
       Allocated c.rt (c.S + WalkMem.walkFrame) σ σ' st1.data st2.data (reg st2.data .rax)
-        (8 * nn) al →
+        (8 * nn) al Host.refuses →
       (reg st2.data .rax = 0 ∧ Sofar c σ' lv tb st2.data.dmem ∨
         reg st2.data .rax ≠ 0 ∧ Sofar c σ' ((reg st2.data .rax, 8 * nn) :: lv) tb st2.data.dmem) →
       st2.data.df = false →

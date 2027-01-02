@@ -110,7 +110,7 @@ theorem fail_leaf_of {code : List Directive} {k i : Nat} (hp : Placed code k) {j
     (hA : At2 k m0 fsz Out H A P g st rel) {b : BitVec 64} {n : Nat}
     (h0 : (A.envAt k g st.data).regions[0]? = some (b, n)) (hn : 8 < n) {S : SState}
     (hm : Match (A.envAt k g st.data) S st'.data) (hrsp : S.reg .rsp = some (.ptr 0 8)) {c : Nat}
-    (hrdi : S.reg .rdi = some (.lit c)) (hc : BitVec.ofNat 64 c ≠ 0) (hpc : st'.pc = Host.addrOf (k + i)) :
+    (hrdi : S.reg .rdi = some (.lit c)) (hc : BitVec.ofNat 64 c ≠ 0) (href : Host.refuses) (hpc : st'.pc = Host.addrOf (k + i)) :
     Eventually (step1 Host.exe) FailStop st' := by
   have hnw := hA.wf.noWrap 0 b n h0
   have hrs : rspOf st'.data = b + 8#64 := by
@@ -124,7 +124,7 @@ theorem fail_leaf_of {code : List Directive} {k i : Nat} (hp : Placed code k) {j
     exact hm.kept_ro hA.wf _ (hA.wf.mapped 0 b n h0 i (by omega))
   · exact ⟨h1, by
       rw [h2, show reg st'.data .rdi = _ from hm.regs .rdi _ hrdi]
-      exact hc⟩
+      exact hc, href⟩
 
 /-- `fail_leaf_of` as one of the stops of a failed allocation. -/
 theorem alloc_leaf_of {code : List Directive} {k i : Nat} (hp : Placed code k) {jt : List (Nat × Nat)}
@@ -136,9 +136,9 @@ theorem alloc_leaf_of {code : List Directive} {k i : Nat} (hp : Placed code k) {
     (hA : At2 k m0 fsz Out H A P g st rel) {b : BitVec 64} {n : Nat}
     (h0 : (A.envAt k g st.data).regions[0]? = some (b, n)) (hn : 8 < n) {S : SState}
     (hm : Match (A.envAt k g st.data) S st'.data) (hrsp : S.reg .rsp = some (.ptr 0 8)) {c : Nat}
-    (hrdi : S.reg .rdi = some (.lit c)) (hc : BitVec.ofNat 64 c ≠ 0) (hpc : st'.pc = Host.addrOf (k + i)) :
+    (hrdi : S.reg .rdi = some (.lit c)) (hc : BitVec.ofNat 64 c ≠ 0) (href : Host.refuses) (hpc : st'.pc = Host.addrOf (k + i)) :
     Eventually (step1 Host.exe) (fun st => AtStop st ∧ AllocStop st) st' :=
-  (fail_leaf_of hp hw hr hA h0 hn hm hrsp hrdi hc hpc).mono fun _ h => ⟨h.alloc.atStop, h.alloc⟩
+  (fail_leaf_of hp hw hr hA h0 hn hm hrsp hrdi hc href hpc).mono fun _ h => ⟨h.alloc.atStop, h.alloc⟩
 
 end
 

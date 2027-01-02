@@ -67,7 +67,7 @@ theorem trip_eval [Kraken.Labels] {env : Env} {n : Nat} (h2 : 2 ≤ n) (h : env.
   exact congrArg _ (by omega)
 
 /-- The bounds check passes. -/
-theorem over_eval [Kraken.Labels] {env : Env} {n v D : Nat} (h2 : 2 ≤ n) (hn : n ≤ D) (hD : D < 2 ^ 63) (h : env.vars 23 = BitVec.ofNat 64 n) (hv : env.vars v = BitVec.ofNat 64 (D + 1)) : (overC v).eval env = false := by
+theorem over_eval [Host] {env : Env} {n v D : Nat} (h2 : 2 ≤ n) (hn : n ≤ D) (hD : D < 2 ^ 63) (h : env.vars 23 = BitVec.ofNat 64 n) (hv : env.vars v = BitVec.ofNat 64 (D + 1)) : (overC v).eval env = false := by
   show (!CmpOp.ult.apply .W64 (lessS.eval env) (env.vars v)) = false
   rw [less_eval h2 h, hv, ult64, ofNat_word (by omega), ofNat_word (by omega), decide_eq_true (by omega)]
   rfl
@@ -83,7 +83,7 @@ theorem wid_eval [Kraken.Labels] {env : Env} {n D : Nat} (hn : n ≤ D) (hD : D 
   rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, BitVec.toNat_ofNat, show 1 % 2 ^ 64 = 1 from rfl, Nat.one_shiftLeft]
 
 /-- The words of a new state from the terms of the walk. -/
-theorem made_words [Kraken.Labels] {m0 : MachineData} {d : DataMem} {env : Env} {t n w : Nat} {V : Buf} {wS : Sym} (hw : w < 2 ^ 64) (hn : n < 2 ^ 64) (hc : V.cap < 2 ^ 64) (e1 : env.vars 24 = BitVec.ofNat 64 V.cap) (e2 : env.vars 25 = V.ptr)
+theorem made_words [Host] {m0 : MachineData} {d : DataMem} {env : Env} {t n w : Nat} {V : Buf} {wS : Sym} (hw : w < 2 ^ 64) (hn : n < 2 ^ 64) (hc : V.cap < 2 ^ 64) (e1 : env.vars 24 = BitVec.ofNat 64 V.cap) (e2 : env.vars 25 = V.ptr)
     (e3 : env.vars 20 = BitVec.ofNat 64 n) (e4 : wS.eval env = BitVec.ofNat 64 w) (h : AllOf (fun x : Nat × Sym ↦ WordAt d (gf m0 x.1) 8 (x.2.eval env).toNat) (madeW t wS)) :
     ∀ i < 13, WordAt d (gf m0 (672 + 104 * t + 8 * i)) 8 ((madeN V n w).getD i 0) := fun i hi ↦ by
   obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, -⟩ := h

@@ -49,13 +49,13 @@ theorem regionsOk_ob : ∀ {l : List Ob}, RegionsOk (l.map (·.n)) (l.map Ob.reg
   | _ :: _ => ⟨rfl, regionsOk_ob⟩
 
 section
-variable [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {m : MachineData}
+variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {m : MachineData}
 
 /-- An object that a walk may write in: a block of the run, or the scratch's. -/
 theorem KeptB.of_w {b : Region} (h : b ∈ bl ∨ b ∈ scratchBlocks c.tb c.pdb) : KeptB c bl b :=
   h.imp id fun h ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _ h)))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ours_of_w {b : Region} (h : b ∈ bl ∨ b ∈ scratchBlocks c.tb c.pdb) {q : BitVec 64} (hq : InRange b.1 b.2 q) : Ours c bl q :=
   h.elim (fun h ↦ .inr ⟨b, h, hq⟩) fun h ↦ .inl (.inr ⟨b, h, hq⟩)
 
@@ -112,7 +112,7 @@ end
 /-! ## Values of a walk's start -/
 
 section
-variable [Kraken.Labels] {c : LCall} {m m' : MachineData} {fx : List Fx} {w r : List Region} {ret : BitVec 64}
+variable [Host] {c : LCall} {m m' : MachineData} {fx : List Fx} {w r : List Region} {ret : BitVec 64}
 
 /-- A word of a region. -/
 theorem ld_eval {i : Nat} {b : Region} {o : Nat} {v : BitVec 64} (hi : (sE m c fx w r ret).regions[i]? = some b) (h : WordAt m.dmem (b.1 + BitVec.ofNat 64 o) 8 v.toNat) : (Sym.load i o 8).eval (sE m c fx w r ret) = v :=

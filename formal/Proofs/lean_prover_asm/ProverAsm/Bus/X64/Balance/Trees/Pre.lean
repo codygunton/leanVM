@@ -27,10 +27,10 @@ set_option Elab.async false
 def lentRs (c : Call) (tk : List (BitVec 64 × Nat)) : List (BitVec 64 × Nat) := (bf c.m0 1392, 96) :: (bf c.m0 272, 288) :: (balancePs c.m0, 288) :: (c.a.ps.heap.blocks ++ tk)
 
 /-- The constants that the callee reads. -/
-def prodRo [Kraken.Labels] : List (BitVec 64 × Nat) := tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++ tableRegions productsRodata
+def prodRo [Host] : List (BitVec 64 × Nat) := tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++ tableRegions productsRodata
 
 /-- What its jobs read. -/
-def jobRo [Kraken.Labels] : List (BitVec 64 × Nat) := tlsIndexRegions [addrOf workerIdTlsIndexLabel] ++ vtableRegions (dispatchVtables (gkrVtables ++ fillEqVtables))
+def jobRo [Host] : List (BitVec 64 × Nat) := tlsIndexRegions [addrOf workerIdTlsIndexLabel] ++ vtableRegions (dispatchVtables (gkrVtables ++ fillEqVtables))
 
 end
 
@@ -44,13 +44,13 @@ theorem inRange_one {a q : BitVec 64} (h : InRange a 1 q) : q = a := by
 theorem inRegions_mono {rs rs' : List (BitVec 64 × Nat)} {q : BitVec 64} (h : ∀ r ∈ rs, r ∈ rs') (hq : InRegions rs q) : InRegions rs' q := hq.imp fun _ ⟨h1, h2⟩ ↦ ⟨h _ h1, h2⟩
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem mem_tables {r : BitVec 64 × Nat} (h : r ∈ tableRegions productsRodata) : r ∈ roRs := by
   obtain ⟨t, ht, rfl⟩ := List.mem_map.mp h
   exact List.mem_append_left _ (List.mem_append_right _ (List.mem_map.mpr ⟨t, List.mem_append_right _ ht, rfl⟩))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mem_vts {v : Label × Label} (h : v ∈ gkrVtables ++ fillEqVtables) : v ∈ balanceVtables ++ gkrVtables ++ mleEvalVtables ++ fillEqVtables :=
   (List.mem_append.mp h).elim (fun h ↦ List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ h))) fun h ↦ List.mem_append_right _ h
 
@@ -222,7 +222,9 @@ theorem products_call (hE : AtEntry c) (b : Body c σ' lines own 8 m) (hS : 2464
     exact depth_small (h.rtPre H hf hSr) (hlv 0).1 fun x hx ↦ h.own.live x (ho x (List.mem_append_right _ (List.mem_flatMap.mpr ⟨0, List.mem_finRange 0, hx⟩)))
   refine ⟨⟨h.df, ?_, h.rtPre H hf hSr, h.ready, ?_, ?_, fun x hx ↦ h.own.live x (ho x (List.mem_append_right _ hx)), hD, psNow, ⟨(R.sub fun _ ↦ inTb).tablesAt H h hf hSr fun t ht ↦ htab0.1 t (List.mem_append_right _ ht), ?_⟩,
     (J.sub fun _ hr ↦ List.mem_append_right _ hr).vtablesAt H h fun v hv ↦ hvt0 v (mem_vts hv), ?_, ?_, ?_, ?_, fun _ hq ↦ h.scr_stack H hf hSr hq, ?_, hti.1, hti.2.2, by rw [etb]; exact h.inTask, J.tlsIndexAt H h mwk htw0, J.rodataSafe H h, ?_, ?_, ?_⟩, etb, hroot, hE.call.threads, by rw [hps]; exact hE.call.proof,
-    fun q hq ↦ (J.now H h (inRegions_mono (fun _ hr ↦ List.mem_append_right _ hr) hq)).2.2.2.2.1, hruns, ⟨?_, ?_, fun r hr ↦ (R.off r (inTb hr)).2⟩, hsmall⟩
+    fun q hq ↦ (J.now H h (inRegions_mono (fun _ hr ↦ List.mem_append_right _ hr) hq)).2.2.2.2.1, hruns, ⟨?_, ?_, fun r hr ↦ (R.off r (inTb hr)).2⟩, hsmall,
+    fun q hq ↦ (inRegions_app.mp hq).elim (fun hq ↦ (R.now H h (inRegions_mono (fun _ ↦ inTb) hq)).2.2.2.2.1) fun hq ↦ (J.now H h (inRegions_mono (fun _ hr ↦ List.mem_append_left _ hr) hq)).2.2.2.2.1,
+    fun q hq ↦ b.hole q hq (hE.call.hole q hq)⟩
   · rw [h.rsp, H.sub (by omega)]
     have := H.align
     have := H.rsp

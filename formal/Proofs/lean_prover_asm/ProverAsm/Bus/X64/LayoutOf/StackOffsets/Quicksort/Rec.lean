@@ -29,7 +29,7 @@ variable {Stp : MachineState → Prop}
 
 /-- **After the recursion on the right part** (`rq`): `cur`'s words the left part, then the right
 part sorted; the left count (ghost 32), not zero. -/
-def PRQ [Kraken.Labels] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat) (e c : BitVec 64)
+def PRQ [Host] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat) (e c : BitVec 64)
     (pp : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Clo m0 e c g ∧
     SubW m0 sizes xs A cur B (cur.filter (qP sizes cur pp) ++
@@ -41,7 +41,7 @@ def PRQ [Kraken.Labels] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : Lis
 theorem frameCut_rq : FrameCut rq := ⟨rfl, fun q hq => by simpa [rq, cpCut] using hq⟩
 
 /-- The limit less one, in 32 bits. -/
-theorem ev_lim1 [Kraken.Labels] {E : Env} {ℓ : Nat} (h : E.vars 25 = BitVec.ofNat 64 ℓ) (h1 : 1 ≤ ℓ)
+theorem ev_lim1 [Host] {E : Env} {ℓ : Nat} (h : E.vars 25 = BitVec.ofNat 64 ℓ) (h1 : 1 ≤ ℓ)
     (h32 : ℓ < 2 ^ 32) : lim1S.eval E = BitVec.ofNat 64 (ℓ - 1) := by
   apply BitVec.eq_of_toNat_eq
   show (BinOp.apply .sub .W32 (E.vars 25) (BitVec.ofNat 64 1)).toNat = _
@@ -51,7 +51,7 @@ theorem ev_lim1 [Kraken.Labels] {E : Env} {ℓ : Nat} (h : E.vars 25 = BitVec.of
   omega
 
 /-- Regions apart from each other, appended. -/
-theorem regions_append [Kraken.Labels] {σ : RtState} {m : MachineData} {S : Nat} {rs rs' : List (BitVec 64 × Nat)}
+theorem regions_append [Host] {σ : RtState} {m : MachineData} {S : Nat} {rs rs' : List (BitVec 64 × Nat)}
     (h : Regions σ m S rs) (h' : Regions σ m S rs')
     (hap : ∀ x ∈ rs, ∀ y ∈ rs', Apart x.1 x.2 y.1 y.2) : Regions σ m S (rs ++ rs') :=
   ⟨fun r hr => (List.mem_append.mp hr).elim (h.1 r) (h'.1 r), List.pairwise_append.mpr ⟨h.2, h'.2, hap⟩⟩

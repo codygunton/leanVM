@@ -133,7 +133,7 @@ theorem sliceR {p : BitVec 64} {n : Nat} {f : Nat → E} {xs : List E} (h : Elem
 end
 
 section
-variable [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {pv : VecHdr} {σ : RtState} {sp : Sponge} {pf : List UInt8} {P : Ptrs3} {w1 : BitVec 64} {s y : E} {rs : List E} {f : Nat → E} {m : MachineData}
+variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {pv : VecHdr} {σ : RtState} {sp : Sponge} {pf : List UInt8} {P : Ptrs3} {w1 : BitVec 64} {s y : E} {rs : List E} {f : Nat → E} {m : MachineData}
 
 /-- **The next claim at the result's address.** -/
 theorem claim_at (he : LEntry c) (R : LRun c lines bl sp pf pv σ m) (h1 : (w1, 38400) ∈ bl) (h2 : (P.point, 24 * rs.length) ∈ bl) (hr : 0 < rs.length) (ho8 : c.out.toNat % 8 = 0) (hw8 : w1.toNat % 8 = 0) (hp8 : P.point.toNat % 8 = 0)

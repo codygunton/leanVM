@@ -74,6 +74,7 @@ theorem regs_apart : regs.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2 := by
 def mE (d : DataMem) : MachineData where
   regs := { rsp := 0x20200008, rdi := 0x20001000 }
   dmem := d
+  fsBase := 0
 
 theorem part {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : BytesAt d a bs) (o : Nat) {ws : List UInt8} (e : (bs.drop o).take ws.length = ws) : BytesAt d (off a o) ws := fun i hi ↦ by
   have hl : i < ((bs.drop o).take ws.length).length := by rw [e]; exact hi
@@ -126,7 +127,7 @@ theorem table_at {d : DataMem} (hd : ∀ e ∈ ents, BytesAt d e.1 e.2.2) {i : N
       exact wordAt_of_usizeAt (wd 216 0 (g 16 rfl))
 
 section
-variable [Kraken.Labels] [End] {G C : Label → Nat} {S : Nat} {σ : RtState} {d : DataMem} {rt : Runtime}
+variable [Host] [End] {G C : Label → Nat} {S : Nat} {σ : RtState} {d : DataMem} {rt : Runtime}
 
 theorem pre_two (H : Grown G C σ d blks) (hd : ∀ e ∈ ents, BytesAt d e.1 e.2.2) (hi : rt.Inv σ d) (hF : HostFacts G C) (hS : S ≤ 0x100008) : TableVecDropPre rt S σ args0 ptrs (fun _ ↦ 0) (List.replicate 6 tabl) (mE d) := by
   have hs : StackAt (mE d) S 0x20100000 0x20200008 := ⟨rfl, by omega, by decide, by decide⟩

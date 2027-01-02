@@ -37,7 +37,7 @@ def piOf (s : Stop) : Digest256 :=
   #v[wordOf s a 0, wordOf s a 1, wordOf s a 3, wordOf s a 4]
 
 /-- **`InitPre S iv pi m` at the stop**, `iv` and `pi` as `ivOf` and `piOf` read them. -/
-def initPreB [Kraken.Labels] (s : Stop) (S : Nat) : Bool :=
+def initPreB [Host] (s : Stop) (S : Nat) : Bool :=
   let rs : List (BitVec 64 × Nat) := [(TranscriptTier.rcAddr, TranscriptTier.rcSize), (s.reg .rbp + 184#64, digestSize), (s.reg .r9, 48)]
   dfB s && decide ((s.reg .rsp).toNat % 16 = 0) && stackB s S && noWrapB (s.reg .rsp) 2888 &&
     mappedAtB s (s.reg .rsp) 2888 && rcAtB s && bytesB s (s.reg .rbp + 184#64) (digestBytes (ivOf s)) &&
@@ -53,7 +53,7 @@ end
 public section
 
 /-- **`initPreB` gives `InitPre`**, of the IV and the public input `ivOf` and `piOf` read. -/
-theorem initPre_of [Kraken.Labels] {s : Stop} {S : Nat} (h : initPreB s S = true) :
+theorem initPre_of [Host] {s : Stop} {S : Nat} (h : initPreB s S = true) :
     InitPre S (ivOf s) (piOf s) s.data := by
   simp only [initPreB, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at h
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨hdf, hal⟩, hst⟩, hnw⟩, hmap⟩, hrc⟩, hiv⟩, hpi⟩, hrn⟩, hra⟩ := h

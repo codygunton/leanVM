@@ -15,7 +15,7 @@ namespace ProverAsm.Threads.Pool
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64 ProverAsm.Threads.Start
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- std's `DTORS` key's 8 bytes. -/
 abbrev DtorsB (q : BitVec 64) : Prop := InRange (addrOf dtorsKeyLabel) 8 q

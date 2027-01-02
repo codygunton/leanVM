@@ -100,7 +100,7 @@ bytes, data memory that does not wrap, apart from the stack, the runtime's memor
 and the live blocks; the prediction's 96 bytes, the two cursor arrays and `LOW` (holding `65536`)
 read-only areas (`OwnArea`) apart from the result; RDX `a` and RCX `b`, at least `2`; the cursors
 fewer than `2 ^ 60`. -/
-structure OwnPre [Kraken.Labels] {A : Type} (rt : Runtime) (S : Nat) (σ : RtState)
+structure OwnPre [Host] {A : Type} (rt : Runtime) (S : Nat) (σ : RtState)
     (p : Prediction A) (hc hd : VecHdr) (m : MachineData) : Prop where
   rt : RtPre rt (S + ownFrame) σ m
   df : m.df = false
@@ -224,7 +224,7 @@ def mergeMems (plan : Plan) (p : Prediction Arg) (bs : List Nat) (segs : Nat) :
 
 `FixOuts`'s `segs` field is then `slots`' `SegFixupsAt` reading: the obligation is that the
 `SegFixupsAt` it names is of `mergedSeg`. -/
-structure AtCut [Kraken.Labels] (plan : Plan) (s0 : WalkState T) (p : Prediction Arg)
+structure AtCut [Host] (plan : Plan) (s0 : WalkState T) (p : Prediction Arg)
     (bs : List Nat) (R it base ma ra : BitVec 64) (L Tn : Nat)
     (fx : Nat → List (BitVec 64 × Nat)) (segBytes : BitVec 64 → Prop) (d : DataMem) : Prop where
   head : HeadPre R it base L Tn d

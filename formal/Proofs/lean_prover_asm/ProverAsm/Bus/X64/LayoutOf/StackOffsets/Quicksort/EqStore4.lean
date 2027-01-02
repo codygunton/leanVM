@@ -26,7 +26,7 @@ variable {Stp : MachineState → Prop}
 theorem frameCut_cp2 : FrameCut cp2 := ⟨rfl, fun q hq => by simpa [cp2, cpCut] using hq⟩
 
 /-- **After the equal partition's left part's copy** (`cp2`). -/
-abbrev PCP2 [Kraken.Labels] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+abbrev PCP2 [Host] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
     (e c sp : BitVec 64) (pp : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PCPW (qE sizes cur pp) L ℓ m0 sizes xs A cur B e c sp pp g d
 

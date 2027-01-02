@@ -63,7 +63,7 @@ theorem shr_apply (x : BitVec 64) {k : Nat} (hk : k < 64) : BinOp.apply .shr .W6
   simp only [BitVec.setWidth_eq]
   rfl
 
-variable [Kraken.Labels] {env : Env} {r n b : Nat} {l : Sym}
+variable [Host] {env : Env} {r n b : Nat} {l : Sym}
 
 theorem leftS_eval (h20 : env.vars 20 = BitVec.ofNat 64 r) (h21 : env.vars 21 = BitVec.ofNat 64 (n + (r + 2))) : Weights.leftS.eval env = BitVec.ofNat 64 n := by
   show BinOp.apply .sub .W64 (env.vars 21) (BinOp.apply .add .W64 (BitVec.ofNat 64 2) (env.vars 20)) = _

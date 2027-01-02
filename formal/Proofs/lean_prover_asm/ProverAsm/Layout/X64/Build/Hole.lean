@@ -182,7 +182,7 @@ theorem args_only_mapped {a : BuildArgs} {loc : BuildLoc} {m : MachineData}
 /-! ## The start and the end -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell tb : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell tb : BitVec 64}
   {sc : Scratches} {loc : BuildLoc} {a : BuildArgs} {m m' : MachineData}
 
 /-- `RegionsRo` with the hole owned: the regions and the tables are data memory. -/

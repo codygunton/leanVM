@@ -20,7 +20,7 @@ open ProverAsm.Model.Keccak.Sponge
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The tail's bytes after its whole words, `len % 136 % 8`. -/
 def partN (m0 : MachineData) : Nat := lenN m0 % 136 % 8

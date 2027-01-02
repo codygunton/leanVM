@@ -63,7 +63,7 @@ def spanDropSym : Label :=
 /-! ## Layouts -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- A `Vec<F192>`'s heap block: its buffer and its capacity's `24` bytes each. -/
 def vecBlock (b : BitVec 64 × Nat) : Region := (b.1, 24 * b.2)
@@ -221,7 +221,7 @@ def ProveLayerPost (rt : Runtime) (N : Nat) (σ : RtState) (X : Disp)
 end
 
 /-- **The linked file at `prove_layer`'s entry**: `ImageOff` for the regions of `ProveLayerPre`. -/
-def LayerImage [Kraken.Labels] (σ : RtState) (X : Disp) (lines : Nat → BitVec 64 × Nat) (N : Nat) (pb wb tb pdb : BitVec 64 × Nat) (h : PsHeap)
+def LayerImage [Host] (σ : RtState) (X : Disp) (lines : Nat → BitVec 64 × Nat) (N : Nat) (pb wb tb pdb : BitVec 64 × Nat) (h : PsHeap)
     (m : MachineData) : Prop :=
   ImageOff σ X lines N (reg m .rsi) ((reg m .rdi, 456) :: (reg m .rcx, 48) :: (reg m .r9, 456) :: scratchBlocks tb pdb ++ claimBlocks pb wb) h m
 
@@ -234,7 +234,7 @@ def ProveLayerSpec [Host] (rt : Runtime) (N : Nat) (X : Disp)
     (ProveLayerPost rt N σ X lines pl w cl tb pdb sp pf os h)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-! ## `open` -/
 
@@ -306,7 +306,7 @@ def OpenKPost (rt : Runtime) (N : Nat) (σ : RtState) (X : Disp) (lines : Nat �
 end
 
 /-- **The linked file at `open`'s entry**: `ImageOff` for the regions of `OpenKPre`. -/
-def OpenImage [Kraken.Labels] (σ : RtState) (X : Disp) (lines : Nat → BitVec 64 × Nat) (N : Nat) (pb wb : BitVec 64 × Nat) (a : OpenMoved)
+def OpenImage [Host] (σ : RtState) (X : Disp) (lines : Nat → BitVec 64 × Nat) (N : Nat) (pb wb : BitVec 64 × Nat) (a : OpenMoved)
     (ca ea ia : BitVec 64) (h : PsHeap) (m : MachineData) : Prop :=
   ImageOff σ X lines N (reg m .rsi) ((reg m .rdi, 48) :: (ca, 456) :: (ea, 24) :: (ia, 72) :: claimBlocks pb wb ++ a.taken) h m
 

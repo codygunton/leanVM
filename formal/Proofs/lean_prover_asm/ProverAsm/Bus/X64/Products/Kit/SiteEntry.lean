@@ -64,7 +64,7 @@ theorem siteHome_of [Host] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {po
       roPool := fun q hq ↦ hoff q ⟨_, hvt, hin q hq⟩ }
 
 /-- **A byte of a held block** is off the stack and none that the site or the pool's threads only read. -/
-theorem own_free [Kraken.Labels] {rt : Runtime} {S Sd : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {rw W : List (BitVec 64 × Nat)}
+theorem own_free [Host] {rt : Runtime} {S Sd : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {rw W : List (BitVec 64 × Nat)}
     {m0 m : MachineData} {lines' : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {vt : Label} {q : BitVec 64} (H : Home rt S σ T pool wp tb cell sc blocks rw W m0)
     (h : KeptAt rt S σ T pool wp tb cell sc (depth m0) blocks W m0 σ' lines' own m) (V : SiteHome S σ T pool wp tb cell sc blocks rw m0 vt) (hT : 2 ≤ T) (hS : Sd + drainFrame + 8 + depth m0 ≤ S)
     {b : BitVec 64 × Nat} (hb : b ∈ own) (hq : InRange b.1 b.2 q) : ¬ scratchRet (topOf m0 m) (3072 + (Sd + drainFrame + 8)) q ∧ ¬ ReadOnly cell vt q := by

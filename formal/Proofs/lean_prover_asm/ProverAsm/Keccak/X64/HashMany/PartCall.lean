@@ -50,7 +50,7 @@ theorem and248 : ∀ y < 136, y &&& 248 = 8 * (y / 8) := by decide +kernel
 theorem and7 : ∀ y < 136, y &&& 7 = y % 8 := by decide +kernel
 
 section
-variable [Kraken.Labels] {E : Env} {L : Nat}
+variable [Host] {E : Env} {L : Nat}
 
 /-- **The partial word's values** over `len` (`L`): the whole words' end `X`, the inputs' tails
 from the group's base, what is left after them. -/
@@ -158,7 +158,7 @@ theorem pw_atoms (h3 : (E.vars 3).toNat = L) (h4 : 4 * L < 2 ^ 64) :
   simp only [c10, ↓reduceIte] at h
   cases h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The eight bytes at `a`, each `bs`'s byte at `o + t`, are the model's word of `bs` at `o`. -/
 theorem word_of_bytes {d : DataMem} {a : BitVec 64} {bs : List UInt8} {o : Nat}
     (h : ∀ t < 8, d.get? (a + BitVec.ofNat 64 t) = some (bs.getD (o + t) 0)) :
@@ -166,7 +166,7 @@ theorem word_of_bytes {d : DataMem} {a : BitVec 64} {bs : List UInt8} {o : Nat}
   unfold word
   rw [loadInt_of_get? d a 8 _ h, Option.getD_some, fromLeBytes, ← laneOf_load]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- An address in the `n` bytes from `b`, which do not wrap around. -/
 theorem inRange_toNat {a b : BitVec 64} {n : Nat} (h : InRange b n a) (hnw : b.toNat + n ≤ 2 ^ 64) :
     b.toNat ≤ a.toNat ∧ a.toNat < b.toNat + n := by
@@ -176,14 +176,14 @@ theorem inRange_toNat {a b : BitVec 64} {n : Nat} (h : InRange b n a) (hnw : b.t
   have := b.isLt
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem add_ofNat_ofNat {a : BitVec 64} {x y z : Nat} (h : x + y = z) :
     BinOp.apply .add .W64 (a + BitVec.ofNat 64 x) (BitVec.ofNat 64 y) = a + BitVec.ofNat 64 z := by
   subst h
   simp only [BinOp.apply, low_W64, ext_W64]
   rw [BitVec.add_assoc, BitVec.ofNat_add]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ofNat_add_ofNat {a : BitVec 64} {x y z : Nat} (h : x + y = z) :
     BinOp.apply .add .W64 (BitVec.ofNat 64 y) (a + BitVec.ofNat 64 x) = a + BitVec.ofNat 64 z := by
   subst h

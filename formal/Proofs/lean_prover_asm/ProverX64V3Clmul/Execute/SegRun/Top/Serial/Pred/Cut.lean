@@ -50,7 +50,7 @@ structure PredX where
   bl : List Region
   tb : Option GPowHdr
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- Iteration 1's start. -/
 abbrev PredX.at1 (X : PredX) (c : Ctx) : Start := (execDriver (T := GPow) c.plan).startOf X.t
@@ -123,14 +123,14 @@ structure PredD (c : Ctx) (X : PredX) (g : Nat → BitVec 64) (d : DataMem) : Pr
     WordAt d (g 140 + BitVec.ofNat 64 (8 * i)) 8 (X.pred c []).dcur[i]
   cells : ∀ i (hi : i < X.f1.length), CellAt d (g 90 + BitVec.ofNat 64 (32 * i)) X.f1[i]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The function's own live blocks in `predict`'s loop**: iteration 2's cursors, their steps, the arguments,
 iteration 1's cursors, `frame1`. -/
 def predOwn (X : PredX) (g : Nat → BitVec 64) : List Region :=
   (⟨g 108, g 109⟩ : VecHdr).block 8 ++ (⟨g 141, g 140⟩ : VecHdr).block 8 ++
     (⟨g 150, g 151⟩ : VecHdr).block 48 ++ ((⟨g 64, g 65⟩ : VecHdr).block 8 ++ [(g 90, 32 * X.f1.length)])
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `predict`'s loop's offsets below `o`: the arguments, or none for a loop that it does not predict. -/
 def predTo (X : PredX) (a1 a2 : Start) (o : Nat) : Option (List Arg) :=
   (List.range o).foldl (fun acc o ↦ acc.bind fun args ↦ (predictOffset X.u.1 a1 a2 X.f1 o).map fun a ↦

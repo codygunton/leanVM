@@ -45,7 +45,7 @@ def DispPost [Kraken.Labels] (S : Nat) (X Bf : BitVec 64 → Prop) (rt : Runtime
 
 /-- The bytes `PubKeep` lets change, from the head's `d0`: `IN_TASK`, the frame, the pool's memory
 (with two threads) and the callees' stack. -/
-def PubSet [Kraken.Labels] (K : DispSite) (c : DispCtx) (d0 : MachineData) (q : BitVec 64) : Prop :=
+def PubSet [Host] (K : DispSite) (c : DispCtx) (d0 : MachineData) (q : BitVec 64) : Prop :=
   q = c.X.it ∨ InRange c.base K.fsz q ∨ (2 ≤ c.X.T ∧ PoolMem c.X.p c.X.wp c.X.T d0.dmem q) ∨
     InRange c.lo (c.S - 8) q
 
@@ -60,7 +60,7 @@ lines `lines'`:
 - the join `m' → d`: memory kept, changed only in `PubSet`, the frame off `DispW` kept;
 - at `d` the pool between two dispatches (with two threads), `Pool::entry` closed, `IN_TASK` clear, the workers'
   array the head's. -/
-structure DispEff [Kraken.Labels] (K : DispSite) (c : DispCtx) (σc : RtState)
+structure DispEff [Host] (K : DispSite) (c : DispCtx) (σc : RtState)
     (lines : Nat → BitVec 64 × Nat) (Bf : BitVec 64 → Prop) (d0 : MachineData) (σ' : RtState)
     (lines' : Nat → BitVec 64 × Nat) (m m' d : MachineData) : Prop where
   k1 : Kept d0.dmem m.dmem

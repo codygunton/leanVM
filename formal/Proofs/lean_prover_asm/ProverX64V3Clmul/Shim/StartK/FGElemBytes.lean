@@ -40,7 +40,7 @@ theorem elemBytes_get (g : Nat → BitVec 64) {t : Nat} (ht : t < (elemBytes g).
   simp [elemBytes]
 
 /-- **A copied element's byte** (`elemPiece`): byte `t` of the element's words. -/
-theorem elemPiece_byte [Kraken.Labels] (env : Env) {t : Nat} (ht : t < 48) :
+theorem elemPiece_byte [Host] (env : Env) {t : Nat} (ht : t < 48) :
     byteOf ((elemPiece t).1.eval env) (elemPiece t).2 =
       byteOf (env.vars ([89, 90, 91, 95, 96, 97].getD (t / 8) 0)) (t % 8) := by
   unfold elemPiece

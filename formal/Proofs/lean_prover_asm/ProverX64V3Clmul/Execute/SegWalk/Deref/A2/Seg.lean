@@ -50,7 +50,7 @@ def rcOf (c : OpCtx) (s : SegMem GPow) (m : MachineData) (σ : RtState) (h : Seg
   ⟨c, fw c, s, m, σ, h, tb⟩
 
 /-- **`Mid.step`'s facts**, its witnesses `σ1`, `h1`, `tb1` named. -/
-abbrev MidStep [Kraken.Labels] (c : OpCtx) (s : SegMem GPow) (σ1 : RtState) (h1 : SegHdrs)
+abbrev MidStep [Host] (c : OpCtx) (s : SegMem GPow) (σ1 : RtState) (h1 : SegHdrs)
     (tb1 : Option GPowHdr) (m : MachineData) : Prop :=
   SegStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W σ1 h1 s tb1 c.m0 m ∧
     RowsAt σ1 m.dmem c.R s.seg c.rs ∧

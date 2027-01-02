@@ -35,7 +35,7 @@ set_option Elab.async false
 abbrev byteAt (b : BitVec 64 × Nat) (i : Nat) : BitVec 64 := b.1 + BitVec.ofNat 64 i
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The result's blocks** at `σ` in `d`: data memory, not wrapping, each byte the runtime's at the entry, not
 data memory then or `self`'s tree's, none the runtime's now, off the stack; pairwise apart. -/

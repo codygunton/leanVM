@@ -108,7 +108,7 @@ theorem system_of (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) (H : LaunchO
   have hs : (ec).S + walkFrame = B + 6688 + 2688 := by
     show c.S + walkFrame = _
     rw [R.stack, hr]
-  exact launch_system (c := ec) K (E.lib R).2.placed hB R.threads S.site h1 h2 (by rw [hs]; exact Nat.le_trans (by decide) (Nat.le_add_left _ _)) S.clear (fr H 64 _ rfl (by decide) rfl) hf low S.ids rfl rfl (E.lib R).1.df rfl
+  exact launch_system (c := ec) K (E.lib R).2.placed hB R.threads S.site h1 h2 (by rw [hs]; exact Nat.le_trans (by decide) (Nat.le_add_left _ _)) S.clear (fr H 64 _ rfl (by decide) rfl) R.noLib R.refuses hf low S.ids rfl rfl (E.lib R).1.df rfl R.base
 
 end
 

@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.AllocAbortOf
 public import ProverX64V3Clmul.Ntt.Transform.Whole
 public import ProverX64V3Clmul.Runtime.AllocAbort
 import ProverX64V3Clmul.Ntt.Transform.FirstData
@@ -49,7 +50,7 @@ public section
 
 theorem FirstData_holds [Host] : FirstData := fun _ _ _ _ _ _ _ _ H E =>
   H.firstData E rfl fun _ _ _ h =>
-    h.imp_left fun h => (h.alloc ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls_exits).elim .of_alloc fun h => .of_raw h.1 h.2
+    h.imp_left fun h => ProverX64V3Clmul.Runtime.AllocAbort.of_stop (h.alloc ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls_exits)
 
 end
 

@@ -81,7 +81,7 @@ theorem bufL_step {g T j : Nat} {v : Nat → Option SumsW} {bf : Nat → BitVec 
 section
 variable {m0 m m' : MachineData} {d d' : DataMem} {s : SumsW} {o : Nat}
 
-theorem SumsF.keep [Kraken.Labels] {c : LCall} {K : List Region} {W : List (Nat × Nat)} (h : SumsF c.m0 d o s) (E : Eff c K W d d') (hW : offR [(o, o + 576)] W = true) : SumsF c.m0 d' o s := fun n hn ↦
+theorem SumsF.keep [Host] {c : LCall} {K : List Region} {W : List (Nat × Nat)} (h : SumsF c.m0 d o s) (E : Eff c K W d d') (hW : offR [(o, o + 576)] W = true) : SumsF c.m0 d' o s := fun n hn ↦
   fwSame (E.fr hW) (by simp only [inR, List.any_cons, List.any_nil, Bool.or_false, Bool.and_eq_true, decide_eq_true_eq]; omega) (h n hn)
 
 /-- The sums after a copy of their bytes. -/

@@ -33,7 +33,7 @@ variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
 
 omit [Host] in
 /-- **The read-only data apart from more areas**: at `m`, those of `h` or of `h'`. -/
-theorem consts_union [Kraken.Labels] {σ σ' : RtState} {S S' : Nat} {A1 A2 As : List (BitVec 64 × Nat)}
+theorem consts_union [Host] {σ σ' : RtState} {S S' : Nat} {A1 A2 As : List (BitVec 64 × Nat)}
     {m m' : MachineData} (h : FlushesConstsAt σ S A1 m) (h' : FlushesConstsAt σ' S' A2 m')
     (hs : ∀ r ∈ As, r ∈ A1 ∨ r ∈ A2) : FlushesConstsAt σ S As m := by
   refine ⟨fun c hc => ?_, fun ts hts => ?_⟩

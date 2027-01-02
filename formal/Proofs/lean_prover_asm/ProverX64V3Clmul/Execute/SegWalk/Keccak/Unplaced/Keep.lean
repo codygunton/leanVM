@@ -213,7 +213,7 @@ theorem rc_keep {r : RC} (P : r.Loc) {B : Cut2} {Q : (Nat → BitVec 64) → Mac
 omit [Host] in
 /-- **The output cells' lanes are off dirty ranges `OffCells`**, regions 0 the frame and 1 the
 segment. -/
-theorem cells_not_lim [Kraken.Labels] {env : Env} {R sa : BitVec 64}
+theorem cells_not_lim [Host] {env : Env} {R sa : BitVec 64}
     (h0 : env.regions[0]? = some (R - 8#64, 2808)) (h1 : env.regions[1]? = some (sa, 272))
     (hR : 8 ≤ R.toNat ∧ R.toNat + 2800 ≤ 2 ^ 64) (hap : Apart (R - 8#64) 2808 sa 272)
     {D : List (Nat × Nat × Nat)} (hD : D.all OffCells = true) {i : Nat} (hi : i < 208) :
@@ -252,7 +252,7 @@ theorem cell_inFrame {R : BitVec 64} (hR : 8 ≤ R.toNat ∧ R.toNat + 2800 ≤ 
 
 omit [Host] in
 /-- **The kept words are off dirty ranges `OffKept`**, regions 0 the frame and 1 the segment. -/
-theorem kept_not_lim [Kraken.Labels] {env : Env} {R sa : BitVec 64}
+theorem kept_not_lim [Host] {env : Env} {R sa : BitVec 64}
     (h0 : env.regions[0]? = some (R - 8#64, 2808)) (h1 : env.regions[1]? = some (sa, 272))
     (hR : 8 ≤ R.toNat ∧ R.toNat + 2800 ≤ 2 ^ 64) (hap : Apart (R - 8#64) 2808 sa 272)
     {D : List (Nat × Nat × Nat)} (hD : D.all OffKept = true) {o : Nat} (ho : KeptO o) :
@@ -294,7 +294,7 @@ theorem kept_inFrame {R : BitVec 64} (hR : 8 ≤ R.toNat ∧ R.toNat + 2800 ≤ 
 
 omit [Host] in
 /-- **A frame byte off a leaf's frame ranges.** -/
-theorem lim_miss [Kraken.Labels] {env : Env} {R : BitVec 64}
+theorem lim_miss [Host] {env : Env} {R : BitVec 64}
     (h0 : env.regions[0]? = some (R - 8#64, 2808))
     (hR : 8 ≤ R.toNat ∧ R.toNat + 2800 ≤ 2 ^ 64) {lim : List (Nat × Nat × Nat)} {o : Nat}
     (ho : o < 2800) (h : ∀ q ∈ lim, q.1 = 0 ∧ (q.2.2 ≤ o + 8 ∨ o + 8 < q.2.1)) :
@@ -310,7 +310,7 @@ theorem lim_miss [Kraken.Labels] {env : Env} {R : BitVec 64}
 omit [Host] in
 /-- **The frame from `R + 1792` on is off dirty ranges `OffHi`**, regions 0 the frame and 1 the
 segment. -/
-theorem hi_not_lim [Kraken.Labels] {env : Env} {R sa : BitVec 64}
+theorem hi_not_lim [Host] {env : Env} {R sa : BitVec 64}
     (h0 : env.regions[0]? = some (R - 8#64, 2808)) (h1 : env.regions[1]? = some (sa, 272))
     (hR : 8 ≤ R.toNat ∧ R.toNat + 2800 ≤ 2 ^ 64) (hap : Apart (R - 8#64) 2808 sa 272)
     {D : List (Nat × Nat × Nat)} (hD : D.all OffHi = true) {o : Nat} (hlo' : 1792 ≤ o)
@@ -353,7 +353,7 @@ theorem unframe {R : BitVec 64} (o : Nat) : R - 8#64 + BitVec.ofNat 64 (o + 8) =
 omit [Host] in
 /-- **A frame word kept by writes to the frame ranges `lim`** (region 0, offsets from `R - 8`)
 that miss it. -/
-theorem word_off_lim [Kraken.Labels] {E : Env} {R : BitVec 64}
+theorem word_off_lim [Host] {E : Env} {R : BitVec 64}
     (hb : E.regions[0]? = some (R - 8#64, 2808)) (hR : 8 ≤ R.toNat ∧ R.toNat + 2800 ≤ 2 ^ 64)
     {lim : List (Nat × Nat × Nat)} {d d' : DataMem} (hso : SameOutside d d' (InLim E lim))
     {o n v : Nat} (hon : o + n ≤ 2800)
@@ -377,7 +377,7 @@ theorem word_off_lim [Kraken.Labels] {E : Env} {R : BitVec 64}
 
 omit [Host] in
 /-- **A word a leaf wrote** in the frame, at `R + o`. -/
-theorem leaf_word [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem leaf_word [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {R : BitVec 64} (hb : env.regions[0]? = some (R - 8#64, 2808)) {o n : Nat}
     (hle : o + 8 + n ≤ 2808) {v : Sym} {y : Nat}
     (hw : ∀ i < n, findWrite 0 (o + 8 + i) S.mem = some (v, i)) (hy : (v.eval env).toNat = y)

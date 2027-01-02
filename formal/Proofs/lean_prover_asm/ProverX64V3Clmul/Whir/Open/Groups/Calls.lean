@@ -90,7 +90,7 @@ theorem s17 (hp : Placed code k) (hn0 : 0 < v.n) (hn : 8 * v.n < 2 ^ 64) (hc : v
     rw [show (63 : Nat) = 2 ^ 6 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod, Nat.mod_eq_of_lt hc]
   refine At2.walkReach hp h.at2 w17 ⟨rfl, trivial, trivial, trivial, trivial⟩ ⟨fun st' hl hr ↦ .done _ ?_, fun st' hl _ ↦ ?_, fun st' hl _ ↦ ?_, fun st' hl _ ↦ ?_, trivial⟩
   · have e := isT q19 hl.2.1.1
-    refine .inl ⟨g19.trans e, ⟨hl.2.2.1, ?_⟩, hr⟩
+    refine .inl ⟨g19.trans e, ⟨hl.2.2.1, ?_, (f.got.resolve_right fun h ↦ h.1 e).2.2⟩, hr⟩
     rw [show reg st'.data .rdi = _ from hl.1.regs .rdi _ r17]
     show BitVec.ofNat 64 8 ≠ 0
     decide

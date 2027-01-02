@@ -18,7 +18,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Co
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The extent's bytes after the tasks, `d` the memory before them. -/
 def Fn.extByte (c : Fn) (ext : BitVec 64) (d : DataMem) (q : BitVec 64) : UInt8 :=
@@ -54,9 +54,9 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Fn} {σ1 σ2 : RtState} {l l2 : Nat → BitVec 64 × Nat} {ext sv : BitVec 64} {s e : MachineData} {S1 : Nat}
+variable [Host] {c : Fn} {σ1 σ2 : RtState} {l l2 : Nat → BitVec 64 × Nat} {ext sv : BitVec 64} {s e : MachineData} {S1 : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The function's stack, byte by byte. -/
 theorem Fn.stk_iff (h : StackOk c.m c.S) (h224 : 224 ≤ c.S) {q : BitVec 64} :
     c.fr.toNat + 224 = (rspOf c.m).toNat ∧ (rspOf c.m).toNat + 8 ≤ 2 ^ 64 ∧

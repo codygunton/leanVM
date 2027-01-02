@@ -47,7 +47,7 @@ theorem ofNat_pred {j : Nat} (hj : 1 ≤ j) :
   exact this
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- `24 i`, as `x24` computes it from `i`. -/
 theorem ev_x24n {x : Sym} {i : Nat} (h : x.eval E = BitVec.ofNat 64 i) : (x24 x).eval E = BitVec.ofNat 64 (24 * i) := by
@@ -201,7 +201,7 @@ theorem fresh_od (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {B : Cut2} {g' : 
 /-! ## Leaves -/
 
 /-- A leaf's range in a region of the scratch is outer memory. -/
-theorem rest_sp (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) [Kraken.Labels] {E : Env} {r o n lo hi : Nat}
+theorem rest_sp (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {E : Env} {r o n lo hi : Nat}
     (hr : E.regions[r]? = some (el (sp m0) o, n)) (hhi : 24 * o + hi ≤ 1152) {a : BitVec 64}
     (h : InLim E [(r, lo, hi)] a) : Out S 40 m0 a := by
   obtain ⟨q, hq, b, n', hb, h1, h2⟩ := h
@@ -214,7 +214,7 @@ theorem rest_sp (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) [Kraken.Labels] {E
   exact out_of_sp hpre hSt (by omega) (by omega)
 
 /-- A leaf's range in a region of the slice is the heap part. -/
-theorem rest_sl (hpre : Pre rt S σ xs m0) [Kraken.Labels] {E : Env} {r i n lo hi : Nat}
+theorem rest_sl (hpre : Pre rt S σ xs m0) {E : Env} {r i n lo hi : Nat}
     (hr : E.regions[r]? = some (el (reg m0 .rdi) i, n)) (hhi : 24 * i + hi ≤ 24 * xs.length) {a : BitVec 64}
     (h : InLim E [(r, lo, hi)] a) (g : Nat → BitVec 64) : Hs m0 24 xs.length g a := by
   obtain ⟨q, hq, b, n', hb, h1, h2⟩ := h
@@ -294,7 +294,7 @@ theorem to_ins (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {A B : Cut2}
 end
 
 section
-variable [Kraken.Labels] {E : Env} {m0 : MachineData}
+variable [Host] {E : Env} {m0 : MachineData}
 
 /-- `la`'s aliases: `v[i]`, the scratch's `[i]` past its `[i - 1]`. -/
 theorem al_la {i : Nat} (hi : 1 ≤ i) (h0 : E.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 40, 48))
@@ -389,7 +389,7 @@ end
 /-! ## The ghosts each edge sets -/
 
 section
-variable [Kraken.Labels] {E : Env} {Sy : SState}
+variable [Host] {E : Env} {Sy : SState}
 
 theorem gLa {p0 i i24 : Sym} (hr : toLa Sy p0 i i24 = true) :
     gOf (σLa Sy) E 21 = p0.eval E ∧ gOf (σLa Sy) E 22 = i.eval E ∧ gOf (σLa Sy) E 29 = i24.eval E ∧

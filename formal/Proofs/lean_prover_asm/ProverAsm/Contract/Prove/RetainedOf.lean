@@ -48,7 +48,7 @@ theorem retained_trans (h : HeapSeg Z σ m σ1 m1) (h1 : ∀ q, M1 q → M q ∨
     ∀ q, M2 q → M q ∨ SrcByte σ m q := fun q hq ↦ (h2 q hq).elim (h1 q) fun hs ↦ .inr (h.src hs)
 
 /-- **The pool's setup**: its memory is the dispatcher's thread-locals and line, which `M` has, and bytes that were the runtime's or unmapped. -/
-theorem setUpMem_src [Kraken.Labels] {line : BitVec 64 × Nat} (ho : ∀ q, OwnThread tb (tb + addrOf workerIdDtpoffLabel) off q → M q)
+theorem setUpMem_src [Host] {line : BitVec 64 × Nat} (ho : ∀ q, OwnThread tb (tb + addrOf workerIdDtpoffLabel) off q → M q)
     (hl : ∀ q, InRange (lineBlock line).1 (lineBlock line).2 q → M q) : ∀ q, SetUpMem σ σ' tb off line m q → M q ∨ SrcByte σ m q := by
   rintro q (h | h | ⟨h | h, -⟩)
   · exact .inl (ho q h)

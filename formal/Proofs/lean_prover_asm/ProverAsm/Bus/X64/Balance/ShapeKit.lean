@@ -45,12 +45,12 @@ theorem ShapeQ.congr {g g' : Nat → BitVec 64} (he : ∀ i < 78, g' i = g i) (h
   exact h
 
 /-- **A cut of `check_bus_shape`**: the three layouts, their shapes, the cut's facts `E`. -/
-def PSh [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (n : Nat)
+def PSh [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (n : Nat)
     (E : (Nat → BitVec 64) → Prop) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PLy rt σ0 m0 a n 3 g d ∧ ShapeQ g ∧ E g
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 : MachineData} {a : BalanceArgs} {n l : Nat}
+variable [Host] {rt : Runtime} {σ0 : RtState} {m0 : MachineData} {a : BalanceArgs} {n l : Nat}
 
 /-- `PLy` reads only the data memory and the direction flag. -/
 theorem PLy.same {g : Nat → BitVec 64} {d d' : MachineData} (h : PLy rt σ0 m0 a n l g d) (hm : d'.dmem = d.dmem)
@@ -70,14 +70,14 @@ end
 /-! ## No writes -/
 
 /-- A leaf that writes nothing keeps the data memory. -/
-theorem dmem_same [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d) (hwf : env.WFRo)
+theorem dmem_same [Host] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d) (hwf : env.WFRo)
     (hw : writesWithin S [] = true) : d.dmem = env.mem0 :=
   Std.ExtHashMap.ext_getElem? fun p => by
     rw [← Std.ExtHashMap.get?_eq_getElem?, ← Std.ExtHashMap.get?_eq_getElem?]
     exact (hm.sameOutside_within hwf hw) p fun ⟨_, hq, _⟩ => by cases hq
 
 /-- `σ` keeps the ghosts below 78. -/
-theorem gOf_78 [Kraken.Labels] {σ : List (Nat × Sym)} (h : keeps78 σ = true) (env : Env) {j : Nat} (hj : j < 78) :
+theorem gOf_78 [Host] {σ : List (Nat × Sym)} (h : keeps78 σ = true) (env : Env) {j : Nat} (hj : j < 78) :
     gOf σ env j = env.vars j := by
   have hj' := List.all_eq_true.mp h j (List.mem_range.mpr hj)
   simp only [beq_iff_eq] at hj'
@@ -86,7 +86,7 @@ theorem gOf_78 [Kraken.Labels] {σ : List (Nat × Sym)} (h : keeps78 σ = true) 
   rfl
 
 /-- A ghost an edge leaf gives. -/
-theorem edgeSh_g [Kraken.Labels] {A B : Cut2} {p : Nat} {gs : List (Nat × Sym)} {os : List Nat} {lf : Leaf}
+theorem edgeSh_g [Host] {A B : Cut2} {p : Nat} {gs : List (Nat × Sym)} {os : List Nat} {lf : Leaf}
     (hok : edgeSh A B p gs os lf = true) {j : Nat} {v : Sym} (hq : (j, v) ∈ gs) (env : Env) :
     gOf (sigmaOf A B lf.S) env j = v.eval env := by
   unfold edgeSh at hok
@@ -131,13 +131,13 @@ end
 
 /-- **A range a cut may place as a new read-only region**: data memory, not wrapping, apart from the frame and the
 result, none of its bytes outer memory. -/
-def SafeR [Kraken.Labels] (m0 d : MachineData) (Out : BitVec 64 → Prop) (b : BitVec 64) (n : Nat) : Prop :=
+def SafeR [Host] (m0 d : MachineData) (Out : BitVec 64 → Prop) (b : BitVec 64) (n : Nat) : Prop :=
   Mapped d.dmem b n ∧ NoWrap b n ∧ Apart b n (rspOf m0 - BitVec.ofNat 64 fsz) (fsz + 72) ∧
     Apart b n (reg m0 .rdi) 120 ∧ ∀ i < n, ¬Out (b + BitVec.ofNat 64 i)
 
 /-- **A cut's new regions from `p` on**, read-only ranges `SafeR`, the cut's only other regions that are not
 read-only the frame and the result. -/
-theorem fresh_safe [Kraken.Labels] {m0 d : MachineData} {Out : BitVec 64 → Prop} {B : Cut2} {g' : Nat → BitVec 64}
+theorem fresh_safe [Host] {m0 d : MachineData} {Out : BitVec 64 → Prop} {B : Cut2} {g' : Nat → BitVec 64}
     {p : Nat} (h0 : (B.regions g')[0]? = some (rspOf m0 - BitVec.ofNat 64 fsz, fsz + 72))
     (h1 : (B.regions g')[1]? = some (reg m0 .rdi, 120))
     (hro : ∀ r < B.rs.length, p ≤ r → r ∈ B.ro) (hold : ∀ r < B.rs.length, r ∉ B.ro → r = 0 ∨ r = 1)
@@ -156,7 +156,7 @@ theorem fresh_safe [Kraken.Labels] {m0 d : MachineData} {Out : BitVec 64 → Pro
     exact hres
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData}
 
 /-- Ranges apart from the stack below the entry's RSP and its return address, and from the stack arguments, are
 apart from the frame. -/

@@ -3,6 +3,7 @@ module
 public import ProverAsm.Commit.X64.Complete.Step2
 public import ProverAsm.Commit.X64.Complete.Step10r
 public import ProverAsm.Commit.X64.Complete.Step12
+import ProverAsm.Heavy
 
 /-!
 # `MerkleBuilder::complete`'s contract
@@ -179,7 +180,7 @@ theorem complete_step (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec c.r
   by_cases h5 : j = 5
   · subst h5
     have hlt := hp.rnd_xadd hA.p
-    refine .step _ _ (cX_xadd hk hp hA) fun s ⟨gx, hX, hgx⟩ => ?_
+    refine NativeRustcX64.Eventually.bind (.one (cX_xadd hk hp hA)) fun s ⟨gx, hX, hgx⟩ => ?_
     refine Eventually.mono (cXa_step (c := { c with pin := c.arrivePin g }) hk (hp.repin _) hX) fun s h => ?_
     rcases h with ⟨h, -⟩ | ⟨g', h, h21, -, h20, hu, -⟩ | ⟨g', h, -⟩
     · exact .inl ⟨by decide, h⟩
@@ -238,8 +239,6 @@ end
 
 end
 
-/-- info: 'ProverAsm.Commit.X64.Complete.complete_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms complete_spec
+#guard_axioms complete_spec
 
 end ProverAsm.Commit.X64.Complete

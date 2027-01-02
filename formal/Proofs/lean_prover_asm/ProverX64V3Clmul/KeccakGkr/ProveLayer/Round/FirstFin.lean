@@ -79,9 +79,9 @@ theorem firstTW_vals {a : LayerArgs} {d : Nat} {x : LayerState} {padsW : Array W
 /-! ## The scratch's object -/
 
 section
-variable [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {m : MachineData} {q : BitVec 64}
+variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {m : MachineData} {q : BitVec 64}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The scratch's object is one of the call's. -/
 theorem scr_rs (hq : InRange c.scr 48 q) : InRegions c.rs q := ⟨_, List.mem_cons_of_mem _ (List.mem_cons_self ..), hq⟩
 

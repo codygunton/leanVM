@@ -168,7 +168,7 @@ theorem moves_groupOk {tb : BitVec 64} {g g' : G} {s : MachineState × DataMem} 
   refine h.2 (fun _ s' ↦ GroupOk s'.2) ?_
   rcases h.1 with ⟨hl, hc⟩ | ⟨hl, hc⟩
   · refine .inl ⟨hl, (congrArg (Call.call tb g (view s.1 s.2)) (funext fun _ ↦ funext fun _ ↦
-      propext ⟨fun _ _ _ ↦ trivial, fun _ _ he ↦ libEntries_groupOk he⟩)).mpr hc⟩
+      propext ⟨fun _ _ _ _ ↦ trivial, fun _ _ _ he ↦ libEntries_groupOk he⟩)).mpr hc⟩
   · refine .inr ⟨hl, ?_⟩
     refine stepS.mono (fun st _ ws _ cs hcs ↦ ?_) hc
     refine groupOk_of_val (m' := st.data.dmem) fun e he x hx ↦ ?_

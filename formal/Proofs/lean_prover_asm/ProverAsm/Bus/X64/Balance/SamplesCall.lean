@@ -29,7 +29,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels] {m0 : MachineData}
+variable [Host] {m0 : MachineData}
 
 /-- The challenge's slot at `o` of region 0. -/
 def outA (m0 : MachineData) (o : Nat) : BitVec 64 := rspOf m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 o

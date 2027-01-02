@@ -13,6 +13,7 @@ import ProverAsm.Heavy
 
 - `AtEntry.inputRo`: a region of the inputs is only read.
 - `AtEntry.mleRo`: the constants, vtables and `tls_index`es of `mle_eval_par`.
+- `mle_pre_at`: `MleEvalParPre` at a call in the body, for a table of the inputs and the first coordinates of a held point.
 - `mle_pre`: `MleEvalParPre` at the call, for a column of the bytecode and the first coordinates of a held point.
 -/
 
@@ -60,7 +61,7 @@ theorem roAt_list (h : ∀ r ∈ ts, RoAt S σ T pool wp tb cell sc blocks ps m0
 end
 
 section
-variable [Kraken.Labels] {c : Call} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {δ : Nat} {m : MachineData}
+variable [Host] {c : Call} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {δ : Nat} {m : MachineData}
 
 set_option quotPrecheck false in
 /-- `RoAt` for this call. -/
@@ -179,15 +180,9 @@ theorem AtEntry.kappa_lt (hE : AtEntry c) : c.a.L.logBytecode < 62 := by
   have : 2 ^ 62 ≤ 2 ^ c.a.L.logBytecode := Nat.pow_le_pow_right (by decide) (by omega)
   omega
 
-/-- **A column of the bytecode** is only read, and off the other data that `mle_eval_par` reads. -/
-theorem AtEntry.colRo (hE : AtEntry c) {j : Nat} (hj : j < 16) : Ro' [(colPtr c j, 8 * 2 ^ c.a.L.logBytecode)] ∧ ∀ q, InRange (colPtr c j) (8 * 2 ^ c.a.L.logBytecode) q → ¬ InRegions CutState.mleRo q ∧ ¬ ThreadRo q := by
-  obtain ⟨hw, hin⟩ := hE.bytecode_in
-  obtain ⟨-, h2⟩ := hE.col_len hj
-  have hpos := Nat.two_pow_pos c.a.L.logBytecode
-  obtain ⟨hnw, sub⟩ := hE.col_in hj
-  refine ⟨(hE.inputRo (by omega) hnw fun q hq ↦ hin q (sub q hq)).1, fun q hq ↦ ?_⟩
-  obtain ⟨h3, h4⟩ := hE.call.bytecodeRo q (sub q hq)
-  refine ⟨fun hx ↦ h3 ?_, h4⟩
+/-- **A region of the inputs is off the other data that `mle_eval_par` reads**, by the caller's clause (`h`, `BalanceCall.inputsRo`'s text). -/
+theorem off_mleRo {q : BitVec 64} (h : ¬ InRegions (tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++ tableRegions balanceRodata ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))) q) :
+    ¬ InRegions CutState.mleRo q := fun hx ↦ h (by
   have tb : ∀ t ∈ oodTables, t ∈ balanceRodata := by decide +kernel
   obtain ⟨r, hr, hx⟩ := hx
   refine ⟨r, ?_, hx⟩
@@ -196,38 +191,46 @@ theorem AtEntry.colRo (hE : AtEntry c) {j : Nat} (hj : j < 16) : Ro' [(colPtr c 
     · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
       exact List.mem_append_left _ (List.mem_append_right _ (List.mem_map.mpr ⟨t, tb t ht, rfl⟩))
     · exact List.mem_append_right _ hr
-  · exact List.mem_append_left _ (List.mem_append_left _ hr)
+  · exact List.mem_append_left _ (List.mem_append_left _ hr))
 
-/-- **The entry of `mle_eval_par`** at directive 5463: column `j` at the first coordinates `pt` of a held point. -/
-theorem mle_pre (hE : AtEntry c) (hS : 2464 ≤ c.S) (hb : Body c σ' lines own 8 m) {z : BitVec 64} {zn : Nat} (hz : (z, zn) ∈ own) {pt : List E} (hpt : 24 * pt.length ≤ zn) (hpb : BytesAt m.dmem z (pt.flatMap E.toBytes)) (hp63 : pt.length ≤ 63)
-    {j : Nat} (hj : j < 16) (hdi : reg m .rdi = bf c.m0 272) (hsi : reg m .rsi = colPtr c j) (hdx : (reg m .rdx).toNat = 2 ^ c.a.L.logBytecode) (hcx : reg m .rcx = z) (h8 : (reg m .r8).toNat = pt.length) (hks : KsAt m.dmem (colPtr c j) (colOf c j)) :
-    MleEvalParPre c.rt (c.S - 2464) σ' c.T c.pool c.wp c.cell { c.sc with lines := lines } (colOf c j) pt m := by
+/-- **A column of the bytecode** is only read, and off the other data that `mle_eval_par` reads. -/
+theorem AtEntry.colRo (hE : AtEntry c) {j : Nat} (hj : j < 16) : Ro' [(colPtr c j, 8 * 2 ^ c.a.L.logBytecode)] ∧ ∀ q, InRange (colPtr c j) (8 * 2 ^ c.a.L.logBytecode) q → ¬ InRegions CutState.mleRo q ∧ ¬ ThreadRo q := by
+  obtain ⟨hw, hin⟩ := hE.bytecode_in
+  obtain ⟨-, h2⟩ := hE.col_len hj
+  have hpos := Nat.two_pow_pos c.a.L.logBytecode
+  obtain ⟨hnw, sub⟩ := hE.col_in hj
+  refine ⟨(hE.inputRo (by omega) hnw fun q hq ↦ hin q (sub q hq)).1, fun q hq ↦ ?_⟩
+  obtain ⟨h3, h4⟩ := hE.call.inputsRo q (hin q (sub q hq))
+  exact ⟨off_mleRo h3, h4⟩
+
+/-- **The entry of `mle_eval_par`** in the body: a table `t` of the inputs at `p`, the first coordinates `pt` of a held point, the result at the frame's `o`. -/
+theorem mle_pre_at (hE : AtEntry c) (hS : 2464 ≤ c.S) (hb : Body c σ' lines own 8 m) {z : BitVec 64} {zn : Nat} (hz : (z, zn) ∈ own) {pt : List E} (hpt : 24 * pt.length ≤ zn) (hpb : BytesAt m.dmem z (pt.flatMap E.toBytes)) (hp63 : pt.length ≤ 63)
+    {o : Nat} (ho : o + 24 ≤ 2408) {p : BitVec 64} {t : List K} (hpos : 0 < t.length) (C : Ro' [(p, 8 * t.length)]) (hC : ∀ q, InRange p (8 * t.length) q → ¬ InRegions CutState.mleRo q ∧ ¬ ThreadRo q)
+    (hdi : reg m .rdi = bf c.m0 o) (hsi : reg m .rsi = p) (hdx : (reg m .rdx).toNat = t.length) (hcx : reg m .rcx = z) (h8 : (reg m .r8).toNat = pt.length) (hks : KsAt m.dmem p t) :
+    MleEvalParPre c.rt (c.S - 2464) σ' c.T c.pool c.wp c.cell { c.sc with lines := lines } t pt m := by
   have H := hE.home
   have hk := hb.call
   have h48 : 48 ≤ c.S := by omega
   have hSr : c.S - 2464 + 2464 ≤ c.S := by omega
   have htb : c.sc.tbs 0 = c.tb := hE.call.tbs
-  obtain ⟨hlen, -⟩ := hE.col_len hj
   obtain ⟨R, hT, hV, t1, t2⟩ := hE.mleRo
-  obtain ⟨C, hC⟩ := hE.colRo hj
-  have hpos := Nat.two_pow_pos c.a.L.logBytecode
   obtain ⟨-, zw, -, -, zpos, -⟩ := own_live hk hz
   have zw : NoWrap z zn := zw
   have zpos : 0 < zn := zpos
   have hwr := hE.args.wrap
   have hH := H.rsp
-  have bn := bf_nat hE (by omega) (o := 272) (by decide)
-  have nw : NoWrap (bf c.m0 272) 24 := by
+  have bn := bf_nat hE (by omega) (o := o) (by omega)
+  have nw : NoWrap (bf c.m0 o) 24 := by
     unfold NoWrap
     rw [bn]
-    clear * - hwr hH hS
+    clear * - hwr hH hS ho
     omega
   -- The two regions of the body's own memory.
-  have hL : Lent c.S (c.S - 2464) (balancePs c.m0) own c.m0 m [(bf c.m0 272, 24), (z, zn)] := fun r hr ↦ by
+  have hL : Lent c.S (c.S - 2464) (balancePs c.m0) own c.m0 m [(bf c.m0 o, 24), (z, zn)] := fun r hr ↦ by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl
-    · refine ⟨nw, fun q hq ↦ ⟨.inl (mine_frame hE (by omega) (show 272 + 24 ≤ 2408 by decide) hq), fun hx ↦ ?_⟩⟩
-      have h1 := bf_range hE (by omega) (show 272 + 24 ≤ 2528 by decide) hq
+    · refine ⟨nw, fun q hq ↦ ⟨.inl (mine_frame hE (by omega) (show o + 24 ≤ 2408 by omega) hq), fun hx ↦ ?_⟩⟩
+      have h1 := bf_range hE (by omega) (show o + 24 ≤ 2528 by omega) hq
       have h3 := H.sub (n := 2464) hS
       have h4 := H.sub (n := c.S) le_rfl
       have hrsp : rspOf m = rspOf c.m0 - BitVec.ofNat 64 2464 := hk.rsp
@@ -239,9 +242,9 @@ theorem mle_pre (hE : AtEntry c) (hS : 2464 ≤ c.S) (hb : Body c σ' lines own 
       rw [e, inRange_iff (by rw [h4]; omega), h4] at hx
       omega
     · exact ⟨zw, fun q hq ↦ ⟨.inr (.inr ⟨_, hz, hq⟩), fun hx ↦ hk.own_stk H hz hq (stk_ret H (hk.callee_ret H (by decide) hSr hx))⟩⟩
-  have lz : ∀ q, InRange z zn q → InRegions [(bf c.m0 272, 24), (z, zn)] q := fun q hq ↦ ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), hq⟩
-  have lr : ∀ q, InRange (bf c.m0 272) 24 q → InRegions [(bf c.m0 272, 24), (z, zn)] q := fun q hq ↦ ⟨_, List.mem_cons_self, hq⟩
-  have cq : ∀ q, InRange (colPtr c j) (8 * 2 ^ c.a.L.logBytecode) q → InRegions [(colPtr c j, 8 * 2 ^ c.a.L.logBytecode)] q := fun q hq ↦ ⟨_, List.mem_singleton_self _, hq⟩
+  have lz : ∀ q, InRange z zn q → InRegions [(bf c.m0 o, 24), (z, zn)] q := fun q hq ↦ ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), hq⟩
+  have lr : ∀ q, InRange (bf c.m0 o) 24 q → InRegions [(bf c.m0 o, 24), (z, zn)] q := fun q hq ↦ ⟨_, List.mem_cons_self, hq⟩
+  have cq : ∀ q, InRange (p) (8 * t.length) q → InRegions [(p, 8 * t.length)] q := fun q hq ↦ ⟨_, List.mem_singleton_self _, hq⟩
   have pr : ∀ q, InRange z (24 * pt.length) q → InRange z zn q := fun q hq ↦ Nat.lt_of_lt_of_le hq hpt
   -- `IN_TASK`.
   have hro := hE.call.pre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
@@ -262,7 +265,7 @@ theorem mle_pre (hE : AtEntry c) (hS : 2464 ≤ c.S) (hb : Body c σ' lines own 
     exact not_both_of_apart (hro.2.2 _ h3 _ taskMem) tw tw (inRange_self Nat.zero_lt_one) (inRange_self Nat.zero_lt_one)
   -- The facts of each byte of a column.
   have cn := fun q hq ↦ C.now H hk (cq q hq)
-  have cs : ∀ q, InRange (colPtr c j) (8 * 2 ^ c.a.L.logBytecode) q → ¬ scratchRet m (c.S - 2464) q := fun q hq hx ↦ (cn q hq).2.2.2.2.2 (stk_ret H (hk.callee_ret H (by decide) hSr hx))
+  have cs : ∀ q, InRange (p) (8 * t.length) q → ¬ scratchRet m (c.S - 2464) q := fun q hq hx ↦ (cn q hq).2.2.2.2.2 (stk_ret H (hk.callee_ret H (by decide) hSr hx))
   have ln := fun q hq ↦ Lent.now H hk h48 hL (q := q) hq
   have hrR := hL.regions H hk h48 (by decide) hSr (fun r hr h0 ↦ by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
@@ -270,11 +273,11 @@ theorem mle_pre (hE : AtEntry c) (hS : 2464 ≤ c.S) (hb : Body c σ' lines own 
     · cases h0
     · exact absurd h0 (by show ¬ zn = 0; omega)) (List.pairwise_cons.mpr ⟨fun r hr ↦ by
       rw [List.mem_singleton.mp hr]
-      exact Fragment.apart_of_disjoint (show 0 < 24 by decide) zpos nw zw fun q hq hq' ↦ hk.own_stk H hz hq' (stk_ret H (mine_frame hE (by omega) (show 272 + 24 ≤ 2408 by decide) hq).1), List.pairwise_singleton _ _⟩)
+      exact Fragment.apart_of_disjoint (show 0 < 24 by decide) zpos nw zw fun q hq hq' ↦ hk.own_stk H hz hq' (stk_ret H (mine_frame hE (by omega) (show o + 24 ≤ 2408 by omega) hq).1), List.pairwise_singleton _ _⟩)
   have PL := hL.panicFree H hk h48 (by decide) hSr hE.call.pre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1.1 R
   have SL := hL.sharedApart H hk h48 (by decide) hSr R
-  have hcw : NoWrap (colPtr c j) (8 * 2 ^ c.a.L.logBytecode) := (C.off _ (List.mem_singleton_self _)).1.1
-  have cm : ∀ q, InRange (colPtr c j) (8 * 2 ^ c.a.L.logBytecode) q → ¬ InRegions [(bf c.m0 272, 24), (z, zn)] q := fun q hq hq' ↦ hL.ro H hk C hq' (cq q hq)
+  have hcw : NoWrap (p) (8 * t.length) := (C.off _ (List.mem_singleton_self _)).1.1
+  have cm : ∀ q, InRange (p) (8 * t.length) q → ¬ InRegions [(bf c.m0 o, 24), (z, zn)] q := fun q hq hq' ↦ hL.ro H hk C hq' (cq q hq)
   have posRo : ∀ t ∈ CutState.mleRo, 0 < t.2 := fun t ht ↦ by
     rcases List.mem_append.mp ht with ht | ht
     · rcases List.mem_append.mp ht with ht | ht
@@ -288,21 +291,21 @@ theorem mle_pre (hE : AtEntry c) (hS : 2464 ≤ c.S) (hb : Body c σ' lines own 
       show 0 < 16
       decide
   -- The four regions of the callee.
-  have hregs : mleRegions m (colOf c j).length pt.length ++ [(({ c.sc with lines := lines } : Scratches).tbs 0 + addrOf inTaskDtpoffLabel, 1)] =
-      [(bf c.m0 272, 24), (colPtr c j, 8 * 2 ^ c.a.L.logBytecode), (z, 24 * pt.length), (c.tb + addrOf inTaskDtpoffLabel, 1)] := by
+  have hregs : mleRegions m t.length pt.length ++ [(({ c.sc with lines := lines } : Scratches).tbs 0 + addrOf inTaskDtpoffLabel, 1)] =
+      [(bf c.m0 o, 24), (p, 8 * t.length), (z, 24 * pt.length), (c.tb + addrOf inTaskDtpoffLabel, 1)] := by
     show [(reg m .rdi, 24), (reg m .rsi, 8 * _), (reg m .rcx, _)] ++ [(c.sc.tbs 0 + _, 1)] = _
-    rw [hdi, hsi, hcx, hlen, htb]
+    rw [hdi, hsi, hcx, htb]
     rfl
-  have each : ∀ {P : BitVec 64 × Nat → Prop}, P (bf c.m0 272, 24) → P (colPtr c j, 8 * 2 ^ c.a.L.logBytecode) → P (z, 24 * pt.length) → P (c.tb + addrOf inTaskDtpoffLabel, 1) →
-      ∀ r ∈ [(bf c.m0 272, 24), (colPtr c j, 8 * 2 ^ c.a.L.logBytecode), (z, 24 * pt.length), (c.tb + addrOf inTaskDtpoffLabel, 1)], P r := fun h1 h2 h3 h4 r hr ↦ by
+  have each : ∀ {P : BitVec 64 × Nat → Prop}, P (bf c.m0 o, 24) → P (p, 8 * t.length) → P (z, 24 * pt.length) → P (c.tb + addrOf inTaskDtpoffLabel, 1) →
+      ∀ r ∈ [(bf c.m0 o, 24), (p, 8 * t.length), (z, 24 * pt.length), (c.tb + addrOf inTaskDtpoffLabel, 1)], P r := fun h1 h2 h3 h4 r hr ↦ by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl
     exacts [h1, h2, h3, h4]
-  have rR := hrR.1 (bf c.m0 272, 24) List.mem_cons_self
+  have rR := hrR.1 (bf c.m0 o, 24) List.mem_cons_self
   have rZ := hrR.1 (z, zn) (List.mem_cons_of_mem _ (List.mem_singleton_self _))
-  have bytes : ∀ r ∈ [(bf c.m0 272, 24), (colPtr c j, 8 * 2 ^ c.a.L.logBytecode), (z, 24 * pt.length), (c.tb + addrOf inTaskDtpoffLabel, 1)], ∀ q, InRange r.1 r.2 q →
+  have bytes : ∀ r ∈ [(bf c.m0 o, 24), (p, 8 * t.length), (z, 24 * pt.length), (c.tb + addrOf inTaskDtpoffLabel, 1)], ∀ q, InRange r.1 r.2 q →
       ¬ InRegions (Scratches.regions { c.sc with lines := lines } c.T) q ∧ ¬ (DispatchReads c.pool c.wp c.T c.cell m.dmem q ∨ WorkerMem σ' c.wp c.T c.sc.tbs m.dmem q) ∧ ¬ InRegions CutState.mleRo q ∧ (2 ≤ c.T → ¬ ThreadRo q) := by
-    have lent : ∀ q, InRegions [(bf c.m0 272, 24), (z, zn)] q → ¬ InRegions (Scratches.regions { c.sc with lines := lines } c.T) q ∧ ¬ (DispatchReads c.pool c.wp c.T c.cell m.dmem q ∨ WorkerMem σ' c.wp c.T c.sc.tbs m.dmem q) ∧
+    have lent : ∀ q, InRegions [(bf c.m0 o, 24), (z, zn)] q → ¬ InRegions (Scratches.regions { c.sc with lines := lines } c.T) q ∧ ¬ (DispatchReads c.pool c.wp c.T c.cell m.dmem q ∨ WorkerMem σ' c.wp c.T c.sc.tbs m.dmem q) ∧
         ¬ InRegions CutState.mleRo q ∧ (2 ≤ c.T → ¬ ThreadRo q) := fun q hq ↦ ⟨(ln q hq).2.1, (ln q hq).2.2.1, hL.ro H hk R hq, fun h2 hx ↦ by
       obtain ⟨r, hr, hi⟩ := hq
       have h3 := (SL.2.2.2.2.1 h2 q hx).2.2.2.2 r (List.mem_append_left _ hr) hi
@@ -310,19 +313,19 @@ theorem mle_pre (hE : AtEntry c) (hS : 2464 ≤ c.S) (hb : Body c σ' lines own 
     refine each (fun q hq ↦ lent q (lr q hq)) (fun q hq ↦ ⟨(cn q hq).2.2.2.1, (cn q hq).2.2.2.2.1, (hC q hq).1, fun _ ↦ (hC q hq).2⟩) (fun q hq ↦ lent q (lz q (pr q hq))) fun q hq ↦ ?_
     rw [tOnly q hq]
     exact ⟨u4, u5, tRo, tTh⟩
-  have hnws : ∀ r ∈ [(bf c.m0 272, 24), (colPtr c j, 8 * 2 ^ c.a.L.logBytecode), (z, 24 * pt.length), (c.tb + addrOf inTaskDtpoffLabel, 1)], NoWrap r.1 r.2 := each nw hcw (by unfold NoWrap at zw ⊢; exact (Nat.add_le_add_left hpt _).trans zw) tw
-  have hRR : RegionsRo σ' m (c.S - 2464) [(bf c.m0 272, 24), (colPtr c j, 8 * 2 ^ c.a.L.logBytecode), (z, 24 * pt.length), (c.tb + addrOf inTaskDtpoffLabel, 1)] CutState.mleRo := by
+  have hnws : ∀ r ∈ [(bf c.m0 o, 24), (p, 8 * t.length), (z, 24 * pt.length), (c.tb + addrOf inTaskDtpoffLabel, 1)], NoWrap r.1 r.2 := each nw hcw (by unfold NoWrap at zw ⊢; exact (Nat.add_le_add_left hpt _).trans zw) tw
+  have hRR : RegionsRo σ' m (c.S - 2464) [(bf c.m0 o, 24), (p, 8 * t.length), (z, 24 * pt.length), (c.tb + addrOf inTaskDtpoffLabel, 1)] CutState.mleRo := by
     refine ⟨⟨each rR ⟨C.offStack H hk (by decide) hSr (List.mem_singleton_self _), fun i hi ↦ (cn _ (inRange_lt' hi)).2.2.1, (C.off _ (List.mem_singleton_self _)).2⟩
         ⟨⟨hnws _ (by simp), apart_less rZ.1.2 hpt⟩, fun i hi ↦ rZ.2.1 i (Nat.lt_of_lt_of_le hi hpt), fun l hl i hi hq ↦ rZ.2.2 l hl i hi (pr _ hq)⟩
         ⟨offStack_of H hk (by decide) hSr tw (fun q hq ↦ by rw [tOnly q hq]; exact u3) (fun h0 ↦ absurd h0 (show ¬ 1 = 0 by decide)), fun i hi ↦ by show ¬ σ'.own (c.tb + addrOf inTaskDtpoffLabel + BitVec.ofNat 64 i); rw [tOnly _ (inRange_lt' hi)]; exact u2, tg⟩, ?_⟩,
       fun t ht ↦ ⟨R.offStack H hk (by decide) hSr ht, fun i hi ↦ (R.now H hk ⟨t, ht, inRange_lt' hi⟩).2.2.1, (R.off t ht).2⟩, fun t ht ↦ ?_⟩
-    · have taskNo : ∀ q, InRegions [(bf c.m0 272, 24), (z, zn)] q → q ≠ c.tb + addrOf inTaskDtpoffLabel := fun q hq ↦ (ln q hq).2.2.2.2.1
-      have colNo : ∀ q, InRange (colPtr c j) (8 * 2 ^ c.a.L.logBytecode) q → q ≠ c.tb + addrOf inTaskDtpoffLabel := fun q hq ↦ (C.free q (cq q hq)).2.2.2
-      have p1 : Apart (bf c.m0 272) 24 (colPtr c j) (8 * 2 ^ c.a.L.logBytecode) := Fragment.apart_of_disjoint (by decide) (by omega) nw hcw fun q hq hq' ↦ cm q hq' (lr q hq)
-      have p2 : Apart (bf c.m0 272) 24 z (24 * pt.length) := apart_comm (apart_less (apart_comm ((List.pairwise_cons.mp hrR.2).1 _ (List.mem_singleton_self _))) hpt)
-      have p3 : Apart (bf c.m0 272) 24 (c.tb + addrOf inTaskDtpoffLabel) 1 := Fragment.apart_of_disjoint (by decide) (by decide) nw tw fun q hq hq' ↦ taskNo q (lr q hq) (tOnly q hq')
-      have p4 : Apart (colPtr c j) (8 * 2 ^ c.a.L.logBytecode) z (24 * pt.length) := apart_comm (apart_less (Fragment.apart_of_disjoint zpos (by omega) zw hcw fun q hq hq' ↦ cm q hq' (lz q hq)) hpt)
-      have p5 : Apart (colPtr c j) (8 * 2 ^ c.a.L.logBytecode) (c.tb + addrOf inTaskDtpoffLabel) 1 := Fragment.apart_of_disjoint (by omega) (by decide) hcw tw fun q hq hq' ↦ colNo q hq (tOnly q hq')
+    · have taskNo : ∀ q, InRegions [(bf c.m0 o, 24), (z, zn)] q → q ≠ c.tb + addrOf inTaskDtpoffLabel := fun q hq ↦ (ln q hq).2.2.2.2.1
+      have colNo : ∀ q, InRange (p) (8 * t.length) q → q ≠ c.tb + addrOf inTaskDtpoffLabel := fun q hq ↦ (C.free q (cq q hq)).2.2.2
+      have p1 : Apart (bf c.m0 o) 24 (p) (8 * t.length) := Fragment.apart_of_disjoint (by decide) (by omega) nw hcw fun q hq hq' ↦ cm q hq' (lr q hq)
+      have p2 : Apart (bf c.m0 o) 24 z (24 * pt.length) := apart_comm (apart_less (apart_comm ((List.pairwise_cons.mp hrR.2).1 _ (List.mem_singleton_self _))) hpt)
+      have p3 : Apart (bf c.m0 o) 24 (c.tb + addrOf inTaskDtpoffLabel) 1 := Fragment.apart_of_disjoint (by decide) (by decide) nw tw fun q hq hq' ↦ taskNo q (lr q hq) (tOnly q hq')
+      have p4 : Apart (p) (8 * t.length) z (24 * pt.length) := apart_comm (apart_less (Fragment.apart_of_disjoint zpos (by omega) zw hcw fun q hq hq' ↦ cm q hq' (lz q hq)) hpt)
+      have p5 : Apart (p) (8 * t.length) (c.tb + addrOf inTaskDtpoffLabel) 1 := Fragment.apart_of_disjoint (by omega) (by decide) hcw tw fun q hq hq' ↦ colNo q hq (tOnly q hq')
       have p6 : Apart z (24 * pt.length) (c.tb + addrOf inTaskDtpoffLabel) 1 := apart_less (Fragment.apart_of_disjoint zpos (by decide) zw tw fun q hq hq' ↦ taskNo q (lz q hq) (tOnly q hq')) hpt
       simp only [List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq, List.Pairwise.nil, and_true, false_imp_iff, implies_true]
       exact ⟨⟨p1, p2, p3⟩, ⟨p4, p5⟩, p6⟩
@@ -331,16 +334,16 @@ theorem mle_pre (hE : AtEntry c) (hS : 2464 ≤ c.S) (hb : Body c σ' lines own 
       have mem : ∀ q, InRange t.1 t.2 q → InRegions CutState.mleRo q := fun q hq ↦ ⟨t, ht, hq⟩
       exact each (Fragment.apart_of_disjoint tp (show 0 < 24 by decide) tnw nw fun q hq hq' ↦ hL.ro H hk R (lr q hq') (mem q hq)) (Fragment.apart_of_disjoint tp (by omega) tnw hcw fun q hq hq' ↦ (hC q hq').1 (mem q hq))
         (apart_comm (apart_less (apart_comm (Fragment.apart_of_disjoint tp zpos tnw zw fun q hq hq' ↦ hL.ro H hk R (lz q hq') (mem q hq))) hpt)) (Fragment.apart_of_disjoint tp (show 0 < 1 by decide) tnw tw fun q hq hq' ↦ tRo (tOnly q hq' ▸ mem q hq))
-  have split : ∀ q, InRegions ([(bf c.m0 272, 24), (colPtr c j, 8 * 2 ^ c.a.L.logBytecode), (z, 24 * pt.length), (c.tb + addrOf inTaskDtpoffLabel, 1)] ++ CutState.mleRo) q →
-      (∃ r ∈ [(bf c.m0 272, 24), (colPtr c j, 8 * 2 ^ c.a.L.logBytecode), (z, 24 * pt.length), (c.tb + addrOf inTaskDtpoffLabel, 1)], InRange r.1 r.2 q) ∨ InRegions CutState.mleRo q := fun q hq ↦ inRegions_app.mp hq
+  have split : ∀ q, InRegions ([(bf c.m0 o, 24), (p, 8 * t.length), (z, 24 * pt.length), (c.tb + addrOf inTaskDtpoffLabel, 1)] ++ CutState.mleRo) q →
+      (∃ r ∈ [(bf c.m0 o, 24), (p, 8 * t.length), (z, 24 * pt.length), (c.tb + addrOf inTaskDtpoffLabel, 1)], InRange r.1 r.2 q) ∨ InRegions CutState.mleRo q := fun q hq ↦ inRegions_app.mp hq
   have rn := fun q hq ↦ R.now H hk (q := q) hq
   show MleEvalParPre _ _ _ _ _ _ _ _ _ _ _
   unfold MleEvalParPre
   rw [hregs]
-  refine ⟨hk.df, (hk.rule H (by decide) (by omega)).1, hk.rtPre H (by decide) hSr, hk.ready, by rw [hsi]; exact hks, by rw [hdx, hlen], by rw [hcx]; exact hpb, h8, hp63, ?_, ?_, ?_, fun r hr ↦ ?_, hRR, fun q hq hq' ↦ ?_, ?_, ?_,
+  refine ⟨hk.df, (hk.rule H (by decide) (by omega)).1, hk.rtPre H (by decide) hSr, hk.ready, by rw [hsi]; exact hks, hdx, by rw [hcx]; exact hpb, h8, hp63, ?_, ?_, ?_, fun r hr ↦ ?_, hRR, fun q hq hq' ↦ ?_, ?_, ?_,
     fun q hq ↦ hk.scr_stack H (by decide) hSr hq, ?_, ?_, ?_, ?_⟩
   · rw [hdi]
-    exact fun i hi ↦ hb.mine_map hE (.inl (mine_frame hE (by omega) (by decide) (inRange_lt' hi)))
+    exact fun i hi ↦ hb.mine_map hE (.inl (mine_frame hE (by omega) ho (inRange_lt' hi)))
   · exact (R.sub fun r hr ↦ List.mem_append_left _ (List.mem_append_left _ hr)).tablesAt H hk (by decide) hSr hT
   · exact (R.sub fun r hr ↦ List.mem_append_left _ (List.mem_append_right _ hr)).vtablesAt H hk hV
   · exact (List.mem_append.mp hr).elim (R.rodataSafe H hk r) (hk.panicSafe H r)
@@ -367,6 +370,17 @@ theorem mle_pre (hE : AtEntry c) (hS : 2464 ≤ c.S) (hb : Body c σ' lines own 
     exact hk.inTask
   · exact R.tlsIndexAt H hk (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_singleton_self _))) t2
 
+/-- **The entry of `mle_eval_par`** at directive 5463: column `j` at the first coordinates `pt` of a held point. -/
+theorem mle_pre (hE : AtEntry c) (hS : 2464 ≤ c.S) (hb : Body c σ' lines own 8 m) {z : BitVec 64} {zn : Nat} (hz : (z, zn) ∈ own) {pt : List E} (hpt : 24 * pt.length ≤ zn) (hpb : BytesAt m.dmem z (pt.flatMap E.toBytes)) (hp63 : pt.length ≤ 63)
+    {j : Nat} (hj : j < 16) (hdi : reg m .rdi = bf c.m0 272) (hsi : reg m .rsi = colPtr c j) (hdx : (reg m .rdx).toNat = 2 ^ c.a.L.logBytecode) (hcx : reg m .rcx = z) (h8 : (reg m .r8).toNat = pt.length) (hks : KsAt m.dmem (colPtr c j) (colOf c j)) :
+    MleEvalParPre c.rt (c.S - 2464) σ' c.T c.pool c.wp c.cell { c.sc with lines := lines } (colOf c j) pt m := by
+  have hlen := (hE.col_len hj).1
+  have hpos := Nat.two_pow_pos c.a.L.logBytecode
+  obtain ⟨C, hC⟩ := hE.colRo hj
+  rw [← hlen] at C hC hdx hpos
+  exact mle_pre_at hE hS hb hz hpt hpb hp63 (by decide) hpos C hC hdi hsi hdx hcx h8 hks
+
+#guard_axioms mle_pre_at
 #guard_axioms mle_pre
 
 end

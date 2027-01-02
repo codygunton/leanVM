@@ -102,7 +102,7 @@ def PostQW [Host] (rt : Runtime) (σ0 : RtState) (S size : Nat) (h : VecHdr) (m0
 
 end
 
-theorem cOvf_lt [Kraken.Labels] {env : Env} (hov : cOvf.eval env = false) :
+theorem cOvf_lt [Host] {env : Env} (hov : cOvf.eval env = false) :
     (env.vars 3).toNat + (env.vars 4).toNat < 2 ^ 64 := by
   simp only [cOvf, SBool.eval, Sym.eval, CmpOp.apply, low, Width.bits, BitVec.setWidth_eq,
     bne_eq_false_iff_eq, BitVec.unsigned] at hov
@@ -110,7 +110,7 @@ theorem cOvf_lt [Kraken.Labels] {env : Env} (hov : cOvf.eval env = false) :
   omega
 
 /-- **The new capacity**, exactly, for a capacity below `2^63`. -/
-theorem ncapFs_eq [Kraken.Labels] {env : Env} (hov : cOvf.eval env = false)
+theorem ncapFs_eq [Host] {env : Env} (hov : cOvf.eval env = false)
     (hcap : (env.load 1 0 8).toNat < 2 ^ 63) :
     (ncapFsS.eval env).toNat =
       newCapOf (env.vars 4).toNat (env.load 1 0 8).toNat (env.vars 3).toNat := by

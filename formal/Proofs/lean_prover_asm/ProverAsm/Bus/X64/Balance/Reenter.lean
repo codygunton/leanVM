@@ -38,7 +38,7 @@ def sentArgs (a : BalanceArgs) (pv : VecHdr) (sp : Sponge) (bytes : List UInt8) 
   { a with ps := { a.ps with sponge := sp, proof := a.ps.proof ++ bytes, heap := { a.ps.heap with proof := pv } } }
 
 /-- **A byte off all that the call and the pool's threads write**: the entry's data memory, none of the runtime's, the pool's or the `ProverState`'s, off the stack, not `IN_TASK`. -/
-structure Steady [Kraken.Labels] (c : Call) (q : BitVec 64) : Prop where
+structure Steady [Host] (c : Call) (q : BitVec 64) : Prop where
   map : (c.m0.dmem.get? q).isSome
   still : Still c.σ c.T c.pool c.wp c.cell c.sc c.a.ps.heap.blocks (balancePs c.m0) c.m0 q
   stack : ¬ scratchRet c.m0 c.S q
@@ -129,7 +129,7 @@ theorem honest_count {L : LeanVM.Protocol.Verifier.Layout} {cols : Array (Array 
 /-! ## Steady bytes -/
 
 section
-variable [Kraken.Labels] {c : Call} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {δ : Nat} {m : MachineData} {q : BitVec 64} {pv : VecHdr} {sp : Sponge} {bytes : List UInt8}
+variable [Host] {c : Call} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {δ : Nat} {m : MachineData} {q : BitVec 64} {pv : VecHdr} {sp : Sponge} {bytes : List UInt8}
 
 /-- A steady byte from the entry's clauses. -/
 theorem Steady.of (map : (c.m0.dmem.get? q).isSome) (own : ¬ c.σ.own q) (scr : ¬ InRegions (c.sc.regions c.T) q)
@@ -167,18 +167,12 @@ theorem AtEntry.steady_result (hE : AtEntry c) (hq : InRange (reg c.m0 .rdi) 120
   ⟨h.map, h.still, h.stack, h.task⟩
 
 open ProverAsm.Contract.Bus in
-/-- The constants' bytes: the tables' and the round constants'. -/
-theorem AtEntry.steady_ro (hE : AtEntry c) {r : BitVec 64 × Nat} (hr : r ∈ tableRegions balanceRodata ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]) (hmap : Mapped c.m0.dmem r.1 r.2) (hq : InRange r.1 r.2 q) :
-    Steady c q := by
+/-- The bytes of a region that the call only reads (`readOnly`). -/
+theorem AtEntry.steady_read (hE : AtEntry c) {r : BitVec 64 × Nat} (hm : r ∈ readOnly) (hmap : Mapped c.m0.dmem r.1 r.2) (hq : InRange r.1 r.2 q) : Steady c q := by
   obtain ⟨-, -, hrt, -, -, -, -, -, -, -, -, hps, -, -, -, -, -, -, hro, -, hsc, -, ⟨-, -, -, hsh, -, -⟩, -, -, -, -, -, -⟩ := hE.call.pre
   have htb := hE.call.tbs
   rw [htb] at hro hsc hsh
   obtain ⟨⟨hrw, -⟩, hro', hap⟩ := hro
-  have hm : r ∈ tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++ tableRegions balanceRodata ++
-      [(TranscriptTier.rcAddr, TranscriptTier.rcSize), jumpTableRegion pushTermsJT pushTermsArms, jumpTableRegion accumulateFormJT accumulateFormArms] := by
-    rcases List.mem_append.mp hr with hr | hr
-    · exact List.mem_append_left _ (List.mem_append_right _ hr)
-    · exact List.mem_append_right _ (List.mem_cons.mpr (.inl (List.mem_singleton.mp hr)))
   have hr := hro' _ hm
   have no : ∀ r' ∈ (off (rspOf c.m0) 8, 64) :: ((reg c.m0 .rdi, 120) :: c.a.ps.regions (balancePs c.m0)) ++ [(c.tb + addrOf inTaskDtpoffLabel, 1)], ¬ InRange r'.1 r'.2 q := fun r' hx hq' ↦
     not_both_of_apart (hap _ hm r' hx) hr.1.1 (hrw r' hx).1.1 hq hq'
@@ -186,6 +180,15 @@ theorem AtEntry.steady_ro (hE : AtEntry c) {r : BitVec 64 × Nat} (hr : r ∈ ta
   exact .of (e ▸ hmap i hi) (e ▸ hr.2.1 i hi) (fun hx ↦ hsc q hx ⟨_, List.mem_append_right _ hm, hq⟩) (fun hx ↦ (hsh q hx).2.2.2 (inRegions_app.mpr (.inr ⟨_, List.mem_append_right _ hm, hq⟩)))
     (fun ⟨r', hr', hq'⟩ ↦ no r' (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr'))) hq') (Fragment.not_scratchRet_of_offStack hrt.1 hr.1 hq)
     fun he ↦ no _ (List.mem_append_right _ (List.mem_singleton_self _)) (by rw [he]; exact inRange_self Nat.zero_lt_one)
+
+open ProverAsm.Contract.Bus in
+/-- The constants' bytes: the tables' and the round constants'. -/
+theorem AtEntry.steady_ro (hE : AtEntry c) {r : BitVec 64 × Nat} (hr : r ∈ tableRegions balanceRodata ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]) (hmap : Mapped c.m0.dmem r.1 r.2) (hq : InRange r.1 r.2 q) :
+    Steady c q := by
+  refine hE.steady_read ?_ hmap hq
+  rcases List.mem_append.mp hr with hr | hr
+  · exact List.mem_append_left _ (List.mem_append_right _ hr)
+  · exact List.mem_append_right _ (List.mem_cons.mpr (.inl (List.mem_singleton.mp hr)))
 
 theorem AtEntry.steady_input (hE : AtEntry c) (hq : c.a.inputs q) : Steady c q := by
   obtain ⟨hr, ho, hs, hm⟩ := hE.call.inputs.apart q hq

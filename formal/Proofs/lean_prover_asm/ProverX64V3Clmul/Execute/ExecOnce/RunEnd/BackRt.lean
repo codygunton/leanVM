@@ -31,7 +31,7 @@ open ProverX64V3Clmul.Execute.WalkMem (WalkW)
 /-- **What the run leaves** from `d` (the runtime at `r`, the shared memory `H`) to `d'` (at `r'`, `H'`): `SharedStep` with the
 objects written and the blocks `bl0` taken; the blocks `bl1` live, apart, none of the shared memory, each one of `bl0` or of bytes that the
 runtime could hand out. -/
-structure OnceBack [Kraken.Labels] (V : ExecVocab) (rt : Runtime) (S : Nat) (r r' : RtState) (H H' : BitVec 64 → Prop)
+structure OnceBack [Host] (V : ExecVocab) (rt : Runtime) (S : Nat) (r r' : RtState) (H H' : BitVec 64 → Prop)
     (bl0 bl1 : List Region) (d d' : MachineData) : Prop where
   step : SharedStep V rt S r r' H H' (WalkW d bl0) (fun b ↦ b ∈ bl0 ∨ V.frees r d.dmem H b) d d'
   live : ∀ b ∈ bl1, b ∈ r'.live ∧ ¬Meets H' b

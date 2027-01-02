@@ -64,7 +64,7 @@ theorem p05_fixed_at_prove {b : ProverX64V3Clmul.Shim.Ctx} {R : BitVec 64 → Pr
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hrate : x.rho < 2 ^ 32)
     -- `r` is one execution from Prove's entry.
-    (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
     -- The calls on `r` that ask for random bytes, and the 16 bytes of the constant `.LCPI1124_0` at the entry. `hT0`: `TABLES` is not at address 0.
     (hL : HrkCallsOn r b.rt b.rt.budget eno V) (hmask : PathMaskAt b.m0.dmem) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
     -- The replay of an execution.
@@ -76,7 +76,7 @@ theorem p05_fixed_at_prove {b : ProverX64V3Clmul.Shim.Ctx} {R : BitVec 64 → Pr
   obtain rfl := I.cellEq
   have hb := B.build
   have hS : execStack b = b.S - 3968 := rfl
-  refine ⟨fun _ ↦ Frozen.P05.p05_fixed, (p05_prove (Block := Block) hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 I hMx hv hrate hr h0 hL hmask hT0 hrep).2.imp_left fun h ↦ h.start_mono fun z σ pi hold a M' h ↦ ⟨h, ?_⟩⟩
+  refine ⟨fun _ ↦ Frozen.P05.p05_fixed, (p05_prove (Block := Block) hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 I hMx hv hrate hr hbase h0 hL hmask hT0 hrep).2.imp_left fun h ↦ h.start_mono fun z σ pi hold a M' h ↦ ⟨h, ?_⟩⟩
   obtain ⟨_, _, m, -, H, -⟩ := h.1
   have hz := H.build.start.state
   have hrun := ProverX64V3Clmul.DispKit.Trace.runs hr (Nat.zero_le z)

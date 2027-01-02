@@ -17,7 +17,7 @@ open NativeRustcX64 NativeRustcX64.Sym
 public section
 
 /-- **The job's bytes for a claim on the caller's thread** that enters the trampoline at `e`. -/
-theorem LoneRoom.bytes [Kraken.Labels] {rt : Runtime} {S : Nat} {tbs : Nat → BitVec 64} {off : Nat} {job : Job} {cell : BitVec 64}
+theorem LoneRoom.bytes [Host] {rt : Runtime} {S : Nat} {tbs : Nat → BitVec 64} {off : Nat} {job : Job} {cell : BitVec 64}
     {σ : RtState} {lines : Nat → BitVec 64 × Nat} {e : MachineData} {stop : MachineState → Prop} (h : LoneRoom rt S tbs
     off cell σ lines e) {J : BitVec 64 → Prop}
     {R W : Claim → BitVec 64 → Prop}

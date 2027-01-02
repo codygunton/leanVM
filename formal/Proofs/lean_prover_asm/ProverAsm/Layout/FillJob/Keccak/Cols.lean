@@ -26,7 +26,7 @@ open LeanVM.Parameters (K)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- Task `t`'s rows of window `c`: where the column loop copies block `t`'s column `c`. -/
 def dstA (x : Ctx) (t c : Nat) : BitVec 64 := (win x c).1 + BitVec.ofNat 64 (256 * t)
@@ -47,12 +47,12 @@ def RowsAt (x : Ctx) (t c : Nat) (p : BitVec 64) : Prop :=
 end
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 theorem Ok.winLen (hx : Ok x) : x.a.windows.length = 137 := by
   rw [hx.inv.2.2.2.1, keccakN_eq]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Byte `t` of `wordBytes x` is byte `t` of its bits. -/
 theorem wordBytes_getElem? (x : UInt64) {t : Nat} (ht : t < 8) :
     (LeanVM.Protocol.KeccakHash.wordBytes x)[t]? = some (Sym.byteOf x.toBitVec t) := by
@@ -64,7 +64,7 @@ theorem wordBytes_getElem? (x : UInt64) {t : Nat} (ht : t < 8) :
     Nat.shiftRight_eq_div_pow]
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Byte `i` of words laid out as bytes. -/
 theorem ksBytes_getElem? : ∀ (xs : List K) {i : Nat}, i < 8 * xs.length →
     (xs.flatMap K.toBytes)[i]? = some (Sym.byteOf (kWord (xs.getD (i / 8) 0)) (i % 8))
@@ -80,7 +80,7 @@ theorem ksBytes_getElem? : ∀ (xs : List K) {i : Nat}, i < 8 * xs.length →
         ksBytes_getElem? xs (i := i - 8) (by simp at hi; omega),
         show i / 8 = (i - 8) / 8 + 1 by omega, List.getD_cons_succ, show (i - 8) % 8 = i % 8 by omega]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Window `c`'s index among the windows of the height grows with `c`. -/
 theorem colIdx_lt {c' c : Nat} (hcc : c' < c) (hc : c' < x.a.windows.length) (hne : x.a.windows[c'].2 ≠ 0) :
     colIdx .keccak x.a c' < colIdx .keccak x.a c := by
@@ -103,7 +103,7 @@ theorem Ok.colEq (hx : Ok x) {lo hi lo' hi' k k' : Nat} {p : BitVec 64}
   col_unique (n := x.a.height) (p := p) hx.layout.noWrap hx.layout.apart h.1 h'.1 (by have := h.2.2; omega)
       (by have := h'.2.2; omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- An empty window's rows hold nothing to write. -/
 theorem colDone_skip {t c : Nat} {d : DataMem} (h : ColDone x t c d)
     (h0 : ∀ hc : c < x.a.windows.length, x.a.windows[c].2 = 0) : ColDone x t (c + 1) d := by
@@ -112,7 +112,7 @@ theorem colDone_skip {t c : Nat} {d : DataMem} (h : ColDone x t c d)
   · exact h c' hlt hl hne p hp
   · exact absurd (h0 hl) hne
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **Window `c`'s rows of task `t` are written** when its bytes are block `t`'s column `c`'s. -/
 theorem colDone_fill {t c : Nat} {d : DataMem} (h : ColDone x t c d) (hc : c < x.a.windows.length)
     (hne : x.a.windows[c].2 ≠ 0) (ht : runRows * t < x.a.height)
@@ -209,7 +209,7 @@ theorem win_inWords (hx : Ok x) {t c : Nat} (hc : c < x.a.windows.length) (hne :
   rw [Nat.mod_eq_of_lt (by omega)]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The copy's bytes of window `c` are of the claim's footprint. -/
 theorem rowsAt_out {t c : Nat} {p : BitVec 64} (h : RowsAt x t c p) (ht1 : x.cl.start ≤ t)
     (ht2 : t < x.cl.stop) : fillW .keccak x.a x.cl p := by

@@ -49,9 +49,8 @@ theorem Arr.kb {w n : Nat} {f : Nat → Nat} {b : Region} {rs : List Reg64} {dr 
     (K : Ke c rs dr (fun _ ↦ False) D σc σc s st) (hD : ∀ q, InRange b.1 b.2 q → ¬D q) : Arr w st.data.dmem b.1 n f := h.agree fun j hj ↦
   (K.blk he R (bl' := [b]) (fun _ h ↦ List.mem_singleton.mp h ▸ hb) fun _ h q hq ↦ ⟨id, hD q (List.mem_singleton.mp h ▸ hq)⟩) _ (List.mem_singleton_self _) _ (inRange_of_lt _ (by omega))
 
-omit [Host] in
 /-- A part of the frame does not wrap. -/
-theorem fr_nw [Kraken.Labels] (he : LEntry c) {o n : Nat} (h : o + n ≤ 74480) : NoWrap (c.l + BitVec.ofNat 64 o) n := by
+theorem fr_nw (he : LEntry c) {o n : Nat} (h : o + n ≤ 74480) : NoWrap (c.l + BitVec.ofNat 64 o) n := by
   have hl := he.l_ok
   have := (rspOf c.m0).isLt
   unfold NoWrap
@@ -64,8 +63,7 @@ theorem fr_nw [Kraken.Labels] (he : LEntry c) {o n : Nat} (h : o + n ≤ 74480) 
 omit [Host] in
 theorem ctz_lt : ∀ b < 256, 0 < b → ctz b < 8 := fun b h1 h2 ↦ (byte_bits b h1 h2).1
 
-omit [Host] in
-theorem tcS_ap [Kraken.Labels] {env : Env} {i : Nat} (rax : env.regs .rax = BitVec.ofNat 64 (8 * i)) (z : Nat) : (tcS z).eval env = BitVec.ofNat 64 (8 * i + z) := by
+theorem tcS_ap {env : Env} {i : Nat} (rax : env.regs .rax = BitVec.ofNat 64 (8 * i)) (z : Nat) : (tcS z).eval env = BitVec.ofNat 64 (8 * i + z) := by
   unfold tcS
   by_cases h : z = 0
   · rw [ite_eq_left h, ev_reg, rax, h, Nat.add_zero]
@@ -152,8 +150,7 @@ theorem fr_dst {o n : Nat} {dr : List (Nat × Nat)} (h16 : 16 ≤ o) (ho : o + n
   obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange ha
   exact .inl ⟨_, hd, o + i, by omega, by omega, by show o ≤ _; omega, by show _ < o + n; omega, by rw [Prove.add_add_ofNat]⟩
 
-omit [Host] in
-theorem fr_map [Kraken.Labels] (he : LEntry c) {d : MachineData} (R : LRun c lines bl sp' pf' pv σc d) {o n : Nat} (ho : o + n ≤ 74480) : Mapped d.dmem (c.l + BitVec.ofNat 64 o) n := fun i hi ↦ by
+theorem fr_map (he : LEntry c) {d : MachineData} (R : LRun c lines bl sp' pf' pv σc d) {o n : Nat} (ho : o + n ≤ 74480) : Mapped d.dmem (c.l + BitVec.ofNat 64 o) n := fun i hi ↦ by
   rw [Prove.add_add_ofNat]
   exact R.stackMapped he (he.stk_ret (he.frameOk.1.frame_stack (show o + i < 74480 by omega)))
 

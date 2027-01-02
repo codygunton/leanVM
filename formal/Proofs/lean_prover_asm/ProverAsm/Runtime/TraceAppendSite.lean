@@ -96,14 +96,14 @@ def RowKind.callOnce : RowKind → Label
 
 /-- A closure's vtable at `vt`, as the pinned assembly's `.rodata` holds it: no drop, size `8`,
 alignment `8`, then `call_once`, `call_mut` and `call`. -/
-def ClosureVtableAt [Kraken.Labels] (d : DataMem) (vt : BitVec 64) (callOnce call : Label) : Prop :=
+def ClosureVtableAt [Host] (d : DataMem) (vt : BitVec 64) (callOnce call : Label) : Prop :=
   WordAt d vt 8 0 ∧ WordAt d (vt + 8#64) 8 8 ∧ WordAt d (vt + 16#64) 8 8 ∧
     WordAt d (vt + 24#64) 8 (Kraken.label! callOnce).toBitVec.toNat ∧
     WordAt d (vt + 32#64) 8 (Kraken.label! call).toBitVec.toNat ∧
     WordAt d (vt + 40#64) 8 (Kraken.label! call).toBitVec.toNat
 
 /-- The vtable of a table's dispatch. -/
-def AppendVtableAt [Kraken.Labels] (k : RowKind) (d : DataMem) (vt : BitVec 64) : Prop :=
+def AppendVtableAt [Host] (k : RowKind) (d : DataMem) (vt : BitVec 64) : Prop :=
   ClosureVtableAt d vt k.callOnce k.trampoline
 
 /-- `RowSet::append`'s six dispatches' vtables, in its dispatch order (`XOR`, `MUL`, `SET`,
@@ -201,11 +201,11 @@ def AppendLayout.Reads (k : RowKind) (L : AppendLayout) (p : BitVec 64) : Prop :
     ∃ t < L.n, InRange (L.src t) (k.size * L.len t) p ∨ InRange (L.offs t) (4 * L.m t) p
 
 /-- The job of a table's dispatch: its `n` tasks. -/
-def appendJob [Kraken.Labels] (k : RowKind) (data vt : BitVec 64) (n : Nat) : Job :=
+def appendJob [Host] (k : RowKind) (data vt : BitVec 64) (n : Nat) : Job :=
   ⟨data, vt, n, Kraken.label! k.trampoline⟩
 
 /-- The vtable gives the job's trampoline: with the pool's job words, `JobAt`. -/
-theorem append_jobAt [Kraken.Labels] {k : RowKind} {d : DataMem} {p data vt : BitVec 64} {n : Nat}
+theorem append_jobAt [Host] {k : RowKind} {d : DataMem} {p data vt : BitVec 64} {n : Nat}
     (h0 : data ≠ 0) (hd : WordAt d (p + BitVec.ofNat 64 poolJob) 8 data.toNat)
     (hv : WordAt d (p + BitVec.ofNat 64 (poolJob + 8)) 8 vt.toNat)
     (hn : WordAt d (p + BitVec.ofNat 64 (poolJob + 16)) 8 n) (hvt : AppendVtableAt k d vt)

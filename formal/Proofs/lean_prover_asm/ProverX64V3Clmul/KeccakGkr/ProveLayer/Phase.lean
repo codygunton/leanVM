@@ -30,7 +30,7 @@ def OffG (X : BitVec 64 → Prop) (G : BitVec 64) (gb : Nat) (q : BitVec 64) : P
 
 /-- **The machine's words that the phase reads after the dispatch**: the point `s`, the binary points' sums `bin`, the
 group weights' `Vec`; the constants of `powers` and `mixed_points`. -/
-structure TailWords [Kraken.Labels] (c : DispCtx) (X : BitVec 64 → Prop) (G : BitVec 64) (gcap : Nat) (s : F192) (bin : ℕ → F192)
+structure TailWords [Host] (c : DispCtx) (X : BitVec 64 → Prop) (G : BitVec 64) (gcap : Nat) (s : F192) (bin : ℕ → F192)
     (σ : RtState) (d : DataMem) : Prop where
   evalC : EvalConsts (OffG X G (24 * gcap)) d
   idxC : IndexConsts (OffG X G (24 * gcap)) d
@@ -48,7 +48,7 @@ def SumsAt (d : DataMem) (Z : BitVec 64) (s : F192) (v : ℕ → ℕ → BitVec 
     ∀ q < 16, F192At d (Z + BitVec.ofNat 64 (24 * binP q)) (bin q)
 
 /-- **The phase's end** from the dispatch's end `m0`. -/
-structure TailOut [Kraken.Labels] (c : DispCtx) (X : BitVec 64 → Prop) (G : BitVec 64) (gcap : Nat) (Sl : List (BitVec 64 × Nat))
+structure TailOut [Host] (c : DispCtx) (X : BitVec 64 → Prop) (G : BitVec 64) (gcap : Nat) (Sl : List (BitVec 64 × Nat))
     (s : F192) (v : ℕ → ℕ → BitVec 64) (bin : ℕ → F192) (σ : RtState) (m0 : MachineData) (Z : BitVec 64) (σ' : RtState)
     (m : MachineData) : Prop where
   ls : LSt c 16 (OffG X G (24 * gcap)) tlDr m0 σ' m
@@ -65,7 +65,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : DispCtx} {X : BitVec 64 → Prop} {dr : List (Nat × Nat)} {m0 m : MachineData} {σ : RtState}
+variable [Host] {c : DispCtx} {X : BitVec 64 → Prop} {dr : List (Nat × Nat)} {m0 m : MachineData} {σ : RtState}
 
 theorem LSt.self {r : Nat} (h : LSt c r X dr m0 σ m) {X' : BitVec 64 → Prop} (hX : ∀ q, X' q → X q) {Ls : List (BitVec 64 × Nat)}
     (hl : ∀ x ∈ Ls, x ∈ σ.live) (ho : ∀ x ∈ Ls, ∀ q, InRange x.1 x.2 q → ¬ X' q ∧ ¬ skipK.Stk c q) :
@@ -79,7 +79,7 @@ theorem LSt.self {r : Nat} (h : LSt c r X dr m0 σ m) {X' : BitVec 64 → Prop} 
     · obtain ⟨h1, h2, -⟩ := h.live_byte (hl x hx) hq
       exact ⟨rfl, h1, h2⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem inRange_self {a : BitVec 64} {n : Nat} (h : 0 < n) : InRange a n a := by unfold InRange; simpa using h
 
 /-- An element of the frame off the ranges is the start's. -/

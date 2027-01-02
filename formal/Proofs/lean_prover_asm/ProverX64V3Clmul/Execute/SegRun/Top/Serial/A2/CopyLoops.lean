@@ -80,7 +80,7 @@ theorem a2Aligned_fr : ∀ q ∈ a2Aligned, FrAlign q := fun q hq ↦ by
 
 omit [Host] in
 /-- One more cursor. -/
-theorem ao_g0 [Kraken.Labels] {E : Env} (G : AoG b sp i E.vars) : AoG b sp (i + 1) (gOf σAo0 E) := by
+theorem ao_g0 [Host] {E : Env} (G : AoG b sp i E.vars) : AoG b sp (i + 1) (gOf σAo0 E) := by
   have e1 : BinOp.apply .add .W64 (E.vars 239) (BitVec.ofNat 64 1) = BitVec.ofNat 64 (i + 1) := by
     rw [G.idx, add_ofNat_apply]
   have e2 : BinOp.apply .add .W64 (BitVec.ofNat 64 40) (E.vars 240) = sp + BitVec.ofNat 64 (40 * (i + 1) + 32) := by
@@ -93,7 +93,7 @@ theorem ao_g0 [Kraken.Labels] {E : Env} (G : AoG b sp i E.vars) : AoG b sp (i + 
 
 omit [Host] in
 /-- Four more. -/
-theorem aq_g0 [Kraken.Labels] {E : Env} (G : AqG b sp i E.vars) : AqG b sp (i + 4) (gOf σAq0 E) := by
+theorem aq_g0 [Host] {E : Env} (G : AqG b sp i E.vars) : AqG b sp (i + 4) (gOf σAq0 E) := by
   have e1 : BinOp.apply .add .W64 (BitVec.ofNat 64 4) (E.vars 235) = BitVec.ofNat 64 (i + 4) := by
     rw [G.idx, add_ofNat_apply, Nat.add_comm]
   have e2 : BinOp.apply .add .W64 (BitVec.ofNat 64 160) (E.vars 236) =
@@ -109,7 +109,7 @@ theorem aq_g0 [Kraken.Labels] {E : Env} (G : AqG b sp i E.vars) : AqG b sp (i + 
 
 omit [Host] in
 /-- From 1226's end to 1244. -/
-theorem aq_g1 [Kraken.Labels] {E : Env} (he : E.vars 234 = BitVec.ofNat 64 i) (hb : E.vars 227 = b) (hsp : E.vars 223 = sp) :
+theorem aq_g1 [Host] {E : Env} (he : E.vars 234 = BitVec.ofNat 64 i) (hb : E.vars 227 = b) (hsp : E.vars 223 = sp) :
     AoG b sp i (gOf σAq1 E) := by
   have e2 : BinOp.apply .add .W64 (BitVec.ofNat 64 32) (BinOp.apply .add .W64 (E.vars 223) (BinOp.apply .mul .W64
       (BinOp.apply .add .W64 (E.vars 234) (BinOp.apply .mul .W64 (E.vars 234) (BitVec.ofNat 64 4)))
@@ -123,7 +123,7 @@ theorem aq_g1 [Kraken.Labels] {E : Env} (he : E.vars 234 = BitVec.ofNat 64 i) (h
 
 omit [Host] in
 /-- 1244's test. -/
-theorem ao_cond [Kraken.Labels] {E : Env} {c : Bool} (hN : E.vars 224 = BitVec.ofNat 64 N) (h239 : E.vars 239 =
+theorem ao_cond [Host] {E : Env} {c : Bool} (hN : E.vars 224 = BitVec.ofNat 64 N) (h239 : E.vars 239 =
     BitVec.ofNat 64 i)
     (h64 : N < 2 ^ 64) (hi : i < N)
     (h : (SBool.not (.cmp .eq .W64 (.var 224) (.bin .add .W64 (.var 239) (.lit 1)))).eval E = c) :
@@ -172,7 +172,7 @@ theorem ao_walk (hX : X.Ok) (C : Cp X b sp N v xb) (hs : Str X sp N)
 
 omit [Host] in
 /-- 1226's test. -/
-theorem aq_cond [Kraken.Labels] {E : Env} {c : Bool} {e : Nat} (h234 : E.vars 234 = BitVec.ofNat 64 e)
+theorem aq_cond [Host] {E : Env} {c : Bool} {e : Nat} (h234 : E.vars 234 = BitVec.ofNat 64 e)
     (h235 : E.vars 235 = BitVec.ofNat 64 i) (h64 : e < 2 ^ 64) (hi : i + 4 ≤ e)
     (h : (SBool.not (.cmp .eq .W64 (.var 234) (.bin .add .W64 (.lit 4) (.var 235)))).eval E = c) :
     i + 4 = e ↔ c = false := by

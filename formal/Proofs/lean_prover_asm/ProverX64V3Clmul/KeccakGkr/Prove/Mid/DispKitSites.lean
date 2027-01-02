@@ -79,7 +79,7 @@ sym_walk k1Clr := run code jt (sCuts [881, 883]) 881 (clrS kitK1.kit [.r13])
   | some l => l
   | none => []
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The head's walk. -/
 @[expose] def kitH1 : HeadCode code kitK1 kitRs1 where

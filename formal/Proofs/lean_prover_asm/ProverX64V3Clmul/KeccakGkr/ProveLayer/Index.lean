@@ -58,7 +58,7 @@ def ixB : SState := gS "memcpy" [74480, 144, 64] [1, 2] [fr16, (.rax, ixRax)] [(
 def ixC : SState := withWords 2 lowW (withWords 1 highW ixB)
 
 /-- The words of `mixed_points`' tables are the caller's. -/
-structure IndexConsts [Kraken.Labels] (X : BitVec 64 → Prop) (d : DataMem) : Prop where
+structure IndexConsts [Host] (X : BitVec 64 → Prop) (d : DataMem) : Prop where
   highX : ∀ q, InRange (addrOf lowLbl) 144 q → X q
   lowX : ∀ q, InRange (addrOf higLbl) 64 q → X q
   highNw : NoWrap (addrOf lowLbl) 144
@@ -93,9 +93,9 @@ def okID (lf : Leaf) : Bool :=
 
 /-- The instruction at `2790`, and the same one with a sum. -/
 abbrev leaAt : Kraken.X64.Operation .W64 :=
-  .lea (.low .rax .W64) ⟨some .rip, none, .sub (.sub (.label lowLbl) (.int64 896)) .after_current_instruction⟩
+  .lea (.low .rax .W64) ⟨some .rip, none, .sub (.sub (.label lowLbl) (.int64 896)) .after_current_instruction, none⟩
 abbrev leaAdd : Kraken.X64.Operation .W64 :=
-  .lea (.low .rax .W64) ⟨some .rip, none, .sub (.add (.label lowLbl) (.int64 (-896))) .after_current_instruction⟩
+  .lea (.low .rax .W64) ⟨some .rip, none, .sub (.add (.label lowLbl) (.int64 (-896))) .after_current_instruction, none⟩
 
 def okLea : Bool := decide (ProverProveLayer.code[2790]? = some (.instr (.regular .W64 .W64 leaAt))) &&
   match stepOp leaAdd suD with
@@ -123,12 +123,12 @@ theorem okID_run : ∃ lv, run code jumpTargets (ixCuts.erase 2852) 2852 suD = s
 theorem okLea_run : okLea = true := by heavy_decide
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The two operands are one address. -/
 theorem lea_addr [AddressSize] (r : Reg64s) (p : Std.Rco Int64) :
-    (⟨some .rip, none, .sub (.sub (.label lowLbl) (.int64 896)) .after_current_instruction⟩ : AddrExpr).interp r p =
-      (⟨some .rip, none, .sub (.add (.label lowLbl) (.int64 (-896))) .after_current_instruction⟩ : AddrExpr).interp r p := by
+    (⟨some .rip, none, .sub (.sub (.label lowLbl) (.int64 896)) .after_current_instruction, none⟩ : AddrExpr).interp r p =
+      (⟨some .rip, none, .sub (.add (.label lowLbl) (.int64 (-896))) .after_current_instruction, none⟩ : AddrExpr).interp r p := by
   have h : (ConstExpr.sub (.sub (.label lowLbl) (.int64 896)) .after_current_instruction).interp! p =
       (ConstExpr.sub (.add (.label lowLbl) (.int64 (-896))) .after_current_instruction).interp! p := by
     show Kraken.Labels.label! lowLbl - 896 - p.upper = Kraken.Labels.label! lowLbl + -896 - p.upper
@@ -261,14 +261,14 @@ theorem idx_run (hp : Placed code k) {Si Sm : Nat} (hSi : Si + 8 ≤ c.S) (hca :
       mem_of_allOf hcs hc
     have h0 : reg st2.data .rax = 0 := by rw [and64_self'] at h1; simpa [CmpOp.apply, NativeRustcX64.Sym.low] using h1
     exact .done _ (.inl (layer_lib (i := 2786) (l := "calloc@GOTPCREL") (by decide) rfl q1 hpc1.1 hpc1.2 q2 hpc2 (L2.rsp.trans (by rw [H1.ls.rsp, BitVec.add_assoc]; rfl)) h0 q3
-      (.inl ⟨hpc3.1, by rw [show reg st3.data .rdi = 8#64 from hm3.regs .rdi _ hdi3]; decide⟩)))
+      (.inl ⟨hpc3.1, by rw [show reg st3.data .rdi = 8#64 from hm3.regs .rdi _ hdi3]; decide, (hres.resolve_right fun h ↦ h.1 h0).2⟩)))
   rw [hs3] at hpc3
   have hax : reg st2.data .rax ≠ 0 := fun h0 ↦ by
     have h1 : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (reg st2.data .rax) (reg st2.data .rax)) (BitVec.ofNat 64 0) = false :=
       mem_of_allOf hcs hcz
     rw [h0] at h1
     exact absurd h1 (by decide)
-  obtain ⟨hlv, -, hZo⟩ := hres.resolve_left hax
+  obtain ⟨-, hlv, -, hZo⟩ := hres.resolve_left fun h ↦ hax h.1
   have kr3 := keepR_get hkr3 hm3 (m := st2.data) fun _ ↦ rfl
   have L3 := L2.same (r' := 16) (hm3.regs .rsp _ hsp3) (hm3.df.trans L2.df) (kr3 .rbp (by simp)) (hm3.dmem_eq_ro hwfB hme)
   have h13' : reg st3.data .r13 = Q := (kr3 .r13 (by simp)).trans ((hr2 .r13 (by decide)).trans ((kr1 .r13 (by simp)).trans h13))

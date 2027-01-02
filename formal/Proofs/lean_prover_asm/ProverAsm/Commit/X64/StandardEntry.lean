@@ -92,7 +92,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
+variable [Host] {env : Env} {S : SState} {m : MachineData}
 
 /-- **A word a block wrote**: the 8 bytes from `off` of region `r` all from one write of `v`. -/
 theorem W_of_findWrite (hm : Match env S m) {r off n : Nat} {b : BitVec 64} (hb : env.regions[r]? = some (b, n))
@@ -155,7 +155,7 @@ end
 /-! ## The contract's hypotheses and goal -/
 
 @[expose] public section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`standard`'s entry state**: `StandardPre`, and the facts `StandardPre` does not state yet (the statement's
 next round adds them): the direction flag clear and RSP `8` modulo `16` at the entry, as the System V ABI has
@@ -177,7 +177,7 @@ def Goal (rt : Runtime) (S : Nat) (σ0 : RtState) (dim : Nat) (m0 : MachineData)
 allocation can fail (`F`), or `n` bytes at `p`
 that were the runtime's or unmapped at the entry, aligned as `malloc` aligns, now live. -/
 def MallocRes (F : Prop) (σ0 σc σ : RtState) (m0 : MachineData) (p : BitVec 64) (n : Nat) : Prop :=
-  (p = 0 ∧ F ∧ σ.live = σc.live) ∨
+  (p = 0 ∧ F ∧ σ.live = σc.live ∧ Host.refuses) ∨
     (p ≠ 0 ∧ NoWrap p n ∧ (∀ i < n, σ0.own (p + BitVec.ofNat 64 i) ∨ (m0.dmem.get? (p + BitVec.ofNat 64 i)).isNone) ∧
       MallocAligned n p ∧ σ.live = (p, n) :: σc.live)
 
@@ -222,17 +222,17 @@ theorem e2_mem_frame : e2.out.mem.all (fun w => w.r == 0 && w.off + w.n ≤ 6640
 /-- The stop at `raw_vec::handle_error` with the alignment `8`. -/
 theorem stop_alloc {F : Prop} (hF : F) {st : MachineState} {env : Env}
     (hpc : st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error")
-    (hdi : st.data.regs.get64 .rdi = (Sym.lit 8).eval env) : F ∧ FailStop st :=
+    (hdi : st.data.regs.get64 .rdi = (Sym.lit 8).eval env) (href : Host.refuses) : F ∧ FailStop st :=
   ⟨hF, hpc, by
     rw [show reg st.data .rdi = BitVec.ofNat 64 8 from hdi]
-    decide⟩
+    decide, href⟩
 
 /-- **A call of `malloc`**: the run goes on from the return, where a null answer has its reason `G`, or from the call's stops `Stp`. -/
 theorem malloc_then {rt rt' : Runtime} {G Stp R : MachineState → Prop} {Sm n : Nat} {σ : RtState} {env : Env} {next : Int64}
     {st : MachineState} (hpc : PcOk env (.call "malloc") next st) (hmal : MallocVia rt rt' G Stp Sm n)
     (hP : RtPre rt Sm σ st.data ∧ (reg st.data .rdi).toNat = n ∧ CallRule st.data) (hstp : ∀ s, Stp s → Eventually (step1 Host.exe) R s)
     (cont : ∀ s : MachineState, s.pc = next → rspOf s.data = rspOf st.data + 8#64 →
-      (((∃ σ', Allocated rt' Sm σ σ' st.data s.data (reg s.data .rax) n (MallocAligned n)) ∧ (reg s.data .rax = 0 → G s)) ∧ s.data.df = false) →
+      (((∃ σ', Allocated rt' Sm σ σ' st.data s.data (reg s.data .rax) n (MallocAligned n) Host.refuses) ∧ (reg s.data .rax = 0 → G s)) ∧ s.data.df = false) →
       Eventually (step1 Host.exe) R s) : Eventually (step1 Host.exe) R st := by
   obtain ⟨d, pc⟩ := st
   obtain ⟨hl, hret⟩ := hpc
@@ -373,7 +373,7 @@ theorem entry_ok (hp : Placed code k) {rt rt' : Runtime} (hw : Weaker rt rt') {G
     pc := by rw [hpc3, Nat.add_assoc, b2_next]
     rsp := by rw [hrsp3, hrsp2, fbase]; bv_omega
     traj := traj_rt ht2 he (by omega) (by omega) hrsp2 hpost (fun b hb => by
-      rcases hal.2.1 with ⟨-, h⟩ | ⟨-, -, -, h⟩ <;> rw [h] <;> simp [hb]) hal.2.2
+      rcases hal.2.1 with ⟨-, h, -⟩ | ⟨-, -, -, h⟩ <;> rw [h] <;> simp [hb]) hal.2.2
     hdim := by
       have := wslot 0 (.reg .rsi) (by omega) fun i hi => (e2_pushes i hi).1
       rwa [BitVec.add_zero, show (Sym.reg .rsi).eval env = BitVec.ofNat 64 dim from hsi] at this
@@ -397,7 +397,7 @@ theorem entry_ok (hp : Placed code k) {rt rt' : Runtime} (hw : Weaker rt rt') {G
     df := hdf3
     res := by
       rcases hal.2 with ⟨h0, hl⟩ | ⟨h0, hh, hal', hl⟩
-      · exact .inl ⟨h0, hfull h0, hl⟩
+      · exact .inl ⟨h0, hfull h0, hl.1, hl.2⟩
       · refine .inr ⟨h0, hh.2.1, fun i hi => ?_, hal', hl⟩
         rcases (hh.2.2 i hi).1 with h | h | h
         · exact .inl h

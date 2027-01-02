@@ -22,7 +22,7 @@ open ProverAsm.Model.Segments (SegMem)
 public section
 
 /-- **`spread`'s arguments, the word at frame offset `j`** (from a callee's return slot, `R - 8`). -/
-theorem SpreadArgs.of_frame [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState}
+theorem SpreadArgs.of_frame [Host] {rt : Runtime} {S : Nat} {σ : RtState}
     {sa : BitVec 64} {h : SegHdrs} {s : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64}
     {n : Nat} {gh : GPowHdr} {tb : Option GPowHdr} {d : DataMem} {R : BitVec 64} {v : E}
     {m : MachineData} {j : Nat} (hF : FrameOk σ d R sa h s pg pgt ga n gh tb)

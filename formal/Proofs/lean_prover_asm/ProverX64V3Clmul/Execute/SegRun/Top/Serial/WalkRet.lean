@@ -33,7 +33,7 @@ open ProverX64V3Clmul.Execute.SegRun.Top.Leave (EntryPre)
 
 /-- **An empty links' table's control group**: sixteen `EMPTY` bytes, off the result, the `Mem` and
 the blocks `nb`. What holds of the `Mem` stays true where only these bytes are kept. -/
-def GroupOff [Kraken.Labels] (c : Ctx) (nb : List Region) (d : DataMem) : Prop :=
+def GroupOff [Host] (c : Ctx) (nb : List Region) (d : DataMem) : Prop :=
   ∀ ctrl : BitVec 64, WordAt d (c.ma + 696#64) 8 ctrl.toNat → WordAt d (c.ma + 704#64) 8 0 →
     NoWrap ctrl 16 ∧ BytesAt d ctrl (List.replicate 16 0xFF) ∧
       ∀ r ∈ (c.res, walkResBytes) :: (c.ma, memBytes) :: nb, Apart ctrl 16 r.1 r.2

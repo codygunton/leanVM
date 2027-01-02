@@ -106,7 +106,7 @@ theorem swC3 : swapOk shape.sz wC7.S3 = true := by decide +kernel
 theorem swC4 : swapOk shape.sz wC7.S4 = true := by decide +kernel
 
 /-- Element `x`'s address, `v + 8 (x + 2 x)`. -/
-theorem helem [Kraken.Labels] (E : Env) (x : Sym) :
+theorem helem [Host] (E : Env) (x : Sym) :
     (shape.elemAt x).eval E = E.vars 5 + BitVec.ofNat 64 (shape.sz * (x.eval E).toNat) := by
   show BinOp.apply .add .W64 (E.vars 5) (BinOp.apply .mul .W64 (BinOp.apply .add .W64 (x.eval E)
     (BinOp.apply .mul .W64 (x.eval E) (BitVec.ofNat 64 2))) (BitVec.ofNat 64 8)) = _
@@ -116,11 +116,11 @@ theorem helem [Kraken.Labels] (E : Env) (x : Sym) :
   ring
 
 /-- An element's key, as a load of its word at `16`. -/
-theorem key [Kraken.Labels] {E : Env} {r : Nat} {b : BitVec 64} {n : Nat} {x : Nat × Nat × Nat}
+theorem key [Host] {E : Env} {r : Nat} {b : BitVec 64} {n : Nat} {x : Nat × Nat × Nat}
     (hb : E.regions[r]? = some (b, n)) (h : TripleAt E.mem0 b x) : E.load r 16 8 = BitVec.ofNat 64 x.2.2 :=
   Coarsen.load_usize hb h.2.2
 
-theorem hlt [Kraken.Labels] (E : Env) (x y : Nat × Nat × Nat) {b1 b2 : BitVec 64} {n1 n2 : Nat}
+theorem hlt [Host] (E : Env) (x y : Nat × Nat × Nat) {b1 b2 : BitVec 64} {n1 n2 : Nat}
     (h1 : E.regions[1]? = some (b1, n1)) (h2 : E.regions[2]? = some (b2, n2)) (hx : TripleAt E.mem0 b1 x)
     (hy : TripleAt E.mem0 b2 y) : ltC.eval E = decide (¬LeP y x) := by
   show CmpOp.apply .ult .W64 (E.load 1 16 8) (E.load 2 16 8) = _
@@ -128,7 +128,7 @@ theorem hlt [Kraken.Labels] (E : Env) (x y : Nat × Nat × Nat) {b1 b2 : BitVec 
     Nat.mod_eq_of_lt hx.2.2.1, Nat.mod_eq_of_lt hy.2.2.1]
   exact decide_eq_decide.2 Nat.not_le.symm
 
-theorem hpick [Kraken.Labels] (E : Env) (x y : Nat × Nat × Nat) {b1 b2 : BitVec 64} {n1 n2 : Nat}
+theorem hpick [Host] (E : Env) (x y : Nat × Nat × Nat) {b1 b2 : BitVec 64} {n1 n2 : Nat}
     (h1 : E.regions[1]? = some (b1, n1)) (h2 : E.regions[2]? = some (b2, n2)) (hx : TripleAt E.mem0 b1 x)
     (hy : TripleAt E.mem0 b2 y) :
     pickS.eval E = E.vars 23 + BitVec.ofNat 64 (if LeP y x then 0 else 1) := by

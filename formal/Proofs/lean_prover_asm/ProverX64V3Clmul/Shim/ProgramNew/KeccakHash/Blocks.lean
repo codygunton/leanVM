@@ -50,7 +50,7 @@ theorem ofNat_ne {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) (h : a ≠ b) :
   rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at this)
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem mul_eval : (mulS.eval env).toNat =
     (env.regs .rdx).toNat * 17361641481138401521 / 2 ^ 64 := by
@@ -100,7 +100,7 @@ variable [Host] {k S : Nat} {rt : Runtime} {σ : RtState} {bs : List UInt8} {m0 
 
 omit [Host] in
 /-- The frame's bytes a walk zeroed. -/
-theorem fb_zero [Kraken.Labels] {env : Env} {S' : SState} {d' : MachineData} (hm : Match env S' d')
+theorem fb_zero [Host] {env : Env} {S' : SState} {d' : MachineData} (hm : Match env S' d')
     (h0 : env.regions[0]? = some (frAt m0, 536)) {o t : Nat} (ho : o < 536)
     (hw : findWrite 0 o S'.mem = some (.lit 0, t)) : fb m0 d' o = 0 := by
   rw [walk_fb hm h0 ho, hw]

@@ -101,6 +101,7 @@ theorem puts_places (cl : KeccakClaim) (q : Array E) (ai : ProverAsm.Model.Kecca
 def mL [Kraken.Labels] (d : DataMem) : MachineData where
   regs := { rsp := 0x21FFF840, rbp := 0x21FFFA80, r14 := 0x21FFF930, rbx := 0x21FFFC48, r12 := .ofBitVec (addrOf "free"), r15 := 0, r13 := 512 }
   dmem := d
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 /-- The heap of the transcript: the proof's block. -/
 def heapL : PsHeap := ⟨⟨64, a11⟩, ⟨0, 0⟩, []⟩
@@ -521,13 +522,13 @@ open ProverAsm.Witness.BusCallsTwo
 head of the loop. `c.rt` is the model library, whose states also own the unmapped hole; the row names its two contracts `FreeSpec` and `MemcpySpec`. Left out is the contract of `prove_layer`, `ProveLayerSpec`, which the row C9.14 is to prove. -/
 theorem loop_rows_two : ∃ (_ : Host) (k : Nat) (c : Call) (g : Nat → BitVec 64) (st : MachineState), c.X.T = 2 ∧ Placed ProverX64V3Clmul.KeccakGkr.WitnessProve.code k ∧ Entry c ∧ EntryImage c ∧ FreeSpec c.rt c.S ∧ MemcpySpec c.rt c.S ∧
     At2 k c.m0 2008 (OutT c) NoH c1992 (LoopH c stageLayer) g st (rtRel (RelC c)) := by
-  obtain ⟨H, hF, hT, hB, hP⟩ := host_two
+  obtain ⟨H, hF, hT, hB, hP, hL⟩ := host_two
   let _ := H
   obtain ⟨_⟩ := end_exists
   obtain ⟨k, hk⟩ := hP.prove
   obtain ⟨he, hI, st, h⟩ := loop_two (S := 4096) (B := 2400) hF hT (Nat.le_refl _) (by decide) k
   obtain ⟨-, -, hmc, -, -, -, -, -, -, -, hfr, -⟩ := hB.contracts.1
-  exact ⟨H, k, callK 2400 4096 _ _, _, st, rfl, hk, he, hI, (hfr.up (show 2400 ≤ 4096 by decide)).unmapped, (hmc.up (show 2400 ≤ 4096 by decide)).of_inv (by rintro _ d ⟨r, rfl, h, -⟩; exact ⟨r, d, h, fun _ hq ↦ ⟨.inl hq, rfl⟩⟩), h⟩
+  exact ⟨H, k, callK 2400 4096 _ _, _, st, rfl, hk, he, hI, (hfr.up (show 2400 ≤ 4096 by decide)).unmapped hL, (hmc.up (show 2400 ≤ 4096 by decide)).of_inv (by rintro _ d ⟨r, rfl, h, -⟩; exact ⟨r, d, h, fun _ hq ↦ ⟨.inl hq, rfl⟩⟩), h⟩
 
 #guard_axioms loop_two
 #guard_axioms loop_rows_two

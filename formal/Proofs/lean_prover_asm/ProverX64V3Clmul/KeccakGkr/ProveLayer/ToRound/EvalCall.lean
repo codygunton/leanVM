@@ -36,7 +36,7 @@ theorem spill_mem : (spillLabel, spillBytes) ∈ proveImageAll.tables := by deci
 theorem spill_align : ProverAsm.Statement.tableAlign spillLabel % 16 = 0 := by decide +kernel
 
 section
-variable [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {d : MachineData}
+variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {d : MachineData}
 
 /-- Kept bytes off the callee's stack are an operand. -/
 theorem keep_area (he : LEntry c) (h : LRun c lines bl sp pf pv σ d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) {S : Nat} (hS : Fits c (S + powersFrame)) {a : BitVec 64} {n : Nat} (hn : 0 < n) (hN : NoWrap a n)

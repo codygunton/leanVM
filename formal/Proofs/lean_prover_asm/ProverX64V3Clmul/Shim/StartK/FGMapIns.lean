@@ -173,7 +173,7 @@ end
 new one at `d'` holding the map with the key `pc` too, in the same block, its keys' words kept; the
 old buckets' lists' blocks the same in `d'`, the new one at `(cap, p, len)` holding `acc`. Then the
 map holds `m` and `(pc, acc)`, and its blocks are the old ones and the list's. -/
-theorem map_insert [Kraken.Labels] {c : SC} {d d' : DataMem} {a ctrl : BitVec 64} {t t' : RawTable UInt32 VecWords}
+theorem map_insert [Host] {c : SC} {d d' : DataMem} {a ctrl : BitVec 64} {t t' : RawTable UInt32 VecWords}
     {mp : UInt32 → Option VecWords} {m : List (Nat × List RHint)} {key : UInt32} {cap p : Nat}
     {acc : List RHint}
     (hraw : RawTableAtBy 32 hintE d a ctrl t)

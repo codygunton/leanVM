@@ -29,7 +29,7 @@ open ProverX64V3Clmul.Execute.SegWalk.Arith (RowsOff)
 @[expose] public section
 
 /-- **`MidL`'s step at the witnesses** `σ1`, `h1`, `tb1`, `hk'`. -/
-def MidW [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState)
+def MidW [Host] (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState)
     (lanes : KeccakState) (s : SegMem GPow) (σ1 : RtState) (h1 : SegHdrs) (tb1 : Option GPowHdr)
     (hk' : VecHdr) (m : MachineData) : Prop :=
   OpStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb
@@ -61,7 +61,7 @@ end
 public section
 
 /-- **A walk's frame writes are the handler's**: in the frame, in `fw`, off the rows' area. -/
-theorem lim_fw [Kraken.Labels] {c : OpCtx} {E : Env} (hb : E.regions[0]? = some (c.R - 8#64, 2808))
+theorem lim_fw [Host] {c : OpCtx} {E : Env} (hb : E.regions[0]? = some (c.R - 8#64, 2808))
     (hR : 8 ≤ c.R.toNat ∧ c.R.toNat + 2800 ≤ 2 ^ 64) {lim : List (Nat × Nat × Nat)}
     (hok : LimFw lim = true) {p : BitVec 64} (hp : InLim E lim p) :
     InRange (frameReg c.R).1 (frameReg c.R).2 p ∧ fw c p ∧ ¬ rowsArea c.R p := by
@@ -94,7 +94,7 @@ theorem lim_fw [Kraken.Labels] {c : OpCtx} {E : Env} (hb : E.regions[0]? = some 
         eA 1424 (by decide)] at h
       omega
 
-variable [Kraken.Labels] {c : OpCtx} {la : BitVec 64} {hk : VecHdr} {ks : Array KeccakState}
+variable [Host] {c : OpCtx} {la : BitVec 64} {hk : VecHdr} {ks : Array KeccakState}
   {lanes : KeccakState} {s : SegMem GPow} {m m' : MachineData}
 
 /-- **`MidL`'s witnesses.** -/

@@ -74,7 +74,7 @@ def olds (m0 : MachineData) (N : Nat) : List (BitVec 64 × Nat) :=
   if N = 0 then [] else [(dstB m0, N)]
 
 /-- `extend_trusted`'s precondition, as `StartK.ExtendLimbsSpec` states it. -/
-def Pre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (vs : List UInt8)
+def Pre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (vs : List UInt8)
     (m : MachineData) : Prop :=
   let v := reg m .rdi; let cap := fieldOf m.dmem v 0
   let ptr := BitVec.ofNat 64 (fieldOf m.dmem v 1); let len := fieldOf m.dmem v 2
@@ -85,7 +85,7 @@ def Pre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (vs : List UInt8
     NotOwned σ [(reg m .rsi, vs.length)]
 
 /-- What the precondition gives, in numbers. -/
-structure Facts [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (vs : List UInt8)
+structure Facts [Host] (rt : Runtime) (S : Nat) (σ : RtState) (vs : List UInt8)
     (m0 : MachineData) : Prop where
   fpre : FPre rt S σ [(.rdi, 24)] m0
   bytes : BytesAt m0.dmem (srcB m0) vs
@@ -297,7 +297,7 @@ theorem mask4_props {n : Nat} (h8 : 8 ≤ n) (hlt : n < 2 ^ 60) :
 /-! ## The invariant -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What every cut keeps**, after `c` elements: DF clear, the runtime at `σ`, the hole left
 alone, the destination's first `24 c` bytes those of `vs`. -/

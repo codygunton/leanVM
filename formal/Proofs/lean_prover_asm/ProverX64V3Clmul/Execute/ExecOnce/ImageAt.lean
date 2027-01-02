@@ -19,7 +19,7 @@ open ProverAsm.Statement.Commit.X64 (InRegions)
 
 public section
 
-variable [Kraken.Labels] {V V' : ExecVocab} {I : Image} {rt : Runtime} {S n n' : Nat} {σ r : RtState} {H H' : BitVec 64 → Prop} {tb : BitVec 64} {off : Nat}
+variable [Host] {V V' : ExecVocab} {I : Image} {rt : Runtime} {S n n' : Nat} {σ r : RtState} {H H' : BitVec 64 → Prop} {tb : BitVec 64} {off : Nat}
   {program : ProverAsm.Model.Shim.Program} {m d : MachineData} {B : List (BitVec 64 × Nat)}
 
 /-- **The image at a point `d` of the walk.** `hrt`: the runtime there; `hs`: the shared memory's state there; `hk`: the data memory of the entry but the

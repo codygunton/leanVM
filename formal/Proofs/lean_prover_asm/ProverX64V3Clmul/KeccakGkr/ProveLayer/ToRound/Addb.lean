@@ -65,7 +65,7 @@ theorem ranA_get {code : List Directive} {jt : List (Nat × Nat)} {cuts adds : L
   · cases h
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem vecOk_addB {la lb : List Sym} {a b : BitVec AvxWidth.W256.bits} (ha : VecOk env la a) (hb : VecOk env lb b) (h : Width.W8.toLaneWidth.bits < AvxWidth.W256.bits) :
     VecOk env (addB la lb) (BitVec.packedBinOp Width.W8.toLaneWidth (· + ·) a b h) := vecOk_assemble (w := .W256) fun p hp ↦ by

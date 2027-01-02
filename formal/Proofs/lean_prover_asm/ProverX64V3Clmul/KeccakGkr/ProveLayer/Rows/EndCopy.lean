@@ -77,12 +77,12 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : LCall} {P : Ptrs3} {rw' T Q Eb w1 : BitVec 64} {s y : E} {np nr : Nat} {cs : List E} {K K' : List Region} {d d' : DataMem} {W : List (Nat × Nat)}
+variable [Host] {c : LCall} {P : Ptrs3} {rw' T Q Eb w1 : BitVec 64} {s y : E} {np nr : Nat} {cs : List E} {K K' : List Region} {d d' : DataMem} {W : List (Nat × Nat)}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem add3 (b : BitVec 64) (o u v : Nat) : b + BitVec.ofNat 64 o + BitVec.ofNat 64 u + BitVec.ofNat 64 v = b + BitVec.ofNat 64 (o + u + v) := by simp only [BitVec.add_assoc, ← BitVec.ofNat_add, Nat.add_assoc]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Res.same (H : Res c P w1 s y np nr d) (hs : ∀ q, InRange c.out 456 q → d'.get? q = d.get? q) : Res c P w1 s y np nr d' where
   words p hp := (H.words p hp).of_agree fun i hi ↦ hs _ (by
     have : p.1 ≤ 40 := by
@@ -98,7 +98,7 @@ theorem els_blk (E1 : Eff c K' W d d') {b : Region} (hb : b ∈ K') {n : Nat} {f
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
   exact E1.blk hb _ (inRange_of_lt _ (by omega))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem twF_le : ∀ p ∈ twF c P rw' T Q Eb s np nr, p.1 ≤ 2432 := by simp [twF, twL]
 
 theorem twF_eff (E1 : Eff c K' [(0, 16)] d d') {m m' : MachineData} (hd : m.dmem = d) (hd' : m'.dmem = d') (h : ∀ p ∈ twF c P rw' T Q Eb s np nr, FW c.m0 m p.1 p.2) : ∀ p ∈ twF c P rw' T Q Eb s np nr, FW c.m0 m' p.1 p.2 := fun p hp ↦ by
@@ -116,7 +116,7 @@ theorem out_ne {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Spong
   have h0 : InRange (c.out, 456).1 (c.out, 456).2 c.out := by have := inRange_of_lt c.out (show 0 < 456 by decide); rwa [show c.out + BitVec.ofNat 64 0 = c.out from BitVec.add_zero _] at this
   exact (R.block_off he hb h0).2.2 ⟨_, List.mem_cons_self .., h0⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Elements of a list at places without repetition are different. -/
 theorem nodup_places {α : Type} [Inhabited α] {l : List α} (h : l.Nodup) {is : List Nat} (hi : (is.all fun i ↦ decide (i < l.length)) = true) (hn : is.Nodup) : (is.map fun i ↦ l.getD i default).Nodup := by
   refine List.pairwise_map.mpr (List.Pairwise.imp_of_mem (fun {a b} ha hb hne e ↦ hne ?_) hn)
@@ -129,7 +129,7 @@ theorem nodup_places {α : Type} [Inhabited α] {l : List α} (h : l.Nodup) {is 
   · exact h'
   · exact absurd e.symm (h b a hb ha h')
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mem_places {α : Type} [Inhabited α] {l : List α} {is : List Nat} (hi : (is.all fun i ↦ decide (i < l.length)) = true) {x : α} (hx : x ∈ is.map fun i ↦ l.getD i default) : x ∈ l := by
   obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hx
   have ha := of_decide_eq_true (List.all_eq_true.mp hi a ha)

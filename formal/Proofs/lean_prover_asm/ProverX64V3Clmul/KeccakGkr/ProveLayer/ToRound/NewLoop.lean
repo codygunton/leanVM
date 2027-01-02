@@ -75,7 +75,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {m : MachineData}
+variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {m : MachineData}
 
 /-- A block of the run is no object of the caller's. -/
 theorem ne_rs (he : LEntry c) (R : LRun c lines bl sp pf pv σ m) {b b' : Region} (hb : b ∈ bl) (hb' : b' ∈ c.rs) : b ≠ b' := fun e ↦ by
@@ -107,7 +107,7 @@ theorem ofNat_add64 (a b : Nat) : BitVec.ofNat 64 a + BitVec.ofNat 64 b = BitVec
 theorem ofNat_mul64 (a b : Nat) : BitVec.ofNat 64 a * BitVec.ofNat 64 b = BitVec.ofNat 64 (a * b) := (BitVec.ofNat_mul ..).symm
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem ev_add (x y : Sym) : (Sym.bin .add .W64 x y).eval env = x.eval env + y.eval env := ProverAsm.Whir.X64.FoldRows.add64 _ _
 theorem ev_mul (x y : Sym) : (Sym.bin .mul .W64 x y).eval env = x.eval env * y.eval env := ProverAsm.Whir.X64.FoldRows.mul64 _ _
@@ -133,7 +133,7 @@ theorem ev_s83 {x : Sym} {n : Nat} (h : x.eval env = BitVec.ofNat 64 n) : (s8 (T
 end
 
 section
-variable [Kraken.Labels] {c : LCall} {m : MachineData} {fx : List Fx} {w r : List Region} {ret : BitVec 64}
+variable [Host] {c : LCall} {m : MachineData} {fx : List Fx} {w r : List Region} {ret : BitVec 64}
 
 /-- A word of the frame at a walk's start. -/
 theorem fe {o : Nat} {v : BitVec 64} (h : FW c.m0 m o v.toNat) : (fL o).eval (sE m c fx w r ret) = v := fl_eval64 h
@@ -190,7 +190,7 @@ theorem new_start (hp : NativeRustcX64.Placed code k) (he : LEntry (a.call rt S 
       rw [raxZ_ev, show (oE _ (a.call rt S m0) _ _ _ _).regs .rax = _ from N2.rax] at this
       cases this
     · obtain rfl := List.mem_singleton.mp hT
-      exact refuse hp he (i := 10568) ⟨b3, W3.stop⟩ nb0Run call_3427 rfl N2.null a2.pc W3.reach
+      exact refuse hp he (i := 10568) ⟨b3, W3.stop⟩ nb0Run call_3427 rfl N2.null a2.pc W3.reach N2.why
   obtain ⟨σ2, a2⟩ := N2.at_
   generalize hW : reg s2.data .rax = W at *
   have E2 := N2.eff (P.blocks a.claim.point.length) fun _ h ↦ .inl h
@@ -221,7 +221,7 @@ theorem new_start (hp : NativeRustcX64.Placed code k) (he : LEntry (a.call rt S 
       rw [raxZ_ev, show (oE _ (a.call rt S m0) _ _ _ _).regs .rax = _ from N4.rax] at this
       cases this
     · obtain rfl := List.mem_singleton.mp hT
-      exact refuse hp he (i := 10574) ⟨b5, W5.stop⟩ nc0Run call_3434 rfl N4.null a4.pc W5.reach
+      exact refuse hp he (i := 10574) ⟨b5, W5.stop⟩ nc0Run call_3434 rfl N4.null a4.pc W5.reach N4.why
   obtain ⟨σ4, a4⟩ := N4.at_
   generalize hC : reg s4.data .rax = C at *
   have E4 := N4.eff ((W, 38400) :: P.blocks a.claim.point.length) fun _ h ↦ .inl h

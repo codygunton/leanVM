@@ -33,7 +33,7 @@ open ProverAsm.Statement (SliceAt F192At)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The groups' count. -/
 abbrev nG (c : Call) : Nat := (groupsM c).length
@@ -73,11 +73,11 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call} {g g' : Nat → BitVec 64} {d d' : MachineData}
+variable [Host] {c : Call} {g g' : Nat → BitVec 64} {d d' : MachineData}
 
 /-! ## The facts read only their ghosts -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `MidK` reads only ghosts below `100`. -/
 theorem MidK.congr100 (h : MidK c g d) (e : ∀ i < 100, g' i = g i) : MidK c g' d := by
   have e30 := e 30 (by decide); have e31 := e 31 (by decide); have e56 := e 56 (by decide)
@@ -89,18 +89,18 @@ theorem MidK.congr100 (h : MidK c g d) (e : ∀ i < 100, g' i = g i) : MidK c g'
     by rw [e38]; exact h.point, by rw [e39]; exact h.pointLen, by rw [e43]; exact h.clone,
     h.weightsLen, h.mu, by rw [e52]; exact h.eq, by rw [e53, e51]; exact h.eqLen, h.value⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem keptBl_congr (e : ∀ i < 100, g' i = g i) : keptBl c g' = keptBl c g := by
   simp only [keptBl, segBl, e 35 (by decide), e 36 (by decide), e 38 (by decide),
     e 43 (by decide), e 51 (by decide), e 52 (by decide)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem blk702_congr (e : ∀ i < 107, g' i = g i) : blk702 c g' = blk702 c g := by
   simp only [blk702, keptBl_congr fun i hi ↦ e i (by omega), e 60 (by decide), e 61 (by decide),
     e 100 (by decide), e 101 (by decide), e 103 (by decide), e 104 (by decide), e 105 (by decide),
     e 106 (by decide)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem slotsBuf_congr (e : ∀ i < 107, g' i = g i) : slotsBuf g' = slotsBuf g := by
   funext k
   simp only [slotsBuf, e 103 (by decide), e 105 (by decide)]
@@ -136,7 +136,7 @@ theorem MidRun.perm1 {bl bl' : List Region} (h : MidRun c bl d) (hp : bl.Perm bl
     fun b hb ↦ h.2.1 b (hp.mem_iff.mpr hb),
     (List.Pairwise.perm h.2.2 hp fun hab ↦ ProverX64V3Clmul.Trace.apart_symm hab)⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem segBl_blk702 : ∀ b ∈ segBl c g, b ∈ blk702 c g := fun b hb ↦ by
   simp [blk702, keptBl, hb]
 
@@ -206,11 +206,11 @@ theorem mu_call (he : Entry c) {d1 d2 : MachineData}
     rw [ProverX64V3Clmul.KeccakGkr.scratch_iff (by omega)] at hx
     omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem AgreeOn.trans {d1 d2 d3 : DataMem} {a : BitVec 64} {n : Nat} (h1 : AgreeOn d1 d2 a n)
     (h2 : AgreeOn d2 d3 a n) : AgreeOn d1 d3 a n := fun i hi ↦ (h2 i hi).trans (h1 i hi)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem AgreeBl.trans {bl : List Region} {d1 d2 d3 : DataMem} (h1 : AgreeBl bl d1 d2)
     (h2 : AgreeBl bl d2 d3) : AgreeBl bl d1 d3 := fun b hb ↦ (h1 b hb).trans (h2 b hb)
 

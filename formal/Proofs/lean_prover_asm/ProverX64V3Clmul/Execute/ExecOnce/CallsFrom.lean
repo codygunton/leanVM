@@ -91,7 +91,7 @@ variable [Host] {k : Nat} {c c0 : Call} {cp : Compiled} {wit : List (String × L
 
 omit [Host] in
 /-- The entry's live blocks are off the function's frame. -/
-theorem EntryLive.frame [Kraken.Labels] (hE : EntryLive c) (he : Entry c) :
+theorem EntryLive.frame [Host] (hE : EntryLive c) (he : Entry c) :
     ∀ b ∈ c.σ.live, Apart b.1 b.2 c.fr.base (frameSize + 8) := fun b hb ↦ by
   obtain ⟨h1, -, h3, h4⟩ := he.ok.rsp_toNat
   have h1 : c.S + frameSize ≤ (rspOf c.m0).toNat := h1
@@ -103,7 +103,7 @@ theorem EntryLive.frame [Kraken.Labels] (hE : EntryLive c) (he : Entry c) :
 
 omit [Host] in
 /-- The state that the memory at the call holds is `seedState`. -/
-private theorem callState_seed [Kraken.Labels] {F : DataMem → Prop} {pn : Nat → Nat → BitVec 64} {hp : BitVec 64} :
+private theorem callState_seed [Host] {F : DataMem → Prop} {pn : Nat → Nat → BitVec 64} {hp : BitVec 64} :
     callState (planPCx c cp.prog.size cp.hints wit g E F ph pn hp) c.mf cp.prog.size v0 v1 =
       seedState cp wit c.mf v0 v1 := by
   have hm : modelAt (planPCx c cp.prog.size cp.hints wit g E F ph pn hp)

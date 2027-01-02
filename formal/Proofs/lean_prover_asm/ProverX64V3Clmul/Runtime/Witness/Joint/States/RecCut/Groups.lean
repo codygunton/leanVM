@@ -98,6 +98,7 @@ def groupsB (x : In) : List (List UInt8) := [(groupWords (ra x) qs3).flatMap K.t
 def mG (d : DataMem) : MachineData where
   regs := { rsp := 0x212FE180, rbp := 3, rdx := 32, r13 := 4 }
   dmem := d
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 end
 
@@ -180,7 +181,7 @@ theorem witness_words {d : DataMem} (hd : ∀ e ∈ esR x, HoldsAt d e.1 e.2.2) 
   exact fun p hp ↦ wordW hd (h p hp)
 
 section
-variable [Kraken.Labels] [End] {G C : Label → Nat} {σ σ' : RtState} {d d' : DataMem} {S : Nat} {K : MidData} {bs : List (List UInt8)} {m : MachineData}
+variable [Host] [End] {G C : Label → Nat} {σ σ' : RtState} {d d' : DataMem} {S : Nat} {K : MidData} {bs : List (List UInt8)} {m : MachineData}
 
 /-- **The state in the middle.** -/
 theorem mid_state (hK : Ok K) (hb : bs.map List.length = K.big.map (·.2)) (hF : HostFacts G C) (H : Grown G C σ d blocks) (hi : HeapInv σ d (nexts bump0 sizes)) :

@@ -29,7 +29,7 @@ set_option linter.unusedSectionVars false
 @[expose] public section
 
 /-- **What a function takes at its call.** -/
-structure CallOk [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (objs gv : List Blk) (m : MachineData) :
+structure CallOk [Host] (rt : Runtime) (S : Nat) (σ : RtState) (objs gv : List Blk) (m : MachineData) :
     Prop where
   pre : RtPre rt S σ m
   df : m.df = false
@@ -200,7 +200,7 @@ theorem HeldO.file {I : Image} {areas bl0 op : List Blk} {Q : DataMem → Prop} 
 
 omit [Host] in
 /-- A register that points into a region. -/
-theorem reg_ptr [Kraken.Labels] {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy d) {r : Reg64} {q : Nat}
+theorem reg_ptr [Host] {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy d) {r : Reg64} {q : Nat}
     (o : Nat) (hr : Sy.reg r = some (.ptr q (o : Int))) {b : BitVec 64} (hb : env.base q = b) : reg d r = off b o := by
   rw [show reg d r = _ from hm.regs r _ hr]
   simp only [Sym.eval, hb, BitVec.ofInt_natCast]
@@ -241,7 +241,7 @@ theorem word_exists {d : DataMem} {a : BitVec 64} (h : Mapped d a 8) : ∃ w : B
 
 omit [Host] in
 /-- The word that a load reads. -/
-theorem usizeAt_load [Kraken.Labels] {env : Env} {r o : Nat}
+theorem usizeAt_load [Host] {env : Env} {r o : Nat}
     (hm : ∀ i < 8, (env.mem0.get? (off (env.base r) o + BitVec.ofNat 64 i)).isSome) :
     UsizeAt env.mem0 (off (env.base r) o) ((Sym.load r o 8).eval env).toNat :=
   ProverAsm.Bus.X64.usizeAt_of_bytes fun i hi ↦ by

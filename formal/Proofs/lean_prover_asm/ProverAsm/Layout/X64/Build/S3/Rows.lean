@@ -40,7 +40,7 @@ theorem nStepsLog_val {n : Nat} (hn : n ≤ 2 ^ 57) : nStepsLog n = Nat.log2 (ma
     omega
 
 section
-variable [Kraken.Labels] {E : Env} {n l : Nat}
+variable [Host] {E : Env} {n l : Nat}
 
 /-- **The rows' numbers.** -/
 theorem rows_eval (h : E.vars 29 = BitVec.ofNat 64 n) (hn : n ≤ 2 ^ 57) (hl : nStepsLog n = l) :
@@ -119,7 +119,7 @@ theorem gtC_eval {x y : Sym} (h : (gtC x y).eval E = true) : (y.eval E).toNat < 
   have h2 : (x.eval E).toNat ≠ (y.eval E).toNat := fun e ↦ this.2 (BitVec.eq_of_toNat_eq e)
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The slots' count: `6 + l`, for a count's register that holds `6` in its low byte. -/
 theorem slots_count : ∀ l < 58, 9 ≤ l →
     shiftCount .W64 (BinOp.apply .merge .W8 (BitVec.ofNat 64 6) (BinOp.apply .sub .W8 (BitVec.ofNat 64 6)
@@ -154,7 +154,7 @@ theorem states_fit (h93 : E.vars 93 = BitVec.ofNat 64 l) (h9 : 9 ≤ l) (hl : l 
   rw [fifty_eval h93 (by omega), e2, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at h1
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ofNat_lt {x y : Nat} (hx : x < 2 ^ 64) (h : (BitVec.ofNat 64 y).toNat < (BitVec.ofNat 64 x).toNat)
     (hy : y < 2 ^ 64) :
     y < x := by

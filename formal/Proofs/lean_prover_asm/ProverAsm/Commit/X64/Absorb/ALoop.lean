@@ -119,7 +119,7 @@ def ChunkG (m0 : MachineData) (xs : List K) (g : Nat → BitVec 64) (k ik ir il 
 flags (if any) are the blocks' count, the direction flag, the shape, the block, the constants, the flags with
 the block's set; the nodes and the counters `Y` as at the entry but the bytes `stc` may have written; the
 builder of `stc`. -/
-def PB [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st :
+def PB [Host] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st :
     Builder)
     (np up : BitVec 64) (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat)
     (xs : List K) (stc : Builder) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -132,7 +132,7 @@ def PB [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : Mach
       BuilderAt d.dmem (reg m0 .rdi) lanes stc np up ups (some fp')
 
 /-- At the loop's head `cH`, chunk `k` next: the builder after the chunks before it. -/
-def PH [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st :
+def PH [Host] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st :
     Builder)
     (np up : BitVec 64) (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat)
     (xs : List K) (k : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -147,7 +147,7 @@ def LevelAt (d : DataMem) (s : Builder) (j f m : Nat) (X : BitVec 64) : Prop :=
 def frameAt (m0 : MachineData) (o : Nat) : BitVec 64 := rspOf m0 - BitVec.ofNat 64 fsz + BitVec.ofNat 64 o
 
 /-- At `cL`, after chunk `k`'s leaves: the scratch's first half holds them. -/
-def PL [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st :
+def PL [Host] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st :
     Builder)
     (np up : BitVec 64) (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat)
     (xs : List K) (k : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -182,7 +182,7 @@ theorem level_hashMany {d d' : DataMem} {s : Builder} {j f m : Nat} {X Y : BitVe
     exact hd
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder}
+variable [Host] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder}
   {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool}
   {first : Nat} {xs : List K} {m0 : MachineData}
 
@@ -309,7 +309,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
 
 omit [Host] in
 /-- `PB` sees the ghosts up to `32`, `36` and `37`, not the chunk's. -/
-theorem PB.of_eq [Kraken.Labels] {X Y : BitVec 64 → Prop} {stc : Builder} {g g' : Nat → BitVec 64} {d : MachineData}
+theorem PB.of_eq [Host] {X Y : BitVec 64 → Prop} {stc : Builder} {g g' : Nat → BitVec 64} {d : MachineData}
     (h : PB rt S lanes σ0 m0 X Y st np up ups fp done first xs stc g d)
     (he : ∀ j, j ≤ 32 ∨ j = 36 ∨ j = 37 → g' j = g j) :
     PB rt S lanes σ0 m0 X Y st np up ups fp done first xs stc g' d := by

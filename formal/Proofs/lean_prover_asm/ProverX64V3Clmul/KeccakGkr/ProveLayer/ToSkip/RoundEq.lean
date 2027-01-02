@@ -40,7 +40,7 @@ def roundBlocks (a : LayerArgs) (P : Ptrs2) (i : Nat) : List Region :=
   (P.point, 24 * a.claim.point.length) :: (P.sums, 24 * 3 ^ (4 - i)) :: polyBlocks P.toPtrs1 P.basis P.toField P.polys
 
 /-- **What every place of skip round `i` has**, before its challenge: the sums that the round starts from, and the blocks `top` that it allocated. -/
-structure RoundRun [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d i : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs2) (top : List Region) (sums : Array E) (x : LayerState) (sp : Sponge)
+structure RoundRun [Host] (rt : Runtime) (S : Nat) (a : LayerArgs) (d i : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs2) (top : List Region) (sums : Array E) (x : LayerState) (sp : Sponge)
     (pf : List UInt8) (pv : VecHdr) (σc : RtState) (m : MachineData) : Prop
     extends Common rt S a d i m0 lines P.toPtrs1 (top ++ roundBlocks a P i) x sp pf pv σc m where
   range : i < 4
@@ -58,7 +58,7 @@ structure RoundRun [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d i
 def laterE (a : LayerArgs) (i : Nat) : List E := (a.claim.point.take 4).drop (i + 1)
 
 /-- **The round's table of `eq`** (2983), at `u`. -/
-structure EqCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d i : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs2) (u : BitVec 64) (sums : Array E) (x : LayerState) (sp : Sponge)
+structure EqCut [Host] (rt : Runtime) (S : Nat) (a : LayerArgs) (d i : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs2) (u : BitVec 64) (sums : Array E) (x : LayerState) (sp : Sponge)
     (pf : List UInt8) (pv : VecHdr) (σc : RtState) (m : MachineData) : Prop extends RoundRun rt S a d i m0 lines P [(u, 24 * 2 ^ (3 - i))] sums x sp pf pv σc m where
   rsp : rspOf m = lf m0 0
   r15 : reg m .r15 = BitVec.ofNat 64 (i + 1)
@@ -71,7 +71,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S d i : Nat} {a : LayerArgs} {m0 m m' : MachineData} {lines lines' : Nat → BitVec 64 × Nat} {P : Ptrs2} {top top' : List Region} {sums : Array E} {x : LayerState} {sp : Sponge} {pf : List UInt8}
+variable [Host] {rt : Runtime} {S d i : Nat} {a : LayerArgs} {m0 m m' : MachineData} {lines lines' : Nat → BitVec 64 × Nat} {P : Ptrs2} {top top' : List Region} {sums : Array E} {x : LayerState} {sp : Sponge} {pf : List UInt8}
   {pv : VecHdr} {σc σ' : RtState}
 
 theorem RoundHead.toRun (H : RoundHead rt S a d i m0 lines P sums x sp pf pv σc m) : RoundRun rt S a d i m0 lines P [] sums x sp pf pv σc m :=

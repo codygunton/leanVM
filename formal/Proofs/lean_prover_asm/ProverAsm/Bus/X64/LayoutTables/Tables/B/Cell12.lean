@@ -4,6 +4,9 @@ public import ProverAsm.Bus.X64.LayoutTables.Tables.B.MsgKit
 public import ProverAsm.Bus.X64.LayoutTables.Tables.B.Msg0
 public import ProverAsm.Bus.X64.LayoutTables.Tables.B.MsgCuts
 public meta import ProverAsm.Bus.X64.LayoutTables.Tables.B.MsgCuts
+public meta import ProverAsm.Bus.X64.LayoutTables.Tables.B.Limb
+public meta import ProverAsm.Bus.X64.LayoutTables.Tables.B.Msg0
+import ProverAsm.Heavy
 
 /-!
 # `tables`' phase B: message cell 12
@@ -30,57 +33,57 @@ sym_walk wMH12 := run code jt cutsBK (mH 12).i (mH 12).S
 theorem mH12_ok : wMH12.S0.reg .rsp = some (.ptr 0 0) ∧ wMH12.S0.reg .rdi = some (.ptr 0 24) ∧
     wMH12.S0.reg .rsi = some (.ptr 0 1032) ∧ laneOk wMH12.S0 .rdx .rcx (some 23) = true ∧
     laneOk wMH12.S0 .r8 .r9 (some 23) = true ∧ (limbW 12).all (hasWord (mH 12) wMH12.S0) = true ∧
-    findWrite 0 8 wMH12.S0.mem = some (.lit (Bool.toNat false), 0) := by decide +kernel
+    findWrite 0 8 wMH12.S0.mem = some (.lit (Bool.toNat false), 0) := by heavy_decide
 
 theorem mH12_call : callOk2 [] [] [(0, 24 + 8, 130)] (mH 12) (mL1 12) 50 wMH12.S0 [(0, 0, 2064)] [(0, 24, 24 + 24)] []
-    = true := by decide +kernel
+    = true := by heavy_decide
 
 theorem mH12_cov : ((mH 12).dirty ++ [(0, 0, 2064)] ++ [(0, 24, 24 + 24)]).all
-    (coveredP [] (exOf [] [(0, 24 + 8, 130)]) (mH 12) (mL1 12) 50) = true := by decide +kernel
+    (coveredP [] (exOf [] [(0, 24 + 8, 130)]) (mH 12) (mL1 12) 50) = true := by heavy_decide
 
 theorem mH12_cut : Std0 (mH 12) = true ∧ DirtyG (mH 12) = true ∧ LimG (mH 12) [(0, 0, 2064)] = true ∧
-    BornG (mH 12) = true ∧ LabsOk (mH 12) = true ∧ Std0 (mL1 12) = true := by decide +kernel
+    BornG (mH 12) = true ∧ LabsOk (mH 12) = true ∧ Std0 (mL1 12) = true := by heavy_decide
 
 sym_walk wML112 := run code jt cutsBK (mL1 12).i (mL1 12).S
 
 theorem mL112_ok : wML112.S0.reg .rsp = some (.ptr 0 0) ∧ wML112.S0.reg .rdi = some (.ptr 0 280) ∧
     wML112.S0.reg .rsi = some (.ptr 0 1032) ∧ laneOk wML112.S0 .rdx .rcx (some 24) = true ∧
     laneOk wML112.S0 .r8 .r9 (some 24) = true ∧ (limbW 12).all (hasWord (mL1 12) wML112.S0) = true ∧
-    findWrite 0 8 wML112.S0.mem = some (.lit (Bool.toNat true), 0) := by decide +kernel
+    findWrite 0 8 wML112.S0.mem = some (.lit (Bool.toNat true), 0) := by heavy_decide
 
 theorem mL112_call : callOk2 [] [] [(0, 280 + 8, 131)] (mL1 12) (mL2 12) 50 wML112.S0 [(0, 0, 2064)]
-    [(0, 280, 280 + 24)] [] = true := by decide +kernel
+    [(0, 280, 280 + 24)] [] = true := by heavy_decide
 
 theorem mL112_cov : ((mL1 12).dirty ++ [(0, 0, 2064)] ++ [(0, 280, 280 + 24)]).all
-    (coveredP [] (exOf [] [(0, 280 + 8, 131)]) (mL1 12) (mL2 12) 50) = true := by decide +kernel
+    (coveredP [] (exOf [] [(0, 280 + 8, 131)]) (mL1 12) (mL2 12) 50) = true := by heavy_decide
 
 theorem mL112_cut : Std0 (mL1 12) = true ∧ DirtyG (mL1 12) = true ∧ LimG (mL1 12) [(0, 0, 2064)] = true ∧
-    BornG (mL1 12) = true ∧ LabsOk (mL1 12) = true ∧ Std0 (mL2 12) = true := by decide +kernel
+    BornG (mL1 12) = true ∧ LabsOk (mL1 12) = true ∧ Std0 (mL2 12) = true := by heavy_decide
 
 sym_walk wML212 := run code jt cutsBK (mL2 12).i (mL2 12).S
 
-theorem mL212_ok : wML212.S0.reg .rsp = some (.ptr 0 0) ∧ wML212.S0.reg .rdi = some (.lit 544) := by decide +kernel
+theorem mL212_ok : wML212.S0.reg .rsp = some (.ptr 0 0) ∧ wML212.S0.reg .rdi = some (.lit 544) := by heavy_decide
 
 theorem mL212_call : callOk2 [] [(.rax, 132)] [] (mL2 12) (mM 12) (mL2 12).rs.length wML212.S0 [(0, 0, 2064)] [] []
-    = true := by decide +kernel
+    = true := by heavy_decide
 
 theorem mL212_cov : ((mL2 12).dirty ++ [(0, 0, 2064)] ++ []).all
-    (coveredP [] (exOf [(.rax, 132)] []) (mL2 12) (mM 12) (mL2 12).rs.length) = true := by decide +kernel
+    (coveredP [] (exOf [(.rax, 132)] []) (mL2 12) (mM 12) (mL2 12).rs.length) = true := by heavy_decide
 
 theorem mL212_chk : limG [] [(0, 0, 2064)] labsB.length = true ∧
     ((({ rBM 12 with fs := [] } : GRecs).recs.all fun q => untouched wML212.S0 0 q.1 q.2) = true) ∧
-    (([24, 280].all fun o => movedOk2 (mL2 12) wML212.S0 o o) = true) := by decide +kernel
+    (([24, 280].all fun o => movedOk2 (mL2 12) wML212.S0 o o) = true) := by heavy_decide
 
 sym_walk wMM12 := run code jt cutsBK (mM 12).i (mM 12).S
 
-theorem mM12_edge : edgeOk2 [] (mM 12) (mB 12) (mM 12).rs.length wMM12.S1 [] = true := by decide +kernel
+theorem mM12_edge : edgeOk2 [] (mM 12) (mB 12) (mM 12).rs.length wMM12.S1 [] = true := by heavy_decide
 
-theorem mM12_within : writesWithin wMM12.S1 [] = true := by decide +kernel
+theorem mM12_within : writesWithin wMM12.S1 [] = true := by heavy_decide
 
 sym_walk wMB12 := run code jt cutsBK (mB 12).i (mB 12).S
 
 /-- The ranges the walk from `mB 12` writes: the frame, the constant's leaf. -/
-theorem mB12_edge : edgeOk2 [] (mB 12) (mK 12) 50 wMB12.S0 [(0, 0, 2064), (50, 0, 544)] = true := by decide +kernel
+theorem mB12_edge : edgeOk2 [] (mB 12) (mK 12) 50 wMB12.S0 [(0, 0, 2064), (50, 0, 544)] = true := by heavy_decide
 
 theorem mB12_chk : writesWithin wMB12.S0 [(0, 0, 2064), (50, 0, 544)] = true ∧
     ((mB 12).dirty ++ [(0, 0, 2064), (50, 0, 544)]).all (coveredP [] [] (mB 12) (mK 12) 50) = true ∧
@@ -88,22 +91,22 @@ theorem mB12_chk : writesWithin wMB12.S0 [(0, 0, 2064), (50, 0, 544)] = true ∧
     ((({ rBM 12 with fs := [] } : GRecs).recs.all fun q => untouched wMB12.S0 0 q.1 q.2) = true) ∧
     (([24, 280].all fun o => movedOk2 (mB 12) wMB12.S0 o (if o = 24 then 88 else 112)) = true) ∧
     (formWr 0 136 50 ++ constW 50).all (hasWord (mB 12) wMB12.S0) = true ∧ wroteLen wMB12.S0 50 = true ∧
-    Std0 (mB 12) = true ∧ Std0 (mK 12) = true ∧ LabsOk (mB 12) = true := by decide +kernel
+    Std0 (mB 12) = true ∧ Std0 (mK 12) = true ∧ LabsOk (mB 12) = true := by heavy_decide
 
 sym_walk wMK12 := run code jt cutsBK (mK 12).i (mK 12).S
 
 theorem mK12_ok : wMK12.S0.reg .rsp = some (.ptr 0 0) ∧ wMK12.S0.reg .rdi = some (.ptr 0 280) ∧
     wMK12.S0.reg .rsi = some (.var 32) ∧ wMK12.S0.reg .rdx = some (.var 41) ∧
-    wMK12.S0.reg .rcx = some (.lit 3) := by decide +kernel
+    wMK12.S0.reg .rcx = some (.lit 3) := by heavy_decide
 
 theorem mK12_call : callOk2 [] [] [] (mK 12) (mP 12) 50 wMK12.S0 [(0, 0, 2064)] [(0, 280, 280 + 24)] [] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem mK12_cov : ((mK 12).dirty ++ [(0, 0, 2064)] ++ [(0, 280, 280 + 24)]).all
-    (coveredP [] (exOf [] []) (mK 12) (mP 12) 50) = true := by decide +kernel
+    (coveredP [] (exOf [] []) (mK 12) (mP 12) 50) = true := by heavy_decide
 
 theorem mK12_cut : Std0 (mK 12) = true ∧ DirtyG (mK 12) = true ∧ LimG (mK 12) [(0, 0, 2064)] = true ∧
-    BornG (mK 12) = true ∧ LabsOk (mK 12) = true ∧ Std0 (mP 12) = true := by decide +kernel
+    BornG (mK 12) = true ∧ LabsOk (mK 12) = true ∧ Std0 (mP 12) = true := by heavy_decide
 
 sym_walk wMP12 := run code jt cutsBK (mP 12).i (mP 12).S
 
@@ -111,39 +114,39 @@ theorem mP12_ok : wMP12.S0.reg .rsp = some (.ptr 0 0) ∧ wMP12.S0.reg .rdi = so
     wMP12.S0.reg .rsi = some (.ptr 0 280) ∧ wMP12.S0.reg .rcx = some (.ptr 0 88) ∧
     wMP12.S0.reg .rdx = some (.lit 118) ∧ hasWord (mP 12) wMP12.S0 ⟨0, 88 + 8, 8, .var 130⟩ = true ∧
     hasWord (mP 12) wMP12.S0 ⟨0, 88 + 32, 8, .var 131⟩ = true ∧
-    hasWord (mP 12) wMP12.S0 ⟨0, 88 + 56, 8, .lit 0⟩ = true := by decide +kernel
+    hasWord (mP 12) wMP12.S0 ⟨0, 88 + 56, 8, .lit 0⟩ = true := by heavy_decide
 
 theorem mP12_call : callOk2 [] [] [] (mP 12) (mD 12) 50 wMP12.S0 [(0, 0, 2064)]
-    ([(1176, 48), (280, 24)].map fun w : Nat × Nat => (0, w.1, w.1 + w.2)) [] = true := by decide +kernel
+    ([(1176, 48), (280, 24)].map fun w : Nat × Nat => (0, w.1, w.1 + w.2)) [] = true := by heavy_decide
 
 theorem mP12_cov : ((mP 12).dirty ++ [(0, 0, 2064)] ++ [(1176, 48), (280, 24)].map fun w : Nat × Nat =>
-    (0, w.1, w.1 + w.2)).all (coveredP [] (exOf [] []) (mP 12) (mD 12) 50) = true := by decide +kernel
+    (0, w.1, w.1 + w.2)).all (coveredP [] (exOf [] []) (mP 12) (mD 12) 50) = true := by heavy_decide
 
 theorem mP12_cut : Std0 (mP 12) = true ∧ DirtyG (mP 12) = true ∧ LimG (mP 12) [(0, 0, 2064)] = true ∧
-    BornG (mP 12) = true ∧ LabsOk (mP 12) = true ∧ Std0 (mD 12) = true := by decide +kernel
+    BornG (mP 12) = true ∧ LabsOk (mP 12) = true ∧ Std0 (mD 12) = true := by heavy_decide
 
 sym_walk wMD12 := run code jt cutsBK (mD 12).i (mD 12).S
 
 theorem mD12_ok : wMD12.S0.reg .rsp = some (.ptr 0 0) ∧ wMD12.S0.reg .rdi = some (.ptr 0 88) ∧
-    wMD12.S0.reg .rsi = some (.lit 3) := by decide +kernel
+    wMD12.S0.reg .rsi = some (.lit 3) := by heavy_decide
 
-theorem mD12_call : callOk2 [] [] [] (mD 12) (mX 12) 50 wMD12.S0 [(0, 0, 2064)] [] [] = true := by decide +kernel
+theorem mD12_call : callOk2 [] [] [] (mD 12) (mX 12) 50 wMD12.S0 [(0, 0, 2064)] [] [] = true := by heavy_decide
 
 theorem mD12_cov : ((mD 12).dirty ++ [(0, 0, 2064)] ++ []).all (coveredP [] (exOf [] []) (mD 12) (mX 12) 50) = true :=
     by
-  decide +kernel
+  heavy_decide
 
 theorem mD12_cut : Std0 (mD 12) = true ∧ BornG (mD 12) = true ∧ LabsOk (mD 12) = true ∧ Std0 (mX 12) = true := by
-  decide +kernel
+  heavy_decide
 
 sym_walk wMX12 := run code jt cutsBK (mX 12).i (mX 12).S
 
-theorem mX12_edge : edgeOk2 [] (mX 12) (slotH 0) 50 wMX12.S0 [(0, 0, 2064)] = true := by decide +kernel
+theorem mX12_edge : edgeOk2 [] (mX 12) (slotH 0) 50 wMX12.S0 [(0, 0, 2064)] = true := by heavy_decide
 
 theorem mX12_chk : writesWithin wMX12.S0 [(0, 0, 2064)] = true ∧
     ((mX 12).dirty ++ [(0, 0, 2064)]).all (coveredP [] [] (mX 12) (slotH 0) 50) = true ∧
     ((rBSt.recs.all fun q => untouched wMX12.S0 0 q.1 q.2) = true) ∧ Std0 (mX 12) = true ∧
-    Std0 (slotH 0) = true ∧ LabsOk (mX 12) = true := by decide +kernel
+    Std0 (slotH 0) = true ∧ LabsOk (mX 12) = true := by heavy_decide
 
 theorem flMsg12_succ : (flMsg 12).memory
     (prod 1 11 3) 118 #v[keccakLimbRs 12 79 81 15 (some 23) (some 23) false, keccakLimbRs 12 79 81 15 (some 24)

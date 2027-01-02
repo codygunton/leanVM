@@ -15,7 +15,7 @@ namespace ProverX64V3Clmul.KeccakGkr.ProveLayer
 open ProverX64V3Clmul.KeccakGkr.ProverProveLayer
 
 @[expose] public section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The site of `Round::fold`'s job. -/
 def foldKit : SiteKit foldK := ⟨foldD, foldI, foldC, foldC_ok, jumpTargets, foldCuts [7142], _, foldOpen, foldOpen_ok, rfl, rfl, rfl, rfl, rfl⟩

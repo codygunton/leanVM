@@ -4,6 +4,8 @@ public import ProverAsm.Witness.Bus
 public import ProverAsm.Witness.TranscriptTier
 public import ProverAsm.Contract.Bus.Balance
 public import ProverAsm.Heavy
+public meta import ProverAsm.Contract.Bus.Balance
+public meta import ProverAsm.Witness.Bus
 
 /-!
 # The bus's entry points' preconditions hold together
@@ -314,9 +316,9 @@ def entsE : List Ent := [
   -- slots, each vtable's 48 bytes are data memory); the inputs.
   ([frobEntE] ++ balConsts ++ (balStack ++ vtHeads 0x92000 vtE.length) ++ inEnts)
 
-theorem layOkE : LayOk (entsE.map fun e ↦ (e.1, e.2.1)) := by decide +kernel
+theorem layOkE : LayOk (entsE.map fun e ↦ (e.1, e.2.1)) := by heavy_decide
 
-theorem entsE_len : ∀ e ∈ entsE, e.2.2.length = e.2.1 := by decide +kernel
+theorem entsE_len : ∀ e ∈ entsE, e.2.2.length = e.2.1 := by heavy_decide
 
 /-- The memory. Irreducible: unifying a state's memory with it would unfold `storeAll`; `dmE_eq` opens it. -/
 @[irreducible] def dmE : DataMem := storeAll {} entsE
@@ -754,7 +756,7 @@ def aP : ProductsArgs := ⟨4, fun _ ↦ P16, fun _ ↦ leaves9, fun t ↦ lbufs
 def sP : MachineData :=
   { regs := { rsp := UInt64.ofBitVec rspP, rdi := UInt64.ofBitVec resA, rsi := UInt64.ofBitVec lvA,
               rdx := UInt64.ofBitVec psA },
-    dmem := dmE }
+    dmem := dmE, fsBase := 0 }
 
 /-- Tree `t`'s `Leaves`. -/
 theorem leavesAtE (t : Nat) (ht : t < 3) : LeavesAt dmE (off lvA (leavesBytes * t)) (lbufs t) leaves9 := by
@@ -817,7 +819,7 @@ def aT : TableArgs := ⟨six, (List.range 6).map tbufs, zeta4, psE⟩
 def sT : MachineData :=
   { regs := { rsp := UInt64.ofBitVec rspT, rdi := UInt64.ofBitVec tresA, rsi := UInt64.ofBitVec inA,
               rdx := UInt64.ofBitVec zA, rcx := 4, r8 := UInt64.ofBitVec psA },
-    dmem := dmE }
+    dmem := dmE, fsBase := 0 }
 
 /-- One of the five one-row tables, its input and its data held. -/
 theorem oneRowAt (i : Nat) (hi : i ≠ 0)
@@ -993,7 +995,7 @@ def aB : BalanceArgs :=
 def sB : MachineData :=
   { regs := { rsp := UInt64.ofBitVec rspB, rdi := UInt64.ofBitVec resB, rsi := UInt64.ofBitVec pushA,
               rdx := 3, rcx := UInt64.ofBitVec pullA, r8 := 3, r9 := 0 },
-    dmem := dmE }
+    dmem := dmE, fsBase := 0 }
 
 /-- The stack word `k`. -/
 theorem stackArgB (k : Nat) (hk : k < 9) :

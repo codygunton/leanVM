@@ -46,7 +46,7 @@ open ProverAsm.Model.Hints (GPow)
 @[expose] public section
 
 /-- `free`'s GOT slot. -/
-abbrev got [Kraken.Labels] : Blk := (gotAddr "free", 8)
+abbrev got [Host] : Blk := (gotAddr "free", 8)
 
 end
 

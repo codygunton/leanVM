@@ -87,10 +87,10 @@ theorem COff.sub {F a b : BitVec 64} {d : DataMem} {n o k : Nat} (h : COff F a d
   refine ⟨fun i hi ↦ by rw [addr_add]; exact hm _ (by omega), by unfold NoWrap; omega, ?_, ?_⟩
   all_goals unfold Apart at *; rw [hb]; omega
 
-variable [Kraken.Labels] {F a : BitVec 64} {st : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat}
+variable [Host] {F a : BitVec 64} {st : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat}
   {ret : BitVec 64}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The environment is well formed**, the further regions pairwise apart. -/
 theorem cenv_wf (hb : CBase F a st.dmem) (hrs : ∀ e ∈ rs, COff F a st.dmem e.1 e.2)
     (hpw : rs.Pairwise fun x y ↦ Apart x.1 x.2 y.1 y.2) : (cenv F a st rs ro ret).WFRo := by
@@ -110,24 +110,24 @@ theorem cenv_wf (hb : CBase F a st.dmem) (hrs : ∀ e ∈ rs, COff F a st.dmem e
     · exact hb.apart
     · exact (hrs e he).2.2.1
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem cenv_one {b : BitVec 64} {n : Nat} (hb : CBase F a st.dmem) (h : COff F a st.dmem b n) :
     (cenv F a st [(b, n)] ro ret).WFRo :=
   cenv_wf hb (by simpa using h) (List.pairwise_singleton _ _)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem cenv_nil (hb : CBase F a st.dmem) : (cenv F a st [] ro ret).WFRo :=
   cenv_wf hb (fun _ h ↦ by cases h) List.Pairwise.nil
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem cenv_base {r : Nat} {b : BitVec 64} {n : Nat} (h : rs[r]? = some (b, n)) :
     (cenv F a st rs ro ret).base (r + 2) = b := by
   simp [Env.base, Env.ofMachine, h]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem cenv_base0 : (cenv F a st rs ro ret).base 0 = F := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem cenv_base1 : (cenv F a st rs ro ret).base 1 = a := rfl
 
 /-- The state a cut describes. -/
@@ -144,7 +144,7 @@ theorem match_c {sizes : List Nat} {known : List (Reg64 × Sym)} {labels : List 
     (aliases := al) ⟨rfl, rfl, hreg⟩ hk hl hb hal).withVReg .mm0 (vecOk_vreg .mm0)).withVReg .mm1
       (vecOk_vreg .mm1) |>.withVReg .mm2 (vecOk_vreg .mm2)).withVReg .mm3 (vecOk_vreg .mm3)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ofInt0 (x : BitVec 64) : x + BitVec.ofInt 64 0 = x := by
   rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
 
@@ -156,13 +156,13 @@ theorem body_ok (hrsp : rspOf st = F + 8#64) (hrdi : reg st .rdi = a) :
 
 /-! ## Values -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A vector register of the environment. -/
 theorem cenv_mm {r : RegMm} : (cenv F a st rs ro ret).zmms r = st.zmms.get512 r := rfl
 
 variable {env : Env}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ofNat_toNat (x : BitVec 64) : BitVec.ofNat 64 x.toNat = x := by simp
 
 theorem eq64 {x y : Sym} : (SBool.cmp .eq .W64 x y).eval env = decide ((x.eval env).toNat = (y.eval env).toNat) :=

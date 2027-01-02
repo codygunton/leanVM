@@ -29,7 +29,7 @@ theorem wordAt_usize {d : DataMem} {a : BitVec 64} {v m : Nat} (h : UsizeAt d a 
     simp only [Sym.byteOf, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h.1, Nat.pow_mul]
 
 /-- The frame's bottom at the head, `8` bytes above the cuts' frame region. -/
-theorem fb_add [Kraken.Labels] (O : Offs) (c : Call) (x : Nat) :
+theorem fb_add [Host] (O : Offs) (c : Call) (x : Nat) :
     rspOf c.m0 - BitVec.ofNat 64 O.fsz + 8#64 + BitVec.ofNat 64 x = fb O c + BitVec.ofNat 64 (x + 8) := by
   rw [BitVec.add_assoc, BitVec.add_comm (8#64), show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl,
       ← BitVec.ofNat_add]

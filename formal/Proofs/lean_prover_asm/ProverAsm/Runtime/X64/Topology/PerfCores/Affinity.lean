@@ -57,7 +57,7 @@ end
 
 public section
 
-theorem vecReg_all [Kraken.Labels] [AddressSize] {w : AvxWidth} {op : AvxOperation w} (h : vecReg op = true)
+theorem vecReg_all [Host] [AddressSize] {w : AvxWidth} {op : AvxOperation w} (h : vecReg op = true)
     (s : MachineData)
     (p : Std.Rco Int64) (next : MachineData → Effects) {post : MachineState → Prop}
     (hn : ∀ z, (next { s with zmms := z }).All post) : (op.interp p s next).All post := by

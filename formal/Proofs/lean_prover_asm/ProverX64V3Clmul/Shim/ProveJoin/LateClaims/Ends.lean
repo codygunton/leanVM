@@ -40,9 +40,9 @@ variable [Host] {k : Nat} {s0 st : MachineState}
 
 set_option maxRecDepth 20000 in
 /-- **A refused `malloc`**, the code then at `raw_vec::handle_error` with a layout. -/
-theorem refused_malloc {i : Nat} (hi : (i, some "malloc@GOTPCREL") ∈ lateCalls) (hpc : st.pc = Kraken.label! handleL) (hdi : reg st.data .rdi = 8)
+theorem refused_malloc {i : Nat} (hi : (i, some "malloc@GOTPCREL") ∈ lateCalls) (hpc : st.pc = Kraken.label! handleL) (hdi : reg st.data .rdi = 8) (href : Host.refuses)
     (ha : AnsweredVia s0 "malloc" (Host.addrOf (k + (i + 1))) (· = 0) (fun _ _ ↦ True) st) : Refused k s0 st := by
-  refine .lib (c := ⟨"malloc", Host.addrOf (k + (i + 1)), (· = 0), RefusedExit, fun _ _ ↦ True⟩) ?_ (.inl ⟨hpc, by rw [hdi]; decide⟩) ha
+  refine .lib (c := ⟨"malloc", Host.addrOf (k + (i + 1)), (· = 0), RefusedExit, fun _ _ ↦ True⟩) ?_ (.inl ⟨hpc, by rw [hdi]; decide, href⟩) ha
   show _ ∈ allocsOf peCode k 5290 6326
   unfold allocsOf sitesOf
   unfold lateCalls at hi

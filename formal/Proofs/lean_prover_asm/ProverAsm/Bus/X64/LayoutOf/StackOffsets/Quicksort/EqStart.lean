@@ -36,7 +36,7 @@ abbrev qE (sizes cur : List Nat) (pp : Nat) : Nat → Bool := leP sizes (cur.get
 
 /-- At the equal partition's pivot's turn (`ep`): the scan at the pivot, its slot after the left
 part (ghost 57). -/
-def PEP [Kraken.Labels] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
+def PEP [Host] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : List Nat)
     (e c sp : BitVec 64) (pp : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ScanW (qE sizes cur pp) L ℓ m0 sizes xs A cur B e c sp pp pp pp g d ∧
     g 57 = reg m0 .rdx + BitVec.ofNat 64 (8 * ((cur.take pp).filter (qE sizes cur pp)).length)

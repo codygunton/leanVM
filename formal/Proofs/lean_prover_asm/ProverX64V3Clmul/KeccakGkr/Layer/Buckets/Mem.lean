@@ -427,16 +427,14 @@ omit [Host] in
 theorem env_base [Kraken.Labels] {m : MachineData} {r : Nat} {x : Rk} (h : (T.rks rs)[r]? = some x) : (T.env L rs m ret).base r = (x.reg L).1 :=
   Env.base_eq (n := (x.reg L).2) (by show ((T.rks rs).map (Rk.reg L))[r]? = _; rw [List.getElem?_map, h]; rfl)
 
-omit [Host] in
 /-- A load of a walk, as the number in memory. -/
-theorem env_load [Kraken.Labels] {m : MachineData} {r o n : Nat} {x : Rk} (h : (T.rks rs)[r]? = some x) :
+theorem env_load {m : MachineData} {r o n : Nat} {x : Rk} (h : (T.rks rs)[r]? = some x) :
     (Sym.load r o n).eval (T.env L rs m ret) = BitVec.ofNat 64 (wordOf m.dmem ((x.reg L).1 + BitVec.ofNat 64 o) n) := by
   rw [Sym.eval, load_eq_wordOf, env_base h]
   rfl
 
-omit [Host] in
 /-- A load from a place. -/
-theorem env_w [Kraken.Labels] {m : MachineData} {r o i u n : Nat} (h : (T.rks rs)[r]? = some (.pl i o n)) :
+theorem env_w {m : MachineData} {r o i u n : Nat} (h : (T.rks rs)[r]? = some (.pl i o n)) :
     (Sym.load r u 8).eval (T.env L rs m ret) = L.w m.dmem i (o + u) := by
   rw [env_load h, Lay.w, wordAt, Rk.reg, BitVec.add_assoc, ← BitVec.ofNat_add]
 

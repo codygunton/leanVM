@@ -107,9 +107,9 @@ theorem red_mulSumSpec (formula : Nat → List (List A × List A)) (k : Nat) {c 
     rw [← ih, ← red_partSpec xy hc, ← red_xor]
     congr 1 <;> ac_rfl
 
-variable [DecidableEq A] [Kraken.Labels] {F : List (Nat × Fact A)} {env : Env}
+variable [DecidableEq A] [Host] {F : List (Nat × Fact A)} {env : Env}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem accInv_congr {S S' : Nat → E} (h : ∀ k < 4, S k = S' k) (hI : AccInv F g S) : AccInv F g S' :=
   fun k hk c hc => h k hk ▸ hI k hk c hc
 

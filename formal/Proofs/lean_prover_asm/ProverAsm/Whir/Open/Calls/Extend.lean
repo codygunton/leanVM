@@ -163,7 +163,7 @@ theorem extend_step {v p : BitVec 64} {L : List (Nat × Nat)} {out : List E} {fs
     rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
     exact inRange_lt' (by omega)
   have hP : ExtendPre rt Sr σ' ⟨v, hdr cap p, out, off b.1 o, fs⟩ st.data := by
-    refine ⟨h.rtPre H (by omega) hSr, h.rule H h16 (by omega), hdi, hsi, hdx, ⟨?_, wordAt_of_usizeAt hc3, wordAt_of_usizeAt hc4, ?_⟩, ?_, ?_, hfs, ?_, hlen, hfew, Ro.tablesAt H h (by omega) hSr hT,
+    refine ⟨h.rtPre H (by omega) hSr, h.rule H h16 (by omega), hdi, hsi, hdx, ⟨?_, wordAt_of_usizeAt hc3, wordAt_of_usizeAt hc4, ?_⟩, hc6, ?_, ?_, hfs, ?_, hlen, hfew, Ro.tablesAt H h (by omega) hSr hT,
       h32, ?_⟩
     · rw [hc64]; exact wordAt_of_usizeAt hc0
     · rw [hc64]; exact hc1

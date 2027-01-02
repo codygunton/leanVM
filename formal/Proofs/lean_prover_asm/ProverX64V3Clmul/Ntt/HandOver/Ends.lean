@@ -66,7 +66,7 @@ structure Entered (k : Nat) (F e : BitVec 64) (m : MachineData) (st : MachineSta
   df : st.data.df = m.df
 
 /-- **From the closure's entry to the first task's head.** -/
-theorem entry_walk (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) (hp : Placed code k) {m : MachineData}
+theorem entry_walk (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s) (hp : Placed code k) {m : MachineData}
     {F env e : BitVec 64} (hF : rspOf m = F + 32#64) (hFn : F.toNat + 40 ≤ 2 ^ 64) (hfm : Mapped m.dmem F 40)
     (hem : Mapped m.dmem env 8) (hen : NoWrap env 8) (hap : ∀ i < 40, ¬ InRange env 8 (F + BitVec.ofNat 64 i))
     (hrdi : reg m .rdi = env) (he : UsizeAt m.dmem env e.toNat) (hlt : (reg m .rsi).toNat < (reg m .rdx).toNat)
@@ -153,7 +153,7 @@ structure Returned (m d : MachineData) (st : MachineState) : Prop where
   df : st.data.df = d.df
 
 /-- **From the loop's exit to the closure's return.** -/
-theorem exit_walk (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) (hp : Placed code k) {m : MachineData}
+theorem exit_walk (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s) (hp : Placed code k) {m : MachineData}
     {F : BitVec 64} (hF : rspOf m = F + 32#64) (hFn : F.toNat + 40 ≤ 2 ^ 64) {st : MachineState}
     (hfm : Mapped st.data.dmem F 40) (hpc : st.pc = Host.addrOf (k + 64)) (hrsp : reg st.data .rsp = F + 8#64)
     (hregs : ∀ r ∈ [Reg64.rbp, .r12, .r13], reg st.data r = reg m r) (hpush : PushedAt F (reg m) st.data.dmem)

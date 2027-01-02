@@ -42,7 +42,7 @@ public section
 
 section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A lane of `wVecA`'s store**: `at2.cursors[i] + dcur[i] (b - 2)` over the windows. -/
 theorem laneA_eval (E : Env) (o : Nat) :
@@ -132,7 +132,7 @@ theorem AFill.ext {p : Prediction Arg} {b : Nat} {a : BitVec 64} {d : DataMem} {
     rwa [show m + (i - m) = i by omega] at this
 
 /-- **`AEnd` from the filled block**: `A` at the frame's word `128`, all `nn` entries filled. -/
-theorem aEnd_of_fill [Kraken.Labels] {c : Ctx} {p : Prediction Arg} {b : Nat} {a : BitVec 64}
+theorem aEnd_of_fill [Host] {c : Ctx} {p : Prediction Arg} {b : Nat} {a : BitVec 64}
     {d : DataMem} {ab : List Region} (h128 : WordAt d (c.R + 128#64) 8 a.toNat)
     (h0 : min p.at2.cursors.length p.dcur.length = 0 → ab = [])
     (hpos : 0 < min p.at2.cursors.length p.dcur.length →

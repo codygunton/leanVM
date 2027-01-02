@@ -175,7 +175,7 @@ theorem arr_zero {d : DataMem} {b : BitVec 64} {m u n : Nat} (h : BytesAt d b (L
   simp
 
 section
-variable [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σ0 σ1 : RtState} {s0 s1 : MachineState} {rs : List Reg64} {dr : List (Nat × Nat)} {G D : BitVec 64 → Prop}
+variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σ0 σ1 : RtState} {s0 s1 : MachineState} {rs : List Reg64} {dr : List (Nat × Nat)} {G D : BitVec 64 → Prop}
 
 /-- Less of what a stretch takes and writes: what the caller's bytes are not. -/
 theorem Ke.wk {G' D' : BitVec 64 → Prop} (h : Ke c rs dr G D σ0 σ1 s0 s1) (hG : ∀ q, Keep c σ0 s0.data.dmem q → G q → G' q) (hD : ∀ q, Keep c σ0 s0.data.dmem q → D q → D' q) : Ke c rs dr G' D' σ0 σ1 s0 s1 :=

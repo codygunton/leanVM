@@ -124,7 +124,7 @@ in RCX, the slots, `start` and `out` (`FoldArgs`), each slot's `slot * n + start
 the mask; `memset`'s GOT slot holding its address; the bytes read data memory, apart from the
 stack (and the return address) and from `out`'s bytes, the arguments apart from the data, `out`'s
 bytes data memory apart from the stack. -/
-def FoldGroupPre [Kraken.Labels] (N S : Nat) (ws : List E) (cs : List K) (n : Nat)
+def FoldGroupPre [Host] (N S : Nat) (ws : List E) (cs : List K) (n : Nat)
     (slots : List Nat) (start : Nat) (out : BitVec 64) (m : MachineData) : Prop :=
   ∃ nib, let f := reg m .rdi; let cp := reg m .rsi
   StackOk m S ∧ CallRule m ∧ ws.length = 8 * N ∧

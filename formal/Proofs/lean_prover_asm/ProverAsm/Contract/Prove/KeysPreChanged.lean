@@ -20,7 +20,7 @@ open ProverX64V3Clmul.Shim.StartK (KeysPre)
 public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- What the contract's precondition reads with a value. -/
 @[expose] def valued : List (BitVec 64 × Nat) :=

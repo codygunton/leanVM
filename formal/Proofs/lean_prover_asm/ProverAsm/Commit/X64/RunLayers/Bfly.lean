@@ -80,7 +80,7 @@ def xeqB : Nat → SBool → SBool → Bool
 end
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- A word as `K`. -/
 def kOf (s : Sym) (E : Env) : K := K.ofLane (UInt64.ofBitVec (s.eval E))

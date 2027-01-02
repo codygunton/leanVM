@@ -160,7 +160,7 @@ theorem wordAt1_of_bytesAt {d : DataMem} {a x : BitVec 64}
 /-! ## The site's hypotheses and states -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The `SET` closure's vtable's address. -/
 abbrev setVt : BitVec 64 := (Kraken.label! setVtLabel).toBitVec
@@ -244,7 +244,7 @@ def P25 (k : Nat) (F it : BitVec 64) (n C : Nat) (dp : BitVec 64) (T : Nat) (d0 
 
 /-- The job's words in the `Pool` at `p`: the environment `data`, the vtable, `n` tasks, the counter
 `0`. -/
-def PJob [Kraken.Labels] (p data : BitVec 64) (n : Nat) (d : DataMem) : Prop :=
+def PJob (p data : BitVec 64) (n : Nat) (d : DataMem) : Prop :=
   WordAt d (p + BitVec.ofNat 64 poolJob) 8 data.toNat ∧
     WordAt d (p + BitVec.ofNat 64 (poolJob + 8)) 8 setVt.toNat ∧
     WordAt d (p + BitVec.ofNat 64 (poolJob + 16)) 8 n ∧ WordAt d (p + BitVec.ofNat 64 poolCounter) 8 0
@@ -1044,7 +1044,7 @@ end
 /-! ## `drain`'s call -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- What the publication writes, from the job's memory `d0`: the frame's words, `IN_TASK`, the
 `Pool`, the started workers' parker words, the futex wake's stack and the return slot. -/
@@ -1263,7 +1263,7 @@ end
 /-! ## From the chunks' pointers -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- What the publication takes at the dispatch's entry `m0`, with the bytes `K` that the dispatch
 keeps: `F` 16-byte aligned, the futex wake's and `drain`'s stacks within `S`, `num_threads()` a word;

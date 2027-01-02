@@ -138,7 +138,7 @@ end
 
 /-- **No byte of `KEYS` is in the memory that is kept** at the build's end and after the drop. `hpl`: the pool's places there, as
 `PacketAt` has them. `hI`: the image at some earlier state, for the places of the dispatcher's thread-locals. -/
-theorem _root_.ProverAsm.Contract.Prove.EntryImage.RetainedAt.keys_off [Kraken.Labels] {M R : BitVec 64 → Prop} {σ σ1 σ' : RtState} {m m1 m' : MachineData} {tb pool wp buf : BitVec 64}
+theorem _root_.ProverAsm.Contract.Prove.EntryImage.RetainedAt.keys_off [Host] {M R : BitVec 64 → Prop} {σ σ1 σ' : RtState} {m m1 m' : MachineData} {tb pool wp buf : BitVec 64}
     {off n unit cap T : Nat} {sc : Scratches} (h : RetainedAt σ1 M m1 σ' tb off T pool wp sc m') (hI : CallImage proveImageAll σ tb off n unit R buf cap m) (htb : sc.tbs 0 = tb)
     (hoff : sc.off = off) (hP : PoolReady σ' T pool wp (tb + addrOf workerIdDtpoffLabel) sc m'.dmem)
     (hpl : 2 ≤ T → PoolPlaces σ' T pool wp (tb + addrOf workerIdDtpoffLabel) sc m'.dmem) :

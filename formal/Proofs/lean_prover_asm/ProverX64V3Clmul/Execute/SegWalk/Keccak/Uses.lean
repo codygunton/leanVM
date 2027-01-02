@@ -53,7 +53,7 @@ theorem wput_uses {j : Nat} (h : base + j < maxCells) (x : E) : Uses 0 j s ((Unp
   (wrun_uses s v (Nat.le_of_lt h)).trans (.put _ h x)
 
 /-- **Room after a run of looks** at up to three cells. -/
-theorem _root_.ProverX64V3Clmul.Execute.SegWalk.Room.looks [Kraken.Labels] {ρ : RunCfg} {s : SegMem GPow} (h : Room ρ s 4 1) {l : List Nat} (hl : l.length ≤ 3) :
+theorem _root_.ProverX64V3Clmul.Execute.SegWalk.Room.looks [Host] {ρ : RunCfg} {s : SegMem GPow} (h : Room ρ s 4 1) {l : List Nat} (hl : l.length ≤ 3) :
     Room ρ (Placed.getRun l s).2 1 1 :=
   h.uses (n := 1) (k := 3) (r := 1) (j := 0) ((getRun_uses l s).mono hl le_rfl)
 

@@ -20,19 +20,19 @@ open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters
 public section
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- Lane `n` of eight, zero past them. -/
 @[expose] def at8 (X : Fin 8 → E) (n : Nat) : E := if hn : n < 8 then X ⟨n, hn⟩ else 0
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem lwk_eq {m : Nat} (hm : m < 3) (e : E) : lwk m e = limbW e ⟨m, hm⟩ := by
   match m, hm with
   | 0, _ => simp [lwk, limbW, E.limb]
   | 1, _ => simp [lwk, limbW, E.limb]
   | 2, _ => simp [lwk, limbW, E.limb]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word the environment loads, its bytes `v`'s. -/
 theorem load_of_byteOf {r off : Nat} {v : BitVec 64}
     (h : ∀ t < 8, env.mem0.get? (env.base r + BitVec.ofNat 64 (off + t)) = some (byteOf v t)) :
@@ -48,7 +48,7 @@ theorem load_of_byteOf {r off : Nat} {v : BitVec 64}
   have := v.isLt
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem prodOk_mem {t : Nat → Option Sym} {vs : List (Nat × Nat × Nat × Bool)}
     {xa ya : Nat → Nat → Nat → Sym} (h : prodOk t vs xa ya = true) {v : Nat × Nat × Nat × Bool}
     (hv : v ∈ vs) {j : Nat} (hj : j < 4) :
@@ -58,7 +58,7 @@ theorem prodOk_mem {t : Nat → Option Sym} {vs : List (Nat × Nat × Nat × Boo
   · exact ⟨_, ‹_›, this⟩
   · cases this
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem redOk_mem {t : Nat → Option Sym} {l : List (Nat × Nat × List Sym × Nat)}
     (h : redOk t l = true) {e : Nat × Nat × List Sym × Nat} (he : e ∈ l) :
     ∃ s, t e.1 = some (redS s (.var e.2.1) e.2.2.1 e.2.2.2) := by
@@ -136,7 +136,7 @@ theorem p_val {st : Stage} {X Y : Fin 8 → E} {gq : Nat → BitVec 64} (hq : QF
   (List.range 2).all fun h => (List.range 3).all fun m =>
     st.any fun e => e.1 == G h m && e.2.1 == m && e.2.2.1 == h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem stOk_mem {G : Nat → Nat → Nat} {st : Stage} (h : stOk G st = true) {hh m : Nat} (h1 : hh < 2)
     (h2 : m < 3) : ∃ e ∈ st, e.1 = G hh m ∧ e.2.1 = m ∧ e.2.2.1 = hh := by
   have := List.all_eq_true.mp (List.all_eq_true.mp h hh (List.mem_range.mpr h1)) m (List.mem_range.mpr h2)

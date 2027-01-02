@@ -26,7 +26,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- Where a run of `median3_rec` ends: its return with `Median3BPost`, or a stop entry. -/
-def Done [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (v : BitVec 64) (ps : List Nat) (m0 : MachineData)
+def Done [Host] (rt : Runtime) (S : Nat) (σ : RtState) (v : BitVec 64) (ps : List Nat) (m0 : MachineData)
     (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ Median3BPost rt S σ v ps m0 st.data) ∨ AtStop st
 

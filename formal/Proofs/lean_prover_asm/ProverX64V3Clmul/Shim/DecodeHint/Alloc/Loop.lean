@@ -60,7 +60,7 @@ public section
 
 /-! ## Words -/
 
-theorem toNat_shl3 [Kraken.Labels] (E : Env) (x : Sym) :
+theorem toNat_shl3 [Host] (E : Env) (x : Sym) :
     ((Sym.bin .shl .W64 x (.lit 3)).eval E).toNat = (x.eval E).toNat * 8 % 2 ^ 64 := by
   show (BinOp.apply .shl .W64 (x.eval E) (BitVec.ofNat 64 3)).toNat = _
   have hs : shiftCount .W64 (BitVec.ofNat 64 3) = 3 := by decide

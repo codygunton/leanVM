@@ -47,13 +47,13 @@ theorem rg {q : BitVec 64} (A n : Nat) (h : A + n ≤ 2 ^ 64) (h0 : A < 2 ^ 64) 
 abbrev sC : Nat := 0x200000
 
 /-- **The call**: its stack, and the addresses of the result, of the program, of the execution and of the blocks. -/
-def mxC (d : DataMem) : MachineData := { regs := { rsp := 0x3FF008, rdi := 0x102000, rsi := 0x100000, rdx := 0x103000, rcx := 0x104000 }, dmem := d }
+def mxC (d : DataMem) : MachineData := { regs := { rsp := 0x3FF008, rdi := 0x102000, rsi := 0x100000, rdx := 0x103000, rcx := 0x104000 }, dmem := d, fsBase := ProverAsm.Runtime.LibcWitness.modelTp }
 
 /-- A machine at the cut. -/
-def mB (r : Reg64s) (d : DataMem) : MachineData := { regs := r, dmem := d }
+def mB (r : Reg64s) (d : DataMem) : MachineData := { regs := r, dmem := d, fsBase := ProverAsm.Runtime.LibcWitness.modelTp }
 
 /-- The machine for which `Grown.lean` says what a byte is: its stack is elsewhere. -/
-def mgC (d : DataMem) : MachineData := { regs := { rsp := 0x800008 }, dmem := d }
+def mgC (d : DataMem) : MachineData := { regs := { rsp := 0x800008 }, dmem := d, fsBase := ProverAsm.Runtime.LibcWitness.modelTp }
 
 theorem rspM (d : DataMem) : rspOf (mxC d) = 0x3FF008#64 := rfl
 
@@ -253,7 +253,6 @@ theorem Proc.frame : FrameKept sC (mxC (dxC G C W)) (held σ) (mB R (dmB d W es)
     show Mapped (dmB d W es) (rspOf (mxC (dxC G C W)) - BitVec.ofNat 64 sC) (sC + 8)
     rw [lowM]
     exact P.mapped (by decide)
-  low := by rw [rspM]; decide
   own p hp ho := by have := stk hp; have := P.ownAt ho; omega
   live b hb := by
     have hm : NoWrap b.1 b.2 ∧ ∀ i < b.2, ¬ (b.1 + BitVec.ofNat 64 i).toNat < 0x10000000 := by

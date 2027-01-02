@@ -22,9 +22,9 @@ open ProverX64V3Clmul.Execute.ExecutePlanNext (code)
 public section
 
 section
-variable [Kraken.Labels] {c : NC} {cur : List Region} {g g' : Nat → BitVec 64} {s : String} {n : Nat}
+variable [Host] {c : NC} {cur : List Region} {g g' : Nat → BitVec 64} {s : String} {n : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem HitsP.hits (h : HitsP c g s n) : Hits c.h.t (c.h.t.probeAt (strFoldHash s) n) s (g 44).toNat := ⟨h.left, h.sub, h.done⟩
 
 /-- The table is smaller than its block. -/
@@ -36,12 +36,12 @@ theorem St.small {d : DataMem} {hn : VecHdr} {vn : List (String × Nat)} {ctrl :
     have := ctrl.isLt
     omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ProbeP.keep (h : ProbeP c g s n) (hk : ∀ j < 42, g' j = g j) (h47 : g' 47 = g 47) : ProbeP c g' s n :=
   ⟨(hk _ (by decide)).trans h.g36, (hk _ (by decide)).trans h.g38, (hk _ (by decide)).trans h.g39, by rw [hk _ (by decide)]; exact h.pos,
     (hk _ (by decide)).trans h.g41, h47.trans h.g47, h.nlt, h.noEmpty, h.noKey⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **Into the next group.** -/
 theorem ProbeP.next (h : ProbeP c g s n) (hr : c.h.t.Rep strFoldHash (nameMap c.names)) (hd : NoDeleted c.h.t) (hlt : c.h.t.mask < 2 ^ 64)
     (hk : NoKey c.h.t (c.h.t.probeAt (strFoldHash s) n) s)
@@ -61,7 +61,7 @@ theorem ProbeP.next (h : ProbeP c g s n) (hr : c.h.t.Rep strFoldHash (nameMap c.
     · exact h.noKey n' h'
     · exact hk
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem grpW_next {n : Nat} (hn : n < 2 ^ 60) (h : g 41 = BitVec.ofNat 64 (16 * n)) (hn' : n + 1 < 2 ^ 60)
     (h' : g' 41 = BitVec.ofNat 64 (16 * (n + 1))) : grpW g' + 2 ^ 20 = grpW g := by
   unfold grpW
@@ -150,7 +150,7 @@ theorem at_group (he : c.Entry) (hA : c.x.At k cur A P g st) {mA : List (Nat × 
 
 omit [Host] in
 /-- **The group's bytes** at the cut's window. -/
-theorem group_bytes [Kraken.Labels] {d : DataMem} {hn : VecHdr} {vn : List (String × Nat)} {ctrl : BitVec 64} {t : RawTable String Nat}
+theorem group_bytes [Host] {d : DataMem} {hn : VecHdr} {vn : List (String × Nat)} {ctrl : BitVec 64} {t : RawTable String Nat}
     {tm : String → Option Nat} (hst : St c cur d hn vn ctrl t tm) {E : Env} (hd : E.mem0 = d) {r pos : Nat}
     (hb : E.base r = ctrl + BitVec.ofNat 64 pos) (hpos : pos ≤ t.mask) :
     ∀ q < 16, byteV E [.load r 0 8, .load r 8 8] q = (t.ctrl (pos + q)).toNat := fun q hq ↦ by

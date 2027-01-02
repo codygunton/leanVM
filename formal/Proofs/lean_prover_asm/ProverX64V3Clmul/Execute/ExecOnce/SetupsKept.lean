@@ -28,7 +28,7 @@ open ProverX64V3Clmul.Hints (GPowHdr)
 public section
 
 /-- `TOPOLOGY` is set where its bytes are as in a memory where it is set. -/
-theorem _root_.ProverAsm.Contract.Prove.TopologySet.of_same [Kraken.Labels] {d d' : DataMem} (h : TopologySet d) (hs : ∀ q, InRange (addrOf topologyLabel) 24 q → d'.get? q = d.get? q) : TopologySet d' :=
+theorem _root_.ProverAsm.Contract.Prove.TopologySet.of_same [Host] {d d' : DataMem} (h : TopologySet d) (hs : ∀ q, InRange (addrOf topologyLabel) 24 q → d'.get? q = d.get? q) : TopologySet d' :=
   h.imp fun _ h ↦ ProverX64V3Clmul.Runtime.TopologyAt.of_agree h fun i hi ↦ hs _ (inRange_offset (Nat.lt_of_lt_of_le hi (by decide)))
 
 /-- `POOL`'s cell is not set up where its bytes are as in a memory where it is not. -/

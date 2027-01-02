@@ -46,7 +46,7 @@ theorem exists_wide (d : DataMem) : ∃ d' : DataMem, (∀ q : BitVec 64, q.toNa
 
 /-- The second thread at the entry of the job's claim of its first task, for the data at `data` and the memory `d`. -/
 def enter (data : BitVec 64) (d : DataMem) : MachineData :=
-  { regs := { rsp := UInt64.ofBitVec spW, rdi := UInt64.ofBitVec data, rsi := 0, rdx := 1 }, dmem := d }
+  { regs := { rsp := UInt64.ofBitVec spW, rdi := UInt64.ofBitVec data, rsi := 0, rdx := 1 }, dmem := d, fsBase := 0 }
 
 /-- The claim. -/
 abbrev second : Claim := ⟨0, 1, 1⟩

@@ -30,7 +30,7 @@ private theorem it_in : Obj.cell (inTaskDtpoffLabel, 1) ∈ setupObjs := by deci
 
 private theorem scr_it : Obj.cell (scratchDtpoffLabel, scratchCellBytes) ≠ .cell (inTaskDtpoffLabel, 1) := by decide +kernel
 
-variable [Kraken.Labels] {I : Image} {K : DispSite} {c : DispCtx} {σ : RtState} {tb : BitVec 64} {off : Nat} {line : BitVec 64 × Nat} {d : MachineData}
+variable [Host] {I : Image} {K : DispSite} {c : DispCtx} {σ : RtState} {tb : BitVec 64} {off : Nat} {line : BitVec 64 × Nat} {d : MachineData}
 
 /-- **The head's facts in a process with no pool, `TOPOLOGY` detected.** -/
 theorem headInvU_of_cold (h : ColdAt I c.rt σ tb off line d) (hl : ImageLink I tb) (hI : setupImage.Sub I) (hc : HeadCold I K c σ tb off line d)

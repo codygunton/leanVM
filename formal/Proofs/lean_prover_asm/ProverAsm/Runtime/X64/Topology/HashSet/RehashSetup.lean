@@ -63,7 +63,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {env : Env} {m i : Sym} {n : Nat}
+variable [Host] {env : Env} {m i : Sym} {n : Nat}
 
 theorem inc_val {x : Sym} (hx : (x.eval env).toNat = n) (hn : n < 2 ^ 63) :
     ((Sym.bin .add .W64 x (.lit 1)).eval env).toNat = n + 1 := by
@@ -132,7 +132,7 @@ end
 /-! ## Walks and calls -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S' : Nat} {σ0 σ σ' : RtState} {ctrl : BitVec 64} {t : SetTab}
+variable [Host] {rt : Runtime} {S S' : Nat} {σ0 σ σ' : RtState} {ctrl : BitVec 64} {t : SetTab}
   {m0 m m1 m2 : MachineData} {R L : List Blk} {ex : List (Nat × BitVec 64)} {d : Nat}
 
 /-- One more spilled word. -/

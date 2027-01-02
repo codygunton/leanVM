@@ -60,7 +60,7 @@ theorem ok_c551E : edgeOk2 σHt c551 c586 12 wk551.S0 lim0 = true ∧
     edgeOk2 [] c551 c612 12 wk551.S2 lim0 = true ∧ edgeOk2 σGr c551 p525 12 wk551.S3 lim0 = true := ok_c551F
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- `testl %eax, %eax`. -/
 theorem zero32 (j : Nat) : (zeroS (.var j)).eval E = decide ((E.vars j).setWidth 32 = 0) := by

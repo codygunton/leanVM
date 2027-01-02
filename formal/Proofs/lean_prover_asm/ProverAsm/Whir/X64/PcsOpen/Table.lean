@@ -27,7 +27,7 @@ set_option Elab.async false
 abbrev slotOf (a : PcsOpenArgs) : Label × List Nat := querySlot (slotIdx a.μ a.ρ)
 
 /-- The ghosts of the configuration. -/
-structure Cfg [Kraken.Labels] (a : PcsOpenArgs) (g : Nat → BitVec 64) : Prop where
+structure Cfg [Host] (a : PcsOpenArgs) (g : Nat → BitVec 64) : Prop where
   mu : g 21 = BitVec.ofNat 64 a.μ
   rho : g 22 = BitVec.ofNat 64 a.ρ
   arr : g 23 = addrOf (slotOf a).1

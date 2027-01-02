@@ -27,7 +27,7 @@ open ProverAsm.Model.Layout (LayoutRs)
 def buildStack (s : Stop) : Nat := (s.reg .rsp).toNat - s.thread.stackLo - 8
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The tables that the fragment and its callees read. -/
 def buildTabs : List (Label × List UInt8) :=

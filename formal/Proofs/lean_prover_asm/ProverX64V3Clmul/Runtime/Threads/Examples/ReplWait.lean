@@ -45,11 +45,12 @@ theorem repl_offLib {lib : Int64 → Prop} (hT : TextOk lib) {k : Nat}
 the closing bit. -/
 def replM (k : Nat) (p sp : BitVec 64) : MachineData :=
   { regs := (((({} : Reg64s).set64 .rsp sp).set64 .r14 p).set64 .rdi p).set64 .r12 (BitVec.ofNat 64 (2 ^ 63)),
-    dmem := fillW sp (byteOf (Host.addrOf (k + 109)).toBitVec.toNat) 8 ∅ }
+    dmem := fillW sp (byteOf (Host.addrOf (k + 109)).toBitVec.toNat) 8 ∅
+    fsBase := 0 }
 
 /-- Thread 0 back from `drain` at the wait's first directive, RSP `sp + 8`. -/
 def replSt (k : Nat) (p sp : BitVec 64) : MachineState :=
-  ⟨{ regs := (replM k p sp).regs.set64 .rsp (sp + 8#64) }, Host.addrOf (k + 109)⟩
+  ⟨{ regs := (replM k p sp).regs.set64 .rsp (sp + 8#64), fsBase := 0 }, Host.addrOf (k + 109)⟩
 
 /-- `QuietOpen`'s `J` the wait needs: the callee-saved registers as at the call. -/
 def replJ (m : MachineData) (st : MachineState) : Prop :=

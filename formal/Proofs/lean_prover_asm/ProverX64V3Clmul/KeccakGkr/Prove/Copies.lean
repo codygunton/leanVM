@@ -28,7 +28,7 @@ open ProverAsm.Statement (ElemsAt SliceAt F192At)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The point's buffer's block and the segment's. -/
 def ptBl (c : Call) (g : Nat → BitVec 64) : List Region := (g 38, 24 * ptLen c) :: segBl c g
@@ -57,7 +57,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 theorem nl4_eval {env : Env} {a : Nat} (h31 : env.vars 31 = BitVec.ofNat 64 a) (h4 : 4 ≤ a) :
     nl4.eval env = BitVec.ofNat 64 (a - 4) := by
@@ -106,7 +106,7 @@ theorem zero_cond {env : Env} {x : Sym} {a : Nat} (hx : x.eval env = BitVec.ofNa
 
 /-! ## `memcpy`'s precondition -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **`memcpy`'s precondition** from its ranges: data memory not wrapping around, the source's and
 the return address's bytes none of the destination's, `n > 0`. -/
 theorem memcpyPre_mk {m : MachineData} {S : Nat} (hst : StackOk m S)
@@ -158,7 +158,7 @@ theorem retByte (he : Entry c) {d : MachineData}
   rw [he.stack_iff, toNat_add_ofNat _ _ (by omega)]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a range within a block is the block's. -/
 theorem inRange_sub {a b p : BitVec 64} {n m o : Nat} (hb : b.toNat + o = a.toNat)
     (hnw : b.toNat + m ≤ 2 ^ 64) (hle : o + n ≤ m) (hp : InRange a n p) : InRange b m p := by
@@ -167,7 +167,7 @@ theorem inRange_sub {a b p : BitVec 64} {n m o : Nat} (hb : b.toNat + o = a.toNa
   rw [inRange_iff hnw]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The point's length bounds the instance's part. -/
 theorem nl4_le : c.w.shape.nLog - 4 ≤ ptLen c := by
   unfold ptLen; omega
@@ -194,16 +194,16 @@ theorem RunAt.headApart {lines : Nat → BitVec 64 × Nat} {b0 : Region} {bl : L
   ProverX64V3Clmul.Runtime.not_inRange_of_apart (Apart.symm' ((List.pairwise_cons.mp hd).1 b hb))
     (h.blockNw (List.mem_cons_of_mem _ hb)) (h.blockNw List.mem_cons_self) hp
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem addr_toNat (x : BitVec 64) (o i : Nat) :
     BitVec.ofNat 64 x.toNat + BitVec.ofNat 64 (o + i) = x + BitVec.ofNat 64 o + BitVec.ofNat 64 i := by
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, add_add_ofNat]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem toNat_ofNat_lt {a : Nat} (h : a < 2 ^ 64) : (BitVec.ofNat 64 a).toNat = a := by
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ofNat_sub_ofNat {a b : Nat} (hb : b ≤ a) (ha : a < 2 ^ 64) :
     BitVec.ofNat 64 a - BitVec.ofNat 64 b = BitVec.ofNat 64 (a - b) := by
   apply BitVec.eq_of_toNat_eq

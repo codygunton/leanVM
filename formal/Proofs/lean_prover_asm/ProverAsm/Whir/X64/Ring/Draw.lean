@@ -128,7 +128,7 @@ theorem bytes_ground {d : DataMem} {a : BitVec 64} {s : Sponge} {c : E} (h : Sta
 
 /-- **Limbs to memory**: a walk's writes of the ghosts `v` to `v + 2`, 24 bytes from offset `o` of region `r`, are
 `x`'s bytes. -/
-theorem bytesAt_of_limbs [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {r o : Nat}
+theorem bytesAt_of_limbs [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {r o : Nat}
     {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz)) (hle : o + 24 ≤ sz)
     {v : Nat} (hw : (List.range 3).all (fun k => (List.range 8).all fun t =>
       decide (findWrite r (o + 8 * k + t) S.mem = some (.var (v + k), t))) = true)

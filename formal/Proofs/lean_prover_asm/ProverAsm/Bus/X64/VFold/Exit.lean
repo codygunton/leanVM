@@ -33,12 +33,12 @@ abbrev vEnd (inputs : Fin 3 → Vertical.Input) (i : Nat) : Nat :=
   min (vNOut inputs (task inputs i).1) ((task inputs i).2 + 32)
 
 /-- After the copy (`x1c`): `Px0`, `VX`, the copy's `SplitEq` address (ghost 160) and block (161). -/
-def Px1 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (r : E) (eq : SplitEq)
+def Px1 [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (r : E) (eq : SplitEq)
     (dst : Fin 3 → BitVec 64) (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Px0 S inputs dst i m0 g d ∧ VX inputs r eq dst i g d ∧ g 160 = g 25 ∧ g 161 = g 33
 
 /-- After `flush` (`x2c`): `Px0`, the groups written, the copy's total the flushed message's. -/
-def Px2 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (r : E) (eq : SplitEq)
+def Px2 [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (r : E) (eq : SplitEq)
     (dst : Fin 3 → BitVec 64) (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Px0 S inputs dst i m0 g d ∧ VDone inputs r dst i (g 31).toNat d.dmem ∧
     ∀ j (h : j < 12), g (148 + j) =
@@ -74,7 +74,7 @@ theorem vfoldValue_eq {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}
   simp only [vEnd, vNOut, ht, dite_true, Vertical.TASK, Nat.min_comm]
   rfl
 
-theorem fix36_eval [Kraken.Labels] {env : Env} {n : Nat} (h : env.vars 36 = BitVec.ofNat 64 n) (s : Sym) :
+theorem fix36_eval [Host] {env : Env} {n : Nat} (h : env.vars 36 = BitVec.ofNat 64 n) (s : Sym) :
     (fix36 n s).eval env = s.eval env := by
   fun_induction fix36 n s with
   | case1 c a b hc ih =>

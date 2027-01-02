@@ -87,7 +87,7 @@ def lvOf : Option (List Leaf) → List Leaf
   | some l => l
   | none => []
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-! Each check of the site's walks is a theorem of its own, so that no definition needs all of them at once. -/
 
@@ -112,7 +112,7 @@ theorem skipH_cT (env : Env) (perf eff : Nat) (hp : env.load 2 0 8 = BitVec.ofNa
   simp only [Bool.or_eq_true, decide_eq_true_eq]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem skipH_ok : leafOk skipK skipRs ksHead.S2 = true ∧ leafOk skipK skipRs ksHead.S3 = true ∧ leafOk skipK skipRs ksHead.S3 = true := by
   heavy_decide
 
@@ -161,29 +161,29 @@ theorem skipH_ok : leafOk skipK skipRs ksHead.S2 = true ∧ leafOk skipK skipRs 
   o0_S := by heavy_decide
   saved := by decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem skipD_okL : leavesOk (lockGood skipK skipRs .r13 .rbx [.r12, .rbp] 5092 .rdx false) lockBad
     (lvOf (run code jumpTargets poolCuts 2570 (lockS 74480))) = true := by
   rw [ksLock]; heavy_decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem skipD_okS : setupOk skipR .r13 .rbx (krW [.r12, .rbp] .rdx false) (DispWake.got skipW).sysR (DispWake.got skipW).head
     (lvOf (run code jumpTargets poolCuts 5092 (wake0S .r13))) = true := by
   rw [ksSetup]; heavy_decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem skipD_okC : callOk .r13 (krW [.r12, .rbp] .rdx false) skipK.back (lvOf (run code jumpTargets poolCuts 2608 (callS 74480))) = true := by
   rw [ksCall]; heavy_decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem skipD_okJ : j0Ok .r13 [.r12, .rbp] 2614 .rdx false (lvOf (run code jumpTargets poolCuts 2611 (joinS .r13))) = true := by
   rw [ksJ0]; heavy_decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem skipD_okCl : leavesOk (closeGood .r13 [.r12, .rbp] 2630 .rdx) (closeBad .rdx) (lvOf (run code jumpTargets poolCuts 2614 (joinS .r13))) = true := by
   rw [ksClose]; heavy_decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem skipD_okU : leavesOk (unlockGood skipK [.r12, .rbp]) unlockBad
     (lvOf (run code jumpTargets poolCuts 2630 (unS 74480 40 80 .r13 [] false))) = true := by
   rw [ksUn]; heavy_decide
@@ -232,12 +232,12 @@ theorem skipD_okU : leavesOk (unlockGood skipK [.r12, .rbp]) unlockBad
   okLo := by decide
   okCs := by decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem skipI_okI : inlOk skipK [(.r14, .it), (.r12, .kept .r12), (.rbp, .kept .rbp), (.r13, .kept .r13)]
     (lvOf (run code jumpTargets (skipCuts [2687, 2689]) 2680 (inlS 74480))) = true := by
   rw [ksInl]; heavy_decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem skipI_okT : clrOk skipK [(.r14, .it), (.r12, .kept .r12), (.rbp, .kept .rbp), (.r13, .kept .r13)]
     (lvOf (run code jumpTargets (skipCuts [2687, 2689]) 2687 (clrS skipK [.r14]))) = true := by
   rw [ksClr]; heavy_decide

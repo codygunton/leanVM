@@ -74,7 +74,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- The bits that `f` gives are right. -/
 @[expose] def BitsOk (env : Env) (f : Sym → Nat → Option (List Bit)) : Prop := ∀ x i l, i < 64 → f x i = some l → (x.eval env).getLsbD i = xval env l
@@ -116,13 +116,13 @@ theorem popChain_ok {f : Sym → Nat → Option (List Bit)} (hf : BitsOk env f) 
     exact beq_iff_eq.1 (List.all_eq_true.1 h v hm)
   | case3 => exact fun h ↦ by cases h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem double_eq (z : BitVec 64) : z + z = z <<< 1 := by
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_add, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem add8_bit8 (x y : BitVec 64) {i : Nat} (h : 8 ≤ i) : (BinOp.apply .add .W8 x y).getLsbD i = false := by
   simp only [BinOp.apply, NativeRustcX64.Sym.ext, low, Width.bits]
   simp [h]
@@ -139,11 +139,11 @@ theorem zeroAt_ok {i : Nat} (hi : i < 64) : ∀ x : Sym, zeroAt i x = true → (
   | case2 c => intro h; rw [Sym.eval, lit_bit hi]; simpa using h
   | case3 => exact fun h ↦ by cases h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem low_bit {w : Width} (x : BitVec 64) {i : Nat} (hi : i < 64) : (NativeRustcX64.Sym.ext w (low w x)).getLsbD i = (decide (i < w.bits) && x.getLsbD i) := by
   cases w <;> simp [NativeRustcX64.Sym.ext, low, Width.bits, hi]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem add8_bit0 (x y : BitVec 64) : (BinOp.apply .add .W8 x y).getLsbD 0 = (x.getLsbD 0 ^^ y.getLsbD 0) := by
   have h : ((BinOp.apply .add .W8 x y).toNat) = (x.toNat + y.toNat) % 2 ^ 8 := by
     simp only [BinOp.apply, NativeRustcX64.Sym.ext, low, Width.bits]
@@ -152,7 +152,7 @@ theorem add8_bit0 (x y : BitVec 64) : (BinOp.apply .add .W8 x y).getLsbD 0 = (x.
   rw [BitVec.getLsbD, h, Nat.testBit_mod_two_pow, BitVec.getLsbD, BitVec.getLsbD, Nat.testBit_zero, Nat.testBit_zero, Nat.testBit_zero]
   rcases Nat.mod_two_eq_zero_or_one x.toNat with h1 | h1 <;> rcases Nat.mod_two_eq_zero_or_one y.toNat with h2 | h2 <;> simp [Nat.add_mod, h1, h2]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem add8_bit1 (x : BitVec 64) : (BinOp.apply .add .W8 x x).getLsbD 1 = x.getLsbD 0 := by
   have h : ((BinOp.apply .add .W8 x x).toNat) = 2 ^ 1 * x.toNat % 2 ^ 8 := by
     simp only [BinOp.apply, NativeRustcX64.Sym.ext, low, Width.bits]

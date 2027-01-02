@@ -32,7 +32,7 @@ set_option Elab.async false
 sym_walk wEntry := run code (jumpTable code) cuts entry.i entry.S
 
 /-- At `pre`: the runtime at the entry, the bases placed. -/
-def PP [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (P : Prm) (c : Claim) :
+def PP [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (P : Prm) (c : Claim) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ RtH rt σ0 m0 σ0 d ∧ Bases P c g
 

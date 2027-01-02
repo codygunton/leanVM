@@ -39,7 +39,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **The state at 8263**, as the start needs it: the scalars `row` at `rp` in a block of the run, the claim's weights `w` at `wp`. -/
-structure RowIn [Kraken.Labels] (c : LCall) (x : Rx) (w row : Nat → E) (κ : E) (rp wp : BitVec 64) (d : MachineData) : Prop where
+structure RowIn [Host] (c : LCall) (x : Rx) (w row : Nat → E) (κ : E) (rp wp : BitVec 64) (d : MachineData) : Prop where
   rsp : rspOf d = c.l + 16#64
   rbp : reg d .rbp = rspOf c.m0 - 8#64
   r12 : reg d .r12 = 1600#64
@@ -70,7 +70,7 @@ def Tabs (K : List Region) (d0 : DataMem) (w row : Nat → E) (p : BitVec 64) (n
 def low0 (j : Nat) : Prop := j < 18 ∨ (20 ≤ j ∧ j < 54) ∨ (124 ≤ j ∧ j < 127)
 
 /-- The ghosts at 8263. -/
-def g0 [Kraken.Labels] (c : LCall) (κ : E) (wp : BitVec 64) (d : DataMem) (j : Nat) : BitVec 64 :=
+def g0 [Host] (c : LCall) (κ : E) (wp : BitVec 64) (d : DataMem) (j : Nat) : BitVec 64 :=
   if j < 18 then fixedG (blank c) 74472 j else if j = 53 then wp else if 124 ≤ j then limb (toF κ) (j - 124) else word d (c.l + BitVec.ofNat 64 (keepO.getD (j - 20) 0 + 16))
 
 end
@@ -78,7 +78,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : LCall} {x : Rx} {d : MachineData}
+variable [Host] {c : LCall} {x : Rx} {d : MachineData}
 
 /-- **The claim's blocks are as at the entry**, off the frame and the run's blocks. -/
 theorem claimGet (he : LEntry c) (h : x.Run c d) {q : BitVec 64} (hq : InRegions (claimBlocks c.pb c.wb) q) :
@@ -117,10 +117,10 @@ theorem claimGet (he : LEntry c) (h : x.Run c d) {q : BitVec 64} (hq : InRegions
       · exact h4 (block_blocks hw)
   exact ⟨hg, by rw [hg]; exact hm0, h1, fun b' hb' hq' ↦ (h.block_off he hb' hq').2.2 hr⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Same.dep {bl bl' : List Region} {d0 : DataMem} {fr : List (Nat × Nat)} (hs : ∀ b ∈ bl, b ∈ bl') : Dep c bl' fr (Same bl d0) := fun _ _ h1 _ h b hb q hq ↦ (h1 b (hs b hb) q hq).trans (h b hb q hq)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Tabs.dep {K bl' : List Region} {d0 : DataMem} {w row : Nat → LeanVM.Parameters.E} {p : BitVec 64} {n : Nat} {fr : List (Nat × Nat)} (hs : ∀ b ∈ K, b ∈ bl') (hp : (p, 153600) ∈ bl') (hn : n ≤ 1600) :
     Dep c bl' fr (Tabs K d0 w row p n) := fun d d' h1 h2 h ↦ ⟨Same.dep hs d d' h1 h2 h.1, fun j hj ↦ (h.2 j hj).congr fun i hi ↦ by
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]

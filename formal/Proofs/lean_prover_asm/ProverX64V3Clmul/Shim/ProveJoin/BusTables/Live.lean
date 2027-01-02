@@ -20,9 +20,9 @@ open ProverX64V3Clmul.DropGlue (vecFree vecVecFree vecVecReads)
 def liveFrame : List (Nat × Nat) := [(96, 8), (120, 8), (128, 8), (144, 8), (904, 8), (912, 8), (1264, 72), (1336, 8), (1816, 8), (1848, 48), (1896, 208), (2112, 24)]
 
 section
-variable [Kraken.Labels] {own own' others others' : List (BitVec 64 × Nat)} {x : ProverAsm.Statement.Input} {W : Witness} {a : BalanceArgs} {mx m m' : MachineData} {b : LiveBlocks}
+variable [Host] {own own' others others' : List (BitVec 64 × Nat)} {x : ProverAsm.Statement.Input} {W : Witness} {a : BalanceArgs} {mx m m' : MachineData} {b : LiveBlocks}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem xf_add (mx : MachineData) (o i : Nat) : xf mx (o + i) = xf mx o + BitVec.ofNat 64 i := by
   unfold xf
   rw [BitVec.ofNat_add, ← BitVec.add_assoc]

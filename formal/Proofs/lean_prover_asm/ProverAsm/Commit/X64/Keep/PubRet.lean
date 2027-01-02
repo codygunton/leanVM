@@ -129,7 +129,7 @@ theorem cC_at {st : MachineState} (hA : At2 k m0 Absorb.fsz Out H Absorb.cC P g 
 /-- **`absorb`'s epilogue, from the frame alone.** The walk reads the frame, the builder's header without its
 `OnceLock` and `memcpy`'s GOT slot, and writes the frame alone, under each step relation that takes such steps. -/
 theorem cC_exitR {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
-    (hlift : ∀ s Q, step1Acc Rd Wr Host.exe s Q → tr s Q)
+    (hlift : ∀ s Q, step1Acc Rd Wr Host.exe s Q → Eventually tr Q s)
     (hk : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code k) {st : MachineState}
     (hA : At2 k m0 Absorb.fsz Out H Absorb.cC P g st rel) (hd : st.data.dmem = m0.dmem) (hdf : st.data.df = false)
     (hS0 : Absorb.fsz ≤ (rspOf m0).toNat)
@@ -178,7 +178,7 @@ variable [Host] {rt : Runtime} {S Ss Sc S0 : Nat} {σ0 : RtState} {T : Nat} {poo
 alone (`RetIn`) or one of the past. The memory now has the same frame, its GOT slot is `memcpy`'s, and the builder's
 header is mapped in it. -/
 theorem absorbEnd_exitR {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
-    (hlift : ∀ s Q, step1Acc Rd Wr Host.exe s Q → tr s Q) {ka : Nat}
+    (hlift : ∀ s Q, step1Acc Rd Wr Host.exe s Q → Eventually tr Q s) {ka : Nat}
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka) {σ₀ : RtState} {m1 : MachineData}
     {b : Builder} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {first : Nat} {xs : List K} {s : MachineState}
     {dF : DataMem} (hE : AbsorbEnd rt Ss ka σ₀ m1 b pin fp done first xs ⟨{ s.data with dmem := dF }, s.pc⟩)
@@ -202,14 +202,14 @@ theorem absorbEnd_exitR {tr : MachineState → (MachineState → Prop) → Prop}
 
 /-- **What the two returns read**: the call's stack, the builder's header without its `OnceLock` and
 `memcpy`'s GOT slot. They write the call's stack alone. -/
-def backRd [Kraken.Labels] (Ss : Nat) (m0 m : MachineData) (q : BitVec 64) : Prop :=
+def backRd (Ss : Nat) (m0 m : MachineData) (q : BitVec 64) : Prop :=
   scratchRet m Ss q ∨ Absorb.headO (frameAt m0 1344) q ∨ InRange (gotAddr "memcpy") 8 q
 
 /-- **The call returns**, from a snapshot (`ClimbBack`) with the task done, in the memory of `st`. That memory is as in
 the snapshot on the call's stack alone. The premises on it are the stack's place, the GOT slot and the mapped
 header. -/
 theorem climbBack_exitR {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
-    (hlift : ∀ s Q, step1Acc Rd Wr Host.exe s Q → tr s Q) {ka kq i : Nat}
+    (hlift : ∀ s Q, step1Acc Rd Wr Host.exe s Q → Eventually tr Q s) {ka kq i : Nat}
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
     (hpq : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq) {m : MachineData}
     {st : MachineState} (hb : ClimbBack rt Ss Sc S0 m0 msg pin cx ka kq w i m .done st)
@@ -409,7 +409,7 @@ theorem sinkClimb_exitR {ka kq : Nat}
     rw [ha _ (Or.inl (readJ_header j hj))]
     exact hC.mapped _ _ (hC.invSame _ _ hs hi) (readJ_header j hj)
   refine (climbBack_exitR (tr := SegStepIn Host.exe { rt with pre := pr } Rd Wr) (Rd := Rd) (Wr := Wr)
-    (fun _ _ h' ↦ .inl (.inl (step1Acc_iff.mp h'))) hpa hpq hb hF hst.1
+    (fun _ _ h' ↦ .step _ _ (.inl (.inl (step1Acc_iff.mp h'))) fun _ h ↦ .done _ h) hpa hpq hb hF hst.1
     (hgs.1 "memcpy" (by decide)).1 (hgo "memcpy" (by decide)) hhdr hRd
     hWr).monoR fun st' hr ↦ ⟨?_, hr⟩
   obtain ⟨e1, e2, e3, e4, e5, e7⟩ := hr

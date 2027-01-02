@@ -61,14 +61,14 @@ def tableLabel : Label := ".LCPI223_0"
 
 /-- `n` bytes at `a` the function reads or writes: data memory, not wrapping, apart from the stack
 the call gives (`S + 128` bytes and the return address), the runtime's memory, its GOT and `D`. -/
-def Area [Kraken.Labels] (S : Nat) (σ : RtState) (D : BitVec 64 → Prop) (m : MachineData)
+def Area [Host] (S : Nat) (σ : RtState) (D : BitVec 64 → Prop) (m : MachineData)
     (a : BitVec 64) (n : Nat) : Prop :=
   Mapped m.dmem a n ∧ NoWrap a n ∧
     Apart (rspOf m - BitVec.ofNat 64 (S + frameBytes)) (S + frameBytes + 8) a n ∧
     GotApart a n ∧ ∀ i < n, ¬ σ.own (a + BitVec.ofNat 64 i) ∧ ¬ D (a + BitVec.ofNat 64 i)
 
 /-- An `Area` that is none of the dispatch's shared bytes either. -/
-def AreaX [Kraken.Labels] (S : Nat) (σ : RtState) (X : Disp) (lines : Nat → BitVec 64 × Nat)
+def AreaX [Host] (S : Nat) (σ : RtState) (X : Disp) (lines : Nat → BitVec 64 × Nat)
     (D : BitVec 64 → Prop) (m : MachineData) (a : BitVec 64) (n : Nat) : Prop :=
   Area S σ D m a n ∧ ∀ i < n, ¬ X.Shared lines m.dmem (a + BitVec.ofNat 64 i)
 
@@ -99,7 +99,7 @@ def SwFits (sh : Shape) (c : KeccakClaim) (first count : Nat) : Prop :=
 `pack_vars`, RDX its length, the runtime's precondition with `S` bytes, the direction flag clear,
 RSP `8` modulo `16` (System V, at the callee's entry), memory as at the entry outside the frame,
 mapped memory kept. -/
-structure EqCallPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (D : BitVec 64 → Prop)
+structure EqCallPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (D : BitVec 64 → Prop)
     (m0 : MachineData) (sh : Shape) (c : KeccakClaim) (pp : BitVec 64) (m : MachineData) :
     Prop where
   rt : RtPre rt S σ m
@@ -129,7 +129,7 @@ def swCalls [Host] (k : Nat) : List (Kraken.Label × Int64) := [("malloc", Host.
 /-! ## The contract -/
 
 /-- **`slot_weights`' precondition.** -/
-structure SwPre [Kraken.Labels] (rt : Runtime) (S Sc : Nat) (σ : RtState) (X : Disp)
+structure SwPre [Host] (rt : Runtime) (S Sc : Nat) (σ : RtState) (X : Disp)
     (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop) (sh : Shape) (c : KeccakClaim)
     (pp wp : BitVec 64) (first count : Nat) (m : MachineData) : Prop where
   rt : RtPre rt (S + frameBytes) σ m
@@ -181,7 +181,7 @@ structure SwPre [Kraken.Labels] (rt : Runtime) (S Sc : Nat) (σ : RtState) (X : 
   dW : ∀ q, X.W lines m.dmem q → D q
 
 /-- **`slot_weights`' postcondition.** -/
-def SwPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
+def SwPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
     (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop) (sh : Shape) (c : KeccakClaim)
     (first count : Nat) (m m' : MachineData) : Prop :=
   let len := 64 * 2 ^ sh.slotLog; let out := reg m .rdi

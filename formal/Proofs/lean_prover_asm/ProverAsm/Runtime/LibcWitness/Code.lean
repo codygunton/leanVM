@@ -1,6 +1,7 @@
 module
 
 public import Kraken.X64.Parser
+public import ProverAsm.Runtime.LibcWitness.ThreadBase
 public meta import Kraken.X64.Parser
 
 /-!
@@ -510,17 +511,17 @@ def oc1 : List Directive := ⸨prog|
   movq 32(%rdx), %rax ⸩
 
 def oc2 : List Directive := [
-  .instr (.regular .W64 .W32 (.mov (.mem ⟨some (.reg .rdi), none, .int64 0⟩) (.imm (.int64 1)))),
-  .instr (.regular .W64 .W64 (.mov (.mem ⟨some (.reg .rsp), none, .int64 (-8)⟩) (.regOrMem (.reg (.low .rdi .W64))))),
+  .instr (.regular .W64 .W32 (.mov (.mem ⟨some (.reg .rdi), none, .int64 0, none⟩) (.imm (.int64 1)))),
+  .instr (.regular .W64 .W64 (.mov (.mem ⟨some (.reg .rsp), none, .int64 (-8), none⟩) (.regOrMem (.reg (.low .rdi .W64))))),
   .instr (.regular .W64 .W64 (.mov (.reg (.low .rdi .W64)) (.regOrMem (.reg (.low .rsi .W64))))),
-  .instr (.regular .W64 .W64 (.lea (.low .rsp .W64) ⟨some (.reg .rsp), none, .int64 (-8)⟩))]
+  .instr (.regular .W64 .W64 (.lea (.low .rsp .W64) ⟨some (.reg .rsp), none, .int64 (-8), none⟩))]
 
 /-- The closure's call, and the publication. -/
 def oc3 : List Directive := [
   .instr (.regular .W64 .W64 (.call (.reg (.low .rax .W64)))),
-  .instr (.regular .W64 .W64 (.mov (.reg (.low .rdi .W64)) (.regOrMem (.mem ⟨some (.reg .rsp), none, .int64 0⟩)))),
-  .instr (.regular .W64 .W32 (.mov (.mem ⟨some (.reg .rdi), none, .int64 0⟩) (.imm (.int64 0)))),
-  .instr (.regular .W64 .W64 (.lea (.low .rsp .W64) ⟨some (.reg .rsp), none, .int64 8⟩)),
+  .instr (.regular .W64 .W64 (.mov (.reg (.low .rdi .W64)) (.regOrMem (.mem ⟨some (.reg .rsp), none, .int64 0, none⟩)))),
+  .instr (.regular .W64 .W32 (.mov (.mem ⟨some (.reg .rdi), none, .int64 0, none⟩) (.imm (.int64 0)))),
+  .instr (.regular .W64 .W64 (.lea (.low .rsp .W64) ⟨some (.reg .rsp), none, .int64 8, none⟩)),
   .instr (.regular .W64 .W64 .ret)]
 
 def oc4 : List Directive := ⸨prog|

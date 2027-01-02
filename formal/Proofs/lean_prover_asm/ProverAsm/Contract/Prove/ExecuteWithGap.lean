@@ -20,7 +20,7 @@ open ProverX64V3Clmul.Shim LeanVM LeanVM.Prover ProverAsm.Model.Orch
 
 public section
 
-variable [Kraken.Labels] {Trace Block : Type} {C : Callees (EntryTypes Trace Block)} {XR : ExecRepr Trace Block}
+variable [Host] {Trace Block : Type} {C : Callees (EntryTypes Trace Block)} {XR : ExecRepr Trace Block}
   {rt : Runtime} {S : Nat} {σ σ' : RtState} {x : Input} {program : ProverAsm.Model.Shim.Program} {m m' : MachineData}
 
 /-- **One more live block.** -/

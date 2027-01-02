@@ -173,7 +173,7 @@ theorem run_reachesRo (hp : Placed code k) {i : Nat} {S : SState} {ro : List Nat
 
 /-- `walk_thenR` for the walk with the regions `ro` read-only (`run_reachesRo`). -/
 theorem walk_thenRo {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) (hp : Placed code k) {i : Nat} {S : SState}
+    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s) (hp : Placed code k) {i : Nat} {S : SState}
     {ro : List Nat} {lv : List Leaf} (hw : runRo code jt cuts i S ro = some lv) (hwf : env.WFRo)
     (hsub : ∀ r ∈ env.roRegions, r ∈ ro) (hret : AllOf (fun lf => lf.stop.RetOk env k) lv)
     (hRd : ∀ (r : Nat) (b : BitVec 64) (n : Nat), env.regions[r]? = some (b, n) → ∀ i < n,
@@ -213,7 +213,7 @@ theorem Cfg.Cut.In.wrRo {c : Cfg.Cut} {ro : List Nat} {g : Nat → BitVec 64}
 /-- `Cfg.At2.walkR` for the walk with the regions `ro` read-only (`run_reachesRo`), the cut's regions
 within `Rd` and `Wr` with `ro` read-only. -/
 theorem Cfg.At2.walkRo {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) {m0 : MachineData} {fsz : Nat}
+    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s) {m0 : MachineData} {fsz : Nat}
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cfg.Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hp : Placed code k) {rel : Option (BitVec 64 → Prop)}
@@ -227,7 +227,7 @@ theorem Cfg.At2.walkRo {tr : MachineState → (MachineState → Prop) → Prop}
 
 /-- `panic_walkR` for the walk with the regions `ro` read-only (`run_reachesRo`). -/
 theorem panic_walkRo {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) (hp : Placed code k)
+    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s) (hp : Placed code k)
     (hwf : env.WFRo) {S : SState} (hS : stFree none S = true) {ro : List Nat}
     (hsub : ∀ r ∈ env.roRegions, r ∈ ro) {j r : Nat} {cs : List (SBool × Bool)} {S' : SState}
     {l : Label} (hw : runRo code jt cuts j S ro = some [⟨cs, S', .call l r⟩]) {st : MachineState}

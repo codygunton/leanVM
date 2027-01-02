@@ -26,10 +26,10 @@ open ProverAsm.Model.Witness.Tables (Op Krow runRows keccakOp)
 @[expose] public section
 
 /-- A byte the claims read, data memory at the start. -/
-abbrev RdB [Kraken.Labels] (J : Job) (p : BitVec 64) : Prop := Fr J p ∧ (J.m0.dmem.get? p).isSome
+abbrev RdB [Host] (J : Job) (p : BitVec 64) : Prop := Fr J p ∧ (J.m0.dmem.get? p).isSome
 
 /-- **Row `j`'s addresses.** -/
-structure RowA [Kraken.Labels] (J : Job) (j : Nat) (ra ch rw : BitVec 64) : Prop where
+structure RowA [Host] (J : Job) (j : Nat) (ra ch rw : BitVec 64) : Prop where
   ra_eq : ra = startG J.y J.m0 42 + BitVec.ofNat 64 160
   nw : NoWrap ra 32 ∧ NoWrap ch 24 ∧ NoWrap rw 172
   rd : (∀ i < 32, RdB J (ra + BitVec.ofNat 64 i)) ∧ (∀ i < 24, RdB J (ch + BitVec.ofNat 64 i)) ∧
@@ -47,7 +47,7 @@ end
 public section
 
 /-- The bytes a mapped range of the restricted memory has are bytes the claims read. -/
-theorem fr_of [Kraken.Labels] {J : Job} {p : BitVec 64}
+theorem fr_of [Host] {J : Job} {p : BitVec 64}
     (h : ((restrictTo J.m0.dmem J.a.reads).get? p).isSome) : RdB J p :=
   ⟨fillReads_of_reads (mem_of_restrictTo h), by rwa [restrictTo_get? (mem_of_restrictTo h)] at h⟩
 

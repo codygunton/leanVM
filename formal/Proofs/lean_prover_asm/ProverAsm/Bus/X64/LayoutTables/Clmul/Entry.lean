@@ -93,7 +93,7 @@ theorem entry_in (hpre : ClmulPre S m0) (hS : 48 ≤ S) {Rd Wr : BitVec 64 → P
 variable {Rd Wr : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
 
 /-- **From the entry to the reversal**, under `tr`. -/
-theorem entry_step (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) (hp : Placed code k)
+theorem entry_step (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s) (hp : Placed code k)
     (hpre : ClmulPre S m0) (hS : 48 ≤ S) (hin : entry.In Rd Wr (g0 m0)) :
     Eventually tr (fun st => ∃ g, At2 k m0 48 NoOut NoH rev (PRev S m0) g st ∧ rev.In Rd Wr g)
       ⟨m0, Host.addrOf k⟩ := by

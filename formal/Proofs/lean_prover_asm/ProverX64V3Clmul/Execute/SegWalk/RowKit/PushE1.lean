@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegWalk.RowKit.PushLem
 public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.AllocStop
 import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
@@ -181,7 +182,8 @@ theorem drained_mret {E : RunCfg} (hR : E.Ok) (hF : E.Full) (hI : HIn E r.ctx) (
     ⟨⟨hrt ▸ H0.rtPre P hb hr1, by rw [hrdi1]; exact r.cb_pos, (.of_push P.align hr1 (hm.df.trans hdf))⟩, hI.onStk hr1⟩ (fun m2 hq ↦ ?_) (by simpa using hcov)
     W.hb_drainedC (by decide) rfl
     fun st2 hq ↦ ⟨fresh2_none (by simp [mretCut, mkCut, rs0]),
-      fun q hq ↦ by simp [mretCut, mkCut] at hq, hmod, fun hp0 ↦ ?_⟩
+      fun q hq ↦ by simp [mretCut, mkCut] at hq, hmod,
+      fun h0 ↦ let ⟨⟨_, hal⟩, _⟩ := hq; ProverAsm.Runtime.cause_of_null hal.2.1 h0, fun hp0 ↦ ?_⟩
   · obtain ⟨⟨σ', hal⟩, hdf2⟩ := hq
     refine ⟨hdf2, ⟨hal.1.1.1, hkm hal.1⟩, fun a ha ↦ ?_⟩
     rcases Push.chg hb H0 hr1 (hrt ▸ hal.1) (X := fun _ ↦ False) (fun _ h ↦ h.elim) ha with h | h | h

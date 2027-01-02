@@ -75,7 +75,7 @@ theorem mirror_alg {i m b : Nat} (hb : m + 1 = 2 ^ b) (hlt : m < 2 ^ 63) :
   rfl
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- **The control byte `b`, loaded.** -/
 theorem byteS_eval {a : BitVec 64} {b : UInt8} (hb : E.base 12 = a) (h : E.mem0.get? a = some b) :
@@ -101,7 +101,7 @@ theorem jns_eval {b : UInt8} (h : byteS.eval E = BitVec.ofNat 64 b.toNat) :
   show ¬ (2 ^ (8 - 1) ≤ b.toNat) ↔ _
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The stream's index. -/
 theorem pred32 {n : Nat} (h32 : n + 1 < 2 ^ 32) :
     BinOp.apply .sub .W32 (BitVec.ofNat 64 (n + 1)) (BitVec.ofNat 64 1) = BitVec.ofNat 64 n := by

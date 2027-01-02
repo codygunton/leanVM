@@ -3,6 +3,7 @@ module
 public import ProverAsm.Commit.X64.Keep.Lines
 public import ProverAsm.Commit.X64.Finish.Nodes
 public import Bridge.ProverAsm.Statement.Whir.Layout
+public import ProverAsm.Commit.X64.Rows.Backing
 
 /-!
 # `commit_keeping`'s end, with the blocks of the `ProverData`
@@ -51,11 +52,12 @@ def BlocksApart (bs : List (BitVec 64 × Nat)) : Prop :=
   bs.Pairwise fun r r' => 0 < r.2 → 0 < r'.2 → Apart r.1 r.2 r'.1 r'.2
 
 /-- **The `ProverData` at `p` with its blocks**: the commitment from `m0` made each block of a positive size, none is
-one of the live blocks `os`, and they are pairwise apart. -/
+one of the live blocks `os`, and they are pairwise apart; and it has the plan of its commitment for `T` threads. -/
 def DataAt (σ0 σ : RtState) (T : Nat) (sc : Scratches) (lines : Nat → BitVec 64 × Nat) (m0 : MachineData)
     (msg : List K) (os : List (BitVec 64 × Nat)) (p : BitVec 64) (d : DataMem) : Prop :=
   ∃ b, ProverDataAt d p b (proveCommitLoc.logN m0) (proveCommitLoc.rate m0) msg ∧
-    (∀ r ∈ dataBlocks b d p, 0 < r.2 → Made σ0 σ T sc lines m0 r ∧ r ∉ os) ∧ BlocksApart (dataBlocks b d p)
+    (∀ r ∈ dataBlocks b d p, 0 < r.2 → Made σ0 σ T sc lines m0 r ∧ r ∉ os) ∧ BlocksApart (dataBlocks b d p) ∧
+    Deployment.C4.Target.DataBacking d p T (proveCommitLoc.logN m0) (proveCommitLoc.rate m0) msg
 
 /-- `CommitPost` with its witnesses named: the runtime at `σ'`, the table's two buffers `ev` and `tb`, the tree's nodes
 at `np`. -/
@@ -78,16 +80,18 @@ def CommitPostAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (T 
     CutTreeAt m'.dmem (loc.tree m) np N (cutOf N) word ∧
     ∃ n, 32 * (cutNodes N (cutOf N) word).length ≤ n ∧ FreshD S σ σ' T sc.lines m m' np n
 
-/-- **`commit_keeping`'s end**: `CommitPost`, the result's blocks `Made` and pairwise apart, and the hole left alone. -/
+/-- **`commit_keeping`'s end**: `CommitPost`, the result's blocks `Made` and pairwise apart, the hole left alone, and the
+plan of the commitment in the result. -/
 def CommitEnd [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (msg : List K) (m0 d : MachineData) : Prop :=
   ∃ σ lines ev tb np, CommitPostAt rt S σ0 σ T pool wp cell sc proveCommitLoc msg ev tb np m0 d ∧
     DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d ∧
     (∀ b ∈ dataBlocks ⟨ev, tb, np⟩ d.dmem (frameAt m0 2720), 0 < b.2 → Made σ0 σ T sc lines m0 b) ∧
-    BlocksApart (dataBlocks ⟨ev, tb, np⟩ d.dmem (frameAt m0 2720)) ∧ HoleKept m0 d
+    BlocksApart (dataBlocks ⟨ev, tb, np⟩ d.dmem (frameAt m0 2720)) ∧ HoleKept m0 d ∧
+    Deployment.C4.Target.DataBacking d.dmem (frameAt m0 2720) T (proveCommitLoc.logN m0) (proveCommitLoc.rate m0) msg
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {lines : Nat → BitVec 64 × Nat} {msg : List K} {m0 d : MachineData} {b : BitVec 64 × Nat}
 
 theorem CommitEnd.post (h : CommitEnd rt S σ0 T pool wp cell sc msg m0 d) :
@@ -95,7 +99,7 @@ theorem CommitEnd.post (h : CommitEnd rt S σ0 T pool wp cell sc msg m0 d) :
   obtain ⟨σ, _, ev, tb, np, h, -⟩ := h
   exact ⟨σ, ev, tb, np, h⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A block handed out along the fragment, off the lines, is one that the commitment made. -/
 theorem made_of_freshK (hf : FreshK σ0 σ m0 b d) (hl : OffLines T lines b) : Made σ0 σ T sc lines m0 b := by
   refine ⟨hf.1, hl, fun p hp => ?_⟩
@@ -107,8 +111,8 @@ theorem CommitEnd.parts (h : CommitEnd rt S σ0 T pool wp cell sc msg m0 d) : �
     CommitPostAt rt S σ0 σ T pool wp cell sc proveCommitLoc msg ev tb np m0 d ∧
       DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d ∧
       DataAt σ0 σ T sc lines m0 msg [] (frameAt m0 2720) d.dmem ∧ HoleKept m0 d := by
-  obtain ⟨σ, lines, ev, tb, np, hq, hD, hm, hap, hhole⟩ := h
-  refine ⟨σ, lines, ev, tb, np, hq, hD, ⟨⟨ev, tb, np⟩, ?_, fun r hr h0 => ⟨hm r hr h0, List.not_mem_nil⟩, hap⟩, hhole⟩
+  obtain ⟨σ, lines, ev, tb, np, hq, hD, hm, hap, hhole, hbk⟩ := h
+  refine ⟨σ, lines, ev, tb, np, hq, hD, ⟨⟨ev, tb, np⟩, ?_, fun r hr h0 => ⟨hm r hr h0, List.not_mem_nil⟩, hap, hbk⟩, hhole⟩
   obtain ⟨-, -, -, -, -, -, -, hN, -, -, hc, -, hrw, ht, -⟩ := hq
   have fa : ∀ j, off (frameAt m0 2720) j = frameAt m0 (2720 + j) := fun j => addr_add _ 2720 j
   refine ⟨hc, ?_, ?_, ?_⟩
@@ -132,6 +136,19 @@ theorem usize_copy {v : Nat} (h : UsizeAt d p v)
 theorem ksAt_same {xs : List K} (h : KsAt d p xs)
     (he : ∀ i < 8 * xs.length, d'.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i)) : KsAt d' p xs :=
   ⟨h.1, fun i hi => (he i (by rwa [ProverAsm.Contract.Commit.length_flatMap_toBytes] at hi)).trans (h.2 i hi)⟩
+
+/-- **The plan of the commitment** stays in the 168 bytes copied. -/
+theorem dataBacking_copy {T logN ρ : Nat} {msg : List K} (h : Deployment.C4.Target.DataBacking d p T logN ρ msg)
+    (hs : ∀ i < 168, d'.get? (p' + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i)) :
+    Deployment.C4.Target.DataBacking d' p' T logN ρ msg := by
+  have U : ∀ {j v : Nat}, j + 8 ≤ 168 → UsizeAt d (off p j) v → UsizeAt d' (off p' j) v := fun {j v} hj hu =>
+    usize_copy hu fun i hi => by
+      rw [show off p' j + BitVec.ofNat 64 i = p' + BitVec.ofNat 64 (j + i) from addr_add p' j i,
+        show off p j + BitVec.ofNat 64 i = p + BitVec.ofNat 64 (j + i) from addr_add p j i]
+      exact hs _ (by omega)
+  have U0 : ∀ {v : Nat}, UsizeAt d p v → UsizeAt d' p' v := fun hu => usize_copy hu fun i hi => hs i (by omega)
+  exact ⟨U (by decide) h.1, U (by decide) h.2.1, h.2.2.imp U0 (Or.imp (fun h => ⟨U0 h.1, U (by decide) h.2⟩)
+    fun h => ⟨U0 h.1, U (by decide) h.2.1, h.2.2⟩)⟩
 
 /-- The words of the 168 bytes copied. -/
 theorem wordOf_copy
@@ -234,11 +251,11 @@ theorem DataAt.step {σ0 σ σ' : RtState} {T : Nat} {sc : Scratches} {lines lin
     (hb : ∀ r, 0 < r.2 → Made σ0 σ T sc lines m0 r → r ∉ os →
       (Made σ0 σ' T sc lines' m0 r ∧ r ∉ os') ∧ ∀ q, InRange r.1 r.2 q → d'.get? q = d.get? q) :
     DataAt σ0 σ' T sc lines' m0 msg os' p' d' := by
-  obtain ⟨b, hd, hm, hap⟩ := h
+  obtain ⟨b, hd, hm, hap, hbk⟩ := h
   have H : ∀ r ∈ dataBlocks b d p, 0 < r.2 → _ := fun r hr h0 => hb r h0 (hm r hr h0).1 (hm r hr h0).2
   exact ⟨b, proverDataAt_copy hd hs fun r hr i hi =>
     (H r hr (by omega)).2 _ (ProverAsm.Runtime.inRange_add hi), fun r hr h0 =>
-      (H r (dataBlocks_copy b hs ▸ hr) h0).1, (dataBlocks_copy b hs).symm ▸ hap⟩
+      (H r (dataBlocks_copy b hs ▸ hr) h0).1, (dataBlocks_copy b hs).symm ▸ hap, dataBacking_copy hbk hs⟩
 
 #guard_axioms CommitEnd.parts
 #guard_axioms DataAt.step

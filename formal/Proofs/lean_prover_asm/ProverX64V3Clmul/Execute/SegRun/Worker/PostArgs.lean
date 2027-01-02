@@ -43,7 +43,7 @@ theorem sv_var {σ : List (Nat × Sym)} {j : Nat} (h : ∀ p ∈ σ, p.1 = j →
       exact ih fun q hq ↦ h q (List.mem_cons_of_mem _ hq)
 
 section
-variable {T : Type} [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T}
+variable {T : Type} [GPowTable T] [SharedGPowTable T] [Host] {c : Call T}
 
 /-- **The table's body survives a leaf that writes only the frame**: its block's bytes are off the
 frame; hashbrown's static empty group is read-only. -/

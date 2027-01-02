@@ -79,11 +79,11 @@ theorem last_chunk {st : Builder} {xs : List K} {g : Nat → BitVec 64} (hsh : S
   exact chunks_left (by rw [h31]; exact Nat.mul_pos hrb hc) hkn
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder}
+variable [Host] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder}
   {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool}
   {first : Nat} {xs : List K} {m0 : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A cut block's hashed builder** is the builder after the block's `n / c` chunks. -/
 theorem hashedSt_chunks {g : Nat → BitVec 64} (hsh : Shape st xs g) (hc0 : st.cut ≠ 0) :
     hashedSt st first xs = cutSt st first xs (g 23).toNat ((g 20).toNat / (g 23).toNat) := by
@@ -91,7 +91,7 @@ theorem hashedSt_chunks {g : Nat → BitVec 64} (hsh : Shape st xs g) (hc0 : st.
   unfold hashedSt
   rw [ite_eq_right hc0, rows_length hsh, show min (g 20).toNat scratchLeaves = (g 23).toNat by rw [h23]]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A cut block's `absorb`**: the model's `absorb` is `complete(cut, first >> cut, n >> cut)` of the builder
 after the block's `n / c` chunks (`hashedSt`), which keeps every written node and is safe (`HashedOk`). -/
 theorem cut_complete (hC : HashedOk st first xs) {g : Nat → BitVec 64} (hsh : Shape st xs g) (hc0 : st.cut ≠ 0) :

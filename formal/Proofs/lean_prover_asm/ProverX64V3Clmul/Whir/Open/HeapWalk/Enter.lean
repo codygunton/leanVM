@@ -38,9 +38,9 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ : RtState} {m : MachineData} {S F : Nat} {gots : List Label} {rds wrs : List (BitVec 64 × Nat)}
+variable [Host] {rt : Runtime} {σ : RtState} {m : MachineData} {S F : Nat} {gots : List Label} {rds wrs : List (BitVec 64 × Nat)}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two ranges apart have no byte in common. -/
 theorem apart_not {a b q : BitVec 64} {n k : Nat} (h : Apart a n b k) (ha : NoWrap a n) (hb : NoWrap b k) (h1 : InRange a n q) (h2 : InRange b k q) : False := by
   unfold NoWrap at ha hb

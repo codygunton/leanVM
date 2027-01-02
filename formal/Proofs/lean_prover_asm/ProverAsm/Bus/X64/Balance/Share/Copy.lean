@@ -30,7 +30,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **The share's sum** (directives 5489 to 5568): the weights are in `wb`, which is in R13, and the slots in `sb`. -/
-structure AtSum [Kraken.Labels] (c : Call) (F : Fix) (z : BitVec 64 × Nat) (Fs : Nat → FormBufs) (Cs : ClaimBufs) (pv : VecHdr) (s : BusState) (sp : Sponge) (bytes : List UInt8) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (sb wb : BitVec 64) (m : MachineData) : Prop where
+structure AtSum [Host] (c : Call) (F : Fix) (z : BitVec 64 × Nat) (Fs : Nat → FormBufs) (Cs : ClaimBufs) (pv : VecHdr) (s : BusState) (sp : Sponge) (bytes : List UInt8) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (sb wb : BitVec 64) (m : MachineData) : Prop where
   pre : Pre c F z Fs Cs pv s sp bytes σ' lines [(wb, 384), (sb, 384)] m
   r13 : reg m .r13 = wb
   buf : FW c m 56 sb.toNat

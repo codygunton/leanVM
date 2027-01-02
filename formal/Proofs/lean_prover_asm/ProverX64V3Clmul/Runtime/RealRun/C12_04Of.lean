@@ -17,9 +17,9 @@ open ProverX64V3Clmul.Runtime.ZeroedSite
 public section
 
 section
-variable [Kraken.Labels] {R : Rec} {s : Stop}
+variable [Host] {R : Rec} {s : Stop}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **`Frame`** from `frameB`. -/
 theorem frame_of {n : Nat} (h : frameB s n = true) : Frame s.data n := by
   simp only [frameB, Bool.and_eq_true, decide_eq_true_eq] at h

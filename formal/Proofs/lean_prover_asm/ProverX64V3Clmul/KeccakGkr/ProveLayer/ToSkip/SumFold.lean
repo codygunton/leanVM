@@ -58,7 +58,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {m d : MachineData} {c : DispCtx} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64}
+variable [Host] {m d : MachineData} {c : DispCtx} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64}
 
 theorem fuV_all {x0 x1 : E} {l : List E} (B : FuV d (toF x0) (toF x1)) : AllOf (fun p ↦ Lanes (d.zmms.get512 p.1) (p.2.map (·.eval (VEnv m c rs ro (elV (x0 :: x1 :: l)) ret)))) fuV := by
   refine ⟨B.v0, ?_, ?_, B.v3, ?_, ?_, B.t, trivial⟩ <;> simp only [List.map_cons, List.map_nil, ev_xV]
@@ -75,7 +75,7 @@ theorem fuV_of {x0 x1 : E} {l : List E} (H : ∀ p ∈ fuV, Lanes (d.zmms.get512
   simp only [List.map_cons, List.map_nil, ev_xV] at a1 a2 a4 a5
   exact ⟨H (.mm0, [.var 100, .var 101]) (by simp [fuV]), a1, a2, H (.mm3, [.var 103, .var 104]) (by simp [fuV]), a4, a5, H (.mm15, tabS) (by simp [fuV])⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The limbs of the square and the element. -/
 theorem sq_add_limbs (x : E) : (toF (x * x + x)).c0 = (toF x).c0 ^^^ square64 (toF x).c0 ∧ (toF (x * x + x)).c1 = (toF x).c1 ^^^ square64 (toF x).c2 ∧
     (toF (x * x + x)).c2 = (toF x).c2 ^^^ (square64 (toF x).c1 ^^^ square64 (toF x).c2) := by

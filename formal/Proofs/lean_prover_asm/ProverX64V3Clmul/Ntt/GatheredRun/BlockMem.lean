@@ -44,7 +44,7 @@ def Words (m0 : MachineData) (ws : List (Nat × BitVec 64)) (d : DataMem) : Prop
   ∀ w ∈ ws, WordAt d (fr m0 w.1) 8 w.2.toNat
 
 /-- **In the claim's loop, at `d`**, from the memory `d0` at the loop's head. -/
-structure Here [Kraken.Labels] (D : Disp) (y : GJob) (c : Claim) (m0 : MachineData) (γ : Ghost)
+structure Here [Host] (D : Disp) (y : GJob) (c : Claim) (m0 : MachineData) (γ : Ghost)
     (line : BitVec 64 × Nat) (len : Nat) (d0 d : DataMem) : Prop where
   loop : InLoop D y c m0 γ line len d
   kept : Kept d0 d

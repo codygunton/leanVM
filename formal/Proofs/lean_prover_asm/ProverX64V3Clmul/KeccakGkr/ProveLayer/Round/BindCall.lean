@@ -42,7 +42,7 @@ theorem bindTab_mem : (tabLabel, spillBytes) ∈ proveImageAll.tables := by deci
 theorem bindTab_align : (tabLabel, 16) ∈ proveImageAll.aligns := by decide +kernel
 
 section
-variable [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {d : MachineData}
+variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {d : MachineData}
 
 /-- A constant of the file is off the transcript and off what the run may hand out. -/
 theorem LEntry.table_off (he : LEntry c) {l : Label} {bs : List UInt8} (hl : (l, bs) ∈ proveImageAll.tables) {q : BitVec 64} (hq : InRange (addrOf l) bs.length q) :

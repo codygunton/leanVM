@@ -31,7 +31,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : LCall} {lines lines' : Nat → BitVec 64 × Nat} {bl nb : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc σ2 : RtState} {d d' : MachineData}
+variable [Host] {c : LCall} {lines lines' : Nat → BitVec 64 × Nat} {bl nb : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc σ2 : RtState} {d d' : MachineData}
 
 /-- The threads that have started since the entry. -/
 theorem LRun.started (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hT : 2 ≤ c.X.T) : c.X.Started c.m0.dmem d.dmem := .of_since (h.since hT) he.disp.thr

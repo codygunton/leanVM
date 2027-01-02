@@ -44,7 +44,7 @@ structure OwnBlk (S : Nat) (σ0 : RtState) (m : MachineData) (b : BitVec 64 × N
     ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)
 
 /-- **The regions `rs` are the function's**; it writes those not in `ro`, which are no byte of the runtime's GOT slots. -/
-structure RtRs [Kraken.Labels] (S F : Nat) (σ0 : RtState) (m : MachineData) (rs : List (BitVec 64 × Nat)) (ro : List Nat) : Prop where
+structure RtRs [Host] (S F : Nat) (σ0 : RtState) (m : MachineData) (rs : List (BitVec 64 × Nat)) (ro : List Nat) : Prop where
   noWrap : ∀ (r : Nat) (b : BitVec 64) (n : Nat), rs[r]? = some (b, n) → NoWrap b n
   byte : ∀ (r : Nat) (b : BitVec 64) (n : Nat), rs[r]? = some (b, n) → ∀ i < n, (m.dmem.get? (b + BitVec.ofNat 64 i)).isSome ∧
     ¬ RtOut σ0 S F m (b + BitVec.ofNat 64 i)
@@ -52,7 +52,7 @@ structure RtRs [Kraken.Labels] (S F : Nat) (σ0 : RtState) (m : MachineData) (rs
   apart : ∀ (r r' : Nat) (b b' : BitVec 64) (n n' : Nat), r ≠ r' → rs[r]? = some (b, n) → rs[r']? = some (b', n') → Apart b n b' n'
 
 /-- **The runtime at a later state `d`** of a function entered at `m`: at `σ`, with the live blocks and the threads as at the entry. -/
-structure RtNow [Kraken.Labels] (rt : Runtime) (σ0 σ : RtState) (m d : MachineData) : Prop where
+structure RtNow [Host] (rt : Runtime) (σ0 σ : RtState) (m d : MachineData) : Prop where
   df : d.df = false
   inv : rt.Inv σ d.dmem
   live : LiveApart σ d.dmem
@@ -62,7 +62,7 @@ structure RtNow [Kraken.Labels] (rt : Runtime) (σ0 σ : RtState) (m d : Machine
   hole : HoleKept m d
 
 /-- The return of a call that takes nothing and hands out nothing: it writes `G` besides its stack and the runtime's memory. -/
-structure RtBack [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (G : BitVec 64 → Prop) (m m' : MachineData) : Prop where
+structure RtBack [Host] (rt : Runtime) (S : Nat) (σ σ' : RtState) (G : BitVec 64 → Prop) (m m' : MachineData) : Prop where
   post : RtPost rt S σ σ' G m m'
   gift : NoGift σ σ' m
   same : σ'.live = σ.live
@@ -74,10 +74,10 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S F Sr : Nat} {σ0 σ σ' : RtState} {m d d1 d2 : MachineData} {rs bs : List (BitVec 64 × Nat)}
+variable [Host] {rt : Runtime} {S F Sr : Nat} {σ0 σ σ' : RtState} {m d d1 d2 : MachineData} {rs bs : List (BitVec 64 × Nat)}
   {ro : List Nat} {G : BitVec 64 → Prop}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem lowStack_ret (hst : StackOk m S) (hF : F ≤ S) {q : BitVec 64} (h : LowStack S F m q) : scratchRet m S q := by
   have := (lowStack_nat hst hF).mp h
   exact (scratchRet_nat hst).mpr (by omega)
@@ -167,7 +167,7 @@ theorem RtRs.lim (h : RtRs S F σ0 m rs ro) {env : Env} (he : env.regions = rs) 
   rw [← hq] at this
   exact this (inRange_base_add hi)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte in the ranges `L`, of which those of the frame lie in its first `F` bytes: it is on the call's stack or in a block. -/
 theorem inLim_frame (hst : StackOk m S) (hF : F ≤ S) {env : Env} (he : env.regions = frameL F m bs) {L : List (Nat × Nat × Nat)}
     (hL : ∀ p ∈ L, p.1 = 0 → p.2.2 ≤ F) {q : BitVec 64} (hq : InLim env L q) :

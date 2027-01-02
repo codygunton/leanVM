@@ -118,12 +118,12 @@ theorem blkE (hp : NativeRustcX64.Placed pe k) {i c : Nat} {S0 S' : SState} {x :
   exact cont st' hm' hpc'
 
 omit [Host] in
-theorem wf_fr [Kraken.Labels] {m : MachineData} (h : FrameOk m) :
+theorem wf_fr [Host] {m : MachineData} (h : FrameOk m) :
     (Env.ofMachine m [(rspOf m, 2208)] (fun _ => 0) 0).WF :=
   wf_of_list (fun x hx => by rw [List.mem_singleton] at hx; subst hx; exact h) (List.pairwise_singleton _ _)
 
 omit [Host] in
-theorem wf_fr2 [Kraken.Labels] {m : MachineData} {b : BitVec 64} {n : Nat} (h : FrameOk m) (hb : Mapped m.dmem b n)
+theorem wf_fr2 [Host] {m : MachineData} {b : BitVec 64} {n : Nat} (h : FrameOk m) (hb : Mapped m.dmem b n)
     (hn : NoWrap b n) (ha : Apart (rspOf m) 2208 b n) :
     (Env.ofMachine m [(rspOf m, 2208), (b, n)] (fun _ => 0) 0).WF :=
   wf_of_list (fun x hx => by
@@ -134,7 +134,7 @@ theorem wf_fr2 [Kraken.Labels] {m : MachineData} {b : BitVec 64} {n : Nat} (h : 
 
 omit [Host] in
 /-- The start state of a block that reads the GOT slot of `l`. -/
-theorem match_frG [Kraken.Labels] {m : MachineData} {l g : Label} (hg : gotLabel l = g)
+theorem match_frG [Host] {m : MachineData} {l g : Label} (hg : gotLabel l = g)
     (hw : ProverAsm.Runtime.WordAt m.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat) :
     Match (Env.ofMachine m [(rspOf m, 2208), (gotAddr l, 8)] (fun _ => 0) 0) (frG g l) m := by
   subst hg
@@ -147,7 +147,7 @@ theorem match_frG [Kraken.Labels] {m : MachineData} {l g : Label} (hg : gotLabel
 
 omit [Host] in
 /-- The load of a word of a region. -/
-theorem load_at [Kraken.Labels] {m : MachineData} {rs : List (BitVec 64 × Nat)} {b : BitVec 64} {r o n v : Nat}
+theorem load_at [Host] {m : MachineData} {rs : List (BitVec 64 × Nat)} {b : BitVec 64} {r o n v : Nat}
     (h : rs[r]? = some (b, n)) (hw : ProverAsm.Runtime.WordAt m.dmem (b + BitVec.ofNat 64 o) 8 v) :
     (Env.ofMachine m rs (fun _ => 0) 0).load r o 8 = BitVec.ofNat 64 v := by
   rw [loadW, Env.base_ofMachine m rs (fun _ => 0) 0 h]
@@ -160,7 +160,7 @@ theorem ofNat_toNat64 (x : BitVec 64) : BitVec.ofNat 64 x.toNat = x := by
 
 omit [Host] in
 /-- An address in region 0. -/
-theorem ptr_eval [Kraken.Labels] {m : MachineData} {b : BitVec 64} {n o : Nat} {z : Int} {rs : List (BitVec 64 × Nat)}
+theorem ptr_eval [Host] {m : MachineData} {b : BitVec 64} {n o : Nat} {z : Int} {rs : List (BitVec 64 × Nat)}
     (hz : BitVec.ofInt 64 z = BitVec.ofNat 64 o) :
     (Sym.ptr 0 z).eval (Env.ofMachine m ((b, n) :: rs) (fun _ => 0) 0) = b + BitVec.ofNat 64 o := by
   show b + BitVec.ofInt 64 z = _
@@ -226,7 +226,7 @@ theorem replaceLow_bit0 (x : BitVec 64) (y : BitVec 8) : (x.replaceLow y)[0] = y
 
 omit [Host] in
 /-- With the size's bit set, the test of the two bits fails. -/
-theorem over_false [Kraken.Labels] {env : Env} {A : Sym} (h : over.eval env = true) :
+theorem over_false [Host] {env : Env} {A : Sym} (h : over.eval env = true) :
     (SBool.cmp .eq .W8 (.bin .or .W8 A (.bin .merge .W8 (.reg .rax) (.ite over (.lit 1) (.lit 0)))) (.lit 0)).eval env =
       false := by
   have e : (Sym.ite over (.lit 1) (.lit 0)).eval env = 1#64 := by

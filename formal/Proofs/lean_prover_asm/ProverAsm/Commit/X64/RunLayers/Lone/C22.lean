@@ -177,7 +177,7 @@ theorem x22_4 : exitOk 48 c22.toCut w22.S4 (.var 16) [(4, 0, 296)] = true := by 
 
 /-! ## The loops' numbers from a leaf -/
 
-theorem eval_lit [Kraken.Labels] {E : Env} {n : Nat} : (Sym.lit n).eval E = BitVec.ofNat 64 n := rfl
+theorem eval_lit [Host] {E : Env} {n : Nat} : (Sym.lit n).eval E = BitVec.ofNat 64 n := rfl
 
 section
 variable [Host] {k S : Nat} {a : LoneArgs} {m0 : MachineData}

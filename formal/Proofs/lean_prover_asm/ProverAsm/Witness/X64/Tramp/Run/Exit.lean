@@ -23,7 +23,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- At the epilogue: the claim's blocks done. -/
-def P846 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P846 [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   BaseG x g ∧ ColDone x x.start x.stop d.dmem ∧ d.df = false
 
 /-- The heap part at the epilogue: the claim's blocks. -/

@@ -140,7 +140,7 @@ theorem draws (h : Here rt S σ T pool wp tb cell sc blocks W m0 lines' k s0 [] 
   have bx4 : reg s4.data .rbx = q := (A4.regs .rbx rfl).trans G3.regs.1
   by_cases h0 : reg s4.data .rax = 0
   · refine go H hpl (s0 := s4) K4 okNull [reg s4.data .rax, q] 0 rfl rfl pc4 (fun _ hr ↦ absurd hr List.not_mem_nil) .nil (.inl rfl) (.refl _) ⟨rfl, bx4, trivial⟩ trivial rfl trivial trivial trivial ⟨rfl, trivial, trivial⟩ rfl ⟨fun s5 G5 K5 ↦ ?_, fun s5 G5 K5 ↦ ?_, trivial⟩
-    · exact .done _ (stop s5 (refused_malloc (i := 5442) (malloc_calls 5442 (by simp)) G5.pc.1 G5.regs.1 (G3.pc.2 ▸ A4.answered (· = 0) h0 s5 G5.reach)))
+    · exact .done _ (stop s5 (refused_malloc (i := 5442) (malloc_calls 5442 (by simp)) G5.pc.1 G5.regs.1 ((hown.resolve_right fun h ↦ h.1 h0).2.2) (G3.pc.2 ▸ A4.answered (· = 0) h0 s5 G5.reach)))
     · exact absurd ((isZ_iff G5.conds.1).mpr h0) (by decide)
   · refine go H hpl K4 okNull [reg s4.data .rax, q] 0 rfl rfl pc4 (fun _ hr ↦ absurd hr List.not_mem_nil) .nil (.inl rfl) A4.reach ⟨rfl, bx4, trivial⟩ trivial rfl trivial trivial trivial ⟨rfl, trivial, trivial⟩ rfl
       ⟨fun s5 G5 K5 ↦ absurd ((isZ_iff G5.conds.1).mp rfl) h0, fun s5 G5 K5 ↦ ?_, trivial⟩

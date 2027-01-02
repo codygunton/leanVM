@@ -36,7 +36,7 @@ structure StackAt (c : SCtx) (th : VecHdr) (todo : List Nat) (d : DataMem) : Pro
 def LenPtr (c : SCtx) (th : VecHdr) (todo : List Nat) (d : DataMem) : Prop :=
   fw c d 8 todo.length ∧ fw c d 16 th.ptr.toNat
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The loop's head** (`29`). -/
 structure Head (c : SCtx) (x : St) (th : VecHdr) (todo : List Nat) (m : MachineData) : Prop where
@@ -76,7 +76,6 @@ structure Elem (c : SCtx) (x : St) (th mh : VecHdr) (todo ps : List Nat) (i : Na
   r15 : i < ps.length → reg m .r15 = BitVec.ofNat 64 (4 * i)
   ile : i ≤ ps.length
 
-variable [Host]
 
 /-- The machine at the head with the machine `s` and the stack `todo`. -/
 def AtHead (c : SCtx) (k : Nat) (s : SegMem GPow) (todo : List Nat) (st : MachineState) : Prop :=

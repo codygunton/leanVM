@@ -31,11 +31,11 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {d : MachineData} {q : BitVec 64}
+variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {d : MachineData} {q : BitVec 64}
 
 /-! ## The entry -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem clb_rs (hq : ClB c q) : InRegions c.rs q := by
   obtain ⟨b, hb, hin⟩ := hq
   refine ⟨b, ?_, hin⟩

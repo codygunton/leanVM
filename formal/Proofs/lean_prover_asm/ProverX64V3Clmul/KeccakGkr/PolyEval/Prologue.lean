@@ -41,7 +41,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {s : F192} {m0 d : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {s : F192} {m0 d : MachineData}
 
 /-! ## The precondition's areas -/
 

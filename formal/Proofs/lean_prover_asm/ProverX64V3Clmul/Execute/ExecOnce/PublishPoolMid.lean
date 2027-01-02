@@ -38,7 +38,7 @@ end
 public section
 
 /-- `cpu::prove`'s shared memory names its pool. -/
-theorem publishVocab_pool [Kraken.Labels] {tb : BitVec 64} {off : Nat} {σs : RtState} {ms : MachineData} {w : DataMem} : HasPool (publishVocab tb off σs ms w) := HasPool.whole (HasPool.tabled readyVocab_pool)
+theorem publishVocab_pool [Host] {tb : BitVec 64} {off : Nat} {σs : RtState} {ms : MachineData} {w : DataMem} : HasPool (publishVocab tb off σs ms w) := HasPool.whole (HasPool.tabled readyVocab_pool)
 
 variable [Host] {Block : Type} {rt : Runtime} {tb : BitVec 64} {off S Sc So : Nat} {σs σ0 : RtState} {ms m0 : MachineData} {H0 : BitVec 64 → Prop} {x : ProverAsm.Statement.Input}
   {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {ρ : Nat} {e0 e : Execution (EntryTypes RunTrace Block)} {ks : Blocks}

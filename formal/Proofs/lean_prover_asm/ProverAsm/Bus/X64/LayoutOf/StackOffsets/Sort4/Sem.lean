@@ -27,7 +27,7 @@ def isLessV (sx sy x y : BitVec 64) : Bool :=
   if sx = sy then decide (x.toNat < y.toNat) else decide (sx.toNat < sy.toNat)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem eval_bit32 (env : Env) (c : SBool) : (bit32 c).eval env = bitv (c.eval env) := by
   unfold bit32 bitv
@@ -62,7 +62,7 @@ theorem isLessV_eq (sizes : List Nat) {x y : Nat} (hx : x < 2 ^ 64) (hy : y < 2 
     omega
 
 /-- **A failed bounds check is refuted** by the word's bound. -/
-theorem panic_false [Kraken.Labels] {env : Env} {x : Sym} {n : Nat}
+theorem panic_false [Host] {env : Env} {x : Sym} {n : Nat}
     (h : (SBool.not (.cmp .ult .W64 x (.var 2))).eval env = true) (hx : (x.eval env).toNat < n)
     (hn : (env.vars 2).toNat = n) : False := by
   simp only [SBool.eval, CmpOp.apply, low, Bool.not_eq_true'] at h
@@ -70,7 +70,7 @@ theorem panic_false [Kraken.Labels] {env : Env} {x : Sym} {n : Nat}
   omega
 
 /-- **A size**: `sizes[x]` at `sizes.ptr + 8 x`, read from a region placed there. -/
-theorem load_size [Kraken.Labels] {env : Env} {r : Nat} {sp : BitVec 64} {sizes : List Nat} {x : Nat}
+theorem load_size [Host] {env : Env} {r : Nat} {sp : BitVec 64} {sizes : List Nat} {x : Nat}
     (hr : env.regions[r]? = some (sp + BitVec.ofNat 64 x * BitVec.ofNat 64 8, 8))
     (hs : UsizesAt env.mem0 sp sizes) (hx : x < sizes.length) :
     env.load r 0 8 = BitVec.ofNat 64 (sizes.getD x 0) := by
@@ -80,7 +80,7 @@ theorem load_size [Kraken.Labels] {env : Env} {r : Nat} {sp : BitVec 64} {sizes 
   exact Coarsen.load_usize hr hu
 
 /-- **A word of `v`**, `v[i]`, read from a region placed at it. -/
-theorem load_elem [Kraken.Labels] {env : Env} {r : Nat} {v : BitVec 64} {xs : List Nat} {i : Nat}
+theorem load_elem [Host] {env : Env} {r : Nat} {v : BitVec 64} {xs : List Nat} {i : Nat}
     (hr : env.regions[r]? = some (v + BitVec.ofNat 64 (8 * i), 8))
     (hv : UsizesAt env.mem0 v xs) (hi : i < xs.length) :
     env.load r 0 8 = BitVec.ofNat 64 (xs.getD i 0) := by

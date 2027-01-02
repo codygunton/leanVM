@@ -147,7 +147,7 @@ theorem word8_low {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 8 v) (
 
 section
 
-variable [Kraken.Labels] {E : Env} {p : Prediction Arg} {k : Nat}
+variable [Host] {E : Env} {p : Prediction Arg} {k : Nat}
 
 /-- **The bound's frame fits**: iteration `k` with its frame's end. -/
 structure FrE (E : Env) (p : Prediction Arg) (k : Nat) : Prop where
@@ -229,7 +229,7 @@ theorem FrE.left (F : FrE E p k) (h : max (p.start k).fp low < (p.start k).fp + 
   rw [F.fp, F.str, F.hk, F.mx, sub32_eq h5 (by omega), mul32_eq (by omega) h2 hm, add32_eq (by omega), e,
     sub32_eq F.fit h.le]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **Not touched**, from the state's byte and the count. -/
 theorem untouched_of {c : Cell} (h1 : c.state = .unwritten) (h2 : c.count = 0) : touched c = false := by
   unfold touched
@@ -280,7 +280,7 @@ theorem frE_of (N : FrN X p n) (B : BdN X s n) (hgs : ∀ j, a2Fx j = true → g
 
 omit [Host] in
 /-- **The last middle bound.** -/
-theorem last_bd [Kraken.Labels] {E : Env} (h299 : E.vars 299 = b + BitVec.ofNat 64 (8 * i)) (h280 : E.vars 280 = b)
+theorem last_bd [Host] {E : Env} (h299 : E.vars 299 = b + BitVec.ofNat 64 (8 * i)) (h280 : E.vars 280 = b)
     (h282 : E.vars 282 = BitVec.ofNat 64 (s - 1)) (hs : 1 ≤ s) (hs' : s < 2 ^ 59) (hi : i < s) :
     lbS.eval E = decide (i + 1 = s) := by
   have e1 : (Sym.bin .add .W64 (.lit 8) (.var 299)).eval E = b + BitVec.ofNat 64 (8 * (i + 1)) := by

@@ -74,7 +74,7 @@ theorem eq_add_of_inRange {a p : BitVec 64} {n : Nat} (h : InRange a n p) :
 
 /-! ## Values -/
 
-theorem nS_eval [Kraken.Labels] {env : Env} {n : Nat} (h : env.regs .rdx = BitVec.ofNat 64 n)
+theorem nS_eval [Host] {env : Env} {n : Nat} (h : env.regs .rdx = BitVec.ofNat 64 n)
     (hn : n < 64) : nS.eval env = BitVec.ofNat 64 n := by
   apply BitVec.eq_of_toNat_eq
   simp only [nS, Sym.eval, BinOp.apply, UnOp.apply, ext, low, h, Width.bits, BitVec.toNat_setWidth,

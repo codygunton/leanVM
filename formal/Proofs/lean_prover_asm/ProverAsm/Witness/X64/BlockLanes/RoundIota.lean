@@ -27,7 +27,7 @@ open LeanVM.Parameters (keccakRC)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **At ι's loop's head**, position `a`, round `r`: RAX `a`, RCX 64, R14 `r`, R13 the state; the
 round constant; the state (102400 bytes) apart from it; word `k` of the state `iotaPart r a C k`. -/

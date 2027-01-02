@@ -68,7 +68,7 @@ end
 /-! ## What the calls give -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A call that may build `TABLES`** from `d1` (the runtime at `σ`) to `d2`: the runtime at some
 `σ'`, owning only what it owned or what was not data memory; memory changed only in `TABLES` (and

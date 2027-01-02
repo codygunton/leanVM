@@ -28,7 +28,7 @@ open ProverAsm.Model.Hints (babyTable)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The bytes that a piece from `m` may move**: those of the kept memory `M`, the runtime's, unmapped ones, and those of the blocks that it hands back. -/
 def Moved (σ : RtState) (M : BitVec 64 → Prop) (freed : List (BitVec 64 × Nat)) (m : MachineData) (q : BitVec 64) : Prop :=
@@ -62,7 +62,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S T : Nat} {σ σ' σ1 σ2 : RtState} {M M1 M2 : BitVec 64 → Prop} {tb pool wp cell : BitVec 64} {sc : Scratches}
+variable [Host] {rt : Runtime} {S T : Nat} {σ σ' σ1 σ2 : RtState} {M M1 M2 : BitVec 64 → Prop} {tb pool wp cell : BitVec 64} {sc : Scratches}
   {lines : Nat → BitVec 64 × Nat} {freed freed1 freed2 : List (BitVec 64 × Nat)} {m m' m1 m2 : MachineData}
 
 /-- **A piece that does not dispatch** keeps the memory `M`. -/

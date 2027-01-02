@@ -29,7 +29,7 @@ open ProverAsm.Statement (ElemsAt SliceAt F192At)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **Elements in the frame**: `xs` from code offset `o` (region `0`'s `o + 16`). -/
 def FVal (c : Call) (o : Nat) (xs : List LeanVM.Parameters.E) (d : MachineData) : Prop :=
@@ -78,9 +78,9 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ofNat_fr (o : Nat) : BitVec.ofNat 64 (fr c o) = c.base + BitVec.ofNat 64 (o + 16) := by
   unfold fr
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
@@ -99,7 +99,7 @@ theorem inRange_frame (he : Entry c) {o n t : Nat} (hn : 0 < n) (hon : o + n ≤
     toNat_add_ofNat _ _ (by omega)]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a frame range is a frame byte. -/
 theorem frame_of_inRange {o n : Nat} {p : BitVec 64}
     (hp : InRange (c.base + BitVec.ofNat 64 o) n p) :
@@ -107,7 +107,7 @@ theorem frame_of_inRange {o n : Nat} {p : BitVec 64}
   obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hp
   exact ⟨o + j, by omega, by omega, add_add_ofNat _ _ _⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **Frame elements kept** where their bytes are. -/
 theorem FVal.keep {o : Nat} {xs : List LeanVM.Parameters.E} {d d' : MachineData}
     (h : FVal c o xs d)
@@ -117,7 +117,7 @@ theorem FVal.keep {o : Nat} {xs : List LeanVM.Parameters.E} {d d' : MachineData}
     rw [ofNat_fr, add_add_ofNat]
     exact hag i hi
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **Frame elements kept** by a change of memory outside `W`, which misses their bytes. -/
 theorem FVal.keepOut {o : Nat} {xs : List LeanVM.Parameters.E} {d d' : MachineData}
     (h : FVal c o xs d) {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W)
@@ -258,7 +258,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 /-- **The facts across `free` of the run's first block** `b0`, from the frame: the run's other
 blocks, the values in them. -/
@@ -304,13 +304,13 @@ theorem PV.free (he : Entry c) {b0 : Region} {bl : List Region}
   · exact hoff b hb p hx hbin
   · exact not_isNone_of_isSome hmap hx
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem clBl_regh {g g' : Nat → BitVec 64} (hk : ∀ i ∈ [35, 36, 38, 43], g' i = g i) :
     clBl c g' = clBl c g := by
   unfold clBl wBl
   rw [ptBl_regh fun i hi ↦ hk i (by simp at hi ⊢; omega), hk 43 (by simp)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem vs170_regh {g g' : Nat → BitVec 64} (hk : ∀ i ∈ [38, 43], g' i = g i) :
     vs170 c g' = vs170 c g := by
   unfold vs170

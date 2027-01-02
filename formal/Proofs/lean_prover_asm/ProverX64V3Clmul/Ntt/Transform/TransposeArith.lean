@@ -122,7 +122,7 @@ theorem merge_div (x : BitVec 64) :
   (congrArg (fun y => (low .W16 (BitVec.ofNat 64 0)).toNat * 2 ^ 16 + y) (merge_low x)).trans rfl
 
 /-- R14 from a division's quotient `x` and a zero remainder. -/
-theorem r14_eval [Kraken.Labels] {E : Env} {q r : Sym} {x : BitVec 64} (hq : q.eval E = x)
+theorem r14_eval [Host] {E : Env} {q r : Sym} {x : BitVec 64} (hq : q.eval E = x)
     (hr : r.eval E = BitVec.ofNat 64 0) : (r14S q r).eval E = x := by
   simp only [r14S, Sym.eval, SBool.eval, hq, hr]
   rw [show CmpOp.apply .ult .W64 (BitVec.ofNat 64 0) (BitVec.ofNat 64 1) = true from rfl]
@@ -259,7 +259,7 @@ theorem rem : n * 2 ^ (N - s) % (2 ^ a * n) = 0 := by
 
 /-! ## The terms' values -/
 
-variable [Kraken.Labels]
+variable [Host]
 
 theorem m_eval : mS.eval E = BitVec.ofNat 64 (N - s) := by
   simp only [mS, Sym.eval, h.v21, h.v2, h.a_sub, h.a_and]

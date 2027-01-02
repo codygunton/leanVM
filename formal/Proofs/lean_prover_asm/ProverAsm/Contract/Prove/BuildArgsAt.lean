@@ -50,7 +50,7 @@ def RunKnown (e : Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)) (pr
 
 /-- **A byte of the caller's** at the state `m1` with the runtime at `σ1`, since the entry `mx` with `Sx` bytes of
 stack. -/
-structure CallerByte [Kraken.Labels] (H : HoldSet) (Sx : Nat) (mx : MachineData) (σ1 : RtState) (m1 : MachineData)
+structure CallerByte [Host] (H : HoldSet) (Sx : Nat) (mx : MachineData) (σ1 : RtState) (m1 : MachineData)
     (q : BitVec 64) : Prop where
   some : (m1.dmem.get? q).isSome
   own : ¬ σ1.own q
@@ -63,7 +63,7 @@ def argRegions (a : BuildArgs) (m1 : MachineData) : List (BitVec 64 × Nat) :=
   buildReads proveBuildLoc m1 ++ (a.taken ++ traceBlocks m1.dmem (off (proveBuildLoc.exec m1) 56))
 
 /-- **What `BuildPre` asks of the build's arguments** `a` at 118, and of the frame and the runtime there. -/
-structure BuildIn [Kraken.Labels] (rt : Runtime) (H : HoldSet) (Sx S : Nat) (mx : MachineData) (σ1 : RtState)
+structure BuildIn [Host] (rt : Runtime) (H : HoldSet) (Sx S : Nat) (mx : MachineData) (σ1 : RtState)
     (m1 : MachineData) (a : BuildArgs) : Prop where
   df : m1.df = false
   align : (rspOf m1).toNat % 16 = 0
@@ -90,7 +90,7 @@ structure BuildIn [Kraken.Labels] (rt : Runtime) (H : HoldSet) (Sx S : Nat) (mx 
 
 /-- **What holds of the caller's bytes at 118**, between the entry `mx`, the state `d` at 69 and the state `m1`: `rbl`
 are the blocks of the run and of its lanes, `bs` the layout's. -/
-structure CallerFacts [Kraken.Labels] (rt : Runtime) (H : HoldSet) (Sx S : Nat) (σ σ1 : RtState)
+structure CallerFacts [Host] (rt : Runtime) (H : HoldSet) (Sx S : Nat) (σ σ1 : RtState)
     (mx d m1 : MachineData) (bl rbl bs : List HeapBlock) : Prop where
   own : OwnFrame σ 2888 d
   rtd : RtPre rt S σ d
@@ -121,15 +121,15 @@ structure CallerFacts [Kraken.Labels] (rt : Runtime) (H : HoldSet) (Sx S : Nat) 
   count : 0 < wordOf m1.dmem (off (reg mx .rsi) 16) 8
 
 section
-variable [Kraken.Labels] {σ : RtState} {d : DataMem} {q : BitVec 64}
+variable [Host] {σ : RtState} {d : DataMem} {q : BitVec 64}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two blocks that are live and not the same are apart. -/
 theorem live_pair (hla : LiveApart σ d) {b b' : BitVec 64 × Nat} (hb : b ∈ σ.live) (hb' : b' ∈ σ.live) (hne : b ≠ b') :
     Apart b.1 b.2 b'.1 b'.2 :=
   @List.Pairwise.forall _ _ _ ⟨fun _ _ h ↦ Or.symm h⟩ hla.2.1 _ hb _ hb' hne
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Live blocks, each listed once, are pairwise apart. -/
 theorem live_pairwise (hla : LiveApart σ d) {l : List (BitVec 64 × Nat)} (hl : ∀ b ∈ l, b ∈ σ.live) (hn : l.Nodup) :
     l.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2 :=
@@ -138,7 +138,7 @@ theorem live_pairwise (hla : LiveApart σ d) {l : List (BitVec 64 × Nat)} (hl :
 theorem byte_got {a : BitVec 64} {n : Nat} (h : GotApart a n) (hq : InRange a n q) : GotApart q 1 :=
   fun l hl i hi hx ↦ h l hl i hi (BarFix.one hx ▸ hq)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The frame above the callees' return address is in the frame with it. -/
 theorem rsp_frag {m : MachineData} (hq : InRange (rspOf m) 2888 q) : Fragment.InFrag m 2888 q := by
   obtain ⟨i, hi, rfl⟩ := range_offset hq
@@ -434,7 +434,7 @@ structure ArgBytes [Kraken.Labels] (mx d m1 : MachineData) (bl rbl bs : List Hea
   perm : (a.taken ++ traceBlocks m1.dmem (off (proveBuildLoc.exec m1) 56)).Perm rbl
 
 /-- **`ArgBytes`, and the rows are those of a run of a program.** -/
-structure ArgsOfRun [Kraken.Labels] (prog : LeanIsaProgram) {κ : Nat} (img : MemoryImage κ) (steps : Array Step)
+structure ArgsOfRun [Host] (prog : LeanIsaProgram) {κ : Nat} (img : MemoryImage κ) (steps : Array Step)
     (mx d m1 : MachineData) (bl rbl bs : List HeapBlock) (a : BuildArgs) :
     Prop extends ArgBytes mx d m1 bl rbl bs a where
   rows : RunRows prog img steps a ∧ a.layout = ProverAsm.Model.Layout.layoutOf prog.logSize κ (rowCounts prog img

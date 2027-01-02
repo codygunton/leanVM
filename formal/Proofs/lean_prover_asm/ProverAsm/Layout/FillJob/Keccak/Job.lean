@@ -30,7 +30,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What the return leaves**: the callee-saved registers, the direction flag clear, the claim's tasks done, memory
 changed only on the claim's stack and in the windows, and in the outer memory. -/

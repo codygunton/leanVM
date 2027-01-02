@@ -14,7 +14,7 @@ import ProverAsm.Heavy
 On `ColdLib.host2` with the model library `holeLib`: the witness's runtime with 1312 bytes of stack, which owns the hole.
 
 - `holeOff_lib`: no state of it has data in the hole;
-- **`library_hole`**: all of `RuntimeContracts`, a worker having 68736 bytes of stack more than the library's budget, and the direction flag (`LibDf`);
+- **`library_hole`**: all of `RuntimeContracts`, a worker having 68848 bytes of stack more than the library's budget, and the direction flag (`LibDf`);
 - **`busCalls_two`**: `BusCalls`, the premise of the rows from the bus to the opening: with these contracts all the prover's functions are placed.
 
 `library_unmapped` is the same for a library that owns any bytes `U` besides.
@@ -37,7 +37,7 @@ public section
 @[expose] def libBudget : Nat := 1312
 
 /-- A worker's stack. -/
-@[expose] def workerStack : Nat := 1312 + 68736
+@[expose] def workerStack : Nat := 1312 + 68848
 
 /-- **The model library**: its states own the hole, which is not mapped. -/
 @[expose] def holeLib : Runtime := (wrt libBudget).unmapped InHole
@@ -51,7 +51,7 @@ attribute [local instance high] instLabelsOfHost
 theorem library_unmapped (U : BitVec 64 → Prop) (off : Nat) :
     RuntimeContracts ((wrt libBudget).unmapped U) libBudget workerStack tbP (tbP + addrOf workerIdDtpoffLabel) off ∧ ProverX64V3Clmul.DispKit.LibDf ((wrt libBudget).unmapped U) libBudget tbP off := by
   obtain ⟨k, hp⟩ := cold_placed
-  have h := (cold_contracts_unmapped U hp current2 topology_wrap2 pool_ne2 (Sl := 0) (lib := 0) (Sc := 416) (B := libBudget) (Sw := workerStack) (by decide) (by decide) (by decide) (by decide) (by decide)
+  have h := (cold_contracts_unmapped (fun _ h ↦ h) (by show True; trivial) U hp current2 topology_wrap2 pool_ne2 (Sl := 0) (lib := 0) (Sc := 416) (B := libBudget) (Sw := workerStack) (by decide) (by decide) (by decide) (by decide) (by decide)
     (fun rt hb ↦ by unfold ProverAsm.Runtime.Spawn.StackLeft ProverAsm.Runtime.Spawn.threadStack workerStack; unfold libBudget at hb; omega) off).2.1
   exact ⟨h, .of_contracts dfKept2 h⟩
 

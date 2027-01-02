@@ -29,7 +29,7 @@ one. -/
   ⟨σ, γ.tok, fun q => γ.gone q ∧ ¬ InWords σ.live q⟩
 
 /-- **What the call does** to the ghost state and to memory, from `M` to `M'`, for worker `w`. -/
-public structure SinkGhost [Kraken.Labels] (rt : Runtime) (T w S : Nat) (J : BitVec 64 → Prop)
+public structure SinkGhost [Host] (rt : Runtime) (T w S : Nat) (J : BitVec 64 → Prop)
     (H : DataMem → List (BitVec 64 × Nat)) (γ : Ghost) (σ : RtState) (m : MachineData) (M' : DataMem) : Prop where
   ghost : GhostOk rt T (sinkGhost γ σ) M'
   step : GhostStep w γ (sinkGhost γ σ) m.dmem M'
@@ -48,7 +48,7 @@ theorem rtMem_none {σ : RtState} {d : DataMem} {q : BitVec 64} (h : RtMem σ 0 
 
 /-- **The step of the worker**, from the sink's post. `job`, `stk`: the job's bytes and the call's stack are data memory
 that the runtime does not own, and they are apart. -/
-theorem sink_ghost [Kraken.Labels] {rt : Runtime} {T w S : Nat} {J : BitVec 64 → Prop}
+theorem sink_ghost [Host] {rt : Runtime} {T w S : Nat} {J : BitVec 64 → Prop}
     {H : DataMem → List (BitVec 64 × Nat)} {γ : Ghost} {σ : RtState} {m : MachineData} {M' : DataMem}
     (hG : GhostOk rt T γ m.dmem) (hheld : ∀ b ∈ H m.dmem, HeldBlock T γ b)
     (job : ∀ q, JobByte J H m.dmem q → (m.dmem.get? q).isSome ∧ ¬ γ.rt.own q)

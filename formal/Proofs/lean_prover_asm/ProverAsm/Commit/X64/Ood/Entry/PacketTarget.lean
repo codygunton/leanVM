@@ -52,7 +52,7 @@ def OodPacketAt3748 [Host] : Prop :=
         m.dmem.get? (frameAt m 2720 + BitVec.ofNat 64 i)) ⟨m, Host.addrOf (k + 3677)⟩
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ' σe : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ' σe : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K}
   {sponge sponge' : Sponge} {proof proof' : List UInt8} {pv : VecHdr} {p : BitVec 64} {m0 m d : MachineData} {lines : Nat → BitVec 64 × Nat}
   {buf : BitVec 64} {cap : Nat}
 
@@ -90,15 +90,15 @@ theorem held_to_end (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p 
 
 /-- **The frame's kept words at `ood_sample`'s end** are as at the commitment's start, and RBP is the one at 1696. -/
 theorem words_to_end (hRt : RtPre rt S σ0 m0) (hS : 8 ≤ S) (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0)
-    (a : After rt S σ0 T pool wp cell sc pv m0 σ' lines (buf, cap) m) (hk : WordsKept m0 m)
+    (a : After rt S σ0 T pool wp cell sc pv m0 σ' lines (buf, cap) m) (hk : WordsKept m0 m lateWords)
     (hpost : OodPostAt rt S σ' σe T pool wp cell { sc with lines := lines } proveOodLoc sponge' proof' buf cap msg m d) :
-    WordsKept m0 d ∧ reg d .rbp = BitVec.ofNat 64 (frameWord m0 1696) := by
+    WordsKept m0 d lateWords ∧ reg d .rbp = BitVec.ofNat 64 (frameWord m0 1696) := by
   obtain ⟨_, _, _, _, hrsp, hregs, -, -, hs, -⟩ := hpost
   have hfa : ∀ o, frameAt m o = frameAt m0 o := fun o => by unfold frameAt; rw [a.rsp]
   have hnat : ∀ x, x < 2888 → (frameAt m0 x).toNat = (rspOf m0).toNat + x := fun x hx =>
     toNat_add_ofNat _ _ (by have : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := e.frame.2.1; omega)
   refine ⟨⟨hrsp.trans a.rsp, fun o ho i hi => (hs _ ?_).trans (hk.2 o ho i hi)⟩, ?_⟩
-  · obtain ⟨h1, -, -, h4⟩ := keptWords_ok o ho
+  · obtain ⟨h1, -, -, h4⟩ := lateWords_ok o ho
     have hq : InRange (frameAt m0 o) 8 (frameAt m0 o + BitVec.ofNat 64 i) := ProverAsm.Transcript.X64Tier.inRange_add _ hi
     generalize frameAt m0 o + BitVec.ofNat 64 i = q at hq
     have hf : Fragment.InFrag m0 2888 q := e.frame.inFrag_slot h1 hq

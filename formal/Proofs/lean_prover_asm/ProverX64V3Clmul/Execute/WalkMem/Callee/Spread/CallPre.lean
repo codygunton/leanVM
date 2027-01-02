@@ -27,7 +27,7 @@ open ProverX64V3Clmul.Execute.SegWalk (base_off handed_byte)
 
 public section
 
-variable [Kraken.Labels] {c : SCtx} {s : St} {tmp : List Region} {m : MachineData}
+variable [Host] {c : SCtx} {s : St} {tmp : List Region} {m : MachineData}
 
 /-- The frame's base as a number. -/
 theorem SCtx.Pre.F_toNat (hP : c.Pre) : c.F.toNat = (rspOf c.m0).toNat - 352 := by

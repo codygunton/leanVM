@@ -295,7 +295,7 @@ theorem claim_loop [Host] {Outer : Nat → MachineState → Prop}
 /-! ## A row's bytes -/
 
 /-- An environment's load of `n` bytes is the runtime's little-endian `wordOf` of them. -/
-theorem load_eq_wordOf' [Kraken.Labels] (env : Env) (r off n : Nat) :
+theorem load_eq_wordOf' [Host] (env : Env) (r off n : Nat) :
     env.load r off n =
       BitVec.ofNat 64 (wordOf env.mem0 (env.base r + BitVec.ofNat 64 off) n) := by
   have ha : ∀ i, env.base r + BitVec.ofNat 64 (off + i) =
@@ -325,7 +325,7 @@ theorem byteOf_add32 (a b i : Nat) :
 /-- **A row's bytes after its writes**: with region 4 the row and region 0 its source, writes
 that pass `rowOk` leave in the row the source's bytes and, in `bytecode_read`, the `u32` sum of
 the source's and region 2's. -/
-theorem row_bytes [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem row_bytes [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     (hok : rowOk k S.mem = true) {row : BitVec 64} (h4 : env.regions[4]? = some (row, k.size))
     {bytes : Nat → UInt8}
     (hsrc : ∀ b < k.size, ¬ (k.brOff ≤ b ∧ b < k.brOff + 4) →
@@ -418,7 +418,7 @@ theorem apart_of_not_inRange {a b : BitVec 64} {n n' : Nat} (hn : 0 < n) (hn' : 
   split <;> omega
 
 /-- A load of `n` bytes is the word there. -/
-theorem eval_load [Kraken.Labels] {env : Env} {r off n v : Nat}
+theorem eval_load [Host] {env : Env} {r off n v : Nat}
     (h : WordAt env.mem0 (env.base r + BitVec.ofNat 64 off) n v) :
     env.load r off n = BitVec.ofNat 64 v := by
   rw [load_eq_wordOf', h.2]
@@ -593,7 +593,7 @@ theorem offRows_of_scratch {k : RowKind} {L : AppendLayout} {m : MachineData} {S
 
 /-- **What a block writes**: a byte that a write covers is in one of the regions the writes go
 to. -/
-theorem written_in [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
+theorem written_in [Host] {env : Env} {S : SState} {m : MachineData}
     (hm : Match env S m) {rs : List Nat} (hw : writesIn rs S = true) {p : BitVec 64}
     (h : Written env S p) : ∃ r ∈ rs, ∃ b sz, env.regions[r]? = some (b, sz) ∧ InRange b sz p := by
   obtain ⟨w, hwm, b, sz, hb, h1, h2⟩ := h
@@ -793,7 +793,7 @@ theorem rowEnv_wf {m : MachineData} {t j pc : Nat}
 /-- **A row step's writes**: where its environment's memory is the loop's, the writes pass `rowOk`
 in the row and go elsewhere only into regions in the scratch stack, the loop's memory gains the
 row. -/
-theorem row_post [Kraken.Labels] {m0 : MachineData} {S s t j pc : Nat} {m m' : MachineData}
+theorem row_post [Host] {m0 : MachineData} {S s t j pc : Nat} {m m' : MachineData}
     {extra : List (BitVec 64 × Nat)} {S' : SState}
     (hm' : Match (rowEnv k L m t j pc extra) S' m') (hwf : (rowEnv k L m t j pc extra).WFRo)
     (he : L.pos t + j < L.pos L.n) (hm : MemAt m0 S (doneTo k L s t j m0.dmem) m.dmem)
@@ -830,7 +830,7 @@ theorem row_post [Kraken.Labels] {m0 : MachineData} {S s t j pc : Nat} {m m' : M
   · exact hs (hrs r hr h4 b sz hb q hin)
 
 /-- **What a row step loads** from the chunk addresses. -/
-theorem rowEnv_loads [Kraken.Labels] {m : MachineData} (hd : AppendEnvAt k L m.dmem) {t j pc : Nat}
+theorem rowEnv_loads [Host] {m : MachineData} (hd : AppendEnvAt k L m.dmem) {t j pc : Nat}
     {extra : List (BitVec 64 × Nat)} (hcf : (L.pos t + j) / 16384 < L.chunks) :
     (rowEnv k L m t j pc extra).load 1 0 8 = L.dp ∧
       (rowEnv k L m t j pc extra).load 1 8 8 = BitVec.ofNat 64 L.chunks ∧
@@ -847,7 +847,7 @@ theorem rowEnv_loads [Kraken.Labels] {m : MachineData} (hd : AppendEnvAt k L m.d
       rw [add_ofNat_zero]; exact hd.chunk _ hcf), ofNat_toNat']
 
 /-- A byte that no region a block writes holds keeps its value. -/
-theorem get?_of_unwritten [Kraken.Labels] {env : Env} {S' : SState} {m' : MachineData}
+theorem get?_of_unwritten [Host] {env : Env} {S' : SState} {m' : MachineData}
     (hm' : Match env S' m') (hwf : env.WFRo) {rs : List Nat} (hwi : writesIn rs S' = true)
     {q : BitVec 64} (hq : ∀ r ∈ rs, ∀ b sz, env.regions[r]? = some (b, sz) → ¬ InRange b sz q) :
     m'.dmem.get? q = env.mem0.get? q :=
@@ -859,7 +859,7 @@ theorem get?_of_unwritten [Kraken.Labels] {env : Env} {S' : SState} {m' : Machin
 
 /-- **A claim that writes only the job's bytes `J` and its stack keeps the runtime's state**, the
 job's bytes and its stack off it: `RtStep` to the same state and lines. -/
-theorem rtStep_of_sameOutside [Kraken.Labels] {rt : Runtime} {σ : RtState} {T : Nat}
+theorem rtStep_of_sameOutside [Host] {rt : Runtime} {σ : RtState} {T : Nat}
     {tbs : Nat → BitVec 64} {off : Nat} {lines : Nat → BitVec 64 × Nat} {J : BitVec 64 → Prop}
     {m m' : MachineData} {S : Nat} (hrt : RtAt rt σ m.dmem)
     (htls : TlsScratch σ T tbs off lines m.dmem)

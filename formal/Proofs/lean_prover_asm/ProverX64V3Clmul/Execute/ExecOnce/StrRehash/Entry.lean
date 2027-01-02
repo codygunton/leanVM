@@ -36,7 +36,7 @@ def ex34 (t : Tab) (nb : BitVec 64) (b : Nat) : List (Nat × BitVec 64) :=
   [(24, BitVec.ofNat 64 t.mask), (48, nb + BitVec.ofNat 64 (24 * b)), (56, BitVec.ofNat 64 (b - 1)), (64, BitVec.ofNat 64 (capOf (b - 1)))]
 
 /-- **The state at `fallible_with_capacity`'s return.** -/
-structure At34 [Kraken.Labels] (S : Nat) (N R W : BitVec 64 → Prop) (ctrl : BitVec 64) (t : Tab) (m0 : MachineData) (nb : BitVec 64)
+structure At34 [Host] (S : Nat) (N R W : BitVec 64 → Prop) (ctrl : BitVec 64) (t : Tab) (m0 : MachineData) (nb : BitVec 64)
     (b : Nat) (m : MachineData) : Prop where
   mid : Mid S N R W ctrl t m0 nb b (ex34 t nb b) (new b) m
   r12 : reg m .r12 = reg m0 .rdi
@@ -44,7 +44,7 @@ structure At34 [Kraken.Labels] (S : Nat) (N R W : BitVec 64 → Prop) (ctrl : Bi
   r15 : reg m .r15 = BitVec.ofNat 64 t.mask
 
 /-- **The state before the loop**: the new table is empty. -/
-structure At45 [Kraken.Labels] (S : Nat) (N R W : BitVec 64 → Prop) (ctrl : BitVec 64) (t : Tab) (m0 : MachineData) (nb : BitVec 64)
+structure At45 [Host] (S : Nat) (N R W : BitVec 64 → Prop) (ctrl : BitVec 64) (t : Tab) (m0 : MachineData) (nb : BitVec 64)
     (b : Nat) (m : MachineData) : Prop where
   mid : Mid S N R W ctrl t m0 nb b (exD t m0 b) (new b) m
   rdi : reg m .rdi = ctrl
@@ -63,7 +63,7 @@ private theorem cap_table : ∀ e : Fin 35, e.val ≠ 1 →
   decide +kernel
 
 section
-variable [Kraken.Labels] {S : Nat} {N R W : BitVec 64 → Prop} {ctrl nb : BitVec 64} {t u : Tab} {mp mu : String → Option Nat}
+variable [Host] {S : Nat} {N R W : BitVec 64 → Prop} {ctrl nb : BitVec 64} {t u : Tab} {mp mu : String → Option Nat}
   {m0 m m1 : MachineData} {b : Nat}
 
 /-- **The full table resizes**, for one more entry. -/
@@ -90,7 +90,7 @@ theorem items_zero (he : Ent S N ctrl t mp R W m0) : t.items = 0 ↔ t.mask = 0 
   unfold capOf at h1
   split at h1 <;> omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The new table has no full bucket. -/
 theorem tabAt_new {d : DataMem} (h : ∀ j < b + 16, d.get? (nb + BitVec.ofNat 64 (24 * b + j)) = some ctrlEmpty) : TabAt N d nb b (new b) where
   ctrlB j hj := h j (by omega)

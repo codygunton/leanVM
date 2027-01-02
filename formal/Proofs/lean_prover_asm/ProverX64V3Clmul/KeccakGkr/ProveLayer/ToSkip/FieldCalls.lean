@@ -44,7 +44,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {d : MachineData} {Si : Nat}
+variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {d : MachineData} {Si : Nat}
 
 /-- Bytes off the callee's stack are apart from it. -/
 theorem LRun.stackApart (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) (hSi : Fits c Si) {a : BitVec 64} {n : Nat} (hn : NoWrap a n) (h0 : 0 < n)
@@ -89,28 +89,28 @@ theorem LRun.frameTables (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) 
   rw [add_add_ofNat]
   exact he.frameOk.1.frame_stack (o := o + i) (show o + i < 74480 by omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- An element's bytes as the field's contracts have them. -/
 theorem ElemAt.bytes {d : DataMem} {p : BitVec 64} {x : E} (h : ElemAt d p x) : BytesAt d p x.toBytes := by
   have h' := Layer.Bind.f192_bytes (e := toF x) h
   rwa [ProverAsm.Model.KeccakGkr.Callees.toE_toF] at h'
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ElemAt.of_bytes {d : DataMem} {p : BitVec 64} {x : E} (h : BytesAt d p x.toBytes) : ElemAt d p x :=
   Layer.Bind.bytes_f192 (e := toF x) (by rwa [ProverAsm.Model.KeccakGkr.Callees.toE_toF])
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem square_image : squareRodata ⊆ proveImageAll.tables := by decide +kernel
-omit [Kraken.Labels] in
+omit [Host] in
 theorem clmul_image : clmulRodata ⊆ proveImageAll.tables := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem powers_image : [(Field.Powers.oneLabel, [1, 0, 0, 0]), (Field.Powers.spillLabel, Field.Powers.spillBytes)] ⊆ proveImageAll.tables := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem rmfe_image : (Layer.MuAt.rmfeLabel, ProverAsm.Statement.KeccakGkr.rmfeBytes) ∈ proveImageAll.tables := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem rmfe_emb : (ProverAsm.Statement.KeccakGkr.rmfeBytes.drop 2048).take 64 = Layer.MuAt.embBytes ∧ ProverAsm.Statement.KeccakGkr.rmfeBytes.length = 2116 ∧ Layer.MuAt.embBytes.length = 64 := by decide +kernel
 
 /-- A table of the linked file as an area that a callee reads, its first `n` bytes. -/

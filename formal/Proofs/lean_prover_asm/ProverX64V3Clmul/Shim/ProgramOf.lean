@@ -68,7 +68,7 @@ theorem Quiet.bind {α β : Type} {m : Dec α} {f : α → Dec β} (hm : Quiet m
     exact ⟨fun s e ↦ (hf a).1 s (hb.symm.trans e), fun v o e ↦ (hf a).2 v o (hb.symm.trans e)⟩
 
 /-- An `Except` part does not end with `ALLOC_FAILED`. -/
-def QuietE {α : Type} (e : Except Nat α) : Prop := ∀ s, e = .error s → s ≠ allocFailed
+@[expose] public def QuietE {α : Type} (e : Except Nat α) : Prop := ∀ s, e = .error s → s ≠ allocFailed
 
 theorem QuietE.pure {α : Type} (v : α) : QuietE (Pure.pure v : Except Nat α) := fun _ h ↦ by cases h
 
@@ -115,7 +115,7 @@ theorem quiet_flags (w : Nat) : QuietE (decodeFlags w) := by
   dsimp only
   repeat' quiet_step
 
-theorem quiet_op (rec : List Nat) : QuietE (decodeOp rec) := by
+public theorem quiet_op (rec : List Nat) : QuietE (decodeOp rec) := by
   unfold decodeOp
   dsimp only
   repeat' first | exact quiet_flags _ | quiet_step

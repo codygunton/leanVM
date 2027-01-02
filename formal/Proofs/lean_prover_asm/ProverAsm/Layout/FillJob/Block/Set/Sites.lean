@@ -51,9 +51,9 @@ theorem rC_cut (s : Nat) : RCut shape (rC s) := ⟨rfl, rfl, rfl, rfl⟩
 theorem loC_cut (s : Nat) : LoCut shape (loC s) := ⟨rfl, rfl, rfl, rfl⟩
 
 section
-variable [Kraken.Labels] {B : Blk}
+variable [Host] {B : Blk}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **Every site's index is below `2^32`**: a field of the row, or the `Op`'s offset. -/
 theorem tf_x_lt {j s : Nat} {g : Nat → BitVec 64} {d : MachineData} (hT : TF B j s g d) (n : Nat) :
     xOf B j n < 2 ^ 32 := by

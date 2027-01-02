@@ -125,24 +125,24 @@ theorem once_cycles_message (K : EprintEnv rt Comes R.Lowers S S0 S1 Sa tb e ke 
 variable {t : Nat → MachineState} {p : Nat}
 
 /-- **The same in one given execution**, from its place `p` at `1721`. -/
-theorem once_prof_ends (ht : Trace t) (K : EprintEnv rt (CallThen t) (fun _ _ _ _ ↦ True) S S0 S1 Sa tb e ke kf ks ka ki)
+theorem once_prof_ends (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp) (K : EprintEnv rt (CallThen t) (fun _ _ _ _ ↦ True) S S0 S1 Sa tb e ke kf ks ka ki)
     (hg : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FmtPad.code kg) (hd : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FmtString.code kd)
     (hp : NativeRustcX64.Placed code k) (hpc : (t p).pc = Host.addrOf (k + 1721)) (h : Site rt S σ tb 128 (t p).data)
     (hT : ConstAt σ S 128 tb (t p).data (addrOf profLabel) (fmtTemplate profPieces)) (hX : TextObj σ S 128 tb (t p).data 112 1 8 (reg (t p).data .rbx) q n) :
     CallEnds rt S σ tb e t p (Host.addrOf (k + 1727)) (rspOf (t p).data - 8#64) :=
-  site_ends ht K (h.shape (by decide) (by decide) (by decide) (by simp [fmtArgCount, profPieces])) (fun x hx ↦ by
+  site_ends ht hbase K (h.shape (by decide) (by decide) (by decide) (by simp [fmtArgCount, profPieces])) (fun x hx ↦ by
     obtain rfl := List.mem_singleton.mp hx
     exact string_argOk K.calls K.writer hg K.stack1 _ _ _ hd) (once_prof_call hp hpc h hT hX)
 
 /-- **The same for the cycles' total**, from its place `p` at `2012`. -/
-theorem once_cycles_ends (ht : Trace t) (K : EprintEnv rt (CallThen t) (fun _ _ _ _ ↦ True) S S0 S1 Sa tb e ke kf ks ka ki)
+theorem once_cycles_ends (ht : Trace t) (hbase : (t 0).data.fsBase = Host.tp) (K : EprintEnv rt (CallThen t) (fun _ _ _ _ ↦ True) S S0 S1 Sa tb e ke kf ks ka ki)
     (hg : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FmtPad.code kg) (hd : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FmtString.code kd)
     (hp : NativeRustcX64.Placed code k) (hpc : (t p).pc = Host.addrOf (k + 2012)) (h : Site rt S σ tb 224 (t p).data)
     (hT : ConstAt σ S 224 tb (t p).data (addrOf cyclesLabel) (fmtTemplate cyclesPieces))
     (ha : WordAt (t p).data.dmem (rspOf (t p).data + BitVec.ofNat 64 88) 8 q.toNat)
     (hn : WordAt (t p).data.dmem (rspOf (t p).data + BitVec.ofNat 64 96) 8 n.toNat) (hb : TextBuf σ S 224 tb (t p).data 208 1 q n) :
     CallEnds rt S σ tb e t p (Host.addrOf (k + 2020)) (rspOf (t p).data - 8#64) :=
-  site_ends ht K (h.shape (by decide) (by decide) (by decide) (by simp [fmtArgCount, cyclesPieces])) (fun x hx ↦ by
+  site_ends ht hbase K (h.shape (by decide) (by decide) (by decide) (by simp [fmtArgCount, cyclesPieces])) (fun x hx ↦ by
     obtain rfl := List.mem_singleton.mp hx
     exact string_argOk K.calls K.writer hg K.stack1 _ _ _ hd) (once_cycles_call hp hpc h hT ha hn hb)
 

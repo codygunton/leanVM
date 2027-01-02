@@ -27,7 +27,7 @@ open ProverAsm.Statement.Commit.X64
 
 section
 variable {cold : Option Nat}
-variable [Kraken.Labels] {S T : Nat} {σ σe : RtState} {pool wp cell tb : BitVec 64} {off n unit : Nat}
+variable [Host] {S T : Nat} {σ σe : RtState} {pool wp cell tb : BitVec 64} {off n unit : Nat}
   {R : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat} {sc : Scratches} {rs : List (BitVec 64 × Nat)}
   {m me mE : MachineData} {d : DataMem}
 
@@ -51,7 +51,7 @@ theorem line_live (hP : PoolAtStart cold σ T pool wp cell sc d) {i : Nat} (hi :
 
 /-! ## The constant -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem gPowers_mem : gPowersTables.head (by decide) ∈ proveImageAll.tables := by
   refine List.mem_append_right _ ?_
   show _ ∈ proveOnlyAll.tables

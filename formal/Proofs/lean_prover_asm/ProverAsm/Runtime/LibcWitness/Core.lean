@@ -21,7 +21,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Mem ProverAsm.Runtime
 public section
 
 /-- An allocation of `n` bytes from `m` that left `d` with the block `q`. -/
-structure AllocOk [Kraken.Labels] (σ : RtState) (m : MachineData) (d : DataMem) (q : BitVec 64) (n : Nat) :
+structure AllocOk [Host] (σ : RtState) (m : MachineData) (d : DataMem) (q : BitVec 64) (n : Nat) :
     Prop where
   inv : ∃ h, HeapInv (grant σ q n) d h
   apart : LiveApart (grant σ q n) d
@@ -48,7 +48,7 @@ theorem KeepR.trans {a b c : MachineData} (h : KeepR a b) (h' : KeepR b c) : Kee
     h.saved.trans h'.saved⟩
 
 /-- A block run from `init []` keeping R8, R9, R10 and RSP and writing nothing. -/
-theorem KeepR.run0 [Kraken.Labels] {st st' : MachineData} {S' : SState}
+theorem KeepR.run0 [Host] {st st' : MachineData} {S' : SState}
     (hm : Match (Env.ofMachine st []) S' st')
     (h8 : S'.reg .r8 = some (.reg .r8)) (h9 : S'.reg .r9 = some (.reg .r9))
     (h10 : S'.reg .r10 = some (.reg .r10)) (hsp : S'.reg .rsp = some (.reg .rsp))
@@ -59,7 +59,7 @@ theorem KeepR.run0 [Kraken.Labels] {st st' : MachineData} {S' : SState}
 
 /-- The block handed out is `Handed`, the caller giving it `G`, in a state that keeps the
 allocation's memory mapped. -/
-theorem AllocOk.handed [Kraken.Labels] {B S : Nat} {σ : RtState} {m : MachineData} {d : DataMem} {q : BitVec 64}
+theorem AllocOk.handed [Host] {B S : Nat} {σ : RtState} {m : MachineData} {d : DataMem} {q : BitVec 64}
     {n : Nat} (h : AllocOk σ m d q n) (hpre : RtPre (wrt B) S σ m) (G : BitVec 64 → Prop)
     {m' : MachineData} (hk : Kept d m'.dmem) :
     Handed S σ (grant σ q n) G m m' q n :=
@@ -86,19 +86,19 @@ theorem not_inRange_of_unm {d : DataMem} {a p : BitVec 64} {n : Nat} (hm : Mappe
 
 /-- **The allocation leaves the hole alone**: it changes only mapped bytes (`AllocOk.unm`), and
 what follows it to `m'` changes no byte unmapped at `m`. -/
-theorem AllocOk.holeKept [Kraken.Labels] {σ : RtState} {m m' : MachineData} {d : DataMem}
+theorem AllocOk.holeKept [Host] {σ : RtState} {m m' : MachineData} {d : DataMem}
     {q : BitVec 64} {n : Nat} (h : AllocOk σ m d q n)
     (hd : ∀ p, (m.dmem.get? p).isNone → m'.dmem.get? p = d.get? p) : HoleKept m m' :=
   fun p _ hu => by rw [hd p hu, h.unm p hu]; exact hu
 
 /-- `AllocOk`'s runtime post. -/
-theorem AllocOk.rtPost [Kraken.Labels] {B S : Nat} {σ : RtState} {m m' : MachineData} {q : BitVec 64} {n : Nat}
+theorem AllocOk.rtPost [Host] {B S : Nat} {σ : RtState} {m m' : MachineData} {q : BitVec 64} {n : Nat}
     (h : AllocOk σ m m'.dmem q n) (hs : Saved m m') (G : BitVec 64 → Prop) :
     RtPost (wrt B) S σ (grant σ q n) G m m' :=
   ⟨savedOff_of_saved hs, h.inv, h.apart, fun p hp => h.same p fun ho => hp (.inl ho), fun _ h' => .inl h'.1, h.got, rfl, rfl⟩
 
 /-- The GOT slots survive a write into the block handed out. -/
-theorem AllocOk.got_frame [Kraken.Labels] {σ : RtState} {m : MachineData} {d d' : DataMem}
+theorem AllocOk.got_frame [Host] {σ : RtState} {m : MachineData} {d d' : DataMem}
     {q : BitVec 64} {n : Nat} (hA : AllocOk σ m d q n)
     (h : ∀ p, ¬ InRange q n p → d'.get? p = d.get? p) : GotSlots (grant σ q n) d' :=
   GotSlots.frame hA.got fun l hl i hi =>
@@ -127,7 +127,7 @@ theorem Walk.resize {d d' : DataMem} {h a x n : Nat} {hs : List Nat} (w : Walk d
       exact .cons (wnum hw (by omega) fun p p1 p2 => he p (by omega)) hle (ih hx')
 
 /-- **`malloc` hands out the start block of a thread that has started**: 17 to 24 bytes at `v + 336`, whose header gets the new size. -/
-theorem reuse_ok [Kraken.Labels] {σ : RtState} {m : MachineData} {d : DataMem} {h v n : Nat} {hs xs : List Nat} (hi : HeapInv σ m.dmem h)
+theorem reuse_ok [Host] {σ : RtState} {m : MachineData} {d : DataMem} {h v n : Nat} {hs xs : List Nat} (hi : HeapInv σ m.dmem h)
     (hla : LiveApart σ m.dmem) (hg : GotSlots σ m.dmem) (hw : Walk m.dmem h heapStart hs) (hv : WordAt m.dmem thrW 8 v)
     (ht1 : σ.tls = wtls v) (ht2 : σ.thr = wthr v) (hM : Made σ m.dmem h v hs xs)
     (ho : ∀ p, σ.own p ↔ InRange bumpW 16 p ∨ (h ≤ p.toNat ∧ p.toNat < heapEnd) ∨ InHdr (xs ++ hs) p)

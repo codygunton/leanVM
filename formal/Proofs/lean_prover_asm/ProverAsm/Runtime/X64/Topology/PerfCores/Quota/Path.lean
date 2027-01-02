@@ -48,7 +48,7 @@ abbrev pW (C P E D Q N : BitVec 64) (ws : List (Nat × BitVec 64)) : List (Nat �
 
 /-- **The path** (capacity `C`, address `P`, length `E`) **and the text** (`D`, `Q`, `N`), the blocks `B` and the words
 `ws` besides. -/
-structure PV [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
+structure PV [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
     (B : List Blk) (ws : List (Nat × BitVec 64)) (d : Nat) (C P E D Q N : BitVec 64) (m : MachineData) : Prop where
   cr : ∃ σ, Cr rt S σ0 tb R m0 d σ (pL C P D Q B) (pW C P E D Q N ws) m
   le : E.toNat ≤ C.toNat
@@ -93,13 +93,13 @@ sym_walk w2367 := run code jumpTargets [526] 2367 frameS
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S' : Nat} {σ0 σ σ' : RtState} {tb : BitVec 64} {R B : List Blk}
+variable [Host] {rt : Runtime} {S S' : Nat} {σ0 σ σ' : RtState} {tb : BitVec 64} {R B : List Blk}
   {m0 m : MachineData} {ws : List (Nat × BitVec 64)} {C P E D Q N : BitVec 64}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ofNat_self (x : BitVec 64) : BitVec.ofNat 64 x.toNat = x := by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem in72 {w : List Nat} (h : ∀ q ∈ ws, q.1 ∈ w) : ∀ q ∈ vecW 72 D Q N ++ ws, q.1 ∈ [72, 80, 88] ++ w :=
     fun q hq ↦ by
   rw [List.mem_append] at hq ⊢
@@ -107,7 +107,7 @@ theorem in72 {w : List Nat} (h : ∀ q ∈ ws, q.1 ∈ w) : ∀ q ∈ vecW 72 D 
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl <;> simp
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem in24 {w : List Nat} (h : ∀ q ∈ ws, q.1 ∈ w) :
     ∀ q ∈ pW C P E D Q N ws, q.1 ∈ [24, 32, 40] ++ ([72, 80, 88] ++ w) :=
     fun q hq ↦ by
@@ -116,16 +116,16 @@ theorem in24 {w : List Nat} (h : ∀ q ∈ ws, q.1 ∈ w) :
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl <;> simp
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem pW_sub {ws' : List (Nat × BitVec 64)} (h : ∀ q ∈ ws', q ∈ ws) :
     ∀ q ∈ pW C P E D Q N ws', q ∈ pW C P E D Q N ws := fun q hq ↦ by
   rw [List.mem_append, List.mem_append] at hq ⊢
   exact hq.imp id (Or.imp id (h q))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mem_path : ∀ b ∈ bufBlk P C.toNat, b ∈ pL C P D Q B := fun _ h ↦ List.mem_append_left _ h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mem_line : ∀ b ∈ bufBlk Q D.toNat, b ∈ pL C P D Q B := fun _ h ↦
   List.mem_append_right _ (List.mem_append_left _ h)
 
@@ -140,7 +140,7 @@ theorem SameB.bytes {L : List Blk} {m1 : MachineData} {d : Nat} {ex : List (Nat 
     ∀ i < c, m1.dmem.get? (P + BitVec.ofNat 64 i) = m.dmem.get? (P + BitVec.ofNat 64 i) := fun _ hi ↦
   h _ (let ⟨b, h1, h2⟩ := hC.in_buf hb hi; ⟨b, hb b h1, h2⟩)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `PathOrd` is of the path's bytes. -/
 theorem pathOrd_eq {d d' : DataMem} {p : BitVec 64} {n : Nat}
     (h : ∀ i < n, d'.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i)) :
@@ -164,14 +164,14 @@ variable [Host] {rt : Runtime} {S S' k j : Nat} {σ0 σ : RtState} {tb : BitVec 
 
 omit [Host] in
 /-- A word of the frame, as a walk reads it. -/
-theorem PV.ld [Kraken.Labels] {d : Nat} {m : MachineData} (h : PV rt S σ0 tb R m0 B ws d C P E D Q N m) {o : Nat}
+theorem PV.ld [Host] {d : Nat} {m : MachineData} (h : PV rt S σ0 tb R m0 B ws d C P E D Q N m) {o : Nat}
     {x : BitVec 64} (hx : (o, x) ∈ pW C P E D Q N ws) {Ws Rs : List Blk} {ret : BitVec 64} :
     (Sym.load 0 o 8).eval (cenv m0 Ws Rs m ret) = x :=
   let ⟨_, hC⟩ := h.cr
   hC.fr.load (List.mem_append_left _ hx)
 
 omit [Host] in
-theorem cenv_reg [Kraken.Labels] {Ws Rs : List Blk} {m : MachineData} {ret : BitVec 64} (r : Reg64) :
+theorem cenv_reg [Host] {Ws Rs : List Blk} {m : MachineData} {ret : BitVec 64} (r : Reg64) :
     (Sym.reg r).eval (cenv m0 Ws Rs m ret) = reg m r := rfl
 
 /-- **A walk** from a state that holds the path and the text. -/
@@ -567,7 +567,7 @@ theorem PV.cpyF (h : PV rt S σ0 tb R m0 B ws 0 C P E D Q N st.data) (hs : Memcp
 
 omit [Host] in
 /-- The pieces that the setup reads of the image are small. -/
-theorem img_lt [Kraken.Labels] {r : BitVec 64 × Nat} (h : r ∈ topoImageReads) : r.2 < 2 ^ 61 := by
+theorem img_lt [Host] {r : BitVec 64 × Nat} (h : r ∈ topoImageReads) : r.2 < 2 ^ 61 := by
   have h1 : ((topoImageOwn ++ topoImageCallees).all fun r ↦ decide (r.2 < 2 ^ 61)) = true := by decide +kernel
   rw [topoImageReads, List.mem_append, List.mem_append, List.mem_map, List.mem_map, List.mem_singleton] at h
   rcases h with (⟨_, -, rfl⟩ | rfl) | ⟨r, hr, rfl⟩
@@ -645,14 +645,14 @@ theorem PV.quota (h : PV rt S σ0 tb R m0 B ws 0 C P E D Q N st.data) (hs : Quot
 
 omit [Host] in
 /-- A capacity's test. -/
-theorem cap_zero [Kraken.Labels] {env : Env} {a : Sym} {x : BitVec 64} (h : a.eval env = x) :
+theorem cap_zero [Host] {env : Env} {a : Sym} {x : BitVec 64} (h : a.eval env = x) :
     (SBool.cmp .eq .W64 a (.lit 0)).eval env = decide (x.toNat = 0) := by
   rw [eq64, h]
   exact decide_eq_decide.mpr ⟨fun h ↦ by rw [h]; rfl, fun h ↦ BitVec.eq_of_toNat_eq h⟩
 
 omit [Host] in
 /-- A `bool` in AL that is not `0` is `1`. -/
-theorem al_one [Kraken.Labels] {env : Env} {a : Sym}
+theorem al_one [Host] {env : Env} {a : Sym}
     (h : (SBool.cmp .eq .W8 (.bin .and .W8 a a) (.lit 0)).eval env = false) (hb : (a.eval env).toNat % 2 ^ 8 ≤ 1) :
     (a.eval env).toNat % 2 ^ 8 = 1 := by
   refine Nat.le_antisymm hb (Nat.one_le_iff_ne_zero.mpr fun h0 ↦ ?_)
@@ -664,7 +664,7 @@ theorem al_one [Kraken.Labels] {env : Env} {a : Sym}
 
 omit [Host] in
 /-- A test with a flag that is `0`. -/
-theorem and_flag [Kraken.Labels] {env : Env} {a x s : Sym} (h : s.eval env = BitVec.ofNat 64 0) :
+theorem and_flag [Host] {env : Env} {a x s : Sym} (h : s.eval env = BitVec.ofNat 64 0) :
     (SBool.cmp .eq .W8 (.bin .and .W8 a (.bin .merge .W8 x s)) (.lit 0)).eval env = true := by
   have e : low .W8 (BinOp.apply .merge .W8 (x.eval env) (s.eval env)) = 0 := by
     rw [h]
@@ -679,7 +679,7 @@ theorem and_flag [Kraken.Labels] {env : Env} {a x s : Sym} (h : s.eval env = Bit
 
 omit [Host] in
 /-- A test with a flag that is `1`. -/
-theorem or_flag [Kraken.Labels] {env : Env} {a x s : Sym} (h : s.eval env = BitVec.ofNat 64 1) :
+theorem or_flag [Host] {env : Env} {a x s : Sym} (h : s.eval env = BitVec.ofNat 64 1) :
     (SBool.cmp .eq .W8 (.bin .or .W8 a (.bin .merge .W8 x s)) (.lit 0)).eval env = false := by
   have e : low .W8 (BinOp.apply .merge .W8 (x.eval env) (s.eval env)) = low .W8 (BitVec.ofNat 64 1) := by
     rw [h]
@@ -698,7 +698,7 @@ theorem or_flag [Kraken.Labels] {env : Env} {a x s : Sym} (h : s.eval env = BitV
 
 omit [Host] in
 /-- Two words whose high halves are `0`. -/
-theorem high_zero [Kraken.Labels] {env : Env} {a b : Sym}
+theorem high_zero [Host] {env : Env} {a b : Sym}
     (h : (SBool.cmp .eq .W64 (.bin .shr .W64 (.bin .or .W64 a b) (.lit 32)) (.lit 0)).eval env = true) :
     (a.eval env).toNat < 2 ^ 32 ∧ (b.eval env).toNat < 2 ^ 32 := by
   have h1 := of_decide_eq_true (eq64.symm.trans h)

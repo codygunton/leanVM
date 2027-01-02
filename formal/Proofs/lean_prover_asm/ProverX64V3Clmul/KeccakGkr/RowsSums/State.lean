@@ -18,7 +18,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime 
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The claim's rows below row `N` hold their values. -/
 def RowsTo (x : Cx) (d : DataMem) (N : Nat) : Prop := ∀ p, RowsB x.E x.n p → 96 * (rowChunk * x.c.start) ≤ (p - x.E.rowsP).toNat →
@@ -85,7 +85,7 @@ theorem in_of {a : BitVec 64} {m i : Nat} (h : NoWrap a m) (hi : i < m) : InRang
   inRange_ofNat hi (by unfold NoWrap at h; omega)
 
 /-- An object that the closure reads. -/
-theorem obj_of [Kraken.Labels] {a : BitVec 64} {m : Nat} (h : NoWrap a m) (h0 : 0 < m) (hR : ∀ q, InRange a m q → x.R q) : Obj x a m :=
+theorem obj_of [Host] {a : BitVec 64} {m : Nat} (h : NoWrap a m) (h0 : 0 < m) (hR : ∀ q, InRange a m q → x.R q) : Obj x a m :=
   ⟨h, h0, fun _ hi ↦ .inl (hR _ (in_of h hi))⟩
 
 /-- An object's part. -/
@@ -96,7 +96,7 @@ theorem noWrap_sub {a : BitVec 64} {m o m' : Nat} (h : NoWrap a m) (hs : o + m' 
   exact ⟨by omega, e⟩
 
 /-- The slot is the claim's own. -/
-theorem Good.slotW [Kraken.Labels] (h : Good x) : WObj x x.sl 104 := by
+theorem Good.slotW [Host] (h : Good x) : WObj x x.sl 104 := by
   have hn := h.geo.slotsN
   have hw := h.w
   have h1 : 128 * x.c.worker + 104 ≤ 128 * x.T := by omega
@@ -126,7 +126,7 @@ theorem accAt_succ {t : Nat} (h : x.c.start ≤ t) : accAt x (t + 1) = pairAt x 
   rfl
 
 /-- **The claim's end.** -/
-theorem claim_end [Kraken.Labels] (h : Good x) (hR : RowsTo x d (min (rowChunk * x.c.stop) x.n)) {v : BitVec 64} (ht : Tag x v)
+theorem claim_end [Host] (h : Good x) (hR : RowsTo x d (min (rowChunk * x.c.stop) x.n)) {v : BitVec 64} (ht : Tag x v)
     (hS : SlotIs x d v (accAt x x.c.stop)) {q : BitVec 64} (hq : x.Own q) : d.get? q = (rsEff x.E x.T x.src.row x.n x.c x.m0.dmem).get? q := by
   classical
   have hrow := h.geo.rowsN

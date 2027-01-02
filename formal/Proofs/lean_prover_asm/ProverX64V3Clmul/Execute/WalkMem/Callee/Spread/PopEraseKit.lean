@@ -38,12 +38,12 @@ theorem bucket_eq_base (h : MemHdrs) {I : Nat} (hI : I ≤ h.t.mask) :
   sub_eq_base_add h.ctrl (by omega)
 
 /-- **A byte no write of a leaf covers**: each write's bytes miss it. -/
-theorem not_written [Kraken.Labels] {env : Env} {S : SState} {a : BitVec 64}
+theorem not_written [Host] {env : Env} {S : SState} {a : BitVec 64}
     (h : ∀ w ∈ S.mem, ∀ b sz, env.regions[w.r]? = some (b, sz) →
       ¬ InRange (b + BitVec.ofNat 64 w.off) w.n a) : ¬ Written env S a :=
   fun ⟨w, hw, b, sz, hb, h1, h2⟩ ↦ h w hw b sz hb (inRange_add h1 h2)
 
-variable [Kraken.Labels] {c : SCtx} {s : St} {tmp : List Region} {m : MachineData}
+variable [Host] {c : SCtx} {s : St} {tmp : List Region} {m : MachineData}
 
 /-- **The table's bytes apart from `v`.** -/
 theorem SInv.table_vapart (h : SInv c s tmp m) (hP : c.Pre) (hm0 : s.hm.t.mask ≠ 0) {o k : Nat}

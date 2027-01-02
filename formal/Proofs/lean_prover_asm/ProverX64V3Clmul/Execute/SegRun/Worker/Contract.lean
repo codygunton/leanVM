@@ -137,7 +137,7 @@ def WalkT (m : MachineData) (bl : List Region) (g : Segment) (pg : Nat → BitVe
   WalkW m bl g pg n p ∨ InRange pgt (8 * n) p ∨ ∃ i < n, InRange (pg i) (cellBytes * pageCells) p
 
 /-- The jump tables' regions, `4` bytes an entry. -/
-def segJtRegions [Kraken.Labels] : List Region :=
+def segJtRegions [Host] : List Region :=
   [(addrOf (segJtLabel 0), 4 * (segJtTargets 0).length),
     (addrOf (segJtLabel 1), 4 * (segJtTargets 1).length)]
 
@@ -172,7 +172,7 @@ Keccak steps, R9 the stop (`StopAt`); the objects hold `x` (`ObjsAt`) and own th
 `TABLE` (`roOff`); what it writes (`WalkW`) is data memory
 that does not wrap, apart from the stack, the runtime's memory, its GOT slots, the shared reads and
 the cells it only reads, and the objects and blocks are pairwise apart. -/
-structure SegWalkPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S : Nat)
+structure SegWalkPre [Host] {T : Type} (K : WalkKit T) (rt : Runtime) (S : Nat)
     (σ : RtState) (plan : Plan) (x : WalkState T × SegOut) (stop : Stop) (pg : Nat → BitVec 64)
     (pgt ga : BitVec 64) (n : Nat) (bl : List Region) (m : MachineData) : Prop where
   rt : RtPre rt S σ m
@@ -340,7 +340,7 @@ one handed out; `TABLE` from its state `tb` at the entry to `tb'`, `tn` its new 
 `RowSet` holding the walk's rows (`RowsRan`) and its bytecode counts as many as at the entry, or an
 error owning `eb` (`ErrAt`); either way the segment's own cells hold the end's memory's (after an error,
 those of the state the walk stopped in); the hole left alone (`HoleKept`). -/
-def SegWalkPost [Kraken.Labels] {T : Type} [GPowTable T] [SharedGPowTable T] (K : WalkKit T)
+def SegWalkPost [Host] {T : Type} [GPowTable T] [SharedGPowTable T] (K : WalkKit T)
     (rt : Runtime) (S : Nat) (σ : RtState) (plan : Plan) (x : WalkState T × SegOut) (stop : Stop)
     (pg : Nat → BitVec 64) (pgt ga : BitVec 64) (n : Nat) (bl : List Region)
     (m m' : MachineData) : Prop :=
@@ -380,7 +380,7 @@ def SegWalkSpec [Host] {T : Type} [GPowTable T] [SharedGPowTable T] (K : WalkKit
 are data memory, do not wrap around and are apart from the runtime's GOT slots, none of them the
 runtime's, on the call's stack or in a block; no byte of a block is on the call's stack. The drop's
 pushes and `free` then change none of the headers it still reads. -/
-def OutPlace [Kraken.Labels] (σ : RtState) (m : MachineData) (S : Nat) (bl : List Region) : Prop :=
+def OutPlace [Host] (σ : RtState) (m : MachineData) (S : Nat) (bl : List Region) : Prop :=
   Mapped m.dmem (reg m .rdi) outBytes ∧ NoWrap (reg m .rdi) outBytes ∧
     GotApart (reg m .rdi) outBytes ∧
     (∀ p, InRange (reg m .rdi) outBytes p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧ ¬ InRegions bl p) ∧
@@ -469,7 +469,7 @@ def workerConsts : List (Label × List UInt8) :=
 /-- The regions the worker reads outside its frame: the environment's words, the bounds, the
 prediction and its `Vec`s, the page pointers, `par_lo`, the streams and the counts' `Vec`s,
 `emptyTable` and the constants (`workerConsts`). -/
-def workerReads [Kraken.Labels] {T : Type} (s : WalkState T) (p : Prediction Arg) (bs : List Nat) (E : WorkerEnv)
+def workerReads [Host] {T : Type} (s : WalkState T) (p : Prediction Arg) (bs : List Nat) (E : WorkerEnv)
     (hc hd ha hp hs : VecHdr) (n : Nat) : List Region :=
   [(E.env, 8), (E.mc, 16), (E.op, 8), (E.dc, 72), (E.bp, 8 * bs.length),
     (E.pr, predBytes), (hc.ptr, 8 * p.at2.cursors.length), (hd.ptr, 8 * p.dcur.length),
@@ -479,7 +479,7 @@ def workerReads [Kraken.Labels] {T : Type} (s : WalkState T) (p : Prediction Arg
 
 /-- The bytes the worker reads outside its frame and the heap blocks it allocates: `workerReads`,
 the shared reads, and every cell a segment reads but does not own. -/
-def WorkerR [Kraken.Labels] {T : Type} (K : WalkKit T) (s : WalkState T) (p : Prediction Arg) (bs : List Nat)
+def WorkerR [Host] {T : Type} (K : WalkKit T) (s : WalkState T) (p : Prediction Arg) (bs : List Nat)
     (E : WorkerEnv) (hc hd ha hp hs : VecHdr) (lo hi : Nat) (pg : Nat → BitVec 64) (n : Nat)
     (q : BitVec 64) : Prop :=
   InRegions (workerReads s p bs E hc hd ha hp hs n) q ∨ K.reads q ∨
@@ -515,7 +515,7 @@ bounds `bs` from the run `s` (at the first segment's start), on the plan `plan`:
   the stack, the runtime's memory and its GOT slots; a segment's
   own cells apart from the slots and from the other segments' own cells; the call's slots
   (`lo..hi`) ending below `2 ^ 64` (the outputs' block is live: `LiveMapped`). -/
-structure WorkerPre [Kraken.Labels] {T : Type} (K : WalkKit T) (rt : Runtime) (S : Nat)
+structure WorkerPre [Host] {T : Type} (K : WalkKit T) (rt : Runtime) (S : Nat)
     (σ : RtState) (plan : Plan) (s : WalkState T) (p : Prediction Arg) (bs : List Nat) (E : WorkerEnv)
     (hc hd ha hp hs hcv : VecHdr) (es : Nat → BitVec 64 × Nat) (pcs : Nat)
     (pg : Nat → BitVec 64) (n : Nat) (m : MachineData) : Prop where
@@ -769,7 +769,7 @@ clear; each block live at the end that was not live at the entry was handed out 
 entry (`Handed`, nothing given: `Fr.RtNow.handed`). The hole is
 left alone (`HoleKept m m'`: `Fr.RtNow.hole` at the return). The outputs' blocks are pairwise apart,
 within an output and between two (the merge drops them output by output). -/
-def WorkerPost [Kraken.Labels] {T : Type} [GPowTable T] [SharedGPowTable T] (K : WalkKit T)
+def WorkerPost [Host] {T : Type} [GPowTable T] [SharedGPowTable T] (K : WalkKit T)
     (rt : Runtime) (S : Nat) (σ : RtState) (plan : Plan) (s : WalkState T) (p : Prediction Arg)
     (bs : List Nat) (E : WorkerEnv) (pg : Nat → BitVec 64) (n : Nat) (m m' : MachineData) :
     Prop :=

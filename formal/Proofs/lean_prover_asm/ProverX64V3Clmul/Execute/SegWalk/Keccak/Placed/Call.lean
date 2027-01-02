@@ -36,7 +36,7 @@ open ProverX64V3Clmul.KeccakGkr (not_inRange_of_apart' isNone_of_kept not_isNone
 
 public section
 
-variable [Kraken.Labels] {σ σ' : RtState} {sa : BitVec 64} {h : SegHdrs} {s : SegMem GPow}
+variable [Host] {σ σ' : RtState} {sa : BitVec 64} {h : SegHdrs} {s : SegMem GPow}
   {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr} {tb : Option GPowHdr}
 
 /-- **The machine under a runtime that keeps the machine's blocks live** (its tables', its g-power
@@ -70,7 +70,7 @@ theorem SegHeld.of_rt' {d : DataMem} (H : SegHeld σ d sa h s pg pgt ga n gh tb)
       rw [List.mem_singleton.1 hr] at hin
       exact h3 p ⟨_, List.mem_singleton_self _, hin⟩ (hown p (.inr (.inr ⟨c, hc, hin⟩)) ho) }
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A block handed out of the runtime's or unmapped memory is apart from a region** of mapped
 bytes the runtime did not own. -/
 theorem apart_of_handed {S : Nat} {m m' : MachineData} {b x : Region}

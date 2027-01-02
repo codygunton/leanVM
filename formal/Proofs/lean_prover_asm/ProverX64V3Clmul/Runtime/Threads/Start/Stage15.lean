@@ -15,7 +15,7 @@ namespace ProverAsm.Threads.Start
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64
 
 /-- The image's words are kept after the box's free. -/
-theorem image_kept [Kraken.Labels] {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64} {nl num : Nat}
+theorem image_kept [Host] {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64} {nl num : Nat}
     {q : BitVec 64} (h : StartImage q) : StartKept L i box tp dp p wp np nl num q :=
   .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr h)))))))
 

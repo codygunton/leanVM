@@ -77,7 +77,7 @@ def SwapRegs (m : MachineData) : Prop :=
   reg m .r15 = rspOf m + 992#64 ∧ reg m .r12 = rspOf m + 928#64 ∧ reg m .r13 = rspOf m + 896#64
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-! ## `FcSliceSpec`: the input state sliced (`150 → 653`) -/
 
@@ -123,7 +123,7 @@ end
 def FcSliceSpec [Host] (rt : Runtime) (k : Nat) : Prop := CodeRangeIn rt k 150 653 FcSliceIn FcSlicePre FcSlicePost
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-! ## `FcLinearSpec`: `linear` into `u` (`725 → 730`) -/
 
@@ -169,7 +169,7 @@ end
 def FcLinearSpec [Host] (rt : Runtime) (k : Nat) : Prop := CodeRangeIn rt k 725 730 FcLinearIn FcLinearPre FcLinearPost
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-! ## `FcChiSpec`: χ and ι (`774 → 853`) -/
 

@@ -33,7 +33,7 @@ open ProverX64V3Clmul.Runtime (wroteAt wroteAt_get)
 @[expose] public section
 
 /-- **The stop's 24 bytes at the frame's `88`**, at a call from `d` whose callee owns the blocks `bl`. -/
-def StopFree [Kraken.Labels] (c : Call) (d : MachineData) (bl : List Region) : Prop :=
+def StopFree [Host] (c : Call) (d : MachineData) (bl : List Region) : Prop :=
   Mapped d.dmem (c.fr.base + 88#64) 24 ∧ NoWrap (c.fr.base + 88#64) 24 ∧
     ∀ a, InRange (c.fr.base + 88#64) 24 a → ¬ WalkW d bl a ∧ ¬ scratchRet d c.S a
 

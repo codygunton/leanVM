@@ -31,7 +31,7 @@ open ProverAsm.Commit.X64 (toNat_sub_ofNat wfro_of)
 /-- **The outer memory of the code that does not dispatch**: `Out` with a pool of no thread. The runtime's memory at the
 entry, the stack below the frame and, but the start's regions, the `ProverState`'s regions and what was not data memory.
 -/
-abbrev Quiet [Kraken.Labels] (σ0 : RtState) (S : Nat) (a : BalanceArgs) (m0 : MachineData) : BitVec 64 → Prop :=
+abbrev Quiet [Host] (σ0 : RtState) (S : Nat) (a : BalanceArgs) (m0 : MachineData) : BitVec 64 → Prop :=
   Out σ0 S 0#64 0#64 0 ⟨fun _ ↦ 0#64, 0, fun _ ↦ (0#64, 0)⟩ a m0
 
 /-- **The function left alone what it must** since the entry: the hole (`HoleKept`), and each new live block lies in
@@ -44,7 +44,7 @@ def PsKept (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (σ : RtState) (
   (∀ b ∈ σ0.live, b ∈ σ.live) ∧ (∀ p, InRegions (psRegs m0 a) p → d.dmem.get? p = m0.dmem.get? p) ∧ Fresh σ0 m0 σ d
 
 /-- **A leaf leaves the hole alone**: it writes only bytes of its regions, which are data memory. -/
-theorem leaf_hole [Kraken.Labels] {env : Env} {Sy : SState} {d d' : MachineData} (hm : Match env Sy d')
+theorem leaf_hole [Host] {env : Env} {Sy : SState} {d d' : MachineData} (hm : Match env Sy d')
     (hwf : env.WFRo) (hd : env.mem0 = d.dmem) : HoleKept d d' := by
   intro p _ hn
   rw [← hd] at hn
@@ -55,14 +55,14 @@ theorem leaf_hole [Kraken.Labels] {env : Env} {Sy : SState} {d d' : MachineData}
   cases this
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData}
 
 /-- **An input's byte**: in none of the stack arguments, the result and the `ProverState`'s regions, none of the
 runtime's, off the stack, data memory. -/
 theorem pre_input (h : BalanceInputs rt S σ0 a m0) {p : BitVec 64} (hp : a.inputs p) :
     ¬InRegions (preRs m0 a) p ∧ ¬σ0.own p ∧ ¬scratchRet m0 S p ∧ (m0.dmem.get? p).isSome := h.apart p hp
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- No byte is in the scratches of no thread. -/
 theorem no_scratch {sc : Scratches} {p : BitVec 64} : ¬InRegions (sc.regions 0) p := fun ⟨_, hr, _⟩ ↦ by
   simp [Scratches.regions] at hr
@@ -144,12 +144,12 @@ theorem rtAt_entry (h : BalanceEntry rt S σ0 a m0) (hi : rt.Inv σ0 m0.dmem) : 
   ⟨hi, ⟨(pre_rt h).2.2.1, (pre_rt h).2.2.2.2.1, rfl, rfl⟩,
       fun _ h => .inl h⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `PsKept` at the entry. -/
 theorem psKept_entry : PsKept σ0 m0 a σ0 m0 :=
   ⟨fun _ h => h, fun _ _ => rfl, HoleKept.refl _, fun _ hb hn => absurd hb hn⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **`PsKept` across a change of memory** outside the `ProverState` that leaves the hole alone, the live blocks kept
 and each other one new. -/
 theorem PsKept.frame {σ σ' : RtState} {d d' : MachineData} (hk : PsKept σ0 m0 a σ d)
@@ -313,8 +313,8 @@ theorem rt_call_eff (h : BalanceEntry rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
   · exact hGr r b n hr i hi hc
 
 /-- **The runtime across a leaf that writes only the frame below the return address.** -/
-theorem rtAt_leaf (h : BalanceEntry rt S σ0 a m0) (hS : fsz ≤ S)
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) H c P g st (rtRel σ0.own)) (h0 : c.rs[0]? = some (17, fsz + 72)) {Sy : SState}
+theorem rtAt_leaf {rel : Option (BitVec 64 → Prop)} (h : BalanceEntry rt S σ0 a m0) (hS : fsz ≤ S)
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) H c P g st rel) (h0 : c.rs[0]? = some (17, fsz + 72)) {Sy : SState}
     {st' : MachineState} (hm : Match (c.envAt k g st.data) Sy st'.data) (hw : writesWithin Sy [(0, 0, fsz)] = true)
     {σ : RtState} (hrt : RtAt rt σ0 m0 σ st.data) : RtAt rt σ0 m0 σ st'.data :=
   hrt.frame (hm.sameOutside_within hA.wf hw) (hm.kept_ro hA.wf)
@@ -324,8 +324,8 @@ theorem rtAt_leaf (h : BalanceEntry rt S σ0 a m0) (hS : fsz ≤ S)
     fun l hl i hi hp => (pre_rt h).2.2.2.2.2 l hl i hi (frame_lim h hS hA h0 hp).1
 
 /-- **A byte off the entry's stack is kept by a leaf** that writes only the frame below the return address. -/
-theorem leaf_kept (h : BalanceEntry rt S σ0 a m0) (hS : fsz ≤ S)
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) H c P g st (rtRel σ0.own)) (h0 : c.rs[0]? = some (17, fsz + 72))
+theorem leaf_kept {rel : Option (BitVec 64 → Prop)} (h : BalanceEntry rt S σ0 a m0) (hS : fsz ≤ S)
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) H c P g st rel) (h0 : c.rs[0]? = some (17, fsz + 72))
     {Sy : SState} {st1 : MachineState} (hm : Match (c.envAt k g st.data) Sy st1.data)
     (hw : writesWithin Sy [(0, 0, fsz)] = true) {p : BitVec 64} (hret : ¬scratchRet m0 S p) :
     st1.data.dmem.get? p = st.data.dmem.get? p :=
@@ -334,8 +334,8 @@ theorem leaf_kept (h : BalanceEntry rt S σ0 a m0) (hS : fsz ≤ S)
 /-- **A byte is as at the entry** at a cut whose regions begin with the start's and whose dirty ranges lie in the
 frame, the result or a born region, when it is neither the stack arguments' nor the result's, none of the runtime's,
 off the stack, not outer memory and data memory at the entry. -/
-theorem byte_kept (h : BalanceEntry rt S σ0 a m0) (hS : fsz ≤ S)
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) {rest : List (Nat × Nat)}
+theorem byte_kept {rel : Option (BitVec 64 → Prop)} (h : BalanceEntry rt S σ0 a m0) (hS : fsz ≤ S)
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c P g st rel) {rest : List (Nat × Nat)}
     (hrs : c.rs = rsF ++ rest) (hl : c.labels = labsF)
     (hd : ∀ q ∈ c.dirty, (q.1 = 0 ∧ q.2.2 ≤ fsz + 72) ∨ (q.1 = 1 ∧ q.2.2 ≤ 120) ∨
       (q.1 ∈ c.born ∧ ∃ j n, c.rs[q.1]? = some (j, n) ∧ q.2.2 ≤ n)) {p : BitVec 64}
@@ -392,8 +392,8 @@ theorem byte_kept (h : BalanceEntry rt S σ0 a m0) (hS : fsz ≤ S)
 
 /-- **An input is as at the entry** at a cut whose regions begin with the start's and whose dirty ranges lie in the
 frame, the result or a born region: the inputs are none of these, of the heap part, nor outer memory. -/
-theorem input_kept (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S)
-    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) {rest : List (Nat × Nat)}
+theorem input_kept {rel : Option (BitVec 64 → Prop)} (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S)
+    (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c P g st rel) {rest : List (Nat × Nat)}
     (hrs : c.rs = rsF ++ rest) (hl : c.labels = labsF)
     (hd : ∀ q ∈ c.dirty, (q.1 = 0 ∧ q.2.2 ≤ fsz + 72) ∨ (q.1 = 1 ∧ q.2.2 ≤ 120) ∨
       (q.1 ∈ c.born ∧ ∃ j n, c.rs[q.1]? = some (j, n) ∧ q.2.2 ≤ n)) {p : BitVec 64} (hp : a.inputs p) :

@@ -100,7 +100,7 @@ theorem ProbeAt.of_same (h : ProbeAt E F sa vp ctrl t c st0) (hs : Same st0 st) 
 /-! ## Leaves -/
 
 /-- A leaf without writes that keeps the probe's registers and XMM0. -/
-theorem leaf_sameP [Kraken.Labels] {rs : List (BitVec 64 × Nat)} {ro : List Nat} {S : SState}
+theorem leaf_sameP [Host] {rs : List (BitVec 64 × Nat)} {ro : List Nat} {S : SState}
     {ks : List Reg64} {vr : List (RegMm × List Sym)} {rv : List (Reg64 × Sym)} {st' : MachineData}
     (hwf : (senv F sa vp st rs ro).WFRo)
     (O : OkAt (senv F sa vp st rs ro) true 8 ks vr rv [] S st') (hrsp : rspOf st = F + 8#64)
@@ -110,7 +110,7 @@ theorem leaf_sameP [Kraken.Labels] {rs : List (BitVec 64 × Nat)} {ro : List Nat
     fun r hr ↦ O.ks r (hks r hr), Links.lanes_of_xL (O.vr _ h0), O.hm.df⟩
 
 /-- The bucket's end, `ctrl - 32 I`. -/
-theorem eval_bucketEnd [Kraken.Labels] {env : Env} {I : Nat} (hrax : env.regs .rax = ctrl)
+theorem eval_bucketEnd [Host] {env : Env} {I : Nat} (hrax : env.regs .rax = ctrl)
     (h : bucketIdx.eval env = BitVec.ofNat 64 I) :
     bucketEnd.eval env = ctrl - BitVec.ofNat 64 (32 * I) := by
   simp only [bucketEnd, Sym.eval, BinOp.apply, low_W64, ext_W64, h, hrax]
@@ -122,7 +122,7 @@ theorem eval_bucketEnd [Kraken.Labels] {env : Env} {I : Nat} (hrax : env.regs .r
   rw [Nat.mul_comm]
 
 /-- An `EMPTY` mask's test. -/
-theorem mask_test [Kraken.Labels] {env : Env} {M : Sym} {b : Bool} (hM : (M.eval env).toNat < 2 ^ 16)
+theorem mask_test [Host] {env : Env} {M : Sym} {b : Bool} (hM : (M.eval env).toNat < 2 ^ 16)
     (h : (zeroOf M).not.eval env = b) : (M.eval env).toNat = 0 ↔ b = false := by
   simp only [SBool.eval] at h
   rw [eval_zeroOf hM] at h

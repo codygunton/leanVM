@@ -135,13 +135,13 @@ theorem headEnv_written {S : SState} (hS : S.mem = [⟨0, 0, 8, .retAddr⟩]) {q
 end
 
 /-- The 8-byte word `x` read by a load at `base r + o`. -/
-theorem load_word [Kraken.Labels] {env : Env} {rr o : Nat} {x : BitVec 64} {v : Nat}
+theorem load_word [Host] {env : Env} {rr o : Nat} {x : BitVec 64} {v : Nat}
     (hb : env.base rr + BitVec.ofNat 64 o = x) (hw : WordAt env.mem0 x 8 v) :
     (Sym.load rr o 8).eval env = BitVec.ofNat 64 v := by
   simp only [Sym.eval]
   rw [load_eq_wordOf, hb, hw.2]
 
-theorem load_ptr [Kraken.Labels] {env : Env} {rr o : Nat} {x v : BitVec 64}
+theorem load_ptr [Host] {env : Env} {rr o : Nat} {x v : BitVec 64}
     (hb : env.base rr + BitVec.ofNat 64 o = x) (hw : WordAt env.mem0 x 8 v.toNat) :
     (Sym.load rr o 8).eval env = v := by
   rw [load_word hb hw, BitVec.ofNat_toNat, BitVec.setWidth_eq]
@@ -172,7 +172,7 @@ theorem cmp_eq_ofNat {u v : Nat} (hu : u < 2 ^ 64) (hv : v < 2 ^ 64) :
     simp [CmpOp.apply, hne, h]
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem ev_bin (op : BinOp) (w : Width) (x y : Sym) :
     (Sym.bin op w x y).eval env = op.apply w (x.eval env) (y.eval env) := rfl

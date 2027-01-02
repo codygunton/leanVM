@@ -30,14 +30,14 @@ open ProverAsm.Contract.Prove.EntryImage
 /-- **The read-only image is none of the runtime's memory**: no byte that `I` fixes is owned by the runtime, in a live heap block, or in the memory `M` that
 an earlier
 call's pool keeps. -/
-def RoApart [Kraken.Labels] (I : Image) (σ : RtState) (M : BitVec 64 → Prop) : Prop :=
+def RoApart [Host] (I : Image) (σ : RtState) (M : BitVec 64 → Prop) : Prop :=
   ∀ q, InRegions I.fixed q → ¬ σ.own q ∧ (∀ b ∈ σ.live, ¬ InRange b.1 b.2 q) ∧ ¬ M q
 
 end
 
 public section
 
-variable [Kraken.Labels] {I : Image} {Z M : BitVec 64 → Prop} {σ : RtState} {m : MachineData} {tb : BitVec 64} {off n unit cap : Nat} {R : BitVec 64 → Prop}
+variable [Host] {I : Image} {Z M : BitVec 64 → Prop} {σ : RtState} {m : MachineData} {tb : BitVec 64} {off n unit cap : Nat} {R : BitVec 64 → Prop}
   {buf : BitVec 64}
 
 /-- **What `off` asks of `σ`, exactly.** `C`: the call's own bytes that it may write (its stack and objects); `M`: the pool's memory. -/

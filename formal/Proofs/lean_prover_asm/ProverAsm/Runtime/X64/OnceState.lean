@@ -41,7 +41,7 @@ def onceStateAt (m : MachineData) : BitVec 64 := rspOf m - 72#64
 
 /-- **Where `Once::call` calls the closure**, with the state it hands over: `OnceCallback`, RSI the
 `OnceState`, its word `0` (complete), and RSP `112` below the entry's, as the pinned code has it. -/
-def OnceStateCallback [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m1 : MachineData) : Prop :=
+def OnceStateCallback [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m m1 : MachineData) : Prop :=
   OnceCallback rt S σ m m1 ∧ reg m1 .rsi = onceStateAt m ∧ WordAt m1.dmem (onceStateAt m) 4 0 ∧
     rspOf m1 = rspOf m - 112#64
 
@@ -54,7 +54,7 @@ def OnceStateReturn (σ : RtState) (w : Nat) (m m1 m2 : MachineData) : Prop :=
     WordAt m2.dmem (onceStateAt m) 4 w ∧ HoleKept m1 m2
 
 /-- **`Once::call`'s return**: `OncePost`, the `Once` word ending as the state's word `w`. -/
-def OnceStatePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState)
+def OnceStatePost [Host] (rt : Runtime) (S : Nat) (σ : RtState)
     (Q : MachineData → MachineData → MachineData → Prop) (m m' : MachineData) : Prop :=
   SavedOff σ.own m m' ∧ m'.df = false ∧
     (WordAt m.dmem (reg m .rdi) 4 3 → ∃ m1 m2 w, OnceStateCallback rt S σ m m1 ∧

@@ -94,7 +94,7 @@ theorem ev_step (c : SBool) :
 end
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem ev_mul (a b : Sym) : (Sym.bin .mul .W64 a b).eval E = a.eval E * b.eval E := by
   show BinOp.apply .mul .W64 (a.eval E) (b.eval E) = _
@@ -154,7 +154,7 @@ section
 variable {β : Type} {At : DataMem → BitVec 64 → β → Prop} {sz : Nat}
 
 /-- **An element by its bytes**: each byte at `a` that of the element at byte `o'` of region `r'`, word by word. -/
-theorem copy_bytes [Kraken.Labels] (hmv : Moves At sz) (hmap : ElemMapped At sz) {E : Env} {d : DataMem}
+theorem copy_bytes [Host] (hmv : Moves At sz) (hmap : ElemMapped At sz) {E : Env} {d : DataMem}
     {a : BitVec 64} {r' o' : Nat}
     (hb : ∀ i < sz, d.get? (a + BitVec.ofNat 64 i) = some (byteOf (E.load r' (o' + 8 * (i / 8)) 8) (i % 8)))
     {x : β} (hx : At E.mem0 (E.base r' + BitVec.ofNat 64 o') x) : At d a x := by
@@ -169,7 +169,7 @@ theorem copy_bytes [Kraken.Labels] (hmv : Moves At sz) (hmap : ElemMapped At sz)
 
 /-- **An element copied word by word**: region `r`'s bytes `[o, o + sz)` after a leaf are the words its writes give,
 each word `w` the load of word `w` of an element at byte `o'` of region `r'`. -/
-theorem copy_elem [Kraken.Labels] (hmv : Moves At sz) (hmap : ElemMapped At sz) (h8 : sz % 8 = 0) {E : Env}
+theorem copy_elem [Host] (hmv : Moves At sz) (hmap : ElemMapped At sz) (h8 : sz % 8 = 0) {E : Env}
     {Sy : SState} {d : MachineData} (hm : Match E Sy d) {r r' o o' n : Nat} {b : BitVec 64}
     (hr : E.regions[r]? = some (b, n)) (ho : o + sz ≤ n)
     (hw : ∀ w < sz / 8, ∃ v : Sym, (∀ t < 8, findWrite r (o + 8 * w + t) Sy.mem = some (v, t)) ∧
@@ -198,7 +198,7 @@ theorem put_bytes [Kraken.Labels] {E : Env} {Sy : SState} {d : MachineData} (hm 
 
 /-- **An element a leaf stores**: its words `src`, each the load of a word of an element at byte `o'` of region
 `r'`. -/
-theorem put_elem [Kraken.Labels] (hmv : Moves At sz) (hmap : ElemMapped At sz) {E : Env} {Sy : SState}
+theorem put_elem [Host] (hmv : Moves At sz) (hmap : ElemMapped At sz) {E : Env} {Sy : SState}
     {d : MachineData} (hm : Match E Sy d) {r o n : Nat} {b : BitVec 64} (hr : E.regions[r]? = some (b, n))
     {src : Nat → Sym} (hc : cpB Sy r o sz src = true) (hon : o + sz ≤ n) {r' o' : Nat}
     (hsrc : ∀ w, 8 * w < sz → (src w).eval E = E.load r' (o' + 8 * w) 8) {x : β}

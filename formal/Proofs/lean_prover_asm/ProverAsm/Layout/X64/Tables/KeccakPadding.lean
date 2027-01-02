@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Runtime.X64.AllocStop
 public import ProverAsm.Layout.X64.Tables.KeccakWalks
 public import ProverAsm.Layout.X64.Tables.Padding
 public import ProverAsm.Contract.Commit.Layout
@@ -92,7 +93,7 @@ abbrev loopRegions [Kraken.Labels] (F p : BitVec 64) : List (BitVec 64 × Nat) :
   [(F, 520), (p, 1096)] ++ ProverAsm.Statement.tableRegions padTabs
 
 /-- The loop's environment at `d`, the tables read-only. -/
-abbrev loopEnv [Kraken.Labels] (d : MachineData) (F p : BitVec 64) : Env :=
+abbrev loopEnv [Host] (d : MachineData) (F p : BitVec 64) : Env :=
   { Env.ofMachine d (loopRegions F p) with roRegions := (List.range padTabs.length).map (· + 2) }
 
 end
@@ -112,7 +113,7 @@ theorem digits_lt (f : Nat → Nat) (hf : ∀ j, f j < 256) :
     omega
 
 /-- **A table's known words are its bytes.** -/
-theorem knownWords_ok [Kraken.Labels] {env : Env} {r : Nat} {bs : List UInt8}
+theorem knownWords_ok [Host] {env : Env} {r : Nat} {bs : List UInt8}
     (hb : BytesAt env.mem0 (env.base r) bs) :
     ∀ w ∈ knownWords r bs, ∀ i < w.n, env.mem0.get? (env.base w.r + BitVec.ofNat 64 (w.off + i)) =
       some (Sym.byteOf (w.v.eval env) i) := by
@@ -163,7 +164,7 @@ theorem regionsOk_tables [Kraken.Labels] :
   | _ :: ts => ⟨rfl, regionsOk_tables ts⟩
 
 /-- The loop's region `i + 2` is table `i`. -/
-theorem loop_base [Kraken.Labels] {d : MachineData} {F p : BitVec 64} {i : Nat} {t : Label × List UInt8}
+theorem loop_base [Host] {d : MachineData} {F p : BitVec 64} {i : Nat} {t : Label × List UInt8}
     (h : padTabs[i]? = some t) : (loopEnv d F p).base (i + 2) = (Kraken.label! t.1).toBitVec := by
   simp [Env.base, loopRegions, ProverAsm.Statement.tableRegions, h]
 
@@ -226,7 +227,7 @@ theorem stageA (hp : Placed code k) {m : MachineData} {S : Nat} (hst : StackOk m
 start (`AfterB`) or `handle_error`. -/
 theorem stageB (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 8)) {F : BitVec 64}
     (hF : rspOf st.data = F + 8#64) (hmap : Mapped st.data.dmem F 520) (hnw : NoWrap F 520)
-    {R : MachineState → Prop} (stop : ∀ st', FailStop st' → R st')
+    (hnull : reg st.data .rax = 0 → Host.refuses) {R : MachineState → Prop} (stop : ∀ st', FailStop st' → R st')
     (cont : ∀ st', AfterB k st.data st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   let env := Env.ofMachine st.data [(F, 520)] (fun _ ↦ 0) (Host.addrOf (k + 105)).toBitVec
@@ -237,8 +238,9 @@ theorem stageB (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addr
   refine walk_then hp wB hwf.toWFRo ⟨rfl, trivial, trivial⟩ hpc hm
     ⟨fun st' hl ↦ .done _ (stop _ ⟨hl.2.2.1, by
         rw [show reg st'.data .rdi = _ from hl.1.regs .rdi _ wB_rdi]
-        show BitVec.ofNat 64 8 ≠ 0
-        decide⟩), fun st' hl ↦ cont st' ?_, trivial⟩
+        exact ⟨(by decide : BitVec.ofNat 64 8 ≠ 0), hnull (by
+          obtain ⟨-, ⟨hc, -⟩, -⟩ := hl
+          simpa [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low, ext, env, Env.ofMachine] using hc)⟩⟩), fun st' hl ↦ cont st' ?_, trivial⟩
   obtain ⟨hm1, ⟨hc, -⟩, hpc1⟩ := hl
   refine ⟨hpc1, fun h0 ↦ ?_, fun q hq ↦ hm1.regs _ _ (hkr q hq), (hm1.regs _ _ hrsp).trans hF.symm,
     fun a ↦ hm1.get?_mem0 hwf (fun ⟨w, hw, _⟩ ↦ by rw [hmem] at hw; exact List.not_mem_nil hw), hm1.df⟩
@@ -248,7 +250,7 @@ theorem stageB (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addr
 `calloc` answered `0`. -/
 theorem stageBN (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 8)) {F : BitVec 64}
     (hF : rspOf st.data = F + 8#64) (hmap : Mapped st.data.dmem F 520) (hnw : NoWrap F 520)
-    {R : MachineState → Prop} (stop : ∀ st', FailStop st' → reg st.data .rax = 0 → R st')
+    (hnull : reg st.data .rax = 0 → Host.refuses) {R : MachineState → Prop} (stop : ∀ st', FailStop st' → reg st.data .rax = 0 → R st')
     (cont : ∀ st', AfterB k st.data st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   let env := Env.ofMachine st.data [(F, 520)] (fun _ ↦ 0) (Host.addrOf (k + 105)).toBitVec
@@ -259,8 +261,9 @@ theorem stageBN (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.add
   refine walk_then hp wB hwf.toWFRo ⟨rfl, trivial, trivial⟩ hpc hm
     ⟨fun st' hl ↦ .done _ (stop _ ⟨hl.2.2.1, by
         rw [show reg st'.data .rdi = _ from hl.1.regs .rdi _ wB_rdi]
-        show BitVec.ofNat 64 8 ≠ 0
-        decide⟩ ?_), fun st' hl ↦ cont st' ?_, trivial⟩
+        exact ⟨(by decide : BitVec.ofNat 64 8 ≠ 0), hnull (by
+          obtain ⟨-, ⟨hc, -⟩, -⟩ := hl
+          simpa [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low, ext, env, Env.ofMachine] using hc)⟩⟩ ?_), fun st' hl ↦ cont st' ?_, trivial⟩
   · obtain ⟨-, ⟨hc, -⟩, -⟩ := hl
     simp [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low, ext, env, Env.ofMachine] at hc
     exact hc
@@ -493,7 +496,7 @@ theorem keccakPadding_runN (hp : Placed code k) {rt : Runtime} {S Sc : Nat} (hca
   refine (eventually_reaches (stageBN (R := fun s ↦ (s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧
       PadPost rt Sc 512 σ 137 padBytes m s.data) ∨ (FailStop s ∧ reg st2.data .rax = 0))
     hp (hpc2.trans hA.ret) (F := stackBelow m 512) (by rw [hrsp2, hA.rsp]) hmapF2
-    (by unfold NoWrap; omega) (fun _ h h0 ↦ .inr ⟨h, h0⟩) fun st3 hB ↦ ?_)).mono fun s ⟨h, hr3⟩ ↦
+    (by unfold NoWrap; omega) (fun h0 ↦ ProverAsm.Runtime.cause_of_null halloc.1 h0) (fun _ h h0 ↦ .inr ⟨h, h0⟩) fun st3 hB ↦ ?_)).mono fun s ⟨h, hr3⟩ ↦
       h.imp id fun ⟨hf, h0⟩ ↦ ⟨hf, _, st, st2, ⟨hr1, hA.pc, rfl⟩, hr2, hpc2, hrsp2, h0, trivial, hr3⟩
   rcases halloc with ⟨h0, -⟩ | ⟨-, hand, -, -⟩
   · exact absurd h0 hB.rax

@@ -27,7 +27,7 @@ open ProverAsm.Model.KeccakGkr.Witness (keccakPi_lt keccakRho_lt rhoPiSrc rhoPiS
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `RHO`'s address. -/
 def rhoA : BitVec 64 := (Kraken.label! rhoLabel).toBitVec
@@ -80,12 +80,12 @@ public section
 /-! ## The tables -/
 
 section
-variable [Kraken.Labels] {m0 : MachineData}
+variable [Host] {m0 : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mem_linearTables_pi : (piLabel, piBytes) ∈ linearTables := List.mem_cons_self
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mem_linearTables_rho : (rhoLabel, rhoBytes) ∈ linearTables :=
   List.mem_cons_of_mem _ List.mem_cons_self
 
@@ -122,11 +122,11 @@ theorem table_nw (hpre : Pre m0) {t : Label × List UInt8} (ht : t ∈ linearTab
 end
 
 /-- `RHO` is read. -/
-theorem rho_in [Kraken.Labels] {m0 : MachineData} : ∀ i < 100, LinRd m0 (rhoA + BitVec.ofNat 64 i) := fun i hi ↦
+theorem rho_in [Host] {m0 : MachineData} : ∀ i < 100, LinRd m0 (rhoA + BitVec.ofNat 64 i) := fun i hi ↦
   .inr (.inl ⟨_, mem_linearTables_rho, by rw [rhoBytes_length]; exact ProverAsm.Runtime.inRange_ofNat hi (by decide)⟩)
 
 /-- `PI` is read. -/
-theorem pi_in [Kraken.Labels] {m0 : MachineData} : ∀ i < 200, LinRd m0 (piA + BitVec.ofNat 64 i) := fun i hi ↦
+theorem pi_in [Host] {m0 : MachineData} : ∀ i < 200, LinRd m0 (piA + BitVec.ofNat 64 i) := fun i hi ↦
   .inr (.inl ⟨_, mem_linearTables_pi, by rw [piBytes_length]; exact ProverAsm.Runtime.inRange_ofNat hi (by decide)⟩)
 
 /-! ## A lane's head -/

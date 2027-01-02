@@ -24,7 +24,7 @@ theorem any_some {α : Type} {o : Option α} {p : α → Bool} (h : o.any p = tr
   | none => cases h
   | some v => exact ⟨v, rfl, h⟩
 
-theorem symV_eval [Kraken.Labels] {env : Env} {rs : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} (h1 : env.regions = rs) (h2 : env.vars = g) :
+theorem symV_eval [Host] {env : Env} {rs : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} (h1 : env.regions = rs) (h2 : env.vars = g) :
     ∀ (x : Sym) {v : BitVec 64}, symV rs g x = some v → x.eval env = v
   | .lit _, _, h => by rw [Sym.eval]; simpa only [symV, Option.some.injEq] using h
   | .var _, _, h => by rw [Sym.eval, h2]; simpa only [symV, Option.some.injEq] using h
@@ -40,7 +40,7 @@ theorem symV_eval [Kraken.Labels] {env : Env} {rs : List (BitVec 64 × Nat)} {g 
   | .reg _, _, h | .load _ _ _, _, h | .loadx _ _ _ _, _, h | .retAddr, _, h | .vreg _ _, _, h | .un _ _ _, _, h | .tern _ _ _ _ _, _, h | .ite _ _ _, _, h => by cases h
 
 section
-variable [Kraken.Labels] {R : Rec} {s0 s : Stop} {free rel : List (BitVec 64 × Nat)} {P : BitVec 64 → Prop}
+variable [Host] {R : Rec} {s0 s : Stop} {free rel : List (BitVec 64 × Nat)} {P : BitVec 64 → Prop}
 
 theorem sameOut_of (hf : fits s0.dataRegions = true) (h : sameOutB R s0 s free = true) (h1 : ∀ q, InRegions free q → P q) (h2 : ∀ q, (s0.σP R).own q → P q)
     (h3 : ∀ q, (s0.data.dmem.get? q).isNone → P q) : SameOutside s0.data.dmem s.data.dmem P := fun q hP ↦ by

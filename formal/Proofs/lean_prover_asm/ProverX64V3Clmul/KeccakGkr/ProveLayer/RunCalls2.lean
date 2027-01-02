@@ -40,9 +40,9 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc σ2 : RtState} {d d' : MachineData}
+variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc σ2 : RtState} {d d' : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two ranges without a common byte are apart, the first range first. -/
 theorem apartB {a b : Region} (ha : NoWrap a.1 a.2) (hb : NoWrap b.1 b.2) (h1 : 0 < a.2) (h2 : 0 < b.2) (h : ∀ q, InRange a.1 a.2 q → ¬InRange b.1 b.2 q) : Apart a.1 a.2 b.1 b.2 :=
   Or.symm (apart_of_off ha hb h1 h2 h)
@@ -171,7 +171,7 @@ theorem LRun.psPre (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : 
     · exact fun ho ↦ (he.rc_off hq).2.2.2.2.1 (h.born (.inl ho))
     · exact ((E r hr).2.2 p hq).2.2.2
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A `Vec`'s block is alone. -/
 theorem block_pair (h : VecHdr) (n : Nat) : (h.block n).Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2 := by
   unfold VecHdr.block
@@ -179,7 +179,7 @@ theorem block_pair (h : VecHdr) (n : Nat) : (h.block n).Pairwise fun a b ↦ Apa
   · exact .nil
   · exact List.pairwise_singleton ..
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The transcript's blocks are live. -/
 theorem ps_live {σ : RtState} {m : DataMem} {a : BitVec 64} {s : Sponge} {pr : List UInt8} {os : List (List UInt8)} {h : PsHeap} (hp : ProverStateAt σ m a s pr os h) : ∀ b ∈ h.blocks, b ∈ σ.live := by
   intro b hb

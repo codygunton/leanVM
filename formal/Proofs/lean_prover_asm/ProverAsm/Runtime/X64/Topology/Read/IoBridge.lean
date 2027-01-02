@@ -17,7 +17,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.Hrk
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {tb v : BitVec 64} {take fds : List Blk}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {tb v : BitVec 64} {take fds : List Blk}
   {m : MachineData}
 
 /-- A range with a name, and one with none, are apart. -/

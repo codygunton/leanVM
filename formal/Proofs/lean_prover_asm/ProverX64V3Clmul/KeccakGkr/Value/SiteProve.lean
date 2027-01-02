@@ -5,6 +5,10 @@ public import ProverAsm.Runtime.OpenSite
 public import ProverAsm.Runtime.QuietKit
 public import ProverAsm.Runtime.X64.NoStop
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.WitnessProve
+public meta import ProverAsm.Runtime.OpenCheck
+public meta import ProverAsm.Runtime.OpenView
+public meta import ProverAsm.Runtime.QuietKit
+import ProverAsm.Heavy
 
 /-!
 # `AtInstance::value`'s dispatch in `Witness::prove`: the site's certificates (x86-64)
@@ -117,19 +121,19 @@ end
 
 public section
 
-theorem open_check : Open.check openCert openFin code openHead 60 1449 (Open.openSt .r15 [] openCert) = true := by decide +kernel
+theorem open_check : Open.check openCert openFin code openHead 60 1449 (Open.openSt .r15 [] openCert) = true := by heavy_decide
 
-theorem open_fixed : openFin.fixed openCert = true := by decide +kernel
+theorem open_fixed : openFin.fixed openCert = true := by heavy_decide
 
-theorem open_pool : openFin.regs.lookup .r15 = some (.var 1) := by decide +kernel
+theorem open_pool : openFin.regs.lookup .r15 = some (.var 1) := by heavy_decide
 
-theorem wait_check : Quiet.check .r15 [] waitCode 19 (Quiet.start waitKn) = true := by decide +kernel
+theorem wait_check : Quiet.check .r15 [] waitCode 19 (Quiet.start waitKn) = true := by heavy_decide
 
 /-- At `out` the wait is over, and those registers are as at the call. -/
 theorem wait_regs : waitTable.all (fun x ↦ decide (x.1 ≤ 19) && (decide (x.1 ≠ 19) || (decide (x.2.ph = .waited) &&
-    waitRegs.all fun y ↦ decide (Quiet.getR x.2.regs y.1 = some y.2)))) = true := by decide +kernel
+    waitRegs.all fun y ↦ decide (Quiet.getR x.2.regs y.1 = some y.2)))) = true := by heavy_decide
 
-theorem wait_last : Quiet.isInstr waitCode[19 - 1]? = true := by decide +kernel
+theorem wait_last : Quiet.isInstr waitCode[19 - 1]? = true := by heavy_decide
 
 section
 variable [Host] {k : Nat} {p : BitVec 64} {m : MachineData}

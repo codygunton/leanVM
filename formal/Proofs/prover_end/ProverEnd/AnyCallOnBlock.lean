@@ -36,9 +36,9 @@ The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at t
 theorem prove_any_call_closed_on_block {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     {kt size top off : Nat}
     -- Checks on the layout and the file.
-    (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true)
+    (hX : lay.structuralOkExt spec X = true) {Lb Rf tp} (hok : proverFileOk spec lay X bs = true)
     (hfst : proverFirstOk spec lay X bs kt size top = true) (hoff : layoutAddr spec lay X scratchDtpoffLabel = some off) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∃ kp cd k ks ke, RunPlaces kp cd k ks ke ∧ ∀ {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb blk cell : BitVec 64} {Sw : Nat} {M : BitVec 64 → Prop}
       {t : Option ProverX64V3Clmul.Hints.GPowHdr}
       -- The call starts at Prove's place.
@@ -59,7 +59,7 @@ theorem prove_any_call_closed_on_block {spec : X64ElfSpec} {lay : X64ElfLayout} 
       (_hv : ProverAsm.Statement.ValidInput x) (_hrate : x.rho < 2 ^ 32),
       Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
         CallEndClosed Unit b tb off cd (b.rt.budget + 5896) k ks ke M t x (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ := by
-  let : Host := mkX64HostExt spec lay X hX
+  let : Host := mkX64HostExt spec lay X hX Lb Rf tp
   obtain ⟨kp, cd, k, ks, ke, hW, H⟩ := prove_any_call_closed_on_loaded hX hok
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
   intro b x R tb blk cell Sw M t hk hld hB htb hrule P C hMx hRC hdk hge hS hSw hrk hv hrate

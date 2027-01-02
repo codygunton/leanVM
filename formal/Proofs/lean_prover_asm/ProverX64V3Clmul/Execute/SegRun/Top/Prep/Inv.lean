@@ -75,7 +75,7 @@ structure Fx where
 
 /-- **The objects hold `yp` in the `Mem`'s headers `hm`** (`WalkMem.ObjsAt`, its first witness
 named), owning `bl`. -/
-def ObjsIn [Kraken.Labels] (c : Ctx) (d : DataMem) (hm : WalkMem.MemHdrs) (yp : WalkState GPow)
+def ObjsIn [Host] (c : Ctx) (d : DataMem) (hm : WalkMem.MemHdrs) (yp : WalkState GPow)
     (es : List ProverAsm.Model.Trace.Emit) (bl : List Region) : Prop :=
   ∃ (hs : ProverAsm.Statement.TranscriptTier.VecHdr) (ent : Nat → BitVec 64 × Nat)
     (hc : ProverAsm.Statement.TranscriptTier.VecHdr) (pcs : Nat) (rh : List WalkMem.RowsHdr)

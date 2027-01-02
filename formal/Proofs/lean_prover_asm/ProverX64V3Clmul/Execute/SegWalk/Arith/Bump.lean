@@ -313,7 +313,7 @@ theorem ElemsAt.move (w : SegVec) {p p' : BitVec 64} {g : Segment} (he : w.Elems
 
 end SegVec
 
-variable [Kraken.Labels] {σ : RtState} {d d' : DataMem} {sa : BitVec 64} {h : SegHdrs}
+variable [Host] {σ : RtState} {d d' : DataMem} {sa : BitVec 64} {h : SegHdrs}
   {s : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr}
   {tb : Option GPowHdr}
 
@@ -437,13 +437,13 @@ end
 
 public section
 
-variable [Kraken.Labels] {σ : RtState} {d d' : DataMem} {sa : BitVec 64} {h : SegHdrs}
+variable [Host] {σ : RtState} {d d' : DataMem} {sa : BitVec 64} {h : SegHdrs}
   {s : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr}
   {tb : Option GPowHdr}
 
 /-! ## The writes -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of `k` bytes at offset `o` from `a`, `o + k ≤ N`, is one of the `N` bytes from `a`. -/
 theorem inRange_widen {a p : BitVec 64} {o k N : Nat} (hk : o + k ≤ N) (hN : N < 2 ^ 64)
     (hp : InRange (a + BitVec.ofNat 64 o) k p) : InRange a N p := by
@@ -774,7 +774,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {sa : BitVec 64} {h : SegHdrs}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {sa : BitVec 64} {h : SegHdrs}
   {s : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr}
   {tb : Option GPowHdr} {m m' : MachineData}
 
@@ -1058,12 +1058,12 @@ end
 public section
 
 /-- **The growth of the full list of events is valid**, in a state `s'` with as many events as one with room. -/
-theorem Room.eventsFit [Kraken.Labels] {E : RunCfg} {s s' : SegMem GPow} {n r : Nat} (h : Room E s (n + 1) r) (he : s'.seg.events.size = s.seg.events.size)
+theorem Room.eventsFit [Host] {E : RunCfg} {s s' : SegMem GPow} {n r : Nat} (h : Room E s (n + 1) r) (he : s'.seg.events.size = s.seg.events.size)
     {hd : VecHdr} (hf : hd.cap.toNat = s'.seg.events.size) : AnyStop E ∨ ProverX64V3Clmul.Runtime.GrowFits 32 hd :=
   h.imp_right fun h ↦ h.events_growFits (hf.trans he)
 
 /-- **What `grow_one` on a `Vec` of the segment takes at a handler's call**, its new layout valid (`hfit`). -/
-theorem HIn.growIn [Kraken.Labels] {E : RunCfg} {z : HCtx} (h : HIn E z) (hnw : NoWrap z.sa segBytes) {m : MachineData} (hr : rspOf m = z.R - 8#64)
+theorem HIn.growIn [Host] {E : RunCfg} {z : HCtx} (h : HIn E z) (hnw : NoWrap z.sa segBytes) {m : MachineData} (hr : rspOf m = z.R - 8#64)
     (v : SegVec) (hrdi : reg m .rdi = z.sa + BitVec.ofNat 64 v.off) {rt : Runtime} {σ : RtState} {hd : SegHdrs} {s : SegMem GPow}
     {tb : Option GPowHdr} (O : SegOn rt z.S σ z.sa hd s z.pg z.pgt z.ga z.n z.gh tb m) (hg : s.mem.g = z.s.mem.g)
     (hfit : AnyStop E ∨ ProverX64V3Clmul.Runtime.GrowFits v.size (v.hdr hd.x)) : GrowIn E σ z.S v.size (v.hdr hd.x) m :=

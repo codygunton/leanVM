@@ -72,8 +72,7 @@ variable [Host] {ρ : RunCfg} {k : Nat} {v : VC} {g : Nat → BitVec 64} {st : M
 
 /-! ## The values -/
 
-omit [Host] in
-theorem kG_eq [Kraken.Labels] (hg : v.Gh g) : kG g = v.kF := by
+theorem kG_eq (hg : v.Gh g) : kG g = v.kF := by
   show (⟨g 13, g 23, g 14⟩ : F192) = _
   rw [hg.k0, hg.k1, hg.k2]
 

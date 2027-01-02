@@ -30,7 +30,7 @@ def OnceCell.A (O : OnceCell) (q : BitVec 64) : Prop := InRange O.a 4 q ∨ O.V 
 def OnceCell.B (O : OnceCell) (q : BitVec 64) : Prop := O.A q ∨ O.Z q
 
 /-- Data memory at the dispatch's start off what the pool and the runtime use. -/
-def Free [Kraken.Labels] (D : Disp) (q : BitVec 64) : Prop := ¬ D.Local q ∧ (D.mem.get? q).isSome ∧ ¬ RtMem D.σ D.T D.lines D.mem q ∧ ¬ D.Barred q ∧
+def Free [Host] (D : Disp) (q : BitVec 64) : Prop := ¬ D.Local q ∧ (D.mem.get? q).isSome ∧ ¬ RtMem D.σ D.T D.lines D.mem q ∧ ¬ D.Barred q ∧
   ∀ w < D.T, ¬ InRange (scratchCell (D.tbs w) D.off) scratchCellBytes q
 
 /-- The bytes of the published value with the blocks `hs`. -/
@@ -85,7 +85,7 @@ def Move (c : Claim) (g g' : OncePh) : Prop := g' = g ∨ g = cold ∧ g' = run 
 
 /-- **What a phase says** of memory `M`, the ghost state `γ` and the counts `s` of the claims' segments. A block that was published during the dispatch is live, made
 of memory that blocks come from, and in the hands of its builder's worker until the builder has returned. -/
-def Ok [Kraken.Labels] (D : Disp) (U : Prop) (O : OnceCell) (W : Claim → BitVec 64 → Prop) (n : Claim → Nat) (M : DataMem) (γ : Ghost) (s : Claim → Nat) :
+def Ok [Host] (D : Disp) (U : Prop) (O : OnceCell) (W : Claim → BitVec 64 → Prop) (n : Claim → Nat) (M : DataMem) (γ : Ghost) (s : Claim → Nat) :
     OncePh → Prop
   | cold => WordAt M O.a 4 3 ∧ ∀ q, O.V q → M.get? q = D.mem.get? q
   | run c => OnceRunning M O.a ∧ ClaimOf D.T D.job.tasks c ∧ s c ≠ 0 ∧ s c < n c
@@ -98,7 +98,7 @@ end OncePh
 /-- **The bytes of a job with an `Once` cell**: the claims' own bytes, which are apart from each other (`SlotShape` without slots) and from the cell; the cell is
 data memory off what the pool and the runtime use, that no part of the pool's code reads; its word is `3`, or `0` with the value built, at the dispatch's start; `read`:
 the blocks and the value are read from the value's bytes and blocks. `errno`: the GOT slot that `Once::call`'s prologue loads. -/
-structure OnceShape [Kraken.Labels] (D : Disp) (O : OnceCell) (R W : Claim → BitVec 64 → Prop)
+structure OnceShape [Host] (D : Disp) (O : OnceCell) (R W : Claim → BitVec 64 → Prop)
     (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (n : Claim → Nat) : Prop extends SlotShape D .none R W Q n where
   cell : ∀ q, O.A q → Free D q
   cellFixed : ∀ q, O.A q → ¬ D.Fixed q
@@ -115,10 +115,10 @@ structure OnceShape [Kraken.Labels] (D : Disp) (O : OnceCell) (R W : Claim → B
   entryOff : O.Built (O.H D.mem) D.mem → ∀ q, InWords (O.H D.mem) q → ¬ O.Z q
 
 section
-variable [Kraken.Labels] {D : Disp} {U A : Prop} {O : OnceCell} {R W : Claim → BitVec 64 → Prop}
+variable [Host] {D : Disp} {U A : Prop} {O : OnceCell} {R W : Claim → BitVec 64 → Prop}
   {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {n : Claim → Nat} {M : DataMem} {γ : Ghost} {g : OncePh}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem OncePh.trim_nil {c : Claim} (h : g.kept c = []) : g.trim c γ = γ := by
   obtain ⟨rt, tok, gone⟩ := γ
   unfold OncePh.trim
@@ -127,22 +127,22 @@ theorem OncePh.trim_nil {c : Claim} (h : g.kept c = []) : g.trim c γ = γ := by
   funext v
   split <;> simp
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem OncePh.trim_sub {c : Claim} {v : Nat} {b : BitVec 64 × Nat} (h : b ∈ (g.trim c γ).tok v) : b ∈ γ.tok v := by
   simp only [OncePh.trim] at h
   split at h
   · exact (List.mem_filter.1 h).1
   · exact h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem OncePh.trim_tok {c : Claim} {b : BitVec 64 × Nat} : b ∈ (g.trim c γ).tok c.worker ↔ b ∈ γ.tok c.worker ∧ b ∉ g.kept c := by
   simp [OncePh.trim, List.mem_filter]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem OncePh.trim_other {c : Claim} {v : Nat} (h : v ≠ c.worker) : (g.trim c γ).tok v = γ.tok v := by
   simp [OncePh.trim, h]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The blocks that count as in a claim's hands are the published ones. -/
 theorem OncePh.of_kept {c : Claim} {b : BitVec 64 × Nat} (h : b ∈ g.kept c) : ∃ hs, g = .built (some c) hs ∧ b ∈ hs := by
   unfold OncePh.kept at h
@@ -152,10 +152,10 @@ theorem OncePh.of_kept {c : Claim} {b : BitVec 64 × Nat} (h : b ∈ g.kept c) :
     · cases h
   · cases h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem OncePh.kept_self {c : Claim} {hs : List (BitVec 64 × Nat)} : (OncePh.built (some c) hs).kept c = hs := by simp [OncePh.kept]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem OncePh.kept_other {c c' : Claim} {g' : OncePh} (hm : OncePh.Move c' g g') (hne : c ≠ c') : g'.kept c = g.kept c := by
   rcases hm with rfl | ⟨rfl, rfl⟩ | ⟨hs, rfl, rfl⟩ <;> simp [OncePh.kept, Ne.symm hne]
 
@@ -217,7 +217,7 @@ def oWr (D : Disp) (U : Prop) (O : OnceCell) (W : Claim → BitVec 64 → Prop) 
 def oRd (D : Disp) (U : Prop) (O : OnceCell) (R W : Claim → BitVec 64 → Prop) (c : Claim) (m0 : MachineData) (γ : Ghost) (g : OncePh) : BitVec 64 → Prop :=
   jRd D U (g.rd O R) (g.wr O W) c m0 (g.trim c γ)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem oWr_le {c : Claim} {m0 : MachineData} {q : BitVec 64} (h : oWr D U O W c m0 γ g q) : jWr D U (g.W O W) c m0 γ q := by
   rcases h with (h | ⟨rfl, h⟩) | h | h | ⟨b, hb, h⟩
   · exact .inl (.inl h)
@@ -226,7 +226,7 @@ theorem oWr_le {c : Claim} {m0 : MachineData} {q : BitVec 64} (h : oWr D U O W c
   · exact .inr (.inr (.inl h))
   · exact .inr (.inr (.inr ⟨b, OncePh.trim_sub hb, h⟩))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem oRd_le {c : Claim} {m0 : MachineData} {q : BitVec 64} (h : oRd D U O R W c m0 γ g q) :
     jRd D U R (g.W O W) c m0 γ q ∨ ∃ o hs, g = .built o hs ∧ O.Val hs q := by
   rcases h with (h | h) | h | h
@@ -356,7 +356,7 @@ def OwnRun (D : Disp) (U : Prop) (W' : Claim → BitVec 64 → Prop) (c : Claim)
 
 /-- **The published blocks `hs` are apart from what is claim `c`'s own**, with the blocks `tk` in its worker's hands: data memory in `d`, in none of the claims'
 stacks, of the claim's bytes, of its blocks, of the runtime's GOT slots or of the job's bytes `O.Z`. -/
-def OnceSeen [Kraken.Labels] (D : Disp) (O : OnceCell) (R W : Claim → BitVec 64 → Prop) (c : Claim) (tk : List (BitVec 64 × Nat)) (d : DataMem) (hs : List (BitVec 64 × Nat)) : Prop :=
+def OnceSeen [Host] (D : Disp) (O : OnceCell) (R W : Claim → BitVec 64 → Prop) (c : Claim) (tk : List (BitVec 64 × Nat)) (d : DataMem) (hs : List (BitVec 64 × Nat)) : Prop :=
   ∀ q, InWords hs q → (d.get? q).isSome ∧ ¬ D.Local q ∧ ¬ R c q ∧ ¬ W c q ∧ ¬ InWords tk q ∧ GotApart q 1 ∧ ¬ O.Z q
 
 /-- **A segment that ends at the cell**, at `st₁`, of a claim at its boundary `i` in the mode `md` with the blocks `tk` in its worker's hands; `Rd`, `Wr` are its

@@ -38,7 +38,7 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Cl
 
 /-- **Table `t`'s resize's context**, for the caller's values `C`: the runtime `σ0` and the memory `d0` at its start, the
 tasks' end; the word at `F + 8` `IN_TASK`'s address `C.it`. -/
-def tblCtx [Kraken.Labels] (C : CallG) (t : Tbl) (σ0 : RtState) (d0 : DataMem) : RCtx where
+def tblCtx [Host] (C : CallG) (t : Tbl) (σ0 : RtState) (d0 : DataMem) : RCtx where
   F := C.F
   sf := C.sf
   hb := C.sf + BitVec.ofNat 64 t.H
@@ -52,7 +52,7 @@ def tblCtx [Kraken.Labels] (C : CallG) (t : Tbl) (σ0 : RtState) (d0 : DataMem) 
   hc0 := C.hc0 t
 
 /-- **The `MUL` table's resize's context** (`tblCtx` for the `MUL` table). -/
-abbrev mulCtx [Kraken.Labels] (C : CallG) (σ0 : RtState) (d0 : DataMem) : RCtx := tblCtx C .mul σ0 d0
+abbrev mulCtx [Host] (C : CallG) (σ0 : RtState) (d0 : DataMem) : RCtx := tblCtx C .mul σ0 d0
 
 end
 

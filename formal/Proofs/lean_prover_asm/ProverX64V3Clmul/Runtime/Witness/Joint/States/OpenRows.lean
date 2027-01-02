@@ -69,7 +69,7 @@ structure ReturnPremises [Host] (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 6
 /-! ## The library that owns the hole -/
 
 section
-variable [Kraken.Labels] [End] {G C : Label → Nat} {es : List Commit.Ent} {rt : Runtime} {L : List (BitVec 64 × Nat)} {σ : RtState} {d : DataMem}
+variable [Host] [End] {G C : Label → Nat} {es : List Commit.Ent} {rt : Runtime} {L : List (BitVec 64 × Nat)} {σ : RtState} {d : DataMem}
 
 /-- **The same state for a runtime that also owns bytes that are not mapped.** -/
 theorem _root_.ProverAsm.Witness.TwoState.Near.addOwn {U : BitVec 64 → Prop} (hN : Near G C es rt L σ d) (hU : ∀ q, U q → Far q) : Near G C es (rt.unmapped U) L (σ.addOwn U) d :=

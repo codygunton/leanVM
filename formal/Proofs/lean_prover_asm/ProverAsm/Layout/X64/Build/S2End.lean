@@ -122,7 +122,7 @@ def VecX (d : DataMem) (x ptr : BitVec 64) (len : Nat) : Prop := VecAt d x ptr l
 /-- **The model's buffers `b` and windows `wins` in memory**, at the addresses `ba`, with the runtime at `σ` in `d`:
 `q` at ghost 95; output word
 `w`'s buffer is the pointer of the `Vec` at `24 w` into ghost 98, input word `v`'s at `24 v` into ghost 99. -/
-structure BufMem [Kraken.Labels] (σ0 : RtState) (m0 : MachineData) (a : BuildArgs) (g : Nat → BitVec 64)
+structure BufMem [Host] (σ0 : RtState) (m0 : MachineData) (a : BuildArgs) (g : Nat → BitVec 64)
     (ba : BufAddrs) (b : Bufs) (wins : Array Win)
     (σ : RtState) (d : MachineData) : Prop where
   q : ba.q = g 95
@@ -184,7 +184,7 @@ end
 /-! ## What the parts from S2's end on give -/
 
 section
-variable [Kraken.Labels] {σ0 σ : RtState} {m0 d : MachineData} {a : BuildArgs} {g : Nat → BitVec 64} {ba : BufAddrs} {b
+variable [Host] {σ0 σ : RtState} {m0 d : MachineData} {a : BuildArgs} {g : Nat → BitVec 64} {ba : BufAddrs} {b
     : Bufs} {wins : Array Win}
 
 /-- A byte of a block is the runtime's at the start or was not data memory then, so no cut's region from the start

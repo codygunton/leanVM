@@ -77,7 +77,7 @@ none of the runtime's and apart from its GOT slots; the header and the block apa
 from the frame, the callees' stack, the segment's machine, its empty groups, the rows' blocks and
 `TABLE`, and none of the read-only data. `grow_one`'s precondition (`GrowOnePreFor`) on `la`
 follows. -/
-structure LanesPre [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
+structure LanesPre [Host] (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
     (ks : Array KeccakState) : Prop where
   hdr : VecHdrAt c.m0.dmem la hk ks.size
   cap : lanesBytes * hk.cap.toNat < 2 ^ 63
@@ -101,7 +101,7 @@ the round constants, the absent cell's zero word, and its callee `place_value`'s
 `PlaceValueE`'s `TablesAt`), each object (`keccakRoLabels`) not wrapping,
 apart from the callees' stack, and none of its bytes the runtime's, the handler's (`c.W`), the
 segment's (`SegW`) or `TABLE`'s, so that every step keeps them (as `PieceCore.errConsts`). -/
-def Consts [Kraken.Labels] (c : OpCtx) : Prop :=
+def Consts [Host] (c : OpCtx) : Prop :=
   WalkMem.KeccakConsts c.m0.dmem ∧ ∀ o ∈ WalkMem.keccakRoLabels, NoWrap (addrOf o.1) o.2 ∧
     Apart (addrOf o.1) o.2 (c.R - 8#64 - BitVec.ofNat 64 c.S) (c.S + 8) ∧
     ∀ i < o.2, ¬ c.σ.own (addrOf o.1 + BitVec.ofNat 64 i) ∧
@@ -113,7 +113,7 @@ def Consts [Kraken.Labels] (c : OpCtx) : Prop :=
 the op's address, `OpRegs.q`); the op's fields (`KeccakAt`); R15 `free`'s address; the frame's
 words (`Frame`); `keccak_steps` (`LanesPre`); the read-only data (`Consts`), off the blocks the
 run writes (`constsOff`); what `ExecError::new` reads off them (`readsOff`). -/
-structure Pre [Kraken.Labels] (c : OpCtx) (mo : Vector Nat 4) (tail b8 cap out : Nat)
+structure Pre [Host] (c : OpCtx) (mo : Vector Nat 4) (tail b8 cap out : Nat)
     (x : Vector Nat 2) (flags : KeccakFlags) (la : BitVec 64) (hk : VecHdr)
     (ks : Array KeccakState) : Prop extends OpPre c where
   op : KeccakAt c mo tail b8 cap out x flags
@@ -163,7 +163,7 @@ the machine, the rows and `keccak_steps` stepped (`OpStep` with `keccak_steps`' 
 rows', its 24 bytes among the handler's writes), the rows' tables in place, `keccak_steps` from
 `ks` to `ks'` (`LanesStep`), its block apart from the rows'; the row pushed on table `5`, its fields
 `fs` in place (`RowNew`). -/
-structure Next [Kraken.Labels] (c : OpCtx) (fw : BitVec 64 → Prop) (la : BitVec 64) (hk : VecHdr)
+structure Next [Host] (c : OpCtx) (fw : BitVec 64 → Prop) (la : BitVec 64) (hk : VecHdr)
     (ks ks' : Array KeccakState) (s' : SegMem GPow) (pc' fp' : Nat) (fs : List (Nat × Nat × Nat))
     (m : MachineData) : Prop extends OpEnd c fw m where
   pc : (reg m .rbp).toNat % 2 ^ 32 = pc'
@@ -180,7 +180,7 @@ machine, the rows and `keccak_steps` stepped to some `s'` with the entry's own r
 rows' tables in place; the error at `errOff e` (`ErrAt`) with the fault's tag `tag`, owning the new
 blocks `eb`, none of them the machine's, the rows', `keccak_steps`' or `TABLE`'s new ones; the
 registers the exit copies from (`ErrExitRegs`). -/
-structure ErrOut [Kraken.Labels] (c : OpCtx) (fw : BitVec 64 → Prop) (la : BitVec 64) (hk : VecHdr)
+structure ErrOut [Host] (c : OpCtx) (fw : BitVec 64 → Prop) (la : BitVec 64) (hk : VecHdr)
     (ks : Array KeccakState) (tag e : Nat) (m : MachineData) : Prop extends OpEnd c fw m where
   err : ∃ σ' h' s' tb' rs' hk' ks' eb, OpStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n
       c.gh c.tb (fun p ↦ c.W p ∨ InRange la 24 p) (rowBlocks c.rs ++ hk.block lanesBytes) σ' h' s'

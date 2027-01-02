@@ -56,7 +56,7 @@ public section
 /-! ## The numbers of the lines -/
 
 section
-variable [Kraken.Labels] {env : Env} {n len cap : Nat}
+variable [Host] {env : Env} {n len cap : Nat}
 
 /-- The lines of `n` words. -/
 theorem linesM_eval (hn' : env.regs .rbp = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) :

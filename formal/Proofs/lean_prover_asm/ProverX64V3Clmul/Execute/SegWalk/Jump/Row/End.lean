@@ -36,7 +36,7 @@ public section
 /-! ## The machine's regions -/
 
 /-- **A region of the machine** is not wrapping, not empty and data memory. -/
-theorem SegHeld.region [Kraken.Labels] {σ : RtState} {d : DataMem} {sa : BitVec 64} {h : SegHdrs}
+theorem SegHeld.region [Host] {σ : RtState} {d : DataMem} {sa : BitVec 64} {h : SegHdrs}
     {s : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr}
     {tb : Option GPowHdr} (H : SegHeld σ d sa h s pg pgt ga n gh tb) {z : Region}
     (hz : z ∈ segRegions sa ga pgt n pg h gh s.mem.g) :

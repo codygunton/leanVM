@@ -51,9 +51,9 @@ theorem roAt_of (hr : RegionsRo σ m0 S rw ts) (hs : RodataSafe σ pool wp T m0.
 
 end
 
-variable [Kraken.Labels] {c : Call} {q : BitVec 64}
+variable [Host] {c : Call} {q : BitVec 64}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem regs_sub : ∀ r ∈ (balancePs c.m0, proverStateBytes) :: c.a.ps.heap.blocks, r ∈ (reg c.m0 .rdi, 120) :: c.a.ps.regions (balancePs c.m0) := fun _ hr ↦ List.mem_cons_of_mem _ hr
 
 /-- **What the call only reads is off all writes, and off the pool and its threads.** -/

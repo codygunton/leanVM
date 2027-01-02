@@ -39,7 +39,7 @@ public section
 variable {Rd Wr : BitVec 64 → Prop}
 
 /-- An environment with no region. -/
-theorem noRegs_in [Kraken.Labels] {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64} : EnvIn Rd Wr (Env.ofMachine m [] vars ret) :=
+theorem noRegs_in [Host] {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64} : EnvIn Rd Wr (Env.ofMachine m [] vars ret) :=
   fun r b n hr ↦ by simp at hr
 
 /-- The bytes of a region inside a range. -/

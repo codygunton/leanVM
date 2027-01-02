@@ -59,7 +59,7 @@ structure RowCtx where
 
 /-- What the loop keeps from `m1`, its entry: the registers it does not write, `G_SPILL_256`'s
 lane in XMM0, the direction flag; memory but the rows. -/
-structure RowBase [Kraken.Labels] (X : RowCtx) (m1 d : MachineData) : Prop where
+structure RowBase [Host] (X : RowCtx) (m1 d : MachineData) : Prop where
   regs : ∀ r ∈ [Reg64.rax, .rbx, .rdx, .rsi, .rdi, .rsp, .rbp, .r8, .r13, .r14], reg d r = reg m1 r
   x0 : d.zmms.get (AvxReg.xmm .mm0) = gSpill
   df : d.df = false
@@ -139,7 +139,7 @@ public section
 theorem toNat_ofNat_lt {n : Nat} (h : n < 2 ^ 64) : (BitVec.ofNat 64 n).toNat = n := by
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
 
-variable [Kraken.Labels] {X : RowCtx} {m1 d : MachineData}
+variable [Host] {X : RowCtx} {m1 d : MachineData}
 
 /-- A byte of a region apart from the rows is as at the entry. -/
 theorem RowBase.agree (B : RowBase X m1 d) (hpre : RowPre X m1) {a : BitVec 64} {n i : Nat}

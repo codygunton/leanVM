@@ -96,7 +96,7 @@ theorem flag_ite (c : Bool) : flag (if c then 1#64 else 0#64) % 2 = if c then 1 
   cases c <;> rfl
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem peekS_eval (e : Nat) : (peekS e).eval env = peekV e env.vars := by
   show (if (!CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (env.vars 101) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0)) = true

@@ -130,7 +130,7 @@ variable {prog : LeanIsaProgram} {κ : Nat} {img : MemoryImage κ} {steps : Arra
 
 /-- **The build's `Witness`**, for a run at the layout of its sizes whose `mu` passes the check: `Columns::build` gives
 some `w` for some chunk, `1824(%rsp)` holds it, and the frame's words are the sizes of its stack. -/
-theorem witness_of_build [Kraken.Labels] {rt : Runtime} {S T : Nat} {σ : RtState} {pool wp cell tb : BitVec 64}
+theorem witness_of_build [Host] {rt : Runtime} {S T : Nat} {σ : RtState} {pool wp cell tb : BitVec 64}
     {sc : Scratches} {m1 : MachineData} (h : BuildPostRtTabs rt S σ T pool wp cell tb sc proveBuildLoc a m1 m)
     (hr : RunRows prog img steps a)
     (hl : a.layout = ProverAsm.Model.Layout.layoutOf prog.logSize κ (rowCounts prog img steps))
@@ -160,7 +160,7 @@ theorem witness_of_build [Kraken.Labels] {rt : Runtime} {S T : Nat} {σ : RtStat
 
 /-- **The commitment's sizes from the build**, for a run at the layout of its sizes whose `mu` passes the check: the
 build's `Witness` at `1824(%rsp)` holds some `w`, and the frame's words are the sizes of its stack. -/
-theorem commitSizes_of_build [Kraken.Labels] {rt : Runtime} {S T : Nat} {σ : RtState} {pool wp cell tb : BitVec 64}
+theorem commitSizes_of_build [Host] {rt : Runtime} {S T : Nat} {σ : RtState} {pool wp cell tb : BitVec 64}
     {sc : Scratches} {m1 : MachineData} (h : BuildPostRtTabs rt S σ T pool wp cell tb sc proveBuildLoc a m1 m)
     (hr : RunRows prog img steps a)
     (hl : a.layout = ProverAsm.Model.Layout.layoutOf prog.logSize κ (rowCounts prog img steps))
@@ -247,7 +247,7 @@ theorem layoutRs_of_args (hr : RunRows prog img steps a) (he : ExecAt m.dmem (ex
 
 /-- **The commitment's sizes from the layout and the build**: the `layout_of` fragment's `Ok` exit from `m0`, where the
 run's execution and program are, then the build with that layout. -/
-theorem commitSizes_of_layout [Kraken.Labels] {rt : Runtime} {S S0 T : Nat} {σ σ0 : RtState}
+theorem commitSizes_of_layout [Host] {rt : Runtime} {S S0 T : Nat} {σ σ0 : RtState}
     {pool wp cell tb : BitVec 64} {sc : Scratches} {m0 m0' m1 : MachineData}
     (h0 : LayoutOfFragOk rt S0 σ0 proveLayoutOfLoc m0 m0') (hr : RunRows prog img steps a)
     (he : ExecAt m0.dmem (execAt m0) a) (hp : ProgAt m0.dmem (reg m0 .rsi) a.prog)

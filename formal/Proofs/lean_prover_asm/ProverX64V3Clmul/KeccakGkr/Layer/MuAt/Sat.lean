@@ -55,7 +55,7 @@ def memM (gv : Nat → Nat) : DataMem := put (objsM gv)
 
 /-- The machine at the call: RSP in the stack's object, `8` modulo `16`; `out` in RDI, `&s` in RSI. -/
 def machM (gv : Nat → Nat) : MachineData :=
-  { regs := { rsp := 0x9000008, rdi := 0x2000000, rsi := 0x2100000 }, dmem := memM gv }
+  { regs := { rsp := 0x9000008, rdi := 0x2000000, rsi := 0x2100000 }, dmem := memM gv, fsBase := 0 }
 
 end
 

@@ -210,7 +210,7 @@ theorem npo_log {n : Nat} (h : 2 ≤ n) : n.nextPowerOfTwo = 2 ^ (Nat.log2 (n - 
 
 /-- **`TOPOLOGY`'s thread count rounded up to a power of two**, as the code computes it: `T.nextPowerOfTwo`, or
 `0` when that is `2^64`. -/
-theorem npo_eval [Kraken.Labels] {env : Env} {perf eff : Nat} (h0 : env.load 1 0 8 = BitVec.ofNat 64 perf)
+theorem npo_eval [Host] {env : Env} {perf eff : Nat} (h0 : env.load 1 0 8 = BitVec.ofNat 64 perf)
     (h8 : env.load 1 8 8 = BitVec.ofNat 64 eff) (h1 : 1 ≤ perf + eff) (hT : perf + eff < 2 ^ 64) :
     npoS.eval env = BitVec.ofNat 64 (perf + eff).nextPowerOfTwo := by
   have hT2 : ∀ a b : Nat, a + b = perf + eff → (BitVec.ofNat 64 a + BitVec.ofNat 64 b) =
@@ -268,7 +268,7 @@ theorem udiv32_nat {n w : Nat} (hn : n < 2 ^ 32) (hw : w < 2 ^ 32) :
 theorem lt64 {n : Nat} (h : n < 64) : n < 2 ^ 64 := Nat.lt_trans h (by decide)
 
 /-- `planParLog` as the code computes it from `2^12` rows on, the thread count rounded up below `2^64`. -/
-theorem par_eval [Kraken.Labels] {env : Env} {perf eff N : Nat} (h0 : env.load 1 0 8 = BitVec.ofNat 64 perf)
+theorem par_eval [Host] {env : Env} {perf eff N : Nat} (h0 : env.load 1 0 8 = BitVec.ofNat 64 perf)
     (h8 : env.load 1 8 8 = BitVec.ofNat 64 eff) (h1 : 1 ≤ perf + eff) (hT : perf + eff < 2 ^ 64)
     (h37 : env.vars 37 = BitVec.ofNat 64 N) (h12 : 12 ≤ N) (hN : N < 64) (hnz : npoS.eval env ≠ 0#64) :
     parS.eval env = BitVec.ofNat 64 (planParLog (perf + eff) N) := by
@@ -299,7 +299,7 @@ theorem planFit_eq {w rw : Nat} (h : 2 ≤ w / rw) : planFit w rw = Nat.log2 (w 
   rw [Nat.max_eq_left h]
 
 /-- **`planFit 2^18 row_words`**, the quotient `2^18 / row_words` ghost 40. -/
-theorem deep18_eval [Kraken.Labels] {env : Env} {rw : Nat} (h40 : env.vars 40 = BitVec.ofNat 64 (262144 / rw))
+theorem deep18_eval [Host] {env : Env} {rw : Nat} (h40 : env.vars 40 = BitVec.ofNat 64 (262144 / rw))
     (h1 : 1 ≤ rw) (h64 : rw ≤ 64) : deep18S.eval env = BitVec.ofNat 64 (planFit (2 ^ 18) rw) := by
   have hq : 4096 ≤ 262144 / rw := (Nat.le_div_iff_mul_le (by omega)).mpr (by omega)
   have hlt : 262144 / rw < 2 ^ 64 := Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (by decide)
@@ -314,7 +314,7 @@ theorem deep18_eval [Kraken.Labels] {env : Env} {rw : Nat} (h40 : env.vars 40 = 
     rw [show (2 : Nat) ^ 18 = 262144 from rfl]; omega)]
 
 /-- **`planFit 2^17 row_words`**, the quotient `2^17 / row_words` ghost 42, past the `2^18` budget. -/
-theorem deep17_eval [Kraken.Labels] {env : Env} {rw : Nat} (h42 : env.vars 42 = BitVec.ofNat 64 (131072 / rw))
+theorem deep17_eval [Host] {env : Env} {rw : Nat} (h42 : env.vars 42 = BitVec.ofNat 64 (131072 / rw))
     (h1 : 1 ≤ rw) (h64 : rw ≤ 64) : deep17S.eval env = BitVec.ofNat 64 (planFit (2 ^ 17) rw) := by
   have hq : 2048 ≤ 131072 / rw := (Nat.le_div_iff_mul_le (by omega)).mpr (by omega)
   have hlt : 131072 / rw < 2 ^ 64 := Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (by decide)
@@ -329,7 +329,7 @@ theorem deep17_eval [Kraken.Labels] {env : Env} {rw : Nat} (h42 : env.vars 42 = 
     rw [show (2 : Nat) ^ 17 = 131072 from rfl]; omega)]
 
 /-- **`max_g`**, `planFit 2^17 row_words`, the quotient `2^17 / row_words` ghost 40. -/
-theorem g_eval [Kraken.Labels] {env : Env} {rw : Nat} (h40 : env.vars 40 = BitVec.ofNat 64 (131072 / rw))
+theorem g_eval [Host] {env : Env} {rw : Nat} (h40 : env.vars 40 = BitVec.ofNat 64 (131072 / rw))
     (h1 : 1 ≤ rw) (h64 : rw ≤ 64) : gS.eval env = BitVec.ofNat 64 (planFit (2 ^ 17) rw) := by
   have hq : 2048 ≤ 131072 / rw := (Nat.le_div_iff_mul_le (by omega)).mpr (by omega)
   have hlt : 131072 / rw < 2 ^ 64 := Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (by decide)
@@ -351,19 +351,19 @@ theorem planFit_lt {w rw : Nat} (hw : w ≤ 2 ^ 18) : planFit w rw < 19 := by
   exact (Nat.log2_lt (by omega)).mpr this
 
 /-- `log_n - 6`, `tzcnt` of `n_rows` (ghost 34). -/
-theorem logRows_eval [Kraken.Labels] {env : Env} {L : Nat} (h34 : env.vars 34 = BitVec.ofNat 64 (2 ^ L))
+theorem logRows_eval [Host] {env : Env} {L : Nat} (h34 : env.vars 34 = BitVec.ofNat 64 (2 ^ L))
     (hL : L < 64) : logRowsS.eval env = BitVec.ofNat 64 L := by
   simp only [logRowsS, Sym.eval, h34]
   exact ctz_pow hL
 
 /-- The codeword's log, `log_n - 6 + log_inv_rate`. -/
-theorem codeLog_eval [Kraken.Labels] {env : Env} {L ρ : Nat} (h34 : env.vars 34 = BitVec.ofNat 64 (2 ^ L))
+theorem codeLog_eval [Host] {env : Env} {L ρ : Nat} (h34 : env.vars 34 = BitVec.ofNat 64 (2 ^ L))
     (h22 : env.vars 22 = BitVec.ofNat 64 ρ) (hL : L < 64) : codeLogS.eval env = BitVec.ofNat 64 (L + ρ) := by
   simp only [codeLogS, Sym.eval]
   rw [logRows_eval h34 hL, h22, add_nat]
 
 /-- The `2^18` budget's test, `log_n - 6 ≤ planFit 2^18 row_words`. -/
-theorem fits18_eval [Kraken.Labels] {env : Env} {L rw : Nat} (h34 : env.vars 34 = BitVec.ofNat 64 (2 ^ L))
+theorem fits18_eval [Host] {env : Env} {L rw : Nat} (h34 : env.vars 34 = BitVec.ofNat 64 (2 ^ L))
     (h40 : env.vars 40 = BitVec.ofNat 64 (262144 / rw)) (hL : L < 64) (h1 : 1 ≤ rw) (h64 : rw ≤ 64) :
     fits18B.eval env = decide (L ≤ planFit (2 ^ 18) rw) := by
   have hf := planFit_lt (w := 2 ^ 18) (rw := rw) (Nat.le_refl _)
@@ -377,7 +377,7 @@ theorem fits18_eval [Kraken.Labels] {env : Env} {L rw : Nat} (h34 : env.vars 34 
   · simp [h, show ¬ L < planFit (2 ^ 18) rw by omega, show ¬ L = planFit (2 ^ 18) rw by omega]
 
 section
-variable [Kraken.Labels] {env : Env} {N deep ρ p : Nat}
+variable [Host] {env : Env} {N deep ρ p : Nat}
 
 /-- `N ∸ deep`. -/
 theorem d_eval (h37 : env.vars 37 = BitVec.ofNat 64 N) (h36 : env.vars 36 = BitVec.ofNat 64 deep) (hN : N < 64)

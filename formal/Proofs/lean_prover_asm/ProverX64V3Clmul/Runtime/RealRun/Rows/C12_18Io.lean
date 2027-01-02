@@ -37,12 +37,12 @@ def hrkSym : String := symOf ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code
 def pathMaskBytes : List UInt8 := [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 2, 0, 3, 0]
 
 /-- `StderrFree`'s four words, as a check. -/
-def stderrFreeB [Kraken.Labels] (s : Stop) : Bool :=
+def stderrFreeB [Host] (s : Stop) : Bool :=
   let a := addrOf "_RNvNvNtNtCs8ZKwes1zzDd_3std2io5stdio6stderr8INSTANCE"
   wordAtB s a 8 0 && wordAtB s (a + 8#64) 4 0 && wordAtB s (a + 12#64) 4 0 && wordAtB s (a + 16#64) 8 0
 
 /-- `EprintPre.ids`: a thread with no id has a counter that can count one more. -/
-def eprintIdsB [Kraken.Labels] (s : Stop) : Bool :=
+def eprintIdsB [Host] (s : Stop) : Bool :=
   let cell := s.tbOf + addrOf "_RNvNtNtNtCs8ZKwes1zzDd_3std6thread7current2id2ID@DTPOFF"
   !decide (wordVal s cell 8 = 0) ||
     decide (wordVal s (addrOf "_RNvNvMNtNtCs8ZKwes1zzDd_3std6thread2idNtB4_8ThreadId3new7COUNTER") 8 + 1 < 2 ^ 64)
@@ -72,6 +72,7 @@ def rowC1218Io : Row where
      pl "c1:Placed#5" "hrk" ProverX64V3Clmul.Runtime.IsInterrupted.code,
      pl "c1:Placed#6" "hrk" ProverX64V3Clmul.Isa.OnceCall.code,
      .notChecked "c1:Trace" "free: r, the execution: a record has states of one run, not all of it",
+     .notChecked "c1:fsBase" "free: the thread pointer of the host, which the theorem takes as the thread's FS base: no record refutes it",
      .notChecked "c1:HrkCallsOn.errno" "a contract of the C library over all states",
      .notChecked "c1:HrkCallsOn.getrandom" "a contract of the C library and the kernel for each call in the execution",
      .notChecked "c1:HrkCallsOn.syscall" "a contract of the C library and the kernel for each call in the execution",
@@ -95,6 +96,7 @@ def rowC1218Io : Row where
      .notChecked "c2:TlsGetAddrSpec" "a contract of the C library over all states",
      .notChecked "c2:PltJmp" "a contract of the C library over all states",
      .notChecked "c2:Trace" "free: r, the execution: a record has states of one run, not all of it",
+     .notChecked "c2:fsBase" "free: the thread pointer of the host, which the theorem takes as the thread's FS base: no record refutes it",
      at2 "c2:eq_r" (fun _ s ↦ (placeOf ProverX64V3Clmul.Runtime.StdioEprint.code).any (pcB s)) "pc is not the entry",
      .notChecked "c2:WriteCalls.errno" "a contract of the C library over all states",
      .notChecked "c2:WriteCalls.write" "a contract of the C library and the kernel over all states",

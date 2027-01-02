@@ -41,27 +41,39 @@ theorem all_false {e : Effects} (h : e.All fun _ ↦ False) : False := by
   | require_exec_access _ _ ih => exact ih () h
   | _ => exact h
 
-/-- A run surely ends in no empty set. -/
-theorem no_end [Host] {s : MachineState} (h : Eventually (step1 Host.exe) (fun _ ↦ False) s) : False := by
+/-- A run surely ends in no empty set, if each call of the library has an answer. -/
+theorem no_end [Host] (hlv : ∀ s : MachineState, Host.library.entry s.pc → ∃ t, Host.library.ans s t) {s : MachineState} (h : Eventually Host.step (fun _ ↦ False) s) : False := by
   induction h with
   | done _ h => exact h
-  | step _ _ hs _ ih => exact all_false (all_mono ih hs)
+  | step s _ hs _ ih =>
+    rcases hs with ⟨hl, hs⟩ | ⟨-, hs⟩
+    · obtain ⟨t, ht⟩ := hlv s hl
+      exact ih t (hs t ht)
+    · exact all_false (all_mono ih hs)
 
-/-- **Of two sure ends one is met first**, and from there the run surely comes to the other. -/
-theorem met_first [Host] {P Q : MachineState → Prop} {s : MachineState} (h : Eventually (step1 Host.exe) P s) (h' : Eventually (step1 Host.exe) Q s) :
-    ∃ x, (P x ∧ Eventually (step1 Host.exe) Q x) ∨ (Q x ∧ Eventually (step1 Host.exe) P x) := by
+/-- `met_first` for the host's step without the thread's guard. -/
+private theorem met_raw [Host] (hlv : ∀ s : MachineState, Host.library.entry s.pc → ∃ t, Host.library.ans s t) {P Q : MachineState → Prop} {s : MachineState} (h : Eventually Host.step P s) (h' : Eventually Host.step Q s) :
+    ∃ x, (P x ∧ Eventually Host.step Q x) ∨ (Q x ∧ Eventually Host.step P x) := by
   by_contra hx
-  have hx : ∀ x, ¬ ((P x ∧ Eventually (step1 Host.exe) Q x) ∨ (Q x ∧ Eventually (step1 Host.exe) P x)) := fun x h ↦ hx ⟨x, h⟩
+  have hx : ∀ x, ¬ ((P x ∧ Eventually Host.step Q x) ∨ (Q x ∧ Eventually Host.step P x)) := fun x h ↦ hx ⟨x, h⟩
   -- no run ends, so none is there
-  have none : Eventually (step1 Host.exe) (fun _ ↦ False) s := by
+  have none : Eventually Host.step (fun _ ↦ False) s := by
     induction h with
     | done s hp => exact (hx s (.inl ⟨hp, h'⟩)).elim
     | step s mid hs hm ih =>
-      refine .step s (fun x ↦ mid x ∧ ∀ R : MachineState → Prop, step1 Host.exe s R → R x) (ProverX64V3Clmul.DispKit.all_meet hs) fun x ⟨h1, h2⟩ ↦ ih x h1 ?_
+      refine .step s _ (stepOn_meet hs) fun x ⟨h1, _, h2⟩ ↦ ih x h1 ?_
       cases h' with
       | done _ hq => exact (hx s (.inr ⟨hq, .step s mid hs hm⟩)).elim
       | step _ mid' hs' hm' => exact hm' x (h2 _ hs')
-  exact no_end none
+  exact no_end hlv none
+
+/-- **Of two sure ends one is met first**, in the host's thread, and from there the run surely comes to the other. -/
+theorem met_first [Host] (hlv : ∀ s : MachineState, Host.library.entry s.pc → ∃ t, Host.library.ans s t) {P Q : MachineState → Prop} {s : MachineState} (hb : s.data.fsBase = Host.tp)
+    (h : Eventually (step1 Host.exe) P s) (h' : Eventually (step1 Host.exe) Q s) :
+    ∃ x, x.data.fsBase = Host.tp ∧ ((P x ∧ Eventually (step1 Host.exe) Q x) ∨ (Q x ∧ Eventually (step1 Host.exe) P x)) := by
+  obtain ⟨x, h1 | h1⟩ := met_raw hlv (h.atBase hb) (h'.atBase hb)
+  · exact ⟨x, h1.1.2, .inl ⟨h1.1.1, h1.2.guard.mono fun _ h ↦ h.1⟩⟩
+  · exact ⟨x, h1.1.2, .inr ⟨h1.1.1, h1.2.guard.mono fun _ h ↦ h.1⟩⟩
 
 section
 variable [Host] {rt : Runtime} {S : Nat} {SM : BitVec 64 → Prop} {tb : BitVec 64} {σ0 : RtState} {m0 : MachineData}
@@ -180,19 +192,20 @@ open ProverAsm.Runtime.Hrk (BadCall unwrapFailedLabel)
 
 public section
 
-/-- **`RandomStateSpec` is false** with a state of its precondition that has keys not drawn and `BadCall`, where `unwrap_failed` and the return address do not lead to each other. -/
-theorem not_randomStateSpec [Host] {rt : Runtime} {S : Nat} {SM : BitVec 64 → Prop} {tb : BitVec 64} {σ : RtState} {m : MachineData} {k St kl kn kd kc : Nat}
+/-- **`RandomStateSpec` is false** with a state of its precondition that has keys not drawn and `BadCall`, where `unwrap_failed` and the return address do not lead to each other. `hlv`: each call of the library has an answer. `hbase`: the state is one of the host's thread. -/
+theorem not_randomStateSpec [Host] (hlv : ∀ s : MachineState, Host.library.entry s.pc → ∃ t, Host.library.ans s t) {rt : Runtime} {S : Nat} {SM : BitVec 64 → Prop} {tb : BitVec 64} {σ : RtState} {m : MachineData} {k St kl kn kd kc : Nat}
     (hp : Placed ProverX64V3Clmul.Isa.RandomRandomState.code k)
     (hpl : Placed ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code kl) (hpn : Placed ProverX64V3Clmul.Isa.ErrorError.code kn)
     (hpd : Placed ProverX64V3Clmul.Runtime.DeviceInit.code kd) (hpo : Placed ProverX64V3Clmul.Isa.OnceCall.code kc)
     (htls : TlsGetAddrSpec rt St tb) (hplt : PltJmp "__tls_get_addr") (hSt : St + 16 ≤ S) (h848 : 848 ≤ S)
     (hdf : CallRule m) (hrt : RtPre rt S σ m) (hk : KeysPre SM tb σ m S) (hnd : ¬KeysDrawn tb m.dmem) (hb : BadCall m.dmem)
-    (hu : ∀ st : MachineState, st.pc = Kraken.label! unwrapFailedLabel → ¬ Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m) st)
-    (hr : ∀ st : MachineState, st.pc = retOf m → ¬ Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Kraken.label! unwrapFailedLabel) st) :
+    (hbase : m.fsBase = Host.tp)
+    (hu : ∀ st : MachineState, st.data.fsBase = Host.tp → st.pc = Kraken.label! unwrapFailedLabel → ¬ Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m) st)
+    (hr : ∀ st : MachineState, st.data.fsBase = Host.tp → st.pc = retOf m → ¬ Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Kraken.label! unwrapFailedLabel) st) :
     ¬ RandomStateSpec rt S SM tb := fun h ↦ by
-  obtain ⟨x, hx⟩ := RandomNew.met_first ((h σ m ⟨hdf, hrt, hk⟩).mono fun _ h ↦ h.1)
+  obtain ⟨x, hx0, hx⟩ := RandomNew.met_first hlv hbase ((h σ m ⟨hdf, hrt, hk⟩).mono fun _ h ↦ h.1)
     (RandomNew.random_bad hp hpl hpn hpd hpo htls hplt hSt h848 ⟨hdf, hrt, hk⟩ hnd hb)
-  exact hx.elim (fun h ↦ hr x h.1 h.2) fun h ↦ hu x h.1 h.2
+  exact hx.elim (fun h ↦ hr x hx0 h.1 h.2) fun h ↦ hu x hx0 h.1 h.2
 
 end
 

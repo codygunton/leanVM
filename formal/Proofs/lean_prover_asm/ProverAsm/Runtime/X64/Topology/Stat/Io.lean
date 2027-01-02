@@ -22,7 +22,7 @@ open ProverX64V3Clmul.KeccakGkr (toNat_sub_of_le toNat_add_of_lt scratchRet_iff 
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S F S' : Nat} {σ0 σ : RtState} {tb : BitVec 64} {L : List Blk}
+variable [Host] {rt : Runtime} {S F S' : Nat} {σ0 σ : RtState} {tb : BitVec 64} {L : List Blk}
   {m0 m m1 : MachineData} {out : Option Blk} {pu : List (Reg64 × Nat)} {cs : List Reg64} {d n o : Nat}
   {kr : List (Reg64 × BitVec 64)} {a p : BitVec 64} {vars : Nat → BitVec 64} {ret : BitVec 64} {wins ws rs : List Blk}
 
@@ -77,7 +77,7 @@ theorem frm_g0 {b : Nat} (hf : Fn rt S F σ0 [] (wsF out) rsI m0) (hn : o + n �
       ∀ o', b ≤ o' → o' < F + 8 → ¬ InRange (frm F m0 + BitVec.ofNat 64 o) n (frm F m0 + BitVec.ofNat 64 o') :=
   ⟨fun _ hp ↦ .inl (hf.frm_wr hn hp), fun _ h1 h2 ↦ hf.frm_off (by omega) h2 (.inr (by omega))⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte that is `0`. -/
 theorem byte0 {d : DataMem} (h : WordAt d a 1 0) : d.get? a = some 0 := by
   have := h.byte (i := 0) (by decide)

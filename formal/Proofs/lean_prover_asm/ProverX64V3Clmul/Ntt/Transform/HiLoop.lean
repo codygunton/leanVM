@@ -26,11 +26,11 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **The stack that the loop writes**: the return address's slot at the frame's base, and the sink's `Ss` bytes. -/
-def Call.InlStk [Kraken.Labels] (c : Call) (Ss : Nat) (q : BitVec 64) : Prop :=
+def Call.InlStk [Host] (c : Call) (Ss : Nat) (q : BitVec 64) : Prop :=
   InRange (c.fbase - BitVec.ofNat 64 Ss) (Ss + 8) q
 
 /-- **The inline loop**, from the machine `m` at 1356: one claim of all tasks. -/
-def Call.inlCtx [Kraken.Labels] (c : Call) (Ss : Nat) (σ : RtState) (ls : Nat → BitVec 64 × Nat) (m : MachineData) :
+def Call.inlCtx [Host] (c : Call) (Ss : Nat) (σ : RtState) (ls : Nat → BitVec 64 × Nat) (m : MachineData) :
     HandOver.Ctx :=
   { toHoArgs := c.hoArgs Ss, L := inlSite, c := ⟨0, c.a.windowRows / 2 ^ c.a.blockLog c.T, 0⟩, σ0 := σ, lines := ls,
     m0 := m, F := c.fbase, Stk := c.InlStk Ss, mf := m.dmem, r0 := reg m }

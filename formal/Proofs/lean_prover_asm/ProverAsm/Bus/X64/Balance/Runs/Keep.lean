@@ -65,7 +65,7 @@ theorem ks_some {d : DataMem} {p : BitVec 64} {xs : List K} (h : KsAt d p xs) {i
 end
 
 section
-variable [Kraken.Labels] {c : Call} {L : List (Nat × Nat)} {own : List (BitVec 64 × Nat)} {m m' : MachineData}
+variable [Host] {c : Call} {L : List (Nat × Nat)} {own : List (BitVec 64 × Nat)} {m m' : MachineData}
 
 /-- A committed column's words are inputs. -/
 theorem col_inputs (hE : AtEntry c) {i : Nat} (h : i < c.a.cols.length) {j : Nat} (hj : j < 8 * c.a.cols[i].length) : c.a.inputs (c.a.colBufs.getD i 0 + BitVec.ofNat 64 j) :=
@@ -96,7 +96,7 @@ end
 /-! ## The parts -/
 
 section
-variable [Kraken.Labels] {c : Call} {F : Fix} {B : Blk} {V : Lev} {G : Grp} {s : BusState} {sp : Sponge} {σ' σ'' : RtState} {lines lines' : Nat → BitVec 64 × Nat} {bl bl' own : List (BitVec 64 × Nat)}
+variable [Host] {c : Call} {F : Fix} {B : Blk} {V : Lev} {G : Grp} {s : BusState} {sp : Sponge} {σ' σ'' : RtState} {lines lines' : Nat → BitVec 64 × Nat} {bl bl' own : List (BitVec 64 × Nat)}
   {L : List (Nat × Nat)} {m m' : MachineData}
 
 theorem pairs_eqs {d d' : DataMem} {a : BitVec 64} {xs : List (Nat × Nat)} (h : Eqs d d' a (16 * xs.length)) (hx : PairsAt d a xs) : PairsAt d' a xs := fun i hi ↦ ⟨(h.sub (by omega)).usize (hx i hi).1, (h.sub (by omega)).usize (hx i hi).2⟩

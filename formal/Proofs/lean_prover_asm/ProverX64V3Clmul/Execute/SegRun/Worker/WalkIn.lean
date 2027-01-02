@@ -23,7 +23,7 @@ open ProverX64V3Clmul.Execute.SegWalk (Reads Owns FrozenIsTable)
 /-- **The bytes that `walk::<Segment>` takes** at the call's state `m`: its stack; to write, the result, the segment, the run, the steps' `Vec` and the
 segment's own cells; to read, the cells that the segment reads, the page pointers, the stop, the shared data, the g-power table and its blocks, the program's
 sites and the read-only data. -/
-structure WalkIn [Kraken.Labels] {T : Type} (E : RunCfg) (K : WalkKit T) (rt : Runtime) (S : Nat) (x : WalkState T × SegOut) (pg : Nat → BitVec 64)
+structure WalkIn [Host] {T : Type} (E : RunCfg) (K : WalkKit T) (rt : Runtime) (S : Nat) (x : WalkState T × SegOut) (pg : Nat → BitVec 64)
     (pgt ga : BitVec 64) (n : Nat) (m : MachineData) : Prop where
   rt : rt = E.rt
   stk : E.OnStk S m

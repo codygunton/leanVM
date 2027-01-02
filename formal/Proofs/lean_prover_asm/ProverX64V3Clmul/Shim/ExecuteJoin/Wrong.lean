@@ -27,7 +27,7 @@ open ProverAsm.Statement ProverAsm.Statement.Closed
 open ProverAsm.Witness ProverAsm.Witness.ColdCall ProverAsm.Witness.ColdLib ProverAsm.Witness.LibHost ProverAsm.Witness.CallInput
 open ProverAsm.Runtime (WordAt)
 open ProverAsm.Witness.EntryLoaded (argR wInput)
-open ProverX64V3Clmul.DispKit (BackFrom Trace exists_trace)
+open ProverX64V3Clmul.DispKit (BackFrom Trace trace_exists)
 
 /-! ## No end, on each host -/
 
@@ -81,15 +81,15 @@ private theorem must_return {J : Nat} (h : CallsCorrect p entry) (hS : Started p
     · exact ⟨K', σ', hR⟩
 
 /-- An execution takes the step that the code has. -/
-theorem trace_step {i : Nat} {s t : MachineState} (hr : Trace r) (hi : r i = s) (h : step1 Host.exe s (· = t)) : r (i + 1) = t := by
+theorem trace_step {i : Nat} {s t : MachineState} (hr : Trace r) (hL : ¬ Host.library.entry s.pc) (hi : r i = s) (h : _root_.step1 Host.exe s (· = t)) : r (i + 1) = t := by
   subst hi
   rcases hr i with ⟨-, h1⟩ | ⟨h1, -⟩
-  · exact h1 _ h
-  · exact absurd ⟨_, h⟩ h1
+  · exact h1 _ (.inr ⟨hL, h⟩)
+  · exact absurd ⟨_, .inr ⟨hL, h⟩⟩ h1
 
 /-- `pop r`. -/
 private theorem pop_step {m : MachineData} {k : Nat} {g : Reg64} {v : BitVec 64} (hd : Host.prog[k]? = some (.instr (.regular .W64 .W64 (.pop (.reg (.low g .W64)))))) (hw : WordAt m.dmem (rspOf m) 8 v.toNat) (hn : NoWrap (rspOf m) 8) :
-    step1 Host.exe ⟨m, Host.addrOf k⟩ (· = ⟨{ m with regs := (m.regs.set64 .rsp (rspOf m + 8)).set64 g v }, Host.addrOf (k + 1)⟩) := by
+    _root_.step1 Host.exe ⟨m, Host.addrOf k⟩ (· = ⟨{ m with regs := (m.regs.set64 .rsp (rspOf m + 8)).set64 g v }, Host.addrOf (k + 1)⟩) := by
   refine step1_mono (step1In_fr (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (P := (· = _)) (step1In_at hd ?_)) fun _ h ↦ h.1
   obtain ⟨i, hi, hv⟩ := loadInt_word hw
   simp only [Instr.interp, Kraken.X64.Operation.interp, MachineData.load, MachineData.set, AllIn]
@@ -101,7 +101,7 @@ private theorem pop_step {m : MachineData} {k : Nat} {g : Reg64} {v : BitVec 64}
   rfl
 
 /-- A `ret` that can not read the stack takes no step. -/
-private theorem ret_stuck {m : MachineData} {k : Nat} (hd : Host.prog[k]? = some (.instr (.regular .W64 .W64 .ret))) (hm : (m.dmem.get? (rspOf m)).isNone) : ∀ Q, ¬ step1 Host.exe ⟨m, Host.addrOf k⟩ Q := fun Q h ↦ by
+private theorem ret_stuck {m : MachineData} {k : Nat} (hd : Host.prog[k]? = some (.instr (.regular .W64 .W64 .ret))) (hm : (m.dmem.get? (rspOf m)).isNone) : ∀ Q, ¬ _root_.step1 Host.exe ⟨m, Host.addrOf k⟩ Q := fun Q h ↦ by
   have hz : 0 < Host.layout.size k := by
     unfold Kraken.Layout.size
     rw [hd]
@@ -195,13 +195,13 @@ theorem instr_ne {i : Instr} : ∀ f ∈ offCalls, (Kraken.Directive.instr i : D
 
 /-- **The code of a small function**: a store through RDI, then a return. -/
 theorem mount_in : ∃ k, Placed ProverX64V3Clmul.Runtime.CgroupMount0.code k :=
-  placed2 (f := Place.Runtime1.fCgroupMount0) (in_Runtime1 (List.mem_of_getElem? (i := 5) rfl))
+  placed2 (f := Place.Runtime1.fCgroupMount0) (in_Runtime1 (List.mem_of_getElem? (i := 6) rfl))
 
 /-- The state after the return from `m`. -/
 private def after (m : MachineData) : MachineState := ⟨{ m with regs := m.regs.set64 .rsp (rspOf m + 8) }, noCode⟩
 
 private theorem ret_step {m : MachineData} {k : Nat} (hd : Host.prog[k]? = some (.instr (.regular .W64 .W64 .ret))) (hm : Mapped m.dmem (rspOf m) 8) (hw : NoWrap (rspOf m) 8) (hret : retOf m = noCode) :
-    step1 Host.exe ⟨m, Host.addrOf k⟩ (· = after m) :=
+    _root_.step1 Host.exe ⟨m, Host.addrOf k⟩ (· = after m) :=
   step1_mono (step1In_fr (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (P := (· = after m)) (retq_step hd hm hw (fun _ _ ↦ trivial) (by rw [hret]; rfl))) fun _ h ↦ h.1
 
 /-! ## The state -/
@@ -231,10 +231,10 @@ theorem wrong_status_refused : ∃ (p : Thread) (entry : Int64) (σ : RtState) (
   have d7 := placed_get hk (j := 7) rfl
   have d8 := placed_get hk (j := 8) rfl
   obtain ⟨p, σ, m0, m, a, c1, c2, c3, c4, c5, c6, hret, c7, -, -, -, -, -, hm, -⟩ := written_call 1 0 0 0 0
-  obtain ⟨r, hr, h0⟩ := exists_trace ⟨m, Host.addrOf (k + 8)⟩
-  obtain ⟨e, he⟩ := c7 r hr
+  obtain ⟨r, hr, h0⟩ := trace_exists (fun _ h ↦ False.elim h) ⟨m, Host.addrOf (k + 8)⟩
+  obtain ⟨e, he⟩ := c7 r hr (by rw [h0]; exact c6.thread)
   rw [← hret] at he
-  have h1 : r 1 = after m := trace_step hr h0 (ret_step d8 (by rw [hm]; exact ret_mapped 0 (by decide)) (by rw [hm]; show (0x40000008#64).toNat + 8 ≤ 2 ^ 64; decide) hret)
+  have h1 : r 1 = after m := trace_step hr (fun h ↦ h) h0 (ret_step d8 (by rw [hm]; exact ret_mapped 0 (by decide)) (by rw [hm]; show (0x40000008#64).toNat + 8 ≤ 2 ^ 64; decide) hret)
   have back : BackFrom m (r 1) := by rw [h1]; exact ⟨hret.symm, by rw [hm]; rfl⟩
   have st : status (r 1).data = 1 := by rw [h1, hm]; rfl
   refine ⟨p, _, σ, m0, m, a, r, e, c1, c2, c3, c4, c5, c6, hr, h0, he, back, st, fun h ↦ ?_⟩
@@ -312,8 +312,8 @@ theorem wrong_write_refused : ∃ (p : Thread) (entry : Int64) (σ : RtState) (m
     · exact ⟨1, fun h' ↦ absurd (h'.trans h.symm) (by decide)⟩
     · exact ⟨0, h⟩
   obtain ⟨p, σ, m0, m, a, c1, c2, c3, c4, c5, c6, hret, c7, -, ax, aR, ab, ac, hm, -⟩ := written_call 3 v 0 0 (executionWords ex).length
-  obtain ⟨r, hr, h0⟩ := exists_trace ⟨m, Host.addrOf (k + 7)⟩
-  obtain ⟨e, he⟩ := c7 r hr
+  obtain ⟨r, hr, h0⟩ := trace_exists (fun _ h ↦ False.elim h) ⟨m, Host.addrOf (k + 7)⟩
+  obtain ⟨e, he⟩ := c7 r hr (by rw [h0]; exact c6.thread)
   rw [← hret] at he
   have hs : rspOf m = 0x40000008#64 := by rw [hm]; rfl
   have hq : a.R 0x28000020#64 := by
@@ -339,11 +339,11 @@ theorem wrong_write_refused : ∃ (p : Thread) (entry : Int64) (σ : RtState) (m
     unfold InRange at hx
     bv_omega
   have hret1 : retOf m1 = noCode := retOf_word (by show ProverAsm.Runtime.WordAt m1.dmem (rspOf m) 8 _; rw [hs]; exact words (k' := 0) (by decide))
-  have h1 : r 1 = ⟨m1, Host.addrOf (k + 7 + 1)⟩ := trace_step hr h0 (step1_mono (step1In_fr (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (P := (· = ⟨m1, Host.addrOf (k + 7 + 1)⟩))
+  have h1 : r 1 = ⟨m1, Host.addrOf (k + 7 + 1)⟩ := trace_step hr (fun h ↦ h) h0 (step1_mono (step1In_fr (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (P := (· = ⟨m1, Host.addrOf (k + 7 + 1)⟩))
     (store_step d7 (a := 0x28000020#64) (fun _ ↦ by rw [base_addr, hm]; rfl) hmap (by unfold NoWrap; decide) (fun _ _ ↦ trivial) (by
       have e : m.regs.get64 .rdx = v := by rw [hm]; rfl
       rw [e]))) fun _ h ↦ h.1)
-  have h2 : r 2 = after m1 := trace_step hr h1 (ret_step d8 (by show Mapped m1.dmem (rspOf m) 8; rw [hs]; exact (words (k' := 0) (by decide)).1) (by show (rspOf m).toNat + 8 ≤ 2 ^ 64; rw [hs]; decide) hret1)
+  have h2 : r 2 = after m1 := trace_step hr (fun h ↦ h) h1 (ret_step d8 (by show Mapped m1.dmem (rspOf m) 8; rw [hs]; exact (words (k' := 0) (by decide)).1) (by show (rspOf m).toNat + 8 ≤ 2 ^ 64; rw [hs]; decide) hret1)
   have back : BackFrom m (r 2) := by rw [h2]; exact ⟨hret.symm, rfl⟩
   have st : status (r 2).data = 3 := by rw [h2]; show status m = 3; rw [hm]; rfl
   have hd : (r 2).data.dmem = m1.dmem := by rw [h2]; rfl
@@ -420,8 +420,8 @@ theorem wrong_wait_refused : ∃ (p : Thread) (entry : Int64) (σ : RtState) (m0
   have t2 := placed_get hs (j := 2) rfl
   have hl : Kraken.label! "syscall" = Host.addrOf s := hs.label (j := 0) rfl
   obtain ⟨p, σ, m0, m, a, c1, c2, c3, c4, c5, c6, hret, c7, -, -, -, -, -, hm, -⟩ := written_call 1 1 0x40000FF0 (Kraken.label! "syscall").toBitVec 0
-  obtain ⟨r, hr, h0⟩ := exists_trace ⟨m, Host.addrOf (k + 319)⟩
-  obtain ⟨e, he⟩ := c7 r hr
+  obtain ⟨r, hr, h0⟩ := trace_exists (fun _ h ↦ False.elim h) ⟨m, Host.addrOf (k + 319)⟩
+  obtain ⟨e, he⟩ := c7 r hr (by rw [h0]; exact c6.thread)
   rw [← hret] at he
   have map : ∀ {A : Nat}, A + 8 ≤ 0x40001000 → Mapped m.dmem (BitVec.ofNat 64 A) 8 := fun h i hi ↦ by
     rw [hm]
@@ -438,18 +438,18 @@ theorem wrong_wait_refused : ∃ (p : Thread) (entry : Int64) (σ : RtState) (m0
   let m4 : MachineData := { m3 with zmms := m3.zmms.zeroUpper }
   let m5 : MachineData := { m4 with regs := m4.regs.set64 .rsp (rspOf m4 + 8) }
   let m6 : MachineData := { m5 with regs := m5.regs.set64 .rax (m5.regs.get64 .rdx) }
-  have h1 : r 1 = ⟨m1, Host.addrOf (k + 320)⟩ := trace_step hr h0 (step1_mono (step1In_fr (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (P := (· = ⟨m1, Host.addrOf (k + 320)⟩))
+  have h1 : r 1 = ⟨m1, Host.addrOf (k + 320)⟩ := trace_step hr (fun h ↦ h) h0 (step1_mono (step1In_fr (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (P := (· = ⟨m1, Host.addrOf (k + 320)⟩))
     (lea_step d1 (v := 0x40000FE8#64) (fun _ ↦ by rw [base_addr, hm]; rfl) rfl)) fun _ h ↦ h.1)
-  have h2 : r 2 = ⟨m2, Host.addrOf (k + 321)⟩ := trace_step hr h1 (pop_step d2 w1 (by show (0x40000FE8#64).toNat + 8 ≤ 2 ^ 64; decide))
-  have h3 : r 3 = ⟨m3, Host.addrOf (k + 322)⟩ := trace_step hr h2 (pop_step d3 w2 (by show (0x40000FF0#64).toNat + 8 ≤ 2 ^ 64; decide))
-  have h4 : r 4 = ⟨m4, Host.addrOf (k + 323)⟩ := trace_step hr h3 (step1_mono (step1In_fr (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (P := (· = ⟨m4, Host.addrOf (k + 323)⟩))
+  have h2 : r 2 = ⟨m2, Host.addrOf (k + 321)⟩ := trace_step hr (fun h ↦ h) h1 (pop_step d2 w1 (by show (0x40000FE8#64).toNat + 8 ≤ 2 ^ 64; decide))
+  have h3 : r 3 = ⟨m3, Host.addrOf (k + 322)⟩ := trace_step hr (fun h ↦ h) h2 (pop_step d3 w2 (by show (0x40000FF0#64).toNat + 8 ≤ 2 ^ 64; decide))
+  have h4 : r 4 = ⟨m4, Host.addrOf (k + 323)⟩ := trace_step hr (fun h ↦ h) h3 (step1_mono (step1In_fr (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (P := (· = ⟨m4, Host.addrOf (k + 323)⟩))
     (step1In_at d4 (by simp only [Instr.interp, AvxOperation.interp, AllIn]; rfl))) fun _ h ↦ h.1)
   have r4 : retOf m4 = Kraken.label! "syscall" := (retOf_word (m := m4) (x := (Kraken.label! "syscall").toBitVec) w3).trans (Int64.ofBitVec_toBitVec _)
-  have h5 : r 5 = ⟨m5, Host.addrOf s⟩ := trace_step hr h4 (step1_mono (step1In_fr (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (P := (· = ⟨m5, Host.addrOf s⟩))
+  have h5 : r 5 = ⟨m5, Host.addrOf s⟩ := trace_step hr (fun h ↦ h) h4 (step1_mono (step1In_fr (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (P := (· = ⟨m5, Host.addrOf s⟩))
     (retq_step d5 w3.1 (by show (0x40000FF8#64).toNat + 8 ≤ 2 ^ 64; decide) (fun _ _ ↦ trivial) (by rw [r4, hl]))) fun _ h ↦ h.1)
   have h5' : r 5 = ⟨m5, Host.addrOf (s + 1)⟩ := by rw [h5]; exact congrArg (fun a ↦ (⟨m5, a⟩ : MachineState)) (addr_label t0)
-  have h6 : r 6 = ⟨m6, Host.addrOf (s + 2)⟩ := trace_step hr h5' (step1_mono (step1In_fr (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (P := (· = ⟨m6, Host.addrOf (s + 2)⟩)) (movr_step t1 rfl)) fun _ h ↦ h.1)
-  have stuck : ∀ Q, ¬ step1 Host.exe (r 6) Q := by
+  have h6 : r 6 = ⟨m6, Host.addrOf (s + 2)⟩ := trace_step hr (fun h ↦ h) h5' (step1_mono (step1In_fr (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (P := (· = ⟨m6, Host.addrOf (s + 2)⟩)) (movr_step t1 rfl)) fun _ h ↦ h.1)
+  have stuck : ∀ Q, ¬ _root_.step1 Host.exe (r 6) Q := by
     rw [h6]
     refine ret_stuck t2 ?_
     show (m.dmem.get? 0x40001000#64).isNone = true
@@ -457,7 +457,7 @@ theorem wrong_wait_refused : ∃ (p : Thread) (entry : Int64) (σ : RtState) (m0
     rw [FirstCall.dX_get, ite_eq_right (by decide)] at h
     rw [hm]
     exact Option.isNone_iff_eq_none.2 (Option.not_isSome_iff_eq_none.1 fun hx ↦ absurd (hx.symm.trans h) (by decide))
-  have tail : ∀ b, 6 ≤ b → r b = ⟨m6, Host.addrOf (s + 2)⟩ := fun b hb ↦ (hr.stays stuck b hb).trans h6
+  have tail : ∀ b, 6 ≤ b → r b = ⟨m6, Host.addrOf (s + 2)⟩ := fun b hb ↦ (hr.stays_from (fun Q h ↦ h.elim (·.1) (stuck Q ·.2)) b hb).trans h6
   have all : ∀ {P : Nat → Prop}, P 0 → P 1 → P 2 → P 3 → P 4 → P 5 → (∀ b, 6 ≤ b → P b) → ∀ b, P b := fun h0 h1 h2 h3 h4 h5 h6 b ↦ by
     obtain rfl | rfl | rfl | rfl | rfl | rfl | h : b = 0 ∨ b = 1 ∨ b = 2 ∨ b = 3 ∨ b = 4 ∨ b = 5 ∨ 6 ≤ b := by omega
     exacts [h0, h1, h2, h3, h4, h5, h6 b h]
@@ -491,16 +491,16 @@ theorem wrong_rsp_refused : ∃ (p : Thread) (entry : Int64) (σ : RtState) (m0 
   have d5 := placed_get hk (j := 15) rfl
   obtain ⟨ex, hex, n0, hn⟩ := short_result
   obtain ⟨p, σ, m0, m, a, c1, c2, c3, c4, c5, c6, hret, c7, -, ax, aR, ab, ac, hm, -⟩ := written_call 3 0 0 0 (executionWords ex).length
-  obtain ⟨r, hr, h0⟩ := exists_trace ⟨m, Host.addrOf (k + 14)⟩
-  obtain ⟨e, he⟩ := c7 r hr
+  obtain ⟨r, hr, h0⟩ := trace_exists (fun _ h ↦ False.elim h) ⟨m, Host.addrOf (k + 14)⟩
+  obtain ⟨e, he⟩ := c7 r hr (by rw [h0]; exact c6.thread)
   rw [← hret] at he
   have hs : rspOf m = 0x40000008#64 := by rw [hm]; rfl
   have words : ∀ {k' : Nat}, k' + 8 ≤ 16 → WordAt m.dmem (0x40000008#64 + BitVec.ofNat 64 k') 8 (BitVec.allOnes 64).toNat := fun hk' ↦ by rw [hm]; exact wrote_ret _ _ _ hk'
   let m1 : MachineData := { m with regs := (m.regs.set64 .rsp (rspOf m + 8)).set64 .rbx (BitVec.allOnes 64) }
   have hs1 : rspOf m1 = 0x40000010#64 := by show rspOf m + 8#64 = _; rw [hs]; decide
   have hret1 : retOf m1 = noCode := retOf_word (by rw [hs1]; exact words (k' := 8) (by decide))
-  have h1 : r 1 = ⟨m1, Host.addrOf (k + 15)⟩ := trace_step hr h0 (pop_step d4 (by rw [hs]; exact words (k' := 0) (by decide)) (by unfold NoWrap; rw [hs]; decide))
-  have h2 : r 2 = after m1 := trace_step hr h1 (ret_step d5 (by rw [hs1]; exact (words (k' := 8) (by decide)).1) (by unfold NoWrap; rw [hs1]; decide) hret1)
+  have h1 : r 1 = ⟨m1, Host.addrOf (k + 15)⟩ := trace_step hr (fun h ↦ h) h0 (pop_step d4 (by rw [hs]; exact words (k' := 0) (by decide)) (by unfold NoWrap; rw [hs]; decide))
+  have h2 : r 2 = after m1 := trace_step hr (fun h ↦ h) h1 (ret_step d5 (by rw [hs1]; exact (words (k' := 8) (by decide)).1) (by unfold NoWrap; rw [hs1]; decide) hret1)
   have rsp2 : rspOf (r 2).data = rspOf m + 16#64 := by rw [h2]; show rspOf m1 + 8#64 = _; rw [hs1, hs]; decide
   have at_ : (r 2).pc = retOf m := by rw [h2, hret]; rfl
   refine ⟨p, _, σ, m0, m, a, r, e, c1, c2, c3, c4, c5, c6, hr, h0, he, at_, rsp2, by rw [h2]; show status m = 3; rw [hm]; rfl, ?_, fun h ↦ ?_⟩

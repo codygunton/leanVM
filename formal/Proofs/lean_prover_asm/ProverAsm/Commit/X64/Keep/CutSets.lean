@@ -45,7 +45,7 @@ private theorem inRange_of_add {b q : BitVec 64} {o l n : Nat} (h : o + l ≤ n)
   omega
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {st : Builder} {np : BitVec 64} {first : Nat}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {st : Builder} {np : BitVec 64} {first : Nat}
   {xs : List K} {m0 : MachineData}
 
 /-- The scratch's halves are on `absorb`'s stack. -/

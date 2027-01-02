@@ -4,6 +4,8 @@ public import ProverAsm.Bus.X64.LayoutOf.Tail.SegD1
 public import ProverAsm.Bus.X64.LayoutOf.Tail.NoGhost
 public import ProverAsm.Bus.X64.LayoutOf.Fn.Vec
 import ProverAsm.Heavy
+public meta import ProverAsm.Bus.X64.LayoutOf.Tail.CutsC
+public meta import ProverAsm.Bus.X64.LayoutOf.Tail.CutsD
 
 /-!
 # `layout_of`, directives 442 to 503: a table's pushes and pulls
@@ -52,12 +54,12 @@ def h442 (t : Nat) : Cut2 := mkT csD bdA 442 481 [] (c442 t).regs.tail [] (wsI +
   sp 416 (.lit (16 * t)), ⟨8, 8 * t, 8, .lit (baseT t)⟩])
 
 theorem rb442 : ∀ t < 6, rebOk (c442 t) csD bdA (c442 t).regs.tail (wsI ++ [sp 608 (.var 50),
-    sp 416 (.lit (16 * t))]) = true := by decide +kernel
+    sp 416 (.lit (16 * t))]) = true := by heavy_decide
 theorem rs442 : ∀ t < 6, rsOk 912 9 (p442 t) = true ∧ rsOk 912 9 (c481 t) = true ∧ (p442 t).rs[2]? = some (2, 48) ∧
-    (c481 t).rs[2]? = some (2, 48) := by decide +kernel
+    (c481 t).rs[2]? = some (2, 48) := by heavy_decide
 theorem wd442 : ∀ t < 6, ∀ w ∈ (h442 t).words, w ∈ (mkT csD bdA 442 481 [] (c442 t).regs.tail [] (wsI ++
-    [sp 608 (.var 50), sp 416 (.lit (16 * t))])).words ∨ w = ⟨8, 8 * t, 8, .lit (baseT t)⟩ := by decide +kernel
-theorem wp442 : ∀ t < 6, ∀ w ∈ (p442 t).words, w ∈ (o442 t).words ∨ w ∈ prW := by decide +kernel
+    [sp 608 (.var 50), sp 416 (.lit (16 * t))])).words ∨ w = ⟨8, 8 * t, 8, .lit (baseT t)⟩ := by heavy_decide
+theorem wp442 : ∀ t < 6, ∀ w ∈ (p442 t).words, w ∈ (o442 t).words ∨ w ∈ prW := by heavy_decide
 
 end
 

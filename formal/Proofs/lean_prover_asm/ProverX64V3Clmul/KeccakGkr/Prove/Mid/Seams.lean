@@ -139,7 +139,7 @@ end
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 open ProverAsm.Model.KeccakGkr (weightedSlots stepGroups groupRow)
 

@@ -39,7 +39,7 @@ end
 public section
 
 variable [Host] {k : Nat} {R : Nat → Runtime} {F : Prop} {G : Label → MachineState → Prop} {Stp : MachineState → Prop} {S Srt lanes : Nat} {σ0 : RtState} {m0 : MachineData}
-  {nl rw dw lw : Nat}
+  {nl rw dw lw : Nat} [hFr : Fact (F → Host.refuses)]
 
 /-- **From `cB`**: a stop entry, `cL` or `cC1`. -/
 theorem stepB (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (left nl 4 g)) S σ0 nl rw dw lw m0)
@@ -88,7 +88,7 @@ theorem stepB (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (le
       exact h
     have hF : F := (hbox0.resolve_right fun h => h.ne h30).2
     exact (fail_leaf_of hp wS293 wS_rdi.2.1 hA h0 (by decide) hm (by decide +kernel) (c := 8)
-      (by decide +kernel) (by decide) hpc).mono fun _ h => .inl (.inl (.inr ⟨h.atStop, .inl ⟨hF, h⟩⟩))
+      (by decide +kernel) (by decide) (hFr.out hF) hpc).mono fun _ h => .inl (.inl (.inr ⟨h.atStop, .inl ⟨hF, h⟩⟩))
   · -- levels below the top: `cL` at level `0`
     rintro st' ⟨hm, hc, hpc⟩
     have hbx := hboxc hc.2.1

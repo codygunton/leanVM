@@ -52,9 +52,19 @@ variable [Kraken.Labels]
 abbrev commitConsts : List (BitVec 64 × Nat) :=
   tableRegions commitTables ++ vtableRegions (dispatchVtables (commitVtables ++ transformVtables))
 
+end
+
+section
+variable [Host]
+
 /-- The commitment's read-only regions: its constants and the round constants. -/
 abbrev commitRo : List (BitVec 64 × Nat) :=
   commitConsts ++ [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)]
+
+end
+
+section
+variable [Kraken.Labels]
 
 /-- **What `prove_execution` knows before the transcript's code for `ood_sample`**, beside `CommitPre`: the clauses of
 `OodEntry` but the `ProverState`'s, for the regions but the proof's block, which does not exist yet; and
@@ -79,6 +89,11 @@ structure OodStart (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     ¬ σ.own q ∧ ¬ scratchRet m S q ∧ ¬ Fragment.InFrag m 2888 q
   errno : ∀ q, InRange (gotAddr "__errno_location") 8 q → ¬ σ.own q
 
+end
+
+section
+variable [Host]
+
 variable {rt : Runtime} {S : Nat} {σ σ' : RtState} {slots : List (Nat × Nat)} {pv : VecHdr} {m m' : MachineData}
   {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K}
 
@@ -89,7 +104,7 @@ def commitWords : List Nat := [1832, 1840, 1992, 136, 920, 2000]
 def SlotsOk (slots : List (Nat × Nat)) : Prop :=
   (∀ s ∈ slots, s.1 + s.2 ≤ 2888) ∧ ∀ o ∈ commitWords, ∀ s ∈ slots, o + 8 ≤ s.1 ∨ s.1 + s.2 ≤ o
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A region off the stack and the frame above the return address is off the frame with its return slot. -/
 theorem off_frag (hstk : StackOk m S) (hS : 8 ≤ S) (hnw : NoWrap (rspOf m) 2888) {r : BitVec 64 × Nat}
     (ho : OffStack m S r.1 r.2) (hap : Apart r.1 r.2 (frameAt m 8) 2880) {q : BitVec 64} (hq : InRange r.1 r.2 q) :
@@ -452,7 +467,7 @@ theorem oodEntry_quiet (a : Quiet rt S σ slots pv m σ' m') (hsl : SlotsOk slot
 
 /-! ## The transcript's code -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem start_slots : SlotsOk (initSlots ++ announceSlots) := by
   constructor
   · decide

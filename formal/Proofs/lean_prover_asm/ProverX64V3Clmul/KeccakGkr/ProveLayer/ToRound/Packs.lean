@@ -70,10 +70,10 @@ end
 
 public section
 
-theorem call3710 : (3710, some ProverX64V3Clmul.Field.MultilinearEqTable.entryLabel) ∈ callsIn Rows.layerCode 0 Rows.layerCode.length := call_3710
+theorem call3710 : (3710, some ProverX64V3Clmul.Field.MultilinearEqTable.entryLabel) ∈ callsIn ProverX64V3Clmul.KeccakGkr.Rows.layerCode 0 ProverX64V3Clmul.KeccakGkr.Rows.layerCode.length := call_3710
 
 section
-variable [Kraken.Labels] {c : LCall} {m : MachineData} {fx : List Fx} {w r : List Region} {ret : BitVec 64}
+variable [Host] {c : LCall} {m : MachineData} {fx : List Fx} {w r : List Region} {ret : BitVec 64}
 
 /-- The bytes of a word of the frame, as a walk's start wants them. -/
 theorem fbytes {o v : Nat} (h : FW c.m0 m o v) : ∀ i < 8, m.dmem.get? ((sE m c fx w r ret).base 0 + BitVec.ofNat 64 (o + 16 + i)) = some (NativeRustcX64.Sym.byteOf (BitVec.ofNat 64 v) i) := fun i hi ↦ by
@@ -84,7 +84,7 @@ theorem fbytes {o v : Nat} (h : FW c.m0 m o v) : ∀ i < 8, m.dmem.get? ((sE m c
 
 end
 
-theorem basis_num [Kraken.Labels] {a : LayerArgs} {d : Nat} {m0 m : MachineData} {P : Ptrs2} {x : LayerState} (H : SkHeld a d m0 P x m) : FW m0 m 1568 24 := by
+theorem basis_num [Host] {a : LayerArgs} {d : Nat} {m0 m : MachineData} {P : Ptrs2} {x : LayerState} (H : SkHeld a d m0 P x m) : FW m0 m 1568 24 := by
   have := H.field.field.2.1
   exact u_word (by exact (lf_add m0 1552 16) ▸ this)
 
@@ -125,7 +125,7 @@ theorem SizesAt.packs (hp : NativeRustcX64.Placed code k) (he : LEntry (a.call r
     rw [ProverAsm.Mle.eqTable_getD _ (by rw [h4]; exact hj)]
     exact ⟨Round.word_kw b0, Round.word_kw b1, Round.word_kw b2⟩
   rintro s2 ⟨σ2, l', u, A2, sv2, E2, w0, w8, w16, hE⟩
-  have H2 : MHeld a d m0 P B V C x s2.data := (⟨H.sk, H.new, H.sizes⟩ : MHeld a d m0 P B V C x st.data).eff E2 (by decide) fun _ h ↦ h
+  have H2 : MHeld a d m0 P B V C x s2.data := (⟨H.sk, H.new, H.sizes, H.scratch⟩ : MHeld a d m0 P B V C x st.data).eff E2 (by decide) fun _ h ↦ h
   refine walkO hp he A2 3721 (fx := [.got "malloc"]) [] [] (nw := 0) oaRun (by decide) rfl (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil) .nil (fun _ h ↦ absurd h List.not_mem_nil) trivial trivial trivial
     ⟨fbytes (c := a.call rt S m0) (o := 49872) (v := 16) w16, trivial⟩ trivial fun T hT' s3 W3 b3 E3 ↦ ?_
   obtain rfl := List.mem_singleton.mp hT'
@@ -143,7 +143,7 @@ theorem SizesAt.packs (hp : NativeRustcX64.Placed code k) (he : LEntry (a.call r
   · obtain ⟨σ4, a4⟩ := N4.at_
     refine walkO hp he a4 0 (fx := []) [] [] (nw := 0) obnRun (by decide) rfl (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil) .nil (fun _ h ↦ absurd h List.not_mem_nil) ⟨N4.rax, trivial⟩ trivial trivial trivial trivial fun T hT s5 W5 b5 E5 ↦ ?_
     obtain rfl := List.mem_singleton.mp hT
-    exact refuse hp he (i := 10612) ⟨b5, W5.stop⟩ ob0Run call_3720 rfl N4.null a4.pc W5.reach
+    exact refuse hp he (i := 10612) ⟨b5, W5.stop⟩ ob0Run call_3720 rfl N4.null a4.pc W5.reach N4.why
   obtain ⟨σ4, a4⟩ := N4.at_
   generalize hW : reg s4.data .rax = w at *
   have E4 := N4.eff ((u, 384) :: mBl a P B V C) fun _ h ↦ .inl h

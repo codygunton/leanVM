@@ -44,7 +44,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {env : Env} {S S' : SState} {m : MachineData}
+variable [Host] {env : Env} {S S' : SState} {m : MachineData}
 
 /-- The lanes of a 128-bit value in both halves. -/
 theorem vecOk_bcast128 {ls : List Sym} {y : BitVec 128} (h : VecOk env ls y) (hl : LaneWidth.W128.bits ≤ AvxWidth.W256.bits) :
@@ -109,7 +109,7 @@ theorem execB_okE {ds : List Directive} {k : Nat} (hk : ds.IsInfixAt Host.prog k
 /-- **A block of placed code by `execB`**, by the steps of any relation that has the code's own steps within `Rd` and `Wr`. -/
 theorem execB_go {code : List Directive} {k i n : Nat} (hp : Placed code k) (hn : i + n ≤ code.length) (h0 : n ≠ 0) {S S' : SState} {x : Exit}
     (hx : execB ((code.drop i).take n) S = some (S', x)) (hwf : env.WFRo) (hret : ∀ l, x ≠ .call l) {Rd Wr : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
-    (hl : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P)
+    (hl : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s)
     (hRd : ∀ (r : Nat) (b : BitVec 64) (n : Nat), env.regions[r]? = some (b, n) → ∀ i < n, Rd (b + BitVec.ofNat 64 i))
     (hWr : ∀ (r : Nat) (b : BitVec 64) (n : Nat), env.regions[r]? = some (b, n) → r ∉ env.roRegions → ∀ i < n, Wr (b + BitVec.ofNat 64 i))
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + i)) (hm : Match env S st.data) :
@@ -121,7 +121,7 @@ theorem execB_go {code : List Directive} {k i n : Nat} (hp : Placed code k) (hn 
   obtain rfl : pc = _ := hpc
   have h := execB_okE hk hx hwf (fun l h ↦ absurd h (hret l)) hm
   rw [hlen, Nat.add_assoc] at h
-  exact Eventually.of_imp hl (h.accMono (Env.rd_sub hRd) (Env.wr_sub hWr))
+  exact (h.accMono (Env.rd_sub hRd) (Env.wr_sub hWr)).of_lift hl
 
 end
 

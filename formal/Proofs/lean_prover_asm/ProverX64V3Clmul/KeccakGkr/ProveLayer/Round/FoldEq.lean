@@ -93,7 +93,7 @@ theorem word_usize {d : DataMem} {p : BitVec 64} {v : Nat} (h : ProverAsm.Statem
 /-! ## The numbers -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- A step to the next layout, as the code computes it. -/
 theorem nx_eval {M V G : Sym} {m v g : Nat} (hM : M.eval env = BitVec.ofNat 64 m) (hV : V.eval env = BitVec.ofNat 64 v) (hG : G.eval env = BitVec.ofNat 64 g) (h1 : m < 2 ^ 64) (h2 : v < 2 ^ 64) :
@@ -265,7 +265,7 @@ theorem TurnCut.weights {Sc : Nat} (heq : EqTableAbort rt Sc (a.call rt S m0).X)
 end
 
 section
-variable [Kraken.Labels] {env : Env} {f : ProverAsm.FieldE.F192} {e : Nat} {tb : ℕ → ℕ → Limbs}
+variable [Host] {env : Env} {f : ProverAsm.FieldE.F192} {e : Nat} {tb : ℕ → ℕ → Limbs}
 
 theorem yZ_val (hv : ∀ t < 3, env.load 2 (24 * e + 8 * t) 8 = toLimbs f t) {j : Nat} (hj : j < 24) : ((yZ e j).eval env).toNat = (toLimbs f (j / 8) >>> (8 * (j % 8))).toNat &&& 0xff := by
   show ((UnOp.zext .W8).apply .W32 (BinOp.apply .shr .W64 (env.load 2 (24 * e + 8 * (j / 8)) 8) _)).toNat = _

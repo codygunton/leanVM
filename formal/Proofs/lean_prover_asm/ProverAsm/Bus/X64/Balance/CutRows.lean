@@ -35,9 +35,9 @@ theorem VecOf.le {d : DataMem} {a : BitVec 64} {b : BitVec 64 × Nat} {len : Nat
   exact ProverAsm.Contract.Layout.usize_unique hc hb ▸ hl
 
 section
-variable [Kraken.Labels] {c : Call} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {m : MachineData}
+variable [Host] {c : Call} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {m : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word of the frame where the code pushed a register. -/
 theorem bf_push {m0 : MachineData} {o : Nat} {n : BitVec 64} (h : 2456#64 - BitVec.ofNat 64 o = n) : bf m0 o = rspOf m0 - n := by rw [bf, sub_add, h]
 
@@ -58,7 +58,7 @@ theorem Body.row (hE : AtEntry c) {δ : Nat} (h : Body c σ' lines own δ m) (ho
   own := h.call.own
   inputs := fun _ hq ↦ h.inputs hE hq
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The `ProverState`'s blocks with another proof: the old proof's, or held. -/
 theorem psBlocks_or {pv : VecHdr} {own : List (BitVec 64 × Nat)} (h : ∀ b ∈ psBlocks c pv, b ∈ own) : ∀ b ∈ c.a.ps.heap.blocks, b ∈ c.a.ps.proofBlock ∨ b ∈ own := fun b hb ↦ by
   rcases List.mem_append.mp hb with hb | hb
@@ -67,7 +67,7 @@ theorem psBlocks_or {pv : VecHdr} {own : List (BitVec 64 × Nat)} (h : ∀ b ∈
     · exact .inr (h b (List.mem_append_left _ (List.mem_append_right _ hb)))
   · exact .inr (h b (List.mem_append_right _ hb))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem psBlocks_proof {pv : VecHdr} : ∀ b ∈ pv.block 1, b ∈ psBlocks c pv := fun _ hb ↦ List.mem_append_left _ (List.mem_append_left _ hb)
 
 end
@@ -137,7 +137,7 @@ theorem AtProducts.row [Host] {k : Nat} {c : Call} (hE : AtEntry c) {F : Fix} {g
     h.sides.row (by simp [Fix.blocks, Fix.blocks0]), h.call, h.depth.1, h.depth.2, h.leaves, fun _ hb ↦ List.mem_append_right _ hb, h.rdx, by rw [h.ps], by rw [h.ps], by rw [h.ps], 1392, by decide, h.rdi⟩
 
 /-- **The state at the end of the loop over the sides is C8.06's cut.** -/
-theorem AtClaims.row [Kraken.Labels] {c : Call} (hE : AtEntry c) {F : Fix} {z : BitVec 64 × Nat} {Fs : Nat → FormBufs} {Cs : ClaimBufs} {pv : VecHdr} {s : BusState} {fs : List (Array BusForm)} {cs : List ColumnClaim} {sp : Sponge}
+theorem AtClaims.row [Host] {c : Call} (hE : AtEntry c) {F : Fix} {z : BitVec 64 × Nat} {Fs : Nat → FormBufs} {Cs : ClaimBufs} {pv : VecHdr} {s : BusState} {fs : List (Array BusForm)} {cs : List ColumnClaim} {sp : Sponge}
     {bytes : List UInt8} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {m : MachineData} (h : AtClaims c F z Fs Cs pv s fs cs sp bytes σ' lines m) :
     ∃ σ' lines own s sp bytes, BalanceKept c.rt c.S c.σ c.T c.pool c.wp c.tb c.cell c.sc c.a c.m0 σ' lines own 0 m ∧
       transcriptRun (busAt c.a.L c.a.colsA 2) c.a.ps.sponge = some (s, sp, bytes) ∧ TranscriptNow own σ' m.dmem (balancePs c.m0) c.a.ps sp bytes ∧ DrawsHeld own c.m0 s m ∧
@@ -160,14 +160,22 @@ theorem AtClaims.row [Kraken.Labels] {c : Call} (hE : AtEntry c) {F : Fix} {z : 
     rw [e] at hf
     exact hf.row fun _ hb ↦ List.mem_append_left _ (List.mem_append_right _ (formBlocks_mem hl _ hb))
 
+/-- The claims' `Vec` holds its whole block. -/
+theorem ClaimsAt.own {d : DataMem} {p : BitVec 64} {B : ClaimBufs} {cs : List ColumnClaim} {own : List (BitVec 64 × Nat)} (h : ClaimsAt d p B cs) (ho : ∀ b ∈ vb 56 B.buf, b ∈ own) : VecOwn own d 56 p := by
+  obtain ⟨⟨⟨_, -, h8, -⟩, h0⟩, -⟩ := h
+  refine ⟨B.buf.1, B.buf.2, h0, h8, ?_⟩
+  by_cases hz : B.buf.2 = 0
+  · exact .inl hz
+  · exact .inr (ho _ (by rw [vb, ite_eq_right hz]; exact List.mem_singleton_self _))
+
 /-- **The state at the return is C8.07's cut.** -/
 theorem AtReturn.row [Kraken.Labels] {c : Call} {z : BitVec 64 × Nat} {Fs : Nat → FormBufs} {Cs : ClaimBufs} {pv : VecHdr} {s : BusState} {sp : Sponge} {bytes : List UInt8} {σ' : RtState} {st : MachineState}
     (h : AtReturn c z Fs Cs pv s sp bytes σ' st) :
     ∃ σ' own s sp bytes, Back c.rt c.S c.σ c.T c.pool c.wp c.tb c.cell c.sc c.a.ps.proofBlock ((reg c.m0 .rdi, 120) :: c.a.ps.regions (balancePs c.m0)) c.m0 σ' own st ∧
       transcriptRun (busAt c.a.L c.a.colsA 3) c.a.ps.sponge = some (s, sp, bytes) ∧ TranscriptNow own σ' st.data.dmem (balancePs c.m0) c.a.ps sp bytes ∧
       ClaimsHeld own st.data.dmem (reg c.m0 .rdi) (busProofOf c.a s).claims ∧ VecHeld own st.data.dmem (off (reg c.m0 .rdi) 24) s.point ∧
-      ∀ l < 3, FormsHeld own st.data.dmem (off (reg c.m0 .rdi) (48 + 24 * l)) (sideForms c.a s l) := by
-  refine ⟨σ', _, s, sp, bytes, h.back, h.walked, h.sent.row fun _ hb ↦ ?_, h.claims.row fun _ hb ↦ ?_, ⟨z.1, ⟨h.point.1.1, h.point.2⟩, held_vb (fun _ hb ↦ ?_) h.point.1.le⟩, fun l hl ↦ (h.forms l hl).row fun _ hb ↦ ?_⟩
+      (∀ l < 3, FormsHeld own st.data.dmem (off (reg c.m0 .rdi) (48 + 24 * l)) (sideForms c.a s l)) ∧ VecOwn own st.data.dmem 56 (reg c.m0 .rdi) := by
+  refine ⟨σ', _, s, sp, bytes, h.back, h.walked, h.sent.row fun _ hb ↦ ?_, h.claims.row fun _ hb ↦ ?_, ⟨z.1, ⟨h.point.1.1, h.point.2⟩, held_vb (fun _ hb ↦ ?_) h.point.1.le⟩, fun l hl ↦ (h.forms l hl).row fun _ hb ↦ ?_, h.claims.own fun _ hb ↦ List.mem_append_right _ (List.mem_append_left _ hb)⟩
   · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hb))
   · exact List.mem_append_right _ hb
   · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hb))

@@ -38,7 +38,7 @@ variable [Host] {c : NC} {k : Nat} {cur cs cs' rest : List Region} {g : Nat → 
 
 omit [Host] in
 /-- Blocks apart have no common byte. -/
-theorem apart_words [Kraken.Labels] {d : DataMem} (hc : c.x.Cur (cs ++ rest) d) (hap : (cs ++ rest).Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2)
+theorem apart_words [Host] {d : DataMem} (hc : c.x.Cur (cs ++ rest) d) (hap : (cs ++ rest).Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2)
     {q : BitVec 64} (h : InWords cs q) : ¬ InWords rest q := by
   rintro ⟨b, hb, hb'⟩
   obtain ⟨a, ha, ha'⟩ := h
@@ -53,7 +53,7 @@ theorem apart_words [Kraken.Labels] {d : DataMem} (hc : c.x.Cur (cs ++ rest) d) 
 
 omit [Host] in
 /-- What the caller reads with the blocks `rest`. -/
-theorem rd_split [Kraken.Labels] {q : BitVec 64} (h : AllocRd (c.S + frameSize) c.R c.W c.m0 rest q) : c.x.Own q ∨ InWords rest q := by
+theorem rd_split [Host] {q : BitVec 64} (h : AllocRd (c.S + frameSize) c.R c.W c.m0 rest q) : c.x.Own q ∨ InWords rest q := by
   rcases h with h | h | h | h | h
   · exact .inl (.inl h)
   · exact .inl (.inr (.inl h))
@@ -63,7 +63,7 @@ theorem rd_split [Kraken.Labels] {q : BitVec 64} (h : AllocRd (c.S + frameSize) 
 
 omit [Host] in
 /-- **What `next` only reads is no byte that it writes**, nor its stack's. -/
-theorem rd_off [Kraken.Labels] (he : c.Entry) {q : BitVec 64} (h : c.R q ∨ HeapGot q) :
+theorem rd_off [Host] (he : c.Entry) {q : BitVec 64} (h : c.R q ∨ HeapGot q) :
     c.x.Own q ∧ ¬ c.W q ∧ ¬ scratchRet c.m0 (c.S + frameSize) q := by
   rcases h with h | h
   · exact ⟨.inl h, fun hw ↦ (he.fn.sep q hw).1 h, (he.fn.own q (.inl h)).2⟩
@@ -113,7 +113,7 @@ theorem call_pre (he : c.Entry) (hA : c.x.At k cur A P g st) (hst : St c cur d1.
 
 omit [Host] in
 /-- **At the return of the callee**, which leaves the blocks `cs'`. -/
-theorem call_after [Kraken.Labels] (he : c.Entry) (hheld : Held c cur d1.dmem) (hp : cur.Perm (cs ++ rest))
+theorem call_after [Host] (he : c.Entry) (hheld : Held c cur d1.dmem) (hp : cur.Perm (cs ++ rest))
     (hsr : ∀ q, scratchRet d1 c.S q → scratchRet c.m0 (c.S + frameSize) q) (hW : ∀ q, W' q → c.W q)
     (hf : Framed (c.S + frameSize) c.R c.W c.m0 rest c.S W' d1 d1.dmem cs' d2) (hb : BlocksIn d2 cs')
     (h1 : cs'.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) : Held c (cs' ++ rest) d2 ∧

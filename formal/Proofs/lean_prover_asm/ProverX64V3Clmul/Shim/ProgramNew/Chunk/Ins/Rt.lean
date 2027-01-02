@@ -26,20 +26,20 @@ variable {Tb : Prop}
 
 /-- `RtIn` at the runtime state `σ` (the same conjuncts, `TABLES`' provenance `TabFrom` and the hole
 `HoleKept` last). -/
-def RtInAt [Kraken.Labels] (Tb : Prop) (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (nb : List HeapBlock)
+def RtInAt [Host] (Tb : Prop) (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (nb : List HeapBlock)
     (σ : RtState) (d : MachineData) : Prop :=
   d.df = false ∧ ProverAsm.Bus.X64.RtAt rt σ0 m0 σ d ∧ GPowTablesAt σ d.dmem ∧
     KeepsLive σ0 σ ∧ NewLiveIn σ0 σ d.dmem nb ∧ Owned σ0 m0 σ nb ∧ NewFrom σ0 m0 σ ∧
     (∀ b ∈ nb, b ∉ gPowBlocks d.dmem) ∧ TabFrom Tb σ0 m0 d.dmem ∧ HoleKept m0 d
 
-theorem rtIn_iff [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 d : MachineData}
+theorem rtIn_iff [Host] {rt : Runtime} {σ0 : RtState} {m0 d : MachineData}
     {nb : List HeapBlock} : RtIn Tb rt σ0 m0 nb d ↔ ∃ σ, RtInAt Tb rt σ0 m0 nb σ d := by
   constructor
   · rintro ⟨h1, σ, h⟩; exact ⟨σ, h1, h⟩
   · rintro ⟨σ, h1, h⟩; exact ⟨h1, σ, h⟩
 
 /-- `TABLES` in memory, its buffers live at `σ'` instead. -/
-theorem gPowTablesMem_live [Kraken.Labels] {L L' : BitVec 64 × Nat → Prop} {d : DataMem}
+theorem gPowTablesMem_live [Host] {L L' : BitVec 64 × Nat → Prop} {d : DataMem}
     (h : GPowTablesMem L d) (hL : ∀ t ∈ gPowBlocks d, L' t) : GPowTablesMem L' d := by
   obtain ⟨hmap, hnw, hal, hst⟩ := h
   refine ⟨hmap, hnw, hal, ?_⟩
@@ -194,7 +194,7 @@ theorem RtInAt.call (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {nb nb
 /-- **The function's runtime across an allocation** of `n` bytes at `p` (not `0`). -/
 theorem RtInAt.alloc (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) {nb : List HeapBlock}
     {σ σ' : RtState} {d1 d2 : MachineData} (h : RtInAt Tb rt σ0 m0 nb σ d1) {Sc n : Nat}
-    {p : BitVec 64} {al : BitVec 64 → Prop} (hal : Allocated rt Sc σ σ' d1 d2 p n al) (hp : p ≠ 0)
+    {p : BitVec 64} {al : BitVec 64 → Prop} {why : Prop} (hal : Allocated rt Sc σ σ' d1 d2 p n al why) (hp : p ≠ 0)
     (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem) (hdf : d2.df = false)
     (hsc : ∀ a, scratch d1 Sc a → scratchRet m0 S a) :
     RtInAt Tb rt σ0 m0 (nb ++ [(p, n)]) σ' d2 ∧ Handed Sc σ σ' (fun _ ↦ False) d1 d2 p n := by

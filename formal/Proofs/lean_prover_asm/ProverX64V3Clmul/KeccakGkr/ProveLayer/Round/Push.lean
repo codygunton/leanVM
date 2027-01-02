@@ -84,7 +84,7 @@ theorem spRun0 : ∃ lv, run code jumpTargets [6735, 6129, 10474] 6723 (sS [] []
 theorem spRun1 : ∃ lv, run code jumpTargets [6735, 6129, 10474] 6723 (sS [] [] [24] [] coAl [] [] [⟨0, 720, 1, .lit 1⟩] []) = some lv ∧ lv.all (fun lf ↦ spT.any (·.ok lf)) = true := ranOk_get (by heavy_decide)
 
 section
-variable [Kraken.Labels] {a : LayerArgs} {m0 m m' : MachineData} {P : Ptrs3} {h : Bool} {x : LayerState} {bd bd' : List E} {tw : TailStateW} {padsW : Array WRow}
+variable [Host] {a : LayerArgs} {m0 m m' : MachineData} {P : Ptrs3} {h : Bool} {x : LayerState} {bd bd' : List E} {tw : TailStateW} {padsW : Array WRow}
 
 /-- **The facts but the table's, for another list of challenges that wait.** -/
 theorem _root_.ProverX64V3Clmul.KeccakGkr.ProveLayer.RdRest.setB (H : RdRest a m0 P x bd m) (hd : Same (FrB m0 restR0) m.dmem m'.dmem) (ho : Same (BlB (stayBl P a.claim.point.length)) m.dmem m'.dmem)
@@ -121,7 +121,7 @@ theorem _root_.ProverX64V3Clmul.KeccakGkr.ProveLayer.RdHeld.setB {rt : Runtime} 
     rw [H.sizes.2]
     exact hq
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The scratch's two blocks are the call's. -/
 theorem scratch_rs {rt : Runtime} {S : Nat} {b : Region} (hb : b ∈ [(a.table.1, 8 * a.table.2), (a.pads.1, 8 * a.pads.2)]) : b ∈ (a.call rt S m0).rs := by
   refine List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _ ?_)))

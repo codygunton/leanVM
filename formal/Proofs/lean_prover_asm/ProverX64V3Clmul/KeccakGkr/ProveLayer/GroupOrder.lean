@@ -105,9 +105,8 @@ theorem copy_get {d d0 : DataMem} {a b : BitVec 64} {n : Nat} (h : BytesAt d a (
   obtain ⟨y, hy⟩ := Option.isSome_iff_exists.mp (hs i hi)
   simp only [NativeRustcX64.bytesOf, List.getElem_map, List.getElem_range, hy, Option.getD_some]
 
-omit [Host] in
 /-- Wider ranges of the frame. -/
-theorem Ke.cover [Kraken.Labels] {rs : List Reg64} {dr dr' : List (Nat × Nat)} {G D : BitVec 64 → Prop} {σ0 σ1 : RtState} {s0 s1 : MachineState} (h : Ke c rs dr G D σ0 σ1 s0 s1) (hl : (0, 16) ∈ dr')
+theorem Ke.cover {rs : List Reg64} {dr dr' : List (Nat × Nat)} {G D : BitVec 64 → Prop} {σ0 σ1 : RtState} {s0 s1 : MachineState} (h : Ke c rs dr G D σ0 σ1 s0 s1) (hl : (0, 16) ∈ dr')
     (hd : ∀ ab ∈ dr, ∃ ab' ∈ dr', ab'.1 ≤ ab.1 ∧ ab.2 ≤ ab'.2) : Ke c rs dr' G D σ0 σ1 s0 s1 :=
   ⟨h.regs, let L := h.lst
     ⟨L.fr, L.off, L.rsp, L.df, L.rbp, L.stk, L.rt, L.keep, hl, fun j hj ho ↦ L.frame j hj fun ab hab hj' ↦ by
@@ -119,19 +118,16 @@ theorem Ke.start {i : Nat} (he : LEntry c) (H : AtL k c lines bl sp' pf' pv σc 
     Ke c rs dr (fun _ ↦ False) D σc σc st st :=
   ((Ke.refl he H rs).cover h fun _ hab ↦ ⟨(0, 16), h, List.mem_singleton.mp hab ▸ ⟨Nat.le_refl _, Nat.le_refl _⟩⟩).mono (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) fun _ h ↦ h.elim
 
-omit [Host] in
 /-- A part of the frame is not the caller's. -/
-theorem Ke.dropFr [Kraken.Labels] (he : LEntry c) {rs : List Reg64} {dr : List (Nat × Nat)} {G : BitVec 64 → Prop} {σ0 σ1 : RtState} {s0 s1 : MachineState} {o n : Nat} (ho : o + n ≤ 74480)
+theorem Ke.dropFr (he : LEntry c) {rs : List Reg64} {dr : List (Nat × Nat)} {G : BitVec 64 → Prop} {σ0 σ1 : RtState} {s0 s1 : MachineState} {o n : Nat} (ho : o + n ≤ 74480)
     (h : Ke c rs dr G (InRange (c.l + BitVec.ofNat 64 o) n) σ0 σ1 s0 s1) : Ke c rs dr G (fun _ ↦ False) σ0 σ1 s0 s1 :=
   ⟨h.regs, h.lst.sub fun _ hq ↦ ⟨hq.1, hq.2.1, fun h ↦ hq.1.2.2 (he.frameOk.1.frame_stk (inRange_sub h ho))⟩⟩
 
-omit [Host] in
-theorem Kp.ke [Kraken.Labels] {dr : List (Nat × Nat)} {G D : BitVec 64 → Prop} {σ0 σ1 : RtState} {s0 s1 : MachineState} (h : Kp c σ0 dr G D σ1 s0 s1) (rs : List Reg64) (hr : (rs.all calleeSaved) = true := by rfl) : Ke c rs dr G D σ0 σ1 s0 s1 :=
+theorem Kp.ke {dr : List (Nat × Nat)} {G D : BitVec 64 → Prop} {σ0 σ1 : RtState} {s0 s1 : MachineState} (h : Kp c σ0 dr G D σ1 s0 s1) (rs : List Reg64) (hr : (rs.all calleeSaved) = true := by rfl) : Ke c rs dr G D σ0 σ1 s0 s1 :=
   ⟨fun r h' ↦ h.regs r (List.all_eq_true.mp hr r h'), h.lst⟩
 
-omit [Host] in
 /-- An array in the frame. -/
-theorem Arr.fr [Kraken.Labels] {w n o q : Nat} {f : Nat → Nat} {X : BitVec 64 → Prop} {dr : List (Nat × Nat)} {m0 m : MachineData} (h : Arr w m0.dmem (c.l + BitVec.ofNat 64 o) n f) (L : LSt c.dc q X dr m0 σ' m) (ho : o + w * n ≤ 74480)
+theorem Arr.fr {w n o q : Nat} {f : Nat → Nat} {X : BitVec 64 → Prop} {dr : List (Nat × Nat)} {m0 m : MachineData} (h : Arr w m0.dmem (c.l + BitVec.ofNat 64 o) n f) (L : LSt c.dc q X dr m0 σ' m) (ho : o + w * n ≤ 74480)
     (hoff : ∀ ab ∈ dr, ab.2 ≤ o ∨ o + w * n ≤ ab.1) : Arr w m.dmem (c.l + BitVec.ofNat 64 o) n f := h.agree fun j hj ↦ by
   rw [Prove.add_add_ofNat]
   exact L.frame _ (by omega) fun ab hab hq ↦ by have := hoff ab hab; omega

@@ -38,14 +38,14 @@ open LeanVM.Parameters LeanVM.Protocol.Compile
 
 /-! ## The premises -/
 
-/-- **The code that the bus runs and the contracts of the library**, with `S0` bytes of stack for the library and `Sw` for a worker, whose largest job (the leaves) needs 68736 bytes: each ingested function is placed; the library's contracts, and the direction
+/-- **The code that the bus runs and the contracts of the library**, with `S0` bytes of stack for the library and `Sw` for a worker, whose largest job (the leaves) needs 68848 bytes, the 128 below RSP that `products_into`'s kernel uses among them: each ingested function is placed; the library's contracts, and the direction
 flag at the three calls whose contracts do not state it. The premises of `prove_execution_ends` have the same library (`ProveLibraryDf`). -/
 structure BusCalls [Host] (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) (off : Nat) : Prop where
   list : ProverAsm.Contract.Prove.PlacedCode.ListPlaced
   more : ProverAsm.Contract.Prove.PlacedCode.MorePlaced
   contracts : RuntimeContracts rt S0 Sw tb cell off
   df : ProverX64V3Clmul.DispKit.LibDf rt S0 tb off
-  worker : S0 + 68736 ≤ Sw
+  worker : S0 + 68848 ≤ Sw
 
 /-! ## The ends -/
 

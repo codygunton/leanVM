@@ -22,21 +22,23 @@ namespace FinG
 
 @[expose] public section
 
-variable [Kraken.Labels] (F : FinG)
+variable [Host] (F : FinG)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- What a segment's fixups read (`SegFixupsReads`): the outputs and the bytes `sb`. -/
 def FixSegs (sb : BitVec 64 → Prop) (q : BitVec 64) : Prop := InRange F.base (584 * F.L) q ∨ sb q
 
+omit [Host] in
 /-- What the fixups read besides the environment's words: the outputs, the bytes `sb` (the fixups' buffers, the overlays' tables, the rows'
 chunk entries), the trampoline's jump table. -/
-def FixReads (sb : BitVec 64 → Prop) (q : BitVec 64) : Prop :=
+def FixReads [Kraken.Labels] (sb : BitVec 64 → Prop) (q : BitVec 64) : Prop :=
   InRange F.base (584 * F.L) q ∨ sb q ∨ InRange (addrOf fixupsJT) 24 q
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- What the fixups write: the counts that they add to. -/
 def FixWrites (q : BitVec 64) : Prop := ∃ k < F.L, segReg F.fx k q
 
+omit [Host] in
 /-- **What the fixups' pass needs at `L567`** besides `FinPre`. INPUT facts, not a proved real entry; NO THEOREM ON THIS BASE STATES ANY OF THEM.
 Where each is expected from:
 - `wIt`: the frame's word at `64` is `IN_TASK`'s address. No supplier on this base; expected from `run`'s code before `L567`, which stores
@@ -54,7 +56,7 @@ Where each is expected from:
 - `pool`: with two threads or more, none of them is a static that a dispatch reads, a `WORKER_ID` or a started worker's record either. The same;
 - `vt`, `vtNw`, `vtOff`: the fixups' vtable's `call` slot holds the trampoline, and is off all of these and off what the passes write. No supplier
   on this base; expected from the link. -/
-structure FixPre (sb : BitVec 64 → Prop) : Prop where
+structure FixPre [Kraken.Labels] (sb : BitVec 64 → Prop) : Prop where
   wIt : WordAt F.d (F.R + BitVec.ofNat 64 64) 8 F.it.toNat
   outLow : F.base.toNat + 584 * F.L < 2 ^ 64
   segs : ∀ k < F.L, ∃ s fp ctrl t cp nch addr, SegFixupsAt F.d (F.base + BitVec.ofNat 64 (584 * k)) s fp ctrl t cp nch addr (F.fx k) ∧
@@ -77,11 +79,11 @@ end
 
 public section
 
-variable [Kraken.Labels] {F : FinG} {rt : Runtime} {sb : BitVec 64 → Prop} {d d' : DataMem}
+variable [Host] {F : FinG} {rt : Runtime} {sb : BitVec 64 → Prop} {d d' : DataMem}
 
 /-! ## The job's bytes -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The environment's words are in `run`'s frame, at the offsets `704` to `1048`. -/
 theorem env_in {a q : BitVec 64} (ha : a = (F.fixF sb).data ∨ a = (F.fixF sb).e + 8#64 ∨ a = (F.fixF sb).v ∨ a = (F.fixF sb).v + 8#64 ∨
     a = (F.fixF sb).v + 16#64) (hq : InRange a 8 q) : InRange (F.R + BitVec.ofNat 64 704) 344 q := by
@@ -98,7 +100,7 @@ theorem env_in {a q : BitVec 64} (ha : a = (F.fixF sb).data ∨ a = (F.fixF sb).
   · refine key (o := 1040) (by decide) (by decide) ?_
     rwa [show F.R + BitVec.ofNat 64 1040 = F.R + 1024#64 + 16#64 by rw [BitVec.add_assoc]; rfl]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The environment's words survive a change of memory off them. -/
 theorem env_keep (h : FinishFixupsEnvAt (F.fixF sb) d) (hs : ∀ q, InRange (F.R + BitVec.ofNat 64 704) 344 q → d'.get? q = d.get? q) :
     FinishFixupsEnvAt (F.fixF sb) d' := by

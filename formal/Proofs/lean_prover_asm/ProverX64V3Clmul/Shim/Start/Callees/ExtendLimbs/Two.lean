@@ -22,7 +22,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- `cmpq` with `jne`: the branch is taken when the two differ. -/
 theorem ne_test (x y : Sym) {b : Bool} (h : (SBool.cmp .eq .W64 x y).not.eval env = b) :

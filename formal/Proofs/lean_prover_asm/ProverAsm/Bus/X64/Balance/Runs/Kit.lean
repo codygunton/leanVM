@@ -268,7 +268,7 @@ theorem rust_alloc_step {Sr len i : Nat} {s0 st1 : MachineState} {σ' : RtState}
     (h : callTo A B n rustAllocLabel [] lf = true) (hdi : lf.S.reg .rdi = some v) (hsi : lf.S.reg .rsi = some (.lit 8)) (hv : (v.eval (A.envAt k g st.data)).toNat = len) (h0 : 0 < len) (hBi : B.i = i + 1)
     (hi : (i, some rustAllocLabel) ∈ callsIn balanceCode 0 balanceCode.length)
     (cont : ∀ σ'' st2, Here k c (put g n (reg st2.data .rax)) B st2 → FrSame c.m0 2456 (2456 + 8 + 64) (frOf lim) st.data.dmem st2.data.dmem → OwnSame ((balancePs c.m0, 288) :: own) st.data.dmem st2.data.dmem →
-      Reaches s0 st2 → ((reg st2.data .rax = 0 ∧ Body c σ'' lines own 0 st2.data ∧ ∀ st', Reaches st2 st' → RefusedExit st' → BalanceRefused k s0 st') ∨
+      Reaches s0 st2 → ((reg st2.data .rax = 0 ∧ Body c σ'' lines own 0 st2.data ∧ ∀ st', Reaches st2 st' → ProverAsm.Whir.Rec.Kit.RefusedAt st' → BalanceRefused k s0 st') ∨
         (reg st2.data .rax ≠ 0 ∧ (reg st2.data .rax).toNat % 8 = 0 ∧ (reg st2.data .rax, len) ∉ own ∧ Body c σ'' lines ((reg st2.data .rax, len) :: own) 0 st2.data)) → Eventually (step1 Host.exe) R st2) :
     Eventually (step1 Host.exe) R st1 := by
   have h' := h
@@ -289,14 +289,14 @@ theorem rust_alloc_step {Sr len i : Nat} {s0 st1 : MachineState} {σ' : RtState}
   have hh := holeKept_trans hb1.hole hA2.2.2
   rw [hdi'] at hA2
   obtain ⟨q1, q2, q3, q4⟩ := alloc_back hE.home hE.args hb1.call (by decide) hSr hA2 hdf hsp
-  have hbody : ∃ own', Body c σ'' lines own' 0 st2.data := q4.elim (fun q ↦ ⟨_, q.2, hh⟩) fun q ↦ ⟨_, q.2.2.2, hh⟩
+  have hbody : ∃ own', Body c σ'' lines own' 0 st2.data := q4.elim (fun q ↦ ⟨_, q.2.2, hh⟩) fun q ↦ ⟨_, q.2.2.2, hh⟩
   obtain ⟨own', hb2⟩ := hbody
   have hsame := hb.same_off hE hx1
-  refine cont σ'' st2 (Here.ret hA hB hg hn hl h p1 q3 q1 hb2) ((hf1.trans q1).mono ?_) (hsame.trans q2) p5 (q4.imp (fun ⟨r1, r2⟩ ↦ ⟨r1, ⟨r2, hh⟩, fun st' r3 r4 ↦ ?_⟩) fun ⟨r1, r2, r3, r4⟩ ↦ ⟨r1, ?_, r3, r4, hh⟩)
+  refine cont σ'' st2 (Here.ret hA hB hg hn hl h p1 q3 q1 hb2) ((hf1.trans q1).mono ?_) (hsame.trans q2) p5 (q4.imp (fun ⟨r1, why, r2⟩ ↦ ⟨r1, ⟨r2, hh⟩, fun st' r3 r4 ↦ ?_⟩) fun ⟨r1, r2, r3, r4⟩ ↦ ⟨r1, ?_, r3, r4, hh⟩)
   · rw [List.append_nil]
     refine List.all_eq_true.mpr fun r hr ↦ Bool.or_eq_true_iff.mpr (.inr (List.any_eq_true.mpr ⟨r, hr, ?_⟩))
     simp
-  · exact refused_lib hj hi rfl hr1 hstop.1 (hBi ▸ hstop.2) p4 p1 p2 r1 r3 r4
+  · exact refused_lib hj hi rfl hr1 hstop.1 (hBi ▸ hstop.2) p4 p1 p2 r1 r3 (r4.exit why)
   · rw [← hsi']
     exact r2
 

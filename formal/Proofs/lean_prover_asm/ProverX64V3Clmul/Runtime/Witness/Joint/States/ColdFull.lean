@@ -43,7 +43,7 @@ attribute [-instance] ProverAsm.Model.End.Repr.shimShape
 abbrev ImageByte [Kraken.Labels] (q : BitVec 64) : Prop := InRegions entryImage.fixed q
 
 /-- **The state at the call**, where the heap ends at `e`: the file's bytes where the image fixes them, and else `dK`'s, but in the bump word and in the size of the last block. -/
-structure ColdMem [Kraken.Labels] (ws : List Nat) (G C : Label → Nat) (e : Nat) (σ : RtState) (d : DataMem) : Prop where
+structure ColdMem [Host] (ws : List Nat) (G C : Label → Nat) (e : Nat) (σ : RtState) (d : DataMem) : Prop where
   inv : HeapInv σ d e
   own : ∀ q, σ.own q → σK.own q
   live : σ.live = σK.live
@@ -56,6 +56,7 @@ structure ColdMem [Kraken.Labels] (ws : List Nat) (G C : Label → Nat) (e : Nat
 def mF (d : DataMem) : MachineData where
   regs := { rsp := 0x40000008, rdi := 0x28000500, rsi := 0x28000400, rdx := 8, rcx := 0, r8 := 0x28000640, r9 := 1 }
   dmem := d
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem stack_atF {d : DataMem} {q : BitVec 64} (h : scratchRet (mF d) stackX q) : 0x3FFE0008 ≤ q.toNat ∧ q.toNat < 0x40000010 := by
   unfold scratchRet at h

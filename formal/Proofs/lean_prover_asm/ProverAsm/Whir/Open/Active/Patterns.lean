@@ -308,7 +308,7 @@ theorem AtMark.closed (E : OpenEnv rt S σ T pool wp tb cell sc a m0 k) (hn : a.
   · exact .inr ⟨hpz, B2, H.pat.size, hx, r12.trans (by rw [off_off, Nat.mul_succ]), rbp, r14, r15⟩
 
 /-- The template at 3165. -/
-def markG (a : OpenArgs) (m0 : MachineData) (j : Nat) (pp q : BitVec 64) (cap : Nat) (ap : BitVec 64) [Kraken.Labels] : Nat → BitVec 64 :=
+def markG (a : OpenArgs) (m0 : MachineData) (j : Nat) (pp q : BitVec 64) (cap : Nat) (ap : BitVec 64) : Nat → BitVec 64 :=
   ghosts m0 openFrame [off pp (120 * j), gotAddr "free", q, BitVec.ofNat 64 (openLane a - 10), BitVec.ofNat 64 (a.rest.length * blocks a), a.stackVec, BitVec.ofNat 64 (blocks a), off pp (120 * patCount a), BitVec.ofNat 64 cap, ap]
 
 /-- The facts of the template at 3165. -/

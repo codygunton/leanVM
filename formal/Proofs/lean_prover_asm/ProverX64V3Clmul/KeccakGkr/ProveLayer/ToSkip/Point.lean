@@ -191,7 +191,7 @@ theorem toF_offset : toF keccakPointOffset = ⟨2305843009213693952#64, 0#64, 0#
   show (⟨(toF keccakPointOffset).c0, (toF keccakPointOffset).c1, (toF keccakPointOffset).c2⟩ : ProverAsm.FieldE.F192) = _
   rw [h.1, h.2.1, h.2.2]
 
-theorem ev_xor [Kraken.Labels] (a b : Sym) (env : Env) : (ptXor a b).eval env = a.eval env ^^^ b.eval env := by
+theorem ev_xor [Host] (a b : Sym) (env : Env) : (ptXor a b).eval env = a.eval env ^^^ b.eval env := by
   show BinOp.apply .xor .W64 _ _ = _
   simp [BinOp.apply]
 
@@ -215,7 +215,7 @@ theorem sendList_ground : ∀ (xs : List E) {sp sp' : Sponge} {pf pf' : List UIn
   | x :: xs, sp, _, _, _, h, hg => sendList_ground xs (sp := observed sp x) h ((ProverAsm.Transcript.X64Tier.AddRoot.observed_ground sp x).trans hg)
 
 /-- **The specification draws the point.** -/
-theorem drive_point [Kraken.Labels] {a : LayerArgs} {d : Nat} {sp : Sponge} {pf : List UInt8} (h : drive (layerSent a.word (packLog a.steps) d a.claim) a.sponge a.proof = some ((), sp, pf)) :
+theorem drive_point [Host] {a : LayerArgs} {d : Nat} {sp : Sponge} {pf : List UInt8} (h : drive (layerSent a.word (packLog a.steps) d a.claim) a.sponge a.proof = some ((), sp, pf)) :
     drive (a.at_ d 0) a.sponge a.proof = some (⟨keccakLayerPoint (sampled sp).1, [], packStart (layerMasks a.word (packLog a.steps) (11 - d)) (keccakInstanceWeights (keccakLayerPoint (sampled sp).1)) a.claim.point⟩,
       (sampled sp).2, pf) := by
   show drive (layerAt a.word (packLog a.steps) d a.claim 0) _ _ = _

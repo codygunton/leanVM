@@ -34,7 +34,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
   (tf tg : Option Node)
 
 /-- A key going up: its buffer's words and bytes, at `d`. -/
@@ -207,9 +207,9 @@ theorem worldM_frame (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S
 theorem worldM_malloc (hpre : AddScaledPre rt S σ0 f g tf tg m0) {Sr : Nat} (hSr : Sr + 368 ≤ S)
     (hk0 : KeptRel (rtRel σ0.own) m0.dmem d.dmem) {bl : List (BitVec 64 × Nat)} (hW : WorldM rt σ0 m0 tf σ bl d)
     (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 368) {σ' : RtState} {p : BitVec 64} {sz : Nat}
-    {al : BitVec 64 → Prop} (hal : Allocated rt Sr σ σ' d d' p sz al) (hdf : d'.df = false) :
+    {al : BitVec 64 → Prop} (hal : Allocated rt Sr σ σ' d d' p sz al Host.refuses) (hdf : d'.df = false) :
     SameOutside d.dmem d'.dmem (fun a => ¬(InRange (reg m0 .rdi) 24 a ∨ InRegions bl a)) ∧
-      (p = 0 ∨ p ≠ 0 ∧ al p ∧ WorldM rt σ0 m0 tf σ' (bl ++ [(p, sz)]) d') := by
+      ((p = 0 ∧ Host.refuses) ∨ p ≠ 0 ∧ al p ∧ WorldM rt σ0 m0 tf σ' (bl ++ [(p, sz)]) d') := by
   have hS : 368 ≤ S := by omega
   have hC := ctx hpre hS
   have hpost := hal.1
@@ -225,8 +225,8 @@ theorem worldM_malloc (hpre : AddScaledPre rt S σ0 f g tf tg m0) {Sr : Nat} (hS
     · exact hsr (callee_out hC hSr hd h).2.2
     · exact h
     · rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
-  rcases hal.2 with ⟨h0, -⟩ | ⟨hp0, hH, halign, hlive⟩
-  · exact .inl h0
+  rcases hal.2 with ⟨h0, -, hr⟩ | ⟨hp0, hH, halign, hlive⟩
+  · exact .inl ⟨h0, hr⟩
   have hk : KeptRel (rtRel σ.own) d.dmem d'.dmem := hpost.keep
   obtain ⟨hrt, -, hsw, hnew, -⟩ := hW
   have hnb : NewBlk σ0 m0 σ' d' p sz := newBlk_of_handed_rt hk0 hrt.2 hH
@@ -412,9 +412,9 @@ theorem up_malloc (hpre : AddScaledPre rt S σ0 f g tf tg m0) {Sr : Nat} (hSr : 
     (hU : Up rt S σ0 m0 f g tf tg hl ctx l kup r ws g' d) (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 368) :
     ∃ σ bl, WorldM rt σ0 m0 tf σ bl d ∧ (∀ q ∈ ctx, (q.1.addr, 640) ∈ bl) ∧ (∀ b ∈ l.blocks, b ∈ bl) ∧
       ∀ {d' : MachineData} {σ' : RtState} {p : BitVec 64} {sz : Nat}
-      {al : BitVec 64 → Prop}, Allocated rt Sr σ σ' d d' p sz al → d'.df = false →
+      {al : BitVec 64 → Prop}, Allocated rt Sr σ σ' d d' p sz al Host.refuses → d'.df = false →
       ∀ {g'' : Nat → BitVec 64}, (∀ j, UpG j → g'' j = g' j) →
-        p = 0 ∨ p ≠ 0 ∧ al p ∧ Up rt S σ0 m0 f g tf tg hl ctx l kup r (ws ++ [(p, sz)]) g'' d' := by
+        (p = 0 ∧ Host.refuses) ∨ p ≠ 0 ∧ al p ∧ Up rt S σ0 m0 f g tf tg hl ctx l kup r (ws ++ [(p, sz)]) g'' d' := by
   have hS : 368 ≤ S := by omega
   obtain ⟨t, h, k, kb, m, c, T, σr, zs, d0, o, xs, ys, σ, side, pH, nd, hG, hW0, hk0, hT, hPS, hSh, hH, hE,
     hEl, h11, hbl, hla, hSl, hSr', hWM, hk1, hs1, hlen, hnl, hnr, hkb, hocc, hpH, hPH, hpl, hne, hnk, h73, hkey⟩ := hU

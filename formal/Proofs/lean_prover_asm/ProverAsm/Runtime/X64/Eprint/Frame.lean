@@ -42,7 +42,7 @@ def saves (m0 : MachineData) : List (Nat × BitVec 64) :=
   [(72, reg m0 .rbx), (80, reg m0 .r12), (88, reg m0 .r14), (96, reg m0 .r15), (104, reg m0 .rbp), (112, (retOf m0).toBitVec)]
 
 /-- **A state of the body**, the runtime at `σ`. -/
-structure Mid [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (m0 : MachineData) (σ : RtState)
+structure Mid [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (m0 : MachineData) (σ : RtState)
     (m : MachineData) : Prop where
   run : Run rt σ0 σ (Wr tb S m0) m0 m
   rbp : reg m .rbp = fr m0 + 104#64
@@ -67,7 +67,7 @@ structure Held [Kraken.Labels] (tb : BitVec 64) (m0 m : MachineData) : Prop wher
   id : IdStep tb m0.dmem m.dmem
 
 /-- **At the call of `core::fmt::write`.** -/
-structure Locked [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (M : Message) (m0 : MachineData) (σ : RtState)
+structure Locked [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (M : Message) (m0 : MachineData) (σ : RtState)
     (m : MachineData) : Prop extends Mid rt S σ0 tb m0 σ m, Held tb m0 m where
   rsp : reg m .rsp = fr m0
   rdi : reg m .rdi = fr m0 + 32#64
@@ -78,7 +78,7 @@ structure Locked [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : 
   error : WordAt m.dmem (fr m0 + 40#64) 8 0
 
 /-- **At its return.** -/
-structure Back [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (m0 : MachineData) (σ : RtState)
+structure Back [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (m0 : MachineData) (σ : RtState)
     (m : MachineData) : Prop extends Mid rt S σ0 tb m0 σ m, Held tb m0 m where
   rsp : reg m .rsp = fr m0 + 8#64
 
@@ -86,12 +86,12 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S S0 : Nat} {σ0 σ σ' : RtState} {tb : BitVec 64} {M : Message} {m0 m m1 m2 : MachineData}
+variable [Host] {rt : Runtime} {S S0 : Nat} {σ0 σ σ' : RtState} {tb : BitVec 64} {M : Message} {m0 m m1 m2 : MachineData}
   {vs : Nat → BitVec 64} {ret : BitVec 64} {W : BitVec 64 → Prop}
 
 /-! ## The entry's facts -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A range is part of a longer one. -/
 theorem inRange_sub {a p : BitVec 64} {o n k : Nat} (hn : NoWrap a k) (ho : o + n ≤ k) (h : InRange (a + BitVec.ofNat 64 o) n p) :
     InRange a k p := by
@@ -99,7 +99,7 @@ theorem inRange_sub {a p : BitVec 64} {o n k : Nat} (hn : NoWrap a k) (ho : o + 
   rw [addr_add]
   exact inRange_at hn (by omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem inRange_le {a p : BitVec 64} {n k : Nat} (h : n ≤ k) (hp : InRange a n p) : InRange a k p := Nat.lt_of_lt_of_le hp h
 
 /-- The statics, one by one. -/

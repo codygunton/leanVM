@@ -34,7 +34,7 @@ def SplitI (i : Nat) (g' : Nat → BitVec 64) : Prop :=
     (g' 132).toNat = (if i ≤ 5 then i else i - (midOld i + 1))
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
   (tf tg : Option Node)
 
 /-- `uf0`: the parent `p` (100) with room, the child's index `i` (110), `p`'s length (111). -/
@@ -51,7 +51,7 @@ def PUn (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
 
 /-- `us1`: after `malloc(640)` (130) for the full parent's right half: null, or the new block. -/
 def PUs1 (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
-  g' 130 = 0 ∨ PUn rt S σ0 m0 f g tf tg g' d
+  (g' 130 = 0 ∧ Host.refuses) ∨ PUn rt S σ0 m0 f g tf tg g' d
 
 end
 
@@ -80,7 +80,7 @@ theorem nodeAt_idx {d : DataMem} {h : Nat} {p : BitVec 64} {j : Nat} {n : Node}
   exact hn.2.2.1.2
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs} {tf tg : Option Node}
   {m0 : MachineData} {hl : Nat} {p : Node} {i : Nat} {ctx : Path} {l r : Node} {kup : KV}
   {ws : List (BitVec 64 × Nat)} {g' : Nat → BitVec 64} {d : MachineData}
 
@@ -179,7 +179,7 @@ theorem u_malloc {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr : Sr + 368 ≤ S)
   rw [hrdi, show (BitVec.ofNat 64 640).toNat = 640 from rfl] at hal
   rcases hmalU hal hdf2 (g'' := g'') (fun j hj => hg j (by unfold UpG at hj; simp; omega)) with
     h0 | ⟨hp0, -, hU2⟩
-  · exact .inl (by rw [g130]; exact h0)
+  · exact .inl ⟨by rw [g130]; exact h0.1, h0.2⟩
   obtain ⟨h111, hSp⟩ := hSI g'' hgs
   obtain ⟨k1, k2, k3, k4⟩ := hK
   refine .inr ⟨by rw [g130]; exact hp0, p, i, cx, l, kup, r, by rw [hg 103 (by decide), g130]; exact hU2,

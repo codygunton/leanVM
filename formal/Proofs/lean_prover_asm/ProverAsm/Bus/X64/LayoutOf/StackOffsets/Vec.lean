@@ -63,7 +63,7 @@ theorem eqW (x y : BitVec 64) : CmpOp.apply .eq .W64 x y = (x == y) := by
   simp [CmpOp.apply, low]
 
 /-- **The 16 words the vector loop stores**: word `t` the element `j + t`. -/
-theorem words16 [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
+theorem words16 [Host] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
     {b : BitVec 64} (hb : env.regions[10]? = some (b, 128))
     (hw : ∀ t < 16, ∀ u < 8, findWrite 10 (8 * t + u) Sy.mem = some (laneSym t, u)) {j : Nat}
     (hl : ∀ l < 4, (env.vars (41 + l)).toNat = j + l) (hj : j + 16 < 2 ^ 64) :

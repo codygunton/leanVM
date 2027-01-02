@@ -24,6 +24,7 @@ attribute [local instance] hostS
 def mG : MachineData where
   regs := { rsp := 0x40000008, rdi := 0x20001000, rsi := 0, rdx := 8, rcx := 4, r8 := 8, r9 := 8 }
   dmem := dP
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem atG : AtP mG := ⟨rfl, rfl⟩
 

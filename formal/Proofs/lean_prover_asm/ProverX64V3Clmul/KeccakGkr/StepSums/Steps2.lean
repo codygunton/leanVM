@@ -41,7 +41,7 @@ theorem tri_val (a : Nat) : BinOp.apply .add .W64 (BitVec.ofNat 64 a) (BinOp.app
 theorem mul_val (a b : Nat) : BinOp.apply .mul .W64 (BitVec.ofNat 64 a) (BitVec.ofNat 64 b) = BitVec.ofNat 64 (a * b) := by
   simp only [BinOp.apply, low_W64, ext_W64, ← BitVec.ofNat_mul]
 
-variable [Kraken.Labels] {L : Lay} {x : Ctx}
+variable [Host] {L : Lay} {x : Ctx}
 
 theorem Ok.t_lt (h : Ok L x) {t : Nat} {g : Nat → BitVec 64} {d : MachineData} (hP : AtT x t g d) :
     t < x.y.tasks ∧ 512 * t + 512 ≤ x.y.n ∧ x.y.n < 2 ^ 64 ∧ t < 2 ^ 64 := by

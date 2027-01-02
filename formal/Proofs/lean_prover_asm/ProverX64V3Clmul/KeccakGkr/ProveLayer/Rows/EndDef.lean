@@ -120,7 +120,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {e e' : Env} {f : Sym → Option Sym}
+variable [Host] {e e' : Env} {f : Sym → Option Sym}
 
 mutual
 

@@ -43,7 +43,7 @@ theorem dropF_some {f : Nat → Option Src} {rs : List (Nat × Nat)} {t : Nat} {
   · exact h
 
 /-- The bytes a leaf kept in a node's region: the map less the ranges it wrote. -/
-theorem xmap_keep [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
+theorem xmap_keep [Host] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
     {rX : Nat} {b a : BitVec 64} {g : Nat → BitVec 64} {d0 : DataMem} {f : Nat → Option Src}
     (hb : env.regions[rX]? = some (b, 464)) (hX : XMap g d0 env.mem0 a b f)
     {rs : List (Nat × Nat)} (hon : onlyIn Sy rX 464 rs = true) :
@@ -67,14 +67,14 @@ theorem kidsAt_spec {S : SState} {rx r0 pi0 count : Nat} (h : kidsAt S rx r0 pi0
   exact ⟨this.1.1, this.1.2, this.2⟩
 
 /-- A region's pointer: its base. -/
-theorem ptr_eval [Kraken.Labels] {env : Env} {q : Nat} {b : BitVec 64} {n : Nat}
+theorem ptr_eval [Host] {env : Env} {q : Nat} {b : BitVec 64} {n : Nat}
     (h : env.regions[q]? = some (b, n)) : (Sym.ptr q 0).eval env = b := by
   show env.base q + BitVec.ofInt 64 0 = _
   rw [Env.base_eq h]
   exact BitVec.add_zero _
 
 /-- A byte of a region the leaf wrote only in `rs`: the cut's, outside `rs`. -/
-theorem byte_only [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
+theorem byte_only [Host] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
     {q : Nat} {b : BitVec 64} {n : Nat} (hb : env.regions[q]? = some (b, n))
     {rs : List (Nat × Nat)} (hon : onlyIn Sy q n rs = true) {t : Nat} (ht : t < n) :
     (∃ x ∈ rs, x.1 ≤ t ∧ t < x.2) ∨

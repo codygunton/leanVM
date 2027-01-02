@@ -168,7 +168,7 @@ def dataSecs (spec : X64ElfSpec) (lay : X64ElfLayout) (X : List (FlatSec Instr C
 - `path`, `claim`, `gPow`: the other fields of `ProveLink`;
 - `tableAt`, `tablePos`: with `path`, the fields of `ExecLink`;
 - `tables`: `TABLES` is not at the address `0`. -/
-structure LinkedFacts [Kraken.Labels] (I J : Image) : Prop where
+structure LinkedFacts [Host] (I J : Image) : Prop where
   link : LinkOk I
   align : ∀ a ∈ J.aligns, (addrOf a.1).toNat % a.2 = 0
   noWrap : ∀ r ∈ J.readOnly, NoWrap r.1 r.2
@@ -297,15 +297,15 @@ private theorem align_of_ok (hs : secs ⊆ lay.rawSectionsExt spec X)
     exact ⟨v, addrIn_at hs hv, Nat.le_of_ble_eq_true h1, Nat.eq_of_beq_eq_true h2⟩
   · cases h
 
-private theorem pos_of_ok (hX : lay.structuralOkExt spec X = true) (hs : secs ⊆ lay.rawSectionsExt spec X) {l : Label}
+private theorem pos_of_ok {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) (hs : secs ⊆ lay.rawSectionsExt spec X) {l : Label}
     (h : posOk (labelTab secs) l = true) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     0 < (addrOf l).toNat := by
   unfold posOk at h
   split at h
   · next a ha =>
     obtain ⟨h1, h2⟩ := Bool.and_eq_true_iff.mp h
-    have e := labelAt_addr hX (addrIn_at hs ha) (Nat.le_of_ble_eq_true h2)
+    have e := labelAt_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX (addrIn_at hs ha) (Nat.le_of_ble_eq_true h2)
     rw [e]
     exact Nat.le_of_ble_eq_true h1
   · cases h
@@ -314,39 +314,39 @@ private theorem ne_zero_of_pos [Kraken.Labels] {l : Label} (h : 0 < (addrOf l).t
   rw [e] at h
   exact absurd h (Nat.lt_irrefl 0)
 
-private theorem noWrap_of_ok (hX : lay.structuralOkExt spec X = true) (hs : secs ⊆ lay.rawSectionsExt spec X)
+private theorem noWrap_of_ok {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) (hs : secs ⊆ lay.rawSectionsExt spec X)
     {p : Label × Nat} (h : endOk (labelTab secs) p = true) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     NoWrap (addrOf p.1) p.2 := by
   unfold endOk at h
   split at h
   · next a ha =>
     have h : a + p.2 < 2 ^ 64 := Nat.le_of_ble_eq_true h
-    have e := labelAt_addr hX (addrIn_at hs ha) (by omega)
+    have e := labelAt_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX (addrIn_at hs ha) (by omega)
     unfold NoWrap
     rw [e]
     exact Nat.le_of_lt h
   · cases h
 
-private theorem apart_of_ok (hX : lay.structuralOkExt spec X = true) (hs : secs ⊆ lay.rawSectionsExt spec X)
+private theorem apart_of_ok {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) (hs : secs ⊆ lay.rawSectionsExt spec X)
     {p p' : Label × Nat} (h : apartOk (labelTab secs) p p' = true) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     Apart (addrOf p.1) p.2 (addrOf p'.1) p'.2 := by
   unfold apartOk at h
   split at h
   · next a b ha hb =>
     simp only [Bool.and_eq_true, Bool.or_eq_true] at h
     obtain ⟨⟨h1, h2⟩, h3⟩ := h
-    have e := labelAt_addr hX (addrIn_at hs ha) (Nat.le_of_ble_eq_true h1)
-    have e' := labelAt_addr hX (addrIn_at hs hb) (Nat.le_of_ble_eq_true h2)
+    have e := labelAt_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX (addrIn_at hs ha) (Nat.le_of_ble_eq_true h1)
+    have e' := labelAt_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX (addrIn_at hs hb) (Nat.le_of_ble_eq_true h2)
     unfold Apart
     rw [e, e']
     exact h3.imp Nat.le_of_ble_eq_true Nat.le_of_ble_eq_true
   · cases h
 
-private theorem sec_of_ok (hX : lay.structuralOkExt spec X = true) (hs : secs ⊆ lay.rawSectionsExt spec X)
+private theorem sec_of_ok {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) (hs : secs ⊆ lay.rawSectionsExt spec X)
     {p : Label × Nat} (h : secOk (labelTab secs) secs p = true) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∃ s ∈ lay.sortedSectionsExt spec X, Kraken.label! p.1 = Int64.ofNat s.vaddr ∧ (addrOf p.1).toNat = s.vaddr ∧
       p.2 ≤ s.byteLen := by
   unfold secOk at h
@@ -354,7 +354,7 @@ private theorem sec_of_ok (hX : lay.structuralOkExt spec X = true) (hs : secs �
   · next a ha =>
     obtain ⟨h1, h2⟩ := Bool.and_eq_true_iff.mp h
     have h1 : a < 2 ^ 64 := Nat.le_of_ble_eq_true h1
-    have e := labelAt_addr hX (addrIn_at hs ha) h1
+    have e := labelAt_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX (addrIn_at hs ha) h1
     obtain ⟨s, hm, h2⟩ := List.any_eq_true.mp h2
     obtain ⟨h2, h3⟩ := Bool.and_eq_true_iff.mp h2
     obtain rfl := Nat.eq_of_beq_eq_true h2
@@ -405,23 +405,23 @@ private theorem tls_head_ne {I : Image} (N : ImageNames I) {s : FlatSec Instr Co
 
 /-- **The fields of `ObjectsAt I J` on linked addresses**, for read-only objects `J` in the sections `T`: the form of
 `objects_of_layout` where tables may share bytes, and the `tls_index`es an address (`linkOk_of_cover`). -/
-theorem objects_of_cover (hX : lay.structuralOkExt spec X = true) {T U : FlatSec Instr ConstExpr → Prop} {I J : Image}
+theorem objects_of_cover {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {T U : FlatSec Instr ConstExpr → Prop} {I J : Image}
     (hJ : ∀ r ∈ roRg J, Cover spec lay X T r) (hr0 : ∀ r ∈ roRg J, 0 < r.2.2)
     (ht : ∀ r ∈ tlsRg I, Cover spec lay X U r) (hs : ∀ r ∈ ownRg I, Span spec lay X r.1 (r.2.1 + r.2.2))
     (hT : ∀ s, T s → ∀ r ∈ ownRg I, ∀ rest, s.prog ≠ .label r.1 :: rest) (hTU : ∀ s, T s → ¬ U s)
     (h0 : ∀ s ∈ I.statics, 0 < s.2) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     (∀ r ∈ J.readOnly, NoWrap r.1 r.2) ∧ (∀ r ∈ J.readOnly, GotApart r.1 r.2) ∧
       (∀ r ∈ J.readOnly, ∀ w ∈ I.writable, ∀ q, InRange r.1 r.2 q → ¬ InRange w.1 w.2 q) ∧
       (∀ r ∈ J.readOnly, ∀ l ∈ I.got ++ I.weak, Apart r.1 r.2 (gotAddr l) 8) ∧
       ∀ l ∈ I.tls, ∀ r ∈ J.readOnly, Apart (addrOf l) 16 r.1 r.2 := by
-  let : Host := mkX64HostExt spec lay X hX
-  have fo : ∀ {r}, r ∈ ownRg I → r.Fits := fun {r} h ↦ span_fits hX (hs r h)
+  let : Host := mkX64HostExt spec lay X hX Lb Rf tp
+  have fo : ∀ {r}, r ∈ ownRg I → r.Fits := fun {r} h ↦ span_fits (Lb := Lb) (Rf := Rf) (tp := tp) hX (hs r h)
   have off : ∀ g ∈ roRg J, ∀ r ∈ ownRg I, 0 < r.2.2 → g.Off r := fun g hg r hr h0 ↦
     cover_off hX (hJ g hg) (hs r hr) (fun s hs ↦ hT s hs r hr) h0
   refine ⟨fun r h ↦ ?_, fun r h ↦ ?_, fun r h w hw q hq ↦ ?_, fun r h l hl ↦ ?_, fun l hl r h ↦ ?_⟩
   all_goals obtain ⟨g, hg, rfl⟩ := readOnly_at h
-  all_goals have fg := cover_fits hX (hJ g hg)
+  all_goals have fg := cover_fits (Lb := Lb) (Rf := Rf) (tp := tp) hX (hJ g hg)
   · exact Rg.at_noWrap fg
   · refine Rg.gotApart fg fun s hs' ↦ ?_
     have hm : s ∈ ownRg I := List.mem_append_right _ hs'
@@ -436,18 +436,18 @@ theorem objects_of_cover (hX : lay.structuralOkExt spec X = true) {T U : FlatSec
   · have := Rg.at_apart fg (fo (mem_own_got hl)) (off g hg _ (mem_own_got hl) (Nat.succ_pos _))
     rwa [Rg.at_zero (gotLabel l)] at this
   · have hl' : (l, 0, 16) ∈ tlsRg I := List.mem_map.mpr ⟨l, hl, rfl⟩
-    have := Rg.at_apart (cover_fits hX (ht _ hl')) fg
+    have := Rg.at_apart (cover_fits (Lb := Lb) (Rf := Rf) (tp := tp) hX (ht _ hl')) fg
       (cover_cover_off hX (hJ g hg) (ht _ hl') hTU (hr0 g hg) (Nat.succ_pos _)).symm
     rwa [Rg.at_zero l] at this
 
-private theorem build_of_ok (hX : lay.structuralOkExt spec X = true) (hs : secs ⊆ lay.rawSectionsExt spec X)
+private theorem build_of_ok {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) (hs : secs ⊆ lay.rawSectionsExt spec X)
     (h : (buildNames.all fun p ↦ threadNames.all (apartOk (labelTab secs) p)) = true) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∀ r ∈ vtableRegions buildVtables ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++
         (tableRegions buildTables' ++ [(addrOf gPowersConst, 16)]),
       ∀ v ∈ ([(addrOf startVtableLabel, 32), (addrOf handleVtableLabel, 40)] : List (BitVec 64 × Nat)),
         Apart r.1 r.2 v.1 v.2 := by
-  let : Host := mkX64HostExt spec lay X hX
+  let : Host := mkX64HostExt spec lay X hX Lb Rf tp
   have e : vtableRegions buildVtables ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++
       (tableRegions buildTables' ++ [(addrOf gPowersConst, 16)]) = buildNames.map fun p ↦ (addrOf p.1, p.2) := by
     simp only [buildNames, tableRegions, vtableRegions, List.map_append, List.map_map]
@@ -458,14 +458,14 @@ private theorem build_of_ok (hX : lay.structuralOkExt spec X = true) (hs : secs 
   intro r hr v hv
   obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hr
   obtain ⟨p', hp', rfl⟩ := List.mem_map.mp hv
-  exact apart_of_ok hX hs (List.all_eq_true.mp (List.all_eq_true.mp h p hp) p' hp')
+  exact apart_of_ok (Lb := Lb) (Rf := Rf) (tp := tp) hX hs (List.all_eq_true.mp (List.all_eq_true.mp h p hp) p' hp')
 
 /-- **The facts on linked addresses, from the check.** -/
-theorem linkedFacts_of_ok (hX : lay.structuralOkExt spec X = true) (hs : secs ⊆ lay.rawSectionsExt spec X) {I J : Image}
+theorem linkedFacts_of_ok {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) (hs : secs ⊆ lay.rawSectionsExt spec X) {I J : Image}
     (N : ImageNames I) (h : linkedOk secs I J = true) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     LinkedFacts I J := by
-  let : Host := mkX64HostExt spec lay X hX
+  let : Host := mkX64HostExt spec lay X hX Lb Rf tp
   simp only [linkedOk, Bool.and_eq_true] at h
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨c1, c2⟩, c3⟩, ct⟩, c4⟩, c5⟩, c6⟩, c7⟩, c8⟩, c9⟩, c10⟩, c11⟩, -⟩, -⟩ := h
   have hsp := fun r hr ↦ span_of_ok hs (List.all_eq_true.mp c3 r hr)
@@ -489,39 +489,39 @@ theorem linkedFacts_of_ok (hX : lay.structuralOkExt spec X = true) (hs : secs �
     objects_of_cover hX (fun r hr ↦ cover_of_ok hs (List.all_eq_true.mp c2 r hr))
       (fun r hr ↦ pos_of_cover (List.all_eq_true.mp c2 r hr)) ht hsp hT hTU h0
   simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at c9 c11
-  have p1 := pos_of_ok hX hs c9.1
-  have p2 := pos_of_ok hX hs c9.2.1
-  have p3 := pos_of_ok hX hs c9.2.2
-  have w1 := noWrap_of_ok hX hs c11.1
-  have w2 := noWrap_of_ok hX hs c11.2
-  refine ⟨?_, fun a ha ↦ ?_, o1, o2, o3, o4, o5, build_of_ok hX hs c8, ne_zero_of_pos p1, w1, w2, ?_, p2,
+  have p1 := pos_of_ok (Lb := Lb) (Rf := Rf) (tp := tp) hX hs c9.1
+  have p2 := pos_of_ok (Lb := Lb) (Rf := Rf) (tp := tp) hX hs c9.2.1
+  have p3 := pos_of_ok (Lb := Lb) (Rf := Rf) (tp := tp) hX hs c9.2.2
+  have w1 := noWrap_of_ok (Lb := Lb) (Rf := Rf) (tp := tp) hX hs c11.1
+  have w2 := noWrap_of_ok (Lb := Lb) (Rf := Rf) (tp := tp) hX hs c11.2
+  refine ⟨?_, fun a ha ↦ ?_, o1, o2, o3, o4, o5, build_of_ok (Lb := Lb) (Rf := Rf) (tp := tp) hX hs c8, ne_zero_of_pos p1, w1, w2, ?_, p2,
     ne_zero_of_pos p3⟩
   · exact linkOk_of_cover hX N (fun r hr ↦ cover_of_ok hs (List.all_eq_true.mp c1 r hr))
       (fun r hr ↦ pos_of_cover (List.all_eq_true.mp c1 r hr)) ht hsp
       (fun s h ↦ h.elim (hT s) fun h r hr ↦ tls_head_ne N h hr) hTU h0
       (fun a ha ↦ align_of_ok hs (List.all_eq_true.mp c5 a ha)) fun g hg ↦ group_of_ok hs (List.all_eq_true.mp c7 g hg)
   · obtain ⟨v, hv, hlt, hm⟩ := align_of_ok hs (List.all_eq_true.mp c6 a ha)
-    rw [labelAt_addr hX hv hlt]
+    rw [labelAt_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX hv hlt]
     exact hm
   · obtain ⟨v, hv, hlt, hm⟩ := align_of_ok hs c10
-    have e := labelAt_addr hX hv hlt
+    have e := labelAt_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX hv hlt
     rw [e]
     exact hm
 
 /-- **The body of `LayoutSecs`, from the check.** -/
-theorem layoutSecs_of_ok (hX : lay.structuralOkExt spec X = true) (hs : secs ⊆ lay.rawSectionsExt spec X) {I J : Image}
+theorem layoutSecs_of_ok {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) (hs : secs ⊆ lay.rawSectionsExt spec X) {I J : Image}
     (h : linkedOk secs I J = true) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∃ p q v, flatSecsOk (lay.flatLayoutExt spec X) (lay.sortedSectionsExt spec X) 0 = true ∧
       p ∈ lay.sortedSectionsExt spec X ∧ q ∈ lay.sortedSectionsExt spec X ∧ v ∈ lay.sortedSectionsExt spec X ∧
       Kraken.label! inPrefixLabel = Int64.ofNat p.vaddr ∧ Kraken.label! keccakHeadLabel = Int64.ofNat q.vaddr ∧
       Kraken.label! strWriteVtLabel = Int64.ofNat v.vaddr ∧ 0 < p.vaddr ∧ 0 < q.vaddr ∧
       288 ≤ q.byteLen ∧ 32 ≤ v.byteLen := by
-  let : Host := mkX64HostExt spec lay X hX
+  let : Host := mkX64HostExt spec lay X hX Lb Rf tp
   simp only [linkedOk, Bool.and_eq_true] at h
   obtain ⟨⟨-, c1⟩, c2⟩ := h
-  have ps := fun l hl ↦ pos_of_ok hX hs (List.all_eq_true.mp c1 l hl)
-  have ss := fun p hp ↦ sec_of_ok hX hs (List.all_eq_true.mp c2 p hp)
+  have ps := fun l hl ↦ pos_of_ok (Lb := Lb) (Rf := Rf) (tp := tp) hX hs (List.all_eq_true.mp c1 l hl)
+  have ss := fun p hp ↦ sec_of_ok (Lb := Lb) (Rf := Rf) (tp := tp) hX hs (List.all_eq_true.mp c2 p hp)
   obtain ⟨p, p1, p2, p3, -⟩ := ss _ List.mem_cons_self
   obtain ⟨q, q1, q2, q3, q4⟩ := ss _ (List.mem_cons_of_mem _ List.mem_cons_self)
   obtain ⟨v, v1, v2, -, v4⟩ := ss _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))

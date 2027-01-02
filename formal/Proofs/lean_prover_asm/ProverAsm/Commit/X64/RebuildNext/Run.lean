@@ -29,7 +29,7 @@ sym_walk w32 := run code (jumpTable code) cuts c32.i c32.S
 /-! ## Values -/
 
 /-- An indexed operand's address. -/
-theorem elt_eval [Kraken.Labels] {env : Env} {x i n : Nat} {b : BitVec 64} (hb : env.vars x = b)
+theorem elt_eval [Host] {env : Env} {x i n : Nat} {b : BitVec 64} (hb : env.vars x = b)
     (hi : env.vars i = BitVec.ofNat 64 n) : (elt x i).eval env = b + BitVec.ofNat 64 (8 * n) := by
   show BinOp.apply .add .W64 (env.vars x) (BinOp.apply .mul .W64 (env.vars i) (BitVec.ofNat 64 8)) = _
   rw [hb, hi, add64, mul64, ← BitVec.ofNat_mul, Nat.mul_comm]
@@ -66,12 +66,12 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {a : NextArgs
   {rel : Option (BitVec 64 → Prop)}
 
 omit [Host] in
-theorem el_lt [Kraken.Labels] (hpre : NextPre rt S σ0 a m0) {i : Nat} (hi : i < a.subs.length) : a.el i < 2 ^ 64 := by
+theorem el_lt [Host] (hpre : NextPre rt S σ0 a m0) {i : Nat} (hi : i < a.subs.length) : a.el i < 2 ^ 64 := by
   have := (hpre.2.2.2.2.2.2.2.2.2.2.2.1.2 i hi).1
   rwa [show a.subs[i] = a.el i by simp [NextArgs.el, hi]] at this
 
 omit [Host] in
-theorem g_lt [Kraken.Labels] (hpre : NextPre rt S σ0 a m0) : a.g < 64 := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+theorem g_lt [Host] (hpre : NextPre rt S σ0 a m0) : a.g < 64 := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
 /-- **An element a walk loads.** -/
 theorem load_el (hpre : NextPre rt S σ0 a m0) (hS : 80 ≤ S)

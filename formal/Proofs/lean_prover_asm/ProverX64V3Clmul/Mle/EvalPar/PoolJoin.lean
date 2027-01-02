@@ -34,7 +34,7 @@ open ProverX64V3Clmul.Field.MultilinearMleEvalPar (code)
 @[expose] public section
 
 /-- `mle_eval_par` at the opening `o`, for the check of the window (`Open.lean`). -/
-def openCtx [Kraken.Labels] (X : Disp) (m0 : MachineData) (Sd : Nat) (thr : Nat → BitVec 64) (o : MachineData) : Open.Ctx where
+def openCtx [Host] (X : Disp) (m0 : MachineData) (Sd : Nat) (thr : Nat → BitVec 64) (o : MachineData) : Open.Ctx where
   p := X.p
   wp := X.wp
   F := fb m0 + 8#64
@@ -77,7 +77,7 @@ end
 /-! ## The way through the window -/
 
 section
-variable [Kraken.Labels] {S : Nat} {X : Disp} {m0 : MachineData} {dz d d' : DataMem} {data : BitVec 64} {n : Nat}
+variable [Host] {S : Nat} {X : Disp} {m0 : MachineData} {dz d d' : DataMem} {data : BitVec 64} {n : Nat}
 
 /-- **`PubMem` at the sequential view of `drain`'s call**: the window writes the generation and `Pool::entry`, the view the call's
 return slot. -/

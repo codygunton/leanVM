@@ -67,7 +67,7 @@ open ProverX64V3Clmul.Execute.SegRun (outBytes)
 - `noRead`: the pool's environment reads none of them but the constant pools.
 
 Producer: `Sofar` (`image`, `dispOff`), `StatOff.of_sofar`. -/
-structure StatOff [Kraken.Labels] (c : Ctx) (tb : Option GPowHdr) (d : DataMem) : Prop where
+structure StatOff [Host] (c : Ctx) (tb : Option GPowHdr) (d : DataMem) : Prop where
   image : ∀ q, InRegions segRunImageRegions q ∨ c.K.reads q ∨ InRange c.pl 8 q →
     ¬ TableMem tb q ∧ d.get? q = c.m0.dmem.get? q
   writes : ∀ q, InRegions statRegions q → ¬ c.E.writes (c.virt d) q
@@ -78,7 +78,7 @@ structure StatOff [Kraken.Labels] (c : Ctx) (tb : Option GPowHdr) (d : DataMem) 
 any prediction: a segment starts with its predicted arguments' counts in memory, which are the serial
 run's only if `predict` made them and the tests before the dispatch hold. Proved in `Leave.Counts`
 (`dispatchCounts_of_entry`). -/
-def DispatchCounts [Kraken.Labels] (c : Ctx) : Prop :=
+def DispatchCounts [Host] (c : Ctx) : Prop :=
   ∀ (s t v : WalkState GPow) (p : Prediction Arg) (n : Nat) (yp w s' : WalkState GPow) (gs : List SegOut)
     (rows : List ProverAsm.Model.Trace.CountRow) (es : List ProverAsm.Model.Trace.Emit),
     Pass c s t p n v → yp = (execDriver c.plan).prepare v (reach p n) → GoOk c yp es →

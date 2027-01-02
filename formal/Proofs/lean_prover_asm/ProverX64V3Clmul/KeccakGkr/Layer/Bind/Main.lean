@@ -88,7 +88,7 @@ variable [Host] {c : Call} {k : Nat} {sp : Sponge} {pf : List UInt8} {pv hq : Ve
 
 omit [Host] in
 /-- A static region that `bind` does not write has the entry's bytes: the coefficients and `G_SPILL`. -/
-theorem Mem.reads [Kraken.Labels] {d : DataMem} (K : Mem c sp pf pv hq pts σ d) (P : c.Pre) {q : BitVec 64}
+theorem Mem.reads [Host] {d : DataMem} (K : Mem c sp pf pv hq pts σ d) (P : c.Pre) {q : BitVec 64}
     (hq' : InRange c.a.cf 72 q ∨ InRange (addrOf tabLabel) 16 q) : d.get? q = c.m.dmem.get? q := by
   have G := P.geo
   have key : ∀ r ∈ c.statics, (∀ r' ∈ stackRegion c.m (bindStack c.S) :: c.a.own, Apart r.1 r.2 r'.1 r'.2) → InRange r.1 r.2 q →

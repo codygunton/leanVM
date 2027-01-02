@@ -42,7 +42,7 @@ end
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`StandardPre` gives `FROBENIUS` at its entry**: its bytes at its label, data memory off the stack, none of
 the runtime's, apart from the result. -/

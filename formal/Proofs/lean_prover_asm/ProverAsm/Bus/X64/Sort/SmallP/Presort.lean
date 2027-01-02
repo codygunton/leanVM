@@ -31,7 +31,7 @@ theorem el_add (v : BitVec 64) (o j : Nat) : el v o + BitVec.ofNat 64 (24 * j) =
   rw [addr_add]; congr 2; ring
 
 section
-variable [Kraken.Labels] {E : Env} {xs : List T} {v : BitVec 64} {r o nr : Nat}
+variable [Host] {E : Env} {xs : List T} {v : BitVec 64} {r o nr : Nat}
 
 /-- An index `0` or `3`, times `8`. -/
 theorem ev_x8t3 (c : SBool) : (x8 (t3 c)).eval E = if c.eval E then BitVec.ofNat 64 24 else 0#64 := by
@@ -207,7 +207,7 @@ theorem cov_frD {A B : Cut2} {g g' : Nat → BitVec 64} {d d' : MachineData} {b 
 
 omit [Host] in
 /-- The aliases of the groups' regions, `alG`, from the presort's. -/
-theorem al_G [Kraken.Labels] {E : Env} {n : Nat} (hn : n < 2 ^ 64) (h4 : E.vars 4 = BitVec.ofNat 64 n)
+theorem al_G [Host] {E : Env} {n : Nat} (hn : n < 2 ^ 64) (h4 : E.vars 4 = BitVec.ofNat 64 n)
     (h5 : E.vars 5 = reg m0 .rdi) (h0 : E.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 40, 48))
     (hb1 : E.base 1 = reg m0 .rdi) (hb2 : E.base 2 = el (reg m0 .rdi) (n / 2)) (hb3 : E.base 3 = sp m0)
     (hb4 : E.base 4 = el (sp m0) (n / 2)) :
@@ -218,7 +218,7 @@ theorem al_G [Kraken.Labels] {E : Env} {n : Nat} (hn : n < 2 ^ 64) (h4 : E.vars 
 
 omit [Host] in
 /-- An alias of an element's region at its ghost. -/
-theorem al_var [Kraken.Labels] {E : Env} {j r : Nat} (h : E.regions[r]? = some (E.vars j, 24)) :
+theorem al_var [Host] {E : Env} {j r : Nat} (h : E.regions[r]? = some (E.vars j, 24)) :
     (Sym.var j).eval E = E.base r + BitVec.ofInt 64 0 := by
   rw [Env.base_eq h]; exact (BitVec.add_zero _).symm
 
@@ -313,7 +313,7 @@ theorem leaf_stack (hpre : Pre rt S σ xs m0) {c : Cut2} {P : (Nat → BitVec 64
 
 omit [Host] in
 /-- A leaf's ranges in stack regions: each region at `b` with the range's end on the stack. -/
-theorem inLim_stack [Kraken.Labels] {E : Env} {lim : List (Nat × Nat × Nat)}
+theorem inLim_stack [Host] {E : Env} {lim : List (Nat × Nat × Nat)}
     (h : ∀ q ∈ lim, ∃ b n, E.regions[q.1]? = some (b, n) ∧ (rspOf m0).toNat - S ≤ b.toNat ∧
       b.toNat + q.2.2 ≤ (rspOf m0).toNat + 8) :
     ∀ a, InLim E lim a → (rspOf m0).toNat - S ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat + 8 := by

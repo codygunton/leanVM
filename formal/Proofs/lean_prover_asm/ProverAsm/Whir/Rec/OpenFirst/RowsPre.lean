@@ -52,7 +52,7 @@ theorem runTables_sub {t : Label × List UInt8} (ht : t ∈ runLayersTables) : t
 theorem runTables_pos : ∀ t ∈ runLayersTables, 0 < t.2.length := fun t ht ↦ openTables_pos t (by unfold ProverX64V3Clmul.Whir.Open.openTables; exact List.mem_append_left _ ht)
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E}
   {m0 m : MachineData} {lines' : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)}
 
 /-- **The precondition of `rows`.** Conditions not shown together: no state is given here that meets all the premises. -/

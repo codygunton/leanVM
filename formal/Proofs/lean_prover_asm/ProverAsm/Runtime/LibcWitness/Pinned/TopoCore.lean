@@ -61,7 +61,7 @@ def openCL : Label := ProverX64V3Clmul.Runtime.FileOpenC.entryLabel
 def W (S : Nat) (m0 : MachineData) (p : BitVec 64) : Prop := scratch m0 S p
 
 /-- **`perf_cores`' entry**: a call of the runtime's, the path and two GOT slots the caller's, the message aligned. -/
-structure CorePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop where
+structure CorePre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop where
   pre : CallPre rt S σ m
   path : CallerBytes σ S m (Kraken.label! pathL).toBitVec 17
   nul : (Kraken.label! nulL).toBitVec.toNat % 4 = 0
@@ -71,7 +71,7 @@ structure CorePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : M
   opnB : SlotBound m "open64"
 
 /-- **Between two walks**: RSP `d` above the frame's base, the frame's words `ex`, the live blocks `L`. -/
-structure St [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (d : Nat)
+structure St [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (d : Nat)
     (ex : List (Nat × BitVec 64)) (σ : RtState) (L : List Blk) (m : MachineData) : Prop where
   body : Body rt σ0 [] (W S m0) σ0.live m0 σ L m
   fr : Fr 832 d ex [] [] m0 m
@@ -140,9 +140,9 @@ public section
 /-! ## Values -/
 
 section Values
-variable [Kraken.Labels] {env : Env} {S1 : SState} {o n : Nat} {v : Sym}
+variable [Host] {env : Env} {S1 : SState} {o n : Nat} {v : Sym}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem wrote_iff (h : wrote S1 o n v = true) : ∀ i < n, findWrite 0 (o + i) S1.mem = some (v, i) := fun i hi ↦
   of_decide_eq_true (List.all_eq_true.mp h i (List.mem_range.mpr hi))
 
@@ -162,7 +162,7 @@ theorem tag_zero (h4 : (Kraken.label! nulL).toBitVec.toNat % 4 = 0) : tagC.eval 
     show _ = 0
     omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The word's test finds a zero byte `4`**: with it, bit `39` of the sum is `0`. -/
 theorem swar_ne {x : BitVec 64} (h1 : x.toNat / 2 ^ 32 % 2 ^ 8 = 0)
     (h : BitVec.ofNat 64 9259542123273814144 &&& ((BitVec.ofNat 64 72340172838076672 - x) ||| x) =

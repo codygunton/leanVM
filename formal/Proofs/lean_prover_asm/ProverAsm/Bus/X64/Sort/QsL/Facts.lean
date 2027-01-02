@@ -46,22 +46,31 @@ theorem Elem.le_total {α : Type} {sz ko : Nat} (E : Elem α sz ko) : ∀ a b : 
 /-- A shape's facts: the frame's at the entry's alignment (`bounds`); the code's addresses of the median's
 candidates, of the element at the left count `k` (ghost 30) after `v + sz` and of the element at the count. -/
 structure ShapeOk (s : Shape) : Prop where
-  hbd : ∀ [Kraken.Labels] (env : Env) (b : BitVec 64), env.regions[0]? = some (b, 104) → (b.toNat + 8) % 16 = 0 →
+  hbd : ∀ [Host] (env : Env) (b : BitVec 64), env.regions[0]? = some (b, 104) → (b.toNat + 8) % 16 = 0 →
     b.toNat + 104 ≤ 2 ^ 64 → ∀ q ∈ s.bounds, (q.1.eval env).toNat < q.2
-  hvB : ∀ [Kraken.Labels] (env : Env) (v n : Sym) (w : BitVec 64) (N : Nat), v.eval env = w →
+  hvB : ∀ [Host] (env : Env) (v n : Sym) (w : BitVec 64) (N : Nat), v.eval env = w →
     n.eval env = BitVec.ofNat 64 N → N < 2 ^ 60 → (s.vBOf v n).eval env = w + BitVec.ofNat 64 (s.sz * (4 * (N / 8)))
-  hvC : ∀ [Kraken.Labels] (env : Env) (v n : Sym) (w : BitVec 64) (N : Nat), v.eval env = w →
+  hvC : ∀ [Host] (env : Env) (v n : Sym) (w : BitVec 64) (N : Nat), v.eval env = w →
     n.eval env = BitVec.ofNat 64 N → N < 2 ^ 60 → (s.vCOf v n).eval env = w + BitVec.ofNat 64 (s.sz * (7 * (N / 8)))
-  hleft : ∀ [Kraken.Labels] (env : Env) (k : Nat), env.vars 30 = BitVec.ofNat 64 k → k < 2 ^ 60 →
+  hleft : ∀ [Host] (env : Env) (k : Nat), env.vars 30 = BitVec.ofNat 64 k → k < 2 ^ 60 →
     s.leftA.eval env = env.vars 20 + BitVec.ofNat 64 (s.sz * (k + 1))
-  hcnt : ∀ [Kraken.Labels] (env : Env) (k : Nat), env.vars 30 = BitVec.ofNat 64 k → k < 2 ^ 60 →
+  hcnt : ∀ [Host] (env : Env) (k : Nat), env.vars 30 = BitVec.ofNat 64 k → k < 2 ^ 60 →
     s.cntA.eval env = env.vars 20 + BitVec.ofNat 64 (s.sz * k)
-  hcntOf : ∀ [Kraken.Labels] (env : Env) (eq : Bool) (x : Sym) (k kx : Nat), env.vars 30 = BitVec.ofNat 64 k →
+  hcntOf : ∀ [Host] (env : Env) (eq : Bool) (x : Sym) (k kx : Nat), env.vars 30 = BitVec.ofNat 64 k →
     k < 2 ^ 60 → x.eval env = BitVec.ofNat 64 kx → kx < 2 ^ 64 → (env.vars 33).toNat < 2 ^ 64 →
     (s.cntOf eq x).eval env = BitVec.ofNat 64
       (k + if (if eq then kx ≤ (env.vars 33).toNat else kx < (env.vars 33).toNat) then 1 else 0)
-  hnSz : ∀ [Kraken.Labels] (env : Env) (N : Nat), env.vars 21 = BitVec.ofNat 64 N → N < 2 ^ 60 →
+  hnSz : ∀ [Host] (env : Env) (N : Nat), env.vars 21 = BitVec.ofNat 64 N → N < 2 ^ 60 →
     s.nSz.eval env = BitVec.ofNat 64 (s.sz * N)
+  hc34 : ∀ [Host] (env : Env), s.c34.eval env = BitVec.ofNat 64 (2 ^ 64 - 3 * s.sz) + s.nSz.eval env := by
+    intros; exact ev_add _ _
+  hc35 : ∀ [Host] (env : Env), s.c35.eval env = BitVec.ofNat 64 (2 ^ 64 - 2 * s.sz) + s.nSz.eval env := by
+    intros; exact ev_add _ _
+  hfeV : ∀ [Host] (env : Env) (k : Nat), env.vars 30 = BitVec.ofNat 64 k → k < 2 ^ 60 →
+      s.feV.eval env = BitVec.ofNat 64 s.sz + s.cntA.eval env := by
+    intros; exact ev_add _ _
+  hfeN : ∀ [Host] (env : Env), s.feN.eval env = ~~~(env.vars 30) + env.vars 21 := by
+    intros; exact ev_add _ _
   sz8 : 8 ≤ s.sz
   /-- Elements are whole words, the key one of them. -/
   sz_w : s.sz % 8 = 0
@@ -74,7 +83,7 @@ structure ShapeOk (s : Shape) : Prop where
     [(Sym.var 20, 1, (0 : Int)), (s.vB, 2, 0), (s.vC, 3, 0)].lookup s.vC = some (3, 0)
 
 /-- **The count after a turn.** -/
-theorem ev_carryCnt [Kraken.Labels] (env : Env) (eq : Bool) (x : Sym) (k kx : Nat)
+theorem ev_carryCnt [Host] (env : Env) (eq : Bool) (x : Sym) (k kx : Nat)
     (h30 : env.vars 30 = BitVec.ofNat 64 k) (_ : k < 2 ^ 60) (hx : x.eval env = BitVec.ofNat 64 kx)
     (hkx : kx < 2 ^ 64) (_ : (env.vars 33).toNat < 2 ^ 64) :
     (carryCnt eq x).eval env = BitVec.ofNat 64
@@ -101,11 +110,11 @@ theorem ev_carryCnt [Kraken.Labels] (env : Env) (eq : Bool) (x : Sym) (k kx : Na
 theorem limF_fr : ∀ q ∈ limF, q.1 = 0 ∧ q.2.2 ≤ 96 := by
   intro q hq; simp only [limF, frD, List.mem_singleton] at hq; subst hq; exact ⟨rfl, le_rfl⟩
 
-theorem limF_ok [Kraken.Labels] {sz : Nat} {α : Type} {xs : List α} {m0 : MachineData} {A : Cut2}
+theorem limF_ok [Host] {sz : Nat} {α : Type} {xs : List α} {m0 : MachineData} {A : Cut2}
     {g : Nat → BitVec 64} : Qs.LimOk sz 96 xs m0 A g limF := fun q hq => .inl (limF_fr q hq)
 
 /-- The precondition. -/
-abbrev Pre [Kraken.Labels] (s : Shape) {α : Type} (E : Elem α s.sz s.ko) (rt : Runtime) (S L : Nat) (σ : RtState)
+abbrev Pre [Host] (s : Shape) {α : Type} (E : Elem α s.sz s.ko) (rt : Runtime) (S L : Nat) (σ : RtState)
     (xs : List α) (m0 : MachineData) : Prop :=
   Qs.Pre E.At s.sz E.Le rt S L σ xs m0
 
@@ -115,7 +124,7 @@ abbrev AtP [Host] (s : Shape) {α : Type} (k S : Nat) (σ : RtState) (xs : List 
   Qs.AtQ s.sz 96 k S σ xs m0 c P g st
 
 section
-variable [Kraken.Labels] (s : Shape) {α : Type} [Inhabited α] (E : Elem α s.sz s.ko) (rt : Runtime) (S L : Nat)
+variable [Host] (s : Shape) {α : Type} [Inhabited α] (E : Elem α s.sz s.ko) (rt : Runtime) (S L : Nat)
   (σ : RtState) (xs : List α) (m0 : MachineData)
 
 /-- The pivot's region and offset in a partition's start (`pl r o`, `pe r o`): `v[0]` or `v[1]` in region 1, or

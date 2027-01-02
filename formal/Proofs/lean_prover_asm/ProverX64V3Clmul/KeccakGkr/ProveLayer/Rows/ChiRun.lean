@@ -52,7 +52,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : LCall} {P : Ptrs3} {rw' T Q Eb : BitVec 64} {s y b : E} {np nr : Nat} {cs : List E} {K K' : List Region} {d0 : DataMem} {m m' : MachineData} {W : List (Nat × Nat)}
+variable [Host] {c : LCall} {P : Ptrs3} {rw' T Q Eb : BitVec 64} {s y b : E} {np nr : Nat} {cs : List E} {K K' : List Region} {d0 : DataMem} {m m' : MachineData} {W : List (Nat × Nat)}
 
 theorem ChK.eff (H : ChK c P rw' T Q Eb s y b np nr cs K d0 m) (E1 : Eff c K' W m.dmem m'.dmem)
     (hW : (offR twR W && offR kwR W && offR [(64, 72), (160, 176), (352, 368), (384, 400)] W) = true) (hb : ∀ b ∈ (Eb, 49152) :: bE T Q K, b ∈ K') : ChK c P rw' T Q Eb s y b np nr cs K d0 m' := by

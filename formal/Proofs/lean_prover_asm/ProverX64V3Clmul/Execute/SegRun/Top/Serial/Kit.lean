@@ -76,7 +76,7 @@ abbrev Px.At [Host] {fx : Nat → Bool} (X : Px fx) (B : Cut2) (xb : List Region
   At2 X.c.k X.c.m0 frameSize (Out X.c) NoH B (X.In xb Q) g st X.c.rel
 
 /-- **A window**: mapped, not wrapping, not empty, outer memory. -/
-structure Win [Kraken.Labels] (c : Ctx) (d : DataMem) (b : BitVec 64) (n : Nat) : Prop where
+structure Win [Host] (c : Ctx) (d : DataMem) (b : BitVec 64) (n : Nat) : Prop where
   map : Mapped d b n
   noWrap : NoWrap b n
   pos : 0 < n
@@ -84,7 +84,7 @@ structure Win [Kraken.Labels] (c : Ctx) (d : DataMem) (b : BitVec 64) (n : Nat) 
 
 /-- **The windows `ws` of a template** (from region 13, `ro` its read-only regions): one that may be written is
 apart from the base regions and from the other windows. -/
-structure Wins [Kraken.Labels] (c : Ctx) (d : DataMem) (ro : List Nat) (ws : List (BitVec 64 × Nat)) : Prop where
+structure Wins [Host] (c : Ctx) (d : DataMem) (ro : List Nat) (ws : List (BitVec 64 × Nat)) : Prop where
   win : ∀ w ∈ ws, Win c d w.1 w.2
   base : ∀ (i : Nat) (w : BitVec 64 × Nat), ws[i]? = some w → 13 + i ∉ ro → ∀ r ∈ Top.baseRegions c, Apart w.1 w.2 r.1 r.2
   apart : ∀ (i j : Nat) (w v : BitVec 64 × Nat), ws[i]? = some w → ws[j]? = some v → i ≠ j →
@@ -106,7 +106,7 @@ theorem GSame.base (h : GSame fx X.g0 g) (hX : X.Ok) : BaseG X.c X.it g :=
 
 omit [Host] in
 /-- The ghosts of an edge. -/
-theorem gSame_gOf [Kraken.Labels] {g0 : Nat → BitVec 64} (h : GSame fx g0 g) {σs : List (Nat × Sym)} (hσ : σFree fx σs = true)
+theorem gSame_gOf [Host] {g0 : Nat → BitVec 64} (h : GSame fx g0 g) {σs : List (Nat × Sym)} (hσ : σFree fx σs = true)
     {E : Env} (hE : ∀ j, E.vars j = g j) : GSame fx g0 (gOf σs E) := fun j hj ↦ by
   have hn : σs.lookup j = none := List.lookup_eq_none_iff.mpr fun q hq ↦ by
     have h' := List.all_eq_true.mp hσ q hq
@@ -121,7 +121,7 @@ theorem gSame_gOf [Kraken.Labels] {g0 : Nat → BitVec 64} (h : GSame fx g0 g) {
 
 omit [Host] in
 /-- The ghosts after a call. -/
-theorem gSame_gC [Kraken.Labels] {g0 : Nat → BitVec 64} (h : GSame fx g0 g) {σs : List (Nat × Sym)} {res : List (Reg64 × Nat)}
+theorem gSame_gC [Host] {g0 : Nat → BitVec 64} (h : GSame fx g0 g) {σs : List (Nat × Sym)} {res : List (Reg64 × Nat)}
     {resM : List (Nat × Nat × Nat)} (hσ : σFree fx σs = true) (hex : exFree fx (exOf res resM) = true) {E : Env}
     (hE : ∀ j, E.vars j = g j) (m : MachineData) : GSame fx g0 (gC σs res resM E m) := fun j hj ↦ by
   rw [gC_gok σs res resM E m j (Bool.eq_false_iff.mpr fun hc ↦ by

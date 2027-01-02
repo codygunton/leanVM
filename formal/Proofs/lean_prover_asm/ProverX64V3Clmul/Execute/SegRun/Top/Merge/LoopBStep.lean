@@ -145,7 +145,8 @@ theorem allocB_loops [ObPin] (hp : Placed code c.k) (hL : Layout c) {it : BitVec
     obtain rfl := hbbB hnz
     exact ⟨σ', ab, st.data.dmem, hnz, hH, hAE, hlo, hoff, hSW, hNF, h176, hm.kept_ro hA.wf,
       hso'.mono fun q hq ↦ (not_inLim_nil hq).elim, g50, Nat.zero_le _, BFill.zero⟩
-  refine allocB_step hp hA hH.sofar hR (fun st' h17 hnz hm hso' hpc ↦ ?_)
+  refine allocB_step hp hA hH.sofar hR
+    (fun h0 ↦ (hbb.resolve_right fun h ↦ h.1 (hrax.trans h0)).2.2) (fun st' h17 hnz hm hso' hpc ↦ ?_)
     (fun st' h5 _ hnz hm hso' hpc ↦ ?_) (fun st' _ hnz hm hso' hpc ↦ ?_)
   · -- `cVecB16`, entry `0`
     have hσ : ∀ q ∈ wAllocB_σ1, 45 ≤ q.1 := by decide

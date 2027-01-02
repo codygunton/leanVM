@@ -111,7 +111,7 @@ theorem LiveApart.kept {σ : RtState} {d d' : DataMem} (h : LiveApart σ d) (hk 
   ⟨h.1, h.2.1, fun b hb => ⟨fun i hi => hk _ ((h.2.2 b hb).1 i hi), (h.2.2 b hb).2⟩⟩
 
 /-- Bytes the runtime owns are not a GOT slot's. -/
-theorem gotApart_of_own [Kraken.Labels] {σ : RtState} {d : DataMem} {q : BitVec 64} {n : Nat}
+theorem gotApart_of_own [Host] {σ : RtState} {d : DataMem} {q : BitVec 64} {n : Nat}
     (hg : GotSlots σ d) (h : ∀ i < n, σ.own (q + BitVec.ofNat 64 i)) : GotApart q n := by
   intro l hl i hi hr
   apply (hg.1 l hl).2.2 i hi
@@ -132,7 +132,7 @@ theorem GotSlots.frame [Kraken.Labels] {σ : RtState} {d d' : DataMem} (h : GotS
 /-- A routine that leaves the runtime at `σ` and writes only the runtime's memory, its scratch
 stack, `G` apart from the GOT slots, and unmapped bytes, keeping mapped bytes mapped: its
 `RtPost`. -/
-theorem rtPost_frame [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineData}
+theorem rtPost_frame [Host] {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineData}
     {G : BitVec 64 → Prop} (hpre : RtPre rt S σ m) (hs : Saved m m') (hk : Kept m.dmem m'.dmem)
     (hinv : rt.Inv σ m'.dmem)
     (hso : SameOutside m.dmem m'.dmem
@@ -151,7 +151,7 @@ theorem rtPost_frame [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m 
     cases hm
 
 /-- `rtPost_frame` of a run that may have released the runtime's own memory. -/
-theorem rtPost_frame_rt [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineData}
+theorem rtPost_frame_rt [Host] {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineData}
     {G : BitVec 64 → Prop} (hpre : RtPre rt S σ m) (hs : ∀ r, calleeSaved r = true → m'.regs.get64 r = m.regs.get64 r)
     (hk : KeptRel (NativeRustcX64.Sym.Cfg.rtRel σ.own) m.dmem m'.dmem) (hinv : rt.Inv σ m'.dmem)
     (hso : SameOutside m.dmem m'.dmem
@@ -172,7 +172,7 @@ theorem rtPost_frame_rt [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} 
 /-- **The GOT slots across a call into the runtime**: the call writes only the runtime's memory,
 its scratch stack, `G` apart from the slots, and unmapped bytes; the runtime takes no slot byte,
 and the live blocks after it are apart from the slots. -/
-theorem gotSlots_post [Kraken.Labels] {σ σ' : RtState} {m m' : MachineData} {S : Nat}
+theorem gotSlots_post [Host] {σ σ' : RtState} {m m' : MachineData} {S : Nat}
     {G : BitVec 64 → Prop} (hg : GotSlots σ m.dmem) (hoff : GotOffStack m S)
     (hsame : SameOutside m.dmem m'.dmem
       (fun p ↦ σ.own p ∨ scratch m S p ∨ G p ∨ (m.dmem.get? p).isNone))

@@ -24,7 +24,7 @@ open ProverX64V3Clmul.KeccakGkr.Value (Win Win.walk Win.byte stored)
 @[expose] public section
 
 /-- **In the copy** of the task `t`, its first `c` bytes in the table; R14 has `t'`. -/
-structure CopySt [Kraken.Labels] (x : Cx) (T : TableEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t c t' : Nat) (m : MachineData) : Prop where
+structure CopySt [Host] (x : Cx) (T : TableEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t c t' : Nat) (m : MachineData) : Prop where
   rsp : rspOf m = x.B + 8#64
   df : m.df = false
   rbp : reg m .rbp = Cx.fp x
@@ -32,13 +32,13 @@ structure CopySt [Kraken.Labels] (x : Cx) (T : TableEnv) (a : BitVec 64) (v : Fi
   r14 : reg m .r14 = BitVec.ofNat 64 t'
 
 /-- Between the two `memcpy`s: the first part's length in R13, the address in R15, the rest's length in RBX. -/
-structure MidSt [Kraken.Labels] (x : Cx) (T : TableEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t c : Nat) (m : MachineData) : Prop extends CopySt x T a v t c t m where
+structure MidSt [Host] (x : Cx) (T : TableEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t c : Nat) (m : MachineData) : Prop extends CopySt x T a v t c t m where
   r13 : reg m .r13 = BitVec.ofNat 64 (headN (tOut x t).toNat)
   r15 : reg m .r15 = tOut x t
   rbx : reg m .rbx = BitVec.ofNat 64 (38400 * x.M.n t - headN (tOut x t).toNat)
 
 /-- At the loop's head, `i` bytes after the first part copied, of `l`. -/
-structure LoopSt [Kraken.Labels] (x : Cx) (T : TableEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t i l : Nat) (m : MachineData) : Prop extends
+structure LoopSt [Host] (x : Cx) (T : TableEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t i l : Nat) (m : MachineData) : Prop extends
     MidSt x T a v t (headN (tOut x t).toNat + i) m where
   rax : reg m .rax = BitVec.ofNat 64 l
   rcx : reg m .rcx = tOut x t + BitVec.ofNat 64 (headN (tOut x t).toNat)
@@ -63,7 +63,7 @@ sym_walk w48 := run code claimJt cuts 48 s48
 
 public section
 
-theorem tn_off [Kraken.Labels] {E : Env} {l n : Nat} (h1 : ((Sym.reg .rax).eval E).toNat = l) (h2 : ((Sym.reg .r13).eval E).toNat = n) (h3 : l % 64 = 0) (h4 : n < 64) : (copyOff.eval E).toNat = n + l := by
+theorem tn_off [Host] {E : Env} {l n : Nat} (h1 : ((Sym.reg .rax).eval E).toNat = l) (h2 : ((Sym.reg .r13).eval E).toNat = n) (h3 : l % 64 = 0) (h4 : n < 64) : (copyOff.eval E).toNat = n + l := by
   unfold copyOff
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64] at h1 h2 ⊢
   rw [BitVec.toNat_or, h1, h2]

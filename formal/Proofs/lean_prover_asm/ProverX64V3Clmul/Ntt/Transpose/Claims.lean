@@ -57,7 +57,7 @@ def ClaimW (t : TCapture) (c : Claim) (p : BitVec 64) : Prop :=
 
 /-- **What every claim reads and none writes**, the job's environment at `a`: the message, the `tls_index` of
 `SCRATCH`, the closure's words and captures. -/
-def ClaimR [Kraken.Labels] (t : TCapture) (a p : BitVec 64) : Prop :=
+def ClaimR [Host] (t : TCapture) (a p : BitVec 64) : Prop :=
   ∃ r ∈ (tlmRegions t a).tail, InRange r.1 r.2 p
 
 /-- **What claim `c` leaves**: no heap block kept, and its tiles in the output, made from the message in `d0`. -/
@@ -152,7 +152,7 @@ theorem claim_disjoint (hg : t.Geometry) (hnw : NoWrap t.out (8 * t.outLen)) (hc
   · exact tile_ne hg hnw hj hi (by omega) h' h
 
 /-- **A claim writes no byte that a claim reads**: the output is apart from the other regions (`TlmPre`'s clauses). -/
-theorem claim_reads [Kraken.Labels] {a : BitVec 64} (hg : t.Geometry) (hnw : ∀ r ∈ tlmRegions t a, NoWrap r.1 r.2)
+theorem claim_reads [Host] {a : BitVec 64} (hg : t.Geometry) (hnw : ∀ r ∈ tlmRegions t a, NoWrap r.1 r.2)
     (hap : ∀ r ∈ (tlmRegions t a).tail, Apart t.out (8 * t.outLen) r.1 r.2) (hc : ClaimOf T t.tiles c)
     (hp : t.ClaimW c p) : ¬ t.ClaimR a p := by
   rintro ⟨r, hr, h⟩
@@ -161,7 +161,7 @@ theorem claim_reads [Kraken.Labels] {a : BitVec 64} (hg : t.Geometry) (hnw : ∀
     (claim_out hg h0 hc hp) h
 
 /-- **The claims share nothing that one of them writes** (`LocalJob.apart`). -/
-theorem claim_apart [Kraken.Labels] {a : BitVec 64} (hg : t.Geometry) (hnw : ∀ r ∈ tlmRegions t a, NoWrap r.1 r.2)
+theorem claim_apart [Host] {a : BitVec 64} (hg : t.Geometry) (hnw : ∀ r ∈ tlmRegions t a, NoWrap r.1 r.2)
     (hap : ∀ r ∈ (tlmRegions t a).tail, Apart t.out (8 * t.outLen) r.1 r.2) (hc : ClaimOf T t.tiles c)
     (hc' : ClaimOf T t.tiles c') (ha : RangesApart c c') (hp : t.ClaimW c p) :
     ¬ t.ClaimW c' p ∧ ¬ t.ClaimR a p :=

@@ -86,7 +86,7 @@ theorem answered_of {l : Label} {s c r : MachineState} {v : BitVec 64} {i : Nat}
 end
 
 section
-variable [Kraken.Labels] {c : Call} {ex : List ProverAsm.Statement.TranscriptTier.Region} {g : Nat → BitVec 64} {d : MachineData} {env : Env}
+variable [Host] {c : Call} {ex : List ProverAsm.Statement.TranscriptTier.Region} {g : Nat → BitVec 64} {d : MachineData} {env : Env}
 
 /-- **Phase `a`'s bounds check passes**: slot `s` is not `(len + 64) / 64`. -/
 theorem head_eval (hsk : ScanK c ex g d) {t : Nat} (ht : t < 2) (hs : sOf g < nSlots c t) (hv : env.vars = g) :

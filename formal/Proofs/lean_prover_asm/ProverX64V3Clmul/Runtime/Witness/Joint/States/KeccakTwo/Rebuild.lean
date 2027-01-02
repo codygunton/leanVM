@@ -60,12 +60,13 @@ theorem data_ret (ra : BitVec 64) : Data (entR ra) where
       decide
 
 section
-variable [Kraken.Labels] [LibcWitness.Two.End] {G C : Label → Nat} {ra : BitVec 64}
+variable [Host] [LibcWitness.Two.End] {G C : Label → Nat} {ra : BitVec 64}
 
 /-- **The registers and the memory before the call**: RSP is the caller's. The word below it, where the call writes the return address, has this address already, as a call before would leave it. -/
 def mCall (G C : Label → Nat) (ra : BitVec 64) : MachineData where
   regs := { rsp := 0x22000010, rdi := 0x220001F0, rsi := 9, rdx := 12, rcx := 1, r8 := 0x20040000, r9 := 0x8000 }
   dmem := dT G C (entR ra)
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem col_ret : HoldsAt (dT G C (entR ra)) (BitVec.ofNat 64 0x20040000) (colV.toList.flatMap K.toBytes) :=
   dT_holds (data_ret ra) (BitVec.ofNat 64 0x20040000, 262144, colV.toList.flatMap K.toBytes) (List.mem_append_left _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))))
@@ -104,7 +105,7 @@ theorem call_code : execCode[fromCommittedCall]? = some (.instr (.regular .W64 .
 theorem call_state [Host] {k : Nat} {l : Label} {m : MachineData} (hd : Host.prog[k]? = some (.instr (.regular .W64 .W64 (.call (.rel (.sub (.label l) .after_current_instruction)))))) (hm : Mapped m.dmem (rspOf m - 8#64) 8)
     (hw : NoWrap (rspOf m - 8#64) 8) : step1 Host.exe ⟨m, Host.addrOf k⟩
       (· = ⟨{ m with regs := m.regs.set64 .rsp (rspOf m - 8#64), dmem := put m.dmem (rspOf m - 8#64) (Host.addrOf (k + 1)).toBitVec }, Kraken.label! l⟩) :=
-  NativeRustcX64.Sym.step1_mono (step1In_fr (LibcWitness.call_step (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) hd hm hw (fun _ _ ↦ trivial) rfl)) fun _ h ↦ h.1.symm
+  Sym.StepRel.lift (Sym.instr_off hd) (NativeRustcX64.Sym.step1_mono (step1In_fr (LibcWitness.call_step (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) hd hm hw (fun _ _ ↦ trivial) rfl)) fun _ h ↦ h.1.symm)
 
 /-- **The step of the call**, at any directive `i` that calls `from_committed`. -/
 theorem call_entry [Host] [LibcWitness.Two.End] {G C : Label → Nat} {cd i : Nat} (hp : Placed execCode cd)

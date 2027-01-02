@@ -62,7 +62,7 @@ end
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The reduced scalar is the committed value**: with the accumulators' XOR `accM c` in the
 ghosts `116` to `121` and `sums`' `2 n` entries. -/

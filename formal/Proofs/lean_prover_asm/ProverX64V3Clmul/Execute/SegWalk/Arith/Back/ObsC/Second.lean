@@ -36,7 +36,7 @@ open ProverAsm.Model.Execute (maxCells CellState)
 @[expose] public section
 
 /-- At `K2` (5246): `c` own in the second range, region 2 its cell, BL zero. -/
-def QK2 [Kraken.Labels] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def QK2 [Host] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   GhC r g ∧ MulMid r.c r.aa r.ab r.ac r.s d ∧ r.s.own r.ac = true ∧ r.ac / 65536 < r.c.n ∧
     g 63 = cellAddr r.c.pg r.ac ∧ low .W8 (g 65) = 0#8
 
@@ -67,7 +67,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- BL's test (`testb %bl, %bl`), BL in a ghost. -/
 theorem blv_eval {j : Nat} {f : Bool} (hr : low .W8 (env.vars j) = if f then 1#8 else 0#8) :
@@ -81,7 +81,7 @@ end
 
 
 section
-variable [Kraken.Labels] {env : Env} {st : CellState}
+variable [Host] {env : Env} {st : CellState}
 
 theorem cUnw_eval (hx : (Sym.load 2 28 1).eval env = BitVec.ofNat 64 (stateCode st)) :
     cUnw.eval env = decide (st = .unwritten) := Get.st0_eval hx
@@ -97,7 +97,7 @@ theorem cLnk_eval (hx : (Sym.load 2 28 1).eval env = BitVec.ofNat 64 (stateCode 
 
 theorem not_eval (b : SBool) : b.not.eval env = !b.eval env := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The state decided: neither unwritten nor linked is written. -/
 theorem written_of (h0 : decide (st = .unwritten) = false) (h1 : decide (st = .linked) = false) :
     st = .written := by

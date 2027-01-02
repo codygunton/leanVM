@@ -22,7 +22,7 @@ set_option Elab.async false
 
 @[expose] public section
 
-theorem edgeK_parts [Kraken.Labels] {A B : Cut2} {lf : Leaf} (h : edgeK A B lf = true) :
+theorem edgeK_parts [Host] {A B : Cut2} {lf : Leaf} (h : edgeK A B lf = true) :
     edgeOk2 (σOf B lf.S) A B 1 lf.S limF = true ∧ sv (σOf B lf.S) 20 = .var 20 ∧
       sv (σOf B lf.S) 21 = .var 21 ∧ sv (σOf B lf.S) 22 = .var 22 ∧ sv (σOf B lf.S) 23 = .var 23 ∧
       sv (σOf B lf.S) 24 = .var 24 ∧ al29 B (σOf B lf.S) = true := by

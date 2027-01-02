@@ -199,6 +199,33 @@ theorem rtMem_of {q : BitVec 64} (h : ((0x10490 ≤ q.toNat ∧ q.toNat < 0x1049
     LineAt s q.toNat) : RtMem (sig L s) 2 (lns s) (mem L s) q :=
   h.elim .inl fun h ↦ .inr (.inr ⟨1, by decide, line_of h⟩)
 
+/-- `CallSince`, where the workers' array and its pointer and the workers' `WORKER_ID` words are as they were. -/
+private theorem since_of_agree {T : Nat} {pool wp : BitVec 64} {rs : List (BitVec 64 × Nat)} {σ σ1 : RtState} {l l1 : Nat → BitVec 64 × Nat} {d d1 : DataMem} (hk : KeptOff (Loose σ T l rs d) d d1) (ho : ∀ q, σ1.own q → Loose σ T l rs d q)
+    (hl : ∀ w < T, ∀ q, InRange (lineBlock (l1 w)).1 (lineBlock (l1 w)).2 q → Loose σ T l rs d q) (ht : SameThreads σ σ1)
+    (hnw : NoWrap wp (workerBytes * T))
+    (ha : ∀ q, InRange (pool + BitVec.ofNat 64 poolWorkers) 8 q ∨ InRange wp (workerBytes * T) q → d1.get? q = d.get? q)
+    (hid : ∀ q i, 0 < i → i < T → InRange (σ.tls i + addrOf workerIdDtpoffLabel) 8 q → d1.get? q = d.get? q) :
+    CallSince T pool wp rs σ l d σ1 l1 d1 := by
+  have hin : ∀ i < T, ∀ o n, o + n ≤ workerBytes → ∀ j < n,
+      InRange wp (workerBytes * T) (wp + BitVec.ofNat 64 (workerBytes * i + o) + BitVec.ofNat 64 j) := by
+    intro i hi o n ho j hj
+    have h1 : workerBytes * i + workerBytes ≤ workerBytes * T := by
+      rw [← Nat.mul_succ]; exact Nat.mul_le_mul_left _ hi
+    unfold NoWrap at hnw
+    unfold InRange
+    rw [add_ofNat_add, toNat_add_ofNat_sub wp (by omega)]
+    omega
+  refine ⟨hk, ho, hl, ht, wordOf_congr fun j hj ↦ ha _ (.inl ?_), fun i hi hs ↦ .inl ⟨hs.of_agree fun j hj ↦ (ha _ (.inr ?_)).symm, ?_⟩,
+    fun h i h0 hi hw ↦ (h i h0 hi (hw.of_agree fun j hj ↦ (ha _ (.inr ?_)).symm)).of_agree fun j hj ↦ hid _ i h0 hi (by unfold InRange; bv_omega)⟩
+  · unfold InRange
+    rw [toNat_add_ofNat_sub _ (by omega)]
+    exact hj
+  · exact hin i hi workerOnce 4 (by decide) j hj
+  · unfold threadOf
+    congr 1
+    exact wordOf_congr fun j hj ↦ ha _ (.inr (hin i hi 0 8 (by decide) j hj))
+  · exact hin i hi workerOnce 4 (by decide) j hj
+
 /-- **`RtReach` from a stage to a later one**: what a block had before is had after, or was a line; what a block has after was the runtime's, or a
 line's. -/
 theorem reach_of (hL : 0 < L ∧ L ≤ 65) {s' : Nat} (hT : ∀ n, Taken L s n → Taken L s' n ∨ LineAt s n) (hN : ∀ n, Taken L s' n → ¬ Taken L s n ∨ LineAt s n)
@@ -221,11 +248,11 @@ theorem reach_of (hL : 0 < L ∧ L ≤ 65) {s' : Nat} (hT : ∀ n, Taken L s n �
       · have := rg (a := 0x12240#64) (n := 8) hq (by decide); simp only [BitVec.toNat_ofNat] at this; omega
       · have := rg (a := 0x12300#64) (n := 48) hq (by decide); simp only [BitVec.toNat_ofNat] at this; omega)
   -- Worker `1`'s `WORKER_ID`, a low word that no stage changes.
-  have hid : ∀ q, IdMem 2 (sig L s).tls q → (mem L s').get? q = (mem L s).get? q := fun q ⟨i, h0, hi, hx⟩ ↦ by
+  have hid : ∀ q i, 0 < i → i < 2 → InRange ((sig L s).tls i + addrOf workerIdDtpoffLabel) 8 q → (mem L s').get? q = (mem L s).get? q := fun q i h0 hi hx ↦ by
     rcases wid_iff hi hx with ⟨hi0, -, -⟩ | ⟨-, h1, h2⟩
     · omega
     · exact (get_same (by rw [show q.toNat / 8 * 8 = 0x10440 by omega]; rfl)).symm
-  refine ⟨fun q _ hq ↦ kept q hq, hown, hln, fun b hb hn q hq ↦ ?_, fun b hb hn ↦ ?_, ⟨rfl, rfl⟩, fun _ ↦ ⟨.of_agree (fun q _ hq ↦ kept q hq)
+  refine ⟨fun q _ hq ↦ kept q hq, hown, hln, fun b hb hn q hq ↦ ?_, fun b hb hn ↦ ?_, ⟨rfl, rfl⟩, fun _ ↦ ⟨since_of_agree (fun q _ hq ↦ kept q hq)
     (fun q h ↦ .inl (hown q h)) (fun i hi q h ↦ .inl (hln i hi q h)) ⟨rfl, rfl⟩ (by unfold NoWrap; decide) hag hid, idle⟩⟩
   · rcases mem_blocks.1 hb with h | h
     · have hb' := heap_bound hL h
@@ -430,6 +457,7 @@ theorem stages_differ (hL : 0 < L ∧ L ≤ 65) : (mem L 0 ≠ mem L 1 ∧ mem L
 def m731 (L : Nat) : MachineData where
   regs := { rsp := 0x20000, rax := 0x10348 }
   dmem := mem L 2
+  fsBase := 0
 
 /-- **The hypotheses of `append_call_of_passes` on the memory hold together**, for one placement of the labels, one context `F L`, and one runtime state
 and one memory at each of `L567`, `L608` and `L731`: two threads with a ready pool, `L` outputs with a row each, a fixup on each row, and counts that

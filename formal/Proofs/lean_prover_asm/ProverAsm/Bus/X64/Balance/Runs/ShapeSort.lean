@@ -93,7 +93,7 @@ theorem shapes_of_sorted {bs : List LeafBlock} {ys : List (Nat × Nat)} (hp : ys
 /-! ## The states -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The pairs `xs`**, their `Vec`'s capacity at `640` and its address at `672` too. -/
 structure ShBuf (c : Call) (own0 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d0 : MachineData) (xs : List (Nat × Nat)) (ts : BitVec 64 × Nat) (m : MachineData) : Prop where

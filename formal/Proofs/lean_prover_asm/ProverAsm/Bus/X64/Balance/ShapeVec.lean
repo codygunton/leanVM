@@ -35,7 +35,7 @@ theorem div40_nat {m : Nat} (h : 40 * m < 2 ^ 64) : 14757395258967641293 * (40 *
     Nat.add_zero]
 
 /-- **`div40S` divides by 40** a multiple of 40. -/
-theorem div40S_eval [Kraken.Labels] {env : Env} {x : Sym} {m : Nat} (hx : x.eval env = BitVec.ofNat 64 (40 * m))
+theorem div40S_eval [Host] {env : Env} {x : Sym} {m : Nat} (hx : x.eval env = BitVec.ofNat 64 (40 * m))
     (h : 40 * m < 2 ^ 64) : (div40S x).eval env = BitVec.ofNat 64 m := by
   simp only [div40S, Sym.eval, BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq, hx, shiftCount]
   rw [show (BitVec.setWidth 8 (5#64)).toNat &&& shiftMask Width.W64 = 5 from rfl]
@@ -71,7 +71,7 @@ theorem rN_le_self {m k : Nat} (hk : 0 < k) : rN m k ≤ k := by
   · exact Nat.mod_le _ _
 
 /-- **`remKS (2^j)`'s value** (`and` of the low 32 bits, `cmovne`). -/
-theorem remKS_eval [Kraken.Labels] {env : Env} {x : Sym} {k : Nat} (hx : x.eval env = BitVec.ofNat 64 k)
+theorem remKS_eval [Host] {env : Env} {x : Sym} {k : Nat} (hx : x.eval env = BitVec.ofNat 64 k)
     {j : Nat} (hj : j ≤ 5) : (remKS (2 ^ j) x).eval env = BitVec.ofNat 64 (rN (2 ^ j) k) := by
   have hp : 2 ^ j ≤ 32 := Nat.pow_le_pow_right (by decide) hj
   have hp0 : 0 < 2 ^ j := Nat.two_pow_pos j
@@ -153,7 +153,7 @@ theorem lit_win (x : BitVec 64) (o c : Nat) :
   rw [← BitVec.add_assoc, BitVec.add_sub_cancel, BitVec.add_comm]
 
 theorem len40 {rt : Runtime} {S : Nat} {σ0 : RtState}
-    {a : BalanceArgs} {m0 : MachineData} [Kraken.Labels] (h : BalanceInputs rt S σ0 a m0) {l : Nat}
+    {a : BalanceArgs} {m0 : MachineData} [Host] (h : BalanceInputs rt S σ0 a m0) {l : Nat}
     (hl : l < 2) : 40 * (sideBs a l).length < 2 ^ 64 := by
   have hnw := side_nw h (show l < 3 by omega)
   unfold NoWrap at hnw
@@ -165,7 +165,7 @@ theorem len40 {rt : Runtime} {S : Nat} {σ0 : RtState}
 def Flips (g : Nat → BitVec 64) : Prop := ∀ c ∈ flips, g c = BitVec.ofNat 64 (2 ^ 63)
 
 /-- What `maxOk` checks of the sign flips: `A`'s, or `.LCPI332_0`'s word. -/
-theorem flips_step [Kraken.Labels] {A B : Cut2} {σ : List (Nat × Sym)} {os : List Nat} {env : Env}
+theorem flips_step [Host] {A B : Cut2} {σ : List (Nat × Sym)} {os : List Nat} {env : Env}
     (h : maxOk A B σ os = true) (hB : flOf B.i = true) (hA : flOf A.i = true → Flips env.vars)
     (h7 : (Sym.load 7 0 8).eval env = BitVec.ofNat 64 (2 ^ 63)) : Flips (gOf σ env) := by
   unfold maxOk at h
@@ -286,7 +286,7 @@ theorem cS1_facts {l : Nat} (hl : l < 2) :
 
 /-- **A block's count from the loops' start**: `oS l` bytes past `stS l` is block `s`'s, `40 j` more block
 `s + j`'s. -/
-theorem st_eval [Kraken.Labels] {m0 : MachineData} {env : Env} {l s : Nat} (hst : Start m0 l s env.vars)
+theorem st_eval [Host] {m0 : MachineData} {env : Env} {l s : Nat} (hst : Start m0 l s env.vars)
     (h4 : env.vars 4 = sideP m0 0) (j : Nat) :
     BitVec.ofNat 64 (oS l) + ((stS l).eval env + BitVec.ofNat 64 (40 * j)) =
       sideP m0 l + BitVec.ofNat 64 (40 * (s + j) + 16) := by
@@ -301,7 +301,7 @@ theorem st_eval [Kraken.Labels] {m0 : MachineData} {env : Env} {l s : Nat} (hst 
     omega
 
 /-- A loop's exit to the next: `oS l` bytes past block `j` from `stS l` (`40 j` from `mul40S`). -/
-theorem exit_eval [Kraken.Labels] {m0 : MachineData} {env : Env} {l s j : Nat} (hst : Start m0 l s env.vars)
+theorem exit_eval [Host] {m0 : MachineData} {env : Env} {l s j : Nat} (hst : Start m0 l s env.vars)
     (h4 : env.vars 4 = sideP m0 0) (h136 : env.vars 136 = BitVec.ofNat 64 j) :
     (addS (.lit (oS l)) (addS (stS l) (mul40S (.var 136)))).eval env =
       sideP m0 l + BitVec.ofNat 64 (40 * (s + j) + 16) := by
@@ -320,19 +320,19 @@ abbrev fC : SBool := .not (.cmp .eq .W64 (addS (.lit 4) (.var 134)) (.lit 0))
 /-- Fewer than five blocks left after the sixteen lanes' loop. -/
 abbrev r5C : SBool := .cmp .ult .W32 (.var 135) (.lit 5)
 
-theorem vC_eval [Kraken.Labels] {env : Env} {b : Bool} (h : vC.eval env = b) :
+theorem vC_eval [Host] {env : Env} {b : Bool} (h : vC.eval env = b) :
     (env.vars 135 = BitVec.ofNat 64 (2 ^ 64 - 16) + env.vars 134) = (b = false) := by
   simp only [addS, SBool.eval, Sym.eval, CmpOp.apply, add_apply, low, Width.bits, BitVec.setWidth_eq] at h
   subst h
   simp
 
-theorem fC_eval [Kraken.Labels] {env : Env} {b : Bool} (h : fC.eval env = b) :
+theorem fC_eval [Host] {env : Env} {b : Bool} (h : fC.eval env = b) :
     (BitVec.ofNat 64 4 + env.vars 134 = 0#64) = (b = false) := by
   simp only [addS, SBool.eval, Sym.eval, CmpOp.apply, add_apply, low, Width.bits, BitVec.setWidth_eq] at h
   subst h
   simp
 
-theorem r5C_eval [Kraken.Labels] {env : Env} {b : Bool} {r : Nat} (h : r5C.eval env = b)
+theorem r5C_eval [Host] {env : Env} {b : Bool} {r : Nat} (h : r5C.eval env = b)
     (hv : env.vars 135 = BitVec.ofNat 64 r) (hr : r ≤ 16) : (r < 5) = (b = true) := by
   simp only [SBool.eval, Sym.eval, CmpOp.apply, low, Width.bits, hv] at h
   subst h

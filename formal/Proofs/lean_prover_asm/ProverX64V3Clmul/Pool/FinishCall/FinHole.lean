@@ -49,9 +49,9 @@ end
 
 namespace FinG
 
-variable [Kraken.Labels] {F : FinG} {rt : Runtime} {q : BitVec 64}
+variable [Host] {F : FinG} {rt : Runtime} {q : BitVec 64}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The hole's bytes that the runtime owns are unmapped at `L567`. -/
 theorem holeFree_unmapped : ∀ q, HoleFree F.d q → (F.d.get? q).isNone := fun _ h ↦ h.2
 
@@ -100,17 +100,17 @@ theorem CntPre.hole {rs : BitVec 64} (h : F.CntPre rs) : (F.holed F.d).CntPre rs
     cnt := fun q hq ↦ Still.hole (h.cnt q hq)
     vtOff := fun q hq ↦ ⟨Still.hole (h.vtOff q hq).1, (h.vtOff q hq).2⟩ }
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem FinEntry.hole (h : F.FinEntry) : (F.holed F.d).FinEntry := { h with }
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The blocks given back are the same. -/
 theorem dropped_holed {d0 : DataMem} {obl : Nat → List (BitVec 64 × Nat)} {pp b : BitVec 64} :
     ∀ j, (F.holed d0).dropped obl pp b j = F.dropped obl pp b j
   | 0 => rfl
   | j + 1 => congrArg (obl j ++ ·) (dropped_holed j)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem OutsHeap.hole {obl : Nat → List (BitVec 64 × Nat)} (h : F.OutsHeap obl) : (F.holed F.d).OutsHeap obl := { h with }
 
 end FinG

@@ -25,7 +25,7 @@ open ProverX64V3Clmul.Std.MakeHasherClosure0 (code jumpTargets)
 @[expose] public section
 
 /-- **The state at `386`**: the new table holds every string; the registers the end reads. -/
-structure Done [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List Blk) (ctrl : BitVec 64) (t : SetTab)
+structure Done [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List Blk) (ctrl : BitVec 64) (t : SetTab)
     (m0 : MachineData) (σ : RtState) (nb : BitVec 64) (b : Nat) (u : SetTab) (l : List Str) (m : MachineData) :
     Prop where
   mid : Mid rt S σ0 R ctrl t m0 σ nb b [] 8 u l m
@@ -49,7 +49,7 @@ theorem saved_all (r : Reg64) (h : calleeSaved r = true) : r ∈ ([] : List Reg6
     | simp [pu]
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S' : Nat} {σ0 σ σ' : RtState} {ctrl : BitVec 64} {t : SetTab}
+variable [Host] {rt : Runtime} {S S' : Nat} {σ0 σ σ' : RtState} {ctrl : BitVec 64} {t : SetTab}
   {m0 m m1 m2 : MachineData} {R L : List Blk} {ex : List (Nat × BitVec 64)} {d : Nat} {nb : BitVec 64} {b : Nat}
   {u : SetTab} {l : List Str}
 

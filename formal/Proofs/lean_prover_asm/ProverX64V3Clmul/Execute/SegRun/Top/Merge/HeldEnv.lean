@@ -54,7 +54,7 @@ open ProverX64V3Clmul.Pool.Fixups (byteV ctz_spec)
 
 /-- **A table as hashbrown's probe reads it** (control bytes at `ctrl`, `size` bytes a bucket),
 output `j` at `o`, holding `mp`: see the module's docstring. -/
-structure ProbeF [Kraken.Labels] (c : Ctx) (d : DataMem) (o ctrl : BitVec 64) (size : Nat)
+structure ProbeF [Host] (c : Ctx) (d : DataMem) (o ctrl : BitVec 64) (size : Nat)
     (T : RawTable Nat Cell) (mp : Nat → Option Cell) : Prop where
   lt : T.mask < 2 ^ 64
   bytes : ∀ i < T.mask + 16, d.get? (ctrl + BitVec.ofNat 64 i) = some (T.ctrl i)
@@ -92,7 +92,7 @@ def Ln2 (T : RawTable Nat Cell) (pos : Nat) (a b : BitVec 64) : Prop :=
 
 /-- The scan's data: the merge's, memory `d`, output `j`'s address `o`, the overlay's table `OT`
 (control bytes `oc`) and the arguments' `T` (`ac`), segment `j`'s output `G`. -/
-structure HX [Kraken.Labels] where
+structure HX [Host] where
   c : Ctx
   s : WalkState GPow
   t : WalkState GPow
@@ -117,25 +117,25 @@ structure HX [Kraken.Labels] where
 namespace HX
 
 /-- The overlay's cell `k` and the arguments', none if missing. -/
-def ovM [Kraken.Labels] (x : HX) (k : Nat) : Option Cell := (x.G.2.1.overlay k).map (·.cell)
+def ovM [Host] (x : HX) (k : Nat) : Option Cell := (x.G.2.1.overlay k).map (·.cell)
 
-def arM [Kraken.Labels] (x : HX) (k : Nat) : Option Cell := seedMap (predArgs x.p (bnd x.n
+def arM [Host] (x : HX) (k : Nat) : Option Cell := seedMap (predArgs x.p (bnd x.n
     x.c.threads x.j)) k
 
 /-- The two cells the check compares. -/
-def ov [Kraken.Labels] (x : HX) (k : Nat) : Cell := (x.ovM k).getD .unwritten
+def ov [Host] (x : HX) (k : Nat) : Cell := (x.ovM k).getD .unwritten
 
-def ar [Kraken.Labels] (x : HX) (k : Nat) : Cell := (x.arM k).getD .unwritten
+def ar [Host] (x : HX) (k : Nat) : Cell := (x.arM k).getD .unwritten
 
 /-- The scan's first cell and its end. -/
-def lo [Kraken.Labels] (x : HX) : Nat := x.G.2.1.next.1
+def lo [Host] (x : HX) : Nat := x.G.2.1.next.1
 
-def hi [Kraken.Labels] (x : HX) : Nat := x.G.2.1.next.2
+def hi [Host] (x : HX) : Nat := x.G.2.1.next.2
 
-def fin [Kraken.Labels] (x : HX) : Nat := max x.lo x.hi
+def fin [Host] (x : HX) : Nat := max x.lo x.hi
 
 /-- **The scan's facts about memory `d`.** -/
-structure E [Kraken.Labels] (x : HX) : Prop where
+structure E [Host] (x : HX) : Prop where
   run : ∃ (s' : WalkState GPow) (gs : List SegOut),
     RunSegs (segMachine x.c.plan) x.p (Pass.bs x.n x.c.threads) 0 x.yp (some (s', gs)) ∧
       gs[x.j]? = some x.G ∧ lastOf x.j gs.length = false
@@ -168,12 +168,12 @@ def Co [ObPin] [Host] (x : HX) (B : Cut2) (Q : (Nat → BitVec 64) → MachineDa
   ∀ (g : Nat → BitVec 64) (st : MachineState), x.At B Q g st → Eventually (step1 Host.exe) R st
 
 /-- **The scan at cell `k`** (ghost `90`, the end ghost `91`), the cells before equal. -/
-def Lp [Kraken.Labels] (x : HX) (k : Nat) (g : Nat → BitVec 64) : Prop :=
+def Lp [Host] (x : HX) (k : Nat) (g : Nat → BitVec 64) : Prop :=
   g 90 = BitVec.ofNat 64 k ∧ g 91 = BitVec.ofNat 64 x.fin ∧ x.lo ≤ k ∧ k ≤ x.fin ∧
     ∀ i, x.lo ≤ i → i < k → x.ov i = x.ar i
 
 /-- The scan at cell `k`, before the end. -/
-def In [Kraken.Labels] (x : HX) (k : Nat) (g : Nat → BitVec 64) : Prop := x.Lp k g ∧ k < x.fin
+def In [Host] (x : HX) (k : Nat) (g : Nat → BitVec 64) : Prop := x.Lp k g ∧ k < x.fin
 
 end HX
 

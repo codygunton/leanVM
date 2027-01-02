@@ -33,7 +33,7 @@ set_option Elab.async false
 variable {Stp : MachineState → Prop}
 
 /-- Where a run of `drift::sort` ends: its return with `DriftSortPost`, or `Stp`. -/
-def Done' [Kraken.Labels] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : List Nat)
+def Done' [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : List Nat)
     (m0 : MachineData) (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ DriftSortPost rt S σ sizes xs m0 st.data) ∨
     Stp st

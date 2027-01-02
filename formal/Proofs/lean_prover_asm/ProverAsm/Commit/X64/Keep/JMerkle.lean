@@ -28,9 +28,9 @@ open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle LeanVM.Parameters
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The `n` bytes at `a + o` are among the `m` bytes at `a` when `o + n ≤ m`. -/
 theorem inRange_of_add {a q : BitVec 64} {o n m : Nat} (h : InRange (a + BitVec.ofNat 64 o) n q) (hm : o + n ≤ m)
     (hm64 : m < 2 ^ 64) : InRange a m q := by
@@ -39,14 +39,14 @@ theorem inRange_of_add {a q : BitVec 64} {o n m : Nat} (h : InRange (a + BitVec.
   simp only [BitVec.toNat_sub, BitVec.toNat_add, BitVec.toNat_ofNat] at h ⊢
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The header words a claim writes are bytes of the builder's slot. -/
 theorem hdrW_slot {p q : BitVec 64} (h : MerkleInst.HdrW p q) : InRange p 328 q := by
   rcases h with h | h
   · exact inRange_of_add (o := mbFlagsPtr) h (by decide) (by decide)
   · exact inRange_of_add (o := mbFlagsLen) h (by decide) (by decide)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The flags' block of memory holding the builder** is its flags' region: none before the `Once` is
 complete. -/
 theorem flagsBlk_region {d : DataMem} {p np up : BitVec 64} {ups : List (BitVec 64)} {lanes : Nat}
@@ -69,7 +69,7 @@ theorem flagsBlk_region {d : DataMem} {p np up : BitVec 64} {ups : List (BitVec 
     rw [hp, hn] at hq
     exact ⟨(f, n), by simp [builderRegions], hq⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A run of the sink's calls keeps memory the same outside `P` and keeps `G`, when each call does. -/
 theorem sinkRun_foot {eff : Nat → List K → DataMem → DataMem} {N start numNtts k : Nat} {lane : Nat → Array K}
     {P : BitVec 64 → Prop} {G : DataMem → Prop}

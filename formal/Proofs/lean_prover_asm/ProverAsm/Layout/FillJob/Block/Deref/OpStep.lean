@@ -54,7 +54,7 @@ theorem byte_eval {b : Nat} (hb : b < 256) :
 /-! ## The facts -/
 
 section
-variable [Kraken.Labels] (B : Blk)
+variable [Host] (B : Blk)
 
 /-- **The row's facts past its `Op`'s tag check**: the row, its address stored (ghost 90), its `Op` a `Deref`, its
 `pc` (38), `fp` (55), `o1` (56). -/

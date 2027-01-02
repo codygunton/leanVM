@@ -57,7 +57,7 @@ def hdr : BitVec 64 := c.a + BitVec.ofNat 64 120
 /-- The callee's stack and the frame. -/
 def stk : Region := (c.F - BitVec.ofNat 64 c.S, c.S + 184)
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- A byte of the regions the rehash's contract names. -/
 def Core (p : BitVec 64) : Prop :=
@@ -66,12 +66,12 @@ def Core (p : BitVec 64) : Prop :=
 /-- A fixed byte. -/
 def Stat (p : BitVec 64) : Prop := c.Core p ∨ c.X p
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A byte of `X` that the run may read**: in each memory, or in a block live in `σ` and none of `B`'s. -/
 def XR (σ : RtState) (B : List Region) (p : BitVec 64) : Prop :=
   c.X p ∧ ((∀ d, c.E.Rd d p) ∨ ∃ b ∈ σ.live, b ∉ B ∧ InRange b.1 b.2 p)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- What a run writes besides the overlay's block: the callee's stack and the frame below the return
 address, the overlay's header, the `abandoned` byte. -/
 def Wr (p : BitVec 64) : Prop :=
@@ -94,12 +94,12 @@ structure Geo : Prop where
   own : ∀ d q, InRange c.stk.1 c.stk.2 q ∨ InRange c.a 272 q → c.E.Rd d q ∧ c.E.Wr d q
   poolE : ∀ d q, InRange (addrOf overRehashPoolLabel) 16 q → c.E.Rd d q
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **What a run from `m`, with the blocks `B`, may change**: the runtime's bytes, `Wr`, the blocks, bytes not mapped. -/
 def May (σ : RtState) (B : List Region) (m : MachineData) (p : BitVec 64) : Prop :=
   σ.own p ∨ c.Wr p ∨ InRegions B p ∨ (m.dmem.get? p).isNone
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **None of that becomes frozen** while only that changes. -/
 def Thaws (σ : RtState) (B : List Region) (m : MachineData) : Prop :=
   ∀ d, SameOutside m.dmem d (c.May σ B m) → ∀ q, c.May σ B m q → ¬ c.E.Frozen d q
@@ -118,7 +118,7 @@ def Clear (σ : RtState) (d : DataMem) (B : List Region) (p : BitVec 64) : Prop 
   (d.get? p).isSome ∧ ¬ σ.own p ∧ ¬ InRegions B p
 
 /-- **The overlay held**. -/
-structure OH [Kraken.Labels] (c : OCtx) (σ : RtState) (d : DataMem) (ctrl : BitVec 64) (g : OverG)
+structure OH [Host] (c : OCtx) (σ : RtState) (d : DataMem) (ctrl : BitVec 64) (g : OverG)
     (mp : Nat → Option OverV) : Prop where
   tab : OTab d c.hdr ctrl g mp
   inv : c.rt.Inv σ d
@@ -179,7 +179,7 @@ theorem bucket_base (ctrl : BitVec 64) {mask i : Nat} (hi : i ≤ mask) : HashTa
 
 section steps
 
-variable [Kraken.Labels] {c : OCtx} {σ σ1 σ2 : RtState} {B B1 B2 : List Region}
+variable [Host] {c : OCtx} {σ σ1 σ2 : RtState} {B B1 B2 : List Region}
   {m m1 m2 : MachineData}
 
 /-- A byte a step's writes touch. -/
@@ -271,7 +271,7 @@ end steps
 
 namespace OH
 
-variable [Kraken.Labels] {c : OCtx} {σ σ' : RtState} {d : DataMem} {ctrl ctrl' : BitVec 64}
+variable [Host] {c : OCtx} {σ σ' : RtState} {d : DataMem} {ctrl ctrl' : BitVec 64}
   {g g' : OverG} {mp mp' : Nat → Option OverV} {m m' : MachineData}
 
 /-- A block's bytes: data memory, not wrapping, not empty. -/
@@ -387,7 +387,7 @@ theorem off_blk (h : OH c σ d ctrl g mp) (G : c.Geo) {b : Region} (hb : b ∈ o
     h.apart_blk hb G.selfNw (by decide) fun _ hq ↦ .inl (.inr (.inl hq)),
     fun _ hi ↦ (G.live σ d h.inv h.la _ ⟨b, h.live b hb, inRange_off0 hi⟩).1⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Part of a region apart from the frame and the segment. -/
 theorem _root_.ProverX64V3Clmul.Execute.SegWalk.Callee.Over.Off.sub {E : RunCfg} {F sa b : BitVec 64} {n o k : Nat}
     (h : Off E F sa d b n) (hF : NoWrap F 184) (hS : NoWrap sa 272) (hk : o + k ≤ n) (hk0 : 0 < k) :
@@ -404,7 +404,7 @@ theorem _root_.ProverX64V3Clmul.Execute.SegWalk.Callee.Over.Off.sub {E : RunCfg}
   · exact apart_of_bytes (x := (sa, 272)) (b := (b + BitVec.ofNat 64 o, k)) hS hnw (Nat.succ_pos 271) hk0
       fun q h5 h6 ↦ not_inRange_of_apart' hS h2 h4 h5 (inRange_part h2 hk h6)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mem_tblk (hm : g.mask ≠ 0) : tblk ctrl g.mask ∈ ob ctrl g := by
   rw [ob, tableBlock_eq hm]; exact List.mem_singleton_self _
 

@@ -153,7 +153,7 @@ theorem apply_mul8 (x : BitVec 64) : BinOp.apply .mul .W64 x (BitVec.ofNat 64 8)
 
 /-- The values the tail reads, `n` entries per half: the coordinate `H`'s limbs (spilled to the frame
 and in R12 and R15), `lo`'s entries' limbs (region 1) and the lookups (the variables). -/
-structure TAtoms [Kraken.Labels] (env : Env) (H : ProverAsm.FieldE.F192)
+structure TAtoms [Host] (env : Env) (H : ProverAsm.FieldE.F192)
     (L : Nat → ProverAsm.FieldE.F192) (n : Nat) : Prop where
   f0 : env.load 0 0 8 = H.c1
   f32 : env.load 0 32 8 = H.c2
@@ -212,7 +212,7 @@ macro "tail_algB " ha:term:max " [" ids:ident,* "]" : tactic => `(tactic| (
 
 public section
 
-variable [Kraken.Labels] {env : Env} {H : ProverAsm.FieldE.F192} {L : Nat → ProverAsm.FieldE.F192}
+variable [Host] {env : Env} {H : ProverAsm.FieldE.F192} {L : Nat → ProverAsm.FieldE.F192}
 
 set_option linter.unusedSimpArgs false
 

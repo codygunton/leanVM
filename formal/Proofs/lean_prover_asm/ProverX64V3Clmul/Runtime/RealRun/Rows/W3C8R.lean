@@ -74,9 +74,9 @@ def balanceCallK : List Premise := [
   .notChecked "BalanceCall.inputsGot" "no check yet",
   .notChecked "BalanceCall.vtablesOff" "no check yet",
   .notChecked "BalanceCall.bytecode" "no check yet",
-  atHost "entry" "BalanceCall.bytecodeRo" (fun h s ↦ letI : Host := h; sepB [(argP s 4, 8 * argW s 5)]
+  atHost "entry" "BalanceCall.inputsRo" (fun h s ↦ letI : Host := h; sepB [(argP s 4, 8 * argW s 5)]
       (tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++ tableRegions balanceRodata ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++ threadRoRanges))
-    (fun _ s ↦ s!"the bytecode's slice: {argW s 5} words at {argW s 4}") "a.L.bytecode.length := stackArg 5",
+    (fun _ s ↦ s!"the bytecode's slice: {argW s 5} words at {argW s 4}") "of the inputs only the bytecode; a.L.bytecode.length := stackArg 5",
   .notChecked "BalanceCall.hole" "no check yet",
   .notChecked "BalanceCall.rcOff" "no check yet"]
 
@@ -88,11 +88,11 @@ def balancePreRs (s : Stop) : List (BitVec 64 × Nat) :=
   (s.reg .rsp + 8#64, 64) :: (s.reg .rdi, 120) :: (balancePs s, ProverAsm.Statement.TranscriptTier.psSize) :: psBlocks s (balancePs s)
 
 /-- `preRs m₀ a ++ [(rcAddr, rcSize)]`. -/
-def balanceRegions [Kraken.Labels] (s : Stop) : List (BitVec 64 × Nat) :=
+def balanceRegions [Host] (s : Stop) : List (BitVec 64 × Nat) :=
   balancePreRs s ++ [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)]
 
 /-- **`BalanceEntry rt S (s.σ R) a m₀`** by its parts, but `rt.Inv`, `S := buildStack`, `a.ps` read at `balancePs` (`psOf`). -/
-def balanceEntryParts [Kraken.Labels] (R : Rec) (s : Stop) : List (String × Bool) :=
+def balanceEntryParts [Host] (R : Rec) (s : Stop) : List (String × Bool) :=
   let ps := balancePs s
   [("df", dfB s), ("align", decide ((s.reg .rsp).toNat % 16 = 8)), ("rt", rtPreB R s (buildStack s)), ("result", mappedAtB s (s.reg .rdi) 120),
    ("top", decide ((s.reg .rsp).toNat + 72 ≤ 2 ^ 64)), ("args", mappedAtB s (s.reg .rsp + 8#64) 64),
@@ -130,7 +130,7 @@ def entryK : List Premise := [
       (verdictOf (regionsRoAtB c.rcd s S rs ts)
         s!"regions {rs.map fun r ↦ (r.1.toNat, r.2)}; alone failing {bad}; pairwise {regionsB c.rcd s S rs}; tables failing {badT}",
         s!"S := buildStack {S}; balanceBlocks of balLayout's sides") },
-  atHost "entry" "BalanceInputs.pools" (fun h _ ↦ letI : Host := h; ProverAsm.Contract.Bus.Balance.balancePools.all fun t ↦ (addrOf t.1).toNat % 8 == 0)
+  atHost "entry" "BalanceInputs.pools" (fun h _ ↦ letI : Host := h; let ps := ProverAsm.Contract.Bus.Balance.balancePools; ps.all fun s ↦ ps.all fun t ↦ s.1 == t.1 || apartB (addrOf s.1) s.2.length (addrOf t.1) t.2.length)
     (fun h _ ↦ letI : Host := h; s!"{ProverAsm.Contract.Bus.Balance.balancePools.map fun t ↦ (t.1, (addrOf t.1).toNat)}"),
   atStop "entry" "BalanceInputs.spansWrap" (fun s ↦ noWrapB (BitVec.ofNat 64 (wordVal s (s.reg .rsp + BitVec.ofNat 64 56) 8)) 96)
     (fun s ↦ s!"stackArg 7 = {wordVal s (s.reg .rsp + BitVec.ofNat 64 56) 8}") "stackArg m₀ 7: the word at RSP + 56",

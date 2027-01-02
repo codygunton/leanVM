@@ -114,7 +114,7 @@ theorem fresh_rows (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) {B : Cut2} {g' 
 
 omit [Host] in
 /-- **A row's limb** as a walk loads it from the region at the row, memory there as at the entry. -/
-theorem row_limb [Kraken.Labels] {env : Env} {q : Nat} {a : BitVec 64} {xs : List E}
+theorem row_limb [Host] {env : Env} {q : Nat} {a : BitVec 64} {xs : List E}
     (hes : EsAt env.mem0 a xs) {i : Nat} (hi : i < xs.length)
     (hb : env.regions[q]? = some (a + BitVec.ofNat 64 (24 * i), 24)) (j : Fin 3) :
     env.load q (8 * j.val) 8 = (xs[i].limb j).lane.toBitVec := by

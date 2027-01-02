@@ -29,11 +29,11 @@ open NativeRustcX64 NativeRustcX64.Sym
 @[expose] public section
 
 /-- The byte `q` is in a GOT slot of the runtime that a claim may read: not in `__tls_get_addr`'s. -/
-def HeapGot [Kraken.Labels] (q : BitVec 64) : Prop := ∃ l ∈ runtimeSyms, l ≠ "__tls_get_addr" ∧ InRange (gotAddr l) 8 q
+def HeapGot [Host] (q : BitVec 64) : Prop := ∃ l ∈ runtimeSyms, l ≠ "__tls_get_addr" ∧ InRange (gotAddr l) 8 q
 
 /-- The bytes that the claim entered at `m` reads while it holds the blocks `bs`. No other claim changes one of them, and the runtime
 owns none. -/
-def AllocRd [Kraken.Labels] (S : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (bs : List (BitVec 64 × Nat)) (q : BitVec 64) : Prop :=
+def AllocRd [Host] (S : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (bs : List (BitVec 64 × Nat)) (q : BitVec 64) : Prop :=
   R q ∨ W q ∨ scratchRet m S q ∨ HeapGot q ∨ InWords bs q
 
 /-- The bytes that it writes. -/
@@ -54,7 +54,7 @@ structure HeapCall (rt : Runtime) (S S' : Nat) (m : MachineData) (st : MachineSt
 
 /-- **What the claim knows when the call at `st` has returned** to `st'`: its own bytes, with the blocks `bs`, are as they were, off the
 callee's stack and the bytes `X` that the callee writes for it. -/
-structure CallBack [Kraken.Labels] (S S' : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (bs : List (BitVec 64 × Nat))
+structure CallBack [Host] (S S' : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (bs : List (BitVec 64 × Nat))
     (X : BitVec 64 → Prop) (st st' : MachineState) : Prop where
   pc : st'.pc = retOf st.data
   rsp : rspOf st'.data = rspOf st.data + 8#64
@@ -65,7 +65,7 @@ structure CallBack [Kraken.Labels] (S S' : Nat) (R W : BitVec 64 → Prop) (m : 
 
 /-- **A block of `n` bytes at `p`** that a claim with the blocks `bs` was handed: data memory in `d`, off the claim's own bytes,
 the hole and the runtime's GOT slots. -/
-structure NewBlock [Kraken.Labels] (S : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (bs : List (BitVec 64 × Nat)) (d : DataMem)
+structure NewBlock [Host] (S : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (bs : List (BitVec 64 × Nat)) (d : DataMem)
     (p : BitVec 64) (n : Nat) : Prop where
   ne : p ≠ 0
   pos : 0 < n
@@ -78,18 +78,18 @@ structure NewBlock [Kraken.Labels] (S : Nat) (R W : BitVec 64 → Prop) (m : Mac
   got : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ InRange p n (gotAddr l + BitVec.ofNat 64 i)
 
 /-- **`calloc` has returned**: it failed (RAX is `0`), or gave a block of zeros; `bs'` are the blocks that the claim then holds. -/
-def CallocBack [Kraken.Labels] (S S' : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (bs bs' : List (BitVec 64 × Nat))
+def CallocBack [Host] (S S' : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (bs bs' : List (BitVec 64 × Nat))
     (st st' : MachineState) : Prop :=
   let n := (reg st.data .rdi).toNat * (reg st.data .rsi).toNat
   CallBack S S' R W m bs (fun _ ↦ False) st st' ∧
-    ((reg st'.data .rax = 0 ∧ bs' = bs) ∨
+    ((reg st'.data .rax = 0 ∧ bs' = bs ∧ Host.refuses) ∨
       (NewBlock S R W m bs st'.data.dmem (reg st'.data .rax) n ∧ MallocAligned n (reg st'.data .rax) ∧
         BytesAt st'.data.dmem (reg st'.data .rax) (List.replicate n 0) ∧ bs' = (reg st'.data .rax, n) :: bs))
 
 /-- **The end of a segment** at `st` of a claim that holds the blocks `bs`, on the thread whose block of thread-local storage is at `tb`: a
 call at its entry, each of whose returns reaches `G` with the blocks that the claim then holds; or no call (`pause`), after which other claims
 may have run all the same. -/
-inductive AllocCall [Kraken.Labels] (rt : Runtime) (S : Nat) (tb : BitVec 64) (R W : BitVec 64 → Prop) (m : MachineData)
+inductive AllocCall [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (R W : BitVec 64 → Prop) (m : MachineData)
     (bs : List (BitVec 64 × Nat)) (st : MachineState) (G : List (BitVec 64 × Nat) → MachineState → Prop) : Prop where
   | pause (h : ∀ d', (∀ q, AllocRd S R W m bs q → d'.get? q = st.data.dmem.get? q) → G bs ⟨{ st.data with dmem := d' }, st.pc⟩)
   | tls {S' : Nat} (h : HeapCall rt S S' m st) (pc : st.pc = Kraken.label! "__tls_get_addr@PLT")
@@ -98,7 +98,7 @@ inductive AllocCall [Kraken.Labels] (rt : Runtime) (S : Nat) (tb : BitVec 64) (R
         reg st'.data .rax = tb + BitVec.ofNat 64 (wordOf st.data.dmem (reg st.data .rdi + 8#64) 8) → G bs st')
   | malloc {S' : Nat} (h : HeapCall rt S S' m st) (pc : st.pc = Kraken.label! "malloc") (pos : 0 < (reg st.data .rdi).toNat)
       (back : ∀ st' bs', CallBack S S' R W m bs (fun _ ↦ False) st st' →
-        (reg st'.data .rax = 0 ∧ bs' = bs ∨
+        (reg st'.data .rax = 0 ∧ bs' = bs ∧ Host.refuses ∨
           NewBlock S R W m bs st'.data.dmem (reg st'.data .rax) (reg st.data .rdi).toNat ∧
             MallocAligned (reg st.data .rdi).toNat (reg st'.data .rax) ∧
             bs' = (reg st'.data .rax, (reg st.data .rdi).toNat) :: bs) → G bs' st')
@@ -109,7 +109,7 @@ inductive AllocCall [Kraken.Labels] (rt : Runtime) (S : Nat) (tb : BitVec 64) (R
       (align : ∃ k, 3 ≤ k ∧ (reg st.data .rsi).toNat = 2 ^ k) (pos : 0 < (reg st.data .rdx).toNat) (noWrap : NoWrap (reg st.data .rdi) 8)
       (out : ∀ q, InRange (reg st.data .rdi) 8 q → AllocWr S W m bs q ∧ ¬ scratchRet st.data S' q)
       (back : ∀ st' bs', CallBack S S' R W m bs (InRange (reg st.data .rdi) 8) st st' →
-        ((reg st'.data .rax).setWidth 32 ≠ 0 ∧ bs' = bs ∨
+        ((reg st'.data .rax).setWidth 32 ≠ 0 ∧ bs' = bs ∧ Host.refuses ∨
           (reg st'.data .rax).setWidth 32 = 0 ∧ ∃ p : BitVec 64, WordAt st'.data.dmem (reg st.data .rdi) 8 p.toNat ∧
             NewBlock S R W m bs st'.data.dmem p (reg st.data .rdx).toNat ∧ p.toNat % (reg st.data .rsi).toNat = 0 ∧
             bs' = (p, (reg st.data .rdx).toNat) :: bs) → G bs' st')
@@ -117,7 +117,7 @@ inductive AllocCall [Kraken.Labels] (rt : Runtime) (S : Nat) (tb : BitVec 64) (R
       (arg : reg st.data .rdi = b.1) (back : ∀ st', CallBack S S' R W m (bs.erase b) (fun _ ↦ False) st st' → G (bs.erase b) st')
   | realloc {S' : Nat} (h : HeapCall rt S S' m st) (pc : st.pc = Kraken.label! "realloc") {b : BitVec 64 × Nat} (mem : b ∈ bs)
       (arg : reg st.data .rdi = b.1) (pos : 0 < (reg st.data .rsi).toNat)
-      (back : ∀ st' bs', (reg st'.data .rax = 0 ∧ CallBack S S' R W m bs (fun _ ↦ False) st st' ∧ bs' = bs ∨
+      (back : ∀ st' bs', (reg st'.data .rax = 0 ∧ CallBack S S' R W m bs (fun _ ↦ False) st st' ∧ bs' = bs ∧ Host.refuses ∨
           CallBack S S' R W m (bs.erase b) (fun _ ↦ False) st st' ∧
             NewBlock S R W m (bs.erase b) st'.data.dmem (reg st'.data .rax) (reg st.data .rsi).toNat ∧
             MallocAligned (reg st.data .rsi).toNat (reg st'.data .rax) ∧
@@ -136,10 +136,10 @@ def AllocGo [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (R W : BitVec 64 �
         Mid bs' st'.data.dmem ∧ AllocGo rt S tb R W m Mid stop End k bs' st') st
 
 /-- What a claim reads outside its stack: `R`, and its worker's number, if the dispatch says where that is (`ids`). -/
-def RdNum [Kraken.Labels] (ids : Prop) (tb : BitVec 64) (R : BitVec 64 → Prop) (q : BitVec 64) : Prop := R q ∨ ids ∧ Num tb q
+def RdNum [Host] (ids : Prop) (tb : BitVec 64) (R : BitVec 64 → Prop) (q : BitVec 64) : Prop := R q ∨ ids ∧ Num tb q
 
 /-- **The blocks `hs` in a slot** at the entry `m` of a claim: data memory off the claim's own bytes, and apart from each other. -/
-structure HeldOk [Kraken.Labels] (S : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (hs : List (BitVec 64 × Nat)) : Prop where
+structure HeldOk [Host] (S : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (hs : List (BitVec 64 × Nat)) : Prop where
   each : ∀ b ∈ hs, b.1 ≠ 0 ∧ 0 < b.2 ∧ Mapped m.dmem b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1.toNat + b.2 < 2 ^ 64 ∧
     ∀ q, InRange b.1 b.2 q → ¬ AllocRd S R W m [] q
   apart : ∀ b ∈ hs, ∀ b' ∈ hs, b ≠ b' → Apart b.1 b.2 b'.1 b'.2
@@ -149,7 +149,7 @@ def SlotMid (K : Slots) (w : Nat) (hs bs : List (BitVec 64 × Nat)) (d : DataMem
   (∀ b ∈ hs, b ∈ K.H w d) ∧ ∀ b ∈ K.H w d, b ∈ hs ∨ b ∈ bs
 
 /-- **The return of claim `c`**, entered at `m`, which keeps the blocks `bs`: `Slots.Done`, and the slot has all its blocks still. -/
-def SlotEnd [Kraken.Labels] (K : Slots) (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (c : Claim) (m : MachineData)
+def SlotEnd [Host] (K : Slots) (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (c : Claim) (m : MachineData)
     (bs : List (BitVec 64 × Nat)) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
     (∀ g, calleeSaved g = true → st.data.regs.get64 g = m.regs.get64 g) ∧ st.data.df = false ∧
@@ -177,11 +177,11 @@ def ClaimRunAlloc [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (i
       (fun bs st ↦ bs = [] ∧ ClaimEnd eff W c m st) (N c) [] ⟨m, job.entry⟩
 
 /-- What such a claim reads of the job and of the GOT. -/
-def RdGot [Kraken.Labels] (R : Claim → BitVec 64 → Prop) (c : Claim) (q : BitVec 64) : Prop := R c q ∨ HeapGot q
+def RdGot [Host] (R : Claim → BitVec 64 → Prop) (c : Claim) (q : BitVec 64) : Prop := R c q ∨ HeapGot q
 
 /-- **The job's bytes for such claims**: what a claim reads or writes, the job's bytes `J`, and the GOT slots of the runtime, are data memory off
 what the pool uses and off the runtime's memory; the job's are as at the dispatch's start. -/
-structure ClaimBytes [Kraken.Labels] (D : Disp) (J : BitVec 64 → Prop) (R W : Claim → BitVec 64 → Prop) : Prop where
+structure ClaimBytes [Host] (D : Disp) (J : BitVec 64 → Prop) (R W : Claim → BitVec 64 → Prop) : Prop where
   use : ∀ c q, ClaimOf D.T D.job.tasks c → R c q ∨ W c q → D.mem.get? q = D.m.dmem.get? q ∧ ¬ D.Local q ∧ (D.mem.get? q).isSome ∧
     ¬ RtMem D.σ D.T D.lines D.mem q ∧ ¬ D.Barred q ∧ ∀ w < D.T, ¬ InRange (scratchCell (D.tbs w) D.off) scratchCellBytes q
   fixed : ∀ c q, ClaimOf D.T D.job.tasks c → W c q → ¬ D.Fixed q
@@ -220,7 +220,7 @@ def Slots.placed (K : Slots) (D : Disp) : Slots :=
   ⟨K.V, K.H, fun w ks d ↦ K.I w ks d ∧ ∀ b ∈ K.H w d, ∀ q, InRange b.1 b.2 q → RtMem D.σ D.T D.lines D.mem q⟩
 
 /-- **The blocks in the hands of claim `c`'s worker** in memory `d`: the claim's `bs`, and its scratch's `line`. -/
-structure ClaimHeld [Kraken.Labels] (D : Disp) (U : Prop) (c : Claim) (bs : List (BitVec 64 × Nat)) (line : BitVec 64 × Nat)
+structure ClaimHeld [Host] (D : Disp) (U : Prop) (c : Claim) (bs : List (BitVec 64 × Nat)) (line : BitVec 64 × Nat)
     (tk : List (BitVec 64 × Nat)) (d : DataMem) : Prop where
   scr : ScratchAt d (scratchCell (D.tbs c.worker) D.off) line
   tok : tk = bs ++ lineTok line
@@ -229,7 +229,7 @@ structure ClaimHeld [Kraken.Labels] (D : Disp) (U : Prop) (c : Claim) (bs : List
 
 /-- **A claim's own bytes** `R` and `W`, without the blocks in its hands, for a segment from memory `d` with the ghost state `γ`: they are in the footprint of the
 machine's claim (`R'`, `W'`), data memory, not the runtime's and in no block of the worker's; those that it writes are nobody else's. -/
-structure OwnOk [Kraken.Labels] (D : Disp) (U : Prop) (R' W' : Claim → BitVec 64 → Prop) (R W : BitVec 64 → Prop) (c : Claim)
+structure OwnOk [Host] (D : Disp) (U : Prop) (R' W' : Claim → BitVec 64 → Prop) (R W : BitVec 64 → Prop) (c : Claim)
     (m0 : MachineData) (γ : Ghost) (d : DataMem) : Prop where
   rd : ∀ q, AllocRd D.S R W m0 [] q → (d.get? q).isSome ∧ ¬ γ.rt.own q ∧ ¬ InWords (γ.tok c.worker) q
   wr : ∀ q, W q ∨ scratchRet m0 D.S q → ¬ D.Id q ∧ ¬ InRange (scratchCell (D.tbs c.worker) D.off) scratchCellBytes q ∧ GotApart q 1
@@ -269,7 +269,7 @@ theorem Ran.trans {S : Nat} {W : BitVec 64 → Prop} {m : MachineData} {bs : Lis
     (h : Ran S W m bs d d') (h' : Ran S W m bs d' d'') : Ran S W m bs d d'' :=
   ⟨fun q hq ↦ (h'.1 q hq).trans (h.1 q hq), fun q hq ↦ h'.2 q (h.2 q hq)⟩
 
-theorem AllocCall.mono [Kraken.Labels] {rt : Runtime} {S : Nat} {tb : BitVec 64} {R W : BitVec 64 → Prop} {m : MachineData}
+theorem AllocCall.mono [Host] {rt : Runtime} {S : Nat} {tb : BitVec 64} {R W : BitVec 64 → Prop} {m : MachineData}
     {bs : List (BitVec 64 × Nat)} {st : MachineState} {G G' : List (BitVec 64 × Nat) → MachineState → Prop}
     (h : AllocCall rt S tb R W m bs st G) (hG : ∀ bs' st', G bs' st' → G' bs' st') : AllocCall rt S tb R W m bs st G' := by
   cases h with
@@ -307,6 +307,16 @@ theorem AllocGo.mono (hM : ∀ bs d, Mid bs d → Mid' bs d) (hE : ∀ bs st, En
     exact Eventually.monoR h fun st1 h1 ↦ h1.imp_right (And.imp_right fun h2 ↦ h2.mono fun bs' st' h3 ↦
       ⟨hM _ _ h3.1, AllocGo.mono hM hE k bs' st' h3.2⟩)
 
+/-- The same walk with a larger set of stops. -/
+theorem AllocGo.mono_stop {stop' : MachineState → Prop} (hs : ∀ st, stop st → stop' st) : ∀ (k : Nat) (bs : List (BitVec 64 × Nat))
+    (st : MachineState), AllocGo rt S tb R W m Mid stop End k bs st → AllocGo rt S tb R W m Mid stop' End k bs st
+  | 0, bs, st, h => by
+    rw [AllocGo] at *
+    exact Eventually.monoR h fun st1 h1 ↦ h1.imp_left (hs st1)
+  | k + 1, bs, st, h => by
+    rw [AllocGo] at *
+    exact Eventually.monoR h fun st1 h1 ↦ h1.imp (hs st1) (And.imp_right fun h2 ↦ h2.mono fun bs' st' h3 ↦ ⟨h3.1, AllocGo.mono_stop hs k bs' st' h3.2⟩)
+
 /-- **More segment ends than the walk has calls**: the claim pauses first. -/
 theorem AllocGo.pad {k : Nat} {bs : List (BitVec 64 × Nat)} : ∀ (j : Nat) (st : MachineState),
     (∀ d', (∀ q, AllocRd S R W m bs q → d'.get? q = st.data.dmem.get? q) → Mid bs d' ∧
@@ -319,8 +329,18 @@ theorem AllocGo.pad {k : Nat} {bs : List (BitVec 64 × Nat)} : ∀ (j : Nat) (st
 
 end
 
+theorem ClaimRunAlloc.mono_stop [H : Host] {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {ids : Prop} {job : Job} {cell : BitVec 64} {Inv : DataMem → Prop} {J : BitVec 64 → Prop}
+    {eff : Claim → DataMem → DataMem} {W R : Claim → BitVec 64 → Prop} {N : Claim → Nat} {stop stop' : MachineState → Prop} (hs : ∀ st, stop st → stop' st)
+    (h : ClaimRunAlloc rt S T tbs ids job cell Inv J eff W R N stop) : ClaimRunAlloc rt S T tbs ids job cell Inv J eff W R N stop' := fun c hc m h1 h2 h3 h4 ↦
+  AllocGo.mono_stop hs _ _ _ (h c hc m h1 h2 h3 h4)
+
+theorem ClaimRunSlots.mono_stop [H : Host] {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {ids : Prop} {job : Job} {cell : BitVec 64} {J : BitVec 64 → Prop} {K : Slots}
+    {R W : Claim → BitVec 64 → Prop} {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {N : Claim → Nat} {stop stop' : MachineState → Prop} {e : DataMem} (hs : ∀ st, stop st → stop' st)
+    (h : ClaimRunSlots rt S T tbs ids job cell J K R W Q N stop e) : ClaimRunSlots rt S T tbs ids job cell J K R W Q N stop' e := fun c hc m ks h1 h2 h3 h4 h5 h6 h7 h8 ↦
+  AllocGo.mono_stop hs _ _ _ (h c hc m ks h1 h2 h3 h4 h5 h6 h7 h8)
+
 /-- No claim writes those slots. -/
-theorem HeapGot.fixed [Kraken.Labels] {D : Disp} {q : BitVec 64} (h : HeapGot q) : D.Fixed q := by
+theorem HeapGot.fixed [Host] {D : Disp} {q : BitVec 64} (h : HeapGot q) : D.Fixed q := by
   obtain ⟨l, hl, -, h⟩ := h
   exact .inr (.inr (.inr (.inr (.inr (.inl fun ha ↦ ha l hl (q - gotAddr l).toNat h (by
     rw [BarFix.at_off]; exact BarFix.self q))))))
@@ -619,7 +639,7 @@ theorem AllocCall.seg (O : LocalJob.EntryOk D) {c : Claim} {m0 : MachineData} {d
         fun q hq ↦ ⟨hRd q (wr_rd q (hs q hq)), hWr q (hs q hq)⟩, fun st' hret ↦ ?_⟩))))))
       obtain ⟨hpc', hsp', ⟨σ', hpost, hcase, hhole⟩, hdf'⟩ := hret
       rcases hcase with ⟨hax, hlive⟩ | ⟨hax, hH, hal, hlive⟩
-      · exact quiet hat hpost hlive hhole hpc' hsp' hdf' fun d' hb ↦ hn _ bs hb (.inl ⟨hax, rfl⟩)
+      · exact quiet hat hpost hlive.1 hhole hpc' hsp' hdf' fun d' hb ↦ hn _ bs hb (.inl ⟨hax, rfl, hlive.2⟩)
       · obtain ⟨⟨hr', hkp⟩, hinv', hla', hso', hown', hgot', hthr⟩ := hpost
         have hsr := fun q ↦ RtCuts.handed_src (q := q) hH
         have cut := RtCuts.malloc_core (w := c.worker) hg hst.2 hst.1 (fun q hq ↦ hs q (BarFix.toRet hq))
@@ -634,7 +654,7 @@ theorem AllocCall.seg (O : LocalJob.EntryOk D) {c : Claim} {m0 : MachineData} {d
         fun q hq ↦ ⟨hRd q (wr_rd q (hs q hq)), hWr q (hs q hq)⟩, fun st' hret ↦ ?_⟩))))))
       obtain ⟨hpc', hsp', ⟨σ', ⟨hpost, hcase, hhole⟩, hz⟩, hdf'⟩ := hret
       rcases hcase with ⟨hax, hlive⟩ | ⟨hax, hH, hal, hlive⟩
-      · exact quiet hat hpost hlive hhole hpc' hsp' hdf' fun d' hb ↦ hn _ bs ⟨hb, .inl ⟨hax, rfl⟩⟩
+      · exact quiet hat hpost hlive.1 hhole hpc' hsp' hdf' fun d' hb ↦ hn _ bs ⟨hb, .inl ⟨hax, rfl, hlive.2⟩⟩
       · obtain ⟨⟨hr', hkp⟩, hinv', hla', hso', hown', hgot', hthr⟩ := hpost
         have hsr := fun q ↦ RtCuts.handed_src (q := q) hH
         have cut := RtCuts.malloc_core (w := c.worker) hg hst.2 hst.1 (fun q hq ↦ hs q (BarFix.toRet hq))
@@ -664,8 +684,8 @@ theorem AllocCall.seg (O : LocalJob.EntryOk D) {c : Claim} {m0 : MachineData} {d
           (fun d' hd' ↦ back hpc' hsp' hr' hdf' hso' (fun q hq ↦ hkp q fun h ↦ h.elim (plM q hq).2 False.elim) (fun q hq ↦ ⟨hq, id⟩) hd')
           fun d' hb hnb hd' ↦ hn _ _ hb (.inr ⟨hax, p, LocalJob.wordAt_congr hwd fun j hj ↦
             hd' _ (.inr (((hob j hj)).imp_right (Or.imp_right fun ⟨b, h, h'⟩ ↦ .inr ⟨b, List.mem_cons_of_mem _ h, h'⟩))), hnb, hmod, rfl⟩)
-      · refine quiet hat hpost hlive hhole hpc' hsp' hdf' fun d' hb ↦ hn _ bs ⟨hb.pc, hb.rsp, hb.regs, hb.df, fun q h1 h2 _ ↦ hb.mem q h1 h2 id,
-          hb.mapped⟩ (.inl ⟨hax, rfl⟩)
+      · refine quiet hat hpost hlive.1 hhole hpc' hsp' hdf' fun d' hb ↦ hn _ bs ⟨hb.pc, hb.rsp, hb.regs, hb.df, fun q h1 h2 _ ↦ hb.mem q h1 h2 id,
+          hb.mapped⟩ (.inl ⟨hax, rfl, hlive.2⟩)
     | @free S' hat hpc b hbm hrdi hn =>
       obtain ⟨hp, hs⟩ := hpre hat
       obtain ⟨p, n⟩ := b
@@ -710,7 +730,7 @@ theorem AllocCall.seg (O : LocalJob.EntryOk D) {c : Claim} {m0 : MachineData} {d
           simp [hax]
         show SegPost D U False W' Q' n B c m0 i γ st _ st'
         rw [e]
-        exact quiet hat hpost hlive hhole hpc' hsp' hdf' fun d' hb ↦ hn ⟨{ st'.data with dmem := d' }, st'.pc⟩ bs (.inl ⟨hax, hb, rfl⟩)
+        exact quiet hat hpost hlive.1 hhole hpc' hsp' hdf' fun d' hb ↦ hn ⟨{ st'.data with dmem := d' }, st'.pc⟩ bs (.inl ⟨hax, hb, rfl, hlive.2⟩)
       have cut := RtCuts.realloc_cut (w := c.worker) hw hg hst.2 hst.1
         (fun q hq ↦ hq.elim (fun h ↦ hs q (BarFix.toRet h)) (hin q)) (bs_tok _ hbm) hpost hH hlive
       obtain ⟨⟨hr', hkp⟩, -, -, hso', -, -, -⟩ := hpost
@@ -1065,61 +1085,79 @@ theorem EntryAt.hole [Host] {D : Disp} (E : EntryAt D) (P : Placed D.S D.T D.stk
   · rw [P.eq hs]; exact h q hq
 
 section
+variable [H : Host] {D : Disp} {ids : Prop} {J : BitVec 64 → Prop} {N : Claim → Nat}
+
+/-- Claims that allocate and use their worker's slot are safe on the machine, for one place of their stacks. -/
+theorem ClaimRunSlots.safe {K : Slots} {R W : Claim → BitVec 64 → Prop} {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} (hrun : ClaimRunSlots D.rt D.S D.T D.tbs ids D.job D.cell J K R W Q N D.stop D.m.dmem)
+    (E : EntryAt D) (hB : BarFix D) (P : Placed D.S D.T D.stk D.σ D.m D.mem) (hK : SlotUse D.T D.job.tasks J K R W Q D.m.dmem) (hJ : JobOk D J R W)
+    (hhu : HoleUnmapped D.m.dmem) (hnw : ids → ∀ w < D.T, NoWrap (D.tbs w + addrOf workerIdDtpoffLabel) 8) :
+    ∃ (X : Type) (Inv : X → Conf → Prop) (fp : X → Conf → Nat → Foot), Safe D (fun γ M ↦ ∀ j < entryClosed, ∀ d, EndMem D.S D.T D.stk D.m j M d → ∀ σ' d', Late D.rt D.T D.wp D.tbs γ.rt d σ' d' → SlotReal D False False K W Q { γ with rt := σ' } d') Inv fp := by
+  obtain ⟨X, Inv, fp, h⟩ := SlotJob.dispatch E P (ClaimRunSlots.slotJob (U := False) (E.ok P) (hJ.bytes E hB P) hrun hK (E.hole P hhu) fun h ↦ ⟨E.idsOk, fun w hw ↦ ⟨E.idAt w, by rw [E.idAt]; exact hnw h w hw⟩⟩)
+  exact ⟨X, Inv, fp, h.post_mono fun γ M h j hj d hd σ' d' hl ↦ by
+    obtain ⟨cs, gs, h1, h2, h3⟩ := h j hj d hd σ' d' hl
+    exact ⟨cs, gs, h1, fun w hw ↦ ⟨(h2 w hw).1.1, (h2 w hw).2⟩, h3⟩⟩
+
+/-- Claims that allocate and keep no block are safe on the machine, for one place of their stacks. -/
+theorem ClaimRunAlloc.safe {Inv : DataMem → Prop} {eff : Claim → DataMem → DataMem} {W R : Claim → BitVec 64 → Prop} (hrun : ClaimRunAlloc D.rt D.S D.T D.tbs ids D.job D.cell Inv J eff W R N D.stop)
+    (E : EntryAt D) (hB : BarFix D) (P : Placed D.S D.T D.stk D.σ D.m D.mem) (hc : Confined eff W R D.cell)
+    (hap : ∀ c c', ClaimOf D.T D.job.tasks c → ClaimOf D.T D.job.tasks c' → RangesApart c c' → ∀ q, W c q → ¬ W c' q ∧ ¬ R c' q) (hJ : JobOk D J R W)
+    (hInv : ∀ c d, ClaimOf D.T D.job.tasks c → (∀ q, R c q ∨ W c q → d.get? q = D.m.dmem.get? q) → (∀ q, J q → (d.get? q).isSome) → Inv d)
+    (hhu : HoleUnmapped D.m.dmem) (hnw : ids → ∀ w < D.T, NoWrap (D.tbs w + addrOf workerIdDtpoffLabel) 8) :
+    ∃ (X : Type) (I : X → Conf → Prop) (fp : X → Conf → Nat → Foot), Safe D (fun γ M ↦ ∀ j < entryClosed, ∀ d, EndMem D.S D.T D.stk D.m j M d → ∀ σ' d', Late D.rt D.T D.wp D.tbs γ.rt d σ' d' → LocalReal D False W (fun c bs M ↦ bs = [] ∧ ∀ q, W c q → M.get? q = (eff c D.m.dmem).get? q) { γ with rt := σ' } d') I fp :=
+  LocalJob.dispatch E P (ClaimRunAlloc.localJob (E.ok P) (hJ.bytes E hB P) hrun hc hap hInv (E.hole P hhu) fun h ↦ ⟨E.idsOk, fun w hw ↦ ⟨E.idAt w, by rw [E.idAt]; exact hnw h w hw⟩⟩)
+
+end
+
+section
 variable [Host] {rt : Runtime} {S T off : Nat} {tbs : Nat → BitVec 64} {job : Job} {cell wp : BitVec 64} {σ : RtState}
-  {lines : Nat → BitVec 64 × Nat} {o : MachineState} {m : MachineData} {slot priv : BitVec 64 → Prop} {out : Int64} {J₀ I stop : MachineState → Prop}
+  {lines : Nat → BitVec 64 × Nat} {o : MachineState} {m : MachineData} {slot priv : BitVec 64 → Prop} {out : Int64} {J₀ I stop₀ : MachineState → Prop} {stop : Prop → MachineState → Prop}
 
 /-- **A dispatch of claims that allocate and use their worker's slot**, from the opening of the dispatch to the end of the site's wait: a claim
 stops, or the site is at `out` in a state of `I`, the wait over, and memory is as `SlotReal` says: the slots hold what the claims left, in
 their order, with the blocks that they kept. -/
 theorem ClaimRunSlots.dispatch (hd : DrainSpecMachine rt S cell off)
-    (hA : DispatchAt rt S T tbs off job cell σ lines wp o m slot priv out J₀ I stop) {ids : Prop}
+    (hA0 : DispatchAt rt S T tbs off job cell σ lines wp o m slot priv out J₀ I stop₀) (hst : ∀ short, StopsOk (stop short)) {ids : Prop}
     {J : BitVec 64 → Prop} {K : Slots} {R W : Claim → BitVec 64 → Prop} {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {N : Claim → Nat}
-    (hrun : ClaimRunSlots rt S T tbs ids job cell J K R W Q N stop m.dmem) (hK : SlotUse T job.tasks J K R W Q m.dmem)
-    (hJ : ∀ stk mem, JobOk (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop stk mem) J R W)
+    (hrun : ∀ short : Prop, @ClaimRunSlots (Host.because short) rt S T tbs ids job cell J K R W Q N (stop short) m.dmem) (hK : SlotUse T job.tasks J K R W Q m.dmem)
+    (hJ : ∀ stk mem, JobOk (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop₀ stk mem) J R W)
     (hhu : HoleUnmapped m.dmem) (hnw : ids → ∀ w < T, NoWrap (tbs w + addrOf workerIdDtpoffLabel) 8) :
-    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
-      ∃ γ, SlotReal (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop (fun _ ↦ 0) m.dmem) False False K W Q γ st.data.dmem) o := by
-  have e := there_wp hA.there
+    Eventually (step1 Host.exe) (fun st ↦ DrainStop stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+      ∃ γ, SlotReal (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop₀ (fun _ ↦ 0) m.dmem) False False K W Q γ st.data.dmem) o := by
+  have e := there_wp hA0.there
   subst e
-  obtain ⟨μ, hopen⟩ := hA.opened
-  refine (hd T job 0 σ tbs lines (fun γ d ↦ SlotReal (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop (fun _ ↦ 0) m.dmem) False False
-    K W Q γ d) slot out priv J₀ I stop μ _ o m hA.pre hA.cellEq hA.rtAt hA.tls hA.cells
-    hA.loc hA.there hA.room hA.entry0 hA.exited0 hopen hA.quiet hA.stops fun stk mem P ↦ ⟨hA.slots stk mem, ?_⟩).mono fun st h ↦ h.imp_right ?_
-  · have E := hA.entry stk mem
-    obtain ⟨X, Inv, fp, h⟩ := SlotJob.dispatch E P (ClaimRunSlots.slotJob (U := False)
-      (D := dispOf rt S T tbs off job cell σ lines 0 m slot priv stop stk mem) (E.ok P) ((hJ stk mem).bytes E (hA.pool stk mem) P) hrun hK (E.hole P hhu)
-      fun hid ↦ ⟨E.idsOk, fun w hw ↦ ⟨rfl, hnw hid w hw⟩⟩)
-    exact ⟨X, Inv, fp, h.post_mono fun γ M h j hj d hd σ' d' hl ↦ by
-      obtain ⟨cs, gs, h1, h2, h3⟩ := h j hj d hd σ' d' hl
-      exact ⟨cs, gs, h1, fun w hw ↦ ⟨(h2 w hw).1.1, (h2 w hw).2⟩, h3⟩⟩
+  obtain ⟨μ, hopen⟩ := hA0.opened
+  refine (hd T job 0 σ tbs lines (fun γ d ↦ SlotReal (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop₀ (fun _ ↦ 0) m.dmem) False False
+    K W Q γ d) slot out priv J₀ I stop μ _ o m hA0.pre hA0.cellEq hA0.rtAt hA0.tls hA0.cells
+    hA0.loc hA0.there hA0.room hA0.entry0 hA0.exited0 hopen hA0.quiet hst fun short stk mem P ↦ ⟨hA0.slots stk mem, ?_⟩).mono fun st h ↦ h.imp_right ?_
+  · have hA := hA0.restop (hst short)
+    exact ClaimRunSlots.safe (H := Host.because short) (hrun short) (hA.entry stk mem) (hA.pool stk mem) P hK ((hJ stk mem).restop (stop short)) hhu hnw
   · rintro ⟨hpc, hi, ⟨j, -, hw⟩, hγ⟩
     exact ⟨hpc, hi, ⟨j, hw⟩, hγ⟩
 
 /-- **A dispatch of claims that allocate and keep no block**, with the premises and the result of `ClaimRunIn.dispatch`. -/
 theorem ClaimRunAlloc.dispatch (hd : DrainSpecMachine rt S cell off)
-    (hA : DispatchAt rt S T tbs off job cell σ lines wp o m slot priv out J₀ I stop) {ids : Prop}
-    {Inv : DataMem → Prop} {J : BitVec 64 → Prop} {eff : Claim → DataMem → DataMem} {W R : Claim → BitVec 64 → Prop} {N : Claim → Nat}
-    (hrun : ClaimRunAlloc rt S T tbs ids job cell Inv J eff W R N stop) (hc : Confined eff W R cell)
+    (hA0 : DispatchAt rt S T tbs off job cell σ lines wp o m slot priv out J₀ I stop₀) (hst : ∀ short, StopsOk (stop short)) {ids : Prop}
+    {Inv : DataMem → Prop} {J : BitVec 64 → Prop} {eff : Claim → DataMem → DataMem} {W R : Claim → BitVec 64 → Prop} {N : Prop → Claim → Nat}
+    (hrun : ∀ short : Prop, @ClaimRunAlloc (Host.because short) rt S T tbs ids job cell Inv J eff W R (N short) (stop short)) (hc : Confined eff W R cell)
     (hap : ∀ c c', ClaimOf T job.tasks c → ClaimOf T job.tasks c' → RangesApart c c' → ∀ q, W c q → ¬ W c' q ∧ ¬ R c' q)
-    (hJ : ∀ stk mem, JobOk (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop stk mem) J R W)
+    (hJ : ∀ stk mem, JobOk (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop₀ stk mem) J R W)
     (hInv : ∀ c d, ClaimOf T job.tasks c → (∀ q, R c q ∨ W c q → d.get? q = m.dmem.get? q) → (∀ q, J q → (d.get? q).isSome) → Inv d)
     (hhu : HoleUnmapped m.dmem) (hnw : ids → ∀ w < T, NoWrap (tbs w + addrOf workerIdDtpoffLabel) 8) :
-    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+    Eventually (step1 Host.exe) (fun st ↦ DrainStop stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ σ' lines', DrainEnd S T job 0 eff (LateFree σ wp T tbs) rt σ tbs off lines m { m with dmem := st.data.dmem } σ' lines') ∧
         Woken T wp σ.thr m.dmem st.data.dmem) o := by
-  have e := there_wp hA.there
+  have e := there_wp hA0.there
   subst e
-  obtain ⟨μ, hopen⟩ := hA.opened
-  refine (hd T job 0 σ tbs lines (fun γ d ↦ LocalReal (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop (fun _ ↦ 0) m.dmem) False W
-    (fun c bs M ↦ bs = [] ∧ ∀ q, W c q → M.get? q = (eff c m.dmem).get? q) γ d) slot out priv J₀ I stop μ _ o m hA.pre hA.cellEq hA.rtAt hA.tls hA.cells
-    hA.loc hA.there hA.room hA.entry0 hA.exited0 hopen hA.quiet hA.stops fun stk mem P ↦ ⟨hA.slots stk mem, ?_⟩).mono fun st h ↦ h.imp_right ?_
-  · have E := hA.entry stk mem
-    exact LocalJob.dispatch E P (ClaimRunAlloc.localJob (D := dispOf rt S T tbs off job cell σ lines 0 m slot priv stop stk mem) (E.ok P)
-      ((hJ stk mem).bytes E (hA.pool stk mem) P) hrun hc hap hInv (E.hole P hhu) fun hid ↦ ⟨E.idsOk, fun w hw ↦ ⟨rfl, hnw hid w hw⟩⟩)
+  obtain ⟨μ, hopen⟩ := hA0.opened
+  refine (hd T job 0 σ tbs lines (fun γ d ↦ LocalReal (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop₀ (fun _ ↦ 0) m.dmem) False W
+    (fun c bs M ↦ bs = [] ∧ ∀ q, W c q → M.get? q = (eff c m.dmem).get? q) γ d) slot out priv J₀ I stop μ _ o m hA0.pre hA0.cellEq hA0.rtAt hA0.tls hA0.cells
+    hA0.loc hA0.there hA0.room hA0.entry0 hA0.exited0 hopen hA0.quiet hst fun short stk mem P ↦ ⟨hA0.slots stk mem, ?_⟩).mono fun st h ↦ h.imp_right ?_
+  · have hA := hA0.restop (hst short)
+    exact ClaimRunAlloc.safe (H := Host.because short) (hrun short) (hA.entry stk mem) (hA.pool stk mem) P hc hap ((hJ stk mem).restop (stop short)) hInv hhu hnw
   · rintro ⟨hpc, hi, ⟨j, -, hw⟩, γ, hγ⟩
     exact ⟨hpc, hi, ⟨j, hw⟩, ⟨γ.rt, drainEnd_late (m' := { m with dmem := st.data.dmem })
-      (D := dispOf rt S T tbs off job cell σ lines 0 m slot priv stop (fun _ ↦ 0) m.dmem) hc hap hγ
-      (fun _ _ ↦ rfl) hA.pre.2.2.2.2.2.2.2.2 hA.there.array.1⟩, hγ.2.1⟩
+      (D := dispOf rt S T tbs off job cell σ lines 0 m slot priv stop₀ (fun _ ↦ 0) m.dmem) hc hap hγ
+      (fun _ _ ↦ rfl) hA0.pre.2.2.2.2.2.2.2.2 hA0.there.array.1⟩, hγ.2.1⟩
 
 #guard_axioms ClaimRunSlots.slotJob
 #guard_axioms ClaimRunAlloc.localJob

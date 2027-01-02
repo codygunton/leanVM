@@ -45,7 +45,7 @@ theorem headO_low {p q : BitVec 64} {n : Nat} (hq : InRange p n q) (hn : n ≤ 2
 def leadRdO [Kraken.Labels] (S : Nat) (m0 : MachineData) (q : BitVec 64) : Prop :=
   scratchRet m0 S q ∨ headO (reg m0 .rdi) q ∨ InRange (gotAddr "memcpy") 8 q
 
-theorem leadRd_of_leadRdO [Kraken.Labels] {S : Nat} {m0 : MachineData} {q : BitVec 64} (h : leadRdO S m0 q) :
+theorem leadRd_of_leadRdO [Host] {S : Nat} {m0 : MachineData} {q : BitVec 64} (h : leadRdO S m0 q) :
     leadRd S m0 q :=
   h.imp_right fun h ↦ h.imp_left And.left
 
@@ -54,7 +54,7 @@ variable [Host] {S : Nat} {m0 : MachineData}
 
 /-- A step relation that takes every step reading only `leadRdO` and writing only the stack. -/
 abbrev LiftO (S : Nat) (m0 : MachineData) (tr : MachineState → (MachineState → Prop) → Prop) : Prop :=
-  ∀ s P, step1Acc (leadRdO S m0) (scratchRet m0 S) Host.exe s P → tr s P
+  ∀ s P, step1Acc (leadRdO S m0) (scratchRet m0 S) Host.exe s P → Eventually tr P s
 
 /-- A step relation that takes the steps reading `leadRd` takes those that do not read the `OnceLock`. -/
 theorem liftO_of {tr : MachineState → (MachineState → Prop) → Prop} (h : LiftL S m0 tr) : LiftO S m0 tr :=

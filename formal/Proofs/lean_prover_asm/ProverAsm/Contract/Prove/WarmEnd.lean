@@ -41,7 +41,7 @@ open LeanVM.Prover LeanVM.Semantics LeanVM.Extraction LeanVM
 def seedRegions (w : BitVec 64) (m : MachineData) : List (BitVec 64 × Nat) := [(reg m .r12 + 184#64, 32), (w, 48)]
 
 /-- **The transcript's seed at 118**: its bytes, in memory that no one owns or writes. -/
-structure SeedIn [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp tb : BitVec 64) (sc : Scratches)
+structure SeedIn [Host] (S : Nat) (σ : RtState) (T : Nat) (pool wp tb : BitVec 64) (sc : Scratches)
     (iv pi : LeanVM.Protocol.Digest256) (w : BitVec 64) (m : MachineData) : Prop where
   slot : frameWord m 472 = w.toNat
   iv : BytesAt m.dmem (reg m .r12 + 184#64) (LeanVM.Protocol.KeccakHash.digestBytes iv)
@@ -89,7 +89,9 @@ structure EndAt [Host] (rt : Runtime) (S : Nat) (σ σ' : RtState) (T : Nat) (po
   witness : WitnessKept a w m'
   witnessOff : ∀ b ∈ witnessBlocks m'.dmem (proveBuildLoc.witness m), b ∉ bs ∧
     ∀ q, InRange b.1 b.2 q → ¬ scratchRet m' S q
+  witnessPool : ∀ b ∈ witnessBlocks m'.dmem (proveBuildLoc.witness m), ∀ q, InRange b.1 b.2 q → ¬ PoolLate σ' pool wp T sc.tbs m'.dmem q ∧ ¬ InRegions (sc.regions T) q
   layoutFree : ∀ b ∈ layoutBlocks a.layout m.dmem (proveBuildLoc.layout m), b ∉ bs
+  layoutPool : ∀ b ∈ layoutBlocks a.layout m.dmem (proveBuildLoc.layout m), ∀ q, InRange b.1 b.2 q → ¬ scratchRet m' S q ∧ ¬ PoolLate σ' pool wp T sc.tbs m'.dmem q ∧ ¬ InRegions (sc.regions T) q
   layoutAt : LayoutAt m'.dmem (frameAt m' 1896) a.layout
   layoutSame : layoutBlocks a.layout m'.dmem (frameAt m' 1896) = layoutBlocks a.layout m.dmem (proveBuildLoc.layout m)
   mu : frameWord m' 1992 = a.layout.shape.mu
@@ -105,7 +107,7 @@ structure EndAt [Host] (rt : Runtime) (S : Nat) (σ σ' : RtState) (T : Nat) (po
 
 /-- **The trace at 2656**, at `536(%rsp)`: the run's, in the blocks `bs` that it had at 118, live and off all that the
 drop uses. -/
-structure TraceEnd [Kraken.Labels] (S : Nat) (σ' : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+structure TraceEnd [Host] (S : Nat) (σ' : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (a : BuildArgs) (msg : List LeanVM.Parameters.K) (bs : List (BitVec 64 × Nat)) (m m' : MachineData) : Prop where
   at_ : TraceAt m'.dmem (frameAt m' 536) a.trace a.bytecodeCount a.counts
   now : traceBlocks m'.dmem (frameAt m' 536) = bs
@@ -115,7 +117,7 @@ structure TraceEnd [Kraken.Labels] (S : Nat) (σ' : RtState) (T : Nat) (pool wp 
 
 /-- **The caller keeps the blocks `hold`** at 118: they are live, none is one that the code frees, and none of their
 bytes is the pool's or a scratch's. -/
-structure Keeps [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (a : BuildArgs)
+structure Keeps [Host] (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (a : BuildArgs)
     (hold : List (BitVec 64 × Nat)) (m : MachineData) : Prop where
   live : ∀ b ∈ hold, b ∈ σ.live
   freed : RegionsApart hold (a.taken ++ traceBlocks m.dmem (off (proveBuildLoc.exec m) 56))
@@ -127,7 +129,7 @@ end
 public section
 
 /-- What the pool or a thread that starts late uses, a dispatch shares. -/
-theorem late_shared [Kraken.Labels] {σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {d : DataMem}
+theorem late_shared [Host] {σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {d : DataMem}
     {q : BitVec 64}
     (h : PoolLate σ pool wp T sc.tbs d q) : Shared σ T pool wp cell sc d q := by
   rcases h with h | ⟨hT, h | ⟨i, -, hi, h⟩⟩
@@ -147,7 +149,7 @@ theorem witness_layout {m m' : MachineData} (hr : rspOf m' = rspOf m) (i : Nat) 
   rfl
 
 /-- A seed's byte is data memory. -/
-theorem SeedIn.isSome [Kraken.Labels] {S T : Nat} {σ : RtState} {pool wp : BitVec 64} {sc : Scratches}
+theorem SeedIn.isSome [Host] {S T : Nat} {σ : RtState} {pool wp : BitVec 64} {sc : Scratches}
     {m : MachineData} {q : BitVec 64} {iv pi : LeanVM.Protocol.Digest256}
     {p cl : BitVec 64} (hs : SeedIn S σ T pool wp cl sc iv pi p m) (hq : InRegions (seedRegions p m) q) :
     (m.dmem.get? q).isSome := by
@@ -465,7 +467,22 @@ theorem endAt (hE : BuildEndAt rt S σ σ' T pool wp cell tb sc lines (onFoot a 
       refine (h1.2.2 i hi).2.2 ?_
       unfold scratchRet at hx ⊢
       rwa [hr'] at hx
+    witnessPool := fun b hb q hq ↦ (witness_off hB hE hb q hq).2.imp (fun h hx ↦ h (late_shared hx)) id
     layoutFree := fun b hb hx ↦ hlt b hb (htsame ▸ hx)
+    layoutPool := fun b hb q hq ↦ by
+      obtain ⟨hc, hl⟩ := F.layout_live hb
+      have hla := F.runtime.2.2.1
+      refine ⟨fun hx ↦ F.frame_off_live hl hq (inRange_le (show scratchRet m S q by unfold scratchRet at hx ⊢; rwa [hr'] at hx) (show S + 8 ≤ S + 2888 by omega)), fun hx ↦ F.offPool b (List.mem_cons_of_mem _ hc) q hq (ProverAsm.Commit.X64.Ood.pool_back hD hx), fun ⟨r, hr, hx⟩ ↦ ?_⟩
+      obtain ⟨j, hj, hr⟩ := List.mem_flatMap.mp hr
+      have hj := List.mem_range.mp hj
+      rcases List.mem_cons.mp hr with rfl | hr
+      · exact (hD.2.2.1.1.2.2.2.1 j hj).2.2.2.2.2.2 _ (.inl hx) _ (hkeep b hb).1 hq
+      · obtain rfl := List.mem_singleton.mp hr
+        rcases hD.2.2.2.2.1 j hj q hx with (h | h | ⟨i, hi, h⟩) | h
+        · exact ProverAsm.Commit.X64.Keep.live_not_own hla hl hq h
+        · exact ProverAsm.Runtime.not_none_of_some (ProverAsm.Commit.X64.Keep.live_mapped hla hl hq) h
+        · exact F.scratchOff q ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_of_mem _ (List.mem_singleton_self _)⟩, h⟩ ⟨b, List.mem_cons_of_mem _ hc, hq⟩
+        · exact F.layoutOffTaken q ⟨b, hb, hq⟩ h
     layoutAt := hlay
     layoutSame := hlsame
     mu := by

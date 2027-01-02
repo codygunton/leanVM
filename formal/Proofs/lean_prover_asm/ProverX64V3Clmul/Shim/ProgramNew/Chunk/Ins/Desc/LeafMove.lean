@@ -62,7 +62,7 @@ theorem trunc16 (x : BitVec 64) (h : x.toNat < 2 ^ 16) : UnOp.apply .trunc .W16 
   exact Nat.mod_eq_of_lt x.isLt
 
 /-- The new length as the code computes it: `g 85 + 1`, its low 16 bits. -/
-theorem lenS_eval [Kraken.Labels] {env : Env} {len : Nat} (h : (env.vars 85).toNat = len)
+theorem lenS_eval [Host] {env : Env} {len : Nat} (h : (env.vars 85).toNat = len)
     (hlen : len ≤ 10) : lenS.eval env = BitVec.ofNat 64 (len + 1) := by
   have hx : (env.vars 85 + BitVec.ofNat 64 1).toNat = len + 1 := by
     rw [toNat_add_ofNat (env.vars 85) 1 (by omega), h]

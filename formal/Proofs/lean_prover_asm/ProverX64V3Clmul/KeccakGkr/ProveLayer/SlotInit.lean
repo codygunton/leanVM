@@ -265,7 +265,7 @@ theorem SlotsUpTo.grow {j c : Nat} {m m' : MachineData} (h : SlotsUpTo b p T m0 
 theorem keepR_rbp {rs : List Reg64} {S : SState} (h : keepR (.rbp :: rs) S = true) : S.reg .rbp = some (.reg .rbp) :=
   of_decide_eq_true (List.all_eq_true.mp h _ List.mem_cons_self)
 
-theorem keepR_get [Kraken.Labels] {rs : List Reg64} {S : SState} (h : keepR rs S = true) {m m' : MachineData} {env : Env}
+theorem keepR_get [Host] {rs : List Reg64} {S : SState} (h : keepR rs S = true) {m m' : MachineData} {env : Env}
     (hm : Match env S m') (he : ∀ r, env.regs r = reg m r) : ∀ r ∈ rs, reg m' r = reg m r := fun r hr ↦
   (hm.regs r _ (of_decide_eq_true (List.all_eq_true.mp h r hr))).trans (he r)
 

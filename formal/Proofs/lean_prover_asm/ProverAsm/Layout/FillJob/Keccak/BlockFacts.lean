@@ -73,7 +73,7 @@ def Outs (p : Nat) (m : MachineData) : Prop :=
 end Job
 
 section
-variable [Kraken.Labels] (J : Job)
+variable [Host] (J : Job)
 
 /-- **The words the piece computes first** (ghosts of `48`, `56`, `320`, `344`, `936(%rsp)`): the block's rows, the
 height, `t`, `min 32 (height - 32 t)`, the trace rows; RBP (ghost 107) the start's. -/
@@ -154,7 +154,7 @@ end
 /-! ## The table before the rows -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The facts of `preCuts`' `n`-th cut, `keccak_f`'s two (`100`, `101`): at the start (`c0`) the start's ghosts and
 state. No step stops at the 4-way Keccak-f's head `cP q`: `cM1 q`'s step runs the gather and the loop to `cA q`, so

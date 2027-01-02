@@ -11,11 +11,11 @@ import all ProverX64V3Clmul.Runtime.Threads.Start.Walks
 The accesses at the loop head's cuts (`Start/Walks.lean`) as runs on their bytes alone, each one step to the next
 directive: the thread-local stores of `WORKER_ID` (12, RBX) and `IN_TASK` (13, `1`) and the load of `CURRENT` (24,
 into RAX), each at RAX (the thread's block) plus the variable's `@DTPOFF`; the load of the record's `Once` word (31,
-into EAX, R13 8 below it); the GOT loads of `syscall` (48, into RBX) and `__errno_location` (49, into RBP), read only,
-from `ThreadImage`'s slots. The count's `lock incq` (27) and `lock decq` (39) are `Start/Count.lean`'s
-`incStep27`, `decStep39`. A thread-local word and the `Once` word are kept by the rely and the thread's to write
-(`word_stepAt`); a GOT slot is kept and read only (`ro_stepAt`). Each step stands at a place of the head (`HeadPc`:
-the walks cut at `hOff` too, `acc_oneOk`).
+into EAX, R13 8 below it), read only; the GOT loads of `syscall` (48, into RBX) and `__errno_location` (49, into
+RBP), read only, from `ThreadImage`'s slots. The count's `lock incq` (27) and `lock decq` (39) are
+`Start/Count.lean`'s `incStep27`, `decStep39`. A thread-local word is kept by the rely and the thread's to write
+(`word_stepAt`); the `Once` word and a GOT slot are kept and read only (`ro_stepAt`). Each step stands at a place of
+the head (`HeadPc`: the walks cut at `hOff` too, `acc_oneOk`).
 -/
 
 namespace ProverAsm.Threads.Start
@@ -78,25 +78,25 @@ theorem tls24_run {u : MachineState} {a : BitVec 64} (hpc : u.pc = Host.addrOf (
     fun r hr ↦ hs.regs r (.reg r) (by cases r <;> first | rfl | exact absurd rfl hr), hs.df,
     same_of_nowr rfl hs hso⟩
 
-/-- **The record's `Once` word's load** (31, the 4 bytes 8 past R13 into EAX): RAX their word, every other register
-kept, no byte changed. -/
+/-- **The record's `Once` word's load** (31, the 4 bytes 8 past R13 into EAX, a read-only region, so the step writes
+nothing): RAX their word, every other register kept, no byte changed. -/
 theorem once31_run {u : MachineState} {a : BitVec 64} (hpc : u.pc = Host.addrOf (k + 31))
     (ha : reg u.data .r13 = a + BitVec.ofInt 64 (-8)) (hf : Mapped u.data.dmem a 4) (hnw : NoWrap a 4) :
-    Eventually (fun s P ↦ step1Acc (InRange a 4) (InRange a 4) Host.exe s P ∧ HeadPc s.pc)
+    Eventually (fun s P ↦ step1Acc (InRange a 4) (fun _ ↦ False) Host.exe s P ∧ HeadPc s.pc)
       (fun st ↦ st.pc = Host.addrOf (k + 32) ∧
       reg st.data .rax = BitVec.ofNat 64 (wordOf u.data.dmem a 4) ∧ (∀ r, r ≠ .rax → reg st.data r = reg u.data r) ∧
       st.data.df = u.data.df ∧ ∀ q, st.data.dmem.get? q = u.data.dmem.get? q) u :=
-  (w_oneOk hp once31 hpc hf hnw (match_ofMachine ⟨rfl, trivial⟩ ⟨ha, trivial⟩ trivial trivial trivial)
+  (acc_oneOk hp once31 (envR_wf hf hnw) (envR_in (by unfold NoWrap at hnw; omega)) envR_ro hpc (match_envR ha)
     (headPc_cons hp) (by decide)).monoR
     fun st ⟨hpc', hs, hso⟩ ↦ ⟨hpc', by
-      have h := load_frame (ret := 0) hf (off := 0) (m := 4) (by omega)
+      have h := load_envR hf (off := 0) (m := 4) (by omega)
       rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at h
       exact (hs.regs .rax _ rfl).trans h,
     fun r hr ↦ by
       by_cases h13 : r = .r13
       · subst h13; exact (hs.regs .r13 _ rfl).trans ha.symm
       · exact hs.regs r (.reg r) (by cases r <;> first | rfl | exact absurd rfl hr | exact absurd rfl h13),
-    hs.df, same_of_nowr rfl hs hso⟩
+    hs.df, fun q ↦ hso q id⟩
 
 /-- **A GOT load of the loop head** (48 `syscall` into RBX, 49 `__errno_location` into RBP), from the slot holding
 the function's address (`ThreadImage`'s for `__errno_location`; `syscall`'s slot is not in `threadSyms`): the register

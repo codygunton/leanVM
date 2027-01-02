@@ -27,7 +27,7 @@ set_option Elab.async false
 public section
 
 /-- **The entry's facts**, from `AddScalarPre`, by name. -/
-structure Entry [Kraken.Labels] (c : Call) : Prop where
+structure Entry [Host] (c : Call) : Prop where
   df : c.m0.df = false
   al : (rspOf c.m0).toNat % 16 = 8
   stack : StackOk c.m0 c.n
@@ -48,7 +48,7 @@ structure Entry [Kraken.Labels] (c : Call) : Prop where
 
 namespace Entry
 
-variable [Kraken.Labels] {c : Call} (he : Entry c)
+variable [Host] {c : Call} (he : Entry c)
 include he
 
 /-- The regions of the entry, apart. -/
@@ -81,7 +81,7 @@ theorem psBlocks : ∀ b ∈ c.h.blocks, Apart c.ps psSize b.1 b.2 ∧ NoWrap b.
   ⟨Disjoint.head_apart he.ps.2.2.2.2.2.2 b hb,
     Disjoint.noWrap he.ps.2.2.2.2.2.2 b (List.mem_cons_of_mem _ hb)⟩
 
-omit [Kraken.Labels] he in
+omit [Host] he in
 /-- The proof's block at the entry is one of the `ProverState`'s blocks. -/
 theorem old_mem : ∀ b ∈ c.old, b ∈ c.h.blocks := fun b hb => by
   simp only [PsHeap.blocks, List.mem_append]
@@ -218,7 +218,7 @@ theorem frame_scratch {g : Nat → BitVec 64} (hf : Fixed c.m0 frameSize g) {m :
   unfold scratch
   exact inRange_sub h (by omega) (by omega)
 
-omit [Kraken.Labels] he in
+omit [Host] he in
 /-- A byte of the scratch stack is one of the stack's. -/
 theorem scratch_stk {p : BitVec 64} (h : scratch c.m0 c.n p) : InRange c.stk.1 c.stk.2 p :=
   InRange.mono h (by simp only [Call.stk, stackRegion]; omega)

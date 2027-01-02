@@ -46,7 +46,7 @@ theorem NameFew.agree {d d' : DataMem} {a : BitVec 64} (h : NameFew d a) (hag : 
   rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, BitVec.add_assoc, ← BitVec.ofNat_add]
   exact (hag _ (by omega)).symm)
 
-theorem Short.mono [Kraken.Labels] {E : RunCfg} {X Y : BitVec 64 → Prop} (h : Short E X) (hs : ∀ q, Y q → X q) : Short E Y := h.imp_right (·.mono hs)
+theorem Short.mono [Host] {E : RunCfg} {X Y : BitVec 64 → Prop} (h : Short E X) (hs : ∀ q, Y q → X q) : Short E Y := h.imp_right (·.mono hs)
 
 end
 

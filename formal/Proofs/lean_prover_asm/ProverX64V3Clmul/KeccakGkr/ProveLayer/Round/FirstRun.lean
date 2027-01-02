@@ -52,7 +52,7 @@ def FirstSlot (g : Nat) (sl : BitVec 64) (v : Nat → Option SumsW) (bf : Nat �
 
 /-- **After the first table's dispatch** (`5327`): slot `w` is empty or has its sums `v w` and its buffer `bf w`, the sums add up to the model's, and the table's rows are in the scratch's first half. The slots' number,
 address and bytes are at `352`, `384` and `64`. Conditions not shown together. -/
-structure TabledCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs3) (x : LayerState) (padsW : Array WRow) (sp : Sponge)
+structure TabledCut [Host] (rt : Runtime) (S : Nat) (a : LayerArgs) (d : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs3) (x : LayerState) (padsW : Array WRow) (sp : Sponge)
     (pf : List UInt8) (pv : VecHdr) (σ : RtState) (cw eb sl : BitVec 64) (v : Nat → Option SumsW) (bf : Nat → BitVec 64) (m : MachineData) : Prop where
   pt : Base (a.call rt S m0) lines (bufL (min (firstL a).m 4) v bf a.X.T 0 ++ (sl, 640 * a.X.T) :: firstBl a P cw eb) sp pf pv σ 16 m
   keep : FirstL a m0 P x padsW cw eb m
@@ -109,7 +109,7 @@ theorem table_stop {k1 k2 kF : Nat} (h1 : NativeRustcX64.Placed ProverPartClosur
   obtain rfl := List.mem_singleton.mp hx
   have hm := mem_libs (k := k3) table_call (f := "calloc") (fails := (· = 0)) rfl
   obtain ⟨calls, hc, hm⟩ := jobs_mem (ks := [k1, k2, k3, kF]) (.cons h1 (.cons h2 (.cons h3 (.cons h4 .nil)))) (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))) hm
-  exact .inr ⟨calls, hc, _, hm, r, r1, r2, r3, .inl r4⟩
+  exact .inr ⟨calls, hc, _, hm, r, r1, r2, r3, ⟨.inl r4.1, r4.2⟩⟩
 
 /-- **The first table's dispatch.** -/
 theorem FirstCut.dispatch {k1 k2 kF kA : Nat} (hp : NativeRustcX64.Placed ProverProveLayer.code k) (h1 : NativeRustcX64.Placed ProverPartClosure1.code k1) (h2 : NativeRustcX64.Placed SkipClmulSkipBlockClosure1.code k2)

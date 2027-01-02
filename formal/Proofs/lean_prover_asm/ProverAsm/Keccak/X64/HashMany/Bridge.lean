@@ -325,7 +325,7 @@ open ProverAsm.Model.Keccak in
 cut's environment renamed (`E`), the lanes after it are `keccakF1600` of each state's; each step
 within `Rd` and `Wr`, which hold the cut's regions, and so under any `tr` such steps lift to. -/
 theorem full_edge {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
-    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) {p : Nat} (hp : Placed code p)
+    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s) {p : Nat} (hp : Placed code p)
     (hA : At2 p m0 fsz Out H A P g st) (hin : A.In Rd Wr g)
     (hi : A.i = Full.fullOff) {π : List Nat} (hok : renOk π A.S (Full.startA 0) = true)
     (hrc : RcOk 24 (renEnv (A.envAt p g st.data) π (Full.startA 0).roRegions))
@@ -346,7 +346,7 @@ theorem full_edge {tr : MachineState → (MachineState → Prop) → Prop} {Rd W
   obtain ⟨d, pc⟩ := st
   have hpc : pc = Host.addrOf (p + Full.fullOff) := hi ▸ hA.pc
   subst hpc
-  exact (((Full.permute_spec hp hwf' hrc hm' hpar).accMono hR hW).of_imp hlift).monoR
+  exact (((Full.permute_spec hp hwf' hrc hm' hpar).accMono hR hW).of_lift hlift).monoR
     fun st' ⟨hw, _, hm, hpc, hL, _, hk, hso, hdf, hkr⟩ => ⟨hw, hm, hpc, hL, hk, hso, hdf, hkr⟩
 
 open ProverAsm.Model.Keccak in
@@ -355,7 +355,7 @@ block after it; the output (region 6 of the renamed environment `E`) then holds 
 of `keccakF1600` of each state; each step within `Rd` and `Wr`, which hold the cut's regions, and
 so under any `tr` such steps lift to. -/
 theorem loop_edge {tr : MachineState → (MachineState → Prop) → Prop} {Rd Wr : BitVec 64 → Prop}
-    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) {p : Nat} (hp : Placed code p)
+    (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s) {p : Nat} (hp : Placed code p)
     (hA : At2 p m0 fsz Out H A P g st) (hin : A.In Rd Wr g)
     (hi : A.i = loopOff) {π : List Nat} (hok : renOk π A.S (startA 0) = true)
     (hrc : RcOk 22 (renEnv (A.envAt p g st.data) π (startA 0).roRegions))
@@ -378,7 +378,7 @@ theorem loop_edge {tr : MachineState → (MachineState → Prop) → Prop} {Rd W
   obtain ⟨d, pc⟩ := st
   have hpc : pc = Host.addrOf (p + loopOff) := hi ▸ hA.pc
   subst hpc
-  exact ((permute_spec hp hwf' hrc hm' hpar).accMono hR hW).of_imp hlift
+  exact ((permute_spec hp hwf' hrc hm' hpar).accMono hR hW).of_lift hlift
 
 end
 

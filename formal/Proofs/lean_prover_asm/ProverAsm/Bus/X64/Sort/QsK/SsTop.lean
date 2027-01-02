@@ -61,7 +61,7 @@ theorem sp_stack {m0 : MachineData} {S : Nat} (hS : 824 ≤ S) (hS0 : S ≤ (rsp
 /-! ## Conditions on the length -/
 
 section
-variable [Kraken.Labels] {E : Env} {n : Nat}
+variable [Host] {E : Env} {n : Nat}
 
 theorem ev_ultL (h21 : E.vars 21 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) (c : Nat) (hc : c < 2 ^ 64) :
     (SBool.cmp .ult .W64 (.var 21) (.lit c)).eval E = decide (n < c) := by

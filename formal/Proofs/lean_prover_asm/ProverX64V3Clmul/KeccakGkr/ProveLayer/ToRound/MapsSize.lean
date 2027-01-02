@@ -53,15 +53,16 @@ structure SizesAt [Host] (k : Nat) (rt : Runtime) (S : Nat) (a : LayerArgs) (d :
   sk : SkHeld a d m0 P x st.data
   new : NewHeld a m0 (p3 P B V C) x.s st.data
   sizes : SizeHeld a m0 st.data
+  scratch : FW m0 st.data 1824 (reg m0 .rcx).toNat
 
 end
 
 public section
 
 section
-variable [Kraken.Labels] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {m : MachineData}
+variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState} {m : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem scr_mem : (c.scr, 48) ∈ c.rs := List.mem_cons_of_mem _ (List.mem_cons_self ..)
 
 /-- **The caller's `Scratch` keeps its bytes** along the run. -/
@@ -100,7 +101,7 @@ theorem LRun.scr_word (he : LEntry c) (h : LRun c lines bl sp pf pv σ m) {o v :
     rw [Prove.add_add_ofNat]
     exact LRun.scr_same he h (inRange_of_lt _ (by omega))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The low byte of a word. -/
 theorem word_low {dm : DataMem} {p : BitVec 64} {v : Nat} (h : WordAt dm p 8 v) : WordAt dm p 1 (v % 256) := by
   have h0 := WordAt.byte h (i := 0) (by decide)
@@ -116,7 +117,7 @@ theorem word_low {dm : DataMem} {p : BitVec 64} {v : Nat} (h : WordAt dm p 8 v) 
 end
 
 /-- `SkHeld` where the byte at `1392` is written again. -/
-theorem SkHeld.toN [Kraken.Labels] {a : LayerArgs} {d : Nat} {m0 m m' : MachineData} {P : Ptrs2} {x : LayerState} (H : SkHeld a d m0 P x m)
+theorem SkHeld.toN [Host] {a : LayerArgs} {d : Nat} {m0 m m' : MachineData} {P : Ptrs2} {x : LayerState} (H : SkHeld a d m0 P x m)
     (hd : Same (FrB m0 (words0R ++ words1R ++ words3R ++ fieldR ++ [(1888, 1912), (1112, 1120), (1104, 1112), (1056, 1064), (1872, 1880)])) m.dmem m'.dmem) (hn : WordAt m'.dmem (lf m0 1392) 1 (packLog a.steps + 4))
     (ho : Same (BlB (P.blocks a.claim.point.length)) m.dmem m'.dmem) : SkHeld a d m0 P x m' := by
   refine H.to (fun q hq ↦ ?_) ho
@@ -226,7 +227,7 @@ theorem RoundAt.sizes (hp : NativeRustcX64.Placed code k) (he : LEntry (a.call r
   refine cont s3 ⟨⟨_, A3⟩, (W3.regs (.rdi, .ptr 0 49872) (by simp [toMB])).trans (ev_ptr0 (c := a.call rt S m0) 49872), (W3.regs (.rsi, fL 1440) (by simp [toMB])).trans (fe (c := a.call rt S m0) sk2.words3.point),
     (W3.regs (.rdx, fL 1448) (by simp [toMB])).trans (fe' (c := a.call rt S m0) sk2.words3.nRs), (W3.regs (.r14, .reg .r14) (by simp [toMB])).trans e14,
     sk2.toN (E3.fr (by decide)) (by have := word_low wl; rwa [Nat.mod_eq_of_lt (show packLog a.steps + 4 < 256 by omega)] at this) (E3.bls sub), (H.new.eff E2 (by decide) sub3).eff E3 (by decide) sub3,
-    ⟨?_, ⟨?_, ?_⟩, ?_, ?_, wl, ?_, ?_⟩⟩
+    ⟨?_, ⟨?_, ?_⟩, ?_, ?_, wl, ?_, ?_⟩, fwSame (E3.fr (R := [(1824, 1832)]) (by decide)) (by decide) (fwSame (E2.fr (R := [(1824, 1832)]) (by decide)) (by decide) H.early.scratch)⟩
   · exact fwSame (E3.fr (R := [(640, 648)]) (by decide)) (by decide) (WordAt.of_agree w640 fun i _ ↦ hm2 _)
   · exact wd (y := .load 1 8 8) (by simp [toMB]) (BitVec.isLt _) (ld k8)
   · exact wd (y := tabS) (by simp [toMB]) (by show 4800 * 2 ^ (packLog a.steps - 3) < _; omega) htab

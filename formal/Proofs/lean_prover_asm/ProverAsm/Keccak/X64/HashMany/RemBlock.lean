@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Keccak.X64.HashMany.RemHead
 public meta import ProverAsm.Keccak.X64.HashMany.RemHead
+import ProverAsm.Heavy
 
 /-!
 # The remainder's whole-block loop
@@ -56,7 +57,7 @@ def preSt (m0 : MachineData) (i b : Nat) : LeanVM.Semantics.KeccakState :=
   xorRate (remSt m0 i b) (blockOf (input (dataB m0) (lenN m0) i) (b * rate))
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The loop's facts across its call: the aligned frame and the return address's slot below it,
 input `i`, `out` the digests before it, block `b` and its base (ghost 73). -/
@@ -92,37 +93,37 @@ sym_walk wKC := run code (jumpTable code) [] kP.i kP.S
 set_option maxHeartbeats 0 in
 sym_walk wKB := run code (jumpTable code) [1964, 1880] kC.i kC.S
 
-theorem bk_ok : edgeOk2 σbk bC kP 10 wBK.S0 [(9, 0, 3136)] = true := by decide +kernel
+theorem bk_ok : edgeOk2 σbk bC kP 10 wBK.S0 [(9, 0, 3136)] = true := by heavy_decide
 
 theorem kc_ok : callOk2 [] [] resL kP kC 11 wKC.S0 [(10, 0, 8)] [(9, 1472, 1672)] [] = true := by
-  decide +kernel
+  heavy_decide
 
-theorem kb_ok : edgeOk2 σkb kC bC 10 wKB.S0 [] = true := by decide +kernel
+theorem kb_ok : edgeOk2 σkb kC bC 10 wKB.S0 [] = true := by heavy_decide
 
-theorem kt_ok : edgeOk2 [] kC tC 10 wKB.S0 [] = true := by decide +kernel
+theorem kt_ok : edgeOk2 [] kC tC 10 wKB.S0 [] = true := by heavy_decide
 
 theorem sv_bk_ne : ∀ j < 125, (j < 64 ∨ (64 < j ∧ j < 100) ∨ 117 ≤ j) → sv σbk j = .var j := by
-  decide +kernel
+  heavy_decide
 
-theorem sv_bk_64 : sv σbk 64 = .bin .sub .W64 (.var 40) (.lit 8) := by decide +kernel
+theorem sv_bk_64 : sv σbk 64 = .bin .sub .W64 (.var 40) (.lit 8) := by heavy_decide
 
 theorem sv_bk_lane : ∀ q < 17,
-    sv σbk (100 + q) = .bin .xor .W64 (.var (100 + q)) (.load 10 (8 * q) 8) := by decide +kernel
+    sv σbk (100 + q) = .bin .xor .W64 (.var (100 + q)) (.load 10 (8 * q) 8) := by heavy_decide
 
-theorem sv_kb_ne : ∀ j < 125, j ≠ 72 → j ≠ 73 → sv σkb j = .var j := by decide +kernel
+theorem sv_kb_ne : ∀ j < 125, j ≠ 72 → j ≠ 73 → sv σkb j = .var j := by heavy_decide
 
 theorem sv_kb : sv σkb 72 = .bin .add .W64 (.lit 136) (.var 72) ∧
-    sv σkb 73 = .bin .add .W64 (.lit 136) (.var 73) := by decide +kernel
+    sv σkb 73 = .bin .add .W64 (.lit 136) (.var 73) := by heavy_decide
 
 theorem find_resL_lane : ∀ q < 25,
-    resL.find? (fun p => p.2.2 == 100 + q) = some (9, 1472 + 8 * q, 100 + q) := by decide +kernel
+    resL.find? (fun p => p.2.2 == 100 + q) = some (9, 1472 + 8 * q, 100 + q) := by heavy_decide
 
 
 theorem kc_regs : wKC.S0.reg .rdi = some (.ptr 9 1472) ∧ wKC.S0.reg .rsp = some (.ptr 9 (-8)) := by
-  decide +kernel
+  heavy_decide
 
 theorem bC_dirty : ∀ q ∈ bC.dirty, q.1 ≠ 10 ∧ q.1 ∉ bC.ro ∧ q.2.2 ≤ sizeAt bC.toCut q.1 := by
-  decide +kernel
+  heavy_decide
 
 /-! ## The model and the lanes' bytes -/
 
@@ -135,7 +136,7 @@ theorem find_resL_none {j : Nat} (hj : j < 100 ∨ 125 ≤ j) :
   simp only [beq_iff_eq]
   omega
 
-theorem gC_lane [Kraken.Labels] {E : Env} {d : MachineData} {q : Nat} (hq : q < 25) :
+theorem gC_lane [Host] {E : Env} {d : MachineData} {q : Nat} (hq : q < 25) :
     gC [] [] resL E d (100 + q) = word d.dmem (E.base 9 + BitVec.ofNat 64 (1472 + 8 * q)) := by
   simp only [gC, List.find?_nil, find_resL_lane q hq]
 

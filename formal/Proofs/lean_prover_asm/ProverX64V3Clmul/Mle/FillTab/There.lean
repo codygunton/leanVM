@@ -20,7 +20,7 @@ open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X
 
 public section
 
-variable [Kraken.Labels] {X : Disp} {σ σ' : RtState} {lines lines' : Nat → BitVec 64 × Nat} {rt : Runtime} {S : Nat} {m : MachineData}
+variable [Host] {X : Disp} {σ σ' : RtState} {lines lines' : Nat → BitVec 64 × Nat} {rt : Runtime} {S : Nat} {m : MachineData}
   {d : DataMem} {q vt : BitVec 64}
 
 /-- The bytes of a dispatch's pool and its threads are shared bytes. -/

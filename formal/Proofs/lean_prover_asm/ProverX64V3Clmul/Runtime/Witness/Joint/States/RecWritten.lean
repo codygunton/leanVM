@@ -51,6 +51,7 @@ def writtenB (x : In) : List (List UInt8) := [(groupWords (ra x) qs3).flatMap K.
 def mW (d : DataMem) : MachineData where
   regs := { rsp := 0x212FE180, rbp := 3, r14 := 192, r12 := 0 }
   dmem := d
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 end
 
@@ -72,7 +73,7 @@ theorem writtenB_len : (writtenB x).map List.length = writtenK.big.map (·.2) :=
   rfl
 
 section
-variable [Kraken.Labels] [End] {G C : Label → Nat} {σ σ' : RtState} {d d' : DataMem} {S : Nat} {M : MidData} {bs : List (List UInt8)} {m : MachineData}
+variable [Host] [End] {G C : Label → Nat} {σ σ' : RtState} {d d' : DataMem} {S : Nat} {M : MidData} {bs : List (List UInt8)} {m : MachineData}
 
 /-- The positions' and the rows' `Vec`s, and the words that the cuts share, at any state that has them. -/
 theorem mid_lists (hK : M.Ok) (hd' : ∀ e ∈ M.es bs, HoldsAt d' e.1 e.2.2) (hm : m.dmem = d') (hf : ∀ p ∈ openW, p ∈ M.frame) (hw : ∀ p ∈ listW, p ∈ M.words)

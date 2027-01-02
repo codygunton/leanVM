@@ -86,7 +86,7 @@ theorem shr_val (x y : BitVec 64) : (BinOp.apply .shr .W64 x y).toNat = x.toNat 
   simp only [BinOp.apply, low_W64, ext_W64]
   exact (BitVec.toNat_ushiftRight ..).trans (Nat.shiftRight_eq_div_pow ..)
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem big94_eval : big94.eval env = decide (17 ≤ (env.vars 94).toNat) := by
   show (!CmpOp.apply .ult .W64 (env.vars 94) (BitVec.ofNat 64 17)) = _

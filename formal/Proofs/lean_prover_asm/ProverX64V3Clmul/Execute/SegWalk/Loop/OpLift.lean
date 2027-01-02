@@ -131,9 +131,9 @@ theorem keepOffs_ok :
   decide
 
 section
-variable [Kraken.Labels] {c : Ctx}
+variable [Host] {c : Ctx}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A `KeepB` byte is in one of `keepOffs`' ranges. -/
 theorem keepB_offs {p : BitVec 64} (h : KeepB c p) :
     ∃ r ∈ keepOffs, InRange (c.slot r.1) r.2 p := by
@@ -151,7 +151,7 @@ theorem keepB_offs {p : BitVec 64} (h : KeepB c p) :
   · exact ⟨(524, 4), hm (by simp), h⟩
   · exact ⟨(1384, 8), hm (by simp), h⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A `KeepB` byte is in `keepOffs`' range `r`, as numbers. -/
 theorem keepB_range (hnw : NoWrap (c.R - 8#64) frameRegBytes) {p : BitVec 64} (h : KeepB c p) :
     ∃ r ∈ keepOffs, (c.R - 8#64).toNat + (r.1 + 8) ≤ p.toNat ∧
@@ -161,7 +161,7 @@ theorem keepB_range (hnw : NoWrap (c.R - 8#64) frameRegBytes) {p : BitVec 64} (h
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
   exact ⟨r, hr, slot_range hnw hok.1 hok.2 hp⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A `KeepB` byte is the frame's.** -/
 theorem keepB_inFrame (hnw : NoWrap (c.R - 8#64) frameRegBytes) {p : BitVec 64} (h : KeepB c p) :
     c.inFrame p := by
@@ -174,7 +174,7 @@ theorem keepB_inFrame (hnw : NoWrap (c.R - 8#64) frameRegBytes) {p : BitVec 64} 
   rw [ProverX64V3Clmul.Runtime.inRange_iff hnw']
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **Ranges `l` that `FwFreeIn keeps` passes miss `keeps`' ranges** inside the frame. -/
 theorem scratch_miss {keeps l : List (Nat × Nat)} (hl : FwFreeIn keeps l = true)
     (hnw : NoWrap (c.R - 8#64) frameRegBytes) {p : BitVec 64} {r : Nat × Nat} (hr : r ∈ keeps)
@@ -188,7 +188,7 @@ theorem scratch_miss {keeps l : List (Nat × Nat)} (hl : FwFreeIn keeps l = true
   have := hq3 r hr
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A byte of slot `o`'s `n` bytes, as numbers**: region `0`'s offsets `[o + 8, o + 8 + n)`
 (`slot_range`'s converse). -/
 theorem slot_of_range (hnw : NoWrap (c.R - 8#64) frameRegBytes) {o n : Nat}
@@ -204,7 +204,7 @@ theorem slot_of_range (hnw : NoWrap (c.R - 8#64) frameRegBytes) {o n : Nat}
   rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hta]; omega), hta]
   exact ⟨h1, h2⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A handler's frame writes miss the ranges `keeps`**, given `FwFreeIn`: a byte the handler
 writes (`frameW` over a context at RSP `R`) is in no range `r` of `keeps` inside the frame. -/
 theorem frameW_miss {oc : OpCtx} (hR : oc.R = c.R) {keeps l : List (Nat × Nat)}
@@ -224,7 +224,7 @@ theorem frameW_miss {oc : OpCtx} (hR : oc.R = c.R) {keeps l : List (Nat × Nat)}
     omega
   · exact scratch_miss hl hnw hr hr1 hr2 hp hq hw
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **Scratch that `FwFree` passes misses `KeepB`.** -/
 theorem keepB_scratch {sc : List (Nat × Nat)} (hsc : FwFree sc = true)
     (hnw : NoWrap (c.R - 8#64) frameRegBytes) {p : BitVec 64} (hk : KeepB c p) :
@@ -234,7 +234,7 @@ theorem keepB_scratch {sc : List (Nat × Nat)} (hsc : FwFree sc = true)
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
   exact scratch_miss hsc hnw hr hok.1 hok.2 hp hq hw
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A handler's frame writes miss `KeepB`**, given `FwFree`. -/
 theorem frameW_free {s : LS} {m : MachineData} {l : List (Nat × Nat)} (hl : FwFree l = true)
     (hnw : NoWrap (c.R - 8#64) frameRegBytes) {p : BitVec 64} (hw : frameW (c.opc s m) l p)
@@ -244,7 +244,7 @@ theorem frameW_free {s : LS} {m : MachineData} {l : List (Nat × Nat)} (hl : FwF
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
   exact frameW_miss rfl hl hnw hw hr hok.1 hok.2 hp
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **`fp`'s bytes (`124`) are none of the other bytes the loop keeps** (`keepOffsN`). -/
 theorem keepN_fp (hnw : NoWrap (c.R - 8#64) frameRegBytes) {p : BitVec 64}
     (hk : slotBytes c p ∨ InRange (c.slot 524) 4 p ∨ InRange (c.slot 1384) 8 p)

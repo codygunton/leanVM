@@ -97,15 +97,16 @@ def argsT : TableArgs := ⟨(List.range 6).map tabT, (List.range 6).map bufsT, L
 def mTab (d : DataMem) : MachineData where
   regs := { rsp := 0x20200008, rdi := 0x20001000, rsi := 0x10000570, rdx := 0x100007C0, rcx := 4, r8 := 0x20004000 }
   dmem := d
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 /-- What no code writes, as `TablePre` lists it. -/
 abbrev roT [Kraken.Labels] : List (BitVec 64 × Nat) :=
   tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++ tableRegions tableRodata ++ vtableRegions (dispatchVtables (tableVtables ++ fillEqVtables)) ++
     [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]
 
-theorem blocks_eq : blocksAt bump0 sizesT = blocksT := by decide +kernel
+theorem blocks_eq : blocksAt bump0 sizesT = blocksT := by heavy_decide
 
-theorem ents_ok : (∀ e ∈ esT, e.2.2.length = e.2.1) ∧ Commit.LayOk (esT.map fun e ↦ (e.1, e.2.1)) := by decide +kernel
+theorem ents_ok : (∀ e ∈ esT, e.2.2.length = e.2.1) ∧ Commit.LayOk (esT.map fun e ↦ (e.1, e.2.1)) := by heavy_decide
 
 theorem ents_place : ∀ e ∈ esT, (0x20000000 ≤ e.1.toNat ∧ e.1.toNat + e.2.1 ≤ 0x28000000) ∨ ∃ b ∈ blocksT, Within (e.1, e.2.1) b := by
   unfold Within
@@ -126,7 +127,7 @@ theorem stack_tab {S : Nat} {d : DataMem} (hS : S ≤ 0x100008) : StackAt (mTab 
 theorem tab_addr : ∀ i < 6, (HdrOk 2 (coT i) 2 ∧ HdrOk 1 (prT i) 1) ∧ (off (atT i) 0x200 ≠ 0 ∧ (off (atT i) 0x200).toNat % 8 = 0) ∧
     (off (atT i) 0x300 ≠ 0 ∧ (off (atT i) 0x300).toNat % 8 = 0) ∧ (off (atT i) 0x400 ≠ 0 ∧ (off (atT i) 0x400).toNat % 8 = 0) ∧ (off (atT i) 0x400).toNat + 128 ≤ 2 ^ 64 ∧
     (coT i).toNat + 48 ≤ 2 ^ 64 ∧ (off (atT i) 0x300).toNat + 128 ≤ 2 ^ 64 ∧ (off (atT i) 0x200).toNat + 32 ≤ 2 ^ 64 ∧ (prT i).toNat + 40 ≤ 2 ^ 64 := by
-  decide +kernel
+  heavy_decide
 
 theorem tableTables_mem : ∀ t ∈ tableRodata, t ∈ proveImageAll.tables := fun t ht => by
   refine List.mem_append_right _ ?_
@@ -134,7 +135,7 @@ theorem tableTables_mem : ∀ t ∈ tableRodata, t ∈ proveImageAll.tables := f
   simp only [List.mem_append]
   simp only [ht, true_or, or_true]
 
-theorem tableSlots : ∀ v ∈ tableVtables ++ fillEqVtables, (v.1, vtableCall, v.2) ∈ proveImageAll.slots := by decide +kernel
+theorem tableSlots : ∀ v ∈ tableVtables ++ fillEqVtables, (v.1, vtableCall, v.2) ∈ proveImageAll.slots := by heavy_decide
 
 theorem tab_shape : ∀ t ∈ argsT.ts, t.tau ≤ 61 ∧ t.coeffs.length = t.cols.length ∧ (∀ c ∈ t.cols, c.length = 2 ^ t.tau) ∧
     ∀ p ∈ t.prods, p.1 < t.coeffs.length ∧ p.2.1 < t.coeffs.length := fun t ht => by
@@ -153,7 +154,7 @@ theorem tab_cols : ∀ t ∈ argsT.ts, t.cols ≠ [] ∧ t.cols.length < 2 ^ 52 
 theorem tab_n : argsT.n = 4 := rfl
 
 section
-variable [Kraken.Labels] {G C : Label → Nat} {S : Nat} {σ : RtState} {d : DataMem}
+variable [Host] {G C : Label → Nat} {S : Nat} {σ : RtState} {d : DataMem}
 
 theorem tab_still (hF : HostFacts G C) : ∀ r ∈ roT, Read r := fun r h => by
   rcases List.mem_append.mp h with h | h
@@ -173,12 +174,12 @@ section
 variable (hd : ∀ e ∈ esT, HoldsAt d e.1 e.2.2)
 include hd
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem word_tab {a : BitVec 64} {v : Nat} (h : (a, 8, Commit.w v) ∈ esT) (hv : v < 2 ^ 64) : ProverAsm.Runtime.WordAt d a 8 v := by
   have := ProverAsm.Witness.TranscriptTier.wordAt8 (w := UInt64.ofNat v) (hd _ h)
   rwa [UInt64.toNat_ofNat', Nat.mod_eq_of_lt hv] at this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Table `i`'s input, with its data. -/
 theorem input_tab {i : Nat} (hi : i < 6) : TableInputAt d (off inA (tableInputBytes * i)) (bufsT i) (tabT i) := by
   obtain ⟨⟨h1, h2⟩, ⟨s0, s8⟩, ⟨c0, c8⟩, ⟨d0, d8⟩, n4, n0, n3, n2, n1⟩ := tab_addr i hi
@@ -346,7 +347,7 @@ theorem table_two : ∃ (_ : End) (k : Nat) (σ : RtState) (d : DataMem), HoleOf
   have hU : ∀ q, InHole q → 0x40001000 ≤ q.toNat := fun q hq => Nat.le_trans (by decide) hq.1
   have hinv : holeLib.Inv (σ.addOwn InHole) d := ⟨σ, rfl, ⟨_, hi⟩, fun q hq => H.none (hU q hq)⟩
   exact ⟨inferInstance, k, σ.addOwn InHole, d, holeOff_lib, hC, hk, by decide, tab_n,
-    table_pre_two (H.addOwn hU) hd hinv hostFacts2 ColdFill.threads2 (by decide), tb_eq.symm, show 2 < 2 ^ 56 by decide, show 56 < 2 ^ 32 by decide, by decide +kernel, by decide +kernel⟩
+    table_pre_two (H.addOwn hU) hd hinv hostFacts2 ColdFill.threads2 (by decide), tb_eq.symm, show 2 < 2 ^ 56 by decide, show 56 < 2 ^ 32 by decide, by decide +kernel, by decide +kernel, fun q hq => by rw [show (mTab d).dmem.get? q = none from H.none (hU q hq)]; rfl⟩
 
 /-- **So each row of `table_sumcheck::prove` says something there**: from this state the run comes to the row's cut, or an allocation was refused. With `need a` as `r < a.n` it is each of the four rounds. -/
 theorem table_two_runs : ∃ (_ : End) (k : Nat) (σ : RtState) (d : DataMem), ∀ need Cut, FromTable holeLib holeLib.budget workerStack tbP cellW scT.off need Cut → need argsT →

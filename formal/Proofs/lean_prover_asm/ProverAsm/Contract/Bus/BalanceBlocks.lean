@@ -46,7 +46,7 @@ transcript's block after the call or a worker's new scratch line; the proof's 12
 
 A block may be equal to one that was live before, when that is one of the call's freed blocks: an old scratch line or
 the old proof block. -/
-structure BalanceBlocks [Kraken.Labels] (S : Nat) (σ σ' : RtState) (T : Nat) (sc : Scratches) (ps : BitVec 64)
+structure BalanceBlocks [Host] (S : Nat) (σ σ' : RtState) (T : Nat) (sc : Scratches) (ps : BitVec 64)
     (t : PsArgs) (a : BitVec 64) (bp : BusProof) (m m' : MachineData) : Prop where
   apart : (busProofBlocks m'.dmem a bp).Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2
   live : ∀ b ∈ busProofBlocks m'.dmem a bp, b ∈ σ'.live

@@ -58,28 +58,29 @@ section
 variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {rw W : List (BitVec 64 × Nat)}
   {m0 : MachineData} {lines' : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {k : Nat} {s0 st : MachineState} {R : MachineState → Prop}
 
-/-- **A walk of the stretch.** -/
-theorem go (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) (hpl : Placed peCode k) (h : KeptAt rt S σ T pool wp tb cell sc 2936 blocks W m0 σ' lines' own st.data) {js : List (Nat × Nat)} {cs : List Nat} {i ret : Nat}
+/-- **A walk of the stretch**, from a template with the facts `bd` besides, such as the alignment of a constant. -/
+theorem goB (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) (hpl : Placed peCode k) (h : KeptAt rt S σ T pool wp tb cell sc 2936 blocks W m0 σ' lines' own st.data) {js : List (Nat × Nat)} {cs : List Nat} {i ret : Nat}
     {regs : List (Reg64 × Sym)} {words : List Write} {rs : List (Nat × Nat)} {ro : List Nat} {labels : List (Label × Nat)} {vregs : List (RegMm × List Sym)} {al : List Nat} {aliases : List (Sym × Nat × Int)} {es : List Exp}
-    (hw : walkOkJ js cs (tm i ret regs words rs ro labels vregs al aliases) es = true) (vs : List (BitVec 64)) (n : Nat) (hl : limOk n es = true) (hal : (al.all fun o ↦ Nat.beq (o % 16) 0 && Nat.blt o 2888) = true)
+    {bd : List (Sym × Nat)} (hw : walkOkJ js cs (tmB bd i ret regs words rs ro labels vregs al aliases) es = true) (vs : List (BitVec 64)) (n : Nat) (hl : limOk n es = true) (hal : (al.all fun o ↦ Nat.beq (o % 16) 0 && Nat.blt o 2888) = true)
     (hpc : st.pc = Host.addrOf (k + i)) (hr : ∀ r ∈ extra m0 vs rs, Seen S m0 st.data.dmem r) (hp : (extra m0 vs rs).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2)
     (h1 : n = 0 ∨ ∃ r, (extra m0 vs rs)[0]? = some r ∧ n ≤ r.2 ∧ ∀ q, InRange r.1 r.2 q → InRegions own q) (hs : Reaches s0 st)
-    (hregs : AllOf (fun r ↦ reg st.data r.1 = r.2.eval ((tm i ret regs words rs ro labels vregs al aliases).envAt k (ghosts m0 vs) st.data)) regs)
-    (hwords : AllOf (fun w ↦ WordAt st.data.dmem (place m0 ((tm i ret regs words rs ro labels vregs al aliases).envAt k (ghosts m0 vs) st.data) w) w.n
-      (w.v.eval ((tm i ret regs words rs ro labels vregs al aliases).envAt k (ghosts m0 vs) st.data)).toNat) words) (h8 : (words.all fun w ↦ !Nat.beq w.r 0 || Nat.ble 8 w.off) = true)
-    (hlab : AllOf (fun p ↦ ((tm i ret regs words rs ro labels vregs al aliases).envAt k (ghosts m0 vs) st.data).base p.2 = (Kraken.Labels.label! p.1).toBitVec) labels)
-    (hali : AllOf (fun p ↦ p.1.eval ((tm i ret regs words rs ro labels vregs al aliases).envAt k (ghosts m0 vs) st.data) =
-      ((tm i ret regs words rs ro labels vregs al aliases).envAt k (ghosts m0 vs) st.data).base p.2.1 + BitVec.ofInt 64 p.2.2) aliases)
-    (hv : AllOf (fun p ↦ VecOk ((tm i ret regs words rs ro labels vregs al aliases).envAt k (ghosts m0 vs) st.data) p.2 (st.data.zmms.get512 p.1)) vregs)
-    (hret : AllOf (fun e ↦ e.stop.RetOk ((tm i ret regs words rs ro labels vregs al aliases).envAt k (ghosts m0 vs) st.data) k) es) (h8' : (es.all fun e ↦ e.words.all fun w ↦ !Nat.beq w.r 0 || Nat.ble 8 w.off) = true)
-    (cont : AllOf (fun e ↦ ∀ st', Got S m0 (extra m0 vs rs) ((tm i ret regs words rs ro labels vregs al aliases).envAt k (ghosts m0 vs) st.data) k e st.data.dmem s0 st' →
+    (hregs : AllOf (fun r ↦ reg st.data r.1 = r.2.eval ((tmB bd i ret regs words rs ro labels vregs al aliases).envAt k (ghosts m0 vs) st.data)) regs)
+    (hwords : AllOf (fun w ↦ WordAt st.data.dmem (place m0 ((tmB bd i ret regs words rs ro labels vregs al aliases).envAt k (ghosts m0 vs) st.data) w) w.n
+      (w.v.eval ((tmB bd i ret regs words rs ro labels vregs al aliases).envAt k (ghosts m0 vs) st.data)).toNat) words) (h8 : (words.all fun w ↦ !Nat.beq w.r 0 || Nat.ble 8 w.off) = true)
+    (hlab : AllOf (fun p ↦ ((tmB bd i ret regs words rs ro labels vregs al aliases).envAt k (ghosts m0 vs) st.data).base p.2 = (Kraken.Labels.label! p.1).toBitVec) labels)
+    (hali : AllOf (fun p ↦ p.1.eval ((tmB bd i ret regs words rs ro labels vregs al aliases).envAt k (ghosts m0 vs) st.data) =
+      ((tmB bd i ret regs words rs ro labels vregs al aliases).envAt k (ghosts m0 vs) st.data).base p.2.1 + BitVec.ofInt 64 p.2.2) aliases)
+    (hbd : ∀ p ∈ bd, (p.1.eval ((tmB bd i ret regs words rs ro labels vregs al aliases).envAt k (ghosts m0 vs) st.data)).toNat < p.2)
+    (hv : AllOf (fun p ↦ VecOk ((tmB bd i ret regs words rs ro labels vregs al aliases).envAt k (ghosts m0 vs) st.data) p.2 (st.data.zmms.get512 p.1)) vregs)
+    (hret : AllOf (fun e ↦ e.stop.RetOk ((tmB bd i ret regs words rs ro labels vregs al aliases).envAt k (ghosts m0 vs) st.data) k) es) (h8' : (es.all fun e ↦ e.words.all fun w ↦ !Nat.beq w.r 0 || Nat.ble 8 w.off) = true)
+    (cont : AllOf (fun e ↦ ∀ st', Got S m0 (extra m0 vs rs) ((tmB bd i ret regs words rs ro labels vregs al aliases).envAt k (ghosts m0 vs) st.data) k e st.data.dmem s0 st' →
       KeptAt rt S σ T pool wp tb cell sc (2944 - e.o) blocks W m0 σ' lines' own st'.data → Eventually (step1 Host.exe) R st') es) : Eventually (step1 Host.exe) R st := by
   unfold walkOkJ at hw
   split at hw
   swap
   · cases hw
   rename_i lv hrun
-  generalize hA : tm i ret regs words rs ro labels vregs al aliases = A at *
+  generalize hA : tmB bd i ret regs words rs ro labels vregs al aliases = A at *
   have hrs : A.regions (ghosts m0 vs) = frameReg m0 :: extra m0 vs rs := by subst hA; rfl
   have hb0 : (A.envAt k (ghosts m0 vs) st.data).base 0 = frameBase m0 := by subst hA; rfl
   have hplace : ∀ w : Write, (!Nat.beq w.r 0 || Nat.ble 8 w.off) = true → place m0 (A.envAt k (ghosts m0 vs) st.data) w = (A.envAt k (ghosts m0 vs) st.data).base w.r + BitVec.ofNat 64 w.off := fun w hw ↦ by
@@ -110,8 +111,10 @@ theorem go (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) (hpl : Placed 
     exact mem_of_allOf hali (this ▸ hp')
   · have : A.vregs = vregs := by subst hA; rfl
     exact mem_of_allOf hv (this ▸ hp')
-  · have : A.bounds = al.map fun o ↦ alignFactAt 0 (o + 8) 16 := by subst hA; rfl
+  · have : A.bounds = bd ++ al.map fun o ↦ alignFactAt 0 (o + 8) 16 := by subst hA; rfl
     rw [this] at hp'
+    rcases List.mem_append.mp hp' with hp' | hp'
+    · exact hbd p hp'
     obtain ⟨o, ho, rfl⟩ := List.mem_map.mp hp'
     have := List.all_eq_true.mp hal o ho
     simp only [Bool.and_eq_true, Nat.beq_eq, Nat.blt_eq] at this
@@ -150,6 +153,24 @@ theorem go (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) (hpl : Placed 
       · exact absurd h.1 hne
       · rw [e1, reg1] at hb
         exact hx p hp e1 b n' hb
+
+/-- **A walk of the stretch.** -/
+theorem go (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) (hpl : Placed peCode k) (h : KeptAt rt S σ T pool wp tb cell sc 2936 blocks W m0 σ' lines' own st.data) {js : List (Nat × Nat)} {cs : List Nat} {i ret : Nat}
+    {regs : List (Reg64 × Sym)} {words : List Write} {rs : List (Nat × Nat)} {ro : List Nat} {labels : List (Label × Nat)} {vregs : List (RegMm × List Sym)} {al : List Nat} {aliases : List (Sym × Nat × Int)} {es : List Exp}
+    (hw : walkOkJ js cs (tm i ret regs words rs ro labels vregs al aliases) es = true) (vs : List (BitVec 64)) (n : Nat) (hl : limOk n es = true) (hal : (al.all fun o ↦ Nat.beq (o % 16) 0 && Nat.blt o 2888) = true)
+    (hpc : st.pc = Host.addrOf (k + i)) (hr : ∀ r ∈ extra m0 vs rs, Seen S m0 st.data.dmem r) (hp : (extra m0 vs rs).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2)
+    (h1 : n = 0 ∨ ∃ r, (extra m0 vs rs)[0]? = some r ∧ n ≤ r.2 ∧ ∀ q, InRange r.1 r.2 q → InRegions own q) (hs : Reaches s0 st)
+    (hregs : AllOf (fun r ↦ reg st.data r.1 = r.2.eval ((tm i ret regs words rs ro labels vregs al aliases).envAt k (ghosts m0 vs) st.data)) regs)
+    (hwords : AllOf (fun w ↦ WordAt st.data.dmem (place m0 ((tm i ret regs words rs ro labels vregs al aliases).envAt k (ghosts m0 vs) st.data) w) w.n
+      (w.v.eval ((tm i ret regs words rs ro labels vregs al aliases).envAt k (ghosts m0 vs) st.data)).toNat) words) (h8 : (words.all fun w ↦ !Nat.beq w.r 0 || Nat.ble 8 w.off) = true)
+    (hlab : AllOf (fun p ↦ ((tm i ret regs words rs ro labels vregs al aliases).envAt k (ghosts m0 vs) st.data).base p.2 = (Kraken.Labels.label! p.1).toBitVec) labels)
+    (hali : AllOf (fun p ↦ p.1.eval ((tm i ret regs words rs ro labels vregs al aliases).envAt k (ghosts m0 vs) st.data) =
+      ((tm i ret regs words rs ro labels vregs al aliases).envAt k (ghosts m0 vs) st.data).base p.2.1 + BitVec.ofInt 64 p.2.2) aliases)
+    (hv : AllOf (fun p ↦ VecOk ((tm i ret regs words rs ro labels vregs al aliases).envAt k (ghosts m0 vs) st.data) p.2 (st.data.zmms.get512 p.1)) vregs)
+    (hret : AllOf (fun e ↦ e.stop.RetOk ((tm i ret regs words rs ro labels vregs al aliases).envAt k (ghosts m0 vs) st.data) k) es) (h8' : (es.all fun e ↦ e.words.all fun w ↦ !Nat.beq w.r 0 || Nat.ble 8 w.off) = true)
+    (cont : AllOf (fun e ↦ ∀ st', Got S m0 (extra m0 vs rs) ((tm i ret regs words rs ro labels vregs al aliases).envAt k (ghosts m0 vs) st.data) k e st.data.dmem s0 st' →
+      KeptAt rt S σ T pool wp tb cell sc (2944 - e.o) blocks W m0 σ' lines' own st'.data → Eventually (step1 Host.exe) R st') es) : Eventually (step1 Host.exe) R st := 
+  goB H hpl h (bd := []) hw vs n hl hal hpc hr hp h1 hs hregs hwords h8 hlab hali (fun _ hp ↦ absurd hp List.not_mem_nil) hv hret h8' cont
 
 end
 

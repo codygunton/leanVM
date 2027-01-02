@@ -38,7 +38,7 @@ end
 
 public section
 
-theorem shr1_ofNat [Kraken.Labels] {c : Nat} (h : c < 2 ^ 64) :
+theorem shr1_ofNat [Host] {c : Nat} (h : c < 2 ^ 64) :
     BinOp.apply .shr .W64 (BitVec.ofNat 64 c) (BitVec.ofNat 64 1) = BitVec.ofNat 64 (c / 2) := by
   simp only [BinOp.apply, low_W64, ext_W64, FillDbl.shiftCount_ofNat (show 1 < 64 by omega)]
   apply BitVec.eq_of_toNat_eq

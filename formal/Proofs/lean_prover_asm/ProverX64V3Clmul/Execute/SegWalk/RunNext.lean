@@ -16,7 +16,7 @@ open ProverX64V3Clmul.Execute.SegRun ProverX64V3Clmul.Hints
 
 public section
 
-variable [Kraken.Labels] {E : RunCfg} {z z' : HCtx}
+variable [Host] {E : RunCfg} {z z' : HCtx}
 
 /-- **The next handler's bytes are the run's** (see the module's docstring). -/
 theorem HIn.next (h : HIn E z) (hrt : z'.rt = z.rt) (hS : z'.S = z.S) (hsa : z'.sa = z.sa) (hpg : z'.pg = z.pg) (hpt : z'.pgt = z.pgt) (hga : z'.ga = z.ga)

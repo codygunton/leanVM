@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Runtime.X64.AllocStop
 public import ProverAsm.Bus.X64.LayoutTables.AddScaled.Clone
 public import ProverAsm.Bus.X64.LayoutTables.AddScaled.Climb
 public import ProverAsm.Bus.X64.LayoutTables.AddScaled.LeafInv
@@ -55,7 +56,7 @@ block of the world. -/
 theorem world_malloc (hpre : AddScaledPre rt S σ0 f g tf tg m0) {Sr : Nat} (hSr : Sr + 368 ≤ S)
     {d d' : MachineData} (hk0 : KeptRel (rtRel σ0.own) m0.dmem d.dmem) (hW : World rt σ0 m0 tf σ fc n xs d)
     (hSp : Spare σ0 m0 σ xs d) (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 368) {σ' : RtState}
-    {p : BitVec 64} {sz : Nat} {al : BitVec 64 → Prop} (hal : Allocated rt Sr σ σ' d d' p sz al)
+    {p : BitVec 64} {sz : Nat} {al : BitVec 64 → Prop} (hal : Allocated rt Sr σ σ' d d' p sz al Host.refuses)
     (hdf : d'.df = false) :
     SameOutside d.dmem d'.dmem (fun a => ¬WorldByte m0 n xs a) ∧
       (p = 0 ∨ p ≠ 0 ∧ al p ∧ World rt σ0 m0 tf σ' fc n ((p, sz) :: xs) d' ∧
@@ -187,7 +188,7 @@ theorem midOld_bounds (i : Nat) : 4 ≤ midOld i ∧ midOld i ≤ 6 := by
   unfold midOld splitIdx; split <;> split <;> omega
 
 /-- A failed check `x < v`: `x` is not below `v`. -/
-theorem not_ult_lit [Kraken.Labels] {env : Env} {x : Sym} {v : Nat}
+theorem not_ult_lit [Host] {env : Env} {x : Sym} {v : Nat}
     (h : (SBool.not (.cmp .ult .W64 x (.lit v))).eval env = true) :
     ¬(x.eval env).toNat < (BitVec.ofNat 64 v).toNat := fun hl => by
   have h1 : (!CmpOp.apply .ult .W64 (x.eval env) (BitVec.ofNat 64 v)) = true := h
@@ -210,7 +211,7 @@ theorem len_half {x : BitVec 64} (h4 : 4 ≤ x.toNat) (h6 : x.toNat ≤ 6) :
 /-! ## The full leaf -/
 
 section
-variable [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
+variable [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
   (tf tg : Option Node)
 
 /-- The split's ghosts at the full leaf's edge 49: the middle (63), whether the key goes right (64), the
@@ -230,7 +231,7 @@ def Full (t : Node) (h k : Nat) (kb : Buf) (m : List Nat) (c : E) (T : Node) (cx
 /-- `ls1`, `ls2`: after `malloc(544)` (65) for the new leaf: null, or (`ls2`: always) a new block, the
 world's spare one. -/
 def PLs1 (nonNull : Bool) (g' : Nat → BitVec 64) (d : MachineData) : Prop :=
-  (g' 65 = 0 ∧ nonNull = false) ∨
+  (g' 65 = 0 ∧ nonNull = false ∧ Host.refuses) ∨
     (g' 65 ≠ 0 ∧ (g' 65).toNat % 16 = 0 ∧ ∃ t h k kb m c T cx a ks,
       Full rt σ0 m0 f g tf tg t h k kb m c T cx a ks [(g' 65, 544)] g' d)
 
@@ -335,7 +336,7 @@ theorem ls0_step (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr 
   rw [hrdi, show (BitVec.ofNat 64 544).toNat = 544 from rfl] at hal
   obtain ⟨hs2, hcase⟩ := world_malloc hpre hSr hk01 hW1 hSp1 hrsp hal hdf2
   rcases hcase with h0 | ⟨hp0, hal16, hW2, hSp2⟩
-  · exact .inl ⟨by rw [g65]; exact h0, rfl⟩
+  · exact .inl ⟨by rw [g65]; exact h0, rfl, ProverAsm.Runtime.cause_of_null hal.2.1 h0⟩
   refine .inr ⟨by rw [g65]; exact hp0, by rw [g65]; exact hal16 4 (by decide) (by decide), t, h, kk, kb, m, c,
     T, cx, a, ks, σ', xs, got_congr hG fun j h1 h2 => hg j (by omega), by rw [g65]; exact hW2, ?_,
     by rw [g65]; exact hSp2, hAr, hPS, by rw [hg 30 (by decide)]; exact h30,
@@ -360,7 +361,7 @@ theorem ls1_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
         μ (.ls 2) g'' < μ (.ls 1) g') st := by
   have hc : Std0 ls1 = true := by decide +kernel
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wLs1 ⟨rfl, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g' 65, hc, hA.p))),
     fun st' ⟨hm, hcd, hpc⟩ => ?_, trivial⟩
   have h65 : g' 65 ≠ 0 := fun h0 => by have := (zero_test (.var 65) hcd.1).mpr h0; cases this
   obtain ⟨-, h16, t, h, kk, kb, m, c, T, cx, a, ks, σ, xs, hG, hW, hCl, hSp, hAr, hPS, h30, hf, h11, hsg⟩ :=
@@ -436,7 +437,7 @@ theorem ls2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
   have hC := ctx hpre hS
   have hc : Std0 ls2 = true := by decide +kernel
   obtain ⟨h65, -, t, h, kk, kb, m, c, T, cx, a, ks, σ, xs, hG, hW, hCl, hSp, hAr, hPS, h30, hf, h11, hsg⟩ :=
-    hA.p.resolve_left fun h => by cases h.2
+    hA.p.resolve_left fun h => by cases h.2.1
   have e6 : (ls2.envAt k g' st.data).regions[6]? = some (g' 65, 544) := rfl
   have e7 : (ls2.envAt k g' st.data).regions[7]? = some (g' 30, 544) := rfl
   have hb7 : (ls2.envAt k g' st.data).base 7 = a := (Env.base_eq e7).trans h30
@@ -699,7 +700,7 @@ abbrev σCopy : List (Nat × Sym) :=
         (.bin .mul .W64 (.bin .shl .W64 (.var 67) (.lit 3)) (.lit 2)))]
 
 section
-variable [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
+variable [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
   (tf tg : Option Node)
 
 /-- `ls4`, `ls5`: the new leaf (65) with no parent and the length `10 - mid`, the leaf's keys past the

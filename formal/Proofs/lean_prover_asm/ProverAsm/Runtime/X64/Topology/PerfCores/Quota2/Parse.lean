@@ -41,7 +41,7 @@ def ParseEnd [Host] (rt : Runtime) (S k : Nat) (σ0 : RtState) (tb : BitVec 64) 
 
 /-- **The first space is found**: it is at `i` of the first `n` bytes of the text at R12, and RBX and RBP add up to it.
 -/
-structure LS [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
+structure LS [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
     (l : JL) (C P E D Q N : BitVec 64) (e i n : Nat) (m : MachineData) : Prop where
   fb : FB rt S σ0 tb R m0 l l.ws 8 C P E D Q N e m
   r12 : reg m .r12 = Q
@@ -105,10 +105,10 @@ sym_walk w2317 := run code jumpTargets [2218, 2293] 2317 frameS
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {tb : BitVec 64} {R : List Blk} {m0 m m' : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {tb : BitVec 64} {R : List Blk} {m0 m m' : MachineData}
   {l : JL} {C P E D Q N : BitVec 64} {e i n : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem JL.wk2 (l : JL) : ∀ q ∈ l.ws, q.1 ∈ PerfCores.wk2 := fun q hq ↦ by
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl | rfl | rfl | rfl <;> simp [PerfCores.wk2]
@@ -131,7 +131,7 @@ theorem sub_lit {env : Env} {a : Sym} {v j : Nat} (h : v + j = 2 ^ 64) :
 theorem neg64 {env : Env} {a : Sym} : (Sym.un .neg .W64 a).eval env = -a.eval env := by
   simp only [Sym.eval, UnOp.apply, low_W64, ext_W64]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ofNat_sub {a b : Nat} (h : b ≤ a) : BitVec.ofNat 64 (a - b) = BitVec.ofNat 64 a - BitVec.ofNat 64 b := by
   have h1 := BitVec.ofNat_add (n := 64) (a - b) b
   rw [Nat.sub_add_cancel h] at h1

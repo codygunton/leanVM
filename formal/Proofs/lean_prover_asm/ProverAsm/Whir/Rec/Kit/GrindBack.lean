@@ -34,13 +34,13 @@ public section
 
 theorem mem_without {own old : List (BitVec 64 × Nat)} {b : BitVec 64 × Nat} : b ∈ without own old ↔ b ∈ own ∧ b ∉ old := by simp [without]
 
-variable [Kraken.Labels] {rt : Runtime} {S Sg : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64}
+variable [Host] {rt : Runtime} {S Sg : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64}
   {m0 m m' : MachineData} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {f' F : Nat} {sp : Sponge} {proof : List UInt8} {openings : List (List UInt8)} {pb : PsBufs}
 
 local notation "Kept'" => CallKept rt S σ T pool wp tb cell sc
 local notation "Home'" => Home rt S σ T pool wp tb cell sc blocks ps m0
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The blocks of a `ProverState`: the proof's, then the others. -/
 theorem blocks_split (h : ProverAsm.Statement.Whir.ProverStateAt m.dmem ps sp proof openings pb) :
     ∃ rest, pb.blocks = (hdrOf pb.proof).block 1 ++ rest ∧ ∀ v : VecHdr, ({ heapOf pb with proof := v } : PsHeap).blocks = v.block 1 ++ rest := by
@@ -145,7 +145,7 @@ theorem grind_back (H : Home') (hA : Args σ T pool wp tb cell sc blocks ps m0 8
     · exact .inl ⟨h1, h2, (ofHeap hps h hk'.la (.inl rfl)).1⟩
     · exact .inr ⟨x, h1, h2, (ofHeap hps h hk'.la (.inr (by simp [NativeProver.Transcript.length_toBytes, ← List.length_pos_iff]))).1⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The names of the buffers after a call that moves the proof's block**: `A` are the addresses of the other buffers. -/
 theorem names_swap {σ'' : RtState} {d : DataMem} {v : VecHdr} {A : List (BitVec 64)} (hps : ProverAsm.Statement.Whir.ProverStateAt m.dmem ps sp proof openings pb)
     (hbl : ∀ b ∈ pb.blocks, b ∈ own) (hnd : (A ++ pb.blocks.map (·.1)).Nodup) (hA : ∀ q ∈ A, ∃ n, (q, n) ∈ own)

@@ -19,7 +19,7 @@ open ProverX64V3Clmul.Execute.SegWalk.Loop
 public section
 
 /-- **`JUMP`'s and `DEREF`'s law of the program's length**, for the worker's kit. -/
-theorem planLenLaw_workerKit [Kraken.Labels] (reads : BitVec 64 → Prop)
+theorem planLenLaw_workerKit [Host] (reads : BitVec 64 → Prop)
     (E : DataMem → BitVec 64 × Nat → Option (Array (List LeanVM.Parameters.E)) → Prop) : Jump.PlanLenLaw (workerKit reads E) loopKit := by
   intro d pl ga plan g ph hS hP
   obtain ⟨⟨ph', hs, hle, hap⟩, -⟩ := hS

@@ -28,7 +28,7 @@ public section
 /- The labels here are the variable's or the host's. -/
 
 section
-variable [Kraken.Labels] {L : Nat}
+variable [Host] {L : Nat}
 
 /-- `TOPOLOGY` holds two threads in the witness's memory. -/
 theorem topo_at (ht : addrOf topologyLabel = 0x10600#64) : TopologyAt 2 (mem L 0) := by
@@ -36,7 +36,7 @@ theorem topo_at (ht : addrOf topologyLabel = 0x10600#64) : TopologyAt 2 (mem L 0
   rw [ht]
   exact ⟨2, 0, by w_at, by w_at, by w_at, rfl, by decide⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `run`'s frame. -/
 theorem frameFit : FrameFit 568 0x20000#64 := ⟨by decide, by decide⟩
 

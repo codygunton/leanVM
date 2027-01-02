@@ -25,7 +25,7 @@ def strRehashExtra (R : BitVec 64 → Prop) (σ : RtState) (S : Nat) (ctrl : Bit
 
 /-- **The names' map after `reserve_rehash`** from `m` to `m'`: `HashTable.TablePost` for `strEntryIn R` with room for one
 more entry, where `free` may unmap the old block (`RtPostRel`), without a `DELETED` byte, the hole left alone. -/
-def StrRehashPost [Kraken.Labels] (R : BitVec 64 → Prop) (rt : Runtime) (S : Nat) (σ : RtState) (ctrl : BitVec 64)
+def StrRehashPost [Host] (R : BitVec 64 → Prop) (rt : Runtime) (S : Nat) (σ : RtState) (ctrl : BitVec 64)
     (t : HashTable.RawTable String Nat) (mp : String → Option Nat) (m m' : MachineData) : Prop :=
   let a := reg m .rdi
   let old := HashTable.block 24 ctrl t.mask

@@ -58,7 +58,7 @@ theorem limbs_at {d : DataMem} {p : BitVec 64} {x : E} (h0 : ProverAsm.Runtime.W
     rwa [(limb_bytes x (by omega)).2.2, Nat.add_sub_cancel' h'] at this
 
 /-- **The sponge that took a scalar**: the leaf stored the limbs, the tag and the count at the place of scalar `n` of the state at region `r`. -/
-theorem fsAt_store [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) (hwf : env.WFRo) {r sz : Nat} {b : BitVec 64} (hb : env.regions[r]? = some (b, sz)) (hsz : stateSize ≤ sz)
+theorem fsAt_store [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) (hwf : env.WFRo) {r sz : Nat} {b : BitVec 64} (hb : env.regions[r]? = some (b, sz)) (hsz : stateSize ≤ sz)
     {s : Sponge} {x : E} {n : Nat} (hfs : FsAt env.mem0 b s) (hc : s.pending.length = n) (hc4 : n < 4) {x0 x1 x2 : Sym} (hfw : ∀ j < 240, findWrite r j S.mem = stored (.lit (n + 1)) x0 x1 x2 n j)
     (h0 : x0.eval env = (F192.ofE x).c0) (h1 : x1.eval env = (F192.ofE x).c1) (h2 : x2.eval env = (F192.ofE x).c2) : FsAt m.dmem b (observed s x) := by
   have hSS : stateSize = 240 := rfl
@@ -72,7 +72,7 @@ theorem fsAt_store [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (h
   · rw [h2]; exact (limb_bytes x ht).2.2
 
 /-- **The number of scalars that wait**, and the tag of a state with no challenge waiting, as words. -/
-theorem fs_words [Kraken.Labels] {m : MachineData} {ps : BitVec 64} {s : Sponge} (h : FsAt m.dmem ps s) (hm : Mapped m.dmem ps psSize) (hg : s.ground = none) :
+theorem fs_words [Host] {m : MachineData} {ps : BitVec 64} {s : Sponge} (h : FsAt m.dmem ps s) (hm : Mapped m.dmem ps psSize) (hg : s.ground = none) :
     ProverAsm.Runtime.WordAt m.dmem (ps + BitVec.ofNat 64 232) 8 s.pending.length ∧ ProverAsm.Runtime.WordAt m.dmem (ps + BitVec.ofNat 64 0) 8 0 := by
   let env : Env := Env.ofMachine m [(ps, psSize)] (fun _ ↦ 0) 0
   have key : ∀ (o n : Nat), o + 8 ≤ psSize → n < 2 ^ 64 → env.load 0 o 8 = BitVec.ofNat 64 n → ProverAsm.Runtime.WordAt m.dmem (ps + BitVec.ofNat 64 o) 8 n := fun o n ho hn he ↦ by

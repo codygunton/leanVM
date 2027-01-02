@@ -24,7 +24,7 @@ open ProverAsm.Contract.Whir ProverAsm.Contract.Prove.Cut ProverAsm.Whir.Rec.Kit
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : OpenArgs} {m0 m : MachineData} {q : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : OpenArgs} {m0 m : MachineData} {q : BitVec 64}
   {f : Nat} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {r : BitVec 64 × Nat}
 
 local notation "taken" => a.owned ++ a.psBufs.blocks

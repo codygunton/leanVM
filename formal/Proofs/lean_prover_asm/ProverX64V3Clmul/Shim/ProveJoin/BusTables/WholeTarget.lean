@@ -55,7 +55,7 @@ theorem lib_mem [Host] {F : List Directive} {k lo hi i : Nat} {l f : Label} {fai
 theorem sub_mem [Host] {F : List Directive} {k lo hi : Nat} {l : Label} (h : l ∈ (((callsIn F lo hi).filterMap (·.2)).filter fun l ↦ l ∉ stopEntries ∧ '@' ∉ l.toList).dedup) :
     SubSite.place l ProverX64V3Clmul.Runtime.AllocAbort ∈ (stageOf F k lo hi).subs := List.mem_map.mpr ⟨l, h, rfl⟩
 
-theorem vec_exit [Host] {st : MachineState} (h1 : st.pc = Kraken.label! handleL) (h2 : reg st.data .rdi = 8#64) : RefusedExit st := .inl ⟨h1, by rw [h2]; decide⟩
+theorem vec_exit [Host] {st : MachineState} (h1 : st.pc = Kraken.label! handleL) (h2 : reg st.data .rdi = 8#64) (why : Host.refuses) : RefusedExit st := .inl ⟨h1, by rw [h2]; decide, why⟩
 
 private theorem placed_at [Host] (h : ListPlaced) (a : Nat) {b : Nat} {dir : List (String × Program)} {l : String} {F : Program} (ha : ProverAsm.Statement.X64.proverDirs[a]? = some dir) (hb : dir[b]? = some (l, F)) : ∃ k, Placed F k :=
   h (l, F) (List.mem_flatten.mpr ⟨dir, List.mem_of_getElem? ha, List.mem_of_getElem? hb⟩)
@@ -157,7 +157,7 @@ def BusToTables [Host] : Prop := Stretch busNext tableCall (fun cd x rt S σ col
 /-- **`BusToTables` holds**, with no premise. -/
 theorem busToTables [Host] : BusToTables := by
   intro cd x rt S σ cold T pool wp tb cell offS sc ebl kbl mx r i H j hj ⟨W, z, ps, σ', T', pool', wp', sc', own, a, q, stack, bufs, zb, c, hic, hcj, A, B⟩
-  obtain ⟨_, _, _, ctx, _, Sw, _, _, _, _, _, _, _, ⟨e1, e2⟩, K, hl, -, -, -, Blib, -, -, -, AP, hr, -⟩ := H
+  obtain ⟨_, _, _, ctx, _, Sw, _, _, _, _, _, _, _, ⟨e1, e2⟩, K, hl, -, -, -, Blib, -, -, -, AP, hr, hbase, -⟩ := H
   obtain ⟨b1, b2⟩ := stretch_bounds
   have hS : rt.budget + 127424 ≤ S := by
     have := Blib.build
@@ -179,7 +179,7 @@ theorem busToTables [Host] : BusToTables := by
   have hpw : PowersSpec rt (rt.budget + 512) := ProverAsm.Bus.X64.TableInputs.powersSpec p2 mal (show rt.budget + 160 ≤ _ by omega)
   have hdu := ProverAsm.Transcript.X64Tier.Duplex.duplex_spec p3
   -- the start
-  obtain ⟨σ1, lines, ownB, s, sp, bytes, pv, b, C1, hpc, hrbx, run1, hg, hP, hpv, hqB, hrest, N⟩ := entry A B hI (by omega)
+  obtain ⟨σ1, lines, ownB, s, sp, bytes, pv, b, C1, hhu, hpc, hrbx, run1, hg, hP, hpv, hqB, hrest, N⟩ := entry A B hI (by omega)
   obtain ⟨⟨t, ht, hW⟩, -⟩ := id A.start
   obtain ⟨t1, t2, t3, t4, t5⟩ := A.transcript
   have run0 := run1
@@ -193,10 +193,10 @@ theorem busToTables [Host] : BusToTables := by
   rw [show balanceCall + 1 = 4854 from b1] at hpc
   rw [b1, b2]
   refine (Eventually.along_trace (P := fun st ↦ (∃ W z ps sp0 σ' T' pool' wp' sc' own a s xi sp bytes ta q stack bufs zb, TablesAt cd x rt S σ cold T pool wp tb cell offS sc ebl kbl mx W z ps sp0 σ' T' pool' wp' sc' own a s xi sp bytes ta q stack bufs zb st) ∨
-    StageStop (stageOf execCode cd 4854 5289) (r j) st) ?_ hr rfl)
-  refine run C1.home X (mal.up hup) hpw hdu (Sr := rt.budget + 512) (by omega) (by omega) hpl C1.run_ro hnum (fun st' h1 h2 h3 ↦ .inr ?_) (fun l hl c st' h1 h2 h3 h4 ↦ .inr ?_) hpc C1.start (.refl _) G0 hrbx hP.1 hg (by rw [← busLoop_powers, hdraw])
+    StageStop (stageOf execCode cd 4854 5289) (r j) st) ?_ hr hbase rfl)
+  refine run C1.home X (mal.up hup) hpw hdu (Sr := rt.budget + 512) (by omega) (by omega) hpl C1.run_ro hnum (fun st' h1 h2 why h3 ↦ .inr ?_) (fun l hl c st' h1 h2 h3 h4 ↦ .inr ?_) hpc C1.start (.refl _) G0 hrbx hP.1 hg (by rw [← busLoop_powers, hdraw])
     fun st' σ'' arr g L' ⟨pow, hL'⟩ h1 h2 hk hal D i1 i2 i3 i4 i5 i6 hF f o re ↦ .inl ?_
-  · exact .lib (lib_mem (k := cd) stretch_malloc malloc_alloc) (vec_exit h1 h2) h3
+  · exact .lib (lib_mem (k := cd) stretch_malloc malloc_alloc) (vec_exit h1 h2 why) h3
   · exact .sub (sub_mem (k := cd) (stretch_subs l hl)) h1 h2 ⟨h3, h4⟩
   -- the call
   · subst hL'
@@ -234,7 +234,7 @@ theorem busToTables [Host] : BusToTables := by
     have TC : TableCall rt (S - 2944) σ'' T' pool' wp' tb cell { sc' with lines := _ } ta st'.data := table_call C2 V N2 _ rfl D hP2 (by
         have := ProverAsm.Transcript.X64Tier.sampled_ground sp
         rwa [hdraw] at this) hpf A.call.threads hh (fun c hc hn hB ↦ (List.nodup_append.mp nd1).2.2 c ((hbl c hc).resolve_left hn) c hB rfl) (fun c hc e ↦ hqB c hc (.inl e)) i3 i2
-      (by rw [i4]; exact f.word rfl (by decide) G0.point.1) i5 i6
+      (by rw [i4]; exact f.word rfl (by decide) G0.point.1) i5 i6 (fun q hq ↦ hk.hole q hq (hhu q hq))
     have hst := tableStart_run run1
     rw [hdraw] at hst
     refine ⟨W, z, ps, a.ps.sponge, σ'', T', pool', wp', _, _, a, s, (ProverAsm.Statement.Transcript.sampled sp).1, duplexed sp, bytes, ta, q, stack, bufs, zb, h1, ?_, A.start, t1, ?_, C2.kept, TC, rfl, callArgs_inputs V _ b g _, fun t ht ↦ ?_,

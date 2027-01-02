@@ -31,7 +31,7 @@ abbrev itA (m0 : MachineData) : BitVec 64 := rspOf m0 - BitVec.ofNat 64 128 + Bi
 abbrev outA (m0 : MachineData) : BitVec 64 := rspOf m0 - BitVec.ofNat 64 128 + BitVec.ofNat 64 80
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (f g : FormRs) (tf tg : Option Node)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (f g : FormRs) (tf tg : Option Node)
   (m0 : MachineData)
 
 /-- `post`: the result's form in `self`, `other`'s tree whole. -/

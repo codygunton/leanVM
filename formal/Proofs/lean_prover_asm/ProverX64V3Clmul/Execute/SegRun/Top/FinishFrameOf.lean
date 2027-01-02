@@ -89,7 +89,7 @@ def PinnedCalleePlacement [Host] (fns : List (Kraken.Label × List Directive))
   localBodies ⊆ fns.map Prod.snd ∧ ∀ f ∈ fns, ∃ k, Placed f.2 k
 
 /-- What the pool's setup in a dispatch may write, and `IN_TASK`. -/
-def ColdSetupWrites [Kraken.Labels] (tls : BitVec 64) (threads : Nat) (q : BitVec 64) : Prop :=
+def ColdSetupWrites [Host] (tls : BitVec 64) (threads : Nat) (q : BitVec 64) : Prop :=
   PoolWrites tls threads q ∨ InRange (tls + addrOf inTaskDtpoffLabel) 1 q
 
 /-- **The pool's setup in a dispatch of the call `c`**, from its launch `start` to its end `warm` (2028): the runtime goes from `σ` to `σ1`, with the new blocks `pn`, and memory changes in

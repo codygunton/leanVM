@@ -53,7 +53,7 @@ structure WeightsAt (d : DataMem) (p : BitVec 64) (b : EqBufs) (eq : ProverAsm.M
 
 section heads
 
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (g : ProductsArgs) (m0 : MachineData)
+variable [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (g : ProductsArgs) (m0 : MachineData)
 
 /-- **What each place inside the round `r` of the step `j` has after its challenge `c`**, with the first `n` trees folded at `c`. `x` is the specification's state before the round and `y` the one after it. The
 challenge is at 2256 and, as the last one, in the `Vec` at 2184. `more`: the blocks of the weights. -/

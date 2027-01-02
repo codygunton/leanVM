@@ -70,7 +70,7 @@ variable [Host] {rt : Runtime} {S S0 Sw off d k : Nat} {tb cell : BitVec 64} {a 
 
 omit [Host] in
 /-- **A call that returns to a state of a library without data in the hole leaves the hole alone.** -/
-theorem holeKept_of [Kraken.Labels] (hO : HoleOff rt) {σ : RtState} {m m' : MachineData} (h : rt.Inv σ m'.dmem) : HoleKept m m' := fun p hp _ ↦ hO σ _ h p hp
+theorem holeKept_of (hO : HoleOff rt) {σ : RtState} {m m' : MachineData} (h : rt.Inv σ m'.dmem) : HoleKept m m' := fun p hp _ ↦ hO σ _ h p hp
 
 /-- **`eq_table` returns or an allocation was refused**, for fewer than `2 ^ 56` threads. -/
 theorem eqTable_at (hL : ListPlaced) (h : RuntimeContracts rt S0 Sw tb cell off) (hw : claimStack S0 ≤ Sw) {X : Disp} (htb : X.tb = tb) (hcell : X.cell = cell) (hoff : X.off = off) (hT : X.T < 2 ^ 56) :
@@ -85,7 +85,7 @@ theorem eqTable_at (hL : ListPlaced) (h : RuntimeContracts rt S0 Sw tb cell off)
   cases hs.named hT with
   | lib mem at_ =>
     obtain ⟨c, -, rfl⟩ := List.mem_map.mp mem
-    exact .of_raw at_.1 at_.2
+    exact .of_raw at_.1 at_.2.1 at_.2.2
   | sub mem => exact absurd mem List.not_mem_nil
   | claim mem => exact absurd mem List.not_mem_nil
   | record mem => exact absurd mem List.not_mem_nil
@@ -115,20 +115,17 @@ theorem bind_at (hL : ListPlaced) (h : RuntimeContracts rt S0 Sw tb cell off) (h
   obtain ⟨_, _, _, _, -, σ', _, _, hr, -⟩ := e3
   exact holeKept_of hO hr.2.1
 
-omit [Host] in
 /-- **The threads are fewer than `2 ^ 63 / 640`**, as the workers' array is in a live block. -/
-theorem entry_threads [Kraken.Labels] (h : LayerEntry rt S tb cell off a d m0) : 640 * a.X.T < 2 ^ 63 :=
+theorem entry_threads (h : LayerEntry rt S tb cell off a d m0) : 640 * a.X.T < 2 ^ 63 :=
   Round.threads_room h.ready.1.2.2.2.2.2.2.1 fun b hb ↦ (h.pre.1.1.2.2.1.2.2 b hb).2.2.2.1
 
-omit [Host] in
 /-- **The vtables of the jobs do not wrap around**: the linked image has each whole. -/
-theorem entry_vts [Kraken.Labels] (h : LayerEntry rt S tb cell off a d m0) : ∀ l ∈ layerVts, NoWrap (addrOf l) 48 := fun l hl ↦ by
+theorem entry_vts (h : LayerEntry rt S tb cell off a d m0) : ∀ l ∈ layerVts, NoWrap (addrOf l) 48 := fun l hl ↦ by
   have hr : (l, 48) ∈ proveImageAll.reads := (by decide +kernel : ∀ l ∈ layerVts, (l, 48) ∈ proveImageAll.reads) l hl
   exact h.link.noWrap (addrOf l, 48) (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ (List.mem_map.mpr ⟨_, hr, rfl⟩))))))
 
-omit [Host] in
 /-- **No byte that the program only reads is one that the pool or its threads use.** -/
-theorem entry_free [Kraken.Labels] (h : LayerEntry rt S tb cell off a d m0) {q : BitVec 64} (hq : ProverAsm.Statement.TranscriptTier.InRegions proveImageAll.fixed q) : ¬Used a.X a.lines m0.dmem q := fun hu ↦ by
+theorem entry_free (h : LayerEntry rt S tb cell off a d m0) {q : BitVec 64} (hq : ProverAsm.Statement.TranscriptTier.InRegions proveImageAll.fixed q) : ¬Used a.X a.lines m0.dmem q := fun hu ↦ by
   obtain ⟨⟨-, -, -, -, -, -, -, -, -, -, -, -, -, hX, -, hth⟩, -⟩ := h.pre
   obtain ⟨t1, t2, t3⟩ := h.thread
   have hth' := h.threads
@@ -156,17 +153,15 @@ theorem entry_free [Kraken.Labels] (h : LayerEntry rt S tb cell off a d m0) {q :
     · exact hW (.inl ⟨by omega, .inr (.inr ⟨i, h1, hi, h⟩)⟩)
   · exact hW (.inl ⟨hT, .inr (.inl h)⟩)
 
-omit [Host] in
 /-- **What the jobs read of the linked file.** -/
-theorem entry_jobFile [Kraken.Labels] (h : LayerEntry rt S tb cell off a d m0) : JobFile (a.call rt S m0) where
+theorem entry_jobFile (h : LayerEntry rt S tb cell off a d m0) : JobFile (a.call rt S m0) where
   free := fun _ hq ↦ entry_free h hq
   idx := h.index _ (by decide +kernel)
   vtN := entry_vts h _ (by decide)
   cellNw := h.ready.1.2.2.2.2.2.1
 
-omit [Host] in
 /-- **`__tls_get_addr` uses the thread's block**: the offset of `IN_TASK`'s index is `0`. -/
-theorem entry_block [Kraken.Labels] (h : LayerEntry rt S tb cell off a d m0) : a.X.tb = tb := by
+theorem entry_block (h : LayerEntry rt S tb cell off a d m0) : a.X.tb = tb := by
   have h1 := h.pre.1.2.2.2.2.2.2.2.2.2.2.2.2.2.1.tlsIdx.1
   have h2 := h.index inTaskTlsIndexLabel (by decide +kernel)
   have h0 : a.X.dtp = 0 := h1.2.symm.trans h2.2

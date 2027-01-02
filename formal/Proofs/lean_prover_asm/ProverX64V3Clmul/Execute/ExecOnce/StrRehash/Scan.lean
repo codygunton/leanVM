@@ -27,14 +27,14 @@ open ProverX64V3Clmul.Shim.Drop.Hints (nlo mergeXor_lo xorZero andZero)
 public section
 
 section
-variable [Kraken.Labels] {S : Nat} {N R W : BitVec 64 → Prop} {ctrl nb : BitVec 64} {t u : Tab} {mp mu : String → Option Nat}
+variable [Host] {S : Nat} {N R W : BitVec 64 → Prop} {ctrl nb : BitVec 64} {t u : Tab} {mp mu : String → Option Nat}
   {m0 m m1 : MachineData} {b G n i : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ctrl_at (j : Nat) : oldAt ctrl t + BitVec.ofNat 64 (24 * (t.mask + 1) + j) = ctrl + BitVec.ofNat 64 j := by
   rw [← addr_add, ← ctrl_eq]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Bucket `i` of the old table, from the control bytes. -/
 theorem old_bucket (hi : i ≤ t.mask) : oldAt ctrl t + BitVec.ofNat 64 (24 * (t.mask + 1 - 1 - i)) = ctrl - BitVec.ofNat 64 (24 * (i + 1)) := by
   conv => rhs; rw [ctrl_eq (ctrl := ctrl) (t := t)]
@@ -42,7 +42,7 @@ theorem old_bucket (hi : i ≤ t.mask) : oldAt ctrl t + BitVec.ofNat 64 (24 * (t
   congr 2
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem next_len_lt : (next t n).length ≤ t.mask + 1 := by
   refine Nat.le_trans (List.length_filter_le _ _) (Nat.le_trans (List.length_filter_le _ _) ?_)
   rw [List.length_range]
@@ -73,7 +73,7 @@ theorem Lp.skip {n' : Nat} (h : Lp S N R W ctrl t mp m0 nb b G n u mu m) (hr : n
     left := by rw [← hr]; exact h.left
     r14 := by rw [← hr]; exact h.r14 }
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `-3 i`, as the code computes it. -/
 theorem neg3 (i : Nat) : -BitVec.ofNat 64 i + -BitVec.ofNat 64 i * BitVec.ofNat 64 2 = -BitVec.ofNat 64 (3 * i) := by
   apply BitVec.eq_of_toNat_eq

@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.DrainCause
 public import ProverX64V3Clmul.Ntt.RowsDisp.JobBytes
 public import ProverX64V3Clmul.Ntt.RowsDisp.Wait
 public import ProverAsm.Runtime.Placed
@@ -79,13 +80,13 @@ theorem late_pool (hT : 2 ≤ c.T) {q : BitVec 64} (h : LateMem c.σ c.T c.sc.tb
 theorem PoolSite.run {st : MachineState} (h : PoolSite X c ls σ st.data) (L : c.Rec O σ ls st.data.dmem)
     (hk : NativeRustcX64.Placed code k) (hX : X.Ok) (hp : Pre X c) (hO : OutOk c O)
     (hS : S + drainFrame + 608 ≤ c.S) (hbud : c.rt.budget ≤ S) (hpc : st.pc = Host.addrOf (k + X.start))
-    (hd : DrainSpecMachine c.rt S c.cell c.sc.off) {Stp : MachineState → Prop} (hStp : StopsOk Stp) {R W : Claim → BitVec 64 → Prop}
+    (hd : DrainSpecMachine c.rt S c.cell c.sc.off) {Stp : MachineState → Prop} (hStp : StopsOk Stp) {own : Prop → MachineState → Prop} (hC : CauseStops own Stp) {R W : Claim → BitVec 64 → Prop}
     {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {n : Claim → Nat}
-    {B : Disp → Claim → MachineData → Nat → List (BitVec 64 × Nat) → MachineState → Prop}
+    {B : Prop → Disp → Claim → MachineData → Nat → List (BitVec 64 × Nat) → MachineState → Prop}
     (hW : ∀ c' q, ClaimOf c.T c.n c' → W c' q → O q) (hQ : ∀ c' bs d, Q c' bs d → bs = [])
     (hJ : ∀ o m, DrainEntry X c k S ls σ st.data o m → ∀ slot : BitVec 64 → Prop,
-      (∀ q, slot q → scratchRet c.m0 c.S q) → ∀ stk mem D, D = c.disp X S σ ls m slot stk mem Stp → EntryAt D →
-      BarFix D → ProverAsm.Runtime.Placed D.S D.T D.stk D.σ D.m D.mem → LocalJob D True False R W Q n (B D)) :
+      (∀ q, slot q → scratchRet c.m0 c.S q) → ∀ (short : Prop) stk mem D, D = c.disp X S σ ls m slot stk mem (fun s => own short s ∨ Stp s) → EntryAt D →
+      BarFix D → ProverAsm.Runtime.Placed D.S D.T D.stk D.σ D.m D.mem → @LocalJob (Host.because short) D True False R W Q n (B short D)) :
     Eventually (step1 Host.exe) (fun s => Stp s ∨ Joined X c k O Q st.data s) st := by
   have hB2 : c.fbase.toNat + 616 ≤ 2 ^ 64 := hp.fr_nw
   refine (h.to_drain hk hX hp hS hbud hpc).bind fun o ⟨_, E⟩ => ?_
@@ -102,11 +103,12 @@ theorem PoolSite.run {st : MachineState} (h : PoolSite X c ls σ st.data) (L : c
     exact BarFix.sub hq (by omega) (by decide)
   refine (hd c.T (X.job c) 0 σ c.sc.tbs ls (fun γ d => LocalReal
     (c.disp X S σ ls m (X.waitCtx c.pool m).Slot (fun _ => 0) m.dmem Stp) True W Q γ d) (X.waitCtx c.pool m).Slot _
-    (fun _ => False) _ _ Stp μ _ o m A.pre A.cellEq A.rtAt A.tls A.cells A.loc A.there A.room A.entry0 A.exited0
+    (fun _ => False) _ _ (fun short s => own short s ∨ Stp s) μ _ o m A.pre A.cellEq A.rtAt A.tls A.cells A.loc A.there A.room A.entry0 A.exited0
     hopen
-    A.quiet A.stops fun stk mem P => ⟨A.slots stk mem, ?_⟩).mono fun s hs => hs.imp_right ?_
+    A.quiet (hC.ok hStp) fun short stk mem P => ⟨A.slots stk mem, ?_⟩).mono fun s hs => hs.imp hC.drain ?_
   · rw [← hwp]
-    exact LocalJob.dispatch (A.entry stk mem) P (hJ o m E _ hslot stk mem _ rfl (A.entry stk mem) (A.pool stk mem) P)
+    have A' := A.restop (hC.ok hStp short)
+    exact @LocalJob.dispatch (Host.because short) _ _ _ _ _ _ _ _ (A'.entry stk mem) P (hJ o m E _ hslot short stk mem _ rfl (A'.entry stk mem) (A'.pool stk mem) P)
   rintro ⟨hpc', hi, ⟨j, -, hw⟩, γ, ⟨cs, gs, ls', h1, h2, -, -, h3, h4, h5, h6, -, h7⟩, hwk, hids⟩
   obtain ⟨a1, a2, a3, a4⟩ := hX.at_out hk hi hpc'
   have hgs : cs.flatMap gs = [] := by

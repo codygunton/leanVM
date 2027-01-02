@@ -38,7 +38,7 @@ within them. `step1` with `HashManyCallees` is one (`hash_many_spec`), `step0In`
 `keccakF_specIn` another (`hash_many_specIn`). -/
 structure Run [Host] (rt : Runtime) (S : Nat) (m0 : MachineData) (tr : MachineState → (MachineState → Prop) → Prop) :
     Prop where
-  lift : ∀ s P, step1Acc (hashManyRd S m0) (hashManyWr S m0) Host.exe s P → tr s P
+  lift : ∀ s P, step1Acc (hashManyRd S m0) (hashManyWr S m0) Host.exe s P → Eventually tr P s
   kf : SpecR tr (Kraken.label! keccakFSym)
     (fun m ↦ KeccakFPre m ∧ (∀ q, Scalar.keccakFRd m q → hashManyRd S m0 q) ∧
       ∀ q, Scalar.keccakFWr m q → hashManyWr S m0 q)
@@ -59,7 +59,7 @@ theorem inRange_of_toNat {B q : BitVec 64} {N : Nat} (h1 : B.toNat ≤ q.toNat)
   omega
 
 section
-variable [Kraken.Labels] {S : Nat} {m0 : MachineData}
+variable [Host] {S : Nat} {m0 : MachineData}
 
 /-- A byte `hash_many` writes, it may read. -/
 theorem rd_of_wr {q : BitVec 64} (h : hashManyWr S m0 q) : hashManyRd S m0 q := .inl h
@@ -87,7 +87,7 @@ theorem data_rd {o n : Nat} (ho : o + n ≤ (reg m0 .rsi).toNat) :
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
   exact .inr (.inl (inRange_base_add (by omega)))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **Bytes of `out`**, `n` from offset `o`. -/
 theorem out_wr {o n : Nat} (ho : o + n ≤ (reg m0 .r9).toNat) :
     ∀ i < n, hashManyWr S m0 (reg m0 .r8 + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := fun i hi => by

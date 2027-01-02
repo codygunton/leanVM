@@ -34,7 +34,7 @@ end
 public section
 
 /-- The sizes of the job. -/
-theorem Good.nums [Kraken.Labels] {x : Cx} (h : Good x) {t : Nat} (ht : t < x.c.stop) : 96 * x.n < 2 ^ 64 ∧ 1024 * t < x.n ∧ 0 < chunkLen x.n t ∧ chunkLen x.n t ≤ 1024 ∧
+theorem Good.nums [Host] {x : Cx} (h : Good x) {t : Nat} (ht : t < x.c.stop) : 96 * x.n < 2 ^ 64 ∧ 1024 * t < x.n ∧ 0 < chunkLen x.n t ∧ chunkLen x.n t ≤ 1024 ∧
     1024 * t + chunkLen x.n t ≤ x.n ∧ (t + 1 < x.c.stop → chunkLen x.n t = 1024) ∧
     (chunkLen x.n t = if 1024 ≤ x.n - 1024 * t then 1024 else x.n - 1024 * t) := by
   have h1 := h.geo.rowsN
@@ -48,7 +48,7 @@ theorem Good.nums [Kraken.Labels] {x : Cx} (h : Good x) {t : Nat} (ht : t < x.c.
 theorem even_masks : ∀ a < 1025, a &&& 18446744073709551614 = 2 * (a / 2) ∧ a &&& 144115188075855870 = 2 * (a / 2) := by decide +kernel
 
 section
-variable [Kraken.Labels] {E : Env} {n t : Nat}
+variable [Host] {E : Env} {n t : Nat}
 
 theorem lenS_ev (h35 : E.vars 35 = BitVec.ofNat 64 n) (h62 : E.vars 62 = BitVec.ofNat 64 t) (hn : 96 * n < 2 ^ 64) (ht : 1024 * t < n) :
     lenS.eval E = BitVec.ofNat 64 (chunkLen n t) := by
@@ -83,7 +83,7 @@ theorem cntS_ev (h86 : E.vars 86 = BitVec.ofNat 64 (n / 1024)) (h87 : E.vars 87 
 end
 
 /-- The code's test for the division of `32` bits. -/
-theorem n32_of [Kraken.Labels] {E : Env} {n : Nat} (h35 : E.vars 35 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64)
+theorem n32_of [Host] {E : Env} {n : Nat} (h35 : E.vars 35 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64)
     (hc : (SBool.cmp .eq .W64 (.bin .shr .W64 (.bin .or .W64 (.var 35) (.lit 1024)) (.lit 32)) (.lit 0)).eval E = true) : n < 2 ^ 32 := by
   have hn' : (BitVec.ofNat 64 n).toNat = n := by rw [BitVec.toNat_ofNat]; omega
   have hc' : BinOp.apply .shr .W64 (BinOp.apply .or .W64 (E.vars 35) (BitVec.ofNat 64 1024)) (BitVec.ofNat 64 32) = BitVec.ofNat 64 0 :=
@@ -98,7 +98,7 @@ theorem n32_of [Kraken.Labels] {E : Env} {n : Nat} (h35 : E.vars 35 = BitVec.ofN
   omega
 
 /-- The claim's first chunk, in RSI at the entry. -/
-theorem Good.start_eq [Kraken.Labels] {x : Cx} (h : Good x) {g : Nat → BitVec 64} (hf : Fixed x.m0 x.fsz g) : g 4 = BitVec.ofNat 64 x.c.start := by
+theorem Good.start_eq [Host] {x : Cx} (h : Good x) {g : Nat → BitVec 64} (hf : Fixed x.m0 x.fsz g) : g 4 = BitVec.ofNat 64 x.c.start := by
   refine (show g 4 = x.m0.regs.get64 .rsi from hf.regs .rsi).trans ?_
   rw [← h.rsi]
   exact (BitVec.eq_of_toNat_eq (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (reg x.m0 .rsi).isLt])).symm

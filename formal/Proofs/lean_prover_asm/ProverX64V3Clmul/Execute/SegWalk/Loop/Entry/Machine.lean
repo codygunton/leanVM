@@ -51,7 +51,7 @@ theorem apart_stack {m : MachineData} {S : Nat} (hN : S ≤ (rspOf m).toNat)
   apart_of_sep hnw (by unfold NoWrap; rw [toNat_sub_of_le hN]; omega) hk (by omega) h fun q hq hn ↦ hn hq
 
 section
-variable [Kraken.Labels] {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat} {σ : RtState}
+variable [Host] {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat} {σ : RtState}
   {plan : Plan} {x : WalkState GPow × SegOut} {stop : ProverAsm.Model.Segments.Stop}
   {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {bl : List Region} {m : MachineData}
   (E : Opened K LK S σ plan x pg pgt ga n bl m)

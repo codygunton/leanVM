@@ -54,7 +54,7 @@ def σCh : List (Nat × Sym) := [(28, .var 45), (29, .var 46), (26, .bin .add .W
 theorem mul8 (x : BitVec 64) : BinOp.apply .mul .W64 x (BitVec.ofNat 64 8) = x <<< 3 := by
   rw [mul64, BitVec.shiftLeft_eq_mul_twoPow]; rfl
 
-theorem nib_eval [Kraken.Labels] {env : Env} {x : Sym} : (nibS x).eval env = x.eval env >>> 60 := by
+theorem nib_eval [Host] {env : Env} {x : Sym} : (nibS x).eval env = x.eval env >>> 60 := by
   apply BitVec.eq_of_getLsbD_eq
   intro i hi
   simp only [nibS, shr60, Sym.eval, UnOp.apply, BinOp.apply, low, ext, shiftCount_lit .W64 _
@@ -99,7 +99,7 @@ section
 variable {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {rows : List E} {w : Nat} {r : E}
 
 /-- **One more output in the `Vec`**: its bytes at the slot past the length, the rest kept. -/
-theorem VInv.snoc [Kraken.Labels] {cap len : Nat} {p : BitVec 64} {d d' : MachineData}
+theorem VInv.snoc [Host] {cap len : Nat} {p : BitVec 64} {d d' : MachineData}
     (hv : VInv rt σ0 m0 rows w r cap p len d) (hlt : len < cap) {R : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem)
     (hR : ∀ a, R a → Wr σ0 m0 a ∨ ∃ i < 24, a = p + BitVec.ofNat 64 (24 * len) + BitVec.ofNat 64 i)
@@ -163,7 +163,7 @@ theorem cap_last {n w c : Nat} (hc : 2 * w * c < n) (hn : n ≤ 2 * w * c + 2 * 
 /-! ## The output's limbs -/
 
 section
-variable [Kraken.Labels] {env : Env} {r s lo : E}
+variable [Host] {env : Env} {r s lo : E}
 
 theorem out_limb0 (h66 : env.vars 66 ^^^ zv (env.vars 62) = lw0 (r * s)) (h50 : env.vars 50 = lw0 lo) :
     o0.eval env = lw0 (lo + r * s) := by

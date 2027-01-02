@@ -32,7 +32,7 @@ open LeanVM.Prover
 
 /-- **At the slot's cell** (`cellO` or `cell`): `PutKit.PCb` over the entry's machine; at `cellO`
 (the first own range's path) the cell own. -/
-def PC [Kraken.Labels] (c : HCtx) (y : DHint) (C : Cut2)
+def PC [Host] (c : HCtx) (y : DHint) (C : Cut2)
     (g : Nat → BitVec 64) (m : MachineData) : Prop :=
   PCb (X c y) fr c.s g m ∧ (C.i = 378 → c.s.own (c.fp + y.value) = true)
 

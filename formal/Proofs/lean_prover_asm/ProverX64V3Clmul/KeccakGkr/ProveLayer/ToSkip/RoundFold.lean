@@ -38,7 +38,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **The next round's sums are made** (3405), at `y`. -/
-structure FoldedCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d i : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs2) (u y : BitVec 64) (sums : Array E) (x : LayerState) (sp : Sponge)
+structure FoldedCut [Host] (rt : Runtime) (S : Nat) (a : LayerArgs) (d i : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs2) (u y : BitVec 64) (sums : Array E) (x : LayerState) (sp : Sponge)
     (pf : List UInt8) (pv : VecHdr) (σc : RtState) (m : MachineData) : Prop
     extends FoldRun rt S a d i m0 lines P ((y, 24 * 3 ^ (3 - i)) :: (P.point, 24 * a.claim.point.length) :: (u, 24 * 2 ^ (3 - i)) :: (P.sums, 24 * 3 ^ (4 - i)) :: polyBlocks P.toPtrs1 P.basis P.toField P.polys) sums x sp pf pv σc m where
   rsp : rspOf m = lf m0 0
@@ -50,7 +50,7 @@ structure FoldedCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d 
   sumsAt : ElemsAt m.dmem y (3 ^ (3 - i)) fun j ↦ sums.getD j 0
 
 /-- **Skip round `i` is over** (2975, or 3418 after the last one): `3 ^ (3 - i)` sums are left. -/
-structure RoundEnd [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d i : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs2) (sums : Array E) (x : LayerState) (sp : Sponge)
+structure RoundEnd [Host] (rt : Runtime) (S : Nat) (a : LayerArgs) (d i : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs2) (sums : Array E) (x : LayerState) (sp : Sponge)
     (pf : List UInt8) (pv : VecHdr) (σc : RtState) (m : MachineData) : Prop
     extends FoldRun rt S a d i m0 lines P ((P.point, 24 * a.claim.point.length) :: (P.sums, 24 * 3 ^ (3 - i)) :: polyBlocks P.toPtrs1 P.basis P.toField P.polys) sums x sp pf pv σc m where
   rsp : rspOf m = lf m0 0
@@ -67,7 +67,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S d i : Nat} {a : LayerArgs} {m0 m : MachineData} {lines : Nat → BitVec 64 × Nat} {P : Ptrs2} {sums : Array E} {x : LayerState} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σc : RtState}
+variable [Host] {rt : Runtime} {S d i : Nat} {a : LayerArgs} {m0 m : MachineData} {lines : Nat → BitVec 64 × Nat} {P : Ptrs2} {sums : Array E} {x : LayerState} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σc : RtState}
 
 /-- **The head of the next round.** -/
 theorem RoundEnd.head (H : RoundEnd rt S a d i m0 lines P sums x sp pf pv σc m) (hi : i < 3) : RoundHead rt S a d (i + 1) m0 lines P sums x sp pf pv σc m := by

@@ -73,7 +73,7 @@ theorem PaW.get {g : Nat → BitVec 64} {ro : List Nat} :
       rwa [show r + 1 + i = r + (i + 1) by omega, show r + 1 + j = r + (j + 1) by omega])
   | _ :: _, _, _, _, 0, _, _, hij, _, _, _ => absurd hij (by omega)
 
-variable [Kraken.Labels] {C : Copy} {c : Ctx C}
+variable [Host] {C : Copy} {c : Ctx C}
 
 /-- **A sub-range of a window is a window.** -/
 theorem Win.sub {d : MachineData} {B b : BitVec 64} {N n : Nat} (h : Win c d B N)

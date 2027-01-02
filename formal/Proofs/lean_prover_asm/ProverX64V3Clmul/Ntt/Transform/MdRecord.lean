@@ -31,7 +31,7 @@ set_option Elab.async false
 abbrev Call.ds (c : Call) : Nat := planDeepStart c.T c.a.N c.a.numNtts c.a.start
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The bytes that may differ from `transform`'s entry** from 820 on. -/
 def Call.LateS (c : Call) (it q : BitVec 64) : Prop := c.LateW it q ∨ InRange (reg c.m0 .r8) 32 q
@@ -65,7 +65,7 @@ theorem Pre.ds_pos (hp : Pre c) : 0 < c.ds ∧ c.ds ≤ c.a.N := by
 
 omit [Host] in
 /-- The record for more bytes. -/
-theorem Call.LateRt.mono [Kraken.Labels] {W W' : BitVec 64 → Prop} (h : c.LateRt W σ ls d) (hw : ∀ q, W q → W' q) :
+theorem Call.LateRt.mono [Host] {W W' : BitVec 64 → Prop} (h : c.LateRt W σ ls d) (hw : ∀ q, W q → W' q) :
     c.LateRt W' σ ls d :=
   { h with mem := fun q hq => h.mem q fun hx => hq (hw q hx) }
 
@@ -184,13 +184,13 @@ theorem Call.LateM.write (h : c.LateM it σ ls d) (hp : Pre c) (hit : c.ItOk it)
 
 omit [Host] in
 /-- A number of the entry at bytes that keep. -/
-theorem Call.LateRt.usize [Kraken.Labels] {W : BitVec 64 → Prop} (h : c.LateRt W σ ls d) {a : BitVec 64} {v : Nat}
+theorem Call.LateRt.usize [Host] {W : BitVec 64 → Prop} (h : c.LateRt W σ ls d) {a : BitVec 64} {v : Nat}
     (hu : UsizeAt c.m0.dmem a v) (ha : ∀ i < 8, ¬ W (a + BitVec.ofNat 64 i)) : UsizeAt d a v :=
   ProverAsm.Bus.X64.UsizeAt.of_eq hu fun i hi => h.mem _ (ha i hi)
 
 omit [Host] in
 /-- **A byte of the workers' scratches now** is one of the entry's, or one that the runtime could hand out. -/
-theorem Call.LateRt.scr_back [Kraken.Labels] {W : BitVec 64 → Prop} (h : c.LateRt W σ ls d) {q : BitVec 64}
+theorem Call.LateRt.scr_back [Host] {W : BitVec 64 → Prop} (h : c.LateRt W σ ls d) {q : BitVec 64}
     (hq : InRegions (({ c.sc with lines := ls } : Scratches).regions c.T) q) :
     InRegions (c.sc.regions c.T) q ∨ c.RtGone q := by
   obtain ⟨r, hr, hx⟩ := hq

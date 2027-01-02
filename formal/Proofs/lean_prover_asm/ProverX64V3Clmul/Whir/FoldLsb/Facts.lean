@@ -23,7 +23,7 @@ open ProverAsm.Model.Whir.Recursive (interp)
 @[expose] public section
 
 /-- A claim of the job. -/
-abbrev Xc [Kraken.Labels] (A : FoldLsbAt) (xs : List E) (r : E) (n : Nat) (c : Claim) (m : MachineData) (S : Nat) : Ctx := ⟨foldLsbJob A xs r n, c, m, S⟩
+abbrev Xc [Host] (A : FoldLsbAt) (xs : List E) (r : E) (n : Nat) (c : Claim) (m : MachineData) (S : Nat) : Ctx := ⟨foldLsbJob A xs r n, c, m, S⟩
 
 /-- **The job's words.** -/
 def G [Kraken.Labels] (A : FoldLsbAt) (xs : List E) (r : E) (n : Nat) : Nat → BitVec 64
@@ -91,7 +91,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {A : FoldLsbAt} {xs : List E} {r : E} {n : Nat} {c : Claim} {m : MachineData} {S : Nat}
+variable [Host] {A : FoldLsbAt} {xs : List E} {r : E} {n : Nat} {c : Claim} {m : MachineData} {S : Nat}
 
 /-- **The numbers of chunk `t` of the claim.** -/
 theorem nums (h : Ok L.F (Xc A xs r n c m S)) {t : Nat} (ht : t < c.stop) :

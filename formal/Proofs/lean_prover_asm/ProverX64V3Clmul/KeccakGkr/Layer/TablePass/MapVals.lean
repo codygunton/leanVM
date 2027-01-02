@@ -22,7 +22,7 @@ open ProverX64V3Clmul.KeccakGkr.SlotSlices (bnf bnf_sound xval bitVal)
 def lb (x : BitVec 64) (n : Nat) : Nat := x.toNat / 2 ^ (8 * n) % 256
 
 /-- Byte `n` of the lanes `ls`. -/
-def eb [Kraken.Labels] (env : Env) (ls : List Sym) (n : Nat) : Nat := lb ((vlaneAt ls (n / 8)).eval env) (n % 8)
+def eb [Host] (env : Env) (ls : List Sym) (n : Nat) : Nat := lb ((vlaneAt ls (n / 8)).eval env) (n % 8)
 
 /-- Byte `n` of a vector register. -/
 def vb (m : MachineData) (r : RegMm) (n : Nat) : Nat := lb (lane64 (m.zmms.get512 r) (n / 8)) (n % 8)
@@ -51,7 +51,7 @@ theorem lb_eq_lane (x : BitVec 64) (n : Nat) : lb x n = (x.lane 8 n).toNat := by
   simp [lb, BitVec.lane, BitVec.extractLsb'_toNat, Nat.shiftRight_eq_div_pow]
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- A list of lanes is the lanes of a vector. -/
 theorem vec_of (ls : List Sym) : ∃ x : BitVec AvxWidth.W256.bits, VecOk env ls x :=
@@ -112,7 +112,7 @@ theorem eb_nib {n : Nat} (hn : n < 32) : eb env loL n = lb (env.load 1 (8 * (n /
       · exact (hi _ _ l1 (by omega)).symm
     · rw [hi _ (b + 4) l1 (by omega)]; exact hi _ _ (lb_lt _ _) hb
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a load is memory's. -/
 theorem lb_load {r o k : Nat} (hk : k < 8) {a : BitVec 64} (ha : env.base r = a) {v : Nat} (hv : v < 256)
     (h : env.mem0.get? (a + BitVec.ofNat 64 (o + k)) = some (UInt8.ofNat v)) : lb (env.load r o 8) k = v := by

@@ -24,7 +24,7 @@ open ProverAsm.Model.Execute (Op RHint)
 @[expose] public section
 
 /-- **`Program::new`'s stops**: a failed allocation, or a stop entry when `TABLES` is at address `0`. -/
-def PnStop [Kraken.Labels] (st : MachineState) : Prop := AllocStop st ∨ (addrOf gPowTablesLabel = 0 ∧ AtStop st)
+def PnStop [Host] (st : MachineState) : Prop := AllocStop st ∨ (addrOf gPowTablesLabel = 0 ∧ AtStop st)
 
 /-- **A contract whose run may stop in `PnStop`.** -/
 def PnSpec [Host] (entry : Int64) (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) : Prop :=
@@ -55,7 +55,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {st : MachineState}
+variable [Host] {st : MachineState}
 
 theorem PnStop.of_alloc (h : AllocStop st) : PnStop st := .inl h
 

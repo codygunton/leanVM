@@ -30,7 +30,7 @@ open ProverX64V3Clmul.Mle.EqEval (EAt EsAt)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **After `eq_table`** (`c244`): `eq`'s buffer (ghost `52`, capacity `51`, length `53`) a block
 of the run holding `eq` of the instance, nonzero and `8`-aligned. -/
@@ -52,7 +52,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call} {lines : Nat → BitVec 64 × Nat} {bl : List Region}
+variable [Host] {c : Call} {lines : Nat → BitVec 64 × Nat} {bl : List Region}
   {sp : Sponge} {σc : RtState} {d : MachineData}
 
 /-- A callee's stack and return address, from the frame, are on the call's stack. -/
@@ -198,7 +198,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call} {lines : Nat → BitVec 64 × Nat}
+variable [Host] {c : Call} {lines : Nat → BitVec 64 × Nat}
   {σc : RtState} {d : MachineData}
 
 /-- **`PV` across a dispatch from the frame** that writes the callee's stack, `W` (none of the

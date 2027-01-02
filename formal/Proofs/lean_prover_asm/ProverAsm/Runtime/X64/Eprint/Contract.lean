@@ -68,7 +68,7 @@ def eprintStatics [Kraken.Labels] (tb : BitVec 64) : List (BitVec 64 × Nat) :=
 
 /-- **Words of the image that the writer reads**, each with its value: its vtable, the GOT slots of `write` and `__errno_location`,
 and `is_interrupted` in std's table. -/
-def writerWords [Kraken.Labels] : List (BitVec 64 × BitVec 64) :=
+def writerWords [Host] : List (BitVec 64 × BitVec 64) :=
   [(addrOf adapterVtable + 24#64, addrOf adapterWriteStr), (addrOf adapterVtable + 32#64, addrOf adapterWriteChar),
     (addrOf adapterVtable + 40#64, addrOf adapterWriteFmt), (gotAddr "write", addrOf "write"),
     (gotAddr "__errno_location", addrOf "__errno_location"), (addrOf hrkOsTable + 16#64, addrOf hrkIsInterrupted)]
@@ -94,13 +94,13 @@ structure Message where
   frame : ∀ d d', Is d → (∀ p, foot p → d'.get? p = d.get? p) → Is d'
 
 /-- The image's words for the writer and the message are there, and no write to `W` changes them. -/
-structure MessageAt [Kraken.Labels] (σ : RtState) (S : Nat) (W : List (BitVec 64 × Nat)) (M : Message) (m : MachineData) : Prop where
+structure MessageAt [Host] (σ : RtState) (S : Nat) (W : List (BitVec 64 × Nat)) (M : Message) (m : MachineData) : Prop where
   words : ∀ w ∈ writerWords, WordAt m.dmem w.1 8 w.2.toNat ∧ ∀ i < 8, Unwritten σ S W m (w.1 + BitVec.ofNat 64 i)
   is : M.Is m.dmem
   foot : ∀ p, M.foot p → Unwritten σ S W m p
 
 /-- **The regions `W` are the call's to write**: the caller's data memory, pairwise apart, and off the runtime's GOT slots. -/
-structure Writable [Kraken.Labels] (σ : RtState) (S : Nat) (W : List (BitVec 64 × Nat)) (m : MachineData) : Prop where
+structure Writable [Host] (σ : RtState) (S : Nat) (W : List (BitVec 64 × Nat)) (m : MachineData) : Prop where
   bytes : ∀ r ∈ W, CallerBytes σ S m r.1 r.2
   apart : W.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2
   got : ∀ r ∈ W, GotApart r.1 r.2
@@ -109,7 +109,7 @@ structure Writable [Kraken.Labels] (σ : RtState) (S : Nat) (W : List (BitVec 64
 
 /-- **The entry of `__eprint`** for the message `M` (RDI, RSI), on the thread with the block `tb`. If the thread has no id, `0`, then
 the ids are not used up. -/
-structure EprintPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (tb : BitVec 64) (M : Message) (m : MachineData) : Prop where
+structure EprintPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (tb : BitVec 64) (M : Message) (m : MachineData) : Prop where
   call : CallPre rt S σ m
   rdi : reg m .rdi = M.tpl
   rsi : reg m .rsi = M.args
@@ -180,7 +180,7 @@ def writerRegions [Kraken.Labels] (a : BitVec 64) : List (BitVec 64 × Nat) :=
 
 /-- **The entry of `core::fmt::write`** for the writer at RDI, its vtable at RSI, and the message `M` (RDX, RCX). The writer is the
 address of a word that holds `stderr`'s address, and an error, `0` for none. -/
-structure WritePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (M : Message) (m : MachineData) : Prop where
+structure WritePre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (M : Message) (m : MachineData) : Prop where
   call : CallPre rt S σ m
   rsi : reg m .rsi = addrOf adapterVtable
   rdx : reg m .rdx = M.tpl

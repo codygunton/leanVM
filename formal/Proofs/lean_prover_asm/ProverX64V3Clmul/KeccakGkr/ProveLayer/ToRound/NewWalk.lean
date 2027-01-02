@@ -54,7 +54,7 @@ theorem call_3587 : (3587, some PolyEvalNew.entryLabel) ∈ ProverAsm.Runtime.ca
 theorem call_3590 : (3590, some "calloc@GOTPCREL") ∈ ProverAsm.Runtime.callsIn Rows.layerCode 0 Rows.layerCode.length := by heavy_decide
 
 section
-variable [Kraken.Labels] {env : Env} {j : Nat}
+variable [Host] {env : Env} {j : Nat}
 
 /-- **The index that the code computes is `along j 2`**, a position. -/
 theorem along_ok (hj : j < 1600) (h : env.regs .rcx = BitVec.ofNat 64 j) : alongS.eval env = BitVec.ofNat 64 (keccakAlong j 2) ∧ keccakAlong j 2 < 1600 := by

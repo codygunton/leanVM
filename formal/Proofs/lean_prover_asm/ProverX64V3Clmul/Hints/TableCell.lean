@@ -32,7 +32,7 @@ def hdrOf (d : DataMem) (a : BitVec 64) : GPowHdr where
 def BlockOk (b : Region) : Prop := b.1 ≠ 0 ∧ 0 < b.2 ∧ b.2 < 2 ^ 56 ∧ b.1.toNat + b.2 < 2 ^ 64
 
 /-- **`TABLE` as a cell**: its 664 bytes are the word's and the value's; the last 4, padding that nobody reads or writes, count as the value's. -/
-def tableCell [Kraken.Labels] : OnceCell where
+def tableCell [Host] : OnceCell where
   a := addrOf tableLabel + BitVec.ofNat 64 onceOff
   V q := InRange (addrOf tableLabel) onceOff q ∨ InRange (addrOf tableLabel + BitVec.ofNat 64 (onceOff + 4)) 4 q
   H d := (hdrOf d (addrOf tableLabel)).blocks babyTable
@@ -41,7 +41,7 @@ def tableCell [Kraken.Labels] : OnceCell where
       (Disjoint ((addrOf tableLabel, tableBytes) :: h.blocks babyTable) ∧ ConstsOff (h.blocks babyTable)) ∧ ∀ b ∈ h.blocks babyTable, BlockOk b
 
 /-- `TABLE` in a job whose bytes `Z` are no claim's to use but its own: the segments' pages (`OnceCell.Z`). -/
-abbrev tableCellZ [Kraken.Labels] (Z : BitVec 64 → Prop) : OnceCell := { tableCell with Z := Z }
+abbrev tableCellZ [Host] (Z : BitVec 64 → Prop) : OnceCell := { tableCell with Z := Z }
 
 end
 
@@ -77,7 +77,7 @@ theorem addr_add' (a : BitVec 64) (i j : Nat) : a + BitVec.ofNat 64 i + BitVec.o
 theorem inRange_lt' {a : BitVec 64} {n i : Nat} (hi : i < n) (hn : n ≤ 2 ^ 32) : InRange a n (a + BitVec.ofNat 64 i) := by
   unfold InRange; bv_omega
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The cell's word and value are `TABLE`'s bytes.** -/
 theorem tableCell_all {q : BitVec 64} : InRange (tableCell.a) 4 q ∨ tableCell.V q ↔ InRange (addrOf tableLabel) tableBytes q := by

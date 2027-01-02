@@ -48,9 +48,9 @@ end
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The bytes a round may change: the state, `u`, and the `blRoundStack` bytes below the frame. -/
 def BW0 (st u f : BitVec 64) (p : BitVec 64) : Prop :=
   InRange st 102400 p ∨ InRange u 102400 p ∨ InRange (f - BitVec.ofNat 64 blRoundStack) blRoundStack p

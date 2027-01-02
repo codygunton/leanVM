@@ -149,7 +149,7 @@ theorem clr_lo (x : BitVec 64) (h0 : x.toNat % 2 ^ 16 ≠ 0) :
   · simp [hj]
 
 /-- Byte `q` of a region's two lanes. -/
-theorem byteV_reg [Kraken.Labels] {env : Env} (r : Nat) {q : Nat} (hq : q < 16) :
+theorem byteV_reg [Host] {env : Env} (r : Nat) {q : Nat} (hq : q < 16) :
     Pool.Fixups.byteV env [.load r 0 8, .load r 8 8] q =
       ((env.mem0.get? (env.base r + BitVec.ofNat 64 q)).getD 0).toNat := by
   have hl : vlaneAt [.load r 0 8, .load r 8 8] (q / 8) = .load r (8 * (q / 8)) 8 := by
@@ -162,7 +162,7 @@ theorem byteV_reg [Kraken.Labels] {env : Env} (r : Nat) {q : Nat} (hq : q < 16) 
 
 /-- **A group's mask of full buckets**: bit `j` of the complement of `VPMOVMSKB` on region `r`'s 16
 bytes is set exactly when byte `j` is below `0x80`. -/
-theorem nlo_grp [Kraken.Labels] {env : Env} (r : Nat) {j : Nat} (hj : j < 16) :
+theorem nlo_grp [Host] {env : Env} (r : Nat) {j : Nat} (hj : j < 16) :
     (nlo ((movmskB 16 [.load r 0 8, .load r 8 8]).eval env)).testBit j =
       decide (((env.mem0.get? (env.base r + BitVec.ofNat 64 j)).getD 0).toNat < 0x80) := by
   rw [nlo_testBit _ hj, Pool.Fixups.movmskB_getLsbD (by decide), byteV_reg r hj]

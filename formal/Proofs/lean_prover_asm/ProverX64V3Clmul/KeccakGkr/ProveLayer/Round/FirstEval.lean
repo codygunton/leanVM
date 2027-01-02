@@ -33,7 +33,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **What the code after the first table's sums has of the state before it.** -/
-structure FirstR [Kraken.Labels] (a : LayerArgs) (m0 : MachineData) (P : Ptrs3) (x : LayerState) (padsW : Array WRow) (cw eb : BitVec 64) (m : MachineData) : Prop where
+structure FirstR [Host] (a : LayerArgs) (m0 : MachineData) (P : Ptrs3) (x : LayerState) (padsW : Array WRow) (cw eb : BitVec 64) (m : MachineData) : Prop where
   words0 : Words0 a m0 P.toPtrs1 m
   words1 : Words1 a m0 m
   words3 : Words3 a m0 P.toPtrs2 x m
@@ -77,7 +77,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {a : LayerArgs} {m0 m m' : MachineData} {P : Ptrs3} {x : LayerState} {padsW : Array WRow} {cw eb : BitVec 64} {W : List (Nat × Nat)}
+variable [Host] {rt : Runtime} {S : Nat} {a : LayerArgs} {m0 m m' : MachineData} {P : Ptrs3} {x : LayerState} {padsW : Array WRow} {cw eb : BitVec 64} {W : List (Nat × Nat)}
 
 theorem FirstL.toR (H : FirstL a m0 P x padsW cw eb m) : FirstR a m0 P x padsW cw eb m :=
   ⟨H.words0, H.words1, H.words3, H.words4, H.field, H.roundOk, H.kappa, H.value, H.lenX, H.sizes, H.layout', H.powers, H.scratch, H.nRest, H.halves, H.padRows, H.group, H.eq.1, H.eq.2.1⟩
@@ -113,7 +113,7 @@ theorem FirstR.eff (H : FirstR a m0 P x padsW cw eb m) {K : List Region} (E : Ef
     group := t (by decide) H.group
     eq := ⟨t (by decide) H.eq.1, t (by decide) H.eq.2⟩ }
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The objects that it speaks of are those of the stretch. -/
 theorem firstK_r : ∀ b ∈ P.toPtrs2.blocks a.claim.point.length ++ [(P.eval, 442368), (P.split, 115200), (P.consts, 38400), (a.pads.1, 8 * a.pads.2)], b ∈ firstK a P cw eb := fun b hb ↦ by
   simp only [firstK, firstBl, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hb ⊢

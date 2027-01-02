@@ -29,14 +29,14 @@ open ProverX64V3Clmul.KeccakGkr.SkipClmulSkipBlockClosure1
 @[expose] public section
 
 /-- What claim `c` reads outside its stack, on the thread whose block of thread-local storage is at `tb`. -/
-abbrev CR [Kraken.Labels] (tb : BitVec 64) (E : SkipEnv) (M : SkipModel) (V : WitLayer.WitV) (c : Claim) : BitVec 64 → Prop := RdNum True tb (SkipRs E M V c)
+abbrev CR [Host] (tb : BitVec 64) (E : SkipEnv) (M : SkipModel) (V : WitLayer.WitV) (c : Claim) : BitVec 64 → Prop := RdNum True tb (SkipRs E M V c)
 
 /-- What it writes there: its worker's slot, and the blocks that the slot holds at its entry `m`. -/
-abbrev CW [Kraken.Labels] (E : SkipEnv) (M : SkipModel) (m : MachineData) (c : Claim) : BitVec 64 → Prop :=
+abbrev CW [Host] (E : SkipEnv) (M : SkipModel) (m : MachineData) (c : Claim) : BitVec 64 → Prop :=
   (skipSlots E M).Wr (fun c ↦ InRange (slotAddr E c.worker) 32) m c
 
 /-- **What claim `c` finds at its entry `m`**, after the claims `ks` of its worker. -/
-structure Cx [Kraken.Labels] (rt : Runtime) (S S' : Nat) (tb : BitVec 64) (E : SkipEnv) (M : SkipModel) (V : WitLayer.WitV) (e : DataMem) (c : Claim)
+structure Cx [Host] (rt : Runtime) (S S' : Nat) (tb : BitVec 64) (E : SkipEnv) (M : SkipModel) (V : WitLayer.WitV) (e : DataMem) (c : Claim)
     (ks : List Claim) (m : MachineData) : Prop where
   inn : SkipIn rt S S' E M V e
   cl : ClaimOf M.T M.tasks c
@@ -56,7 +56,7 @@ structure Cx [Kraken.Labels] (rt : Runtime) (S S' : Nat) (tb : BitVec 64) (E : S
   held : HeldOk S (CR tb E M V c) (InRange (slotAddr E c.worker) 32) m ((skipSlots E M).H c.worker m.dmem)
 
 /-- **The claim's memory `d` after a call**: its own bytes off its stack are as at its entry, with its return address, and its stack is data memory. -/
-structure Kp [Kraken.Labels] (S : Nat) (tb : BitVec 64) (E : SkipEnv) (M : SkipModel) (V : WitLayer.WitV) (c : Claim) (m : MachineData) (d : DataMem) : Prop where
+structure Kp [Host] (S : Nat) (tb : BitVec 64) (E : SkipEnv) (M : SkipModel) (V : WitLayer.WitV) (c : Claim) (m : MachineData) (d : DataMem) : Prop where
   keep : ∀ q, AllocRd S (CR tb E M V c) (CW E M m c) m [] q → ¬ scratchRet m S q → d.get? q = m.dmem.get? q
   stk : ∀ q, scratchRet m S q → (d.get? q).isSome
   ret : ∀ i < 8, d.get? (rspOf m + BitVec.ofNat 64 i) = m.dmem.get? (rspOf m + BitVec.ofNat 64 i)
@@ -77,7 +77,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S' : Nat} {tb : BitVec 64} {E : SkipEnv} {M : SkipModel} {V : WitLayer.WitV} {e : DataMem} {c : Claim} {ks : List Claim} {m : MachineData}
+variable [Host] {rt : Runtime} {S S' : Nat} {tb : BitVec 64} {E : SkipEnv} {M : SkipModel} {V : WitLayer.WitV} {e : DataMem} {c : Claim} {ks : List Claim} {m : MachineData}
 
 theorem Cx.jB (x : Cx rt S S' tb E M V e c ks m) {q : BitVec 64} (h : SkipRs E M V c q) : SkipB E M V q := h.imp_right (x.inn.line_slots x.cl.2.2)
 

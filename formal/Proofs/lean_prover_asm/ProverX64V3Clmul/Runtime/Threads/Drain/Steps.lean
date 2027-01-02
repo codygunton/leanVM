@@ -54,7 +54,7 @@ abbrev slotAt (job : Job) : BitVec 64 := job.vtable + BitVec.ofNat 64 vtableCall
 
 /-- **The bytes `drain` keeps to**, the counter left out: its frame and the return address, the job's words,
 `TOPOLOGY` and the trampoline's slot. -/
-def Kd [Kraken.Labels] (x : MachineData) (job : Job) (q : BitVec 64) : Prop :=
+def Kd [Host] (x : MachineData) (job : Job) (q : BitVec 64) : Prop :=
   InRange (frame x) 88 q ∨ InRange (jobAt x) 24 q ∨ InRange (addrOf topologyLabel) topoBytes q ∨
     InRange (slotAt job) 8 q
 
@@ -123,7 +123,7 @@ public section
 /-! ## The environments -/
 
 section
-variable [Kraken.Labels] {x : MachineData} {job : Job}
+variable [Host] {x : MachineData} {job : Job}
 
 theorem frame_in {i : Nat} (hi : i < 88) : Kd x job (frame x + BitVec.ofNat 64 i) := .inl (inRange_ofNat hi (by decide))
 
@@ -135,7 +135,7 @@ theorem envL_rd {u : MachineData} {ret : BitVec 64} :
   | 0, hb => cases hb; exact frame_in hi
   | _ + 1, hb => simp at hb
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem envL_wr {u : MachineData} {ret : BitVec 64} :
     ∀ (r : Nat) (b : BitVec 64) (n : Nat), (envL x u ret).regions[r]? = some (b, n) →
       r ∉ (envL x u ret).roRegions → ∀ i < n, InRange (frame x) 88 (b + BitVec.ofNat 64 i) := by
@@ -144,7 +144,7 @@ theorem envL_wr {u : MachineData} {ret : BitVec 64} :
   | 0, hb => cases hb; exact inRange_ofNat hi (by decide)
   | _ + 1, hb => simp at hb
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem envL_wf (g : Geo x) {u : MachineData} (hf : Mapped u.dmem (frame x) 88) (ret : BitVec 64) :
     (envL x u ret).WF :=
   Env.wf_of ⟨⟨hf, g.nw⟩, trivial⟩ (List.pairwise_singleton _ _)

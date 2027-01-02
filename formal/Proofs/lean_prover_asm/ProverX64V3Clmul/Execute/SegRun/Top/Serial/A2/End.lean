@@ -34,7 +34,7 @@ open ProverX64V3Clmul.Execute.WalkMem (LanesPin)
 public section
 
 section
-variable [Kraken.Labels] {c : Ctx} {s t w : WalkState GPow} {es' : List ProverAsm.Model.Trace.Emit} {p : Prediction
+variable [Host] {c : Ctx} {s t w : WalkState GPow} {es' : List ProverAsm.Model.Trace.Emit} {p : Prediction
     Arg} {n : Nat}
 
 /-- **The rows of a pass that dispatches** `p` from `w`. -/
@@ -55,7 +55,7 @@ theorem streams_pos {k : Nat} (h : ((execInterp (T := GPow) c.plan).cursors w)[p
     simp
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The dispatch's bounds. -/
 theorem bs_getD {q j : Nat} (hj : j < q + 1) : (bounds n q).getD j 0 = bd n q j := by
   unfold bounds

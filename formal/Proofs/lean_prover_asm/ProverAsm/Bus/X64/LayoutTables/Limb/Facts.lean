@@ -30,7 +30,7 @@ structure Caps where
   pf : BitVec 64
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The closure's 32 bytes past its first word, the captures and `high`, as `KeccakLimbPre` lists them. -/
 def capRegs (m0 : MachineData) (cp : Caps) : List (BitVec 64 × Nat) :=

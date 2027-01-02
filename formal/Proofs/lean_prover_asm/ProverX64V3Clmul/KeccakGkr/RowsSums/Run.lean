@@ -46,7 +46,7 @@ structure Prol.Ok (D : Prol) : Prop where
   al : D.fsz % 16 = 0
 
 /-- A claim on the row closure `src`, `n` rows, the constant at `lc`. -/
-structure Fits [Kraken.Labels] (D : Prol) (src : RowSrc) (lc : Label) (n : Nat) (x : Cx) : Prop extends Good x where
+structure Fits [Host] (D : Prol) (src : RowSrc) (lc : Label) (n : Nat) (x : Cx) : Prop extends Good x where
   hsrc : x.src = src
   hlc : x.lc = lc
   hn : x.n = n
@@ -78,7 +78,7 @@ structure BackAt [Host] (D : Prol) (k : Nat) (x : Cx) (st : MachineState) : Prop
   words : ∀ w ∈ D.fw, ∀ i < 8, x.m0.dmem.get? (D.fb x + BitVec.ofNat 64 (w.1 + i)) = some (Sym.byteOf (w.2 x) i)
 
 /-- At the claim's return, its own bytes hold its effect on the memory of `x`. -/
-def Done [Kraken.Labels] (x : Cx) (st : MachineState) : Prop :=
+def Done [Host] (x : Cx) (st : MachineState) : Prop :=
   st.pc = retOf x.m0 ∧ rspOf st.data = rspOf x.m0 + 8#64 ∧ Saved x.m0 st.data ∧ Keep x st.data ∧
     ∀ q, x.Own q → st.data.dmem.get? q = (rsEff x.E x.T x.src.row x.n x.c x.m0.dmem).get? q
 
@@ -134,7 +134,7 @@ theorem rows_run_of (hD : D.Ok) {rt : Runtime} {S T n : Nat} {tbs : Nat → BitV
     { st := hc1, le := hc2, w := hc3, rdi := hrdi, rsi := hrsi, rdx := hrdx, stk := hst, al := hal, room := by show D.fsz ≤ S; omega, df := hdf
       geo := hinv.geo hrow, loc := hloc, inv := hinv, off := hJ, num := hn, hsrc := rfl, hlc := rfl, hn := rfl, hfsz := rfl }
   have hl : Lift (RunStepIn Host.exe rt.loose (Mine S (tbs c.worker) (RsRd E src lc) (ownW (slotV E T) (rowsOf E n) c) m)
-      fun q ↦ ownW (slotV E T) (rowsOf E n) c q ∨ scratchRet m S q) x.Rd x.Wr := fun _ _ h ↦ .inl (step1Acc_iff.mp h)
+      fun q ↦ ownW (slotV E T) (rowsOf E n) c q ∨ scratchRet m S q) x.Rd x.Wr := fun _ _ h ↦ .single (.inl (step1Acc_iff.mp h))
   have hf : Fixed x.m0 x.fsz (fixedG x.m0 x.fsz) := fixedG_ok _ _
   have hfb : (D.fb x).toNat + D.fsz = (rspOf m).toNat := h.toGood.fb hf
   have hfr : ∀ i < D.fsz + 8, scratchRet m S (D.fb x + BitVec.ofNat 64 i) ∧ (D.fb x + BitVec.ofNat 64 i).toNat = (D.fb x).toNat + i :=
@@ -231,7 +231,7 @@ theorem rows_run_of (hD : D.Ok) {rt : Runtime} {S T n : Nat} {tbs : Nat → BitV
         exact (hF _ (by omega)).trans (hat.words w hw i hi)⟩
   rw [TlsGo]
   have hl2 : Lift (RunStepIn Host.exe rt.loose (Mine S (tbs c.worker) (RsRd E src lc) (ownW (slotV E T) (rowsOf E n) c) m)
-      fun q ↦ ownW (slotV E T) (rowsOf E n) c q ∨ scratchRet m S q) x2.Rd x2.Wr := fun _ _ h ↦ .inl (step1Acc_iff.mp h)
+      fun q ↦ ownW (slotV E T) (rowsOf E n) c q ∨ scratchRet m S q) x2.Rd x2.Wr := fun _ _ h ↦ .single (.inl (step1Acc_iff.mp h))
   refine (hrest h2 hl2 hB).monoR fun st3 ⟨e1, e2, e3, e4, e5⟩ ↦ .inr ⟨⟨fun q hq ↦ ?_, e3.2⟩, e1.trans ?_, e2, e3.1, e4.1, fun q hq ↦ ?_⟩
   · exact e4.2 q fun hs ↦ hs.elim (fun hs ↦ hq (.inr (LibcWitness.scratch_scratchRet hs))) fun hs ↦ hq (.inl hs)
   · show Int64.ofBitVec (word d' (rspOf m)) = Int64.ofBitVec (word m.dmem (rspOf m))

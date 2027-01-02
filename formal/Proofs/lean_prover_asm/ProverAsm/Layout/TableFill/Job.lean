@@ -98,7 +98,7 @@ theorem FillClaimAt.dispatch [Host] {rt : Runtime} {Sd off : Nat} {cell : BitVec
 
 /-- **The job's environment `y` in memory `d`**, in the function's frame (`C.fsz` bytes from `F`) but for the context, and off the slots that the site
 writes. -/
-structure EnvIn [Kraken.Labels] (C : SiteC) (c : Call) (F : BitVec 64) (y : FillEnv) (d : DataMem) : Prop where
+structure EnvIn [Host] (C : SiteC) (c : Call) (F : BitVec 64) (y : FillEnv) (d : DataMem) : Prop where
   env : FillEnvAt d c.kind y c.a
   data : y.data = F + BitVec.ofNat 64 C.env
   ctx : y.ctx = c.ctx
@@ -147,7 +147,7 @@ theorem fillColRegions_eq (hw : ∀ w ∈ a.windows, w.2 = 0 ∨ w.2 = a.height)
   · rw [h]
 
 /-- `TABLES` in memory, for blocks that satisfy another property. -/
-theorem gPowTablesMem_blocks [Kraken.Labels] {L L' : BitVec 64 × Nat → Prop} {d : DataMem} (h : GPowTablesMem L d) (hL : ∀ b ∈ gPowBlocks d, L' b) :
+theorem gPowTablesMem_blocks [Host] {L L' : BitVec 64 × Nat → Prop} {d : DataMem} (h : GPowTablesMem L d) (hL : ∀ b ∈ gPowBlocks d, L' b) :
     GPowTablesMem L' d := by
   obtain ⟨h1, h2, h3, h4 | ⟨h4, h5⟩⟩ := h
   · exact ⟨h1, h2, h3, .inl h4⟩
@@ -179,7 +179,7 @@ theorem cols_of_run {d : DataMem} (hl : FillLayout kind a)
 end
 
 section
-variable [Kraken.Labels] {c : Call} (he : Entry c)
+variable [Host] {c : Call} (he : Entry c)
 include he
 
 /-- Two nonempty regions of the bytes that the fill writes, one of `l₁` and one of `l₂`, are apart. -/
@@ -229,7 +229,7 @@ theorem fill_layout : FillLayout c.kind c.a := by
 end
 
 section
-variable [Kraken.Labels] {C : SiteC} {c : Call} (he : Entry c) {F : BitVec 64} {y : FillEnv} {σ1 : RtState} {l1 : Nat → BitVec 64 × Nat} {d : DataMem}
+variable [Host] {C : SiteC} {c : Call} (he : Entry c) {F : BitVec 64} {y : FillEnv} {σ1 : RtState} {l1 : Nat → BitVec 64 × Nat} {d : DataMem}
 include he
 
 /-- **What the job's claims read**: the environment in the frame, or bytes that the caller gave and that the fill does not write. -/

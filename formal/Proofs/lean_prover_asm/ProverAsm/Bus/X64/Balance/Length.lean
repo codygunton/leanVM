@@ -46,7 +46,7 @@ theorem push_mu (a : BalanceArgs) : (sideLay a 0).mu = busDepth a.L := by
   rfl
 
 section
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 /-- **The trees have `2 ^ busDepth` leaves**, at any weights. -/
 theorem AtEntry.leaves (hE : AtEntry c) (w : List E) (beta : E) : ∀ i, (sideLeaves c.a.L c.a.colsA w beta i).size = 2 ^ busDepth c.a.L := by
@@ -110,7 +110,7 @@ theorem AtEntry.shareAt_length (hE : AtEntry c) {r : Nat} {x : BusState × Array
 /-- `p` has a run from each sponge. -/
 private def Runs {α : Type} (p : Script α) : Prop := ∀ sp, (transcriptRun p sp).isSome
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem Runs.bind {α β : Type} {p : Script α} {f : α → Script β} (h : Runs p) (hf : ∀ x, Runs (f x)) : Runs (p.bind f) := fun sp ↦ by
   rw [transcriptRun_bind]
   obtain ⟨⟨x, sp1, b⟩, hx⟩ := Option.isSome_iff_exists.mp (h sp)
@@ -118,15 +118,15 @@ private theorem Runs.bind {α β : Type} {p : Script α} {f : α → Script β} 
   rw [hx, Option.bind_some, hy]
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem runs_ret {α : Type} (x : α) : Runs (.ret x : Script α) := fun _ ↦ rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem runs_jobs (cols : Array (Array K)) (zeta : List E) : ∀ (jobs : List (Nat × Nat)) (cs : List ColumnClaim), Runs (evalJobs cols zeta jobs cs)
   | [], _ => runs_ret _
   | (_, _) :: jobs, _ => Runs.bind (p := Script.sendE _) (fun _ ↦ rfl) fun _ ↦ runs_jobs cols zeta jobs _
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The sides from `l` on, after `l` of them. -/
 private theorem sides_from (a : BalanceArgs) (r : List E × E × List E) (l : Nat) : ∀ m, ∃ f, (∀ x, Runs (f x)) ∧ sidesRun a r (l + m) = (sidesRun a r l).bind f
   | 0 => ⟨.ret, runs_ret, (ProverAsm.Script.bind_ret _).symm⟩

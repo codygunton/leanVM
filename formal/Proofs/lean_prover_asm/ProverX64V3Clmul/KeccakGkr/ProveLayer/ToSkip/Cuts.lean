@@ -47,7 +47,7 @@ def muOf (s : E) (i : Nat) : E := (keccakInstanceWeights s).getD i 0
 def perPackOf (a : LayerArgs) (d : Nat) : Array (Array E) := ProverAsm.Model.KeccakGkr.Layer.packProducts (layerView a.witness) d a.claim
 
 /-- **What every place of the stretch has**: the call's frame and run, the words up to the table, and the specification's state `x` after `r` rounds. -/
-structure Common [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d r : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs1) (bl : List Region) (x : LayerState) (sp : Sponge)
+structure Common [Host] (rt : Runtime) (S : Nat) (a : LayerArgs) (d r : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs1) (bl : List Region) (x : LayerState) (sp : Sponge)
     (pf : List UInt8) (pv : VecHdr) (σc : RtState) (m : MachineData) : Prop where
   run : LRun (a.call rt S m0) lines bl sp pf pv σc m
   rbp : reg m .rbp = rspOf m0 - 8#64
@@ -64,7 +64,7 @@ def PerPackAt (a : LayerArgs) (d : Nat) (P : Ptrs1) (m : DataMem) : Prop :=
   ∀ q < 32, ElemsAt m (P.perPack + BitVec.ofNat 64 (1128 * q)) 47 fun c ↦ ((perPackOf a d).getD q #[]).getD c 0
 
 /-- **The point is drawn** (1282). -/
-structure PointCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs1) (x : LayerState) (sp : Sponge) (pf : List UInt8)
+structure PointCut [Host] (rt : Runtime) (S : Nat) (a : LayerArgs) (d : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs1) (x : LayerState) (sp : Sponge) (pf : List UInt8)
     (pv : VecHdr) (σc : RtState) (m : MachineData) : Prop extends Common rt S a d 0 m0 lines P P.blocks x sp pf pv σc m where
   rsp : rspOf m = lf m0 0
   r14 : reg m .r14 = P.packW
@@ -80,7 +80,7 @@ def PointWords (m0 : MachineData) (s : E) (d : DataMem) : Prop :=
   KarAt d (lf m0 32) (lf m0 64) (lf m0 160) s ∧ SplitAt d (lf m0 1416) (lf m0 992) s ∧ ElemAt d (lf m0 3008) s
 
 /-- **The claim's value at `s`** (the call before 1417). -/
-structure ValueCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs1) (x : LayerState) (sp : Sponge) (pf : List UInt8)
+structure ValueCut [Host] (rt : Runtime) (S : Nat) (a : LayerArgs) (d : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs1) (x : LayerState) (sp : Sponge) (pf : List UInt8)
     (pv : VecHdr) (σc : RtState) (m : MachineData) : Prop extends Common rt S a d 0 m0 lines P P.blocks x sp pf pv σc m where
   rsp : rspOf m = lf m0 0 - 8#64
   args : reg m .rdi = 9216#64 ∧ reg m .rsi = 1#64
@@ -108,7 +108,7 @@ def TablesAt (d : DataMem) (p : BitVec 64) (s : E) : Prop :=
   Layer.RoundAdd.WordsAt d p (3 * 256 * 24) fun n ↦ (basisAt s (n / 768) (n % 768 / 3) (n % 3)).toNat
 
 /-- **The tables of `to_poly`** (1661), at `q`; the columns' block is freed. -/
-structure BasisCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs1) (q : BitVec 64) (x : LayerState) (sp : Sponge)
+structure BasisCut [Host] (rt : Runtime) (S : Nat) (a : LayerArgs) (d : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs1) (q : BitVec 64) (x : LayerState) (sp : Sponge)
     (pf : List UInt8) (pv : VecHdr) (σc : RtState) (m : MachineData) : Prop extends Common rt S a d 0 m0 lines P ((q, 147456) :: P.blocks) x sp pf pv σc m where
   rsp : rspOf m = lf m0 0
   wordsV : WordsV a m0 P d x m.dmem
@@ -127,7 +127,7 @@ structure PowerFieldAt (m0 : MachineData) (q e : BitVec 64) (s : E) (d : DataMem
   basis : (ProverAsm.Model.KeccakGkr.Clmul.PowerBasis.new (toF s)).isSome
 
 /-- **The field is made** (2036). -/
-structure FieldCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs1) (q e : BitVec 64) (x : LayerState) (sp : Sponge)
+structure FieldCut [Host] (rt : Runtime) (S : Nat) (a : LayerArgs) (d : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs1) (q e : BitVec 64) (x : LayerState) (sp : Sponge)
     (pf : List UInt8) (pv : VecHdr) (σc : RtState) (m : MachineData) : Prop extends Common rt S a d 0 m0 lines P (fieldBlocks P q e) x sp pf pv σc m where
   rsp : rspOf m = lf m0 0
   r13 : reg m .r13 = 1600#64
@@ -140,7 +140,7 @@ def BinaryAt (a : LayerArgs) (d : Nat) (m0 : MachineData) (s : E) (m : DataMem) 
   ElemsAt m (lf m0 4928) 16 fun q ↦ (ProverAsm.Model.KeccakGkr.Layer.binarySums a.claim (perPackOf a d) s).getD q 0
 
 /-- **The binary points' sums** (the call before 2253). R15 is at coordinate `4` of the claim's point. -/
-structure BinaryCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs1) (q e : BitVec 64) (x : LayerState) (sp : Sponge)
+structure BinaryCut [Host] (rt : Runtime) (S : Nat) (a : LayerArgs) (d : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs1) (q e : BitVec 64) (x : LayerState) (sp : Sponge)
     (pf : List UInt8) (pv : VecHdr) (σc : RtState) (m : MachineData) : Prop extends Common rt S a d 0 m0 lines P (fieldBlocks P q e) x sp pf pv σc m where
   rsp : rspOf m = lf m0 0 - 8#64
   rdi : reg m .rdi = 38400#64
@@ -158,7 +158,7 @@ def PolysAt (a : LayerArgs) (p : BitVec 64) (s : E) (d : DataMem) : Prop :=
 def polyBlocks (P : Ptrs1) (q e p : BitVec 64) : List Region := (p, 38400) :: fieldBlocks P q e
 
 /-- **The weights in the power basis** (2308), at `p`. -/
-structure PolysCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs1) (q e p : BitVec 64) (x : LayerState) (sp : Sponge)
+structure PolysCut [Host] (rt : Runtime) (S : Nat) (a : LayerArgs) (d : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs1) (q e p : BitVec 64) (x : LayerState) (sp : Sponge)
     (pf : List UInt8) (pv : VecHdr) (σc : RtState) (m : MachineData) : Prop extends Common rt S a d 0 m0 lines P (polyBlocks P q e p) x sp pf pv σc m where
   rsp : rspOf m = lf m0 0
   r13 : reg m .r13 = 1600#64
@@ -173,7 +173,7 @@ structure PolysCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d :
 def nGroups (a : LayerArgs) : Nat := 2 ^ (a.claim.point.length - 4)
 
 /-- **The groups' weights in the power basis** (2425), at `g`: the state from which `skip_sums` starts. -/
-structure GroupsCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs1) (q e p g : BitVec 64) (x : LayerState) (sp : Sponge)
+structure GroupsCut [Host] (rt : Runtime) (S : Nat) (a : LayerArgs) (d : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs1) (q e p g : BitVec 64) (x : LayerState) (sp : Sponge)
     (pf : List UInt8) (pv : VecHdr) (σc : RtState) (m : MachineData) : Prop extends Common rt S a d 0 m0 lines P ((g, 24 * nGroups a) :: polyBlocks P q e p) x sp pf pv σc m where
   rsp : rspOf m = lf m0 0
   r13 : reg m .r13 = 1600#64
@@ -197,7 +197,7 @@ structure WordsR (a : LayerArgs) (m0 : MachineData) (P : Ptrs1) (d : Nat) (x : L
   perPack : PerPackAt a d P m
 
 /-- **The head of skip round `i`** (2975), `i ≤ 3`: the ternary sums `sums` at RBX, `3 ^ (4 - i)` of them, whose coefficients are those of the specification's round; the next claim's point has `i` coordinates. -/
-structure RoundHead [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d i : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs2) (sums : Array E) (x : LayerState) (sp : Sponge)
+structure RoundHead [Host] (rt : Runtime) (S : Nat) (a : LayerArgs) (d i : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs2) (sums : Array E) (x : LayerState) (sp : Sponge)
     (pf : List UInt8) (pv : VecHdr) (σc : RtState) (m : MachineData) : Prop
     extends Common rt S a d i m0 lines P.toPtrs1
       ((P.point, 24 * a.claim.point.length) :: (P.sums, 24 * 3 ^ (4 - i)) :: polyBlocks P.toPtrs1 P.basis P.toField P.polys) x sp pf pv σc m where

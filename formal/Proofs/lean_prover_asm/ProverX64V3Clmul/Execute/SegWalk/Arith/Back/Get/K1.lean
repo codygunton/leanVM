@@ -29,7 +29,7 @@ public section
 /-! ## Helpers -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **A cell's lanes and state**, region 2 at the cell. -/
 theorem cell_lanes {a : BitVec 64} {x : Cell} (hb : env.base 2 = a) (h : CellAt env.mem0 a x) :

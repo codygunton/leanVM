@@ -89,7 +89,7 @@ theorem flags_low {fw b1 b2 pbv : Nat} (hfw : fw < 2 ^ 32) (hb1 : b1 < 256) :
 
 /-- **The flags argument** from its four loads: the `u32` `fw` whose bytes `0` and `2` are `odd`
 and `val`, two bytes below `256`, any high word. -/
-theorem inFlags_arg_of [Kraken.Labels] {env : Env} {f : KeccakFlags} {fw b1 b2 pbv : Nat}
+theorem inFlags_arg_of [Host] {env : Env} {f : KeccakFlags} {fw b1 b2 pbv : Nat}
     (h1320 : env.load 0 1320 8 = BitVec.ofNat 64 fw) (hfw : fw < 2 ^ 32)
     (hodd : fw % 256 = f.odd.toNat) (hval : fw / 2 ^ 16 % 256 = f.val.toNat)
     (h1084 : env.load 0 1084 1 = BitVec.ofNat 64 b1) (hb1 : b1 < 256)

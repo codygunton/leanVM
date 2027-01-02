@@ -20,13 +20,13 @@ open ProverAsm.Model.Bus.Balance (BusForm)
 open LeanVM.Semantics LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Prover
 
 /-- **What `prove_execution` holds from the bus's return to its call of the table sumcheck**: the commitment, the columns, the claims and the point (`AfterBus`); the words that live to the end, with the blocks that the
-opening takes; and the bus's result, in the blocks `bus`. -/
+opening takes; and the bus's result, in the blocks `bus`, of which the opening takes only the proof's. -/
 structure BusNow [Kraken.Labels] (own bus : List (BitVec 64 × Nat)) (heap : TranscriptTier.PsHeap) (b : LiveBlocks) (T : Nat) (x : ProverAsm.Statement.Input) (W : Witness) (z : List E × E) (mx : MachineData) (a : BalanceArgs)
     (s : BusState) (q : BitVec 64) (stack : List K) (bufs : DataBufs) (zb : BitVec 64) (m : MachineData) : Prop where
   after : AfterBus own T x W z mx a s q stack bufs zb m
   live : LiveWords own (takenLater own heap bufs q zb mx m) x W a mx b m
   held : BusHeld bus mx a s m
-  sub : ∀ c ∈ bus, c ∈ own ∧ c ∉ b.all a.cols.length
+  sub : ∀ c ∈ bus, c ∈ own ∧ c ∉ b.all a.cols.length ∧ (c ∈ takenLater own heap bufs q zb mx m → c ∈ heap.proof.block 1)
 
 /-- The words of the frame that `BusNow` speaks of. -/
 def nowFrame : List (Nat × Nat) := [(96, 8), (120, 8), (128, 8), (144, 8), (480, 120), (904, 16), (1200, 24), (1264, 72), (1336, 8), (1816, 32), (1848, 48), (1896, 208), (2112, 24), (2192, 240)]
@@ -67,7 +67,7 @@ set_option maxRecDepth 2000
 set_option linter.unusedSectionVars false
 
 section
-variable [Kraken.Labels] {own bus : List (BitVec 64 × Nat)} {heap : TranscriptTier.PsHeap} {b : LiveBlocks} {T : Nat} {x : ProverAsm.Statement.Input} {W : Witness} {z : List E × E} {mx m m' : MachineData} {a : BalanceArgs} {s : BusState}
+variable [Host] {own bus : List (BitVec 64 × Nat)} {heap : TranscriptTier.PsHeap} {b : LiveBlocks} {T : Nat} {x : ProverAsm.Statement.Input} {W : Witness} {z : List E × E} {mx m m' : MachineData} {a : BalanceArgs} {s : BusState}
   {q : BitVec 64} {stack : List K} {bufs : DataBufs} {zb : BitVec 64}
 
 /-- **Where a column is**: in the stack's block at its placement, or in a block of its own. -/
@@ -109,7 +109,7 @@ theorem BusNow.keep (N : BusNow own bus heap b T x W z mx a s q stack bufs zb m)
   have ht : takenLater own heap bufs q zb mx m' = takenLater own heap bufs q zb mx m := by unfold takenLater; rw [hd]
   refine ⟨⟨N.after.data, N.after.views, hcol, A, claimsHeld_keep N.after.claims hb (fun _ h ↦ h) (F (480, 120) (by decide) 480 24 (by decide) (by decide)), vecHeld_keep N.after.point hb (fun _ h ↦ h) (F (480, 120) (by decide) 504 24 (by decide) (by decide))⟩, ?_,
     ⟨claimsHeld_keep N.held.claims hbus (fun _ h ↦ h) (F (480, 120) (by decide) 480 24 (by decide) (by decide)), vecHeld_keep N.held.point hbus (fun _ h ↦ h) (F (480, 120) (by decide) 504 24 (by decide) (by decide)),
-      fun l hl ↦ formsHeld_keep (N.held.forms l hl) hbus (fun _ h ↦ h) (F (480, 120) (by decide) (528 + 24 * l) 24 (by simp only; omega) (by simp only; omega)), ?_⟩, N.sub⟩
+      fun l hl ↦ formsHeld_keep (N.held.forms l hl) hbus (fun _ h ↦ h) (F (480, 120) (by decide) (528 + 24 * l) 24 (by simp only; omega) (by simp only; omega)), ?_, vecOwn_keep N.held.claimsBlock (F (480, 120) (by decide) 480 16 (by decide) (by decide))⟩, ht ▸ N.sub⟩
   · rw [ht]
     refine liveWords_keep N.live (fun r hr i hi ↦ ?_) (fun c hc ↦ hb c (all.1 c hc)) (fun i hi ↦ ?_) all.1 all.2.2.1 all.2.2.2
     · have hsub : ∀ r ∈ liveFrame, ∃ r' ∈ nowFrame, r'.1 ≤ r.1 ∧ r.1 + r.2 ≤ r'.1 + r'.2 := by decide

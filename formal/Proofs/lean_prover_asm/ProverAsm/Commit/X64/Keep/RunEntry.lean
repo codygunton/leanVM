@@ -441,7 +441,7 @@ theorem run_seg0 {on : Option OnceRun} {st : MachineState}
     rw [hrdi]
     exact noWrap_slot h (by decide) (by decide)
   have hrun := claim_toLoadG (tr := RunStepIn Host.exe rt' Rd (scratchRet m Ss))
-    (fun _ _ hs ↦ .inl (step1Acc_iff.mp hs)) hpc (hpc.label (j := 0) rfl) hpa hrt.1 hmap hnw hA hSs hRd fun _ hq ↦ hq
+    (fun _ _ hs ↦ .step _ _ (.inl (step1Acc_iff.mp hs)) fun _ h ↦ .done _ h) hpc (hpc.label (j := 0) rfl) hpa hrt.1 hmap hnw hA hSs hRd fun _ hq ↦ hq
   refine (run_writes hrun).monoR fun st₁ ⟨hst₁, hso⟩ ↦ ?_
   rcases hst₁ with hst₁ | ⟨m1, ht, g, hL⟩
   · exact absurd hwh hst₁.2

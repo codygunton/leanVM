@@ -74,7 +74,7 @@ handler's end so far (`OpEnd`); the machine stepped from the entry (`SegStep`), 
 in place, the machine on its segment at `m` (`SegOn`, `FrameOk`), the lookups apart from `TABLE`,
 the rows' blocks apart from the machine (`RowsOff`); RSP's alignment, the segment's pointer at
 `0(%rsp)`, `JumpFrame`'s words, `fp` at `124(%rsp)`. -/
-structure Mid [Kraken.Labels] (c : OpCtx) (s : SegMem GPow) (m : MachineData) : Prop
+structure Mid [Host] (c : OpCtx) (s : SegMem GPow) (m : MachineData) : Prop
     extends OpEnd c (fw c) m where
   step : ∃ σ' h' tb', SegStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W
       σ' h' s tb' c.m0 m ∧ RowsAt σ' m.dmem c.R s.seg c.rs ∧
@@ -95,7 +95,7 @@ structure Mid [Kraken.Labels] (c : OpCtx) (s : SegMem GPow) (m : MachineData) : 
 /-- **At the row's entry** (directive 4868, after the third read): the words `c`, `d`, `f` at
 `24(%rsp)`, `160(%rsp)`, `32(%rsp)`, their counts at `64(%rsp)`, `112(%rsp)`, `144(%rsp)`, three
 counts pending (`nbump = 3`). -/
-structure RowPre [Kraken.Labels] (c : OpCtx) (cv d f : K) (s : SegMem GPow) (m : MachineData) :
+structure RowPre [Host] (c : OpCtx) (cv d f : K) (s : SegMem GPow) (m : MachineData) :
     Prop extends Mid c s m where
   cW : WordAt m.dmem (c.R + 24#64) 8 cv.lane.toNat
   dW : WordAt m.dmem (c.R + 160#64) 8 d.lane.toNat
@@ -107,7 +107,7 @@ structure RowPre [Kraken.Labels] (c : OpCtx) (cv d f : K) (s : SegMem GPow) (m :
 
 /-- **The rows' blocks `rs` apart from the segment's machine** in the tables `h`, `s`'s g-power
 table and `TABLE` `tb`, and from the callees' stack (`RowsOff` of other tables). -/
-structure RowsOffR [Kraken.Labels] (c : OpCtx) (rs : Nat → RowTable) (h : SegHdrs)
+structure RowsOffR [Host] (c : OpCtx) (rs : Nat → RowTable) (h : SegHdrs)
     (s : SegMem GPow) (tb : Option GPowHdr) : Prop where
   seg : ∀ b ∈ rowBlocks rs, ∀ r ∈ segRegions c.sa c.ga c.pgt c.n c.pg h c.gh s.mem.g,
     Apart b.1 b.2 r.1 r.2
@@ -120,7 +120,7 @@ machine and the rows stepped from the entry (`OpStep`, the rows' new tables `rs'
 pushed: `RowNew`, its fields `rowFs`), the
 machine on its segment at `m`, its frame apart, the rows apart; the frame's words the copies of
 `g_log_below` read. `Tail` at 5153, and after each logarithm. -/
-structure After [Kraken.Labels] (c : OpCtx) (s : SegMem GPow) (m : MachineData) : Prop
+structure After [Host] (c : OpCtx) (s : SegMem GPow) (m : MachineData) : Prop
     extends OpEnd c (fw c) m where
   step : ∃ σ' h' tb' rs', OpStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb
       c.W (rowBlocks c.rs) σ' h' s tb' (rowBlocks rs') c.m0 m ∧ RowsAt σ' m.dmem c.R s.seg rs' ∧
@@ -137,7 +137,7 @@ structure After [Kraken.Labels] (c : OpCtx) (s : SegMem GPow) (m : MachineData) 
 
 /-- **At the row's end** (directive 5153), at `m`, the segment's machine at `s`: `After`; `fp` at
 `124(%rsp)`, EBP the pc, `c`, `d`, `f` in the frame. -/
-structure Tail [Kraken.Labels] (c : OpCtx) (cv d f : K) (s : SegMem GPow) (m : MachineData) :
+structure Tail [Host] (c : OpCtx) (cv d f : K) (s : SegMem GPow) (m : MachineData) :
     Prop extends After c s m where
   fpW : WordAt m.dmem (c.R + 124#64) 4 c.fp
   rbp : (reg m .rbp).toNat % 2 ^ 32 = c.pc

@@ -47,7 +47,7 @@ elements as they were and then `e`. Either the `Vec` had room and nothing moved,
 `grow_one` doubled its capacity (at least `4`) into a block aligned to `align` that replaces the old
 one among the live blocks (`Moved`). The `Vec` is not the runtime's, and it, the stack and the new
 block are pairwise apart. The hole is left alone (`HoleKept`). -/
-def PushPost [Kraken.Labels] (size align : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (h : VecHdr)
+def PushPost [Host] (size align : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (h : VecHdr)
     (len : Nat) (e : List UInt8) (m m' : MachineData) : Prop :=
   let a := reg m .rdi
   m'.df = false ∧ ∃ σ' h', RtPostRel rt S σ σ' (fun p ↦ InRange a 24 p ∨

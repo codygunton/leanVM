@@ -25,7 +25,7 @@ open ProverX64V3Clmul.Execute.ExecOnce.PlanJob.Next (gOf_lt inRange_sub word_agr
 @[expose] public section
 
 section
-variable [Kraken.Labels] (c : CC) (t : Nat)
+variable [Host] (c : CC) (t : Nat)
 
 /-- **Phase two**: the numbering's state, the iterator at 200, `r` hints left; the ids in a block at ghost 43 of ghost 44's capacity, their number
 in ghost 45; `ex` the cut's own facts. -/
@@ -51,7 +51,7 @@ abbrev cap1 (g : Nat → BitVec 64) : Nat := (g 40).toNat + 1
 
 /-- After it. -/
 def P_mal (r : Nat) : List Region → (Nat → BitVec 64) → MachineData → Prop :=
-  P1 c t (fun g ↦ if g 39 = 0#64 then [] else idsBlk (g 39) (cap1 g)) (fun g p names pr ↦ More c t g 35 p names [] pr ∧ cap1 g < 2 ^ 34) r
+  P1 c t (fun g ↦ if g 39 = 0#64 then [] else idsBlk (g 39) (cap1 g)) (fun g p names pr ↦ More c t g 35 p names [] pr ∧ cap1 g < 2 ^ 34 ∧ (g 39 = 0#64 → Host.refuses)) r
 
 /-- At the first id. -/
 def P_first (r : Nat) : List Region → (Nat → BitVec 64) → MachineData → Prop :=
@@ -67,9 +67,9 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : CC} {t : Nat}
+variable [Host] {c : CC} {t : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A shift by 3, and the product with `5⁻¹`: a number of hints. -/
 theorem inv5 (r : Nat) (hr : 40 * r < 2 ^ 64) : BinOp.apply .mul .W64 (BinOp.apply .shr .W64 (BitVec.ofNat 64 (40 * r)) (BitVec.ofNat 64 3))
     (BitVec.ofNat 64 14757395258967641293) = BitVec.ofNat 64 r := by

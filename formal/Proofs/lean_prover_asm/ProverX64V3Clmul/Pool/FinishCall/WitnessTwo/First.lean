@@ -390,6 +390,7 @@ theorem started : WordAt (mem L 0) (onceAddr 0x12300#64 1) 4 0 := by w_at
 def m567 (L : Nat) : MachineData where
   regs := { rsp := 0x20000 }
   dmem := mem L 0
+  fsBase := 0
 
 /-- **The premises of `first_pass` hold together** on the memory and the numbers, for any count of outputs from `1` to `65`: two threads, worker `1`
 started, each output with one fixup that adds `3 + j` to the first count of its row. -/

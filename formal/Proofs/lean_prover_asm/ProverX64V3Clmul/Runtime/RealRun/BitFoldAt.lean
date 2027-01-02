@@ -24,7 +24,7 @@ def bitFoldWs (s : Stop) : List LeanVM.Parameters.E := esOf s (s.reg .rsi) (s.re
 def bitFoldS : Nat := 2048
 
 /-- **`NewPre`** by its clauses, `S` the callees' stack. -/
-def bitFoldParts [Kraken.Labels] (R : Rec) (s : Stop) (S : Nat) : Parts :=
+def bitFoldParts [Host] (R : Rec) (s : Stop) (S : Nat) : Parts :=
   let n := newStack S; let out := s.reg .rdi; let w := s.reg .rsi; let len := (s.reg .rdx).toNat
   [("RtPre", fun _ ↦ rtPreB R s n), ("df", fun _ ↦ dfB s), ("eq_hMod", fun _ ↦ decide ((s.reg .rsp).toNat % 16 = 8)), ("BytesAt", fun _ ↦ esAtB s w (bitFoldWs s)),
     ("OffStack", fun _ ↦ decide (24 * len < 2 ^ 64) && offStackRangeB s n w (24 * len) && offOwnB R s (w, 24 * len)), ("Mapped", fun _ ↦ mappedAtB s out outBytes),
@@ -41,7 +41,7 @@ end
 public section
 
 /-- **The parts give `NewPre`**, for a runtime whose invariant holds. -/
-theorem bitFoldPre_of [Kraken.Labels] {R : Rec} {s : Stop} {S : Nat} {rt : Runtime} (h : (bitFoldParts R s S).all (·.2 ()) = true) (hinv : rt.Inv (s.σP R) s.data.dmem) :
+theorem bitFoldPre_of [Host] {R : Rec} {s : Stop} {S : Nat} {rt : Runtime} (h : (bitFoldParts R s S).all (·.2 ()) = true) (hinv : rt.Inv (s.σP R) s.data.dmem) :
     NewPre rt S (s.σP R) (bitFoldWs s) s.data := by
   simp only [bitFoldParts, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true, decide_eq_true_eq] at h
   obtain ⟨a1, a2, a3, a4, ⟨⟨a0, a5⟩, a6⟩, a7, ⟨a8, a9⟩, b1, b2⟩ := h

@@ -47,7 +47,7 @@ def AtBits [Host] (c : Ctx) (k : Nat) (s : LS) (L : Nat) (m : MachineData) (h : 
     WordAt st.data.dmem (c.slot 720) 8 (nv / 2 ^ 64)
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- `None`: the tag's low bit clear. -/
 theorem noneC_eval {r : Option Nat}

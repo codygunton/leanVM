@@ -43,7 +43,7 @@ sym_walk wNx6 := run code (jumpTable code) cuts (nx 6).i (nx 6).S
 sym_walk wNx7 := run code (jumpTable code) cuts (nx 7).i (nx 7).S
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 : MachineData} {fs : List FormRs}
+variable [Host] {rt : Runtime} {σ0 : RtState} {m0 : MachineData} {fs : List FormRs}
   {ns : List (Option Node)} {i : Nat} {n : Node} {h kk : Nat} {pre : List Step} {s : Step}
   {post : List Step}
 

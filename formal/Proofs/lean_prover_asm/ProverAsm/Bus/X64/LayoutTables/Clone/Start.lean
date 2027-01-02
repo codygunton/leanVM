@@ -28,14 +28,14 @@ set_option Elab.async false
 
 /-- After `malloc(544)` for a leaf: the height `0`, the runtime at some `σ1`, and RAX (ghost 20) null
 with the live blocks as they were, or the new live block of 544 bytes. -/
-def Pm [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (h : Nat) :
+def Pm [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (h : Nat) :
     (Nat → BitVec 64) → MachineData → Prop :=
-  fun g d => d.df = false ∧ h = 0 ∧ ∃ σ1, RtOk rt σ0 m0 σ1 d ∧ ((g 20 = 0 ∧ σ1.live = σ0.live) ∨
+  fun g d => d.df = false ∧ h = 0 ∧ ∃ σ1, RtOk rt σ0 m0 σ1 d ∧ ((g 20 = 0 ∧ σ1.live = σ0.live ∧ Host.refuses) ∨
     (g 20 ≠ 0 ∧ σ1.live = (g 20, 544) :: σ0.live ∧ NewBlk σ0 m0 σ1 d (g 20) 544 ∧
       (g 20).toNat % 16 = 0))
 
 /-- Before the first child's clone: a positive height. -/
-def Pe [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (h : Nat) :
+def Pe [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (h : Nat) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun _ d => d.df = false ∧ 0 < h ∧ RtOk rt σ0 m0 σ0 d
 

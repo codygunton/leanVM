@@ -34,7 +34,7 @@ public section
 variable [Host] {ρ : RunCfg} {k : Nat} {r : PC} {g : Nat → BitVec 64} {st : MachineState}
 
 omit [Host] in
-theorem code_lit [Kraken.Labels] {env : Env} (a : Sym) {n : Nat} (hn : n < 256) :
+theorem code_lit [Host] {env : Env} (a : Sym) {n : Nat} (hn : n < 256) :
     ((Sym.bin .merge .W8 a (.lit n)).eval env).toNat % 256 = n := by
   rw [mod256_low]
   show (low .W8 (BinOp.apply .merge .W8 _ (BitVec.ofNat 64 n))).toNat = n

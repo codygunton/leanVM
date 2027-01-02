@@ -66,11 +66,11 @@ variable {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr Const
   {T : FlatSec Instr ConstExpr → Prop}
 
 /-- **A label is at its address in the layout**, at any place of a section. -/
-theorem labelAt_addr (hX : lay.structuralOkExt spec X = true) {l : Label} {a : Nat} (h : LabelAt spec lay X l a)
+theorem labelAt_addr {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {l : Label} {a : Nat} (h : LabelAt spec lay X l a)
     (ha : a < 2 ^ 64) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     (addrOf l).toNat = a := by
-  letI : Host := mkX64HostExt spec lay X hX
+  letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
   obtain ⟨s, hs, j, hj, rfl⟩ := h
   obtain ⟨k, hP, hk⟩ := X64ElfLayout.structuralOkExt_addrOf hX hs
   have hlt := (List.getElem?_eq_some_iff.mp hj).1
@@ -92,20 +92,20 @@ theorem cover_of_span {r : Rg} (h : Span spec lay X r.1 (r.2.1 + r.2.2))
   have h0 : secOffset s 0 = 0 := rfl
   exact cover_of_section hs (hT s rest hp) (j := 0) (by rw [hp]; rfl) (by omega)
 
-theorem cover_fits (hX : lay.structuralOkExt spec X = true) {r : Rg} (h : Cover spec lay X T r) :
-    letI : Host := mkX64HostExt spec lay X hX
+theorem cover_fits {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {r : Rg} (h : Cover spec lay X T r) :
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     r.Fits := by
   obtain ⟨a, ha, ⟨s, hs, -, -, h2⟩, -⟩ := h
   have := section_lt hX hs
   unfold Rg.Fits Rg.lo
-  rw [labelAt_addr hX ha (by omega)]
+  rw [labelAt_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX ha (by omega)]
   omega
 
 /-- **An object in the sections `T` is apart from one with a section of its own that is not in `T`.** -/
-theorem cover_off (hX : lay.structuralOkExt spec X = true) {r r' : Rg} (h : Cover spec lay X T r)
+theorem cover_off {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {r r' : Rg} (h : Cover spec lay X T r)
     (h' : Span spec lay X r'.1 (r'.2.1 + r'.2.2)) (hT : ∀ s, T s → ∀ rest, s.prog ≠ .label r'.1 :: rest)
     (h0 : 0 < r'.2.2) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     r.Off r' := by
   obtain ⟨a, ha, ⟨s, hs, hTs, h1, h2⟩, hx⟩ := h
   obtain ⟨u, hu, ⟨rest, hp⟩, hn⟩ := h'
@@ -120,8 +120,8 @@ theorem cover_off (hX : lay.structuralOkExt spec X = true) {r r' : Rg} (h : Cove
     · exact absurd rfl hne
     · exact (hpw j i hj hi hij).symm
   have := section_lt hX hs
-  have e := labelAt_addr hX ha (by omega)
-  have e' := section_addr hX hu hp
+  have e := labelAt_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX ha (by omega)
+  have e' := section_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX hu hp
   unfold Rg.Off Rg.lo
   rw [e, e']
   have hend := key hs hTs
@@ -140,14 +140,14 @@ private theorem mem_group_word {g : List (Label × List UInt8) × List (Label ×
     (s.1, s.2, 8) ∈ groupRg g := List.mem_append_right _ (List.mem_map.mpr ⟨s, h, rfl⟩)
 
 /-- Two regions that are apart on the numbers of the layout are apart. -/
-private theorem at_apart_of_num (hX : lay.structuralOkExt spec X = true) {A : Label → Nat} {r r' : Rg}
+private theorem at_apart_of_num {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {A : Label → Nat} {r r' : Rg}
     (hr : LabelAt spec lay X r.1 (A r.1)) (hr' : LabelAt spec lay X r'.1 (A r'.1)) (h : A r.1 + r.2.1 + r.2.2 < 2 ^ 64)
     (h' : A r'.1 + r'.2.1 + r'.2.2 < 2 ^ 64) (hn : NumOff A r r') :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     Apart r.at.1 r.at.2 r'.at.1 r'.at.2 := by
-  letI : Host := mkX64HostExt spec lay X hX
-  have e := labelAt_addr hX hr (by omega)
-  have e' := labelAt_addr hX hr' (by omega)
+  letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
+  have e := labelAt_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX hr (by omega)
+  have e' := labelAt_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX hr' (by omega)
   refine Rg.at_apart (r := r) (r' := r') ?_ ?_ ?_
   · unfold Rg.Fits Rg.lo
     rw [e]
@@ -160,17 +160,17 @@ private theorem at_apart_of_num (hX : lay.structuralOkExt spec X = true) {A : La
     exact hn
 
 /-- **Two objects in sections of two kinds `T` and `U` are apart**, if no section is of both kinds. -/
-theorem cover_cover_off (hX : lay.structuralOkExt spec X = true) {U : FlatSec Instr ConstExpr → Prop} {r r' : Rg}
+theorem cover_cover_off {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {U : FlatSec Instr ConstExpr → Prop} {r r' : Rg}
     (h : Cover spec lay X T r) (h' : Cover spec lay X U r') (hTU : ∀ s, T s → ¬ U s) (h0 : 0 < r.2.2)
     (h0' : 0 < r'.2.2) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     r.Off r' := by
   obtain ⟨a, ha, ⟨s, hs, -, -, h2⟩, hx⟩ := h
   obtain ⟨b, hb, ⟨u, hu, -, -, g2⟩, hy⟩ := h'
   have l1 := section_lt hX hs
   have l2 := section_lt hX hu
-  have e := labelAt_addr hX ha (by omega)
-  have e' := labelAt_addr hX hb (by omega)
+  have e := labelAt_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX ha (by omega)
+  have e' := labelAt_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX hb (by omega)
   unfold Rg.Off Rg.lo
   rw [e, e']
   refine Classical.byContradiction fun hc ↦ ?_
@@ -188,15 +188,15 @@ theorem cover_cover_off (hX : lay.structuralOkExt spec X = true) {U : FlatSec In
     omega
 
 /-- **`GroupApart` from the numbers of the layout.** -/
-theorem groupApart_of_num (hX : lay.structuralOkExt spec X = true)
+theorem groupApart_of_num {Lb Rf tp} (hX : lay.structuralOkExt spec X = true)
     {g : List (Label × List UInt8) × List (Label × Nat)} {A : Label → Nat}
     (hA : ∀ r ∈ groupRg g, LabelAt spec lay X r.1 (A r.1)) (h : GroupNum A g) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     GroupApart g := by
-  letI : Host := mkX64HostExt spec lay X hX
+  letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
   obtain ⟨h0, h1, h2, h3⟩ := h
   have ap : ∀ r ∈ groupRg g, ∀ r' ∈ groupRg g, NumOff A r r' → Apart r.at.1 r.at.2 r'.at.1 r'.at.2 :=
-    fun r hr r' hr' h ↦ at_apart_of_num hX (hA r hr) (hA r' hr') (h0 r hr) (h0 r' hr') h
+    fun r hr r' hr' h ↦ at_apart_of_num (Lb := Lb) (Rf := Rf) (tp := tp) hX (hA r hr) (hA r' hr') (h0 r hr) (h0 r' hr') h
   refine ⟨h1.imp_of_mem ?_, h2.imp_of_mem ?_, ?_⟩
   · intro t t' ht ht' h hne
     have := ap _ (mem_group_table ht) _ (mem_group_table ht') (h hne)
@@ -213,16 +213,16 @@ empty (`hr0`). The `tls_index`es are in the sections `U` (`ht`), where several c
 slot and static, and each of the runtime's GOT slots, has a section of its own (`hs`), which is not in `T` or `U`
 (`hT`). No section is in both (`hTU`), and no static is empty (`h0`). The alignments hold (`ha`), and the groups are
 apart on the layout's numbers (`hg`). -/
-theorem linkOk_of_cover (hX : lay.structuralOkExt spec X = true) {U : FlatSec Instr ConstExpr → Prop} {I : Image}
+theorem linkOk_of_cover {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {U : FlatSec Instr ConstExpr → Prop} {I : Image}
     (N : ImageNames I) (hro : ∀ r ∈ roRg I, Cover spec lay X T r) (hr0 : ∀ r ∈ roRg I, 0 < r.2.2)
     (ht : ∀ r ∈ tlsRg I, Cover spec lay X U r) (hs : ∀ r ∈ ownRg I, Span spec lay X r.1 (r.2.1 + r.2.2))
     (hT : ∀ s, T s ∨ U s → ∀ r ∈ ownRg I, ∀ rest, s.prog ≠ .label r.1 :: rest) (hTU : ∀ s, T s → ¬ U s)
     (h0 : ∀ s ∈ I.statics, 0 < s.2)
     (ha : ∀ a ∈ I.aligns, ∃ v, LabelAt spec lay X a.1 v ∧ v < 2 ^ 64 ∧ v % a.2 = 0)
     (hg : ∀ g ∈ I.groups, ∃ A : Label → Nat, (∀ r ∈ groupRg g, LabelAt spec lay X r.1 (A r.1)) ∧ GroupNum A g) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     LinkOk I := by
-  letI : Host := mkX64HostExt spec lay X hX
+  letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
   have mg : ∀ {r}, r ∈ gotRg (I.got ++ I.weak) → r ∈ ownRg I := fun h ↦
     List.mem_append_left _ (List.mem_append_left _ h)
   have ms : ∀ {r}, r ∈ stRg I → r ∈ ownRg I := fun h ↦ List.mem_append_left _ (List.mem_append_right _ h)
@@ -244,7 +244,7 @@ theorem linkOk_of_cover (hX : lay.structuralOkExt spec X = true) {U : FlatSec In
     cover_cover_off hX (hro r h) (ht r' h') hTU (hr0 r h) (tpos r' h')
   have ot : ∀ {r r'}, r ∈ ownRg I → r' ∈ ownRg I → r.1 ≠ r'.1 → r.Off r' := fun {r r'} h h' hne ↦
     span_off hX (hs r h) (hs r' h') (.inl hne)
-  have fo : ∀ {r}, r ∈ ownRg I → r.Fits := fun {r} h ↦ span_fits hX (hs r h)
+  have fo : ∀ {r}, r ∈ ownRg I → r.Fits := fun {r} h ↦ span_fits (Lb := Lb) (Rf := Rf) (tp := tp) hX (hs r h)
   have fr : ∀ {r}, r ∈ roRg I → r.Fits := fun {r} h ↦ cover_fits hX (hro r h)
   have ft : ∀ {r}, r ∈ tlsRg I → r.Fits := fun {r} h ↦ cover_fits hX (ht r h)
   -- Each region of the image is covered or has a section.
@@ -273,7 +273,7 @@ theorem linkOk_of_cover (hX : lay.structuralOkExt spec X = true) {U : FlatSec In
     exact Rg.not_both (fit hg) (fo (ms hg'))
       ((cls hg).elim (fun h ↦ co h (ms hg')) fun h ↦ ot h (ms hg') (N.statics g hg g' hg')) hq
   · obtain ⟨v, hv, hlt, hm⟩ := ha a h
-    rw [labelAt_addr hX hv hlt]
+    rw [labelAt_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX hv hlt]
     exact hm
   · have key : ∀ c ∈ I.statics, (c.1, 0, c.2) ∈ ownRg I := fun c hc ↦ ms (List.mem_map.mpr ⟨c, hc, rfl⟩)
     have := Rg.at_apart (fo (key a h)) (fo (key b hb)) (ot (key a h) (key b hb) (N.apart a h b hb hne))

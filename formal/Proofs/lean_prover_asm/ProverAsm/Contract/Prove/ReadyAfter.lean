@@ -29,14 +29,14 @@ def InLines (lines : Nat → BitVec 64 × Nat) (T : Nat) (q : BitVec 64) : Prop 
 def LinesMoved (M : BitVec 64 → Prop) (l l' : Nat → BitVec 64 × Nat) (T : Nat) (q : BitVec 64) : Prop := (M q ∧ ¬ InLines l T q) ∨ InLines l' T q
 
 /-- **What no dispatch writes of the ready state in `d`.** -/
-def DispStill [Kraken.Labels] (tb cell : BitVec 64) (d : DataMem) (q : BitVec 64) : Prop :=
+def DispStill [Host] (tb cell : BitVec 64) (d : DataMem) (q : BitVec 64) : Prop :=
   (∃ l ∈ readyStatics, InRange (addrOf l.1) l.2 q) ∨ InRegions (gPowBlocks d) q ∨ InRange cell 8 q ∨ InRange (spawnHooksCell tb) 16 q
 
 end
 
 public section
 
-variable [Kraken.Labels] {σ σ' : RtState} {tb cell : BitVec 64} {off : Nat} {M : BitVec 64 → Prop} {d d' : DataMem} {T : Nat} {p wp : BitVec 64}
+variable [Host] {σ σ' : RtState} {tb cell : BitVec 64} {off : Nat} {M : BitVec 64 → Prop} {d d' : DataMem} {T : Nat} {p wp : BitVec 64}
   {sc : Scratches} {l' : Nat → BitVec 64 × Nat}
 
 /-- **The ready state after a dispatch.** `hready`, `hpl`: the pool there. `hpm`: its memory was the pool's or a thread's record before; `hlines`: the new lines are

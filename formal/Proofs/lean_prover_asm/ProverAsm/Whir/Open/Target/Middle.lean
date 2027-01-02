@@ -159,7 +159,7 @@ theorem to_block (E : Env') (b : Bag' [(13400, 4608)] openFrame σ' own s ((344,
   rw [hl1.2.2.2] at hpc2
   obtain ⟨own2, hk2, hsub2, hnew⟩ : ∃ own2, CallKept rt S σ T pool wp tb cell sc openFrame taken a.ps m0 σ2 sc.lines own2 s2.data ∧ (∀ c ∈ own, c ∈ own2) ∧
       (reg s2.data .rax ≠ 0 → (reg s2.data .rax, 4656) ∈ own2 ∧ (reg s2.data .rax, 4656) ∉ own) := by
-    rcases hres with ⟨h0, hk⟩ | ⟨-, -, hn, hk⟩
+    rcases hres with ⟨h0, -, hk⟩ | ⟨-, -, hn, hk⟩
     · exact ⟨own, hk, fun _ h ↦ h, fun h ↦ absurd h0 h⟩
     · exact ⟨_, hk, fun _ h ↦ List.mem_cons_of_mem _ h, fun _ ↦ ⟨List.mem_cons_self, hn⟩⟩
   have b2 : Bag' [(13400, 4608)] openFrame σ2 own2 s (blkW a sb cb pw) s2.data :=
@@ -182,7 +182,7 @@ theorem to_block (E : Env') (b : Bag' [(13400, 4608)] openFrame σ' own s ((344,
     obtain ⟨b3, -, -⟩ := b2.leaf (ws' := []) (fs' := []) (f' := openFrame) E (Nat.le_refl 16) T5 hl3 [(0, 112, 120)] (o := 8) (wo := []) (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ absurd h List.not_mem_nil) rfl (by decide +kernel)
     have T30 : GotTmpl 16 S m0 t30 "malloc" [] [] s3.data.dmem := .nil (by decide) rfl
     refine b3.walk E (Nat.le_refl 16) T30 w30 hl3.2.2 rfl rfl trivial trivial ⟨got_base T30, trivial⟩ rfl trivial trivial ⟨rfl, trivial⟩ hr3' ⟨fun s4 hl4 hcf ↦ .done _ (stop s4 ?_), trivial⟩
-    exact malloc_refused (i := 1678) (by decide +kernel) hr1 hl1.2.2.1 hl1.2.2.2 hcr (hpc2.trans hl1.2.2.2.symm) hsp2 h0 hcf ⟨hl4.2.2.1, by rw [tmpl_reg hl4 (r := .rdi) (v := .lit 8) (by decide +kernel)]; exact (show BitVec.ofNat 64 8 ≠ 0 by decide)⟩
+    exact malloc_refused (i := 1678) (by decide +kernel) hr1 hl1.2.2.1 hl1.2.2.2 hcr (hpc2.trans hl1.2.2.2.symm) hsp2 h0 hcf ⟨hl4.2.2.1, by rw [tmpl_reg hl4 (r := .rdi) (v := .lit 8) (by decide +kernel)]; exact (show BitVec.ofNat 64 8 ≠ 0 by decide), (hres.resolve_right fun h ↦ h.1 h0).2.1⟩
   have hc : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (reg s2.data .rax) (reg s2.data .rax)) (BitVec.ofNat 64 0) = false := hl3.2.1.1
   have h0 : reg s2.data .rax ≠ 0 := of_decide_eq_false ((test_zero _).symm.trans hc)
   have hr3 := hr2.trans hr3'

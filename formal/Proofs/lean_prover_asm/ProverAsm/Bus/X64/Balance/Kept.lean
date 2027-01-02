@@ -26,9 +26,9 @@ open ProverAsm.Statement.TranscriptTier (LiveSwap)
 
 public section
 
-variable [Kraken.Labels] {c : Call} {σ' σ'' : RtState} {lines lines'' : Nat → BitVec 64 × Nat} {own own' old new : List (BitVec 64 × Nat)} {δ δ' Sr : Nat} {m m' : MachineData} {q : BitVec 64} {W G Gr : BitVec 64 → Prop}
+variable [Host] {c : Call} {σ' σ'' : RtState} {lines lines'' : Nat → BitVec 64 × Nat} {own own' old new : List (BitVec 64 × Nat)} {δ δ' Sr : Nat} {m m' : MachineData} {q : BitVec 64} {W G Gr : BitVec 64 → Prop}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem inRegions_app {l l' : List (BitVec 64 × Nat)} : InRegions (l ++ l') q ↔ InRegions l q ∨ InRegions l' q :=
   ⟨fun ⟨r, hr, h⟩ ↦ (List.mem_append.mp hr).imp (fun hr ↦ ⟨r, hr, h⟩) fun hr ↦ ⟨r, hr, h⟩,
     fun h ↦ h.elim (fun ⟨r, hr, h⟩ ↦ ⟨r, List.mem_append_left _ hr, h⟩) fun ⟨r, hr, h⟩ ↦ ⟨r, List.mem_append_right _ hr, h⟩⟩
@@ -115,7 +115,7 @@ theorem Body.mine_map (hE : AtEntry c) (h : Body c σ' lines own δ m) (hq : Min
     exact hK q (fun hx ↦ hx.elim h2 fun ⟨r, hr, hin⟩ ↦ hE.home.ps_blocks hq ⟨r, hf r hr, hin⟩) h1
   · exact (live_byte h.call.la (h.call.own.live b hb) hq).1
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem holeKept_trans {m1 m2 m3 : MachineData} (h : HoleKept m1 m2) (h' : HoleKept m2 m3) : HoleKept m1 m3 := fun q hq hn ↦ h' q hq (h q hq hn)
 
 /-- **The body's own writes**, RSP then `δ'` below the body's. -/

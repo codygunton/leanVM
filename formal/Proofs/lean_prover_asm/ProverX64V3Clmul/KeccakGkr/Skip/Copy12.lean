@@ -81,6 +81,7 @@ theorem copy_run (hp : Placed code k) {c o q : Nat} (hc : c < 3) (ho0 : 0 < o) (
     (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64)
     (hrax : reg st.data .rax = buf) (hrbx : reg st.data .rbx = W)
     (hWM : Mapped st.data.dmem W 38400) (hWN : NoWrap W 38400)
+    (hnull : buf = 0 → Host.refuses)
     (hbuf : buf ≠ 0 → Mapped st.data.dmem buf 12800 ∧ NoWrap buf 12800 ∧ Apart W 38400 buf 12800)
     (hFr : ∀ p, InRange (F - 8#64) 33896 p → Rd p ∧ Wr p)
     (hWR : ∀ p, InRange W 38400 p → Rd p) (hBR : buf ≠ 0 → ∀ p, InRange buf 12800 p → Rd p ∧ Wr p) :
@@ -114,7 +115,7 @@ theorem copy_run (hp : Placed code k) {c o q : Nat} (hc : c < 3) (ho0 : 0 < o) (
       simp only [SBool.eval, CmpOp.apply, Sym.eval, low_W64]
       rw [show (Env.ofMachine st.data []).regs .rax = buf from hrax, hc1]
       simp [hb0]
-    exact (alloc_fail hp hc hpc1 ((hreg1 .rsp).trans hrsp) (by rw [hd1]; exact hfrM) hfrN hFr).monoR
+    exact (alloc_fail hp hc hpc1 ((hreg1 .rsp).trans hrsp) (by rw [hd1]; exact hfrM) hfrN hFr (hnull hb0)).monoR
       fun _ h ↦ .inl ⟨hb0, h⟩
   obtain ⟨hbM, hbN, hap⟩ := hbuf hb0
   have hBR := hBR hb0
@@ -270,6 +271,7 @@ abbrev CopyGoal (Rd Wr : BitVec 64 → Prop) (c kT kE : Nat) : Prop :=
     Mapped st.data.dmem (F - 8#64) 33896 → (F - 8#64).toNat + 33896 ≤ 2 ^ 64 →
     reg st.data .rax = buf → reg st.data .rbx = W →
     Mapped st.data.dmem W 38400 → NoWrap W 38400 →
+    (buf = 0 → Host.refuses) →
     (buf ≠ 0 → Mapped st.data.dmem buf 12800 ∧ NoWrap buf 12800 ∧ Apart W 38400 buf 12800) →
     (∀ p, InRange (F - 8#64) 33896 p → Rd p ∧ Wr p) → (∀ p, InRange W 38400 p → Rd p) → (buf ≠ 0 → ∀ p, InRange buf 12800 p → Rd p ∧ Wr p) →
     Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ (buf = 0 ∧ VecExit st') ∨ (buf ≠ 0 ∧
@@ -282,7 +284,7 @@ abbrev CopyGoal (Rd Wr : BitVec 64 → Prop) (c kT kE : Nat) : Prop :=
 
 /-- **Copy `1`** (`b18` to `b25`), to `b26`. -/
 theorem copy1_run (hp : Placed code k) : CopyGoal Rd Wr 1 (k + b18Offset) (k + b26Offset) := by
-  intro F W buf st hpc hrsp hfrM hfrN hrax hrbx hWM hWN hbuf hFr hWR hBR
+  intro F W buf st hpc hrsp hfrM hfrN hrax hrbx hWM hWN hnull hbuf hFr hWR hBR
   obtain ⟨hxV, hpV, hiV, hkV⟩ := v22_out
   obtain ⟨hxL, houtL⟩ := s25_out
   exact copy_run hp (c := 1) (o := 8) (q := 80) (by decide) (by decide) (by decide) rfl
@@ -294,11 +296,11 @@ theorem copy1_run (hp : Placed code k) : CopyGoal Rd Wr 1 (k + b18Offset) (k + b
     (b23_in_code.trans hp.1 (by decide)) i23.run i23_out (by rw [Nat.add_assoc, b23_next])
     (b24_in_code.trans hp.1 (by decide)) i24.run i24_out (by rw [Nat.add_assoc, b24_next])
     (b25_in_code.trans hp.1 (by decide)) (hxL ▸ s25.run) (label_25_eq hp) s25_mem houtL
-    (by rw [Nat.add_assoc, b25_next]) hpc hrsp hfrM hfrN hrax hrbx hWM hWN hbuf hFr hWR hBR
+    (by rw [Nat.add_assoc, b25_next]) hpc hrsp hfrM hfrN hrax hrbx hWM hWN hnull hbuf hFr hWR hBR
 
 /-- **Copy `2`** (`b27` to `b34`), to `b35`. -/
 theorem copy2_run (hp : Placed code k) : CopyGoal Rd Wr 2 (k + b27Offset) (k + b35Offset) := by
-  intro F W buf st hpc hrsp hfrM hfrN hrax hrbx hWM hWN hbuf hFr hWR hBR
+  intro F W buf st hpc hrsp hfrM hfrN hrax hrbx hWM hWN hnull hbuf hFr hWR hBR
   obtain ⟨hxV, hpV, hiV, hkV⟩ := v31_out
   obtain ⟨hxL, houtL⟩ := s34_out
   exact copy_run hp (c := 2) (o := 16) (q := 88) (by decide) (by decide) (by decide) rfl
@@ -310,7 +312,7 @@ theorem copy2_run (hp : Placed code k) : CopyGoal Rd Wr 2 (k + b27Offset) (k + b
     (b32_in_code.trans hp.1 (by decide)) i32.run i32_out (by rw [Nat.add_assoc, b32_next])
     (b33_in_code.trans hp.1 (by decide)) i33.run i33_out (by rw [Nat.add_assoc, b33_next])
     (b34_in_code.trans hp.1 (by decide)) (hxL ▸ s34.run) (label_34_eq hp) s34_mem houtL
-    (by rw [Nat.add_assoc, b34_next]) hpc hrsp hfrM hfrN hrax hrbx hWM hWN hbuf hFr hWR hBR
+    (by rw [Nat.add_assoc, b34_next]) hpc hrsp hfrM hfrN hrax hrbx hWM hWN hnull hbuf hFr hWR hBR
 
 end
 

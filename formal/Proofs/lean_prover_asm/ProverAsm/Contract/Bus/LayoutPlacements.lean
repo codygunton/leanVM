@@ -27,10 +27,10 @@ theorem fieldOf_of_usizeAt {d : DataMem} {a : BitVec 64} {k n : Nat} (h : UsizeA
 theorem placements_pos (logB logM : Nat) (rows : Vector Nat 6) : 0 < (layoutOf logB logM rows).placements.length := by
   simp [layoutOf, stackedPlacementsRs, columnKappasRs]
 
-variable [Kraken.Labels] {S : Nat} {σ σ' : RtState} {m m' : MachineData} {a : BitVec 64} {bs : List (BitVec 64 × Nat)}
+variable [Host] {S : Nat} {σ σ' : RtState} {m m' : MachineData} {a : BitVec 64} {bs : List (BitVec 64 × Nat)}
   {L : LayoutRs}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The placements after `layout_of`**: `L`'s entries from `p`, 24 bytes each, in the live block `(p, 24 * cap)` of
 `bs`, which is new since `m`, off the stack, and made of bytes that were the runtime's or no data memory at `m`. -/
 theorem LayoutLeft.placements (h : LayoutLeft σ σ' m m' a bs L) (hf : ∀ b ∈ bs, Fresh S σ σ' m m' b.1 b.2)

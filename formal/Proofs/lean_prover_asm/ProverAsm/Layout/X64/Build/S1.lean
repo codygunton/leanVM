@@ -58,7 +58,7 @@ def PB (k : Nat) (it : BitVec 64) (m0 : MachineData) (g : Nat → BitVec 64) (d 
 handed out along the fragment. -/
 def PM (rt : Runtime) (S : Nat) (σs : RtState) (k : Nat) (it : BitVec 64) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PB k it m0 g d ∧ ∃ σ, Along rt S σs it m0 σ d ∧
-    (g 22 = 0 ∨ FreshK σs σ m0 (g 22, 8 * (g 26).toNat) d)
+    ((g 22 = 0 ∧ Host.refuses) ∨ (g 22 ≠ 0 ∧ FreshK σs σ m0 (g 22, 8 * (g 26).toNat) d))
 
 /-- The facts at `cZ`: `PB`'s; `Along` at some `σ`; the buffer (ghost 22) the dangling `8` when `n = 0`, else a
 block of `8 n` bytes handed out along the fragment. -/
@@ -122,7 +122,7 @@ private theorem low8_merge (v y : BitVec 64) : low .W8 (BinOp.apply .merge .W8 v
   exact h
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **`n` is below `2^61`** past `capacity_overflow`'s branch. -/
 theorem n_lt {x u v : Sym} (h : (ovfC x u v).eval env = true) : (x.eval env).toNat < 2 ^ 61 := by
@@ -193,7 +193,7 @@ theorem n_ge {x u v : Sym} (h : (ovfC x u v).eval env = false) : 2 ^ 60 ≤ (x.e
   simp only [ovfC, SBool.eval, Sym.eval, CmpOp.apply, hor, low8_merge, hN, h8]
   decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The buffer's size `8 n`, `n` below `2^61`. -/
 theorem size_eq {x : BitVec 64} (hx : x.toNat < 2 ^ 61) :
     (BinOp.apply .mul .W64 x (BitVec.ofNat 64 8)).toNat = 8 * x.toNat := by
@@ -372,18 +372,18 @@ theorem c0_stepC [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
       · exact ha.elim
     · exact gC_gok σ0 [(.rax, 22)] [] _ st2.data j (by simp [exOf]; omega)
     · refine hrb.call hstk hSr hrsp hpost (fun b hb' => ?_) ?_ hhk
-      · rcases hres with ⟨-, hl⟩ | ⟨-, -, -, hl⟩ <;> rw [hl] <;> simp [hb']
+      · rcases hres with ⟨-, hl, -⟩ | ⟨-, -, -, hl⟩ <;> rw [hl] <;> simp [hb']
       · intro b hb hn q hq
-        rcases hres with ⟨-, hl⟩ | ⟨-, hH, -, hl⟩
+        rcases hres with ⟨-, hl, -⟩ | ⟨-, hH, -, hl⟩
         · exact absurd (hl ▸ hb) hn
         · rw [hl] at hb
           rcases List.mem_cons.mp hb with rfl | hb
           · obtain ⟨j, hj, rfl⟩ := inRange_eq hq
             exact (hH.2.2 j hj).1.elim .inl fun h => .inr (h.resolve_right id)
           · exact absurd hb hn
-    · rcases hres with ⟨h0', -⟩ | ⟨-, hH, -, hl⟩
-      · exact .inl h0'
-      · refine .inr ?_
+    · rcases hres with ⟨h0', -, hcs⟩ | ⟨hne, hH, -, hl⟩
+      · exact .inl ⟨h0', hcs⟩
+      · refine .inr ⟨hne, ?_⟩
         rw [hrdi] at hH hl
         exact freshK_handed hRt.2.2.1 hrb hH (by rw [hl]; exact List.mem_cons_self)
           (Nat.mul_pos (by decide) hnp)
@@ -429,7 +429,7 @@ theorem cM_stepC (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt
       simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self]
       show (g 22 == BitVec.ofNat 64 0) = true → _
       simp
-    exact (fail_leaf_rawB (lf := ⟨[], wM.S0, _⟩) hp hA hrs hm r1 wM_fail rfl hpc).mono fun _ h => .inr ⟨h, h0⟩
+    exact (fail_leaf_rawB (lf := ⟨[], wM.S0, _⟩) hp hA hrs hm r1 wM_fail rfl hpc (hbuf.resolve_right fun hh => hh.1 h0).2).mono fun _ h => .inr ⟨h, h0⟩
   obtain ⟨hm, ⟨hc, -⟩, hpc⟩ := hl
   obtain ⟨hok, hcov⟩ := wM_z_ok
   have hw : writesWithin wM.S1 [] = true := by
@@ -446,7 +446,7 @@ theorem cM_stepC (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt
     · exact ha.elim
   · rw [hg]
     refine ⟨⟨hm.df.trans hB.1, hB.2⟩, σ, hrb1, .inr ?_⟩
-    rcases hbuf with h0 | hf
+    rcases hbuf with ⟨h0, -⟩ | ⟨-, hf⟩
     · -- a null block took the branch to 7571
       exfalso
       revert hc

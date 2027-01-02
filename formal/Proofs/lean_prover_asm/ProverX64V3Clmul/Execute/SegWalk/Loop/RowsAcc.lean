@@ -31,7 +31,7 @@ def RowsMid (c : Ctx) (a : Start) (s0 s : LS) (d : DataMem) : Prop :=
     RowsHold d s.rs l
 
 /-- **The run since the entry with the rows pushed**, in the pass from `s0`. -/
-structure AccR [Kraken.Labels] (c : Ctx) (a : Start) (s0 s : LS) (m : MachineData) : Prop
+structure AccR [Host] (c : Ctx) (a : Start) (s0 s : LS) (m : MachineData) : Prop
     extends Acc c a s [] m where
   rows : RowsMid c a s0 s m.dmem
   /-- The run's bytecode counts, as many as at the entry (their `Vec`'s length at `ra + 40`). -/
@@ -49,7 +49,7 @@ theorem RowsMid.keep {d d' : DataMem} (h : RowsMid c a s0 s d) (hO : RowsOld d d
   obtain ⟨l, hl, hh⟩ := h prog hi
   exact ⟨l, hl, hh.keep hO hc⟩
 
-variable [Kraken.Labels] {m m' : MachineData}
+variable [Host] {m m' : MachineData}
 
 /-- **A step of the loop that pushes no row.** -/
 theorem AccR.step (h : AccR c a s0 s m) (hon : On c s m) (hown : s.mem.seg.own = a.x0.2.2.1.own)

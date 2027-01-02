@@ -188,7 +188,7 @@ theorem wG_ok : edgeOk2 σG hG pG 9 wG.S0 [] = true ∧ hG.dirty.all (covered σ
   decide +kernel
 
 section
-variable [Kraken.Labels] {env : Env} {a v : E} {a0 a1 a2 v0 v1 v2 : Sym}
+variable [Host] {env : Env} {a v : E} {a0 a1 a2 v0 v1 v2 : Sym}
   (h0 : a0.eval env = lw0 a) (h1 : a1.eval env = lw1 a) (h2 : a2.eval env = lw2 a)
   (k0 : v0.eval env = lw0 v) (k1 : v1.eval env = lw1 v) (k2 : v2.eval env = lw2 v)
 include h0 h1 h2 k0 k1 k2
@@ -328,7 +328,7 @@ theorem wW_ok : edgeOk2 [(112, .bin .add .W64 (.var 112) (.lit 1))] cW hO 9 wW.S
 
 
 section
-variable [Kraken.Labels] {env : Env} {a v : E} {a0 a1 a2 v0 v1 v2 : Sym}
+variable [Host] {env : Env} {a v : E} {a0 a1 a2 v0 v1 v2 : Sym}
   (h0 : a0.eval env = lw0 a) (h1 : a1.eval env = lw1 a) (h2 : a2.eval env = lw2 a)
   (k0 : v0.eval env = lw0 v) (k1 : v1.eval env = lw1 v) (k2 : v2.eval env = lw2 v)
 include h0 h1 h2 k0 k1 k2

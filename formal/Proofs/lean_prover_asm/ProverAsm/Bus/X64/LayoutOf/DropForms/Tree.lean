@@ -23,7 +23,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 : MachineData} {fs : List FormRs}
+variable [Host] {rt : Runtime} {σ0 : RtState} {m0 : MachineData} {fs : List FormRs}
   {ns : List (Option Node)}
 
 /-- **The memory, its live blocks reordered.** -/

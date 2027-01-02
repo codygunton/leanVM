@@ -37,7 +37,7 @@ abbrev ones : BitVec 64 := BitVec.ofNat 64 18446744073709551615
 first word `46`, `start`/`end` `48`), the iterator from `start = j` to `end = n`, the temporary
 blocks `T` before: the range done; a cell `base + j` below `MAX_CELLS`; or past it, the residual
 at `528` the error of `OutOfMemory` (tag `6` at `552`), its blocks `eb` added to `T`. -/
-def NextOut [Kraken.Labels] (q : PC) (T : List Region) (j n : Nat) (g : Nat → BitVec 64)
+def NextOut [Host] (q : PC) (T : List Region) (j n : Nat) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   (n ≤ j ∧ u32v (g 44) = 0 ∧ g 46 = ones ∧ g 48 = BitVec.ofNat 64 (j + 256 ^ 4 * n) ∧
       q.St T d) ∨
@@ -61,7 +61,7 @@ theorem wordAt_join {d : DataMem} {a : BitVec 64} {x y : Nat} (hx : WordAt d a 4
       rwa [BitVec.add_assoc, ← BitVec.ofNat_add, show 4 + (i - 4) = i by omega] at this
   · rw [show (8 : Nat) = 4 + 4 from rfl, wordOf_add, hx.2, hy.2]
 
-theorem inLim_of_mem [Kraken.Labels] {env : Env} {x : Nat × Nat × Nat}
+theorem inLim_of_mem [Host] {env : Env} {x : Nat × Nat × Nat}
     {l : List (Nat × Nat × Nat)} (hx : x ∈ l) {a : BitVec 64} (h : InLim env [x] a) :
     InLim env l a := by
   obtain ⟨y, hy, rest⟩ := h

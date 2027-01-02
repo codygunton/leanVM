@@ -47,7 +47,7 @@ theorem ents_keep {g g' : Nat → BitVec 64} (h : ∀ j, 40 ≤ j → j ≤ 45 �
   simp only [ents, h 40 (by decide) (by decide), h 41 (by decide) (by decide), h 42 (by decide) (by decide),
     h 43 (by decide) (by decide), h 44 (by decide) (by decide), h 45 (by decide) (by decide)]
 
-theorem gC_var [Kraken.Labels] {σs : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)}
+theorem gC_var [Host] {σs : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)}
     {env : Env} {d2 : MachineData} {j : Nat} (hc : (exOf res resM).contains j = false) (hs : σs.lookup j = none) :
     gC σs res resM env d2 j = env.vars j := by
   rw [gC_gok σs res resM env d2 j hc]

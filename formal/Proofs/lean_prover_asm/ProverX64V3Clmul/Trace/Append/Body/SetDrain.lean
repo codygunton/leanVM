@@ -18,7 +18,7 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Cl
 public section
 
 /-- **The `SET` table's job**: the environment `F + 96`, the vtable `Tbl.vt .set`, `n` tasks, `.srow` rows. -/
-abbrev setJob [Kraken.Labels] (C : CallG) (n : Nat) : Job :=
+abbrev setJob [Host] (C : CallG) (n : Nat) : Job :=
   appendJob (Tbl.kind .set) (slot C.F 96) (Tbl.vt .set) n
 
 section

@@ -51,11 +51,11 @@ end
 
 public section
 
-theorem xmm_lanes [Kraken.Labels] {m : MachineData} {c : DispCtx} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret a b : BitVec 64} {r : RegMm} (h : XmmAt m r a b) :
+theorem xmm_lanes [Host] {m : MachineData} {c : DispCtx} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret a b : BitVec 64} {r : RegMm} (h : XmmAt m r a b) :
     (Sym.vreg r 0).eval (LEnv m c rs ro ret) = a ∧ (Sym.vreg r 1).eval (LEnv m c rs ro ret) = b := ⟨h 0 (by decide), h 1 (by decide)⟩
 
 /-- A word that the walk wrote in the frame, as its leaf has it. -/
-theorem wv_got [Kraken.Labels] {m m' : MachineData} {c : LCall} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64} {S : SState} {o : Nat} (h : ProverX64V3Clmul.Runtime.wroteAt 0 (o + 16) 8 (wv S (o + 16)) S.mem = true) (ho : o + 24 ≤ 74480)
+theorem wv_got [Host] {m m' : MachineData} {c : LCall} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64} {S : SState} {o : Nat} (h : ProverX64V3Clmul.Runtime.wroteAt 0 (o + 16) 8 (wv S (o + 16)) S.mem = true) (ho : o + 24 ≤ 74480)
     (hm : Match (LEnv m c.dc rs ro ret) S m') : FW c.m0 m' o ((wv S (o + 16)).eval (LEnv m c.dc rs ro ret)).toNat := by
   show WordAt _ _ _ _
   rw [lf_eq]

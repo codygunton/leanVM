@@ -172,13 +172,13 @@ public theorem stop_at (hp : Placed code k) {i : Nat} (hi : i ∈ stopSites) {m 
 /-- **The two sites of the slot scans' failed allocations** (646 after `realloc`, 2580 after `malloc`), with an alignment in RDI: the run comes to
 `raw_vec::handle_error` with it (`FailStop`). -/
 public theorem fail_at (hp : Placed code k) {i : Nat} (hi : i = 646 ∨ i = 2580) {m : MachineData}
-    (hmap : Mapped m.dmem (rspOf m - 8#64) 8) (hnw : NoWrap (rspOf m - 8#64) 8) (hrdi : reg m .rdi ≠ 0) :
+    (hmap : Mapped m.dmem (rspOf m - 8#64) 8) (hnw : NoWrap (rspOf m - 8#64) 8) (hrdi : reg m .rdi ≠ 0) (href : Host.refuses) :
     Eventually (step1 Host.exe) FailStop ⟨m, Host.addrOf (k + i)⟩ := by
   rcases hi with rfl | rfl
-  · exact site_call hp wS646 hmap hnw fun st h hpc ↦ ⟨hpc, by
-      rw [show reg st.data .rdi = _ from h.regs .rdi (.reg .rdi) (by decide +kernel)]; exact hrdi⟩
-  · exact site_call hp wS2580 hmap hnw fun st h hpc ↦ ⟨hpc, by
-      rw [show reg st.data .rdi = _ from h.regs .rdi (.reg .rdi) (by decide +kernel)]; exact hrdi⟩
+  · exact site_call hp wS646 hmap hnw fun st h hpc ↦ ⟨hpc, (by
+      rw [show reg st.data .rdi = _ from h.regs .rdi (.reg .rdi) (by decide +kernel)]; exact hrdi), href⟩
+  · exact site_call hp wS2580 hmap hnw fun st h hpc ↦ ⟨hpc, (by
+      rw [show reg st.data .rdi = _ from h.regs .rdi (.reg .rdi) (by decide +kernel)]; exact hrdi), href⟩
 
 end
 

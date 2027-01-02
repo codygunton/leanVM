@@ -37,7 +37,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {env : Env} {e : Nat → Sym} {x : ProverAsm.FieldE.F192}
+variable [Host] {env : Env} {e : Nat → Sym} {x : ProverAsm.FieldE.F192}
 
 theorem tpZ_val (hv : ∀ t < 3, (e t).eval env = toLimbs x t) {j : Nat} (hj : j < 24) :
     ((tpZ e j).eval env).toNat = (toLimbs x (j / 8) >>> (8 * (j % 8))).toNat &&& 0xff := by

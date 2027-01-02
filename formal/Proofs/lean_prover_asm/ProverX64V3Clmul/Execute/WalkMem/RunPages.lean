@@ -63,7 +63,7 @@ theorem MemFullAt.runPage {σ : RtState} {d : DataMem} {a : BitVec 64} {h : MemH
 
 /-- **The pages at `walk::<Mem>`'s return**: where the model's walk ends without an error, the `Mem` holds its state,
 and each page is as the build reads it, its pointer not null. -/
-theorem WalkMemRet.runPages [Kraken.Labels] {K : MemWalkKit} {rt : Runtime} {S : Nat} {σ : RtState} {plan : Plan}
+theorem WalkMemRet.runPages [Host] {K : MemWalkKit} {rt : Runtime} {S : Nat} {σ : RtState} {plan : Plan}
     {prog : LeanIsaProgram} {x : Mem GPow × Run × Array KeccakState} {es : List ProverAsm.Model.Trace.Emit}
     {stop : Stop} {bl : List Region} {m m' : MachineData} (h : WalkMemRet K rt S σ plan prog x es stop bl m m')
     {b : Bool} {m1 : Mem GPow} {r1 : Run} {ks1 : Array KeccakState}

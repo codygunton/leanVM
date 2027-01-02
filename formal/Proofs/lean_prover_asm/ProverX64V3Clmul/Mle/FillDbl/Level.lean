@@ -34,7 +34,7 @@ def savedAt : Nat → Reg64
 /-- At the level loop with `w` levels' entries written, the head of level `i` (`w = i`) or its end
 (`w = i + 1`): the registers the loop keeps, the table, `out[x] = eq(r[..w], x)` for `x < 2^w`, the
 callee-saved registers in the frame, memory as at the entry outside `out` and the frame. -/
-structure LevelAt [Kraken.Labels] (r : List E) (m0 : MachineData) (i w : Nat) (d : MachineData) :
+structure LevelAt [Host] (r : List E) (m0 : MachineData) (i w : Nat) (d : MachineData) :
     Prop where
   rsp : reg d .rsp = stackBelow m0 152
   rdx : reg d .rdx = reg m0 .rdx
@@ -123,7 +123,7 @@ end
 /-- At `.LBB758_2` after level `i`, as the level's two paths leave it, before `LevelAt`: the
 registers, the table, `out[..2 half]` the level's (`levelPartial`), memory as at the head `d27`
 outside `out[..2 half]` and the head's spills. -/
-structure LevelEnd [Kraken.Labels] (r : List E) (m0 : MachineData) (i : Nat) (d27 d : MachineData) :
+structure LevelEnd [Host] (r : List E) (m0 : MachineData) (i : Nat) (d27 d : MachineData) :
     Prop where
   regs : ∀ q ∈ [Reg64.rsp, .rdx, .rcx, .rdi, .rax, .r10, .r11, .rbx, .r8], reg d q = reg d27 q
   tab : TableReg d.zmms
@@ -138,7 +138,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {r : List E} {m0 : MachineData}
+variable [Host] {r : List E} {m0 : MachineData}
 
 /-- **A level's end is the next level's state.** -/
 theorem LevelEnd.levelAt (hpre : FillDblPre r m0) {i : Nat} (hi : i < r.length) {d27 d : MachineData}

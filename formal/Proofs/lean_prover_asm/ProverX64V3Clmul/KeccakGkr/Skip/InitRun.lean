@@ -46,7 +46,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ0 σ σ' : RtState} {m0 m m' : MachineData}
+variable [Host] {rt : Runtime} {σ0 σ σ' : RtState} {m0 m m' : MachineData}
   {W b : BitVec 64} {c : Nat} {d : DataMem}
 
 /-- **A new vector after a later run** that neither writes its bytes nor gives them to the
@@ -75,7 +75,7 @@ theorem NewVec.not_scratchRet {T : Nat} (hv : NewVec σ0 σ m0 W c b d) (h0 : Rt
   · exact h0.2.2.2.1 _ hs h
   · exact not_isNone_of_isSome (RtPre.scratchRet_mapped h0 hs) h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A new vector in `d` is apart from a block of `n` bytes that were the runtime's in `σ` or
 unmapped in `d`. -/
 theorem NewVec.not_inRange (hv : NewVec σ0 σ m0 W c b d) {b' : BitVec 64} {n : Nat}

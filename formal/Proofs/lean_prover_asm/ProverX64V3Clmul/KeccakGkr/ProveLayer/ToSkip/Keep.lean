@@ -79,7 +79,7 @@ theorem Words2.congr {P : Ptrs1} {dd : Nat} (h : Words2 a dd m0 P m) (hd : Same 
   list := ⟨h.list.1, skipWordsSame hp h.list.2 fun _ hi ↦ blB_of (n := 16) (by simp [Ptrs1.blocks]) (by omega)⟩
 
 /-- **The common part in the next state.** -/
-theorem Common.next [Kraken.Labels] {rt : Runtime} {S d1 r r' : Nat} {lines lines' : Nat → BitVec 64 × Nat} {P : Ptrs1} {bl bl' : List Region} {x x' : LayerState} {sp sp' : Sponge} {pf pf' : List UInt8} {pv pv' : VecHdr}
+theorem Common.next [Host] {rt : Runtime} {S d1 r r' : Nat} {lines lines' : Nat → BitVec 64 × Nat} {P : Ptrs1} {bl bl' : List Region} {x x' : LayerState} {sp sp' : Sponge} {pf pf' : List UInt8} {pv pv' : VecHdr}
     {σc σ' : RtState} (h : Common rt S a d1 r m0 lines P bl x sp pf pv σc m) (hr : LRun (a.call rt S m0) lines' bl' sp' pf' pv' σ' m') (hb : reg m' .rbp = rspOf m0 - 8#64) (hdf : m'.df = false)
     (hs : ProverAsm.Contract.Prove.Cut.Saved (ProverAsm.Contract.Bus.Rows.rbpSlots m0) m0 m'.dmem) (hd : Same (FrB m0 commonR) m.dmem m'.dmem) (hp : Same (BlB P.blocks) m.dmem m'.dmem) (hg : sp'.ground = none)
     (hv : Prove.drive (a.at_ d1 r') a.sponge a.proof = some (x', sp', pf')) : Common rt S a d1 r' m0 lines' P bl' x' sp' pf' pv' σ' m' :=

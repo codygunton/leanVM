@@ -27,7 +27,7 @@ open ProverX64V3Clmul.KeccakGkr.Rows (LayerArgs LayerEntry)
 @[expose] public section
 
 /-- **The numbers of a call**: `2 ^ (P + 4)` instances, in `2 ^ (P - 5)` blocks; layer `d`. -/
-structure Nums [Kraken.Labels] (c : LCall) (P d : Nat) : Prop where
+structure Nums [Host] (c : LCall) (P d : Nat) : Prop where
   low : 5 ≤ P
   high : P ≤ 51
   nLog : c.w.shape.nLog = P + 4
@@ -44,7 +44,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S off dd : Nat} {tb cell : BitVec 64} {a : LayerArgs} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S off dd : Nat} {tb cell : BitVec 64} {a : LayerArgs} {m0 : MachineData}
 
 /-- **The entry's numbers.** -/
 theorem _root_.ProverX64V3Clmul.KeccakGkr.Rows.LayerEntry.nums (h : LayerEntry rt S tb cell off a dd m0) : Nums (a.call rt S m0) (packLog a.steps) dd := by
@@ -70,7 +70,7 @@ theorem _root_.ProverX64V3Clmul.KeccakGkr.Rows.LayerEntry.nums (h : LayerEntry r
 end
 
 section
-variable [Kraken.Labels] {c : LCall} {P d : Nat} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {m : MachineData}
+variable [Host] {c : LCall} {P d : Nat} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {m : MachineData}
 
 /-- A byte that the call only reads is as at the entry. -/
 theorem LRun.rd_word (he : LEntry c) (N : Nums c P d) (h : LRun c lines bl sp' pf' pv σc m) {a : BitVec 64} {n v : Nat} (hr : ∀ i < n, c.Rd (a + BitVec.ofNat 64 i)) (hw : WordAt c.m0.dmem a n v) :
@@ -102,7 +102,7 @@ theorem LRun.claim_word (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc m) {
 theorem LRun.claim_reg (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc m) : Reg1 c.dc m (c.ca, 456) :=
   h.clb_reg he (by decide) (he.rsOk (c.ca, 456) (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))).1 fun _ hq ↦ ⟨_, List.mem_cons_self .., hq⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A `Vec` of the claim: its words and its elements. -/
 theorem vec_of {R : BitVec 64 → Prop} {dm : DataMem} {a : BitVec 64} {xs : List E} {b : BitVec 64 × Nat} (h : ProverAsm.Statement.VecEAt R dm a xs) (hc : WordAt dm a 8 b.2)
     (hp : WordAt dm (a + 8#64) 8 b.1.toNat) : WordAt dm (a + BitVec.ofNat 64 16) 8 xs.length ∧ xs.length ≤ b.2 ∧ b.1.toNat % 8 = 0 ∧ NoWrap b.1 (24 * xs.length) ∧ EsAt dm b.1 xs := by
@@ -125,7 +125,7 @@ theorem LRun.claim_words (he : LEntry c) (N : Nums c P d) (h : LRun c lines bl s
   rw [N.weights, Prove.add_add_ofNat] at v2
   exact ⟨h.claim_word he (by decide) h3, h.claim_word he (by decide) v1, h.claim_word he (by decide) h6, h.claim_word he (by decide) v2⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The claim's blocks have their elements' bytes. -/
 theorem claim_bytes {b : BitVec 64 × Nat} (hb : b = c.pb ∨ b = c.wb) {n : Nat} (hn : n ≤ b.2) {q : BitVec 64} (hq : InRange b.1 (24 * n) q) : ClB c q := by
   have h0 : b.2 ≠ 0 := fun h0 ↦ by

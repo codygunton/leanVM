@@ -37,7 +37,7 @@ abbrev run [Host] (ins : Instr) (d : MachineData) (n : Nat) : Effects :=
   Directive.interp (.instr ins) d ⟨Host.addrOf n, Host.addrOf (n + 1)⟩ (fun s' ↦ .done ⟨s', Host.addrOf (n + 1)⟩) (fun a s' ↦ .done ⟨s', a⟩)
 
 /-- At `drain`'s call: the callee-saved registers, the generation, the written slots and the return address are the view's. -/
-structure AtDrain [Kraken.Labels] (K : Ctx) (st : MachineState) : Prop where
+structure AtDrain [Host] (K : Ctx) (st : MachineState) : Prop where
   pc : st.pc = Kraken.label! drainLabel
   rsp : rspOf st.data = K.F - 8#64
   rdi : reg st.data .rdi = K.p
@@ -46,14 +46,14 @@ structure AtDrain [Kraken.Labels] (K : Ctx) (st : MachineState) : Prop where
   mem : ∀ q, (∃ o ∈ K.C.wr, InRange (K.F + BitVec.ofNat 64 o) 8 q) ∨ InRange (K.F - 8#64) 8 q ∨ InRange K.p 8 q → st.data.dmem.get? q = K.m.dmem.get? q
 
 /-- What the view `m` holds in these words. -/
-structure View [Kraken.Labels] (K : Ctx) (fin : Vals) (ret : Int64) : Prop where
+structure View [Host] (K : Ctx) (fin : Vals) (ret : Int64) : Prop where
   gen : Bytes K.m.dmem K.p 8 (K.g0 + 1#64)
   ret : Bytes K.m.dmem (K.F - 8#64) 8 ret.toBitVec
   regs : ∀ r ∈ callee, ∀ v, fin.regs.lookup r = some v → pureS [4, 5, 7] v = true ∧ K.m.regs.get64 r = v.eval (K.E 0 1#64)
   wr : ∀ o ∈ K.C.wr, ∀ v, fin.slots.lookup o = some v → pureS [4, 5, 7] v = true ∧ Bytes K.m.dmem (K.F + BitVec.ofNat 64 o) 8 (v.eval (K.E 0 1#64))
 
 /-- At `syscall`'s entry in a futex wake that returns to `ret`. -/
-structure AtSys [Kraken.Labels] (K : Ctx) (t : Nat) (w : BitVec 64) (s : St) (ret : Int64) (st : MachineState) : Prop where
+structure AtSys [Host] (K : Ctx) (t : Nat) (w : BitVec 64) (s : St) (ret : Int64) (st : MachineState) : Prop where
   pc : st.pc = Kraken.label! "syscall"
   rsp : rspOf st.data = K.F - 8#64
   rdi : reg st.data .rdi = 202#64
@@ -80,7 +80,7 @@ public section
 /-! ## The next states -/
 
 section
-variable [Kraken.Labels] {K : Ctx} {t : Nat} {w : BitVec 64} {s : St} {d : MachineData}
+variable [Host] {K : Ctx} {t : Nat} {w : BitVec 64} {s : St} {d : MachineData}
 
 theorem Sat.drop7 (h : Sat K t w s d) {w' : BitVec 64} (h32 : w'.toNat < 2 ^ 32)
     (h0 : s.ph = .loop → w' = 0#64 → WordAt d.dmem (onceAddr K.wp (t + 1)) 4 0) : Sat K t w' (s.drop [7]) d where
@@ -150,7 +150,7 @@ theorem Sat.start (h : Sat K t w s d) (h0 : s.ph = .loop → w = 0#64) : Sat K t
   mem := ⟨h.mem.slots, h.mem.gen, h.mem.mem, fun _ hp ↦ h.mem.w0 hp (h0 hp), h.mem.cut, h.mem.w32, h.mem.w0⟩
   df := h.df
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem low32_zero (h : w.toNat < 2 ^ 32) (h0 : low .W32 w = 0) : w = 0#64 := by
   apply BitVec.eq_of_toNat_eq
   have := congrArg BitVec.toNat h0
@@ -268,7 +268,7 @@ theorem exits_ok (hf : Frag f k) (hK : K.Ok) {x : Exit} {outs : List (Nat × St)
   | ret a => cases h
 
 omit [Host] in
-theorem exits_call [Kraken.Labels] {C : Cert} {x : Exit} {outs : List (Nat × St)} (h : exits C f i s x = .next outs) (l : Label) : x ≠ .call l := by
+theorem exits_call [Host] {C : Cert} {x : Exit} {outs : List (Nat × St)} (h : exits C f i s x = .next outs) (l : Label) : x ≠ .call l := by
   rintro rfl
   cases h
 
@@ -279,16 +279,16 @@ theorem size_le (x : Word) : x.size ≤ 8 := by
   cases x <;> first | decide | exact Nat.le_refl 8
 
 omit [Host] in
-theorem atomOp_ok [Kraken.Labels] {ins : Instr} {e : AddrExpr} {n : Nat} (h : atomOp ins = some (e, n)) :
-    memOp ins = some e ∧ ∀ (regs : Reg64s) (p : Std.Rco Int64), AtomicForm ins regs p (operandAddr .W64 e regs p) n := by
+theorem atomOp_ok [Host] {ins : Instr} {e : AddrExpr} {n : Nat} (h : atomOp ins = some (e, n)) :
+    memOp ins = some e ∧ ∀ (regs : Reg64s) (fs : UInt64) (p : Std.Rco Int64), AtomicForm ins regs fs p (operandAddr .W64 e regs fs p) n := by
   unfold atomOp at h
   split at h
-  · cases h; exact ⟨rfl, fun _ _ ↦ ⟨rfl, rfl⟩⟩
-  · cases h; exact ⟨rfl, fun _ _ ↦ ⟨rfl, rfl⟩⟩
+  · cases h; exact ⟨rfl, fun _ _ _ ↦ ⟨rfl, rfl⟩⟩
+  · cases h; exact ⟨rfl, fun _ _ _ ↦ ⟨rfl, rfl⟩⟩
   · cases h
 
 omit [Host] in
-theorem MemS.upd [Kraken.Labels] {d : DataMem} (h : MemS K t w s d) (S : SState) : MemS K t w (s.upd S) d :=
+theorem MemS.upd [Host] {d : DataMem} (h : MemS K t w s d) (S : SState) : MemS K t w (s.upd S) d :=
   ⟨h.slots, h.gen, h.mem, h.started, h.cut, h.w32, h.w0⟩
 
 /-- An instruction with no memory operand. -/
@@ -377,7 +377,7 @@ theorem plain_ok (hf : Frag f k) (hK : K.Ok) {ins : Instr} {outs : List (Nat × 
     (run ins d (k + i)).AllAcc (fun _ ↦ False) (fun _ ↦ False) (Next K k outs (bud K.T t s.ph)) ∨
       ∃ x : Word, x.here s = true ∧ (∀ o, x = .slot o → o ∈ K.C.own) ∧
         (run ins d (k + i)).AllAcc (InRange (K.adr t x) x.size) (fun q ↦ x.rw K.C = true ∧ InRange (K.adr t x) x.size q) (Next K k outs (bud K.T t s.ph)) ∧
-        (x = .gen ∨ x = .park → AtomicForm ins d.regs ⟨Host.addrOf (k + i), Host.addrOf (k + i + 1)⟩ (K.adr t x) x.size) := by
+        (x = .gen ∨ x = .park → AtomicForm ins d.regs d.fsBase ⟨Host.addrOf (k + i), Host.addrOf (k + i + 1)⟩ (K.adr t x) x.size) := by
   unfold plain at h
   split at h
   · cases h
@@ -396,7 +396,7 @@ theorem plain_ok (hf : Frag f k) (hK : K.Ok) {ins : Instr} {outs : List (Nat × 
     obtain ⟨x', hw, hx⟩ := Option.map_eq_some_iff.1 ha
     cases hx
     have hm0 : Match (K.env t w d [] [] 0#64) (mk s [] [] [] [] []) d := match_mk hs.regs trivial trivial trivial nofun
-    have haddr : operandAddr .W64 e d.regs ⟨Host.addrOf (k + i), Host.addrOf (k + i + 1)⟩ = K.adr t x :=
+    have haddr : operandAddr .W64 e d.regs d.fsBase ⟨Host.addrOf (k + i), Host.addrOf (k + i + 1)⟩ = K.adr t x :=
       Eq.trans (hm0.addr hadr _) (word_adr (E := K.env t w d [] [] 0#64) rfl hw)
     have hown : ∀ o, x = .slot o → o ∈ K.C.own := fun o e ↦ word_own (e ▸ hw)
     -- The word in place of the last `Once` word.
@@ -404,7 +404,7 @@ theorem plain_ok (hf : Frag f k) (hK : K.Ok) {ins : Instr} {outs : List (Nat × 
         (x = .once → Bytes d.dmem (K.adr t .once) 4 w1) → s1.ph = s.ph → s1.started = s.started →
         x.here s = true ∧ (∀ o, x = .slot o → o ∈ K.C.own) ∧
           (run ins d (k + i)).AllAcc (InRange (K.adr t x) x.size) (fun q ↦ x.rw K.C = true ∧ InRange (K.adr t x) x.size q) (Next K k outs (bud K.T t s.ph)) ∧
-          (x = .gen ∨ x = .park → AtomicForm ins d.regs ⟨Host.addrOf (k + i), Host.addrOf (k + i + 1)⟩ (K.adr t x) x.size) := by
+          (x = .gen ∨ x = .park → AtomicForm ins d.regs d.fsBase ⟨Host.addrOf (k + i), Host.addrOf (k + i + 1)⟩ (K.adr t x) x.size) := by
       intro s1 w1 h1 hs1 h7 e1 e2
       obtain ⟨hu, hr⟩ := word_step hf hK h1 hs1 hw h7
       rw [e1] at hr
@@ -424,7 +424,7 @@ theorem plain_ok (hf : Frag f k) (hK : K.Ok) {ins : Instr} {outs : List (Nat × 
           obtain ⟨he', hform⟩ := atomOp_ok hao
           rw [he] at he'
           cases he'
-          have := hform d.regs ⟨Host.addrOf (k + i), Host.addrOf (k + i + 1)⟩
+          have := hform d.regs d.fsBase ⟨Host.addrOf (k + i), Host.addrOf (k + i + 1)⟩
           rw [haddr, hn] at this
           exact this
     by_cases hx : x = .once

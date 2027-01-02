@@ -112,7 +112,7 @@ theorem shl5 (x : BitVec 64) : BinOp.apply .shl .W64 x 5#64 = x <<< 5 := by
   simp [BinOp.apply, low, ext, shiftCount, shiftMask]
 
 /-- Element `x`'s address, `v + (x << 5)`. -/
-theorem helem [Kraken.Labels] (E : Env) (x : Sym) :
+theorem helem [Host] (E : Env) (x : Sym) :
     (shape.elemAt x).eval E = E.vars 5 + BitVec.ofNat 64 (shape.sz * (x.eval E).toNat) := by
   show BinOp.apply .add .W64 (E.vars 5) (BinOp.apply .shl .W64 (x.eval E) (BitVec.ofNat 64 5)) = _
   rw [Coarsen.add64, shl5]
@@ -123,11 +123,11 @@ theorem helem [Kraken.Labels] (E : Env) (x : Sym) :
   omega
 
 /-- An element's key, as a load of its word at `0`. -/
-theorem key [Kraken.Labels] {E : Env} {r : Nat} {b : BitVec 64} {n : Nat} {x : Nat × LeanVM.Parameters.E}
+theorem key [Host] {E : Env} {r : Nat} {b : BitVec 64} {n : Nat} {x : Nat × LeanVM.Parameters.E}
     (hb : E.regions[r]? = some (b, n)) (h : UsizeEAt E.mem0 b x) : E.load r 0 8 = BitVec.ofNat 64 x.1 :=
   Coarsen.load_usize hb (by rw [BitVec.add_zero]; exact h.1)
 
-theorem hlt [Kraken.Labels] (E : Env) (x y : Nat × LeanVM.Parameters.E) {b1 b2 : BitVec 64} {n1 n2 : Nat}
+theorem hlt [Host] (E : Env) (x y : Nat × LeanVM.Parameters.E) {b1 b2 : BitVec 64} {n1 n2 : Nat}
     (h1 : E.regions[1]? = some (b1, n1)) (h2 : E.regions[2]? = some (b2, n2)) (hx : UsizeEAt E.mem0 b1 x)
     (hy : UsizeEAt E.mem0 b2 y) : ltC.eval E = decide (¬LeUE y x) := by
   show CmpOp.apply .ult .W64 (E.load 1 0 8) (E.load 2 0 8) = _
@@ -135,7 +135,7 @@ theorem hlt [Kraken.Labels] (E : Env) (x y : Nat × LeanVM.Parameters.E) {b1 b2 
     Nat.mod_eq_of_lt hx.1.1, Nat.mod_eq_of_lt hy.1.1]
   exact decide_eq_decide.2 Nat.not_le.symm
 
-theorem hpick [Kraken.Labels] (E : Env) (x y : Nat × LeanVM.Parameters.E) {b1 b2 : BitVec 64} {n1 n2 : Nat}
+theorem hpick [Host] (E : Env) (x y : Nat × LeanVM.Parameters.E) {b1 b2 : BitVec 64} {n1 n2 : Nat}
     (h1 : E.regions[1]? = some (b1, n1)) (h2 : E.regions[2]? = some (b2, n2)) (hx : UsizeEAt E.mem0 b1 x)
     (hy : UsizeEAt E.mem0 b2 y) :
     pickS.eval E = E.vars 23 + BitVec.ofNat 64 (if LeUE y x then 0 else 1) := by
@@ -171,8 +171,15 @@ theorem heapsort_spec [Host] {rt : Runtime} {S n1 k : Nat} (hp : Placed code k) 
   HeapK.heapsort_spec C hp (hp.label (j := 0) rfl) hS usizeEAt_local usizeEAt_mapped usizeEAt_moves
     (fun _ _ => Nat.le_total _ _) (fun h1 h2 => Nat.le_trans h1 h2)
 
+/-- **`heapsort<(usize, F192)>` meets its contract without a stop** from one element on, with 40 bytes of stack. -/
+theorem heapsort_nostop [Host] {rt : Runtime} {S n1 k : Nat} (hp : Placed code k) (hS : 40 ≤ S) :
+    UnstableS NoStop heapsortUsizeELabel rt S UsizeEAt 32 1 n1 LeUE :=
+  HeapK.heapsort_nostop C hp (hp.label (j := 0) rfl) hS usizeEAt_local usizeEAt_mapped usizeEAt_moves
+    (fun _ _ => Nat.le_total _ _) (fun h1 h2 => Nat.le_trans h1 h2)
+
 end
 
 #guard_axioms heapsort_spec
+#guard_axioms heapsort_nostop
 
 end ProverAsm.Bus.X64.Sort.HeapK.UE

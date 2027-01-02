@@ -15,7 +15,7 @@ open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 theorem gOf_nil {env : Env} : gOf [] env = env.vars := funext fun _ ↦ rfl
 

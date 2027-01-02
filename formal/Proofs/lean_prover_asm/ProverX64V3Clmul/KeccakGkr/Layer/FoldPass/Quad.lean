@@ -25,7 +25,7 @@ open ProverX64V3Clmul.KeccakGkr.Value (Win Win.walk Win.byte)
 @[expose] public section
 
 /-- **The first `i` rows of the quad picked**, in R9, R10, R11. -/
-structure Picked [Kraken.Labels] (x : Cx) (P : PassModel) (W : FoldModel) (T : FoldEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t i : Nat) (m : MachineData) : Prop extends
+structure Picked [Host] (x : Cx) (P : PassModel) (W : FoldModel) (T : FoldEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t i : Nat) (m : MachineData) : Prop extends
     QuadSt x P W T a v t m where
   rbx : reg m .rbx = BitVec.ofNat 64 (x.M.seg t)
   rcx : reg m .rcx = BitVec.ofNat 64 x.M.group
@@ -50,14 +50,12 @@ public section
 
 variable [Host] {k : Nat} {x : Cx} {P : PassModel} {W : FoldModel} {T : FoldEnv} {slots dst : BitVec 64} {bs : List (BitVec 64 × Nat)} {a : BitVec 64} {v : Fin 8 → ℕ → ℕ} {t i : Nat}
 
-omit [Host] in
-theorem QuadSt.keep [Kraken.Labels] (hx : FOk x P W T slots dst) (ht : t < x.c.stop) {m m' : MachineData} (h : QuadSt x P W T a v t m) (h1 : rspOf m' = rspOf m) (h2 : m'.df = m.df)
+theorem QuadSt.keep (hx : FOk x P W T slots dst) (ht : t < x.c.stop) {m m' : MachineData} (h : QuadSt x P W T a v t m) (h1 : rspOf m' = rspOf m) (h2 : m'.df = m.df)
     (h3 : ∀ q, m'.dmem.get? q = m.dmem.get? q) (h4 : ∀ r ∈ [Reg64.rbp, .r13, .r14, .r15], reg m' r = reg m r) : QuadSt x P W T a v t m' :=
   ⟨h1.trans h.rsp, h2.trans h.df, h.body.same hx.toOk (Nat.le_of_lt ht) h3, h.buf.agree hx.toOk (hx.toOk.task ht).2.2.2.2.1 fun q _ ↦ h3 q, (h4 _ (by simp)).trans h.rbp,
     (h4 _ (by simp)).trans h.r13, (h4 _ (by simp)).trans h.r14, (h4 _ (by simp)).trans h.r15⟩
 
-omit [Host] in
-theorem Picked.keep [Kraken.Labels] (hx : FOk x P W T slots dst) (ht : t < x.c.stop) (hi : i ≤ 3) {m m' : MachineData} (h : Picked x P W T a v t i m) (h1 : rspOf m' = rspOf m)
+theorem Picked.keep (hx : FOk x P W T slots dst) (ht : t < x.c.stop) (hi : i ≤ 3) {m m' : MachineData} (h : Picked x P W T a v t i m) (h1 : rspOf m' = rspOf m)
     (h2 : m'.df = m.df) (h3 : ∀ q, m'.dmem.get? q = m.dmem.get? q) (h4 : ∀ r ∈ pickRegs i, reg m' r = reg m r) : Picked x P W T a v t i m' := by
   have c : ∀ r ∈ [Reg64.rbp, .r13, .r14, .r15, .rbx, .rcx, .r8, .rsi, .rdi], reg m' r = reg m r := fun r hr ↦ h4 r (List.mem_append_left _ hr)
   refine ⟨h.toQuadSt.keep hx ht h1 h2 h3 fun r hr ↦ c r ?_, (c _ (by simp)).trans h.rbx, (c _ (by simp)).trans h.rcx, (c _ (by simp)).trans h.r8, (c _ (by simp)).trans h.rsi,
@@ -65,9 +63,8 @@ theorem Picked.keep [Kraken.Labels] (hx : FOk x P W T slots dst) (ht : t < x.c.s
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr ⊢; tauto
   all_goals interval_cases i <;> simp_all [pickRegs]
 
-omit [Host] in
 /-- **The padding row of the task's segment is there.** -/
-theorem FOk.pad [Kraken.Labels] (hx : FOk x P W T slots dst) (ht : t < x.c.stop) : 4800 * x.M.seg t + 4800 ≤ x.E.nPads ∧ x.E.nPads < 2 ^ 64 := by
+theorem FOk.pad (hx : FOk x P W T slots dst) (ht : t < x.c.stop) : 4800 * x.M.seg t + 4800 ≤ x.E.nPads ∧ x.E.nPads < 2 ^ 64 := by
   have h1 := (hx.toOk.task ht).1
   have h2 : 4800 * x.M.segments ≤ x.E.nPads := hx.inp.lens.1
   have h3 : WordAt x.e (x.E.write + BitVec.ofNat 64 (8 * 6)) 8 x.E.nPads := hx.inv.1 6 (by decide)
@@ -173,9 +170,8 @@ theorem quad1_go (hx : FOk x P W T slots dst) (hb : Buf x bs a) (hp : Placed cod
   · exact ⟨h3, key h1 (by decide +kernel) (by decide +kernel) (by decide +kernel) ((h1.regs .r10 _ (by decide +kernel)).trans (buf (by omega))),
       (h1.regs .rdx (.lit 2) (by decide +kernel)).trans (r2 (by omega))⟩
 
-omit [Host] in
 /-- The address of a row of the quad, as the code computes it from `k % group`. -/
-theorem qPtr_val [Kraken.Labels] {m : MachineData} {n : Nat} (hg : 0 < x.M.group ∧ x.M.group ≤ 4) (e8 : (Sym.reg .r8).eval (wenv m [(x.B, x.F)] [] 0) = x.E.pads)
+theorem qPtr_val {m : MachineData} {n : Nat} (hg : 0 < x.M.group ∧ x.M.group ≤ 4) (e8 : (Sym.reg .r8).eval (wenv m [(x.B, x.F)] [] 0) = x.E.pads)
     (ea : (Sym.load 0 24 8).eval (wenv m [(x.B, x.F)] [] 0) = a) (eB : ((Sym.reg .rbx).eval (wenv m [(x.B, x.F)] [] 0)).toNat = x.M.seg t)
     (eD : ((Sym.reg .rdx).eval (wenv m [(x.B, x.F)] [] 0)).toNat = n % x.M.group) :
     (¬ n % x.M.group < x.M.n t → (Sym.bin .add .W64 (.reg .r8) (.bin .mul .W64 (.bin .mul .W64 (.reg .rbx) (.lit 4800)) (.lit 8))).eval (wenv m [(x.B, x.F)] [] 0) = qPtr x a t n) ∧
@@ -218,7 +214,7 @@ theorem quad2_go (hx : FOk x P W T slots dst) (hb : Buf x bs a) (hp : Placed cod
       (h1.regs .rdx (.lit 3) (by decide +kernel)).trans (r3 (by omega))⟩
 
 /-- **The quad picked** (948): the rows' addresses in R9, R10, R11, RAX, the task's segment in RBX. -/
-structure Quad [Kraken.Labels] (x : Cx) (P : PassModel) (W : FoldModel) (T : FoldEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t : Nat) (m : MachineData) : Prop extends
+structure Quad [Host] (x : Cx) (P : PassModel) (W : FoldModel) (T : FoldEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t : Nat) (m : MachineData) : Prop extends
     QuadSt x P W T a v t m where
   rbx : reg m .rbx = BitVec.ofNat 64 (x.M.seg t)
   rdi : reg m .rdi = x.R.rd

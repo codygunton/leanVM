@@ -99,7 +99,7 @@ theorem arithRow_eq (ctx : FillCtx) (r : ProverAsm.Model.Witness.Tables.Xrow) :
   rfl
 
 section
-variable [Kraken.Labels] {isXor : Bool} {B : Blk}
+variable [Host] {isXor : Bool} {B : Blk}
 
 /-- **Every site's index is below `2^32`**: a field of the row, or an operand of its `Op`. -/
 theorem tf_x_lt (hpre : B.Pre (shape isXor)) {j s : Nat} {g : Nat → BitVec 64} {d : MachineData}

@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Keep.Transform
+public import ProverAsm.Contract.Commit.TransformOnce
 public meta import ProverAsm.Commit.X64.Keep.Walks
 
 /-!
@@ -29,7 +30,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- A byte of one of the runtime's GOT slots. -/
 def GotB (a : BitVec 64) : Prop := ∃ l ∈ runtimeSyms, InRange (gotAddr l) 8 a
@@ -50,7 +51,7 @@ theorem got_same {σ σ' : RtState} {d d' : DataMem} (h1 : GotSlots σ d) (h2 : 
   obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange (h1.1 l hl).2.1 hin
   rw [(h2.1 l hl).1.byte hi, (h1.1 l hl).1.byte hi]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- What the runtime could change at the start is its memory, unmapped, or a scratch's. -/
 theorem rtMem_out {σ0 : RtState} {T : Nat} {sc : Scratches} {m0 : MachineData} {a : BitVec 64}
     (h : RtMem σ0 T sc.lines m0.dmem a) : σ0.own a ∨ Unm m0 a ∨ InRegions (sc.regions T) a := by
@@ -63,7 +64,7 @@ theorem rtMem_out {σ0 : RtState} {T : Nat} {sc : Scratches} {m0 : MachineData} 
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {msg : List K} {m0 : MachineData}
 
 /-- What the runtime could change after the dispatches since the start, it could change at the start. -/
@@ -398,7 +399,7 @@ def CallAt (rt : Runtime) (S Sr Ss : Nat) (σ0 : RtState) (T : Nat) (pool wp cel
 
 /-- **`transform`'s run for one job at `commit_keeping`'s calls**: what the proof of the windows uses of `transform`.
 From each state at a call (`CallAt` at `rt`) where the invariant of `rtC` holds, `transform` runs to its return with
-`TransformPost` at `rt'` and the hole left alone, or to a stop `Stp`. The caller proves `CallAt` at its call
+`TransformPost` at `rt'`, the hole left alone and the exact plan, or to a stop `Stp`. The caller proves `CallAt` at its call
 (`cL_stepIn`). -/
 def TransformRunIn (Stp : MachineState → Prop) (rtC rt rt' : Runtime) (S Sr Ss : Nat) (σ0 : RtState) (T : Nat)
     (pool wp cell : BitVec 64) (sc : Scratches) (m0 : MachineData) (msg : List K) (j : SinkJob) (Jb : BitVec 64 → Prop)
@@ -407,7 +408,8 @@ def TransformRunIn (Stp : MachineState → Prop) (rtC rt rt' : Runtime) (S Sr Ss
     CallAt rt S Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J b w buf ev tb σ lines d → rtC.Inv σ d.dmem →
     Eventually (step1 Host.exe) (fun s ↦ (s.pc = retOf d ∧ rspOf s.data = rspOf d + 8#64 ∧
       TransformPost rt' Sr σ T pool wp cell { sc with lines := lines } (keepArgs m0 msg b w buf) j H d s.data ∧
-        HoleKept d s.data) ∨ Stp s) ⟨d, Kraken.label! transformLabel⟩
+        HoleKept d s.data ∧ ProverAsm.Contract.Commit.ExactPlanAt T (keepArgs m0 msg b w buf) (reg d .rdi) s.data.dmem) ∨ Stp s)
+      ⟨d, Kraken.label! transformLabel⟩
 
 /-- `TransformRunIn` at one runtime, with each stop. -/
 def TransformRun (rt : Runtime) (S Sr Ss : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
@@ -417,7 +419,7 @@ def TransformRun (rt : Runtime) (S Sr Ss : Nat) (σ0 : RtState) (T : Nat) (pool 
     SpecOrStop (Kraken.label! transformLabel)
       (CallAt rt S Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J b w buf ev tb σ lines)
       fun d d' ↦ TransformPost rt Sr σ T pool wp cell { sc with lines := lines } (keepArgs m0 msg b w buf) j H d d' ∧
-        HoleKept d d'
+        HoleKept d d' ∧ ProverAsm.Contract.Commit.ExactPlanAt T (keepArgs m0 msg b w buf) (reg d .rdi) d'.dmem
 
 theorem TransformRun.toIn {Ss : Nat} {j : SinkJob} {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
     {J : JRel} (h : TransformRun rt S Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J) :
@@ -522,14 +524,15 @@ theorem cL_visit {Stp : MachineState → Prop} {rtC rt' : Runtime} (hw : Weaker 
     (Pc := fun d => CallAt rt S Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J b (g 48).toNat (g 42) ev tb σ lines d ∧
       rtC.Inv σ d.dmem)
     (Qc := fun d d' => TransformPost rt' Sr σ T pool wp cell { sc with lines := lines }
-      (keepArgs m0 msg b (g 48).toNat (g 42)) j H d d' ∧ HoleKept d d') hA hm hpc
+      (keepArgs m0 msg b (g 48).toNat (g 42)) j H d d' ∧ HoleKept d d' ∧
+        ProverAsm.Contract.Commit.ExactPlanAt T (keepArgs m0 msg b (g 48).toNat (g 42)) (reg d .rdi) d'.dmem) hA hm hpc
     (fun d hd => htr b (g 48).toNat (g 42) ev tb σ lines d hd.1 hd.2) ⟨⟨hb1, hw0, hwb, hrsp, hrdi,
       reg_frame hA hrs hm rsi rfl, hrt0.weak hw, fragSame_leaf h hA hrs (by decide) hm (by decide) hwr,
       ⟨hN1, hft⟩, hfb1, hJ1, hAw, hpre⟩,
       hrt0.1.1⟩ rfl hok
       fun st2 hq => ?_).mono fun s h => h.elim (fun h => .inl ⟨_, h, by rw [e48]; omega, hsp h⟩) .inr
   obtain ⟨⟨σ', lines', deferred, deep, maxG, bs, dd, hbl, hsame, ⟨hD2, hsaved, hdf2, hso⟩, hheap, u0, u8, u16, u24,
-    u32, hsd, hdN, hby, hdef1, hdef2, hrows⟩, hhole⟩ := hq
+    u32, hsd, hdN, hby, hdef1, hdef2, hrows⟩, hhole, x24, x32, -⟩ := hq
   have hk12 : KeptOff (RtMem σ T lines st1.data.dmem) st1.data.dmem st2.data.dmem := hsaved.2
   have hfoot := hJT b (g 48).toNat (g 42) ev tb σ lines st1.data bs dd hb1 hw0 hwb hJ1 hbl hsame
   -- what neither the result's slot, the builder's, nor `transform`'s footprint holds keeps its bytes
@@ -594,8 +597,11 @@ theorem cL_visit {Stp : MachineState → Prop} {rtC rt' : Runtime} (hw : Weaker 
     rwa [show 2 ^ b - ((g 48).toNat - 1) = 2 ^ b - (g 48).toNat + 1 by omega]
   · -- `transform`'s result for the window
     rw [show (g 48).toNat - 1 + 1 = (g 48).toNat by omega]
+    have same : ∀ {a v v'}, UsizeAt st2.data.dmem a v → UsizeAt st2.data.dmem a v' → v = v' := fun h h' =>
+      (ProverAsm.Bus.X64.wordAt_of_usizeAt h).2.symm.trans (ProverAsm.Bus.X64.wordAt_of_usizeAt h').2
+    have hex := And.intro (same u24 x24) (same u32 x32)
     rw [hrdi] at u0 u8 u16 u24 u32 hby
-    exact ⟨deferred, deep, maxG, u0, u8, u16, u24, u32, hsd, hdN, hby, hdef1, hdef2, hrows⟩
+    exact ⟨deferred, deep, maxG, hex, u0, u8, u16, u24, u32, hsd, hdN, hby, hdef1, hdef2, hrows⟩
 
 /-- **`transform`'s call to `cT`**: `cL_visit` without the state at the call. -/
 theorem cL_stepIn {Stp : MachineState → Prop} {rtC rt' : Runtime} (hw : Weaker rtC rt) (hw' : Weaker rtC rt')

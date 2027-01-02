@@ -39,7 +39,7 @@ structure Hdr (N : BitVec 64 → Prop) (m0 : MachineData) (nb : BitVec 64) (b : 
   mem : TabAt N d nb b u
 
 /-- The environment of the end's walk: it writes the header. -/
-abbrev envE [Kraken.Labels] (m0 m : MachineData) (ret : BitVec 64) : Env := wenv 128 m0 [(reg m0 .rdi, 32)] [(gotAddr "free", 8)] m ret
+abbrev envE [Host] (m0 m : MachineData) (ret : BitVec 64) : Env := wenv 128 m0 [(reg m0 .rdi, 32)] [(gotAddr "free", 8)] m ret
 
 end
 
@@ -51,10 +51,10 @@ theorem saved_all (r : Reg64) (h : calleeSaved r = true) : r ∈ ([] : List Reg6
     | simp [pu]
 
 section
-variable [Kraken.Labels] {S : Nat} {N R W : BitVec 64 → Prop} {ctrl nb : BitVec 64} {t u : Tab} {mp : String → Option Nat}
+variable [Host] {S : Nat} {N R W : BitVec 64 → Prop} {ctrl nb : BitVec 64} {t u : Tab} {mp : String → Option Nat}
   {m0 m m1 : MachineData} {b : Nat} {d d' : DataMem}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Hdr.agree (h : Hdr N m0 nb b u d) (hh : ∀ j < 32, d'.get? (reg m0 .rdi + BitVec.ofNat 64 j) = d.get? (reg m0 .rdi + BitVec.ofNat 64 j))
     (hb : ∀ o < 25 * b + 16, d'.get? (nb + BitVec.ofNat 64 o) = d.get? (nb + BitVec.ofNat 64 o)) (hN : ∀ q, N q → d'.get? q = d.get? q) :
     Hdr N m0 nb b u d' where

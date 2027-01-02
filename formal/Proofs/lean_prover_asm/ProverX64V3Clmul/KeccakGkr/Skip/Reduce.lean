@@ -165,14 +165,12 @@ theorem stkEnv_wf {m : MachineData} (hm : Mapped m.dmem (reg m .rsp) 512)
   have : r < 1 := (List.getElem?_eq_some_iff.mp h1).1
   exact absurd (by simp only [List.mem_cons, List.not_mem_nil]; omega) hr
 
-omit [Host] in
-theorem stkEnv_match [Kraken.Labels] (m : MachineData) : Match (stkEnv m) stkS m :=
+theorem stkEnv_match (m : MachineData) : Match (stkEnv m) stkS m :=
   match_ofMachine_ro ⟨rfl, trivial⟩ ⟨by show reg m .rsp = reg m .rsp + BitVec.ofInt 64 0; simp, trivial⟩
     trivial trivial trivial
 
-omit [Host] in
 /-- After a run from `stkS` that stores nothing: memory as it was, and each register the run keeps. -/
-theorem stk_after [Kraken.Labels] {m : MachineData} {S' : SState} {d : MachineData} (hwf : (stkEnv m).WFRo)
+theorem stk_after {m : MachineData} {S' : SState} {d : MachineData} (hwf : (stkEnv m).WFRo)
     (hm : Match (stkEnv m) S' d) (hmem : S'.mem = []) :
     (∀ a, d.dmem.get? a = m.dmem.get? a) ∧
     ∀ r, S'.reg r = some ((stkS.reg r).getD (.reg r)) → reg d r = reg m r := by
@@ -199,9 +197,8 @@ theorem b129_at (hp : Placed code k) : b129.IsInfixAt Host.prog (k + b129Offset)
 theorem b130_at (hp : Placed code k) : b130.IsInfixAt Host.prog (k + b130Offset) :=
   b130_in_code.trans hp.1 (by decide)
 
-omit [Host] in
 /-- A word in an environment's region, from a `WordAt` there. -/
-theorem load_of_wordAt [Kraken.Labels] {env : Env} {r : Nat} {b : BitVec 64} {l o : Nat}
+theorem load_of_wordAt {env : Env} {r : Nat} {b : BitVec 64} {l o : Nat}
     {x : BitVec 64} (hb : env.regions[r]? = some (b, l))
     (hw : WordAt env.mem0 (b + BitVec.ofNat 64 o) 8 x.toNat) : env.load r o 8 = x := by
   have hbase : env.base r = b := by simp [Env.base, hb]
@@ -226,9 +223,8 @@ theorem apart_sub {a b : BitVec 64} {n m o l o' l' : Nat} (h : Apart a n b m) (h
   unfold Apart NoWrap at *
   rw [toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)]; omega
 
-omit [Host] in
 /-- `b130`'s slot: RDI's total `i`, slot `slot 0 i`, times `128`. -/
-theorem slot0S_eval [Kraken.Labels] {env : Env} {i : Nat} (hi : i < 65)
+theorem slot0S_eval {env : Env} {i : Nat} (hi : i < 65)
     (h : env.regs .rdi = BitVec.ofNat 64 i) : slot0S.eval env = BitVec.ofNat 64 (128 * slot 0 i) := by
   simp only [slot0S, Sym.eval, SBool.eval, CmpOp.apply, BinOp.apply, h]
   have hc : (BitVec.ofNat 64 i).ult (BitVec.ofNat 64 64) = decide (i < 64) := by
@@ -238,9 +234,8 @@ theorem slot0S_eval [Kraken.Labels] {env : Env} {i : Nat} (hi : i < 65)
     apply BitVec.eq_of_toNat_eq; simp [Nat.shiftLeft_eq]; omega
   · simp [hc, slot, h64, shiftCount, shiftMask, ext, low, Width.bits]
 
-omit [Host] in
 /-- `b133`'s slot: RDX's total `i`, slot `slot 1 i`, times `128`. -/
-theorem slot1S_eval [Kraken.Labels] {env : Env} {i : Nat} (hi : i < 65)
+theorem slot1S_eval {env : Env} {i : Nat} (hi : i < 65)
     (h : env.regs .rdx = BitVec.ofNat 64 i) : slot1S.eval env = BitVec.ofNat 64 (128 * slot 1 i) := by
   simp only [slot1S, Sym.eval, SBool.eval, CmpOp.apply, BinOp.apply, h]
   have hc : (BitVec.ofNat 64 i).ult (BitVec.ofNat 64 64) = decide (i < 64) := by

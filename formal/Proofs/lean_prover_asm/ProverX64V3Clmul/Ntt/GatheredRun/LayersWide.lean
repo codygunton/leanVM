@@ -132,7 +132,7 @@ theorem nttAt_dim {d : DataMem} {p ev tb ev' tb' : BitVec 64} {D N : Nat} (h : N
   rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h1.1, Nat.mod_eq_of_lt h2.1] at e
 
 /-- **`RunLayersPre` holds of a call only if its last layer (R9) is the table's dimension.** -/
-theorem runLayersPre_dim [Kraken.Labels] {rt : Runtime} {S D : Nat} {a : RunLayersArgs} {m : MachineData} {ev tb : BitVec 64}
+theorem runLayersPre_dim [Host] {rt : Runtime} {S D : Nat} {a : RunLayersArgs} {m : MachineData} {ev tb : BitVec 64}
     (h : RunLayersPre rt S a m) (hN : NttAt m.dmem (reg m .rdi) ev tb D) : D = a.N := by
   obtain ⟨-, -, -, -, -, -, ⟨_, _, h', -⟩, -⟩ := h
   exact nttAt_dim hN h'
@@ -229,7 +229,7 @@ theorem apart_of {a b : BitVec 64} {n k : Nat} (hn : 0 < n) (hk : 0 < k)
   ProverX64V3Clmul.Trace.apart_of_not_inRange hn hk fun _ hi hin => h _ hin (ProverAsm.Runtime.inRange_ofLt hi)
 
 section
-variable [Kraken.Labels] {S D : Nat} {ev tb : BitVec 64} {a : RunLayersArgs} {m : MachineData}
+variable [Host] {S D : Nat} {ev tb : BitVec 64} {a : RunLayersArgs} {m : MachineData}
 
 /-- **`LayersGot` from the slot's word**, off the stack and the buffer, the source apart from it, the arguments apart
 from the buffer. The buffer and the source are not empty. -/

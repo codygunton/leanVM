@@ -22,7 +22,7 @@ public section
 /-! ## Numbers -/
 
 section
-variable [Kraken.Labels] {E : Env} {a b c : Sym}
+variable [Host] {E : Env} {a b c : Sym}
 
 theorem tn_lit (n : Nat) : ((Sym.lit n).eval E).toNat = n % 18446744073709551616 := BitVec.toNat_ofNat _ _
 
@@ -85,7 +85,7 @@ end
 /-! ## The body -/
 
 /-- **The claim between two walks**: its memory with the words `l`, its slot full with the buffer `a` and the sums `v`, the rows of its tasks below `t` in the table. -/
-structure Body [Kraken.Labels] (x : Cx) (a : BitVec 64) (l : List (Nat × BitVec 64)) (v : Fin 8 → ℕ → ℕ) (t : Nat) (d : DataMem) : Prop where
+structure Body [Host] (x : Cx) (a : BitVec 64) (l : List (Nat × BitVec 64)) (v : Fin 8 → ℕ → ℕ) (t : Nat) (d : DataMem) : Prop where
   mem : Mem x (some a) l d
   slot : SlotAt x a v d
   tab : RowsUpTo x t d
@@ -99,7 +99,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {x : Cx} {WInv : DataMem → Prop} {bs : List (BitVec 64 × Nat)} {a : BitVec 64} {l l' : List (Nat × BitVec 64)} {v : Fin 8 → ℕ → ℕ} {t : Nat}
+variable [Host] {x : Cx} {WInv : DataMem → Prop} {bs : List (BitVec 64 × Nat)} {a : BitVec 64} {l l' : List (Nat × BitVec 64)} {v : Fin 8 → ℕ → ℕ} {t : Nat}
 
 theorem Buf.opt (h : Buf x bs a) : BufO x bs (some a) := fun _ e ↦ by cases e; exact h
 
@@ -163,7 +163,7 @@ end
 /-! ## A task's numbers -/
 
 section
-variable [Kraken.Labels] {x : Cx} {WInv : DataMem → Prop} {t : Nat}
+variable [Host] {x : Cx} {WInv : DataMem → Prop} {t : Nat}
 
 /-- **The numbers of a task** of the claim. -/
 theorem Cx.Ok.task (hx : x.Ok WInv) (h1 : t < x.c.stop) : x.M.seg t < x.M.segments ∧ x.M.r0 t < x.M.live ∧ x.M.r0 t + x.M.n t ≤ x.M.live ∧ 0 < x.M.n t ∧ x.M.n t ≤ x.M.group ∧

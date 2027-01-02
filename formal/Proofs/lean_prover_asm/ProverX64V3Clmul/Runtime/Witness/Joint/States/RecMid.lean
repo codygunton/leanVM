@@ -72,9 +72,9 @@ end
 public section
 
 section
-variable [Kraken.Labels] [End] {G C : Label → Nat} {σ σ' : RtState} {d d' : DataMem} {S : Nat} {K : MidData} {bs : List (List UInt8)} {m : MachineData} {x : In}
+variable [Host] [End] {G C : Label → Nat} {σ σ' : RtState} {d d' : DataMem} {S : Nat} {K : MidData} {bs : List (List UInt8)} {m : MachineData} {x : In}
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem MidData.es_lay (hb : bs.map List.length = K.big.map (·.2)) : (K.es bs).map (fun e ↦ (e.1, e.2.1)) = K.lay ∧ ∀ e ∈ K.es bs, e.2.2.length = e.2.1 := by
   have key : ∀ (big : List (BitVec 64 × Nat)) (bs : List (List UInt8)), bs.map List.length = big.map (·.2) →
       (List.zipWith (fun b c ↦ ((b.1, b.2, c) : Ent)) big bs).map (fun e ↦ (e.1, e.2.1)) = big ∧ ∀ e ∈ List.zipWith (fun b c ↦ ((b.1, b.2, c) : Ent)) big bs, e.2.2.length = e.2.1 := by

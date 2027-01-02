@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Whir.Rec.Kit.Heap
 public import ProverAsm.Bus.X64.Balance.Stops
 public import ProverAsm.Contract.Bus.Rows.Balance
 public import ProverAsm.Runtime.X64.Reach
@@ -20,6 +21,7 @@ A stop of the forms' part is a refused allocation: a call of `malloc` or `__rust
 
 namespace ProverAsm.Bus.X64.Balance
 
+open ProverAsm.Whir.Rec.Kit (RefusedAt)
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Contract.Prove.Cut ProverAsm.Contract.Bus.Rows
 open ProverX64V3Clmul.Bus.LeafProveBalance
 
@@ -64,8 +66,8 @@ theorem stop_frameQ {code : List Directive} {jt : List (Nat × Nat)} (hp : Place
 /-- A call of `raw_vec::handle_error` with a nonzero layout is a refused allocation's exit. -/
 theorem refused_of_call {S0 : SState} {env : Env} {st' : MachineState} {d' : Nat} {v : Sym}
     (hok : Stop.Ok env k st' (.call rawVecHandleErrorLabel d')) (hm : Match env S0 st'.data) (hv : S0.reg .rdi = some v)
-    (hne : v.eval env ≠ 0) : RefusedExit st' :=
-  .inl (⟨hok.1, fun h => hne (by rw [← hm.regs .rdi v hv]; exact h)⟩ : st'.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg st'.data .rdi ≠ 0)
+    (hne : v.eval env ≠ 0) : RefusedAt st' :=
+  .inl ⟨hok.1, fun h => hne (by rw [← hm.regs .rdi v hv]; exact h)⟩
 
 /-- A register that the leaf holds as `8` is nonzero. -/
 theorem r15_of {S0 : SState} {env : Env} {st' : MachineState} (hm : Match env S0 st'.data) (hv : S0.reg .r15 = some (.lit 8)) :
@@ -78,7 +80,7 @@ exit of a refused allocation. -/
 theorem refused_block (hp : Placed code k) {d : Nat} (hd : d = 3818 ∨ d = 4747 ∨ d = 4749 ∨ d = 4751) {st : MachineState} {b : BitVec 64}
     (hpc : st.pc = Host.addrOf (k + d)) (hnw : NoWrap b (fsz + 72)) (hmap : Mapped st.data.dmem b (fsz + 72))
     (hr : rspOf st.data = b + 8#64) (h15 : d = 3818 → reg st.data .r15 ≠ 0) :
-    Eventually (step1 Host.exe) (fun st' => RefusedExit st' ∧ Reaches st st') st := by
+    Eventually (step1 Host.exe) (fun st' => RefusedAt st' ∧ Reaches st st') st := by
   refine (eventually_reaches ?_).mono fun _ ⟨h, hr⟩ => ⟨h, hr⟩
   rcases hd with rfl | rfl | rfl | rfl
   · exact stop_frameQ hp wStop3818 (fun lf hlf => by obtain rfl := List.mem_singleton.1 hlf; exact ⟨_, rfl⟩)
@@ -106,7 +108,7 @@ theorem refused_form (hp : Placed code k) {m0 : MachineData} {Out : BitVec 64 �
     (h0 : A.rs[0]? = some (17, fsz + 72)) {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
     (hrsp : S.reg .rsp = some (.ptr 0 8)) {d : Nat} (hd : d = 3818 ∨ d = 4747 ∨ d = 4749 ∨ d = 4751)
     (hpc : st'.pc = Host.addrOf (k + d)) (h15 : d = 3818 → reg st'.data .r15 ≠ 0) :
-    Eventually (step1 Host.exe) (fun st'' => RefusedExit st'' ∧ Reaches st' st'') st' := by
+    Eventually (step1 Host.exe) (fun st'' => RefusedAt st'' ∧ Reaches st' st'') st' := by
   have hb : (A.envAt k g st.data).regions[0]? = some (g 17, fsz + 72) := by
     show (A.regions g)[0]? = _
     rw [Cut.regions_get, h0, Option.map_some]
@@ -125,20 +127,20 @@ theorem lib_mem {F : List Directive} {i : Nat} {l f : Label} {fails : BitVec 64 
   List.mem_filterMap.mpr ⟨_, h, by simp only [hl, Option.map_some]⟩
 
 /-- **A refused allocation of a call of a code's stage**: a call of the allocation `f` at directive `i` of the code, answered `v` that is a refusal, the run then on to the exit. -/
-theorem lib_stop {F : List Directive} {d : List ClaimSite} {i : Nat} {l f : Label} {fails : BitVec 64 → Prop}
-    (hi : (i, l) ∈ (callsIn F 0 F.length).map fun c ↦ (c.1, c.2.getD "")) (hl : allocOf.lookup l = some (f, fails))
-    {s0 r st : MachineState} {v : BitVec 64} (hc : CallAnswered f s0 r v) (hv : fails v)
-    (hpc : r.pc = Host.addrOf (k + (i + 1))) (hr : Reaches r st) (he : RefusedExit st) :
+theorem lib_stop {F : List Directive} {d : List ClaimSite} {i : Nat} {l f : Label}
+    (hi : (i, l) ∈ (callsIn F 0 F.length).map fun c ↦ (c.1, c.2.getD "")) (hl : allocOf.lookup l = some (f, (· = 0)))
+    {s0 r st : MachineState} {v : BitVec 64} (hc : CallAnswered f s0 r v ∧ (v = 0 → Host.refuses)) (hv : v = 0)
+    (hpc : r.pc = Host.addrOf (k + (i + 1))) (hr : Reaches r st) (he : RefusedAt st) :
     StageStop { stageOf F k 0 F.length with disps := d } s0 st := by
-  obtain ⟨c, h1, h2, h3, h4, h5, h6⟩ := hc
-  exact .lib (c := ⟨f, Host.addrOf (k + (i + 1)), fails, RefusedExit, fun _ _ ↦ True⟩) (lib_mem hi hl) he
+  obtain ⟨⟨c, h1, h2, h3, h4, h5, h6⟩, why⟩ := hc
+  exact .lib (c := ⟨f, Host.addrOf (k + (i + 1)), (· = 0), RefusedExit, fun _ _ ↦ True⟩) (lib_mem hi hl) (he.exit (why hv))
     ⟨c, r, ⟨h1, h2, h3.trans hpc⟩, h4, hpc, h5, h6 ▸ hv, trivial, hr⟩
 
 /-- **A refused allocation of a call of the function.** -/
-theorem balance_lib {i : Nat} {l f : Label} {fails : BitVec 64 → Prop}
-    (hi : (i, l) ∈ (callsIn balanceCode 0 balanceCode.length).map fun c ↦ (c.1, c.2.getD "")) (hl : allocOf.lookup l = some (f, fails))
-    (hf : ∃ calls, leafJobAllocs calls) {s0 r st : MachineState} {v : BitVec 64} (hc : CallAnswered f s0 r v) (hv : fails v)
-    (hpc : r.pc = Host.addrOf (k + (i + 1))) (hr : Reaches r st) (he : RefusedExit st) : BalanceRefused k s0 st :=
+theorem balance_lib {i : Nat} {l f : Label}
+    (hi : (i, l) ∈ (callsIn balanceCode 0 balanceCode.length).map fun c ↦ (c.1, c.2.getD "")) (hl : allocOf.lookup l = some (f, (· = 0)))
+    (hf : ∃ calls, leafJobAllocs calls) {s0 r st : MachineState} {v : BitVec 64} (hc : CallAnswered f s0 r v ∧ (v = 0 → Host.refuses)) (hv : v = 0)
+    (hpc : r.pc = Host.addrOf (k + (i + 1))) (hr : Reaches r st) (he : RefusedAt st) : BalanceRefused k s0 st :=
   let ⟨calls, hcalls⟩ := hf
   ⟨calls, hcalls, lib_stop hi hl hc hv hpc hr he⟩
 

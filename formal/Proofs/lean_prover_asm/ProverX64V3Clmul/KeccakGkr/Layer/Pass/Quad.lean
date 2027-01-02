@@ -35,7 +35,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {E : Env} {g : Nat}
+variable [Host] {E : Env} {g : Nat}
 
 theorem one_val (h : ((Sym.reg .rcx).eval E).toNat = g) (h0 : 0 < g) : (oneT.eval E).toNat = 1 % g ∧ (one48T.eval E).toNat = 4800 * (1 % g) := by
   have c : (SBool.not (.cmp .eq .W64 (.reg .rcx) (.lit 1))).eval E = !decide (g = 1) := by rw [cv_not, cv_eq, h, tn_lit]
@@ -58,9 +58,9 @@ theorem slice_ok {i e : Nat} (h : i < e) (he : e ≤ 4) :
   interval_cases e <;> interval_cases i <;> decide
 
 section
-variable [Kraken.Labels] {x : Cx} {WInv : DataMem → Prop} {bs : List (BitVec 64 × Nat)} {a : BitVec 64} {v : Fin 8 → ℕ → ℕ} {t : Nat}
+variable [Host] {x : Cx} {WInv : DataMem → Prop} {bs : List (BitVec 64 × Nat)} {a : BitVec 64} {v : Fin 8 → ℕ → ℕ} {t : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem keccakWord_iff {d : DataMem} {a w : BitVec 64} : KeccakF.WordAt d a w ↔ WordAt d a 8 w.toNat := by
   refine ⟨fun h ↦ wordAt_of_digits (by have := w.isLt; norm_num; exact this) fun i hi ↦ ?_, fun h i hi ↦ ?_⟩
   · refine (h i (by simpa using hi)).trans ?_
@@ -69,7 +69,7 @@ theorem keccakWord_iff {d : DataMem} {a w : BitVec 64} : KeccakF.WordAt d a w �
     refine (h.get? hi').trans ?_
     simp [Sym.byteOf, Nat.pow_mul]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- An element as three words. -/
 theorem f192_iff {d : DataMem} {a : BitVec 64} {e : F192} : F192At d a e ↔ ∀ k < 3, WordAt d (a + BitVec.ofNat 64 (8 * k)) 8 (eltW e k).toNat := by
   have z : a + BitVec.ofNat 64 (8 * 0) = a := BitVec.add_zero a

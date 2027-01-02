@@ -56,7 +56,7 @@ end
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **Along the tables**: `Core`, the basis's block, the vector's and the tables' `T`, live. -/
 structure TabSt (rt : Runtime) (S : Nat) (σ0 : RtState) (dim : Nat) (m0 : MachineData) (σ : RtState)
@@ -65,8 +65,6 @@ structure TabSt (rt : Runtime) (S : Nat) (σ0 : RtState) (dim : Nat) (m0 : Machi
   blkP : Blk σ0 m0 σ P (8 * nOf dim)
   blkT : Blk σ0 m0 σ T (6144 * dim)
   live : σ.live = (T, 6144 * dim) :: (P, 8 * nOf dim) :: (B, 8 * dim) :: σ0.live
-
-variable [Host]
 
 /-- **The tables' block allocated** (`b49`): `T` at `88(%rsp)`, the vector's capacity at `128(%rsp)`. -/
 structure AtB49 (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (dim : Nat) (m0 : MachineData) (σ : RtState)
@@ -148,7 +146,7 @@ theorem alloc3_ok {rt' : Runtime} (hw : Weaker rt rt') {G Stp : MachineState →
   have hpost := hal.1
   have hsv : ∀ r, calleeSaved r = true → reg s3.data r = reg s2.data r := hpost.1.1
   have hkl : KeepsLive σ σ' := fun b hb => by
-    rcases hal.2.1 with ⟨-, h'⟩ | ⟨-, -, -, h'⟩ <;> rw [h'] <;> simp [hb]
+    rcases hal.2.1 with ⟨-, h', -⟩ | ⟨-, -, -, h'⟩ <;> rw [h'] <;> simp [hb]
   have ht3 : Traj rt' S σ0 m0 σ' s3.data.dmem := traj_rt ht2 c.entry (by omega) (by omega) hrsp2 hpost hkl hal.2.2
   have kf : ∀ o, o + 8 ≤ 6640 → (o + 8 ≤ 128 ∨ 136 ≤ o) → ∀ x,
       W st.data.dmem (fbase m0 + BitVec.ofNat 64 o) x → W s3.data.dmem (fbase m0 + BitVec.ofNat 64 o) x :=
@@ -192,7 +190,7 @@ theorem alloc3_ok {rt' : Runtime} (hw : Weaker rt rt') {G Stp : MachineState →
       (frame_wf c ht4 (Host.addrOf (k + b142Offset + b142.length)).toBitVec) (fun _ _ => rfl)
       (hpc4.trans (hp.label label_111_at)) (frame_match hrsp4 _) fun s' hm' hpc' => ?_
     rw [stop3_exit] at hpc'
-    exact .done _ (.inr (stop_alloc (hfull hT0) hpc'.1 (hm'.regs .rdi _ stop3_rdi)))
+    exact .done _ (.inr (stop_alloc (hfull hT0) hpc'.1 (hm'.regs .rdi _ stop3_rdi) (ProverAsm.Runtime.cause_of_null hal.2.1 hT0)))
   simp only [hT0, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc4
   set T := reg s3.data .rax with hTdef
   obtain ⟨hTnw, hTfr, hTal, hlive⟩ : NoWrap T (6144 * dim) ∧

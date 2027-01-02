@@ -28,16 +28,16 @@ set_option Elab.async false
 @[expose] public section
 
 /-- The deep pass's job. -/
-def Call.deepJob [Kraken.Labels] (c : Call) : Job :=
+def Call.deepJob [Host] (c : Call) : Job :=
   ⟨c.fr 128, addrOf deepInPlaceVtableLabel, c.a.windowRows / 2 ^ c.a.blockLog c.T, vtEntry deepInPlaceVtableLabel⟩
 
 /-- **The dispatch of one worker** for the deep pass's closure, entered at `e` with `S` bytes of stack. -/
-abbrev Call.deepDisp [Kraken.Labels] (c : Call) (Stp : MachineState → Prop) (S : Nat) (σ : RtState) (ls : Nat → BitVec 64 × Nat)
+abbrev Call.deepDisp [Host] (c : Call) (Stp : MachineState → Prop) (S : Nat) (σ : RtState) (ls : Nat → BitVec 64 × Nat)
     (e : MachineData) : Disp :=
   loneDisp c.rt S c.sc.tbs c.sc.off c.deepJob c.cell σ ls e Stp
 
 /-- The sink's places and blocks. -/
-abbrev Call.sinkPart [Kraken.Labels] (c : Call) (Ss : Nat) : SinkParts Unit :=
+abbrev Call.sinkPart [Host] (c : Call) (Ss : Nat) : SinkParts Unit :=
   siteParts Unit Ss c.a.sink c.j c.J (dispatchRo c.T) c.H c.a.firstRow (c.a.blockLog c.T) c.blk
 
 /-- The claim of all tasks. -/
@@ -48,7 +48,7 @@ end
 public section
 
 /-- The pool's bytes of the dispatch of one worker are apart from what its claim may change. -/
-theorem lone_barFix [Kraken.Labels] {Stp : MachineState → Prop} {rt : Runtime} {S off : Nat} {tbs : Nat → BitVec 64} {cell : BitVec 64}
+theorem lone_barFix [Host] {Stp : MachineState → Prop} {rt : Runtime} {S off : Nat} {tbs : Nat → BitVec 64} {cell : BitVec 64}
     {σ : RtState} {lines : Nat → BitVec 64 × Nat} {e : MachineData} {job : Job}
     (R : LoneRoom rt S tbs off cell σ lines e) : BarFix (loneDisp rt S tbs off job cell σ lines e Stp) := by
   have E := R.entryOk (job := job) (stop := Stp)

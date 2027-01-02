@@ -251,7 +251,7 @@ def Pr (c : Call) (_ : Nat → BitVec 64) (d : MachineData) : Prop :=
 pointer `pv`) holding the proof with 32 bytes free, the state with the root observed, the root, the
 rest of the `ProverState` as at the entry; the runtime's GOT slots in place and its threads
 the entry's, the proof's header none of the runtime's, the proof's block apart from the stack. -/
-structure Mid [Kraken.Labels] (c : Call) (σ' : RtState) (pv : VecHdr) (d : MachineData) : Prop where
+structure Mid [Host] (c : Call) (σ' : RtState) (pv : VecHdr) (d : MachineData) : Prop where
   inv : c.rt.Inv σ' d.dmem
   liveApart : LiveApart σ' d.dmem
   got : GotSlots σ' d.dmem
@@ -276,11 +276,11 @@ structure Mid [Kraken.Labels] (c : Call) (σ' : RtState) (pv : VecHdr) (d : Mach
   stkApart : ∀ b ∈ pv.block 1, Apart c.stk.1 c.stk.2 b.1 b.2
 
 /-- At `grown`: `Mid`, region 3 the 32 bytes after the proof's, the direction flag clear. -/
-def Pg [Kraken.Labels] (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def Pg [Host] (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   (∃ σ' pv, Mid c σ' pv d ∧ g 24 = pv.ptr + BitVec.ofNat 64 c.proof.length) ∧ d.df = false
 
 /-- At `slot`: `grown`'s facts, the proof's length (ghost 25). -/
-def Pt [Kraken.Labels] (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def Pt [Host] (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Pg c g d ∧ g 25 = BitVec.ofNat 64 c.proof.length
 
 

@@ -51,12 +51,12 @@ def EvNextAt (b : SegMem GPow) (X : PCtx) : Prop :=
   soAt b X = (slAt b X).2.event (.unwritten X.t)
 
 /-- **An event to push**: the machine after the slot. -/
-def OEAt [Kraken.Labels] (b : SegMem GPow) (X : PCtx) (fr : List (Nat × Nat))
+def OEAt [Host] (b : SegMem GPow) (X : PCtx) (fr : List (Nat × Nat))
     (g : Nat → BitVec 64) (m : MachineData) : Prop :=
   PF X fr (slAt b X).2 (fun _ ↦ EvNextAt b X) g m ∧ OWAt b X g
 
 /-- **The events' `Vec` with room**: its length (ghost 38) below the capacity. -/
-def OGAt [Kraken.Labels] (b : SegMem GPow) (X : PCtx) (fr : List (Nat × Nat))
+def OGAt [Host] (b : SegMem GPow) (X : PCtx) (fr : List (Nat × Nat))
     (g : Nat → BitVec 64) (m : MachineData) : Prop :=
   PF X fr (slAt b X).2 (fun h2 ↦ EvNextAt b X ∧
     g 38 = BitVec.ofNat 64 (slAt b X).2.seg.events.size ∧
@@ -64,7 +64,7 @@ def OGAt [Kraken.Labels] (b : SegMem GPow) (X : PCtx) (fr : List (Nat × Nat))
 
 /-- **The new event's slot**: as `OGAt`, the events' pointer (ghost 39), the event's place (ghost
 23). -/
-def OVAt [Kraken.Labels] (b : SegMem GPow) (X : PCtx) (fr : List (Nat × Nat))
+def OVAt [Host] (b : SegMem GPow) (X : PCtx) (fr : List (Nat × Nat))
     (g : Nat → BitVec 64) (m : MachineData) : Prop :=
   PF X fr (slAt b X).2 (fun h2 ↦ EvNextAt b X ∧
     g 38 = BitVec.ofNat 64 (slAt b X).2.seg.events.size ∧
@@ -72,7 +72,7 @@ def OVAt [Kraken.Labels] (b : SegMem GPow) (X : PCtx) (fr : List (Nat × Nat))
     g 23 = h2.x.events.ptr + BitVec.ofNat 64 (32 * (slAt b X).2.seg.events.size)) g m ∧ OWAt b X g
 
 /-- **The observe of `b` done**: the machine `soAt b X`, the word in ghosts `24` to `26`. -/
-def ODAt [Kraken.Labels] (b : SegMem GPow) (X : PCtx) (fr : List (Nat × Nat))
+def ODAt [Host] (b : SegMem GPow) (X : PCtx) (fr : List (Nat × Nat))
     (g : Nat → BitVec 64) (m : MachineData) : Prop :=
   PF X fr (soAt b X) (fun _ ↦ True) g m ∧ OWAt b X g
 
@@ -82,10 +82,10 @@ abbrev sl (X : PCtx) : Cell × SegMem GPow := slAt X.d.s X
 abbrev so (X : PCtx) : SegMem GPow := soAt X.d.s X
 abbrev OW (X : PCtx) : (Nat → BitVec 64) → Prop := OWAt X.d.s X
 abbrev EvNext (X : PCtx) : Prop := EvNextAt X.d.s X
-abbrev OE [Kraken.Labels] (X : PCtx) (fr : List (Nat × Nat)) := OEAt X.d.s X fr
-abbrev OG [Kraken.Labels] (X : PCtx) (fr : List (Nat × Nat)) := OGAt X.d.s X fr
-abbrev OV [Kraken.Labels] (X : PCtx) (fr : List (Nat × Nat)) := OVAt X.d.s X fr
-abbrev OD [Kraken.Labels] (X : PCtx) (fr : List (Nat × Nat)) := ODAt X.d.s X fr
+abbrev OE [Host] (X : PCtx) (fr : List (Nat × Nat)) := OEAt X.d.s X fr
+abbrev OG [Host] (X : PCtx) (fr : List (Nat × Nat)) := OGAt X.d.s X fr
+abbrev OV [Host] (X : PCtx) (fr : List (Nat × Nat)) := OVAt X.d.s X fr
+abbrev OD [Host] (X : PCtx) (fr : List (Nat × Nat)) := ODAt X.d.s X fr
 
 end
 

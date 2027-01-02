@@ -55,7 +55,7 @@ theorem loose_pre [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m : M
 clear and RSP `8` modulo `16`; the runtime's precondition (`looseRt`); the result and the stack arguments data memory; the
 `ProverState` at the eighth stack word and the round constants in place (`PsPre`); all these regions pairwise apart, off
 the stack, none of the runtime's and apart from the GOT slots. -/
-structure BalanceEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (a : BalanceArgs) (m : MachineData) :
+structure BalanceEntry [Host] (rt : Runtime) (S : Nat) (σ : RtState) (a : BalanceArgs) (m : MachineData) :
     Prop where
   df : m.df = false
   align : (rspOf m).toNat % 16 = 8
@@ -70,11 +70,11 @@ structure BalanceEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (
 /-- **What the code before the samples (0 to 437) also takes from the entry**, with nothing of the pool: the inputs in
 memory, in the bytes `inputs` that nothing else holds; the layout's sizes in bounds (`LayoutBounded`), its table blocks
 the verifier's (`LayoutBuilt`); the constants in place, off the stack, none of the runtime's and apart from the regions
-(`RegionsRo`); `stack_offsets`' pools at multiples of 8; the six spans and the three owners' `Vec`s do not wrap.
+(`RegionsRo`); `stack_offsets`' pools pairwise apart; the six spans and the three owners' `Vec`s do not wrap.
 
 Open premise. Writer: the call of `prove_balance`. The new `BalancePre` (held) has each clause but `spansWrap` and
 `ownersWrap`, which it gets with the port of the code that reads the spans and the owners. -/
-structure BalanceInputs [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (a : BalanceArgs) (m : MachineData) :
+structure BalanceInputs [Host] (rt : Runtime) (S : Nat) (σ : RtState) (a : BalanceArgs) (m : MachineData) :
     Prop extends BalanceEntry rt S σ a m where
   inputsAt : a.InputsAt m m.dmem
   stable : ∀ d, (∀ p, a.inputs p → d.get? p = m.dmem.get? p) → a.InputsAt m d
@@ -85,7 +85,7 @@ structure BalanceInputs [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) 
   tables : ProverAsm.Statement.TablesAt m S ProverAsm.Statement.Bus.balanceRodata
   regionsRo : RegionsRo σ m S (preRs m a ++ balanceBlocks m a)
     (ProverAsm.Statement.tableRegions ProverAsm.Statement.Bus.balanceRodata)
-  pools : ∀ t ∈ balancePools, (addrOf t.1).toNat % 8 = 0
+  pools : balancePools.Pairwise fun s t ↦ Apart (addrOf s.1) s.2.length (addrOf t.1) t.2.length
   spansWrap : NoWrap (BitVec.ofNat 64 (stackArg m 7)) 96
   ownersWrap : NoWrap (BitVec.ofNat 64 (stackArg m 6)) 72
   apart : ∀ p, a.inputs p → ¬InRegions (preRs m a) p ∧ ¬σ.own p ∧ ¬scratchRet m S p ∧ (m.dmem.get? p).isSome
@@ -95,7 +95,7 @@ dispatch reads apart from the result, the `ProverState`'s regions and the stack 
 scratch on the stack.
 
 Open premise. Writer: the call of `prove_balance`. The new `BalancePre` (held) has each clause. -/
-structure BalancePool [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+structure BalancePool [Host] (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (a : BalanceArgs) (m : MachineData) : Prop where
   ready : PoolReady σ T pool wp cell sc m.dmem
   shared : SharedApart σ S pool wp T cell sc (preRs m a) m []  -- ro = []: the result, the stack arguments and the `ProverState`, all written

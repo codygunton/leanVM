@@ -89,7 +89,7 @@ def Cols (a b : Nat) (p : BitVec 64) : Prop :=
   ∃ t, a ≤ t ∧ t < b ∧ ColBlock x.col x.n x.slots t p
 
 /-- **A byte that is not the claim's own**: the runtime or another claim may change it. -/
-def Oth [Kraken.Labels] (p : BitVec 64) : Prop := ¬ AllocRd x.S x.R x.W x.m0 [] p
+def Oth [Host] (p : BitVec 64) : Prop := ¬ AllocRd x.S x.R x.W x.m0 [] p
 
 /-- **The column's blocks of the claim's tasks**, which it writes. -/
 def Mine (p : BitVec 64) : Prop := x.Cols x.start x.stop p
@@ -97,11 +97,11 @@ def Mine (p : BitVec 64) : Prop := x.Cols x.start x.stop p
 /-- **The outer memory** (`AllocOut`): the claim's stack below the frame's region (a callee's stack), what is not the
 claim's own, and the
 column's blocks of the claim's tasks. -/
-def Out [Kraken.Labels] (p : BitVec 64) : Prop :=
+def Out [Host] (p : BitVec 64) : Prop :=
   InRange x.lo (x.fr - 8#64 - x.lo).toNat p ∨ x.Oth p ∨ x.Mine p
 
 /-- **A byte that the claim reads**, but no GOT slot's. -/
-def Off [Kraken.Labels] (p : BitVec 64) : Prop := ¬ x.Oth p ∧ GotApart p 1
+def Off [Host] (p : BitVec 64) : Prop := ¬ x.Oth p ∧ GotApart p 1
 
 /-- The environment's words (`runWords`, no extent). -/
 def ws : List (BitVec 64 × Nat) :=
@@ -119,7 +119,7 @@ def rdTables : List Table :=
       fun t ↦ (t.1, t.2, ProverAsm.Statement.tableAlign t.1)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The padding lanes**: `512` words per slot, not wrapping, apart from the column, off the claim's stack, read,
 holding the model's padding
@@ -264,7 +264,7 @@ theorem toNat_and_m32 (a : BitVec 64) :
   omega
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem Ok.lo_toNat {x : Ctx} (hx : Ok x) : x.lo.toNat = x.rsp0.toNat - x.S := by
   have := hx.stack.1
@@ -313,7 +313,7 @@ def TaskG (x : Ctx) (g : Nat → BitVec 64) : Prop :=
 /-! ## The blocks -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The blocks `bs` that the claim holds**, in memory `d`: data memory that does not wrap, not the claim's own bytes
 at its entry, and
@@ -367,7 +367,7 @@ theorem Ok.stackOf {x : Ctx} (hx : Ok x) {a : BitVec 64} (h1 : x.lo.toNat ≤ a.
   rw [BitVec.toNat_sub]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte at an offset below a range's length is in the range. -/
 theorem inRange_at {a : BitVec 64} {n i : Nat} (hi : i < n) : InRange a n (a + BitVec.ofNat 64 i) := by
   rw [InRange, BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
@@ -431,7 +431,7 @@ theorem Ok.frameApartPush {x : Ctx} (hx : Ok x) : Apart (x.fr - 8#64) 1320 (x.rs
   rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_sub, BitVec.toNat_ofNat]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The closure's bytes** are bytes of the environment's words. -/
 theorem closureByte {x : Ctx} {j : Nat} (hj : j < 56) :
     ∃ q ∈ x.ws, ∃ i < 8, x.c + BitVec.ofNat 64 j = q.1 + BitVec.ofNat 64 i := by
@@ -506,7 +506,7 @@ theorem Ok.wordByte {x : Ctx} (hx : Ok x) {q : BitVec 64 × Nat} (hq : q ∈ x.w
 
 /-! ## The regions -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The regions from the head on. -/
 theorem regions_rs9 {c : Cut2} (hc : c.rs = rs9) {g : Nat → BitVec 64} {r : Nat} {b : BitVec 64}
     {n : Nat} (h : (c.regions g)[r]? = some (b, n)) :
@@ -531,7 +531,7 @@ theorem regions_rs9 {c : Cut2} (hc : c.rs = rs9) {g : Nat → BitVec 64} {r : Na
             exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨rfl, h.1.symm, h.2.symm⟩)))))))
   | r + 9, h => simp [rs9, rs6] at h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The regions from `c10` on, before the head's. -/
 theorem regions_rs6 {c : Cut2} (hc : c.rs = rs6) {g : Nat → BitVec 64} {r : Nat} {b : BitVec 64}
     {n : Nat} (h : (c.regions g)[r]? = some (b, n)) :
@@ -583,7 +583,7 @@ theorem byte_of_word_eq {d d' : DataMem} {a : BitVec 64} (h : Mapped d a 8) (h' 
   rw [WordAt.byte (v := wordOf d a 8) ⟨h', he⟩ hi, WordAt.byte (v := wordOf d a 8) ⟨h, rfl⟩ hi]
 
 /-- A byte of a column word of block `t < nBlocks` is the column's. -/
-theorem Ok.colWord_in [Kraken.Labels] {x : Ctx} (hx : Ok x) {t s i j : Nat} (ht : t < x.nBlocks)
+theorem Ok.colWord_in [Host] {x : Ctx} (hx : Ok x) {t s i j : Nat} (ht : t < x.nBlocks)
     (hs : s < x.slots) (hi : i < 512) (hj : j < 8) :
     InRange x.col (8 * (x.slots * x.n))
       (x.col + BitVec.ofNat 64 (8 * (s * x.n + 512 * t + i)) + BitVec.ofNat 64 j) := by
@@ -600,13 +600,13 @@ theorem Ok.colWord_in [Kraken.Labels] {x : Ctx} (hx : Ok x) {t s i j : Nat} (ht 
   omega
 
 /-- A block of the claim's tasks is within the column. -/
-theorem Ok.mine_col [Kraken.Labels] {x : Ctx} (hx : Ok x) {p : BitVec 64} (h : x.Mine p) : InRange x.col (8 *
+theorem Ok.mine_col [Host] {x : Ctx} (hx : Ok x) {p : BitVec 64} (h : x.Mine p) : InRange x.col (8 *
     (x.slots * x.n)) p := by
   obtain ⟨t, -, ht, hp⟩ := h
   exact hx.colBlock_in (by have := hx.stopLe; omega) hp
 
 /-- A byte of the claim's tasks' blocks is off its stack and is its own. -/
-theorem Ok.mineOff [Kraken.Labels] {x : Ctx} (hx : Ok x) {p : BitVec 64} (h : x.Mine p) : ¬ scratchRet x.m0 x.S p ∧
+theorem Ok.mineOff [Host] {x : Ctx} (hx : Ok x) {p : BitVec 64} (h : x.Mine p) : ¬ scratchRet x.m0 x.S p ∧
     ¬ x.Oth p :=
   ⟨(hx.colOff p (hx.mine_col h)).1, fun ho ↦ ho (.inr (.inl (hx.mineW p h)))⟩
 

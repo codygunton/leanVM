@@ -175,7 +175,7 @@ open ProverX64V3Clmul.Hints (DlogTableAt GPowHdr TableMem tableLabel tableBytes 
 /-! ## The image -/
 
 /-- **The image in the memory of `m`**, the runtime at `σ`, the dispatcher's thread-local storage at `tb`, during a call entered at `m` with `S` bytes of stack. Source: `eb503720c4`, `ProverAsm/Contract/Prove/ImageHere.lean`. -/
-structure ImageHere [Kraken.Labels] (I : Image) (S : Nat) (σ : RtState) (tb : BitVec 64) (off : Nat) (m : MachineData) : Prop where
+structure ImageHere [Host] (I : Image) (S : Nat) (σ : RtState) (tb : BitVec 64) (off : Nat) (m : MachineData) : Prop where
   sub : setupImage.Sub I
   link : ImageLinkPairwise I tb
   file : FileAt I m.dmem
@@ -185,7 +185,7 @@ structure ImageHere [Kraken.Labels] (I : Image) (S : Nat) (σ : RtState) (tb : B
   stk : ∀ q, scratchRet m S q → ¬ InRegions (imageRegions I tb) q
 
 section
-variable [Kraken.Labels] {I : Image} {S : Nat} {σ : RtState} {tb : BitVec 64} {off : Nat} {m : MachineData}
+variable [Host] {I : Image} {S : Nat} {σ : RtState} {tb : BitVec 64} {off : Nat} {m : MachineData}
 
 theorem ImageHere.today (h : ImageHere I S σ tb off m) : ProverAsm.Contract.Prove.EntryImage.ImageHere I S σ tb off m :=
   ⟨h.sub, h.link.imageLink, h.file, h.loader, h.image, h.hole, h.stk⟩
@@ -199,7 +199,7 @@ end
 /-! ## The shared memory -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The ready state with the memory `H` that it holds**, since the start `ms` with the runtime at `σs`. Source: `eb503720c4`, `ProverAsm/Contract/Prove/ReadyShared.lean`. -/
 def ReadySharedAt (tb cell : BitVec 64) (off : Nat) (σs : RtState) (ms : MachineData) (σ : RtState) (d : DataMem)
@@ -234,7 +234,7 @@ def ExecFrees (tb cell : BitVec 64) (off : Nat) (σ : RtState) (d : DataMem) (H 
 end
 
 section
-variable [Kraken.Labels] {σ σ' σs : RtState} {tb cell : BitVec 64} {off : Nat} {M H : BitVec 64 → Prop} {d d' : DataMem} {ms : MachineData}
+variable [Host] {σ σ' σs : RtState} {tb cell : BitVec 64} {off : Nat} {M H : BitVec 64 → Prop} {d d' : DataMem} {ms : MachineData}
 
 theorem poolPlaces_of_mem {T : Nat} {pool wp : BitVec 64} {sc : Scratches} (h : PoolPlacesFrozen σ T pool wp cell sc d) (ht : SameThreads σ σ')
     (hp : ∀ q, PoolMem pool wp T d' q → PoolMem pool wp T d q) : PoolPlacesFrozen σ' T pool wp cell sc d' where

@@ -176,7 +176,7 @@ theorem rev_lane (x : BitVec AvxWidth.W128.bits) {j : Nat} (hj : j < 2) :
   exact h
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem vecOk_two (a b : Sym) : VecOk env [a, b] (two (a.eval env) (b.eval env)) := by
   intro j hj

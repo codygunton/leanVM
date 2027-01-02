@@ -34,12 +34,12 @@ open WitnessStack (Gh GhR P0 ghK blk rsH3 ExOk regions_ghx entry_atG hint_word b
 
 /-- **The entry's ghosts**: `WitnessStack.gE`'s, the hint's `ptr` at 33, `lo` at 34 and `len` at
 36. -/
-def gE [Kraken.Labels] (c : HCtx) (r : Run) (sp : BitVec 64) (ptr lo len : Nat) (j : Nat) :
+def gE [Host] (c : HCtx) (r : Run) (sp : BitVec 64) (ptr lo len : Nat) (j : Nat) :
     BitVec 64 :=
   if j = 34 then BitVec.ofNat 64 lo else WitnessStack.gE c r sp ptr len j
 
 /-- **The ghosts every cut before the pop keeps**: `WitnessStack.Gh`'s, `lo` at 34. -/
-def GhH [Kraken.Labels] (c : HCtx) (r : Run) (sp : BitVec 64) (ptr lo len : Nat)
+def GhH [Host] (c : HCtx) (r : Run) (sp : BitVec 64) (ptr lo len : Nat)
     (g : Nat → BitVec 64) : Prop :=
   Gh c r sp ptr len g ∧ g 34 = BitVec.ofNat 64 lo
 

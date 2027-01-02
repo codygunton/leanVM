@@ -53,7 +53,7 @@ theorem region0_of [Host] {c : Cut2} (h : c.rs[0]? = some (17, 616)) {k : Nat} {
   rfl
 
 /-- **A walk keeps the leaf hasher** when it writes none of its bytes. -/
-theorem lh_walk [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d) {b : BitVec 64}
+theorem lh_walk [Host] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d) {b : BitVec 64}
     (hb : env.regions[0]? = some (b, 616)) (hw : keptOk S 0 336 224 = true) {h : LeafHasher}
     (hl : LeafHasherAt env.mem0 (b + BitVec.ofNat 64 336) h) : LeafHasherAt d.dmem (b + BitVec.ofNat 64 336) h :=
   lh_congr hl fun _ hi => kept_get hm hb (by decide) hw hi

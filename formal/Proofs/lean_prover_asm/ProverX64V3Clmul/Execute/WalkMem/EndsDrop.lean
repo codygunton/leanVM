@@ -34,7 +34,7 @@ open ProverX64V3Clmul.Execute.Ends (wordAt_retOf mem_eraseAll_iff)
 abbrev Ctx.CS (c : Ctx) : BitVec 64 → Prop := Ends.CS c.R c.S
 
 /-- **The exits' environment** at `m`: the frame, `free`'s GOT slot, then `ex`. -/
-abbrev Ctx.denv [Kraken.Labels] (c : Ctx) (m : MachineData) (ex : List Region) (ret : BitVec 64) :
+abbrev Ctx.denv [Host] (c : Ctx) (m : MachineData) (ex : List Region) (ret : BitVec 64) :
     Env :=
   Ends.denv frameBytes c.R m ex ret
 
@@ -50,7 +50,7 @@ def Ctx.ExitW (c : Ctx) (p : BitVec 64) : Prop :=
     InRange c.res walkResBytes p ∨ InRange c.ra runBytes p
 
 /-- **The exit's run from its state `me`**, the blocks `d` given back, its own writes `X`. -/
-abbrev Dropping [Kraken.Labels] (c : Ctx) (s : LS) (X : BitVec 64 → Prop) (me : MachineData)
+abbrev Dropping [Host] (c : Ctx) (s : LS) (X : BitVec 64 → Prop) (me : MachineData)
     (d : List Region) (σ' : RtState) (m : MachineData) : Prop :=
   Ends.Dropping c.rt c.S c.R s.σ c.ExitW X me d σ' m
 

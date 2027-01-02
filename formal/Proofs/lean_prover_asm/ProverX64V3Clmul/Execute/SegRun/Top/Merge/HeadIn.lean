@@ -67,7 +67,7 @@ open ProverAsm.Commit.X64 (InRange.exists)
 /-! ## Frame words a leaf writes -/
 
 /-- The frame's words `W` (offset from `R`, bytes). -/
-def InWords [Kraken.Labels] (c : Ctx) (W : List (Nat × Nat)) (q : BitVec 64) : Prop :=
+def InWords [Host] (c : Ctx) (W : List (Nat × Nat)) (q : BitVec 64) : Prop :=
   ∃ w ∈ W, InRange (c.R + BitVec.ofNat 64 w.1) w.2 q
 
 /-- The frame's bytes `o` to `o + k` are off the words `W`. -/

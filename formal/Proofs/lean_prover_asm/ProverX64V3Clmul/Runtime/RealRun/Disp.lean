@@ -24,7 +24,7 @@ open ProverAsm.Statement.Commit.X64 (OffStack Regions RegionsRo InRegions Region
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The dispatch's parameters at the stop. -/
 def Stop.disp (R : Rec) (s : Stop) : ProverX64V3Clmul.Mle.FillTab.Disp where
@@ -128,9 +128,9 @@ end
 public section
 
 section
-variable [Kraken.Labels] {R : Rec} {s : Stop}
+variable [Host] {R : Rec} {s : Stop}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem inR_mem {r : BitVec 64 × Nat} {rs : List (BitVec 64 × Nat)} {q : BitVec 64} (hr : r ∈ rs) (h : InRange r.1 r.2 q) : InRegions rs q := ⟨r, hr, h⟩
 
 theorem disp_it (R : Rec) (s : Stop) : (s.disp R).it = (dIt s).1 := by
@@ -220,7 +220,7 @@ theorem dBar_in (hf : fits s.dataRegions = true) {q : BitVec 64} (h : (s.disp R)
 
 /-! ## `DispAt` -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem inRange_self' (a : BitVec 64) {n : Nat} (hn : 0 < n) : InRange a n a := by
   unfold InRange
   simpa using hn

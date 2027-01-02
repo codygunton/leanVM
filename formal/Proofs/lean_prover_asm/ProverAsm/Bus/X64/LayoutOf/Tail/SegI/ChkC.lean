@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.LayoutOf.Tail.SegI.Cuts
 import ProverAsm.Heavy
+public meta import ProverAsm.Bus.X64.LayoutOf.Tail.SegI.Cuts
 
 /-!
 # `layout_of`, directives 1479 to 1840: the checks of the columns 30 to 59
@@ -17,7 +18,7 @@ open ProverAsm.Model.Layout
 
 public section
 
-theorem ckRC : ((List.range 30).all fun i ↦ roundCk (30 + i)) = true := by decide +kernel
+theorem ckRC : ((List.range 30).all fun i ↦ roundCk (30 + i)) = true := by heavy_decide
 
 end
 

@@ -27,7 +27,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **A cut's regions from 9 on are its blocks `bl` (base ghost, bytes), born.** -/
-theorem mk_blkIn [Kraken.Labels] {c : Cut2} {bl : List (Nat × Nat)} (hrs : c.rs = rs0 ++ bl)
+theorem mk_blkIn [Host] {c : Cut2} {bl : List (Nat × Nat)} (hrs : c.rs = rs0 ++ bl)
     (hborn : ∀ q < bl.length, 9 + q ∈ c.born) (hb9 : ∀ j ∈ c.born, 9 ≤ j) {g : Nat → BitVec 64}
     {L : List (BitVec 64 × Nat)}
     (hL : ∀ x ∈ blksAt bl g, x ∈ L) : BlkIn 9 c g L := by

@@ -239,7 +239,7 @@ theorem afterRounds_24 (a : KeccakState) : afterRounds a 24 = keccakF1600 a := b
   rw [afterRounds, List.take_of_length_le (by rw [keccakRC_length]), keccakF1600_eq_foldl]
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem rel_lanesNF : ∀ i (h : i < 25), Rel E lanesNF[i] (lanesG E.vars)[i] := by
   intro i h
@@ -341,7 +341,7 @@ theorem not_inRange_of_apart {a b p : BitVec 64} {n n' : Nat} (hb : NoWrap b n')
   omega
 
 section
-variable [Kraken.Labels] {m0 : MachineData}
+variable [Host] {m0 : MachineData}
 
 /-- `Statement.Keccak.KeccakFPre` with a stack of `n` bytes below RSP: the scalar `keccak_f`'s (`n` its
 `keccakFStack`) and the verifier's (`VerifierKeccakFPre`), one statement on the same round constants. -/
@@ -391,7 +391,7 @@ theorem cut_base2 {c : Cut} {a : Nat} (hc : c.rs = [(17, a), (5, 200), (18, 192)
   simp [Env.base, cut_regions hc]
 
 /-- A cut's alias of the round constants holds when ghost 18 is their address. -/
-theorem alias_ok [Kraken.Labels] {c : Cut} {a : Nat} (hc : c.rs = [(17, a), (5, 200), (18, 192)])
+theorem alias_ok [Host] {c : Cut} {a : Nat} (hc : c.rs = [(17, a), (5, 200), (18, 192)])
     (ha : c.aliases = rcAlias)
     {g : Nat → BitVec 64} {d : MachineData} {ret : BitVec 64} (h : g 18 = rcAt) :
     ∀ q ∈ c.aliases, q.1.eval (c.env g d ret) = (c.env g d ret).base q.2.1 + BitVec.ofInt 64 q.2.2 := by

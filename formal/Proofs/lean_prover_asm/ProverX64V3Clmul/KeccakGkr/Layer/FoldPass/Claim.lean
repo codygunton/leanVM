@@ -67,8 +67,8 @@ theorem empty_run (hx : FOk x P W T slots dst) (hadd : AddSpecIn x.S') (hp : Pla
   have rsp : rspOf st'.data = x.B + 8#64 := by rw [hc.rsp, p3]
   have pc' := hc.pc.trans p2
   refine ⟨mid_same hx.toOk sl, ?_⟩
-  rcases hr with ⟨r0, rfl⟩ | ⟨nb, -, -, rfl⟩
-  · exact go_end ((fail_go hx hp hst pc' rsp N1 r0).monoR fun _ h ↦ .inl h)
+  rcases hr with ⟨r0, rfl, why⟩ | ⟨nb, -, -, rfl⟩
+  · exact go_end ((fail_go hx hp hst pc' rsp N1 r0 why).monoR fun _ h ↦ .inl h)
   rw [p4, p5, Nat.mul_one] at nb ⊢
   have hb : Buf x [(reg st'.data .rax, bufBytes x.M)] (reg st'.data .rax) := by
     refine ⟨nb.noWrap, fun q hq ↦ .inr (.inr ⟨_, List.mem_singleton_self _, hq⟩), fun q hq ↦ ?_⟩

@@ -216,7 +216,7 @@ theorem entry (hp : Placed EqualBlocksClosure0Closure0.code k) (h : Hyp A stack 
   have hlt := h.lt
   have hR := regs0 h hf gE_lo rE
   have v := nv_not (nv_lt (E := cE.envAt k (gE A stack m) m) (a := .var 4) (b := .var 3) g4 g3 (by omega) (by omega))
-  refine At2.walkR hl hp hA (hR.cutIn h.good hf) wE ⟨trivial, trivial, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkR (fun s P h ↦ .step s P (hl s P h) fun _ hq ↦ .done _ hq) hp hA (hR.cutIn h.good hf) wE ⟨trivial, trivial, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · exact absurd hlt (of_decide_eq_true (v.symm.trans hc.1))
   · have hK := (leafX h.good hA hR hm (edgeC_low kEH).1 lE).1 ⟨h.df, .refl _ _⟩
     have hP : P A stack c m S c.start (gOf σE (cE.envAt k (gE A stack m) m)) st1.data :=
@@ -318,7 +318,7 @@ theorem back (hp : Placed EqualBlocksClosure0Closure0.code k) (h : Hyp A stack c
   have hb : ∀ T : SState, T.mem = wR.S0.mem → memByte (cR.envAt k g st.data) T.mem 6 (g 30) 0 = some (bit stack t) := fun T hT ↦ by
     rw [hT, h50]
     exact congrArg some (sete_byte (g 50))
-  refine At2.walkR hl hp hA (hR.cutIn h.good hf) wR ⟨trivial, trivial, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkR (fun s P h ↦ .step s P (hl s P h) fun _ hq ↦ .done _ hq) hp hA (hR.cutIn h.good hf) wR ⟨trivial, trivial, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · have hz : t + 1 = c.stop := (of_decide_eq_true (v.symm.trans hc.1)).symm
     exact .done _ (.inl ⟨hz, (next h hA hP hR rfl hm lR (hb _ rfl)).1 hz hpc kRX⟩)
   · have hz : t + 1 ≠ c.stop := fun e ↦ of_decide_eq_false (v.symm.trans hc.1) e.symm
@@ -463,7 +463,7 @@ theorem turn (hp : Placed EqualBlocksClosure0Closure0.code k) (h : Hyp A stack c
     nv_eq ((show BinOp.apply .and .W64 (g 40) (g 40) = g 40 by simp only [BinOp.apply, low_W64, ext_W64, BitVec.and_self]).trans hP.g40) (nv_lit 0) (by omega) (by decide)
   have hb : t = 0 → ∀ T : SState, T.mem = wH.S0.mem → memByte (cH.envAt k g st.data) T.mem 6 (g 30) 0 = some (bit stack t) := fun e T hT ↦ by
     rw [hT, e, bit_zero]; exact congrArg some (by decide : Sym.byteOf (BitVec.ofNat 64 0) 0 = 0)
-  refine At2.walkR hl hp hA (hR.cutIn h.good hf) wH ⟨trivial, trivial, trivial, rfl, trivial⟩
+  refine At2.walkR (fun s P h ↦ .step s P (hl s P h) fun _ hq ↦ .done _ hq) hp hA (hR.cutIn h.good hf) wH ⟨trivial, trivial, trivial, rfl, trivial⟩
     ⟨fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · have hz : t + 1 = c.stop := (of_decide_eq_true (v.symm.trans hc.1)).symm
     have ht : t = 0 := of_decide_eq_true (v0.symm.trans hc.2.1)
@@ -492,7 +492,7 @@ theorem leave (hp : Placed EqualBlocksClosure0Closure0.code k) (h : Hyp A stack 
   have hf : Fixed m 64 g := hA.fixed
   have hn := h.nums; have hle := h.le
   have hR := regs0 h hf hlo rX
-  refine At2.walkR hl hp hA (hR.cutIn hg hf) wX ⟨trivial, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine At2.walkR (fun s P h ↦ .step s P (hl s P h) fun _ hq ↦ .done _ hq) hp hA (hR.cutIn hg hf) wX ⟨trivial, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   obtain ⟨e1, e2, e3, -⟩ := hA.exit hm hpc kX
   have hw : writesWithin wX.S0 dirtyF = true := by have := kX; simp only [exitOk, Bool.and_eq_true] at this; exact this.2
   have hL := leafX hg hA hR hm hw lX

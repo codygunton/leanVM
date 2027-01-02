@@ -148,7 +148,7 @@ theorem shiftCount_lit {c : Nat} (hc : c < 64) : shiftCount .W64 (BitVec.ofNat 6
   rw [show (0x3f : Nat) = 2 ^ 6 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
   omega
 
-variable [Kraken.Labels] (env : Env)
+variable [Host] (env : Env)
 
 theorem BRef.or_val {x y z : BRef} (h : x.or y = some z) (a b : Nat) (ha : x.val env = a)
     (hb : y.val env = b) : z.val env = a ||| b := by

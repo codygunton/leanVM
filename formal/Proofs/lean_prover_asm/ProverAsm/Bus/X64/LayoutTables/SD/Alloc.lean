@@ -47,7 +47,7 @@ local macro "post_step " w:term:max j:num p:num hbd:term:max : tactic => `(tacti
   have hstd := std_cut h hC hA (by decide +kernel)
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) $w ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact .done _ (.inl (hpc.call_alloc hm (by decide +kernel)))
+  · exact .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g $j, hc, hA.p)))
   · exact .done _ (.inr ⟨_, post_blk hC hA hstd (by decide +kernel) hm hpc
       (fun h0 => by have := (zero_test (.var $j) hc.1).mpr h0; cases this) (by decide) (p := $p)
       (by decide +kernel) (by decide +kernel) rfl rfl (by decide) rfl rfl $hbd (by decide +kernel)⟩)))

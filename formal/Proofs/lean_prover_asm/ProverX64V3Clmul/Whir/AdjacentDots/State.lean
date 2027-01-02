@@ -116,7 +116,7 @@ theorem v688_688 : (valsC g688_688 ((209, ad (.lit 48) (.var 209)) :: (210, ad (
 theorem v688_757 : valsC g688_757 (same [18]) = true := by decide +kernel
 
 section
-variable [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env}
+variable [Host] {σ : List (Nat × Sym)} {env : Env}
 
 /-- **The pairs past the blocks.** -/
 theorem tail_count {j n : Nat} (hg : env.vars j = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) : (cnt j).eval env = BitVec.ofNat 64 (n / 2 % 8) := by

@@ -221,7 +221,7 @@ theorem cellAt_mapped {d : DataMem} {a : BitVec 64} {x : ProverAsm.Model.Execute
       show 28 + (i - 28) = i by omega] at this
 
 omit [Host] in
-theorem gC_sv [Kraken.Labels] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)}
+theorem gC_sv [Host] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)}
     {resM : List (Nat × Nat × Nat)} {env : Env} {d2 : MachineData} {j : Nat}
     (h1 : (exOf res resM).contains j = false) {v : Sym} (h2 : σ.lookup j = some v) :
     gC σ res resM env d2 j = v.eval env := by
@@ -239,7 +239,7 @@ theorem callOk2_writes {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)}
 
 /-- **After `over(x)`**, at a cell's cut: `Gh`, `MulMid` at the slot's machine, region 2 (ghost
 63) RAX's cell, holding the slot's cell. -/
-@[expose] def QO [Kraken.Labels] (r : PC) (s0 : SegMem GPow) (x : Nat) (g : Nat → BitVec 64)
+@[expose] def QO (r : PC) (s0 : SegMem GPow) (x : Nat) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   r.Gh g ∧ MulMid r.c r.aa r.ab r.ac (s0.slot x).2 d ∧ g 63 = reg d .rax ∧
     CellAt d.dmem (g 63) (s0.slot x).1 ∧ CellIn r s0 x d (g 63)
@@ -370,7 +370,7 @@ theorem AtP.callGrow {align : Nat} (Y : r.Run ρ)
 
 /-- **At an event's push** (`GA0`, `GB0`): `Gh`, `MulMid` at `s0`, room for one more event (the
 capacity at `0(sa)`), the events' length in ghost 66. -/
-@[expose] def QE [Kraken.Labels] (r : PC) (s0 : SegMem GPow) (g : Nat → BitVec 64)
+@[expose] def QE (r : PC) (s0 : SegMem GPow) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   r.Gh g ∧ MulMid r.c r.aa r.ab r.ac s0 d ∧
     (∃ cap, WordAt d.dmem r.c.sa 8 cap ∧ s0.seg.events.size < cap) ∧

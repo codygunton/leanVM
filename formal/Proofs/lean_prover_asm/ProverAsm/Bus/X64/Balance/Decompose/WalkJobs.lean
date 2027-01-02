@@ -10,6 +10,8 @@ public import Bridge.ProverAsm.Statement.Runtime.Alloc
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Balance.Decompose.Block
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.LeafProveBalance
+public meta import ProverAsm.Bus.X64.Balance.LeafChk
+import ProverAsm.Heavy
 
 /-!
 # `decompose_prove`'s jobs loop: the walks
@@ -26,32 +28,32 @@ set_option Elab.async false
 
 @[expose] public section
 
-sym_walk w_cJb0 := run code jumpTargets cutsB (cJb 0).i (cJb 0).S
+sym_walk w_cJb0 := run code jumpTargets cutsK (cJb 0).i (cJb 0).S
 
-sym_walk w_cJb1 := run code jumpTargets cutsB (cJb 1).i (cJb 1).S
+sym_walk w_cJb1 := run code jumpTargets cutsK (cJb 1).i (cJb 1).S
 
-sym_walk w_cJb2 := run code jumpTargets cutsB (cJb 2).i (cJb 2).S
+sym_walk w_cJb2 := run code jumpTargets cutsK (cJb 2).i (cJb 2).S
 
-sym_walk w_cJc0 := run code jumpTargets cutsB (cJc 0).i (cJc 0).S
+sym_walk w_cJc0 := run code jumpTargets cutsK (cJc 0).i (cJc 0).S
 
-sym_walk w_cJc1 := run code jumpTargets cutsB (cJc 1).i (cJc 1).S
+sym_walk w_cJc1 := run code jumpTargets cutsK (cJc 1).i (cJc 1).S
 
-sym_walk w_cJc2 := run code jumpTargets cutsB (cJc 2).i (cJc 2).S
+sym_walk w_cJc2 := run code jumpTargets cutsK (cJc 2).i (cJc 2).S
 
 /-- Job `j`'s `κ` (ghost 141), column (142) and the column's slice's address (148), from region 7, the job. -/
 def σJc : List (Nat × Sym) :=
-  [(141, .load 7 8 8), (142, .load 7 0 8), (148, addS (.var 24) (.bin .shl .W64 (.load 7 0 8) (.lit 4)))]
+  [(141, .load 7 8 8), (142, .load 7 0 8), (148, adS (.var 24) (.bin .shl .W64 (.load 7 0 8) (.lit 4)))]
 
 /-- `cJb s`'s walk: the panics at `κ` past `μ` (`S0`) and at the column past `cols`' length (`S1`), and the column's
 slice (`S1`, an edge that writes nothing, region 8 new). -/
 def cJbChk (s : Nat) (S1 : SState) : Bool :=
   quietChk σJc (cJb s) (cJc s) 8 S1
 
-theorem w_cJb0_ok : cJbChk 0 w_cJb0.S1 = true := by decide +kernel
+theorem w_cJb0_ok : cJbChk 0 w_cJb0.S1 = true := by heavy_decide
 
-theorem w_cJb1_ok : cJbChk 1 w_cJb1.S1 = true := by decide +kernel
+theorem w_cJb1_ok : cJbChk 1 w_cJb1.S1 = true := by heavy_decide
 
-theorem w_cJb2_ok : cJbChk 2 w_cJb2.S1 = true := by decide +kernel
+theorem w_cJb2_ok : cJbChk 2 w_cJb2.S1 = true := by heavy_decide
 
 /-- `primitives::multilinear::mle_eval_par`'s symbol. -/
 def mleEvalParSym : String := "_RNvNtCs7VU6Pm764Vb_21primitives_x86v3clmul11multilinear12mle_eval_par"
@@ -67,17 +69,26 @@ def cbM (s : Nat) : CallB :=
 /-- `cJc s`'s walk's one leaf, the call of `mle_eval_par`. -/
 def cJcChk (s : Nat) (S : SState) : Bool := leafOk (cJc s) (.callTo (cbM s)) ⟨[], S, .call mleEvalParSym 5274⟩
 
-theorem w_cJc0_ok : cJcChk 0 w_cJc0.S0 = true := by decide +kernel
+theorem w_cJc0_ok : cJcChk 0 w_cJc0.S0 = true := by heavy_decide
 
-theorem w_cJc1_ok : cJcChk 1 w_cJc1.S0 = true := by decide +kernel
+theorem w_cJc1_ok : cJcChk 1 w_cJc1.S0 = true := by heavy_decide
 
-theorem w_cJc2_ok : cJcChk 2 w_cJc2.S0 = true := by decide +kernel
+theorem w_cJc2_ok : cJcChk 2 w_cJc2.S0 = true := by heavy_decide
 
-sym_walk w_cJm0 := run code jumpTargets cutsB (cJm 0).i (cJm 0).S
+/-- The registers that the call keeps, at the call: the point's buffer, the job's address, `κ` and the column. -/
+def cJcRegs (S : SState) : Bool := S.reg .rbx == some (.var 55) && S.reg .r13 == some (.ptr 7 0) && S.reg .rbp == some (.var 141) && S.reg .r12 == some (.var 142)
 
-sym_walk w_cJm1 := run code jumpTargets cutsB (cJm 1).i (cJm 1).S
+theorem w_cJc0_regs : cJcRegs w_cJc0.S0 = true := by decide +kernel
 
-sym_walk w_cJm2 := run code jumpTargets cutsB (cJm 2).i (cJm 2).S
+theorem w_cJc1_regs : cJcRegs w_cJc1.S0 = true := by decide +kernel
+
+theorem w_cJc2_regs : cJcRegs w_cJc2.S0 = true := by decide +kernel
+
+sym_walk w_cJm0 := run code jumpTargets cutsK (cJm 0).i (cJm 0).S
+
+sym_walk w_cJm1 := run code jumpTargets cutsK (cJm 1).i (cJm 1).S
+
+sym_walk w_cJm2 := run code jumpTargets cutsK (cJm 2).i (cJm 2).S
 
 /-- The call of `observe` at 5276: the `ProverState` (ghost 30) at RDI, job `j`'s value at `1248` at RSI; it
 returns to 5277 writing nothing of the cut's regions but the return address. -/
@@ -89,17 +100,17 @@ def cbO (s : Nat) : CallB :=
 def cJmChk (s : Nat) (S : SState) : Bool :=
   leafOk (cJm s) (.callTo (cbO s)) ⟨[], S, .call ProverAsm.Statement.TranscriptTier.observeSym 5277⟩
 
-theorem w_cJm0_ok : cJmChk 0 w_cJm0.S0 = true := by decide +kernel
+theorem w_cJm0_ok : cJmChk 0 w_cJm0.S0 = true := by heavy_decide
 
-theorem w_cJm1_ok : cJmChk 1 w_cJm1.S0 = true := by decide +kernel
+theorem w_cJm1_ok : cJmChk 1 w_cJm1.S0 = true := by heavy_decide
 
-theorem w_cJm2_ok : cJmChk 2 w_cJm2.S0 = true := by decide +kernel
+theorem w_cJm2_ok : cJmChk 2 w_cJm2.S0 = true := by heavy_decide
 
-sym_walk w_cJo0 := run code jumpTargets cutsB (cJo 0).i (cJo 0).S
+sym_walk w_cJo0 := run code jumpTargets cutsK (cJo 0).i (cJo 0).S
 
-sym_walk w_cJo1 := run code jumpTargets cutsB (cJo 1).i (cJo 1).S
+sym_walk w_cJo1 := run code jumpTargets cutsK (cJo 1).i (cJo 1).S
 
-sym_walk w_cJo2 := run code jumpTargets cutsB (cJo 2).i (cJo 2).S
+sym_walk w_cJo2 := run code jumpTargets cutsK (cJo 2).i (cJo 2).S
 
 /-- The call of `send` at 5283: the `ProverState` (ghost 30) at RDI, job `j`'s value copied to `272` at RSI; it
 returns to 5284 writing the copy (frame `280` to `304`) and the return address. -/
@@ -112,59 +123,59 @@ def cbS (s : Nat) : CallB :=
 def cJoChk (s : Nat) (S : SState) : Bool :=
   leafOk (cJo s) (.callTo (cbS s)) ⟨[], S, .call ProverAsm.Contract.Bus.BalanceCallees.sendLabel 5284⟩
 
-theorem w_cJo0_ok : cJoChk 0 w_cJo0.S0 = true := by decide +kernel
+theorem w_cJo0_ok : cJoChk 0 w_cJo0.S0 = true := by heavy_decide
 
-theorem w_cJo1_ok : cJoChk 1 w_cJo1.S0 = true := by decide +kernel
+theorem w_cJo1_ok : cJoChk 1 w_cJo1.S0 = true := by heavy_decide
 
-theorem w_cJo2_ok : cJoChk 2 w_cJo2.S0 = true := by decide +kernel
+theorem w_cJo2_ok : cJoChk 2 w_cJo2.S0 = true := by heavy_decide
 
-sym_walk w_cJs0 := run code jumpTargets cutsB (cJs 0).i (cJs 0).S
+sym_walk w_cJs0 := run code jumpTargets cutsK (cJs 0).i (cJs 0).S
 
-sym_walk w_cJs1 := run code jumpTargets cutsB (cJs 1).i (cJs 1).S
+sym_walk w_cJs1 := run code jumpTargets cutsK (cJs 1).i (cJs 1).S
 
-sym_walk w_cJs2 := run code jumpTargets cutsB (cJs 2).i (cJs 2).S
+sym_walk w_cJs2 := run code jumpTargets cutsK (cJs 2).i (cJs 2).S
 
-sym_walk w_cJa0 := run code jumpTargets cutsB (cJa 0).i (cJa 0).S
+sym_walk w_cJa0 := run code jumpTargets cutsK (cJa 0).i (cJa 0).S
 
-sym_walk w_cJa1 := run code jumpTargets cutsB (cJa 1).i (cJa 1).S
+sym_walk w_cJa1 := run code jumpTargets cutsK (cJa 1).i (cJa 1).S
 
-sym_walk w_cJa2 := run code jumpTargets cutsB (cJa 2).i (cJa 2).S
+sym_walk w_cJa2 := run code jumpTargets cutsK (cJa 2).i (cJa 2).S
 
-sym_walk w_cJp0 := run code jumpTargets cutsB (cJp 0).i (cJp 0).S
+sym_walk w_cJp0 := run code jumpTargets cutsK (cJp 0).i (cJp 0).S
 
-sym_walk w_cJp1 := run code jumpTargets cutsB (cJp 1).i (cJp 1).S
+sym_walk w_cJp1 := run code jumpTargets cutsK (cJp 1).i (cJp 1).S
 
-sym_walk w_cJp2 := run code jumpTargets cutsB (cJp 2).i (cJp 2).S
+sym_walk w_cJp2 := run code jumpTargets cutsK (cJp 2).i (cJp 2).S
 
-sym_walk w_cJz0 := run code jumpTargets cutsB (cJz 0).i (cJz 0).S
+sym_walk w_cJz0 := run code jumpTargets cutsK (cJz 0).i (cJz 0).S
 
-sym_walk w_cJz1 := run code jumpTargets cutsB (cJz 1).i (cJz 1).S
+sym_walk w_cJz1 := run code jumpTargets cutsK (cJz 1).i (cJz 1).S
 
-sym_walk w_cJz2 := run code jumpTargets cutsB (cJz 2).i (cJz 2).S
+sym_walk w_cJz2 := run code jumpTargets cutsK (cJz 2).i (cJz 2).S
 
-sym_walk w_cJg0 := run code jumpTargets cutsB (cJg 0).i (cJg 0).S
+sym_walk w_cJg0 := run code jumpTargets cutsK (cJg 0).i (cJg 0).S
 
-sym_walk w_cJg1 := run code jumpTargets cutsB (cJg 1).i (cJg 1).S
+sym_walk w_cJg1 := run code jumpTargets cutsK (cJg 1).i (cJg 1).S
 
-sym_walk w_cJg2 := run code jumpTargets cutsB (cJg 2).i (cJg 2).S
+sym_walk w_cJg2 := run code jumpTargets cutsK (cJg 2).i (cJg 2).S
 
-sym_walk w_cJw0 := run code jumpTargets cutsB (cJw 0).i (cJw 0).S
+sym_walk w_cJw0 := run code jumpTargets cutsK (cJw 0).i (cJw 0).S
 
-sym_walk w_cJw1 := run code jumpTargets cutsB (cJw 1).i (cJw 1).S
+sym_walk w_cJw1 := run code jumpTargets cutsK (cJw 1).i (cJw 1).S
 
-sym_walk w_cJw2 := run code jumpTargets cutsB (cJw 2).i (cJw 2).S
+sym_walk w_cJw2 := run code jumpTargets cutsK (cJw 2).i (cJw 2).S
 
-sym_walk w_cS0 := run code jumpTargets cutsB (cS 0).i (cS 0).S
+sym_walk w_cS0 := run code jumpTargets cutsK (cEnd 0).i (cEnd 0).S
 
-sym_walk w_cS1 := run code jumpTargets cutsB (cS 1).i (cS 1).S
+sym_walk w_cS1 := run code jumpTargets cutsK (cEnd 1).i (cEnd 1).S
 
-sym_walk w_cS2 := run code jumpTargets cutsB (cS 2).i (cS 2).S
+sym_walk w_cS2 := run code jumpTargets cutsK (cEnd 2).i (cEnd 2).S
 
 /-- The point's copy's bytes, `24 κ` (ghost 141). -/
-abbrev ptBytes : Sym := addS (mulS (.var 141) (.lit 8)) (mulS (mulS (.var 141) (.lit 8)) (.lit 2))
+abbrev ptBytes : Sym := adS (muS (.var 141) (.lit 8)) (muS (muS (.var 141) (.lit 8)) (.lit 2))
 
 /-- The claim's slot (ghost 149): the claims' end. -/
-abbrev slotS : Sym := addS (.var 35) (mulS (.var 36) (.lit 56))
+abbrev slotS : Sym := adS (.var 35) (muS (.var 36) (.lit 56))
 
 /-- The call of `__rust_alloc(24 κ, 8)` at 5290: the point's copy at ghost 147 (RAX). -/
 def cbA (s : Nat) : CallB :=
@@ -209,39 +220,39 @@ def cJgChk (s : Nat) (S0 : SState) : Bool :=
 
 /-- The claim's words and the claims' new length, written by `cJw s`'s leaves. -/
 def claimWs : List Write :=
-  [⟨0, 272, 8, addS (.var 36) (.lit 1)⟩, ⟨7, 48, 8, .var 146⟩, ⟨7, 40, 8, .var 145⟩, ⟨7, 32, 8, .var 144⟩,
+  [⟨0, 272, 8, adS (.var 36) (.lit 1)⟩, ⟨7, 48, 8, .var 146⟩, ⟨7, 40, 8, .var 145⟩, ⟨7, 32, 8, .var 144⟩,
     ⟨7, 24, 8, .var 142⟩, ⟨7, 16, 8, .var 141⟩, ⟨7, 8, 8, .var 147⟩, ⟨7, 0, 8, .var 141⟩]
 
 /-- The call of `free` on the jobs' buffer at 5313, after the last job's claim, the leaf writing the claim. -/
 def cbFw (s : Nat) : CallB :=
-  { B := cS s, p := 7, res := [], σ := some [(36, addS (.var 36) (.lit 1))],
+  { B := cEnd s, p := 7, res := [], σ := some [(36, adS (.var 36) (.lit 1))],
     ws := some (⟨0, 0, 8, .retAddr⟩ :: claimWs), args := [(.rdi, .var 82)] }
 
 /-- `cJw s`'s walk: the side's end with no jobs' buffer (`S0`), `free` of it (`S1`), the next job (`S2`). -/
 def cJwChk (s : Nat) (S0 S1 S2 : SState) : Bool :=
-  leafOk (cJw s) (.edge (cS s) 7 (some [(36, addS (.var 36) (.lit 1))]) (some claimWs)) ⟨[], S0, .at 5314⟩ &&
+  leafOk (cJw s) (.edge (cEnd s) 7 (some [(36, adS (.var 36) (.lit 1))]) (some claimWs)) ⟨[], S0, .at 5314⟩ &&
     leafOk (cJw s) (.callTo (cbFw s)) ⟨[], S1, .call "free" 5314⟩ &&
-    leafOk (cJw s) (.edge (cJb s) 7 (some [(143, addS (.lit 16) (.var 143)), (36, addS (.var 36) (.lit 1))])
+    leafOk (cJw s) (.edge (cJb s) 7 (some [(143, adS (.lit 16) (.var 143)), (36, adS (.var 36) (.lit 1))])
       (some claimWs)) ⟨[], S2, .at 5257⟩
 
-theorem w_cJs0_ok : cJsChk 0 w_cJs0.S0 w_cJs0.S1 = true := by decide +kernel
-theorem w_cJs1_ok : cJsChk 1 w_cJs1.S0 w_cJs1.S1 = true := by decide +kernel
-theorem w_cJs2_ok : cJsChk 2 w_cJs2.S0 w_cJs2.S1 = true := by decide +kernel
-theorem w_cJa0_ok : cJaChk 0 w_cJa0.S0 w_cJa0.S1 = true := by decide +kernel
-theorem w_cJa1_ok : cJaChk 1 w_cJa1.S0 w_cJa1.S1 = true := by decide +kernel
-theorem w_cJa2_ok : cJaChk 2 w_cJa2.S0 w_cJa2.S1 = true := by decide +kernel
-theorem w_cJp0_ok : cJpChk 0 w_cJp0.S0 = true := by decide +kernel
-theorem w_cJp1_ok : cJpChk 1 w_cJp1.S0 = true := by decide +kernel
-theorem w_cJp2_ok : cJpChk 2 w_cJp2.S0 = true := by decide +kernel
-theorem w_cJz0_ok : cJzChk 0 w_cJz0.S0 w_cJz0.S1 = true := by decide +kernel
-theorem w_cJz1_ok : cJzChk 1 w_cJz1.S0 w_cJz1.S1 = true := by decide +kernel
-theorem w_cJz2_ok : cJzChk 2 w_cJz2.S0 w_cJz2.S1 = true := by decide +kernel
-theorem w_cJg0_ok : cJgChk 0 w_cJg0.S0 = true := by decide +kernel
-theorem w_cJg1_ok : cJgChk 1 w_cJg1.S0 = true := by decide +kernel
-theorem w_cJg2_ok : cJgChk 2 w_cJg2.S0 = true := by decide +kernel
-theorem w_cJw0_ok : cJwChk 0 w_cJw0.S0 w_cJw0.S1 w_cJw0.S2 = true := by decide +kernel
-theorem w_cJw1_ok : cJwChk 1 w_cJw1.S0 w_cJw1.S1 w_cJw1.S2 = true := by decide +kernel
-theorem w_cJw2_ok : cJwChk 2 w_cJw2.S0 w_cJw2.S1 w_cJw2.S2 = true := by decide +kernel
+theorem w_cJs0_ok : cJsChk 0 w_cJs0.S0 w_cJs0.S1 = true := by heavy_decide
+theorem w_cJs1_ok : cJsChk 1 w_cJs1.S0 w_cJs1.S1 = true := by heavy_decide
+theorem w_cJs2_ok : cJsChk 2 w_cJs2.S0 w_cJs2.S1 = true := by heavy_decide
+theorem w_cJa0_ok : cJaChk 0 w_cJa0.S0 w_cJa0.S1 = true := by heavy_decide
+theorem w_cJa1_ok : cJaChk 1 w_cJa1.S0 w_cJa1.S1 = true := by heavy_decide
+theorem w_cJa2_ok : cJaChk 2 w_cJa2.S0 w_cJa2.S1 = true := by heavy_decide
+theorem w_cJp0_ok : cJpChk 0 w_cJp0.S0 = true := by heavy_decide
+theorem w_cJp1_ok : cJpChk 1 w_cJp1.S0 = true := by heavy_decide
+theorem w_cJp2_ok : cJpChk 2 w_cJp2.S0 = true := by heavy_decide
+theorem w_cJz0_ok : cJzChk 0 w_cJz0.S0 w_cJz0.S1 = true := by heavy_decide
+theorem w_cJz1_ok : cJzChk 1 w_cJz1.S0 w_cJz1.S1 = true := by heavy_decide
+theorem w_cJz2_ok : cJzChk 2 w_cJz2.S0 w_cJz2.S1 = true := by heavy_decide
+theorem w_cJg0_ok : cJgChk 0 w_cJg0.S0 = true := by heavy_decide
+theorem w_cJg1_ok : cJgChk 1 w_cJg1.S0 = true := by heavy_decide
+theorem w_cJg2_ok : cJgChk 2 w_cJg2.S0 = true := by heavy_decide
+theorem w_cJw0_ok : cJwChk 0 w_cJw0.S0 w_cJw0.S1 w_cJw0.S2 = true := by heavy_decide
+theorem w_cJw1_ok : cJwChk 1 w_cJw1.S0 w_cJw1.S1 w_cJw1.S2 = true := by heavy_decide
+theorem w_cJw2_ok : cJwChk 2 w_cJw2.S0 w_cJw2.S1 w_cJw2.S2 = true := by heavy_decide
 
 end
 

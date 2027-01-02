@@ -1,6 +1,7 @@
 import ProverX64V3Clmul.Runtime.Witness.Joint.PreC2C3
 import ProverX64V3Clmul.Runtime.Witness.Joint.JointC3
 import ProverX64V3Clmul.KeccakGkr.Layer.Bind.Callees
+import ProverAsm.Heavy
 
 /-!
 # `keccak_gkr::prover::bind` on the joint host
@@ -48,7 +49,7 @@ theorem bind_spec : Bind.BindSpec (wrt 64) 144 := by
   exact Bind.bind_of_placed h ha hd hr hf hg hq hmal hre (by decide)
 
 /-- The constant of `bind` is a table of Prove's image. -/
-theorem tab_mem : (Bind.tabLabel, ProverX64V3Clmul.Field.Powers.spillBytes) ∈ proveImageAll.tables := by decide +kernel
+theorem tab_mem : (Bind.tabLabel, ProverX64V3Clmul.Field.Powers.spillBytes) ∈ proveImageAll.tables := by heavy_decide
 
 /-- It is aligned to 16. -/
 theorem tab_align : (addrOf Bind.tabLabel).toNat % 16 = 0 := by
@@ -63,6 +64,7 @@ def argsBind : Bind.Args := ⟨0x20005000, 0x20006000, 0x20004000, 0x20004100, 0
 def mBind : MachineData where
   regs := { rsp := 0x40000008, rdi := 0x20005000, rsi := 0x20006000, rdx := 0x20004000, rcx := 0x20004100, r8 := 0x20004200 }
   dmem := dP
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem atBind : AtP mBind := ⟨rfl, rfl⟩
 

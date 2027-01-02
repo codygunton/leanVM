@@ -110,7 +110,7 @@ theorem pad_code : pe[1198]? = some (divDir .W64 .rcx) ∧ pe[1207]? = some (div
 /-! ## The values -/
 
 /-- The task is one of the chunks, so the count's test does not leave the path. -/
-theorem jae_false [Kraken.Labels] {env : Env} {t q r : Nat} (ha : env.regs .rax = BitVec.ofNat 64 q)
+theorem jae_false [Host] {env : Env} {t q r : Nat} (ha : env.regs .rax = BitVec.ofNat 64 q)
     (hd : env.regs .rdx = BitVec.ofNat 64 r) (ht : env.regs .r15 = BitVec.ofNat 64 t) (hq : q + 1 < 2 ^ 64)
     (hr : r < 2 ^ 64) (h : t < q + if r = 0 then 0 else 1) : jaeC.eval env = false := by
   have ht' : t < 2 ^ 64 := by split at h <;> omega
@@ -139,7 +139,7 @@ theorem sub_ofNat {a b : Nat} (h : b ≤ a) (ha : a < 2 ^ 64) :
   simp only [BitVec.toNat_sub, BitVec.toNat_ofNat, Width.bits]
   omega
 
-theorem min_eval [Kraken.Labels] {env : Env} {a w : Nat} (hs : env.regs .rsi = BitVec.ofNat 64 a)
+theorem min_eval [Host] {env : Env} {a w : Nat} (hs : env.regs .rsi = BitVec.ofNat 64 a)
     (hc : env.regs .rcx = BitVec.ofNat 64 w) (ha : a < 2 ^ 64) (hw : w < 2 ^ 64) :
     minS.eval env = BitVec.ofNat 64 (min w a) := by
   simp only [Sym.eval, SBool.eval, CmpOp.apply, low_W64, hs, hc, BitVec.ult_eq_decide, BitVec.toNat_ofNat,
@@ -167,7 +167,7 @@ theorem word_apart {o o' : Nat} (ho : o % 8 = 0) (ho' : o' % 8 = 0) (hne : o ≠
 
 /-- The load of a region that is one word. -/
 theorem load_word {rs : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret b : BitVec 64} {r v : Nat}
-    [Kraken.Labels] (h : rs[r]? = some (b, 8)) (hw : ProverAsm.Runtime.WordAt m.dmem b 8 v) :
+    [Host] (h : rs[r]? = some (b, 8)) (hw : ProverAsm.Runtime.WordAt m.dmem b 8 v) :
     (Env.ofMachine m rs vars ret).load r 0 8 = BitVec.ofNat 64 v := by
   rw [loadW, Env.base_ofMachine m rs vars ret h]
   show BitVec.ofNat 64 (wordOf m.dmem (b + 0#64) 8) = _
@@ -179,7 +179,7 @@ end
 
 /-- **The walk's state** from `1196` on: memory and RSP as at the start `m0`, `memset`'s address in RBP, the task `t` in
 R15, the slice's address in R8, the chunk size in RCX and the length `n` in RSI. -/
-structure PadS [Kraken.Labels] (m0 : MachineData) (n t : Nat) (d : MachineData) : Prop where
+structure PadS [Host] (m0 : MachineData) (n t : Nat) (d : MachineData) : Prop where
   mem : d.dmem = m0.dmem
   df : d.df = false
   rsp : d.regs.get64 .rsp = rspOf m0
@@ -189,7 +189,7 @@ structure PadS [Kraken.Labels] (m0 : MachineData) (n t : Nat) (d : MachineData) 
   rcx : d.regs.get64 .rcx = BitVec.ofNat 64 65536
   rsi : d.regs.get64 .rsi = BitVec.ofNat 64 n
 
-theorem PadS.keep [Kraken.Labels] {m0 d d' : MachineData} {n t : Nat} (h : PadS m0 n t d) (hm : d'.dmem = d.dmem)
+theorem PadS.keep [Host] {m0 d d' : MachineData} {n t : Nat} (h : PadS m0 n t d) (hm : d'.dmem = d.dmem)
     (hdf : d'.df = d.df) (hr : ∀ r ∈ padRegs, d'.regs.get64 r = d.regs.get64 r) : PadS m0 n t d' where
   mem := hm.trans h.mem
   df := hdf.trans h.df

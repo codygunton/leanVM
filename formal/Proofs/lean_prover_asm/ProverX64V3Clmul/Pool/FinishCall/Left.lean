@@ -34,7 +34,7 @@ abbrev callStk (R : BitVec 64) (S : Nat) : BitVec 64 → Prop := InRange (R - Bi
 namespace FinG
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The pool between two dispatches** (two threads or more), the runtime at `σ`, the lines `l`, memory `d`, from `L567`: what
 `EntryOk.later` and `poolReady_of_since` ask of a later call. -/
@@ -115,7 +115,7 @@ theorem five_of_lockFree {C : Trace.Append.CallG} {d : DataMem} (h : LockFree C 
 
 namespace FinG
 
-variable [Kraken.Labels] {F : FinG} {rt : Runtime} {σ1 σ2 σ' σ σE : RtState} {l1 l2 l : Nat → BitVec 64 × Nat}
+variable [Host] {F : FinG} {rt : Runtime} {σ1 σ2 σ' σ σE : RtState} {l1 l2 l : Nat → BitVec 64 × Nat}
   {m1 m2 d1 dS d dE : DataMem} {hh : VecHdr} {pp b : BitVec 64} {m : MachineData} {D : List (BitVec 64 × Nat)}
   {W W1 : BitVec 64 → Prop}
 

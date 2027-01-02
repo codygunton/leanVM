@@ -25,7 +25,7 @@ open ProverAsm.Contract.Layout.FillJobKeccak (code frameSize bufOff FrameAt)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The regions of the loop's environment at `m`: the frame from RSP, the round constants, the two byte masks. -/
 def lRegions (m : MachineData) : List (BitVec 64 × Nat) :=

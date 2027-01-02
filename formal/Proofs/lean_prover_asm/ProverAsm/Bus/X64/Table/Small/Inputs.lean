@@ -133,7 +133,7 @@ theorem scs_some {d : DataMem} {a : BitVec 64} {n : Nat} {f : Nat → F192} (h :
   rw [h1]
   rfl
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {s : ProverAsm.Model.Table.Summand} {state : ProverAsm.Model.Table.State} {eqr : List E} {half : Nat} {one : Bool}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {s : ProverAsm.Model.Table.Summand} {state : ProverAsm.Model.Table.State} {eqr : List E} {half : Nat} {one : Bool}
   {inputs : BitVec 64 → Prop} {m0 : MachineData}
 
 /-- **The precondition, in words.** -/

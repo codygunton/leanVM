@@ -246,9 +246,9 @@ def openNodes : List Node := [
     ⟨ProverX64V3Clmul.Field.Gf264x3F192Vec2.entryLabel, ProverX64V3Clmul.Field.Gf264x3F192Vec2.code, 24, [], []⟩]
 
 set_option maxRecDepth 100000 in
-theorem layerNodes_ok : layerNodes.all (nodeOk (namesOf layerNodes) (depthsOf layerNodes)) = true := by decide +kernel
+theorem layerNodes_ok : layerNodes.all (nodeOk (namesOf layerNodes) (depthsOf layerNodes)) = true := by heavy_decide
 set_option maxRecDepth 100000 in
-theorem openNodes_ok : openNodes.all (nodeOk (namesOf openNodes) (depthsOf openNodes)) = true := by decide +kernel
+theorem openNodes_ok : openNodes.all (nodeOk (namesOf openNodes) (depthsOf openNodes)) = true := by heavy_decide
 
 /-- The shims that `drain` runs are those of the jobs that the two functions publish. -/
 theorem shims_eq : (layerNodes.filter (·.shims ≠ [])).map (fun n ↦ n.shims.map fun h ↦ (namesOf layerNodes)[h]?) = [[some ProverX64V3Clmul.KeccakGkr.ProverPartShim.entryLabel, some ProverX64V3Clmul.KeccakGkr.SkipClmulSkipBlockShim.entryLabel, some ProverX64V3Clmul.KeccakGkr.ProverSumsShim.entryLabel, some ProverX64V3Clmul.KeccakGkr.ProverSumsShim2.entryLabel]] ∧
@@ -264,7 +264,7 @@ theorem stacks_eq (S0 : Nat) : (layerNodes.head?.map fun n ↦ (n.label, n.a + S
     (openNodes.head?.map fun n ↦ (n.label, n.a + S0)) = some (ProverX64V3Clmul.KeccakGkr.OpenOpen.entryLabel, openStack S0) := ⟨rfl, rfl⟩
 
 /-- A claim of each of their jobs fits the stack that `BusCalls` asks of a worker. -/
-theorem claims_fit : (layerNodes ++ openNodes).all (fun n ↦ n.shims.all fun h ↦ Nat.ble (max ((depthsOf layerNodes).getD h 0) ((depthsOf openNodes).getD h 0)) 51888) = true := by decide +kernel
+theorem claims_fit : (layerNodes ++ openNodes).all (fun n ↦ n.shims.all fun h ↦ Nat.ble (max ((depthsOf layerNodes).getD h 0) ((depthsOf openNodes).getD h 0)) 51888) = true := by heavy_decide
 
 #guard_axioms layerNodes_ok
 #guard_axioms openNodes_ok

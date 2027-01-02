@@ -387,7 +387,7 @@ theorem slab_vals {A : Cut2} {g : Nat → BitVec 64} {st : MachineState}
 
 omit [Host] in
 /-- A slab's words. -/
-theorem slab_eval [Kraken.Labels] {E : Env} (h55 : E.vars 55 = BitVec.ofNat 64 a.q)
+theorem slab_eval [Host] {E : Env} (h55 : E.vars 55 = BitVec.ofNat 64 a.q)
     (h56 : E.vars 56 = BitVec.ofNat 64 a.n) : slabS.eval E = BitVec.ofNat 64 (a.q * a.n) :=
   (mul_val h56 h55).trans (by rw [Nat.mul_comm])
 

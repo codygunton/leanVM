@@ -102,7 +102,7 @@ theorem val_succ_other {m j : Nat} (hm : ∀ x, s.sched[m]? = some x → x.1 ≠
 
 /-- **A word of a block's row's chunk at lane `c`** (region `nR + j`, `8w` bytes), not yet done,
 the block where the closure reads it: the input's. -/
-theorem ld_blk [Kraken.Labels] {E : Env} {i c w nR : Nat}
+theorem ld_blk [Host] {E : Env} {i c w nR : Nat}
     (hin : s.inPtr + BitVec.ofNat 64 (8 * s.start) = s.blk)
     (hrows : s.Rows d0 E.mem0 i c) (hi : i < s.q) (hc : c + w ≤ s.n) {j o : Nat} (hj : j < s.k)
     (hreg : E.regions[nR + j]? = some (s.row j i + BitVec.ofNat 64 (8 * c), 8 * w)) (ho : o < w) :
@@ -119,7 +119,7 @@ theorem ld_blk [Kraken.Labels] {E : Env} {i c w nR : Nat}
 
 /-- **A word of the source's row's chunk at lane `c`** (region `nR + j`, `8w` bytes), the source's
 block as at the entry `d0`, the closure reading it: the input's. -/
-theorem ld_src [Kraken.Labels] {E : Env} {i c w nR : Nat} {p : BitVec 64} (hin : s.inPtr = p)
+theorem ld_src [Host] {E : Env} {i c w nR : Nat} {p : BitVec 64} (hin : s.inPtr = p)
     (hsame : ∀ x < 8 * s.be, E.mem0.get? (s.srcBlk p + BitVec.ofNat 64 x) =
       d0.get? (s.srcBlk p + BitVec.ofNat 64 x))
     (hi : i < s.q) (hc : c + w ≤ s.n) {j o : Nat} (hj : j < s.k)
@@ -145,7 +145,7 @@ end Shape
 def gh (b m j h t : Nat) : Nat := b + 4 * (16 * m + 2 * j + h) + t
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The words `src`** of the entries `(m, j, h)` of `L`: lane `t` of half `h` of row `j` after `m`
 butterflies, lanes `c …` of group `r` below `lim` (a tail's lanes past `n` are padding). -/
@@ -235,7 +235,7 @@ theorem getD_range4 {g : Nat → Sym} {t : Nat} (ht : t < 4) {d : Sym} :
   simp [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range ht]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`expS`'s lanes are the schedule's.** -/
 theorem expS_sound {s : Shape} {d0 : DataMem} {r c lim : Nat} {src : Nat → Nat → Nat → Nat → Sym}

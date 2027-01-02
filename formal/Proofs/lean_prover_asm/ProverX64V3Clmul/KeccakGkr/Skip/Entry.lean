@@ -80,7 +80,7 @@ theorem frm_toNat {m : MachineData} (h : 33968 ≤ (rspOf m).toNat) (hal : (rspO
   omega
 
 /-- A run's writes lie in its environment's regions, when each write lies in its region. -/
-theorem written_in [Kraken.Labels] {env : Env} {S : SState} {a : BitVec 64}
+theorem written_in [Host] {env : Env} {S : SState} {a : BitVec 64}
     (hsz : ∀ w ∈ S.mem, ∀ b sz, env.regions[w.r]? = some (b, sz) → w.off + w.n ≤ sz)
     (h : Written env S a) : ∃ w ∈ S.mem, ∃ (b : BitVec 64) (sz : Nat),
       env.regions[w.r]? = some (b, sz) ∧ InRange b sz a := by

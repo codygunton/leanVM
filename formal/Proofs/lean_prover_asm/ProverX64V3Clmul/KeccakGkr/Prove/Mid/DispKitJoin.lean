@@ -24,7 +24,7 @@ open ProverAsm.Statement.TranscriptTier (Region)
 /-- **New blocks of the run** from the head's `d0` (runtime `σc`, lines `lines`) to the runtime
 `σ'` with the lines `lines'`: live there; their bytes the runtime's, unmapped or a line's at the
 head, none of a new line's (as `RunAt.dispatch` takes them). -/
-def NewBlocks [Kraken.Labels] (c : Call) (σc : RtState) (lines : Nat → BitVec 64 × Nat)
+def NewBlocks [Host] (c : Call) (σc : RtState) (lines : Nat → BitVec 64 × Nat)
     (d0 : MachineData) (σ' : RtState) (lines' : Nat → BitVec 64 × Nat) (nb : List Region) :
     Prop :=
   ∀ b ∈ nb, b ∈ σ'.live ∧ ∀ p, InRange b.1 b.2 p →
@@ -38,7 +38,7 @@ section
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)
 open LeanVM.Protocol.Compile ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.KeccakGkr.SlotWeights (Frame.drop_born Frame.drop_gift)
-variable [Kraken.Labels] {c : Call} {lines : Nat → BitVec 64 × Nat} {bl : List Region}
+variable [Host] {c : Call} {lines : Nat → BitVec 64 × Nat} {bl : List Region}
   {sp' : Sponge} {σc : RtState} {d d' : MachineData}
 
 /-- **A dispatch whose call also writes the run's blocks** (a dispatch's output in a buffer of the

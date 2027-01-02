@@ -12,7 +12,8 @@ and strings included, so that no lexer's reading of a file can hide one (a user 
   spans lines) and `#exit`;
 * the ways to skip the kernel that `#print axioms` cannot see: `skipKernelTC` and any `skipKernel`
   option, a quoted `debug` option name, `addDeclCore`, `addDeclWithoutChecking`, `doCheck`,
-  `ofReduceBool`, `trustCompiler`, adding to the environment past `addDecl` (`addConstAsync`,
+  `ofReduceBool`, `trustCompiler`, native evaluation as a proof (`nativeEqTrue`, `Elf.Heavy`'s
+  `nativeDecideProof` and `heavyEqProof`), adding to the environment past `addDecl` (`addConstAsync`,
   `commitConst`, `Kernel.Environment.add`), an axiom added by a metaprogram (`axiomDecl`), and `open
   private`, which reaches private definitions such as the kernel's environment's own;
 * the metaprograms that add a declaration, change the options it is added under, or elaborate text or
@@ -59,6 +60,14 @@ links to directories are not followed, but Lake builds a module through either l
 git tracks, fails the scan. It therefore needs a git work tree and fails without one. `.lean` files
 only, so `lake-build.py`'s `--dev`, which names `skipKernelTC`, is exempt. The CI
 (`.github/workflows/lean.yml`) and `check-all.sh` both run it.
+
+Compiled-only code (`DECLS`): `unsafe` and `implemented_by` are allowed by file and declaration, for the `cli`
+tools' `unsafe def main/run/fetch` and the `RealRun` caches that the compiled run keeps (`cached`, `mapCached`,
+`labelMap`, `tableCached`, `labelTable`); the same word on another declaration of the same file is a hit.
+Those caches are a rule of the import graph (`GUARDED`, `REALRUN_RULE`), read over all of `formal/`: a module that
+imports `RealRun/Cache`, `RealRun/Code` or `RealRun/Fast`, directly or through others, holds no `heavy_decide`,
+native evaluation as a proof, `sym_walk`, `sym_part` or `sym_block` (so no proof depends on what the compiled
+code does differently), and no file outside `RealRun` and `cli` imports them directly.
 """
 import concurrent.futures
 import itertools
@@ -72,7 +81,8 @@ RESTRICTED = ("addDecl|addAndCompile|addPreDefinitions|withOptions|modifyEnv|set
               "run_cmd|run_elab|run_meta|evalExpr|evalConst|modifyScope|setBool|setOption")
 # Searched in the raw text, after no letter or `_` (a digit before one is a literal of its own).
 WORDS = ("native_decide|unsafe|implemented_by|extern|bv_decide|bv_check|addDeclCore|"
-         "addDeclWithoutChecking|doCheck|ofReduceBool|trustCompiler|addConstAsync|commitConst|"
+         "addDeclWithoutChecking|doCheck|ofReduceBool|trustCompiler|nativeEqTrue|nativeDecideProof|heavyEqProof|"
+         "addConstAsync|commitConst|"
          "Environment\\.add|axiomDecl")
 START = r"(?<![^\W\d])"
 RAW_PATTERN = re.compile(
@@ -97,11 +107,25 @@ CODE_PATTERN = re.compile(START + r"(?:sorry|sorryAx|admit|admitGoal)\b|(?<![.«
 # modules that `Bridge.RustcIngest.Core` writes from the pinned assembly.
 ALLOWED = {
     ("formal/Proofs/lean_prover_asm/ProverAsm/Heavy.lean", "native_decide"):
-        "`heavy_decide` closes a goal by `native_decide` in development mode only; the axiom footprint shows its "
+        "`heavy_decide` closes a goal by native evaluation in development mode only; the axiom footprint shows its "
         "auxiliary axioms there (`--allow-native`), and the kernel mode (`lake-build.py --kernel-checks`) uses "
         "`decide +kernel`",
+    ("formal/Proofs/lean_prover_asm/ProverAsm/Heavy.lean", "nativeEqTrue"):
+        "named in `heavyAux`'s docstring, which names the auxiliary axioms as `nativeEqTrue` does",
+    ("formal/Proofs/lean_prover_asm/ProverAsm/Heavy.lean", "nativeDecideProof"):
+        "`heavy_decide` proves its goal by `Elf.nativeDecideProof` in development mode only",
     ("formal/Proofs/lean_prover_asm/ProverAsm/Heavy.lean", "evalTactic"):
-        "`heavy_decide` runs one of two fixed quotations, `decide +kernel` or `native_decide`",
+        "`heavy_decide` runs one fixed quotation, `decide +kernel`",
+    ("formal/Proofs/elf/Elf/Heavy.lean", "native_decide"):
+        "`nativeDecideProof` names its auxiliary axioms as `native_decide` does, so that the axiom footprint and "
+        "`#guard_axioms` know them",
+    ("formal/Proofs/elf/Elf/Heavy.lean", "nativeEqTrue"):
+        "`nativeDecideProof`, `native_decide`'s proof by native evaluation, under `proverAsm.kernelChecks` false "
+        "only (`heavyEqProof`, `heavy_decide`); the kernel mode checks every use by the kernel",
+    ("formal/Proofs/elf/Elf/Heavy.lean", "nativeDecideProof"):
+        "defined here, used by `heavyEqProof` in development mode only",
+    ("formal/Proofs/elf/Elf/Heavy.lean", "heavyEqProof"):
+        "defined here: `Eq.refl` in kernel mode, `nativeDecideProof` in development mode",
     ("formal/Proofs/lean_vm/LeanVM/KernelRfl.lean", "withOptions"):
         "`kernel_rfl` sets `Elab.async` to false, so that `mkAuxLemma` adds its lemma, checked by the "
         "kernel, before the tactic returns",
@@ -192,13 +216,22 @@ ALLOWED = {
     ("formal/Proofs/elf/Elf/X64/Sym/Tactic.lean", "runParserCategory"):
         "parses the symbolic executor command's own term, reprinted, as a term: never a command or an option",
     ("formal/Proofs/elf/Elf/X64/Sym/Tactic.lean", "addDecl"):
-        "adds safe literal definitions for `sym_part` and theorems by `Eq.refl`, checked by the kernel",
+        "adds safe literal definitions for `sym_part` and theorems by `heavyEqProof`, checked by the kernel",
+    ("formal/Proofs/elf/Elf/X64/Sym/Tactic.lean", "heavyEqProof"):
+        "`sym_block` and `sym_part` prove their equation in the mode of the heavy checks",
+    ("formal/Proofs/elf/Elf/X64/Sym/Tactic.lean", "nativeDecideProof"):
+        "named in the module's docstring",
     ("formal/Proofs/elf/Elf/X64/Sym/WalkCmd.lean", "#eval"):
         "`sym_walk` expands to an `#eval` of `addWalkThm`, from its own quotation",
     ("formal/Proofs/elf/Elf/X64/Sym/WalkCmd.lean", "runParserCategory"):
         "parses `sym_walk`'s own term, reprinted, as a term: never a command or an option",
     ("formal/Proofs/elf/Elf/X64/Sym/WalkCmd.lean", "addDecl"):
-        "adds safe literal definitions of the walk's states and a theorem by `Eq.refl`, checked by the kernel",
+        "adds safe literal definitions of the walk's states and a theorem by `heavyEqProof` (`sym_walk`) or "
+        "`Eq.refl` (`sym_walk_shared`), checked by the kernel",
+    ("formal/Proofs/elf/Elf/X64/Sym/WalkCmd.lean", "heavyEqProof"):
+        "`sym_walk` proves its equation in the mode of the heavy checks",
+    ("formal/Proofs/elf/Elf/X64/Sym/WalkCmd.lean", "nativeDecideProof"):
+        "named in the module's docstring",
     ("formal/Proofs/elf/Elf/X64/Sym/WalkCmd.lean", "unsafe"):
         "`sym_walk_shared` builds the states' terms with a memo keyed by the values' addresses (`ptrAddrUnsafe`); "
         "it only shares the term's subterms, which the kernel checks by `Eq.refl`",
@@ -209,7 +242,11 @@ ALLOWED = {
     ("formal/Proofs/elf/Elf/Arm/Sym/Tactic.lean", "runParserCategory"):
         "parses `sym_block`'s own term, reprinted, as a term: never a command or an option",
     ("formal/Proofs/elf/Elf/Arm/Sym/Tactic.lean", "addDecl"):
-        "`sym_block` adds a theorem by `Eq.refl`, checked by the kernel",
+        "`sym_block` adds a theorem by `heavyEqProof`, checked by the kernel",
+    ("formal/Proofs/elf/Elf/Arm/Sym/Tactic.lean", "heavyEqProof"):
+        "`sym_block` proves its equation in the mode of the heavy checks",
+    ("formal/Proofs/elf/Elf/Arm/Sym/Tactic.lean", "nativeDecideProof"):
+        "named in the module's docstring",
     ("formal/Bridge/RustcIngest/Command.lean", "elabCommand"):
         "elaborates the modules that `Bridge.RustcIngest.Core` writes from the pinned assembly, whose only option "
         "is `Elab.async`",
@@ -224,6 +261,37 @@ PINNED = {
 }
 if not PINNED.keys() <= ALLOWED.keys():
     raise SystemExit(f"escape-scan.py: pinned with no reason in ALLOWED: {sorted(PINNED.keys() - ALLOWED.keys())}")
+
+# `unsafe` and `implemented_by` allowed by file and declaration (names as written in the declaration line, so
+# `Rec.mapCached` is not `mapCached`), with the reason. Any other declaration of the file with the word is a hit; a
+# mention in a comment is not. The compiled code of these declarations is no part of any proof: the `cli` files
+# are executables, and the `RealRun` caches are read by `implemented_by` in compiled code only.
+CLI = "formal/Proofs/lean_prover_asm/cli/"
+REALRUN = "formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Runtime/RealRun/"
+DECLS = {
+    (CLI + "CheckHash.lean", "unsafe"): ({"main"}, "an executable's `main`"),
+    (CLI + "Depends.lean", "unsafe"): ({"main"}, "an executable's `main`"),
+    (CLI + "Premises.lean", "unsafe"): ({"main", "run", "fetch"}, "an executable that reads the environment"),
+    (REALRUN + "Cache.lean", "unsafe"): ({"cached"}, "keeps the last result of a function, for compiled code"),
+    (REALRUN + "Cache.lean", "implemented_by"): (set(), "named in the docstring only: no declaration"),
+    (REALRUN + "Code.lean", "unsafe"): ({"Rec.mapCached"}, "the compiled code of `Rec.labelMap`"),
+    (REALRUN + "Code.lean", "implemented_by"): ({"Rec.labelMap"}, "compiled code only: the same value, kept"),
+    (REALRUN + "Fast.lean", "unsafe"): ({"tableCached"}, "the compiled code of `labelTable`"),
+    (REALRUN + "Fast.lean", "implemented_by"): ({"labelTable"}, "compiled code only: the same value, kept"),
+}
+DECL_LINE = {
+    "unsafe": r"\s*(?:@\[[^\]]*\]\s*)?(?:(?:private|protected)\s+)*unsafe\s+def\s+({})(?![\w.'!?])",
+    "implemented_by": r"\s*@\[implemented_by\s+[\w.]+\]\s*def\s+({})(?![\w.'!?])",
+}
+
+# The modules whose compiled-only caches (above) must never be in a proof's way: a module that imports one, directly
+# or through others, holds none of `REALRUN_BANNED` in its code, and no file outside `RealRun` and `cli` imports one
+# directly.
+GUARDED = tuple(REALRUN + f for f in ("Cache.lean", "Code.lean", "Fast.lean"))
+REALRUN_BANNED = re.compile(
+    r"(?<![^\W\d])(?:heavy_decide|native_decide|nativeEqTrue|nativeDecideProof|heavyEqProof|sym_walk\w*|sym_part|"
+    r"sym_block)\b|\+native\b|(?:\bnative\b|«native»)\s*:=")
+IMPORT = re.compile(r"^[ \t]*(?:(?:public|meta|private)[ \t]+)*import[ \t]+(?:all[ \t]+)?([^\s]+)", re.M)
 
 # The characters that Lean and these scans can read differently (see the docstring): the categories `Cc` but the
 # newline, `Cf`, `Zs` but ` `, `Zl` and `Zp` of Unicode 15, and the invisible fillers.
@@ -329,6 +397,15 @@ def read_lean(path: str, reader: str = "Lean") -> tuple[str, list[str]]:
     return text, hits
 
 
+def decl_line(word: str, names: set[str], line: str) -> bool:
+    """Whether `line` is the declaration of one of `names` that holds `word`, and holds it once."""
+    if not names:
+        return False
+    pattern = DECL_LINE[word].format("|".join(re.escape(n) for n in sorted(names)))
+    return (re.match(pattern, line) is not None
+            and len(re.findall(START + re.escape(word) + r"\b", line)) == 1)
+
+
 def scan(path: str, top: str = "") -> list[str]:
     """The escapes in `path`; `top` is the repository's root, which `ALLOWED`'s paths start from."""
     text, hits = read_lean(path)
@@ -336,6 +413,7 @@ def scan(path: str, top: str = "") -> list[str]:
     rel = os.path.relpath(os.path.realpath(path), top).replace(os.sep, "/") if top else ""
     allowed = {w for f, w in ALLOWED if rel == f}
     pinned = {w: n for (f, w), n in PINNED.items() if rel == f}
+    decls = {w: d for (f, w), d in DECLS.items() if rel == f}
     counts: dict[str, int] = {}
     seen = set()
     # A match in the stripped text is a match in the raw text at the same place: blanking changes only
@@ -345,7 +423,7 @@ def scan(path: str, top: str = "") -> list[str]:
     # once stripped.
     # A pinned word counts where it is code: `strip_comments` keeps each character's place, so the match's
     # span holds the word in the stripped text exactly when it is outside a comment.
-    stripped = strip_comments(text) if pinned or CODE_PATTERN.search(text) else ""
+    stripped = strip_comments(text) if pinned or decls or CODE_PATTERN.search(text) else ""
     for pattern, source in ((RAW_PATTERN, text), (CODE_PATTERN, stripped)):
         for m in pattern.finditer(source):
             k = text.count("\n", 0, m.start())
@@ -358,6 +436,8 @@ def scan(path: str, top: str = "") -> list[str]:
                     seen.add(k)
                     hits.append(f"{path}:{k + 1}: `{w}` beyond its {pinned[w]} reviewed occurrences: "
                                 f"{original[k].strip()}")
+                continue
+            if w in decls and source is text and (stripped[m.start():m.end()] != w or decl_line(w, decls[w][0], original[k])):
                 continue
             if w not in allowed and k not in seen:
                 seen.add(k)
@@ -398,6 +478,84 @@ def tracked_hits(path: str) -> list[str]:
     return hits
 
 
+def module_names(top: str, files: list[str]) -> dict[str, list[str]]:
+    """The modules of the Lake projects under `top`/formal: module name to the files that hold it (paths from `top`).
+    A project is a directory with a `lakefile.toml` or `lakefile.lean`; its files' module names start at it, or at
+    its `cli` directory (`srcDir = "cli"`)."""
+    projects = {os.path.dirname(f) for f in files if os.path.basename(f) in ("lakefile.toml", "lakefile.lean")}
+    names: dict[str, list[str]] = {}
+    for f in files:
+        if not f.endswith(".lean"):
+            continue
+        d = os.path.dirname(f)
+        while True:
+            if d in projects:
+                rel = f[len(d) + 1:-5] if d else f[:-5]
+                mods = [rel.replace("/", ".")]
+                if rel.startswith("cli/"):
+                    mods.append(rel[4:].replace("/", "."))
+                for mod in mods:
+                    names.setdefault(mod, []).append(f)
+            if not d:
+                break
+            d = os.path.dirname(d)
+    return names
+
+
+def realrun_hits(top: str, dirs: list[str]) -> list[str]:
+    """The hits of the import-graph rule (`GUARDED`) in the files under `dirs`: a file that imports a guarded module
+    outside `RealRun` and `cli`, and a module that imports one, directly or through others, with a word of
+    `REALRUN_BANNED` in its code. The graph is that of all of `formal/`."""
+    root = os.path.join(top, "formal")
+    if not os.path.isdir(root):
+        return []
+    tracked = [f for f in git(top, "ls-files", "-z", "--", "formal").split("\0") if f]
+    names = module_names(top, tracked)
+    imports: dict[str, list[str]] = {}
+    importers: dict[str, set[str]] = {}
+    for f in tracked:
+        if not f.endswith(".lean"):
+            continue
+        p = os.path.join(top, f)
+        if not os.path.isfile(p):
+            continue
+        with open(p, "rb") as fh:
+            data = fh.read().decode("utf-8", errors="replace")
+        for m in IMPORT.finditer(data):
+            for g in names.get(m.group(1).strip("«»"), []):
+                imports.setdefault(f, []).append(g)
+                importers.setdefault(g, set()).add(f)
+    scanned = [os.path.realpath(d) for d in dirs]
+
+    def in_scope(f: str) -> bool:
+        p = os.path.realpath(os.path.join(top, f))
+        return any(p == d or p.startswith(d + os.sep) for d in scanned)
+
+    hits = []
+    for g in GUARDED:
+        for f in sorted(importers.get(g, ())):
+            if in_scope(f) and not (("/RealRun/" in f) or f.startswith(CLI)):
+                hits.append(f"{os.path.join(top, f)}:1: imports `{g}`, which only `RealRun` and `cli` may")
+    behind, todo = set(), list(GUARDED)
+    while todo:
+        g = todo.pop()
+        for f in importers.get(g, ()):
+            if f not in behind:
+                behind.add(f)
+                todo.append(f)
+    for f in sorted(behind | set(GUARDED)):
+        if not in_scope(f):
+            continue
+        text, _ = read_lean(os.path.join(top, f))
+        code = strip_comments(text)
+        for m in REALRUN_BANNED.finditer(code):
+            k = code.count("\n", 0, m.start())
+            hits.append(f"{os.path.join(top, f)}:{k + 1}: `{m.group(0)}` in a module behind `RealRun`'s compiled-only "
+                        f"caches: {text.split(chr(10))[k].strip()}")
+            break
+    return hits
+
+
 def main(dirs: list[str]) -> int:
     if not dirs:
         print(__doc__, file=sys.stderr)
@@ -423,6 +581,9 @@ def main(dirs: list[str]) -> int:
                 results = list(pool.map(scan, paths, itertools.repeat(top), chunksize=16))
         for r in results:
             hits += r
+    tops = {os.path.realpath(git(d, "rev-parse", "--show-toplevel").strip()) for d in dirs}
+    for top in sorted(tops):
+        hits += realrun_hits(top, [d for d in dirs if os.path.realpath(git(d, "rev-parse", "--show-toplevel").strip()) == top])
     for h in hits:
         print(h)
     if hits:

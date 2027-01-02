@@ -30,7 +30,7 @@ def unwrittenLabel : Label := ".Lanon.fa7bb112913a791c48da4d7d7df50f96.178"
 def poolBytes : List UInt8 := List.replicate 8 0 ++ List.replicate 8 0xFF
 
 /-- The rodata constants `over` and `link` read: the two lookups and `Cell::UNWRITTEN`. -/
-def poolRegions [Kraken.Labels] : List Region :=
+def poolRegions [Host] : List Region :=
   [(addrOf overPoolLabel, 16), (addrOf linkPoolLabel, 16), (addrOf unwrittenLabel, 32)]
 
 /-- The cache insert's constant pool, `.LCPI530_0` (`.zero 8; .quad -1`), its `vmovdqa` of
@@ -66,12 +66,12 @@ def segConsts : List (Label × List UInt8) :=
     (overRehashPoolLabel, List.replicate 16 HashTable.ctrlDeleted)]
 
 /-- The pools' regions: over's and link's, the cache insert's, `walk::<Segment>`'s own. -/
-def segPoolRegions [Kraken.Labels] : List Region :=
+def segPoolRegions [Host] : List Region :=
   poolRegions ++ HashTable.poolRegions cachePools ++ HashTable.poolRegions segConsts
 
 /-- **The read-only data a call on the segment reads and `ConstsOffTable` leaves out**: `TABLE`'s
 closure's vtable word, the pools (`segPoolRegions`). -/
-def walkRo [Kraken.Labels] : List Region := (addrOf vtableLabel + 32#64, 8) :: segPoolRegions
+def walkRo [Host] : List Region := (addrOf vtableLabel + 32#64, 8) :: segPoolRegions
 
 end
 

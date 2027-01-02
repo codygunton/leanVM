@@ -32,7 +32,7 @@ open ProverX64V3Clmul.Hints (GPowHdr TableMem DlogTableAt)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The call's context from the end of the setup on**: runtime `σ1`, memory `d1`, the call's blocks `lv`, `TABLE` at `tb`, the pool at `P`. -/
 abbrev coldCtx (c : Ctx) (P : PoolPlace) (σ1 : RtState) (l : Nat → BitVec 64 × Nat) (lv : List Region) (tb : Option GPowHdr) (d1 : DataMem) : Ctx :=
@@ -84,7 +84,7 @@ variable [Host] {I : Image} {c : Ctx} {P : PoolPlace} {σ σ1 : RtState} {p wp :
 
 omit [Host] in
 /-- What the setup writes of the program's bytes is in its objects. -/
-theorem setupW_obj [Kraken.Labels] {tls : BitVec 64} {T : Nat} (h : SetupW tls T q) : ∃ o ∈ setupObjs, InRange (o.at tls).1 (o.at tls).2 q := by
+theorem setupW_obj [Host] {tls : BitVec 64} {T : Nat} (h : SetupW tls T q) : ∃ o ∈ setupObjs, InRange (o.at tls).1 (o.at tls).2 q := by
   rcases h with (h | ⟨-, h⟩) | h
   · exact ⟨_, pool_obj, h⟩
   · obtain ⟨o, ho, hin⟩ := inStatics_objs (spawnStatics_eq (tb := tls) ▸ h)

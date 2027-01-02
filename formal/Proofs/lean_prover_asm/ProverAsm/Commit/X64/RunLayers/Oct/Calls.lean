@@ -51,14 +51,14 @@ def rowOffB (x n : BitVec 64) : BitVec 64 :=
       (if !(CmpOp.apply .ult .W64 x (BitVec.ofNat 64 1)) then BinOp.apply .sub .W64 x (BitVec.ofNat 64 1)
         else BitVec.ofNat 64 0) x) (BitVec.ofNat 64 1))
 
-theorem eval_rowOff_i [Kraken.Labels] (E : Env) :
+theorem eval_rowOff_i [Host] (E : Env) :
     (rowOffS iS).eval E = rowOffB (iB (nS.eval E) (layS.eval E)) (nS.eval E) := rfl
-theorem eval_rowOff_i' [Kraken.Labels] (E : Env) :
+theorem eval_rowOff_i' [Host] (E : Env) :
     (rowOffS i'S).eval E = rowOffB (i'B (nS.eval E) (layS.eval E)) (nS.eval E) := rfl
-theorem eval_len_i [Kraken.Labels] (E : Env) :
+theorem eval_len_i [Host] (E : Env) :
     (Sym.bin .sub .W64 nS iS).eval E = BinOp.apply .sub .W64 (nS.eval E) (iB (nS.eval E) (layS.eval E)) :=
   rfl
-theorem eval_len_i' [Kraken.Labels] (E : Env) :
+theorem eval_len_i' [Host] (E : Env) :
     (Sym.bin .sub .W64 nS i'S).eval E =
       BinOp.apply .sub .W64 (nS.eval E) (i'B (nS.eval E) (layS.eval E)) := rfl
 

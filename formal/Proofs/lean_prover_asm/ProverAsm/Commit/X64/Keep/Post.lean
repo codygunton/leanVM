@@ -35,7 +35,7 @@ set_option Elab.async false
 section
 
 /-- **A word a leaf wrote** whose value is `v`: a `usize`. -/
-theorem usize_sym [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m) {r : Nat}
+theorem usize_sym [Host] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m) {r : Nat}
     {b : BitVec 64} {n o v : Nat} {x : Sym} (hb : env.regions[r]? = some (b, n)) (ho : o + 8 ≤ n)
     (hw : ∀ t < 8, findWrite r (o + t) Sy.mem = some (x, t)) (hx : x.eval env = BitVec.ofNat 64 v)
     (hv : v < 2 ^ 64) : UsizeAt m.dmem (b + BitVec.ofNat 64 o) v := by
@@ -43,7 +43,7 @@ theorem usize_sym [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (h
   rwa [hx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hv] at this
 
 /-- **A byte a leaf copied** word by word from region `rs`, data memory at the cut. -/
-theorem byte_copy [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
+theorem byte_copy [Host] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
     {b : BitVec 64} {n o rs os : Nat} (hb : env.regions[0]? = some (b, n)) (ho : o + 8 ≤ n)
     (hw : ∀ t < 8, findWrite 0 (o + t) Sy.mem = some (.load rs os 8, t)) {t : Nat} (ht : t < 8)
     (hs : (env.mem0.get? (env.base rs + BitVec.ofNat 64 (os + t))).isSome) :
@@ -161,7 +161,7 @@ theorem nttEvals_pos {dim : Nat} (h : 0 < dim) : 0 < (nttEvals dim).length := by
 end
 
 /-- **A result's word a leaf wrote**, `j` bytes into the frame slot `o` (region 0 the frame from `fragBase`). -/
-theorem usize_out [Kraken.Labels] {env : Env} {Sy : SState} {m m0 : MachineData} (hm : Match env Sy m)
+theorem usize_out [Host] {env : Env} {Sy : SState} {m m0 : MachineData} (hm : Match env Sy m)
     (h0 : env.regions[0]? = some (Fragment.fragBase m0, 2888 + 8)) {o j v : Nat} {x : Sym}
     (hw : ∀ t < 8, findWrite 0 (o + 8 + j + t) Sy.mem = some (x, t)) (ho : o + j + 16 ≤ 2896)
     (hx : x.eval env = BitVec.ofNat 64 v) (hv : v < 2 ^ 64) : UsizeAt m.dmem (off (frameAt m0 o) j) v := by
@@ -171,7 +171,7 @@ theorem usize_out [Kraken.Labels] {env : Env} {Sy : SState} {m m0 : MachineData}
 /-! ## The blocks handed out -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {msg : List K} {m0 : MachineData}
 
 /-- **A block handed out along the fragment is fresh** at the end: its bytes were the runtime's or unmapped at the
@@ -232,6 +232,10 @@ def CodewordPost (S : Nat) (σ0 σ : RtState) (m0 : MachineData) (msg : List K) 
       (laneMsg msg (nLanesOf m0) (rwOf m0) (2 ^ (proveCommitLoc.logN m0 - 6))) msg ∧
     ∀ b ∈ (CodewordBuf d.dmem (frameAt m0 2720)).toList, ∃ n, b.2 ≤ n ∧ Fresh S σ0 σ m0 d b.1 n
 
+/-- The codeword at `2720` has the plan of its commitment for `T` threads. -/
+def BackingK (T : Nat) (m0 : MachineData) (d : DataMem) : Prop :=
+  Deployment.C4.Target.L0RowsBacking d (frameAt m0 2720) T (codeLogOf m0) (proveCommitLoc.rate m0) (rwOf m0) (nLanesOf m0)
+
 /-- **The root at `2688`**: the tree's last node, copied from region 4 (`RootG`). -/
 theorem root_post (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {X : Bool → Nat → RtState →
     (Nat → BitVec 64 × Nat) → MachineData → Prop} {A : Cut2} (hArs : A.rs = rsL ++ [(59, 32)])
@@ -286,7 +290,7 @@ theorem root_post (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
   exact hsrc
 
 /-- **The stop**, from the root's load `A` (`cY`, `cY2`) by a walk that copies the results (`wY`, `wY2`): the facts
-at the cut and the copies give `CommitEnd`, the codeword's clauses `hcw` given from its words `ws`: its block, if it
+at the cut and the copies give `CommitEnd`, the codeword's plan and clauses `hcw` given from its words `ws`: its block, if it
 keeps one, is the window's buffer, and the tree's nodes do not start in it. -/
 theorem post_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
     {X : Bool → Nat → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop} (hX : XKeep σ0 m0 X) {A : Cut2}
@@ -299,9 +303,9 @@ theorem post_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
     (rbp : Sy.reg .rbp = some (.var 28)) (r13 : Sy.reg .r13 = some (.var 22))
     (r14 : Sy.reg .r14 = some (.var 24)) {ws : List (Nat × Sym)} (hws : WordsIs Sy (outW ++ ws) = true)
     (hun : Untouched Sy [128, 168] = true) (hwr : writesWithin Sy limY = true)
-    (hcw : ∀ deferred deep maxG σ lines, PlanG m0 (g 38).toNat g deferred deep maxG →
+    (hcw : ∀ deferred deep maxG σ lines, PlanG T m0 (g 38).toNat g deferred deep maxG →
       DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 s.data → X deferred deep σ lines s.data →
-      CodewordPost S σ0 σ m0 msg s.data ∧ ∀ b ∈ codewordBlock s.data.dmem (frameAt m0 2720),
+      BackingK T m0 s.data.dmem ∧ CodewordPost S σ0 σ m0 msg s.data ∧ ∀ b ∈ codewordBlock s.data.dmem (frameAt m0 2720),
         FreshK σ0 σ m0 b s.data ∧ OffLines T lines b ∧ b = (g 42, 8 * winWords m0 (g 38).toNat) ∧ TreeOff g [b]) :
     CommitEnd rt S σ0 T pool wp cell sc msg m0 s.data := by
   have hrs : A.rs[0]? = some (17, 2888 + 8) := by rw [hArs]; rfl
@@ -344,7 +348,7 @@ theorem post_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
   have hN1 : 1 ≤ codeLogOf m0 := by unfold codeLogOf; omega
   have hcN : ∀ {t : CutTree}, t.cut = cutOf (codeLogOf m0) → t.cut ≤ codeLogOf m0 := fun hc => by
     rw [hc]; unfold cutOf; split <;> omega
-  obtain ⟨⟨hcw1, hcw2⟩, hcw3⟩ := hcw deferred deep maxG σ lines hpl hrt hx
+  obtain ⟨hbk, ⟨hcw1, hcw2⟩, hcw3⟩ := hcw deferred deep maxG σ lines hpl hrt hx
   have hle' : 32 * (cutNodes (codeLogOf m0) (cutOf (codeLogOf m0))
       (committedWord (proveCommitLoc.logN m0) (proveCommitLoc.rate m0) msg)).length ≤ n := by
     rw [← htc, ← ProverAsm.Contract.Commit.Equiv.cutTreeNodes_eq t _ _ htN (hcN htc) htn]
@@ -363,7 +367,8 @@ theorem post_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
     exact (ProverAsm.Bus.X64.wordAt_of_usizeAt (C (src := 240) (n := 40) (dst := 2840) (j := 0) (by decide) (by decide)
       (by decide) (by decide) (by decide) (by rw [off_zero]; exact hcnp))).2
   refine ⟨σ, lines, ev, tb, g 57, ⟨?rsp, ?regs, ?slots, ⟨lines, hrt⟩, hA.kept.off.trans_kept hk, ?same, ?root, ?ntt,
-    ?fev, ?ftb, by rw [← hlen]; exact hcw1, hcw2, ?rw, ?tree, ⟨n, hle', hfd⟩⟩, hrt, ?made, ?apart, hho⟩
+    ?fev, ?ftb, by rw [← hlen]; exact hcw1, hcw2, ?rw, ?tree, ⟨n, hle', hfd⟩⟩, hrt, ?made, ?apart, hho,
+    by unfold Deployment.C4.Target.DataBacking; rw [← hlen]; exact hbk⟩
   case made =>
     intro b hb hb0
     unfold dataBlocks at hb
@@ -501,7 +506,7 @@ theorem post_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
 theorem plan_post (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {env : Env} {Sy : SState}
     {m : MachineData} (hm : Match env Sy m) (h0 : env.regions[0]? = some (Fragment.fragBase m0, 2888 + 8))
     {ws : List (Nat × Sym)} (hws : WordsIs Sy (outW ++ ws) = true) {g : Nat → BitVec 64} (hg : ∀ j, env.vars j = g j)
-    {b deep maxG : Nat} {deferred : Bool} (hpl : PlanG m0 b g deferred deep maxG) :
+    {b deep maxG : Nat} {deferred : Bool} (hpl : PlanG T m0 b g deferred deep maxG) :
     UsizeAt m.dmem (off (frameAt m0 2720) 8) (codeLogOf m0) ∧ UsizeAt m.dmem (off (frameAt m0 2720) 16) (rwOf m0) ∧
       UsizeAt m.dmem (off (frameAt m0 2720) 24) (proveCommitLoc.rate m0) ∧
       UsizeAt m.dmem (off (frameAt m0 2720) 32) deep ∧ UsizeAt m.dmem (off (frameAt m0 2720) 40) (g 56).toNat := by
@@ -517,6 +522,20 @@ theorem plan_post (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
     usize_out hm h0 (x := .var 56) (W (by decide)) (by decide)
       ((hg 56).trans (by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq])) (g 56).isLt⟩
 
+omit [Host] in
+/-- The plan's numbers are the exact ones, by `plan_post`'s words. -/
+theorem plan_exact {g : Nat → BitVec 64} {b deep maxG : Nat} {deferred : Bool} (hpl : PlanG T m0 b g deferred deep maxG) :
+    deep = planDeepStart T (codeLogOf m0) (rwOf m0) (proveCommitLoc.rate m0) ∧
+      (g 56).toNat = planFit (2 ^ 17) (rwOf m0) := by
+  obtain ⟨-, -, -, -, h56, -, -, -, -, h1, h2⟩ := hpl
+  refine ⟨h1, ?_⟩
+  have h3 : planFit (2 ^ 17) (rwOf m0) < 2 ^ 64 := by
+    unfold planFit
+    have := Nat.log2_le_self (max (2 ^ 17 / rwOf m0) 2)
+    have := Nat.div_le_self (2 ^ 17) (rwOf m0)
+    omega
+  rw [h56, h2, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h3]
+
 /-- The lanes of the window of the whole domain are `CommitPost`'s. -/
 theorem lane_whole (m0 : MachineData) (msg : List K) (buf : BitVec 64) :
     (keepArgs m0 msg 0 1 buf).lane = laneMsg msg (nLanesOf m0) (rwOf m0) (2 ^ (proveCommitLoc.logN m0 - 6)) := by
@@ -530,12 +549,13 @@ theorem codeword_kept (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
     (hws : WordsIs Sy (outW ++ keptOutW) = true) {g : Nat → BitVec 64} (hg : ∀ j, env.vars j = g j)
     (h43 : g 43 = BitVec.ofNat 64 (winWords m0 (g 38).toNat)) {σ : RtState} {lines : Nat → BitVec 64 × Nat}
     (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 m) {deferred : Bool} {deep maxG : Nat}
-    (hpl : PlanG m0 (g 38).toNat g deferred deep maxG) (hx : XC σ0 T m0 msg g deferred deep σ lines m) :
-    CodewordPost S σ0 σ m0 msg m ∧ ∀ b ∈ codewordBlock m.dmem (frameAt m0 2720),
+    (hpl : PlanG T m0 (g 38).toNat g deferred deep maxG) (hx : XC σ0 T m0 msg g deferred deep σ lines m) :
+    BackingK T m0 m.dmem ∧ CodewordPost S σ0 σ m0 msg m ∧ ∀ b ∈ codewordBlock m.dmem (frameAt m0 2720),
       FreshK σ0 σ m0 b m ∧ OffLines T lines b ∧ b = (g 42, 8 * winWords m0 (g 38).toNat) ∧ TreeOff g [b] := by
   obtain ⟨-, h57, -, hrw8, hrw64, -, -⟩ := plan_vals h
   obtain ⟨h38, h50, hrows, hfb, hlb, hto, hal, hnz⟩ := hx
   obtain ⟨u8, u16, u24, u32, u40⟩ := plan_post h hm h0 hws hg hpl
+  have hex := plan_exact hpl
   obtain ⟨-, -, -, -, -, hsd, hdN, -⟩ := hpl
   have W : ∀ {o : Nat} {x : Sym}, (o, x) ∈ outW ++ keptOutW → ∀ t < 8, findWrite 0 (o + t) Sy.mem = some (x, t) :=
     fun hw => WordsIs.get hws hw
@@ -584,7 +604,10 @@ theorem codeword_kept (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
     unfold codewordBlock
     rw [w0, ite_eq_right hne, (ProverAsm.Bus.X64.wordAt_of_usizeAt u56).2, (ProverAsm.Bus.X64.wordAt_of_usizeAt u48).2,
       BitVec.ofNat_toNat, BitVec.setWidth_eq, hW]
-  refine ⟨⟨⟨u8, u16, u24, deep, (g 56).toNat, u32, u40, hsd, hdN, ?_⟩, fun b hb => ?_⟩, fun b hb => ?_⟩
+  refine ⟨⟨hex.1 ▸ u32, hex.2 ▸ u40, ?_⟩, ⟨⟨u8, u16, u24, deep, (g 56).toNat, u32, u40, hsd, hdN, ?_⟩, fun b hb => ?_⟩, fun b hb => ?_⟩
+  · cases deferred
+    · exact .inl htag
+    · exact .inr (.inl ⟨htag, u64⟩)
   · cases deferred with
     | false =>
       rw [ite_eq_right (show ¬(false = true) by decide)] at htag
@@ -616,15 +639,17 @@ theorem codeword_kept (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
     rw [List.mem_singleton.mp hb]
     exact ⟨hfb, hlb, rfl, hto⟩
 
-/-- **The codeword keeping nothing** at `2720`: the tag `2`, the plan, and `n_lanes`. -/
+/-- **The codeword keeping nothing** at `2720`: the tag `2`, the plan, which rebuilds the rows, and `n_lanes`. -/
 theorem codeword_nothing (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {env : Env}
     {Sy : SState} {m : MachineData} (hm : Match env Sy m)
     (h0 : env.regions[0]? = some (Fragment.fragBase m0, 2888 + 8)) (hws : WordsIs Sy (outW ++ nothingOutW) = true)
     {g : Nat → BitVec 64} (hg : ∀ j, env.vars j = g j) (hG : GhostN m0 g) {σ : RtState} {b : Nat} {deferred : Bool}
-    {deep maxG : Nat} (hpl : PlanG m0 b g deferred deep maxG) : CodewordPost S σ0 σ m0 msg m ∧
+    {deep maxG : Nat} (hpl : PlanG T m0 b g deferred deep maxG) (hreb : Rebuilds T m0) :
+      BackingK T m0 m.dmem ∧ CodewordPost S σ0 σ m0 msg m ∧
       codewordBlock m.dmem (frameAt m0 2720) = [] := by
   obtain ⟨-, -, -, -, -, hnl1, hnl64⟩ := start_vals h
   obtain ⟨u8, u16, u24, u32, u40⟩ := plan_post h hm h0 hws hg hpl
+  have hex := plan_exact hpl
   obtain ⟨-, -, -, -, -, hsd, hdN, -⟩ := hpl
   have W : ∀ {o : Nat} {x : Sym}, (o, x) ∈ outW ++ nothingOutW → ∀ t < 8, findWrite 0 (o + t) Sy.mem = some (x, t) :=
     fun hw => WordsIs.get hws hw
@@ -634,9 +659,10 @@ theorem codeword_nothing (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLo
   have hbuf : CodewordBuf m.dmem (frameAt m0 2720) = none := by
     unfold CodewordBuf
     rw [(ProverAsm.Bus.X64.wordAt_of_usizeAt htag).2, ite_eq_left rfl]
-  refine ⟨⟨⟨u8, u16, u24, deep, (g 56).toNat, u32, u40, hsd, hdN, .inr (.inr ⟨htag, nLanesOf m0,
-    usize_out hm h0 (x := .var 32) (W (by decide)) (by decide) ((hg 32).trans hG.2.2.1) (Nat.lt_of_le_of_lt hnl64 (by decide)),
-    fun t => by rw [lane_whole m0 msg 0 |>.symm]; rfl⟩)⟩, fun b hb => ?_⟩, ?_⟩
+  have hnl : UsizeAt m.dmem (off (frameAt m0 2720) 48) (nLanesOf m0) := usize_out hm h0 (x := .var 32) (W (by decide)) (by decide) ((hg 32).trans hG.2.2.1)
+    (Nat.lt_of_le_of_lt hnl64 (by decide))
+  refine ⟨⟨hex.1 ▸ u32, hex.2 ▸ u40, .inr (.inr ⟨htag, hnl, hreb⟩)⟩, ⟨⟨u8, u16, u24, deep, (g 56).toNat, u32, u40, hsd, hdN,
+    .inr (.inr ⟨htag, nLanesOf m0, hnl, fun t => by rw [lane_whole m0 msg 0 |>.symm]; rfl⟩)⟩, fun b hb => ?_⟩, ?_⟩
   swap
   · unfold codewordBlock
     rw [(ProverAsm.Bus.X64.wordAt_of_usizeAt htag).2, ite_eq_left rfl]
@@ -677,7 +703,7 @@ theorem cY2_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
       CommitEnd rt S σ0 T pool wp cell sc msg m0 s.data ∧ E s.data.df) st := by
   have hG := hA.p.1.1.1
   have hA' : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cY2
-      (fun g' d => PX rt S σ0 T pool wp cell sc m0 msg (fun _ _ _ _ _ => True) g' d ∧ RootG g') g st
+      (fun g' d => PX rt S σ0 T pool wp cell sc m0 msg (fun _ _ _ _ _ => Rebuilds T m0) g' d ∧ RootG g') g st
         (relK σ0 T sc m0) :=
     ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, hA.p.1⟩
   have h0 := Fragment.region0 hA (show cY2.rs[0]? = some (17, 2888 + 8) from rfl) st.data
@@ -686,9 +712,9 @@ theorem cY2_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
   replace hm : Match (cY2.envAt k g st.data) wY2.S0 s.data := hm
   replace hpc : s.pc = Host.addrOf (k + 3673) := hpc
   exact .done _ ⟨hpc, post_leaf h hS (fun _ _ _ _ _ _ hx _ _ => hx) rfl rfl (by decide) (by decide) hA' hm rsp rbp
-    r13 r14 hws hun hwr fun _ _ _ _ _ hpl _ _ =>
-      let ⟨h1, h2⟩ := codeword_nothing h hm h0 hws (fun _ => rfl) hG hpl
-      ⟨h1, fun b hb => by rw [h2] at hb; exact absurd hb List.not_mem_nil⟩,
+    r13 r14 hws hun hwr fun _ _ _ _ _ hpl _ hreb =>
+      let ⟨h0, h1, h2⟩ := codeword_nothing h hm h0 hws (fun _ => rfl) hG hpl hreb
+      ⟨h0, h1, fun b hb => by rw [h2] at hb; exact absurd hb List.not_mem_nil⟩,
     (show s.data.df = st.data.df from hm.df) ▸ hA.p.2⟩
 
 

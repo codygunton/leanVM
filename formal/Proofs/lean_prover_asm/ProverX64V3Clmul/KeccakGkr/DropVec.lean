@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.KeccakGkr.SlotDrop.Box
 public meta import ProverX64V3Clmul.KeccakGkr.SlotDrop.Box
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockVec
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockVec
+import ProverAsm.Heavy
 
 /-!
 # The drop of the reduction's slots, `Vec<Slot<(Box<SkipBlock>, Vec<[u64; 7]>)>>` (x86-64)
@@ -42,7 +43,7 @@ abbrev L : Lay where
   bufAt := [8]
 
 /-- **The drop's precondition**: `VecPre` for the blocks the slots free, and each slot's words. -/
-structure BoxVecPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (cap0 p lenBV : BitVec 64)
+structure BoxVecPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (cap0 p lenBV : BitVec 64)
     (nOut : Nat) (xs : Nat → BoxSlot) (m : MachineData) : Prop
     extends VecPre L rt S σ cap0 p lenBV nOut (fun i ↦ (xs i).blocks) m where
   slots : ∀ i < lenBV.toNat, (xs i).At m.dmem (sb L p i)
@@ -283,8 +284,6 @@ theorem drop_vec_spec (hp : Placed code k) (hfree : FreeSpec rt S) (σ : RtState
 
 end
 
-/-- info: 'ProverX64V3Clmul.KeccakGkr.DropVec.drop_vec_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms drop_vec_spec
+#guard_axioms drop_vec_spec
 
 end ProverX64V3Clmul.KeccakGkr.DropVec

@@ -91,7 +91,7 @@ theorem formatInner_specS (hp : FmtPlaced) (hmal : MallocSpec rt S0) (hre : Real
   fun σ _ _ _ m hm ↦
     letI : View := ⟨fun _ ↦ True, fun _ ↦ True, fun _ ↦ True, fun _ ↦ True, fun _ _ ↦ trivial, fun _ _ ↦ trivial,
       fun _ _ _ _ _ ↦ trivial⟩
-    haveI : TakesV (step1 Host.exe) := ⟨fun _ _ h ↦ Kraken.Effects.AllAcc.all h⟩
+    haveI : TakesV (step1 Host.exe) := ⟨fun _ _ h ↦ Kraken.Effects.AllAcc.step1 h⟩
     have hlib : LibV (step1 Host.exe) rt S0 σ.live :=
       { malloc := fun σ m h ↦ hmal σ m h.1
         realloc := fun σ n0 m h ↦ hre σ n0 m h.1

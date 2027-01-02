@@ -58,7 +58,7 @@ def Rel (c : Ctx) (a : Start) (s : LS) : Prop :=
       s.es ++ walkEmits c.plan c.prog c.stop s.ks s.mem s.r
 
 /-- **The walk's stops**: a failed allocation, or, where the model's walk fails and `W` holds, any allocation failure's entry. -/
-abbrev WStop [Kraken.Labels] (W : Prop) (c : Ctx) (a : Start) : MachineState → Prop :=
+abbrev WStop [Host] (W : Prop) (c : Ctx) (a : Start) : MachineState → Prop :=
   ProverX64V3Clmul.Runtime.FailStop ((∃ e, walk c.plan c.stop a.x0.2.2 a.x0.1 a.x0.2.1 = .error e) ∧ W)
 
 /-- The step limit `L` (`max(steps, MAX_STEPS)` from the entry) against the step count: the

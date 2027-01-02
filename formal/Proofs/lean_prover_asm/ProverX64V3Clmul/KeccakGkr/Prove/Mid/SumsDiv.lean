@@ -31,7 +31,7 @@ open ProverX64V3Clmul.KeccakGkr.WitnessProve
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **Bytes a walk wrote zero**: each of the `n` bytes from region `r`'s base, written by a `0`
 whose newest write starts on an `8`-byte boundary. -/
@@ -57,7 +57,7 @@ public section
 variable [Host] {k : Nat} {c : Call}
 
 omit [Host] in
-theorem c970_regions [Kraken.Labels] (g : Nat → BitVec 64) :
+theorem c970_regions [Host] (g : Nat → BitVec 64) :
     c970.regions g = c919.regions g ++ [(g 126, 48)] := by
   simp [Cut.regions, c970, c919, base, List.map_append]
 

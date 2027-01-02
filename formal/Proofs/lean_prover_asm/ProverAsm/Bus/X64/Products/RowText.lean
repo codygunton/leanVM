@@ -34,7 +34,7 @@ structure BusCalls [Host] (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) (of
   more : ProverAsm.Contract.Prove.PlacedCode.MorePlaced
   contracts : RuntimeContracts rt S0 Sw tb cell off
   df : ProverX64V3Clmul.DispKit.LibDf rt S0 tb off
-  worker : S0 + 68736 ≤ Sw
+  worker : S0 + 68848 ≤ Sw
 
 /-- The stack that `prove_balance` and all below it need, `S0` for the library. -/
 def busStack (S0 : Nat) : Nat := S0 + 73728
@@ -44,7 +44,7 @@ def busStack (S0 : Nat) : Nat := S0 + 73728
 /-- **What a cut inside a function keeps of the call entered at `m0`**, at a state `m` with the runtime at `σ'`, the scratches' `lines` and the heap blocks `own`. `freed`: the blocks that the call may take;
 `W`: what it may write besides what code that dispatches may write; `sp`: RSP there; `slots`: where the frame has the registers to restore. What was data memory still is, but for the runtime's and the freed
 blocks (`kept`: `free` may unmap its pages). A held block is not one that the caller keeps (`old`), and no worker's scratch line (`offLines`). -/
-structure BodyKept [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (freed W : List (BitVec 64 × Nat)) (sp : BitVec 64)
+structure BodyKept [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (freed W : List (BitVec 64 × Nat)) (sp : BitVec 64)
     (slots : List (Reg64 × BitVec 64)) (m0 : MachineData) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (own : List (BitVec 64 × Nat)) (m : MachineData) : Prop where
   rsp : rspOf m = sp
   df : m.df = false
@@ -61,7 +61,7 @@ structure BodyKept [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : 
 
 /-- **The function returned to its caller**: the registers it keeps; the runtime and the pool, which lost no block but those of `freed`; what may have changed; the result's blocks `own`. What was data memory still is, but for
 the runtime's and the freed blocks (`kept`). No block of the result is one that the caller keeps (`old`), and none is a worker's scratch line. A block that the function does not free is not excluded. -/
-structure Back [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (freed W : List (BitVec 64 × Nat)) (m0 : MachineData) (σ' : RtState)
+structure Back [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (freed W : List (BitVec 64 × Nat)) (m0 : MachineData) (σ' : RtState)
     (own : List (BitVec 64 × Nat)) (st : MachineState) : Prop where
   pc : st.pc = retOf m0
   rsp : rspOf st.data = rspOf m0 + 8#64
@@ -104,7 +104,8 @@ def rootOf (D : Nat) (P : Array E) : E := ((treeLayers D P).getD D #[]).getD 0 0
 /-- **The entry of `prove_products_with`**: the contract's precondition; the push and the pull tree have one root, which the code asserts; what the jobs read besides, the `tls_index` of `WORKER_ID` (four of
 the six trampolines read it) and their vtables, which are none of the bytes that a dispatch reads from the pool or that the pool's threads write (`vtablesOff`): a worker can start during any dispatch. The constants and that `tls_index` are in no worker's
 scratch, `IN_TASK` is none of the constants, and no constant meets a GOT slot (`constants`): a dispatch writes the scratches, and the code `IN_TASK`. `runs`: each run of ones
-ends in its tree. `small`: a tree has at most `2 ^ 56` leaves. Without these two a `Vec` of the function could double past `2 ^ 63` bytes, which is a panic. `Contract.Bus.Rows.ProductsCall` is the entry as the rows state it; `ProductsTwo.products_met` has a state with two threads for that one. -/
+ends in its tree. `small`: a tree has at most `2 ^ 56` leaves. Without these two a `Vec` of the function could double past `2 ^ 63` bytes, which is a panic. `constantsOff`: the constants
+and that `tls_index`, which the claims read while the pool runs, are none of those bytes either. `hole`: no byte of the hole is data memory, which a claim's run asks. `Contract.Bus.Rows.ProductsCall` is the entry as the rows state it; `ProductsTwo.products_met` has a state with two threads for that one. -/
 structure ProductsCall [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (g : ProductsArgs) (m : MachineData) : Prop where
   pre : ProductsPre rt S σ T pool wp cell sc g m
   tbs : sc.tbs 0 = tb
@@ -120,6 +121,8 @@ structure ProductsCall [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (
     ∀ r ∈ tableRegions productsRodata, GotApart r.1 r.2
   runs : ∀ t, ∀ r ∈ (g.leaves t).ones, r.2 ≤ 2 ^ g.D
   small : g.D ≤ 56
+  constantsOff : ∀ q, InRegions (tableRegions productsRodata ++ tlsIndexRegions [addrOf workerIdTlsIndexLabel]) q → ¬ (DispatchReads pool wp T cell m.dmem q ∨ WorkerMem σ wp T sc.tbs m.dmem q)
+  hole : HoleUnmapped m.dmem
 
 /-! ## The cuts -/
 
@@ -129,7 +132,7 @@ abbrev productsCode : List Directive := ProverX64V3Clmul.Bus.GkrProveProductsWit
 def gf (m0 : MachineData) (o : Nat) : BitVec 64 := areaAt m0 3072 o
 
 /-- **What a cut in `prove_products_with` keeps of the call `g` entered at `m0`** (`BodyKept`). The call takes the leaves' blocks and may take the proof's. -/
-abbrev ProductsKept [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (g : ProductsArgs) (m0 : MachineData) (σ' : RtState)
+abbrev ProductsKept [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (g : ProductsArgs) (m0 : MachineData) (σ' : RtState)
     (lines : Nat → BitVec 64 × Nat) (own : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
   BodyKept rt S σ T pool wp tb cell sc (g.taken ++ g.ps.proofBlock) (g.regions m0) (gf m0 0) (rbpSlots m0) m0 σ' lines own m
 

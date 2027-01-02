@@ -26,7 +26,7 @@ end
 
 public section
 
-theorem sa_eval [Kraken.Labels] (env : Env) :
+theorem sa_eval [Host] (env : Env) :
     sa.eval env = env.load 2 0 8 + env.regs .rax * BitVec.ofNat 64 384 := by
   simp only [sa, Sym.eval, BinOp.apply, low_W64, ext_W64, shiftCount]
   rw [show (BitVec.toNat (low Width.W8 (BitVec.ofNat 64 7)) &&& shiftMask Width.W64) = 7 by decide,

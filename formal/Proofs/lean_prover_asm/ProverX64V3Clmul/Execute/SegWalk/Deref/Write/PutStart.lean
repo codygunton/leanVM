@@ -64,7 +64,7 @@ def StartRegs (X : PCtx) (v32 : Nat) (regs : List (Reg64 × Sym)) : Prop :=
   regs = [] ∨ (regs = [(.rsi, .var 63)] ∧ reg X.d.m0 .rsi = BitVec.ofNat 64 v32)
 
 /-- At the entry: the kit's facts on the entry's machine. -/
-def PS [Kraken.Labels] (X : PCtx) : (Nat → BitVec 64) → MachineData → Prop :=
+def PS [Host] (X : PCtx) : (Nat → BitVec 64) → MachineData → Prop :=
   PF X frP X.d.s fun _ ↦ True
 
 end
@@ -210,7 +210,7 @@ theorem start_at (H : HFrame X.d) (S : StartAt X a3 v32) {P : PutIx} {regs : Lis
 
 omit [Host] in
 /-- `ensure`'s `used` from `a2`'s 8 bytes: as from the cell. -/
-theorem usedT_eq [Kraken.Labels] {env : Env} (hl : Low33 env 63) :
+theorem usedT_eq [Host] {env : Env} (hl : Low33 env 63) :
     (PutKit.usedT (.var 63)).eval env = (PutKit.usedT (.var 33)).eval env := by
   simp only [PutKit.usedT, PutKit.usedS, SBool.eval, Sym.eval, UnOp.apply, hl]
   rfl

@@ -31,7 +31,7 @@ open ProverAsm.Commit.X64.Finish (AtF)
 /-! ## The read bytes -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The regions a claim reads and does not write: `absorb`'s tables, the `call_mut` slot, the closure's environment
 word at
@@ -62,11 +62,11 @@ theorem mem_readTabs {m0 : MachineData} {q : BitVec 64} (hq : q ∈ readAddrs m0
     (q, [readByte m0 q]) ∈ readTabs m0 :=
   List.mem_map.mpr ⟨q, List.mem_dedup.mpr hq, rfl⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem inRange_one (q : BitVec 64) : InRange q 1 q := by
   unfold InRange; rw [BitVec.sub_self]; decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem add_sub_toNat (a : BitVec 64) {i : Nat} (hi : i < 2 ^ 64) : (a + BitVec.ofNat 64 i - a).toNat = i := by
   rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hi]
 
@@ -95,7 +95,7 @@ theorem inv_read (hI : MerkleInv p base units uptr N cut lh (readTabs m0) Arena 
     dsimp only at hap
     omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The invariant without the read bytes. -/
 theorem inv_nil {tabs : List (BitVec 64 × List UInt8)}
     (hI : MerkleInv p base units uptr N cut lh tabs Arena Free d) :
@@ -157,7 +157,7 @@ place.
 - `apart`: the tables and the slot are pairwise apart. Only `absorb`'s precondition asks it (`Regions` of `AbsorbPreW`);
   the job does not.
 - `errno`: the GOT slot of `__errno_location` does not wrap around. -/
-structure ReadImage (m0 : MachineData) : Prop where
+structure ReadImage [Kraken.Labels] (m0 : MachineData) : Prop where
   tab : ∀ t ∈ absorbTables, t.1 ≠ ProverAsm.Statement.Keccak.rcLabel →
     ProverAsm.Statement.TableDataAt m0.dmem t ∧ NoWrap (Kraken.label! t.1).toBitVec t.2.length ∧
       ∀ q, InRange (Kraken.label! t.1).toBitVec t.2.length q → ¬ InRange (frameAt m0 296) 8 q

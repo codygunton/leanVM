@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.KeccakGkr.Layer.Slot
 public import ProverX64V3Clmul.KeccakGkr.Skip.AssemblyClaim
 public import ProverX64V3Clmul.KeccakGkr.WitLayer.Spec
 public import ProverAsm.Runtime.X64.StageStop
+public import ProverAsm.Runtime.X64.CauseDispatch
 import ProverAsm.Heavy
 
 /-!
@@ -34,15 +35,15 @@ open ProverX64V3Clmul.KeccakGkr.SkipClmulSkipBlockClosure1 (code)
 def SkipEnv.noCell (E : SkipEnv) : SkipEnv := { E with cell := E.env }
 
 /-- The bytes that every claim reads, besides its worker's number and slot. -/
-abbrev SkipR [Kraken.Labels] (E : SkipEnv) (M : SkipModel) (V : WitLayer.WitV) : BitVec 64 → Prop :=
+abbrev SkipR [Host] (E : SkipEnv) (M : SkipModel) (V : WitLayer.WitV) : BitVec 64 → Prop :=
   SkipRd E.noCell M (WitLayer.WitFp E.wit V) fun _ ↦ False
 
 /-- **The job's bytes**: those and the slots' lines. -/
-abbrev SkipB [Kraken.Labels] (E : SkipEnv) (M : SkipModel) (V : WitLayer.WitV) : BitVec 64 → Prop :=
+abbrev SkipB [Host] (E : SkipEnv) (M : SkipModel) (V : WitLayer.WitV) : BitVec 64 → Prop :=
   SkipJ E.noCell M (WitLayer.WitFp E.wit V) fun _ ↦ False
 
 /-- The bytes that a claim reads, besides its worker's number. -/
-abbrev SkipRs [Kraken.Labels] (E : SkipEnv) (M : SkipModel) (V : WitLayer.WitV) (c : Claim) (q : BitVec 64) : Prop :=
+abbrev SkipRs [Host] (E : SkipEnv) (M : SkipModel) (V : WitLayer.WitV) (c : Claim) (q : BitVec 64) : Prop :=
   SkipR E M V q ∨ InRange (slotAddr E c.worker) 32 q
 
 /-- The state of a new slot: `SkipBlock::new`, and zero totals. -/
@@ -77,7 +78,7 @@ noncomputable def skipSlots [Kraken.Labels] (E : SkipEnv) (M : SkipModel) : Slot
 
 /-- **The job at the dispatch's start**, with `S` bytes of stack for a claim and `S'` for what it calls: the job's invariant, with the witness `V`; the slots are empty; each
 task's block is one that the witness has; the runtime's GOT slots are apart from each other and from the job's bytes. -/
-structure SkipIn [Kraken.Labels] (rt : Runtime) (S S' : Nat) (E : SkipEnv) (M : SkipModel) (V : WitLayer.WitV) (d : DataMem) : Prop where
+structure SkipIn [Host] (rt : Runtime) (S S' : Nat) (E : SkipEnv) (M : SkipModel) (V : WitLayer.WitV) (d : DataMem) : Prop where
   room : closure1Frame + S' ≤ S
   budget : rt.budget ≤ S'
   call : 16 ≤ S'
@@ -98,14 +99,14 @@ def SkipRuns : Prop := ∀ [Host] {k kL S S' : Nat} {rt : Runtime} {tbs : Nat �
       (fun _ _ _ ↦ True) N stop e
 
 /-- Where the job's bytes lie: mapped, off what the pool and the runtime own, and the slots not in what the dispatch keeps fixed. -/
-def SkipPlace [Kraken.Labels] (E : SkipEnv) (M : SkipModel) (V : WitLayer.WitV) (D : Disp) : Prop :=
+def SkipPlace [Host] (E : SkipEnv) (M : SkipModel) (V : WitLayer.WitV) (D : Disp) : Prop :=
   (∀ q, SkipB E M V q → (D.m.dmem.get? q).isSome ∧ ¬ scratch D.m (D.S + drainFrame) q ∧ ¬ D.Id q ∧ ¬ D.Barred q ∧ OffRt D.σ D.T D.tbs D.off D.lines q) ∧
     ∀ q, InRange E.slots (128 * M.T) q → ¬ D.Fixed q
 
 /-- **What the job leaves** in the memory `d` when the site's wait is over, for the dispatch `D`: there are claims `cs` that tile the tasks, so that worker `w`'s slot is
 empty if it ran none of them, and else holds the state after the tasks of its own, in their order. The full slots' blocks are live blocks in memory that the runtime could hand
 out at the dispatch's start; no two slots share one, and none is a worker's scratch line. -/
-def SkipLeft [Kraken.Labels] (E : SkipEnv) (M : SkipModel) (D : Disp) (d : DataMem) : Prop :=
+def SkipLeft [Host] (E : SkipEnv) (M : SkipModel) (D : Disp) (d : DataMem) : Prop :=
   ∃ cs γ, Tiles D.T 0 M.tasks cs ∧
     (∀ w < D.T, (skipSlots E M).I w (cs.filter (·.worker == w)) d ∧ ∀ b ∈ (skipSlots E M).H w d, b ∈ γ.rt.live ∧
       (∀ q, InRange b.1 b.2 q → RtMem D.σ D.T D.lines D.m.dmem q) ∧ (∀ w' < D.T, w' ≠ w → b ∉ (skipSlots E M).H w' d) ∧ ∀ w' < D.T, b ∉ lineTok (D.lines w')) ∧
@@ -154,12 +155,12 @@ theorem slotBlocks_eq (h : ∀ q, InRange (slotAddr E w) 32 q → d'.get? q = d.
   simp only [Place.blocks]
   rw [h1, h2, hw 0 (by decide), hw 1 (by decide), hw 2 (by decide)]
 
-theorem skipSlots_full [Kraken.Labels] (h : SlotFull d E w) : (skipSlots E M).H w d = (slotPlace d E w).blocks := ite_eq_left h
+theorem skipSlots_full [Host] (h : SlotFull d E w) : (skipSlots E M).H w d = (slotPlace d E w).blocks := ite_eq_left h
 
-theorem skipSlots_empty [Kraken.Labels] (h : ¬ SlotFull d E w) : (skipSlots E M).H w d = [] := ite_eq_right h
+theorem skipSlots_empty [Host] (h : ¬ SlotFull d E w) : (skipSlots E M).H w d = [] := ite_eq_right h
 
 /-- A word that a full slot's facts speak of, in a memory with the same line and blocks. -/
-theorem SlotHolds.congr [Kraken.Labels] {st : SkipBlock × (ℕ → ℕ → BitVec 64)} (h : SlotHolds E w st d) (hV : ∀ q, InRange (slotAddr E w) 32 q → d'.get? q = d.get? q)
+theorem SlotHolds.congr [Host] {st : SkipBlock × (ℕ → ℕ → BitVec 64)} (h : SlotHolds E w st d) (hV : ∀ q, InRange (slotAddr E w) 32 q → d'.get? q = d.get? q)
     (hb : ∀ q, InWords (slotPlace d E w).blocks q → d'.get? q = d.get? q) : SlotHolds E w st d' := by
   have box := fun q hq ↦ hb q ⟨_, mem_blocks_box _, hq⟩
   obtain ⟨e1, e2⟩ := slotBox_eq hV
@@ -184,7 +185,7 @@ theorem SlotHolds.congr [Kraken.Labels] {st : SkipBlock × (ℕ → ℕ → BitV
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S' : Nat} {E : SkipEnv} {M : SkipModel} {V : WitLayer.WitV} {d : DataMem}
+variable [Host] {rt : Runtime} {S S' : Nat} {E : SkipEnv} {M : SkipModel} {V : WitLayer.WitV} {d : DataMem}
 
 /-- The environment without the worker's cell reads fewer bytes. -/
 theorem SkipRd.ofNoCell {WitFp Keep : BitVec 64 → Prop} {p : BitVec 64} (h : SkipRd E.noCell M WitFp Keep p) : SkipRd E M WitFp Keep p := by
@@ -284,6 +285,22 @@ section
 variable [Host] {k kL S S' off : Nat} {rt : Runtime} {tbs : Nat → BitVec 64} {vt cell wp : BitVec 64} {σ : RtState}
   {lines : Nat → BitVec 64 × Nat} {o : MachineState} {m : MachineData} {slot priv : BitVec 64 → Prop} {out : Int64} {J₀ I stop : MachineState → Prop}
 
+/-- The job does not name the cause of a refused request. -/
+theorem SkipInv.because {E : SkipEnv} {M : SkipModel} {WI : DataMem → Prop} {WF Kp : BitVec 64 → Prop} {d : DataMem} (h : SkipInv E M WI WF Kp d) (short : Prop) : @SkipInv (Host.because short) E M WI WF Kp d := by
+  because_of h at short
+
+theorem SkipIn.because {E : SkipEnv} {M : SkipModel} {V : WitLayer.WitV} {e : DataMem} (h : SkipIn rt S S' E M V e) (short : Prop) : @SkipIn (Host.because short) rt S S' E M V e :=
+  @SkipIn.mk (Host.because short) _ _ _ _ _ _ _ h.room h.budget h.call (h.inv.because short) h.empty h.fit h.blocks h.has h.tls h.gotApart h.got
+
+/-- The claims' walk for each cause of a refused request. -/
+theorem skip_each (hruns : SkipRuns) (hp : Placed code k) (hpL : Placed WitnessLayer.code kL) (hst : ∀ s, SkipStop k s → stop s) {E : SkipEnv} {M : SkipModel} {V : WitLayer.WitV} {e : DataMem}
+    (h : SkipIn rt S S' E M V e) {J : Job} (hJ : J = skipJob E M vt) {K : Slots} (hK : K = skipSlots E M) {B : BitVec 64 → Prop} (hB : B = SkipB E M V) {R : Claim → BitVec 64 → Prop} (hR : R = SkipRs E M V) :
+    EachCause (fun h s ↦ ∃ N, @ClaimRunSlots h rt S M.T tbs True J cell B K R (fun c ↦ InRange (slotAddr E c.worker) 32) (fun _ _ _ ↦ True) N s e) stop := by
+  subst hJ hK hB hR
+  exact ⟨_, (CauseStops.null (calls := fun h ↦ @skipCalls h k) (fun h ↦ @skip_allocExits h k) fun short hs ↦ .cons (LibSite.vecTo short hs) (.cons (LibSite.vecTo short hs) (.cons (LibSite.vecTo short hs) (.cons ⟨rfl, fun _ h ↦ h, fun _ h ↦ ⟨h.1, hs h.2⟩⟩ (.cons (LibSite.vecTo short hs) .nil))))).mono hst, fun short ↦ by
+    obtain ⟨N, hN⟩ := @hruns (Host.because short) k kL S S' rt tbs cell vt _ e hp hpL (fun _ h ↦ h) E M V (h.because short)
+    exact ⟨N, hN⟩⟩
+
 /-- **The skip phase's dispatch**, from its claims' walk: a claim stops, or the site is at `out` in a state of `I`, the wait over, and the workers' totals are done
 (`SkipLeft`). -/
 theorem skip_dispatch (hruns : SkipRuns) (hp : Placed code k) (hpL : Placed WitnessLayer.code kL) (hst : ∀ s, SkipStop k s → stop s)
@@ -293,8 +310,7 @@ theorem skip_dispatch (hruns : SkipRuns) (hp : Placed code k) (hpL : Placed Witn
     (hhu : HoleUnmapped m.dmem) (hnw : ∀ w < M.T, NoWrap (tbs w + addrOf workerIdDtpoffLabel) 8) :
     Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       SkipLeft E M (dispOf rt S M.T tbs off (skipJob E M vt) cell σ lines 0 m slot priv stop (fun _ ↦ 0) m.dmem) st.data.dmem) o := by
-  obtain ⟨N, hN⟩ := hruns (tbs := tbs) (cell := cell) (vt := vt) hp hpL hst h
-  refine (ClaimRunSlots.dispatch hd hA hN h.use (fun stk mem ↦ ?_) hhu fun _ ↦ hnw).mono fun st hs ↦ hs.imp_right fun ⟨h1, h2, h3, γ, h4⟩ ↦ ⟨h1, h2, h3, ?_⟩
+  refine (ClaimRunSlots.dispatch_some hd hA (skip_each hruns hp hpL hst h rfl rfl rfl rfl) h.use (fun stk mem ↦ ?_) hhu fun _ ↦ hnw).mono fun st hs ↦ hs.imp_right fun ⟨h1, h2, h3, γ, h4⟩ ↦ ⟨h1, h2, h3, ?_⟩
   · obtain ⟨P1, P2⟩ := hJ stk mem
     refine ⟨fun q hq ↦ (P1 q hq).1, fun q hq ↦ (P1 q hq).2, fun c q hc hq ↦ .inl (hq.imp_right (h.line_slots hc.2.2)), fun c q hc hq ↦ ?_⟩
     have := h.line_slots hc.2.2 hq

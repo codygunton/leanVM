@@ -52,7 +52,7 @@ def PM.head (L : PM) : Cut2 where
 def PM.cut (L : PM) (j : Nat) (regs : List (Reg64 × Sym)) (vregs : List (RegMm × List Sym)) : Cut2 := { L.head with i := j, regs, vregs := vregs ++ L.fixV }
 
 /-- **From template to template**, the ghosts of each with their terms. -/
-inductive RoPath [Kraken.Labels] (code : List Directive) (jt : List (Nat × Nat)) (rs : List Reg64) : Cut2 → Tab → Cut2 → Tab → Prop
+inductive RoPath [Host] (code : List Directive) (jt : List (Nat × Nat)) (rs : List Reg64) : Cut2 → Tab → Cut2 → Tab → Prop
   | nil {A e} : RoPath code jt rs A e A e
   | cons {A B C S e e1 e2 gs cuts} : run code jt cuts A.i A.S = some [⟨[], S, .at B.i⟩] → roStage [] gs rs A B S e e1 = true → RoPath code jt rs B e1 C e2 → RoPath code jt rs A e C e2
 
@@ -72,7 +72,7 @@ def PM.leafOk (L : PM) (e : Tab) (lf : Leaf) : Bool :=
       | _ => false
 
 /-- **The checks of the walks.** -/
-def PM.Ok [Kraken.Labels] (L : PM) (code : List Directive) (jt : List (Nat × Nat)) (cuts : List Nat) : Prop :=
+def PM.Ok [Host] (L : PM) (code : List Directive) (jt : List (Nat × Nat)) (cuts : List Nat) : Prop :=
   L.inR.all (fun p ↦ decide (p.2 < 3)) = true ∧ L.inV.all (fun p ↦ decide (p.2.1 < 3) && decide (p.2.2 < 3)) = true ∧ L.xv.length ≤ 19 ∧
   ∃ C lv e, RoPath code jt L.xr L.head [] C e ∧ run code jt cuts C.i C.S = some lv ∧ lv.all (L.leafOk e) = true
 

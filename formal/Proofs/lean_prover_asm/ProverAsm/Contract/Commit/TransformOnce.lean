@@ -24,8 +24,9 @@ hole (`InHole`), where the model's flags are.
 - `TransformPreOnce Bad`: `transform`'s own stack is off `Bad` and off the job's `Fresh`, the job's bytes are off what
   the pool's code uses, the clauses of `TransformPre` that do not speak of the sink's code,
   `SinkAdmissibleOnce Bad`, and what the call needs of its caller's memory (`CallerMem`).
+- `ExactPlanAt`: the plan in `transform`'s result, by the number of threads and the sizes.
 - `TransformSpecOnce Bad`: `transform`'s contract with this precondition and `TransformPost`, and at the return the hole left alone
-  (`HoleKept`), which `TransformPost` does not say. `transform_once`
+  (`HoleKept`) and the exact plan, which `TransformPost` does not say. `transform_once`
   (`ProverX64V3Clmul/Ntt/Transform/Whole.lean`) proves it from the placed code. `codeSteps_of_sink` (`SinkPool.lean`)
   is the step from the sink's code to the pool's machine for it.
 
@@ -42,7 +43,7 @@ open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverAsm.Statement.Comm
 
 /-- **With `2 ^ 64` bytes of stack no call starts**, so the trusted steps there are facts of the model: its
 representation, and the cut of the claims' steps into blocks and segments. -/
-theorem sinkStepsRealized_model [Kraken.Labels] {exe : Executable} {rt : Runtime} {sink : Sink} {j : SinkJob}
+theorem sinkStepsRealized_model [Host] {exe : Executable} {rt : Runtime} {sink : Sink} {j : SinkJob}
     {J : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} {T n first k : Nat} {blk : Nat → List K}
     {L : DataMem → List (BitVec 64 × Nat)} {O : List (BitVec 64 × Nat)} {Loc : Type}
     {steps : Claim → List (DataMem × Loc → DataMem × Loc)}
@@ -71,7 +72,7 @@ theorem sinkStepsRealized_model [Kraken.Labels] {exe : Executable} {rt : Runtime
 off `Bad`, the initializer's call split: the second branch of `SinkAdmissible` at `transform`'s arguments `a` (the block
 log of `a` and `T`, the rows of the lane), with `SinkStepsRealizedOnce Bad` in place of `SinkStepsRealized`. `W` are the
 `Once` words. What the sink writes of the job's bytes is off `Ro`. -/
-def SinkAdmissibleOnceTo [Kraken.Labels] (StpS : MachineState → Prop) (Bad Ro : BitVec 64 → Prop) (exe : Executable) (rt : Runtime) (Ss T : Nat)
+def SinkAdmissibleOnceTo [Host] (StpS : MachineState → Prop) (Bad Ro : BitVec 64 → Prop) (exe : Executable) (rt : Runtime) (Ss T : Nat)
     (a : TransformArgs) (j : SinkJob) (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) : Prop :=
   let k := a.blockLog T
   let blk := blockRows a.N a.start a.numNtts k a.lane
@@ -84,11 +85,11 @@ def SinkAdmissibleOnceTo [Kraken.Labels] (StpS : MachineState → Prop) (Bad Ro 
     SinkStepsRealizedOnceTo StpS Bad Ro exe rt Ss a.sink j J H T n a.firstRow k blk L W steps l0 Pre j.Same
 
 /-- `SinkAdmissibleOnceTo` with each stop entry as a stop. -/
-abbrev SinkAdmissibleOnce [Kraken.Labels] := SinkAdmissibleOnceTo AtStop
+abbrev SinkAdmissibleOnce [Host] := SinkAdmissibleOnceTo AtStop
 
 /-- **The read-only bytes that the code of `transform`'s dispatches reads**: with two threads or more the words that a
 worker's start only reads (`ThreadRo`), and the `call` slots of `transform`'s vtables. -/
-def dispatchRo [Kraken.Labels] (T : Nat) (q : BitVec 64) : Prop :=
+def dispatchRo [Host] (T : Nat) (q : BitVec 64) : Prop :=
   (2 ≤ T ∧ ThreadRo q) ∨ ∃ v ∈ transformVtables, InRange (addrOf v.1 + BitVec.ofNat 64 vtableCall) 8 q
 
 /-- **What a dispatch of `transform` needs of its entry `m`** and `TransformPre` does not say, `S` its bytes of stack:
@@ -96,7 +97,7 @@ def dispatchRo [Kraken.Labels] (T : Nat) (q : BitVec 64) : Prop :=
 - `scr`: no worker's scratch, its line with it, is on the stack;
 - `vt`: with two threads or more, the `call` slot of each vtable of `transform` is off all that the call and the pool's
   threads write: the runtime's memory, the stack, the scratches, the source's record, the pool's memory, `LateMem`. -/
-structure DispatchOff [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches)
+structure DispatchOff [Host] (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches)
     (m : MachineData) : Prop where
   scr : ∀ q, InRegions (sc.regions T) q → ¬ scratchRet m S q
   vt : 2 ≤ T → ∀ v ∈ transformVtables, ∀ q, InRange (addrOf v.1 + BitVec.ofNat 64 vtableCall) 8 q →
@@ -116,7 +117,7 @@ with its bytes `J` and its heap `H`:
 - `inputs`: the table, `transform`'s read-only tables and `SCRATCH`'s `tls_index`, which the claims read, are not of the
   job, and not of its `Fresh`;
 - `got`: no GOT slot of the runtime's is of its `Fresh`. -/
-structure JobOff [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+structure JobOff [Host] (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (a : TransformArgs) (j : SinkJob) (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (m : MachineData) :
     Prop where
   cells : ∀ i < T, ∀ q, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q → ¬ j.Fresh q
@@ -178,7 +179,7 @@ nothing of the sink's code. About the real `Ss` the proof gets three things:
 - the sink's code between the threads, `SinkAdmissibleOnce` at `Ss`.
 
 No clause bounds `Ss` against `S`, here or in `TransformPre`. That bound is a premise of the proof of the contract. -/
-def TransformPreOnceTo [Kraken.Labels] (StpS : MachineState → Prop) (Bad : BitVec 64 → Prop) (exe : Executable) (rt : Runtime) (S Ss : Nat)
+def TransformPreOnceTo [Host] (StpS : MachineState → Prop) (Bad : BitVec 64 → Prop) (exe : Executable) (rt : Runtime) (S Ss : Nat)
     (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (a : TransformArgs) (j : SinkJob)
     (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
   (∀ q, scratchRet m S q → ¬ Bad q ∧ ¬ j.Fresh q) ∧
@@ -195,10 +196,17 @@ def TransformPreOnceTo [Kraken.Labels] (StpS : MachineState → Prop) (Bad : Bit
     CallerMem S σ T pool wp cell sc a (sc.tbs 0 + addrOf inTaskDtpoffLabel) m
 
 /-- `TransformPreOnceTo` with each stop entry as a stop. -/
-abbrev TransformPreOnce [Kraken.Labels] := TransformPreOnceTo AtStop
+abbrev TransformPreOnce [Host] := TransformPreOnceTo AtStop
+
+/-- **The plan that an encode returns** in its result at `res`, for `T` threads: `deep_start`, `max_g`, and the defer
+flag, which is set if the deep layers are some but not all of them. -/
+def ExactPlanAt (T : Nat) (a : TransformArgs) (res : BitVec 64) (d : DataMem) : Prop :=
+  let deep := planDeepStart T a.N a.numNtts a.start
+  UsizeAt d (off res 24) deep ∧ UsizeAt d (off res 32) (planFit (2 ^ 17) a.numNtts) ∧
+    BytesAt d (off res 40) [if 0 < deep ∧ deep < a.N then 1 else 0]
 
 /-- **`transform`'s contract for a sink with a split initializer**: from `TransformPreOnce Bad` to `TransformPost`, and
-the hole left alone at the return. `Bad` must be inside the hole for it, as the pool keeps the claims' stacks off the
+at the return the hole left alone and the exact plan. `Bad` must be inside the hole for it, as the pool keeps the claims' stacks off the
 hole (`Placed.new`) or in the stack of `drain`. -/
 def TransformSpecOnce [Host] (Bad : BitVec 64 → Prop) (rt : Runtime) (S Ss : Nat) (cell tb : BitVec 64) (off : Nat) :
     Prop :=
@@ -206,7 +214,7 @@ def TransformSpecOnce [Host] (Bad : BitVec 64 → Prop) (rt : Runtime) (S Ss : N
     SinkSpec rt Ss a.sink j J H →
     j.Steps → j.Composes J H → (∀ p, InRange a.w (8 * (a.windowRows * a.numNtts)) p → ¬ j.Fresh p) →
     SpecOrStop (Kraken.label! transformLabel) (TransformPreOnce Bad Host.exe rt S Ss σ T pool wp cell sc a j J H)
-      fun m m' ↦ TransformPost rt S σ T pool wp cell sc a j H m m' ∧ HoleKept m m'
+      fun m m' ↦ TransformPost rt S σ T pool wp cell sc a j H m m' ∧ HoleKept m m' ∧ ExactPlanAt T a (reg m .rdi) m'.dmem
 
 end
 

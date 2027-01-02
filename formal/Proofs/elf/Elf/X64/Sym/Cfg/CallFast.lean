@@ -8,7 +8,8 @@ public import Elf.X64.Sym.Cfg.EdgeFast
 
 `callOk2` checks each word the call keeps byte by byte, as `edgeOk2` does (`Cfg.EdgeFast`). `callOkX k0` is
 `callOk2` of a call that copies nothing, its kept words by one search each (`wordOkX`, `wordOkF` with the results'
-ghosts `ex` excluded), every ghost of `σ` from `k0 ≥ 18`.
+ghosts `ex` excluded), every ghost of `σ` from `k0 ≥ 18`. Compiled code runs `exK` as `List.contains` (`@[csimp]`), so
+the fast forms compile, for a native check of a check built on them.
 
 - `callOk2_of_callOkX`: the fast check implies `callOk2`.
 -/
@@ -22,8 +23,23 @@ noncomputable def exK (ex : List Nat) (j : Nat) : Bool :=
   List.rec (motive := fun _ => Bool) false
     (fun e _ ih => Bool.rec (motive := fun _ => Bool) ih true (Nat.beq j e)) ex
 
+theorem exK_eq (ex : List Nat) (j : Nat) : exK ex j = ex.contains j := by
+  induction ex with
+  | nil => rfl
+  | cons e ex ih =>
+    show Bool.rec (motive := fun _ => Bool) (exK ex j) true (Nat.beq j e) = _
+    rw [ih, List.contains_cons, show (j == e) = Nat.beq j e from rfl]
+    cases Nat.beq j e <;> rfl
+
+/-- `exK` as compiled code runs it. -/
+def exC (ex : List Nat) (j : Nat) : Bool := ex.contains j
+
+@[csimp] theorem exK_eq_csimp : @exK = @exC := by
+  funext ex j
+  exact exK_eq ex j
+
 /-- `rmap` by `svKm` and `exK`. -/
-noncomputable def rmapX (k0 : Nat) (σ : List (Nat × Sym)) (ex : List Nat) (A B : Cut) (r : Nat) : Option Nat :=
+def rmapX (k0 : Nat) (σ : List (Nat × Sym)) (ex : List Nat) (A B : Cut) (r : Nat) : Option Nat :=
   match B.rs[r]? with
   | some (v, _) => bif exK ex v then none else
     match svKm k0 σ v with
@@ -32,13 +48,13 @@ noncomputable def rmapX (k0 : Nat) (σ : List (Nat × Sym)) (ex : List Nat) (A B
   | none => none
 
 /-- `tsub`, a ghost and a literal by `svKm` and `exK`. -/
-noncomputable def tsubX (k0 : Nat) (σ : List (Nat × Sym)) (ex : List Nat) (A B : Cut) : Sym → Option Sym
+def tsubX (k0 : Nat) (σ : List (Nat × Sym)) (ex : List Nat) (A B : Cut) : Sym → Option Sym
   | .var j => bif exK ex j then none else some (svKm k0 σ j)
   | .lit n => some (.lit n)
   | v => tsub σ ex A B v
 
 /-- `wordOk` by one search for the word (`overlapS`). -/
-noncomputable def wordOkX (k0 : Nat) (σ : List (Nat × Sym)) (ex : List Nat) (A B : Cut) (S : SState)
+def wordOkX (k0 : Nat) (σ : List (Nat × Sym)) (ex : List Nat) (A B : Cut) (S : SState)
     (w : Write) : Bool :=
   match rmapX k0 σ ex A B w.r, tsubX k0 σ ex A B w.v with
   | some r', some v => decide (w.off + w.n ≤ sizeAt A r') &&
@@ -48,7 +64,7 @@ noncomputable def wordOkX (k0 : Nat) (σ : List (Nat × Sym)) (ex : List Nat) (A
   | _, _ => false
 
 /-- `cwordOk2` for a call that copies nothing, its kept words by `wordOkX`. -/
-noncomputable def cwordOkX (k0 : Nat) (σ : List (Nat × Sym)) (res : List (Reg64 × Nat))
+def cwordOkX (k0 : Nat) (σ : List (Nat × Sym)) (res : List (Reg64 × Nat))
     (resM : List (Nat × Nat × Nat)) (A B : Cut) (S : SState) (clim : List (Nat × Nat × Nat)) (p : Nat)
     (w : Write) : Bool :=
   (Nat.blt w.r p && Nat.ble (w.off + w.n) (sizeAt B w.r) && wordOkX k0 σ (exOf res resM) A B S w &&
@@ -58,7 +74,7 @@ noncomputable def cwordOkX (k0 : Nat) (σ : List (Nat × Sym)) (res : List (Reg6
   resWord σ (exOf res resM) res resM A B p w
 
 /-- `callOk2` for a call that copies nothing, its words by `cwordOkX`, `σ`'s ghosts all from `k0 ≥ 18`. -/
-noncomputable def callOkX (k0 : Nat) (σ : List (Nat × Sym)) (res : List (Reg64 × Nat))
+def callOkX (k0 : Nat) (σ : List (Nat × Sym)) (res : List (Reg64 × Nat))
     (resM : List (Nat × Nat × Nat)) (A B : Cut2) (p : Nat) (S : SState) (lim clim : List (Nat × Nat × Nat)) : Bool :=
   (Nat.ble 18 k0 && σ.all (fun q => Nat.ble k0 q.1)) && (exOf res resM).all (fun j => Nat.ble 18 j) &&
     B.regs.all (cregOk2 σ res (exOf res resM) A.toCut B.toCut S) && B.vregs.isEmpty &&
@@ -70,14 +86,6 @@ noncomputable def callOkX (k0 : Nat) (σ : List (Nat × Sym)) (res : List (Reg64
 end
 
 public section
-
-theorem exK_eq (ex : List Nat) (j : Nat) : exK ex j = ex.contains j := by
-  induction ex with
-  | nil => rfl
-  | cons e ex ih =>
-    show Bool.rec (motive := fun _ => Bool) (exK ex j) true (Nat.beq j e) = _
-    rw [ih, List.contains_cons, show (j == e) = Nat.beq j e from rfl]
-    cases Nat.beq j e <;> rfl
 
 theorem rmapX_eq {k0 : Nat} {σ : List (Nat × Sym)} (h : σ.all (fun q => Nat.ble k0 q.1) = true) (ex : List Nat)
     (A B : Cut) (r : Nat) : rmapX k0 σ ex A B r = rmap σ ex A B r := by

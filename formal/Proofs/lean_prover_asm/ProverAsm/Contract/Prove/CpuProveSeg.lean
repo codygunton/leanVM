@@ -50,7 +50,7 @@ def SegReads [Kraken.Labels] (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : Mach
   ∀ q, (∃ o ∈ L, InRange o.1 o.2 q) → HeapByte Z σ0 m0 q ∨ GotByte q
 
 /-- `ExecuteWithPostM` with its state `σ'` named. -/
-def ExecuteWithEnd [Kraken.Labels] (C : Callees (EntryTypes Trace Block)) (XR : ExecRepr Trace Block) (rt : Runtime)
+def ExecuteWithEnd [Host] (C : Callees (EntryTypes Trace Block)) (XR : ExecRepr Trace Block) (rt : Runtime)
     (S : Nat) (σ σ' : RtState) (x : Input) (program : ProverAsm.Model.Shim.Program) (m m' : MachineData) : Prop :=
   let res := reg m .rdi; let v := reg m .r9
   let run := C.executeWith program program.decoded.witness (x.input.word0, x.input.word1)
@@ -79,7 +79,7 @@ def ExecuteWithSeg [Host] (K : DataMem → Prop) (S0 : Nat) (Stp : MachineState 
       ⟨m, Kraken.label! executeWithLabel⟩
 
 /-- `ProveExecutionFreedPost` with its state `σ'` named. -/
-def ProveExecutionFreedEnd [Kraken.Labels] (C : Callees (EntryTypes Trace Block)) (rt : Runtime) (S : Nat)
+def ProveExecutionFreedEnd [Host] (C : Callees (EntryTypes Trace Block)) (rt : Runtime) (S : Nat)
     (σ σ' : RtState) (x : Input) (program : ProverAsm.Model.Shim.Program) (e : Execution (EntryTypes Trace Block))
     (ks : Blocks) (ebl kbl : List HeapBlock) (ρ : Nat) (m m' : MachineData) : Prop :=
   let res := reg m .rdi

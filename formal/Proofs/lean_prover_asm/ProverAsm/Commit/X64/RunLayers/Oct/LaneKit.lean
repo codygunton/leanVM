@@ -66,7 +66,7 @@ end
 def fz (k0 : Nat) (mul : Bool) (k : Nat) : Bool := mul || k != k0
 
 /-- **A twiddle word the code finds zero** is a zero twiddle. -/
-theorem tw_zero [Kraken.Labels] {E : Env} {x : Sym} {t : K} (hx : kOf x E = t)
+theorem tw_zero [Host] {E : Env} {x : Sym} {t : K} (hx : kOf x E = t)
     (h0 : x.eval E = 0) : t = 0 := by
   rw [← hx]
   unfold kOf
@@ -88,7 +88,7 @@ def ldS (b _m j h t : Nat) : Sym := .load (b + j) (32 * h + 8 * t) 8
 def inL : List (Nat × Nat × Nat) := (List.range 8).flatMap fun j => [(0, j, 0), (0, j, 1)]
 
 /-- **The loads' words** are the input's lanes. -/
-theorem lanes_ld [Kraken.Labels] {a : OctArgs} {E : Env} {d0 : DataMem} {i c b : Nat}
+theorem lanes_ld [Host] {a : OctArgs} {E : Env} {d0 : DataMem} {i c b : Nat}
     (hld : ∀ j < 8, ∀ h < 2, ∀ t < 4, K.ofLane (UInt64.ofBitVec (E.load (b + j) (8 * (4 * h + t)) 8)) =
       a.shape.inAt d0 (j * a.shape.q + i) (c + (4 * h + t))) :
     LanesAt a.shape d0 i c (c + 8) (ldS b) E inL := by
@@ -112,7 +112,7 @@ theorem chX_src : ∀ j < 8, (chX true)[8 + j]? = some (102 + j, 64) := fun j hj
   simp [chX, blkC, srcC, List.getElem?_append_right, List.getElem?_range hj]
 
 /-- Row `b`'s chunk at lane `c`. -/
-theorem a8_eval [Kraken.Labels] {E : Env} {b c : Nat} {x : BitVec 64} (hb : E.vars b = x)
+theorem a8_eval [Host] {E : Env} {b c : Nat} {x : BitVec 64} (hb : E.vars b = x)
     (h76 : E.vars 76 = BitVec.ofNat 64 c) : (a8 b).eval E = x + BitVec.ofNat 64 (8 * c) := by
   show BinOp.apply .add .W64 (E.vars b) (BinOp.apply .mul .W64 (E.vars 76) (BitVec.ofNat 64 8)) = _
   rw [add64, mul64, hb, h76, ← BitVec.ofNat_mul, Nat.mul_comm]

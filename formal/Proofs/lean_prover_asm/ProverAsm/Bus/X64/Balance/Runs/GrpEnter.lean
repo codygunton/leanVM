@@ -32,7 +32,7 @@ def grpL : List (Nat × Nat) := [(8, 56), (64, 120), (144, 152), (160, 168), (18
 def grBlks (G : Grp) (gs : List (List LeafBlock)) (i : Nat) : List (BitVec 64 × Nat) := vb 24 G.buf ++ (List.range i).flatMap fun g ↦ lbBlocks (G.bufs g) (G.terms g) (gs.getD g []).length
 
 /-- **The groups of the first `i` shapes are made** (directive 1810): `G.shapes` is the shapes' buffer, `G.buf` the groups'. -/
-structure Grps [Kraken.Labels] (c : Call) (own0 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d0 : MachineData) (shs : List (Nat × Nat)) (gs : List (List LeafBlock)) (G : Grp) (i : Nat) (m : MachineData) : Prop where
+structure Grps [Host] (c : Call) (own0 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d0 : MachineData) (shs : List (Nat × Nat)) (gs : List (List LeafBlock)) (G : Grp) (i : Nat) (m : MachineData) : Prop where
   body : ∃ σ'', Body c σ'' lines (grBlks G gs i ++ (vb 16 G.shapes ++ own0)) 0 m
   stay : Stay c grpL ((balancePs c.m0, 288) :: own0) d0 m
   len : 0 < shs.length ∧ shs.length ≤ G.shapes.2

@@ -278,7 +278,7 @@ theorem LIn.hdrs (L : LIn c s t yp p n es' bl own σ tb ob pg r st) :
 
 omit [Host] in
 /-- There are `segs + 1` bounds. -/
-theorem bs_len [Kraken.Labels] (n threads : Nat) :
+theorem bs_len [Host] (n threads : Nat) :
     (Pass.bs n threads).length = segmentCount n threads + 1 := by
   simp only [Pass.bs, ProverAsm.Model.Segments.bounds, List.length_map, List.length_range]
 

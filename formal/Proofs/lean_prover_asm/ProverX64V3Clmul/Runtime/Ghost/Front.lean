@@ -20,13 +20,13 @@ open NativeRustcX64 NativeRustcX64.Sym
 public section
 
 section
-variable [Kraken.Labels] {S S' : Nat} {R W : BitVec 64 → Prop} {m : MachineData}
+variable [Host] {S S' : Nat} {R W : BitVec 64 → Prop} {m : MachineData}
 
 /-- What the claim writes it also reads, so it reads the same bytes if it may write none of them. -/
 theorem allocRd_front (hWR : ∀ q, W q → R q) (bs : List (BitVec 64 × Nat)) : AllocRd S R (fun _ ↦ False) m bs = AllocRd S R W m bs :=
   funext fun q ↦ propext ⟨fun h ↦ h.imp_right fun h ↦ h.elim False.elim .inr, fun h ↦ h.elim .inl fun h ↦ h.elim (fun h ↦ .inl (hWR q h)) fun h ↦ .inr (.inr h)⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem allocWr_front {bs : List (BitVec 64 × Nat)} {q : BitVec 64} (h : AllocWr S (fun _ ↦ False) m bs q) : AllocWr S W m bs q := h.elim False.elim .inr
 
 theorem CallBack.front (hWR : ∀ q, W q → R q) {bs : List (BitVec 64 × Nat)} {X : BitVec 64 → Prop} {st st' : MachineState} (h : CallBack S S' R W m bs X st st') :
@@ -48,7 +48,7 @@ variable [Host] {rt : Runtime} {S : Nat} {tb : BitVec 64} {R W : BitVec 64 → P
   ∀ q, W q → d.get? q = m.dmem.get? q ∧ ¬ InWords bs q
 
 omit [Host] in
-theorem Untouched.ran [Kraken.Labels] (hW : ∀ q, W q → ¬ scratchRet m S q) {bs : List (BitVec 64 × Nat)} {d d' : DataMem} (h : Untouched W m bs d)
+theorem Untouched.ran (hW : ∀ q, W q → ¬ scratchRet m S q) {bs : List (BitVec 64 × Nat)} {d d' : DataMem} (h : Untouched W m bs d)
     (hr : Ran S (fun _ ↦ False) m bs d d') : Untouched W m bs d' := fun q hq ↦
   ⟨(hr.1 q fun h' ↦ h'.elim id fun h' ↦ h'.elim (hW q hq) (h q hq).2).trans (h q hq).1, (h q hq).2⟩
 
@@ -95,7 +95,7 @@ theorem AllocGo.front (hWR : ∀ q, W q → R q) (hW : ∀ q, W q → ¬ scratch
     | malloc hh pc pos back =>
       refine .malloc hh pc pos fun st' bs' h1 h2 ↦ go (hu1.back (d := st'.data.dmem) hWR hW hh h1 (fun _ _ h ↦ h) ?_) (back st' bs' (h1.front hWR)
         (h2.imp_right fun ⟨a, b, c⟩ ↦ ⟨a.front hWR, b, c⟩))
-      rcases h2 with ⟨-, rfl⟩ | ⟨hn, -, rfl⟩
+      rcases h2 with ⟨-, rfl, -⟩ | ⟨hn, -, rfl⟩
       · exact fun _ h ↦ .inl h
       · exact fun b hb ↦ by
           rcases List.mem_cons.1 hb with rfl | h
@@ -103,7 +103,7 @@ theorem AllocGo.front (hWR : ∀ q, W q → R q) (hW : ∀ q, W q → ¬ scratch
     | calloc hh pc pos back =>
       refine .calloc hh pc pos fun st' bs' ⟨h1, h2⟩ ↦ go (hu1.back (d := st'.data.dmem) hWR hW hh h1 (fun _ _ h ↦ h) ?_) (back st' bs' ⟨h1.front hWR,
         h2.imp_right fun ⟨a, b, c⟩ ↦ ⟨a.front hWR, b, c⟩⟩)
-      rcases h2 with ⟨-, rfl⟩ | ⟨hn, -, -, rfl⟩
+      rcases h2 with ⟨-, rfl, -⟩ | ⟨hn, -, -, rfl⟩
       · exact fun _ h ↦ .inl h
       · exact fun b hb ↦ by
           rcases List.mem_cons.1 hb with rfl | h
@@ -112,7 +112,7 @@ theorem AllocGo.front (hWR : ∀ q, W q → R q) (hW : ∀ q, W q → ¬ scratch
       refine .memalign hh pc al pos nw (fun q hq ↦ ⟨allocWr_front (out q hq).1, (out q hq).2⟩) fun st' bs' h1 h2 ↦ go (hu1.back (d := st'.data.dmem) hWR hW hh h1
         (fun q hq h ↦ (out q h).1.elim id fun h ↦ h.elim (hW q hq) (hu1 q hq).2) ?_) (back st' bs' (h1.front hWR)
         (h2.imp_right fun ⟨a, p, b, c, d, e⟩ ↦ ⟨a, p, b, c.front hWR, d, e⟩))
-      rcases h2 with ⟨-, rfl⟩ | ⟨-, p, -, hn, -, rfl⟩
+      rcases h2 with ⟨-, rfl, -⟩ | ⟨-, p, -, hn, -, rfl⟩
       · exact fun _ h ↦ .inl h
       · exact fun b hb ↦ by
           rcases List.mem_cons.1 hb with rfl | h
@@ -121,7 +121,7 @@ theorem AllocGo.front (hWR : ∀ q, W q → R q) (hW : ∀ q, W q → ¬ scratch
       exact .free hh pc mem arg fun st' h1 ↦ go (hu1.back (d := st'.data.dmem) hWR hW hh h1 (fun _ _ h ↦ h) fun _ h ↦ .inl (List.mem_of_mem_erase h)) (back st' (h1.front hWR))
     | realloc hh pc mem arg pos back =>
       refine .realloc hh pc mem arg pos fun st' bs' h1 ↦ go ?_ (back st' bs' (h1.imp (fun ⟨a, b, c⟩ ↦ ⟨a, b.front hWR, c⟩) fun ⟨a, b, c⟩ ↦ ⟨a.front hWR, b.front hWR, c⟩))
-      rcases h1 with ⟨-, h1, rfl⟩ | ⟨h1, hn, -, -, rfl⟩
+      rcases h1 with ⟨-, h1, rfl, -⟩ | ⟨h1, hn, -, -, rfl⟩
       · exact hu1.back (d := st'.data.dmem) hWR hW hh h1 (fun _ _ h ↦ h) fun _ h ↦ .inl h
       · exact hu1.back (d := st'.data.dmem) hWR hW hh h1 (fun _ _ h ↦ h) fun b hb ↦ by
           rcases List.mem_cons.1 hb with rfl | h

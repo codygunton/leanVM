@@ -75,7 +75,7 @@ theorem so_keep {σ : List (Nat × Sym)} {env : Env} {g : Nat → BitVec 64} (he
 theorem so_name {g : Nat → BitVec 64} {d : MachineData} {names : List String} {prog : List Op}
     {byPc : List (Nat × List RHint)} {w : List (String × List (List E))} {s : String}
     (hbr : ((g 89).toNat = 2 ^ 64 - 1 ∧ (g 90).toNat % 2 ^ 32 = allocFailed ∧
-        GCore c g d names prog byPc w []) ∨
+        Host.refuses ∧ GCore c g d names prog byPc w []) ∨
       (NameStr d.dmem (g 89).toNat (g 90).toNat (g 91).toNat s ∧
         GCore c g d names prog byPc w (vecBlock 1 (g 89).toNat (g 90).toNat)))
     (hne : g 89 ≠ BitVec.ofNat 64 18446744073709551615) :
@@ -96,8 +96,8 @@ theorem so_errWit (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState}
   obtain ⟨o, names, prog, byPc, w, k, ke, kv, hlead, ⟨hk, -, -⟩, -, hidx, -, hbr⟩ := hA.p
   have henv : (so.envAt c.k g s.data).vars = g := rfl
   have h89 : g 89 = BitVec.ofNat 64 18446744073709551615 := cond_eqT hc
-  obtain ⟨-, h90, hG⟩ : (g 89).toNat = 2 ^ 64 - 1 ∧ (g 90).toNat % 2 ^ 32 = allocFailed ∧
-      GCore c g s.data names prog byPc w [] := by
+  obtain ⟨-, h90, hrf, hG⟩ : (g 89).toNat = 2 ^ 64 - 1 ∧ (g 90).toNat % 2 ^ 32 = allocFailed ∧
+      Host.refuses ∧ GCore c g s.data names prog byPc w [] := by
     rcases hbr with hr | ⟨⟨hcap, -, hlt, -⟩, -⟩
     · exact hr
     · have hx : (g 89).toNat = 18446744073709551615 := by rw [h89, BitVec.toNat_ofNat]
@@ -116,7 +116,7 @@ theorem so_errWit (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState}
   have hG' := GCore.congr (g' := gOf σSo0_errWit (so.envAt c.k g s.data))
     (fun j h1 h2 ↦ so_keep henv (by decide) (.inl ⟨h1, h2⟩))
     (fun j h1 h2 ↦ so_keep henv (by decide) (.inr ⟨h1, h2⟩)) hG1
-  refine ⟨o ++ [false], allocFailed, w, hfail, ?_, by decide, hG'.base, hG'.map.tableOk, hG'.wit⟩
+  refine ⟨o ++ [false], allocFailed, w, ⟨hfail, fun _ ↦ hrf⟩, ?_, by decide, hG'.base, hG'.map.tableOk, hG'.wit⟩
   rw [gOf_some rfl]
   show (Sym.bytesOf (g 90) 0 4).toNat = _
   rw [bytesOf04, h90]
@@ -171,7 +171,7 @@ theorem so_freeName (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState}
   have hG1 := (GCore.edge h rfl hA.fixed hlim (by decide) (by decide) hG hsame hb1).1
   have hG' := GCore.congr (g' := gOf σSo1_freeName (so.envAt c.k g s.data))
     (fun j h1 h2 ↦ hk' j (by omega)) (fun j h1 h2 ↦ hk' j (by omega)) hG1
-  refine ⟨⟨o ++ [true], badInput, w, hfail, by rw [gOf_some rfl]; rfl, by decide, ?_, hG'.map.tableOk,
+  refine ⟨⟨o ++ [true], badInput, w, ⟨hfail, fun h ↦ absurd h (by decide)⟩, by rw [gOf_some rfl]; rfl, by decide, ?_, hG'.map.tableOk,
     hG'.wit⟩, ?_⟩
   · rw [hk' 89 (by decide), hk' 90 (by decide)]; exact hG'.base
   · rw [hk' 89 (by decide)]
@@ -202,7 +202,7 @@ theorem so_errWit0 (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState}
   have hG' := GCore.congr (g' := gOf σSo1_errWit (so.envAt c.k g s.data))
     (fun j h1 h2 ↦ so_keep henv (by decide) (.inl ⟨h1, h2⟩))
     (fun j h1 h2 ↦ so_keep henv (by decide) (.inr ⟨h1, h2⟩)) hG1
-  exact ⟨o ++ [true], badInput, w, hfail, by rw [gOf_some rfl]; rfl, by decide, hG'.base,
+  exact ⟨o ++ [true], badInput, w, ⟨hfail, fun h ↦ absurd h (by decide)⟩, by rw [gOf_some rfl]; rfl, by decide, hG'.base,
     hG'.map.tableOk, hG'.wit⟩
 
 
@@ -312,8 +312,8 @@ theorem so_vwS (h : SHyp c) (hvw : Callees.VecWith.VwSpecAl Callees.VecWith.f192
   · rw [hrsi] at hout
     rw [hsv 89 (by decide) (by decide) (by decide) (by decide),
       hsv 90 (by decide) (by decide) (by decide) (by decide)]
-    rcases vwOut8 hout with ⟨hw0, hby, rfl⟩ | ⟨hw0, hw16, hq0, hq8, hcap, rfl⟩
-    · exact .inl ⟨⟨by rw [g69, hw0], hby⟩, hcore _ (by simpa only [List.append_nil] using hb2)⟩
+    rcases vwOut8 hout with ⟨hw0, hby, rfl, hrf⟩ | ⟨hw0, hw16, hq0, hq8, hcap, rfl⟩
+    · exact .inl ⟨⟨by rw [g69, hw0], hby, hrf (by rw [hn]; have := (area_ok h (j := 6) (by decide)).1; change c.A.entries.length < _ at this; omega)⟩, hcore _ (by simpa only [List.append_nil] using hb2)⟩
     · refine .inr ⟨⟨by rw [g69, hw0, hn], by rw [g71, hw16], by rw [g70]; exact hq0,
         by rw [g70]; exact hq8, by rw [← hn]; omega⟩, hcore _ ?_⟩
       rw [g69, g70, hw0, ← List.append_assoc]

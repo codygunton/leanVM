@@ -63,7 +63,7 @@ theorem stageKeep_cases {F p : BitVec 64} (h : StageKeep F p) :
   · exact hcase 3680 64 (by simp) h
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- A literal word of a template as memory. -/
 theorem lit_wordAt {L : Layout} {T : CutT} {V : Nat → BitVec 64} {m : MachineData} (h : AtCut L T V m)
@@ -98,7 +98,7 @@ theorem lay_at_regs {m m' : MachineData} {V : Nat → BitVec 64} (h : lay.at m' 
     Base.addr] at h
   exact ⟨h.1.1, h.2.1.1⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a region, at its offset. -/
 theorem in_region {env : Env} (hwf : env.WFRo) {r : Nat} {b : BitVec 64} {n : Nat}
     (hb : env.regions[r]? = some (b, n)) {p : BitVec 64} (h1 : b.toNat ≤ p.toNat) (h2 : p.toNat < b.toNat + n) :

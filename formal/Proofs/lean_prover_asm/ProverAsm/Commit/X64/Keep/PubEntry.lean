@@ -189,7 +189,7 @@ end
 /-! ## `absorb`'s precondition from `Pub` -/
 
 section
-variable [Kraken.Labels] {σ : RtState} {m : MachineData} {S : Nat} {cx : Ctx} {p np up : BitVec 64}
+variable [Host] {σ : RtState} {m : MachineData} {S : Nat} {cx : Ctx} {p np up : BitVec 64}
   {uptr : Nat → BitVec 64} {N cut : Nat} {lh : LeafHasher} {Arena Free : BitVec 64 → Prop} {d0 : DataMem}
   {ls : Claim → MLoc} {x : MerkleConf} {ups : List (BitVec 64)} {xs : List K} {sb : List UInt8}
 

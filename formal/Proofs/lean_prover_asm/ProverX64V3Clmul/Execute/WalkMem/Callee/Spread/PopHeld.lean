@@ -38,10 +38,10 @@ theorem blocks_perm_erase {g : HashTable.RawTable UInt32 (Vector UInt8 28)}
   omega
 
 section
-variable [Kraken.Labels] {σ : RtState} {d d' : DataMem} {ma : BitVec 64} {hm hm' : MemHdrs}
+variable [Host] {σ : RtState} {d d' : DataMem} {ma : BitVec 64} {hm hm' : MemHdrs}
   {x x' : Mem GPow} {tb : Option GPowHdr} {mb : List Region}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A region of the `Mem` in the new headers is one in the old. -/
 theorem memRegions_sub (hperm : (hm.blocks x).Perm (hm'.blocks x' ++ mb)) {r : Region}
     (hr : r ∈ memRegions ma hm' x') : r ∈ memRegions ma hm x := by
@@ -86,7 +86,7 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.MemHeld.erase (H : MemHeld σ d 
 
 end
 
-variable [Kraken.Labels] {c : SCtx} {s : St} {tmp : List Region} {m m' : MachineData}
+variable [Host] {c : SCtx} {s : St} {tmp : List Region} {m m' : MachineData}
 
 /-- **The invariant with blocks moved out of the `Mem`**: the `Mem` held in new headers whose
 blocks, with `mb`, are the old ones; memory changed on the frame below the pushes and in the

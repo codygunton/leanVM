@@ -50,7 +50,7 @@ def frameBytes : Nat := 6592
 def gotSyms : List Label := ["malloc", "memset", "memmove", "free"]
 
 /-- **`PolyEval::new`'s precondition**: `out` (RDI), `&s` (RSI), `n_bytes` (RDX). -/
-structure PolyEvalPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s : F192)
+structure PolyEvalPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (s : F192)
     (m : MachineData) : Prop where
   rt : RtPre rt (S + frameBytes + powersFrame) σ m
   df : m.df = false
@@ -72,7 +72,7 @@ structure PolyEvalPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s
   outSpill : Apart (reg m .rdi) 24 (addrOf spillLabel) 16
 
 /-- **`PolyEval::new`'s postcondition.** -/
-def PolyEvalPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s : F192)
+def PolyEvalPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (s : F192)
     (m m' : MachineData) : Prop :=
   let n := (reg m .rdx).toNat; let out := reg m .rdi
   SavedOff σ.own m m' ∧ m'.df = false ∧ ∃ (σ' : RtState) (cap buf : BitVec 64),

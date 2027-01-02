@@ -30,12 +30,12 @@ def optWords : List (Nat × Nat × Nat) :=
   [(0, 4, 0), (4, 4, 438), (8, 1, 1), (9, 1, 0), (10, 1, 0), (11, 1, 0), (12, 1, 0), (13, 1, 0)]
 
 /-- Bytes the code neither owns nor writes on its stack or in the statics. -/
-def Off [Kraken.Labels] (S : Nat) (σ : RtState) (m : MachineData) (a : BitVec 64) (n : Nat) : Prop :=
+def Off [Host] (S : Nat) (σ : RtState) (m : MachineData) (a : BitVec 64) (n : Nat) : Prop :=
   Mapped m.dmem a n ∧ NoWrap a n ∧
     ∀ i < n, ¬ σ.own (a + BitVec.ofNat 64 i) ∧ ¬ scratchRet m S (a + BitVec.ofNat 64 i) ∧ ¬ Stat (a + BitVec.ofNat 64 i)
 
 /-- **The entry**: RDI the result's 16 bytes, RSI the path, RDX the options. -/
-structure Pre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) : Prop where
+structure Pre [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) : Prop where
   base : Base rt S σ0 m0
   res : Off S σ0 m0 (reg m0 .rdi) 16
   resGot : GotApart (reg m0 .rdi) 16
@@ -53,7 +53,7 @@ def Wo [Kraken.Labels] (S : Nat) (m0 : MachineData) (p : BitVec 64) : Prop :=
 def Wp [Kraken.Labels] (S : Nat) (m0 : MachineData) (p : BitVec 64) : Prop := Wo S m0 p ∨ InRange (reg m0 .rdi) 16 p
 
 /-- **The return.** -/
-def Post [Kraken.Labels] (V : Seen) (e : BitVec 64) (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 m : MachineData) :
+def Post [Host] (V : Seen) (e : BitVec 64) (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 m : MachineData) :
     Prop :=
   (∃ σ, Run rt σ0 σ (Wp S m0) m0 m) ∧ (∀ r, calleeSaved r = true → m.regs.get64 r = m0.regs.get64 r) ∧
     m.df = false ∧ (WordAt m.dmem (reg m0 .rdi) 4 0 ∨
@@ -75,7 +75,7 @@ def Regs [Kraken.Labels] (m0 : MachineData) (sp : BitVec 64) (m : MachineData) :
     reg m .r14 = la hrkOsTable ∧ reg m .r15 = 524288#64 ∧ m.df = false
 
 /-- **A state of the loop**, the runtime at `σ`. -/
-structure Mid [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (σ : RtState)
+structure Mid [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (σ : RtState)
     (m : MachineData) : Prop where
   run : Run rt σ0 σ (Wo S m0) m0 m
   regs : Regs m0 (fo m0 + 8#64) m
@@ -90,7 +90,7 @@ def rd [Kraken.Labels] (m0 : MachineData) : List (BitVec 64 × Nat) :=
   [(reg m0 .rdx, 16), (gotAddr "open64", 8), (gotAddr "__errno_location", 8), (la hrkOsTable, 24)]
 
 /-- The environment of a walk from `m`, `ex` the thread's `errno` where the walk reads it. -/
-def env [Kraken.Labels] (m0 m : MachineData) (ret : BitVec 64) (ex : Option (BitVec 64)) : Env :=
+def env [Host] (m0 m : MachineData) (ret : BitVec 64) (ex : Option (BitVec 64)) : Env :=
   { Env.ofMachine m (wr m0 ++ (rd m0 ++ ex.toList.map (·, 4))) (fun _ ↦ 0) ret with
     roRegions := List.range' 3 (4 + ex.toList.length) }
 
@@ -102,7 +102,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ σ' : RtState} {m0 m m1 : MachineData} {ret : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ σ' : RtState} {m0 m m1 : MachineData} {ret : BitVec 64}
   {ex : Option (BitVec 64)}
 
 theorem Wo.wr (he : Base rt S σ0 m0) {p : BitVec 64} (h : Wo S m0 p) : scratchRet m0 S p ∨ Stat p :=

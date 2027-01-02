@@ -91,13 +91,13 @@ def FgPreFs [Kraken.Labels] (rt : Runtime) (S size : Nat) (σ : RtState) (m : Ma
 alignment. An error is a block of `2^63` bytes or more, or a failed allocation, which only `Full` allows; then the
   second
 word of `out` is the alignment, not `0`. -/
-def FgPostFs [Kraken.Labels] (rt : Runtime) (Full : Prop) (S size : Nat) (σ : RtState) (m m' : MachineData) :
+def FgPostFs [Host] (rt : Runtime) (Full : Prop) (S size : Nat) (σ : RtState) (m m' : MachineData) :
     Prop :=
   let out := reg m .rdi; let n := nbOf size m; let q := word m'.dmem (out + 8#64)
   m'.df = false ∧ ∃ σ', RtPostRel rt S σ σ' (fun a ↦ InRange out 24 a ∨ InRegions (old size m) a)
       (InRegions (old size m)) m m' ∧
     (∀ a, σ'.own a → σ.own a ∨ (m.dmem.get? a).isNone ∨ InRegions (old size m) a) ∧
-    ((word m'.dmem out = 1#64 ∧ σ'.live = σ.live ∧ HoleKept m m' ∧ (2 ^ 63 ≤ n ∨ (Full ∧ q ≠ 0))) ∨
+    ((word m'.dmem out = 1#64 ∧ σ'.live = σ.live ∧ HoleKept m m' ∧ (2 ^ 63 ≤ n ∨ (Full ∧ q ≠ 0 ∧ Host.refuses))) ∨
       (word m'.dmem out = 0#64 ∧ n < 2 ^ 63 ∧ q ≠ 0 ∧
         Handed S σ σ' (InRegions (old size m)) m m' q n ∧
         BytesAt m'.dmem q (bytesOf m.dmem (hdr m).ptr (min (size * (hdr m).cap.toNat) n)) ∧
@@ -122,24 +122,24 @@ def cPos : SBool := .not (.msb .W64 (.bin .and .W64 (.var 2) (.var 2)))
 
 end
 
-theorem cPos_spec [Kraken.Labels] {env : Env} (h : cPos.eval env = true) :
+theorem cPos_spec [Host] {env : Env} (h : cPos.eval env = true) :
     (env.vars 2).toNat < 2 ^ 63 := by
   simp only [cPos, SBool.eval, Sym.eval, BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq,
     BitVec.and_self, BitVec.msb_eq_decide, Bool.not_eq_true', decide_eq_false_iff_not] at h
   omega
 
-theorem cPos_neg [Kraken.Labels] {env : Env} (h : cPos.eval env = false) :
+theorem cPos_neg [Host] {env : Env} (h : cPos.eval env = false) :
     2 ^ 63 ≤ (env.vars 2).toNat := by
   simp only [cPos, SBool.eval, Sym.eval, BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq,
     BitVec.and_self, BitVec.msb_eq_decide, Bool.not_eq_false', decide_eq_true_eq] at h
   omega
 
-theorem FgPostFs.full [Kraken.Labels] {rt : Runtime} {A B : Prop} (hAB : A → B) {S size : Nat} {σ : RtState} {m m' : MachineData}
+theorem FgPostFs.full [Host] {rt : Runtime} {A B : Prop} (hAB : A → B) {S size : Nat} {σ : RtState} {m m' : MachineData}
     (h : FgPostFs rt A S size σ m m') : FgPostFs rt B S size σ m m' :=
   let ⟨h1, σ', h2, h3, h4⟩ := h
   ⟨h1, σ', h2, h3, h4.imp_left fun ⟨a, b, c, d⟩ ↦ ⟨a, b, c, d.imp_right fun ⟨e, f⟩ ↦ ⟨hAB e, f⟩⟩⟩
 
-theorem FgPreFs.weak [Kraken.Labels] {rt rt' : Runtime}
+theorem FgPreFs.weak [Host] {rt rt' : Runtime}
     (hw : Weaker rt rt') {S size : Nat} {σ : RtState} {m : MachineData}
     (h : FgPreFs rt S size σ m) : FgPreFs rt' S size σ m := ⟨h.1, RtPre.weak hw h.2.1, h.2.2⟩
 
@@ -351,7 +351,7 @@ live blocks unchanged, or the new block. -/
 @[expose] def PostP (rt : Runtime) (Full : Prop) (σ0 : RtState) (S size : Nat) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   d.df = false ∧ nbOf size m0 < 2 ^ 63 ∧ HoleKept m0 d ∧ ∃ σ1, RtAt rt σ0 size m0 σ1 d ∧
-    ((g 20 = 0 ∧ Full ∧ σ1.live = σ0.live) ∨
+    ((g 20 = 0 ∧ Full ∧ σ1.live = σ0.live ∧ Host.refuses) ∨
       (g 20 ≠ 0 ∧ Handed S σ0 σ1 (InRegions (old size m0)) m0 d (g 20) (nbOf size m0) ∧
       BytesAt d.dmem (g 20)
         (bytesOf m0.dmem (hdr m0).ptr (min (size * (hdr m0).cap.toNat) (nbOf size m0))) ∧
@@ -846,7 +846,9 @@ theorem post_done (hpre : FgPreFs rt S 1 σ0 m0) (hS : 32 ≤ S) {i : Nat} {g : 
     · exact .inr (.inr h)
   rcases hw with ⟨hw, h20, hw8⟩ | ⟨hw0, hq, hw8⟩
   · rcases hcase with ⟨-, hF, hl⟩ | ⟨h0, -⟩
-    · exact .inl ⟨hw, hl, hh', .inr ⟨hF, by rw [hw8]; decide⟩⟩
+    · refine .inl ⟨hw, hl.1, hh', .inr ⟨hF, ?_, hl.2⟩⟩
+      rw [hw8]
+      decide
     · exact absurd h20 h0
   rcases hcase with ⟨h0, -⟩ | ⟨-, hH, hby, hl⟩
   · exact absurd h0 hq

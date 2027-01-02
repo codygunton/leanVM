@@ -24,7 +24,7 @@ open Round
 @[expose] public section
 
 /-- The facts of `SkipCut` that the code reads after `3676`. -/
-structure SkHeld [Kraken.Labels] (a : LayerArgs) (d : Nat) (m0 : MachineData) (P : Ptrs2) (x : LayerState) (m : MachineData) : Prop where
+structure SkHeld [Host] (a : LayerArgs) (d : Nat) (m0 : MachineData) (P : Ptrs2) (x : LayerState) (m : MachineData) : Prop where
   words0 : Words0 a m0 P.toPtrs1 m
   words1 : Words1 a m0 m
   words3 : Words3 a m0 P x m
@@ -50,7 +50,7 @@ structure Early (m0 m : MachineData) : Prop where
 abbrev earlyR : List (Nat × Nat) := [(384, 392), (352, 360), (1824, 1832)]
 
 /-- **The `Round` at `1136`, and the sum of the instance weights**, before the code has the buffer of the challenges. -/
-structure NewHeld [Kraken.Labels] (a : LayerArgs) (m0 : MachineData) (P : Ptrs3) (s : E) (m : MachineData) : Prop where
+structure NewHeld [Host] (a : LayerArgs) (m0 : MachineData) (P : Ptrs3) (s : E) (m : MachineData) : Prop where
   sums : FW m0 m 832 P.sums.toNat
   eval : FW m0 m 1136 72 ∧ FW m0 m 1144 P.eval.toNat
   split : FW m0 m 1160 14400 ∧ FW m0 m 1168 P.split.toNat
@@ -64,7 +64,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {a : LayerArgs} {d : Nat} {m0 m m' : MachineData} {P : Ptrs2} {x : LayerState}
+variable [Host] {a : LayerArgs} {d : Nat} {m0 m m' : MachineData} {P : Ptrs2} {x : LayerState}
 
 /-- The facts of `SkipCut` on memory. -/
 theorem SkHeld.of {rt : Runtime} {S : Nat} {lines : Nat → BitVec 64 × Nat} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σc : RtState} (h : SkipCut rt S a d m0 lines P x sp pf pv σc m) (hl : x.rs.length ≤ a.claim.point.length) :
@@ -81,7 +81,7 @@ theorem SkHeld.to (H : SkHeld a d m0 P x m) (hd : Same (FrB m0 skR) m.dmem m'.dm
   simp only [Ptrs2.blocks, List.mem_append, List.mem_cons, List.not_mem_nil, or_false]
   tauto
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Early.to (H : Early m0 m) (hd : Same (FrB m0 earlyR) m.dmem m'.dmem) : Early m0 m' :=
   ⟨fwSame hd (by decide) H.witness, fwSame hd (by decide) H.depth, fwSame hd (by decide) H.scratch⟩
 

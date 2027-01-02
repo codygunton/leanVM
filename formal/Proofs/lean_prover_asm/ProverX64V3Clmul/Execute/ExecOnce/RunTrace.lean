@@ -50,13 +50,13 @@ theorem prove_run_ends_trace {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} 
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `t` is one execution from Prove's entry. `hstart`: `start`'s contract at the call that Prove makes, on `t`. It allows a refusal.
-    (ht : Trace t') (h0 : t' 0 = ⟨b.m0, Host.addrOf b.k⟩) (hstart : StartOnTrace t' Refused shimRepr b tb x R)
+    (ht : Trace t') (hbase : (t' 0).data.fsBase = Host.tp) (h0 : t' 0 = ⟨b.m0, Host.addrOf b.k⟩) (hstart : StartOnTrace t' Refused shimRepr b tb x R)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     ∃ k, (∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l (t' k) ∧ RunOut md W Et Ep LayoutCause C₀ b tb off cd S k0 ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) ∨ Refused k := by
   have := I.cellEq
   subst this
-  refine entry_on_start hp L I ht h0 hstart (fun _ h ↦ .inr h) (fun k h ↦ .inl ?_) fun r hr hs ↦ ?_
+  refine entry_on_start hp L I ht hbase h0 hstart (fun _ h ↦ .inr h) (fun k h ↦ .inl ?_) fun r hr hs ↦ ?_
   · obtain ⟨l, hl⟩ := runs_steps (h0 ▸ ht.runs (Nat.zero_le k))
     exact ⟨_, hl, runOut_of_passes hl hv hex ⟨_, .cons_cons _ (List.sublist_append_right l _), .inl h⟩ B⟩
   · exact (run_of_started hasAlloc_cause (C₀ := C₀) hmd hW hEt hEp (fun _ ↦ hN) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hex Rp hparts hr hs).mono fun _ h ↦ later_end fun _ e ↦ .inl (e ▸ h)
@@ -74,11 +74,11 @@ theorem prove_run_trace
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `t` is one execution from Prove's entry. `hstart`: `start`'s contract at the call that Prove makes, on `t`. It allows a refusal.
-    (ht : Trace t') (h0 : t' 0 = ⟨b.m0, Host.addrOf b.k⟩) (hstart : StartOnTrace t' Refused shimRepr b tb x R)
+    (ht : Trace t') (hbase : (t' 0).data.fsBase = Host.tp) (h0 : t' 0 = ⟨b.m0, Host.addrOf b.k⟩) (hstart : StartOnTrace t' Refused shimRepr b tb x R)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     ∃ k, (∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l (t' k) ∧ RunOut .any (StopFrom b tb off) (TopologyInitEnd AtStop) (PoolStops b tb off) LayoutCause C₀ b tb off cd S k0 ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) ∨ Refused k :=
-  prove_run_ends_trace (md := .any) trivial StopOrPool.of_stop StopOrPool.of_topology StopOrPool.of_pool .wide hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ ht h0 hstart hex Rp hparts
+  prove_run_ends_trace (md := .any) trivial StopOrPool.of_stop StopOrPool.of_topology StopOrPool.of_pool .wide hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ ht hbase h0 hstart hex Rp hparts
 
 end
 

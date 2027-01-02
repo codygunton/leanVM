@@ -21,9 +21,9 @@ open ProverAsm.Contract.Bus.LayoutDrop
 open NativeRustcX64.Sym (inRange_iff)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem frame_arith {R S : Nat} (h1 : S ≤ R) (h2 : R + 2888 ≤ 2 ^ 64) : R - 8 + (2888 + 8) ≤ 2 ^ 64 ∧ R - S + (S + 2888) ≤ 2 ^ 64 := by omega
 
 /-- A byte of the callees' stack or of the frame with its return slot is in the frame's region. -/

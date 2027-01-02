@@ -156,9 +156,9 @@ end
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Bytes all `0` hold the word `0`. -/
 theorem wordAt_zero {d : DataMem} {a : BitVec 64} {n : Nat}
     (h : ∀ i < n, d.get? (a + BitVec.ofNat 64 i) = some 0) : WordAt d a n 0 := by
@@ -175,7 +175,7 @@ theorem got_byte {σ : RtState} {d : DataMem} (hg : GotSlots σ d) {l : Label} (
     d.get? (gotAddr l + BitVec.ofNat 64 i) = some (byteOf (Kraken.label! l).toBitVec i) := by
   rw [get?_of_wordAt (hg.1 l hl).1 hi, byteOf_eq']
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of the `n` bytes from `p` is one of them. -/
 theorem eq_add_of_inRange {p q : BitVec 64} {n : Nat} (h : InRange p n q) :
     q = p + BitVec.ofNat 64 (q - p).toNat ∧ (q - p).toNat < n := by
@@ -197,7 +197,7 @@ theorem Solid.frame {rt : Runtime} {σ σ' : RtState} {W : BitVec 64 → Prop} {
   · exact not_isNone_of_isSome (hs.2 i hi).1 h
   · exact h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A block an allocator handed out is apart from a solid range** at its call. -/
 theorem Solid.apart {S : Nat} {σ σ' : RtState} {m m' : MachineData} {p a : BitVec 64} {n k : Nat}
     (hh : Handed S σ σ' (fun _ ↦ False) m m' p n) (hn : 0 < n) (hs : Solid σ m a k) (hk : 0 < k) :
@@ -211,7 +211,7 @@ theorem Solid.apart {S : Nat} {σ σ' : RtState} {m m' : MachineData} {p a : Bit
     · exact not_isNone_of_isSome (hs.2 i hi).1 h
     · exact h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A handed-out block is solid after the call. -/
 theorem Solid.of_handed {S : Nat} {σ σ' : RtState} {m m' : MachineData} {p : BitVec 64} {n : Nat}
     {G : BitVec 64 → Prop} (hh : Handed S σ σ' G m m' p n) : Solid σ' m' p n :=
@@ -272,7 +272,7 @@ theorem raxZero_eval (m : MachineData) (regions : List (BitVec 64 × Nat)) (vars
   simp [raxZero, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low, ext, Env.ofMachine,
     NativeRustcX64.reg]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a solid range, at an offset inside it. -/
 theorem Solid.at {σ : RtState} {m : MachineData} {a q : BitVec 64} {n : Nat} (hs : Solid σ m a n)
     (hq : InRange a n q) : (m.dmem.get? q).isSome ∧ ¬ σ.own q := by
@@ -280,7 +280,7 @@ theorem Solid.at {σ : RtState} {m : MachineData} {a q : BitVec 64} {n : Nat} (h
   rw [he]
   exact hs.2 _ hj
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Bytes below RSP inside the function's `j` bytes are on its caller-given scratch stack. -/
 theorem scratch_of_below {m : MachineData} {S j n : Nat} {p : BitVec 64}
     (hS : S + j ≤ (rspOf m).toNat) (hn : n ≤ j) (h : InRange (rspOf m - BitVec.ofNat 64 j) n p) :
@@ -292,7 +292,7 @@ theorem scratch_of_below {m : MachineData} {S j n : Nat} {p : BitVec 64}
   have hSj : S + j < 2 ^ 64 := by omega
   bv_omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A callee's scratch stack, `j` bytes below the function's RSP, is on the function's. -/
 theorem scratch_of_scratch {m m' : MachineData} {S j : Nat} {p : BitVec 64}
     (hS : S + j ≤ (rspOf m).toNat) (hr : rspOf m' = rspOf m - BitVec.ofNat 64 j)
@@ -305,7 +305,7 @@ theorem scratch_of_scratch {m m' : MachineData} {S j : Nat} {p : BitVec 64}
   have hSj : S + j < 2 ^ 64 := by omega
   bv_omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two blocks handed out in turn, nothing taken back. -/
 theorem liveSwap_two {σ σ' : RtState} {x y : Region} (h : σ'.live = x :: y :: σ.live) :
     LiveSwap σ σ' [] [y, x] := by
@@ -476,7 +476,7 @@ theorem index_new_run (hC : C.OkW) (hp : Placed code k) {S : Nat} (hSb : C.rt.bu
   simp only [PcOk] at hpc3
   have ht : raxZero.eval env1 = (reg st2.data .rax == 0) := raxZero_eval _ _ _ _
   rw [ht] at hpc3
-  rcases hres with ⟨h0, -⟩ | ⟨hne, hh1, -, hlive1⟩
+  rcases hres with ⟨h0, -, hr⟩ | ⟨hne, hh1, -, hlive1⟩
   · -- `malloc` failed: on to `handle_error`.
     replace hpc3 : st3.pc = Host.addrOf (k + b5Offset) := by
       simp only [h0, beq_self_eq_true, ↓reduceIte] at hpc3
@@ -484,7 +484,7 @@ theorem index_new_run (hC : C.OkW) (hp : Placed code k) {S : Nat} (hSb : C.rt.bu
     have hk5 : b5.IsInfixAt Host.prog (k + b5Offset) := b5_in_code.trans hp.1 (List.cons_ne_nil _ _)
     refine run_blk hC.toOk hk5 fail1.run hwf1 (.cons iFrame (.cons iOut .nil)) (fun _ _ ↦ rfl) hpc3 hm3 fun st4 hm4 hpc4 _ ↦ .done _ (.inr ?_)
     rw [fail1_exit] at hpc4
-    exact .of_raw hpc4.1 fun h ↦ absurd ((hm4.regs .rdi _ fail1_rdi).symm.trans h) (show BitVec.ofNat 64 8 ≠ 0 by decide)
+    exact .of_raw hpc4.1 (fun h ↦ absurd ((hm4.regs .rdi _ fail1_rdi).symm.trans h) (show BitVec.ofNat 64 8 ≠ 0 by decide)) hr
   -- `malloc` succeeded: the block `buf`.
   set buf := reg st2.data .rax with hbuf
   replace hpc3 : st3.pc = Host.addrOf (k + b2Offset) := by
@@ -645,7 +645,7 @@ theorem index_new_run (hC : C.OkW) (hp : Placed code k) {S : Nat} (hSb : C.rt.bu
   simp only [PcOk] at hpc6
   have ht2 : raxZero.eval env3 = (reg st5.data .rax == 0) := raxZero_eval _ _ _ _
   rw [ht2] at hpc6
-  rcases hres2 with ⟨h0, -⟩ | ⟨hne2, hh2, -, hlive2⟩
+  rcases hres2 with ⟨h0, -, hr⟩ | ⟨hne2, hh2, -, hlive2⟩
   · -- `calloc` failed: on to `handle_error`.
     replace hpc6 : st6.pc = Host.addrOf (k + b6Offset) := by
       simp only [h0, beq_self_eq_true, ↓reduceIte] at hpc6
@@ -653,7 +653,7 @@ theorem index_new_run (hC : C.OkW) (hp : Placed code k) {S : Nat} (hSb : C.rt.bu
     have hk6 : b6.IsInfixAt Host.prog (k + b6Offset) := b6_in_code.trans hp.1 (List.cons_ne_nil _ _)
     refine run_blk hC.toOk hk6 fail2.run hwf3 (.cons iFrame (.cons iOut .nil)) (fun _ _ ↦ rfl) hpc6 hm6 fun st7 hm7 hpc7 _ ↦ .done _ (.inr ?_)
     rw [fail2_exit] at hpc7
-    exact .of_raw hpc7.1 fun h ↦ absurd ((hm7.regs .rdi _ fail2_rdi).symm.trans h) (show BitVec.ofNat 64 1 ≠ 0 by decide)
+    exact .of_raw hpc7.1 (fun h ↦ absurd ((hm7.regs .rdi _ fail2_rdi).symm.trans h) (show BitVec.ofNat 64 1 ≠ 0 by decide)) hr
   -- `calloc` succeeded: the tags' block `tags`; the header's stores and the return.
   set tags := reg st5.data .rax with htags
   replace hpc6 : st6.pc = Host.addrOf (k + b4Offset) := by

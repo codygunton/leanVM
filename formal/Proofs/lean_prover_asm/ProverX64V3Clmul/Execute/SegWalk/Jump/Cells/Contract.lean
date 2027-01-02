@@ -30,7 +30,7 @@ open ProverAsm.Model.Execute (maxCells)
 /-- **At the reads' entry** (directive 4830, `.LBB520_866`), the cells computed: the handler's end
 so far (`OpEnd`), memory kept and changed only in `cellsW` since the entry, RBX `ac`, R12 `ad`,
 R14 `af`. -/
-structure CellsDone [Kraken.Labels] (c : OpCtx) (ac ad af : Nat) (m : MachineData) : Prop
+structure CellsDone [Host] (c : OpCtx) (ac ad af : Nat) (m : MachineData) : Prop
     extends OpEnd c (fw c) m where
   kept : Kept c.m0.dmem m.dmem
   same : ∀ p, ¬ cellsW c p → m.dmem.get? p = c.m0.dmem.get? p

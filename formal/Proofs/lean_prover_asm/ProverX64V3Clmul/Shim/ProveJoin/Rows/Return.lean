@@ -26,12 +26,12 @@ variable [Host] {cd : Nat} {x : ProverAsm.Statement.Input} {rt : Runtime} {S : N
 
 /-- What the callees' rows ask of the library, the code and the stack. -/
 private theorem InExecution.callees (H : InExecution cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r i) :
-    Trace r ∧ ListPlaced ∧ (HoleOff rt) ∧ rt.budget + 124480 ≤ S - 2944 ∧ ∃ Sw, BusCalls rt rt.budget Sw tb cell off := by
-  obtain ⟨_, _, _, b, _, Sw, _, _, _, _, _, _, _, ⟨e1, e2⟩, -, hl, hm, -, -, B, hw, hh, -, -, hr, -⟩ := H
+    (Trace r ∧ (r 0).data.fsBase = Host.tp) ∧ ListPlaced ∧ (HoleOff rt) ∧ rt.budget + 124480 ≤ S - 2944 ∧ ∃ Sw, BusCalls rt rt.budget Sw tb cell off := by
+  obtain ⟨_, _, _, b, _, Sw, _, _, _, _, _, _, _, ⟨e1, e2⟩, -, hl, hm, -, -, B, hw, hh, -, -, hr, hbase, -⟩ := H
   have key : ∀ n s : Nat, n + 128448 ≤ s → n + 124480 ≤ s - 1024 - 2944 := fun n s h ↦ by omega
   rw [e1] at hh
   rw [e1, e2]
-  exact ⟨hr, hl, hh, key b.rt.budget b.S B.build, Sw, hl, hm, B.contracts, B.df, hw⟩
+  exact ⟨⟨hr, hbase⟩, hl, hh, key b.rt.budget b.S B.build, Sw, hl, hm, B.contracts, B.df, hw⟩
 
 private theorem placed_at (h : ListPlaced) (a : Nat) {b : Nat} {dir : List (String × Program)} {l : String} {F : Program} (ha : ProverAsm.Statement.X64.proverDirs[a]? = some dir) (hb : dir[b]? = some (l, F)) : ∃ k, Placed F k :=
   h (l, F) (List.mem_flatten.mpr ⟨dir, List.mem_of_getElem? ha, List.mem_of_getElem? hb⟩)
@@ -57,36 +57,36 @@ private theorem callee_stacks (S0 : Nat) : busStack S0 ≤ S0 + 124480 ∧ kecca
 theorem bus_returns (h : ∀ rt S0 Sw tb cell off, BytecodeShareReturn rt S0 Sw tb cell off) (H : InExecution cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r i) {j : Nat} (hj : i ≤ j)
     (A : ∃ W z ps σ' T' pool' wp' sc' own a q stack bufs zb, BusCall cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx W z ps σ' T' pool' wp' sc' own a q stack bufs zb (r j)) :
     ∃ j', j ≤ j' ∧ (BusReturned cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r i j' ∨ MemoryAbort (r j')) := by
-  obtain ⟨hr, hl, -, hS, Sw, B⟩ := H.callees
+  obtain ⟨⟨hr, hbase⟩, hl, -, hS, Sw, B⟩ := H.callees
   obtain ⟨k, hk⟩ := placed_at hl 0 (b := 73) rfl rfl
   obtain ⟨W, z, ps, σ', T', pool', wp', sc', own, a, q, stack, bufs, zb, A⟩ := A
-  obtain ⟨j', hj', h⟩ := (h rt rt.budget Sw tb cell off B k hk (S - 2944) σ' T' pool' wp' sc' a (r j).data ((callee_stacks _).1.trans hS) rfl A.kept.tbs.2 A.call).along_trace hr (state_at A.pc)
+  obtain ⟨j', hj', h⟩ := (h rt rt.budget Sw tb cell off B k hk (S - 2944) σ' T' pool' wp' sc' a (r j).data ((callee_stacks _).1.trans hS) rfl A.kept.tbs.2 A.call).along_trace hr hbase (state_at A.pc)
   refine ⟨j', hj', h.imp (fun h ↦ ⟨W, z, ps, σ', T', pool', wp', sc', own, a, q, stack, bufs, zb, j, hj, hj', A, h⟩) fun ⟨_, hc, h⟩ ↦ stageStop_abort (fun s hs ↦ leafJobs_abort hc s hs _) h⟩
 
 /-- **The table sumcheck at its call**, from C8.10. -/
 theorem tables_return (h : ∀ rt S0 Sw tb cell off, TableReturn rt S0 Sw tb cell off) (H : InExecution cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r i) {j : Nat} (hj : i ≤ j)
     (A : TablesCalled cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r j) : ∃ j', j ≤ j' ∧ (TablesReturned cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r i j' ∨ MemoryAbort (r j')) := by
-  obtain ⟨hr, hl, -, hS, Sw, B⟩ := H.callees
+  obtain ⟨⟨hr, hbase⟩, hl, -, hS, Sw, B⟩ := H.callees
   obtain ⟨k, hk⟩ := placed_at hl 0 (b := 86) rfl rfl
   obtain ⟨W, z, ps, sp0, σ', T', pool', wp', sc', own, a, s, xi, sp, bytes, ta, q, stack, bufs, zb, A⟩ := A
   obtain ⟨hpc, -, -, -, -, kept, call, -⟩ := id A
-  obtain ⟨j', hj', h⟩ := (h rt rt.budget Sw tb cell off B k hk (S - 2944) σ' T' pool' wp' sc' ta (r j).data ((callee_stacks _).1.trans hS) rfl kept.tbs.2 trivial call).along_trace hr (state_at hpc)
+  obtain ⟨j', hj', h⟩ := (h rt rt.budget Sw tb cell off B k hk (S - 2944) σ' T' pool' wp' sc' ta (r j).data ((callee_stacks _).1.trans hS) rfl kept.tbs.2 trivial call).along_trace hr hbase (state_at hpc)
   refine ⟨j', hj', h.imp (fun h ↦ ⟨W, z, ps, sp0, σ', T', pool', wp', sc', own, a, s, xi, sp, bytes, ta, q, stack, bufs, zb, j, hj, hj', A, h⟩) fun ⟨_, hc, h⟩ ↦ stageStop_abort (fun s hs ↦ tableJobs_abort hc s hs _) h⟩
 
 /-- **The Keccak reduction at its call**, from C9.17:wholeKeccak. -/
 theorem reduction_returns (h : ∀ rt S0 Sw tb cell off, KeccakReturn rt S0 Sw tb cell off) (H : InExecution cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r i) {j : Nat} (hj : i ≤ j)
     (A : ReductionCalled cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r j) : ∃ j', j ≤ j' ∧ (ReductionReturned cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r i j' ∨ MemoryAbort (r j')) := by
-  obtain ⟨hr, hl, -, hS, Sw, B⟩ := H.callees
+  obtain ⟨⟨hr, hbase⟩, hl, -, hS, Sw, B⟩ := H.callees
   obtain ⟨k, hk⟩ := placed_at hl 6 (b := 58) rfl rfl
   obtain ⟨v, e, o, σ', T', pool', wp', sc', own, q, stack, bufs, zb, sp, bytes, b, ptrs, c, A⟩ := A
   obtain ⟨hpc, -, -, -, -, call, hm, -⟩ := id A
-  obtain ⟨j', hj', h⟩ := (h rt rt.budget Sw tb cell off B k hk (S - 2944) (keccakSteps v.W) (keccakColumn v.W) c ((callee_stacks _).2.1.trans hS) rfl call).along_trace hr (hm ▸ state_at hpc)
+  obtain ⟨j', hj', h⟩ := (h rt rt.budget Sw tb cell off B k hk (S - 2944) (keccakSteps v.W) (keccakColumn v.W) c ((callee_stacks _).2.1.trans hS) rfl call).along_trace hr hbase (hm ▸ state_at hpc)
   refine ⟨j', hj', h.imp (fun h ↦ ⟨v, e, o, σ', T', pool', wp', sc', own, q, stack, bufs, zb, sp, bytes, b, ptrs, c, j, hj, hj', A, h⟩) fun ⟨_, hc, h⟩ ↦ stageStop_abort (fun s hs ↦ keccakJobs_abort hc s hs _) h⟩
 
 /-- **The opening at its call**, from C10.12:pcsOpen and the two facts on values. -/
 theorem opening_returns (h : ∀ rt S0 Sw tb cell off, PcsReturn rt S0 Sw tb cell off) (v1 : OpeningAccepted) (v2 : RunIsProof) (hx : ValidInput x) (hρ : x.RateOk) (H : InExecution cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r i) {j : Nat}
     (hj : i ≤ j) (A : OpeningCalled cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r j) : ∃ j', j ≤ j' ∧ (OpeningReturned cd x rt S σ cold T pool wp tb cell off sc ebl kbl mx r i j' ∨ MemoryAbort (r j')) := by
-  obtain ⟨hr, hl, hh, hS, Sw, B⟩ := H.callees
+  obtain ⟨⟨hr, hbase⟩, hl, hh, hS, Sw, B⟩ := H.callees
   obtain ⟨k, hk⟩ := placed_at hl 14 (b := 37) rfl rfl
   obtain ⟨v, e, o, op, σ', T', pool', wp', sc', own, q, stack, bufs, zb, sp, bytes, a, A⟩ := A
   obtain ⟨hpc, -, run, held, entry, ⟨-, t1, t2, t3⟩, ⟨a1, a2, a3, a4, -⟩, ⟨c1, c2⟩, ⟨-, g1, g2, g3⟩, -⟩ := id A
@@ -95,14 +95,14 @@ theorem opening_returns (h : ∀ rt S0 Sw tb cell off, PcsReturn rt S0 Sw tb cel
     unfold PcsOpenPre at h
     exact h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   have V : OpeningValues x v e o op sp bytes a := ⟨run, a4 ▸ held.commitment.1, ⟨a1, a2, g1⟩, lanes, a3, ⟨c1, c2⟩, ⟨g2, g3⟩, t1, t2, t3⟩
-  obtain ⟨j', hj', h⟩ := (h rt rt.budget Sw tb cell off B hh k hk (S - 2944) σ' T' pool' wp' sc' a (r j).data ((callee_stacks _).2.2.trans hS) rfl held.kept.tbs.1 held.kept.tbs.2 c2 entry).along_trace hr (state_at hpc)
+  obtain ⟨j', hj', h⟩ := (h rt rt.budget Sw tb cell off B hh k hk (S - 2944) σ' T' pool' wp' sc' a (r j).data ((callee_stacks _).2.2.trans hS) rfl held.kept.tbs.1 held.kept.tbs.2 c2 entry).along_trace hr hbase (state_at hpc)
   refine ⟨j', hj', h.imp (fun h ↦ ⟨v, e, o, op, σ', T', pool', wp', sc', own, q, stack, bufs, zb, sp, bytes, a, j, hj, hj', A, h, v1 x v e o op sp bytes a hx hρ V, v2 x v e o op sp bytes a hx hρ V⟩)
     fun ⟨_, hc, h⟩ ↦ stageStop_abort (fun s hs ↦ openingJobs_abort hc s hs _) h⟩
 
 end
 
-/-- **The stack that the rows ask of a worker is enough for the largest task**, that of the bus's leaves: its frames, as the kernel reads them from the placed code (`buildLeaves_entry`), are 68736 bytes, and 68472 and the library's where it calls the library. Calls through a register are not followed. -/
-theorem leaves_fit {B Sw : Nat} (h : B + 68736 ≤ Sw) : ∃ n, ProverAsm.Runtime.X64.Spawn.claimNeed ProverAsm.Runtime.X64.Spawn.buildLeavesClaim B = some n ∧ n ≤ Sw :=
+/-- **The stack that the rows ask of a worker is enough for the largest task**, that of the bus's leaves: its frames, as the kernel reads them from the placed code (`buildLeaves_entry`), are 68736 bytes, and 68472 and the library's where it calls the library. The 112 bytes more are for the red zone of its last function, which the frames do not count. Calls through a register are not followed. -/
+theorem leaves_fit {B Sw : Nat} (h : B + 68848 ≤ Sw) : ∃ n, ProverAsm.Runtime.X64.Spawn.claimNeed ProverAsm.Runtime.X64.Spawn.buildLeavesClaim B = some n ∧ n ≤ Sw :=
   ProverAsm.Runtime.X64.Spawn.buildLeaves_sufficient (by omega)
 
 /-! ## The whole run -/
@@ -112,17 +112,17 @@ setup of the pool that it calls; or it ended for its threads. -/
 theorem execution_return [Host] (h1 : BusCallInputs) (h2 : ∀ rt S0 Sw tb cell off, BytecodeShareReturn rt S0 Sw tb cell off) (h4 : ∀ rt S0 Sw tb cell off, TableReturn rt S0 Sw tb cell off) (h5 : TablesToRebuild)
     (h6 : RebuildToReduction) (h7 : ∀ rt S0 Sw tb cell off, KeccakReturn rt S0 Sw tb cell off) (h8 : ReductionToOpening) (h9 : ∀ rt S0 Sw tb cell off, PcsReturn rt S0 Sw tb cell off) (h10 : OpeningToReturn) (v1 : OpeningAccepted) (v2 : RunIsProof)
     {C : Callees (EntryTypes RunTrace Unit)} {Rel : OnceRel RunTrace Unit} {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {tb cell : BitVec 64} {off : Nat} {Hm : DataMem → BitVec 64 → Prop} {szs secs sp sq sv} {Sw So cd : Nat}
-    (K : RunCode cd) (hl : ListPlaced) (hm : MorePlaced) (L : ProveLink) (E : LayoutSecs szs secs sp sq sv) (B : ProveLibraryDf b.rt b.S Sw So tb cell off) (hw : b.rt.budget + 68736 ≤ Sw) (hh : HoleOff b.rt)
-    (M : ProveModel C Rel x) {σ0 : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} {σ : RtState} {e ks} {ebl kbl : List HeapBlock} {mx : MachineData} {cold : Option Nat} {T : Nat} {pool wp : BitVec 64}
-    {sc : Scratches} (A : AtProveExecution C b tb cell off Hm x σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc) (hx : ValidInput x) (hρ : x.RateOk) {r : Nat → MachineState} {i : Nat} (hr : Trace r)
+    (K : RunCode cd) (hl : ListPlaced) (hm : MorePlaced) (L : ProveLink) (E : LayoutSecs szs secs sp sq sv) (B : ProveLibraryDf b.rt b.S Sw So tb cell off) (hw : b.rt.budget + 68848 ≤ Sw) (hh : HoleOff b.rt)
+    (M : InputModel C Rel x) {σ0 : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} {σ : RtState} {e ks} {ebl kbl : List HeapBlock} {mx : MachineData} {cold : Option Nat} {T : Nat} {pool wp : BitVec 64}
+    {sc : Scratches} (A : AtProveExecution C b tb cell off Hm x σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc) (hx : ValidInput x) (hρ : x.RateOk) {r : Nat → MachineState} {i : Nat} (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp)
     (hi : r i = ⟨mx, Kraken.label! ProverAsm.Contract.Prove.proveExecutionLabel⟩) :
     ∃ j, i ≤ j ∧ (ExecutionDone x b.rt (b.S - 1024) σ cold T pool wp tb cell off sc ebl kbl mx (r j) ∨ FrontErr (warmHold σ tb T pool wp sc mx.dmem) C b.rt (execStack b) cd σ x program e ks ebl kbl x.rho mx (r j) ∨
       MemoryAbort (r j) ∨ cold.isSome ∧ (TopoOwn r b.rt tb (r j) ∨ PoolOwn r b.rt tb off (r j)) ∨ ManyThreads r j) := by
-  have H : InExecution cd x b.rt (b.S - 1024) σ cold T pool wp tb cell off sc ebl kbl mx r i := ⟨Unit, C, Rel, b, Hm, Sw, So, σ0, program, bl, m, e, ks, ⟨rfl, rfl⟩, K, hl, hm, L, ⟨_, _, _, _, _, E⟩, B, hw, hh, M, A, hr, hi⟩
-  obtain ⟨j0, l0, a0 | a0 | (⟨_, hc, a0⟩ | a0) | a0⟩ := h1 C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd K hl hm L E B hw M σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc A r i hr hi
+  have H : InExecution cd x b.rt (b.S - 1024) σ cold T pool wp tb cell off sc ebl kbl mx r i := ⟨Unit, C, Rel, b, Hm, Sw, So, σ0, program, bl, m, e, ks, ⟨rfl, rfl⟩, K, hl, hm, L, ⟨_, _, _, _, _, E⟩, B, hw, hh, M, A, hr, hbase, hi⟩
+  obtain ⟨j0, l0, a0 | a0 | (⟨_, hc, a0⟩ | a0) | a0⟩ := h1 C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd K hl hm L E B hw hh M σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc A r i hr hbase hi
   rotate_left
   · exact ⟨j0, l0, .inr (.inl a0)⟩
-  · exact ⟨j0, l0, .inr (.inr (.inl (stageStop_abort (fun s hs ↦ execJobs0_abort hc s hs _) a0)))⟩
+  · exact ⟨j0, l0, .inr (.inr (.inl (a0.elim (stageStop_abort fun s hs ↦ execJobs0_abort hc s hs _) fun ⟨_, _, _, _, _, _, h⟩ ↦ .inl h)))⟩
   · exact ⟨j0, l0, .inr (.inr (.inr (.inl a0)))⟩
   · exact ⟨j0, l0, .inr (.inr (.inr (.inr a0)))⟩
   obtain ⟨j1, l1, a1 | a1⟩ := bus_returns h2 H l0 a0

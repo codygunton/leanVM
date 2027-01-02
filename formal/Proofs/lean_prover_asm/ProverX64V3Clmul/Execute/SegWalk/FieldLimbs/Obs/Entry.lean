@@ -53,7 +53,7 @@ theorem entry_shape (value base len : Nat) :
     EntryShape entry 16 (fs value base len) [] :=
   ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **The cell `fp + value`**, both `u32`s. -/
 theorem cellT_eval {fp v : Nat} (h55 : env.vars 55 = BitVec.ofNat 64 fp)

@@ -117,7 +117,7 @@ def tailWords : List (Nat × Nat) :=
   [(36, 4), (72, 4), (88, 4), (160, 8), (168, 4), (176, 8), (192, 8), (248, 8)]
 /-- **What the tail writes itself**: the table's copy at `R + 1024`, the `Mem`'s table, the result's
 first 9 bytes, the frame's words `tailWords`. -/
-def TailW [Kraken.Labels] (c : Ctx) (p : BitVec 64) : Prop :=
+def TailW [Host] (c : Ctx) (p : BitVec 64) : Prop :=
   InRange (c.R + 1024#64) 648 p ∨ InTab c p ∨ InRange c.res 9 p ∨
     ∃ w ∈ tailWords, InRange (c.R + BitVec.ofNat 64 w.1) w.2 p
 /-- The frame's bytes `[o, o + n)` are none of the tail's own writes. -/

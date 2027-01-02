@@ -49,7 +49,7 @@ def loopEx (nbits b w j : Nat) : List (Nat × BitVec 64) :=
 
 /-- **After `j` reads**: the machine stepped from the handler's entry `c.m0` to `m`, to
 `log2Word s1 b j`'s, its writes the handler's (`c.W`). -/
-def ReadStep [Kraken.Labels] (c : HCtx) (s1 : SegMem GPow) (b j : Nat) (m : MachineData) : Prop :=
+def ReadStep [Host] (c : HCtx) (s1 : SegMem GPow) (b j : Nat) (m : MachineData) : Prop :=
   ∃ σ' h' tb', SegStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W σ' h'
     (log2Word s1 b j).2 tb' c.m0 m
 
@@ -109,7 +109,7 @@ structure LGh (nbits b w j : Nat) (g : Nat → BitVec 64) : Prop where
   w1 : g 54 = BitVec.ofNat 64 (w / 2 ^ 64)
 
 /-- At the head: the kit's facts on the entry's machine. -/
-def PH [Kraken.Labels] (X : PCtx) : (Nat → BitVec 64) → MachineData → Prop :=
+def PH [Host] (X : PCtx) : (Nat → BitVec 64) → MachineData → Prop :=
   PF X fr X.d.s fun _ ↦ True
 
 end
@@ -149,7 +149,7 @@ theorem log2Word_lt (s : SegMem GPow) (b j : Nat) : (log2Word s b j).1 < 2 ^ j :
 
 /-! ## The word's bit -/
 
-variable [Kraken.Labels] (env : Env)
+variable [Host] (env : Env)
 
 /-- **`1 << j`'s words** as the code computes them, `j < 128`. -/
 theorem bit_eval {j : Nat} (hj : j < 128) (h : env.vars 50 = BitVec.ofNat 64 j) :
@@ -163,7 +163,7 @@ theorem bit_eval {j : Nat} (hj : j < 128) (h : env.vars 50 = BitVec.ofNat 64 j) 
   revert i
   decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem or_ofNat {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
     BitVec.ofNat 64 a ||| BitVec.ofNat 64 b = BitVec.ofNat 64 (a ||| b) := by
   apply BitVec.eq_of_toNat_eq

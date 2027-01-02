@@ -7,6 +7,8 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Balance.Decompose.Block
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.LeafProveBalance
+public meta import ProverAsm.Bus.X64.Balance.LeafChk
+import ProverAsm.Heavy
 
 /-!
 # `decompose_prove`'s blocks loop: the walks around the jobs' `grow_one`
@@ -25,23 +27,23 @@ set_option Elab.async false
 
 @[expose] public section
 
-sym_walk w_cJh0 := run code jumpTargets cutsB (cJh 0).i (cJh 0).S
+sym_walk w_cJh0 := run code jumpTargets cutsK (cJh 0).i (cJh 0).S
 
-sym_walk w_cJh1 := run code jumpTargets cutsB (cJh 1).i (cJh 1).S
+sym_walk w_cJh1 := run code jumpTargets cutsK (cJh 1).i (cJh 1).S
 
-sym_walk w_cJh2 := run code jumpTargets cutsB (cJh 2).i (cJh 2).S
+sym_walk w_cJh2 := run code jumpTargets cutsK (cJh 2).i (cJh 2).S
 
-sym_walk w_cG0 := run code jumpTargets cutsB (cG 0).i (cG 0).S
+sym_walk w_cG0 := run code jumpTargets cutsK (cG 0).i (cG 0).S
 
-sym_walk w_cG1 := run code jumpTargets cutsB (cG 1).i (cG 1).S
+sym_walk w_cG1 := run code jumpTargets cutsK (cG 1).i (cG 1).S
 
-sym_walk w_cG2 := run code jumpTargets cutsB (cG 2).i (cG 2).S
+sym_walk w_cG2 := run code jumpTargets cutsK (cG 2).i (cG 2).S
 
-sym_walk w_cGr0 := run code jumpTargets cutsB (cGr 0).i (cGr 0).S
+sym_walk w_cGr0 := run code jumpTargets cutsK (cGr 0).i (cGr 0).S
 
-sym_walk w_cGr1 := run code jumpTargets cutsB (cGr 1).i (cGr 1).S
+sym_walk w_cGr1 := run code jumpTargets cutsK (cGr 1).i (cGr 1).S
 
-sym_walk w_cGr2 := run code jumpTargets cutsB (cGr 2).i (cGr 2).S
+sym_walk w_cGr2 := run code jumpTargets cutsK (cGr 2).i (cGr 2).S
 
 /-- The call of `grow_one` on the jobs at 5020: their capacity and buffer (`736`, `744`) its memory results
 (ghosts 84, 82), the other ghosts as they were. -/
@@ -60,29 +62,29 @@ def cJhChk (s : Nat) (S0 S1 S2 : SState) : Bool :=
 def cGChk (s : Nat) (S : SState) : Bool := quietChk [] (cG s) (cGr s) 8 S
 
 /-- The new job's slot's address (ghost 123), past the jobs in the new buffer. -/
-def σGr : List (Nat × Sym) := [(123, addS (.var 82) (.bin .shl .W64 (.var 83) (.lit 4)))]
+def σGr : List (Nat × Sym) := [(123, adS (.var 82) (.bin .shl .W64 (.var 83) (.lit 4)))]
 
 /-- `cGr s`'s walk: the new buffer copied to `8`, to the new job's slot (region 8, new). -/
 def cGrChk (s : Nat) (S : SState) : Bool :=
   edgeOk2 σGr (cGr s) (cN s) 8 S limO && ((cGr s).dirty ++ limO).all (covered σGr [] (cGr s) (cN s))
 
-theorem w_cJh0_ok : cJhChk 0 w_cJh0.S0 w_cJh0.S1 w_cJh0.S2 = true := by decide +kernel
+theorem w_cJh0_ok : cJhChk 0 w_cJh0.S0 w_cJh0.S1 w_cJh0.S2 = true := by heavy_decide
 
-theorem w_cJh1_ok : cJhChk 1 w_cJh1.S0 w_cJh1.S1 w_cJh1.S2 = true := by decide +kernel
+theorem w_cJh1_ok : cJhChk 1 w_cJh1.S0 w_cJh1.S1 w_cJh1.S2 = true := by heavy_decide
 
-theorem w_cJh2_ok : cJhChk 2 w_cJh2.S0 w_cJh2.S1 w_cJh2.S2 = true := by decide +kernel
+theorem w_cJh2_ok : cJhChk 2 w_cJh2.S0 w_cJh2.S1 w_cJh2.S2 = true := by heavy_decide
 
-theorem w_cG0_ok : cGChk 0 w_cG0.S0 = true := by decide +kernel
+theorem w_cG0_ok : cGChk 0 w_cG0.S0 = true := by heavy_decide
 
-theorem w_cG1_ok : cGChk 1 w_cG1.S0 = true := by decide +kernel
+theorem w_cG1_ok : cGChk 1 w_cG1.S0 = true := by heavy_decide
 
-theorem w_cG2_ok : cGChk 2 w_cG2.S0 = true := by decide +kernel
+theorem w_cG2_ok : cGChk 2 w_cG2.S0 = true := by heavy_decide
 
-theorem w_cGr0_ok : cGrChk 0 w_cGr0.S0 = true := by decide +kernel
+theorem w_cGr0_ok : cGrChk 0 w_cGr0.S0 = true := by heavy_decide
 
-theorem w_cGr1_ok : cGrChk 1 w_cGr1.S0 = true := by decide +kernel
+theorem w_cGr1_ok : cGrChk 1 w_cGr1.S0 = true := by heavy_decide
 
-theorem w_cGr2_ok : cGrChk 2 w_cGr2.S0 = true := by decide +kernel
+theorem w_cGr2_ok : cGrChk 2 w_cGr2.S0 = true := by heavy_decide
 
 end
 

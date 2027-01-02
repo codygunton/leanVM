@@ -28,7 +28,7 @@ open ProverX64V3Clmul.Runtime.SegQuiet (Solid)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The job with another message. -/
 def withMsg (y : GJob) (msg : Array K) : GJob := { y with msg := msg }
@@ -73,12 +73,12 @@ public section
 theorem dataRegions_threads (s : Stop) (ts : List Thread) : ({ s with threads := ts } : Stop).dataRegions = s.dataRegions := rfl
 
 /-- The order of the threads does not change the arriving one's state. -/
-theorem byWorker_data [Kraken.Labels] {s : Stop} (h : s.byWorker.thread = s.thread) : s.byWorker.data = s.data := by
+theorem byWorker_data [Host] {s : Stop} (h : s.byWorker.thread = s.thread) : s.byWorker.data = s.data := by
   unfold Stop.data
   rw [h, Stop.byWorker, dataRegions_threads]
 
 section
-variable [Kraken.Labels] {R : Rec} {s0 s : Stop} {rt : Runtime} {stop : MachineState → Prop} {q : BitVec 64}
+variable [Host] {R : Rec} {s0 s : Stop} {rt : Runtime} {stop : MachineState → Prop} {q : BitVec 64}
 
 /-! ## `Disp`'s sets are the regions -/
 
@@ -133,7 +133,7 @@ theorem bar_in (hf : fits s0.dataRegions = true) (h : (gdisp R s0 rt stop).Barre
   · exact .inr (by rw [ite_eq_left (show 2 ≤ s0.threadCount from hT)]; exact startMem_in h)
   · exact h.elim
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte that one of 8 bytes from `g` meets is one of them. -/
 theorem inRange_of_one {g q : BitVec 64} {i : Nat} (hi : i < 8) (h : InRange q 1 (g + BitVec.ofNat 64 i)) : InRange g 8 q := inRange_of_eq_add hi h
 
@@ -220,7 +220,7 @@ theorem jobR_in {y : GJob} {msg : Array K} (h : (withMsg y msg).R q) : InRegions
   · exact .inl h
   · exact .inr ⟨_, List.mem_map.mpr ⟨l, hl, rfl⟩, h⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem genv_of {y : GJob} (h : (genvParts s0 y).all (·.2 ()) = true) : GEnvAt s0.data.dmem y.env y.pass y.win y.ntt y.basep y.w y.gp y.src y.stream := by
   simp only [genvParts, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true, decide_eq_true_eq] at h
   obtain ⟨⟨⟨h0, h1, h2, h3⟩, h4⟩, h5, h6, ⟨⟨⟨⟨⟨⟨⟨w1, w2⟩, w3⟩, w4⟩, w5⟩, w6⟩, w7⟩, w8⟩⟩ := h
@@ -229,7 +229,7 @@ theorem genv_of {y : GJob} (h : (genvParts s0 y).all (·.2 ()) = true) : GEnvAt 
   have := usizeAt_of h0
   rwa [off, BitVec.add_zero] at this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The words as they are at the stop are there. -/
 theorem ksAt_self {a : BitVec 64} {n : Nat} (hm : mappedAtB s0 a (8 * n) = true) (hn : NoWrap a (8 * n)) : KsAt s0.data.dmem a (ksOf s0 a n) := by
   have hf := fits_of_mapped hm
@@ -313,7 +313,7 @@ theorem growOk_of {y : GJob} {msg : Array K} (hr : rt.budget = claimBudget) (h1 
 
 /-! ## The bytes that stay -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem byteAt_whole {rs : List Region} {a n : Nat} {g : Region} (h : wholeOf rs a n = some g) {i : Nat} (hi : i < n) : byteAt rs (a + i) = some (g.get (a - g.base + i)) := by
   unfold wholeOf at h
   induction rs with
@@ -343,7 +343,7 @@ theorem byteAt_whole {rs : List Region} {a n : Nat} {g : Region} (h : wholeOf rs
       rw [byteAt, hh]
       exact ih h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **`sameOffBy`**: a byte is the same, or `free` has its offset. -/
 theorem same_of {free : Nat → Bool} {a : BitVec 64} {n : Nat} (h : sameOffBy free s0 s a n = true) {i : Nat} (hi : i < n) :
     (s.data.dmem.get? (a + BitVec.ofNat 64 i) = s0.data.dmem.get? (a + BitVec.ofNat 64 i) ∧ (s0.data.dmem.get? (a + BitVec.ofNat 64 i)).isSome) ∨ free i = true := by
@@ -371,16 +371,16 @@ theorem same_of {free : Nat → Bool} {a : BitVec 64} {n : Nat} (h : sameOffBy f
     simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at h
     exact h.imp_left fun h ↦ ⟨h.2, h.1⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sameBytes_of {a : BitVec 64} {n : Nat} (h : sameBytesB s0 s a n = true) {i : Nat} (hi : i < n) : s.data.dmem.get? (a + BitVec.ofNat 64 i) = s0.data.dmem.get? (a + BitVec.ofNat 64 i) :=
   ((same_of h hi).resolve_right Bool.false_ne_true).1
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sameRange_of {r : BitVec 64 × Nat} (h : sameBytesB s0 s r.1 r.2 = true) (hq : InRange r.1 r.2 q) : s.data.dmem.get? q = s0.data.dmem.get? q := by
   have := sameBytes_of h hq
   rwa [add_ofNat_sub] at this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte that the claim writes is in one of its rows. -/
 theorem claimRow_in {y : GJob} {msg : Array K} {c : Claim} (h : (withMsg y msg).W c q) : InRegions (claimRows y c) q := by
   obtain ⟨b, hb, rfl, h1, h2⟩ := h
@@ -410,7 +410,7 @@ theorem stillMem_of {y : GJob} {msg : Array K} {c : Claim} (h : (stillMemParts s
   · exact sameRange_of (h.1 r hr) hin
   · exact sameRange_of (h.2 r hr) hin
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem frameParts_of {ws : List (Nat × BitVec 64)} (h : (framePartsOf s0 s ws).all (·.2 ()) = true) :
     (∀ w ∈ ws, WordAt s.data.dmem (fr s0.data w.1) 8 w.2.toNat) ∧ ∀ j < 8, s.data.dmem.get? (rspOf s0.data + BitVec.ofNat 64 j) = s0.data.dmem.get? (rspOf s0.data + BitVec.ofNat 64 j) := by
   rw [framePartsOf, List.all_append, List.all_map, Bool.and_eq_true, List.all_cons, List.all_nil, Bool.and_true, List.all_eq_true] at h
@@ -431,7 +431,7 @@ theorem still_of {y : GJob} {msg : Array K} (h1 : (claimPreParts s0).all (·.2 (
   mem := stillMem_of h2
   frame := ⟨(frameParts_of h3).1, (frameParts_of h3).2⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem scratchF_of {cell : BitVec 64} {line : BitVec 64 × Nat} {f len : Nat} (h : scratchFB s cell line f len = true) : ScratchF s.data.dmem cell line f len := by
   simp only [scratchFB, Bool.and_eq_true, decide_eq_true_eq] at h
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩, h12⟩ := h
@@ -439,7 +439,7 @@ theorem scratchF_of {cell : BitVec 64} {line : BitVec 64 × Nat} {f len : Nat} (
 
 /-! ## The runtime's ghost state -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem goneOf_spec {x : BitVec 64 × Nat} (a b : List (BitVec 64 × Nat)) (h : x ∈ a) : x ∈ b ∨ x ∈ goneOf a b := by
   induction a, b using goneOf.induct with
   | case1 b => cases h
@@ -458,7 +458,7 @@ theorem goneOf_spec {x : BitVec 64 × Nat} (a b : List (BitVec 64 × Nat)) (h : 
     · exact .inr List.mem_cons_self
     · exact (ih h).imp_right (List.mem_cons_of_mem _)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of data memory is in one of the data regions. -/
 theorem region_of (hf : fits s.dataRegions = true) (h : (s.data.dmem.get? q).isSome) : ∃ g ∈ s.dataRegions, InRange (BitVec.ofNat 64 g.base) g.size q ∧ NoWrap (BitVec.ofNat 64 g.base) g.size := by
   by_contra hn
@@ -482,7 +482,7 @@ theorem notOwn_cases (h : ¬ (s.σP R).own q) : ¬ InRegions (s.ownRanges R) q �
   push Not at hn
   exact h ⟨⟨hn.1, hn.2.1⟩, hn.2.2⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of data memory at `s0` in a region that `runtimeOrFreshB` takes is in one of the runtime's regions. -/
 theorem runtime_of {r : BitVec 64 × Nat} (hf : fits s0.dataRegions = true) (h : runtimeOrFreshB R s0 r = true) (hq : InRange r.1 r.2 q) (hm : (s0.data.dmem.get? q).isSome) :
     InRegions (s0.ownRanges R) q := by

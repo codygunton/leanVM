@@ -163,7 +163,7 @@ end LoneArgs
 def kAt (d : DataMem) (p : BitVec 64) : K := K.ofLane (UInt64.ofNat (wordOf d p 8))
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The tables `ts` are apart from the `n` bytes at `p`. -/
 def TablesApart (p : BitVec 64) (n : Nat) (ts : List (Label × List UInt8)) : Prop :=
@@ -282,7 +282,7 @@ def cellRegions (a : QuadArgs) : List (BitVec 64 × Nat) :=
 end QuadArgs
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The radix-4 closure's entry, with `S` bytes of stack: as `LonePre`, with `twiddle`'s
 preconditions for layers `layer` and `layer + 1` and the shuffle table `.LCPI636_0`; the block, of

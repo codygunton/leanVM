@@ -35,12 +35,12 @@ open ProverX64V3Clmul.Execute.SegWalk.FrameAddress (Out NoH ErrBody RcIns rc_fra
 
 /-- The facts after `ExecError::new`, the ghosts' facts `Q`: the direction flag, the error's
 capacity (ghost 40) below `2 ^ 63`, the exit's body with the fault's tag `t`. -/
-def PQ [Kraken.Labels] (z : HCtx) (Q : (Nat → BitVec 64) → Prop) (t : Nat) (g : Nat → BitVec 64)
+def PQ [Host] (z : HCtx) (Q : (Nat → BitVec 64) → Prop) (t : Nat) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   Q g ∧ d.df = false ∧ (g 40).toNat < 2 ^ 63 ∧ ErrBody z t d
 
 /-- The facts after `ExecError::new` of `OutOfMemory`: the ghosts (`Gh`), `PQ`'s. -/
-def PE [Kraken.Labels] (z : HCtx) (x : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
+def PE [Host] (z : HCtx) (x : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
   PQ z (Gh z x) outOfMemoryTag
 
 /-- **The registers an exit copies the error from**, at RSP `R`: RAX the error's word at

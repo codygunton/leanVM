@@ -488,7 +488,7 @@ open NativeRustcX64.Sym
 open ProverX64V3Clmul.Trace (writesIn get?_of_unwritten eq_apply add_ofNat_apply)
 
 /-- The parker word's address, as the wake computes it from the record's address. -/
-theorem parker_eval [Kraken.Labels] {env : Env} {pk : BitVec 64} (h : (Sym.load 1 0 8).eval env = pk + BitVec.ofInt 64 (-40)) :
+theorem parker_eval [Host] {env : Env} {pk : BitVec 64} (h : (Sym.load 1 0 8).eval env = pk + BitVec.ofInt 64 (-40)) :
     (Sym.bin .add .W64 (.lit 40) (.load 1 0 8)).eval env = pk := by
   show BinOp.apply .add .W64 (BitVec.ofNat 64 40) ((Sym.load 1 0 8).eval env) = pk
   rw [h, ProverX64V3Clmul.Trace.add_apply, BitVec.add_comm, BitVec.add_assoc,
@@ -511,7 +511,7 @@ theorem not_inRange_of_apart {a b q : BitVec 64} {n m : Nat} (h : Apart a n b m)
 /-- **The bytes a walk left**: a byte of the frame's region (region 0, `N` bytes from `F - 8`) whose
 offset no write covers (`P` the offsets written), or of no other region a write goes to, is as
 before. -/
-theorem frame_same [Kraken.Labels] {env : Env} {S' : SState} {d' : MachineData} (hm : Match env S' d')
+theorem frame_same [Host] {env : Env} {S' : SState} {d' : MachineData} (hm : Match env S' d')
     (hwf : env.WFRo) {F : BitVec 64} {N : Nat} (hb0 : env.regions[0]? = some (F - 8#64, N))
     {rs : List Nat} (hwi : writesIn (0 :: rs) S' = true) {P : Nat → Prop}
     (hf : ∀ i < N, ¬ P i → findWrite 0 i S'.mem = none) {q : BitVec 64}
@@ -562,7 +562,7 @@ def untouched (r o n : Nat) (mem : List Write) : Bool :=
   (List.range n).all fun i ↦ (findWrite r (o + i) mem).isNone
 
 /-- A word no write covers is as before. -/
-theorem wordAt_untouched [Kraken.Labels] {env : Env} {S' : SState} {d' : MachineData} (hm : Match env S' d')
+theorem wordAt_untouched [Host] {env : Env} {S' : SState} {d' : MachineData} (hm : Match env S' d')
     {r : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz)) {o n v : Nat}
     (hon : o + n ≤ sz) (hu : untouched r o n S'.mem = true) (hw : WordAt env.mem0 (b + BitVec.ofNat 64 o) n v) :
     WordAt d'.dmem (b + BitVec.ofNat 64 o) n v :=
@@ -605,7 +605,7 @@ theorem wAddr_noWrap {wp : BitVec 64} {T j : Nat} (hj : j < T) (hw : NoWrap wp (
   omega
 
 /-- The wake loop's next worker: the counter `r` (`24 t`, worker `t + 1`'s offset less `24`) plus `24`. -/
-theorem cnt_next [Kraken.Labels] {env : Env} {r : Reg64} {t : Nat} (h : env.regs r = BitVec.ofNat 64 (24 * t)) :
+theorem cnt_next [Host] {env : Env} {r : Reg64} {t : Nat} (h : env.regs r = BitVec.ofNat 64 (24 * t)) :
     (Sym.bin .add .W64 (.lit 24) (.reg r)).eval env = BitVec.ofNat 64 (24 * (t + 1)) := by
   show BinOp.apply .add .W64 (BitVec.ofNat 64 24) (env.regs r) = _
   rw [h, add_ofNat_apply]
@@ -614,7 +614,7 @@ theorem cnt_next [Kraken.Labels] {env : Env} {r : Reg64} {t : Nat} (h : env.regs
 
 /-- The wake loop's end test, the limit `l` (`24 (T - 1)`) against the next counter: past the last
 worker. -/
-theorem end_eval [Kraken.Labels] {env : Env} {l r : Reg64} {t T : Nat} (h24 : 24 * T < 2 ^ 64) (ht : t + 1 < T)
+theorem end_eval [Host] {env : Env} {l r : Reg64} {t T : Nat} (h24 : 24 * T < 2 ^ 64) (ht : t + 1 < T)
     (hrbx : env.regs l = BitVec.ofNat 64 (24 * (T - 1))) (hr : env.regs r = BitVec.ofNat 64 (24 * t)) :
     (SBool.cmp .eq .W64 (.reg l) (.bin .add .W64 (.lit 24) (.reg r))).eval env = decide (t + 2 = T) := by
   show CmpOp.apply .eq .W64 (env.regs l) ((Sym.bin .add .W64 (.lit 24) (.reg r)).eval env) = _

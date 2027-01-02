@@ -24,7 +24,7 @@ public section
 variable {c : Call}
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- **A word a leaf wrote.** -/
 theorem wordAt_write {S : SState} {m : MachineData} (hm : Match E S m) {r sz : Nat} {b : BitVec 64}
@@ -35,7 +35,7 @@ theorem wordAt_write {S : SState} {m : MachineData} (hm : Match E S m) {r sz : N
     rw [addr_add, hm.mem r b sz hb _ (by omega), memByte, hw i hi]
     exact congrArg some (hv i hi)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem byteOf_nat {y : BitVec 64} {x : Nat} (h : y.toNat = x) (i : Nat) :
     Sym.byteOf y i = UInt8.ofNat (x / 256 ^ i) := by
   rw [Sym.byteOf, h, Nat.pow_mul]
@@ -58,7 +58,7 @@ theorem eval_bytes1 {j x : Nat} (h : E.vars j = BitVec.ofNat 64 x) (hx : x < 256
 
 end
 
-theorem count_lt [Kraken.Labels] (he : Entry c) {i : Nat} (hi : i < c.nArgs) : (seed c i).2.count < 2 ^ 32 := by
+theorem count_lt [Host] (he : Entry c) {i : Nat} (hi : i < c.nArgs) : (seed c i).2.count < 2 ^ 32 := by
   rw [congrArg Prod.snd (seed_eq hi)]
   show c.p.args[i].2.1.count < _
   rw [← (he.args.cell i hi).count.2]

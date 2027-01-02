@@ -33,7 +33,7 @@ variable (c : Call)
 def R (w : Nat) : BitVec 64 := c.F + 96#64 - (BitVec.ofNat 64 w <<< 9)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **At the second `memcpy`'s return** for lane `l` and word `w`: the run of `l` and `w` written,
 the frame word `88` `w + 1`, the frame's other words, the pushes and the registers as at the word
@@ -82,7 +82,7 @@ public section
 
 namespace Call.Ok
 
-variable {c : Call} [Kraken.Labels] (h : c.Ok)
+variable {c : Call} [Host] (h : c.Ok)
 include h
 
 theorem n_bound : 512 ≤ c.n ∧ 25 * (c.mm + 1) * 512 ≤ 25 * (c.mm + 1) * c.n ∧
@@ -113,7 +113,7 @@ theorem tables_at {d : DataMem} (hs : SameOutside c.m0.dmem d c.Changes) : Table
     rw [inRange_iff hn', toNat_add_ofNat _ _ (by omega)]; omega⟩)]
   exact hb i hi
 
-omit [Kraken.Labels] h in
+omit [Host] h in
 /-- The rows of lane `l` and word `w`, as the gather forms their address. -/
 theorem rowsOf_eq {l w : Nat} {d : MachineData} (hi : c.WordInv l w d) :
     rowsOf d = c.st + BitVec.ofNat 64 (4096 * l + 8 * w) := by
@@ -176,7 +176,7 @@ theorem row_word {l w b : Nat} {d : MachineData} (hi : c.WordInv l w d) (hb : b 
       omega)
   rw [word_eq (fun i hi' ↦ by rw [hk i hi', addr_add]; exact h.stM _ (by omega)), wordOf_congr hk]
 
-omit [Kraken.Labels] h in
+omit [Host] h in
 /-- **The run's address**, as the commit forms it. -/
 theorem D_eq (l w : Nat) : c.D l w = ((BitVec.ofNat 64 c.g <<< 12) +
     (c.col + BitVec.ofNat 64 c.n * BitVec.ofNat 64 (c.s l) * 8#64)) + (BitVec.ofNat 64 w <<< 9) := by
@@ -185,7 +185,7 @@ theorem D_eq (l w : Nat) : c.D l w = ((BitVec.ofNat 64 c.g <<< 12) +
   rw [show BitVec.twoPow 64 12 = 8#64 * 512#64 by decide, show BitVec.twoPow 64 9 = 8#64 * 64#64 by decide]
   ring
 
-omit [Kraken.Labels] h in
+omit [Host] h in
 /-- The commit's alignment sum. -/
 theorem A_eq (l w : Nat) : BitVec.ofNat 64 (8 * c.s l) * BitVec.ofNat 64 c.n +
     ((BitVec.ofNat 64 c.g <<< 12) + (c.col + (63#64 + (BitVec.ofNat 64 w <<< 9)))) = c.D l w + 63#64 := by
@@ -274,7 +274,7 @@ theorem stack_apart {a : BitVec 64} {n : Nat} (hnw : NoWrap a n) (hn : 0 < n)
   rw [inRange_iff (by omega)] at hp
   exact hst p (h.scratchRet_of (by omega) (by omega)) hq
 
-omit [Kraken.Labels] h in
+omit [Host] h in
 theorem D_dsts {l w : Nat} (hl : l < 25) (hw : w < 8) {p : BitVec 64} (hp : InRange (c.D l w) 512 p) :
     LanesDsts c.col c.n c.g c.mm p := ⟨l, hl, w, hw, hp⟩
 
@@ -390,7 +390,7 @@ theorem wordW_avoid {l w : Nat} (hl : l < 25) (hw : w < 8) {a : BitVec 64}
   · omega
   · omega
 
-omit [Kraken.Labels] h in
+omit [Host] h in
 /-- A word of mapped memory holds its `word`. -/
 theorem wordAt_word {d : DataMem} {a : BitVec 64} (hm : Mapped d a 8) : WordAt d a 8 (word d a).toNat := by
   refine ⟨hm, ?_⟩

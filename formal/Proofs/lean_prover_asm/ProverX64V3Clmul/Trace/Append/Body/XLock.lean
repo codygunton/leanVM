@@ -119,7 +119,7 @@ def LockLeaf (L : LockLay) (S' : SState) : Prop :=
     S'.reg L.lr = some (.bin .add .W64 (.load 0 0 8) (.lit 536))
 
 /-- The attempt's environment: region 0 `POOL`'s 12 bytes (read only), region 1 the `Pool`. -/
-def lockEnv [Kraken.Labels] (C : CallG) (ms : MachineData) : Env :=
+def lockEnv [Host] (C : CallG) (ms : MachineData) : Env :=
   { Env.ofMachine ms [(addrOf poolLabel, poolStaticBytes), (C.p, poolBytes)] with roRegions := [0] }
 
 end

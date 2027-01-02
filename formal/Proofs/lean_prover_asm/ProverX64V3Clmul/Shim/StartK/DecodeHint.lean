@@ -34,7 +34,7 @@ def StringOfSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
     (fun m m' ↦ let o := reg m .rdi; let n := bs.length; let q := fieldOf m'.dmem o 1
       m'.df = false ∧ HoleKept m m' ∧ ∃ σ', RtPost rt S σ σ' (InRange o 24) m m' ∧ NoGift σ σ' m ∧
         ((fieldOf m'.dmem o 0 = 2 ^ 64 - 1 ∧ u32At m'.dmem o 8 = ProverAsm.Model.Shim.allocFailed ∧
-            σ'.live = σ.live) ∨
+            σ'.live = σ.live ∧ (n < 2 ^ 63 → Host.refuses)) ∨
           (fieldOf m'.dmem o 0 = n ∧ fieldOf m'.dmem o 2 = n ∧
             ((n = 0 ∧ q = 1 ∧ σ'.live = σ.live) ∨
               (n ≠ 0 ∧ BitVec.ofNat 64 q ≠ 0 ∧ n < 2 ^ 63 ∧ Handed S σ σ' (fun _ ↦ False) m m' (BitVec.ofNat 64 q) n ∧
@@ -46,7 +46,7 @@ giving nothing; for some oracle `o` the model's `decodeHint` consumes whole, its
 pointer modulo `2^64`), the hint's blocks
 (`rhintBlocks`) handed out and live, and on failure the live blocks unchanged. The hole is left
 alone (`HoleKept`: `decode_hint` writes only data memory, and its callees' posts state it). -/
-def DecodeHintPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (names : List String)
+def DecodeHintPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (names : List String)
     (arms : List Nat) (m m' : MachineData) : Prop :=
   let o := reg m .rdi; let arm := reg m .r8
   m'.df = false ∧ ∃ σ', RtPost rt S σ σ' (fun p ↦ InRange o 40 p ∨ InRange arm 16 p) m m' ∧
@@ -54,7 +54,7 @@ def DecodeHintPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (name
       ProverAsm.Model.Shim.Consumes
         (ProverAsm.Model.Shim.decodeHint (recWords m.dmem (reg m .rsi)) names arms) orc r ∧
       match r with
-      | .error s => StatusRHintAt m'.dmem o (.error s) ∧ σ'.live = σ.live
+      | .error s => StatusRHintAt m'.dmem o (.error s) ∧ σ'.live = σ.live ∧ (s = ProverAsm.Model.Shim.allocFailed → (∀ n ∈ names, n.toUTF8.size < 2 ^ 63) → Host.refuses)
       | .ok (h, arms') => StatusRHintAt (restrict m'.dmem ((o, 40) ::
             ProverAsm.Model.End.rhintBlocks m'.dmem o)) o (.ok h) ∧
           fieldOf m'.dmem arm 1 = arms'.length ∧
@@ -80,7 +80,10 @@ theorem StringOfSpec.start (h : StringOfSpec rt S) : Start.StringOfSpec rt S := 
 
 /-- The contract of `Shim/Start/Callees.lean`. -/
 theorem DecodeHintSpec.start (h : DecodeHintSpec rt S) : Start.DecodeHintSpec rt S := fun σ names arms m hm ↦
-  (h σ names arms m hm).mono fun _ ⟨hpc, hsp, hdf, σ', hrt, hng, _, hx⟩ ↦ ⟨hpc, hsp, hdf, σ', hrt, hng, hx⟩
+  (h σ names arms m hm).mono fun _ ⟨hpc, hsp, hdf, σ', hrt, hng, _, orc, rr, h1, hx⟩ ↦
+    ⟨hpc, hsp, hdf, σ', hrt, hng, orc, rr, h1, by cases rr with
+      | error s => exact ⟨hx.1, hx.2.1⟩
+      | ok p => exact hx⟩
 
 end
 

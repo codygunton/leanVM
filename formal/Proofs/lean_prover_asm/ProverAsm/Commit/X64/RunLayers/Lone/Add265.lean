@@ -68,7 +68,7 @@ variable [Host] {k S : Nat} {a : LoneArgs} {m0 : MachineData}
 
 omit [Host] in
 /-- The top row from `n` rounded down to 16 on. -/
-theorem top16_eval [Kraken.Labels] {E : Env} (h40 : E.vars 40 = BitVec.ofNat 64 (16 * (a.n / 16))) :
+theorem top16_eval [Host] {E : Env} (h40 : E.vars 40 = BitVec.ofNat 64 (16 * (a.n / 16))) :
     top16S.eval E = E.vars 38 + BitVec.ofNat 64 (8 * (16 * (a.n / 16))) := by
   show BinOp.apply .add .W64 (E.vars 38) (BinOp.apply .mul .W64 (E.vars 40) (BitVec.ofNat 64 8)) = _
   rw [add64, mul64, h40, ← BitVec.ofNat_mul, Nat.mul_comm 8]

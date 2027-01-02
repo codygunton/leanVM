@@ -167,7 +167,7 @@ abbrev suDirty : List (Nat × Nat) := [(0, 16), (1024, 1032), (1264, 1280), (180
 
 /-- **The caller's words at `2425`**: the witness at `q`, `written` `wr` and `2 ^ lg` blocks' log `lg` in
 it; `nr` rounds; the weights `W`, `nw` of them; `T` threads. -/
-structure SetupPre [Kraken.Labels] (c : DispCtx) (X : BitVec 64 → Prop) (q W : BitVec 64)
+structure SetupPre [Host] (c : DispCtx) (X : BitVec 64 → Prop) (q W : BitVec 64)
     (lg wr nr nw T : Nat) (m : MachineData) : Prop where
   qW : WordAt m.dmem (c.base + BitVec.ofNat 64 1128) 8 q.toNat
   qX : (∀ p, InRange q 88 p → X p) ∧ NoWrap q 88
@@ -185,7 +185,7 @@ structure SetupPre [Kraken.Labels] (c : DispCtx) (X : BitVec 64 → Prop) (q W :
   capW : WordAt m.dmem (c.base + BitVec.ofNat 64 656) 8 (2 ^ 63 - 128)
 
 /-- **At `2498`**: `T` slots allocated at `p`; the tasks' count in RBX; the closure's words. -/
-structure SetupOut [Kraken.Labels] (c : DispCtx) (X : BitVec 64 → Prop) (W : BitVec 64)
+structure SetupOut [Host] (c : DispCtx) (X : BitVec 64 → Prop) (W : BitVec 64)
     (lg wr nr nw T : Nat) (m0 : MachineData) (σ : RtState) (p : BitVec 64) (σ' : RtState) (m : MachineData) :
     Prop where
   st : LSt c 16 X suDirty m0 σ' m
@@ -316,7 +316,7 @@ theorem alloc_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hpm : 
         have h2 : p = 0 := by simpa [CmpOp.apply, NativeRustcX64.Sym.low] using h1
         exact (L2.live (p := (p, (reg st1.data .rdx).toNat)) (by rw [hlive]; exact List.mem_cons_self)).2.2.1 h2
     exact .done _ (.inl (layer_lib (i := 2481) (l := "posix_memalign@GOTPCREL") (by decide) rfl q1 hpc1 hret1 q2 hpc2 hrsp2 hne q3
-      (.inl ⟨hpc3.1, by rw [hdi']; decide⟩)))
+      (.inl ⟨hpc3.1, by rw [hdi']; decide, (hres.resolve_left fun h ↦ hne h.1).2.2⟩)))
   rw [hs1] at hpc3
   have hz : (reg st2.data .rax).setWidth 32 = 0 := test32 _ (by
     have h0 := mem_of_allOf hcs hc

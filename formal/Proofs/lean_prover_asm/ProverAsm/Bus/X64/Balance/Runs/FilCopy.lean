@@ -31,7 +31,7 @@ local macro "ev" l:(Lean.Parser.Tactic.location)? : tactic =>
 def sBlk (bs : List LeafBlock) (js : List Nat) (i : Nat) : LeafBlock := (blksOf bs js).getD i default
 
 /-- **The delta of window `j` has the terms `ts`** in the buffer `dv`, and term `t` of block `j + 1`, whose terms are at `tp`, is the one at R14 (directives 2034 and 2087). -/
-structure Dl [Kraken.Labels] (c : Call) (bs : List LeafBlock) (buf : BitVec 64 × Nat) (own1 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d1 : MachineData) (js : List Nat) (ps fb : BitVec 64 × Nat) (ft : Nat → BitVec 64 × Nat) (j : Nat) (tp : BitVec 64) (dv : BitVec 64 × Nat)
+structure Dl [Host] (c : Call) (bs : List LeafBlock) (buf : BitVec 64 × Nat) (own1 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d1 : MachineData) (js : List Nat) (ps fb : BitVec 64 × Nat) (ft : Nat → BitVec 64 × Nat) (j : Nat) (tp : BitVec 64) (dv : BitVec 64 × Nat)
     (ts : Array Term) (t : Nat) (m : MachineData) : Prop where
   win : Win c bs buf own1 lines d1 js ps fb ft j (vb 48 dv) m
   terms : TermsIn m.dmem dv.1 ts
@@ -48,7 +48,7 @@ structure Dl [Kraken.Labels] (c : Call) (bs : List LeafBlock) (buf : BitVec 64 �
   r14 : reg m .r14 = off tp (48 * t)
 
 /-- **The delta of window `j` is done** (directive 2164): its terms `ts`, in the buffer `dv`. -/
-structure DlEnd [Kraken.Labels] (c : Call) (bs : List LeafBlock) (buf : BitVec 64 × Nat) (own1 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d1 : MachineData) (js : List Nat) (ps fb : BitVec 64 × Nat) (ft : Nat → BitVec 64 × Nat) (j : Nat) (dv : BitVec 64 × Nat)
+structure DlEnd [Host] (c : Call) (bs : List LeafBlock) (buf : BitVec 64 × Nat) (own1 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d1 : MachineData) (js : List Nat) (ps fb : BitVec 64 × Nat) (ft : Nat → BitVec 64 × Nat) (j : Nat) (dv : BitVec 64 × Nat)
     (ts : Array Term) (m : MachineData) : Prop where
   win : Win c bs buf own1 lines d1 js ps fb ft j (vb 48 dv) m
   terms : TermsIn m.dmem dv.1 ts

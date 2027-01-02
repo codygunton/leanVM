@@ -40,7 +40,7 @@ structure BlockSorts [Host] (rt : Runtime) (Sr : Nat) : Prop where
 def Offs (d : DataMem) (p : BitVec 64) (bs : List LeafBlock) : Prop := ∀ j (h : j < bs.length), UsizeAt d (off (off p (88 * j)) 32) bs[j].offset
 
 /-- **The sorted pointers** `js` (directive 1884): the capacity at `96`, the address at `160`, the number at `608`. -/
-structure Sorted1 [Kraken.Labels] (c : Call) (bs : List LeafBlock) (buf : BitVec 64 × Nat) (own1 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d1 : MachineData) (sh : Nat × Nat) (js : List Nat) (ps : BitVec 64 × Nat) (m : MachineData) : Prop where
+structure Sorted1 [Host] (c : Call) (bs : List LeafBlock) (buf : BitVec 64 × Nat) (own1 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d1 : MachineData) (sh : Nat × Nat) (js : List Nat) (ps : BitVec 64 × Nat) (m : MachineData) : Prop where
   at_ : PtrBuf c own1 lines d1 (js.map (ptrTo buf)) ps m
   range : ∀ j ∈ js, j < bs.length
   nodup : js.Nodup

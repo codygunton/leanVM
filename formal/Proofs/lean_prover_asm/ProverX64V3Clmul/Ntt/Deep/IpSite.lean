@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.DrainCause
 public import ProverX64V3Clmul.Ntt.HandOver.Pool
 public import ProverX64V3Clmul.Ntt.GatheredRun.LayersWide
 public import ProverX64V3Clmul.Ntt.Deep.IpWalks
@@ -84,14 +85,14 @@ def ft : Nat := x.firstRow / 2 ^ x.lt
 def rowAddr (i : Nat) : BitVec 64 := x.w + BitVec.ofNat 64 (8 * (i * x.chunk))
 
 /-- The regions of the job's words and of its tables. -/
-def rs [Kraken.Labels] : List (BitVec 64 × Nat) :=
+def rs [Host] : List (BitVec 64 × Nat) :=
   [(x.env, 8), (x.e, 16), (x.clp, 8), (x.view, 24), (x.cl, 80), (x.a0, 8), (x.a1, 81), (x.a2, 8), (x.a4, 8), (x.a5, 8),
     (x.a6, 8), (x.a7, 8), (x.a8, 16), (x.a9, 8), (x.s.vtable + BitVec.ofNat 64 vtableCall, 8),
     (addrOf scratchTlsIndexLabel, 16), winRegion x.w x.p.numNtts x.held] ++
     (nttRegions x.ntt x.ev x.tb x.p.logD ++ tableRegions transformTables)
 
 /-- **The bytes that every claim reads and none writes**, with the GOT slots that the closure calls through. -/
-def R [Kraken.Labels] (q : BitVec 64) : Prop :=
+def R [Host] (q : BitVec 64) : Prop :=
   InRegions x.rs q ∨ ∃ l ∈ ProverX64V3Clmul.Ntt.GatheredRun.GJob.gotSyms, InRange (gotAddr l) 8 q
 
 /-- **The job's words in memory**, for a deferred task: the environment, the captures and what they point to, the sink's
@@ -282,7 +283,7 @@ def At3 [Host] (k ka kf : Nat) (D : Disp) (x : IpArgs) (c : Claim) (m0 : Machine
     (tk : List (BitVec 64 × Nat)) (st : MachineState) : Prop :=
   ∃ line len, (tk = lineTok line ∧ Ready k x m0 i (cellOf D c) line len st) ∨
     ∃ sv nc, Asked k ka kf x m0 i (cellOf D c) line len sv nc st ∧ Grows x m0 (cellOf D c) len st.data.dmem ∧
-      ((tk = lineTok line ∧ (reg st.data .rax).setWidth 32 ≠ 0#32) ∨
+      ((tk = lineTok line ∧ (reg st.data .rax).setWidth 32 ≠ 0#32 ∧ Host.refuses) ∨
         ∃ q, tk = (q, 64 * nc.toNat) :: lineTok line ∧ (reg st.data .rax).setWidth 32 = 0#32 ∧
           ReservePcsSeg.W8 st.data.dmem (gbase m0 + 16#64) q ∧ q.toNat % 64 = 0)
 
@@ -325,7 +326,7 @@ def IpFin (D : Disp) (c : Claim) (m0 : MachineData) (tk : List (BitVec 64 × Nat
     st.data.df = false ∧ Rested D c tk st.data.dmem
 
 /-- **What holds between any two moves of the dispatch.** -/
-structure IpGlob [Kraken.Labels] {Loc : Type} (D : Disp) (x : IpArgs) (P : SinkParts Loc) (M : DataMem) (γ : Ghost) :
+structure IpGlob [Host] {Loc : Type} (D : Disp) (x : IpArgs) (P : SinkParts Loc) (M : DataMem) (γ : Ghost) :
     Prop where
   words : ∀ q, x.R q → M.get? q = D.mem.get? q
   loc : ∀ q, D.Local q → (M.get? q).isSome
@@ -406,6 +407,17 @@ structure IpAt [Host] {Loc : Type} (D : Disp) (x : IpArgs) (k ka kf kr N0 : Nat)
   /-- The job's regions hold no byte of the runtime's GOT slots: `run_layers` reads `memcpy`'s slot and a task's
   rows. -/
   rsGot : ∀ q, InRegions x.rs q → GotApart q 1
+
+end
+
+public section
+
+/-- The site's facts do not name the cause of a refused request, and no stop but its own. -/
+theorem IpAt.because [Host] {Loc : Type} {D : Disp} {x : IpArgs} {k ka kf kr N0 : Nat} {P : SinkParts Loc} {Bad : BitVec 64 → Prop} (h : IpAt D x k ka kf kr N0 P Bad) (short : Prop)
+    (stop : MachineState → Prop) (hs : ∀ st, @ClaimStop (Host.because short) (@ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls (Host.because short) kf) st → stop st) : @IpAt (Host.because short) Loc { D with stop } x k ka kf kr N0 P Bad := by
+  have a := h.entryOk.toStop stop
+  have b := h.bar.toStop stop
+  because_of h at short
 
 end
 

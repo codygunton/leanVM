@@ -68,7 +68,7 @@ structure LGh (nbits bb : Nat) (w : E) (j : Nat) (g : Nat → BitVec 64) : Prop 
   w2 : g 55 = w.c2.lane.toBitVec
 
 /-- At the head: the kit's facts on the entry's machine. -/
-def PH [Kraken.Labels] (X : PCtx) : (Nat → BitVec 64) → MachineData → Prop :=
+def PH [Host] (X : PCtx) : (Nat → BitVec 64) → MachineData → Prop :=
   PF X fr X.d.s fun _ ↦ True
 
 end

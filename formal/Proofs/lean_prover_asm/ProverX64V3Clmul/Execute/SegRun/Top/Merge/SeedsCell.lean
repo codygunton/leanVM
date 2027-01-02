@@ -97,7 +97,7 @@ end
 
 section
 
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- **A cell in memory gives its loads**: the cell at byte `o` of region `r`. -/
 theorem CellVals.of_load {r o : Nat} {b : BitVec 64} {x : Cell} (hb : E.base r = b)

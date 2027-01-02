@@ -28,7 +28,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **What a dispatch of the site did** from the head's data `d` (runtime `σc`, lines `lines`) to its end `d'` (`σ'`, `lines'`); `Bf` are the bytes that its job writes of the run's blocks. -/
-structure SiteEnd [Kraken.Labels] (K : DispSite) (c : LCall) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (Bf : BitVec 64 → Prop) (d : MachineData) (σ' : RtState)
+structure SiteEnd [Host] (K : DispSite) (c : LCall) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (Bf : BitVec 64 → Prop) (d : MachineData) (σ' : RtState)
     (lines' : Nat → BitVec 64 × Nat) (d' : MachineData) : Prop where
   rsp : rspOf d' = c.l + 16#64
   df : d'.df = false

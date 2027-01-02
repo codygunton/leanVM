@@ -33,7 +33,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ σ' : RtState} {dim : Nat} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ σ' : RtState} {dim : Nat} {m0 : MachineData}
 
 /-- A frame byte is not the runtime's along the run. -/
 theorem Traj.frame_not_own (c : Env0 rt S σ0 dim m0) {d : DataMem} (ht : Traj rt S σ0 m0 σ d) {j : Nat}
@@ -87,7 +87,7 @@ theorem traj_libc (c : Env0 rt S σ0 dim m0) {d d' : MachineData} (ht : Traj rt 
     · exact .inr (.inr (hG p h))
     · exact .inl (scratch_sub (S' := Sc) (c := 6640) (by omega) (by omega) hrsp hr.1 h)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word whose bytes are each kept. -/
 theorem W_of_get? {d d' : DataMem} {a x : BitVec 64} (h : W d a x)
     (hk : ∀ i < 8, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) : W d' a x :=

@@ -24,7 +24,7 @@ open ProverX64V3Clmul.KeccakGkr.Value (Win Win.walk Win.byte)
 @[expose] public section
 
 /-- **A claim of this closure**: the claim with this write, its frame, and what refutes the panics. -/
-structure TOk [Kraken.Labels] (x : Cx) (P : PassModel) (W : TableModel) (T : TableEnv) (slots dst : BitVec 64) : Prop extends x.Ok (TableInv x.E T W) where
+structure TOk [Host] (x : Cx) (P : PassModel) (W : TableModel) (T : TableEnv) (slots dst : BitVec 64) : Prop extends x.Ok (TableInv x.E T W) where
   hL : x.L = tableLay slots dst
   hM : x.M = W.pass P
   hR : x.WRd = TableRd x.E T W
@@ -43,18 +43,18 @@ def lLoop (x : Cx) (a : BitVec 64) (t : Nat) : List (Nat × BitVec 64) :=
   [(32, BitVec.ofNat 64 t), (8, BitVec.ofNat 64 (4800 * x.M.group)), (16, a), (40, x.E.fold), (48, BitVec.ofNat 64 x.c.stop), (104, sumsAddr x.L x.c.worker), (112, x.E.tasksP)]
 
 /-- A place in the body: the frame's registers, and the memory with the words `l`, for the task `t`. -/
-structure At [Kraken.Labels] (x : Cx) (a : BitVec 64) (l : List (Nat × BitVec 64)) (v : Fin 8 → ℕ → ℕ) (t : Nat) (m : MachineData) : Prop where
+structure At [Host] (x : Cx) (a : BitVec 64) (l : List (Nat × BitVec 64)) (v : Fin 8 → ℕ → ℕ) (t : Nat) (m : MachineData) : Prop where
   rsp : rspOf m = x.B + 8#64
   df : m.df = false
   rbp : reg m .rbp = Cx.fp x
   body : Body x a l v t m.dmem
 
 /-- **At the head of the task `t`**, the sums `v`. -/
-structure TaskSt [Kraken.Labels] (x : Cx) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t : Nat) (m : MachineData) : Prop extends At x a (lLoop x a t) v t m where
+structure TaskSt [Host] (x : Cx) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t : Nat) (m : MachineData) : Prop extends At x a (lLoop x a t) v t m where
   rbx : reg m .rbx = x.E.fold
 
 /-- With the task divided: its segment in R15, its group's number in RSI. -/
-structure TaskDiv [Kraken.Labels] (x : Cx) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t : Nat) (m : MachineData) : Prop extends TaskSt x a v t m where
+structure TaskDiv [Host] (x : Cx) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t : Nat) (m : MachineData) : Prop extends TaskSt x a v t m where
   r15 : reg m .r15 = BitVec.ofNat 64 (x.M.seg t)
   rsi : reg m .rsi = BitVec.ofNat 64 (t % x.M.tasks)
 
@@ -62,7 +62,7 @@ structure TaskDiv [Kraken.Labels] (x : Cx) (a : BitVec 64) (v : Fin 8 → ℕ �
 def lNum (x : Cx) (a : BitVec 64) (t : Nat) : List (Nat × BitVec 64) := [(128, x.E.liveP), (56, x.E.groupF), (64, BitVec.ofNat 64 (x.M.r0 t))] ++ lLoop x a t
 
 /-- **The task's rows counted** (100): in RAX. -/
-structure TaskNum [Kraken.Labels] (x : Cx) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t : Nat) (m : MachineData) : Prop extends At x a (lNum x a t) v t m where
+structure TaskNum [Host] (x : Cx) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t : Nat) (m : MachineData) : Prop extends At x a (lNum x a t) v t m where
   rbx : reg m .rbx = x.E.fold
   r15 : reg m .r15 = BitVec.ofNat 64 (x.M.seg t)
   rsi : reg m .rsi = BitVec.ofNat 64 (t % x.M.tasks)
@@ -74,13 +74,13 @@ def lBlk (x : Cx) (T : TableEnv) (a : BitVec 64) (t : Nat) : List (Nat × BitVec
     (152, BitVec.ofNat 64 (x.M.seg t)), (160, T.build), (128, x.E.liveP), (56, x.E.groupF)] ++ lLoop x a t
 
 /-- In block `g` of the task `t`: the rows of the blocks before it are in the buffer. -/
-structure InBlk [Kraken.Labels] (x : Cx) (T : TableEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t g : Nat) (m : MachineData) : Prop extends At x a (lBlk x T a t) v t m where
+structure InBlk [Host] (x : Cx) (T : TableEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t g : Nat) (m : MachineData) : Prop extends At x a (lBlk x T a t) v t m where
   buf : BufRows x a t (2 * g) m.dmem
   rbx : reg m .rbx = a + BitVec.ofNat 64 (76800 * g)
   r14 : reg m .r14 = BitVec.ofNat 64 g
 
 /-- **At the head of block `g`** of the task `t`. -/
-structure BlkSt [Kraken.Labels] (x : Cx) (T : TableEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t g : Nat) (m : MachineData) : Prop extends InBlk x T a v t g m where
+structure BlkSt [Host] (x : Cx) (T : TableEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t g : Nat) (m : MachineData) : Prop extends InBlk x T a v t g m where
   r15 : reg m .r15 = BitVec.ofNat 64 (x.M.seg t)
   rcx : reg m .rcx = T.layer
 
@@ -89,7 +89,7 @@ def putOk (S : SState) (ws : List (Nat × Sym)) : Bool :=
   ws.all fun w ↦ decide (w.1 + 8 ≤ 1416) && (List.range 8).all fun i ↦ decide (findWrite 0 (w.1 + i) S.mem = some (w.2, i))
 
 /-- The values written are `vs`. -/
-def Puts [Kraken.Labels] (E : Env) : List (Nat × Sym) → List (Nat × BitVec 64) → Prop
+def Puts [Host] (E : Env) : List (Nat × Sym) → List (Nat × BitVec 64) → Prop
   | [], [] => True
   | w :: ws, v :: vs => w.1 = v.1 ∧ w.2.eval E = v.2 ∧ Puts E ws vs
   | _, _ => False
@@ -108,7 +108,7 @@ sym_walk w100 := run ProverSumsClosure1.code claimJt cuts 100 s100
 public section
 
 section
-variable [Kraken.Labels] {x : Cx} {P : PassModel} {W : TableModel} {T : TableEnv} {slots dst : BitVec 64} {bs : List (BitVec 64 × Nat)} {a : BitVec 64} {l l' : List (Nat × BitVec 64)}
+variable [Host] {x : Cx} {P : PassModel} {W : TableModel} {T : TableEnv} {slots dst : BitVec 64} {bs : List (BitVec 64 × Nat)} {a : BitVec 64} {l l' : List (Nat × BitVec 64)}
   {v : Fin 8 → ℕ → ℕ} {t : Nat}
 
 /-- **More words of the locals**, as a walk wrote them. -/

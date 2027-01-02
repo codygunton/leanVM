@@ -61,7 +61,7 @@ theorem mem_frame {d d' : MachineData} (hM : c.Mem d) {lo hi : Nat} (hh : hi ≤
 
 /-- **The call of `first_nonce`** for task `i`, by the callee's run: back at directive 38, its tag 1 exactly when the task hits. -/
 theorem call_run (hf : Placed ProverX64V3Clmul.Keccak.LanesFirstNonce.code kf)
-    (hl : ∀ s P, step1Acc (CR c) (CW c) Host.exe s P → tr s P) {d : MachineData} (hM : c.Mem d)
+    (hl : ∀ s P, step1Acc (CR c) (CW c) Host.exe s P → Eventually tr P s) {d : MachineData} (hM : c.Mem d)
     (hk : Kept c.m0.dmem d.dmem) (hdf : d.df = false) {i : Nat} (hi : i < 512) (h12 : d.regs.get64 .r12 = BitVec.ofNat 64 i)
     (hon : d.regs.get64 .rbp = BitVec.ofNat 64 18446744073709551615) {ret : BitVec 64} {st1 : MachineState} (hm : Match (envL c d ret) wScan.S1 st1.data)
     (hpc : Stop.Ok (envL c d ret) k st1 (.call "_RNvNtCs98BHyqgxN8V_20keccak256_x86v3clmul5lanes11first_nonce" 38)) :
@@ -247,7 +247,7 @@ theorem try_cut (hp : Placed FiatShamirProverFiatShamirStateClosure0.code k) {i 
     · rw [hd]; exact hk
 
 /-- From a hit: the minimum into RCX, then the exchange. -/
-theorem hit_run (hp : Placed FiatShamirProverFiatShamirStateClosure0.code k) (hl : ∀ s P, step1Acc (CR c) (CW c) Host.exe s P → tr s P) {i u : Nat} (hb : BestOk c.b)
+theorem hit_run (hp : Placed FiatShamirProverFiatShamirStateClosure0.code k) (hl : ∀ s P, step1Acc (CR c) (CW c) Host.exe s P → Eventually tr P s) {i u : Nat} (hb : BestOk c.b)
     (hF : PtFact c.pred c.start c.stop (.hit i u) c.b (left + 1)) (h5 : c.stop ≤ 512) (hd : st.data.dmem = c.m0.dmem)
     (hA : AtPt k c.e c.m0.regs ra (.hit i u) st) : Eventually tr (Cut c k ra (.hit i u) left) st := by
   obtain ⟨hpc, hR, hFr, h12, hax⟩ := hA
@@ -276,7 +276,7 @@ theorem hit_run (hp : Placed FiatShamirProverFiatShamirStateClosure0.code k) (hl
     cases this
 
 /-- From an exchange that succeeded: the return. -/
-theorem won_run (hp : Placed FiatShamirProverFiatShamirStateClosure0.code k) (hl : ∀ s P, step1Acc (CR c) (CW c) Host.exe s P → tr s P) {i : Nat}
+theorem won_run (hp : Placed FiatShamirProverFiatShamirStateClosure0.code k) (hl : ∀ s P, step1Acc (CR c) (CW c) Host.exe s P → Eventually tr P s) {i : Nat}
     (hd : st.data.dmem = c.m0.dmem) (hA : AtPt k c.e c.m0.regs ra (.won i) st) : Eventually tr (Cut c k ra (.won i) left) st := by
   obtain ⟨⟨hpc, hz⟩, hR, hFr⟩ := hA
   have hM : c.Mem st.data := by unfold Call.Mem; rw [hd]; exact SameOutside.refl _ _
@@ -294,7 +294,7 @@ theorem won_run (hp : Placed FiatShamirProverFiatShamirStateClosure0.code k) (hl
 
 /-- From a look at `best` for task `i`: the return, or `first_nonce`, and then the return or `best` again. -/
 theorem scan_run (hp : Placed FiatShamirProverFiatShamirStateClosure0.code k) (hf : Placed ProverX64V3Clmul.Keccak.LanesFirstNonce.code kf)
-    (hl : ∀ s P, step1Acc (CR c) (CW c) Host.exe s P → tr s P) {i u : Nat}
+    (hl : ∀ s P, step1Acc (CR c) (CW c) Host.exe s P → Eventually tr P s) {i u : Nat}
     (hF : PtFact c.pred c.start c.stop (.scan i u) c.b (left + 1)) (h5 : c.stop ≤ 512) (hd : st.data.dmem = c.m0.dmem)
     (hA : AtPt k c.e c.m0.regs ra (.scan i u) st) : Eventually tr (Cut c k ra (.scan i u) left) st := by
   obtain ⟨hpc, hR, hFr, h12, h14, hax⟩ := hA
@@ -379,7 +379,7 @@ theorem wEnt_words : ∀ p ∈ [(16, Reg64.rbx), (24, .r12), (32, .r13), (40, .r
     findWrite 0 (p.1 + i) wEnt.S1.mem = some (.reg p.2, i) := by decide +kernel
 
 /-- From the entry: the first look at `best`. -/
-theorem ent_run (hp : Placed FiatShamirProverFiatShamirStateClosure0.code k) (hl : ∀ s P, step1Acc (CR c) (CW c) Host.exe s P → tr s P)
+theorem ent_run (hp : Placed FiatShamirProverFiatShamirStateClosure0.code k) (hl : ∀ s P, step1Acc (CR c) (CW c) Host.exe s P → Eventually tr P s)
     (hF : PtFact c.pred c.start c.stop .ent c.b (left + 1)) (hs : c.start < c.stop) (hd : st.data.dmem = c.m0.dmem)
     (hA : AtPt k c.e c.m0.regs ra .ent st) : Eventually tr (Cut c k ra .ent left) st := by
   obtain ⟨hpc, hrg, hdf, hra⟩ := hA
@@ -476,7 +476,7 @@ theorem ent_run (hp : Placed FiatShamirProverFiatShamirStateClosure0.code k) (hl
 
 /-- **A segment**: from each point but the return, `best` at the call's `b`, the closure runs to the end of a segment. -/
 theorem seg_run (hp : Placed FiatShamirProverFiatShamirStateClosure0.code k) (hf : Placed ProverX64V3Clmul.Keccak.LanesFirstNonce.code kf)
-    (hl : ∀ s P, step1Acc (CR c) (CW c) Host.exe s P → tr s P) {pt : Pt} (hpt : pt ≠ .out) (hs : c.start < c.stop)
+    (hl : ∀ s P, step1Acc (CR c) (CW c) Host.exe s P → Eventually tr P s) {pt : Pt} (hpt : pt ≠ .out) (hs : c.start < c.stop)
     (hb : BestOk c.b) (hF : PtFact c.pred c.start c.stop pt c.b (left + 1)) (hd : st.data.dmem = c.m0.dmem)
     (hA : AtPt k c.e c.m0.regs ra pt st) : Eventually tr (Cut c k ra pt left) st := by
   have h5 : c.stop ≤ 512 := c.pre.2.2.2.1

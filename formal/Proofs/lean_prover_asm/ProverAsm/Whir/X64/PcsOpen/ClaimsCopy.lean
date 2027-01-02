@@ -79,12 +79,12 @@ def copyBlocks (a : PcsOpenArgs) (g : Nat → BitVec 64) (c : Nat) (ps : List (B
 def copyText (a : PcsOpenArgs) (g : Nat → BitVec 64) (ps : List (BitVec 64 × StackPoint)) : List (BitVec 64 × List UInt8) := slotText (g 45) ps ++ (ptText ps ++ ladText a g)
 
 /-- The facts at 198: claim `i` is next. -/
-def Q198 [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (a : PcsOpenArgs) (m0 : MachineData) (i : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def Q198 [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (a : PcsOpenArgs) (m0 : MachineData) (i : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ c ps, Copied a m0 g c ps ∧ ps.length = i ∧ ps.length < a.rest.length ∧ g 51 = BitVec.ofNat 64 (56 * ps.length + 32) ∧ g 52 = BitVec.ofNat 64 ps.length ∧
     g 53 = off a.claims (56 * ps.length) ∧ g 54 = off (g 45) (56 * ps.length) ∧ HeapAt rt S σ0 m0 [] (copyBlocks a g c ps) (copyText a g ps) d
 
 /-- The facts at 221: all claims are copied. -/
-def Q221 [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (a : PcsOpenArgs) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def Q221 [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (a : PcsOpenArgs) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ c ps, Copied a m0 g c ps ∧ ps.length = a.rest.length ∧ HeapAt rt S σ0 m0 [] (copyBlocks a g c ps) (copyText a g ps) d
 
 section
@@ -185,7 +185,7 @@ theorem from_c169 (hp : NativeRustcX64.Placed code k) (hSg : 336 ≤ S) (hE : En
     rw [show g 8 = _ from hA.fixed.regs .r8, ← hE.r8, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   have hg2 : g 2 = a.claims := (hA.fixed.regs .rcx).trans hE.rcx
   refine hA.walk hp w169 ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st1 ⟨hm, hcd, hpc⟩ => ?_, fun st1 ⟨hm, hcd, hpc⟩ => ?_, fun st1 ⟨hm, hcd, hpc⟩ => ?_, trivial⟩
-  · exact (stop_leaf hp hE hSg hA (by decide +kernel) hm hpc e371 w371 (.inr ⟨rfl, rfl⟩)).mono fun _ h => .inr (hStp _ h)
+  · exact (stop_leaf hp hE hSg hA (by decide +kernel) hm hpc e371 w371 (.inr ⟨rfl, rfl⟩) (cause_of_null hH ((test_zero hcd.1).mp rfl))).mono fun _ h => .inr (hStp _ h)
   all_goals
     obtain ⟨hz, -⟩ | ⟨-, hal, hH⟩ := hH
     · exact absurd ((test_zero hcd.2.1).mpr hz) (by decide)

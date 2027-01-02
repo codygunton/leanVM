@@ -37,13 +37,13 @@ end
 
 public section
 
-variable [Kraken.Labels] {env : Env} {x : Nat}
+variable [Host] {env : Env} {x : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem trunc32_toNat (v : BitVec 64) : (UnOp.apply .trunc .W32 v).toNat = v.toNat % 2 ^ 32 := by
   simp only [UnOp.apply, toNat_ext, toNat_low, Width.bits]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A register's low half. -/
 theorem trunc32_of {v : BitVec 64} (h : v.toNat % 2 ^ 32 = x) :
     UnOp.apply .trunc .W32 v = BitVec.ofNat 64 x := by
@@ -113,22 +113,22 @@ theorem h2At_ones {z : BitVec 512} (hv : VecOk env onesL z) : H2At z 0xFF := by
 
 /-! ## The flags -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem low8_merge (u v : BitVec 64) : low .W8 (BinOp.apply .merge .W8 u v) = low .W8 v :=
   setWidth_replaceLow u (low .W8 v)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem low8_and (u v : BitVec 64) :
     low .W8 (BinOp.apply .and .W8 u v) = low .W8 u &&& low .W8 v := low_ext .W8 _
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem low8_or (u v : BitVec 64) :
     low .W8 (BinOp.apply .or .W8 u v) = low .W8 u ||| low .W8 v := low_ext .W8 _
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem low8_not (u : BitVec 64) : low .W8 (UnOp.apply .not .W8 u) = ~~~ low .W8 u := low_ext .W8 _
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem low8_trunc (u : BitVec 64) : low .W8 (UnOp.apply .trunc .W32 u) = low .W8 u := by
   apply BitVec.eq_of_toNat_eq
   rw [toNat_low, toNat_low, trunc32_toNat]
@@ -139,12 +139,12 @@ theorem low8_flag (b : SBool) : low .W8 ((flagS b).eval env) = bit (b.eval env) 
   show low .W8 (if b.eval env then BitVec.ofNat 64 1 else BitVec.ofNat 64 0) = _
   cases b.eval env <;> rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ult32 {a b : BitVec 64} {u v : Nat} (ha : a.toNat % 2 ^ 32 = u) (hb : b.toNat % 2 ^ 32 = v) :
     CmpOp.apply .ult .W32 a b = decide (u < v) := by
   simp only [CmpOp.apply, BitVec.ult, toNat_low, Width.bits, ha, hb]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem eq32 {a b : BitVec 64} {u v : Nat} (ha : a.toNat % 2 ^ 32 = u) (hb : b.toNat % 2 ^ 32 = v) :
     CmpOp.apply .eq .W32 a b = decide (u = v) := by
   simp only [CmpOp.apply]
@@ -294,7 +294,7 @@ theorem eval_lowBit {b : UInt8} (hr : env.regs .r8 = BitVec.ofNat 64 b.toNat)
 
 /-! ## A cell's fourth word -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The word of a cell's count and state. -/
 theorem lane_of_cell {r : Nat} {b : BitVec 64} (hb : env.base r = b) {cell : ProverAsm.Model.Execute.Cell}
     (h : CellAt env.mem0 b cell) : (env.load r 24 8).toNat % 2 ^ 32 = cell.count ∧

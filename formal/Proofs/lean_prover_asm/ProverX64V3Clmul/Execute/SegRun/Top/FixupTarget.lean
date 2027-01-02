@@ -36,9 +36,9 @@ def FinishMemoryFixup [Host] (F : FinG) (rt : Runtime) (k kt : Nat)
       ∀ i < F.L, ∀ f ∈ F.fx i, WordAt out.data.dmem f.1 4 (wordOf F.d f.1 4 + f.2))) st
 
 section
-variable [Kraken.Labels] {F : FinG} {rt : Runtime} {sb : BitVec 64 → Prop} {m : MachineData}
+variable [Host] {F : FinG} {rt : Runtime} {sb : BitVec 64 → Prop} {m : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Words that are apart, each below the last address, share no byte. -/
 theorem words_disjoint {a b : BitVec 64} (h : Apart a 4 b 4) (ha : ∀ p, InRange a 4 p → p.toNat + 1 < 2 ^ 64)
     (hb : ∀ p, InRange b 4 p → p.toNat + 1 < 2 ^ 64) : ∀ p, InRange a 4 p → ¬ InRange b 4 p := fun p h1 h2 ↦ by

@@ -72,7 +72,7 @@ def Clean (c : Call) (b : BitVec 64) (n : Nat) : Prop :=
   NoWrap b n ∧ Mapped c.m0.dmem b n ∧ ∀ i < n, ¬Out c (b + BitVec.ofNat 64 i)
 
 /-- **The entry's facts**, from `NewPre`, by name. -/
-structure Entry [Kraken.Labels] (c : Call) : Prop where
+structure Entry [Host] (c : Call) : Prop where
   stack : StackOk c.m0 c.n
   at' : c.real → RtAt c.rt c.σ c.m0.dmem
   scr : ∀ p, scratchRet c.m0 c.n p → ¬c.σ.own p
@@ -93,7 +93,7 @@ theorem gotSyms_sub {l : Label} (hl : l ∈ gotSyms) : l ∈ runtimeSyms := by
   simp only [gotSyms, List.mem_cons, List.not_mem_nil, or_false] at hl
   rcases hl with rfl | rfl | rfl <;> simp [runtimeSyms]
 
-theorem Entry.of [Kraken.Labels] {c : Call} (h : NewPre c.rt c.S c.σ c.ws c.m0) : Entry c :=
+theorem Entry.of [Host] {c : Call} (h : NewPre c.rt c.S c.σ c.ws c.m0) : Entry c :=
   let ⟨⟨hs, hi, hl, hscr, hgot, hgo⟩, hdf, hal, hrdx, hwb, hwo, hom, hoo, hog, how⟩ := h
   ⟨hs, fun _ ↦ ⟨hi, hl, hgot⟩, hscr, fun l hl ↦ ⟨(hgot.1 l (gotSyms_sub hl)).1, (hgot.1 l (gotSyms_sub hl)).2.2⟩, fun l hl ↦ (hgot.1 l hl).2.1, hgo, hdf, hal,
     hrdx, hwb, hwo, hom, hoo, hog, how⟩
@@ -139,7 +139,7 @@ theorem frameSize_eq : frameSize = 6560 := rfl
 
 namespace Entry
 
-variable [Kraken.Labels] {c : Call} (he : Entry c)
+variable [Host] {c : Call} (he : Entry c)
 include he
 
 theorem rsp_toNat : c.n ≤ (rspOf c.m0).toNat ∧ (rspOf c.m0).toNat + 8 ≤ 2 ^ 64 ∧

@@ -209,7 +209,7 @@ table `s.mem.g` at `ga` in the blocks `gh`, live; `bounded_dlog`'s table (`tb`);
 (`segRegions`) pairwise apart, apart from `TABLE` and its blocks and the module's constants, none
 the runtime's or a GOT slot; an empty table's static group read-only data apart from them, none the
 runtime's or a GOT slot. -/
-structure SegHeld [Kraken.Labels] (σ : RtState) (d : DataMem) (sa : BitVec 64) (h : SegHdrs)
+structure SegHeld [Host] (σ : RtState) (d : DataMem) (sa : BitVec 64) (h : SegHdrs)
     (s : SegMem GPow) (pg : Nat → BitVec 64) (pgt ga : BitVec 64) (n : Nat) (gh : GPowHdr)
     (tb : Option GPowHdr) : Prop where
   full : SegFullAt d sa h s.seg pgt ga n
@@ -254,7 +254,7 @@ below RSP (and the 8 at RSP): the runtime's precondition, the direction flag cle
 memory (`SegHeld`); the module's constants, `TABLE`'s closure and its vtable (as `GPow::find`'s
 contract asks); the stack apart from the machine's regions. A call's is `SegCallPre`; a piece of
 `walk::<Segment>` runs from one with its frame's locals in the 8 bytes at RSP and above. -/
-structure SegOn [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sa : BitVec 64)
+structure SegOn [Host] (rt : Runtime) (S : Nat) (σ : RtState) (sa : BitVec 64)
     (h : SegHdrs) (s : SegMem GPow) (pg : Nat → BitVec 64) (pgt ga : BitVec 64) (n : Nat)
     (gh : GPowHdr) (tb : Option GPowHdr) (m : MachineData) : Prop where
   rt : RtPre rt S σ m
@@ -282,7 +282,7 @@ structure SegOn [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sa : Bi
   poolsOff : OffTable tb segPoolRegions
 
 /-- **A call on the segment's machine `s` at `sa`** (`SegOn`), RSP `8` modulo `16`. -/
-structure SegCallPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sa : BitVec 64)
+structure SegCallPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (sa : BitVec 64)
     (h : SegHdrs) (s : SegMem GPow) (pg : Nat → BitVec 64) (pgt ga : BitVec 64) (n : Nat)
     (gh : GPowHdr) (tb : Option GPowHdr) (m : MachineData) : Prop
     extends SegOn rt S σ sa h s pg pgt ga n gh tb m where
@@ -302,7 +302,7 @@ the runtime owns only what it owned, what was unmapped and the segment's old blo
 segment's blocks swapped for `h'`'s, each new one handed out, and `TABLE`'s, if built; the new
 tables' static groups old ones; the direction flag clear; the hole left alone (`HoleKept`); and the
 call's own result `ret h'`. -/
-def SegCallPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sa : BitVec 64)
+def SegCallPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (sa : BitVec 64)
     (h : SegHdrs) (s : SegMem GPow) (pg : Nat → BitVec 64) (pgt ga : BitVec 64) (n : Nat)
     (gh : GPowHdr) (tb : Option GPowHdr) (s' : SegMem GPow) (W : BitVec 64 → Prop)
     (ret : SegHdrs → MachineData → Prop) (m m' : MachineData) : Prop :=

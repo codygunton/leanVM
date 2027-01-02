@@ -32,7 +32,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {V : Nat → BitVec 64} {m : MachineData}
+variable [Host] {V : Nat → BitVec 64} {m : MachineData}
 
 theorem lay_base0 : (lay.env m V).base 0 = reg m .rsp := rfl
 theorem lay_base1 : (lay.env m V).base 1 = reg m .r15 := rfl
@@ -69,7 +69,7 @@ theorem align32 {env : Env} {r : Nat} (h : ((alignFact r 32).1.eval env).toNat <
   rw [show (32 - 1) % 2 ^ 64 = 2 ^ 5 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod] at h
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- An address outside `[c, c + 4096)`. -/
 theorem not_lt_sub {a c : BitVec 64} (hc : c.toNat + 4096 ≤ 2 ^ 64)
     (h : a.toNat < c.toNat ∨ c.toNat + 4096 ≤ a.toNat) : ¬ (a - c).toNat < 4096 := by
@@ -79,7 +79,7 @@ theorem not_lt_sub {a c : BitVec 64} (hc : c.toNat + 4096 ≤ 2 ^ 64)
 end
 
 section
-variable [Kraken.Labels] {V : Nat → BitVec 64} {m : MachineData} {half : Nat}
+variable [Host] {V : Nat → BitVec 64} {m : MachineData} {half : Nat}
 
 /-- The layout's facts at a template: the frame and the block do not wrap, are mapped, and are
 apart. -/
@@ -93,7 +93,7 @@ theorem lay_facts {T : CutT} (hA : AtCut lay T V m) :
     hA.1.disjointOf 1 0 _ _ _ _ (by simp [Layout.env, lay]) (by decide) rfl rfl,
     hA.1.mapped 0 _ _ rfl, hA.1.mapped 1 _ _ rfl⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem wStackOff_eq {x k : Nat} (hx : x < 4) (h0 : (x, k) ≠ (0, 0)) (h2 : (x, k) ≠ (0, 2)) :
     wStackOff x k = 3360 + wOff x k := by
   unfold wStackOff

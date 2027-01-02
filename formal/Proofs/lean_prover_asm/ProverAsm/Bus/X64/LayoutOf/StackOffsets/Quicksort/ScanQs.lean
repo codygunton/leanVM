@@ -34,7 +34,7 @@ def lessOf (b : Sym) : SBool := .not (.cmp .eq .W8 (.bin .and .W8 b b) (.lit 0))
 def cnt32 : Sym := add64 (.un (.zext .W8) .W32 (.var 55)) (.var 32)
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem eval_lessN (sa sb x y : Sym) :
     (lessN sa sb x y).eval E =

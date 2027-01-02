@@ -158,7 +158,7 @@ theorem neg_add_ofNat {a b : Nat} (hab : a ≤ b) (hb : b < 2 ^ 64) :
   exact sub_ofNat hab hb
 
 /-- `a << 3` at 32 bits, `a` below `2 ^ 29`. -/
-theorem eval_shl32 [Kraken.Labels] {env : Env} (a : Sym) (h : (a.eval env).toNat < 2 ^ 29) :
+theorem eval_shl32 [Host] {env : Env} (a : Sym) (h : (a.eval env).toNat < 2 ^ 29) :
     (Sym.bin .shl .W32 a (.lit 3)).eval env = BitVec.ofNat 64 (8 * (a.eval env).toNat) := by
   have hsc : shiftCount .W32 (BitVec.ofNat 64 3) = 3 := by decide
   show BinOp.apply .shl .W32 (a.eval env) (BitVec.ofNat 64 3) = _
@@ -173,7 +173,7 @@ theorem eval_shl32 [Kraken.Labels] {env : Env} (a : Sym) (h : (a.eval env).toNat
   omega
 
 /-- A byte the environment loads. -/
-theorem load_of_byte [Kraken.Labels] {env : Env} {r off v : Nat}
+theorem load_of_byte [Host] {env : Env} {r off v : Nat}
     (h : WordAt env.mem0 (env.base r + BitVec.ofNat 64 off) 1 v) :
     env.load r off 1 = BitVec.ofNat 64 v := by
   rw [Env.load, ofBytes_natCast, BitVec.ofInt_natCast, ← h.2, ProverAsm.Runtime.LibcWitness.wordOf_eq_ofBytes]
@@ -182,7 +182,7 @@ theorem load_of_byte [Kraken.Labels] {env : Env} {r off v : Nat}
   rw [addr_add]
 
 section
-variable [Kraken.Labels] {O : Offs}
+variable [Host] {O : Offs}
 
 /-- **The column loop's last column**: `cC` is `col + 1 = nCols`. -/
 theorem eval_cC {env : Env} (h35 : (env.vars 35).toNat < O.nCols) (hn : O.nCols < 2 ^ 64) :

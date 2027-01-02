@@ -167,7 +167,7 @@ def ownedOffTB (R : Rec) (s : Stop) (tl : List (BitVec 64 × Nat)) (S : Nat) (a 
   (regionsApartB [(a, n)] (s.ownRanges R) || insideB a n tl) && offStackB s S [(a, n)]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `StaticsReady S σ rs R` at the stop, the bytes `R` the regions `rl`. -/
 def staticsReadyB (R : Rec) (s : Stop) (tl : List (BitVec 64 × Nat)) (S : Nat) (rs rl : List (BitVec 64 × Nat)) : Bool :=
@@ -199,9 +199,9 @@ theorem placedAll_of [Host] {l : List (List Directive)} (h : l.all placedB = tru
   fun F hF ↦ placed_of (List.all_eq_true.mp h F hF)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ownedOffT_of {R : Rec} {s : Stop} {tl : List (BitVec 64 × Nat)} {S : Nat} {a : BitVec 64} {n : Nat}
     (h : ownedOffTB R s tl S a n = true) : ∀ p, InRange a n p → ¬ (s.σT R tl).own p ∧ ¬ scratchRet s.data S p := by
   simp only [ownedOffTB, Bool.and_eq_true, Bool.or_eq_true] at h
@@ -236,7 +236,7 @@ theorem rtPreT_of {R : Rec} {s : Stop} {tl : List (BitVec 64 × Nat)} {S : Nat} 
 end
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem staticsReady_of {R : Rec} {s : Stop} {tl : List (BitVec 64 × Nat)} {S : Nat} {rs rl : List (BitVec 64 × Nat)} {P : BitVec 64 → Prop}
     (hP : ∀ p, P p → InRegions rl p) (h : staticsReadyB R s tl S rs rl = true) :

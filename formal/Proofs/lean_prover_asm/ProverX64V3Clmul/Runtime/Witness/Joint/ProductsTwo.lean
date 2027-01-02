@@ -107,6 +107,7 @@ def regionsP : List (BitVec 64 × Nat) := [(0x201000#64, 96), (0x202000#64, 288)
 def entryP (d : DataMem) : MachineData where
   regs := { rsp := 0x800008, rdi := 0x201000, rsi := 0x202000, rdx := 0x203000 }
   dmem := mem d entsP
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 /-- **All premises of a row of `prove_products_with` hold together** at one host, one library, one pool of two threads or more with its second worker there, and one call of a tree of depth 14: those of
 `FromProducts`, whose condition on the arguments is `need`. The library owns the hole besides (`HoleOff`), which the row does not ask. -/
@@ -231,14 +232,14 @@ theorem taken_sub : ∀ b ∈ argsP.taken, b ∈ blocksP := by
 
 /-! ## What the image has -/
 
-theorem tables_in : ∀ t ∈ productsRodata, t ∈ proveImageAll.tables ∧ 0 < t.2.length := by decide +kernel
+theorem tables_in : ∀ t ∈ productsRodata, t ∈ proveImageAll.tables ∧ 0 < t.2.length := by heavy_decide
 
-theorem slots_in : ∀ v ∈ gkrVtables ++ fillEqVtables, (v.1, vtableCall, v.2) ∈ proveImageAll.slots ∧ (v.1, vtableCall + 8) ∈ proveImageAll.reads := by decide +kernel
+theorem slots_in : ∀ v ∈ gkrVtables ++ fillEqVtables, (v.1, vtableCall, v.2) ∈ proveImageAll.slots ∧ (v.1, vtableCall + 8) ∈ proveImageAll.reads := by heavy_decide
 
 theorem rc_in : (ProverAsm.Statement.Keccak.rcLabel, ProverAsm.Statement.Keccak.rcBytes) ∈ proveImageAll.tables := TwoState.rc_table
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem fix_tables : ∀ r ∈ tableRegions productsRodata, Fix r := fun r hr ↦ by
   obtain ⟨t, ht, rfl⟩ := List.mem_map.1 hr
@@ -418,6 +419,8 @@ theorem products_call : ProductsCall holeLib S (held σ) 2 pE wE tbP cellW (scW 
   small := by
     show 14 ≤ 56
     decide
+  constantsOff q := fun ⟨r, hr, hq⟩ ↦ (h.fix_ok ((List.mem_append.1 hr).elim (fix_tables r) (fix_index oodIndex_mem.2 r)).2 hq).work
+  hole := h.hole
   constants := by
     refine ⟨h.scratch fun r hr ↦ .inr (.inr ((List.mem_append.1 hr).elim (fix_tables r) (fix_index oodIndex_mem.2 r))), fun ⟨r, hr, hq⟩ ↦ ?_, fun r hr ↦ (h.reg (.inr (.inr (fix_tables r hr)))).2.2⟩
     have h1 := ProverAsm.Witness.WriterStart.task_at h.hF (q := tbP + addrOf inTaskDtpoffLabel) (by unfold InRange; rw [BitVec.sub_self]; decide)

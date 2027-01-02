@@ -192,143 +192,143 @@ def limB6 : List (Nat × Nat × Nat) :=
     [(0, 0, 912), (13, 0, 96), (14, 0, 160), (15, 0, 96), (16, 0, 160), (17, 0, 192), (18, 0, 192)]
 
 theorem ok90 : callOk2 [] [] [(0, 136, 43), (0, 144, 44)] a90 b103 b103.rs.length v090.S0 limB1 [(0, 136, 136 + 16)]
-    [] = true := by decide +kernel
+    [] = true := by heavy_decide
 
 theorem ck90 : callCk 13 a90 b103 [] [] [(0, 136, 43), (0, 144, 44)] v090.S0 limB1 [(0, 136, 136 + 16)] = true :=
-    by decide +kernel
+    by heavy_decide
 
 theorem wd90 : ([⟨0, 136, 8, .lit 0⟩, ⟨0, 144, 8, .lit 8⟩] : List Write).all
-    (wordOk [] [] a90.toCut a90.toCut v090.S0) = true := by decide +kernel
+    (wordOk [] [] a90.toCut a90.toCut v090.S0) = true := by heavy_decide
 
-theorem r90 : v090.S0.reg .rdi = some (.ptr 0 136) := by decide +kernel
+theorem r90 : v090.S0.reg .rdi = some (.ptr 0 136) := by heavy_decide
 
-theorem okR103 : edgeOk2 [] b103 c103 14 b103.S [] = true := by decide +kernel
+theorem okR103 : edgeOk2 [] b103 c103 14 b103.S [] = true := by heavy_decide
 
-theorem ckR103 : edgeCk 13 b103 c103 [] 14 [] = true := by decide +kernel
+theorem ckR103 : edgeCk 13 b103 c103 [] 14 [] = true := by heavy_decide
 
-theorem ok103 : callOk2 [] [(.rax, 45)] [] c103 b113 b113.rs.length v103.S0 limB2 [] [] = true := by decide +kernel
+theorem ok103 : callOk2 [] [(.rax, 45)] [] c103 b113 b113.rs.length v103.S0 limB2 [] [] = true := by heavy_decide
 
-theorem ck103 : callCk 13 c103 b113 [] [(.rax, 45)] [] v103.S0 limB2 [] = true := by decide +kernel
+theorem ck103 : callCk 13 c103 b113 [] [(.rax, 45)] [] v103.S0 limB2 [] = true := by heavy_decide
 
-theorem r103 : v103.S0.reg .rdi = some (.lit 96) := by decide +kernel
+theorem r103 : v103.S0.reg .rdi = some (.lit 96) := by heavy_decide
 
-theorem ok113 : edgeOk2 [] b113 b115 15 v113.S1 [] = true := by decide +kernel
+theorem ok113 : edgeOk2 [] b113 b115 15 v113.S1 [] = true := by heavy_decide
 
-theorem ck113 : edgeCk 13 b113 b115 [] 15 [] = true := by decide +kernel
+theorem ck113 : edgeCk 13 b113 b115 [] 15 [] = true := by heavy_decide
 
-theorem ok115z : edgeOk2 [(51, .lit 1)] b115 b169 16 v115.S0 [] = true := by decide +kernel
+theorem ok115z : edgeOk2 [(51, .lit 1)] b115 b169 16 v115.S0 [] = true := by heavy_decide
 
-theorem ck115z : edgeCk 13 b115 b169 [(51, .lit 1)] 16 [] = true := by decide +kernel
+theorem ck115z : edgeCk 13 b115 b169 [(51, .lit 1)] 16 [] = true := by heavy_decide
 
-theorem ok115n : edgeOk2 [(50, expE), (51, .lit 1), (52, .lit 2)] b115 b154 16 v115.S1 [] = true := by decide +kernel
+theorem ok115n : edgeOk2 [(50, expE), (51, .lit 1), (52, .lit 2)] b115 b154 16 v115.S1 [] = true := by heavy_decide
 
-theorem ck115n : edgeCk 13 b115 b154 [(50, expE), (51, .lit 1), (52, .lit 2)] 16 [] = true := by decide +kernel
+theorem ck115n : edgeCk 13 b115 b154 [(50, expE), (51, .lit 1), (52, .lit 2)] 16 [] = true := by heavy_decide
 
-theorem ok154a : edgeOk2 [] b154 b169 16 v154.S0 [] = true := by decide +kernel
+theorem ok154a : edgeOk2 [] b154 b169 16 v154.S0 [] = true := by heavy_decide
 
-theorem ck154a : edgeCk 13 b154 b169 [] 16 [] = true := by decide +kernel
+theorem ck154a : edgeCk 13 b154 b169 [] 16 [] = true := by heavy_decide
 
 theorem ok154b : edgeOk2 [(50, halfE), (52, ProverX64V3Clmul.Field.Inv.sqT (.var 52))] b154 b154 16 v154.S0 [] = true :=
-    by decide +kernel
+    by heavy_decide
 
 theorem ck154b : edgeCk 13 b154 b154 [(50, halfE), (52, ProverX64V3Clmul.Field.Inv.sqT (.var 52))] 16 [] = true :=
-    by decide +kernel
+    by heavy_decide
 
 theorem ok154c : edgeOk2 [(51, ProverX64V3Clmul.Field.Inv.mulT (.var 51) (.var 52))] b154 b169 16 v154.S1 [] = true :=
-    by decide +kernel
+    by heavy_decide
 
 theorem ck154c : edgeCk 13 b154 b169 [(51, ProverX64V3Clmul.Field.Inv.mulT (.var 51) (.var 52))] 16 [] = true :=
-    by decide +kernel
+    by heavy_decide
 
 theorem ok154d : edgeOk2 [(50, halfE), (51, ProverX64V3Clmul.Field.Inv.mulT (.var 51) (.var 52)),
-    (52, ProverX64V3Clmul.Field.Inv.sqT (.var 52))] b154 b154 16 v154.S1 [] = true := by decide +kernel
+    (52, ProverX64V3Clmul.Field.Inv.sqT (.var 52))] b154 b154 16 v154.S1 [] = true := by heavy_decide
 
 theorem ck154d : edgeCk 13 b154 b154
     [(50, halfE), (51, ProverX64V3Clmul.Field.Inv.mulT (.var 51) (.var 52)),
-        (52, ProverX64V3Clmul.Field.Inv.sqT (.var 52))] 16 [] = true := by decide +kernel
+        (52, ProverX64V3Clmul.Field.Inv.sqT (.var 52))] 16 [] = true := by heavy_decide
 
 theorem ok169 : callOk2 [] [] [(0, 160, 46), (0, 168, 47)] b169 b183 b183.rs.length v169.S0 limB3 [(0, 160, 160 + 16)]
-    [] = true := by decide +kernel
+    [] = true := by heavy_decide
 
 theorem ck169 : callCk 13 b169 b183 [] [] [(0, 160, 46), (0, 168, 47)] v169.S0 limB3 [(0, 160, 160 + 16)] = true :=
-    by decide +kernel
+    by heavy_decide
 
 theorem wd169 : ([⟨0, 160, 8, .lit 0⟩, ⟨0, 168, 8, .lit 8⟩] : List Write).all
-    (wordOk [] [] b169.toCut b169.toCut v169.S0) = true := by decide +kernel
+    (wordOk [] [] b169.toCut b169.toCut v169.S0) = true := by heavy_decide
 
-theorem r169 : v169.S0.reg .rdi = some (.ptr 0 160) := by decide +kernel
+theorem r169 : v169.S0.reg .rdi = some (.ptr 0 160) := by heavy_decide
 
-theorem okR183 : edgeOk2 [] b183 c183 16 b183.S [] = true := by decide +kernel
+theorem okR183 : edgeOk2 [] b183 c183 16 b183.S [] = true := by heavy_decide
 
-theorem ckR183 : edgeCk 13 b183 c183 [] 16 [] = true := by decide +kernel
+theorem ckR183 : edgeCk 13 b183 c183 [] 16 [] = true := by heavy_decide
 
-theorem ok183 : callOk2 [] [(.rax, 48)] [] c183 b193 b193.rs.length v183.S0 limB4 [] [] = true := by decide +kernel
+theorem ok183 : callOk2 [] [(.rax, 48)] [] c183 b193 b193.rs.length v183.S0 limB4 [] [] = true := by heavy_decide
 
-theorem ck183 : callCk 13 c183 b193 [] [(.rax, 48)] [] v183.S0 limB4 [] = true := by decide +kernel
+theorem ck183 : callCk 13 c183 b193 [] [(.rax, 48)] [] v183.S0 limB4 [] = true := by heavy_decide
 
-theorem r183 : v183.S0.reg .rdi = some (.lit 192) := by decide +kernel
+theorem r183 : v183.S0.reg .rdi = some (.lit 192) := by heavy_decide
 
-theorem ok193 : edgeOk2 [] b193 b195 17 v193.S1 [] = true := by decide +kernel
+theorem ok193 : edgeOk2 [] b193 b195 17 v193.S1 [] = true := by heavy_decide
 
-theorem ck193 : edgeCk 13 b193 b195 [] 17 [] = true := by decide +kernel
+theorem ck193 : edgeCk 13 b193 b195 [] 17 [] = true := by heavy_decide
 
-theorem ok195 : edgeOk2 [(49, .bin .shl .W64 (.lit 1) (.var 3))] b195 b219 18 v195.S0 limB5 = true := by decide +kernel
+theorem ok195 : edgeOk2 [(49, .bin .shl .W64 (.lit 1) (.var 3))] b195 b219 18 v195.S0 limB5 = true := by heavy_decide
 
-theorem ck195 : edgeCk 13 b195 b219 [(49, .bin .shl .W64 (.lit 1) (.var 3))] 18 limB5 = true := by decide +kernel
+theorem ck195 : edgeCk 13 b195 b219 [(49, .bin .shl .W64 (.lit 1) (.var 3))] 18 limB5 = true := by heavy_decide
 
-theorem ok219 : callOk2 [] [(.rax, 76)] [] b219 b234 b234.rs.length v219.S0 limB5 [] [] = true := by decide +kernel
+theorem ok219 : callOk2 [] [(.rax, 76)] [] b219 b234 b234.rs.length v219.S0 limB5 [] [] = true := by heavy_decide
 
-theorem ck219 : callCk 13 b219 b234 [] [(.rax, 76)] [] v219.S0 limB5 [] = true := by decide +kernel
+theorem ck219 : callCk 13 b219 b234 [] [(.rax, 76)] [] v219.S0 limB5 [] = true := by heavy_decide
 
-theorem r219 : v219.S0.reg .rdi = some (.lit 192) := by decide +kernel
+theorem r219 : v219.S0.reg .rdi = some (.lit 192) := by heavy_decide
 
-theorem ok234 : edgeOk2 [] b234 b236 18 v234.S1 [] = true := by decide +kernel
+theorem ok234 : edgeOk2 [] b234 b236 18 v234.S1 [] = true := by heavy_decide
 
-theorem ck234 : edgeCk 13 b234 b236 [] 18 [] = true := by decide +kernel
+theorem ck234 : edgeCk 13 b234 b236 [] 18 [] = true := by heavy_decide
 
-theorem ok236 : edgeOk2 [] b236 b258 19 v236.S0 limB6 = true := by decide +kernel
+theorem ok236 : edgeOk2 [] b236 b258 19 v236.S0 limB6 = true := by heavy_decide
 
-theorem ck236 : edgeCk 13 b236 b258 [] 19 limB6 = true := by decide +kernel
+theorem ck236 : edgeCk 13 b236 b258 [] 19 limB6 = true := by heavy_decide
 
 theorem ok258 : callOk2 [] [] (resBc 80) b258 b276 b276.rs.length v258.S0 limB6 [(0, 24, 24 + 40)] [] = true :=
-    by decide +kernel
+    by heavy_decide
 
-theorem ck258 : callCk 13 b258 b276 [] [] (resBc 80) v258.S0 limB6 [(0, 24, 24 + 40)] = true := by decide +kernel
+theorem ck258 : callCk 13 b258 b276 [] [] (resBc 80) v258.S0 limB6 [(0, 24, 24 + 40)] = true := by heavy_decide
 
 theorem wd258 : ([⟨0, 248, 8, .lit 0⟩, ⟨0, 256, 8, .lit 1⟩] : List Write).all
-    (wordOk [] [] b258.toCut b258.toCut v258.S0) = true := by decide +kernel
+    (wordOk [] [] b258.toCut b258.toCut v258.S0) = true := by heavy_decide
 
-theorem r258a : v258.S0.reg .rdi = some (.ptr 0 24) := by decide +kernel
+theorem r258a : v258.S0.reg .rdi = some (.ptr 0 24) := by heavy_decide
 
-theorem r258b : v258.S0.reg .rdx = some (.ptr 0 248) := by decide +kernel
+theorem r258b : v258.S0.reg .rdx = some (.ptr 0 248) := by heavy_decide
 
-theorem r258c : v258.S0.reg .rsi = some (.var 4) := by decide +kernel
+theorem r258c : v258.S0.reg .rsi = some (.var 4) := by heavy_decide
 
 theorem ok281 : callOk2 [] [] (resBc 85) b281 b294 b294.rs.length v281.S0 limB6 [(0, 24, 24 + 40)] [] = true :=
-    by decide +kernel
+    by heavy_decide
 
-theorem ck281 : callCk 13 b281 b294 [] [] (resBc 85) v281.S0 limB6 [(0, 24, 24 + 40)] = true := by decide +kernel
+theorem ck281 : callCk 13 b281 b294 [] [] (resBc 85) v281.S0 limB6 [(0, 24, 24 + 40)] = true := by heavy_decide
 
 theorem wd281 : ([⟨0, 248, 8, .lit 1⟩, ⟨0, 256, 8, .lit 4⟩] : List Write).all
-    (wordOk [] [] b281.toCut b281.toCut v281.S0) = true := by decide +kernel
+    (wordOk [] [] b281.toCut b281.toCut v281.S0) = true := by heavy_decide
 
-theorem r281a : v281.S0.reg .rdi = some (.ptr 0 24) := by decide +kernel
+theorem r281a : v281.S0.reg .rdi = some (.ptr 0 24) := by heavy_decide
 
-theorem r281b : v281.S0.reg .rdx = some (.ptr 0 248) := by decide +kernel
+theorem r281b : v281.S0.reg .rdx = some (.ptr 0 248) := by heavy_decide
 
-theorem r281c : v281.S0.reg .rsi = some (.var 4) := by decide +kernel
+theorem r281c : v281.S0.reg .rsi = some (.var 4) := by heavy_decide
 
-theorem ok276 : edgeOk2 [] b276 b281 19 v276.S0 [] = true := by decide +kernel
+theorem ok276 : edgeOk2 [] b276 b281 19 v276.S0 [] = true := by heavy_decide
 
-theorem ck276 : edgeCk 13 b276 b281 [] 19 [] = true := by decide +kernel
+theorem ck276 : edgeCk 13 b276 b281 [] 19 [] = true := by heavy_decide
 
-theorem ok294 : edgeOk2 [(44, .ptr 14 0), (47, .ptr 16 0)] b294 d305 13 v294.S0 limB6 = true := by decide +kernel
+theorem ok294 : edgeOk2 [(44, .ptr 14 0), (47, .ptr 16 0)] b294 d305 13 v294.S0 limB6 = true := by heavy_decide
 
-theorem ck294 : edgeCk 13 b294 d305 [(44, .ptr 14 0), (47, .ptr 16 0)] 13 limB6 = true := by decide +kernel
+theorem ck294 : edgeCk 13 b294 d305 [(44, .ptr 14 0), (47, .ptr 16 0)] 13 limB6 = true := by heavy_decide
 
-theorem wd294 : (wsE : List Write).all (wordOk [] [] b294.toCut b294.toCut v294.S0) = true := by decide +kernel
+theorem wd294 : (wsE : List Write).all (wordOk [] [] b294.toCut b294.toCut v294.S0) = true := by heavy_decide
 
-theorem ww281 : writesWithin v281.S0 limB6 = true := by decide +kernel
+theorem ww281 : writesWithin v281.S0 limB6 = true := by heavy_decide
 
 end
 

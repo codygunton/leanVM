@@ -38,7 +38,7 @@ def TabsTo (x : LayerState) (c : LCall) (b : Nat) (t0 n : Nat) (m : MachineData)
   ∀ r < n, ∀ i < 32, m.dmem.get? (c.l + BitVec.ofNat 64 (b + 32 * r + i)) = some (UInt8.ofNat (nibbleTable (firstMats x (t0 + r / 24) (r % 24)) i))
 
 /-- **What the loop keeps.** -/
-structure NibIn [Kraken.Labels] (a : LayerArgs) (d : Nat) (m0 : MachineData) (P : Ptrs2) (B V C : BitVec 64) (x : LayerState) (w wi rd : BitVec 64) (md : MachineData) : Prop where
+structure NibIn [Host] (a : LayerArgs) (d : Nat) (m0 : MachineData) (P : Ptrs2) (B V C : BitVec 64) (x : LayerState) (w wi rd : BitVec 64) (md : MachineData) : Prop where
   held : MHeld a d m0 P B V C x md
   m : FW m0 md 800 (2 ^ (packLog a.steps - 4))
   ptr : FW m0 md 432 w.toNat
@@ -91,7 +91,7 @@ end
 
 public section
 
-theorem rrm_got [Kraken.Labels] {env : Env} {Sf : SState} {m : MachineData} {l : List (RegMm × List Nat)} (h : rRM l Sf = true) (hm : Match env Sf m) : RRegs l m := fun p hp j hj ↦ by
+theorem rrm_got [Host] {env : Env} {Sf : SState} {m : MachineData} {l : List (RegMm × List Nat)} (h : rRM l Sf = true) (hm : Match env Sf m) : RRegs l m := fun p hp j hj ↦ by
   obtain ⟨_, q, e⟩ := laneIs_get (List.all_eq_true.mp (List.all_eq_true.mp h p hp) j (List.mem_range.mpr hj)) (by omega) hm
   rw [of_decide_eq_true q] at e
   exact e
@@ -108,17 +108,17 @@ theorem rR_len : (∀ p ∈ rR, p.2.length = 4) ∧ ∀ p ∈ rR8, p.2.length = 
 
 theorem RRegs.sub {l l' : List (RegMm × List Nat)} {m : MachineData} (h : RRegs l m) (hs : ∀ p ∈ l', p ∈ l) : RRegs l' m := fun p hp ↦ h p (hs p hp)
 
-theorem Eff.fbyte [Kraken.Labels] {c : LCall} {K : List Region} {W : List (Nat × Nat)} {d1 d2 : DataMem} (E : Eff c K W d1 d2) {o : Nat} (h1 : o < 74480) (h2 : OffR W o) : d2.get? (c.l + BitVec.ofNat 64 o) = d1.get? (c.l + BitVec.ofNat 64 o) :=
+theorem Eff.fbyte [Host] {c : LCall} {K : List Region} {W : List (Nat × Nat)} {d1 d2 : DataMem} (E : Eff c K W d1 d2) {o : Nat} (h1 : o < 74480) (h2 : OffR W o) : d2.get? (c.l + BitVec.ofNat 64 o) = d1.get? (c.l + BitVec.ofNat 64 o) :=
   E _ (.inl ⟨o, h1, h2, rfl⟩)
 
-theorem TabsTo.eff [Kraken.Labels] {c : LCall} {x : LayerState} {b t0 n : Nat} {m m' : MachineData} {K : List Region} {W : List (Nat × Nat)} (H : TabsTo x c b t0 n m) (E : Eff c K W m.dmem m'.dmem) (hb : b + 32 * n ≤ 74480)
+theorem TabsTo.eff [Host] {c : LCall} {x : LayerState} {b t0 n : Nat} {m m' : MachineData} {K : List Region} {W : List (Nat × Nat)} (H : TabsTo x c b t0 n m) (E : Eff c K W m.dmem m'.dmem) (hb : b + 32 * n ≤ 74480)
     (hW : ∀ u < 32 * n, OffR W (b + u)) : TabsTo x c b t0 n m' := fun r hr i hi ↦ by
   rw [Nat.add_assoc]
   refine (E.fbyte (by omega) (hW _ (by omega))).trans ?_
   rw [← Nat.add_assoc]
   exact H r hr i hi
 
-theorem NibIn.eff [Kraken.Labels] {a : LayerArgs} {d : Nat} {m0 m m' : MachineData} {P : Ptrs2} {B V C : BitVec 64} {x : LayerState} {w wi rd : BitVec 64} {rt : Runtime} {S : Nat} {K : List Region} {W : List (Nat × Nat)}
+theorem NibIn.eff [Host] {a : LayerArgs} {d : Nat} {m0 m m' : MachineData} {P : Ptrs2} {B V C : BitVec 64} {x : LayerState} {w wi rd : BitVec 64} {rt : Runtime} {S : Nat} {K : List Region} {W : List (Nat × Nat)}
     (H : NibIn a d m0 P B V C x w wi rd m) (E : Eff (a.call rt S m0) K W m.dmem m'.dmem) (hW : offR nkR W = true) (hK : ∀ b ∈ mBl a P B V C, b ∈ K) : NibIn a d m0 P B V C x w wi rd m' := by
   have hd := E.fr hW
   have sf : ∀ {R : List (Nat × Nat)}, (∀ ab ∈ R, ab ∈ nkR) → offR R W = true := fun h2 ↦ List.all_eq_true.mpr fun ab hab ↦ List.all_eq_true.mp hW ab (h2 ab hab)

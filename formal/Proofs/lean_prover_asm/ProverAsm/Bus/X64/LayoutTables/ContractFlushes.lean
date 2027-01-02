@@ -28,7 +28,7 @@ open ProverAsm.Statement.TranscriptTier (BlocksLive NotOwned stackRegion)
 def stateDerivedLabel : Label := "_RNvMs0_NtCs2L9M1WNSt1a_8verifier6layoutNtB5_7Flushes13state_derived"
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `Flushes::state_derived(&mut self, pc, fp, npc, nfp)`'s precondition, with `S` bytes of stack and the runtime at
 `σ`: as `PairPre` has the `Flushes` at RDI, its `push` with buffer `bP` and `lP` rows and its `pull` with `bL` and
@@ -256,8 +256,9 @@ def HeightsAt (d : DataMem) (a : BitVec 64) (n H : Nat) : Prop :=
   ∀ i < n, ∃ h, UsizeAt d (off a (24 * i + 8)) h ∧ h ≤ H
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
+omit [Host] in
 /-- `counted`'s closure `side(counter)`'s precondition, with `S` bytes of stack and the runtime at `σ`: RSP 8 past a
 multiple of 16 (the ABI's; the code stores a vector to its frame aligned), the return address not the runtime's;
 RDI the 24 bytes of the result `Vec<Form>`; RSI the closure's 24 bytes, the captured `prefix: &[Form; 2]` at `p` and
@@ -266,7 +267,7 @@ RDI the 24 bytes of the result `Vec<Form>`; RSI the closure's 24 bytes, the capt
 live; each form's height (its word at offset `8`) at most `H`, which bounds the stack the clones take; the result,
 the closure, the counter, the two slices, the stack and the trees' blocks pairwise apart, the first five none of the
 runtime's and the result apart from the runtime's GOT slots; the direction flag clear. -/
-def CountedClosurePre (rt : Runtime) (S H : Nat) (σ : RtState) (p s : BitVec 64) (pre suf : List FormRs)
+def CountedClosurePre [Kraken.Labels] (rt : Runtime) (S H : Nat) (σ : RtState) (p s : BitVec 64) (pre suf : List FormRs)
     (tp ts : List (Option Node)) (fc : FormRs) (tc : Option Node) (m : MachineData) : Prop :=
   let c := reg m .rsi
   let rs := [(reg m .rdi, 24), (c, 24), (reg m .rdx, 24), (p, 48), (s, 24 * suf.length)]

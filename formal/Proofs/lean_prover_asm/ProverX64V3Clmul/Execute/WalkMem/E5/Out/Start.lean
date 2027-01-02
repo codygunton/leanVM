@@ -34,7 +34,7 @@ open LeanVM.Semantics (KeccakFlags KeccakState cellLanes cellsOfState)
 /-! ## The flag tests -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- A flag byte's bit `0` clear (`testb $1`), the byte `b` with more above it. -/
 theorem bit0_eval {o v : Nat} {b : Bool} (h : env.load 0 o 1 = BitVec.ofNat 64 (v % 256 ^ 1))
@@ -83,7 +83,7 @@ theorem oddC_eval {f : KeccakFlags}
   unfold flagsW
   cases f.odd <;> cases f.outOdd <;> cases f.val <;> cases f.state <;> rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The lanes a cell's limbs hold are below `25`. -/
 theorem cellLanes_lt {odd : Bool} {i l : Nat}
     (h : (cellLanes odd i).1 = some l ∨ (cellLanes odd i).2 = some l) (hi : i < 13) : l < 25 := by

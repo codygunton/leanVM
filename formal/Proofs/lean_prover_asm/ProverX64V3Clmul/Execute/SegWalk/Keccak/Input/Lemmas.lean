@@ -24,7 +24,7 @@ open ProverAsm.Model.Hints (GPow)
 public section
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- A 64-bit equality test of two values below `2^64`. -/
 theorem eq64_eval {a b : Sym} {x y : Nat} (ha : a.eval env = BitVec.ofNat 64 x)
@@ -56,7 +56,7 @@ theorem eq32_one_eval {a : Sym} {x : Nat} (ha : a.eval env = BitVec.ofNat 64 x) 
 
 end
 
-variable [Kraken.Labels] {c : OpCtx} {rt : Runtime} {σ : RtState} {m m1 m2 : MachineData}
+variable [Host] {c : OpCtx} {rt : Runtime} {σ : RtState} {m m1 m2 : MachineData}
 
 /-- **Two runs that keep the runtime's state, one**: the second's writes and gifts inside `W`. -/
 theorem frame_then {W W1 X G : BitVec 64 → Prop}
@@ -131,13 +131,13 @@ theorem frame_extend (H : OpPre c) {σ1 : RtState} {h1 : SegHdrs} {s : SegMem GP
     fun p hp ↦ (hs p fun hx ↦ hp (.inr (.inl hx))).trans (hso p hp), hown,
     ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgs.1 hs hgot, hgs.2⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `FrOff` grows with its ranges. -/
 theorem FrOff.mono {L L' : List (Nat × Nat)} (hL : ∀ q ∈ L, q ∈ L') {p : BitVec 64}
     (h : FrOff c L p) : FrOff c L' p :=
   h.imp_right fun ⟨q, hq, h1, h2⟩ ↦ ⟨q, hL q hq, h1, h2⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- An offset's offset. -/
 theorem addr_off (a : BitVec 64) (x y : Nat) :
     a + BitVec.ofNat 64 x + BitVec.ofNat 64 y = a + BitVec.ofNat 64 (x + y) := by

@@ -18,7 +18,7 @@ open NativeRustcX64 NativeRustcX64.Sym
 public section
 
 section
-variable [Kraken.Labels] {env : Env} {a b : Sym} {c : SBool}
+variable [Host] {env : Env} {a b : Sym} {c : SBool}
 
 theorem ult32 : (SBool.cmp .ult .W32 a b).eval env =
     decide ((a.eval env).toNat % 2 ^ 32 < (b.eval env).toNat % 2 ^ 32) := by

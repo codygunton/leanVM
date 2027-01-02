@@ -22,7 +22,7 @@ open ProverX64V3Clmul.Runtime (isNone_of_keptOff LiveApart.of_kept GotSlots.of_s
 
 public section
 
-variable [Kraken.Labels] {c : Ctx} {σ : RtState} {lv : List Region} {tb : Option GPowHdr}
+variable [Host] {c : Ctx} {σ : RtState} {lv : List Region} {tb : Option GPowHdr}
   {d d' : DataMem}
 
 /-- **A byte unmapped at the cut** was the runtime's or unmapped at the entry, or in the objects' old blocks. -/
@@ -30,7 +30,7 @@ theorem Sofar.unmapped (h : Sofar c σ lv tb d) {p : BitVec 64} (hp : (d.get? p)
     c.σ0.own p ∨ (c.m0.dmem.get? p).isNone ∨ InRegions c.bl0 p :=
   (isNone_of_keptOff h.kept hp).elim (fun h ↦ h.imp_right .inr) fun h ↦ .inr (.inl h)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte that is mapped is not unmapped. -/
 theorem isSome_isNone {x : Option UInt8} (h1 : x.isSome) (h2 : x.isNone) : False := by
   cases x <;> simp_all
@@ -42,13 +42,13 @@ theorem Sofar.kept_step (h : Sofar c σ lv tb d) {R : BitVec 64 → Prop} (hk : 
     KeptOff (fun p ↦ c.σ0.own p ∨ InRegions c.bl0 p) c.m0.dmem d' := fun p hp hm ↦
   hk p (fun hr ↦ (hR p hr).elim (hp ∘ .inl) fun h' ↦ h'.elim (isSome_isNone hm) (hp ∘ .inr)) (h.kept p hp hm)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a region is its base plus its offset. -/
 theorem eq_add_of_inRange {a p : BitVec 64} {n : Nat} (h : InRange a n p) :
     (p - a).toNat < n ∧ a + BitVec.ofNat 64 (p - a).toNat = p :=
   ⟨h, by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]; bv_omega⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A block of the `TABLE` built from `tb0` to `tb` is one of `tb`'s blocks. -/
 theorem mem_tableNew {tb0 tb : Option GPowHdr} {x : Region} (h : x ∈ tableNew tb0 tb) :
     ∃ hg, tb = some hg ∧ x ∈ hg.blocks ProverAsm.Model.Hints.babyTable := by

@@ -131,7 +131,7 @@ theorem b3W_ok : ((List.range 3).all fun t ↦ Round.isLimb atB [.m [0] [1], .m 
 theorem okb3 : ((List.range 16).all fun q ↦ walkOk [2055, 2245] 2156 (b3S q) [] [toB3 q]) = true := by heavy_decide
 
 /-- The checks of the loop at `2062`. -/
-theorem L2_ok [Kraken.Labels] : L2.Ok Rows.layerCode jumpTargets := by
+theorem L2_ok [Host] : L2.Ok Rows.layerCode jumpTargets := by
   have h : ((stepTab (fun i ↦ [(0, .v i)]) [] (mkσ L2.midC kL2.S0) HL.gs []).any fun e ↦ roStage [] HL.gs L2.xr L2.head L2.midC kL2.S0 [] e && (L2.two kL2c.S0).all (L2.leafOk e)) = true := by heavy_decide
   generalize stepTab _ _ _ _ _ = o at h
   cases o with
@@ -139,7 +139,7 @@ theorem L2_ok [Kraken.Labels] : L2.Ok Rows.layerCode jumpTargets := by
   | some e => exact ⟨_, L2.two kL2c.S0, e, kL2, (Bool.and_eq_true_iff.mp h).1, kL2c, (Bool.and_eq_true_iff.mp h).2⟩
 
 /-- The checks of the loop at `2110`. -/
-theorem L3_ok [Kraken.Labels] : L3.Ok Rows.layerCode jumpTargets := by
+theorem L3_ok [Host] : L3.Ok Rows.layerCode jumpTargets := by
   have h : ((stepTab (fun i ↦ [(0, .v i)]) [] (mkσ L3.midC kL3.S0) HL.gs []).any fun e ↦ roStage [] HL.gs L3.xr L3.head L3.midC kL3.S0 [] e && (L3.two kL3c.S0).all (L3.leafOk e)) = true := by heavy_decide
   generalize stepTab _ _ _ _ _ = o at h
   cases o with

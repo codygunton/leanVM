@@ -31,7 +31,7 @@ set_option Elab.async false
 /-! ## Sums of ghosts -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem ev_gs {E : Env} : ∀ {x : Sym}, gs x = true → x.eval E = gev x E.vars
   | .var _, _ => rfl
@@ -72,7 +72,7 @@ def Qf (Le : T → T → Prop) (eq : Bool) (p x : T) : Prop := if eq then Le x p
 /-- **A turn's state**: the partition `Part` of `ys` so far `M`, `Cyc` with the gap `gi` and the count `k`; the gap's
 address (ghost 31), the count, the pivot's words, the copy's; the unrolled loop's end and `16 n`; the tail loop's end
 and next; the room the cut's regions need. -/
-structure TurnSt [Kraken.Labels] {s : Shape} (C : Code s) (rt : Runtime) (S L : Nat) (σ : RtState) (xs : List T)
+structure TurnSt [Host] {s : Shape} (C : Code s) (rt : Runtime) (S L : Nat) (σ : RtState) (xs : List T)
     (m0 : MachineData) (eq : Bool) (κ : Nat) (g : Nat → BitVec 64) (d : MachineData) (σc : RtState)
     (pre : List T) (p : T) (ys M : List T) (gi k : Nat) : Prop where
   part : Part PairAt 16 C.Le rt S L σ xs m0 eq g d σc pre p ys M
@@ -88,7 +88,7 @@ structure TurnSt [Kraken.Labels] {s : Shape} (C : Code s) (rt : Runtime) (S L : 
   room3 : κ = 3 → gi + 1 = ys.length
 
 /-- At a turn's cut, the count at the gap when `same`, `μ` elements from the gap on. -/
-def PT [Kraken.Labels] {s : Shape} (C : Code s) (rt : Runtime) (S L : Nat) (σ : RtState) (xs : List T) (m0 : MachineData)
+def PT [Host] {s : Shape} (C : Code s) (rt : Runtime) (S L : Nat) (σ : RtState) (xs : List T) (m0 : MachineData)
     (eq : Bool) (κ : Nat) (same : Bool) (μ : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ σc pre p ys M gi k, TurnSt C rt S L σ xs m0 eq κ g d σc pre p ys M gi k ∧ (same = true ↔ k = gi) ∧
     ys.length - gi = μ
@@ -117,7 +117,7 @@ variable [Host] {rt : Runtime} {S L k : Nat} {σ : RtState} {xs : List T} {m0 : 
 
 omit [Host] in
 /-- The element at the count `k`, from the count's sum of ghosts. -/
-theorem ev_leftOf [Kraken.Labels] {E : Env} {x : Sym} (hx : gs x = true) {k : Nat} (hk : gev x E.vars = BitVec.ofNat 64 k)
+theorem ev_leftOf [Host] {E : Env} {x : Sym} (hx : gs x = true) {k : Nat} (hk : gev x E.vars = BitVec.ofNat 64 k)
     (hk' : 16 * k < 2 ^ 64) : (leftOf x).eval E = E.vars 20 + BitVec.ofNat 64 (16 * (k + 1)) := by
   show BinOp.apply .add .W64 (BinOp.apply .add .W64 (E.vars 20) (BitVec.ofNat 64 16))
     (BinOp.apply .shl .W64 (x.eval E) (BitVec.ofNat 64 4)) = _

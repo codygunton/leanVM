@@ -59,7 +59,7 @@ theorem entry_shape (value : Nat) (dest : Exec.BitsDest) (pos start width count 
     EntryShape entry 32 (fs value dest pos start width count) os :=
   ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **The cell `fp + value`**, both `u32`s. -/
 theorem cellT_eval {fp v : Nat} (h55 : env.vars 55 = BitVec.ofNat 64 fp)

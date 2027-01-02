@@ -71,7 +71,7 @@ theorem GW.mono {r : Run} {L F : Nat} {g g' : Nat → BitVec 64} (h : GW r L F g
   lt := hlt
 
 /-- The blocks to give back, as in `dh'` where it agrees with `dh` on them. -/
-theorem Rt.dh [Kraken.Labels] {c : Ctx} {todo : List HeapBlock} {dh dh' d : DataMem} (h : Rt c todo dh d)
+theorem Rt.dh [Host] {c : Ctx} {todo : List HeapBlock} {dh dh' d : DataMem} (h : Rt c todo dh d)
     (ha : ∀ b ∈ todo, ∀ i < b.2, dh.get? (b.1 + BitVec.ofNat 64 i) = dh'.get? (b.1 + BitVec.ofNat 64 i)) :
     Rt c todo dh' d :=
   let ⟨σ, hn, ht⟩ := h
@@ -82,7 +82,7 @@ theorem Rt.dh [Kraken.Labels] {c : Ctx} {todo : List HeapBlock} {dh dh' d : Data
 program's to give back, in `dp` (the memory right after the call, which agrees with `start`'s on the
 witness's and the program's blocks); the rate below `2^32`, the buffer checked; the result's words
 (ghosts `70` on) and blocks `rb` in `dp`. -/
-structure PF [Kraken.Labels] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (r : Run)
+structure PF [Host] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (r : Run)
     (dp : DataMem) (rb pend : List HeapBlock) (L F : Nat) (g : Nat → BitVec 64) (d : MachineData) :
     Prop where
   rt : Rt c (pend ++ (r.elems 0 ++ r.wb ++ r.bl)) dp d.dmem

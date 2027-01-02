@@ -35,7 +35,7 @@ def anode : Nat → Cut2
 
 /-- The loop's facts: the chunk's index from ghost 33 (46 after its tops), the climb's level from the levels
 left (ghost 43). -/
-def afact [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (st : Builder) (np up : BitVec 64)
+def afact [Host] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (st : Builder) (np up : BitVec 64)
     (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat) (xs : List K)
     (m0 : MachineData) : Nat → (Nat → BitVec 64) → MachineData → Prop
   | 0, g => PH rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs
@@ -49,27 +49,27 @@ def afact [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (st : B
   | _, g => PM rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs
       ((g 46).toNat - 1) g
 
-theorem afact_H [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder} {np up : BitVec 64}
+theorem afact_H [Host] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder} {np up : BitVec 64}
     {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {first : Nat} {xs : List K}
     {m0 : MachineData} {g : Nat → BitVec 64} {d : MachineData} :
     afact rt S lanes σ0 st np up ups fp done first xs m0 0 g d ↔
       PH rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs (g 33).toNat g d := Iff.rfl
-theorem afact_L [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder} {np up : BitVec 64}
+theorem afact_L [Host] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder} {np up : BitVec 64}
     {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {first : Nat} {xs : List K}
     {m0 : MachineData} {g : Nat → BitVec 64} {d : MachineData} :
     afact rt S lanes σ0 st np up ups fp done first xs m0 1 g d ↔
       PL rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs (g 33).toNat g d := Iff.rfl
-theorem afact_I [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder} {np up : BitVec 64}
+theorem afact_I [Host] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder} {np up : BitVec 64}
     {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {first : Nat} {xs : List K}
     {m0 : MachineData} {g : Nat → BitVec 64} {d : MachineData} :
     afact rt S lanes σ0 st np up ups fp done first xs m0 2 g d ↔
       PI rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs (g 33).toNat (st.cut - (g 43).toNat) g d := Iff.rfl
-theorem afact_K [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder} {np up : BitVec 64}
+theorem afact_K [Host] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder} {np up : BitVec 64}
     {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {first : Nat} {xs : List K}
     {m0 : MachineData} {g : Nat → BitVec 64} {d : MachineData} :
     afact rt S lanes σ0 st np up ups fp done first xs m0 3 g d ↔
       PK rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs (g 33).toNat (st.cut - (g 43).toNat) g d := Iff.rfl
-theorem afact_M [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder} {np up : BitVec 64}
+theorem afact_M [Host] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder} {np up : BitVec 64}
     {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {first : Nat} {xs : List K}
     {m0 : MachineData} {g : Nat → BitVec 64} {d : MachineData} {j : Nat} :
     afact rt S lanes σ0 st np up ups fp done first xs m0 (j + 4) g d ↔

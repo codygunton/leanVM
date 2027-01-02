@@ -34,7 +34,7 @@ theorem balance_lim : LimOk balanceSite lim := by
   decide
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {sponge : Sponge} {proof : List UInt8}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {sponge : Sponge} {proof : List UInt8}
   {openings : List (List UInt8)} {h : PsHeap} {x : E} {xa ps : BitVec 64} {m : MachineData}
 
 /-! ## The scalar's words -/

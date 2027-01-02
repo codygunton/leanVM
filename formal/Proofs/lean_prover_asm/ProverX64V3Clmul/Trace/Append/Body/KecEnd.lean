@@ -42,7 +42,7 @@ sym_walk kRetW := run kecDropSeg (jumpTable kecDropSeg) [] 13 kretS
 public section
 
 /-- A loaded word is the word there, for mapped bytes. -/
-theorem load_eq_word [Kraken.Labels] {env : Env} {r off : Nat} {a : BitVec 64}
+theorem load_eq_word [Host] {env : Env} {r off : Nat} {a : BitVec 64}
     (ha : env.base r + BitVec.ofNat 64 off = a) (hmap : Mapped env.mem0 a 8) :
     env.load r off 8 = word env.mem0 a := by
   have hget : ∀ i < 8, env.mem0.get? (a + BitVec.ofNat 64 i) = some ((env.mem0.get? (a + BitVec.ofNat 64 i)).getD 0) :=

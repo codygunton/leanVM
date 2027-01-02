@@ -34,7 +34,7 @@ variable {T : Type}
 /-! ## The leaves' tests -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The cursors' count's check (`n > 2 ^ 60 - 1` calls `capacity_overflow`) failed: `n < 2 ^ 60`. -/
 theorem cap_lt {E : Env} {x : Sym} {n : Nat} (h : x.eval E = BitVec.ofNat 64 n) (hn : n < 2 ^ 64)
@@ -71,7 +71,7 @@ end
 /-! ## The prediction's words -/
 
 section
-variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T}
+variable [GPowTable T] [SharedGPowTable T] [Host] {c : Call T}
 
 /-- **The prediction's words** a segment's cut reads through region 9, as at the entry: `n`, the
 cursors' and the steps' pointers, `fp`, `next_free`, `stride`, `dnf`. -/
@@ -109,7 +109,7 @@ theorem pred_loads (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List 
 end
 
 section
-variable [Kraken.Labels] {c : Call T}
+variable [Host] {c : Call T}
 
 /-- **The page pointers' `Vec` is fresh** at an edge into a cut where it enters as read-only
 region 15 (`preArgs`): clean, apart from the frame, none of it outer memory. -/
@@ -314,10 +314,10 @@ theorem head_step (hp : Placed code k) (he : c.Entry) {ρ : RunCfg} (hρ : On ρ
     · exact fun a h ↦ h.elim (fun h ↦ .inl (covered_all (gC_gok _ _ _ _ _) hcvM h))
         (fun h ↦ Or.inr (Or.inl h))
     · rcases hal.2 with ⟨h0', hlive⟩ | ⟨h0', hH, -, hlive⟩
-      · exact ⟨cc, [], hrt [] (Fr.RtNow.same hmid1.rt hmid1.kept.toRel hal.1 hlive hal.2.2) (fun _ h ↦ nomatch h)
+      · exact ⟨cc, [], hrt [] (Fr.RtNow.same hmid1.rt hmid1.kept.toRel hal.1 hlive.1 hal.2.2) (fun _ h ↦ nomatch h)
           hmid1.xbDisj,
           hpg, hlg,
-          Nat.pos_of_ne_zero hn0, .inl ⟨h0', rfl⟩⟩
+          Nat.pos_of_ne_zero hn0, .inl ⟨h0', rfl, hlive.2⟩⟩
       · refine ⟨cc, [(g2 40, c.blk)], hrt _ (Fr.RtNow.alloc he.ok hmid1.rt hmid1.kept.toRel hal.1 hH hlive hal.2.2)
           ?_ ?_, hpg, hlg, Nat.pos_of_ne_zero hn0, .inr ⟨h0', rfl⟩⟩
         · intro b hb

@@ -39,7 +39,7 @@ theorem vlaneAt_cons_succ (x : Sym) (xs : List Sym) (j : Nat) : vlaneAt (x :: xs
 
 set_option maxHeartbeats 4000000 in
 /-- **The `pshufb` lookup in `.LCPI308_0`**: a mask lane below `16` picks `gSpillOf` of it. -/
-theorem eval_shufLaneSym_tbl [Kraken.Labels] (env : Env) (htbl : ∀ i < 4, env.vars (30 + i) = tblConst i)
+theorem eval_shufLaneSym_tbl [Host] (env : Env) (htbl : ∀ i < 4, env.vars (30 + i) = tblConst i)
     (m : List Sym) (j : Nat) (hj : j < 4) (hm : ((vlaneAt m j).eval env).toNat < 16) :
     (shufLaneSym tblL m j).eval env = gSpillOf ((vlaneAt m j).eval env) := by
   have h0 := htbl 0 (by decide); have h1 := htbl 1 (by decide)
@@ -57,7 +57,7 @@ theorem eval_shufLaneSym_tbl [Kraken.Labels] (env : Env) (htbl : ∀ i < 4, env.
 
 set_option linter.unusedSimpArgs false in
 /-- `vpshufd $238`: lane `j` is the high qword of its 128-bit block. -/
-theorem eval_pshufd238 [Kraken.Labels] (env : Env) (a : List Sym) (n j : Nat) (hj : j < n) :
+theorem eval_pshufd238 [Host] (env : Env) (a : List Sym) (n j : Nat) (hj : j < n) :
     (vlaneAt (ofDwords n fun i => dword a (4 * (i / 4) + (238 >>> (2 * (i % 4))) % 4)) j).eval env =
       (vlaneAt a (2 * (j / 2) + 1)).eval env := by
   simp only [ofDwords, vlaneAt_mkLanes, hj, ↓reduceIte, eval_join32]
@@ -154,7 +154,7 @@ theorem kOf_limbW (y : LeanVM.Parameters.E) (k : Fin 3) : kOf (limbW y k) = y.li
 set_option linter.unusedSimpArgs false in
 set_option maxHeartbeats 8000000 in
 /-- **The body's three stored words** are the limbs of the row's product. -/
-theorem tail_vals [Kraken.Labels] (env : Env) (x : Fin 4 → LeanVM.Parameters.E)
+theorem tail_vals [Host] (env : Env) (x : Fin 4 → LeanVM.Parameters.E)
     (hload : ∀ (e : Fin 4) (k : Fin 3), env.load 5 (24 * e.1 + 8 * k.1) 8 = limbW (x e) k)
     (htbl : ∀ i < 4, env.vars (30 + i) = tblConst i) :
     (vlaneAt m087 0).eval env = limbW (x 0 * x 1 * (x 2 * x 3)) 0 ∧
@@ -192,7 +192,7 @@ end TailMul
 
 open TailMul in
 /-- **The tail's product**: the body's three stored words are the limbs of `(x 0 · x 1) · (x 2 · x 3)`. -/
-theorem tailMulEq [Kraken.Labels] : TailMulEq := by
+theorem tailMulEq [Host] : TailMulEq := by
   intro env x hload htbl k w hw hr ho
   obtain ⟨h0, h1, h2⟩ := tail_vals env x hload htbl
   have hm := wB_mem

@@ -46,7 +46,7 @@ def MallocAt [Host] (Stp : MachineState → Prop) (k : Nat) (rt : Runtime) (S : 
   ∀ σ, SpecTo Stp (Kraken.label! "malloc")
     (fun m ↦ (RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ CallRule m) ∧ FrameOk σ m ∧
       ∃ i ∈ ownMallocs, retOf m = Host.addrOf (k + i))
-    fun m m' ↦ ((∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat)) ∧
+    fun m m' ↦ ((∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat) Host.refuses) ∧
       m'.df = false) ∧ reg m' .rax ≠ 0
 
 /-- **`calloc`'s contract at the code's own calls**, as `MallocAt`. -/
@@ -54,7 +54,7 @@ def CallocAt [Host] (Stp : MachineState → Prop) (k : Nat) (rt : Runtime) (S : 
   ∀ σ, SpecTo Stp (Kraken.label! "calloc")
     (fun m ↦ (RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat * (reg m .rsi).toNat ∧ CallRule m) ∧ FrameOk σ m ∧
       ∃ i ∈ ownCallocs, retOf m = Host.addrOf (k + i))
-    fun m m' ↦ (CallocPost rt S σ m m' ∧ m'.df = false) ∧ reg m' .rax ≠ 0
+    fun m m' ↦ (CallocPost rt S σ m m' Host.refuses ∧ m'.df = false) ∧ reg m' .rax ≠ 0
 
 /-- An address that is a multiple of `8`. -/
 def Al8 (p : BitVec 64) : Prop := p.toNat % 8 = 0
@@ -179,7 +179,8 @@ theorem AtB.alloc (C : Ctx rt S σ0 lb lm rows m0) (hA : AtB k nb rt S σ0 m0 A 
 /-- **A failed allocation**: a leaf at one of its entries, `raw_vec::handle_error` with a nonzero RDI. -/
 theorem allocStop_of {l : Label} {i : Nat} {env : Env} (hm : Match env Sy st'.data)
     (hpc : Stop.Ok env k st' (.call l i))
-    (h : l = handleAllocErrorLabel ∨ l = rawVecHandleErrorLabel ∧ Sy.reg .rdi = some (.lit 8)) : AllocStop st' := by
+    (h : l = handleAllocErrorLabel ∨ l = rawVecHandleErrorLabel ∧ Sy.reg .rdi = some (.lit 8)) (href : Host.refuses) : AllocStop st' := by
+  refine ⟨?_, href⟩
   rcases h with rfl | ⟨rfl, hr⟩
   · exact .inl hpc.1
   · refine .inr ⟨hpc.1, ?_⟩
@@ -193,6 +194,14 @@ theorem null_test {env : Env} (x : Sym) {b : Bool}
   rw [← h]
   simp only [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.and_self, beq_iff_eq]
   exact Iff.rfl
+
+/-- **The cause at a null test**: a null pointer that `P` says something about is an answer of the library. -/
+theorem null_ghost {k nb : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {A : Cut2} {bx : (Nat → BitVec 64) → List Blk}
+    {P : (Nat → BitVec 64) → DataMem → Prop} {g : Nat → BitVec 64} {st : MachineState} {j : Nat} (hA : AtB k nb rt S σ0 m0 A bx P g st)
+    (hP : ∀ {d}, P g d → g j = 0 → Host.refuses)
+    (h : (SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0)).eval (A.envAt k g st.data) = true) : Host.refuses :=
+  let ⟨_, H⟩ := hA.p
+  hP (H.box _ fun _ _ ↦ rfl) ((null_test (.var j) h).2 rfl)
 
 end
 

@@ -74,7 +74,7 @@ structure Call where
   m0 : MachineData
 
 /-- **The entry**: the row's premise. -/
-structure AtEntry [Kraken.Labels] (c : Call) : Prop where
+structure AtEntry [Host] (c : Call) : Prop where
   call : BalanceCall c.rt c.S c.σ c.T c.pool c.wp c.tb c.cell c.sc c.a c.m0
 
 /-! ## Memory -/
@@ -452,13 +452,16 @@ structure SideBody [Kraken.Labels] (c : Call) (l : Nat) (F : Fix) (z : BitVec 64
   claims : ClaimsAt m.dmem (bf c.m0 248) Cs cs
   forms : ∀ i < 3, FormsAt m.dmem (bf c.m0 (1888 + 24 * i)) (Fs i) (if i < l then fs.getD i #[] else forms0)
 
-/-- **The head of the loop over the sides** (directive 4805), `l` of them done. The words at `1056` and `1064` are the places that a failed bounds check would name: the code loads them, and only a panic reads them. -/
+/-- **The head of the loop over the sides** (directive 4805), `l` of them done. The words at `1056` and `1064` are the places that a failed bounds check would name: the code loads them, and only a panic reads them.
+The buffers that no element is in yet are as `Vec::new` and `BusForm::new` leave them: a claims' buffer of capacity `0` is dangling, a side to come has an aligned buffer, its coefficients' exact ones and no products'. -/
 structure AtSide [Kraken.Labels] (c : Call) (l : Nat) (F : Fix) (z : BitVec 64 × Nat) (Fs : Nat → FormBufs) (Cs : ClaimBufs) (pv : VecHdr) (s : BusState) (fs : List (Array BusForm)) (cs : List ColumnClaim)
     (sp : Sponge) (bytes : List UInt8) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData) : Prop where
   side : SideBody c l F z Fs Cs pv s fs cs sp bytes σ' lines m
   range : l < 3
   offset : FW c m 224 (64 * l)
   index : FW c m 1088 l
+  dangling : Cs.buf.2 = 0 → Cs.buf.1 = 8#64
+  unused : ∀ i < 3, l ≤ i → (Fs i).buf.toNat % 16 = 0 ∧ ∀ t (h : t < forms0.size), (Fs i).prods t = (8#64, 0) ∧ ((Fs i).coeffs t).2 = forms0[t].coeffs.size
 
 /-- **The end of the loop over the sides** (directive 5321): all three are decomposed, and the framework's five values are sent. -/
 def AtClaims [Kraken.Labels] (c : Call) (F : Fix) (z : BitVec 64 × Nat) (Fs : Nat → FormBufs) (Cs : ClaimBufs) (pv : VecHdr) (s : BusState) (fs : List (Array BusForm)) (cs : List ColumnClaim)

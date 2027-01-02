@@ -44,7 +44,7 @@ structure At69 [Kraken.Labels] (m d : MachineData) : Prop where
 
 /-- **The return with `Err(UnconstrainedReads)`**: the result's tag, the reads' `Vec` (capacity, buffer, length) in its
 next three words, the reads' buffer still live, and what every error exit leaves (`ErrPost`). -/
-def HeadErr [Kraken.Labels] (rt : Runtime) (N : Nat) (σ : RtState) (a : RunMem) (F : List Blk) (m m' : MachineData) :
+def HeadErr [Host] (rt : Runtime) (N : Nat) (σ : RtState) (a : RunMem) (F : List Blk) (m m' : MachineData) :
     Prop :=
   ∃ σ', ErrPost rt N σ σ' F m m' ∧ fieldOf m'.dmem (reg m .rdi) 0 = 2 ^ 63 + 2 ∧
     fieldOf m'.dmem (reg m .rdi) 1 = a.urCap ∧ fieldOf m'.dmem (reg m .rdi) 2 = a.urBuf.toNat ∧

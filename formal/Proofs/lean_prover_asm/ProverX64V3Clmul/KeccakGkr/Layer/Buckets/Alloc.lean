@@ -20,7 +20,7 @@ open ProverX64V3Clmul.KeccakGkr.Skip (wordAt)
 @[expose] public section
 
 /-- **The blocks `bs` in the claim's hands**: data memory off its own bytes, and apart. -/
-structure Hs [Kraken.Labels] (S : Nat) (R W : BitVec 64 → Prop) (m0 : MachineData) (bs : List (BitVec 64 × Nat)) (d : DataMem) : Prop where
+structure Hs [Host] (S : Nat) (R W : BitVec 64 → Prop) (m0 : MachineData) (bs : List (BitVec 64 × Nat)) (d : DataMem) : Prop where
   each : ∀ b ∈ bs, 0 < b.2 ∧ Mapped d b.1 b.2 ∧ b.1.toNat + b.2 < 2 ^ 64 ∧ ∀ q, InRange b.1 b.2 q → ¬ AllocRd S R W m0 [] q
   pw : bs.Pairwise fun a b ↦ ∀ q, InRange a.1 a.2 q → ¬ InRange b.1 b.2 q
 
@@ -44,9 +44,8 @@ theorem Own.word {d : DataMem} {r : BitVec 64 × Nat} (h : Own R W m0.dmem r) (p
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
   exact pm.fix _ (h.mem _ (by omega))
 
-omit [Host] in
 /-- A word that a walk leaves. -/
-theorem gE_w [Kraken.Labels] {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64} {Sx : SState} (hwf : (gE m rs ro ret).WFRo) (h : Match (gE m rs ro ret) Sx m')
+theorem gE_w {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64} {Sx : SState} (hwf : (gE m rs ro ret).WFRo) (h : Match (gE m rs ro ret) Sx m')
     {r o n : Nat} {a : BitVec 64} (hr : rs[r]? = some (a, n)) (ho : o + 8 ≤ n) : wordAt m'.dmem (a + BitVec.ofNat 64 o) = (loadSym Sx.mem r o 8).eval (gE m rs ro ret) := by
   have h1 := (h.loadSym_ro hwf (r := r) (b := a) (sz := n) hr ho (Nat.le_refl 8)).1
   have h2 : Mapped m'.dmem (a + BitVec.ofNat 64 o) 8 := fun j hj ↦ by
@@ -160,7 +159,7 @@ theorem test {stop P : MachineState → Prop} (hp : Placed code k) (hst : ∀ s,
       ⟨[(.cmp .eq .W64 (.bin .and .W64 (.reg .rax) (.reg .rax)) (.lit 0), false)], Sx, .at nx⟩])
     (hS : Sx.mem = [] ∧ Sx.reg .rsp = some (.ptr 0 8) ∧ ∀ r ∈ allRegs, r ≠ .rsp → Sx.reg r = some (.reg r))
     (hf : Sym.run code jumps [] pf fmS = some [⟨[], Sf, .call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" jf⟩]) (hv : Sf.reg .rdi = some (.lit v)) (hv0 : BitVec.ofNat 64 v ≠ 0#64)
-    (hs : .c "calloc" (Host.addrOf (k + j)) VecExit ∈ partCalls k) {st : MachineState} (h : Bd S k R W m0 j st)
+    (hs : .c "calloc" (Host.addrOf (k + j)) VecExit ∈ partCalls k) {st : MachineState} (h : Bd S k R W m0 j st) (why : reg st.data .rax = 0#64 → Host.refuses)
     (cont : ∀ st1, reg st.data .rax ≠ 0#64 → Bd S k R W m0 nx st1 → (∀ r, reg st1.data r = reg st.data r) → (∀ q, st1.data.dmem.get? q = st.data.dmem.get? q) → Kept st.data.dmem st1.data.dmem →
       Eventually (Conf.claim rt (AllocRd S R W m0 bs) (AllocWr S W m0 bs)).tr P st1) : Eventually (Conf.claim rt (AllocRd S R W m0 bs) (AllocWr S W m0 bs)).tr P st := by
   have mt : ∀ {st : MachineState} {ret : BitVec 64}, rspOf st.data = frm m0 → Match (gE st.data [(frm m0 - 8#64, 10760)] [] ret) fmS st.data := fun h ↦
@@ -173,8 +172,8 @@ theorem test {stop P : MachineState → Prop} (hp : Placed code k) (hst : ∀ s,
         show (low .W64 (ext .W64 (low .W64 (reg st.data .rax) &&& low .W64 (reg st.data .rax))) == low .W64 (BitVec.ofNat 64 0)) = true
         rw [and_self_eq, h0]
         rfl
-    refine ((ClaimNull.of_run (Rd := AllocRd S R W m0 bs) (Wr := AllocWr S W m0 bs) hs h.pc h0 ?_).of_imp fun _ _ h ↦ .inl (step1Acc_iff.mp h)).monoR fun s hs ↦ hP s (hst s hs)
-    refine Cl.runL (fun _ _ h ↦ h) hp (c.regs h.pm (rs := []) fun _ h ↦ (nomatch h)) (ret := 0) hw h.pc (mt h.rsp) (fun lf hlf ↦ ?_) fun hwf lf hlf st1 h1 h2 h3 h4 ↦ ?_
+    refine ((ClaimNull.of_run (Rd := AllocRd S R W m0 bs) (Wr := AllocWr S W m0 bs) hs h.pc h0 (why h0) ?_).of_lift fun _ P h ↦ .step _ P (.inl (step1Acc_iff.mp h)) fun _ h ↦ .done _ h).monoR fun s hs ↦ hP s (hst s hs)
+    refine Cl.runL (fun _ P h ↦ .step _ P h fun _ h ↦ .done _ h) hp (c.regs h.pm (rs := []) fun _ h ↦ (nomatch h)) (ret := 0) hw h.pc (mt h.rsp) (fun lf hlf ↦ ?_) fun hwf lf hlf st1 h1 h2 h3 h4 ↦ ?_
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
       rcases hlf with rfl | rfl <;> trivial
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
@@ -184,13 +183,13 @@ theorem test {stop P : MachineState → Prop} (hp : Placed code k) (hst : ∀ s,
     obtain ⟨r1, r2, r3⟩ := hS
     obtain ⟨s1, s2⟩ := c.chg hwf h1 (lim := []) (by simp [writesWithin, r1]) rfl
     have e1 : rspOf st1.data = frm m0 := (h1.regs _ _ r2).trans (by show frm m0 - 8#64 + 8#64 = _; rw [BitVec.sub_add_cancel])
-    refine Cl.runL (fun _ _ h ↦ h) hp (c.regs (c.step h.pm s1 s2) (rs := []) fun _ h ↦ (nomatch h)) (ret := (Host.addrOf (k + jf)).toBitVec) hf h3 (mt e1) (fun lf hlf ↦ ?_) fun hwf lf hlf st2 h1 h2 h3 h4 ↦ ?_
+    refine Cl.runL (fun _ P h ↦ .step _ P h fun _ h ↦ .done _ h) hp (c.regs (c.step h.pm s1 s2) (rs := []) fun _ h ↦ (nomatch h)) (ret := (Host.addrOf (k + jf)).toBitVec) hf h3 (mt e1) (fun lf hlf ↦ ?_) fun hwf lf hlf st2 h1 h2 h3 h4 ↦ ?_
     · obtain rfl := List.mem_singleton.1 hlf
       rfl
     obtain rfl := List.mem_singleton.1 hlf
     refine .done _ ⟨h3.1, ?_⟩
     rw [show reg st2.data .rdi = _ from h1.regs .rdi _ hv]
-    exact hv0
+    exact ⟨hv0, why h0⟩
   · refine Cl.run (rt := rt) hp (c.regs h.pm (rs := []) fun _ h ↦ (nomatch h)) (ret := 0) hw h.pc (mt h.rsp) (fun lf hlf ↦ ?_) fun hwf lf hlf st1 h1 h2 h3 h4 ↦ ?_
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
       rcases hlf with rfl | rfl <;> trivial
@@ -220,7 +219,7 @@ theorem call {N : Nat} {tb : BitVec 64} {Mid : List (BitVec 64 × Nat) → DataM
     (next : ∀ (st1 st2 : MachineState) (bs' : List (BitVec 64 × Nat)), Match (gE st.data [(frm m0 - 8#64, 10760), (gotAddr "calloc", 8)] [1] (Host.addrOf (k + j')).toBitVec) Sx st1.data → (gE st.data [(frm m0 - 8#64, 10760), (gotAddr "calloc", 8)] [1] (Host.addrOf (k + j')).toBitVec).WFRo →
       Bd S k R W m0 j' st2 → reg st2.data .rbx = reg st.data .rbx → reg st2.data .r13 = reg st.data .r13 → reg st2.data .r15 = reg st1.data .r15 →
       (∀ o, o + 8 ≤ 10752 → wordAt st2.data.dmem (frm m0 + BitVec.ofNat 64 o) = wordAt st1.data.dmem (frm m0 + BitVec.ofNat 64 o)) → Hs S R W m0 bs' st2.data.dmem →
-      (reg st2.data .rax = 0#64 ∧ bs' = bs ∨ reg st2.data .rax ≠ 0#64 ∧ bs' = (reg st2.data .rax, n) :: bs ∧ (reg st2.data .rax).toNat % 16 = 0 ∧
+      (reg st2.data .rax = 0#64 ∧ bs' = bs ∧ Host.refuses ∨ reg st2.data .rax ≠ 0#64 ∧ bs' = (reg st2.data .rax, n) :: bs ∧ (reg st2.data .rax).toNat % 16 = 0 ∧
         ∀ i < n, st2.data.dmem.get? (reg st2.data .rax + BitVec.ofNat 64 i) = some 0) → Mid bs' st2.data.dmem ∧ AllocGo rt S tb R W m0 Mid stop End N bs' st2) :
     AllocGo rt S tb R W m0 Mid stop End (N + 1) bs st := by
   obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := c.geo
@@ -263,7 +262,7 @@ theorem call {N : Nat} {tb : BitVec 64} {Mid : List (BitVec 64 × Nat) → DataM
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     have e : (frm m0 + BitVec.ofNat 64 (o + i)).toNat = (frm m0).toNat + (o + i) := Sym.toNat_add_ofNat _ _ (by omega)
     exact hsame _ (.inr (.inr (.inl (by rw [c.stk_iff, e]; omega)))) (.inr (by rw [e]; omega))
-  · rcases hr with ⟨-, rfl⟩ | ⟨hN, -, -, rfl⟩
+  · rcases hr with ⟨-, rfl, -⟩ | ⟨hN, -, -, rfl⟩
     · exact hb1
     · refine ⟨fun b hm ↦ ?_, List.pairwise_cons.2 ⟨fun b hm q h1 h2 ↦ hN.off q h1 (.inr (.inr (.inr (.inr ⟨b, hm, h2⟩)))), hb1.pw⟩⟩
       rcases List.mem_cons.1 hm with rfl | hm
@@ -275,8 +274,8 @@ theorem call {N : Nat} {tb : BitVec 64} {Mid : List (BitVec 64 × Nat) → DataM
           · exact .inr (.inr (.inr (.inl h)))
           · cases h)⟩
       · exact hb1.each b hm
-  · rcases hr with ⟨h0, h1⟩ | ⟨hN, hA, hZ, h1⟩
-    · exact .inl ⟨h0, h1⟩
+  · rcases hr with ⟨h0, h1, why⟩ | ⟨hN, hA, hZ, h1⟩
+    · exact .inl ⟨h0, h1, why⟩
     · exact .inr ⟨hN.ne, h1, hA 4 (Nat.le_refl 4) h0, fun i hi ↦ by have := hZ i (by rw [List.length_replicate]; exact hi); rwa [List.getElem_replicate] at this⟩
 
 /-- **The slot's words** (`62 → 75`). -/

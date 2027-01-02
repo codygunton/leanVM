@@ -39,12 +39,12 @@ variable [Host] {k S : Nat} {rt : Runtime} {σ : RtState} {st : MachineState}
 /-- **The first allocation of the table of powers** (`malloc`, 186), of `n` bytes, RDI. -/
 theorem powers_alloc (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addrOf (k + 186)) (hrt : RtPre rt (S + 8) σ st.data)
     (hdf : st.data.df = false) (h16 : (rspOf st.data).toNat % 16 = 0) (hn : 0 < (reg st.data .rdi).toNat) (hspec : MallocSpec rt S) :
-    step1 Host.exe st (fun callee =>
+    _root_.step1 Host.exe st (fun callee =>
       Edge k 186 "malloc" st.data callee ∧ RtPre rt S σ callee.data ∧ reg callee.data .rdi = reg st.data .rdi ∧
       Eventually (step1 Host.exe) (fun st' =>
         st'.pc = Host.addrOf (k + 187) ∧ rspOf st'.data = rspOf st.data ∧ st'.data.df = false ∧
         ∃ σ', Allocated rt S σ σ' callee.data st'.data (reg st'.data .rax) (reg st.data .rdi).toNat
-          (MallocAligned (reg st.data .rdi).toNat)) callee) := by
+          (MallocAligned (reg st.data .rdi).toNat) Host.refuses) callee) := by
   refine step1_mono (got_edge (l := "malloc") hp (by decide) (by decide +kernel) malloc_ok hrt hpc) fun c e => ?_
   have hc : reg c.data .rdi = reg st.data .rdi := e.args .rdi (by simp)
   refine ⟨e, e.rtPre hrt, hc, ?_⟩
@@ -62,7 +62,7 @@ theorem build_copy (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.add
     (hoff : ∀ q, InRange (reg st.data .rdi) (reg st.data .rdx).toNat q ∨
       InRange (reg st.data .rsi) (reg st.data .rdx).toNat q → ¬ scratchRet st.data (S + 8) q ∧ ¬ σ.own q)
     (hspec : MemcpySpec rt S) :
-    step1 Host.exe st (fun callee =>
+    _root_.step1 Host.exe st (fun callee =>
       Edge k 2631 "memcpy" st.data callee ∧ StackOk callee.data S ∧ MemcpyPre callee.data ∧
       reg callee.data .rdi = reg st.data .rdi ∧ reg callee.data .rsi = reg st.data .rsi ∧
       (reg callee.data .rdx).toNat = (reg st.data .rdx).toNat ∧
@@ -108,7 +108,7 @@ theorem page_free {n : Nat} (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc =
     (hl : (reg st.data .rdi, n) ∈ σ.live) (hm : Mapped st.data.dmem (reg st.data .rdi) n)
     (hw : NoWrap (reg st.data .rdi) n)
     (hoff : ∀ q, InRange (reg st.data .rdi) n q → ¬ scratchRet st.data (S + 8) q) (hspec : FreeSpec rt S) :
-    step1 Host.exe st (fun callee =>
+    _root_.step1 Host.exe st (fun callee =>
       Edge k 2642 "free" st.data callee ∧ reg callee.data .rdi = reg st.data .rdi ∧ FreePre rt S σ n callee.data ∧
       Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + 2643) ∧
         rspOf st'.data = rspOf st.data ∧ st'.data.df = false ∧ FreePost rt S σ n callee.data st'.data) callee) := by

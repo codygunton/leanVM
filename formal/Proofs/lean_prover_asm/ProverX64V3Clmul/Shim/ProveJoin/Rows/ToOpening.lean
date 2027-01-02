@@ -100,8 +100,8 @@ theorem lateHeld_of_tables [Host] (h : TableClaimsInExecution) :
       st.pc = Host.addrOf (cd + (tableCall + 1)) ∧ ∃ v σ' T' pool' wp' sc' own q stack bufs zb sp bytes, TablesRun x v sp bytes ∧
         LateHeld x rt S σ cold T pool wp tb cell offS sc ebl kbl mx v σ' T' pool' wp' sc' own q stack bufs zb sp bytes 0 st.data ∧
         TableClaimsHeld own st.data.dmem (xf mx 1712) v.chi v.ts ∧ ClaimsHeld own st.data.dmem (xf mx 480) v.busClaims := by
-  intro Block C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd h1 h1' h1'' h2 h3 h4 hw h5 σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc h6 r i hr hi
-  refine (h C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd h1 h1' h1'' h2 h3 h4 hw h5 σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc h6 r i hr hi).imp fun j h ↦ h.imp_right fun h ↦ h.imp_left ?_
+  intro Block C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd h1 h1' h1'' h2 h3 h4 hw hh h5 σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc h6 r i hr hbase hi
+  refine (h C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd h1 h1' h1'' h2 h3 h4 hw hh h5 σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc h6 r i hr hbase hi).imp fun j h ↦ h.imp_right fun h ↦ h.imp_left ?_
   rintro ⟨hpc, W, z, ps, sp0, σ', T', pool', wp', sc', own, a, s, xi, chi, ts, sp, bytes, psv, q, stack, bufs, zb, h1, h2, h3, h4, h5, h6, h7, h8⟩
   exact ⟨hpc, ⟨W, z, ps, sp0, a, s, xi, chi, ts⟩, σ', T', pool', wp', sc', own, q, stack, bufs, zb, sp, bytes, ⟨h1, h2, h8.data, h3, h4⟩, ⟨h5, ⟨psv, h6⟩, h8.commitment⟩, h7, h8.claims⟩
 

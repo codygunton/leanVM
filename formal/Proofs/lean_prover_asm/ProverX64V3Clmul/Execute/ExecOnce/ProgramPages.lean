@@ -91,16 +91,16 @@ theorem program_ends_pages_on [shape : ProverAsm.Model.End.Repr.CallShape] (hNp 
     -- The replay of an execution.
     (hrep : ∀ ex, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps)
     -- `r` is one execution from `cpu::prove`'s entry.
-    (hr : Trace r) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
     -- The ends of the two setups that are allowed: `Et` for `TOPOLOGY`'s, `Ep` for `POOL`'s, or a state that is at no place of `r`. Asked where the pool is not set up at the call.
     (hN : PoolUninit m.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) rt tb off) :
     CallEndsTo69 r Block N Et Ep Et (LayoutStop r rt (T - 3968) ke) kp ke (progCtx kp rt T σ m) tb off H (fun _ _ ↦ True) (PoolStartAt r (progCtx kp rt T σ m) ke tb off x) x σ program bl m 0 :=
   have hst : PublishStart rt tb off T x program bl x.rho σ H m := publish_start I.pre I.shared I.apart hρ L.path
-  call_endsTo69 (b := progCtx kp rt T σ m) (Hm := fun _ ↦ H) (N := N) hNp hl hm hke hkp L E B hv hρ hr (fun n _ ↦ (show r 0 = ⟨(progCtx kp rt T σ m).m0, Host.addrOf (progCtx kp rt T σ m).k⟩ from h0) ▸ hr.runs (Nat.zero_le n)) (I.atProve hM kp) I.apart I.tables
+  call_endsTo69 (b := progCtx kp rt T σ m) (Hm := fun _ ↦ H) (N := N) hNp hl hm hke hkp L E B hv hρ hr hbase (fun n _ ↦ (show r 0 = ⟨(progCtx kp rt T σ m).m0, Host.addrOf (progCtx kp rt T σ m).k⟩ from h0) ▸ hr.runs (Nat.zero_le n)) (I.atProve hM kp) I.apart I.tables
     (h0.trans (by rw [show Kraken.label! cpuProveLabel = Host.addrOf kp from hkp.label (j := 0) rfl]))
     (fun hser ↦ once_run_pages (b := progCtx kp rt T σ m) (Sc := Sc) hf hl hm B hge h1 h2 h3 hv hM hst I.loaded hN hser (hpg hser)) (fun hrun ↦ once_fault (b := progCtx kp rt T σ m) (Sc := Sc) hf hl hm B hge h1 h2 h3 hv hM hst I.loaded hN hrun)
     (fun _ _ _ _ ↦ trivial) (fun _ _ _ _ _ ↦ trivial) (fun _ _ _ _ ↦ trivial)
-    hrep fun hz h hR hM ↦ poolStart_of_known (b := progCtx kp rt T σ m) (runCode hl hm hke) B hr hz h hR hM
+    hrep fun hz h hR hM ↦ poolStart_of_known (b := progCtx kp rt T σ m) (runCode hl hm hke) B hr hbase hz h hR hM
 
 /-- **`program_ends` for the page counts `N`** that hold of each run on the input (`hpg`).  The C entry's layout (`shimShape`): `program_ends_pages_on`. -/
 theorem program_ends_pages (hNp : ∀ {e : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block)} {P : Nat}, N e P → e.mem.pages ≤ P)
@@ -118,11 +118,11 @@ theorem program_ends_pages (hNp : ∀ {e : ProverAsm.Model.Orch.Execution (Entry
     -- The replay of an execution.
     (hrep : ∀ ex, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps)
     -- `r` is one execution from `cpu::prove`'s entry.
-    (hr : Trace r) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
     -- The ends of the two setups that are allowed: `Et` for `TOPOLOGY`'s, `Ep` for `POOL`'s, or a state that is at no place of `r`. Asked where the pool is not set up at the call.
     (hN : PoolUninit m.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) rt tb off) :
     CallEndsTo69 r Block N Et Ep Et (LayoutStop r rt (T - 3968) ke) kp ke (progCtx kp rt T σ m) tb off H (fun _ _ ↦ True) (PoolStartAt r (progCtx kp rt T σ m) ke tb off x) x σ program bl m 0 :=
-  program_ends_pages_on hNp hpg hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hr h0 hN
+  program_ends_pages_on hNp hpg hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hr hbase h0 hN
 
 
 omit [Host] in
@@ -152,7 +152,7 @@ theorem program_words_exact_on [shape : ProverAsm.Model.End.Repr.CallShape] {Sl 
     -- The serial run halts in `y`, with the instructions `es`.
     (hcomp : Completed x program y es)
     -- `r` is one execution from `cpu::prove`'s entry.
-    (hr : Trace r) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
     -- The ends of the two setups that are allowed: `Et` for `TOPOLOGY`'s, `Ep` for `POOL`'s, or a state that is at no place of `r`. Asked where the pool is not set up at the call.
     (hN : PoolUninit m.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) rt tb off)
     -- They are stop entries, the setup's own entry, or the places of its named ends: `topoOwn_kind`, `poolOwn_kind`.
@@ -163,7 +163,7 @@ theorem program_words_exact_on [shape : ProverAsm.Model.End.Repr.CallShape] {Sl 
   have hends := program_ends_pages_on (Block := Unit) (N := PagesExact) hNp (fun {m1 y' es'} hser ↦ by
     obtain ⟨m2, h2⟩ := hcomp.serial
     obtain ⟨rfl, rfl⟩ := serial_unique h2 hser
-    exact pagesExact_each hv hM hser (hg hser)) hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I' hM hrep hr h0 hN
+    exact pagesExact_each hv hM hser (hg hser)) hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I' hM hrep hr hbase h0 hN
   have h := publishedCall_of_ends (b := progCtx kp rt (Sl + 3968) σ m) hNp hl hkp hke ht hp hv hM I'.pre hcomp hends
   rwa [Nat.add_sub_cancel] at h
 
@@ -187,13 +187,13 @@ theorem program_words_exact {Sl : Nat} (hSl : Sl + 3968 ≤ T) {y : WalkState GP
     -- The serial run halts in `y`, with the instructions `es`.
     (hcomp : Completed x program y es)
     -- `r` is one execution from `cpu::prove`'s entry.
-    (hr : Trace r) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
+    (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
     -- The ends of the two setups that are allowed: `Et` for `TOPOLOGY`'s, `Ep` for `POOL`'s, or a state that is at no place of `r`. Asked where the pool is not set up at the call.
     (hN : PoolUninit m.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) rt tb off)
     -- They are stop entries, the setup's own entry, or the places of its named ends: `topoOwn_kind`, `poolOwn_kind`.
     (ht : SetupKind (Kraken.label! topologyInitLabel) Et) (hp : PoolKind Ep) :
     PublishedCall PagesExact r Et Ep (LayoutStop r rt Sl ke) kp ke (progCtx kp rt (Sl + 3968) σ m) tb off x σ program bl m 0 H false y es :=
-  program_words_exact_on hSl hg hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hcomp hr h0 hN ht hp
+  program_words_exact_on hSl hg hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hcomp hr hbase h0 hN ht hp
 
 
 end

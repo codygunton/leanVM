@@ -48,7 +48,7 @@ theorem rcx_cut0 (np N f : BitVec 64) (hf : 32 * f.toNat < 2 ^ 64) :
   omega
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder}
+variable [Host] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder}
   {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool}
   {first : Nat} {xs : List K} {m0 : MachineData}
 
@@ -104,7 +104,7 @@ theorem rows_bytesOf (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first x
     (not_once h hks.1 (hap _ List.mem_cons_self) ht)]
   exact hks.2 t (by rw [length_flatMap_toBytes]; exact ht)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A buffer's bytes from `o` on. -/
 theorem bufAt_sub {d : MachineData} {n : Nat} {a : BitVec 64} {len o len' : Nat} (h : BufAt d n a len)
     (ho : o + len' ≤ len) (h0 : 0 < len') : BufAt d n (a + BitVec.ofNat 64 o) len' := by
@@ -279,7 +279,7 @@ abbrev leavesSt (st : Builder) (first : Nat) (xs : List K) : Builder :=
 /-- At `cU`: an uncut tree, the block's flag was clear and is set, the shape, the block; the nodes and the
 counters `Y` as at the entry but the leaves' slots (the nodes' buffer plus `32 * first`, `32 n` bytes); the
 builder of `leavesSt` with whatever flags its `OnceLock` holds. -/
-def PU [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st : Builder)
+def PU [Host] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (m0 : MachineData) (X Y : BitVec 64 → Prop) (st : Builder)
     (np up : BitVec 64) (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat)
     (xs : List K) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   st.cut = 0 ∧ done (first >>> (g 25).toNat) = false ∧ (∀ f, fp = some f → f.2 = (g 24).toNat) ∧
@@ -306,7 +306,7 @@ theorem once_of_lt {p a : BitVec 64} (hnw : p.toNat + 328 ≤ 2 ^ 64)
   omega
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder}
+variable [Host] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder}
   {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool}
   {first : Nat} {xs : List K} {m0 : MachineData}
 

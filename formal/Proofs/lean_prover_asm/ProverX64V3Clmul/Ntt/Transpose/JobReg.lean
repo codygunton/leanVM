@@ -143,7 +143,7 @@ theorem head_seg {kr : Nat} (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtim
       show _ = (⟨s.data, s.pc⟩ : MachineState)
       rw [show s.pc = Kraken.label! ProverX64V3Clmul.Runtime.Register.entryLabel from hpc.1]
     rw [es] at hrun
-    refine (Eventually.of_imp (fun s P hs => (jConf D t c m0 γ).lift s P hs) hrun).monoR fun s2 hC => .inr ?_
+    refine (Eventually.of_lift (fun s P hs => (jConf D t c m0 γ).lift s P hs) hrun).monoR fun s2 hC => .inr ?_
     have hsp2 : rspOf s2.data = rspOf m0 - 176#64 := hC.rsp.trans hsp
     -- `register`'s 56 bytes are on the claim's stack, below the frame
     have h56 : ∀ q, InRange (rspOf s.data - 56#64) 56 q → scratchRet m0 D.S q := fun q hq =>

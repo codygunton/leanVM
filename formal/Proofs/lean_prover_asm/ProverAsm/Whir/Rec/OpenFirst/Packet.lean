@@ -129,7 +129,7 @@ theorem data_words (h : ProverDataAt d p b logN ρ msg) {o : Nat} (h8 : o % 8 = 
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E} {m0 m m' : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E} {m0 m m' : MachineData}
   {f : Nat} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {level : Whir.Level} {before : LevelState}
 
 /-- The sizes at level `0`. -/

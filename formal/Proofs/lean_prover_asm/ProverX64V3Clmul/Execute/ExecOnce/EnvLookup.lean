@@ -31,13 +31,13 @@ open ProverX64V3Clmul.Execute.SegRun (Fr)
 def envRegions [Kraken.Labels] : List Region := [(addrOf profKeyLabel, 8), (gotAddr "getenv", 8), (gotAddr "strlen", 8)]
 
 /-- **What the lookup reads at the entry**: its regions are areas, the slots hold their functions and the key is there. -/
-structure EnvReads [Kraken.Labels] (c : Call) : Prop where
+structure EnvReads [Host] (c : Call) : Prop where
   area : ∀ r ∈ envRegions, c.fr.Area r.1 r.2
   slots : ∀ l ∈ (["getenv", "strlen"] : List Label), WordAt c.m0.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat
   key : BytesAt c.m0.dmem (addrOf profKeyLabel) dbgProfKey
 
 /-- **The key's bytes at the start `m0` of the run**, which never writes them. -/
-structure KeyConst [Kraken.Labels] (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) : Prop where
+structure KeyConst [Host] (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) : Prop where
   bytes : BytesAt m0.dmem (addrOf profKeyLabel) dbgProfKey
   noWrap : NoWrap (addrOf profKeyLabel) 8
   off : ∀ q, InRange (addrOf profKeyLabel) 8 q → ¬ HeapByte Z σ0 m0 q
@@ -58,7 +58,7 @@ public section
 /-! ## From the image -/
 
 section
-variable [Kraken.Labels] {V : ExecVocab} {Z : BitVec 64 → Prop} {σ0 σ : RtState} {m0 m : MachineData} {PR : ProgramRepr} {rt : Runtime} {S n : Nat} {H : BitVec 64 → Prop}
+variable [Host] {V : ExecVocab} {Z : BitVec 64 → Prop} {σ0 σ : RtState} {m0 m : MachineData} {PR : ProgramRepr} {rt : Runtime} {S n : Nat} {H : BitVec 64 → Prop}
   {x : Input} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {seg : Bool} {tb : BitVec 64} {off : Nat}
 
 /-- **A region that the run never writes is an area of the call**, with its bytes of the start. -/

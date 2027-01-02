@@ -27,7 +27,7 @@ open ProverAsm.Commit.X64 (InRange.exists)
 
 public section
 
-variable [Kraken.Labels] {c : Ctx} {yp : WalkState GPow} {own own' : List Region}
+variable [Host] {c : Ctx} {yp : WalkState GPow} {own own' : List Region}
   {outs outs' : Region → Prop} {h : Hdrs} {buf : List Region} {d d' : DataMem}
 
 /-- The outputs' block is none of the table's. -/

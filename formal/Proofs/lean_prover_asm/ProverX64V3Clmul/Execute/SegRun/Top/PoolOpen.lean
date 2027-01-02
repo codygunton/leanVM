@@ -19,7 +19,7 @@ open ProverX64V3Clmul.Hints (GPowHdr TableMem DlogTableAt)
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σs : RtState} {tb cell : BitVec 64} {off : Nat} {m ms : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ σs : RtState} {tb cell : BitVec 64} {off : Nat} {m ms : MachineData}
 
 /-- **The shared state at a call**, from the callee's precondition at the shared runtime: the real runtime at `r`, with its precondition; the pool's ready
 state and `TABLE`, both off the call's stack; and what is none of the shared runtime's own is none of theirs. -/

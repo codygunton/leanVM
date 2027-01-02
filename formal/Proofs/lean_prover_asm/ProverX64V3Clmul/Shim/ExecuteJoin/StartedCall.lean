@@ -64,7 +64,7 @@ private theorem shr32 (n : Nat) (h : n < 2 ^ 32) : BinOp.apply .shr .W64 (BitVec
   omega
 
 section
-variable [Kraken.Labels] {env : Env} {buf : BitVec 64} {cap : Nat}
+variable [Host] {env : Env} {buf : BitVec 64} {cap : Nat}
 
 /-- **The code's test of the capacity's high half** is negative. -/
 theorem check_width (hwid : cap < 2 ^ 32) (hC : (Sym.load 1 8 8).eval env = BitVec.ofNat 64 cap) : ¬ ((SBool.cmp .eq .W64 (.bin .shr .W64 (.load 1 8 8) (.lit 32)) (.lit 0)).not.eval env = true) := by
@@ -109,7 +109,7 @@ def copyB (S : SState) (o s n : Nat) : Bool :=
     | some (.load 0 a w, t) => a + t == s + i && decide (t < w) && decide (w ≤ 8)
     | _ => false
 
-theorem copyB_spec [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {b : BitVec 64} {sz o s n : Nat} (hb : env.regions[0]? = some (b, sz)) (ho : o + n ≤ sz) (hs : Mapped env.mem0 (b + BitVec.ofNat 64 s) n)
+theorem copyB_spec [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {b : BitVec 64} {sz o s n : Nat} (hb : env.regions[0]? = some (b, sz)) (ho : o + n ≤ sz) (hs : Mapped env.mem0 (b + BitVec.ofNat 64 s) n)
     (h : copyB S o s n = true) : ∀ i < n, m.dmem.get? (b + BitVec.ofNat 64 (o + i)) = env.mem0.get? (b + BitVec.ofNat 64 (s + i)) := fun i hi ↦ by
   have h1 := List.all_eq_true.mp h i (List.mem_range.mpr hi)
   revert h1

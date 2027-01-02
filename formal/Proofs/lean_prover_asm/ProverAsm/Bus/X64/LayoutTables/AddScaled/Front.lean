@@ -35,7 +35,7 @@ set_option Elab.async false
 /-! ## Conditions -/
 
 section
-variable [Kraken.Labels] {env : Env} {x y : Sym}
+variable [Host] {env : Env} {x y : Sym}
 
 /-- `incq; cmpq` with `jne`. -/
 theorem c_succ (h : (x.eval env).toNat + 1 < 2 ^ 64) :

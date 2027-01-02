@@ -26,7 +26,7 @@ open ProverAsm.Statement LeanVM LeanVM.Prover ProverAsm.Model.Orch
 variable {Trace Block : Type}
 
 section Facts
-variable [Kraken.Labels] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (r : Run)
+variable [Host] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (r : Run)
   (st : Bool)
 
 /-- At the loop's entry: the witness's elements, its buffer and the program's blocks. -/
@@ -85,29 +85,29 @@ def sigE : List (Nat × Sym) := [(40, .lit 0), (41, .var 21)]
 
 /-! ## Evaluation -/
 
-theorem eval_cmp0 [Kraken.Labels] (env : Env) (e : Sym) :
+theorem eval_cmp0 [Host] (env : Env) (e : Sym) :
     (SBool.cmp .eq .W64 e (.lit 0)).eval env = (e.eval env == 0#64) := by
   show (low .W64 (e.eval env) == low .W64 (BitVec.ofNat 64 0)) = _
   simp [low]
 
-theorem eval_cmp [Kraken.Labels] (env : Env) (a b : Sym) :
+theorem eval_cmp [Host] (env : Env) (a b : Sym) :
     (SBool.cmp .eq .W64 a b).eval env = (a.eval env == b.eval env) := by
   show (low .W64 (a.eval env) == low .W64 (b.eval env)) = _
   simp [low]
 
-theorem eval_add [Kraken.Labels] (env : Env) (a b : Sym) :
+theorem eval_add [Host] (env : Env) (a b : Sym) :
     (Sym.bin .add .W64 a b).eval env = a.eval env + b.eval env := by
   simp [Sym.eval, BinOp.apply]
 
-theorem eval_sub [Kraken.Labels] (env : Env) (a b : Sym) :
+theorem eval_sub [Host] (env : Env) (a b : Sym) :
     (Sym.bin .sub .W64 a b).eval env = a.eval env - b.eval env := by
   simp [Sym.eval, BinOp.apply]
 
-theorem eval_and_self [Kraken.Labels] (env : Env) (a : Sym) :
+theorem eval_and_self [Host] (env : Env) (a : Sym) :
     (Sym.bin .and .W64 a a).eval env = a.eval env := by
   simp [Sym.eval, BinOp.apply]
 
-theorem eval_lit [Kraken.Labels] (env : Env) (n : Nat) : (Sym.lit n).eval env = BitVec.ofNat 64 n :=
+theorem eval_lit [Host] (env : Env) (n : Nat) : (Sym.lit n).eval env = BitVec.ofNat 64 n :=
   rfl
 
 /-- Two numbers below `2 ^ 64` are equal as words exactly when they are. -/
@@ -121,7 +121,7 @@ theorem ofNat_eq_iff {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
   · intro h
     rw [h]
 
-theorem elemA_eval [Kraken.Labels] (env : Env) : elemA.eval env = env.vars 21 + env.vars 40 * 48#64 := by
+theorem elemA_eval [Host] (env : Env) : elemA.eval env = env.vars 21 + env.vars 40 * 48#64 := by
   show env.vars 21 + (env.vars 40 + env.vars 40 * 2#64) <<< shiftCount .W64 4#64 = _
   have : shiftCount .W64 4#64 = 4 := by decide
   rw [this, BitVec.shiftLeft_eq_mul_twoPow, show BitVec.twoPow 64 4 = 16#64 by decide,

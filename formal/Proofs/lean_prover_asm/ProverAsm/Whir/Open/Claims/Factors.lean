@@ -42,7 +42,7 @@ structure ClaimIn (S : Nat) (m0 : MachineData) (a : OpenArgs) (i : Nat) (p : Bit
   point : ∀ j (h : j < (claimAt a i).lowPoint.length), Seen S m0 16 d (off p (24 * j), 24) ∧ EAt d (off p (24 * j)) (claimAt a i).lowPoint[j]
 
 /-- **Directive 2644**: the factors of claim `i` are in the block `b`. -/
-structure AtFacs [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
+structure AtFacs [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
     (e pt pw : BitVec 64 × Nat) (ct cw : Nat) (σ' : RtState) (own : List (BitVec 64 × Nat)) (i : Nat) (b : BitVec 64) (m : MachineData) : Prop where
   built : Built rt S σ T pool wp tb cell sc a m0 lines e pt pw ct cw σ' own [(b, 32 * a.μ)] (loopTerms a i) (claimsAfter a i).2.1.toList (claimWords a pw i) m
   facs : ∀ j (h : j < (facs a i).length), FactorAt m.dmem (off b (32 * j)) (facs a i)[j]
@@ -51,7 +51,7 @@ structure AtFacs [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
   r15 : reg m .r15 = a.stackVec
 
 /-- **Directive 2636**: the first `j` factors are written. -/
-structure AtFac [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
+structure AtFac [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
     (e pt pw : BitVec 64 × Nat) (ct cw : Nat) (σ' : RtState) (own : List (BitVec 64 × Nat)) (i : Nat) (b p : BitVec 64) (j : Nat) (m : MachineData) : Prop where
   built : Built rt S σ T pool wp tb cell sc a m0 lines e pt pw ct cw σ' own [(b, 32 * a.μ)] (loopTerms a i) (claimsAfter a i).2.1.toList (claimWords a pw i) m
   facs : ∀ l (h : l < (facs a i).length), l < j → FactorAt m.dmem (off b (32 * l)) (facs a i)[l]

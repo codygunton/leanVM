@@ -34,7 +34,7 @@ def cellVal (gpow : Array K) (c : Cell) (k : Nat) : K :=
   [c.word.limb 0, c.word.limb 1, c.word.limb 2, gpow.getD c.count 0].getD k 0
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **At cell `j`'s load** (`cL j`): line `L` of block `t`, the buffer's words of the cells below `j`,
 region `9` cell `j`, RAX `gpow`'s `Vec`. -/
@@ -70,7 +70,7 @@ theorem memVal_cell [Kraken.Labels] (x : Ctx) (k i : Nat) :
 theorem unwritten_bytes : (Cell.unwritten.word.toBytes) = List.replicate 24 (0 : UInt8) := by decide
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 /-- **Cell `i`'s bytes**: at `cellAddr i`, in a region the closure reads, its word's `24` bytes and
 its count's `4`. -/
@@ -132,11 +132,11 @@ theorem Ok.cell_at (hx : Ok x) (i : Nat) :
     BytesAt x.m0.dmem (x.cellAddr i) (x.cellOf i).word.toBytes ∧
     WordAt x.m0.dmem (x.cellAddr i + BitVec.ofNat 64 24) 4 (x.cellOf i).count := cell_bytes hx.cellsAt hx.unw i
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem kToBytes_length (a : K) : a.toBytes.length = 8 := by
   simp [LeanVM.Parameters.K.toBytes, LeanVM.Protocol.KeccakHash.wordBytes]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Byte `8 n + s` of `K` words' bytes is byte `s` of word `n`. -/
 theorem flatMap_kBytes_get : ∀ (l : List K) {n s : Nat}, n < l.length → s < 8 →
     (l.flatMap K.toBytes)[8 * n + s]? = (l[n]!).toBytes[s]?
@@ -166,11 +166,11 @@ theorem Ok.gpow_at (hx : Ok x) {n : Nat} (hn : n < x.gpow.size) :
 
 /-! ## Cell addresses -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem cellNo_div {t L j : Nat} (hL : L < 128) (hj : j < 8) : cellNo t L j / 2 ^ 16 = t / 64 := by
   simp only [cellNo]; omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem cellNo_mod {t L j : Nat} (hL : L < 128) (hj : j < 8) :
     cellNo t L j % 2 ^ 16 = 1024 * (t % 64) + 8 * L + j := by
   simp only [cellNo]; omega
@@ -196,7 +196,7 @@ end
 /-! ## The cells' symbolic values -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem eval_cellIdx {env : Env} {t L j : Nat} (hj : j < 8)
     (h39 : env.vars 39 = BitVec.ofNat 64 (cellNo t L 7)) :
@@ -262,7 +262,7 @@ theorem cellVal_lt3 (gpow gpow' : Array K) (c : Cell) {k : Nat} (hk : k < 3) :
 theorem cellVal_3 (gpow : Array K) (c : Cell) : cellVal gpow c 3 = gpow.getD c.count 0 := rfl
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 /-- **Cell `i`'s limb `c`**, in memory changed only where the claim may. -/
 theorem Ok.limb_at (hx : Ok x) {d : DataMem} (hs : SameOutside x.m0.dmem d x.Mod) (i : Nat) {c : Nat}

@@ -31,7 +31,7 @@ set_option Elab.async false
 
 /-- **At the trampoline's entry**, called by the site with `Si` bytes of stack, the head's data `d0`: the job's bytes as at the head, and none of them, of the stack and of the thread's own words the runtime's
 or each other's. -/
-structure PartInlPre [Kraken.Labels] (c : LCall) (E : PartEnv) (M : PartModel) (JS : BitVec 64 → Prop) (d0 : MachineData) (Si : Nat) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData) : Prop where
+structure PartInlPre [Host] (c : LCall) (E : PartEnv) (M : PartModel) (JS : BitVec 64 → Prop) (d0 : MachineData) (Si : Nat) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData) : Prop where
   read : ∀ x, JS x → m.dmem.get? x = d0.dmem.get? x
   kept : Kept d0.dmem m.dmem
   job : ∀ x, PartJ E M x → JS x ∧ (m.dmem.get? x).isSome ∧ ¬σc.own x ∧ GotApart x 1 ∧ ¬scratchRet m Si x
@@ -42,7 +42,7 @@ structure PartInlPre [Kraken.Labels] (c : LCall) (E : PartEnv) (M : PartModel) (
   num : ∀ x, Num (c.X.tbs 0) x → ¬σc.own x ∧ (m.dmem.get? x).isSome ∧ ¬PartJ E M x ∧ ¬scratchRet m Si x
 
 /-- **The trampoline's return** `s`, called with `m`: what one claim on all tasks does alone. -/
-structure PartRet [Kraken.Labels] (c : LCall) (E : PartEnv) (M : PartModel) (S : Nat) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData) (σ' : RtState) (s : MachineState) : Prop where
+structure PartRet [Host] (c : LCall) (E : PartEnv) (M : PartModel) (S : Nat) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData) (σ' : RtState) (s : MachineState) : Prop where
   pc : s.pc = retOf m
   rsp : rspOf s.data = rspOf m + 8#64
   regs : ∀ r, calleeSaved r = true → reg s.data r = reg m r

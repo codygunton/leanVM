@@ -18,7 +18,7 @@ open ProverAsm.Statement.Commit.X64 (InRegions)
 public section
 
 section
-variable [Kraken.Labels] {R : Rec} {s : Stop}
+variable [Host] {R : Rec} {s : Stop}
 
 /-- **`ColdPool.scratch`** from its check. -/
 theorem tlsScratchT_of {tl : List (BitVec 64 × Nat)} (h : tlsScratchTB R s tl = true) :
@@ -95,7 +95,7 @@ theorem poolStarts_of (h : poolStartsB s = true) :
   have h := regionsApart_of (List.all_eq_true.mp h l hl) q ⟨_, List.mem_singleton_self _, hq⟩
   exact ⟨fun hd ↦ h (inRead_disp hd), fun hp ↦ h (inRead_panic hp), fun hi ↦ h (inRead_task hi), fun hr ↦ h (inRead_ro hr)⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem scratch_scratchRet {m : MachineData} {S : Nat} {p : BitVec 64} (h : ProverAsm.Runtime.scratch m S p) : scratchRet m S p := by
   unfold ProverAsm.Runtime.scratch at h
   unfold scratchRet

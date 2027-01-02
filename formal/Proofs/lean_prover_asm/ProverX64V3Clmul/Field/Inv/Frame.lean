@@ -41,7 +41,7 @@ def Facts [Kraken.Labels] (m0 : MachineData) (x : BitVec 64) (l : List (Nat × N
     SameOutside m0.dmem d.dmem (InRange (stackBelow m0 invStack) invStack) ∧ d.df = m0.df
 
 /-- The entry's alignment and room. -/
-structure Layout [Kraken.Labels] (m0 : MachineData) : Prop where
+structure Layout [Host] (m0 : MachineData) : Prop where
   rsp16 : (rspOf m0).toNat % 16 = 8
   rspGe : 184 ≤ (rspOf m0).toNat
   spill16 : (addrOf spillLabel).toNat % 16 = 0
@@ -63,7 +63,7 @@ theorem lookup_none {σ : List (Nat × Sym)} {j : Nat} (h : ∀ q ∈ σ, q.1 �
     exact ih fun q hq ↦ h q (List.mem_cons_of_mem _ hq)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- A ghost the edge does not give keeps its value. -/
 theorem gOf_keep {σ : List (Nat × Sym)} {j : Nat} (h : ∀ q ∈ σ, q.1 ≠ j) {env : Env} :
@@ -102,7 +102,7 @@ theorem frame_aligned {b rsp : BitVec 64} (h : b.toNat = rsp.toNat - 96)
   omega
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The bounds of every cut** hold where the frame is below the entry's RSP and ghost 19 is the
 lookup's address. -/

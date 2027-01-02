@@ -27,7 +27,7 @@ open ProverX64V3Clmul.Execute.SegWalk (inRange_of_lt errBytes)
 
 public section
 
-variable [Kraken.Labels] {env : Env} {S : SState} {st : MachineData}
+variable [Host] {env : Env} {S : SState} {st : MachineData}
 
 variable {c : SCtx} {s : St} {tmp : List Region}
 
@@ -67,7 +67,7 @@ theorem SInv.leaf {st0 : MachineData} (h : SInv c s tmp st0) (hP : c.Pre) (hwf :
   · exact .inl h1
   · exact .inr h1
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A frame offset as an address past the frame's base. -/
 theorem frame_off_add (F : BitVec 64) (o i : Nat) :
     F + BitVec.ofNat 64 (o + i) = F + BitVec.ofNat 64 o + BitVec.ofNat 64 i := by
@@ -138,14 +138,14 @@ theorem load_ret_entry (hP : c.Pre) (hb0 : env.base 0 = c.F) (hsv : Saved0 c env
   rw [List.mem_range] at hj
   rw [hb0, hsv.2 j hj]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The entry's RSP is the frame's `352`. -/
 theorem SCtx.F_add (c : SCtx) (i : Nat) :
     c.F + BitVec.ofNat 64 (352 + i) = rspOf c.m0 + BitVec.ofNat 64 i := by
   unfold SCtx.F
   rw [BitVec.ofNat_add, ← BitVec.add_assoc, BitVec.sub_add_cancel]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The return address**: a state at the entry's RSP whose bytes there are the frame's
 `352`, as at the entry. -/
 theorem retOf_entry {m : MachineData} (hrsp : rspOf m = rspOf c.m0) (hsv : Saved0 c m.dmem) :

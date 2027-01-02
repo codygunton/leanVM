@@ -43,7 +43,7 @@ theorem absorbFrame_stack {m : MachineData} {Ss : Nat} (hS : Absorb.fsz ≤ Ss) 
 
 /-- **The call `C` of `complete` is one of the sink call entered with `m`**: its stack is below `absorb`'s frame, and
 its builder is at the job's addresses, with the context's leaves and cut. -/
-structure CallIn [Kraken.Labels] (Sc S0 : Nat) (m0 : MachineData) (pin : JPins) (cx : Ctx) (m : MachineData)
+structure CallIn [Host] (Sc S0 : Nat) (m0 : MachineData) (pin : JPins) (cx : Ctx) (m : MachineData)
     (C : Complete.Call) : Prop where
   stack_eq : C.S = Sc
   hashStack_eq : C.S0 = S0

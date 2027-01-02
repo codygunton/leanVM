@@ -41,7 +41,7 @@ theorem ready_from [Host] {B k ks ke km Sw kp S0 T h : Nat} {σ : RtState} {x : 
     {tb : BitVec 64} {off : Nat} {H : BitVec 64 → Prop} {m0 : MachineData} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit}
     (E : ExecPremises B k ks ke km Sw σ x program bl tb off S0 H m0 m1 y es) (hprove : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (hwith : ∃ kw, Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code kw)
     (hsh : SharedCall callRepr tb (tb + addrOf workerIdDtpoffLabel) off σ m0 H S0 σ program bl m0) (hb : ProverAsm.Contract.Layout.TablesBuilt m0.dmem) (hS : B + 16416 ≤ S0)
-    (hmc : MemcpySpec (wrt B) (S0 - 1024)) (hsp : (rspOf m0).toNat = 0x40000008) (hi : HeapInv σ m0.dmem h) (hT : TopologyAt T m0.dmem) :
+    (hmc : MemcpySpec (wrt B) (S0 - 1024)) (hsp : (rspOf m0).toNat = 0x40000008) (hi : HeapInv σ m0.dmem h) (hT : TopologyAt T m0.dmem) (hbase : m0.fsBase = Host.tp) :
     ∃ (t : Nat → MachineState) (j : Nat), Trace t ∧ t 0 = ⟨m0, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ ∧ (t j).pc = Kraken.label! executeOnceLabel ∧
       ExecuteOncePre (publishVocab tb off σ m0 m0.dmem) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ H q) σ m0 callRepr ((wrt B).withBudget B)
         (B + 6688 + segRunFrame + frameSize) σ H x program bl true (t j).data ∧
@@ -54,7 +54,7 @@ theorem ready_from [Host] {B k ks ke km Sw kp S0 T h : Nat} {σ : RtState} {x : 
   obtain ⟨So, hSo⟩ : ∃ So, B + 6688 + segRunFrame + frameSize = So := ⟨_, rfl⟩
   rw [hSo]
   rw [h1, h2] at hSo
-  obtain ⟨t, j, ht, h0, hpc, hpre, hown, hr, hT', same⟩ := once_reached (So := So) hprove hw E.start hsh hb hmc (by omega) hT
+  obtain ⟨t, j, ht, h0, hpc, hpre, hown, hr, hT', same⟩ := once_reached (So := So) hprove hw E.start hsh hb hmc (by omega) hT E.noLib hbase
   rw [hsp] at hr
   exact ⟨t, j, ht, h0, hpc, hpre, hi.frame hown, by rw [hr]; decide, hT', by rw [hr, hsp]; decide, same⟩
 
@@ -68,7 +68,7 @@ theorem ready_of [Host] {k ks ke km Sw kp cd S0 T : Nat} {σ : RtState} {x : Pro
         (8000 + segRunFrame + frameSize) σ H x program bl true (t j).data ∧
       HeapInv σ (t j).data.dmem Cells1216.bump0 ∧ 0x20000000 + 2896 ≤ (rspOf (t j).data).toNat ∧ TopologyAt T (t j).data.dmem := by
   have hS : 1312 + 128448 ≤ S0 := Nat.le_trans (Nat.le_max_left _ _) P.stack
-  obtain ⟨t, j, h0, h1, h2, h3, h4, h5, h6, -⟩ := ready_from E P.prove (PlacedCode.runCode P.list P.more P.execution).executeWith P.call.shared P.call.tables (by omega) (hmc _) hsp hi hT
+  obtain ⟨t, j, h0, h1, h2, h3, h4, h5, h6, -⟩ := ready_from E P.prove (PlacedCode.runCode P.list P.more P.execution).executeWith P.call.shared P.call.tables (by omega) (hmc _) hsp hi hT P.base
   exact ⟨t, j, h0, h1, h2, h3, h4, h5, h6⟩
 
 /-- **`execute_once`'s call, reached, with the heap as at `cpu::prove`'s call.** The program has one instruction, no hint, no stream and an empty frame. -/
@@ -120,7 +120,7 @@ theorem seg_call_low_meets [Host] {B k ks ke km Sw S0 T : Nat} {σ : RtState} {x
     (hheap : HeapInv σ m.dmem Cells1216.bump0) (hrsp : 0x20000000 + 2896 ≤ (rspOf m).toNat) (hT : TopologyAt T m.dmem)
     (f1 : program.decoded.prog.length = 1) (f2 : program.decoded.hints = []) (f3 : program.decoded.witness = []) (f4 : program.decoded.mainFrame = 0) :
     ∃ (t : Nat → MachineState) (j : Nat) (c : SegRun.Top.Ctx) (R H1 : BitVec 64 → Prop) (r : RtState) (bl1 : List ProverAsm.Statement.TranscriptTier.Region) (tab : Option Hints.GPowHdr),
-    Trace t ∧ (t 0).pc = Host.addrOf (k + 1216) ∧ t j = ⟨c.m0, Host.addrOf c.k⟩ ∧ c.k = ks ∧
+    Trace t ∧ (t 0).pc = Host.addrOf (k + 1216) ∧ (t 0).data.fsBase = Host.tp ∧ t j = ⟨c.m0, Host.addrOf c.k⟩ ∧ c.k = ks ∧
       (CallLib c tb (tb + addrOf workerIdDtpoffLabel) off (B + 6128 + SegRun.workerFrame) ∧ LaunchLib c off (B + 6128) ∧ ProverX64V3Clmul.DispKit.SetupStops OnceStop c.rt tb off ∧ SegRun.Top.Leave.StartPre c ∧
         Contracts c.rt B tb (tb + addrOf workerIdDtpoffLabel) off ∧ B ≤ c.S ∧ SegRun.Top.PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem ∧ LoopBy c.x0 ∧ ShortBy c.x0) ∧
       Eventually (step1 Host.exe) (fun st ↦ (∃ c', SegRun.Top.Serial.Calls c tb (tb + addrOf workerIdDtpoffLabel) off (B + 6128 + SegRun.workerFrame) (B + 6128) c' ∧ SegRun.Top.AtRet c' st) ∨ OnceStop st) (t j) ∧
@@ -130,7 +130,7 @@ theorem seg_call_low_meets [Host] {B k ks ke km Sw S0 T : Nat} {σ : RtState} {x
       (NoWrap (addrOf topologyLabel) 20 ∧ (∀ q ∈ runRoData, (addrOf q.1).toNat % 16 = 0) ∧
         (¬ PoolUninit m0.dmem → ¬ PoolUninit c.m0.dmem)) ∧ (∃ hb ≤ 0x10300BD0, HeapInv c.σ0 c.m0.dmem hb) ∧
       (rspOf c.m0).toNat ≤ (rspOf m).toNat ∧ ∀ q, ¬ σ.own q → ¬ InRange (rspOf m - 2896#64) 2896 q → c.m0.dmem.get? q = m.dmem.get? q := by
-  obtain ⟨wb, t, j, r, tab, ht, h0, h, hbump, hback⟩ := seg_call_low E.once E.seg E.walk E.start E.loaded E.made E.valid hpre hheap hrsp hT f1 f2 f3 f4
+  obtain ⟨wb, t, j, r, tab, ht, h0, hb, h, hbump, hback⟩ := seg_call_low E.once E.seg E.walk E.noLib E.thread E.start E.loaded E.made E.valid hpre hheap hrsp hT f1 f2 f3 f4
   obtain ⟨-, hnw, pb, bl1, -, hpc, -, hP, hC, ⟨R', hTi⟩, H1, g1, g2⟩ := h
   let e0 : SegRun.Top.Ctx :=
     { K := tightKit R', KSreads := R', KSentries := fun _ _ _ ↦ True, E := topoEnv fun _ ↦ False, rt := (wrt B).withBudget B, S := (B + 6688), σ0 := r,
@@ -165,7 +165,7 @@ theorem seg_call_low_meets [Host] {B k ks ke km Sw S0 T : Nat} {σ : RtState} {x
     show t j = ⟨(t j).data, Host.addrOf ks⟩
     rw [← hpc]
   have htls : (e0.withW W).σ0.tls 0 = tb := htb
-  refine ⟨t, j, e0.withW W, _, H1, r, bl1, tab, ht, h0, est, rfl, ⟨L, F, h2, hst, hR.1, hS, hpool, hx, hx'⟩, ?_, ⟨hP, ⟨hnw, _, _, _, _, _, hpre, hC⟩, g1, g2⟩,
+  refine ⟨t, j, e0.withW W, _, H1, r, bl1, tab, ht, h0, hb, est, rfl, ⟨L, F, h2, hst, hR.1, hS, hpool, hx, hx'⟩, ?_, ⟨hP, ⟨hnw, _, _, _, _, _, hpre, hC⟩, g1, g2⟩,
     WalkMem.BareKit.short (tightKit_bare R'), hTi.few, rfl, htls, ⟨rfl, rfl, rfl, W, rfl⟩, hrd, ⟨hC.here.noWrap.1, E.aligned, pool_kept g1⟩, hbump, hback⟩
   rw [est]
   exact SegRun.Top.Serial.segRun_libs L F join_onceStop h2 hst hR.1 hS hpool hx hx'
@@ -180,14 +180,14 @@ theorem seg_call_meets [Host] {k ks ke km Sw S0 T : Nat} {σ : RtState} {x : Pro
     (hheap : HeapInv σ m.dmem Cells1216.bump0) (hrsp : 0x20000000 + 2896 ≤ (rspOf m).toNat) (hT : TopologyAt T m.dmem)
     (f1 : program.decoded.prog.length = 1) (f2 : program.decoded.hints = []) (f3 : program.decoded.witness = []) (f4 : program.decoded.mainFrame = 0) :
     ∃ (t : Nat → MachineState) (j : Nat) (c : SegRun.Top.Ctx) (R H1 : BitVec 64 → Prop) (r : RtState) (bl1 : List ProverAsm.Statement.TranscriptTier.Region) (tab : Option Hints.GPowHdr),
-    Trace t ∧ (t 0).pc = Host.addrOf (k + 1216) ∧ t j = ⟨c.m0, Host.addrOf c.k⟩ ∧ c.k = ks ∧
+    Trace t ∧ (t 0).pc = Host.addrOf (k + 1216) ∧ (t 0).data.fsBase = Host.tp ∧ t j = ⟨c.m0, Host.addrOf c.k⟩ ∧ c.k = ks ∧
       (CallLib c tb (tb + addrOf workerIdDtpoffLabel) off (7440 + SegRun.workerFrame) ∧ LaunchLib c off 7440 ∧ ProverX64V3Clmul.DispKit.SetupStops OnceStop c.rt tb off ∧ SegRun.Top.Leave.StartPre c ∧
         Contracts c.rt 1312 tb (tb + addrOf workerIdDtpoffLabel) off ∧ 1312 ≤ c.S ∧ SegRun.Top.PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem ∧ LoopBy c.x0 ∧ ShortBy c.x0) ∧
       Eventually (step1 Host.exe) (fun st ↦ (∃ c', SegRun.Top.Serial.Calls c tb (tb + addrOf workerIdDtpoffLabel) off (7440 + SegRun.workerFrame) 7440 c' ∧ SegRun.Top.AtRet c' st) ∨ OnceStop st) (t j) ∧
       SegOncePre ((wrt 1312).withBudget 1312) tb off S0 8000 x program σ H m0 R r H1 T bl1 tab (t j).data ∧
       WalkMem.ShortKit c.K ∧ SegWalk.NoLong c.K.reads ∧ c.plan = (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 ∧ c.σ0.tls 0 = tb := by
-  obtain ⟨t, j, c, R, H1, r, bl1, tab, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, -⟩ := seg_call_low_meets E hpre hheap hrsp hT f1 f2 f3 f4
-  exact ⟨t, j, c, R, H1, r, bl1, tab, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩
+  obtain ⟨t, j, c, R, H1, r, bl1, tab, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, -⟩ := seg_call_low_meets E hpre hheap hrsp hT f1 f2 f3 f4
+  exact ⟨t, j, c, R, H1, r, bl1, tab, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩
 
 /-- **P.06 (`segRun_libs`, `segRun_of_libs`): a state at the entry of `segments::run` meets the precondition of both.** The execution `t` starts at a built state at directive 1216 of `execute_once`,
 in the call that `once_ready` reaches; at `j` it is at the entry. `c`: `segRun_libs`'s call, with each premise of the theorem. From there both theorems hold: the run comes to the
@@ -201,7 +201,7 @@ theorem p06_seg_state : ∃ (_ : Host) (k ks ke km Sw : Nat) (σ : RtState) (x :
       Eventually (step1 Host.exe) (fun st ↦ (∃ c', SegRun.Top.Serial.Calls c tb (tb + addrOf workerIdDtpoffLabel) off (7440 + SegRun.workerFrame) 7440 c' ∧ SegRun.Top.AtRet c' st) ∨ OnceStop st) (t j) ∧
       SegOncePre ((wrt 1312).withBudget 1312) tb off S0 8000 x program σ H m0 R r H1 T bl1 tab (t j).data := by
   obtain ⟨_, k, ks, ke, km, Sw, σ, x, program, bl, tb, off, S0, H, m0, m1, y, es, t0, j0, T, E, ⟨f1, f2, f3, f4⟩, -, -, -, hpre, hheap, hrsp, hT⟩ := once_ready
-  obtain ⟨t, j, c, R, H1, r, bl1, tab, h1, h2, h3, h4, h5, h6, h7, -⟩ := seg_call_meets E hpre hheap hrsp hT f1 f2 f3 f4
+  obtain ⟨t, j, c, R, H1, r, bl1, tab, h1, h2, -, h3, h4, h5, h6, h7, -⟩ := seg_call_meets E hpre hheap hrsp hT f1 f2 f3 f4
   exact ⟨_, k, ks, ke, km, Sw, σ, x, program, bl, tb, off, S0, H, m0, m1, y, es, t, j, c, R, H1, r, T, bl1, tab, E, h1, h2, h3, h4, h5, h6, h7⟩
 
 /-- **P.06 (`walkFrom_of_mem`): a state at the entry of `walk::<Mem>` meets the precondition inside `WalkFrom`**, from the first state of the program's run to its end (the stop
@@ -214,7 +214,7 @@ theorem p06_walk_state : ∃ (_ : Host) (k : Nat) (t : Nat → MachineState) (j 
       Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf (t j).data ∧ rspOf st.data = rspOf (t j).data + 8#64 ∧
         WalkMem.WalkMemPost c.K c.rt c.S σ c.plan c.prog c.x0 [] .never bl (t j).data st.data) ∨ ProverX64V3Clmul.Runtime.AllocAbort st) (t j) := by
   obtain ⟨_, k, ks, ke, km, Sw, σ, x, program, bl, tb, off, S0, H, m0, m1, y, es, t0, j0, T, E, ⟨f1, f2, f3, f4⟩, -, -, -, hpre, hheap, hrsp, hT⟩ := once_ready
-  obtain ⟨wb, t, j, r, tab, ht, h0, h⟩ := seg_call_built E.once E.seg E.walk E.start E.loaded E.made E.valid hpre hheap hrsp hT f1 f2 f3 f4 false
+  obtain ⟨wb, t, j, r, tab, ht, h0, hb, h⟩ := seg_call_built E.once E.seg E.walk E.noLib E.thread E.start E.loaded E.made E.valid hpre hheap hrsp hT f1 f2 f3 f4 false
   obtain ⟨-, -, pb, bl1, -, hpc, -, -, hP⟩ := h
   obtain ⟨R, hP⟩ : ∃ R, WalkMem.WalkMemPre (fixedKit R rowsHeld) _ _ _ _ _ _ _ _ _ _ _ := ⟨_, hP⟩
   let c : SegRun.Top.Ctx :=

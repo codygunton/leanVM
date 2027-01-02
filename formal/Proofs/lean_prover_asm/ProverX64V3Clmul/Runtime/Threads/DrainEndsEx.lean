@@ -130,7 +130,7 @@ def DtpoffIn [Kraken.Labels] (n : Nat) : Prop :=
 
 /-- **`exL`'s blocks hold the program's thread-locals** on a host whose thread-locals are within 160 bytes below
 the block pointer. -/
-theorem exL_tlsIn [Kraken.Labels] (h : DtpoffIn 160) : TlsIn exL := by
+theorem exL_tlsIn [Host] (h : DtpoffIn 160) : TlsIn exL := by
   intro i _ l a hl ha q hq
   have hn := h l a hl ha
   simp only [InRange, PoolLayout.tb, exL] at hq ⊢
@@ -153,7 +153,7 @@ theorem exL_apart : LayoutApart exL := by
 
 /-- Thread `i` of the example: at `pc`, in `mode`, RSP in the middle of its stack, its block `exL`'s. -/
 def exThr (i : Nat) (pc : Int64) (mode : Mode) : Thr MachineState :=
-  ⟨⟨{ regs := ({} : MachineData).regs.set64 .rsp ((exL.stack i).1 + 0x8000#64) }, pc⟩, (exL.tb i), mode⟩
+  ⟨⟨{ regs := ({} : Reg64s).set64 .rsp ((exL.stack i).1 + 0x8000#64), fsBase := 0 }, pc⟩, exL.tb i, mode⟩
 
 /-- **The example's start state**: thread 0 running at `pc0` (the site's opening), the worker asleep at `pcW` on the
 word at `a` (parked), no memory yet, every buffer empty, the library's state `g`. -/

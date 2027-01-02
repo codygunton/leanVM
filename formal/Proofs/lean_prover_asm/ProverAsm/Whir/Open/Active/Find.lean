@@ -41,7 +41,7 @@ def nonzero (a : OpenArgs) (c h : Nat) : Bool := (openClaims a).1.getD (c * bloc
 def rangeWords (a : OpenArgs) (pw : BitVec 64 × Nat) : List (Nat × Nat) := (24, blocks a) :: (64, openLane a - 10) :: (128, 24 * blocks a) :: (varWords a ++ (midWords a pw).drop 2)
 
 /-- **Claim `c`'s range is being looked for**: `gamma` is at `gp`. -/
-structure AtFind [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
+structure AtFind [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
     (e pt pw : BitVec 64 × Nat) (ct cw : Nat) (σ' : RtState) (own : List (BitVec 64 × Nat)) (c : Nat) (gp : BitVec 64) (m : MachineData) : Prop where
   built : Built rt S σ T pool wp tb cell sc a m0 lines e pt pw ct cw σ' own [] (rangeTerms a c) (openClaims a).2.1.toList
     ((5256, gp.toNat) :: (32, (off gp (24 * (c * blocks a) + 16)).toNat) :: (56, (a.rest.length - (c + 1)) * blocks a) :: rangeWords a pw) m

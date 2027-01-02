@@ -40,7 +40,7 @@ def W (S : Nat) (D : BitVec 64 → Prop) (m0 : MachineData) (p : BitVec 64) : Pr
   scratch m0 (S + frameBytes) p ∨ InRange (reg m0 .rdi) 24 p ∨ D p
 
 /-- The function's outer memory: the runtime's, the callees' stack below the frame, and `D`. -/
-def Out [Kraken.Labels] (S : Nat) (σ : RtState) (D : BitVec 64 → Prop) (m0 : MachineData)
+def Out [Host] (S : Nat) (σ : RtState) (D : BitVec 64 → Prop) (m0 : MachineData)
     (a : BitVec 64) : Prop :=
   σ.own a ∨ InRange (rspOf m0 - BitVec.ofNat 64 (S + frameBytes)) S a ∨ D a
 
@@ -62,7 +62,7 @@ block's bytes the runtime's, unmapped or the old lines' at the entry, none of th
 entry's live blocks of positive size but the old lines, which stay live; the dispatch's shared
 memory with the lines `lines'`, from the runtime's memory, unmapped memory or `D` at the entry and
 none of the blocks' bytes; the workers' array as `CallSince` says. -/
-structure RunAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
+structure RunAt [Host] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
     (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop) (m0 : MachineData)
     (bl : List (BitVec 64 × Nat)) (σc : RtState) (lines' : Nat → BitVec 64 × Nat)
     (d : MachineData) : Prop where
@@ -79,7 +79,7 @@ structure RunAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Dis
   since : 2 ≤ X.T → CallSince X.T X.p X.wp [] σ lines m0.dmem σc lines' d.dmem
 
 /-- `RunAt` at some runtime state and scratches. -/
-def Run [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
+def Run [Host] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
     (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop) (m0 : MachineData)
     (bl : List (BitVec 64 × Nat)) (d : MachineData) : Prop :=
   ∃ σc lines', RunAt rt S σ X lines D m0 bl σc lines' d
@@ -88,10 +88,10 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {σ σc : RtState} {W0 W' G : BitVec 64 → Prop}
+variable [Host] {rt : Runtime} {σ σc : RtState} {W0 W' G : BitVec 64 → Prop}
   {m0 d d' : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte unmapped now was unmapped at the entry, or `R`'s. -/
 theorem rel_of_none {R : BitVec 64 → Prop} {e e' : DataMem} (hk : KeptOff R e e') {p : BitVec 64} (h : (e'.get? p).isNone) :
     R p ∨ (e.get? p).isNone := by
@@ -148,7 +148,7 @@ theorem Frame.drop_gift {G' : BitVec 64 → Prop} (hf : Frame rt σ σc W0 (fun 
 variable {S Sc : Nat} {X : Disp} {lines : Nat → BitVec 64 × Nat} {D : BitVec 64 → Prop}
   {sh : Shape} {c : KeccakClaim} {pp wp : BitVec 64} {first count : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The frame's bytes are on the entry's stack, with the return address. -/
 theorem frame_scratchRet (hs : StackOk m0 (S + frameBytes)) {p : BitVec 64} (hp : Fr m0 p) :
     scratchRet m0 (S + frameBytes) p := by
@@ -159,7 +159,7 @@ theorem frame_scratchRet (hs : StackOk m0 (S + frameBytes)) {p : BitVec 64} (hp 
   rw [scratchRet_iff h1 h2]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The frame's bytes are below the entry's RSP. -/
 theorem frame_scratch (hs : StackOk m0 (S + frameBytes)) {p : BitVec 64} (hp : Fr m0 p) :
     scratch m0 (S + frameBytes) p := by
@@ -187,13 +187,13 @@ theorem oldLine_d (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0) 
     (h : oldLine X lines p) : D p :=
   hpre.dW p (.inr (.inr h))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem inRange_first {b : BitVec 64 × Nat} (h : 0 < b.2) : InRange b.1 b.2 b.1 := by
   unfold InRange
   rw [BitVec.sub_self]
   exact h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of a scratch line: the line has positive length. -/
 theorem line_pos {l : BitVec 64 × Nat} {p : BitVec 64}
     (h : InRange (lineBlock l).1 (lineBlock l).2 p) : 0 < l.2 := by
@@ -203,7 +203,7 @@ theorem line_pos {l : BitVec 64 × Nat} {p : BitVec 64}
   · rw [h0] at h; omega
   · exact h0
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **Two live blocks, distinct, share no byte.** -/
 theorem live_disj {σ : RtState} {d : DataMem} (h : LiveApart σ d) {b b' : BitVec 64 × Nat}
     (hb : b ∈ σ.live) (hb' : b' ∈ σ.live) (hne : b ≠ b') {p : BitVec 64} (hp : InRange b.1 b.2 p)
@@ -227,7 +227,7 @@ theorem live_first (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
   · exact live_disj hla hb ((hpre.disp.tls i hi).2.1 (line_pos hin)) (hnl i hi)
       (inRange_first hpos) hin
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The callees' stack below the frame, at a state `128` bytes below the entry. -/
 theorem scratch_below {dd : MachineData} (hT : S + frameBytes ≤ (rspOf m0).toNat)
     (hr : rspOf dd = rspOf m0 - BitVec.ofNat 64 frameBytes) {p : BitVec 64} (h : scratch dd S p) :

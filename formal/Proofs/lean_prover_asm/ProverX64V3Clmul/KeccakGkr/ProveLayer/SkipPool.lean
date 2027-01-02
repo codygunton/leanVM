@@ -76,7 +76,7 @@ structure SkipEnd [Host] (k : Nat) (c : LCall) (M : SkipModel) (p : BitVec 64) (
 
 open Classical in
 /-- Slot `w` as the merge reads it: where its blocks are, if it is full. -/
-noncomputable def skipPl [Kraken.Labels] (d : DataMem) (E : SkipEnv) (w : ℕ) : Option Place := if SlotFull d E w then some (slotPlace d E w) else none
+noncomputable def skipPl [Host] (d : DataMem) (E : SkipEnv) (w : ℕ) : Option Place := if SlotFull d E w then some (slotPlace d E w) else none
 
 end
 
@@ -87,7 +87,7 @@ theorem mBlocks_flat (pl : ℕ → Option Place) : ∀ f i, mBlocks pl i f = (Li
   | f + 1, i => by rw [List.range'_succ, List.flatMap_cons, ← mBlocks_flat pl f (i + 1)]; rfl
 
 section
-variable [Kraken.Labels] {E : SkipEnv} {M : SkipModel} {d : DataMem} {w : ℕ} {ks : List Claim}
+variable [Host] {E : SkipEnv} {M : SkipModel} {d : DataMem} {w : ℕ} {ks : List Claim}
 
 theorem skipPl_blocks : ((skipPl d E w).map Place.blocks).getD [] = (skipSlots E M).H w d := by
   unfold skipPl

@@ -79,17 +79,17 @@ public section
 
 /-! ## The code's values -/
 
-theorem cntK_eq [Kraken.Labels] (env : Env) : cntK.eval env = cntS.eval env := by
+theorem cntK_eq [Host] (env : Env) : cntK.eval env = cntS.eval env := by
   apply BitVec.eq_of_toNat_eq
   simp only [cntK, cntS, Sym.eval, UnOp.apply, BinOp.apply, ext, low, Width.bits,
     BitVec.toNat_setWidth, BitVec.toNat_add, BitVec.toNat_ofNat]
   rw [Nat.mod_mod_of_dvd _ (show 2 ^ 32 ∣ 2 ^ 64 from Nat.pow_dvd_pow 2 (by decide))]
   omega
 
-theorem cntK_ok [Kraken.Labels] : CntOk cntK := fun env _ hx h1 ↦
+theorem cntK_ok [Host] : CntOk cntK := fun env _ hx h1 ↦
   (cntK_eq env).trans (RowKit.cntS_eval hx h1)
 
-theorem countsK_ok [Kraken.Labels] : CountsOk countsK := fun env x c hx hc h1 hcl ↦ by
+theorem countsK_ok [Host] : CountsOk countsK := fun env x c hx hc h1 hcl ↦ by
   have hc' : env.load 1 260 4 = BitVec.ofNat 64 c := hc
   have hcnt := cntK_ok env x hx h1
   simp only [countsK, Sym.eval, SBool.eval, hcnt, hc',
@@ -104,7 +104,7 @@ theorem countsK_ok [Kraken.Labels] : CountsOk countsK := fun env x c hx hc h1 hc
     simp only [decide_eq_false_iff_not, not_and, Decidable.not_not] at h
     rw [Nat.max_eq_left (by omega), trunc32 hcl]
 
-theorem nbK_eval [Kraken.Labels] {env : Env} {b : Nat} (h37 : env.vars 37 = BitVec.ofNat 64 b)
+theorem nbK_eval [Host] {env : Env} {b : Nat} (h37 : env.vars 37 = BitVec.ofNat 64 b)
     (hb : b < 2 ^ 8) : nbK.eval env = BitVec.ofNat 64 b := by
   apply BitVec.eq_of_toNat_eq
   simp only [nbK, nbS, Sym.eval, h37, UnOp.apply, ext, low, Width.bits, Sym.bytesOf,
@@ -112,11 +112,11 @@ theorem nbK_eval [Kraken.Labels] {env : Env} {b : Nat} (h37 : env.vars 37 = BitV
     Nat.mul_one]
   omega
 
-theorem pageIdx_ok [Kraken.Labels] : PageIdx pageIdx := fun env c hc h30 ↦ by
+theorem pageIdx_ok [Host] : PageIdx pageIdx := fun env c hc h30 ↦ by
   simp only [pageIdx, Sym.eval, h30, trunc32 hc]
   exact shr16 hc
 
-theorem cellOff_ok [Kraken.Labels] : CellOff cellOffS := fun env c h30 ↦ by
+theorem cellOff_ok [Host] : CellOff cellOffS := fun env c h30 ↦ by
   have e : (Sym.un (.zext .W16) .W32 (.var 30)).eval env = BitVec.ofNat 64 (c % 65536) := by
     simp only [Sym.eval, h30]
     apply BitVec.eq_of_toNat_eq
@@ -132,7 +132,7 @@ theorem cellOff_ok [Kraken.Labels] : CellOff cellOffS := fun env c h30 ↦ by
   omega
 
 /-- The page test, the cell's `u32` shifted. -/
-theorem page_test [Kraken.Labels] {env : Env} {hc : SegHdrs} {sc : SegMem GPow} {pgt : BitVec 64}
+theorem page_test [Host] {env : Env} {hc : SegHdrs} {sc : SegMem GPow} {pgt : BitVec 64}
     {n c : Nat} (L : SegLoads env hc sc pgt n) (h30 : env.vars 30 = BitVec.ofNat 64 c)
     (hac : c < 2 ^ 32) :
     (SBool.not (.cmp .ult .W64 (.bin .shr .W32 (.un .trunc .W32 (.var 30)) (.lit 16))
@@ -166,7 +166,7 @@ theorem paged_X {c : OpCtx} (sd : Side c) {X : PutKit.PCtx} (hn : X.d.n = c.n)
   rw [hn]; exact this
 
 /-- R13 at the loop's cuts, `R + 552 + 16 j`. -/
-theorem r13_eval [Kraken.Labels] {env : Env} {R : BitVec 64} {j : Nat}
+theorem r13_eval [Host] {env : Env} {R : BitVec 64} {j : Nat}
     (hb : env.base 0 = R - 8#64) (h50 : env.vars 50 = BitVec.ofNat 64 j) :
     r13S.eval env = R + BitVec.ofNat 64 (552 + 16 * j) := by
   simp only [r13S, eval_mkAdd64, eval_mkBin]

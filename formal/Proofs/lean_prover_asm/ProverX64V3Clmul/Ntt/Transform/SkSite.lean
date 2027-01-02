@@ -34,7 +34,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **At the first directive of a site whose job calls the sink**, a task for each block of the window. -/
-structure Call.SinkAt [Kraken.Labels] (c : Call) (X : PubSite) (it : BitVec 64) (ls : Nat → BitVec 64 × Nat)
+structure Call.SinkAt [Host] (c : Call) (X : PubSite) (it : BitVec 64) (ls : Nat → BitVec 64 × Nat)
     (σ : RtState) (m : MachineData) : Prop where
   site : PoolSite X c it ls σ m
   late : c.LateM it σ ls m.dmem
@@ -42,21 +42,24 @@ structure Call.SinkAt [Kraken.Labels] (c : Call) (X : PubSite) (it : BitVec 64) 
   job : ∀ q, JobByte c.J c.H c.m0.dmem q → m.dmem.get? q = c.m0.dmem.get? q
 
 /-- **The claims' own code**, for `drain`'s entry `m` and each legal place of the claims' stacks: `TrampOk` for each
-form `P` of the sink's code. -/
+form `P` of the sink's code. The dispatch names its stops `Stp`; the code's own, `own`, name them for each cause of a refused request (`CauseStops`), and its walks hold for each set `stop`
+that has them. -/
 def Call.TrampAt [Host] (c : Call) (Stp : MachineState → Prop) (X : PubSite) (it : BitVec 64) (k S Ss : Nat) (ls : Nat → BitVec 64 × Nat)
     (σ : RtState) (d0 : DataMem) (Bad : BitVec 64 → Prop) : Prop :=
-  ∀ m o, DrainEntry X c it k S ls σ d0 o m → ∀ stk mem,
+  ∃ own : Prop → MachineState → Prop, CauseStops own Stp ∧ ∀ m o, DrainEntry X c it k S ls σ d0 o m → ∀ stk mem,
     let D := dispOf c.rt S c.T c.sc.tbs c.sc.off (X.job c) c.cell σ ls 0 m (X.waitCtx c.pool m).Slot (fun _ => False)
       Stp stk mem
     EntryAt D → BarFix D → ProverAsm.Runtime.Placed S c.T stk σ m mem → ∀ {Loc : Type} (P : SinkParts Loc), P.S = Ss →
       P.sink = c.a.sink → P.j = c.j → P.J = c.J → P.H = c.H → P.first = c.a.firstRow → P.k = c.a.blockLog c.T →
       P.blk = c.blk → JobPlace D P → ProverX64V3Clmul.Ntt.HandOver.HoSinkRep D P →
       (∀ c i, 0 < (P.segs c i).length) → (∀ d, AlignedWords (P.L d)) → ∀ Q steps l0,
-      ∃ T, TrampOk D P T Q Bad steps l0 c.j.Same (SinkEnd D P steps l0 c.j.Same)
+      ∀ (short : Prop) (stop : MachineState → Prop), (∀ st, own short st → stop st) →
+        let D' := dispOf c.rt S c.T c.sc.tbs c.sc.off (X.job c) c.cell σ ls 0 m (X.waitCtx c.pool m).Slot (fun _ => False) stop stk mem
+        ∃ T, @TrampOk _ D' P T Q (Host.because short) Bad steps l0 c.j.Same (SinkEnd D' P steps l0 c.j.Same)
 
 /-- **The bytes that the dispatch of the sink's claims may change** beside the job's, in the terms of `drain`'s entry
 `m`. -/
-def Call.WaitFree [Kraken.Labels] (c : Call) (S : Nat) (σ : RtState) (ls : Nat → BitVec 64 × Nat) (m : MachineData)
+def Call.WaitFree [Host] (c : Call) (S : Nat) (σ : RtState) (ls : Nat → BitVec 64 × Nat) (m : MachineData)
     (q : BitVec 64) : Prop :=
   scratch m (S + drainFrame) q ∨ InRange (c.pool + BitVec.ofNat 64 poolCounter) 8 q ∨ Counts c.pool q ∨
     LateFree σ c.wp c.T c.sc.tbs q ∨ RtMem σ c.T ls m.dmem q ∨
@@ -89,7 +92,7 @@ structure Call.Handed [Host] (c : Call) (X : PubSite) (it : BitVec 64) (k S : Na
 def endOffs : List Nat := [32, 72, 136, 64, 168, 528, 576, 584, 592, 600, 608, 616, 624]
 
 /-- **The words of the frame for the return**, and the window's rows, `f` the defer flag: `Call.EndAt`'s fields. -/
-structure Call.EndWords [Kraken.Labels] (c : Call) (f : Bool) (d : DataMem) : Prop where
+structure Call.EndWords [Host] (c : Call) (f : Bool) (d : DataMem) : Prop where
   half : c.a.windowRows < 2 ^ c.a.N → f = true
   ret : ∀ q, InRange (rspOf c.m0) 8 q → d.get? q = c.m0.dmem.get? q
   saved : ∀ y ∈ [(Reg64.rbx, 576), (.r12, 584), (.r13, 592), (.r14, 600), (.r15, 608), (.rbp, 616)],
@@ -146,7 +149,8 @@ theorem Call.SinkAt.handed (hk : NativeRustcX64.Placed AdditiveNttF64Transform.c
     (hpc : s.pc = Host.addrOf (k + X.start)) :
     Eventually (step1 Host.exe) (fun st => Stp st ∨ ∃ m σ' ls' bs, c.Handed X it k S ls σ s.data.dmem m σ' ls' bs st)
       s := by
-  obtain ⟨Loc, steps, l0, L, W, hlin, hready, hwords, hreal⟩ := hP.2.2.2.2.2.2.2.2.2.1
+  obtain ⟨Loc, steps, l0, L, W, hlin, hready, hwords, sS, hSC, hreal⟩ := hP.2.2.2.2.2.2.2.2.2.1
+  obtain ⟨tS, hTC, ht⟩ := ht
   have SO : ∀ {P : SinkParts Loc}, P.j = c.j → P.J = c.J → P.H = c.H →
       SinkStart P c.S c.σ c.T c.pool c.wp c.cell c.sc c.m0 := fun e1 e2 e3 =>
     SinkStart.of_pre (by rw [e1, e2, e3]; exact hP)
@@ -187,17 +191,17 @@ theorem Call.SinkAt.handed (hk : NativeRustcX64.Placed AdditiveNttF64Transform.c
         exact a2
     rw [e, h.tasks]
     exact hready
-  have hreal : SinkStepsRealizedOnceTo StpS Bad (dispatchRo c.T) Host.exe c.rt Ss c.a.sink c.j c.J c.H c.T (X.tasks c)
-      c.a.firstRow (c.a.blockLog c.T) c.blk L W steps l0
+  have hreal : ∀ short, @SinkStepsRealizedAt (Host.because short) (sS short) Bad (dispatchRo c.T) Host.exe c.rt Ss c.a.sink c.j c.J c.H c.T (X.tasks c)
+      c.a.firstRow (c.a.blockLog c.T) c.blk L W _ steps l0
       (c.j.Ready c.a.firstRow c.a.windowRows (c.a.blockLog c.T) c.blk) c.j.Same := by
     rw [h.tasks]
     exact hreal
-  have safe : ∀ stk mem, ProverAsm.Runtime.Placed S c.T stk σ m mem → ∃ (Y : Type) (Inv : Y → Conf → Prop)
-      (fp : Y → Conf → Nat → Foot), Safe (dispOf c.rt S c.T c.sc.tbs c.sc.off (X.job c) c.cell σ ls 0 m
-        (X.waitCtx c.pool m).Slot (fun _ => False) Stp stk mem)
+  have safe : ∀ short stk mem, ProverAsm.Runtime.Placed S c.T stk σ m mem → ∃ (Y : Type) (Inv : Y → Conf → Prop)
+      (fp : Y → Conf → Nat → Foot), @Safe (Host.because short) (dispOf c.rt S c.T c.sc.tbs c.sc.off (X.job c) c.cell σ ls 0 m
+        (X.waitCtx c.pool m).Slot (fun _ => False) (fun st => (sS short st ∨ tS short st) ∨ Stp st) stk mem)
       (SinkEnd (dispOf c.rt S c.T c.sc.tbs c.sc.off (X.job c) c.cell σ ls 0 m (X.waitCtx c.pool m).Slot
         (fun _ => False) Stp stk mem) (siteParts Loc Ss c.a.sink c.j c.J (dispatchRo c.T) c.H c.a.firstRow
-          (c.a.blockLog c.T) c.blk) steps l0 c.j.Same) Inv fp := fun stk mem Pl => by
+          (c.a.blockLog c.T) c.blk) steps l0 c.j.Same) Y Inv fp := fun short stk mem Pl => by
     have J0 := JE (P := siteParts Loc Ss c.a.sink c.j c.J (dispatchRo c.T) c.H c.a.firstRow (c.a.blockLog c.T) c.blk)
       rfl rfl rfl rfl stk mem
     have hmem : ∀ q, JobByte c.J c.H c.m0.dmem q → mem.get? q = c.m0.dmem.get? q := fun q hq => by
@@ -205,18 +209,28 @@ theorem Call.SinkAt.handed (hk : NativeRustcX64.Placed AdditiveNttF64Transform.c
       exact (Pl.eq (Pl.off hq'.2.2.2.1 hq'.1)).trans (jm q hq)
     obtain ⟨g1, -, g3⟩ := hp.job_ready hC hmem
     have En := hDA.entry stk mem
-    refine sink_safe (D := dispOf c.rt S c.T c.sc.tbs c.sc.off (X.job c) c.cell σ ls 0 m
-      (X.waitCtx c.pool m).Slot (fun _ => False) Stp stk mem) (Bad := Bad) (L := L) (W := W)
-      (blk := c.blk) hreal hstp ready g1 (fun i hi => g3 i (Nat.lt_of_lt_of_eq hi h.tasks))
+    suffices h : ∃ (Y : Type) (Inv : Y → Conf → Prop) (fp : Y → Conf → Nat → Foot), @Safe (Host.because short) (dispOf c.rt S c.T c.sc.tbs c.sc.off (X.job c) c.cell σ ls 0 m
+        (X.waitCtx c.pool m).Slot (fun _ => False) (fun st => (sS short st ∨ tS short st) ∨ Stp st) stk mem) (SinkEnd (dispOf c.rt S c.T c.sc.tbs c.sc.off (X.job c) c.cell σ ls 0 m
+        (X.waitCtx c.pool m).Slot (fun _ => False) (fun st => (sS short st ∨ tS short st) ∨ Stp st) stk mem) (siteParts Loc Ss c.a.sink c.j c.J (dispatchRo c.T) c.H c.a.firstRow
+          (c.a.blockLog c.T) c.blk) steps l0 c.j.Same) Y Inv fp by
+      obtain ⟨Y, Inv, fp, h⟩ := h
+      exact ⟨Y, Inv, fp, h.post_mono fun _ _ h => h.toStop Stp⟩
+    refine @sink_safe _ steps l0 (Host.because short) (sS short) (dispOf c.rt S c.T c.sc.tbs c.sc.off (X.job c) c.cell σ ls 0 m
+      (X.waitCtx c.pool m).Slot (fun _ => False) (fun st => (sS short st ∨ tS short st) ∨ Stp st) stk mem) Bad _ _ _ _ _ _ _ _ c.blk L W _ (hreal short) (fun _ h => .inl (.inl h)) ready g1 (fun i hi => g3 i (Nat.lt_of_lt_of_eq hi h.tasks))
       (fun w hw => ⟨ls w, ((En.ok Pl).tls w hw).1, rfl⟩) ?_
     intro bsteps Op Rep Bl Rd Wr Priv segs At hlen hc Q
     exact ht m o E stk mem En (hDA.pool stk mem) Pl
       ⟨Ss, c.a.sink, c.j, c.J, dispatchRo c.T, c.H, c.a.firstRow, c.a.blockLog c.T, c.blk, L, W, bsteps, Op, Rep, Bl,
         Rd, Wr, Priv, segs, At⟩ rfl rfl rfl rfl rfl rfl rfl rfl
-      ((JE rfl rfl rfl rfl stk mem).place En Pl) (ProverX64V3Clmul.Ntt.HandOver.HoSinkRep.of_code hc S0.reads) hlen
-      hwords Q steps l0
+      ((JE rfl rfl rfl rfl stk mem).place En Pl) (by
+        have r : @ProverX64V3Clmul.Ntt.HandOver.HoSinkRep (Host.because short) Loc (dispOf c.rt S c.T c.sc.tbs c.sc.off (X.job c) c.cell σ ls 0 m (X.waitCtx c.pool m).Slot (fun _ => False) Stp stk mem)
+          ⟨Ss, c.a.sink, c.j, c.J, dispatchRo c.T, c.H, c.a.firstRow, c.a.blockLog c.T, c.blk, L, W, bsteps, Op, Rep, Bl, Rd, Wr, Priv, segs, At⟩ :=
+          @ProverX64V3Clmul.Ntt.HandOver.HoSinkRep.of_code (Host.because short) _ _ _ _ _ _ _ _ _ _ _ _ hc S0.reads
+        cases r
+        constructor <;> assumption) hlen
+      hwords Q steps l0 short _ fun _ h => .inl (.inr h)
   refine (sink_dispatch (P := siteParts Loc Ss c.a.sink c.j c.J (dispatchRo c.T) c.H c.a.firstRow (c.a.blockLog c.T)
-    c.blk) hd hDA safe).mono fun st h' => h'.imp_right fun ⟨h1, h2, h3, γ, h4⟩ => ?_
+    c.blk) (stops := fun short st => sS short st ∨ tS short st) hd hDA ((hSC.mono hstp).or hTC) safe).mono fun st h' => h'.imp_right fun ⟨h1, h2, h3, γ, h4⟩ => ?_
   -- the job's numbers
   have hB := ProverAsm.Contract.Commit.BlockLog.blockLog_of_pre hp.pre
   have hdv : 2 ^ c.a.blockLog c.T ∣ c.a.windowRows := Nat.dvd_of_mod_eq_zero hB.2.1

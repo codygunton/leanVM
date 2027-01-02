@@ -45,7 +45,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {σ σs : RtState} {ms : MachineData} {T : Nat} {p p' wp wp' tb cell : BitVec 64} {off : Nat} {sc : Scratches} {d d' d'' w : DataMem} {H M : BitVec 64 → Prop}
+variable [Host] {σ σs : RtState} {ms : MachineData} {T : Nat} {p p' wp wp' tb cell : BitVec 64} {off : Nat} {sc : Scratches} {d d' d'' w : DataMem} {H M : BitVec 64 → Prop}
 
 theorem PoolWords.of_ready (h : PoolReady σ T p wp cell sc d) (h2 : 2 ≤ T) : PoolWords p wp d := by
   obtain ⟨a1, a2, -, -, -, -, -, a3, -⟩ := (h.1.2.1 h2).pool

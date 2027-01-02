@@ -48,7 +48,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem xTerms_eval (a : Sym) : xsum env (xTerms a) = a.eval env := by
   have h : ∀ l : List Sym, xsum env (l.flatMap fun t ↦ xAtoms (unj t)) = xsum env l := fun l ↦ by

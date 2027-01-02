@@ -37,7 +37,7 @@ def PQ1r (m0 : MachineData) (xs : List Ent) (eager : Bool) (g : Nat → BitVec 6
     (g 26).toNat = rs.length
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- `min a b`, as the code computes it. -/
 theorem min_eval {a b : Sym} {x y : Nat} (ha : a.eval E = BitVec.ofNat 64 x) (hb : b.eval E = BitVec.ofNat 64 y)
@@ -49,7 +49,7 @@ theorem min_eval {a b : Sym} {x y : Nat} (ha : a.eval E = BitVec.ofNat 64 x) (hb
   · simp [h, Nat.min_eq_left h.le]
   · simp [h, Nat.min_eq_right (Nat.le_of_not_lt h)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The eager byte, R8's low byte, is zero. -/
 theorem eagerB_eq (x : BitVec 64) :
     CmpOp.apply .eq .W8 (UnOp.apply (.bytes 0 1) .W64 (UnOp.apply .trunc .W32 x)) (BitVec.ofNat 64 0) =

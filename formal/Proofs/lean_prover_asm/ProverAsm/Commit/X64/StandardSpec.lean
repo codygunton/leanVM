@@ -25,7 +25,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Commit.X64 ProverX64
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- What the statement's next round adds to `StandardPre`: the direction flag clear and RSP `8` modulo `16` at the
 entry, as the System V ABI has them, and `FROBENIUS` (`FrobEntry`). -/
@@ -40,7 +40,6 @@ theorem entryFacts_of_pre {rt : Runtime} {S : Nat} {σ : RtState} {dim : Nat} {m
   obtain ⟨hb, hbuf, hown, hap⟩ := ProverAsm.Contract.Commit.Standard.StandardPre.frob h
   exact ⟨h.1, h.2.1, frobeniusAt_of_bytes hb, hbuf, hown, hap⟩
 
-variable [Host]
 
 /-- **The tables' loop**, from the tables' block (`AtB49`) to the return's block (`AtB127`). -/
 def TablesLoop (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (dim : Nat) (m0 : MachineData) : Prop :=

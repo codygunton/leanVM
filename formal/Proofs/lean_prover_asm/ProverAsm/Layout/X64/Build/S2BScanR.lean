@@ -51,7 +51,7 @@ theorem inRange_in {b q : BitVec 64} {n o m : Nat} (hom : o + m ≤ n) (h : InRa
   exact inR2 b (by omega)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **At the return of `do_reserve_and_handle`** (`cRv k`), placement `k - 1` stacked: the pairs the placed columns
 among the first `k - 1`, fewer than the new capacity, in a block; placement `k - 1`'s words at ghosts 169, 170. -/
@@ -68,7 +68,7 @@ def XRv (σs : RtState) (m0 : MachineData) (a : BuildArgs) (k : Nat)
 theorem lenC_eval {env : Env} : lenC.eval env = !(env.vars 168 == env.vars 167) := by
   simp [lenC, SBool.eval, Sym.eval, CmpOp.apply]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two conditions among a leaf's. -/
 theorem hasC_two {cs : List (SBool × Bool)} {c c' : SBool} {b b' : Bool} (h : hasC cs [(c, b), (c', b')] = true) :
     hasC cs [(c, b)] = true ∧ hasC cs [(c', b')] = true := by
@@ -76,7 +76,7 @@ theorem hasC_two {cs : List (SBool × Bool)} {c c' : SBool} {b b' : Bool} (h : h
   simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at h ⊢
   exact h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Elements whose bytes moved: the same elements at the new address. -/
 theorem elems_move {d d' : DataMem} {v v' : BitVec 64} {xs : List (Nat × Nat × Nat)}
     (h : ProverAsm.Contract.Sort.ElemsAt ProverAsm.Contract.Sort.TripleAt 24 d v xs)

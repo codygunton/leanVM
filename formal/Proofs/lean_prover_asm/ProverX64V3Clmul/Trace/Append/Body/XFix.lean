@@ -338,7 +338,7 @@ end
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What the dispatch's end reads**, in memory `d`: the frame's words (`IN_TASK`'s address `it` at `F + 8`, the `RowSet` `sf` at
 `F + 80`, the new length `E` at `F + 16`); the `XOR` table's chunks' `Vec`'s pointer `ptr` and length `Cn` and its old length
@@ -394,7 +394,7 @@ structure XClG (F rs hb ptr it : BitVec 64) (H E start Cn : Nat) (d : DataMem) :
   start : start ≤ E
   hbE : hb = rs + BitVec.ofNat 64 H
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The `XOR` table's (`XCl`), its header the `RowSet`. -/
 theorem XCl.toG {F sf ptr it : BitVec 64} {E start Cn : Nat} {d : DataMem} (h : XCl F sf ptr it E start Cn d) :
     XClG F sf sf ptr it 0 E start Cn d :=
@@ -559,15 +559,15 @@ theorem and_mask14 {x : Nat} (hx : x < 2 ^ 64) : x &&& 18446744073709535232 = 16
 /-! ## The memory -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem frame_byte {F : BitVec 64} {o i : Nat} (h : o + 8 + i < 176) :
     InRange (F - 8#64) 176 (slot F o + BitVec.ofNat 64 i) := by
   rw [← slot_eq, add_ofNat_add_ofNat]
   exact inRange_off0 h (by decide)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem inRange_apart {a b q : BitVec 64} {n n' : Nat} (hap : Apart a n b n') (ha : NoWrap a n) (hb : NoWrap b n')
     (h : InRange a n q) : ¬ InRange b n' q := fun h' ↦ by
   unfold Apart at hap
@@ -576,7 +576,7 @@ theorem inRange_apart {a b q : BitVec 64} {n n' : Nat} (hap : Apart a n b n') (h
   rw [Sym.inRange_iff hb] at h'
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem XClG.entNw' {F rs hb ptr it : BitVec 64} {H E start Cn : Nat} {d : DataMem} (h : XClG F rs hb ptr it H E start Cn d)
     {c : Nat}
     (hc : c < Cn) : NoWrap (centry ptr c + 16#64) 8 := by
@@ -585,7 +585,7 @@ theorem XClG.entNw' {F rs hb ptr it : BitVec 64} {H E start Cn : Nat} {d : DataM
   rw [centry_len_toNat (by omega)]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two chunks' length words are apart. -/
 theorem XClG.entApart {F rs hb ptr it : BitVec 64} {H E start Cn : Nat} {d : DataMem} (h : XClG F rs hb ptr it H E start Cn d)
     {c c' : Nat} (hc : c < Cn) (hc' : c' < Cn) (hne : c ≠ c') {q : BitVec 64}
@@ -596,7 +596,7 @@ theorem XClG.entApart {F rs hb ptr it : BitVec 64} {H E start Cn : Nat} {d : Dat
   rw [Sym.inRange_iff (by omega)] at hq hq'
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A length word written**: chunk `c`'s, from `XLens … c` to `XLens … (c + 1)`. -/
 theorem XLens.step {F rs hb ptr it : BitVec 64} {H E start Cn c0 c : Nat} {d0 d d' : DataMem}
     (h : XClG F rs hb ptr it H E start Cn d0) (l : XLens it ptr E c0 c d0 d) (h0 : c0 ≤ c) (hc : c < Cn) (hk : Kept d d')

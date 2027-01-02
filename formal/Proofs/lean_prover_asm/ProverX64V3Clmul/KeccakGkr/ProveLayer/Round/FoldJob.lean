@@ -75,7 +75,7 @@ def foldSP (a : LayerArgs) (i : Nat) (x : LayerState) (ch : E) (tw : TailStateW)
   passM (basisAt x.s) x.s (roundData a x.s) a.X.T (nextL tw.layout (tw.bound ++ [ch])) padsW (a.claim.point.drop (i + 2)) fun _ _ _ _ ↦ 0
 
 /-- **What the two dispatches of the rounds need of the linked file** besides the entry's facts. -/
-structure PassFile [Kraken.Labels] (c : LCall) : Prop where
+structure PassFile [Host] (c : LCall) : Prop where
   free : ImgFree c
   idx : WordAt c.m0.dmem (addrOf workerIdTlsIndexLabel + 8#64) 8 0
   foldN : NoWrap (addrOf ProveLayer.foldK.vt) (vtableCall + 8)
@@ -85,18 +85,18 @@ structure PassFile [Kraken.Labels] (c : LCall) : Prop where
 def okFr (K : DispSite) (o n : Nat) : Bool := decide (o + 16 + n ≤ 74480) && K.slots.all fun s ↦ decide (o + 16 + n ≤ s.1) || decide (s.1 + s.2.1 ≤ o + 16)
 
 /-- **Where a byte that the fold reads is.** -/
-def FoldAt [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (i : Nat) (m0 : MachineData) (P : Ptrs3) (h : Bool) (ch : E) (tw : TailStateW) (pw eb : BitVec 64) (q : BitVec 64) : Prop :=
+def FoldAt [Host] (rt : Runtime) (S : Nat) (a : LayerArgs) (i : Nat) (m0 : MachineData) (P : Ptrs3) (h : Bool) (ch : E) (tw : TailStateW) (pw eb : BitVec 64) (q : BitVec 64) : Prop :=
   (∃ o n, okFr ProveLayer.foldK o n = true ∧ InRange (lf m0 o) n q) ∨ BlB (foldBl a i P ch tw pw eb) q ∨ InRange a.pads.1 (8 * a.pads.2) q ∨ InRange (half a h).1 (8 * (half a h).2) q ∨ RoB (a.call rt S m0) q
 
 end
 
 public section
 
-theorem foldFit [Kraken.Labels] {c : LCall} (F : PassFile c) : SiteFit ProveLayer.foldK := ⟨rfl, by decide, by decide +kernel, F.foldN⟩
-theorem tabFit [Kraken.Labels] {c : LCall} (F : PassFile c) : SiteFit ProveLayer.tabK := ⟨rfl, by decide, by decide +kernel, F.tabN⟩
+theorem foldFit [Host] {c : LCall} (F : PassFile c) : SiteFit ProveLayer.foldK := ⟨rfl, by decide, by decide +kernel, F.foldN⟩
+theorem tabFit [Host] {c : LCall} (F : PassFile c) : SiteFit ProveLayer.tabK := ⟨rfl, by decide, by decide +kernel, F.tabN⟩
 
 section
-variable [Kraken.Labels] {K : DispSite} {c : LCall} {bl : List Region} {q : BitVec 64}
+variable [Host] {K : DispSite} {c : LCall} {bl : List Region} {q : BitVec 64}
 
 /-- A byte of such a range is one of the site's. -/
 theorem okFr_site {o n : Nat} (h : okFr K o n = true) (hq : InRange (lf c.m0 o) n q) : SiteG K c bl q := by
@@ -512,7 +512,7 @@ theorem SlotCut.siteJob {kA : Nat} (hpF : NativeRustcX64.Placed ProverSumsClosur
   have hjob : ∀ n, (⟨(foldSE a i m0 ch tw eb).env, addrOf ProveLayer.foldK.vt, n, Host.addrOf (kF + 0)⟩ : Job) = ProveLayer.foldK.job (a.call rt S m0).dc n := fun n ↦ by
     unfold DispSite.job
     rw [show Kraken.label! ProveLayer.foldK.tramp = Host.addrOf (kF + 0) from hpF.label rfl, show (foldSE a i m0 ch tw eb).env = ProveLayer.foldK.e (a.call rt S m0).dc from lf_eq (a.call rt S m0) 1120]
-  refine ⟨?_, fun e hg ↦ (hI hg).mem.ok (.inl rfl), ⟨fun _ ↦ 2, fun e hg ↦ ?_⟩, fun _ h ↦ .inl h, fun q hq ↦ ?_, fun w hw q hq ↦ .inl (ok0.line_slots hw hq), fun cl q hcl hq ↦ ?_, fun q hq ↦ ⟨.inr hq, hB hq⟩, ?_⟩
+  refine ⟨?_, fun e hg ↦ (hI hg).mem.ok (.inl rfl), ⟨fun _ ↦ 2, fun e hg ↦ ?_⟩, fun e hg ↦ ?_, fun _ h ↦ .inl h, fun q hq ↦ ?_, fun w hw q hq ↦ .inl (ok0.line_slots hw hq), fun cl q hcl hq ↦ ?_, fun q hq ↦ ⟨.inr hq, hB hq⟩, ?_⟩
   · obtain ⟨g1, g2, g3⟩ := new_room (ch := ch) he hc hi hR
     obtain ⟨hlive, -⟩ := hc.foldRoom hi ch hR
     have t1 := (tasks_le hlive (hc.foldLay hi ch).pow).1
@@ -525,15 +525,15 @@ theorem SlotCut.siteJob {kA : Nat} (hpF : NativeRustcX64.Placed ProverSumsClosur
     unfold PassRun passJob at this
     rw [hjob] at this
     exact this
+  · obtain ⟨stop, hC, hr⟩ := fold_each fold_runs (tbs := a.X.tbs) (cell := a.X.cell) (vt := addrOf ProveLayer.foldK.vt) hpF hpA (fun _ h ↦ h) (hI hg)
+    exact ⟨stop, hC, fun short ↦ ⟨fun _ ↦ 2, by rw [← hjob]; exact hr short⟩⟩
   · rcases hq with hq | hq
     · exact foldAt_site hz (foldRd_at he F.free hR.sizes.2 hq)
     · exact .inr (.inl (hB hq))
   · rcases hq with hq | ⟨t, _, ht, hq⟩
     · exact .inl (ok0.line_slots hcl.2.2 hq)
     · exact .inr (ok0.taskOut_dst (Nat.lt_of_lt_of_le ht hcl.2.1) hq)
-  · intro s hs s' h
-    obtain rfl := List.mem_singleton.mp hs
-    exact .inr h
+  · exact foldCalls_exits
 
 /-- **The head of the site.** -/
 theorem SlotCut.head {k : Nat} (he : LEntry (a.call rt S m0)) (F : PassFile (a.call rt S m0)) (H : SlotCut rt S a i m0 lines P h x ch tw padsW sp pf pv σ pw eb sl st.data) (hpc : st.pc = Host.addrOf (k + 7094))

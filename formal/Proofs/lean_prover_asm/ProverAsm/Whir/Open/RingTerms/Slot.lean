@@ -40,7 +40,7 @@ def tailWords (a : OpenArgs) (e : BitVec 64 × Nat) (b tp : BitVec 64) (cap : Na
 def partBlocks (a : OpenArgs) (b tp t N hp zp : BitVec 64) (cap hcap : Nat) : List (BitVec 64 × Nat) := pointBlock a zp ++ [(hp, 24 * hcap), (N, 196608), (t, 795648), (tp, 24 * cap), (b, 32 * a.μ)]
 
 /-- **Directive 3361**: the ring is at 640, and the rings' `Vec`, still empty, has room for `rcap` at `q`. -/
-structure AtSlot [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
+structure AtSlot [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
     (e pt pw : BitVec 64 × Nat) (ct cw : Nat) (σ' : RtState) (own : List (BitVec 64 × Nat)) (b tp t N hp zp q : BitVec 64) (cap hcap rcap : Nat) (m : MachineData) : Prop where
   built : Built rt S σ T pool wp tb cell sc a m0 lines e pt pw ct cw σ' own (partBlocks a b tp t N hp zp cap hcap) (activeTerms a) (openClaims a).2.1.toList (tailWords a e b tp cap) m
   slot : ∀ w ∈ ringSlot a t N hp zp hcap, OfrWord m0 (640 + w.1) w.2 m

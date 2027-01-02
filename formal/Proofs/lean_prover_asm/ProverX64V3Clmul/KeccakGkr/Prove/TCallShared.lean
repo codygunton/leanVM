@@ -23,7 +23,7 @@ open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 public section
 
 /-- **A call that dispatches has `SharedApart`** for its stack and the regions `rs`, if no byte of them is one that the dispatch shares. -/
-theorem sharedApart_of [Kraken.Labels] {N : Nat} {σ : RtState} {X : Disp} {lines : Nat → BitVec 64 × Nat} {rs : List Region} {m : MachineData} (hD : DispAt X σ lines m.dmem)
+theorem sharedApart_of [Host] {N : Nat} {σ : RtState} {X : Disp} {lines : Nat → BitVec 64 × Nat} {rs : List Region} {m : MachineData} (hD : DispAt X σ lines m.dmem)
     (hS : ∀ q, scratchRet m N q → ¬ X.Shared lines m.dmem q) (hR : ∀ r ∈ rs, ∀ q, InRange r.1 r.2 q → ¬ X.Shared lines m.dmem q) (hTh : 2 ≤ X.T → X.There σ lines m.dmem) :
     SharedApart σ N X.p X.wp X.T X.cell ⟨X.tbs, X.off, lines⟩ rs m [] := by
   have hsh : ∀ q, X.Fixed m.dmem q → X.Shared lines m.dmem q := fun q hf ↦ Disp.shared_iff.mpr (.inl hf)
@@ -66,7 +66,7 @@ theorem sharedApart_of [Kraken.Labels] {N : Nat} {σ : RtState} {X : Disp} {line
 
 /-- **A transcript call that dispatches has `SharedApart`**: what a dispatch reads and its workers write is off the call's stack, its arguments, the
 transcript and its blocks. -/
-theorem TCallPre.sharedApart [Kraken.Labels] {rt : Runtime} {N : Nat} {σ : RtState} {X : Disp} {lines : Nat → BitVec 64 × Nat} {ps : BitVec 64}
+theorem TCallPre.sharedApart [Host] {rt : Runtime} {N : Nat} {σ : RtState} {X : Disp} {lines : Nat → BitVec 64 × Nat} {ps : BitVec 64}
     {sp : Sponge} {pf : List UInt8} {os : List (List UInt8)} {h : PsHeap} {rs : List Region} {m : MachineData}
     (H : TCallPre rt N σ X lines ps sp pf os h rs m) :
     SharedApart σ N X.p X.wp X.T X.cell ⟨X.tbs, X.off, lines⟩ ((ps, psSize) :: rs ++ h.blocks) m [] := by

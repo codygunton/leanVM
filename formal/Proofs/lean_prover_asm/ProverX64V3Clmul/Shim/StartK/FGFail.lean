@@ -41,7 +41,7 @@ theorem innerBlocks_congr {d d' : DataMem} {v : BitVec 64} {n : Nat} (hag : Agre
   rw [hag'.field (k := 0) (by omega), hag'.field (k := 1) (by omega)]
 
 /-- **A failure's facts in memory with the same bytes.** -/
-theorem GFail.of_dmem [Kraken.Labels] {c : SC} {g : Nat → BitVec 64} {d d' : MachineData}
+theorem GFail.of_dmem [Host] {c : SC} {g : Nat → BitVec 64} {d d' : MachineData}
     {more : List HeapBlock} (hF : GFail c g d more) (he : d'.dmem = d.dmem)
     (hb : SBase c (nameOpBlocks g ++ hintsBlocks d.dmem c.mapA ++
       wBlocks d.dmem (g 53).toNat (g 54).toNat (g 52).toNat ++ more) d') : GFail c g d' more := by

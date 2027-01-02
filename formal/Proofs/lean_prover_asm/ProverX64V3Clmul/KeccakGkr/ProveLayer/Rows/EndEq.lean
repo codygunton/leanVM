@@ -85,10 +85,10 @@ end
 
 public section
 
-theorem L2.of [Kraken.Labels] {m : MachineData} {r : RegMm} {a b : BitVec 64} (h : XmmAt m r a b) : L2 m r a b := ⟨h 0 (by decide), h 1 (by decide)⟩
+theorem L2.of [Host] {m : MachineData} {r : RegMm} {a b : BitVec 64} (h : XmmAt m r a b) : L2 m r a b := ⟨h 0 (by decide), h 1 (by decide)⟩
 
 section
-variable [Kraken.Labels] {c : LCall} {P : Ptrs3} {Q Eb : BitVec 64} {s y : E} {np nr : Nat} {m m' : MachineData} {K' : List Region} {W : List (Nat × Nat)}
+variable [Host] {c : LCall} {P : Ptrs3} {Q Eb : BitVec 64} {s y : E} {np nr : Nat} {m m' : MachineData} {K' : List Region} {W : List (Nat × Nat)}
 
 theorem Kw.eff (H : Kw c P Q Eb s y np nr m) (E1 : Eff c K' W m.dmem m'.dmem) (hW : offR kwR W = true) : Kw c P Q Eb s y np nr m' := by
   have h := E1.fr hW
@@ -97,7 +97,7 @@ theorem Kw.eff (H : Kw c P Q Eb s y np nr m) (E1 : Eff c K' W m.dmem m'.dmem) (h
 theorem els_eff {p : BitVec 64} {n sz : Nat} {f : Nat → E} (H : ElemsAt m.dmem p n f) (E1 : Eff c K' W m.dmem m'.dmem) (hp : (p, sz) ∈ K') (hn : 24 * n ≤ sz) : ElemsAt m'.dmem p n f :=
   Rows.ElemsAt.congr H fun i hi ↦ E1.blk hp _ (inRange_of_lt _ (show i < sz by omega))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A block of zero bytes is a list of zeros. -/
 theorem els_zero {d : DataMem} {p : BitVec 64} {n : Nat} (h : ∀ i < 24 * n, d.get? (p + BitVec.ofNat 64 i) = some 0) {f : Nat → E} (hf : ∀ i < n, f i = 0) : ElemsAt d p n f := fun i hi ↦ by
   rw [hf i hi]
@@ -206,7 +206,7 @@ theorem to_chi (hp : Placed code k) (he : LEntry c) (hmu : MuAtAt c.rt Su) (hSu 
       rw [raxZ_ev, show (oE _ c _ _ _ _).regs .rax = _ from N5.rax] at this
       cases this
     · obtain rfl := List.mem_singleton.mp hT
-      exact refuse hp he (i := 10733) ⟨b6, W6.stop⟩ g0Run call_9503 rfl N5.null a5.pc W6.reach
+      exact refuse hp he (i := 10733) ⟨b6, W6.stop⟩ g0Run call_9503 rfl N5.null a5.pc W6.reach N5.why
   obtain ⟨σ5, a5⟩ := N5.at_
   generalize hC : reg s5.data .rax = C at *
   have E5 := N5.eff ((Eb, 49152) :: bE T Q K) fun _ h ↦ .inl h

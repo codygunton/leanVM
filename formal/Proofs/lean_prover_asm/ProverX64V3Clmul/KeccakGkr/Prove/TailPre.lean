@@ -25,7 +25,7 @@ open ProverX64V3Clmul.Runtime (not_inRange_of_apart)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- A piece of the frame's region, `16` bytes or more above its base (above any callee's return
 address). -/
@@ -41,15 +41,15 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem eq_of_inRange_one {p q : BitVec 64} (h : InRange p 1 q) : q = p := by
   obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange h
   obtain rfl : i = 0 := by omega
   exact BitVec.add_zero p
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem rcBytes_len : ProverAsm.Statement.Keccak.rcBytes.length = 192 := by
   have hw : ∀ w : UInt64, (LeanVM.Protocol.KeccakHash.wordBytes w).length = 8 := fun w ↦ by
     simp [LeanVM.Protocol.KeccakHash.wordBytes]

@@ -79,7 +79,7 @@ theorem link_init {d1 d : DataMem} {h : Nat} {par : Option (BitVec 64 × Nat)} {
     rw [he]; exact this
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
   (tf tg : Option Node)
 
 /-- **The parent with room relinking its children** from `J` on: the climb at `d1` below `p` (100), the child's

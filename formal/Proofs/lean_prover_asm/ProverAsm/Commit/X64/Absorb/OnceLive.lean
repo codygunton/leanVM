@@ -103,7 +103,7 @@ theorem once_init_stops {k : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.C
     Eventually (step1 Host.exe)
       (fun st ↦ RetOf (OnceInitPost rt (initStack Sc) σ n none) m0 st ∨ (AtStop st ∧ Stp st))
       ⟨m0, Kraken.label! onceInitLabel⟩ :=
-  once_init_run (Stp := fun st ↦ AtStop st ∧ Stp st) hp h (fun _ _ h ↦ Kraken.Effects.AllAcc.all h)
+  once_init_run (Stp := fun st ↦ AtStop st ∧ Stp st) hp h (fun _ _ h ↦ Kraken.Effects.AllAcc.step1 h)
     fun _ _ a hpc ↦ once_call_run honce hcl hz h a hpc
 
 end

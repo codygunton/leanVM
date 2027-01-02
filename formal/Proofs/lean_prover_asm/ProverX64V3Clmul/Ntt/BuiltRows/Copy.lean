@@ -62,7 +62,7 @@ structure Done [Host] (D : Disp) (x : BrArgs) (k ka kf kr N0 : Nat) (c : Claim) 
   good : x.Good i s.data.dmem
 
 /-- The bytes that a claim's code reads and writes from the copies on. -/
-abbrev Rd1 [Kraken.Labels] (D : Disp) (x : BrArgs) (c : Claim) (m0 : MachineData) (γ : Ghost) : BitVec 64 → Prop :=
+abbrev Rd1 [Host] (D : Disp) (x : BrArgs) (c : Claim) (m0 : MachineData) (γ : Ghost) : BitVec 64 → Prop :=
   jRd D True (fun _ => x.R) x.W c m0 γ
 abbrev Wr1 (D : Disp) (x : BrArgs) (c : Claim) (m0 : MachineData) (γ : Ghost) : BitVec 64 → Prop :=
   jWr D True x.W c m0 γ

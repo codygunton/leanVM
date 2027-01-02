@@ -48,7 +48,7 @@ end
 public section
 
 /-- **A call's leaf writes only its return address**, the frame's first 8 bytes. -/
-theorem ret_writes [Kraken.Labels] {F a : BitVec 64} {sz : Nat} {rs : List (BitVec 64 × Nat)}
+theorem ret_writes [Host] {F a : BitVec 64} {sz : Nat} {rs : List (BitVec 64 × Nat)}
     {ro : List Nat} {ret : BitVec 64} {s : Bool} {ks : List Reg64} {vr : List (RegMm × List Sym)}
     {rv : List (Reg64 × Sym)} {S : SState} {st st' : MachineData}
     (hwf : (lenv F a sz st rs ro ret).WFRo) (hF : NoWrap F frameBytes)
@@ -65,7 +65,7 @@ theorem ret_writes [Kraken.Labels] {F a : BitVec 64} {sz : Nat} {rs : List (BitV
   exact hp ((ProverX64V3Clmul.Runtime.inRange_iff (by unfold NoWrap frameBytes at hF; omega)).2
     ⟨by omega, by omega⟩)
 
-variable [Kraken.Labels] {c : LCtx} {σ σ' : RtState} {d d' : DataMem} {ctrl ctrl' : BitVec 64}
+variable [Host] {c : LCtx} {σ σ' : RtState} {d d' : DataMem} {ctrl ctrl' : BitVec 64}
   {g g' : LinkG} {mp mp' : UInt32 → Option (List Nat)} {lvh lvh' : Nat → VecHdr}
   {m m' : MachineData}
 
@@ -154,7 +154,7 @@ theorem regions_one (h : LH c σ d ctrl g mp lvh) :
     exact ⟨tblk ctrl g.mask, by simp only [HashTable.regions, hm, ↓reduceIte, tableBlock_eq hm],
       (h.blk hb).2.1, fun p n h1 h2 h3 ↦ h.apart_blk hb h1 h2 h3⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Four regions pairwise apart. -/
 theorem disjoint4 {a b r e : Region} (ha : NoWrap a.1 a.2) (hb : NoWrap b.1 b.2)
     (hr : NoWrap r.1 r.2) (he : NoWrap e.1 e.2) (hab : Apart a.1 a.2 b.1 b.2)
@@ -277,7 +277,7 @@ theorem LStep.of_post (h : LH c σ m.dmem ctrl g mp lvh) (G : c.Geo) (hrsp : rsp
       · exact .inr (.inr (hol p h'))
     · exact .inr (.inr ⟨b, (hsp b).2 (.inr hb), hpb⟩)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A block moved: what it was, or bytes handed out. -/
 theorem moved_src {S : Nat} {old new : List Region} (h : Moved S σ σ' m m' old new) :
     ∀ p, InRegions new p → σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions old p := by

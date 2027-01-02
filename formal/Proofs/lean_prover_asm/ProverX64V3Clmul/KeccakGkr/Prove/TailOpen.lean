@@ -18,7 +18,7 @@ open ProverAsm.Statement.TranscriptTier LeanVM.Protocol.Compile
 
 public section
 
-variable [Kraken.Labels] {c : Call} {lines : Nat → BitVec 64 × Nat} {bl : List Region}
+variable [Host] {c : Call} {lines : Nat → BitVec 64 × Nat} {bl : List Region}
   {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σc : RtState} {d d' : MachineData}
 
 /-- **The run with fewer blocks.** -/

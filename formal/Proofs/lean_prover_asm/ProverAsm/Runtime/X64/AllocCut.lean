@@ -24,11 +24,11 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 @[expose] public section
 
 /-- **The outer memory** of the cuts of a claim entered at `m`: what is not the claim's own, and its callees' stack `low`. -/
-def AllocOut [Kraken.Labels] (S : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (low : BitVec 64 → Prop) (q : BitVec 64) : Prop :=
+def AllocOut [Host] (S : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (low : BitVec 64 → Prop) (q : BitVec 64) : Prop :=
   low q ∨ ¬ AllocRd S R W m [] q
 
 /-- The bytes whose mapping the cuts do not keep: those that are not the claim's own. -/
-def allocRel [Kraken.Labels] (S : Nat) (R W : BitVec 64 → Prop) (m : MachineData) : Option (BitVec 64 → Prop) :=
+def allocRel [Host] (S : Nat) (R W : BitVec 64 → Prop) (m : MachineData) : Option (BitVec 64 → Prop) :=
   rtRel fun q ↦ ¬ AllocRd S R W m [] q
 
 end
@@ -37,10 +37,10 @@ public section
 
 /-- A confined run of the code is a run inside a segment. -/
 theorem allocRun [Host] {rt : Runtime} {Rd Wr : BitVec 64 → Prop} (s : MachineState) (P : MachineState → Prop)
-    (h : step1Acc Rd Wr Host.exe s P) : RunStepIn Host.exe rt Rd Wr s P := .inl (step1Acc_iff.mp h)
+    (h : step1Acc Rd Wr Host.exe s P) : Eventually (RunStepIn Host.exe rt Rd Wr) P s := .single (.inl (step1Acc_iff.mp h))
 
 section
-variable [Kraken.Labels] {S S' : Nat} {R W low : BitVec 64 → Prop} {m : MachineData} {bs : List (BitVec 64 × Nat)}
+variable [Host] {S S' : Nat} {R W low : BitVec 64 → Prop} {m : MachineData} {bs : List (BitVec 64 × Nat)}
 
 /-- The claim's own bytes without its blocks. -/
 theorem AllocRd.nil {q : BitVec 64} (h : AllocRd S R W m [] q) : AllocRd S R W m bs q := by

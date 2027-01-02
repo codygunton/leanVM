@@ -35,16 +35,16 @@ open ProverX64V3Clmul.DropGlue (vecFree ptrOf)
 abbrev rF : Fr := ⟨0, 0, []⟩
 
 /-- The jump table `.LJTI12_0`. -/
-abbrev jtA [Kraken.Labels] : BitVec 64 := (Kraken.label! ".LJTI12_0").toBitVec
+abbrev jtA [Host] : BitVec 64 := (Kraken.label! ".LJTI12_0").toBitVec
 
 /-- `free`'s GOT slot. -/
-abbrev got [Kraken.Labels] : Blk := (gotAddr "free", 8)
+abbrev got [Host] : Blk := (gotAddr "free", 8)
 
 /-- The drop's objects: the `RHint`'s 40 bytes and the jump table. -/
-abbrev objs [Kraken.Labels] (e : BitVec 64) : List Blk := [(e, 40), (jtA, 64)]
+abbrev objs [Host] (e : BitVec 64) : List Blk := [(e, 40), (jtA, 64)]
 
 /-- The regions after the frame: the `RHint`, the jump table, `free`'s GOT slot. -/
-abbrev R [Kraken.Labels] (e : BitVec 64) : List Blk := [(e, 40), (jtA, 64), got]
+abbrev R [Host] (e : BitVec 64) : List Blk := [(e, 40), (jtA, 64), got]
 
 /-- The entry's state: region 1 the `RHint` at RDI, its tag below 16; region 2 the jump table;
 region 3 `free`'s GOT slot. -/
@@ -136,7 +136,7 @@ theorem u32_0 (d : DataMem) (e : BitVec 64) : u32At d e 0 = wordOf d e 4 := by
 
 /-- What the drop needs besides `Pre`: RDI the `RHint` `e`, its tag below 16, the jump table
 placed, the blocks `bl` at the addresses it frees. -/
-@[expose] def XR [Kraken.Labels] (e : BitVec 64) (bl : List Blk) (m : MachineData) : Prop :=
+@[expose] def XR [Host] (e : BitVec 64) (bl : List Blk) (m : MachineData) : Prop :=
   reg m .rdi = e ∧ wordOf m.dmem e 4 < 16 ∧ RelJtAt m.dmem ".LJTI12_0" rhintDropJt ∧
     bl.map (·.1) = rhintFree m.dmem e
 
@@ -191,7 +191,7 @@ theorem wfN (V : Pre rF rt S σ (objs e) all m0) {d : List Blk} {m : MachineData
 
 omit [Host] in
 /-- `eS` at a state with RSP the entry's, RDI the `RHint`, its tag below 16, `free`'s GOT slot. -/
-theorem m_e [Kraken.Labels] {m : MachineData} (hr : rspOf m = rspOf m0 - BitVec.ofNat 64 rF.P)
+theorem m_e [Host] {m : MachineData} (hr : rspOf m = rspOf m0 - BitVec.ofNat 64 rF.P)
     (hdi : reg m .rdi = e) (htag : wordOf m.dmem e 4 < 16)
     (hg : ∀ j < 8, m.dmem.get? (gotAddr "free" + BitVec.ofNat 64 j) =
       some (byteOf (Kraken.label! "free").toBitVec j)) (ret : BitVec 64) :
@@ -209,7 +209,7 @@ theorem m_e [Kraken.Labels] {m : MachineData} (hr : rspOf m = rspOf m0 - BitVec.
 
 omit [Host] in
 /-- `nS` at a state with RSP the entry's. -/
-theorem m_n [Kraken.Labels] {m : MachineData} (hr : rspOf m = rspOf m0 - BitVec.ofNat 64 rF.P)
+theorem m_n [Host] {m : MachineData} (hr : rspOf m = rspOf m0 - BitVec.ofNat 64 rF.P)
     (ret : BitVec 64) : Match (FE rF m0 m [] ret) nS m :=
   match_ofMachine ⟨rfl, trivial⟩ ⟨hr.trans frm8.symm, trivial⟩ trivial trivial trivial
 

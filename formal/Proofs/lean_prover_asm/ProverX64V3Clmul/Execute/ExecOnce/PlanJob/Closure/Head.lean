@@ -24,7 +24,7 @@ open ProverX64V3Clmul.Execute.ExecOnce.PlanJob.Next (gOf_lt inRange_sub word_agr
 @[expose] public section
 
 section
-variable [Kraken.Labels] (c : CC) (t : Nat)
+variable [Host] (c : CC) (t : Nat)
 
 /-- At a task's start. -/
 def P_task (cur : List Region) (g : Nat → BitVec 64) (d : MachineData) : Prop := ∃ hs, Cm c cur g d t hs [] ∧ g 23 = c.e.cap + 8#64
@@ -74,7 +74,7 @@ theorem noTbl_rep : noTbl.Rep strFoldHash (nameMap []) where
   growth := rfl
 
 section
-variable [Kraken.Labels] {c : CC} {t : Nat}
+variable [Host] {c : CC} {t : Nat}
 
 /-- **The task's lists.** -/
 theorem task_num (he : c.Entry) (hi : t < c.stop) : listsPerTask * t < c.e.n ∧ c.e.n < 2 ^ 59 ∧ listsPerTask * t ≤ taskHi c t ∧ taskHi c t ≤ c.e.n ∧

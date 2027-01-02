@@ -44,7 +44,7 @@ def Rs [Kraken.Labels] : List Blk := [((Kraken.label! splitPool).toBitVec, 16), 
 def pu : List (Reg64 × Nat) := [(.rbx, 80), (.r12, 88), (.r13, 96), (.r14, 104), (.r15, 112), (.rbp, 120)]
 
 /-- **The entry**: the contract's precondition. -/
-structure Entry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (p : BitVec 64) (n a e : Nat) (x : UInt8)
+structure Entry [Host] (rt : Runtime) (S : Nat) (σ : RtState) (p : BitVec 64) (n a e : Nat) (x : UInt8)
     (m0 : MachineData) : Prop where
   ok : CallOk rt S σ [] m0
   out : OutOk σ S m0 (reg m0 .rdi) 72
@@ -114,7 +114,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- Neither flag: the code goes on. -/
 theorem bad_val (h1 : pastS.eval env = false) (h2 : overS.eval env = false) : badS.eval env = true := by

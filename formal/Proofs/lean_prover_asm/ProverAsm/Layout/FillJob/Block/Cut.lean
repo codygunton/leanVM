@@ -103,7 +103,7 @@ theorem dirty_cov {c' : Cut2} (hc : sh.IsCut c = true) (hc' : sh.IsCut c' = true
 end
 
 /-- **A frame byte is one a step of the block writes.** -/
-theorem frame_wr [Kraken.Labels] {B : Blk} (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) {p : BitVec 64}
+theorem frame_wr [Host] {B : Blk} (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) {p : BitVec 64}
     (h : InFrameB B.m0 sh.frameSize p) : B.Wr sh p :=
   (inFrameB_cases hS8 hpre.2.2.2.2.1 hpre.2.2.2.2.2.2.2.2.1 h).imp_left scratchRet_of_scratch
 
@@ -316,7 +316,7 @@ def StopAt (sh : Shape) (B : Blk) (k d : Nat) : Prop :=
 theorem stopAt {code : List Directive} {jt : List (Nat × Nat)} (hp : Placed code k) {d d' : Nat} {lv : List Leaf}
     (hw : run code jt [] d stopS = some lv) (hl : ∀ lf ∈ lv, ∃ l ∈ stopEntries, lf.stop = .call l d') :
     StopAt sh B k d := fun _ hpc h8 hmap hW =>
-  (stop_callAcc hp hw hl hpc h8 hmap (fun i hi => .inr (hW i hi)) hW).of_imp (B.lift sh)
+  (stop_callAcc hp hw hl hpc h8 hmap (fun i hi => .inr (hW i hi)) hW).thenR (B.lift sh) fun _ h => .done _ h
 
 /-- **A leaf at a stop call's cut**, RSP 8 into the frame region: the run is at a stop. -/
 theorem stop_leaf (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) (hc : sh.IsCut c = true)

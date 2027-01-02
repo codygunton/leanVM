@@ -54,7 +54,7 @@ theorem start_obj : ∀ l ∈ startStatics, Obj.static l ∈ setupObjs := by dec
 private theorem start_ne : ∀ l ∈ startStatics, Obj.static l ≠ .cell (scratchDtpoffLabel, scratchCellBytes) ∧ Obj.static l ≠ .cell (inTaskDtpoffLabel, 1) :=
   fun _ _ ↦ ⟨fun h ↦ Obj.noConfusion h, fun h ↦ Obj.noConfusion h⟩
 
-variable [Kraken.Labels] {I : Image} {S : Nat} {σ : RtState} {tb : BitVec 64} {off : Nat} {m : MachineData} {q : BitVec 64}
+variable [Host] {I : Image} {S : Nat} {σ : RtState} {tb : BitVec 64} {off : Nat} {m : MachineData} {q : BitVec 64}
 
 /-- What the threads' code only reads is in the read-only part of the image. -/
 theorem threadRo_sub (hs : setupImage.Sub I) (hq : ThreadRo q) : ∃ r ∈ I.fixed, InRange r.1 r.2 q := by

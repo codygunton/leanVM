@@ -101,7 +101,7 @@ set_option maxHeartbeats 1000000 in
 /-- **The loads.** With the message at RDI, 32-aligned, its twelve registers `w`, the 13 directives end with `w` in
 YMM4, 3, 6, 8, 7, 9, 10, 5, 2, 11, 1, 0 (`k` in the register the reductions take sum `k / 3`'s coefficient `k % 3`
 in). -/
-theorem l_spec [Kraken.Labels] (n : Fin 13 → Nat) (s : MachineData) (pc : Int64)
+theorem l_spec [Host] (n : Fin 13 → Nat) (s : MachineData) (pc : Int64)
     (ret : Int64 → MachineData → Effects) (post : MachineState → Prop) (w : Fin 12 → BitVec 256)
     (hw0 : Mem.loadInt s.dmem (s.regs.rdi.toBitVec + 0) 32 = some ((w 0).toNat : Int))
     (hw1 : Mem.loadInt s.dmem (s.regs.rdi.toBitVec + 32) 32 = some ((w 1).toNat : Int))
@@ -136,7 +136,7 @@ theorem l_spec [Kraken.Labels] (n : Fin 13 → Nat) (s : MachineData) (pc : Int6
 set_option maxHeartbeats 1000000 in
 /-- **The zeroing.** With RDI 32-aligned and its 384 bytes data memory, the 13 directives end with the 384 bytes
 zeroed (`zst`), the twelve registers the loads wrote unchanged. -/
-theorem z_spec [Kraken.Labels] (n : Fin 13 → Nat) (s : MachineData) (pc : Int64)
+theorem z_spec [Host] (n : Fin 13 → Nat) (s : MachineData) (pc : Int64)
     (ret : Int64 → MachineData → Effects) (post : MachineState → Prop)
     (hm : ∀ k ∈ ([0, 32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352] : List (BitVec 64)),
       (Mem.loadInt s.dmem (s.regs.rdi.toBitVec + k) 32).isSome)
@@ -180,7 +180,7 @@ set_option maxHeartbeats 1000000 in
 /-- **The scalars.** With the block `blk` at RDI + 480, `eq`'s address `e` at RDI + 488, `hi`'s buffer `p` and
 length `len` at `e + 32` and `e + 40`, and `blk < len`, the seven directives end with `p` in RCX, `3 blk` in RAX and
 `len` in RSI, the other general registers, the vector registers and memory unchanged. -/
-theorem s_spec [Kraken.Labels] (n : Fin 7 → Nat) (s : MachineData) (pc : Int64)
+theorem s_spec [Host] (n : Fin 7 → Nat) (s : MachineData) (pc : Int64)
     (ret : Int64 → MachineData → Effects) (post : MachineState → Prop) (blk e p len : BitVec 64)
     (hb : Mem.loadInt s.dmem (s.regs.rdi.toBitVec + 480) 8 = some (blk.toNat : Int))
     (he : Mem.loadInt s.dmem (s.regs.rdi.toBitVec + 488) 8 = some (e.toNat : Int))
@@ -199,7 +199,7 @@ theorem s_spec [Kraken.Labels] (n : Fin 7 → Nat) (s : MachineData) (pc : Int64
   exact hpost _
 
 /-- **The return.** With the return address's eight bytes `v` at RSP, `vzeroupper` and `ret` go to it, RSP 8 up. -/
-theorem t_spec [Kraken.Labels] (n : Fin 2 → Nat) (s : MachineData) (pc : Int64)
+theorem t_spec [Host] (n : Fin 2 → Nat) (s : MachineData) (pc : Int64)
     (ret : Int64 → MachineData → Effects) (post : MachineState → Prop) (v : Int)
     (hv : Mem.loadInt s.dmem s.regs.rsp.toBitVec 8 = some v)
     (hpost : (ret (Int64.ofBitVec (BitVec.ofInt 64 v))

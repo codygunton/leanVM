@@ -52,7 +52,7 @@ theorem tausFit_of_placed {L : LayoutRs} (hs : ShiftsFit L) (hv : TableVars L) (
     exact hs.2.2.2 _ _ h
 
 /-- **`TausFit` at the build's start**, from `BuildPre` and a placed column in each of the five tables. -/
-theorem tausFit_of_buildPre [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat}
+theorem tausFit_of_buildPre [Host] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat}
     {pool wp cell tb : BitVec 64} {sc : Scratches} {loc : BuildLoc} {a : BuildArgs} {m : MachineData}
     (h : BuildPre rt S σ T pool wp cell tb sc loc a m) (hp : TablesPlaced a.layout) : TausFit a.layout := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,

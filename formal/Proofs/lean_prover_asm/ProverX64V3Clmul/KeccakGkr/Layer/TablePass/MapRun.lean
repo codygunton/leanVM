@@ -51,7 +51,7 @@ namespace BlkJob
 variable (J : BlkJob)
 
 /-- The job's regions. -/
-def regs [Kraken.Labels] : List (BitVec 64 × Nat) := [(J.B, 1416), (J.src, 102400), (J.tb, 24576), (J.D, 76800), (addrOf nibbleMask, 1)]
+def regs [Host] : List (BitVec 64 × Nat) := [(J.B, 1416), (J.src, 102400), (J.tb, 24576), (J.D, 76800), (addrOf nibbleMask, 1)]
 
 /-- The frame's bytes that the code uses. -/
 def Tmp (q : BitVec 64) : Prop := ∃ i, (72 ≤ i ∧ i < 104 ∨ 168 ≤ i ∧ i < 1384) ∧ q = J.B + BitVec.ofNat 64 i
@@ -59,7 +59,7 @@ def Tmp (q : BitVec 64) : Prop := ∃ i, (72 ≤ i ∧ i < 104 ∨ 168 ≤ i ∧
 def Wrote (q : BitVec 64) : Prop := J.Tmp q ∨ ∃ i < 76800, q = J.D + BitVec.ofNat 64 i
 
 /-- What the code reads besides its frame. -/
-structure In [Kraken.Labels] (d : DataMem) : Prop where
+structure In [Host] (d : DataMem) : Prop where
   src : ∀ w < 12800, WordAt d (J.src + BitVec.ofNat 64 (8 * w)) 8 (J.blk w)
   tab : ∀ t < 32, ∀ o < 24, ∀ i < 32, WordAt d (J.tb + BitVec.ofNat 64 (768 * t + 32 * o + i)) 1 (nibbleTable (J.mats t o) i)
   mask : d.get? (addrOf nibbleMask) = some 15
@@ -158,7 +158,7 @@ end
 /-! ## What stays -/
 
 section
-variable [Kraken.Labels] {J : BlkJob} {Rd Wr : BitVec 64 → Prop} {s0 m m' : MachineData} {N : Nat}
+variable [Host] {J : BlkJob} {Rd Wr : BitVec 64 → Prop} {s0 m m' : MachineData} {N : Nat}
 
 /-- What the code only reads is not where it writes. -/
 theorem BlkJob.apart (W : Win Rd Wr s0.dmem J.regs [1, 2, 4]) {b : BitVec 64} {n : Nat} (hb : (b, n) ∈ [(J.src, 102400), (J.tb, 24576), (addrOf nibbleMask, 1)]) :
@@ -215,7 +215,7 @@ theorem BlkJob.At.step (W : Win Rd Wr s0.dmem J.regs [1, 2, 4]) (hA : J.At s0 N 
 theorem BlkJob.At.win (W : Win Rd Wr s0.dmem J.regs [1, 2, 4]) (hA : J.At s0 N m) {cs : List (Nat × Nat × Nat)} {ro' : List Nat} (hc : CutOk J.regs [1, 2, 4] cs ro') :
     Win Rd Wr m.dmem (cs.map (cutR J.regs)) ro' := win_cut W hA.kept hc
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The transposed bytes stay when only the frame's first 360 bytes change. -/
 theorem BlkJob.Split.keep {p h T : Nat} {d d' : DataMem} (hS : J.Split p h T d) (hT : T ≤ 32) (hd : ∀ i < 1384, 360 ≤ i → d'.get? (J.B + BitVec.ofNat 64 i) = d.get? (J.B + BitVec.ofNat 64 i)) :
     J.Split p h T d' := fun t ht n hn ↦ (hd _ (by omega) (by omega)).trans (hS t ht n hn)

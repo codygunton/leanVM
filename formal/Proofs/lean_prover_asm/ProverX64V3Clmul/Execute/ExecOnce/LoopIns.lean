@@ -62,7 +62,7 @@ theorem bkt_alg (ctrl : BitVec 64) (I : Nat) :
   omega
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- **The byte an insert stores** is the hash's `h2`. -/
 theorem h2_byte {H : Nat} (hH : H < 2 ^ 64) (h99 : E.vars 99 = BitVec.ofNat 64 H) :

@@ -129,7 +129,7 @@ theorem tag_byte : ∀ t : Fin 8, Sym.byteOf (BitVec.ofNat 64 4) t = (wordBytes 
 
 /-- **The template the walk wrote**scalars waiting, and the walk's writes at the template's 200 bytes at 424 `tmplW`: the template is
 `tmplOf s`'s lanes. -/
-theorem tmpl_at [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
+theorem tmpl_at [Host] {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
     {b0 : BitVec 64} (hb0 : env.regions[0]? = some (b0, 680)) {s : Sponge}
     (hfs : FsAt env.mem0 (b0 + BitVec.ofNat 64 184) s) {p : Nat} (hp : s.pending.length = p)
     (hp4 : p < 4) (hfw : ∀ j < 200, findWrite 0 (424 + j) S.mem = tmplW p j) :
@@ -180,10 +180,10 @@ theorem nonced_length {s : Sponge} (h : s.pending.length < 4) :
 /-! ## The stack of the calls from the frame -/
 
 section
-variable [Kraken.Labels] {c : Call} (he : Entry c)
+variable [Host] {c : Call} (he : Entry c)
 include he
 
-omit [Kraken.Labels] he in
+omit [Host] he in
 theorem n_S (c : Call) : 672 + c.S ≤ c.n := by
   show 672 + c.S ≤ grindStack c.S
   unfold grindStack
@@ -331,7 +331,7 @@ end
 /-- At `afterTls`: the state as at the entry, the direction flag clear, the template at the frame's
 offset 424 and the nonce's lane `4 p` (ghost 30), the thread's block (ghost 31), and the runtime and
 the pool after a call that only read them. -/
-def Pt [Kraken.Labels] (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def Pt [Host] (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   FsAt d.dmem (g 5) c.sponge ∧ d.df = false ∧
     BytesAt d.dmem (g 17 + BitVec.ofNat 64 424) (lanesBytes (tmplOf c.sponge)) ∧
     (g 30).toNat = posOf c.sponge ∧ g 31 = c.tb ∧ OldAt c d ∧
@@ -626,7 +626,7 @@ end
 /-! ## The first window's head -/
 
 section
-variable [Kraken.Labels] {c : Call} (he : Entry c)
+variable [Host] {c : Call} (he : Entry c)
 include he
 
 /-- **The thread's `IN_TASK` byte** is off the stack, none of the runtime's, and no outer memory. -/
@@ -720,7 +720,7 @@ end
 frame's offset 424 and the nonce's lane, `IN_TASK` region 3 (ghost 34), `1024 - n` windows left
 (ghost 32), the window's first batch `512 n` (ghost 33), no batch before it hit, and the runtime
 and the pool after calls that dispatch. -/
-def Pl [Kraken.Labels] (c : Call) (n : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def Pl [Host] (c : Call) (n : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   FsAt d.dmem (g 5) c.sponge ∧ d.df = false ∧
     BytesAt d.dmem (g 17 + BitVec.ofNat 64 424) (lanesBytes (tmplOf c.sponge)) ∧
     (g 30).toNat = posOf c.sponge ∧ g 34 = c.it ∧ n < 1024 ∧ g 32 = BitVec.ofNat 64 (1024 - n) ∧ g 33 = BitVec.ofNat 64 (512 * n) ∧
@@ -729,7 +729,7 @@ def Pl [Kraken.Labels] (c : Call) (n : Nat) (g : Nat → BitVec 64) (d : Machine
     OldAt c d ∧ ∃ σ' lines', DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] lines' c.m0 d
 
 /-- **At the window head** (`win`), `n` windows searched: `Pl`, `IN_TASK` clear. -/
-def Pw [Kraken.Labels] (c : Call) (n : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def Pw [Host] (c : Call) (n : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Pl c n g d ∧ WordAt d.dmem c.it 1 0
 
 /-- The window loop's ghosts from `afterTls`: `1024` windows, the first batch `0`, `IN_TASK`. -/

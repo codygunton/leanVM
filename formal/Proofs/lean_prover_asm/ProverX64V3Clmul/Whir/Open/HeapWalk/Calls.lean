@@ -19,7 +19,7 @@ open ProverX64V3Clmul.Whir.ChunkWalk (toNat_sub toNat_off apart_of)
 @[expose] public section
 
 /-- **A callee's effect**: it keeps the blocks `kp` and leaves `new'`; of the frame and of the live bytes it changes those of `W`. -/
-structure Eff [Kraken.Labels] (x : Fx) (kp new' : List (BitVec 64 × Nat)) (d d' : MachineData) (W : BitVec 64 → Prop) : Prop where
+structure Eff [Host] (x : Fx) (kp new' : List (BitVec 64 × Nat)) (d d' : MachineData) (W : BitVec 64 → Prop) : Prop where
   saved : ∀ r, calleeSaved r = true → d'.regs.get64 r = d.regs.get64 r
   hp : Hp x new' d'
   keep : ∀ c ∈ kp, c ∈ new'
@@ -140,8 +140,7 @@ theorem HAt.rspB (h : HAt x k A new P g st) {o : Nat} (hs : A.S.reg .rsp = some 
     BitVec.ofInt_natCast]
 
 section
-omit [Host]
-variable [Kraken.Labels] {d d' : MachineData} {Sg : Nat}
+variable {d d' : MachineData} {Sg : Nat}
 
 theorem Ok.low (hx : Ok x) (hr : rspOf d = rspOf x.m0 - BitVec.ofNat 64 x.F) (hS : Sg + x.F ≤ x.S) {q : BitVec 64} :
     (scratch d Sg q → scratch x.m0 x.S q ∧ ¬ x.Fr q) ∧ (scratchRet d Sg q → scratchRet x.m0 x.S q) := by
@@ -217,7 +216,7 @@ abbrev AliasOk (k : Nat) (B : Cut2) (g : Nat → BitVec 64) (d : MachineData) : 
   ∀ q ∈ B.aliases, q.1.eval (B.envAt k g d) = (B.envAt k g d).base q.2.1 + BitVec.ofInt 64 q.2.2
 
 /-- **`malloc`'s result**: null and nothing new, or a new block. -/
-@[expose] def Got (new new' : List (BitVec 64 × Nat)) (p : BitVec 64) (n : Nat) : Prop := (p = 0 ∧ new' = new) ∨ (p ≠ 0 ∧ MallocAligned n p ∧ new' = (p, n) :: new ∧ ∀ c ∈ new, c ≠ (p, n))
+@[expose] def Got (new new' : List (BitVec 64 × Nat)) (p : BitVec 64) (n : Nat) : Prop := (p = 0 ∧ new' = new ∧ Host.refuses) ∨ (p ≠ 0 ∧ MallocAligned n p ∧ new' = (p, n) :: new ∧ ∀ c ∈ new, c ≠ (p, n))
 
 omit [Host] in
 /-- A block that came is none of the others. -/
@@ -231,9 +230,8 @@ theorem live_cons_ne {σ : RtState} {d : DataMem} (h : LiveApart σ d) {c : BitV
   unfold Apart at h2
   omega
 
-omit [Host] in
 theorem Got.sub {new new' : List (BitVec 64 × Nat)} {p : BitVec 64} {n : Nat} (h : Got new new' p n) : ∀ c ∈ new, c ∈ new' := by
-  rcases h with ⟨-, rfl⟩ | ⟨-, -, rfl, -⟩
+  rcases h with ⟨-, rfl, -⟩ | ⟨-, -, rfl, -⟩
   · exact fun _ h ↦ h
   · exact fun _ h ↦ List.mem_cons_of_mem _ h
 
@@ -251,7 +249,7 @@ theorem HAt.malloc (h : HAt x k A new P g st) (hx : Ok x) {S : SState} (hm : Mat
     (by simpa only [List.all_eq_true, Bool.and_eq_true, List.contains_eq_mem, decide_eq_true_eq, Nat.ble_eq] using hok'.1.2)).1
   have hr := h.rsp hm hs
   obtain ⟨c1, c2⟩ := hx.callee hr hS hh hdf
-  refine h.call hx hm hpc (Qc := fun m m' ↦ (∃ σ', Allocated x.rt S0 σr σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false) (fun m hm ↦ (hlib σr m hm).mono fun _ h ↦ .inl h) ⟨c1, by omega, c2⟩ hi hok (kp := new) (fun _ h ↦ h) h.regs (W := fun _ ↦ False) (fun _ h ↦ h.elim)
+  refine h.call hx hm hpc (Qc := fun m m' ↦ (∃ σ', Allocated x.rt S0 σr σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat) Host.refuses) ∧ m'.df = false) (fun m hm ↦ (hlib σr m hm).mono fun _ h ↦ .inl h) ⟨c1, by omega, c2⟩ hi hok (kp := new) (fun _ h ↦ h) h.regs (W := fun _ ↦ False) (fun _ h ↦ h.elim)
     fun d2 hq ↦ ?_
   obtain ⟨⟨σ', ha⟩, hdf'⟩ := hq
   have ho := hh.malloc hx.st (by omega) ha fun q hq ↦ .inl (LibcWitness.scratch_scratchRet ((hx.low hr hS).1 hq).1)
@@ -260,7 +258,7 @@ theorem HAt.malloc (h : HAt x k A new P g st) (hx : Ok x) {S : SState} (hm : Mat
   rw [hn] at ho
   have key : ∃ new', Got new new' (reg d2 .rax) n ∧ Heap x.rt x.σ0 x.m0 x.St x.gv new' [] σ' d2 := by
     rcases ho with ⟨e, h⟩ | ⟨e, ha, h, -⟩
-    · exact ⟨new, .inl ⟨e, rfl⟩, h⟩
+    · exact ⟨new, .inl ⟨e, rfl, (hlc.resolve_right fun h ↦ h.1 e).2.2⟩, h⟩
     · refine ⟨_, .inr ⟨e, ha, rfl, fun y hy ↦ ?_⟩, h⟩
       have hl := (hlc.resolve_left fun h ↦ e h.1).2.2.2
       rw [hn] at hl

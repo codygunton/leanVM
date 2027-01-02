@@ -31,7 +31,7 @@ def BlockMem (S frameSize : Nat) (m0 : MachineData) (d : DataMem) : Prop :=
   SameOutside m0.dmem d (fun q => scratch m0 S q ∨ InFrameB m0 frameSize q)
 
 section
-variable [Kraken.Labels] {S frameSize bufOff : Nat} {kind : TableKind}
+variable [Host] {S frameSize bufOff : Nat} {kind : TableKind}
   {FrameAt : FillEnv → FillArgs → Nat → MachineData → Prop} {y : FillEnv} {a : FillArgs}
   {tb : List (BitVec 64 × Nat)} {t : Nat} {m0 : MachineData}
 
@@ -97,7 +97,7 @@ theorem tables_buf (h : FillBlockPre S frameSize bufOff kind FrameAt y a tb t m0
 end
 
 /-- **The `Once` word's test** (`testl`, `je`) on a built `TABLES`: it is `0`. -/
-theorem once_eval [Kraken.Labels] {env : Env} {r o : Nat}
+theorem once_eval [Host] {env : Env} {r o : Nat}
     (h : WordAt env.mem0 (env.base r + BitVec.ofNat 64 o) 4 0) :
     (SBool.cmp .eq .W32 (.bin .and .W32 (.load r o 4) (.load r o 4)) (.lit 0)).eval env = true := by
   simp only [SBool.eval, Sym.eval, BinOp.apply, CmpOp.apply,

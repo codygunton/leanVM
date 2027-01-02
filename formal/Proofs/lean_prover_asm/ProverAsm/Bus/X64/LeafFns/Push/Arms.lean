@@ -178,9 +178,8 @@ theorem coord_now (F : Fx (pm rt S σ m gv r0) inputs) (hin : ∀ d, (∀ p, inp
   obtain ⟨d', h1, h2⟩ := inputs_now hin (d := d.dmem) fun q hq hs ↦ same H (F.c q hq hs)
   exact TCoordAt.mono h1 _ _ h2
 
-omit [Host] in
 /-- A scalar of the base field, loaded. -/
-theorem load_K [Kraken.Labels] {env : Env} {rg o : Nat} {b : BitVec 64} {x : K} (hb : env.base rg = b) (h : BytesAt env.mem0 (off b o) x.toBytes) :
+theorem load_K {env : Env} {rg o : Nat} {b : BitVec 64} {x : K} (hb : env.base rg = b) (h : BytesAt env.mem0 (off b o) x.toBytes) :
     (Sym.load rg o 8).eval env = x.lane.toBitVec := by
   have hx : x.lane.toNat.toUInt64 = x.lane := UInt64.ofNat_toNat
   have hu : UsizeAt env.mem0 (off b o) x.lane.toNat := ⟨UInt64.toNat_lt _, by rw [hx]; exact h⟩

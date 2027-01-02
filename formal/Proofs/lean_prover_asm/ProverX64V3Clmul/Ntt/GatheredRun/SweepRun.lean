@@ -89,7 +89,7 @@ theorem regs_get {rs : List (Reg64 × Sym)} {S : SState} (ok : regsOk rs S = tru
   of_decide_eq_true (List.all_eq_true.mp ok (r, e) (List.mem_of_getElem? hi))
 
 /-- Words, from the values that a leaf wrote. -/
-theorem words_of [Kraken.Labels] {env : Env} {m0 : MachineData} {d : DataMem} {vs : List (Nat × Sym)}
+theorem words_of [Host] {env : Env} {m0 : MachineData} {d : DataMem} {vs : List (Nat × Sym)}
     {ws : List (Nat × BitVec 64)} (h : List.Forall₂ (fun v w => v.1 = w.1 ∧ v.2.eval env = w.2) vs ws) :
     (∀ v ∈ vs, WordAt d (fr m0 v.1) 8 (v.2.eval env).toNat) → Words m0 ws d := by
   induction h with
@@ -109,18 +109,18 @@ theorem GroupAt.congr {d : DataMem} {s : BitVec 64} {R : Nat} {G G' : Nat → Na
   rw [e (c / 8) (by omega) (8 * (c % 8) + j / 8) (by omega)]
 
 /-- A test that is negated. -/
-theorem not_ev [Kraken.Labels] {env : Env} {c : SBool} : (SBool.not c).eval env = true ↔ ¬ c.eval env = true := by
+theorem not_ev [Host] {env : Env} {c : SBool} : (SBool.not c).eval env = true ↔ ¬ c.eval env = true := by
   show (!c.eval env) = true ↔ _
   cases c.eval env <;> decide
 
 /-- A pointer to the frame. -/
-theorem ptr_ev [Kraken.Labels] {m0 : MachineData} {y : GJob} {d : MachineData} {ret : BitVec 64} (o : Nat) :
+theorem ptr_ev [Host] {m0 : MachineData} {y : GJob} {d : MachineData} {ret : BitVec 64} (o : Nat) :
     (Sym.ptr 0 (o : Int)).eval (envB m0 y d ret) = fr m0 o := by
   show fr m0 0 + BitVec.ofInt 64 (o : Int) = _
   rw [BitVec.ofInt_natCast, fr_base]
 
 /-- The next layer. -/
-theorem nextL_ev [Kraken.Labels] {env : Env} {r L : Nat} (h : (Sym.load 0 144 8).eval env = BitVec.ofNat 64 L) :
+theorem nextL_ev [Host] {env : Env} {r L : Nat} (h : (Sym.load 0 144 8).eval env = BitVec.ofNat 64 L) :
     (nextL r).eval env = BitVec.ofNat 64 (L + r) := by
   unfold nextL
   split
@@ -159,13 +159,13 @@ theorem InS.leaf (T : X.Turn N) {ws ws' vw : List (Nat × BitVec 64)} {G : Nat �
 
 omit [Host] in
 /-- Fewer words. -/
-theorem InS.sub [Kraken.Labels] {ws ws' : List (Nat × BitVec 64)} {G : Nat → Nat → K} {m : MachineData}
+theorem InS.sub [Host] {ws ws' : List (Nat × BitVec 64)} {G : Nat → Nat → K} {m : MachineData}
     (Q : X.InS ws G e0 m) (h : ∀ w ∈ ws', w ∈ ws) : X.InS ws' G e0 m :=
   ⟨Q.r15, Q.df, Q.mem, Q.words.sub h, Q.kept, Q.same, Q.group⟩
 
 omit [Host] in
 /-- Another form of the group. -/
-theorem InS.group' [Kraken.Labels] {ws : List (Nat × BitVec 64)} {G G' : Nat → Nat → K} {m : MachineData}
+theorem InS.group' [Host] {ws : List (Nat × BitVec 64)} {G G' : Nat → Nat → K} {m : MachineData}
     (Q : X.InS ws G e0 m) (h : ∀ i < X.y.rows, ∀ j < 64, G i j = G' i j) : X.InS ws G' e0 m :=
   ⟨Q.r15, Q.df, Q.mem, Q.words, Q.kept, Q.same, Q.group.congr h⟩
 

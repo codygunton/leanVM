@@ -23,7 +23,7 @@ open ProverAsm.Model.Segments ProverAsm.Model.Segments.SegMem
 @[expose] public section
 
 /-- **The room in a pass** with the stack `todo` and the links `rest` left, if the run needs it. -/
-def Fine [Kraken.Labels] {T : Type} (E : RunCfg) (s : SegMem T) (todo rest : List Nat) : Prop :=
+def Fine [Host] {T : Type} (E : RunCfg) (s : SegMem T) (todo rest : List Nat) : Prop :=
   AnyStop E ∨ RoomIn s 1 1 ∧ StackOk s todo ∧ ∀ p ∈ rest, p < s.seg.used ∧ p < 2 ^ 32
 
 end
@@ -50,7 +50,7 @@ theorem uses_clearLinks {T : Type} (s : SegMem T) (c : Nat) : Uses 0 0 s (s.clea
 
 namespace Fine
 
-variable [Kraken.Labels] {T : Type} {E : RunCfg} {s : SegMem T} {todo rest : List Nat} {p : Nat}
+variable [Host] {T : Type} {E : RunCfg} {s : SegMem T} {todo rest : List Nat} {p : Nat}
 
 /-- At the start: one cell on the stack. -/
 theorem start (h : Room E s 1 1) (hl : ∀ c, ∀ p ∈ s.seg.links c, p < 2 ^ 32) (c : Nat) : Fine E s [c] [] :=

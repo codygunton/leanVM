@@ -28,7 +28,7 @@ open LeanVM.Semantics (KeccakState LeanIsaProgram)
 @[expose] public section
 
 /-- **The two label regions past the dispatch**, `RawTable::NEW`'s template and `.LCPI475_0`: no byte of them is one that the run may write. -/
-def LabsRo [Kraken.Labels] (Z : BitVec 64 → Prop) (σz : RtState) (mz : MachineData) : Prop :=
+def LabsRo [Host] (Z : BitVec 64 → Prop) (σz : RtState) (mz : MachineData) : Prop :=
   ∀ q, InRange (addrOf anon15) 32 q ∨ InRange (addrOf lcpi0) 16 q → ¬ HeapByte Z σz mz q
 
 end

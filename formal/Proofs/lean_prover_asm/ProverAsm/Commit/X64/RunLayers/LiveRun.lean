@@ -150,7 +150,7 @@ theorem regs_saved {r : Nat} (hr : r = 1 ∨ r = 2 ∨ r = 3) :
   rcases hr with rfl | rfl | rfl <;> exact ⟨rfl, rfl, rfl⟩
 
 /-- The addresses above the frame. -/
-theorem up_okL [Kraken.Labels] (m0 : MachineData) {env : Env} (h0 : env.base 0 = fw m0 0) (h1 : env.base 1 = fw m0 224)
+theorem up_okL [Host] (m0 : MachineData) {env : Env} (h0 : env.base 0 = fw m0 0) (h1 : env.base 1 = fw m0 224)
     {l : List (Sym × Nat × Int)}
     (hl : AllOf (fun p : Sym × Nat × Int => p.1.eval env = env.base p.2.1 + BitVec.ofInt 64 p.2.2) l) :
     AllOf (fun p : Sym × Nat × Int => p.1.eval env = env.base p.2.1 + BitVec.ofInt 64 p.2.2) (upL ++ l) := by
@@ -306,14 +306,14 @@ theorem Ok.walkR (C : X.Ok N) (hk : NativeRustcX64.Placed code k) {i : Nat} {S :
 
 omit [Host] in
 /-- The state of a walk that reads no row. -/
-theorem matH [Kraken.Labels] {d : MachineData} {ret : BitVec 64} (hsp : rspOf d = fw X.m0 8)
+theorem matH [Host] {d : MachineData} {ret : BitVec 64} (hsp : rspOf d = fw X.m0 8)
     (h13 : reg d .r13 = fw X.m0 56) : Match (envW X.m0 d ret) sH d :=
   match_ofMachine_ro ⟨rfl, rfl, trivial⟩ ⟨hsp.trans (fw_base X.m0 8).symm, h13.trans (fw_base X.m0 56).symm, trivial⟩
     trivial trivial (up_okL X.m0 rfl rfl (l := []) trivial)
 
 omit [Host] in
 /-- The state of a walk that reads the row at `x`, the value of `a`. -/
-theorem matL [Kraken.Labels] {d : MachineData} {x : BitVec 64} {a : Sym} (hsp : rspOf d = fw X.m0 8)
+theorem matL [Host] {d : MachineData} {x : BitVec 64} {a : Sym} (hsp : rspOf d = fw X.m0 8)
     (h13 : reg d .r13 = fw X.m0 56) (hx : a.eval (envL X.m0 d 0 x) = x) :
     Match (envL X.m0 d 0 x) (initRo [1, 2] [224, 56, 8] [(.rsp, .ptr 0 8), (.r13, .ptr 0 56)] [] []
       (upL ++ [(a, 2, 0)])) d :=

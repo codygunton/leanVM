@@ -26,7 +26,7 @@ open RC
 
 omit [Host] in
 /-- `gC` keeps the ghosts `σ` and the results do not name. -/
-theorem gC_keepM [Kraken.Labels] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)}
+theorem gC_keepM [Host] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)}
     {resM : List (Nat × Nat × Nat)} {env : Env} {d2 : MachineData} {j : Nat}
     (hσ : σ.lookup j = none) (hres : (exOf res resM).contains j = false) :
     gC σ res resM env d2 j = env.vars j := by

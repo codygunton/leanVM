@@ -107,9 +107,9 @@ end
 def blocksW : Sym := .bin .shr .W64 (.bin .shl .W64 (.lit 1) (.var 25)) (.lit 9)
 
 section
-variable [Kraken.Labels] {env : Env} {n w B : Nat}
+variable [Host] {env : Env} {n w B : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem blocks_all : ∀ n < 60,
     BinOp.apply .shr .W64 (BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (BitVec.ofNat 64 n)) (BitVec.ofNat 64 9) =
       BitVec.ofNat 64 (2 ^ n / 512) ∧
@@ -125,7 +125,7 @@ theorem blocksW_eval (h : env.vars 25 = BitVec.ofNat 64 n) (hn : n < 60) :
     blocksW.eval env = BitVec.ofNat 64 (2 ^ n / 512) := by
   simp only [blocksW, Sym.eval, h]; exact (blocks_all n hn).1
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem blocks_lt (hn : n < 60) : 2 ^ n / 512 < 2 ^ 64 :=
   Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (Nat.pow_lt_pow_right (by decide) (by omega))
 

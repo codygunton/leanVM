@@ -78,7 +78,7 @@ theorem wakeSt_iff {F q : BitVec 64} {S : Nat} (h : 8 + S ≤ F.toNat) :
   omega
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The writes before `drain`'s call, from the dispatch's memory `d0`: the lock guard's slots, the
 pool's memory and the futex wake's stack with the return slot. -/
