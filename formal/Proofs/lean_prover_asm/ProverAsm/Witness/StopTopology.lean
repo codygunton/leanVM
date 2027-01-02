@@ -72,14 +72,14 @@ abbrev errorCode : List Directive := ProverX64V3Clmul.Isa.RawVecHandleError.code
 /-- The five functions behind `endLabels` are placed. -/
 structure EndsPlaced : Prop where
   error : ∃ k, Placed errorCode k
-  panic : ∃ k, Placed StopLib.panicCode k
+  panic : ∃ k, Placed ProverAsm.Witness.StopLib.panicCode k
   init : ∃ k, Placed Threads.attrInitCode k
   stack : ∃ k, Placed Threads.attrStackCode k
   destroy : ∃ k, Placed Threads.attrDestroyCode k
 
 /-- `F` has the entry label of none of the five functions, nor they its. -/
 @[expose] def apartEnds (F : List Directive) : Bool :=
-  [errorCode, StopLib.panicCode, Threads.attrInitCode, Threads.attrStackCode, Threads.attrDestroyCode].all (apart F)
+  [errorCode, ProverAsm.Witness.StopLib.panicCode, Threads.attrInitCode, Threads.attrStackCode, Threads.attrDestroyCode].all (apart F)
 
 private theorem off_instr {F G : List Directive} {k b : Nat} {l : Label} {i0 : Instr} (hF : Placed F k) (hG : Placed G b) (h : apart F G = true) (h0 : G[0]? = some (.label l)) (h1 : G[1]? = some (.instr i0)) :
     ∀ i < F.length, 0 < Host.layout.size (k + i) → Host.addrOf (k + i) ≠ Kraken.label! l := fun i hi hz ↦ by
@@ -117,7 +117,7 @@ theorem error_off (hE : EndsPlaced) : ∀ l ∈ ["pthread_attr_init", "pthread_a
 theorem chain_off (hE : EndsPlaced) {k0 k1 k2 k3 k4 : Nat} (hp : ChainPlaced k0 k1 k2 k3 k4) {r : BitVec 64} {d : DataMem} {st : MachineState} (h : Abort.In k0 k1 k2 k3 k4 r d st) : ¬ Ends st.pc := by
   obtain ⟨⟨⟨F, hF, k, hk, i, hi, hz, e⟩, hn⟩, -⟩ := h.at hp
   obtain ⟨-, ⟨kp, hpn⟩, ⟨_, h1⟩, ⟨_, h2⟩, ⟨_, h3⟩⟩ := hE
-  have ha : ∀ F ∈ chain, [StopLib.panicCode, Threads.attrInitCode, Threads.attrStackCode, Threads.attrDestroyCode].all (apart F) = true := by decide +kernel
+  have ha : ∀ F ∈ chain, [ProverAsm.Witness.StopLib.panicCode, Threads.attrInitCode, Threads.attrStackCode, Threads.attrDestroyCode].all (apart F) = true := by decide +kernel
   have ha := ha F hF
   simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at ha
   obtain ⟨a2, a3, a4, a5⟩ := ha
