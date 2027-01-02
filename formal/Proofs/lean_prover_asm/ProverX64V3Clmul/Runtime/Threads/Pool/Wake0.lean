@@ -121,7 +121,7 @@ theorem wake_succ {rt : Runtime} {off : BitVec 64} (hF : FutexCalls rt Call off)
           Call.own S.lib q ∨ Call.own g' q) ∧ SavedOff (fun q ↦ Call.own S.lib q ∨ Call.own g' q ∨ False) m m' ∧
           m'.df = false) (view t.st S.mem).data x.1)
         (.inl ⟨hl, (hiff _).2 ⟨hW.1, hW.2.1, hW.2.2.1, hW.2.2.2.1, hW.2.2.2.2.1, hW.2.2.2.2.2.1,
-          hW.2.2.2.2.2.2.1, fun g' st' hr es hes ↦
+          hW.2.2.2.2.2.2.1, fun g' st' hr _ es hes ↦
             ⟨hes, hr.1, hr.2.1, hr.2.2.1, ⟨hr.2.2.2.1.1, fun q hq ↦ hr.2.2.2.1.2 q fun h ↦ hq (.inr h)⟩,
               hr.2.2.2.2.2.1⟩⟩⟩)
     · exact absurd (hpc ▸ hsys) hnl

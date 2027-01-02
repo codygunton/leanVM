@@ -214,7 +214,7 @@ theorem lib_at {Rl Wl Rel : G → MachineData → BitVec 64 → Prop} {Pre : G �
     (hcall : ∀ g (s : MachineState), Lg g → s.pc = Kraken.label! l →
       (∀ q, Call.wr tb g s q → libWr rt (Wl g) s.data q) ∧
       (∀ Q, LibCallAt rt Call l (Rl g) (Wl g) (Rel g) (Pre g) (Post g) g s Q → Call.call tb g s Q) ∧
-      (Call.call tb g s (fun _ _ ↦ True) → ∃ g' st', ∀ Q, Call.call tb g s Q → Q g' st'))
+      (Call.call tb g s (fun _ _ ↦ True) → ∃ g' st', st'.data.fsBase = s.data.fsBase ∧ ∀ Q, Call.call tb g s Q → Q g' st'))
     (hspw : ∀ g (s : MachineState) g' st' o, s.pc = Kraken.label! l → ¬ Spawn tb g s g' st' o)
     (hok : ∀ g, Lg g → Call.ok g) (hown : ∀ g q, StkOf L i q → ¬ Call.own g q) (hRel : ∀ g m q, ¬ Rel g m q)
     (hkeep : ∀ g g' m m', Post g g' m m' → ∀ q, Call.own g q → Call.own g' q)
@@ -279,7 +279,7 @@ theorem libCall_at {Rl Wl Rel : G → MachineData → BitVec 64 → Prop} {Pre :
     (hcall : ∀ g (s : MachineState), Lg g → s.pc = Kraken.label! l →
       (∀ q, Call.wr tb g s q → libWr rt (Wl g) s.data q) ∧
       (∀ Q, LibCallAt rt Call l (Rl g) (Wl g) (Rel g) (Pre g) (Post g) g s Q → Call.call tb g s Q) ∧
-      (Call.call tb g s (fun _ _ ↦ True) → ∃ g' st', ∀ Q, Call.call tb g s Q → Q g' st'))
+      (Call.call tb g s (fun _ _ ↦ True) → ∃ g' st', st'.data.fsBase = s.data.fsBase ∧ ∀ Q, Call.call tb g s Q → Q g' st'))
     (hok : ∀ g, Lg g → Call.ok g) (hown : ∀ g q, StkOf L i q → ¬ Call.own g q)
     (hs : SiteOk L i rt b n o u) (hce : CallEnd k j b n o (Kraken.label! l) u st)
     (hRWo : ∀ g d, Lg g → R st.data.dmem d → ∀ q, Rl g (view st d).data q ∨ Wl g (view st d).data q →
@@ -367,7 +367,7 @@ theorem got_lib {Rl Wl Rel : G → MachineData → BitVec 64 → Prop} {Pre : G 
     (hcall : ∀ g (s : MachineState), Lg g → s.pc = Kraken.label! l →
       (∀ q, Call.wr tb g s q → libWr rt (Wl g) s.data q) ∧
       (∀ Q, LibCallAt rt Call l (Rl g) (Wl g) (Rel g) (Pre g) (Post g) g s Q → Call.call tb g s Q) ∧
-      (Call.call tb g s (fun _ _ ↦ True) → ∃ g' st', ∀ Q, Call.call tb g s Q → Q g' st'))
+      (Call.call tb g s (fun _ _ ↦ True) → ∃ g' st', st'.data.fsBase = s.data.fsBase ∧ ∀ Q, Call.call tb g s Q → Q g' st'))
     (hspw : ∀ g (s : MachineState) g' st' o, s.pc = Kraken.label! l → ¬ Spawn tb g s g' st' o)
     (hok : ∀ g, Lg g → Call.ok g) (hown : ∀ g q, StkOf L i q → ¬ Call.own g q) (hRel : ∀ g m q, ¬ Rel g m q)
     (hkeep : ∀ g g' m m', Post g g' m m' → ∀ q, Call.own g q → Call.own g' q) (hF : ∀ q, F q → ¬ StkOf L i q)
@@ -405,7 +405,7 @@ theorem start_cut {off : BitVec 64} {B : G → BitVec 64 → Nat → Prop} {K : 
     ∀ g (s : MachineState), Lg g → s.pc = Kraken.label! l →
       (∀ q, Call.wr tb g s q → libWr rt (Wl g) s.data q) ∧
       (∀ Q, LibCallAt rt Call l (Rl g) (Wl g) (Rel g) (Pre g) (Post g) g s Q → Call.call tb g s Q) ∧
-      (Call.call tb g s (fun _ _ ↦ True) → ∃ g' st', ∀ Q, Call.call tb g s Q → Q g' st') := fun g s _ hpc ↦
+      (Call.call tb g s (fun _ _ ↦ True) → ∃ g' st', st'.data.fsBase = s.data.fsBase ∧ ∀ Q, Call.call tb g s Q → Q g' st') := fun g s _ hpc ↦
   have h := hS tb g s ⟨l, hlm, hpc⟩
   ⟨fun q hq ↦ by rw [h.2.1] at hq; rw [hpc] at hq; exact hq.imp id (hWs g _ q), fun Q hQ ↦ (h.2.2.1 Q).2 (hin g s Q hQ),
     h.2.2.2⟩
@@ -425,7 +425,7 @@ theorem free_cut {A : AllocEntries} {off : BitVec 64} {B : G → BitVec 64 → N
           (∀ q, Call.own g q → Call.own g' q) ∧ (reg m .rdi ≠ 0 → ∀ n, B g (reg m .rdi) n →
             (∀ n', ¬ B g' (reg m .rdi) n') ∧ ∀ i < n, Call.own g' (reg m .rdi + BitVec.ofNat 64 i)))
         g s Q → Call.call tb g s Q) ∧
-      (Call.call tb g s (fun _ _ ↦ True) → ∃ g' st', ∀ Q, Call.call tb g s Q → Q g' st') := fun g s _ hpc ↦
+      (Call.call tb g s (fun _ _ ↦ True) → ∃ g' st', st'.data.fsBase = s.data.fsBase ∧ ∀ Q, Call.call tb g s Q → Q g' st') := fun g s _ hpc ↦
   have h := hAl.2.2 tb g s (.inr hpc)
   ⟨fun q hq ↦ by
     rw [h.2.1] at hq

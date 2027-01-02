@@ -38,7 +38,7 @@ theorem lib_atF {Bl : G → BitVec 64 → Nat → Prop} {Kl : G → Nat → Prop
       (∀ Q, LibCallAt rt Call l (Rl g) (Wl g) (Rel g) (Pre g) (Post g) g s Q ∧
           FatalEnd rt Call lib Bl Kl (Wl g) g s Q →
         Call.call tb g s Q) ∧
-      (Call.call tb g s (fun _ _ ↦ True) → ∃ g' st', ∀ Q, Call.call tb g s Q → Q g' st'))
+      (Call.call tb g s (fun _ _ ↦ True) → ∃ g' st', st'.data.fsBase = s.data.fsBase ∧ ∀ Q, Call.call tb g s Q → Q g' st'))
     (hspw : ∀ g (s : MachineState) g' st' o, s.pc = Kraken.label! l → ¬ Spawn tb g s g' st' o)
     (hok : ∀ g, Lg g → Call.ok g) (hown : ∀ g q, StkOf L i q → ¬ Call.own g q) (hRel : ∀ g m q, ¬ Rel g m q)
     (hkeep : ∀ g g' m m', Post g g' m m' → ∀ q, Call.own g q → Call.own g' q)

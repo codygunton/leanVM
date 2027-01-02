@@ -59,10 +59,27 @@ Not trusted, not used (`Run.lean`). The machine of a thread (`arch`):
   outside a lock, can tell the early landing apart. The case that matters is a `free` of a block in thread A, then a
   `malloc` of the same block in thread B. A's stores to the block before the `free` are plain entries of A's
   buffer, not `now`'s: the block was A's, not the library's, when A wrote it. B's `malloc` takes the block from the
-  library, and `gives` holds it back until no plain entry of A's is left on the block. On the machine, the arena's
-  lock drains them (a locked instruction of A's, at the `free` or when A's thread cache gives the chunk back to an
-  arena), and the thread cache never hands a block to another thread. A's streaming entries are not held back:
-  the code's `sfence` excludes them. The model has one order that x86 does not: an older buffered store of A's
+  library, and `gives` holds it back until no entry of A's is left on the block, plain or streaming, fenced or not.
+  On the machine every path by which A's freed chunk reaches another thread passes a LOCKED instruction of A's after
+  its stores, and a locked instruction is ordered after every earlier store, streaming ones included (Ex86, Fig. 2,
+  I10; AMD APM vol. 2, 7.1.3). In the pin (Debian's glibc `2.41-12+deb13u6`, read at upstream 2.41's lines, the
+  Debian patches assumed not to touch these paths):
+  (1) a free before the first spawn reaches another thread only through `pthread_create`, whose `lock xadd` on
+  `__nptl_nthreads` (`nptl/pthread_create.c:772`) and stack-cache lock come before the `clone` (in the model
+  `Step.spawn` asks the creator's buffer empty);
+  (2) `pthread_create` clears `SINGLE_THREAD_P` at its entry (`pthread_create.c:637-643`) and nothing sets it back,
+  so `free` takes its locked branches after it (`malloc/malloc.c:4623`, `4642`, `4661-4665`);
+  (3) `_int_free` takes the arena's mutex (`malloc.c:4665`: `lll_lock` is a `lock cmpxchg`, the unlock an `xchg`);
+  a fast bin's push is a conditional lock (`atomic-machine.h:89-101`, on the thread block's `multiple_threads`,
+  set for a worker before it runs and for thread 0 once its first `pthread_create` returns);
+  (4) the thread cache NEVER hands a block to another thread: a full cache sends the chunk down the locked paths, and
+  a cached chunk leaves only through the same thread's `tcache_get` or at the thread's exit (no pool thread ends);
+  (5) `munmap` of an mmapped chunk runs under the kernel's mmap write lock.
+  One window is left: inside thread 0's first `pthread_create` (`pthread_create.c:640-898`) a fast-bin free by
+  thread 0 would be an unlocked `cmpxchg`; none was found on its success path, and the pool makes its threads only
+  at its setup, before any job. This is a fact of glibc's allocator, not of C11 (7.22.3p2 alone gives no order for
+  streaming stores): another allocator must be read again (`TCB-runtime.md`, the C library's calls).
+  The model has one order that x86 does not: an older buffered store of A's
   to a byte can land after a later call's `now` entry on the same byte (after A's `free`, over the chunk's
   metadata; after a `free` that unmaps an mmapped chunk, it can show the byte mapped again). It is harmless for the
   same reasons: the byte is the library's, the program reads none (`LibOff`), the library reads `Sys.lib`, not the
@@ -74,10 +91,10 @@ Not trusted, not used (`Run.lean`). The machine of a thread (`arch`):
   through its VIEW, as the machine does by store forwarding. That no instruction of the program reads or writes a
   byte the library owns is the obligation `LibOff`, proved, not assumed.
 - **A region taken from the library** (bytes it owns before a step and not after: an allocation's block, all of the
-  old chunk it reuses) is taken only when no other thread's buffer still holds a plain (not streaming) entry on it
-  (`gives`): C11 7.22.3p2, a deallocation synchronizes with the allocation that returns the same memory, with the
-  allocator that the program is linked with trusted to meet it. Streaming entries are not held back: a pending one
-  may land on the new owner's block, and a proof excludes it by the code's `sfence`.
+  old chunk it reuses) is taken only when no other thread's buffer still holds an entry on it, plain or streaming
+  (`gives`): a deallocation synchronizes with the allocation that returns the same memory (C11 7.22.3p2), and the
+  allocator that the program is linked with, trusted, hands a chunk to another thread only after a locked instruction
+  of the freeing thread, which orders its streaming stores too (above).
 - A futex wait is `syscall` with RDI `202`, RDX `FUTEX_WAIT_PRIVATE` (128) or `FUTEX_WAIT_BITSET_PRIVATE` (137) and
   no time limit (R8 `0`); a wake is RDX `FUTEX_WAKE_PRIVATE` (129) of at least one. Shared (non-private) futex
   operations are not modeled: Linux keys them apart from private ones, and the pinned code uses none.
@@ -285,13 +302,14 @@ def AllocPc [Host] (A : AllocEntries) (pc : Int64) : Prop :=
 
 open Classical in
 /-- **A thread of the prover's process on x86-64**, with the C library's places `lib`, its calls `Call` (at the
-caller's thread pointer, on the library's state) and `pthread_create`'s contract `Spawn`. -/
+caller's thread pointer, on the library's state) and `pthread_create`'s contract `Spawn`. A library call, and a spawn
+for its creator, keep the caller's FS base, as `HostLib.fs` says of every answer of the sequential library. -/
 noncomputable def arch [Host] {G : Type} (lib : Int64 → Prop) (Call : LibCalls G)
     (Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop) :
     Arch MachineState DataMem Ent G where
   apply := Ent.apply
   pass := Ent.Pass
-  step tb g s P := (lib s.1.pc ∧ Call.call tb g (view s.1 s.2) fun g' st ↦
+  step tb g s P := (lib s.1.pc ∧ Call.call tb g (view s.1 s.2) fun g' st ↦ st.data.fsBase = s.1.data.fsBase →
       ∀ es, LibEntries s.2 st.data.dmem (fun q ↦ Call.wr tb g (view s.1 s.2) q ∨ Call.own g q ∨ Call.own g' q)
         (Call.fenced tb g (view s.1 s.2)) es → P g' (st, es)) ∨
     (¬ lib s.1.pc ∧ stepS Host.exe (view s.1 s.2) fun st _ ws ↦
@@ -306,9 +324,9 @@ noncomputable def arch [Host] {G : Type} (lib : Int64 → Prop) (Call : LibCalls
       1 ≤ low32 (reg l.data .rcx)
     then some (reg l.data .rsi) else none
   word m a := wordOf m a 4
-  spawn tb g s g' s' o := Spawn tb g (view s.1 s.2) g' s'.1 o ∧ s'.2 = s'.1.data.dmem
+  spawn tb g s g' s' o := Spawn tb g (view s.1 s.2) g' s'.1 o ∧ s'.2 = s'.1.data.dmem ∧ s'.1.data.fsBase = s.1.data.fsBase
   now l g e := decide (lib l.pc ∧ e.bytes ≠ [] ∧ ∀ x ∈ e.bytes, Call.own g x.1)
-  gives g g' e := e.nt = false ∧ ∃ x ∈ e.bytes, Call.own g x.1 ∧ ¬ Call.own g' x.1
+  gives g g' e := ∃ x ∈ e.bytes, Call.own g x.1 ∧ ¬ Call.own g' x.1
 
 /-! ## The calls of a worker's start and of the allocator -/
 
@@ -393,7 +411,7 @@ def ErrnoCalls [Host] {G : Type} (rt : Runtime) (C : LibCalls G) (off : BitVec 6
   ∀ tb g st, st.pc = Kraken.label! "__errno_location" →
     C.rd tb g st = libRd rt (fun _ _ ↦ False) st.data ∧ C.wr tb g st = libWr rt (fun _ _ ↦ False) st.data ∧
       (∀ P, C.call tb g st P ↔ ErrnoCallIn rt C off tb g st P) ∧
-      (C.call tb g st (fun _ _ ↦ True) → ∃ g' st', ∀ P, C.call tb g st P → P g' st')
+      (C.call tb g st (fun _ _ ↦ True) → ∃ g' st', st'.data.fsBase = st.data.fsBase ∧ ∀ P, C.call tb g st P → P g' st')
 
 /-- The caller's bytes that a futex call of `syscall` reads: the seventh argument, the 8 bytes above the return
 address (on the caller's stack), which `syscall` loads whether the call has one or not. The futex word is not among
@@ -459,11 +477,11 @@ def FutexCalls [Host] {G : Type} (rt : Runtime) (C : LibCalls G) (off : BitVec 6
     (FutexWakeArgs st.data →
       C.rd tb g st = libRd rt futexRd st.data ∧ C.wr tb g st = libWr rt (fun _ ↦ InRange (tb + off) 4) st.data ∧
         (∀ P, C.call tb g st P ↔ FutexWakeIn rt C off tb g st P) ∧
-        (C.call tb g st (fun _ _ ↦ True) → ∃ g' st', ∀ P, C.call tb g st P → P g' st')) ∧
+        (C.call tb g st (fun _ _ ↦ True) → ∃ g' st', st'.data.fsBase = st.data.fsBase ∧ ∀ P, C.call tb g st P → P g' st')) ∧
     (FutexWaitPre st.data →
       C.rd tb g st = libRd rt futexRd st.data ∧ C.wr tb g st = libWr rt (fun _ ↦ InRange (tb + off) 4) st.data ∧
         (∀ P, C.call tb g st P ↔ FutexWaitIn rt C off tb g st P) ∧
-        (C.call tb g st (fun _ _ ↦ True) → ∃ g' st', ∀ P, C.call tb g st P → P g' st'))
+        (C.call tb g st (fun _ _ ↦ True) → ∃ g' st', st'.data.fsBase = st.data.fsBase ∧ ∀ P, C.call tb g st P → P g' st'))
 
 /-- The live blocks `B` and keys `K` of the library's state `g` are those of `g'`, but the keys of `D`. -/
 def LiveKept {G : Type} (B : G → BitVec 64 → Nat → Prop) (K : G → Nat → Prop) (D : Nat → Prop) (g g' : G) : Prop :=
@@ -572,7 +590,7 @@ def StartCalls [Host] {G : Type} (rt : Runtime) (C : LibCalls G) (lib : Int64 �
   ∀ tb g st, StartPc st.pc →
     C.rd tb g st = libRd rt (startR st.pc) st.data ∧ C.wr tb g st = libWr rt (startW (tb + off) st.pc) st.data ∧
       (∀ P, C.call tb g st P ↔ StartCallIn rt C lib off tb B K g st P) ∧
-      (C.call tb g st (fun _ _ ↦ True) → ∃ g' st', ∀ P, C.call tb g st P → P g' st')
+      (C.call tb g st (fun _ _ ↦ True) → ∃ g' st', st'.data.fsBase = st.data.fsBase ∧ ∀ P, C.call tb g st P → P g' st')
 
 /-- The address `pc` is an entry of the allocator `A`: an allocation or `free`. -/
 def HeapPc [Host] (A : AllocEntries) (pc : Int64) : Prop := AllocPc A pc ∨ pc = Kraken.label! A.free
@@ -601,12 +619,13 @@ def heapW [Host] {G : Type} (A : AllocEntries) (B : G → BitVec 64 → Nat → 
 
 /-- **A block handed out**: the `n` bytes at `p`, live in `g'`, and live in `g` only as `realloc`'s old block
 (`Old`: glibc's `realloc` may grow or shrink a block in place and return its argument), the library's in `g` (or
-`Old`'s) and not in `g'`, data memory in `m'` that does not wrap. Its alignment is each call's. -/
+`Old`'s) and not in `g'`, data memory in `m'` that does not wrap, of fewer than `2 ^ 56` bytes (a live heap block
+is smaller than `2 ^ 56` bytes: user decision of 1 January 2027, `DECIDE.md`). Its alignment is each call's. -/
 def Handed {G : Type} (C : LibCalls G) (B : G → BitVec 64 → Nat → Prop) (Old : BitVec 64 → Prop) (g g' : G)
     (m' : MachineData) (p : BitVec 64) (n : Nat) : Prop :=
   B g' p n ∧ (∀ n', B g p n' → Old p) ∧
     (∀ i < n, (C.own g (p + BitVec.ofNat 64 i) ∨ Old (p + BitVec.ofNat 64 i)) ∧ ¬ C.own g' (p + BitVec.ofNat 64 i)) ∧
-    Mapped m'.dmem p n ∧ NoWrap p n
+    Mapped m'.dmem p n ∧ NoWrap p n ∧ n < 2 ^ 56
 
 /-- **The allocator's calls**, at the entries `A`, each one step of its C contract (`LibCallAt`) by the thread whose
 block is at `tb`, its `errno` word at `tb + off`, `B` the live blocks and `K` the live keys of the library's state;
@@ -673,30 +692,70 @@ def AllocCallIn [Host] {G : Type} (rt : Runtime) (A : AllocEntries) (C : LibCall
       Handed C B (fun _ ↦ False) g g' m' (BitVec.ofNat 64 (wordOf m'.dmem (reg m .rdi) 8)) (reg m .rdx).toNat ∧
         (BitVec.ofNat 64 (wordOf m'.dmem (reg m .rdi) 8)).toNat % (reg m .rsi).toNat = 0)) g st P
 
-/-- **The program's image, as the Host places it**: the bytes of each directive of `Host.exe` (its code and data),
-at the directive's address for its size. It is never larger than the image the loader maps, so `AllocCalls` with it
-cannot be false for that reason; every end statement and row instantiates `AllocCalls`' image with it, and the
-parameter stays only inside lemmas. (To become the checked layout's loaded segments, `.bss` included.) -/
+/-- **The program's image, as the Host places it**: the bytes of the host's sections (`Host.secs`, each at its address
+for its length) but those that start at an entry of the host's library (`Host.library.entry`). On the end theorems'
+host (`mkX64HostExt` of the certificate's pieces `Xs` and the library's sections `lib`) the sections are the pieces
+that have a byte: the prover's functions, the read-only tables, the GOT slots, each static of `.data` and `.bss` (its
+label and its bytes: `TOPOLOGY`, `POOL`, std's `DTORS` key and `ThreadId` counter among them), the paddings and the
+`__tls_get_addr` stub; and the library's one-byte placeholders, one at each of its entries, which the filter drops
+(they stand for the library's text, which no live block and no byte of the allocator's ever is). The directives that
+only fill a gap between two sections are in no section, so the gaps (where the heap, the threads' stacks and the
+library are) are not the image; `Host.secs_law` makes each section the bytes of directives of the program.
+
+At the recorded host (`ProverAsm/P03/HostImage.lean`) this is the image's 2322 pieces with a byte, below `0x1a6da8`
+(the end of `.bss`): no byte of a template of thread-locals (`.tdata` has no piece, `.tbss` no address of its own),
+and the piece `[0, 16)` of the thread-locals' `@TLSLD` labels, below any mapping, so no block and no owned byte is
+there. Each static the pool's threads use is a piece, so in the image, but the pool's statics are deliberately not
+in `Mine`, which leaves out `L.statics`. Every byte of it is a byte the library never owns in a state in order
+(`AllocCalls`' `Img`): the loaded segments, and the `[0, 16)` piece of the `@TLSLD` labels, below every mapping; every
+end statement and row instantiates `AllocCalls`' image with it, and the parameter stays only inside lemmas. -/
 def HostImage [Host] (q : BitVec 64) : Prop :=
-  ∃ k x, Host.exe.program[k]? = some x ∧ InRange (Host.exe.addrOf k).toBitVec x.size q
+  ∃ s ∈ Host.secs, ¬ Host.library.entry (Int64.ofNat s.1) ∧ InRange (BitVec.ofNat 64 s.1) s.2 q
 
 /-- **The allocator in the thread model** (trusted of the allocator that the program is linked with, whose entries
 are `A`: `glibcAlloc` at the current pin), a structure apart from `StartCalls` so that it can be dropped as a whole:
 a block's size is told by its address; in a state in order the library owns no byte of a live block and none of the
 program's own image `Img` (`HostImage` in every end statement and row): glibc's use of a chunk's last word as the next
-chunk's `prev_size` applies only to a FREE chunk; at each of its entries (`HeapPc A`) a call by any thread is
+chunk's `prev_size` applies only to a FREE chunk; and no live block has a byte of the image (glibc's blocks are in
+its heaps and its mappings, never in the file's segments; the blocks the process holds when a theorem's run starts
+included, which no other clause covers, the blocks handed out later having been the library's); at each of its
+entries (`HeapPc A`) a call by any thread is
 `AllocCallIn` on the thread's view and the library's state, reading `libRd` and writing `libWr` with the footprints
 `heapR` and `heapW` (the thread's `errno` word `off` from its block, as `ErrnoCalls`); and a call whose contract's
 premises hold returns. -/
 def AllocCalls [Host] {G : Type} (rt : Runtime) (A : AllocEntries) (C : LibCalls G) (off : BitVec 64)
     (B : G → BitVec 64 → Nat → Prop) (K : G → Nat → Prop) (Img : BitVec 64 → Prop) : Prop :=
   (∀ g p n n', B g p n → B g p n' → n = n') ∧
-  (∀ g, C.ok g → (∀ p n, B g p n → ∀ i < n, ¬ C.own g (p + BitVec.ofNat 64 i)) ∧ ∀ q, Img q → ¬ C.own g q) ∧
+  (∀ g, C.ok g → (∀ p n, B g p n → ∀ i < n, ¬ C.own g (p + BitVec.ofNat 64 i)) ∧ (∀ q, Img q → ¬ C.own g q) ∧
+    ∀ p n, B g p n → ∀ i < n, ¬ Img (p + BitVec.ofNat 64 i)) ∧
   ∀ tb g st, HeapPc A st.pc →
     C.rd tb g st = libRd rt (heapR A B g st.pc) st.data ∧
       C.wr tb g st = libWr rt (heapW A B g (tb + off) st.pc) st.data ∧
       (∀ P, C.call tb g st P ↔ AllocCallIn rt A C off tb B K g st P) ∧
-      (C.call tb g st (fun _ _ ↦ True) → ∃ g' st', ∀ P, C.call tb g st P → P g' st')
+      (C.call tb g st (fun _ _ ↦ True) → ∃ g' st', st'.data.fsBase = st.data.fsBase ∧ ∀ P, C.call tb g st P → P g' st')
+
+/-- **The library owns no byte of the image** in a state in order (`AllocCalls`' `Img`). -/
+theorem img_not_own [Host] {G : Type} {rt : Runtime} {A : AllocEntries} {C : LibCalls G} {off : BitVec 64}
+    {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop} {Img : BitVec 64 → Prop} (hA : AllocCalls rt A C off B K Img)
+    {g : G} (hok : C.ok g) {q : BitVec 64} (hq : Img q) : ¬ C.own g q :=
+  (hA.2.1 g hok).2.1 q hq
+
+/-- **No live block has a byte of the image** in a state in order (`AllocCalls`). -/
+theorem block_not_img [Host] {G : Type} {rt : Runtime} {A : AllocEntries} {C : LibCalls G} {off : BitVec 64}
+    {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop} {Img : BitVec 64 → Prop} (hA : AllocCalls rt A C off B K Img)
+    {g : G} (hok : C.ok g) {p : BitVec 64} {n : Nat} (hB : B g p n) {i : Nat} (hi : i < n) :
+    ¬ Img (p + BitVec.ofNat 64 i) :=
+  (hA.2.1 g hok).2.2 p n hB i hi
+
+/-- **The library hands out no byte of the image**: a block handed out from a state in order is the library's bytes
+there, or `Old`'s (`realloc`'s old block), so a byte of the image in it is `Old`'s. With `Old` empty (`malloc`,
+`calloc`, `posix_memalign`) the block has no byte of the image. -/
+theorem handed_img [Host] {G : Type} {rt : Runtime} {A : AllocEntries} {C : LibCalls G} {off : BitVec 64}
+    {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop} {Img : BitVec 64 → Prop} (hA : AllocCalls rt A C off B K Img)
+    {Old : BitVec 64 → Prop} {g g' : G} {m' : MachineData} {p : BitVec 64} {n : Nat} (hok : C.ok g)
+    (h : Handed C B Old g g' m' p n) {i : Nat} (hi : i < n) (hq : Img (p + BitVec.ofNat 64 i)) :
+    Old (p + BitVec.ofNat 64 i) :=
+  (h.2.2.1 i hi).1.resolve_left (img_not_own hA hok hq)
 
 /-! ## Every call: no byte of the caller's unmapped; the other functions; the library's text -/
 
@@ -914,7 +973,7 @@ theorem tls_own [Host] {G : Type} {lib : Int64 → Prop}
   have hiff := (hC tb g (view s.1 s.2) hpc).2.2
   obtain ⟨-, hc⟩ | ⟨hn, -⟩ := h.1
   · exact h.2 (fun _ s' ↦ reg s'.1.data .rax = tb + BitVec.ofNat 64 (wordOf s.2 (reg s.1.data .rdi + 8#64) 8))
-      (.inl ⟨hl, (hiff _).2 ⟨hpc, ((hiff _).1 hc).2.1, fun _ hr _ _ ↦ hr.2.2.1⟩⟩)
+      (.inl ⟨hl, (hiff _).2 ⟨hpc, ((hiff _).1 hc).2.1, fun _ hr _ _ _ ↦ hr.2.2.1⟩⟩)
   · exact absurd hl hn
 
 /-- **Two threads with two blocks get two addresses** from the same call. -/
