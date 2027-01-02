@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.Layer.Pass.Env
+public import ProverX64V3Clmul.KeccakGkr.Layer.Pass.Stored
 import ProverAsm.Heavy
 
 /-!
@@ -25,9 +26,30 @@ def qPtr (x : Cx) (a : BitVec 64) (t k : Nat) : BitVec 64 :=
 /-- Word `k` of an element. -/
 def eltW (e : F192) (k : Nat) : BitVec 64 := [e.c0, e.c1, e.c2].getD k 0
 
+/-- Whether `group` is `1`, as the code computes `1 % group`. -/
+def oneT : Sym := .bin .merge .W8 (.lit 0) (.ite (.not (.cmp .eq .W64 (.reg .rcx) (.lit 1))) (.lit 1) (.lit 0))
+def one48T : Sym := .ite (.not (.cmp .eq .W64 (.reg .rcx) (.lit 1))) (.lit 4800) (.lit 0)
+
 end
 
 public section
+
+section
+variable [Kraken.Labels] {E : Env} {g : Nat}
+
+theorem one_val (h : ((Sym.reg .rcx).eval E).toNat = g) (h0 : 0 < g) : (oneT.eval E).toNat = 1 % g ∧ (one48T.eval E).toNat = 4800 * (1 % g) := by
+  have c : (SBool.not (.cmp .eq .W64 (.reg .rcx) (.lit 1))).eval E = !decide (g = 1) := by rw [cv_not, cv_eq, h, tn_lit]
+  have e : ∀ n : Nat, (Sym.ite (.not (.cmp .eq .W64 (.reg .rcx) (.lit 1))) (.lit n) (.lit 0)).eval E = if g = 1 then 0#64 else BitVec.ofNat 64 n := fun n ↦ by
+    rw [Sym.eval, c]
+    by_cases h1 : g = 1 <;> simp [h1, Sym.eval]
+  have e1 : (oneT.eval E).toNat = (BinOp.apply .merge .W8 (BitVec.ofNat 64 0) (if g = 1 then 0#64 else BitVec.ofNat 64 1)).toNat := by
+    rw [← e 1]; rfl
+  rw [e1, show one48T.eval E = _ from e 4800]
+  by_cases h1 : g = 1
+  · subst h1; decide
+  · rw [Nat.mod_eq_of_lt (by omega : 1 < g), ite_eq_right h1, ite_eq_right h1]; decide
+
+end
 
 /-- **A row that is in the buffer passes the slice's check.** -/
 theorem slice_ok {i e : Nat} (h : i < e) (he : e ≤ 4) :

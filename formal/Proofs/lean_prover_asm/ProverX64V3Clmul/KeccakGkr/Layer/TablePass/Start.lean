@@ -29,6 +29,7 @@ structure TOk [Kraken.Labels] (x : Cx) (P : PassModel) (W : TableModel) (T : Tab
   hM : x.M = W.pass P
   hR : x.WRd = TableRd x.E T W
   hF : x.F = 1416
+  hB : x.B = (x.V &&& BitVec.ofNat 64 18446744073709551584) - BitVec.ofNat 64 1416
   al : x.B.toNat % 32 = 24
   rounds : P.segments ≤ W.rounds.length
   even : 2 ∣ P.live ∧ 2 ∣ P.group
@@ -39,7 +40,7 @@ def Cx.fp (x : Cx) : BitVec 64 := x.V + 40#64
 
 /-- The locals' words that the whole task loop keeps, at the task `t`. -/
 def lLoop (x : Cx) (a : BitVec 64) (t : Nat) : List (Nat × BitVec 64) :=
-  [(8, BitVec.ofNat 64 (4800 * x.M.group)), (16, a), (32, BitVec.ofNat 64 t), (40, x.E.fold), (48, BitVec.ofNat 64 x.c.stop), (104, sumsAddr x.L x.c.worker), (112, x.E.tasksP)]
+  [(32, BitVec.ofNat 64 t), (8, BitVec.ofNat 64 (4800 * x.M.group)), (16, a), (40, x.E.fold), (48, BitVec.ofNat 64 x.c.stop), (104, sumsAddr x.L x.c.worker), (112, x.E.tasksP)]
 
 /-- A place in the body: the frame's registers, and the memory with the words `l`, for the task `t`. -/
 structure At [Kraken.Labels] (x : Cx) (a : BitVec 64) (l : List (Nat × BitVec 64)) (v : Fin 8 → ℕ → ℕ) (t : Nat) (m : MachineData) : Prop where

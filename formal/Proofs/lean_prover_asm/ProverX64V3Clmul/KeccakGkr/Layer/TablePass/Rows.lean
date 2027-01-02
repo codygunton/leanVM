@@ -38,12 +38,16 @@ structure MapDone [Kraken.Labels] (x : Cx) (T : TableEnv) (a : BitVec 64) (v : F
   r12 : reg m .r12 = a + BitVec.ofNat 64 (76800 * (g + 1))
   r14 : reg m .r14 = BitVec.ofNat 64 (g + 1)
 
-/-- **The task's rows in the buffer** (478). -/
-structure QuadSt [Kraken.Labels] (x : Cx) (T : TableEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t : Nat) (m : MachineData) : Prop extends At x a (lBlk x T a t) v t m where
+/-- **The task's rows in the buffer.** -/
+structure RowsSt [Kraken.Labels] (x : Cx) (T : TableEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t : Nat) (m : MachineData) : Prop extends At x a (lBlk x T a t) v t m where
   buf : BufRows x a t (x.M.n t) m.dmem
   rbx : reg m .rbx = x.E.fold
-  rcx : reg m .rcx = BitVec.ofNat 64 x.M.group
+  r14 : reg m .r14 = BitVec.ofNat 64 t
   r15 : reg m .r15 = BitVec.ofNat 64 (x.M.seg t)
+
+/-- **Before the quad's rows are picked** (478). -/
+structure QuadSt [Kraken.Labels] (x : Cx) (T : TableEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t : Nat) (m : MachineData) : Prop extends RowsSt x T a v t m where
+  rcx : reg m .rcx = BitVec.ofNat 64 x.M.group
 
 end
 
@@ -304,7 +308,8 @@ theorem turn_go (hx : TOk x P W T slots dst) (hb : Buf x bs a) (hp : Placed Prov
     have e1 : reg s.data .rbx = _ := (k1.regs .rbx (.load 0 40 8) (by decide +kernel)).trans l40
     have e2 : reg s.data .r15 = _ := (k1.regs .r15 (.load 0 152 8) (by decide +kernel)).trans l152
     have e3 : reg s.data .rcx = _ := (k1.regs .rcx (.load 1 0 8) (by decide +kernel)).trans lg
-    exact ⟨hn, k3, A, B, e1, e3, e2⟩
+    have e4 : reg s.data .r14 = _ := (k1.regs .r14 (.load 0 32 8) (by decide +kernel)).trans (l (y := BitVec.ofNat 64 t) (by simp [lBlk, lLoop]))
+    exact ⟨hn, k3, ⟨A, B, e1, e4, e2⟩, e3⟩
 
 /-- **The blocks of a task.** -/
 theorem blocks_go (hx : TOk x P W T slots dst) (hb : Buf x bs a) (hp : Placed ProverSumsClosure1.code k) (ht : t < x.c.stop) : ∀ (n g : Nat), 2 * (g + n + 1) = x.M.n t →

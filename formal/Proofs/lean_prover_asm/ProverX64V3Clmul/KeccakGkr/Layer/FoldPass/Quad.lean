@@ -39,10 +39,6 @@ structure Picked [Kraken.Labels] (x : Cx) (P : PassModel) (W : FoldModel) (T : F
 /-- The registers of `Picked`. -/
 def pickRegs (i : Nat) : List Reg64 := [.rbp, .r13, .r14, .r15, .rbx, .rcx, .r8, .rsi, .rdi] ++ [Reg64.r9, .r10, .r11].take i
 
-/-- Whether `group` is `1`, as the code computes `1 % group`. -/
-def oneT : Sym := .bin .merge .W8 (.lit 0) (.ite (.not (.cmp .eq .W64 (.reg .rcx) (.lit 1))) (.lit 1) (.lit 0))
-def one48T : Sym := .ite (.not (.cmp .eq .W64 (.reg .rcx) (.lit 1))) (.lit 4800) (.lit 0)
-
 end
 
 sym_walk w838 := run code jt cuts 838 s838
@@ -76,24 +72,6 @@ theorem FOk.pad [Kraken.Labels] (hx : FOk x P W T slots dst) (ht : t < x.c.stop)
   have h2 : 4800 * x.M.segments ≤ x.E.nPads := hx.inp.lens.1
   have h3 : WordAt x.e (x.E.write + BitVec.ofNat 64 (8 * 6)) 8 x.E.nPads := hx.inv.1 6 (by decide)
   exact ⟨by omega, by rw [← h3.2]; exact wordOf_lt_pow _ _ 8⟩
-
-section
-variable [Kraken.Labels] {E : Env} {g : Nat}
-
-omit [Host] in
-theorem one_val (h : ((Sym.reg .rcx).eval E).toNat = g) (h0 : 0 < g) : (oneT.eval E).toNat = 1 % g ∧ (one48T.eval E).toNat = 4800 * (1 % g) := by
-  have c : (SBool.not (.cmp .eq .W64 (.reg .rcx) (.lit 1))).eval E = !decide (g = 1) := by rw [cv_not, cv_eq, h, tn_lit]
-  have e : ∀ n : Nat, (Sym.ite (.not (.cmp .eq .W64 (.reg .rcx) (.lit 1))) (.lit n) (.lit 0)).eval E = if g = 1 then 0#64 else BitVec.ofNat 64 n := fun n ↦ by
-    rw [Sym.eval, c]
-    by_cases h1 : g = 1 <;> simp [h1, Sym.eval]
-  have e1 : (oneT.eval E).toNat = (BinOp.apply .merge .W8 (BitVec.ofNat 64 0) (if g = 1 then 0#64 else BitVec.ofNat 64 1)).toNat := by
-    rw [← e 1]; rfl
-  rw [e1, show one48T.eval E = _ from e 4800]
-  by_cases h1 : g = 1
-  · subst h1; decide
-  · rw [Nat.mod_eq_of_lt (by omega : 1 < g), ite_eq_right h1, ite_eq_right h1]; decide
-
-end
 
 /-- **A remainder**: 32 bits wide, of `c` by `group`. -/
 theorem rem_go (hx : FOk x P W T slots dst) (hp : Placed code k) (ht : t < x.c.stop) (hi : i ≤ 3) {j : Nat} (hc : ProverSumsClosure12.code[j]? = some (divDir .W32 .rcx)) {c : Nat}
