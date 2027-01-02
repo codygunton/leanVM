@@ -93,7 +93,7 @@ def rootOf (D : Nat) (P : Array E) : E := ((treeLayers D P).getD D #[]).getD 0 0
 /-- **The entry of `prove_products_with`**: its precondition; the push and the pull tree have one root, which the code asserts; the numbers by which no size overflows; and the jobs'
 vtables are none of the bytes that a dispatch reads from the pool or that the pool's threads write (`vtablesOff`), so they stay across each dispatch, during which a worker can start;
 and so are its constants: off the scratches, the dispatcher's `IN_TASK` and the GOT slots. `runs`: each run of ones that a tree lists ends in the tree. Without it a layer could list so many
-runs that a `Vec` of them has no size, which is a panic. -/
+runs that a `Vec` of them has no size, which is a panic. `small`: a tree has at most `2 ^ 56` leaves. Without it a level that is filled up with ones could need a `Vec` of no size, which is a panic too. -/
 structure ProductsCall [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (g : ProductsArgs) (m : MachineData) : Prop where
   pre : ProductsPre rt S σ T pool wp cell sc g m
   tbs : sc.tbs 0 = tb
@@ -105,6 +105,7 @@ structure ProductsCall [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (
   runs : ∀ t, ∀ r ∈ (g.leaves t).ones, r.2 ≤ 2 ^ g.D
   constants : ScratchPre T sc (tableRegions productsRodata ++ tlsIndexRegions [addrOf workerIdTlsIndexLabel]) ∧ ¬ InRegions (tableRegions productsRodata) (tb + addrOf inTaskDtpoffLabel) ∧
     ∀ r ∈ tableRegions productsRodata, GotApart r.1 r.2
+  small : g.D ≤ 56
 
 /-! ## The rows -/
 
