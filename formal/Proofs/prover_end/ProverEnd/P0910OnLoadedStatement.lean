@@ -51,11 +51,11 @@ open ProverEnd
 
 /-- The text of `prove_build_on_loaded_on`, the one statement of `P09OnLoaded` and `P10OnLoaded`.
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
-def BuildOnLoaded : Prop :=
+def BuildOnLoaded {Lb Rf tp} : Prop :=
   ∀ {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     -- Checks on the layout and the file. `_hmask`: the value of the path's constant.
     (hX : lay.structuralOkExt spec X = true) (_hok : proverFileOk spec lay X bs = true) (_hmask : pathMaskFileOk spec lay X bs = true),
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∃ kp cd k ks ke, RunPlaces kp cd k ks ke ∧ ∀ {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw : Nat} {M : BitVec 64 → Prop}
       {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type}
       {C₀ : Callees (EntryTypes RunTrace Block)} {ex : Execution x.prog} {md : SegRun.Top.SegMode} {r : Nat → MachineState}

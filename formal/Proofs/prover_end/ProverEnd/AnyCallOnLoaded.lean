@@ -64,10 +64,10 @@ end
 /-- **One call of Prove with any valid input, in a process that loaded a checked file**, first or later.
 `LibDf`: `bcmp` and the two setups return with the direction flag clear. An assumption on the process.
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
-theorem prove_any_call_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
+theorem prove_any_call_on_loaded {Lb Rf tp} {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     -- Checks on the layout and the file.
     (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∃ kp cd k ks ke, RunPlaces kp cd k ks ke ∧ ∀ {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw : Nat} {M : BitVec 64 → Prop}
       {t : Option ProverX64V3Clmul.Hints.GPowHdr}
       -- The call starts at Prove's place.
@@ -87,7 +87,7 @@ theorem prove_any_call_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : L
       (_hv : ProverAsm.Statement.ValidInput x) (_hrate : x.rho < 2 ^ 32),
       Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
         CallEnd Unit b tb off cd (b.rt.budget + 5896) k ks ke M t x (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ := by
-  let : Host := mkX64HostExt spec lay X hX
+  let : Host := mkX64HostExt spec lay X hX Lb Rf tp
   obtain ⟨kp, cd, k, ks, ke, hW⟩ := runPlaces (listPlaced_of_file hX hok)
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
   intro b x R tb cell off Sw M t hk hld hrule P C hMx hRC hdk hge hS hSw hrk hv hrate
@@ -96,10 +96,10 @@ theorem prove_any_call_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : L
 /-- **The first call of Prove in a process that loaded a checked file, with any valid input.**
 `LibDf`: `bcmp` and the two setups return with the direction flag clear. An assumption on the process.
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
-theorem prove_any_call_on_loaded_first {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
+theorem prove_any_call_on_loaded_first {Lb Rf tp} {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     -- Checks on the layout and the file.
     (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∃ kp cd k ks ke, RunPlaces kp cd k ks ke ∧ ∀ {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb : BitVec 64} {off Sw : Nat}
       -- The call starts at Prove's place.
       (_hk : b.k = kp)
@@ -118,7 +118,7 @@ theorem prove_any_call_on_loaded_first {spec : X64ElfSpec} {lay : X64ElfLayout} 
       (_hv : ProverAsm.Statement.ValidInput x) (_hrate : x.rho < 2 ^ 32),
       Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
         CallEnd Unit b tb off cd (b.rt.budget + 5896) k ks ke (OwnThread tb (tb + addrOf workerIdDtpoffLabel) off) none x (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ := by
-  let : Host := mkX64HostExt spec lay X hX
+  let : Host := mkX64HostExt spec lay X hX Lb Rf tp
   obtain ⟨kp, cd, k, ks, ke, hW⟩ := runPlaces (listPlaced_of_file hX hok)
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
   intro b x R tb off Sw hk hld P hF hrule hP I hRC hdk hge hS hSw hrk hv hrate
@@ -128,10 +128,10 @@ theorem prove_any_call_on_loaded_first {spec : X64ElfSpec} {lay : X64ElfLayout} 
 Limit: the contract of the random keys (`RandomStateMasked`) is a premise. It excludes a refused request for random bytes.
 `LibDf`: `bcmp` and the two setups return with the direction flag clear. An assumption on the process.
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
-theorem prove_any_call_closed_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
+theorem prove_any_call_closed_on_loaded {Lb Rf tp} {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     -- Checks on the layout and the file.
     (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∃ kp cd k ks ke, RunPlaces kp cd k ks ke ∧ ∀ {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw : Nat} {M : BitVec 64 → Prop}
       {t : Option ProverX64V3Clmul.Hints.GPowHdr}
       -- The call starts at Prove's place.
@@ -151,7 +151,7 @@ theorem prove_any_call_closed_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout}
       (_hv : ProverAsm.Statement.ValidInput x) (_hrate : x.rho < 2 ^ 32),
       Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
         CallEndClosed Unit b tb off cd (b.rt.budget + 5896) k ks ke M t x (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ := by
-  let : Host := mkX64HostExt spec lay X hX
+  let : Host := mkX64HostExt spec lay X hX Lb Rf tp
   obtain ⟨kp, cd, k, ks, ke, hW⟩ := runPlaces (listPlaced_of_file hX hok)
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
   intro b x R tb cell off Sw M t hk hld hrule P C hMx hRC hdk hge hS hSw hrk hv hrate
@@ -161,10 +161,10 @@ theorem prove_any_call_closed_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout}
 Limit: the contract of the random keys (`RandomStateMasked`) is a premise. It excludes a refused request for random bytes.
 `LibDf`: `bcmp` and the two setups return with the direction flag clear. An assumption on the process.
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
-theorem prove_any_call_closed_on_loaded_first {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
+theorem prove_any_call_closed_on_loaded_first {Lb Rf tp} {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     -- Checks on the layout and the file.
     (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∃ kp cd k ks ke, RunPlaces kp cd k ks ke ∧ ∀ {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb : BitVec 64} {off Sw : Nat}
       -- The call starts at Prove's place.
       (_hk : b.k = kp)
@@ -183,7 +183,7 @@ theorem prove_any_call_closed_on_loaded_first {spec : X64ElfSpec} {lay : X64ElfL
       (_hv : ProverAsm.Statement.ValidInput x) (_hrate : x.rho < 2 ^ 32),
       Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
         CallEndClosed Unit b tb off cd (b.rt.budget + 5896) k ks ke (OwnThread tb (tb + addrOf workerIdDtpoffLabel) off) none x (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ := by
-  let : Host := mkX64HostExt spec lay X hX
+  let : Host := mkX64HostExt spec lay X hX Lb Rf tp
   obtain ⟨kp, cd, k, ks, ke, hW⟩ := runPlaces (listPlaced_of_file hX hok)
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
   intro b x R tb off Sw hk hld P hF hrule hP I hRC hdk hge hS hSw hrk hv hrate

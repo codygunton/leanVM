@@ -56,13 +56,14 @@ omits() {
   grep -qF "$2" "$tmp/out" || { cat "$tmp/out" >&2; fail "$3 fails on $1 for another reason"; }
   tree
 }
-# `without FN`: FN is not in the copy's `more`.
+# `without FN`: FN is not in the copy's `more`, nor in its `aside`, which stays the end of `more` and not empty.
 without() {
   python3 -I - "$tmp/formal/Bridge/rustc_prover/ingest/inventory.json" "$1" <<'PY'
 import json, sys
 path, name = sys.argv[1:]
 config = json.load(open(path))
 config["more"].remove(name)
+config["aside"] = [f for f in config["aside"] if f != name] or config["more"][-1:]
 json.dump(config, open(path, "w"))
 PY
 }

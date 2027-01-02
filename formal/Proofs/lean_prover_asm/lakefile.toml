@@ -963,4 +963,4 @@ globs = ["ProverAsm.P03.Text", "ProverAsm.P03.Record", "ProverAsm.P03.Loaded", "
 [[lean_lib]]
 name = "ProverAsmP03"
 roots = []
-globs = ["ProverAsm.P03.Cert", "ProverAsm.P03.FixedCert", "ProverAsm.P03.TlsLd", "ProverAsm.P03Rec.+"]
+globs = ["ProverAsm.P03.Cert", "ProverAsm.P03.FixedCert", "ProverAsm.P03.TlsLd", "ProverAsm.P03.HostImage", "ProverAsm.P03Rec.+"]

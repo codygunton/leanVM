@@ -101,8 +101,8 @@ theorem c601_joint : ∃ (_ : Host) (K : WalkMem.MemWalkKit) (rt : Runtime) (S :
       ClaimTable F S0 R W Z m0 m0.dmem ∧ NativeRustcX64.Placed SegmentsSegment.code k ∧ NativeRustcX64.Placed TraceRowSetRowSet.code kD ∧
         SegWalk.CalleeCode ∧ DlogPlaced ∧ rt.budget + 6128 ≤ T := by
   obtain ⟨_, k, ks, ke, km, Sw, σ, x, program, bl, tb, off, S0, H, m0, m1, y, es, t0, j0, T, E, ⟨f1, f2, f3, f4⟩, -, -, -, hpre, hheap, hrsp, hT⟩ := once_ready
-  obtain ⟨_, t, j, r, tab, -, -, h⟩ := seg_call_built E.once E.seg E.walk E.noLib E.thread E.start E.loaded E.made E.valid hpre hheap hrsp hT f1 f2 f3 f4 false
-  obtain ⟨_, t', j', r', tab', -, -, h'⟩ := seg_call_built E.once E.seg E.walk E.noLib E.thread E.start E.loaded E.made E.valid hpre hheap hrsp hT f1 f2 f3 f4 true
+  obtain ⟨_, t, j, r, tab, -, -, -, h⟩ := seg_call_built E.once E.seg E.walk E.noLib E.thread E.start E.loaded E.made E.valid hpre hheap hrsp hT f1 f2 f3 f4 false
+  obtain ⟨_, t', j', r', tab', -, -, -, h'⟩ := seg_call_built E.once E.seg E.walk E.noLib E.thread E.start E.loaded E.made E.valid hpre hheap hrsp hT f1 f2 f3 f4 true
   obtain ⟨-, -, pb, bl1, -, -, -, -, hP⟩ := h
   obtain ⟨-, -, pb', bl1', -, -, -, hP', -⟩ := h'
   obtain ⟨⟨k1, h1⟩, ⟨k2, h2⟩, C, D, -⟩ := workerPlaced_of_codes E.segCode E.extra (E.loaded.align (by decide +kernel))

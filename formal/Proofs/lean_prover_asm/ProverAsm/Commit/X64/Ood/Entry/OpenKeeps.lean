@@ -36,7 +36,8 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host]
+section
+variable [Kraken.Labels]
 
 /-- **The byte `q` is off all that a stage may write by its contract** but the runtime's memory and the scratches, by
 addresses at the commitment's start `m0`: off the `S` bytes of stack below the frame and the return slot, and off what a
@@ -71,6 +72,9 @@ structure OpenKeeps (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp 
     (OpenOff S σ0 T pool wp cell sc m0 q ∧ ∀ i < T, ¬ InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q) ∧
       ((m.dmem.get? q).isSome ∧ ¬ σ.own q ∧ ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q) ∧ m.dmem.get? q = d.get? q
 
+end
+
+variable [Host]
 variable {rt : Runtime} {S S1 : Nat} {σ0 σ σ' : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {m0 m m' : MachineData} {d : DataMem} {bs os os' freed : List (BitVec 64 × Nat)}
   {lines lines' : Nat → BitVec 64 × Nat} {W : BitVec 64 → Prop}

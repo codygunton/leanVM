@@ -99,7 +99,7 @@ theorem tlsLd_entry {lib : List (FlatSec Instr ConstExpr)} {Lb Rf tp} (hX : (lay
       ∃ off, ScratchDtpoff off ∧ TlsLdFacts proveImageAll σ 0 off elfWord S' m := by
   let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hX Lb Rf tp
   intro tb N M hm h1 h2 hsz ht ho hl hsc
-  have hadr' := own_host hX
+  have hadr' := own_host (Lb := Lb) (Rf := Rf) (tp := tp) hX
   have hadr : ∀ l a, lk (labelKey l) = some a → addrOf l = BitVec.ofNat 64 a := fun l a h ↦
     addr_ofNat hadr' ((_root_.Cert.address l).trans h)
   obtain ⟨hL, -, hB, htb, hne, -, -⟩ := loaded_model (parse_file rfl) h N M

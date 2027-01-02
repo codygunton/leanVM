@@ -75,10 +75,10 @@ theorem CallRest.legal [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Sta
 /-- **`leanvm_prover_prove` from its entry to the cuts of `prove_execution`'s build**, or to one of the other ends of `PublishedEnd`, in a process that loaded a checked file.
 `LibDf`: `bcmp` and the two setups return with the direction flag clear. An assumption on the process.
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
-theorem prove_published_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
+theorem prove_published_on_loaded {Lb Rf tp} {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     -- Checks on the layout and the file.
     (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true) :
-    letI : Host := mkX64HostExt spec lay X hX
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∀ {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw cd : Nat} {M : BitVec 64 → Prop}
       {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)} {ex : Execution x.prog}
       -- Open on the file: the two places of code that the run names.
@@ -97,7 +97,7 @@ theorem prove_published_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : 
       -- The input, and the statement's executor halts on it.
       (_hv : ProverAsm.Statement.ValidInput x) (_hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex),
       Eventually (step1 Host.exe) (PublishedEnd C₀ b tb cell off cd (b.rt.budget + 5896) (callMem tb M t) x (replayFactsOf hex)) ⟨b.m0, Host.addrOf b.k⟩ := by
-  let : Host := mkX64HostExt spec lay X hX
+  let : Host := mkX64HostExt spec lay X hX Lb Rf tp
   intro b x R tb cell off Sw cd M t Block C₀ ex hp hcd hld hrule P C hMx hRC hdk hge hS hSw hrk hv hρ hex
   obtain ⟨f1, m1, f2, m2⟩ := proverFile_facts hX hok hld
   obtain ⟨h1, h2⟩ := objects_of_process m2 P

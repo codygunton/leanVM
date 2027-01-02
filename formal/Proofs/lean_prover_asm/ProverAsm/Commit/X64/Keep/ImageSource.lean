@@ -57,7 +57,7 @@ theorem OffHeap.step {σ σ' : RtState} {m : MachineData} {q : BitVec 64} (h : O
 def runClosureJt : List Label := [".LRunClosure0_20", ".LRunClosure0_56", ".LRunClosure0_55", ".LRunClosure0_20"]
 
 section
-variable [Host]
+variable [Kraken.Labels]
 
 /-! ## The two parts -/
 
@@ -161,7 +161,13 @@ structure ImageSource (S : Nat) (σ0 : RtState) (T : Nat) (cell : BitVec 64) (sc
   link : ImageAt T m0.dmem
   run : ImageKept S σ0 T cell sc m0
 
+end
+
 /-! ## The linked file's part along the run -/
+
+section
+variable [Host]
+
 
 /-- The regions whose bytes `ImageAt` states. -/
 def imageBytes : List (BitVec 64 × Nat) :=

@@ -111,7 +111,7 @@ private theorem core_to_return (P : ProveRun r b x R M t tb off Sw S Sc kp ke V 
   obtain ⟨A, a7, hld, a9, σ', m1', m0', L', d', Z, hM, hup, hnew, hfr⟩ := B.call.known
   obtain ⟨n, hfn, ⟨h1, h2, h3, h4, -, h6⟩, ⟨hrate, hb, r', rfl, hr, hw⟩, ⟨_, _, _, k⟩, -, hs⟩ := (return_from_ret_kept (Q := fun _ ↦ True) P.legal P.objects P.link.path P.entry hlib'.2.2.2.2.2.2.2.2.1 hlib0.2.2.2.2.2.2.2.2.1
     (fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh hf (by omega)) hlib'.1
-    Z hM hup hnew hfr A ⟨tabled_start (vocab_restart A.shared.shared.1), A.shared.shared.2⟩ hld a9 (fun h ↦ ⟨h, trivial⟩) ⟨f1, f2, hf⟩).along_trace P.trace rfl
+    Z hM hup hnew hfr A ⟨tabled_start (vocab_restart A.shared.shared.1), A.shared.shared.2⟩ hld a9 (fun h ↦ ⟨h, trivial⟩) ⟨f1, f2, hf⟩).along_trace P.trace P.base rfl
   have core : CoreCall r b c f n m := ⟨⟨B.order.trans hz, hfn⟩, hc, B.call.ret, f1, f2⟩
   refine ⟨n, ?_, ⟨h1, h2⟩, h3, h4, h6, _, _, _, k.rt, k.own, k.kept, fun c hc hn ↦ (k.blocks c hc hn).1, k.kept.laterCalls P.legal P.objects k.rt.2.1 k.rt.2.2⟩
   obtain ⟨rbl, tag⟩ := tag

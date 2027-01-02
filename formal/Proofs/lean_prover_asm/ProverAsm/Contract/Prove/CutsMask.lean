@@ -88,17 +88,6 @@ private theorem firm_mask : @Firm (H.mask N) = @Firm H := by
     exact @Firm.mk (H.mask N) _ _ _ _ _
       (by field_mask h0 []) (by field_mask h1 []) (by field_mask h2 []) (by field_mask h3 [])
 
-private theorem noPool_mask : @NoPool (H.mask N) = @NoPool H := by
-  funext x0 x1 x2 x3 x4
-  unfold NoPool
-  rw [mask_inst]
-
-private theorem poolAtStart_mask : @PoolAtStart (H.mask N) = @PoolAtStart H := by
-  funext x0 x1 x2 x3 x4 x5 x6 x7
-  unfold PoolAtStart
-  simp only [noPool_mask]
-  rw [mask_inst]
-
 theorem poolPlaced_mask : @PoolPlaced (H.mask N) = @PoolPlaced H := by
   funext x0 x1 x2 x3 x4 x5 x6
   refine propext ⟨fun h ↦ ?_, fun h ↦ ?_⟩
@@ -122,7 +111,6 @@ private theorem warmList_mask : @warmList (H.mask N) = @warmList H := by
 private theorem dispatchRtAt_mask : @DispatchRtAt (H.mask N) = @DispatchRtAt H := by
   funext x0 x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 x11 x12
   unfold DispatchRtAt
-  simp only [poolAtStart_mask]
   rw [mask_inst]
 
 private theorem jobByte_mask : @Disp.JobByte (H.mask N) = @Disp.JobByte H := by
@@ -160,8 +148,8 @@ local macro "same_at_mask" h:ident "[" l:Lean.Parser.Tactic.simpLemma,* "]" : ta
     | (simp only [$l,*]; first | exact $h | (rw [mask_inst]; exact $h))
     | (rw [mask_inst] at $h:ident; exact $h)
     | (rw [mask_inst]; exact $h)
-    | (simp only [padAt_mask, bufMem_mask, firm_mask, poolAtStart_mask, poolPlaced_mask, imageList_mask, warmList_mask, jobByte_mask, pastLAt_mask] at $h:ident; first | exact $h | (rw [mask_inst] at $h:ident; exact $h))
-    | (simp only [padAt_mask, bufMem_mask, firm_mask, poolAtStart_mask, poolPlaced_mask, imageList_mask, warmList_mask, jobByte_mask, pastLAt_mask]; first | exact $h | (rw [mask_inst]; exact $h))
+    | (simp only [padAt_mask, bufMem_mask, firm_mask, poolPlaced_mask, imageList_mask, warmList_mask, jobByte_mask, pastLAt_mask] at $h:ident; first | exact $h | (rw [mask_inst] at $h:ident; exact $h))
+    | (simp only [padAt_mask, bufMem_mask, firm_mask, poolPlaced_mask, imageList_mask, warmList_mask, jobByte_mask, pastLAt_mask]; first | exact $h | (rw [mask_inst]; exact $h))
     | (unfold Shared at $h:ident ⊢; first
       | (rw [mask_inst] at $h:ident; exact $h)
       | (rw [mask_inst]; exact $h)
@@ -260,20 +248,15 @@ private theorem startKept_mask : @StartKept (H.mask N) = @StartKept H := by
     exact @StartKept.mk (H.mask N) _ _ _ _ _ _ _ _ _ _ _ _ _
       (by same_at_mask h0 [setupLeft_mask]) (by same_at_mask h1 [setupLeft_mask]) (by same_at_mask h2 [setupLeft_mask]) (by same_at_mask h3 [setupLeft_mask]) (by same_at_mask h4 [setupLeft_mask]) (by same_at_mask h5 [setupLeft_mask]) (by same_at_mask h6 [setupLeft_mask]) (by same_at_mask h7 [setupLeft_mask]) (by same_at_mask h8 [setupLeft_mask]) (by same_at_mask h9 [setupLeft_mask]) (by same_at_mask h10 [setupLeft_mask]) (by same_at_mask h11 [setupLeft_mask]) (by same_at_mask h12 [setupLeft_mask]) (by same_at_mask h13 [setupLeft_mask])
 
-theorem buildPreAt_mask : @BuildPreAt (H.mask N) = @BuildPreAt H := by
-  delta BuildPreAt
-  simp only [poolAtStart_mask]
-  rw [mask_inst]
-
 theorem started_mask : @Cx.Started (H.mask N) = @Cx.Started H := by
   funext x0 x1 x2 x3 x4 x5 x6 x7 x8
   refine propext ⟨fun h ↦ ?_, fun h ↦ ?_⟩
   · obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7⟩ := h
     exact @Cx.Started.mk H _ _ _ _ _ _ _ _ _
-      (by same_at_mask h0 [Cx.cell, WarmStart, warmStartAt_mask, buildPreAt_mask]) (by same_at_mask h1 [Cx.cell, WarmStart, warmStartAt_mask, buildPreAt_mask]) (by same_at_mask h2 [Cx.cell, WarmStart, warmStartAt_mask, buildPreAt_mask]) (by same_at_mask h3 [Cx.cell, WarmStart, warmStartAt_mask, buildPreAt_mask]) (by same_at_mask h4 [Cx.cell, WarmStart, warmStartAt_mask, buildPreAt_mask]) (by same_at_mask h5 [Cx.cell, WarmStart, warmStartAt_mask, buildPreAt_mask]) (by same_at_mask h6 [Cx.cell, WarmStart, warmStartAt_mask, buildPreAt_mask]) (let ⟨a2, gone, q1, q2, q3, q4, q5, q6⟩ := h7; ⟨a2, gone, q1, q2, q3, q4, by same_at_mask q5 [WarmStart, warmStartAt_mask], by same_at_mask q6 [Cx.cell, startKept_mask]⟩)
+      (by same_at_mask h0 [Cx.cell, WarmStart, warmStartAt_mask]) (by same_at_mask h1 [Cx.cell, WarmStart, warmStartAt_mask]) (by same_at_mask h2 [Cx.cell, WarmStart, warmStartAt_mask]) (by same_at_mask h3 [Cx.cell, WarmStart, warmStartAt_mask]) (by same_at_mask h4 [Cx.cell, WarmStart, warmStartAt_mask]) (by same_at_mask h5 [Cx.cell, WarmStart, warmStartAt_mask]) (by same_at_mask h6 [Cx.cell, WarmStart, warmStartAt_mask]) (let ⟨a2, gone, q1, q2, q3, q4, q5, q6⟩ := h7; ⟨a2, gone, q1, q2, q3, q4, by same_at_mask q5 [WarmStart, warmStartAt_mask], by same_at_mask q6 [Cx.cell, startKept_mask]⟩)
   · obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7⟩ := h
     exact @Cx.Started.mk (H.mask N) _ _ _ _ _ _ _ _ _
-      (by same_at_mask h0 [Cx.cell, WarmStart, warmStartAt_mask, buildPreAt_mask]) (by same_at_mask h1 [Cx.cell, WarmStart, warmStartAt_mask, buildPreAt_mask]) (by same_at_mask h2 [Cx.cell, WarmStart, warmStartAt_mask, buildPreAt_mask]) (by same_at_mask h3 [Cx.cell, WarmStart, warmStartAt_mask, buildPreAt_mask]) (by same_at_mask h4 [Cx.cell, WarmStart, warmStartAt_mask, buildPreAt_mask]) (by same_at_mask h5 [Cx.cell, WarmStart, warmStartAt_mask, buildPreAt_mask]) (by same_at_mask h6 [Cx.cell, WarmStart, warmStartAt_mask, buildPreAt_mask]) (let ⟨a2, gone, q1, q2, q3, q4, q5, q6⟩ := h7; ⟨a2, gone, q1, q2, q3, q4, by same_at_mask q5 [WarmStart, warmStartAt_mask], by same_at_mask q6 [Cx.cell, startKept_mask]⟩)
+      (by same_at_mask h0 [Cx.cell, WarmStart, warmStartAt_mask]) (by same_at_mask h1 [Cx.cell, WarmStart, warmStartAt_mask]) (by same_at_mask h2 [Cx.cell, WarmStart, warmStartAt_mask]) (by same_at_mask h3 [Cx.cell, WarmStart, warmStartAt_mask]) (by same_at_mask h4 [Cx.cell, WarmStart, warmStartAt_mask]) (by same_at_mask h5 [Cx.cell, WarmStart, warmStartAt_mask]) (by same_at_mask h6 [Cx.cell, WarmStart, warmStartAt_mask]) (let ⟨a2, gone, q1, q2, q3, q4, q5, q6⟩ := h7; ⟨a2, gone, q1, q2, q3, q4, by same_at_mask q5 [WarmStart, warmStartAt_mask], by same_at_mask q6 [Cx.cell, startKept_mask]⟩)
 
 theorem warm18_mask : @Warm18 (H.mask N) = @Warm18 H := by
   funext x0 x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 x11

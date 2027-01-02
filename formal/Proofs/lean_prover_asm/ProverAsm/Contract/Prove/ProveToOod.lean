@@ -68,7 +68,7 @@ structure BuildRunLink [Kraken.Labels] : Prop where
 
 /-- **The linked file's part for the run into the commitment**: `BuildRunLink`, and the vtables of the claims' and of `TABLES`' `Once` do not wrap
 around. -/
-structure ProveLink [Host] : Prop extends BuildRunLink where
+structure ProveLink [Kraken.Labels] : Prop extends BuildRunLink where
   claim : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8)
   gPow : NoWrap (addrOf gPowInitVtableLabel) 40
 

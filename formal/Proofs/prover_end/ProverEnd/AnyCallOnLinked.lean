@@ -44,13 +44,13 @@ public section
 variable {bs : ByteArray} {fs : List FnAt} {ts : List TabAt} {Xs lib : List (FlatSec Instr ConstExpr)} {n top : Nat}
 
 /-- **Each call in a process that loaded the linked file**: what `CallOnFile` asks of the code and of the file comes from the certificate `F`. -/
-theorem callOnFile_of_linked (F : LinkedFileFacts bs fs ts Xs n top) (hX : (layOf fs ts).structuralOkExt (specOf fs ts) (Xs ++ lib) = true)
+theorem callOnFile_of_linked {Lb Rf tp} (F : LinkedFileFacts bs fs ts Xs n top) (hX : (layOf fs ts).structuralOkExt (specOf fs ts) (Xs ++ lib) = true)
     (hkeep : ∀ l a, layoutAddr (specOf fs ts) (layOf fs ts) Xs l = some a → layoutAddr (specOf fs ts) (layOf fs ts) (Xs ++ lib) l = some a) :
-    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hX
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hX Lb Rf tp
     ∀ {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off : Nat} {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr}
       (_hld : BytesLoaded bs b.m0.dmem) (_P : ProcessAt proveImageAll execOnly b.σ₀ tb off (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
       (_C : CallRest b x R tb cell off M t) (_hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q), CallOnFile b x R tb cell off M t := by
-  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hX
+  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hX Lb Rf tp
   intro b x R tb cell off M t hld P C hMx
   obtain ⟨f1, m1, f2, m2⟩ := F.images_at (fun l a h ↦ layoutAddr_host hX l a (hkeep l a h)) hld
   obtain ⟨h1, h2⟩ := objects_of_process m2 P
@@ -60,11 +60,11 @@ theorem callOnFile_of_linked (F : LinkedFileFacts bs fs ts Xs n top) (hX : (layO
 
 /-- **One call of Prove with any valid input, in a process that loaded the linked file**, first or later: an end of `CallEndClosed`, or a refusal of random bytes at a state of the run. The module's text lists the premises that stay.
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
-theorem prove_any_call_closed_refused_on_linked
+theorem prove_any_call_closed_refused_on_linked {Lb Rf tp}
     -- The certificate of the file, and the layout with the C library.
     (F : LinkedFileFacts bs fs ts Xs n top) (hX : (layOf fs ts).structuralOkExt (specOf fs ts) (Xs ++ lib) = true)
     (hkeep : ∀ l a, layoutAddr (specOf fs ts) (layOf fs ts) Xs l = some a → layoutAddr (specOf fs ts) (layOf fs ts) (Xs ++ lib) l = some a) :
-    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hX
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hX Lb Rf tp
     ∃ kp cd k ks ke, RunPlaces kp cd k ks ke ∧ ∀ {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw : Nat} {M : BitVec 64 → Prop}
       {t : Option ProverX64V3Clmul.Hints.GPowHdr}
       {V : Seen} {Q : Retries b.rt} {eno : BitVec 64}
@@ -83,7 +83,7 @@ theorem prove_any_call_closed_refused_on_linked
       (_hv : ProverAsm.Statement.ValidInput x) (_hrate : x.rho < 2 ^ 32),
       Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
         (CallEndClosed Unit b tb off cd (b.rt.budget + 5896) k ks ke M t x (⟨b.m0, Host.addrOf b.k⟩ :: l) ∨ ∃ q, StartRefusedOn b V eno (⟨b.m0, Host.addrOf b.k⟩ :: l) q)) ⟨b.m0, Host.addrOf b.k⟩ := by
-  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hX
+  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hX Lb Rf tp
   obtain ⟨kp, cd, k, ks, ke, hW⟩ := runPlaces (F.lists_lib hX).1
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
   intro b x R tb cell off Sw M t V Q eno hk hld hrule P C hMx hRC hdk hge hL hS hSw hv hrate

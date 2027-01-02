@@ -68,8 +68,7 @@ inductive PoolSt where
   | warm (T : Nat) (pool wp : BitVec 64) (sc : Scratches)
 
 section
-variable [Host] {I : Image} {rt : Runtime} {σ σ' : RtState} {tb cell : BitVec 64} {off n unit : Nat}
-  {R M M' : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat} {m mr : MachineData} {d d' : DataMem} {P : PoolSt}
+variable [Kraken.Labels]
 
 /-- `P` is the pool's state in the memory `d`: the statics, the thread-locals and the runtime's state `σ` say so. -/
 def PoolSt.At (σ : RtState) (tb cell : BitVec 64) (off : Nat) (d : DataMem) : PoolSt → Prop
@@ -89,6 +88,12 @@ def PoolSt.mem (σ : RtState) (d : DataMem) : PoolSt → BitVec 64 → Prop
 def ReturnW (σ : RtState) (tb : BitVec 64) (P : PoolSt) (d : DataMem) (p : BitVec 64) : Prop :=
   InRegions (returnStatics.map fun l ↦ (addrOf l.1, l.2)) p ∨
     InRegions (returnLocals.map fun l ↦ (tb + addrOf l.1, l.2)) p ∨ P.mem σ d p
+
+end
+
+section
+variable [Host] {I : Image} {rt : Runtime} {σ σ' : RtState} {tb cell : BitVec 64} {off n unit : Nat}
+  {R M M' : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat} {m mr : MachineData} {d d' : DataMem} {P : PoolSt}
 
 /-- **`TOPOLOGY` is in the frame.** -/
 theorem topology_returnW {p : BitVec 64} (h : InRange (addrOf topologyLabel) 24 p) : ReturnW σ tb P d p :=
