@@ -156,10 +156,10 @@ theorem area_apart_fa (P : MuAtPre rt S σ s m0) {a : BitVec 64} {n : Nat}
   unfold Tt muFrame powersFrame at *
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **Bytes kept**: bytes that a `Frame` neither writes nor gives, not the runtime's and mapped,
 keep their values. -/
-theorem keep_bytes {σa σb : RtState} {W G : BitVec 64 → Prop} [Kraken.Labels]
+theorem keep_bytes {σa σb : RtState} {W G : BitVec 64 → Prop} [Host]
     (hf : Frame rt σa σb W G d d') {a : BitVec 64} {bs : List UInt8} (hb : BytesAt d.dmem a bs)
     (h : ∀ i < bs.length, ¬ σa.own (a + BitVec.ofNat 64 i) ∧ ¬ W (a + BitVec.ofNat 64 i) ∧
       ¬ G (a + BitVec.ofNat 64 i)) : BytesAt d'.dmem a bs := fun i hi ↦ by

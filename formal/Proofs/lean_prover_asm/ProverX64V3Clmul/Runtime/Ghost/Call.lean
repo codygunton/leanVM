@@ -491,7 +491,7 @@ theorem GAlloc.lift {gd : MachineData} {gpc : Int64} {d : DataMem} {bs H : List 
         { st'.data with dmem := g' } → RtPost (ghostRt rt S tb R W X m) S' σ σ' (InRange (reg gd .rdi) 8) gd { st'.data with dmem := g' } :=
       fun h ↦ by
         rwa [show (fun q ↦ False ∨ InRange (reg gd .rdi) 8 q) = InRange (reg gd .rdi) 8 from funext fun _ ↦ false_or _] at h
-    rcases hcase with ⟨h0, rfl⟩ | ⟨h0, p, hw, hb, hal', rfl⟩
+    rcases hcase with ⟨h0, rfl, -⟩ | ⟨h0, p, hw, hb, hal', rfl⟩
     · refine ⟨⟨false, rfl⟩, fun hx ↦ ?_⟩
       obtain ⟨g', σ', hr, hsim, hl, hrel, hh, hown⟩ := ghost_ret_out (bs₀ := bs' ++ H) (bs' := bs' ++ H) (L' := σ.live) (G := fun _ ↦ False) hs sub hrt
         (perm hrt) (back_shared hc) (fun _ h ↦ h) (fun _ h ↦ .inl h) (fun _ h ↦ h.elim) (perm hrt) (fun _ h ↦ .inl h) hrt.2.2.1.2.1 (fun _ h ↦ h)

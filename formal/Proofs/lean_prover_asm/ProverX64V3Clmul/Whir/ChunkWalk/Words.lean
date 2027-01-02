@@ -152,7 +152,7 @@ theorem ks_word {xs : List K} (h : KsAt d a xs) {i : Nat} (hi : i < xs.length) :
   rw [flatMap_eq_range xs 0, flat_get _ 8 (fun _ ↦ length_kBytes _) _ i hi j hj, kBytes_get _ hj]
 
 /-- **A walk's load of a word.** -/
-theorem load_word [Kraken.Labels] {env : Env} {r off : Nat} {b v : BitVec 64} (hb : env.base r + BitVec.ofNat 64 off = b) (h : WordAt env.mem0 b 8 v.toNat) :
+theorem load_word [Host] {env : Env} {r off : Nat} {b v : BitVec 64} (hb : env.base r + BitVec.ofNat 64 off = b) (h : WordAt env.mem0 b 8 v.toNat) :
     env.load r off 8 = v := by
   rw [LibcWitness.load_of_wordAt (v := v.toNat) (hb ▸ h), BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
@@ -176,7 +176,7 @@ theorem mul8 (x : BitVec 64) : BinOp.apply .mul .W64 x (BitVec.ofNat 64 8) = x <
   rw [mul64, BitVec.shiftLeft_eq_mul_twoPow]; rfl
 
 section eval
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem ev_eq (a b : Sym) : (SBool.cmp .eq .W64 a b).eval env = decide (a.eval env = b.eval env) := by
   simp only [SBool.eval, CmpOp.apply, low_W64]
@@ -187,7 +187,7 @@ theorem ev_ult (a b : Sym) : (SBool.cmp .ult .W64 a b).eval env = decide ((a.eva
 
 /-! ## The reduction -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem nib_lt (x : BitVec 64) : (x >>> 60).toNat < 16 := by
   rw [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
   have := x.isLt

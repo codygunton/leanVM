@@ -247,13 +247,13 @@ theorem fail_leaf (hp : Placed code k) {H : (Nat → BitVec 64) → BitVec 64 �
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k c.m0 2008 (Out c) H A P g st (rtRel (RelC c))) (h0 : A.rs[0]? = some (17, 2016)) {S : SState}
     (hm : Match (A.envAt k g st.data) S st'.data) (hrsp : S.reg .rsp = some (.ptr 0 16)) (hrdi : S.reg .rdi = some (.lit 8))
-    {i : Nat} (hi : i = 646 ∨ i = 2580) (hpc : st'.pc = Host.addrOf (k + i)) :
+    {i : Nat} (hi : i = 646 ∨ i = 2580) (hpc : st'.pc = Host.addrOf (k + i)) (href : Host.refuses) :
     Eventually (step1 Host.exe) FailStop st' := by
   obtain ⟨d, pc⟩ := st'
   simp only at hpc
   subst hpc
   obtain ⟨h1, h2⟩ := leaf_below hA h0 hm hrsp
-  exact fail_at hp hi h1 h2 (by rw [show reg d .rdi = _ from hm.regs .rdi _ hrdi]; show (8 : BitVec 64) ≠ 0; decide)
+  exact fail_at hp hi h1 h2 (by rw [show reg d .rdi = _ from hm.regs .rdi _ hrdi]; show (8 : BitVec 64) ≠ 0; decide) href
 
 /-- The frame's region is `16`-aligned. -/
 theorem align0 (he : Entry c) {env : Env} (h0 : env.regions[0]? = some (c.base, 2016)) :

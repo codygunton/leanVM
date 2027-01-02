@@ -525,9 +525,8 @@ theorem AtO.ret (C : z.Ok) (hA : AtO z k nb wr A bl P g st) (hm : Match (A.envAt
   obtain ⟨h1, h2, h3⟩ := hA.fixed.exit hm hpc hex
   exact ⟨h1, h2, σ, H'.eff C h3, H'⟩
 
-omit [Host] in
 /-- At a call the first 184 bytes of the frame are there, above the return address. -/
-theorem HeldO.frameOk [Kraken.Labels] {z : Pm} {bl op : List Blk} {Q : DataMem → Prop} {σ : RtState} {d : MachineData} (C : z.Ok)
+theorem HeldO.frameOk {z : Pm} {bl op : List Blk} {Q : DataMem → Prop} {σ : RtState} {d : MachineData} (C : z.Ok)
     (H : HeldO z bl op Q σ d) (hsp : rspOf d = z.base) (hF : 184 ≤ z.F) : FrameOk σ d := by
   obtain ⟨h1, h2, h3, h4⟩ := C.stack
   refine ⟨by rw [hsp, h4]; omega, fun i hi ↦ ?_⟩
@@ -572,7 +571,7 @@ theorem AtO.allocTo (C : z.Ok) (hA : AtO z k nb wr A bl P g st) {st1 : MachineSt
       ∀ d' : DataMem, (∀ a, InRegions (bl' (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2)) a →
         ¬ InRegions (blks nb A g) a → d'.get? a = d2.dmem.get? a) →
         P' (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2) d' := fun hs hal d' hd' ↦ by
-    refine hP d2 d' (by rw [hgj]; exact hN) (by rw [hgj]; exact hal) (H.box d' fun a ha hn ↦ ?_)
+    refine hP d2 d' (by rw [hgj]; exact hN) (by rw [hgj]; exact hal.2) (H.box d' fun a ha hn ↦ ?_)
     refine (hd' a ?_ hn).trans (hs a ha fun ⟨_, h, _⟩ ↦ nomatch h)
     rw [hbl]
     exact inRegions_append.mpr (.inr ha)

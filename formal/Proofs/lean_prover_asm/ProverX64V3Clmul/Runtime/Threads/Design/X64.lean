@@ -821,7 +821,7 @@ with RSP 8 higher, the callee-saved registers and the direction flag kept (clear
 `errno` word, the library's bytes and its named outputs, unmapped nothing that the library does not own after it,
 kept every live block and key, and handed none of the library's bytes to the caller. That it returns is not said
 (`read` on a pipe may not). -/
-def OtherCallIn [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) (off : BitVec 64)
+def OtherCallIn [Host] {G : Type} (rt : Runtime) (C : LibCalls G) (off : BitVec 64)
     (B : G → BitVec 64 → Nat → Prop) (K : G → Nat → Prop) (row : OtherRow) (tb : BitVec 64) (g : G)
     (st : MachineState) (P : G → MachineState → Prop) : Prop :=
   LibCallAt (otherRt rt row) C row.name (fun _ _ ↦ False) (fun m q ↦ row.wr m q ∨ InRange (tb + off) 4 q)
@@ -849,7 +849,7 @@ def otherNames : List Label :=
 /-- **The entries of group A and `pthread_create` are apart** from each other and from the other clauses' entries,
 the same kind of premise as `LibApart`: the memory functions, `__tls_get_addr`, `syscall`, a worker's start's and the
 allocator's (`startHeapAddrs`). -/
-def OtherApart [Kraken.Labels] : Prop :=
+def OtherApart [Host] : Prop :=
   (otherNames.map Kraken.label!).Nodup ∧ ∀ a ∈ otherNames.map Kraken.label!,
     a ∉ [Kraken.label! "memcpy", Kraken.label! "memmove", Kraken.label! "memset", Kraken.label! "bcmp",
       Kraken.label! "__tls_get_addr", Kraken.label! "syscall"] ++ startHeapAddrs glibcAlloc

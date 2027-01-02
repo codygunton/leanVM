@@ -71,7 +71,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sf : Nat} {σ0 : RtState} {h : VecHd
 
 /-- `PostQ`, and the error of `finish_grow` has an alignment (ghost `22`) when the layout is in bounds. -/
 @[expose] def PostK (rt : Runtime) (σ0 : RtState) (S : Nat) (h : VecHdr) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PostQ rt σ0 S 24 h m0 g d ∧ (g 21 = 1#64 → 24 * (g 20).toNat + 8 ≤ 2 ^ 63 → g 22 ≠ 0)
+  PostQ rt σ0 S 24 h m0 g d ∧ (g 21 = 1#64 → 24 * (g 20).toNat + 8 ≤ 2 ^ 63 → g 22 ≠ 0 ∧ Host.refuses)
 
 theorem entry_step (hp : NativeRustcX64.Placed code k) (hfg : FinishGrowKg.FgSpecKg rt Sf 24) (hS : Sf + 48 ≤ S)
     (hpre : GrowOnePreFor 24 rt S σ0 h m0) :
