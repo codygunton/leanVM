@@ -104,6 +104,58 @@ theorem track_step {real small : MachineData} {pc : Int64} {P P' : MachineState 
         | some _ => rfl
       exact (hover q b e h2).symm
 
+omit [Host] in
+/-- **Two small states with disjoint fake bytes agree wherever both map a byte**: off both fake sets each is the real
+memory, and a fake byte of one is unmapped in the other, as the real memory maps no fake byte. -/
+theorem Track.over₂ {F₁ F₂ : BitVec 64 → Prop} {real s₁ s₂ : MachineData} (h₁ : Track X F₁ real s₁)
+    (h₂ : Track X F₂ real s₂) (hF : ∀ q, F₁ q → ¬ F₂ q) : Over s₁.dmem s₂.dmem := fun q b hb hm₂ ↦ by
+  have hm₁ : (s₁.dmem.get? q).isSome := by rw [hb]; rfl
+  have hF₁ : ¬ F₁ q := fun hF₁ ↦ by
+    have hr := h₁.low q hF₁
+    by_cases hx : X q
+    · rw [(h₂.strip q (hF q hF₁)).1 (.inr hx)] at hm₂; cases hm₂
+    · rw [(h₂.strip q (hF q hF₁)).2 (fun h ↦ h.elim False.elim hx), hr] at hm₂; cases hm₂
+  obtain ⟨-, he₁⟩ := h₁.strip.real hF₁ hm₁
+  have hr : (real.dmem.get? q).isSome := by rw [← he₁]; exact hm₁
+  rw [h₂.agree hr hm₂, ← he₁, hb]
+
+omit [Host] in
+/-- A byte both small states map is the real one in the second. -/
+theorem Track.both₂ {F₁ F₂ : BitVec 64 → Prop} {real s₁ s₂ : MachineData} (h₁ : Track X F₁ real s₁)
+    (h₂ : Track X F₂ real s₂) (hF : ∀ q, F₁ q → ¬ F₂ q) {q : BitVec 64} (hb : Both s₁.dmem s₂.dmem q) :
+    s₂.dmem.get? q = real.dmem.get? q := by
+  obtain ⟨hm₁, hm₂⟩ := hb
+  have hm₁' : (s₁.dmem.get? q).isSome := hm₁
+  have hm₂' : (s₂.dmem.get? q).isSome := hm₂
+  have hF₂ : ¬ F₂ q := fun hF₂ ↦ by
+    have hr := h₂.low q hF₂
+    by_cases hF₁ : F₁ q
+    · exact hF q hF₁ hF₂
+    · obtain ⟨-, he⟩ := h₁.strip.real hF₁ hm₁'
+      rw [he, hr] at hm₁'; cases hm₁'
+  exact (h₂.strip.real hF₂ hm₂').2
+
+/-- **The real step succeeds where two placements' small steps do** (the meet): two small states following the real
+one with disjoint fake bytes, each with a step that succeeds, make the real step succeed, each real end followed by an
+end of each small step. A small step that touched a fake byte would fail in the other placement, where the byte is
+unmapped; so the two steps touch only bytes both map, which the real memory maps with the same values
+(`step1_merge`, then `step1Acc_agree`). No value in the registers names a fake byte: they are the real ones (`regs`). -/
+theorem meet_real {F₁ F₂ : BitVec 64 → Prop} {real s₁ s₂ : MachineData} {pc : Int64} {P₁ P₂ : MachineState → Prop}
+    (h₁ : Track X F₁ real s₁) (h₂ : Track X F₂ real s₂) (hF : ∀ q, F₁ q → ¬ F₂ q)
+    (hs₁ : _root_.step1 Host.exe ⟨s₁, pc⟩ P₁) (hs₂ : _root_.step1 Host.exe ⟨s₂, pc⟩ P₂) :
+    _root_.step1 Host.exe ⟨real, pc⟩ fun st ↦ (∃ m₁, P₁ ⟨m₁, st.pc⟩ ∧ Track X F₁ st.data m₁) ∧
+      ∃ m₂, P₂ ⟨m₂, st.pc⟩ ∧ Track X F₂ st.data m₂ := by
+  have e₁ : ({ s₂ with dmem := s₁.dmem } : MachineData) = s₁ := by rw [h₂.regs, h₁.regs]
+  have e₂ : ({ s₂ with dmem := real.dmem } : MachineData) = real := by rw [h₂.regs]
+  -- The two small steps meet on the bytes both map; there the second small memory is the real one.
+  have hA := step1_merge (h₁.over₂ h₂ hF) (by rw [e₁]; exact hs₁) hs₂
+  have hR := step1Acc_agree (d₂ := real.dmem) (fun q hq ↦ hq.elim (h₁.both₂ h₂ hF) (h₁.both₂ h₂ hF)) hA
+  rw [e₂] at hR
+  have hreal : _root_.step1 Host.exe ⟨real, pc⟩ fun _ ↦ True :=
+    Kraken.Effects.AllAcc.all (Kraken.Effects.AllAcc.post (fun _ _ ↦ trivial) hR)
+  exact Kraken.Effects.AllAcc.all (Kraken.Effects.AllAcc.post (fun _ h ↦ ⟨h.1.2, h.2.2⟩)
+    (Kraken.Effects.AllAcc.meet (track_step h₁ hs₁ hreal) (track_step h₂ hs₂ hreal)))
+
 end Step
 
 /-! ## The replay's answers -/
@@ -194,6 +246,17 @@ theorem onew_of {E own : BitVec 64 → Prop} {d d' : DataMem} (hO : ∀ q, O q �
     (hlow' : ∀ q, F q → d'.get? q = none) (hE : ∀ q, E q → (d.get? q).isSome ∧ ¬ own q) :
     ∀ q, O q → (d'.get? q).isSome → (d.get? q).isSome ∧ ¬ own q := fun q hq hm ↦
   (hO q hq).elim (fun hF ↦ by rw [hlow' q hF] at hm; cases hm) (hE q)
+
+/-- **Thread 0's held blocks are live in the library's state `g`, with their sizes** (`B`, `AllocCalls`' live-block
+map). A premise of the stretch at each of thread 0's allocator calls, `HeldLive B (r.s k).lib (Held r H₀ n (k - n))`: no
+clause of the thread model keeps another thread from freeing a block thread 0 holds; the pool invariant's per-thread
+held-block ghost is to give it. With it, `hblk_of`'s `hB` is `HeldLive.blk`. -/
+def HeldLive {G : Type} (B : G → BitVec 64 → Nat → Prop) (g : G) (H : List (BitVec 64 × Nat)) : Prop :=
+  ∀ b ∈ H, B g b.1 b.2
+
+theorem HeldLive.blk {G : Type} {B : G → BitVec 64 → Nat → Prop} {g : G} {H : List (BitVec 64 × Nat)}
+    (h : HeldLive B g H) {p : BitVec 64} {n : Nat} (hb : (p, n) ∈ H) : B g p n :=
+  h _ hb
 
 /-- **The old block is the one the state names** (`hblk` of the bridges): a block's size is told by its address
 (`AllocCalls`' first clause, `hu`), the library names the block `(p, n)` at a nonzero RDI (`hB`: the call's own
