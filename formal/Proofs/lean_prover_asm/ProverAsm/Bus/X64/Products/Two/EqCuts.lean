@@ -56,7 +56,7 @@ def bitsS : Sym := .bin .and .W32 (.var 22) (.lit 63)
 @[inherit_doc bitsS] def maskS : Sym := .bin .shl .W64 (.lit 18446744073709551615) bitsS
 
 def wLast : List Want :=
-  [{ stop := some (.at 3207), regs := [(.rcx, .ptr 0 ((1344 + 8 : Nat) : Int)), (.rdx, .lit 0)] ++ both, wr := wr
+  [{ stop := some (.at 3207), regs := [(.rcx, .ptr 0 ((1344 + 8 : Nat) : Int)), (.rdx, .lit 0), (.r14, bitsS)] ++ both, wr := wr
      words := [(1216, .var 20), (1224, .var 23), (1232, .var 24), (1240, .var 26), (1248, .var 27), (1256, .var 28), (1264, .var 25), (1272, .var 21), (1280, .var 25), (1288, .var 22), (280, .var 23), (288, .var 24), (432, .var 27), (376, .var 28),
        (272, bitsS), (456, maskS), (1344, .ptr 0 ((1808 + 8 : Nat) : Int)), (1352, .ptr 0 ((1912 + 8 : Nat) : Int)), (1360, .ptr 0 ((2016 + 8 : Nat) : Int))] }]
 

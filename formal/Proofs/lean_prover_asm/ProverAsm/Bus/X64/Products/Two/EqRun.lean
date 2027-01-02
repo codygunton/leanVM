@@ -34,6 +34,8 @@ open LeanVM.Semantics LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.
 
 set_option Elab.async false
 
+@[expose] public section
+
 /-- **The weights of the first messages**: the `SplitEq` at 1216 in the buffers `W`; the words that the loop over the trees reads of it, with the mask of the bits above the low coordinates' number; the addresses of the
 three states at 1344. -/
 structure FirstEq (m0 : MachineData) (W : EqBufs) (eq : SplitEq) (m : MachineData) : Prop where
@@ -43,6 +45,8 @@ structure FirstEq (m0 : MachineData) (W : EqBufs) (eq : SplitEq) (m : MachineDat
   bits : FW m0 m 272 eq.loBits ∧ eq.loBits < 59
   mask : FW m0 m 456 (BitVec.allOnes 64 <<< eq.loBits).toNat
   states : ∀ t : Fin 3, FW m0 m (1344 + 8 * t.val) (gf m0 (1808 + 104 * t.val)).toNat
+
+end
 
 /-- The address and the number of the high coordinates. -/
 theorem first_hi [Kraken.Labels] {env : Env} {a p : BitVec 64} {n b c : Nat} (h18 : env.vars 18 = a) (h19 : env.vars 19 = BitVec.ofNat 64 n) (h20 : env.vars 20 = BitVec.ofNat 64 b) (ha : p = off a 24) (hn : n = b + c) :
@@ -76,7 +80,7 @@ theorem first_eq (H : Home rt S σ T pool wp tb cell sc (taken g) (Kit.written g
     (h : OpenHead rt S σ T pool wp tb cell sc g m0 j x sp bytes σ' lines B P R L ls st.data) (hpc : st.pc = Host.addrOf (k + 2773)) (hs : Reaches s0 st) (stop : ∀ st', ProductsRefused k s0 st' → Q st')
     (cont : ∀ st' σ'' lines' W, st'.pc = Host.addrOf (k + 3207) →
       Kit.Path rt S σ T pool wp tb cell sc (taken g) (g.regions m0) m0 (reg m0 .rdx) g.ps EqW.wr (treesOf B g ++ stepBlocks P R L) st.data lines' (depth m0) (treesOf B g) (W.blocks ++ stepBlocks P R L) σ'' B.proof sp bytes st'.data →
-      FirstEq m0 W (SplitEq.new (x.s.point.drop 1)) st'.data → reg st'.data .rcx = gf m0 1344 → reg st'.data .rdx = 0 → Reaches s0 st' → Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
+      FirstEq m0 W (SplitEq.new (x.s.point.drop 1)) st'.data → reg st'.data .rcx = gf m0 1344 → reg st'.data .rdx = 0 → reg st'.data .r14 = BitVec.ofNat 64 (SplitEq.new (x.s.point.drop 1)).loBits → Reaches s0 st' → Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
   have h0 := h.step
   have hlt := h.lt
   have hk := (kept_body H).mp h0.walking.kept
@@ -184,7 +188,7 @@ theorem first_eq (H : Home rt S σ T pool wp tb cell sc (taken g) (Kit.written g
     show BinOp.apply .shl .W64 (BitVec.ofNat 64 18446744073709551615) (EqW.bitsS.eval _) = _
     rw [bv, shl_apply _ (by omega)]
     rfl
-  refine cont st3 σ2 lines2 W (G3.stop _ rfl) (P4.perm ?_) ?_ (r5.1.trans (frame_ptr H hrs2 1344)) r5.2.1 hs3
+  refine cont st3 σ2 lines2 W (G3.stop _ rfl) (P4.perm ?_) ?_ (r5.1.trans (frame_ptr H hrs2 1344)) r5.2.1 (r5.2.2.1.trans (bv.trans (congrArg _ ?_))) hs3
   · have e1 : (Buf.mk b1 (2 ^ zs.length)).block 24 = [(b1, 24 * 2 ^ zs.length)] := by rw [Buf.block, ite_eq_right (by have := Nat.two_pow_pos zs.length; simp only; omega)]
     have e2 : (Buf.mk b2 (2 ^ ws.length)).block 24 = [(b2, 24 * 2 ^ ws.length)] := by rw [Buf.block, ite_eq_right (by have := Nat.two_pow_pos ws.length; simp only; omega)]
     show ((Buf.mk b1 (2 ^ zs.length)).block 24 ++ (Buf.mk b2 (2 ^ ws.length)).block 24 ++ e.block 192 ++ l2).Perm _
@@ -210,6 +214,7 @@ theorem first_eq (H : Home rt S σ T pool wp tb cell sc (taken g) (Kit.written g
     | 0 => rw [← frame_ptr (k := k) (st := st2) H hrs2]; exact c7
     | 1 => rw [← frame_ptr (k := k) (st := st2) H hrs2]; exact c8
     | 2 => rw [← frame_ptr (k := k) (st := st2) H hrs2]; exact c9
+  · rw [hW]
 
 end
 
