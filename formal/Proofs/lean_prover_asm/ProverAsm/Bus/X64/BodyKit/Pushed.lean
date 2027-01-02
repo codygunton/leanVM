@@ -50,6 +50,65 @@ theorem kept_wide (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) (hS : 4
 end
 
 section
+variable [A : LocalArea] [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {rw W : List (BitVec 64 × Nat)}
+  {m0 : MachineData} {lines' : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {k : Nat} {C : Cut2} {g : Nat → BitVec 64} {s0 st : MachineState} {R : MachineState → Prop}
+
+/-- **The body's RSP**, `72` bytes above the start of the wider area's region. -/
+theorem wide_base (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) (o : Nat) : (@frameReg (wide A) m0).1 + BitVec.ofNat 64 (o + 72) = gf m0 o := by
+  have e : (@frameReg (wide A) m0).1 = rspOf m0 - BitVec.ofNat 64 (depth m0 + 72) := by
+    show rspOf m0 - BitVec.ofNat 64 (@depth (wide A) m0 + 8) = _
+    rw [depth_wide]
+  rw [e, show gf m0 o = gf m0 0 + BitVec.ofNat 64 o by rw [← gf_add, Nat.zero_add], H.gf0, Nat.add_comm o 72, BitVec.ofNat_add 72 o, BitVec.ofNat_add (depth m0) 72, ← BitVec.sub_sub, ← BitVec.add_assoc]
+  congr 1
+  exact BitVec.sub_add_cancel _ _
+
+/-- **A walk that pushes two words and calls**, from a template whose one region is the wider area. -/
+theorem pushed_walk (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) (hS : LocalArea.bytes + 176 ≤ S) (h : KeptAt rt S σ T pool wp tb cell sc (depth m0) blocks W m0 σ' lines' own st.data)
+    {code : List Directive} (hpl : Placed code k) {jt : List (Nat × Nat)} {cuts : List Nat} {lf : Leaf} (hw : run code jt cuts C.i C.S = some [lf]) (hrs : C.regions g = @frameReg (wide A) m0 :: [])
+    (hpc : st.pc = Host.addrOf (k + C.i)) (hregs : ∀ p ∈ C.regs, reg st.data p.1 = p.2.eval (C.envAt k g st.data))
+    (hwords : ∀ w ∈ C.words, ByteWord st.data.dmem ((C.envAt k g st.data).base w.r + BitVec.ofNat 64 w.off) w.n (w.v.eval (C.envAt k g st.data))) (h0 : C.labels = [] ∧ C.aliases = [] ∧ C.vregs = [] ∧ C.bounds = [])
+    (hret : lf.stop.RetOk (C.envAt k g st.data) k) (hs : Reaches s0 st) (hsp : lf.S.reg .rsp = some (.ptr 0 48)) (hwr : writesWithin lf.S [(0, 48, 72)] = true)
+    (cont : ∀ st1, lf.Holds (C.envAt k g st.data) k st1 → Reaches s0 st1 → KeptAt rt S σ T pool wp tb cell sc (depth m0 + 24) blocks W m0 σ' lines' own st1.data → FrSame m0 [] st.data.dmem st1.data.dmem →
+      (∀ q, ¬ scratchRet m0 S q → st1.data.dmem.get? q = st.data.dmem.get? q) → Eventually (step1 Host.exe) R st1) : Eventually (step1 Host.exe) R st := by
+  have Hw := H.wide hS
+  have kw := kept_wide H (by omega) h
+  have h1 := H.rsp
+  have h3 := H.depth
+  obtain ⟨e1, e2, e3, e4⟩ := h0
+  have nil : ∀ {α : Type} {l : List α} {Q : α → Prop}, l = [] → ∀ x ∈ l, Q x := fun e x hx ↦ by rw [e] at hx; cases hx
+  have dw := depth_wide (A := A) m0
+  have hsub := H.sub (n := depth m0 + 24) (by omega)
+  let _ : LocalArea := BodyKit.wide A
+  refine tmpl_walk Hw h hpl hw hrs (fun _ h ↦ by cases h) trivial hpc hregs hwords (nil e1) (nil e2) (nil e3) (nil e4) ⟨hret, trivial⟩ hs ⟨fun st1 hl r1 ↦ ?_, trivial⟩
+  have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 (@depth A m0 + 24) := by
+    have e : rspOf st1.data = (frameReg m0).1 + BitVec.ofNat 64 48 := hl.1.regs .rsp _ hsp |>.trans (by
+      show (((C.regions g)[0]?).map (·.1)).getD 0 + _ = _
+      rw [hrs]
+      rfl)
+    have h5 := Hw.base_nat
+    rw [e]
+    apply BitVec.eq_of_toNat_eq
+    rw [toNat_add_ofNat _ _ (by show (frameBase m0).toNat + 48 < _; rw [h5]; omega), show (frameReg m0).1 = frameBase m0 from rfl, h5, hsub]
+    omega
+  obtain ⟨a1, a2, a3⟩ := leaf_keep Hw kw (env := C.envAt k g st.data) rfl rfl (tmpl_wf Hw h hrs (fun _ h ↦ by cases h) trivial) (by rw [show (C.envAt k g st.data).regions = C.regions g from rfl, hrs]; rfl) hl.1 hrsp hwr fun p hp ↦ .inl (by
+    rw [List.mem_singleton.mp hp]
+    exact ⟨rfl, by show 72 ≤ A.bytes + 64 + 8; omega⟩)
+  refine cont st1 hl r1 a1 (fun i hi _ ↦ ?_) fun q hq ↦ a3 q hq fun p hp hne ↦ absurd (by rw [List.mem_singleton.mp hp]) hne
+  have e : gf m0 (i + 64) = @gf A m0 i := by
+    have x1 : gf m0 (i + 64) = (frameReg m0).1 + BitVec.ofNat 64 (i + 64 + 8) := (Hw.slot (i + 64)).symm
+    rw [x1]
+    exact wide_base (A := A) H i
+  have := a2 (i + 64) (by show i + 64 < A.bytes + 64; exact Nat.add_lt_add_right hi 64) fun r hr ↦ .inr (by
+    have e : r = (40, 64) := List.mem_singleton.mp hr
+    rw [e]
+    simp only
+    omega)
+  rw [e] at this
+  exact this
+
+end
+
+section
 variable [LocalArea] [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {rw W : List (BitVec 64 × Nat)}
   {m0 : MachineData} {lines' : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {st : MachineState} {R : MachineState → Prop} {l : Label} {Q : MachineData → Prop} {E : MachineState → Prop} {L : List (Nat × Nat)}
 
@@ -105,6 +164,7 @@ end
 end
 
 #guard_axioms kept_wide
+#guard_axioms pushed_walk
 #guard_axioms pushed_step
 
 end ProverAsm.Bus.X64.BodyKit

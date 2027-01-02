@@ -45,25 +45,26 @@ def storeT : Cut2 where
   regs := [(.rsp, .ptr 0 8), (.rbp, .var 18), (.r14, .lit 10293942005418276), (.r15, .ptr 1 0), (.r12, .var 20)]
   words := [fw 1152 (.var 21), fw 1160 (.var 22), fw 1168 (.var 23), fw 1176 (.var 24), fw 1184 (.var 25), fw 1192 (.var 26)]
 
-/-- **`message_small` is called** (4135). Ghosts: 21 `at_one`, 22 the half of the rows, 23 to 26 the arguments in registers. -/
+/-- **`message_small` is called** (4135), in the wider area of `BodyKit.Pushed`: region 0 starts 64 bytes lower. Ghosts: 21 `at_one`, 22 the half of the rows, 23 to 26 the arguments in registers. -/
 def smallT : Cut2 where
   i := 4135
   ret := 4143
-  rs := [(17, 3848)]
-  regs := [(.rsp, .ptr 0 8), (.rbp, .var 18), (.r14, .lit 10293942005418276), (.r15, .var 19), (.r12, .var 20), (.r13, .var 21), (.rdx, .var 23), (.rcx, .var 24), (.r8, .var 25), (.r9, .var 26)]
-  words := [fw 2176 (.var 22)]
+  rs := [(17, 3912)]
+  regs := [(.rsp, .ptr 0 72), (.rbp, .var 18), (.r14, .lit 10293942005418276), (.r15, .var 19), (.r12, .var 20), (.r13, .var 21), (.rdx, .var 23), (.rcx, .var 24), (.r8, .var 25), (.r9, .var 26)]
+  words := [fw 2240 (.var 22)]
 
-/-- **Back from it** (4143). -/
+/-- **Back from it** (4143), with the two arguments still on the stack. -/
 def smallBackT : Cut2 where
   i := 4143
   rs := [(17, 3848)]
-  regs := [(.rsp, .ptr 0 (-8)), (.rbp, .var 18)]
+  regs := [(.rsp, .ptr 0 (-8)), (.rbp, .var 18), (.r14, .lit 10293942005418276), (.r15, .var 19), (.r12, .var 20)]
   words := []
 
 sym_walk wOne := run code jumpTargets [3562] oneT.i oneT.S
 sym_walk wCopy := run code jumpTargets [3577, 3785, 3853, 5609] copyT.i copyT.S
 sym_walk wStore := run code jumpTargets [3495] storeT.i storeT.S
 sym_walk wSmall := run code jumpTargets [] smallT.i smallT.S
+sym_walk wSmallBack := run code jumpTargets [4560] smallBackT.i smallBackT.S
 
 end
 
