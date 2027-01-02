@@ -88,10 +88,10 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
   {R : DataMem → DataMem → Prop} {Lg : G → Prop} {F : BitVec 64 → Prop} {rt : Runtime}
   {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}
-  {L : PoolLayout} {i : Nat} {sp box tp dp p wp np : BitVec 64} {nl num : Nat} {Kx : G → Prop}
+  {L : PoolLayout} {i : Nat} {tb sp box tp dp p wp np : BitVec 64} {nl num : Nat} {Kx : G → Prop}
   (hL : StartLibs lib Call Spawn rt L.errnoOff B K Lg)
   (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
-  (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q)
+  (hFW : ∀ q, StartWrO L i tb box tp wp num q → ¬ F q)
   (hstko : ∀ g q, StkOf L i q → ¬ Call.own g q)
   {k j : Nat} {b : BitVec 64} {nF oF : Nat} {s1 s2 : MachineState}
 

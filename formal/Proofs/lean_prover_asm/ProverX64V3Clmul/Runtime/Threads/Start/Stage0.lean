@@ -289,7 +289,7 @@ theorem adv_entry (hsys : lib (Kraken.label! "syscall"))
     {K : G → Nat → Prop} {B : G → BitVec 64 → Nat → Prop}
     (hpl : Placed ProverX64V3Clmul.Runtime.ThreadStart.code k)
     (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
-    (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
+    (hFW : ∀ q, StartWrO L i tb box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num) {Inv : MachineState → Prop}
     (hG : Guard r i F R Lg Inv n n M) (hI : InvOk lib sp Inv) (hIB : ∀ s, Inv s → BoxLive sp s)
     (hcnt : CountOn r i F tp o n M) (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)

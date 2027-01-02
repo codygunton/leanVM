@@ -34,7 +34,7 @@ theorem adv_at15 (hsys : lib (Kraken.label! "syscall"))
     {tb sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
     {K : G → Nat → Prop} {B : G → BitVec 64 → Nat → Prop}
     (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
-    (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
+    (hFW : ∀ q, StartWrO L i tb box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num) (hca : StartCountApart L i box tp dp p wp np nl num)
     (hwa : StartWordsApart L i tb box tp dp p wp np nl num)
     {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M) (hI : InvOk lib sp Inv)
@@ -59,7 +59,7 @@ theorem adv_at15 (hsys : lib (Kraken.label! "syscall"))
     (congrArg (· + addrOf currentDtpoffLabel) rax)
     (common.tlsMap _ hc0).1 (common.tlsMap _ hc0).2
   rcases word_upto_st hsys hsp hlib hy hG.prog hcnt hown hFW hca (fun q h ↦ (hmemT _ hc0 q h).1)
-      (fun q h ↦ .inr (.inl (htls _ hc0 q h))) (hwa.tls_dtors _ hc0) (fun _ h ↦ h.code) hIl hb15 hp hmM
+      (fun q h ↦ (StartWrO.tls htls hc0 h)) (hwa.tls_dtors _ hc0) (fun _ h ↦ h.code) hIl hb15 hp hmM
       count with
     hrun | ⟨m1, s1, hm1, hm1M, ⟨hpc1, hzf1, hregs1, hdf1, hmem1⟩, hp1, hc1, -, hst1, hd1⟩
   · exact .inl hrun
@@ -88,7 +88,7 @@ theorem adv_at15 (hsys : lib (Kraken.label! "syscall"))
   have hb18 := ThreadStart.tls18_run hpl (hT2.pc) (a := blockOf tb (addrOf startIdDtpoffLabel))
     (congrArg (· + addrOf ThreadStart.idDtpoffLabel) hrax2') hmapI (common.tlsMap _ hi0).2
   rcases word_upto_st hsys hsp hlib hy hG.prog hcnt hown hFW hca (fun q h ↦ (hmemT _ hi0 q h).1)
-      (fun q h ↦ .inr (.inl (htls _ hi0 q h))) (hwa.tls_dtors _ hi0) (fun _ h ↦ h.code) hIl hb18 hp2
+      (fun q h ↦ (StartWrO.tls htls hi0 h)) (hwa.tls_dtors _ hi0) (fun _ h ↦ h.code) hIl hb18 hp2
       hm2M hc2 with
     hrun | ⟨m3, s3, hm3, hm3M, ⟨hpc3, hrdx3, hregs3, hdf3, hmem3⟩, hp3, hc3, -, hst3, hd3⟩
   · exact .inl hrun

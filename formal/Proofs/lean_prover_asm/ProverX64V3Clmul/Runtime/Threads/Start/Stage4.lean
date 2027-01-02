@@ -75,7 +75,7 @@ theorem adv_at85 (hsys : lib (Kraken.label! "syscall"))
     {tb sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
     {K : G → Nat → Prop} {B : G → BitVec 64 → Nat → Prop}
     (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
-    (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (htls : StartTlsIn L i tb)
+    (hFW : ∀ q, StartWrO L i tb box tp wp num q → ¬ F q) (htls : StartTlsIn L i tb)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num) (hca : StartCountApart L i box tp dp p wp np nl num)
     (hwa : StartWordsApart L i tb box tp dp p wp np nl num)
     {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M) (hI : InvOk lib sp Inv)
@@ -94,7 +94,7 @@ theorem adv_at85 (hsys : lib (Kraken.label! "syscall"))
     (by rw [rax]; exact (common.tlsMap _ hi0).2)
   rw [rax] at hb85
   rcases word_upto_st hsys hsp hlib hy hG.prog hcnt hown hFW hca (fun q h ↦ (ko_tls (htls _ hi0 q h)).1)
-      (fun q h ↦ .inr (.inl (htls _ hi0 q h))) (hwa.tls_dtors _ hi0) (fun _ h ↦ h.code)
+      (fun q h ↦ (StartWrO.tls htls hi0 h)) (hwa.tls_dtors _ hi0) (fun _ h ↦ h.code)
       (fun s h ↦ ⟨hI.code s h, h.not_lib hlib⟩) hb85 hp hmM count with
     hrun | ⟨m1, s1, hm1, hm1M, ⟨hpc1, hw1, hregs1, hdf1, hso1⟩, hp1, hc1, -, hst1, hd1⟩
   · exact .inl hrun
