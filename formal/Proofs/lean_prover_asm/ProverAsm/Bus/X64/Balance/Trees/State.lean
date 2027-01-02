@@ -62,6 +62,9 @@ def ownT (c : Call) (F : Fix) (B : Blk) (V : Lev) (G : Grp) (ts : BitVec 64 × N
 /-- What the sides' code writes in the frame between two heads. -/
 def scanL : List (Nat × Nat) := [(8, 24), (48, 56), (96, 120), (136, 152), (160, 168), (184, 200), (608, 616), (2080, 2104)]
 
+/-- A `Vec`'s pointer. -/
+def PtrOk (p : BitVec 64) : Prop := p ≠ 0 ∧ p.toNat % 8 = 0
+
 /-- **The twelve words of side `i`'s tree.** -/
 def TreeW (c : Call) (V : Lev) (s : BusState) (O : Nat → BitVec 64 × Nat) (i : Nat) (m : MachineData) : Prop :=
   (∀ k < 3, FW c m (1392 + 96 * i + 24 * k) (capT c s k i) ∧ FW c m (1392 + 96 * i + 24 * k + 8) (V k i).toNat ∧ FW c m (1392 + 96 * i + 24 * k + 16) (sizT c s k i)) ∧
@@ -80,7 +83,8 @@ structure Tr [Kraken.Labels] (c : Call) (F : Fix) (B : Blk) (V : Lev) (G : Grp) 
   first : FW c m 232 B.buf.1.toNat
   iters : ∀ k < 3, ∀ i < 3, FW c m (itOff k + 24 * i) (capT c s k i) ∧ FW c m (itOff k + 24 * i + 8) (V k i).toNat ∧ FW c m (itOff k + 24 * i + 16) (sizT c s k i)
   slots : ∀ k < 3, ∀ i < 3, SlotsAt m.dmem (V k i) (levelAt (levels2 c.a s) k i)
-  ones : ∀ i < l, (onesM c.a s i).length ≤ (O i).2 ∧ RangesAt m.dmem (O i).1 (onesM c.a s i)
+  ptrs : ∀ k < 3, ∀ i < 3, PtrOk (V k i)
+  ones : ∀ i < l, ((onesM c.a s i).length ≤ (O i).2 ∧ RangesAt m.dmem (O i).1 (onesM c.a s i)) ∧ (O i).2 < 2 ^ 63 ∧ PtrOk (O i).1
   done : ∀ i < l, TreeW c V s O i m
 
 end
@@ -208,7 +212,7 @@ theorem Tr.step (hE : AtEntry c) (h : Tr c F B V G ts s sp O l X σ' lines m) (h
   have rd : ∀ {y}, y ∈ ownT c F B V G ts s O l → y ∈ psRegion c :: ownT c F B V G ts s O l := List.mem_cons_of_mem _
   refine ⟨base_keep hE h.base ((own_app (F := F) X').symm ▸ hb') hs (by decide) List.mem_cons_self fun b hb ↦ rd (heap_ownT hb), blocksOk_keep hE h.base.body hb' h.blocks hs (by decide) fun b hb ↦ rd (B_ownT hb),
     groupsOk_keep h.groups hs (by decide) fun b hb ↦ rd (G_ownT hb), tasksOk_keep h.tasks hs (by decide) fun b hb ↦ rd (ts_ownT hb), hs.fw h.nBlocks (by decide) (by omega), hs.fw h.stop (by decide) (by omega),
-    hs.fw h.bytes (by decide) (by omega), hs.fw h.first (by decide) (by omega), fun k hk i hi ↦ ?_, fun k hk i hi ↦ ?_, fun i hi ↦ ?_, fun i hi ↦ ?_⟩
+    hs.fw h.bytes (by decide) (by omega), hs.fw h.first (by decide) (by omega), fun k hk i hi ↦ ?_, fun k hk i hi ↦ ?_, h.ptrs, fun i hi ↦ ?_, fun i hi ↦ ?_⟩
   · obtain ⟨g1, g2, g3⟩ := h.iters k hk i hi
     have ho : 288 ≤ itOff k ∧ itOff k ≤ 480 := by unfold itOff; split <;> omega
     have cl : ∀ o, itOff k ≤ o → o < itOff k + 72 → clear scanL o = true := fun o h1 h2 ↦ by
@@ -216,8 +220,8 @@ theorem Tr.step (hE : AtEntry c) (h : Tr c F B V G ts s sp O l X σ' lines m) (h
       omega
     exact ⟨hs.fw g1 (cl _ (by omega) (by omega)) (by omega), hs.fw g2 (cl _ (by omega) (by omega)) (by omega), hs.fw g3 (cl _ (by omega) (by omega)) (by omega)⟩
   · exact slotsAt_keep (h.slots k hk i hi) (hs.held (.inr ⟨_, rd (lev_ownT hk hi), rfl, Nat.mul_le_mul_left _ siz_capT⟩))
-  · obtain ⟨g1, g2⟩ := h.ones i hi
-    exact ⟨g1, rangesAt_keep g2 (hs.held (held_vb (fun x hx ↦ rd (O_ownT hi hx)) g1))⟩
+  · obtain ⟨⟨g1, g2⟩, g3⟩ := h.ones i hi
+    exact ⟨⟨g1, rangesAt_keep g2 (hs.held (held_vb (fun x hx ↦ rd (O_ownT hi hx)) g1))⟩, g3⟩
   · obtain ⟨g1, g2, g3, g4⟩ := h.done i hi
     have cl : ∀ o, 1392 ≤ o → o + 8 ≤ 1680 → clear scanL o = true := fun o h1 h2 ↦ by
       simp only [clear, scanL, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true, Bool.or_eq_true, Nat.ble_eq]

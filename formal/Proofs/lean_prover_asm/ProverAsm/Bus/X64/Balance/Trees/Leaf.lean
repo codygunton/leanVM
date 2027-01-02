@@ -56,6 +56,13 @@ theorem lf_out {lf : Leaf} (hh : lf.Holds ((tm i ns w regs words labels ret vreg
   have e := congrArg (fun a ↦ ProverAsm.Runtime.WordAt st1.data.dmem a 8 (p.2.eval ((tm i ns w regs words labels ret vregs bounds al).envAt k (gh c.m0 (rw ++ rr) vs) st.data)).toNat) (frame_slot (m0 := c.m0) (F := 2456) (n := 64) p.1)
   exact Eq.mp e this
 
+/-- **A word of a leaf** in region `j + 1`. -/
+theorem lf_word {lf : Leaf} (hh : lf.Holds ((tm i ns w regs words labels ret vregs bounds al).envAt k (gh c.m0 (rw ++ rr) vs) st.data) k st1) {j o : Nat} {v : Sym} {r : BitVec 64 × Nat} (hw : hasWord (tm i ns w regs words labels ret vregs bounds al) lf.S (j + 1) o v = true)
+    (hr : (rw ++ rr)[j]? = some r) (hns : ns = (rw ++ rr).map (·.2) := by rfl) (hl : (rw ++ rr).length ≤ 20 := by exact Nat.le_of_ble_eq_true rfl) :
+    WordAt st1.data.dmem (off r.1 o) 8 (v.eval ((tm i ns w regs words labels ret vregs bounds al).envAt k (gh c.m0 (rw ++ rr) vs) st.data)).toNat := by
+  have hrs := tm_regionsG (al := al) (i := i) (w := w) (ret := ret) (regs := regs) (words := words) (labels := labels) (vregs := vregs) (bounds := bounds) (m0 := c.m0) (vs := vs) hns hl
+  exact leaf_word hh.1 hw (show ((tm i ns w regs words labels ret vregs bounds al).regions (gh c.m0 (rw ++ rr) vs))[j + 1]? = some r by rw [hrs]; exact hr)
+
 /-- A slot of the library has its function's address. -/
 theorem Body.got {δ : Nat} {m : MachineData} (b : Body c σ' lines own δ m) {l : Label} (hl : l ∈ runtimeSyms) : WordAt m.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat := ((got_at b.call).1 l hl).1
 
@@ -84,6 +91,40 @@ end
 
 set_option maxRecDepth 4000 in
 theorem pow_shl : ∀ n < 60, BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (BitVec.ofNat 64 n) = BitVec.ofNat 64 (2 ^ n) := by decide +kernel
+
+theorem add_N (a b : Nat) : BinOp.apply .add .W64 (BitVec.ofNat 64 a) (BitVec.ofNat 64 b) = BitVec.ofNat 64 (a + b) := by
+  simp only [BinOp.apply, ext_W64, low_W64, BitVec.ofNat_add]
+
+theorem add_off (p : BitVec 64) (b : Nat) : BinOp.apply .add .W64 p (BitVec.ofNat 64 b) = off p b := by
+  simp only [BinOp.apply, ext_W64, low_W64]
+
+/-- The bytes left after one more block. -/
+theorem sub_88 {n j : Nat} (h : j < n) : BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709551528) (N (88 * (n - j))) = N (88 * (n - (j + 1))) := by
+  rw [add_N]
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+  omega
+
+theorem N_inj {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) : (N a = N b) ↔ a = b := by
+  rw [← BitVec.toNat_inj, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb]
+
+theorem offs_inj {p : BitVec 64} {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) : (off p a = off p b) ↔ a = b :=
+  ⟨fun h ↦ (N_inj ha hb).mp (BitVec.add_right_inj p |>.mp h), fun h ↦ by rw [h]⟩
+
+theorem off_off (p : BitVec 64) (a b : Nat) : off (off p a) b = off p (a + b) := by rw [off, off, off, BitVec.add_assoc, BitVec.ofNat_add]
+
+/-- **A list of ranges with one more.** -/
+theorem ranges_push {d d' : DataMem} {p : BitVec 64} {rs : List (Nat × Nat)} {x : Nat × Nat} (h : RangesAt d p rs) (he : Eqs d d' p (16 * rs.length)) (hn : p.toNat + 16 * (rs.length + 1) ≤ 2 ^ 64) (h1 : UsizeAt d' (off p (16 * rs.length)) x.1)
+    (h2 : UsizeAt d' (off p (16 * rs.length + 8)) x.2) : RangesAt d' p (rs ++ [x]) := by
+  have h' := rangesAt_keep h he
+  refine ⟨show _ ≤ _ by rw [List.length_append]; exact hn, fun i hi ↦ ?_⟩
+  by_cases hl : i < rs.length
+  · rw [List.getElem_append_left hl]
+    exact h'.2 i hl
+  · obtain rfl : i = rs.length := by rw [List.length_append] at hi; simp at hi; omega
+    rw [List.getElem_append_right (Nat.le_refl _)]
+    simp only [Nat.sub_self, List.getElem_cons_zero]
+    exact ⟨h1, h2⟩
 
 theorem and63 : ∀ n < 60, BinOp.apply .and .W32 (BitVec.ofNat 64 n) (BitVec.ofNat 64 63) = BitVec.ofNat 64 n := by decide +kernel
 

@@ -50,7 +50,7 @@ def q2 (s : Nat) : Cut2 := tm 3186 [88, 8] 1 [(.r14, .ptr 1 0), (.rax, va 0), (.
 /-- The saved registers of a side, which the exits at 3130 load. -/
 def savedW (i : Nat) : List Write := [fw 224 (va i), fw 136 (va (i + 1)), fw 184 (va (i + 2)), fw 96 (va (i + 3)), fw 112 (va (i + 4)), fw 48 (va (i + 5)), fw 8 (va (i + 6)), fw 104 (va (i + 7)), fw 608 (va (i + 8)), fw 192 (va (i + 9)), fw 160 (va (i + 10))]
 def q3 : Cut2 := tm 3208 [64] 1 [(.rax, .ptr 1 0), (.r13, va 0), (.rbx, va 1), (.r15, va 2), (.r14, va 3)] (fw 64 (va 4) :: savedW 5)
-def q3n : Cut2 := tm 3208 [] 0 [(.rax, .lit 0)] []
+def q3n : Cut2 := tm 3208 [] 0 [(.rax, .lit 0)] [] [] 4681
 def q4 (s : Nat) : Cut2 := tm 3231 [88] 1 [(.r14, .ptr 1 0), (.rdx, va 0), (.rbp, .lit s)] [⟨1, 24, 8, va 1⟩, ⟨1, 32, 8, va 2⟩, ⟨1, 40, 8, va 3⟩, ⟨1, 48, 8, va 4⟩, fw 144 (va 5), fw 2080 (va 6)] [] 3254
 def q5 : Cut2 := tm 3254 [] 0 [] [fw 2088 (va 0)]
 def q6 : Cut2 := tm 3256 [16] 1 [(.rbx, va 0), (.r13, va 1), (.r15, va 2), (.r14, va 3)] [fw 144 (va 4), fw 16 (va 5), fw 64 (va 6)] [] 0 [] [] [(.bin .add .W64 (va 5) (.bin .shl .W64 (va 4) (.lit 4)), 1, 0)]

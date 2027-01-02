@@ -48,7 +48,7 @@ def AtNone [Host] (k : Nat) (c : Call) (F : Fix) (B : Blk) (V : Lev) (G : Grp) (
 
 /-- **At the end of side `l`**, with its ranges in the buffer `b`. -/
 def AtEnd [Host] (k : Nat) (c : Call) (F : Fix) (B : Blk) (V : Lev) (G : Grp) (ts : BitVec 64 × Nat) (s : BusState) (sp : Sponge) (lines : Nat → BitVec 64 × Nat) (O : Nat → BitVec 64 × Nat) (l : Nat) (b : BitVec 64 × Nat) (st : MachineState) : Prop :=
-  (∃ σ', Tr c F B V G ts s sp O l (vb 16 b) σ' lines st.data) ∧ st.pc = Host.addrOf (k + 3130) ∧ (onesM c.a s l).length ≤ b.2 ∧ b.2 < 2 ^ 64 ∧ RangesAt st.data.dmem b.1 (onesM c.a s l) ∧
+  (∃ σ', Tr c F B V G ts s sp O l (vb 16 b) σ' lines st.data) ∧ st.pc = Host.addrOf (k + 3130) ∧ (onesM c.a s l).length ≤ b.2 ∧ b.2 < 2 ^ 63 ∧ PtrOk b.1 ∧ RangesAt st.data.dmem b.1 (onesM c.a s l) ∧
     AllOf (fun p : Reg64 × BitVec 64 ↦ reg st.data p.1 = p.2) (scanR c V s l ++
       [(.r13, N (sizT c s 0 l)), (.r15, N (sizT c s 1 l)), (.rcx, V 2 l), (.rax, N (sizT c s 2 l)), (.rdx, N (l + 1)), (.r14, N b.2)]) ∧ reg st.data .rbp = N (onesM c.a s l).length ∧ FW c st.data 16 b.1.toNat
 
@@ -161,7 +161,7 @@ theorem trees_start (hp : Placed code k) (hE : AtEntry c) (hS : 2464 ≤ c.S) (h
     have hb1 := K.body
     refine ⟨⟨⟨σ', ?_⟩, .inl ⟨by decide, hl1.2.2, r1, r2, r3⟩⟩, hr.trans hr1⟩
     refine ⟨?_, blocksOk_keep hE b hb1 h.blocks hst rfl fun y hy ↦ rd (B_ownT hy), groupsOk_keep h.groups hst rfl fun y hy ↦ rd (G_ownT hy), tasksOk_keep h.tasks hst rfl fun y hy ↦ rd (ts_ownT hy),
-      hst.fw h.nBlocks (by decide) (by omega), hst.fw h.stop (by decide) (by omega), hst.fw h.bytes (by decide) (by omega), hst.fw h.first (by decide) (by omega), fun k hk i hi ↦ ?_, fun k hk i hi ↦ ?_, fun i hi ↦ absurd hi (Nat.not_lt_zero _),
+      hst.fw h.nBlocks (by decide) (by omega), hst.fw h.stop (by decide) (by omega), hst.fw h.bytes (by decide) (by omega), hst.fw h.first (by decide) (by omega), fun k hk i hi ↦ ?_, fun k hk i hi ↦ ?_, fun k hk i hi ↦ ?_, fun i hi ↦ absurd hi (Nat.not_lt_zero _),
       fun i hi ↦ absurd hi (Nat.not_lt_zero _)⟩
     · exact base_keep hE h.base (by rw [own_app]; exact hb1) hst (by decide) List.mem_cons_self fun y hy ↦ rd (heap_ownT hy)
     · obtain ⟨e1, e2, e3⟩ := hv k hk i hi
@@ -173,6 +173,8 @@ theorem trees_start (hp : Placed code k) (hE : AtEntry c) (hS : 2464 ≤ c.S) (h
       rw [e3, ofNat_nat (by have := (hcap hk hi).2; omega)] at w2
       exact ⟨w0, w1, w2⟩
     · exact slotsAt_keep (h.levels k hk i hi).2 (hst.held (.inr ⟨_, rd (lev_ownT hk hi), rfl, Nat.mul_le_mul_left _ siz_capT⟩))
+    · obtain ⟨⟨⟨-, -, -, -, -, -, g⟩, -⟩, -⟩ := h.levels k hk i hi
+      exact g
 
 omit [Host] in
 theorem none_dec {x : Nat} (hx : x < 2 ^ 60) (h : CmpOp.eq.apply .W64 (N x) (BitVec.ofNat 64 18446744073709551615) = true) : False := by
@@ -225,7 +227,7 @@ theorem head_step (hp : Placed code k) (hE : AtEntry c) (hS : 2464 ≤ c.S) (h :
     rw [ofNat_nat (by omega)] at h0
     have h0 : (lbsOf c.a s).length = 0 := h0
     have e0 : onesM c.a s l = [] := by rw [ones_eq, h0, acc_zero]; exact List.mergeSort_nil
-    refine ⟨⟨σ', h.keep hE (by omega) K.body hst⟩, hl1.2.2, by rw [e0]; exact Nat.zero_le _, Nat.two_pow_pos _, by rw [e0]; exact ⟨show (8 : BitVec 64).toNat + 16 * 0 ≤ 2 ^ 64 by decide, fun i hi ↦ absurd hi (Nat.not_lt_zero _)⟩, ⟨r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12, r13, r14, trivial⟩, ?_, w1⟩
+    refine ⟨⟨σ', h.keep hE (by omega) K.body hst⟩, hl1.2.2, by rw [e0]; exact Nat.zero_le _, Nat.two_pow_pos _, by unfold PtrOk; decide, by rw [e0]; exact ⟨show (8 : BitVec 64).toNat + 16 * 0 ≤ 2 ^ 64 by decide, fun i hi ↦ absurd hi (Nat.not_lt_zero _)⟩, ⟨r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12, r13, r14, trivial⟩, ?_, w1⟩
     · rw [e0]; exact r15
   · obtain ⟨K, ⟨r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, -⟩, ⟨w1, w2, w3, w4, w5, w6, -⟩⟩ := lf_out hl1 hk1 n4
     have hst : Stay c scanL (psRegion c :: (ownT c F B V G ts s O l ++ [])) st.data st1.data := K.stay0 hE b (fun y hy ↦ List.mem_cons.mp hy) rfl rfl
