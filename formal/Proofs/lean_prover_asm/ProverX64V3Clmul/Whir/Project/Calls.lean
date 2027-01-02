@@ -332,8 +332,8 @@ theorem HAt.free (h : HAt x k A new P g st) (hx : Ok x) {S : SState} (hm : Match
     fun hp hs hl ↦ hP _ hp (fun q hq hn ↦ hs q hq fun h' ↦ h'.elim hn id) hl)
 
 /-- **A refused allocation**: from the cut at the call's return, the code runs to the exit that the call names. -/
-theorem HAt.null (h : HAt x k A new P g st) (hx : Ok x) {code : List Directive} (hp : Placed code k) {cuts : List Nat} {lv : List Leaf}
-    (hrun : run code (jumpTable code) cuts A.i A.S = some lv) (hret : AllOf (fun lf ↦ lf.stop.RetOk (A.envAt k g st.data) k) lv) {calls : List LibSite} {s : LibSite}
+theorem HAt.null (h : HAt x k A new P g st) (hx : Ok x) {code : List Directive} (hp : Placed code k) {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf}
+    (hrun : run code jt cuts A.i A.S = some lv) (hret : AllOf (fun lf ↦ lf.stop.RetOk (A.envAt k g st.data) k) lv) {calls : List LibSite} {s : LibSite}
     (hs : s ∈ calls) (hpc : Host.addrOf (k + A.i) = s.ret) (h0 : s.fails (reg st.data .rax))
     (cont : AllOf (fun lf ↦ ∀ st', lf.Holds (A.envAt k g st.data) k st' → s.exit st') lv) : Eventually (x.c.tr (new ++ x.old)) (ClaimNull calls) st :=
   (ClaimNull.of_run hs (h.at2.pc.trans hpc) h0 (At2.walkR (fun _ _ h ↦ h) hp h.at2 (h.regs.within hx h.at2.fixed) hrun hret

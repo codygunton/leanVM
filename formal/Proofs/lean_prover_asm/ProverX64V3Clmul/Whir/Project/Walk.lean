@@ -616,8 +616,8 @@ theorem HAt.leave (h : HAt x k A new P g st) (hx : Ok x) {S : SState} (hm : Matc
   exact ⟨e1, e2, e3, hp, hs⟩
 
 /-- **A walk from a cut, each leaf by its check.** -/
-theorem HAt.walk (h : HAt x k A new P g st) (hx : Ok x) {code : List Directive} (hp : Placed code k) {cuts : List Nat} {lv : List Leaf}
-    (hrun : run code (jumpTable code) cuts A.i A.S = some lv) (hret : AllOf (fun lf ↦ lf.stop.RetOk (A.envAt k g st.data) k) lv) {R : MachineState → Prop}
+theorem HAt.walk (h : HAt x k A new P g st) (hx : Ok x) {code : List Directive} (hp : Placed code k) {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf}
+    (hrun : run code jt cuts A.i A.S = some lv) (hret : AllOf (fun lf ↦ lf.stop.RetOk (A.envAt k g st.data) k) lv) {R : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st', lf.Holds (A.envAt k g st.data) k st' → Eventually (x.c.tr (new ++ x.old)) R st') lv) : Eventually (x.c.tr (new ++ x.old)) R st :=
   At2.walkR (fun _ _ h ↦ .inl (step1Acc_iff.mp h)) hp h.at2 (h.regs.within hx h.at2.fixed) hrun hret cont
 

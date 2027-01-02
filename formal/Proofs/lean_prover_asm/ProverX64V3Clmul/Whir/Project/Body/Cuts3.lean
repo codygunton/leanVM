@@ -59,7 +59,7 @@ def cutsF : List Nat := cutsS ++ [3738, 3750, 3807, 3857, 3914, 3958]
 /-- `24 n`, as the code finds it. -/
 def n53 : Sym := .bin .add .W64 (.bin .mul .W64 (.var 53) (.lit 8)) (.bin .mul .W64 (.bin .mul .W64 (.var 53) (.lit 8)) (.lit 2))
 def fw : List Write := loc 80 (.var 53) :: stb
-def c4033 : Cut2 := cut 4033 [] [] [] [(.r12, n53), (.r14, .var 62), (.rax, .var 75)] fw (ret := 4023)
+def c4033 : Cut2 := cut 4033 [] [] [] [(.r12, n53), (.r13, .lit 8), (.r14, .var 62), (.rax, .var 75)] fw (ret := 4114)
 def fx : List Write := loc 56 (.var 75) :: fw
 def rW : List (Reg64 × Sym) := [(.r12, n53), (.r14, .var 62), (.r15, .var 53), (.r9, .lit 64), (.rbx, .var 23)]
 def c4066 : Cut2 := f8 4066 24 rW fx [(.mm0, [.lit 0, .lit 0])]
