@@ -37,7 +37,7 @@ abbrev Rt (d : MachineData) : Prop :=
 abbrev bef (t : Nat) : DataMem := before x.y x.start t x.m0.dmem
 
 /-- **The output's bytes before task `t`.** -/
-def MemT (t : Nat) (d : MachineData) : Prop := ∀ p, x.y.Out p → d.dmem.get? p = (bef x t).get? p
+def MemT (t : Nat) (d : MachineData) : Prop := ∀ p, x.W p → d.dmem.get? p = (bef x t).get? p
 
 /-- The claim's ghosts: the captures and the tasks' `Vec`. -/
 def BaseG (g : Nat → BitVec 64) : Prop :=
@@ -75,7 +75,7 @@ def stage16 : BitVec 64 := off x.fb 192
 /-- **The model's state in memory**: its levels over the memory before task `t`, its stages' first
 `len`, `len / 4`, `len / 16` slots in the frame. -/
 def StAt (t : Nat) (st : Levels × Stages) (d : MachineData) : Prop :=
-  LvAt x.y (bef x t) st.1 d.dmem ∧ SlotsAt d.dmem (stage x) (st.2.1.extract 0 (lenOf x.y t)) ∧
+  LvAt x.y x.W (bef x t) st.1 d.dmem ∧ SlotsAt d.dmem (stage x) (st.2.1.extract 0 (lenOf x.y t)) ∧
     SlotsAt d.dmem (stage4 x) (st.2.2.1.extract 0 (lenOf x.y t / 4)) ∧
     SlotsAt d.dmem (stage16 x) (st.2.2.2.extract 0 (lenOf x.y t / 16))
 
@@ -124,18 +124,13 @@ def Pb (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 
 end
 
-/-- **`products_into`'s contract with no stop** (`ProductsInto.products_into_ret`). -/
-abbrev ProductsRet [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ cur, Spec (Kraken.label! ProverAsm.Statement.Bus.X64.productsIntoLabel) (ProverAsm.Statement.Bus.X64.ProductsIntoPre rt S cur)
-    (ProverAsm.Statement.Bus.X64.ProductsIntoPost S cur)
-
 /-- **The claim's end**: the `ret`, data memory kept but for the runtime's own, the frame's (below the return address)
 and the outer memory's bytes the only ones changed,
-the runtime as at the entry, the output its tasks'; or a refused allocation. -/
-def ClaimEnd [Host] (x : Ctx) (st : MachineState) : Prop :=
+the runtime as at the entry, the output its tasks'; or the run's other end `Stp`. -/
+def ClaimEnd [Host] (x : Ctx) (Stp : MachineState → Prop) (st : MachineState) : Prop :=
   (st.pc = retOf x.m0 ∧ rspOf st.data = rspOf x.m0 + 8#64 ∧ SavedOff x.σ0.own x.m0 st.data ∧
     SameOutside x.m0.dmem st.data.dmem (fun q ↦ scratch x.m0 x.S q ∨ x.Out q ∨ Unm x.m0 q) ∧
-    Rt x st.data ∧ MemT x x.stop st.data ∧ st.data.df = false) ∨ AllocStop st
+    Rt x st.data ∧ MemT x x.stop st.data ∧ st.data.df = false) ∨ Stp st
 
 end
 

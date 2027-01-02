@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.AtomicLoad
 public import ProverAsm.Bus.X64.LeafFill.After
 
 /-!
@@ -71,8 +72,8 @@ theorem bit32 (w : BitVec 64) : BinOp.apply .and .W32 w (BitVec.ofNat 64 1) = Bi
   omega
 
 /-- **The extraction's step.** -/
-theorem ex_one (hp : Placed code k) (hx : Ok x) (hA : At k x none ex (ExQ x) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At k x none ex2 (fun g d ↦ ExQ x g d ∧ (g 60).toNat % 2 = (g 49).toNat % 2) g' st') st := by
+theorem ex_one {ρ : RunCfg} {Sr : Nat} (hr : InRun ρ x Sr) (hp : Placed code k) (hx : Ok x) (hA : At k x none ex (ExQ x) g st) :
+    Eventually ρ.tr (fun st' ↦ ∃ g', At k x none ex2 (fun g d ↦ ExQ x g d ∧ (g 60).toNat % 2 = (g 49).toNat % 2) g' st') st := by
   obtain ⟨m, pc⟩ := st
   have hpc : pc = Host.addrOf (k + 674) := hA.pc
   subst hpc
@@ -88,23 +89,21 @@ theorem ex_one (hp : Placed code k) (hx : Ok x) (hA : At k x none ex (ExQ x) g s
     exact h1
   have hne : ∀ j, j ≠ 60 → setG g 60 w j = g j := fun j hj ↦ setG_ne hj
   have hA' : At k x none ex (ExQ x) (setG g 60 w) ⟨m, Host.addrOf (k + 674)⟩ := by
-    refine hA.update (by decide) (by decide) (by decide +kernel) (fun _ ↦ Iff.rfl) ?_
-    obtain ⟨⟨hl, hc⟩, hQ⟩ := hA.p
-    exact ⟨⟨fun j h1 h2 ↦ (hne j (by omega)).trans (hl j h1 h2), hc⟩, hQ⟩
+    exact hA.update (by decide) (by decide) (by decide +kernel) hA.p.2
   have hok : eOk [] ex ex2 [] 8 [] (ex.S.setReg .r10 (some (.var 60))) [] = true := by decide +kernel
-  refine .step _ _ (step1_of_interp (code_674.trans hp.1 (by decide))
-    (post := fun st' ↦ st' = ⟨{ m with regs := m.regs.set64 .r10 w }, Host.addrOf (k + 675)⟩) ?_) fun st' h ↦ .done _ ⟨gOf [] (ex.envAt k (setG g 60 w) m), ?_⟩
+  refine hr.heap.acc.run _ _ (.step _ _ (step1Acc_of_interp (code_674.trans hp.1 (by decide))
+    (post := fun st' ↦ st' = ⟨{ m with regs := m.regs.set64 .r10 w }, Host.addrOf (k + 675)⟩) ?_) fun st' h ↦ .done _ ⟨gOf [] (ex.envAt k (setG g 60 w) m), ?_⟩)
   · exact rfl
   · subst h
     have hm := hA'.m.set64 .r10 (v := some (.var 60)) (x := w) fun u hu ↦ by cases hu; rfl
     exact edge0 (B := ex2) hx hA' hm rfl hok rfl rfl fun hS ↦ ⟨hA'.p.2, hw⟩
 
 /-- **To the rows' loop.** -/
-theorem ex_step (hp : Placed code k) (hx : Ok x) (hA0 : At k x none ex (ExQ x) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At k x none sh (ShQ x 0 x.dn) g' st') st := by
-  refine (ex_one hp hx hA0).bind fun st ⟨g, hA⟩ ↦ ?_
+theorem ex_step {ρ : RunCfg} {Sr : Nat} (hr : InRun ρ x Sr) (hp : Placed code k) (hx : Ok x) (hA0 : At k x none ex (ExQ x) g st) :
+    Eventually ρ.tr (fun st' ↦ ∃ g', At k x none sh (ShQ x 0 x.dn) g' st') st := by
+  refine (ex_one hr hp hx hA0).bindR fun st ⟨g, hA⟩ ↦ ?_
   obtain ⟨-, ⟨⟨h4, h30, hT, hK, hsl⟩, h152, h155, h153, h150, h59⟩, h60⟩ := hA.p
-  refine At2.walk hp hA wEx ⟨trivial, trivial⟩ ⟨fun st' h ↦ ?_, trivial⟩
+  refine hA.walk hr hp hx wEx ⟨trivial, trivial⟩ ⟨fun st' h ↦ ?_, trivial⟩
   refine .done _ ⟨gOf sEx (ex2.envAt k g st.data), edge0 (B := sh) hx hA h.1 h.2.2 eExS rfl rfl fun hS ↦
     ⟨z0_word hx h4, h30, hT, hK, h150, h153, ?_, .inr ⟨rfl, rfl⟩, ?_, h59, ?_, ?_, h152, hS.slots hx lanes_size hsl⟩⟩
   · show BinOp.apply .and .W32 (g 60) (BitVec.ofNat 64 1) = _

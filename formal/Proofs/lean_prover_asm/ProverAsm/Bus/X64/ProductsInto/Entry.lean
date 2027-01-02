@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Bus.X64.ProductsInto.Facts
+public import ProverAsm.Bus.X64.ProductsInto.In
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.ProductsInto.Cuts
@@ -30,7 +30,7 @@ sym_walk wE := run code (jumpTable code) cuts entry.i entry.S
 abbrev elabs : List (Label × Nat) := gotLabs ["memcpy"] ++ [(".LCPI308_0", 32)]
 
 section
-variable [Host] {k : Nat} {S : Nat} {cur : List E} {m0 : MachineData}
+variable [Host] {k : Nat} {S : Nat} {cur : List E} {m0 : MachineData} {ρ : RunCfg}
 
 /-- The entry's ghosts. -/
 abbrev g0 (m0 : MachineData) : Nat → BitVec 64 := entryG m0 48 elabs
@@ -127,8 +127,8 @@ def rspF : Sym :=
 def σF : List (Nat × Sym) := [(20, rspF), (21, .bin .sub .W64 rspF (.lit 8))]
 
 /-- **From the entry to the realignment.** -/
-theorem entry_step {rt : Runtime} (hp : Placed code k) (hpre : ProductsIntoPre rt S cur m0) (hS : 3704 ≤ S) :
-    Eventually (step1 Host.exe)
+theorem entry_step (hE : ρ.Acc) (hI : PiIn ρ S cur m0) (hp : Placed code k) (hpre : ProductsIntoPre ρ.rt S cur m0) (hS : 3704 ≤ S) :
+    Eventually ρ.tr
       (fun st => ∃ g, At2 k m0 48 (Out S m0) (Hout cur m0) f (Base S cur m0) g st)
       ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) hpre (by omega)
@@ -136,7 +136,17 @@ theorem entry_step {rt : Runtime} (hp : Placed code k) (hpre : ProductsIntoPre r
   have h48 := rsp_sub_toNat hpre (n := 48) (by omega)
   obtain ⟨hgn, hga, -, -⟩ := got_facts hpre
   obtain ⟨htn, hta, -, htal⟩ := tbl_parts hpre
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wE ⟨trivial, trivial⟩ ?_
+  have hin : entry.In (ρ.Rd m0.dmem) (ρ.Wr m0.dmem) (g0 m0) := by
+    have h0 : RegsIn (ρ.Rd m0.dmem) (ρ.Wr m0.dmem) [1, 2] 0 [(rspOf m0 - BitVec.ofNat 64 48, 56), (gotAddr "memcpy", 8), (tblAddr, 32)] :=
+      ⟨rwIn (stk_in hE hpre hI _ (by rw [h48]; omega) (by rw [h48]; omega)),
+        roIn (by decide) fun i hi => hE.got _ _ (by decide) (by decide) _ (inRange_at _ hi), roIn (by decide) (hI.tbl _), trivial⟩
+    intro r b n hb i hi
+    have hb' : [(rspOf m0 - BitVec.ofNat 64 48, 56), (gotAddr "memcpy", 8), (tblAddr, 32)][r]? = some (b, n) := by
+      rw [← entry_regions (k := k) (m0 := m0) (d := m0)]; exact hb
+    have := h0.get r b n hb' i hi
+    rwa [Nat.zero_add] at this
+  refine At2.walkA hE hp hA hin
+    (cuts := cuts) (jt := jumpTable code) wE ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   let env := entry.envAt k (g0 m0) m0
   have hl : rspF.eval env = ((rspOf m0 - BitVec.ofNat 64 48) &&& BitVec.ofNat 64 18446744073709551552) -

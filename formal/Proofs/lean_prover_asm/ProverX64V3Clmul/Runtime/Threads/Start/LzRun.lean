@@ -669,7 +669,7 @@ theorem lz_end {x0 : Nat} {kl j : Nat} (hpl : Placed ProverX64V3Clmul.Runtime.La
   · exact .inl (h60 h6)
   · have h := hrsi h6
     rw [← hrsi'] at h
-    exact .inr ⟨h47 h6, h⟩
+    exact .inr (.inl ⟨h47 h6, h⟩)
 
 include hsys hsp hlib hL hy hFW hstk htls hap hwa hG hI hcnt hnr hown hstko in
 /-- **`lazy_init` from its `lock cmpxchgq`** (30, RAX `0`, RDI the key it made, not `0`: made live by thread `i`'s

@@ -79,11 +79,11 @@ variable {tb : BitVec 64} {Rd Wr oR oW held Sh : BitVec 64 → Prop}
 
 /-- **A caller waits**: at `Once::call` with the word RUNNING, another claim having the call open (`hh`), the segment
 ends with no move (`SegEnd`'s last case). -/
-theorem once_wait (a : AtCall m0 st.data) (hpc : st.pc = Kraken.label! onceCallLabel)
+theorem once_wait {stop : MachineState → Prop} (a : AtCall m0 st.data) (hpc : st.pc = Kraken.label! onceCallLabel)
     (hrun : OnceRunning m0.dmem (off (reg m0 .rdi) 16))
     (hoff : ∀ q, InRange (off (reg m0 .rdi) 16) 4 q → ¬InRange (stackBelow m0 48) 48 q)
     (hh : held (off (reg m0 .rdi) 16)) (hw : ∀ q, InRange (off (reg m0 .rdi) 16) 4 q → Sh q ∧ ¬oW q) :
-    SegEnd Host.exe rt tb none Rd Wr oR oW held Sh st G :=
+    SegEnd Host.exe rt tb none Rd Wr oR oW held Sh stop st G :=
   .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨rfl, by rw [a.rdi]; exact hh,
     fun q hq ↦ hw q (by rw [← a.rdi]; exact hq), hpc, running_at a hrun hoff⟩)))))))
 

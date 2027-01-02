@@ -33,7 +33,7 @@ public section
 
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {Lc : LibraryShape b.rt} {x : Input} {tb : BitVec 64} {off Sw S Sc kp ke : Nat} {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr}
 
-/-- **P.08's words for this fork's pinned guest**, from the C library's contracts, with the serial run's page count at 23, 69 and 118. If the setup of `POOL` does not return, the run is at one of these six ends of the call that it made: a failed allocation; the C library made no thread; std's assertion on one of the functions for thread attributes failed; std has no thread id left; a new thread could not make or set its thread-local key; `TOPOLOGY` has so many threads that their array has `2 ^ 63` bytes or more.
+/-- **P.08's words for this fork's pinned guest**, from the C library's contracts, with the serial run's page count at 23, 69 and 118. If the setup of `POOL` does not return, the run is at one of these seven ends of the call that it made: a failed allocation; the C library made no thread; std's assertion on one of the functions for thread attributes failed; std has no thread id left; a new thread could not start (its thread-local key, or no memory for a destructor's record); the C library had no memory for a destructor's record of the calling thread; `TOPOLOGY` has so many threads that their array has `2 ^ 63` bytes or more.
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`hrule`). -/
 theorem guest_publication_library
     -- No instruction's hints look at more than `2 ^ 30 - 8` cells.

@@ -11,12 +11,13 @@ public import ProverX64V3Clmul.Mle.PackedEq.Serial
 `mle_eval` without a dispatch (`MleEvalTaskPre`): the state of a run from the entry `m0` is
 `SerialRun.Run`, and no thread pool is in it.
 
-- `TGoal`: the end of a run, back with the value at the result, or at an allocation failure's entry.
+- `TGoal`: the end of a run, back with the value at the result, or at a stop. `mleCalls`: the allocations that may fail.
+- `TaskIn`: the bytes that `mle_eval` takes of its run.
 - `areaOut`, `areaTable`, `areaPoint`, `areaConst`: the precondition's regions as `FoldLadder.Area`s,
   each of those only read apart from the result.
 - `Geo`: the frame's addresses. `env_call`, `env_got`: the walks' environments on the frame, with a GOT
   slot or not.
-- `alloc_at_frame`: a failed allocation's exit.
+- `fail_at_frame`: a failed allocation's exit.
 -/
 
 namespace ProverX64V3Clmul.Mle.MleEval.Task
@@ -24,7 +25,7 @@ namespace ProverX64V3Clmul.Mle.MleEval.Task
 open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters LeanVM.Prover ProverAsm.Runtime
   ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
   ProverX64V3Clmul.Field.MultilinearMleEval
-open ProverAsm.Contract.Commit.MleEvalPar (MleEvalTaskPre mleEvalTables mem_mleEvalRo_of mleValue
+open ProverAsm.Contract.Commit.MleEvalPar (MleEvalTaskPre mleEvalTables mleEvalRo mem_mleEvalRo_of mleValue
   length_flatMap_E length_flatMap_K)
 open ProverX64V3Clmul.KeccakGkr (Frame)
 open ProverX64V3Clmul.Mle.SerialRun
@@ -39,11 +40,22 @@ def TRet [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (table : List K
     σ'.live = σ.live ∧ SavedOff σ.own m0 m ∧ m.df = false ∧
     BytesAt m.dmem (reg m0 .rdi) (mleValue table point).toBytes
 
-/-- **The end of a run of `mle_eval`** from `m0`: back (`TRet`), or at an allocation failure's entry. -/
+/-- **The end of a run of `mle_eval`** from `m0`: back (`TRet`), or at a stop in `F`. -/
 def TGoal [Host] (rt : Runtime) (S : Nat) (σ : RtState) (table : List K) (point : List E) (m0 : MachineData)
-    (st : MachineState) : Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ TRet rt S σ table point m0 st.data) ∨
-    AtAllocFailure st
+    (F : MachineState → Prop) (st : MachineState) : Prop :=
+  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ TRet rt S σ table point m0 st.data) ∨ F st
+
+/-- **The allocations of `mle_eval` that may fail**, its code at `km` and `packed_eq`'s at `kp`: its own `malloc`s, back at directives 48 and 178, and
+`packed_eq`'s. -/
+def mleCalls [Host] (km kp : Nat) : List LibSite :=
+  .c "malloc" (Host.addrOf (km + 48)) VecExit :: .c "malloc" (Host.addrOf (km + 178)) VecExit :: PackedEq.packedCalls kp
+
+/-- **The bytes that `mle_eval` takes of its run `ρ`**, on a table of `a` words and a point of `b` coordinates: its stack, the result, and the regions
+that it only reads. -/
+structure TaskIn [Kraken.Labels] (ρ : RunCfg) (S a b : Nat) (m : MachineData) : Prop where
+  stk : ρ.OnStk S m
+  out : ∀ d, ∀ i < 24, ρ.Rd d (reg m .rdi + BitVec.ofNat 64 i) ∧ ρ.Wr d (reg m .rdi + BitVec.ofNat 64 i)
+  ro : ∀ d, ∀ r ∈ mleEvalRo m a b, ∀ i < r.2, ρ.Rd d (r.1 + BitVec.ofNat 64 i)
 
 /-- `mle_eval`'s stack on any thread: its frame's `160`, `packed_eq`'s `64` and, below them, the deepest of
 `fill_eq_table`'s `240` and the allocator's `Sc`. -/
@@ -232,6 +244,34 @@ theorem env_got (g : Geo S m0) (hal : (rspOf m0).toNat % 16 = 8) (hrt : RtPre rt
     · simp only [alignFactAt, Sym.eval, BinOp.apply, low_W64, ext_W64]
       exact align_fact g hal
 
+/-- The stack of a callee entered from the frame's base is the entry's. -/
+theorem Geo.sub (g : Geo S m0) {T : Nat} (hr : rspOf m = fb m0) (hT : T + 160 ≤ S) : ∀ q, scratchRet m T q → scratchRet m0 S q := fun q hq ↦ by
+  have h1 := g.hS
+  have h2 := g.hR
+  have h3 := g.fbN
+  rw [KeccakGkr.scratchRet_iff (by rw [hr, h3]; omega) (by rw [hr, h3]; omega), hr, h3] at hq
+  exact g.sr.mpr ⟨by omega, by omega⟩
+
+section
+variable {ρ : RunCfg} {a b : Nat}
+
+/-- The frame's bytes are the run's. -/
+theorem TaskIn.frm [Host] (hg : TaskIn ρ S a b m0) (hρ : ρ.Acc) (g : Geo S m0) (d : DataMem) :
+    ∀ i < 168, ρ.Rd d (fb m0 + BitVec.ofNat 64 i) ∧ ρ.Wr d (fb m0 + BitVec.ofNat 64 i) := fun _ hi ↦
+  hρ.stk d _ (hg.stk _ (g.fsr (FillTab.inRange_add_of_lt hi)))
+
+theorem TaskIn.table_in (hg : TaskIn ρ S a b m0) (d : DataMem) {i : Nat} (hi : i < 8 * a) : ρ.Rd d (reg m0 .rsi + BitVec.ofNat 64 i) :=
+  hg.ro d _ (mem_mleEvalRo_of (r := (reg m0 .rsi, 8 * a)) (.inl rfl) (Nat.zero_lt_of_lt hi)) i hi
+
+theorem TaskIn.point_in (hg : TaskIn ρ S a b m0) (d : DataMem) {i : Nat} (hi : i < 24 * b) : ρ.Rd d (reg m0 .rcx + BitVec.ofNat 64 i) :=
+  hg.ro d _ (mem_mleEvalRo_of (r := (reg m0 .rcx, 24 * b)) (.inr (.inl rfl)) (Nat.zero_lt_of_lt hi)) i hi
+
+theorem TaskIn.const_in (hg : TaskIn ρ S a b m0) (d : DataMem) {l : Label} {bs : List UInt8} (hl : (l, bs) ∈ mleEvalTables) {i : Nat}
+    (hi : i < bs.length) : ρ.Rd d (addrOf l + BitVec.ofNat 64 i) :=
+  hg.ro d _ (mem_mleEvalRo_of (r := (addrOf l, bs.length)) (.inr (.inr (List.mem_map.mpr ⟨(l, bs), hl, rfl⟩))) (Nat.zero_lt_of_lt hi)) i hi
+
+end
+
 omit [Kraken.Labels] in
 /-- RSP after a walk that ends at the frame's base. -/
 theorem fb_zero : fb m0 + BitVec.ofInt 64 0 = fb m0 := by
@@ -242,17 +282,26 @@ end
 section
 variable [Host] {k : Nat} {m0 : MachineData}
 
-/-- **A failed allocation**, from a state of the frame with RSP its offset `8`: `handle_error`'s entry. -/
-theorem alloc_at_frame (hp : Placed code k) (hst : StackOk m0 160) {i j : Nat} {l : Label} {S' : SState}
-    (hw : run code (jumpTable code) [] i stopS = some [⟨[], S', .call l j⟩])
-    (hl : l ∈ allocFailureEntries) {st : MachineState} (hpc : st.pc = Host.addrOf (k + i))
-    (hrsp : reg st.data .rsp = fb m0 + 8#64) (hk : Mapped st.data.dmem (fb m0) 168) {R : MachineState → Prop}
-    (hR : ∀ st, AtAllocFailure st → R st) : Eventually (step1 Host.exe) R st := by
-  have hfnw := ProverX64V3Clmul.Calib.frame_noWrap hst
-  refine PackedEq.entry_of_walk hp hw hpc ?_ ?_ fun st h ↦ hR st ⟨l, hl, h⟩ <;>
-    rw [hrsp, BitVec.add_sub_cancel]
-  · exact fun t ht ↦ hk t (by omega)
-  · exact ProverX64V3Clmul.Mle.FillDbl.noWrap_mono hfnw (by omega)
+/-- **A failed allocation**, from a state of the frame with RSP its offset `8`: `handle_error` with a layout in RDI. -/
+theorem fail_at_frame {Rd Wr : BitVec 64 → Prop} (hp : Placed code k) (hst : StackOk m0 160) {i j c : Nat} {S' : SState}
+    (hw : run code (jumpTable code) [] i stopS = some [⟨[], S', .call rawVecHandleErrorLabel j⟩]) (hrdi : S'.reg .rdi = some (.lit c))
+    (hc : BitVec.ofNat 64 c ≠ 0) {st : MachineState} (hpc : st.pc = Host.addrOf (k + i))
+    (hrsp : reg st.data .rsp = fb m0 + 8#64) (hk : Mapped st.data.dmem (fb m0) 168)
+    (hin : ∀ i < 168, Rd (fb m0 + BitVec.ofNat 64 i) ∧ Wr (fb m0 + BitVec.ofNat 64 i)) :
+    Eventually (step1Acc Rd Wr Host.exe) VecExit st := by
+  have hr : rspOf st.data - 8#64 = fb m0 := by rw [show rspOf st.data = _ from hrsp, BitVec.add_sub_cancel]
+  refine fail_callAcc (d' := j) hp hw (fun lf hlf ↦ ?_) hc hpc ?_ ?_ ?_ ?_
+  · rw [List.mem_singleton] at hlf
+    subst hlf
+    exact ⟨rfl, hrdi⟩
+  · have h1 := hst.1
+    have h2 := hst.2.1
+    have h3 : (fb m0).toNat = (rspOf m0).toNat - 160 := ProverX64V3Clmul.Calib.stackBelow_toNat h1
+    rw [show rspOf st.data = fb m0 + BitVec.ofNat 64 8 from hrsp, EqTabSer.toNat_add (by omega)]
+    omega
+  · rw [hr]; exact fun t ht ↦ hk t (by omega)
+  · rw [hr]; exact fun t ht ↦ (hin t (by omega)).1
+  · rw [hr]; exact fun t ht ↦ (hin t (by omega)).2
 
 end
 
