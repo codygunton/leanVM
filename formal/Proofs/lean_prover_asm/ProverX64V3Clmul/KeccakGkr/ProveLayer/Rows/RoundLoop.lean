@@ -106,7 +106,7 @@ omit [Host] in
 theorem words_9302 : w9302.S1.reg .rsp = some (.ptr 0 8) ∧ w9302.S1.reg .rdi = some (.var 54) := by decide +kernel
 
 /-- **The old tables are freed.** -/
-theorem next_round (hp : Placed code k) (he : LEntry c) (hfree : FreeSpec c.rt S) (hSi : S ≤ 32760) (hsz : v.t.size = half) (hn : v.n ≤ 11) {g : Nat → BitVec 64}
+theorem next_round (hp : Placed code k) (he : LEntry c) (hfree : FreeSpec c.rt S) (hSi : Fits c S) (hsz : v.t.size = half) (hn : v.n ≤ 11) {g : Nat → BitVec 64}
     (hA : TAt k c c9302 (Folded c E v half) g st) : Goes k s0 (Next k c E v) st := by
   obtain ⟨h57, h39, x, hP, hbl, hrun⟩ := hA.p
   have hrsp : rspOf st.data = c.l + BitVec.ofNat 64 16 := TAt.ptr0 hA (by decide) hA.m (r := .rsp) (o := 16) (by decide +kernel)
@@ -237,11 +237,11 @@ theorem next_round (hp : Placed code k) (he : LEntry c) (hfree : FreeSpec c.rt S
 structure Callees (c : LCall) (S Sg Sa : Nat) : Prop where
   mal : MallocSpec c.rt S
   free : FreeSpec c.rt S
-  hS : S ≤ 32760
+  hS : Fits c S
   grow : GrowOneAbortFor growSym 96 8 c.rt Sg
-  hSg : Sg ≤ 32760
+  hSg : Fits c Sg
   add : AddScalarAt c.rt Sa
-  hSa : addScalarStack Sa ≤ 32760
+  hSa : Fits c (addScalarStack Sa)
   dup : DuplexSpec
 
 /-- **A whole round.** -/

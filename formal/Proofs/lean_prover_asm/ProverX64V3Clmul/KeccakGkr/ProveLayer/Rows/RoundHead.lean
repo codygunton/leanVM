@@ -93,7 +93,7 @@ theorem RS.tabNot {x : Rx} {g : Nat → BitVec 64} {d : MachineData} (hR : RS c 
       BytesAt st2.data.dmem h'.ptr (bytesOf st1.data.dmem (g 54) (96 * (g 39).toNat))
 
 /-- **The buffer grows.** -/
-theorem grow_call (he : LEntry c) (hg : GrowOneAbortFor growSym 96 8 c.rt S) (hSi : S ≤ 32760) (h1 : 0 < v.t.size) (h2 : v.t.size ≤ 1600) {x : Rx} {g : Nat → BitVec 64} {st1 : MachineState}
+theorem grow_call (he : LEntry c) (hg : GrowOneAbortFor growSym 96 8 c.rt S) (hSi : Fits c S) (h1 : 0 < v.t.size) (h2 : v.t.size ≤ 1600) {x : Rx} {g : Nat → BitVec 64} {st1 : MachineState}
     (hA : TAt k c c8373 (fun g d ↦ RS c E v x g d ∧ QHead v g) g st) (hm : Match (c8373.envAt k g st.data) w8373.S1 st1.data) (hpc : st1.pc = Kraken.label! growSym) :
     Goes k s0 (fun st2 ↦ ∃ σ2 h', Grown c E x g st1 st2 σ2 h') st1 := by
   obtain ⟨hP, hq1, hq2⟩ := hA.p
@@ -304,7 +304,7 @@ theorem push (hp : Placed code k) (he : LEntry c) (hodd : v.t.size % 2 = 1) (hA 
   rw [low4 61 (by decide) (by decide), g61, hsz, BitVec.ofNat_add]
 
 /-- **The tables padded to an even length.** -/
-theorem head_pad (hp : Placed code k) (he : LEntry c) (hg : GrowOneAbortFor growSym 96 8 c.rt S) (hSi : S ≤ 32760) (h1 : 0 < v.t.size) (h2 : v.t.size ≤ 1600)
+theorem head_pad (hp : Placed code k) (he : LEntry c) (hg : GrowOneAbortFor growSym 96 8 c.rt S) (hSi : Fits c S) (h1 : 0 < v.t.size) (h2 : v.t.size ≤ 1600)
     (hA : RAt k c E v c8373 (QHead v) st) : Goes k s0 (RAt k c E (padV v) c8389 (QLen (padV v))) st := by
   obtain ⟨x, g, hA⟩ := hA
   obtain ⟨hP, hq1, hq2⟩ := hA.p
