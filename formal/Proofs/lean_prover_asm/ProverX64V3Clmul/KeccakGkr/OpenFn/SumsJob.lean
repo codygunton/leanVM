@@ -78,7 +78,7 @@ structure FreS [Host] (k : Nat) (c : OCall) (lines : Nat → BitVec 64 × Nat) (
 structure At692 [Host] (k : Nat) (c : OCall) (lines : Nat → BitVec 64 × Nat) (inP : BitVec 64) (hs hd ho : VecHdr) (tn : Nat → BitVec 64 × BitVec 64) (gs : List (List Nat)) (suP : BitVec 64) (σc : RtState) (st : MachineState) : Prop where
   s : FreS k c lines inP hs hd ho tn gs [(suP, 24 * c.n)] 692 σc st
   rbx : reg st.data .rbx = BitVec.ofNat 64 c.n
-  ws : FWs c st.data.dmem [(56, suP), (144, BitVec.ofNat 64 c.n)]
+  ws : FWs c st.data.dmem [(56, suP), (144, BitVec.ofNat 64 c.n), limW]
   size : c.inSums.size = c.n
   sums : ∀ x < c.n, F192At (fun _ ↦ True) st.data.dmem (suP + BitVec.ofNat 64 (24 * x)) (c.inSums.getD x 0)
 
