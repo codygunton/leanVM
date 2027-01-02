@@ -7,7 +7,7 @@ import ProverX64V3Clmul.Runtime.Threads.Start.Stage4
 87 (`StartAt.at87`, stage `6`), or it runs at `M`. The key is another thread's to set (`lazy_init`'s `lock cmpxchg`),
 so the load is a step from every view (`dtors_stepA`). What it read is what the view held at that moment
 (`dtors_upto`, by `dtors_mem` on the run's step: a load drains nothing, and its end's memory is the view after it):
-`at87`'s `key`, on which `DtorsLive` gives the key's liveness from that moment on, once it is not `0`.
+`at87`'s `key`, which `DtorsKey` (`StageLib`) makes live there and `dtorsKey_span` keeps live, once it is not `0`.
 -/
 
 namespace ProverAsm.Threads.Start
@@ -67,7 +67,8 @@ variable {R : DataMem → DataMem → Prop} {Lg : G → Prop} {tb : BitVec 64} {
 /-- **`DTORS`' load in the run, up to `M`** (`thread_start` 24 or 86; `step_upto_g` with `dtors_mem`): thread `i`,
 standing at the load at the fresh moment `m`, the count on its view its own `x` references plus the others' `o m`,
 runs at `M` from a place of `Ok`, or took the load at some `m' < M`. Then it stands at the load's end (`mid`) at
-`m' + 1`, RDI the word its view holds in `DTORS` then, and the count on its view still its `x` plus the others'. -/
+`m' + 1`, RDI the word its view holds in `DTORS` then, and the count on its view still its `x` plus the others'; it
+stood at states of `Inv` from `m` to `m'`, and its one step kept the library's state and its view. -/
 theorem dtors_upto (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) (r : Run (arch lib Call Spawn)) (i n : Nat)
     (hlib : TextOk lib) (htr : ∀ a b c, R a b → R b c → R a c) {M : Nat} {Inv : MachineState → Prop}
@@ -83,7 +84,9 @@ theorem dtors_upto (hsys : lib (Kraken.label! "syscall"))
       reg s'.data .rdi =
         BitVec.ofNat 64 (wordOf ((r.s (m' + 1)).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8) ∧
       Mapped ((r.s (m' + 1)).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 ∧
-      WordAt ((r.s (m' + 1)).view (arch lib Call Spawn) i) tp 8 (x + o (m' + 1)) := by
+      WordAt ((r.s (m' + 1)).view (arch lib Call Spawn) i) tp 8 (x + o (m' + 1)) ∧
+      (∀ j, m ≤ j → j ≤ m' → StandsAt r i Inv j) ∧
+      (∀ k, m ≤ k → k < m' + 1 → Lift.IS r i k → (r.s (k + 1)).lib = (r.s k).lib) ∧ DKept r i m (m' + 1) := by
   obtain ⟨⟨⟨hn, hq, t, ht, htb, hr, hat⟩, hfr, ha⟩, hrd⟩ := hps
   have hG' : Guard r i F R Lg Inv n m (m + (M - m)) := by
     rw [show m + (M - m) = M by omega]; exact hG.mono hn (Nat.le_refl _)
@@ -101,31 +104,45 @@ theorem dtors_upto (hsys : lib (Kraken.label! "syscall"))
     rwa [show m + (m' - m) = m' by omega] at h
   obtain ⟨l', hl', hrdi, hmap', hsame⟩ := dtors_mem hsys hsp hlib hp hj hIS.2 htm hr ((at_pc hatm).trans hpc)
     (hmapR _ hatm.2) hnw
+  have hnl : ¬ lib t.st.pc := by
+    rw [(at_pc hatm).trans hpc]
+    rcases hj with rfl | rfl
+    exacts [not_lib_at hlib hp ThreadStart.code24, not_lib_at hlib hp ThreadStart.code86]
+  have honly : ∀ k, m ≤ k → k < m' + 1 → Lift.IS r i k → k = m' := fun k h1 h2 hk ↦ by
+    rcases Nat.lt_or_ge k m' with hlt | hge
+    · exact absurd hk (hno' k h1 hlt)
+    · omega
   obtain rfl : l = l' := congrArg Thr.st (Option.some.inj (hl.symm.trans hl'))
   have hoeq : o (m' + 1) = o m' := (hcnt m' (by omega) (by omega) (hq1.mono (by omega))).2.1 hIS
   have hreg0 := congrArg (fun m : MachineData ↦ reg m .rdi) heq₁
   have hreg : reg l.data .rdi = reg m₁ .rdi := hreg0
   refine .inr ⟨m', ⟨m₁, l.pc⟩, hm', by omega, hm₁,
     ⟨⟨⟨by omega, hq1, _, hl, htb, hr, Lift.at_end hag₁ heq₁⟩, Lift.Fresh.step (by omega) hIS, ha.trans ha1⟩,
-      hrd.trans hr1⟩, hreg.symm.trans hrdi, hmap', ?_⟩
+      hrd.trans hr1⟩, hreg.symm.trans hrdi, hmap', ?_,
+    fun j h1 h2 ↦ stands_wait r i hG.onView ht hr hat hs.2.2 h1 fun j' h1' h2' ↦ hno' j' h1' (by omega),
+    fun k h1 h2 hk ↦ by obtain rfl := honly k h1 h2 hk; exact Lift.step_lib_nolib hsys hsp hIS.2 htm hnl,
+    fun k h1 h2 hk q _ ↦ by obtain rfl := honly k h1 h2 hk; exact hsame q⟩
   rw [hoeq]
   exact DrainWalk.wordAt_tr hxm fun _ _ ↦ hsame _
 
-/-- **Stage `5` advances**: `DTORS`' load (86), to 87 (stage `6`) with the key it read, or the start runs at `M`. -/
+/-- **Stage `5` advances**: `DTORS`' load (86), to 87 (stage `6`) with the key it read, or the start runs at `M`; the
+load keeps the library's state and the view, so `StageLib`. -/
 theorem adv_at86 (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     (hlib : TextOk lib)
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
+    {K : G → Nat → Prop} {B : G → BitVec 64 → Nat → Prop}
     (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
     {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M) (hI : InvOk lib sp Inv)
     (hcnt : CountOn r i F tp o n M)
     (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
-    (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0) :
-    Advance r i n tb F (StartRd L i box tp dp p wp np nl num) (fun _ ↦ R) rt sp box tp dp p wp np x0 num nl o
-      M 5 := by
-  intro s m hmM hp hs
+    (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0) (hIB : ∀ s, Inv s → BoxLive sp s)
+    (hdo : DtorsOthers r i F K n M) (hbo : BoxOthers r i F sp box B n M) :
+    AdvanceL r i n tb F (StartRd L i box tp dp p wp np nl num) (fun _ ↦ R) rt sp box tp dp p wp np x0 num nl o
+      K B M 5 := by
+  intro s m hmM hp hs hL0
   cases hs with
   | @at86 _ _ k hpl common pc rsp rbp rbx r14 r15 df boxW hooks record count =>
   have hnwD : NoWrap (addrOf dtorsKeyLabel) 8 := by
@@ -142,9 +159,12 @@ theorem adv_at86 (hsys : lib (Kraken.label! "syscall"))
   rcases dtors_upto hsys hsp r i n hlib hy.trans hG hpl (.inr rfl) hsp86 pc
       (fun d hd j hj ↦ hy.mapped _ _ hd _ (.inl (inRange_ofNat hj (by decide))) (common.dtors j hj)) hnwD hp hmM
       Lift.noReadOn_none hcnt hown count with
-    hrun | ⟨m1, s1, hm1, hm1M, ⟨⟨hpc1, -, hregs1, hdf1, hD1, d1, hR1, hmem1⟩, hkept1⟩, hp1, hrdi1, hmapV, hc1⟩
+    hrun | ⟨m1, s1, hm1, hm1M, ⟨⟨hpc1, -, hregs1, hdf1, hD1, d1, hR1, hmem1⟩, hkept1⟩, hp1, hrdi1, hmapV, hc1,
+      hst1, hlib1, hd1⟩
   · exact .inl hrun
-  refine .inr (.inr ⟨6, s1, m1 + 1, by decide, by omega, by omega, hp1, ?_⟩)
+  refine .inr (.inr ⟨6, s1, m1 + 1, by decide, by omega, by omega, hp1, ?_,
+    StageLib.span hIB hdo hbo (by decide) hp.1.1.1 (by omega) (by omega) hp1.1.1.2.1 (OwnOn.of_pure hlib1 hd1)
+      (fun k h1 h2 ↦ hst1 k h1 (by omega)) hL0⟩)
   -- the kept bytes as at `s`; the count's word mapped on the view the load found
   have hoff : ∀ q, KO L i box tp dp p wp np nl num q → s1.data.dmem.get? q = s.data.dmem.get? q :=
     fun q hq ↦ hkept1 q hq.1 id

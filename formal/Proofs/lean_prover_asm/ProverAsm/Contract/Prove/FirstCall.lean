@@ -34,12 +34,13 @@ open ProverAsm.Statement.TranscriptTier (InRegions)
 public section
 
 /-- **The caller's part of a call of `leanvm_prover_prove`** at the entry `b`, for the input `x` in `R`. All but the
-last four fields are the clauses of `EntryPre` for the runtime at `b.σ₀`. The last four are the caller's too:
+last three fields are the clauses of `EntryPre` for the runtime at `b.σ₀`. The last three are the caller's too:
 
 - `outWrap`: the output's struct does not wrap around;
-- `empty`: an empty buffer's address is inside none of the call's objects (so for a null address);
 - `got`: the input, the output's struct and its buffer have no byte of the runtime's GOT slots;
-- `live`: no live block of the heap is on the call's stack. -/
+- `live`: no live block of the heap is on the call's stack.
+
+Of a buffer of capacity `0` no clause says where its address is: the code writes no byte there. -/
 structure ProveInput [Host] (b : ProverX64V3Clmul.Shim.Ctx) (x : Input) (R : BitVec 64 → Prop) : Prop where
   input : InputAt R b.m0.dmem b.inp x
   output : OutputAt b.m0.dmem b.outp b.buf b.cap 1
@@ -52,7 +53,6 @@ structure ProveInput [Host] (b : ProverX64V3Clmul.Shim.Ctx) (x : Input) (R : Bit
   out : ∀ p, InRange b.outp 32 p → ¬ InRange b.buf b.cap p ∧ ¬ scratchRet b.m0 (frameSize + b.S) p ∧ ¬ b.σ₀.own p
   buf : ∀ p, InRange b.buf b.cap p → ¬ scratchRet b.m0 (frameSize + b.S) p ∧ ¬ b.σ₀.own p
   outWrap : NoWrap b.outp 32
-  empty : b.cap = 0 → ∀ o ∈ (b.hjt, 64) :: b.objs, Apart o.1 o.2 b.buf 0
   got : ∀ p, R p ∨ InRange b.outp 32 p ∨ InRange b.buf b.cap p → GotApart p 1
   live : StackOffLive b.σ₀ (b.base - BitVec.ofNat 64 b.S) (b.S + frameSize + 8)
 
@@ -360,17 +360,8 @@ theorem entryHyp_of_image (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.
   have inpR : ∀ q, InRange b.inp 192 q → R q := fun q hq ↦ by
     obtain ⟨i, hi, rfl⟩ := inRange_exists hnwI hq
     exact hinR i hi
-  have bufApart : ∀ o ∈ (b.hjt, 64) :: b.objs, NoWrap o.1 o.2 → 0 < o.2 →
-    (∀ q, InRange o.1 o.2 q → ¬ InRange b.buf b.cap q) →
-      Apart o.1 o.2 b.buf b.cap := fun o ho hw h0 hq ↦ by
-    by_cases hc0 : b.cap = 0
-    · rw [hc0]
-      exact I.empty hc0 o ho
-    · exact Fragment.apart_of_disjoint h0 (Nat.pos_of_ne_zero hc0) hw hbufW hq
-  have m1 : (b.base - BitVec.ofNat 64 b.S, b.S + frameSize + 8) ∈ b.objs := by simp [ProverX64V3Clmul.Shim.Ctx.objs]
-  have m2 : (b.inp, 192) ∈ b.objs := by simp [ProverX64V3Clmul.Shim.Ctx.objs]
-  have m3 : (b.outp, 32) ∈ b.objs := by simp [ProverX64V3Clmul.Shim.Ctx.objs]
-  have m4 : (b.jt, 20) ∈ b.objs := by simp [ProverX64V3Clmul.Shim.Ctx.objs]
+  have bufApart : ∀ {a : BitVec 64} {n : Nat}, NoWrap a n → 0 < n → (∀ q, InRange a n q → ¬ InRange b.buf b.cap q) →
+      0 < b.cap → Apart a n b.buf b.cap := fun hw h0 hq hc ↦ Fragment.apart_of_disjoint h0 hc hw hbufW hq
   have got1 : ∀ {a : BitVec 64} {n : Nat}, (∀ q, InRange a n q → GotApart q 1) → GotApart a n := fun hq l hl i hi hx ↦
     hq _ hx l hl i hi (by unfold InRange; simp)
   have hcont := staticsContent_file h.link h.file ht hn
@@ -405,27 +396,28 @@ theorem entryHyp_of_image (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.
       have d3 : Apart (b.base - BitVec.ofNat 64 b.S) (b.S + frameSize + 8) b.jt 20 :=
         Fragment.apart_of_disjoint (by omega) (by decide) hstackW jtW fun q h1 h2 ↦
           (img _ jtIn q h2).2.2.2.2 (hstack.mpr h1)
-      have d4 := bufApart _ (.tail _ m1) hstackW (by dsimp only; omega) fun q h1 h2 ↦ (I.buf q h2).1 (hstack.mpr h1)
+      have d4 := bufApart hstackW (by omega) fun q h1 h2 ↦ (I.buf q h2).1 (hstack.mpr h1)
       have d5 : Apart b.inp 192 b.outp 32 := Fragment.apart_of_disjoint (by decide) (by decide) hnwI I.outWrap
         fun q h1 h2 ↦ (I.areas q (inpR q h1)).1 h2
       have d6 : Apart b.inp 192 b.jt 20 := Fragment.apart_of_disjoint (by decide) (by decide) hnwI jtW
         fun q h1 h2 ↦ (img _ jtIn q h2).2.1 (inpR q h1)
-      have d7 := bufApart _ (.tail _ m2) hnwI (show 0 < 192 by decide) fun q h1 h2 ↦ (I.areas q (inpR q h1)).2.1 h2
+      have d7 := bufApart hnwI (show 0 < 192 by decide) fun q h1 h2 ↦ (I.areas q (inpR q h1)).2.1 h2
       have d8 : Apart b.outp 32 b.jt 20 := Fragment.apart_of_disjoint (by decide) (by decide) I.outWrap jtW
         fun q h1 h2 ↦ (img _ jtIn q h2).2.2.1 h1
-      have d9 := bufApart _ (.tail _ m3) I.outWrap (show 0 < 32 by decide) fun q h1 h2 ↦ (I.out q h1).1 h2
-      have d10 := bufApart _ (.tail _ m4) jtW (show 0 < 20 by decide) fun q h1 h2 ↦ (img _ jtIn q h1).2.2.2.1 h2
+      have d9 := bufApart I.outWrap (show 0 < 32 by decide) fun q h1 h2 ↦ (I.out q h1).1 h2
+      have d10 := bufApart jtW (show 0 < 20 by decide) fun q h1 h2 ↦ (img _ jtIn q h1).2.2.2.1 h2
+      refine List.pairwise_filter.mpr ?_
       unfold ProverX64V3Clmul.Shim.Ctx.objs
       refine .cons ?_ (.cons ?_ (.cons ?_ (.cons ?_ (List.pairwise_singleton _ _)))) <;> intro o ho <;>
         simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
       · rcases ho with rfl | rfl | rfl | rfl
-        exacts [d1, d2, d3, d4]
+        exacts [fun _ _ ↦ d1, fun _ _ ↦ d2, fun _ _ ↦ d3, fun _ h ↦ d4 (of_decide_eq_true h)]
       · rcases ho with rfl | rfl | rfl
-        exacts [d5, d6, d7]
+        exacts [fun _ _ ↦ d5, fun _ _ ↦ d6, fun _ h ↦ d7 (of_decide_eq_true h)]
       · rcases ho with rfl | rfl
-        exacts [d8, d9]
+        exacts [fun _ _ ↦ d8, fun _ h ↦ d9 (of_decide_eq_true h)]
       · subst ho
-        exact d10
+        exact fun _ h ↦ d10 (of_decide_eq_true h)
     notOwn := fun o ho i hi ↦ by
       have hin := ProverAsm.Runtime.inRange_add (a := o.1) hi
       simp only [ProverX64V3Clmul.Shim.Ctx.objs, List.mem_cons, List.not_mem_nil, or_false] at ho
@@ -444,7 +436,7 @@ theorem entryHyp_of_image (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.
       · exact h.link.got _ jtIn
       · exact got1 fun q hq ↦ I.got q (.inr (.inr hq))
     hintsJt := hcont.2.2.2.1
-    hintsJtApart := fun o ho ↦ by
+    hintsJtApart := fun o ho h0 ↦ by
       have hw := h.link.noWrap _ hjIn
       simp only [ProverX64V3Clmul.Shim.Ctx.written, List.mem_cons, List.not_mem_nil, or_false] at ho
       rcases ho with rfl | rfl | rfl
@@ -452,8 +444,8 @@ theorem entryHyp_of_image (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.
           (img _ hjIn q h2).2.2.2.2 (hstack.mpr h1)
       · exact Fragment.apart_of_disjoint (show 0 < 32 by decide) (show 0 < 64 by decide) I.outWrap hw fun q h1 h2 ↦
           (img _ hjIn q h2).2.2.1 h1
-      · exact Apart.symm' (bufApart (b.hjt, 64) List.mem_cons_self hw (show 0 < 64 by decide) fun q h1 h2 ↦
-          (img _ hjIn q h1).2.2.2.1 h2)
+      · exact Apart.symm' (bufApart hw (show 0 < 64 by decide) (fun q h1 h2 ↦
+          (img _ hjIn q h1).2.2.2.1 h2) h0)
     hintsJtOwn := fun i hi ↦ (img _ hjIn _ (ProverAsm.Runtime.inRange_add hi)).1
     hintsJtGot := h.link.got _ hjIn
     areas := fun p hp ↦ by

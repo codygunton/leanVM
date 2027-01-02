@@ -299,8 +299,8 @@ theorem HA : HeapInv σA dA 0x101000A0 :=
 
 theorem liveA : LiveApart σA dA := LiveApart.kept alloc3.1.apart kept3A
 
-/-- The runtime's GOT slots are below `648`. -/
-theorem slot_low {l : Label} (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) : (gotAddr l + BitVec.ofNat 64 i).toNat < 648 := by
+/-- The runtime's GOT slots are below `4744`. -/
+theorem slot_low {l : Label} (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) : (gotAddr l + BitVec.ofNat 64 i).toNat < 4744 := by
   obtain ⟨e, -, h2⟩ := factsS.slot l (List.mem_append_right _ hl)
   rw [e, EntryLoaded.nat_add (by omega)]
   omega

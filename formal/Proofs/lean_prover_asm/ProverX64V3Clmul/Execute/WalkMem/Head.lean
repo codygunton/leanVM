@@ -137,10 +137,9 @@ def HeadGoal (n : Nat) (st : MachineState) : Prop :=
     ∃ s0 : LS, s0.r.steps = n ∧ (TopSt k (c.withPc (some s0.r.pc)) a L s0 0 st ∨
       DispSt k (c.withPc (some s0.r.pc)) a L s0 st)
 
-/-- **Where a pass begins**, from the head's state `s`: a stop, the hint loop's body, or the
-dispatch. -/
+/-- **Where a pass begins**, from the head's state `s`: the hint loop's body, or the dispatch where the pc has no hint. -/
 def PassGoal (s : LS) (st : MachineState) : Prop :=
-  WStop c.Wide c a st ∨ TopSt k c a L s 0 st ∨ DispSt k c a L s st
+  TopSt k c a L s 0 st ∨ (c.plan.hintsAt s.r.pc = [] ∧ DispSt k c a L s st)
 
 /-- **What every stage of the head keeps**: the loop's state `s`, its run, the model's walk and
 the limit, RBP the `Mem` and R14 the `Run`. -/
@@ -258,19 +257,20 @@ theorem hdR_regs {s : LS} {m : MachineData} (H : PassCore c a L s m) {ex : List 
 
 /-- **The halt test** (`.LBB484_1`): the halt's write-back, `ExecError::new` of `HaltOutsideMain`,
 or on to `.LBB484_5` with the pc below the op count, the head's test passed. -/
-theorem head_A (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
+theorem head_A {G : MachineState → Prop} (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 126)) (hI : LoopInv c a L s st.data) (hnone : c.pc = none)
+    (kExit : ∀ st' : MachineState, walkHead c.plan s.r = .ok true → ExitSt k c a L st' → G st')
     (k138 : ∀ st' : MachineState, st'.pc = Host.addrOf (k + 138) → HeadCore c a L s st'.data →
       reg st'.data .rdi = BitVec.ofNat 64 s.r.pc → reg st'.data .rcx = BitVec.ofNat 64 s.r.steps →
       reg st'.data .rax = BitVec.ofNat 64 c.ph.nLists →
       WordAt st'.data.dmem (c.slot 20) 4 s.r.pc → s.r.pc < c.plan.prog.size →
       walkHead c.plan s.r = .ok false →
-      Eventually (step1 Host.exe) (HeadGoal k c a L s.r.steps) st')
+      Eventually (step1 Host.exe) G st')
     (kErr : ∀ st' : MachineState, Match (hdEnv c st.data k 8018) wA.S1 st'.data →
       st'.pc = Kraken.Labels.label! SegWalk.execErrorNewLabel →
       retOf st'.data = Host.addrOf (k + 8018) → c.plan.prog.size - 1 < s.r.pc →
-      Eventually (step1 Host.exe) (HeadGoal k c a L s.r.steps) st') :
-    Eventually (step1 Host.exe) (HeadGoal k c a L s.r.steps) st := by
+      Eventually (step1 Host.exe) G st') :
+    Eventually (step1 Host.exe) G st := by
   obtain ⟨hon, ⟨hrdi, hrdx, hrcx, hrax, hrbp, hr14⟩, acc, rel, lim, pcLt, fpLt, wf, ins, cnt, rows,
     strs, sizes⟩ := hI
   have H : HeadCore c a L s st.data := ⟨⟨hon, acc, rel, lim, pcLt, fpLt, wf, ins, cnt, rows, strs, sizes,
@@ -303,7 +303,7 @@ theorem head_A (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
       S.reg .rsp = some (.ptr 0 8) → S.reg .rbp = some (.ptr 2 0) → S.reg .r14 = some (.ptr 3 0) →
       writesWithin S [(0, 28, 32)] = true → s.r.pc < c.plan.prog.size →
       walkHead c.plan s.r = .ok false →
-      Eventually (step1 Host.exe) (HeadGoal k c a L s.r.steps) st' := by
+      Eventually (step1 Host.exe) G st' := by
     intro S st' hm' hpc' hmem hdi hcx hax hsp hbp h14 hw hlt hhd
     refine k138 st' hpc' (H.leaf hwf hm' hsp hbp h14 hw (by decide)) ?_
       (by rw [show reg st'.data .rcx = _ from hm'.regs _ _ hcx]; exact hrcx)
@@ -346,7 +346,7 @@ theorem head_A (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
     have H' := H.leaf hwf hm' r3sp r3bp r314 w3 f3
     have rg : ∀ {r : Reg64} {v : Sym}, wA.S3.reg r = some v → reg st'.data r = v.eval env :=
       fun h ↦ hm'.regs _ _ h
-    refine .done _ (.inl ⟨s, false, H'.on, H'.acc, rel, cnt, rows, hw, he, pcLt, u32_of_cell fpLt,
+    refine .done _ (kExit _ hh ⟨s, false, H'.on, H'.acc, rel, cnt, rows, hw, he, pcLt, u32_of_cell fpLt,
       H.stepsLt,
       by rw [rg r3rcx]; exact hrcx,
       .inl ⟨hpc', by rw [rg r3rdx, e2, hpe], ?_, H'.r14, ?_⟩⟩)
@@ -549,7 +549,7 @@ abbrev atReg (c : Ctx) (pc : Nat) : Region := (c.ph.atp + BitVec.ofNat 64 (4 * p
 
 /-- **`at[pc]` and the stop's tag** (`.LBB484_5`): no list (182), the stop `At` (170), `First` up to
 the list's mark (157), or `panic_bounds_check`. -/
-theorem head_B (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
+theorem head_B {G : MachineState → Prop} (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 138)) (H : HeadCore c a L s st.data)
     (hrdi : reg st.data .rdi = BitVec.ofNat 64 s.r.pc)
     (hrcx : reg st.data .rcx = BitVec.ofNat 64 s.r.steps)
@@ -557,15 +557,15 @@ theorem head_B (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
     (w20 : WordAt st.data.dmem (c.slot 20) 4 s.r.pc) (hlt : s.r.pc < c.plan.prog.size)
     (hhd : walkHead c.plan s.r = .ok false)
     (k182 : ∀ st' : MachineState, st'.pc = Host.addrOf (k + 182) → At182 c a L s st'.data →
-      Eventually (step1 Host.exe) (HeadGoal k c a L s.r.steps) st')
+      Eventually (step1 Host.exe) G st')
     (k170 : ∀ st' : MachineState, st'.pc = Host.addrOf (k + 170) → AtList c a L s st'.data →
       (∃ p q n, c.stop = .at p q n) →
-      Eventually (step1 Host.exe) (HeadGoal k c a L s.r.steps) st')
+      Eventually (step1 Host.exe) G st')
     (k157 : ∀ st' : MachineState, st'.pc = Host.addrOf (k + 157) → AtList c a L s st'.data →
       c.stop = .first → reg st'.data .rdi = BitVec.ofNat 64 s.r.pc →
       reg st'.data .rax = c.ph.lists → reg st'.data .r12 = BitVec.ofNat 64 (32 * (c.ph.atv s.r.pc - 1)) →
-      Eventually (step1 Host.exe) (HeadGoal k c a L s.r.steps) st') :
-    Eventually (step1 Host.exe) (HeadGoal k c a L s.r.steps) st := by
+      Eventually (step1 Host.exe) G st') :
+    Eventually (step1 Host.exe) G st := by
   have hon := H.on
   have hPA := c.K.shared_plan _ _ _ _ _ hon.held.shared
   obtain ⟨hatW, hatM⟩ := hPA.atEntry s.r.pc hlt

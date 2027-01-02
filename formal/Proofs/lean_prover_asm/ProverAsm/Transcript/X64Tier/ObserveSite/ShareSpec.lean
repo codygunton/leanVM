@@ -186,14 +186,14 @@ theorem observe_step (hp : Placed code k) (hO : ObserveSpec) (hSo : observeStack
       (kept_of h1 hv (fun q hq => hm.regs _ _ (l3 q hq)) r hr), hb.rsp,
     fun i hi => (hb.slots _ (by omega)).trans (hsec i hi), hb.fs, hb.kept, hb.same⟩
 
-/-- **`send` at its call.** -/
-theorem send_step (hp : Placed code k) (hSe : SendSpec rt (S - 8)) (hS : 16 ≤ S)
+/-- **The run comes to `send`'s call** with its precondition; a return as `SendPost` says is the fragment's exit. -/
+theorem send_call (hp : Placed code k) (hS : 16 ≤ S)
     (h1 : SharePre rt S σ sponge proof openings h x ps m) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 5561)) (hd : Mid S sponge x ps m st.data) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 5568) ∧
-      (∃ σ' pv, SitePost shareSite rt S σ sponge proof openings h x ps m st.data σ' pv) ∧
-      reg st.data .r14 = 16#64 ∧
-      ∀ i < 8, st.data.dmem.get? (frameAt m (32 + i)) = some (Sym.byteOf 16#64 i)) ∨ AtStop st) st := by
+    Eventually (step1 Host.exe) (fun st1 ↦ st1.pc = Kraken.label! sendLabel ∧ retOf st1.data = Host.addrOf (k + 5568) ∧
+      AtCall shareSite S shareSite.spill (observed sponge x) x ps m st1.data ∧ SendPre rt (S - 8) σ (observed sponge x) proof openings h x.toBytes st1.data ∧
+      (∀ r ∈ shareSite.keep, reg st1.data r = reg m r) ∧ reg st1.data .r14 = 16#64 ∧
+      ∀ i < 8, st1.data.dmem.get? (frameAt m (32 + i)) = some (Sym.byteOf 16#64 i)) st := by
   obtain ⟨n1, n2, n3⟩ := h1.nums
   have hF : shareSite.frame = 2528 := rfl
   have hfb := Fragment.fragBase_toNat (m := m) (by omega)
@@ -245,12 +245,24 @@ theorem send_step (hp : Placed code k) (hSe : SendSpec rt (S - 8)) (hS : 16 ≤ 
     obtain ⟨rfl, -⟩ := hb
     rw [hfb, hN] at h3 h4
     omega
-  refine call_leafS hpc1 (hSe σ (observed sponge x) proof openings h x.toBytes)
-    (send_pre h1.toSiteAt site_ok hS hcall)
-    (fun st2 hpc2 hsp2 hq => .done _ (.inl ⟨hpc2, ?_⟩)) fun st2 hs => .done _ (.inr hs)
-  obtain ⟨σ', pv, hpost, hsr, hsl⟩ := send_post h1.toSiteAt site_ok hS hcall
-    (kept_of h1 hv fun q hq => hm.regs _ _ (l3 q hq)) hsp2 hq
-  exact ⟨⟨σ', pv, hpost⟩, (hsr .r14 rfl).trans (hm.regs _ _ l4), fun i hi => (hsl _ (by omega)).trans (hsec i hi)⟩
+  exact .done _ ⟨hpc1.1, hpc1.2, hcall, send_pre h1.toSiteAt site_ok hS hcall, kept_of h1 hv fun q hq => hm.regs _ _ (l3 q hq), hm.regs _ _ l4, hsec⟩
+
+/-- **`send` at its call.** -/
+theorem send_step (hp : Placed code k) (hSe : SendSpec rt (S - 8)) (hS : 16 ≤ S)
+    (h1 : SharePre rt S σ sponge proof openings h x ps m) {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + 5561)) (hd : Mid S sponge x ps m st.data) :
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 5568) ∧
+      (∃ σ' pv, SitePost shareSite rt S σ sponge proof openings h x ps m st.data σ' pv) ∧
+      reg st.data .r14 = 16#64 ∧
+      ∀ i < 8, st.data.dmem.get? (frameAt m (32 + i)) = some (Sym.byteOf 16#64 i)) ∨ AtStop st) st := by
+  have hF : shareSite.frame = 2528 := rfl
+  refine (send_call hp hS h1 hpc hd).bind fun st1 ⟨hl, hret, hcall, hpre, hr, h14, hsec⟩ => ?_
+  have hst : st1 = ⟨st1.data, Kraken.label! sendLabel⟩ := by rw [← hl]
+  have hrun := hSe σ (observed sponge x) proof openings h x.toBytes st1.data hpre
+  rw [← hst] at hrun
+  refine hrun.mono fun st2 h2 => h2.imp (fun ⟨hpc2, hsp2, hq⟩ => ⟨hpc2.trans hret, ?_⟩) id
+  obtain ⟨σ', pv, hpost, hsr, hsl⟩ := send_post h1.toSiteAt site_ok hS hcall hr hsp2 hq
+  exact ⟨⟨σ', pv, hpost⟩, (hsr .r14 rfl).trans h14, fun i hi => (hsl _ (by omega)).trans (hsec i hi)⟩
 
 /-- **The inlined `add_scalar` of a table's value**: the scalar observed and appended, the count 16 in R14 and at
 `32(%rsp)`, or a stop in the allocator, given `observe`'s and `send`'s contracts. -/

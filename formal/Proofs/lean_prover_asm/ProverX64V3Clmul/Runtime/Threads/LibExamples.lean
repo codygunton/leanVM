@@ -120,7 +120,7 @@ def spawnRet (st : MachineState) (rax : BitVec 64) (d : DataMem) : MachineState 
 the direction flag clear, its block `L.tls i`. -/
 def newThr (L : PoolLayout) (i : Nat) (sp : BitVec 64) (pc : Int64) (st : MachineState) : Thr MachineState :=
   ⟨⟨{ st.data with regs := (st.data.regs.set64 .rdi (reg st.data .rcx)).set64 .rsp sp, df := false }, pc⟩,
-    (L.tls i).1, .run⟩
+    (L.tb i), .run⟩
 
 /-- A `pthread_create` that succeeds: it returns `0`, changes no byte and no state of the library, and gives thread
 `i` of `L`, at the start routine (RDX) on the RSP `sp`. -/

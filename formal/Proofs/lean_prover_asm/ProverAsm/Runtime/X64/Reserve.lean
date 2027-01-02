@@ -775,7 +775,7 @@ theorem entry_walkRN (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k)
   have hl : ((entry.envAt k (g0R m0) m0).load 1 0 8).toNat = h.cap.toNat := by
     rw [load_wordAt (by rw [hb1, BitVec.add_zero]; exact hraw.1), BitVec.toNat_ofNat]
     exact Nat.mod_eq_of_lt h.cap.isLt
-  -- the new capacity is at least the old one: a live block holds fewer than `2^61` bytes
+  -- the new capacity is at least the old one: a live block holds fewer than `2^56` bytes
   have hcap : (FinishGrow.hdr st1.data).cap.toNat ≤ (reg st1.data .rcx).toNat := by
     rw [hhdr, hrcx1]
     by_cases hc0 : h.cap = 0
@@ -786,7 +786,7 @@ theorem entry_walkRN (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k)
         split
         · exact absurd ‹_› hc0
         · exact List.mem_singleton_self _)).1
-    have h61 : size * h.cap.toNat < 2 ^ 61 := (hpre.2.1.2.2.1.2.2 _ hlv).2.2.2.1
+    have h61 : size * h.cap.toNat < 2 ^ 56 := (hpre.2.1.2.2.1.2.2 _ hlv).2.2.2.1
     exact cap_le_ncap hl (Nat.lt_of_le_of_lt (Nat.le_mul_of_pos_left _ hsize) (Nat.lt_trans h61 (by decide)))
   -- and at most `newCap`'s
   have hncap_le : (ncapS.eval (entry.envAt k (g0R m0) m0)).toNat ≤

@@ -34,6 +34,9 @@ def ReadOnly [Host] (cell : BitVec 64) (vt : Label) (q : BitVec 64) : Prop :=
 /-- A byte of the frame's words that the publication writes. -/
 def FrW (C : SiteC) (F : BitVec 64) (q : BitVec 64) : Prop := ∃ s ∈ C.frW, InRange (F + BitVec.ofNat 64 s.1) s.2 q
 
+/-- A byte of the frame's words that the window writes. -/
+def PrivW (C : SiteC) (F : BitVec 64) (q : BitVec 64) : Prop := ∃ o ∈ C.cert.wr, InRange (F + BitVec.ofNat 64 o) 8 q
+
 /-- **Before the publication**, at the state `s` of a function entered at `mE` with `S` bytes of stack: the frame is at
 `F`, `drain` gets `Sd` bytes,
 and the function gives back the blocks `rs` of its entry. -/
@@ -84,6 +87,13 @@ theorem in_iff {x q : BitVec 64} {c w : Nat} (h : x.toNat + c + w ≤ 2 ^ 64) (h
     InRange (x + BitVec.ofNat 64 c) w q ↔ x.toNat + c ≤ q.toNat ∧ q.toNat < x.toNat + c + w := by
   have e : (x + BitVec.ofNat 64 c).toNat = x.toNat + c := toNat_add_ofNat _ _ (by omega)
   rw [Sym.inRange_iff (by rw [e]; exact h), e]
+
+/-- They are among those that the site writes. -/
+theorem PrivW.frW {C : SiteC} (hC : C.Ok) {F q : BitVec 64} (h : PrivW C F q) : FrW C F q := by
+  obtain ⟨o, ho, hq⟩ := h
+  rw [hC.cert.1] at ho
+  obtain ⟨x, hx, rfl⟩ := List.mem_map.1 ho
+  exact ⟨_, hC.cert.2.2.2.1 x hx, hq⟩
 
 /-- Ranges with no byte in common are apart. -/
 theorem apart_of {x y : BitVec 64} {u v : Nat} (h1 : 0 < u) (h2 : 0 < v) (h : ∀ q,

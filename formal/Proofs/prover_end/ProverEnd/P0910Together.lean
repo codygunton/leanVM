@@ -23,7 +23,7 @@ not exclude each other, no more:
 
 - It is a first call: no pool, `TOPOLOGY` not detected. On this host `TOPOLOGY`'s setup stops when it is fresh, so the
   execution ends there; which case of `BuildOrEnd` it comes to is not said.
-- `prove_build_on`, the text of `P09` and `P10`, is not witnessed: no host here has `HrkCallsOn` for an execution.
+- `prove_build_on`, the text of `P09` and `P10`, is not witnessed here. `BuildTwo.lean` has its premises, for two threads.
 - The forms on a loaded file (`prove_build_on_loaded`, `prove_build_on_loaded_on`, the text of `P09OnLoaded` and `P10OnLoaded`) are not witnessed:
   `host2` is no `mkX64HostExt` of a file that passes `proverFileOk`. Neither are the warm forms of `leanvm_prover_prove`
   (`prove_warm`, `prove_warm_on_loaded`): the later call's state is shown at a runtime of 64 bytes only, below the 1312 that

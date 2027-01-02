@@ -20,11 +20,11 @@ def layoutAt (s : Stop) : PoolLayout where
   p := s.pool
   wp := s.workers
   T := s.threadCount
-  tls _ := (0, 0)
+  tls i := (s.tbs i, 0)
   stack i := (BitVec.ofNat 64 ((s.threads[i]?.map (·.stackLo)).getD 0), (s.threads[i]?.map fun t ↦ t.stackHi - t.stackLo).getD 0)
   record := s.threadRec
-  tp := s.tbs
   errnoOff := 0
+  rseqOff := 0#64 - 352#64
   statics _ := False
 
 omit [Host] in

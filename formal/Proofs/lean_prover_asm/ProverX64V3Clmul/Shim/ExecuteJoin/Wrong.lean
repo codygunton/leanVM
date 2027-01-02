@@ -35,9 +35,9 @@ open ProverX64V3Clmul.DispKit (BackFrom Trace trace_exists)
 def endCalls : List Label := [drainLabel, topologyInitLabel, poolInitLabel, hashmapRandomKeysLabel]
 
 /-- These, and the one function that can refuse memory without a null pointer. -/
-private def offCalls : List Label := "posix_memalign" :: endCalls
+def offCalls : List Label := "posix_memalign" :: endCalls
 
-private theorem off_end {P : Label → Prop} (h : ∀ f ∈ offCalls, P f) : ∀ f ∈ endCalls, P f := fun f hf ↦ h f (List.mem_cons_of_mem _ hf)
+theorem off_end {P : Label → Prop} (h : ∀ f ∈ offCalls, P f) : ∀ f ∈ endCalls, P f := fun f hf ↦ h f (List.mem_cons_of_mem _ hf)
 
 section
 variable [Host] {p : Thread} {σ : RtState} {m0 m : MachineData} {a : Args} {entry : Int64} {r : Nat → MachineState} {e : BitVec 64} {j : Nat}
@@ -81,7 +81,7 @@ private theorem must_return {J : Nat} (h : CallsCorrect p entry) (hS : Started p
     · exact ⟨K', σ', hR⟩
 
 /-- An execution takes the step that the code has. -/
-private theorem trace_step {i : Nat} {s t : MachineState} (hr : Trace r) (hL : ¬ Host.library.entry s.pc) (hi : r i = s) (h : _root_.step1 Host.exe s (· = t)) : r (i + 1) = t := by
+theorem trace_step {i : Nat} {s t : MachineState} (hr : Trace r) (hL : ¬ Host.library.entry s.pc) (hi : r i = s) (h : _root_.step1 Host.exe s (· = t)) : r (i + 1) = t := by
   subst hi
   rcases hr i with ⟨-, h1⟩ | ⟨h1, -⟩
   · exact h1 _ (.inr ⟨hL, h⟩)
@@ -161,12 +161,12 @@ private theorem addr_inj {a b : Nat} {i i' : Instr} (ha : Host.prog[a]? = some (
     omega
 
 /-- A directive of a placed function. -/
-private theorem placed_get {F : List Directive} {k j : Nat} {d : Directive} (h : Placed F k) (hj : F[j]? = some d) : Host.prog[k + j]? = some d := by
+theorem placed_get {F : List Directive} {k j : Nat} {d : Directive} (h : Placed F k) (hj : F[j]? = some d) : Host.prog[k + j]? = some d := by
   obtain ⟨hl, e⟩ := List.getElem?_eq_some_iff.1 hj
   exact (List.isInfixAt_iff_getElem?.1 h.1 j hl).trans (congrArg some e)
 
 /-- Each of these functions is in the program, and begins with its label and an instruction. -/
-private theorem calls_in : ∀ f ∈ offCalls, ∃ k i, Host.prog[k]? = some (.label f) ∧ Host.prog[k + 1]? = some (.instr i) ∧ Kraken.label! f = Host.addrOf k := fun f hf ↦ by
+theorem calls_in : ∀ f ∈ offCalls, ∃ k i, Host.prog[k]? = some (.label f) ∧ Host.prog[k + 1]? = some (.instr i) ∧ Kraken.label! f = Host.addrOf k := fun f hf ↦ by
   have key : ∀ {F : List Directive} {i : Instr}, F[0]? = some (.label f) → F[1]? = some (.instr i) → (∃ k, Placed F k) → ∃ k i, Host.prog[k]? = some (.label f) ∧ Host.prog[k + 1]? = some (.instr i) ∧ Kraken.label! f = Host.addrOf k :=
     fun h0 h1 ⟨k, hk⟩ ↦ ⟨k, _, placed_get hk h0, placed_get hk h1, hk.label h0⟩
   simp only [offCalls, endCalls, List.mem_cons, List.not_mem_nil, or_false] at hf
@@ -183,18 +183,18 @@ private theorem noCode_off : ∀ f ∈ offCalls, noCode ≠ Kraken.label! f := f
   exact e ▸ noCode_ne k
 
 /-- An instruction that does not follow the label of one of these functions is not at the entry of one. -/
-private theorem instr_off {q : Nat} {i : Instr} {d : Directive} (h : Host.prog[q + 1]? = some (.instr i)) (hp : Host.prog[q]? = some d) (hd : ∀ f ∈ offCalls, d ≠ .label f) : ∀ f ∈ offCalls, Host.addrOf (q + 1) ≠ Kraken.label! f := fun f hf he ↦ by
+theorem instr_off {q : Nat} {i : Instr} {d : Directive} (h : Host.prog[q + 1]? = some (.instr i)) (hp : Host.prog[q]? = some d) (hd : ∀ f ∈ offCalls, d ≠ .label f) : ∀ f ∈ offCalls, Host.addrOf (q + 1) ≠ Kraken.label! f := fun f hf he ↦ by
   obtain ⟨k, _, h0, h1, e⟩ := calls_in f hf
   rw [e, addr_label h0] at he
   obtain rfl := Nat.add_right_cancel (addr_inj h h1 he)
   exact hd f hf (Option.some.inj (hp.symm.trans h0))
 
-private theorem instr_ne {i : Instr} : ∀ f ∈ offCalls, (Kraken.Directive.instr i : Directive) ≠ .label f := fun _ _ h ↦ by cases h
+theorem instr_ne {i : Instr} : ∀ f ∈ offCalls, (Kraken.Directive.instr i : Directive) ≠ .label f := fun _ _ h ↦ by cases h
 
 /-! ## The steps -/
 
 /-- **The code of a small function**: a store through RDI, then a return. -/
-private theorem mount_in : ∃ k, Placed ProverX64V3Clmul.Runtime.CgroupMount0.code k :=
+theorem mount_in : ∃ k, Placed ProverX64V3Clmul.Runtime.CgroupMount0.code k :=
   placed2 (f := Place.Runtime1.fCgroupMount0) (in_Runtime1 (List.mem_of_getElem? (i := 6) rfl))
 
 /-- The state after the return from `m`. -/

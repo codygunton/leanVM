@@ -43,12 +43,12 @@ sym_walk kpyC := run code jumpTargets (pyCuts.erase 2772) 2772 pyC
 /-- The end of the slots. -/
 abbrev endS : Sym := .bin .add .W64 (.reg .r13) (.load 0 176 8)
 
-@[expose] def okPA (lf : Leaf) : Bool :=
+@[expose] def okPayA (lf : Leaf) : Bool :=
   decide (lf.stop = .call "calloc" 2700) && writesIn [0] lf.S && decide (lf.S.reg .rsp = some (.ptr 0 8)) &&
     keepR [.r12, .r13] lf.S && decide (lf.S.reg .rdi = some (.lit 3640)) && decide (lf.S.reg .rsi = some (.lit 1)) &&
     wroteAt 0 176 8 endS lf.S.mem && keepsBy 0 74480 [(0, 16), (176, 184), (11472, 11504)] lf.S.mem
 
-@[expose] def okPB (lf : Leaf) : Bool :=
+@[expose] def okPayB (lf : Leaf) : Bool :=
   decide (lf.stop = .call hErr 10556) ||
     (decide (lf.stop = .at 2772) && decide ((zC .r12, true) ∈ lf.conds)) ||
     (decide (lf.stop = .at 2713) && decide ((zC .rax, false) ∈ lf.conds) && decide (lf.S.mem = []) &&
@@ -63,9 +63,9 @@ abbrev capT : SBool := .cmp .eq .W64 (.load 0 112 8) (.lit 0)
     (decide (lf.stop = .call "free" 2778) && writesIn [0] lf.S && decide (lf.S.reg .rsp = some (.ptr 0 8)) &&
       keepR [.r13] lf.S && decide (lf.S.reg .rdi = some (.load 0 208 8)) && keepsBy 0 74480 [(0, 16)] lf.S.mem)
 
-theorem okPA_run : ∃ lv, run code jumpTargets pyCuts 2689 pyA = some lv ∧ lv.all okPA = true :=
+theorem okPayA_run : ∃ lv, run code jumpTargets pyCuts 2689 pyA = some lv ∧ lv.all okPayA = true :=
   ⟨_, kpyA, by heavy_decide⟩
-theorem okPB_run : ∃ lv, run code jumpTargets (pyCuts.erase 2700) 2700 suD = some lv ∧ lv.all okPB = true :=
+theorem okPayB_run : ∃ lv, run code jumpTargets (pyCuts.erase 2700) 2700 suD = some lv ∧ lv.all okPayB = true :=
   ⟨_, kpyB, by heavy_decide⟩
 theorem okPC_run : ∃ lv, run code jumpTargets (pyCuts.erase 2772) 2772 pyC = some lv ∧ lv.all okPC = true :=
   ⟨_, kpyC, by heavy_decide⟩
@@ -121,14 +121,14 @@ theorem pay_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hca : Ca
   have hmA : Match (LEnv st.data c ([] ++ [(gotAddr "calloc", 8)]) [1] (Host.addrOf (k + 2700)).toBitVec) pyA st.data :=
     gS_match (rs := []) (ss := []) (ro := []) (known := [fr16]) (lb := []) (al := []) trivial rfl ⟨H.ls.rsp, trivial⟩ trivial
       trivial (H.ls.regGot hcG).2
-  obtain ⟨lv, hw, hall⟩ := okPA_run
+  obtain ⟨lv, hw, hall⟩ := okPayA_run
   refine walk_cases hp hw hwfA (fun lf hlf ↦ ?_) hpc hmA fun lf hlf st1 h' ↦ ?_
   · have := List.all_eq_true.mp hall lf hlf
-    simp only [okPA, Bool.and_eq_true, decide_eq_true_eq] at this
+    simp only [okPayA, Bool.and_eq_true, decide_eq_true_eq] at this
     rw [this.1.1.1.1.1.1.1]; rfl
   obtain ⟨hm1, -, hpc1⟩ := h'
   have hl := List.all_eq_true.mp hall lf hlf
-  simp only [okPA, Bool.and_eq_true, decide_eq_true_eq] at hl
+  simp only [okPayA, Bool.and_eq_true, decide_eq_true_eq] at hl
   obtain ⟨⟨⟨⟨⟨⟨⟨hs1, hwi⟩, hsp⟩, hkr⟩, hdi⟩, hsi⟩, w176⟩, hko⟩ := hl
   rw [hs1] at hpc1
   have kr1 := keepR_get hkr hm1 (m := st.data) fun _ ↦ rfl
@@ -189,17 +189,17 @@ theorem pay_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hca : Ca
   have hr2s : ∀ r ∈ [Reg64.r12, .r13], reg st2.data r = reg st.data r := fun r hr ↦
     (hr2 r ((by decide : ∀ r ∈ [Reg64.r12, .r13], calleeSaved r = true) r hr)).trans (kr1 r hr)
   obtain ⟨hmB, hwfB⟩ := suD_match L2 (Host.addrOf (k + 10556)).toBitVec
-  obtain ⟨lv, hw, hall⟩ := okPB_run
+  obtain ⟨lv, hw, hall⟩ := okPayB_run
   refine walk_cases hp hw hwfB (fun lf hlf ↦ ?_) (hpc2.trans hpc1.2) hmB fun lf hlf st3 h' ↦ ?_
   · have := List.all_eq_true.mp hall lf hlf
-    simp only [okPB, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at this
+    simp only [okPayB, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at this
     rcases this with (h | h) | h
     · rw [h]; rfl
     · rw [h.1]; trivial
     · rw [h.1.1.1.1.1.1]; trivial
   obtain ⟨hm3, hcs, hpc3⟩ := h'
   have hl := List.all_eq_true.mp hall lf hlf
-  simp only [okPB, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hl
+  simp only [okPayB, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hl
   rcases hl with (hs3 | ⟨-, hc⟩) | ⟨⟨⟨⟨⟨⟨hs3, hc⟩, hme⟩, hsp3⟩, hr13⟩, hbx⟩, hr14⟩
   · rw [hs3] at hpc3
     exact .done _ (.inl ⟨_, hstop, hpc3.1⟩)

@@ -110,7 +110,7 @@ theorem runAt (h : ClaimTable F S0 R W Z m d) (hS : rt.budget ≤ S) (P : Machin
 theorem start (rt : Runtime) {st : MachineState} (h : ClaimTable F S0 R W Z m st.data.dmem)
     (hgot : ∀ l ∈ runtimeSyms, WordAt st.data.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat ∧ NoWrap (gotAddr l) 8)
     (hgp : runtimeSyms.Pairwise fun l l' ↦ Apart (gotAddr l) 8 (gotAddr l') 8)
-    (hF : ∀ b ∈ F, Mapped st.data.dmem b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 61 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64)
+    (hF : ∀ b ∈ F, Mapped st.data.dmem b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 56 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64)
     (hFp : F.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) (hFo : ∀ q, InWords F q → ¬ GBase S0 R W (tableCellZ Z).B m q) (hFg : ∀ b ∈ F, GotApart b.1 b.2) :
     ∃ (g : DataMem) (σ : RtState), OSim (tableCellZ Z) F S0 tb R W m .closed ⟨{ st.data with dmem := g }, st.pc⟩ st [] ∧
       RtAt (ghostRt rt S0 tb R W (tableCellZ Z).B m) σ g ∧ σ.live = F ∧ DlogTableAt σ g none ∧

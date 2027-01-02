@@ -30,15 +30,15 @@ def WrOf (c : Call) (Wr : BitVec 64 → Prop) (q : BitVec 64) : Prop := OnStk c 
 
 /-- **The walk's shared memory `Sh'` at a dispatch**, where it holds the bytes `Hq`: a state of `V` with some bytes `H`, each held byte of it in `Hq`; the image's bytes `X` are
 of `Hq` and in no live block; and after a step of `V` to a memory with `Q` that writes none of `Hq` beside what `V` names, `Sh'` holds again with bytes `Hq'`: the held bytes of `V` and old ones that the
-step could not take. -/
+step could not take. The step leaves the workers' address in a pool that is set up (`WorkersStay`), which `V`'s names do not say. -/
 def HeldLinkOf [Host] (Q : DataMem → Prop) (Sh' : Shared) (V : ExecVocab) (rt : Runtime) (X : BitVec 64 → Prop) (r : RtState) (d : MachineData) (Hq : BitVec 64 → Prop) : Prop :=
-  (∀ q, X q → Hq q ∧ ∀ b ∈ r.live, ¬ InRange b.1 b.2 q) ∧ ∃ H, V.Sh.At r d.dmem H ∧ (∀ q, HeldMem r H q → Hq q) ∧ ∀ r' d' H' W, Q d'.dmem → (∀ p, W p → ¬ Hq p) →
+  (∀ q, X q → Hq q ∧ ∀ b ∈ r.live, ¬ InRange b.1 b.2 q) ∧ ∃ H, V.Sh.At r d.dmem H ∧ (∀ q, HeldMem r H q → Hq q) ∧ ∀ r' d' H' W, Q d'.dmem → WorkersStay d.dmem d'.dmem → (∀ p, W p → ¬ Hq p) →
     SharedStep V rt 0 r r' H H' W (fun b ↦ b ∈ ([] : List HeapBlock) ∨ V.frees r d.dmem H b) d d' → ∃ Hq', Sh'.At r' d'.dmem Hq' ∧ (∀ q, HeldMem r' H' q → Hq' q) ∧
       (∀ q, Hq' q → HeldMem r' H' q ∨ Hq q ∧ ¬ Source r d (FdOf V r d H) q) ∧ ∀ q, Hq q → HeldMem r H q ∨ Hq' q
 
 /-- **`HeldLinkOf` for a step to each memory.** -/
 def HeldLink [Host] (Sh' : Shared) (V : ExecVocab) (rt : Runtime) (X : BitVec 64 → Prop) (r : RtState) (d : MachineData) (Hq : BitVec 64 → Prop) : Prop :=
-  (∀ q, X q → Hq q ∧ ∀ b ∈ r.live, ¬ InRange b.1 b.2 q) ∧ ∃ H, V.Sh.At r d.dmem H ∧ (∀ q, HeldMem r H q → Hq q) ∧ ∀ r' d' H' W, (∀ p, W p → ¬ Hq p) →
+  (∀ q, X q → Hq q ∧ ∀ b ∈ r.live, ¬ InRange b.1 b.2 q) ∧ ∃ H, V.Sh.At r d.dmem H ∧ (∀ q, HeldMem r H q → Hq q) ∧ ∀ r' d' H' W, WorkersStay d.dmem d'.dmem → (∀ p, W p → ¬ Hq p) →
     SharedStep V rt 0 r r' H H' W (fun b ↦ b ∈ ([] : List HeapBlock) ∨ V.frees r d.dmem H b) d d' → ∃ Hq', Sh'.At r' d'.dmem Hq' ∧ (∀ q, HeldMem r' H' q → Hq' q) ∧
       (∀ q, Hq' q → HeldMem r' H' q ∨ Hq q ∧ ¬ Source r d (FdOf V r d H) q) ∧ ∀ q, Hq q → HeldMem r H q ∨ Hq' q
 
@@ -122,7 +122,7 @@ theorem moved_step (hla : LiveApart r d0.dmem) (hs : V.Sh.At r d0.dmem H) (hdf :
 /-- **The walk's runtime after the dispatch**, for a memory with `Q` after it. -/
 theorem moved_back_of {Sh' : Shared} {Hq : BitVec 64 → Prop} {L : List Region} {Q : DataMem → Prop} (hQ : Q m.dmem) (he : Entry c) (hf : c.fr.rt = plainRt rt Sh') (hrt : c.fr.RtNow (plainView r Hq) L d0)
     (hk : c.fr.Keeps d0) (hrt0 : RtAt rt r d0.dmem) (hs : V.Sh.At r d0.dmem H) (hdf : d0.df = false) (hsub : ∀ q, HeldMem r H q → Hq q)
-    (hstep : ∀ r' d' H' W, Q d'.dmem → (∀ p, W p → ¬ Hq p) → SharedStep V rt 0 r r' H H' W (fun b ↦ b ∈ ([] : List HeapBlock) ∨ V.frees r d0.dmem H b) d0 d' →
+    (hstep : ∀ r' d' H' W, Q d'.dmem → WorkersStay d0.dmem d'.dmem → (∀ p, W p → ¬ Hq p) → SharedStep V rt 0 r r' H H' W (fun b ↦ b ∈ ([] : List HeapBlock) ∨ V.frees r d0.dmem H b) d0 d' →
       ∃ Hq', Sh'.At r' d'.dmem Hq' ∧ (∀ q, HeldMem r' H' q → Hq' q) ∧ (∀ q, Hq' q → HeldMem r' H' q ∨ Hq q ∧ ¬ Source r d0 (FdOf V r d0 H) q) ∧ ∀ q, Hq q → HeldMem r H q ∨ Hq' q)
     (hW : ∀ q, Wr q → ¬ Hq q) (E : Entered rt c tb off V r H d0 r1 H1 d1 T)
     (J : JobDone rt c V Fd Wr Nm tasks slot part r1 H1 d1 r2 H2 bs ph m) : ∃ Hq', c.fr.RtNow (plainView r2 Hq') (L ++ bs) m := by
@@ -132,7 +132,7 @@ theorem moved_back_of {Sh' : Shared} {Hq : BitVec 64 → Prop} {L : List Region}
   have hl := fdOf_live hs
   obtain ⟨W, mv⟩ := moved_mv hla hs E J
   have heap : ∀ q, Hq q → ¬ OnStk c q := fun q hq hx ↦ he.ok.not_scratchRet_of_heapish (hrt.own q (.inr (.inl (.inl hq)))) hx
-  obtain ⟨Hq', s1, s2, s3, s4⟩ := hstep r2 { d0 with dmem := m.dmem } H2 (WrOf c Wr) hQ (fun p hp hx ↦ hp.elim (heap p hx) fun hp ↦ hW p hp hx) (moved_step hla hs hdf E J)
+  obtain ⟨Hq', s1, s2, s3, s4⟩ := hstep r2 { d0 with dmem := m.dmem } H2 (WrOf c Wr) hQ (WorkersStay.trans E.words J.workers) (fun p hp hx ↦ hp.elim (heap p hx) fun hp ↦ hW p hp hx) (moved_step hla hs hdf E J)
   -- a block of the job's that had a shared byte was freed
   have freed : ∀ b ∈ bs, b ∈ r1.live → Meets H1 b → Fd b := fun b hb h1 ⟨q, hq, hin⟩ ↦ by
     refine Classical.byContradiction fun hn ↦ (J.new b hb).2.1 ⟨q, J.up q hq fun b' hb' hx ↦ hn ?_, hin⟩
@@ -180,7 +180,7 @@ theorem moved_back_of {Sh' : Shared} {Hq : BitVec 64 → Prop} {L : List Region}
 /-- **The walk's runtime after the dispatch.** -/
 theorem moved_back {Sh' : Shared} {Hq : BitVec 64 → Prop} {L : List Region} (he : Entry c) (hf : c.fr.rt = plainRt rt Sh') (hrt : c.fr.RtNow (plainView r Hq) L d0)
     (hk : c.fr.Keeps d0) (hrt0 : RtAt rt r d0.dmem) (hs : V.Sh.At r d0.dmem H) (hdf : d0.df = false) (hsub : ∀ q, HeldMem r H q → Hq q)
-    (hstep : ∀ r' d' H' W, (∀ p, W p → ¬ Hq p) → SharedStep V rt 0 r r' H H' W (fun b ↦ b ∈ ([] : List HeapBlock) ∨ V.frees r d0.dmem H b) d0 d' →
+    (hstep : ∀ r' d' H' W, WorkersStay d0.dmem d'.dmem → (∀ p, W p → ¬ Hq p) → SharedStep V rt 0 r r' H H' W (fun b ↦ b ∈ ([] : List HeapBlock) ∨ V.frees r d0.dmem H b) d0 d' →
       ∃ Hq', Sh'.At r' d'.dmem Hq' ∧ (∀ q, HeldMem r' H' q → Hq' q) ∧ (∀ q, Hq' q → HeldMem r' H' q ∨ Hq q ∧ ¬ Source r d0 (FdOf V r d0 H) q) ∧ ∀ q, Hq q → HeldMem r H q ∨ Hq' q)
     (hW : ∀ q, Wr q → ¬ Hq q) (E : Entered rt c tb off V r H d0 r1 H1 d1 T)
     (J : JobDone rt c V Fd Wr Nm tasks slot part r1 H1 d1 r2 H2 bs ph m) : ∃ Hq', c.fr.RtNow (plainView r2 Hq') (L ++ bs) m :=

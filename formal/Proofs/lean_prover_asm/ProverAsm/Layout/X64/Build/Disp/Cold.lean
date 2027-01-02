@@ -58,9 +58,9 @@ end
 
 public section
 
-theorem site2c_ok : SiteB site2c := ⟨by constructor <;> decide +kernel, rfl, rfl, rfl⟩
+theorem site2c_ok : SiteB site2c := ⟨by constructor <;> decide +kernel, rfl, rfl, rfl, rfl, rfl⟩
 
-theorem site3c_ok : SiteB site3c := ⟨by constructor <;> decide +kernel, rfl, rfl, rfl⟩
+theorem site3c_ok : SiteB site3c := ⟨by constructor <;> decide +kernel, rfl, rfl, rfl, rfl, rfl⟩
 
 theorem coldOk1 : coldOk 230 1312 233 = true := by decide +kernel
 

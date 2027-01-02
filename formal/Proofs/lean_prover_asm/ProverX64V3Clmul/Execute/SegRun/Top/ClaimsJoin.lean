@@ -123,7 +123,7 @@ theorem warm_joins (hRC : RuntimeContracts rt libcStack workerStack tls cell off
     (h0 : ExecOnce.SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0) (hS : LaunchSeed c s t yp p n es bl own σ tb ob st)
     (hrun : RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs))) {P : PoolPlace} {l : Nat → BitVec 64 × Nat}
     (A : PoolSite c P σ l tb (bl ++ own) st.data.dmem) (hw : ∀ q, SiteW (site c P σ l st.data.dmem) q → EnvW c q)
-    (hfit : ReadsOff c → ScratchDtpoff P.off) (h1 : P.tbs 0 = tls) (h2 : P.cell = cell) (h3 : P.off = off) (hR : ClaimReadsHeld c st.data.dmem (QuietRo (site c P σ l st.data.dmem)) (site c P σ l st.data.dmem).Still)
+    (hfit : ReadsOff c → SiteNamed c P) (h1 : P.tbs 0 = tls) (h2 : P.cell = cell) (h3 : P.off = off) (hR : ClaimReadsHeld c st.data.dmem (QuietRo (site c P σ l st.data.dmem)) (site c P σ l st.data.dmem).Still)
     (hroom : ClaimRoom' libcStack workerStack P.Sd (c.S + WalkMem.walkFrame)) (hclear : WordAt st.data.dmem (tls + addrOf inTaskDtpoffLabel) 1 0)
     (hcal : ClaimCallees c (P.Sd - SegRun.workerFrame)) :
     Eventually (step1 Host.exe) (fun st' ↦ JoinStop st' ∨ ∃ bl' own' σ' tb', JoinedEvents c s t yp p n es bl' own' σ' tb' ob gs st' ∧

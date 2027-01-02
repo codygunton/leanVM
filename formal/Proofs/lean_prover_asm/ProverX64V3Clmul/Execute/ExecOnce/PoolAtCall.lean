@@ -15,7 +15,7 @@ at 118, the pool there, the six fills with their returns, and the pool at 2656 (
 
 The premises are joined once: the placed code, the linked file, the library, the state at the call, the input, and the replay of an execution.
 
-**The clauses for one thread** (`inlineEntry`, `inlineExit`) say what a dispatch does with fewer than two threads. By reading, no launch of Prove has fewer than two threads, so no state of `r` is such a dispatch; no theorem here says so.
+**The clauses for one thread** (`inlineEntry`, `inlineExit`) say what a dispatch does with fewer than two threads. No launch has fewer than two threads (`Frozen.P05.P05LaunchTwoThreads`), so the prover does not take that way.
 
 **Not said**: which places of `r` before 23 are calls of the pool (`segments::run`'s dispatches, cold or with a pool). That is P.06's text. Which stop entry a run of the library's setups can come to, but by `Et` and `Ep`.
 -/

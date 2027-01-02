@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Contract.Prove.Handoff.Window118
 public import ProverAsm.Contract.Prove.PoolOf
+public import ProverAsm.Contract.Prove.PoolStays
 import ProverAsm.Contract.Prove.EntryRest
 import ProverAsm.Contract.Prove.ReadyVocab
 import ProverAsm.Contract.Prove.ReadyNames
@@ -9,9 +10,8 @@ import ProverAsm.Contract.Prove.WarmRestart
 import ProverAsm.Heavy
 
 /-!
-# Where the pool at the build's start comes from: the names, and the last leg (x86-64)
+# Where the pool at the build's start comes from: the last leg (x86-64)
 
-- `PoolWords`: the words of the memory that name a pool: `POOL`'s address and its `Once`, and the workers' address in the pool; **`PoolWords.eq`**: a ready pool in such a memory is that one, whatever the runtime state is;
 - **`SharedEntry.poolWords118`**: from `prove_execution`'s entry to 118 the pool stays the same one; **`SharedEntry.poolOf118`**: the same for `PoolOf`, also with no pool at the entry.
 
 The legs before the entry are in `SegRunPool`, `OncePoolTail` and `PublishPoolMid`.
@@ -26,30 +26,7 @@ open ProverAsm.Model.End.Repr (shimRepr)
 open ProverX64V3Clmul.Shim.ProveExec (hF)
 open LeanVM LeanVM.Prover
 
-@[expose] public section
-
-/-- **The words that name the pool `p` with the workers `wp`.** -/
-def PoolWords [Host] (p wp : BitVec 64) (d : DataMem) : Prop :=
-  ProverAsm.Runtime.WordAt d (addrOf poolLabel) 8 p.toNat ∧ ProverAsm.Runtime.WordAt d (addrOf poolLabel + 8#64) 4 0 ∧ ProverAsm.Runtime.WordAt d (p + BitVec.ofNat 64 poolWorkers) 8 wp.toNat
-
-end
-
 public section
-
-section
-variable [Host] {σ : RtState} {T : Nat} {p p' wp wp' cell : BitVec 64} {sc : Scratches} {d : DataMem}
-
-theorem PoolWords.of_ready (h : PoolReady σ T p wp cell sc d) (h2 : 2 ≤ T) : PoolWords p wp d := by
-  obtain ⟨a1, a2, -, -, -, -, -, a3, -⟩ := (h.1.2.1 h2).pool
-  exact ⟨a1, a2, a3⟩
-
-/-- **A ready pool in a memory with the words of `p`, `wp` is this one.** -/
-theorem PoolWords.eq (h : PoolWords p wp d) (h' : PoolReady σ T p' wp' cell sc d) (h2 : 2 ≤ T) : p' = p ∧ wp' = wp := by
-  obtain ⟨b1, -, b3⟩ := PoolWords.of_ready h' h2
-  obtain rfl : p' = p := BitVec.eq_of_toNat_eq (b1.2.symm.trans h.1.2)
-  exact ⟨rfl, BitVec.eq_of_toNat_eq (b3.2.symm.trans h.2.2.2)⟩
-
-end
 
 variable [Host] {Block : Type} {cold : Option Nat} {rt : Runtime} {Z : BitVec 64 → Prop} {σ0 σs σ σ1 σe : RtState} {m0 ms mx me d m1 : MachineData} {H : BitVec 64 → Prop}
   {HS : HoldSet} {S T Te : Nat} {tb cell cell' ce pool wp p w : BitVec 64} {off : Nat} {sc se : Scratches} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {bl ebl kbl : List HeapBlock}
@@ -99,7 +76,6 @@ end
 
 #guard_axioms SharedEntry.uninit118
 #guard_axioms SharedEntry.poolOf118
-#guard_axioms PoolWords.eq
 #guard_axioms SharedEntry.poolWords118
 
 end ProverAsm.Contract.Prove.EntryImage

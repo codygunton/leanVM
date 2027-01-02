@@ -40,7 +40,7 @@ def HonestBus (L : LeanVM.Protocol.Verifier.Layout) (cols : Array (Array K)) : P
   ∃ (prog : LeanIsaProgram) (input : PublicInput) (t : LeanVM.Semantics.Execution prog) (W : Witness), witness? prog input t = some W ∧ L = W.layout ∧ cols = W.cols
 
 /-- **The entry of `prove_balance`**: its precondition; the layout's and the columns' data of an honest run; the jobs' vtables off the call's writes; the numbers by which no size
-overflows; and five clauses that the precondition does not have:
+overflows; and six clauses that the precondition does not have:
 
 - `inputsOff`: the inputs are off the pool's memory and the threads' words. The caller gives it: the inputs lie in its live blocks and in its own frame, and the pool, its statics and the threads'
   storage are in neither;
@@ -48,9 +48,12 @@ overflows; and five clauses that the precondition does not have:
   (`GotSlots`) and so is its stack (`GotOffStack`);
 - `vtablesOff`: so are the jobs' vtables. The linked file gives it: they are in its read-only data, and the pool's statics are in its written data;
 - `bytecode`: the bytecode's slice starts at an aligned address that is not zero. The program's `Vec` gives it, whose buffer the slice is;
+- `bytecodeRo`: that slice is in none of the constants, vtables and `tls_index`es that `mle_eval_par` and the pool's threads read. The caller gives it: the slice is in a live heap block, which is none
+  of the linked file's read-only data and GOT;
+- `rcOff`: the `tls_index` of `IN_TASK` and the round constants, which the call only reads, are apart. `ProductsPre` asks it, and `BalancePre` says of what is only read nothing but that it is off the writes. The linked file gives it: the one is in the GOT, the other in read-only data;
 - `hole`: no byte of the hole is data memory. The leaves' claims allocate, and a claim's run asks this of the memory. The caller has it (`HoleUnmapped` at its own entry, and `HoleKept`).
 
-Conditions not shown together: no example state is a whole honest run, and the example of the parts (`Witness/BusRows.lean`) has one thread. -/
+The conditions hold together at a state with a ready pool of two threads and the witness of an execution with one step (`Joint/States/BusCallTwo.lean`). -/
 structure BalanceCall [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : BalanceArgs) (m : MachineData) : Prop where
   pre : BalancePre rt S σ T pool wp cell sc a m
   inputs : BalanceInputs rt S σ a m
@@ -63,7 +66,10 @@ structure BalanceCall [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (
   inputsGot : ∀ q, a.inputs q → GotApart q 1
   vtablesOff : ThreadsOff σ T pool wp tb cell sc (InRegions (vtableRegions (dispatchVtables (balanceVtables ++ gkrVtables ++ mleEvalVtables ++ fillEqVtables)))) m.dmem
   bytecode : BitVec.ofNat 64 (stackArg m 4) ≠ 0 ∧ (BitVec.ofNat 64 (stackArg m 4)).toNat % 8 = 0
+  bytecodeRo : ∀ q, InRange (BitVec.ofNat 64 (stackArg m 4)) (8 * a.L.bytecode.length) q →
+    ¬ InRegions (tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++ tableRegions balanceRodata ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))) q ∧ ¬ ThreadRo q
   hole : HoleUnmapped m.dmem
+  rcOff : Apart (addrOf inTaskTlsIndexLabel) 16 ProverAsm.Statement.TranscriptTier.rcAddr ProverAsm.Statement.TranscriptTier.rcSize
 
 /-! ## The state at a cut -/
 
@@ -93,7 +99,7 @@ def rootOf (D : Nat) (P : Array E) : E := ((treeLayers D P).getD D #[]).getD 0 0
 /-- **The entry of `prove_products_with`**: its precondition; the push and the pull tree have one root, which the code asserts; the numbers by which no size overflows; and the jobs'
 vtables are none of the bytes that a dispatch reads from the pool or that the pool's threads write (`vtablesOff`), so they stay across each dispatch, during which a worker can start;
 and so are its constants: off the scratches, the dispatcher's `IN_TASK` and the GOT slots. `runs`: each run of ones that a tree lists ends in the tree. Without it a layer could list so many
-runs that a `Vec` of them has no size, which is a panic. -/
+runs that a `Vec` of them has no size, which is a panic. `small`: a tree has at most `2 ^ 56` leaves. Without it a level that is filled up with ones could need a `Vec` of no size, which is a panic too. -/
 structure ProductsCall [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (g : ProductsArgs) (m : MachineData) : Prop where
   pre : ProductsPre rt S σ T pool wp cell sc g m
   tbs : sc.tbs 0 = tb
@@ -105,6 +111,7 @@ structure ProductsCall [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (
   runs : ∀ t, ∀ r ∈ (g.leaves t).ones, r.2 ≤ 2 ^ g.D
   constants : ScratchPre T sc (tableRegions productsRodata ++ tlsIndexRegions [addrOf workerIdTlsIndexLabel]) ∧ ¬ InRegions (tableRegions productsRodata) (tb + addrOf inTaskDtpoffLabel) ∧
     ∀ r ∈ tableRegions productsRodata, GotApart r.1 r.2
+  small : g.D ≤ 56
 
 /-! ## The rows -/
 
@@ -185,6 +192,9 @@ end
 /-! ## The checks -/
 
 public section
+
+/-- **`prove_balance` calls no function in whose calls a claim registers a destructor**, so each of its ends is a refused allocation. -/
+theorem balance_dtors : dtorsOf balanceCode 0 balanceCode.length = [] := by decide +kernel
 
 /-- **Other claims do not fit**: the memory at a `Vec` of claims holds one list of columns, points and values. -/
 theorem claims_unique {own own' : List (BitVec 64 × Nat)} {d : DataMem} {p : BitVec 64} {cs cs' : List LeanVM.Protocol.Verifier.ColumnClaim} (h : ClaimsHeld own d p cs) (h' : ClaimsHeld own' d p cs') : cs = cs' := by

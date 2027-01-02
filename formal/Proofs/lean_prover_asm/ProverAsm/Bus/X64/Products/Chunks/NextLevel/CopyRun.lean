@@ -20,7 +20,7 @@ namespace ProverAsm.Bus.X64.Products.NextLevelTramp
 
 open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters ProverX64V3Clmul.Pool
 open ProverX64V3Clmul.Bus.NextLevelClosure0Closure0
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Model.Gkr
 open ProverAsm.Witness.X64.Lanes (Tpl Tpl.match_of Tpl.wf_of)
 open ProverAsm.Witness.X64.Tramp (Copied Copied.joinW Copied.of_memcpy Copied.pre)
@@ -43,15 +43,14 @@ end
 
 public section
 
-variable [Host] {k : Nat} {rt : Runtime} {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {dtp : Nat}
-  {lines : Nat → BitVec 64 × Nat} {S Spi Sm : Nat} {y : ChunksView} {a h cp : BitVec 64}
-  {cur : List E} {inputs : BitVec 64 → Prop} {cl : Claim} {m : MachineData}
+variable [Host] {C : WConf} {k : Nat} {rt : Runtime} {S Spi Sm : Nat} {y : ChunksView} {a h cp : BitVec 64}
+  {cur : List E} {inputs : BitVec 64 → Prop} {cl : Claim} {m : MachineData} [ChW C S y cl m]
 
 /-- **A `memcpy` of the copy**: from its call, RSP the frame's base, RDI and RSI the chunk's and the
 stage's bytes from offset `c`, RDX `n`: back at directive `i` with the `n` bytes copied, memory
 written only there and in `Wc`, the callee-saved registers kept. -/
-theorem copy_call (hmc : MemcpySpec rt Sm)
-    (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) {t : Nat} (ht : t < cl.stop)
+theorem copy_call (hmc : MemcpyW C rt Sm)
+    (hx : Hyp rt S Spi Sm y a h cp cur inputs cl m) {t : Nat} (hst : cl.start ≤ t) (ht : t < cl.stop)
     {c n : Nat} (hcn : c + n ≤ Lof y t) {env : Env} {i : Nat} {st : MachineState}
     (hpc : Stop.Ok env k st (.call "memcpy" i)) (hk : Kept m.dmem st.data.dmem)
     (hsp : rspOf st.data = fb m) (hdi : reg st.data .rdi = dOf y t + BitVec.ofNat 64 c)
@@ -63,14 +62,14 @@ theorem copy_call (hmc : MemcpySpec rt Sm)
       SameOutside st.data.dmem st'.data.dmem
         (fun q ↦ InRange (dOf y t + BitVec.ofNat 64 c) n q ∨ Wc m S q) →
       Kept st.data.dmem st'.data.dmem → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) →
-      st'.data.df = false → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      st'.data.df = false → Eventually C.tr R st') :
+    Eventually C.tr R st := by
   have N := hx.copyNums ht
   have := N.fN; have := N.rN; have := N.rS; have := N.hS; have := N.cf; have := N.L1; have := N.dN
   have := hx.st.1
   have hdc := N.di (i := c) (by omega)
   have hsc := N.si (i := c) (by omega)
-  have hDm := hx.chunk_mapped ht hk hcn
+  have hDm := hx.chunk_mapped hst ht hk hcn
   have hSm := hx.stage_mapped hk (c := c) (n := n) (by omega)
   have hst0 : StackOk st.data 0 := by
     refine ⟨Nat.zero_le _, by rw [hsp]; omega, fun j hj ↦ ?_⟩
@@ -95,22 +94,27 @@ theorem copy_call (hmc : MemcpySpec rt Sm)
     · unfold NoWrap; rw [hsc]; omega
     · unfold Apart; rw [hdc, hsc]; omega
     · unfold Apart; rw [hdc]; omega
-  have hoS : ∀ q, scratchRet m S q → ¬ σ.own q := fun q hq ↦ (hx.offrt q (.inr hq)).1
-  have hoD : ∀ q, y.Dst q → ¬ σ.own q := fun q hq ↦ (hx.offrt q (.inl (.inl (.inl hq)))).1
+  have hSR : ∀ q, scratch m S q → scratchRet m S q := fun q h ↦ by unfold scratchRet; unfold scratch at h; unfold InRange at h ⊢; omega
+  have hcpD : ∀ q, InRange (reg st.data .rdi) (reg st.data .rdx).toNat q → y.W cl q := fun q h ↦ by
+    rw [hdi, hdx] at h
+    have e : q = dOf y t + BitVec.ofNat 64 (c + (q - (dOf y t + BitVec.ofNat 64 c)).toNat) := by
+      rw [BitVec.ofNat_add, ← BitVec.add_assoc, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+      bv_omega
+    rw [e]
+    unfold InRange at h
+    exact hx.chunk_W hst ht (by omega)
+  have hcpS : ∀ q, scratchRet st.data Sm q → scratchRet m S q := fun q h ↦ by
+    rw [scratchRet_iff hstS, hsp] at h
+    rw [scratchRet_iff hx.st]
+    omega
   have hrule : DataRule rt (CopyMem Sm st.data) st.data := by
-    refine .of_inv (.of (by rw [hsp]; have := hx.al; omega) hdf) (rt.inv_frame σ _ _ hx.rtat.1 fun q ho ↦
-      hso q (fun h ↦ hoS q (by unfold scratchRet; unfold scratch at h; unfold InRange at h ⊢; omega) ho)
-        fun h ↦ hoD q h ho) fun q hq ↦ hq.elim (fun h ↦ hoD q (hx.chunk_dst (t := t) ?_)) fun h ↦ hoS q ?_
-    · rw [hdi, hdx] at h
-      unfold InRange at h ⊢
-      rw [BitVec.toNat_sub] at h ⊢
-      rw [hdc] at h
-      have := (dOf y t + BitVec.ofNat 64 c).isLt
-      omega
-    · rw [scratchRet_iff hstS, hsp] at h
-      rw [scratchRet_iff hx.st]
-      omega
-  refine call_leaf hpc hmc ⟨hpre, hstS, hrule⟩ fun st' hpc' hrsp' ⟨hut, hdf'⟩ ↦ ?_
+    refine .of_data (.of (by rw [hsp]; have := hx.al; omega) hdf) fun p b hf ↦ ?_
+    obtain ⟨h1, h2⟩ := hx.data p b hf
+    exact ⟨(hso p (fun h ↦ h2 (.inl (hSR p h))) fun h ↦ h2 (.inr h)).trans h1,
+      fun h ↦ h2 (h.elim (fun h ↦ .inr (ChunksView.W_dst (hcpD p h))) fun h ↦ .inl (hcpS p h))⟩
+  refine (SpecW.apply hmc hpc.1 ⟨hpre, hstS, hrule⟩ fun q hq ↦ hq.elim (fun h ↦ ChW.out (y := y) (c := cl) S m q (hcpD q h))
+    fun h ↦ ChW.stk (S := S) (y := y) (c := cl) (m := m) q (hcpS q h)).bindR fun st' ⟨hpc', hrsp', hut, hdf'⟩ ↦ ?_
+  replace hpc' := hpc'.trans hpc.2
   obtain ⟨c12, s12, k12, sv12⟩ := Copied.of_memcpy hut (by rw [hsi, hdx]; exact hSm)
     fun j hj hs ↦ by
       rw [hdx] at hj
@@ -127,12 +131,12 @@ theorem copy_call (hmc : MemcpySpec rt Sm)
 /-- **The assertion and the first `memcpy`**: from `products_into`'s return, the `h` bytes up to
 the chunk's next 64-byte boundary copied (`Stage` at `h`, directive `113`). The assertion
 holds: `products_into` returned the chunk's length. -/
-theorem copy1 (hp : Placed code k) (hmc : MemcpySpec rt Sm)
-    (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) {t : Nat} (ht : t < cl.stop)
+theorem copy1 (hp : Placed code k) (hmc : MemcpyW C rt Sm)
+    (hx : Hyp rt S Spi Sm y a h cp cur inputs cl m) {t : Nat} (hst : cl.start ≤ t) (ht : t < cl.stop)
     {d0 : DataMem} {st5 : MachineState} (hr : PiRet k S m y cur t d0 st5)
     (hk5 : Kept m.dmem st5.data.dmem)
     (hd5 : ∀ q, ¬ scratch m S q → ¬ y.Dst q → st5.data.dmem.get? q = m.dmem.get? q) :
-    Eventually (step1 Host.exe) (fun st ↦
+    Eventually C.tr (fun st ↦
       st.pc = Host.addrOf (k + 113) ∧ Stage m S y t (hof y t) st5.data.dmem st.data) st5 := by
   have N := hx.copyNums ht
   have := N.fN; have := N.rN; have := N.rS; have := N.hS; have := N.cf; have := N.L1; have := N.dN
@@ -167,7 +171,8 @@ theorem copy1 (hp : Placed code k) (hmc : MemcpySpec rt Sm)
     · simp only [pT, List.mem_singleton] at hw
       subst hw
       exact got_known hgot hi
-  refine walk_then hp wP_leaves hwf ⟨trivial, rfl, trivial⟩ hr.pc hm
+  have hwW : env.WIn C.Wr := frame_wIn (by intro r h0 hr; simp [pT] at hr ⊢; omega) hx.fb_wr
+  refine walk_thenW hp wP_leaves hwf ⟨trivial, rfl, trivial⟩ hwW hr.pc hm
     ⟨fun st' hl ↦ ?_, fun st1 hl ↦ ?_, trivial⟩
   · -- the assertion's panic: both lengths are `n`
     have c : (!CmpOp.apply .eq .W64 (env.vars 40) (env.vars 43)) = true := hl.2.1.1
@@ -202,7 +207,7 @@ theorem copy1 (hp : Placed code k) (hmc : MemcpySpec rt Sm)
       simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
       unfold Wc
       rcases ho with rfl | rfl <;> simp only at h1 h2 <;> omega
-  refine copy_call hmc hx ht (c := 0) (n := hof y t) (by omega) hpc1 hk1 hsp1 hdi1 hsi1 hdx1
+  refine copy_call hmc hx hst ht (c := 0) (n := hof y t) (by omega) hpc1 hk1 hsp1 hdi1 hsi1 hdx1
     (hm1.df.trans hr.df) (fun q h1 h2 ↦ (s01 q fun hw ↦ h1 (hx.wc_scratch hw)).trans (hd5 q h1 h2)) fun st2 hpc2 hrsp2
       c12 s12 k12 sv12 hdf2 ↦ .done _ ⟨hpc2, ?_⟩
   simp only [BitVec.add_zero] at c12 s12
@@ -220,10 +225,10 @@ theorem copy1 (hp : Placed code k) (hmc : MemcpySpec rt Sm)
 `B` (RAX); with `B > 0` the loop of streaming stores copies the `B` bytes that follow. At `L19`
 with `h + B` bytes copied. -/
 theorem copy_mid (hp : Placed code k)
-    (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) {t : Nat} (ht : t < cl.stop)
+    (hx : Hyp rt S Spi Sm y a h cp cur inputs cl m) {t : Nat} (hst : cl.start ≤ t) (ht : t < cl.stop)
     {d5 : DataMem} (hk5 : Kept m.dmem d5) {st : MachineData}
     (hs : Stage m S y t (hof y t) d5 st) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 20) ∧
+    Eventually C.tr (fun st' ↦ st'.pc = Host.addrOf (k + 20) ∧
       Stage m S y t (hof y t + bof y t) d5 st'.data ∧ reg st'.data .rax = BitVec.ofNat 64 (bof y t))
       ⟨st, Host.addrOf (k + 113)⟩ := by
   have N := hx.copyNums ht
@@ -255,7 +260,8 @@ theorem copy_mid (hp : Placed code k)
   have hcond : (SBool.cmp .eq .W64 bS (.lit 0)).eval env = decide (bof y t = 0) := by
     rw [ev_cmp, eB, ev_lit]
     exact cmp_eq_ofNat (by omega) (by decide)
-  refine walk_then hp wM_leaves hwf ⟨trivial, trivial, trivial⟩ rfl hm
+  have hwW : env.WIn C.Wr := frame_wIn (by intro r h0 hr; simp at hr; omega) hx.fb_wr
+  refine walk_thenW hp wM_leaves hwf ⟨trivial, trivial, trivial⟩ hwW rfl hm
     ⟨fun st' hl ↦ ?_, fun st3 hl ↦ ?_, trivial⟩
   · -- no loop: `B = 0`
     obtain ⟨hm', hc, hpc'⟩ := hl
@@ -299,7 +305,7 @@ theorem copy_mid (hp : Placed code k)
       (bof y t) 0 d3 := by
     refine ⟨(hm3.regs _ _ M1cx).trans ?_, hm3.regs _ _ M1di, (hm3.regs _ _ M1dx).trans ?_,
       (hm3.regs _ _ M1si).trans ?_, (hm3.regs _ _ M1ax).trans eB, rfl,
-      hx.chunk_mapped ht hk3 (by omega), hx.stage_mapped hk3 (by omega)⟩
+      hx.chunk_mapped hst ht hk3 (by omega), hx.stage_mapped hk3 (by omega)⟩
     · show BinOp.apply .add .W64 (env.vars 45) (env.vars 41) = _
       rw [v45, v41]
       simp only [BinOp.apply, low_W64, ext_W64]
@@ -314,7 +320,8 @@ theorem copy_mid (hp : Placed code k)
       rw [v45, v41]
       simp only [BinOp.apply, low_W64, ext_W64]
       ac_rfl
-  refine (loop_spec hp hlok hb0 hhead).mono fun st4 ⟨hpc4, c34, s34, k34, kp34⟩ ↦ ⟨hpc4, ?_, ?_⟩
+  refine (loop_spec hp hlok hb0 hhead fun i hi ↦ by
+    rw [add_ofNat_add]; exact ChW.out (y := y) (c := cl) S m _ (hx.chunk_W hst ht (by omega))).monoR fun st4 ⟨hpc4, c34, s34, k34, kp34⟩ ↦ ⟨hpc4, ?_, ?_⟩
   · rw [hmem3] at c34 s34
     obtain ⟨cpj, soj⟩ := N.join (by omega) hs.cp hs.so c34 (s34.mono fun _ h ↦ .inl h)
     have kp : ∀ r, r ≠ .rdi → r ≠ .r8 → reg st4.data r = reg d3 r := kp34.1

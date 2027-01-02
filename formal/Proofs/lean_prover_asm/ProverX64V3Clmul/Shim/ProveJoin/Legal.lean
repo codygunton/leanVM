@@ -30,14 +30,6 @@ private theorem prove_pinned : proveImageAll.Sub pinnedImage := Image.sub_add_le
 
 private theorem only_pinned : execOnly.Sub pinnedImage := ProverX64V3Clmul.Execute.ExecOnce.execOnly_sub_entry
 
-private theorem apart_zero {a b : BitVec 64} {n : Nat} (h : ¬ InRange a n b) : Apart a n b 0 := by
-  unfold InRange at h
-  unfold Apart
-  rw [BitVec.toNat_sub] at h
-  have := a.isLt
-  have := b.isLt
-  omega
-
 section
 variable [Host] {p : Thread} {σ : RtState} {K : BitVec 64 → Prop} {m : MachineData}
 
@@ -85,26 +77,9 @@ theorem legalProve (L : ProvePlacement p) {a : Args} {k S : Nat} (hS : a.n = fra
       out := fun q hq ↦ ⟨(C.apart.2.1 q hq).1, (C.apart.2.1 q hq).2, (cb (.inr (.inl hq))).1⟩
       buf := fun q hq ↦ ⟨C.apart.2.2 q hq, (cb (buf1 hq)).1⟩
       outWrap := C.wrap
-      empty := fun h0 ↦ ?_
       got := fun q hq ↦ got (by rcases hq with h | h | h; exacts [.inl h, .inr (.inl h), buf1 h])
       live := by rw [hb, hsz]; exact C.heap }
     · exact ⟨C.stack, hr.1, hr.2.1, fun q hq ↦ (cb (stk hq)).1, hr.2.2, fun l hl i hi hq ↦ got (stk hq) l hl i hi (self _)⟩
-    · obtain ⟨e1, e2⟩ := C.empty h0
-      have e1 : ¬ CallByte (frameSize + S) 1 R buf cap m (ctxOf p σ ⟨x, R, buf, cap, frameSize + S⟩ m k S).buf := e1
-      have off : ∀ r ∈ proveImageAll.fixed, Apart r.1 r.2 buf 0 := fun r hr ↦
-        apart_zero fun hq ↦ e2 (hK _ (img ⟨r, List.mem_append_left _ (List.mem_append_left _ hr), hq⟩))
-      obtain ⟨-, hin⟩ := input_words C.input
-      intro o ho
-      simp only [Ctx.objs, List.mem_cons, List.not_mem_nil, or_false] at ho
-      rcases ho with rfl | rfl | rfl | rfl | rfl | rfl
-      · exact off _ (jump_fixed (I := proveImageAll) (j := (ProverX64V3Clmul.Shim.hintsJtLabel, ProverX64V3Clmul.Shim.hintsJtTargets)) (by decide +kernel))
-      · rw [hb, hsz]
-        exact apart_zero fun hq ↦ e1 (stk hq)
-      · exact apart_zero fun hq ↦ e1 (.inl (by have h : R (reg m .rdi + BitVec.ofNat 64 (buf - reg m .rdi).toNat) := hin _ hq; rwa [show reg m .rdi + BitVec.ofNat 64 (buf - reg m .rdi).toNat = buf by bv_omega] at h))
-      · exact apart_zero fun hq ↦ e1 (.inr (.inl hq))
-      · exact off _ (jump_fixed (I := proveImageAll) (j := (ProverX64V3Clmul.Shim.jumpTableLabel, [".LLeanvmProverProve_26", ".LLeanvmProverProve_51", ".LLeanvmProverProve_48", ".LLeanvmProverProve_49", ".LLeanvmProverProve_50"])) (by decide +kernel))
-      · obtain rfl : cap = 0 := h0
-        exact .inr (Nat.le_refl _)
   have hobj : ∀ q, CallByte (frameSize + (ctxOf p σ ⟨x, R, buf, cap, frameSize + S⟩ m k S).S) 1 R buf cap m q → ¬ KeptByte σ p.tb M t q := fun q hq hx ↦ by
     exact (cb hq).2 (.inl hx)
   have stat : ∀ {q}, StatByte p.tb q → InRegions ((proveImageAll.fixed ++ proveImageAll.writable) ++ proveImageAll.cells p.tb) q := fun hq ↦

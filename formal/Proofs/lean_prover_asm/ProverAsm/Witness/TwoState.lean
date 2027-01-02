@@ -507,8 +507,8 @@ theorem busy_win {l : Label} (hl : ∀ s ∈ busyStatics, s.1 ≠ l) {q : BitVec
   · exact hl s hs (win_one h hq)
 
 omit [End] in
-/-- A byte from `648` on is off the GOT slots. -/
-theorem got_free (hF : HostFacts G C) {a : BitVec 64} {n : Nat} (h : ∀ q, InRange a n q → 648 ≤ q.toNat) :
+/-- A byte from `4744` on is off the GOT slots. -/
+theorem got_free (hF : HostFacts G C) {a : BitVec 64} {n : Nat} (h : ∀ q, InRange a n q → 4744 ≤ q.toNat) :
     GotApart a n := got_off hF h
 
 end

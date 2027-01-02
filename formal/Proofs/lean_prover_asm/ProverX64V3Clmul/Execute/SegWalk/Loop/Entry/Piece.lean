@@ -424,12 +424,15 @@ end
 
 /-! ## The prologue -/
 
-/-- **`Pieces.entry`**: from `SegWalkPre`, the prologue reaches the loop's head in `LoopInv`, with
+/-- **The prologue**: from `SegWalkPre`, it reaches the loop's head in `LoopInv`, with
 the start's steps, given the heap's and the shared reads' laws. -/
-theorem entry_piece [Host] {Er : RunCfg} {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S k : Nat}
-    (hR : Er.Ok) (HL : HeapLaws K LK) (SL : SharedLaws K LK) (hpl : NativeRustcX64.Placed SegmentsSegment.code k) :
-    EntryOk Er K LK rt S k := by
-  intro hS σ plan x stop pg pgt ga n bl m P hW hM hroom
+theorem entry_goes [Host] {Er : RunCfg} {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S k : Nat}
+    (hR : Er.Ok) (HL : HeapLaws K LK) (SL : SharedLaws K LK) (hpl : NativeRustcX64.Placed SegmentsSegment.code k) (hS : walkFrame + 8 ≤ S)
+    {σ plan x stop pg pgt ga n bl m} (P : SegWalkPre K rt S σ plan x stop pg pgt ga n bl m) (hW : WalkIn Er K rt S x pg pgt ga n m) (hM : WalkModel plan stop x)
+    (hroom : AnyStop Er ∨ ProverAsm.Model.Segments.WalkRoom plan x) :
+    Eventually Er.tr (fun st ↦ ∃ (c : Ctx) (tb : Option GPowHdr),
+      c.Is K LK rt S ∧ c.m0 = m ∧ c.plan = plan ∧ c.stop = stop ∧ c.pg = pg ∧ c.pgt = pgt ∧
+      c.ga = ga ∧ c.n = n ∧ CallIn Er c ⟨σ, x, bl, tb⟩ ∧ HeadSt k c ⟨σ, x, bl, tb⟩ x.2.1.steps st) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨E⟩ := Opened.exists_of P HL SL
   have hwf := E.env_wf (rt := rt) (stop := stop) P hS
   have hCI : CallIn Er (E.c rt stop) ⟨σ, x, bl, E.tb⟩ := ⟨hW, E.planAt.program, E.gBlocks, P.ownPaged, hM, hroom⟩
@@ -450,12 +453,17 @@ theorem entry_piece [Host] {Er : RunCfg} {K : WalkKit GPow} {LK : LoopKit} {rt :
     exact absurd (by simp only [entryRo, List.mem_cons, List.not_mem_nil, or_false]; omega) hn
   · obtain ⟨I, hrbp, hr10, -, hC⟩ := E.leaf_inv P hS hm' hM.cache
     have hlt : x.2.1.pc < plan.prog.size - 1 := by simpa using hC.symm.trans hc
-    exact .done _ (.inr ⟨E.c rt stop, E.tb, ⟨rfl, rfl, rfl, rfl⟩, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hCI,
+    exact .done _ (⟨E.c rt stop, E.tb, ⟨rfl, rfl, rfl, rfl⟩, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hCI,
       E.s, I, rfl, hrbp, hr10, .inr ⟨hpc', hlt⟩⟩)
   · obtain ⟨I, hrbp, hr10, hrax, hC⟩ := E.leaf_inv P hS hm' hM.cache
     have hge : ¬ x.2.1.pc < plan.prog.size - 1 := by simpa using hC.symm.trans hc
-    exact .done _ (.inr ⟨E.c rt stop, E.tb, ⟨rfl, rfl, rfl, rfl⟩, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hCI,
+    exact .done _ (⟨E.c rt stop, E.tb, ⟨rfl, rfl, rfl, rfl⟩, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hCI,
       E.s, I, rfl, hrbp, hr10, .inl ⟨hpc', by show plan.prog.size - 1 ≤ x.2.1.pc; omega, hrax⟩⟩)
+
+/-- **`Pieces.entry`**. -/
+theorem entry_piece [Host] {Er : RunCfg} {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S k : Nat}
+    (hR : Er.Ok) (HL : HeapLaws K LK) (SL : SharedLaws K LK) (hpl : NativeRustcX64.Placed SegmentsSegment.code k) :
+    EntryOk Er K LK rt S k := fun hS _ _ _ _ _ _ _ _ _ _ P hW hM hroom ↦ (entry_goes hR HL SL hpl hS P hW hM hroom).monoR fun _ ↦ .inr
 
 end
 

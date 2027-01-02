@@ -29,6 +29,8 @@ open Wave0.Runtime Frozen.P05
 - `P05DispatchFixed`, `P05AppendReturnFixed` and `P05BuildProgressFixed`: the segments' claims, the functions that grow a `Vec` and `block_lanes_into` stop only at a failed allocation. The placed code gives this (`reserve_core_if`, `event_abort`,
   `ReserveS.of_placed`, `BlockLanesS.of_placed`; for the claims `segRun_libs`).
 
+`P05DispatchFixed` has no clause on a dispatch with one thread: a launch of the segments has two threads or more (`P05LaunchTwoThreads`), and the code tests it before the launch.
+
 `P05BuildNoPool` is the build that starts with no pool and sets it up itself.
 
 **The ends of a run that does not return.**
@@ -40,7 +42,7 @@ open Wave0.Runtime Frozen.P05
 - `P05Setup` repeats the contracts of `POOL`'s and `TOPOLOGY`'s setups that are premises here (`RuntimeContracts`), with the ends that these contracts have.
 
 **Examples.** On one model host with the pinned code, all premises hold together at one state: of the clause on the build with one thread (`build_together`), and of the clause on the fills with one thread (`fill_together`) and with a pool
-of two (`fill_two`). **No example is shown for `P05BuildNoPool`**, the clause without a pool, and `SetupConditions` in it is shown for no process.
+of two (`fill_two`). `BuildRun/Stops.lean` (`no_pool_conditions`) is the one for `P05BuildNoPool`, the clause without a pool, with `SetupConditions`: its heap is full, so that run stops at its first allocation.
 
 **At the prover's own call**, for one given execution, `p05_fixed_at_prove` gives the premises, but for `SetupConditions`. -/
 def p05 [Host] (rt : Runtime) (S Sw : Nat) (tb cell : BitVec 64) (off : Nat) : Prop :=

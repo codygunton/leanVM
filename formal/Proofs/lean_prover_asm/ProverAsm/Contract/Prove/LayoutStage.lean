@@ -39,8 +39,8 @@ public section
 
 variable [Host] {rt : Runtime} {S k : Nat} {s0 st : MachineState}
 
-/-- A stop of `stageOf` is at the entry of a failed allocation, for any code. -/
-theorem stageOf_abort {F : List Directive} {lo hi : Nat} (h : StageStop (Cut.stageOf F k lo hi) s0 st) : AllocAbort st := by
+/-- **A stop of `stageOf` is at the entry of a failed allocation**, for a code that calls no function of `dtorFns`. -/
+theorem stageOf_abort {F : List Directive} {lo hi : Nat} (h : StageStop (Cut.stageOf F k lo hi) s0 st) (hd : Cut.dtorsOf F lo hi = []) : AllocAbort st := by
   cases h with
   | lib mem at_ ans =>
     obtain ⟨c, -, hc⟩ := List.mem_filterMap.mp mem
@@ -50,6 +50,10 @@ theorem stageOf_abort {F : List Directive} {lo hi : Nat} (h : StageStop (Cut.sta
     obtain ⟨l, -, rfl⟩ := List.mem_map.mp mem
     exact ends.2
   | claim mem => exact absurd mem List.not_mem_nil
+  | record mem =>
+    have h : _ ∈ Cut.dtorsOf F lo hi := mem
+    rw [hd] at h
+    cases h
 
 /-- A call of an allocation is one of the stage. -/
 theorem stageOf_lib {F : List Directive} {lo hi j : Nat} {l f : Label} {fails : BitVec 64 → Prop}
@@ -63,7 +67,7 @@ theorem stageOf_sub {F : List Directive} {lo hi : Nat} {l : Label}
     SubSite.place l AllocAbort ∈ (Cut.stageOf F k lo hi).subs := List.mem_map.mpr ⟨l, h, rfl⟩
 
 /-- A named stop of `layout_of` is at the entry of a failed allocation. -/
-theorem layoutStage_abort (h : StageStop (layoutStage k) s0 st) : AllocAbort st := stageOf_abort h
+theorem layoutStage_abort (h : StageStop (layoutStage k) s0 st) : AllocAbort st := stageOf_abort h (by decide +kernel)
 
 /-- **The named contract gives the one without causes.** -/
 theorem LayoutOfNamed.alloc (h : LayoutOfNamed k rt S) : LayoutOfAllocSpec rt S := fun σ b c d m hm ↦

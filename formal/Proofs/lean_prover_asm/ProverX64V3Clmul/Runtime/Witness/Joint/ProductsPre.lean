@@ -107,7 +107,7 @@ theorem data_prod : Data esP where
 theorem prod_place : ∀ r ∈ rsP, (0x20000000 ≤ r.1.toNat ∨ r = (qT, 64)) ∧ r.1.toNat + r.2 ≤ 0x28000000 ∧
     (r.1.toNat + r.2 ≤ 0x200F0008 ∨ 0x20100008 + 8 ≤ r.1.toNat) := by decide
 
-theorem blk_place : ∀ b ∈ blkP, 0x20000000 ≤ b.1.toNat ∧ b.1.toNat + b.2 ≤ 0x28000000 ∧ 0 < b.2 ∧ b.2 < 2 ^ 61 := by decide
+theorem blk_place : ∀ b ∈ blkP, 0x20000000 ≤ b.1.toNat ∧ b.1.toNat + b.2 ≤ 0x28000000 ∧ 0 < b.2 ∧ b.2 < 2 ^ 56 := by decide
 
 theorem prod_quiet : ∀ l ∈ partsP.map (·.1), ∀ s ∈ busyStatics, s.1 ≠ l := by decide +kernel
 
@@ -372,7 +372,7 @@ theorem products_pre_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 6
     fun b hb => List.mem_append_left _ hb, by decide, ps_prod hF, ⟨hs.tables hF hD rfl prodTables_mem, fun q ⟨r, hr, hq⟩ ⟨r', hr', hq'⟩ => ?_⟩,
     fun v hv => vtables_at hF hD prodSlots hv,
     args_panic hF hT hD rfl (ts := []) (fun r h => .inl ((prod_args hF).calm r h)) (fun _ h => absurd h List.not_mem_nil) hs,
-    args_rodata hF hD rfl hst fun r h => ?_, hrs, args_scratch hT hst fun r h => ?_, fun r hr => ?_, hshared,
+    args_rodata hF hD rfl hst fun r h => ?_, hrs, args_scratch hT hst fun r h => ?_, fun _ hq => hs.scratch hF hT hq, hshared,
     hx.1.1, hx.1.2, hx.2, index_at hF hD oodIndex_mem.2, args_rodata hF hD rfl hst fun r h => .inl (rJobs r h), hro,
     args_scratch hT hst fun r h => .inr (.inr (rJobs r h)), fun q hq ⟨r, hr, hin⟩ => ?_⟩
   · have h1 := ((hst r (rTab r hr)).2.2 q hq).1
@@ -388,22 +388,6 @@ theorem products_pre_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 6
       · exact (List.mem_append.mp h).imp ((prod_args hF).calm r) fun h => .inl (List.mem_singleton.mp h)
       · exact .inr (.inr (rIt r h))
     · exact .inr (.inr (rRc r h))
-  · obtain ⟨i, hi, hr⟩ := List.mem_flatMap.mp hr
-    have hi : i < 2 := List.mem_range.mp hi
-    rcases List.mem_cons.mp hr with rfl | hr
-    · have h := local_block hT hi scratch_mem (q := tbE i + addrOf scratchDtpoffLabel) (by
-        unfold InRange
-        rw [BitVec.sub_self]
-        decide)
-      rw [← cell_eq hT] at h
-      have h : (0x30000000 ≤ (scratchCell ((scW C).tbs i) (scW C).off).toNat ∧ (scratchCell ((scW C).tbs i) (scW C).off).toNat < 0x30000098) ∨
-        (0x10000390 ≤ (scratchCell ((scW C).tbs i) (scW C).off).toNat ∧ (scratchCell ((scW C).tbs i) (scW C).off).toNat < 0x10000428) := h
-      have hc : scratchCellBytes = 40 := rfl
-      exact hs.off (by unfold NoWrap; dsimp only; omega) (by dsimp only; omega)
-    · obtain rfl := List.mem_singleton.mp hr
-      have hl : lineBlock ((scW C).lines i) = (0x40#64, 0) := rfl
-      rw [hl]
-      exact hs.off (by unfold NoWrap; decide) (.inl (by decide))
   · exact ((hst r (rJobs r hr)).2.2 q hin).2 (worker_busy hF hT hD hq)
 
 end

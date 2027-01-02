@@ -499,7 +499,7 @@ theorem placedE (hF : HostFacts G C) (hT : ThreadFacts C) : PoolPlaced σ 2 pE w
 omit [End] H in
 /-- A byte of the image, by address. -/
 theorem img_at (hF : HostFacts G C) {r : BitVec 64 × Nat} (hr : r ∈ imageList tbP) (hq : InRange r.1 r.2 q) :
-    q.toNat < 648 ∨ (0x1000000 ≤ q.toNat ∧ q.toNat < 0x5000000) ∨ (0x30000000 ≤ q.toNat ∧ q.toNat < 0x300000A0) := by
+    q.toNat < 4744 ∨ (0x1000000 ≤ q.toNat ∧ q.toNat < 0x5000000) ∨ (0x30000000 ≤ q.toNat ∧ q.toNat < 0x300000A0) := by
   rcases List.mem_append.1 hr with hr | hr
   · have := image_where hF hr hq
     omega

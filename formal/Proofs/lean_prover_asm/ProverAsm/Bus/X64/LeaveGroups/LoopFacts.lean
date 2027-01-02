@@ -109,7 +109,7 @@ theorem Inp.kept_frame (hA : AtL k S σ0 m0 c P g st)
 theorem Inp.ones_facts {i : Nat} (hi : i < 16 * ly.ones.length) :
     (m0.dmem.get? (b.op + BitVec.ofNat 64 i)).isSome ∧ ¬σ0.own (b.op + BitVec.ofNat 64 i) ∧
       ¬scratchRet m0 S (b.op + BitVec.ofNat 64 i) := by
-  obtain ⟨hn, hs, -⟩ := I.reg_facts (ones_mem m0 ly b) hi
+  obtain ⟨hn, hs, -⟩ := I.reg_facts (ones_mem m0 b (by omega)) hi
   obtain ⟨-, hr⟩ := I.ones_at
   refine ⟨?_, hn, hs⟩
   obtain ⟨h1, h2⟩ := hr (i / 16) (by omega)

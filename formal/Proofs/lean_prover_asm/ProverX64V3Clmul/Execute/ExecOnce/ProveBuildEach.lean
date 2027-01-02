@@ -191,7 +191,7 @@ theorem BuildStart.retained {r : Nat → MachineState} {i0 i1 κ Sw So : Nat} {c
   refine ⟨i3, a3, h.imp (stop (Nat.le_trans a2 a3)) fun ⟨p3, hk, h⟩ ↦ ⟨p3, hk, ?_⟩⟩
   obtain ⟨i4, a4, h⟩ := h.along_trace hr hbase rfl
   refine ⟨i4, a4, h.imp (stop (Nat.le_trans a2 (Nat.le_trans a3 a4))) fun ⟨p4, h⟩ ↦ ⟨p4, h.endCut, ?_⟩⟩
-  obtain ⟨σb, T, pool, wp, sc, chunk, w, c1, c2, c3, c4, c5, -, c6, c7, c8, -, -, -, h⟩ := h
+  obtain ⟨σb, T, pool, wp, sc, chunk, w, c1, c2, c3, c4, c5, -, c6, c7, c8, -, -, -, -, h⟩ := h
   obtain ⟨i5, a5, p5, σd, d1, d2, d3, d4, d5, d6, d7, _, d8, d9, d10⟩ := h.along_trace hr hbase rfl
   exact ⟨σb, T, pool, wp, sc, chunk, w, c1, c2, c3, c4, c5, c6, c7, c8, i5, a5, p5, σd, d1, d2, d4, d5, d6, d7,
     AtCommit.of_packet c1 c2 p5 d2 d3 d4 d8 d9 d10 hLd hI E hfrom hbuild hblocks hR.image⟩

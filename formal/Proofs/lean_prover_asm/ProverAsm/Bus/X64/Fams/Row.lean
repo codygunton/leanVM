@@ -25,7 +25,7 @@ outside what the task writes (`esAt_cut`, `lab_kept`).
 namespace ProverAsm.Bus.X64.Fams
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Bus.X64.FoldWindow (gOf_keep gOf_lookup add_toNat Ahead esAt_keep ptr_word RA rowVal rowArith)
@@ -92,6 +92,7 @@ end
 @[expose] public section
 variable [Host] {rt : Runtime} {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
   {eq : SplitEq} {dst : BitVec 64} {index : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S (outs pairs rows identity values r identityPairs eq dst index m0) m0)]
 
 /-- The rows' buffer, as the entry's memory holds it. -/
 def valsP (m0 : MachineData) : BitVec 64 := word m0.dmem (off (objA m0 3) 8)
@@ -246,6 +247,7 @@ end
 public section
 variable [Host] {rt : Runtime} {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
   {eq : SplitEq} {dst : BitVec 64} {index : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S (outs pairs rows identity values r identityPairs eq dst index m0) m0)]
 
 /-- The rows' bytes `o .. o + n`: read-only data. -/
 theorem vals_inK (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) {o n : Nat}
@@ -387,6 +389,7 @@ end
 public section
 variable [Host] {rt : Runtime} {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
   {eq : SplitEq} {dst : BitVec 64} {index : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S (outs pairs rows identity values r identityPairs eq dst index m0) m0)]
 
 /-- **A step of the body** (`fo` to 248, … to 323): the edge sets no ghost below `100`, the stage and
 `fo`'s facts kept, the ghosts' facts checked. -/
@@ -449,22 +452,36 @@ theorem c296_kinds : kindsOk c296 ksFo 17 = true := fo_kinds
 omit [Host] in
 theorem c323_kinds : kindsOk c323 ksFo 17 = true := fo_kinds
 
+/-- **What a walk of the row's fold writes**: the local area's and the row in the stage. -/
+theorem wr_fo (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 3840 ≤ S)
+    {A : Cut2} {F : List (Nat × Fact RA)} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) A
+      (FoldP pairs rows identity values r identityPairs eq dst index S m0 (FB values r identity index m0 F)) g st)
+    (hAr : A.rs = fo.rs)
+    (h : wrIn A.toCut ([(17, 56), (5, 96), (22, 712), (22, 3784), (23, 8)] ++ [(58, 96)]) = true := by decide) :
+    A.toCut.WIn C.Wr g :=
+  wr_at hS hA.fixed hA.p.1 [(58, 96)] h fun p hp => by
+    rw [List.mem_singleton.mp hp]
+    obtain ⟨hB, tq, -, hq, -⟩ := hA.p
+    have := fo_new hpre hS hAr (d := st.data) hB.g22 hA.fixed tq hq 17 (g 58) 96 le_rfl (by rw [Cut.regions_get, hAr]; rfl)
+    exact wIn_kind (S := S) hpre.1 (by omega) (kd := .stk 48 3120) rfl this.1
+
 /-- **A row's fold to its four children** (`fo` to 323). -/
 theorem fo_body (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0)
     (hS : 3840 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) fo
       (FoldP pairs rows identity values r identityPairs eq dst index S m0 (FB values r identity index m0 [])) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', rowOf g' = rowOf g ∧
+    Eventually C.tr (fun st' => ∃ g', rowOf g' = rowOf g ∧
       At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) c323
         (FoldP pairs rows identity values r identityPairs eq dst index S m0 (FB values r identity index m0 F323))
         g' st') st := by
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wB1 ⟨trivial, trivial⟩ ⟨fun s1 ⟨hm1, _, hpc1⟩ => ?_, trivial⟩
+  refine At2.walkWr hp hA (wr_fo hpre hS hA rfl) (cuts := cuts) (jt := jumpTargets) wB1 ⟨trivial, trivial⟩ ⟨fun s1 ⟨hm1, _, hpc1⟩ => ?_, trivial⟩
   have h1 := body_next hpre hS hA (A := fo) (B := c248) rfl rfl rfl rfl c248_kinds hm1 hpc1 eB1 kB1 fB1
-  refine At2.walk hp h1 (cuts := cuts) (jt := jumpTargets) wB2 ⟨trivial, trivial⟩ ⟨fun s2 ⟨hm2, _, hpc2⟩ => ?_, trivial⟩
+  refine At2.walkWr hp h1 (wr_fo hpre hS h1 rfl) (cuts := cuts) (jt := jumpTargets) wB2 ⟨trivial, trivial⟩ ⟨fun s2 ⟨hm2, _, hpc2⟩ => ?_, trivial⟩
   have h2 := body_next hpre hS h1 (A := c248) (B := c271) rfl rfl rfl rfl c271_kinds hm2 hpc2 eB2 kB2 fB2
-  refine At2.walk hp h2 (cuts := cuts) (jt := jumpTargets) wB3 ⟨trivial, trivial⟩ ⟨fun s3 ⟨hm3, _, hpc3⟩ => ?_, trivial⟩
+  refine At2.walkWr hp h2 (wr_fo hpre hS h2 rfl) (cuts := cuts) (jt := jumpTargets) wB3 ⟨trivial, trivial⟩ ⟨fun s3 ⟨hm3, _, hpc3⟩ => ?_, trivial⟩
   have h3 := body_next hpre hS h2 (A := c271) (B := c296) rfl rfl rfl rfl c296_kinds hm3 hpc3 eB3 kB3 fB3
-  refine At2.walk hp h3 (cuts := cuts) (jt := jumpTargets) wB4 ⟨trivial, trivial⟩ ⟨fun s4 ⟨hm4, _, hpc4⟩ => ?_, trivial⟩
+  refine At2.walkWr hp h3 (wr_fo hpre hS h3 rfl) (cuts := cuts) (jt := jumpTargets) wB4 ⟨trivial, trivial⟩ ⟨fun s4 ⟨hm4, _, hpc4⟩ => ?_, trivial⟩
   exact .done _ ⟨_, (body_row kB4).trans ((body_row kB3).trans ((body_row kB2).trans (body_row kB1))),
     body_next hpre hS h3 (A := c296) (B := c323) rfl rfl rfl rfl c323_kinds hm4 hpc4 eB4 kB4 fB4⟩
 
@@ -507,6 +524,7 @@ end
 public section
 variable [Host] {rt : Runtime} {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
   {eq : SplitEq} {dst : BitVec 64} {index : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S (outs pairs rows identity values r identityPairs eq dst index m0) m0)]
 
 /-- A leaf's writes to a range `b .. b + n` of the stage (region 17 of `A`): in `Wr`, and in the local
 area's dirty range at `B`. -/
@@ -637,6 +655,7 @@ end
 public section
 variable [Host] {rt : Runtime} {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
   {eq : SplitEq} {dst : BitVec 64} {index : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S (outs pairs rows identity values r identityPairs eq dst index m0) m0)]
 
 /-- The rows' buffer, loaded from the rows' `Vec` (region 12). -/
 theorem valsP_load (hpre : FamsPre rt S pairs rows identity values r identityPairs eq dst index inp m0) (hS : 48 ≤ S)
@@ -653,7 +672,7 @@ theorem c323_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity 
     (hS : 3840 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) c323
       (FoldP pairs rows identity values r identityPairs eq dst index S m0 (FB values r identity index m0 F323)) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually C.tr (fun st' => ∃ g',
       (rowOf g' = rowOf g + 1 ∧
         At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) fo
           (FoldP pairs rows identity values r identityPairs eq dst index S m0 (FB values r identity index m0 [])) g' st') ∨
@@ -683,7 +702,7 @@ theorem c323_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity 
   have t58 : (g 58).toNat = (stg g).toNat + 96 * (rowOf g - 32 * index) := by
     rw [h58, toNat_add_ofNat _ _ (by omega)]
   have h53' : 1 ≤ (g 53).toNat := by omega
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wB5 ⟨rfl, trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_fo hpre hS hA rfl) (cuts := cuts) (jt := jumpTargets) wB5 ⟨rfl, trivial, trivial, trivial⟩ ?_
   have next_lt : (!CmpOp.apply .eq .W64 (BinOp.apply .sub .W64 (g 53) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0)) = true →
       rowOf g + 1 < (g 51).toNat := fun this => by
     rw [sub_one_eq_zero h53'] at this

@@ -185,10 +185,10 @@ theorem not_own_table {t : Label × List UInt8} (ht : t ∈ proveImageAll.tables
   omega
 
 /-- The `n` bytes from `A`, above the GOT slots, hold none of them. -/
-theorem gotApart {A n : Nat} (h0 : 648 ≤ A) (h1 : A + n < 2 ^ 64) : GotApart (BitVec.ofNat 64 A) n := by
+theorem gotApart {A n : Nat} (h0 : 4744 ≤ A) (h1 : A + n < 2 ^ 64) : GotApart (BitVec.ofNat 64 A) n := by
   intro l hl i hi hin
   obtain ⟨e, -, h2⟩ := factsS.slot l (List.mem_append_right _ hl)
-  have hp : (gotAddr l + BitVec.ofNat 64 i).toNat < 648 := by
+  have hp : (gotAddr l + BitVec.ofNat 64 i).toNat < 4744 := by
     rw [e, EntryLoaded.nat_add (by omega)]
     omega
   have := rgN hin (by omega)

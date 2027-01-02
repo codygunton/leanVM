@@ -99,7 +99,7 @@ theorem mleEvalPar_run (hp : Placed code k) {kt kE : Nat}
     (hbud : rt.budget ≤ St) (h24 : 24 ≤ St) (hSt : St + 152 ≤ Sd)
     (hd : ProverX64V3Clmul.Pool.MleEvalPar.MleDrain rt Sd cell off)
     (hSd : Sd + drainFrame ≤ Sc) (hS : stackNeed Sc ≤ S) (hSc : 160 ≤ Sc)
-    (hbad : ¬ ParFits len n → ∀ st, AtStop st → Stp st)
+    (hbad : ¬ ParFits len n → ¬ SmallTable len n → ∀ st, AtStop st → Stp st)
     (hfew : ¬ FewThreads T → ∀ st, AtStop st → Stp st) (hNam : FailNames G Stp (parCalls k)) :
     MleEvalParSpecIn Stp rt0 rt S cell tb off T len n := by
   intro σ pool wp sc table point htb hoff hlen hn m hpre
@@ -117,8 +117,8 @@ theorem mleEvalPar_run (hp : Placed code k) {kt kE : Nat}
     fun st ⟨hpc, hrsp, ⟨σ', lines', hmid, hnl⟩, hsv, hdf, hval⟩ ↦
       .inl ⟨hpc, hrsp, Mid.post hpre4.parts (by simp [mleRegions]) hmid hpos hnl hsv hdf hval⟩
   refine entry hp hEval hS304 rfl rfl hpre
-    (fun _ ⟨h1, h2, hpo⟩ ↦ .inl ⟨h1, h2, MleEvalParPost.weak (h02.trans (h23.trans h3)) hpo⟩)
-    (fun h st hs ↦ .inr (hbad h st hs)) (fun _ st hs ↦ .inr hs) fun st hA' ↦ ?_
+    (fun _ _ ⟨h1, h2, hpo⟩ ↦ .inl ⟨h1, h2, MleEvalParPost.weak (h02.trans (h23.trans h3)) hpo⟩)
+    (fun h h' st hs ↦ .inr (hbad h h' st hs)) (fun _ st hs ↦ .inr hs) fun st hA' ↦ ?_
   refine packed_call (hPE pool wp sc σ.thr _ rfl rfl (by rw [List.length_take]; omega)) hS hSc hpre hA'
     (fun _ h ↦ .inr h) fun st' hpc hrsp hpost ↦ ?_
   have he := hpre2.ent hS hSc hA'.len_ne hA'.len_le hA'.n3 hA'.dvd hA'.big
@@ -130,7 +130,7 @@ theorem mleEvalPar_run (hp : Placed code k) {kt kE : Nat}
   refine slots_spec hp h3 hpm he3 he4 hS2 (fun h st hs ↦ .inr (hfew h st hs)) hNam (fun _ h ↦ .inr h)
     fun st3 σ3 l3 sl hT3 ↦ ?_
   have hj := hpre4.entJ
-  refine task_spec hp htls hplt he4 hb0 hT3 (fun st4 σ4 dz h4 ↦ ?_) fun st4 σ4 dz _ hT h4 ↦ ?_
+  refine task_spec hp htls hplt he4 hb0 hT3 (fun st4 σ4 dz _ h4 ↦ ?_) fun st4 σ4 dz _ hT h4 ↦ ?_
   · exact (inline_path hp hpT hpE htlsT hplt (by omega) h24 hfree hb0 he4 hj h4).mono hgoal
   · exact (pool_path (X := mleDisp T pool wp cell sc σ.thr) (Sd := Sd) hp hfree hd (by omega) hSd hb0 he4 hj
       (hpre4.entryOk) (fun _ hq ↦ hpre4.ro_free hq) hT h4).mono hgoal

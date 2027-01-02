@@ -366,7 +366,7 @@ theorem edgeEntry (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     · rcases hnew i hi p hp with h | h | h
       · exact .inl h
       · exact .inr (.inl (isNone_of_kept hk1 h))
-      · exact .inr (.inr h)
+      · exact .inr (.inr (hpre.dW p (.inr (.inr h))))
     · -- `buf`'s bytes are none of the shared ones.
       intro b hb p hp hs
       rw [List.mem_singleton] at hb

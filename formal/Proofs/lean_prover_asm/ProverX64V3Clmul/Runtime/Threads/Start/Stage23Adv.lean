@@ -28,19 +28,19 @@ theorem hd_back (hsys : lib (Kraken.label! "syscall"))
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {sp box tp dp p wp np : BitVec 64} {num nl : Nat} {o : Nat → Nat} {M : Nat}
     (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
-    (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp)
+    (hFW : ∀ q, StartWrO L i (L.tb i) box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num)
     (hG : Guard r i F R Lg (fun _ ↦ True) n n M) (hcnt : CountOn r i F tp o n M)
     (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
     {kl : Nat} (hkl : Placed ProverX64V3Clmul.Pool.Closure0Closure1Closure12.code kl)
     (hgn : ∀ l ∈ threadSyms ++ startRtSyms, NoWrap (gotAddr l) 8)
     {s : MachineState} {m : Nat} (hmM : m ≤ M)
-    (hp : SPos r i n (L.tls i).1 F (StartRd L i box tp dp p wp np nl num) R s m)
-    (hat : HAt kl (sp - 376#64) p 251 s) (f : LhF rt sp (L.tls i).1 tp p wp num s.data.dmem)
+    (hp : SPos r i n (L.tb i) F (StartRd L i box tp dp p wp np nl num) R s m)
+    (hat : HAt kl (sp - 376#64) p 251 s) (f : LhF rt sp (L.tb i) tp p wp num s.data.dmem)
     (hslot : WordAt s.data.dmem (sp - 376#64 + BitVec.ofNat 64 24) 8 0) {v : Nat}
     (hc : WordAt ((r.s m).view (arch lib Call Spawn) i) tp 8 (v + o m)) :
     RunsOk r i n F (StartRd L i box tp dp p wp np nl num) (StartPlace lib) M ∨
-      ∃ m' s', m ≤ m' ∧ m' ≤ M ∧ SPos r i n (L.tls i).1 F (StartRd L i box tp dp p wp np nl num) R s' m' ∧
+      ∃ m' s', m ≤ m' ∧ m' ≤ M ∧ SPos r i n (L.tb i) F (StartRd L i box tp dp p wp np nl num) R s' m' ∧
         WordAt ((r.s m').view (arch lib Call Spawn) i) tp 8 (v + o m') ∧
         (¬ WordAt ((r.s m).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 →
           ¬ WordAt ((r.s m').view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0) ∧
@@ -126,7 +126,7 @@ theorem adv_atHd12 (hsys : lib (Kraken.label! "syscall"))
     (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num) (hca : StartCountApart L i box tp dp p wp np nl num)
-    (hwa : StartWordsApart L i tb box tp dp p wp np nl num) (htbL : tb = (L.tls i).1)
+    (hwa : StartWordsApart L i tb box tp dp p wp np nl num) (htbL : tb = (L.tb i))
     (hG : Guard r i F R Lg (fun _ ↦ True) n n M) (hcnt : CountOn r i F tp o n M)
     (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q) (hox : o n ≤ x0) (hx0 : x0 + 3 < 2 ^ 63)
     {ki ko kc : Nat} (hki : Placed ProverX64V3Clmul.Std.GetOrInitClosure0.code ki)
@@ -141,12 +141,12 @@ theorem adv_atHd12 (hsys : lib (Kraken.label! "syscall"))
   have f := LhF.of common record current
   have hfl := stkFrame common.stack (o := 376) (len := 128) (by decide) (by decide)
   -- 12 → 24
-  rcases hd_arr hsys hsp hlib hy hFW hstk htls hap hca hwa hG hcnt hown hkl record.poolNoWrap hmM hp f pc rsp r14
+  rcases hd_arr hsys hsp hlib hy (fun q h ↦ hFW q h.wr) hstk htls hap hca hwa hG hcnt hown hkl record.poolNoWrap hmM hp f pc rsp r14
       rbx rax df record.once count with
     hrun | ⟨m1, s1, hm1, hm1M, hp1, hc1, hd1, hat1, f1, hid1, hit1, honce1, hrax1, hr15_1, hr13_1, hdf1, hw56_1⟩
   · exact .inl hrun
   -- 24 → 31
-  rcases hd_cur hsys hsp hlib hy hFW hstk htls hap hca hwa hG hcnt hown hox hx0 hkl common.handle.arcNoWrap
+  rcases hd_cur hsys hsp hlib hy (fun q h ↦ hFW q h.wr) hstk htls hap hca hwa hG hcnt hown hox hx0 hkl common.handle.arcNoWrap
       common.handle.align hm1M hp1 hat1 f1 hrax1 hc1 with
     hrun | ⟨m2, s2, hm2, hm2M, hp2, hc2, hd2, hat2, f2, hkeep2, -, hregs2, hdf2, hw24_2⟩
   · exact .inl hrun
@@ -167,7 +167,7 @@ theorem adv_atHd12 (hsys : lib (Kraken.label! "syscall"))
     hrun | ⟨m4, s4, hm4, hm4M, hp4, hc4, hd4, hat4, f4, hz4, hh4, hv4, -, -, hr15_4, hdf4, hso4⟩
   · exact .inl hrun
   -- 251 → 51
-  rcases hd_back hsys hsp hlib hy hFW hstk hap hG hcnt hown hkl common.gotNoWrap hm4M hp4 hat4 f4 hv4 hc4 with
+  rcases hd_back hsys hsp hlib hy (fun q h ↦ hFW q h.wr) hstk hap hG hcnt hown hkl common.gotNoWrap hm4M hp4 hat4 f4 hv4 hc4 with
     hrun | ⟨m5, s5, hm5, hm5M, hp5, hc5, hd5, hat5, hr13_5, hrbx5, hrbp5, hdf5, hw16_5, hout5, hk56_5⟩
   · exact .inl hrun
   -- the end, on the view
@@ -186,7 +186,7 @@ theorem adv_atHd12 (hsys : lib (Kraken.label! "syscall"))
         · exact hs (hfl.1 q (in_sub h (by decide) (by decide)))
         · exact hr h, hmem3 q]
   -- a thread-local word of the start, from `s1` to `s5`
-  have hT : ∀ {l : Label} {k : Nat}, (l, k) ∈ startTlsWords → ∀ q, InRange (blockOf (L.tls i).1 (addrOf l)) k q →
+  have hT : ∀ {l : Label} {k : Nat}, (l, k) ∈ startTlsWords → ∀ q, InRange (blockOf (L.tb i) (addrOf l)) k q →
       s5.data.dmem.get? q = s1.data.dmem.get? q := fun hw q hq ↦
     have hin := tls_in htls hw q hq
     (carry q (hap q (ko_tls hin).2) (rec_tls hwa hw q hq)).trans

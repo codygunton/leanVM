@@ -20,7 +20,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Bus.X64.LayoutTables ProverAsm.Bus.X64.LayoutTables.Term
 open ProverAsm.Model.Ntt (rebuildT)
-open ProverX64V3Clmul.Runtime (AllocAbort)
+open ProverX64V3Clmul.Runtime (AllocAbort MemoryAbort)
 open ProverX64V3Clmul.Ntt.AdditiveNttF64Rows (code)
 open ProverX64V3Clmul.Ntt.BuiltRows (BrArgs)
 open ProverX64V3Clmul.Ntt.RowsDisp (br2Site BrJob Br2Pre Br2At)
@@ -559,7 +559,7 @@ theorem run {kb ka kf kr N0 Sd Sc : Nat} (hp : Placed code k) (hN : NttAt m0.dme
     (hE : RowsEnv rt S cell (sc.tbs 0) sc.off ka kf kr N0 Sd Sc)
     (hkb : NativeRustcX64.Placed (ProverX64V3Clmul.Ntt.BuiltRows.Arm.built).code kb)
     (hent : Kraken.label! br2Site.tramp = Host.addrOf (kb + 0)) :
-    Eventually (step1 Host.exe) (fun st => (AllocAbort st ∨ LibAbort st) ∨
+    Eventually (step1 Host.exe) (fun st => MemoryAbort st ∨
       Br2At (h.site.call parts.length) (h.job ev tb) k 2161 0 st1.data st) st1 := by
   have hcnt := h.arm.cnt_lt
   have hR := h.cut.p.1

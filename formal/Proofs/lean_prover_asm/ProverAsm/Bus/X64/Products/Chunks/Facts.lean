@@ -344,11 +344,11 @@ theorem Done.get? (hF : y.Fits vals) (hnw : y.dst.toNat + 24 * y.len < 2 ^ 64) {
   rw [h.1 p hR, get?_eff_out hF hnw _ _ fun hw ↦ hD (W_dst hw)]
 
 /-- **The words the trampoline reads are in place**, off `R`. -/
-theorem Done.wordAt (hF : y.Fits vals) {d0 : DataMem} (hI : y.Inv d0) {c : Claim}
+theorem Done.wordAt (hF : y.Fits vals) (hnw : y.dst.toNat + 24 * y.len < 2 ^ 64) {d0 : DataMem} {c : Claim}
     {R : BitVec 64 → Prop} {t : Nat} {d : DataMem} (h : y.Done vals d0 c R t d)
-    {w : BitVec 64 × Nat} (hw : w ∈ y.words) (hR : ∀ i < 8, ¬ R (w.1 + BitVec.ofNat 64 i)) :
-    WordAt d w.1 8 w.2 :=
-  WordAt.of_agree (hI.1 w hw).1 fun i hi ↦ h.get? hF hI.2.2.1 (hR i hi) ((hI.1 w hw).2.2 i hi)
+    {w : BitVec 64 × Nat} (hw : WordAt d0 w.1 8 w.2 ∧ w.1.toNat + 8 ≤ 2 ^ 64 ∧ ∀ i < 8, ¬ y.Dst (w.1 + BitVec.ofNat 64 i))
+    (hR : ∀ i < 8, ¬ R (w.1 + BitVec.ofNat 64 i)) : WordAt d w.1 8 w.2 :=
+  WordAt.of_agree hw.1 fun i hi ↦ h.get? hF hnw (hR i hi) (hw.2.2 i hi)
 
 /-- **The claim's end meets the trampoline's contract**: memory the claim's effect but on the
 trampoline's stack, the callee-saved registers and mapped memory kept, the direction flag clear,

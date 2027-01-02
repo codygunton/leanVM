@@ -102,6 +102,10 @@ def SiteAt [Host] (c : Ctx) (σ : RtState) (tb : Option GPowHdr) (lv : List Regi
 /-- **No dispatch may change what the environment reads.** `finish` needs it. An environment that writes `TOPOLOGY`, which it reads, does not have it. -/
 def ReadsOff [Host] (c : Ctx) : Prop := ∀ m q, c.E.reads m q → ¬ EnvW c q
 
+/-- **The pool at a cut of `segments::run`**: `SiteAt`, and for the same places `PoolHeld`, if `N` holds. -/
+def SiteOf [Host] (N : Prop) (c : Ctx) (σ : RtState) (tb : Option GPowHdr) (lv : List Region) (d : DataMem) : Prop :=
+  ∃ P l, AtSite c P σ l tb lv d ∧ (N → PoolHeld c P σ l d)
+
 /-- **The pool at a cut of the merge**: `SiteAt`, and for the same places `PoolHeld`, where the environment is one that `finish` takes (`ReadsOff`): the merge runs in
 each environment, and has no use of `PoolHeld`. -/
 def SiteIn [Host] (c : Ctx) (σ : RtState) (tb : Option GPowHdr) (lv : List Region) (d : DataMem) : Prop :=

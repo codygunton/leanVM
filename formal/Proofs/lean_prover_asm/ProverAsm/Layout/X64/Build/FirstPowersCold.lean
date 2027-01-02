@@ -274,13 +274,13 @@ theorem first_powers_cold_at (hf : StopFacts a) (hE : PoolInitEnds rt Si tb off)
   have hf' : StopFacts (onFoot a m0) :=
     ⟨hf.span, hf.memLen, hf.rows, hf.len, hf.height, hf.heightLt, hf.window, hf.memory, hf.ops⟩
   have : StopOk Stp (onFoot a m0) := ⟨fun _ h ↦ .inl (.inl h), .inl hf'⟩
-  have : StopOkC ⟨[LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit], [], []⟩ Stp (onFoot a m0) :=
+  have : StopOkC ⟨[LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit], [], [], []⟩ Stp (onFoot a m0) :=
     StopOkC.of_stopOk (fun s hs _ he ↦ by
       obtain rfl := List.mem_singleton.1 hs
       exact he) fun _ hd ↦ absurd hd List.not_mem_nil
   have hup : ProverAsm.Runtime.X64.DispSite.PoolUpAt rt Si tb off (Disp.PlAt tb off) Stp :=
     Disp.poolUpAt_placed fun σ T ↦ callOrStop_tied (hE.from (s0 := s0) σ T) fun _ h ↦ .inr ⟨σ, T, h⟩
-  have H := first_powers_cold_atC (G := ⟨[LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit], [], []⟩) (Stp := Stp)
+  have H := first_powers_cold_atC (G := ⟨[LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit], [], [], []⟩) (Stp := Stp)
     List.mem_cons_self hup hp hpT C h8 hSi hd h40 hSd hbud hSr hmal htls hplt
   exact (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) H).mono fun _ ⟨hx, hr⟩ ↦
     hx.imp_right fun hs ↦ hs.resolve_right fun hn ↦ hn hr

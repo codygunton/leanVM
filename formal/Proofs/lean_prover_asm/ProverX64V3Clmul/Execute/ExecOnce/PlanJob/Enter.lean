@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Contract.Prove.PoolStays
 public import ProverX64V3Clmul.Execute.ExecOnce.DispCold
 public import ProverX64V3Clmul.Runtime.DispKit.SetupShared
 public import ProverX64V3Clmul.Runtime.DispKit.ColdHeadU
@@ -62,6 +63,7 @@ structure Entered [Host] (rt : Runtime) (c : Call) (tb : BitVec 64) (off : Nat) 
   grow : ∀ q, H1 q → H q ∨ Source r d (fun _ ↦ False) q
   acct : ∀ b ∈ r1.live, b ∈ r.live ∨ ∀ q, InRange b.1 b.2 q → H1 q
   topoS : ¬ TopoCold d.dmem → TopoIs d.dmem d1.dmem
+  words : WordsStay d.dmem d1.dmem
   frame : ∀ o, 48 ≤ o → o < frameSize + 8 → d1.dmem.get? (c.fr.base + BitVec.ofNat 64 o) = d.dmem.get? (c.fr.base + BitVec.ofNat 64 o)
   regs : d1.regs = d.regs
   df : d1.df = d.df
@@ -222,13 +224,14 @@ theorem RealAt.move (h : RealAt rt c tb off Sh r H d.dmem) (mv : RtMove (HeadWr 
   · exact ((h.img.image g hg).2 q hq).2 b ((mv.stay (img g hg q hq).1 (img g hg q hq).2 noF).2.2.2 b hb hin) hin
 
 theorem Entered.refl {V : ExecVocab} (h : RealAt rt c tb off V.Sh r H d.dmem) (hlt : T < 2 ^ 64) (ht : TopologyAt T d.dmem) : Entered rt c tb off V r H d r H d T :=
-  ⟨hlt, ht, .refl, h, .refl, fun _ ↦ id, fun _ ↦ .inl, fun _ ↦ .inl, fun _ _ _ ↦ rfl, fun _ _ _ ↦ rfl, rfl, rfl⟩
+  ⟨hlt, ht, .refl, h, .refl, fun _ ↦ id, fun _ ↦ .inl, fun _ ↦ .inl, fun _ _ _ ↦ rfl, .refl, fun _ _ _ ↦ rfl, rfl, rfl⟩
 
 /-- Two setups, one after the other. -/
 theorem Entered.trans {V : ExecVocab} {T' : Nat} (hla : LiveApart r d.dmem) (h : Entered rt c tb off V r H d r1 H1 d1 T) (h' : Entered rt c tb off V r1 H1 d1 r2 H2 d2 T') :
     Entered rt c tb off V r H d r2 H2 d2 T' where
   lt := h'.lt
   topo := h'.topo
+  words := h.words.trans h'.words
   mv := (h.mv.trans h'.mv (fun _ hf ↦ hf.elim) hla fun _ hf ↦ hf.elim).mono fun _ hq ↦ hq.elim id id
   real := h'.real
   names := h.names.trans h'.names h.mv

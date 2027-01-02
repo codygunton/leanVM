@@ -30,11 +30,12 @@ theorem keep19 : accKeep (σAt w19.S0 c19 820) F18 F19 = true := by decide +kern
 variable [Host] {k : Nat} {m0 : MachineData} {Out W : BitVec 64 → Prop}
   {Q : (Nat → BitVec 64) → MachineData → Prop} {G : ProverAsm.Model.Gkr.Vertical.Group}
   {e : Fin 8 → LeanVM.Parameters.E} {S : Nat → LeanVM.Parameters.E}
+variable {C : ProverAsm.Runtime.X64.WConf} [BlkW C k0.toCut m0 48 Q]
 
 /-- **Walk 19**, a step of the block keeping the accumulators. -/
 theorem bs19 (hp : Placed code k) (hQ : QKeepG (blkCtx (k := k)) Q)
     (hload : LoadsOkG (blkCtx (k := k)) Q (arith 15 G e)) :
-    BStepV k m0 Out W Q G e c18 c19 F18 F19 S S :=
+    BStepV C k m0 Out W Q G e c18 c19 F18 F19 S S :=
   bsK hp hQ hload rfl rfl rfl rfl rfl rfl (by decide) w19 rfl edge19 facts19 keep19
 
 end

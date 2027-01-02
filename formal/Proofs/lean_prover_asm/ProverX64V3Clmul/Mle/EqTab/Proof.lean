@@ -628,7 +628,7 @@ theorem eq_table_in {G : Label → MachineState → Prop} {Stp : MachineState �
     fun b hb hpos hne ↦ hlive2 b (by rw [hlive1]; exact List.mem_cons_of_mem _ hb) hpos hne
   -- The new lines.
   have hnl0 : ∀ i < X.T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p →
-      σ.own p ∨ (m0.dmem.get? p).isNone ∨ D p := fun i hi p hp ↦ by
+      RtMem σ X.T lines m0.dmem p := fun i hi p hp ↦ by
     rcases hnl2 i hi p hp with h' | h' | ⟨j, hj, hl⟩
     · rcases F03.2.2.2.2.1 p h' with h'' | h'' | h''
       · exact .inl h''
@@ -638,7 +638,7 @@ theorem eq_table_in {G : Label → MachineState → Prop} {Stp : MachineState �
       · exact .inl h''
       · exact h''.elim
       · exact .inr (.inl h'')
-    · exact .inr (.inr (hpre.dW p (.inr (.inr ⟨j, hj, hl⟩))))
+    · exact .inr (.inr ⟨j, hj, hl⟩)
   have hnlB : ∀ i < X.T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p →
       ¬ InRange buf N p := fun i hi p hp hb ↦ by
     obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hb

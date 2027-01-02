@@ -64,6 +64,7 @@ theorem _root_.ProverAsm.Contract.Prove.EntryImage.ImageHere.obj_tables {S : Nat
 theorem ReadyCtx.entry (hv : VocabSt (e.σ0.tls 0) cell off σs ms e.σ0 e.m0.dmem M e.tb0) (hH : ∀ q, vocabMem (e.σ0.tls 0) M e.tb0 q → H q)
     (hoff : ∀ q, HeldMem e.σ0 H q → ¬ scratchRet e.m0 (e.S + segRunFrame) q ∧ ¬ WalkMem.WalkW e.m0 e.bl0 q) (fit : ScratchDtpoff off)
     (cellT : ∀ q, InRange cell 8 q → ¬ InRange (addrOf gPowTablesLabel) 56 q) (tables : ∀ q, TablesMem e.m0.dmem q → ¬ e.E.writes e.m0 q)
+    (topo : TopologyAt e.threads e.m0.dmem)
     (mode : ((∀ q, Still (e.σ0.tls 0) e.m0.dmem q → ¬ e.E.writes e.m0 q) ∧ (∀ q, InRange cell 8 q → ¬ Still (e.σ0.tls 0) e.m0.dmem q) ∧
       (2 ≤ e.threads → e.σ0.tls 1 ≠ 0) ∧ WordsOff e.threads e.σ0.tls off) ∨ PoolCold e.σ0 (e.σ0.tls 0) cell off M e.m0.dmem ∧ 2 ≤ e.threads) : ReadyCtx cell off σs ms e e H M where
   «from» := .refl hv.table
@@ -72,6 +73,7 @@ theorem ReadyCtx.entry (hv : VocabSt (e.σ0.tls 0) cell off σs ms e.σ0 e.m0.dm
   fit := fit
   cellT := cellT
   tabs _ h := ⟨h, rfl⟩
+  words _ h := ⟨topologyAt_unique h topo, fun _ _ _ h ↦ h⟩
   mode := mode
 
 /-- **What a ready pool uses is the ready state's own memory, and nothing that it reads.** The names of the pool are words of the memory, so the state has the same.
@@ -223,14 +225,14 @@ theorem ready_start (hsh : (readyVocab (e.σ0.tls 0) cell off σs ms).Sh.At e.σ
       · have hq : InScratch (scratchCell (P.tbs i) P.off) (l i) q := hq
         rw [h1] at hq
         exact of (.inr (.inl (Pool.FinishCall.inScratch_regions (sc := ⟨P.tbs, off, l⟩) hi hq)))
-    exact ⟨fun q hq ↦ (hW q hq).1, fun q hq ↦ .inl (hHM q (.inr hq)), M, .entry hv hHM hoff K.loader.scratch cellT (fun q hq hx ↦ (hW q hx).2 (tab_still q hq))
+    exact ⟨fun q hq ↦ (hW q hq).1, fun q hq ↦ .inl (hHM q (.inr hq)), M, .entry hv hHM hoff K.loader.scratch cellT (fun q hq hx ↦ (hW q hx).2 (tab_still q hq)) hp.1.1
       (.inl ⟨fun q hq hx ↦ (hW q hx).2 hq, wk_still, fun hT ↦ (hp.2.2.2.1 hT).2.1 1 Nat.one_pos hT, hr.words hp⟩)⟩
   · have hc : PoolCold e.σ0 (e.σ0.tls 0) cell off M e.m0.dmem := hr.pool.resolve_right fun ⟨T, p, wp, sc, h1, h2, h3, h5, h4⟩ ↦ by
       obtain rfl : T = e.threads := topologyAt_unique h3.1.1 C.topo
       exact (h3.2.2.2.1 C.two).2.1 1 Nat.one_pos C.two (C.cold.threads 1 Nat.one_pos)
     obtain ⟨line0, hs', hl⟩ := hc.scratch
     obtain rfl := scratchAt_unique (C.cold.scratch 0 Nat.one_pos).1 (hs' 0 Nat.one_pos).1
-    refine ⟨fun q hq ↦ ?_, fun q hq ↦ .inl (hHM q (.inr hq)), M, .entry hv hHM hoff K.loader.scratch cellT (fun q hq hx ↦ ?_) (.inr ⟨hc, C.two⟩)⟩
+    refine ⟨fun q hq ↦ ?_, fun q hq ↦ .inl (hHM q (.inr hq)), M, .entry hv hHM hoff K.loader.scratch cellT (fun q hq hx ↦ ?_) C.topo (.inr ⟨hc, C.two⟩)⟩
     · rcases hw q hq with ((hq | ⟨-, hq⟩) | hq) | hq | hq | hq | hq
       · exact .inl (hHM q (.inl (.inr (stat_ready (l := (poolLabel, 16)) (by decide +kernel) hq))))
       · exact .inl (hHM q (.inl (.inr (.inr (.inr (.inr hq))))))

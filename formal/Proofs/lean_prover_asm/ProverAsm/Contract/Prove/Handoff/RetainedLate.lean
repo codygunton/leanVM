@@ -91,7 +91,7 @@ theorem PacketAt.late (P : PacketAt rt S σ' tb tlsOff x pi a hold freed m cut T
 /-- `LateFacts` at 2656 and at 2658. -/
 theorem RetainedCut.late {stop : MachineState} (h : RetainedCut rt S k σ M tb tlsOff x pi hold a m cut stop) (F : Entry rt S σ tb tlsOff x pi img steps hold a m)
     (R : BuildRest S σ tb tlsOff a m) (h8 : 8 ≤ S) : LateCut rt S k σ M tb tlsOff x pi hold a m cut stop := by
-  obtain ⟨σb, T, pool, wp, sc, chunk, w, h1, h2, -, -, P, -, -, -, -, K, hf, -, h⟩ := h
+  obtain ⟨σb, T, pool, wp, sc, chunk, w, h1, h2, -, -, P, -, -, -, -, K, hf, -, -, h⟩ := h
   have hb : ∃ chunk, 0 < chunk ∧ ProverAsm.Model.Witness.Columns.build chunk a.fill a.run a.stackLayout = some w := ⟨chunk, h1, h2⟩
   exact ⟨σb, T, pool, wp, sc, chunk, w, h1, h2, P, K, P.late K F R h8 hb hf, h.mono
     fun _ ⟨hpc, σd, _, P', _, hp, _, _, _, _, K', hf', Y'⟩ ↦ .inr ⟨hpc, σd, P', hp, K', P'.late K' F R h8 hb hf', hf', Y'⟩⟩
