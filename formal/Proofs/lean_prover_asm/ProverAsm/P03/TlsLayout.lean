@@ -141,7 +141,7 @@ theorem startTlsFit_recorded {Lb Rf tp} :
       (List.mem_of_getElem? hj), rfl⟩
   obtain ⟨a, ha⟩ := Option.isSome_iff_exists.mp (Kraken.label?_isSome_of_mem (p := Host.prog) hm)
   refine ⟨a, ha, ?_⟩
-  have e := labelAt_addr lib_layout ⟨s, hs', j, hj, rfl⟩ hlt
+  have e := labelAt_addr (Lb := Lb) (Rf := Rf) (tp := tp) lib_layout ⟨s, hs', j, hj, rfl⟩ hlt
   have ea : addrOf w.1 = a.toBitVec := congrArg Int64.toBitVec (Kraken.Labels.label!_of_label? ha)
   rw [ea] at e
   have e' : a.toBitVec = BitVec.ofNat 64 (s.vaddr + secOffset s j) := by
