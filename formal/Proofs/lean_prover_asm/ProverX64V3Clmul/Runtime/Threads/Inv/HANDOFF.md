@@ -389,6 +389,30 @@ x86 side:
      not wrapping, off the stack: `others_keep_live`, `NewBlock`), `hout` (`posix_memalign`'s out word mapped, off the
      GOT); at the claim's return the thread is at `drain`'s place after the call (D 57 / D 93), `take` by O (`hthT`).
 
+4l. **The start ghost (item 2, as ruled; limit 700): landed so far `Gen/Runs.lean`** (`reachPre_run`: a state reached
+   before a stop is the moment `k` of a run from `S0`, the moments before it not stopped: the corollary's bridge;
+   `exists_next`, `reachPre_path`, `cont`). The rest, in order (estimates):
+   - (a) Gen, ~150: `InvW` gains the per-run start predicate `St : Nat → Sys L M B G → Prop` (parameter, agreed in 4f:
+     `.start` is ghost as a claim is): for `ps i = .start` it asks `St i S` in place of `ph`/`wk`/`ms = ls`;
+     `thr_cases` gains its third arm (`ps i = .start ∧ St i S`) once, and its ~15 users take it (they all need only
+     "not a claim, not at a free phase's classified move"). `Classified`'s `.start` cases (`ev`/`own`/`wr`/`td`/`thv` at
+     `p = .start`, `rqSt`) leave for a `Starts St` structure: a move of thread `i` from `St i S` keeps `F` (= `¬ O`,
+     `start_entries`) and lands in `St i S'` or at `idle` with `rem = 0` (`start_arrive`); another thread's move and a
+     flush keep `St i` (the rely: `KeepOn`, `CountOn`, `BoxOn`, `KeysHeld`, `StartNoRead` at that moment, from the
+     invariant at it).
+   - (b) x86, ~300: for a run `r` from `S0`, `St i S := ∃ j, r.s j = S ∧` `start_move`'s premises up to `j` (entry `n`
+     with `StartMid`, the keeps before `j`, the library's facts up to `j`, no `StartEnd` before `j`). ONE induction
+     `∀ k, InvR r k` (`InvR r k := ∀ j ≤ k, InvW .. (St_r) (r.s j)`, `NotOut` up to `k`): the worker's own move by
+     `start_move` (+`keepOn_succ` .. `noRead_succ`), the others' by the invariant at `k` (the keeps at `k` are one-step
+     facts of the invariant state: `Classified.wr`/`own`, `CStep`, `HStep` off the worker's `O`), a birth by
+     `born_entry`; at the arrival (`StartEnd.ready`) the loop facts OWED there: `CURRENT = record i + 16`, count ≥ 1
+     (`CntFact` at 51), RBX/RBP the GOT's `syscall`/`__errno_location` (48, 49 precede 51: in the start's walk),
+     the 72-byte frame (`LoopTh`: `[rsp+8] = i`, `[rsp+56] = 3 i`), and 4f's list (`id::ID ≠ 0`, `CURRENT > 2`,
+     `RqSt`); each from `StartEnd.ready`'s state facts (`Start/Theorem`'s end) or owed to `ThreadStart`.
+   - (c) ~80: the state invariant as the corollary (`reachPre_run`, then `InvR r k`), replacing `inv_reachPre`'s use in
+     `win_safe`; `inv_upto`/`win_invL` read `InvR`.
+   - (d) ~60: `inv_start` at `S0` with `St` (a worker at `S0` in its start: `SitePrem.starts`' `StartAt0`).
+
 4j. **PoolInv15.** Three fields FOUND FALSE (Main told, approved), fixed:
    - **F1 (Gen): `Classified.smv`'s `th` part** (th kept by EVERY move from EVERY state) cannot hold for any `th` that
      binds a frame: `Priv.sm` asked `th` at every thread's state, claims included, and a claim's move whose target
@@ -515,7 +539,8 @@ the frame over `Xc c ∪ pv tb`, and fix what the concrete `Gen.Cls` must record
 
 ## Measured
 
-`Inv/`: 12,831 lines (after `ClaimSafe.lean`, 458, and `honce` as a run); `EDGES.md` 0 edges without an arm,
+`Inv/`: 12,936 lines (after `Gen/Runs.lean`, 105); 12,831 after `ClaimSafe.lean` (458) and `honce` as a run;
+`EDGES.md` 0 edges without an arm,
 `LOADS.md` 0 loads in no class.
 
 `Inv/`: 12,363 lines (after F5); 12,309 after F1-F4 and `ThreadsPassNoExit`; `EDGES.md` 0 edges without an arm,
