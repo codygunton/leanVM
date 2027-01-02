@@ -416,15 +416,15 @@ theorem cOw_walk (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fs
     Eventually (step1 Host.exe) (fun st =>
       ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cOf s) (POf rt S σ0 m0 a o s b) g st (rtRel (widen a σ0).own)) st := by
   obtain rfl | rfl | rfl : s = 0 ∨ s = 1 ∨ s = 2 := by omega
-  · refine At2.walk hp hA (cuts := cutsB) (jt := jumpTargets) w_cOw0 ⟨trivial, trivial, trivial⟩
+  · refine At2.walk hp hA (cuts := cutsK) (jt := jumpTargets) w_cOw0 ⟨trivial, trivial, trivial⟩
       ⟨fun _ ⟨_, hc, _⟩ => (cOw_sel_ok h hs hA hc.1).elim,
        fun _ ⟨hm, _, hpc⟩ => .done _ ⟨_, cOf_edge h hS (by decide) hA hm hpc (cOwChk_parts w_cOw0_ok).1
         (cOwChk_parts w_cOw0_ok).2⟩, trivial⟩
-  · refine At2.walk hp hA (cuts := cutsB) (jt := jumpTargets) w_cOw1 ⟨trivial, trivial, trivial⟩
+  · refine At2.walk hp hA (cuts := cutsK) (jt := jumpTargets) w_cOw1 ⟨trivial, trivial, trivial⟩
       ⟨fun _ ⟨_, hc, _⟩ => (cOw_sel_ok h hs hA hc.1).elim,
        fun _ ⟨hm, _, hpc⟩ => .done _ ⟨_, cOf_edge h hS (by decide) hA hm hpc (cOwChk_parts w_cOw1_ok).1
         (cOwChk_parts w_cOw1_ok).2⟩, trivial⟩
-  · refine At2.walk hp hA (cuts := cutsB) (jt := jumpTargets) w_cOw2 ⟨trivial, trivial, trivial⟩
+  · refine At2.walk hp hA (cuts := cutsK) (jt := jumpTargets) w_cOw2 ⟨trivial, trivial, trivial⟩
       ⟨fun _ ⟨_, hc, _⟩ => (cOw_sel_ok h hs hA hc.1).elim,
        fun _ ⟨hm, _, hpc⟩ => .done _ ⟨_, cOf_edge h hS (by decide) hA hm hpc (cOwChk_parts w_cOw2_ok).1
         (cOwChk_parts w_cOw2_ok).2⟩, trivial⟩

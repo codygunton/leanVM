@@ -118,8 +118,8 @@ theorem cEnd_done (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {s b : Nat}
     (hok : cHSChk s Sy = true)
     (h83 : (SBool.cmp .eq .W64 (.var 83) (.lit 0)).eval ((cH s).envAt k g st.data) = true)
     (h84 : (SBool.cmp .eq .W64 (.var 84) (.lit 0)).eval ((cH s).envAt k g st.data) = true)
-    (hend : (SBool.cmp .eq .W64 (addS (.lit 40) (.var 85))
-      (addS (Balance.sv s 57) (mulS (addS (Balance.sv s 58) (mulS (Balance.sv s 58) (.lit 4))) (.lit 8)))).eval
+    (hend : (SBool.cmp .eq .W64 (adS (.lit 40) (.var 85))
+      (adS (Balance.sv s 57) (muS (adS (Balance.sv s 58) (muS (Balance.sv s 58) (.lit 4))) (.lit 8)))).eval
         ((cH s).envAt k g st.data) = true) :
     At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cEnd s) (PDec rt S σ0 m0 a o (s + 1)) g st' (rtRel (widen a σ0).own) := by
   simp only [cHSChk, Bool.and_eq_true] at hok

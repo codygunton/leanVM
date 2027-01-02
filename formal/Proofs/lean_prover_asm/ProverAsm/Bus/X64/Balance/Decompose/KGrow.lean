@@ -467,7 +467,7 @@ theorem cG_walk (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cG s) (PN rt S σ0 m0 a o s b i) g st (rtRel (widen a σ0).own)) :
     Eventually (step1 Host.exe) (fun st =>
       ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cGr s) (PN rt S σ0 m0 a o s b i) g st (rtRel (widen a σ0).own)) st := by
-  have go : ∀ {S0 : SState}, run code jumpTargets cutsB (cG s).i (cG s).S = some [⟨[], S0, .at 4933⟩] →
+  have go : ∀ {S0 : SState}, run code jumpTargets cutsK (cG s).i (cG s).S = some [⟨[], S0, .at 4933⟩] →
       cGChk s S0 = true → Eventually (step1 Host.exe)
         (fun st => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cGr s) (PN rt S σ0 m0 a o s b i) g st (rtRel (widen a σ0).own))
         st :=
@@ -484,7 +484,7 @@ theorem cGr_walk (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fs
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cGr s) (PN rt S σ0 m0 a o s b i) g st (rtRel (widen a σ0).own)) :
     Eventually (step1 Host.exe)
       (fun st => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cN s) (PN rt S σ0 m0 a o s b i) g st (rtRel (widen a σ0).own)) st := by
-  have go : ∀ {S0 : SState}, run code jumpTargets cutsB (cGr s).i (cGr s).S = some [⟨[], S0, .at 4936⟩] →
+  have go : ∀ {S0 : SState}, run code jumpTargets cutsK (cGr s).i (cGr s).S = some [⟨[], S0, .at 4936⟩] →
       cGrChk s S0 = true → Eventually (step1 Host.exe)
         (fun st => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cN s) (PN rt S σ0 m0 a o s b i) g st (rtRel (widen a σ0).own))
         st :=
@@ -518,7 +518,7 @@ theorem cJh_walk (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hSr : S
       (∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cJ s) (PJ rt S σ0 m0 a o s b i j) g st (rtRel (widen a σ0).own)) ∨
       Stp st) st := by
   have hS : fsz ≤ S := by omega
-  have go : ∀ {S0 S1 S2 : SState}, run code jumpTargets cutsB (cJh s).i (cJh s).S = some
+  have go : ∀ {S0 S1 S2 : SState}, run code jumpTargets cutsK (cJh s).i (cJh s).S = some
       [⟨[((SBool.cmp .eq .W64 (.var 83) (.var 84)).not, true),
           (SBool.cmp .eq .W64 (.bin .and .W64 (.var 122) (.var 122)) (.lit 0), true)], S0, .at 4936⟩,
        ⟨[((SBool.cmp .eq .W64 (.var 83) (.var 84)).not, false),

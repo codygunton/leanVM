@@ -267,7 +267,7 @@ theorem cJc_edge (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {s j : Nat} 
           exact RgOk.fresh (B := cJc s) (col_region h hS hc hin')
   refine hA.next (σ := σJc) (p := 8) (lim := []) hm hpc he (fun r hr => hF r (by omega)) (fun q hq => ?_)
     (fun q hq => ?_) (fun x hx => hx.imp_left fun hx => covered_all (ex := []) (fun _ _ => rfl) hcv hx) ?_
-  · simp only [show (cJc s).aliases = [(addS (.var 24) (.bin .shl .W64 (.var 142) (.lit 4)), 8, 0)] from rfl,
+  · simp only [show (cJc s).aliases = [(adS (.var 24) (.bin .shl .W64 (.var 142) (.lit 4)), 8, 0)] from rfl,
       List.mem_singleton] at hq
     subst hq
     show g' 24 + BinOp.apply .shl .W64 (g' 142) (BitVec.ofNat 64 4) = _
@@ -307,7 +307,7 @@ theorem cJb_walk (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fs
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cJb s) (PJb rt S σ0 m0 a o s j) g st (rtRel (widen a σ0).own)) :
     Eventually (step1 Host.exe) (fun st =>
       ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cJc s) (PJc rt S σ0 m0 a o s j) g st (rtRel (widen a σ0).own)) st := by
-  have go : ∀ {S0 S1 : SState}, run code jumpTargets cutsB (cJb s).i (cJb s).S = some
+  have go : ∀ {S0 S1 : SState}, run code jumpTargets cutsK (cJb s).i (cJb s).S = some
       [⟨[((SBool.cmp .ult .W64 (.load 7 8 8) (.var 56)).not.and (SBool.cmp .eq .W64 (.load 7 8 8) (.var 56)).not,
           true)], S0, .at 5415⟩,
        ⟨[((SBool.cmp .ult .W64 (.load 7 0 8) (.var 25)).not, true),
@@ -332,7 +332,7 @@ theorem cJc_walk (hp : Placed code k) {s j : Nat} (hs : s < 3) {R : MachineState
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cJc s) (PJc rt S σ0 m0 a o s j) g st (rtRel (widen a σ0).own))
     (hmle : ∀ {lf : Leaf} {st1 : MachineState}, leafOk (cJc s) (.callTo (cbM s)) lf = true → lf.Holds ((cJc s).envAt k g st.data) k st1 → lf.stop = .call mleEvalParSym 5274 → Reaches st st1 →
       Eventually (step1 Host.exe) R st1) : Eventually (step1 Host.exe) R st := by
-  have go : ∀ {S0 : SState}, run code jumpTargets cutsB (cJc s).i (cJc s).S = some [⟨[], S0, .call mleEvalParSym 5274⟩] → cJcChk s S0 = true → Eventually (step1 Host.exe) R st :=
+  have go : ∀ {S0 : SState}, run code jumpTargets cutsK (cJc s).i (cJc s).S = some [⟨[], S0, .call mleEvalParSym 5274⟩] → cJcChk s S0 = true → Eventually (step1 Host.exe) R st :=
     fun hw hc => At2.walkReach hp hA hw ⟨rfl, trivial⟩ ⟨fun _ hl hr => hmle hc hl rfl hr, trivial⟩
   obtain rfl | rfl | rfl : s = 0 ∨ s = 1 ∨ s = 2 := by omega
   · exact go w_cJc0 w_cJc0_ok

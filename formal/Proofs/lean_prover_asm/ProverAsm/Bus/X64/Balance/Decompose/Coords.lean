@@ -289,7 +289,7 @@ theorem cBk_walk (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fs
       (∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cH s) (PH rt S σ0 m0 a o s b) g st (rtRel (widen a σ0).own)) ∨
       (∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cK s) (PK rt S σ0 m0 a o s b 0) g st (rtRel (widen a σ0).own)) ∨
       ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cOw s) (POw rt S σ0 m0 a o s b) g st (rtRel (widen a σ0).own)) st := by
-  have go : ∀ {S0 S1 S2 S3 : SState}, run code jumpTargets cutsB (cBk s).i (cBk s).S = some
+  have go : ∀ {S0 S1 S2 S3 : SState}, run code jumpTargets cutsK (cBk s).i (cBk s).S = some
       [⟨[(.cmp .eq .W64 (.bin .and .W64 (.var 92) (.var 92)) (.lit 0), true), (tagZ, true)], S0, .at 4871⟩,
        ⟨[(.cmp .ult .W64 (.var 56) (.var 93), true),
           (.cmp .eq .W64 (.bin .and .W64 (.var 92) (.var 92)) (.lit 0), false), (tagZ, true)], S1, .at 5036⟩,

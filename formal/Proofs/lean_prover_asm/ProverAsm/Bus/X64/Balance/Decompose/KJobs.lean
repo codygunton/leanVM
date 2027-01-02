@@ -172,8 +172,8 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {a : Balan
 
 /-- The blocks' end test of `cH s`'s walk: the next block's address the side's blocks' end. -/
 abbrev hEnd (s : Nat) : SBool :=
-  .cmp .eq .W64 (addS (.lit 40) (.var 85))
-    (addS (Balance.sv s 57) (mulS (addS (Balance.sv s 58) (mulS (Balance.sv s 58) (.lit 4))) (.lit 8)))
+  .cmp .eq .W64 (adS (.lit 40) (.var 85))
+    (adS (Balance.sv s 57) (muS (adS (Balance.sv s 58) (muS (Balance.sv s 58) (.lit 4))) (.lit 8)))
 
 /-- **The blocks' end**, from `cH s`'s test: `b + 1` the blocks' count. -/
 theorem hEnd_done (h : BalanceInputs rt S σ0 a m0) {s b : Nat} (hs : s < 3) {g : Nat → BitVec 64}
@@ -276,7 +276,7 @@ theorem cJb_first (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {s b : Nat}
 per block. -/
 theorem cH_next_ok (h : BalanceInputs rt S σ0 a m0) {s b : Nat} (hs : s < 3) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cH s) (PH rt S σ0 m0 a o s b) g st (rtRel (widen a σ0).own))
-    (hc : (SBool.cmp .eq .W64 (addS (.var 81) (.lit 1)) (.var 89)).eval ((cH s).envAt k g st.data) = true)
+    (hc : (SBool.cmp .eq .W64 (adS (.var 81) (.lit 1)) (.var 89)).eval ((cH s).envAt k g st.data) = true)
     (he : (hEnd s).eval ((cH s).envAt k g st.data) = false) : False := by
   have hv : ((cH s).envAt k g st.data).vars = g := rfl
   have h1 := cond_true hc
@@ -303,26 +303,26 @@ theorem cH_walk (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hSr : Sr
       (∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cBk s) (PBk rt S σ0 m0 a o s (b + 1)) g st (rtRel (widen a σ0).own)) ∨
       ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cJb s) (PJb rt S σ0 m0 a o s 0) g st (rtRel (widen a σ0).own)) st := by
   have hS : fsz ≤ S := by omega
-  have go : ∀ {S0 S1 S2 S3 S4 : SState}, run code jumpTargets cutsB (cH s).i (cH s).S = some
+  have go : ∀ {S0 S1 S2 S3 S4 : SState}, run code jumpTargets cutsK (cH s).i (cH s).S = some
       [⟨[(.cmp .eq .W64 (.var 84) (.lit 0), true), (.cmp .eq .W64 (.var 83) (.lit 0), true), (hEnd s, true)], S0,
           .at 5314⟩,
        ⟨[(.cmp .eq .W64 (.var 84) (.lit 0), false), (.cmp .eq .W64 (.var 83) (.lit 0), true), (hEnd s, true)], S1,
           .call "free" 5314⟩,
        ⟨[(.cmp .eq .W64 (.var 83) (.lit 0), false), (hEnd s, true)], S2, .at 5257⟩,
-       ⟨[(.cmp .eq .W64 (addS (.var 81) (.lit 1)) (.var 89), true), (hEnd s, false)], S3, .at 5380⟩,
-       ⟨[(.cmp .eq .W64 (addS (.var 81) (.lit 1)) (.var 89), false), (hEnd s, false)], S4, .at 4882⟩] →
+       ⟨[(.cmp .eq .W64 (adS (.var 81) (.lit 1)) (.var 89), true), (hEnd s, false)], S3, .at 5380⟩,
+       ⟨[(.cmp .eq .W64 (adS (.var 81) (.lit 1)) (.var 89), false), (hEnd s, false)], S4, .at 4882⟩] →
       cHSChk s S0 = true → cHFChk s S1 = true → cHJChk s S2 = true → cHNChk s S4 = true →
       Eventually (step1 Host.exe) (fun st =>
         (∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cEnd s) (PDec rt S σ0 m0 a o (s + 1)) g st (rtRel (widen a σ0).own)) ∨
         (∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cBk s) (PBk rt S σ0 m0 a o s (b + 1)) g st (rtRel (widen a σ0).own)) ∨
         ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cJb s) (PJb rt S σ0 m0 a o s 0) g st (rtRel (widen a σ0).own)) st :=
-    fun hw cS0 cF cJ cN => by
-      simp only [cHFChk, Bool.and_eq_true] at cF
+    fun hw cS0 cFo cJ cN => by
+      simp only [cHFChk, Bool.and_eq_true] at cFo
       simp only [cHNChk, Bool.and_eq_true] at cN
       obtain ⟨cN1, cN2⟩ := cN
       exact At2.walk hp hA hw ⟨trivial, rfl, trivial, trivial, trivial, trivial⟩
         ⟨fun _ ⟨hm, hc, hpc⟩ => .done _ (.inl ⟨_, cEnd_done h hS hs hA hm hpc cS0 hc.2.1 hc.1 hc.2.2.1⟩),
-         fun st1 hl => (cEnd_free h hSr hfree hs hA (leafOk_callTo_conds.trans cF.1) hl rfl cF.2
+         fun st1 hl => (cEnd_free h hSr hfree hs hA (leafOk_callTo_conds.trans cFo.1) hl rfl cFo.2
           (hEnd_done h hs hA hl.2.1.2.2.1) (cond_true hl.2.1.2.1) (cond_ne hl.2.1.1)).mono
             fun _ h => .inl h,
          fun _ ⟨hm, hc, hpc⟩ => .done _ (.inr (.inr ⟨_, cJb_first h hS hs hA hm hpc cJ hc.1 hc.2.1⟩)),

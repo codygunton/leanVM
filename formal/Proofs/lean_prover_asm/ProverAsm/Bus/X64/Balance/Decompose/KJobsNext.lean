@@ -112,10 +112,10 @@ theorem claim_leaf (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {s j : Nat
 end
 
 /-- The ghosts at the next job: the job's address 16 on (143), the claims' length one more (36). -/
-abbrev σJw : List (Nat × Sym) := [(143, addS (.lit 16) (.var 143)), (36, addS (.var 36) (.lit 1))]
+abbrev σJw : List (Nat × Sym) := [(143, adS (.lit 16) (.var 143)), (36, adS (.var 36) (.lit 1))]
 
 /-- The jobs' end test (`16 + job = buffer + 16 · length`). -/
-abbrev jEnd : SBool := .cmp .eq .W64 (addS (.lit 16) (.var 143)) (addS (.var 82) (.bin .shl .W64 (.var 83) (.lit 4)))
+abbrev jEnd : SBool := .cmp .eq .W64 (adS (.lit 16) (.var 143)) (adS (.var 82) (.bin .shl .W64 (.var 83) (.lit 4)))
 
 theorem off_succ16 (x : BitVec 64) (j : Nat) : BitVec.ofNat 64 16 + off x (16 * j) = off x (16 * (j + 1)) := by
   rw [off, off, BitVec.add_comm (BitVec.ofNat 64 16), BitVec.add_assoc, ← BitVec.ofNat_add,
@@ -125,10 +125,10 @@ theorem off_succ16 (x : BitVec 64) (j : Nat) : BitVec.ofNat 64 16 + off x (16 * 
 theorem jEnd_eval [Kraken.Labels] {env : Env} {j len : Nat} (h143 : env.vars 143 = off (env.vars 82) (16 * j))
     (h83 : (env.vars 83).toNat = len) (hj : j < len) (hnw : (env.vars 82).toNat + 16 * len ≤ 2 ^ 64) :
     jEnd.eval env = decide (j + 1 = len) := by
-  have e1 : (addS (.lit 16) (.var 143)).eval env = off (env.vars 82) (16 * (j + 1)) := by
+  have e1 : (adS (.lit 16) (.var 143)).eval env = off (env.vars 82) (16 * (j + 1)) := by
     show BitVec.ofNat 64 16 + env.vars 143 = _
     rw [h143, off_succ16]
-  have e2 : (addS (.var 82) (.bin .shl .W64 (.var 83) (.lit 4))).eval env = off (env.vars 82) (16 * len) := by
+  have e2 : (adS (.var 82) (.bin .shl .W64 (.var 83) (.lit 4))).eval env = off (env.vars 82) (16 * len) := by
     show env.vars 82 + BinOp.apply .shl .W64 (env.vars 83) (BitVec.ofNat 64 4) = _
     rw [shl4 h83]
   by_cases hl : j + 1 = len
@@ -363,7 +363,7 @@ theorem cJw_bytes (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {s j : Nat}
     exact ⟨hno, .inr fun hs => stack_srcW h hs hsrc, fun h7' => absurd h7' (by omega), fun _ => hC⟩
 
 /-- The ghosts after the claim of the last job: the claims' length one more. -/
-abbrev σJf : List (Nat × Sym) := [(36, addS (.var 36) (.lit 1))]
+abbrev σJf : List (Nat × Sym) := [(36, adS (.var 36) (.lit 1))]
 
 /-- **The side's end after its last job**: from `cJw s`, the claim written, the last job, `free` of the jobs'
 buffer (5313), after the call at the side's end (`cEnd s`); `PJw s j` to `PDec (s + 1)`. -/
@@ -497,7 +497,7 @@ theorem cJw_walk (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hSr : S
       ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cEnd s) (PDec rt S σ0 m0 a o (s + 1)) g st (rtRel (widen a σ0).own)) st := by
   have hS : fsz ≤ S := by omega
   have h84 := PJw.cap hA.p
-  have go : ∀ {S0 S1 S2 : SState}, run code jumpTargets cutsB (cJw s).i (cJw s).S = some
+  have go : ∀ {S0 S1 S2 : SState}, run code jumpTargets cutsK (cJw s).i (cJw s).S = some
       [⟨[(.cmp .eq .W64 (.var 84) (.lit 0), true), (jEnd, true)], S0, .at 5314⟩,
        ⟨[(.cmp .eq .W64 (.var 84) (.lit 0), false), (jEnd, true)], S1, .call "free" 5314⟩,
        ⟨[(jEnd, false)], S2, .at 5257⟩] →
@@ -506,10 +506,10 @@ theorem cJw_walk (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hSr : S
         ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cEnd s) (PDec rt S σ0 m0 a o (s + 1)) g st (rtRel (widen a σ0).own)) st :=
     fun hw hc => by
       simp only [cJwChk, Bool.and_eq_true] at hc
-      obtain ⟨⟨-, cF⟩, cN⟩ := hc
+      obtain ⟨⟨-, cFo⟩, cN⟩ := hc
       exact At2.walk hp hA hw ⟨trivial, rfl, trivial, trivial⟩
         ⟨fun _ ⟨_, hc', _⟩ => absurd (cond_true hc'.1) h84,
-         fun st1 hl => (cJw_free h hSr hfree hs hA (leafOk_callTo_conds.trans cF) hl rfl hl.2.1.2.1).mono
+         fun st1 hl => (cJw_free h hSr hfree hs hA (leafOk_callTo_conds.trans cFo) hl rfl hl.2.1.2.1).mono
           fun _ h => .inr h,
          fun _ ⟨hm, hc', hpc⟩ => .done _ (.inl ⟨_, cJw_next h hS hs hA cN hm hpc hc'.1⟩), trivial⟩
   obtain rfl | rfl | rfl : s = 0 ∨ s = 1 ∨ s = 2 := by omega

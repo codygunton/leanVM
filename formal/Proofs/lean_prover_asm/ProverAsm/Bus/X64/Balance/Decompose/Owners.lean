@@ -238,15 +238,15 @@ theorem cO_step (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz
     Eventually (step1 Host.exe)
       (fun st' => At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cO s) (PDec rt S σ0 m0 a o s) g st' (rtRel (widen a σ0).own)) st := by
   obtain rfl | rfl | rfl : s = 0 ∨ s = 1 ∨ s = 2 := by omega
-  · refine At2.walk hp hA (cuts := cutsB) (jt := jumpTargets) w_cD0 ⟨trivial, trivial⟩ ?_
+  · refine At2.walk hp hA (cuts := cutsK) (jt := jumpTargets) w_cD0 ⟨trivial, trivial⟩ ?_
     refine ⟨fun st' hl => ?_, trivial⟩
     obtain ⟨hm, -, hpc⟩ := hl
     exact .done _ (cO_edge h hS hA hm hpc w_cD0_ok)
-  · refine At2.walk hp hA (cuts := cutsB) (jt := jumpTargets) w_cD1 ⟨trivial, trivial⟩ ?_
+  · refine At2.walk hp hA (cuts := cutsK) (jt := jumpTargets) w_cD1 ⟨trivial, trivial⟩ ?_
     refine ⟨fun st' hl => ?_, trivial⟩
     obtain ⟨hm, -, hpc⟩ := hl
     exact .done _ (cO_edge h hS hA hm hpc w_cD1_ok)
-  · refine At2.walk hp hA (cuts := cutsB) (jt := jumpTargets) w_cD2 ⟨trivial, trivial⟩ ?_
+  · refine At2.walk hp hA (cuts := cutsK) (jt := jumpTargets) w_cD2 ⟨trivial, trivial⟩ ?_
     refine ⟨fun st' hl => ?_, trivial⟩
     obtain ⟨hm, -, hpc⟩ := hl
     exact .done _ (cO_edge h hS hA hm hpc w_cD2_ok)

@@ -242,7 +242,7 @@ theorem cQ0_walk (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fs
     Eventually (step1 Host.exe) (fun st =>
       (∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cQ0h s) (PQ0h rt S σ0 m0 a o s b i q) g st (rtRel (widen a σ0).own)) ∨
       ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cKs s) (PKs rt S σ0 m0 a o s b i) g st (rtRel (widen a σ0).own)) st := by
-  have go : ∀ {S0 S1 : SState}, run code jumpTargets cutsB (cQ0 s).i (cQ0 s).S = some
+  have go : ∀ {S0 S1 : SState}, run code jumpTargets cutsK (cQ0 s).i (cQ0 s).S = some
       [⟨[((SBool.cmp .eq .W64 (.load 8 24 8) (.var 96)).not, true)], S0, .at 4963⟩,
        ⟨[((SBool.cmp .eq .W64 (.load 8 16 8) (.lit 0)).not, true),
           ((SBool.cmp .eq .W64 (.load 8 24 8) (.var 96)).not, false)], S1, .at 4963⟩,
@@ -373,7 +373,7 @@ theorem cQ0h_walk (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : f
     Eventually (step1 Host.exe) (fun st =>
       (∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cJh s) (PJh rt S σ0 m0 a o s b i 0) g st (rtRel (widen a σ0).own)) ∨
       ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cQ0 s) (PQ0 rt S σ0 m0 a o s b i (q + 1)) g st (rtRel (widen a σ0).own)) st := by
-  have go : ∀ {S0 S1 : SState}, run code jumpTargets cutsB (cQ0h s).i (cQ0h s).S = some
+  have go : ∀ {S0 S1 : SState}, run code jumpTargets cutsK (cQ0h s).i (cQ0h s).S = some
       [⟨[(.cmp .eq .W64 (.bin .mul .W64 (.var 36) (.lit 56)) (.bin .add .W64 (.lit 56) (.var 124)), true)], S0,
           .at 5003⟩,
        ⟨[(.cmp .eq .W64 (.bin .mul .W64 (.var 36) (.lit 56)) (.bin .add .W64 (.lit 56) (.var 124)), false)], S1,
@@ -511,7 +511,7 @@ theorem cJ_walk (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz
     Eventually (step1 Host.exe) (fun st =>
       (∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cJh s) (PJh rt S σ0 m0 a o s b i (j + 1)) g st (rtRel (widen a σ0).own)) ∨
       ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cKs s) (PKs rt S σ0 m0 a o s b i) g st (rtRel (widen a σ0).own)) st := by
-  have go : ∀ {S0 S1 : SState}, run code jumpTargets cutsB (cJ s).i (cJ s).S = some
+  have go : ∀ {S0 S1 : SState}, run code jumpTargets cutsK (cJ s).i (cJ s).S = some
       [⟨[((SBool.cmp .eq .W64 (.load 8 0 8) (.var 96)).not, true)], S0, .at 5003⟩,
        ⟨[((SBool.cmp .eq .W64 (.load 8 8 8) (.var 93)).not, true),
           ((SBool.cmp .eq .W64 (.load 8 0 8) (.var 96)).not, false)], S1, .at 5003⟩,

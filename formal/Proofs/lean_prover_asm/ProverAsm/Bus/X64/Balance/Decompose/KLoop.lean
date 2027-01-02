@@ -661,7 +661,7 @@ theorem cK_walk (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz
     Eventually (step1 Host.exe) (fun st =>
       (∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cKs s) (PKs rt S σ0 m0 a o s b i) g st (rtRel (widen a σ0).own)) ∨
       ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cKv s) (PKv rt S σ0 m0 a o s b i) g st (rtRel (widen a σ0).own)) st := by
-  have go : ∀ {S0 : SState}, run code jumpTargets cutsB (cK s).i (cK s).S = some
+  have go : ∀ {S0 : SState}, run code jumpTargets cutsK (cK s).i (cK s).S = some
       [⟨[(kTag, true)], S0, .at 4946⟩, ⟨[(kTag, false)], S0, .at 4955⟩] → cKChk s S0 = true →
       Eventually (step1 Host.exe) (fun st =>
         (∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cKs s) (PKs rt S σ0 m0 a o s b i) g st (rtRel (widen a σ0).own)) ∨
@@ -684,7 +684,7 @@ theorem cKs_walk (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fs
     Eventually (step1 Host.exe) (fun st =>
       (∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cH s) (PH rt S σ0 m0 a o s b) g st (rtRel (widen a σ0).own)) ∨
       ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cK s) (PK rt S σ0 m0 a o s b (i + 1)) g st (rtRel (widen a σ0).own)) st := by
-  have go : ∀ {S0 : SState}, run code jumpTargets cutsB (cKs s).i (cKs s).S = some
+  have go : ∀ {S0 : SState}, run code jumpTargets cutsK (cKs s).i (cKs s).S = some
       [⟨[(kEnd, true)], S0, .at 4871⟩, ⟨[(kEnd, false)], S0, .at 4950⟩] → cKsChk s S0 = true →
       Eventually (step1 Host.exe) (fun st =>
         (∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cH s) (PH rt S σ0 m0 a o s b) g st (rtRel (widen a σ0).own)) ∨

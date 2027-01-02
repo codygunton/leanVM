@@ -88,9 +88,9 @@ theorem cBk_next (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {s b : Nat} 
     (hm : Match ((cH s).envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + (cBk0 s).i))
     (hok : edgeOk2 σN (cH s) (cBk0 s) 8 Sy limO = true)
     (hcv : ((cH s).dirty ++ limO).all (covered σN [] (cH s) (cBk0 s)) = true)
-    (h89 : (SBool.cmp .eq .W64 (addS (.var 81) (.lit 1)) (.var 89)).eval ((cH s).envAt k g st.data) = false)
-    (hend : (SBool.cmp .eq .W64 (addS (.lit 40) (.var 85))
-      (addS (Balance.sv s 57) (mulS (addS (Balance.sv s 58) (mulS (Balance.sv s 58) (.lit 4))) (.lit 8)))).eval
+    (h89 : (SBool.cmp .eq .W64 (adS (.var 81) (.lit 1)) (.var 89)).eval ((cH s).envAt k g st.data) = false)
+    (hend : (SBool.cmp .eq .W64 (adS (.lit 40) (.var 85))
+      (adS (Balance.sv s 57) (muS (adS (Balance.sv s 58) (muS (Balance.sv s 58) (.lit 4))) (.lit 8)))).eval
         ((cH s).envAt k g st.data) = false) :
     At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cBk0 s) (PBk rt S σ0 m0 a o s (b + 1))
       (gOf σN ((cH s).envAt k g st.data)) st' (rtRel (widen a σ0).own) := by

@@ -459,7 +459,7 @@ theorem cO_walk (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz
       (∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cEnd s) (PDec rt S σ0 m0 a o (s + 1)) g st (rtRel (widen a σ0).own)) ∨
       ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cBk s) (PBk rt S σ0 m0 a o s 0) g st (rtRel (widen a σ0).own)) st := by
   obtain rfl | rfl | rfl : s = 0 ∨ s = 1 ∨ s = 2 := by omega
-  · refine At2.walk hp hA (cuts := cutsB) (jt := jumpTargets) w_cO0 ⟨trivial, trivial, trivial, trivial, trivial⟩
+  · refine At2.walk hp hA (cuts := cutsK) (jt := jumpTargets) w_cO0 ⟨trivial, trivial, trivial, trivial, trivial⟩
       ⟨fun _ ⟨_, hc, _⟩ => (cO_mu_ok h hs hA hc.1).elim,
        fun _ ⟨hm, hc, hpc⟩ => .done _ (.inl ⟨_, cEnd_edge h hS hs hA hm hpc (cOChk_parts w_cO0_ok).1
         (cOChk_parts w_cO0_ok).2.1 (cond_zero hc.1)⟩),
@@ -467,7 +467,7 @@ theorem cO_walk (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz
        fun _ ⟨hm, hc, hpc⟩ => .done _ (.inr (cBk_of h hs (cBk_edge h hS hs hA hm hpc
         (cOChk_parts w_cO0_ok).2.2.1 (cOChk_parts w_cO0_ok).2.2.2 (cond_eq hc.2.2.1) (cond_nz hc.2.1)
         (cond_load hc.1)))), trivial⟩
-  · refine At2.walk hp hA (cuts := cutsB) (jt := jumpTargets) w_cO1 ⟨trivial, trivial, trivial, trivial, trivial⟩
+  · refine At2.walk hp hA (cuts := cutsK) (jt := jumpTargets) w_cO1 ⟨trivial, trivial, trivial, trivial, trivial⟩
       ⟨fun _ ⟨_, hc, _⟩ => (cO_mu_ok h hs hA hc.1).elim,
        fun _ ⟨hm, hc, hpc⟩ => .done _ (.inl ⟨_, cEnd_edge h hS hs hA hm hpc (cOChk_parts w_cO1_ok).1
         (cOChk_parts w_cO1_ok).2.1 (cond_zero hc.1)⟩),
@@ -475,7 +475,7 @@ theorem cO_walk (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz
        fun _ ⟨hm, hc, hpc⟩ => .done _ (.inr (cBk_of h hs (cBk_edge h hS hs hA hm hpc
         (cOChk_parts w_cO1_ok).2.2.1 (cOChk_parts w_cO1_ok).2.2.2 (cond_eq hc.2.2.1) (cond_nz hc.2.1)
         (cond_load hc.1)))), trivial⟩
-  · refine At2.walk hp hA (cuts := cutsB) (jt := jumpTargets) w_cO2 ⟨trivial, trivial, trivial, trivial, trivial⟩
+  · refine At2.walk hp hA (cuts := cutsK) (jt := jumpTargets) w_cO2 ⟨trivial, trivial, trivial, trivial, trivial⟩
       ⟨fun _ ⟨_, hc, _⟩ => (cO_mu_ok h hs hA hc.1).elim,
        fun _ ⟨hm, hc, hpc⟩ => .done _ (.inl ⟨_, cEnd_edge h hS hs hA hm hpc (cOChk_parts w_cO2_ok).1
         (cOChk_parts w_cO2_ok).2.1 (cond_zero hc.1)⟩),

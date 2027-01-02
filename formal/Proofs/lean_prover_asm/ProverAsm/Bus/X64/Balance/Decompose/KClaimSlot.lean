@@ -261,7 +261,7 @@ theorem cJs_walk (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hSr : S
       (∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cJa s) (PJa rt S σ0 m0 a o s j) g st' (rtRel (widen a σ0).own) ∧ g 147 = reg st'.data .rax ∧ CallAnswered rustAllocLabel st st' (reg st'.data .rax))) st := by
   have hS : fsz ≤ S := by omega
   set env := (cJs s).envAt k g st.data with henv
-  have go : ∀ {S0 S1 : SState}, run code jumpTargets cutsB (cJs s).i (cJs s).S = some
+  have go : ∀ {S0 S1 : SState}, run code jumpTargets cutsK (cJs s).i (cJs s).S = some
       [⟨[(SBool.cmp .eq .W64 (.bin .and .W64 (.var 141) (.var 141)) (.lit 0), true)], S0, .at 5301⟩,
        ⟨[(SBool.cmp .eq .W64 (.bin .and .W64 (.var 141) (.var 141)) (.lit 0), false)], S1,
           .call rustAllocLabel 5291⟩] →
@@ -311,7 +311,7 @@ theorem cJa_walk (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hSr : S
     Eventually (step1 Host.exe) (fun st' =>
       (∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cJp s) (PJp rt S σ0 m0 a o s j) g st' (rtRel (widen a σ0).own)) ∨
       (RefusedExit st' ∧ Reaches st st' ∧ g 147 = 0)) st := by
-  have go : ∀ {S0 S1 : SState}, run code jumpTargets cutsB (cJa s).i (cJa s).S = some
+  have go : ∀ {S0 S1 : SState}, run code jumpTargets cutsK (cJa s).i (cJa s).S = some
       [⟨[(SBool.cmp .eq .W64 (.bin .and .W64 (.var 147) (.var 147)) (.lit 0), true)], S0, .at 5430⟩,
        ⟨[(SBool.cmp .eq .W64 (.bin .and .W64 (.var 147) (.var 147)) (.lit 0), false)], S1, .call "memcpy" 5298⟩] →
       cJaChk s S0 S1 = true → Eventually (step1 Host.exe) (fun st' =>
@@ -340,7 +340,7 @@ theorem cJp_walk (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fs
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cJp s) (PJp rt S σ0 m0 a o s j) g st (rtRel (widen a σ0).own)) :
     Eventually (step1 Host.exe) (fun st =>
       ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cJz s) (PJp rt S σ0 m0 a o s j) g st (rtRel (widen a σ0).own)) st := by
-  have go : ∀ {S0 : SState}, run code jumpTargets cutsB (cJp s).i (cJp s).S = some [⟨[], S0, .at 5301⟩] →
+  have go : ∀ {S0 : SState}, run code jumpTargets cutsK (cJp s).i (cJp s).S = some [⟨[], S0, .at 5301⟩] →
       cJpChk s S0 = true → Eventually (step1 Host.exe) (fun st =>
         ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cJz s) (PJp rt S σ0 m0 a o s j) g st (rtRel (widen a σ0).own)) st :=
     fun hw hc => At2.walk hp hA hw ⟨trivial, trivial⟩
@@ -362,7 +362,7 @@ theorem cJz_walk (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hSr : S
       (∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cJg s) (PJg rt S σ0 m0 a o s j) g st (rtRel (widen a σ0).own)) ∨
       Stp st) st := by
   have hS : fsz ≤ S := by omega
-  have go : ∀ {S0 S1 : SState}, run code jumpTargets cutsB (cJz s).i (cJz s).S = some
+  have go : ∀ {S0 S1 : SState}, run code jumpTargets cutsK (cJz s).i (cJz s).S = some
       [⟨[((SBool.cmp .eq .W64 (.var 36) (.var 34)).not, true)], S0, .at 5241⟩,
        ⟨[((SBool.cmp .eq .W64 (.var 36) (.var 34)).not, false)], S1, .call columnClaimGrowOneLabel 5307⟩] →
       cJzChk s S0 S1 = true → Eventually (step1 Host.exe) (fun st =>
@@ -392,7 +392,7 @@ theorem cJg_walk (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fs
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cJg s) (PJg rt S σ0 m0 a o s j) g st (rtRel (widen a σ0).own)) :
     Eventually (step1 Host.exe) (fun st =>
       ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cJw s) (PJw rt S σ0 m0 a o s j) g st (rtRel (widen a σ0).own)) st := by
-  have go : ∀ {S0 : SState}, run code jumpTargets cutsB (cJg s).i (cJg s).S = some [⟨[], S0, .at 5241⟩] →
+  have go : ∀ {S0 : SState}, run code jumpTargets cutsK (cJg s).i (cJg s).S = some [⟨[], S0, .at 5241⟩] →
       cJgChk s S0 = true → Eventually (step1 Host.exe) (fun st =>
         ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cJw s) (PJw rt S σ0 m0 a o s j) g st (rtRel (widen a σ0).own)) st :=
     fun hw hc => by

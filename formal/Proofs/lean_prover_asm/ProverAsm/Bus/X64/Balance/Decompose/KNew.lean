@@ -178,7 +178,7 @@ theorem cKs_new (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {s b i : Nat}
     rw [Cut.regions_get, show (cN s).rs[8]? = some (123, 16) from rfl, Option.map_some]
   have hb8 : env.base 8 = g 123 := Env.base_eq h8
   have h123 : g 123 = off (g 82) (16 * (g 83).toNat) := by
-    have hal : (addS (.var 82) (.bin .shl .W64 (.var 83) (.lit 4))).eval env = env.base 8 + BitVec.ofInt 64 0 :=
+    have hal : (adS (.var 82) (.bin .shl .W64 (.var 83) (.lit 4))).eval env = env.base 8 + BitVec.ofInt 64 0 :=
       hA.m.aliases _ 8 0 rfl
     rw [hb8, BitVec.ofInt_ofNat, BitVec.add_zero] at hal
     rw [← hal]
@@ -281,7 +281,7 @@ theorem cN_walk (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cN s) (PN rt S σ0 m0 a o s b i) g st (rtRel (widen a σ0).own)) :
     Eventually (step1 Host.exe)
       (fun st => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cKs s) (PKs rt S σ0 m0 a o s b i) g st (rtRel (widen a σ0).own)) st := by
-  have go : ∀ {S0 : SState}, run code jumpTargets cutsB (cN s).i (cN s).S = some [⟨[], S0, .at 4946⟩] →
+  have go : ∀ {S0 : SState}, run code jumpTargets cutsK (cN s).i (cN s).S = some [⟨[], S0, .at 4946⟩] →
       cNChk s S0 = true → Eventually (step1 Host.exe)
         (fun st => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cKs s) (PKs rt S σ0 m0 a o s b i) g st (rtRel (widen a σ0).own))
         st :=
