@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Bus.X64.Sort.Stop
 public import ProverAsm.Bus.X64.Sort.InsUU.Facts
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
@@ -44,7 +45,7 @@ def σHI : List (Nat × Sym) := [(22, .load 1 16 8), (23, .load 1 24 8), (24, .v
 /-- Where a run of `insertion_sort_shift_left<(usize, usize)>` ends. -/
 abbrev DoneU [Host] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List (Nat × Nat)) (m0 : MachineData) :
     MachineState → Prop :=
-  Done rt S σ PairAt 16 (List.Pairwise LexLe) xs m0
+  DoneS NoStop rt S σ PairAt 16 (List.Pairwise LexLe) xs m0
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {xs : List (Nat × Nat)} {m0 : MachineData}
