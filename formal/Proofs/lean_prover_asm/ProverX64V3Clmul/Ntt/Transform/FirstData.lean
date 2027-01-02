@@ -10,7 +10,7 @@ import ProverAsm.Heavy
 
 `Call.Parts.firstData` runs `transform` from its entry to the gathered passes' call of `__tls_get_addr`, for a plan that
 reads the lanes, or to the end of the transpose, with the window's first rows. Its only stop is that of a
-refused `posix_memalign` in the transpose's task, on the caller's thread or on the pool (`ClaimNull (growCalls kf)`).
+refused `posix_memalign` in the transpose's task, on the caller's thread or on the pool (`ClaimStop (growCalls kf)`).
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform
@@ -39,7 +39,7 @@ of a refused `posix_memalign`. -/
 theorem Call.Parts.firstData {Stp : MachineState → Prop} (H : c.Parts Ss k Sc St Sg Sr) (E : c.Entry it)
     (he : it = c.sc.tbs 0 + addrOf inTaskDtpoffLabel)
     (hnull : ∀ kf, NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf →
-      ∀ st, ClaimNull (growCalls kf) st → Stp st) :
+      ∀ st, ClaimStop (growCalls kf) st → Stp st) :
     Eventually (step1 Host.exe) (fun st => Stp st ∨
       (ReadsLanes c.T c.a.N c.a.numNtts c.a.start ∧ ∃ g, c.AtTls k g st) ∨
       (¬ ReadsLanes c.T c.a.N c.a.numNtts c.a.start ∧ c.a.windowRows = 2 ^ c.a.N ∧ c.TpEnd k it st ∧

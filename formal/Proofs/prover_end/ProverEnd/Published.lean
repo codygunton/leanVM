@@ -39,6 +39,7 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
 /-- **`leanvm_prover_prove` from its entry to the cuts of `prove_execution`'s build**, or to one of the other ends of `PublishedEnd`, on an input for which the statement's
 executor halts (`hex`).
 `LibDf`: `bcmp` and the two setups return with the direction flag clear. An assumption on the process.
+The runtime's contracts (`hRC`) have an assumption about the system: it never hands out one block of `2 ^ 61` bytes or more (`LiveMapped`).
 The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem prove_published_of_execute
     -- The placed code.

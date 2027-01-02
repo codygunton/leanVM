@@ -203,9 +203,9 @@ theorem proverDataAt_copy {b : DataBufs} {logN ρ : Nat} {msg : List K} (h : Pro
     hsd, hdN, ?_⟩, ⟨⟨V (by decide) hv, ksAt_same hk fun i hi =>
       hev i (Nat.lt_of_lt_of_le hi (Nat.mul_le_mul_left 8 (vecAt_cap hv)))⟩, ?_, ksAt_same hk2 fun i hi => htb i ?_⟩,
     ⟨V (by decide) tv, ⟨td.1, fun i hi => (hnp i ?_).trans (td.2 i hi)⟩, ?_, ?_⟩, U (by decide) hrw⟩
-  · rcases hc with ⟨ht, w, hv, hk⟩ | ⟨ht, w, xs, ⟨hv, hk⟩, h0, hx⟩ | ⟨ht, nl, hu, hl⟩
+  · rcases hc with ⟨ht, w, hv, hk⟩ | ⟨ht, w, xs, ⟨hv, hk⟩, h0, hsub, hx⟩ | ⟨ht, nl, hu, hl⟩
     · exact .inl ⟨U0 ht, w, V (by decide) hv, ksAt_same hk (hcw ht (by decide) hv)⟩
-    · exact .inr (.inl ⟨U0 ht, w, xs, ⟨V (by decide) hv, ksAt_same hk (hcw ht (by decide) hv)⟩, h0, hx⟩)
+    · exact .inr (.inl ⟨U0 ht, w, xs, ⟨V (by decide) hv, ksAt_same hk (hcw ht (by decide) hv)⟩, h0, hsub, hx⟩)
     · exact .inr (.inr ⟨U0 ht, nl, U (by decide) hu, hl⟩)
   · rw [e24']
     rw [e24] at hv2

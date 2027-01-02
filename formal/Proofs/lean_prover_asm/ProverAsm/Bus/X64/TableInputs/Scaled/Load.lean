@@ -238,7 +238,7 @@ omit [Host] in
 theorem V2.congr {d d' : DataMem} (h : V2 f w g d)
     (hs : ∀ a, InRegions (bl2 f g) a → d'.get? a = d.get? a) : V2 f w g d' :=
   ⟨h.1.congr fun a ha ↦ hs a (bl1_bl2 ha), h.2.1, h.2.2.1,
-    prodsAt_congr h.2.2.2 fun _ hi ↦ hs _ (in_bl2 (by rwa [psOf_length] at hi))⟩
+    prodsAt_congr h.2.2.2.1 fun _ hi ↦ hs _ (in_bl2 (by rwa [psOf_length] at hi)), h.2.2.2.2⟩
 
 omit [Host] in
 theorem L1.congr {i : Nat} {d d' : DataMem} (h : L1 f w cp i g d) (hs : ∀ a, d'.get? a = d.get? a) :

@@ -246,7 +246,7 @@ structure TrampOk [Host] (Bad : BitVec 64 → Prop) (steps : Claim → List (Dat
     poolRep D P X Q st.data.dmem γ s → Later P c i s.1 → X.Own c m0 i e γ st s →
     Eventually (RunStepIn Host.exe D.rt.loose (X.RdO c m0 i e (γ.tok c.worker)) (X.WrO c m0 i e (γ.tok c.worker)))
       (fun st₁ ↦ D.stop st₁ ∨ SegEnd Host.exe (D.rt.at γ.rt) (D.tbs c.worker) none (X.RdO c m0 i e (γ.tok c.worker))
-        (X.WrO c m0 i e (γ.tok c.worker)) oR oW held Sh st₁ (OwnNext D P X Bad c m0 i e γ st s)) st
+        (X.WrO c m0 i e (γ.tok c.worker)) oR oW held Sh D.stop st₁ (OwnNext D P X Bad c m0 i e γ st s)) st
   back : ∀ c m0 i m1 γ st s, ClaimOf D.T D.job.tasks c → rspOf m0 = D.stk c.worker → c.start ≤ i → i < c.stop →
     poolRep D P X Q st.data.dmem γ s → EntOk X c m0 i γ m1 → X.Frm c m0 i m1 γ st.data.dmem s →
     st.pc = retOf m1 → rspOf st.data = rspOf m1 + 8#64 →
@@ -652,7 +652,7 @@ theorem call_seg (hstp : ∀ st, StpS st → D.stop st) (u : SinkWrites P.S P.J 
       (∀ p, ¬ D.Local p → st'.data.dmem.get? p = st.data.dmem.get? p) ∧ poolWr P X c' m0' i' γ s q) :
     Eventually (RunStepIn Host.exe D.rt.loose (poolRd P X c m0 e γ s) (poolWr P X c m0 e γ s))
       (fun st₁ ↦ D.stop st₁ ∨ SegEnd Host.exe (D.rt.at γ.rt) (D.tbs c.worker) on (poolRd P X c m0 e γ s)
-        (poolWr P X c m0 e γ s) oR oW held Sh st₁ (MoveTo D P X Q c m0 e γ st s s')) st := by
+        (poolWr P X c m0 e γ s) oR oW held Sh D.stop st₁ (MoveTo D P X Q c m0 e γ st s s')) st := by
   obtain ⟨m1, hA, hE, hF, hL⟩ := hat.pos hp
   obtain ⟨hcl, hrsp, hR, -⟩ := hat
   obtain ⟨-, -, hb⟩ := sinkPoss_mem (Nat.le_of_lt hcl.1) hp
@@ -729,7 +729,7 @@ theorem call_seg (hstp : ∀ st, StpS st → D.stop st) (u : SinkWrites P.S P.J 
   show Eventually (RunStepIn Host.exe D.rt.loose (P.Rd c i (X.Ent c m0 i (γ.tok c.worker)) b s)
     (P.Wr c i (X.Ent c m0 i (γ.tok c.worker)) b s)) (fun st₁ ↦ D.stop st₁ ∨ SegEnd Host.exe (D.rt.at γ.rt)
       (D.tbs c.worker) on (P.Rd c i (X.Ent c m0 i (γ.tok c.worker)) b s) (P.Wr c i (X.Ent c m0 i (γ.tok c.worker)) b s)
-      oR oW held Sh st₁ (MoveTo D P X Q c m0 e γ st s s')) st
+      oR oW held Sh D.stop st₁ (MoveTo D P X Q c m0 e γ st s s')) st
   rw [entRd h hE, entWr h hE]
   have next : ∀ {fr : BitVec 64 → Prop} {γ' on' st'}, (∀ q, ¬ fr q) → P.At c i m1 (b + 1) γ' on' st' s' →
       GhostStep c.worker γ γ' st.data.dmem st'.data.dmem → poolMv D P c γ s γ' → γ'.tok = γ.tok →
@@ -782,7 +782,7 @@ theorem call_seg (hstp : ∀ st, StpS st → D.stop st) (u : SinkWrites P.S P.J 
       · exact .inl (hxj q hb)
   · refine .inr (SegEnd.mono (fun _ _ h ↦ h) (fun _ _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h)
       (fun fr on' st' ⟨hfr, γ', hA', ⟨hg, htok, hgone, hhole, hsame⟩, hmv⟩ ↦
-        next hfr hA' hg hmv htok hgone hhole fun q hq ↦ hsame q fun hb ↦ hq ?_) hst)
+        next hfr hA' hg hmv htok hgone hhole fun q hq ↦ hsame q fun hb ↦ hq ?_) (SegEnd.mono_stop hstp hst))
     rcases hb with hb | hb | hb | ⟨a, ha, hb⟩
     · exact (hWr q hb).imp_right .inl
     · exact .inr (.inr (.inl hb))

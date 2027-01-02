@@ -3,6 +3,7 @@ module
 public import ProverAsm.Commit.X64.Rows.L0Handoff
 public import ProverAsm.Contract.Prove.LayoutPlaced
 public import ProverAsm.Runtime.X64.BcmpDf
+public import ProverAsm.Runtime.X64.OnceState
 import ProverAsm.Commit.X64.Rows.L0Enter
 import ProverAsm.Commit.X64.Rows.L0Groups
 import ProverAsm.Commit.X64.Rows.SelectedBody
@@ -17,9 +18,9 @@ import ProverAsm.Heavy
 # C4.08: the L0 call of `rows`
 
 `SelectedRowsBody_holds`: the run of `rows` at the call's arguments, from its entry to its return with the rows of the
-committed witness, or to a failed allocation, for each of the codeword's tags. `SelectedRowsAtL0_holds`: the same from the
-caller's state after `group_positions` has returned. In glibc a failed allocation is the only end beside the return: the
-kernel refuses the process the memory, and `handle_alloc_error` ends it. Two states at the
+committed witness, to a failed allocation or to the C library's `abort`, for each of the codeword's tags. `SelectedRowsAtL0_holds`: the same from the
+caller's state after `group_positions` has returned. Both other ends are a want of memory: the kernel refuses the process the
+memory, and `handle_alloc_error` ends it, or glibc itself does, where a worker registers a destructor (`LibAbort`). Two states at the
 group's return meet all that `SelectedRowsAtL0` asks of the state: `ProverAsm/Witness/RowsL0.lean` for a codeword kept whole, with
 one thread, and `ProverAsm/Witness/RowsL0Two.lean` for one that is not kept, with two.
 -/
@@ -65,8 +66,9 @@ closures, `Stage::fill`, `twiddle`, `drain`, the pool's and the topology's `Once
 glues, `do_reserve_and_handle`, `finish_grow`, `lock_contended`, `Once::call`), under the runtime's
 contracts (`RowsCalls`). `run_layers`' code is placed there too, so its contract is no premise. `S` has
 the frames of `rows`, of the claim that its dispatch runs on the caller's stack, and of `run_layers`; `Sw` the claim's on a
-worker. `RowsMore` has what the code needs and `RowsPre` does not say. The only other end is a failed allocation
-(`AllocAbort`). This body does not produce its own arguments. -/
+worker. `RowsMore` has what the code needs and `RowsPre` does not say. The other ends are a failed allocation
+(`AllocAbort`) and the C library's `abort`, where a worker registers a destructor and there is no memory for the record
+(`LibAbort`). This body does not produce its own arguments. -/
 def SelectedRowsBody [Host] : Prop :=
   ∀ (rt : Runtime) (S S0 Sw : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
       (kr logN ρ : Nat) (b : ProverAsm.Statement.Whir.DataBufs) (packet : BitVec 64)
@@ -78,7 +80,7 @@ def SelectedRowsBody [Host] : Prop :=
     let nLanes := w.length / rows
     let rw := rowWordsOf nLanes
     let lane := laneMsg w nLanes rw rows
-    ProverX64V3Clmul.Runtime.SpecOrAbort (Kraken.label! rowsLabel)
+    ProverAsm.Runtime.SpecOr (fun st => ProverX64V3Clmul.Runtime.AllocAbort st ∨ LibAbort st) (Kraken.label! rowsLabel)
       (fun m => ProverAsm.Statement.Whir.ProverDataAt m.dmem packet b logN ρ w ∧
         L0RowsBacking m.dmem packet T N ρ rw nLanes ∧
         0 < nLanes ∧ nLanes ≤ rw ∧ w.length = nLanes * rows ∧ L0RowsMsg m.dmem packet w msg ∧
@@ -106,7 +108,7 @@ def SelectedRowsAtL0 [Host] : Prop :=
     let rw := rowWordsOf nLanes
     Eventually (step1 Host.exe) (fun entry => entry.pc = Kraken.label! rowsLabel ∧
       reg entry.data .rdi = frameAt m 256 ∧
-      Eventually (step1 Host.exe) (fun st => ProverX64V3Clmul.Runtime.AllocAbort st ∨ st.pc = Host.addrOf (k + 3293) ∧
+      Eventually (step1 Host.exe) (fun st => (ProverX64V3Clmul.Runtime.AllocAbort st ∨ LibAbort st) ∨ st.pc = Host.addrOf (k + 3293) ∧
         rspOf st.data = rspOf m ∧
         RowsPost rt S σ T pool wp cell sc (logN - 6 + ρ) ρ rw (laneMsg w nLanes rw rows)
           (l0Positions logN ρ w qs) entry.data st.data) entry) ⟨m, Host.addrOf (k + 3283)⟩
@@ -120,7 +122,7 @@ open ProverAsm.Commit.X64.Rows
 private theorem usize_eq {d : DataMem} {a : BitVec 64} {v v' : Nat} (h : UsizeAt d a v) (h' : UsizeAt d a v') : v = v' :=
   (ProverAsm.Bus.X64.wordAt_of_usizeAt h).2.symm.trans (ProverAsm.Bus.X64.wordAt_of_usizeAt h').2
 
-/-- **`rows` of the committed witness returns with the opened rows**, or the process ends at a failed allocation. -/
+/-- **`rows` of the committed witness returns with the opened rows**, or the process ends at a failed allocation or at the C library's `abort`. -/
 theorem SelectedRowsBody_holds [Host] : SelectedRowsBody := by
   intro rt S S0 Sw σ T pool wp cell sc kr logN ρ b packet w msg positions hp hC hS hSw N rows nLanes rw' lane m
     ⟨hD, ⟨hdeep, hmaxG, htag⟩, hl0, hlr, hlen, hM, hdx, hsi, hpre, hmore⟩

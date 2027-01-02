@@ -11,7 +11,7 @@ public meta import ProverX64V3Clmul.Ntt.Transpose.Walks
 
 At the head's leaf at the call of `register` (`head_step`'s `kReg`: the thread's first use of
 `SCRATCH`, its state byte `1`), `head_c365` takes `register`'s contract, which keeps the runtime's
-live blocks (`RegisterSpec`), to the cut `c365`, at a tile's start (`PT`). `c365_c98` sets the state
+live blocks (`RegisterTo`, or a stop), to the cut `c365`, at a tile's start (`PT`). `c365_c98` sets the state
 byte to `0` (alive) and reaches `.L…_13` (`c98`).
 
 A call from the frame's base gives its callee the `56 + S` bytes below the frame (`Ok.rtPreCall`);
@@ -242,7 +242,7 @@ public section
 variable [Host] {k : Nat} {x : Ctx}
 
 /-- **`register`'s call**: from the head's leaf at the call to `c365`, at a tile's start (`PT`). -/
-theorem head_c365 (hx : Ok x) (h16 : (rspOf x.m0).toNat % 16 = 8) (hreg : Runtime.Register.RegisterSpec x.rt x.S)
+theorem head_c365 {Stp : MachineState → Prop} (hx : Ok x) (h16 : (rspOf x.m0).toNat % 16 = 8) (hreg : Runtime.Register.RegisterTo Stp x.rt x.S)
     (hcxa : (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) head (Ph x) g st (rtRel x.Rel)) {S : SState}
     {st1 : MachineState} (hok : callOk2 σReg [] [] head c365 9 S [(0, 0, 120)] [] [] = true)
@@ -250,7 +250,7 @@ theorem head_c365 (hx : Ok x) (h16 : (rspOf x.m0).toNat % 16 = 8) (hreg : Runtim
     (hm : Match (head.envAt k (gD x g) st.data) S st1.data)
     (hpc : Stop.Ok (head.envAt k (gD x g) st.data) k st1 (.call registerLbl 365)) :
     Eventually (step1 Host.exe)
-      (fun st2 ↦ ∃ g', At2 k x.m0 176 x.Out (Hh x) c365 (PT x) g' st2 (rtRel x.Rel)) st1 := by
+      (fun st2 ↦ (∃ g', At2 k x.m0 176 x.Out (Hh x) c365 (PT x) g' st2 (rtRel x.Rel)) ∨ Stp st2) st1 := by
   have hA' := head_gD hA
   obtain ⟨hHG, hlo, hhi, hdone, hmo, hrt, hdf⟩ := hA'.p
   let env := head.envAt k (gD x g) st.data
@@ -295,12 +295,12 @@ theorem head_c365 (hx : Ok x) (h16 : (rspOf x.m0).toNat % 16 = 8) (hreg : Runtim
         cases hmap0
     · exact hout (.inl (hx.calleeStack hrsp1 h))
     · exact h
-  refine Eventually.mono (At2.call (H' := Hh x) (P' := PT x) hA' hm hpc (hreg σ)
+  refine Eventually.mono (At2.callS (Stp := Stp) (H' := Hh x) (P' := PT x) hA' hm hpc (hreg σ)
     ⟨hpre1, .of_sub h16 hrsp1 (by decide) (hm.df.trans hdf), (RtPre.gotAt hpre1 (List.singleton_sublist.mpr cxa_mem)
       (areas := []) fun _ h ↦ absurd h List.not_mem_nil).1, hcxa⟩ rfl
     (Rc := fun a ↦ σ.own a ∨ scratch st1.data (x.S + 56) a ∨ (fun _ ↦ False) a ∨
       (st1.data.dmem.get? a).isNone) hok fun st2 h2 ↦ ?_)
-    fun st2 h ↦ ⟨_, h⟩
+    fun st2 h ↦ h.imp_left fun h ↦ ⟨_, h⟩
   obtain ⟨⟨σ', hpost, hlive, hhk⟩, hdf2⟩ := h2
   let g' := gC σReg [] [] env st2.data
   have hHG' : HG x g' := hHG

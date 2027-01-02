@@ -56,15 +56,17 @@ theorem spawnBranchSourceBy (hp : LoopPlaced k) (H : SpawnExternal rt Sc S0 off 
     (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc)
     (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hmc : MemcpySpec rt S0) (hcxa : CxaThreadAtexitSpec rt S0)
     (hln : CxaThreadAtexitLinked)
-    (hd : ∀ st : MachineState, (AllocStop st ∨ W st ∨ st.pc = Kraken.label! idExhaustedLabel ∨
+    (hd : ∀ st : MachineState, (AllocStop st ∨ (W st ∨ LibAbort st) ∨ st.pc = Kraken.label! idExhaustedLabel ∨
         ∃ j ∈ [646, 657, 694], st.pc = Host.addrOf (k + j)) →
       st.pc ≠ Host.addrOf (k + 675) ∧ st.pc ≠ Host.addrOf (k + 700))
     (h675700 : Host.addrOf (k + 675) ≠ Host.addrOf (k + 700)) :
     SpawnTurnOr rt Sc off k tb (SpawnEndBy k W) := by
   refine spawnTurn_by hp H
     (fun st h ↦ ⟨.inl h, fun h' ↦ absurd h' (hd st (.inl h)).1, fun h' ↦ absurd h' (hd st (.inl h)).2⟩)
-    (fun st h ↦ ⟨.inr (.inr h), fun h' ↦ absurd h' (hd st (.inr (.inl h))).1,
-      fun h' ↦ absurd h' (hd st (.inr (.inl h))).2⟩)
+    (fun st h ↦ ⟨.inr (.inr (.inl h)), fun h' ↦ absurd h' (hd st (.inr (.inl (.inl h)))).1,
+      fun h' ↦ absurd h' (hd st (.inr (.inl (.inl h)))).2⟩)
+    (fun c h1 h2 ↦ .inl fun st h ↦ ⟨.inr (.inr (.inr ⟨c, h1, h2, h⟩)), fun h' ↦ absurd h' (hd st (.inr (.inl (.inr h.1)))).1,
+      fun h' ↦ absurd h' (hd st (.inr (.inl (.inr h.1)))).2⟩)
     { ids := fun st h _ _ _ ↦ .done _ ⟨.inr (.inl (.inr h)),
         fun h' ↦ absurd h' (hd st (.inr (.inr (.inl h)))).1,
         fun h' ↦ absurd h' (hd st (.inr (.inr (.inl h)))).2⟩
