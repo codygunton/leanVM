@@ -18,6 +18,7 @@ namespace ProverAsm.Whir.Rec.Commit
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Prove.Cut ProverAsm.Contract.Whir
 open ProverAsm.Whir.Rec.Kit ProverAsm.Statement.Whir.X64
 open ProverAsm.Whir.Open (FrLow itAt Lead one_eq)
+open ProverAsm.Statement.Whir (proverStateBytes)
 open ProverAsm.Whir.X64.RecDrain (OptEAt tabA)
 open LeanVM.Parameters
 
@@ -92,11 +93,15 @@ theorem sum_end (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecIma
       show (off (rspOf m0) 8 + BitVec.ofNat 64 _).toNat = _
       rw [toNat_add_ofNat _ _ (by rw [e1]; omega), e1]
       omega
+  have hnt : ∀ {q}, InRange a.ps proverStateBytes q → q ≠ itAt tb := fun hq he ↦ by
+    rw [he] at hq
+    exact H.task_blocks ⟨_, List.mem_cons_self, hq⟩
   have f3 : FrSame m0 recFrame frN [] st.data.dmem st'.data.dmem := fun i hi _ ↦ r4 _ (hne i hi)
   have fr : FrSame m0 recFrame frN lim58J m1.dmem st'.data.dmem := ((hf.trans D.frame).trans f3).mono (by decide +kernel)
   have same : ∀ q, InRegions ((buf, 128 * T) :: own) q → ¬ InRange buf (128 * T) q → st'.data.dmem.get? q = m1.dmem.get? q := fun q hq hw ↦
     ((r4 q fun he ↦ own_off H h hF hq (.inr he)).trans (D.held q hq hw)).trans (hL.same q (own_off H h hF hq))
-  refine cont st' σ2 l2 ⟨hk, hM.frame.trans fr, hM.same.trans fun b hb q hq ↦ same q ⟨b, List.mem_cons_of_mem _ hb, hq⟩ fun hx ↦ hnew (ProverAsm.Whir.Open.own_eq h (List.mem_cons_of_mem _ hb) List.mem_cons_self hq hx ▸ hb), hM.sub⟩ ?_ fr r14 r15 hpc' hr'
+  refine cont st' σ2 l2 ⟨⟨hk, hM.frame.trans fr, hM.same.trans fun b hb q hq ↦ same q ⟨b, List.mem_cons_of_mem _ hb, hq⟩ fun hx ↦ hnew (ProverAsm.Whir.Open.own_eq h (List.mem_cons_of_mem _ hb) List.mem_cons_self hq hx ▸ hb), hM.sub⟩, fun q hq ↦ (((r4 q (hnt hq)).trans (D.state q hq)).trans (hL.same q fun hx ↦ hx.elim (fun hx ↦
+    ps_stk H hq (H.stkR.mpr (by unfold FrLow at hx; omega))) (hnt hq))).trans (hM.state q hq)⟩ ?_ fr r14 r15 hpc' hr'
   obtain ⟨vs, v1, v2⟩ := hsum
   refine ⟨vs, fun w hw ↦ ProverX64V3Clmul.Whir.RecDrain.optE_keep (v1 w hw) fun q hq ↦ r4 q fun he ↦ own_off H h hF ⟨_, List.mem_cons_self, ?_⟩ (.inr he), v2⟩
   exact ProverX64V3Clmul.Whir.RecDrain.slot_sub (P := prm58 m0 T cell buf 0 0 [] []) hw hq

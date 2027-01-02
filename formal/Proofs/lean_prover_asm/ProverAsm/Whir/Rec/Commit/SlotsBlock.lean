@@ -111,7 +111,7 @@ theorem slots_block (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : Re
     omega
   have hdx : (reg st1.data .rdx).toNat = 128 * (perf + eff) := by rw [rdx, nat64 (by omega)]
   refine ProverAsm.Whir.Open.memalign_step H hAr hmem hSr (by decide) (by decide) hM.kept hpc1 (o := 3136) (by decide) rdi rsi ⟨by decide, 7, by decide, rfl⟩ hdx (by omega) hr1 fun st2 σ2 hpc2 hsp2 hst her hr2 hx ↦ ?_
-  obtain ⟨hsv, hf2, hs2, -⟩ := hst
+  obtain ⟨hsv, hf2, hs2, hq2⟩ := hst
   have hpc2' := hpc2.trans hret
   have sv : ∀ {r : Reg64} {v : BitVec 64}, calleeSaved r = true → reg st1.data r = v → reg st2.data r = v := fun h e ↦ (hsv _ h).trans e
   rcases hx with ⟨h0, hk2⟩ | ⟨h0, buf, hw, hal, hnew, hk2⟩
@@ -154,7 +154,7 @@ theorem slots_block (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : Re
       rw [reg_zero, decide_eq_false hne] at h
       exact h.symm
     have hM2 : Mid rt S σ (perf + eff) pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 st.data.dmem own recFrame σ2 lines' ((buf, 128 * (perf + eff)) :: own) (frOf limO0 ++ [(3136, 3144)]) st2.data :=
-      ⟨hk2, hM.frame.trans hf2, hM.same.trans hs2, fun _ hb ↦ List.mem_cons_of_mem _ hb⟩
+      ⟨⟨hk2, hM.frame.trans hf2, hM.same.trans hs2, fun _ hb ↦ List.mem_cons_of_mem _ hb⟩, fun q hq ↦ (hq2 q hq).trans (hM.state q hq)⟩
     refine walk0 (g := gB m0 (reg st2.data .rax) perf eff (perf + eff) buf 0 0 0 0 0) H hAr hS hp hk2 wO1 rfl rfl rfl rfl rfl rfl hpc2' ?_ ?_ ⟨trivial, trivial, trivial, trivial⟩ hr2
       ⟨fun _ hl _ ↦ absurd (hax _ hl.2.1.1) ?_, fun _ hl _ ↦ absurd (hbx _ hl.2.1.1) ?_, fun st3 hl3 hr3 ↦ ?_, trivial⟩
     · intro p hp'

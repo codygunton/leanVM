@@ -87,12 +87,13 @@ theorem block_leaf (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr : A
     rw [e]
     exact hx
   have h2 : FrSame m0 recFrame frN [] st.data.dmem st'.data.dmem := h2
-  refine ⟨⟨h1, ?_, h.same.trans fun b' hb' q hq ↦ hoff q (hk.own_stk H (List.mem_cons_of_mem _ hb') hq) fun hx ↦ ?_, h.sub⟩, h2, fun i hi hx j hj ↦ ?_⟩
+  refine ⟨⟨⟨h1, ?_, h.same.trans fun b' hb' q hq ↦ hoff q (hk.own_stk H (List.mem_cons_of_mem _ hb') hq) fun hx ↦ ?_, h.sub⟩, fun q hq ↦ (hoff q (ps_stk H hq) fun hx ↦ ?_).trans (h.state q hq)⟩, h2, fun i hi hx j hj ↦ ?_⟩
   · have := h.frame.trans h2
     rwa [List.append_nil] at this
   · have hq' : InRange buf B q := (inRange_iff hwr).mpr (by omega)
     have := live_eq hk.la (hk.own.live b' (List.mem_cons_of_mem _ hb')) (hk.own.live _ hm0) hq hq'
     exact hnew (this ▸ hb')
+  · exact hk.own_ps H hm0 ((inRange_iff hwr).mpr (by omega)) hq
   · have e' : (off buf i + BitVec.ofNat 64 j).toNat = buf.toNat + i + j := by
       unfold off
       rw [toNat_add_ofNat _ _ (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega)]

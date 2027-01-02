@@ -19,6 +19,7 @@ namespace ProverAsm.Whir.Rec.Commit
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Prove.Cut ProverAsm.Contract.Whir
 open ProverAsm.Whir.Rec.Kit ProverAsm.Statement.Whir.X64
 open ProverAsm.Whir.X64.RecDrain (OptEAt)
+open ProverAsm.Statement.Whir (proverStateBytes)
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
 
 set_option linter.unusedSectionVars false
@@ -186,7 +187,7 @@ theorem sum_free (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecIm
     (hb : (buf, 128 * n) ∈ own) (h0 : 0 < n) (hn : n < 2 ^ 57) {y : E} (h : SumAt rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 d1 own σ' lines' n y st) (w16 : FrWord m0 16 buf.toNat st.data)
     (hpc : st.pc = Host.addrOf (k + 3184)) (hr : Reaches s0 st) {keep : List (BitVec 64 × Nat)} (hkeep : ∀ b ∈ keep, b ∈ own ∧ b ≠ (buf, 128 * n)) (hnd : keep.Nodup) {R : MachineState → Prop}
     (cont : ∀ (st' : MachineState) (σ'' : RtState), CallKept rt S σ T pool wp tb cell sc recFrame (a.owned ++ a.psBufs.blocks) a.ps m0 σ'' lines' keep st'.data → FrSame m0 recFrame frN (frOf [(0, 0, 8)]) d1 st'.data.dmem →
-      OwnSame keep d1 st'.data.dmem → SumRegs m0 st' → reg st'.data .r14 = ew y 0 → reg st'.data .r11 = ew y 1 → reg st'.data .r13 = ew y 2 → st'.pc = Host.addrOf (k + 3193) → Reaches s0 st' →
+      OwnSame ((a.ps, proverStateBytes) :: keep) d1 st'.data.dmem → SumRegs m0 st' → reg st'.data .r14 = ew y 0 → reg st'.data .r11 = ew y 1 → reg st'.data .r13 = ew y 2 → st'.pc = Host.addrOf (k + 3193) → Reaches s0 st' →
       Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have H := home_of hE hI htb
   have hAr := args_of hE hI
@@ -244,7 +245,9 @@ theorem sum_free (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecIm
     · exact .inr (.inr ((h4 .rbp rfl).trans (rg .rbp rfl)))
   obtain ⟨hM3, -, rg3, -⟩ := leaf0 H hAr hS h1 rfl rfl hl3 (f' := recFrame) (o := 8) rfl (by omega) (lim := []) (by decide) (by decide)
   have sv : ∀ (r : Reg64), calleeSaved r = true → reg st3.data r = reg st2.data r → reg st1.data r = reg st.data r → reg st3.data r = reg st.data r := fun r c e1 e2 ↦ e1.trans ((h4 r c).trans e2)
-  refine cont st3 σ'' hM3.kept ?_ ((h.mid.same.sub fun b hb ↦ (hkeep b hb).1).trans (((hM1.same.sub fun b hb ↦ (hkeep b hb).1).trans (h3.sub fun b hb ↦ List.mem_cons_of_mem _ hb)).trans hM3.same))
+  refine cont st3 σ'' hM3.kept ?_ (ownSame_cons (fun b hb q hq ↦ by
+      obtain rfl := List.mem_singleton.mp hb
+      exact ((hM3.state q hq).trans (h3 _ List.mem_cons_self q hq)).trans ((hM1.state q hq).trans (h.mid.state q hq))) ((h.mid.same.sub fun b hb ↦ (hkeep b hb).1).trans (((hM1.same.sub fun b hb ↦ (hkeep b hb).1).trans (h3.sub fun b hb ↦ List.mem_cons_of_mem _ hb)).trans hM3.same)))
     ⟨(sv .rbx rfl (rg3 .rbx rfl) (rg .rbx rfl)).trans h.regs.rbx, (sv .r12 rfl (rg3 .r12 rfl) (rg .r12 rfl)).trans h.regs.r12, (sv .r15 rfl (rg3 .r15 rfl) (rg .r15 rfl)).trans h.regs.r15⟩ (rg3 .r14 rfl) (rg3 .r11 rfl)
     ((rg3 .r13 rfl).trans ((h4 .r13 rfl).trans (rg .r13 rfl))) hl3.2.2 hr3
   exact (h.mid.frame.trans ((hM1.frame.trans h2).trans hM3.frame)).mono (by decide)
@@ -256,7 +259,7 @@ theorem slots_sum (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecI
     (w16 : FrWord m0 16 buf.toNat st.data) (w96 : FrWord m0 96 n st.data) (hpc : st.pc = Host.addrOf (k + 3074)) (hr : Reaches s0 st)
     {keep : List (BitVec 64 × Nat)} (hkeep : ∀ b ∈ keep, b ∈ own ∧ b ≠ (buf, 128 * n)) (hnd : keep.Nodup) {R : MachineState → Prop}
     (cont : ∀ (st' : MachineState) (σ'' : RtState), CallKept rt S σ T pool wp tb cell sc recFrame (a.owned ++ a.psBufs.blocks) a.ps m0 σ'' lines' keep st'.data →
-      FrSame m0 recFrame frN (frOf [(0, 0, 8)]) st.data.dmem st'.data.dmem → OwnSame keep st.data.dmem st'.data.dmem → SumRegs m0 st' → reg st'.data .r14 = ew (optSum vs n) 0 → reg st'.data .r11 = ew (optSum vs n) 1 →
+      FrSame m0 recFrame frN (frOf [(0, 0, 8)]) st.data.dmem st'.data.dmem → OwnSame ((a.ps, proverStateBytes) :: keep) st.data.dmem st'.data.dmem → SumRegs m0 st' → reg st'.data .r14 = ew (optSum vs n) 0 → reg st'.data .r11 = ew (optSum vs n) 1 →
       reg st'.data .r13 = ew (optSum vs n) 2 → st'.pc = Host.addrOf (k + 3193) → Reaches s0 st' → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st :=
   sum_start (home_of hE hI htb) (args_of hE hI) (by omega) hp hb h0 hn hv hk r14 r15 w16 w96 hpc hr fun _ h1 h2 h3 ↦ sum_free hE hI htb hp hspec hSr hb h0 hn h1 (h1.mid.word w16 rfl (by decide)) h2 h3 hkeep hnd cont
 
