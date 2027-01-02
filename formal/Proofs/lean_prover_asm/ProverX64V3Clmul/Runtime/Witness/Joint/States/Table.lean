@@ -346,7 +346,7 @@ theorem table_two : ∃ (_ : End) (k : Nat) (σ : RtState) (d : DataMem), HoleOf
   have hU : ∀ q, InHole q → 0x40001000 ≤ q.toNat := fun q hq => Nat.le_trans (by decide) hq.1
   have hinv : holeLib.Inv (σ.addOwn InHole) d := ⟨σ, rfl, ⟨_, hi⟩, fun q hq => H.none (hU q hq)⟩
   exact ⟨inferInstance, k, σ.addOwn InHole, d, holeOff_lib, hC, hk, by decide, tab_n,
-    table_pre_two (H.addOwn hU) hd hinv hostFacts2 ColdFill.threads2 (by decide), tb_eq.symm, show 2 < 2 ^ 56 by decide, show 56 < 2 ^ 32 by decide⟩
+    table_pre_two (H.addOwn hU) hd hinv hostFacts2 ColdFill.threads2 (by decide), tb_eq.symm, show 2 < 2 ^ 56 by decide, show 56 < 2 ^ 32 by decide, by decide +kernel, by decide +kernel⟩
 
 /-- **So each row of `table_sumcheck::prove` says something there**: from this state the run comes to the row's cut, or an allocation was refused. With `need a` as `r < a.n` it is each of the four rounds. -/
 theorem table_two_runs : ∃ (_ : End) (k : Nat) (σ : RtState) (d : DataMem), ∀ need Cut, FromTable holeLib holeLib.budget workerStack tbP cellW scT.off need Cut → need argsT →

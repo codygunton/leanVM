@@ -19,8 +19,9 @@ variable [Host] {C : SiteC} {k : Nat} {rt : Runtime} {Sd : Nat} {σ σ1 : RtStat
   {l1 : Nat → BitVec 64 × Nat} {s : MachineData} {st : MachineState} {job : Job} {J : BitVec 64 → Prop} {eff : Claim → DataMem → DataMem}
   {Wr : BitVec 64 → Prop}
 
-/-- **The step of the runtime and the pool**: the pool was ready before the site, and no worker's line has a byte that the pool or a worker uses. -/
-theorem SiteEnd.dispatchRt (E : SiteEnd C k rt T pool wp cell sc F Sd sc.lines σ job J eff Wr s σ1 l1 st) (hT : 2 ≤ T)
+/-- **The step of the runtime and the pool**, for any job: the pool was ready before the site, and no worker's line has a byte that the pool or a worker uses. -/
+theorem SiteTo.dispatchRt {End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop}
+    (E : SiteTo C k rt T pool wp cell sc F Sd sc.lines σ J End Wr s σ1 l1 st) (hT : 2 ≤ T)
     (hP : PoolReady σ T pool wp cell sc s.dmem)
     (hline : ∀ i < T, ∀ q, InRange (lineBlock (sc.lines i)).1 (lineBlock (sc.lines i)).2 q → ¬ PoolMem pool wp T s.dmem q)
     (hthr : ∀ i, 0 < i → i < T → ∀ j < T, (σ.thr i, threadBytes) ≠ lineBlock (sc.lines j)) :
@@ -39,8 +40,18 @@ theorem SiteEnd.dispatchRt (E : SiteEnd C k rt T pool wp cell sc F Sd sc.lines �
   refine (g5 q hq).imp_right fun hx ↦ hx.imp_right fun ⟨i, hi, hx⟩ ↦ ⟨_, ?_, hx⟩
   exact List.mem_append_right _ (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩)
 
+/-- `SiteTo.dispatchRt` for a job of effects. -/
+theorem SiteEnd.dispatchRt (E : SiteEnd C k rt T pool wp cell sc F Sd sc.lines σ job J eff Wr s σ1 l1 st) (hT : 2 ≤ T)
+    (hP : PoolReady σ T pool wp cell sc s.dmem)
+    (hline : ∀ i < T, ∀ q, InRange (lineBlock (sc.lines i)).1 (lineBlock (sc.lines i)).2 q → ¬ PoolMem pool wp T s.dmem q)
+    (hthr : ∀ i, 0 < i → i < T → ∀ j < T, (σ.thr i, threadBytes) ≠ lineBlock (sc.lines j)) :
+    DispatchRt rt σ σ1 pool wp cell T sc [] l1 s st.data :=
+  SiteTo.dispatchRt (J := fun _ ↦ False) (End := fun _ _ _ _ ↦ True)
+    { E with ends := ⟨s, st.data.dmem, trivial, fun _ h ↦ h.elim, fun _ h ↦ h.elim, fun _ h ↦ h.elim, fun _ h ↦ h, fun _ _ ↦ rfl⟩ } hT hP hline hthr
+
 end
 
+#guard_axioms ProverAsm.Runtime.X64.DispSite.SiteTo.dispatchRt
 #guard_axioms ProverAsm.Runtime.X64.DispSite.SiteEnd.dispatchRt
 
 end ProverAsm.Runtime.X64.DispSite

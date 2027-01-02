@@ -23,7 +23,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 /-- The value of a register at the site's end, from the state `s` before the publication, the frame at `F`. -/
 def RV.val (slots : List Nat) (s : MachineData) (F : BitVec 64) (r : Reg64) : RV → BitVec 64
   | .kept => reg s r
-  | .sav _ | .win _ => reg s r
+  | .sav _ | .win _ | .wsav _ _ | .via _ => reg s r
   | .wait j => BitVec.ofNat 64 (wordOf s.dmem (F + BitVec.ofNat 64 (slots.getD j 0)) 8)
   | .rel o => BitVec.ofNat 64 (wordOf s.dmem (F + BitVec.ofNat 64 o) 8)
 
@@ -67,7 +67,7 @@ structure JobAt [Host] (C : SiteC) (rt : Runtime) (S : Nat) (σ0 : RtState) (T :
   vtable : job.vtable = addrOf C.vt
   /-- The vtable's entry is the job's. -/
   entry : VtableSlotAt mE.dmem (addrOf C.vt) vtableCall job.entry
-  tasks : job.tasks = (reg s C.tk).toNat
+  tasks : job.tasks = (C.tkVal s F).toNat
   small : job.tasks < 2 ^ 62
   byte : ∀ q, J q → JobByte C σ0 T pool wp cell sc mE F Sd l σ s q
   reads : ∀ c q, ClaimOf T job.tasks c → R c q → J q ∨ CallGot q
@@ -318,7 +318,9 @@ theorem rel_core (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt 
     (apart_of (by have := hC.pos; omega) (by decide) fun q h1 h2 ↦ (hpb q (static_byte (.inr h2))).1 (hfrs h1))
     (apart_of (by decide) (by decide) fun q h1 h2 ↦ (hst2 q (.inr h2)).2 h1)
     (fun c hc ↦ (O.pub.guard c hc).of_agree fun i hi ↦ hfr _ (fw (hC.lslot c hc) hi)
-      (npr (hC.lslot c hc) (hC.cert.2.2.2.2.2.2 c (List.mem_append_left _ hc)) i hi))
+      (npr (hC.lslot c hc) (hC.cert.2.2.2.2.2.2 c (List.mem_append_left _ (List.mem_append_left _ hc))) i hi))
+    (fun c hc ↦ (O.pub.pslot c hc).2.of_agree fun i hi ↦ hfr _ (fw (O.pub.pslot c hc).1 hi)
+      (npr (O.pub.pslot c hc).1 (hC.cert.2.2.2.2.2.2 c (List.mem_append_right _ (hC.rd.1.2 c hc))) i hi))
     ⟨hP2w (by decide) (by decide) O.pub.lock, hP2w (by decide) (by decide) O.mutex,
         hP2w (by decide) (by decide) O.payload, hgw⟩).mono fun st6 Z ↦ ?_
   -- At the end.
@@ -452,8 +454,24 @@ theorem rel_core (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt 
       obtain ⟨h1, hw⟩ := O.pub.savs _ hp' c List.mem_cons_self
       refine hz.trans ?_
       show BitVec.ofNat 64 (wordOf st.data.dmem (F + BitVec.ofNat 64 c) 8) = reg s r
-      rw [(hw.of_agree fun i hi ↦ hfr _ (fw h1 hi) (npr h1 (hC.cert.2.2.2.2.2.2 c (List.mem_append_right _
-        (List.mem_flatMap.2 ⟨_, hp', List.mem_cons_self⟩))) i hi)).2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+      rw [(hw.of_agree fun i hi ↦ hfr _ (fw h1 hi) (npr h1 (hC.cert.2.2.2.2.2.2 c (List.mem_append_left _ (List.mem_append_right _
+        (List.mem_flatMap.2 ⟨_, hp', List.mem_cons_self⟩)))) i hi)).2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+    | via r' => exact hz.trans (hq.vias (r, r') (List.mem_filterMap.2 ⟨_, hp', rfl⟩))
+    | wsav c j =>
+      obtain ⟨h1, hw⟩ := O.pub.savs _ hp' c List.mem_cons_self
+      have hjl : j < C.slots.length := (hC.waits _ hp').1 j List.mem_cons_self
+      have hjc : C.slots.getD j 0 = c := of_decide_eq_true (hC.waits _ hp').2
+      have hc : c ∈ C.slots := by
+        rw [← hjc, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hjl]
+        exact List.getElem_mem hjl
+      refine hz.trans ((hq.waits r j (.inr ⟨c, hp'⟩)).trans ?_)
+      rw [hjc]
+      show BitVec.ofNat 64 (wordOf m.dmem (F + BitVec.ofNat 64 c) 8) = reg s r
+      rw [(hw.of_agree fun i hi ↦ by
+        have hin := fw (i := i) h1 hi
+        have hx := (P.frame hin).2
+        exact hkeep _ (fun hx ↦ (hpb _ (hpl hx)).1 (hfrs hin)) (by omega)
+          (npr h1 (hC.cert.2.2.2.2.2.2 c (List.mem_append_right _ hc)) i hi)).2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
     | win c =>
       have hw : (c, r) ∈ C.wrs := by
         obtain ⟨⟨a, b⟩, hx, h⟩ := List.any_eq_true.1 (hC.cert.2.2.2.2.2.1 _ hp' c List.mem_cons_self)
@@ -465,16 +483,20 @@ theorem rel_core (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt 
       show BitVec.ofNat 64 (wordOf st.data.dmem (F + BitVec.ofNat 64 c) 8) = reg s r
       rw [((hq.wins _ hw).of_agree fun i hi ↦ (hfm _ (fw h1 hi)).1).2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
     | wait j =>
-      refine hz.trans ((hq.waits r j hp').trans (congrArg _ (wordOf_congr fun i hi ↦ ?_)))
-      have hjl : j < C.slots.length := hC.waits _ hp' j List.mem_cons_self
+      refine hz.trans ((hq.waits r j (.inl hp')).trans (congrArg _ (wordOf_congr fun i hi ↦ ?_)))
+      have hjl : j < C.slots.length := (hC.waits _ hp').1 j List.mem_cons_self
       have hc : C.slots.getD j 0 ∈ C.slots := by
         rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hjl]
         exact List.getElem_mem hjl
+      have hws : C.slots.getD j 0 ∉ C.wslots := fun hx ↦ by
+        have h : (!C.wslots.contains (C.slots.getD j 0)) = true := (hC.waits _ hp').2
+        rw [List.contains_iff_mem.2 hx] at h
+        cases h
       have hin := fw (i := i) (hC.slots _ hc) hi
       have hx := (P.frame hin).2
       rw [hkeep _ (fun hx ↦ (hpb _ (hpl hx)).1 (hfrs hin)) (by omega)
-        (npr (hC.slots _ hc) (fun x hx ↦ (hC.frW _ (hC.cert.2.2.2.1 x hx)).2 _ hc) i hi)]
-      exact wfr (hC.slots _ hc) (fun x hx ↦ (hC.frW x hx).2 _ hc) i hi
+        (npr (hC.slots _ hc) (fun x hx ↦ ((hC.frW _ (hC.cert.2.2.2.1 x hx)).2 _ hc).resolve_left hws) i hi)]
+      exact wfr (hC.slots _ hc) (fun x hx ↦ ((hC.frW x hx).2 _ hc).resolve_left hws) i hi
     | rel c =>
       obtain ⟨h1, h2⟩ := hC.relW _ hp' c List.mem_cons_self
       refine hz.trans ?_

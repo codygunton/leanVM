@@ -31,6 +31,16 @@ def ghosts [LocalArea] (m0 : MachineData) (vs : List (BitVec 64)) (j : Nat) : Bi
 /-- The frame's region. -/
 abbrev frameReg [LocalArea] (m0 : MachineData) : BitVec 64 × Nat := (frameBase m0, frameSize)
 
+/-- The region `r` with the number `n` is apart from the regions `rs`, whose numbers start at `m`, but for two that are only read. -/
+def sepFrom (ro : List Nat) (n : Nat) (r : BitVec 64 × Nat) : Nat → List (BitVec 64 × Nat) → Prop
+  | _, [] => True
+  | m, r' :: rs => ((ro.contains n && ro.contains m) = true ∨ Apart r.1 r.2 r'.1 r'.2) ∧ sepFrom ro n r (m + 1) rs
+
+/-- **The regions `rs` are pairwise apart, but for two that are only read** (`ro` has their numbers): the linker may give two constants the same bytes. The first region has the number `n`. -/
+def SepRo (ro : List Nat) : Nat → List (BitVec 64 × Nat) → Prop
+  | _, [] => True
+  | n, r :: rs => sepFrom ro n r (n + 1) rs ∧ SepRo ro (n + 1) rs
+
 /-- **What a template asks of a region that is not the frame**: data memory off the stack. -/
 structure Seen (S : Nat) (m0 : MachineData) (d : DataMem) (r : BitVec 64 × Nat) : Prop where
   pos : 0 < r.2
@@ -44,6 +54,35 @@ def ByteWord (d : DataMem) (a : BitVec 64) (n : Nat) (v : BitVec 64) : Prop := �
 end
 
 public section
+
+theorem sepFrom_at {ro : List Nat} {n : Nat} {r r' : BitVec 64 × Nat} : ∀ {rs : List (BitVec 64 × Nat)} {m j : Nat}, sepFrom ro n r m rs → rs[j]? = some r' →
+    (ro.contains n && ro.contains (m + j)) = true ∨ Apart r.1 r.2 r'.1 r'.2
+  | _ :: _, _, 0, h, e => by obtain rfl := Option.some.inj e; exact h.1
+  | _ :: _, m, j + 1, h, e => by
+    have := sepFrom_at h.2 (j := j) e
+    rwa [show m + 1 + j = m + (j + 1) by omega] at this
+
+theorem SepRo.at {ro : List Nat} {r r' : BitVec 64 × Nat} : ∀ {rs : List (BitVec 64 × Nat)} {n i j : Nat}, SepRo ro n rs → i < j → rs[i]? = some r → rs[j]? = some r' →
+    (ro.contains (n + i) && ro.contains (n + j)) = true ∨ Apart r.1 r.2 r'.1 r'.2
+  | _ :: _, n, 0, j + 1, h, _, e, e' => by
+    obtain rfl := Option.some.inj e
+    have := sepFrom_at h.1 (j := j) e'
+    rwa [show n + 1 + j = n + (j + 1) by omega] at this
+  | _ :: _, n, i + 1, j + 1, h, hl, e, e' => by
+    have := SepRo.at h.2 (i := i) (j := j) (by omega) e e'
+    rwa [show n + 1 + j = n + (j + 1) by omega, show n + 1 + i = n + (i + 1) by omega] at this
+
+/-- Regions that are all apart. -/
+theorem SepRo.of {ro : List Nat} : ∀ {rs : List (BitVec 64 × Nat)} {n : Nat}, (rs.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) → SepRo ro n rs
+  | [], _, _ => trivial
+  | r :: rs, n, h => by
+    obtain ⟨h1, h2⟩ := List.pairwise_cons.mp h
+    refine ⟨?_, SepRo.of h2⟩
+    have key : ∀ (l : List (BitVec 64 × Nat)) (m : Nat), (∀ r' ∈ l, Apart r.1 r.2 r'.1 r'.2) → sepFrom ro n r m l := fun l ↦ by
+      induction l with
+      | nil => exact fun _ _ ↦ trivial
+      | cons x l ih => exact fun m hl ↦ ⟨.inr (hl x (.head _)), ih _ fun r' hr ↦ hl r' (.tail _ hr)⟩
+    exact key rs _ h1
 
 theorem ghosts_17 [LocalArea] (m0 : MachineData) (vs : List (BitVec 64)) : ghosts m0 vs 17 = frameBase m0 := rfl
 
@@ -121,19 +160,37 @@ include H
 
 /-- **The environment of a template is well formed**: its regions are the frame and `rs`. -/
 theorem tmpl_wf (h : KeptAt rt S σ T pool wp tb cell sc f blocks W m0 σ' lines' own st.data) (hrs : A.regions g = frameReg m0 :: rs) (hr : ∀ r ∈ rs, Seen S m0 st.data.dmem r)
-    (hp : rs.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) : (A.envAt k g st.data).WFRo := by
-  refine wf_of (fun r hr' ↦ ?_) ?_
-  · rw [hrs] at hr'
+    (hp : SepRo A.ro 1 rs) : (A.envAt k g st.data).WFRo := by
+  have h1 : ∀ r ∈ A.regions g, Mapped st.data.dmem r.1 r.2 ∧ NoWrap r.1 r.2 := fun r hr' ↦ by
+    rw [hrs] at hr'
     rcases List.mem_cons.mp hr' with rfl | hr'
     · exact ⟨frameReg_map H h, frameReg_wrap H⟩
     · exact ⟨(hr r hr').map, (hr r hr').noWrap⟩
-  · rw [hrs]
-    exact List.pairwise_cons.mpr ⟨fun r hr' ↦ frameReg_apart H (hr r hr'), hp⟩
+  -- Two regions of which the first is written.
+  have key : ∀ {i j : Nat} {r r' : BitVec 64 × Nat}, i < j → i ∉ A.ro ∨ j ∉ A.ro → (A.regions g)[i]? = some r → (A.regions g)[j]? = some r' → Apart r.1 r.2 r'.1 r'.2 := fun {i j r r'} hl hn e e' ↦ by
+    rw [hrs] at e e'
+    obtain ⟨j, rfl⟩ : ∃ j', j = j' + 1 := ⟨j - 1, by omega⟩
+    cases i with
+    | zero =>
+      obtain rfl := Option.some.inj e
+      exact frameReg_apart H (hr r' (List.mem_of_getElem? e'))
+    | succ i =>
+      refine (hp.at (by omega) e e').resolve_left fun hc ↦ ?_
+      simp only [Bool.and_eq_true, List.contains_iff_mem, Nat.add_comm 1] at hc
+      exact hn.elim (· hc.1) (· hc.2)
+  exact {
+    noWrap := fun r b n hb ↦ (h1 _ (List.mem_of_getElem? hb)).2
+    mapped := fun r b n hb ↦ (h1 _ (List.mem_of_getElem? hb)).1
+    disjointOf := fun r r' b b' n n' hro hne hb hb' ↦ by
+      rcases Nat.lt_trichotomy r r' with hl | hl | hl
+      · exact key hl (.inl hro) hb hb'
+      · exact absurd hl hne
+      · exact (key hl (.inr hro) hb' hb).symm }
 
 /-- **A walk from a template with the frame and the regions `rs`.** -/
 theorem tmpl_walk (h : KeptAt rt S σ T pool wp tb cell sc f blocks W m0 σ' lines' own st.data) {code : List Directive} (hpl : Placed code k) {jt : List (Nat × Nat)} {cuts : List Nat}
     {lv : List Leaf} (hw : run code jt cuts A.i A.S = some lv) (hrs : A.regions g = frameReg m0 :: rs) (hr : ∀ r ∈ rs, Seen S m0 st.data.dmem r)
-    (hp : rs.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) (hpc : st.pc = Host.addrOf (k + A.i)) (hregs : ∀ p ∈ A.regs, reg st.data p.1 = p.2.eval (A.envAt k g st.data))
+    (hp : SepRo A.ro 1 rs) (hpc : st.pc = Host.addrOf (k + A.i)) (hregs : ∀ p ∈ A.regs, reg st.data p.1 = p.2.eval (A.envAt k g st.data))
     (hwords : ∀ w ∈ A.words, ByteWord st.data.dmem ((A.envAt k g st.data).base w.r + BitVec.ofNat 64 w.off) w.n (w.v.eval (A.envAt k g st.data)))
     (hlab : ∀ p ∈ A.labels, (A.envAt k g st.data).base p.2 = (Kraken.Labels.label! p.1).toBitVec)
     (hal : ∀ p ∈ A.aliases, p.1.eval (A.envAt k g st.data) = (A.envAt k g st.data).base p.2.1 + BitVec.ofInt 64 p.2.2)
@@ -146,7 +203,7 @@ theorem tmpl_walk (h : KeptAt rt S σ T pool wp tb cell sc f blocks W m0 σ' lin
 
 /-- **What a cut keeps at a leaf of such a walk** that writes the ranges `lim`: in the frame, and in regions that lie in `rw` or in held blocks. RSP is at offset `o` of region `0`, `f'` below the entry's. -/
 theorem tmpl_leaf (h : KeptAt rt S σ T pool wp tb cell sc (depth m0) blocks W m0 σ' lines' own st.data) (hrs : A.regions g = frameReg m0 :: rs)
-    (hr : ∀ r ∈ rs, Seen S m0 st.data.dmem r) (hp : rs.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) {lf : Leaf} (hl : lf.Holds (A.envAt k g st.data) k st') {o : Nat}
+    (hr : ∀ r ∈ rs, Seen S m0 st.data.dmem r) (hp : SepRo A.ro 1 rs) {lf : Leaf} (hl : lf.Holds (A.envAt k g st.data) k st') {o : Nat}
     (hsp : lf.S.reg .rsp = some (.ptr 0 (o : Int))) (ho : o + f' = depth m0 + 8) {lim : List (Nat × Nat × Nat)} (hw : writesWithin lf.S lim = true)
     (hlim : ∀ p ∈ lim, (p.1 = 0 ∧ p.2.2 ≤ frameSize) ∨ (p.1 ≠ 0 ∧ ∀ b n, (A.regions g)[p.1]? = some (b, n) → p.2.2 ≤ n ∧ ∀ q, InRange b n q → InRegions rw q ∨ InRegions own q)) :
     KeptAt rt S σ T pool wp tb cell sc f' blocks W m0 σ' lines' own st'.data ∧ FrSame m0 (frOf lim) st.data.dmem st'.data.dmem ∧

@@ -97,7 +97,7 @@ theorem selected_kept (hl : ListPlaced) {σ : RtState} {T : Nat} {pool wp cell :
     (hmore : RowsMore S σ T pool wp sc N n ps m)
     (ht : UsizeAt m.dmem (reg m .rdx) 0 ∨ UsizeAt m.dmem (reg m .rdx) 1) :
     Eventually (step1 Host.exe) (fun st => (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
-      RowsPost rt S σ T pool wp cell sc N start n lane ps m st.data) ∨ ProverX64V3Clmul.Runtime.AllocAbort st ∨ LibAbort st)
+      RowsPost rt S σ T pool wp cell sc N start n lane ps m st.data) ∨ ProverX64V3Clmul.Runtime.MemoryAbort st)
       ⟨m, Kraken.label! rowsLabel⟩ :=
   (selected_kept_off hl hp hR hbc hS hSw hpre hmore ht).mono fun _ h => h.imp_left fun h => ⟨h.1, h.2.1, h.2.2.rows⟩
 
