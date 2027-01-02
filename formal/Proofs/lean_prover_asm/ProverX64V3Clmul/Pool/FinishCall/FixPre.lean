@@ -38,6 +38,7 @@ omit [Host] in
 /-- What the fixups write: the counts that they add to. -/
 def FixWrites (q : BitVec 64) : Prop := ∃ k < F.L, segReg F.fx k q
 
+omit [Host] in
 /-- **What the fixups' pass needs at `L567`** besides `FinPre`. INPUT facts, not a proved real entry; NO THEOREM ON THIS BASE STATES ANY OF THEM.
 Where each is expected from:
 - `wIt`: the frame's word at `64` is `IN_TASK`'s address. No supplier on this base; expected from `run`'s code before `L567`, which stores
@@ -55,7 +56,7 @@ Where each is expected from:
 - `pool`: with two threads or more, none of them is a static that a dispatch reads, a `WORKER_ID` or a started worker's record either. The same;
 - `vt`, `vtNw`, `vtOff`: the fixups' vtable's `call` slot holds the trampoline, and is off all of these and off what the passes write. No supplier
   on this base; expected from the link. -/
-structure FixPre (sb : BitVec 64 → Prop) : Prop where
+structure FixPre [Kraken.Labels] (sb : BitVec 64 → Prop) : Prop where
   wIt : WordAt F.d (F.R + BitVec.ofNat 64 64) 8 F.it.toNat
   outLow : F.base.toNat + 584 * F.L < 2 ^ 64
   segs : ∀ k < F.L, ∃ s fp ctrl t cp nch addr, SegFixupsAt F.d (F.base + BitVec.ofNat 64 (584 * k)) s fp ctrl t cp nch addr (F.fx k) ∧

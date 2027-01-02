@@ -29,6 +29,7 @@ omit [Host] in
 /-- What the count pass writes: each pc's counts, the run's and the segments'. -/
 def CntW (q : BitVec 64) : Prop := ∃ j < F.P, slotReg F.tot F.seg F.L j q
 
+omit [Host] in
 /-- **What the count pass needs at `L567`** besides `FinPre` and `FixPre`; `rs` is the address of the run's state, whose counts' `Vec` it reads. INPUT
 facts, not a proved real entry; NO THEOREM ON THIS BASE STATES ANY OF THEM, but `seg`, which is no fact about the machine. Where each is expected from:
 - `wRs`: the frame's word at `120` is `rs`. No supplier on this base; expected from `run`'s code before `L567`, which stores it;
@@ -43,7 +44,7 @@ facts, not a proved real entry; NO THEOREM ON THIS BASE STATES ANY OF THEM, but 
 - `cntPool`: with two threads or more, none is a static that a dispatch reads, a `WORKER_ID` or a started worker's record either. The same;
 - `vt`, `vtNw`, `vtOff`: the count pass's vtable's `call` slot holds the trampoline, and is off all of these and off what the passes write. No supplier
   on this base; expected from the link. -/
-structure CntPre (rs : BitVec 64) : Prop where
+structure CntPre [Kraken.Labels] (rs : BitVec 64) : Prop where
   wRs : WordAt F.d (F.R + BitVec.ofNat 64 120) 8 rs.toNat
   rsTot : WordAt F.d (rs + 32#64) 8 F.tot.toNat
   rsP : WordAt F.d (rs + 40#64) 8 F.P

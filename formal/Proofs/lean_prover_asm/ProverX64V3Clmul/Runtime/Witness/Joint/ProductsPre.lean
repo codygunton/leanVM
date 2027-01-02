@@ -78,6 +78,7 @@ def rtProd : Runtime where
 def mProd [Host] [End] (G C : Label → Nat) : MachineData where
   regs := { rsp := 0x20100008, rdi := 0x20001000, rsi := 0x20002000, rdx := 0x20003000 }
   dmem := dT G C esP
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 /-- The read-only objects that `ProductsPre` names, as parts of the image. -/
 def partsP : List (Label × Nat × Nat) :=

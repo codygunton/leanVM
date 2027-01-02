@@ -63,6 +63,7 @@ def argsBind : Bind.Args := ⟨0x20005000, 0x20006000, 0x20004000, 0x20004100, 0
 def mBind : MachineData where
   regs := { rsp := 0x40000008, rdi := 0x20005000, rsi := 0x20006000, rdx := 0x20004000, rcx := 0x20004100, r8 := 0x20004200 }
   dmem := dP
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem atBind : AtP mBind := ⟨rfl, rfl⟩
 

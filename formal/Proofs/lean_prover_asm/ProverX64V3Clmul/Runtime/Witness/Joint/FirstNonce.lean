@@ -38,6 +38,7 @@ from `0` to `64`, the mask `0xf`. -/
 def mN : MachineData where
   regs := { rsp := 0x40000008, rdi := 0x20000000, rsi := 0, rdx := 0, rcx := 64, r8 := 0xf }
   dmem := dN
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem stackN_eq : rspOf mN - BitVec.ofNat 64 firstNonceStack = BitVec.ofNat 64 (0x40000008 - 2680) := by decide
 

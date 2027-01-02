@@ -162,7 +162,7 @@ clear, its callees' needs (`CalleesPre`, the read-only data `recTables`); the ar
 apart, off the stack, none of the runtime's; the scratches none of them and none of the read-only
 data; the pool's memory and the statics a dispatch reads apart from the stack, the scratches, the
 regions and the blocks (`SharedApart`). -/
-def RecPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
+def RecPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp tb cell : BitVec 64) (sc : Scratches) (a : RecArgs) (m : MachineData) :
     Prop :=
   RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧

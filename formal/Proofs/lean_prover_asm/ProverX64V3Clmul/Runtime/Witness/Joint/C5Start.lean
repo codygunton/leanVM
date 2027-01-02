@@ -67,6 +67,7 @@ variable [Host] [End] {G C : Label → Nat}
 def mL (G C : Label → Nat) : MachineData where
   regs := { rsp := 0x20100000, rbp := 0x20002F48 }
   dmem := storeAll (dT G C esC) esL
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 omit [Host] [End] in
 theorem esL_len : ∀ e ∈ esL, e.2.2.length = e.2.1 := fun e he => by

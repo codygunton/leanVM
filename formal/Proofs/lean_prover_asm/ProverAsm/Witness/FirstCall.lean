@@ -142,6 +142,7 @@ def dX (G C : Label → Nat) : DataMem := writeBytes ∅ 0#64 (bytX G C) 0x40001
 def mX (G C : Label → Nat) : MachineData where
   regs := { rsp := 0x40000008, rdi := 0x28000000, rsi := 0x28000300 }
   dmem := dX G C
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 /-- The stack of the call. -/
 abbrev stackX : Nat := 0x20000

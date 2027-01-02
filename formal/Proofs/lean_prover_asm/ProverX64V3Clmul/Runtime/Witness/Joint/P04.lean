@@ -99,6 +99,7 @@ end
 def mPow [End] : MachineData where
   regs := { rsp := 0x20100000, rdi := 8 }
   dmem := dT slotOf (startOf cellsAt) [(0x201000A0#64, 8, w 1)]
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem data_pow : Data [(0x201000A0#64, 8, w 1)] := ⟨by simp [w, NativeRustc.length_wordBytes], by decide, by simp⟩
 
@@ -127,6 +128,7 @@ def esPad : List Ent := [(0x20002000#64, 8, w 5), (0x20100540#64, 8, w 0x2000200
 def mPad [End] : MachineData where
   regs := { rsp := 0x20100000, rbx := 1, r14 := 0x20100890, r15 := 0, rbp := UInt64.ofBitVec (addrOf "memset") }
   dmem := dT slotOf (startOf cellsAt) esPad
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem data_pad : Data esPad := ⟨by simp [esPad, w, NativeRustc.length_wordBytes], by unfold esPad; decide, by unfold esPad; simp⟩
 
@@ -157,6 +159,7 @@ theorem p04_padding_joint : ∃ (k : Nat) (σ : RtState) (m : MachineData), Plac
 def mCpy [End] : MachineData where
   regs := { rsp := 0x20100000, rdi := 0x20002000, rsi := 0x20003000, rdx := 296 }
   dmem := dT slotOf (startOf cellsAt) []
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 /-- **P.04 (memory), `memcpy`, on the joint host.** -/
 theorem p04_copy_joint : ∃ (k : Nat) (σ : RtState) (m : MachineData), Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧
@@ -177,6 +180,7 @@ theorem p04_copy_joint : ∃ (k : Nat) (σ : RtState) (m : MachineData), Placed 
 def mFree [End] : MachineData where
   regs := { rsp := 0x20100000, rdi := 0x100004D0, r12 := UInt64.ofBitVec (addrOf "free") }
   dmem := dT slotOf (startOf cellsAt) []
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 /-- **P.04 (memory), `free`, on the joint host.** -/
 theorem p04_free_joint : ∃ (k : Nat) (σ : RtState) (m : MachineData), Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧

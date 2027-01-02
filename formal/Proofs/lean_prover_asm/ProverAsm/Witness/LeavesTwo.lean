@@ -94,6 +94,7 @@ def dL (G C : Label → Nat) (i : Nat) : DataMem := storeAll (dT G C esL) [(cell
 def mL (G C : Label → Nat) (i : Nat) : MachineData where
   regs := { rdi := 0x20010000, rsi := ⟨BitVec.ofNat 64 i⟩, rdx := ⟨BitVec.ofNat 64 (i + 1)⟩, rsp := ⟨BitVec.ofNat 64 (0x24000008 + 0x2000000 * i)⟩ }
   dmem := dL G C i
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 end
 

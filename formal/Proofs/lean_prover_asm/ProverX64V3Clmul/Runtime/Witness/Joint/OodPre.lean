@@ -48,6 +48,7 @@ def frO : List (BitVec 64 × Nat) :=
 def mOod [Host] [End] (G C : Label → Nat) : MachineData where
   regs := { rsp := 0x20100000, r14 := 8 }
   dmem := dT G C esO
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 end
 

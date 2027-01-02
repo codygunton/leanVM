@@ -319,7 +319,7 @@ theorem ser_alloc (hp : Placed code k) (G : ρ.Heap rt Sc) (hpre : PackSerPre rt
     {R : MachineState → Prop}
     (cont : ∀ σ1 st, SerAt k 14 rt S σ m0 σ1 st → reg st.data .r12 = BitVec.ofNat 64 r.length →
       reg st.data .r13 = reg m0 .rsi →
-      (reg st.data .rax = 0 ∧ Host.refuses ∨ σ1.live = (reg st.data .rax, 24 * 2 ^ r.length) :: σ.live ∧
+      (reg st.data .rax = 0 ∧ Host.refuses ∨ reg st.data .rax ≠ 0 ∧ σ1.live = (reg st.data .rax, 24 * 2 ^ r.length) :: σ.live ∧
         ∀ i < 24 * 2 ^ r.length, Born σ m0 (reg st.data .rax + BitVec.ofNat 64 i)) →
       Eventually ρ.tr R st) :
     Eventually ρ.tr R ⟨m0, Host.addrOf (k + 0)⟩ := by

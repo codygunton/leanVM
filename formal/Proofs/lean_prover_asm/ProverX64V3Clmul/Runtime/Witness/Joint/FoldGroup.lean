@@ -58,6 +58,7 @@ variable [End]
 def mFold (ws : List E) (cs : List K) : MachineData where
   regs := { rsp := 0x20100008, rdi := 0x20002000, rsi := 0x20020000, rdx := 256, rcx := 64, r8 := 0x20003000, r9 := 0 }
   dmem := dT slotOf (startOf cellsAt) (esFold ws cs)
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem mFold_stack (ws : List E) (cs : List K) {S : Nat} (hS : S ≤ 65536) : StackAt (mFold ws cs) S 0x200F0008 0x20100008 := ⟨rfl, by omega, by decide, by decide⟩
 

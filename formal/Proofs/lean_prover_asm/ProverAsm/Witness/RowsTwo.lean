@@ -172,6 +172,7 @@ def cR (G C : Label → Nat) (S : Nat) : Call where
 def mR (G C : Label → Nat) : MachineData where
   regs := { rsp := 0x200FFDB0, rbp := 7, r12 := 2, r13 := 4, r14 := .ofBitVec itT, r15 := 4 }
   dmem := dR G C
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 end
 
