@@ -36,7 +36,7 @@ theorem callFrame_slots (h : CallFrame PR b x σ program bl st) :
 /-- **The output's buffer at the call of `cpu::prove`.** -/
 public theorem CallKnown.buffer (h : CallKnown b tb off x R M t σ program bl st) (hq : InRange b.buf b.cap q) :
     ¬ σ.own q ∧ ¬ callMine b.S st.data q ∧ ¬ callMem tb M t st.data.dmem q ∧ ∀ c ∈ σ.live, InRange c.1 c.2 q → ¬ Meets (callMem tb M t st.data.dmem) c := by
-  obtain ⟨-, -, -, -, σ', m1, m, L, d, Z, hM, hup, hnew, hfr⟩ := h
+  obtain ⟨-, -, -, -, σ', m1, m, L, d, Z, hM, hup, hnew, -, hfr⟩ := h
   have hslot := callFrame_slots hfr
   obtain ⟨_, _, _, -, -, -, -, -, -, -, -, -, -, hnow, -⟩ := hfr
   have hcap : b.cap ≠ 0 := fun h0 ↦ by rw [h0] at hq; exact Nat.not_lt_zero _ hq

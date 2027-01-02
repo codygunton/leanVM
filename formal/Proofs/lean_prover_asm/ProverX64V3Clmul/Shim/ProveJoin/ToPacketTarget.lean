@@ -91,19 +91,20 @@ structure AtBuildEnd (k : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
 variable {b : ProverX64V3Clmul.Shim.Ctx} {H M : BitVec 64 → Prop} {σ : RtState} {tb cell : BitVec 64} {tlsOff cd So Sw : Nat} {a : BuildArgs} {x : ProverAsm.Statement.Input}
   {hold : List (BitVec 64 × Nat)} {ex : Execution x.prog} {W : LeanVM.Prover.Witness}
 
-/-- **What stays over the build**, from the start `m` with the runtime at `σ`, the ready state's memory `M` and the arguments `a`, to its end `m'`: where the kept memory comes from (`RetainedAt`), what is as at the start (`StaysAt`), and the frame is the same. `freed`: the blocks that the trace's drop hands back next. -/
+/-- **What stays over the build**, from the start `m` with the runtime at `σ`, the ready state's memory `M` and the arguments `a`, to its end `m'`: where the kept memory comes from (`RetainedAt`), what is as at the start (`StaysAt`), and the frame is the same. `freed`: the blocks that the trace's drop hands back next; `pool`: a count and a pool that were there at the start are those of the end (`PoolFrom`). -/
 structure KeptTo (S : Nat) (σ : RtState) (M : BitVec 64 → Prop) (tb : BitVec 64) (tlsOff : Nat) (a : BuildArgs) (m : MachineData) (σ' : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (m' : MachineData) : Prop where
   retained : RetainedAt σ M m σ' tb tlsOff T pool wp sc m'
   stays : StaysAt S σ M tb (buildFreed a m) m σ' T pool wp sc m'
   rsp : rspOf m' = rspOf m
   freed : ∀ b ∈ traceBlocks m'.dmem (frameAt m' 536), b ∈ buildFreed a m
+  pool : PoolFrom σ m.dmem σ' T pool wp
 
 /-- **The packet at the end of the build has what the commitment needs.** -/
 theorem RetainedCut.atBuildEnd {rt : Runtime} {S : Nat} {pi : BitVec 64} {m cut : MachineData} {stop : MachineState} {Rp : ReplayFacts x.prog x.input ex}
     (h : RetainedCut rt S cd σ M tb tlsOff x pi hold a m cut stop) (hpc : stop.pc = Host.addrOf (cd + 2656)) (F : Entry rt S σ tb tlsOff x pi ex.memory Rp.steps hold a m)
     (R : BuildRest S σ tb tlsOff a m) (h8 : 8 ≤ S) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8)) (hW : witness? x.prog x.input ex = some W) :
     ∃ σ' T pool wp sc msg p len, AtBuildEnd cd rt S σ' T pool wp tb tlsOff sc msg x W p len pi stop ∧ KeptTo S σ M tb tlsOff a m σ' T pool wp sc stop.data := by
-  obtain ⟨σb, T, pool, wp, sc, chunk, w, h1, h2, h3, hfr, P, -, -, hlend, hreg, Kp, hf, hst, -⟩ := h
+  obtain ⟨σb, T, pool, wp, sc, chunk, w, h1, h2, h3, hfr, P, -, -, hlend, hreg, Kp, hf, hst, hpf, -⟩ := h
   have hL := P.late Kp F R h8 ⟨chunk, h1, h2⟩ hf
   obtain ⟨hs, hle, hmu, hmem, hrows⟩ := F.rows.reference F.layout Rp.replay hW h1 h2
   unfold PacketAt at P
@@ -119,7 +120,7 @@ theorem RetainedCut.atBuildEnd {rt : Runtime} {S : Nat} {pi : BitVec 64} {m cut 
     exact (hslots (frameAt m 136, 8, (reg m .r13).toNat) (by simp [proveBuildLoc])).2
   refine ⟨σb, T, pool, wp, sc, w.q.toList, _, _, ⟨hpc, htb, hoff, hT, hP,
     ⟨hL.state.commitPre (R.image.callImage F.runtime.1 h8 F.frame.top) hw, hL.start, ⟨_, _, _, h3⟩, hreg, hlend, hlate, by rw [hmsg]; exact hp0, hL.state.sizes⟩,
-    hL.image, hlog.trans hmu, hrate, ?_, by rw [Array.length_toList]; exact hle, fun i hi => ?_⟩, Kp, hst, hrsp, fun b hb => List.mem_append_right _ (hfr ▸ hb)⟩
+    hL.image, hlog.trans hmu, hrate, ?_, by rw [Array.length_toList]; exact hle, fun i hi => ?_⟩, Kp, hst, hrsp, fun b hb => List.mem_append_right _ (hfr ▸ hb), hpf⟩
   · rw [hsizes, hmem, hrows]
     rfl
   · rw [hs]

@@ -3,6 +3,7 @@ import ProverAsm.Contract.Prove.Handoff.RetainedNamed
 import ProverX64V3Clmul.Runtime.FirstArrival
 import ProverX64V3Clmul.Shim.ExecuteJoin.FirstReturn
 import ProverX64V3Clmul.Execute.ExecOnce.CallBuffer
+import ProverX64V3Clmul.Execute.ExecOnce.CallPool
 import ProverX64V3Clmul.Execute.ExecOnce.PublicationEnds
 import ProverAsm.Contract.Prove.Handoff.BufferBuild
 import ProverAsm.Heavy
@@ -12,7 +13,8 @@ import ProverAsm.Heavy
 
 - **`start_to_buildEnd`**: an execution of a legal call that is at the start of the build (118) inside the call, with a pool that is ready or with one thread, comes to the end of the build (2656), or to a named stop of the build (`FrontEnd.build`);
 - **`BuildEntry.buffer`**: at the end of the build the caller's buffer is as at the entry, and no stage from there on writes it.
-- **`packetReturn_of_open`**: `PacketReturn`, that is C5.08, from the three pieces that have no proof (`PacketOpen`). With `buildEnd_to_packet` nothing else is open.
+- **`BuildEntry.pool`**: there the count of the threads and the pool, once set at the entry, are those of the entry;
+- **`packetReturn_of_open`**: `PacketReturn`, that is C5.08, from the two pieces that have no proof (`PacketOpen`). With `buildEnd_to_packet` nothing else is open.
 
 The runs are taken at the host with data at the return address of the call (`exitOf`), as in `EachCommitTarget.lean`. The execution there is `r` up to the place where it leaves the call, and it stands still from there on (`haltAt`).
 -/
@@ -153,16 +155,35 @@ theorem BuildEntry.buffer {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Stateme
   obtain ⟨e1, e2⟩ := untouched_build h1 h2 h3 hmap c1 c2 c3 c4 (fun p hp ↦ .inl (.inr hp)) F.frame F.stackOffLive (Nat.le_add_left _ _) F.runtime.1.1 hK.retained hK.stays hK.rsp fun b hb ↦ ⟨hK.freed b hb, hbs b hb⟩
   exact ⟨e1.trans (hsame q hq), e2⟩
 
+/-- **The pool at the end of the build** (`built`), from its start at `st`, against Prove's entry. -/
+theorem BuildEntry.pool {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R M M' : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {tb cell : BitVec 64} {off cd : Nat} {ex : Execution x.prog} {σ : RtState} {a : BuildArgs} {st : MachineState}
+    (h : BuildEntry b x R M t tb off cd ex σ M' a st) (I : LegalCall b x R tb cell off M t) {σ' : RtState} {T : Nat} {pool wp : BitVec 64} {sc : Scratches} {built : MachineState}
+    (hr : PoolReady σ' T pool wp (tb + addrOf workerIdDtpoffLabel) sc built.data.dmem) (hp : PoolFrom σ st.data.dmem σ' T pool wp) :
+    (∀ T0, TopologyAt T0 b.m0.dmem → T = T0) ∧ (¬ PoolUninit b.m0.dmem → SameThreads b.σ₀ σ') ∧
+      (T = 1 ∨ 2 ≤ T ∧ PoolAt pool wp T built.data.dmem ∧ (PoolUninit b.m0.dmem → ∀ i, 0 < i → i < T → b.σ₀.tls i = 0 ∧ σ'.tls i ≠ 0) ∧ (¬ PoolUninit b.m0.dmem → PoolAt pool wp T b.m0.dmem)) := by
+  obtain ⟨_, _, _, _, _, _, _, -, -, -, -, hC, -, _, _, _, _, _, _, _, hfrom⟩ := h
+  have hp := hC.pool hfrom.args I.ready.toReadyState hp
+  refine ⟨hp.1, fun hu ↦ (hp.2 hu).1, ?_⟩
+  obtain ⟨_, _, -, -, -, -, h1⟩ := id hr.1.1
+  by_cases h2 : 2 ≤ T
+  swap
+  · exact .inl (by omega)
+  refine .inr ⟨h2, (hr.1.2.1 h2).pool, fun hu i h0 hi ↦ ⟨?_, (hr.2.2.2.1 h2).2.1 i h0 hi⟩, fun hu ↦ ?_⟩
+  all_goals rcases I.ready.pool with hc | ⟨T', p', wp', sc', -, -, hw, -, -⟩
+  · exact hc.threads i h0
+  · obtain rfl := hp.1 _ hw.1.1
+    exact absurd hu (PoolWords.of_ready hw h2).not_uninit
+  · exact absurd hc.once hu
+  · obtain rfl := hp.1 _ hw.1.1
+    obtain ⟨rfl, rfl⟩ := ((hp.2 hu).2 h2).eq hw h2
+    exact (hw.1.2.1 h2).pool
+
 /-- **The place `s` of `r` is the start of the build (118)**, inside the call, with the facts of `BuildEntry`. They are at the host with data at the return address. -/
 def StartPlace (c : PacketCall) (r : Nat → MachineState) (s : Nat) (σ : RtState) (M : BitVec 64 → Prop) (a : BuildArgs) : Prop :=
   NotLeft r s ∧ @BuildEntry (exitOf c.b) c.b c.x c.R c.M c.t c.tb c.off c.cd c.ex σ M a (r s)
 
-/-- The end of the build at a place of `r`, with its names in being; the caller's buffer there is as at the entry, and no stage from there on writes it. -/
+/-- The end of the build at a place of `r`, with its names in being; the caller's buffer there is as at the entry, and no stage from there on writes it; and the pool there is that of the entry, if it had one (`PoolOf`). -/
 def EndPlace (c : PacketCall) (r : Nat → MachineState) (b : Nat) : Prop :=
-  ∃ σ T pool wp sc msg p len w, AtBuildEnd c.cd c.b.rt (execStack c.b + 8) σ T pool wp c.tb c.off sc msg c.x c.W p len w (r b) ∧ BufferKept c σ T pool wp sc (r b).data
-
-/-- **The end of the build with the pool against the entry**: one choice of the names for all. -/
-def EndPool (c : PacketCall) (r : Nat → MachineState) (b : Nat) : Prop :=
   ∃ σ T pool wp sc msg p len w, AtBuildEnd c.cd c.b.rt (execStack c.b + 8) σ T pool wp c.tb c.off sc msg c.x c.W p len w (r b) ∧ BufferKept c σ T pool wp sc (r b).data ∧ PoolOf c σ T pool wp (r b)
 
 /-- **`r` up to the place where it leaves the call**, and it stands still from there on. -/
@@ -181,14 +202,12 @@ def FrontWay (c : PacketCall) (kp : Nat) (e : BitVec 64) (u : Nat → MachineSta
 
 - `front`: if `r` comes to no start of the build, then it has an end before it (`FrontWay`: a return of Prove, a failed allocation or a stop of a setup at its place, or random bytes that are asked for again for ever), and from this it must have a named end. A refused request and one with no answer are named already (`random_end`). Here are the causes of a failed `start` and of a failed `execute_with`, and the names of the calls of
   `layout_of`;
-- `cold`: for a build that finds no pool and has two threads or more, and a stop with no call named: `r` comes from the start to a named stop, or to the end of the build;
-- `pool`: from the start of the build, if `r` comes to its end, then it comes to an end with the pool against the entry (`PoolOf`). -/
+- `cold`: for a build that finds no pool and has two threads or more, and a stop with no call named: `r` comes from the start to a named stop, or to the end of the build. -/
 structure PacketOpen (c : PacketCall) (e : BitVec 64) (r : Nat → MachineState) : Prop where
   front : ∀ kp, (∀ s σ M a, ¬ StartPlace c r s σ M a) → FrontWay c kp e (inCall c r) →
     (∀ i, ¬ @ProverX64V3Clmul.Shim.StartK.StartRefusedAt (exitOf c.b) c.b anyAnswer e (inCall c r) i ∧ ¬ @ProverX64V3Clmul.Shim.StartK.StartBlockedAt (exitOf c.b) c.b (inCall c r) i) → EndFromPlace c e r 0
   cold : ∀ s σ M a j, StartPlace c r s σ M a → PoolUninit (r s).data.dmem ∧ (∃ T, 2 ≤ T ∧ TopologyAt T (r s).data.dmem) → s ≤ j → NotLeft r j →
     @BuildStopOf (exitOf c.b) (@PoolOwn (exitOf c.b) (inCall c r) c.b.rt c.tb c.off) c.b.rt c.cd c.tb c.off (r s).data (r j) → Next r (fun j ↦ FrontEnd c.b c.cd c.ka c.kR c.kl e r j) s (EndPlace c r)
-  pool : ∀ s σ M a, StartPlace c r s σ M a → Next r (fun j ↦ FrontEnd c.b c.cd c.ka c.kR c.kl e r j) s (EndPlace c r) → Next r (fun j ↦ FrontEnd c.b c.cd c.ka c.kR c.kl e r j) s (EndPool c r)
 
 /-- The facts at the end of the build, back at the first host. -/
 theorem atBuildEnd_unmask {b : ProverX64V3Clmul.Shim.Ctx} {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp tb : BitVec 64} {off : Nat} {sc : Scratches} {msg : List K} {x : ProverAsm.Statement.Input} {W : LeanVM.Prover.Witness} {p w : BitVec 64} {len : Nat}
@@ -261,8 +280,10 @@ private theorem endPlace_of {s j : Nat} {σ σ' : RtState} {M : BitVec 64 → Pr
     (hK : @KeptTo (exitOf c.b) (execStack c.b + 8) σ M c.tb c.off a (r s).data σ' T pool wp sc (r j).data) : EndPlace c r j := by
   have hU := letI : Host := exitOf c.b
     hB.buffer I hE hK
-  rw [mask_inst] at hU
-  exact ⟨σ', T, pool, wp, sc, msg, p, len, w, atBuildEnd_unmask hE, hU⟩
+  have hP := letI : Host := exitOf c.b
+    hB.pool I hE.ready hK.pool
+  rw [mask_inst] at hU hP
+  exact ⟨σ', T, pool, wp, sc, msg, p, len, w, atBuildEnd_unmask hE, hU, hP⟩
 
 /-- **From the start of the build to its end, with a pool that is ready or with one thread**: each stop is a named one of the build. -/
 theorem start_to_buildEnd (L : c.Legal) (hq : EvalPlaces km ke kp kf) (hr : c.Runs e r) {s : Nat} {σ : RtState} {M : BitVec 64 → Prop} {a : BuildArgs} (h : StartPlace c r s σ M a)
@@ -378,7 +399,7 @@ theorem random_end (hr : c.Runs e r) {i : Nat}
   · have h5 : @ProverAsm.Statement.Closed.RandomRequest (exitOf c.b) (inCall c r) h i l := ⟨kh, ko, k1, k2, k4, by rw [k3], by rw [k7], by rw [k7]; exact k5, by rw [k3, k7]; exact k6⟩
     exact .silent (ProverX64V3Clmul.Shim.ExecuteJoin.request_back P (ProverX64V3Clmul.Shim.ExecuteJoin.request_unmask h5)) (ProverX64V3Clmul.Shim.ExecuteJoin.silent_back P fun j hj _ ↦ by rw [k7]; exact k8 j hj)
 
-/-- **C5.08 from its three open pieces** (`PacketOpen`). -/
+/-- **C5.08 from its two open pieces** (`PacketOpen`). -/
 theorem packetReturn_of_open (open_ : ∀ c : PacketCall, c.Legal → ∀ e r, c.Runs e r → PacketOpen c e r) : PacketReturn := by
   intro c L km ke kp kf hq e r hr
   have O := open_ c L e r hr
@@ -418,7 +439,7 @@ theorem packetReturn_of_open (open_ : ∀ c : PacketCall, c.Legal → ∀ e r, c
     rcases h2 with h2 | ⟨σ', T, pool, wp, sc, msg, p, len, hE, hK⟩
     · exact O.cold s σ M a (φ i) hS hu hle (left i) h2
     · exact ⟨φ i, hle, left i, .inr (endPlace_of hS.2 (legalCall_exit L.call) hE hK)⟩
-  refine (O.pool s σ M a hS build).imp (fun _ _ _ h ↦ ⟨trivial, h⟩) fun b _ hb h ↦ ?_
+  refine build.imp (fun _ _ _ h ↦ ⟨trivial, h⟩) fun b _ hb h ↦ ?_
   obtain ⟨σ', T, pool, wp, sc, msg, p, len, w, hA, hU, hP⟩ := h
   exact ⟨σ', T, pool, wp, sc, msg, p, len, w, trivial, hA, hP, buildEnd_to_packet L hq hr hb hA hU⟩
 
@@ -426,6 +447,7 @@ end
 
 #guard_axioms buildStop_unmask
 #guard_axioms BuildEntry.buffer
+#guard_axioms BuildEntry.pool
 #guard_axioms start_to_buildEnd
 #guard_axioms startPlace_of_built
 #guard_axioms random_end

@@ -741,7 +741,7 @@ theorem prove_late_error_causes_or {E' : MachineState → Prop}
     (G := fun PR' _ ↦ PR' = shimRepr) (X := InRegions execOnly.readOnly) I.hyp (ObjectsAt.extra hxo) I.image I.hole I.ready I.safe I.mapped rfl I.inputHole I.apart hp
     hstart L.path
     I.keys I.inputMapped (fun _ _ _ _ _ _ ↦ ⟨shimRepr, hdrop, rfl, fun _ _ h ↦ h⟩) I.live hlib'.2.2.2.2.2.2.2.2.1)).bind fun st ⟨h, hr⟩ ↦ ?_
-  rcases h with ⟨hpc, PR', σ, program, bl, a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, σ', m1', m0', L', d', Z, hM, hup, hnew, hfr⟩ | h | h | h
+  rcases h with ⟨hpc, PR', σ, program, bl, a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, σ', m1', m0', L', d', Z, hM, hup, hnew, -, hfr⟩ | h | h | h
   rotate_left
   · exact .done _ (.inl (.early (.inl h)))
   · exact .done _ (.inl (.early (.inr h)))
