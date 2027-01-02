@@ -142,7 +142,7 @@ theorem tls_busy (hT : ThreadFacts C) {i : Nat} (hi : i < 2) (h : TlsByte (scW C
 /-! ## What is only read -/
 
 omit [Host] in
-theorem callee_slots : ∀ v ∈ ProverAsm.Statement.Whir.X64.whirVtables ++ transformVtables ++ rowsVtables ++ fillEqVtables, (v.1, vtableCall, v.2) ∈ proveImageAll.slots := by decide +kernel
+theorem callee_slots : ∀ v ∈ ProverAsm.Statement.Whir.X64.whirVtables ++ transformVtables ++ rowsVtables ++ fillEqVtables, (v.1, vtableCall, v.2) ∈ proveImageAll.slots := by heavy_decide
 
 /-! ## The clauses -/
 

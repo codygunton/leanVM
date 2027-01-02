@@ -7,6 +7,9 @@ public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.Shim.ProgramNew.Drift.Sort.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Isa.FieldKClosure03
+public meta import Elf.X64.Sym.Cfg.Call2
+public meta import Elf.X64.Sym.Cfg.EdgeFast
+import ProverAsm.Heavy
 
 /-!
 # `drift::sort`'s walks: the depth, the push and the merges
@@ -49,133 +52,133 @@ sym_walk wMu := run code (jumpTable code) cuts mu.i mu.S
 sym_walk wMf := run code (jumpTable code) cuts mf.i mf.S
 
 theorem okDpPs : edgeOkF 18 σDp dp ps 2 wDp.S0 (writable dp) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okDpMh : edgeOkF 18 σDp dp mh 2 wDp.S1 (writable dp) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okPsHd : edgeOkF 18 σPsHd ps hd 2 wPs.S0 (writable ps) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okPsMh : edgeOkF 18 σPsEnd ps mh 2 wPs.S1 (writable ps) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okPsPs : edgeOkF 18 σPsEnd ps ps 2 wPs.S2 (writable ps) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okMhPs : edgeOkF 18 [] mh ps 2 wMh.S0 (writable mh) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okMhMh2 : edgeOkF 18 σMh2 mh mh2 2 wMh.S1 (writable mh) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The merges' callees may write the windows. -/
 def clim3 : List (Nat × Nat × Nat) := [(2, 0, 32), (3, 0, 32), (4, 0, 32)]
 
 theorem okMh2Ql : callOk2 σM [] [] mh2 ql 2 wMh2.S0 (writable mh2) [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okMh2Ts : edgeOkF 18 σM mh2 ts 2 wMh2.S1 (writable mh2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okMh2Ts2 : edgeOkF 18 σM mh2 ts 2 wMh2.S2 (writable mh2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okMh2Mh : edgeOkF 18 (σJoin (.var 50)) mh2 mh 2 wMh2.S3 (writable mh2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okMh2Ps : edgeOkF 18 (σJoin (.lit 1)) mh2 ps 2 wMh2.S4 (writable mh2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okTsQr : callOk2 [] [] [] ts qr 2 wTs.S0 (writable ts) [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okTsCp : edgeOkF 18 [] ts cp 2 wTs.S1 (writable ts) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okTsPs : edgeOkF 18 (σMerged (.lit 1)) ts ps 2 wTs.S2 (writable ts) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okTsMh : edgeOkF 18 (σMerged (.var 50)) ts mh 2 wTs.S3 (writable ts) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okQlCp : edgeOkF 18 [] ql cp 2 wQl.S0 (writable ql) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okQlPs : edgeOkF 18 (σMerged (.lit 1)) ql ps 2 wQl.S1 (writable ql) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okQlMh : edgeOkF 18 (σMerged (.var 50)) ql mh 2 wQl.S2 (writable ql) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okQlQr : callOk2 [] [] [] ql qr 2 wQl.S3 (writable ql) [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okQrPs : edgeOkF 18 (σMerged (.lit 1)) qr ps 2 wQr.S0 (writable qr) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okQrMh : edgeOkF 18 (σMerged (.var 50)) qr mh 2 wQr.S1 (writable qr) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okQrCp : edgeOkF 18 [] qr cp 2 wQr.S2 (writable qr) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okCpPs : edgeOkF 18 (σMerged (.lit 1)) cp ps 2 wCp.S0 (writable cp) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okCpMh : edgeOkF 18 (σMerged (.var 50)) cp mh 2 wCp.S1 (writable cp) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okCpMc : callOk2 σMc [] [] cp mc 2 wCp.S2 (writable cp) [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okMcMu : edgeOkF 18 σMu mc mu 2 wMc.S0 (writable mc) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okMcMd : edgeOkF 18 σMd mc md 2 wMc.S1 (writable mc) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okMdMf : callOk2 [] [] [] md mf 2 wMd.S0 (writable md) clim3 [] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okMdMd : edgeOkF 18 σMdN md md 2 wMd.S1 (writable md) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okMdMf2 : callOk2 [] [] [] md mf 2 wMd.S2 (writable md) clim3 [] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okMdMf3 : callOk2 [] [] [] md mf 2 wMd.S3 (writable md) clim3 [] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okMdMd2 : edgeOkF 18 σMdN md md 2 wMd.S4 (writable md) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okMdMf4 : callOk2 [] [] [] md mf 2 wMd.S5 (writable md) clim3 [] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okMuMf : callOk2 [] [] [] mu mf 2 wMu.S0 (writable mu) clim3 [] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okMuMu : edgeOkF 18 σMuN mu mu 2 wMu.S1 (writable mu) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okMuMf2 : callOk2 [] [] [] mu mf 2 wMu.S2 (writable mu) clim3 [] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okMuMf3 : callOk2 [] [] [] mu mf 2 wMu.S3 (writable mu) clim3 [] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okMuMu2 : edgeOkF 18 σMuN mu mu 2 wMu.S4 (writable mu) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okMuMf4 : callOk2 [] [] [] mu mf 2 wMu.S5 (writable mu) clim3 [] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okMfPs : edgeOkF 18 (σMerged (.lit 1)) mf ps 2 wMf.S0 (writable mf) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okMfMh : edgeOkF 18 (σMerged (.var 50)) mf mh 2 wMf.S1 (writable mf) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The push's depth byte `i`: the depth (49) at the stack's length (26), else as it was. -/
 def pushB (i : Nat) : Sym :=
@@ -191,11 +194,11 @@ def PushW (Sy : SState) : Bool :=
 
 theorem wPs_push : PushW wPs.S0 = true ∧ PushW wPs.S1 = true ∧ PushW wPs.S2 = true ∧
     PushW wPs.S3 = true ∧ PushW wPs.S4 = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The return, the frame written. -/
 theorem okPsRet : exitOk F ps.toCut wPs.S3 (.var 16) [(0, 0, F)] = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The final `quicksort`, a tail call: RSP back at the entry's, the callee-saved registers the
 entry's, the whole slice, the scratch, the limit `2 ilog2 (len | 1)`, no ancestor; the frame
@@ -205,7 +208,7 @@ theorem wPs_out : wPs.S4.reg .rsp = some (.ptr 0 784) ∧
     wPs.S4.reg .rdi = some (.var 5) ∧ wPs.S4.reg .rsi = some (.var 4) ∧ wPs.S4.reg .rdx = some (.var 3) ∧
     wPs.S4.reg .rcx = some (.var 2) ∧ wPs.S4.reg .r8 = some (limOf (.var 4) (.reg .r8)) ∧
     wPs.S4.reg .r9 = some (.lit 0) ∧ writesWithin wPs.S4 [(0, 0, F)] = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The merges' walks keep the run stack. -/
 theorem wMerge_stack : StackKept wMh.S0 = true ∧ StackKept wMh.S1 = true ∧ StackKept wMh2.S0 = true ∧
@@ -220,34 +223,34 @@ theorem wMerge_stack : StackKept wMh.S0 = true ∧ StackKept wMh.S1 = true ∧ S
     StackKept wMd.S4 = true ∧ StackKept wMd.S5 = true ∧
     StackKept wMu.S0 = true ∧ StackKept wMu.S1 = true ∧ StackKept wMu.S2 = true ∧ StackKept wMu.S3 = true ∧
     StackKept wMu.S4 = true ∧ StackKept wMu.S5 = true ∧ StackKept wMf.S0 = true ∧ StackKept wMf.S1 = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `mh2`'s call of `quicksort`: the left run at the merge's start; the whole scratch, the limit of the
 run's length, no ancestor. -/
 theorem wMh2_call : wMh2.S0.reg .rsp = some (.ptr 0 0) ∧ wMh2.S0.reg .rdi = some startS ∧
     wMh2.S0.reg .rsi = some (shr1 topS) ∧ wMh2.S0.reg .rdx = some (.var 3) ∧ wMh2.S0.reg .rcx = some (.var 2) ∧
     wMh2.S0.reg .r8 = some (limOf (shr1 topS) (.reg .r8)) ∧ wMh2.S0.reg .r9 = some (.lit 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- `ts`'s call of `quicksort`, as `ql`'s. -/
 theorem wTs_call : wTs.S0.reg .rsp = some (.ptr 0 0) ∧ wTs.S0.reg .rdi = some rightS ∧
     wTs.S0.reg .rsi = some (.var 53) ∧ wTs.S0.reg .rdx = some (.var 3) ∧ wTs.S0.reg .rcx = some (.var 2) ∧
     wTs.S0.reg .r8 = some (limOf (.var 53) (.reg .r8)) ∧ wTs.S0.reg .r9 = some (.lit 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- `ql`'s call of `quicksort`: the right run, the whole scratch, the limit of the run's length, no
 ancestor. -/
 theorem wQl_call : wQl.S3.reg .rsp = some (.ptr 0 0) ∧ wQl.S3.reg .rdi = some rightS ∧
     wQl.S3.reg .rsi = some (.var 53) ∧ wQl.S3.reg .rdx = some (.var 3) ∧ wQl.S3.reg .rcx = some (.var 2) ∧
     wQl.S3.reg .r8 = some (limOf (.var 53) (.reg .r8)) ∧ wQl.S3.reg .r9 = some (.lit 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- `cp`'s call of `memcpy`: the shorter run into the scratch. -/
 theorem wCp_call : wCp.S2.reg .rsp = some (.ptr 0 0) ∧ wCp.S2.reg .rdi = some (.var 3) ∧
     wCp.S2.reg .rsi = some (.ite (.and (.not (.cmp .ult .W64 (.var 52) (.var 53)))
       (.not (.cmp .eq .W64 (.var 52) (.var 53)))) rightS (.var 55)) ∧
     wCp.S2.reg .rdx = some (shl5 shortS) := by
-  decide +kernel
+  heavy_decide
 
 /-- What a merge step writes: the frame and the output entry (region 4). -/
 def limO : List (Nat × Nat × Nat) := [(0, 0, F), (4, 0, 32)]
@@ -262,7 +265,7 @@ theorem wMd_out : OutFrom 3 wMd.S0 = true ∧ OutFrom 3 wMd.S1 = true ∧ OutFro
     OutFrom 2 wMd.S3 = true ∧ OutFrom 2 wMd.S4 = true ∧ OutFrom 2 wMd.S5 = true ∧
     writesWithin wMd.S0 limO = true ∧ writesWithin wMd.S1 limO = true ∧ writesWithin wMd.S2 limO = true ∧
     writesWithin wMd.S3 limO = true ∧ writesWithin wMd.S4 limO = true ∧ writesWithin wMd.S5 limO = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The merge from the start's output: the right run's entry (region 2) when its key is below the
 scratch's, else the scratch's (region 3). -/
@@ -270,7 +273,7 @@ theorem wMu_out : OutFrom 2 wMu.S0 = true ∧ OutFrom 2 wMu.S1 = true ∧ OutFro
     OutFrom 3 wMu.S3 = true ∧ OutFrom 3 wMu.S4 = true ∧ OutFrom 3 wMu.S5 = true ∧
     writesWithin wMu.S0 limO = true ∧ writesWithin wMu.S1 limO = true ∧ writesWithin wMu.S2 limO = true ∧
     writesWithin wMu.S3 limO = true ∧ writesWithin wMu.S4 limO = true ∧ writesWithin wMu.S5 limO = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The last `memcpy`'s arguments after the merge from the end: the scratch's rest to the left run's
 rest's end. -/
@@ -285,15 +288,15 @@ def MuCall (Sy : SState) : Bool :=
 
 theorem wMd_call : MdCall wMd.S0 = true ∧ MdCall wMd.S2 = true ∧ MdCall wMd.S3 = true ∧
     MdCall wMd.S5 = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wMu_call : MuCall wMu.S0 = true ∧ MuCall wMu.S2 = true ∧ MuCall wMu.S3 = true ∧
     MuCall wMu.S5 = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The depth keeps the run stack. -/
 theorem wDp_stack : StackKept wDp.S0 = true ∧ StackKept wDp.S1 = true := by
-  decide +kernel
+  heavy_decide
 
 
 end

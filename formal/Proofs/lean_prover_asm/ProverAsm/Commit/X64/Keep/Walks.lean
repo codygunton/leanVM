@@ -10,6 +10,11 @@ public import Elf.X64.Sym.Cfg.Div
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Commit.X64.Keep.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
+public meta import Elf.X64.Sym.Cfg.Div
+public meta import Elf.X64.Sym.Div
+public meta import ProverAsm.Commit.X64.Keep.NewArgs
+public meta import ProverAsm.Commit.X64.Keep.PlanArith
+import ProverAsm.Heavy
 
 /-!
 # `commit_keeping`'s walks between its cuts (`ProverAsm.Commit.X64.Keep.Cuts`)
@@ -81,7 +86,7 @@ sym_walk wY2 := run code jt cuts cY2.i cY2.S
 /-- `w0`'s panics jump to their calls with RSP as at the start. -/
 theorem w0_stop_rsp : w0.S0.reg .rsp = some (.ptr 0 8) ∧ w0.S1.reg .rsp = some (.ptr 0 8) ∧
     w0.S2.reg .rsp = some (.ptr 0 8) ∧ w0.S3.reg .rsp = some (.ptr 0 8) ∧ w0.S4.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
+  heavy_decide
 
 /-- `new`'s call leaf of `w0`: the builder at `1344` (RDI), `num_leaves`, `row_words`, `n_lanes`, `64` (RSI, RDX,
 RCX, R8), RSP the callees' return slot; RBX, R12, R15 the ghosts' values (`Keep.NewArgs`). -/
@@ -89,7 +94,7 @@ theorem w0_new_regs : w0.S5.reg .rdi = some (.ptr 0 1352) ∧ w0.S5.reg .rsi = s
     w0.S5.reg .rdx = some rowS ∧ w0.S5.reg .rcx = some lanesS ∧ w0.S5.reg .r8 = some (.lit 64) ∧
     w0.S5.reg .rsp = some (.ptr 0 0) ∧ w0.S5.reg .rbx = some logS ∧ w0.S5.reg .r12 = some lanes1S ∧
     w0.S5.reg .r15 = some log63S := by
-  decide +kernel
+  heavy_decide
 
 /-- The ghosts from `new`'s call on: RBX `log_n - 6 + log_inv_rate` (29), R12 `n_lanes - 1` (30), R15 RBX's
 low six bits (31), `n_lanes` (32, in RCX, `data_words`), `row_words` (33, in RDX). -/
@@ -103,20 +108,20 @@ def limN : List (Nat × Nat × Nat) :=
 frame); the leaf's and the callee's ranges in `cN`'s dirty ones, the walk's writes in `limN`. -/
 theorem w0_new_ok : callOk2 σN [] [] c0 cN 5 w0.S5 limN [(0, 1352, 1680)] [] = true ∧
     (limN ++ [(0, 1352, 1680)]).all (covered σN [] c0 cN) = true ∧ writesWithin w0.S5 limN = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wN`'s one leaf, `standard`'s call: the table at `1712` (RDI), `dim` the codeword's log (RSI, ghost 29), RSP
 the callees' return slot. -/
 theorem wN_std_regs : wN.S0.reg .rdi = some (.ptr 0 1720) ∧ wN.S0.reg .rsi = some (.var 29) ∧
     wN.S0.reg .rsp = some (.ptr 0 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- **`standard`'s call to `cS`**: no result, `standard` writing the table (`1712`, `1720` in the frame); `cN`'s,
 the leaf's and the callee's ranges in `cS`'s dirty ones, the walk's writes the return slot. -/
 theorem wN_std_ok : callOk2 [] [] [] cN cS 5 wN.S0 [(0, 0, 8)] [(0, 1720, 1768)] [] = true ∧
     (cN.dirty ++ [(0, 0, 8)] ++ [(0, 1720, 1768)]).all (covered [] [] cN cS) = true ∧
     writesWithin wN.S0 [(0, 0, 8)] = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wS`'s leaves: the panic with RSP as at the start; the divisions of the message's length (ghost 24, RAX
 truncated for the 32-bit one) by `n_lanes` (ghost 32, RSI), RDX zero. -/
@@ -124,15 +129,15 @@ theorem wS_regs : wS.S0.reg .rsp = some (.ptr 0 8) ∧
     wS.S1.reg .rax = some (.un .trunc .W32 (.var 24)) ∧ wS.S1.reg .rdx = some (.lit 0) ∧
     wS.S1.reg .rsi = some (.var 32) ∧
     wS.S2.reg .rax = some (.var 24) ∧ wS.S2.reg .rdx = some (.lit 0) ∧ wS.S2.reg .rsi = some (.var 32) := by
-  decide +kernel
+  heavy_decide
 
 /-- The divisions at 3335 (`divl %esi`) and 3329 (`divq %rsi`). -/
 theorem code_divS : code[3335]? = some (divDir .W32 .rsi) ∧ code[3329]? = some (divDir .W64 .rsi) := by
-  decide +kernel
+  heavy_decide
 
 /-- `cS` reads neither ghost 40 nor 41, the divisions' results. -/
 theorem cS_free : stFree (some 40) cS.S = true ∧ stFree (some 41) cS.S = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The ghosts at `cQ` from the 32-bit division: the quotient's low half (34). -/
 def σQ1 : List (Nat × Sym) := [(34, .un .trunc .W32 (.var 40))]
@@ -145,7 +150,7 @@ theorem wSd_ok : edgeOk2 σQ1 cS cQ 5 wS1d.S0 [(0, 304, 312)] = true ∧
     (cS.dirty ++ [(0, 304, 312)]).all (covered σQ1 [] cS cQ) = true ∧
     edgeOk2 σQ2 cS cQ 5 wS2d.S0 [(0, 304, 312)] = true ∧
     (cS.dirty ++ [(0, 304, 312)]).all (covered σQ2 [] cS cQ) = true := by
-  decide +kernel
+  heavy_decide
 
 
 /-! ### The plan: `cQ` to `cR`, `cD`, `cP` -/
@@ -154,7 +159,7 @@ theorem wSd_ok : edgeOk2 σQ1 cS cQ 5 wS1d.S0 [(0, 304, 312)] = true ∧
 theorem plan_free : stFree (some 40) cQ.S = true ∧ stFree (some 41) cQ.S = true ∧ stFree (some 42) cQ.S = true ∧
     stFree (some 43) cQ.S = true ∧ stFree (some 40) cR.S = true ∧ stFree (some 41) cR.S = true ∧
     stFree (some 40) cD.S = true ∧ stFree (some 41) cD.S = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `row_words` at `192(%rsp)`, four bytes: the divisor at 3370. -/
 abbrev divMem : RegOrMem .W32 := .mem ⟨some (.reg .rsp), none, .int64 192, none⟩
@@ -162,7 +167,7 @@ abbrev divMem : RegOrMem .W32 := .mem ⟨some (.reg .rsp), none, .int64 192, non
 /-- The divisions at 3361 and 3422 (`divl %edi`) and at 3370 (`divl 192(%rsp)`). -/
 theorem code_divP : code[3361]? = some (divDir .W32 .rdi) ∧ code[3422]? = some (divDir .W32 .rdi) ∧
     code[3370]? = some (.instr (.regular .W64 .W32 (.div divMem))) := by
-  decide +kernel
+  heavy_decide
 
 /-- `wQ`'s and `wQ3d`'s leaves: the panics with RSP as at the start; the divisions of `2^18` (3361) and `2^17`
 (3370) by `row_words` (ghost 33, RDI or its four bytes at `192`), RDX zero. -/
@@ -170,7 +175,7 @@ theorem wQ_regs : wQ.S0.reg .rsp = some (.ptr 0 8) ∧ wQ.S1.reg .rsp = some (.p
     wQ.S3.reg .rax = some (.lit 262144) ∧ wQ.S3.reg .rdx = some (.lit 0) ∧ wQ.S3.reg .rdi = some (.var 33) ∧
     wQ3d.S1.reg .rax = some (.lit 131072) ∧ wQ3d.S1.reg .rdx = some (.lit 0) ∧
     wQ3d.S1.readRM divMem = some (.un (.bytes 0 4) .W64 (.var 33)) := by
-  decide +kernel
+  heavy_decide
 
 /-- The plan without the deep pass's arithmetic (`Keep::BeforeDeep`): the by-halves flag `0`, RCX the constant
 `2^32 + 1`, RBP the start's. -/
@@ -189,14 +194,14 @@ theorem wQ_ok : edgeOk2 σP0 cQ cP 5 wQ.S2 limQ = true ∧ (cQ.dirty ++ limQ).al
     (cQ.dirty ++ limQ).all (covered (σR deep18S) [] cQ cR) = true ∧
     edgeOk2 (σR deep17S) cQ cR 5 wQ3d1d.S0 limQ = true ∧
     (cQ.dirty ++ limQ).all (covered (σR deep17S) [] cQ cR) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wR`'s and `wD`'s leaves: the panic with RSP as at the start; the divisions of `2^17` by `row_words` (ghost
 33, RDI) at 3422, RDX zero. -/
 theorem wR_regs : wR.S3.reg .rsp = some (.ptr 0 8) ∧ wR.S2.reg .rax = some (.lit 131072) ∧
     wR.S2.reg .rdx = some (.lit 0) ∧ wR.S2.reg .rdi = some (.var 33) ∧ wD.S2.reg .rax = some (.lit 131072) ∧
     wD.S2.reg .rdx = some (.lit 0) ∧ wD.S2.reg .rdi = some (.var 33) := by
-  decide +kernel
+  heavy_decide
 
 /-- `cP`'s ghosts with the by-halves flag `0`, RCX `x`. -/
 def σPlit (x : Sym) : List (Nat × Sym) := [(38, .lit 0), (39, x), (44, .lit 2305843009213693951)]
@@ -217,7 +222,7 @@ theorem wR_ok : edgeOk2 (σPlit (xS (.lit 0))) cR cP 5 wR.S0 limR = true ∧
     (cR.dirty ++ limR).all (covered (σPr (.lit 0)) [] cR cP) = true ∧
     edgeOk2 [(45, parS)] cR cD 5 wR.S4 limR = true ∧
     (cR.dirty ++ limR).all (covered [(45, parS)] [] cR cD) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- **The edges from `cD`** to `cP`, the flag `0` or computed. -/
 theorem wD_ok : edgeOk2 (σPlit (xS (.var 45))) cD cP 5 wD.S0 [] = true ∧
@@ -226,7 +231,7 @@ theorem wD_ok : edgeOk2 (σPlit (xS (.var 45))) cD cP 5 wD.S0 [] = true ∧
     (cD.dirty ++ []).all (covered (σPlit (yS (.var 45))) [] cD cP) = true ∧
     edgeOk2 (σPr (.var 45)) cD cP 5 wDd.S0 [] = true ∧
     (cD.dirty ++ []).all (covered (σPr (.var 45)) [] cD cP) = true := by
-  decide +kernel
+  heavy_decide
 
 /-! ### The window's buffer: `cP` to `cM` -/
 
@@ -234,7 +239,7 @@ theorem wD_ok : edgeOk2 (σPlit (xS (.var 45))) cD cP 5 wD.S0 [] = true ∧
 the window's bytes in RDI, RSP the callees' return slot. -/
 theorem wP_regs : wP.S0.reg .rsp = some (.ptr 0 8) ∧ wP.S1.reg .rsp = some (.ptr 0 8) ∧
     wP.S5.reg .rsp = some (.ptr 0 8) ∧ wP.S4.reg .rdi = some bytesS ∧ wP.S4.reg .rsp = some (.ptr 0 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- `cM`'s ghost from `cP`: the window's word count (43). -/
 def σM : List (Nat × Sym) := [(43, wordsS)]
@@ -246,12 +251,12 @@ def limP : List (Nat × Nat × Nat) := [(0, 0, 8), (0, 112, 120)]
 walk's ranges in `cM`'s dirty ones. -/
 theorem wP_ok : callOk2 σM [(.rax, 42)] [] cP cM 5 wP.S4 limP [] [] = true ∧
     (cP.dirty ++ limP ++ []).all (covered σM [42] cP cM) = true ∧ writesWithin wP.S4 limP = true := by
-  decide +kernel
+  heavy_decide
 
 /-! ### The windows' loop: `cM` to `cL` -/
 
 /-- At the failed allocation's stop, RDI has the alignment `8`. -/
-theorem wM_rdi : wM.S0.reg .rdi = some (.lit 8) := by decide +kernel
+theorem wM_rdi : wM.S0.reg .rdi = some (.lit 8) := by heavy_decide
 
 /-- `wM`'s leaves: `handle_error` (3487) and the panics (7211, 7851) with RSP as at the start; the division of the
 window's words (ghost 43) by `row_words` (ghost 33, RDI), 32-bit (`S3`, RAX truncated) or 64-bit (`S4`), RDX zero;
@@ -261,15 +266,15 @@ theorem wM_regs : wM.S0.reg .rsp = some (.ptr 0 8) ∧ wM.S1.reg .rsp = some (.p
     wM.S3.reg .rdx = some (.lit 0) ∧ wM.S3.reg .rdi = some (.var 33) ∧ wM.S4.reg .rax = some (.var 43) ∧
     wM.S4.reg .rdx = some (.lit 0) ∧ wM.S4.reg .rdi = some (.var 33) ∧ wM3d.S0.reg .rsp = some (.ptr 0 8) ∧
     wM4d.S0.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
+  heavy_decide
 
 /-- The divisions at 3530 (`divl %edi`) and 3525 (`divq %rdi`). -/
 theorem code_divM : code[3530]? = some (divDir .W32 .rdi) ∧ code[3525]? = some (divDir .W64 .rdi) := by
-  decide +kernel
+  heavy_decide
 
 /-- `cM` reads neither ghost 50 nor 51, the division's results. -/
 theorem cM_free : stFree (some 50) cM.S = true ∧ stFree (some 51) cM.S = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `cL`'s ghosts from `cM`: RBP (46), a window's rows (47), the windows (48), the by-halves flag's byte (49). -/
 def σL : List (Nat × Sym) :=
@@ -281,7 +286,7 @@ def limM : List (Nat × Nat × Nat) := [(0, 88, 96), (0, 104, 112)]
 /-- **The edges from `cM` to `cL`** after either division, `TOPOLOGY` dropped. -/
 theorem wMd_ok : edgeOk2 σL cM cL 4 wM3d.S1 limM = true ∧ (cM.dirty ++ limM).all (covered σL [] cM cL) = true ∧
     edgeOk2 σL cM cL 4 wM4d.S1 limM = true := by
-  decide +kernel
+  heavy_decide
 
 /-! ### `transform`'s call: `cL` to `cT` -/
 
@@ -291,7 +296,7 @@ callees' return slot. -/
 theorem wL_regs : wL.S0.reg .rdi = some (.ptr 0 488) ∧ wL.S0.reg .rsi = some (.ptr 0 1720) ∧
     wL.S0.reg .rdx = some (.ptr 0 328) ∧ wL.S0.reg .rcx = some (.var 22) ∧ wL.S0.reg .r8 = some (.ptr 0 248) ∧
     wL.S0.reg .r9 = some (.ptr 0 304) ∧ wL.S0.reg .rsp = some (.ptr 0 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- The closure's vtable, `transform`'s stack argument. -/
 def closureVtable : Label := ".Lanon.8452a034753561ef8dfe2924a1481160.188"
@@ -311,7 +316,7 @@ theorem wL_words :
     (∀ i ∈ List.range 8, findWrite 0 (352 + i) wL.S0.mem =
       some (.bin .mul .W64 (.var 47) (.bin .sub .W64 (.var 48) (.lit 1)), i)) ∧
     findWrite 0 360 wL.S0.mem = some (.un .trunc .W8 (.var 46), 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- `cT`'s ghost from `cL`: the windows left after this one (48). -/
 def σT : List (Nat × Sym) := [(48, .bin .sub .W64 (.var 48) (.lit 1))]
@@ -326,7 +331,7 @@ def climL : List (Nat × Nat × Nat) := [(0, 488, 536), (0, 248, 280), (0, 1352,
 /-- **`transform`'s call to `cT`**: no register or memory result, R15 one window fewer. -/
 theorem wL_ok : callOk2 σT [] [] cL cT 4 wL.S0 limL climL [] = true ∧
     (cL.dirty ++ limL ++ climL).all (covered σT [] cL cT) = true ∧ writesWithin wL.S0 limL = true := by
-  decide +kernel
+  heavy_decide
 
 /-! ### After `transform`: `cT` to `cL`, `cFr` or `memcpy` -/
 
@@ -338,7 +343,7 @@ theorem wT_regs : wT.S1.reg .rsp = some (.ptr 0 8) ∧
     wT.S2.reg .rsp = some (.ptr 0 0) ∧
     wT.S5.reg .rdi = some (.ptr 0 488) ∧ wT.S5.reg .rsi = some (.ptr 0 1352) ∧ wT.S5.reg .rdx = some (.lit 328) ∧
     wT.S5.reg .rsp = some (.ptr 0 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- The ghosts of the plan `transform` returned, the words at `480` (`488` in the frame) to `512`: `log_d`,
 `num_ntts`, `start`, `deep_start`, `max_g` (52 to 56). -/
@@ -365,28 +370,28 @@ theorem wT_ok : (edgeOk2 [] cT cL 4 wT.S0 [(0, 1272, 1312)] = true ∧ writesWit
       (cT.dirty ++ limT ++ climC).all (covered (σC 1) [] cT cC) = true) ∧
     (callOk2 (σC 0) [] [] cT cC 4 wT.S5 limT climC [] = true ∧ writesWithin wT.S5 limT = true ∧
       (cT.dirty ++ limT ++ climC).all (covered (σC 0) [] cT cC) = true) := by
-  decide +kernel
+  heavy_decide
 
 /-! ### The plan keeping nothing: `free` from `cFr`, `memcpy` from `cF` -/
 
 /-- `wFr`'s one leaf, `free`'s call of the window's buffer (ghost 42), RSP the callees' return slot. -/
 theorem wFr_regs : wFr.S0.reg .rdi = some (.var 42) ∧ wFr.S0.reg .rsp = some (.ptr 0 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- **`free`'s call to `cF`**: no result, the callees' return slot written. -/
 theorem wFr_ok : callOk2 [] [] [] cFr cF 4 wFr.S0 [(0, 0, 8)] [] [] = true ∧
     writesWithin wFr.S0 [(0, 0, 8)] = true ∧ (cFr.dirty ++ [(0, 0, 8)] ++ []).all (covered [] [] cFr cF) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wF`'s one leaf, `memcpy` of the builder at `1344` (RSI) to `480` (RDI), `328` bytes (RDX). -/
 theorem wF_regs : wF.S0.reg .rdi = some (.ptr 0 488) ∧ wF.S0.reg .rsi = some (.ptr 0 1352) ∧
     wF.S0.reg .rdx = some (.lit 328) ∧ wF.S0.reg .rsp = some (.ptr 0 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- **`wF`'s `memcpy` call to `cC2`**, writing what `wT`'s leaves but the loop's write. -/
 theorem wF_ok : callOk2 [] [] [] cF cC2 4 wF.S0 limT climC [] = true ∧ writesWithin wF.S0 limT = true ∧
     (cF.dirty ++ limT ++ climC).all (covered [] [] cF cC2) = true := by
-  decide +kernel
+  heavy_decide
 
 /-! ### `finish`, the root's load -/
 
@@ -394,7 +399,7 @@ theorem wF_ok : callOk2 [] [] [] cF cC2 4 wF.S0 limT climC [] = true ∧ writesW
 theorem wC_regs : wC.S0.reg .rdi = some (.ptr 0 248) ∧ wC.S0.reg .rsi = some (.ptr 0 488) ∧
     wC.S0.reg .rsp = some (.ptr 0 0) ∧ wC2.S0.reg .rdi = some (.ptr 0 248) ∧
     wC2.S0.reg .rsi = some (.ptr 0 488) ∧ wC2.S0.reg .rsp = some (.ptr 0 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- What `finish` writes of the frame: the tree at `240` (`248`). -/
 def climX : List (Nat × Nat × Nat) := [(0, 248, 288)]
@@ -410,7 +415,7 @@ theorem wC_ok : (callOk2 [] [] resX cC cX 4 wC.S0 [(0, 0, 8)] climX [] = true �
     (callOk2 [] [] resX cC2 cX2 4 wC2.S0 [(0, 0, 8)] climX [] = true ∧
       writesWithin wC2.S0 [(0, 0, 8)] = true ∧
       (cC2.dirty ++ [(0, 0, 8)] ++ climX).all (covered [] (exOf [] resX) cC2 cX2) = true) := by
-  decide +kernel
+  heavy_decide
 
 /-- The root's address, ghost 59. -/
 def σY : List (Nat × Sym) := [(59, .bin .add .W64 (.var 57) rootOffS)]
@@ -421,7 +426,7 @@ theorem wX_ok : wX.S0.reg .rsp = some (.ptr 0 8) ∧ wX2.S0.reg .rsp = some (.pt
       cX.dirty.all (covered σY [] cX cY) = true) ∧
     (edgeOk2 σY cX2 cY2 4 wX2.S1 [] = true ∧ writesWithin wX2.S1 [] = true ∧
       cX2.dirty.all (covered σY [] cX2 cY2) = true) := by
-  decide +kernel
+  heavy_decide
 
 /-! ### The results' copies, `wY` and `wY2` to the stop -/
 
@@ -474,7 +479,7 @@ theorem wY_ok : (wY.S0.reg .rsp = some (.ptr 0 8) ∧ wY.S0.reg .rbp = some (.va
       wY2.S0.reg .r13 = some (.var 22) ∧ wY2.S0.reg .r14 = some (.var 24) ∧
       WordsIs wY2.S0 (outW ++ nothingOutW) = true ∧ Untouched wY2.S0 [128, 168] = true ∧
       writesWithin wY2.S0 limY = true) := by
-  decide +kernel
+  heavy_decide
 
 end
 

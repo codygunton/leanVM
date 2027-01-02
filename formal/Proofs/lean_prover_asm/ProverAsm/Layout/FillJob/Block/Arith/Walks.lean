@@ -9,6 +9,7 @@ public import ProverAsm.Layout.FillJob.Block.Reduce
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.Rt
 public meta import ProverAsm.Layout.FillJob.Block.Arith.Cuts
+import ProverAsm.Heavy
 
 /-!
 # `Arith`'s block closure: the walks between its cuts (`Block.Arith.Cuts`)
@@ -53,7 +54,7 @@ def jt : List (Nat × Nat) := [
   (728, 665), (743, 761), (760, 38), (765, 756), (788, 745), (812, 802), (813, 745), (842, 878), (846, 875),
   (849, 875), (852, 859), (855, 859), (862, 878), (866, 875), (870, 875)]
 
-theorem jumpTable_eq : jumpTable code = jt := by decide +kernel
+theorem jumpTable_eq : jumpTable code = jt := by heavy_decide
 
 /-- A walk on `jt` is the walk on `jumpTable code`. -/
 theorem of_jt {cs : List Nat} {i : Nat} {S : SState} {lv : Option (List Leaf)} (h : run code jt cs i S = lv) :
@@ -185,7 +186,7 @@ def frameOk1 (buf : Bool) (S : SState) : Bool := (shape true).frameOk buf S
 /-! ## RSP at the end and at the calls: the frame's, `8` into region 0, or the callees' return slot -/
 
 /-- The end's RSP, past the guard. -/
-theorem wHd_rsp : wHd.S0.reg .rsp = some (.ptr 0 8) := by decide +kernel
+theorem wHd_rsp : wHd.S0.reg .rsp = some (.ptr 0 8) := by heavy_decide
 
 /-! ## The edges: every leaf at a cut passes `edgeOk2`, and `clmul`'s call `callOk2`, its product's words
 in RAX and RDX the ghosts 44, 45 -/
@@ -1159,59 +1160,59 @@ theorem wHd_frame :
     (frameOk1 true wHd.S0 &&
       frameOk1 true wHd.S1 &&
       frameOk1 true wHd.S2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wLoop_frame :
     (frameOk1 true wLoop.S0 &&
       frameOk1 true wLoop.S1 &&
       frameOk1 true wLoop.S2) = true := by
-  decide +kernel
+  heavy_decide
 
 
 theorem wRow_frame :
     (frameOk1 true wRow.S0 &&
       frameOk1 true wRow.S1) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wRow_stops :
     wRow.S0.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
+  heavy_decide
 
 theorem wOp_frame :
     (frameOk1 true wOp.S0 &&
       frameOk1 true wOp.S1 &&
       frameOk1 true wOp.S2 &&
       frameOk1 true wOp.S3) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wOp_stops :
     wOp.S0.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
+  heavy_decide
 
 theorem wPgA_frame :
     (frameOk1 true wPgA.S0 &&
       frameOk1 true wPgA.S1) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wPgB_frame :
     (frameOk1 true wPgB.S0) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wCelA_frame :
     (frameOk1 true wCelA.S0) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wCelB_frame :
     (frameOk1 true wCelB.S0 &&
       frameOk1 true wCelB.S1 &&
       frameOk1 true wCelB.S2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wG1_frame :
     (frameOk1 true wG1.S0 &&
       frameOk1 true wG1.S1 &&
       frameOk1 true wG1.S2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wC1_frame :
     (frameOk1 true wC1.S0 &&
@@ -1219,26 +1220,26 @@ theorem wC1_frame :
       frameOk1 true wC1.S2 &&
       frameOk1 true wC1.S3 &&
       frameOk1 true wC1.S4) = true := by
-  decide +kernel
+  heavy_decide
 
 
 theorem wR1_frame :
     (frameOk1 true wR1.S0 &&
       frameOk1 true wR1.S1 &&
       frameOk1 true wR1.S2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wLo1_frame :
     (frameOk1 true wLo1.S0 &&
       frameOk1 true wLo1.S1 &&
       frameOk1 true wLo1.S2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wG2_frame :
     (frameOk1 true wG2.S0 &&
       frameOk1 true wG2.S1 &&
       frameOk1 true wG2.S2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wC2_frame :
     (frameOk1 true wC2.S0 &&
@@ -1246,26 +1247,26 @@ theorem wC2_frame :
       frameOk1 true wC2.S2 &&
       frameOk1 true wC2.S3 &&
       frameOk1 true wC2.S4) = true := by
-  decide +kernel
+  heavy_decide
 
 
 theorem wR2_frame :
     (frameOk1 true wR2.S0 &&
       frameOk1 true wR2.S1 &&
       frameOk1 true wR2.S2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wLo2_frame :
     (frameOk1 true wLo2.S0 &&
       frameOk1 true wLo2.S1 &&
       frameOk1 true wLo2.S2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wG3_frame :
     (frameOk1 true wG3.S0 &&
       frameOk1 true wG3.S1 &&
       frameOk1 true wG3.S2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wC3_frame :
     (frameOk1 true wC3.S0 &&
@@ -1273,26 +1274,26 @@ theorem wC3_frame :
       frameOk1 true wC3.S2 &&
       frameOk1 true wC3.S3 &&
       frameOk1 true wC3.S4) = true := by
-  decide +kernel
+  heavy_decide
 
 
 theorem wR3_frame :
     (frameOk1 true wR3.S0 &&
       frameOk1 true wR3.S1 &&
       frameOk1 true wR3.S2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wLo3_frame :
     (frameOk1 true wLo3.S0 &&
       frameOk1 true wLo3.S1 &&
       frameOk1 true wLo3.S2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wG4_frame :
     (frameOk1 true wG4.S0 &&
       frameOk1 true wG4.S1 &&
       frameOk1 true wG4.S2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wC4_frame :
     (frameOk1 true wC4.S0 &&
@@ -1300,26 +1301,26 @@ theorem wC4_frame :
       frameOk1 true wC4.S2 &&
       frameOk1 true wC4.S3 &&
       frameOk1 true wC4.S4) = true := by
-  decide +kernel
+  heavy_decide
 
 
 theorem wR4_frame :
     (frameOk1 true wR4.S0 &&
       frameOk1 true wR4.S1 &&
       frameOk1 true wR4.S2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wLo4_frame :
     (frameOk1 true wLo4.S0 &&
       frameOk1 true wLo4.S1 &&
       frameOk1 true wLo4.S2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wG5_frame :
     (frameOk1 true wG5.S0 &&
       frameOk1 true wG5.S1 &&
       frameOk1 true wG5.S2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wC5_frame :
     (frameOk1 true wC5.S0 &&
@@ -1327,26 +1328,26 @@ theorem wC5_frame :
       frameOk1 true wC5.S2 &&
       frameOk1 true wC5.S3 &&
       frameOk1 true wC5.S4) = true := by
-  decide +kernel
+  heavy_decide
 
 
 theorem wR5_frame :
     (frameOk1 true wR5.S0 &&
       frameOk1 true wR5.S1 &&
       frameOk1 true wR5.S2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wLo5_frame :
     (frameOk1 true wLo5.S0 &&
       frameOk1 true wLo5.S1 &&
       frameOk1 true wLo5.S2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wG6_frame :
     (frameOk1 true wG6.S0 &&
       frameOk1 true wG6.S1 &&
       frameOk1 true wG6.S2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wC6_frame :
     (frameOk1 true wC6.S0 &&
@@ -1354,26 +1355,26 @@ theorem wC6_frame :
       frameOk1 true wC6.S2 &&
       frameOk1 true wC6.S3 &&
       frameOk1 true wC6.S4) = true := by
-  decide +kernel
+  heavy_decide
 
 
 theorem wR6_frame :
     (frameOk1 true wR6.S0 &&
       frameOk1 true wR6.S1 &&
       frameOk1 true wR6.S2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wLo6_frame :
     (frameOk1 true wLo6.S0 &&
       frameOk1 true wLo6.S1 &&
       frameOk1 true wLo6.S2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wG7_frame :
     (frameOk1 true wG7.S0 &&
       frameOk1 true wG7.S1 &&
       frameOk1 true wG7.S2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wC7_frame :
     (frameOk1 true wC7.S0 &&
@@ -1381,26 +1382,26 @@ theorem wC7_frame :
       frameOk1 true wC7.S2 &&
       frameOk1 true wC7.S3 &&
       frameOk1 true wC7.S4) = true := by
-  decide +kernel
+  heavy_decide
 
 
 theorem wR7_frame :
     (frameOk1 true wR7.S0 &&
       frameOk1 true wR7.S1 &&
       frameOk1 true wR7.S2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wLo7_frame :
     (frameOk1 true wLo7.S0 &&
       frameOk1 true wLo7.S1 &&
       frameOk1 true wLo7.S2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wG8_frame :
     (frameOk1 true wG8.S0 &&
       frameOk1 true wG8.S1 &&
       frameOk1 true wG8.S2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wC8_frame :
     (frameOk1 true wC8.S0 &&
@@ -1408,24 +1409,24 @@ theorem wC8_frame :
       frameOk1 true wC8.S2 &&
       frameOk1 true wC8.S3 &&
       frameOk1 true wC8.S4) = true := by
-  decide +kernel
+  heavy_decide
 
 
 theorem wR8_frame :
     (frameOk1 true wR8.S0 &&
       frameOk1 true wR8.S1 &&
       frameOk1 true wR8.S2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wLo8_frame :
     (frameOk1 true wLo8.S0 &&
       frameOk1 true wLo8.S1 &&
       frameOk1 true wLo8.S2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wG9_frame :
     (frameOk1 false wG9.S0) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wC9_frame :
     (frameOk1 true wC9.S0 &&
@@ -1433,16 +1434,16 @@ theorem wC9_frame :
       frameOk1 true wC9.S2 &&
       frameOk1 true wC9.S3 &&
       frameOk1 true wC9.S4) = true := by
-  decide +kernel
+  heavy_decide
 
 
 theorem wR9_frame :
     (frameOk1 false wR9.S0) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wLo9_frame :
     (frameOk1 false wLo9.S0) = true := by
-  decide +kernel
+  heavy_decide
 
 
 
@@ -1454,7 +1455,7 @@ theorem wC1_call :
       wC1.S4.reg .rdi = some (.loadx 7 0 (.bin .mul .W64 (.un (.zext .W16) .W32 (idxS 1)) (.lit 8)) 8) ∧
       wC1.S4.reg .rsi = some (.loadx 8 0 (.bin .mul .W64 (.bin .shr .W32 (.un .trunc .W32 (idxS 1)) (.lit 16))
         (.lit 8)) 8) := by
-  decide +kernel
+  heavy_decide
 
 /-- Site 2's `clmul` call: RSP the return slot, the arguments `TABLES[0][x mod 2^16]`, `TABLES[1][x / 2^16]`. -/
 theorem wC2_call :
@@ -1462,7 +1463,7 @@ theorem wC2_call :
       wC2.S4.reg .rdi = some (.loadx 7 0 (.bin .mul .W64 (.un (.zext .W16) .W32 (idxS 2)) (.lit 8)) 8) ∧
       wC2.S4.reg .rsi = some (.loadx 8 0 (.bin .mul .W64 (.bin .shr .W32 (.un .trunc .W32 (idxS 2)) (.lit 16))
         (.lit 8)) 8) := by
-  decide +kernel
+  heavy_decide
 
 /-- Site 3's `clmul` call: RSP the return slot, the arguments `TABLES[0][x mod 2^16]`, `TABLES[1][x / 2^16]`. -/
 theorem wC3_call :
@@ -1470,7 +1471,7 @@ theorem wC3_call :
       wC3.S4.reg .rdi = some (.loadx 7 0 (.bin .mul .W64 (.un (.zext .W16) .W32 (idxS 3)) (.lit 8)) 8) ∧
       wC3.S4.reg .rsi = some (.loadx 8 0 (.bin .mul .W64 (.bin .shr .W32 (.un .trunc .W32 (idxS 3)) (.lit 16))
         (.lit 8)) 8) := by
-  decide +kernel
+  heavy_decide
 
 /-- Site 4's `clmul` call: RSP the return slot, the arguments `TABLES[0][x mod 2^16]`, `TABLES[1][x / 2^16]`. -/
 theorem wC4_call :
@@ -1478,7 +1479,7 @@ theorem wC4_call :
       wC4.S4.reg .rdi = some (.loadx 7 0 (.bin .mul .W64 (.un (.zext .W16) .W32 (idxS 4)) (.lit 8)) 8) ∧
       wC4.S4.reg .rsi = some (.loadx 8 0 (.bin .mul .W64 (.bin .shr .W32 (.un .trunc .W32 (idxS 4)) (.lit 16))
         (.lit 8)) 8) := by
-  decide +kernel
+  heavy_decide
 
 /-- Site 5's `clmul` call: RSP the return slot, the arguments `TABLES[0][x mod 2^16]`, `TABLES[1][x / 2^16]`. -/
 theorem wC5_call :
@@ -1486,7 +1487,7 @@ theorem wC5_call :
       wC5.S4.reg .rdi = some (.loadx 7 0 (.bin .mul .W64 (.un (.zext .W16) .W32 (idxS 5)) (.lit 8)) 8) ∧
       wC5.S4.reg .rsi = some (.loadx 8 0 (.bin .mul .W64 (.bin .shr .W32 (.un .trunc .W32 (idxS 5)) (.lit 16))
         (.lit 8)) 8) := by
-  decide +kernel
+  heavy_decide
 
 /-- Site 6's `clmul` call: RSP the return slot, the arguments `TABLES[0][x mod 2^16]`, `TABLES[1][x / 2^16]`. -/
 theorem wC6_call :
@@ -1494,7 +1495,7 @@ theorem wC6_call :
       wC6.S4.reg .rdi = some (.loadx 7 0 (.bin .mul .W64 (.un (.zext .W16) .W32 (idxS 6)) (.lit 8)) 8) ∧
       wC6.S4.reg .rsi = some (.loadx 8 0 (.bin .mul .W64 (.bin .shr .W32 (.un .trunc .W32 (idxS 6)) (.lit 16))
         (.lit 8)) 8) := by
-  decide +kernel
+  heavy_decide
 
 /-- Site 7's `clmul` call: RSP the return slot, the arguments `TABLES[0][x mod 2^16]`, `TABLES[1][x / 2^16]`. -/
 theorem wC7_call :
@@ -1502,7 +1503,7 @@ theorem wC7_call :
       wC7.S4.reg .rdi = some (.loadx 7 0 (.bin .mul .W64 (.un (.zext .W16) .W32 (idxS 7)) (.lit 8)) 8) ∧
       wC7.S4.reg .rsi = some (.loadx 8 0 (.bin .mul .W64 (.bin .shr .W32 (.un .trunc .W32 (idxS 7)) (.lit 16))
         (.lit 8)) 8) := by
-  decide +kernel
+  heavy_decide
 
 /-- Site 8's `clmul` call: RSP the return slot, the arguments `TABLES[0][x mod 2^16]`, `TABLES[1][x / 2^16]`. -/
 theorem wC8_call :
@@ -1510,7 +1511,7 @@ theorem wC8_call :
       wC8.S4.reg .rdi = some (.loadx 7 0 (.bin .mul .W64 (.un (.zext .W16) .W32 (idxS 8)) (.lit 8)) 8) ∧
       wC8.S4.reg .rsi = some (.loadx 8 0 (.bin .mul .W64 (.bin .shr .W32 (.un .trunc .W32 (idxS 8)) (.lit 16))
         (.lit 8)) 8) := by
-  decide +kernel
+  heavy_decide
 
 /-- Site 9's `clmul` call: RSP the return slot, the arguments `TABLES[0][x mod 2^16]`, `TABLES[1][x / 2^16]`. -/
 theorem wC9_call :
@@ -1518,7 +1519,7 @@ theorem wC9_call :
       wC9.S4.reg .rdi = some (.loadx 7 0 (.bin .mul .W64 (.un (.zext .W16) .W32 (idxS 9)) (.lit 8)) 8) ∧
       wC9.S4.reg .rsi = some (.loadx 8 0 (.bin .mul .W64 (.bin .shr .W32 (.un .trunc .W32 (idxS 9)) (.lit 16))
         (.lit 8)) 8) := by
-  decide +kernel
+  heavy_decide
 
 /-! ## Site 9's row stores, column by column (one kernel check each) -/
 

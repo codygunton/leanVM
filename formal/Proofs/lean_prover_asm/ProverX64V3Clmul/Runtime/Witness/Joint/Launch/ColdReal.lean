@@ -59,7 +59,7 @@ theorem cold_real : ∃ (_ : Host) (c : SegRun.Top.Ctx) (tls : BitVec 64) (off S
   have hmade : ProverX64V3Clmul.Shim.StartProgram EntryLoaded.wInput wProgram := (ProverX64V3Clmul.Shim.startProgram_iff CallInput.valid_input).2 ⟨spelled, program_of⟩
   have hlock : (envLockLabel, 12) ∈ proveImageAll.statics := by decide +kernel
   obtain ⟨k, ks, ke, km, m1, y, es, E⟩ := exec_premises_from (B := 2400) LP.list LP.more (H.start shaped_shim hF hX LP.link.path 2400) (H.loaded hF hX LP.list) hmade CallInput.valid_input CallInput.executes LP.contracts LP.df
-    LP.getenv LP.worker ((hsc.image.imageLink LP.link.path).link.noWrap _ (List.mem_append_right _ (List.mem_map.2 ⟨_, hlock, rfl⟩)))
+    LP.getenv LP.worker ((hsc.image.imageLink LP.link.path).link.noWrap _ (List.mem_append_right _ (List.mem_map.2 ⟨_, hlock, rfl⟩))) (fun _ h ↦ False.elim h) rfl
   obtain ⟨t0, j0, -, -, -, hpre, hheap, hrsp, hT', hle0, same0⟩ := ready_from E hp (PlacedCode.runCode LP.list LP.more hcd).executeWith hsc (H.tables hF hX) (by decide) (contracts_up LP.contracts.1 (by decide)).1 rfl H.inv (H.topology hF hX) rfl
   obtain ⟨t, j, c, R, H1, r, bl1, tab, htr, -, hbs, hj, -, ⟨L, F, -, hst, -, -, hpool, -, -⟩, -, -, -, -, -, htls, ⟨h1, h2, h3, W, hE⟩, hr, ⟨n1, n2, n3⟩, hh, hle, same1⟩ :=
     seg_call_low_meets E hpre hheap hrsp hT' rfl rfl rfl rfl
@@ -95,6 +95,7 @@ theorem cold_real : ∃ (_ : Host) (c : SegRun.Top.Ctx) (tls : BitVec 64) (off S
     stack := by rw [hB]; exact h2
     threads := h3
     noLib := fun _ h ↦ h
+    refuses := trivial
     base := by have h := (htr.base j).trans hbs; rw [hj] at h; exact h
     start := hst
     lib := by rw [hB]; exact L

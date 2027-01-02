@@ -7,6 +7,9 @@ public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Quicksort.CutsP
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.StackOffsetsClosure0Closure06
+public meta import Elf.X64.Sym.Cfg.Call2
+public meta import Elf.X64.Sym.Cfg.EdgeFast
+import ProverAsm.Heavy
 
 /-!
 # `quicksort`'s walks: the entry and the small sort's calls
@@ -62,81 +65,81 @@ sym_walk wX := run code (jumpTable code) cuts x.i x.S
 /-! ## The edges' checks -/
 
 theorem okEC0 : edgeOkF 18 σC0 entry c0 2 wEntry.S0 (writable entry) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okC0C1 : edgeOkF 18 σC1 c0 c1 3 wC0.S0 (writable c0) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okC1C2 : edgeOkF 18 σC2 c1 c2 4 wC1.S0 (writable c1) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okC2Lp : edgeOkF 18 σC2Lp c2 lp 5 wC2.S0 (writable c2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okC2Ss : edgeOkF 18 σSs c2 ss 5 wC2.S1 (writable c2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okSsX : edgeOkF 18 [] ss x 1 wSs.S0 (writable ss) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okSsS4 : edgeOkF 18 σSc ss s4 5 wSs.S1 (writable ss) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okSsK1 : callOk2 σSc [] [] ss k1 5 wSs.S2 (writable ss) [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okK1K2 : callOk2 [] [] [] k1 k2 5 wK1.S0 (writable k1) [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okK2K3 : callOk2 [] [] [] k2 k3 5 wK2.S0 (writable k2) [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okK3K4 : callOk2 [] [] [] k3 k4 5 wK3.S0 (writable k3) [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okK4K5 : callOk2 [] [] [] k4 k5 5 wK4.S0 (writable k4) [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okK5K6 : callOk2 [] [] [] k5 k6 5 wK5.S0 (writable k5) [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okK6Ia : edgeOkF 18 (σIa 8) k6 ia 5 wK6.S0 (writable k6) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okK6X : callOk2 [] [] [] k6 x 1 wK6.S1 (writable k6) [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okK6Ja : edgeOkF 18 (σJa (.lit 8) (.lit 64)) k6 ja 5 wK6.S2 (writable k6) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okS4T1 : edgeOkF 18 σT1 s4 t1 5 wS4.S0 (writable s4) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okS4J1 : callOk2 [] [] [] s4 j1 5 wS4.S1 (writable s4) [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okJ1J2 : callOk2 [] [] [] j1 j2 5 wJ1.S0 (writable j1) [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okJ2X : callOk2 [] [] [] j2 x 1 wJ2.S0 (writable j2) [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okJ2Ja : edgeOkF 18 (σJa (.lit 4) (.lit 32)) j2 ja 5 wJ2.S1 (writable j2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okJ2Ia : edgeOkF 18 (σIa 4) j2 ia 5 wJ2.S2 (writable j2) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okT1X : callOk2 [] [] [] t1 x 1 wT1.S0 (writable t1) [(5, 0, 8), (6, 0, 8)] [] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okT1Ja : edgeOkF 18 (σJa (.lit 1) (.lit 8)) t1 ja 5 wT1.S1 (writable t1) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem okT1Ia : edgeOkF 18 (σIa 1) t1 ia 5 wT1.S2 (writable t1) = true := by
-  decide +kernel
+  heavy_decide
 
-theorem okXR : exitOk 128 x.toCut wX.S0 (.var 16) [] = true := by decide +kernel
+theorem okXR : exitOk 128 x.toCut wX.S0 (.var 16) [] = true := by heavy_decide
 
 /-! ## The leaves' writes -/
 
@@ -147,7 +150,7 @@ theorem wrT1 : (WritesW wT1.S0 7 0 (.load 5 0 8) ∧ WritesW wT1.S0 8 0 (.load 6
       writesWithin wT1.S1 [(0, 0, 128), (7, 0, 8), (8, 0, 8)] = true) ∧
     (WritesW wT1.S2 7 0 (.load 5 0 8) ∧ WritesW wT1.S2 8 0 (.load 6 0 8) ∧
       writesWithin wT1.S2 [(0, 0, 128), (7, 0, 8), (8, 0, 8)] = true) := by
-  decide +kernel
+  heavy_decide
 
 /-! ## The calls' arguments -/
 
@@ -155,19 +158,19 @@ theorem wrT1 : (WritesW wT1.S0 7 0 (.load 5 0 8) ∧ WritesW wT1.S0 8 0 (.load 6
 abbrev spL : Sym := .load 4 0 8
 abbrev slenL : Sym := .load 4 8 8
 
-theorem argsSs : Args wSs.S2 (.var 22) scrN spL slenL := by decide +kernel
+theorem argsSs : Args wSs.S2 (.var 22) scrN spL slenL := by heavy_decide
 theorem argsK1 : Args wK1.S0 (add64 (.var 22) (.lit 32)) (add64 (.lit 32) scrN) spL slenL := by
-  decide +kernel
-theorem argsK2 : Args wK2.S0 scrN (.lit 8) (.var 3) cAddr := by decide +kernel
-theorem argsK3 : Args wK3.S0 vHalf (add64 scrN (.lit 64)) spL slenL := by decide +kernel
+  heavy_decide
+theorem argsK2 : Args wK2.S0 scrN (.lit 8) (.var 3) cAddr := by heavy_decide
+theorem argsK3 : Args wK3.S0 vHalf (add64 scrN (.lit 64)) spL slenL := by heavy_decide
 theorem argsK4 : Args wK4.S0 (add64 (.var 22) (add64 (mul8 half) (.lit 32))) (add64 (.lit 96) scrN)
-    spL slenL := by decide +kernel
-theorem argsK5 : Args wK5.S0 (add64 scrN (.lit 64)) (.lit 8) scrH cAddr := by decide +kernel
-theorem argsK6 : Args wK6.S1 (.var 3) (.var 23) (.var 22) cAddr := by decide +kernel
-theorem argsS4 : Args wS4.S1 (.var 22) (.var 3) spL slenL := by decide +kernel
-theorem argsJ1 : Args wJ1.S0 vHalf scrH spL slenL := by decide +kernel
-theorem argsJ2 : Args wJ2.S0 (.var 3) (.var 23) (.var 22) cAddr := by decide +kernel
-theorem argsT1 : Args wT1.S0 (.var 3) (.var 23) (.var 22) cAddr := by decide +kernel
+    spL slenL := by heavy_decide
+theorem argsK5 : Args wK5.S0 (add64 scrN (.lit 64)) (.lit 8) scrH cAddr := by heavy_decide
+theorem argsK6 : Args wK6.S1 (.var 3) (.var 23) (.var 22) cAddr := by heavy_decide
+theorem argsS4 : Args wS4.S1 (.var 22) (.var 3) spL slenL := by heavy_decide
+theorem argsJ1 : Args wJ1.S0 vHalf scrH spL slenL := by heavy_decide
+theorem argsJ2 : Args wJ2.S0 (.var 3) (.var 23) (.var 22) cAddr := by heavy_decide
+theorem argsT1 : Args wT1.S0 (.var 3) (.var 23) (.var 22) cAddr := by heavy_decide
 
 end
 

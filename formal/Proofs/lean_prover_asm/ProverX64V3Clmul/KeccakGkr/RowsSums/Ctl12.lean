@@ -7,6 +7,7 @@ public import Elf.X64.Sym.Cfg.Div
 public meta import ProverX64V3Clmul.KeccakGkr.RowsSums.Cuts12
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpenRowsAndSumsClosure12
+import ProverAsm.Heavy
 
 /-!
 # `Closure12`'s control flow: its walks and their edges (x86-64)
@@ -57,84 +58,84 @@ def slotσ : List (Nat × Sym) :=
     (43, ad (.var 85) (.lit 8)), (44, .var 84)]
 
 
-theorem k14_23 : edgeC slotσ c14 c23' 10 w14.S0 limF limF c23'.aliases = true := by decide +kernel
+theorem k14_23 : edgeC slotσ c14 c23' 10 w14.S0 limF limF c23'.aliases = true := by heavy_decide
 
 @[expose] def g23_48e : List (Nat × Sym) := mkσG 27 c48 w23.S0
 
-theorem k23_48e : edgeC g23_48e c23 c48 16 w23.S0 [(0, 0, 416), (10, 0, 104)] limF [(.var 39, 10, 0), (.var 29, 10, 8)] = true := by decide +kernel
+theorem k23_48e : edgeC g23_48e c23 c48 16 w23.S0 [(0, 0, 416), (10, 0, 104)] limF [(.var 39, 10, 0), (.var 29, 10, 8)] = true := by heavy_decide
 
 @[expose] def g23_48f : List (Nat × Sym) := mkσG 27 c48 w23.S1
 
-theorem k23_48f : edgeC g23_48f c23 c48 16 w23.S1 [(0, 0, 416), (10, 0, 104)] limF [(.var 39, 10, 0), (.var 29, 10, 8)] = true := by decide +kernel
+theorem k23_48f : edgeC g23_48f c23 c48 16 w23.S1 [(0, 0, 416), (10, 0, 104)] limF [(.var 39, 10, 0), (.var 29, 10, 8)] = true := by heavy_decide
 
 @[expose] def g48_96 : List (Nat × Sym) := mkσG 27 c96 w48.S0
 
-theorem k48_96 : edgeC g48_96 c48 c96 16 w48.S0 limF limF [] = true := by decide +kernel
+theorem k48_96 : edgeC g48_96 c48 c96 16 w48.S0 limF limF [] = true := by heavy_decide
 
 
-theorem k84_938 : edgeC [] c84 c938 16 w84.S0 limF limF [] = true := by decide +kernel
+theorem k84_938 : edgeC [] c84 c938 16 w84.S0 limF limF [] = true := by heavy_decide
 
 @[expose] def g84_96 : List (Nat × Sym) := mkσG 27 c96 w84.S0
 
-theorem k84_96 : edgeC g84_96 c84 c96 16 w84.S0 limF limF [] = true := by decide +kernel
+theorem k84_96 : edgeC g84_96 c84 c96 16 w84.S0 limF limF [] = true := by heavy_decide
 
 
-theorem k96_130 : edgeC [] c96 c130 16 w96.S0 limF limF [] = true := by decide +kernel
+theorem k96_130 : edgeC [] c96 c130 16 w96.S0 limF limF [] = true := by heavy_decide
 
 
-theorem k96_110 : edgeC [] c96 c110 16 w96.S1 limF limF [] = true := by decide +kernel
+theorem k96_110 : edgeC [] c96 c110 16 w96.S1 limF limF [] = true := by heavy_decide
 
 @[expose] def g111_705 : List (Nat × Sym) := mkσG 27 c705 w111.S1
 
-theorem k111_705 : edgeC g111_705 c111 c705 16 w111.S1 limF limF [] = true := by decide +kernel
+theorem k111_705 : edgeC g111_705 c111 c705 16 w111.S1 limF limF [] = true := by heavy_decide
 
 @[expose] def g111_159 : List (Nat × Sym) := mkσG 27 c159 w111.S2
 
-theorem k111_159 : edgeC g111_159 c111 c159 16 w111.S2 limF limF [] = true := by decide +kernel
+theorem k111_159 : edgeC g111_159 c111 c159 16 w111.S2 limF limF [] = true := by heavy_decide
 
 @[expose] def g131_705 : List (Nat × Sym) := mkσG 27 c705 w131.S0
 
-theorem k131_705 : edgeC g131_705 c131 c705 16 w131.S0 limF limF [] = true := by decide +kernel
+theorem k131_705 : edgeC g131_705 c131 c705 16 w131.S0 limF limF [] = true := by heavy_decide
 
 @[expose] def g131_159 : List (Nat × Sym) := mkσG 27 c159 w131.S1
 
-theorem k131_159 : edgeC g131_159 c131 c159 16 w131.S1 limF limF [] = true := by decide +kernel
+theorem k131_159 : edgeC g131_159 c131 c159 16 w131.S1 limF limF [] = true := by heavy_decide
 
 
-theorem k159_188 : edgeC pairσ c159 c188' 16 w159.S6 limF limF alP = true := by decide +kernel
+theorem k159_188 : edgeC pairσ c159 c188' 16 w159.S6 limF limF alP = true := by heavy_decide
 
 @[expose] def g697_159 : List (Nat × Sym) := mkσG 27 c159 w697.S0
 
-theorem k697_159 : edgeC g697_159 c697 c159 16 w697.S0 limF limF [] = true := by decide +kernel
+theorem k697_159 : edgeC g697_159 c697 c159 16 w697.S0 limF limF [] = true := by heavy_decide
 
 @[expose] def g697_705 : List (Nat × Sym) := mkσG 27 c705 w697.S0
 
-theorem k697_705 : edgeC g697_705 c697 c705 16 w697.S0 limF limF [] = true := by decide +kernel
+theorem k697_705 : edgeC g697_705 c697 c705 16 w697.S0 limF limF [] = true := by heavy_decide
 
 
-theorem k705_84 : edgeC [] c705 c84 16 w705.S0 limF limF [] = true := by decide +kernel
+theorem k705_84 : edgeC [] c705 c84 16 w705.S0 limF limF [] = true := by heavy_decide
 
 @[expose] def g705_732 : List (Nat × Sym) := mkσG 27 c732 w705.S1
 
-theorem k705_732 : edgeC g705_732 c705 c732 16 w705.S1 limF limF [] = true := by decide +kernel
+theorem k705_732 : edgeC g705_732 c705 c732 16 w705.S1 limF limF [] = true := by heavy_decide
 
 
-theorem k732_751 : edgeC oddσ c732 c751' 16 w732.S3 limF limF alO = true := by decide +kernel
+theorem k732_751 : edgeC oddσ c732 c751' 16 w732.S3 limF limF alO = true := by heavy_decide
 
 
-theorem k932_84 : edgeC [] c932 c84 16 w932.S0 limF limF [] = true := by decide +kernel
+theorem k932_84 : edgeC [] c932 c84 16 w932.S0 limF limF [] = true := by heavy_decide
 
-theorem k110 : edgeC [] c110 c111 16 (afterDiv 86 87 c110.S) limF limF [] = true := by decide +kernel
+theorem k110 : edgeC [] c110 c111 16 (afterDiv 86 87 c110.S) limF limF [] = true := by heavy_decide
 
-theorem k130 : edgeC [] c130 c131 16 (afterDiv 86 87 c130.S) limF limF [] = true := by decide +kernel
+theorem k130 : edgeC [] c130 c131 16 (afterDiv 86 87 c130.S) limF limF [] = true := by heavy_decide
 
-theorem kX : exitOk fsz c938.toCut w938.S0 (.var 16) limF = true := by decide +kernel
+theorem kX : exitOk fsz c938.toCut w938.S0 (.var 16) limF = true := by heavy_decide
 
-theorem learn23 : learnOk c23' (headW ++ (10, 0, 80) :: slotW) = true := by decide +kernel
+theorem learn23 : learnOk c23' (headW ++ (10, 0, 80) :: slotW) = true := by heavy_decide
 
-theorem learn188 : learnOk c188' pairW = true := by decide +kernel
+theorem learn188 : learnOk c188' pairW = true := by heavy_decide
 
-theorem learn751 : learnOk c751' oddW = true := by decide +kernel
+theorem learn751 : learnOk c751' oddW = true := by heavy_decide
 
 end
 

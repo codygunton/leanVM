@@ -43,8 +43,8 @@ end
 
 /-- **The host.** -/
 theorem host_two : ∃ (H : Host), @HostFacts (@instLabelsOfHost H) slotOf (startOf cellsAt) ∧ @ThreadFacts (@instLabelsOfHost H) (startOf cellsAt) ∧
-    @BusCalls H (wrt 2400) 2400 71136 tbP (@cellW H) (startOf cellsAt scratchDtpoffLabel) ∧ @Codes H :=
-  ⟨StopLib.hostS, StopLib.hostFactsS, threads_two, busCalls_two, codes_two⟩
+    @BusCalls H (wrt 2400) 2400 71136 tbP (@cellW H) (startOf cellsAt scratchDtpoffLabel) ∧ @Codes H ∧ ∀ a, ¬ H.library.entry a :=
+  ⟨StopLib.hostS, StopLib.hostFactsS, threads_two, busCalls_two, codes_two, fun _ h ↦ False.elim h⟩
 
 #guard_axioms host_two
 

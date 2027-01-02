@@ -37,6 +37,7 @@ structure AtClaim [Host] (rt : Runtime) (j : SegJob GPow) (e : DataMem) (J : Bit
   block : Has e (pl, 2128, wf pW)
   /-- The plans' block is off the table of the powers. -/
   offTable : ∀ q, plR q → ¬ InRange j.E.ga ProverX64V3Clmul.Hints.gpowBytes q ∧ ¬ InRegions (j.F e) q
+  base : m.fsBase = Host.tp
 
 section
 variable [Host] {c : SegRun.Top.Ctx} {tls : BitVec 64} {off Sw : Nat} {P : PoolPlace} {l : Nat → BitVec 64 × Nat} {σ0 σ : RtState} {xb : List Region} {d0 d : DataMem}
@@ -109,6 +110,7 @@ theorem claim_of (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) (H : LaunchOf
     counts := ?_
     kit := ⟨_, _, rfl, fun _ h ↦ .inl h⟩
     block := H.plan
+    base := R.base
     offTable := fun q hp ↦ ?_ }⟩
   · rcases hq q hJ with ⟨i, h1, h2, h3⟩ | h3
     · exact low q (sub q h) i h1 h2 h3

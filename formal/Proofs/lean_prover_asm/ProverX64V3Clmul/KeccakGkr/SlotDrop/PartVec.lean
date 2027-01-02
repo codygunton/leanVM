@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.KeccakGkr.SlotDrop.Slots
 public meta import ProverX64V3Clmul.KeccakGkr.SlotDrop.Slots
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverPartVec
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverPartVec
+import ProverAsm.Heavy
 
 /-!
 # The drop of `pack_products_buckets`' slots, `Vec<PartSlot>` (x86-64)
@@ -297,8 +298,6 @@ theorem drop_spec (hp : Placed code k)
 
 end
 
-/-- info: 'ProverX64V3Clmul.KeccakGkr.SlotDrop.PartVec.drop_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms drop_spec
+#guard_axioms drop_spec
 
 end ProverX64V3Clmul.KeccakGkr.SlotDrop.PartVec

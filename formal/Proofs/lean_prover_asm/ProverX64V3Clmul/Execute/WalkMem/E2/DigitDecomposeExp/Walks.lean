@@ -16,6 +16,8 @@ public import ProverX64V3Clmul.Execute.WalkMem.E2.PutCell
 public import ProverX64V3Clmul.Execute.WalkMem.E2.DigitDecomposeExp.Dlog
 public import ProverX64V3Clmul.Execute.WalkMem.ErrCopy
 public meta import ProverX64V3Clmul.Execute.WalkMem.E2.PutStates
+public meta import ProverX64V3Clmul.Execute.GPowLoop
+import ProverAsm.Heavy
 
 /-!
 # `walk::<Mem>`'s `DigitDecomposeExp` handler (x86-64): the walks
@@ -114,12 +116,12 @@ theorem err_leaf : wErr.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 6�
     wErr.S0.reg .rsi = some (.load 0 80 8) ∧ wErr.S0.reg .rsp = some (.ptr 0 0) ∧
     writesWithin wErr.S0 [(0, 0, 8), (0, 472, 476)] = true ∧
     frameFree true [] [(0, 0, 8), (0, 472, 476)] = true ∧
-    dxOk wErr.S0 = true := by decide +kernel
+    dxOk wErr.S0 = true := by heavy_decide
 
 /-- **`wErrRet`'s error leaf** (7658): the result's 104 bytes copied from slot `144`. -/
 theorem errRet_leaf : copiesAt wErrRet.S0.mem 1 0 104 152 = true ∧
     writesWithin wErrRet.S0 [(1, 0, 104)] = true ∧ wErrRet.S0.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
+  heavy_decide
 
 /-- **The value's `in_k` and `bounded_dlog(x, nbits)`** (1454, the hint's `nbits` at `8`). -/
 theorem dlog1_walk : DlogWalk 1454 7122 7136 1465 (.load 6 8 4) :=
@@ -151,7 +153,7 @@ theorem w1465_leaf :
       S.reg .rsp = some (.ptr 0 8) ∧ S.reg .r14 = some (.ptr 5 0) ∧ S.reg .rbp = some (.reg .rbp)) ∧
     frameFree true [5] nLim = true ∧
     w1465.S1.reg .rbx = some (.load 5 20 4) ∧ w1465.S2.reg .rax = some startCellS := by
-  decide +kernel
+  heavy_decide
 
 /-- **`NotAGPower`'s call** (7228): tag `3`. -/
 theorem notPow_leaf : FaultCall w7228.S0 (.lit 3) := by unfold FaultCall; decide +kernel
@@ -165,12 +167,12 @@ theorem err2_leaf : wErr2.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 472, 4, .lit 
     wErr2.S0.reg .rsi = some (.load 0 80 8) ∧ wErr2.S0.reg .rsp = some (.ptr 0 0) ∧
     writesWithin wErr2.S0 [(0, 0, 8), (0, 472, 476)] = true ∧
     frameFree true [] [(0, 0, 8), (0, 472, 476)] = true ∧
-    dxOk wErr2.S0 = true := by decide +kernel
+    dxOk wErr2.S0 = true := by heavy_decide
 
 /-- **`wErr2Ret`'s error leaf** (7658). -/
 theorem err2Ret_leaf : copiesAt wErr2Ret.S0.mem 1 0 104 152 = true ∧
     writesWithin wErr2Ret.S0 [(1, 0, 104)] = true ∧ wErr2Ret.S0.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
+  heavy_decide
 
 /-- **`Mem::get`'s walks** of the start's cell, to the `cmove`'s cut at 2615 (RDX the `Mem`). -/
 theorem get2_walks : GetWalks 1487 1492 2609 2615 [.rdx] :=
@@ -189,7 +191,7 @@ theorem w2625_leaf :
     w2625.S1.mem = [] ∧ w2625.S1.reg .rsp = some (.ptr 0 8) ∧
     w2625.S1.reg .rbx = some (.load 0 776 4) ∧ w2625.S1.reg .r14 = some (.ptr 5 0) ∧
     w2625.S1.reg .rbp = some (.reg .rbp) := by
-  decide +kernel
+  heavy_decide
 
 /-- **The start's `NotAGPower`'s call** (7629): tag `3`. -/
 theorem notPow2_leaf : FaultCall w7629.S0 (.lit 3) := by unfold FaultCall; decide +kernel
@@ -220,7 +222,7 @@ theorem w2628_leaf :
     w2628.S2.reg .rsp = some (.ptr 0 0) ∧ w2628.S2.reg .rdi = some (.ptr 0 152) ∧
     w2628.S2.reg .rsi = some (.ptr 2 0) ∧ w2628.S2.reg .rdx = some (.un .trunc .W32 fpOffS) ∧
     w2628.S2.reg .r15 = some (.load 5 12 4) := by
-  decide +kernel
+  heavy_decide
 
 /-- **`w2642`'s leaves**, nothing written: `heap_base`'s error (`S0`, 7846, EAX its tag); the
 run past `MAX_CELLS` (`S1`, 7105); else (`S2`, 2656) R13 `heap_base`'s cell, R15 `ndigits`, R14
@@ -230,7 +232,7 @@ theorem w2642_leaf :
     w2642.S0.reg .rax = some (.load 0 152 4) ∧
     w2642.S2.reg .r13 = some (.load 0 156 4) ∧ w2642.S2.reg .r15 = some (.load 5 12 4) ∧
     w2642.S2.reg .r14 = some (.ptr 5 0) ∧ keeps [.rbx, .rbp] w2642.S2 = true := by
-  decide +kernel
+  heavy_decide
 
 /-- **The `OutOfMemory`'s call** (7105): tag `6`. -/
 theorem oom_leaf : FaultCall w7105.S0 (.lit 6) := by unfold FaultCall; decide +kernel
@@ -248,7 +250,7 @@ theorem heapErr_leaf : w7846.S0.reg .rdi = some (.ptr 0 152) ∧
     (List.range 4).all (fun t ↦
       findWrite 0 (472 + t) w7846.S0.mem == some (.un .trunc .W32 (.reg .rax), t)) = true ∧
     dxOk w7846.S0 = true := by
-  decide +kernel
+  heavy_decide
 
 /-- **The fault's return** (`.LBB484_1028`, from 7866). -/
 theorem faultRet_leaf : FaultRet w7866.S0 [] := by unfold FaultRet; decide +kernel
@@ -278,7 +280,7 @@ theorem w2656_leaf :
     (∀ i < 8, findWrite 0 (432 + i) w2656.S1.mem = some (.un .trunc .W32 (.reg .rbx), i)) ∧
     w2656.S1.reg .rsp = some (.ptr 0 8) ∧ w2656.S1.reg .r15 = some (.lit 0) ∧
     w2656.S1.reg .r14 = some (.ptr 5 0) ∧ keeps [.r13] w2656.S1 = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `from = start + digit_bits · j` (slot `424`, the hint's `16`, R15 `j`). -/
 @[expose] def frS : Sym := .bin .add .W64 (.load 0 432 8) (.bin .mul .W64 (.load 5 16 4) (.reg .r15))
@@ -307,7 +309,7 @@ theorem w2672_leaf :
       keeps [.rbx, .r13, .r15] S = true) ∧
     w2672.S2.reg .rax = some digS ∧ w2672.S2.reg .rcx = some (.lit 0) ∧
     w2672.S2.reg .rdx = some (.lit 2) := by
-  decide +kernel
+  heavy_decide
 
 /-- **`g_pow`'s loop** in `DigitDecomposeExp`: the bit's test 2716, the square 2692, the end
 2731; the base RDX, the result RBP; RBX, R13, R14, R15 kept. -/
@@ -336,7 +338,7 @@ theorem w2731_leaf :
     (∀ i < 8, findWrite 0 (1048 + i) w2731.S0.mem = some (.lit 0, i)) ∧
     w2731.S0.reg .rsp = some (.ptr 0 8) ∧ w2731.S0.reg .rbx = some cellD ∧
     w2731.S0.reg .r14 = some (.ptr 2 0) ∧ keeps [.rbp, .r13, .r15] w2731.S0 = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `j + 1` is not `ndigits` (slot `1008`). -/
 @[expose] def nextD : SBool :=
@@ -350,7 +352,7 @@ theorem next_leaf :
     (∀ S ∈ [w2772.S1, w2811.S1], writesWithin S endLimD = true ∧ S.reg .rsp = some (.ptr 0 8)) ∧
     frameFree true [] endLimD = true ∧ keeps [.r14] w2772.S0 = true ∧
     w2811.S0.reg .r14 = some (.load 0 104 8) := by
-  decide +kernel
+  heavy_decide
 
 /-- **The inlined put's code** in the digits' loop: grow `2795`/`2800`, lookup `2740`
 (`.LBB484_454`), the store's cut `2768` (AL the `linked` flag), conflict `.LBB484_462` (`2776`,

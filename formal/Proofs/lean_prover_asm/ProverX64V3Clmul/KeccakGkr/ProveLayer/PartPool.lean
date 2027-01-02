@@ -136,7 +136,7 @@ theorem part_pool (hp : Placed ProverProveLayer.code k) (he : LEntry c) (N : Num
   have hex : AllocExits (partCalls kJ) := by
     intro s hs s' h
     simp only [partCalls, List.mem_cons, List.not_mem_nil, or_false] at hs
-    rcases hs with rfl | rfl | rfl <;> exact .inr h
+    rcases hs with rfl | rfl | rfl <;> exact fun why ↦ ⟨.inr ⟨h.1, h.2.1⟩, why⟩
   have DA := SiteCert.dispatchAt (claimNull_ok hex) hk.inv hT partC_ok hp L.stack hbud hcore hshut hroom hdisp.w0E hdisp.cellE hdisp.cellsGot OF
   have hVR := SiteCert.view_regs (k := k) (c := c.dc) (Sd := S) (o := o) partC_ok σc.thr
   generalize partC.view ProverProveLayer.code k c.dc S σc.thr o.data = m at OF DA hVR

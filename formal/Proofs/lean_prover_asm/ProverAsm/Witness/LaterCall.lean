@@ -7,6 +7,11 @@ import ProverX64V3Clmul.Shim.Main
 import ProverAsm.Heavy
 -- the body of `InMem`
 import all ProverAsm.Contract.Prove.FirstCall
+public meta import ProverAsm.Witness.EntryProve
+public meta import ProverAsm.Witness.FirstCall
+public meta import ProverAsm.Witness.SeqHost
+public meta import ProverX64V3Clmul.Execute.ExecOnce.ImageFrom
+public meta import ProverX64V3Clmul.Execute.ExecOnce.ProveFirst
 
 /-!
 # A state at a later call of Prove
@@ -216,7 +221,7 @@ private theorem some_getD {d : DataMem} {p : BitVec 64} (h : (d.get? p).isSome) 
   rfl
 
 omit [Host] [End] in
-theorem gPow_static : ((gPowTablesLabel, 56) : Label × Nat) ∈ proveImageAll.statics := by decide +kernel
+theorem gPow_static : ((gPowTablesLabel, 56) : Label × Nat) ∈ proveImageAll.statics := by heavy_decide
 
 omit [End] in
 /-- `TABLES` is below the heap. -/
@@ -292,7 +297,7 @@ theorem hdr_byte (hF : HostFacts G C) {o : Nat} (ho : o < 56) : (dB bp G C).get?
 
 omit [Host] [End] in
 private theorem hdr_words : ∀ j < 7, ∀ i < 8, hdrBytes.getD (8 * j + i) 0 =
-    (LeanVM.Protocol.KeccakHash.wordBytes (([0x10000, 0x100004D0, 0x10000, 0x10000, 0x100804E0, 0x10000, 0] : List Nat).getD j 0).toUInt64).getD i 0 := by decide +kernel
+    (LeanVM.Protocol.KeccakHash.wordBytes (([0x10000, 0x100004D0, 0x10000, 0x10000, 0x100804E0, 0x10000, 0] : List Nat).getD j 0).toUInt64).getD i 0 := by heavy_decide
 
 /-- The word `j` of `TABLES`. -/
 theorem hdr_usize (hF : HostFacts G C) {j v : Nat} (hj : j < 7) (hv : ([0x10000, 0x100004D0, 0x10000, 0x10000, 0x100804E0, 0x10000, 0] : List Nat).getD j 0 = v) (hv' : v < 2 ^ 64) :
@@ -743,7 +748,7 @@ theorem cells_prove {r : BitVec 64 × Nat} (h : r ∈ entryImage.cells tbP) : r 
 
 omit [Host] [End] in
 /-- No piece of the image has the label of a `tls_index`. -/
-theorem tls_off : ∀ k ∈ proveImageAll.tls.map labelKey, k ∉ ((ImageWindows.pieces entryImage).map (·.label)).map labelKey := by decide +kernel
+theorem tls_off : ∀ k ∈ proveImageAll.tls.map labelKey, k ∉ ((ImageWindows.pieces entryImage).map (·.label)).map labelKey := by heavy_decide
 
 /-- The image, mapped and off the runtime and the heap. -/
 theorem imageL (hF : HostFacts G C) (hX : InWindows) : ∀ r ∈ (entryImage.fixed ++ entryImage.writable) ++ entryImage.cells tbP,
@@ -1168,7 +1173,7 @@ def otherTargets : List Label := (proveImageAll.jumps.filter fun j ↦ !Nat.beq 
 /-- The labels with a window. -/
 def hostLabels : List Label := windowLabels ++ (otherTargets ++ ["__cxa_thread_atexit_impl"])
 
-theorem few_host : hostLabels.length ≤ 0x3C00 := by decide +kernel
+theorem few_host : hostLabels.length ≤ 0x3C00 := by heavy_decide
 
 /-- **The labels with small addresses**: the thread-locals' offsets below `160`, those of the prover's module and of std, then the GOT slots. -/
 def cells : List (Label × Nat) :=
@@ -1184,9 +1189,9 @@ def front : Program := cellProg cells ++ (.nops (PlaceHost.dataAt - bytes (cellP
 /-- The program: Prove's code comes last. -/
 def prog : Program := front ++ proveCode
 
-theorem cells_size : bytes (cellProg cells) ≤ PlaceHost.dataAt := by decide +kernel
+theorem cells_size : bytes (cellProg cells) ≤ PlaceHost.dataAt := by heavy_decide
 
-theorem code_size : bytes proveCode ≤ 0x10000 := by decide +kernel
+theorem code_size : bytes proveCode ≤ 0x10000 := by heavy_decide
 
 /-- For variables: a step that compares the bytes of two programs evaluates both. -/
 private theorem size_lt {a b n D : Nat} (hD : D ≤ 0x1000000) (h1 : a ≤ D) (h2 : b ≤ 0x10000) (hn : n ≤ 0x3C00) : a + (D - a + 0x4000 * n) + b < 2 ^ 31 := by omega
@@ -1271,12 +1276,12 @@ theorem host_near {l : Label} (h : l ∈ progLabels prog) : (@addrOf (@instLabel
 
 /-- The targets of Prove's jump table are labels of its code. -/
 theorem own_targets : ((proveImageAll.jumps.filter fun j ↦ Nat.beq (labelKey j.1) (labelKey ProverX64V3Clmul.Shim.jumpTableLabel)).all fun j ↦
-    j.2.all fun l ↦ (progLabels proveCode).any (Nat.beq (labelKey l) <| labelKey ·)) = true := by decide +kernel
+    j.2.all fun l ↦ (progLabels proveCode).any (Nat.beq (labelKey l) <| labelKey ·)) = true := by heavy_decide
 
 /-- The address of the GOT slot of `l`. -/
 def slotOf (l : Label) : Nat := startOf cellsAt (gotLabel l)
 
-theorem slots_in : ∀ l ∈ slotLabels, (gotLabel l, slotOf l) ∈ cellsAt ∧ 160 ≤ slotOf l ∧ slotOf l + 8 ≤ 4744 := by decide +kernel
+theorem slots_in : ∀ l ∈ slotLabels, (gotLabel l, slotOf l) ∈ cellsAt ∧ 160 ≤ slotOf l ∧ slotOf l + 8 ≤ 4744 := by heavy_decide
 
 theorem locals_in : (∀ c ∈ proveImageAll.locals, (c.1, startOf cellsAt c.1) ∈ cellsAt ∧ startOf cellsAt c.1 + c.2 ≤ 160) ∧
     ∀ a ∈ proveImageAll.locals, ∀ b ∈ proveImageAll.locals, a ≠ b →
@@ -1288,7 +1293,7 @@ theorem warm_in : (∀ c ∈ warmLocals, (c.1, startOf cellsAt c.1) ∈ cellsAt 
       startOf cellsAt a.1 + a.2 ≤ startOf cellsAt b.1 ∨ startOf cellsAt b.1 + b.2 ≤ startOf cellsAt a.1 := by
   constructor <;> decide +kernel
 
-theorem cells_order : cellsAt.Pairwise fun a b ↦ a.2 + 8 ≤ b.2 := by decide +kernel
+theorem cells_order : cellsAt.Pairwise fun a b ↦ a.2 + 8 ≤ b.2 := by heavy_decide
 
 /-- **The host has all addresses that the first state needs.** -/
 theorem host_facts : @HostFacts (@instLabelsOfHost hostL) slotOf (startOf cellsAt) := by

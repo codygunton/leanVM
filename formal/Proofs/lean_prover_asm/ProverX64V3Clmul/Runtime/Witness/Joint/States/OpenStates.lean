@@ -205,42 +205,42 @@ theorem stack_open (hS : S ≤ 0xF0000) : StackAt (mO d) S 0x21210008 0x21300008
 /-! ## The image -/
 
 omit [Host] [End] in
-theorem openTables_mem : ∀ t ∈ openTables ++ calleeTables, t ∈ proveImageAll.tables := by decide +kernel
+theorem openTables_mem : ∀ t ∈ openTables ++ calleeTables, t ∈ proveImageAll.tables := by heavy_decide
 omit [Host] [End] in
-theorem pcsTables_mem : ∀ t ∈ pcsOpenTables, t ∈ proveImageAll.tables := by decide +kernel
+theorem pcsTables_mem : ∀ t ∈ pcsOpenTables, t ∈ proveImageAll.tables := by heavy_decide
 omit [Host] [End] in
-theorem jobTables_mem : ∀ t ∈ openJobTables, t ∈ proveImageAll.tables := by decide +kernel
+theorem jobTables_mem : ∀ t ∈ openJobTables, t ∈ proveImageAll.tables := by heavy_decide
 omit [Host] [End] in
-theorem jumps_mem : ∀ j ∈ openJumps, j ∈ proveImageAll.jumps := by decide +kernel
+theorem jumps_mem : ∀ j ∈ openJumps, j ∈ proveImageAll.jumps := by heavy_decide
 omit [Host] [End] in
 theorem callee_slots : ∀ v ∈ whirVtables ++ transformVtables ++ rowsVtables ++ fillEqVtables,
-    (v.1, vtableCall, v.2) ∈ proveImageAll.slots := by decide +kernel
+    (v.1, vtableCall, v.2) ∈ proveImageAll.slots := by heavy_decide
 omit [Host] [End] in
-theorem open_slots : ∀ v ∈ openVtables, (v.1, vtableCall, v.2) ∈ proveImageAll.slots := by decide +kernel
+theorem open_slots : ∀ v ∈ openVtables, (v.1, vtableCall, v.2) ∈ proveImageAll.slots := by heavy_decide
 omit [Host] [End] in
 theorem grind_slot : ∀ v ∈ [(Statement.TranscriptTier.grindVtableLabel, Statement.TranscriptTier.grindClaimSym)],
-    (v.1, vtableCall, v.2) ∈ proveImageAll.slots := by decide +kernel
+    (v.1, vtableCall, v.2) ∈ proveImageAll.slots := by heavy_decide
 omit [Host] [End] in
-theorem once_slot : ∀ v ∈ [(claimOnceVtableLabel, claimOnceClosureLabel)], (v.1, vtableCallMut, v.2) ∈ proveImageAll.slots := by decide +kernel
+theorem once_slot : ∀ v ∈ [(claimOnceVtableLabel, claimOnceClosureLabel)], (v.1, vtableCallMut, v.2) ∈ proveImageAll.slots := by heavy_decide
 omit [Host] [End] in
-theorem index_mem : ∀ l ∈ [inTaskTlsIndexLabel, scratchTlsIndexLabel, workerIdTlsIndexLabel], l ∈ proveImageAll.tls := by decide +kernel
+theorem index_mem : ∀ l ∈ [inTaskTlsIndexLabel, scratchTlsIndexLabel, workerIdTlsIndexLabel], l ∈ proveImageAll.tls := by heavy_decide
 
 omit [Host] [End] in
 /-- `WHIR_QUERIES`' entries: each an address and a length. -/
 theorem queries_mem : ∀ k ∈ List.range queriesSlots.length, (queriesTableLabel, 16 * k, (querySlot k).1) ∈ proveImageAll.slots ∧
-    (queriesTableLabel, 16 * k + 8, w (querySlot k).2.length) ∈ proveImageAll.parts ∧ (querySlot k).2.length < 2 ^ 64 := by decide +kernel
+    (queriesTableLabel, 16 * k + 8, w (querySlot k).2.length) ∈ proveImageAll.parts ∧ (querySlot k).2.length < 2 ^ 64 := by heavy_decide
 
 /-- The label of the array of the query counts at `(16, 1)`, and that it is no label of the other data. -/
 abbrev arrayL : Label := ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.152"
 
 omit [Host] [End] in
-theorem array_mem : (arrayL, ProverAsm.Statement.Bus.wordsLE [223, 56, 30]) ∈ pcsOpenTables := by decide +kernel
+theorem array_mem : (arrayL, ProverAsm.Statement.Bus.wordsLE [223, 56, 30]) ∈ pcsOpenTables := by heavy_decide
 
 omit [Host] [End] in
 theorem array_other : (∀ t ∈ openTables ++ calleeTables ++ openJobTables, t.1 ≠ arrayL) ∧ (∀ j ∈ openJumps, j.1 ≠ arrayL) ∧
     (∀ l ∈ [inTaskTlsIndexLabel, scratchTlsIndexLabel, workerIdTlsIndexLabel], l ≠ arrayL) ∧ claimOnceVtableLabel ≠ arrayL ∧
     (∀ v ∈ openVtables ++ whirVtables ++ transformVtables ++ rowsVtables ++ fillEqVtables, v.1 ≠ arrayL) ∧ Statement.TranscriptTier.grindVtableLabel ≠ arrayL ∧
-    arrayL ∉ roLabels ∧ ∀ s ∈ busyStatics, s.1 ≠ arrayL := by decide +kernel
+    arrayL ∉ roLabels ∧ ∀ s ∈ busyStatics, s.1 ≠ arrayL := by heavy_decide
 
 omit [Host] [End] in
 theorem array_label : arrayL ∈ proveLabels := table_label (pcsTables_mem _ array_mem)
@@ -441,7 +441,7 @@ theorem proof_live (hM : Mem G C rt σ d) : ∀ b ∈ (⟨(aProof, 32), (8, 0), 
   live_block hM ((by decide +kernel : ∀ b ∈ (⟨(aProof, 32), (8, 0), []⟩ : PsBufs).blocks, b ∈ blocksW) b hb)
 
 omit [Host] [End] in
-theorem placement_vars : (layoutW.placement Verifier.qkeccak).variableCount = 10 := by decide +kernel
+theorem placement_vars : (layoutW.placement Verifier.qkeccak).variableCount = 10 := by heavy_decide
 
 /-! ## `pcs::open` -/
 

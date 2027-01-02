@@ -8,6 +8,7 @@ public meta import ProverX64V3Clmul.Calib.Run
 public import Bridge.ProverX64V3Clmul.Code.Prove.LeanvmProverPinStringOf
 public import ProverAsm.Runtime.X64.CallRule
 public meta import Bridge.ProverX64V3Clmul.Code.Prove.LeanvmProverPinStringOf
+import ProverAsm.Heavy
 
 /-!
 # `memcpy` at a call site: the C shim's `string_of`
@@ -90,32 +91,32 @@ sym_part back := exec b2 store.out
 
 public section
 
-theorem call_exit : call.exit = .call "memcpy" := by decide +kernel
+theorem call_exit : call.exit = .call "memcpy" := by heavy_decide
 
 theorem call_mem : call.out.mem =
-    [⟨0, 0, 8, .retAddr⟩, ⟨0, 8, 8, .reg .r14⟩, ⟨0, 16, 8, .load 0 40 8⟩] := by decide +kernel
+    [⟨0, 0, 8, .retAddr⟩, ⟨0, 8, 8, .reg .r14⟩, ⟨0, 16, 8, .load 0 40 8⟩] := by heavy_decide
 
 theorem call_regs : call.out.reg .rsp = some (.ptr 0 0) ∧ call.out.reg .rdi = some (.load 0 40 8) ∧
     call.out.reg .rsi = some (.reg .rbx) ∧ call.out.reg .rdx = some (.reg .r14) ∧
     call.out.reg .r15 = some (.ptr 1 0) ∧
-    ∀ q ∈ [Reg64.r14, .rbp, .r12, .r13], call.out.reg q = some (.reg q) := by decide +kernel
+    ∀ q ∈ [Reg64.r14, .rbp, .r12, .r13], call.out.reg q = some (.reg q) := by heavy_decide
 
-theorem tail_exit : tail.exit = .jump label_4 := by decide +kernel
+theorem tail_exit : tail.exit = .jump label_4 := by heavy_decide
 
-theorem store_exit : store.exit = .fall := by decide +kernel
+theorem store_exit : store.exit = .fall := by heavy_decide
 
-theorem back_exit : back.exit = .ret (.load 0 72 8) := by decide +kernel
+theorem back_exit : back.exit = .ret (.load 0 72 8) := by heavy_decide
 
 theorem back_mem : back.out.mem = [⟨1, 8, 8, .load 0 8 8⟩, ⟨1, 0, 8, .load 0 0 8⟩,
-    ⟨1, 16, 8, .reg .r14⟩, ⟨0, 16, 8, .reg .r14⟩] := by decide +kernel
+    ⟨1, 16, 8, .reg .r14⟩, ⟨0, 16, 8, .reg .r14⟩] := by heavy_decide
 
 theorem back_regs : back.out.reg .rsp = some (.ptr 0 80) ∧ back.out.reg .rbx = some (.load 0 48 8) ∧
     back.out.reg .r14 = some (.load 0 56 8) ∧ back.out.reg .r15 = some (.load 0 64 8) ∧
-    ∀ q ∈ keptRegs, back.out.reg q = some (.reg q) := by decide +kernel
+    ∀ q ∈ keptRegs, back.out.reg q = some (.reg q) := by heavy_decide
 
-theorem label_3_eq : label_3Offset = b6Offset := by decide +kernel
+theorem label_3_eq : label_3Offset = b6Offset := by heavy_decide
 
-theorem label_4_eq : label_4Offset = b1Offset := by decide +kernel
+theorem label_4_eq : label_4Offset = b1Offset := by heavy_decide
 
 theorem saved_regs : ∀ q ∈ [Reg64.r14, .rbp, .r12, .r13], calleeSaved q = true := by decide
 

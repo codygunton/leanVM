@@ -4,6 +4,7 @@ public import Elf.X64.Sym.Cfg.Acc
 public import Elf.X64.Sym.WalkIn
 public import ProverAsm.Keccak.X64.ScalarHead
 public import ProverAsm.Keccak.X64.ScalarMid
+import ProverAsm.Heavy
 
 /-!
 # The scalar `keccak_f` of the `x86v3clmul` tier meets its contract
@@ -153,8 +154,6 @@ end
 
 end
 
-/-- info: 'ProverAsm.Keccak.X64.Scalar.keccakF_correct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms keccakF_correct
+#guard_axioms keccakF_correct
 
 end ProverAsm.Keccak.X64.Scalar

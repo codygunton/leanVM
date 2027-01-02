@@ -225,7 +225,7 @@ for one Keccak state, each claim of the right lengths and each instance point, a
 theorem open_rows_two : ∃ (_ : Host) (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) (off k S : Nat), ProverAsm.Contract.Bus.Rows.BusCalls rt S0 Sw tb cell off ∧ Placed openCode k ∧ openStack S0 ≤ S ∧ rt.budget = S0 ∧
     ∀ state : KeccakState, ∀ cl : KeccakClaim, cl.point.length = 6 → cl.weights.length = 1600 → cl.mu.length = 16 → ∀ inst : List E, inst.length = 9 →
       ∃ (a : OpenCall) (m : MachineData), a.X.T = 2 ∧ a.steps = 1 ∧ ProverAsm.Model.KeccakGkr.Witness.WrittenBy 5 #[state] a.col ∧ a.claim = cl ∧ a.inst = inst ∧ 0 < a.rounds ∧ OpenEntry rt S tb cell off a m := by
-  obtain ⟨H, hF, hT, hB, hP⟩ := host_two
+  obtain ⟨H, hF, hT, hB, hP, -⟩ := host_two
   let _ := H
   obtain ⟨_⟩ := end_exists
   obtain ⟨k, hk⟩ := hP.open'

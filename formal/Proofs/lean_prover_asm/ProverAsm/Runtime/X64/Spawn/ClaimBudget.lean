@@ -5,6 +5,7 @@ public import ProverAsm.Runtime.X64.Spawn.WorkerChain
 public import ProverAsm.Runtime.X64.Spawn.WorkerStack
 public import ProverAsm.Contract.Prove.ProveToOod
 import ProverAsm.Heavy
+public meta import ProverAsm.Runtime.X64.Spawn.ClaimStackData
 
 /-!
 # C12.05: the worker's stack against what `ProveLibraryDf` asks
@@ -35,7 +36,7 @@ namespace ProverAsm.Runtime.X64.Spawn
 /-- The bound of `ProveLibraryDf.worker` is at least each dispatched claim's need. -/
 theorem dispatched_fit : dispatchedClaims.all (fun c ↦ match claimTable.find? (·.1 == c) with
     | some e => e.2.2.1 ≤ 51888 && e.2.2.2.getD 0 ≤ 51888
-    | none => false) = true := by decide +kernel
+    | none => false) = true := by heavy_decide
 
 /-- **A run up to `ood_sample` takes no claim that `ProveLibraryDf`'s worker stack does not hold**: the stack of a worker, for
 the claims that `drain` calls at the dispatch sites that the run reaches. The list of the 13 claims comes from the vtables in
@@ -53,7 +54,7 @@ theorem dispatched_claims_fit {B Sw : Nat} (h : B + 51888 ≤ Sw) :
 
 /-- `build_leaves`' claim: its frames, from the placed code. -/
 theorem buildLeaves_entry :
-    claimTable.find? (·.1 == buildLeavesClaim) = some (buildLeavesClaim, 16, 68736, some 68472) := by decide +kernel
+    claimTable.find? (·.1 == buildLeavesClaim) = some (buildLeavesClaim, 16, 68736, some 68472) := by heavy_decide
 
 /-- **`ProveLibraryDf.worker` is too small for `build_leaves`' claim**, at every budget. -/
 theorem buildLeaves_too_small (B : Nat) : ∃ n, claimNeed buildLeavesClaim B = some n ∧ B + 51888 < n := by
@@ -69,7 +70,7 @@ theorem buildLeaves_sufficient {B Sw : Nat} (h : max 68736 (68472 + B) ≤ Sw) :
   exact ⟨_, rfl, by simpa using h⟩
 
 /-- The start closure's shim, the pool's loop and `drain`: `384` bytes. -/
-theorem workerChain_frames : chainTable.lookup workerShim = some 384 := by decide +kernel
+theorem workerChain_frames : chainTable.lookup workerShim = some 384 := by heavy_decide
 
 /-- **A worker's room**: the claims of a run to `ood_sample` fit the stack that `ProveLibraryDf` gives a worker, and the stack to ask
 of the host for it is the claim's `Sw` with `thread_start`'s `80`, the chain's `384`, the return address and the host's costs

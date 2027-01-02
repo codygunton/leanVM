@@ -16,7 +16,7 @@ open ProverAsm.Bus.X64.LayoutOf.Tail.Tree (shut)
 
 public section
 
-theorem ckFH : ((List.range 18).all fun i ↦ findCk (70 + i)) = true := by decide +kernel
+theorem ckFH : ((List.range 18).all fun i ↦ findCk (70 + i)) = true := by heavy_decide
 
 end
 

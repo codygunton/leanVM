@@ -6,6 +6,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public import Bridge.ProverX64V3Clmul.Code.Witness.TablePadding
 public meta import Bridge.ProverX64V3Clmul.Code.Witness.TablePadding
+import ProverAsm.Heavy
 
 /-!
 # `KeccakTable::padding`'s walks
@@ -75,30 +76,30 @@ public section
 theorem wA_ok : wA.S0.mem = [⟨0, 0, 8, .retAddr⟩, ⟨0, 496, 8, .reg .rbx⟩, ⟨0, 504, 8, .reg .r14⟩] ∧
     wA.S0.reg .rsp = some (.ptr 0 0) ∧ wA.S0.reg .rdi = some (.lit 1096) ∧ wA.S0.reg .rsi = some (.lit 1) ∧
     wA.S0.reg .r14 = some (.ptr 1 0) ∧ ∀ q ∈ [Reg64.rbx, .rbp, .r12, .r13, .r15], wA.S0.reg q = some (.reg q) := by
-  decide +kernel
+  heavy_decide
 
 /-- `handle_error` is called with the alignment `8`. -/
-theorem wB_rdi : wB.S0.reg .rdi = some (.lit 8) := by decide +kernel
+theorem wB_rdi : wB.S0.reg .rdi = some (.lit 8) := by heavy_decide
 
 theorem wB_ok : wB.S1.mem = [] ∧ wB.S1.reg .rsp = some (.ptr 0 8) ∧
     ∀ q ∈ [Reg64.rax, .rbx, .rbp, .r12, .r13, .r14, .r15], wB.S1.reg q = some (.reg q) := by
-  decide +kernel
+  heavy_decide
 
 theorem wC_ok : wC.S0.reg .rsp = some (.ptr 0 8) ∧ wC.S0.reg .rbx = some (.ptr 1 0) ∧
     (∀ q ∈ [Reg64.rbp, .r12, .r13, .r14, .r15], wC.S0.reg q = some (.reg q)) ∧
     ∀ w ∈ wC.S0.mem, (w.r = 0 ∧ 8 ≤ w.off ∧ w.off + w.n ≤ 496) ∨ (w.r = 1 ∧ w.off + w.n ≤ 1096) := by
-  decide +kernel
+  heavy_decide
 
 /-! The padding row's bytes, in four parts of 274: a kernel check for each bounds its memory. -/
 
 theorem wC_row0 : ∀ i < 274, litByte? (findWrite 1 i wC.S0.mem) = some (padBytes.getD i 0) := by
-  decide +kernel
+  heavy_decide
 theorem wC_row1 : ∀ i < 274, litByte? (findWrite 1 (274 + i) wC.S0.mem) = some (padBytes.getD (274 + i) 0) := by
-  decide +kernel
+  heavy_decide
 theorem wC_row2 : ∀ i < 274, litByte? (findWrite 1 (548 + i) wC.S0.mem) = some (padBytes.getD (548 + i) 0) := by
-  decide +kernel
+  heavy_decide
 theorem wC_row3 : ∀ i < 274, litByte? (findWrite 1 (822 + i) wC.S0.mem) = some (padBytes.getD (822 + i) 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- **The loop writes the padding row**: each byte of the buffer the walk leaves is the row's. -/
 theorem wC_row (i : Nat) (hi : i < 1096) : litByte? (findWrite 1 i wC.S0.mem) = some (padBytes.getD i 0) := by
@@ -117,7 +118,7 @@ theorem wD_ok : wD.S0.mem = [⟨1, 16, 8, .lit 137⟩, ⟨1, 8, 8, .reg .rbx⟩,
     wD.S0.reg .rsp = some (.ptr 0 520) ∧ wD.S0.reg .rax = some (.ptr 1 0) ∧
     wD.S0.reg .rbx = some (.load 0 496 8) ∧ wD.S0.reg .r14 = some (.load 0 504 8) ∧
     ∀ q ∈ [Reg64.rbp, .r12, .r13, .r15], wD.S0.reg q = some (.reg q) := by
-  decide +kernel
+  heavy_decide
 
 end
 

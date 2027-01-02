@@ -221,9 +221,9 @@ public section
 
 /-! ## The sizes -/
 
-theorem sizes_ok : (∀ n ∈ sizes, 0 < n) ∧ nexts bump0 sizes ≤ 0x1fffff00 := by decide +kernel
+theorem sizes_ok : (∀ n ∈ sizes, 0 < n) ∧ nexts bump0 sizes ≤ 0x1fffff00 := by heavy_decide
 
-theorem taken_block : ∀ b ∈ taken ++ ofBasis ++ [(hProof, 64)], b ∈ blocks := by decide +kernel
+theorem taken_block : ∀ b ∈ taken ++ ofBasis ++ [(hProof, 64)], b ∈ blocks := by heavy_decide
 
 theorem nodes_len (W : Word) : (cutNodes 11 (cutOf 11) W).length = 4095 := by
   unfold cutNodes
@@ -286,9 +286,9 @@ theorem repeats_eq : equalBlocks x.stack.toArray = #[false] := by
     omega
   simp [equalBlocks]
 
-theorem range_one : rangeOf #[1] 1 0 = (0, 1) := by decide +kernel
+theorem range_one : rangeOf #[1] 1 0 = (0, 1) := by heavy_decide
 
-theorem active_one : (Array.ofFn (n := 1) fun h ↦ [0].any fun c ↦ (#[(1 : E)]).getD (c * 1 + h.val) 0 != 0) = #[true] := by decide +kernel
+theorem active_one : (Array.ofFn (n := 1) fun h ↦ [0].any fun c ↦ (#[(1 : E)]).getD (c * 1 + h.val) 0 != 0) = #[true] := by heavy_decide
 
 attribute [local irreducible] table equalBlocks pointFactors rangeOf in
 /-- **The terms of the basis.** -/
@@ -326,13 +326,13 @@ theorem es_len : ∀ e ∈ esR x, e.2.2.length = e.2.1 := fun e he ↦ by
     · rfl
     · exact bytes_len _
 
-theorem lay_ok : LayOk layR := by decide +kernel
+theorem lay_ok : LayOk layR := by heavy_decide
 
 theorem lay_place : ∀ r ∈ layR, (0x20000000 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0x28000000) ∨ ∃ b ∈ blocks, Within r b := by
   unfold Within
   decide +kernel
 
-theorem wsR_lt : ∀ p ∈ wsR, p.2 < 2 ^ 64 := by decide +kernel
+theorem wsR_lt : ∀ p ∈ wsR, p.2 < 2 ^ 64 := by heavy_decide
 
 theorem regions_eq : (ra x).regions ++ (ra x).owned ++ (ra x).psBufs.blocks = rsR := rfl
 
@@ -486,7 +486,7 @@ end
 
 /-! ## The model -/
 
-theorem offset_eq : ringOffset 16 layoutR = 0 := by decide +kernel
+theorem offset_eq : ringOffset 16 layoutR = 0 := by heavy_decide
 
 theorem point_vars : x.point.length = (layoutR.placement qkeccak).variableCount := x.point_len.trans (by decide +kernel)
 
@@ -514,10 +514,10 @@ theorem shape_of : RecShape (ra x) := by
 
 /-! ## The entry -/
 
-theorem recTables_mem : ∀ t ∈ recTables ++ calleeTables, t ∈ proveImageAll.tables := by decide +kernel
-theorem jumps_mem : ∀ j ∈ openJumps, j ∈ proveImageAll.jumps := by decide +kernel
-theorem index_mem : ∀ l ∈ [inTaskTlsIndexLabel, scratchTlsIndexLabel, workerIdTlsIndexLabel], l ∈ proveImageAll.tls := by decide +kernel
-theorem once_slot : (claimOnceVtableLabel, vtableCallMut, claimOnceClosureLabel) ∈ proveImageAll.slots := by decide +kernel
+theorem recTables_mem : ∀ t ∈ recTables ++ calleeTables, t ∈ proveImageAll.tables := by heavy_decide
+theorem jumps_mem : ∀ j ∈ openJumps, j ∈ proveImageAll.jumps := by heavy_decide
+theorem index_mem : ∀ l ∈ [inTaskTlsIndexLabel, scratchTlsIndexLabel, workerIdTlsIndexLabel], l ∈ proveImageAll.tls := by heavy_decide
+theorem once_slot : (claimOnceVtableLabel, vtableCallMut, claimOnceClosureLabel) ∈ proveImageAll.slots := by heavy_decide
 
 section
 variable [Host] {G C : Label → Nat} {σ : RtState} {d : DataMem} {S : Nat}

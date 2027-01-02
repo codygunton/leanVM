@@ -12,6 +12,8 @@ public meta import ProverAsm.Bus.X64.Fams.Search
 public meta import ProverAsm.Bus.X64.Rms.Ctl
 public meta import ProverAsm.Bus.X64.Rms.Runs
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.FoldAndMessageScalarClosure0
+public meta import ProverAsm.Bus.X64.Rms.Blocks
+import ProverAsm.Heavy
 
 /-!
 # `fold_and_message_scalar`'s task: the message part's walks outside the pair's body
@@ -43,70 +45,70 @@ sym_walk w1004 := run code jumpTargets [b501s.i, b501o.i, 1322] k1004.i k1004.S
 public section
 
 theorem eMs_0 : edgeOk2 (σE wMs.S0 e2 17 34) ms e2 17 wMs.S0 limM = true := by
-  decide +kernel
+  heavy_decide
 
 theorem eMs_1 : edgeOk2 (σE wMs.S1 p2 17 34) ms p2 17 wMs.S1 limM = true := by
-  decide +kernel
+  heavy_decide
 
 theorem eMs_2 : edgeOk2 (σE wMs.S2 f2 17 34) ms f2 17 wMs.S2 limM = true := by
-  decide +kernel
+  heavy_decide
 
 theorem eP2_0 : edgeOk2 (σE wP2.S0 p2 17 34) p2 p2 17 wP2.S0 limM = true := by
-  decide +kernel
+  heavy_decide
 
 theorem eP2_1 : edgeOk2 (σE wP2.S1 f2 17 34) p2 f2 17 wP2.S1 limM = true := by
-  decide +kernel
+  heavy_decide
 
 theorem eF2_0 : edgeOk2 (σE wF2.S0 e2 17 34) f2 e2 17 wF2.S0 limM = true := by
-  decide +kernel
+  heavy_decide
 
 theorem eE2_0 : edgeOk2 (σE wE2.S0 f1243 17 34) e2 f1243 17 wE2.S0 limM = true := by
-  decide +kernel
+  heavy_decide
 
 theorem eE2_1 : edgeOk2 (σE wE2.S1 r427 17 34) e2 r427 17 wE2.S1 limM = true := by
-  decide +kernel
+  heavy_decide
 
 theorem e427_0 : edgeOk2 (σE w427.S0 f1243 17 34) r427 f1243 17 w427.S0 limM = true := by
-  decide +kernel
+  heavy_decide
 
 theorem e427_1 : edgeOk2 (σE w427.S0 r427 17 34) r427 r427 17 w427.S0 limM = true := by
-  decide +kernel
+  heavy_decide
 
 theorem e427_2 : edgeOk2 (σE w427.S1 k459 17 34) r427 k459 17 w427.S1 limM = true := by
-  decide +kernel
+  heavy_decide
 
 theorem e427_3 : edgeOk2 (σE w427.S2 q440 17 34) r427 q440 17 w427.S2 limM = true := by
-  decide +kernel
+  heavy_decide
 
 theorem e440_0 : edgeOk2 (σE w440.S0 f1243 17 34) q440 f1243 17 w440.S0 limM = true := by
-  decide +kernel
+  heavy_decide
 
 theorem e440_1 : edgeOk2 (σE w440.S0 r427 17 34) q440 r427 17 w440.S0 limM = true := by
-  decide +kernel
+  heavy_decide
 
 theorem e440_2 : edgeOk2 (σE w440.S1 f1243 17 34) q440 f1243 17 w440.S1 limM = true := by
-  decide +kernel
+  heavy_decide
 
 theorem e440_3 : edgeOk2 (σE w440.S1 r427 17 34) q440 r427 17 w440.S1 limM = true := by
-  decide +kernel
+  heavy_decide
 
 theorem e440_4 : edgeOk2 (σE w440.S2 k459 17 34) q440 k459 17 w440.S2 limM = true := by
-  decide +kernel
+  heavy_decide
 
 theorem e459_0 : edgeOk2 (σE w459.S0 e1034 17 34) k459 e1034 17 w459.S0 limM = true := by
-  decide +kernel
+  heavy_decide
 
 theorem e459_1 : edgeOk2 (σE w459.S1 h994 17 34) k459 h994 17 w459.S1 limM = true := by
-  decide +kernel
+  heavy_decide
 
 theorem e994_2 : edgeOk2 (σE w994.S1 k1004 17 34) h994 k1004 17 w994.S1 limM = true := by
-  decide +kernel
+  heavy_decide
 
 theorem e1004_0 : edgeOk2 (σE w1004.S0 b501o 18 34) k1004 b501o 18 w1004.S0 limM = true := by
-  decide +kernel
+  heavy_decide
 
 theorem e1004_2 : edgeOk2 (σE w1004.S2 b501s 18 34) k1004 b501s 18 w1004.S2 limM = true := by
-  decide +kernel
+  heavy_decide
 
 /-! ## The second search's edges' values
 
@@ -127,12 +129,12 @@ As the first search's (`Fams.Search`): the identity pairs' runs' `Vec` header re
     (38, shl4S (baseS first)), (60, .var 60)]
 @[expose] def σF2a : List (Nat × Sym) := [(62, .var 62), (61, .var 61), (36, finS first), (60, .var 60)]
 
-theorem σMs_0 : σE wMs.S0 e2 17 34 = σMs0 := by decide +kernel
-theorem σMs_1 : σE wMs.S1 p2 17 34 = σMs1 := by decide +kernel
-theorem σMs_2 : σE wMs.S2 f2 17 34 = σMs2 := by decide +kernel
-theorem σP2_0 : σE wP2.S0 p2 17 34 = σP2a := by decide +kernel
-theorem σP2_1 : σE wP2.S1 f2 17 34 = σP2b := by decide +kernel
-theorem σF2_0 : σE wF2.S0 e2 17 34 = σF2a := by decide +kernel
+theorem σMs_0 : σE wMs.S0 e2 17 34 = σMs0 := by heavy_decide
+theorem σMs_1 : σE wMs.S1 p2 17 34 = σMs1 := by heavy_decide
+theorem σMs_2 : σE wMs.S2 f2 17 34 = σMs2 := by heavy_decide
+theorem σP2_0 : σE wP2.S0 p2 17 34 = σP2a := by heavy_decide
+theorem σP2_1 : σE wP2.S1 f2 17 34 = σP2b := by heavy_decide
+theorem σF2_0 : σE wF2.S0 e2 17 34 = σF2a := by heavy_decide
 
 /-! ## The setup's edges' values -/
 
@@ -155,51 +157,51 @@ stage's, `-8 · first`. -/
 
 theorem tE2_427 : lkAll (σE wE2.S1 r427 17 34) (setL ++ (List.range 12).map fun j => (120 + j, .lit 0)) &&
     keeps (σE wE2.S1 r427 17 34) [22, 32, 33, 60] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem dE2_427 : (List.range 14).all (fun j => (σE wE2.S1 r427 17 34).lookup (18 + j) == none) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem cE2_427 : (e2.dirty ++ limM).all (covered (σE wE2.S1 r427 17 34) [] e2 r427) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem tE2_1243 : lkAll (σE wE2.S0 f1243 17 34) ((106, .load 2 56 8) :: (List.range 12).map fun j => (120 + j, .lit 0)) &&
     keeps (σE wE2.S0 f1243 17 34) [22, 32, 33, 60] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem dE2_1243 : (List.range 14).all (fun j => (σE wE2.S0 f1243 17 34).lookup (18 + j) == none) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem cE2_1243 : (e2.dirty ++ limM).all (covered (σE wE2.S0 f1243 17 34) [] e2 f1243) = true := by
-  decide +kernel
+  heavy_decide
 
 /-! ## The runs' loop's edges' values -/
 
 
 theorem t427_f : lkAll (σE w427.S0 f1243 17 34) [(106, .load 2 56 8)] && keeps (σE w427.S0 f1243 17 34) (lfG ++ totG) &&
-    fOk (σE w427.S0 f1243 17 34) r427 f1243 = true := by decide +kernel
+    fOk (σE w427.S0 f1243 17 34) r427 f1243 = true := by heavy_decide
 
 theorem t427_k : lkAll (σE w427.S1 k459 17 34) ([(54, .var 102), (42, .var 32), (37, .var 100),
     (38, ProverAsm.Bus.X64.Rms.peekS 56), (43, .var 101), (48, ProverAsm.Bus.X64.Rms.doneS 56)] ++ run0) &&
-    keeps (σE w427.S1 k459 17 34) (lfG ++ totG) && fOk (σE w427.S1 k459 17 34) r427 k459 = true := by decide +kernel
+    keeps (σE w427.S1 k459 17 34) (lfG ++ totG) && fOk (σE w427.S1 k459 17 34) r427 k459 = true := by heavy_decide
 
 theorem t427_q : lkAll (σE w427.S2 q440 17 34) [(104, ProverAsm.Bus.X64.Rms.peekS 56),
     (48, ProverAsm.Bus.X64.Rms.doneS 56), (43, .var 101)] &&
     keeps (σE w427.S2 q440 17 34) ([100, 102] ++ lfG ++ totG) && fOk (σE w427.S2 q440 17 34) r427 q440 = true := by
-  decide +kernel
+  heavy_decide
 
 theorem t440_f : lkAll (σE w440.S0 f1243 17 34) [(106, .load 2 56 8)] && keeps (σE w440.S0 f1243 17 34) (lfG ++ totG) &&
-    fOk (σE w440.S0 f1243 17 34) q440 f1243 = true := by decide +kernel
+    fOk (σE w440.S0 f1243 17 34) q440 f1243 = true := by heavy_decide
 
 theorem t440_r : lkAll (σE w440.S0 r427 17 34) [(101, .lit 0), (103, .ptr 17 0),
     (100, ProverAsm.Bus.X64.Rms.advS (.var 43) (.var 48) (.var 100)),
     (102, ProverAsm.Bus.X64.Rms.minS (.var 32) (.load 17 8 8))] && keeps (σE w440.S0 r427 17 34) (lfG ++ totG) &&
-    fOk (σE w440.S0 r427 17 34) q440 r427 = true := by decide +kernel
+    fOk (σE w440.S0 r427 17 34) q440 r427 = true := by heavy_decide
 
 theorem t440_k : lkAll (σE w440.S2 k459 17 34) ([(54, .var 102), (42, ProverAsm.Bus.X64.Rms.minS (.var 32) (.load 17 0 8)),
     (37, .var 100), (38, .ptr 17 0)] ++ run0) &&
     keeps (σE w440.S2 k459 17 34) ([43, 48] ++ lfG ++ totG) && fOk (σE w440.S2 k459 17 34) q440 k459 = true := by
-  decide +kernel
+  heavy_decide
 
 
 /-! ## The blocks' loop's edges' values -/
@@ -218,25 +220,25 @@ theorem t459_h : lkAll (σE w459.S1 h994 17 34) [(54, .var 54),
         (.lit 6))), (52, bend4), (44, next4), (45, blk4)] &&
     lkAll (σE w459.S1 h994 17 34) (ProverAsm.Bus.X64.Rms.accG.map fun j => (j, .lit 0)) &&
     keeps (σE w459.S1 h994 17 34) (lfG ++ totG ++ ProverAsm.Bus.X64.Rms.runG ++ runKG) &&
-    fOk (σE w459.S1 h994 17 34) k459 h994 = true := by decide +kernel
+    fOk (σE w459.S1 h994 17 34) k459 h994 = true := by heavy_decide
 
 theorem t994_k : lkAll (σE w994.S1 k1004 17 34) [(108, loAt)] &&
     keeps (σE w994.S1 k1004 17 34) (pairKG ++ blkKG ++ ProverAsm.Bus.X64.Rms.accG ++ lfG ++ totG ++
       ProverAsm.Bus.X64.Rms.runG ++ runKG) &&
-    fOk (σE w994.S1 k1004 17 34) h994 k1004 = true := by decide +kernel
+    fOk (σE w994.S1 k1004 17 34) h994 k1004 = true := by heavy_decide
 
 theorem t1004_s : lkAll (σE w1004.S2 b501s 18 34) [(109, .var 63),
       (111, .load 17 0 8), (112, .load 17 8 8), (113, .load 17 16 8)] &&
     lkAll (σE w1004.S2 b501s 18 34) [(110, .bin .add .W64 (.var 63) (.lit 96))] &&
     keeps (σE w1004.S2 b501s 18 34) ([108] ++ pairKG ++ blkKG ++ ProverAsm.Bus.X64.Rms.accG ++ lfG ++ totG ++
       ProverAsm.Bus.X64.Rms.runG ++ runKG) &&
-    fOk (σE w1004.S2 b501s 18 34) k1004 b501s = true := by decide +kernel
+    fOk (σE w1004.S2 b501s 18 34) k1004 b501s = true := by heavy_decide
 
 theorem t1004_o : lkAll (σE w1004.S0 b501o 18 34) [(109, .var 63),
       (111, .load 17 0 8), (112, .load 17 8 8), (113, .load 17 16 8)] &&
     keeps (σE w1004.S0 b501o 18 34) ([108] ++ pairKG ++ blkKG ++ ProverAsm.Bus.X64.Rms.accG ++ lfG ++ totG ++
       ProverAsm.Bus.X64.Rms.runG ++ runKG) &&
-    fOk (σE w1004.S0 b501o 18 34) k1004 b501o = true := by decide +kernel
+    fOk (σE w1004.S0 b501o 18 34) k1004 b501o = true := by heavy_decide
 
 end
 

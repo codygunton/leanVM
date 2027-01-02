@@ -90,6 +90,13 @@ theorem runsBy_unmask {R : MachineState → Prop} {s s' : MachineState} (h : @Ru
     · exact h3 (fun s ↦ RunsBy Host.exe R s _ → RunsBy Host.exe R _ _) (.inr ⟨hl, hs _ id⟩) ih
     · exact .step h1 ⟨Q, .inr ⟨hl, hs.2⟩⟩ (fun Q' h' ↦ h3 Q' (.inr ⟨hl, mask_step1 ⟨hs.1, (h'.resolve_left fun h ↦ hl h.1).2⟩⟩)) ih
 
+/-- The handlers of a failed allocation are the same states. -/
+theorem allocAbort_mask : @ProverX64V3Clmul.Runtime.AllocAbort (H.mask N) = @ProverX64V3Clmul.Runtime.AllocAbort H := by
+  funext st
+  unfold ProverX64V3Clmul.Runtime.AllocAbort
+  rw [mask_inst]
+  rfl
+
 theorem reaches_unmask {s s' : MachineState} (h : @Reaches (H.mask N) s s') : Reaches s s' := by
   induction h with
   | refl a => exact .refl a

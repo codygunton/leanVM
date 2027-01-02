@@ -52,11 +52,11 @@ theorem okPd : ∀ t < 6, CutOk (cPd t) 0 := fun t ht ↦ by
 
 /-! ## The model -/
 
-theorem ln_place : LN.placements.getD 5 none = some ⟨15, 0⟩ := by decide +kernel
+theorem ln_place : LN.placements.getD 5 none = some ⟨15, 0⟩ := by heavy_decide
 
-theorem ln_len : committedLen LN.shape.mu LN.shape.nLanes = some 51200 := by decide +kernel
+theorem ln_len : committedLen LN.shape.mu LN.shape.nLanes = some 51200 := by heavy_decide
 
-theorem ln_cols : LN.placements.length = 210 := by decide +kernel
+theorem ln_cols : LN.placements.length = 210 := by heavy_decide
 
 theorem carve_le {n : Nat} : ∀ {l : List (Nat × LeanVM.Protocol.Verifier.Placement)} {wins wins' : Array Win} {p p' : Nat}, carve n l wins p = some (wins', p') → p ≤ n → p' ≤ n
   | [], _, _, _, _, h, hp => by

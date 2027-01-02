@@ -3,6 +3,7 @@ module
 public import ProverAsm.Commit.X64.Complete.Step2
 public import ProverAsm.Commit.X64.Complete.Step10r
 public import ProverAsm.Commit.X64.Complete.Step12
+import ProverAsm.Heavy
 
 /-!
 # `MerkleBuilder::complete`'s contract
@@ -238,8 +239,6 @@ end
 
 end
 
-/-- info: 'ProverAsm.Commit.X64.Complete.complete_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms complete_spec
+#guard_axioms complete_spec
 
 end ProverAsm.Commit.X64.Complete

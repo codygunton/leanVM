@@ -20,9 +20,9 @@ open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X
 open ProverAsm.Contract.KeccakGkr
 
 /-- What the function and its callees read is in the image. -/
-theorem fc_tables : ∀ t ∈ fromCommittedTables, t ∈ proveImageAll.tables := by decide +kernel
-theorem fc_slots : ∀ v ∈ fromCommittedVtables, (v.1, vtableCall, v.2) ∈ proveImageAll.slots := by decide +kernel
-theorem fc_aligns : ∀ a ∈ fcAligns, a.1 ∈ proveLabels ∧ a.2 ∣ 0x4000 := by decide +kernel
+theorem fc_tables : ∀ t ∈ fromCommittedTables, t ∈ proveImageAll.tables := by heavy_decide
+theorem fc_slots : ∀ v ∈ fromCommittedVtables, (v.1, vtableCall, v.2) ∈ proveImageAll.slots := by heavy_decide
+theorem fc_aligns : ∀ a ∈ fcAligns, a.1 ∈ proveLabels ∧ a.2 ∣ 0x4000 := by heavy_decide
 
 /-- **The registers and the memory at the call**: the result goes to the caller's frame. -/
 def mFc [Host] [End] (es : List ProverAsm.Witness.Commit.Ent) (G C : Label → Nat) : MachineData where

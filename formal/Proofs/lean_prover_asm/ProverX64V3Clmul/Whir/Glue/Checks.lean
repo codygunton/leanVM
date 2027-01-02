@@ -7,6 +7,7 @@ public import Bridge.ProverX64V3Clmul.Code.Whir.WhirGlueClosure0
 public meta import ProverX64V3Clmul.Whir.Glue.Cuts
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Bridge.ProverX64V3Clmul.Code.Whir.WhirGlueClosure0
+import ProverAsm.Heavy
 
 /-!
 # `glue`'s job: the code between the cuts
@@ -173,9 +174,9 @@ theorem runM {τ : Nat} (h : τ < 2) : run code (jumpTable code) cuts (cM τ).i 
 
 /-! ## The edges -/
 
-theorem eE : edgeB L σE cE cH wE.S1 = true := by decide +kernel
-theorem eC : edgeB L σC cC cK wC.S0 = true := by decide +kernel
-theorem eK : edgeB L σK cK (cA 0) wK.S1 = true := by decide +kernel
+theorem eE : edgeB L σE cE cH wE.S1 = true := by heavy_decide
+theorem eC : edgeB L σC cC cK wC.S0 = true := by heavy_decide
+theorem eK : edgeB L σK cK (cA 0) wK.S1 = true := by heavy_decide
 theorem eAT : ∀ τ < 2, edgeB L [] (cA τ) (cT τ) (sAT τ) = true := by decide +kernel
 theorem eAV : ∀ τ < 2, edgeB L (σA τ) (cA τ) (cV τ) (sAV τ) = true := by decide +kernel
 theorem eV : ∀ τ < 2, edgeB L (σV τ) (cV τ) (cP τ) (sV τ) = true := by decide +kernel
@@ -187,13 +188,13 @@ theorem eTS : ∀ τ < 2, edgeB L (σT τ) (cT τ) (cS τ) (sTS τ) = true := by
 theorem eS : ∀ τ < 2, edgeB L (σS τ) (cS τ) (cM τ) (sSM τ) = true := by decide +kernel
 theorem eMS : ∀ τ < 2, edgeW L σM (cM τ) (cS τ) (sM τ) 13 24 = true := by decide +kernel
 theorem eMZ : ∀ τ < 2, edgeW L σM (cM τ) (cZ τ) (sM τ) 13 24 = true := by decide +kernel
-theorem eZA : edgeB L [] (cZ 0) (cA 1) wZ0.S0 = true := by decide +kernel
-theorem eZN : edgeB L [] (cZ 1) cN wZ1.S0 = true := by decide +kernel
-theorem eNX : edgeB L [] cN cX wN.S0 = true := by decide +kernel
-theorem eNH : edgeB L σN cN cH wN.S0 = true := by decide +kernel
+theorem eZA : edgeB L [] (cZ 0) (cA 1) wZ0.S0 = true := by heavy_decide
+theorem eZN : edgeB L [] (cZ 1) cN wZ1.S0 = true := by heavy_decide
+theorem eNX : edgeB L [] cN cX wN.S0 = true := by heavy_decide
+theorem eNH : edgeB L σN cN cH wN.S0 = true := by heavy_decide
 
 /-- **The return.** -/
-theorem eX : leaveOk L cX wX.S0 (.var 16) = true := by decide +kernel
+theorem eX : leaveOk L cX wX.S0 (.var 16) = true := by heavy_decide
 
 /-! ## The words -/
 

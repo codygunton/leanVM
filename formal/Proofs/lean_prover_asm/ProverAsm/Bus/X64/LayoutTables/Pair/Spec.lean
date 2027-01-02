@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.LayoutTables.Pair.Entry
 public import ProverAsm.Bus.X64.LayoutTables.Pair.Slot
 public import ProverAsm.Bus.X64.LayoutTables.Pair.Exit
+import ProverAsm.Heavy
 
 /-!
 # `Flushes::pair` meets its contract
@@ -50,8 +51,6 @@ theorem pair_spec [Host] {k : Nat} {rt : Runtime} {S Sg : Nat} (hp : Placed code
 
 end
 
-/-- info: 'ProverAsm.Bus.X64.LayoutTables.Pair.pair_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms pair_spec
+#guard_axioms pair_spec
 
 end ProverAsm.Bus.X64.LayoutTables.Pair

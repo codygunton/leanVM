@@ -121,7 +121,7 @@ theorem poolInitEnd_kind {s0 q : MachineState} (h : PoolInitEnd s0 q) :
   | capacity h => exact .inl ⟨_, by decide +kernel, h⟩
 
 omit [Host] in
-private theorem entry_site : siteOk ProverX64V3Clmul.Prove.CpuProve.code 0 = true := by decide +kernel
+private theorem entry_site : siteOk ProverX64V3Clmul.Prove.CpuProve.code 0 = true := by heavy_decide
 
 /-- **`TopoEndsOff`, from `LabelsAlone` of a list that has the ends**: `cpu::prove` and `prove_execution` have none of its labels. -/
 theorem topoEndsOff_of {ls : List Label} (hs : LabelsAlone ls) (hsub : ∀ l ∈ topoEndLabels, l ∈ ls)

@@ -6,6 +6,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public import Bridge.ProverX64V3Clmul.Code.Verifier.HashKeccakF
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.HashKeccakF
+import ProverAsm.Heavy
 
 /-!
 # The verifier's `keccak_f`, its prologue and first turns, through the symbolic executor
@@ -75,10 +76,10 @@ public theorem runE : run code (jumpTable code) cuts 0 entry.S = some [⟨[], ou
 public theorem runP : run code (jumpTable code) cuts 8 pro.S = some [⟨[], outP, .at 62⟩] := wP
 
 /-- The pushes' leaf is at `pro`. -/
-public theorem chkP : ProChk outE := by decide +kernel
+public theorem chkP : ProChk outE := by heavy_decide
 
 /-- The prologue's leaf is the loop's head before the first round. -/
-public theorem chkE : EntryChk (σ0 outP) outP := by decide +kernel
+public theorem chkE : EntryChk (σ0 outP) outP := by heavy_decide
 
 /-- **The walk from `head k`**, `0 ≤ k ≤ 11`: one leaf, at the next head. -/
 public theorem runA : ∀ k, 0 ≤ k → k ≤ 11 → run code (jumpTable code) cuts 62 (head k).S =
@@ -100,6 +101,6 @@ public theorem runA : ∀ k, 0 ≤ k → k ≤ 11 → run code (jumpTable code) 
 
 /-- Each turn's leaf is the next head a round further. -/
 public theorem chkA : ∀ k, 0 ≤ k → k ≤ 11 → RoundChk (σA k) k (outA k) := by
-  decide +kernel
+  heavy_decide
 
 end ProverAsm.Keccak.X64.Verifier

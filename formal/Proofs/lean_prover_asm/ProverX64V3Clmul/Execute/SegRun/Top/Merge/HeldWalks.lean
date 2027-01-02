@@ -6,6 +6,9 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.Table
 public meta import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsRun
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.Execute.SegRun.Top.Merge.HeldCuts
+public meta import Elf.X64.Sym.Cfg.Call2
+public meta import ProverX64V3Clmul.Execute.SegRun.Top.Merge.DeltaCuts
+import ProverAsm.Heavy
 
 /-!
 # `merge`'s check of the next segment's first frame` in `segments::run` (x86-64): the walks from its cuts (`Merge.HeldCuts`)
@@ -56,105 +59,105 @@ theorem wHeld0_edges :
     edgeOk2 [(46, .var 54)] cHeld0 cDelta0 14 wHeld0.S0 Serial.writable = true ∧
     callOk2 [] [] [(0, 1032, 67), (0, 1040, 68), (0, 1056, 69)] cHeld0 cArgsRet 14 wHeld0.S1
         Serial.writable [(0, 1032, 1064)] [] = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wHeld0`'s dirty ranges and writes lie in its targets' dirty ranges. -/
 theorem wHeld0_cov :
     (cHeld0.dirty ++ Serial.writable).all (covered [(46, .var 54)] [] cHeld0 cDelta0) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wHeld0`'s writes to `cDelta0`: `held`'s ends, both `0`. -/
 theorem wHeld0_within : writesWithin wHeld0.S0 [(0, 44, 48), (0, 168, 172)] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wHeld0_store :
     (∀ i < 4, findWrite 0 (44 + i) wHeld0.S0.mem = some (.lit 0, i)) ∧
       ∀ i < 4, findWrite 0 (168 + i) wHeld0.S0.mem = some (.lit 0, i) := by
-  decide +kernel
+  heavy_decide
 
 /-- `wHeld0`'s registers at `Prediction::args`' call: the result at the frame's `1024`, the prediction
 at `328`, `b` (ghost `50`). -/
 theorem wHeld0_callRegs :
     wHeld0.S1.reg .rsp = some (.ptr 0 0) ∧ wHeld0.S1.reg .rdi = some (.ptr 0 1032) ∧
       wHeld0.S1.reg .rsi = some (.ptr 0 336) ∧ wHeld0.S1.reg .rdx = some (.var 50) := by
-  decide +kernel
+  heavy_decide
 
 /-- `wHeld0`'s writes to the call: the return address, `held`'s ends. -/
 theorem wHeld0_withinC :
     writesWithin wHeld0.S1 [(0, 0, 8), (0, 44, 48), (0, 168, 172)] = true := by
-  decide +kernel
+  heavy_decide
 
 theorem wHeld0_storeC :
     (∀ i < 4, findWrite 0 (44 + i) wHeld0.S1.mem = some (.load 13 532 4, i)) ∧
       ∀ i < 4, findWrite 0 (168 + i) wHeld0.S1.mem = some (.load 13 528 4, i) := by
-  decide +kernel
+  heavy_decide
 
 /-- `wHeld0`'s dirty ranges and writes and the call's result lie in `cArgsRet`'s dirty ranges. -/
 theorem wHeld0_covC :
     (cHeld0.dirty ++ Serial.writable ++ [(0, 1032, 1064)]).all
       (covered [] [67, 68, 69] cHeld0 cArgsRet) = true := by
-  decide +kernel
+  heavy_decide
 
 /-! ## The states
 
 Nothing is stored but at the calls; the registers the probes keep. -/
 
 theorem wArgsRet_mem : wArgsRet.S0.mem = [] := by
-  decide +kernel
+  heavy_decide
 
 theorem wHeldLoop_mem : wHeldLoop.S0.mem = [] ∧ wHeldLoop.S1.mem = [] ∧ wHeldLoop.S2.mem = [] ∧
     wHeldLoop.S3.mem = [] := by
-  decide +kernel
+  heavy_decide
 
 theorem wOvProbe0_mem : wOvProbe0.S0.mem = [] := by
-  decide +kernel
+  heavy_decide
 
 theorem wOvProbe_mem : wOvProbe.S0.mem = [] ∧ wOvProbe.S1.mem = [] ∧ wOvProbe.S2.mem = [] ∧
     wOvProbe.S3.mem = [] := by
-  decide +kernel
+  heavy_decide
 
 theorem wOvCand_mem : wOvCand.S0.mem = [] ∧ wOvCand.S1.mem = [] ∧ wOvCand.S2.mem = [] ∧
     wOvCand.S3.mem = [] ∧ wOvCand.S4.mem = [] ∧ wOvCand.S5.mem = [] := by
-  decide +kernel
+  heavy_decide
 
 theorem wArgProbe0_mem : wArgProbe0.S0.mem = [] := by
-  decide +kernel
+  heavy_decide
 
 theorem wArgProbe_mem : wArgProbe.S0.mem = [] ∧ wArgProbe.S1.mem = [] ∧ wArgProbe.S2.mem = [] := by
-  decide +kernel
+  heavy_decide
 
 theorem wArgCand_mem : wArgCand.S0.mem = [] ∧ wArgCand.S1.mem = [] ∧ wArgCand.S2.mem = [] ∧
     wArgCand.S3.mem = [] := by
-  decide +kernel
+  heavy_decide
 
 theorem wCmpCells_mem : wCmpCells.S0.mem = [] ∧ wCmpCells.S1.mem = [] ∧ wCmpCells.S2.mem = [] ∧
     wCmpCells.S3.mem = [] ∧ wCmpCells.S4.mem = [] := by
-  decide +kernel
+  heavy_decide
 
 theorem wEndScan_mem : wEndScan.S0.mem = [] ∧ wEndScan.S1.mem = [] := by
-  decide +kernel
+  heavy_decide
 
 theorem wScanDone_mem : wScanDone.S0.mem = [] := by
-  decide +kernel
+  heavy_decide
 
 /-- The overlay's probe keeps RDX (the cell) and R8 (zero), as the loop's head leaves them. -/
 theorem wOvProbe0_regs : wOvProbe0.S0.reg .rdx = some (.reg .rdx) ∧
     wOvProbe0.S0.reg .r8 = some (.reg .r8) := by
-  decide +kernel
+  heavy_decide
 
 theorem wOvProbe_regs : (wOvProbe.S2.reg .rdx = some (.reg .rdx) ∧
     wOvProbe.S2.reg .r8 = some (.reg .r8)) ∧
     wOvProbe.S3.reg .rdx = some (.reg .rdx) ∧ wOvProbe.S3.reg .r8 = some (.reg .r8) := by
-  decide +kernel
+  heavy_decide
 
 theorem wOvCand_regs : (wOvCand.S2.reg .rdx = some (.reg .rdx) ∧
     wOvCand.S2.reg .r8 = some (.reg .r8)) ∧
     wOvCand.S5.reg .rdx = some (.reg .rdx) ∧ wOvCand.S5.reg .r8 = some (.reg .r8) := by
-  decide +kernel
+  heavy_decide
 
 theorem wHeldLoop_regs : wHeldLoop.S3.reg .rdx = some (.un .trunc .W32 (.var 90)) ∧
     wHeldLoop.S3.reg .r8 = some (.lit 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- The ghosts of `wArgsRet`'s leaf at `2551` (`cHeldLoop`). -/
 def wArgsRet_σ0 : List (Nat × Sym) :=
@@ -164,12 +167,12 @@ def wArgsRet_σ0 : List (Nat × Sym) :=
 /-- **`wArgsRet`'s edges.** -/
 theorem wArgsRet_edges :
     edgeOk2 wArgsRet_σ0 cArgsRet cHeldLoop 14 wArgsRet.S0 Serial.writable = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wArgsRet`'s dirty ranges and writes lie in its targets' dirty ranges. -/
 theorem wArgsRet_cov :
     (cArgsRet.dirty ++ Serial.writable).all (covered wArgsRet_σ0 [] cArgsRet cHeldLoop) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The ghosts of `wHeldLoop`'s leaf at `2668` (`cCmpCells`). -/
 def wHeldLoop_σ1 : List (Nat × Sym) :=
@@ -211,7 +214,7 @@ theorem wHeldLoop_edges :
     edgeOk2 wHeldLoop_σ1 cHeldLoop cCmpCells 14 wHeldLoop.S1 Serial.writable = true ∧
     edgeOk2 wHeldLoop_σ2 cHeldLoop cArgProbe0 14 wHeldLoop.S2 Serial.writable = true ∧
     edgeOk2 wHeldLoop_σ3 cHeldLoop cOvProbe0 14 wHeldLoop.S3 Serial.writable = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wHeldLoop`'s dirty ranges and writes lie in its targets' dirty ranges. -/
 theorem wHeldLoop_cov :
@@ -220,7 +223,7 @@ theorem wHeldLoop_cov :
     (cHeldLoop.dirty ++ Serial.writable).all (covered wHeldLoop_σ1 [] cHeldLoop cCmpCells) = true ∧
     (cHeldLoop.dirty ++ Serial.writable).all (covered wHeldLoop_σ2 [] cHeldLoop cArgProbe0) = true ∧
     (cHeldLoop.dirty ++ Serial.writable).all (covered wHeldLoop_σ3 [] cHeldLoop cOvProbe0) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The ghosts of `wOvProbe0`'s leaf at `2572` (`cOvProbe`). -/
 def wOvProbe0_σ0 : List (Nat × Sym) :=
@@ -230,12 +233,12 @@ def wOvProbe0_σ0 : List (Nat × Sym) :=
 /-- **`wOvProbe0`'s edges.** -/
 theorem wOvProbe0_edges :
     edgeOk2 wOvProbe0_σ0 cOvProbe0 cOvProbe 14 wOvProbe0.S0 Serial.writable = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wOvProbe0`'s dirty ranges and writes lie in its targets' dirty ranges. -/
 theorem wOvProbe0_cov :
     (cOvProbe0.dirty ++ Serial.writable).all (covered wOvProbe0_σ0 [] cOvProbe0 cOvProbe) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The ghosts of `wOvProbe`'s leaf at `2668` (`cCmpCells`). -/
 def wOvProbe_σ0 : List (Nat × Sym) :=
@@ -280,7 +283,7 @@ theorem wOvProbe_edges :
     edgeOk2 wOvProbe_σ1 cOvProbe cArgProbe0 14 wOvProbe.S1 Serial.writable = true ∧
     edgeOk2 wOvProbe_σ2 cOvProbe cOvProbe0 14 wOvProbe.S2 Serial.writable = true ∧
     edgeOk2 wOvProbe_σ3 cOvProbe cOvCand 14 wOvProbe.S3 Serial.writable = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wOvProbe`'s dirty ranges and writes lie in its targets' dirty ranges. -/
 theorem wOvProbe_cov :
@@ -288,7 +291,7 @@ theorem wOvProbe_cov :
     (cOvProbe.dirty ++ Serial.writable).all (covered wOvProbe_σ1 [] cOvProbe cArgProbe0) = true ∧
     (cOvProbe.dirty ++ Serial.writable).all (covered wOvProbe_σ2 [] cOvProbe cOvProbe0) = true ∧
     (cOvProbe.dirty ++ Serial.writable).all (covered wOvProbe_σ3 [] cOvProbe cOvCand) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The ghosts of `wOvCand`'s leaf at `2668` (`cCmpCells`). -/
 def wOvCand_σ0 : List (Nat × Sym) :=
@@ -357,7 +360,7 @@ theorem wOvCand_edges :
     edgeOk2 wOvCand_σ3 cOvCand cCmpCells 14 wOvCand.S3 Serial.writable = true ∧
     edgeOk2 wOvCand_σ4 cOvCand cArgProbe0 14 wOvCand.S4 Serial.writable = true ∧
     edgeOk2 wOvCand_σ5 cOvCand cOvProbe0 14 wOvCand.S5 Serial.writable = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wOvCand`'s dirty ranges and writes lie in its targets' dirty ranges. -/
 theorem wOvCand_cov :
@@ -367,7 +370,7 @@ theorem wOvCand_cov :
     (cOvCand.dirty ++ Serial.writable).all (covered wOvCand_σ3 [] cOvCand cCmpCells) = true ∧
     (cOvCand.dirty ++ Serial.writable).all (covered wOvCand_σ4 [] cOvCand cArgProbe0) = true ∧
     (cOvCand.dirty ++ Serial.writable).all (covered wOvCand_σ5 [] cOvCand cOvProbe0) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The ghosts of `wArgProbe0`'s leaf at `2626` (`cArgProbe`). -/
 def wArgProbe0_σ0 : List (Nat × Sym) :=
@@ -377,13 +380,13 @@ def wArgProbe0_σ0 : List (Nat × Sym) :=
 /-- **`wArgProbe0`'s edges.** -/
 theorem wArgProbe0_edges :
     edgeOk2 wArgProbe0_σ0 cArgProbe0 cArgProbe 14 wArgProbe0.S0 Serial.writable = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wArgProbe0`'s dirty ranges and writes lie in its targets' dirty ranges. -/
 theorem wArgProbe0_cov :
     (cArgProbe0.dirty ++ Serial.writable).all (covered wArgProbe0_σ0 [] cArgProbe0 cArgProbe) =
         true := by
-  decide +kernel
+  heavy_decide
 
 /-- The ghosts of `wArgProbe`'s leaf at `2668` (`cCmpCells`). -/
 def wArgProbe_σ0 : List (Nat × Sym) :=
@@ -411,14 +414,14 @@ theorem wArgProbe_edges :
     edgeOk2 wArgProbe_σ0 cArgProbe cCmpCells 14 wArgProbe.S0 Serial.writable = true ∧
     edgeOk2 wArgProbe_σ1 cArgProbe cArgProbe0 14 wArgProbe.S1 Serial.writable = true ∧
     edgeOk2 wArgProbe_σ2 cArgProbe cArgCand 14 wArgProbe.S2 Serial.writable = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wArgProbe`'s dirty ranges and writes lie in its targets' dirty ranges. -/
 theorem wArgProbe_cov :
     (cArgProbe.dirty ++ Serial.writable).all (covered wArgProbe_σ0 [] cArgProbe cCmpCells) = true ∧
     (cArgProbe.dirty ++ Serial.writable).all (covered wArgProbe_σ1 [] cArgProbe cArgProbe0) = true ∧
     (cArgProbe.dirty ++ Serial.writable).all (covered wArgProbe_σ2 [] cArgProbe cArgCand) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The ghosts of `wArgCand`'s leaf at `2668` (`cCmpCells`). -/
 def wArgCand_σ0 : List (Nat × Sym) :=
@@ -453,7 +456,7 @@ theorem wArgCand_edges :
     edgeOk2 wArgCand_σ1 cArgCand cArgCand 14 wArgCand.S1 Serial.writable = true ∧
     edgeOk2 wArgCand_σ2 cArgCand cCmpCells 14 wArgCand.S2 Serial.writable = true ∧
     edgeOk2 wArgCand_σ3 cArgCand cArgProbe0 14 wArgCand.S3 Serial.writable = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wArgCand`'s dirty ranges and writes lie in its targets' dirty ranges. -/
 theorem wArgCand_cov :
@@ -461,7 +464,7 @@ theorem wArgCand_cov :
     (cArgCand.dirty ++ Serial.writable).all (covered wArgCand_σ1 [] cArgCand cArgCand) = true ∧
     (cArgCand.dirty ++ Serial.writable).all (covered wArgCand_σ2 [] cArgCand cCmpCells) = true ∧
     (cArgCand.dirty ++ Serial.writable).all (covered wArgCand_σ3 [] cArgCand cArgProbe0) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- **`wCmpCells`'s edges.** -/
 theorem wCmpCells_edges :
@@ -472,7 +475,7 @@ theorem wCmpCells_edges :
     edgeOk2 [(90, .un .trunc .W32 (.bin .add .W64 (.var 90) (.lit 1)))] cCmpCells cHeldLoop 14
         wCmpCells.S4 Serial.writable = true ∧
     edgeOk2 [] cCmpCells cEndScan 14 wCmpCells.S4 Serial.writable = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wCmpCells`'s dirty ranges and writes lie in its targets' dirty ranges. -/
 theorem wCmpCells_cov :
@@ -483,14 +486,14 @@ theorem wCmpCells_cov :
     (cCmpCells.dirty ++ Serial.writable).all (covered [(90, .un .trunc .W32 (.bin .add .W64 (.var
         90) (.lit 1)))] [] cCmpCells cHeldLoop) = true ∧
     (cCmpCells.dirty ++ Serial.writable).all (covered [] [] cCmpCells cEndScan) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- **`wEndScan`'s edges.** -/
 theorem wEndScan_edges :
     edgeOk2 [] cEndScan cScanDone 14 wEndScan.S0 Serial.writable = true ∧
     edgeOk2 [] cEndScan cScanDone 14 wEndScan.S1 Serial.writable = true ∧
     callOk2 [] [] [] cEndScan cScanDone 14 wEndScan.S2 Serial.writable [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 /-- The control bytes' offset in the arguments' map's block, less `48`, as the code computes it. -/
 def mapOffS : Sym :=
@@ -502,29 +505,29 @@ theorem wEndScan_callRegs :
     wEndScan.S2.reg .rsp = some (.ptr 0 0) ∧
       wEndScan.S2.reg .rdi = some (.bin .add .W64 (.lit 18446744073709551568)
         (.bin .sub .W64 (.var 67) mapOffS)) := by
-  decide +kernel
+  heavy_decide
 
 /-- `wEndScan`'s write to the call: the return address. -/
 theorem wEndScan_withinC : writesWithin wEndScan.S2 [(0, 0, 8)] = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wEndScan`'s dirty ranges and writes lie in its targets' dirty ranges. -/
 theorem wEndScan_cov :
     (cEndScan.dirty ++ Serial.writable).all (covered [] [] cEndScan cScanDone) = true ∧
     (cEndScan.dirty ++ Serial.writable).all (covered [] [] cEndScan cScanDone) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- **`wScanDone`'s edges.** -/
 theorem wScanDone_edges :
     edgeOk2 [] cScanDone cFailA 14 wScanDone.S0 Serial.writable = true ∧
     edgeOk2 [(46, .var 54)] cScanDone cDelta0 14 wScanDone.S0 Serial.writable = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wScanDone`'s dirty ranges and writes lie in its targets' dirty ranges. -/
 theorem wScanDone_cov :
     (cScanDone.dirty ++ Serial.writable).all (covered [] [] cScanDone cFailA) = true ∧
     (cScanDone.dirty ++ Serial.writable).all (covered [(46, .var 54)] [] cScanDone cDelta0) = true := by
-  decide +kernel
+  heavy_decide
 
 end
 

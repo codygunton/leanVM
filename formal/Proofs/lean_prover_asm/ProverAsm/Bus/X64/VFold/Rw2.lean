@@ -6,6 +6,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.VFold.Rows
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.FoldClosure4
+import ProverAsm.Heavy
 
 /-!
 # `vertical::fold`'s task: the first input group's rows
@@ -92,15 +93,15 @@ theorem row_byte (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 48 ≤ S)
 
 omit [Host] in
 theorem rf2_ok : callOk2 [] [] (resS 5632 400) rf2 g2 15 wRf2.S0 dirtyC [(8, 5632, 5632 + 1536)] [] = true := by
-  decide +kernel
+  heavy_decide
 
 omit [Host] in
 theorem rf2_cv : (rf2.dirty ++ dirtyB ++ [(8, 5632, 5632 + 1536)]).all
     (covered [] (exOf [] (resS 5632 400)) rf2 g2) = true := by
-  decide +kernel
+  heavy_decide
 
 omit [Host] in
-theorem rf2_rows : rowsW 15 0 wRf2.S0 = true := by decide +kernel
+theorem rf2_rows : rowsW 15 0 wRf2.S0 = true := by heavy_decide
 
 /-- **The full rows** (`rf2`): transposed from region 15 and copied, at `g2`. -/
 theorem rf2_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ S)
@@ -124,15 +125,15 @@ theorem rf2_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i in
 
 omit [Host] in
 theorem pd2_ok : callOk2 [] [] (resS 5632 400) pd2 g2 15 wPd2.S0 dirtyC [(8, 5632, 5632 + 1536)] [] = true := by
-  decide +kernel
+  heavy_decide
 
 omit [Host] in
 theorem pd2_cv : (pd2.dirty ++ dirtyB ++ [(8, 5632, 5632 + 1536)]).all
     (covered [] (exOf [] (resS 5632 400)) pd2 g2) = true := by
-  decide +kernel
+  heavy_decide
 
 omit [Host] in
-theorem pd2_rows : rowsW 8 4096 wPd2.S0 = true := by decide +kernel
+theorem pd2_rows : rowsW 8 4096 wPd2.S0 = true := by heavy_decide
 
 /-- **The padded rows** (`pd2`): transposed from 4096 and copied, at `g2`. -/
 theorem pd2_step (hp : Placed code k) (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ S)

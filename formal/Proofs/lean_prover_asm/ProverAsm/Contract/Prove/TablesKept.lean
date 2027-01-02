@@ -92,16 +92,16 @@ def keptCells : List (Label × Nat) := [(keysDtpoffLabel, 24), (spawnHooksDtpoff
 
 omit [Host] in
 theorem keptStatics_ok : ∀ l ∈ keptStatics, (Obj.static l).In proveImageAll ∧ Obj.static l ≠ .static (gPowTablesLabel, 56) := by
-  decide +kernel
+  heavy_decide
 
 omit [Host] in
 theorem keptCells_ok : ∀ l ∈ keptCells, (Obj.cell l).In proveImageAll := by
-  decide +kernel
+  heavy_decide
 
 omit [Host] in
 /-- Each static of `start` is in the image, and is not `TABLES`. -/
 theorem startStatics_apart : ∀ l ∈ startStatics, (Obj.static l).In proveImageAll ∧ Obj.static l ≠ .static (gPowTablesLabel, 56) := by
-  decide +kernel
+  heavy_decide
 
 /-- The statics and cells that a call may write, and `start`'s statics, are not `TABLES`' bytes. -/
 theorem kept_off (himg : CallImage proveImageAll σ0 tb off n unit R buf cap m0) (hq : InRange (addrOf gPowTablesLabel) 56 q) :
@@ -271,7 +271,7 @@ end
 
 public section
 
-private theorem setups_ok : ∀ o ∈ topoObjs ++ spawnObjs, o ∈ setupObjs ∧ o ≠ .static (gPowTablesLabel, 56) := by decide +kernel
+private theorem setups_ok : ∀ o ∈ topoObjs ++ spawnObjs, o ∈ setupObjs ∧ o ≠ .static (gPowTablesLabel, 56) := by heavy_decide
 
 section
 variable [Host] {tb cell : BitVec 64} {off : Nat} {σs σ σ' : RtState} {ms m m' : MachineData} {H H' W : BitVec 64 → Prop} {d w : DataMem} {p : BitVec 64}
@@ -370,9 +370,9 @@ theorem writes_off_tables (hl : ImageLink proveImage tb) (hs : setupImage.Sub pr
     exact hv.apart p (hp.symm.imp (hv.ready.tablesMem p) (stat_ready (l := (gPowTablesLabel, 56)) (by decide +kernel))) (.inl hq)
 
 omit [Host] in
-private theorem spawn_ne : ∀ o ∈ spawnObjs, o ∈ setupObjs ∧ o ≠ .static (topologyLabel, 24) := by decide +kernel
+private theorem spawn_ne : ∀ o ∈ spawnObjs, o ∈ setupObjs ∧ o ≠ .static (topologyLabel, 24) := by heavy_decide
 omit [Host] in
-private theorem start_ne : ∀ l ∈ startStatics, Obj.static l ∈ setupObjs ∧ Obj.static l ≠ .static (topologyLabel, 24) ∧ Obj.static l ≠ .static (poolLabel, 16) := by decide +kernel
+private theorem start_ne : ∀ l ∈ startStatics, Obj.static l ∈ setupObjs ∧ Obj.static l ≠ .static (topologyLabel, 24) ∧ Obj.static l ≠ .static (poolLabel, 16) := by heavy_decide
 
 /-- **A dispatch's names have no byte of a `TOPOLOGY` or a `POOL` that is set up.** `hown`: as in `writes_off_tables`. -/
 theorem writes_off_static (hl : ImageLink proveImage tb) (hs : setupImage.Sub proveImage) (ho : BitVec.ofNat 64 off = addrOf scratchDtpoffLabel)

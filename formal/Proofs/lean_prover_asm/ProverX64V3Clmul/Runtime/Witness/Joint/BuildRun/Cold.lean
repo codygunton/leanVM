@@ -44,7 +44,7 @@ local notation "hpB" => (0x10100750 : Nat)
 /-- The bump value before the layout's blocks. -/
 local notation "hpL" => (0x10300CF0 : Nat)
 
-theorem cold_sub : coldObjs ⊆ setupObjs := by decide +kernel
+theorem cold_sub : coldObjs ⊆ setupObjs := by heavy_decide
 
 /-- The bump value of the process's heap. -/
 local notation "hp0" => (0x10100030 : Nat)

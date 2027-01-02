@@ -57,31 +57,31 @@ theorem stageOf_abort {F : List Directive} {lo hi : Nat} (h : StageStop (stageOf
 def balanceCallees : List Label := (((callsIn balanceCode 0 balanceCode.length).filterMap (·.2)).filter fun l ↦ l ∉ stopEntries ∧ '@' ∉ l.toList).dedup
 
 omit [Host] in
-theorem products_callee : proveProductsLabel ∈ balanceCallees := by decide +kernel
+theorem products_callee : proveProductsLabel ∈ balanceCallees := by heavy_decide
 
 omit [Host] in
-theorem send_callee : ProverAsm.Contract.Bus.BalanceCallees.sendLabel ∈ balanceCallees := by decide +kernel
+theorem send_callee : ProverAsm.Contract.Bus.BalanceCallees.sendLabel ∈ balanceCallees := by heavy_decide
 
 omit [Host] in
-theorem scalar_callee : ProverAsm.Statement.TranscriptTier.addScalarSym ∈ balanceCallees := by decide +kernel
+theorem scalar_callee : ProverAsm.Statement.TranscriptTier.addScalarSym ∈ balanceCallees := by heavy_decide
 
 omit [Host] in
-theorem fold_callee : ProverAsm.Contract.Bus.BalanceCallees.foldHalvesLabel ∈ balanceCallees := by decide +kernel
+theorem fold_callee : ProverAsm.Contract.Bus.BalanceCallees.foldHalvesLabel ∈ balanceCallees := by heavy_decide
 
 omit [Host] in
-theorem mle_callee : ProverAsm.Contract.Commit.MleEvalPar.mleEvalParLabel ∈ balanceCallees := by decide +kernel
+theorem mle_callee : ProverAsm.Contract.Commit.MleEvalPar.mleEvalParLabel ∈ balanceCallees := by heavy_decide
 
 omit [Host] in
-theorem reserve_callee : ProverAsm.Statement.RawVec.coreReserveSym ∈ balanceCallees := by decide +kernel
+theorem reserve_callee : ProverAsm.Statement.RawVec.coreReserveSym ∈ balanceCallees := by heavy_decide
 
 omit [Host] in
-theorem term_grow_callee : ProverAsm.Contract.Bus.BalanceCallees.termGrowOneLabel ∈ balanceCallees := by decide +kernel
+theorem term_grow_callee : ProverAsm.Contract.Bus.BalanceCallees.termGrowOneLabel ∈ balanceCallees := by heavy_decide
 
 omit [Host] in
-theorem block_grow_callee : ProverAsm.Contract.Bus.BalanceCallees.leafBlockGrowOneLabel ∈ balanceCallees := by decide +kernel
+theorem block_grow_callee : ProverAsm.Contract.Bus.BalanceCallees.leafBlockGrowOneLabel ∈ balanceCallees := by heavy_decide
 
 omit [Host] in
-theorem layout_callee : ProverAsm.Contract.Bus.LeafLayout.leafLayoutLabel ∈ balanceCallees := by decide +kernel
+theorem layout_callee : ProverAsm.Contract.Bus.LeafLayout.leafLayoutLabel ∈ balanceCallees := by heavy_decide
 
 /-- **A refused allocation inside a function that the code `F` calls** is a named end of its stage. -/
 theorem stageOf_refused {F : List Directive} {lo hi : Nat} {d : List ClaimSite} {l : Label} (hl : l ∈ (((callsIn F lo hi).filterMap (·.2)).filter fun l ↦ l ∉ stopEntries ∧ '@' ∉ l.toList).dedup)

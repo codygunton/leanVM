@@ -9,6 +9,8 @@ public import Elf.X64.Sym.Div
 public meta import Elf.X64.Sym.Div
 public meta import Elf.X64.Sym.WalkCmd
 import Elf.X64.Sym.Cfg.DecideFast
+public meta import Elf.X64.Sym.Cfg.DecideFast
+import ProverAsm.Heavy
 
 /-!
 # `segments::run`'s part a2 (x86-64): the walks from the templates (`A2.Cuts`)
@@ -123,7 +125,7 @@ theorem ok_Chk :
       (covered [] (exOf [] [(0, 1032, 221), (0, 1040, 222), (4, 8, 223), (4, 16, 224), (4, 272, 225), (4, 280,
           226)]) chk aw) = true ∧
     wChk.S0.reg .rsp = some (.ptr 0 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- `wAw`'s leaf 0, at `e0`. -/
 def σAw0 : List (Nat × Sym) :=
@@ -160,7 +162,7 @@ theorem ok_Aw :
     (aw.dirty ++ [(0, 0, 2400)] ++ []).all
       (covered σAw3 (exOf [(.rax, 227)] []) aw am) = true ∧
     wAw.S3.reg .rsp = some (.ptr 0 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- `wAm`'s leaf 1, at `av`. -/
 def σAm1 : List (Nat × Sym) :=
@@ -197,7 +199,7 @@ theorem ok_Am :
     (am.dirty ++ []).all (covered σAm2 [] am aq) = true ∧
     edgeOk2 σAm3 am ao 13 wAm.S3 [] = true ∧
     (am.dirty ++ []).all (covered σAm3 [] am ao) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wAv`'s leaf 0, at `av`. -/
 def σAv0 : List (Nat × Sym) :=
@@ -234,7 +236,7 @@ theorem ok_Av :
     (av.dirty ++ []).all (covered σAv1 [] av ao) = true ∧
     edgeOk2 σAv2 av aq 13 wAv.S2 [(14, 0, 128)] = true ∧
     (av.dirty ++ []).all (covered σAv2 [] av aq) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wAq`'s leaf 0, at `aq`. -/
 def σAq0 : List (Nat × Sym) :=
@@ -258,7 +260,7 @@ theorem ok_Aq :
     (aq.dirty ++ []).all (covered σAq0 [] aq aq) = true ∧
     edgeOk2 σAq1 aq ao 13 wAq.S1 [(14, 0, 32)] = true ∧
     (aq.dirty ++ []).all (covered σAq1 [] aq ao) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wAo`'s leaf 0, at `ao`. -/
 def σAo0 : List (Nat × Sym) :=
@@ -273,7 +275,7 @@ theorem ok_Ao :
     (ao.dirty ++ []).all (covered σAo0 [] ao ao) = true ∧
     edgeOk2 [] ao bj 13 wAo.S0 [(14, 0, 8)] = true ∧
     (ao.dirty ++ []).all (covered [] [] ao bj) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wBj`'s leaf 1, at `cmp`. -/
 def σBj1 : List (Nat × Sym) :=
@@ -292,7 +294,7 @@ theorem ok_Bj :
     (bj.dirty ++ [(0, 0, 2400)] ++ []).all
       (covered σBj2 (exOf [(.rax, 243)] []) bj bm) = true ∧
     wBj.S2.reg .rsp = some (.ptr 0 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- `wBm`'s leaf 1, at `bv`. -/
 def σBm1 : List (Nat × Sym) :=
@@ -314,7 +316,7 @@ theorem ok_Bm :
     (bm.dirty ++ []).all (covered σBm1 [] bm bv) = true ∧
     edgeOk2 σBm2 bm bo 13 wBm.S2 [] = true ∧
     (bm.dirty ++ []).all (covered σBm2 [] bm bo) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wBv`'s leaf 0, at `bv`. -/
 def σBv0 : List (Nat × Sym) :=
@@ -338,7 +340,7 @@ theorem ok_Bv :
     (bv.dirty ++ []).all (covered [] [] bv cmp) = true ∧
     edgeOk2 σBv2 bv bo 13 wBv.S2 [(15, 0, 64)] = true ∧
     (bv.dirty ++ []).all (covered σBv2 [] bv bo) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wBo`'s leaf 0, at `bo`. -/
 def σBo0 : List (Nat × Sym) :=
@@ -353,7 +355,7 @@ theorem ok_Bo :
     (bo.dirty ++ []).all (covered σBo0 [] bo bo) = true ∧
     edgeOk2 [] bo cmp 13 wBo.S1 [(15, 0, 8)] = true ∧
     (bo.dirty ++ []).all (covered [] [] bo cmp) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wCmp`'s leaves at the next cuts. -/
 theorem ok_Cmp :
@@ -373,7 +375,7 @@ theorem ok_Cmp :
     (cmp.dirty ++ [(0, 0, 2400)] ++ []).all
       (covered [] (exOf [(.rax, 252)] []) cmp bc) = true ∧
     wCmp.S2.reg .rsp = some (.ptr 0 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- `wBc`'s leaves at the next cuts. -/
 theorem ok_Bc :
@@ -389,7 +391,7 @@ theorem ok_Bc :
     (bc.dirty ++ [(0, 0, 2400)] ++ []).all
       (covered [] (exOf [] []) bc f1) = true ∧
     wBc.S3.reg .rsp = some (.ptr 0 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- `wF1`'s leaves at the next cuts. -/
 theorem ok_F1 :
@@ -397,7 +399,7 @@ theorem ok_F1 :
     (f1.dirty ++ [(0, 0, 2400)] ++ []).all
       (covered [] (exOf [] []) f1 f2) = true ∧
     wF1.S0.reg .rsp = some (.ptr 0 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- `wF2`'s leaves at the next cuts. -/
 theorem ok_F2 :
@@ -406,13 +408,13 @@ theorem ok_F2 :
     (f2.dirty ++ [(0, 0, 2400)] ++ [(0, 1032, 1080)]).all
       (covered [] (exOf [] [(0, 1032, 253), (0, 1040, 254), (0, 1056, 255)]) f2 ta0) = true ∧
     wF2.S0.reg .rsp = some (.ptr 0 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- `wTa0`'s leaves at the next cuts. -/
 theorem ok_Ta0 :
     edgeOk2 [] ta0 ta 13 wTa0.S0 [(0, 0, 2400)] = true ∧
     (ta0.dirty ++ [(0, 0, 2400)]).all (covered [] [] ta0 ta) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wTa`'s leaf 0, at `hl`. -/
 def σTa0 : List (Nat × Sym) :=
@@ -444,7 +446,7 @@ def σTa0 : List (Nat × Sym) :=
 theorem ok_Ta :
     edgeOk2 σTa0 ta hl 13 wTa.S0 [] = true ∧
     (ta.dirty ++ []).all (covered σTa0 [] ta hl) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wHl`'s leaf 1, at `hk`. -/
 def σHl1 : List (Nat × Sym) :=
@@ -466,7 +468,7 @@ theorem ok_Hl :
     (hl.dirty ++ []).all (covered σHl1 [] hl hk) = true ∧
     edgeOk2 σHl2 hl hg 13 wHl.S2 [] = true ∧
     (hl.dirty ++ []).all (covered σHl2 [] hl hg) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wFr`'s leaves at the next cuts. -/
 theorem ok_Fr :
@@ -478,13 +480,13 @@ theorem ok_Fr :
     (fr.dirty ++ [(0, 0, 2400)] ++ []).all
       (covered [] (exOf [] []) fr fr1) = true ∧
     wFr.S2.reg .rsp = some (.ptr 0 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- `wFr1`'s leaves at the next cuts. -/
 theorem ok_Fr1 :
     edgeOk2 [] fr1 fe 13 wFr1.S0 [] = true ∧
     (fr1.dirty ++ []).all (covered [] [] fr1 fe) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wFe`'s leaf 0, at `chk`. -/
 def σFe0 : List (Nat × Sym) :=
@@ -499,7 +501,7 @@ theorem ok_Fe :
     (fe.dirty ++ [(0, 0, 2400)] ++ []).all
       (covered [] (exOf [(.rax, 280)] []) fe ba) = true ∧
     wFe.S2.reg .rsp = some (.ptr 0 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- `wHg`'s leaf 0, at `hg`. -/
 def σHg0 : List (Nat × Sym) :=
@@ -722,7 +724,7 @@ theorem ok_Hg :
     (hg.dirty ++ []).all (covered σHg0 [] hg hg) = true ∧
     edgeOk2 σHg1 hg hk 13 wHg.S1 [] = true ∧
     (hg.dirty ++ []).all (covered σHg1 [] hg hk) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wHk`'s leaf 2, at `d184`. -/
 def σHk2 : List (Nat × Sym) :=
@@ -800,7 +802,7 @@ theorem ok_Hk :
     (hk.dirty ++ []).all (covered σHk15 [] hk d184) = true ∧
     edgeOk2 σHk17 hk hp 13 wHk.S14 [] = true ∧
     (hk.dirty ++ []).all (covered σHk17 [] hk hp) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wHp`'s leaf 2, at `d184`. -/
 def σHp2 : List (Nat × Sym) :=
@@ -870,7 +872,7 @@ theorem ok_Hp :
     (hp.dirty ++ []).all (covered [] [] hp dp) = true ∧
     edgeOk2 σHp15 hp d184 13 wHp.S12 [] = true ∧
     (hp.dirty ++ []).all (covered σHp15 [] hp d184) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wDc`'s leaf 0, at `d184`. -/
 def σDc0 : List (Nat × Sym) :=
@@ -882,7 +884,7 @@ theorem ok_Dc :
     (dc.dirty ++ []).all (covered σDc0 [] dc d184) = true ∧
     edgeOk2 [] dc dp 13 wDc.S0 [] = true ∧
     (dc.dirty ++ []).all (covered [] [] dc dp) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wD184`'s leaves at the next cuts. -/
 theorem ok_D184 :
@@ -890,7 +892,7 @@ theorem ok_D184 :
     (d184.dirty ++ [(0, 0, 2400)] ++ []).all
       (covered [] (exOf [] []) d184 dp) = true ∧
     wD184.S0.reg .rsp = some (.ptr 0 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- `wDp`'s leaves at the next cuts. -/
 theorem ok_Dp :
@@ -900,7 +902,7 @@ theorem ok_Dp :
     (dp.dirty ++ [(0, 0, 2400)] ++ []).all
       (covered [] (exOf [] []) dp dp1) = true ∧
     wDp.S1.reg .rsp = some (.ptr 0 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- `wDp1`'s leaves at the next cuts. -/
 theorem ok_Dp1 :
@@ -913,7 +915,7 @@ theorem ok_Dp1 :
     (dp1.dirty ++ [(0, 0, 2400)] ++ []).all
       (covered [] (exOf [] []) dp1 dp2) = true ∧
     wDp1.S2.reg .rsp = some (.ptr 0 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- `wDp2`'s leaves at the next cuts. -/
 theorem ok_Dp2 :
@@ -922,12 +924,12 @@ theorem ok_Dp2 :
     (dp2.dirty ++ [(0, 0, 2400)] ++ []).all
       (covered [] (exOf [] []) dp2 dp3) = true ∧
     wDp2.S1.reg .rsp = some (.ptr 0 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- `wDp3`'s leaves at the next cuts. -/
 theorem ok_Dp3 :
     writesWithin wDp3.S0 [(0, 0, 2400)] = true ∧ wDp3.S0.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
+  heavy_decide
 
 /-- `wE0`'s leaves at the next cuts. -/
 theorem ok_E0 :
@@ -937,7 +939,7 @@ theorem ok_E0 :
     (e0.dirty ++ [(0, 0, 2400), (1, 0, 104)] ++ []).all
       (covered [] (exOf [] []) e0 e1) = true ∧
     wE0.S1.reg .rsp = some (.ptr 0 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- `wE1`'s leaves at the next cuts. -/
 theorem ok_E1 :
@@ -947,7 +949,7 @@ theorem ok_E1 :
     (e1.dirty ++ [(0, 0, 2400)] ++ []).all
       (covered [] (exOf [] []) e1 e2) = true ∧
     wE1.S1.reg .rsp = some (.ptr 0 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- `wE2`'s leaves at the next cuts. -/
 theorem ok_E2 :
@@ -957,7 +959,7 @@ theorem ok_E2 :
     (e2.dirty ++ [(0, 0, 2400)] ++ []).all
       (covered [] (exOf [] []) e2 e3) = true ∧
     wE2.S1.reg .rsp = some (.ptr 0 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- `wE3`'s leaves at the next cuts. -/
 theorem ok_E3 :
@@ -966,12 +968,12 @@ theorem ok_E3 :
     (e3.dirty ++ [(0, 0, 2400)] ++ []).all
       (covered [] (exOf [] []) e3 e4) = true ∧
     wE3.S1.reg .rsp = some (.ptr 0 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- `wE4`'s leaves at the next cuts. -/
 theorem ok_E4 :
     writesWithin wE4.S0 [] = true ∧ wE4.S0.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
+  heavy_decide
 
 /-- `wH0`'s leaves at the next cuts. -/
 theorem ok_H0 :
@@ -981,7 +983,7 @@ theorem ok_H0 :
     (h0.dirty ++ [(0, 0, 2400)] ++ []).all
       (covered [] (exOf [] []) h0 h1) = true ∧
     wH0.S1.reg .rsp = some (.ptr 0 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- `wH1`'s leaves at the next cuts. -/
 theorem ok_H1 :
@@ -991,7 +993,7 @@ theorem ok_H1 :
     (h1.dirty ++ [(0, 0, 2400)] ++ []).all
       (covered [] (exOf [] []) h1 h2) = true ∧
     wH1.S1.reg .rsp = some (.ptr 0 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- `wH2`'s leaves at the next cuts. -/
 theorem ok_H2 :
@@ -1001,7 +1003,7 @@ theorem ok_H2 :
     (h2.dirty ++ [(0, 0, 2400)] ++ []).all
       (covered [] (exOf [] []) h2 h3) = true ∧
     wH2.S1.reg .rsp = some (.ptr 0 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- `wH3`'s leaves at the next cuts. -/
 theorem ok_H3 :
@@ -1011,12 +1013,12 @@ theorem ok_H3 :
     wH3.S0.reg .rsp = some (.ptr 0 0) ∧
     edgeOk2 [] h3 h4 13 wH3.S1 [] = true ∧
     (h3.dirty ++ []).all (covered [] [] h3 h4) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wH4`'s leaves at the next cuts. -/
 theorem ok_H4 :
     writesWithin wH4.S0 [(1, 0, 104)] = true ∧ wH4.S0.reg .rsp = some (.ptr 0 8) := by
-  decide +kernel
+  heavy_decide
 
 /-- `wBa`'s leaf 1, at `bl`. -/
 def σBa1 : List (Nat × Sym) :=
@@ -1028,7 +1030,7 @@ def σBa1 : List (Nat × Sym) :=
 theorem ok_Ba :
     edgeOk2 σBa1 ba bl 13 wBa.S1 [] = true ∧
     (ba.dirty ++ []).all (covered σBa1 [] ba bl) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wBw`'s leaves at the next cuts. -/
 theorem ok_Bw :
@@ -1036,7 +1038,7 @@ theorem ok_Bw :
     (bw.dirty ++ [(0, 0, 2400)] ++ [(0, 1032, 1048)]).all
       (covered [] (exOf [] [(0, 1032, 291), (0, 1040, 292)]) bw ow0) = true ∧
     wBw.S0.reg .rsp = some (.ptr 0 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- `wOw0`'s leaf 0, at `ow`. -/
 def σOw00 : List (Nat × Sym) :=
@@ -1047,7 +1049,7 @@ def σOw00 : List (Nat × Sym) :=
 theorem ok_Ow0 :
     edgeOk2 σOw00 ow0 ow 13 wOw0.S0 [] = true ∧
     (ow0.dirty ++ []).all (covered σOw00 [] ow0 ow) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wOw`'s leaf 0, at `lk`. -/
 def σOw0 : List (Nat × Sym) :=
@@ -1076,7 +1078,7 @@ def σOw0 : List (Nat × Sym) :=
 theorem ok_Ow :
     edgeOk2 σOw0 ow lk 13 wOw.S0 [] = true ∧
     (ow.dirty ++ []).all (covered σOw0 [] ow lk) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wLk`'s leaf 0, at `rs0`. -/
 def σLk0 : List (Nat × Sym) :=
@@ -1121,7 +1123,7 @@ theorem ok_Lk :
     (lk.dirty ++ []).all (covered σLk4 [] lk lb) = true ∧
     edgeOk2 σLk5 lk lg 13 wLk.S4 [] = true ∧
     (lk.dirty ++ []).all (covered σLk5 [] lk lg) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wLg`'s leaf 0, at `lg`. -/
 def σLg0 : List (Nat × Sym) :=
@@ -1277,7 +1279,7 @@ theorem ok_Lg :
     (lg.dirty ++ []).all (covered σLg0 [] lg lg) = true ∧
     edgeOk2 σLg1 lg lb 13 wLg.S1 [] = true ∧
     (lg.dirty ++ []).all (covered σLg1 [] lg lb) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wLb`'s leaf 0, at `lk`. -/
 def σLb0 : List (Nat × Sym) :=
@@ -1323,7 +1325,7 @@ theorem ok_Lb :
     (lb.dirty ++ []).all (covered σLb5 [] lb lk) = true ∧
     edgeOk2 σLb6 lb d184 13 wLb.S1 [] = true ∧
     (lb.dirty ++ []).all (covered σLb6 [] lb d184) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wFs`'s leaf 1, at `fs`. -/
 def σFs1 : List (Nat × Sym) :=
@@ -1352,7 +1354,7 @@ theorem ok_Fs :
     (fs.dirty ++ []).all (covered σFs1 [] fs fs) = true ∧
     edgeOk2 σFs2 fs fc 13 wFs.S1 [] = true ∧
     (fs.dirty ++ []).all (covered σFs2 [] fs fc) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wFs'`'s leaf 1, at `fs'`. -/
 def σFs'1 : List (Nat × Sym) :=
@@ -1381,7 +1383,7 @@ theorem ok_Fs' :
     (fs'.dirty ++ []).all (covered σFs'1 [] fs' fs') = true ∧
     edgeOk2 σFs'2 fs' fc' 13 wFs'.S1 [] = true ∧
     (fs'.dirty ++ []).all (covered σFs'2 [] fs' fc') = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wFc`'s leaf 1, at `fs`. -/
 def σFc1 : List (Nat × Sym) :=
@@ -1407,7 +1409,7 @@ theorem ok_Fc :
     (fc.dirty ++ []).all (covered σFc2 [] fc fc) = true ∧
     edgeOk2 σFc4 fc fp 13 wFc.S3 [] = true ∧
     (fc.dirty ++ []).all (covered σFc4 [] fc fp) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wFc'`'s leaf 1, at `fs'`. -/
 def σFc'1 : List (Nat × Sym) :=
@@ -1433,7 +1435,7 @@ theorem ok_Fc' :
     (fc'.dirty ++ []).all (covered σFc'2 [] fc' fc') = true ∧
     edgeOk2 σFc'4 fc' fp' 13 wFc'.S3 [] = true ∧
     (fc'.dirty ++ []).all (covered σFc'4 [] fc' fp') = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wFp`'s leaf 0, at `d184`. -/
 def σFp0 : List (Nat × Sym) :=
@@ -1465,7 +1467,7 @@ theorem ok_Fp :
     (fp.dirty ++ []).all (covered σFp3 [] fp fc) = true ∧
     edgeOk2 σFp4 fp d184 13 wFp.S3 [] = true ∧
     (fp.dirty ++ []).all (covered σFp4 [] fp d184) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wFp'`'s leaf 0, at `d184`. -/
 def σFp'0 : List (Nat × Sym) :=
@@ -1497,7 +1499,7 @@ theorem ok_Fp' :
     (fp'.dirty ++ []).all (covered σFp'3 [] fp' fc') = true ∧
     edgeOk2 σFp'4 fp' d184 13 wFp'.S3 [] = true ∧
     (fp'.dirty ++ []).all (covered σFp'4 [] fp' d184) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wRs0`'s leaf 0, at `pl`. -/
 def σRs00 : List (Nat × Sym) :=
@@ -1510,7 +1512,7 @@ theorem ok_Rs0 :
     (rs0.dirty ++ []).all (covered σRs00 [] rs0 pl) = true ∧
     edgeOk2 [] rs0 rz 13 wRs0.S1 [] = true ∧
     (rs0.dirty ++ []).all (covered [] [] rs0 rz) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wRz`'s leaves at the next cuts. -/
 theorem ok_Rz :
@@ -1520,13 +1522,13 @@ theorem ok_Rz :
     wRz.S0.reg .rsp = some (.ptr 0 0) ∧
     edgeOk2 [] rz ready 13 wRz.S1 [] = true ∧
     (rz.dirty ++ []).all (covered [] [] rz ready) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wEx`'s leaves at the next cuts. -/
 theorem ok_Ex :
     edgeOk2 [] ex ready 13 wEx.S0 [] = true ∧
     (ex.dirty ++ []).all (covered [] [] ex ready) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wPl`'s leaves at the next cuts. -/
 theorem ok_Pl :
@@ -1534,7 +1536,7 @@ theorem ok_Pl :
     (pl.dirty ++ [(0, 0, 2400)] ++ []).all
       (covered [] (exOf [(.rax, 311)] []) pl rc) = true ∧
     wPl.S0.reg .rsp = some (.ptr 0 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- `wRc`'s leaves at the next cuts. -/
 theorem ok_Rc :
@@ -1544,13 +1546,13 @@ theorem ok_Rc :
     (rc.dirty ++ [(0, 0, 2400)] ++ [(3, 0, 24)]).all
       (covered [] (exOf [] []) rc rg) = true ∧
     wRc.S2.reg .rsp = some (.ptr 0 0) := by
-  decide +kernel
+  heavy_decide
 
 /-- `wRg`'s leaves at the next cuts. -/
 theorem ok_Rg :
     edgeOk2 [] rg rp 13 wRg.S0 [] = true ∧
     (rg.dirty ++ []).all (covered [] [] rg rp) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wRp`'s leaf 1, at `pl`. -/
 def σRp1 : List (Nat × Sym) :=
@@ -1562,7 +1564,7 @@ theorem ok_Rp :
     (rp.dirty ++ [(3, 0, 768)]).all (covered [] [] rp rz) = true ∧
     edgeOk2 σRp1 rp pl 13 wRp.S0 [(3, 0, 768), (13, 0, 8)] = true ∧
     (rp.dirty ++ [(3, 0, 768)]).all (covered σRp1 [] rp pl) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wBzE32`'s leaf 0, at `bw`. -/
 def σBzE320 : List (Nat × Sym) :=
@@ -1574,7 +1576,7 @@ def σBzE320 : List (Nat × Sym) :=
 theorem ok_BzE32 :
     edgeOk2 σBzE320 bzE bw 13 wBzE32.S0 [(13, 0, 8), (0, 0, 2400)] = true ∧
     (bzE.dirty ++ [(0, 0, 2400)]).all (covered σBzE320 [] bzE bw) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wBzE64`'s leaf 0, at `bw`. -/
 def σBzE640 : List (Nat × Sym) :=
@@ -1586,7 +1588,7 @@ def σBzE640 : List (Nat × Sym) :=
 theorem ok_BzE64 :
     edgeOk2 σBzE640 bzE bw 13 wBzE64.S0 [(13, 0, 8), (0, 0, 2400)] = true ∧
     (bzE.dirty ++ [(0, 0, 2400)]).all (covered σBzE640 [] bzE bw) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wBz32a`'s leaf 0, at `bw`. -/
 def σBz32a0 : List (Nat × Sym) :=
@@ -1597,7 +1599,7 @@ def σBz32a0 : List (Nat × Sym) :=
 theorem ok_Bz32a :
     edgeOk2 σBz32a0 bz bw 13 wBz32a.S0 [(14, 0, 8), (13, 0, 8), (0, 0, 2400)] = true ∧
     (bz.dirty ++ [(0, 0, 2400)]).all (covered σBz32a0 [] bz bw) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wBz64a`'s leaf 0, at `bw`. -/
 def σBz64a0 : List (Nat × Sym) :=
@@ -1608,7 +1610,7 @@ def σBz64a0 : List (Nat × Sym) :=
 theorem ok_Bz64a :
     edgeOk2 σBz64a0 bz bw 13 wBz64a.S0 [(14, 0, 8), (13, 0, 8), (0, 0, 2400)] = true ∧
     (bz.dirty ++ [(0, 0, 2400)]).all (covered σBz64a0 [] bz bw) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wBz32b`'s leaf 0, at `bw`. -/
 def σBz32b0 : List (Nat × Sym) :=
@@ -1619,13 +1621,13 @@ def σBz32b0 : List (Nat × Sym) :=
 theorem ok_Bz32b :
     edgeOk2 σBz32b0 bz bw 13 wBz32b.S0 [(14, 0, 8), (13, 0, 8), (0, 0, 2400)] = true ∧
     (bz.dirty ++ [(0, 0, 2400)]).all (covered σBz32b0 [] bz bw) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wBz64b`'s leaves at the next cuts. -/
 theorem ok_Bz64b :
     edgeOk2 σBz32b0 bz bw 13 wBz64b.S0 [(14, 0, 8), (13, 0, 8), (0, 0, 2400)] = true ∧
     (bz.dirty ++ [(0, 0, 2400)]).all (covered σBz32b0 [] bz bw) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wBl32a`'s leaf 0, at `bz`. -/
 def σBl32a0 : List (Nat × Sym) :=
@@ -1648,7 +1650,7 @@ theorem ok_Bl32a :
     (bl.dirty ++ []).all (covered σBl32a0 [] bl bzE) = true ∧
     edgeOk2 σBl32a1 bl bl 13 wBl32a.S0 [(13, 0, 16)] = true ∧
     (bl.dirty ++ []).all (covered σBl32a1 [] bl bl) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wBl32b`'s leaf 0, at `bz`. -/
 def σBl32b0 : List (Nat × Sym) :=
@@ -1671,7 +1673,7 @@ theorem ok_Bl32b :
     (bl.dirty ++ []).all (covered σBl32b0 [] bl bzE) = true ∧
     edgeOk2 σBl32b1 bl bl 13 wBl32b.S0 [(13, 0, 16)] = true ∧
     (bl.dirty ++ []).all (covered σBl32b1 [] bl bl) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wBl64a`'s leaf 0, at `bz`. -/
 def σBl64a0 : List (Nat × Sym) :=
@@ -1694,7 +1696,7 @@ theorem ok_Bl64a :
     (bl.dirty ++ []).all (covered σBl64a0 [] bl bzE) = true ∧
     edgeOk2 σBl64a1 bl bl 13 wBl64a.S0 [(13, 0, 16)] = true ∧
     (bl.dirty ++ []).all (covered σBl64a1 [] bl bl) = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `wBl64b`'s leaf 0, at `bz`. -/
 def σBl64b0 : List (Nat × Sym) :=
@@ -1717,7 +1719,7 @@ theorem ok_Bl64b :
     (bl.dirty ++ []).all (covered σBl64b0 [] bl bzE) = true ∧
     edgeOk2 σBl64b1 bl bl 13 wBl64b.S0 [(13, 0, 16)] = true ∧
     (bl.dirty ++ []).all (covered σBl64b1 [] bl bl) = true := by
-  decide +kernel
+  heavy_decide
 
 /-! ## The divisions' operands
 
@@ -1729,7 +1731,7 @@ theorem wBl_regs :
     wBl.S0.reg .rax = some (.un .trunc .W32 (.var 281)) ∧ wBl.S0.reg .rdx = some (.lit 0) ∧
     wBl.S0.reg .r8 = some (.var 201) ∧ wBl.S1.reg .rax = some (.var 281) ∧
     wBl.S1.reg .rdx = some (.lit 0) ∧ wBl.S1.reg .r8 = some (.var 201) := by
-  decide +kernel
+  heavy_decide
 
 /-- The bounds' loop's second division, of `n - 6 + c (n - 6)`, after either first. -/
 theorem wBl2_regs :
@@ -1737,7 +1739,7 @@ theorem wBl2_regs :
     wBl32.S0.reg .rdx = some (.lit 0) ∧ wBl32.S0.reg .r8 = some (.var 201) ∧
     wBl64.S0.reg .rax = some (.bin .add .W64 (.var 203) (.var 281)) ∧
     wBl64.S0.reg .rdx = some (.lit 0) ∧ wBl64.S0.reg .r8 = some (.var 201) := by
-  decide +kernel
+  heavy_decide
 
 /-- `wBz`'s divisions: of `c (n - 6)` for an odd count (leaves 0, 1), of `segs (n - 6)` for an even
 one (leaves 2, 3). -/
@@ -1748,7 +1750,7 @@ theorem wBz_regs :
     wBe.S1.reg .rdx = some (.lit 0) ∧ wBe.S1.reg .r8 = some (.var 201) ∧
     wBe.S2.reg .rax = some (.bin .mul .W64 (.var 203) (.var 201)) ∧
     wBe.S2.reg .rdx = some (.lit 0) ∧ wBe.S2.reg .r8 = some (.var 201) := by
-  decide +kernel
+  heavy_decide
 
 /-- The last bound's division of `segs (n - 6)`, after an odd count's. -/
 theorem wBz2_regs :
@@ -1760,7 +1762,7 @@ theorem wBz2_regs :
     wBz64.S0.reg .rdx = some (.lit 0) ∧ wBz64.S0.reg .r8 = some (.var 201) ∧
     wBz64.S1.reg .rax = some (.bin .mul .W64 (.var 203) (.var 201)) ∧
     wBz64.S1.reg .rdx = some (.lit 0) ∧ wBz64.S1.reg .r8 = some (.var 201) := by
-  decide +kernel
+  heavy_decide
 
 end
 

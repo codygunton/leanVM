@@ -73,7 +73,7 @@ theorem part_stop [Host] {k kJ k2 k3 k4 : Nat} (h1 : Placed ProverPartClosure1.c
     subst e
     have hm := mem_libs (k := kJ) hi (f := "calloc") (fails := (· = 0)) rfl
     obtain ⟨calls, hc, hm⟩ := jobs_mem (ks := [kJ, k2, k3, k4]) (.cons h1 (.cons h2 (.cons h3 (.cons h4 .nil)))) (List.mem_cons_self ..) hm
-    exact .inr ⟨calls, hc, _, hm, r, r1, r2, r3, .inl r4⟩
+    exact .inr ⟨calls, hc, _, hm, r, r1, r2, r3, ⟨.inl r4.1, r4.2⟩⟩
   simp only [partCalls, List.mem_cons, List.not_mem_nil, or_false] at hx
   rcases hx with e | e | e
   · exact key 42 part_calls.1 e
