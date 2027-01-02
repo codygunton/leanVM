@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.VFold.Loop
 public import ProverAsm.Bus.X64.Products.Closure.KitLanes
+public import ProverAsm.Bus.X64.Products.SpecsW
 
 /-!
 # `vertical::fold`'s task: `memcpy` and `memset` into the local area
@@ -15,7 +16,7 @@ bytes there (`copy_call`), `memset` zeros (`zero_call`).
 namespace ProverAsm.Bus.X64.VFold
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Model.Gkr ProverAsm.Contract.Bus.Callees ProverAsm.Commit.X64
 open ProverAsm.Bus.X64.Products.Closure
@@ -101,6 +102,7 @@ theorem GroupAt.mapped {d : DataMem} {a : BitVec 64} {G : Option Vertical.Group}
 section
 variable [Host] {rt : Runtime} {S k : Nat} {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}
   {dst : Fin 3 → BitVec 64} {i : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData}
+variable {C : WConf} [WIn C (TaskW S (outs inputs dst i m0) m0)]
 
 /-- The stack below the entry's RSP: data memory at the entry. -/
 theorem stack_mapped (hpre : VFoldPre rt S inputs r eq dst i inp m0) {b : BitVec 64} {n : Nat}
@@ -226,13 +228,14 @@ return slot, born there); at `B`, given `Qc`, `Mem`, and memory as before outsid
 entry's `S` bytes below to the write's end. -/
 theorem loc_call (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ S) {Sm : Nat} {l : Label}
     {Pc : MachineData → Prop} {Qc : MachineData → MachineData → Prop}
-    (hspec : Spec (Kraken.Labels.label! l) Pc Qc)
+    {Wc : MachineData → BitVec 64 → Prop} (hspec : SpecW C (Kraken.Labels.label! l) Pc Qc Wc)
     (hSm : Sm + 8888 ≤ S) {A B : Cut2} (hAc : A.rs.take 10 = baseRs)
     (hAb : A.born = [8, 9]) {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st st1 : MachineState} {Sy : SState}
     (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) A P g st) (hB : Base S inputs dst i m0 g st.data)
-    (hm : Match (A.envAt k g st.data) Sy st1.data) (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i))
-    {o n N : Nat} (hon : o + N ≤ 8768) (hnN : n ≤ N) (hrdi : reg st1.data .rdi = g 23 + BitVec.ofNat 64 o)
+    (hm : Match (A.envAt k g st.data) Sy st1.data) (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i)) {n : Nat}
+    (hWc : ∀ q, Wc st1.data q → InRange (reg st1.data .rdi) n q ∨ scratchRet st1.data Sm q)
+    {o N : Nat} (hon : o + N ≤ 8768) (hnN : n ≤ N) (hrdi : reg st1.data .rdi = g 23 + BitVec.ofNat 64 o)
     (hrsp : rspOf st1.data = g 23 - BitVec.ofNat 64 8)
     (hPc : StackOk st1.data Sm → st1.data.df = false → StackOk st1.data 0 →
       Mapped st1.data.dmem (reg st1.data .rdi) n → NoWrap (reg st1.data .rdi) n →
@@ -255,7 +258,7 @@ theorem loc_call (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ 
       (∀ q ∈ B.bounds,
         (q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data)).toNat < q.2) ∧
       P' (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually C.tr (fun st2 =>
       At2 k m0 48 (Out S m0) (Hv inputs dst i m0) B P' (gC σ res resM (A.envAt k g st.data) st2.data) st2) st1 := by
   have hsf := stack_facts hpre
   obtain ⟨hr1, hr2, hr3⟩ := loc_range hpre hS hB.loc
@@ -288,7 +291,15 @@ theorem loc_call (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ 
   have hdst : ∀ {a : BitVec 64}, InRange (reg st1.data .rdi) n a →
       (g 23).toNat + o ≤ a.toNat ∧ a.toNat < (g 23).toNat + o + n := fun h => by
     rw [hrdi, inRange_iff (by rw [eo]; omega), eo] at h; omega
-  refine At2.call hA hm hpc hspec hPc' rfl (B := B) (P' := P') (H' := Hv inputs dst i m0) (σ := σ) (res := res)
+  have hWr : ∀ q, Wc st1.data q → C.Wr q := fun q hq => by
+    have h1 := hpre.1.2.1.1
+    obtain ⟨-, h3, h4⟩ := id hB.loc
+    have hr : (rspOf st1.data).toNat = (g 23).toNat - 8 := by rw [hrsp, l8]
+    rcases hWc q hq with h | h
+    · rw [hrdi] at h
+      exact Products.Closure.wIn_rng (S := S) (outs := outs inputs dst i m0) hpre.1.2.1 (by rw [eo]; omega) (by rw [eo]; omega) h
+    · exact Products.Closure.wIn_below (S := S) (outs := outs inputs dst i m0) hpre.1.2.1 (by rw [hr]; omega) (by rw [hr]; omega) h
+  refine At2.callR (tr := C.tr) hA hm hpc (SpecW.specR hspec) ⟨hPc', hWr⟩ rfl (B := B) (P' := P') (H' := Hv inputs dst i m0) (σ := σ) (res := res)
     (resM := resM) (p := p) (lim := ex ++ dirtyC) (clim := [(8, o, o + N)]) (cp := []) (Rc := scratch st1.data Sm)
     hok fun st2 hq => ?_
   obtain ⟨hso, hkept, hsaved, hdf2⟩ := hQc _ hq
@@ -342,8 +353,8 @@ from `f` on (`loc_call`); at `B`, given the bytes, `Mem`, and memory as before o
 from the entry's `S` bytes below to the write's end. -/
 theorem dst_call (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ S) {Sm : Nat} {l : Label}
     {Pc : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    (hspec : Spec (Kraken.label! l) (fun m ↦ Pc m ∧ StackOk m Sm ∧ DataRule rt (CopyMem Sm m) m)
-      (fun m m' ↦ UpToScratch Sm Q m m' ∧ m'.df = false))
+    (hspec : SpecW C (Kraken.label! l) (fun m ↦ Pc m ∧ StackOk m Sm ∧ DataRule rt (CopyMem Sm m) m)
+      (fun m m' ↦ UpToScratch Sm Q m m' ∧ m'.df = false) (CopyMem Sm))
     (hSm : Sm + 8888 ≤ S) {A B : Cut2} (hAc : A.rs.take 10 = baseRs)
     (hAb : A.born = [8, 9]) {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st st1 : MachineState} {Sy : SState}
@@ -372,7 +383,7 @@ theorem dst_call (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ 
       (∀ q ∈ B.bounds,
         (q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data)).toNat < q.2) ∧
       P' (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually C.tr (fun st2 =>
       At2 k m0 48 (Out S m0) (Hv inputs dst i m0) B P' (gC σ res resM (A.envAt k g st.data) st2.data) st2) st1 := by
   have hsf := stack_facts hpre
   obtain ⟨hr1, hr2, hr3⟩ := loc_range hpre hS hB.loc
@@ -390,7 +401,7 @@ theorem dst_call (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ 
     simp only [callOk2, Bool.and_eq_true] at hok
     exact hok.1.1.1.1.2
   have hM1 : Mem S inputs dst i m0 st1.data := mem_dirtyC hpre hS hAc hA hB hm hex hw
-  refine loc_call hpre hS (Qc := fun m m' => UpToScratch Sm Q m m' ∧ m'.df = false) hspec hSm hAc hAb hA hB hm hpc hon hnN hrdi hrsp
+  refine loc_call hpre hS (Qc := fun m m' => UpToScratch Sm Q m m' ∧ m'.df = false) hspec hSm hAc hAb hA hB hm hpc (fun q hq => copyW_sub rfl hrdx hq) hon hnN hrdi hrsp
     (fun hs hdf h0 hdm hdn hdr => ⟨hPc h0 hdm hdn hdr, hs,
       loc_data hpre hS hSm hB hdf hM1 hrsp (by omega) hrdi hrdx⟩) (fun m' hq => ?_) hex hok hcv
     fun st2 hq hM2 hdf2 hout => hnext st2 hM2 hdf2 (fun j hj => ?_) hout
@@ -411,7 +422,7 @@ theorem dst_call (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ 
 /-- **`memcpy` from a cut from `f` on** (`dst_call`): `n` bytes from `src` to the local area's `o`;
 at `B`, given the copy. -/
 theorem copy_call (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ S) {Sm : Nat}
-    (hcpy : MemcpySpec rt Sm) (hSm : Sm + 8888 ≤ S) {A B : Cut2} (hAc : A.rs.take 10 = baseRs)
+    (hcpy : MemcpyW C rt Sm) (hSm : Sm + 8888 ≤ S) {A B : Cut2} (hAc : A.rs.take 10 = baseRs)
     (hAb : A.born = [8, 9]) {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st st1 : MachineState} {Sy : SState}
     (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) A P g st) (hB : Base S inputs dst i m0 g st.data)
@@ -436,7 +447,7 @@ theorem copy_call (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤
       (∀ q ∈ B.bounds,
         (q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data)).toNat < q.2) ∧
       P' (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually C.tr (fun st2 =>
       At2 k m0 48 (Out S m0) (Hv inputs dst i m0) B P' (gC σ res resM (A.envAt k g st.data) st2.data) st2) st1 := by
   have hlen : (bytesOf st1.data.dmem src n).length = n := by
     simp only [NativeRustcX64.bytesOf, List.length_map, List.length_range]
@@ -454,7 +465,7 @@ theorem copy_call (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤
 /-- **`memset` to zero from a cut from `f` on** (`dst_call`): `n` zero bytes at the local area's
 `o`; at `B`, given them. -/
 theorem zero_call (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤ S) {Sm : Nat}
-    (hset : MemsetSpec rt Sm) (hSm : Sm + 8888 ≤ S) {A B : Cut2} (hAc : A.rs.take 10 = baseRs)
+    (hset : MemsetW C rt Sm) (hSm : Sm + 8888 ≤ S) {A B : Cut2} (hAc : A.rs.take 10 = baseRs)
     (hAb : A.born = [8, 9]) {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st st1 : MachineState} {Sy : SState}
     (hA : At2 k m0 48 (Out S m0) (Hv inputs dst i m0) A P g st) (hB : Base S inputs dst i m0 g st.data)
@@ -478,7 +489,7 @@ theorem zero_call (hpre : VFoldPre rt S inputs r eq dst i inp m0) (hS : 8888 ≤
       (∀ q ∈ B.bounds,
         (q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data)).toNat < q.2) ∧
       P' (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually C.tr (fun st2 =>
       At2 k m0 48 (Out S m0) (Hv inputs dst i m0) B P' (gC σ res resM (A.envAt k g st.data) st2.data) st2) st1 := by
   have hz : UInt8.ofNat (reg st1.data .rsi).toNat = 0 := by
     rw [hrsi]

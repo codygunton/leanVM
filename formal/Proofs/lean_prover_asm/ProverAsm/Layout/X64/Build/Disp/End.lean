@@ -274,7 +274,7 @@ theorem vt_entry (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBui
         h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ hv
 
 /-- **The build's job is one of the generic site's.** -/
-theorem job_of (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+theorem job_of (hC : C.tkO = none ∧ C.cert.wr = []) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hSd : Sd + drainFrame + 8 ≤
     S) (hT : 2 ≤ T)
     {tr : Label} (hv : (C.vt, tr) ∈ buildJobVtables)
@@ -290,7 +290,7 @@ theorem job_of (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuild
   entry := by
     rw [hent, entryM_dmem m0]
     exact vt_entry (v := (C.vt, tr)) h hv
-  tasks := hJ.tasks
+  tasks := by unfold ProverAsm.Runtime.X64.DispSite.SiteC.tkVal; rw [hC.1]; exact hJ.tasks
   small := hJ.small
   byte := fun q hq ↦ by
     obtain ⟨hb, hf⟩ := hJ.byte q hq
@@ -298,7 +298,9 @@ theorem job_of (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuild
   reads := hJ.reads
   writes := hJ.writes
   wr := fun q hq ↦ by rw [entryM_dmem m0]; exact wr_ok (C := C) h hS8 hT hv P (hJ.wr q hq)
-  run := hJ.run
+  run := fun {_ _ _ _ _ _} ↦ by
+    rw [show ProverAsm.Runtime.X64.DispSite.PrivW C (rspOf m0) = fun _ ↦ False from funext fun _ ↦ eq_false fun ⟨_, hx, _⟩ ↦ by rw [hC.2] at hx; exact absurd hx List.not_mem_nil]
+    exact hJ.run
   loc := hJ.loc
 
 /-- **The point after a site.** -/
@@ -394,7 +396,7 @@ theorem site_visitsOf (hC : SiteB C) {f : List Directive} (hp : Placed f k) (hf 
     omega)
   have hscr : ∀ {q}, scratchRet (entryM m0) (S + 2880) q ↔ (rspOf m0).toNat - S ≤ q.toNat ∧ q.toNat < (rspOf m0).toNat +
       2888 := entry_scratch h
-  refine (ProverAsm.Runtime.X64.DispSite.site_visits_on hf hp Q hpc hrsp hdf hbud hst (job_of h hS8 hSd hT hv
+  refine (ProverAsm.Runtime.X64.DispSite.site_visits_on hf hp Q hpc hrsp hdf hbud hst (job_of hC.plain h hS8 hSd hT hv
       P hent hJ)).mono fun o ⟨O, ho⟩ ↦ ⟨O, ho.mono fun w hw ↦ hw.imp_right fun ⟨hw, hs⟩ ↦ ⟨hw, hs.mono fun st ⟨σ1, l1, E⟩ ↦ ⟨σ1, l1, ?_⟩⟩⟩
   have past := past_of hC h hS8 hSd hT hv P hJ.wr E
   obtain ⟨-, s2, -, s4, -⟩ := E.step

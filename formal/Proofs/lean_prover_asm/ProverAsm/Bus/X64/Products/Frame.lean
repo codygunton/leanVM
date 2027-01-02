@@ -190,7 +190,7 @@ structure StepHead (j : Nat) (s : GkrState) (sp : Sponge) (bytes : List UInt8) (
   pointPtr : FW m0 m 32 P.ptr.toNat ∧ P.ptr ≠ 0 ∧ P.ptr.toNat % 8 = 0
   point : EsAt m.dmem P.ptr s.point
 
-/-- **The `QuaternaryLayerState` at `p` in the buffers `b`** has the state `st`, which stands for the table `t` of `2 ^ i` rows and stores one row at least. The groups and the spare groups are at multiples of `64`. -/
+/-- **The `QuaternaryLayerState` at `p` in the buffers `b`** has the state `st`, which stands for the table `t` of `2 ^ i` rows and stores one row at least. The groups and the spare groups are at multiples of `64`. No run of ones ends after the last row. -/
 structure TreeStateAt (d : DataMem) (p : BitVec 64) (b : TreeBufs) (st : Layer) (t : Array E) (i : Nat) : Prop where
   layer : LayerAt d p b.vp b.vcap st
   bufs : b.toLayerBufs.At d p
@@ -200,6 +200,7 @@ structure TreeStateAt (d : DataMem) (p : BitVec 64) (b : TreeBufs) (st : Layer) 
   ok : ProverAsm.Model.Gkr.TreeOk st t i
   nones : NonesCovered st
   stored : 4 ≤ st.rows.size
+  ends : ∀ r ∈ st.ones, r.2 ≤ st.logicalRows
 
 /-- **What each place inside a step of two levels has**, after `r` rounds of the step `j`: the specification's state `x`; the point at 488 and the challenges at 2184, in the buffers `P` and `R`, and room for the
 challenges of all rounds; the three values; the three layers folded at the challenges, at 1808, 1912 and 2016. The levels that the step reads are taken out of their `Vec`s. -/
