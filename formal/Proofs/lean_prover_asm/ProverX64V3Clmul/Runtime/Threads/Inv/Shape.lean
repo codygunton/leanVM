@@ -83,9 +83,12 @@ theorem cut_refuses_before_stop {r : Run (arch lib Call Spawn)} {i k : Nat} (hn 
 /-! ## Thread 0's discipline and the closed pool -/
 
 /-- **Thread 0's named discipline from `n` to `k`**: it writes no byte of `IdleW L` (the pool's words, the idle
-pool's bytes, the statics its threads write), and each of its moves is atomic and off the library. -/
+pool's bytes, the statics its threads write), each of its moves is atomic and off the library, and its buffer stays
+fenced (`BufFenced`: its own `sfence`s, and the library's fenced calls by `MemCalls`' `fenced` clause and
+`OthersFenced`), so the next opening's handover holds. -/
 def Disc (r : Run (arch lib Call Spawn)) (L : PoolLayout) (n k : Nat) : Prop :=
-  Quiet r 0 (IdleW L) n k ∧ ∀ j, n ≤ j → j < k → AtomicAt lib Call Spawn r 0 j ∧ LibOffAt lib Call Spawn r 0 j
+  Quiet r 0 (IdleW L) n k ∧ (∀ j, n ≤ j → j < k → AtomicAt lib Call Spawn r 0 j ∧ LibOffAt lib Call Spawn r 0 j) ∧
+    ∀ j, n ≤ j → j ≤ k → BufFenced ((r.s j).buf 0)
 
 /-- **The closed pool a window hands on** at a state `S` (the next site's `S0` facts of the pool side, flat): buffers
 well formed, the entry word closed or `0`, the pool's invariant, each worker's buffer on its frame and `Bo`, each
