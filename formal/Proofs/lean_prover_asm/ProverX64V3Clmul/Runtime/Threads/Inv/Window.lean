@@ -42,11 +42,11 @@ structure WinInst (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) (out : 
     (Post : DataMem → Prop) (As : List Int64) (C : Gen.Cls MachineState) (P : Gen.Site)
     (Prog : Nat → BitVec 64 → MachineState → DataMem → Prop) (PostC : Nat → DataMem → Prop) (Lg : G → Prop) :
     Prop where
-  claims : Gen.Claims A x64Rd C P (S0.view A 0) Prog PostC
+  claims : Gen.Claims A x64Rd C P (S0.view A 0) Prog PostC Lg
   inv0 : Gen.Inv A x64Rd C P (S0.view A 0) Prog PostC S0
   modes0 : Gen.Modes C S0
   atom : AtomFacts lib Call C P
-  libf : LibFacts lib Call Spawn C Lg
+  libf : LibFacts lib Call C Lg
   lg0 : Lg S0.lib
   lgIdle : ∀ g, Lg g → Call.ok g ∧ NoOwn Call (IdleW L) g
   keepIdle : ∀ (tb : BitVec 64) (g : G) (s : MachineState) (m : DataMem) (g' : G) (l : MachineState) (es : List Ent)
@@ -79,11 +79,17 @@ include hX hW h0
 
 local notation "A" => arch lib Call Spawn
 
+/-- **Before thread 0's first arrival at `out`, the states are the invariant's**, with the library's state in
+`Lg`. -/
+theorem win_invL {n : Nat} (hn : NotOut lib Call Spawn r out 0 n) :
+    ∀ k ≤ n, Gen.Inv A x64Rd C P (S0.view A 0) Prog PostC (r.s k) ∧ Lg (r.s k).lib :=
+  Gen.inv_upto hX.laws hW.claims hX.ok hX.cls (h0 ▸ hW.inv0) (h0 ▸ hW.lg0)
+    fun k hk t ht ho ↦ hn k (Nat.zero_le _) hk t ht (hX.out _ ho)
+
 /-- **Before thread 0's first arrival at `out`, the states are the invariant's.** -/
 theorem win_inv {n : Nat} (hn : NotOut lib Call Spawn r out 0 n) :
     ∀ k ≤ n, Gen.Inv A x64Rd C P (S0.view A 0) Prog PostC (r.s k) :=
-  Gen.inv_upto hX.laws hW.claims hX.ok hX.cls (h0 ▸ hW.inv0)
-    fun k hk t ht ho ↦ hn k (Nat.zero_le _) hk t ht (hX.out _ ho)
+  fun k hk ↦ (win_invL hX hW h0 hn k hk).1
 
 omit h0 in
 /-- **`safe`**: a state reached before a stop or `out` is the invariant's. -/
@@ -92,11 +98,11 @@ theorem win_safe {S : Sys MachineState DataMem Ent G}
     {t : Thr MachineState} (ht : S.thr i = some t) (hr : t.mode = .run) (hb : S.buf i = []) :
     (∃ S', Step A i S S') ∨ EndStop lib t.st ∨ PanicStop lib t.st ∨ t.st.pc = out := by
   have hI := Gen.inv_reachPre hX.laws hW.claims hX.ok hX.cls (Stp := fun l ↦ EndStop lib l ∨ PanicStop lib l)
-    hW.inv0 (Gen.reachPre_mono (fun l h ↦ by
+    hW.inv0 hW.lg0 (Gen.reachPre_mono (fun l h ↦ by
       rcases h with (h | h) | h
       · exact .inl h
       · exact .inr (.inl h)
-      · exact .inr (.inr (hX.out l h))) hS)
+      · exact .inr (.inr (hX.out l h))) hS) |>.1
   rcases hW.safe S hI i t ht hr hb with h | h | h
   · exact .inl h
   · exact .inr (.inl h)
@@ -109,7 +115,7 @@ theorem win_upto (i j : Nat) (hn : NotOut lib Call Spawn r out 0 (j + 1)) :
     fun m hm ↦ win_inv hX hW h0 hn m (by omega)
   exact ⟨atomicAt_upto hX.laws hX.ok hX.cls hW.atom hiv
       fun m hm t ht ho ↦ hn m (Nat.zero_le _) (by omega) t ht (hX.out _ ho),
-    libOffAt_upto hX.cls hW.libf hiv (h0 ▸ hW.lg0)⟩
+    libOffAt_of hW.libf (hiv j le_rfl) (win_invL hX hW h0 hn j (by omega)).2⟩
 
 /-- **`atOut`**: at the first arrival at `out`, thread 0 is in `I`, the wait over, `Post` of its view. -/
 theorem win_atOut {n : Nat} {t : Thr MachineState} (hn : NotOut lib Call Spawn r out 0 n)
@@ -133,7 +139,8 @@ theorem win_live (hT : 0 < P.T) (hf : r.Fair) :
   obtain ⟨μ, hdec⟩ := hX.dec
   obtain ⟨n, h | ⟨i, t, ht, h | h⟩⟩ := Gen.live_out hX.laws hW.claims hX.ok hX.cls hdec hX.sleep hT
     (Stp := fun l ↦ EndStop lib l ∨ C.ph l = some .out)
-    (fun S hI i t ht hr hb ↦ (hW.safe S hI i t ht hr hb).imp_right id) hf (h0 ▸ hW.inv0) (h0 ▸ hW.modes0)
+    (fun S hI i t ht hr hb ↦ (hW.safe S hI i t ht hr hb).imp_right id) hf (h0 ▸ hW.inv0) (h0 ▸ hW.lg0)
+    (h0 ▸ hW.modes0)
   · obtain ⟨t, ht, ho⟩ := h
     exact ⟨n, .inl ⟨t, ht, hX.out _ ho⟩⟩
   · exact ⟨n, .inr ⟨i, t, ht, h⟩⟩

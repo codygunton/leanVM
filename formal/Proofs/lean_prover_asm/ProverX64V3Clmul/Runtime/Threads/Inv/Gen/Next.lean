@@ -17,7 +17,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → BitVec 64 → L → M → Prop} {Post : Nat → M → Prop}
+  {Prog : Nat → BitVec 64 → L → M → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
 
 /-! ## A step's data -/
 
@@ -166,7 +166,7 @@ theorem claimSt_congr {S S' : Sys L M B G} {ps : Nat → Ph} {ls : Nat → L} {c
 /-- **A move that is not claim `c`'s keeps its place in the ghost claim map**: thread `i` holds `c` neither
 before nor after (or stays at the same phase, outside a claim), claim `c`'s output keeps its memory, every view its
 claim's bytes, no buffer gains an entry on its output, and the counter does not pass it by. -/
-theorem claimSt_next (hcl : Claims A R C P V Prog Post) {S S' : Sys L M B G} {ps ps' : Nat → Ph} {ls ls' : Nat → L}
+theorem claimSt_next (hcl : Claims A R C P V Prog Post Lc) {S S' : Sys L M B G} {ps ps' : Nat → Ph} {ls ls' : Nat → L}
     {i c : Nat} (h : ClaimSt A R P V Prog Post S ps ls c) (hpv : PvK A R C P S S' i) (hps : ∀ j, j ≠ i → ps' j = ps j)
     (hls : ∀ j, j ≠ i → ls' j = ls j)
     (hno : (ps i).holds c ∨ (ps' i).holds c → ps' i = ps i ∧ ∀ c', ps i ≠ .claim c')

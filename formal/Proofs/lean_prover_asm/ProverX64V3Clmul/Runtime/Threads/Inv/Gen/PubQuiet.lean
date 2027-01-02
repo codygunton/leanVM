@@ -13,7 +13,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → BitVec 64 → L → M → Prop} {Post : Nat → M → Prop}
+  {Prog : Nat → BitVec 64 → L → M → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
 
 theorem W_congr {S S' : Sys L M B G} {a : BitVec 64} (h : ∀ x, In8 a x → R.byte S'.mem x = R.byte S.mem x) :
     W R S' a = W R S a := wd_congr h
@@ -71,7 +71,7 @@ theorem pub_room (hP : Pub A R C P V Prog Post S ps ls jc) :
 end
 
 /-- **A move leaving the tracked bytes keeps `Pub`**, thread `i`'s new phase `p'` keeping its class and facts. -/
-theorem pub_quiet (hL : Laws A R) (hC : Claims A R C P V Prog Post) {S S' : Sys L M B G} {ps : Nat → Ph}
+theorem pub_quiet (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc) {S S' : Sys L M B G} {ps : Nat → Ph}
     {ls : Nat → L} {jc : Nat → Nat} (hP : Pub A R C P V Prog Post S ps ls jc) {i : Nat} (hi : i < P.T)
     {s l : L} {g : G} {es : List B} (hsd : SD A S S' i s g es) (hpv : PvK A R C P S S' i) (hq : Q A R P s (S.view A i) es) {p' : Ph}
     (hk0 : i = 0 → p'.disp ∧ p'.d0 P.n = (ps 0).d0 P.n ∧ p'.cl0 = (ps 0).cl0 ∧ (p' = .bump ↔ ps 0 = .bump))
@@ -164,11 +164,11 @@ end ProverAsm.Threads.Inv.Gen
 namespace ProverAsm.Threads.Inv.Gen
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → BitVec 64 → L → M → Prop} {Post : Nat → M → Prop}
+  {Prog : Nat → BitVec 64 → L → M → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
 
 /-- **A move staying at its phase** (outside a claim), keeping the remembered generation, leaving the tracked
 bytes. -/
-theorem pub_stutter (hL : Laws A R) (hC : Claims A R C P V Prog Post) {S S' : Sys L M B G} {ps : Nat → Ph}
+theorem pub_stutter (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc) {S S' : Sys L M B G} {ps : Nat → Ph}
     {ls : Nat → L} {jc : Nat → Nat} (hP : Pub A R C P V Prog Post S ps ls jc) {i : Nat} (hi : i < P.T)
     {s l : L} {g : G} {es : List B} (hsd : SD A S S' i s g es) (hpv : PvK A R C P S S' i)
     (hq : Q A R P s (S.view A i) es) (hk : C.rem l = C.rem (ls i)) (hnc : ∀ c, ps i ≠ .claim c) :

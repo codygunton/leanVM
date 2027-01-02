@@ -15,7 +15,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → BitVec 64 → L → M → Prop} {Post : Nat → M → Prop}
+  {Prog : Nat → BitVec 64 → L → M → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
 
 theorem sumTo_eq_zero {f : Nat → Nat} : ∀ {T : Nat}, sumTo f T = 0 → ∀ i < T, f i = 0
   | 0, _, _, hi => absurd hi (Nat.not_lt_zero _)
@@ -53,7 +53,7 @@ theorem own_legal {S : Sys L M B G} {ps : Nat → Ph} {ls : Nat → L}
 
 /-- **At `out`**: the pool legal, thread 0's buffer off the tracked bytes, `exited` the joins, every claim's
 `Post` on thread 0's view. -/
-theorem pub_out (hC : Claims A R C P V Prog Post) (hL : Laws A R) {S : Sys L M B G}
+theorem pub_out (hC : Claims A R C P V Prog Post Lc) (hL : Laws A R) {S : Sys L M B G}
     {ps : Nat → Ph} {ls : Nat → L} {jc : Nat → Nat} (hP : Pub A R C P V Prog Post S ps ls jc)
     (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ls j) else none) (hown : OwnBuf R C P S ps)
     (hT : 0 < P.T) (h0 : ps 0 = .out) :
@@ -106,24 +106,24 @@ theorem inv_no_out {S : Sys L M B G} (hI : Inv A R C P V Prog Post S) {i : Nat} 
   · simp [hi] at this
 
 /-- **The invariant along a run**, from a state of it, up to and including thread 0's first arrival at `out`. -/
-theorem inv_upto (hL : Laws A R) (hC : Claims A R C P V Prog Post) (hok : P.Ok) (hcls : Classified A R C P)
-    {r : Run A} (h0 : Inv A R C P V Prog Post (r.s 0)) {n : Nat}
+theorem inv_upto (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc) (hok : P.Ok) (hcls : Classified A R C P)
+    {r : Run A} (h0 : Inv A R C P V Prog Post (r.s 0)) (hl0 : Lc (r.s 0).lib) {n : Nat}
     (hn : ∀ k < n, ∀ t, (r.s k).thr 0 = some t → C.ph t.st ≠ some .out) :
-    ∀ k ≤ n, Inv A R C P V Prog Post (r.s k)
-  | 0, _ => h0
+    ∀ k ≤ n, Inv A R C P V Prog Post (r.s k) ∧ Lc (r.s k).lib
+  | 0, _ => ⟨h0, hl0⟩
   | k + 1, hk => by
-    have ih := inv_upto hL hC hok hcls h0 hn k (by omega)
+    obtain ⟨ih, ihl⟩ := inv_upto hL hC hok hcls h0 hl0 hn k (by omega)
     rcases r.next k with hs | hf | ⟨-, -, he⟩
-    · refine inv_move hL hC hok hcls ih (.inr ⟨hs, fun t ht ho ↦ ?_⟩)
+    · refine ⟨inv_move hL hC hok hcls ih ihl (.inr ⟨hs, fun t ht ho ↦ ?_⟩), lc_move hC hcls ih ihl (.inl hs)⟩
       by_cases hw : r.who k = 0
       · rw [hw] at ht; exact hn k (by omega) t ht ho
       · exact inv_no_out ih hw ht ho
-    · exact inv_move hL hC hok hcls ih (.inl hf)
-    · rw [he]; exact ih
+    · exact ⟨inv_move hL hC hok hcls ih ihl (.inl hf), lc_move hC hcls ih ihl (.inr hf)⟩
+    · rw [he]; exact ⟨ih, ihl⟩
 
 /-- **At thread 0's arrival at `out`**, from the invariant: the threads at their phases, the pool legal, thread 0's
 buffer off the tracked bytes, `exited` the joins, every claim's `Post` on thread 0's view. -/
-theorem inv_out (hC : Claims A R C P V Prog Post) (hL : Laws A R) {S : Sys L M B G}
+theorem inv_out (hC : Claims A R C P V Prog Post Lc) (hL : Laws A R) {S : Sys L M B G}
     (hI : Inv A R C P V Prog Post S) {t : Thr L} (ht : S.thr 0 = some t) (ho : C.ph t.st = some .out) :
     ∃ (ls : Nat → L) (ps : Nat → Ph), (∀ j, (S.thr j).map Thr.st = if j < P.T then some (ls j) else none) ∧
       (∀ i < P.T, C.ph (ls i) = some (ps i) ∧ C.wk (ls i) = decide (i ≠ 0)) ∧ ps 0 = .out ∧
@@ -149,7 +149,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site}
-  {Prog : Nat → BitVec 64 → L → M → Prop} {Post : Nat → M → Prop}
+  {Prog : Nat → BitVec 64 → L → M → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
 
 /-- **The invariant at a site's state**: the pool legal, the private bytes kept, thread 0 before the opening's first store, its buffer
 fenced and off the entry word and the generation, `V` its view, `G0` the generation. -/

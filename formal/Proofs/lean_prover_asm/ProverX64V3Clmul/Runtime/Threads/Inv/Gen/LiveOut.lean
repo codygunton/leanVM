@@ -17,7 +17,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → BitVec 64 → L → M → Prop} {Post : Nat → M → Prop}
+  {Prog : Nat → BitVec 64 → L → M → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
 
 /-- **A running thread not at a futex wait moves**: a buffered step, a step on memory, or a spawn. -/
 theorem step_run {S S' : Sys L M B G} {i : Nat} {t : Thr L} (h : Step A i S S') (ht : S.thr i = some t)
@@ -613,19 +613,20 @@ end
 workers sleep-wait (`Modes`), for an instance whose moves that stay at a phase lower `μ` (`Dec`), where only a free
 worker's state waits on a futex, and at whose invariant's states a running thread with an empty buffer steps or
 stands at a stop. -/
-theorem live_out (hL : Laws A R) (hC : Claims A R C P V Prog Post) (hok : P.Ok) (hcls : Classified A R C P)
+theorem live_out (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc) (hok : P.Ok) (hcls : Classified A R C P)
     {μ : L → Nat} (hdec : Dec A R C P μ) (hsl : ∀ l p, C.ph l = some p → A.wait l ≠ none → p.free) (hT : 0 < P.T)
     {Stp : L → Prop}
     (hsafe : ∀ S, Inv A R C P V Prog Post S → ∀ i t, S.thr i = some t → t.mode = .run → S.buf i = [] →
       (∃ S', Step A i S S') ∨ Stp t.st)
-    {r : Run A} (hf : r.Fair) (h0 : Inv A R C P V Prog Post (r.s 0)) (hm0 : Modes C (r.s 0)) :
+    {r : Run A} (hf : r.Fair) (h0 : Inv A R C P V Prog Post (r.s 0)) (hl0 : Lc (r.s 0).lib)
+    (hm0 : Modes C (r.s 0)) :
     ∃ n, (∃ t, (r.s n).thr 0 = some t ∧ C.ph t.st = some .out) ∨ ∃ i t, (r.s n).thr i = some t ∧ Stp t.st := by
   apply Classical.byContradiction
   intro hH
   have hno : ∀ k t, (r.s k).thr 0 = some t → C.ph t.st ≠ some .out := fun k t ht ho ↦ hH ⟨k, .inl ⟨t, ht, ho⟩⟩
   have hns : ∀ k i t, (r.s k).thr i = some t → ¬ Stp t.st := fun k i t ht hs ↦ hH ⟨k, .inr ⟨i, t, ht, hs⟩⟩
   have hinv : ∀ k, Inv A R C P V Prog Post (r.s k) := fun k ↦
-    inv_upto hL hC hok hcls h0 (n := k) (fun k' _ t ht ↦ hno k' t ht) k (Nat.le_refl _)
+    (inv_upto hL hC hok hcls h0 hl0 (n := k) (fun k' _ t ht ↦ hno k' t ht) k (Nat.le_refl _)).1
   have hmo : ∀ k, Modes C (r.s k) := by
     intro k
     induction k with

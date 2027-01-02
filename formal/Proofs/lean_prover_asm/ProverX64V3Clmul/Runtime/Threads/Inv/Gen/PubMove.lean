@@ -13,14 +13,14 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → BitVec 64 → L → M → Prop} {Post : Nat → M → Prop}
+  {Prog : Nat → BitVec 64 → L → M → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
 
 theorem Ph.free_cls {n : Nat} : ∀ {p : Ph}, p.free → p.wrk ∧ p.jn = false ∧ p.xs n = false ∧ (∀ c, ¬ p.holds c) ∧
     ¬ ((∃ c, p = .claim c) ∨ p = .take)
   | .start, _ | .idle, _ | .gated, _ => ⟨rfl, rfl, rfl, fun _ h ↦ h, by simp⟩
 
 /-- **A worker among its free phases** (start, loop, gated), leaving the tracked bytes. -/
-theorem pub_free (hL : Laws A R) (hC : Claims A R C P V Prog Post) {S S' : Sys L M B G} {ps : Nat → Ph}
+theorem pub_free (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc) {S S' : Sys L M B G} {ps : Nat → Ph}
     {ls : Nat → L} {jc : Nat → Nat} (hP : Pub A R C P V Prog Post S ps ls jc) {i : Nat} (hi : i < P.T)
     (h0 : i ≠ 0) {s l : L} {g : G} {es : List B} (hsd : SD A S S' i s g es) (hpv : PvK A R C P S S' i)
     (hq : Q A R P s (S.view A i) es)
@@ -36,11 +36,12 @@ theorem pub_free (hL : Laws A R) (hC : Claims A R C P V Prog Post) {S S' : Sys L
 
 /-- **Every move of a thread at a phase keeps `Pub`** (thread 0 not at `out`), some phase and ghost joins
 after it. -/
-theorem pub_move (hL : Laws A R) (hC : Claims A R C P V Prog Post) (hok : P.Ok) (hcls : Classified A R C P)
+theorem pub_move (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc) (hok : P.Ok) (hcls : Classified A R C P)
     {S S' : Sys L M B G} {ps : Nat → Ph} {ls : Nat → L} {jc : Nat → Nat}
     (hP : Pub A R C P V Prog Post S ps ls jc) {i : Nat} (hi : i < P.T) (hph : C.ph (ls i) = some (ps i))
     (hwk : C.wk (ls i) = decide (i ≠ 0)) {tb : BitVec 64} {g0 g : G} {l : L} {es : List B}
-    (hsd : SD A S S' i (ls i) g es) (hmv : Moves A tb g0 (ls i, S.view A i) g (l, es)) (hno : ps i ≠ .out)
+    (hsd : SD A S S' i (ls i) g es) (hmv : Moves A tb g0 (ls i, S.view A i) g (l, es)) (hlc : Lc g0)
+    (hno : ps i ≠ .out)
     (hpv : PvK A R C P S S' i) (hown : tbOf S i = tb ∧ tbOf S' i = tb ∧ Agree R (C.pv tb) (S'.view A i) (A.view (S.view A i) es)) :
     ∃ p' jc', C.ph l = some p' ∧ Pub A R C P V Prog Post S' (upd ps i p') (upd ls i l) jc' := by
   have hnow : ∀ e ∈ es, A.now (ls i) g e = true → ∀ x, P.Trk x → ¬ R.Names e x :=
@@ -140,7 +141,7 @@ theorem pub_move (hL : Laws A R) (hC : Claims A R C P V Prog Post) (hok : P.Ok) 
         hH.2 j hj e (hE j e he x hne (Site.trk_wr hc' hx)) x hne hx⟩))
       rw [upd_same]
       rw [hown.2.1]
-      exact hC.frame c' tb l _ _ (hC.start c' tb g0 (ls i) _ g l es hc' (by rw [hph, hp]) hmv h hag)
+      exact hC.frame c' tb l _ _ (hC.start c' tb g0 (ls i) _ g l es hc' (by rw [hph, hp]) hmv h hag hlc)
         (fun x hx ↦ (q_view hL hq x (Site.trk_xc hc' hx)).trans (hv i x (Site.trk_xc hc' hx)).symm)
         fun x hx ↦ (hown.2.2 x hx).symm
     · have hnh : ∀ c', P.Cl c' → ¬ (ps i).holds c' := fun c' hc' hh ↦ by
@@ -162,7 +163,7 @@ theorem pub_move (hL : Laws A R) (hC : Claims A R C P V Prog Post) (hok : P.Ok) 
   | claim c =>
     rw [hp] at hph
     obtain ⟨hk, ⟨h, htd, hwr⟩ | ⟨h, hoff⟩⟩ := hev
-    · exact ⟨_, jc, h, pub_claim hL hC hok hP hi hsd hpv hown hnow hmv hp hph h hk htd hwr⟩
+    · exact ⟨_, jc, h, pub_claim hL hC hok hP hi hsd hpv hown hnow hmv hlc hp hph h hk htd hwr⟩
     · have hc : P.Cl c := ⟨hP.tcl i c hi hp, (hP.tick i c hi (by rw [hp]; rfl)).1⟩
       obtain ⟨hm, hv, hE, -⟩ := sd_quiet hL hsd (.inl hoff)
       have hR := pub_claimR hP hi hp hc
@@ -180,7 +181,7 @@ theorem pub_move (hL : Laws A R) (hC : Claims A R C P V Prog Post) (hok : P.Ok) 
       · by_cases hki : k = i
         · subst hki; rw [upd_same] at hh; exact hh
         · rw [upd_ne ps _ hki] at hh; exact hki (hP.uniq k i c' hk hi hh (by rw [hp]; rfl))
-      · refine hC.postFrame c' _ _ (hC.done c' tb g0 (ls i) _ g l es (hown.1 ▸ hR.1) hph hmv (by rw [h]; simp)) fun x hx ↦ ?_
+      · refine hC.postFrame c' _ _ (hC.done c' tb g0 (ls i) _ g l es (hown.1 ▸ hR.1) hph hmv (by rw [h]; simp) hlc) fun x hx ↦ ?_
         rw [byte_view hL, lv_off (fun e he hn ↦ hoff e he x hn (Site.trk_xc hc hx)), hv i x (Site.trk_xc hc hx)]
   | exit =>
     have h0 : i ≠ 0 := fun h ↦ by have := hd0 h; cases this

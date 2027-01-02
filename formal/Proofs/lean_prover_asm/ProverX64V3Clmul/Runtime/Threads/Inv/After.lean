@@ -451,7 +451,7 @@ theorem aft_start {n : Nat} (hn : NotOut lib Call Spawn r out 0 n)
     obtain ⟨t, ht⟩ := hex j hj
     rw [Gen.tbOf_some ht, (thr_bnd hX hTA h0 ht).2]
   refine ⟨⟨Gen.inv_poolOk hW.claims hX.laws (hiv n le_rfl) ht0 hph, hex, hbT,
-    (hW.lgIdle _ (lg_run hX.cls hW.libf hiv (h0 ▸ hW.lg0) n le_rfl)).2,
+    (hW.lgIdle _ (win_invL hX hW h0 hn n le_rfl).2).2,
     fun e he x hn ↦ ⟨fun h ↦ hoff0 e he x hn (Gen.Site.trk_gen h), fun h ↦ hoff0 e he x hn (Gen.Site.trk_ent h)⟩,
     fun i hi e he x hn j hj hji ↦ by rw [← htb j hj]; exact hpr.buf i hi e he x hn j hj hji,
     fun i _ hi g hg ↦ by rw [← htb i hi]; exact hpr.td i hi g hg⟩, fun a b ha hb he ↦ ?_, hT0⟩

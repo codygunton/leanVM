@@ -19,7 +19,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → BitVec 64 → L → M → Prop} {Post : Nat → M → Prop}
+  {Prog : Nat → BitVec 64 → L → M → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
 
 /-! ## Before `out` -/
 
@@ -32,13 +32,15 @@ theorem reachPre_mono {Stp Stp' : L → Prop} (hs : ∀ l, Stp' l → Stp l) {S0
   | flush i _ hns hf ih => exact .flush i ih (fun j t ht h' ↦ hns j t ht (hs _ h')) hf
 
 /-- **The invariant at every state reached before a stop or thread 0's arrival at `out`.** -/
-theorem inv_reachPre (hL : Laws A R) (hC : Claims A R C P V Prog Post) (hok : P.Ok) (hcls : Classified A R C P)
-    {Stp : L → Prop} {S0 S : Sys L M B G} (h0 : Inv A R C P V Prog Post S0)
-    (h : ReachPre A (fun l ↦ Stp l ∨ C.ph l = some .out) S0 S) : Inv A R C P V Prog Post S := by
+theorem inv_reachPre (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc) (hok : P.Ok) (hcls : Classified A R C P)
+    {Stp : L → Prop} {S0 S : Sys L M B G} (h0 : Inv A R C P V Prog Post S0) (hl0 : Lc S0.lib)
+    (h : ReachPre A (fun l ↦ Stp l ∨ C.ph l = some .out) S0 S) : Inv A R C P V Prog Post S ∧ Lc S.lib := by
   induction h with
-  | refl => exact h0
-  | tail i _ hns hs ih => exact inv_move hL hC hok hcls ih (.inr ⟨hs, fun t ht ho ↦ hns i t ht (.inr ho)⟩)
-  | flush i _ _ hf ih => exact inv_move hL hC hok hcls ih (.inl hf)
+  | refl => exact ⟨h0, hl0⟩
+  | tail i _ hns hs ih =>
+    exact ⟨inv_move hL hC hok hcls ih.1 ih.2 (.inr ⟨hs, fun t ht ho ↦ hns i t ht (.inr ho)⟩),
+      lc_move hC hcls ih.1 ih.2 (.inl hs)⟩
+  | flush i _ _ hf ih => exact ⟨inv_move hL hC hok hcls ih.1 ih.2 (.inl hf), lc_move hC hcls ih.1 ih.2 (.inr hf)⟩
 
 /-! ## After `out` -/
 
@@ -66,7 +68,7 @@ def PoolOk (R : Rd M B) (C : Cls L) (P : Site) (S : Sys L M B G) : Prop :=
     (∀ j, 1 ≤ j → j < P.T → (S.thr j).map Thr.st = some (ls j) ∧ C.ph (ls j) = some (ps j)) ∧ Legal R C P S ps ls
 
 /-- **At thread 0's arrival at `out`, the pool is legal.** -/
-theorem inv_poolOk (hC : Claims A R C P V Prog Post) (hL : Laws A R) {S : Sys L M B G}
+theorem inv_poolOk (hC : Claims A R C P V Prog Post Lc) (hL : Laws A R) {S : Sys L M B G}
     (hI : Inv A R C P V Prog Post S) {t : Thr L} (ht : S.thr 0 = some t) (ho : C.ph t.st = some .out) :
     PoolOk R C P S := by
   obtain ⟨ls, ps, hthr, hph, -, hlg, -⟩ := inv_out hC hL hI ht ho

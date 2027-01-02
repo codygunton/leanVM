@@ -15,7 +15,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → BitVec 64 → L → M → Prop} {Post : Nat → M → Prop}
+  {Prog : Nat → BitVec 64 → L → M → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
 
 /-- Every move of a thread at a phase but `out` keeps its kind. -/
 theorem ev_wk {p : Ph} {s : L} {m : M} {l : L} {es : List B} (h : Ev A R C P p s m l es) (hp : p ≠ .out) :
@@ -234,14 +234,14 @@ theorem priv_sd (hL : Laws A R) {S S' : Sys L M B G} {i : Nat} {s : L} {g : G} {
   · rw [sd_viewX hL (fun e he hn hne ↦ hnow e he hn x hne hx) hsd, byte_view hL]
 
 /-- A moving step of thread `i`, at a phase but thread 0's `out`, keeps the invariant. -/
-theorem inv_sd (hL : Laws A R) (hC : Claims A R C P V Prog Post) (hok : P.Ok) (hcls : Classified A R C P)
+theorem inv_sd (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc) (hok : P.Ok) (hcls : Classified A R C P)
     {S S' : Sys L M B G} {ls : Nat → L} {ps : Nat → Ph} {jc : Nat → Nat}
     (hthr : ∀ j, (S.thr j).map Thr.st = if j < P.T then some (ls j) else none) (hbT : ∀ j, P.T ≤ j → S.buf j = [])
     (hph : ∀ i < P.T, C.ph (ls i) = some (ps i) ∧ C.wk (ls i) = decide (i ≠ 0))
     (hbody : (Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post S ps ls jc)
     (hown : OwnBuf R C P S ps) (hpr : Priv R C P S) {i : Nat} (hi : i < P.T) (hno : ps i ≠ .out) {t : Thr L}
     (ht : S.thr i = some t) {g : G} {l : L} {es : List B} (hsd : SD A S S' i (ls i) g es)
-    (hmv : Moves A t.tb S.lib (ls i, S.view A i) g (l, es))
+    (hmv : Moves A t.tb S.lib (ls i, S.view A i) g (l, es)) (hlc : Lc S.lib)
     (hli : (S'.thr i).map Thr.st = some l) (hlj : ∀ j, j ≠ i → (S'.thr j).map Thr.st = (S.thr j).map Thr.st)
     (htb : ∀ j t, S.thr j = some t → ∃ t', S'.thr j = some t' ∧ t'.tb = t.tb) :
     Inv A R C P V Prog Post S' := by
@@ -270,13 +270,13 @@ theorem inv_sd (hL : Laws A R) (hC : Claims A R C P V Prog Post) (hok : P.Ok) (h
   · obtain ⟨p', hl, h | h⟩ := pre_move (Prog := Prog) (Post := Post) hL hok hcls hpre hi (hph i hi).1 hsd hmv
     · exact hfin p' jc hl (.inl ⟨h, hz⟩)
     · exact hfin p' _ hl (.inr h)
-  · obtain ⟨p', jc', hl, h⟩ := pub_move hL hC hok hcls hP hi (hph i hi).1 (hph i hi).2 hsd hmv hno hpv
+  · obtain ⟨p', jc', hl, h⟩ := pub_move hL hC hok hcls hP hi (hph i hi).1 (hph i hi).2 hsd hmv hlc hno hpv
       ⟨htS, hti.trans htS, by rw [← htS]; exact hag⟩
     exact hfin p' jc' hl (.inr h)
 
 /-- **Every flush, and every step but thread 0's from `out`, keeps the pool's invariant.** -/
-theorem inv_move (hL : Laws A R) (hC : Claims A R C P V Prog Post) (hok : P.Ok) (hcls : Classified A R C P)
-    {S S' : Sys L M B G} {i : Nat} (hI : Inv A R C P V Prog Post S)
+theorem inv_move (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc) (hok : P.Ok) (hcls : Classified A R C P)
+    {S S' : Sys L M B G} {i : Nat} (hI : Inv A R C P V Prog Post S) (hlc : Lc S.lib)
     (h : Flush A i S S' ∨ (Step A i S S' ∧ ∀ t, S.thr i = some t → C.ph t.st ≠ some .out)) :
     Inv A R C P V Prog Post S' := by
   obtain ⟨ls, ps, jc, hthr, hbT, hph, hbody, hown, hpr⟩ := hI
@@ -325,11 +325,33 @@ theorem inv_move (hL : Laws A R) (hC : Claims A R C P V Prog Post) (hok : P.Ok) 
       | skip
     all_goals have hno' : ps i ≠ .out := fun h ↦ hno t ht (by rw [hph', h])
     · rw [hti] at hd hmv hm hb
-      exact inv_sd hL hC hok hcls hthr hbT hph hbody hown hpr hi hno' ht ⟨hbj, .inl ⟨hd, hm, hb⟩⟩ hmv hli hlj
+      exact inv_sd hL hC hok hcls hthr hbT hph hbody hown hpr hi hno' ht ⟨hbj, .inl ⟨hd, hm, hb⟩⟩ hmv hlc hli hlj
         fun _ _ ↦ step_tb hs
     · have hv : S.view A i = S.mem := by simp [Sys.view, hb0, Arch.view]
       rw [hti, ← hv] at hmv
-      exact inv_sd hL hC hok hcls hthr hbT hph hbody hown hpr hi hno' ht ⟨hbj, .inr ⟨hb0, hm, hb⟩⟩ hmv hli hlj
+      exact inv_sd hL hC hok hcls hthr hbT hph hbody hown hpr hi hno' ht ⟨hbj, .inr ⟨hb0, hm, hb⟩⟩ hmv hlc hli hlj
         fun _ _ ↦ step_tb hs
+
+/-- **Every move from a state of the invariant keeps the library's state in `Lc`** (`Claims.keep`): a thread there is
+at a phase, and none at a phase spawns. -/
+theorem lc_move (hC : Claims A R C P V Prog Post Lc) (hcls : Classified A R C P) {S S' : Sys L M B G} {i : Nat}
+    (hI : Inv A R C P V Prog Post S) (hlc : Lc S.lib) (h : Step A i S S' ∨ Flush A i S S') : Lc S'.lib := by
+  rcases h with hs | hf
+  · obtain ⟨ls, ps, jc, hthr, -, hph, -⟩ := hI
+    obtain ⟨t, ht⟩ := step_thr hs
+    have hti := hthr i
+    rw [ht] at hti
+    have hi : i < P.T := Classical.byContradiction fun h ↦ by simp [h] at hti
+    simp only [Option.map_some, hi, ↓reduceIte, Option.some.injEq] at hti
+    have hp : C.ph t.st = some (ps i) := by rw [hti]; exact (hph i hi).1
+    cases hs with
+    | exec ht' _ _ _ _ _ hmv _ => rw [ht] at ht'; cases ht'; exact hC.keep _ _ _ _ _ _ _ _ hp hmv hlc
+    | execD ht' _ _ _ _ _ hmv _ => rw [ht] at ht'; cases ht'; exact hC.keep _ _ _ _ _ _ _ _ hp hmv hlc
+    | sleep => exact hlc
+    | wake W R ht' _ _ _ hmv _ _ _ _ => rw [ht] at ht'; cases ht'; exact hC.keep _ _ _ _ _ _ _ _ hp hmv hlc
+    | spurious => exact hlc
+    | resume ht' _ _ hmv _ => rw [ht] at ht'; cases ht'; exact hC.keep _ _ _ _ _ _ _ _ hp hmv hlc
+    | spawn j ht' _ _ _ hsp => rw [ht] at ht'; cases ht'; exact absurd (hcls.spawn _ _ _ _ _ _ _ _ hsp) (by rw [hp]; simp)
+  · rw [(flush_shape hf).2.1]; exact hlc
 
 end ProverAsm.Threads.Inv.Gen

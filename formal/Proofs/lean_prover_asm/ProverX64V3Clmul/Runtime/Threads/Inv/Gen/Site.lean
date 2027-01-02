@@ -251,19 +251,22 @@ structure Classified : Prop where
   nowPv : ∀ s g e x tb, C.ph s ≠ none → A.now s g e = true → R.Names e x → ¬ C.pv tb x
   td : ∀ tb g s m g' l es p, C.ph s = some p → Moves A tb g (s, m) g' (l, es) → TD R (C.pv tb) es
 
-/-- **The claims' sequential facts**, for the state `V` thread 0 published: `Prog c tb` (the claimer's thread
-pointer `tb`) is stable off the claim's bytes and the claimer's private bytes, started by the claim's first step
-from a view agreeing with `V`, kept by the claim's steps, and at its end gives `Post c`, itself stable off the
-claim's bytes. -/
-structure Claims (V : M) (Prog : Nat → BitVec 64 → L → M → Prop) (Post : Nat → M → Prop) : Prop where
+/-- **The claims' sequential facts**, for the state `V` thread 0 published and the library's states `Lc` in which the
+claims' calls hold (kept by every move of a thread at a phase: `keep`): `Prog c tb` (the claimer's thread pointer
+`tb`) is stable off the claim's bytes and the claimer's private bytes, started by the claim's first step from a view
+agreeing with `V`, kept by the claim's steps, and at its end gives `Post c`, itself stable off the claim's bytes; the
+three from a library's state in `Lc`. -/
+structure Claims (V : M) (Prog : Nat → BitVec 64 → L → M → Prop) (Post : Nat → M → Prop) (Lc : G → Prop) :
+    Prop where
   frame : ∀ c tb l m m', Prog c tb l m → Agree R (P.Xc c) m m' → Agree R (C.pv tb) m m' → Prog c tb l m'
   postFrame : ∀ c m m', Post c m → Agree R (P.Xc c) m m' → Post c m'
+  keep : ∀ tb g s m g' l es p, C.ph s = some p → Moves A tb g (s, m) g' (l, es) → Lc g → Lc g'
   start : ∀ c tb g s m g' l es, P.Cl c → C.ph s = some (.got c) → Moves A tb g (s, m) g' (l, es) →
-    C.ph l = some (.claim c) → Agree R (P.Xc c) m V → Prog c tb l (A.view m es)
+    C.ph l = some (.claim c) → Agree R (P.Xc c) m V → Lc g → Prog c tb l (A.view m es)
   step : ∀ c tb g s m g' l es, Prog c tb s m → C.ph s = some (.claim c) → Moves A tb g (s, m) g' (l, es) →
-    C.ph l = some (.claim c) → Prog c tb l (A.view m es)
+    C.ph l = some (.claim c) → Lc g → Prog c tb l (A.view m es)
   done : ∀ c tb g s m g' l es, Prog c tb s m → C.ph s = some (.claim c) → Moves A tb g (s, m) g' (l, es) →
-    C.ph l ≠ some (.claim c) → Post c (A.view m es)
+    C.ph l ≠ some (.claim c) → Lc g → Post c (A.view m es)
 
 end
 

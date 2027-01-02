@@ -197,36 +197,18 @@ theorem step_lib {L M B G' : Type} {A' : Arch L M B G'} {S S' : Sys L M B G'} {i
   | spawn j ht' _ _ _ hs => rw [ht] at ht'; cases ht'; exact .inr (.inr ⟨_, _, _, _, hs⟩)
 
 variable (lib Call Spawn C) in
-/-- **What `LibOff` asks of the instance**: a set `Lg` of the library's states, kept by every move of a thread at a
-phase, at which a step of a thread at a phase off the library touches no byte the library owns. -/
+/-- **What `LibOff` asks of the instance**: at a library's state of `Lg` (the claims' set, `Gen.Claims.keep` keeps
+it along the invariant's states), a step of a thread at a phase off the library touches no byte the library owns. -/
 structure LibFacts (Lg : G → Prop) : Prop where
-  move : ∀ (tb : BitVec 64) (g : G) (s : MachineState) (m : DataMem) (g' : G) (l : MachineState) (es : List Ent)
-    (p : Gen.Ph), C.ph s = some p → Moves A tb g (s, m) g' (l, es) → Lg g → Lg g'
   off : ∀ (g : G) (s : MachineState) (m : DataMem) (p : Gen.Ph), Lg g → C.ph s = some p → ¬ lib s.pc →
     stepS Host.exe (view s m) fun _ rs ws ↦ ∀ sp ∈ rs ++ ws, ∀ a ∈ addrs sp, ¬ Call.own g a
 
-/-- **The library's state stays in `Lg`** along the run while its states are the invariant's. -/
-theorem lg_run (hcls : Gen.Classified A x64Rd C P) {Lg : G → Prop} (hLF : LibFacts lib Call Spawn C Lg)
-    {r : Run A} {k : Nat} (hiv : ∀ m ≤ k, Iv (r.s m)) (h0 : Lg (r.s 0).lib) : ∀ m ≤ k, Lg (r.s m).lib
-  | 0, _ => h0
-  | m + 1, hm => by
-    have ih := lg_run hcls hLF hiv h0 m (by omega)
-    rcases r.next m with hs | hf | ⟨-, -, he⟩
-    · obtain ⟨t, ht⟩ := Gen.step_thr hs
-      obtain ⟨-, -, p, hp⟩ := inv_thr (hiv m (by omega)) ht
-      rcases step_lib hs ht with he | ⟨m', g, l, es, hmv, he⟩ | ⟨g, l, m', o, hsp⟩
-      · rw [he]; exact ih
-      · rw [he]; exact hLF.move _ _ _ _ _ _ _ p hp hmv ih
-      · exact absurd (hcls.spawn _ _ _ _ _ _ _ _ hsp) (by rw [hp]; simp)
-    · rw [(Gen.flush_shape hf).2.1]; exact ih
-    · rw [he]; exact ih
-
-/-- **`LibOff`'s clause at each move while the states are the invariant's.** -/
-theorem libOffAt_upto (hcls : Gen.Classified A x64Rd C P) {Lg : G → Prop} (hLF : LibFacts lib Call Spawn C Lg)
-    {r : Run A} {i k : Nat} (hiv : ∀ m ≤ k, Iv (r.s m)) (h0 : Lg (r.s 0).lib) : Pool.LibOffAt lib Call Spawn r i k := by
+/-- **`LibOff`'s clause at a move from a state of the invariant** whose library's state is in `Lg`. -/
+theorem libOffAt_of {Lg : G → Prop} (hLF : LibFacts lib Call C Lg) {r : Run A} {i k : Nat} (hI : Iv (r.s k))
+    (hlg : Lg (r.s k).lib) : Pool.LibOffAt lib Call Spawn r i k := by
   intro t _ _ ht hnl
-  obtain ⟨-, -, p, hp⟩ := inv_thr (hiv k le_rfl) ht
-  exact hLF.off _ _ _ p (lg_run hcls hLF hiv h0 k le_rfl) hp hnl
+  obtain ⟨-, -, p, hp⟩ := inv_thr hI ht
+  exact hLF.off _ _ _ p hlg hp hnl
 
 end
 

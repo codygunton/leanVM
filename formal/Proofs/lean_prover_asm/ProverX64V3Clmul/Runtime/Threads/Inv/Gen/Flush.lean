@@ -15,7 +15,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → BitVec 64 → L → M → Prop} {Post : Nat → M → Prop}
+  {Prog : Nat → BitVec 64 → L → M → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
 
 /-- **A flush's data**: the bytes `N` the landed entry names (none if an empty group went). -/
 theorem flush_data (hL : Laws A R) {S S' : Sys L M B G} {i : Nat} (h : Flush A i S S')
@@ -59,7 +59,7 @@ theorem flush_data (hL : Laws A R) {S S' : Sys L M B G} {i : Nat} (h : Flush A i
 theorem td_sub {X : BitVec 64 → Prop} {g g' : List B} (h : TD R X g) (hs : g'.Sublist g) : TD R X g' := h.sublist hs
 
 /-- **After the publication, a flush keeps `Pub`.** -/
-theorem pub_flush (hL : Laws A R) (hC : Claims A R C P V Prog Post) (hok : P.Ok) {S S' : Sys L M B G}
+theorem pub_flush (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc) (hok : P.Ok) {S S' : Sys L M B G}
     {ps : Nat → Ph} {ls : Nat → L} {jc : Nat → Nat} (hP : Pub A R C P V Prog Post S ps ls jc) {i : Nat}
     (hi : i < P.T) (h : Flush A i S S')
     (hpv : ∀ k < P.T, tbOf S' k = tbOf S k ∧ Agree R (C.pv (tbOf S k)) (S'.view A k) (S.view A k)) :
@@ -118,7 +118,7 @@ namespace ProverAsm.Threads.Inv.Gen
 open ProverAsm.Threads
 
 variable {L M B G : Type} {A : Arch L M B G} {R : Rd M B} {C : Cls L} {P : Site} {V : M}
-  {Prog : Nat → BitVec 64 → L → M → Prop} {Post : Nat → M → Prop}
+  {Prog : Nat → BitVec 64 → L → M → Prop} {Post : Nat → M → Prop} {Lc : G → Prop}
 
 theorem flat_sub_group {g1 g2 : List B} {e : B} (b a : List (List B)) :
     ∀ x ∈ (b ++ (g1 ++ g2) :: a).flatten, x ∈ (b ++ (g1 ++ e :: g2) :: a).flatten := by
