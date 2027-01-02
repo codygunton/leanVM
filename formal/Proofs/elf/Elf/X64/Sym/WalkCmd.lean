@@ -1,6 +1,7 @@
 module
 
 public import Elf.X64.Sym.Walk
+public meta import Elf.Heavy
 public meta import Lean.Elab.Command
 public meta import Std.Data.HashMap
 public meta import Elf.X64.Sym.Walk
@@ -9,17 +10,21 @@ public meta import Elf.X64.Sym.Walk
 # `sym_walk`
 
 `sym_walk name := run code jumps cuts i S` runs the walk (compiled code, an untrusted oracle) and
-adds the theorem `name : run code jumps cuts i S = some leaves`, the leaves literal, checked by the
-kernel alone (`Eq.refl`, as `sym_part`). Each distinct state of the leaves is a definition,
-`name.S0`, `name.S1`, ..., so that goals stay short and leaves with one state share the facts a
-proof derives from it.
+adds the theorem `name : run code jumps cuts i S = some leaves`, the leaves literal. The mode of the
+heavy checks (`proverAsm.kernelChecks`, `Elf.Heavy`) proves it, as `sym_part`'s: in kernel mode by
+`Eq.refl`, which the kernel alone checks; in development mode by native evaluation of
+`decide (run code jumps cuts i S = some leaves)` (`Elf.nativeDecideProof`), which does not trust the
+command's own evaluation nor its conversion of the value to a term. Each distinct state of the
+leaves is a definition, `name.S0`, `name.S1`, ..., so that goals stay short and leaves with one
+state share the facts a proof derives from it.
 
 `sym_walk_shared` is `sym_walk` for walks whose values share their subterms (a field product's
 Karatsuba terms and reduction reuse each partial product): each state's term is built once per
 distinct subterm, by the address of the value the compiled walk computed, so the definition
 `name.Sj` has the size of the value's graph, not of its tree. The memo reads addresses, so its
 builder is `unsafe` behind `implemented_by`; it only shapes the term, which the kernel checks by
-`Eq.refl` as `sym_walk`'s. The states are not compiled: no compiled check reads them.
+`Eq.refl` in both modes: a compiled equality compares values as trees, not as graphs. The states
+are not compiled: no compiled check reads them.
 -/
 
 namespace NativeRustcX64.Sym
@@ -37,8 +42,9 @@ public meta def describeLeaves (lv : List Leaf) : String :=
     | .out l => s!"out to {l}"
     | .stuck i => s!"stuck at {i}")
 
-/-- Adds the theorem `name : t = some leaves`, `t` the term `src`, checked by the kernel, each
-distinct state of the leaves a definition `name.S0`, `name.S1`, ... -/
+/-- Adds the theorem `name : t = some leaves`, `t` the term `src`, proved in the mode of the heavy
+checks (`Elf.heavyEqProof`), each distinct state of the leaves a definition `name.S0`, `name.S1`,
+... -/
 public meta def addWalkThm (name : Name) (src : String) (v : Option (List Leaf)) :
     CommandElabM Unit := do
   let declName := (← getCurrNamespace) ++ name
@@ -63,15 +69,16 @@ public meta def addWalkThm (name : Name) (src : String) (v : Option (List Leaf))
     let rhs := mkApp2 (mkConst ``Option.some [0]) (mkApp (mkConst ``List [0]) (mkConst ``Leaf))
       (← mkListLit (mkConst ``Leaf) (lv.map leaf))
     let type ← mkEq lhs rhs
-    let value ← mkEqRefl rhs
     let t0 ← IO.monoMsNow
+    let value ← Elf.heavyEqProof declName lhs rhs
     addDecl (.thmDecl { name := declName, levelParams := [], type, value })
     let t1 ← IO.monoMsNow
-    logInfo m!"sym_walk {declName}: {describeLeaves lv}; {states.size} states; kernel check {t1 - t0} ms"
+    logInfo m!"sym_walk {declName}: {describeLeaves lv}; {states.size} states; \
+      {← Elf.heavyMode} check {t1 - t0} ms"
 
 /-- `sym_walk name := t`, `t : Option (List Leaf)` (typically `run code jumps cuts i S`): the
 theorem `name : t = r`, `r` the literal leaves, their states the definitions `name.S0`,
-`name.S1`, ..., checked by the kernel. -/
+`name.S1`, ..., proved in the mode of the heavy checks. -/
 syntax (name := symWalk) "sym_walk " ident " := " term : command
 
 macro_rules

@@ -1,6 +1,7 @@
 module
 
 public import Elf.Arm.Sym.Exec
+public meta import Elf.Heavy
 public meta import Lean.Elab.Command
 public meta import Elf.Arm.Sym.Exec
 
@@ -9,16 +10,18 @@ public meta import Elf.Arm.Sym.Exec
 
 `sym_block name := exec ds S` runs the executor (compiled code, an untrusted oracle) on the block
 `ds` from `S` and adds the theorem `name : exec ds S = r` with `r` the result as a literal
-(`some (S', x)`, with `S'` explicit), checked by the kernel alone: its proof is `Eq.refl r`, the
-kernel evaluating `exec ds S` to `r`. It reports the kernel's time.
+(`some (S', x)`, with `S'` explicit), proved in the mode of the heavy checks
+(`proverAsm.kernelChecks`, `Elf.Heavy`): in kernel mode by `Eq.refl r`, the kernel evaluating
+`exec ds S` to `r`; in development mode by native evaluation of `decide (exec ds S = r)`
+(`Elf.nativeDecideProof`). It reports the check's time.
 -/
 
 namespace NativeRustcArm.Sym
 
 open Lean Elab Command Meta
 
-/-- Adds the theorem `name : t = toExpr v`, `t` the term `src`, proved by `Eq.refl` and checked
-by the kernel. -/
+/-- Adds the theorem `name : t = toExpr v`, `t` the term `src`, proved in the mode of the heavy
+checks (`Elf.heavyEqProof`). -/
 public meta def addBlockThm (name : Name) (src : String) (v : Option (SState × Exit)) :
     CommandElabM Unit := do
   let stx ← match Parser.runParserCategory (← getEnv) `term src with
@@ -31,8 +34,8 @@ public meta def addBlockThm (name : Name) (src : String) (v : Option (SState × 
     let lhs ← instantiateMVars (← Term.elabTermAndSynthesize stx ty)
     let rhs := toExpr v
     let type ← mkEq lhs rhs
-    let value ← mkEqRefl rhs
     let t0 ← IO.monoMsNow
+    let value ← Elf.heavyEqProof declName lhs rhs
     addDecl (.thmDecl { name := declName, levelParams := [], type, value })
     let t1 ← IO.monoMsNow
     let res := match v with
@@ -42,10 +45,10 @@ public meta def addBlockThm (name : Name) (src : String) (v : Option (SState × 
       | some (_, .call l) => s!"calls {l}"
       | some (_, .ret) => "returns"
       | none => "fails"
-    logInfo m!"sym_block {declName}: {res}; kernel check {t1 - t0} ms"
+    logInfo m!"sym_block {declName}: {res}; {← Elf.heavyMode} check {t1 - t0} ms"
 
 /-- `sym_block name := t`, `t : Option (SState × Exit)` (typically `exec ds S`): the theorem
-`name : t = r`, `r` the literal value of `t`, checked by the kernel. -/
+`name : t = r`, `r` the literal value of `t`, proved in the mode of the heavy checks. -/
 syntax (name := symBlock) "sym_block " ident " := " term : command
 
 macro_rules

@@ -79,6 +79,8 @@ import tomllib
 from pathlib import Path
 
 GB = 1 << 30
+# A module's anonymous memory above this is named after the build: the rule is a module within 8 GB.
+MODULE_GB = 8
 MB = 1 << 20
 DEFAULT_NEED = 2 * GB  # an unknown module's anonymous memory
 DEFAULT_WALL = 5.0  # an unknown module's time, for the priorities
@@ -902,6 +904,10 @@ def main() -> None:
         f"{100 * (busy1 - ticks[0]) / max(all1 - ticks[1], 1):.0f}% busy; peak memory: {scheduler.peak_committed / GB:.1f} GB "
         f"committed, {scheduler.peak_anon / GB:.1f} GB anonymous in the modules, {scheduler.peak_used / GB:.1f} GB used on the machine"
         + (f", {int(peak.read_text()) / GB:.1f} GB in the scope" if peak else ""))
+    big = sorted(((a, m) for m, (_, _, _, a, _) in scheduler.measured.items() if a > MODULE_GB * 1024), reverse=True)
+    if big:
+        log(f"over {MODULE_GB} GB of their own memory (split them, see formal/AGENTS.md): "
+            + ", ".join(f"{m} {a / 1024:.1f} GB" for a, m in big))
     if scheduler.killed:
         log(f"killed or stopped, and run again: {', '.join(scheduler.killed)}")
     if scheduler.counter_error:
