@@ -16,7 +16,7 @@ open ProverX64V3Clmul.Shim.ProveJoin.BusTables
 
 @[expose] public section
 
-def outCuts : List Nat := [5618, 5622, 5628, 5701]
+def outCuts : List Nat := [5613, 5618, 5622, 5628, 5701]
 
 abbrev rustAllocL : Label := "_RNvCs5fGHjzWXRav_7___rustc12___rust_alloc"
 abbrev weightsL : Label := "_RNvNtCs2L9M1WNSt1a_8verifier6keccak10weights_of"
@@ -30,10 +30,11 @@ abbrev cPt : Cut2 := tm 5585 5611 [(.rbx, .ptr 1 0)] [fw 1352 (.var 20), fw 1360
 abbrev ptR : List (Reg64 × Sym) := [(.r15, .var 20), (.r12, .var 23), (.rbp, .var 22)]
 abbrev ePt : List Exp := [here 5622 [(isZ (.var 22), true)] ptR [fw 136 (.lit 8)] [(136, 144)],
   into rustAllocL 5611 [(isZ (.var 22), false)] (ptR ++ [(.r14, .var 21), (.rbx, by24 (.var 22)), (.rdi, by24 (.var 22)), (.rsi, .lit 8)]) [] [(136, 144)]]
-/-- The point's new buffer. -/
-abbrev cPtN : Cut2 := tm 5611 5618 (ptR ++ [(.rax, .var 18), (.r14, .var 21), (.rbx, .var 24)]) [⟨1, 0, 8, .label "memcpy"⟩] [(25, 8)] [1] [(gotLabel "memcpy", 1)]
-abbrev ePtN : List Exp := [into handleL 7945 [(isZ (.var 18), true)] [(.rdi, .lit 8)] [] [(136, 144)],
-  into "memcpy" 5618 [(isZ (.var 18), false)] (ptR ++ [(.rdi, .var 18), (.rsi, .var 21), (.rdx, .var 24)]) [fw 136 (.var 18)] [(136, 144)]]
+/-- The point's new buffer: null, or the copy. -/
+abbrev cPtN : Cut2 := tm 5611 7945 (ptR ++ [(.rax, .var 18), (.r14, .var 21), (.rbx, .var 24)]) []
+abbrev ePtN : List Exp := [into handleL 7945 [(isZ (.var 18), true)] [(.rdi, .lit 8)] [] [], here 5613 [(isZ (.var 18), false)] (ptR ++ [(.rax, .var 18), (.r14, .var 21), (.rbx, .var 24)]) [] []]
+abbrev cPtM : Cut2 := tm 5613 5618 (ptR ++ [(.rax, .var 18), (.r14, .var 21), (.rbx, .var 24)]) [⟨1, 0, 8, .label "memcpy"⟩] [(25, 8)] [1] [(gotLabel "memcpy", 1)]
+abbrev ePtM : List Exp := [into "memcpy" 5618 [] (ptR ++ [(.rdi, .var 18), (.rsi, .var 21), (.rdx, .var 24)]) [fw 136 (.var 18)] [(136, 144)]]
 abbrev cPtJ : Cut2 := tm 5618 0 ptR []
 abbrev ePtJ : List Exp := [here 5622 [] ptR [] []]
 /-- A block for 36 weights. -/

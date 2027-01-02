@@ -18,6 +18,7 @@ public section
 
 theorem okPt : walkOkJ jumps outCuts cPt ePt = true := by decide +kernel
 theorem okPtN : walkOkJ jumps outCuts cPtN ePtN = true := by decide +kernel
+theorem okPtM : walkOkJ jumps outCuts cPtM ePtM = true := by decide +kernel
 theorem okPtJ : walkOkJ jumps outCuts cPtJ ePtJ = true := by decide +kernel
 theorem okW36 : walkOkJ jumps outCuts cW36 eW36 = true := by decide +kernel
 theorem okW36N : walkOkJ jumps outCuts cW36N eW36N = true := by decide +kernel
