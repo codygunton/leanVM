@@ -87,6 +87,37 @@ theorem job_end {off : Nat} {tbs : Nat → BitVec 64} {job : Job} {l : Nat → B
     · exact hs hx
     · exact hn (hw c q (hco c hc) hx)
 
+omit [LocalArea] in
+/-- **What the pool's contract leaves of a job with slots**, as a job's end at a site: `Ends` from the slots after the workers' claims, the facts of all claims, and the blocks that the claims kept, which are
+live, lie in memory that the runtime could hand out at the start, are no scratch's line, and no two claims keep one. -/
+theorem slot_end {off : Nat} {tbs : Nat → BitVec 64} {job : Job} {l : Nat → BitVec 64 × Nat} {slot priv : BitVec 64 → Prop} {stop : MachineState → Prop} {m : MachineData} {K : Slots}
+    {w : Claim → BitVec 64 → Prop} {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {Wr : BitVec 64 → Prop} {Ends : DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop} {γ : Ghost} {d : DataMem} (hoff : sc.off = off) (htbs : sc.tbs = tbs)
+    (hwp : BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + BitVec.ofNat 64 poolWorkers) 8) = wp)
+    (h : SlotReal (dispOf rt Sd T tbs off job cell σ l 0 m slot priv stop (fun _ ↦ 0) m.dmem) False False K w Q γ d) (hw : ∀ c q, ClaimOf T job.tasks c → w c q → Wr q)
+    (hQ : ∀ (cs : List Claim) (gs : Claim → List (BitVec 64 × Nat)) l', Tiles T 0 job.tasks cs → (∀ c ∈ cs, ClaimOf T job.tasks c ∧ Q c (gs c) d ∧ ∀ b ∈ gs c, b ∈ γ.rt.live ∧ ∀ i < T, b ∉ lineTok (l' i)) → (∀ c ∈ cs, ∀ c' ∈ cs, c ≠ c' → ∀ b ∈ gs c, b ∉ gs c') →
+      (∀ i < T, K.I i (cs.filter (·.worker == i)) d ∧ ∀ b ∈ K.H i d, (∃ c ∈ cs, c.worker = i ∧ b ∈ gs c) ∧ b ∈ γ.rt.live ∧ ∀ q, InRange b.1 b.2 q → RtMem σ T l m.dmem q) → Ends d γ.rt l') :
+    (∃ σ' l', JobEnd rt T wp sc Sd l σ Wr (fun _ d σ1 l1 ↦ Ends d σ1 l1) m d σ' l') ∧ Woken T wp σ.thr m.dmem d ∧ (WorkerIdsSet T wp sc.tbs m.dmem → WorkerIdsSet T wp sc.tbs d) := by
+  subst hwp hoff htbs
+  obtain ⟨cs0, gs0, h0, hsl, ⟨cs, gs, l', ht, hq, hap, hU, hst, -, hhole, hkept, -, hso⟩, hwk, hid⟩ := h
+  obtain ⟨-, hl2⟩ := hU id
+  have hco : ∀ c ∈ cs, ClaimOf T job.tasks c := ht.claimOf
+  obtain rfl := ht.eq_of_subset h0 fun c hc ↦ (hq c hc).1.2.1
+  refine ⟨⟨γ.rt, l', hst, hhole, hkept, fun q hq' hn ↦ ?_, hQ cs gs l' ht (fun c hc ↦ ⟨hco c hc, (hq c hc).1.1, fun b hb ↦ ⟨((hq c hc).2 b hb).1, ((hq c hc).2 b hb).2.1⟩⟩) hap fun i hi ↦ ⟨(hsl i hi).1, fun b hb ↦ ?_⟩⟩, hwk, hid⟩
+  · by_cases hs : ∃ w < T, InRange (scratchCell (sc.tbs w) sc.off) scratchCellBytes q
+    · obtain ⟨w, hw, hs⟩ := hs
+      exact hl2 w hw q hs
+    · refine hso q ?_
+      rintro ((hx | hx | hx | hx) | hx | hx | ⟨c, hc, hx⟩)
+      · exact hq' (.inl hx)
+      · exact hq' (.inr (.inl (.inl hx)))
+      · exact hq' (.inr (.inl (.inr hx)))
+      · exact hq' (.inr (.inr (.inl hx)))
+      · exact hq' (.inr (.inr (.inr hx)))
+      · exact hs hx
+      · exact hn (hw c q (hco c hc) hx)
+  · obtain ⟨⟨c, hc, hcw, hb'⟩, h2, h3⟩ := (hsl i hi).2 b hb
+    exact ⟨⟨c, hc, hcw, (hq c hc).1.2.2 ▸ hb'⟩, h2, h3⟩
+
 omit [LocalArea] [Kraken.Labels] in
 /-- A task is one of a claim of the tiling. -/
 theorem tiles_task {t : Nat} : ∀ {a n : Nat} {cs : List Claim}, Tiles T a n cs → a ≤ t → t < n → ∃ c ∈ cs, c.start ≤ t ∧ t < c.stop
@@ -152,6 +183,22 @@ theorem disp_stay (H : HomeC c) (h : KeptC c (depth c.m0) σ' lines own (clr (it
       exact h.own_rw H hb hin hq
     · exact H.stk_blocks (fst q hx) (inl_reg hq)
 
+/-- **The same where the claims kept blocks**: the thread may hold them then. -/
+theorem disp_more (H : HomeC c) (h : KeptC c (depth c.m0) σ' lines own (clr (itOf c) s)) (hi : (s.dmem.get? (itOf c)).isSome) (V : SiteHome c.S c.σ c.T c.pool c.wp c.tb c.cell c.sc c.a.ps.proofBlock (ownWrites c) c.m0 C.vt)
+    (hC : C.Ok) (hT : 2 ≤ c.T) (hS : Sd + drainFrame + 8 + depth c.m0 ≤ c.S) (hN : C.N = 3840) {J : BitVec 64 → Prop} {End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop} {Wr : BitVec 64 → Prop}
+    (E : SiteTo C k c.rt c.T c.pool c.wp c.cell { c.sc with lines := lines } (gf c.m0 0) Sd lines σ' J End Wr s σ1 l1 st) (hW : ∀ q, Wr q → InRegions own q) {own' : List (BitVec 64 × Nat)}
+    (how : ∀ b ∈ own', b ∈ own ∨ b ∈ σ1.live ∧ (∀ q, InRange b.1 b.2 q → RtMem σ' c.T lines (clr (itOf c) s).dmem q) ∧ b ∉ ({ c.sc with lines := l1 } : Scratches).blocks c.T) (hn : own'.Nodup) :
+    KeptC c (depth c.m0) σ1 l1 own' (clr (itOf c) st.data) := by
+  have eB : LocalArea.bytes = 3840 := rfl
+  have tk := taskStep_clr hi
+  have hrt : ¬ RtMem σ' c.T lines s.dmem (itOf c) := fun hx ↦ h.task_rt H (hx.imp_right (.imp_left fun hx ↦ absurd hx (not_none_of_some hi)))
+  have i1 : (st.data.dmem.get? (itOf c)).isSome := E.kept _ hrt hi
+  have hu : TaskStep (itOf c) st.data (clr (itOf c) st.data) := ⟨fun q hq ↦ clr_off hq, fun q hq ↦ by rwa [clr_some i1]⟩
+  have hz : ProverAsm.Runtime.WordAt (clr (itOf c) st.data).dmem (itOf c) 1 0 := ProverX64V3Clmul.Runtime.wordAt_zero_iff.mpr fun j hj ↦ by
+    obtain rfl : j = 0 := by omega
+    rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero, clr_self]
+  exact (h.site_more H V hC hT hS (hN.trans eB.symm) tk E hu hz rfl E.df (fun q hq ↦ .inr (.inr (hW q hq))) how hn).1
+
 end
 
 end
@@ -159,5 +206,7 @@ end
 #guard_axioms own_free
 #guard_axioms job_end
 #guard_axioms disp_stay
+#guard_axioms disp_more
+#guard_axioms slot_end
 
 end ProverAsm.Bus.X64.Table.Prove

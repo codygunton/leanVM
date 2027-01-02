@@ -187,14 +187,15 @@ variable [LocalArea] [Host] {k : Nat} {rt : Runtime} {S Sd : Nat} {σ σ' σ1 : 
 
 local notation "it" => tb + addrOf inTaskDtpoffLabel
 
-/-- **The cut after a dispatch.** `m` is the cut before the store that sets `IN_TASK`, `s` the state at the site's start, `st` the site's end and `u` the state after the clear. The claims write bytes of the
+/-- **The cut after a dispatch whose claims may keep blocks**: the body holds `own'` then, blocks that it held and blocks that the claims left. `m` is the cut before the store that sets `IN_TASK`, `s` the state at the site's start, `st` the site's end and `u` the state after the clear. The claims write bytes of the
 body's own memory (`Wr`). -/
-theorem _root_.ProverAsm.Contract.Prove.Cut.BodyKept.site (H : Home rt S σ T pool wp tb cell sc blocks rw W m0)
+theorem _root_.ProverAsm.Contract.Prove.Cut.BodyKept.site_more (H : Home rt S σ T pool wp tb cell sc blocks rw W m0)
     (h : KeptAt rt S σ T pool wp tb cell sc (depth m0) blocks W m0 σ' lines' own m) (V : SiteHome S σ T pool wp tb cell sc blocks rw m0 C.vt) (hC : C.Ok) (hT : 2 ≤ T)
     (hS : Sd + drainFrame + 8 + depth m0 ≤ S) (hN : C.N = LocalArea.bytes) (hs : TaskStep it m s) {J : BitVec 64 → Prop} {End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop}
     {Wr : BitVec 64 → Prop} (E : SiteTo C k rt T pool wp cell { sc with lines := lines' } (gf m0 0) Sd lines' σ' J End Wr s σ1 l1 st) (hu : TaskStep it st.data u) (h0 : WordAt u.dmem it 1 0)
-    (hsp : rspOf u = rspOf st.data) (hdf : u.df = false) (hW : ∀ q, Wr q → Mine S rw own m0 q) :
-    KeptAt rt S σ T pool wp tb cell sc (depth m0) blocks W m0 σ1 l1 own u ∧
+    (hsp : rspOf u = rspOf st.data) (hdf : u.df = false) (hW : ∀ q, Wr q → Mine S rw own m0 q) {own' : List (BitVec 64 × Nat)}
+    (how : ∀ b ∈ own', b ∈ own ∨ b ∈ σ1.live ∧ (∀ q, InRange b.1 b.2 q → RtMem σ' T lines' m.dmem q) ∧ b ∉ ({ sc with lines := l1 } : Scratches).blocks T) (hn : own'.Nodup) :
+    KeptAt rt S σ T pool wp tb cell sc (depth m0) blocks W m0 σ1 l1 own' u ∧
       SameOutside m.dmem u.dmem fun q ↦ DispatchMem (Sd + drainFrame + 8) σ' pool wp T { sc with lines := lines' } m q ∨ Wr q ∨ FrW C (gf m0 0) q := by
   have h1 := H.rsp
   have h3 := H.depth
@@ -260,7 +261,7 @@ theorem _root_.ProverAsm.Contract.Prove.Cut.BodyKept.site (H : Home rt S σ T po
         · exact .inr (.inr (.inl hx))
         · exact .inr (.inr (.inr (.inr (.inl ⟨i, hi, .inr hx⟩))))
   refine ⟨h.dispatch (old := []) H (by omega) (by omega) hmu (fun q hn hq ↦ hu.kept q (E.kept q (fun hx ↦ hn (.inl (rts q hx))) (hs.kept q hq))) (fun _ hb ↦ nomatch hb) hmem
-    (fun q hq ↦ hq.elim (hW q) fun hx ↦ ?_) (by rw [hsp, E.rsp, H.gf0]) hdf ?_ (fun b hb ↦ .inl ⟨hb, List.not_mem_nil⟩) (own_nodup h), hmem⟩
+    (fun q hq ↦ hq.elim (hW q) fun hx ↦ ?_) (by rw [hsp, E.rsp, H.gf0]) hdf ?_ (fun b hb ↦ (how b hb).imp (fun hb ↦ ⟨hb, List.not_mem_nil⟩) fun hb ↦ ⟨hb.1, fun q hq ↦ .inl (hb.2.1 q hq), hb.2.2⟩) hn, hmem⟩
   · have hx := frW_frame hC hx
     rw [hN] at hx
     have hr := H.room
@@ -269,6 +270,17 @@ theorem _root_.ProverAsm.Contract.Prove.Cut.BodyKept.site (H : Home rt S σ T po
     have := (H.pushes (by omega)).mp hy
     omega
   · refine (HoleKept.of_sameOutside hs.same fun q hq ↦ hq ▸ t1).trans (E.hole.trans (HoleKept.of_sameOutside hu.same fun q hq ↦ hq ▸ t6))
+
+/-- **The cut after a dispatch.** `m` is the cut before the store that sets `IN_TASK`, `s` the state at the site's start, `st` the site's end and `u` the state after the clear. The claims write bytes of the
+body's own memory (`Wr`). -/
+theorem _root_.ProverAsm.Contract.Prove.Cut.BodyKept.site (H : Home rt S σ T pool wp tb cell sc blocks rw W m0)
+    (h : KeptAt rt S σ T pool wp tb cell sc (depth m0) blocks W m0 σ' lines' own m) (V : SiteHome S σ T pool wp tb cell sc blocks rw m0 C.vt) (hC : C.Ok) (hT : 2 ≤ T)
+    (hS : Sd + drainFrame + 8 + depth m0 ≤ S) (hN : C.N = LocalArea.bytes) (hs : TaskStep it m s) {J : BitVec 64 → Prop} {End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop}
+    {Wr : BitVec 64 → Prop} (E : SiteTo C k rt T pool wp cell { sc with lines := lines' } (gf m0 0) Sd lines' σ' J End Wr s σ1 l1 st) (hu : TaskStep it st.data u) (h0 : WordAt u.dmem it 1 0)
+    (hsp : rspOf u = rspOf st.data) (hdf : u.df = false) (hW : ∀ q, Wr q → Mine S rw own m0 q) :
+    KeptAt rt S σ T pool wp tb cell sc (depth m0) blocks W m0 σ1 l1 own u ∧
+      SameOutside m.dmem u.dmem fun q ↦ DispatchMem (Sd + drainFrame + 8) σ' pool wp T { sc with lines := lines' } m q ∨ Wr q ∨ FrW C (gf m0 0) q :=
+  h.site_more H V hC hT hS hN hs E hu h0 hsp hdf hW (fun _ hb ↦ .inl hb) (own_nodup h)
 
 end
 
