@@ -102,15 +102,13 @@ theorem HAt.again (h : HAt x k A new P g st) (hx : Ok x) (hp : Hp x new' st'.dat
     (hpc : st'.pc = Host.addrOf (k + B.i)) (hv : B.vregs = []) (hr : ∀ p ∈ B.regs, st'.data.regs.get64 p.1 = p.2.eval (B.envAt k g' st'.data))
     (hw : ∀ w ∈ B.words, w ∈ A.words ∧ (B.envAt k g' st'.data).base w.r = (A.envAt k g st.data).base w.r ∧ w.v.eval (B.envAt k g' st'.data) = w.v.eval (A.envAt k g st.data) ∧
       ∀ i < w.n, x.Fr ((A.envAt k g st.data).base w.r + BitVec.ofNat 64 (w.off + i)) ∨ x.Rd ((A.envAt k g st.data).base w.r + BitVec.ofNat 64 (w.off + i)))
-    (hl : ∀ p ∈ B.labels, p ∈ A.labels ∧ (B.envAt k g' st'.data).base p.2 = (A.envAt k g st.data).base p.2) (hlA : ∀ p ∈ A.labels, (A.envAt k g st.data).base p.2 = (Kraken.Labels.label! p.1).toBitVec) (ha : AliasOk k B g' st'.data)
+    (hl : ∀ p ∈ B.labels, (B.envAt k g' st'.data).base p.2 = (Kraken.Labels.label! p.1).toBitVec) (ha : AliasOk k B g' st'.data)
     (hP : P' g' st'.data) : HAt x k B new' P' g' st' := by
   have hf := h.at2.fixed
-  refine .start hx ⟨fun r ↦ (hg _ (by cases r <;> decide)).trans (hf.regs r), (hg 16 (by decide)).trans hf.ret, by rw [hg 17 (by decide)]; exact hf.base⟩ hp hR hpc hv hr (fun w hw' i hi ↦ ?_) (fun p hp' ↦ ?_) ha (fun q hq ↦ ?_) hP
+  refine .start hx ⟨fun r ↦ (hg _ (by cases r <;> decide)).trans (hf.regs r), (hg 16 (by decide)).trans hf.ret, by rw [hg 17 (by decide)]; exact hf.base⟩ hp hR hpc hv hr (fun w hw' i hi ↦ ?_) hl ha (fun q hq ↦ ?_) hP
   · obtain ⟨w1, w2, w3, w4⟩ := hw w hw'
     rw [w2, w3, hs _ (w4 i hi)]
     exact h.at2.m.known w w1 i hi
-  · obtain ⟨l1, l2⟩ := hl p hp'
-    rw [l2, hlA p l1]
   · have hq' : x.Fr q ∨ x.Rd q := Classical.byContradiction fun h ↦ hq (.inr h)
     refine (hs q hq').trans (h.at2.frame q fun hm ↦ ?_)
     rcases hm with hm | hm | hm | hm

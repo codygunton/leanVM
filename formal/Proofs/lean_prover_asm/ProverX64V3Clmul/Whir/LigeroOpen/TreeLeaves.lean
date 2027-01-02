@@ -18,7 +18,7 @@ set_option Elab.async false
 
 @[expose] public section
 
-sym_walk w242 := run code (jumpTable code) cutsT c242.i c242.S
+sym_walk w242 := run code jtT cutsT c242.i c242.S
 
 end
 

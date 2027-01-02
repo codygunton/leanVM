@@ -45,19 +45,22 @@ def c320 : Cut2 := L.cut 320 [] [] [] [(.rsp, .ptr 0 8), (.rax, .var 36), (.rbp,
 /-- The cuts at which these walks stop, and the places that no run comes to: `231`, `348`, `1052`, `1068`. -/
 def cutsT : List Nat := [231, 233, 242, 259, 269, 275, 295, 320, 348, 356, 1052, 1068]
 
-sym_walk w193 := run code (jumpTable code) cutsT c193.i c193.S
+/-- The targets of the jumps of this code. -/
+def jtT : List (Nat × Nat) := [(209, 1051), (217, 355), (220, 355), (230, 237), (236, 1298), (243, 1300), (248, 1067), (296, 274), (302, 307), (306, 355), (310, 327), (312, 347), (322, 353), (326, 1298), (329, 353), (335, 183), (340, 333), (341, 1277), (346, 1020), (1302, 232)]
 
-sym_walk w259 := run code (jumpTable code) cutsT c259.i c259.S
+sym_walk w193 := run code jtT cutsT c193.i c193.S
 
-sym_walk w233 := run code (jumpTable code) cutsT c233.i c233.S
+sym_walk w259 := run code jtT cutsT c259.i c259.S
 
-sym_walk w269 := run code (jumpTable code) cutsT c269.i c269.S
+sym_walk w233 := run code jtT cutsT c233.i c233.S
 
-sym_walk w275 := run code (jumpTable code) cutsT c275.i c275.S
+sym_walk w269 := run code jtT cutsT c269.i c269.S
 
-sym_walk w295 := run code (jumpTable code) cutsT c295.i c295.S
+sym_walk w275 := run code jtT cutsT c275.i c275.S
 
-sym_walk w320 := run code (jumpTable code) cutsT c320.i c320.S
+sym_walk w295 := run code jtT cutsT c295.i c295.S
+
+sym_walk w320 := run code jtT cutsT c320.i c320.S
 
 end
 
