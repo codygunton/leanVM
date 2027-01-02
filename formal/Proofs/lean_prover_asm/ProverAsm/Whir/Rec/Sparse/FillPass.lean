@@ -39,7 +39,7 @@ theorem winOf_lt {D : FillData} {u : Nat} (hu : u < 2 ^ D.dim) : D.winOf u < D.w
 theorem ok59 : site59.Ok := site59_ok
 
 /-- **The code around the dispatch.** -/
-theorem code59 [Kraken.Labels] {t : Nat} (h0 : 0 < t) (ht : t < 2 ^ 62) : JobCode site59 4949 5095 5102 5105 t fillLabel := by
+theorem code59 [Kraken.Labels] {t : Nat} (h0 : 0 < t) (ht : t < 2 ^ 62) : JobCode site59 4949 5095 5102 5105 t t fillLabel := by
   refine ⟨⟨jtS, cutsS, _, uS1, fun lf hl ↦ ?_⟩, ⟨jtS, cutsS, _, uC1, fun lf hl ↦ ?_⟩, fun i0 hi ↦ ?_⟩
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
     rcases hl with rfl | rfl | rfl
@@ -118,9 +118,9 @@ theorem first_pass (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : Rec
   have hw0 : 0 < D.wins := Nat.two_pow_pos _
   have hw62 : D.wins < 2 ^ 62 := Nat.lt_of_le_of_lt z1 (by decide)
   have hro := (ro_of hE hI).sub fillRo_sub
-  refine arm_job (C := site59) (own2 := own2) (stop := ClaimNull (fillCalls kf)) H hAr hp rfl (code59 hw0 hw62) ok59 rfl rfl (by decide) (by decide) rfl rfl rfl (siteRoF hE hI) hro hS hT0 hT (by omega) hd hlib hhole (claimNull_ok (fillCalls_exits kf)) hM.kept
+  refine arm_job (C := site59) (own2 := own2) (stop := ClaimNull (fillCalls kf)) H hAr hp rfl (code59 hw0 hw62) ok59 rfl (fun _ h ↦ h) (by decide) (by decide) rfl rfl rfl (siteRoF hE hI) hro hS hT0 hT (by omega) hd hlib hhole (claimNull_ok (fillCalls_exits kf)) hM.kept
     (fun hF L0 hf ↦ fill_body H hro hpf hsort hb hQ (fun _ h ↦ h) (by omega) hM.kept hh hfit src L0 hF hf) h2 (fun b hb q hq hv ↦ hoff b hb (congrArg Prod.fst (ProverAsm.Whir.Open.own_eq hM.kept (h2 b hb) hh.stage hq hv))) r14 w8 hpc hr stopped
-    fun s1 σ2 l2 cs d hM1 ht hd1 hd2 hpc1 hr1 ↦ ?_
+    fun s1 σ2 l2 cs d hM1 ht hd1 hd2 _ hpc1 hr1 ↦ ?_
   refine cont s1 σ2 l2 (hM.trans_keep (hM1.less h12)) hM1.frame hM1.same (fun u hu ho i hi ↦ ?_) hpc1 hr1
   rw [eBytes_length] at hi
   have hst := own_live hM.kept hh.stage

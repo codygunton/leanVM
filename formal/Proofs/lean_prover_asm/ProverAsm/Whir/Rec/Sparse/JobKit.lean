@@ -44,10 +44,10 @@ def gS [Kraken.Labels] (m0 : MachineData) (tb : BitVec 64) (perf eff t : Nat) : 
   | 20 => BitVec.ofNat 64 t
   | _ => 0
 
-/-- What the leaves are of the code that sets `IN_TASK`, calls the closure and clears `IN_TASK`. -/
-def sOk (S : SState) : Bool := writesWithin S [(2, 0, 1)] && S.reg .rsp == some (.ptr 0 8) && S.reg .r14 == some (.var 20)
-def cOk (S : SState) : Bool := writesWithin S [(0, 0, 8)] && S.reg .rsp == some (.ptr 0 0) && S.reg .rdi == some (.ptr 0 3144) && S.reg .rsi == some (.lit 0)
-def eOk (S : SState) : Bool := writesWithin S [(1, 0, 1)] && S.reg .rsp == some (.ptr 0 8) && findWrite 1 0 S.mem == some (.lit 0, 0)
+/-- What the leaves are of the code that sets `IN_TASK`, calls the closure and clears `IN_TASK`. R12 stays. -/
+def sOk (S : SState) : Bool := writesWithin S [(2, 0, 1)] && S.reg .rsp == some (.ptr 0 8) && S.reg .r14 == some (.var 20) && S.reg .r12 == some (.reg .r12)
+def cOk (S : SState) : Bool := writesWithin S [(0, 0, 8)] && S.reg .rsp == some (.ptr 0 0) && S.reg .rdi == some (.ptr 0 3144) && S.reg .rsi == some (.lit 0) && S.reg .r12 == some (.reg .r12)
+def eOk (S : SState) : Bool := writesWithin S [(1, 0, 1)] && S.reg .rsp == some (.ptr 0 8) && findWrite 1 0 S.mem == some (.lit 0, 0) && S.reg .r12 == some (.reg .r12)
 
 end
 
@@ -68,7 +68,7 @@ theorem job_enter {i lone pub : Nat} {jt : List (Nat × Nat)} {cuts : List Nat} 
     (hv : ∀ lf ∈ lv, sOk lf.S = true ∧ ((∃ c S0, lf = ⟨c, S0, .at lone⟩) ∨ ∃ c S0, lf = ⟨c, S0, .at pub⟩ ∧ ∀ {env : Env} {st : MachineState}, BinOp.apply .add .W64 (env.vars 24) (env.vars 23) = BitVec.ofNat 64 T → lf.Holds env k st → 2 ≤ T))
     (hto : ¬ InRange (addrOf topologyLabel) topoBytes (itAt tb)) (hp : Placed recCode k) (hk : CallKept rt S σ T pool wp tb cell sc recFrame blocks ps m0 σ' lines' own st.data)
     (r14 : reg st.data .r14 = BitVec.ofNat 64 t) (w8 : FrWord m0 8 (itAt tb).toNat st.data) (hpc : st.pc = Host.addrOf (k + i)) (hr : Reaches s0 st)
-    (cont : ∀ st', Lead m0 recFrame tb st.data st'.data → FrSame m0 recFrame frN [] st.data.dmem st'.data.dmem → reg st'.data .r14 = BitVec.ofNat 64 t → (st'.pc = Host.addrOf (k + pub) ∧ 2 ≤ T ∨ st'.pc = Host.addrOf (k + lone)) → Reaches s0 st' →
+    (cont : ∀ st', Lead m0 recFrame tb st.data st'.data → FrSame m0 recFrame frN [] st.data.dmem st'.data.dmem → reg st'.data .r14 = BitVec.ofNat 64 t → reg st'.data .r12 = reg st.data .r12 → (st'.pc = Host.addrOf (k + pub) ∧ 2 ≤ T ∨ st'.pc = Host.addrOf (k + lone)) → Reaches s0 st' →
       Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   obtain ⟨⟨perf, eff, t1, t2, t3, t4, t5⟩, hro1, -⟩ := topo_readOk H hAr hk
   have hro2 := task_readOk H hAr hS hAr.task hk
@@ -132,27 +132,27 @@ theorem job_enter {i lone pub : Nat} {jt : List (Nat × Nat)} {cuts : List Nat} 
   have hwf := hA.wf (k := k) H hAr hk hS
   obtain ⟨hok, hv'⟩ := hv lf hlf
   simp only [sOk, Bool.and_eq_true, beq_iff_eq] at hok
-  obtain ⟨⟨hw, r1⟩, r2⟩ := hok
+  obtain ⟨⟨⟨hw, r1⟩, r2⟩, r3⟩ := hok
   obtain ⟨l1, l2, l3⟩ := lead_leaf H hAr hS hA hwf hl (F' := recFrame) (b := 8) rfl hw (fun p hp ↦ by
     obtain rfl := List.mem_singleton.mp hp
     exact .inr ⟨1, rfl, rfl, Nat.le_refl _⟩)
   have rs : rspOf st'.data = rspOf st.data := by
     refine ((hl.1.regs .rsp _ r1).trans ((hA.eval_ptr (k := k) 0).trans ?_)).trans hk.rsp.symm
     unfold slot; simp
-  refine cont st' ⟨rs, (hl.1.df.trans rfl).trans hk.df, l3, l1⟩ l2 (hl.1.regs .r14 _ r2) ?_ hr'
+  refine cont st' ⟨rs, (hl.1.df.trans rfl).trans hk.df, l3, l1⟩ l2 (hl.1.regs .r14 _ r2) (hl.1.regs .r12 _ r3) ?_ hr'
   rcases hv' with ⟨c, S0, rfl⟩ | ⟨c, S0, rfl, hT⟩
   · exact .inr hl.2.2
   · exact .inl ⟨hl.2.2, hT (env := (atS i).envAt k (gS m0 tb perf eff t) st.data) (st := st') e1 hl⟩
 
 /-- **The body calls the closure itself** (directive `i`), from a state that the code reaches from the cut's state `m1` with writes to its frame and `IN_TASK` only. -/
-theorem job_go {m1 : MachineData} {i ret : Nat} {l : Label} {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf} (hw : run recCode jt cuts (atC i ret).i (atC i ret).S = some lv)
-    (hv : ∀ lf ∈ lv, (∃ j, lf.stop = .at j ∧ ∀ {env : Env} {st : MachineState}, env.vars 20 = BitVec.ofNat 64 t → ¬ lf.Holds env k st) ∨ ∃ c S0 x, lf = ⟨c, S0, .call l ret⟩ ∧ cOk S0 = true ∧ S0.reg .rdx = some x ∧ ∀ {env : Env}, env.vars 20 = BitVec.ofNat 64 t → x.eval env = BitVec.ofNat 64 t)
+theorem job_go {m1 : MachineData} {i ret t0 : Nat} {l : Label} {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf} (hw : run recCode jt cuts (atC i ret).i (atC i ret).S = some lv)
+    (hv : ∀ lf ∈ lv, (∃ j, lf.stop = .at j ∧ ∀ {env : Env} {st : MachineState}, env.vars 20 = BitVec.ofNat 64 t0 → ¬ lf.Holds env k st) ∨ ∃ c S0 x, lf = ⟨c, S0, .call l ret⟩ ∧ cOk S0 = true ∧ S0.reg .rdx = some x ∧ ∀ {env : Env}, env.vars 20 = BitVec.ofNat 64 t0 → x.eval env = BitVec.ofNat 64 t)
     (hp : Placed recCode k) (hk : CallKept rt S σ T pool wp tb cell sc recFrame blocks ps m0 σ' lines' own m1) (L : Lead m0 recFrame tb m1 st.data) (ht : t < 2 ^ 64)
-    (r14 : reg st.data .r14 = BitVec.ofNat 64 t) (hpc : st.pc = Host.addrOf (k + i)) (hr : Reaches s0 st)
+    (r14 : reg st.data .r14 = BitVec.ofNat 64 t0) (hpc : st.pc = Host.addrOf (k + i)) (hr : Reaches s0 st)
     (cont : ∀ c, Lead m0 (recFrame + 8) tb m1 { c.data with regs := m1.regs } → FrSame m0 recFrame frN [] st.data.dmem c.data.dmem → SameOutside st.data.dmem c.data.dmem (fun q ↦ FrLow m0 (recFrame + 8) q ∨ q = itAt tb) →
-      c.data.df = false → rspOf c.data = rspOf m0 - BitVec.ofNat 64 (recFrame + 8) → reg c.data .rdi = fr m0 3136 → (reg c.data .rsi).toNat = 0 → (reg c.data .rdx).toNat = t →
+      c.data.df = false → rspOf c.data = rspOf m0 - BitVec.ofNat 64 (recFrame + 8) → reg c.data .rdi = fr m0 3136 → (reg c.data .rsi).toNat = 0 → (reg c.data .rdx).toNat = t → reg c.data .r12 = reg st.data .r12 →
       c.pc = Kraken.label! l → retOf c.data = Host.addrOf (k + ret) → Reaches s0 c → Eventually (step1 Host.exe) R c) : Eventually (step1 Host.exe) R st := by
-  let g := gS m0 tb 0 0 t
+  let g := gS m0 tb 0 0 t0
   have hA1 : Reads (atC i ret) recFrame 8 S m0 m1.dmem g [] := ⟨rfl, fun _ h ↦ absurd h List.not_mem_nil, .nil, by decide⟩
   have hA : Reads (atC i ret) recFrame 8 S m0 st.data.dmem g [] := ⟨rfl, fun _ h ↦ absurd h List.not_mem_nil, .nil, by decide⟩
   have hwf1 := Reads.wf (k := k) (st := { st with data := m1 }) H hAr hA1 hk hS
@@ -172,7 +172,7 @@ theorem job_go {m1 : MachineData} {i ret : Nat} {l : Label} {jt : List (Nat × N
   rcases hv lf hlf with ⟨j, -, hno⟩ | ⟨cs, S0, x, rfl, hok, r4, hx⟩
   · exact absurd hl (hno rfl)
   simp only [cOk, Bool.and_eq_true, beq_iff_eq] at hok
-  obtain ⟨⟨⟨hw, r1⟩, r2⟩, r3⟩ := hok
+  obtain ⟨⟨⟨⟨hw, r1⟩, r2⟩, r3⟩, r5⟩ := hok
   obtain ⟨l1, l2, l3⟩ := lead_leaf H hAr hS hA hwf hl (F' := recFrame + 8) (b := 0) rfl (lim := [(0, 0, 8)]) hw (fun p hp ↦ by
     obtain rfl := List.mem_singleton.mp hp
     exact .inl (by decide))
@@ -184,15 +184,15 @@ theorem job_go {m1 : MachineData} {i ret : Nat} {l : Label} {jt : List (Nat × N
   have df : c.data.df = false := (hl.1.df.trans rfl).trans L.df
   exact cont c ⟨rfl, df, fun q hq ↦ l3 q (L.kept q hq), fun q hq ↦ (l1 q hq).trans (L.same q fun hx ↦ hq (hx.imp_left fun hx ↦ ⟨Nat.le_trans (Nat.sub_le_sub_left (Nat.le_add_right _ _) _) hx.1, hx.2⟩))⟩ (l2.mono (by decide)) l1 df rs
     ((hl.1.regs .rdi _ r2).trans (hA.eval_ptr (k := k) 3136)) (by rw [show reg c.data .rsi = _ from hl.1.regs .rsi _ r3]; rfl) ((congrArg BitVec.toNat (hl.1.regs .rdx _ r4)).trans (by
-      rw [hx rfl, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ht])) hpc'.1 hpc'.2 hr'
+      rw [hx rfl, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ht])) (hl.1.regs .r12 _ r5) hpc'.1 hpc'.2 hr'
 
 /-- **`IN_TASK` is clear**, from directive `i0` to `j`. -/
 theorem job_leave {i0 j : Nat} {jt : List (Nat × Nat)} {cuts : List Nat} {S0 : SState} (hw : run recCode jt cuts (atE i0).i (atE i0).S = some [⟨[], S0, .at j⟩]) (hok : eOk S0 = true) (hp : Placed recCode k) (hsp : rspOf st.data = rspOf m0 - BitVec.ofNat 64 recFrame) (hm : Mapped st.data.dmem (rspOf m0 - BitVec.ofNat 64 (recFrame + 8)) (recFrame + 16)) (w8 : FrWord m0 8 (itAt tb).toNat st.data)
     (hit : (st.data.dmem.get? (itAt tb)).isSome) (hpc : st.pc = Host.addrOf (k + i0)) (hr : Reaches s0 st)
-    (cont : ∀ st', rspOf st'.data = rspOf st.data → st'.data.df = st.data.df → Kept st.data.dmem st'.data.dmem → (∀ q, q ≠ itAt tb → st'.data.dmem.get? q = st.data.dmem.get? q) → st'.data.dmem.get? (itAt tb) = some 0 →
+    (cont : ∀ st', rspOf st'.data = rspOf st.data → st'.data.df = st.data.df → Kept st.data.dmem st'.data.dmem → (∀ q, q ≠ itAt tb → st'.data.dmem.get? q = st.data.dmem.get? q) → st'.data.dmem.get? (itAt tb) = some 0 → reg st'.data .r12 = reg st.data .r12 →
       st'.pc = Host.addrOf (k + j) → Reaches s0 st' → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   simp only [eOk, Bool.and_eq_true, beq_iff_eq] at hok
-  obtain ⟨⟨o1, o2⟩, o3⟩ := hok
+  obtain ⟨⟨⟨o1, o2⟩, o3⟩, o4⟩ := hok
   let g := gS m0 tb 0 0 0
   have hr1 := H.rsp
   have h3 := H.sub hS
@@ -236,7 +236,7 @@ theorem job_leave {i0 j : Nat} {jt : List (Nat × Nat)} {cuts : List Nat} {S0 : 
     exact hx
   have hs := hl.1.sameOutside_within hwf (lim := [(1, 0, 1)]) o1
   have hb : ((atE i0).envAt k g st.data).regions[1]? = some (itAt tb, 1) := rfl
-  refine cont st' ?_ (hl.1.df.trans rfl) (hl.1.kept_ro hwf) (fun q hq ↦ hs q fun ⟨p, hp, b, sz, e, l1, l2⟩ ↦ hq ?_) ?_ hl.2.2 hr'
+  refine cont st' ?_ (hl.1.df.trans rfl) (hl.1.kept_ro hwf) (fun q hq ↦ hs q fun ⟨p, hp, b, sz, e, l1, l2⟩ ↦ hq ?_) ?_ (hl.1.regs .r12 _ o4) hl.2.2 hr'
   · refine (hl.1.regs .rsp _ o2).trans (Eq.trans ?_ hsp.symm)
     show (rspOf m0 - BitVec.ofNat 64 (recFrame + 8)) + BitVec.ofNat 64 (0 + 8) = _
     rw [hsl 0]

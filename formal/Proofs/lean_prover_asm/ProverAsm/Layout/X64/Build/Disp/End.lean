@@ -41,7 +41,7 @@ structure JobAt [Host] (C : SiteC) (rt : Runtime) (S : Nat) (σ0 : RtState) (T :
     (s : MachineData) : Prop where
   data : job.data = rspOf m0 + BitVec.ofNat 64 C.env
   vtable : job.vtable = addrOf C.vt
-  tasks : job.tasks = (reg s C.tk).toNat
+  tasks : job.tasks = (C.tkVal s).toNat
   small : job.tasks < 2 ^ 62
   byte : ∀ q, J q → JobByte S σ0 T pool wp cell sc m0 l σ s q ∧ ¬ FrW C (rspOf m0) q
   reads : ∀ c q, ClaimOf T job.tasks c → R c q → J q ∨ CallGot q

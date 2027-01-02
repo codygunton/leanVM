@@ -240,7 +240,7 @@ theorem Before.pt (h : Before c σ1 s X) (hc : c.Ok) (hX : ∀ q, X q → InRegi
 /-- **The tasks are a job of the site.** -/
 theorem JobIn.jobAt (h : JobIn c J F C.N (FrW C F) σ1 s X) (hc : c.Ok) (g : Geo c F C.N d (Sd + drainFrame + 8)) (hT : 2 ≤ c.T)
     (hv : VtableSlotAt c.m.dmem (addrOf C.vt) vtableCall entry) (hr : (addrOf C.vt, vtableCall + 8) ∈ c.ro) (hdata : J.data = F + BitVec.ofNat 64 C.env)
-    (htk : tasks J = (reg s C.tk).toNat) (hsm : tasks J < 2 ^ 62) (hd : DrainSpecMachine c.rt Sd c.cell c.sc.off)
+    (htk : tasks J = (C.tkVal s).toNat) (hsm : tasks J < 2 ^ 62) (hd : DrainSpecMachine c.rt Sd c.cell c.sc.off)
     (hrun : J.ChunksRun c.rt Sd c.T (addrOf C.vt) c.cell entry fun _ ↦ False) :
     JobAt C c.rt c.S c.σ c.T c.pool c.wp c.cell c.sc c.m F Sd c.sc.lines σ1 (J.job (addrOf C.vt) entry) J.Bytes (fun _ ↦ J.Reads) J.W J.eff J.Out (fun _ ↦ False) s := by
   have hi := h.inv
@@ -285,7 +285,7 @@ theorem JobIn.jobAt (h : JobIn c J F C.N (FrW C F) σ1 s X) (hc : c.Ok) (g : Geo
 theorem JobIn.pooled {k : Nat} (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) {st : MachineState} (h : JobIn c J F C.N (FrW C F) σ1 st.data X) (hc : c.Ok)
     (g : Geo c F C.N d (Sd + drainFrame + 8)) (hT : 2 ≤ c.T) (hal : F.toNat % 16 = 0) (hv : VtableSlotAt c.m.dmem (addrOf C.vt) vtableCall entry)
     (hr : (addrOf C.vt, vtableCall + 8) ∈ c.ro) (hkn : ∀ x ∈ C.kn, reg st.data x.1 = BitVec.ofNat 64 x.2) (hdata : J.data = F + BitVec.ofNat 64 C.env)
-    (htk : tasks J = (reg st.data C.tk).toNat) (hsm : tasks J < 2 ^ 62) (hd : DrainSpecMachine c.rt Sd c.cell c.sc.off) (hbud : c.rt.budget ≤ Sd + drainFrame)
+    (htk : tasks J = (C.tkVal st.data).toNat) (hsm : tasks J < 2 ^ 62) (hd : DrainSpecMachine c.rt Sd c.cell c.sc.off) (hbud : c.rt.budget ≤ Sd + drainFrame)
     (hrun : J.ChunksRun c.rt Sd c.T (addrOf C.vt) c.cell entry fun _ ↦ False) (hpc : st.pc = Host.addrOf (k + C.start)) (hrsp : rspOf st.data = F) (hdf : st.data.df = false) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + C.fin) ∧ rspOf st'.data = F ∧ st'.data.df = false ∧
       (∀ p ∈ C.regs, reg st'.data p.1 = p.2.val C.slots st.data F p.1) ∧ ∃ σ2 l2, Done c J F (FrW C F) st.data X σ2 l2 st'.data) st := by

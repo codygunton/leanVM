@@ -67,7 +67,7 @@ structure JobTo [Host] (C : SiteC) (rt : Runtime) (S : Nat) (σ0 : RtState) (T :
   vtable : job.vtable = addrOf C.vt
   /-- The vtable's entry is the job's. -/
   entry : VtableSlotAt mE.dmem (addrOf C.vt) vtableCall job.entry
-  tasks : job.tasks = (reg s C.tk).toNat
+  tasks : job.tasks = (C.tkVal s).toNat
   small : job.tasks < 2 ^ 62
   byte : ∀ q, J q → JobByte C σ0 T pool wp cell sc mE F Sd l σ s q
   reads : ∀ c q, ClaimOf T job.tasks c → R c q → J q ∨ CallGot q

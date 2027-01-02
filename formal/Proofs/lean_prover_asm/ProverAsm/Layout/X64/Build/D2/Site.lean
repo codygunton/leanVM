@@ -204,7 +204,7 @@ theorem padJob {i : Nat} (hok : SiteB (site2At i)) (hpT : Placed
     { data := rfl
       vtable := rfl
       tasks := by
-        rw [show reg st.data (site2At i).tk = _ from hrbx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+        rw [show (site2At i).tkVal st.data = _ from hrbx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
         exact ht
       small := by
         show ((g 183).toNat + fillChunk - 1) / fillChunk < _

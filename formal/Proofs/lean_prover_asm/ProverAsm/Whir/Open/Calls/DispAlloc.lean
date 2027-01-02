@@ -66,7 +66,7 @@ theorem alloc_pool (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (h : Cal
     (hp : Placed C.code k) (Ro : SiteRo S σ T pool wp tb cell sc blocks ps m0 C.vt job.entry) (hro : RoAt S σ T pool wp tb cell sc blocks ps m0 ts) (L : Lead m0 F tb m1 st.data)
     (hF48 : 48 ≤ F) (h16 : F % 16 = 8) (hS : Sd + drainFrame + 8 + F ≤ S) (hT : 2 ≤ T) (hN : C.N + 8 ≤ F) (hfw : ∀ x ∈ C.frW, x.1 + x.2 + 48 ≤ F)
     (hkn : ∀ x ∈ C.kn, reg st.data x.1 = BitVec.ofNat 64 x.2) (hbud : rt.budget ≤ Sd + drainFrame) (hd : DrainSpecMachine rt Sd cell sc.off) (hhole : HoleOff rt)
-    (B : AllocBody C rt T sc.tbs cell m0 F Sd own ts job J R W eff Inv N Wr stop st.data) (htk : job.tasks = (reg st.data C.tk).toNat) (hpc : st.pc = Host.addrOf (k + C.start)) :
+    (B : AllocBody C rt T sc.tbs cell m0 F Sd own ts job J R W eff Inv N Wr stop st.data) (htk : job.tasks = (C.tkVal st.data).toNat) (hpc : st.pc = Host.addrOf (k + C.start)) :
     Eventually (step1 Host.exe) (fun e ↦ stop e ∨ e.pc = Host.addrOf (k + C.fin) ∧ (∀ p ∈ C.regs, reg e.data p.1 = p.2.val C.slots st.data (rspOf m0 - BitVec.ofNat 64 F) p.1) ∧
       Dispatched rt S σ T pool wp tb cell sc blocks ps m0 own F n C job J eff Wr st.data e.data) st := by
   have loc : ∀ {m m' : MachineData} {σ1 : RtState} {l1 : Nat → BitVec 64 × Nat}, DrainEnd Sd T job 0 eff (LateFree σ' wp T sc.tbs) rt σ' sc.tbs sc.off lines' m m' σ1 l1 →

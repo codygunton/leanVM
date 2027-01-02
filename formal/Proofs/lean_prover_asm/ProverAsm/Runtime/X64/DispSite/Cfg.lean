@@ -91,10 +91,21 @@ structure SiteC where
   relX : List Nat
   lits : List (Reg64 × Nat) := []
   wrs : List (Nat × Reg64) := []
+  tkN : Option Nat := none
 
 namespace SiteC
 
 variable (C : SiteC)
+
+/-- The tasks' count that the publication stores: a literal, or a register's value. -/
+def tkSym : Sym := match C.tkN with
+  | some n => .lit n
+  | none => .reg C.tk
+
+/-- Its value at the state `s`. -/
+def tkVal (s : MachineData) : BitVec 64 := match C.tkN with
+  | some n => BitVec.ofNat 64 n
+  | none => reg s C.tk
 
 /-- The registers that the site keeps to its end. -/
 def keptE : List Reg64 := C.regs.filterMap fun p ↦ if p.2 = .kept then some p.1 else none
@@ -148,7 +159,7 @@ def pubLeaf (lf : Leaf) : Bool :=
     C.lk.toList.all (fun r ↦ lf.S.reg r == some lockU) &&
     lf.S.mem.all (fun w ↦ (w.r == 1 && inW pubW w) || (w.r == 0 && inW C.frW w)) && writesIn [0, 1] lf.S &&
     wroteAt 1 128 8 (.lit 0) lf.S.mem && wroteAt 1 384 8 (.lit 0) lf.S.mem && wroteAt 1 512 8 (.ptr 0 C.env) lf.S.mem &&
-    wroteAt 1 520 8 (.label C.vt) lf.S.mem && wroteAt 1 528 8 (.reg C.tk) lf.S.mem && wroteAt 1 536 4 (.lit 1) lf.S.mem &&
+    wroteAt 1 520 8 (.label C.vt) lf.S.mem && wroteAt 1 528 8 C.tkSym lf.S.mem && wroteAt 1 536 4 (.lit 1) lf.S.mem &&
     C.lslot.toList.all (fun o ↦ wroteAt 0 o 8 lockU lf.S.mem && decide (o + 8 ≤ C.N)) &&
     C.regs.all fun p ↦ p.2.savs.all fun o ↦ wroteAt 0 o 8 (.reg p.1) lf.S.mem && decide (o + 8 ≤ C.N)) ||
     pubBad.any fun c ↦ lf.conds.contains c)
@@ -277,7 +288,7 @@ structure PubEnd [Host] (C : SiteC) (k : Nat) (pool F : BitVec 64) (s0 : Machine
   exited : WordAt st.data.dmem (pool + BitVec.ofNat 64 384) 8 0
   data : WordAt st.data.dmem (pool + BitVec.ofNat 64 512) 8 (F + BitVec.ofNat 64 C.env).toNat
   vtable : WordAt st.data.dmem (pool + BitVec.ofNat 64 520) 8 (addrOf C.vt).toNat
-  tasks : WordAt st.data.dmem (pool + BitVec.ofNat 64 528) 8 (reg s0 C.tk).toNat
+  tasks : WordAt st.data.dmem (pool + BitVec.ofNat 64 528) 8 (C.tkVal s0).toNat
   lock : WordAt st.data.dmem (pool + BitVec.ofNat 64 536) 4 1
   guard : ∀ o ∈ C.lslot.toList, WordAt st.data.dmem (F + BitVec.ofNat 64 o) 8 (pool + BitVec.ofNat 64 536).toNat
   savs : ∀ p ∈ C.regs, ∀ o ∈ p.2.savs, o + 8 ≤ C.N ∧ WordAt st.data.dmem (F + BitVec.ofNat 64 o) 8 (reg s0 p.1).toNat
@@ -347,6 +358,9 @@ theorem pub_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) {st : MachineS
     show BinOp.apply .add .W64 (env.load 2 0 8) (BitVec.ofNat 64 536) = _
     rw [hL20]
     simp only [BinOp.apply, low_W64, ext_W64]
+  have htk6 : C.tkSym.eval env = C.tkVal st.data := by
+    unfold SiteC.tkSym SiteC.tkVal
+    cases C.tkN <;> rfl
   have hok := hC.pub
   unfold SiteC.pubOk at hok
   split at hok
@@ -379,7 +393,7 @@ theorem pub_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) {st : MachineS
     hw6 (x := 0#64) (v := .lit 0) hb1 (by decide) w384 rfl (by decide),
     hw6 (v := .ptr 0 C.env) hb1 (by decide) w512 ?_ (e8 _),
     hw6 (v := .label C.vt) hb1 (by decide) w520 rfl (e8 _),
-    hw6 (v := .reg C.tk) hb1 (by decide) w528 rfl (e8 _),
+    hw6 (v := C.tkSym) hb1 (by decide) w528 htk6 (e8 _),
     hw6 (x := 1#64) (v := .lit 1) hb1 (by decide) w536 rfl (by decide), fun o ho ↦ ?_, fun p hp o ho ↦ ?_⟩
   · refine (hm6.regs _ _ hsp6).trans ?_
     show F + BitVec.ofInt 64 0 = F
