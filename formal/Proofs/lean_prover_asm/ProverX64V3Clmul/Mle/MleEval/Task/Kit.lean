@@ -52,7 +52,7 @@ def mleSites [Host] (km kp : Nat) : List LibSite :=
 
 /-- **The bytes that `mle_eval` takes of its run `ρ`**, on a table of `a` words and a point of `b` coordinates: its stack, the result, and the regions
 that it only reads. -/
-structure TaskIn [Kraken.Labels] (ρ : RunCfg) (S a b : Nat) (m : MachineData) : Prop where
+structure TaskIn [Host] (ρ : RunCfg) (S a b : Nat) (m : MachineData) : Prop where
   stk : ρ.OnStk S m
   out : ∀ d, ∀ i < 24, ρ.Rd d (reg m .rdi + BitVec.ofNat 64 i) ∧ ρ.Wr d (reg m .rdi + BitVec.ofNat 64 i)
   ro : ∀ d, ∀ r ∈ mleEvalRo m a b, ∀ i < r.2, ρ.Rd d (r.1 + BitVec.ofNat 64 i)
@@ -256,7 +256,7 @@ section
 variable {ρ : RunCfg} {a b : Nat}
 
 /-- The frame's bytes are the run's. -/
-theorem TaskIn.frm [Host] (hg : TaskIn ρ S a b m0) (hρ : ρ.Acc) (g : Geo S m0) (d : DataMem) :
+theorem TaskIn.frm (hg : TaskIn ρ S a b m0) (hρ : ρ.Acc) (g : Geo S m0) (d : DataMem) :
     ∀ i < 168, ρ.Rd d (fb m0 + BitVec.ofNat 64 i) ∧ ρ.Wr d (fb m0 + BitVec.ofNat 64 i) := fun _ hi ↦
   hρ.stk d _ (hg.stk _ (g.fsr (FillTab.inRange_add_of_lt hi)))
 

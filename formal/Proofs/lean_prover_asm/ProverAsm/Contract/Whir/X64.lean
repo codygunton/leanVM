@@ -93,7 +93,7 @@ covers both functions'); the regions `rs` apart, off the stack, none of the runt
 slots mapped and apart from them; the scratches none of them and none of the read-only data; the
 pool's memory and the statics a dispatch reads apart from the stack, the scratches, `rs` and the
 frame (`SharedApart`, which the return's `DispatchRt` needs). -/
-def FragmentPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
+def FragmentPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp tb cell : BitVec 64) (sc : Scratches) (frame rs : List (BitVec 64 × Nat))
     (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ (rspOf m).toNat % 16 = 0 ∧ m.df = false ∧
@@ -409,7 +409,7 @@ structure ProjectLoc where
 
 /-- `Terms::project`'s entry state, with `S` bytes of stack: a fragment's (`FragmentPre`); the terms
 `T`; the stack's words, whole lanes of `2^laneVars`; the result's 24 bytes mapped. -/
-def ProjectPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
+def ProjectPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp tb cell : BitVec 64)
     (sc : Scratches) (loc : ProjectLoc) (Tm : Terms) (stack : List K) (m : MachineData) : Prop :=
   FragmentPre rt S σ T pool wp tb cell sc (loc.frame m)
@@ -493,7 +493,7 @@ def RoundsLoc.regions (loc : RoundsLoc) (b : PsBufs) (m : MachineData) : List (B
 /-- The rounds' entry state, with `S` bytes of stack: a fragment's (`FragmentPre`); the
 `LaneRounds` in the model's state `lr` over the terms `T`, no round run; the `ProverState`'s sponge a
 state of `sponge`, its proof `proof` in the buffers `b`, live; the results' bytes mapped. -/
-def RoundsPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
+def RoundsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp tb cell : BitVec 64)
     (sc : Scratches) (loc : RoundsLoc) (lr : ProverAsm.Model.Whir.Induce.LaneRounds)
     (Tm : Terms) (sponge : Sponge) (proof : List UInt8) (openings : List (List UInt8)) (b : PsBufs)
