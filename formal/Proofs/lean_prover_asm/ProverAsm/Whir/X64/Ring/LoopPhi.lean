@@ -28,7 +28,7 @@ set_option Elab.async false
 abbrev sqI (s : E) (i : Nat) : E := Nat.repeat (fun v ↦ v * v) i s
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `f_p`, the challenge `p`. -/
 abbrev fP (sponge : Sponge) (p : Nat) : E := (ch16 sponge).getD p 0

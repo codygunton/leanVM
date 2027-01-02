@@ -28,7 +28,7 @@ public section
   X q ∨ ∃ b ∈ Ls, InRange b.1 b.2 q
 
 /-- **The state between cuts with the blocks `Ls`** (see the module's docstring). -/
-structure Hp [Kraken.Labels] (c : DispCtx) (r : Nat) (X : BitVec 64 → Prop) (Ls : List (BitVec 64 × Nat))
+structure Hp [Host] (c : DispCtx) (r : Nat) (X : BitVec 64 → Prop) (Ls : List (BitVec 64 × Nat))
     (dr : List (Nat × Nat)) (m0 : MachineData) (σ : RtState) (m : MachineData) : Prop where
   ls : LSt c r (XL X Ls) dr m0 σ m
   live : ∀ b ∈ Ls, b ∈ σ.live

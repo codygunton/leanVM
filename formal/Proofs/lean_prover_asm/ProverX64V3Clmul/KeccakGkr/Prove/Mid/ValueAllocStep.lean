@@ -443,11 +443,11 @@ theorem pm_leaf (he : Entry c) (hpm : PosixMemalignSpec c.rt c.S) {g : Nat → B
       · exact not_isNone_of_isSome hmap' h
   · -- an error: the run as before
     have hf := ProverX64V3Clmul.KeccakGkr.Frame.of_post hpost
-    have hl' : ∀ b ∈ σc.live, b ∈ σ2.live := fun b hb ↦ by rw [hl]; exact hb
+    have hl' : ∀ b ∈ σc.live, b ∈ σ2.live := fun b hb ↦ by rw [hl.1]; exact hb
     have hps := hrun1.ps_call he hf (fun p hp ↦ hpsW p (.inl hp)) (fun _ h ↦ h.elim) fun b hb ↦
       hl' b (hrun1.psLive he b hb)
     exact .inr ⟨hax, ⟨lines, σ2, hrun1.call he hf (fun p hp ↦ hW' p (.inl hp)) (fun _ h ↦ h.elim)
-      (fun b hb ↦ .inl (hl' b hb)) (fun b hb ↦ .inl (by rw [hl] at hb; exact hb))
+      (fun b hb ↦ .inl (hl' b hb)) (fun b hb ↦ .inl (by rw [hl.1] at hb; exact hb))
       (fun b hb ↦ hold b hb σ2 hl') hps⟩, hpos, hdj⟩
 
 /-- **From `TOPOLOGY`'s read** (`c1272T`): a stop (`handle_error` for `T` above `2^57 - 1`), or
