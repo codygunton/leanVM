@@ -63,9 +63,10 @@ private theorem readyVocab_exitHost (tb cell : BitVec 64) (off : Nat) (σs : RtS
 private theorem publishVocab_exitHost (tb : BitVec 64) (off : Nat) (σs : RtState) (ms : MachineData) (w : DataMem) : HEq (@publishVocab (exitHost A) tb off σs ms w) (publishVocab tb off σs ms w) := by
   have e : @instLabelsOfHost (exitHost A) = @instLabelsOfHost H := mask_inst
   refine vocab_heq e ?_ ?_ ?_
-  all_goals
-    dsimp only [publishVocab, ExecVocab.whole, ExecVocab.tabled, readyVocab, readyShared, tableShared, Shared.and]
+  · dsimp only [publishVocab, ExecVocab.whole, ExecVocab.tabled, readyVocab, readyShared, tableShared, Shared.and]
     rw [e]
+  · rfl
+  · rfl
 
 omit H in
 /-- A statement over the labels and such names. -/
@@ -97,7 +98,7 @@ theorem executor_first {Et Ep : MachineState → Prop} {s0 : MachineState} (hN :
     (hst : Shim.StartProgram x program) (hv : ValidInput x) (hdk : @ProverX64V3Clmul.DispKit.LibDf (exitHost A) rt rt.budget tb off)
     (h1 : rt.budget + 6128 ≤ Sc) (h2 : Sc + Execute.SegRun.workerFrame ≤ Sw) (h3 : Sc + Execute.SegRun.workerFrame + drainFrame + 232 ≤ S + Execute.WalkMem.walkFrame) (h4 : S + segRunFrame + frameSize + 672 ≤ T)
     {m1 : ProverAsm.Model.Execute.Mem GPow} (hser : SerialRun x program m1 y es) {C : Callees (EntryTypes RunTrace Block)} (hC : ∀ p, OnceRuns C (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) x p) :
-    ExecuteWithSharedBy (OffStep A) (fun st ↦ (AllocAbort st ∨ @SetupStopOf (exitHost A) Et Ep rt tb off s0 st) ∨ ¬ Runs (@Host.exe (exitHost A)) s0 st) (publishVocab tb off σ m m.dmem) (shimRepr.only (· = program)) C (ProverAsm.Contract.Prove.pagedReprOf Block N) rt T x (fun q ↦ callMine S0 m q ∨ HeldMem σ H0 q) σ m := by
+    ExecuteWithSharedBy (OffStep A) (fun st ↦ (AllocAbort st ∨ @SetupStopOf (exitHost A) Et Ep rt tb off s0 st) ∨ ¬ @Runs (exitHost A) (@Host.exe (exitHost A)) s0 st) (publishVocab tb off σ m m.dmem) (shimRepr.only (· = program)) C (ProverAsm.Contract.Prove.pagedReprOf Block N) rt T x (fun q ↦ callMine S0 m q ∨ HeldMem σ H0 q) σ m := by
   have e : @instLabelsOfHost (exitHost A) = @instLabelsOfHost H := mask_inst
   have op : ∀ (i : Nat) {F : List Directive}, callBodies[i]? = some F → ∃ k, @Placed (exitHost A) F k := fun _ _ hi ↦
     (hP _ (List.mem_of_getElem? hi)).imp fun _ ↦ hA.placed (List.mem_of_getElem? hi)
@@ -115,8 +116,14 @@ theorem executor_first {Et Ep : MachineState → Prop} {s0 : MachineState} (hN :
     h1 h2 h3 h4 s0 (by rw [e]; exact hN) hser hC σ' H' program' bl' m'
     ⟨by rw [e]; exact hm'.1, (vocab_iff e (publishVocab_exitHost (A := A) tb off σ m m.dmem) fun L V ↦ @SharedAt L V T σ' H' [(reg m' .rdi, 296), (reg m' .rsi, 216), (reg m' .r8, 48), (reg m' .r9, 24)] m').2 hm'.2.1, hm'.2.2.1, hm'.2.2.2.1, by rw [e]; exact hm'.2.2.2.2.1, hm'.2.2.2.2.2⟩
   have h' := run_of_exitHost hE h
-  refine eventually_weaken _ _ _ _ (fun _ h ↦ h.imp_left fun ⟨a, b, c⟩ ↦ ⟨a, b, ?_⟩) h'
-  exact (vocab_iff e (publishVocab_exitHost (A := A) tb off σ m m.dmem) fun L V ↦ @ExecuteWithSharedPost L _ _ V _ _ _ _ _ _ _ _ _ _).1 c
+  rw [show @Kraken.label! (@instLabelsOfHost (exitHost A)) ProverAsm.Contract.Prove.executeWithLabel = Kraken.label! ProverAsm.Contract.Prove.executeWithLabel by rw [e]] at h'
+  refine h'.monoR fun st hs ↦ ?_
+  rcases hs with ⟨a, b, c⟩ | ((h | h) | h)
+  · exact .inl ⟨a, b, (vocab_iff e (publishVocab_exitHost (A := A) tb off σ m m.dmem) fun L V ↦ @ExecuteWithSharedPost L _ _ V _ _ _ _ _ _ _ _ _ _).1 c⟩
+  · rw [allocAbort_exitHost] at h
+    exact .inr (.inl (.inl h))
+  · exact .inr (.inl (.inr h))
+  · exact .inr (.inr h)
 
 end
 
