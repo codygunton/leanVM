@@ -3,16 +3,18 @@ import ProverX64V3Clmul.Runtime.AllocAbortOf
 import ProverAsm.Heavy
 
 /-!
-# Each refused allocation of `prove_execution` ends at a handler for it
+# Each end of `prove_execution` for want of memory is at an entry that ends the process
 
-`stage_abort`, `stageStop_abort`: an end of a stretch, or of a callee with its jobs, is `AllocAbort`: the code is at the entry of `handle_alloc_error` or of `raw_vec::handle_error` with a layout. So no other panic is hidden in these ends.
+`stage_abort`, `stageStop_abort`: an end of a stretch, or of a callee with its jobs, is `MemoryAbort`: the code is at the entry of `handle_alloc_error` or of `raw_vec::handle_error` with a layout, or the C library ended the process, for want of memory for a destructor's record. So no other panic is hidden in these ends.
+
+`balance_dtors`, `products_dtors`, `table_dtors` and `keccak_dtors`: the bus, the product argument, the table sumcheck and the Keccak reduction call no function with the second end.
 -/
 
 namespace ProverX64V3Clmul.Shim.ProveJoin.Rows
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement
 open ProverAsm.Contract.Prove.Cut
-open ProverX64V3Clmul.Runtime (AllocAbort)
+open ProverX64V3Clmul.Runtime (AllocAbort MemoryAbort)
 open ProverAsm.Contract.Bus.Rows Deployment.C2.Target
 
 section
@@ -26,26 +28,32 @@ theorem sites_exit {k : Nat} {calls : List (Nat × Label)} {s : LibSite} (h : s 
   obtain ⟨_, -, rfl⟩ := Option.map_eq_some_iff.1 h
   rfl
 
-/-- **A refused allocation of `prove_execution`, of what it calls or of a job, is at a handler for it.** -/
-theorem stageStop_abort {F : List Directive} {k lo hi : Nat} {a : Int64} {calls : List LibSite} {s0 st : MachineState} (hc : ∀ s ∈ calls, s.exit st → AllocAbort st) (h : StageStop { stageOf F k lo hi with disps := [⟨a, calls⟩] } s0 st) : AllocAbort st := by
+/-- **An end of `prove_execution`, of what it calls or of a job, is one for want of memory.** -/
+theorem stageStop_abort {F : List Directive} {k lo hi : Nat} {a : Int64} {calls : List LibSite} {s0 st : MachineState} (hc : ∀ s ∈ calls, s.exit st → AllocAbort st) (h : StageStop { stageOf F k lo hi with disps := [⟨a, calls⟩] } s0 st) : MemoryAbort st := by
   cases h with
-  | lib mem at_ _ => exact refusedExit_abort (sites_exit mem ▸ at_)
+  | lib mem at_ _ => exact .inl (refusedExit_abort (sites_exit mem ▸ at_))
   | sub mem _ _ ends =>
     obtain ⟨_, -, rfl⟩ := List.mem_map.1 mem
-    exact ends.2
+    exact .inl ends.2
   | claim mem _ _ _ at_ =>
     obtain rfl := List.mem_singleton.1 mem
     obtain ⟨s, hs, _, -, -, -, he⟩ := at_
-    exact hc s hs he
+    exact .inl (hc s hs he)
+  | record _ _ _ _ at_ => exact .inr at_
 
 /-- The same for a stage with no dispatch. -/
-theorem stage_abort {F : List Directive} {k lo hi : Nat} {s0 st : MachineState} (h : StageStop (stageOf F k lo hi) s0 st) : AllocAbort st := by
+theorem stage_abort {F : List Directive} {k lo hi : Nat} {s0 st : MachineState} (h : StageStop (stageOf F k lo hi) s0 st) : MemoryAbort st := by
   cases h with
-  | lib mem at_ _ => exact refusedExit_abort (sites_exit mem ▸ at_)
+  | lib mem at_ _ => exact .inl (refusedExit_abort (sites_exit mem ▸ at_))
   | sub mem _ _ ends =>
     obtain ⟨_, -, rfl⟩ := List.mem_map.1 mem
-    exact ends.2
+    exact .inl ends.2
   | claim mem _ _ _ _ => exact absurd mem List.not_mem_nil
+  | record _ _ _ _ at_ => exact .inr at_
+
+omit [Host] in
+/-- `Witness::prove` calls no function in whose calls a claim registers a destructor. -/
+theorem keccak_dtors : dtorsOf ProverX64V3Clmul.KeccakGkr.WitnessProve.code 0 ProverX64V3Clmul.KeccakGkr.WitnessProve.code.length = [] := by decide +kernel
 
 /-! ## The exits of the jobs' allocations -/
 

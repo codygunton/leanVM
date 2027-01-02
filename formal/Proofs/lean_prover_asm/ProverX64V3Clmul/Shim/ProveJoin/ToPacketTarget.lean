@@ -138,6 +138,7 @@ theorem failStage_stop {calls : List (Label × Int64)} {s0 st : MachineState} (h
     exact (show FailStop st from at_).atStop
   | sub mem => exact nomatch mem
   | claim mem => exact nomatch mem
+  | record mem => exact nomatch mem
 
 /-- **`mle_eval_par` returns, or its run has a named end**: for a table that fits and fewer than `2^56` threads, an end of its stage; for any count of threads, a stop entry. -/
 theorem mleEnds_of {cd : Nat} (K : ProverAsm.Contract.Prove.PlacedCode.RunCode cd) {rt : Runtime} {S0 Sw : Nat} {cell tb : BitVec 64} {off T len n km ke kp kf : Nat} (hR : RuntimeContracts rt S0 Sw tb cell off)
@@ -195,6 +196,7 @@ theorem AtBuildEnd.run {kn ks kf kg kc kv kh km ke kp kq : Nat} (hl : ListPlaced
   cases h with
   | lib mem => exact nomatch mem
   | claim mem => exact nomatch mem
+  | record mem => exact nomatch mem
   | sub mem call entry ends =>
     simp only [oodCallStage, List.mem_cons, List.not_mem_nil, or_false] at mem
     rcases mem with rfl | rfl | rfl | rfl

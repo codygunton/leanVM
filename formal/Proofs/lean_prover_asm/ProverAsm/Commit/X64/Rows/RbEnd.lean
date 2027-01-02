@@ -17,7 +17,7 @@ namespace ProverAsm.Commit.X64.Rows
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Bus.X64.LayoutTables ProverAsm.Bus.X64.LayoutTables.Term
-open ProverX64V3Clmul.Runtime (AllocAbort ReserveStopFor)
+open ProverX64V3Clmul.Runtime (AllocAbort MemoryAbort ReserveStopFor)
 open ProverAsm.Commit.X64.RebuildNext (NextSpec)
 open ProverX64V3Clmul.Ntt.AdditiveNttF64Rows (code)
 open ProverX64V3Clmul.Ntt.Transpose (pcsReserveSym)
@@ -334,7 +334,7 @@ theorem rows_rebuilt {ka kf kr kb kl kd N0 Sd Sc : Nat} (hp : Placed code k) (hm
     (hok : ∀ deep maxG nl, Rebuilt rt S σ0 N start deep maxG nl n lane msg ps m0 →
       RebuildOk N start deep maxG nl n msg.length) :
     Eventually (step1 Host.exe) (fun st => (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
-      RowsPost rt S σ0 T pool wp cell sc N start n lane ps m0 st.data) ∨ AllocAbort st ∨ LibAbort st) ⟨m0, Host.addrOf k⟩ := by
+      RowsPost rt S σ0 T pool wp cell sc N start n lane ps m0 st.data) ∨ MemoryAbort st) ⟨m0, Host.addrOf k⟩ := by
   obtain ⟨deep, maxG, nl, hW⟩ := Rebuilt.of_pre hpre hmore h2
   have hN : ∃ ev tb, NttAt m0.dmem (reg m0 .rsi) ev tb N := by
     obtain ⟨-, -, -, -, ev, tb, hN, -⟩ := hpre
