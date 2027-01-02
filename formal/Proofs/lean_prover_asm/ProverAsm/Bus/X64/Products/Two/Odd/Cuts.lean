@@ -97,6 +97,7 @@ def jo (x : Sym) : Sym := .bin .or .W64 (.un .trunc .W32 x) (.bin .shl .W64 (.bi
 /-- **A template of the arithmetic.** -/
 def mkO (i : Nat) (rs : List (Reg64 × Sym)) (vr : List (RegMm × List Sym)) (ws : List Write) : Cut2 where
   i := i
+  ret := 8980
   rs := regs8
   regs := [(.rsp, .ptr 0 8), (.rbp, .var 26)] ++ rs
   vregs := vr

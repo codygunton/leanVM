@@ -52,9 +52,9 @@ theorem vertical_turn (H : Home') (hC : ProductsCall rt S σ T pool wp tb cell s
     (stop : ∀ st', ProductsRefused k s0 st' → Q st')
     (scalar : ∀ st', s.logicalRows ≤ 1023 → st'.pc = Host.addrOf (k + 3271) → Path' LoopW.wr hold h0 lines (depth m0) l1 l2 σ' pv sp bytes st'.data → AtTree m0 W (SplitEq.new vars) t b s u i st'.data →
       FW m0 st'.data 368 t → FW m0 st'.data 416 (gf m0 (1344 + 8 * t)).toNat → reg st'.data .rcx = gf m0 (1808 + 104 * t) → reg st'.data .r14 = BitVec.ofNat 64 (SplitEq.new vars).loBits → Reaches s0 st' → Eventually (step1 Host.exe) Q st')
-    (cont : ∀ st' st3 σ1 lines1, st'.pc = Host.addrOf (k + if t = 2 then 5067 else 3207) → Path' LoopW.wr hold h0 lines1 (depth m0) l1 l2 σ1 pv sp bytes st'.data → AtTree m0 W (SplitEq.new vars) t b s u i st3 →
-      FrSame m0 [(672 + 96 * t, 672 + 96 * t + 96)] st3.dmem st'.data.dmem → OwnSame hold st3.dmem st'.data.dmem → reg st'.data .rcx = gf m0 (1344 + 8 * (t + 1)) → reg st'.data .rdx = BitVec.ofNat 64 (t + 1) →
-      reg st'.data .r14 = BitVec.ofNat 64 (SplitEq.new vars).loBits → MsgAt st'.data.dmem (gf m0 (672 + 96 * t)) (msg4 (treeRound u (x :: vars))) → Reaches s0 st' → Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
+    (cont : ∀ st' σ1 lines1, st'.pc = Host.addrOf (k + if t = 2 then 5067 else 3207) → Path' (LoopW.wrT t) hold h0 lines1 (depth m0) l1 l2 σ1 pv sp bytes st'.data → reg st'.data .rcx = gf m0 (1344 + 8 * (t + 1)) →
+      reg st'.data .rdx = BitVec.ofNat 64 (t + 1) → reg st'.data .r14 = BitVec.ofNat 64 (SplitEq.new vars).loBits → MsgAt st'.data.dmem (gf m0 (672 + 96 * t)) (msg4 (treeRound u (x :: vars))) → Reaches s0 st' → Eventually (step1 Host.exe) Q st') :
+    Eventually (step1 Host.exe) Q st := by
   refine head_tree H hp P ht A hpc hcx hdx h14 hW hb hs scalar fun st1 hrows hv1 P1 A1 w368 w416 henv hg h12 r14 s1 ↦ ?_
   have hi : 10 ≤ i := by
     by_contra hlt
@@ -64,13 +64,13 @@ theorem vertical_turn (H : Home') (hC : ProductsCall rt S σ T pool wp tb cell s
   have hm := vertical_msg (x := x) A.state.ok A.groups hi hv
   have hfit := v_fits A.state.ok A.groups hi hv A.first.bits.2
   rcases hv1 with ⟨hn, pc1⟩ | ⟨hn, pc1⟩
-  · refine small_tree H hop hp Rt hT hsp hSt P1 ht A1 pc1 hn hfit henv hg h12 hW hb s1 fun st2 pc2 P2 A2 kw r2 G2 s2 ↦ ?_
+  · refine small_tree H hop hp Rt hT hsp hSt P1 ht A1 pc1 hn hfit henv hg h12 hW hb s1 fun st2 pc2 P2 _ kw r2 G2 s2 ↦ ?_
     rw [hm] at G2
-    exact store_tree H hp P2 ht pc2 G2 (kw 368 (.inl rfl) _ w368) (kw 416 (.inr rfl) _ w416) s2 fun st3 pc3 P3 f3 o3 c3 d3 r3 M3 s3 ↦ cont st3 st2.data σ' lines pc3 P3 A2 f3 o3 c3 d3 (r3.trans (r2.trans r14)) M3 s3
+    exact store_tree H hp P2 ht pc2 G2 (kw 368 (.inl rfl) _ w368) (kw 416 (.inr rfl) _ w416) s2 fun st3 pc3 P3 c3 d3 r3 M3 s3 ↦ cont st3 σ' lines pc3 P3 c3 d3 (r3.trans (r2.trans r14)) M3 s3
   · have w72' : FW m0 st1.data 72 (tb + addrOf inTaskDtpoffLabel).toNat := P1.frame.word rfl (by decide) w72
-    refine parallel_tree H hC hop hp hT hVt hpm hfree hSr hd hrun hjob hbud hSd P1 ht A1 pc1 hn hfit henv hg h12 w72' hW hb s1 stop fun st2 σ2 lines2 pc2 P2 A2 kw r2 G2 s2 ↦ ?_
+    refine parallel_tree H hC hop hp hT hVt hpm hfree hSr hd hrun hjob hbud hSd P1 ht A1 pc1 hn hfit henv hg h12 w72' hW hb s1 stop fun st2 σ2 lines2 pc2 P2 _ kw r2 G2 s2 ↦ ?_
     rw [hm] at G2
-    exact store_tree H hp P2 ht pc2 G2 (kw 368 (.inl rfl) _ w368) (kw 416 (.inr (.inl rfl)) _ w416) s2 fun st3 pc3 P3 f3 o3 c3 d3 r3 M3 s3 ↦ cont st3 st2.data σ2 lines2 pc3 P3 A2 f3 o3 c3 d3 (r3.trans r2) M3 s3
+    exact store_tree H hp P2 ht pc2 G2 (kw 368 (.inl rfl) _ w368) (kw 416 (.inr (.inl rfl)) _ w416) s2 fun st3 pc3 P3 c3 d3 r3 M3 s3 ↦ cont st3 σ2 lines2 pc3 P3 c3 d3 (r3.trans r2) M3 s3
 
 end
 

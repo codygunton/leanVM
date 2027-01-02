@@ -159,8 +159,14 @@ def gather : Cut2 where
 
 /-- The ranges of the frame that the loop writes, besides the word at 480, which gets the value that it has. -/
 def wr : List (Nat × Nat) :=
-  [(32, 64), (80, 112), (128, 192), (216, 240), (296, 376), (384, 432), (440, 456), (464, 480), (512, 528), (576, 584), (608, 624), (648, 656), (672, 960), (992, 1016), (1088, 1184), (1416, 1424), (1440, 1568), (1680, 1688),
+  [(32, 64), (80, 112), (128, 192), (216, 240), (296, 376), (384, 432), (440, 456), (464, 480), (512, 528), (576, 584), (608, 624), (648, 656), (992, 1016), (1088, 1184), (1416, 1424), (1440, 1568), (1680, 1688),
     (1728, 1776), (2128, 2144), (2208, 2240), (2312, 2320), (2336, 2384), (2464, 2560)]
+
+/-- `wr`, with the place of the message of the tree `t`, which the end of its turn writes. -/
+def wrT (t : Nat) : List (Nat × Nat) := (672 + 96 * t, 672 + 96 * t + 96) :: wr
+
+/-- `wr`, with the places of the three messages. -/
+def wrA : List (Nat × Nat) := (672, 960) :: wr
 
 /-- RBP, R13 and R14 stay. -/
 def three : List (Reg64 × Sym) := both ++ [(.r14, .reg .r14)]
@@ -212,7 +218,9 @@ theorem small_ok : walkOk code jumpTargets [3192] small wSmall = true ∧ stays 
 
 theorem smallRet_ok : walkOk code jumpTargets [3192, 3321] smallRet wSmallRet = true ∧ stays wr wSmallRet = true := by decide +kernel
 
-theorem store_ok : ∀ t < 3, walkOk code jumpTargets [3207, 5067] (store t) (wStore t) = true ∧ stays wr (wStore t) = true := by decide +kernel
+theorem wr_in : ∀ t < 3, within wr (wrT t) = true ∧ within (wrT t) wrA = true := by decide
+
+theorem store_ok : ∀ t < 3, walkOk code jumpTargets [3207, 5067] (store t) (wStore t) = true ∧ stays (wrT t) (wStore t) = true := by decide +kernel
 
 end
 

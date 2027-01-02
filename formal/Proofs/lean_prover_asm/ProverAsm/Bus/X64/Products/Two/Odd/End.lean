@@ -54,11 +54,21 @@ theorem e5_ok : chainOk (σAt e5.S0 c4795 169) c4776 c4795 e5.S0 [] chainL = tru
 
 theorem e5_facts : factsOk RE (σAt e5.S0 c4795 169) Fc4776 Fc4795 (fun _ _ _ ↦ []) = true := by decide +kernel
 
-/-- **The gathered message's words**, with the row's in them; the frame but for them, and the registers. -/
-theorem e6_ok : ((e6.S1.reg .rsp == some (.ptr 0 (8 : Nat)) && e6.S1.reg .rbp == some (.var 26) && e6.S1.reg .r13 == some (.lit 576460752303423488) && e6.S1.reg .r14 == some (.var 35)) &&
-    writesWithin e6.S1 [(0, 1096, 1192)] && accOff.zipIdx.all fun o ↦ match findWrite 0 (o.1 + 8) (e6.S1.mem ++ e6.S1.known) with
-      | some (v, 0) => factOk RE Fc4795 (fun _ _ _ ↦ []) (.lim [.u (o.2 / 3), .p (o.2 / 3)] (o.2 % 3) 0) v
-      | _ => false) = true := by decide +kernel
+theorem e6_ok : chainOk (σAt e6.S1 last 100) c4795 last e6.S1 [(1088, 1184)] chainL = true := by decide +kernel
+
+theorem e6_facts : factsOk RE (σAt e6.S1 last 100) Fc4795 Flast (fun _ _ _ ↦ []) = true := by decide +kernel
+
+theorem e1_keep : keepsOk fixG (σAt e1.S1 c4703 100) = true := by decide +kernel
+
+theorem e2_keep : keepsOk fixG (σAt e2.S0 c4735 118) = true := by decide +kernel
+
+theorem e3_keep : keepsOk fixG (σAt e3.S0 c4754 145) = true := by decide +kernel
+
+theorem e4_keep : keepsOk fixG (σAt e4.S0 c4776 157) = true := by decide +kernel
+
+theorem e5_keep : keepsOk fixG (σAt e5.S0 c4795 169) = true := by decide +kernel
+
+theorem e6_keep : keepsOk fixG (σAt e6.S1 last 100) = true := by decide +kernel
 
 end
 

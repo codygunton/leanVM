@@ -123,6 +123,15 @@ local notation "Home'" => Home rt S σ T pool wp tb cell sc blocks rw W m0
 theorem Path.start (hk : KeptAt rt S σ T pool wp tb cell sc f blocks W m0 σ' lines (l1 ++ pv.block 1 ++ l2) h0) (hT : TranscriptIn σ' h0.dmem ps t sp bytes pv) (hs : ∀ b ∈ hold, b ∈ l1 ++ l2) :
     Path' L hold h0 lines f l1 l2 σ' pv sp bytes h0 := ⟨hk, rfl, rfl, fun _ _ _ ↦ rfl, hs, fun _ _ _ _ ↦ rfl, hT⟩
 
+/-- A stretch that writes less. -/
+theorem Path.widen {m : MachineData} (P : Path' L hold h0 lines f l1 l2 σ' pv sp bytes m) {L' : List (Nat × Nat)} (h : within L L' = true) : Path' L' hold h0 lines f l1 l2 σ' pv sp bytes m :=
+  ⟨P.kept, P.rbp, P.r13, P.frame.mono h, P.sub, P.own, P.tr⟩
+
+/-- A stretch after a stretch. -/
+theorem Path.trans {m m' : MachineData} {lines' : Nat → BitVec 64 × Nat} {σ1 : RtState} {l1' l2' : List (BitVec 64 × Nat)} {pv' : VecHdr} {sp' : Sponge} {bytes' : List UInt8} {L' : List (Nat × Nat)} (P : Path' L hold h0 lines f l1 l2 σ' pv sp bytes m)
+    (P' : Path' L' hold m lines' f l1' l2' σ1 pv' sp' bytes' m') (h : within L' L = true) : Path' L hold h0 lines' f l1' l2' σ1 pv' sp' bytes' m' :=
+  ⟨P'.kept, P'.rbp.trans P.rbp, P'.r13.trans P.r13, P.frame.into P'.frame h, P'.sub, P.own.trans P'.own, P'.tr⟩
+
 theorem Path.mem {m : MachineData} (P : Path' L hold h0 lines f l1 l2 σ' pv sp bytes m) {b : BitVec 64 × Nat} (hb : b ∈ hold) : b ∈ l1 ++ pv.block 1 ++ l2 :=
   (List.mem_append.mp (P.sub b hb)).elim (fun h ↦ List.mem_append_left _ (List.mem_append_left _ h)) (List.mem_append_right _)
 

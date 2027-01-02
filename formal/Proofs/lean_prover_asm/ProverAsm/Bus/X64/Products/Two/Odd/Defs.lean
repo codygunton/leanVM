@@ -36,6 +36,24 @@ def Fgath : List (Nat × Fact RB) := (List.range 12).map fun j ↦ (41 + j, .lim
 /-- The checks' arithmetic of the second half: the high factor is region 3. -/
 def RE : Arith RB := ProverAsm.Bus.X64.Rms.endArith 3 0 (fun _ ↦ 0) (fun _ ↦ 0) (fun _ ↦ 0)
 
+/-- The ghosts that no template of the arithmetic changes: the places, the numbers and the message gathered so far; and up to the accumulators also their first words. -/
+def fixG : List Nat := (List.range 36).map (17 + ·)
+@[inherit_doc fixG] def fixA : List Nat := (List.range 60).map (17 + ·)
+
+/-- An edge's ghosts that are new are none of `ks`. -/
+def keepsOk (ks : List Nat) (σ : List (Nat × Sym)) : Bool := ks.all fun r ↦ (σ.lookup r).isNone
+
+/-- **The row is in the gathered message** (4824): the words, the ghosts 100 on. -/
+def last : Cut2 where
+  i := 4824
+  rs := regs8
+  regs := [(.rsp, .ptr 0 8), (.rbp, .var 26), (.r13, .lit 576460752303423488), (.r14, .var 35)]
+  words := fw 480 (.var 39) :: (List.range 12).map fun j ↦ fw (accOff.getD j 0) (.var (100 + j))
+  ro := [1, 2, 3, 4, 5, 6, 7]
+
+/-- What the ghosts of `last` are. -/
+def Flast : List (Nat × Fact RB) := (List.range 12).map fun j ↦ (100 + j, .lim [.u (j / 3), .p (j / 3)] (j % 3) 0)
+
 /-- The ghosts of 4703 that are the sums' limbs: each with its sum and its limb. -/
 def sumAt : List (Nat × Nat × Nat) := [(106, 2, 0), (107, 2, 1), (108, 1, 0), (109, 1, 1), (110, 0, 2), (111, 1, 2), (112, 2, 2), (113, 3, 2), (114, 3, 0), (115, 3, 1), (116, 0, 0), (117, 0, 1)]
 

@@ -37,15 +37,15 @@ end
 
 public section
 
-theorem wr_eq : clear LoopW.wr 1216 80 = true ∧ ∀ t < 3, clear LoopW.wr (1808 + 104 * t) 104 = true := by decide
+theorem wr_eq : clear LoopW.wrA 1216 80 = true ∧ ∀ t < 3, clear LoopW.wrA (1808 + 104 * t) 104 = true := by decide
 
 section
 variable {m0 m m' : MachineData} {W : EqBufs} {eq : SplitEq} {t : Nat} {b : TreeBufs} {s : Layer} {u : Array E} {i : Nat} {hold : List (BitVec 64 × Nat)}
 
 /-- **The turn's objects across a stretch of the loop.** -/
-theorem AtTree.keep (h : AtTree m0 W eq t b s u i m) (ht : t < 3) (hf : FrSame m0 LoopW.wr m.dmem m'.dmem) (ho : OwnSame hold m.dmem m'.dmem) (hW : ∀ x ∈ W.blocks, x ∈ hold) (hb : ∀ x ∈ b.blocks, x ∈ hold) : AtTree m0 W eq t b s u i m' := by
-  have w : ∀ {o v : Nat}, clear LoopW.wr o 8 = true → o + 8 ≤ 3072 → FW m0 m o v → FW m0 m' o v := fun h1 h2 h3 ↦ hf.word h1 h2 h3
-  have hs : ∀ t : Fin 3, clear LoopW.wr (1344 + 8 * t.val) 8 = true := by decide
+theorem AtTree.keep (h : AtTree m0 W eq t b s u i m) (ht : t < 3) (hf : FrSame m0 LoopW.wrA m.dmem m'.dmem) (ho : OwnSame hold m.dmem m'.dmem) (hW : ∀ x ∈ W.blocks, x ∈ hold) (hb : ∀ x ∈ b.blocks, x ∈ hold) : AtTree m0 W eq t b s u i m' := by
+  have w : ∀ {o v : Nat}, clear LoopW.wrA o 8 = true → o + 8 ≤ 3072 → FW m0 m o v → FW m0 m' o v := fun h1 h2 h3 ↦ hf.word h1 h2 h3
+  have hs : ∀ t : Fin 3, clear LoopW.wrA (1344 + 8 * t.val) 8 = true := by decide
   exact ⟨⟨h.first.weights.keep (hf.ag wr_eq.1 (by decide)) ho hW, ⟨w rfl (by decide) h.first.lo.1, w rfl (by decide) h.first.lo.2⟩, ⟨w rfl (by decide) h.first.hi.1, w rfl (by decide) h.first.hi.2⟩,
     ⟨w rfl (by decide) h.first.bits.1, h.first.bits.2⟩, w rfl (by decide) h.first.mask, fun t ↦ w (hs t) (by omega) (h.first.states t)⟩, h.state.keep (hf.ag (wr_eq.2 t ht) (by omega)) ho hb, h.groups, h.small⟩
 
@@ -82,7 +82,7 @@ theorem head_tree (H : Home') (hp : Placed productsCode k) (P : Path' LoopW.wr h
   have hrs : (LoopW.head t).regions (ghosts m0 vs) = frameReg m0 :: [] := rfl
   have nat : ∀ {x : Nat}, x < 2 ^ 64 → (BitVec.ofNat 64 x).toNat = x := fun h ↦ by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
   have keep : ∀ {st1 : MachineState} {L1 : List (Nat × Nat)}, Path' LoopW.wr hold h0 lines (depth m0) l1 l2 σ' pv sp bytes st1.data → FrSame m0 L1 st.data.dmem st1.data.dmem →
-      (∀ q, ¬ scratchRet m0 S q → (([] : List (Nat × Nat × Nat)) ≠ [] → ¬ InRange (0 : BitVec 64) 0 q) → st1.data.dmem.get? q = st.data.dmem.get? q) → (L1.all fun r ↦ Nat.ble r.2 r.1 || LoopW.wr.any fun r' ↦ Nat.ble r'.1 r.1 && Nat.ble r.2 r'.2) = true →
+      (∀ q, ¬ scratchRet m0 S q → (([] : List (Nat × Nat × Nat)) ≠ [] → ¬ InRange (0 : BitVec 64) 0 q) → st1.data.dmem.get? q = st.data.dmem.get? q) → (L1.all fun r ↦ Nat.ble r.2 r.1 || LoopW.wrA.any fun r' ↦ Nat.ble r'.1 r.1 && Nat.ble r.2 r'.2) = true →
       AtTree m0 W eq t b s u i st1.data := fun P1 f1 q1 hl ↦
     A.keep ht (f1.mono hl) (fun x hx q hq ↦ q1 q (P.kept.own_stk H (P.mem hx) hq) fun h ↦ (h rfl).elim) hW hb
   have words : ∀ {m : MachineData}, AllOf (fun x : Nat × Sym ↦ WordAt m.dmem (gf m0 x.1) 8 (x.2.eval ((LoopW.head t).envAt k (ghosts m0 vs) st.data)).toNat) [(1728, .ptr 0 ((1680 + 8 : Nat) : Int)), (1736, .ptr 0 ((1216 + 8 : Nat) : Int)), (1744, .var 24),
@@ -220,9 +220,8 @@ set_option maxHeartbeats 1000000 in
 /-- **The end of a turn**: the gathered message goes to its place, and the next turn begins, or the loop ends. -/
 theorem store_tree (H : Home') (hp : Placed productsCode k) (P : Path' LoopW.wr hold h0 lines (depth m0) l1 l2 σ' pv sp bytes st.data) (ht : t < 3) (hpc : st.pc = Host.addrOf (k + 3192)) {f : Msg} (G : Gathered m0 st.data f) (w1 : FW m0 st.data 368 t)
     (w2 : FW m0 st.data 416 (gf m0 (1344 + 8 * t)).toNat) (hs : Reaches s0 st)
-    (cont : ∀ st', st'.pc = Host.addrOf (k + if t = 2 then 5067 else 3207) → Path' LoopW.wr hold h0 lines (depth m0) l1 l2 σ' pv sp bytes st'.data → FrSame m0 [(672 + 96 * t, 672 + 96 * t + 96)] st.data.dmem st'.data.dmem →
-      OwnSame hold st.data.dmem st'.data.dmem → reg st'.data .rcx = gf m0 (1344 + 8 * (t + 1)) → reg st'.data .rdx = BitVec.ofNat 64 (t + 1) → reg st'.data .r14 = reg st.data .r14 → MsgAt st'.data.dmem (gf m0 (672 + 96 * t)) f → Reaches s0 st' →
-      Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
+    (cont : ∀ st', st'.pc = Host.addrOf (k + if t = 2 then 5067 else 3207) → Path' (LoopW.wrT t) hold h0 lines (depth m0) l1 l2 σ' pv sp bytes st'.data → reg st'.data .rcx = gf m0 (1344 + 8 * (t + 1)) → reg st'.data .rdx = BitVec.ofNat 64 (t + 1) →
+      reg st'.data .r14 = reg st.data .r14 → MsgAt st'.data.dmem (gf m0 (672 + 96 * t)) f → Reaches s0 st' → Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
   let vs : List (BitVec 64) := [0, 0] ++ (List.range 12).map (msgW f)
   have gh : ∀ j < 12, ghosts m0 vs (20 + j) = msgW f j := fun j hj ↦ by
     rw [ghosts, ite_eq_right (by omega), show 20 + j - 18 = j + 2 by omega, List.getD_eq_getElem?_getD]
@@ -230,7 +229,7 @@ theorem store_tree (H : Home') (hp : Placed productsCode k) (P : Path' LoopW.wr 
     rw [List.getElem?_range hj]
     rfl
   have hrs : (LoopW.store t).regions (ghosts m0 vs) = frameReg m0 :: [] := rfl
-  refine P.walk H (psIn g m0) hp (LoopW.store_ok t ht) (bs := [(1088, 32), (1120, 32), (1152, 32)]) (xs := []) ⟨rfl, rfl, rfl, rfl, by decide⟩ hrs (fun _ h ↦ by cases h) .nil hpc trivial
+  refine (P.widen (LoopW.wr_in t ht).1).walk H (psIn g m0) hp (LoopW.store_ok t ht) (bs := [(1088, 32), (1120, 32), (1152, 32)]) (xs := []) ⟨rfl, rfl, rfl, rfl, by decide⟩ hrs (fun _ h ↦ by cases h) .nil hpc trivial
     (fs := (368, .lit t) :: (416, .ptr 0 ((1344 + 8 * t + 8 : Nat) : Int)) :: (List.range 12).map fun j ↦ (LoopW.accOff.getD j 0, Sym.var (20 + j))) (ms := []) ⟨?_, ?_, allOf_intro fun x hx ↦ ?_⟩ trivial trivial trivial (c := (0, 0)) (.inl rfl)
     (fun w hw p hp' ↦ by rw [List.mem_singleton.mp hw] at hp'; cases hp') hs ⟨fun st1 G1 hs1 hlv ↦ ?_, trivial⟩
   · show FW m0 st.data 368 (BitVec.ofNat 64 t).toNat
@@ -244,9 +243,9 @@ theorem store_tree (H : Home') (hp : Placed productsCode k) (P : Path' LoopW.wr 
     show FW m0 st.data _ (ghosts m0 vs (20 + j)).toNat
     rw [gh j hj]
     exact G j hj
-  obtain ⟨P1, q1⟩ := hlv rfl
-  obtain ⟨-, f1, -, r1, w1, -⟩ := G1.live rfl
-  refine cont st1 (G1.stop _ rfl) P1 f1 (fun x hx q hq ↦ q1 q (P.kept.own_stk H (P.mem hx) hq) fun h ↦ (h rfl).elim) (r1.1.trans (frame_ptr H hrs _)) r1.2.1 r1.2.2.2.2.1 (msg_at H (by omega) fun j hj ↦ ?_) hs1
+  obtain ⟨P1, -⟩ := hlv rfl
+  obtain ⟨-, -, -, r1, w1, -⟩ := G1.live rfl
+  refine cont st1 (G1.stop _ rfl) P1 (r1.1.trans (frame_ptr H hrs _)) r1.2.1 r1.2.2.2.2.1 (msg_at H (by omega) fun j hj ↦ ?_) hs1
   have h := mem_of_allOf w1 (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩)
   have h' : FW m0 st1.data (672 + 96 * t + 8 * j) (ghosts m0 vs (20 + j)).toNat := h
   rwa [gh j hj] at h'
