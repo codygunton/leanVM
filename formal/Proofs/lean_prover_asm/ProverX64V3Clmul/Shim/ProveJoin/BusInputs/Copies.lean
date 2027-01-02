@@ -41,6 +41,9 @@ theorem no_false {E : Env} {c : Sym} {x : BitVec 64} (h : (no c).eval E = true) 
   have e : ((BusInputs.L 0).eval E).toNat = 0 := rfl
   omega
 
+/-- The words while the lists are copied. -/
+abbrev copyWs (vP vQ vC : VecHdr) (bp : BitVec 64) : List (Nat × Nat) := [(480, 167), (488, bp.toNat)] ++ moveWs vP vQ vC
+
 /-- **The three lists while they are copied**: the buffer `bp` has the first `n` of all sources. -/
 structure Cpy (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks W : List (BitVec 64 × Nat)) (m0 : MachineData) (lines' : Nat → BitVec 64 × Nat) (own0 : List (BitVec 64 × Nat)) (d0 : DataMem) (s0 : MachineState)
     (vP vQ vC : VecHdr) (bp : BitVec 64) (n f : Nat) (σ' : RtState) (own : List (BitVec 64 × Nat)) (ws : List (Nat × Nat)) (st : MachineState) : Prop where
@@ -64,6 +67,9 @@ theorem Cpy.walk {bp : BitVec 64} {n : Nat} (L : List (Nat × Nat)) (h : Cp vP v
   · rw [lb_block (by omega) hP]; exact fun b hb ↦ O b (by simp [List.mem_singleton.mp hb])
   · rw [lb_block (by omega) hQ]; exact fun b hb ↦ O b (by simp [List.mem_singleton.mp hb])
   · rw [lb_block (by omega) hC]; exact fun b hb ↦ O b (by simp [List.mem_singleton.mp hb])
+
+theorem Cpy.add {bp : BitVec 64} {n f : Nat} (h : Cp vP vQ vC bp n f σ' own ws st) (hw : Ws m0 st.data.dmem ws') : Cp vP vQ vC bp n f σ' own (ws' ++ ws) st :=
+  ⟨⟨h.src.now, h.src.P, h.src.Q, h.src.C, fun p hp ↦ (List.mem_append.mp hp).elim (hw p) (h.src.ws p)⟩, h.all⟩
 
 /-- **The copy of one list** `v` of `n` sources behind the first `o`. -/
 theorem Cpy.copy (F : Libs rt S Sr) {bp : BitVec 64} {o n : Nat} {v : VecHdr} {src : List Nat} (h : Cp vP vQ vC bp o 2944 σ' own ws st) (hv : lb v ∈ [lb vP, lb vQ, lb vC]) (hs : PList st.data.dmem v n src) (h0 : 0 < n) (ho : o + n ≤ 167) (he : ∀ j < n, srcAll.getD (o + j) 0 = src.getD j 0)
@@ -134,36 +140,41 @@ theorem Srcs.start (hpl : Placed peCode k) (F : Libs rt S Sr) (E : Ends s0 k R) 
 
 /-- From 4271 to 4299: a list is copied. -/
 theorem Cpy.one (hpl : Placed peCode k) (F : Libs rt S Sr) {bp : BitVec 64} (Z : Cp vP vQ vC bp 0 2936 σ' own (moveWs vP vQ vC) st) (hpc : st.pc = Host.addrOf (k + 4271)) (hz : bp ≠ 0) (r0 : reg st.data .rax = bp) (r1 : reg st.data .rbp = 59#64) (r2 : reg st.data .rbx = 49#64) (r3 : reg st.data .r12 = 2672#64) (r4 : reg st.data .r15 = 167#64)
-    (cont : ∀ st', Cp vP vQ vC bp 59 2936 σ' own (moveWs vP vQ vC) st' → st'.pc = Host.addrOf (k + 4299) → reg st'.data .rbx = 49#64 → reg st'.data .r12 = 0 → reg st'.data .r14 = 59#64 → reg st'.data .r15 = 167#64 → reg st'.data .r13 = bp → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+    (cont : ∀ st', Cp vP vQ vC bp 59 2936 σ' own (copyWs vP vQ vC bp) st' → st'.pc = Host.addrOf (k + 4299) → reg st'.data .rbx = 49#64 → reg st'.data .r12 = 0 → reg st'.data .r14 = 59#64 → reg st'.data .r15 = 167#64 → reg st'.data .r13 = bp → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have N := Z.src.now
   have V := Z.src.ws
   refine go H hpl N.kept okCpy1 [vP.cap, vP.ptr, vQ.cap, vQ.ptr, vC.cap, vC.ptr, bp, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, gotAddr "memcpy"] 0 rfl rfl hpc (fun r hr ↦ by rw [List.mem_singleton.mp hr]; exact got_seen H N.kept (by decide)) (List.pairwise_singleton _ _) (.inl rfl) N.reach ⟨r1, r2, r3, r4, r0, trivial⟩
     ⟨V (160, vP.cap.toNat) (by simp), V (96, vP.ptr.toNat) (by simp), V (112, vQ.cap.toNat) (by simp), V (104, vQ.ptr.toNat) (by simp), V (192, vC.cap.toNat) (by simp), V (120, vC.ptr.toNat) (by simp), V (144, 59) (by simp), got_word H N.kept (by decide), trivial⟩ rfl ⟨rfl, trivial⟩ trivial trivial ⟨rfl, trivial, trivial⟩ rfl ⟨fun st1 G k1 ↦ ?_, fun st1 G _ ↦ absurd ((nz_iff G.conds.1).mpr hz) (by decide), trivial⟩
   have Z1 := Z.walk H [(480, 504)] (ws' := moveWs vP vQ vC) G k1 rfl rfl (G.frame.mono rfl) (fun _ h ↦ h) rfl
+  replace Z1 := Z1.add H (ws' := [(480, 167), (488, bp.toNat)]) fun p hp ↦ by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+    rcases hp with rfl | rfl
+    · exact G.words.1
+    · exact G.words.2.1
   obtain ⟨gd, g1, gs, gt, g2, g3, g4, g5, -⟩ := G.regs
   refine Z1.copy H F (v := vP) (n := 59) (by simp) Z1.src.P (by omega) (by omega) (fun j hj ↦ by rw [Nat.zero_add]; exact (srcAll_at.2.1 j hj).1) G.pc.1 (gt.trans (by rw [show BitVec.ofNat 64 (16 * 0) = 0#64 from rfl, BitVec.add_zero]; rfl)) gs gd rfl fun st2 Z2 p2 r2 ↦ ?_
   exact cont st2 Z2 (p2.trans G.pc.2) ((r2 .rbx rfl).trans g1) ((r2 .r12 rfl).trans g2) ((r2 .r14 rfl).trans g4) ((r2 .r15 rfl).trans g5) ((r2 .r13 rfl).trans g3)
 
 /-- From 4299 to 4317: a list is copied. -/
-theorem Cpy.two (hpl : Placed peCode k) (F : Libs rt S Sr) {bp : BitVec 64} (Z : Cp vP vQ vC bp 59 2936 σ' own (moveWs vP vQ vC) st) (hpc : st.pc = Host.addrOf (k + 4299)) (r1 : reg st.data .rbx = 49#64) (r2 : reg st.data .r12 = 0) (r3 : reg st.data .r14 = 59#64) (r4 : reg st.data .r15 = 167#64) (r5 : reg st.data .r13 = bp)
-    (cont : ∀ st', Cp vP vQ vC bp 118 2936 σ' own (moveWs vP vQ vC) st' → st'.pc = Host.addrOf (k + 4317) → reg st'.data .rbx = 49#64 → reg st'.data .r12 = 59#64 → reg st'.data .r14 = 59#64 → reg st'.data .r15 = 167#64 → reg st'.data .r13 = bp → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+theorem Cpy.two (hpl : Placed peCode k) (F : Libs rt S Sr) {bp : BitVec 64} (Z : Cp vP vQ vC bp 59 2936 σ' own (copyWs vP vQ vC bp) st) (hpc : st.pc = Host.addrOf (k + 4299)) (r1 : reg st.data .rbx = 49#64) (r2 : reg st.data .r12 = 0) (r3 : reg st.data .r14 = 59#64) (r4 : reg st.data .r15 = 167#64) (r5 : reg st.data .r13 = bp)
+    (cont : ∀ st', Cp vP vQ vC bp 118 2936 σ' own (copyWs vP vQ vC bp) st' → st'.pc = Host.addrOf (k + 4317) → reg st'.data .rbx = 49#64 → reg st'.data .r12 = 59#64 → reg st'.data .r14 = 59#64 → reg st'.data .r15 = 167#64 → reg st'.data .r13 = bp → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have N := Z.src.now
   have V := Z.src.ws
   refine go H hpl N.kept okCpy2 [vP.cap, vP.ptr, vQ.cap, vQ.ptr, vC.cap, vC.ptr, bp, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, gotAddr "memcpy"] 0 rfl rfl hpc (fun r hr ↦ by rw [List.mem_singleton.mp hr]; exact got_seen H N.kept (by decide)) (List.pairwise_singleton _ _) (.inl rfl) N.reach ⟨r1, r2, r3, r4, r5, trivial⟩
     ⟨V (160, vP.cap.toNat) (by simp), V (96, vP.ptr.toNat) (by simp), V (112, vQ.cap.toNat) (by simp), V (104, vQ.ptr.toNat) (by simp), V (192, vC.cap.toNat) (by simp), V (120, vC.ptr.toNat) (by simp), V (144, 59) (by simp), got_word H N.kept (by decide), trivial⟩ rfl ⟨rfl, trivial⟩ trivial trivial ⟨rfl, trivial⟩ rfl ⟨fun st1 G k1 ↦ ?_, trivial⟩
-  have Z1 := Z.walk H [(496, 504)] (ws' := moveWs vP vQ vC) G k1 rfl rfl (G.frame.mono rfl) (fun _ h ↦ h) rfl
+  have Z1 := Z.walk H [(496, 504)] (ws' := copyWs vP vQ vC bp) G k1 rfl rfl (G.frame.mono rfl) (fun _ h ↦ h) rfl
   obtain ⟨gd, g1, gs, gt, g2, g3, g4, g5, -⟩ := G.regs
   refine Z1.copy H F (v := vQ) (n := 59) (by simp) Z1.src.Q (by omega) (by omega) (fun j hj ↦ (srcAll_at.2.1 j hj).2) G.pc.1 (gt.trans (bv_add64 _ _)) gs gd rfl fun st2 Z2 p2 r2 ↦ ?_
   exact cont st2 Z2 (p2.trans G.pc.2) ((r2 .rbx rfl).trans g1) ((r2 .r12 rfl).trans g2) ((r2 .r14 rfl).trans g4) ((r2 .r15 rfl).trans g5) ((r2 .r13 rfl).trans g3)
 
 /-- From 4317 to 4333: a list is copied. -/
-theorem Cpy.three (hpl : Placed peCode k) (F : Libs rt S Sr) {bp : BitVec 64} (Z : Cp vP vQ vC bp 118 2936 σ' own (moveWs vP vQ vC) st) (hpc : st.pc = Host.addrOf (k + 4317)) (r1 : reg st.data .rbx = 49#64) (r2 : reg st.data .r12 = 59#64) (r3 : reg st.data .r14 = 59#64) (r4 : reg st.data .r15 = 167#64) (r5 : reg st.data .r13 = bp)
-    (cont : ∀ st', Cp vP vQ vC bp 167 2936 σ' own (moveWs vP vQ vC) st' → st'.pc = Host.addrOf (k + 4333) → reg st'.data .rbx = 49#64 → reg st'.data .r12 = 118#64 → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+theorem Cpy.three (hpl : Placed peCode k) (F : Libs rt S Sr) {bp : BitVec 64} (Z : Cp vP vQ vC bp 118 2936 σ' own (copyWs vP vQ vC bp) st) (hpc : st.pc = Host.addrOf (k + 4317)) (r1 : reg st.data .rbx = 49#64) (r2 : reg st.data .r12 = 59#64) (r3 : reg st.data .r14 = 59#64) (r4 : reg st.data .r15 = 167#64) (r5 : reg st.data .r13 = bp)
+    (cont : ∀ st', Cp vP vQ vC bp 167 2936 σ' own (copyWs vP vQ vC bp) st' → st'.pc = Host.addrOf (k + 4333) → reg st'.data .rbx = 49#64 → reg st'.data .r12 = 118#64 → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have N := Z.src.now
   have V := Z.src.ws
   refine go H hpl N.kept okCpy3 [vP.cap, vP.ptr, vQ.cap, vQ.ptr, vC.cap, vC.ptr, bp, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, gotAddr "memcpy"] 0 rfl rfl hpc (fun r hr ↦ by rw [List.mem_singleton.mp hr]; exact got_seen H N.kept (by decide)) (List.pairwise_singleton _ _) (.inl rfl) N.reach ⟨r1, r2, r3, r4, r5, trivial⟩
     ⟨V (160, vP.cap.toNat) (by simp), V (96, vP.ptr.toNat) (by simp), V (112, vQ.cap.toNat) (by simp), V (104, vQ.ptr.toNat) (by simp), V (192, vC.cap.toNat) (by simp), V (120, vC.ptr.toNat) (by simp), V (144, 59) (by simp), got_word H N.kept (by decide), trivial⟩ rfl ⟨rfl, trivial⟩ trivial trivial ⟨rfl, trivial⟩ rfl ⟨fun st1 G k1 ↦ ?_, trivial⟩
-  have Z1 := Z.walk H [(496, 504)] (ws' := moveWs vP vQ vC) G k1 rfl rfl (G.frame.mono rfl) (fun _ h ↦ h) rfl
+  have Z1 := Z.walk H [(496, 504)] (ws' := copyWs vP vQ vC bp) G k1 rfl rfl (G.frame.mono rfl) (fun _ h ↦ h) rfl
   obtain ⟨gd, g1, gs, gt, g2, g3, -⟩ := G.regs
   refine Z1.copy H F (v := vC) (n := 49) (by simp) Z1.src.C (by omega) (by omega) (fun j hj ↦ srcAll_at.2.2 j hj) G.pc.1 (gt.trans (bv_add64 _ _)) gs gd rfl fun st2 Z2 p2 r2 ↦ ?_
   exact cont st2 Z2 (p2.trans G.pc.2) ((r2 .rbx rfl).trans g1) ((r2 .r12 rfl).trans g2)
