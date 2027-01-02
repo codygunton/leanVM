@@ -88,6 +88,23 @@ theorem prog_step {l0 l : MachineState} {m : DataMem} {g g' : G} {es : List Ent}
     show (⟨{ l.data with dmem := (A).view m es }, l.pc⟩ : MachineState) = ⟨{ m₁ with dmem := (A).view m es }, l.pc⟩
     rw [hv, ← heq]
 
+/-- **A claimer in its run, running with an empty buffer, steps or stands at its segment's end** (`WinInst.safe` at
+the claim phases, inside a segment: a step within the rely is enabled, `Lift.can_step_grp`). What is left of `safe`
+there is the segment's end `Q`: a call's move (the call's contract), the claim's return and its way back to `take`,
+or a stop (an end of the process, `SitePrem.noPanic`). -/
+theorem prog_enabled (hsys : lib (Kraken.label! "syscall"))
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) {S : Sys MachineState DataMem Ent G} {i : Nat}
+    {t : Thr MachineState} (ht : S.thr i = some t) (hr : t.mode = .run) (hb : S.buf i = []) (hg : Lg S.lib)
+    (h : ClaimProg lib Call Spawn t.tb F W Rd Rel Lg Q t.st (S.view A i)) :
+    (∃ s, At Rel t (S.view A i) s ∧ Q s) ∨ ∃ S', Step A i S S' := by
+  obtain ⟨s, hat, hev⟩ := h
+  cases hev with
+  | done _ hq => exact .inl ⟨s, hat, hq⟩
+  | step _ mid hs _ =>
+    obtain ⟨_, _, _, hS'⟩ := (Lift.can_step_grp hsys hsp ht rfl hr hat hg hs.1 (R' := Rel)
+      (Lg₂ := fun _ ↦ False) (fun _ _ h ↦ h) fun _ _ h ↦ h.elim).1 (.inl hb)
+    exact .inr hS'
+
 section
 variable {Rel : Nat → BitVec 64 → List (BitVec 64 × Nat) → DataMem → DataMem → Prop}
   {Fc Wc Rdc : Nat → BitVec 64 → List (BitVec 64 × Nat) → BitVec 64 → Prop}

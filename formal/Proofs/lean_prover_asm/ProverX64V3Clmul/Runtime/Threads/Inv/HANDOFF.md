@@ -271,6 +271,12 @@ x86 side:
    slot); the clause is on the view, so buffered and streaming stores are in it. `Fields.claim_off_drainFrame`: a
    claim's writes (`W`, `scratchRet` below its call) miss `drain`'s 88-byte frame (for `hpost`'s `Keep`). Still `∀ m`:
    `Dec`, `Claims.keep`, `LiveCls.ph`, `WinInst.keepIdle`/`freeOff` (restrict when a case needs it).
+   `ClaimRun.prog_enabled`: `WinInst.safe` at the claim phases inside a segment (a claimer running with an empty
+   buffer steps, `Lift.can_step_grp`, or stands at its segment's end). Owed there: a move at each `ClaimCall` end
+   (the call's contract), the `End → take` tail, a stop as an end of the process (`SitePrem.noPanic`, on the view).
+   Not done: one `Classified` case per kind (needs the concrete x86 `C.ph` at the loop's PCs; with `Cls.sm` it may
+   read the frame; the load at 63: `Spans.stepS_of_step1Acc` with `Pool.word_load` gives its `stepS`, as `store_stepS` does for `store0_moves`); item 3's
+   `hw`/`hone` (the wake loops' PC ranges for `pw`), `Ow`'s facts, `IdleInst`.
    Item 1 (start ghost): the plan owner's ruling is ONE induction `∀ r k, InvR r k` on runs from S0, the state
    invariant a corollary by `Reach ↔ a run from S0`, and `thr_cases`' third arm once. Limit 700 lines. Not started.
 4f. **The start slot (ThreadStart41/42, a-startslot 0204104862, merged).** `Classified.ev`/`own` at `.start` FOUND
@@ -320,6 +326,8 @@ the frame over `Xc c ∪ pv tb`, and fix what the concrete `Gen.Cls` must record
 | `Call.ok` at S0 | owed by: the library's state at the site's S0 |
 
 ## Measured
+
+`Inv/`: 11,190 lines (after the uniform fix, `claim_off_drainFrame`, `prog_enabled`).
 
 `Inv/`: 10,925 lines (after the x64Own cut, `resume_of`, `ro_of`; with ClassifyStart and StartTwo's merge).
 
