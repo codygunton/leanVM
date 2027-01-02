@@ -390,7 +390,7 @@ theorem shape : (h.job ev tb).Shape := by
   have hL := hla.2.2 (g 24, 8 * ps.length) (by
     rw [h.live]
     exact List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
-  have h1 : 48 * cap < 2 ^ 63 := hP.2.2.2.1
+  have h1 : 48 * cap < 2 ^ 61 := hP.2.2.2.1
   have h2 := hR.len
   exact deepJob_shape h.bef hsort hR.runs (words_ne h.pre h.bef) hL.2.2.1 hL.2.1 (by omega)
 
