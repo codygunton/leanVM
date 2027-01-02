@@ -33,10 +33,4 @@ public theorem alignLit_abort [Host] {env : Env} {S : SState} {st : MachineState
     exact bne_iff_ne.mp h
   · cases h
 
-/-- **`malloc`'s null test, taken**: RAX is `0`. -/
-public theorem rax_null_of_eval {env : Env}
-    (h : (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .rax) (.reg .rax)) (.lit 0)).eval env = true) : env.regs .rax = 0 := by
-  simp only [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.and_self, beq_iff_eq] at h
-  exact h
-
 end ProverX64V3Clmul.Execute.WalkMem

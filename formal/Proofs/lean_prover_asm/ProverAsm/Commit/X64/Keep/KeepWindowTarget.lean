@@ -72,9 +72,9 @@ public section
 /-- **The stops of `transform` are failed allocations and the C library's end**, for a sink with no other stop. -/
 theorem allocStops [Host] (h : ∃ kf, NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) :
     TransformStops (fun st => ProverX64V3Clmul.Runtime.AllocAbort st ∨ LibAbort st) ProverX64V3Clmul.Runtime.AllocAbort where
-  ok := ⟨fun _ h => h.elim (·.atStop) fun h => ⟨"abort", List.mem_cons_self, h⟩, .inl fun _ h => h.elim (·.2) fun h => .inl ⟨_, by simp [abortEntries], h⟩⟩
-  grow := h.imp fun _ h => ⟨h, fun _ h => h.imp_left fun h => (h.alloc ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls_exits).elim
-    .of_alloc fun h => .of_raw h.1 h.2⟩
+  ok := ⟨fun _ h => h.elim (·.atStop) fun h => ⟨"abort", List.mem_cons_self, h⟩, .inl fun _ h => h.elim (·.2.1) fun h => .inl ⟨_, by simp [abortEntries], h⟩⟩
+  grow := h.imp fun _ h => ⟨h, fun _ h => h.imp_left fun h =>
+    ProverX64V3Clmul.Runtime.AllocAbort.of_stop (h.alloc ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls_exits)⟩
   sink _ h := .inl h
 
 theorem KeepWindowReturn_holds [Host] : KeepWindowReturn := by

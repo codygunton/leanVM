@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.WalkMem.Fails
+public import ProverX64V3Clmul.Execute.WalkMem.E3.Set.NewChunk
 public import ProverX64V3Clmul.Execute.WalkMem.E5.Place.NextCall
 public import ProverX64V3Clmul.Execute.WalkMem.E5.Place.CellWalks
 public import ProverX64V3Clmul.Execute.WalkMem.E5.Out.Start
@@ -871,7 +872,7 @@ theorem first_cell (hpl : Placed ExecuteMem.code k) (C : Callee.ShuntNextSpec c.
         (fun _ h ↦ absurd h List.not_mem_nil)
     refine walk_then hpl hwN hwfN ⟨rfl, trivial⟩ hpcN hmN' ⟨fun st' ⟨hm', _, hpc'⟩ ↦ ?_, trivial⟩
     exact hstop st' (.inl (alignLit_abort hm' hpc'.1 haN
-      (ProverAsm.Runtime.cause_of_null hal.2.1 (rax_null_of_eval hcN.1))))
+      (ProverAsm.Runtime.cause_of_null hal.2.1 (E3.Set.null_eval_true hcN.1))))
   obtain ⟨hd5, hr5, hdf5, hon5⟩ := hon4.leaf_quiet hwf4 hm5 hq1 hr1
   have hraxne : reg st4.data .rax ≠ 0 :=
     rax_ne_of_null ((E2.cond_of hc5 (List.mem_singleton_self _)))
