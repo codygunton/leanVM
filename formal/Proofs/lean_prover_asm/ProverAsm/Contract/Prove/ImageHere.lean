@@ -21,7 +21,7 @@ open ProverX64V3Clmul.Runtime (Statics)
 
 /-- **The image in the memory of `m`**, the runtime at `σ`, the dispatcher's thread-local storage at `tb`, during a call entered at `m` with `S` bytes of
 stack: the file's contents and the loader's words, each byte data memory, not the runtime's, in no live block and not on the stack. -/
-structure ImageHere [Host] (I : Image) (S : Nat) (σ : RtState) (tb : BitVec 64) (off : Nat) (m : MachineData) : Prop where
+structure ImageHere [Kraken.Labels] (I : Image) (S : Nat) (σ : RtState) (tb : BitVec 64) (off : Nat) (m : MachineData) : Prop where
   sub : setupImage.Sub I
   link : ImageLink I tb
   file : FileAt I m.dmem
