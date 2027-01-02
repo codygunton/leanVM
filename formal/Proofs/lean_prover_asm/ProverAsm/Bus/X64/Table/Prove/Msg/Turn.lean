@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Table.Prove.Msg.State
+public import ProverAsm.Bus.X64.Table.Prove.Msg.Lanes
 import ProverAsm.Bus.X64.Table.Prove.Msg.TurnWalks
 import all ProverAsm.Bus.X64.Table.Prove.Msg.TurnWalks
 import ProverAsm.Bus.X64.Table.Prove.Eval.Proof
@@ -27,7 +28,7 @@ open ProverAsm.Contract.Bus.Rows (tableCode)
 open ProverAsm.Statement.TranscriptTier (VecHdr)
 open ProverAsm.Mle (F192.ofE)
 open ProverAsm.Bus.X64.Table.Prove.Bind (recOf bufOf)
-open ProverX64V3Clmul.Field.Powers (xr)
+open ProverX64V3Clmul.Field.Powers (xr eval_xr)
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash LeanVM.Prover
 
 set_option Elab.async false
@@ -78,13 +79,6 @@ omit [Host] in
 theorem word_self {d : DataMem} {a : BitVec 64} (h : ∀ j < 8, (d.get? (a + BitVec.ofNat 64 j)).isSome) : ∃ v, ByteWord d a 8 v := ⟨_, .ofNat (x := wordOf d a 8) ⟨h, rfl⟩⟩
 
 omit [Host] in
-theorem vec_two {env : Env} {a b : Sym} {q : RegMm} (h : Mm m q (a.eval env) (b.eval env)) : VecOk env [a, b] (m.zmms.get512 q) := fun j hj ↦
-  match j, hj with
-  | 0, _ => h.1
-  | 1, _ => h.2
-  | j + 2, hj => absurd hj (by simp)
-
-omit [Host] in
 theorem rec_next (P : Ptrs) (i : Nat) : recOf P i + 224#64 = recOf P (i + 1) := by
   show P.tables + BitVec.ofNat 64 (tableBytes * i) + BitVec.ofNat 64 224 = P.tables + BitVec.ofNat 64 (tableBytes * (i + 1))
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
@@ -128,7 +122,7 @@ theorem enter (he : Entry c) (hp : Placed tableCode k) (hS : 3952 ≤ c.S) :
   have R := h.rounds
   have hk := R.body.keptC H
   have hile := h.le
-  let vs : List (BitVec 64) := [recOf P i, off P.tables (tableBytes * 6), off (reg c.m0 .rdx) (24 * varAt c.a r), BitVec.ofNat 64 (varAt c.a r)] ++ List.replicate 13 0#64 ++ sumGh c r i d
+  let vs : List (BitVec 64) := [recOf P i, off P.tables (tableBytes * 6), off (reg c.m0 .rdx) (24 * varAt c.a r), BitVec.ofNat 64 (varAt c.a r)] ++ List.replicate 13 0#64 ++ sumGh c r i d ++ uppers m .mm0 ++ uppers m .mm1
   have hrs : headT.regions (gh c vs) = frameReg c.m0 :: [] := rfl
   have hmt : (P.tables, 6 * tableBytes) ∈ P.blocks c.a.n ++ pv.block 1 := Bind.tables_mem
   have hin := (own_live hk hmt).2.2.2.2.2
@@ -136,15 +130,12 @@ theorem enter (he : Entry c) (hp : Placed tableCode k) (hS : 3952 ≤ c.S) :
   have hlt := P.tables.isLt
   have er : ∀ t ≤ 6, (recOf P t).toNat = P.tables.toNat + 224 * t := fun t ht ↦ toNat_add_ofNat _ _ (by simp only [tableBytes]; omega)
   refine table_walk (st := ⟨m, _⟩) H hk R.body.rbp hp wHead hrs trivial trivial rfl rfl ⟨h.r14, h.r12, h.r11, h.rsi, h.r15, trivial⟩ trivial trivial trivial
-    (fun p hp ↦ mem_of_allOf (l := [(RegMm.mm0, [.var 39, .var 40]), (.mm1, [.var 37, .var 38])]) (P := fun p : RegMm × List Sym ↦ VecOk (headT.envAt k (gh c vs) m) p.2 (m.zmms.get512 p.1)) ⟨vec_two h.highs, vec_two h.endpoint, trivial⟩ hp)
+    (fun p hp ↦ mem_of_allOf (l := [(RegMm.mm0, eight (.var 39) (.var 40) 41), (.mm1, eight (.var 37) (.var 38) 47)]) (P := fun p : RegMm × List Sym ↦ VecOk (headT.envAt k (gh c vs) m) p.2 (m.zmms.get512 p.1)) ⟨vec_two h.highs rfl, vec_two h.endpoint rfl, trivial⟩ hp)
     (bs := []) rfl (by decide) ⟨trivial, trivial, trivial⟩ (Reaches.refl _) ⟨⟨8, [], depth c.m0, by decide +kernel, by omega, fun st1 hl _ k1 s1 ↦ ?_⟩, ⟨8, [], depth c.m0, by decide +kernel, by omega, fun st1 hl _ k1 s1 ↦ ?_⟩, trivial⟩
   all_goals
     have ec := hl.2.1.1
-    have vz : ∀ q a b, vlookup q wHead.S0.vregs = some [a, b] → Mm st1.data q (a.eval (headT.envAt k (gh c vs) m)) (b.eval (headT.envAt k (gh c vs) m)) := fun q a b hq ↦ by
-      have := hl.1.vregs q _ hq
-      exact ⟨this 0 (by simp), this 1 (by simp)⟩
     have h1 := MsgCut.step he H h s1 k1 hile ⟨rfl, rfl, rfl⟩ (tmpl_reg hl (v := .var 19) (by decide +kernel)) ⟨tmpl_reg hl (v := .var 21) (by decide +kernel), tmpl_reg hl (v := .var 22) (by decide +kernel),
-      tmpl_reg hl (v := .var 20) (by decide +kernel), tmpl_reg hl (v := .var 36) (by decide +kernel)⟩ (vz .mm1 (.var 37) (.var 38) (by decide +kernel)) (vz .mm0 (.var 39) (.var 40) (by decide +kernel))
+      tmpl_reg hl (v := .var 20) (by decide +kernel), tmpl_reg hl (v := .var 36) (by decide +kernel)⟩ (lanes_at hl.1 (q := .mm1) (a := (.var 37)) (b := (.var 38)) (by decide +kernel)) (lanes_at hl.1 (q := .mm0) (a := (.var 39)) (b := (.var 40)) (by decide +kernel))
   · change CmpOp.eq.apply .W64 (recOf P i) (recOf P 6) = true at ec
     rw [eq64, decide_eq_true_eq] at ec
     have e := congrArg BitVec.toNat ec
@@ -284,7 +275,7 @@ theorem look (he : Entry c) (hp : Placed tableCode k) (hS : 3952 ≤ c.S) :
   let V : BitVec 64 := BitVec.ofNat 64 (varAt c.a r)
   let U : BitVec 64 := BitVec.ofNat 64 (tab d i).tau
   let vs : List (BitVec 64) := [recOf P i, off P.tables (tableBytes * 6), Zp, V, U, tagOf (tab d i).nextMessage, g 0, g 1, g 2, g 3, g 4, g 5, (F192.ofE z).c0, (F192.ofE z).c1, (F192.ofE z).c2, P.eqr.1,
-    BitVec.ofNat 64 d.eqr.size] ++ sumGh c r i d
+    BitVec.ofNat 64 d.eqr.size] ++ sumGh c r i d ++ uppers m .mm0 ++ uppers m .mm1
   have hrs : tabT.regions (gh c vs) = frameReg c.m0 :: [(recOf P i, 224), (Zp, 24)] := rfl
   have hV : V.toNat = varAt c.a r := ofNat_word (by omega)
   have hU : U.toNat = (tab d i).tau := ofNat_word (by omega)
@@ -310,30 +301,31 @@ theorem look (he : Entry c) (hp : Placed tableCode k) (hS : 3952 ≤ c.S) :
       rw [List.mem_singleton.mp hp] at hb hx
       rw [hreg] at hb
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
-      exact h2 ((inRange_iff hwr).mpr (by simp only [tableBytes]; omega))
+      have hx : (recOf P i).toNat + 0 ≤ q.toNat ∧ q.toNat < (recOf P i).toNat + 8 := hx
+      exact h2 ((inRange_iff hwr).mpr (by omega))
     have e := put_self hbl hi
     have := h0.touch (b := bufOf P i) (xb' := []) (σ'' := σ') (lines' := lines) he H t1.rbp t1.frame hs (by rw [e, en]; exact k1)
       (taken_record hT (Same.of_range fun q hq ↦ ?_) (usizeAt_of_wordAt (by rwa [show recOf P i + BitVec.ofNat 64 0 = recOf P i from BitVec.add_zero _] at l0) (by decide)) (h0.keep_bufs H hs)) c1 c2
     · rw [e] at this; exact this
     have e8 : (off (recOf P i) 8).toNat = (recOf P i).toNat + 8 := toNat_add_ofNat _ _ (by omega)
     rw [inRange_iff (by rw [e8]; omega), e8] at hq
-    refine same q (s1.stack q ((inRange_iff hwr).mpr (by simp only [tableBytes]; omega))) fun p hp b n hb hx ↦ ?_
+    refine same q (s1.stack q ((inRange_iff hwr).mpr (by omega))) fun p hp b n hb hx ↦ ?_
     rw [List.mem_singleton.mp hp] at hb hx
     rw [hreg] at hb
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+    have hx : (recOf P i).toNat + 0 ≤ q.toNat ∧ q.toNat < (recOf P i).toNat + 8 := hx
     omega
   refine Bind.bind_walk (st := ⟨m, _⟩) [(1, 224)] H rfl hk h.rounds.body.rbp hp wTab hrs ⟨s1, z1, trivial⟩ ⟨⟨.inr hap, trivial⟩, trivial, trivial⟩ cW rfl rfl
     ⟨h.r14.trans (p0 _).symm, h.r12, h.r11.trans (p0 _).symm, h.rsi, h.r15, trivial⟩
     ⟨frame_in H hrs (.of h.rounds.words1.eqr.2 rfl), frame_in H hrs (.ofNat h.rounds.eqr.1), .ofNat (wordAt_of_usizeAt hT.tau), ?_, hg 0 (by decide), hg 1 (by decide), hg 2 (by decide), hg 3 (by decide), hg 4 (by decide), hg 5 (by decide),
       y0, y1, y2, trivial⟩ trivial trivial
-    (fun p hp ↦ mem_of_allOf (l := [(RegMm.mm0, [.var 39, .var 40]), (.mm1, [.var 37, .var 38])]) (P := fun p : RegMm × List Sym ↦ VecOk (tabT.envAt k (gh c vs) m) p.2 (m.zmms.get512 p.1)) ⟨vec_two h.highs, vec_two h.endpoint, trivial⟩ hp)
+    (fun p hp ↦ mem_of_allOf (l := [(RegMm.mm0, eight (.var 39) (.var 40) 41), (.mm1, eight (.var 37) (.var 38) 47)]) (P := fun p : RegMm × List Sym ↦ VecOk (tabT.envAt k (gh c vs) m) p.2 (m.zmms.get512 p.1)) ⟨vec_two h.highs rfl, vec_two h.endpoint rfl, trivial⟩ hp)
     (frame_bounds H hrs (bs := [(384, 16), (480, 16)]) (by decide)) ⟨trivial, trivial, trivial, trivial⟩ (Reaches.refl _)
     ⟨⟨8, [], [], depth c.m0, by decide +kernel, by omega, fun st1 hl' _ k1 t1 same ↦ ?_⟩, ⟨8, [], [(1, 0, 8)], depth c.m0, by decide +kernel, by omega, fun st1 hl' _ k1 t1 same ↦ ?_⟩,
       ⟨8, [(224, 232), (384, 400), (480, 496)], [(1, 0, 8)], depth c.m0, by decide +kernel, by omega, fun st1 hl' _ k1 t1 same ↦ ?_⟩, trivial⟩
   · show ByteWord m.dmem (recOf P i + BitVec.ofNat 64 0) 8 _
     rw [show recOf P i + BitVec.ofNat 64 0 = recOf P i from BitVec.add_zero _]
     exact .of w0 rfl
-  all_goals have vz : ∀ q a b, VecOk (tabT.envAt k (gh c vs) m) [a, b] (st1.data.zmms.get512 q) → Mm st1.data q (a.eval (tabT.envAt k (gh c vs) m)) (b.eval (tabT.envAt k (gh c vs) m)) := fun q a b hq ↦ ⟨hq 0 (by simp), hq 1 (by simp)⟩
   -- A waiting table.
   · have ec := hl'.2.1.1
     change (CmpOp.ult.apply .W64 U V || CmpOp.eq.apply .W64 U V) = true at ec
@@ -342,7 +334,7 @@ theorem look (he : Entry c) (hp : Placed tableCode k) (hS : 3952 ≤ c.S) :
     have st : Stay c [] (P.blocks c.a.n ++ pv.block 1) m st1.data := Stay.quiet H hk t1.rbp t1.frame fun q hq ↦ same q hq fun _ h ↦ by cases h
     refine .done _ (.inl (.inl ⟨hl'.2.2, MsgCut.step he H h st k1 hi (msgsAt_wait hd hle) ((tmpl_reg hl' (v := .ptr 1 224) (by decide +kernel)).trans (rec_next P i))
       ⟨(tmpl_reg hl' (v := .ptr 2 0) (by decide +kernel)).trans (p0 _), tmpl_reg hl' (v := .var 22) (by decide +kernel), tmpl_reg hl' (v := .var 20) (by decide +kernel), tmpl_reg hl' (v := .var 36) (by decide +kernel)⟩
-      (vz .mm1 (.var 37) (.var 38) (hl'.1.vregs _ _ (by decide +kernel))) (vz .mm0 (.var 39) (.var 40) (hl'.1.vregs _ _ (by decide +kernel)))⟩))
+      (lanes_at hl'.1 (q := .mm1) (a := (.var 37)) (b := (.var 38)) (by decide +kernel)) (lanes_at hl'.1 (q := .mm0) (a := (.var 39)) (b := (.var 40)) (by decide +kernel))⟩))
   all_goals
     have ea := hl'.2.1.2.1
     have et := hl'.2.1.1
@@ -361,8 +353,8 @@ theorem look (he : Entry c) (hp : Placed tableCode k) (hS : 3952 ≤ c.S) :
     obtain ⟨f1, f2⟩ := first_round he hr h.run hi et hlt
     exact .done _ (.inl (.inr (.inl ⟨hl'.2.2, hq, f1, ⟨et, f2⟩, (tmpl_reg hl' (v := .ptr 1 0) (by decide +kernel)).trans (p0 _), (tmpl_reg hl' (v := .ptr 1 0) (by decide +kernel)).trans (p0 _),
       (tmpl_reg hl' (v := .ptr 1 224) (by decide +kernel)).trans (rec_next P i), tmpl_reg hl' (v := .var 20) (by decide +kernel), ⟨tmpl_reg hl' (v := .var 34) (by decide +kernel), tmpl_reg hl' (v := .var 35) (by decide +kernel)⟩,
-      ⟨vz .mm2 (.var 31) (.var 32) (hl'.1.vregs _ _ (by decide +kernel)), tmpl_reg hl' (v := .var 32) (by decide +kernel), tmpl_reg hl' (v := .var 33) (by decide +kernel)⟩, tmpl_reg hl' (v := .var 36) (by decide +kernel),
-      vz .mm1 (.var 37) (.var 38) (hl'.1.vregs _ _ (by decide +kernel)), vz .mm0 (.var 39) (.var 40) (hl'.1.vregs _ _ (by decide +kernel))⟩)))
+      ⟨lanes_at hl'.1 (q := .mm2) (a := (.var 31)) (b := (.var 32)) (by decide +kernel), tmpl_reg hl' (v := .var 32) (by decide +kernel), tmpl_reg hl' (v := .var 33) (by decide +kernel)⟩, tmpl_reg hl' (v := .var 36) (by decide +kernel),
+      lanes_at hl'.1 (q := .mm1) (a := (.var 37)) (b := (.var 38)) (by decide +kernel), lanes_at hl'.1 (q := .mm0) (a := (.var 39)) (b := (.var 40)) (by decide +kernel)⟩)))
   -- The message is there.
   · change CmpOp.eq.apply .W8 (BinOp.and.apply .W8 ((UnOp.bytes 0 1).apply .W64 (tagOf (tab d i).nextMessage)) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0) = false at et
     rw [tag_test, ← Bool.not_eq_true, Option.isNone_iff_eq_none] at et
@@ -377,10 +369,10 @@ theorem look (he : Entry c) (hp : Placed tableCode k) (hS : 3952 ≤ c.S) :
     · rw [ex, add_zero]; exact hq
     · rw [g8]; exact tw (o := 392) (v := .var 38) (by decide +kernel)
     · rw [ex]
-      have v0 := vz .mm0 (.var 25) (.var 26) (hl'.1.vregs _ _ (by decide +kernel))
+      have v0 := lanes_at hl'.1 (q := .mm0) (a := (.var 25)) (b := (.var 26)) (by decide +kernel)
       exact ⟨⟨v0.1.trans a0, v0.2.trans a1⟩, (tmpl_reg hl' (v := .var 27) (by decide +kernel)).trans a2⟩
     · rw [ex]
-      have v0 := vz .mm13 (.var 28) (.var 29) (hl'.1.vregs _ _ (by decide +kernel))
+      have v0 := lanes_at hl'.1 (q := .mm13) (a := (.var 28)) (b := (.var 29)) (by decide +kernel)
       exact ⟨⟨v0.1.trans b0, v0.2.trans b1⟩, (tmpl_reg hl' (v := .var 30) (by decide +kernel)).trans b2⟩
 
 omit [Host] in
@@ -402,35 +394,73 @@ theorem weigh (he : Entry c) (hp : Placed tableCode k) (hS : 3952 ≤ c.S) : Str
   have hv : varAt c.a r < 56 := by unfold varAt; omega
   obtain ⟨h6, hl⟩ := he.sizes hr.le h0.run
   have hd : i < d.tables.length := h6.symm ▸ hi
-  have hT := h0.table.1
   have hli : i < (tabsAt c.a r i d).length := by rw [tabsAt_len hd.le]; exact hd
-  rw [List.getD_eq_getElem?_getD, List.getElem?_set_self hli] at hT
+  have hT : TableAt m.dmem (recOf P i) (bufOf P i) (c.a.bufs.getD i default).slice (rowsAt c.a r) (taken c.a r i d).2.1 := by
+    have e : ((tabsAt c.a r i d).set i (taken c.a r i d).2.1).getD i default = (taken c.a r i d).2.1 := by rw [List.getD_eq_getElem?_getD, List.getElem?_set_self hli]; rfl
+    exact e ▸ h0.table.1
   have W0 : ProverX64V3Clmul.Mle.EqEval.EAt m.dmem (off (recOf P i) 200) (tab d i).weight := (taken_weight _ _ _ _) ▸ hT.weight
   obtain ⟨y0, y1, y2⟩ := ea_words W0
   obtain ⟨s1, s2⟩ := h0.rec_seen H
   obtain ⟨n1, ⟨n2, n3⟩, n4⟩ := Eval.nib_word he H hk
   have g8 : ∀ o, tf c.m0 o + 8#64 = tf c.m0 (o + 8) := fun o ↦ (gf_add c.m0 o 8).symm
+  have w392 : ProverAsm.Runtime.WordAt m.dmem (gf c.m0 392) 8 _ := (g8 384) ▸ h.saved.endpoint.2
+  have w1672 : ProverAsm.Runtime.WordAt m.dmem (gf c.m0 1672) 8 _ := (g8 1664) ▸ h0.quadratic.2
   let w := (tab d i).weight
   let x := (taken c.a r i d).1
   let V : BitVec 64 := BitVec.ofNat 64 (varAt c.a r)
   let Zp := off (reg c.m0 .rdx) (24 * varAt c.a r)
   let q0 := (msgsAt c.a r i d).1.2
   let vs : List (BitVec 64) := [recOf P i, off P.tables (tableBytes * 6), addrOf ".LCPI336_5", V, Zp, 0, (F192.ofE x.1).c0, (F192.ofE x.1).c1, (F192.ofE x.1).c2, (F192.ofE x.2).c0, (F192.ofE x.2).c1, (F192.ofE x.2).c2,
-    (F192.ofE w).c0, (F192.ofE w).c1, (F192.ofE w).c2, 0, 0] ++ sumGh c r i d ++ [(F192.ofE q0).c0, (F192.ofE q0).c1]
+    (F192.ofE w).c0, (F192.ofE w).c1, (F192.ofE w).c2, 0, 0] ++ sumGh c r i d ++ [(F192.ofE q0).c0, (F192.ofE q0).c1] ++ uppers m .mm0 ++ uppers m .mm13
   have hrs : takenT.regions (gh c vs) = frameReg c.m0 :: [(recOf P i, 224), (addrOf ".LCPI336_5", 16)] := rfl
   have hV : V.toNat = varAt c.a r := ofNat_word (by omega)
-  refine table_walk (st := ⟨m, _⟩) H hk h0.body.rbp hp wTaken hrs ⟨s1, n1, trivial⟩ ⟨⟨.inl (by decide), trivial⟩, trivial, trivial⟩ rfl rfl
+  refine table_walk_of (st := ⟨m, _⟩) H hk h0.body.rbp hp wTaken hrs ⟨s1, n1, trivial⟩ ⟨⟨.inl (by decide), trivial⟩, trivial, trivial⟩ rfl rfl
     ⟨h.r14.trans (rec_next P i).symm, h.r12, h.rbx.trans (add_ofInt_zero _).symm, h.endpoint.2, h.quadratic.2, trivial⟩
-    ⟨frame_in H hrs (.ofNat h0.words.var.1), frame_in H hrs (.of h0.words.zetaM rfl), frame_in H hrs (.of h.saved.k rfl), frame_in H hrs (.of h.saved.endpoint.1 rfl), frame_in H hrs (.of (g8 384 ▸ h.saved.endpoint.2) rfl),
-      frame_in H hrs (.of h.saved.highs.1 rfl), frame_in H hrs (.of h.saved.highs.2 rfl), frame_in H hrs (.of h0.quadratic.1 rfl), frame_in H hrs (.of (g8 1664 ▸ h0.quadratic.2) rfl), y0, y1, y2, n2, n3, trivial⟩
+    ⟨frame_in H hrs (.ofNat h0.words.var.1), frame_in H hrs (.of h0.words.zetaM rfl), frame_in H hrs (.of h.saved.k rfl), frame_in H hrs (.of h.saved.endpoint.1 rfl), frame_in H hrs (.of w392 rfl),
+      frame_in H hrs (.of h.saved.highs.1 rfl), frame_in H hrs (.of h.saved.highs.2 rfl), frame_in H hrs (.of h0.quadratic.1 rfl), frame_in H hrs (.of w1672 rfl), y0, y1, y2, n2, n3, trivial⟩
     ⟨rfl, trivial⟩ trivial
-    (fun p hp ↦ mem_of_allOf (l := [(RegMm.mm0, [.var 25, .var 26]), (.mm13, [.var 28, .var 29])]) (P := fun p : RegMm × List Sym ↦ VecOk (takenT.envAt k (gh c vs) m) p.2 (m.zmms.get512 p.1)) ⟨vec_two h.endpoint.1, vec_two h.quadratic.1, trivial⟩ hp)
-    (bs := [(384, 16), (480, 16), (1664, 16)]) ?_ ?_ ⟨trivial, trivial⟩ (Reaches.refl _) ⟨⟨8, [(1664, 1680)], depth c.m0, by decide +kernel, by omega, fun st1 hl' _ k1 s ↦ ?_⟩, trivial⟩
-  · sorry
-  · sorry
+    (fun p hp ↦ mem_of_allOf (l := [(RegMm.mm0, eight (.var 25) (.var 26) 43), (.mm13, eight (.var 28) (.var 29) 49)]) (P := fun p : RegMm × List Sym ↦ VecOk (takenT.envAt k (gh c vs) m) p.2 (m.zmms.get512 p.1)) ⟨vec_two h.endpoint.1 rfl, vec_two h.quadratic.1 rfl, trivial⟩ hp)
+    (fun p hp ↦ ?_) ⟨trivial, trivial⟩ (Reaches.refl _) ⟨⟨8, [(1664, 1680)], depth c.m0, by decide +kernel, by omega, fun st1 hl' _ k1 s ↦ ?_⟩, trivial⟩
+  · rcases List.mem_append.mp hp with hp | hp
+    · exact frame_bounds H hrs (bs := [(384, 16), (480, 16), (1664, 16)]) (by decide) p hp
+    rw [List.mem_singleton.mp hp]
+    show ((addrOf ".LCPI336_5" + BitVec.ofInt 64 0) &&& 15#64).toNat < 1
+    rw [add_ofInt_zero, BitVec.toNat_and, show (15#64 : BitVec 64).toNat = 2 ^ 4 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
+    omega
   obtain ⟨t1, t2, t3, t4⟩ := taken_sums
-  sorry
+  obtain ⟨m1, m2, m3, m4⟩ := msgsAt_act (r := r) hd h.active
+  have tw := fun {o v} (hx : hasWord takenT wTaken.S0 0 (o + 8) v = true) ↦ tmpl_word H hrs hl' (o := o) (v := v) hx
+  have X := fun (a b : Sym) ↦ eval_xr (takenT.envAt k (gh c vs) m) a b
+  obtain ⟨e0, e1, e2⟩ := eval_acc (takenT.envAt k (gh c vs) m) (a := .var 31) (b := .var 32) (c := .var 33) (x := .var 25) (y := .var 26) (z := .var 27) (s0 := .var 37) (s1 := .var 38) (s2 := .var 39) (p := w) (q := x.1)
+    (t := (msgsAt c.a r i d).1.1) rfl rfl rfl rfl rfl rfl (X (.var 25) (.var 26)) (X (.var 26) (.var 27)) (X (.var 25) (.var 27)) rfl rfl rfl
+  obtain ⟨u0, u1, u2⟩ := eval_acc (takenT.envAt k (gh c vs) m) (a := .var 31) (b := .var 32) (c := .var 33) (x := .var 28) (y := .var 29) (z := .var 30) (s0 := .var 41) (s1 := .var 42) (s2 := .var 40) (p := w) (q := x.2)
+    (t := q0) rfl rfl rfl rfl rfl rfl (X (.var 28) (.var 29)) (X (.var 29) (.var 30)) (X (.var 28) (.var 30)) rfl rfl rfl
+  have v1 := lanes_at hl'.1 t3
+  have v0 := lanes_at hl'.1 t4
+  have hq : LowAt st1.data.dmem (tf c.m0 1664) (msgsAt c.a r (i + 1) d).1.2 := by
+    rw [m2]
+    have a1 := tw (o := 1664) t1
+    have a2 := tw (o := 1672) t2
+    rw [u0] at a1
+    rw [u1] at a2
+    exact ⟨a1, by rw [g8]; exact a2⟩
+  have hs := h0.base (ts' := tabsAt c.a r (i + 1) d) (xb' := []) he H s rfl ((tabsAt_len (by omega)).trans h6) (by rw [en]; exact k1)
+    (fun b hb ↦ (List.mem_append.mp hb).elim (fun hb ↦ List.mem_append_left _ (List.mem_append_right _ hb)) (List.mem_append_right _))
+    (by rw [m3]; exact tables_stay h0.tables h0.six.le s fun b hb ↦ List.mem_append_left _ (List.mem_append_left _ hb)) hq (by decide)
+  refine .done _ (.inl ⟨hl'.2.2, hi, hs.run, ⟨List.append_nil (P.blocks c.a.n) ▸ hs.body, hs.words0, hs.words1, hs.words2, hs.tables, hs.eqr, hs.chi⟩, hs.words, hs.triple, tmpl_reg hl' (v := .var 23) (by decide +kernel),
+    tmpl_reg hl' (v := .var 22) (by decide +kernel), (tmpl_reg hl' (v := .ptr 1 224) (by decide +kernel)).trans (rec_next P i), tmpl_reg hl' (v := .var 20) (by decide +kernel), m4 ▸ hs.sums, tmpl_reg hl' (v := .var 36) (by decide +kernel),
+    hs.claimHi, ?_, hs.quadratic, ?_⟩)
+  · rw [m1]
+    rw [(eval_a01 _ _ _ _ _ _ _ _ _ _).1, (eval_a01 _ _ _ _ _ _ _ _ _ _).2, e0, e1] at v1
+    exact v1
+  · rw [m1, m2]
+    rw [e2, u2] at v0
+    exact v0
 
 end
+
+#guard_axioms enter
+#guard_axioms look
+#guard_axioms weigh
 
 end ProverAsm.Bus.X64.Table.Prove.Msg
