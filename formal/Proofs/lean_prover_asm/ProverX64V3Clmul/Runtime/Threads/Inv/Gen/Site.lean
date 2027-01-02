@@ -317,9 +317,10 @@ themselves; a complete word stays complete and a begun one begun (the protocol i
 guarded bytes are off the tracked bytes, every private byte and every byte a free worker may write, the guarded bytes
 off the read-only ones and the word's; another word's guarded bytes are off a word's and off what it publishes. -/
 structure ShOk : Prop where
-  vc : ∀ k < P.ns, ∀ f f' : BitVec 64 → Option UInt8, (∀ x, (P.sh k).b x → f x = f' x) → (P.sh k).v f = (P.sh k).v f'
-  pc : ∀ k < P.ns, ∀ f f' : BitVec 64 → Option UInt8, (∀ x, (P.sh k).pub f x → f x = f' x) →
-    (P.sh k).pub f = (P.sh k).pub f'
+  vc : ∀ k < P.ns, ∀ m m' : M, (∀ x, (P.sh k).b x → R.byte m x = R.byte m' x) →
+    (P.sh k).v (R.byte m) = (P.sh k).v (R.byte m')
+  pc : ∀ k < P.ns, ∀ m m' : M, (∀ x, (P.sh k).pub (R.byte m) x → R.byte m x = R.byte m' x) →
+    (P.sh k).pub (R.byte m) = (P.sh k).pub (R.byte m')
   done : ∀ k < P.ns, ∀ a a', (P.sh k).done a → (P.sh k).mv a a' → (P.sh k).done a'
   inc : ∀ k < P.ns, ∀ a a', ¬ (P.sh k).inc a → (P.sh k).mv a a' → ¬ (P.sh k).inc a'
   di : ∀ k < P.ns, ∀ a, (P.sh k).done a → ¬ (P.sh k).inc a
@@ -337,14 +338,14 @@ def ShR (m m' : M) : Prop :=
 variable {A R C P} in
 /-- **The rely from a memory agreeing with `m` on the words' bytes and on what a complete word published in `m`** is
 the rely from `m`. -/
-theorem ShR.agree_left (hso : ShOk C P) {m₁ m m' : M} (hb : ∀ x, P.Sw x → R.byte m₁ x = R.byte m x)
+theorem ShR.agree_left (hso : ShOk R C P) {m₁ m m' : M} (hb : ∀ x, P.Sw x → R.byte m₁ x = R.byte m x)
     (hp : ∀ k < P.ns, (P.sh k).done ((P.sh k).v (R.byte m)) → ∀ x, (P.sh k).pub (R.byte m) x →
       R.byte m₁ x = R.byte m x)
     (h : ShR R P m m') : ShR R P m₁ m' := fun k hk ↦ by
   have hv : (P.sh k).v (R.byte m₁) = (P.sh k).v (R.byte m) := hso.vc k hk _ _ fun x hx ↦ hb x ⟨k, hk, hx⟩
   rw [hv]
   refine ⟨(h k hk).1, fun hd x hx ↦ ?_⟩
-  rw [← hso.pc k hk (R.byte m) (R.byte m₁) fun x hx ↦ (hp k hk hd x hx).symm] at hx
+  rw [← hso.pc k hk m m₁ fun x hx ↦ (hp k hk hd x hx).symm] at hx
   exact (hp k hk hd x hx).trans ((h k hk).2 hd x hx)
 
 /-- **Bytes a thread may hold at the library's state `g`**: none the library's, none tracked, private, a free
@@ -425,7 +426,7 @@ structure Claims (V : M) (Prog : Nat → BitVec 64 → L → L → M → (BitVec
   noPh : ∀ c tb k s m H fl, Prog c tb k s m H fl → C.ph s = none ∨ C.ph s = some .take
   wait : ∀ c tb k s m H fl, Prog c tb k s m H fl → C.ph s ≠ some .take → A.wait s = none
   /-- The shared words' static facts (the protocol the claims' steps follow). -/
-  sh : ShOk C P
+  sh : ShOk R C P
 
 /-- **The moves at a phase, as the held bytes need them** (`Lo` the library's bytes): a move of a thread at a phase
 names only tracked bytes, its own private bytes, the bytes a free worker may write, and the library's bytes before or

@@ -109,13 +109,13 @@ theorem HeldOk.phase_names (hHC : HeldCls A R C P Lo) {tb : BitVec 64} {s : L} {
   · exact hh.lib j hj x hb (hHC.lo _ _ _ _ _ _ _ _ hp hmv x h)
 
 /-- **A thread's view of a shared word is memory's**: no buffer names a word's byte. -/
-theorem HeldOk.wv_view (hL : Laws A R) (hso : ShOk C P) {i k : Nat} (hi : i < P.T) (hk : k < P.ns) :
+theorem HeldOk.wv_view (hL : Laws A R) (hso : ShOk R C P) {i k : Nat} (hi : i < P.T) (hk : k < P.ns) :
     (P.sh k).v (R.byte (S.view A i)) = wv R P S k :=
   hso.vc k hk _ _ fun x hb ↦ by rw [byte_sview hL]; exact lv_off (fun e he ↦ (hh.sw x ⟨k, hk, hb⟩).2.2 i hi e he) _
 
 /-- **A byte a claim's step newly holds is held by no other thread**: it was the claimer's, the library's, or a
 guarded byte of a word not begun (`HeldOk.inc`). -/
-theorem HeldOk.new_not (hL : Laws A R) (hso : ShOk C P) {i : Nat} (hi : i < P.T) {tb : BitVec 64} {s : L} {g' : G}
+theorem HeldOk.new_not (hL : Laws A R) (hso : ShOk R C P) {i : Nat} (hi : i < P.T) {tb : BitVec 64} {s : L} {g' : G}
     {es : List B} {H' : BitVec 64 → Prop} (hhs : HStep A R C P Lo tb s (S.view A i) S.lib g' es (Hb i) H')
     {j : Nat} (hj : j < P.T) (hji : j ≠ i) {x : BitVec 64} (hx : H' x) : ¬ Hb j x := by
   rcases hhs.2.1 x hx with h | ⟨h, -⟩ | ⟨k, hk, hg, -, hinc, -⟩
@@ -125,7 +125,7 @@ theorem HeldOk.new_not (hL : Laws A R) (hso : ShOk C P) {i : Nat} (hi : i < P.T)
 
 /-- **A claim's step names no byte another thread holds** (`HStep`: a byte the claimer newly holds or gives back is
 its own, the library's or a guarded byte of a word not begun; a word's byte is no thread's). -/
-theorem HeldOk.claim_names (hL : Laws A R) (hso : ShOk C P) {i : Nat} (hi : i < P.T) {tb : BitVec 64} {s : L}
+theorem HeldOk.claim_names (hL : Laws A R) (hso : ShOk R C P) {i : Nat} (hi : i < P.T) {tb : BitVec 64} {s : L}
     {g' : G} {es : List B} {H' : BitVec 64 → Prop} (hhs : HStep A R C P Lo tb s (S.view A i) S.lib g' es (Hb i) H') :
     ∀ e ∈ es, ∀ x, R.Names e x → ∀ j < P.T, j ≠ i → ¬ Hb j x := fun e he x hn j hj hji ↦ by
   rcases hhs.1 e he x hn with h | h | h | h | h | h | ⟨-, h⟩
@@ -141,7 +141,7 @@ theorem HeldOk.claim_names (hL : Laws A R) (hso : ShOk C P) {i : Nat} (hi : i < 
 /-- **The shared words' clauses after a move that keeps every free byte off the tracked, private and free workers'
 bytes**, its memory and its freedom (a flush, a move at a phase): each word keeps its value, and a complete one what it
 published (`ShR` of memory). -/
-theorem HeldOk.sh_quiet (hso : ShOk C P) {S' : Sys L M B G} {Hb' : Nat → BitVec 64 → Prop}
+theorem HeldOk.sh_quiet (hso : ShOk R C P) {S' : Sys L M B G} {Hb' : Nat → BitVec 64 → Prop}
     (hq : ∀ x, Free R P Hb Lo S x → ¬ P.Trk x → (∀ tb, ¬ C.pv tb x) → (∀ tb, ¬ C.own tb x) →
       R.byte S'.mem x = R.byte S.mem x ∧ Free R P Hb' Lo S' x) :
     (∀ x, P.Sw x → Free R P Hb' Lo S' x) ∧
@@ -177,13 +177,13 @@ theorem HeldOk.pub_view (hL : Laws A R) {k j : Nat} (hk : k < P.ns) (hj : j < P.
 
 /-- **A thread's view moves within the shared words' rely when memory does**, the held bytes kept before and after:
 no buffer names a word's byte or a byte a complete word published. -/
-theorem HeldOk.shr_view (hL : Laws A R) (hso : ShOk C P) {S' : Sys L M B G} {Hb' : Nat → BitVec 64 → Prop}
+theorem HeldOk.shr_view (hL : Laws A R) (hso : ShOk R C P) {S' : Sys L M B G} {Hb' : Nat → BitVec 64 → Prop}
     (hh' : HeldOk A R C P Hb' Lo S') (h : ShR R P S.mem S'.mem) {j : Nat} (hj : j < P.T) :
     ShR R P (S.view A j) (S'.view A j) := fun k hk ↦ by
   rw [hh.wv_view hL hso hj hk, hh'.wv_view hL hso hj hk]
   refine ⟨(h k hk).1, fun hd x hx ↦ ?_⟩
   have hfr := fun x (hx : (P.sh k).pub (R.byte S.mem) x) ↦ (hh.done k hk hd x hx).1
-  rw [← hso.pc k hk (R.byte S.mem) (R.byte (S.view A j)) fun x hx ↦ by
+  rw [← hso.pc k hk S.mem (S.view A j) fun x hx ↦ by
     rw [byte_sview hL]; exact (lv_off (fun e he ↦ (hfr x hx).2.2 j hj e he) _).symm] at hx
   have hd' : (P.sh k).done (wv R P S' k) := (h k hk).1.keep (hso.done k hk) hd
   have hx' : (P.sh k).pub (R.byte S'.mem) x := by
@@ -195,7 +195,7 @@ theorem HeldOk.shr_view (hL : Laws A R) (hso : ShOk C P) {S' : Sys L M B G} {Hb'
 /-- **The mover's view after a moving step is within the rely from the view its step left** (`Claims.frame` for the
 mover itself): a locked step on memory leaves it so; another step names no word's byte and no byte a complete word
 published (`hn`), so the view it left agrees there with the one it read. -/
-theorem HeldOk.sd_shr (hL : Laws A R) (hso : ShOk C P) {S' : Sys L M B G} {Hb' : Nat → BitVec 64 → Prop}
+theorem HeldOk.sd_shr (hL : Laws A R) (hso : ShOk R C P) {S' : Sys L M B G} {Hb' : Nat → BitVec 64 → Prop}
     (hh' : HeldOk A R C P Hb' Lo S') (hsh : ShR R P S.mem S'.mem) {i : Nat} (hi : i < P.T) {s : L} {g : G}
     {es : List B} (hsd : SD A S S' i s g es)
     (hn : ¬ A.direct s → ∀ x, (P.Sw x ∨ ∃ k < P.ns, (P.sh k).done (wv R P S k) ∧ (P.sh k).pub (R.byte S.mem) x) →
@@ -209,13 +209,13 @@ theorem HeldOk.sd_shr (hL : Laws A R) (hso : ShOk C P) {S' : Sys L M B G} {Hb' :
   · refine ShR.agree_left hso (fun x hx ↦ ?_) (fun k hk hd x hx ↦ ?_) (hh.shr_view hL hso hh' hsh hi)
     · rw [byte_view hL, lv_off (hn hdr x (.inl hx))]
     · rw [hh.wv_view hL hso hi hk] at hd
-      rw [← hso.pc k hk (R.byte S.mem) (R.byte (S.view A i)) fun x hx ↦ by
+      rw [← hso.pc k hk S.mem (S.view A i) fun x hx ↦ by
         rw [byte_sview hL]; exact (lv_off (fun e he ↦ (hh.done k hk hd x hx).1.2.2 i hi e he) _).symm] at hx
       rw [byte_view hL, lv_off (hn hdr x (.inr ⟨k, hk, hd, hx⟩))]
 
 /-- **A flush keeps the held bytes**, every thread's view of those it holds, and the shared words (the entry that
 lands names no free byte). -/
-theorem held_flush (hL : Laws A R) (hso : ShOk C P) {S' : Sys L M B G} {i : Nat} (hi : i < P.T)
+theorem held_flush (hL : Laws A R) (hso : ShOk R C P) {S' : Sys L M B G} {i : Nat} (hi : i < P.T)
     (hf : Flush A i S S') :
     HeldOk A R C P Hb Lo S' ∧ (∀ k < P.T, Agree R (Hb k) (S'.view A k) (S.view A k)) ∧ ShR R P S.mem S'.mem := by
   obtain ⟨hthr, hlib, hbj, -⟩ := flush_shape hf
@@ -302,7 +302,7 @@ theorem run_step {S' : Sys L M B G} {i : Nat} (hex : ∀ j < P.T, ∃ t, S.thr j
 private, a free worker's or a library's byte), the library takes back nothing (`HeldCls.lo`), and its new group names
 no byte of the library (`HeldCls.held`), so its groups keep `HeldOk.td`; it names no free byte off the tracked, private
 and free workers' bytes, so it keeps the shared words. -/
-theorem held_phase (hL : Laws A R) (hso : ShOk C P) (hHC : HeldCls A R C P Lo) {S' : Sys L M B G} {i : Nat}
+theorem held_phase (hL : Laws A R) (hso : ShOk R C P) (hHC : HeldCls A R C P Lo) {S' : Sys L M B G} {i : Nat}
     (hi : i < P.T) {tb : BitVec 64} {s : L} {p : Ph} {m : M} {l : L} {es : List B} (hp : C.ph s = some p)
     (hmv : Moves A tb S.lib (s, m) S'.lib (l, es)) (hsd : SD A S S' i s S'.lib es)
     (hrun : ∀ j < P.T, ∀ t, S'.thr j = some t → t.mode ≠ .run → A.wait t.st ≠ none) :
@@ -353,7 +353,7 @@ buffer names it. The step names no byte another thread holds. The shared words: 
 a locked step on memory, so memory's words are those of the views it reads and leaves, and move along their
 protocols (`ShR` of memory); a word not begun keeps its guarded bytes free; a complete word keeps what it published,
 and the step that completes one publishes bytes the claimer held and lets go. -/
-theorem held_claim (hL : Laws A R) (hso : ShOk C P) {S' : Sys L M B G} {i : Nat} (hi : i < P.T) {tb : BitVec 64}
+theorem held_claim (hL : Laws A R) (hso : ShOk R C P) {S' : Sys L M B G} {i : Nat} (hi : i < P.T) {tb : BitVec 64}
     {s : L} {es : List B} {H' : BitVec 64 → Prop} (hsd : SD A S S' i s S'.lib es)
     (hhs : HStep A R C P Lo tb s (S.view A i) S.lib S'.lib es (Hb i) H')
     (hgv : ¬ A.direct s → A.wake s = none → ∀ j, j ≠ i → ∀ e ∈ (S.buf j).flatten, ¬ A.gives S.lib S'.lib e)

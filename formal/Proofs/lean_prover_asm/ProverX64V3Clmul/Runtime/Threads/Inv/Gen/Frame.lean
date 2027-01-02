@@ -173,7 +173,7 @@ theorem step_keep (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) (hC :
 
 /-- **A flush leaves every thread's view of its private bytes, and a claimer's of its claim's bytes**, at a state
 of the invariant with its witnesses. -/
-theorem flush_keep (hL : Laws A R) (hok : P.Ok) (hso : ShOk C P) {S S' : Sys L M B G} {i j : Nat} {ls : Nat → L}
+theorem flush_keep (hL : Laws A R) (hok : P.Ok) (hso : ShOk R C P) {S S' : Sys L M B G} {i j : Nat} {ls : Nat → L}
     {ps : Nat → Ph}
     {jc : Nat → Nat} (hbT : ∀ j, P.T ≤ j → S.buf j = [])
     (hbody : (Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post Hb fl S ps ls jc) (hpr : Priv R C P S)
