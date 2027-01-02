@@ -108,7 +108,7 @@ theorem top_back (E : ExIn rt S S' y J e tb c m) (T : (exCe S y tb c m).Top st.d
 
 /-- The slot holds the same blocks as at the entry, as long as the claim has not written it. -/
 theorem ex_mid (E : ExIn rt S S' y J e tb c m) (N : ExNow S y tb c m bs d) (bs' : List (BitVec 64 × Nat)) : SlotMid y.K c.worker (y.K.H c.worker m.dmem) bs' d := by
-  have h : y.K.H c.worker d = y.K.H c.worker m.dmem := (expand_use y J e E.job E.places).blocks _ _ _ fun q hq ↦ N.same q (.inr (.inl (.inl hq)))
+  have h : y.K.H c.worker d = y.K.H c.worker m.dmem := expand_blocks _ _ _ fun q hq ↦ N.same q (.inr (.inl (.inl hq)))
   unfold SlotMid
   rw [h]
   exact ⟨fun _ h ↦ h, fun _ h ↦ .inl h⟩

@@ -249,7 +249,7 @@ theorem pre_M {S : Nat} (hS : S ≤ 0x800000) : MuAtPre rtM S σM ⟨0, 0, 0⟩ 
 /-- **`MuAtPre` holds** for a budget `S` of at most `2 ^ 23` bytes: a host with `mu_at`'s code placed, a runtime, a state of it, `s` and a machine. -/
 theorem mu_premises_sat {S : Nat} (hS : S ≤ 0x800000) :
     ∃ (h : Host) (k : Nat) (rt : Runtime) (σ : RtState) (s : F192) (m : MachineData),
-      @NativeRustcX64.Placed h ProtocolMuAt.code k ∧ @MuAtPre (@instLabelsOfHost h) rt S σ s m := by
+      @NativeRustcX64.Placed h ProtocolMuAt.code k ∧ @MuAtPre h rt S σ s m := by
   obtain ⟨k, hk⟩ := place_placed bytesM countM ownM apartM (f := fnM) List.mem_cons_self
   exact ⟨hostM, k, rtM, σM, ⟨0, 0, 0⟩, machM gvM, hk, pre_M hS⟩
 

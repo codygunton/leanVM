@@ -366,7 +366,7 @@ end
 /-- **The premises hold together**, for every runtime: one host with the code of the closure and of `Round::add`, and a memory with the job of two workers and two tasks. -/
 theorem table_sat (rt : Runtime) {S S' : Nat} (hS : tableFrame + addFrame + S' ≤ S) (hb : rt.budget ≤ S') :
     ∃ (h : Host) (k kA : Nat) (E : PassEnv) (T : TableEnv) (slots dst : BitVec 64) (W : TableModel) (P : PassModel) (R : RoundPtrs) (e : DataMem),
-      @Placed h code k ∧ @Placed h KeccakGkr.RoundAdd.code kA ∧ @TableIn (@instLabelsOfHost h) rt S S' E T slots dst W P R e ∧ P.T = 2 ∧ P.nTasks = 2 := by
+      @Placed h code k ∧ @Placed h KeccakGkr.RoundAdd.code kA ∧ @TableIn h rt S S' E T slots dst W P R e ∧ P.T = 2 ∧ P.nTasks = 2 := by
   obtain ⟨k, hk⟩ := place_placed bytes_ok count_ok own_ok apart_ok (f := fnF) (by simp [fns])
   obtain ⟨kA, hkA⟩ := place_placed bytes_ok count_ok own_ok apart_ok (f := fnR) (by simp [fns])
   exact ⟨host, k, kA, E1, T1, _, _, W1, P1, R1, mem1, hk, hkA, in_1 hS hb, rfl, rfl⟩

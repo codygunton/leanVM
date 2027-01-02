@@ -178,6 +178,16 @@ theorem fold_use [Host] : FoldShares := fun y J e hi hp ↦
       exact h.imp (fun h ↦ ⟨h.1, h1 h.2⟩) fun h ↦ ⟨h.1, h1 h.2.1, prod8At_agree h.2.2.1 fun q ↦ hV (by decide), prod8At_agree h.2.2.2 fun q ↦ hV (by decide)⟩
     init := fun w hw ↦ ⟨rfl, .inl ⟨rfl, hi.empty w hw⟩⟩ }
 
+/-- The blocks that a worker's slot names depend on the slot's bytes alone. -/
+theorem expand_blocks [Host] {y : ExpandJob} (w : Nat) (d d' : DataMem) (hd : ∀ q, y.slotV w q → d'.get? q = d.get? q) : y.K.H w d' = y.K.H w d := by
+  have off0 : ∀ a : BitVec 64, off a 0 = a := fun a ↦ BitVec.add_zero a
+  have e : ∀ o, o + 8 ≤ 1184 → wordOf d' (off (y.slot w) o) 8 = wordOf d (off (y.slot w) o) 8 := fun o ho ↦
+    wordOf_congr fun i hi ↦ hd _ (inRange_at _ (by omega) (by decide))
+  have e0 := e 0 (by decide)
+  rw [off0] at e0
+  show (if _ then _ else _) = (if _ then _ else _)
+  rw [e0, e 8 (by decide)]
+
 /-- **`expand`'s claims share only their worker's slot.** -/
 theorem expand_use [Host] : ExpandShares := fun y J e hi hp ↦
   have vmine : ∀ {t t' v v' : Nat} {q : BitVec 64}, v ∈ y.taskVecs t → v' ∈ y.taskVecs t' → InRange (y.vec v) 192 q → InRange (y.vec v') 192 q → t = t' :=
@@ -192,13 +202,7 @@ theorem expand_use [Host] : ExpandShares := fun y J e hi hp ↦
   have word : ∀ {d d' : DataMem} {w o v : Nat}, o + 8 ≤ 1184 → (∀ q, y.slotV w q → d'.get? q = d.get? q) → WordAt d (off (y.slot w) o) 8 v →
       WordAt d' (off (y.slot w) o) 8 v := fun ho hd h ↦ h.of_agree fun i hi ↦ hd _ (inRange_at _ (by omega) (by decide))
   have off0 : ∀ a : BitVec 64, off a 0 = a := fun a ↦ BitVec.add_zero a
-  have blocks : ∀ (w : Nat) (d d' : DataMem), (∀ q, y.slotV w q → d'.get? q = d.get? q) → y.K.H w d' = y.K.H w d := fun w d d' hd ↦ by
-    have e : ∀ o, o + 8 ≤ 1184 → wordOf d' (off (y.slot w) o) 8 = wordOf d (off (y.slot w) o) 8 := fun o ho ↦
-      wordOf_congr fun i hi ↦ hd _ (inRange_at _ (by omega) (by decide))
-    have e0 := e 0 (by decide)
-    rw [off0] at e0
-    show (if _ then _ else _) = (if _ then _ else _)
-    rw [e0, e 8 (by decide)]
+  have blocks := @expand_blocks _ y
   { apart := fun c c' hc hc' ha q hW h ↦ by
       rcases hW with hW | hW
       · rcases h with (h | h) | h
