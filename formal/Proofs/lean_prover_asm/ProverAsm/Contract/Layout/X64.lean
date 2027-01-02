@@ -106,7 +106,7 @@ run gives: the program at most `2^30` instructions (`Program::new` refuses more 
 at most `MAX_CELLS = 2^28` cells, each table at most
 `MAX_STEPS ≤ 2^30` rows (`cpu/execute.rs:206`); the `mu` check after `layout_of` refuses the stacks past the
 verifier's window. -/
-def LayoutOfFragPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (loc : LayoutOfLoc)
+def LayoutOfFragPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (loc : LayoutOfLoc)
     (m : MachineData) : Prop :=
   m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧
     OwnFrame σ loc.frameBytes m ∧
