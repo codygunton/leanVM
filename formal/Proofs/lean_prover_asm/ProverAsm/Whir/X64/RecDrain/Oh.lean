@@ -83,31 +83,31 @@ theorem cur_some {o : Option E} {g : Nat → BitVec 64} (h : Cur o g) (h1 : ¬(g
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {P : Prm} {c : Claim} {σ0 : RtState}
-  {m0 : MachineData}
+  {m0 : MachineData} {tr : MachineState → (MachineState → Prop) → Prop}
 
 /-- **A chunk's first row**, at `.LBB677_8` (a value in the slot) or at `.LBB677_15` (none): the chunk's
 bounds checks do not fail, as it is a range of `p`'s rows and `eq` is at least as long. -/
-theorem oh_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
+theorem oh_step (hp : Placed code k) (hl : Runs tr S m0 P c) (hpre : Pre S P c σ0 m0) (hS : 112 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S m0) noH oh (POh rt σ0 m0 P c) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually tr (fun st' =>
       (∃ g', At2 k m0 112 (Out σ0 S m0) noH h8 (P8 rt σ0 m0 P c) g' st' (rtRel σ0.own) ∧ g' 30 = g 30) ∨
       ∃ g', At2 k m0 112 (Out σ0 S m0) noH h15 (P15 rt σ0 m0 P c) g' st' (rtRel σ0.own) ∧ g' 30 = g 30) st := by
   obtain ⟨⟨hdf, ⟨σ1, hrt, hlive⟩, hb⟩, t, hLp, hcur⟩ := hA.p
   obtain ⟨hst, htl, h30, h31, h32, h33, h34, h39, h40, h41, h42, h43, h44⟩ := hLp
   have hc : Std0 oh = true := by decide +kernel
   have h17 := base17 hA
-  have h5 : g 5 = P.data := (hA.fixed.regs .rdi).trans hpre.1
+  have h5 : g 5 = P.data := (hA.fixed.regs .rdi).trans hpre.rdi
   have h18 := base18 hA hc
   have hn := n_lt hpre
   have ht := chunk_lt hpre htl
   have hkr := keptR hpre hS hA hc hb (by decide +kernel)
-  obtain ⟨hpe, -, hes, -, -⟩ := inv_rows hpre.2.2.2.2.2.2.1
+  obtain ⟨hpe, -, hes, -, -⟩ := inv_rows hpre.inv
   have heq : P.eq.length < 2 ^ 64 := by
     have := hes.1
     unfold NoWrap at this
     omega
-  obtain ⟨-, -, -, -, -, -, -, -, hpv8, -, hev8, hev16, -⟩ := hpre.2.2.2.2.2.2.1
+  obtain ⟨-, -, -, -, -, -, -, -, hpv8, -, hev8, hev16, -⟩ := hpre.inv
   set E0 := oh.envAt k g st.data with hE0
   have hw : ∀ {i : Nat} {b : BitVec 64} {n off v : Nat}, 0 < i → i < 9 → (regs0 m0 P c)[i]? = some (b, n) →
       off + 8 ≤ n → WordAt m0.dmem (b + BitVec.ofNat 64 off) 8 v → E0.load i off 8 = BitVec.ofNat 64 v :=
@@ -202,7 +202,7 @@ theorem oh_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ 
       rw [Env.base_eq (n := 24) (env := B.envAt k (gOf σR E0) st'.data) h11, add64, e45, e53,
         show BitVec.ofInt 64 16 = BitVec.ofNat 64 16 from rfl, BitVec.sub_add_cancel]
       rfl
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wOh
+  refine At2.walkR hl hp hA (cut_in hpre hS hA hc hb (by decide +kernel) rfl) (cuts := cuts) (jt := jumpTable code) wOh
     ⟨rfl, trivial, trivial, trivial, trivial, rfl, trivial, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨_, hcd, _⟩ => ?_, fun st' ⟨_, hcd, _⟩ => ?_, fun st' ⟨_, hcd, _⟩ => ?_,
     fun st' ⟨_, hcd, _⟩ => ?_, fun st' ⟨hm, hcd, hpc⟩ => ?_, fun st' ⟨_, hcd, _⟩ => ?_,

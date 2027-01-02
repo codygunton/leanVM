@@ -32,29 +32,34 @@ theorem inRange_self {b : BitVec 64} {n j : Nat} (hn : n ≤ 2 ^ 64) (hj : j < n
   omega
 
 section
-variable [Kraken.Labels] {P : Prm} {d : DataMem}
+variable [Kraken.Labels] {P : Prm} {d : DataMem} {w : Nat}
 
-theorem inv_slots (h : P.Inv d) :
-    NoWrap P.base (slotBytes * P.T) ∧ ∀ i < P.T, (∃ o, OptEAt d (P.slot i) o) ∧ Mapped d (P.slot i) 32 :=
-  ⟨h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1⟩
+/-- The invariant of all slots gives each claim's. -/
+theorem inv_of (h : P.Inv d) (w : Nat) : P.InvOf w d := by
+  obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, hs, h⟩ := h
+  exact ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, fun i hi _ => hs i hi trivial, h⟩
 
-theorem inv_tls (h : P.Inv d) :
+theorem inv_slots (h : P.InvOf w d) :
+    NoWrap P.base (slotBytes * P.T) ∧ (w < P.T → (∃ o, OptEAt d (P.slot w) o) ∧ Mapped d (P.slot w) 32) :=
+  ⟨h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, fun hw => h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 w hw rfl⟩
+
+theorem inv_tls (h : P.InvOf w d) :
     Mapped d tlsA 16 ∧ NoWrap tlsA 16 ∧ WordAt d (tlsA + 8#64) 8 0 :=
   ⟨h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1,
     h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1⟩
 
-theorem inv_tab (h : P.Inv d) :
+theorem inv_tab (h : P.InvOf w d) :
     BytesAt d tabA ProverAsm.Whir.X64.FoldRows.shuffleA ∧ tabA.toNat % 16 = 0 ∧ NoWrap tabA 16 ∧
       Apart tabA 16 P.base (slotBytes * P.T) :=
   ⟨h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1,
     h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1⟩
 
-theorem inv_env (h : P.Inv d) :
+theorem inv_env (h : P.InvOf w d) :
     ∀ r ∈ envRegions P.data P.v P.rc P.mc P.pv P.ev P.cell, NoWrap r.1 r.2 ∧
       Apart r.1 r.2 P.base (slotBytes * P.T) :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
-theorem inv_rows (h : P.Inv d) :
+theorem inv_rows (h : P.InvOf w d) :
     P.p.length ≤ P.eq.length ∧ EsAt d P.pp P.p ∧ EsAt d P.ep P.eq ∧
       Apart P.pp (24 * P.p.length) P.base (slotBytes * P.T) ∧
       Apart P.ep (24 * P.eq.length) P.base (slotBytes * P.T) :=
@@ -63,7 +68,7 @@ theorem inv_rows (h : P.Inv d) :
     h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2⟩
 
 /-- The environment's ranges are data memory. -/
-theorem inv_mapped (h : P.Inv d) {w : Nat} (hc : WordAt d P.cell 8 w) :
+theorem inv_mapped (h : P.InvOf w d) {w' : Nat} (hc : WordAt d P.cell 8 w') :
     ∀ r ∈ envRegions P.data P.v P.rc P.mc P.pv P.ev P.cell, Mapped d r.1 r.2 := by
   obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, -⟩ := h
   have e : ∀ x : BitVec 64, x + 8#64 + BitVec.ofNat 64 8 = x + 16#64 := fun x => by
@@ -109,9 +114,9 @@ theorem slot_apart {i : Nat} (hnw : NoWrap P.base (slotBytes * P.T)) (hi : i < P
   rw [toNat_add_ofNat _ _ (by omega)]
   omega
 
-/-- The runtime at `σ` in `d` from the entry `m0` (`RtAt`), the hole left alone since then (`HoleKept`). -/
+/-- **If the entry `m0` has the runtime at `σ0` (`RtE`)**, then `d` has it at `σ` (`RtAt`), and the hole is left alone since the entry (`HoleKept`). -/
 def RtH (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d : MachineData) : Prop :=
-  ProverAsm.Bus.X64.RtAt rt σ0 m0 σ d ∧ HoleKept m0 d
+  RtE rt σ0 m0.dmem → ProverAsm.Bus.X64.RtAt rt σ0 m0 σ d ∧ HoleKept m0 d
 
 end
 
@@ -175,17 +180,19 @@ theorem regions_eq [Kraken.Labels] (hc : Std0 cu = true) (h17 : g 17 = rspOf m0 
   | 9, _ => simp [rs0, regs0, h26]
 
 /-- **The regions every cut has.** -/
-theorem region_get (hpre : Pre rt S P c σ0 m0) (hA : At2 k m0 112 (Out σ0 S m0) noH cu Pf g st (rtRel σ0.own))
+theorem region_get (hpre : Pre S P c σ0 m0) (hA : At2 k m0 112 (Out σ0 S m0) noH cu Pf g st (rtRel σ0.own))
     (hc : Std0 cu = true) (hb : Bases P c g) {d : MachineData} {i : Nat} (hi : i < 10) :
     (cu.envAt k g d).regions[i]? = (regs0 m0 P c)[i]? :=
-  regions_eq hc (base17 hA) ((hA.fixed.regs .rdi).trans hpre.1) (base18 hA hc) hb hi
+  regions_eq hc (base17 hA) ((hA.fixed.regs .rdi).trans hpre.rdi) (base18 hA hc) hb hi
 
 /-- **The regions every cut has**: the frame, or bytes the function reads. -/
-theorem regs0_cases (hpre : Pre rt S P c σ0 m0) {i : Nat} (hi : i < 10) {b : BitVec 64} {n : Nat}
+theorem regs0_cases (hpre : Pre S P c σ0 m0) {i : Nat} (hi : i < 10) {b : BitVec 64} {n : Nat}
     (h : (regs0 m0 P c)[i]? = some (b, n)) :
     (i = 0 ∧ b = rspOf m0 - BitVec.ofNat 64 112 ∧ n = 120) ∨
       (0 < i ∧ NoWrap b n ∧ ∀ j < n, Mine σ0 S m0 (b + BitVec.ofNat 64 j)) := by
-  obtain ⟨-, -, -, -, -, hcw, hinv, -, -, -, -, -, -, hwk, -⟩ := id hpre
+  have hcw := hpre.num
+  have hinv := hpre.inv
+  have hwk := hpre.wk
   have henv := inv_env hinv
   have hmap := inv_mapped hinv hcw
   obtain ⟨hnwB, hsl⟩ := inv_slots hinv
@@ -242,7 +249,7 @@ theorem regs0_cases (hpre : Pre rt S P c σ0 m0) {i : Nat} (hi : i < 10) {b : Bi
     simp only [regs0, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
     exact .inr ⟨by decide, slot_noWrap hnwB hwk, fun j hj => mine_of hpre
-      (.inr (.inr (.inr (.inl (slot_inRange hwk hj))))) ((hsl _ hwk).2 j hj)⟩
+      (.inr (.inr (.inr (.inl (slot_inRange hwk hj))))) ((hsl hwk).2 j hj)⟩
 
 /-! ## Dirty ranges and the memory a cut keeps -/
 
@@ -254,7 +261,7 @@ def OnFS (lim : List (Nat × Nat × Nat)) : Bool :=
 def OnF (lim : List (Nat × Nat × Nat)) : Bool := lim.all fun q => q.1 == 0 && decide (q.2.2 ≤ 120)
 
 /-- **A byte of ranges on the frame or the slot**: a frame byte or a slot byte. -/
-theorem onFS_cases (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) (hA : At2 k m0 112 (Out σ0 S m0) noH cu Pf g st (rtRel σ0.own))
+theorem onFS_cases (hpre : Pre S P c σ0 m0) (hS : 112 ≤ S) (hA : At2 k m0 112 (Out σ0 S m0) noH cu Pf g st (rtRel σ0.own))
     (hc : Std0 cu = true) (hb : Bases P c g) {d : MachineData} {lim : List (Nat × Nat × Nat)}
     (hl : OnFS lim = true) {a : BitVec 64} (h : InLim (cu.envAt k g d) lim a) :
     ((rspOf m0).toNat - 112 ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat + 8) ∨
@@ -276,7 +283,7 @@ theorem onFS_cases (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) (hA : At2 k m0 
     exact .inr (addr_of_range (by omega) (by omega))
 
 /-- **A byte the function reads, not the slot's, is as at the entry.** -/
-theorem mine_kept (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
+theorem mine_kept (hpre : Pre S P c σ0 m0) (hS : 112 ≤ S)
     (hA : At2 k m0 112 (Out σ0 S m0) noH cu Pf g st (rtRel σ0.own)) (hc : Std0 cu = true) (hb : Bases P c g)
     (hd : OnFS cu.dirty = true) {a : BitVec 64} (ha : Mine σ0 S m0 a)
     (hs : ∀ j < 32, a ≠ P.slot c.worker + BitVec.ofNat 64 j) : st.data.dmem.get? a = m0.dmem.get? a := by
@@ -290,7 +297,7 @@ theorem mine_kept (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
   · exact ha.not_unm h
 
 /-- **A byte the function reads is as at the entry** at a cut whose dirty ranges are the frame's. -/
-theorem mine_kept_f (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
+theorem mine_kept_f (hpre : Pre S P c σ0 m0) (hS : 112 ≤ S)
     (hA : At2 k m0 112 (Out σ0 S m0) noH cu Pf g st (rtRel σ0.own)) (hc : Std0 cu = true) (hb : Bases P c g)
     (hd : OnF cu.dirty = true) {a : BitVec 64} (ha : Mine σ0 S m0 a) :
     st.data.dmem.get? a = m0.dmem.get? a := by
@@ -314,7 +321,7 @@ theorem mine_kept_f (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
   · exact ha.not_unm h
 
 /-- A byte of ranges on the frame or the slot was data memory at the entry and not the runtime's. -/
-theorem wr_of_lim (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
+theorem wr_of_lim (hpre : Pre S P c σ0 m0) (hS : 112 ≤ S)
     (hA : At2 k m0 112 (Out σ0 S m0) noH cu Pf g st (rtRel σ0.own)) (hc : Std0 cu = true) (hb : Bases P c g)
     {d : MachineData} {lim : List (Nat × Nat × Nat)} (hl : OnFS lim = true) {a : BitVec 64}
     (h : InLim (cu.envAt k g d) lim a) : (m0.dmem.get? a).isSome ∧ ¬σ0.own a := by
@@ -327,27 +334,26 @@ theorem wr_of_lim (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
 
 open ProverAsm.Bus.X64 (RtAt) in
 /-- **The runtime across a leaf** that writes the frame and the slot only. -/
-theorem rtAt_lim (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
+theorem rtAt_lim (hpre : Pre S P c σ0 m0) (hS : 112 ≤ S)
     (hA : At2 k m0 112 (Out σ0 S m0) noH cu Pf g st (rtRel σ0.own)) (hc : Std0 cu = true) (hb : Bases P c g)
     {Sy : SState} {st' : MachineState} (hm : Match (cu.envAt k g st.data) Sy st'.data)
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true) (hl : OnFS lim = true)
     {σ : RtState} (hrt : RtH rt σ0 m0 σ st.data) : RtH rt σ0 m0 σ st'.data :=
-  ⟨hrt.1.frame (hm.sameOutside_within hA.wf hw) (hm.kept_ro hA.wf) (fun _ ha ho => by
+  fun h0 => ⟨(hrt h0).1.frame (hm.sameOutside_within hA.wf hw) (hm.kept_ro hA.wf) (fun _ ha ho => by
     obtain ⟨h1, h2⟩ := wr_of_lim hpre hS hA hc hb hl ha
-    rcases hrt.1.2.2 _ ho with h | h
+    rcases (hrt h0).1.2.2 _ ho with h | h
     · exact h2 h
     · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at h1; cases h1)
     fun l hl' i hi ha => by
       rcases onFS_cases hpre hS hA hc hb hl ha with ⟨h1, h2⟩ | ⟨j, hj, he⟩
       · exact got_apart hpre (.inr (frame_stack hpre hS h1 h2)) hl' hi rfl
-      · exact got_apart hpre (.inl (.inr (.inr (.inr (.inl
-          (by rw [he]; exact slot_inRange hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1 hj)))))) hl' hi rfl,
+      · exact got_apart hpre (.inl (by rw [he]; exact slot_inRange hpre.wk hj)) hl' hi rfl,
     fun p hp hn => by
       rw [hm.sameOutside_within hA.wf hw p fun ha => by
         have h1 := (wr_of_lim hpre hS hA hc hb hl ha).1
         rw [Option.isNone_iff_eq_none.mp hn] at h1
         cases h1]
-      exact hrt.2 p hp hn⟩
+      exact (hrt h0).2 p hp hn⟩
 
 /-- The direction flag after a leaf: the cut's. -/
 theorem df_leaf {Sy : SState} {st' : MachineState} (hm : Match (cu.envAt k g st.data) Sy st'.data) :
@@ -364,7 +370,7 @@ theorem load_word {env : Env} {r off : Nat} {b : BitVec 64} {n v : Nat}
   ProverAsm.Whir.X64.FoldRows.load_usize hb (usizeAt_of_wordAt h)
 
 /-- **A word of the bytes the function reads** at a cut, as at the entry. -/
-theorem word_kept (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
+theorem word_kept (hpre : Pre S P c σ0 m0) (hS : 112 ≤ S)
     (hA : At2 k m0 112 (Out σ0 S m0) noH cu Pf g st (rtRel σ0.own)) (hc : Std0 cu = true) (hb : Bases P c g)
     (hd : OnFS cu.dirty = true) {a : BitVec 64} {v : Nat} (h : WordAt m0.dmem a 8 v)
     (hm : ∀ j < 8, Mine σ0 S m0 (a + BitVec.ofNat 64 j))
@@ -373,7 +379,7 @@ theorem word_kept (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
   WordAt.of_agree h fun j hj => mine_kept hpre hS hA hc hb hd (hm j hj) (hs j hj)
 
 /-- A word of the bytes the function reads at a cut whose dirty ranges are the frame's. -/
-theorem word_kept_f (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
+theorem word_kept_f (hpre : Pre S P c σ0 m0) (hS : 112 ≤ S)
     (hA : At2 k m0 112 (Out σ0 S m0) noH cu Pf g st (rtRel σ0.own)) (hc : Std0 cu = true) (hb : Bases P c g)
     (hd : OnF cu.dirty = true) {a : BitVec 64} {v : Nat} (h : WordAt m0.dmem a 8 v)
     (hm : ∀ j < 8, Mine σ0 S m0 (a + BitVec.ofNat 64 j)) : WordAt st.data.dmem a 8 v :=
@@ -386,7 +392,7 @@ theorem apart_symm {b b' : BitVec 64} {n n' : Nat} (h : Apart b n b' n') : Apart
   unfold Apart at h ⊢; omega
 
 /-- **Bytes the function reads are apart from the frame.** -/
-theorem apart_frame (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) {b : BitVec 64} {n : Nat} (hn : 0 < n)
+theorem apart_frame (hpre : Pre S P c σ0 m0) (hS : 112 ≤ S) {b : BitVec 64} {n : Nat} (hn : 0 < n)
     (hm : ∀ j < n, Mine σ0 S m0 (b + BitVec.ofNat 64 j)) :
     Apart b n (rspOf m0 - BitVec.ofNat 64 112) 120 := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
@@ -397,19 +403,19 @@ theorem apart_frame (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) {b : BitVec 64
   exact (hm i hi).2.2 (frame_stack hpre hS (by omega) (by omega))
 
 /-- **The environment's ranges are apart from the worker's slot.** -/
-theorem env_slot (hpre : Pre rt S P c σ0 m0) {r : BitVec 64 × Nat}
+theorem env_slot (hpre : Pre S P c σ0 m0) {r : BitVec 64 × Nat}
     (hr : r ∈ envRegions P.data P.v P.rc P.mc P.pv P.ev P.cell) :
     Apart r.1 r.2 (P.slot c.worker) 32 :=
-  slot_apart (inv_slots hpre.2.2.2.2.2.2.1).1 hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-    ((inv_env hpre.2.2.2.2.2.2.1) r hr).2
+  slot_apart (inv_slots hpre.inv).1 hpre.wk
+    ((inv_env hpre.inv) r hr).2
 
 /-- The table is apart from the worker's slot. -/
-theorem tab_slot (hpre : Pre rt S P c σ0 m0) : Apart tabA 16 (P.slot c.worker) 32 :=
-  slot_apart (inv_slots hpre.2.2.2.2.2.2.1).1 hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-    (inv_tab hpre.2.2.2.2.2.2.1).2.2.2
+theorem tab_slot (hpre : Pre S P c σ0 m0) : Apart tabA 16 (P.slot c.worker) 32 :=
+  slot_apart (inv_slots hpre.inv).1 hpre.wk
+    (inv_tab hpre.inv).2.2.2
 
 /-- **The regions every cut has, pairwise apart** but for two read-only ones (`1` to `8`). -/
-theorem regs0_apart (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) {r r2 : Nat} (hr : r < 10) (hr2 : r2 < 10)
+theorem regs0_apart (hpre : Pre S P c σ0 m0) (hS : 112 ≤ S) {r r2 : Nat} (hr : r < 10) (hr2 : r2 < 10)
     (hne : r ≠ r2) (hro : r ∉ ro0 ∨ r2 ∉ ro0) {b b2 : BitVec 64} {n n2 : Nat}
     (hb : (regs0 m0 P c)[r]? = some (b, n)) (hb2 : (regs0 m0 P c)[r2]? = some (b2, n2)) :
     Apart b n b2 n2 := by
@@ -464,7 +470,7 @@ theorem regs0_apart (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) {r r2 : Nat} (
 def KeptR (σ0 : RtState) (S : Nat) (m0 : MachineData) (P : Prm) (c : Claim) (d : DataMem) : Prop :=
   ∀ a, Mine σ0 S m0 a → (∀ j < 32, a ≠ P.slot c.worker + BitVec.ofNat 64 j) → d.get? a = m0.dmem.get? a
 
-theorem keptR (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
+theorem keptR (hpre : Pre S P c σ0 m0) (hS : 112 ≤ S)
     (hA : At2 k m0 112 (Out σ0 S m0) noH cu Pf g st (rtRel σ0.own)) (hc : Std0 cu = true) (hb : Bases P c g)
     (hd : OnFS cu.dirty = true) : KeptR σ0 S m0 P c st.data.dmem :=
   fun _ ha hs => mine_kept hpre hS hA hc hb hd ha hs
@@ -480,7 +486,7 @@ theorem ne_of_apart {b b2 : BitVec 64} {n n2 : Nat} (hap : Apart b n b2 n2) (hnw
   omega
 
 /-- **A word of the environment, the table or `WORKER_ID`** as a walk loads it. -/
-theorem region_word (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) {cu : Cut2} {g : Nat → BitVec 64} {d : MachineData}
+theorem region_word (hpre : Pre S P c σ0 m0) (hS : 112 ≤ S) {cu : Cut2} {g : Nat → BitVec 64} {d : MachineData}
     (hc : Std0 cu = true) (h17 : g 17 = rspOf m0 - BitVec.ofNat 64 112) (h5 : g 5 = P.data)
     (h18 : g 18 = tabA) (hb : Bases P c g) (hd : KeptR σ0 S m0 P c d.dmem) {i : Nat} (hi0 : 0 < i)
     (hi : i < 9) {b : BitVec 64} {n off v : Nat} (hbi : (regs0 m0 P c)[i]? = some (b, n))
@@ -497,11 +503,11 @@ theorem region_word (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) {cu : Cut2} {g
   exact hd _ (hm _ (by omega)) fun j' hj' => ne_of_apart hsl hnw hnw9 (by omega) hj'
 
 /-- **The environment's pointers** as `alEnv` names them. -/
-theorem alEnv_ok (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) {cu : Cut2} {g : Nat → BitVec 64} {d : MachineData}
+theorem alEnv_ok (hpre : Pre S P c σ0 m0) (hS : 112 ≤ S) {cu : Cut2} {g : Nat → BitVec 64} {d : MachineData}
     (hc : Std0 cu = true) (h17 : g 17 = rspOf m0 - BitVec.ofNat 64 112) (h5 : g 5 = P.data)
     (h18 : g 18 = tabA) (hb : Bases P c g) (hd : KeptR σ0 S m0 P c d.dmem) :
     ∀ q ∈ alEnv, q.1.eval (cu.envAt k g d) = (cu.envAt k g d).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
-  obtain ⟨h0, h1, -, -, -, h5w, h6, h7, -⟩ := hpre.2.2.2.2.2.2.1
+  obtain ⟨h0, h1, -, -, -, h5w, h6, h7, -⟩ := hpre.inv
   have hbase : ∀ {i : Nat} {b : BitVec 64} {n : Nat}, i < 10 → (regs0 m0 P c)[i]? = some (b, n) →
       (cu.envAt k g d).base i = b := fun {i b n} hi h =>
     Env.base_eq (n := n) (show (cu.regions g)[i]? = _ by rw [regions_eq hc h17 h5 h18 hb hi, h])
