@@ -97,7 +97,7 @@ def frEst (S : SState) : Bool := (List.range 8).all fun j ↦ findWrite 0 (64 + 
 
 /-- The blocks of the loop. -/
 def wBlocks : List Blk :=
-  [⟨56, 58, 59, .idle, []⟩, ⟨67, 75, 75, .idleR, [.below]⟩]
+  [⟨56, 58, 59, .idle, []⟩, ⟨67, 75, 75, .idleR, [.below]⟩, ⟨95, 102, 102, .idleR, [.below]⟩]
 
 /-- The block whose places hold `j`. -/
 def blkAt (j : Nat) : Option Blk := wBlocks.find? fun b ↦ decide (b.e < j ∧ j ≤ b.last)
