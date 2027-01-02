@@ -5,7 +5,7 @@ public import ProverAsm.Bus.X64.Sort.QsK.Fin
 /-!
 # The 16-byte quicksorts: the loop
 
-`loop`: from the loop's head, the function's end, a stop or the small sort. Each step keeps ghost 21, the elements'
+`loop`: from the loop's head, the function's end or the small sort. Each step keeps ghost 21, the elements'
 count, from the head to `fs` or `fe`; after the partition the loop goes on with fewer (`Back`), so the loop ends by
 induction on the count.
 -/
@@ -30,14 +30,14 @@ theorem posOf_mem (i : Nat) : ((posOf i).1, (posOf i).2) ∈ [((1 : Nat), (0 : I
 section
 variable [Host] {rt : Runtime} {S S' L L' k n0 n1 : Nat} {σ : RtState} {xs : List T} {m0 : MachineData} {s : Shape}
 
-/-- **The loop**: from the loop's head on fewer than `n` elements, the function's end, a stop or the small sort. -/
+/-- **The loop**: from the loop's head on fewer than `n` elements, the function's end or the small sort. -/
 theorem loop (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) (hS' : S' + s.F ≤ S)
     (hp : Placed C.code k) (hn0 : n0 ≤ 33) (hn1 : xs.length ≤ n1)
-    (hheap : UnstableSpec C.lH rt S PairAt 16 n0 n1 C.Le) (hm3 : Median3Spec C.lM rt S' PairAt 16) (hL' : L - 1 ≤ L')
-    (hq : 0 < L → QuicksortSpec C.lQ rt S' PairAt 16 C.Le L') :
+    (hheap : UnstableS NoStop C.lH rt S PairAt 16 n0 n1 C.Le) (hm3 : Median3S NoStop C.lM rt S' PairAt 16) (hL' : L - 1 ≤ L')
+    (hq : 0 < L → QuicksortS NoStop C.lQ rt S' PairAt 16 C.Le L') :
     ∀ (n : Nat) (g : Nat → BitVec 64) (st : MachineState), (g 21).toNat < n →
       AtK s k S σ xs m0 (lp s) (PLp PairAt 16 C.Le rt S L σ xs m0) g st →
-      Eventually (step1 Host.exe) (fun st => DoneP PairAt 16 C.Le rt S σ xs m0 st ∨
+      Eventually (step1 Host.exe) (fun st => DonePS NoStop PairAt 16 C.Le rt S σ xs m0 st ∨
         ∃ g, AtK s k S σ xs m0 (ss s) (PSs C.Le rt S σ xs m0) g st) st := by
   have hS : s.F ≤ S := by omega
   intro n
@@ -47,7 +47,7 @@ theorem loop (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) (hS
     intro g st hlt hA
     -- back at the loop's head with fewer elements, or the small sort
     have back : ∀ st', Back s C.Le rt S L σ xs m0 k (g 21).toNat st' →
-        Eventually (step1 Host.exe) (fun st => DoneP PairAt 16 C.Le rt S σ xs m0 st ∨
+        Eventually (step1 Host.exe) (fun st => DonePS NoStop PairAt 16 C.Le rt S σ xs m0 st ∨
           ∃ g, AtK s k S σ xs m0 (ss s) (PSs C.Le rt S σ xs m0) g st) st' := by
       rintro st' (⟨g', hA', hlt'⟩ | hss)
       · exact ih g' st' (by omega) hA'
@@ -55,7 +55,7 @@ theorem loop (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) (hS
     -- from a partition's start
     have part : ∀ eq i g1 st1, AtK s k S σ xs m0 (pcOf s eq (posOf i).1 (posOf i).2)
         (PPc C.Le rt S L σ xs m0 eq (posOf i).1 (posOf i).2) g1 st1 → g1 21 = g 21 →
-        Eventually (step1 Host.exe) (fun st => DoneP PairAt 16 C.Le rt S σ xs m0 st ∨
+        Eventually (step1 Host.exe) (fun st => DonePS NoStop PairAt 16 C.Le rt S σ xs m0 st ∨
           ∃ g, AtK s k S σ xs m0 (ss s) (PSs C.Le rt S σ xs m0) g st) st1 := by
       intro eq i g1 st1 hA1 e1
       refine (pl_step C hs hpre hS hp (posOf_mem i) hA1).bind fun st2 ⟨g2, μ, hA2, e2⟩ => ?_
@@ -70,7 +70,7 @@ theorem loop (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) (hS
         · exact .done _ (.inl (.inr hstop))
     -- from the pivot's choice
     have piv : ∀ st1, PivNext s C.Le rt S L σ xs m0 k (g 21) st1 →
-        Eventually (step1 Host.exe) (fun st => DoneP PairAt 16 C.Le rt S σ xs m0 st ∨
+        Eventually (step1 Host.exe) (fun st => DonePS NoStop PairAt 16 C.Le rt S σ xs m0 st ∨
           ∃ g, AtK s k S σ xs m0 (ss s) (PSs C.Le rt S σ xs m0) g st) st1 := by
       rintro st1 (⟨born, g1, hA1, e1⟩ | ⟨i, g1, hA1, e1⟩)
       · exact (an_step C hs hpre hS hp hA1).bind fun st2 ⟨eq, i, g2, hA2, e2⟩ => part eq i g2 st2 hA2 (e2.trans e1)
