@@ -460,7 +460,7 @@ theorem St.new (hp : Placed code k) (O : (lz rt S σ0 m0).Ok) (hS : Sc + 912 ≤
               (.inr ha))
         exact hQ st2.data.dmem d (fun a ⟨b, hb, h⟩ ↦
           hd a ⟨b, List.mem_append_right [] (List.mem_append_right _ hb), h⟩ (hR a ⟨b, hb, h⟩))
-          (H.box _ fun _ _ _ ↦ rfl).1.2
+          (H.box _ fun _ _ _ ↦ rfl).2
     · cases h
 
 end

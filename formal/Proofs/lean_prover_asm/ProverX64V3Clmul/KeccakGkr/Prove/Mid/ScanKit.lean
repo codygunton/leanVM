@@ -859,7 +859,7 @@ theorem first_malloc (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2} {t
   have hsO : sOf g' = sOf g := by simp only [sOf, e64']
   have hmu := (agree_muWalk he hb0 hs1).trans (mu_call he hr1 hagS)
   have hrun : MidRun c (scanBl c g (preBl g t)) d := by
-    rcases hres with ⟨-, hpv⟩ | ⟨-, -, hpv⟩
+    rcases hres with ⟨-, -, hpv⟩ | ⟨-, -, hpv⟩
     · exact hpv.midRun
     · exact hpv.midRun.sublist (List.sublist_cons_self _ _)
   have hag : AgreeBl (scanBl c g (preBl g t)) st.data.dmem d.dmem := fun b hb i hi ↦ hagB b hb i hi
@@ -868,8 +868,8 @@ theorem first_malloc (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2} {t
     (hP.prior.keep fun _ hj ↦ hag.of_sub fun b hb ↦ ex_scanBl b (prior_mem ht hj b hb)).congr eT,
     by rw [hsO]; exact hP.lt, by rw [hsO]; exact hP.none, by rw [hsO]; exact hw, ?_⟩
   rw [hrd] at hres
-  rcases hres with ⟨h0, -⟩ | ⟨hne, -, hpv⟩
-  · exact .inl h0
+  rcases hres with ⟨h0, hrf, -⟩ | ⟨hne, -, hpv⟩
+  · exact .inl ⟨h0, hrf⟩
   · refine .inr ⟨hne, ?_⟩
     rw [scanBl_congr e64, preBl_congr eT]
     exact hpv.midRun.perm1 perm_snoc_scanBl
@@ -1311,7 +1311,7 @@ theorem first_block (he : Entry c) {A B : Cut2} {t : Nat} (ht : t ≤ 1) {g : Na
   have hs := hm.sameOutside_within hA.wf hWm
   have hk1 := hm.kept_ro hA.wf
   have h69 : g 69 ≠ 0 := zero69 hne
-  obtain ⟨-, hrun⟩ := hP.res.resolve_left h69
+  obtain ⟨-, hrun⟩ := hP.res.resolve_left fun h ↦ h69 h.1
   have hgg : gOf [] env = g := funext fun _ ↦ rfl
   have hmu := agree_muWalk he hb0 hs
   have hdf : st'.data.df = false := hm.df.trans hP.sk.k.df

@@ -81,14 +81,14 @@ structure PAi (c : Call) (k : Nat) (g : Nat → BitVec 64) (d : MachineData) : P
   inner : InnerAt c k g
 
 /-- **After the first weighted slot's `malloc(32)`** (`c317`, `c489`): slot `s` weighted, the result
-(ghost `69`) null or a new block of the run. -/
+(ghost `69`) null, where the host refuses, or a new block of the run. -/
 structure PAm (c : Call) (k : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   sk : ScanK c (preBl g k) g d
   prior : Prior c k g d
   lt : sOf g < nSlots c k
   none : slotsUpto (wM c k) (sOf g) = []
   w : slotW (wM c k) (sOf g) = true
-  res : g 69 = 0 ∨ g 69 ≠ 0 ∧ MidRun c (scanBl c g (preBl g k ++ [(g 69, 32)])) d
+  res : (g 69 = 0 ∧ Host.refuses) ∨ g 69 ≠ 0 ∧ MidRun c (scanBl c g (preBl g k ++ [(g 69, 32)])) d
 
 /-- **The first weighted slot's block** (`c319`, `c491`): `(69, 32)` a block of the run. -/
 structure PAb (c : Call) (k : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop where
@@ -123,7 +123,7 @@ structure PPush (c : Call) (k : Nat) (g : Nat → BitVec 64) (d : MachineData) :
   room : (slotsUpto (wM c k) (sOf g)).length < (slotsCap g k).toNat
 
 /-- **After `realloc`** (`c398`, `c564`): slot `s` weighted, the `Vec` full; its new capacity (ghost
-`78`) twice the old, below `2^60`; the result (ghost `77`) null, or the new block of the run, which
+`78`) twice the old, below `2^60`; the result (ghost `77`) null, where the host refuses, or the new block of the run, which
 replaces the old one and holds the slots. -/
 structure PRe (c : Call) (k : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   sk : ScanK c (preBl g k) g d
@@ -134,7 +134,7 @@ structure PRe (c : Call) (k : Nat) (g : Nat → BitVec 64) (d : MachineData) : P
   full : (slotsUpto (wM c k) (sOf g)).length = (slotsCap g k).toNat
   cap4 : 4 ≤ (slotsCap g k).toNat
   ncap : (g 78).toNat = 2 * (slotsCap g k).toNat ∧ (g 78).toNat < 2 ^ 60
-  res : g 77 = 0 ∨ g 77 ≠ 0 ∧ MidRun c (scanBl c g (preBl g k ++ [(g 77, 8 * (g 78).toNat)])) d ∧
+  res : (g 77 = 0 ∧ Host.refuses) ∨ g 77 ≠ 0 ∧ MidRun c (scanBl c g (preBl g k ++ [(g 77, 8 * (g 78).toNat)])) d ∧
     UsizesAt d.dmem (g 77) (slotsUpto (wM c k) (sOf g))
 
 /-! ## The groups -/

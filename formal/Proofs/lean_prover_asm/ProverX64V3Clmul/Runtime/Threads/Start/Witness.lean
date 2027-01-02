@@ -666,19 +666,19 @@ def putBytes (d : DataMem) (a : BitVec 64) (v : Nat) : Nat → DataMem
   | 0 => d
   | n + 1 => putIf (putBytes d a v n) (a + BitVec.ofNat 64 n) (UInt8.ofNat (v / 256 ^ n))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem isSome_putBytes (d : DataMem) (a : BitVec 64) (v : Nat) (x : BitVec 64) :
     ∀ n, ((putBytes d a v n).get? x).isSome = (d.get? x).isSome
   | 0 => rfl
   | n + 1 => (isSome_putIf _ _ _ _).trans (isSome_putBytes d a v x n)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem putBytes_out {d : DataMem} {a x : BitVec 64} {v : Nat} :
     ∀ {n}, (∀ j < n, x ≠ a + BitVec.ofNat 64 j) → (putBytes d a v n).get? x = d.get? x
   | 0, _ => rfl
   | n + 1, h => (get?_putIf_ne (h n (by omega))).trans (putBytes_out fun j hj ↦ h j (by omega))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem putBytes_in {d : DataMem} {a : BitVec 64} {v : Nat} (hm : Mapped d a 8) :
     ∀ {n}, n ≤ 8 → ∀ j < n, (putBytes d a v n).get? (a + BitVec.ofNat 64 j) = some (UInt8.ofNat (v / 256 ^ j))
   | 0, _, _, hj => absurd hj (by omega)
@@ -727,12 +727,12 @@ theorem fatal_exists {rt : Runtime} {W : MachineData → BitVec 64 → Prop} {li
     revert hn this
     cases d.get? q <;> cases st.data.dmem.get? q <;> simp
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem get?_insert_ne {d : DataMem} {q x : BitVec 64} {v : UInt8} (h : q ≠ x) :
     (d.insert q v).get? x = d.get? x := by
   simp only [Std.ExtHashMap.get?_eq_getElem?, Std.ExtHashMap.getElem?_insert, beq_iff_eq, h, ite_false]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem get?_insert_self {d : DataMem} {q : BitVec 64} {v : UInt8} : (d.insert q v).get? q = some v := by
   simp [Std.ExtHashMap.get?_eq_getElem?]
 
@@ -741,13 +741,13 @@ def mapBlock (d : DataMem) (a : BitVec 64) : Nat → DataMem
   | 0 => d
   | n + 1 => (mapBlock d a n).insert (a + BitVec.ofNat 64 n) 0
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mapBlock_out {d : DataMem} {a x : BitVec 64} :
     ∀ {n}, (∀ j < n, x ≠ a + BitVec.ofNat 64 j) → (mapBlock d a n).get? x = d.get? x
   | 0, _ => rfl
   | n + 1, h => (get?_insert_ne fun e ↦ h n (by omega) e.symm).trans (mapBlock_out fun j hj ↦ h j (by omega))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem isSome_mapBlock {d : DataMem} {a x : BitVec 64} (hx : (d.get? x).isSome) :
     ∀ n, ((mapBlock d a n).get? x).isSome
   | 0 => hx
@@ -757,7 +757,7 @@ theorem isSome_mapBlock {d : DataMem} {a x : BitVec 64} (hx : (d.get? x).isSome)
     · rw [e, get?_insert_self]; rfl
     · rw [get?_insert_ne e]; exact isSome_mapBlock hx n
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mapBlock_in {d : DataMem} {a : BitVec 64} :
     ∀ {n}, ∀ j < n, ((mapBlock d a n).get? (a + BitVec.ofNat 64 j)).isSome
   | 0, _, hj => absurd hj (by omega)
@@ -1169,7 +1169,7 @@ theorem f_ret {rt : Runtime} {off tb : BitVec 64} {g : WLib Th} {st : MachineSta
 
 /-! ## The other functions (group A of `otherRows`) -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A function injective on a list whose image has no duplicate. -/
 theorem inj_of_nodup_map {α β : Type} {f : α → β} :
     ∀ {l : List α}, (l.map f).Nodup → ∀ {x y : α}, x ∈ l → y ∈ l → f x = f y → x = y
@@ -1182,24 +1182,24 @@ theorem inj_of_nodup_map {α β : Type} {f : α → β} :
     · exact (hd.1 (e.symm ▸ List.mem_map.mpr ⟨x, hx', rfl⟩)).elim
     · exact inj_of_nodup_map hd.2 hx' hy' e
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem otherRows_syscall : ∀ r ∈ otherRows, r.num ≠ none → r.name = "syscall" := by
   simp +decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem otherRows_num : ∀ r ∈ otherRows, ∀ n, r.num = some n → n ≠ 202 := by
   simp +decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem otherRows_create : ∀ r ∈ otherRows, r.name ≠ "pthread_create" := by
   simp +decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A row is told by its name and its number. -/
 theorem otherRows_key : (otherRows.map fun r ↦ (r.name, r.num)).Nodup := by
   simp +decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A row's writes read registers only. -/
 theorem otherRows_wr {r : OtherRow} (hr : r ∈ otherRows) (m : MachineData) (d : DataMem) (q : BitVec 64) :
     r.wr { m with dmem := d } q ↔ r.wr m q := by
@@ -1207,7 +1207,7 @@ theorem otherRows_wr {r : OtherRow} (hr : r ∈ otherRows) (m : MachineData) (d 
   rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
     rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact Iff.rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem other_name {r : OtherRow} (hr : r ∈ otherRows) (hn : r.num = none) : r.name ∈ otherNames := by
   simp only [otherNames]
   exact List.mem_append_left _ (List.mem_map.mpr ⟨r, List.mem_filter.mpr ⟨hr, by simp [hn]⟩, rfl⟩)
