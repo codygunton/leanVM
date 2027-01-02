@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.ProveLayer.Round.Libs
-public import ProverX64V3Clmul.KeccakGkr.ProveLayer.ToRound.MapsSize
+public import ProverX64V3Clmul.KeccakGkr.ProveLayer.ToRound.FirstTable
 public import ProverX64V3Clmul.KeccakGkr.ProveLayer.ToSkip.Row
 import ProverX64V3Clmul.KeccakGkr.ProveLayer.Round.Elems
 import ProverAsm.Heavy
@@ -9,12 +9,7 @@ import ProverAsm.Heavy
 /-!
 # `prove_layer`'s stretches, joined (x86-64)
 
-`layer_tables_of`: the row C9.14 (`Rows.LayerTablesAndPass`) from the proved stretches and two that are open, which are its premises:
-
-- `FirstTableStretch`: from the sizes of the first table (`3711`) to the first table's dispatch (`5188`);
-- `LastStretch`: from the table's last row in the standard basis (`8263`) to the return.
-
-Each has only the premises of the row at the call (`RowCall`) and the state at its start.
+`layer_tables_of`: the row C9.14 (`Rows.LayerTablesAndPass`) from the proved stretches and one that is open, which is its premise: `LastStretch`, from the table's last row in the standard basis (`8263`) to the return. It has only the premises of the row at the call (`RowCall`) and the state at its start.
 
 - `RoundCut.reach`: from a round's challenge to any later round's.
 -/
@@ -32,7 +27,9 @@ open ProverAsm.Model.KeccakGkr.Callees (WRow TailStateW)
 open ProverAsm.Model.KeccakGkr.Layer (TailState)
 open ProverX64V3Clmul.KeccakGkr.Layer.TablePass (tableFrame)
 open ProverX64V3Clmul.KeccakGkr.Layer.FoldPass (foldFrame)
-open ProverX64V3Clmul.Mle.EvalPar (calleeStack)
+open ProverX64V3Clmul.Mle.EqTab (frameSize)
+open ProverX64V3Clmul.Mle.FillTab (stackFor levelBytes)
+open ProverX64V3Clmul.Mle.EvalPar (claimStack calleeStack)
 open ProverX64V3Clmul.KeccakGkr.Prove (drive proveLayerSym ProveLayerPost)
 open ProverX64V3Clmul.KeccakGkr.Rows
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Prover LeanVM.Prover.KeccakGkr
@@ -50,12 +47,6 @@ structure RowCall [Host] (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) (off
   stack : layerStack S0 ≤ S
   budget : rt.budget = S0
   entry : LayerEntry rt S tb cell off a d m0
-
-/-- **Open: the first table's matrices, its padding rows and the slots** (`3711` to `5188`), or a refused allocation. The state at the start is `SizesAt`, the one at the end `FirstCut`. -/
-def FirstTableStretch [Host] (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) (off : Nat) : Prop :=
-  ∀ {k S : Nat} {a : LayerArgs} {d : Nat} {m0 : MachineData} {lines : Nat → BitVec 64 × Nat} {P : Ptrs2} {x : LayerState} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {B V C : BitVec 64} {st : MachineState},
-    RowCall rt S0 Sw tb cell off k S a d m0 → SizesAt k rt S a d m0 lines P x sp pf pv B V C st →
-    Eventually (step1 Host.exe) (OutL k st fun st' ↦ st'.pc = Host.addrOf (k + 5188) ∧ ∃ lines' b padsW pv' σ' cw eb sl, FirstCut rt S a d m0 lines' ⟨P, b, B, V, C⟩ x padsW sp pf pv' σ' cw eb sl st'.data) st
 
 /-- **Open: the claim on the last row** (`8263` to the return), or a refused allocation. The state at the start is `RowCut`, with the next point's buffer aligned; the end is the postcondition for the specification's layer. -/
 def LastStretch [Host] (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) (off : Nat) : Prop :=
@@ -96,11 +87,51 @@ theorem RowCall.sizes (R : RowCall rt S0 Sw tb cell off k S a d m0) {lines : Nat
   exact ((new_round (M := fun st' ↦ ∃ B V C, SizesAt k rt S a d m0 lines P x sp pf pv B V C st') R.placed he L (polyEval_hole q1 q2 h5 h3 h2 h9) (by show S0 + 6752 + 74552 ≤ S; omega) h.weights hpc H (by omega)
     fun _ _ _ _ H1 ↦ H1.sizes R.placed he h.nums ⟨h.scratch.1, h.scratch.2.1⟩ fun _ H2 ↦ .done ⟨_, _, _, H2⟩) (.refl _)).mono fun _ h ↦ h.2
 
-/-- **From the entry to the first table's dispatch** (`5188`), with the open stretch. -/
-theorem RowCall.first (R : RowCall rt S0 Sw tb cell off k S a d m0) (F : FirstTableStretch rt S0 Sw tb cell off) {s0 : MachineState} (h0 : s0.data = m0) (hpc : s0.pc = Host.addrOf (k + 0)) :
+/-- **From the sizes to the first table's dispatch** (`3711` to `5188`): the table's matrices, its padding rows and the slots; or a refused allocation. -/
+theorem RowCall.table (R : RowCall rt S0 Sw tb cell off k S a d m0) {lines : Nat → BitVec 64 × Nat} {P : Ptrs2} {x : LayerState} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {B V C : BitVec 64} {st : MachineState}
+    (hd : drive (a.at_ d 4) a.sponge a.proof = some (x, sp, pf)) (H : SizesAt k rt S a d m0 lines P x sp pf pv B V C st) :
+    Eventually (step1 Host.exe) (OutL k st fun st' ↦ st'.pc = Host.addrOf (k + 5188) ∧ ∃ lines' padsW σ' cw eb sl, FirstCut rt S a d m0 lines' (p3 P B V C) x padsW sp pf pv σ' cw eb sl st'.data) st := by
+  have h := R.entry
+  have he := h.entry R.stack
+  have N := h.nums
+  have hS' : 108664 + S0 ≤ S := R.stack
+  obtain ⟨t1, t2, t3⟩ := h.thread
+  have hT := entry_threads h
+  obtain ⟨h1, -, h3, -, h5, h6, -, h8, h9, -⟩ := contracts_up R.calls.contracts.1 (Nat.le_refl S0)
+  obtain ⟨_, hpw⟩ := placed_in R.calls.list 6 57 rfl rfl
+  have hx : x.rs.length = 4 := layerAt_length (by have := R.long; omega) hd
+  have hl : a.claim.point.length = packLog a.steps + 1 := h.point
+  have hhi := N.high
+  have e6 : calleeStack S0 = max S0 24 + 280 := rfl
+  have e7 : claimStack S0 = max S0 24 + 152 := rfl
+  have L : Lib (a.call rt S m0) S0 := ⟨by show S0 + 74552 ≤ S; omega, h5, h6, h8, h9, h3, h1⟩
+  have heq : EqTableAbort rt (calleeStack S0) a.X := eqTable_at R.calls.list R.calls.contracts (by have := R.calls.worker; omega) (entry_block h) t2 t3 (by omega)
+  have fit : ∀ n ≤ 58, Fits (a.call rt S m0) (frameSize + stackFor n (calleeStack S0)) := fun n hn ↦ by
+    show frameSize + stackFor n (calleeStack S0) + 74552 ≤ S
+    have e : frameSize = 64 := rfl
+    have e' : levelBytes = 240 := rfl
+    unfold stackFor
+    have : n / 10 + 1 ≤ 6 := by omega
+    have := Nat.mul_le_mul_left levelBytes this
+    omega
+  have hpt : (firstPt a).length ≤ 58 := by
+    unfold firstPt
+    split <;> simp only [List.length_drop] <;> omega
+  obtain ⟨_, W⟩ := h.witM
+  have hp : Placed ProverX64V3Clmul.KeccakGkr.ProverProveLayer.code k := R.placed
+  exact ((H.fold (M := fun st' ↦ st'.pc = Host.addrOf (k + 5188) ∧ ∃ lines' padsW σ' cw eb sl, FirstCut rt S a d m0 lines' (p3 P B V C) x padsW sp pf pv σ' cw eb sl st'.data) hp he L heq (by omega) (fit 4 (by decide)) hx hhi
+    fun _ _ _ H1 ↦ H1.images hp he L hhi N.written fun _ _ _ H2 ↦ H2.mats hp he fun _ H3 ↦ H3.maps hp he L fun _ H4 ↦
+      H4.pads hp he L N h.scratch.2.1 hpw W.at_ W.rd (fun hw r hr ↦ W.has r hr _ hw) fun _ H5 ↦
+      H5.point hp he N h.scratch.2.1 heq (by omega) (fit _ hpt) fun _ _ _ _ _ A6 H6 b6 r6 ↦
+      H6.tasks hp he N.low h.scratch.2.1 A6 b6 r6 fun _ b A7 H7 c1 c2 c3 c4 ↦
+      H7.slots L hp he N h.scratch.2.1 hT b A7 c1 c2 c3 c4 fun _ _ _ g B8 H8 K8 e v j r ↦
+      .done ⟨g, _, _, _, _, _, _, H8.cut N.low hl hx ⟨h.scratch.1, h.scratch.2.1⟩ K8 B8 e v j r hd⟩) (.refl _)).mono fun _ h ↦ h.2
+
+/-- **From the entry to the first table's dispatch** (`5188`). -/
+theorem RowCall.first (R : RowCall rt S0 Sw tb cell off k S a d m0) {s0 : MachineState} (h0 : s0.data = m0) (hpc : s0.pc = Host.addrOf (k + 0)) :
     Eventually (step1 Host.exe) (OutL k s0 fun st ↦ st.pc = Host.addrOf (k + 5188) ∧ ∃ lines P x padsW sp pf pv σ cw eb sl, FirstCut rt S a d m0 lines P x padsW sp pf pv σ cw eb sl st.data ∧ P.point.toNat % 8 = 0) s0 :=
   bindR (layer_to_skip R.calls R.hole R.placed R.stack R.budget R.entry h0 hpc) fun _ ⟨g1, _, _, _, _, _, _, _, H, hal⟩ _ ↦ bindR (R.sizes H g1) fun _ ⟨_, _, _, Z⟩ _ ↦
-    (F R Z).mono fun _ h ↦ h.imp_left fun ⟨g3, l, _, pads, pv, σ, cw, eb, sl, H⟩ ↦ ⟨g3, l, _, _, pads, _, _, pv, σ, cw, eb, sl, H, hal⟩
+    (R.table H.drive Z).mono fun _ h ↦ h.imp_left fun ⟨g3, l, pads, σ, cw, eb, sl, H⟩ ↦ ⟨g3, l, _, _, pads, _, _, _, σ, cw, eb, sl, H, hal⟩
 
 section
 variable {Sl Si Sc Sb S' Sj i : Nat} {lines : Nat → BitVec 64 × Nat} {P : Ptrs3} {h : Bool} {x : LayerState} {ch : E} {base : PackState} {tw : TailStateW} {ts : TailState} {padsW : Array WRow}
@@ -137,21 +168,21 @@ theorem _root_.ProverX64V3Clmul.KeccakGkr.ProveLayer.Round.FirstCut.round (R : R
 
 end
 
-/-- **From the entry to round `r`'s challenge** (`6709`), with the open stretch. -/
-theorem RowCall.atRound (R : RowCall rt S0 Sw tb cell off k S a d m0) (F : FirstTableStretch rt S0 Sw tb cell off) {r : Nat} (h4 : 4 ≤ r) (hr : r < a.claim.point.length) {s0 : MachineState} (h0 : s0.data = m0) (hpc : s0.pc = Host.addrOf (k + 0)) :
+/-- **From the entry to round `r`'s challenge** (`6709`), or a refused allocation. -/
+theorem RowCall.atRound (R : RowCall rt S0 Sw tb cell off k S a d m0) {r : Nat} (h4 : 4 ≤ r) (hr : r < a.claim.point.length) {s0 : MachineState} (h0 : s0.data = m0) (hpc : s0.pc = Host.addrOf (k + 0)) :
     Eventually (step1 Host.exe) (OutL k s0 fun st ↦ st.pc = Host.addrOf (k + 6709) ∧ ∃ lines P h x ch base tw ts padsW pads sp pf pv σ, RoundCut rt S a d r m0 lines P h x ch base tw ts padsW pads sp pf pv σ st.data ∧ P.point.toNat % 8 = 0) s0 :=
-  bindR (R.first F h0 hpc) fun _ ⟨g1, _, _, _, _, _, _, _, _, _, _, _, H, hal⟩ _ ↦ bindR (H.round R g1) fun _ ⟨g2, _, _, _, _, _, _, _, _, _, H2⟩ _ ↦
+  bindR (R.first h0 hpc) fun _ ⟨g1, _, _, _, _, _, _, _, _, _, _, _, H, hal⟩ _ ↦ bindR (H.round R g1) fun _ ⟨g2, _, _, _, _, _, _, _, _, _, H2⟩ _ ↦
     have ⟨_, C⟩ := R.round
     (RoundCut.reach C hr (r - 4) (by omega) H2 g2).mono fun _ h ↦ h.imp_left fun ⟨g3, _, _, _, _, _, _, _, _, _, _, _, H3⟩ ↦ ⟨g3, _, _, _, _, _, _, _, _, _, _, _, _, _, _, H3, hal⟩
 
-/-- **From the entry to the last row** in the standard basis (`8263`), with the open stretch. -/
-theorem RowCall.atRow (R : RowCall rt S0 Sw tb cell off k S a d m0) (F : FirstTableStretch rt S0 Sw tb cell off) {s0 : MachineState} (h0 : s0.data = m0) (hpc : s0.pc = Host.addrOf (k + 0)) :
+/-- **From the entry to the last row** in the standard basis (`8263`), or a refused allocation. -/
+theorem RowCall.atRow (R : RowCall rt S0 Sw tb cell off k S a d m0) {s0 : MachineState} (h0 : s0.data = m0) (hpc : s0.pc = Host.addrOf (k + 0)) :
     Eventually (step1 Host.exe) (OutL k s0 fun st ↦ st.pc = Host.addrOf (k + 8263) ∧ ∃ lines P row x sp pf pv σ, RowCut rt S a d m0 lines P row x sp pf pv σ st.data ∧ P.point.toNat % 8 = 0) s0 :=
-  bindR (R.first F h0 hpc) fun _ ⟨g1, _, _, _, _, _, _, _, _, _, _, _, H, hal⟩ _ ↦
+  bindR (R.first h0 hpc) fun _ ⟨g1, _, _, _, _, _, _, _, _, _, _, _, H, hal⟩ _ ↦
     (first_to_last R.calls R.hole R.placed R.stack R.budget R.entry H g1).mono fun _ h ↦ h.imp_left fun ⟨g2, _, _, _, _, _, _, _, _, H2⟩ ↦ ⟨g2, _, _, _, _, _, _, _, _, H2, hal⟩
 
-/-- **The row C9.14 from its two open stretches**, for each call. -/
-theorem layer_tables_of (F : FirstTableStretch rt S0 Sw tb cell off) (L : LastStretch rt S0 Sw tb cell off) : LayerTablesAndPass rt S0 Sw tb cell off := by
+/-- **The row C9.14 from its open stretch**, for each call. -/
+theorem layer_tables_of (L : LastStretch rt S0 Sw tb cell off) : LayerTablesAndPass rt S0 Sw tb cell off := by
   refine ⟨fun r h4 hB hO k hp S a d m0 hS hb h ↦ ?_, fun hB hO k hp S a d m0 hS hb h ↦ ?_, fun hB hO k hp S a d m0 hS hb h ↦ ?_⟩
   all_goals
     have R : RowCall rt S0 Sw tb cell off k S a d m0 := ⟨hB, hO, hp, hS, hb, h⟩
@@ -159,13 +190,13 @@ theorem layer_tables_of (F : FirstTableStretch rt S0 Sw tb cell off) (L : LastSt
     obtain ⟨_, hj⟩ := jobs_placed hB.list
     have hpc : Kraken.label! proveLayerSym = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   · by_cases hr : r < a.claim.point.length
-    · refine (eventually_reaches (R.atRound F h4 hr (s0 := ⟨m0, Kraken.label! proveLayerSym⟩) rfl hpc)).mono fun st ⟨hst, hre⟩ ↦ hst.imp (fun ⟨g, lines, P, _, x, ch, _, _, _, _, _, sp, pf, pv, σ, H, hal⟩ _ ↦ ?_) (·.row hj rfl hre)
+    · refine (eventually_reaches (R.atRound h4 hr (s0 := ⟨m0, Kraken.label! proveLayerSym⟩) rfl hpc)).mono fun st ⟨hst, hre⟩ ↦ hst.imp (fun ⟨g, lines, P, _, x, ch, _, _, _, _, _, sp, pf, pv, σ, H, hal⟩ _ ↦ ?_) (·.row hj rfl hre)
       have hb : (P.point, 24 * a.claim.point.length) ∈ P.blocks a.claim.point.length := List.mem_append_left _ (List.mem_append_right _ (by simp))
       exact ⟨by rw [g, tableBound_isCall.1], σ, lines, _, _, sp, pf, H.body.kept h hS, H.drive, H.body.transcript,
         point_held H.body.run H.words3 ((layerAt_length (show r + 1 ≤ _ from hr) H.drive).le.trans hr) hb (List.mem_append_right _ hb) hal, value_held he H.value⟩
     · exact .done _ (.inl fun h ↦ absurd h hr)
   · have h783 : Kraken.label! ".LProverProveLayer_783" = Host.addrOf (k + 8263) := hp.label (j := 8263) (by decide +kernel)
-    refine (eventually_reaches (R.atRow F (s0 := ⟨m0, Kraken.label! proveLayerSym⟩) rfl hpc)).mono fun st ⟨hst, hre⟩ ↦ hst.imp (fun ⟨g, lines, P, row, x, sp, pf, pv, σ, H, hal⟩ ↦ ?_) (·.row hj rfl hre)
+    refine (eventually_reaches (R.atRow (s0 := ⟨m0, Kraken.label! proveLayerSym⟩) rfl hpc)).mono fun st ⟨hst, hre⟩ ↦ hst.imp (fun ⟨g, lines, P, row, x, sp, pf, pv, σ, H, hal⟩ ↦ ?_) (·.row hj rfl hre)
     have hb : (P.point, 24 * a.claim.point.length) ∈ P.blocks a.claim.point.length ++ [(row, 38400)] := List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (by simp)))
     have hr : (row, 38400) ∈ P.blocks a.claim.point.length ++ [(row, 38400)] := List.mem_append_right _ (List.mem_singleton_self _)
     have hx : x.row.length = 1600 := by simp [LayerState.row]; rfl
@@ -173,10 +204,11 @@ theorem layer_tables_of (F : FirstTableStretch rt S0 Sw tb cell off) (L : LastSt
       row, H.rowPtr, .inr ⟨_, List.mem_append_right _ hr, rfl, Nat.le_refl _⟩, ?_, elemsAt_bytes.mp (by rw [hx]; exact H.rowIs)⟩
     rw [hx]
     exact (H.body.run.frame.2.2.1.2.2 _ (H.body.run.blocks _ hr).1).2.1
-  · refine (eventually_reaches (bindR (R.atRow F (s0 := ⟨m0, Kraken.label! proveLayerSym⟩) rfl hpc) fun _ ⟨g, _, _, _, _, _, _, _, _, H, hal⟩ _ ↦ L R H hal g)).mono fun st ⟨hst, hre⟩ ↦ hst.imp_right (·.row hj rfl hre)
+  · refine (eventually_reaches (bindR (R.atRow (s0 := ⟨m0, Kraken.label! proveLayerSym⟩) rfl hpc) fun _ ⟨g, _, _, _, _, _, _, _, _, H, hal⟩ _ ↦ L R H hal g)).mono fun st ⟨hst, hre⟩ ↦ hst.imp_right (·.row hj rfl hre)
 
 end
 
 end ProverX64V3Clmul.KeccakGkr.ProveLayer.Join
 
+#guard_axioms ProverX64V3Clmul.KeccakGkr.ProveLayer.Join.RowCall.table
 #guard_axioms ProverX64V3Clmul.KeccakGkr.ProveLayer.Join.layer_tables_of
