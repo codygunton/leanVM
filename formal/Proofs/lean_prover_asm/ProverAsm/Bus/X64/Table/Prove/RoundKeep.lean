@@ -49,12 +49,14 @@ section
 variable {c : TCall} {L : List (Nat × Nat)} {bs : List (BitVec 64 × Nat)} {m m' : MachineData}
 
 /-- **The bytes of a range of the frame** that the step leaves. -/
-theorem Stay.same (s : Stay c L bs m m') {rs : List (Nat × Nat)} (hc : rangesClear L rs = true) {o n : Nat} (hr : (o, n) ∈ rs) : Same m.dmem m'.dmem (tf c.m0 o) n := fun i hi ↦ by
+theorem StayW.same {W : List (BitVec 64 × Nat)} (s : StayW c W L bs m m') {rs : List (Nat × Nat)} (hc : rangesClear L rs = true) {o n : Nat} (hr : (o, n) ∈ rs) : Same m.dmem m'.dmem (tf c.m0 o) n := fun i hi ↦ by
   have := List.all_eq_true.mp hc _ hr
   simp only [Bool.and_eq_true, Nat.ble_eq] at this
   exact s.frame.byte this.1 this.2 hi
 
-theorem RoundWords.stay {r : Nat} (h : RoundWords c r m) (s : Stay c L bs m m') (hc : clearAll L [152, 536, 680, 1944, 1928] = true := by decide) : RoundWords c r m' :=
+theorem Stay.same (s : Stay c L bs m m') {rs : List (Nat × Nat)} (hc : rangesClear L rs = true) {o n : Nat} (hr : (o, n) ∈ rs) : Same m.dmem m'.dmem (tf c.m0 o) n := StayW.same s hc hr
+
+theorem RoundWords.stay {W : List (BitVec 64 × Nat)} {r : Nat} (h : RoundWords c r m) (s : StayW c W L bs m m') (hc : clearAll L [152, 536, 680, 1944, 1928] = true := by decide) : RoundWords c r m' :=
   ⟨h.lt, s.word hc (by decide) h.half, s.word hc (by decide) h.zetaM, ⟨s.word hc (by decide) h.var.1, s.word hc (by decide) h.var.2⟩, s.word hc (by decide) h.round⟩
 
 theorem Drawn.stay {r : Nat} {d : Driver} {rk : E} (h : Drawn c r d rk m) (s : Stay c L bs m m') (hc : rangesClear L drawnRanges = true := by decide) : Drawn c r d rk m' := by
