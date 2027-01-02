@@ -134,9 +134,9 @@ end
 
 public section
 
-theorem zeroX_ok : (zeroX 414 false && zeroX 641 true) = true := by decide +kernel
-theorem grpX_ok : (grpX 414 false && grpX 641 true) = true := by decide +kernel
-theorem tailX_ok : tailX.any (sameT · tailX1) = true := by decide +kernel
+theorem zeroX_ok : (zeroX 414 false && zeroX 641 true) = true := by heavy_decide
+theorem grpX_ok : (grpX 414 false && grpX 641 true) = true := by heavy_decide
+theorem tailX_ok : tailX.any (sameT · tailX1) = true := by heavy_decide
 
 end
 

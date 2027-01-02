@@ -37,7 +37,7 @@ theorem grow_ok : (QuietAt wGrow.S0 8 [] && decide (wGrow.S0.reg .rsi = some (.v
     decide (wGrow.S0.reg .r15 = some (.var 24)) && decide (wGrow.S0.reg .rbx = some (.var 25)) && decide (wGrow.S0.reg .r12 = some (.var 26))) = true := by heavy_decide
 
 theorem reserve_sub : (((callsIn tableCode 0 tableCode.length).filterMap (·.2)).filter fun l ↦ l ∉ stopEntries ∧ '@' ∉ l.toList).contains reserveSym = true := by
-  set_option maxRecDepth 100000 in decide +kernel
+  heavy_decide
 
 /-- **The value is absorbed, and its bytes are written.** -/
 public theorem store [Host] {c : TCall} {k i j n Sr : Nat} {σ' σ2 : RtState} {lines : Nat → BitVec 64 × Nat} {P : Ptrs} {d : Driver} {res : BitVec 64} {cb : List ClaimBufs} {ev : BitVec 64 × Nat} {sp sp2 : Sponge}
