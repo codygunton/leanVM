@@ -189,7 +189,7 @@ theorem test {stop P : MachineState → Prop} (hp : Placed code k) (hst : ∀ s,
     obtain rfl := List.mem_singleton.1 hlf
     refine .done _ ⟨h3.1, ?_⟩
     rw [show reg st2.data .rdi = _ from h1.regs .rdi _ hv]
-    exact hv0
+    exact ⟨hv0, why h0⟩
   · refine Cl.run (rt := rt) hp (c.regs h.pm (rs := []) fun _ h ↦ (nomatch h)) (ret := 0) hw h.pc (mt h.rsp) (fun lf hlf ↦ ?_) fun hwf lf hlf st1 h1 h2 h3 h4 ↦ ?_
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
       rcases hlf with rfl | rfl <;> trivial

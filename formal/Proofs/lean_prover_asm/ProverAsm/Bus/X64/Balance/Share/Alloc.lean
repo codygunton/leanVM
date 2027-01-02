@@ -59,7 +59,7 @@ variable [Host] {k S0 Sw i n : Nat} {offS : Nat} {c : Call} {σ' : RtState} {lin
 /-- **The return of an allocation** of `n` bytes, called from the body. `Y`: the blocks beside that are the same since `m`. -/
 theorem Pre.alloc {al : BitVec 64 → Prop} {Sr : Nat} {Y : List (BitVec 64 × Nat)} (hY : ∀ b ∈ Y, b ∈ X) (hS1 : Sr + 2464 ≤ c.S) (hE : AtEntry c) (h : Pre c F z Fs Cs pv s sp bytes σ' lines X m) (h1 : Body c σ' lines (psBlocks c pv ++ (rest0 c F z Fs Cs s ++ X)) 8 st1.data) (h2 : Sent c pv sp bytes σ' st1.data)
     (h3 : Stay c L (psBlocks c pv ++ (rest0 c F z Fs Cs s ++ Y)) m st1.data) (hc : (ctxClear L && clear L 1096) = true) (hn : 0 < n) (hret : retOf st1.data = Host.addrOf (k + i))
-    (hrun : Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf st1.data ∧ rspOf st'.data = rspOf st1.data + 8#64 ∧ (∃ σ'', Allocated c.rt Sr σ' σ'' st1.data st'.data (reg st'.data .rax) n al) ∧ st'.data.df = false) st1) :
+    (hrun : Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf st1.data ∧ rspOf st'.data = rspOf st1.data + 8#64 ∧ (∃ σ'', Allocated c.rt Sr σ' σ'' st1.data st'.data (reg st'.data .rax) n al Host.refuses) ∧ st'.data.df = false) st1) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + i) ∧ rspOf st'.data = rspOf st1.data + 8#64 ∧ Stay c L Y m st'.data ∧ Stay c [] X st1.data st'.data ∧ (∀ r, calleeSaved r = true → reg st'.data r = reg st1.data r) ∧
       ∃ σ'', (reg st'.data .rax = 0 ∧ Host.refuses ∧ Pre c F z Fs Cs pv s sp bytes σ'' lines X st'.data) ∨
         (reg st'.data .rax ≠ 0 ∧ al (reg st'.data .rax) ∧ Pre c F z Fs Cs pv s sp bytes σ'' lines (X ++ [(reg st'.data .rax, n)]) st'.data)) st1 := by

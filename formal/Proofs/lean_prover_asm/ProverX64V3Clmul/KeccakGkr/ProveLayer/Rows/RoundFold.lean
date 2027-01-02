@@ -289,7 +289,7 @@ theorem ask (hp : Placed code k) (he : LEntry c) (hmal : MallocSpec c.rt S) (hSi
   have e59 : g5 59 = BitVec.ofNat 64 (96 * half) := by
     have h5 := nv_shl w57 (n := 5) (by decide)
     exact (nv_add h5 (nv_mul h5 2)).trans (congrArg _ (by omega))
-  have hR5 : LRun c x.lines x.bl x.sp x.pf x.pv σ2 st2.data := hans.elim (·.2.2) fun h ↦ h.2.subBl (List.sublist_cons_self ..)
+  have hR5 : LRun c x.lines x.bl x.sp x.pf x.pv σ2 st2.data := hans.elim (·.2.2.1) fun h ↦ h.2.subBl (List.sublist_cons_self ..)
   let x5 : Rx := { x with σ := σ2 }
   have hRS5 : RS c E (chalV v b) x5 g5 st2.data := (hR3.next (v' := chalV v b) (x' := x5) (g' := more42 v g) hR5 rfl hL.df
     (saved_keep he hR3.run hR3.saved (G := fun _ ↦ False) (D := fun _ ↦ False) (hL.sub fun _ h ↦ h.1) fun _ h ↦ (h.elim id id).elim) hR3.sp hR3.pf ⟨rfl, rfl, rfl⟩
@@ -319,7 +319,7 @@ theorem ask (hp : Placed code k) (he : LEntry c) (hmal : MallocSpec c.rt S) (hSi
       rw [e 127 (by decide) (by decide), e 128 (by decide) (by decide), e 129 (by decide) (by decide)]
   refine .done ⟨x5, g5, hA5, ?_⟩
   rcases hans with ⟨h0, hn0, -, why⟩ | ⟨h0, h'⟩
-  · exact .inl ⟨e60.trans h0, hn0⟩
+  · exact .inl ⟨e60.trans h0, hn0, why⟩
   · exact .inr ⟨fun e ↦ h0 (e60.symm.trans e), h'⟩
 
 omit [Host] in

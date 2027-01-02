@@ -32,8 +32,8 @@ theorem _root_.ProverX64V3Clmul.Whir.Open.HeapWalk.Same.blk {d d' : DataMem} {W 
 
 theorem Ans.step {q : BitVec 64} {d d' : MachineData} {W : BitVec 64 → Prop} (h : Ans x v new q d) (hn : v.n0 ≤ v.n) (hs : Same x new d.dmem d'.dmem W) (hW : ∀ c ∈ new, ∀ q, InRange c.1 c.2 q → ¬ W q) :
     Ans x v new q d' := by
-  rcases h with ⟨h1, rfl, h3⟩ | ⟨h1, h2, rfl, h4⟩
-  · exact .inl ⟨h1, rfl, fun z ⟨c, hc, hz⟩ ↦ (hs.blk hc hz (hW c hc z hz)).trans (h3 z ⟨c, hc, hz⟩)⟩
+  rcases h with ⟨h1, why, rfl, h3⟩ | ⟨h1, h2, rfl, h4⟩
+  · exact .inl ⟨h1, why, rfl, fun z ⟨c, hc, hz⟩ ↦ (hs.blk hc hz (hW c hc z hz)).trans (h3 z ⟨c, hc, hz⟩)⟩
   · refine .inr ⟨h1, h2, rfl, fun i hi ↦ ?_⟩
     have hz : InRange q v.n (q + BitVec.ofNat 64 i) := inRange_lt (by omega)
     exact (hs.blk (List.mem_singleton_self _) hz (hW _ (List.mem_singleton_self _) _ hz)).trans (h4 i hi)
