@@ -96,6 +96,7 @@ structure DecodeAt [Host] (rt : ProverAsm.Runtime.Runtime) (S L Sw : Nat) (tls :
   room : SeedStacks S L Sw
   code : ∃ k, Placed ProverX64V3Clmul.Prove.LeanvmProverPinStart.code k ∧ (r i).pc = Host.addrOf k
   trace : Trace r
+  base : (r 0).data.fsBase = Host.tp
   random : HrkCallsOn r rt L e V
   thread : σ.tls 0 = tls
   pre : ∃ R buf cap, ProverX64V3Clmul.Shim.StartK.StartPreK rt S (StartWrites tls) tls σ x R buf cap (r i).data
@@ -109,14 +110,14 @@ theorem DecodeAt.goes (h : DecodeAt rt S L Sw tls off σ x V e r i) : ∃ j, i �
     AllocationAbort (r j) ∨ RandomBytesEnd r V e i j) := by
   obtain ⟨k, hk, hpc⟩ := h.code
   obtain ⟨R, buf, cap, hp⟩ := h.pre
-  exact (decodeMappedRecords (fns := pinnedFns) : DecodeMappedRecords pinnedFns rt S L Sw tls (tls + addrOf workerIdDtpoffLabel) off) h.library h.profile h.linked h.flag h.room k hk r i V e h.trace h.random σ x R buf cap (r i).data (by rw [← hpc]) h.thread hp h.mask
+  exact (decodeMappedRecords (fns := pinnedFns) : DecodeMappedRecords pinnedFns rt S L Sw tls (tls + addrOf workerIdDtpoffLabel) off) h.library h.profile h.linked h.flag h.room k hk r i V e h.trace h.base h.random σ x R buf cap (r i).data (by rw [← hpc]) h.thread hp h.mask
 
 /-- **An execution of Prove comes to its call of `start`** with these premises, and `TOPOLOGY` and `POOL` are as at the entry. -/
 private theorem decode_at {b : ProverX64V3Clmul.Shim.Ctx} {R M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {tb : BitVec 64} {So Sc kp ke : Nat} (P : ProveRun r b x R M t tb off Sw So Sc kp ke V e) :
     ∃ i, DecodeAt b.rt b.S b.rt.budget Sw tb off b.σ₀ x V e r i ∧ ∀ l ∈ [(topologyLabel, 24), (poolLabel, 16)], ∀ q, InRange (addrOf l.1) l.2 q → (r i).data.dmem.get? q = b.m0.dmem.get? q := by
   have I := P.legal
   obtain ⟨i, -, m, hi, hat, hpre, -⟩ := (ProverAsm.Contract.Prove.to_start (PR := ProverAsm.Model.End.Repr.shimRepr) I.hyp I.image P.entry P.link.path I.hole I.ready.random I.live fun q hq hx ↦
-    I.apart q (.inl (.inl (.inl (I.ready.tablesMem q hq)))) (.inr (.inl hx))).along_trace P.trace P.start
+    I.apart q (.inl (.inl (.inl (I.ready.tablesMem q hq)))) (.inr (.inl hx))).along_trace P.trace P.base P.start
   obtain ⟨ks, hks⟩ : ∃ k, Placed ProverX64V3Clmul.Prove.LeanvmProverPinStart.code k :=
     P.listed (_, _) (List.mem_flatten.mpr ⟨_, List.mem_of_getElem? (i := 9) (a := ProverAsm.Statement.X64.proveFns) rfl, List.mem_of_getElem? (i := 8) rfl⟩)
   have b1 := P.library.build
@@ -130,6 +131,7 @@ private theorem decode_at {b : ProverX64V3Clmul.Shim.Ctx} {R M : BitVec 64 → P
     room := ⟨by omega, by omega⟩
     code := ⟨ks, hks, by rw [hi]; exact hks.label (j := 0) rfl⟩
     trace := P.trace
+    base := P.base
     random := P.random
     thread := I.ready.toReadyState.poolSt.elim fun _ h ↦ h.1.tls
     pre := ⟨R, b.buf, b.cap, by rw [hi]; exact startPre_fixed hpre⟩

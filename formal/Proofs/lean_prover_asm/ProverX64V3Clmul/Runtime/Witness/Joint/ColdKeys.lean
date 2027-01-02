@@ -70,7 +70,7 @@ of `cold_premises` and `RandomStateMasked` at the call's stack less `start`'s fr
 theorem cold_keys {Sl : Nat} (hs : Sl ≤ 400) : ∃ b R M Sw cd, ColdPremises b wInput R M tbP (tbP + addrOf workerIdDtpoffLabel)
     (PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel) Sw cd none ∧
     RandomStateMasked b.rt (b.S - fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tbP)) tbP ∧
-    PoolUninit b.m0.dmem ∧ b.rt.budget = Sl + 1312 := by
+    PoolUninit b.m0.dmem ∧ b.rt.budget = Sl + 1312 ∧ b.m0.fsBase = Host.tp := by
   obtain ⟨_, Sc, B, Sw, -, hB, hSw, -, hR, -⟩ :=
     cold_holds (Sl := Sl) (lib := 0) (by omega) (PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel)
   obtain ⟨k, hk⟩ := prove2
@@ -80,7 +80,7 @@ theorem cold_keys {Sl : Nat} (hs : Sl ≤ 400) : ∃ b R M Sw cd, ColdPremises b
   refine ⟨bF k B Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt), _, _, Sw, cd, ⟨list2, more2, hk, hcd,
     build_run_link hostFacts2 windows2, layout_secs hostFacts2, exec_link windows2, hO, tables_pos windows2, hR, .of_contracts dfKept2 hR,
     getenv2 _ _, ?_, hSw, hI, hM, CallInput.valid_input, CallInput.rate_ok, CallInput.executes⟩,
-    randomStateMasked_cold (show B + 848 ≤ 130160 - 976 by omega) hR, ?_, hB⟩
+    randomStateMasked_cold (show B + 848 ≤ 130160 - 976 by omega) hR, ?_, hB, rfl⟩
   · show max (B + 128448) (2 * B + 9936) ≤ 130160
     omega
   · exact (firstF hostFacts2 hX).once (poolLabel, 8) (by decide +kernel)

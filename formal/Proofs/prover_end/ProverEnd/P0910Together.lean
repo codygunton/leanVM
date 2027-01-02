@@ -56,7 +56,7 @@ example {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) : ∃ (b : P
     Trace r ∧ r 0 = ⟨b.m0, Host.addrOf b.k⟩ ∧
     BuildOrEnd .any C₀ b tbP (PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel) cd M none wInput
       (replayFactsOf hex) r := by
-  obtain ⟨b, R, M, Sw, cd, P, hrk, -, -⟩ := cold_keys (Sl := 400) (Nat.le_refl _)
+  obtain ⟨b, R, M, Sw, cd, P, hrk, -, -, hb⟩ := cold_keys (Sl := 400) (Nat.le_refl _)
   obtain ⟨_, _, k, ks, ke, W⟩ := runPlaces P.list
   obtain ⟨_, _, _, _, _, E⟩ := P.secs
   obtain ⟨ex, hex⟩ := P.halts
@@ -64,7 +64,7 @@ example {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) : ∃ (b : P
   obtain ⟨_, B, h1, h2, h3⟩ := proveLibraryDf_of_stacks P.runtime P.df P.stack P.worker
   exact ⟨b, M, cd, ex, hex, r, hr, h0, prove_build_each (md := .any) (C₀ := C₀) trivial P.list P.more P.prove P.execution
     W.once W.segments W.walk P.link E P.exec P.objects B P.getenv h1 h2 h3 P.legal P.kept P.valid P.rate
-    (startEnds_of_keys P.list B P.tables hrk P.legal.image) hex (replayFactsOf hex) (replayParts_of_execute hex _) hr (by rw [h0]; have h := P.base; rw [P.entry] at h; exact h) h0⟩
+    (startEnds_of_keys P.list B P.tables hrk P.legal.image) hex (replayFactsOf hex) (replayParts_of_execute hex _) hr (by rw [h0]; exact hb) h0⟩
 
 /-- **P.09 and P.10 on `host2`, by `prove_build_of_call`**: the call on a file (`CallOnFile`), the library's
 contracts, the stacks and the random keys hold together, so the same run follows. -/
@@ -74,7 +74,7 @@ example {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) : ∃ (b : P
     Trace r ∧ r 0 = ⟨b.m0, Host.addrOf b.k⟩ ∧
     BuildOrEnd .any C₀ b tbP (PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel) cd M none wInput
       (replayFactsOf hex) r := by
-  obtain ⟨b, R, M, Sw, cd, P, hrk, -, -⟩ := cold_keys (Sl := 400) (Nat.le_refl _)
+  obtain ⟨b, R, M, Sw, cd, P, hrk, -, -, hb⟩ := cold_keys (Sl := 400) (Nat.le_refl _)
   obtain ⟨_, _, k, ks, ke, W⟩ := runPlaces P.list
   obtain ⟨ex, hex⟩ := P.halts
   obtain ⟨r, hr, h0⟩ := trace_exists (fun _ h ↦ False.elim h) ⟨b.m0, Host.addrOf b.k⟩
@@ -83,6 +83,6 @@ example {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) : ∃ (b : P
     ⟨P.list, P.more, P.link, P.secs, P.exec, P.objects, P.tables, P.legal, P.kept⟩
   exact ⟨b, M, cd, ex, hex, r, hr, h0, prove_build_of_call (C₀ := C₀) (md := .any) trivial ⟨P.legal.hyp.align, P.legal.hyp.df⟩
     ⟨P.prove, P.execution, W.once, W.segments, W.walk⟩ F P.runtime P.df P.getenv P.stack P.worker hrk P.valid P.rate hex
-    hr (by rw [h0]; have h := P.base; rw [P.entry] at h; exact h) h0⟩
+    hr (by rw [h0]; exact hb) h0⟩
 
 end ProverEnd
