@@ -47,7 +47,6 @@ end
 
 public section
 
-sym_walk w64 := run code jumpTargets [73, 101, 261, 408] 64 (S0 rsL)
 sym_walk w73 := run code jumpTargets [221] 73 (S0 rsL)
 sym_walk w89 := run code jumpTargets [219] 89 (S0 rsL)
 sym_walk w219 := run code jumpTargets [221] 219 (S0 [])
