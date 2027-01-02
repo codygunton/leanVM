@@ -156,10 +156,11 @@ theorem _root_.ProverX64V3Clmul.KeccakGkr.ProveLayer.AtL.divN {c : LCall} (hp : 
 /-- The frame's ranges that `FoldC` speaks of. -/
 abbrev fcR : List (Nat × Nat) := fdR ++ [(1528, 1552), (1456, 1464), (1712, 1736), (1248, 1312), (1008, 1032)]
 
-theorem FoldC.eff (H : FoldC rt S a i m0 lines P h x ch tw padsW sp pf pv σ pw eb m) {W : List (Nat × Nat)}
+/-- A stretch keeps the facts that writes none of their words; the runtime's state may change. -/
+theorem FoldC.effT {σ' : RtState} (H : FoldC rt S a i m0 lines P h x ch tw padsW sp pf pv σ pw eb m) {W : List (Nat × Nat)}
     (E : Eff (a.call rt S m0) ((eb, 24 * 2 ^ (taskPt a i tw ch).length) :: (pw, 24 * 2 ^ (tw.bound.length + 1)) :: allK a P) W m.dmem m'.dmem) (hW : offR fcR W = true)
-    (hB : Base (a.call rt S m0) lines ((eb, 24 * 2 ^ (taskPt a i tw ch).length) :: (pw, 24 * 2 ^ (tw.bound.length + 1)) :: P.blocks a.claim.point.length) sp pf pv σ 16 m') :
-    FoldC rt S a i m0 lines P h x ch tw padsW sp pf pv σ pw eb m' := by
+    (hB : Base (a.call rt S m0) lines ((eb, 24 * 2 ^ (taskPt a i tw ch).length) :: (pw, 24 * 2 ^ (tw.bound.length + 1)) :: P.blocks a.claim.point.length) sp pf pv σ' 16 m') :
+    FoldC rt S a i m0 lines P h x ch tw padsW sp pf pv σ' pw eb m' := by
   have hd : Same (FrB m0 fcR) m.dmem m'.dmem := E.fr hW
   refine ⟨hB, H.keep.eff (rt := rt) (S := S) (fun q hq ↦ E q (hq.imp_right fun ⟨b, hb, h⟩ ↦ ⟨b, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb), h⟩)) (List.all_eq_true.mpr fun ab hab ↦ List.all_eq_true.mp hW ab (List.mem_append_left _ hab)),
     ⟨fwSame hd (by decide) H.vec.1, fwSame hd (by decide) H.vec.2.1, fwSame hd (by decide) H.vec.2.2⟩,
@@ -169,6 +170,11 @@ theorem FoldC.eff (H : FoldC rt S a i m0 lines P h x ch tw padsW sp pf pv σ pw 
     fun q hq ↦ elemSame (E.blk (b := (eb, 24 * 2 ^ (taskPt a i tw ch).length)) (List.mem_cons_self ..)) (H.eqs q hq) fun j hj ↦ by rw [Prove.add_add_ofNat]; exact inRange_of_lt _ (show _ < 24 * 2 ^ (taskPt a i tw ch).length by omega)⟩
   obtain ⟨e1, e2, e3, e4, e5, e6, e7, e8⟩ := H.env
   exact ⟨fwSame hd (by decide) e1, fwSame hd (by decide) e2, fwSame hd (by decide) e3, fwSame hd (by decide) e4, fwSame hd (by decide) e5, fwSame hd (by decide) e6, fwSame hd (by decide) e7, fwSame hd (by decide) e8⟩
+
+theorem FoldC.eff (H : FoldC rt S a i m0 lines P h x ch tw padsW sp pf pv σ pw eb m) {W : List (Nat × Nat)}
+    (E : Eff (a.call rt S m0) ((eb, 24 * 2 ^ (taskPt a i tw ch).length) :: (pw, 24 * 2 ^ (tw.bound.length + 1)) :: allK a P) W m.dmem m'.dmem) (hW : offR fcR W = true)
+    (hB : Base (a.call rt S m0) lines ((eb, 24 * 2 ^ (taskPt a i tw ch).length) :: (pw, 24 * 2 ^ (tw.bound.length + 1)) :: P.blocks a.claim.point.length) sp pf pv σ 16 m') :
+    FoldC rt S a i m0 lines P h x ch tw padsW sp pf pv σ pw eb m' := H.effT E hW hB
 
 /-- **The numbers of the tasks, and the closure's environment.** -/
 theorem FoldC.tasks (hp : NativeRustcX64.Placed ProverProveLayer.code k) (he : LEntry (a.call rt S m0)) (hi : i < a.claim.point.length) (hc : RdCore a i x base tw ts padsW pads)
