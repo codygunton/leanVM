@@ -71,7 +71,7 @@ theorem row_src {E : Env} {a x y : NativeRustcX64.Sym} {p : BitVec 64} {j w' u z
   exact row_ring _ _ _
 
 /-- The word of a row where its lanes start. -/
-def _root_.ProverAsm.Whir.Rec.OpenFirst.laneStart (w n : Nat) (idx : Nat → Nat) (t : Nat) : Nat := w * idx t + (w - n)
+@[expose] def _root_.ProverAsm.Whir.Rec.OpenFirst.laneStart (w n : Nat) (idx : Nat → Nat) (t : Nat) : Nat := w * idx t + (w - n)
 
 omit H hAr hS hp in
 theorem RowCx.lane (hN : i < N) : laneStart w n idx i + n = w * (idx i + 1) ∧ laneStart w n idx i + n ≤ w * l ∧ w * l ≤ 2 ^ 34 := by

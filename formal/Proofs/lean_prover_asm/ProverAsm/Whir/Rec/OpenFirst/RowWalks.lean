@@ -1,7 +1,7 @@
 module
 
-public import ProverAsm.Whir.Rec.OpenFirst.FillWalks
-public meta import ProverAsm.Whir.Rec.OpenFirst.FillWalks
+public import ProverAsm.Whir.Rec.OpenFirst.GroupWalks
+public meta import ProverAsm.Whir.Rec.OpenFirst.GroupWalks
 import ProverAsm.Heavy
 
 /-!
@@ -29,9 +29,8 @@ def rjt : List (Nat × Nat) := [(3760, 7673), (3766, 3777), (3775, 3780), (3776,
   (3847, 8756), (3849, 9450), (3851, 3803), (3858, 9243), (3864, 3870), (3869, 3933), (3881, 3885), (3884, 3933), (3887, 3890), (3889, 3917), (3905, 3894), (3908, 3912), (3911, 3807), (3916, 3933), (3924, 3919),
   (3929, 3933), (3932, 3807), (3935, 3946), (3944, 3938), (3945, 3948), (3951, 3968), (3967, 3956), (3970, 3807), (3974, 3977)]
 
-/-- A template whose region `0` also has the call's stack argument. -/
-def tB (i : Nat) (rs : List Nat) (regs : List (Reg64 × NativeRustcX64.Sym)) (us : List Nat) (ws : List Write) (al : List (NativeRustcX64.Sym × Nat × Int)) (bs : List Nat := []) (ret : Nat := 0) : Cut2 :=
-  { tA i rs regs us ws al bs false ret with rs := (17, 7840) :: rs.mapIdx fun j n ↦ (60 + j, n) }
+/-- The address of word `i` at `b`. -/
+def ew (b i : NativeRustcX64.Sym) : NativeRustcX64.Sym := .bin .add .W64 b (.bin .mul .W64 i (.lit 8))
 
 /-- The registers that stay in a turn from the allocation on: the new block, the row, the leaves' number, the list, the turn, the sorted leaves, the groups' leaves' number, the row's index. -/
 def rR : List (Reg64 × NativeRustcX64.Sym) := [(.rax, .var 18), (.rcx, .var 19), (.r10, .var 20), (.r11, .var 21), (.r13, .var 22), (.rbp, .var 23), (.rbx, .var 24), (.r12, .var 25)]
@@ -42,18 +41,18 @@ def u71 : Cut2 := tB 3771 [] [(.rax, .var 18), (.rbp, .var 19), (.r12, .var 20),
 def u75 : Cut2 := tB 7675 [] [(.r12, .var 18), (.r13, .lit 8)] [] [] [] (ret := 7679)
 /-- The registers that stay from the loop's head to the allocation. -/
 def rS : List (Reg64 × NativeRustcX64.Sym) := [(.r10, .var 20), (.r11, .var 21), (.r13, .var 22), (.rbp, .var 23), (.rbx, .var 24), (.rdi, .var 25)]
-def u17 : Cut2 := tB 3817 [8] rS [] [⟨1, 0, 8, .var 40⟩] [(e8 (.var 23) (.var 22), 1, 0)]
-def u25 : Cut2 := tB 3825 [8] (rS ++ [(.rax, .var 18), (.r12, .var 26), (.rcx, .var 27)]) [] [⟨1, 0, 8, .var 40⟩] [(e8 (.var 25) (.bin .add .W64 (.bin .shr .W64 (.var 27) (.lit 1)) (.var 26)), 1, 0)]
-def u38 : Cut2 := tB 3838 [8] (rS ++ [(.rax, .var 18), (.r12, .var 26)]) [16, 560, 368, 680] [⟨1, 0, 8, .var 40⟩] [(e8 (.var 25) (.var 26), 1, 0)] (ret := 3857)
+def u17 : Cut2 := tB 3817 [8] rS [] [⟨1, 0, 8, .var 40⟩] [(ew (.var 23) (.var 22), 1, 0)]
+def u25 : Cut2 := tB 3825 [8] (rS ++ [(.rax, .var 18), (.r12, .var 26), (.rcx, .var 27)]) [] [⟨1, 0, 8, .var 40⟩] [(ew (.var 25) (.bin .add .W64 (.bin .shr .W64 (.var 27) (.lit 1)) (.var 26)), 1, 0)]
+def u38 : Cut2 := tB 3838 [8] (rS ++ [(.rax, .var 18), (.r12, .var 26)]) [16, 560, 368, 680] [⟨1, 0, 8, .var 40⟩] [(ew (.var 25) (.var 26), 1, 0)] (ret := 3857)
 /-- The allocation of a row's block returned. -/
 def u57 : Cut2 := tB 3857 [] [(.rax, .var 18), (.r13, .var 22), (.rbp, .var 23), (.rbx, .var 21), (.r12, .var 25), (.r15, .var 26)] [176, 368, 40, 7824, 216, 16, 224, 680, 360, 2592, 2600] [] []
 def u43 : Cut2 := tB 9243 [] [] [680] [] [] (ret := 9247)
 /-- `.var 27` words are copied; sixteen more go. -/
-def u94 : Cut2 := tB 3894 [128, 128] (rR ++ [(.rdx, .var 26), (.rsi, .var 27), (.rdi, .var 28)]) [368, 2024, 128, 2600] [] [(e8 (.var 26) (.var 27), 1, 96), (e8 (.var 18) (.var 27), 2, 0)]
-def u19 : Cut2 := tB 3919 [32, 32] (rR ++ [(.rsi, .var 27), (.rdx, .var 28)]) [368, 2032, 128] [] [(e8 (.var 19) (.var 27), 1, 0), (e8 (.var 18) (.var 27), 2, 0)]
+def u94 : Cut2 := tB 3894 [128, 128] (rR ++ [(.rdx, .var 26), (.rsi, .var 27), (.rdi, .var 28)]) [368, 2024, 128, 2600] [] [(ew (.var 26) (.var 27), 1, 96), (ew (.var 18) (.var 27), 2, 0)]
+def u19 : Cut2 := tB 3919 [32, 32] (rR ++ [(.rsi, .var 27), (.rdx, .var 28)]) [368, 2032, 128] [] [(ew (.var 19) (.var 27), 1, 0), (ew (.var 18) (.var 27), 2, 0)]
 def u33 : Cut2 := tB 3933 [] (rR ++ [(.rdi, .var 27), (.rdx, .var 28)]) [368, 672, 2608, 16, 528, 128] [] []
-def u38' : Cut2 := tB 3938 [8, 8] (rR ++ [(.rsi, .var 27), (.rdx, .var 28), (.rdi, .var 29), (.r8, .var 30)]) [368, 2608, 16, 528, 128] [] [(e8 (.var 19) (.var 27), 1, 0), (.bin .add .W64 (.var 18) (.var 28), 2, 0)]
-def u56 : Cut2 := tB 3956 [32, 32] ((rR.filter fun p ↦ p.1 != .rcx) ++ [(.rcx, .var 19), (.rsi, .var 27), (.rdx, .var 28)]) [128] [] [(e8 (.var 19) (.var 27), 1, 24), (.bin .add .W64 (.var 18) (.var 28), 2, 0)]
+def u38' : Cut2 := tB 3938 [8, 8] (rR ++ [(.rsi, .var 27), (.rdx, .var 28), (.rdi, .var 29), (.r8, .var 30)]) [368, 2608, 16, 528, 128] [] [(ew (.var 19) (.var 27), 1, 0), (.bin .add .W64 (.var 18) (.var 28), 2, 0)]
+def u56 : Cut2 := tB 3956 [32, 32] ((rR.filter fun p ↦ p.1 != .rcx) ++ [(.rcx, .var 19), (.rsi, .var 27), (.rdx, .var 28)]) [128] [] [(ew (.var 19) (.var 27), 1, 24), (.bin .add .W64 (.var 18) (.var 28), 2, 0)]
 /-- The row is copied; its block goes to the list. -/
 def u07 : Cut2 := tB 3807 [24] [(.rax, .var 18), (.r10, .var 20), (.r11, .var 21), (.r13, .var 22), (.rbp, .var 23), (.rbx, .var 24), (.rdx, .var 28), (.rdi, .var 25)] [680, 72, 96] []
   [(.bin .add .W64 (.var 21) (.bin .mul .W64 (.bin .add .W64 (.var 22) (.bin .mul .W64 (.var 22) (.lit 2))) (.lit 8)), 1, 0)]

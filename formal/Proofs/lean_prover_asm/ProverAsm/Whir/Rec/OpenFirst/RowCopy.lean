@@ -3,7 +3,6 @@ module
 public import ProverAsm.Whir.Rec.OpenFirst.Mid8
 public import ProverAsm.Whir.Rec.Kit.Stage
 public import ProverX64V3Clmul.Whir.Open.HeapWalk.Steps
-public import ProverAsm.Whir.Rec.OpenFirst.RowWalks
 import all ProverAsm.Whir.Rec.OpenFirst.RowWalks
 import ProverAsm.Whir.Rec.OpenFirst.Fill
 import ProverAsm.Whir.Rec.OpenFirst.FillRow
