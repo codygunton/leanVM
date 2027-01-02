@@ -49,7 +49,7 @@ set_option maxRecDepth 100000
 local notation "hpB" => (0x10100750 : Nat)
 
 /-- The bump value before the layout's blocks. -/
-local notation "hpL" => (0x10300B60 : Nat)
+local notation "hpL" => (0x10300CF0 : Nat)
 
 /-! ## A process like the later call's -/
 
@@ -242,7 +242,7 @@ theorem run_block {e : Ent} (he : e ∈ runE) : (e.1, e.2.1) ∈ runR := runE_eq
 
 theorem f_fr : HoldsAt (dF s d) rsp (frL.flatMap w) := holdF (e := (rsp, 2432, frL.flatMap w)) List.mem_cons_self
 theorem f_pg : HoldsAt (dF s d) pg (pgWs.flatMap w) := holdF (s := s) (e := (pg, 24, pgWs.flatMap w)) (List.mem_append_left _ (List.mem_of_getElem? (i := 3) rfl))
-theorem f_ex : HoldsAt (dF s d) ex (execE.flatMap w) := holdF (s := s) (e := (ex, 296, execE.flatMap w)) (List.mem_append_left _ (List.mem_of_getElem? (i := 5) rfl))
+theorem f_ex : HoldsAt (dF s d) ex (execE.flatMap w) := holdF (s := s) (e := (ex, 296, execE.flatMap w)) (List.mem_append_left _ (List.mem_of_getElem? (i := 4) rfl))
 
 /-! ### What the fragment reads -/
 

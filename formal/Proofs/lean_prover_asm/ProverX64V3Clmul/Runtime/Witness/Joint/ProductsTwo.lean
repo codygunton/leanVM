@@ -348,9 +348,8 @@ theorem leaves_entry (t : Nat) (ht : t < 3) : LeavesAt (entryP d).dmem (off 0x20
     exact ⟨usizeAt_slice g 0 16000 (by simp [length_w]) (show ((w 16000 ++ w 16384).drop 0).take 8 = w 16000 by decide +kernel) (by decide),
       usizeAt_slice g 8 16384 (by simp [length_w]) (show ((w 16000 ++ w 16384).drop 8).take 8 = w 16384 by decide +kernel) (by decide)⟩
 
-/-- **The precondition of `prove_products_with` holds**, and no thread of the pool writes what only the jobs read. -/
-theorem products_pre : ProductsPre holeLib S (held σ) 2 pE wE cellW (scW C) argsP (entryP d) ∧
-    ∀ q, WorkerMem (held σ) wE 2 tbE (entryP d).dmem q → ¬ InRegions (tlsIndexRegions [addrOf workerIdTlsIndexLabel] ++ vtableRegions (dispatchVtables (gkrVtables ++ fillEqVtables))) q := by
+/-- **The precondition of `prove_products_with` holds.** -/
+theorem products_pre : ProductsPre holeLib S (held σ) 2 pE wE cellW (scW C) argsP (entryP d) := by
   have iT := oodIndex_mem.1
   have iW := oodIndex_mem.2
   have jobs : ∀ r ∈ tlsIndexRegions [addrOf workerIdTlsIndexLabel] ++ vtableRegions (dispatchVtables (gkrVtables ++ fillEqVtables)), Fix r := fun r hr ↦
@@ -365,7 +364,6 @@ theorem products_pre : ProductsPre holeLib S (held σ) 2 pE wE cellW (scW C) arg
   have hrs := h.regions hr region_apart two twoApart
   have kArg : ∀ r ∈ regionsP, Kind sizesP r := fun r hx ↦ .inl (hr r hx)
   have index := h.index iT
-  refine ⟨?_, fun q hq ⟨r, hx, hin⟩ ↦ (h.fix_ok (jobs r hx).2 hin).work (.inr hq)⟩
   unfold ProductsPre
   dsimp only
   rw [regions_eq]
@@ -373,7 +371,8 @@ theorem products_pre : ProductsPre holeLib S (held σ) 2 pE wE cellW (scW C) arg
       rw [blocks_eq]
       exact taken_sub b hb)), ?_, ps_entry h, ⟨h.tables tables_in, fun q ⟨r, hx, hq⟩ ⟨r', hx', hq'⟩ ↦ ?_⟩,
     h.vtables fun v hv ↦ ⟨(slots_in v hv).1, read_fixed (l := (v.1, vtableCall + 8)) (slots_in v hv).2⟩, h.panic kArg, h.rodata fun r hx ↦ ?_, ?_, h.scratch fun r hx ↦ ?_, h.regsOff,
-    h.shared fun r hx ↦ ?_, index.1, index.2.2, h.inTask, h.index iW, h.rodata fun r hx ↦ .inl (jobs r hx).2, h.regionsRo hr region_apart jobs, h.scratch fun r hx ↦ .inr (.inr (jobs r hx))⟩
+    h.shared fun r hx ↦ ?_, index.1, index.2.2, h.inTask, h.index iW, h.rodata fun r hx ↦ .inl (jobs r hx).2, h.regionsRo hr region_apart jobs, h.scratch fun r hx ↦ .inr (.inr (jobs r hx)),
+    fun q hq ⟨r, hx, hin⟩ ↦ (h.fix_ok (jobs r hx).2 hin).work (.inr hq)⟩
   · show 14 = LeanVM.log2Ceil (valuesE 0).length
     rw [length_values]
     decide
@@ -404,7 +403,7 @@ theorem products_pre : ProductsPre holeLib S (held σ) 2 pE wE cellW (scW C) arg
 
 /-- **The entry of `prove_products_with`, with each of its clauses.** -/
 theorem products_call : ProductsCall holeLib S (held σ) 2 pE wE tbP cellW (scW C) argsP (entryP d) where
-  pre := (products_pre h).1
+  pre := products_pre h
   tbs := WarmProve.tb_eq.symm
   root := rfl
   threads := by unfold FewThreads; decide

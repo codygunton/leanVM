@@ -375,9 +375,9 @@ theorem loop_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : 4096 ≤ S) (hS
           · exact (congrArg (fun b ↦ d.get? (b + BitVec.ofNat 64 (1992 + i))) env_base).trans (sb 4 (by decide) i hi)
           · exact (congrArg (fun b ↦ d.get? (b + BitVec.ofNat 64 (2000 + i))) env_base).trans (sb 5 (by decide) i hi)
         · refine old w (List.mem_cons_of_mem _ hw) i hi fun q hq ↦ ?_
-          have hlow : q.toNat < 0x1000 := by
+          have hlow : q.toNat < 4744 := by
             simp only [gotWords0, gotWords, gotS, List.mapIdx_cons, List.mapIdx_nil, List.mem_cons, List.not_mem_nil, or_false] at hw
-            have key : ∀ l ∈ runtimeSyms, ∀ i < 8, (gotAddr l + BitVec.ofNat 64 (0 + i)).toNat < 0x1000 := fun l hl i hi ↦ by
+            have key : ∀ l ∈ runtimeSyms, ∀ i < 8, (gotAddr l + BitVec.ofNat 64 (0 + i)).toNat < 4744 := fun l hl i hi ↦ by
               obtain ⟨e, h1, h2⟩ := hF.slot l (List.mem_append_right _ hl)
               rw [e, ProverAsm.Witness.EntryLoaded.nat_add (by omega)]
               omega

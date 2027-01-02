@@ -391,7 +391,7 @@ theorem rtC : RtAt (wrt B) σ2 (dC s d k X A d2) := by
         have := it_at hF hq
         omega
   · obtain ⟨e, -, h⟩ := hF.slot l (List.mem_append_right _ hl)
-    have hn : (gotAddr l + BitVec.ofNat 64 i).toNat < 656 := by rw [e, nat_add (by omega)]; omega
+    have hn : (gotAddr l + BitVec.ofNat 64 i).toNat < 4744 := by rw [e, nat_add (by omega)]; omega
     rcases List.mem_append.1 hr with hr | hr
     · have h1 := blks_at X.t hX.t r hr
       have := inRange_bound rfl hq (by omega)
