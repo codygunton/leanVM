@@ -62,25 +62,24 @@ public theorem randomKeys_spec [Host] {V : Seen} {rt : Runtime} {S S0 : Nat} {e 
     hS hp hpn hpd hpo hpi hpc (hL t ht) ht ⟨h1, h2, h4, fun r hr ↦ (h3 r hr).1⟩
     (fun r g1 g2 ⟨g3, g4, _⟩ ↦ .done _ fun i _ hi ↦ ⟨i, Nat.le_refl _, i, by rw [hi]; exact .inl ⟨g1, g2, g3, g4⟩⟩)
     (fun i ⟨k', hp', h⟩ ↦ ⟨i, .inr (h.elim (fun h ↦ TopoOut.of_call .keysError hp' h trivial) fun h ↦ TopoOut.of_call .keysDevice hp' h trivial)⟩)
-    (fun i _ ⟨kh, ko', _, _, _, h⟩ ↦ ?_) (fun _ i _ ⟨_, _, _, _, _, _, l, c, h1, _, h2, h3⟩ ↦ ?_) 0 (Nat.le_refl _) h0
+    (fun i _ ⟨kh, ko', _, _, _, h⟩ ↦ ?_) (fun _ i _ ⟨_, _, _, _, _, _, l, c, h0, h1, _, h2, h3⟩ ↦ ?_) 0 (Nat.le_refl _) h0
   · -- One request of the finitely many is asked for ever.
     obtain ⟨⟨⟨l, a⟩, s⟩, hx, h⟩ := often_one (Q := fun (x : (Label × Int64) × BitVec 64) i ↦ ∃ c r j, i < j ∧ retOf c = x.1.2 ∧ rspOf c = x.2 ∧ t i = ⟨c, Kraken.label! x.1.1⟩ ∧ t j = ⟨r, retOf c⟩ ∧
-        rspOf r = rspOf c + 8#64 ∧ Asks e x.1.1 r ∧ x.1.1 ∈ topoRequests ∧ ErrnoFrom c e)
+        rspOf r = rspOf c + 8#64 ∧ Asks e x.1.1 r ∧ x.1.1 ∈ topoRequests ∧ ErrnoFrom c e ∧ (x.1.1 = "syscall" → reg c .rdi = 318#64))
       (([("getrandom", Host.addrOf (kh + 33)), ("syscall", Host.addrOf (kh + 68)), ("read", Host.addrOf (kh + 142)), ("open64", Host.addrOf (ko' + 95))] : List (Label × Int64)).flatMap fun x ↦
         [(x, rspOf m - 112#64), (x, rspOf m - 112#64 - 640#64 - 80#64)]) fun N ↦ by
-          obtain ⟨i, g1, _, ⟨l, c, r, j, g2, g3, g4, g5, g6, g7, g8⟩, σ', g9⟩ := h N
-          rw [g5] at g9
-          refine ⟨i, g1, ((l, retOf c), rspOf c), List.mem_flatMap.mpr ⟨(l, retOf c), ?_, ?_⟩, c, r, j, g2, rfl, rfl, g5, g6, g7, g8, req g3, errnoFrom (hL t ht).errno g9⟩
+          obtain ⟨i, g1, _, l, c, r, j, ⟨⟨σ', g9⟩, g10⟩, g2, g3, g4, g5, g6, g7, g8⟩ := h N
+          refine ⟨i, g1, ((l, retOf c), rspOf c), List.mem_flatMap.mpr ⟨(l, retOf c), ?_, ?_⟩, c, r, j, g2, rfl, rfl, g5, g6, g7, g8, req g3, errnoFrom (hL t ht).errno g9, g10⟩
           · rcases g3 with ⟨rfl, g⟩ | ⟨rfl, g⟩ | ⟨rfl, g⟩ | ⟨rfl, g⟩ <;> rw [g] <;> simp
           · rcases g4 with g | g <;> rw [g] <;> simp
-    obtain ⟨i0, -, c0, _, _, -, k1, k2, k3, -, -, -, hl, he⟩ := h 0
-    refine ⟨i0, .inr (.request ⟨l, hl, by rw [k3], fun n ↦ t (i0 + n), fun n ↦ ht (i0 + n), rfl, .inr ⟨e, by rw [k3]; exact he, fun N ↦ ?_⟩⟩)⟩
-    obtain ⟨i, g1, c, r, j, g2, g3, g4, -, g6, g7, g8, -⟩ := h (i0 + N)
+    obtain ⟨i0, -, c0, _, _, -, k1, k2, k3, -, -, -, hl, he, hs⟩ := h 0
+    refine ⟨i0, .inr (.request ⟨l, hl, by rw [k3], fun h ↦ .inl (by rw [k3]; exact hs h), fun n ↦ t (i0 + n), fun n ↦ ht (i0 + n), rfl, .inr ⟨e, by rw [k3]; exact he, fun N ↦ ?_⟩⟩)⟩
+    obtain ⟨i, g1, c, r, j, g2, g3, g4, -, g6, g7, g8, -, -⟩ := h (i0 + N)
     refine ⟨j - i0, by omega, ?_⟩
     show BackFrom (t i0).data (t (i0 + (j - i0))) ∧ Asks e l (t (i0 + (j - i0))).data
     rw [show i0 + (j - i0) = j by omega, g6, k3]
     exact ⟨⟨g3.trans k1.symm, by show rspOf r = rspOf c0 + 8#64; rw [g7, g4, k2]⟩, g8⟩
-  · exact ⟨i, .inr (.request ⟨l, req h1, by rw [h2], fun n ↦ t (i + n), fun n ↦ ht (i + n), rfl, .inl fun j hj ↦ by rw [h2]; exact h3 (i + j) (by omega)⟩)⟩
+  · exact ⟨i, .inr (.request ⟨l, req h1, by rw [h2], fun h ↦ .inl (by rw [h2]; exact h0.2 h), fun n ↦ t (i + n), fun n ↦ ht (i + n), rfl, .inl fun j hj ↦ by rw [h2]; exact h3 (i + j) (by omega)⟩)⟩
 
 #guard_axioms randomKeys_spec
 

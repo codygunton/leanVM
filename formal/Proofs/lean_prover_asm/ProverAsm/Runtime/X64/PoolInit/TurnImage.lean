@@ -29,6 +29,7 @@ structure TurnCallees [Host] (rt : Runtime) (Sc k : Nat) (A : Attrs) (E : Machin
   getenv : Getenv0UnsetSpec rt Sc minStackKey
   new : ThreadNewSpec rt Sc
   reg : RegisterDtorSpec rt Sc
+  dtor : DtorsIn E
   drop : HooksDropSpec rt Sc
   malloc : MallocSpec rt Sc
   libc : SpawnLibc rt A Sc
@@ -82,7 +83,7 @@ theorem turn_hyps (hc : TurnCallees rt Sc k A E) (h : ClosurePre rt Sc σ c P T 
   have hsl : ∀ l ∈ poolLibcSyms, SlotRead Sc σ c P tb m l := fun l hl ↦
     hi.slots l (List.mem_cons_of_mem _ (List.mem_append_left _ hl))
   refine ⟨⟨hc.placed, hc.alloc, hc.ids, hc.stack, name_call hc.alloc hc.format hi.text h hs, hc.getenv, hc.new, hc.reg,
-      hc.drop, hc.malloc, hc.cxa, hi.consts (nulMask, 16) (by simp [poolConsts, nulMask]), hi.alError, hsl _ (by simp [poolLibcSyms]),
+      hc.dtor, hc.drop, hc.malloc, hc.cxa, hi.consts (nulMask, 16) (by simp [poolConsts, nulMask]), hi.alError, hsl _ (by simp [poolLibcSyms]),
       hi.consts (".LCPI1071_0", 16) (by simp [poolConsts]), hi.alConst, hsl _ (by simp [poolLibcSyms])⟩,
     ⟨hc.placed, hc.libc, fun l hl ↦ hsl l ?_, hi.consts (minStackNameLabel, 23) (by simp [poolConsts]),
       hi.dlName, ho.gates.init, ho.gates.size, ho.gates.again, ho.gates.destroy⟩, ho.create, ho.gates.gate, fun l hl ↦ hsl l ?_⟩ <;>

@@ -23,7 +23,7 @@ a failed allocation: no capacity overflow and no `resume_unwind` is an end of th
 
 The four parts are separate statements on the same run from Prove's entry. Nothing says that the states that `seed`, `walk` and `join` name are on the path of `run`; only `run` is one path.
 
-**Not said**: anything of an input outside the premise. An end inside `TOPOLOGY`'s setup can still be any of its contract (`TopologyInitEnd`), and a stop inside `layout_of` any stop entry; `POOL`'s setup has six named ends (`PoolInitEnd`).
+**Not said**: anything of an input outside the premise. An end inside `TOPOLOGY`'s setup can still be any of its contract (`TopologyInitEnd`), and a stop inside `layout_of` any stop entry; `POOL`'s setup has seven named ends (`PoolInitEnd`).
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce

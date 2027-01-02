@@ -44,8 +44,8 @@ section
 variable [Host] {rt : Runtime} {σ : RtState} {d0 : DataMem} {tb : BitVec 64} {on : Option OnceRun} {Rd Wr oR oW held Sh Sh' : BitVec 64 → Prop} {st : MachineState}
   {G : (BitVec 64 → Prop) → Option OnceRun → MachineState → Prop}
 
-theorem rtCallIn_unhole {P : MachineState → Prop} (hi : rt.Inv σ st.data.dmem) (h : RtCallIn ((holeRt rt d0).at (withHole σ d0)) tb Rd Wr st P) :
-    RtCallIn (rt.at σ) tb Rd Wr st P := by
+theorem rtCallIn_unhole {stop : MachineState → Prop} {P : MachineState → Prop} (hi : rt.Inv σ st.data.dmem) (h : RtCallIn ((holeRt rt d0).at (withHole σ d0)) tb Rd Wr stop st P) :
+    RtCallIn (rt.at σ) tb Rd Wr stop st P := by
   rcases h with ⟨S, σ1, ⟨hb, h1⟩, h2, h3, h4, h5, h6, h7, h8, h⟩ | ⟨S, σ1, ⟨hb, h1⟩, h2, h3, h4, hd, h5, h⟩ | ⟨S, σ1, ⟨hb, h1⟩, h2, h3, h4, h5, h6, h⟩ |
     ⟨S, σ1, ⟨hb, h1⟩, h2, h3, h4, h5, h6, h⟩ | ⟨S, σ1, ⟨hb, h1⟩, h2, h3, h4, h5, h6, h⟩
   · obtain rfl : σ1 = withHole σ d0 := h1
@@ -55,7 +55,7 @@ theorem rtCallIn_unhole {P : MachineState → Prop} (hi : rt.Inv σ st.data.dmem
   · obtain rfl : σ1 = withHole σ d0 := h1
     obtain ⟨hp, hn⟩ := rtPre_unhole hi h3
     exact .inr (.inl ⟨S, σ, ⟨hb, rfl⟩, h2, hp, h4, hd, h5, fun st' ⟨a, b, ⟨σ2, c, e, g⟩, i⟩ ↦
-      h st' ⟨a, b, ⟨withHole σ2 d0, rtPost_hole (rt := rt) c hn g, e, g⟩, i⟩⟩)
+      h.1 st' ⟨a, b, ⟨withHole σ2 d0, rtPost_hole (rt := rt) c hn g, e, g⟩, i⟩, h.2⟩)
   · obtain rfl : σ1 = withHole σ d0 := h1
     obtain ⟨h3, k1, k2, k3, k4, k5⟩ := h3
     obtain ⟨hp, hn⟩ := rtPre_unhole hi h3
@@ -81,9 +81,9 @@ theorem oncePre_unhole {S : Nat} {f : Int64} {m : MachineData} (hi : rt.Inv σ m
   exact ⟨⟨hp, h2, h3, h4, h5, fun p hp ↦ ⟨not_own_of_withHole (h6 p hp).1, (h6 p hp).2⟩, h7⟩, hn⟩
 
 /-- **A segment's end at `rt`**, from the one with the hole owned, where the runtime's invariant holds of the ghost state. -/
-theorem segEnd_unhole (hi : rt.Inv σ st.data.dmem) (hS : ∀ q, Sh q → Sh' q)
-    (h : SegEnd Host.exe ((holeRt rt d0).at (withHole σ d0)) tb on Rd Wr oR oW held Sh st G) :
-    SegEnd Host.exe (rt.at σ) tb on Rd Wr oR oW held Sh' st G := by
+theorem segEnd_unhole {stop : MachineState → Prop} (hi : rt.Inv σ st.data.dmem) (hS : ∀ q, Sh q → Sh' q)
+    (h : SegEnd Host.exe ((holeRt rt d0).at (withHole σ d0)) tb on Rd Wr oR oW held Sh stop st G) :
+    SegEnd Host.exe (rt.at σ) tb on Rd Wr oR oW held Sh' stop st G := by
   have word : ∀ {a : BitVec 64}, (∀ q, InRange a 4 q → Sh q ∧ ¬ oW q) → ∀ q, InRange a 4 q → Sh' q ∧ ¬ oW q :=
     fun h q hq ↦ ⟨hS q (h q hq).1, (h q hq).2⟩
   rcases h with h | ⟨a, ha, hq, h⟩ | ⟨S, σ1, n, ⟨hb, h1⟩, h2, ⟨h3, h4⟩, h5, h6, h⟩ |

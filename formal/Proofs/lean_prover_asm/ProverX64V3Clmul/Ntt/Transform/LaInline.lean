@@ -112,7 +112,7 @@ theorem Call.InlAt.lone (H : c.PassEnv Stp it k S) (P : NumPlaced ks kl k0 k1 k2
     (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr)
     (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka)
     (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf)
-    (hnull : ∀ st, ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → Stp st) (hSc : Sc + 624 ≤ c.S)
+    (hnull : ∀ st, ClaimStop (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → Stp st) (hSc : Sc + 624 ≤ c.S)
     {s : MachineState}
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c728 (c.InlAt Sc it) g s (rtRel c.σ.own)) :
     Eventually (step1 Host.exe) (fun st => Stp st ∨ ∃ ev tb stream σ e,

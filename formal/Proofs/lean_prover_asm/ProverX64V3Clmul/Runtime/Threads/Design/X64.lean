@@ -1160,7 +1160,7 @@ def ThreadsAt (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) : Prop :=
       InRange (L.stack i).1 (L.stack i).2 (rspOf t.st.data + 7#64)
 
 omit [Host] in
-/-- **The ends of the process**: a named abort (`AbortStop`), or the C library ending the process (`FatalStop lib`:
+/-- **The ends of the process**: a named abort (`AbortStop`, C `abort` among them from any place), or the C library ending the process (`FatalStop lib`:
 `abort` called from the library's places, as `__cxa_thread_atexit_impl` without memory for its record). `Ends` applies
 it to a thread's stored state, whose return slot it reads: sound, because the library's own call of `abort` wrote that
 slot, within the call's stack (`FatalEnd`). Std's `abort_internal` (asm 402869, the pin's only reference to `abort`:
@@ -1178,15 +1178,14 @@ def EndStop [Kraken.Labels] (st : MachineState) : Prop := ProcAbort lib st ∨ P
 
 omit [Host] in
 /-- **The panic stops**: the stop entries (`AtStop`) that are not an end of the process (`EndStop`). A thread at one
-is not counted as an end: most are panics, which the pool catches while the other threads run on; C `abort` called
-from the program (std's `abort_internal`, reached only after a panic) does end the process but is left here on
-purpose, so that no run ending in it meets `Ends`. -/
+is not counted as an end: they are panics, which the pool catches while the other threads run on. C `abort` is not among
+them: it is a named abort (`AbortStop`), whoever calls it, so a thread there is at an end of the process. -/
 def PanicStop [Kraken.Labels] (st : MachineState) : Prop := AtStop st ∧ ¬ EndStop lib st
 
 /-- **The theorem that replaces `DrainSpec`, its shape**: from `S0` (thread 0 at the site's opening, each worker not
 started, in its loop or asleep), with the pool at `L`, every run meets `Atomic` and `LibOff`, and `Ends` holds with
 the stop entries split into the ends of the process (`EndStop`: the named aborts, the C library's fatal end and a
-thread's thread-local key refused; any other `abort_internal` stays a panic stop) and the panic stops (`PanicStop`):
+thread's thread-local key refused) and the panic stops (`PanicStop`):
 up to the first stop
 entry of any thread, each running thread with an empty buffer can step or stands at a stop entry, and after it
 nothing is said of any thread (an abort ends the process, a panic does not, and that no claim panics is each job's

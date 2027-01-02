@@ -287,11 +287,6 @@ theorem AllocCall.lone (L : LoneLib rt tb) (h0 : LonePre rt S σ0 R W cs K m0) (
     have e := eff_quiet h3 h4 h6 h7
     exact ⟨σ', bs, h.call hat e (fun _ hR ↦ h4 ▸ hR) (.refl _) fun _ h ↦ h.elim,
       hn st' (h.back (tk := []) h0 e (.refl _) (fun _ h ↦ h) h1 h2) h5⟩
-  | @cxa S' hat hpc hdso hn =>
-    refine (call_at (L.cxa.up hat.budget σ) hpc ⟨h.pre h0 hat, hat.df, hdso⟩).monoR fun st' ⟨h1, h2, ⟨σ', h3, h4, h6⟩, h7⟩ ↦ ?_
-    have e := eff_quiet h3 h4 h6 h7
-    exact ⟨σ', bs, h.call hat e (fun _ hR ↦ h4 ▸ hR) (.refl _) fun _ h ↦ h.elim,
-      hn st' (h.back (tk := []) h0 e (.refl _) (fun _ h ↦ h) h1 h2)⟩
   | @malloc S' hat hpc hpos hn =>
     refine (call_at (L.malloc.up hat.budget σ) hpc ⟨h.pre h0 hat, hpos, hat.df⟩).monoR fun st' ⟨h1, h2, ⟨σ', h3⟩, h4⟩ ↦ ?_
     obtain ⟨hb, bs', hs, hr⟩ := given hat h3 h4 h1 h2

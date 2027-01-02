@@ -43,9 +43,9 @@ def CapacityEnd [Kraken.Labels] (st : MachineState) : Prop :=
   st.pc = Kraken.label! capacityOverflowLabel ∧ ∃ T, threadCap ≤ T ∧ TopologyAt T st.data.dmem
 
 /-- **The named ends of a setup with few threads**, its closure at `k`: a failed allocation, a refusal, or an end of a worker's
-start, in `W`. -/
+start, in `W`, or no memory for a destructor's record. -/
 def FewEnd [Host] (k : Nat) (W : MachineState → Prop) (st : MachineState) : Prop :=
-  AllocAbort st ∨ TurnRefused k st ∨ W st
+  AllocAbort st ∨ TurnRefused k st ∨ W st ∨ DtorStop st
 
 /-- **The named ends of the setup.** -/
 def PoolEnd [Host] (k : Nat) (W : MachineState → Prop) (st : MachineState) : Prop := FewEnd k W st ∨ CapacityEnd st
