@@ -91,6 +91,18 @@ theorem SiteEnd.of_done (hK : SiteFit K) (he : LEntry c) (hf : ImgFree c) (h : L
   · exact (hdisp.apart q (.inr (.inl (by rw [e]; exact ProverX64V3Clmul.Mle.FillTab.inRange_self _)))).2.2.2.1 i hi hq
   · exact hstk hs (.inr (.inr (.inr (.inl ⟨i, hi, hq⟩))))
 
+/-- What a late worker writes is the pool's. -/
+theorem LRun.late_pool (h : LRun c lines bl sp' pf' pv σc d) {q : BitVec 64} (hT : 2 ≤ c.X.T) (hq : LateFree σc c.X.wp c.X.T c.X.tbs q) : c.X.PoolW d.dmem q := by
+  rcases hq with hq | ⟨i, -, hi, hq⟩
+  · exact ⟨hT, .inr ((Disp.late_iff h.disp.thr).mpr hq)⟩
+  · refine ⟨hT, .inl ⟨hT, .inr (.inl ?_)⟩⟩
+    have hpnw := (ProverX64V3Clmul.Runtime.PoolAt.array (h.disp.pool hT).pool).2
+    have h1 := Nat.mul_le_mul_left workerBytes (Nat.succ_le_of_lt hi)
+    unfold NoWrap workerBytes at hpnw
+    unfold InRange workerBytes at hq ⊢
+    unfold workerBytes at h1
+    bv_omega
+
 /-- **The run across a dispatch of the site.** -/
 theorem LRun.site (hK : SiteFit K) (he : LEntry c) (hf : ImgFree c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 16#64) (hdf : d.df = false)
     (E : SiteEnd K c σc lines Bf d σ' lines' d') (hBf : ∀ q, Bf q → InRegions bl q) (hlv : ∀ b ∈ σc.live, (∀ i < c.X.T, b ≠ lineBlock (lines i)) → b ∈ σ'.live)
@@ -107,16 +119,7 @@ theorem LRun.site (hK : SiteFit K) (he : LEntry c) (hf : ImgFree c) (h : LRun c 
     · exact (hdisp.own q (hfS hf)).1 hr
     · exact not_isNone_of_isSome (hdisp.mapped q (hfS hf)) hr
     · exact hdisp.linesApart i hi q hr hf
-  have hlateW : ∀ {q}, 2 ≤ c.X.T → LateFree σc c.X.wp c.X.T c.X.tbs q → c.X.PoolW d.dmem q := fun {q} hT hq ↦ by
-    rcases hq with hq | ⟨i, -, hi, hq⟩
-    · exact ⟨hT, .inr ((Disp.late_iff hdisp.thr).mpr hq)⟩
-    · refine ⟨hT, .inl ⟨hT, .inr (.inl ?_)⟩⟩
-      have hpnw := (ProverX64V3Clmul.Runtime.PoolAt.array (hdisp.pool hT).pool).2
-      have h1 := Nat.mul_le_mul_left workerBytes (Nat.succ_le_of_lt hi)
-      unfold NoWrap workerBytes at hpnw
-      unfold InRange workerBytes at hq ⊢
-      unfold workerBytes at h1
-      bv_omega
+  have hlateW : ∀ {q}, 2 ≤ c.X.T → LateFree σc c.X.wp c.X.T c.X.tbs q → c.X.PoolW d.dmem q := h.late_pool
   -- What the dispatch's own code writes: the slots, the stack, `IN_TASK`, the pool.
   have hDW : ∀ q, DispW K c.dc d q → (InRange c.l 16 q ∨ InRange c.dc.lo (c.dc.S - 8) q) ∨ InDr c (siteDr K) q ∨ q = c.X.it ∨ c.X.PoolW d.dmem q := fun q hq ↦ by
     rcases hq with hq | hq | ⟨s, hs, hin⟩ | ⟨hT, hq⟩ | hq
