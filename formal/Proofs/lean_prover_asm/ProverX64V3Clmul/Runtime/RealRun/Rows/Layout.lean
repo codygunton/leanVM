@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1210
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12_09Start
 public import ProverX64V3Clmul.Runtime.RealRun.PoolKit
+public import ProverX64V3Clmul.Runtime.RealRun.ThreadRegions
 
 /-!
 # The threads' layout on the recorded processes (`ThreadsAt`, `StartTlsIn`, `PoolApart`, `OwnApart`, the `errno` word)
@@ -39,18 +40,6 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.X6
 
 @[expose] public section
 
-/-- **The recorded instance's library and program numbers**, measured (`REALRUN-LAYOUT.md`). -/
-structure TlsShape where
-  /-- The program's `PT_TLS` memsz (its `@DTPOFF` offsets lie in `[-prog, 0)`). -/
-  prog : Nat
-  /-- The static thread-local storage below the thread pointer: the program's block, `libgcc_s`' and `libc`'s. -/
-  statics : Nat
-  /-- The distance from the thread pointer down to `errno`. -/
-  errnoBelow : Nat
-
-/-- `wave0.elf` with glibc 2.41: `0xa0`, `0xa0 + 8 + 0x88`, `0xa0 + 8 + 0x88 - 0x28`. -/
-def recordedShape : TlsShape := ⟨0xa0, 0x130, 0x108⟩
-
 def lhx (n : Nat) : String := "0x" ++ String.ofList (Nat.toDigits 16 n)
 
 /-- The last 24 characters of a symbol. -/
@@ -73,12 +62,6 @@ structure RLayout where
 def startTlsWordsR : List (Label × Nat) :=
   [(currentDtpoffLabel, 8), (startIdLabel, 8), (spawnHooksDtpoffLabel, 9), (workerIdDtpoffLabel, 8), (inTaskDtpoffLabel, 1)]
 
-/-- The threads of a stop by thread id: the first is the process's first thread. -/
-def ths (s : Stop) : List Thread := (s.threads.toArray.qsort fun a b ↦ decide (a.tid < b.tid)).toList
-
-/-- The thread pointer (`fs_base`). -/
-def thrPtr (t : Thread) : BitVec 64 := BitVec.ofNat 64 t.fsBase
-
 /-- The bytes `[a, a + n)` lie in the region `r`. -/
 def inside (a : BitVec 64) (n : Nat) (r : BitVec 64 × Nat) : Bool := decide (n ≤ r.2 ∧ (a - r.1).toNat + n ≤ r.2)
 
@@ -96,7 +79,7 @@ def layoutReal (P : TlsShape) (s : Stop) : RLayout :=
   { p := if up then s.pool else 0
     wp := if up then s.workers else 0
     T := if up then max s.threadCount ts.length else ts.length
-    tls := fun i ↦ (tp i - BitVec.ofNat 64 P.prog, P.prog)
+    tls := fun i ↦ match ts[i]? with | some t => tlsOf P t | none => (0, 0)
     stack := fun i ↦ match ts[i]? with
       | none => (0, 0)
       | some t =>
@@ -106,6 +89,9 @@ def layoutReal (P : TlsShape) (s : Stop) : RLayout :=
     tp := tp
     errnoOff := 0 - BitVec.ofNat 64 P.errnoBelow
     }
+
+/-- **The stack a thread may use below RSP**: a worker's start (`startDepth`: `startFrames` 2048 and `rt.budget` 2048), the largest of the budgets. -/
+def stackBudget : Nat := 2048 + 2048
 
 /-- A check's failure text, if it fails. -/
 abbrev Fact := String × (Unit → Option String)
@@ -123,7 +109,7 @@ def layoutFacts (R : Rec) (P : TlsShape) (s : Stop) : List Fact :=
   let tb0 : Nat → BitVec 64 := fun i ↦ (L.tls i).1
   let tbE : Nat → BitVec 64 := fun i ↦ (L.tls i).1 + BitVec.ofNat 64 (L.tls i).2
   let who := fun (i : Nat) (t : Thread) ↦ s!"thread {i} (tid {t.tid}, tp {lhb (thrPtr t)})"
-  let errno := fun (t : Thread) ↦ thrPtr t - BitVec.ofNat 64 P.errnoBelow
+  let errno := fun (t : Thread) ↦ (errnoOf P t).1
   let regs : Nat → Thread → List (String × (BitVec 64 × Nat)) := fun i t ↦
     [(s!"stack {i}", L.stack i), (s!"tls {i}", L.tls i), (s!"errno {i}", (errno t, 4))] ++
       (if L.record i == 0 then [] else [(s!"record {i}", (L.record i, threadBytes))])
@@ -188,13 +174,17 @@ def layoutFacts (R : Rec) (P : TlsShape) (s : Stop) : List Fact :=
         | _, _ => none),
     ("curStart", fun _ ↦ curIn tb0),
     ("curEnd", fun _ ↦ curIn tbE),
-    ("ownRaw", fun _ ↦ ownBy fun a n ↦ notOwnedB R s a n),
-    ("ownP", fun _ ↦ ownBy fun a n ↦ offOwnB R s (a, n)),
+    ("ownRaw", fun _ ↦ ownBy fun a n ↦ notOwnedB R s a n || insideB a n (s.threadBlocks P)),
+    ("ownP", fun _ ↦ ownBy fun a n ↦ offOwnB R s (a, n) || insideB a n (s.threadBlocks P)),
     ("paStack", fun _ ↦ workerApart "stack" (fun i ↦ some (L.stack i)) fun i j ↦ i != j),
     ("paArr", fun _ ↦ workerApart "array word" (fun i ↦ if i == 0 then some (L.p + 576#64, 8) else none) fun _ _ ↦ true),
     ("paCnt", fun _ ↦ workerApart "handle count" (fun i ↦ if L.record i == 0 then none else some (L.record i, 8)) fun i j ↦ i != j),
     ("paCurStart", fun _ ↦ (curReal tb0).orElse fun _ ↦ (curIn tb0).orElse fun _ ↦ workerApart "CURRENT cell" (curCell tb0) fun i j ↦ i != j),
     ("paCurEnd", fun _ ↦ (curReal tbE).orElse fun _ ↦ (curIn tbE).orElse fun _ ↦ workerApart "CURRENT cell" (curCell tbE) fun i j ↦ i != j),
+    ("stackBudget", fun _ ↦ perThread s fun i t ↦
+      let sp := (t.r "rsp").toBitVec; let B := stackBudget
+      if inside (sp - BitVec.ofNat 64 B) (B + 8) (L.stack i) then none
+      else some s!"{who i t}: the {B} bytes below rsp {lhb sp} and its return slot are not in the usable stack (L.stack i) = {lrng (L.stack i)}"),
     ("sizes", fun _ ↦ perThread s fun i t ↦
       ((regs i t).find? fun r ↦ decide (r.2.2 = 0 ∨ 2 ^ 32 ≤ r.2.2)).map fun r ↦ s!"{who i t}: {r.1} {lrng r.2} is empty or the size of memory") ]
 
@@ -256,7 +246,8 @@ def layoutThreadsAt : Row where
     layoutPremises "tbStart" "ThreadsAt: t.tb = (L.tls i).1 (tb at the block's START, as written)" ++
     layoutPremises "tbEnd" "ThreadsAt: t.tb = (L.tls i).1 + (L.tls i).2 (tb at the block's END, the repair)" ++
     layoutPremises "number" "ThreadsAt: i < L.T, and WORKER_ID is the thread's number" ++
-    layoutPremises "stack" "ThreadsAt: RSP and RSP + 7 in L.stack i"
+    layoutPremises "stack" "ThreadsAt: RSP and RSP + 7 in L.stack i" ++
+    layoutPremises "stackBudget" "StackBudget: the startDepth (4096) bytes below RSP and its return slot in the USABLE stack [lo, tb - 0x130) (thread 0: its mapping), not the mapping"
 
 /-- **`StartTlsIn L i tb` on the recorded processes**: each thread, with the real `tb` and with `(L.tls i).1`. -/
 def layoutStartTlsIn : Row where
@@ -276,8 +267,8 @@ def layoutOwnApart : Row where
   stops := []
   premises :=
     [ .notChecked "Th" "a free predicate" ] ++
-    layoutPremises "ownRaw" "OwnApart: stacks, blocks and errno words off Stop.σ.own" ++
-    layoutPremises "ownP" "OwnApart: stacks, blocks and errno words off Stop.σP.own (the named thread-locals taken out)" ++
+    layoutPremises "ownRaw" "OwnApart: stacks, blocks and errno words off the library's own: Stop.σ.own less the threads' blocks (Stop.threadBlocks: the program's TLS block and errno word)" ++
+    layoutPremises "ownP" "OwnApart: the same off Stop.σP.own (the named thread-locals taken out too)" ++
     layoutPremises "apart" "the threads' stacks, blocks, errno words, records, the pool and the array are pairwise apart" ++
     layoutPremises "mapped" "the stacks, blocks, errno words and records are mapped" ++
     layoutPremises "sizes" "no region of all memory: each region is non-empty and under 2^32 bytes" ++
