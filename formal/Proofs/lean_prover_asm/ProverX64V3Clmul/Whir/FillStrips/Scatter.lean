@@ -358,8 +358,9 @@ theorem toT (hp : Placed code k) (h : Clm A D c m S) (hs : Sg (Fixs A D) (fillW 
     · obtain ⟨g6, h8⟩ := edTo (P' := fun _ _ ↦ True) (σ := []) (y := fun _ ↦ true) C4 h3 sAb sNo hm hpc hck rfl rfl fun _ ↦ trivial
       exact errNo C4 (q := (2180, 2184)) (by simp) h8
     · exact absurd h0 (of_decide_eq_false (zero_eval.symm.trans h1))
-  obtain rfl : bs' = [(g3 52, 8 * cnt' D w), b2, b1] := hr.resolve_left fun h ↦ h0 h.1
-  have H : Hd A D c m S b1 b2 (g3 52, 8 * cnt' D w) w st3.data.dmem := ⟨h, hs3, h1z, h2z, rfl, hwg, hwc, ho, hM3.loc⟩
+  have htop := (hr.resolve_left fun h ↦ h0 h.1).2
+  obtain rfl : bs' = [(g3 52, 8 * cnt' D w), b2, b1] := (hr.resolve_left fun h ↦ h0 h.1).1
+  have H : Hd A D c m S b1 b2 (g3 52, 8 * cnt' D w) w st3.data.dmem := ⟨h, hs3, h1z, h2z, rfl, hwg, hwc, ho, hM3.loc, htop⟩
   have hB : Bk D c b1 b2 (g3 52, 8 * cnt' D w) w g3 := ⟨⟨⟨(hg 3 (by decide)).trans hP.g3, (hg 4 (by decide)).trans hP.g4⟩, (hg 50 (by decide)).trans hP.g50, (hg 53 (by decide)).trans hP.g53⟩,
     (hg 51 (by decide)).trans hP.g51, rfl, (hg 54 (by decide)).trans hP.g54⟩
   have h4 := H.to2 (weaken h3 (P' := fun g d ↦ Bk D c b1 b2 (g3 52, 8 * cnt' D w) w g ∧ Mm A D c b1 w (scT D w (cnt' D w)) d) fun _ ↦ ⟨hB, hM3.toMm⟩) sAb bAb lAb

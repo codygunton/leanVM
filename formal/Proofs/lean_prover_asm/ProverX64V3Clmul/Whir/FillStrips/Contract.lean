@@ -169,7 +169,7 @@ def NatsAt (d : DataMem) (v : BitVec 64) (xs : List Nat) : Prop := ∀ i < xs.le
 It reads the words, its stack and `memcpy`'s GOT slot, writes the words and its stack, and has no other end. -/
 def SortUsizeIn [Host] (rt : Runtime) (Q : Nat) : Prop :=
   ∀ (m : MachineData) (xs : List Nat) (Rd Wr : BitVec 64 → Prop), 21 ≤ xs.length → (reg m .rsi).toNat = xs.length → NatsAt m.dmem (reg m .rdi) xs →
-    (reg m .rdi).toNat + 8 * xs.length < 2 ^ 63 → StackOk m Q → CallRule m → WordAt m.dmem (gotAddr "memcpy") 8 (Kraken.label! "memcpy").toBitVec.toNat →
+    (reg m .rdi).toNat + 8 * xs.length < 2 ^ 64 → 8 * xs.length < 2 ^ 63 → StackOk m Q → CallRule m → WordAt m.dmem (gotAddr "memcpy") 8 (Kraken.label! "memcpy").toBitVec.toNat →
     NoWrap (gotAddr "memcpy") 8 → (∀ q, scratchRet m Q q → ¬ InRange (reg m .rdi) (8 * xs.length) q ∧ ¬ InRange (gotAddr "memcpy") 8 q) →
     (∀ q, InRange (reg m .rdi) (8 * xs.length) q → ¬ InRange (gotAddr "memcpy") 8 q) →
     (∀ q, InRange (reg m .rdi) (8 * xs.length) q ∨ scratchRet m Q q → Rd q ∧ Wr q) → (∀ q, InRange (gotAddr "memcpy") 8 q → Rd q) →

@@ -222,7 +222,7 @@ theorem toL (hp : Placed code k) (h : Clm A D c m S) (hs : Sg (Fixs A D) (fillW 
     · have := hcs (zeroS (v 51), false) (by simp [Ed.to])
       rw [zero_eval] at this
       exact absurd (q51.trans h0) (of_decide_eq_false this)
-  · obtain rfl : bs' = [(g3 51, 8 * cnt' D w), b1] := hr.resolve_left fun h ↦ h0 h.1
+  · obtain rfl : bs' = [(g3 51, 8 * cnt' D w), b1] := (hr.resolve_left fun h ↦ h0 h.1).1
     exact cont st3 (g3 51, 8 * cnt' D w) g5 _ h0 rfl hs3 (weaken h7 fun q ↦ ⟨⟨⟨q.1.1, q.1.2, q54, q56⟩, q.2.1⟩, q.2.2⟩)
 
 #guard_axioms zeroF
