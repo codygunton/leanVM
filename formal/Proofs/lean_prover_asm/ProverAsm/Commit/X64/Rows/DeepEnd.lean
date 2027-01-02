@@ -396,10 +396,10 @@ theorem deep_end {Sr : Nat} {xs : List K} {w out f : BitVec 64} {pt pl : BitVec 
       · exact hne.2.1 (he.trans hb)
       · exact hne.2.2 (he.trans (List.mem_singleton.mp hb))
     · exact not_none_of_some ((hla.2.2 _ holive).1 i hi) h
-  refine (hS'.post (fun q hq => hq.elim (hWr q) .inl) hR.saved.regs hR.df hsz (hla.2.2 _ holive).2.2.1 h8
-    (hnf (fun hf => ?_) holive) (.inl (hnl _ hoIn))
+  refine hS'.post (fun q hq => hq.elim (hWr q) .inl) hR.saved.regs hR.df hsz (hla.2.2 _ holive).2.2.1 h8
+    (hnf (fun hf => ?_) holive) (.inl (hnl _ hoIn)) (hline _ hoIn)
     (fun i hi => ⟨(hnew _ hoIn i hi).imp id .inl, fun hq => hstkNo _ hq (inRange_ofNat hi (by omega))⟩)
-    ⟨hrows.1, fun j hj => ?_⟩ hR.cap hR.ptr hR.len).2 (hline _ hoIn)
+    ⟨hrows.1, fun j hj => ?_⟩ hR.cap hR.ptr hR.len
   · rcases List.mem_cons.mp hf with h | h
     · exact hne.2.1 h
     · exact hne.2.2 (List.mem_singleton.mp h)
