@@ -37,8 +37,8 @@ variable [Host] {k : Nat} {s0 st st' : MachineState}
 
 theorem refused_abort {st : MachineState} (h : RefusedExit st) : AllocAbort st := h.elim (fun h ↦ .of_raw h.1 h.2) .of_alloc
 
-/-- **Each end of a stage made of a code's calls is a refused allocation.** -/
-theorem stageOf_abort {F : List Directive} {lo hi : Nat} (h : StageStop (stageOf F k lo hi) s0 st) : AllocAbort st := by
+/-- **Each end of a stage made of a code's calls is a refused allocation**, for a code that calls no function of `dtorFns`. -/
+theorem stageOf_abort {F : List Directive} {lo hi : Nat} (h : StageStop (stageOf F k lo hi) s0 st) (hd : dtorsOf F lo hi = []) : AllocAbort st := by
   cases h with
   | lib mem at_ _ =>
     obtain ⟨⟨i, l⟩, -, hx⟩ := List.mem_filterMap.mp mem
@@ -48,6 +48,10 @@ theorem stageOf_abort {F : List Directive} {lo hi : Nat} (h : StageStop (stageOf
     obtain ⟨l, -, rfl⟩ := List.mem_map.mp mem
     exact ends.2
   | claim mem => exact absurd mem List.not_mem_nil
+  | record mem =>
+    have h : _ ∈ dtorsOf F lo hi := mem
+    rw [hd] at h
+    cases h
 
 /-- The functions of the prover that `prove_balance` calls and that are no stop entries. -/
 def balanceCallees : List Label := (((callsIn balanceCode 0 balanceCode.length).filterMap (·.2)).filter fun l ↦ l ∉ stopEntries ∧ '@' ∉ l.toList).dedup
@@ -272,7 +276,7 @@ theorem products_step {S0 Sw : Nat} {offS : Nat} {s0 : MachineState} (hP : Produ
   rcases hx with ⟨σ'', pv, z, point, values, sp', bytes, hb, hw, hg, hps, hv, hz, -, -⟩ | hx
   · obtain ⟨hpc, lines', hp⟩ := point_of hE (by omega) h hb hw hg hps hv hz
     exact .inl ⟨hpc, (z.ptr, z.cap.toNat), pv, { s with point := point, values := values }, sp', bytes, σ'', lines', rfl, rfl, hp⟩
-  · exact .inr (refused_sub (leafJob_allocs hB.list) products_callee hr h.pc hr' (stageOf_abort hx))
+  · exact .inr (refused_sub (leafJob_allocs hB.list) products_callee hr h.pc hr' (stageOf_abort hx products_dtors))
 
 end
 
