@@ -194,7 +194,7 @@ theorem Now.returned (cd : Nat) : CommitReturned cd sInput ProverAsm.Witness.Sta
     program := by
       rw [xf_eq]
       obtain ⟨c1, c2, c3⟩ := code_at H V.honest
-      refine ⟨wordAt H (by decide +kernel), ProverAsm.Bus.X64.wordAt_of_usizeAt c1, ProverAsm.Bus.X64.wordAt_of_usizeAt c2, c3, by decide, by decide, fun p hp ↦ ?_⟩
+      refine ⟨by unfold NoWrap; decide, wordAt H (by decide +kernel), ProverAsm.Bus.X64.wordAt_of_usizeAt c1, ProverAsm.Bus.X64.wordAt_of_usizeAt c2, c3, by decide, by decide, fun p hp ↦ ?_⟩
       rw [V.honest.code_length] at hp
       have hn : 0x100000 ≤ p.toNat ∧ p.toNat < 0x102000 := by
         rcases hp with hp | hp
