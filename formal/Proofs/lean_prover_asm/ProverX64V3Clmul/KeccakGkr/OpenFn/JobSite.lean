@@ -245,8 +245,8 @@ theorem job_pool (P : SiteKit K) (hp : Placed code k) (he : OEntry c) (hK : Site
   obtain ⟨cs', gs, lines', q1, q2, q3, hWM, hwk, hll⟩ := hL.waitMemL (c := c.dc) (K := K) (n := n) (Bf := Bf) hwp OF.rdi fun cl x hcl hx ↦ j.wr cl x hcl hx
   rw [OF.rdi] at p3
   have hBk : ∀ x, Bf x → ¬K.Stk c.dc x ∧ ¬c.dc.X.Shared lines st.data.dmem x := fun x hx ↦ by
-    obtain ⟨o1, -, o3, -⟩ := ours_off he hr (j.out x hx).2
-    exact ⟨fun h ↦ o3 (he.stk_ret ((hK.stk_iff he).mp h)), fun h ↦ o1 (used_shared (shared_used h))⟩
+    obtain ⟨o1, -, -, -⟩ := ours_off he hr (j.out x hx).2
+    exact ⟨ours_notStk hK he hr (j.out x hx).2, fun h ↦ o1 (used_shared (shared_used h))⟩
   have hkn : ∀ x v, knDrain K P.D.kr x v = true → reg st2.data x = v.eval c.dc st.data := fun x v hx ↦ by
     simp only [knDrain, Bool.and_eq_true, List.any_eq_true, decide_eq_true_eq] at hx
     obtain ⟨⟨r, hr', rfl, rfl⟩, y, hy, rfl⟩ := hx
@@ -290,8 +290,7 @@ theorem job_pool (P : SiteKit K) (hp : Placed code k) (he : OEntry c) (hK : Site
     refine hw.of_agree fun i hi ↦ ?_
     have hf := (hr.headInv hK he L.free).fr
     rw [show c.dc.base = c.l from rfl, Prove.add_add_ofNat]
-    have hst : K.Stk c.dc (c.l + BitVec.ofNat 64 (s.1 + i)) := hf.frame_stack (by omega)
-    have hx := he.stk_ret ((hK.stk_iff he).mp hst)
+    have hx := he.stk_ret (he.frameOk.1.frame_stack (o := s.1 + i) (by have := hK.slots s hsl; show s.1 + i < 840; omega))
     have hnS := hr.stackX _ (.inl hx)
     have hnF : ¬c.X.Fixed st.data.dmem (c.l + BitVec.ofNat 64 (s.1 + i)) := fun h ↦ hnS (Disp.shared_iff.mpr (.inl h))
     refine (hjoin hnF).trans (hWM.keep _ (fun hs ↦ ?_) (fun {o} h1 _ hp ↦ hnF (.inl ⟨hT, hT, .inl (inRange_sub hp h1)⟩)) (fun h ↦ ?_) (fun h ↦ hnS (.inl (.inl (hr.late_pool hT h)))) fun h ↦ (ours_off he hr (j.out _ h).2).2.2.1 hx)
@@ -425,10 +424,10 @@ theorem job_inlPre (he : OEntry c) (hK : SiteFit K) (L : SiteLib c S) (hr : ORun
     rw [show rspOf st1.data = c.dc.base + 8#64 from h.rsp, ProverX64V3Clmul.Runtime.inRange_iff (by rw [e1]; omega), e1] at hq
     omega
   have hnst : ∀ {x}, J x → ¬scratchRet st1.data S x := fun {x} hq hs ↦ by
-    have h1 : c.dc.base.toNat + 16 ≤ x.toNat := (hsrc hq).stack ((hK.stk_iff he).mp (hstk hs))
+    have h1 : c.dc.base.toNat + 16 ≤ x.toNat := (hsrc hq).stack (hK.stk_low he (hstk hs) (by have := hlow hs; show x.toNat < c.dc.base.toNat + 840; omega))
     have := hlow hs
     omega
-  have hst : ∀ {x}, scratchRet st1.data S x → ¬c.X.Shared lines st.data.dmem x := fun hs ↦ hr.stackX _ (.inl (he.stk_ret ((hK.stk_iff he).mp (hstk hs))))
+  have hst : ∀ {x}, scratchRet st1.data S x → ¬c.X.Shared lines st.data.dmem x := fun hs ↦ (hr.site_stk hK he (hstk hs)).1
   have hcellS : ∀ i < c.X.T, ∀ x, InRange (scratchCell (c.X.tbs i) c.X.off) scratchCellBytes x → Used c.X lines st.data.dmem x := fun i hi x hq ↦ .inr (.inr (.inl ⟨i, hi, hq⟩))
   have hcW : ∀ {x}, Num (c.X.tbs 0) x → InRange c.X.cell 8 x := fun hx ↦ by rw [hdisp.cellE]; exact hx
   have hcS : ∀ {x}, Num (c.X.tbs 0) x → c.X.Shared lines st.data.dmem x := fun hx ↦ .inr (.inl (.inr (.inr (hcW hx))))
@@ -439,9 +438,9 @@ theorem job_inlPre (he : OEntry c) (hK : SiteFit K) (L : SiteLib c S) (hr : ORun
   have hs := used_shared (hcellS i hi x hq)
   rcases hx with hx | hx | hx | hx
   · exact (hdisp.apart x (.inr (.inl (by rw [hx]; exact ProverX64V3Clmul.Mle.FillTab.inRange_self _)))).2.2.2.1 i hi hq
-  · exact hr.stackX x (.inl (he.stk_ret ((hK.stk_iff he).mp (hf.frame_stk hx)))) hs
+  · exact (hr.site_stk hK he (hf.frame_stk hx)).1 hs
   · exact (hdisp.apart x (.inl ⟨hx.1, .inl hx.2⟩)).2.2.2.1 i hi hq
-  · exact hr.stackX x (.inl (he.stk_ret ((hK.stk_iff he).mp (hf.out_stack hx).1))) hs
+  · exact (hr.site_stk hK he (hf.out_stack hx).1).1 hs
 
 /-- **The clear of `IN_TASK`** after the one thread did the job itself, to the dispatch's end. `m` is the data at the closure's entry, or where there is no task at the clear. The pool, if there is one, is as at the head. -/
 theorem job_clear (P : SiteKit K) (hp : Placed code k) (he : OEntry c) (hK : SiteFit K) (L : SiteLib c S) (hr : ORun c lines bl sp' pf' pv σc st.data) (hk : AtHeadK K k c.dc σc lines n st)
@@ -461,16 +460,16 @@ theorem job_clear (P : SiteKit K) (hp : Placed code k) (he : OEntry c) (hK : Sit
     | some v => exact absurd hx (not_isNone_of_isSome (hkm x (by rw [hy]; rfl)))
   have hBs : ∀ {x}, Bf x → ¬c.X.Shared lines st.data.dmem x ∧ ¬K.Stk c.dc x := fun hx ↦
     have o := ours_off he hr (j.out _ hx).2
-    ⟨o.1, fun h ↦ o.2.2.1 (he.stk_ret ((hK.stk_iff he).mp h))⟩
-  have hstkS : ∀ {x}, K.Stk c.dc x → ¬c.X.Shared lines st.data.dmem x := fun hx ↦ hr.stackX _ (.inl (he.stk_ret ((hK.stk_iff he).mp hx)))
+    ⟨o.1, ours_notStk hK he hr (j.out _ hx).2⟩
+  have hstkS : ∀ {x}, K.Stk c.dc x → ¬c.X.Shared lines st.data.dmem x := fun hx ↦ (hr.site_stk hK he hx).1
   have hstkR : ∀ {x}, K.Stk c.dc x → ¬RtMem σc c.X.T lines st.data.dmem x := fun {x} hx h' ↦ by
     rcases h' with h' | h' | ⟨i, hi, h'⟩
     · exact hI.stkOwn _ hx h'
     · exact not_isNone_of_isSome (hI.stkMapped _ hx) h'
     · exact hstkS hx (Disp.shared_iff.mpr (.inr ⟨i, hi, h'⟩))
-  have hfsz : K.fsz = 840 := hK.fsz
+  have hfsz := hK.fsz
   -- The call leaves the frame from `16` on alone.
-  have hfr2 : ∀ {o : Nat}, 16 ≤ o → o < 840 → s2.data.dmem.get? (c.l + BitVec.ofNat 64 o) = dm.dmem.get? (c.l + BitVec.ofNat 64 o) := fun {o} h16 ho ↦ by
+  have hfr2 : ∀ {o : Nat}, 16 ≤ o → o < K.fsz → s2.data.dmem.get? (c.l + BitVec.ofNat 64 o) = dm.dmem.get? (c.l + BitVec.ofNat 64 o) := fun {o} h16 ho ↦ by
     have hst : K.Stk c.dc (c.l + BitVec.ofNat 64 o) := hf.frame_stack (by omega)
     have hb : (c.dc.base + BitVec.ofNat 64 o).toNat = c.dc.base.toNat + o := hf.base_add (by omega)
     refine R.same _ fun hx' ↦ ?_

@@ -44,9 +44,9 @@ structure RoB [Kraken.Labels] (c : OCall) (q : BitVec 64) : Prop where
   used : ¬Used c.X c.lines c.m0.dmem q
   got : GotApart q 1
 
-/-- **The site's numbers fit the function**: its frame, its slots in it, and its vtable in the file. -/
+/-- **The site's numbers fit the function**: its frame, which may reach up to the arguments on the stack (`920` bytes) for a site whose code reads them before its end, its slots in it, and its vtable in the file. -/
 structure SiteFit [Kraken.Labels] (K : DispSite) : Prop where
-  fsz : K.fsz = 840
+  fsz : 840 ≤ K.fsz ∧ K.fsz ≤ 920
   slots : ∀ s ∈ K.slots, s.1 + s.2.1 ≤ 840
   vt : (K.vt, vtableCall, K.tramp) ∈ proveImageAll.slots
   vtN : NoWrap (addrOf K.vt) (vtableCall + 8)
@@ -131,27 +131,70 @@ theorem fixed_disp {d : DataMem} (h : c.dc.X.Fixed d q) : c.X.Fixed d q := by
   · exact .inr (.inl h)
   · exact .inr (.inr (.inl h))
 
+/-- A byte of the arguments on the stack. -/
+theorem RoB.of_arg (he : OEntry c) (h : InRange c.argP 24 q) : RoB c q := by
+  obtain ⟨h1, h2, h3, h4, h5, h6, -⟩ := he.facts.args q h
+  have hns : ¬scratchRet c.m0 c.N q := fun hs ↦ by
+    have ht := he.facts.argsTop
+    have hr := he.rsp_toNat
+    rw [he.stack_iff] at hs
+    have e : c.argP.toNat = (rspOf c.m0).toNat + 8 := NativeRustcX64.Sym.toNat_add_ofNat _ 8 (by omega)
+    rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), e] at h
+    omega
+  refine ⟨he.args_mapped h, hns, fun hw ↦ ?_, he.args_notProv h, fun hu ↦ h5 (used_shared hu), h6⟩
+  rcases hw with hw | hw | hw | hw
+  · exact hns (scratch_ret hw)
+  · exact h2 (inObjs_rs (out_rs hw))
+  · exact h3 hw
+  · exact h5 (.inl hw)
+
 theorem SiteFit.frameOk (hK : SiteFit K) (he : OEntry c) : FrameOk K c.dc := by
   have h := he.frameOk.1
   have e := hK.fsz
-  have e' : openK.fsz = 840 := rfl
-  exact ⟨h.S8, h.lo, by have := h.top; omega, by omega, h.al⟩
+  have e' := he.l_ok.2
+  have e2 : c.dc.base.toNat = c.l.toNat := rfl
+  exact ⟨h.S8, h.lo, by have := he.facts.argsTop; omega, by omega, h.al⟩
 
-theorem SiteFit.stk_iff (hK : SiteFit K) (he : OEntry c) : K.Stk c.dc q ↔ openK.Stk c.dc q := by
-  rw [(hK.frameOk he).stk_iff, he.frameOk.1.stk_iff, hK.fsz]
-  exact Iff.rfl
+/-- The site's stack below the frame's end is the function's. -/
+theorem SiteFit.stk_low (hK : SiteFit K) (he : OEntry c) (h : K.Stk c.dc q) (hq : q.toNat < c.l.toNat + 840) : openK.Stk c.dc q := by
+  rw [(hK.frameOk he).stk_iff] at h
+  rw [he.frameOk.1.stk_iff]
+  exact ⟨h.1, hq⟩
+
+/-- **The site's stack** is the call's, or its arguments. -/
+theorem SiteFit.stk_ret (hK : SiteFit K) (he : OEntry c) (h : K.Stk c.dc q) : scratchRet c.m0 c.N q ∨ InRange c.argP 24 q := by
+  have hf := hK.fsz
+  have ht := he.facts.argsTop
+  have hr := he.rsp_toNat
+  have hl := he.l_ok.2
+  have e : c.argP.toNat = (rspOf c.m0).toNat + 8 := NativeRustcX64.Sym.toNat_add_ofNat _ 8 (by omega)
+  rw [(hK.frameOk he).stk_iff, show c.dc.lo = c.lo from rfl, show c.dc.base.toNat = c.l.toNat from rfl] at h
+  rw [he.stack_iff, ProverX64V3Clmul.Runtime.inRange_iff (by omega), e]
+  omega
+
+/-- **No byte of the site's stack** is one of the dispatches' shared bytes, or one that the runtime could hand out. -/
+theorem ORun.site_stk (h : ORun c lines bl sp' pf' pv σc d) (hK : SiteFit K) (he : OEntry c) (hq : K.Stk c.dc q) : ¬c.X.Shared lines d.dmem q ∧ ¬Born σc d.dmem q :=
+  (hK.stk_ret he hq).elim (fun hs ↦ ⟨h.stackX q (.inl hs), h.fix_off he (.inl hs)⟩) fun hs ↦ ⟨h.argsX q hs, fun hb ↦ he.args_notProv hs (h.born hb)⟩
+
+/-- A byte of the site's stack is data memory, and none of a GOT slot. -/
+theorem ORun.site_stkMap (h : ORun c lines bl sp' pf' pv σc d) (hK : SiteFit K) (he : OEntry c) (hq : K.Stk c.dc q) : (d.dmem.get? q).isSome :=
+  Option.isSome_iff_ne_none.mpr fun e ↦ (h.site_stk hK he hq).2 (.inr (by rw [e]; rfl))
 
 theorem SiteFit.vtRo (hK : SiteFit K) (he : OEntry c) (hf : ImgFree c) (hq : InRange (addrOf K.vt + BitVec.ofNat 64 vtableCall) 8 q) : RoB c q :=
   .of_img he hf ⟨(addrOf K.vt + BitVec.ofNat 64 vtableCall, 8), List.mem_append_left _ (List.mem_append_right _ (List.mem_append_left _ (List.mem_map.mpr ⟨_, hK.vt, rfl⟩))), hq⟩
 
+/-- The vtable's slot is none of the site's stack. -/
+theorem SiteFit.vt_stk (hK : SiteFit K) (he : OEntry c) (hq : InRange (addrOf K.vt + BitVec.ofNat 64 vtableCall) 8 q) : ¬K.Stk c.dc q := fun hs ↦ by
+  have hr : InRegions proveImageAll.fixed q := ⟨(addrOf K.vt + BitVec.ofNat 64 vtableCall, 8), List.mem_append_left _ (List.mem_append_right _ (List.mem_append_left _ (List.mem_map.mpr ⟨_, hK.vt, rfl⟩))), hq⟩
+  exact (hK.stk_ret he hs).elim (he.image.2 q hr).2.2.1 fun h ↦ (he.facts.args q h).2.2.2.2.2.2 hr
+
 /-- **The kit's context at the head of a site**, from the run. -/
 theorem ORun.headInv (hK : SiteFit K) (he : OEntry c) (hf : ImgFree c) (h : ORun c lines bl sp' pf' pv σc d) : HeadInv K c.dc σc lines d := by
   have hdisp := h.disp
-  have hst : ∀ {q}, K.Stk c.dc q → scratchRet c.m0 c.N q := fun hq ↦ he.stk_ret ((hK.stk_iff he).mp hq)
   have hvt := fun i (hi : i < 8) ↦ hK.vtRo he hf (inRange_of_lt (addrOf K.vt + BitVec.ofNat 64 vtableCall) hi)
-  refine ⟨hK.frameOk he, fun q hq ↦ h.stackMapped he (hst hq), fun q hq hs ↦ h.stackX q (.inl (hst hq)) (used_shared (shared_used hs)), fun q hq ho ↦ h.fix_off he (.inl (hst hq)) (.inl ho),
-    fun l hl i hi hq ↦ (h.got_off he hl hi).1 (hst hq), h.frame.rtAt, hdisp.pub, hdisp.pool, hdisp.tls, fun q hs ↦ hdisp.own q (used_shared (shared_used hs)), fun q hs ↦ hdisp.mapped q (used_shared (shared_used hs)),
-    fun i hi q hq hx ↦ hdisp.linesApart i hi q hq (fixed_disp hx), ⟨?_, fun i hi ↦ ⟨fun hs ↦ (hvt i hi).stk (hst hs), fun hs ↦ (h.ro_get he (hvt i hi)).2.2 (shared_used hs)⟩⟩⟩
+  refine ⟨hK.frameOk he, fun q hq ↦ h.site_stkMap hK he hq, fun q hq hs ↦ (h.site_stk hK he hq).1 (used_shared (shared_used hs)), fun q hq ho ↦ (h.site_stk hK he hq).2 (.inl ho),
+    fun l hl i hi hq ↦ (hK.stk_ret he hq).elim (h.got_off he hl hi).1 fun hs ↦ (he.facts.args _ hs).2.2.2.2.2.1 l hl i hi (ProverX64V3Clmul.Mle.FillTab.inRange_self _), h.frame.rtAt, hdisp.pub, hdisp.pool, hdisp.tls, fun q hs ↦ hdisp.own q (used_shared (shared_used hs)), fun q hs ↦ hdisp.mapped q (used_shared (shared_used hs)),
+    fun i hi q hq hx ↦ hdisp.linesApart i hi q hq (fixed_disp hx), ⟨?_, fun i hi ↦ ⟨fun hs ↦ hK.vt_stk he (inRange_of_lt _ hi) hs, fun hs ↦ (h.ro_get he (hvt i hi)).2.2 (shared_used hs)⟩⟩⟩
   have hw := he.image.1.slot _ hK.vt
   exact ⟨hw.of_agree fun i hi ↦ (h.ro_get he (hvt i hi)).1, hK.vtN⟩
 
@@ -161,7 +204,7 @@ theorem ORun.openPre (hK : SiteFit K) (he : OEntry c) (hf : ImgFree c) (h : ORun
   have hthere := h.there he hT
   have hfr := hK.frameOk he
   have hfs := hK.fsz
-  have hst : ∀ {q}, K.Stk c.dc q → ¬c.X.Shared lines d.dmem q := fun hq ↦ h.stackX _ (.inl (he.stk_ret ((hK.stk_iff he).mp hq)))
+  have hst : ∀ {q}, K.Stk c.dc q → ¬c.X.Shared lines d.dmem q := fun hq ↦ (h.site_stk hK he hq).1
   have hscr : ∀ q, scratchRet d (c.dc.S + 8) q → K.Stk c.dc q := fun q hq ↦ by
     have hq := (head_scratchRet hfr hr).mp hq
     have hlo := hfr.lo
@@ -184,7 +227,7 @@ theorem ORun.openPre (hK : SiteFit K) (he : OEntry c) (hf : ImgFree c) (h : ORun
   refine ⟨hthere.entryOk hrt hdisp (fun q hq ↦ hst (hscr q hq)) fun q hq ↦ ?_, fun q hq hl ↦ (h.ro_get he (hK.vtRo he hf hq)).2.2 (.inl (.inl (hlateW hl))), fun q hq ↦ ?_, fun i hi q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_⟩
   · have r := hK.vtRo he hf hq
     obtain ⟨a1, a2, a3⟩ := h.ro_get he r
-    refine ⟨by rw [a1]; exact r.map, a2, fun hs ↦ r.stk (he.stk_ret ((hK.stk_iff he).mp (hscr q hs))), fun ⟨r, hr', hin⟩ ↦ a3 ?_⟩
+    refine ⟨by rw [a1]; exact r.map, a2, fun hs ↦ hK.vt_stk he hq (hscr q hs), fun ⟨r, hr', hin⟩ ↦ a3 ?_⟩
     obtain ⟨i, hi, hr'⟩ := List.mem_flatMap.1 hr'
     have hi := List.mem_range.1 hi
     rcases List.mem_cons.1 hr' with rfl | hr'
@@ -253,6 +296,10 @@ theorem ours_off (he : OEntry c) (h : ORun c lines bl sp' pf' pv σc d) (hq : Ou
   hq.elim (fun hq ↦ ⟨h.stackX q (.inr (.inr (.inr (out_rs hq)))), h.fix_off he (.inr (.inr (out_rs hq))), (he.rsOff q (out_rs hq)).1, (he.rsOff q (out_rs hq)).2.2.2.2.2⟩)
     fun ⟨b, hb, hq⟩ ↦ ⟨(h.blOff b hb q hq).1, h.live_off (h.blocks b hb).1 hq, (h.block_off he hb hq).1, gotApart_one (h.frame.rtAt.2.2.2.1 b (h.blocks b hb).1) hq⟩
 
+/-- It is none of a site's stack. -/
+theorem ours_notStk (hK : SiteFit K) (he : OEntry c) (h : ORun c lines bl sp' pf' pv σc d) (hq : Ours c bl q) : ¬K.Stk c.dc q := fun hs ↦
+  (hK.stk_ret he hs).elim (ours_off he h hq).2.2.1 fun ha ↦ hq.elim (fun hq ↦ (he.facts.args q ha).2.1 (inObjs_rs (out_rs hq))) fun ⟨b, hb, hq⟩ ↦ he.args_notProv ha ((h.blocks b hb).2.2 q hq)
+
 /-- It is none that the call only reads. -/
 theorem RoB.not_ours (h : ORun c lines bl sp' pf' pv σc d) (hr : RoB c q) : ¬Ours c bl q := fun hq ↦ hq.elim
   (fun hq ↦ hr.wr (.inr (.inl hq))) fun ⟨b, hb, hq⟩ ↦ hr.prov ((h.blocks b hb).2.2 q hq)
@@ -299,13 +346,13 @@ theorem site_ro (hK : SiteFit K) (he : OEntry c) (h : ORun c lines bl sp' pf' pv
   exact ⟨h3, h2, hm, hq.got, off_disp h h3 h2 hm o1 o2 o3, fun hs ↦ absurd (he.stk_ret hs) hq.stk⟩
 
 /-- **What the publication leaves of the job's memory.** -/
-theorem SiteByte.pub (hK : SiteFit K) {sl : List (Nat × Nat × DVal)} {d' : DataMem} (hk : PubKeep K c.dc sl d d') (hq : SiteByte K c lines σc d q) : d'.get? q = d.dmem.get? q := by
-  by_cases hin : InRange c.l 840 q
-  · exact hk.frame q (fun h ↦ hq.disp (.inl h)) (by rw [hK.fsz]; exact hin)
+theorem SiteByte.pub (_ : SiteFit K) {sl : List (Nat × Nat × DVal)} {d' : DataMem} (hk : PubKeep K c.dc sl d d') (hq : SiteByte K c lines σc d q) : d'.get? q = d.dmem.get? q := by
+  by_cases hin : InRange c.l K.fsz q
+  · exact hk.frame q (fun h ↦ hq.disp (.inl h)) hin
   · refine hk.same q fun h ↦ hq.disp (.inl ?_)
     rcases h with h | h | h | h
     · exact .inl h
-    · exact absurd (by rw [hK.fsz] at h; exact h) hin
+    · exact absurd h hin
     · exact .inr (.inr (.inr (.inl h)))
     · exact .inr (.inr (.inr (.inr h)))
 
@@ -324,13 +371,12 @@ theorem SiteByte.off (hK : SiteFit K) (he : OEntry c) (h : ORun c lines bl sp' p
   refine ⟨fun hs ↦ ?_, f2, f1, hq.own, hq.got, fun i hi hs ↦ hq.used (hs.elim (fun hs ↦ .inr (.inr (.inl ⟨i, hi, hs⟩))) fun hs ↦ .inl (.inr (.inr ⟨i, hi, hs⟩)))⟩
   have hs : scratch m (Sd + drainFrame) q := hs
   have hsR : scratchRet m (Sd + drainFrame) q := by unfold scratch at hs; unfold scratchRet; unfold InRange at hs ⊢; omega
-  have h1 := hq.stack ((hK.stk_iff he).mp (OF.scr q hsR))
-  have h1 : c.dc.base.toNat + 16 ≤ q.toNat := h1
   have h8 : (c.dc.base + 8#64).toNat = c.dc.base.toNat + 8 := NativeRustcX64.Sym.toNat_add_ofNat _ _ (by omega)
   have e1 : (c.dc.base + 8#64 - BitVec.ofNat 64 (Sd + drainFrame)).toNat = c.dc.base.toNat + 8 - (Sd + drainFrame) := by
     rw [NativeRustcX64.Sym.toNat_sub_of_le _ _ (by rw [BitVec.toNat_ofNat, h8]; omega), h8, BitVec.toNat_ofNat]; omega
   unfold scratch at hs
   rw [hrsp, ProverX64V3Clmul.Runtime.inRange_iff (by rw [e1]; omega), e1] at hs
+  have h1 : c.dc.base.toNat + 16 ≤ q.toNat := hq.stack (hK.stk_low he (OF.scr q hsR) (by show q.toNat < c.dc.base.toNat + 840; omega))
   omega
 
 /-- **The bytes that the claims write** are none that the pool's code reads. -/

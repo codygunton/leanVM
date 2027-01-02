@@ -24,7 +24,8 @@ open NativeRustcX64.Sym ProverAsm.Runtime
 @[expose] public section
 
 /-- **A site's window and wait**: `cert` the window's certificate, `opn` the store that opens the dispatch, `fuel` for the checker's runs, `pR` the
-register that holds the pool, `keep` the callee-saved registers that the site reads after the wait, `len` the wait's directives from `drain`'s return on and `over` the one among them where the wait is over. -/
+register that holds the pool, `keep` the callee-saved registers that the site reads after the wait, `len` the wait's directives from `drain`'s return on and `over` the one among them where the wait is over;
+`kn` the callee-saved registers that hold a number at `drain`'s call which the wait uses, as the bit that closes `Pool::entry`. -/
 structure SiteCert where
   cert : Open.Cert
   opn : Nat
@@ -33,6 +34,20 @@ structure SiteCert where
   keep : List Reg64
   len : Nat
   over : Nat
+  kn : List (Reg64 × Nat) := []
+
+/-- Comparing registers decides their equality. -/
+theorem reg_of_beq {a b : Reg64} (h : (a == b) = true) : a = b := by
+  cases a <;> cases b <;> first | rfl | exact absurd h (by decide)
+
+theorem mem_of_lookup {l : List (Reg64 × Nat)} {r : Reg64} {n : Nat} (h : l.lookup r = some n) : (r, n) ∈ l := by
+  induction l with
+  | nil => cases h
+  | cons x l ih =>
+    rw [List.lookup_cons] at h
+    split at h
+    · next e => rw [reg_of_beq e, ← Option.some.inj h]; exact List.mem_cons_self
+    · exact List.mem_cons_of_mem _ (ih h)
 
 namespace SiteCert
 variable (C : SiteCert) (code : List Directive)
@@ -48,7 +63,7 @@ def fin : Open.Vals := Open.finalsOf C.cert code C.fuel [] (C.head code)
 
 /-- The wait's directives, and the checker's states there. -/
 def waitCode : List Directive := (code.drop C.ret).take C.len
-def table : List (Nat × Quiet.AS) := Quiet.table C.pR [] (C.waitCode code) C.over (Quiet.start [])
+def table : List (Nat × Quiet.AS) := Quiet.table C.pR [] (C.waitCode code) C.over (Quiet.start C.kn)
 
 /-- What the code after the wait uses, as at the call. -/
 def waitRegs : List (Reg64 × Quiet.AV) := (.rsp, .ini .rsp 0) :: (C.pR :: C.keep).map fun r ↦ (r, .ini r 0)
@@ -61,9 +76,10 @@ structure Ok : Prop where
   pool : (C.fin code).regs.lookup C.pR = some (.var 1)
   callee : ∀ r ∈ C.pR :: C.keep, r ∈ Open.callee
   kept : (C.keep.all fun r ↦ decide ((C.fin code).regs.lookup r = some (.var (20 + r.idx)))) = true
-  wait : Quiet.check C.pR [] (C.waitCode code) C.over (Quiet.start []) = true
+  wait : Quiet.check C.pR [] (C.waitCode code) C.over (Quiet.start C.kn) = true
   regs : (C.table code).all (fun x ↦ decide (x.1 ≤ C.over) && (decide (x.1 ≠ C.over) || (decide (x.2.ph = .waited) &&
     C.waitRegs.all fun y ↦ decide (Quiet.getR x.2.regs y.1 = some y.2)))) = true
+  known : (C.kn.all fun x ↦ Open.callee.any (· == x.1) && decide ((C.fin code).regs.lookup x.1 = some (.lit x.2))) = true := by rfl
   last : 0 < C.over ∧ Quiet.isInstr (C.waitCode code)[C.over - 1]? = true
 
 /-- The site at the opening `o`, for the window's check, `Sd` bytes of stack for the claims. -/
@@ -117,10 +133,10 @@ theorem noSlot {q : BitVec 64} : ¬ (C.wait p m).Slot q := fun ⟨_, ho, _⟩ �
 /-- **The site meets `QuietWait`**: its call entered at `m` with the pool in `pR`; `J` its states before the call. -/
 theorem quiet (hC : C.Ok code) (hp : Placed code k) {J : MachineState → Prop}
     (hJ : ∀ st₀, J st₀ → st₀.pc = Kraken.label! drainLabel → rspOf st₀.data = rspOf m → reg st₀.data .rdi = p →
-      ∀ g, calleeSaved g = true → st₀.data.regs.get64 g = m.regs.get64 g) (hK : (C.wait p m).Ok) (hret : retOf m = Host.addrOf (k + C.ret)) :
+      ∀ g, calleeSaved g = true → st₀.data.regs.get64 g = m.regs.get64 g) (hK : (C.wait p m).Ok) (hret : retOf m = Host.addrOf (k + C.ret))
+    (hkn : ∀ x ∈ C.kn, m.regs.get64 x.1 = BitVec.ofNat 64 x.2) :
     QuietWait Host.exe p (C.wait p m).Slot m J (Host.addrOf (k + C.ret + C.over)) (Quiet.Inv (C.wait p m) (k + C.ret) (C.table code)) := by
-  refine Quiet.quietWait_of (K := C.wait p m) (o := C.over) (kn := []) (Quiet.Frag.of_placed hp C.ret C.len) hK hJ (fun r n h ↦ ?_) hret hC.wait
-  cases h
+  exact Quiet.quietWait_of (K := C.wait p m) (o := C.over) (kn := C.kn) (Quiet.Frag.of_placed hp C.ret C.len) hK hJ (fun r n h ↦ hkn (r, n) (mem_of_lookup h)) hret hC.wait
 
 /-- **When the wait is over**, RSP, the pool's register and the kept ones are as the call left them. -/
 theorem out (hC : C.Ok code) (hp : Placed code k) {st : MachineState} (h : Quiet.Inv (C.wait p m) (k + C.ret) (C.table code) st)
@@ -158,6 +174,14 @@ theorem view_regs (hC : C.Ok code) (thr : Nat → BitVec 64) : reg (C.view code 
     unfold Open.Ctx.regV
     rw [of_decide_eq_true (List.all_eq_true.mp hC.kept r hr)]
     cases r <;> rfl
+
+/-- The registers that hold a number at `drain`'s call. -/
+theorem view_known (hC : C.Ok code) (thr : Nat → BitVec 64) : ∀ x ∈ C.kn, (C.view code k c Sd thr o.data).regs.get64 x.1 = BitVec.ofNat 64 x.2 := fun x hx ↦ by
+  have h := Bool.and_eq_true_iff.mp (List.all_eq_true.mp hC.known x hx)
+  refine ((Open.viewRegs_get (K := C.ctx c Sd thr o.data) (fin := C.fin code) o.data.regs).2.2 x.1 (by obtain ⟨y, hy, e⟩ := List.any_eq_true.mp h.1; exact reg_of_beq e ▸ hy)).trans ?_
+  unfold Open.Ctx.regV
+  rw [of_decide_eq_true h.2]
+  rfl
 
 /-- **The lock, to the store that opens the dispatch**, with the registers `kr` that its walk leaves alone (`open_step` with registers). -/
 theorem open_stepK {rs : List (Reg64 × Sym)} {H : HeadCode code K rs} (hp : Placed code k) {sh : MachineState} (hh : AtHeadK K k c σc lines n sh)
@@ -281,7 +305,7 @@ theorem dispatchAt {Stp : MachineState → Prop} (hStp : StopsOk Stp) (hI : Head
       rw [hdi]
       exact quiet hC hp (Open.saved_of (K := KO.seen (C.fin code) (Host.addrOf (k + C.ret)) o.data) (by
         show (reg (C.view code k c Sd σc.thr o.data) .rdi).toNat % 128 = 0
-        rw [hdi]; exact hal) hvr.1 hvr.2.1) hKok hret
+        rw [hdi]; exact hal) hvr.1 hvr.2.1) hKok hret (view_known hC σc.thr)
     stops := hStp
     slots := fun _ _ q hq ↦ hq.elim (fun h ↦ (noSlot h).elim) False.elim
     pool := fun stk mem ↦ OF.bar _ (fun _ ↦ noSlot) Stp stk mem }
