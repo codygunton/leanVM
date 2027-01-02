@@ -119,6 +119,19 @@ section
 variable [Host] {x : Fx} {k : Nat} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState} {S : SState} {v : Vw} {ob gp lp qb tp : BitVec 64} {gc tc l K : Nat}
   {ts : List (BitVec 64 × List UInt8)} {G : Nat → Nat} {d : MachineData}
 
+omit [Host] in
+theorem blks_kn {K' : Nat} {G' : Nat → Nat} : blks (osT v ob gp gc lp (v.kn qb K G) tp tc ts) = blks (osT v ob gp gc lp (v.kn qb K' G') tp tc ts) := by
+  simp [osT, osR, blks, Vw.kn, Obj.nums]
+
+/-- **A walk's leaf at the cut `B`** where the known nodes' block holds other numbers. -/
+theorem HAt.toK {B : Cut2} {P' : (Nat → BitVec 64) → MachineData → Prop} {K' : Nat} {G' : Nat → Nat} (h : HAt x k A (blks (osT v ob gp gc lp (v.kn qb K G) tp tc ts)) P g st) (hx : Ok x)
+    (hG : Good x k B (blks (osT v ob gp gc lp (v.kn qb K' G') tp tc ts)) P') {F : Nat} (hF : x.F = F) {cs : List (SBool × Bool)} (hl : (⟨cs, S, .at B.i⟩ : Leaf).Holds (A.envAt k g st.data) k st1) {σ : List (Nat × Sym)}
+    {lim : List (Nat × Nat × Nat)} (hok : edgeC F σ A B S lim = true)
+    (hP : Same x (blks (osT v ob gp gc lp (v.kn qb K G) tp tc ts)) st.data.dmem st1.data.dmem (InLim (A.envAt k g st.data) lim) → P' (gOf σ (A.envAt k g st.data)) st1.data) :
+    HAt x k B (blks (osT v ob gp gc lp (v.kn qb K' G') tp tc ts)) P' (gOf σ (A.envAt k g st.data)) st1 := by
+  rw [← blks_kn (K := K) (G := G)] at hG ⊢
+  exact h.to hx hG hF hl hok fun _ hs ↦ hP hs
+
 /-- **A number that a leaf read**, `o` numbers into a region. -/
 theorem readO {n r sz i o : Nat} {b p : BitVec 64} (hb : (A.regions g)[r]? = some (b, sz)) (hj : b = at8 p i) (h : Has n G p st.data) (hin : i + o < n) :
     (Sym.load r (8 * o) 8).eval (A.envAt k g st.data) = BitVec.ofNat 64 (G (i + o)) := by
@@ -152,7 +165,7 @@ variable (hv : Ok' x v)
 include hv
 
 theorem F817.good (h2 : 2 ≤ K) : Good x k c817 (blks Os) (FD v ob gp gc lp qb tp tc ts l K Os) := fun g _ h hp ↦
-  ⟨h.toGh.regs hv hp trivial ⟨by show Bl _ (g 38) 16; rw [h.g38, at8_zero qb]; exact kn_bl h.blk kn_mem (n := 2) h2 (by decide), trivial⟩ trivial .nil trivial, aliasOk ⟨alias0 rfl, trivial⟩⟩
+  ⟨h.toGh.regs hv hp trivial ⟨by show Bl _ (g 38) 16; rw [h.g38]; have := kn_bl (i := 0) h.blk kn_mem (n := 2) h2 (by decide); rwa [← at8_zero] at this, trivial⟩ trivial .nil trivial, aliasOk ⟨alias0 rfl, trivial⟩⟩
 
 theorem F834.good {j : Nat} : Good x k c834 (blks Os) (F834 v ob gp gc lp qb tp tc ts l K Os j) := fun g _ h hp ↦
   ⟨h.toGh.regs hv hp trivial ⟨by show Bl _ (g 70) 16; rw [h.g70]; exact kn_bl h.blk kn_mem (n := 2) (by have := h.lt; omega) (by decide), trivial⟩ trivial .nil trivial,
