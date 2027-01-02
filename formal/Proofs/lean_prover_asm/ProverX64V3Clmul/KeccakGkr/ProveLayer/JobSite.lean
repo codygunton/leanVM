@@ -613,7 +613,7 @@ theorem apart_mem2 {l : List Region} (h : l.Pairwise fun a b ↦ Apart a.1 a.2 b
   · exact (hp j i hj hi hij).symm
 
 /-- **The run goes on after the dispatch**, and holds the slots' blocks too. The blocks of one slot have positive sizes, no two of them the same. -/
-theorem JobEnd.run (he : LEntry c) (hK : SiteFit K) (hf : ImgFree c) (hr : LRun c lines bl sp' pf' pv σc d0) (hrsp : rspOf d0 = c.l + 16#64) (hdf : d0.df = false) (hBf : ∀ q, Bf q → Ours c bl q)
+theorem JobEnd.run (he : LEntry c) (hK : SiteFit K) (hf : ImgFree c) (hr : LRun c lines bl sp' pf' pv σc d0) (hrsp : rspOf d0 = c.l + 16#64) (hdf : d0.df = false) (hbp : reg st1.data .rbp = reg d0 .rbp) (hBf : ∀ q, Bf q → Ours c bl q)
     (hsz : ∀ w < c.X.T, (∀ b ∈ W.slots.H w st1.data.dmem, 0 < b.2) ∧ List.Pairwise (fun a b ↦ a.2 ≠ b.2) (W.slots.H w st1.data.dmem)) (E : JobEnd K k c W Bf Q n σc lines d0 σ' lines' cs st1) :
     LRun c lines' (slotsB W c.X.T st1.data.dmem ++ bl) sp' pf' pv σ' st1.data ∧
       LSt c.dc 16 (KeepBut c σc d0.dmem (LineB c lines) fun q ↦ c.X.W lines d0.dmem q ∨ Bf q) (siteDr K) d0 σ' st1.data := by
@@ -623,7 +623,7 @@ theorem JobEnd.run (he : LEntry c) (hK : SiteFit K) (hf : ImgFree c) (hr : LRun 
   have hnotIn : ∀ {a b : Region} {x : BitVec 64}, a ∈ σ'.live → b ∈ σ'.live → a ≠ b → InRange a.1 a.2 x → ¬InRange b.1 b.2 x := fun {a b x} ha hb hne h1 h2 ↦
     ProverX64V3Clmul.Runtime.not_inRange_of_apart (hap b hb a ha (Ne.symm hne)) (hLA.2.2 b hb).2.1 (hLA.2.2 a ha).2.1 h1 h2
   have hRB : ∀ {x}, RtMem σc c.X.T lines d0.dmem x → Born σc d0.dmem x ∨ LineB c lines x := fun hx ↦ hx.elim (fun h ↦ .inl (.inl h)) fun hx ↦ hx.elim (fun h ↦ .inl (.inr h)) .inr
-  refine hr.siteO (nb := slotsB W c.X.T st1.data.dmem) hK he hf hrsp hdf E.site hBf E.keep
+  refine hr.siteO (nb := slotsB W c.X.T st1.data.dmem) hK he hf hrsp hdf hbp E.site hBf E.keep
     (fun b hb ↦ or_iff_not_imp_left.mpr fun hn x hx ↦ hRB (E.born b hb hn x hx)) (fun b hb ↦ ?_) (List.pairwise_flatMap.mpr ⟨fun w hw ↦ ?_, List.pairwise_lt_range.imp_of_mem fun {w w'} hw hw' hlt a ha b hb ↦ ?_⟩)
   · obtain ⟨w, hw, hb⟩ := List.mem_flatMap.mp hb
     have hw := List.mem_range.mp hw
