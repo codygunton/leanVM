@@ -23,7 +23,7 @@ The flags: RDX's bit 0 at the head (the run kept, `kp`), DL at a segment (the id
 namespace ProverAsm.Bus.X64.Fams
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Bus.X64.Products.Closure
 open ProverAsm.Bus.X64.FoldWindow (gOf_keep gOf_lookup add_toNat Ahead next_none next_in next_gap ahead_in
@@ -118,6 +118,7 @@ end
 @[expose] public section
 variable [Host] {rt : Runtime} {S pairs rows : Nat} {identity identityPairs : List (Nat × Nat)} {values : Array E} {r : E}
   {eq : SplitEq} {dst : BitVec 64} {index : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S (outs pairs rows identity values r identityPairs eq dst index m0) m0)]
 
 /-- The run read (`rr`): the row `pos` (ghost 40), run `κ` at R13 (ghost 42, region 17), RDI past
 it, the next head to keep it (SIL, ghost 48). -/
@@ -231,7 +232,7 @@ theorem h_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity val
     (hS : 3840 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) h
       (FoldP pairs rows identity values r identityPairs eq dst index S m0 (HQ values r identity index m0)) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', g' 40 = g 40 ∧ (
+    Eventually C.tr (fun st' => ∃ g', g' 40 = g 40 ∧ (
       At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) rr
         (FoldP pairs rows identity values r identityPairs eq dst index S m0
           (fun g d => RQ identity index m0 g ∧ WQ values r identity index g d)) g' st' ∨
@@ -283,7 +284,7 @@ theorem h_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity val
         exact next_none hah h1
       · intro h; rw [e51, e33] at h; exact absurd h (Nat.lt_irrefl _)
   have hs := hpre.2.2.2.2.1
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wH ⟨trivial, trivial, trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hA.p.1) (cuts := cuts) (jt := jumpTargets) wH ⟨trivial, trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
     fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- kept, none left
@@ -388,7 +389,7 @@ theorem rr_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity va
     (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) rr
       (FoldP pairs rows identity values r identityPairs eq dst index S m0
         (fun g d => RQ identity index m0 g ∧ WQ values r identity index g d)) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', g' 40 = g 40 ∧
+    Eventually C.tr (fun st' => ∃ g', g' 40 = g 40 ∧
       At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) sg
         (FoldP pairs rows identity values r identityPairs eq dst index S m0
           (fun g d => GQ identity index m0 g ∧ WQ values r identity index g d)) g' st') st := by
@@ -412,7 +413,7 @@ theorem rr_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity va
       WQ values r identity index (gOf σ env) st'.data := fun {σ Sy st'} hm hok h22 h40 => by
     have := wq_keep (k := k) hpre hS (A := rr) rfl hA.wf hf hB.g22 hm hok h22 hst
     rw [WQ, gOf_keep h40]; exact this
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wRr ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hA.p.1) (cuts := cuts) (jt := jumpTargets) wRr ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the run holds the row: its rows to its end, or the rows' end
     have hin : identity[κ].1 ≤ (g 40).toNat := by
@@ -496,7 +497,7 @@ theorem nx_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity va
     (hA : At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) nx
       (FoldP pairs rows identity values r identityPairs eq dst index S m0
         (fun g d => NQ identity index m0 g ∧ WQ values r identity index g d)) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', g' 40 = g 40 ∧ (
+    Eventually C.tr (fun st' => ∃ g', g' 40 = g 40 ∧ (
       At2 k m0 48 (Out S m0) (Hw pairs rows identity values r identityPairs eq dst index m0) ms
         (fun g d => Bs S (outs pairs rows identity values r identityPairs eq dst index m0) m0 g d ∧
           TQ pairs rows index m0 g ∧ MQ values r identity index g d) g' st' ∨
@@ -509,7 +510,7 @@ theorem nx_step (hp : Placed code k) (hpre : FamsPre rt S pairs rows identity va
   have wq := fun {Sy : SState} {st' : MachineState} {B : Cut2} (hm : Match env Sy st'.data)
       (hok : edgeOk2 [] nx B 17 Sy limF = true) =>
     wq_keep (k := k) hpre hS (A := nx) rfl hA.wf hf hB.g22 hm hok rfl hst
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTargets) wNx ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkWr hp hA (wr_at hS hA.fixed hA.p.1) (cuts := cuts) (jt := jumpTargets) wNx ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · have hge : (g 33).toNat ≤ (g 40).toNat := by
       have := hc.1
