@@ -99,7 +99,7 @@ theorem v_x (R : Rn tr rt k A D nB N c m S) (hst : c.start ≤ h) (hh : h < c.st
     · show BinOp.apply .add .W64 (g 93) (BitVec.ofNat 64 (2 ^ 64 - 160)) = _
       rw [show g 93 = ent A (1024 * h + d + 64 * b) + BitVec.ofNat 64 160 from hq 93 (by decide), add64, show 1024 * h + (d + 64 * b + 8 * 0) = 1024 * h + d + 64 * b by omega]
       bv_omega
-  have h42' : gOf σB9174 (c91.envAt k g st.data) 42 = locP m := g42 hA
+  have h42' : gOf σB9174 (c91.envAt k g st.data) 42 = locP m := by have h := g42 hA; exact h
   exact .done _ ⟨_, stepS (M := M74 m D h i d b 0) R.h (con_ok R.h) hA hA.p.1 (wsA := Part.ws P0) ⟨rfl, rfl, rfl, rfl⟩ (Lay.cutL_shape ..) hm hpc eB9174 (own_at R.h R.hS hT).1 (by simp)
     (own_ex (T := T74 0) R (parts74 h42' (by decide) hQ'.2.2.2.2.1) (wr8 (x := d + 64 * b + 8 * 0) R hst hh h42' (by omega) hQ'.2.2.2.2.2))
     (al74 (env := c74.envAt k (gOf σB9174 (c91.envAt k g st.data)) st'.data) hQ' (h42'.trans (BitVec.add_zero _).symm) rfl rfl) (fun _ hq ↦ by cases hq) hQ'
@@ -135,7 +135,9 @@ theorem x_next (R : Rn tr rt k A D nB (Nx A D i) c m S) (hst : c.start ≤ h) (h
     show byteOf (BinOp.apply .xor .W64 ((c74.envAt k g st.data).load 15 (8 * (x / 8)) 8) ((c74.envAt k g st.data).load 14 (8 * (x / 8)) 8)) (x % 8) = _
     rw [xor64, byteOf_xor, byte_load _ _ _ (Nat.mod_lt _ (by decide)),
       Arr.load (env := c74.envAt k g st.data) hA.p.2 (r := 14) (p := 3504 + 192 * u) (x := 8 * u + x / 24) (l := x / 8 % 3) h129 (by omega) (by omega) (by omega) (by omega)]
-    rw [newXor, show 1024 * h + (d + 64 * b + 8 * u) + x / 24 = 1024 * h + (d + 64 * b + (8 * u + x / 24)) by omega, val_in hr hsg.win hsg.dvd hsg.lt (by omega), byte_toBytes _ (Nat.mod_lt _ (by decide)),
+    show _ = (st.data.dmem.get? (A.base + BitVec.ofNat 64 (24 * (1024 * h + (d + 64 * b + 8 * u) + x / 24) + x % 24))).getD 0 ^^^
+      ((rg D i).val (1024 * h + (d + 64 * b + 8 * u) + x / 24)).toBytes.getD (x % 24) 0
+    rw [show 1024 * h + (d + 64 * b + 8 * u) + x / 24 = 1024 * h + (d + 64 * b + (8 * u + x / 24)) by omega, val_in hr hsg.win hsg.dvd hsg.lt (by omega), byte_toBytes _ (Nat.mod_lt _ (by decide)),
       show x % 24 / 8 = x / 8 % 3 by omega, show x % 24 % 8 = x % 8 by omega]
     refine congrArg₂ (· ^^^ ·) (congrArg (fun q ↦ (st.data.dmem.get? q).getD 0) ?_) rfl
     show g 128 + _ = _
@@ -148,13 +150,13 @@ theorem x_next (R : Rn tr rt k A D nB (Nx A D i) c m S) (hst : c.start ≤ h) (h
   refine walkL R.hl R.hp R.h (con_ok R.h) hs hA hA.p.1 (by simp) (own_ex R hT hw) wc74 ⟨trivial, trivial, trivial⟩ ⟨fun st' ⟨hm, hcd, hpc⟩ ↦ ?_, fun st' ⟨hm, hcd, hpc⟩ ↦ ?_, trivial⟩
   · have h0 := of_decide_eq_true (c0.symm.trans hcd.1)
     have hu' : 8 * (u + 1) < segN (rg D i) b := by omega
-    have h42' : gOf σB7474 (c74.envAt k g st.data) 42 = locP m := g42 hA
+    have h42' : gOf σB7474 (c74.envAt k g st.data) 42 = locP m := by have h := g42 hA; exact h
     have hQ' : Q74 A D m h i d b (u + 1) (gOf σB7474 (c74.envAt k g st.data)) := by
       refine ⟨⟨⟨⟨hq.keep (env := c74.envAt k g st.data) (by decide), hsg⟩, hb⟩, h125, h130, h131⟩, hu', n2.1.trans (by congr 1; omega), h127, ?_, ?_⟩
       · show BinOp.apply .add .W64 (g 129) (BitVec.ofNat 64 192) = _
-        rw [h129, add64, lc, add_ofNat_add, lc]; congr 2
+        rw [h129, add64, lc, add_ofNat_add, lc]; exact congrArg (locP m + BitVec.ofNat 64 ·) (by omega)
       · show BinOp.apply .add .W64 (g 128) (BitVec.ofNat 64 192) = _
-        rw [h128, add64, ent, ent, add_ofNat_add]; congr 2; omega
+        rw [h128, add64, ent, ent, add_ofNat_add]; congr 2
     refine .done _ ⟨_, .inl ⟨hu', stepSW (b' := 1024 * h + (d + 64 * b + 8 * (u + 1))) (M := M74 m D h i d b (u + 1)) R.h (con_ok R.h) hA hA.p.1 (sts := Part.ws (T74 u)) hs (Lay.cutL_shape ..) hm hpc eB7474
       hl.1 (by omega) (show _ ≤ 1024 * nB by omega) h128 (by show 192 = 24 * _; omega) hw.2.2 (hnew hm) (by simp)
       (own_ex (T := T74 (u + 1)) R (parts74 h42' (by omega) hQ'.2.2.2.2.1) (wr8 (x := d + 64 * b + 8 * (u + 1)) R hst hh h42' (by omega) hQ'.2.2.2.2.2))
@@ -221,7 +223,7 @@ theorem c19_next (R : Rn tr rt k A D nB N c m S) (hh : h < c.stop) (hA : At k A 
       ⟨St.app (l := lK) (l' := [93, 94, 95]) (W_seg ((hq.sub (l' := lK) (by decide)).keep (env := c19.envAt k g st.data) (by decide))) (.cons ?_ (.cons ?_ (.cons ?_ .nil))), hsg⟩ trivial⟩⟩
     · show BinOp.apply .add .W64 (BitVec.ofNat 64 1536) (g 93) = ent A (1024 * h + d + 64 * (b + 1)) + BitVec.ofNat 64 160
       rw [show g 93 = ent A (1024 * h + d + 64 * b) + BitVec.ofNat 64 160 from hq 93 (by decide), add64, BitVec.add_comm, ent, ent, add_ofNat_add, add_ofNat_add, add_ofNat_add]
-      congr 2; omega
+      congr 2
     · show BinOp.apply .add .W64 (g 94) (BitVec.ofNat 64 1) = _
       rw [show g 94 = _ from n94.1, add64, nadd]; rfl
     · show BinOp.apply .add .W64 (BitVec.ofNat 64 (2 ^ 64 - 64)) (g 95) = BitVec.ofNat 64 (segRem (rg D i) (b + 1))
@@ -260,8 +262,8 @@ theorem segs (R : Rn tr rt k A D nB (Nx A D i) c m S) (hst : c.start ≤ h) (hh 
 
 omit [Host] in
 theorem ring_succ (D : Dat) (j : Nat) (hi : i < D.rings.length) : D.ring j (i + 1) = D.ring j i + (rg D i).val j := by
-  rw [Dat.ring, Dat.ring, List.take_add_one, List.getElem?_eq_getElem hi, rg, List.getD_eq_getElem _ _ hi]
-  simp
+  rw [Dat.ring, Dat.ring, List.take_add_one, List.getElem?_eq_getElem hi, rg, List.getD_eq_getElem _ _ hi, List.map_append, List.sum_append]
+  simp only [Option.toList_some, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero]
 
 omit [Host] in
 theorem toBytes_add (x y : E) {o : Nat} (ho : o < 24) : (x + y).toBytes.getD o 0 = x.toBytes.getD o 0 ^^^ y.toBytes.getD o 0 := by
@@ -280,12 +282,13 @@ theorem grown_ring (R : Rn tr rt k A D nB N c m S) (hh : h < c.stop) (hi : i < D
     show d2.get? (A.base + BitVec.ofNat 64 (24 * j + o)) = some ((_ + D.ring j (i + 1)).toBytes.getD o 0)
     rw [ring_succ D j hi]
     rcases he with rfl | ⟨rfl, hz⟩
-    · have e2 : d2.get? (A.base + BitVec.ofNat 64 (24 * j + o)) = some (Nx A D i d1 j o) := h2.new j h3 h4 o ho
-      rw [e2, newXor, e1, ← add_assoc, toBytes_add _ _ ho]; rfl
+    · have e2 : d2.get? (A.base + BitVec.ofNat 64 (24 * j + o)) = some ((d1.get? (A.base + BitVec.ofNat 64 (24 * j + o))).getD 0 ^^^ ((rg D i).val j).toBytes.getD o 0) :=
+        h2.new j h3 h4 o ho
+      rw [e2, e1, ← add_assoc, toBytes_add _ _ ho]; rfl
     · have e0 := hz (j - 1024 * h) (by omega)
       rw [Nat.add_sub_cancel' h3] at e0
-      rw [e0, add_zero, ← e1.trans rfl]
-      refine h2.same _ (fun hs ↦ ?_) (by omega)
+      rw [e0, add_zero]
+      refine (h2.same _ (fun hs ↦ ?_) (by omega)).trans e1
       refine R.h.off _ (LibcWitness.scratch_scratchRet hs) (.inr ?_)
       show (A.base + BitVec.ofNat 64 (24 * j + o) - A.base).toNat < 24 * (1024 * nB)
       rw [toNat_add_ofNat_sub _ (by omega)]; omega
