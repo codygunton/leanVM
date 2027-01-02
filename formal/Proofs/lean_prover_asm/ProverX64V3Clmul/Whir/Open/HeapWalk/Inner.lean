@@ -97,16 +97,18 @@ end
 section
 variable [Host] {x : Fx} {k : Nat} {A B : Cut2} {new new' kp : List (BitVec 64 × Nat)} {P P' : (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64} {st st' : MachineState}
 
-/-- **The function is at a cut again**, after a stretch that left the frame's known words. -/
+/-- **The function is at a cut again**, after a stretch that left the frame's known words; other words that the cut knows are in memory. -/
 theorem HAt.again (h : HAt x k A new P g st) (hx : Ok x) (hp : Hp x new' st'.data) (hs : ∀ q, x.Fr q ∨ x.Rd q → st'.data.dmem.get? q = st.data.dmem.get? q) (hg : ∀ j < 18, g' j = g j) (hR : Regs x B new' g')
     (hpc : st'.pc = Host.addrOf (k + B.i)) (hv : B.vregs = []) (hr : ∀ p ∈ B.regs, st'.data.regs.get64 p.1 = p.2.eval (B.envAt k g' st'.data))
-    (hw : ∀ w ∈ B.words, w ∈ A.words ∧ (B.envAt k g' st'.data).base w.r = (A.envAt k g st.data).base w.r ∧ w.v.eval (B.envAt k g' st'.data) = w.v.eval (A.envAt k g st.data) ∧
-      ∀ i < w.n, x.Fr ((A.envAt k g st.data).base w.r + BitVec.ofNat 64 (w.off + i)) ∨ x.Rd ((A.envAt k g st.data).base w.r + BitVec.ofNat 64 (w.off + i)))
+    (hw : ∀ w ∈ B.words, (w ∈ A.words ∧ (B.envAt k g' st'.data).base w.r = (A.envAt k g st.data).base w.r ∧ w.v.eval (B.envAt k g' st'.data) = w.v.eval (A.envAt k g st.data) ∧
+      ∀ i < w.n, x.Fr ((A.envAt k g st.data).base w.r + BitVec.ofNat 64 (w.off + i)) ∨ x.Rd ((A.envAt k g st.data).base w.r + BitVec.ofNat 64 (w.off + i))) ∨
+      ∀ i < w.n, st'.data.dmem.get? ((B.envAt k g' st'.data).base w.r + BitVec.ofNat 64 (w.off + i)) = some (NativeRustcX64.Sym.byteOf (w.v.eval (B.envAt k g' st'.data)) i))
     (hl : ∀ p ∈ B.labels, (B.envAt k g' st'.data).base p.2 = (Kraken.Labels.label! p.1).toBitVec) (ha : AliasOk k B g' st'.data)
     (hP : P' g' st'.data) : HAt x k B new' P' g' st' := by
   have hf := h.at2.fixed
   refine .start hx ⟨fun r ↦ (hg _ (by cases r <;> decide)).trans (hf.regs r), (hg 16 (by decide)).trans hf.ret, by rw [hg 17 (by decide)]; exact hf.base⟩ hp hR hpc hv hr (fun w hw' i hi ↦ ?_) hl ha (fun q hq ↦ ?_) hP
-  · obtain ⟨w1, w2, w3, w4⟩ := hw w hw'
+  · obtain ⟨w1, w2, w3, w4⟩ | h := hw w hw'
+    case inr => exact h i hi
     rw [w2, w3, hs _ (w4 i hi)]
     exact h.at2.m.known w w1 i hi
   · have hq' : x.Fr q ∨ x.Rd q := Classical.byContradiction fun h ↦ hq (.inr h)

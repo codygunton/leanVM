@@ -72,12 +72,12 @@ structure F1112 [Kraken.Labels] (v : Vw) (ob gp : BitVec 64) (gc : Nat) (lp qb :
   srt : Srt v.q v.nq F
   n2 : 2 ≤ v.nq
 
-/-- What the words of these cuts are: words of the frame or the GOT slots, of ghosts that stay. -/
-def wOk (A : Cut2) (w : Write) : Bool :=
-  A.words.contains w && w.n == 8 && ((w.r == 0 && Nat.ble (w.off + 8) 664) || (w.off == 0 && (w.r == 1 || w.r == 2 || w.r == 3))) && match w.v with | .var j => j != 39 | .label _ => true | .lit _ => true | _ => false
+/-- The word `w` stays from cut `A` on, where only the ghosts `ex` change: it is one of the frame or a GOT slot. -/
+def wOk (ex : List Nat) (A : Cut2) (w : Write) : Bool :=
+  A.words.contains w && w.n == 8 && ((w.r == 0 && Nat.ble (w.off + 8) 664) || (w.off == 0 && (w.r == 1 || w.r == 2 || w.r == 3))) && match w.v with | .var j => !ex.contains j | .label _ => true | .lit _ => true | _ => false
 
-theorem w1148a : c1148.words.all (wOk c1077) = true := by decide +kernel
-theorem w1148b : c1148.words.all (wOk c1112) = true := by decide +kernel
+theorem w1148a : c1148.words.all (wOk [39] c1077) = true := by decide +kernel
+theorem w1148b : c1148.words.all (wOk [39] c1112) = true := by decide +kernel
 
 end
 
@@ -105,8 +105,8 @@ theorem F1112.good : Good x k c1112 new (F1112 v ob gp gc lp qb F) := fun _ _ h 
 theorem F1148.good : Good x k c1148 new (F385 v ob gp gc lp qb) := fun _ _ h hp ↦ ⟨h.toGh.regs hv hp trivial trivial trivial .nil trivial, fun _ h ↦ absurd h List.not_mem_nil⟩
 theorem F385.good : Good x k c385 new (F385 v ob gp gc lp qb) := fun _ _ h hp ↦ ⟨h.toGh.regs hv hp trivial trivial trivial .nil trivial, fun _ h ↦ absurd h List.not_mem_nil⟩
 
-omit hv in
-theorem Lo.same {g' : Nat → BitVec 64} (h : Lo v ob gp gc lp g) (hg : ∀ j : Nat, j < 38 ∨ j = 43 ∨ j = 44 ∨ j = 45 → g' j = g j) : Lo v ob gp gc lp g' where
+omit hv [Host] in
+theorem Lo.same [Kraken.Labels] {g' : Nat → BitVec 64} (h : Lo v ob gp gc lp g) (hg : ∀ j : Nat, j < 38 ∨ j = 43 ∨ j = 44 ∨ j = 45 → g' j = g j) : Lo v ob gp gc lp g' where
   toGh := h.toGh.keep fun j hj ↦ hg j (.inl (by omega))
   g30 := (hg _ (by decide)).trans h.g30
   g32 := (hg _ (by decide)).trans h.g32
@@ -206,9 +206,35 @@ theorem t368 (hp : Placed code k) {Sm : Nat} (hcpy : MemcpySpec x.rt Sm) (hS : S
     obtain ⟨r1, r2⟩ := F375.good (k := k) hv _ _ hF hp2
     exact ⟨r1, r2, hF⟩
 
+/-- **A word that stays**, as `HAt.again` asks for it. -/
+theorem wOk_kept {A B : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g' : Nat → BitVec 64} {d' : MachineData} {ex : List Nat} {z : Write} (h : HAt x k A new P g st) (f : Gh v g)
+    (hA : ∀ g' d ret, ∀ r < 4, (A.env g' d ret).base r = g' (17 + r)) (hB : ∀ g' d ret, ∀ r < 4, (B.env g' d ret).base r = g' (17 + r)) (hg : ∀ j, j ∉ ex → g' j = g j) (hex : ∀ r < 4, 17 + r ∉ ex) (hz : wOk ex A z = true) :
+    z ∈ A.words ∧ (B.envAt k g' d').base z.r = (A.envAt k g st.data).base z.r ∧ z.v.eval (B.envAt k g' d') = z.v.eval (A.envAt k g st.data) ∧
+      ∀ i < z.n, x.Fr ((A.envAt k g st.data).base z.r + BitVec.ofNat 64 (z.off + i)) ∨ x.Rd ((A.envAt k g st.data).base z.r + BitVec.ofNat 64 (z.off + i)) := by
+  have hF := hv.F
+  unfold wOk at hz
+  simp only [Bool.and_eq_true, Bool.or_eq_true, List.contains_eq_mem, decide_eq_true_eq, beq_iff_eq, Nat.ble_eq] at hz
+  obtain ⟨⟨⟨z1, z2⟩, z3⟩, z4⟩ := hz
+  have zr : z.r < 4 := by omega
+  refine ⟨z1, (hB _ _ _ _ zr).trans ((hg _ (hex _ zr)).trans (hA _ _ _ _ zr).symm), ?_, fun i hi ↦ ?_⟩
+  · cases hzv : z.v with
+    | var j => rw [hzv] at z4; exact hg j (by simpa using z4)
+    | lit n => rfl
+    | label l => rfl
+    | _ => rw [hzv] at z4; cases z4
+  · rw [show (A.envAt k g st.data).base z.r = g (17 + z.r) from hA _ _ _ _ zr]
+    rw [z2] at hi
+    rcases z3 with ⟨z3, z5⟩ | ⟨z3, z5⟩
+    · rw [z3]; exact .inl (hv.ok.frameB h.at2.fixed (by omega)).1
+    · rw [z3, Nat.zero_add]
+      rcases z5 with (z5 | z5) | z5 <;> rw [z5]
+      · exact .inr ((by show In x.Rd (g 18) 8; rw [f.g18]; exact hv.gm : In x.Rd (g 18) 8).2.2 i hi)
+      · exact .inr ((by show In x.Rd (g 19) 8; rw [f.g19]; exact hv.gf : In x.Rd (g 19) 8).2.2 i hi)
+      · exact .inr ((by show In x.Rd (g 20) 8; rw [f.g20]; exact hv.gc : In x.Rd (g 20) 8).2.2 i hi)
+
 /-- **The sort's code**, from a cut before it to the sorted queries. -/
 theorem order_run (hp : Placed code k) {A C : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {PC : Cx → (Nat → BitVec 64) → MachineData → Prop} (h : HAt x k A (blks (v.cpO qb F :: osT v ob gp gc lp)) P g st)
-    (f : F375 v ob gp gc lp qb F g st.data) (hR : ∀ p ∈ RQ, A.S.reg p.1 = some p.2) (hw : c1148.words.all (wOk A) = true) (hg0 : ∀ g' d ret, ∀ r < 4, (A.env g' d ret).base r = g' (17 + r)) (hCi : C.i = A.i) (hCv : C.vregs = []) (hCw : C.words = Order.L.words)
+    (f : F375 v ob gp gc lp qb F g st.data) (hR : ∀ p ∈ RQ, A.S.reg p.1 = some p.2) (hw : c1148.words.all (wOk [39] A) = true) (hg0 : ∀ g' d ret, ∀ r < 4, (A.env g' d ret).base r = g' (17 + r)) (hCi : C.i = A.i) (hCv : C.vregs = []) (hCw : C.words = Order.L.words)
     (hCl : C.labels = []) (hCb : ∀ g' d ret, (C.env g' d ret).base 1 = g' 3)
     (hCr : ∀ q ∈ C.regs, q ∈ Order.R ∨ q = (.rsi, .var 2) ∧ reg st.data .rsi = BitVec.ofNat 64 v.nq) (hG : ∀ (y : Fx) (u : Cx), Order.Here y u → Good y k C u.new (PC u))
     (hPC : ∀ (u : Cx) (g' : Nat → BitVec 64), u.T = v.q → u.n = v.nq → u.p = qb → ProverX64V3Clmul.Whir.Open.Groups.Base u g' → PC u g' st.data)
@@ -325,9 +351,6 @@ theorem order_run (hp : Placed code k) {A C : Cut2} {P : (Nat → BitVec 64) →
         show G' j = ((List.range m).map G').getD j 0
         rw [List.getD_eq_getElem _ _ (by simpa using hj), List.getElem_map, List.getElem_range] }
   obtain ⟨hR3, hal3⟩ := F1148.good (k := k) hv _ _ hF3 hp2
-  have b3 : ∀ r < 4, (c1148.envAt k g3 st2.data).base r = (A.envAt k g st.data).base r := fun r hr' ↦ by
-    rw [show (A.envAt k g st.data).base r = g (17 + r) from hg0 _ _ _ r hr', ← g3l (17 + r) (by omega)]
-    rcases (by omega : r = 0 ∨ r = 1 ∨ r = 2 ∨ r = 3) with rfl | rfl | rfl | rfl <;> rfl
   refine ⟨g3, h.again hx hp2 hsF (fun j hj ↦ g3l j (by omega)) hR3 h2.at2.pc rfl (fun q hq ↦ ?_) (fun z hz ↦ ?_) (fun q hq ↦ ?_) hal3 hF3⟩
   · have hq : q ∈ RQ ++ [(Reg64.r8, Sym.var 39)] := hq
     simp only [RQ, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -342,26 +365,7 @@ theorem order_run (hp : Placed code k) {A C : Cut2} {P : (Nat → BitVec 64) →
     · exact (hsv .r15 rfl).trans ((rg (r := .r15) (s := .var 37) (by simp [RQ])).trans (g3l 37 (by decide)).symm)
     · refine (rg2 (r := .r8) (s := .var 21) (by decide +kernel)).trans (f2.g21.trans ?_)
       rw [hg3]; rfl
-  · have hz := List.all_eq_true.mp hw z hz
-    unfold wOk at hz
-    simp only [Bool.and_eq_true, Bool.or_eq_true, List.contains_eq_mem, decide_eq_true_eq, beq_iff_eq, Nat.ble_eq] at hz
-    obtain ⟨⟨⟨z1, z2⟩, z3⟩, z4⟩ := hz
-    have zr : z.r < 4 := by omega
-    refine ⟨z1, b3 _ zr, ?_, fun i hi ↦ ?_⟩
-    · cases hzv : z.v with
-      | var j => rw [hzv] at z4; exact g3l j (by simpa using z4)
-      | lit n => rfl
-      | label l => rfl
-      | _ => rw [hzv] at z4; cases z4
-    · rw [show (A.envAt k g st.data).base z.r = g (17 + z.r) from hg0 _ _ _ _ zr]
-      rw [z2] at hi
-      rcases z3 with ⟨z3, z5⟩ | ⟨z3, z5⟩
-      · rw [z3]; exact .inl (hx.frameB hfx (by omega)).1
-      · rw [z3, Nat.zero_add]
-        rcases z5 with (z5 | z5) | z5 <;> rw [z5]
-        · exact .inr ((by show In x.Rd (g 18) 8; rw [f.g18]; exact hv.gm : In x.Rd (g 18) 8).2.2 i hi)
-        · exact .inr ((by show In x.Rd (g 19) 8; rw [f.g19]; exact hv.gf : In x.Rd (g 19) 8).2.2 i hi)
-        · exact .inr ((by show In x.Rd (g 20) 8; rw [f.g20]; exact hv.gc : In x.Rd (g 20) 8).2.2 i hi)
+  · exact .inl (wOk_kept hv h f.toGh hg0 (fun g' d ret r hr ↦ by rcases (by omega : r = 0 ∨ r = 1 ∨ r = 2 ∨ r = 3) with rfl | rfl | rfl | rfl <;> rfl) (fun j hj ↦ g3l j (by simpa using hj)) (by decide) (List.all_eq_true.mp hw z hz))
   · have hq : q ∈ L.labs := hq
     simp only [L, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl
