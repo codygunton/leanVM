@@ -93,13 +93,13 @@ structure Seen.Le (V W : Seen) : Prop where
 of a result that asks again. `D n` are the ends after such a result: from there the walk goes on with a smaller bound (`down`), so none is left for `0`. More calls give a larger set of ends (`up`), and a loop may take a new bound (`start`).
 
 At a call of `l`, from one of the places `A`, the walk may go on from each return with this call kept too (`call`). There it does not know yet whether the result asks again: it comes to any `Y` that has the ends `E n`, and `D n` if the result asks again. `Z` has RSP at
-each of these calls. `Cm` is what the contracts say of a call: that it returns, or what holds if it does. -/
+each of these calls, and a `syscall` is one of `getrandom` (318). `Cm` is what the contracts say of a call: that it returns, or what holds if it does. -/
 structure Keeps [Host] (rt : Runtime) (Cm : CallRel) (U : AskRel) (I : RtState → DataMem → Nat → Prop) (V : Seen) (A : Label → Int64 → Prop) (e : BitVec 64) (Z : BitVec 64 → Prop) (E D : Nat → Seen → MachineState → Prop) : Prop where
   up : ∀ {n : Nat} {F F' : Seen}, Seen.Le F F' → ∀ st, E n F st → E n F' st
   start : ∀ {σ : RtState} {d : DataMem}, rt.Inv σ d → ∀ n, ∃ n', I σ d n' ∧ ∀ F st, E n' F st → E n F st
   frame : ∀ {σ : RtState} {m m' : MachineData} {n : Nat}, I σ m.dmem n → (∀ p, σ.own p → m'.dmem.get? p = m.dmem.get? p) → I σ m'.dmem n
   down : ∀ {σ σ' : RtState} {d d' : DataMem} {n : Nat} {F : Seen} {st : MachineState}, U σ d σ' d' → I σ d n → (∀ n' < n, I σ' d' n' → Eventually (step1 Host.exe) (E n' F) st) → Eventually (step1 Host.exe) (D n F) st
-  call : ∀ {n : Nat} {l : Label} {F : Seen} {st : MachineState} {P : MachineState → Prop}, st.pc = Kraken.label! l → A l (retOf st.data) → Z (rspOf st.data) →
+  call : ∀ {n : Nat} {l : Label} {F : Seen} {st : MachineState} {P : MachineState → Prop}, st.pc = Kraken.label! l → A l (retOf st.data) → Z (rspOf st.data) → (l = "syscall" → reg st.data .rdi = 318#64) →
     Cm st (fun r ↦ r.pc = retOf st.data ∧ rspOf r.data = rspOf st.data + 8#64 ∧ P r) →
     (∀ r, r.pc = retOf st.data → rspOf r.data = rspOf st.data + 8#64 ∧ P r → ∀ Y : Seen → MachineState → Prop, (∀ F st, E n F st → Y F st) → (Asks e l r.data → ∀ F st, D n F st → Y F st) →
       Eventually (step1 Host.exe) (Y (F.sup (V.one l st.data r.data))) r) → Eventually (step1 Host.exe) (E n F) st

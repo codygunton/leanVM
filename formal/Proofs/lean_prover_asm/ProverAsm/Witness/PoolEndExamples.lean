@@ -66,14 +66,14 @@ def refusedS : SState := init [] [(.rax, .lit 11)]
 def CreateRefused [Host] (k : Nat) (s0 st : MachineState) : Prop :=
   st.pc = Host.addrOf (k + 675) ∧ Answered s0 "pthread_create" (Host.addrOf (k + 491)) (· ≠ 0#32) st
 
-/-- **The ends that the contracts leave open**, for the closure at `k`: a failed allocation; `pthread_attr_setstacksize` refused twice; a failed assertion on one of the three functions on the attributes; and no thread id left. -/
+/-- **The ends that the contracts leave open**, for the closure at `k`: a failed allocation; `pthread_attr_setstacksize` refused twice; a failed assertion on one of the three functions on the attributes; no thread id left; and no memory for a destructor's record. -/
 def LeftOpen [Host] (k : Nat) (s0 st : MachineState) : Prop :=
   AllocStop st ∨
     (st.pc = Host.addrOf (k + 700) ∧ Answered s0 "pthread_attr_setstacksize" (Host.addrOf (k + 482)) (· ≠ 0#32) st) ∨
     (st.pc = Host.addrOf (k + 646) ∧ Answered s0 "pthread_attr_init" (Host.addrOf (k + 443)) (· ≠ 0#32) st) ∨
     (st.pc = Host.addrOf (k + 657) ∧ Answered s0 "pthread_attr_setstacksize" (Host.addrOf (k + 469)) (fun v ↦ v ≠ 0#32 ∧ v ≠ 22#32) st) ∨
     (st.pc = Host.addrOf (k + 694) ∧ Answered s0 "pthread_attr_destroy" (Host.addrOf (k + 496)) (· ≠ 0#32) st) ∨
-    IdsUsedUp k st
+    IdsUsedUp k st ∨ DtorEnd s0 st
 
 /-- **The runtime `rt` in a process that has no worker**: its invariant also says that no worker `1` exists. -/
 def noPool (rt : Runtime) : Runtime where
@@ -148,7 +148,10 @@ theorem grind_return_no_end {k : Nat} (hp : Placed grindCode k) {s0 st : Machine
   have hc : apart grindCode closureCode = true := by decide +kernel
   have at_ : ∀ {b j : Nat}, Placed closureCode b → labelAt closureCode j = true → st.pc ≠ Host.addrOf (b + j) := fun hG hj e ↦
     off_label hp hG hc hi hj (hpc.symm.trans e)
-  rintro (h | ⟨code, h⟩ | ⟨code, h⟩ | ⟨code, h⟩ | ⟨-, -, h⟩ | ⟨h, -, -⟩)
+  have noAbort : ¬ LibAbort st := fun h ↦ by
+    obtain ⟨_, hG⟩ := StopLib.abort_in
+    exact off_start hp hG (by decide +kernel) hi (by decide +kernel) rfl (hpc.symm.trans h)
+  rintro (h | ⟨code, h⟩ | ⟨code, h⟩ | ⟨code, h⟩ | ⟨-, -, h⟩ | ⟨-, -, -, h⟩ | ⟨h, -, -⟩)
   · rcases h with h | ⟨h, -⟩
     · obtain ⟨_, hG⟩ := StopLib.placedS (f := Place.Isa1.fAllocHandleAllocError) (StopLib.inIsa1 _ (by simp [Place.Isa1.fns]))
       exact off_start hp hG (by decide +kernel) hi (by decide +kernel) rfl (hpc.symm.trans h)
@@ -158,10 +161,12 @@ theorem grind_return_no_end {k : Nat} (hp : Placed grindCode k) {s0 st : Machine
   · rcases h with ⟨h, -⟩ | ⟨h, -⟩ | ⟨h, -⟩ <;> exact at_ code (by decide +kernel) h
   · obtain ⟨_, hG⟩ := StopLib.ids_in
     exact off_start hp hG (by decide +kernel) hi (by decide +kernel) rfl (hpc.symm.trans h)
-  · rcases h with h | ⟨-, h⟩
+  · rcases h with h | ⟨-, h⟩ | h
     · obtain ⟨_, hG⟩ := StopLib.report_in
       exact off_start hp hG (by decide +kernel) hi (by decide +kernel) rfl (hpc.symm.trans h)
     · exact h.elim hm.1 hm.2
+    · exact noAbort h
+  · exact noAbort h.1
   · obtain ⟨_, hG⟩ := StopLib.placedS (f := Place.Isa1.fRawVecCapacityOverflow) (StopLib.inIsa1 _ (by simp [Place.Isa1.fns]))
     exact off_start hp hG (by decide +kernel) hi (by decide +kernel) rfl (hpc.symm.trans h)
 
@@ -200,13 +205,14 @@ variable {H : Host} {rt : Runtime} {Sc S0 S k kc : Nat} {σ : RtState} {c P tb p
 theorem CreateRefused.named (h : CreateRefused k s0 st) (hp : Placed closureCode k) : PoolInitEnd s0 st := .thread hp (.inl h)
 
 theorem LeftOpen.named (h : LeftOpen k s0 st) (hp : Placed closureCode k) : PoolInitEnd s0 st := by
-  rcases h with h | h | h | h | h | h
+  rcases h with h | h | h | h | h | h | ⟨_, h1, h2, h3, h⟩
   · exact .alloc h
   · exact .thread hp (.inr h)
   · exact .attr hp (.inl h)
   · exact .attr hp (.inr (.inl h))
   · exact .attr hp (.inr (.inr h))
   · exact .ids hp h.1 h.2.1 h.2.2
+  · exact .dtor h1 h2 h3 h
 
 /-- **From the call of `pthread_create`**, on a host that has the library's one: the run comes to the end `thread`, and the call that was refused is that one. -/
 theorem create_call_ends (hp : Placed closureCode k) (hc : Placed createCode kc) (hpre : LibPre rt S σ m) (hret : retOf m = Host.addrOf (k + 491)) :
@@ -251,7 +257,8 @@ theorem refused_turn (hp : LoopPlaced k) (hc : Placed createCode kc) (hlibc : Sp
   obtain ⟨g, hg⟩ := hp.getenv
   refine spawnTurn_of_at (A := refAttrs) (E := fun st' ↦ (st'.pc = Host.addrOf (k + 123) ∧ ∃ σ2 tbs', SpawnInv rt Sc σ c P tb off T m p wp (i + 1) σ2 tbs' st'.data) ∨
       ((CreateRefused k s0 st' ∨ LeftOpen k s0 st') ∨ ¬ Runs Host.exe s0 st'))
-    { placed := hp.closure, ids := fun _ h _ _ _ ↦ .done _ (.inr (.inl (.inr (.inr (.inr (.inr (.inr (.inr h)))))))), alloc := fun _ h ↦ .inr (.inl (.inr (.inl h)))
+    { placed := hp.closure, ids := fun _ h _ _ _ ↦ .done _ (.inr (.inl (.inr (.inr (.inr (.inr (.inr (.inr (.inl h))))))))), alloc := fun _ h ↦ .inr (.inl (.inr (.inl h)))
+      dtor := fun c h1 h2 ↦ (Classical.em (Runs Host.exe s0 c)).imp (fun hr _ h ↦ .inr (.inl (.inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨c, reaches_of_runs hr, h1, h2, h⟩))))))))) fun h ↦ .inr (.inr h)
       stack := by omega, format := hf.name, getenv := getenv0_unset hg hge (by omega), new := hf.new, reg := hf.register
       drop := hf.drop, malloc := hmal.up (by omega), libc := hlibc, cxa := hln }
     h hs ⟨create_refused hc h hs, turnGates_of_known (fun _ h ↦ .inr h) ?_ ⟨?_, ?_⟩⟩ i h1 h2 σ1 tbs st hpc hi fun _ h ↦ .done _ (.inl h)
@@ -299,14 +306,14 @@ theorem tls_noPool (h : TlsGetAddrSpec rt S tb) : TlsGetAddrSpec (noPool rt) S t
   have ⟨hp, ht⟩ := pre_of hp
   (h σ m ⟨hp, h1⟩).mono fun _ ⟨e1, e2, ⟨σ', ha, hk⟩, e3⟩ ↦ ⟨e1, e2, ⟨σ', post_noPool ha ht, hk⟩, e3⟩
 
-theorem cxa_noPool (h : CxaThreadAtexitSpec rt S) : CxaThreadAtexitSpec (noPool rt) S := fun σ m ⟨hp, h1⟩ ↦
+theorem cxa_noPool (h : CxaThreadAtexitSpec rt S) : CxaThreadAtexitSpec (noPool rt) S := fun σ m hp h1 h2 ↦
   have ⟨hp, ht⟩ := pre_of hp
-  (h σ m ⟨hp, h1⟩).mono fun _ ⟨e1, e2, ⟨σ', ha, hk⟩, e3⟩ ↦ ⟨e1, e2, ⟨σ', post_noPool ha ht, hk⟩, e3⟩
+  (h σ m hp h1 h2).mono fun _ ↦ .imp_left fun ⟨e1, e2, ⟨σ', ha, hk⟩, e3⟩ ↦ ⟨e1, e2, ⟨σ', post_noPool ha ht, hk⟩, e3⟩
 
 end NoPool
 
 /-- **Where `pthread_create` returns `11`, the setup does not return**: `m` is the entry of `POOL`'s setup at a first call with two threads detected (`PoolInitPre`), on `hostS`. The run comes to the end `thread` by the refused `pthread_create`
-(`CreateRefused`), or to one of the ends that the contracts leave open (`LeftOpen`): a failed allocation, an error of a function on the attributes, or no thread id left. Each of them is an end of `PoolInitEnd`. The ends `start` and `capacity`
+(`CreateRefused`), or to one of the ends that the contracts leave open (`LeftOpen`): a failed allocation, an error of a function on the attributes, no thread id left, or no memory for a destructor's record. Each of them is an end of `PoolInitEnd`. The ends `start` and `capacity`
 are not among them. -/
 theorem refused_create_ends : ∃ (σ : RtState) (off : Nat) (m : MachineData) (k : Nat), PoolInitPre (wrt 1312) 1312 σ 2 tbP off m ∧ Placed closureCode k ∧
     Eventually (step1 Host.exe) (fun st ↦ (CreateRefused k ⟨m, Kraken.label! poolInitLabel⟩ st ∨ LeftOpen k ⟨m, Kraken.label! poolInitLabel⟩ st) ∧

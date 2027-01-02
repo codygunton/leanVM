@@ -50,7 +50,7 @@ theorem Call.wPool_gathered (hk : NativeRustcX64.Placed AdditiveNttF64Transform.
     (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr)
     (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka)
     (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (hok : StopsOk Stp)
-    (hnull : ∀ st, ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → Stp st) (hRL : RunLayersWide N0)
+    (hnull : ∀ st, ClaimStop (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → Stp st) (hRL : RunLayersWide N0)
     (hp : Pre c) (hl : c.LayerOk s) (hsh : c.OffShared it) (hs : c.PubShared it) (hin : c.InlShared it)
     (ht : c.ScratchTls it) (hps : c.PassShared it) (hS : S + drainFrame + 624 ≤ c.S) (hroom : c.rt.budget + 640 ≤ S)
     (hN0 : c.rt.budget + N0 + 560 ≤ S) (hnl : c.a.numNtts ≤ 4096) (hd : DrainSpecMachine c.rt S c.cell c.sc.off) {g : Nat → BitVec 64}

@@ -189,7 +189,8 @@ def RodataPre [Kraken.Labels] (S : Nat) (ts : List (Label × List UInt8)) (rs : 
 /-- The return of a call into code that dispatches and frees the blocks `taken`: the runtime's invariant holds for
 some `σ'` that keeps every other live block but the workers' scratches' lines, the live blocks are apart from the
 runtime's memory and from each other and mapped, the runtime's GOT slots hold its functions (`GotSlots`), the
-workers' scratches hold some lines (`TlsScratch`), the callee-saved registers and the mapped memory are kept, and
+workers' scratches hold some lines (`TlsScratch`), the callee-saved registers are kept, and the mapped memory but the
+runtime's, the workers' old lines and the blocks `taken` (`SavedOff`: `free` may unmap its pages), and
 memory changes only where code that dispatches may write (`DispatchMem`, the workers' scratches among it) and in
 `W`. -/
 def FreesPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (pool wp : BitVec 64) (T : Nat) (sc : Scratches)
@@ -197,7 +198,7 @@ def FreesPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (pool 
   rt.Inv σ' m'.dmem ∧ LiveApart σ' m'.dmem ∧ GotSlots σ' m'.dmem ∧
     (∀ b ∈ σ.live, b ∉ taken → b ∉ sc.blocks T → b ∈ σ'.live) ∧
     (∃ lines', TlsScratch σ' T sc.tbs sc.off lines' m'.dmem) ∧
-    Saved m m' ∧ Kept m.dmem m'.dmem ∧
+    SavedOff (fun p ↦ RtMem σ T sc.lines m.dmem p ∨ InRegions taken p) m m' ∧
     SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨ W p)
 
 /-! ## `gkr::prove_products_with` -/
@@ -244,7 +245,8 @@ that a dispatch reads do not wrap around). What no code writes (the `tls_index`,
 `tls_index` for all the module's local-dynamic accesses, `IN_TASK`'s and `WORKER_ID`'s among them. A region the call
 writes may not. What only the jobs read (`jobs`: the `tls_index` at `workerIdTlsIndexLabel`, through which four of the six
 trampolines read `WORKER_ID`, and the vtables, whose `call` slot `drain` reads after the call wrote its frame) is off the
-stack and the scratches, none of the runtime's or the pool's, and apart from what the call writes.
+stack and the scratches, none of the runtime's or the pool's, apart from what the call writes, and none of what the
+pool's threads write (`WorkerMem`).
 When the push and pull trees' products differ, the Rust's assertion stops the run (`SpecOrStop`). -/
 def ProductsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : ProductsArgs) (m : MachineData) : Prop :=
@@ -267,7 +269,8 @@ def ProductsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat
     Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
     WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 ∧
     ProverAsm.Statement.TlsIndexAt m.dmem (addrOf workerIdTlsIndexLabel) ∧ RodataSafe σ pool wp T m.dmem jobs ∧
-    RegionsRo σ m S (a.regions m ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)]) jobs ∧ ScratchPre T sc jobs
+    RegionsRo σ m S (a.regions m ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)]) jobs ∧ ScratchPre T sc jobs ∧
+    ∀ q, WorkerMem σ wp T sc.tbs m.dmem q → ¬ InRegions jobs q
 
 /-- `prove_products_with`'s return: the transcript ran `gkrA` on the three trees (`productsA`), to the point and the
 values there, which the result holds, its point in a heap block it handed out (`Owned`, from the blocks it freed among
