@@ -1,6 +1,7 @@
 import ProverX64V3Clmul.Shim.ProveJoin.BusInputs.First
 import ProverAsm.Bus.X64.LayoutOf.Tail.TableDrop.Empty
 import ProverAsm.Heavy
+import Elf.X64.Sym.ReplaceLow
 
 /-!
 # The three sides in one list
@@ -29,8 +30,9 @@ theorem srcAll_at : srcAll.length = 167 ∧ (∀ j < 59, srcAll.getD j 0 = srcB.
 theorem fits_eval [Kraken.Labels] {E : Env} {b : Bool} (h : fits.eval E = b) : b = true := by
   rw [← h]
   have : ∀ x : BitVec 64, CmpOp.eq.apply .W8 (BinOp.or.apply .W8 (BinOp.merge.apply .W8 x 0#64) 1152921504606846720#64) 0#64 = true := fun x ↦ by
-    simp only [CmpOp.apply, BinOp.apply, low, ext, BitVec.replaceLow]
-    bv_decide
+    show (low .W8 (ext .W8 (low .W8 (x.replaceLow (low .W8 0#64)) ||| low .W8 1152921504606846720#64)) == low .W8 0#64) = true
+    rw [show low .W8 (x.replaceLow (low .W8 0#64)) = 0#8 from setWidth_replaceLow x _]
+    decide
   exact this _
 
 theorem nz_iff [Kraken.Labels] {E : Env} {v : Sym} {b : Bool} (h : (nz v).eval E = b) : b = true ↔ v.eval E ≠ 0 := by

@@ -1,5 +1,6 @@
 import ProverX64V3Clmul.Shim.ProveJoin.BusInputs.SliceBuf
 import ProverAsm.Heavy
+import Elf.X64.Sym.ReplaceLow
 
 /-!
 # The virtual columns: their slices
@@ -62,9 +63,7 @@ theorem dw_apply (x : BitVec 64) : BinOp.or.apply .W64 (UnOp.trunc.apply .W32 x)
 
 theorem dw_eval [Kraken.Labels] {E : Env} (v : Sym) : (dw v).eval E = v.eval E := dw_apply _
 
-theorem merge_low (x : BitVec 64) : low .W8 (BinOp.merge.apply .W8 x 61#64) = 61#8 := by
-  simp only [BinOp.apply, low, BitVec.replaceLow]
-  bv_decide
+theorem merge_low (x : BitVec 64) : low .W8 (BinOp.merge.apply .W8 x 61#64) = 61#8 := setWidth_replaceLow x _
 
 theorem bzhi_61 {x y : BitVec 64} (h : low .W8 y = 61#8) : BinOp.bzhi.apply .W64 x y = BitVec.ofNat 64 (x.toNat % 2 ^ 61) := by
   show BitVec.setWidth 64 (BitVec.setWidth 64 (BitVec.setWidth (low .W8 y).toNat (BitVec.setWidth 64 x))) = _
