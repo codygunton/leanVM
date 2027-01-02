@@ -344,6 +344,16 @@ theorem lx_2 {a b b' c c' d d' : Nat} (h : b < b') : Lx (a, b, c, d) (a, b', c',
 theorem lx_3 {a b c c' d d' : Nat} (h : c < c') : Lx (a, b, c, d) (a, b, c', d') := .right _ (.right _ (.left _ _ h))
 theorem lx_4 {a b c d d' : Nat} (h : d < d') : Lx (a, b, c, d) (a, b, c, d') := .right _ (.right _ (.right _ h))
 
+theorem lx_24 {a b b' c d d' : Nat} (hb : b ≤ b') (hd : d < d') : Lx (a, b, c, d) (a, b', c, d') := by
+  rcases Nat.lt_or_eq_of_le hb with h | h
+  · exact lx_2 h
+  · rw [h]; exact lx_4 hd
+
+theorem lx_23 {a b b' c c' d d' : Nat} (hb : b ≤ b') (hc : c < c') : Lx (a, b, c, d) (a, b', c', d') := by
+  rcases Nat.lt_or_eq_of_le hb with h | h
+  · exact lx_2 h
+  · rw [h]; exact lx_3 hc
+
 /-- **A goal reached by a well-founded measure** `f` of the moments: if the measure never grows short of the goal,
 falls at each moment of `Big`, and from each moment on that never reaches the goal some moment is in `Big`, then
 the goal is reached. -/

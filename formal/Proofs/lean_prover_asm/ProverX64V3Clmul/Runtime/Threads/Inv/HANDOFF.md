@@ -21,16 +21,35 @@ the claims' sequential facts as `Gen.Claims` (`Prog c`, `Post c`).
   worker's move keeps `Legal` and every tracked byte); `legal_next` (a second call composes: `Legal` for `P` is
   `Legal` for the next site `P'` of the same pool whose claims' bytes are `Apart` from `Cls.own`);
   `refused_writes_output`. `Legal` speaks of the workers only (thread 0's buffer is the caller's between calls).
+- `Win.lean` (WINDOW's general half): `inv_reachPre` (the invariant at every state reached before a stop or thread
+  0's arrival at `out`); `PoolOk` (Legal with the workers at their phases), `inv_poolOk` (at `out`), `pool_move`,
+  `pool_run` (kept after `out` by workers' moves and by other threads' moves leaving the generation and the entry
+  word: thread 0 under `Disc`), `pool_safe` (free workers step), `pool_keep` (no worker's buffer holds a byte of
+  `Mine`).
+- `Live.lean`, `LiveOut.lean` (WINDOW's `live`, general): `fair_steps`/`steps_again` (a fair run moves a running
+  thread), `Modes` (only free workers sleep), `ctr_move` (the counter does not fall after the publication), `reach`
+  (a goal by a lexicographic measure), `rho0_step` (thread 0's measure), `reach_wait`, `rhoW_step`, `free_stay`,
+  `worker_frees`, `all_free`, and `live_out`: in a fair run from a state of the invariant thread 0 reaches `out` or a
+  thread stops, for an instance with `Dec` (a measure falling at moves that stay at a phase), only free workers
+  sleeping, and progress at the invariant's states.
+- The statement (Main's approval): `Inv/Shape.lean` `WinConcl` restated (safe/upto cut at the first arrival at
+  `out`; `after`: the others' AtomicAt/LibOffAt, the workers' safety, KeepMine, `Gen.PoolOk`; ClosedPool gone;
+  SiteIn hands on `PoolOk`). `Inv/Top.lean`: SiteData carries `cls`/`site`; `x64Rd`, `x64Own`, `x64Own_mine` (a
+  lemma: no layout premise needed); `X64Inst` (the x86 instance's obligations) and `legal0` in SitePrem.
 
 ## Open
 
-1. The X64 instance: `Laws` for `X64.Ent.apply`/`Ent.Pass`; `Classified` for `X64.arch` (~20 cases beyond the five
-   in `Classify.lean`); `Claims` from `SitePrem.claimsRun`/`ClaimTrace`; `Site.Ok` from the layout (room, T, G0).
-2. WINDOW from these: `safe` (progress), `upto` (Atomic/LibOff: facts of x86 steps, not of the invariant), `live`
-   (Run.Fair), `after` with Cody's answer (trap (b): RUN takes `afterRet_at`; the end carries `Legal`).
+1. The X64 instance (`X64Inst`'s fields for the real sites): `Laws` for `X64.Ent.apply`/`Ent.Pass`; a concrete
+   `Gen.Cls` (phases by pc and state) and `Gen.Site` from the layout and the claims; `Classified` (~20 cases beyond
+   the five in `Classify.lean`); `freeSafe`, `dec`, `sleep`; `Claims` from `SitePrem.claimsRun`/`ClaimTrace` (not
+   yet a field: `live_out`/`inv_upto` take it); progress at the invariant's states.
+2. WINDOW itself (stated, not proved): what is left beyond the general half is x86's: `upto`'s and `after`'s
+   AtomicAt/LibOffAt (per-step facts of the instance, with the invariant's frame), KeepMine's step clause, `atOut`'s
+   `I`/`Waited`/`Post` from `pub_out` and the claims, `avoid`. DRAINENDS-CUT has no user yet.
 3. BETWEEN (thread 0's between-dispatch stretches): waiting on BetweenFrame2's measurement; nothing built on it.
 4. Premises at the recorded host (ProverAsm/P03, avoidLib by decide); the two-thread example on the repaired TLS.
 
 ## Measured
 
-`Gen/`: 3,031 lines after the own-bytes clause (2,836 before it).
+`Gen/`: 4,331 lines (3,031 after the own-bytes clause, 2,836 before it); `Win.lean` 192, `Live.lean` 391,
+`LiveOut.lean` 718.

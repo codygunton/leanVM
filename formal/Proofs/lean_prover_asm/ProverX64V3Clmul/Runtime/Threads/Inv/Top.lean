@@ -1,5 +1,5 @@
 import ProverX64V3Clmul.Runtime.Threads.Pool.WindowThm
-import ProverX64V3Clmul.Runtime.Threads.Inv.Gen.Win
+import ProverX64V3Clmul.Runtime.Threads.Inv.Gen.LiveOut
 
 /-!
 # The pool's global argument by one invariant: the top (threads, the invariant route)
@@ -135,7 +135,8 @@ theorem x64Own_mine {L : PoolLayout} {H : List (BitVec 64 × Nat)} {tb q : BitVe
 site `P` of a site at the layout `L`): `x64Rd` reads the machine faithfully; a free worker may write `x64Own`; the
 site's threads and the pool's words are `L`'s; the site's static premises; every step of a thread at a phase is
 classified; a thread stands at `out` only at the site's `out`; a free worker, running with an empty buffer, steps or
-stands at a stop. -/
+stands at a stop; a measure falls at each move that stays at a phase (`Gen.Dec`: the claims' termination, the loops'
+bounds), and only a free worker's state waits on a futex (what `Gen.live_out` asks). -/
 structure X64Inst (L : PoolLayout) (C : Gen.Cls MachineState) (P : Gen.Site) (out : Int64) : Prop where
   laws : Gen.Laws (arch lib Call Spawn) x64Rd
   own : C.own = x64Own L
@@ -146,6 +147,8 @@ structure X64Inst (L : PoolLayout) (C : Gen.Cls MachineState) (P : Gen.Site) (ou
   out : ∀ l, C.ph l = some .out → l.pc = out
   freeSafe : ∀ (S : Sys MachineState DataMem Ent G) i t p, S.thr i = some t → t.mode = .run → S.buf i = [] →
     C.ph t.st = some p → p.free → (∃ S', Step (arch lib Call Spawn) i S S') ∨ EndStop lib t.st ∨ PanicStop lib t.st
+  dec : ∃ μ, Gen.Dec (arch lib Call Spawn) x64Rd C P μ
+  sleep : ∀ l p, C.ph l = some p → (arch lib Call Spawn).wait l ≠ none → p.free
 
 /-- **A worker's start at `S0`** (`StartSafe`'s premises of the start's first moment, at the layout `L`): it stands at
 a place of its start (`StartMid`) with its stack and thread-locals in `L`'s, its bytes apart as the start asks, the

@@ -119,7 +119,8 @@ def Disc (r : Run (arch lib Call Spawn)) (L : PoolLayout) (n k : Nat) : Prop :=
   plain stores (counter, `exited`, then the entry word): `Disc` forbids those stores, so the previous window's
   `after` ends there and the next site's `Window`, whose `S0` is that state, covers the opening's stores with its own
   `KeepMine` (workers idle until the entry word lands; the plan owner's U2, second option);
-- `live`: in a fair run thread 0 reaches `out` or a thread ends the process. -/
+- `live`: in a fair run thread 0 reaches `out` or a thread ends the process (`Gen.live_out`, from `X64Inst.dec` and
+  `X64Inst.sleep`, progress at the invariant's states, and `Run.Fair`). -/
 structure WinConcl (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) (out : Int64)
     (I : MachineState → Prop) (Post : DataMem → Prop) (H : List (BitVec 64 × Nat)) (A : List Int64)
     (d : SiteData (G := G)) (r : Run (arch lib Call Spawn)) : Prop where
