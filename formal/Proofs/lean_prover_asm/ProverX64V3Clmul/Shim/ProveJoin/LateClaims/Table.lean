@@ -89,7 +89,8 @@ theorem seven_table (h : Seven rt S σ T pool wp tb cell sc blocks W m0 lines' k
     (fun _ ↦ ⟨hm, fun q hq ↦ by rw [hsi, hlen] at hq; exact hq⟩) G.reach (fun s2 hr2 ha ↦ stop s2 (refused_sub eqTable_sub G.reach G.pc.1 hr2 ha)) fun s2 σ2 l2 buf K2 A z0 z1 z2 hT h0 h8 ↦ ?_
   rw [hlen] at K2 z0 z2
   have hg2 := frSame_add (L := drawL) (frSame_add h.here.frame hf rfl) A.frame rfl
-  have b15 : reg s2.data .r15 = p := (A.regs .r15 rfl).trans (r1.trans (ptr0_eval _ _))
+  have r1' : reg st'.data .r15 = p := r1.trans (ptr0_eval _ _)
+  have b15 : reg s2.data .r15 = p := (A.regs .r15 rfl).trans r1'
   have bbx : reg s2.data .rbx = q := (A.regs .rbx rfl).trans r2
   have first2 := scalar_keep (scalar_keep h.first hf rfl (by omega)) A.frame rfl (by omega)
   have hfs : ∀ {d d' : DataMem} {L : List (Nat × Nat)}, FsAt d (fr m0 960) (drawn sp 8) → FrSame m0 L d d' → clear L 960 240 = true → FsAt d' (fr m0 960) (drawn sp 8) := fun {d d' L} ⟨B, hB, hat⟩ hs hc ↦
@@ -154,10 +155,12 @@ theorem draws (h : Here rt S σ T pool wp tb cell sc blocks W m0 lines' k s0 [] 
     have w5 : WordAt s5.data.dmem (fr m0 960) 8 0 := f25.word rfl (by omega) w2
     have g1 := drawn_ground hg 1
     have t5 : FsAt s5.data.dmem (fr m0 960) (drawn sp 1) := fs_keep t2 g1 f25 rfl w5
-    refine go H hpl g5.kept okBlock [p, q] 0 rfl rfl g5.pc (fun _ hr ↦ absurd hr List.not_mem_nil) .nil (.inl rfl) g5.reach ⟨G5.regs.1, G5.regs.2.1, trivial⟩ ⟨w5, trivial⟩ rfl trivial trivial trivial ⟨rfl, trivial⟩ rfl ⟨fun s6 G6 K6 ↦ ?_, trivial⟩
+    refine go H hpl g5.kept okBlock [p, q] 0 rfl rfl g5.pc (fun _ hr ↦ absurd hr List.not_mem_nil) .nil (.inl rfl) g5.reach ⟨(G5.regs.1 : reg s5.data _ = p), (G5.regs.2.1 : reg s5.data _ = q), trivial⟩ ⟨w5, trivial⟩ rfl trivial trivial trivial ⟨rfl, trivial⟩ rfl ⟨fun s6 G6 K6 ↦ ?_, trivial⟩
     have f6 : FrSame m0 [(960, 968)] s5.data.dmem s6.data.dmem := FrSame.mono G6.frame rfl
     have o6 : OwnSame own d0 s6.data.dmem := same_leaf H g5 (fun _ hb ↦ List.mem_cons_of_mem _ hb) G6 rfl
     obtain ⟨r1, r2, r3, r4, r5, -⟩ := G6.regs
+    replace r1 : reg s6.data _ = p := r1
+    replace r2 : reg s6.data _ = q := r2
     refine draw_step H U (n := 5463) (o := 480) (frSame_add g5.frame f6 rfl) o6 (fun _ hb ↦ List.mem_cons_of_mem _ hb) K6 G6.pc.1 G6.pc.2 G6.reach (r4.trans (frame_ptr H (rs := []) rfl 480)) (r5.trans (frame_ptr H (rs := []) rfl 960)) (.inl rfl)
       (fs_keep t5 g1 f6 rfl G6.words.1) g1 fun s7 h7 rr _ c7 b7 t7 w7 ↦ ?_
     refine seven_all H hpl U (p := p) hg (fun s8 h8 ↦ seven_table H hpl U h8 stop cont) 6 0 rfl ⟨h7, (rr .r15 rfl).trans r1, (rr .rbx rfl).trans r2, (rr .r14 rfl).trans (r3.trans (frame_ptr H (rs := []) rfl 968)),

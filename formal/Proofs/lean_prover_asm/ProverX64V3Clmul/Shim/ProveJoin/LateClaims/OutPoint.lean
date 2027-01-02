@@ -34,8 +34,6 @@ open LeanVM.Parameters LeanVM.Protocol.Verifier
 
 set_option linter.unusedSectionVars false
 set_option Elab.async false
-set_option diagnostics true
-set_option diagnostics.threshold 20000
 
 @[expose] public section
 
@@ -65,6 +63,10 @@ abbrev outL : List (Nat × Nat) := [(72, 80), (88, 96), (136, 144), (232, 240), 
 end
 
 public section
+
+/-- Room on the stack for a call. Each proof names it, as `omega` is slow on a goal with a large number beside it. -/
+theorem OutUse.deep [Host] {rt : Runtime} {S Sr Sf : Nat} {σ : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {m0 : MachineData} {To Ti : BitVec 64}
+    (U : OutUse rt S Sr Sf σ T pool wp tb cell sc blocks m0 To Ti) : Sr + 2888 + 112 ≤ S := Nat.le_trans (by rw [Nat.add_assoc]; exact Nat.add_le_add_left (by decide) _) U.room
 
 /-! ## Values -/
 
@@ -142,7 +144,6 @@ theorem out_point (h : Here rt S σ T pool wp tb cell sc blocks W m0 lines' k s0
     (hp : EsAt st.data.dmem pp point) (hh : Held ws pp (24 * point.length)) (stop : ∀ st', Refused k s0 st' → R st')
     (cont : ∀ st' σ'' q, Here rt S σ T pool wp tb cell sc blocks W m0 lines' k s0 outL d0 5622 (bufBlock q (24 * point.length) ++ ws) ws σ'' st' → reg st'.data .r15 = buf → reg st'.data .r12 = vals → reg st'.data .rbp = BitVec.ofNat 64 point.length →
       WordAt st'.data.dmem (fr m0 136) 8 q.toNat → EsAt st'.data.dmem q point → q ≠ 0 ∧ q.toNat % 8 = 0 → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
-  have hroom := U.room
   obtain ⟨n, hn⟩ : ∃ n, point.length = n := ⟨_, rfl⟩
   have hwp : pp.toNat + 24 * n ≤ 2 ^ 64 := hn ▸ hp.1
   have hlt : n < 2 ^ 64 := by omega
@@ -164,15 +165,20 @@ theorem out_point (h : Here rt S σ T pool wp tb cell sc blocks W m0 lines' k s0
     exact ⟨show (8 : BitVec 64).toNat + 24 * 0 ≤ 2 ^ 64 by decide, fun i hi ↦ absurd hi (Nat.not_lt_zero _)⟩
   have h0 : n ≠ 0 := fun e ↦ absurd ((isZ_iff G1.conds.1).mpr (show BitVec.ofNat 64 n = 0 by rw [e]; rfl)) (by decide)
   obtain ⟨r1, r2, r3, r4, r5, r6, r7, -⟩ := G1.regs
+  replace r1 : reg s1.data .r15 = buf := r1
+  replace r2 : reg s1.data .r12 = vals := r2
+  replace r3 : reg s1.data .rbp = BitVec.ofNat 64 n := r3
+  replace r4 : reg s1.data .r14 = pp := r4
   have eb : (by24 (.var 22)).eval (cPt.envAt k (ghosts m0 [t0, 0, buf, pp, BitVec.ofNat 64 n, vals]) st.data) = BitVec.ofNat 64 (24 * n) := by24_eval rfl
+  have r5' : reg s1.data .rbx = BitVec.ofNat 64 (24 * n) := r5.trans eb
   have f1 := frSame_add h.frame G1.frame (by rfl)
   have o1 := same_leaf H h (fun _ h ↦ h) G1 rfl
-  refine rust_alloc_step H U.alloc (by omega) K1 G1.pc.1 (n := 24 * n) (by rw [r6]; exact (congrArg BitVec.toNat eb).trans (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)])) r7 (by omega) G1.reach fun s2 σ2 own2 hown K2 A2 ↦ ?_
+  refine rust_alloc_step H U.alloc U.deep K1 G1.pc.1 (n := 24 * n) (by rw [r6]; exact (congrArg BitVec.toNat eb).trans (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)])) r7 (by omega) G1.reach fun s2 σ2 own2 hown K2 A2 ↦ ?_
   have pc2 : s2.pc = Host.addrOf (k + 5611) := A2.pc.trans G1.pc.2
   have f2 := frSame_add f1 A2.frame rfl
   have o2 := o1.trans A2.blocks
   have walk : ∀ {s : MachineState}, Reaches s s2 → _ := fun {s} (hre : Reaches s s2) ↦ go H hpl (s0 := s) (R := R) K2 okPtN [reg s2.data .rax, 0, buf, pp, BitVec.ofNat 64 n, vals, BitVec.ofNat 64 (24 * n)] 0 rfl rfl pc2 (fun _ hr ↦ absurd hr List.not_mem_nil) .nil (.inl rfl) hre
-    ⟨(A2.regs .r15 rfl).trans r1, (A2.regs .r12 rfl).trans r2, (A2.regs .rbp rfl).trans r3, rfl, (A2.regs .r14 rfl).trans r4, (A2.regs .rbx rfl).trans (r5.trans eb), trivial⟩ trivial rfl trivial trivial trivial ⟨rfl, trivial, trivial⟩ rfl
+    ⟨(A2.regs .r15 rfl).trans r1, (A2.regs .r12 rfl).trans r2, (A2.regs .rbp rfl).trans r3, rfl, (A2.regs .r14 rfl).trans r4, (A2.regs .rbx rfl).trans r5', trivial⟩ trivial rfl trivial trivial trivial ⟨rfl, trivial, trivial⟩ rfl
   by_cases hz : reg s2.data .rax = 0
   · refine walk (.refl _) ⟨fun s3 G3 K3 ↦ ?_, fun s3 G3 K3 ↦ ?_, trivial⟩
     · exact .done _ (stop s3 (refused_rust rust_calls G3.pc.1 G3.regs.1 (G1.pc.2 ▸ A2.answered (· = 0) hz s3 G3.reach)))
@@ -184,16 +190,16 @@ theorem out_point (h : Here rt S σ T pool wp tb cell sc blocks W m0 lines' k s0
   have h2 : Here rt S σ T pool wp tb cell sc blocks W m0 lines' k s0 outL d0 5611 ((q, 24 * n) :: ws) ws σ2 s2 := ⟨pc2, K2, f2, o2, A2.reach⟩
   have h2' := h2.leaf H sub G2 K2' rfl rfl
   obtain ⟨hs, ha⟩ := got_only H K2' sym_memcpy
-  obtain ⟨i1, i2, i3, i4, i5, i6, -⟩ := G2.regs
+  obtain ⟨i1, i2, i3, i4, i5, i6, -⟩ : reg s2'.data .r15 = buf ∧ reg s2'.data .r12 = vals ∧ reg s2'.data .rbp = BitVec.ofNat 64 n ∧ reg s2'.data .rax = q ∧ reg s2'.data .r14 = pp ∧ reg s2'.data .rbx = BitVec.ofNat 64 (24 * n) ∧ True := G2.regs
   refine go H hpl K2' okPtM [q, 0, buf, pp, BitVec.ofNat 64 n, vals, BitVec.ofNat 64 (24 * n), gotAddr "memcpy"] 0 rfl rfl h2'.pc hs ha (.inl rfl) h2'.reach ⟨i1, i2, i3, i4, i5, i6, trivial⟩ ⟨got_word K2' sym_memcpy, trivial⟩ rfl ⟨rfl, trivial⟩ trivial trivial ⟨rfl, trivial⟩ rfl
     ⟨fun s3 G3 K3 ↦ ?_, trivial⟩
   have f3 := frSame_add h2'.frame G3.frame (by rfl)
   have o3 := same_leaf H h2' sub G3 rfl
   obtain ⟨b', hb', e1, hle⟩ := hh.resolve_left (by omega)
   have hnq := (List.nodup_cons.mp (own_nodup K2)).1
-  obtain ⟨j1, j2, j3, j4, j5, j6, -⟩ := G3.regs
-  refine copy_step H U.memcpy (by omega) K3 G3.pc.1 G3.reach (b := (q, 24 * n)) (b' := b') List.mem_cons_self (List.mem_cons_of_mem _ hb') (fun e ↦ hnq (e ▸ hb')) (o := 0) (n := 24 * n) (by omega) (by simp) hle
-    (j4.trans (BitVec.add_zero _).symm) (j5.trans e1.symm) (by rw [j6]; show (BitVec.ofNat 64 (24 * n)).toNat = _; rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]) fun s4 K4 A4 hby hsame ↦ ?_
+  obtain ⟨j1, j2, j3, j4, j5, j6, -⟩ : reg s3.data .r15 = buf ∧ reg s3.data .r12 = vals ∧ reg s3.data .rbp = BitVec.ofNat 64 n ∧ reg s3.data .rdi = q ∧ reg s3.data .rsi = pp ∧ reg s3.data .rdx = BitVec.ofNat 64 (24 * n) ∧ True := G3.regs
+  refine copy_step H U.memcpy U.deep K3 G3.pc.1 G3.reach (b := (q, 24 * n)) (b' := b') List.mem_cons_self (List.mem_cons_of_mem _ hb') (fun e ↦ hnq (e ▸ hb')) (o := 0) (n := 24 * n) (by omega) (by simp) hle
+    (j4.trans (BitVec.add_zero _).symm) (j5.trans e1.symm) (by rw [j6]; rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]) fun s4 K4 A4 hby hsame ↦ ?_
   have mb := (own_live K3 (List.mem_cons_of_mem _ hb')).1
   have hg := copied_get (fun i hi ↦ mb i (Nat.lt_of_lt_of_le hi hle)) hby
   have o4 : OwnSame ws d0 s4.data.dmem := o3.trans (A4.blocks.sub fun c hc ↦ List.mem_filter.mpr ⟨List.mem_cons_of_mem _ hc, by simpa using fun e : c = (q, 24 * n) ↦ hnq (e ▸ hc)⟩)
@@ -221,13 +227,12 @@ theorem out_weights {np : Nat} (h : Here rt S σ T pool wp tb cell sc blocks W m
     (cont : ∀ st' σ'' w, Here rt S σ T pool wp tb cell sc blocks W m0 lines' k s0 outL d0 5697 ((w, 38400) :: ws) ws σ'' st' → reg st'.data .r15 = buf → reg st'.data .r12 = vals → reg st'.data .r14 = BitVec.ofNat 64 1600 →
       FrSame m0 [(72, 80), (88, 96), (232, 240), (480, 504)] st.data.dmem st'.data.dmem → WordAt st'.data.dmem (fr m0 72) 8 (BitVec.ofNat 64 np).toNat → WordAt st'.data.dmem (fr m0 88) 8 1600 → WordAt st'.data.dmem (fr m0 232) 8 w.toNat →
       EsAt st'.data.dmem w (weightsOf LeanVM.Protocol.Verifier.outputWordWindows (xs.take 36) 1600).toList → w ≠ 0 ∧ w.toNat % 8 = 0 → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
-  have hroom := U.room
   obtain ⟨hs, ha⟩ := got_only H h.kept malloc_sym
   refine go H hpl h.kept okW36 [gotAddr "malloc", 0, buf, 0, BitVec.ofNat 64 np, vals] 0 rfl rfl h.pc hs ha (.inl rfl) h.reach ⟨r1, r2, r3, trivial⟩ ⟨got_word h.kept malloc_sym, trivial⟩ rfl ⟨rfl, trivial⟩ trivial trivial ⟨rfl, trivial⟩ rfl ⟨fun s1 G1 K1 ↦ ?_, trivial⟩
   have f1 := frSame_add h.frame G1.frame (by rfl)
   have o1 := same_leaf H h (fun _ h ↦ h) G1 rfl
-  obtain ⟨g1, g2, g3, g4, -⟩ := G1.regs
-  refine malloc_step H U.malloc (by omega) K1 G1.pc.1 (n := 864) (by rw [g4]; rfl) (by decide) G1.reach fun s2 σ2 own2 hown K2 A2 ↦ ?_
+  obtain ⟨g1, g2, g3, g4, -⟩ : reg s1.data .r15 = buf ∧ reg s1.data .r12 = vals ∧ reg s1.data .rbp = BitVec.ofNat 64 np ∧ reg s1.data .rdi = BitVec.ofNat 64 864 ∧ True := G1.regs
+  refine malloc_step H U.malloc U.deep K1 G1.pc.1 (n := 864) (by rw [g4]; rfl) (by decide) G1.reach fun s2 σ2 own2 hown K2 A2 ↦ ?_
   have pc2 : s2.pc = Host.addrOf (k + 5625) := A2.pc.trans G1.pc.2
   have f2 := frSame_add f1 A2.frame rfl
   have walk : ∀ {s : MachineState}, Reaches s s2 → _ := fun {s} (hre : Reaches s s2) ↦ go H hpl (s0 := s) (R := R) K2 okW36N [reg s2.data .rax, 0, buf, 0, BitVec.ofNat 64 np, vals] 0 rfl rfl pc2 (fun _ hr ↦ absurd hr List.not_mem_nil) .nil (.inl rfl) hre
@@ -242,7 +247,7 @@ theorem out_weights {np : Nat} (h : Here rt S σ T pool wp tb cell sc blocks W m
   have sub : ∀ c ∈ ws, c ∈ (w, 864) :: ws := fun _ h ↦ List.mem_cons_of_mem _ h
   have h2 : Here rt S σ T pool wp tb cell sc blocks W m0 lines' k s0 outL d0 5625 ((w, 864) :: ws) ws σ2 s2 := ⟨pc2, K2, f2, o1.trans A2.blocks, A2.reach⟩
   have h3 := h2.leaf H sub G3 K3 rfl rfl
-  obtain ⟨j1, j2, j3, -⟩ := G3.regs
+  obtain ⟨j1, j2, j3, -⟩ : reg s3.data .r15 = buf ∧ reg s3.data .r12 = vals ∧ reg s3.data .rax = w ∧ True := G3.regs
   have hnw := (List.nodup_cons.mp (own_nodup K3)).1
   have hmw : (w, 864) ∈ (w, 864) :: ws := List.mem_cons_self
   have hne : (w, 864) ≠ (buf, 3072) := fun e ↦ (show ¬ (864 : Nat) = 3072 by decide) (congrArg Prod.snd e)
@@ -272,8 +277,11 @@ theorem out_weights {np : Nat} (h : Here rt S σ T pool wp tb cell sc blocks W m
     have := this i (by omega)
     rwa [Nat.zero_add] at this
   obtain ⟨q1, q2, q3, q4, q5, q6, q7, q8, -⟩ := G4.regs
+  replace q1 : reg s4.data .r15 = buf := q1.trans (ptr0_eval _ _)
+  replace q2 : reg s4.data .r12 = vals := q2
+  replace q3 : reg s4.data .rbx = w := q3.trans (ptr0_eval _ _)
   have V := U.out
-  refine weights_step H U.weights (by omega) K4 G4.pc.1 G4.reach (fun s5 hr5 ha5 ↦ stop s5 (refused_sub weights_sub G4.reach G4.pc.1 hr5 ha5)) V.fn (by decide) V.ro V.got U.tables U.aligned V.table (words := xs.take 36) hmw hl36 (show 24 * 36 ≤ 864 by decide) cp (by rw [hl36]; exact V.fit) (by decide)
+  refine weights_step H U.weights U.deep K4 G4.pc.1 G4.reach (fun s5 hr5 ha5 ↦ stop s5 (refused_sub weights_sub G4.reach G4.pc.1 hr5 ha5)) V.fn (by decide) V.ro V.got U.tables U.aligned V.table (words := xs.take 36) hmw hl36 (show 24 * 36 ≤ 864 by decide) cp (by rw [hl36]; exact V.fit) (by decide)
     (q4.trans (frame_ptr H (rs := [(w, 864), (buf, 3072)]) rfl 480)) q5 (q6.trans (ptr0_eval _ _)) q7 q8 fun s5 σ5 p K5 A5 z0 z1 z2 hE hp0 hp8 ↦ ?_
   have pc5 : s5.pc = Host.addrOf (k + 5690) := A5.pc.trans G4.pc.2
   have sub5 : ∀ c ∈ ws, c ∈ (p, 24 * 1600) :: (w, 864) :: ws := fun c h ↦ List.mem_cons_of_mem _ (sub c h)
@@ -282,10 +290,10 @@ theorem out_weights {np : Nat} (h : Here rt S σ T pool wp tb cell sc blocks W m
     ⟨pc5, K5', frSame_add (frSame_add h3.frame f34 rfl) A5.frame rfl, (h3.same.trans o34).trans (A5.blocks.sub sub), A5.reach⟩
   obtain ⟨hs, ha⟩ := got_only H K5' free_sym
   refine go H hpl K5' okOutW [gotAddr "free", 0, buf, 0, 0, vals, w, BitVec.ofNat 64 1600, p, BitVec.ofNat 64 1600] 0 rfl rfl pc5 hs ha (.inl rfl) A5.reach
-    ⟨(A5.regs .r15 rfl).trans (q1.trans (ptr0_eval _ _)), (A5.regs .r12 rfl).trans q2, (A5.regs .rbx rfl).trans (q3.trans (ptr0_eval _ _)), trivial⟩ ⟨z0, z1, z2, got_word K5' free_sym, trivial⟩ rfl ⟨rfl, trivial⟩ trivial trivial ⟨rfl, trivial⟩ rfl ⟨fun s6 G6 K6 ↦ ?_, trivial⟩
+    ⟨(A5.regs .r15 rfl).trans q1, (A5.regs .r12 rfl).trans q2, (A5.regs .rbx rfl).trans q3, trivial⟩ ⟨z0, z1, z2, got_word K5' free_sym, trivial⟩ rfl ⟨rfl, trivial⟩ trivial trivial ⟨rfl, trivial⟩ rfl ⟨fun s6 G6 K6 ↦ ?_, trivial⟩
   obtain ⟨y1, y2, y3, y4, -⟩ := G6.regs
   have hr5 := h5.rebase
-  refine Here.free H U.free (by omega) (kp' := (p, 38400) :: ws) (L := [(88, 96), (232, 240)]) (d0 := s5.data.dmem) (kp := (w, 864) :: (p, 38400) :: ws) ⟨h5.pc, h5.kept, fun _ _ _ ↦ rfl, fun _ _ _ _ ↦ rfl, h5.reach⟩ (fun _ h ↦ h) (fun c hc ↦ ⟨hc, List.mem_cons_of_mem _ hc⟩)
+  refine Here.free H U.free U.deep (kp' := (p, 38400) :: ws) (L := [(88, 96), (232, 240)]) (d0 := s5.data.dmem) (kp := (w, 864) :: (p, 38400) :: ws) ⟨h5.pc, h5.kept, fun _ _ _ ↦ rfl, fun _ _ _ _ ↦ rfl, h5.reach⟩ (fun _ h ↦ h) (fun c hc ↦ ⟨hc, List.mem_cons_of_mem _ hc⟩)
     G6 K6 rfl rfl y4 fun s7 σ7 h7 rr ww ↦ ?_
   have g0 : FrSame m0 [(72, 80), (88, 96), (232, 240), (480, 504)] st.data.dmem s3.data.dmem := frSame_add (frSame_add (FrSame.mono (L' := [(72, 80), (88, 96), (232, 240), (480, 504)]) G1.frame rfl) A2.frame rfl) G3.frame (by rfl)
   have g7 := frSame_add (frSame_add (frSame_add g0 f34 rfl) A5.frame rfl) h7.frame rfl
