@@ -7,6 +7,7 @@ public import ProverX64V3Clmul.DropGlue.Fields.Kit
 
 `Fn` is such a drop: its code, its frame, and its parts in the order in which it frees them. `Fn.Ok` is the kernel's check of its blocks, one `decide` for each function. `Fn.spec`: then it meets the one contract `GlueSpecH`, with
 the addresses, the reads and the condition that its parts give (`Fn.free`, `Fn.reads`, `Fn.okAt`): it gives back the blocks at those addresses and no other, leaves the hole alone, and no run of it stops.
+`Fn.enter` is the prologue alone, for a drop with other parts.
 -/
 
 namespace ProverX64V3Clmul.DropGlue.Fields
@@ -102,10 +103,13 @@ abbrev Fn.Ent (f : Fn) : Prop :=
   Runs (sl f.code 0 f.n) (eS f.F f.N) fun S' x ↦ x = .fall ∧ (∀ x ∈ f.F.saved, ∀ j < 8, findWrite 0 (x.2 + j) S'.mem = some (.reg x.1, j)) ∧
     (∀ w ∈ S'.mem, w.r = 0 ∧ 8 ≤ w.off ∧ w.off + w.n ≤ f.F.P + 8) ∧ S'.reg .rsp = some (.ptr 0 8) ∧ S'.reg f.rT = some (.ptr 1 0) ∧ S'.reg .rdi = some (.ptr 1 0) ∧ ∀ r ∈ kRegs f.F, S'.reg r = some (.reg r)
 
+/-- The entry's label, the frame and the value. -/
+abbrev Fn.Head (f : Fn) : Prop :=
+  f.code[0]? = some (.label f.entry) ∧ (∀ x ∈ f.F.saved, 8 + f.F.L ≤ x.2 ∧ x.2 + 8 ≤ f.F.P + 8) ∧ f.F.L ≤ f.F.P ∧ f.F.P % 16 = 8 ∧ 0 < f.N ∧ f.n ≤ f.code.length ∧ f.rT ∈ cs
+
 /-- **The check of a drop.** -/
 abbrev Fn.Ok (f : Fn) : Prop :=
-  (f.code[0]? = some (.label f.entry) ∧ (∀ x ∈ f.F.saved, 8 + f.F.L ≤ x.2 ∧ x.2 + 8 ≤ f.F.P + 8) ∧ f.F.L ≤ f.F.P ∧ f.F.P % 16 = 8 ∧ 0 < f.N ∧ f.n ≤ f.code.length ∧ f.rT ∈ cs) ∧
-  f.Ent ∧ PChk f.code f.F f.N f.n f.rT f.rB f.ps f.n true none
+  f.Head ∧ f.Ent ∧ PChk f.code f.F f.N f.n f.rT f.rB f.ps f.n true none
 
 end
 
@@ -193,10 +197,15 @@ theorem Cx.parts (C : Cx code F N k rt S Sf σ A bl m0 mp) (hT : rT ∈ cs) : �
     · rw [← hpre, List.flatMap_cons, List.append_assoc]; rfl
     · exact ih _ false (some W.o) _ st1 h2 I1 hr1 (fun h ↦ by cases h) (fun o h ↦ by cases h; exact hB1) hpre hok' hreads' hpc1
 
-/-- **A drop that passes the check meets its contract**, placed at `k`, with `free`'s contract and the drop's own bytes of stack above `free`'s. -/
-theorem Fn.spec {f : Fn} (h : f.Ok) (hp : Placed f.code k) (hfree : FreeSpec rt Sf) (hS : Sf + f.F.P + 8 ≤ S) : f.Spec rt S := by
+/-- **A contract from the run after the prologue** of `f`, whatever the parts after it are. -/
+theorem Fn.enter {f : Fn} (h : f.Head ∧ f.Ent) {ok : DataMem → BitVec 64 → Prop} {free : DataMem → BitVec 64 → List (BitVec 64)} {reads : DataMem → BitVec 64 → List HeapBlock}
+    (hp : Placed f.code k) (hfree : FreeSpec rt Sf) (hS : Sf + f.F.P + 8 ≤ S)
+    (body : ∀ {σ : RtState} {A : List (BitVec 64)} {bl : List Blk} {m0 mp : MachineData} {st : MachineState}, Cx f.code f.F f.N k rt (S - (f.F.P + 8)) Sf σ A bl m0 mp →
+      free m0.dmem (reg m0 .rdi) = A → ok m0.dmem (reg m0 .rdi) → (∀ r ∈ reads m0.dmem (reg m0 .rdi), ∃ b ∈ bl, Within r.1 r.2 b.1 b.2) →
+      Inv f.F rt (S - (f.F.P + 8)) σ bl m0 mp ([] : List (BitVec 64)).length st → st.data.regs.get64 f.rT = reg m0 .rdi → st.data.regs.get64 .rdi = reg m0 .rdi →
+      st.pc = Host.addrOf (k + f.n) → Eventually (step1 Host.exe) (Done f.F rt (S - (f.F.P + 8)) σ bl m0) st) : GlueSpecH f.entry f.N ok free reads rt S := by
   intro σ bl m0 ⟨hok, hpre, hdf, hobj, hga, hmap, hnd, hlive, hbl, hreads⟩
-  obtain ⟨⟨l0, hsv, hL, hal, hN, hlen, hT⟩, ⟨S1, x, hx, rfl, hfind, hwr, hrsp1, hrT1, hrdi1, hk1⟩, hP⟩ := h
+  obtain ⟨⟨l0, hsv, hL, hal, hN, hlen, hT⟩, S1, x, hx, rfl, hfind, hwr, hrsp1, hrT1, hrdi1, hk1⟩ := h
   have eS' : S - (f.F.P + 8) + f.F.P + 8 = S := by omega
   obtain ⟨hm, hnw, hown⟩ := hobj _ List.mem_cons_self
   have V : Pre f.F rt (S - (f.F.P + 8)) σ [(reg m0 .rdi, f.N)] bl m0 :=
@@ -233,10 +242,15 @@ theorem Fn.spec {f : Fn} (h : f.Ok) (hp : Placed f.code k) (hfree : FreeSpec rt 
   have hdf1 : st1.data.df = m0.df := hm1.df.trans hm0.df.symm
   simp only [PcOk] at hpc1
   rw [sl_len hlen', Nat.add_assoc] at hpc1
-  have C : Cx f.code f.F f.N k rt (S - (f.F.P + 8)) Sf σ (f.free m0.dmem (reg m0 .rdi)) bl m0 st1.data := ⟨hp, hfree, by omega, hN, V, P, hmap, fun b hb ↦ (hlive b hb).2, hal⟩
-  refine C.parts (rB := f.rB) hT f.ps f.n true none [] st1 hP
+  have C : Cx f.code f.F f.N k rt (S - (f.F.P + 8)) Sf σ (free m0.dmem (reg m0 .rdi)) bl m0 st1.data := ⟨hp, hfree, by omega, hN, V, P, hmap, fun b hb ↦ (hlive b hb).2, hal⟩
+  exact body C rfl hok hreads
     ⟨⟨P.rsp, hdf1.trans V.df.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.take_prefix _ _, ProverAsm.Runtime.HoleKept.refl _⟩, fun r hr ↦ by rw [hm1.regs r _ (hk1 r hr)]; rfl⟩
-    (by rw [hm1.regs _ _ hrT1]; exact BitVec.add_zero _) (fun _ ↦ by rw [hm1.regs _ _ hrdi1]; exact BitVec.add_zero _) (fun _ h ↦ by cases h) rfl hok hreads (by rw [hpc1, Nat.zero_add])
+    (by rw [hm1.regs _ _ hrT1]; exact BitVec.add_zero _) (by rw [hm1.regs _ _ hrdi1]; exact BitVec.add_zero _) (by rw [hpc1, Nat.zero_add])
+
+/-- **A drop that passes the check meets its contract**, placed at `k`, with `free`'s contract and the drop's own bytes of stack above `free`'s. -/
+theorem Fn.spec {f : Fn} (h : f.Ok) (hp : Placed f.code k) (hfree : FreeSpec rt Sf) (hS : Sf + f.F.P + 8 ≤ S) : f.Spec rt S :=
+  Fn.enter ⟨h.1, h.2.1⟩ hp hfree hS fun C hA hok hreads I hr hrd hpc ↦
+    C.parts (rB := f.rB) h.1.2.2.2.2.2.2 f.ps f.n true none [] _ h.2.2 I hr (fun _ ↦ hrd) (fun _ h ↦ by cases h) hA hok hreads hpc
 
 end
 

@@ -101,6 +101,10 @@ theorem allocFill : wAlloc.S1.mem = [⟨0, 0, 8, .retAddr⟩] ∧ wAlloc.S1.reg 
 theorem allocErr : wAlloc.S0.reg .rsp = some (.ptr 0 8) := by
   decide +kernel
 
+/-- `handle_error`'s first argument, the alignment. -/
+theorem errArg : wErr.S0.reg .rdi = some (.lit 8) := by
+  decide +kernel
+
 theorem entryWrites_in : ∀ w ∈ entryWrites, w.r = 0 ∧ w.off + w.n ≤ 64 := by decide
 
 theorem entryWrites_pushed : ∀ j < 6, ∀ t < 8,

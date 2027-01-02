@@ -9,7 +9,7 @@ import ProverAsm.Heavy
 /-!
 # The commitment that level 0 opens, in a later memory
 
-At level 0 the commitment is the caller's: the `ProverData` and the stack's `Vec` are arguments of the call, their buffers held blocks. `opened_zero_keep` is `opened_keep` for that level.
+At level 0 the commitment is the caller's: the `ProverData` and the stack's `Vec` are arguments of the call, their buffers held blocks. `opened_zero_keep` is `opened_keep` for that level. `opened_core`: the commitment alone, also from the entry.
 -/
 
 namespace ProverAsm.Whir.Rec.Kit
@@ -60,24 +60,16 @@ variable [Host] {rt : Runtime} {S : Nat} {σ σ' σ'' : RtState} {T : Nat} {pool
 
 local notation "taken" => a.owned ++ a.psBufs.blocks
 
-/-- **The commitment that level 0 opens**: the blocks that the stack and the `ProverData` hold are at different addresses. -/
-theorem opened_zero_keep (hE : RecEntry rt S σ T pool wp tb cell sc a W m0)
-    (hk : CallKept rt S σ T pool wp tb cell sc f taken a.ps m0 σ' lines own m) (hk' : CallKept rt S σ T pool wp tb cell sc f' taken a.ps m0 σ'' lines' own' m')
-    (hf : FrSame m0 recFrame N L m.dmem m'.dmem) (hs : OwnSame mid m.dmem m'.dmem) (hsub : ∀ b ∈ mid, b ∈ own') (h : RecOpened a m0 own 0 level before n m)
-    (hc : (clear L 72 && clear L 448 && clear L 664 && clear L 560) = true) (ho : 1856 ≤ N) (hst : Stays own mid ((a.openedBlocks m0.dmem).map (·.1))) :
-    RecOpened a m0 own' 0 level before n m' := by
-  simp only [Bool.and_eq_true] at hc
-  obtain ⟨⟨⟨c1, c2⟩, c3⟩, c4⟩ := hc
+/-- **The commitment that level 0 opens, in a later memory**: the bytes of the call's arguments are the entry's in both (`arg0`, `arg1`), the blocks that stay are the same. -/
+theorem opened_core (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (arg0 : ∀ {p : BitVec 64} {n : Nat} {q : BitVec 64}, (p, n) ∈ a.regions.tail → (m0.dmem.get? q).isSome → InRange p n q → m.dmem.get? q = m0.dmem.get? q)
+    (arg1 : ∀ {p : BitVec 64} {n : Nat} {q : BitVec 64}, (p, n) ∈ a.regions.tail → (m0.dmem.get? q).isSome → InRange p n q → m'.dmem.get? q = m0.dmem.get? q) (hs : OwnSame mid m.dmem m'.dmem) (hsub : ∀ b ∈ mid, b ∈ own')
+    (hpd : ProverDataAt m.dmem a.data a.dataBufs a.μ a.ρ a.stack) (hsv : wordOf m.dmem a.data 8 = 2 → VecKAt m.dmem a.stackVec a.stackBuf a.stack) (hobm : ∀ b ∈ a.openedBlocks m0.dmem, b ∈ mid) :
+    OpenedHeld own' a m0 0 level before m' := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, hsv0, -, -, -, -, -, -, -, -, hpd0, -⟩ := hE.pre
-  have hh := h.held
-  unfold OpenedHeld at hh
-  rw [ite_eq_left rfl] at hh
-  obtain ⟨hpd, hsv, hob⟩ := hh
-  have hobm : ∀ b ∈ a.openedBlocks m0.dmem, b ∈ mid := fun b hb ↦ hst b (hob b hb) (List.mem_map_of_mem hb)
   -- the bytes of an argument are the same
   have arg : ∀ {p : BitVec 64} {n k : Nat}, (p, n) ∈ a.regions.tail → k ≤ n → Mapped m0.dmem p k → Eqs m.dmem m'.dmem p k := fun {p n k} hr hn hm i hi ↦ by
     have hq : InRange p n (p + BitVec.ofNat 64 i) := inRange_lt' (by omega)
-    rw [arg_keep hE hk' hr (hm i hi) hq, arg_keep hE hk hr (hm i hi) hq]
+    rw [arg1 hr (hm i hi) hq, arg0 hr (hm i hi) hq]
   have hrd : (a.data, proverDataBytes) ∈ a.regions.tail := by simp [RecArgs.regions]
   have hrs : (a.stackVec, 24) ∈ a.regions.tail := by simp [RecArgs.regions]
   -- the words of the two objects at the entry
@@ -138,54 +130,68 @@ theorem opened_zero_keep (hE : RecEntry rt S σ T pool wp tb cell sc a W m0)
       · exact ⟨_, hn⟩
   have hlow : Eqs m.dmem m'.dmem a.data 56 := arg hrd (by decide) (mapped_words (n := 7) low)
   have htag : wordOf m.dmem a.data 8 = wordOf m0.dmem a.data 8 :=
-    wordOf_congr fun i hi ↦ arg_keep hE hk hrd (mapped_words (n := 7) low i (by omega)) (inRange_lt' (by show i < 168; omega))
+    wordOf_congr fun i hi ↦ arg0 hrd (mapped_words (n := 7) low i (by omega)) (inRange_lt' (by show i < 168; omega))
   have htail : Eqs m.dmem m'.dmem (off a.data 72) 96 := fun i hi ↦ by
     have hm : (m0.dmem.get? (off a.data 72 + BitVec.ofNat 64 i)).isSome :=
       mapped_words (p := off a.data 72) (n := 12) (fun k hk ↦ by rw [e, show 72 + 8 * k = 8 * (9 + k) by omega]; exact tail _ (by omega) (by omega)) i hi
     have hq : InRange a.data proverDataBytes (off a.data 72 + BitVec.ofNat 64 i) := by
       rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
       exact inRange_lt' (by show 72 + i < 168; omega)
-    rw [arg_keep hE hk' hrd hm hq, arg_keep hE hk hrd hm hq]
+    rw [arg1 hrd hm hq, arg0 hrd hm hq]
   obtain ⟨hcw, hntt, htree, h160⟩ := hpd
-  refine ⟨?_, hf.frWord h.tag c1 (by omega), ?_, fun h0 ↦ absurd rfl h0⟩
-  · unfold OpenedHeld
-    rw [ite_eq_left rfl]
-    refine ⟨⟨?_, htail.mono (by omega) |>.ntt (buf (by simp [rest]) (Nat.mul_le_mul_left 8 (cap hv72))) (buf (by simp [rest]) (Nat.mul_le_mul_left tableBytes (cap hv96))) hntt, ?_, ?_⟩, fun h2 ↦ ?_,
-      fun b hb ↦ hsub b (hobm b hb)⟩
-    · by_cases h2 : wordOf m0.dmem a.data 8 = 2
-      · exact hlow.codeword_none (htag.trans h2) hcw
-      · have hv : ∃ (w : BitVec 64) (len : Nat), VecAt m0.dmem (off a.data 48) w len ∧ wordOf m0.dmem a.data 8 < 2 := by
-          rcases hcw0 with ⟨h0, w, hv⟩ | ⟨h0, w, xs, hv, -⟩ | ⟨h0, -⟩
-          · exact ⟨w, _, hv.1, by rw [usize_word h0]; decide⟩
-          · exact ⟨w, _, hv.1, by rw [usize_word h0]; decide⟩
-          · exact absurd (usize_word h0) h2
-        obtain ⟨w, len, hv, hlt⟩ := hv
-        have hm72 : Mapped m0.dmem a.data 72 := mapped_words (n := 9) fun k hk ↦ by
-          by_cases h6 : k < 6
-          · exact low k (by omega)
-          · exact vec_words (o := 6) hv k (by omega) (by omega)
-        have h72 : Eqs m.dmem m'.dmem a.data 72 := arg hrd (by decide) hm72
-        have hb0 : CodewordBuf m.dmem a.data = CodewordBuf m0.dmem a.data :=
-          Eqs.codewordBuf fun i hi ↦ arg_keep hE hk hrd (hm72 i hi) (inRange_lt' (by show i < 168; omega))
-        refine h72.codeword (htag ▸ hlt) (fun x hx ↦ ?_) hcw
-        rw [hb0] at hx
-        unfold CodewordBuf at hx
-        rw [ite_eq_right h2, Option.mem_some_iff] at hx
-        subst hx
-        obtain ⟨c, h0, h8, h16, hl, -⟩ := hv
-        rw [e] at h16
-        refine buf (c := 8 * wordOf m0.dmem (off a.data 48) 8) (by simp [rest, h2]) ?_
-        rw [usize_word h0, usize_word h16]
-        omega
-    · exact (show Eqs m.dmem m'.dmem (off a.data 120) 40 from e 72 48 ▸ htail.sub (by omega)).tree (buf (by simp [rest]) (Nat.mul_le_mul_left 32 (cap hv120))) htree
-    · exact (show Eqs m.dmem m'.dmem (off a.data 160) 8 from e 72 88 ▸ htail.sub (by omega)).usize h160
-    · have h2' : wordOf m0.dmem a.data 8 = 2 := by rw [← htag, ← (hlow.mono (k := 8) (by omega)).word]; exact h2
-      have hm24 : Mapped m0.dmem a.stackVec 24 := mapped_words (n := 3) fun k hk ↦ vec_words (o := 0) (q := a.stackBuf) (len := a.stack.length)
-        ⟨scap, by simpa [off] using s0, by simpa [off] using s8, by simpa [off] using s16, sle, slt, sne, sal⟩ k (by omega) (by omega)
-      have hv := hsv (htag.trans h2')
-      refine ⟨(arg hrs (Nat.le_refl 24) hm24).vec hv.1, Eqs.ks (Eqs.ofOwn hs (.inr ⟨(a.stackBuf, 8 * scap), hobm _ (List.mem_filter.mpr ⟨?_, decide_eq_true (.inr h2')⟩), rfl, by show 8 * _ ≤ 8 * _; omega⟩)) hv.2⟩
-      rw [htk]
-      exact List.mem_cons_self
+  unfold OpenedHeld
+  rw [ite_eq_left rfl]
+  refine ⟨⟨?_, htail.mono (by omega) |>.ntt (buf (by simp [rest]) (Nat.mul_le_mul_left 8 (cap hv72))) (buf (by simp [rest]) (Nat.mul_le_mul_left tableBytes (cap hv96))) hntt, ?_, ?_⟩, fun h2 ↦ ?_,
+    fun b hb ↦ hsub b (hobm b hb)⟩
+  · by_cases h2 : wordOf m0.dmem a.data 8 = 2
+    · exact hlow.codeword_none (htag.trans h2) hcw
+    · have hv : ∃ (w : BitVec 64) (len : Nat), VecAt m0.dmem (off a.data 48) w len ∧ wordOf m0.dmem a.data 8 < 2 := by
+        rcases hcw0 with ⟨h0, w, hv⟩ | ⟨h0, w, xs, hv, -⟩ | ⟨h0, -⟩
+        · exact ⟨w, _, hv.1, by rw [usize_word h0]; decide⟩
+        · exact ⟨w, _, hv.1, by rw [usize_word h0]; decide⟩
+        · exact absurd (usize_word h0) h2
+      obtain ⟨w, len, hv, hlt⟩ := hv
+      have hm72 : Mapped m0.dmem a.data 72 := mapped_words (n := 9) fun k hk ↦ by
+        by_cases h6 : k < 6
+        · exact low k (by omega)
+        · exact vec_words (o := 6) hv k (by omega) (by omega)
+      have h72 : Eqs m.dmem m'.dmem a.data 72 := arg hrd (by decide) hm72
+      have hb0 : CodewordBuf m.dmem a.data = CodewordBuf m0.dmem a.data :=
+        Eqs.codewordBuf fun i hi ↦ arg0 hrd (hm72 i hi) (inRange_lt' (by show i < 168; omega))
+      refine h72.codeword (htag ▸ hlt) (fun x hx ↦ ?_) hcw
+      rw [hb0] at hx
+      unfold CodewordBuf at hx
+      rw [ite_eq_right h2, Option.mem_some_iff] at hx
+      subst hx
+      obtain ⟨c, h0, h8, h16, hl, -⟩ := hv
+      rw [e] at h16
+      refine buf (c := 8 * wordOf m0.dmem (off a.data 48) 8) (by simp [rest, h2]) ?_
+      rw [usize_word h0, usize_word h16]
+      omega
+  · exact (show Eqs m.dmem m'.dmem (off a.data 120) 40 from e 72 48 ▸ htail.sub (by omega)).tree (buf (by simp [rest]) (Nat.mul_le_mul_left 32 (cap hv120))) htree
+  · exact (show Eqs m.dmem m'.dmem (off a.data 160) 8 from e 72 88 ▸ htail.sub (by omega)).usize h160
+  · have h2' : wordOf m0.dmem a.data 8 = 2 := by rw [← htag, ← (hlow.mono (k := 8) (by omega)).word]; exact h2
+    have hm24 : Mapped m0.dmem a.stackVec 24 := mapped_words (n := 3) fun k hk ↦ vec_words (o := 0) (q := a.stackBuf) (len := a.stack.length)
+      ⟨scap, by simpa [off] using s0, by simpa [off] using s8, by simpa [off] using s16, sle, slt, sne, sal⟩ k (by omega) (by omega)
+    have hv := hsv (htag.trans h2')
+    refine ⟨(arg hrs (Nat.le_refl 24) hm24).vec hv.1, Eqs.ks (Eqs.ofOwn hs (.inr ⟨(a.stackBuf, 8 * scap), hobm _ (List.mem_filter.mpr ⟨?_, decide_eq_true (.inr h2')⟩), rfl, by show 8 * _ ≤ 8 * _; omega⟩)) hv.2⟩
+    rw [htk]
+    exact List.mem_cons_self
+
+/-- **The commitment that level 0 opens**: the blocks that the stack and the `ProverData` hold are at different addresses. -/
+theorem opened_zero_keep (hE : RecEntry rt S σ T pool wp tb cell sc a W m0)
+    (hk : CallKept rt S σ T pool wp tb cell sc f taken a.ps m0 σ' lines own m) (hk' : CallKept rt S σ T pool wp tb cell sc f' taken a.ps m0 σ'' lines' own' m')
+    (hf : FrSame m0 recFrame N L m.dmem m'.dmem) (hs : OwnSame mid m.dmem m'.dmem) (hsub : ∀ b ∈ mid, b ∈ own') (h : RecOpened a m0 own 0 level before n m)
+    (hc : (clear L 72 && clear L 448 && clear L 664 && clear L 560) = true) (ho : 1856 ≤ N) (hst : Stays own mid ((a.openedBlocks m0.dmem).map (·.1))) :
+    RecOpened a m0 own' 0 level before n m' := by
+  simp only [Bool.and_eq_true] at hc
+  obtain ⟨⟨⟨c1, c2⟩, c3⟩, c4⟩ := hc
+  have hh := h.held
+  unfold OpenedHeld at hh
+  rw [ite_eq_left rfl] at hh
+  obtain ⟨hpd, hsv, hob⟩ := hh
+  have hobm : ∀ b ∈ a.openedBlocks m0.dmem, b ∈ mid := fun b hb ↦ hst b (hob b hb) (List.mem_map_of_mem hb)
+  refine ⟨opened_core hE (fun hr hm hq ↦ arg_keep hE hk hr hm hq) (fun hr hm hq ↦ arg_keep hE hk' hr hm hq) hs hsub hpd hsv hobm, hf.frWord h.tag c1 (by omega), ?_, fun h0 ↦ absurd rfl h0⟩
   · have hm := h.msg
     by_cases h2 : wordOf m0.dmem a.data 8 = 2
     · rw [ite_eq_left ⟨rfl, h2⟩] at hm ⊢
