@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Runtime.X64.MaskedHost
+public import Bridge.Elf.ElfWitness
 import Elf.X64.Sym.Cfg.Step1
 import ProverAsm.Heavy
 
@@ -22,11 +23,33 @@ open Kraken (Labels)
 
 @[expose] public section
 
-/-- Neither function has the entry label of the other. -/
+/-- The numbers (`labelKey`) of a text's labels. The kernel compares two numbers where it would compare two strings byte
+by byte. -/
+def labelKeys (F : List Directive) : List Nat :=
+  F.filterMap fun d ↦ match d with
+    | .label l => some (NativeRustc.ElfWitness.labelKey l)
+    | _ => none
+
+/-- Neither function has the entry label of the other, by the labels' numbers: a check of many functions against one
+text `G` reads `labelKeys G` once, where a search of `G` for each would walk its directives again. -/
 def apart (F G : List Directive) : Bool :=
   match F[0]?, G[0]? with
-  | some (Kraken.Directive.label l), some (Kraken.Directive.label l') => !F.any (·.isLabel l') && !G.any (·.isLabel l)
+  | some (Kraken.Directive.label l), some (Kraken.Directive.label l') =>
+    !(labelKeys F).contains (NativeRustc.ElfWitness.labelKey l') && !(labelKeys G).contains (NativeRustc.ElfWitness.labelKey l)
   | _, _ => false
+
+theorem mem_labelKeys {F : List Directive} {l : Kraken.Label} :
+    NativeRustc.ElfWitness.labelKey l ∈ labelKeys F ↔ Kraken.Directive.label l ∈ F := by
+  unfold labelKeys
+  rw [List.mem_filterMap]
+  refine ⟨fun ⟨d, hd, e⟩ ↦ ?_, fun h ↦ ⟨_, h, rfl⟩⟩
+  cases d <;> first | cases e | (obtain rfl := NativeRustc.ElfWitness.labelKey_inj (Option.some.inj e); exact hd)
+
+/-- No directive of `F` is the label `l`. -/
+theorem contains_labelKeys {F : List Directive} {l : Kraken.Label} :
+    (labelKeys F).contains (NativeRustc.ElfWitness.labelKey l) = false ↔ ∀ d ∈ F, d ≠ .label l := by
+  rw [← Bool.not_eq_true, List.contains_iff_mem, mem_labelKeys]
+  exact ⟨fun h d hd e ↦ h (e ▸ hd), fun h hm ↦ h _ hm rfl⟩
 
 /-- The directives at an address of `Bad`. -/
 def AtBad [Host] (Bad : Int64 → Prop) (k : Nat) : Prop := Bad (Host.addrOf k)
@@ -87,16 +110,16 @@ theorem off_of_apart {F G : List Directive} {k b j : Nat} (hF : Placed F k) (hG 
   unfold apart at h
   split at h
   · next l l' h0 h0' =>
-    rw [Bool.and_eq_true, Bool.not_eq_true', Bool.not_eq_true', List.any_eq_false, List.any_eq_false] at h
+    rw [Bool.and_eq_true, Bool.not_eq_true', Bool.not_eq_true', contains_labelKeys, contains_labelKeys] at h
     rcases Nat.le_total k b with hk | hk
     · obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le hk
       have h1 := get_placed hG (i := 0) (by omega)
       rw [Nat.add_zero, get_placed hF (by omega), h0'] at h1
-      exact h.1 _ (List.mem_of_getElem? h1) (Kraken.Directive.isLabel_iff.2 rfl)
+      exact h.1 _ (List.mem_of_getElem? h1) rfl
     · obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le hk
       have h1 := get_placed hF (i := 0) (by omega)
       rw [Nat.add_zero, get_placed hG (by omega), h0] at h1
-      exact h.2 _ (List.mem_of_getElem? h1) (Kraken.Directive.isLabel_iff.2 rfl)
+      exact h.2 _ (List.mem_of_getElem? h1) rfl
   · cases h
 
 /-- **No instruction of a placed function is at the address of a label of `ls`.** `h0`, `hn`: the function begins with its entry label and has no label of `ls`. -/

@@ -77,11 +77,11 @@ theorem beside_of_labels {F G : List Directive} (h : offLabels F = true) (hG : G
     unfold apart
     rw [e1, List.getElem?_cons_zero]
     dsimp only
-    rw [Bool.and_eq_true, Bool.not_eq_true', Bool.not_eq_true', List.any_eq_false, List.any_eq_false]
+    rw [Bool.and_eq_true, Bool.not_eq_true', Bool.not_eq_true', contains_labelKeys, contains_labelKeys]
     refine ⟨fun d hd he ↦ ?_, fun d hd he ↦ ?_⟩
-    · rw [Kraken.Directive.isLabel_iff.1 he] at hd
+    · rw [he] at hd
       exact off _ hd m1
-    · rw [Kraken.Directive.isLabel_iff.1 he] at hd
+    · rw [he] at hd
       rcases b3 _ hd with e | e
       · exact off l0 List.mem_cons_self (e ▸ m1)
       · rw [h.1] at e
