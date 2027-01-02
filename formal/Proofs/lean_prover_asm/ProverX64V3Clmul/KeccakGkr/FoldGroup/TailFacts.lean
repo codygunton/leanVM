@@ -29,6 +29,9 @@ namespace ProverX64V3Clmul.KeccakGkr.FoldGroup
 
 open NativeRustcX64 NativeRustcX64.Sym
 
+-- One declaration at a time, to bound the memory of this module's kernel checks.
+set_option Elab.async false
+
 @[expose] public section
 
 /-- **The tail's blocks** of `fold_group::<N>` placed at `k`, consecutive from `head N`, with the

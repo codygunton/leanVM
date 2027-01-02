@@ -1176,6 +1176,9 @@ theorem places_apart_moved : placesApartK (match placesW with | .node k i a l r 
         NS='ProverAsm.P02CertSrc.'
         m=c.add(Mod(G+'PlacesOld',[G+'Look',NS+'PlacesOld','ProverAsm.Witness.ImageSplit','ProverAsm.Heavy'],'Cert','**LinkedPlaces of the frozen text, in numbers**',' Wave.L '+NS.rstrip('.')))
         m.t.append('''
+-- One declaration at a time, to bound the memory of this module's kernel checks.
+set_option Elab.async false
+
 theorem places_old_ok : placesNatK (fun l ↦ lk (labelKey l)) (pinnedRelro ++ pinnedTargets) pinnedData = true := by
   decide +kernel
 
@@ -1252,6 +1255,9 @@ theorem linked_file {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t 
         n=sum(1 for s in c.X.fs for x in s.dirs if x[0]=='J')
         m=c.add(Mod(G+'Pairs',[G+'Code',G+'Objects',G+'Tables','ProverAsm.Runtime.X64.TlsPairCheck','ProverAsm.Heavy'],'Code','the thread-local pairs of the layout',' Wave.L ProverAsm.Runtime.TlsPair'))
         m.t.append(f'''
+-- One declaration at a time, to bound the memory of this module's kernel checks.
+set_option Elab.async false
+
 /-- **{n} places**: the functions have {n} `leaq S@TLSLD(%rip), %rdi`. -/
 theorem pairs_count : (fs.map fun r ↦ (r.1.2.filter isTlsLea).length).sum = {n} := by
   decide +kernel

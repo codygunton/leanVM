@@ -301,6 +301,18 @@ def build():
         return ["public import Bridge.ProverX64V3Clmul.Code.%s.%s" % mods[l] for l in sorted(set(ls), key=lambda l: mods[l])]
 
     ins = [x for x in order if x in mods]
+    # The table's check in pieces of CHUNK entries, each a declaration of its own: the kernel keeps what one check
+    # evaluated until its declaration ends.
+    CHUNK = 8
+    starts = list(range(0, len(order), CHUNK))
+    pieces = "\n".join(
+        "theorem claimTable_ok%d : ((claimTable.drop %d).take %d).all entryOkAt = true := by decide +kernel" % (j, s, CHUNK)
+        for j, s in enumerate(starts[:-1]))
+    pieces += "\ntheorem claimTable_ok%d : (claimTable.drop %d).all entryOkAt = true := by decide +kernel" % (
+        len(starts) - 1, starts[-1])
+    proof = "claimTable_ok%d" % (len(starts) - 1)
+    for j in reversed(range(len(starts) - 1)):
+        proof = "ProverAsm.all_drop_of %d %d claimTable_ok%d (%s)" % (starts[j], CHUNK, j, proof)
     ok = ["module\n"] + imports(ins) + ["public import ProverAsm.Runtime.X64.Spawn.ClaimStack", "import ProverAsm.Heavy", """
 namespace ProverAsm.Runtime.X64.Spawn
 
@@ -321,8 +333,14 @@ def indirectSites : List String :=
     | some c => if (callKinds c).any (fun k ↦ match k with | .indirect => true | _ => false) then some e.1 else none
     | none => none
 
+-- One declaration at a time, to bound the memory of this module's kernel checks.
+set_option Elab.async false
+
+""" + pieces + """
+
 /-- The table is true of the placed code. -/
-theorem claimTable_ok : claimTable.all entryOkAt = true := by decide +kernel
+theorem claimTable_ok : claimTable.all entryOkAt = true :=
+  """ + proof + """
 
 end
 
@@ -371,10 +389,17 @@ def offOk (l : String) : Bool :=
       | .direct g => stopLabels.contains g || offTable.contains g
       | _ => true
 
+-- One declaration at a time, to bound the memory of this module's kernel checks.
+set_option Elab.async false
+
+theorem chain_ok1 : chainTable.all chainOk = true := by decide +kernel
+theorem chain_ok2 : offTable.all offOk = true := by decide +kernel
+theorem chain_ok3 : offTable.contains drainLabel = false := by decide +kernel
+
 /-- **No function between the worker's start closure and `drain` but the chain's**: each function of the chain calls only the
 chain, functions that never reach `drain`, and stops; `drain` is not among those. -/
-theorem chain_ok : chainTable.all chainOk = true ∧ offTable.all offOk = true ∧ offTable.contains drainLabel = false := by
-  decide +kernel
+theorem chain_ok : chainTable.all chainOk = true ∧ offTable.all offOk = true ∧ offTable.contains drainLabel = false :=
+  ⟨chain_ok1, chain_ok2, chain_ok3⟩
 
 end
 
