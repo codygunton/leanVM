@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Table.Prove.Bind.SmallCall
 public import ProverAsm.Bus.X64.Table.Prove.Bind.Sum
+import ProverAsm.Bus.X64.Table.Prove.Join
 import ProverAsm.Bus.X64.Table.Prove.Bind.Pair
 import ProverAsm.Bus.X64.Table.Prove.Bind.Lane
 import ProverAsm.Runtime.X64.Reach
@@ -36,21 +37,7 @@ def LargeFold [Host] (c : TCall) (k r : Nat) (P : Ptrs) (d : Driver) (rk : E) (s
 end
 
 section
-variable [Host] {c : TCall} {k i j r : Nat} {P Q : MachineData → Prop} {M R : MachineState → Prop}
-
-/-- **A stretch, and what follows each of its ends.** -/
-theorem stretch_then (h1 : Stretch k i P M) (h2 : ∀ st, M st → Eventually (step1 Host.exe) (fun st' ↦ R st' ∨ TableRefused k st st') st) : Stretch k i P R := fun m hm ↦
-  (eventually_reaches (h1 m hm)).bind fun st ⟨hst, hr⟩ ↦ hst.elim (fun h ↦ (h2 st h).mono fun _ h ↦ h.imp_right fun h ↦ h.up hr (fun _ h ↦ h) (fun _ h ↦ h) fun _ h ↦ h) fun h ↦ .done _ (.inr h)
-
-/-- A stretch from the place where the run is. -/
-theorem from_at (h : Stretch k j Q R) {st : MachineState} (hst : At k j Q st) : Eventually (step1 Host.exe) (fun st' ↦ R st' ∨ TableRefused k st st') st := by
-  obtain ⟨hpc, hq⟩ := hst
-  have e : (⟨st.data, Host.addrOf (k + j)⟩ : MachineState) = st := by cases st; exact congrArg _ hpc.symm
-  have := h st.data hq
-  rwa [e] at this
-
-theorem stretch_end {st : MachineState} (h : R st) : Eventually (step1 Host.exe) (fun st' ↦ R st' ∨ TableRefused k st st') st := .done _ (.inl h)
-
+variable [Host] {c : TCall} {k i r : Nat}
 variable {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {Pt : Ptrs} {d : Driver} {rk : E} {sp : Sponge} {bytes : List UInt8} {pv : VecHdr}
 
 /-- **One table.** -/
