@@ -106,6 +106,7 @@ theorem to_execution (P : ProveRun r b x R M t tb off Sw S Sc kp ke V eno) (B : 
     have hu : (serialExec (Block := Unit) program y es).unconstrainedReads = [] := Array.toList_eq_nil_iff.2 at69.read
     exact fits ((lateResult_iff (ks := ⟨y.2.2.toList⟩) (x := x) hu).1 (frontErr_result h he'.1))
 
+omit [Host] in
 /-- **The premise `ToExecution` of the join.** -/
 theorem toExecution : ToExecution := fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ H _ _ _ _ _ _ _ B ↦
   let ⟨C, Rel, σ1, e, ks, ebl, kbl, mx, cold, T, pool, wp, sc, q, h1, _, h⟩ := to_execution H.run B

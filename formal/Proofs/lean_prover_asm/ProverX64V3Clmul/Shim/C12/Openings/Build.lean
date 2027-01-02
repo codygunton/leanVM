@@ -31,7 +31,7 @@ theorem to_powers_span [StopOk Stp a] (hp : Placed code k) (h : BuildPreAt .none
     (hT : 2 ≤ T) (hT64 : T < 2 ^ 64) (hn : 4096 < a.run.span) :
     Eventually (step1 Host.exe) (fun o ↦ Stp o ∨ ∃ σ' base n, D1.AtOpen k rt σ0 T pool wp cell sc a m0 σ' base n o ∧ 0 < n)
       ⟨m0, Host.addrOf (k + 118)⟩ := by
-  have : StopOkC ⟨[LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit], [], []⟩ Stp a :=
+  have : StopOkC ⟨[LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit], [], [], []⟩ Stp a :=
     StopOkC.of_stopOk (fun s hs _ he ↦ by
       obtain rfl := List.mem_singleton.1 hs
       exact he) fun _ hd ↦ absurd hd List.not_mem_nil
@@ -40,7 +40,7 @@ theorem to_powers_span [StopOk Stp a] (hp : Placed code k) (h : BuildPreAt .none
   have hst : AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 c0 (P0 m0) (startG (tb + addrOf inTaskDtpoffLabel) m0)
       ⟨m0, Host.addrOf (k + c0.i)⟩ :=
     (start_at h hS8 (fun q hq hx ↦ hq (let ⟨r, hr, hin⟩ := hx; ⟨r, List.mem_append_left _ hr, hin⟩)) rfl).toRel
-  refine (s1_named (Stp := Stp) (G := ⟨[LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit], [], []⟩) List.mem_cons_self hp h
+  refine (s1_named (Stp := Stp) (G := ⟨[LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit], [], [], []⟩) List.mem_cons_self hp h
     hSr hmal hst).bind fun s hs ↦ ?_
   rcases hs with ⟨g, hA⟩ | hs
   swap
@@ -139,7 +139,7 @@ theorem to_writer (hp : Placed code k) {kR kL kLin S'' Sd : Nat}
   have hColL : ∀ q, InRange (g 204) (8 * (50 * 2 ^ L)) q → LooseF σ0 T sc [] m0 q := fun q hq ↦ (A.colB q hq).2
   have hrbx : (reg s1.data .rbx).toNat = 2 ^ L / 512 := by rw [H.rbx, A.rbx]
   have hv : (runVtableLabel, runTrampoline) ∈ buildJobVtables := by decide
-  have J := job_of (C := site3At 1892) h hS8 hSd' hT hv P rfl
+  have J := job_of (C := site3At 1892) ⟨rfl, rfl⟩ h hS8 hSd' hT hv P rfl
     (run_jobAt (i := 1892) hpR hpL hpLin K rfl rfl hrbx hColL hbud hd (hhu.of_kept P.hole))
   have Q := pt_of (C := site3At 1892) site3_ok h hT hv P hSd'
   refine (ProverAsm.Runtime.X64.DispSite.at_open (C := site3At 1892) site3_ok.toOk hp Q hpc H.rsp (H.df.trans A.df)).mono fun o O ↦

@@ -1,4 +1,4 @@
-import ProverEnd.Values.End
+import ProverEnd.Values.EndTarget
 import ProverEnd.EndPremises
 import ProverX64V3Clmul.Shim.ProveJoin.Closed
 import ProverAsm.Heavy
@@ -22,7 +22,7 @@ theorem proveCorrect_of_rows
     (c5 : ∀ [Host], TablesToRebuild) (c6 : ∀ [Host], RebuildToReduction) (c7 : ∀ [Host], ∀ rt S0 Sw tb cell off, KeccakReturn rt S0 Sw tb cell off) (c8 : ∀ [Host], ReductionToOpening)
     (c9 : ∀ [Host], ∀ rt S0 Sw tb cell off, PcsReturn rt S0 Sw tb cell off) (c10 : ∀ [Host], OpeningToReturn)
     (h3 : FromExecutionReturn) (h4 : CauseOfRefusal) (h5 : CauseOfStatus4) (h6 : SetupStopNamed) (h7 : SetupStopInExecution) (h8 : RandomStopNamed) (h9 : ReturnGrows) : ProveCorrect :=
-  proveCorrect_of_pieces c1 c2 c4 c5 c6 c7 c8 c9 c10 Values.openingAccepted Values.runIsProof h3 h4 h5 h6 h7 h8 h9 replay_of_execute
+  proveCorrect_of_pieces c1 c2 c4 c5 c6 c7 c8 c9 c10 Deployment.C11.Target.openingAccepted Deployment.C11.Target.runIsProof h3 h4 h5 h6 h7 h8 h9 replay_of_execute
 
 end ProverEnd
 

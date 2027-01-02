@@ -3,6 +3,8 @@ module
 public import ProverAsm.Bus.X64.Balance.Runs.Drawn
 import ProverAsm.Bus.X64.Balance.Runs.Keep
 import ProverAsm.Bus.X64.Balance.Build.Values
+import ProverAsm.Bus.X64.Balance.Runs.GrpStart
+import ProverAsm.Bus.X64.LeafFns.Layout.Abort
 import ProverAsm.Transcript.X64Tier.Duplex
 import ProverAsm.Runtime.Mono
 import ProverX64V3Clmul.Runtime.AllocAbort
@@ -12,8 +14,6 @@ import ProverAsm.Heavy
 # The first stretch of `leaf::prove_balance` (directives 0 to 776)
 
 `drawn_step`: from the entry (`AtEntry`) to the seventeen drawn challenges (`AtDrawn`), or a refused allocation. `at_drawn` reads the record from the state that `quiet_to776` gives.
-
-Open premise: `leaf::layout` meets its contract, its only other end a refused allocation (`LeafLayoutOr AllocAbort`).
 -/
 
 namespace ProverAsm.Bus.X64.Balance.CutState
@@ -282,18 +282,34 @@ theorem at_drawn (hE : AtEntry c) (hS : fsz ≤ c.S)
 
 theorem malloc_sites : (45, some "malloc@GOTPCREL") ∈ callsIn balanceCode 0 balanceCode.length ∧ (436, some "malloc@GOTPCREL") ∈ callsIn balanceCode 0 balanceCode.length := by decide +kernel
 
+/-- **`leaf::layout` returns**, or ends at a refused allocation: from its code and that of its sort. -/
+theorem leafLayout_of {S0 Sw offS S : Nat} (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hS : S0 + 23488 ≤ S) : LeafLayoutOr AllocAbort c.rt S := by
+  obtain ⟨-, -, hcp, -, -, -, hmal, hcal, -, -, hfr, -⟩ := hB.contracts.1
+  obtain ⟨_, a0⟩ : ∃ k, Placed ProverX64V3Clmul.Bus.LeafLayout.code k := placed_at hB (d := 0) (i := 62) rfl rfl
+  obtain ⟨_, a1⟩ : ∃ k, Placed ProverX64V3Clmul.Verifier.MultilinearStackOffsets.code k := placed_at hB (d := 13) (i := 55) rfl rfl
+  obtain ⟨_, a2⟩ : ∃ k, Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure04.code k := placed_at hB (d := 13) (i := 59) rfl rfl
+  obtain ⟨_, a3⟩ : ∃ k, Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Vec.code k := placed_at hB (d := 13) (i := 62) rfl rfl
+  obtain ⟨_, a4⟩ : ∃ k, Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure06.code k := placed_at hB (d := 13) (i := 61) rfl rfl
+  obtain ⟨_, a5⟩ : ∃ k, Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure05.code k := placed_at hB (d := 13) (i := 60) rfl rfl
+  obtain ⟨_, a6⟩ : ∃ k, Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure0.code k := placed_at hB (d := 13) (i := 56) rfl rfl
+  obtain ⟨_, a7⟩ : ∃ k, Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure02.code k := placed_at hB (d := 13) (i := 57) rfl rfl
+  obtain ⟨_, a8⟩ : ∃ k, Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure03.code k := placed_at hB (d := 13) (i := 58) rfl rfl
+  obtain ⟨Sc, e⟩ : ∃ Sc, Sc = S0 + 1280 := ⟨_, rfl⟩
+  exact ProverAsm.Bus.X64.LeafLayout.leafLayout_abort a0 a1 a2 a3 a4 a5 a6 a7 a8 hmal hcal hfr (hcp.up (S' := Sc) (by omega)) (by omega) (by omega) (by omega)
+
 /-- **From the entry to the drawn challenges** (directives 0 to 776), or a refused allocation: of the bytecode's columns or of the weights, or inside `leaf::layout`. -/
-theorem drawn_step {S0 Sw Sl offS : Nat} (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hlay : LeafLayoutOr AllocAbort c.rt Sl) (h0 : S0 ≤ Sl) (hSl : Sl + 2464 ≤ c.S) (hp : Placed balanceCode k) (hS : busStack S0 ≤ c.S) (hE : AtEntry c) :
+theorem drawn_step {S0 Sw offS : Nat} (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hp : Placed balanceCode k) (hS : busStack S0 ≤ c.S) (hE : AtEntry c) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 776) ∧ ∃ F s sp σ' lines, AtDrawn c F s sp σ' lines st.data) ∨ BalanceRefused k ⟨c.m0, Kraken.label! proveBalanceLabel⟩ st) ⟨c.m0, Kraken.label! proveBalanceLabel⟩ := by
   have hS1 : S0 + 73728 ≤ c.S := hS
   have hfz : fsz = 2464 := rfl
   obtain ⟨-, -, -, -, -, -, hmal, -⟩ := hB.contracts.1
+  have hlay := leafLayout_of hB (S := S0 + 23488) (Nat.le_refl _)
   obtain ⟨_, hk⟩ := hB.list (ProverX64V3Clmul.Transcript.FiatShamirStateDuplex.entryLabel, ProverX64V3Clmul.Transcript.FiatShamirStateDuplex.code) (List.mem_flatten.mpr ⟨_, List.mem_of_getElem? (i := 12) rfl, List.mem_of_getElem? (i := 2) rfl⟩)
   have hD := ProverAsm.Transcript.X64Tier.Duplex.duplex_spec hk
   have hf := leafJob_allocs hB.list
   have e : (⟨c.m0, Host.addrOf (k + c0.i)⟩ : MachineState) = ⟨c.m0, Kraken.label! proveBalanceLabel⟩ := by rw [show Kraken.label! proveBalanceLabel = _ from hp.label (j := 0) rfl]; rfl
   have hDS : ProverAsm.Statement.TranscriptTier.duplexStack + fsz ≤ c.S := Nat.le_trans (by decide : _ ≤ 73728) (by omega)
-  have run := quiet_to776 hp (hmal.up h0) hlay hD hE.call.inputs hE.call.pre.2.2.1.2.1 (by omega) hDS
+  have run := quiet_to776 hp (hmal.up (S' := S0 + 23488) (by omega)) hlay hD hE.call.inputs hE.call.pre.2.2.1.2.1 (by omega) hDS
   rw [e] at run
   refine run.mono fun st h ↦ ?_
   rcases h with (⟨i, d, r, hi, h1, h2, h3, h4, h5⟩ | ⟨d, h1, h2, h3, h4⟩) | ⟨g, hA⟩

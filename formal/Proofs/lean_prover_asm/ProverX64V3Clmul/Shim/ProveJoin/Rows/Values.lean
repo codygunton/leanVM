@@ -13,7 +13,7 @@ import ProverAsm.Heavy
 /-!
 # The values of Prove's run, without the machine
 
-The specification's run from the bus to the opening, in the stages of the code: `BusStart`, `TablesRun`, `DrawsRun`, `KeccakRun`, with the claims that the opening takes. And the two facts on them that the join takes as premises: `OpeningAccepted` and `RunIsProof`. Both are proved in the package `prover_end` (`ProverEnd/Values/End.lean`), which gives them to the join (`ProverEnd/ProveFromRows.lean`).
+The specification's run from the bus to the opening, in the stages of the code: `BusStart`, `TablesRun`, `DrawsRun`, `KeccakRun`, with the claims that the opening takes. And the two facts on them that the join takes as premises: `OpeningAccepted` and `RunIsProof`. Both are proved in the package `prover_end` (`ProverEnd/Values/EndTarget.lean`), which gives them to the join (`ProverEnd/ProveFromRows.lean`).
 -/
 
 namespace ProverX64V3Clmul.Shim.ProveJoin.Rows

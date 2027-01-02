@@ -166,7 +166,7 @@ theorem AtPat.set_active (H : Pat' σ' own [(q, blocks a)] j gp pp m) (hk : Call
   have hsz : (actOf a (claimsOf a j)).toList.length = blocks a := by rw [Array.length_toList]; exact Array.size_ofFn
   have hact : VecOfAt m'.dmem (off (elemAt m.dmem (ofr m0 5296) j) 96) q 1 1 (BoolAt m'.dmem) (actOf a (claimsOf a j)).toList := by
     rw [hb]
-    refine ⟨⟨blocks a, u0, Nat.le_of_eq hsz, hlq.2.2.2.1⟩, by rw [off_off]; exact u1, by rw [off_off, hsz]; exact u2, hlq.2.2.1, Nat.mod_one _, by rw [hsz, Nat.one_mul]; exact hlq.2.1, fun i hi ↦ ?_⟩
+    refine ⟨⟨blocks a, u0, Nat.le_of_eq hsz, Nat.lt_trans hlq.2.2.2.1 (by decide)⟩, by rw [off_off]; exact u1, by rw [off_off, hsz]; exact u2, hlq.2.2.1, Nat.mod_one _, by rw [hsz, Nat.one_mul]; exact hlq.2.1, fun i hi ↦ ?_⟩
     have hi' : i < blocks a := hsz ▸ hi
     rw [Nat.one_mul]
     have e : (actOf a (claimsOf a j)).toList[i] = anyOn a (claimsOf a j) i := by simp [actOf]

@@ -177,6 +177,10 @@ theorem pre3_writes : writesWithin pre3.S0 [(0, 56, 80), (0, 216, 1464)] = true 
 
 /-! The registers at each run's end. -/
 
+-- Without the kernel's checks (`--dev`), `contradiction` is never run.
+set_option linter.unusedTactic false
+set_option linter.unreachableTactic false
+
 theorem loop1_regs : (∀ r, r ≠ .rsp → r ≠ .rdx → loop1.S0.reg r = some (.reg r)) ∧
     loop1.S0.reg .rsp = some (.ptr 0 8) ∧
     loop1.S0.reg .rdx = some (.bin .add .W64 (.lit 32) (.reg .rdx)) := by

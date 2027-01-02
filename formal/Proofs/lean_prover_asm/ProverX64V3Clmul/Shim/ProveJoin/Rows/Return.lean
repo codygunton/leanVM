@@ -1,4 +1,5 @@
 import ProverX64V3Clmul.Shim.ProveJoin.Rows.Stages
+import ProverX64V3Clmul.Shim.ProveJoin.BusTables.WholeTarget
 import ProverX64V3Clmul.Shim.ProveJoin.Rows.StageEnds
 import ProverAsm.Runtime.X64.Spawn.ClaimBudget
 import ProverAsm.Heavy
@@ -108,7 +109,7 @@ theorem leaves_fit {B Sw : Nat} (h : B + 68848 ≤ Sw) : ∃ n, ProverAsm.Runtim
 
 /-- **C11.09, from the rows**: on each execution from the entry of `prove_execution` the function returns with the result of the specification; or with an error of the input before the build; or the process ended for want of memory (`MemoryAbort`); or, where the process has no pool yet, the execution is at an end of a
 setup of the pool that it calls; or it ended for its threads. -/
-theorem execution_return [Host] (h1 : BusCallInputs) (h2 : ∀ rt S0 Sw tb cell off, BytecodeShareReturn rt S0 Sw tb cell off) (h3 : BusToTables) (h4 : ∀ rt S0 Sw tb cell off, TableReturn rt S0 Sw tb cell off) (h5 : TablesToRebuild)
+theorem execution_return [Host] (h1 : BusCallInputs) (h2 : ∀ rt S0 Sw tb cell off, BytecodeShareReturn rt S0 Sw tb cell off) (h4 : ∀ rt S0 Sw tb cell off, TableReturn rt S0 Sw tb cell off) (h5 : TablesToRebuild)
     (h6 : RebuildToReduction) (h7 : ∀ rt S0 Sw tb cell off, KeccakReturn rt S0 Sw tb cell off) (h8 : ReductionToOpening) (h9 : ∀ rt S0 Sw tb cell off, PcsReturn rt S0 Sw tb cell off) (h10 : OpeningToReturn) (v1 : OpeningAccepted) (v2 : RunIsProof)
     {C : Callees (EntryTypes RunTrace Unit)} {Rel : OnceRel RunTrace Unit} {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {tb cell : BitVec 64} {off : Nat} {Hm : DataMem → BitVec 64 → Prop} {szs secs sp sq sv} {Sw So cd : Nat}
     (K : RunCode cd) (hl : ListPlaced) (hm : MorePlaced) (L : ProveLink) (E : LayoutSecs szs secs sp sq sv) (B : ProveLibraryDf b.rt b.S Sw So tb cell off) (hw : b.rt.budget + 68848 ≤ Sw) (hh : HoleOff b.rt)
@@ -128,7 +129,7 @@ theorem execution_return [Host] (h1 : BusCallInputs) (h2 : ∀ rt S0 Sw tb cell 
   swap
   · exact ⟨j1, l0.trans l1, .inr (.inr (.inl a1))⟩
   have l1 := l0.trans l1
-  obtain ⟨j2, l2, a2 | a2⟩ := h3 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ H j1 l1 a1
+  obtain ⟨j2, l2, a2 | a2⟩ := Deployment.C8.Target.busToTables _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ H j1 l1 a1
   swap
   · exact ⟨j2, l1.trans l2, .inr (.inr (.inl (stage_abort a2)))⟩
   have l2 := l1.trans l2

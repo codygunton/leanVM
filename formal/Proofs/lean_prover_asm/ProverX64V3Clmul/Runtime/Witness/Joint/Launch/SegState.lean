@@ -40,7 +40,7 @@ theorem segB_at {q : BitVec 64} (h : InWords segB q) : 0x12060800 ≤ q.toNat �
   simp only [segB, List.mem_cons, List.not_mem_nil, or_false] at hb
   rcases hb with rfl | rfl | rfl | rfl <;> (unfold InRange at h; constructor <;> bv_omega)
 
-theorem segB_ok : (∀ b ∈ segB, NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 61 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64) ∧ segB.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2 := by
+theorem segB_ok : (∀ b ∈ segB, NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 56 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64) ∧ segB.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2 := by
   unfold segB NoWrap Apart
   decide
 

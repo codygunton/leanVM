@@ -240,7 +240,7 @@ theorem ask_rs (he : LEntry c) (hn : v.cs.length < 11) {x : Rx} {g : Nat → Bit
   exact hR3
 
 /-- **The call of `malloc`.** -/
-theorem ask_call (hp : Placed code k) (he : LEntry c) (hmal : MallocSpec c.rt S) (hSi : S ≤ 32760) (hE : GS c E) (h1 : 0 < half) (h2 : half ≤ 2000) (hn : v.cs.length < 11) {x : Rx} {g : Nat → BitVec 64}
+theorem ask_call (hp : Placed code k) (he : LEntry c) (hmal : MallocSpec c.rt S) (hSi : Fits c S) (hE : GS c E) (h1 : 0 < half) (h2 : half ≤ 2000) (hn : v.cs.length < 11) {x : Rx} {g : Nat → BitVec 64}
     (hA2 : TAt k c c9059W (RS c E v x) g st) (h72 : g 72 = g 41 + BitVec.ofNat 64 (24 * v.cs.length)) (h57 : g 57 = BitVec.ofNat 64 half) (h9 : inG g 9 = toF b) :
     Goes k s0 (fun st2 ↦ ∃ (st1 : MachineState) (σ2 : RtState), Match (c9059W.envAt k g st.data) w9059.S1 st1.data ∧ retOf st1.data = Host.addrOf (k + 9082) ∧ RS c E (chalV v b) x (more42 v g) st1.data ∧
       st2.pc = retOf st1.data ∧ (∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r) ∧ LSt c.dc 16 (Keep c x.σ st1.data.dmem) [(0, 16)] st1.data σ2 st2.data ∧
@@ -267,7 +267,7 @@ theorem ask_call (hp : Placed code k) (he : LEntry c) (hmal : MallocSpec c.rt S)
   exact ⟨st1, ⟨hr0, hpc, hpc2.symm⟩, hre, by rw [hL.rsp, hrsp1, BitVec.add_assoc]; rfl, h.1⟩
 
 /-- **The challenge is kept, and a block for the folded tables asked for.** -/
-theorem ask (hp : Placed code k) (he : LEntry c) (hmal : MallocSpec c.rt S) (hSi : S ≤ 32760) (hE : GS c E) (h1 : 0 < half) (h2 : half ≤ 2000) (hn : v.cs.length < 11)
+theorem ask (hp : Placed code k) (he : LEntry c) (hmal : MallocSpec c.rt S) (hSi : Fits c S) (hE : GS c E) (h1 : 0 < half) (h2 : half ≤ 2000) (hn : v.cs.length < 11)
     (hA : RAt k c E v c9059L (QChal half b) st) :
     Goes k s0 (fun st' ↦ ∃ x g, TAt k c c9082 (fun g d ↦ RS c E (chalV v b) x g d ∧ QAsk half b g) g st' ∧ Asked s0 c x half g st') st := by
   obtain ⟨x, g, hA2, h72, h19, h57, h9⟩ := ask_place he hn hA

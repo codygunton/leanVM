@@ -15,9 +15,7 @@ import ProverAsm.Bus.X64.Balance.AtPoint
 import ProverAsm.Bus.X64.Balance.Forms.Join
 import ProverAsm.Bus.X64.Balance.Share.Begin
 import ProverAsm.Bus.X64.Balance.Return
-import ProverAsm.Bus.X64.LeafFns.Layout.Abort
 import ProverAsm.Bus.X64.LeafFns.Push.Abort
-import ProverAsm.Bus.X64.Sort.MainB.Closed
 import ProverAsm.Contract.Prove.RunLibs
 import ProverAsm.Runtime.Mono
 import ProverAsm.Heavy
@@ -40,7 +38,6 @@ open ProverAsm.Bus.X64.Balance.Trees (HonestRoots)
 open ProverAsm.Statement.TranscriptTier (VecHdr)
 open LeanVM.Protocol.Compile (Sponge)
 open LeanVM.Protocol.Verifier (ColumnClaim)
-open ProverX64V3Clmul.Runtime (AllocAbort)
 
 @[expose] public section
 
@@ -62,20 +59,6 @@ variable [Host] {k S0 Sw offS : Nat} {c : Call}
 
 /-! ## The callees, from the placed code and the library -/
 
-/-- `leaf::layout` and the sort in it, with 23488 bytes of stack more than the library's. -/
-theorem layout_or (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) : LeafLayoutOr AllocAbort c.rt (S0 + 23488) := by
-  obtain ⟨-, -, hcpy, -, -, -, hmal, hcal, -, -, hfree, -⟩ := hB.contracts.1
-  obtain ⟨_, h1⟩ := placed_at hB (d := 0) (i := 62) (P := ProverX64V3Clmul.Bus.LeafLayout.code) rfl rfl
-  obtain ⟨_, h2⟩ := placed_at hB (d := 13) (i := 55) (P := ProverX64V3Clmul.Verifier.MultilinearStackOffsets.code) rfl rfl
-  obtain ⟨_, h3⟩ := placed_at hB (d := 13) (i := 59) (P := ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure04.code) rfl rfl
-  obtain ⟨_, h4⟩ := placed_at hB (d := 13) (i := 62) (P := ProverX64V3Clmul.Verifier.StackOffsetsClosure0Vec.code) rfl rfl
-  obtain ⟨_, h5⟩ := placed_at hB (d := 13) (i := 61) (P := ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure06.code) rfl rfl
-  obtain ⟨_, h6⟩ := placed_at hB (d := 13) (i := 60) (P := ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure05.code) rfl rfl
-  obtain ⟨_, h7⟩ := placed_at hB (d := 13) (i := 56) (P := ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure0.code) rfl rfl
-  obtain ⟨_, h8⟩ := placed_at hB (d := 13) (i := 57) (P := ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure02.code) rfl rfl
-  obtain ⟨_, h9⟩ := placed_at hB (d := 13) (i := 58) (P := ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure03.code) rfl rfl
-  exact ProverAsm.Bus.X64.LeafLayout.leafLayout_abort h1 h2 h3 h4 h5 h6 h7 h8 h9 hmal hcal hfree (hcpy.up (S' := S0 + 1280) (by omega)) (by omega) (by omega) (by omega)
-
 /-- What the stretch of the sides' blocks calls. -/
 theorem bltLib_of (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hp : Placed balanceCode k) (hS : busStack S0 ≤ c.S) (hE : AtEntry c) (s0 : MachineState) : BltLib k (S0 + 272) c s0 := by
   have hS1 : S0 + 73728 ≤ c.S := hS
@@ -87,12 +70,6 @@ theorem bltLib_of (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hp : Placed balan
   obtain ⟨_, h4⟩ := id hg
   exact ⟨hE, hp, leafJob_allocs hB.list, hmal.up (by omega), hcpy.up (by omega), ProverAsm.Bus.X64.LeafFns.Push.push_abort h1 h2 h3 h4 hmal hre (Nat.le_refl _),
     block_grow (placed_at hB (d := 0) (i := 68) rfl rfl) hg (hmal.up (by omega)) (hre.up (by omega)), by omega⟩
-
-/-- The stable sort of a group's blocks. -/
-theorem drift_of (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) : ProverAsm.Contract.Sort.BlocksHoleSpec ProverAsm.Contract.Sort.driftsortBlocksLabel c.rt (S0 + 15072) 21 201 := by
-  obtain ⟨-, -, hcpy, -⟩ := hB.contracts.1
-  exact ProverAsm.Bus.X64.Sort.MainB.driftsort_closed ⟨placed_at hB (d := 0) (i := 66) rfl rfl, placed_at hB (d := 0) (i := 67) rfl rfl, placed_at hB (d := 0) (i := 64) rfl rfl, placed_at hB (d := 0) (i := 63) rfl rfl⟩
-    (placed_at hB (d := 0) (i := 72) rfl rfl) hcpy (by omega) (by decide)
 
 /-- **The dispatch of the leaves and the serial pass** (directives 2457 to 3089), from the library: a claim has the 68848 bytes of stack that `BusCalls` asks of a worker. -/
 theorem tasks_to_leaves (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hp : Placed balanceCode k) (hS : busStack S0 ≤ c.S) (hbud : c.rt.budget = S0) (ho : c.sc.off = offS) (hE : AtEntry c) {F : Fix} {B : Blk} {V : Lev} {G : Grp}
@@ -120,10 +97,10 @@ theorem tasks_to_leaves (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hp : Placed
 public theorem to_products (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hp : Placed balanceCode k) (hS : busStack S0 ≤ c.S) (hbud : c.rt.budget = S0) (ho : c.sc.off = offS) (hE : AtEntry c) (hroots : HonestRoots) :
     Eventually (step1 Host.exe) (fun st ↦ ((∃ F g s sp σ' lines, AtProducts k c F g s sp σ' lines st) ∧ Reaches c.start st) ∨ BalanceRefused k c.start st) c.start := by
   have hS1 : S0 + 73728 ≤ c.S := hS
-  refine (eventually_reaches (drawn_step hB (layout_or hB) (by omega) (by omega) hp hS hE)).bind fun st1 ⟨h1, r1⟩ ↦ h1.elim (fun ⟨p1, F, s, sp, σ1, l1, h1⟩ ↦ ?_) fun h ↦ .done _ (.inr h)
+  refine (eventually_reaches (drawn_step hB hp hS hE)).bind fun st1 ⟨h1, r1⟩ ↦ h1.elim (fun ⟨p1, F, s, sp, σ1, l1, h1⟩ ↦ ?_) fun h ↦ .done _ (.inr h)
   refine (built_step (bltLib_of hB hp hS hE c.start) h1 p1 r1).bind fun st2 h2 ↦ h2.elim (fun h ↦ .done _ (.inr h)) fun ⟨⟨F', B, σ2, h2⟩, p2, r2⟩ ↦ ?_
   refine (eventually_reaches (levels_step hB hp hS hE h2 p2 r2)).bind fun st3 ⟨h3, r3⟩ ↦ h3.elim (fun ⟨p3, V, σ3, h3⟩ ↦ ?_) fun h ↦ .done _ (.inr h)
-  refine groups_step hB (drift_of hB) hp hS hE h3 p3 (r2.trans r3) (fun _ h ↦ .inr h) fun G σ4 st4 h4 p4 r4 ↦ ?_
+  refine groups_step hB hp hS hE h3 p3 (r2.trans r3) (fun _ h ↦ .inr h) fun G σ4 st4 h4 p4 r4 ↦ ?_
   refine (eventually_reaches (tasks_step hB hp hS hE h4 p4 r4)).bind fun st5 ⟨h5, r5⟩ ↦ h5.elim (fun ⟨p5, ts, σ5, h5⟩ ↦ ?_) fun h ↦ .done _ (.inr h)
   refine (tasks_to_leaves hB hp hS hbud ho hE h5 p5 (r4.trans r5)).bind fun st6 h6 ↦ h6.elim (fun h ↦ .done _ (.inr h)) fun ⟨p6, ⟨σ6, l6, h6⟩, r6⟩ ↦ ?_
   exact (ProverAsm.Bus.X64.Balance.Trees.leaves_products hB hp hS hE hroots p6 h6 r6).mono fun st7 h7 ↦ h7.elim .inr fun ⟨_, σ7, h7, r7⟩ ↦ .inl ⟨⟨_, _, _, _, σ7, _, h7⟩, r7⟩
