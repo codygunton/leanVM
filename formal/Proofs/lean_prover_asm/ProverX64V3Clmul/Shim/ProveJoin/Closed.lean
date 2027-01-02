@@ -74,7 +74,7 @@ theorem prove_halted
   have hS : a.n = ProverX64V3Clmul.Shim.frameSize + (a.n - 912) := (show a.n = 912 + (a.n - 912) by omega)
   obtain ⟨M, t, hK, hs, hc, hx⟩ := legalProve (S := a.n - 912) L hS hk I C
   have f1 : ProverX64V3Clmul.Execute.SegRun.workerFrame + drainFrame + 232 + segRunFrame + ProverX64V3Clmul.Execute.ExecOnce.frameSize + 1696 + 6128 ≤ 130160 := by decide +kernel
-  have f2 : 6128 + ProverX64V3Clmul.Execute.SegRun.workerFrame ≤ 68736 := by decide +kernel
+  have f2 : 6128 + ProverX64V3Clmul.Execute.SegRun.workerFrame ≤ 68848 := by decide +kernel
   have H : HaltedRun r (ctxOf p σ a m k (a.n - 912)) a.x (InMem a.R m.dmem) M t p.tb p.off p.Sw (p.rt.budget + 6128 + ProverX64V3Clmul.Execute.SegRun.workerFrame + drainFrame + 232) (p.rt.budget + 6128) kp ke anyAnswer e := {
     run := {
       hints := C.hints

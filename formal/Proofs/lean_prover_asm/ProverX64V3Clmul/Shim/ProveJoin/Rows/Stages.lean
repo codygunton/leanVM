@@ -45,7 +45,7 @@ def InExecution [Host] (cd : Nat) (x : ProverAsm.Statement.Input) (rt : Runtime)
     (r : Nat → MachineState) (i : Nat) : Prop :=
   ∃ (Block : Type) (C : Callees (EntryTypes RunTrace Block)) (Rel : OnceRel RunTrace Block) (b : ProverX64V3Clmul.Shim.Ctx) (Hm : DataMem → BitVec 64 → Prop) (Sw So : Nat) (σ0 : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock)
     (m : MachineData) (e : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block)) (ks : ProverAsm.Model.Orch.Blocks), (rt = b.rt ∧ S = b.S - 1024) ∧ RunCode cd ∧ ListPlaced ∧ MorePlaced ∧ ProveLink ∧ (∃ szs secs sp sq sv, LayoutSecs szs secs sp sq sv) ∧
-    ProveLibraryDf b.rt b.S Sw So tb cell off ∧ b.rt.budget + 68736 ≤ Sw ∧ (HoleOff rt) ∧ ProveModel C Rel x ∧ AtProveExecution C b tb cell off Hm x σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc ∧
+    ProveLibraryDf b.rt b.S Sw So tb cell off ∧ b.rt.budget + 68848 ≤ Sw ∧ (HoleOff rt) ∧ ProveModel C Rel x ∧ AtProveExecution C b tb cell off Hm x σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc ∧
     Trace r ∧ r i = ⟨mx, Kraken.label! ProverAsm.Contract.Prove.proveExecutionLabel⟩
 
 /-- **A stretch of `prove_execution`'s own code**, from directive `lo` to directive `hi`, on an execution from its entry: from a place `j` with `A` it comes to a place with `B`, or to a refused allocation of its own or of a function that it calls there. `A` may speak of the places before `j`. -/

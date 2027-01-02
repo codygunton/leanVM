@@ -454,7 +454,7 @@ theorem entry_at_cold (Block : Type) {σ : RtState} {d : DataMem} (H : OneCold s
     more := P.more
     link := { P.link with claim := EntryProve.claim_wrap hostFacts2, gPow := LaterCall.vtable_wrap hostFacts2 }
     secs := P.secs
-    library := ⟨L.1, L.2, (by decide : 1312 + 128448 ≤ FirstCall.stackX), (by decide : 2 * 1312 + 9936 ≤ FirstCall.stackX), (by decide : 0 + 1696 ≤ FirstCall.stackX), (by decide : 1312 + 51888 ≤ 1312 + 68736)⟩
+    library := ⟨L.1, L.2, (by decide : 1312 + 128448 ≤ FirstCall.stackX), (by decide : 2 * 1312 + 9936 ≤ FirstCall.stackX), (by decide : 0 + 1696 ≤ FirstCall.stackX), (by decide : 1312 + 51888 ≤ 1312 + 68848)⟩
     worker := Nat.le_refl _
     hole := holeOff_lib
     model := model0 hC ho

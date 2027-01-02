@@ -283,7 +283,7 @@ theorem at_drawn (hE : AtEntry c) (hS : fsz ≤ c.S)
 theorem malloc_sites : (45, some "malloc@GOTPCREL") ∈ callsIn balanceCode 0 balanceCode.length ∧ (436, some "malloc@GOTPCREL") ∈ callsIn balanceCode 0 balanceCode.length := by decide +kernel
 
 /-- **From the entry to the drawn challenges** (directives 0 to 776), or a refused allocation: of the bytecode's columns or of the weights, or inside `leaf::layout`. -/
-theorem drawn_step {S0 Sw offS : Nat} (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hlay : LeafLayoutOr AllocAbort c.rt (S0 + 16)) (hp : Placed balanceCode k) (hS : busStack S0 ≤ c.S) (hE : AtEntry c) :
+theorem drawn_step {S0 Sw Sl offS : Nat} (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hlay : LeafLayoutOr AllocAbort c.rt Sl) (h0 : S0 ≤ Sl) (hSl : Sl + 2464 ≤ c.S) (hp : Placed balanceCode k) (hS : busStack S0 ≤ c.S) (hE : AtEntry c) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 776) ∧ ∃ F s sp σ' lines, AtDrawn c F s sp σ' lines st.data) ∨ BalanceRefused k ⟨c.m0, Kraken.label! proveBalanceLabel⟩ st) ⟨c.m0, Kraken.label! proveBalanceLabel⟩ := by
   have hS1 : S0 + 73728 ≤ c.S := hS
   have hfz : fsz = 2464 := rfl
@@ -293,7 +293,7 @@ theorem drawn_step {S0 Sw offS : Nat} (hB : BusCalls c.rt S0 Sw c.tb c.cell offS
   have hf := leafJob_allocs hB.list
   have e : (⟨c.m0, Host.addrOf (k + c0.i)⟩ : MachineState) = ⟨c.m0, Kraken.label! proveBalanceLabel⟩ := by rw [show Kraken.label! proveBalanceLabel = _ from hp.label (j := 0) rfl]; rfl
   have hDS : ProverAsm.Statement.TranscriptTier.duplexStack + fsz ≤ c.S := Nat.le_trans (by decide : _ ≤ 73728) (by omega)
-  have run := quiet_to776 hp (hmal.up (S' := S0 + 16) (by omega)) hlay hD hE.call.inputs hE.call.pre.2.2.1.2.1 (by omega) hDS
+  have run := quiet_to776 hp (hmal.up h0) hlay hD hE.call.inputs hE.call.pre.2.2.1.2.1 (by omega) hDS
   rw [e] at run
   refine run.mono fun st h ↦ ?_
   rcases h with (⟨i, d, r, hi, h1, h2, h3, h4, h5⟩ | ⟨d, h1, h2, h3, h4⟩) | ⟨g, hA⟩

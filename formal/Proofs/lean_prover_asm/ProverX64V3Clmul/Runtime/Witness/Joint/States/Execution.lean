@@ -44,7 +44,7 @@ structure EntryPremises [Host] {Block : Type} (C : Callees (EntryTypes RunTrace 
   link : ProveLink
   secs : ∃ szs secs sp sq sv, LayoutSecs szs secs sp sq sv
   library : ProveLibraryDf b.rt b.S Sw So tb cell off
-  worker : b.rt.budget + 68736 ≤ Sw
+  worker : b.rt.budget + 68848 ≤ Sw
   hole : HoleOff b.rt
   model : ProveModel C Rel x
   entry : AtProveExecution C b tb cell off Hm x σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc
@@ -80,7 +80,7 @@ theorem entry_at [Two.End] (Block : Type) {σ : RtState} {d : DataMem} (H : OneM
     more := P.more
     link := { P.link with claim := EntryProve.claim_wrap hostFacts2, gPow := LaterCall.vtable_wrap hostFacts2 }
     secs := P.secs
-    library := ⟨L.1, L.2, (by decide : 1312 + 128448 ≤ FirstCall.stackX), (by decide : 2 * 1312 + 9936 ≤ FirstCall.stackX), (by decide : 0 + 1696 ≤ FirstCall.stackX), (by decide : 1312 + 51888 ≤ 1312 + 68736)⟩
+    library := ⟨L.1, L.2, (by decide : 1312 + 128448 ≤ FirstCall.stackX), (by decide : 2 * 1312 + 9936 ≤ FirstCall.stackX), (by decide : 0 + 1696 ≤ FirstCall.stackX), (by decide : 1312 + 51888 ≤ 1312 + 68848)⟩
     worker := Nat.le_refl _
     hole := holeOff_lib
     model := model0 hC ho

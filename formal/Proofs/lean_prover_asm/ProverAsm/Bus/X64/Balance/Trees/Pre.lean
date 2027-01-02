@@ -148,7 +148,7 @@ theorem lent_of (hE : AtEntry c) (b : Body c σ' lines own 8 m) (hS : 2464 ≤ c
 theorem products_call (hE : AtEntry c) (b : Body c σ' lines own 8 m) (hS : 2464 ≤ c.S) {g : ProductsArgs} (hps : g.ps = { c.a.ps with sponge := sp }) (hsent : Sent c c.a.ps.heap.proof sp [] σ' m) (ho : ∀ x ∈ c.a.ps.heap.blocks ++ g.taken, x ∈ own)
     (hnd : (c.a.ps.heap.blocks ++ g.taken).Nodup) (hdi : reg m .rdi = bf c.m0 1392) (hsi : reg m .rsi = bf c.m0 272) (hdx : reg m .rdx = balancePs c.m0)
     (hlv : ∀ t : Fin 3, LeavesAt m.dmem (off (bf c.m0 272) (leavesBytes * t.val)) (g.bufs t) (g.leaves t) ∧ LeavesOf (g.P t) g.D (g.leaves t)) (hD : g.D = LeanVM.log2Ceil (g.leaves 0).values.length) (hroot : rootOf g.D (g.P 1) = rootOf g.D (g.P 0))
-    (hruns : ∀ t, ∀ r ∈ (g.leaves t).ones, r.2 ≤ 2 ^ g.D) :
+    (hruns : ∀ t, ∀ r ∈ (g.leaves t).ones, r.2 ≤ 2 ^ g.D) (hsmall : g.D ≤ 56) :
     ProductsCall c.rt (c.S - 2464) σ' c.T c.pool c.wp c.tb c.cell { c.sc with lines := lines } g m := by
   have H := hE.home
   have h := b.call
@@ -207,7 +207,9 @@ theorem products_call (hE : AtEntry c) (b : Body c σ' lines own 8 m) (hS : 2464
   have sh := hL.sharedApart H h h48 hf hSr R
   refine ⟨⟨h.df, ?_, h.rtPre H hf hSr, h.ready, ?_, ?_, fun x hx ↦ h.own.live x (ho x (List.mem_append_right _ hx)), hD, psNow, ⟨(R.sub fun _ ↦ inTb).tablesAt H h hf hSr fun t ht ↦ htab0.1 t (List.mem_append_right _ ht), ?_⟩,
     (J.sub fun _ hr ↦ List.mem_append_right _ hr).vtablesAt H h fun v hv ↦ hvt0 v (mem_vts hv), ?_, ?_, ?_, ?_, fun _ hq ↦ h.scr_stack H hf hSr hq, ?_, hti.1, hti.2.2, by rw [etb]; exact h.inTask, J.tlsIndexAt H h mwk htw0, J.rodataSafe H h, ?_, ?_, ?_⟩, etb, hroot, hE.call.threads, by rw [hps]; exact hE.call.proof,
-    fun q hq ↦ (J.now H h (inRegions_mono (fun _ hr ↦ List.mem_append_right _ hr) hq)).2.2.2.2.1, hruns, ?_, ?_, fun r hr ↦ (R.off r (inTb hr)).2⟩
+    fun q hq ↦ (J.now H h (inRegions_mono (fun _ hr ↦ List.mem_append_right _ hr) hq)).2.2.2.2.1, hruns, ⟨?_, ?_, fun r hr ↦ (R.off r (inTb hr)).2⟩, hsmall,
+    fun q hq ↦ (inRegions_app.mp hq).elim (fun hq ↦ (R.now H h (inRegions_mono (fun _ ↦ inTb) hq)).2.2.2.2.1) fun hq ↦ (J.now H h (inRegions_mono (fun _ hr ↦ List.mem_append_left _ hr) hq)).2.2.2.2.1,
+    fun q hq ↦ b.hole q hq (hE.call.hole q hq)⟩
   · rw [h.rsp, H.sub (by omega)]
     have := H.align
     have := H.rsp

@@ -159,7 +159,7 @@ theorem atProducts_of (hE : AtEntry c) (hS : 2464 ≤ c.S) (hroots : HonestRoots
     wordsP := h.base.wordsP.keep hst rfl
     sides := h.base.sides.keep hst rfl (hF _ (List.mem_cons_of_mem _ (List.mem_append_left _ List.mem_cons_self))) (hF _ List.mem_cons_self)
     nPub := hst.fw h.blocks.nPub rfl (by omega)
-    call := products_call hE hb' hS rfl hsent hsub hnd r1 r2 r3 hlv (by rw [show (prodArgs c V s sp O).leaves 0 = leavesM c.a s 0 from rfl, hv0]; exact hlenD.symm) (hroots _ _ hh _ _ hw16) (fun t ↦ ones_le hh t)
+    call := products_call hE hb' hS rfl hsent hsub hnd r1 r2 r3 hlv (by rw [show (prodArgs c V s sp O).leaves 0 = leavesM c.a s 0 from rfl, hv0]; exact hlenD.symm) (hroots _ _ hh _ _ hw16) (fun t ↦ ones_le hh t) (Nat.le_trans (busDepth_le hE.call.inputs.bounded) (by decide))
     depth := ⟨rfl, busDepth_pos _⟩
     leaves := rfl
     ps := rfl

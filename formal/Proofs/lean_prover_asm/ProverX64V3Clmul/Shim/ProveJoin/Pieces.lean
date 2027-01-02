@@ -48,7 +48,7 @@ def Ends [Host] (e : BitVec 64) (r : Nat → MachineState) : Prop := ∃ j, NotL
 /-- **One execution of a legal call that stands still at the return address**, and no handler of std that ends the process is at that address. -/
 structure HaltedRun [Host] (r : Nat → MachineState) (b : Ctx) (x : Input) (R M : BitVec 64 → Prop) (t : Option GPowHdr) (tb : BitVec 64) (off Sw S Sc kp ke : Nat) (V : Seen) (eno : BitVec 64) : Prop where
   run : ProveRun r b x R M t tb off Sw S Sc kp ke V eno
-  worker : b.rt.budget + 68736 ≤ Sw
+  worker : b.rt.budget + 68848 ≤ Sw
   link : ProveLink
   hole : HoleOff b.rt
   halts : Halts1 (retOf b.m0) r

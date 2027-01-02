@@ -8,7 +8,7 @@ import ProverAsm.Heavy
 # The code and the library of the Keccak rows on one host
 
 `host_two`: a host with the addresses that the two-thread states need (`HostFacts`, `ThreadFacts`), on which `BusCalls` holds, with the codes of `prove_layer`, `open::open` and `Witness::prove` placed. The library is the model library, which is
-code on this host. Its contracts hold for a runtime of 2400 bytes and a worker's stack of 71136.
+code on this host. Its contracts hold for a runtime of 2400 bytes and a worker's stack of 71248.
 -/
 
 namespace ProverAsm.Witness.BusCallsTwo
@@ -29,9 +29,9 @@ attribute [local instance high] StopLib.hostS
 
 theorem threads_two : ThreadFacts (startOf cellsAt) := ⟨fun l hl ↦ ⟨StopLib.cellsS (Place.Entry.warm_in.1 l hl).1, (Place.Entry.warm_in.1 l hl).2⟩, Place.Entry.warm_in.2⟩
 
-theorem busCalls_two : BusCalls (wrt 2400) 2400 71136 tbP cellW (startOf cellsAt scratchDtpoffLabel) := by
+theorem busCalls_two : BusCalls (wrt 2400) 2400 71248 tbP cellW (startOf cellsAt scratchDtpoffLabel) := by
   obtain ⟨kl, hl⟩ := StopLib.loopS
-  have hR := StopRun.contractsS (B := 2400) (Sw := 71136) hl (by decide) (by decide) ⟨by decide, by unfold ProverAsm.Runtime.Spawn.threadStack; decide⟩ (startOf cellsAt scratchDtpoffLabel)
+  have hR := StopRun.contractsS (B := 2400) (Sw := 71248) hl (by decide) (by decide) ⟨by decide, by unfold ProverAsm.Runtime.Spawn.threadStack; decide⟩ (startOf cellsAt scratchDtpoffLabel)
   exact ⟨PlacedLists.list_of fun _ h ↦ StopLib.placedS h, PlacedLists.more_of fun _ h ↦ StopLib.placedS h, hR, .of_contracts StopLib.dfKeptS hR, by decide⟩
 
 theorem codes_two : Codes where
@@ -43,7 +43,7 @@ end
 
 /-- **The host.** -/
 theorem host_two : ∃ (H : Host), @HostFacts (@instLabelsOfHost H) slotOf (startOf cellsAt) ∧ @ThreadFacts (@instLabelsOfHost H) (startOf cellsAt) ∧
-    @BusCalls H (wrt 2400) 2400 71136 tbP (@cellW (@instLabelsOfHost H)) (startOf cellsAt scratchDtpoffLabel) ∧ @Codes H :=
+    @BusCalls H (wrt 2400) 2400 71248 tbP (@cellW (@instLabelsOfHost H)) (startOf cellsAt scratchDtpoffLabel) ∧ @Codes H :=
   ⟨StopLib.hostS, StopLib.hostFactsS, threads_two, busCalls_two, codes_two⟩
 
 #guard_axioms host_two

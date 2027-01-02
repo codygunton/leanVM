@@ -18,7 +18,7 @@ import ProverAsm.Heavy
 
 **`entry_two`**: `AtProveExecution` (`Contract/Prove/ProveToOod.lean`) holds, with each of its clauses, and `ProveModel` with it, on each host with the facts of `CallerCall.lean`. So do the rows' premises
 on the state at `prove_execution`'s entry, for the C entry's layout of the program and for a Rust caller's. **`entry_premises`**: on `ColdLib.host2` they hold together with the placed code, the
-linked file, and the library's contracts, where a worker has `68736` bytes of stack more than the library's budget.
+linked file, and the library's contracts, where a worker has `68848` bytes of stack more than the library's budget.
 
 - The call of `cpu::prove` is `CallerCall.lean`'s state `mQ`: after an earlier call of the prover, two threads, worker `1` not started, `TABLES` built, the program in its heap blocks.
 - The state `mX` is at the call of `prove_execution` in the frame of `cpu::prove`: the run at `88` of the frame, the lanes' `Vec` at `384`, and one more block of the library, the buffer of the bytecode's counts.
@@ -716,10 +716,10 @@ open ProverAsm.Witness.ColdLib ProverAsm.Witness.CallHost ProverAsm.Witness.Plac
 attribute [local instance high] host2
 attribute [local instance high] instLabelsOfHost
 
-/-- **The library's contracts with a worker's stack of `68736` bytes above the budget.** -/
-theorem library_wide (off : Nat) : RuntimeContracts (wrt 1312) (wrt 1312).budget (1312 + 68736) tbP (tbP + addrOf workerIdDtpoffLabel) off := by
+/-- **The library's contracts with a worker's stack of `68848` bytes above the budget.** -/
+theorem library_wide (off : Nat) : RuntimeContracts (wrt 1312) (wrt 1312).budget (1312 + 68848) tbP (tbP + addrOf workerIdDtpoffLabel) off := by
   obtain ⟨k, hp⟩ := cold_placed
-  exact (ProverAsm.Runtime.LibcWitness.Threads.cold_contracts_at hp current2 topology_wrap2 pool_ne2 (Sl := 0) (lib := 0) (Sc := 416) (B := 1312) (Sw := 1312 + 68736) (by decide) (by decide) (by decide)
+  exact (ProverAsm.Runtime.LibcWitness.Threads.cold_contracts_at hp current2 topology_wrap2 pool_ne2 (Sl := 0) (lib := 0) (Sc := 416) (B := 1312) (Sw := 1312 + 68848) (by decide) (by decide) (by decide)
     (by decide) (by decide) (fun rt hb ↦ by unfold ProverAsm.Runtime.Spawn.StackLeft ProverAsm.Runtime.Spawn.threadStack; omega) off).2.1
 
 /-- **All premises of a row that starts at the entry of `prove_execution` hold together**: the placed code, the linked file, the library and the stacks, the model, and the state, with a pool of two threads. -/
@@ -727,16 +727,16 @@ theorem entry_premises (Block : Type) {L : CallShape} {ws : List Nat} {bl : List
     ∃ (C₀ : Callees (EntryTypes RunTrace Block)) (Rel : OnceRel RunTrace Block) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (M : BitVec 64 → Prop) (Sw So cd : Nat)
       (σ0 σ : RtState) (m mx : MachineData) (ebl kbl : List HeapBlock) (pool wp : BitVec 64) (sc : Scratches),
       RunCode cd ∧ ListPlaced ∧ MorePlaced ∧ ProveLink ∧ (∃ szs secs sp sq sv, LayoutSecs szs secs sp sq sv) ∧
-      ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off ∧ b.rt.budget + 68736 ≤ Sw ∧ ProveModel C₀ Rel wInput ∧
+      ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off ∧ b.rt.budget + 68848 ≤ Sw ∧ ProveModel C₀ Rel wInput ∧
       @AtProveExecution L _ Block C₀ b tb (tb + addrOf workerIdDtpoffLabel) off (callMem tb M none) wInput σ0 wProgram bl m σ (run0 Block) lanes0 ebl kbl mx none 2 pool wp sc := by
   obtain ⟨_⟩ := WarmProve.end_exists
   obtain ⟨k, cd, Sw, P, -⟩ := call_premises hP
   have hR := library_wide (PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel)
   obtain ⟨C₀, Rel, σ, ebl, mx, h1, h2⟩ := entry_two (B := 1312) Block hP hostFacts2 ColdFill.threads2 (fun l hl ↦ windows2 l hl) list2
-  exact ⟨C₀, Rel, _, tbP, _, _, 1312 + 68736, 0, cd, σQ, σ, _, mx, ebl, [], pE, wE, _, runCode P.list P.more P.execution, P.list, P.more,
+  exact ⟨C₀, Rel, _, tbP, _, _, 1312 + 68848, 0, cd, σQ, σ, _, mx, ebl, [], pE, wE, _, runCode P.list P.more P.execution, P.list, P.more,
     { P.link with claim := claim_wrap hostFacts2, gPow := LaterCall.vtable_wrap hostFacts2 }, P.secs,
     { contracts := hR, df := .of_contracts dfKept2 hR, build := (by decide : 1312 + 128448 ≤ stackX), layout := (by decide : 2 * 1312 + 9936 ≤ stackX), once := (by decide : 0 + 1696 ≤ stackX),
-      worker := (by decide : 1312 + 51888 ≤ 1312 + 68736) }, Nat.le_refl _, h1, h2⟩
+      worker := (by decide : 1312 + 51888 ≤ 1312 + 68848) }, Nat.le_refl _, h1, h2⟩
 
 end
 
