@@ -378,11 +378,11 @@ theorem ali_ok (hg : Gh y t o b g) {B : Cut2} {rest : List (Nat × Nat)} (hB : B
   · exact e1 (r := 17) (i := 35) (c := 8) (c' := 64) rfl (f (by decide) (by decide) (by decide) (by decide) rfl)
   · exact e1 (r := 18) (i := 35) (c := 0) (c' := 112) rfl (f (by decide) (by decide) (by decide) (by decide) rfl)
 
-/-- **The regions of a cut**, from those that it has besides the job's. -/
-theorem Tk.regs (T : Tk x k kf ka kd y t o) (hg : Gh y t o b g) {B : Cut2} {W : List Write} {rd ow : List (Nat × Nat)} (hs : Walk.Shape { L0 with words := W } rd [] ow B)
-    {new : List (BitVec 64 × Nat)} {d : MachineData} (hp : Hp x new d) (h1 : ∀ p ∈ rd, In x.Rd (g p.1) p.2) (h3 : ∀ p ∈ ow, Bl new (g p.1) p.2)
+/-- **The regions of a cut**, from those that it has besides the job's: bytes that the closure reads, and bytes of its caller or parts of blocks that it writes. -/
+theorem Tk.regsW (T : Tk x k kf ka kd y t o) (hg : Gh y t o b g) {B : Cut2} {W : List Write} {rd ow : List (Nat × Nat)} (hs : Walk.Shape { L0 with words := W } rd [] ow B)
+    {new : List (BitVec 64 × Nat)} {d : MachineData} (hp : Hp x new d) (h1 : ∀ p ∈ rd, In x.Rd (g p.1) p.2) (h3 : ∀ p ∈ ow, In x.Wr (g p.1) p.2 ∨ Bl new (g p.1) p.2)
     (h4 : ow.Pairwise fun p p' ↦ Apart (g p.1) p.2 (g p'.1) p'.2) : Regs x B new g := by
-  refine hs.regs T.F.symm (by show ∀ o ∈ [], _; simp) (fun p hp ↦ ?_) T.ok hp (fun p hp ↦ ?_) (by simp) (fun p hp ↦ .inr (h3 p hp)) h4 (by simp)
+  refine hs.regs T.F.symm (by show ∀ o ∈ [], _; simp) (fun p hp ↦ ?_) T.ok hp (fun p hp ↦ ?_) (by simp) h3 h4 (by simp)
   · have hc : ∀ i < 13, (cA i).toNat % (cstL.getD i ("", [], 1)).2.2 = 0 := fun i hi ↦ by
       have h := (cst_get i hi).1
       have := T.inm.aligned _ (cstL_ok _ (List.mem_of_getElem? h)).1
@@ -408,6 +408,11 @@ theorem Tk.regs (T : Tk x k kf ka kd y t o) (hg : Gh y t o b g) {B : Cut2} {W : 
   · rcases List.mem_append.mp hp with hp | hp
     · exact T.ro hg p hp
     · exact h1 p hp
+
+/-- The same with parts of blocks alone. -/
+theorem Tk.regs (T : Tk x k kf ka kd y t o) (hg : Gh y t o b g) {B : Cut2} {W : List Write} {rd ow : List (Nat × Nat)} (hs : Walk.Shape { L0 with words := W } rd [] ow B)
+    {new : List (BitVec 64 × Nat)} {d : MachineData} (hp : Hp x new d) (h1 : ∀ p ∈ rd, In x.Rd (g p.1) p.2) (h3 : ∀ p ∈ ow, Bl new (g p.1) p.2)
+    (h4 : ow.Pairwise fun p p' ↦ Apart (g p.1) p.2 (g p'.1) p'.2) : Regs x B new g := T.regsW hg hs hp h1 (fun p hp ↦ .inr (h3 p hp)) h4
 
 /-! ## The words that every cut knows -/
 
