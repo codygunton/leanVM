@@ -433,7 +433,7 @@ theorem segAt_of {σ' : RtState} {bl : Nat → List Region} {xb : List Region} {
     rw [e]
     simpa [Sym.eval] using hab
 
-omit [GPowTable T] [SharedGPowTable T] [Kraken.Labels] he hhi hv hF in
+omit [GPowTable T] [SharedGPowTable T] [Host] he hhi hv hF in
 theorem rows_mem {i : Nat} (hi : i < 6) :
     (⟨0, 544 + 32 * i, 8, .lit 0⟩ : Write) ∈ atW.words ∧
       (⟨0, 552 + 32 * i, 8, .lit 8⟩ : Write) ∈ atW.words ∧

@@ -56,7 +56,7 @@ theorem Mid.tableMem' {σ' : RtState} {bl0 : Nat → List Region} {xb : List Reg
       cases e
       exact (hmid.tableMem htb (.inr ⟨g, rfl, b, hb, hin⟩)).elim .inl fun h ↦ .inr (.inl h)
 
-omit [GPowTable T] [SharedGPowTable T] [Kraken.Labels] he hlo hhi in
+omit [GPowTable T] [SharedGPowTable T] [Host] he hlo hhi in
 /-- A byte data memory at the entry and not the runtime's is not what it may hand out. -/
 theorem not_heapish_of {q : BitVec 64} (hm : (c.m0.dmem.get? q).isSome) (ho : ¬c.σ.own q) :
     ¬c.fr.Heapish q := fun h ↦ h.elim ho fun h ↦ by

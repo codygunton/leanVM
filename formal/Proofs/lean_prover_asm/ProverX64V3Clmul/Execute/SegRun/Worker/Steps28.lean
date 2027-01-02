@@ -87,7 +87,7 @@ theorem runG_of (he : c.Entry) {cc : Nat} {σ' : RtState} {bl : Nat → List Reg
     exact lin32 ((hv 108).trans hpg.nf) ((hv 109).trans hpg.dnf) h30 ha
       (wordAt_lt4 he.pred.nextFree) (wordAt_lt4 he.pred.dnf)
 
-omit [GPowTable T] [SharedGPowTable T] [Kraken.Labels] in
+omit [GPowTable T] [SharedGPowTable T] [Host] in
 /-- **The streams copied stay** while the copy's block does. -/
 theorem StreamsDone.keep {g g' : Nat → BitVec 64} {cc : Nat} {sx : List Region} {d d' : DataMem}
     (h : StreamsDone c g cc sx d) (h134 : g' 134 = g 134)
@@ -304,9 +304,9 @@ theorem cntS_step (hp : Placed code k) (he : c.Entry) {ρ : RunCfg} (hρ : On ρ
     have h129 : g2 129 = BitVec.ofNat 64 c.pcs := (v 129 (by decide)).trans l14
     have h147 : g2 147 = BitVec.ofNat 64 c.p.pc := (v 147 (by decide)).trans hpc9
     rcases hal.2 with ⟨h0', hlive⟩ | ⟨h0', hH, -, hlive⟩
-    · exact ⟨cc, cb, sb, t0, sx, [], hrt _ (Fr.RtNow.same hmid1.rt hmid1.kept.toRel hal.1 hlive hal.2.2)
+    · exact ⟨cc, cb, sb, t0, sx, [], hrt _ (Fr.RtNow.same hmid1.rt hmid1.kept.toRel hal.1 hlive.1 hal.2.2)
         hmid1.xbFoot hmid1.xbDisj, hO2, hSD2, Nat.pos_of_ne_zero hn0, h129, h147,
-        .inl ⟨h0', rfl⟩⟩
+        .inl ⟨h0', rfl, hlive.2⟩⟩
     · have hrt2 := Fr.RtNow.alloc he.ok hmid1.rt hmid1.kept.toRel hal.1 hH hlive hal.2.2
       refine ⟨cc, cb, sb, t0, sx, [(g2 133, 4 * c.pcs)], hrt _ hrt2 ?_ ?_, hO2, hSD2,
         Nat.pos_of_ne_zero hn0, h129, h147, .inr ⟨h0', rfl, fun i hi ↦ ?_⟩⟩
