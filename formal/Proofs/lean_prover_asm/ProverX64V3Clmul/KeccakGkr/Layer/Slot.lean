@@ -142,7 +142,7 @@ variable [Host] {rt : Runtime} {S off : Nat} {tbs : Nat → BitVec 64} {job : Jo
 
 /-- **What a dispatch of claims on their workers' slots leaves**, where the claims leave the workers' scratches alone: the slots after a tiling of the tasks; a slot's blocks are live,
 lie in memory that the runtime could hand out at the dispatch's start, and are neither another slot's nor the workers' scratch lines. -/
-theorem _root_.ProverAsm.Runtime.SlotReal.outS [Host] {D : Disp} {A : Prop} {K : Slots} {W : Claim → BitVec 64 → Prop} {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {γ : Ghost} {M : DataMem}
+theorem _root_.ProverAsm.Runtime.SlotReal.outS {D : Disp} {A : Prop} {K : Slots} {W : Claim → BitVec 64 → Prop} {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {γ : Ghost} {M : DataMem}
     (h : SlotReal D False A K W Q γ M) : ∃ cs, Tiles D.T D.first D.job.tasks cs ∧
       (∀ w < D.T, K.I w (cs.filter (·.worker == w)) M ∧ ∀ b ∈ K.H w M, b ∈ γ.rt.live ∧ (∀ q, InRange b.1 b.2 q → RtMem D.σ D.T D.lines D.m.dmem q) ∧
         (∀ w' < D.T, w' ≠ w → b ∉ K.H w' M) ∧ ∀ w' < D.T, b ∉ lineTok (D.lines w')) ∧ LocalReal D False W Q γ M := by

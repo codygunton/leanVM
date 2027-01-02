@@ -93,6 +93,7 @@ theorem noS_reg {S' : SState} {m m' : MachineData} {rs : List Reg64}
   rw [NativeRustcX64.reg, hm.regs r _ (hk r (mem_allRegs r) hr)]
   rfl
 
+omit [Host] in
 theorem noS_wf (m : MachineData) : (Env.ofMachine m []).WF :=
   Env.wf_of trivial .nil
 

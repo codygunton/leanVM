@@ -249,13 +249,13 @@ theorem SpecR.at [Host] {tr : MachineState → (MachineState → Prop) → Prop}
 the callee-saved registers and the direction flag kept, its effect a `Frame` from the entry; RAX
 null with the live blocks unchanged, or a block of RDI's bytes handed out (`Handed`) and live. -/
 theorem malloc_callR [Host] {tr : MachineState → (MachineState → Prop) → Prop} {X : MachineData → Prop} {S : Nat} 
-    (hmal : SpecR tr (Kraken.label! "malloc") (fun m ↦ (RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ CallRule m) ∧ X m) (fun m m' ↦ (∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false)) {st : MachineState}
+    (hmal : SpecR tr (Kraken.label! "malloc") (fun m ↦ (RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ CallRule m) ∧ X m) (fun m m' ↦ (∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat) Host.refuses) ∧ m'.df = false)) {st : MachineState}
     {R : MachineState → Prop} (hpc : st.pc = Kraken.label! "malloc") (hX : X st.data) (hpre : RtPre rt S σ st.data)
     (hpos : 0 < (reg st.data .rdi).toNat) (hdf : CallRule st.data)
     (cont : ∀ st' σ', st'.pc = retOf st.data → rspOf st'.data = rspOf st.data + 8#64 →
       SavedOff σ.own st.data st'.data → st'.data.df = false →
       Frame rt σ σ' (scratch st.data S) (fun _ ↦ False) st.data st'.data →
-      ((reg st'.data .rax = 0 ∧ σ'.live = σ.live) ∨ (reg st'.data .rax ≠ 0 ∧
+      ((reg st'.data .rax = 0 ∧ σ'.live = σ.live ∧ Host.refuses) ∨ (reg st'.data .rax ≠ 0 ∧
         Handed S σ σ' (fun _ ↦ False) st.data st'.data (reg st'.data .rax)
           (reg st.data .rdi).toNat ∧
         σ'.live = (reg st'.data .rax, (reg st.data .rdi).toNat) :: σ.live)) →
@@ -458,7 +458,7 @@ theorem posix_memalign_callR [Host] {tr : MachineState → (MachineState → Pro
           Handed S σ σ' (fun _ ↦ False) st.data st'.data q (reg st.data .rdx).toNat ∧
           q.toNat % (reg st.data .rsi).toNat = 0 ∧
           σ'.live = (q, (reg st.data .rdx).toNat) :: σ.live) ∨
-        ((reg st'.data .rax).setWidth 32 ≠ 0 ∧ σ'.live = σ.live) →
+        ((reg st'.data .rax).setWidth 32 ≠ 0 ∧ σ'.live = σ.live ∧ Host.refuses) →
       Eventually tr R st') :
     Eventually tr R st :=
   Eventually.bindR (SpecR.at hpm hpc ⟨⟨⟨hpre, hal, hM, hN, hout, hgot, hpos⟩, hdf⟩, hX⟩)
@@ -501,13 +501,13 @@ returns, the callee-saved registers and the direction flag kept, its effect a `F
 entry; RAX null with the live blocks unchanged, or a block of `RDI · RSI` zero bytes handed out and
 live. -/
 theorem calloc_callR [Host] {tr : MachineState → (MachineState → Prop) → Prop} {X : MachineData → Prop} {S : Nat} 
-    (hca : SpecR tr (Kraken.label! "calloc") (fun m ↦ (RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat * (reg m .rsi).toNat ∧ CallRule m) ∧ X m) (fun m m' ↦ CallocPost rt S σ m m' ∧ m'.df = false)) {st : MachineState}
+    (hca : SpecR tr (Kraken.label! "calloc") (fun m ↦ (RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat * (reg m .rsi).toNat ∧ CallRule m) ∧ X m) (fun m m' ↦ CallocPost rt S σ m m' Host.refuses ∧ m'.df = false)) {st : MachineState}
     {R : MachineState → Prop} (hpc : st.pc = Kraken.label! "calloc") (hX : X st.data) (hpre : RtPre rt S σ st.data)
     (hpos : 0 < (reg st.data .rdi).toNat * (reg st.data .rsi).toNat) (hdf : CallRule st.data)
     (cont : ∀ st' σ', st'.pc = retOf st.data → rspOf st'.data = rspOf st.data + 8#64 →
       SavedOff σ.own st.data st'.data → st'.data.df = false →
       Frame rt σ σ' (scratch st.data S) (fun _ ↦ False) st.data st'.data →
-      ((reg st'.data .rax = 0 ∧ σ'.live = σ.live) ∨ (reg st'.data .rax ≠ 0 ∧
+      ((reg st'.data .rax = 0 ∧ σ'.live = σ.live ∧ Host.refuses) ∨ (reg st'.data .rax ≠ 0 ∧
         Handed S σ σ' (fun _ ↦ False) st.data st'.data (reg st'.data .rax)
           ((reg st.data .rdi).toNat * (reg st.data .rsi).toNat) ∧
         BytesAt st'.data.dmem (reg st'.data .rax)

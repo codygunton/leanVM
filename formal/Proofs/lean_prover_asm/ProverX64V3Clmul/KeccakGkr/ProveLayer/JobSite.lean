@@ -71,7 +71,7 @@ abbrev EachRun [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (job 
   EachCause (fun h s ↦ ∃ N, @ClaimRunSlots h rt S T tbs True job cell J K R W Q N s e) stop
 
 /-- **The job at the head** `d0`, for `n` tasks on the slots `W`: its bytes `J`, of which the claims read `R` and write `Bf`; in each memory that has the bytes `SiteG` as at the head, the slots are empty and the claims' walk ends at its return or at a refused allocation
-among `calls`. Claim `cl` writes the bytes `O cl` of the output, and leaves `Q cl` there. -/
+among `calls` (`each`: for each cause of a refused request, as the pool's contract asks). Claim `cl` writes the bytes `O cl` of the output, and leaves `Q cl` there. -/
 structure SiteJob [Host] {α : Type} (K : DispSite) (c : LCall) (bl : List Region) (d0 : MachineData) (n S : Nat) (W : WSlot α) (J R Bf : BitVec 64 → Prop)
     (O : Claim → BitVec 64 → Prop) (Q : Claim → DataMem → Prop) (calls : List LibSite) : Prop where
   lt : n < 2 ^ 48

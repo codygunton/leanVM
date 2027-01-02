@@ -258,6 +258,7 @@ theorem placesF_cls : ∀ r ∈ placesF, (lA.toNat ≤ r.1.toNat ∧ r.1.toNat +
 def mF [Host] (C : Label → Nat) (d : DataMem) : MachineData where
   regs := { rsp := .ofBitVec lA, rbp := .ofBitVec 0x21000000, r9 := 2, rdi := .ofBitVec slA, r8 := 1280, r12 := 2, r13 := 2, r15 := .ofBitVec (XG C).it }
   dmem := d
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 /-! ## What the words say -/
 

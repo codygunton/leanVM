@@ -116,7 +116,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {s : F192} {m0
 theorem stop_b3 (hp : Placed code k) (P : PolyEvalPre rt S σ s m0) {st : MachineState}
     (hk : KeptOff (fun p ↦ σ.own p ∨ False) m0.dmem st.data.dmem) (hrsp : rspOf st.data = spOf m0) (hg : GotBytes st.data.dmem)
     (hpc : st.pc = Host.addrOf (k + b3Offset)) (hdi : reg st.data .rdi = 8#64) {R : MachineState → Prop}
-    (hstop : ∀ st, AllocAbort st → R st) : Eventually (step1 Host.exe) R st := by
+    (hstop : ∀ st, AllocAbort st → R st) (why : Host.refuses) : Eventually (step1 Host.exe) R st := by
   obtain ⟨d, pc⟩ := st
   simp only at hk hrsp hg hpc hdi
   subst hpc
@@ -124,13 +124,13 @@ theorem stop_b3 (hp : Placed code k) (P : PolyEvalPre rt S σ s m0) {st : Machin
   refine run_fS P hk hrsp hg hk3 p3.run (ret := (Host.addrOf (k + b3Offset + b3.length)).toBitVec)
     (fun _ _ ↦ rfl) fun st' hm hpc' _ ↦ ?_
   rw [p3_exit] at hpc'
-  exact .done _ (hstop _ (.of_raw hpc'.1 (ne_of_eq_of_ne ((hm.regs .rdi _ p3_rdi).trans hdi) (by decide : (8#64 : BitVec 64) ≠ 0))))
+  exact .done _ (hstop _ (.of_raw hpc'.1 (ne_of_eq_of_ne ((hm.regs .rdi _ p3_rdi).trans hdi) (by decide : (8#64 : BitVec 64) ≠ 0)) why))
 
 /-- **`b22`**: a failed `malloc`, then `b3`. -/
 theorem stop_b22 (hp : Placed code k) (P : PolyEvalPre rt S σ s m0)
     {st : MachineState} (hk : KeptOff (fun p ↦ σ.own p ∨ False) m0.dmem st.data.dmem) (hrsp : rspOf st.data = spOf m0)
     (hg : GotBytes st.data.dmem) (hpc : st.pc = Host.addrOf (k + b22Offset)) {R : MachineState → Prop}
-    (hstop : ∀ st, AllocAbort st → R st) : Eventually (step1 Host.exe) R st := by
+    (hstop : ∀ st, AllocAbort st → R st) (why : Host.refuses) : Eventually (step1 Host.exe) R st := by
   obtain ⟨d, pc⟩ := st
   simp only at hk hrsp hg hpc
   subst hpc
@@ -141,7 +141,7 @@ theorem stop_b22 (hp : Placed code k) (P : PolyEvalPre rt S σ s m0)
   rw [p22_exit] at hpc'
   have hd : st'.data.dmem = d.dmem := hm.dmem_eq hwf p22_mem
   refine stop_b3 hp P (by rw [hd]; exact hk) (rsp_fw8 hm p22_regs.1) (by rw [hd]; exact hg)
-    (by simp only [PcOk] at hpc'; rw [hpc', hp.label label_18_at, label_18_eq]) (hm.regs .rdi _ p22_regs.2) hstop
+    (by simp only [PcOk] at hpc'; rw [hpc', hp.label label_18_at, label_18_eq]) (hm.regs .rdi _ p22_regs.2) hstop why
 
 /-- Frame bytes are not on a callee's stack below the frame. -/
 theorem not_scr_fw (P : PolyEvalPre rt S σ s m0) {c : MachineData} (hrc : rspOf c = stkBase m0)
@@ -252,13 +252,13 @@ theorem from_b6 (hp : Placed code k) (hmal : MallocSpec rt S)
   have w152_3 := word_after hm3 hwf2 (o := 152) (by omega) (by rw [p7_mem]; decide) w152_2
   simp only [PcOk, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64,
     BitVec.and_self] at hpc3
-  rcases hal2 with ⟨h0, -⟩ | ⟨hne, hhd, -, hl⟩
+  rcases hal2 with ⟨h0, -, why⟩ | ⟨hne, hhd, -, hl⟩
   · -- A failed `malloc`: `handle_error`.
     have h0' : reg st2.data .rax = 0#64 := h0
     rw [show (fEnv m0 st2.data 0).regs .rax = reg st2.data .rax from rfl, h0'] at hpc3
     simp only [beq_self_eq_true, ↓reduceIte] at hpc3
     exact stop_b22 hp P I3.fr.1 I3.rsp (I3.fr.got P)
-      (by rw [hpc3, hp.label label_17_at, label_17_eq]) hstop
+      (by rw [hpc3, hp.label label_17_at, label_17_eq]) hstop why
   have hne' : reg st2.data .rax ≠ 0#64 := hne
   rw [show (fEnv m0 st2.data 0).regs .rax = reg st2.data .rax from rfl] at hpc3
   simp only [beq_iff_eq, hne', ↓reduceIte] at hpc3

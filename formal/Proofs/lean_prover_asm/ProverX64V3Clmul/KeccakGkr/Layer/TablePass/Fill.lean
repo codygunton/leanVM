@@ -177,7 +177,7 @@ theorem new_go (hx : TOk x P W T slots dst) (hp : Placed code k) {st : MachineSt
 
 /-- **`calloc` failed**: the claim stops at `handle_error`. -/
 theorem fail_go (hx : TOk x P W T slots dst) (hp : Placed code k) (hst : ∀ s, ClaimNull (tableCalls k) s → x.stp s) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 700))
-    (hrsp : rspOf st.data = x.B + 8#64) (h : NewSt x st.data) (hax : reg st.data .rax = 0) : Eventually (x.tr []) x.stp st := by
+    (hrsp : rspOf st.data = x.B + 8#64) (h : NewSt x st.data) (hax : reg st.data .rax = 0) (why : Host.refuses) : Eventually (x.tr []) x.stp st := by
   have gm : "memset" ∈ runtimeSyms := by decide
   have R1 := hx.toOk.gotR (p := none) gm (by decide)
   have R2 := hx.toOk.slotR (p := none)
@@ -189,14 +189,15 @@ theorem fail_go (hx : TOk x P W T slots dst) (hp : Placed code k) (hst : ∀ s, 
   have loc : ∀ {m : MachineData}, (∀ q, m.dmem.get? q = st.data.dmem.get? q) → Win (x.rd []) (x.wr []) m.dmem [(x.B, x.F)] [] := fun q ↦
     (h.mem.same q).win hx.toOk bufNone (rs := [(.loc, x.B, x.F)]) ⟨hx.toOk.locR, trivial⟩ rfl
   have run : Eventually (step1Acc (x.rd []) (x.wr []) Host.exe) VecExit st := by
-    refine W1.walk (fun _ _ h ↦ h) hp wE700 (ret := (Host.addrOf (k + 719)).toBitVec) hpc hm (by repeat' first | exact trivial | exact rfl | apply And.intro)
+    refine W1.walk (fun _ P h ↦ .step _ P h fun _ h ↦ .done _ h) hp wE700 (ret := (Host.addrOf (k + 719)).toBitVec) hpc hm (by repeat' first | exact trivial | exact rfl | apply And.intro)
       ⟨fun s ⟨h1, _, h3⟩ ↦ ?_, fun s ⟨h1, cc, h3⟩ ↦ ?_, trivial⟩
     · have q := quiet W1.wf h1 (by decide +kernel)
-      refine (loc q).walk (fun _ _ h ↦ h) hp wE815 (ret := 0) h3 (frM hx ((h1.regs .rsp (.ptr 0 8) (by decide +kernel)).trans rfl)) (by ats) ⟨fun s1 ⟨f1, _, f3⟩ ↦ ?_, trivial⟩
+      refine (loc q).walk (fun _ P h ↦ .step _ P h fun _ h ↦ .done _ h) hp wE815 (ret := 0) h3 (frM hx ((h1.regs .rsp (.ptr 0 8) (by decide +kernel)).trans rfl)) (by ats) ⟨fun s1 ⟨f1, _, f3⟩ ↦ ?_, trivial⟩
       have q1 := quiet (loc q).wf f1 (by decide +kernel)
-      refine (loc fun p ↦ (q1 p).trans (q p)).walk (fun _ _ h ↦ h) hp wE690 (ret := (Host.addrOf (k + 693)).toBitVec) f3 (frM hx ((f1.regs .rsp (.ptr 0 8) (by decide +kernel)).trans rfl))
+      refine (loc fun p ↦ (q1 p).trans (q p)).walk (fun _ P h ↦ .step _ P h fun _ h ↦ .done _ h) hp wE690 (ret := (Host.addrOf (k + 693)).toBitVec) f3 (frM hx ((f1.regs .rsp (.ptr 0 8) (by decide +kernel)).trans rfl))
         (by repeat' first | exact trivial | exact rfl | apply And.intro) ⟨fun s' ⟨g1, _, g3⟩ ↦ .done _ ⟨g3.1, ?_⟩, trivial⟩
       rw [show reg s'.data .rdi = _ from g1.regs .rdi (.reg .rdi) (by decide +kernel)]
+      refine ⟨?_, why⟩
       show reg s1.data .rdi ≠ 0
       rw [show reg s1.data .rdi = _ from f1.regs .rdi (.lit 8) (by decide +kernel)]
       show BitVec.ofNat 64 8 ≠ 0
@@ -205,7 +206,7 @@ theorem fail_go (hx : TOk x P W T slots dst) (hp : Placed code k) (hst : ∀ s, 
       have cc : (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .rax) (.reg .rax)) (.lit 0)).eval E = false := cc.1
       rw [cv_eq, tn_test, show (Sym.reg .rax).eval E = _ from hax, tn_lit, decide_eq_false_iff_not] at cc
       exact cc rfl
-  refine ((ClaimNull.of_run (calls := tableCalls k) (s := .c "calloc" (Host.addrOf (k + 700)) VecExit) (List.mem_singleton_self _) hpc hax run).of_imp
+  refine ((ClaimNull.of_run (calls := tableCalls k) (s := .c "calloc" (Host.addrOf (k + 700)) VecExit) (List.mem_singleton_self _) hpc hax why run).of_lift
     fun s P h ↦ hx.toOk.lift s P h).monoR fun s hs ↦ hst s hs
 
 /-- **The new buffer in the slot**, after the empty scratch, and the sums zero. -/

@@ -247,9 +247,9 @@ theorem empty_go (x : Cx rt S S' tb E M V e c ks m) (hp : Placed code k) (hpL : 
   · -- Between the segments the slot is empty.
     have : (skipSlots E M).H c.worker d' = [] := skipSlots_empty fun h ↦ hemp ((slotFull_eq fun q hq ↦ (hu q (.inl hq)).1).1 h)
     exact ⟨fun b hb ↦ (nomatch (hnil ▸ hb : b ∈ [])), fun b hb ↦ (nomatch (this ▸ hb : b ∈ []))⟩
-  rcases hq with ⟨ls, hls, hf⟩ | ⟨σ3, pl, hpc3, hrsp3, hrax3, hr153, hcs3, hdf3, hF3, hl3, hN, hstop3⟩
+  rcases hq with ⟨ls, hls, hf, why⟩ | ⟨σ3, pl, hpc3, hrsp3, hrax3, hr153, hcs3, hdf3, hF3, hl3, hN, hstop3⟩
   · -- A failed call: the code alone goes on to its exit.
-    have := FailAt.lift (calls := skipCalls k) hls hs3 hf (skipCalls_exit hls)
+    have := FailAt.lift (calls := skipCalls k) hls hs3 hf (skipCalls_exit hls) fun _ _ ↦ why
     rw [eR] at this
     exact (this.of_imp fun _ _ ↦ runStepIn_mono (fun q hq ↦ by rwa [allocRd_front hWR] at hq) fun _ ↦ allocWr_front).monoR fun _ h ↦ .inl (hst _ h)
   -- The claim holds the new blocks.

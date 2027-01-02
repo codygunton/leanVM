@@ -109,7 +109,7 @@ theorem table_stop {k1 k2 kF : Nat} (h1 : NativeRustcX64.Placed ProverPartClosur
   obtain rfl := List.mem_singleton.mp hx
   have hm := mem_libs (k := k3) table_call (f := "calloc") (fails := (· = 0)) rfl
   obtain ⟨calls, hc, hm⟩ := jobs_mem (ks := [k1, k2, k3, kF]) (.cons h1 (.cons h2 (.cons h3 (.cons h4 .nil)))) (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))) hm
-  exact .inr ⟨calls, hc, _, hm, r, r1, r2, r3, .inl r4⟩
+  exact .inr ⟨calls, hc, _, hm, r, r1, r2, r3, ⟨.inl r4.1, r4.2⟩⟩
 
 /-- **The first table's dispatch.** -/
 theorem FirstCut.dispatch {k1 k2 kF kA : Nat} (hp : NativeRustcX64.Placed ProverProveLayer.code k) (h1 : NativeRustcX64.Placed ProverPartClosure1.code k1) (h2 : NativeRustcX64.Placed SkipClmulSkipBlockClosure1.code k2)

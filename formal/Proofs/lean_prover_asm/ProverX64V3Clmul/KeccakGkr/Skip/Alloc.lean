@@ -29,9 +29,9 @@ structure AllocRun [Host] (E : RunCfg) (rt : Runtime) (S' : Nat) (m0 : MachineDa
   stk : ∀ q, scratchRet m0 S q → E.Stk q
   inp : ∀ d q, In q → E.Rd d q
   malloc : ∀ σ, SpecR E.tr (Kraken.label! "malloc") (fun m ↦ (RtPre rt S' σ m ∧ 0 < (reg m .rdi).toNat ∧ CallRule m) ∧ E.OnStk S' m)
-    (fun m m' ↦ (∃ σ', Allocated rt S' σ σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false)
+    (fun m m' ↦ (∃ σ', Allocated rt S' σ σ' m m' (reg m' .rax) (reg m .rdi).toNat (MallocAligned (reg m .rdi).toNat) Host.refuses) ∧ m'.df = false)
   calloc : ∀ σ, SpecR E.tr (Kraken.label! "calloc") (fun m ↦ (RtPre rt S' σ m ∧ 0 < (reg m .rdi).toNat * (reg m .rsi).toNat ∧ CallRule m) ∧ E.OnStk S' m)
-    (fun m m' ↦ CallocPost rt S' σ m m' ∧ m'.df = false)
+    (fun m m' ↦ CallocPost rt S' σ m m' Host.refuses ∧ m'.df = false)
   memalign : ∀ σ, SpecR E.tr (Kraken.label! "posix_memalign")
     (fun m ↦ (PosixMemalignPre rt S' σ m ∧ CallRule m) ∧ E.OnStk S' m ∧ ∀ q, InRange (reg m .rdi) 8 q → E.Stk q)
     (fun m m' ↦ PosixMemalignBack rt S' σ m m' ∧ m'.df = false)
@@ -42,8 +42,8 @@ structure AllocRun [Host] (E : RunCfg) (rt : Runtime) (S' : Nat) (m0 : MachineDa
       E.OnStk S' m ∧ (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q → E.Rd m.dmem q) ∧ ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q → E.Wr m.dmem q)
     (fun m m' ↦ UpToScratch S' MemcpyPost m m' ∧ m'.df = false)
 
-/-- **One of the closure's allocations failed**: the run is at its return, and the code alone goes on to its exit. -/
-def SkipFail [Host] (E : RunCfg) (k : Nat) (st : MachineState) : Prop := ∃ s ∈ skipCalls k, FailAt E s st
+/-- **One of the closure's allocations failed**, as the library refuses: the run is at its return, and the code alone goes on to its exit. -/
+def SkipFail [Host] (E : RunCfg) (k : Nat) (st : MachineState) : Prop := ∃ s ∈ skipCalls k, FailAt E s st ∧ Host.refuses
 
 end
 
@@ -76,8 +76,8 @@ theorem AllocRun.exec_at (h : AllocRun E rt S' m0 S In) {ds : List Directive} {k
     (exec_atA hk hx hwf hret hin hpc hm fun _ h1 h2 ↦ .done _ ⟨h1, h2⟩)).bindR fun st' h ↦ cont st' h.1 h.2
 
 theorem SkipFail.stop {k : Nat} {st : MachineState} (h : SkipFail (seqCfg rt) k st) : Eventually (step1 Host.exe) (SkipStop k) st := by
-  obtain ⟨s, hs, h⟩ := h
-  exact skipStop_of hs h.pc h.fails h.seq
+  obtain ⟨s, hs, h, why⟩ := h
+  exact skipStop_of hs h.pc h.fails why h.seq
 
 /-- **The program's own run.** -/
 theorem allocRun_seq (hmal : MallocSpec rt S') (hca : CallocSpec rt S') (hpm : PosixMemalignSpec rt S') (hms : MemsetSpec rt S') (hmc : MemcpySpec rt S') :

@@ -68,6 +68,7 @@ theorem jobs_placed [Host] (h : ListPlaced) : ∃ ks, List.Forall₂ (fun F k �
 
 variable [Host] {rt : Runtime} {S S0 Sw off d k : Nat} {tb cell : BitVec 64} {a : LayerArgs} {m0 : MachineData}
 
+omit [Host] in
 /-- **A call that returns to a state of a library without data in the hole leaves the hole alone.** -/
 theorem holeKept_of (hO : HoleOff rt) {σ : RtState} {m m' : MachineData} (h : rt.Inv σ m'.dmem) : HoleKept m m' := fun p hp _ ↦ hO σ _ h p hp
 
@@ -84,7 +85,7 @@ theorem eqTable_at (hL : ListPlaced) (h : RuntimeContracts rt S0 Sw tb cell off)
   cases hs.named hT with
   | lib mem at_ =>
     obtain ⟨c, -, rfl⟩ := List.mem_map.mp mem
-    exact .of_raw at_.1 at_.2
+    exact .of_raw at_.1 at_.2.1 at_.2.2
   | sub mem => exact absurd mem List.not_mem_nil
   | claim mem => exact absurd mem List.not_mem_nil
   | record mem => exact absurd mem List.not_mem_nil
