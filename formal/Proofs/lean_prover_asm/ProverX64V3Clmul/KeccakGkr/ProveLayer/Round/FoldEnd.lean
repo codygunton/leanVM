@@ -32,7 +32,7 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- **All rounds are done** (`8188`): the last table is in the half `h` of the scratch, R13 and RDX have nothing of it yet; its address is at `584`. Conditions not shown together. -/
+/-- **All rounds are done** (`8188`): the last table is in the half `h` of the scratch, its address at `584`, its size in RDX. Conditions not shown together. -/
 structure EndCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs3) (h : Bool) (x : LayerState) (base : PackState)
     (tw : TailStateW) (ts : TailState) (padsW : Array WRow) (pads : Array ProverAsm.Model.KeccakGkr.Layer.Row) (sp : Sponge) (pf : List UInt8) (pv : VecHdr) (σ : RtState) (m : MachineData) : Prop where
   pt : Base (a.call rt S m0) lines (P.blocks a.claim.point.length) sp pf pv σ 16 m
@@ -40,6 +40,7 @@ structure EndCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d : N
   table : NewTab a m0 h tw padsW m
   dst : FW m0 m 584 (half a h).1.toNat
   rdx : reg m .rdx = BitVec.ofNat 64 (half a h).2
+  bound : tw.bound = []
   model : RdModel a d a.claim.point.length x base tw ts padsW pads sp pf
 
 /-- **The tasks' weights are freed** (`7933`). Conditions not shown together. -/
@@ -223,7 +224,7 @@ theorem FreeA.last (hp : NativeRustcX64.Placed ProverProveLayer.code k) (he : LE
       simp only [Bool.and_eq_false_iff, Bool.not_eq_false', decide_eq_true_eq] at c1
       omega
     rw [hlen] at hM
-    exact .done _ (.inr ⟨W.stop, p1, rest, tab, g1, q1, hM⟩)
+    exact .done _ (.inr ⟨W.stop, p1, rest, tab, g1, q1, rfl, hM⟩)
   | true =>
     have hlen : i + 1 < a.claim.point.length := by
       simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not] at c1

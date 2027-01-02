@@ -35,17 +35,17 @@ def evK (q : Nat) : List (Reg64 × Sym) := if q = 0 then [] else [(.rdx, .ptr 1 
 /-- After value `q`. -/
 def toEv (q : Nat) : To where
   stop := .at (evP (q + 1))
-  regs := (if q = 7 then [] else evK (q + 1)) ++ (if q = 0 then [] else [(evR q, zS (2448 + 72 * q) 2 72)]) ++ keepRs ((List.range q).tail.map evR)
-  words := if q = 0 then [(0, 112, zS 2448 2 72)] else []
+  regs := (if q = 7 then [] else evK (q + 1)) ++ (if q = 0 then [] else [(evR q, zS 1 (zW (2448 + 72 * q)) 2 72)]) ++ keepRs ((List.range q).tail.map evR)
+  words := if q = 0 then [(0, 112, zS 1 (zW 2448) 2 72)] else []
   fr := (if q = 0 then [(112, 120)] else []) ++ [(11472, 11544)]
-  more S := laneIs S (evV q) 0 (· = zS (2448 + 72 * q) 0 72) && laneIs S (evV q) 1 (· = zS (2448 + 72 * q) 1 72) &&
+  more S := laneIs S (evV q) 0 (· = zS 1 (zW (2448 + 72 * q)) 0 72) && laneIs S (evV q) 1 (· = zS 1 (zW (2448 + 72 * q)) 1 72) &&
     (List.range q).all fun p ↦ laneIs S (evV p) 0 (· = .vreg (evV p) 0) && laneIs S (evV p) 1 (· = .vreg (evV p) 1)
 
 /-- Where the code stores `32` bytes of the sum is aligned. -/
 abbrev evA : List (Sym × Nat) := [alignFactAt 0 11472 32, alignFactAt 0 11504 32]
 
 /-- The start of the walk for value `q`. -/
-def evS (q : Nat) : SState := sS [] [] [442368] (evK q) [] ((List.range q).map evV) [] (if q = 0 then [⟨0, 1168, 8, .lit 72⟩, ⟨0, 1160, 8, .ptr 1 0⟩] else []) (evA ++ (List.range 72).map fun j ↦ (zI (2448 + 72 * q) j, 766))
+def evS (q : Nat) : SState := sS [] [] [442368] (evK q) [] ((List.range q).map evV) [] (if q = 0 then [⟨0, 1168, 8, .lit 72⟩, ⟨0, 1160, 8, .ptr 1 0⟩] else []) (evA ++ (List.range 72).map fun j ↦ (zI (zW (2448 + 72 * q)) j, 766))
 
 end
 

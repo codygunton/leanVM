@@ -71,7 +71,9 @@ theorem Evd.step (hp : NativeRustcX64.Placed ProverProveLayer.code k) (he : LEnt
   set env := sE st.data (a.call rt S m0) [] [] [(P.eval, 442368)] (Host.addrOf (k + 0)).toBitVec with hEnv
   have hb1 : env.base 1 = P.eval := Env.base_eq (n := 442368) rfl
   have hq8 : q % 8 = q := Nat.mod_eq_of_lt hq
-  have hv : ∀ t < 9, env.load 0 (2448 + 72 * q + 8 * t) 8 = BitVec.ofNat 64 (passS a i x ch tw padsW ⟨q % 8, Nat.mod_lt _ (by decide)⟩ t) := fun t ht ↦ by
+  have hv : ∀ t, 8 * t < 72 → (zW (2448 + 72 * q) t).eval env = BitVec.ofNat 64 (passS a i x ch tw padsW ⟨q % 8, Nat.mod_lt _ (by decide)⟩ t) := fun t ht ↦ by
+    have ht : t < 9 := by omega
+    show env.load 0 (2448 + 72 * q + 8 * t) 8 = _
     have := H.sums (9 * q + t) (by omega)
     rw [show (⟨(9 * q + t) / 9 % 8, Nat.mod_lt _ (by decide)⟩ : Fin 8) = ⟨q % 8, Nat.mod_lt _ (by decide)⟩ from Fin.ext (by show (9 * q + t) / 9 % 8 = q % 8; omega), show (9 * q + t) % 9 = t by omega] at this
     rw [show 2448 + 72 * q + 8 * t = (2432 + 8 * (9 * q + t)) + 16 by omega]
@@ -104,10 +106,10 @@ theorem Evd.step (hp : NativeRustcX64.Placed ProverProveLayer.code k) (he : LEnt
     · simp only [evA, List.mem_cons, List.not_mem_nil, or_false] at hp'
       rcases hp' with rfl | rfl <;> exact align32 he (by decide) (by decide)
     · obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hp'
-      exact zI_lt hv (List.mem_range.mp hj)
+      exact zI_lt (w := zW (2448 + 72 * q)) hv (Nat.le_refl _) (List.mem_range.mp hj)
   obtain rfl := List.mem_singleton.mp hT
   have H1 : PassedCut rt S a i m0 lines P h x ch tw padsW sp pf pv σ pw eb s1.data := H.toPassedCut.eff (walk_eff he H.pt.run L1 hKb fun _ h ↦ no h) (by show offR _ ((0, 16) :: ((if q = 0 then [(112, 120)] else []) ++ [(11472, 11544)])) = true; split <;> decide) p1
-  obtain ⟨e, z0, z1, z2, he'⟩ := zS_val hv hev 72 (Nat.le_refl _)
+  obtain ⟨e, z0, z1, z2, he'⟩ := zS_val (w := zW (2448 + 72 * q)) (q := 1) hv (Nat.le_refl _) hev 72 (Nat.le_refl _)
   have he' : e = valP a i x ch tw padsW q := he'
   rw [he'] at z0 z1 z2
   obtain ⟨S1, hm, hl⟩ := W.raw
@@ -131,10 +133,10 @@ theorem Evd.step (hp : NativeRustcX64.Placed ProverProveLayer.code k) (he : LEnt
   · rcases Nat.lt_succ_iff_lt_or_eq.mp hp' with h1 | rfl
     · refine (W.regs (evR p, .reg (evR p)) (List.mem_append_right _ (List.mem_map.mpr ⟨_, List.mem_map.mpr ⟨p, ?_, rfl⟩, rfl⟩))).trans (H.highs p h1 h0)
       rw [List.tail_range]; exact List.mem_range'_1.mpr ⟨h0, by omega⟩
-    · exact (W.regs (evR p, zS (2448 + 72 * p) 2 72) (List.mem_append_left _ (List.mem_append_right _ (by rw [ite_eq_right (by omega)]; exact List.mem_singleton_self _)))).trans z2
+    · exact (W.regs (evR p, zS 1 (zW (2448 + 72 * p)) 2 72) (List.mem_append_left _ (List.mem_append_right _ (by rw [ite_eq_right (by omega)]; exact List.mem_singleton_self _)))).trans z2
   · by_cases h0 : q = 0
     · subst h0
-      exact fw_of (c := a.call rt S m0) (o := 96) (W.wordS (r := 0) (o := 112) (v := zS 2448 2 72) (List.mem_singleton_self _) rfl z2)
+      exact fw_of (c := a.call rt S m0) (o := 96) (W.wordS (r := 0) (o := 112) (v := zS 1 (zW 2448) 2 72) (List.mem_singleton_self _) rfl z2)
     · refine fwSame ((walk_eff he H.pt.run L1 hKb fun _ h ↦ no h).fr (R := [(96, 104)]) ?_) (by decide) (H.high0 (by omega))
       show offR _ ((0, 16) :: ((if q = 0 then [(112, 120)] else []) ++ [(11472, 11544)])) = true
       rw [ite_eq_right h0]; decide
