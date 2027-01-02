@@ -30,7 +30,7 @@ def onceMv (a a' : Nat) : Prop := a = 3 ∧ a' = 1 ∨ a = 1 ∧ a' = 5 ∨ (a =
 def onceV (a : BitVec 64) (f : BitVec 64 → Option UInt8) : Nat :=
   ((List.range 4).map fun i ↦ ((f (a + BitVec.ofNat 64 i)).getD 0).toNat * 256 ^ i).sum
 
-/-- **The cell's `Once` word as a shared word.** -/
+/-- **The cell's `Once` word as a shared word**: its waiters sleep on its address at QUEUED `5`. -/
 def onceW (O : OnceCell) : Gen.ShW where
   b := InRange O.a 4
   v := onceV O.a
@@ -39,6 +39,8 @@ def onceW (O : OnceCell) : Gen.ShW where
   done a := a = 0
   g := O.V
   pub f x := O.V x ∨ ∃ d : DataMem, (∀ q, d.get? q = f q) ∧ InWords (O.H d) x
+  fa := O.a
+  q a := a = 5
 
 theorem onceV_byte (O : OnceCell) (d : DataMem) : (onceW O).v (x64Rd.byte d) = wordOf d O.a 4 := rfl
 
@@ -68,10 +70,11 @@ theorem onceV_congr {f f' : BitVec 64 → Option UInt8} (h : ∀ x, InRange O.a 
 theorem once_shOk {C : Gen.Cls MachineState} {P : Gen.Site} (hns : P.ns = 1) (hsh : P.sh 0 = onceW O)
     (hword : ∀ q, InRange O.a 4 q → ¬ O.V q)
     (hoff : ∀ x, InRange O.a 4 x ∨ O.V x → ¬ P.Trk x ∧ (∀ tb, ¬ C.pv tb x) ∧ (∀ tb, ¬ C.own tb x))
-    (hro : ∀ x, O.V x → ¬ C.ro x) : Gen.ShOk x64Rd C P := by
+    (hro : ∀ x, O.V x → ¬ C.ro x) (hV : ∃ x, O.V x) : Gen.ShOk x64Rd C P := by
   have h0 : ∀ {k}, k < P.ns → P.sh k = onceW O := fun hk ↦ by rw [hns] at hk; rw [Nat.lt_one_iff.mp hk, hsh]
   refine ⟨fun k hk m m' h ↦ ?_, fun k hk m m' h ↦ ?_, fun k hk a a' ha hm ↦ ?_, fun k hk a a' ha hm ↦ ?_,
-    fun k hk a ha ↦ ?_, fun k hk x hx ↦ ?_, fun k hk x hx ↦ ?_, fun k hk k' hk' hne ↦ ?_, fun k hk k' hk' hne ↦ ?_⟩
+    fun k hk a ha ↦ ?_, fun k hk x hx ↦ ?_, fun k hk x hx ↦ ?_, fun k hk k' hk' hne ↦ ?_, fun k hk k' hk' hne ↦ ?_,
+    fun k hk a ha ↦ ?_, fun k hk f x hx ↦ ?_, fun k hk ↦ ?_⟩
   all_goals first | (rw [hns] at hk hk'; omega) | rw [h0 hk] at *
   · exact onceV_congr h
   · have hH : O.H m' = O.H m := hread m m' fun q hq ↦ (h q ((once_pub hread m q).mpr hq)).symm
@@ -83,6 +86,9 @@ theorem once_shOk {C : Gen.Cls MachineState} {P : Gen.Site} (hns : P.ns = 1) (hs
   · exact hoff x hx
   · refine ⟨hro x hx, fun ⟨k', hk', hb⟩ ↦ hword x ?_ hx⟩
     rw [h0 hk'] at hb; exact hb
+  · change a = 5 at ha; change ¬ a = 3 ∧ ¬ a = 0; omega
+  · exact .inl hx
+  · exact hV
 
 /-! ## Two claims on the one word -/
 

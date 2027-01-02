@@ -44,24 +44,6 @@ theorem inv_reachPre (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (ho
 
 /-! ## After `out` -/
 
-/-- **Another thread's step leaves thread `j`**: its state, its pointer and its buffer (a wake changes a mode). -/
-theorem step_other {S S' : Sys L M B G} {i j : Nat} (h : Step A i S S') (hji : j ≠ i) {t : Thr L}
-    (ht : S.thr j = some t) : (∃ t', S'.thr j = some t' ∧ t'.st = t.st ∧ t'.tb = t.tb) ∧ S'.buf j = S.buf j := by
-  cases h with
-  | exec => ?_
-  | execD => ?_
-  | sleep => ?_
-  | spurious => ?_
-  | resume => ?_
-  | wake W R =>
-    refine ⟨?_, rfl⟩
-    simp only [hji, ↓reduceIte, ht, Option.map_some]
-    split <;> (try split) <;> exact ⟨_, rfl, rfl, rfl⟩
-  | spawn k _ _ _ hk =>
-    have hjk : j ≠ k := fun h ↦ by subst h; rw [hk] at ht; cases ht
-    exact ⟨⟨t, by simp [hji, hjk, ht], rfl, rfl⟩, by simp [hjk]⟩
-  all_goals exact ⟨⟨t, by simp [Sys.set, hji, ht], rfl, rfl⟩, by simp [Sys.set, hji]⟩
-
 /-- **The pool's legal state at `S`**: the workers there at their phases, `Legal`. -/
 def PoolOk (R : Rd M B) (C : Cls L) (P : Site) (S : Sys L M B G) : Prop :=
   ∃ (ps : Nat → Ph) (ls : Nat → L),

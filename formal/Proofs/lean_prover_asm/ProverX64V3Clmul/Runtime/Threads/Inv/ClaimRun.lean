@@ -145,8 +145,18 @@ theorem claimsB_of {C : Gen.Cls MachineState} {P : Gen.Site} {V : DataMem} {Post
       Gen.CStep A x64Rd C P c tb s g' es ∧ Lg g')
     (hsp : ∀ c tb k short bs s m, ClaimProg lib Call Spawn tb (Fc c tb bs) (Wc c tb bs) (Rdc c tb bs) (Rel c tb bs) Lg
       (Qc c tb k short bs) s m → C.ph s ≠ some .take → ∀ g d g' l m' o, ¬ (A).spawn tb g (s, d) g' (l, m') o)
-    (hwt : ∀ c tb k short bs s m, ClaimProg lib Call Spawn tb (Fc c tb bs) (Wc c tb bs) (Rdc c tb bs) (Rel c tb bs) Lg
-      (Qc c tb k short bs) s m → C.ph s ≠ some .take → (A).wait s = none)
+    (hwt : ∀ c tb k s m H fl, ProgF lib Call Spawn Lg Rel Fc Wc Rdc Qc c tb k s m H fl → C.ph s ≠ some .take →
+      ∀ a v, (A).wait s = some (a, v) → (A).direct s ∧ (∃ j < P.ns, a = (P.sh j).fa ∧ (P.sh j).q v) ∧
+        (∀ j < P.ns, ∀ x, (P.sh j).g x → ¬ H x) ∧ ∀ a', ¬ C.pw s a')
+    (hword : ∀ j < P.ns, ∀ m, (A).word m (P.sh j).fa = (P.sh j).v (x64Rd.byte m))
+    (hpw : ∀ c tb k g s m g' l es H fl, ProgF lib Call Spawn Lg Rel Fc Wc Rdc Qc c tb k s m H fl →
+      C.ph s ≠ some .take → Moves A tb g (s, m) g' (l, es) →
+      (∀ j < P.ns, (P.sh j).q ((P.sh j).v (x64Rd.byte m)) →
+        (P.sh j).v (x64Rd.byte ((A).view m es)) ≠ (P.sh j).v (x64Rd.byte m) → C.pw l (P.sh j).fa) ∧
+      ∀ a, C.pw s a → C.pw l a ∨ ∃ n, (A).wake s = some (a, n) ∧ P.T ≤ n)
+    (hfin : ∀ c tb k s m H fl, ProgF lib Call Spawn Lg Rel Fc Wc Rdc Qc c tb k s m H fl → C.ph s = some .take →
+      (∀ a, ¬ C.pw s a) ∧ ∀ j < P.ns, ∀ x, (P.sh j).g x → ¬ H x)
+    (hpwPh : ∀ s p a, C.ph s = some p → ¬ C.pw s a)
     (hph : ∀ c tb k short bs s m, ClaimProg lib Call Spawn tb (Fc c tb bs) (Wc c tb bs) (Rdc c tb bs) (Rel c tb bs) Lg
       (Qc c tb k short bs) s m → C.ph s = none ∨ C.ph s = some .take)
     (hseg : ∀ c tb k short bs g s m g' l es H, ClaimProg lib Call Spawn tb (Fc c tb bs) (Wc c tb bs) (Rdc c tb bs)
@@ -175,7 +185,7 @@ theorem claimsB_of {C : Gen.Cls MachineState} {P : Gen.Site} {V : DataMem} {Post
   mono _ _ _ _ _ _ _ _ h hfl := ⟨h.1, fun hn ↦ h.2 fun h ↦ hn (hfl h)⟩
   postFrame := hpf
   keep := hkeep
-  start c tb g s m g' l es _ _ hcl hg hmv hl hV hLg :=
+  start c tb g s m g' l es _ _ hcl hg hmv hl hV hLg _ :=
     ⟨⟨[], fun _ ⟨_, hb, _⟩ ↦ absurd hb List.not_mem_nil, hstart True c tb g s m g' l es hcl hg hmv hl hV hLg⟩,
       fun _ ↦ ⟨[], fun _ ⟨_, hb, _⟩ ↦ absurd hb List.not_mem_nil, hstart False c tb g s m g' l es hcl hg hmv hl hV hLg⟩⟩
   step c tb k g s m g' l es H fl h hs hmv hLg := by
@@ -214,7 +224,11 @@ theorem claimsB_of {C : Gen.Cls MachineState} {P : Gen.Site} {V : DataMem} {Post
     let ⟨bs, _, s', hat, hev⟩ := h.1
     hpost c tb k True bs s s' m hs hat (hend c tb k True bs s m s' hs hat hev)
   noPh c tb k s m _ _ h := let ⟨bs, _, hprog⟩ := h.1; hph c tb k True bs s m hprog
-  wait c tb k s m _ _ h hs := let ⟨bs, _, hprog⟩ := h.1; hwt c tb k True bs s m hprog hs
+  wait := hwt
+  word := hword
+  pw := hpw
+  fin := hfin
+  pwPh := hpwPh
   sh := hso
 
 end
