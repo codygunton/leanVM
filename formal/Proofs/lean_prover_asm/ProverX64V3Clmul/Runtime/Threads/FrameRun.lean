@@ -1,4 +1,5 @@
 import Elf.X64.Frame
+import ProverX64V3Clmul.Runtime.Threads.ReadFrame
 import ProverX64V3Clmul.Ntt.Transform.DpJoin
 
 /-!
@@ -35,6 +36,38 @@ small memory's domain, at which `Q` holds. -/
 def OnSmall (d₀ : DataMem) (Q : MachineState → Prop) (s' : MachineState) : Prop :=
   ∃ d₁, MemSub d₁ s'.data.dmem ∧ (∀ q, d₁.get? q = none ↔ d₀.get? q = none) ∧
     Q ⟨{ s'.data with dmem := d₁ }, s'.pc⟩
+
+open Classical in
+/-- The bytes of `d` in `M`; the others unmapped. -/
+noncomputable def restrictTo (M : BitVec 64 → Prop) (d : DataMem) : DataMem := d.filter fun q _ ↦ decide (M q)
+
+omit [Host] in
+open Classical in
+theorem restrictTo_get? {M : BitVec 64 → Prop} {d : DataMem} {q : BitVec 64} :
+    (restrictTo M d).get? q = (d.get? q).filter fun _ ↦ decide (M q) :=
+  Std.ExtHashMap.getElem?_filter'
+
+/-- **A step within `M` accesses only bytes of `M`**: its request spans, reads and writes, are all in `M`
+(`Sym.step1Acc M M`), from the state's own memory. From the view that keeps only `M`'s bytes the step succeeds
+(`FrameStep`), so each span it asks is mapped there (`step1_mapped`), so in `M`; and the state's memory agrees with that
+view on `M` (`step1Acc_agree`). -/
+theorem FrameStep.acc {M : BitVec 64 → Prop} {s : MachineState} {P : MachineState → Prop} (h : FrameStep M s P) :
+    Sym.step1Acc M M Host.exe s fun st ↦ ∃ m₁ : MachineData, P ⟨m₁, st.pc⟩ ∧ Ag M M m₁.dmem st.data.dmem ∧
+      st.data = { m₁ with dmem := st.data.dmem } := by
+  have hag : AgreeOn M s.data.dmem (restrictTo M s.data.dmem) := fun q hq ↦ by
+    show (restrictTo M s.data.dmem).get? q = s.data.dmem.get? q
+    rw [restrictTo_get?]
+    simp only [hq, decide_true]
+    cases s.data.dmem.get? q <;> rfl
+  have hin : ∀ q, MappedIn (restrictTo M s.data.dmem) q → M q := fun q hq ↦ by
+    by_contra hm
+    unfold MappedIn at hq
+    rw [restrictTo_get?] at hq
+    simp [hm] at hq
+  have h1 := Kraken.Effects.AllAcc.mono hin hin (step1_mapped (h _ hag))
+  have h2 := step1Acc_agree (m := { s.data with dmem := restrictTo M s.data.dmem }) (d₂ := s.data.dmem)
+    (fun q hq ↦ hag q (hq.elim id id)) h1
+  exact Kraken.Effects.AllAcc.post (fun _ ⟨m₁, hp, ha, he⟩ ↦ ⟨m₁, hp.1, ha, he⟩) h2
 
 /-- **The frame run**: a run to `Q` on a memory whose domain is `d₀`'s, all of it in `M`, is a run of `FrameStep M`
 steps from every larger memory, to `Q` read on a sub-memory. -/
