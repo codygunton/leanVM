@@ -294,7 +294,8 @@ theorem leafLayout_of {S0 Sw offS S : Nat} (hB : BusCalls c.rt S0 Sw c.tb c.cell
   obtain ⟨_, a6⟩ : ∃ k, Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure0.code k := placed_at hB (d := 13) (i := 56) rfl rfl
   obtain ⟨_, a7⟩ : ∃ k, Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure02.code k := placed_at hB (d := 13) (i := 57) rfl rfl
   obtain ⟨_, a8⟩ : ∃ k, Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure03.code k := placed_at hB (d := 13) (i := 58) rfl rfl
-  exact ProverAsm.Bus.X64.LeafLayout.leafLayout_abort a0 a1 a2 a3 a4 a5 a6 a7 a8 hmal hcal hfr (hcp.up (S' := S0 + 1280) (by omega)) (by omega) (by omega) (by omega)
+  obtain ⟨Sc, e⟩ : ∃ Sc, Sc = S0 + 1280 := ⟨_, rfl⟩
+  exact ProverAsm.Bus.X64.LeafLayout.leafLayout_abort a0 a1 a2 a3 a4 a5 a6 a7 a8 hmal hcal hfr (hcp.up (S' := Sc) (by omega)) (by omega) (by omega) (by omega)
 
 /-- **From the entry to the drawn challenges** (directives 0 to 776), or a refused allocation: of the bytecode's columns or of the weights, or inside `leaf::layout`. -/
 theorem drawn_step {S0 Sw offS : Nat} (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hp : Placed balanceCode k) (hS : busStack S0 ≤ c.S) (hE : AtEntry c) :
