@@ -211,8 +211,9 @@ theorem tag_run (T : Tk x k kf ka kd y t o) (n : Nums y t) (H : HAt x k c3560 (f
           rcases hq with hq | hq | hq
           · refine ⟨_, mem_f, ?_⟩
             have nwf : NoWrap b.f 1544 := H.hp.noWrap (mem_f (y := y) (t := t) (b := b))
-            rw [inRange_iff (by unfold NoWrap at nwf; omega)] at hq
-            exact (inRange_iff nwf).2 (by simp only; omega)
+            have nw8 : NoWrap b.f 8 := Nat.le_trans (Nat.add_le_add_left (by decide) _) nwf
+            rw [inRange_iff nw8] at hq
+            exact (inRange_iff nwf).2 (by omega)
           · exact ⟨_, mem_m, hq⟩
           · exact ⟨_, mem_s, hq⟩
         obtain ⟨c, hc, hq⟩ := hbl
