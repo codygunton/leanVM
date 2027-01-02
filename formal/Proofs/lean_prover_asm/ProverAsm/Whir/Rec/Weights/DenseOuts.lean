@@ -213,7 +213,7 @@ theorem outs_made (hp : Placed recCode k) (hpg : Placed ProverX64V3Clmul.Whir.Cl
         v2 (by decide) E2.w976, v1 (by decide) (by decide) w952⟩
     have ht := (body (by omega) (Nat.le_refl _) hL' fun _ _ _ ↦ rfl).2
     refine job_done H hAr hp site61_ok rfl (by decide) (by decide) rfl Ro ((ro_of hE hI).sub basisRo_sub) hd hbud hS hT0 hM12.kept hL' hf (u2 (by decide) (by decide) w8) (by decide) (fun h1 h2 h3 h4 ↦ (body h1 h2 h3 h4).1)
-      (induceBasis_run kg hpg rt Sd T _ cell _ _ _ _ _ _ _ hSd) (induceBasis_alone hpg hSd h2m (Nat.two_pow_pos _)) (A := rB3) (r := .rbx) (kr := [.r12]) (by rw [ht]; exact rbx) rfl hpc3 vB3 ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ (fun lf' hlf' ↦ ?_)
+      (induceBasis_run kg hpg rt Sd T _ cell _ _ _ _ _ _ _ hSd) (induceBasis_alone hpg hSd h2m (Nat.two_pow_pos _)) (A := rB3) (r := .rbx) (kr := [.r12]) rfl (by rw [ht]; exact rbx) rfl hpc3 vB3 ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ (fun lf' hlf' ↦ ?_)
       (B := rX 6226) vXb rfl ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ (by decide +kernel) (fun r hr ↦ by
         obtain rfl := List.mem_singleton.mp hr
         exact ⟨by simp [site61], rfl, rfl⟩) (own2 := own) (fun _ h ↦ List.mem_cons_of_mem _ h) (fun d hc q hq ho ↦ ?_) hr3 fun s4 σ4 l4 d hM4 hpc4 hreg4 hnw hr4 ↦ ?_

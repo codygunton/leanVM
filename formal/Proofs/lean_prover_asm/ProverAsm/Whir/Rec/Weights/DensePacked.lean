@@ -293,7 +293,7 @@ theorem packs_made (hp : Placed recCode k) (hpg : Placed ProverX64V3Clmul.Whir.C
         v2 (by decide) (by decide) (u2 (by decide) (by decide) w552)⟩
     have ht := (body (by omega) (Nat.le_refl _) hL fun _ _ _ ↦ rfl).2
     refine job_done H hAr hp site60_ok rfl (by decide) (by decide) rfl Ro ((ro_of hE hI).sub packedRo_sub) hd hbud hS hT0 hM2.kept hL hf (u2 (by decide) (by decide) w8) (by decide) (fun h1 h2 h3 h4 ↦ (body h1 h2 h3 h4).1)
-      (inducePacked_run kg hpg rt Sd T _ cell _ _ _ _ _ _ hSd) (inducePacked_alone hpg hSd ?_ ?_) (A := rA4) (r := .r14) (kr := [.r12, .rbp]) (by rw [ht]; exact r14) rfl hpc3 vA4 ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ (fun lf' hlf' ↦ ?_)
+      (inducePacked_run kg hpg rt Sd T _ cell _ _ _ _ _ _ hSd) (inducePacked_alone hpg hSd ?_ ?_) (A := rA4) (r := .r14) (kr := [.r12, .rbp]) rfl (by rw [ht]; exact r14) rfl hpc3 vA4 ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ (fun lf' hlf' ↦ ?_)
       (B := rX 6056) vXa rfl ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ (by decide +kernel) (fun r hr ↦ by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
         rcases hr with rfl | rfl <;> exact ⟨by simp [site60], rfl, rfl⟩) (own2 := own) (fun _ h ↦ List.mem_cons_of_mem _ h) (fun c hc q hq ho ↦ ?_) hr3 fun s4 σ4 l4 d hM4 hpc4 hreg4 hnw hr4 ↦ ?_

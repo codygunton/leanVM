@@ -42,7 +42,7 @@ theorem clear_sub {L : List (Nat × Nat)} {o n o' n' : Nat} (h : clear L o n = t
   omega
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' σ'' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' σ'' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs}
   {m0 m m' : MachineData} {lines' : Nat → BitVec 64 × Nat} {own new : List (BitVec 64 × Nat)} {i : Nat} {level next : Whir.Level} {before s : LevelState} {z : List E} {qs : List Nat} {lam : E} {L : List (Nat × Nat)}
 
 /-- **The shared clauses stay** over a stretch that adds the blocks `new`. -/

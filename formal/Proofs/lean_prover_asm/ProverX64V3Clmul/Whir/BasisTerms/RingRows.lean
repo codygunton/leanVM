@@ -147,8 +147,7 @@ theorem rx_tab (R : Rn tr rt k A D nB N c m S) (hi : i < D.rings.length) (h0 : g
 
 /-! ## The rows' bytes -/
 
-omit [Host] in
-theorem Qf.keep [Kraken.Labels] {env : Env} {σ : List (Nat × Sym)} (hq : Qf D m i b env.vars) (hσ : free σ [116, 117] = true) : Qf D m i b (gOf σ env) := by
+theorem Qf.keep {env : Env} {σ : List (Nat × Sym)} (hq : Qf D m i b env.vars) (hσ : free σ [116, 117] = true) : Qf D m i b (gOf σ env) := by
   have h : ∀ j ∈ [116, 117], gOf σ env j = env.vars j := fun j hj ↦ gOf_none (Option.isNone_iff_eq_none.mp (List.all_eq_true.mp hσ j hj))
   exact ⟨(h 116 (by decide)).trans hq.1, fun e ↦ (h 117 (by decide)).trans (hq.2 e)⟩
 

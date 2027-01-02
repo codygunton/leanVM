@@ -245,7 +245,7 @@ theorem in_of {X : BitVec 64 → Prop} {b : BitVec 64} {n : Nat} (h1 : NoWrap b 
   ⟨h1, h2, fun _ hi ↦ h _ (sub_range h1 hi)⟩
 
 section
-variable [Kraken.Labels] {x : Fx} {y : Project.Lay}
+variable [Host] {x : Fx} {y : Project.Lay}
 
 theorem objIn {d : DataMem} (hm : y.In d) (hr : ∀ q, y.Rd q → x.Rd q) {o : BitVec 64 × List Nat} (ho : o ∈ y.objs) (h0 : 0 < o.2.length) : In x.Rd o.1 (8 * o.2.length) :=
   in_of (hm.objs o ho).1 (by omega) fun q hq ↦ hr q (.inl ⟨o, ho, hq⟩)

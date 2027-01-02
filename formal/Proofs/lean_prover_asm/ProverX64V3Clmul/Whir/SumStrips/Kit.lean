@@ -130,7 +130,7 @@ theorem sub_wr {q : BitVec 64} (h : (CX A D c m S bs d).Wr q) : AllocWr S (sumW 
   · exact .inr (.inl h)
 
 theorem step_lift {Rd Wr : BitVec 64 → Prop} (h1 : ∀ q, Rd q → AllocRd S (RS A D c ids tb) (sumW A D c) m bs q) (h2 : ∀ q, Wr q → AllocWr S (sumW A D c) m bs q) :
-    ∀ s P, step1Acc Rd Wr Host.exe s P → Tr rt A D c ids tb m S bs s P := fun s P h ↦ allocRun s P (Kraken.Effects.AllAcc.mono h1 h2 h)
+    ∀ s P, step1Acc Rd Wr Host.exe s P → Tr rt A D c ids tb m S bs s P := fun _ _ h ↦ .inl (step1Acc_iff.mp (Kraken.Effects.AllAcc.mono h1 h2 h))
 
 theorem call_lift {Rd Wr : BitVec 64 → Prop} (h1 : ∀ q, Rd q → AllocRd S (RS A D c ids tb) (sumW A D c) m bs q) (h2 : ∀ q, Wr q → AllocWr S (sumW A D c) m bs q) :
     ∀ s P, MemCallIn rt.loose Rd Wr s P → Tr rt A D c ids tb m S bs s P := fun s P h ↦ .inr (by

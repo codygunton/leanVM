@@ -322,7 +322,7 @@ theorem job_done (H : Home rt S σ T pool wp tb cell sc taken a.ps m0) (hAr : Ar
     (hf : FrSame m0 recFrame frN Lf m1.dmem st.data.dmem) (w8 : FrWord m0 8 (itAt tb).toNat m1) (hcl : clear (Lf ++ C.frW.map fun x ↦ (x.1, x.1 + x.2)) 8 = true) {J : ChunkJob}
     (body : ∀ {m : MachineData} {F' : Nat}, F' ≤ S → recFrame ≤ F' → Lead m0 F' tb m1 m → FrSame m0 recFrame frN [] st.data.dmem m.dmem → ChunkBody C m0 recFrame own ts J m)
     (hrun : J.ChunksRun rt Sd T (addrOf C.vt) cell (Kraken.label! l) fun _ ↦ False) (halone : J.Alone Sd (Kraken.label! l))
-    {A : Cut2} {r : Reg64} {kr : List Reg64} (htk : reg st.data C.tk = BitVec.ofNat 64 (tasks J)) (htr : C.tk = r) (hpc : st.pc = Host.addrOf (k + C.start) ∧ 2 ≤ T ∨ st.pc = Host.addrOf (k + A.i))
+    {A : Cut2} {r : Reg64} {kr : List Reg64} (hkO : C.tkO = none) (htk : reg st.data C.tk = BitVec.ofNat 64 (tasks J)) (htr : C.tk = r) (hpc : st.pc = Host.addrOf (k + C.start) ∧ 2 ≤ T ∨ st.pc = Host.addrOf (k + A.i))
     {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf} (hw : run recCode jt cuts A.i A.S = some lv)
     (hA0 : A.rs = [(17, 7840)] ∧ A.regs = [(.rsp, .ptr 0 8), (r, .var 20)] ∧ A.words = [] ∧ A.labels = [] ∧ A.aliases = [] ∧ A.vregs = [] ∧ A.bounds = [] ∧ A.ret = C.fin)
     (hv : ∀ lf ∈ lv, (∃ j, lf.stop = .at j ∧ ∀ {env : Env} {st : MachineState}, env.vars 20 = BitVec.ofNat 64 (tasks J) → ¬ lf.Holds env k st) ∨ ∃ c S0, lf = ⟨c, S0, .call l C.fin⟩ ∧ callOk C.env kr S0 = true)
@@ -364,7 +364,7 @@ theorem job_done (H : Home rt S σ T pool wp tb cell sc taken a.ps m0) (hAr : Ar
   have hts : tasks J < 2 ^ 64 := Nat.lt_trans (body (by omega) (Nat.le_refl _) L (fun _ _ _ ↦ rfl)).small (by decide)
   rcases hpc with ⟨hpc', hT⟩ | hpc'
   · have B := body (by omega) (Nat.le_refl _) L (fun _ _ _ ↦ rfl)
-    refine (eventually_reaches (chunks_pool H hk hAr hC (hcode ▸ hp) Ro hro L (by decide) (by decide) hS hT hCN hfw (fun _ hx ↦ by rw [hkn] at hx; nomatch hx) hbud hd B (by rw [htk, nat64 hts]) hrun hpc')).bind
+    refine (eventually_reaches (chunks_pool H hk hAr hC (hcode ▸ hp) Ro hro L (by decide) (by decide) hS hT hCN hfw (fun _ hx ↦ by rw [hkn] at hx; nomatch hx) hbud hd B (by simp only [SiteC.tkVal, hkO]; rw [htk, nat64 hts]) hrun hpc')).bind
       fun e ⟨⟨e1, e2, D⟩, hr2⟩ ↦ fin (by omega) (Nat.le_refl _) L hf (fun _ h ↦ h) B D (fun r hr ↦ e2 _ (hkr r hr).1) e1 (hr.trans hr2)
   · refine lone_call H hAr hS8 hw hA0 hv hp hk L hts htk hpc' hr fun c l1 l2 l4 l5 l6 l7 l8 l9 l10 l11 hr2 ↦ ?_
     have hfc := hf.trans l2
