@@ -1,5 +1,5 @@
 import ProverX64V3Clmul.Runtime.Threads.AltBetween
-import ProverX64V3Clmul.Ntt.Replicate.FnPool
+import ProverX64V3Clmul.Runtime.Threads.AltRepl
 
 /-!
 # One stretch at the other library, end to end for its instructions (BETWEEN-ALTLIB, item 6)
@@ -16,8 +16,9 @@ other and from thread 0's bytes `M`, which the real views never map (`NoNonCanon
 - `stepRun_two`: that step as a step of `StepRun` at every moment of the run, the real views mapping no fake byte;
 - `runsRun_two`: two landed runs, placement 1's within `Wr` off the library's places and placement 2's, are a
   `RunsRun` to the first end either reaches.
-- `repl_release_run`: replicate's stretch from the end of its wait (127, `AtWait`) to `IN_TASK`'s clear (351,
-  `AtDone`), from the landed `release_acc` and `release` at the two placements.
+- `repl_stretch_run`: replicate's stretch from the end of its wait (127, `AtWait`) to its return (`Goal`): at
+  placement 1 `release_accP` then `done_accP` (`AltRepl`, the landed `ProgPc` form), at placement 2 the landed
+  `release` then `done_spec`.
 -/
 
 namespace ProverAsm.Threads.AltLib
@@ -181,7 +182,7 @@ end Step
 
 end ProverAsm.Threads.AltLib
 
-/-! ## Replicate's stretch from its wait to `IN_TASK`'s clear -/
+/-! ## Replicate's stretch from its wait to its return -/
 
 namespace ProverAsm.Threads.AltLib
 
@@ -194,33 +195,43 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {r : Run (arch lib Call Spawn)} {tb : BitVec 64} {L : PoolLayout} {E : BitVec 64 → Prop}
   {H : List (BitVec 64 × Nat)} {F₁ F₂ : BitVec 64 → Prop}
 
-/-- **Replicate's stretch from the end of its wait (127) to `IN_TASK`'s clear (351), at the moments of the run**:
-thread 0, standing at placement 1 of `s`, reaches `AtDone` at placement 1 or 2, holding the same blocks.
+/-- **Replicate's stretch from the end of its wait (127) to its return, at the moments of the run**: thread 0,
+standing at placement 1 of `s`, reaches `replicate`'s return (`Goal`) at placement 1 or 2, holding the same blocks.
 
-- placement 1: `release_acc`'s run (the write set `releaseWr`, the `Pool` but its generation and `Pool::entry`), its
-  steps off the library's places (`h₁`: `release_acc` at the `ProgPc` form of its walk, `walk_casesRoB` with
-  `Start.walk_okPc`, as `WalkLib.walk_thenP` is for `walk_then`: NOT landed);
-- placement 2: the landed `release` at `X₂`, `rt₂` from `⟨m₂, s.pc⟩` (premises `h₂`, `hA₂`), at the thread's base.
+- placement 1 (`X₁`, `rt₁`, premises `h₁`, `hA₁`): `release_accP` (the `Pool` but its generation and `Pool::entry`
+  written) to `IN_TASK`'s clear, then `done_accP` (the frame and `IN_TASK` written), each step from a place of the
+  program, so off the library's (`LibOffProg`);
+- placement 2 (`X₂`, `rt₂`, premises `h₂`, `hA₂`): the landed `release` then `done_spec`, at the thread's base.
 
-The rest are `runsRun_two`'s. -/
-theorem repl_release_run (hsys : lib (Kraken.label! "syscall"))
+The write set is `releaseWr X₁ ∨ doneRW X₁`, no byte of `IdleW` (`hWI`). The rest are `runsRun_two`'s. -/
+theorem repl_stretch_run (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (hlibE : ∀ pc, Host.library.entry pc → lib pc)
+    (hlib : LibOffProg lib) (hlibE : ∀ pc, Host.library.entry pc → lib pc)
     (hlow : ∀ k q, F₁ q ∨ F₂ q → ((r.s k).view (arch lib Call Spawn) 0).get? q = none)
     (hM₁ : ∀ q, F₁ q → ¬ MineE L E H q) (hM₂ : ∀ q, F₂ q → ¬ MineE L E H q) (hF : ∀ q, F₁ q → ¬ F₂ q)
     {k : Nat} (hp : Placed code k) {rt₁ rt₂ : Runtime} {X₁ X₂ : RX} {σ₁ σ₂ : RtState}
-    {lc₁ lc₂ : Nat → BitVec 64 × Nat} {s : MachineState} {m₂ : MachineData}
-    (hWI : ∀ q, releaseWr X₁ q → ¬ IdleW L q)
-    (h₁ : Eventually (fun s P ↦ Sym.step1Acc (releaseRd X₁) (releaseWr X₁) Host.exe s P ∧ ¬ lib s.pc)
-      (AtDone k rt₁ X₁ σ₁ lc₁) s)
+    {lc₁ lc₂ : Nat → BitVec 64 × Nat} {s : MachineState} {m₂ : MachineData} (firstRow : Nat)
+    (hWI : ∀ q, releaseWr X₁ q ∨ doneRW X₁ q → ¬ IdleW L q)
+    (h₁ : X₁.Pre rt₁) (hS₁ : 176 ≤ X₁.S) (hT₁ : 2 ≤ X₁.T) (hA₁ : AtWait k rt₁ X₁ σ₁ lc₁ s)
     (h₂ : X₂.Pre rt₂) (hS₂ : 176 ≤ X₂.S) (hT₂ : 2 ≤ X₂.T) (hA₂ : AtWait k rt₂ X₂ σ₂ lc₂ ⟨m₂, s.pc⟩)
     (hbase : m₂.fsBase = Host.tp)
     (hs : Shape F₁ (MineE L E H) s.data) (h2 : Second F₂ (MineE L E H) s.data m₂) :
     RunsRun lib Call Spawn r tb L E
-      (EndTwo F₂ (MineE L E H) H (AtDone k rt₁ X₁ σ₁ lc₁) fun st ↦ AtDone k rt₂ X₂ σ₂ lc₂ st ∧
+      (EndTwo F₂ (MineE L E H) H (Goal rt₁ X₁ firstRow) fun st ↦ Goal rt₂ X₂ firstRow st ∧
         st.data.fsBase = Host.tp) s H := by
-  have hrun₂ := (release hp h₂ hS₂ hT₂ hA₂).atBase hbase
-  refine runsRun_two hsys hsp hlow hM₁ hM₂ hF hWI s h₁ m₂ hs h2 (Eventually.of_imp ?_ hrun₂)
+  -- placement 1: the release, then the end, within the union of their accesses
+  have hrun₁ : Eventually (step1AccP (fun q ↦ releaseRd X₁ q ∨ doneRW X₁ q)
+      (fun q ↦ releaseWr X₁ q ∨ doneRW X₁ q)) (Goal rt₁ X₁ firstRow) s :=
+    eventually_trans _ _ _ _
+      (Eventually.of_imp (fun _ _ h ↦ ⟨Kraken.Effects.AllAcc.mono (fun _ ↦ .inl) (fun _ ↦ .inl) h.1, h.2⟩)
+        (release_accP hp h₁ hS₁ hT₁ hA₁))
+      fun st hst ↦ Eventually.of_imp
+        (fun _ _ h ↦ ⟨Kraken.Effects.AllAcc.mono (fun _ ↦ .inr) (fun _ ↦ .inr) h.1, h.2⟩)
+        (done_accP hp h₁ hS₁ hst firstRow)
+  -- placement 2: the landed release, then the landed end, at the thread's base
+  have hrun₂ := (eventually_trans _ _ _ _ (release hp h₂ hS₂ hT₂ hA₂) fun st hst ↦
+    done_spec hp h₂ hS₂ hst firstRow).atBase hbase
+  refine runsRun_two hsys hsp hlow hM₁ hM₂ hF hWI s (Eventually.offLib hlib hrun₁) m₂ hs h2 (Eventually.of_imp ?_ hrun₂)
   intro st P hst hl
   exact (hst.resolve_left fun h ↦ hl (hlibE _ h.1)).2
 
