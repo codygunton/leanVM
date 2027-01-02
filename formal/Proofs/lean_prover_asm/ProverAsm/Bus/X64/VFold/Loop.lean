@@ -1,6 +1,8 @@
 module
 
-public import ProverAsm.Bus.X64.VFold.Ft
+public import ProverAsm.Bus.X64.VFold.Local
+public meta import Elf.X64.Sym.WalkCmd
+public meta import ProverAsm.Bus.X64.VFold.Cuts
 public import ProverAsm.Bus.X64.Products.Closure.KitCovered
 
 /-!

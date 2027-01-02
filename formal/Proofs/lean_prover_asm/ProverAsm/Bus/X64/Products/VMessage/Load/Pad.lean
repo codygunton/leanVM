@@ -1,10 +1,10 @@
 module
 
 public import ProverAsm.Bus.X64.Products.VMessage.Load.PadWalks
-public import ProverAsm.Bus.X64.Products.VMessage.Load.Steps
+public import ProverAsm.Bus.X64.Products.VMessage.Load.StepsState
 public import ProverAsm.Bus.X64.Products.VMessage.Call
 public meta import ProverAsm.Bus.X64.Products.VMessage.Load.PadWalks
-public meta import ProverAsm.Bus.X64.Products.VMessage.Load.Steps
+public meta import ProverAsm.Bus.X64.Products.VMessage.Load.StepsState
 
 /-!
 # `vertical::message`'s task: the group past the table, padded

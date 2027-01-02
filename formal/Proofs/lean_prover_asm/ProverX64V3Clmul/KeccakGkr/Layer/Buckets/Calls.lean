@@ -1,9 +1,9 @@
 module
 
-public import ProverX64V3Clmul.KeccakGkr.Layer.Buckets.PayWalks
+public import ProverX64V3Clmul.KeccakGkr.Layer.Buckets.PayWalksState
 public import ProverAsm.Runtime.X64.ClaimConf
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.HeadLoop
-public meta import ProverX64V3Clmul.KeccakGkr.Layer.Buckets.PayWalks
+public meta import ProverX64V3Clmul.KeccakGkr.Layer.Buckets.PayWalksState
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverPartClosure1
 import ProverAsm.Heavy

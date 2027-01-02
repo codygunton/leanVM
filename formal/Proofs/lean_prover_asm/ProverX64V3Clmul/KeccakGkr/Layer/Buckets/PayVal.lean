@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.KeccakGkr.Layer.Buckets.PayWalks
+public import ProverX64V3Clmul.KeccakGkr.Layer.Buckets.PayWalksState
 import ProverAsm.Heavy
 
 /-!

@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.VFold.G3Search
+public import ProverAsm.Bus.X64.VFold.Rw2Step
 
 /-!
 # `vertical::fold`'s task: the second input group's rows

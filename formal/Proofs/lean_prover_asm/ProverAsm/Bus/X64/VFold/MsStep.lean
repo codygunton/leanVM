@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Bus.X64.VFold.Ms
+public import ProverAsm.Bus.X64.VFold.MsState
 public import ProverAsm.Bus.X64.VFold.MsWalk
 public import ProverAsm.Bus.X64.VFold.Done
 

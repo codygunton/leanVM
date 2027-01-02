@@ -1,7 +1,9 @@
 module
 
-public import ProverAsm.Bus.X64.VFold.Mq
+public import ProverAsm.Bus.X64.VFold.MqState
 public import ProverAsm.Bus.X64.VFold.MsStep
+public import ProverAsm.Bus.X64.VFold.Add.Run
+public import ProverAsm.Bus.X64.VFold.Ms
 
 /-!
 # `vertical::fold`'s task: the group added to the message

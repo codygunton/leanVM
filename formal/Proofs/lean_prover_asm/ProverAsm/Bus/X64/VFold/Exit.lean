@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.VFold.ExitWalk
-public import ProverAsm.Bus.X64.VFold.Mq
+public import ProverAsm.Bus.X64.VFold.MqState
 
 /-!
 # `vertical::fold`'s task: the exit

@@ -1,8 +1,12 @@
 module
 
+public import ProverAsm.Bus.X64.VFold.MsState
 public import ProverAsm.Bus.X64.VFold.Out
 public import ProverAsm.Bus.X64.VFold.Msg
-public import ProverAsm.Bus.X64.VFold.Add.Run
+public meta import ProverAsm.Bus.X64.VFold.Add.DefsA
+public meta import Elf.X64.Sym.Cfg.EdgeFast
+public meta import ProverAsm.Bus.X64.VFold.Add.DefsB
+public meta import ProverAsm.Bus.X64.VFold.Add.DefsC
 public import ProverAsm.Bus.X64.VFold.Add.W33
 
 /-!
@@ -28,14 +32,6 @@ open ProverX64V3Clmul.Bus.FoldClosure4 (code jumpTargets)
 set_option Elab.async false
 
 @[expose] public section
-
-/-- At `ms`: `Ph`, the group not covered by the tree's runs, ghost 50 its output's address. -/
-structure Pms [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
-    (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
-    extends Ph S inputs dst i m0 g d where
-  ht : (task inputs i).1 < 3
-  nc : Vertical.covered (vRuns inputs (task inputs i).1) (16 * (g 31).toNat) (16 * (g 31).toNat + 16) = false
-  out : g 50 = off (dst ⟨(task inputs i).1, ht⟩) (1536 * (g 31).toNat)
 
 end
 

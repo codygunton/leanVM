@@ -9,6 +9,13 @@ public import ProverAsm.Bus.X64.VFold.G3Rows
 public import ProverAsm.Bus.X64.VFold.Rw2Step
 public import ProverAsm.Bus.X64.VFold.E2
 public import ProverAsm.Heavy
+public import ProverAsm.Bus.X64.VFold.Fk
+public import ProverAsm.Bus.X64.VFold.Fl
+public import ProverAsm.Bus.X64.VFold.Fz
+public import ProverAsm.Bus.X64.VFold.Mq
+public import ProverAsm.Bus.X64.VFold.N9
+public import ProverAsm.Bus.X64.VFold.Rw2
+public import ProverAsm.Bus.X64.VFold.Stage
 
 /-!
 # `vertical::fold`'s task's contract

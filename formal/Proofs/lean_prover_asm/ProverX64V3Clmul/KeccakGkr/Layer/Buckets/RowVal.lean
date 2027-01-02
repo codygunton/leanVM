@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.KeccakGkr.Layer.Buckets.RowWalks
+public import ProverX64V3Clmul.KeccakGkr.Layer.Buckets.RowWalksState
 public import ProverX64V3Clmul.KeccakGkr.Layer.Buckets.Ev
 import ProverAsm.Heavy
 

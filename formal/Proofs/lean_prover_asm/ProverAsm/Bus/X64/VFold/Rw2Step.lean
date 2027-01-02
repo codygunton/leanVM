@@ -1,9 +1,9 @@
 module
 
-public import ProverAsm.Bus.X64.VFold.Rw2
+public import ProverAsm.Bus.X64.VFold.Rw2State
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
-public meta import ProverAsm.Bus.X64.VFold.Rw2
+public meta import ProverAsm.Bus.X64.VFold.Rw2State
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.FoldClosure4
 import ProverAsm.Heavy
 

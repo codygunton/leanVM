@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Bus.X64.VFold.Add.DefsA
+public import ProverAsm.Bus.X64.VFold.Add.Cuts
 
 /-!
 # `vertical::fold`'s task: the `add_message` block's cuts 12 to 22

@@ -1,9 +1,9 @@
 module
 
-public import ProverAsm.Bus.X64.Products.VMessage.Load.Add
+public import ProverAsm.Bus.X64.Products.VMessage.Load.AddState
 public import ProverAsm.Bus.X64.Products.VMessage.Call
 public import ProverAsm.Bus.X64.Kit
-public meta import ProverAsm.Bus.X64.Products.VMessage.Load.Walks
+public meta import ProverAsm.Bus.X64.Products.VMessage.Load.WalksState
 
 /-!
 # `vertical::message`'s task: the block's test

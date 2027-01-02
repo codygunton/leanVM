@@ -1,10 +1,10 @@
 module
 
-public import ProverAsm.Bus.X64.Products.VMessage.Load.Walks
+public import ProverAsm.Bus.X64.Products.VMessage.Load.WalksState
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.WalkCmd
-public meta import ProverAsm.Bus.X64.Products.VMessage.Load.Walks
+public meta import ProverAsm.Bus.X64.Products.VMessage.Load.WalksState
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.MessageClosure0
 import ProverAsm.Heavy
 

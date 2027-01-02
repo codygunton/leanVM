@@ -1,11 +1,12 @@
 module
 
-public import ProverAsm.Bus.X64.VFold.G3Walk
+public import ProverAsm.Bus.X64.VFold.G3WalksState
+public meta import ProverAsm.Bus.X64.VFold.G3WalksState
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
-public meta import ProverAsm.Bus.X64.VFold.G3Walk
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.FoldClosure4
 import ProverAsm.Heavy
+public import ProverAsm.Bus.X64.VFold.Rw2Step
 
 /-!
 # `vertical::fold`'s task: the second input group's walks and their edges' checks
@@ -29,9 +30,6 @@ sym_walk wE3 := run code jumpTargets cuts e3.i e3.S
 sym_walk wRw3 := run code jumpTargets cuts rw3.i rw3.S
 sym_walk wRf3 := run code jumpTargets cuts rf3.i rf3.S
 sym_walk wPd3 := run code jumpTargets cuts pd3.i pd3.S
-
-/-- The edge from `rw3` to `rf3`: the group's rows, `3072 g + 2896` past the table less 1360. -/
-def σRf3 : List (Nat × Sym) := [(44, .bin .sub .W64 (.bin .add .W64 (.var 35) (.var 48)) (.lit 1360))]
 
 theorem p3_again_ok : edgeOk2 σP1 p3 p3 15 wP3.S0 dirtyB = true ∧
     (p3.dirty ++ dirtyB).all (covered σP1 [] p3 p3) = true :=

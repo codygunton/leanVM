@@ -1,8 +1,8 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.Layer.Buckets.Calls
-public import ProverX64V3Clmul.KeccakGkr.Layer.Buckets.RowWalks
-public meta import ProverX64V3Clmul.KeccakGkr.Layer.Buckets.RowWalks
+public import ProverX64V3Clmul.KeccakGkr.Layer.Buckets.RowWalksState
+public meta import ProverX64V3Clmul.KeccakGkr.Layer.Buckets.RowWalksState
 public meta import ProverX64V3Clmul.KeccakGkr.Layer.Buckets.Calls
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProverPartClosure1

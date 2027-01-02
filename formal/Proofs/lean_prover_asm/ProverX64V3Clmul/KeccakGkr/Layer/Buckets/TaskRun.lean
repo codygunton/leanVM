@@ -3,6 +3,9 @@ module
 public import ProverX64V3Clmul.KeccakGkr.Layer.Buckets.Task
 import ProverX64V3Clmul.KeccakGkr.Skip.EffectWrite
 import ProverAsm.Heavy
+public import ProverX64V3Clmul.KeccakGkr.Layer.Buckets.Pay
+public import ProverX64V3Clmul.KeccakGkr.Layer.Buckets.RowStage
+public import ProverX64V3Clmul.KeccakGkr.Layer.Buckets.Sums
 
 /-!
 # The claim's tasks on the machine (x86-64)

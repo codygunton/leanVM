@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Bus.X64.Balance.Decompose.WalkClaims
+public import ProverAsm.Bus.X64.Balance.Decompose.WalkClaimsState
 public import ProverAsm.Bus.X64.Balance.LeafChk
 public import ProverAsm.Contract.Bus.BalanceCallees
 public import Elf.X64.Sym.WalkCmd

@@ -1,7 +1,7 @@
 module
 
-public import ProverAsm.Bus.X64.Products.VMessage.Load.Steps
-public meta import ProverAsm.Bus.X64.Products.VMessage.Load.Walks
+public import ProverAsm.Bus.X64.Products.VMessage.Load.StepsState
+public meta import ProverAsm.Bus.X64.Products.VMessage.Load.WalksState
 import ProverAsm.Heavy
 
 /-!

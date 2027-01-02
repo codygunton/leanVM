@@ -1,7 +1,8 @@
 module
 
-public import ProverAsm.Bus.X64.VFold.Rw2Step
-public import ProverAsm.Bus.X64.VFold.E2
+public import ProverAsm.Bus.X64.VFold.Rw2State
+public meta import ProverAsm.Bus.X64.VFold.Rw2State
+public import ProverAsm.Bus.X64.VFold.E2State
 
 /-!
 # `vertical::fold`'s task: the second input group

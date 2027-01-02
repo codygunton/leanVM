@@ -4,6 +4,8 @@ public import ProverAsm.Bus.X64.Products.VMessage.Loop.Entry
 public import ProverAsm.Bus.X64.Products.VMessage.Loop.Exit
 public import ProverAsm.Bus.X64.Products.VMessage.Load.Pad
 public import ProverAsm.Heavy
+public import ProverAsm.Bus.X64.Products.VMessage.Load.Add
+public import ProverAsm.Bus.X64.Products.VMessage.Load.Steps
 
 /-!
 # `vertical::message`'s task's contract

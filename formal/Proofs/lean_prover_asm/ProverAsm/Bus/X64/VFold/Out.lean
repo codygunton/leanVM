@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Bus.X64.VFold.N9
+public import ProverAsm.Bus.X64.VFold.N9State
 
 /-!
 # `vertical::fold`'s task: the output group it writes
