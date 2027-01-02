@@ -16,7 +16,7 @@ contract's return).
 namespace ProverAsm.Bus.X64.Products.VMessage
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products
 open ProverAsm.Bus.X64.Products.Closure ProverAsm.Model.Gkr ProverAsm.Contract.Bus.Callees
 open ProverAsm.Bus.X64.ProductsInto (inBytes_getElem? flatMap_length_uniform)
@@ -64,13 +64,14 @@ theorem resX_none {j : Nat} (h : j < 360 ∨ 372 ≤ j) : resX.find? (fun x => x
 section
 variable [Host] {rt : Runtime} {S : Nat} {values : Array E} {ones : List (Nat × Nat)} {eq : SplitEq}
   {task : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData} {k : Nat}
+variable {C : WConf} [WIn C (TaskW S [(reg m0 .rdi, 96)] m0)]
 
 /-- **The exit's `memcpy`**: the `Message` copied to 2304, to `xm`. -/
 theorem xm_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq task inp m0) (hS : 5816 ≤ S)
-    {Sm : Nat} (hcpy : MemcpySpec rt Sm) (hSm : Sm + 5816 ≤ S) {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
+    {Sm : Nat} (hcpy : MemcpyW C rt Sm) (hSm : Sm + 5816 ≤ S) {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) ex
       (fun g d => LP S values ones eq task m0 j (j + 1) g d ∧ j + 1 = lastG values task) g st) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually C.tr (fun st =>
       ∃ g', At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) xm
         (fun g d => LP S values ones eq task m0 j (j + 1) g d ∧ (CopyW g d ∧ j + 1 = lastG values task)) g' st) st := by
   obtain ⟨⟨⟨hB, -⟩, -, -⟩, hlast⟩ := hA.p
@@ -79,7 +80,7 @@ theorem xm_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq tas
   have t21 := hB.loc
   let env := ex.envAt k g st.data
   have h6 : env.regions[6]? = some (g 21, 5696) := rfl
-  refine At2.walk hp hA (cuts := []) (jt := jt) wX ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.1.1) (cuts := []) (jt := jt) wX ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨r1, r2, r3, r4⟩ := wX_regs
   have hrsp : rspOf st1.data = g 21 - 8#64 := by
     rw [show rspOf st1.data = _ from hm.regs .rsp _ r4]
@@ -114,12 +115,12 @@ theorem xm_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq tas
   have eo : (g 21 + BitVec.ofNat 64 2304).toNat = (g 21).toNat + 2304 := toNat_add_ofNat _ _ (by omega)
   have es : (g 21 + BitVec.ofNat 64 1792).toNat = (g 21).toNat + 1792 := toNat_add_ofNat _ _ (by omega)
   have l8 : (g 21 - 8#64).toNat = (g 21).toNat - 8 := ProverAsm.Commit.X64.toNat_sub_ofNat (n := 8) (by omega)
-  refine Eventually.mono (vcall (Sc := Sm) (B := xm) (l := "memcpy") (o := 2304) (n := 512)
+  refine Eventually.monoR (vcall (Sc := Sm) (B := xm) (l := "memcpy") (o := 2304) (n := 512)
     (P' := fun g d => LP S values ones eq task m0 j (j + 1) g d ∧ (CopyW g d ∧ j + 1 = lastG values task))
     (Pc := fun m => MemcpyPre m ∧ StackOk m Sm ∧ DataRule rt (CopyMem Sm m) m)
     (Qc := fun m m' => UpToScratch Sm MemcpyPost m m' ∧ m'.df = false) hpre hS hSm
     hcpy rfl rfl hA (fun h => h.1.1.1) hm hpc hrsp
-    (by omega) ?_ ?_ eX.1 eX.2 ?_) fun st2 h => ⟨_, h⟩
+    (by omega) (fun q hq => copyW_sub hrdi hrdx hq) ?_ ?_ eX.1 eX.2 ?_) fun st2 h => ⟨_, h⟩
   · intro hstk hdf hmemA
     refine ⟨⟨(slot_stack hpre hS (Sc := 0) (by omega) hB hk0 hrsp).1, ?_, ?_, ?_, ?_, ?_, ?_⟩, hstk, slot_data hpre hS hSm hB hdf hmemA hrsp fun a ha => ?_⟩
     · show Mapped _ (reg st1.data .rdi) (reg st1.data .rdx).toNat
@@ -187,10 +188,10 @@ theorem xm_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq tas
 
 /-- **The exit's `flush`** of the copy: its totals the task's message, to `xf`. -/
 theorem xf_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq task inp m0) (hS : 5816 ≤ S)
-    {Sf : Nat} (hF : FlushSpec Sf) (hSf : Sf + 5816 ≤ S) {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
+    {Sf : Nat} (hF : FlushSpecW C Sf) (hSf : Sf + 5816 ≤ S) {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) xm
       (fun g d => LP S values ones eq task m0 j (j + 1) g d ∧ (CopyW g d ∧ j + 1 = lastG values task)) g st) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually C.tr (fun st =>
       ∃ g', At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) xf
         (fun g d => Bs S m0 g d ∧ TotX values ones eq task g) g' st) st := by
   obtain ⟨⟨⟨hB, hQ⟩, -, hI⟩, hcp, hlast⟩ := hA.p
@@ -200,7 +201,7 @@ theorem xf_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq tas
   have t21 := hB.loc
   let env := xm.envAt k g st.data
   have h6 : env.regions[6]? = some (g 21, 5696) := rfl
-  refine At2.walk hp hA (cuts := []) (jt := jt) wXm ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1.1.1) (cuts := []) (jt := jt) wXm ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨r1, r2⟩ := wXm_regs
   have hrsp : rspOf st1.data = g 21 - 8#64 := by
     rw [show rspOf st1.data = _ from hm.regs .rsp _ r2]
@@ -221,12 +222,12 @@ theorem xf_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq tas
   have eo : (g 21 + BitVec.ofNat 64 2304).toNat = (g 21).toNat + 2304 := toNat_add_ofNat _ _ (by omega)
   have l8 : (g 21 - 8#64).toNat = (g 21).toNat - 8 := ProverAsm.Commit.X64.toNat_sub_ofNat (n := 8) (by omega)
   obtain ⟨hMA, hE⟩ := msg_words hbyte hI hQ.tot hQ.blk (by rw [eo]; omega)
-  refine Eventually.mono (vcall (Sc := Sf) (B := xf) (l := flushLabel)
+  refine Eventually.monoR (vcall (Sc := Sf) (B := xf) (l := flushLabel)
     (P' := fun g d => Bs S m0 g d ∧ TotX values ones eq task g)
     (Pc := FlushPre Sf eq (msgAt values ones eq task (j + 1)))
     (Qc := FlushPost Sf eq (msgAt values ones eq task (j + 1))) hpre hS hSf
     (hF eq _) rfl rfl hA (fun h => h.1.1.1) hm hpc hrsp (o := 2304) (n := 480) (by omega)
-    ?_ ?_ eXf.1 eXf.2 ?_) fun st2 h => ⟨_, h⟩
+    (fun q hq => flushW_sub hrdi hq) ?_ ?_ eXf.1 eXf.2 ?_) fun st2 h => ⟨_, h⟩
   · intro hstk hdf hmem
     have hk : ∀ a, inp a → st1.data.dmem.get? a = m0.dmem.get? a := fun a ha =>
       hmem a (inp_not_wr hpre (by omega) ha)
@@ -285,9 +286,9 @@ theorem ret_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq ta
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Closure.Out S m0) (fun _ _ => False) xf
       (fun g d => Bs S m0 g d ∧ TotX values ones eq task g) g st) :
-    Eventually (step1 Host.exe) (Done S values ones eq task m0) st := by
+    Eventually C.tr (Done S values ones eq task m0) st := by
   obtain ⟨hB, hT⟩ := hA.p
-  refine At2.walk hp hA (cuts := []) (jt := jt) wXf ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
+  refine At2.walkWr hp hA (wr_at hpre.1.2.1 hS hA.fixed hA.p.1) (cuts := []) (jt := jt) wXf ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   obtain ⟨h1, h2, h3, -⟩ := hA.exit hm hpc exitX
   have hww : writesWithin wXf.S0 (dirtyB ++ [(1, 0, 96)]) = true := by
     have hok := exitX
@@ -323,13 +324,13 @@ theorem ret_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq ta
 
 /-- **The exit**: from `ex`, the contract's return. -/
 theorem x_step (hp : Placed code k) (hpre : VMessagePre rt S values ones eq task inp m0) (hS : 5816 ≤ S)
-    {Sm : Nat} (hcpy : MemcpySpec rt Sm) (hSm : Sm + 5816 ≤ S) {Sf : Nat} (hF : FlushSpec Sf)
+    {Sm : Nat} (hcpy : MemcpyW C rt Sm) (hSm : Sm + 5816 ≤ S) {Sf : Nat} (hF : FlushSpecW C Sf)
     (hSf : Sf + 5816 ≤ S) {j : Nat} {st : MachineState}
     (hA : AtL k S values ones eq task m0 ex j (j + 1) (fun _ => j + 1 = lastG values task) st) :
-    Eventually (step1 Host.exe) (Done S values ones eq task m0) st := by
+    Eventually C.tr (Done S values ones eq task m0) st := by
   obtain ⟨g, hA⟩ := hA
-  exact Eventually.bind (xm_step hp hpre hS hcpy hSm hA) fun st1 ⟨g1, h1⟩ =>
-    Eventually.bind (xf_step hp hpre hS hF hSf h1) fun st2 ⟨g2, h2⟩ => ret_step hp hpre hS h2
+  exact Eventually.bindR (xm_step hp hpre hS hcpy hSm hA) fun st1 ⟨g1, h1⟩ =>
+    Eventually.bindR (xf_step hp hpre hS hF hSf h1) fun st2 ⟨g2, h2⟩ => ret_step hp hpre hS h2
 
 end
 

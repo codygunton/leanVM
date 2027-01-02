@@ -4,6 +4,7 @@ public import ProverAsm.Contract.Prove.ReadyVocab
 public import ProverAsm.Contract.Prove.ColdStatics
 public import ProverAsm.Contract.Prove.ExecuteOnceShared
 public import ProverAsm.Contract.Prove.ReadyStart
+public import ProverAsm.Contract.Prove.PoolStays
 import ProverAsm.Contract.Prove.ReadyNames
 import ProverAsm.Heavy
 
@@ -19,11 +20,12 @@ it is built, and where none of its bytes is in a live block. `execute_once` writ
 
 **That it keeps its bytes and buffers.** With the wide names (`ExecVocab.whole`), the contract of `execute_with` does
 not say so. `ExecVocab.tabled` adds the fact to the shared memory's state: a `TABLES` that was built in the memory `w`
-has the same bytes and buffers, live.
+has the same bytes and buffers, live. It also adds the count of the threads and the pool, once set in `w` (`PoolStays`).
 
 - `tabled_start`: the state at the entry `w` has it, with no new premise;
 - `writes_off_tables`: the names of a dispatch (`readyVocab`) have no byte of `TABLES`;
-- **`SharedStep.tabled`**: a step for these names keeps it.
+- `writes_off_static`: nor of a `TOPOLOGY` or a `POOL` that is set up;
+- **`SharedStep.tabled`**: a step for these names keeps it, if the workers' address in the pool stays (`WorkersStay`): the names have all of the pool's memory, so the producer of the step must say it.
 -/
 
 namespace ProverAsm.Contract.Prove.EntryImage
@@ -211,19 +213,19 @@ end
 /-- **The bytes of `TABLES`** in `w`: the static's, and the buffers' once built. -/
 def TablesMem [Kraken.Labels] (w : DataMem) (p : BitVec 64) : Prop := InRange (addrOf gPowTablesLabel) 56 p ∨ InRegions (gPowBlocks w) p
 
-/-- **A `TABLES` that was built in `w`** has the same bytes in `d`, in the shared memory `H`, and its buffers are live. -/
+/-- **A `TABLES` that was built in `w`** has the same bytes in `d`, in the shared memory `H`, and its buffers are live; **and the count of the threads and the pool, once set in `w`, are those of `d`** (`PoolStays`). -/
 def TablesKept [Kraken.Labels] (w : DataMem) (σ : RtState) (d : DataMem) (H : BitVec 64 → Prop) : Prop :=
-  wordOf w (addrOf gPowTablesLabel + 48#64) 4 = 0 →
-    (∀ p, TablesMem w p → H p ∧ d.get? p = w.get? p) ∧ ∀ b ∈ gPowBlocks w, b ∈ σ.live ∧ 0 < b.2
+  (wordOf w (addrOf gPowTablesLabel + 48#64) 4 = 0 →
+    (∀ p, TablesMem w p → H p ∧ d.get? p = w.get? p) ∧ ∀ b ∈ gPowBlocks w, b ∈ σ.live ∧ 0 < b.2) ∧ PoolStays w d H
 
-/-- **The same shared memory, with a `TABLES` built in `w` as it was.** -/
+/-- **The same shared memory, with a `TABLES` built in `w` as it was, and the count and the pool set in `w`.** -/
 def ExecVocab.tabled [Kraken.Labels] (V : ExecVocab) (w : DataMem) : ExecVocab where
   Sh :=
     { At := fun σ d H ↦ V.Sh.At σ d H ∧ TablesKept w σ d H
       off := fun h ↦ V.Sh.off h.1
-      step := fun h h1 h2 h3 h4 h5 h6 ↦ ⟨V.Sh.step h.1 h1 h2 h3 h4 h5 h6, fun hb ↦ ⟨fun p hp ↦ ⟨((h.2 hb).1 p hp).1, (h3 p ((h.2 hb).1 p hp).1).trans ((h.2 hb).1 p hp).2⟩,
-        fun b hm ↦ ⟨h5 b ((h.2 hb).2 b hm).1 ⟨b.1, ((h.2 hb).1 b.1 (.inr ⟨b, hm, inRange_self ((h.2 hb).2 b hm).2⟩)).1, inRange_self ((h.2 hb).2 b hm).2⟩,
-          ((h.2 hb).2 b hm).2⟩⟩⟩ }
+      step := fun h h1 h2 h3 h4 h5 h6 ↦ ⟨V.Sh.step h.1 h1 h2 h3 h4 h5 h6, fun hb ↦ ⟨fun p hp ↦ ⟨((h.2.1 hb).1 p hp).1, (h3 p ((h.2.1 hb).1 p hp).1).trans ((h.2.1 hb).1 p hp).2⟩,
+        fun b hm ↦ ⟨h5 b ((h.2.1 hb).2 b hm).1 ⟨b.1, ((h.2.1 hb).1 b.1 (.inr ⟨b, hm, inRange_self ((h.2.1 hb).2 b hm).2⟩)).1, inRange_self ((h.2.1 hb).2 b hm).2⟩,
+          ((h.2.1 hb).2 b hm).2⟩⟩, h.2.2.step h3⟩ }
   writes := V.writes
   frees := V.frees
   topology h := V.topology h.1
@@ -270,7 +272,7 @@ theorem tables_held (h : (readyVocab tb cell off σs ms).Sh.At σ d H) (hp : Tab
 
 /-- **The state at the entry `d`.** -/
 theorem tabled_start (h : (readyVocab tb cell off σs ms).Sh.At σ d H) : ((readyVocab tb cell off σs ms).tabled d).Sh.At σ d H := by
-  refine ⟨h, fun _ ↦ ⟨fun p hp ↦ ⟨tables_held h hp, rfl⟩, fun b hb ↦ ?_⟩⟩
+  refine ⟨h, fun _ ↦ ⟨fun p hp ↦ ⟨tables_held h hp, rfl⟩, fun b hb ↦ ?_⟩, .of_state h .refl⟩
   obtain ⟨M, t, hv, -⟩ := vocab_iff.1 h
   exact gPowBlocks_live hv.ready.tables hb
 
@@ -333,6 +335,45 @@ theorem writes_off_tables (hl : ImageLink proveImage tb) (hs : setupImage.Sub pr
   · -- `TABLE` is apart from the ready state's memory
     exact hv.apart p (hp.symm.imp (hv.ready.tablesMem p) (stat_ready (l := (gPowTablesLabel, 56)) (by decide +kernel))) (.inl hq)
 
+omit [Kraken.Labels] in
+private theorem spawn_ne : ∀ o ∈ spawnObjs, o ∈ setupObjs ∧ o ≠ .static (topologyLabel, 24) := by decide +kernel
+omit [Kraken.Labels] in
+private theorem start_ne : ∀ l ∈ startStatics, Obj.static l ∈ setupObjs ∧ Obj.static l ≠ .static (topologyLabel, 24) ∧ Obj.static l ≠ .static (poolLabel, 16) := by decide +kernel
+
+/-- **A dispatch's names have no byte of a `TOPOLOGY` or a `POOL` that is set up.** `hown`: as in `writes_off_tables`. -/
+theorem writes_off_static (hl : ImageLink proveImage tb) (hs : setupImage.Sub proveImage) (ho : BitVec.ofNat 64 off = addrOf scratchDtpoffLabel)
+    (h : (readyVocab tb cell off σs ms).Sh.At σ d H) (hown : ∀ q, StatByte tb q ∨ OwnThread tb cell off q → ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q)
+    (hT : ∃ T, TopologyAt T d) (hp : InRange (addrOf topologyLabel) 24 p ∨ ¬ PoolUninit d ∧ InRange (addrOf poolLabel) 16 p) : ¬ (readyVocab tb cell off σs ms).writes σ d H p := by
+  obtain ⟨M, t, hv, -⟩ := vocab_iff.1 h
+  have topoIn : Obj.In proveImage (.static (topologyLabel, 24)) := show (topologyLabel, 24) ∈ proveImage.statics by decide +kernel
+  have poolIn : Obj.In proveImage (.static (poolLabel, 16)) := show (poolLabel, 16) ∈ proveImage.statics by decide +kernel
+  have stat : StatByte tb p := hp.elim (stat_ready (l := (topologyLabel, 24)) (by decide +kernel)) fun h ↦ stat_ready (l := (poolLabel, 16)) (by decide +kernel) h.2
+  have still : Still tb d p := .inr (.inl (hp.elim (fun h ↦ ⟨(topologyLabel, 24), by decide +kernel, h⟩) fun h ↦ ⟨(poolLabel, 16), by decide +kernel, h.2⟩))
+  have start : StartStatic p → False := fun ⟨l, hm, hq⟩ ↦ by
+    obtain ⟨a1, a2, a3⟩ := start_ne l hm
+    exact hp.elim (fun h ↦ obj_disjoint hl (setupObj_in hs a1) topoIn a2 hq h) fun h ↦ obj_disjoint hl (setupObj_in hs a1) poolIn a3 hq h.2
+  rintro ((⟨hn, -⟩ | ⟨hu, hq⟩ | ⟨T, pool, wp, sc, h2, hn, hq⟩) | ⟨-, hq⟩)
+  · exact hn hT
+  · have hp := hp.resolve_right fun h ↦ h.1 hu.1
+    rcases hq with hq | ⟨r, hr, hq⟩ | hq | ⟨line, ⟨h1, -⟩, hq | hq⟩
+    · exact obj_disjoint hl poolIn topoIn (by decide +kernel) hq hp
+    · obtain ⟨o, hm, rfl⟩ := List.mem_map.1 (show r ∈ spawnObjs.map (Obj.at tb) from hr)
+      obtain ⟨a1, a2⟩ := spawn_ne o hm
+      exact obj_disjoint hl (setupObj_in hs a1) topoIn a2 hq hp
+    · exact start hq
+    · refine obj_disjoint hl (a := .cell (scratchDtpoffLabel, scratchCellBytes)) (show (scratchDtpoffLabel, scratchCellBytes) ∈ proveImage.locals by decide +kernel) topoIn (fun e ↦ Obj.noConfusion e) ?_ hp
+      show InRange (tb + addrOf scratchDtpoffLabel) scratchCellBytes p
+      rw [← ho]
+      exact hq
+    · exact hown p (.inl stat) _ ((h1 0 Nat.one_pos).2.1 (line_ne hq)) hq
+  · rcases hq with hq | hq | hq
+    · exact (hn.2.2.2.2 p (.inl hq)).2 still
+    · rcases lateMem_iff.1 hq with hq | hq
+      · exact (hn.2.2.2.2 p (.inr (.inr (.inr ⟨h2, hq⟩)))).2 still
+      · exact start hq
+    · exact (hn.2.2.2.2 p (.inr (.inl hq))).2 still
+  · exact hv.apart p (.inr stat) (.inl hq)
+
 /-- A block that a dispatch frees has no byte of `TABLES`. -/
 theorem frees_off_tables (hf : (readyVocab tb cell off σs ms).frees σ d H b) (hin : InRange b.1 b.2 p) :
     (readyVocab tb cell off σs ms).writes σ d H p := by
@@ -341,15 +382,30 @@ theorem frees_off_tables (hf : (readyVocab tb cell off σs ms).frees σ d H b) (
   · obtain ⟨i, hi, rfl⟩ := List.mem_map.1 hb
     exact .inl (.inr (.inr ⟨T, pool, wp, sc, h2, hn, .inr (.inr ⟨_, List.mem_flatMap.mpr ⟨i, hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, hin⟩)⟩))
 
-/-- **A step for a dispatch's names keeps a built `TABLES`.** `hW`, `hF`: the call's own writes `W` and freed blocks `F` have no shared byte; `hS`: the stack has none. -/
+/-- **A step for a dispatch's names keeps a built `TABLES`.** `hW`, `hF`: the call's own writes `W` and freed blocks `F` have no shared byte; `hS`: the stack has none. `hwp`: the workers' address in a pool that is set up stays. -/
 theorem SharedStep.tabled (hl : ImageLink proveImage tb) (hs : setupImage.Sub proveImage) (ho : BitVec.ofNat 64 off = addrOf scratchDtpoffLabel)
     (hat : ((readyVocab tb cell off σs ms).tabled w).Sh.At σ m.dmem H)
     (hown : ∀ q, StatByte tb q ∨ OwnThread tb cell off q → ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q)
-    (hS : ∀ q, H q → ¬ scratch m S q) (hW : ∀ q, W q → ¬ H q) (hF : ∀ b ∈ F, ∀ q, InRange b.1 b.2 q → ¬ H q)
+    (hS : ∀ q, H q → ¬ scratch m S q) (hW : ∀ q, W q → ¬ H q) (hF : ∀ b ∈ F, ∀ q, InRange b.1 b.2 q → ¬ H q) (hwp : WorkersStay m.dmem m'.dmem)
     (h : SharedStep (readyVocab tb cell off σs ms) rt S σ σ' H H' W (fun b ↦ b ∈ F ∨ (readyVocab tb cell off σs ms).frees σ m.dmem H b) m m') :
     SharedStep ((readyVocab tb cell off σs ms).tabled w) rt S σ σ' H H' W (fun b ↦ b ∈ F ∨ ((readyVocab tb cell off σs ms).tabled w).frees σ m.dmem H b) m m' := by
-  refine ⟨h.post, h.own, h.live, h.keeps, h.df, h.hole, ⟨h.state, fun hb ↦ ?_⟩, h.grow, h.next, h.nextFrees⟩
-  obtain ⟨k1, k2⟩ := hat.2 hb
+  refine ⟨h.post, h.own, h.live, h.keeps, h.df, h.hole, ⟨h.state, fun hb ↦ ?_, .of_state h.state (hat.2.2.words.trans ?_)⟩, h.grow, h.next, h.nextFrees⟩
+  swap
+  · -- the two statics are none of what the step writes
+    have same : ∀ q, StatByte tb q → ¬ (readyVocab tb cell off σs ms).writes σ m.dmem H q → m'.dmem.get? q = m.dmem.get? q := fun q hs hn ↦ h.post.2.2.2.1 q fun hx ↦ by
+      obtain ⟨M, t, -, hH⟩ := vocab_iff.1 hat.1
+      have hq : H q := (hH q).2 (.inl (.inr hs))
+      obtain ⟨a1, a2, -⟩ := (readyVocab tb cell off σs ms).Sh.off hat.1 q hq
+      rcases hx with hx | hx | (hx | hx | ⟨b, hb, hin⟩) | hx
+      · exact a2 hx
+      · exact hS q hq hx
+      · exact hW q hx hq
+      · exact hn hx
+      · exact hb.elim (fun hb ↦ hF b hb _ hin hq) fun hb ↦ hn (frees_off_tables hb hin)
+      · exact isNone_absurd a1 hx
+    exact hwp.words (fun hT q hq ↦ same q (stat_ready (l := (topologyLabel, 24)) (by decide +kernel) hq) (writes_off_static hl hs ho hat.1 hown hT (.inl hq)))
+      fun hu hT q hq ↦ same q (stat_ready (l := (poolLabel, 16)) (by decide +kernel) hq) (writes_off_static hl hs ho hat.1 hown hT (.inr ⟨hu, hq⟩))
+  obtain ⟨k1, k2⟩ := hat.2.1 hb
   have e : gPowBlocks m.dmem = gPowBlocks w := gPowBlocks_same fun i hi ↦ (k1 _ (.inl (inRange_add hi))).2
   have mem : ∀ {q}, TablesMem w q → TablesMem m.dmem q := fun hq ↦ hq.imp_right (e ▸ ·)
   have noW : ∀ {q}, TablesMem w q → ¬ (readyVocab tb cell off σs ms).writes σ m.dmem H q := fun hq ↦ writes_off_tables hl hs ho hat.1 hown (mem hq)
@@ -375,6 +431,7 @@ end
 #guard_axioms tables_not_written
 #guard_axioms ExecuteOnceShared.built
 #guard_axioms tabled_start
+#guard_axioms writes_off_static
 #guard_axioms SharedStep.tabled
 
 end ProverAsm.Contract.Prove.EntryImage

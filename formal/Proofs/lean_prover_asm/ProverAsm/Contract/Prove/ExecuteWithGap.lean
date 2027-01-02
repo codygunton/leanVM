@@ -27,7 +27,7 @@ variable [Kraken.Labels] {Trace Block : Type} {C : Callees (EntryTypes Trace Blo
 theorem ExecuteWithEnd.add_live (h : ExecuteWithEnd C XR rt S σ σ' x program m m') {b : HeapBlock}
     (hI : rt.Inv { σ' with live := b :: σ'.live } m'.dmem) (ho : ∀ i < b.2, ¬ σ'.own (b.1 + BitVec.ofNat 64 i))
     (hd : ∀ c ∈ σ'.live, Apart b.1 b.2 c.1 c.2)
-    (hm : Mapped m'.dmem b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 61 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64)
+    (hm : Mapped m'.dmem b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 56 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64)
     (hg : GotApart b.1 b.2) :
     ExecuteWithEnd C XR rt S σ { σ' with live := b :: σ'.live } x program m m' := by
   obtain ⟨⟨⟨h1, -, ⟨h2, h3, h4⟩, h5, h6, ⟨h7, h8, h9⟩, h10⟩, h11⟩, h12, h13, h14, ebl, kbl, h15, h16, h17⟩ := h

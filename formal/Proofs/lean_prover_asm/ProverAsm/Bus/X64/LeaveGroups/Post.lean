@@ -64,10 +64,10 @@ include I
 
 /-- The runs are no block of the state's. -/
 theorem Inp.ones_not_block : (b.op, 16 * ly.ones.length) ∉ b.blocks := fun h ↦ by
-  have := (I.apart_blocks h).2.2
   have hpos := of_decide_eq_true (List.mem_filter.mp h).2
+  have := (I.apart_blocks h).2.2 (by simp only at hpos; omega)
   unfold Apart at this
-  have := (I.region (ones_mem m0 ly b)).1.1
+  have := I.ones_at.1
   unfold NoWrap at this
   simp only at *
   omega
@@ -104,17 +104,16 @@ theorem Inp.post (hS : 256 ≤ S) {s : Nat} {d : MachineData} (hP : PF rt σ0 m0
     have := congrArg BitVec.toNat he
     rw [toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)] at this
     omega
-  have hoap := I.state_ones
   have hlen := I.len16
-  have honw := (I.region (ones_mem m0 ly b)).1.1
+  have honw := I.ones_at.1
   unfold NoWrap at honw
-  unfold Apart at hoap
-  simp only at honw
   have keepO : ∀ {o v : Nat}, o + 8 ≤ 16 * ly.ones.length → UsizeAt m0.dmem (off b.op o) v →
       UsizeAt d.dmem (off b.op o) v := fun {o v} ho hu ↦ UsizeAt.of_eq hu fun t ht ↦ by
     rw [addr_add]
+    have hoap := I.state_ones (by omega)
+    unfold Apart at hoap
     obtain ⟨hm0, hn0, hs0⟩ := I.ones_facts (i := o + t) (by omega)
-    refine keep _ hm0 hn0 hs0 (I.not_blocks (ones_mem m0 ly b) I.ones_not_block (by simp only; omega))
+    refine keep _ hm0 hn0 hs0 (I.not_blocks (ones_mem m0 b (by omega)) I.ones_not_block (by simp only; omega))
       fun i hi he ↦ ?_
     have := congrArg BitVec.toNat he
     rw [toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)] at this

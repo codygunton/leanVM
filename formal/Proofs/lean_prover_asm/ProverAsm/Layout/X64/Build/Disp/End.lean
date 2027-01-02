@@ -48,10 +48,10 @@ structure JobAt [Host] (C : SiteC) (rt : Runtime) (S : Nat) (σ0 : RtState) (T :
   writes : ∀ c q, ClaimOf T job.tasks c → W c q → J q ∧ Wr q
   wr : ∀ q, Wr q → LooseF σ0 T sc fr m0 q ∨ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q
   run : ∀ {o : MachineState} {m : MachineData} {slot : BitVec 64 → Prop} {out : Int64} {J₀ I : MachineState → Prop},
-    DispatchAt rt Sd T sc.tbs sc.off job cell σ l wp o m slot (fun _ ↦ False) out J₀ I stop →
+    DispatchAt rt Sd T sc.tbs sc.off job cell σ l wp o m slot (ProverAsm.Runtime.X64.DispSite.PrivW C (rspOf m0)) out J₀ I stop →
         (∀ q, J q → m.dmem.get? q = s.dmem.get? q) →
     (∀ q, (m.dmem.get? q).isSome = (s.dmem.get? q).isSome) →
-    (∀ stk mem, JobOk (dispOf rt Sd T sc.tbs sc.off job cell σ l 0 m slot (fun _ ↦ False) stop stk mem) J R W) →
+    (∀ stk mem, JobOk (dispOf rt Sd T sc.tbs sc.off job cell σ l 0 m slot (ProverAsm.Runtime.X64.DispSite.PrivW C (rspOf m0)) stop stk mem) J R W) →
     Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ σ' l', DrainEnd Sd T job 0 eff (LateFree σ wp T sc.tbs) rt σ sc.tbs sc.off l m { m with dmem := st.data.dmem }
           σ' l') ∧
@@ -298,11 +298,7 @@ theorem job_of (hC : SiteB C) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell t
   reads := hJ.reads
   writes := hJ.writes
   wr := fun q hq ↦ by rw [entryM_dmem m0]; exact wr_ok (C := C) h hS8 hT hv P (hJ.wr q hq)
-  run := by
-    have e : ProverAsm.Runtime.X64.DispSite.PrivW C (rspOf m0) = fun _ ↦ False := funext fun _ ↦ eq_false fun ⟨_, ho, _⟩ ↦ by rw [hC.wr] at ho; cases ho
-    rw [e]
-    intro o m slot out J₀ I h1 h2 h3 h4
-    exact hJ.run h1 h2 h3 h4
+  run := hJ.run
   loc := hJ.loc
 
 /-- **The point after a site.** -/

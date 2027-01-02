@@ -246,8 +246,7 @@ theorem pcsOpen_pre : PcsOpenPre rt Sp σ0 1 0x4000 0x5000 tbW 0x6000 scW pa mP 
     ⟨noWrap_of (by decide), rfl, fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩, fun _ h ↦ absurd h List.not_mem_nil,
     rfl, ringAt, by decide, by decide, by decide, rfl, by decide, fun _ h ↦ List.mem_append_left _ h, by decide,
     fun _ h ↦ h, by decide, ?_, ?_, sharedApart_w Sp mP rfl _ (by decide +kernel) (by decide +kernel)⟩
-  · exact fun p h h' ↦ scratchPre [(rspP - BitVec.ofNat 64 Sp, Sp + 8)] (by decide +kernel) p h
-      ⟨_, List.mem_singleton_self _, h'⟩
+  · exact scratchOffStack _ _ (by decide +kernel)
   · exact regions_of mP Sp _ (by decide) (by decide) (by decide)
   · exact scratchPre _ (by decide +kernel)
 
@@ -261,7 +260,7 @@ theorem pcs_entry : PcsEntry rt Sp σ0 1 0x4000 0x5000 tbW 0x6000 scW pa mP wher
   counts := by unfold Apart; decide +kernel
   consts := ⟨jobTablesAt mP rfl (by decide), jumpsW⟩
   tls := ⟨tlsIndexW _ (by decide), tlsIndexW _ (by decide)⟩
-  safe := ⟨rodataSafe_of _ (by decide +kernel) openRo_mapped, scratchPre _ (by decide +kernel), by unfold OffStack NoWrap Apart; decide⟩
+  safe := ⟨rodataSafe_of _ (by decide +kernel) openRo_mapped, scratchPre _ (by decide +kernel), scratchOffStack _ _ (by decide +kernel)⟩
   once := ⟨claimOnceVtableAt_dm, ⟨(show gotAddr "__errno_location" = (0x6A40 : BitVec 64) by decide) ▸ mapped_of (hold 17 (by decide) 9 (by decide)) 8 (by decide), noWrap_of (by decide),
     by unfold scratchRet InRange; decide⟩⟩
   links := ⟨by unfold ScratchDtpoff; decide, by unfold CxaThreadAtexitLinked; decide⟩

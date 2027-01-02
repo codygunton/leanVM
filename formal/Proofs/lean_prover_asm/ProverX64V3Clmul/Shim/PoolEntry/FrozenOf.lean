@@ -149,8 +149,9 @@ theorem BuildPre.today {loc : BuildLoc} {a : BuildArgs} (h : BuildPre rt S σ T 
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10.today, fun d hd ↦ (h11 d hd).today, h12⟩
 
 theorem TableFillPre.today {kind : TableKind} {a : FillArgs} (h : TableFillPre rt S σ T p wp cell tb sc kind a m) : ProverAsm.Contract.Layout.TableFillPre rt S σ T p wp cell tb sc kind a m := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15⟩ := h
-  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12.today, h13, fun d hd ↦ ⟨(h14 d hd).1.today, (h14 d hd).2⟩, h15⟩
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩ := h
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12.today, h13, fun d hd ↦ ⟨(h14 d hd).1.today, (h14 d hd).2⟩, h15,
+    ⟨fun r hr ↦ h16.1 r ((List.filter_sublist.append_right _).subset hr), h16.2.sublist (List.filter_sublist.append_right _)⟩, h17⟩
 
 theorem FillInv.today {kind : TableKind} {y : FillEnv} {a : FillArgs} {bl : List (BitVec 64 × Nat)} (h : FillInv kind y a bl d) : ProverAsm.Contract.Layout.FillInv kind y a bl d :=
   let ⟨h1, h2, h3, h4⟩ := h
