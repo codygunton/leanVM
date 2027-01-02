@@ -10,7 +10,6 @@ public meta import Elf.X64.Sym.Cfg.DecideFast
 public meta import ProverX64V3Clmul.Execute.ExecOnce.RunEnd.MaxVals
 public meta import ProverX64V3Clmul.Execute.ExecOnce.RunEnd.Kit
 public meta import ProverX64V3Clmul.Execute.ExecOnce.RunEnd.Links
-public meta import all
 
 /-!
 # `execute_once` (x86-64): the largest execution count (1320 to 2854)
