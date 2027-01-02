@@ -91,10 +91,10 @@ theorem tls_off_le {f : File} {l : Label} {a : Nat} (h : TlsBinding f l a) (ha :
 /-- **Every thread-local of the program is within 160 bytes below the block pointer**, in the recorded host: each
 `@DTPOFF` label of the layout has the file's own binding (`names_of_check`, with the library: `library_names`), in
 the file's one thread-local block of 160 bytes (`linked_file`). -/
-theorem dtpoffIn_recorded :
-    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout
+theorem dtpoffIn_recorded {Lb Rf tp} :
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout Lb Rf tp
     DtpoffIn 160 := by
-  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout
+  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout Lb Rf tp
   intro l a hl ha
   have F := linked_file (bs := ProverAsm.Runtime.X64.img S.C.t S.C.n) rfl
   obtain ⟨f, hf, -⟩ := F.parse
@@ -122,10 +122,10 @@ theorem tlsFit_ok : Start.startTlsWords.all (fun w ↦ (lk (labelKey w.1)).any f
 
 /-- **A worker's start's thread-locals lie below the block pointer** (`StartTlsFit`, `start_safe`'s premise on the
 labels), in the recorded host: each label is in a section of the certificate, at its place there. -/
-theorem startTlsFit_recorded :
-    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout
+theorem startTlsFit_recorded {Lb Rf tp} :
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout Lb Rf tp
     Start.StartTlsFit := by
-  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout
+  let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout Lb Rf tp
   intro w hw
   obtain ⟨n, hn, hle⟩ := opt_any (List.all_eq_true.mp tlsFit_ok w hw)
   obtain ⟨⟨s, hs, j, hj, rfl⟩, hlt⟩ := layoutAddr_at ((address w.1).trans hn)
@@ -155,16 +155,16 @@ theorem startTlsFit_recorded :
 /-- **Two threads with the real TLS layout at the recorded host**: `DrainEnds`' premises (`ThreadsAt` with its
 layout's clauses, `LibModel`, `OwnApart (ThreadsOwn L)`, `SpawnOk`) at one state with two threads, thread 0 running at
 `replicate`'s entry, the worker parked, in `exL` (blocks of 160 bytes, the recorded offsets of `errno` and `rseq`). -/
-theorem threads_two_recorded (rt : Runtime) :
-    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout
+theorem threads_two_recorded {Lb Rf tp} (rt : Runtime) :
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout Lb Rf tp
     ∃ (G : Type) (C : LibCalls G) (S0 : Sys MachineState DataMem Ent G),
       exL.T = 2 ∧ (exL.tls 0).2 = 160 ∧
       (∃ t, S0.thr 0 = some t ∧ t.st.pc = Kraken.label! ProverX64V3Clmul.Ntt.SourceReplicate.entryLabel ∧
         t.mode = .run) ∧
       (∃ t, S0.thr 1 = some t ∧ t.mode = .asleep exL.p) ∧
-      ThreadsAt (Instance.LibEntry lib) C noSpawn exL S0 ∧ LibModel rt C (Instance.LibEntry lib) exL.errnoOff ∧
+      ThreadsAt (LibEntry lib) C noSpawn exL S0 ∧ LibModel rt C (LibEntry lib) exL.errnoOff ∧
       OwnApart C (ThreadsOwn exL) ∧ SpawnOk C noSpawn rt exL :=
-  letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout
+  letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout Lb Rf tp
   let ⟨G, C, S0, h1, h2, h3, h4, h5, h6, h7⟩ := drainEnds_premises_of lib_apart start_apart other_apart _ text_ok
     dtpoffIn_recorded rt _ (Kraken.label! ProverX64V3Clmul.Pool.Closure0Closure1Closure12.entryLabel) exL.p
   ⟨G, C, S0, h1, rfl, h2, h3, h4, h5, h6, h7⟩
