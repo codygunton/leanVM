@@ -282,6 +282,9 @@ def c69 : Cut2 :=
   L.cutL 1127 [(74, 99456), (75, 49728)] (loc ++ [(123, 16), (124, 8), (122, 24)]) (spR 15 ++ [(.rsi, .var 119), (.rax, .var 120), (.r15, .var 121)]) facV (lookW' 15)
     (tablesA 13 ++ [(.var 120, 16, 15), (.var 121, 18, 16), (add (.ptr 15 8) (mul (.var 119) 8), 17, -1440)]) (idxB 16)
 
+/-- **The rows of a block of `32` are looked up**, before the call of `memset`. -/
+def c72 : Cut2 := { L.cutL 1367 [] loc (spR 13 ++ [(.rbx, .var 97)]) [] (lookW' 13) with ret := 1373 }
+
 /-- **After the call of `memset`** on what the block does not fill of its values. -/
 def cC4 : Cut2 := L.cutL 1373 [] loc (spR 13 ++ [(.rbx, .var 97)]) [] (lookW' 13) [] [alignFact 11 32]
 
@@ -312,7 +315,7 @@ def cX' : Cut2 := L.cutL 1474 [] [] [(.rsp, .var 48)] [] pushW [(.var 48, 0, 0)]
 /-- The same place, the stack pointer named by the frame's region. -/
 def cL : Cut2 := L.cutL 1474 [] [] [(.rsp, .ptr 0 0)] [] pushW
 
-def cuts : List Nat := [7, 20, 34, 35, 39, 40, 46, 98, 125, 128, 142, 223, 226, 294, 327, 447, 452, 461, 470, 488, 494, 512, 614, 622, 623, 627, 628, 629, 653, 659, 663, 667, 668, 736, 787, 867, 883, 889, 1054, 1077, 1087, 1103, 1127, 1373, 1391, 1397, 1419, 1426, 1463,
+def cuts : List Nat := [7, 20, 34, 35, 39, 40, 46, 98, 125, 128, 142, 223, 226, 294, 327, 447, 452, 461, 470, 488, 494, 512, 614, 622, 623, 627, 628, 629, 653, 659, 663, 667, 668, 736, 787, 867, 883, 889, 1054, 1077, 1087, 1103, 1127, 1367, 1373, 1391, 1397, 1419, 1426, 1463,
   1472, 1474, 1482, 1490, 1496, 1503, 1509, 1514, 1521, 1526, 1532, 1538, 1544, 1548, 1552]
 
 end

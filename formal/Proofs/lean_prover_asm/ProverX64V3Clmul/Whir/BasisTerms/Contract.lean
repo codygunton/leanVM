@@ -109,8 +109,9 @@ def blks [Kraken.Labels] (A : BasisTermsAt) (D : Dat) : List (BitVec 64 × List 
   [(addrOf ".LCPI668_0", shuffle ++ shuffle), (A.gb, D.gs.flatMap E.toBytes)] ++ (List.range D.tabs.length).map (fun i ↦ (A.tb i, planar8 (D.tabs.getD i #[]))) ++
   (List.range D.rings.length).flatMap fun i ↦ ringBlks A (D.rings.getD i default) i
 
-/-- **What the code needs of the data**, for `nB` blocks. -/
+/-- **What the code needs of the data**, for `nB` blocks; the rings' entries are one array (`few`). -/
 structure Shape (D : Dat) (nB : Nat) : Prop where
+  few : 176 * D.rings.length < 2 ^ 64
   tabs : ∀ i < D.tabs.length, (D.tabs.getD i #[]).size = 1024
   gs : D.gs.length = nB * D.tabs.length
   rings : ∀ r ∈ D.rings, r.Shape (1024 * nB)

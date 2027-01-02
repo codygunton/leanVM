@@ -84,8 +84,11 @@ theorem basisTerms_new (T : Terms) (a : Array E) (hlow : T.lowVars = 10) (hlv : 
 /-- **The model's data has the shape that the code needs.** -/
 theorem datOf_shape {T : Terms} {a : Array E} {logN nC offset : Nat} {weights : List RingWeight} (hlow : T.lowVars = 10) (hlv : 10 ≤ T.laneVars)
     (htab : ∀ p ∈ T.patterns, p.low.size = 1024) (hrings : T.rings = (List.range weights.length).map fun i ↦ ringOf logN T.laneVars T.lowVars nC offset (weights.getD i default) i)
-    (hp : ∀ w ∈ weights, 10 ≤ w.point.length) (hal : ∀ w ∈ weights, 2 ^ w.point.length ∣ offset) (ha : nC + degreeE * weights.length ≤ a.size) :
-    Shape (datOf T a splitNLo) T.nBlocks where
+    (hp : ∀ w ∈ weights, 10 ≤ w.point.length) (hal : ∀ w ∈ weights, 2 ^ w.point.length ∣ offset) (ha : nC + degreeE * weights.length ≤ a.size)
+    (hn : 176 * weights.length < 2 ^ 64) : Shape (datOf T a splitNLo) T.nBlocks where
+  few := by
+    show 176 * (T.rings.map (ringJ T a splitNLo)).length < _
+    rwa [List.length_map, hrings, List.length_map, List.length_range]
   tabs i hi := by
     have hi' : i < T.patterns.length := by simpa [datOf] using hi
     show ((T.patterns.map (·.low)).getD i #[]).size = 1024
