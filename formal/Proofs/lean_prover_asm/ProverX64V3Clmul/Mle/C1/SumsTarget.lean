@@ -35,13 +35,13 @@ def row_end : Prop :=
     ∀ {h : Nat} {st : MachineState}, AtFold k X m1 h st →
       Eventually (step1 Host.exe) (fun st' ↦ AtL21 k X m1 (h + 1) st' ∨ AtL24 k X m1 st') st
 
-theorem dot_step_eq : Deployment.C1.Target.dot_step = type_of% @ProverX64V3Clmul.Mle.MleEval.dot_step := rfl
+theorem dot_step_eq : Deployment.C1.Target.dot_step = type_of% @ProverX64V3Clmul.Mle.MleEval.dot_step_run := rfl
 
-theorem dot_step_holds : Deployment.C1.Target.dot_step := @ProverX64V3Clmul.Mle.MleEval.dot_step
+theorem dot_step_holds : Deployment.C1.Target.dot_step := @ProverX64V3Clmul.Mle.MleEval.dot_step_run
 
-theorem row_end_eq : Deployment.C1.Target.row_end = type_of% @ProverX64V3Clmul.Mle.MleEval.row_end := rfl
+theorem row_end_eq : Deployment.C1.Target.row_end = type_of% @ProverX64V3Clmul.Mle.MleEval.row_end_run := rfl
 
-theorem row_end_holds : Deployment.C1.Target.row_end := @ProverX64V3Clmul.Mle.MleEval.row_end
+theorem row_end_holds : Deployment.C1.Target.row_end := @ProverX64V3Clmul.Mle.MleEval.row_end_run
 
 /-- **C1.01, the sums over `F192` in `mle_eval`.** The row of the work plan names one text for the two statements above. -/
 def delayedSum : Prop := Deployment.C1.Target.dot_step ∧ Deployment.C1.Target.row_end

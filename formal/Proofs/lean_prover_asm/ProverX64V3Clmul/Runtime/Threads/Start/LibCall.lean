@@ -34,7 +34,7 @@ def LibPre [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) (R W : Mac
 def LibRet [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) (W Rel : MachineData → BitVec 64 → Prop)
     (Post : G → MachineData → MachineData → Prop) (g g' : G) (m : MachineData) (st' : MachineState) : Prop :=
   RetOf (fun m m' ↦ SameOutside m.dmem m'.dmem (fun q ↦ libWr rt W m q ∨ C.own g q ∨ C.own g' q) ∧
-    SavedOff (fun q ↦ C.own g q ∨ C.own g' q ∨ Rel m q) m m' ∧ HoleKept m m' ∧ m'.df = false ∧ Post g' m m') m st'
+    SavedOff (fun q ↦ C.own g' q ∨ Rel m q) m m' ∧ HoleKept m m' ∧ m'.df = false ∧ Post g' m m') m st'
 
 section
 variable [Kraken.Labels] {G : Type} {rt : Runtime} {C : LibCalls G} {l : Label}
@@ -57,7 +57,7 @@ variable {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop} {g : G}
 theorem startIn_atexit (h : LibCallAt rt C "__cxa_thread_atexit_impl" noBytes (fun _ ↦ InRange (tb + off) 4)
     noBytes (fun m ↦ reg m .rdx = addrOf dsoHandleWordLabel)
     (fun g' m m' ↦ startKeep C B K g g' m m' ∧ (reg m' .rax).setWidth 32 = 0) g st Q)
-    (hf : FatalEnd rt C lib (fun _ ↦ InRange (tb + off) 4) g st Q) :
+    (hf : FatalEnd rt C lib B K (fun _ ↦ InRange (tb + off) 4) g st Q) :
     StartCallIn rt C lib off tb B K g st Q := .inl ⟨h, hf⟩
 
 theorem startIn_self (h : LibCallAt rt C "pthread_self" noBytes noBytes noBytes (fun _ ↦ True)
@@ -178,6 +178,62 @@ theorem stepAt_start {rt : Runtime} {off : BitVec 64} {B : G → BitVec 64 → N
     have h := hS tb g (view s d) hst
     ⟨fun q hq ↦ hW0 q (by rw [h.2.1] at hq; exact hq), fun Q hQ ↦ (h.2.2.1 Q).2 (hin g _ Q hQ), h.2.2.2⟩)
     hpre hWl hwl hF hM hown hP hrefl hRo
+
+/-- **A call of the C library whose contract may end the process is a step within `R`** (`stepAt_lib` for
+`__cxa_thread_atexit_impl`, whose contract is `LibCallAt … ∧ FatalEnd …`): as `stepAt_lib`, and each fatal end that
+`FatalEnd` covers (its writes within `libWr` with the same named writes `Wl g`) meets `P` too (`hPf`). The end the
+thread can always step to keeps the library's bytes: a return by `hown`, a fatal end by `FatalEnd`'s premise. -/
+theorem stepAt_libF {rt : Runtime} {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}
+    {Rl Wl Rel : G → MachineData → BitVec 64 → Prop} {Pre : G → MachineData → Prop}
+    {Post : G → G → MachineData → MachineData → Prop} {l : Label} {Wr : BitVec 64 → Prop} {wl : List (BitVec 64)}
+    {s : MachineState} {P : MachineState → Prop}
+    (hl : lib s.pc) (hsys : s.pc ≠ Kraken.label! "syscall") (hpc : s.pc = Kraken.label! l)
+    (hsp : ∀ g d g' st' o, Lg g → R s.data.dmem d → ¬ Spawn tb g (view s d) g' st' o)
+    (hcall : ∀ g d, Lg g → R s.data.dmem d → (∀ q, Call.wr tb g (view s d) q → Wr q) ∧
+      (∀ Q, LibCallAt rt Call l (Rl g) (Wl g) (Rel g) (Pre g) (Post g) g (view s d) Q ∧
+          FatalEnd rt Call lib B K (Wl g) g (view s d) Q → Call.call tb g (view s d) Q) ∧
+      (Call.call tb g (view s d) (fun _ _ ↦ True) → ∃ g' st', ∀ Q, Call.call tb g (view s d) Q → Q g' st'))
+    (hpre : ∀ g d, Lg g → R s.data.dmem d → LibPre rt Call (Rl g) (Wl g) (Pre g) g (view s d).data)
+    (hWr : ∀ g d, Lg g → R s.data.dmem d → ∀ q, libWr rt (Wl g) (view s d).data q → Wr q)
+    (hwl : ∀ q, Wr q → q ∈ wl) (hF : ∀ q, F q → ¬ Wr q) (hM : ∀ g, Lg g → ∀ q, Wr q → ¬ Call.own g q)
+    (hown : ∀ g d g' m', Lg g → R s.data.dmem d → Post g g' (view s d).data m' →
+      ∀ q, Call.own g q → Call.own g' q)
+    (hP : ∀ g d g' st', Lg g → R s.data.dmem d →
+      LibRet rt Call (Wl g) (Rel g) (Post g) g g' (view s d).data st' → P st')
+    (hPf : ∀ g d st', Lg g → R s.data.dmem d → FatalStop lib st' →
+      (∀ j < 8, scratchRet (view s d).data rt.budget (rspOf st'.data + BitVec.ofNat 64 j)) → P st')
+    (hrefl : ∀ d, R d d)
+    (hRo : ∀ g' d₁ d₂ d₃, Lg g' → R d₁ d₂ → (∀ q, ¬ Call.own g' q → d₃.get? q = d₂.get? q) → R d₁ d₃) :
+    StepAt lib Call Spawn tb F R Lg s P := by
+  refine .inr ⟨hl, hsys, fun g d hg hd ↦ ?_⟩
+  obtain ⟨hwv, hiff, hret⟩ := hcall g d hg hd
+  have hvpc : (view s d).pc = Kraken.label! l := hpc
+  -- the contract, with every return's and every fatal end's guarantee
+  have hlc : ∀ Q : G → MachineState → Prop,
+      (∀ g' st', LibRet rt Call (Wl g) (Rel g) (Post g) g g' (view s d).data st' → Q g' st') →
+      FatalEnd rt Call lib B K (Wl g) g (view s d) Q → Call.call tb g (view s d) Q := fun Q hQ hQf ↦
+    hiff Q ⟨libCallAt_of hvpc (hpre g d hg hd) hQ, hQf⟩
+  -- an end keeps what the caller's bytes outside the library's were, on `F`
+  have hkeep : ∀ g' (st' : MachineState),
+      SameOutside (view s d).data.dmem st'.data.dmem (fun q ↦ libWr rt (Wl g) (view s d).data q ∨
+        Call.own g q ∨ Call.own g' q) →
+      Keeps (fun q ↦ F q ∧ ¬ Call.own g q ∧ ¬ Call.own g' q) d st'.data.dmem := fun g' st' hso q hq ↦
+    hso q fun h ↦ by
+      rcases h with hw' | ho | ho
+      · exact hF q hq.1 (hWr g d hg hd q hw')
+      · exact hq.2.1 ho
+      · exact hq.2.2 ho
+  refine ⟨fun g' st' o ↦ hsp g d g' st' o hg hd, fun q hq hFq ↦ hF q hFq (hwv q hq),
+    fun q hq ↦ hM g hg q (hwv q hq), ?_, ⟨wl, fun q hq ↦ hwl q (hwv q hq)⟩, hRo,
+    fun Q hQ ↦ hlc Q (fun g' st' hr ↦ ?_) fun g' st' ho _ hfs hsr hso _ _ ↦ ?_⟩
+  · -- an end that keeps the library's bytes: a return by `hown`, a fatal end by `FatalEnd`'s fence
+    obtain ⟨g', st', h⟩ := hret (hlc _ (fun _ _ _ ↦ trivial) fun _ _ _ _ _ _ _ _ _ ↦ trivial)
+    exact ⟨g', st', h _ (hlc (fun g' _ ↦ ∀ q, Call.own g q → Call.own g' q)
+      (fun g' _ hr ↦ hown g d g' _ hg hd hr.2.2.2.2.2.2) fun _ _ ho _ _ _ _ _ _ ↦ ho), h⟩
+  · exact hQ g' st' (fun q _ hq ↦ hown g d g' _ hg hd hr.2.2.2.2.2.2 q hq)
+      ⟨st'.data, hP g d g' st' hg hd hr, hrefl _, rfl⟩ (hkeep g' st' hr.2.2.1)
+  · exact hQ g' st' (fun q _ hq ↦ ho q hq) ⟨st'.data, hPf g d st' hg hd hfs hsr, hrefl _, rfl⟩
+      (hkeep g' st' hso)
 
 /-- **A call of `__errno_location`** by `ErrnoCalls`: `stepAt_lib` with the footprint the call's stack; the
 library's state is unchanged. -/

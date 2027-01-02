@@ -113,8 +113,8 @@ theorem load_kg (hx : Ok x) (hA : At k x bf A Q g st) (h : A.rs.take 8 = rs0) (h
     cases hb : x.lb.onto <;> rw [hb] at h2 <;> simp at h2 ⊢ <;> omega
 
 /-- **Into the lanes' loop**, or past it with fewer than four rows. -/
-theorem cd_step (hp : Placed code k) (hx : Ok x) (hA : At k x bf cd (CdQ x bf) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At k x bf fr (fun g d ↦ LnQ x g d ∧ BufG x bf g) g' st') st := by
+theorem cd_step {ρ : RunCfg} {Sr : Nat} (hr : InRun ρ x Sr) (hp : Placed code k) (hx : Ok x) (hA : At k x bf cd (CdQ x bf) g st) :
+    Eventually ρ.tr (fun st' ↦ ∃ g', At k x bf fr (fun g d ↦ LnQ x g d ∧ BufG x bf g) g' st') st := by
   obtain ⟨-, hP, hT, hB, hC⟩ := hA.p
   obtain ⟨⟨⟨⟨⟨h4, h30, hsl⟩, h54⟩, h55⟩, h56⟩, h57⟩ := hP
   obtain ⟨hK, hF⟩ := load_kg hx hA (by decide) (by decide)
@@ -127,7 +127,7 @@ theorem cd_step (hp : Placed code k) (hx : Ok x) (hA : At k x bf cd (CdQ x bf) g
   have hkg : ∀ {G : Nat → BitVec 64}, G 71 = (Sym.load 1 56 8).eval (cd.envAt k g st.data) → G 72 = (Sym.load 1 64 8).eval (cd.envAt k g st.data) →
       G 73 = (Sym.load 1 72 8).eval (cd.envAt k g st.data) → G 49 = (Sym.load 1 80 8).eval (cd.envAt k g st.data) → KG x G := fun a b c d ↦
     ⟨a.trans (hK 0 (by decide)), b.trans (hK 1 (by decide)), c.trans (hK 2 (by decide)), by rw [d]; exact hF⟩
-  refine At2.walk hp hA wCd ⟨trivial, trivial, trivial⟩ ⟨fun st' h ↦ ?_, fun st' h ↦ ?_, trivial⟩
+  refine hA.walk hr hp hx wCd ⟨trivial, trivial, trivial⟩ ⟨fun st' h ↦ ?_, fun st' h ↦ ?_, trivial⟩
   · have h0 := hc.symm.trans (holds_cond h (b := true) (by decide +kernel))
     rw [decide_eq_true_eq] at h0
     refine .done _ ⟨gOf sK (cd.envAt k g st.data), edge0 (B := fr) hx hA h.1 h.2.2 eCdF rfl rfl fun hS ↦ ⟨⟨h4, h30, hT, hkg rfl rfl rfl rfl, ?_⟩, hB⟩⟩
@@ -160,7 +160,7 @@ theorem cd_step (hp : Placed code k) (hx : Ok x) (hA : At k x bf cd (CdQ x bf) g
         · exact h55
         · exact h56
         · exact h57
-    exact lanes_loop hp hx rfl (edgeF (B := lq) (Q' := LG x bf 0) hx hA h.1 h.2.2 eCdL (l := [(46, 96)]) rfl (by decide) (fun r q hq ↦ by
+    exact lanes_loop hr hp hx rfl (edgeF (B := lq) (Q' := LG x bf 0) hx hA h.1 h.2.2 eCdL (l := [(46, 96)]) rfl (by decide) (fun r q hq ↦ by
       rcases r with _ | r
       · cases hq
         exact ⟨hL.out4 hx, fun h ↦ by cases h⟩
@@ -173,8 +173,8 @@ theorem keep_G5 (hx : Ok x) : Keeps x (G5Q x) := fun g g' d d' hg hS ⟨h1, h2, 
   ⟨h1.move hx lanes_size (fun j hj ↦ hg j (by simp only [List.mem_cons, List.not_mem_nil, or_false] at hj; omega)) hS, (hg 58 (by decide)).trans h2, (hg 59 (by decide)).trans h3, (hg 3 (by decide)).trans h4⟩
 
 /-- **After the lanes**: the first row's power, by the fifth `g_pow`, or one when it is row `0`. -/
-theorem fd_step (hp : Placed code k) (hx : Ok x) (hA : At k x none fd (LnQ x) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At k x none ex (ExQ x) g' st') st := by
+theorem fd_step {ρ : RunCfg} {Sr : Nat} (hr : InRun ρ x Sr) (hp : Placed code k) (hx : Ok x) (hA : At k x none fd (LnQ x) g st) :
+    Eventually ρ.tr (fun st' ↦ ∃ g', At k x none ex (ExQ x) g' st') st := by
   have hQ := hA.p.2
   have h3 := g3_eq hA
   have hsm := hx.small
@@ -208,7 +208,7 @@ theorem fd_step (hp : Placed code k) (hx : Ok x) (hA : At k x none fd (LnQ x) g 
       have := List.all_eq_true.mp hs q hq
       rw [decide_eq_true_eq, he] at this
       exact this hj) hS
-  refine At2.walk hp hA wFd ⟨trivial, trivial, trivial⟩ ⟨fun st' h ↦ ?_, fun st' h ↦ ?_, trivial⟩
+  refine hA.walk hr hp hx wFd ⟨trivial, trivial, trivial⟩ ⟨fun st' h ↦ ?_, fun st' h ↦ ?_, trivial⟩
   · have h0 := hc.symm.trans (holds_cond h (b := true) (by decide +kernel))
     rw [decide_eq_true_eq] at h0
     refine .done _ ⟨gOf sFdX (fd.envAt k g st.data), edge0 (B := ex) hx hA h.1 h.2.2 eFdX rfl rfl fun hS ↦ ⟨mv (by decide) hS, ?_, g3_eq hA, tm hQ.2.2.1, ?_, hdone⟩⟩
@@ -220,7 +220,7 @@ theorem fd_step (hp : Placed code k) (hx : Ok x) (hA : At k x none fd (LnQ x) g 
     rw [decide_eq_false_iff_not] at h0
     have hA5 : At k x none gp5.h (PowQ (G5Q x) (x.z0 + x.dn) (x.z0 + x.dn)) (gOf sFdP (fd.envAt k g st.data)) st' :=
       edge0 (B := gp5.h) hx hA h.1 h.2.2 eFdP rfl rfl fun hS ↦ ⟨by omega, by omega, hsum, rfl, (gWord_eq_powAcc _).symm, mv (by decide) hS, h3n, hdone, h3⟩
-    refine pow_loop hp hx (N := ex) (sN := sG5X) (Z := .lit false) wG5 (fun lf hl ↦ ?_) (fun lf hl env ↦ ?_)
+    refine pow_loop hr hp hx (N := ex) (sN := sG5X) (Z := .lit false) wG5 (fun lf hl ↦ ?_) (fun lf hl env ↦ ?_)
       rfl rfl (keep_G5 hx) (fun g d hF ↦ rfl) (fun g d d' v hF hS hv ↦ ?_) hA5
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
       rcases hl with rfl | rfl | rfl | rfl

@@ -69,7 +69,7 @@ abbrev SegEnds [Host] (k ka kf : Nat) (D : Disp) (t : TCapture) (d0 : DataMem) (
       (jWr D True t.ClaimW c m0 γ) s
       (SegPost D True False t.ClaimW (t.ClaimQ d0) segs (Bd k ka kf D t) c m0 i γ st) ∨
     RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D True (fun _ => Shared t D.job.data) t.ClaimW c m0 γ)
-      (jWr D True t.ClaimW c m0 γ) s
+      (jWr D True t.ClaimW c m0 γ) D.stop s
       (SegPost D True False t.ClaimW (t.ClaimQ d0) segs (Bd k ka kf D t) c m0 i γ st fun _ => False)
 
 end
@@ -135,6 +135,7 @@ theorem bd_last (hco : ClaimOf D.T D.job.tasks c) (hb : Bd k ka kf D t c m0 (seg
 
 /-- From the closure's entry to the return of `__tls_get_addr`. -/
 theorem bd_walk_start (hp : NativeRustcX64.Placed code k) (h : Site D t) {i : Nat} (hi : i = 0)
+    (habort : ∀ st, LibAbort st → D.stop st)
     (w : Here D c γ st.data.dmem) (b : Base D t c m0 c.start (γ.tok c.worker) st) (he : AtEntry D m0 st) :
     Eventually (jConf D t c m0 γ).tr (SegEnds k ka kf D t d0 c m0 γ i st) st := by
   have hn : i + 1 ≠ segs c := by
@@ -143,11 +144,12 @@ theorem bd_walk_start (hp : NativeRustcX64.Placed code k) (h : Site D t) {i : Na
     omega
   have next : ∀ s, Base D t c m0 c.start (γ.tok c.worker) s → At15 k D t c m0 s →
       Bd k ka kf D t c m0 (i + 1) (γ.tok c.worker) s := fun s b1 h15 => .first (by omega) b1 h15
-  exact (entry_seg hp h w b he not_false hn next).monoR fun s hs => .inr (.inr (.inr (.inr hs.call)))
+  exact (entry_seg hp h w b he not_false hn next).monoR fun s hs => .inr (.inr (.inr (.inr (hs.call habort))))
 
 /-- From the return of `__tls_get_addr` to the first tile's start. -/
 theorem bd_walk_first (hp : NativeRustcX64.Placed code k)
     (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr) (h : Site D t) {i : Nat} (hi : i = 1)
+    (habort : ∀ st, LibAbort st → D.stop st)
     (w : Here D c γ st.data.dmem) (b : Base D t c m0 c.start (γ.tok c.worker) st) (h15 : At15 k D t c m0 st) :
     Eventually (jConf D t c m0 γ).tr (SegEnds k ka kf D t d0 c m0 γ i st) st := by
   have hj := w.claim.1
@@ -163,11 +165,12 @@ theorem bd_walk_first (hp : NativeRustcX64.Placed code k)
     exact ha.word movable_c15
   exact (pro_head hp h b r h15 rfl).bindR fun s1 ⟨⟨_, hA⟩, hk, hs⟩ =>
     (head_seg hkr h hp w b r hj hw not_false hn next rfl hA hk hs).monoR
-      fun s hs => hs.elim (fun hs => .inr (.inl hs)) fun hs => .inr (.inr (.inr (.inr hs.call)))
+      fun s hs => hs.elim (fun hs => .inr (.inl hs)) fun hs => .inr (.inr (.inr (.inr (hs.call habort))))
 
 /-- From a tile's head to its start. -/
 theorem bd_walk_next (hp : NativeRustcX64.Placed code k)
     (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr) (h : Site D t) {i j : Nat}
+    (habort : ∀ st, LibAbort st → D.stop st)
     (hi : i = 4 * j + 1) (hlt : i < segs c) (w : Here D c γ st.data.dmem)
     (hb : Nx k D t c m0 (c.start + j) (γ.tok c.worker) st) :
     Eventually (jConf D t c m0 γ).tr (SegEnds k ka kf D t d0 c m0 γ i st) st := by
@@ -181,7 +184,7 @@ theorem bd_walk_next (hp : NativeRustcX64.Placed code k)
   · obtain ⟨line, r⟩ := b.rest w
     exact (head_seg hkr h hp w b r hu (ha.word movable_head) not_false hn next rfl
       (head_at2 b h r hu ha hHG rfl) (fun _ h => h) (fun _ _ => rfl)).monoR
-        fun s hs => hs.elim (fun hs => .inr (.inl hs)) fun hs => .inr (.inr (.inr (.inr hs.call)))
+        fun s hs => hs.elim (fun hs => .inr (.inl hs)) fun hs => .inr (.inr (.inr (.inr (hs.call habort))))
   · exact absurd hu (Nat.ne_of_lt hj)
 
 /-- From a tile's start to the answer of the allocator. -/
@@ -237,16 +240,16 @@ theorem bd_walk (hp : NativeRustcX64.Placed code k)
     (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr)
     (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka)
     (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (h : Site D t)
-    (hnull : ∀ st, ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → D.stop st)
+    (hnull : ∀ st, ClaimStop (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → D.stop st)
     (hd : t.SameMsg d0 D.mem) {i : Nat} (hi : i < segs c) (w : Here D c γ st.data.dmem)
     (hb : Bd k ka kf D t c m0 i (γ.tok c.worker) st) :
     Eventually (jConf D t c m0 γ).tr (SegEnds k ka kf D t d0 c m0 γ i st) st := by
   cases hb with
-  | start he b h0 => exact bd_walk_start hp h he w b h0
-  | first he b h15 => exact bd_walk_first hp hkr h he w b h15
-  | next j he hb => exact bd_walk_next hp hkr h he hi w hb
+  | start he b h0 => exact bd_walk_start hp h he (fun _ h => hnull _ (.inr h)) w b h0
+  | first he b h15 => exact bd_walk_first hp hkr h he (fun _ h => hnull _ (.inr h)) w b h15
+  | next j he hb => exact bd_walk_next hp hkr h (fun _ h => hnull _ (.inr h)) he hi w hb
   | tile j he b hu hc => exact bd_walk_tile hp hka hkf h he w b hu hc
-  | asked j he hb => exact bd_walk_asked hka hkf h hnull he w hb
+  | asked j he hb => exact bd_walk_asked hka hkf h (fun _ h => hnull _ (.inl h)) he w hb
   | grown j he hb => exact bd_walk_grown hp hka hkf h hd he w hb
 
 /-- A byte apart from the GOT's slots is in none of them. -/
@@ -263,7 +266,7 @@ theorem tlm_local (hp : NativeRustcX64.Placed code k)
     (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr)
     (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka)
     (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (h : Site D t)
-    (hnull : ∀ st, ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → D.stop st) (hd : t.SameMsg d0 D.mem) :
+    (hnull : ∀ st, ClaimStop (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → D.stop st) (hd : t.SameMsg d0 D.mem) :
     LocalJob D True False (fun _ => Shared t D.job.data) t.ClaimW (t.ClaimQ d0) segs (Bd k ka kf D t) where
   pos _ := Nat.succ_pos _
   apart c c' hc hc' ha q hq := by

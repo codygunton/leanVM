@@ -33,6 +33,10 @@ def CoQ (x : Ctx) (p : BitVec 64) (g : Nat → BitVec 64) (d : MachineData) (c :
 def Co2Q (x : Ctx) (p : BitVec 64) (c : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   CoQ x p g d c ∧ c % 2 = 0 ∧ c + 2 ≤ x.T ∧ g 41 = BitVec.ofNat 64 (2 * (x.T / 2)) ∧ g 42 = BitVec.ofNat 64 (80 + 48 * c)
 
+/-- **The call that `fill` can fail at**: `posix_memalign`'s, which refused its buffer. -/
+def fillSite [Host] (k : Nat) : LibSite :=
+  ⟨"posix_memalign", Host.addrOf (k + 216), fun v ↦ v.setWidth 32 ≠ 0, fun st ↦ VecExit st ∨ BoxExit st, fun _ _ ↦ True⟩
+
 /-- The last copy, term `c`. -/
 def Co1Q (x : Ctx) (p : BitVec 64) (g : Nat → BitVec 64) (d : MachineData) : Prop := ∃ c, CoQ x p g d c ∧ c + 1 = x.T
 
@@ -58,9 +62,9 @@ theorem regK {B : Cut2} {l : List (Nat × Nat)} (hB : B.rs.drop 8 = l) {g' : Nat
   exact this
 
 omit [Kraken.Labels] in
-theorem regH {B : Cut2} {l : List (Nat × Nat)} (hB : B.rs.drop 8 = l) {g' : Nat → BitVec 64} {ks : List Kd} {d : DataMem} {p : Nat} (hp : 8 ≤ p)
-    (h : ∀ i q, l[i]? = some q → ks.getD i .frm = .heap → Mapped d (g' q.1) q.2) :
-    ∀ r, p ≤ r → kindOf ks r = .heap → ∀ b n, (B.regions g')[r]? = some (b, n) → Mapped d b n := fun r hr hk b n hb ↦ by
+theorem regH {bf : Option (BitVec 64)} {B : Cut2} {l : List (Nat × Nat)} (hB : B.rs.drop 8 = l) {g' : Nat → BitVec 64} {ks : List Kd} {d : DataMem} {p : Nat} (hp : 8 ≤ p)
+    (h : ∀ i q, l[i]? = some q → ks.getD i .frm = .heap → HeapIn x bf d (g' q.1) q.2) :
+    ∀ r, p ≤ r → kindOf ks r = .heap → ∀ b n, (B.regions g')[r]? = some (b, n) → HeapIn x bf d b n := fun r hr hk b n hb ↦ by
   obtain ⟨q, hq, rfl, rfl⟩ := reg_ge (by omega) hb
   rw [hB] at hq
   refine h _ q hq ?_
@@ -69,16 +73,17 @@ theorem regH {B : Cut2} {l : List (Nat × Nat)} (hB : B.rs.drop 8 = l) {g' : Nat
 
 /-- **Bytes of the buffer.** -/
 theorem inK_heap {p : BitVec 64} {σ : RtState} {d : MachineData} (hb : BfAt x (some p) σ d) {o len : Nat} (h : o + len ≤ x.H) (hl : 0 < len) :
-    InK x .heap (p + BitVec.ofNat 64 o) len ∧ Mapped d.dmem (p + BitVec.ofNat 64 o) len ∧
+    InK x .heap (p + BitVec.ofNat 64 o) len ∧ HeapIn x (some p) d.dmem (p + BitVec.ofNat 64 o) len ∧
       ∀ a, InRange (p + BitVec.ofNat 64 o) len a → InRange p x.H a := by
   obtain ⟨-, ⟨h1, h2, h3⟩, -⟩ := hb
   have h2' := h2
   unfold NoWrap at h2'
   have e : (p + BitVec.ofNat 64 o).toNat = p.toNat + o := toNat_add_ofNat _ _ (by omega)
   have hnw : NoWrap (p + BitVec.ofNat 64 o) len := by unfold NoWrap; omega
-  refine ⟨⟨hnw, fun i hi ↦ ?_⟩, fun i hi ↦ ?_, fun a ha ↦ ?_⟩
+  refine ⟨⟨hnw, fun i hi ↦ ?_⟩, ⟨fun i hi ↦ ?_, fun i hi ↦ ⟨p, rfl, ?_⟩⟩, fun a ha ↦ ?_⟩
   · rw [add_ofNat]; exact (h3 _ (by omega)).1
   · rw [add_ofNat]; exact h1 _ (by omega)
+  · rw [add_ofNat]; exact inRange_base_add (by omega)
   · have := (Sym.inRange_iff hnw).mp ha
     exact (Sym.inRange_iff h2).mpr (by omega)
 
@@ -148,9 +153,6 @@ theorem bit0_word (e : Nat) : CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (BitVec.
   simp only [BitVec.toNat_setWidth, BitVec.toNat_and, BitVec.toNat_ofNat]
   rw [show 1 % 2 ^ 64 % 2 ^ 8 = 2 ^ 1 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
   omega
-
-/-- A byte of the buffer `bf`. -/
-@[expose] def InBuf (x : Ctx) (bf : Option (BitVec 64)) (a : BitVec 64) : Prop := ∃ p, bf = some p ∧ InRange p x.H a
 
 /-- **The powers and the output across a leaf** that writes only the buffer besides the frame. -/
 theorem PwQ.step (hx : Ok x) (hP : PwQ x g st.data) (hA : At k x bf A Q g st) {S : SState} {st' : MachineState}
@@ -248,7 +250,7 @@ theorem to_co2 (hx : Ok x) {p : BitVec 64} (hA : At k x (some p) A Q g st) {S : 
   · rcases i with _ | _ | i
     · cases hq; cases hk
     · cases hq
-      show Mapped _ (gOf σ _ 44) _
+      show HeapIn x _ _ (gOf σ _ 44) _
       rw [h44]; exact hh2
     · cases hq
   · have hq' := List.mem_cons.mp hq
@@ -295,7 +297,7 @@ theorem to_co1 (hx : Ok x) {p : BitVec 64} (hA : At k x (some p) A Q g st) {S : 
   · rcases i with _ | _ | i
     · cases hq; cases hk
     · cases hq
-      show Mapped _ (gOf σ _ 44) _
+      show HeapIn x _ _ (gOf σ _ 44) _
       rw [h44]; exact hh2
     · cases hq
   · have hq' := List.mem_cons.mp hq
@@ -315,11 +317,11 @@ theorem to_co1 (hx : Ok x) {p : BitVec 64} (hA : At k x (some p) A Q g st) {S : 
     exact heap_align hb.2.2 hb.2.1.2.1 (by omega)
 
 /-- **The last copy.** -/
-theorem co1_step (hp : Placed code k) (hx : Ok x) {p : BitVec 64} {c : Nat}
+theorem co1_step {ρ : RunCfg} {Sr : Nat} (hr : InRun ρ x Sr) (hp : Placed code k) (hx : Ok x) {p : BitVec 64} {c : Nat}
     (hA : At k x (some p) co1 (fun g d ↦ CoQ x p g d c ∧ c + 1 = x.T) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At k x (some p) cd (CdQ x (some p)) g' st') st := by
+    Eventually ρ.tr (fun st' ↦ ∃ g', At k x (some p) cd (CdQ x (some p)) g' st') st := by
   obtain ⟨-, ⟨hP, hT, hB, -, h43, h44, hC⟩, hc⟩ := hA.p
-  refine At2.walk hp hA wCo1 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
+  refine hA.walk hr hp hx wCo1 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   obtain ⟨hC', hlim⟩ := copied hx hA (by decide) (by decide) (c := c) (n := 1) rfl (by decide) (by omega) h43 h44 hC hm (eOk_parts eCo1).1 vCo1
   refine .done _ ⟨_, edge (B := cd) hx hA hm hpc eCo1 (fun a h ↦ .inr (hlim a h)) (flat_reg rfl) (fun r hr _ ↦ flat_reg₂ rfl r hr) (fun q hq ↦ by cases hq)
     (fun q hq ↦ by cases hq) ⟨hP.step hx hA hm (eOk_parts eCo1).1 (by decide) hlim (fun _ _ ↦ rfl), hT, hB, ?_⟩⟩
@@ -346,9 +348,9 @@ theorem even_and {T : Nat} (h : T < 2 ^ 57) :
       exact (Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le (by omega : T / 2 < 2 ^ 56) (Nat.pow_le_pow_right (by decide) (by omega)))).symm
 
 /-- **The copies' loop.** -/
-theorem co2_loop (hp : Placed code k) (hx : Ok x) {p : BitVec 64} {n : Nat} : ∀ {c : Nat} {g : Nat → BitVec 64} {st : MachineState}, x.T - c = n →
+theorem co2_loop {ρ : RunCfg} {Sr : Nat} (hr : InRun ρ x Sr) (hp : Placed code k) (hx : Ok x) {p : BitVec 64} {n : Nat} : ∀ {c : Nat} {g : Nat → BitVec 64} {st : MachineState}, x.T - c = n →
     At k x (some p) co2 (Co2Q x p c) g st →
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At k x (some p) cd (CdQ x (some p)) g' st') st := by
+    Eventually ρ.tr (fun st' ↦ ∃ g', At k x (some p) cd (CdQ x (some p)) g' st') st := by
   induction n using Nat.strongRecOn with
   | ind n ih =>
   intro c g st hn hA
@@ -368,7 +370,7 @@ theorem co2_loop (hp : Placed code k) (hx : Ok x) {p : BitVec 64} {n : Nat} : �
   have hodd : (SBool.cmp .eq .W8 (.bin .and .W8 (.var 36) (.lit 1)) (.lit 0)).eval (co2.envAt k g st.data) = decide (x.T % 2 = 0) := by
     show CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (g 36) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0) = _
     rw [hT.2]; exact bit0_word _
-  refine At2.walk hp hA wCo2 ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st' h ↦ ?_, fun st' h ↦ ?_, fun st' h ↦ ?_, trivial⟩
+  refine hA.walk hr hp hx wCo2 ⟨trivial, trivial, trivial, trivial⟩ ⟨fun st' h ↦ ?_, fun st' h ↦ ?_, fun st' h ↦ ?_, trivial⟩
   · have h0 := hcond.symm.trans (holds_cond h (b := true) (by decide +kernel))
     rw [decide_eq_true_eq] at h0
     have hw := (eOk_parts eCo22).1
@@ -394,19 +396,19 @@ theorem co2_loop (hp : Placed code k) (hx : Ok x) {p : BitVec 64} {n : Nat} : �
     rw [decide_eq_false_iff_not] at h1
     have hw := (eOk_parts eCo21).1
     obtain ⟨hC', hlim⟩ := next h.1 hw vCo2'
-    refine co1_step hp hx (c := c + 2) (to_co1 hx hA h.1 h.2.2 eCo21 hlim
+    refine co1_step hr hp hx (c := c + 2) (to_co1 hx hA h.1 h.2.2 eCo21 hlim
       ⟨⟨hP.step hx hA h.1 hw (by decide) hlim (fun j hj ↦ ?_), hT, hB, e40, e43, e44, hC'⟩, by omega⟩)
     rcases hj with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
 
-/-- **After `posix_memalign`**: a refused buffer ends at the allocation's error; else the coefficients are copied. -/
-theorem am_step (hp : Placed code k) (hx : Ok x) (hA : At k x bf am (AmQ x bf) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At k x bf cd (CdQ x bf) g' st') ∨ AllocStop st') st := by
-  obtain ⟨⟨-, σ, hnow, hb⟩, hP, hT, hT0, hr⟩ := hA.p
+/-- **After `posix_memalign`**: a refused buffer is the end, from which the code alone runs to the allocation's error; else the coefficients are copied. -/
+theorem am_step {ρ : RunCfg} {Sr : Nat} (hr : InRun ρ x Sr) (hp : Placed code k) (hx : Ok x) (hA : At k x bf am (AmQ x bf) g st) :
+    Eventually ρ.tr (fun st' ↦ (∃ g', At k x bf cd (CdQ x bf) g' st') ∨ FailAt ρ (fillSite k) st') st := by
+  obtain ⟨⟨-, σ, hnow, hb⟩, hP, hT, hT0, hr'⟩ := hA.p
   have hfew := hx.few
   have hT64 : x.T < 2 ^ 64 := by omega
   have hstop : ∀ {S : SState} {st' : MachineState}, Match (am.envAt k g st.data) S st'.data → S.reg .rdi = some (.lit 32) →
-      st'.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" → AllocStop st' := fun hm hS hpc ↦
-    .inr ⟨hpc, by rw [show reg _ .rdi = _ from hm.regs .rdi _ hS]; show BitVec.ofNat 64 32 ≠ 0; decide⟩
+      st'.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" → (fillSite k).exit st' := fun hm hS hpc ↦
+    .inl ⟨hpc, by rw [show reg _ .rdi = _ from hm.regs .rdi _ hS]; show BitVec.ofNat 64 32 ≠ 0; decide⟩
   have c36 := zero_eval (env := am.envAt k g st.data) (v := .var 36) hT64 hT.2
   have c1 : (SBool.not (.cmp .eq .W64 (.var 36) (.lit 1))).eval (am.envAt k g st.data) = decide (x.T ≠ 1) := by
     show (!(CmpOp.apply .eq .W64 (g 36) (BitVec.ofNat 64 1))) = _
@@ -419,43 +421,66 @@ theorem am_step (hp : Placed code k) (hx : Ok x) (hA : At k x bf am (AmQ x bf) g
     cases bf with
     | none =>
       have e1' : (!(CmpOp.apply .eq .W32 (BinOp.apply .and .W32 (g 34) (g 34)) (BitVec.ofNat 64 0))) = false := e1
-      refine absurd ?_ hr
+      refine absurd ?_ hr'
       simpa [CmpOp.apply, BinOp.apply, low, ext, BitVec.setWidth_setWidth_of_le] using e1'
     | some p =>
-      refine ⟨p, rfl, ⟨hT0, fun h0 ↦ ?_, hr.2, rfl⟩, hr.2⟩
-      have := (zero_eval (env := am.envAt k g st.data) (v := .var 38) (n := 0) (by decide) (by rw [show (Sym.var 38).eval _ = g 38 from rfl, hr.2, h0]; rfl)).symm.trans e2
+      refine ⟨p, rfl, ⟨hT0, fun h0 ↦ ?_, hr'.2.1, rfl⟩, hr'.2.1⟩
+      have := (zero_eval (env := am.envAt k g st.data) (v := .var 38) (n := 0) (by decide) (by rw [show (Sym.var 38).eval _ = g 38 from rfl, hr'.2.1, h0]; rfl)).symm.trans e2
       cases this
   have pw : ∀ {σ' : List (Nat × Sym)} {st' : MachineState} {S : SState}, Match (am.envAt k g st.data) S st'.data → writesWithin S [(0, 0, 320)] = true →
       (∀ j, j = 4 ∨ j = 30 ∨ j = 54 ∨ j = 55 ∨ j = 56 ∨ j = 57 → gOf σ' (am.envAt k g st.data) j = g j) →
       PwQ x (gOf σ' (am.envAt k g st.data)) st'.data := fun hm hw hj ↦
     hP.step hx hA hm hw (by decide) (fun a h ↦ absurd h not_inLim_nil) hj
-  refine At2.walk hp hA wAm ⟨rfl, rfl, trivial, trivial, trivial, trivial⟩
-    ⟨fun st' h ↦ ?_, fun st' h ↦ ?_, fun st' h ↦ ?_, fun st' h ↦ ?_, fun st' h ↦ ?_, trivial⟩
-  · exact .done _ (.inr (hstop h.1 rAm.1 h.2.2.1))
-  · exact .done _ (.inr (hstop h.1 rAm.2 h.2.2.1))
-  · have h0 := c36.symm.trans (holds_cond h (b := true) (by decide +kernel))
-    rw [decide_eq_true_eq] at h0
-    omega
-  · obtain ⟨p, rfl, hB, h38⟩ := key h (by decide +kernel) (by decide +kernel)
-    have h0 := c1.symm.trans (holds_cond h (b := true) (by decide +kernel))
-    rw [decide_eq_true_eq] at h0
-    refine (co2_loop hp hx (c := 0) rfl (to_co2 hx hA h.1 h.2.2 eAm2 (fun a h ↦ absurd h not_inLim_nil)
-      ⟨⟨pw h.1 (eOk_parts eAm2).1 fun j hj ↦ ?_, hT, ⟨hT0, hB.2.1, h38, hT.2⟩, rfl, ?_, ?_, fun j hj ↦ absurd hj (by omega)⟩, rfl, by omega, ?_, rfl⟩)).mono
-      fun _ h ↦ .inl h
-    · rcases hj with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
-    · exact (show gOf sAm2 _ 43 = g 35 from rfl).trans (hT.1.trans (BitVec.add_zero _).symm)
-    · exact (show gOf sAm2 _ 44 = g 38 from rfl).trans (h38.trans (BitVec.add_zero _).symm)
-    · show BinOp.apply .and .W64 (BitVec.ofNat 64 144115188075855870) (g 36) = _
-      rw [hT.2]; exact even_and (by omega)
-  · obtain ⟨p, rfl, hB, h38⟩ := key h (by decide +kernel) (by decide +kernel)
-    have h0 := c1.symm.trans (holds_cond h (b := false) (by decide +kernel))
-    rw [decide_eq_false_iff_not, ne_eq, not_not] at h0
-    refine (co1_step hp hx (c := 0) (to_co1 hx hA h.1 h.2.2 eAm1 (fun a h ↦ absurd h not_inLim_nil)
-      ⟨⟨pw h.1 (eOk_parts eAm1).1 fun j hj ↦ ?_, hT, ⟨hT0, hB.2.1, h38, hT.2⟩, rfl, ?_, ?_, fun j hj ↦ absurd hj (by omega)⟩, by omega⟩)).mono
-      fun _ h ↦ .inl h
-    · rcases hj with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
-    · exact (show gOf sAm1 _ 43 = g 35 from rfl).trans (hT.1.trans (BitVec.add_zero _).symm)
-    · exact (show gOf sAm1 _ 44 = g 38 from rfl).trans (h38.trans (BitVec.add_zero _).symm)
+  cases bf with
+  | none =>
+    -- the refusal: the code alone runs to its exit
+    have hno : ∀ {lf : Leaf} {st' : MachineState}, lf.Holds (am.envAt k g st.data) k st' →
+        (SBool.not (.cmp .eq .W32 (.bin .and .W32 (.var 34) (.var 34)) (.lit 0)), false) ∈ lf.conds → (zeroS (.var 38), false) ∈ lf.conds → False := fun h h1 h2 ↦ by
+      obtain ⟨_, h, -⟩ := key h h1 h2
+      cases h
+    have h36 : ∀ {lf : Leaf} {st' : MachineState}, lf.Holds (am.envAt k g st.data) k st' → (zeroS (.var 36), true) ∈ lf.conds → False := fun h h1 ↦ by
+      have h0 := c36.symm.trans (holds_cond h h1)
+      rw [decide_eq_true_eq] at h0
+      omega
+    refine .done _ (.inr ⟨hA.pc, ?_, ?_⟩)
+    · rw [show reg st.data .rax = g 34 from hA.m.regs .rax (.var 34) (by decide +kernel)]; exact hr'
+    · exact hA.toAt2.walkIn hp (hA.inRun hr hx) wAm ⟨rfl, rfl, trivial, trivial, trivial, trivial⟩
+        ⟨fun st' h ↦ .done _ (hstop h.1 rAm.1 h.2.2.1), fun st' h ↦ .done _ (hstop h.1 rAm.2 h.2.2.1), fun st' h ↦ (h36 h (by decide +kernel)).elim,
+          fun st' h ↦ (hno h (by decide +kernel) (by decide +kernel)).elim, fun st' h ↦ (hno h (by decide +kernel) (by decide +kernel)).elim, trivial⟩
+  | some q =>
+    refine hA.walk hr hp hx wAm ⟨rfl, rfl, trivial, trivial, trivial, trivial⟩
+      ⟨fun st' h ↦ ?_, fun st' h ↦ ?_, fun st' h ↦ ?_, fun st' h ↦ ?_, fun st' h ↦ ?_, trivial⟩
+    · have e1 : (!(CmpOp.apply .eq .W32 (BinOp.apply .and .W32 (g 34) (g 34)) (BitVec.ofNat 64 0))) = true :=
+        holds_cond h (c := .not (.cmp .eq .W32 (.bin .and .W32 (.var 34) (.var 34)) (.lit 0))) (b := true) (by decide +kernel)
+      refine absurd hr'.1 ?_
+      simpa [CmpOp.apply, BinOp.apply, low, ext, BitVec.setWidth_setWidth_of_le] using e1
+    · have e2 : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (g 38) (g 38)) (BitVec.ofNat 64 0) = true :=
+        holds_cond h (c := zeroS (.var 38)) (b := true) (by decide +kernel)
+      rw [and64, hr'.2.1] at e2
+      exact absurd (by simpa [CmpOp.apply, low, ext] using e2) hr'.2.2
+    · have h0 := c36.symm.trans (holds_cond h (b := true) (by decide +kernel))
+      rw [decide_eq_true_eq] at h0
+      omega
+    · obtain ⟨_, ⟨⟩, hB, h38⟩ := key h (by decide +kernel) (by decide +kernel)
+      have h0 := c1.symm.trans (holds_cond h (b := true) (by decide +kernel))
+      rw [decide_eq_true_eq] at h0
+      refine (co2_loop hr hp hx (c := 0) rfl (to_co2 hx hA h.1 h.2.2 eAm2 (fun a h ↦ absurd h not_inLim_nil)
+        ⟨⟨pw h.1 (eOk_parts eAm2).1 fun j hj ↦ ?_, hT, ⟨hT0, hB.2.1, h38, hT.2⟩, rfl, ?_, ?_, fun j hj ↦ absurd hj (by omega)⟩, rfl, by omega, ?_, rfl⟩)).monoR
+        fun _ h ↦ .inl h
+      · rcases hj with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
+      · exact (show gOf sAm2 _ 43 = g 35 from rfl).trans (hT.1.trans (BitVec.add_zero _).symm)
+      · exact (show gOf sAm2 _ 44 = g 38 from rfl).trans (h38.trans (BitVec.add_zero _).symm)
+      · show BinOp.apply .and .W64 (BitVec.ofNat 64 144115188075855870) (g 36) = _
+        rw [hT.2]; exact even_and (by omega)
+    · obtain ⟨_, ⟨⟩, hB, h38⟩ := key h (by decide +kernel) (by decide +kernel)
+      have h0 := c1.symm.trans (holds_cond h (b := false) (by decide +kernel))
+      rw [decide_eq_false_iff_not, ne_eq, not_not] at h0
+      refine (co1_step hr hp hx (c := 0) (to_co1 hx hA h.1 h.2.2 eAm1 (fun a h ↦ absurd h not_inLim_nil)
+        ⟨⟨pw h.1 (eOk_parts eAm1).1 fun j hj ↦ ?_, hT, ⟨hT0, hB.2.1, h38, hT.2⟩, rfl, ?_, ?_, fun j hj ↦ absurd hj (by omega)⟩, by omega⟩)).monoR
+        fun _ h ↦ .inl h
+      · rcases hj with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
+      · exact (show gOf sAm1 _ 43 = g 35 from rfl).trans (hT.1.trans (BitVec.add_zero _).symm)
+      · exact (show gOf sAm1 _ 44 = g 38 from rfl).trans (h38.trans (BitVec.add_zero _).symm)
 
 end
 

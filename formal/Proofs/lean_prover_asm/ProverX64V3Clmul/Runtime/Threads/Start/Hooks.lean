@@ -71,12 +71,13 @@ def hkData (r : Reg64) : SState := { init [32] [(r, .ptr 0 0)] with roRegions :=
 def hooksDtpoffLabel : Label :=
   "_RNvNCNKNvNtNtCs8ZKwes1zzDd_3std6thread9spawnhook11SPAWN_HOOKS0023___RUST_STD_INTERNAL_VAL@DTPOFF"
 
-/-- At the load of `SPAWN_HOOKS`'s state byte (`@DTPOFF+8(%rax)`): its 16 bytes, RAX plus the operand their base. -/
+/-- At the load of `SPAWN_HOOKS`'s state byte (`@DTPOFF+8(%rax)`): the 9 bytes the start touches (the word and the
+state byte, `startTlsWords`), RAX plus the operand their base. -/
 def hkState : SState :=
-  init [16] [] [] [] [(.bin .add .W64 (.reg .rax) (.bin .add .W64 (.label hooksDtpoffLabel) (.lit 8)), 0, 8)]
+  init [9] [] [] [] [(.bin .add .W64 (.reg .rax) (.bin .add .W64 (.label hooksDtpoffLabel) (.lit 8)), 0, 8)]
 
-/-- At an access of `SPAWN_HOOKS` through R14: its 16 bytes. -/
-def hkTls : SState := init [16] [(.r14, .ptr 0 0)]
+/-- At an access of `SPAWN_HOOKS` through R14: the 9 bytes the start touches. -/
+def hkTls : SState := init [9] [(.r14, .ptr 0 0)]
 
 /-- At the loads of the vector's words through RBX: the closure's first 32 bytes, read only, its capacity (at `0`) and
 its length (at `16`) `0`. -/
@@ -112,6 +113,7 @@ sym_walk hkDropped := run Closure0Closure1Closure0.code Closure0Closure1Closure0
 sym_walk hkReg := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets hkCuts 93 hkFr
 sym_walk hkVec0 := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets hkCuts 35 hkEmpty
 sym_walk hkEnd0 := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets hkCuts 73 hkNoCap
+sym_walk hkRet85 := run Closure0Closure1Closure0.code Closure0Closure1Closure0.jumpTargets [] 85 hkEntry
 
 /-! The accesses at the cuts, each one instruction. -/
 

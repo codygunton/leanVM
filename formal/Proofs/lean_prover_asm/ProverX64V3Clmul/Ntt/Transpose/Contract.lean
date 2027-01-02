@@ -247,10 +247,10 @@ def TlmCallees [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
   MemcpySpec rt S ∧ MemsetSpec rt S ∧ TlsGetAddrSpec rt S tb ∧ PltJmp "__tls_get_addr" ∧
     Runtime.Register.RegisterSpec rt S ∧ ReserveLinesSpec rt S
 
-/-- **`TlmCallees` with the stops `Stp` of `do_reserve_and_handle`**, for a tile of at most `most` lines. -/
+/-- **`TlmCallees` with the stops `Stp` of `register` and `do_reserve_and_handle`**, for a tile of at most `most` lines. -/
 def TlmCalleesTo [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (tb : BitVec 64) (most : Nat) : Prop :=
   MemcpySpec rt S ∧ MemsetSpec rt S ∧ TlsGetAddrSpec rt S tb ∧ PltJmp "__tls_get_addr" ∧
-    Runtime.Register.RegisterSpec rt S ∧ ReserveLinesTo Stp rt S most
+    Runtime.Register.RegisterTo Stp rt S ∧ ReserveLinesTo Stp rt S most
 
 /-- **The closure's contract**, with `S` bytes of stack for its callees, on the dispatcher's block of
 thread-local storage `tb` (worker `0`'s), `SCRATCH` at `@DTPOFF` `off`. -/

@@ -70,29 +70,29 @@ theorem WholeParts.tlsStack {rt : Runtime} {S Ss : Nat} {cell tb : BitVec 64} {o
   have := H.replTls
   omega
 
-/-- **The stops of a run of `transform`** are in `Stp`: those of a refused `posix_memalign` in the claims, and those
-of the sink's calls, `StpS`. -/
+/-- **The stops of a run of `transform`** are in `Stp`: those of a refused `posix_memalign` in the claims, the C library's end
+where a claim registers a destructor, and those of the sink's calls, `StpS`. -/
 structure TransformStops (Stp StpS : MachineState → Prop) : Prop where
   ok : StopsOk Stp
   grow : ∃ kf, NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf ∧
-    ∀ st, ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → Stp st
+    ∀ st, ClaimStop (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → Stp st
   sink : ∀ st, StpS st → Stp st
 
 /-- Each stop entry may be a stop. -/
 theorem TransformStops.atStop (h : ∃ kf, NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) :
     TransformStops AtStop AtStop where
   ok := stopsOk_atStop
-  grow := h.imp fun _ h => ⟨h, fun _ h => (h.alloc ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls_exits).atStop⟩
+  grow := h.imp fun _ h => ⟨h, fun _ h => h.atStop ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls_exits⟩
   sink _ h := h
 
-/-- **The named stops**: a refused `posix_memalign` of `finish_grow`, placed at `kf`, and the sink's refused calls. -/
+/-- **The named stops**: a refused `posix_memalign` of `finish_grow`, placed at `kf`, the C library's end at a destructor's record, and the sink's refused calls. -/
 theorem TransformStops.named {kf : Nat} {calls : List LibSite}
     (h : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (hc : AllocExits calls) :
-    TransformStops (ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf ++ calls)) (ClaimNull calls) where
-  ok := claimNull_ok fun s hs => (List.mem_append.mp hs).elim
+    TransformStops (ClaimStop (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf ++ calls)) (ClaimNull calls) where
+  ok := claimStop_ok fun s hs => (List.mem_append.mp hs).elim
     (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls_exits s) (hc s)
-  grow := ⟨kf, h, fun _ h => h.mono fun _ hs => List.mem_append_left _ hs⟩
-  sink _ h := h.mono fun _ hs => List.mem_append_right _ hs
+  grow := ⟨kf, h, fun _ h => h.imp_left (·.mono fun _ hs => List.mem_append_left _ hs)⟩
+  sink _ h := .inl (h.mono fun _ hs => List.mem_append_right _ hs)
 
 /-- **`TransformSpecOnce` with the stops `Stp`**, for a sink with the stops `StpS`. -/
 def TransformSpecOnceTo (Stp StpS : MachineState → Prop) (Bad : BitVec 64 → Prop) (rt : Runtime) (S Ss : Nat)

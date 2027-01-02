@@ -47,6 +47,7 @@ theorem spawnTurn_named_ends (hp : LoopPlaced k) (H : SpawnExternal rt Sc S0 off
     SpawnTurnOr rt Sc off k tb (fun st ↦ PoolInitEnd s0 st ∨ ¬ Runs Host.exe s0 st) := fun σ c P T m p wp h hs ↦
   spawnTurn_known_at hp H (fun _ h ↦ .inl (.alloc h))
     (fun c h1 h2 ↦ (Classical.em (Runs Host.exe s0 c)).imp (fun hr _ h ↦ .inl (.start hp.closure ⟨reaches_of_runs hr, h1, h2⟩ h)) .inr)
+    (fun c h1 h2 ↦ (Classical.em (Runs Host.exe s0 c)).imp (fun hr _ h ↦ .inl (.dtor (reaches_of_runs hr) h1 h2 h)) .inr)
     (fun _ h _ _ _ ↦ .done _ (.inl (.ids hp.closure h.1 h.2.1 h.2.2)))
     (fun _ _ _ hpc _ hc ↦ .done _ (.inl (.attr hp.closure (by
       rcases hc with ⟨rfl, hc⟩ | ⟨rfl, hc⟩ | ⟨rfl, hc⟩

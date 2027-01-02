@@ -1,4 +1,5 @@
 import ProverX64V3Clmul.Shim.ProveJoin.ErrorReturns
+import ProverX64V3Clmul.Shim.ProveJoin.ManyThreads
 import ProverX64V3Clmul.Shim.ProveJoin.ProofReturns
 import ProverX64V3Clmul.Execute.ExecOnce.CallRet
 import ProverX64V3Clmul.Shim.Drop.Prog.Spec
@@ -20,7 +21,7 @@ With them, **`ProveReturnsClassified`** (C11.06) and **`ProveAbiFrame`** (C11.07
 
 **Each premise speaks of a place of an execution that started at Prove's entry**, and not of any state with the facts that are listed. So a fact that is missing in the list makes a premise harder to prove, but not false.
 
-**Few threads** (`FewOn`): the count of threads is below `2 ^ 56` at each place. No contract bounds it, and for more threads the code can stop at an overflow of a capacity, which is none of the ends of `StopAt`. So this is a premise on the process, of both parts and of both theorems.
+**Many threads** (`ManyThreads`): no contract bounds the count of threads. With `2 ^ 56` or more the code can stop at an overflow of a capacity, which is none of the ends of `StopAt`, so this is an end beside them.
 -/
 
 namespace ProverX64V3Clmul.Shim.ProveJoin
@@ -53,18 +54,15 @@ def CoreBack [Host] (b : Ctx) (tb : BitVec 64) (off : Nat) (M : BitVec 64 → Pr
     ((∃ bytes, proveBytes C x.prog x.input program program.decoded.witness x.rho = .ok bytes) ∨ proveBytes C x.prog x.input program program.decoded.witness x.rho = .error .grindFailed ∧ x.proof = none) ∧
     CpuSharedRet (publishVocab tb off σ m m.dmem) C b.rt b.S (callMine b.S m) x program x.rho σ (callMem tb M t m.dmem) m f.data
 
-/-- **The process has few threads**: wherever `TOPOLOGY` is set up on `r`, its count is below `2 ^ 56`. -/
-def FewOn [Host] (r : Nat → MachineState) : Prop := ∀ p T, TopologyAt T (r p).data.dmem → ProverAsm.Runtime.FewThreads T
-
 /-- **Premise 1, open on one execution: from the build's start to the end of `ood_sample`**, or to an end with a name. -/
 def BuildToOod [Host] : Prop :=
-  ∀ r b x R M t tb off Sw S Sc kp ke V eno, ProveRun r b x R M t tb off Sw S Sc kp ke V eno → FewOn r → ∀ i c σ program bl m z, BuildPlace r b x R M t tb off kp ke i c σ program bl m z →
-    ∃ j, z ≤ j ∧ (OodPlace r b x R M t tb off kp ke i c σ program bl m z j ∨ StopAt r b tb off V eno j)
+  ∀ r b x R M t tb off Sw S Sc kp ke V eno, ProveRun r b x R M t tb off Sw S Sc kp ke V eno → ∀ i c σ program bl m z, BuildPlace r b x R M t tb off kp ke i c σ program bl m z →
+    ∃ j, z ≤ j ∧ (OodPlace r b x R M t tb off kp ke i c σ program bl m z j ∨ StopAt r b tb off V eno j ∨ ManyThreads r j)
 
 /-- **Premise 2, open: from the end of `ood_sample` to the return of `cpu::prove`**, or to an end with a name. -/
 def OodToReturn [Host] : Prop :=
-  ∀ r b x R M t tb off Sw S Sc kp ke V eno, ProveRun r b x R M t tb off Sw S Sc kp ke V eno → FewOn r → ∀ i c σ program bl m z j, OodPlace r b x R M t tb off kp ke i c σ program bl m z j →
-    ∃ f, j ≤ f ∧ (CoreBack b tb off M t x σ program m (r f) ∨ StopAt r b tb off V eno f)
+  ∀ r b x R M t tb off Sw S Sc kp ke V eno, ProveRun r b x R M t tb off Sw S Sc kp ke V eno → ∀ i c σ program bl m z j, OodPlace r b x R M t tb off kp ke i c σ program bl m z j →
+    ∃ f, j ≤ f ∧ (CoreBack b tb off M t x σ program m (r f) ∨ StopAt r b tb off V eno f ∨ ManyThreads r f)
 
 /-- **Why Prove returned at the place `n`, after a run whose stack fits.** -/
 inductive LateWay [Host] (r : Nat → MachineState) (b : Ctx) (x : Input) (n : Nat) : Prop
@@ -78,12 +76,12 @@ inductive LateWay [Host] (r : Nat → MachineState) (b : Ctx) (x : Input) (n : N
 
 /-- C11.06, Prove · **Each execution of a legal call comes to a return with its cause, or to an end with a name.** No way has the status 1 or 2. -/
 def ProveReturnsClassified [Host] : Prop :=
-  ∀ r b x R M t tb off Sw S Sc kp ke V eno, ProveRun r b x R M t tb off Sw S Sc kp ke V eno → FewOn r →
-    ∃ n, (BackFrom b.m0 (r n) ∧ (ErrorWay r b tb x n ∨ LateWay r b x n)) ∨ StopAt r b tb off V eno n
+  ∀ r b x R M t tb off Sw S Sc kp ke V eno, ProveRun r b x R M t tb off Sw S Sc kp ke V eno →
+    ∃ n, (BackFrom b.m0 (r n) ∧ (ErrorWay r b tb x n ∨ LateWay r b x n)) ∨ StopAt r b tb off V eno n ∨ ManyThreads r n
 
 /-- C11.07, Prove · **Each execution of a legal call comes to a return that keeps the caller's state, or to an end with a name.** -/
 def ProveAbiFrame [Host] : Prop :=
-  ∀ r b x R M t tb off Sw S Sc kp ke V eno, ProveRun r b x R M t tb off Sw S Sc kp ke V eno → FewOn r → ∃ n, ProveReturned b tb off M t (r n) ∨ StopAt r b tb off V eno n
+  ∀ r b x R M t tb off Sw S Sc kp ke V eno, ProveRun r b x R M t tb off Sw S Sc kp ke V eno → ∃ n, ProveReturned b tb off M t (r n) ∨ StopAt r b tb off V eno n ∨ ManyThreads r n
 
 end
 
@@ -140,26 +138,26 @@ private theorem core_to_return (P : ProveRun r b x R M t tb off Sw S Sc kp ke V 
     exact .grind core B.taken ⟨ex, hx⟩ hnone tag.1 hr.1 hr.2
 
 /-- **Both halves at one place, from the two premises.** -/
-theorem prove_returns (h1 : BuildToOod) (h2 : OodToReturn) (P : ProveRun r b x R M t tb off Sw S Sc kp ke V eno) (F : FewOn r) :
-    ∃ n, ((ErrorWay r b tb x n ∨ LateWay r b x n) ∧ ProveReturned b tb off M t (r n)) ∨ StopAt r b tb off V eno n := by
+theorem prove_returns (h1 : BuildToOod) (h2 : OodToReturn) (P : ProveRun r b x R M t tb off Sw S Sc kp ke V eno) :
+    ∃ n, ((ErrorWay r b tb x n ∨ LateWay r b x n) ∧ ProveReturned b tb off M t (r n)) ∨ StopAt r b tb off V eno n ∨ ManyThreads r n := by
   rcases prove_errors P with ⟨n, h | h | ⟨i, c, σ, program, bl, m, B⟩⟩
   · exact ⟨n, .inl ⟨.inl h.1, h.2⟩⟩
-  · exact ⟨n, .inr h⟩
-  obtain ⟨j, hj, O | h⟩ := h1 r b x R M t tb off Sw S Sc kp ke V eno P F i c σ program bl m n B
+  · exact ⟨n, .inr (.inl h)⟩
+  obtain ⟨j, hj, O | h⟩ := h1 r b x R M t tb off Sw S Sc kp ke V eno P i c σ program bl m n B
   swap
   · exact ⟨j, .inr h⟩
-  obtain ⟨f, hf, h | h⟩ := h2 r b x R M t tb off Sw S Sc kp ke V eno P F i c σ program bl m n j O
+  obtain ⟨f, hf, h | h⟩ := h2 r b x R M t tb off Sw S Sc kp ke V eno P i c σ program bl m n j O
   · obtain ⟨n', w, k⟩ := core_to_return P B (hj.trans hf) h
     exact ⟨n', .inl ⟨.inr w, k⟩⟩
   · exact ⟨f, .inr h⟩
 
 end
 
-theorem proveReturnsClassified_of_middle [Host] (h1 : BuildToOod) (h2 : OodToReturn) : ProveReturnsClassified := fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ P F ↦
-  let ⟨n, h⟩ := prove_returns h1 h2 P F; ⟨n, h.imp_left fun ⟨w, k⟩ ↦ ⟨k.back, w⟩⟩
+theorem proveReturnsClassified_of_middle [Host] (h1 : BuildToOod) (h2 : OodToReturn) : ProveReturnsClassified := fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ P ↦
+  let ⟨n, h⟩ := prove_returns h1 h2 P; ⟨n, h.imp_left fun ⟨w, k⟩ ↦ ⟨k.back, w⟩⟩
 
-theorem proveAbiFrame_of_middle [Host] (h1 : BuildToOod) (h2 : OodToReturn) : ProveAbiFrame := fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ P F ↦
-  let ⟨n, h⟩ := prove_returns h1 h2 P F; ⟨n, h.imp_left And.right⟩
+theorem proveAbiFrame_of_middle [Host] (h1 : BuildToOod) (h2 : OodToReturn) : ProveAbiFrame := fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ P ↦
+  let ⟨n, h⟩ := prove_returns h1 h2 P; ⟨n, h.imp_left And.right⟩
 
 end
 

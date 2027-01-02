@@ -184,7 +184,7 @@ is the field's own text. -/
 def MoveEnd (D : Disp) {X : Type} (Inv : X → Conf → Prop) (fp : X → Conf → Nat → Foot) (x : X) (C : Conf) (w : Nat)
     (r : Running) (k : Nat) (st : MachineState) : Prop :=
   SegEnd Host.exe (D.rt.at C.gh.rt) (D.tbs w) r.once (fp x C w).rd (fp x C w).wr (C.othRd (fp x C) w)
-    (C.othWr (fp x C) w) (C.held w) (C.Shared D) st fun fr on st' ↦ ∃ γ,
+    (C.othWr (fp x C) w) (C.held w) (C.Shared D) D.stop st fun fr on st' ↦ ∃ γ,
       GhostStep w C.gh γ r.st.data.dmem st'.data.dmem ∧ (∀ q, fr q → γ.gone q) ∧
       ∀ C', C.Moved D w (some { r with left := k, st := st', once := on }) st'.data.dmem γ C.next C' →
         ∃ x', Inv x' C' ∧ ∀ v, v ≠ w → (∀ q, (fp x C v).rd q → (fp x' C' v).rd q) ∧

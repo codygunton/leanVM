@@ -52,7 +52,7 @@ theorem countOn_le {r : Run (arch lib Call Spawn)} {i : Nat} {tp : BitVec 64} {o
 the call of `__tls_get_addr` (14, stage `2`), or the start runs at `M`. -/
 theorem adv_at8 (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (hlib : LibOffProg lib)
+    (hlib : TextOk lib)
     {r : Run (arch lib Call Spawn)} {i n : Nat} {L : PoolLayout} {rt : Runtime}
     {tb sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
     (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
@@ -61,7 +61,7 @@ theorem adv_at8 (hsys : lib (Kraken.label! "syscall"))
     (hwa : StartWordsApart L i tb box tp dp p wp np nl num)
     {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M) (hI : InvOk lib sp Inv)
     (hcnt : CountOn r i F tp o n M)
-    (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q) (hox : o n ≤ x0) (hx0 : x0 + 3 < 2 ^ 63) :
+    (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q) (hox : o n ≤ x0) (hx0 : x0 + 3 < 2 ^ 63) :
     Advance r i n tb F (StartRd L i box tp dp p wp np nl num) (fun _ ↦ R) rt sp box tp dp p wp np x0 num nl o
       M 1 := by
   intro s m hmM hp hs
@@ -92,7 +92,7 @@ theorem adv_at8 (hsys : lib (Kraken.label! "syscall"))
       (fun g hg q hq ↦ hy.not_own hg hq) (W := fun _ ↦ False)
       (Lift.eventually_rel (fun _ _ h ↦ h.mono (fun _ h ↦ h) (fun _ h ↦ h)
           (fun q h ↦ .inl (.inr (.inr (.inl h)))) (fun _ h ↦ h))
-        (ro_stepP (W' := fun _ ↦ False) hlib (fun _ h ↦ CodePc.prog h.code) hy (fun q h ↦ .inr (.inr (.inl h))) hok
+        (ro_stepP (W' := fun _ ↦ False) hlib hy (fun q h ↦ .inr (.inr (.inl h))) hok
           hI.code hb8))
       hp hmM Lift.noReadOn_none with
     hrun | ⟨m1, s1, hm1, hm1M, ⟨hpc1, hr15, hregs1, hdf1, hmem1⟩, hp1, hq1, -⟩
@@ -152,7 +152,7 @@ theorem adv_at8 (hsys : lib (Kraken.label! "syscall"))
   rcases frame_keep hsys hsp r i n hlib hy hG (b := sp - 80#64) (len := 88)
       (fun q hq ↦ hstk q (hfr q hq)) (fun q hF hq ↦ hFW q (.inl (hstk q (hfr q hq))) hF)
       (fun q hq hd ↦ hap q (off_dtors hd) (hfr q hq))
-      (Ok := StartPlace lib) (fun _ h ↦ CodePc.prog h.code) hok hI.code hw hp2 hm2M with
+      (Ok := StartPlace lib) hok hI.code hw hp2 hm2M with
     hrun | ⟨m3, s3, hm3, hm3M, ⟨hend, hso⟩, hp3, hq3, -⟩
   · exact .inl hrun
   rcases hend with ⟨-, hbad⟩ | ⟨hT, -, hrbx, -, -, -, hr15', hrdi3, hdf3⟩

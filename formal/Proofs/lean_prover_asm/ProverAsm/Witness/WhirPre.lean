@@ -259,9 +259,9 @@ def groups : List (List Ent) := [
     (off (off aPs 240) 16, 8, w 0), (off aPs 264, 8, w 0), (off aPs 272, 8, w 8), (off aPs 280, 8, w 0)],
   -- 3: the stack's `Vec`.
   [(aStackVec, 8, w 1024), (off aStackVec 8, 8, w aStackBuf.toNat), (off aStackVec 16, 8, w 1024)],
-  -- 4: the `ProverData`: the `Nothing` codeword of one lane, the table of `standard(11)`, the tree.
-  [(aData, 8, w 2), (off aData 8, 8, w 11), (off aData 16, 8, w 8), (off aData 24, 8, w 1),
-    (off aData 32, 8, w 1), (off aData 40, 8, w 0), (off aData 48, 8, w 1),
+  -- 4: the `ProverData`: the codeword kept whole, which has its buffer at `aCw`; the table of `standard(11)`, the tree.
+  [(aData, 8, w 0), (off aData 8, 8, w 11), (off aData 16, 8, w 8), (off aData 24, 8, w 1),
+    (off aData 32, 8, w 1), (off aData 40, 8, w 14), (off aData 48, 8, w 16384),
     (off aData 72, 8, w 66), (off (off aData 72) 8, 8, w aEv.toNat), (off (off aData 72) 16, 8, w 66),
     (off (off aData 72) 24, 8, w 11), (off (off (off aData 72) 24) 8, 8, w aTb.toNat),
     (off (off (off aData 72) 24) 16, 8, w 11),
@@ -322,10 +322,10 @@ def groups : List (List Ent) := [
     (0x6A40, 8, z 8)],
   -- 18: the rest of the `Committed` whose `ProverData` is at `aData`: the out-of-domain claim,
   -- `μ` and `ρ`; its point; the
-  -- codeword's unused words.
+  -- codeword's address and length.
   [(off aData 168, 8, w 16), (off (off aData 168) 8, 8, w aZ.toNat), (off (off aData 168) 16, 8, w 16),
     (off (off aData 168) 24, 8, w 0), (off (off aData 168) 32, 24, (0 : E).toBytes), (off aData 224, 8, w 16),
-    (off aData 232, 8, w 1), (aZ, 384, zW.flatMap E.toBytes), (off aData 56, 16, z 16)],
+    (off aData 232, 8, w 1), (aZ, 384, zW.flatMap E.toBytes), (off (off aData 48) 8, 8, w aCw.toNat), (off (off aData 48) 16, 8, w 16384)],
   -- 19: the query counts' arrays.
   (List.range 35).map fun i ↦ (arrAddr i, (arr i).2.length, (arr i).2),
   -- 20: `WHIR_QUERIES`, and `pcs::open`'s stack.
@@ -398,7 +398,7 @@ def layGroups : List (List (BitVec 64 × Nat)) := [
   [(aOut, 248), (aWts, 4608), (aStates, 24), (aQ, 8), (aRB, 24), (off aRB 24, 8), (0x6800, 16), (0x6900, 16),
     (0x6A20, 8), (0x6A40, 8)],
   [(off aData 168, 8), (off (off aData 168) 8, 8), (off (off aData 168) 16, 8), (off (off aData 168) 24, 8),
-    (off (off aData 168) 32, 24), (off aData 224, 8), (off aData 232, 8), (aZ, 384), (off aData 56, 16)],
+    (off (off aData 168) 32, 24), (off aData 224, 8), (off aData 232, 8), (aZ, 384), (off (off aData 48) 8, 8), (off (off aData 48) 16, 8)],
   (List.range 35).map fun i ↦ (arrAddr i, (arr i).2.length),
   [(addrOf queriesTableLabel, 960), (rspP - BitVec.ofNat 64 Sp, Sp + 8)],
   vtHeadLay 0xE0000 vtW.length,
@@ -565,14 +565,14 @@ theorem termsAt_of (t : BitVec 64) (h : ∀ e ∈ termsEnts t, HoldsAt dm e.1 e.
 /-! ## The shared facts -/
 
 /-- The runtime state: it owns nothing; the stack's and the `ProverData`'s buffers are live. -/
-def owned0 : List (BitVec 64 × Nat) := [(aStackBuf, 8192), (aEv, 528), (aTb, 67584), (aNodes, 131040)]
+def owned0 : List (BitVec 64 × Nat) := [(aStackBuf, 8192), (aEv, 528), (aTb, 67584), (aNodes, 131040), (aCw, 131072)]
 
 /-- The basis's buffers. -/
 def ownedBasis : List (BitVec 64 × Nat) := [(aA, 294912), (aRings, 120), (aLook, 795648), (aNib, 196608), (aHigh, 24), (aRep, 1)]
 
 /-- The live blocks: the stack's, the `ProverData`'s and the basis's buffers, the `Pool` at `0x4000`, its workers' array
-at `0x5000`, the out-of-domain point's, and at the L0 call of `rows` the whole codeword's and the group's. -/
-def σ0 : RtState := ⟨fun _ ↦ False, owned0 ++ ([(0x4000, 640), (0x5000, 24), (aZ, 384), (aCw, 131072), (aGrp, 8)] ++ ownedBasis),
+at `0x5000`, the out-of-domain point's, and at the L0 call of `rows` the group's. -/
+def σ0 : RtState := ⟨fun _ ↦ False, owned0 ++ ([(0x4000, 640), (0x5000, 24), (aZ, 384), (aGrp, 8)] ++ ownedBasis),
   ProverAsm.Runtime.Witness.oneTls tbW, fun _ ↦ 0, fun _ ↦ 0⟩
 
 /-- A runtime whose invariant fixes only the threads' blocks: the one thread's at `tbW`. -/
@@ -700,10 +700,10 @@ theorem rtPre_at {S : Nat} (m : MachineData) (hd : m.dmem = dm) (hg : GotOffStac
     ⟨mapped_ent 12 (by decide) 1 (by decide), noWrap_of (by decide), by decide⟩,
     ⟨mapped_ent 12 (by decide) 2 (by decide), noWrap_of (by decide), by decide⟩,
     ⟨mapped_ent 12 (by decide) 3 (by decide), noWrap_of (by decide), by decide⟩,
+    ⟨mapped_ent 22 (by decide) 28 (by decide), noWrap_of (by decide), by decide⟩,
     ⟨mapped_ent 0 (by decide) 5 (by decide), noWrap_of (by decide), by decide⟩,
     ⟨mapped_ent 0 (by decide) 6 (by decide), noWrap_of (by decide), by decide⟩,
     ⟨mapped_ent 18 (by decide) 7 (by decide), noWrap_of (by decide), by decide⟩,
-    ⟨mapped_ent 22 (by decide) 28 (by decide), noWrap_of (by decide), by decide⟩,
     ⟨mapped_ent 22 (by decide) 29 (by decide), noWrap_of (by decide), by decide⟩,
     ⟨mapped_ent 23 (by decide) 15 (by decide), noWrap_of (by decide), by decide⟩,
     ⟨mapped_ring, noWrap_of (by decide), by decide⟩,
@@ -734,10 +734,13 @@ theorem dataAt : ProverDataAt dm aData ⟨aEv, aTb, aNodes⟩ 16 1 stackW := by
       groups[4][i].2.2 = w n → n < 2 ^ 64 → UsizeAt dm a n :=
     fun i hi _ _ ha hb hn ↦ usz 4 (by decide) i hi ha hb hn
   refine ⟨⟨u 1 (by decide) rfl rfl (by decide), u 2 (by decide) rfl (by decide) (by decide),
-      u 3 (by decide) rfl rfl (by decide), 1, 0, u 4 (by decide) rfl rfl (by decide),
+      u 3 (by decide) rfl rfl (by decide), 1, 14, u 4 (by decide) rfl rfl (by decide),
       u 5 (by decide) rfl rfl (by decide), le_refl _, by decide,
-      Or.inr (Or.inr ⟨u 0 (by decide) rfl rfl (by decide),
-        1, u 6 (by decide) rfl rfl (by decide), fun t ↦ by rw [stackW_len]⟩)⟩,
+      Or.inl ⟨u 0 (by decide) rfl rfl (by decide), aCw,
+        vecAt_of (u 6 (by decide) rfl rfl (by decide)) (usz 18 (by decide) 8 (by decide) rfl rfl (by decide))
+          (usz 18 (by decide) 9 (by decide) rfl (by rw [List.length_ofFn, stackW_len]; rfl) (by rw [List.length_ofFn, stackW_len]; decide))
+          (by rw [List.length_ofFn, stackW_len]; decide) (by decide) (by decide) (by decide),
+        noWrap_of (by rw [List.length_ofFn, stackW_len]; decide), hold 22 (by decide) 28 (by decide)⟩⟩,
     ⟨⟨vecAt_of (u 7 (by decide) rfl rfl (by decide)) (u 8 (by decide) rfl rfl (by decide))
         (u 9 (by decide) rfl (by decide) (by decide)) (by decide) (by decide) (by decide) (by decide),
         noWrap_of (by decide), hold 12 (by decide) 1 (by decide)⟩,
@@ -749,6 +752,14 @@ theorem dataAt : ProverDataAt dm aData ⟨aEv, aTb, aNodes⟩ 16 1 stackW := by
       ⟨noWrap_of (by decide), hold 12 (by decide) 3 (by decide)⟩,
       u 16 (by decide) rfl (by decide) (by decide), u 17 (by decide) rfl rfl (by decide)⟩,
     u 18 (by decide) rfl (by decide) (by decide)⟩
+
+/-- The `ProverData` has the plan of a commitment of one thread. -/
+theorem dataBacking : Deployment.C4.Target.DataBacking dm aData 1 16 1 stackW := by
+  have h1 : planDeepStart 1 11 8 1 = 1 := by decide
+  have h2 : planFit (2 ^ 17) 8 = 14 := by decide
+  unfold Deployment.C4.Target.DataBacking Deployment.C4.Target.L0RowsBacking
+  rw [stackW_len, show 16 - 6 + 1 = 11 from rfl, show ProverAsm.Statement.Commit.X64.rowWordsOf (1024 / 2 ^ (16 - 6)) = 8 by decide, h1, h2]
+  exact ⟨usz 4 (by decide) 4 (by decide) rfl rfl (by decide), usz 4 (by decide) 5 (by decide) rfl rfl (by decide), .inl (usz 4 (by decide) 0 (by decide) rfl rfl (by decide))⟩
 
 theorem configAt : WhirConfigAt dm aConfig ⟨aRates, aFolds, aQueries⟩ levels := by
   have u : ∀ i (hi : i < groups[5].length) {a : BitVec 64} {n : Nat}, groups[5][i].1 = a →
@@ -839,9 +850,11 @@ theorem taken_eq : oa.taken dm = owned0 := by
     (wordOf_hold 4 (by decide) 10 (by decide) (by decide)).trans (by decide)
   have h4 : wordOf dm (off oa.data 120) 8 = 4095 :=
     (wordOf_hold 4 (by decide) 13 (by decide) (by decide)).trans (by decide)
-  have h5 : wordOf dm oa.data 8 = 2 := (wordOf_hold 4 (by decide) 0 (by decide) (by decide)).trans (by decide)
+  have h5 : wordOf dm oa.data 8 = 0 := (wordOf_hold 4 (by decide) 0 (by decide) (by decide)).trans (by decide)
+  have h6 : wordOf dm (off oa.data 56) 8 = 0x500000 := (wordOf_hold 18 (by decide) 8 (by decide) (by decide)).trans (by decide)
+  have h7 : wordOf dm (off oa.data 48) 8 = 16384 := (wordOf_hold 4 (by decide) 6 (by decide) (by decide)).trans (by decide)
   unfold OpenArgs.taken
-  rw [h1, h2, h3, h4, h5]
+  rw [h1, h2, h3, h4, h5, h6, h7]
   decide
 
 /-! ## The callees' needs -/
@@ -1170,7 +1183,7 @@ theorem open_pre : OpenPre rt S0 σ0 1 0x4000 0x5000 tbW 0x6000 scW oa mO := by
     ⟨(show gotAddr "__errno_location" = (0x6A40 : BitVec 64) by decide) ▸
         mapped_of (hold 17 (by decide) 9 (by decide)) 8 (by decide),
       noWrap_of (by decide), by unfold scratchRet InRange; decide⟩,
-    by unfold ScratchDtpoff; decide, by unfold CxaThreadAtexitLinked; decide⟩
+    by unfold ScratchDtpoff; decide, by unfold CxaThreadAtexitLinked; decide, by decide⟩
   · exact regionsRo_of mO S0 _ _ (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
   · exact scratchPre _ (by decide +kernel)
 
@@ -1343,16 +1356,18 @@ theorem arg_off : NoWrap (off rspR 8) 8 ∧ GotApart (off rspR 8) 8 ∧ ∀ q, I
     subst h; rcases e with e | e <;> [skip; omega]
     rw [e] at h1; exact absurd h1.1 (by decide)
 
-/-- The stack's codeword keeps nothing: its tag is `2`. -/
-theorem rec_tag : wordOf mR.dmem ra.data 8 = 2 := (wordOf_hold 4 (by decide) 0 (by decide) (by decide)).trans (by decide)
+/-- The stack's codeword is kept whole: its tag is `0`. -/
+theorem rec_tag : wordOf mR.dmem ra.data 8 = 0 := (wordOf_hold 4 (by decide) 0 (by decide) (by decide)).trans (by decide)
 
 theorem rec_taken : ra.taken mR.dmem = owned0 := by
   have h1 : wordOf mR.dmem ra.stackVec 8 = 1024 := (wordOf_hold 3 (by decide) 0 (by decide) (by decide)).trans (by decide)
   have h2 : wordOf mR.dmem (off ra.data 72) 8 = 66 := (wordOf_hold 4 (by decide) 7 (by decide) (by decide)).trans (by decide)
   have h3 : wordOf mR.dmem (off ra.data 96) 8 = 11 := (wordOf_hold 4 (by decide) 10 (by decide) (by decide)).trans (by decide)
   have h4 : wordOf mR.dmem (off ra.data 120) 8 = 4095 := (wordOf_hold 4 (by decide) 13 (by decide) (by decide)).trans (by decide)
+  have h6 : wordOf mR.dmem (off ra.data 56) 8 = 0x500000 := (wordOf_hold 18 (by decide) 8 (by decide) (by decide)).trans (by decide)
+  have h7 : wordOf mR.dmem (off ra.data 48) 8 = 16384 := (wordOf_hold 4 (by decide) 6 (by decide) (by decide)).trans (by decide)
   unfold RecArgs.taken
-  rw [h1, h2, h3, h4, rec_tag]
+  rw [h1, h2, h3, h4, rec_tag, h6, h7]
   decide
 
 /-- **The entry of the recursive prover's rows holds of a state**: the precondition, what its jobs read, and a basis that `initial_basis` builds for one ring claim. -/
@@ -1371,6 +1386,7 @@ theorem rec_entry : RecEntry rt SR σ0 1 0x4000 0x5000 tbW 0x6000 scW ra (Array.
   sub := fun h ↦ absurd ((ProverAsm.Bus.X64.wordAt_of_usizeAt h).2.symm.trans rec_tag) (by decide)
   few := ⟨by decide, by decide, by unfold FewThreads; decide⟩
   takenApart := by rw [rec_taken]; decide
+  backing := dataBacking
 
 /-- The states' stacks are enough for the rows. -/
 theorem rec_entry_stack : recStack rt.budget ≤ SR := by decide

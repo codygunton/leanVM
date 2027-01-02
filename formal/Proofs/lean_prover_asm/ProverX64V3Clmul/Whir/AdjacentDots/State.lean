@@ -22,7 +22,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime 
 open ProverX64V3Clmul.KeccakGkr (StepSums.toNat_off)
 open ProverX64V3Clmul.KeccakGkr.RowsSums
   (Sums F192sAt accW limb limbN inG Tab in_of noWrap_sub f192Byte_limb byteOf_inj noH Term den num_eq nv_lit nv_add nv_mul nv_shl nv_shr nv_ite nv_lt nv_eq nv_and)
-open ProverX64V3Clmul.Whir.Slots (Cx Good Obj WObj regsC Regs Keep lookN Acc valsC accC same)
+open ProverX64V3Clmul.Whir.Slots (Cx Good Obj WObj regsC Regs Keep lookN Acc valsC accC same mns nv_shr32 nv_shl32)
 
 set_option Elab.async false
 
@@ -87,7 +87,6 @@ structure P757 [Kraken.Labels] (A : DotsAt) (F G : ℕ → F192) (m : MachineDat
 /-! ## The values of an edge's ghosts -/
 
 def shr4 (j : Nat) : Sym := .bin .shr .W64 (.var j) (.lit 4)
-def mns (a b : Sym) : Sym := .ite (.cmp .ult .W64 a b) a b
 /-- Block `208`'s offset. -/
 def off39 : Sym := .bin .add .W64 (.bin .shl .W64 (.var 208) (.lit 7)) (.bin .mul .W64 (.bin .shl .W64 (.var 208) (.lit 7)) (.lit 2))
 /-- The blocks' bytes, by the ghost that holds their number. -/
@@ -118,23 +117,6 @@ theorem v688_757 : valsC g688_757 (same [18]) = true := by decide +kernel
 
 section
 variable [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env}
-
-theorem mns_ev {a b : Sym} {v : Nat} (ha : a.eval env = BitVec.ofNat 64 v) (hb : b.eval env = BitVec.ofNat 64 v) (hv : v < 2 ^ 64) :
-    (mns a b).eval env = BitVec.ofNat 64 v := (nv_ite (nv_lt ha hb hv hv) ha hb).trans (num_eq (ite_self _))
-
-theorem nv_shr32 {a : Sym} {x : Nat} (ha : a.eval env = BitVec.ofNat 64 x) (hx : x < 2 ^ 64) : (Sym.bin .shr .W32 a (.lit 1)).eval env = BitVec.ofNat 64 (x % 2 ^ 32 / 2) := by
-  show BinOp.apply .shr .W32 (a.eval env) (BitVec.ofNat 64 1) = _
-  simp only [BinOp.apply, low, ext, Width.bits, shiftCount_lit .W32 1 (by decide), ha]
-  apply BitVec.eq_of_toNat_eq
-  simp only [BitVec.ushiftRight_eq, BitVec.toNat_setWidth, BitVec.toNat_ushiftRight, BitVec.toNat_ofNat, Nat.shiftRight_eq_div_pow]
-  omega
-
-theorem nv_shl32 {a : Sym} {x : Nat} (ha : a.eval env = BitVec.ofNat 64 x) (hx : x < 8) : (Sym.bin .shl .W32 a (.lit 4)).eval env = BitVec.ofNat 64 (x * 16) := by
-  show BinOp.apply .shl .W32 (a.eval env) (BitVec.ofNat 64 4) = _
-  simp only [BinOp.apply, low, ext, Width.bits, shiftCount_lit .W32 4 (by decide), ha]
-  apply BitVec.eq_of_toNat_eq
-  simp only [BitVec.toNat_setWidth, BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
-  omega
 
 /-- **The pairs past the blocks.** -/
 theorem tail_count {j n : Nat} (hg : env.vars j = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) : (cnt j).eval env = BitVec.ofNat 64 (n / 2 % 8) := by

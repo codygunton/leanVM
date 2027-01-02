@@ -31,6 +31,9 @@ open ProverX64V3Clmul.Execute.ExecOnce
 
 /-! ## The call at that host -/
 
+/-- **The address `a` is not in the prover's own code.** -/
+def OffCode [Host] (a : Int64) : Prop := ∀ f ∈ ProverAsm.Statement.X64.proverFunctions ++ ProverAsm.Statement.X64.proverFunctionsMain, ∀ k, Placed f.2 k → ∀ i < f.2.length, a ≠ Host.addrOf (k + i)
+
 /-- Each listed function begins with a label. -/
 private theorem list_labels : ((ProverAsm.Statement.X64.proverFunctions ++ ProverAsm.Statement.X64.proverFunctionsMain).all fun f ↦ match f.2[0]? with | some (Kraken.Directive.label _) => true | _ => false) = true := by heavy_decide
 
@@ -45,7 +48,7 @@ private theorem placed_one {F : List Directive} {k k' : Nat} {l : Label} (h0 : F
   rw [e] at h1 h2
   exact Nat.add_right_cancel (Option.some.inj ((show Host.prog.findIdx? _ = _ from h1).symm.trans h2))
 
-private theorem kept_mask {σ : RtState} {tb : BitVec 64} {off : Nat} {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {m : MachineData} : @KeptState (H.mask N) σ tb off M t m ↔ KeptState σ tb off M t m := by
+theorem kept_mask {σ : RtState} {tb : BitVec 64} {off : Nat} {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {m : MachineData} : @KeptState (H.mask N) σ tb off M t m ↔ KeptState σ tb off M t m := by
   constructor
   · rintro ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12⟩
     refine ⟨?_, ?_, a3, ?_, a5, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
@@ -54,7 +57,7 @@ private theorem kept_mask {σ : RtState} {tb : BitVec 64} {off : Nat} {M : BitVe
     refine @KeptState.mk (H.mask N) _ _ _ _ _ _ ?_ ?_ a3 ?_ a5 ?_ ?_ ?_ ?_ ?_ ?_ ?_
     all_goals rwa [mask_inst]
 
-private theorem byte_mask : @KeptByte (H.mask N) = @KeptByte H := by
+theorem byte_mask : @KeptByte (H.mask N) = @KeptByte H := by
   funext σ tb M t q
   unfold KeptByte
   rw [mask_inst]
@@ -69,7 +72,7 @@ private theorem frame_mask : @Frame (H.mask N) c = @Frame H c := by
   unfold Frame
   rw [mask_inst]
 
-private theorem noMemory_mask : @NoMemory (H.mask N) = @NoMemory H := by
+theorem noMemory_mask : @NoMemory (H.mask N) = @NoMemory H := by
   funext r i j
   unfold NoMemory AsksMemory GotNone
   rw [mask_inst]
@@ -101,25 +104,28 @@ end
 section
 variable [H : Host] {c : Call}
 
-/-- No instruction of a listed function is at the return address. -/
-private theorem list_exit (hc : c.Legal) {f : String × Program} (hf : f ∈ ProverAsm.Statement.X64.proverFunctions ++ ProverAsm.Statement.X64.proverFunctionsMain) {k : Nat} (h : Placed f.2 k) : @Placed (exitOf c) f.2 k :=
-  h.mask fun i hi _ hb ↦ hc.outside f hf k h i hi (List.mem_singleton.1 hb).symm
+/-- No instruction of a listed function is at the address `a`. -/
+theorem list_mask {a : Int64} (ha : OffCode a) {f : String × Program} (hf : f ∈ ProverAsm.Statement.X64.proverFunctions ++ ProverAsm.Statement.X64.proverFunctionsMain) {k : Nat} (h : Placed f.2 k) : @Placed (exitHost [a]) f.2 k :=
+  h.mask fun i hi _ hb ↦ ha f hf k h i hi (List.mem_singleton.1 hb).symm
+
+/-- So at the host with data at `a` too no listed function is at `a`. -/
+theorem offCode_mask (hl : AllPlaced) {a : Int64} (ha : OffCode a) : @OffCode (exitHost [a]) a := fun f hf k hk i hi ↦ by
+  obtain ⟨k', hk'⟩ : ∃ k, Placed f.2 k := (List.mem_append.1 hf).elim (hl.1 f) (hl.2 f)
+  obtain ⟨l, h0⟩ : ∃ l, f.2[0]? = some (.label l) := by
+    have h := List.all_eq_true.1 list_labels f hf
+    split at h
+    · next l e => exact ⟨l, e⟩
+    · cases h
+  obtain rfl := @placed_one (exitHost [a]) _ _ _ _ h0 hk (list_mask ha hf hk')
+  rw [show @Host.addrOf (exitHost [a]) (k + i) = Host.addrOf (k + i) from mask_addrOf _]
+  exact ha f hf k hk' i hi
 
 theorem placed_exit (hl : AllPlaced) (hc : c.Legal) : @AllPlaced (exitOf c) :=
-  ⟨fun f hf ↦ (hl.1 f hf).imp fun _ ↦ list_exit hc (List.mem_append_left _ hf), fun f hf ↦ (hl.2 f hf).imp fun _ ↦ list_exit hc (List.mem_append_right _ hf)⟩
+  ⟨fun f hf ↦ (hl.1 f hf).imp fun _ ↦ list_mask hc.outside (List.mem_append_left _ hf), fun f hf ↦ (hl.2 f hf).imp fun _ ↦ list_mask hc.outside (List.mem_append_right _ hf)⟩
 
 /-- **A call is legal at the host with data at its return address**, if the runtime's contracts hold there. -/
 theorem legal_exit (hl : AllPlaced) (hc : c.Legal) {r : Nat → MachineState} {V : Seen} {e : BitVec 64} (A : AtExit c r V e) : @Call.Legal (exitOf c) c := by
-  have out : ∀ f ∈ ProverAsm.Statement.X64.proverFunctions ++ ProverAsm.Statement.X64.proverFunctionsMain, ∀ k, @Placed (exitOf c) f.2 k → ∀ i < f.2.length, retOf c.m ≠ @Host.addrOf (exitOf c) (k + i) := fun f hf k hk i hi ↦ by
-    obtain ⟨k', hk'⟩ : ∃ k, Placed f.2 k := (List.mem_append.1 hf).elim (hl.1 f) (hl.2 f)
-    obtain ⟨l, h0⟩ : ∃ l, f.2[0]? = some (.label l) := by
-      have h := List.all_eq_true.1 list_labels f hf
-      split at h
-      · next l e => exact ⟨l, e⟩
-      · cases h
-    obtain rfl := @placed_one (exitOf c) _ _ _ _ h0 hk (list_exit hc hf hk')
-    rw [show @Host.addrOf (exitOf c) (k + i) = Host.addrOf (k + i) from mask_addrOf _]
-    exact hc.outside f hf k hk' i hi
+  have out := offCode_mask hl hc.outside
   obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17, a18, a19, -, -, -, a23, a24, a25, a26, a27, a28, a29, -⟩ := hc
   have hcell : @Call.cell (@instLabelsOfHost (exitOf c)) c = c.cell := by
     unfold Call.cell
@@ -150,7 +156,7 @@ private theorem _root_.ProverX64V3Clmul.DispKit.Halted.noMemory (h : Halted (· 
   rw [h.at_ p, h.at_ q] at h5
   exact ⟨φ p, φ q, h.mono h1, hlt, h.mono h3, h4, h5, h6⟩
 
-private theorem _root_.ProverX64V3Clmul.DispKit.Halted.noMemory0 (h : Halted (· = a) r u φ) (hn : NoMemory u 0 j) : NoMemory r 0 (φ j) := by
+theorem _root_.ProverX64V3Clmul.DispKit.Halted.noMemory0 (h : Halted (· = a) r u φ) (hn : NoMemory u 0 j) : NoMemory r 0 (φ j) := by
   have z := h.zero
   have h := h.noMemory hn
   rwa [z] at h
@@ -194,14 +200,11 @@ omit H in
 private theorem listed (i j : Nat) {F : List (String × Program)} {f : String × Program} (hF : ProverAsm.Statement.X64.proverDirs[i]? = some F) (hf : F[j]? = some f) : f ∈ ProverAsm.Statement.X64.proverFunctions ++ ProverAsm.Statement.X64.proverFunctionsMain :=
   List.mem_append_left _ (List.mem_flatten.2 ⟨F, List.mem_of_getElem? hF, List.mem_of_getElem? hf⟩)
 
-/-- **The address `a0` is in none of the prover's own code.** -/
-def OffCode (a0 : Int64) : Prop := ∀ f ∈ ProverAsm.Statement.X64.proverFunctions ++ ProverAsm.Statement.X64.proverFunctionsMain, ∀ k, Placed f.2 k → ∀ i < f.2.length, a0 ≠ Host.addrOf (k + i)
-
-/-- A request for random bytes does not return to an address that is not in the prover's code. -/
-private theorem site_off {a0 : Int64} (out : OffCode a0) {kh ko : Nat} (h1 : Placed ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code kh) (h2 : Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko) {l : Label} {a : Int64} (h : LeafSite kh ko l a) : a ≠ a0 := by
+/-- A request for random bytes does not return to the return address of the call. -/
+private theorem site_off {R : Int64} (hc : OffCode R) {kh ko : Nat} (h1 : Placed ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code kh) (h2 : Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko) {l : Label} {a : Int64} (h : LeafSite kh ko l a) : a ≠ R := by
   have l1 := random_length.1
-  have g1 := out _ (listed 4 25 rfl rfl) kh h1
-  have g2 := out _ (listed 10 10 rfl rfl) ko h2
+  have g1 := hc _ (listed 4 25 rfl rfl) kh h1
+  have g2 := hc _ (listed 10 10 rfl rfl) ko h2
   rcases h with ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩
   · exact (g1 33 (Nat.lt_trans (by decide) l1)).symm
   · exact (g1 68 (Nat.lt_trans (by decide) l1)).symm
@@ -252,9 +255,9 @@ private theorem callAt_back {A : Label → Int64 → Prop} (hA : ∀ l a, A l a 
   rw [h.at_] at h5 h6
   exact ⟨h1, φ p, φ q, h.mono h2, hpq, h.strict h4 hq, h5, h6⟩
 
-theorem entropy_back (out : OffCode (retOf (r 0).data)) {V : Seen} {m : MachineData} (hi : EntropyAt u i V e m j) : EntropyAt r (φ i) V e m (φ j) := by
+theorem entropy_back {R : Int64} (hc : OffCode R) (hr : retOf (r 0).data = R) {V : Seen} {m : MachineData} (hi : EntropyAt u i V e m j) : EntropyAt r (φ i) V e m (φ j) := by
   have le : ∀ {kh ko : Nat}, Placed ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code kh → Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko → ProverAsm.Runtime.Hrk.Seen.Le (V.placed u i (LeafSite kh ko) j) (V.placed r (φ i) (LeafSite kh ko) (φ j)) :=
-    fun h1 h2 ↦ ProverAsm.Runtime.Hrk.sat_mono fun _ _ _ ↦ callAt_back h fun _ _ hs ↦ site_off out h1 h2 hs
+    fun h1 h2 ↦ ProverAsm.Runtime.Hrk.sat_mono fun _ _ _ ↦ callAt_back h fun _ _ hs ↦ hr ▸ site_off hc h1 h2 hs
   cases hi with
   | fatal code openC entry pc ret cause =>
     rw [h.at_] at entry pc ret
@@ -286,7 +289,7 @@ private theorem count_back (hi : CountEnd e u i j) : CountEnd e r (φ i) (φ j) 
     exact .mount at_ noName
 
 /-- **An end of the execution that stands still is one of the execution itself.** -/
-private theorem end_back (hc : c.Legal) (hr : retOf (r 0).data = retOf c.m) (hi : End e u j) : End e r (φ j) := by
+theorem end_back {R : Int64} (hc : OffCode R) (hr : retOf (r 0).data = R) (hi : End e u j) : End e r (φ j) := by
   cases hi with
   | memory none at_ =>
     rw [h.at_] at at_
@@ -304,7 +307,7 @@ private theorem end_back (hc : c.Legal) (hr : retOf (r 0).data = retOf c.m) (hi 
     exact .threads first (inside_back h inside) (stays_back h never) at_ fun ha ↦ ⟨(asked ha).1, h.noMemory (asked ha).2⟩
   | refused order at_ =>
     rw [h.at_] at at_
-    exact .refused (h.mono order) (entropy_back h (hr ▸ hc.outside) at_)
+    exact .refused (h.mono order) (entropy_back h hc hr at_)
   | silent request no => exact .silent (request_back h request) (silent_back h no)
   | again request no never =>
     obtain rfl := whole h never
@@ -367,7 +370,7 @@ private theorem count_unmask (h : @CountEnd (H.mask N) e u i j) : CountEnd e u i
     exact .mount at_ noName
 
 /-- **An end at the masked host is an end at the first one.** -/
-private theorem end_unmask (h : @End (H.mask N) e u j) : End e u j := by
+theorem end_unmask (h : @End (H.mask N) e u j) : End e u j := by
   cases h with
   | memory none at_ =>
     rw [noMemory_mask] at none
@@ -420,7 +423,7 @@ theorem first_return (h : ∀ [Host], EntryReturn) [H : Host] : FirstReturn := b
     rw [haltAt_zero, h0]
     unfold Call.start
     rw [mask_inst])
-  exact ⟨φ j, fun l hl' ↦ hr ▸ P.off j l hl', hj.imp (fun hE ↦ end_back (hr ▸ P) hc hr (end_unmask hE)) fun hR ↦ P.right (right_unmask hR)⟩
+  exact ⟨φ j, fun l hl' ↦ hr ▸ P.off j l hl', hj.imp (fun hE ↦ end_back (hr ▸ P) hc.outside hr (end_unmask hE)) fun hR ↦ P.right (right_unmask hR)⟩
 
 end ProverX64V3Clmul.Shim.ExecuteJoin
 

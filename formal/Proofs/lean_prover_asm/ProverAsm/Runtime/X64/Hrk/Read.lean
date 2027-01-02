@@ -188,7 +188,7 @@ theorem read_loop (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hp : NativeRus
   have hdx : reg st1.data .rdx = reg st.data .rbx := h.1.regs .rdx _ rfl
   have hsi : reg st1.data .rsi = reg st.data .r14 := h.1.regs .rsi _ rfl
   obtain ⟨hcb, hG⟩ := hc.buffer he hS hM.toBody hB
-  refine hX.call h.2.2.1 (by rw [h.2.2.2]; exact hA) (by rw [show rspOf st1.data = _ from hc.rsp]; exact own_frame) (CallSpec.apply (hW.read σ) h.2.2.1 ⟨hc.pre he hS hM.toBody, by rw [hdx]; exact ⟨hB.1, hB.2.1⟩,
+  refine hX.call h.2.2.1 (by rw [h.2.2.2]; exact hA) (by rw [show rspOf st1.data = _ from hc.rsp]; exact own_frame) (fun h ↦ absurd h (by decide)) (CallSpec.apply (hW.read σ) h.2.2.1 ⟨hc.pre he hS hM.toBody, by rw [hdx]; exact ⟨hB.1, hB.2.1⟩,
     by rw [hdx, hsi]; exact hcb⟩) fun st2 hpc2 ⟨hrsp2, hio, hcnt, hdid⟩ Y hE hD ↦ ?_
   have hdid : (F.sup (W.one "read" st1.data st2.data)).read st1.data st2.data := .inr ⟨hdid, rfl, rfl, rfl⟩
   have hle : Seen.Le F (F.sup (W.one "read" st1.data st2.data)) := .left
