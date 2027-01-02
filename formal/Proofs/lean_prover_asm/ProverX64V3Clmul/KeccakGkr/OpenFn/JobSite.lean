@@ -10,6 +10,7 @@ public import ProverX64V3Clmul.Runtime.DispKit.Threads
 
 A site `K` of `map_reduce_with_state`, inlined in `open`, publishes a job whose claims each use their worker's slot and may write bytes of the job's output besides.
 
+- `SiteJobB`, `JobEndB`: as `SiteJob` and `JobEnd`, where a claim also keeps blocks that its output names, as the folds do;
 - `SiteKit`: the site's walks and their checks; `SiteLib`: what a site needs of the program and the C library; `SiteG`: where a job's bytes may be; `SiteJob`: the job at the head, its bytes and its claims' walk;
 - `SlotsAt`, `JobEnd`: what the dispatch leaves at its end, by either path;
 - `job_pool`: the pool's path; `job_tramp`, `job_clear`, `job_inl`: where the site calls the closure itself, with fewer than two threads or tasks; `job_run`: from the head, by either path, to the end or to a refused allocation;
@@ -65,7 +66,23 @@ def SiteG [Kraken.Labels] (K : DispSite) (c : OCall) (bl : List Region) (x : Bit
   (∃ o, 16 ≤ o ∧ o < 840 ∧ (∀ s ∈ K.slots, o < s.1 ∨ s.1 + s.2.1 ≤ o) ∧ x = c.l + BitVec.ofNat 64 o) ∨ Ours c bl x ∨ RoB c x
 
 /-- **The job at the head** `d0`, for `n` tasks on the slots `W`: its bytes `J`, of which the claims read `R` and write `Bf`; in each memory that has the bytes `SiteG` as at the head, the slots are empty and the claims' walk ends at its return or at a refused allocation
-among `calls`. Claim `cl` writes the bytes `Wc cl`, its worker's slot among them, and leaves `Q cl` there. -/
+among `calls`. Claim `cl` writes the bytes `Wc cl`, its worker's slot among them, keeps blocks `bs` and leaves `Q cl bs` there. `ids`: a claim may read its worker's number. -/
+structure SiteJobB [Host] (K : DispSite) (c : OCall) (bl : List Region) (d0 : MachineData) (n S : Nat) (ids : Prop) (W : Slots) (J R Bf : BitVec 64 → Prop)
+    (Wc : Claim → BitVec 64 → Prop) (Q : Claim → List Region → DataMem → Prop) (calls : List LibSite) : Prop where
+  lt : n < 2 ^ 48
+  pos : 0 < n
+  use : ∀ e : DataMem, (∀ x, SiteG K c bl x → e.get? x = d0.dmem.get? x) → SlotUse c.X.T n J W (fun _ ↦ R) Wc Q e
+  post : ∀ cl bs d d', ClaimOf c.X.T n cl → Q cl bs d → (∀ q, Wc cl q ∨ InRegions bs q → d'.get? q = d.get? q) → Q cl bs d'
+  run : ∃ N : Claim → Nat, ∀ e : DataMem, (∀ x, SiteG K c bl x → e.get? x = d0.dmem.get? x) →
+    ClaimRunSlots c.rt S c.X.T c.X.tbs ids (K.job c.dc n) c.X.cell J W (fun _ ↦ R) Wc Q N (ClaimNull calls) e
+  reads : ∀ x, R x → J x
+  src : ∀ x, J x → SiteG K c bl x
+  line : ∀ w < c.X.T, ∀ x, W.V w x → Bf x
+  wr : ∀ cl x, ClaimOf c.X.T n cl → Wc cl x → Bf x
+  out : ∀ x, Bf x → J x ∧ Ours c bl x
+  calls : AllocExits calls
+
+/-- **The job at the head** (`SiteJobB`) whose claims keep blocks in their workers' slots only: claim `cl` leaves `Q cl`. -/
 structure SiteJob [Host] (K : DispSite) (c : OCall) (bl : List Region) (d0 : MachineData) (n S : Nat) (W : Slots) (J R Bf : BitVec 64 → Prop)
     (Wc : Claim → BitVec 64 → Prop) (Q : Claim → DataMem → Prop) (calls : List LibSite) : Prop where
   lt : n < 2 ^ 48
@@ -90,7 +107,27 @@ structure SlotsAt [Kraken.Labels] (c : OCall) (W : Slots) (σc : RtState) (lines
   live : ∀ w < c.X.T, ∀ b ∈ W.H w d, b ∈ σ'.live ∧ ∀ q, InRange b.1 b.2 q → RtMem σc c.X.T lines d0 q
   apart : ∀ w < c.X.T, ∀ b ∈ W.H w d, (∀ w' < c.X.T, w' ≠ w → b ∉ W.H w' d) ∧ ∀ w' < c.X.T, b ∉ lineTok (lines' w')
 
-/-- **The dispatch's end** from the head's data `d0`: the site's registers, `IN_TASK`'s address still in its word, what the dispatch did, the slots after claims `cs`, and claims that tile the tasks have each left their part of the output. -/
+/-- **What the claims `cs` left and kept** in the memory `d`, the claim `cl` the blocks `gs cl`: these are live, in no worker's line, and were not live before or were a line; no block is two claims'. -/
+structure ClaimsKept (c : OCall) (Q : Claim → List Region → DataMem → Prop) (n : Nat) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (σ' : RtState) (lines' : Nat → BitVec 64 × Nat) (cs : List Claim) (gs : Claim → List Region)
+    (d : DataMem) : Prop where
+  tiles : Tiles c.X.T 0 n cs
+  holds : ∀ cl ∈ cs, Q cl (gs cl) d ∧ ∀ b ∈ gs cl, b ∈ σ'.live ∧ (∀ w < c.X.T, b ∉ lineTok (lines' w)) ∧ (b ∉ σc.live ∨ ∃ w < c.X.T, b ∈ lineTok (lines w))
+  apart : ∀ cl ∈ cs, ∀ cl' ∈ cs, cl ≠ cl' → ∀ b ∈ gs cl, b ∉ gs cl'
+
+/-- **The dispatch's end** from the head's data `d0`: the site's registers, `IN_TASK`'s address still in its word, what the dispatch did, the slots after claims `cs`, and what claims that tile the tasks left and kept. -/
+structure JobEndB [Host] (K : DispSite) (k : Nat) (c : OCall) (W : Slots) (Bf : BitVec 64 → Prop) (Q : Claim → List Region → DataMem → Prop) (n : Nat) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (d0 : MachineData)
+    (σ' : RtState) (lines' : Nat → BitVec 64 × Nat) (cs : List Claim) (st : MachineState) : Prop where
+  pc : st.pc = Host.addrOf (k + K.done)
+  regs : ∀ r ∈ K.outRegs, reg st.data r.1 = r.2.eval c.dc d0
+  /-- The words that the head put in the frame. -/
+  words : ∀ s ∈ K.hslots, s.2.1 = 8 → WordAt st.data.dmem (c.l + BitVec.ofNat 64 s.1) 8 (s.2.2.eval c.dc d0).toNat
+  site : SiteEnd K c σc lines Bf d0 σ' lines' st.data
+  keep : ∀ b ∈ σc.live, (∀ i < c.X.T, b ≠ lineBlock (lines i)) → b ∈ σ'.live
+  born : ∀ b ∈ σ'.live, b ∉ σc.live → ∀ q, InRange b.1 b.2 q → RtMem σc c.X.T lines d0.dmem q
+  slots : SlotsAt c W σc lines d0.dmem n σ' lines' cs st.data.dmem
+  post : ∃ cs' gs, ClaimsKept c Q n σc lines σ' lines' cs' gs st.data.dmem
+
+/-- **The dispatch's end** (`JobEndB`) where the claims keep blocks in their workers' slots only: the site's registers, `IN_TASK`'s address still in its word, what the dispatch did, the slots after claims `cs`, and claims that tile the tasks have each left their part of the output. -/
 structure JobEnd [Host] (K : DispSite) (k : Nat) (c : OCall) (W : Slots) (Bf : BitVec 64 → Prop) (Q : Claim → DataMem → Prop) (n : Nat) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (d0 : MachineData)
     (σ' : RtState) (lines' : Nat → BitVec 64 × Nat) (cs : List Claim) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + K.done)
@@ -116,16 +153,16 @@ structure InlPre [Kraken.Labels] (K : DispSite) (c : OCall) (bl : List Region) (
   num : ∀ x, Num (c.X.tbs 0) x → ¬σc.own x ∧ (m.dmem.get? x).isSome ∧ ¬J x ∧ ¬scratchRet m S x
 
 /-- **What the one thread did of the job itself**, from the memory of `m` to that of `d`: the bytes `Z` of its stack, the output, and what the runtime could hand out. -/
-structure InlEff [Kraken.Labels] (c : OCall) (W : Slots) (Bf : BitVec 64 → Prop) (Q : Claim → DataMem → Prop) (n : Nat) (Z : BitVec 64 → Prop) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData)
+structure InlEff [Kraken.Labels] (c : OCall) (W : Slots) (Bf : BitVec 64 → Prop) (Q : Claim → List Region → DataMem → Prop) (n : Nat) (Z : BitVec 64 → Prop) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData)
     (σ' : RtState) (cs : List Claim) (d : MachineData) : Prop where
   step : RtStep c.rt c.X.T c.X.tbs c.X.off σc lines σ' lines m d
   kept : KeptOff (RtMem σc c.X.T lines m.dmem) m.dmem d.dmem
   same : SameOutside m.dmem d.dmem fun x ↦ Z x ∨ Bf x ∨ RtMem σc c.X.T lines m.dmem x
   slots : SlotsAt c W σc lines m.dmem n σ' lines cs d.dmem
-  post : ∀ cl ∈ cs, Q cl d.dmem
+  post : ∃ gs, ClaimsKept c Q n σc lines σ' lines cs gs d.dmem
 
 /-- **The closure's return** `s`, called with `m`: what one claim on all tasks does alone. -/
-structure InlRet [Kraken.Labels] (c : OCall) (W : Slots) (Bf : BitVec 64 → Prop) (Q : Claim → DataMem → Prop) (n S : Nat) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData) (σ' : RtState)
+structure InlRet [Kraken.Labels] (c : OCall) (W : Slots) (Bf : BitVec 64 → Prop) (Q : Claim → List Region → DataMem → Prop) (n S : Nat) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData) (σ' : RtState)
     (s : MachineState) : Prop extends InlEff c W Bf Q n (scratchRet m S) σc lines m σ' [⟨0, n, 0⟩] s.data where
   pc : s.pc = retOf m
   rsp : rspOf s.data = rspOf m + 8#64
@@ -138,7 +175,7 @@ public section
 
 section
 variable [Host] {K : DispSite} {c : OCall} {lines lines' : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc σ' : RtState} {d0 : MachineData} {d1 d2 : DataMem}
-  {st st1 : MachineState} {k n S : Nat} {W : Slots} {J R Bf : BitVec 64 → Prop} {Wc : Claim → BitVec 64 → Prop} {Q : Claim → DataMem → Prop} {calls : List LibSite} {cs : List Claim}
+  {st st1 : MachineState} {k n S : Nat} {W : Slots} {J R Bf : BitVec 64 → Prop} {Wc : Claim → BitVec 64 → Prop} {ids : Prop} {Q : Claim → List Region → DataMem → Prop} {calls : List LibSite} {cs : List Claim}
 
 /-- A byte that the runtime could hand out is none that a dispatch keeps fixed. -/
 theorem ORun.fixed_rt (h : ORun c lines bl sp' pf' pv σc d0) {x : BitVec 64} (hx : RtMem σc c.X.T lines d0.dmem x) : ¬c.X.Fixed d0.dmem x := fun hf ↦ by
@@ -150,7 +187,7 @@ theorem ORun.fixed_rt (h : ORun c lines bl sp' pf' pv σc d0) {x : BitVec 64} (h
 
 omit [Host] in
 /-- The slots across what leaves their bytes alone. -/
-theorem SlotsAt.move [Kraken.Labels] (hS : SlotsAt c W σc lines d1 n σ' lines' cs d2) {e : DataMem} (use : SlotUse c.X.T n J W (fun _ ↦ R) Wc (fun cl _ ↦ Q cl) e) {d3 : DataMem}
+theorem SlotsAt.move [Kraken.Labels] (hS : SlotsAt c W σc lines d1 n σ' lines' cs d2) {e : DataMem} (use : SlotUse c.X.T n J W (fun _ ↦ R) Wc Q e) {d3 : DataMem}
     (h : ∀ w < c.X.T, ∀ x, W.V w x ∨ (∃ b ∈ W.H w d2, InRange b.1 b.2 x) → d3.get? x = d2.get? x) : SlotsAt c W σc lines d1 n σ' lines' cs d3 := by
   have hH : ∀ w < c.X.T, W.H w d3 = W.H w d2 := fun w hw ↦ use.blocks w _ _ fun x hx ↦ h w hw x (.inl hx)
   refine ⟨hS.tiles, fun w hw ↦ use.keep w _ _ _ (hS.after w hw) fun x hx ↦ h w hw x (hx.imp_right fun hx ↦ hx), fun w hw b hb ↦ ?_, fun w hw b hb ↦ ?_⟩
@@ -168,8 +205,8 @@ theorem SiteG.byte (hK : SiteFit K) (he : OEntry c) (h : ORun c lines bl sp' pf'
 
 /-- **The dispatch on the pool's path**: a claim stops at a refused allocation, or the dispatch's end. -/
 theorem job_pool (P : SiteKit K) (hp : Placed code k) (he : OEntry c) (hK : SiteFit K) (L : SiteLib c S) (hr : ORun c lines bl sp' pf' pv σc st.data) (hk : AtHeadK K k c.dc σc lines n st)
-    (j : SiteJob K c bl st.data n S W J R Bf Wc Q calls) (h : AtPool P.D.H k c.dc n st.data st1) :
-    Eventually (step1 Host.exe) (fun s ↦ ClaimNull calls s ∨ ∃ σ' lines' cs, JobEnd K k c W Bf Q n σc lines st.data σ' lines' cs s) st1 := by
+    (j : SiteJobB K c bl st.data n S ids W J R Bf Wc Q calls) (h : AtPool P.D.H k c.dc n st.data st1) :
+    Eventually (step1 Host.exe) (fun s ↦ ClaimNull calls s ∨ ∃ σ' lines' cs, JobEndB K k c W Bf Q n σc lines st.data σ' lines' cs s) st1 := by
   have hT : 2 ≤ c.X.T := h.T2
   have HP := hr.openPre hK he L.free hT hk.rsp
   have hdisp := hr.disp
@@ -205,7 +242,7 @@ theorem job_pool (P : SiteKit K) (hp : Placed code k) (he : OEntry c) (hK : Site
     have hpb : poolBytes = 640 := rfl
     rw [Prove.add_add_ofNat]
     exact OF.memV.pool _ (by omega) (by unfold ProverX64V3Clmul.Runtime.PubOff; omega)
-  obtain ⟨cs', gs, lines', q1, q2, -, hWM, hwk, hll⟩ := hL.waitMemL (c := c.dc) (K := K) (n := n) (Bf := Bf) hwp OF.rdi fun cl x hcl hx ↦ j.wr cl x hcl hx
+  obtain ⟨cs', gs, lines', q1, q2, q3, hWM, hwk, hll⟩ := hL.waitMemL (c := c.dc) (K := K) (n := n) (Bf := Bf) hwp OF.rdi fun cl x hcl hx ↦ j.wr cl x hcl hx
   rw [OF.rdi] at p3
   have hBk : ∀ x, Bf x → ¬K.Stk c.dc x ∧ ¬c.dc.X.Shared lines st.data.dmem x := fun x hx ↦ by
     obtain ⟨o1, -, o3, -⟩ := ours_off he hr (j.out x hx).2
@@ -271,15 +308,22 @@ theorem job_pool (P : SiteKit K) (hp : Placed code k) (he : OEntry c) (hK : Site
       · exact hr.fix_off he (.inl hx) (.inr h')
       · exact hnS (Disp.shared_iff.mpr (.inr ⟨i, hi, h'⟩))
   refine ⟨γ.rt, lines', cs, E.pc, E.regs, hwords, .of_open hT L.hole E, fun b hb hne ↦ s4 b hb hne, fun b hb hn x hx ↦ hrt2 (s6 b hb hn x hx), S2.move use fun w hw x hx ↦ hjoin fun hf ↦ ?_,
-    cs', q1, fun cl hcl ↦ ?_⟩
+    cs', gs, q1, fun cl hcl ↦ ⟨?_, (q2 cl hcl).2⟩, q3⟩
   · rcases hx with hx | ⟨b, hb, hx⟩
     · exact hBF (j.line w hw x hx) hf
     · exact hr.fixed_rt ((S2.live w hw b hb).2 x hx) hf
   · have hcO := Tiles.claimOf q1 cl hcl
-    exact j.post cl _ _ hcO (q2 cl hcl).1 fun x hx ↦ hjoin (hBF (j.wr cl x hcO hx))
+    refine j.post cl _ _ _ hcO (q2 cl hcl).1 fun x hx ↦ hjoin ?_
+    rcases hx with hx | ⟨b, hb, hx⟩
+    · exact hBF (j.wr cl x hcO hx)
+    · obtain ⟨b1, -, b3⟩ := (q2 cl hcl).2 b hb
+      refine hr.fixed_rt (hrt2 ?_)
+      rcases b3 with b3 | ⟨w, hw, b3⟩
+      · exact s6 b b1 b3 x hx
+      · exact .inr (.inr ⟨w, hw, by rw [← (mem_lineTok.mp b3).1]; exact hx⟩)
 
 /-- **The closure's call**: a stop at a refused allocation, or its return with the one worker's slot filled. -/
-theorem job_tramp {m : MachineData} (L : SiteLib c S) (hn : 0 < n) (j : SiteJob K c bl d0 n S W J R Bf Wc Q calls) (hcell : c.X.cell = c.X.tbs 0 + addrOf workerIdDtpoffLabel) (p1 : reg m .rdi = K.e c.dc) (p2 : reg m .rsi = 0#64)
+theorem job_tramp {m : MachineData} (L : SiteLib c S) (hn : 0 < n) (j : SiteJobB K c bl d0 n S ids W J R Bf Wc Q calls) (hcell : c.X.cell = c.X.tbs 0 + addrOf workerIdDtpoffLabel) (p1 : reg m .rdi = K.e c.dc) (p2 : reg m .rsi = 0#64)
     (p3 : reg m .rdx = BitVec.ofNat 64 n) (p5 : StackOk m S) (p6 : (rspOf m).toNat % 16 = 8) (p7 : m.df = false) (p8 : WordAt m.dmem c.X.cell 8 0) (hT0 : 0 < c.X.T) (P : InlPre K c bl J d0 S σc lines m) :
     Eventually (step1 Host.exe) (fun s ↦ ClaimNull calls s ∨ ∃ σ', InlRet c W Bf Q n S σc lines m σ' s) ⟨m, Kraken.label! K.tramp⟩ := by
   have use := j.use m.dmem P.read
@@ -305,7 +349,7 @@ theorem job_tramp {m : MachineData} (L : SiteLib c S) (hn : 0 < n) (j : SiteJob 
   have hWs : ∀ {x}, W.Wr Wc m cl x → J x := fun hx ↦ (j.out _ (hWb hx)).1
   have hnz : ∀ {x}, (m.dmem.get? x).isSome → ¬σc.own x → ¬Topo.Zone σc [] m x := fun h1 h2 hz ↦
     hz.elim h2 fun hz ↦ hz.elim (not_isNone_of_isSome h1) fun ⟨_, hb, _⟩ ↦ absurd hb List.not_mem_nil
-  have h0 : LonePre c.rt S σc (RdNum True (c.X.tbs 0) R) (W.Wr Wc m cl) [] σc.live m := {
+  have h0 : LonePre c.rt S σc (RdNum ids (c.X.tbs 0) R) (W.Wr Wc m cl) [] σc.live m := {
     rt := ⟨p5, P.rt.1, P.rt.2.1, fun x hx ↦ (P.stk x hx).1, P.rt.2.2, fun l hl i hi hx ↦ hself hl hi (P.stk _ hx).2 rfl⟩
     live := .refl _
     off := fun x ⟨_, hb, _⟩ ↦ absurd hb List.not_mem_nil
@@ -338,7 +382,7 @@ theorem job_tramp {m : MachineData} (L : SiteLib c S) (hn : 0 < n) (j : SiteJob 
     exact ⟨(use.blocks w _ _ hl).trans (hinit w hw).1, use.keep w [] _ _ (hinit w hw).2 fun x hx ↦ hl x (hx.resolve_right fun ⟨b, hb, _⟩ ↦ by rw [(hinit w hw).1] at hb; exact absurd hb List.not_mem_nil)⟩
   have hb0 : ∀ b ∈ W.H 0 st.data.dmem, b ∈ bs := fun b hb ↦ (D5 b hb).resolve_left fun h ↦ by rw [show cl.worker = 0 from rfl, hH0] at h; exact absurd h List.not_mem_nil
   refine ⟨⟨⟨A.body.at_, htls, fun i hi x hx ↦ .inr (.inr ⟨i, hi, hx⟩), fun b hb _ ↦ hold b hb, fun x hx ↦ hz (A.body.own x hx), hborn, A.body.thr⟩, fun x hx hm ↦ A.body.kept x (fun h ↦ hx (hz h)) hm, fun x hx ↦ A.body.same x fun h ↦ ?_,
-    ⟨⟨rfl, hn, Nat.le_refl _, hT0, Nat.le_refl _⟩, fun w hw ↦ ?_, fun w hw b hb ↦ ?_, fun w hw b hb ↦ ?_⟩, fun _ h ↦ List.mem_singleton.mp h ▸ D0⟩, D1, D2, D3, D4⟩
+    ⟨⟨rfl, hn, Nat.le_refl _, hT0, Nat.le_refl _⟩, fun w hw ↦ ?_, fun w hw b hb ↦ ?_, fun w hw b hb ↦ ?_⟩, ⟨fun _ ↦ bs, ⟨rfl, hn, Nat.le_refl _, hT0, Nat.le_refl _⟩, fun cl' h ↦ ?_, fun _ h _ h' hne ↦ absurd ((List.mem_singleton.mp h).trans (List.mem_singleton.mp h').symm) hne⟩⟩, D1, D2, D3, D4⟩
   · rcases h with h | h | h
     · exact hx (.inr (.inr (hz h)))
     · exact hx (.inr (.inl (hWb h)))
@@ -358,9 +402,13 @@ theorem job_tramp {m : MachineData} (L : SiteLib c S) (hn : 0 < n) (j : SiteJob 
       obtain ⟨rfl, hpos⟩ := mem_lineTok.mp hl
       exact (P.tls w' hw').2.1 hpos
     · rw [(hoth w hw (by omega)).1] at hb; exact absurd hb List.not_mem_nil
+  · obtain rfl := List.mem_singleton.mp h
+    refine ⟨D0, fun b hb ↦ ⟨A.live.mem_iff.mpr (List.mem_append_left _ hb), fun w' hw' hl ↦ hfresh b hb ?_, .inl (hfresh b hb)⟩⟩
+    obtain ⟨rfl, hpos⟩ := mem_lineTok.mp hl
+    exact (P.tls w' hw').2.1 hpos
 
 /-- **At the closure's entry from the site.** -/
-theorem job_inlPre (he : OEntry c) (hK : SiteFit K) (L : SiteLib c S) (hr : ORun c lines bl sp' pf' pv σc st.data) (hk : AtHeadK K k c.dc σc lines n st) (j : SiteJob K c bl st.data n S W J R Bf Wc Q calls)
+theorem job_inlPre (he : OEntry c) (hK : SiteFit K) (L : SiteLib c S) (hr : ORun c lines bl sp' pf' pv σc st.data) (hk : AtHeadK K k c.dc σc lines n st) (j : SiteJobB K c bl st.data n S ids W J R Bf Wc Q calls)
     (h : AtTramp K k c.dc n st.data st1) : InlPre K c bl J st.data S σc lines st1.data := by
   have hI := hk.inv
   have hf := hI.fr
@@ -397,12 +445,12 @@ theorem job_inlPre (he : OEntry c) (hK : SiteFit K) (L : SiteLib c S) (hr : ORun
 
 /-- **The clear of `IN_TASK`** after the one thread did the job itself, to the dispatch's end. `m` is the data at the closure's entry, or where there is no task at the clear. The pool, if there is one, is as at the head. -/
 theorem job_clear (P : SiteKit K) (hp : Placed code k) (he : OEntry c) (hK : SiteFit K) (L : SiteLib c S) (hr : ORun c lines bl sp' pf' pv σc st.data) (hk : AtHeadK K k c.dc σc lines n st)
-    (j : SiteJob K c bl st.data n S W J R Bf Wc Q calls) {dm : MachineData} {s2 : MachineState} (hkp : PubKeep K c.dc K.hslots st.data dm.dmem)
+    (j : SiteJobB K c bl st.data n S ids W J R Bf Wc Q calls) {dm : MachineData} {s2 : MachineState} (hkp : PubKeep K c.dc K.hslots st.data dm.dmem)
     (hpo : ∀ q, 2 ≤ c.X.T → PoolMem c.X.p c.X.wp c.X.T st.data.dmem q → dm.dmem.get? q = st.data.dmem.get? q) {Z : BitVec 64 → Prop} (hZ : ∀ x, Z x → K.Stk c.dc x)
     (hZl : ∀ x, Z x → InRange c.dc.base 16 x ∨ InRange c.dc.lo (c.dc.S - 8) x) (R : InlEff c W Bf Q n Z σc lines dm σ' cs s2.data) {u : Nat} {jt : List (Nat × Nat)} {cu : List Nat} {lv : List Leaf}
     {tr : List (Reg64 × DVal)} {itR : List Reg64} (hitR : itROk K tr itR = true) (hw : run code jt cu u (clrS K itR) = some lv) (hok : clrOk K tr lv = true) (hpc : s2.pc = Host.addrOf (k + u)) (hrsp : rspOf s2.data = c.dc.base + 16#64) (hdf : s2.data.df = false)
     (hregs : ∀ r ∈ tr, reg s2.data r.1 = r.2.eval c.dc st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ JobEnd K k c W Bf Q n σc lines st.data σ' lines cs s) s2 := by
+    Eventually (step1 Host.exe) (fun s ↦ JobEndB K k c W Bf Q n σc lines st.data σ' lines cs s) s2 := by
   have hI := hk.inv
   have hf := hI.fr
   have hdisp := hr.disp
@@ -465,12 +513,13 @@ theorem job_clear (P : SiteKit K) (hp : Placed code k) (he : OEntry c) (hK : Sit
   have hfix2 : ∀ {x}, x ≠ c.X.it → c.X.Shared lines st.data.dmem x → ¬RtMem σc c.X.T lines st.data.dmem x → s3.data.dmem.get? x = dm.dmem.get? x := fun {x} h1 h2 h3 ↦
     (e6 x h1).trans (R.same x fun h ↦ h.elim (fun h ↦ hstkS (hZ _ h) h2) fun h ↦ h.elim (fun h ↦ (hBs h).1 h2) fun h ↦ h3 (hm0 h))
   have hS2 := R.slots
+  obtain ⟨gs, hgs⟩ := R.post
   refine ⟨e1, e4, fun s hs h8 ↦ (hsl2 s hs h8).of_agree fun i hi ↦ e6 _ fun h ↦ hstkS (x := c.l + BitVec.ofNat 64 s.1 + BitVec.ofNat 64 i) (by
       have := hsl8 s (hhs s hs)
       rw [Prove.add_add_ofNat]
       exact hf.frame_stack (o := s.1 + i) (by omega)) (by rw [show c.l + BitVec.ofNat 64 s.1 + BitVec.ofNat 64 i = c.X.it from h]; exact Disp.shared_iff.mpr (.inl hitF)), ⟨e2, e3.trans hdf, hkept, fun x hx ↦ ?_, e7, fun x hx ↦ hm0 (t5 x hx), fun i hi x hx ↦ hm0 (t3 i hi x hx), t7,
       ProverX64V3Clmul.DispKit.tls_of_same t2 e5 e6 fun i hi x hq hx ↦ ?_, hrt, fun x hx _ ↦ L.hole _ _ hrt x hx, fun hT ↦ ?_⟩, t4, fun b hb hn x hx ↦ hm0 (t6 b hb hn x hx), ?_,
-      cs, hS2.tiles, fun cl hcl ↦ ?_⟩
+      cs, gs, hgs.tiles, fun cl hcl ↦ ⟨?_, (hgs.holds cl hcl).2⟩, hgs.apart⟩
   · refine (e6 x fun h ↦ hx (.inl (.inl h))).trans ((R.same x fun h ↦ hx ?_).trans ?_)
     · rcases h with h | h | h
       · refine .inl ?_
@@ -529,12 +578,19 @@ theorem job_clear (P : SiteKit K) (hp : Placed code k) (he : OEntry c) (hK : Sit
     · exact (hBs (j.line w hw x hx)).1 (Disp.shared_iff.mpr (.inl hf))
     · exact hr.fixed_rt ((S2.live w hw b hb).2 x hx) hf
   · have hcO := Tiles.claimOf hS2.tiles cl hcl
-    exact j.post _ _ _ hcO (R.post cl hcl) fun x hx ↦ hit fun hf ↦ (hBs (j.wr _ x hcO hx)).1 (Disp.shared_iff.mpr (.inl hf))
+    refine j.post _ _ _ _ hcO (hgs.holds cl hcl).1 fun x hx ↦ hit fun hf ↦ ?_
+    rcases hx with hx | ⟨b, hb, hx⟩
+    · exact (hBs (j.wr _ x hcO hx)).1 (Disp.shared_iff.mpr (.inl hf))
+    · obtain ⟨b1, -, b3⟩ := (hgs.holds cl hcl).2 b hb
+      refine hr.fixed_rt (hm0 ?_) hf
+      rcases b3 with b3 | ⟨w, hw, b3⟩
+      · exact t6 b b1 b3 x hx
+      · exact .inr (.inr ⟨w, hw, by rw [← (mem_lineTok.mp b3).1]; exact hx⟩)
 
 /-- **The dispatch where the site calls the closure itself**: a stop at a refused allocation, or the dispatch's end. -/
 theorem job_inl (P : SiteKit K) (hp : Placed code k) (he : OEntry c) (hK : SiteFit K) (L : SiteLib c S) (hr : ORun c lines bl sp' pf' pv σc st.data) (hk : AtHeadK K k c.dc σc lines n st)
-    (j : SiteJob K c bl st.data n S W J R Bf Wc Q calls) (h : AtInl K k c.dc P.D.rs st.data st1) :
-    Eventually (step1 Host.exe) (fun s ↦ ClaimNull calls s ∨ ∃ σ' lines' cs, JobEnd K k c W Bf Q n σc lines st.data σ' lines' cs s) st1 := by
+    (j : SiteJobB K c bl st.data n S ids W J R Bf Wc Q calls) (h : AtInl K k c.dc P.D.rs st.data st1) :
+    Eventually (step1 Host.exe) (fun s ↦ ClaimNull calls s ∨ ∃ σ' lines' cs, JobEndB K k c W Bf Q n σc lines st.data σ' lines' cs s) st1 := by
   have hI := hk.inv
   have hf := hI.fr
   have hdisp := hr.disp
@@ -577,10 +633,17 @@ theorem job_inl (P : SiteKit K) (hp : Placed code k) (he : OEntry c) (hK : SiteF
     (R.pc.trans ht.retA) (by rw [R.rsp, show rspOf dm = _ from ht.rsp, BitVec.add_assoc]; rfl) R.df fun r hr ↦ (R.regs r.1 (List.all_eq_true.mp okSv r hr)).trans (htr r hr)).mono fun _ h ↦ .inr ⟨_, _, _, h⟩
 
 /-- **The dispatch**, from its head by either path: a stop at a refused allocation of a claim, or the dispatch's end. -/
-theorem job_run (P : SiteKit K) (hp : Placed code k) (he : OEntry c) (hK : SiteFit K) (L : SiteLib c S) (hr : ORun c lines bl sp' pf' pv σc st.data) (hk : AtHeadK K k c.dc σc lines n st)
+theorem job_runB (P : SiteKit K) (hp : Placed code k) (he : OEntry c) (hK : SiteFit K) (L : SiteLib c S) (hr : ORun c lines bl sp' pf' pv σc st.data) (hk : AtHeadK K k c.dc σc lines n st)
+    (j : SiteJobB K c bl st.data n S ids W J R Bf Wc Q calls) :
+    Eventually (step1 Host.exe) (fun s ↦ ClaimNull calls s ∨ ∃ σ' lines' cs, JobEndB K k c W Bf Q n σc lines st.data σ' lines' cs s) st :=
+  (head_ends P.D.H hp hk).bind fun _ h1 ↦ h1.elim (fun h ↦ job_inl P hp he hK L hr hk j h.1) fun h ↦ job_pool P hp he hK L hr hk j h
+
+/-- **The dispatch** of claims that keep blocks in their workers' slots only. -/
+theorem job_run {Q : Claim → DataMem → Prop} (P : SiteKit K) (hp : Placed code k) (he : OEntry c) (hK : SiteFit K) (L : SiteLib c S) (hr : ORun c lines bl sp' pf' pv σc st.data) (hk : AtHeadK K k c.dc σc lines n st)
     (j : SiteJob K c bl st.data n S W J R Bf Wc Q calls) :
     Eventually (step1 Host.exe) (fun s ↦ ClaimNull calls s ∨ ∃ σ' lines' cs, JobEnd K k c W Bf Q n σc lines st.data σ' lines' cs s) st :=
-  (head_ends P.D.H hp hk).bind fun _ h1 ↦ h1.elim (fun h ↦ job_inl P hp he hK L hr hk j h.1) fun h ↦ job_pool P hp he hK L hr hk j h
+  (job_runB P hp he hK L hr hk (Q := fun cl _ ↦ Q cl) ⟨j.lt, j.pos, j.use, fun cl _ d d' h h1 h2 ↦ j.post cl d d' h h1 fun q hq ↦ h2 q (.inl hq), j.run, j.reads, j.src, j.line, j.wr, j.out, j.calls⟩).mono fun _ h ↦ h.imp_right
+    fun ⟨σ', lines', cs, E⟩ ↦ ⟨σ', lines', cs, E.pc, E.regs, E.words, E.site, E.keep, E.born, E.slots, by obtain ⟨cs', gs, h⟩ := E.post; exact ⟨cs', h.tiles, fun cl hcl ↦ (h.holds cl hcl).1⟩⟩
 
 /-! ## The run after the dispatch -/
 
@@ -599,7 +662,7 @@ theorem apart_mem2 {l : List Region} (h : l.Pairwise fun a b ↦ Apart a.1 a.2 b
   · exact (hp j i hj hi hij).symm
 
 /-- **The run goes on after the dispatch**, and holds the slots' blocks too. The blocks of one slot have positive sizes, no two of them the same. -/
-theorem JobEnd.run (he : OEntry c) (hK : SiteFit K) (hf : ImgFree c) (hr : ORun c lines bl sp' pf' pv σc d0) (hrsp : rspOf d0 = c.l + 16#64) (hdf : d0.df = false) (hBf : ∀ q, Bf q → Ours c bl q)
+theorem JobEnd.run {Q : Claim → DataMem → Prop} (he : OEntry c) (hK : SiteFit K) (hf : ImgFree c) (hr : ORun c lines bl sp' pf' pv σc d0) (hrsp : rspOf d0 = c.l + 16#64) (hdf : d0.df = false) (hBf : ∀ q, Bf q → Ours c bl q)
     (hsz : ∀ w < c.X.T, (∀ b ∈ W.H w st1.data.dmem, 0 < b.2) ∧ List.Pairwise (fun a b ↦ a.2 ≠ b.2) (W.H w st1.data.dmem)) (E : JobEnd K k c W Bf Q n σc lines d0 σ' lines' cs st1) :
     ORun c lines' (slotsB W c.X.T st1.data.dmem ++ bl) sp' pf' pv σ' st1.data ∧
       LSt c.dc 16 (KeepBut c σc d0.dmem (LineB c lines) fun q ↦ c.X.W lines d0.dmem q ∨ Bf q) (siteDr K) d0 σ' st1.data := by
@@ -633,5 +696,6 @@ end
 
 end ProverX64V3Clmul.KeccakGkr.OpenFn
 
+#guard_axioms ProverX64V3Clmul.KeccakGkr.OpenFn.job_runB
 #guard_axioms ProverX64V3Clmul.KeccakGkr.OpenFn.job_run
 #guard_axioms ProverX64V3Clmul.KeccakGkr.OpenFn.JobEnd.run
