@@ -110,4 +110,77 @@ theorem freePost_of_lib
   · exact .inl (scratch_mono hSb hSr h)
   · exact .inr (.inl ((hblk q).1 h))
 
+/-- **A real `realloc`, stripped, is a `realloc` at the counter runtime.** From the thread model's answer of a call of
+`realloc(p, n)` (`LibCallAt`'s return, writing the old block or the `errno` word, releasing nothing; on a failure the
+old block unchanged, on a success a handed block holding the old block's first bytes), the old block being `(p, n0)`
+of `gs i` (`hblk`), the `errno` word among the other library's bytes, the stack none of the library's, the new block's
+size and place those of a live block (`hsz`), and the strip's premises (`realloc_strip`). -/
+theorem realloc_of_lib {n0 : Nat} {why : Prop}
+    (hret : SameOutside m.dmem m'.dmem (fun q ↦ libWr rt (fun m q ↦ oldBlk B g m q ∨ InRange (tb + off) 4 q) m q ∨
+        C.own g q ∨ C.own g' q) ∧ SavedOff (fun q ↦ C.own g' q ∨ False) m m' ∧ HoleKept m m')
+    (hblk : ∀ q, oldBlk B g m q ↔ InRange (reg m .rdi) n0 q) (herr : ∀ q, InRange (tb + off) 4 q → O q)
+    (hfail : reg m' .rax = 0 → why ∧ ∀ i < n0, m'.dmem.get? (reg m .rdi + BitVec.ofNat 64 i) =
+      m.dmem.get? (reg m .rdi + BitVec.ofNat 64 i))
+    (hpost : reg m' .rax ≠ 0 → X64.Handed C B (InRange (reg m .rdi) n0) g g' m' (reg m' .rax) (reg m .rsi).toNat ∧
+      MallocAligned (reg m .rsi).toNat (reg m' .rax) ∧
+      BytesAt m'.dmem (reg m' .rax) (bytesOf m.dmem (reg m .rdi) (min n0 (reg m .rsi).toNat)))
+    (hSb : rt.budget ≤ S) (hSr : S ≤ (rspOf m).toNat) (hstk : ∀ q, scratchRet m S q → ¬ C.own g q)
+    (hold : ∀ j < (reg m .rsi).toNat, InRange (reg m .rdi) n0 (reg m' .rax + BitVec.ofNat 64 j) →
+      ¬ scratchRet m S (reg m' .rax + BitVec.ofNat 64 j))
+    (hsz : 0 < (reg m .rsi).toNat ∧ (reg m .rsi).toNat < 2 ^ 61 ∧ (reg m' .rax).toNat + (reg m .rsi).toNat < 2 ^ 64)
+    (hhole : HoleUnmapped m.dmem) (hOh : ∀ q, O q → ¬ InHole q)
+    (hOlow : ∀ q, O q → 2 ^ 56 ≤ q.toNat ∧ q.toNat < 2 ^ 64 - 2 ^ 56)
+    (hlow : ∀ q, (m'.dmem.get? q).isSome → ¬ (2 ^ 56 ≤ q.toNat ∧ q.toNat < 2 ^ 64 - 2 ^ 56))
+    (hs : Strip (C.own g) W O m.dmem a) (hs' : Strip (C.own g') W' O m'.dmem a')
+    (hWW : ∀ q, W' q → W q ∨ (reg m' .rax ≠ 0 ∧ InRange (reg m .rdi) n0 q))
+    (hnW : reg m' .rax ≠ 0 → ∀ j < (reg m .rsi).toNat, ¬ W' (reg m' .rax + BitVec.ofNat 64 j))
+    (hno : ∀ q, ¬ O q → (a.get? q).isSome → ¬ (reg m' .rax ≠ 0 ∧ InRange (reg m .rdi) n0 q) → ¬ C.own g' q)
+    (hown : ∀ j, (gs j).own = O)
+    (hpre : RtPre (rtC Bb L cur τ gs M hτ) S (gs i) { m with dmem := a } ∧ (reg m .rdi, n0) ∈ (gs i).live)
+    (hlive0 : reg m' .rax = 0 → (gs (i + 1)).live = (gs i).live)
+    (hlive : reg m' .rax ≠ 0 → (gs (i + 1)).live =
+      (reg m' .rax, (reg m .rsi).toNat) :: (gs i).live.erase (reg m .rdi, n0))
+    (hth : SameThreads (gs i) (gs (i + 1))) (hinv : (rtC Bb L cur τ gs M hτ).Inv (gs (i + 1)) a') :
+    (∃ σ', ((reg m' .rax = 0 ∧ RtPost (rtC Bb L cur τ gs M hτ) S (gs i) σ' (fun _ ↦ False) { m with dmem := a }
+        { m' with dmem := a' } ∧ σ'.live = (gs i).live ∧ why) ∨
+      (reg m' .rax ≠ 0 ∧ RtPostRel (rtC Bb L cur τ gs M hτ) S (gs i) σ' (InRange (reg m .rdi) n0)
+          (InRange (reg m .rdi) n0) { m with dmem := a } { m' with dmem := a' } ∧
+        Handed S (gs i) σ' (InRange (reg m .rdi) n0) { m with dmem := a } { m' with dmem := a' } (reg m' .rax)
+          (reg m .rsi).toNat ∧
+        MallocAligned (reg m .rsi).toNat (reg m' .rax) ∧
+        BytesAt a' (reg m' .rax) (bytesOf a (reg m .rdi) (min n0 (reg m .rsi).toNat)) ∧
+        σ'.live = (reg m' .rax, (reg m .rsi).toNat) :: (gs i).live.erase (reg m .rdi, n0))) ∧
+      HoleKept { m with dmem := a } { m' with dmem := a' }) := by
+  have hwr : ∀ q, libWr rt (fun m q ↦ oldBlk B g m q ∨ InRange (tb + off) 4 q) m q →
+      scratch m S q ∨ InRange (reg m .rdi) n0 q ∨ O q := fun q h ↦ by
+    rcases h with h | h | h
+    · exact .inl (scratch_mono hSb hSr h)
+    · exact .inr (.inl ((hblk q).1 h))
+    · exact .inr (.inr (herr q h))
+  refine realloc_strip (Wr := fun q ↦ libWr rt (fun m q ↦ oldBlk B g m q ∨ InRange (tb + off) 4 q) m q ∧
+      (reg m' .rax = 0 → ¬ InRange (reg m .rdi) n0 q)) (fun h0 ↦ ⟨⟨hret.2.1.1, fun q hq ↦ hret.2.1.2 q fun h ↦ hq
+        (h.elim (.inr ∘ .inl) False.elim), fun q hq ↦ ?_⟩, fun q h ↦ (hwr q h.1).elim .inl fun h' ↦ h'.elim
+          (fun h'' ↦ (h.2 h0 h'').elim) .inr⟩)
+    (fun _ ↦ ⟨⟨hret.2.1.1, fun q hq ↦ hret.2.1.2 q fun h ↦ hq (h.elim (.inr ∘ .inl) False.elim), fun q hq ↦
+        hret.1 q fun h ↦ hq (h.elim (fun h ↦ .inl ⟨h, fun h0' ↦ absurd h0' ‹_›⟩) fun h ↦ .inr (h.elim .inl (.inr ∘ .inl)))⟩,
+      fun q h ↦ hwr q h.1⟩)
+    hret.2.2 ?_ hsz hhole hOh hOlow hlow hs hs' hWW hnW hno hown hpre hlive0 hlive hth hinv
+  · -- On a failure the old block is as it was; elsewhere memory is kept off the writes and the library's.
+    by_cases hb : InRange (reg m .rdi) n0 q
+    · obtain ⟨i', hi', rfl⟩ : ∃ i' < n0, q = reg m .rdi + BitVec.ofNat 64 i' :=
+        ⟨(q - reg m .rdi).toNat, hb, by
+          rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]⟩
+      exact (hfail h0).2 i' hi'
+    · exact hret.1 q fun h ↦ hq (h.elim (fun h ↦ .inl ⟨h, fun _ ↦ hb⟩) fun h ↦ .inr (h.elim .inl (.inr ∘ .inl)))
+  · by_cases h0 : reg m' .rax = 0
+    · exact .inl ⟨h0, (hfail h0).1⟩
+    · obtain ⟨⟨-, -, hb, hm, hw⟩, hal, hby⟩ := hpost h0
+      refine .inr ⟨h0, hm, hw, fun j hj ↦ ⟨?_, (hb j hj).2, ?_⟩, hal, hby⟩
+      · rcases (hb j hj).1 with h | h
+        · exact .inl h
+        · exact .inr (.inr h)
+      · rcases (hb j hj).1 with h | h
+        · exact fun hsc ↦ hstk _ hsc h
+        · exact hold j hj h
+
 end ProverAsm.Threads.AltLib

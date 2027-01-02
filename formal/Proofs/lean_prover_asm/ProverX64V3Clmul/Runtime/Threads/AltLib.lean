@@ -668,6 +668,162 @@ theorem freePost_strip {B L n : Nat} {cur τ : BitVec 64} {gs : Nat → RtState}
       intro l hl k hk' hin
       exact hgot.2.1 _ hb.1 l hl k hk' hin
 
+
+omit [Kraken.Labels] in
+/-- Two runs of bytes that share no byte, neither wrapping around, are apart. -/
+theorem apart_of_disjoint {p b : BitVec 64} {n k : Nat} (h : ∀ j < n, ¬ InRange b k (p + BitVec.ofNat 64 j))
+    (hpn : NoWrap p n) (hbk : NoWrap b k) (hk : 0 < k) (hn : 0 < n) : Apart p n b k := by
+  unfold NoWrap at hpn hbk
+  unfold Apart
+  refine Classical.byContradiction fun hne ↦ ?_
+  have := p.isLt
+  have := b.isLt
+  by_cases hle : p.toNat ≤ b.toNat
+  · have hj : b.toNat - p.toNat < n := by omega
+    have he : p + BitVec.ofNat 64 (b.toNat - p.toNat) = b + BitVec.ofNat 64 0 := by
+      apply BitVec.eq_of_toNat_eq
+      rw [BitVec.toNat_add, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+      rw [Nat.mod_eq_of_lt (a := b.toNat - p.toNat) (by omega), Nat.zero_mod, Nat.add_zero,
+        Nat.mod_eq_of_lt (a := b.toNat) (by omega), show p.toNat + (b.toNat - p.toNat) = b.toNat by omega,
+        Nat.mod_eq_of_lt (by omega)]
+    exact h _ hj (by rw [he]; exact inRange_add hk)
+  · have hj : p.toNat - b.toNat < k := by omega
+    have he : p + BitVec.ofNat 64 0 = b + BitVec.ofNat 64 (p.toNat - b.toNat) := by
+      apply BitVec.eq_of_toNat_eq
+      rw [BitVec.toNat_add, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+      rw [Nat.mod_eq_of_lt (a := p.toNat - b.toNat) (by omega), Nat.zero_mod, Nat.add_zero,
+        Nat.mod_eq_of_lt (a := p.toNat) (by omega), show b.toNat + (p.toNat - b.toNat) = p.toNat by omega,
+        Nat.mod_eq_of_lt (by omega)]
+    exact h 0 hn (by rw [he]; exact inRange_add hj)
+
+/-- **A real `realloc`, stripped, is a `realloc` of the counter runtime at the call's state**, for the live block
+`(p, n0)` that `gs i` names and the size `n` (RSI). On a failure the real call returned releasing nothing and writing
+its stack or the other library's bytes (`hR0`, the old block unchanged); on a success it returned releasing the old
+block and writing its stack, the old block or the other library's bytes (`hR1`), and its block `(q, n)` was the
+library's, unmapped or the old block, is mapped after the call, none of the library's and off the call's stack, holds
+the old block's first bytes, and has a live block's size and place (`hsz`). The memories are stripped with `O` in the
+non-canonical range and off the hole; the library gains none of the stripped bytes off the old block; the next state
+keeps the blocks on a failure, replaces the old block by the new one on a success. -/
+theorem realloc_strip {B L n0 : Nat} {cur τ : BitVec 64} {gs : Nat → RtState} {M : Nat} {hτ} {i : Nat} {why : Prop}
+    (hR0 : reg m' .rax = 0 → RealRet own own' Wr (fun _ ↦ False) m m' ∧ ∀ q, Wr q → scratch m S q ∨ O q)
+    (hR1 : reg m' .rax ≠ 0 → RealRet own own' Wr (InRange (reg m .rdi) n0) m m' ∧
+      ∀ q, Wr q → scratch m S q ∨ InRange (reg m .rdi) n0 q ∨ O q)
+    (hk : HoleKept m m')
+    (hc : (reg m' .rax = 0 ∧ why) ∨ (reg m' .rax ≠ 0 ∧ Mapped m'.dmem (reg m' .rax) (reg m .rsi).toNat ∧
+      NoWrap (reg m' .rax) (reg m .rsi).toNat ∧
+      (∀ j < (reg m .rsi).toNat, (own (reg m' .rax + BitVec.ofNat 64 j) ∨
+          (m.dmem.get? (reg m' .rax + BitVec.ofNat 64 j)).isNone ∨
+          InRange (reg m .rdi) n0 (reg m' .rax + BitVec.ofNat 64 j)) ∧
+        ¬ own' (reg m' .rax + BitVec.ofNat 64 j) ∧ ¬ scratchRet m S (reg m' .rax + BitVec.ofNat 64 j)) ∧
+      MallocAligned (reg m .rsi).toNat (reg m' .rax) ∧
+      BytesAt m'.dmem (reg m' .rax) (bytesOf m.dmem (reg m .rdi) (min n0 (reg m .rsi).toNat))))
+    (hsz : 0 < (reg m .rsi).toNat ∧ (reg m .rsi).toNat < 2 ^ 61 ∧ (reg m' .rax).toNat + (reg m .rsi).toNat < 2 ^ 64)
+    (hhole : HoleUnmapped m.dmem) (hOh : ∀ q, O q → ¬ InHole q)
+    (hOlow : ∀ q, O q → 2 ^ 56 ≤ q.toNat ∧ q.toNat < 2 ^ 64 - 2 ^ 56)
+    (hlow : ∀ q, (m'.dmem.get? q).isSome → ¬ (2 ^ 56 ≤ q.toNat ∧ q.toNat < 2 ^ 64 - 2 ^ 56))
+    (hs : Strip own W O m.dmem a) (hs' : Strip own' W' O m'.dmem a')
+    (hWW : ∀ q, W' q → W q ∨ (reg m' .rax ≠ 0 ∧ InRange (reg m .rdi) n0 q))
+    (hnW : reg m' .rax ≠ 0 → ∀ j < (reg m .rsi).toNat, ¬ W' (reg m' .rax + BitVec.ofNat 64 j))
+    (hno : ∀ q, ¬ O q → (a.get? q).isSome → ¬ (reg m' .rax ≠ 0 ∧ InRange (reg m .rdi) n0 q) → ¬ own' q)
+    (hown : ∀ j, (gs j).own = O)
+    (hpre : RtPre (rtC B L cur τ gs M hτ) S (gs i) { m with dmem := a } ∧ (reg m .rdi, n0) ∈ (gs i).live)
+    (hlive0 : reg m' .rax = 0 → (gs (i + 1)).live = (gs i).live)
+    (hlive : reg m' .rax ≠ 0 → (gs (i + 1)).live = (reg m' .rax, (reg m .rsi).toNat) :: (gs i).live.erase (reg m .rdi, n0))
+    (hth : SameThreads (gs i) (gs (i + 1))) (hinv : (rtC B L cur τ gs M hτ).Inv (gs (i + 1)) a') :
+    (∃ σ', ((reg m' .rax = 0 ∧ RtPost (rtC B L cur τ gs M hτ) S (gs i) σ' (fun _ ↦ False) { m with dmem := a }
+        { m' with dmem := a' } ∧ σ'.live = (gs i).live ∧ why) ∨
+      (reg m' .rax ≠ 0 ∧ RtPostRel (rtC B L cur τ gs M hτ) S (gs i) σ' (InRange (reg m .rdi) n0)
+          (InRange (reg m .rdi) n0) { m with dmem := a } { m' with dmem := a' } ∧
+        Handed S (gs i) σ' (InRange (reg m .rdi) n0) { m with dmem := a } { m' with dmem := a' } (reg m' .rax)
+          (reg m .rsi).toNat ∧
+        MallocAligned (reg m .rsi).toNat (reg m' .rax) ∧
+        BytesAt a' (reg m' .rax) (bytesOf a (reg m .rdi) (min n0 (reg m .rsi).toNat)) ∧
+        σ'.live = (reg m' .rax, (reg m .rsi).toNat) :: (gs i).live.erase (reg m .rdi, n0))) ∧
+      HoleKept { m with dmem := a } { m' with dmem := a' }) := by
+  obtain ⟨⟨-, -, hla, -, hgot, hgs⟩, hold⟩ := hpre
+  have hhk := holeKept_strip (a := a) hk hhole hOh hs'
+  refine ⟨gs (i + 1), ?_, hhk⟩
+  rcases hc with ⟨h0, hwhy⟩ | ⟨h0, hHm, hHw, hHb, hal, hby⟩
+  · obtain ⟨hR, hWr⟩ := hR0 h0
+    refine .inl ⟨h0, ?_, hlive0 h0, hwhy⟩
+    exact rtPostRel_strip hR (fun q h ↦ (hWr q h).imp_right .inr) hs hs'
+      (fun q h ↦ (hWW q h).imp_right fun h' ↦ h'.1 h0) (fun q h1 h2 _ ↦ hno q h1 h2 fun h ↦ h.1 h0) hown hla hgot hgs
+      (by rw [hlive0 h0]; exact List.Sublist.refl _) (fun _ _ _ _ h ↦ h) (fun _ _ _ _ h ↦ h) hth hinv
+  obtain ⟨hR, hWr⟩ := hR1 h0
+  have hWW' : ∀ q, W' q → W q ∨ InRange (reg m .rdi) n0 q := fun q h ↦ (hWW q h).imp_right (·.2)
+  have hno' : ∀ q, ¬ O q → (a.get? q).isSome → ¬ InRange (reg m .rdi) n0 q → ¬ own' q :=
+    fun q h1 h2 h3 ↦ hno q h1 h2 fun h ↦ h3 h.2
+  generalize hpd : reg m .rdi = p at *
+  generalize hqd : reg m' .rax = q at *
+  generalize hnd : (reg m .rsi).toNat = n at *
+  obtain ⟨hlo0, hld, hlm⟩ := hla
+  obtain ⟨hpm, hpw, -, -, hp0, -⟩ := hlm _ hold
+  have hlo : ∀ j < n, ¬ O (q + BitVec.ofNat 64 j) := fun j hj hO ↦ hlow _ (hHm j hj) (hOlow _ hO)
+  -- The new block after the call: the real bytes.
+  have hnewv : ∀ j < n, a'.get? (q + BitVec.ofNat 64 j) = m'.dmem.get? (q + BitVec.ofNat 64 j) := fun j hj ↦
+    (hs' _ (hlo j hj)).2 (fun h ↦ h.elim (hHb j hj).2.1 (hnW h0 j hj))
+  have hnew : ∀ j < n, (a'.get? (q + BitVec.ofNat 64 j)).isSome := fun j hj ↦ by rw [hnewv j hj]; exact hHm j hj
+  -- Before it: unmapped in the stripped memory, or a byte of the old block.
+  have hunm : ∀ j < n, a.get? (q + BitVec.ofNat 64 j) = none ∨ InRange p n0 (q + BitVec.ofNat 64 j) :=
+    fun j hj ↦ by
+      rcases (hHb j hj).1 with h | h | h
+      · exact .inl ((hs _ (hlo j hj)).1 (.inl h))
+      · by_cases hw : own (q + BitVec.ofNat 64 j) ∨ W (q + BitVec.ofNat 64 j)
+        · exact .inl ((hs _ (hlo j hj)).1 hw)
+        · rw [(hs _ (hlo j hj)).2 hw]
+          exact .inl (by cases e : m.dmem.get? (q + BitVec.ofNat 64 j) <;> simp_all)
+      · exact .inr h
+  -- The blocks kept: those of `gs i` but the old one, in place after the call.
+  have hkeep := liveApart_strip (σn := { gs i with live := (gs i).live.erase (p, n0) }) hR hs hs' hWW' hno' (hown i)
+    (hown i) ⟨hlo0, hld, hlm⟩ List.erase_sublist fun b hb k hk' ↦
+      not_inRange_of_apart (pairwise_erase hld hold hb) hpw (hlm b (List.mem_of_mem_erase hb)).2.1 (inRange_add hk')
+  obtain ⟨hko, hkd, hkm⟩ := hkeep
+  -- The new block is apart from each kept block: its bytes are unmapped before the call or the old block's.
+  have hapart : ∀ b ∈ (gs i).live.erase (p, n0), Apart q n b.1 b.2 := fun b hb ↦ by
+    obtain ⟨hbm, hbw, -, -, hbpos, -⟩ := hlm b (List.mem_of_mem_erase hb)
+    refine apart_of_disjoint (fun j hj hin ↦ ?_) hHw hbw hbpos hsz.1
+    obtain ⟨k, hk', he⟩ : ∃ k < b.2, q + BitVec.ofNat 64 j = b.1 + BitVec.ofNat 64 k :=
+      ⟨(q + BitVec.ofNat 64 j - b.1).toNat, hin, by
+        rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm b.1, BitVec.sub_add_cancel]⟩
+    rcases hunm j hj with h | h
+    · have := hbm k hk'; rw [← he, h] at this; cases this
+    · exact not_inRange_of_apart (pairwise_erase hld hold hb) hpw hbw hin h
+  have hla' : LiveApart (gs (i + 1)) a' := by
+    rw [LiveApart, LiveDisjoint, LiveMapped, hlive h0, hown (i + 1)]
+    refine ⟨?_, List.pairwise_cons.mpr ⟨hapart, hkd⟩, ?_⟩
+    · intro b hb j hj
+      rcases List.mem_cons.mp hb with rfl | hb
+      · exact hlo j hj
+      · have := hko b hb j hj; rwa [hown i] at this
+    · intro b hb
+      rcases List.mem_cons.mp hb with rfl | hb
+      · exact ⟨hnew, hHw, h0, hsz.2.1, hsz.1, hsz.2.2⟩
+      · exact hkm b hb
+  -- The new block is off the slots: mapped before the call it would be the old block's, which is off them.
+  have hgnew : GotApart q n := fun l hl k hk' hin ↦ by
+    obtain ⟨j, hj, he⟩ : ∃ j < n, gotAddr l + BitVec.ofNat 64 k = q + BitVec.ofNat 64 j :=
+      ⟨(gotAddr l + BitVec.ofNat 64 k - q).toNat, hin, by
+        rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm q, BitVec.sub_add_cancel]⟩
+    rcases hunm j hj with h | h
+    · have := (hgot.1 l hl).1.1 k hk'; rw [he, h] at this; cases this
+    · exact hgot.2.1 _ hold l hl k hk' (by rw [he]; exact h)
+  refine .inr ⟨h0, rtPostRel_strip' hR hWr hs hs' hWW' hno' hown ⟨hgot.1, hgot.2.1, hgot.2.2⟩ hgs hla'
+    (fun b hb ↦ ?_) (fun l hl k hk' ↦ hgot.2.1 _ hold l hl k hk') hth hinv,
+    ⟨hnew, hHw, fun j hj ↦ ⟨(hunm j hj).elim (fun h ↦ .inr (.inl (by rw [h]; rfl))) fun h ↦ .inr (.inr h),
+      fun hO ↦ hlo j hj (by rwa [hown] at hO), (hHb j hj).2.2⟩⟩, hal, fun j hj ↦ ?_, hlive h0⟩
+  · rw [hlive h0] at hb
+    rcases List.mem_cons.mp hb with rfl | hb
+    · exact hgnew
+    · exact hgot.2.1 b (List.mem_of_mem_erase hb)
+  · -- The old block's first bytes: the real ones, as the old block is mapped in the stripped memory.
+    have hjm : j < min n0 n := by simpa [bytesOf] using hj
+    have hlen : j < n := Nat.lt_of_lt_of_le hjm (Nat.min_le_right _ _)
+    have hj0 : j < n0 := Nat.lt_of_lt_of_le hjm (Nat.min_le_left _ _)
+    rw [hnewv j hlen, hby j (by simpa [bytesOf] using hj)]
+    have hpa : (a.get? (p + BitVec.ofNat 64 j)).isSome := hpm j hj0
+    simp only [bytesOf, List.getElem_map, List.getElem_range]
+    rw [(hs.real (fun hO ↦ hlo0 _ hold j hj0 (by rw [hown]; exact hO)) hpa).2]
+
 end Counter
 
 end ProverAsm.Threads.AltLib
