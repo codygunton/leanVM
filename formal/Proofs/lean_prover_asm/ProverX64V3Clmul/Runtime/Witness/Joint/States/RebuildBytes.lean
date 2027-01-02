@@ -55,6 +55,7 @@ structure RVals (W : Witness) (z : List E × E) (ps : ProverState) (sp : Sponge)
   out : ∃ zs, o = outputAt zs (lateV W z ps sp s xi chi).evals
   good : Good sp4
   len : (ps.proof ++ bytes).length ≤ 0x100000
+  short : (ps.proof ++ bytes).length ≤ 0x80000
 
 theorem rvals_exist : ∃ W z ps sp q s xi chi r o sp4 bytes, RVals W z ps sp q s xi chi r o sp4 bytes := by
   obtain ⟨W, z, ps, sp, q, s, xi, sp1, b1, V⟩ := tvals_exist
@@ -63,7 +64,10 @@ theorem rvals_exist : ∃ W z ps sp q s xi chi r o sp4 bytes, RVals W z ps sp q 
   obtain ⟨chi, sp2, b2, h1, h2, h3, h4⟩ := table_run (a := argsE W ps sp) (xi := xi) h rfl hc V.point V.good
   obtain ⟨r, zs, sp4, -, hr⟩ := draws_exist (lateV W z ps sp s xi chi).evals sp2
   have B : BusValues W (argsE W ps sp) s := ⟨⟨_, _, _, h.witness⟩, rfl, hc, (colsP_ok h).1.trans (places_len h).symm, V.point.trans (depth_eq h).symm, h.bounded⟩
-  refine ⟨W, z, ps, sp, q, s, xi, chi, r, _, sp4, b1 ++ (b2 ++ []), V.base, V.point, h3, ⟨sp2, ⟨V.base.start, V.base.holds, ⟨rfl, hc⟩, ?_, ?_⟩, hr⟩, ⟨zs, rfl⟩, good_run _ h4 hr, ?_⟩
+  have hs : (ps.proof ++ (b1 ++ (b2 ++ []))).length ≤ 0x80000 := by
+    rw [List.length_append, List.length_append, V.base.proof, V.len, List.append_nil, h2]
+    decide +kernel
+  refine ⟨W, z, ps, sp, q, s, xi, chi, r, _, sp4, b1 ++ (b2 ++ []), V.base, V.point, h3, ⟨sp2, ⟨V.base.start, V.base.holds, ⟨rfl, hc⟩, ?_, ?_⟩, hr⟩, ⟨zs, rfl⟩, good_run _ h4 hr, hs.trans (by decide), hs⟩
   · have e := callArgs_inputs B xi (⟨0, 0, [], [], [], L1⟩ : LiveBlocks) gP (psT sp1 (ps.proof ++ b1))
     have e1 : (callArgs (argsE W ps sp) s xi ⟨0, 0, [], [], [], L1⟩ gP (psT sp1 (ps.proof ++ b1))).ts = tablesOf (argsE W ps sp) s xi := List.map_congr_left fun t _ ↦ call_tab _ t
     rw [e1] at e
@@ -71,8 +75,6 @@ theorem rvals_exist : ∃ W z ps sp q s xi chi r o sp4 bytes, RVals W z ps sp q 
   · show transcriptRun ((tableStart W.layout (argsE W ps sp).colsA).bind _) sp = _
     rw [hc, ProverAsm.Contract.Bus.transcriptRun_bind, V.run, Option.bind_some, ProverAsm.Contract.Bus.transcriptRun_bind, h1]
     rfl
-  · rw [List.length_append, List.length_append, V.base.proof, V.len, List.append_nil, h2]
-    decide +kernel
 
 /-- The opening's claims, as points on the stack. -/
 def openP (W : Witness) (z : List E × E) (ps : ProverState) (sp : Sponge) (s : BusState) (xi : E) (chi : List E) (r : E) : List StackPoint := (openingClaims sInput (lateV W z ps sp s xi chi) r).map (pointOf W.layout.stackLog)
