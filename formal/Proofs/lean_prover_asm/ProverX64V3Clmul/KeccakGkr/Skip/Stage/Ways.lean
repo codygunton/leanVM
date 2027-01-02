@@ -148,24 +148,24 @@ theorem packsK_store {k : ℕ} (hk : k < 19) : ∀ w ∈ packsK k, carryB (wrS (
 /-! ## The bodies -/
 
 section
-variable [Host] {V : ℕ → BitVec 64} {k0 : ℕ}
+variable [Host] {C : Conf} {V : ℕ → BitVec 64} {k0 : ℕ}
 
 /-- **The 20 bodies of slice group `(r, zs)`**, from the first one's loads. -/
 theorem bodies_ok (hp : Placed code k0) (hc : BodiesOk) {r zs : ℕ} (hr : r < 5) (hzs : zs < 16) {block : ℕ → BitVec 64} (hV : PacksV V block r zs) {W : List Write} (hW : ∀ w ∈ W, Carried w)
     {st1 : MachineState} (hpc : st1.pc = Host.addrOf (k0 + 402)) (hB : BlockAt V block st1.data) (hA : AtCut slay ⟨(bodyT r zs 0 0 (embPos r zs 0)).regs ++ [], bodyW r zs 0 ++ W, []⟩ V st1.data)
-    (hvec : ∀ q ∈ embedT.vregs, VecOk (slay.env st1.data (bodyV V (words block (embPos r zs 0)))) q.2 (st1.data.zmms.get512 q.1)) :
-    ∀ k < 20, Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k0 + 575) ∧
+    (hvec : ∀ q ∈ embedT.vregs, VecOk (slay.env st1.data (bodyV V (words block (embPos r zs 0)))) q.2 (st1.data.zmms.get512 q.1)) (hC : RgIn C.Rd C.Wr slay V st1.data) :
+    ∀ k < 20, Eventually C.tr (fun st' ↦ st'.pc = Host.addrOf (k0 + 575) ∧
       AtCut slay ⟨(bodyT r zs (k / 4) (k % 4 + 1) (embPos r zs k)).regs, bodyW r zs (k / 4) ++ (packsK k ++ W), []⟩ V st'.data ∧ Keeps slay V st1.data st'.data) st1 := by
   intro k
   induction k with
   | zero =>
     intro _
     exact fill_ok hp (by decide) (by decide) hc.embed (hc.store 0 (by decide) 0 (by decide)) (fun w hw ↦ ⟨(hW w hw).1, (hW w hw).store (by decide) (by decide)⟩)
-      (fun q hq ↦ hV 0 (by decide) 0 (by decide) q hq) hpc hA hvec
+      (fun q hq ↦ hV 0 (by decide) 0 (by decide) q hq) hpc hA hvec hC
   | succ k ih =>
     intro hk
-    refine (ih (by omega)).bind fun st2 ⟨hpc2, hA2, hK2⟩ ↦ ?_
-    refine (body_ok hp hr hzs (by omega) (hc.next r hr zs hzs k (by omega)) hc.embed (hc.store _ (by omega) _ (by omega)) (W := packsK k ++ W) (fun w hw ↦ ?_) (fun q hq ↦ ?_) hpc2 (hB.keep hK2) hA2).mono
+    refine (ih (by omega)).bindR fun st2 ⟨hpc2, hA2, hK2⟩ ↦ ?_
+    refine (body_ok hp hr hzs (by omega) (hc.next r hr zs hzs k (by omega)) hc.embed (hc.store _ (by omega) _ (by omega)) (W := packsK k ++ W) (fun w hw ↦ ?_) (fun q hq ↦ ?_) hpc2 (hB.keep hK2) hA2 (hC.keeps hK2)).monoR
       fun st3 ⟨h1, h2, h3⟩ ↦ ⟨h1, AtCut.sub h2 (AtCut.regs_all h2 fun q hq ↦ (bodyT_regs _ _ _ _ _ q hq).1) (fun w hw ↦ ?_) (fun q hq ↦ absurd hq List.not_mem_nil), hK2.trans h3⟩
     · rcases List.mem_append.mp hw with hw | hw
       · have h := packsK_frame (by omega) (wr := wrN) (by decide) w hw
@@ -181,12 +181,12 @@ theorem bodies_ok (hp : Placed code k0) (hc : BodiesOk) {r zs : ℕ} (hr : r < 5
 /-- **From a template to the next slice group's prologue.** -/
 theorem fresh_ok (hp : Placed code k0) (hc : BodiesOk) {T N : CutT} {i r zs : ℕ} (hr : r < 5) (hzs : zs < 16) (hhead : headB N i r zs = true) (hstart : StartOk T) (hdr : ∀ w ∈ hdrL, w ∈ hdrW T)
     (hNw : ∀ w ∈ N.words, w ∈ T.words) (hNr : ∀ p ∈ N.regs, T.regs.lookup p.1 = some p.2) (hNv : N.vregs = []) (hW : ∀ w ∈ freshW T r zs, w ∈ T.words ∧ Carried w)
-    {block : ℕ → BitVec 64} (hV : PacksV V block r zs) {st : MachineState} (hpc : st.pc = Host.addrOf (k0 + i)) (hB : BlockAt V block st.data) (hA : AtCut slay T V st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k0 + b90Offset) ∧ ∃ Te, End90 T Te r zs 0 ∧ AtCut slay Te V st'.data ∧ Keeps slay V st.data st'.data) st := by
+    {block : ℕ → BitVec 64} (hV : PacksV V block r zs) {st : MachineState} (hpc : st.pc = Host.addrOf (k0 + i)) (hB : BlockAt V block st.data) (hA : AtCut slay T V st.data) (hC : RgIn C.Rd C.Wr slay V st.data) :
+    Eventually C.tr (fun st' ↦ st'.pc = Host.addrOf (k0 + b90Offset) ∧ ∃ Te, End90 T Te r zs 0 ∧ AtCut slay Te V st'.data ∧ Keeps slay V st.data st'.data) st := by
   have hN : AtCut slay N V st.data := AtCut.sub hA (fun p hp ↦ hA.reg (hNr p hp)) hNw fun p hp ↦ by rw [hNv] at hp; exact absurd hp List.not_mem_nil
-  refine (carry_ok hp hhead hpc hN (W := freshW T r zs) (R := []) (AtCut.bytes hA (fun w hw ↦ (hW w hw).1) fun w hw ↦ (hW w hw).2.head) fun p hp ↦ absurd hp List.not_mem_nil).bind
+  refine (carry_ok hp hhead hpc hN hC (W := freshW T r zs) (R := []) (AtCut.bytes hA (fun w hw ↦ (hW w hw).1) fun w hw ↦ (hW w hw).2.head) fun p hp ↦ absurd hp List.not_mem_nil).bindR
     fun st1 ⟨hpc1, ⟨lf1, _, hP1, hm1⟩, hA1, hK1⟩ ↦ ?_
-  refine (bodies_ok hp hc hr hzs hV (fun w hw ↦ (hW w hw).2) hpc1 (hB.keep hK1) hA1 (loads_ok (by unfold embPos; omega) hB hm1 hP1) 19 (by decide)).bind fun st2 ⟨hpc2, hA2, hK2⟩ ↦ ?_
+  refine (bodies_ok hp hc hr hzs hV (fun w hw ↦ (hW w hw).2) hpc1 (hB.keep hK1) hA1 (loads_ok (by unfold embPos; omega) hB hm1 hP1) (hC.keeps hK1) 19 (by decide)).bindR fun st2 ⟨hpc2, hA2, hK2⟩ ↦ ?_
   have hR2 := AtCut.regs_all hA2 fun q hq ↦ (bodyT_regs _ _ _ _ _ q hq).1
   have hsub : ∀ w ∈ bodyW r zs 4 ++ (hdrL ++ rowW r zs), w ∈ bodyW r zs (19 / 4) ++ (packsK 19 ++ freshW T r zs) := fun w hw ↦ by
     rcases List.mem_append.mp hw with h | h
@@ -196,8 +196,8 @@ theorem fresh_ok (hp : Placed code k0) (hc : BodiesOk) {T N : CutT} {i r zs : �
     · exact List.mem_append_right _ (List.mem_append_left _ (hdr w h))
     · exact List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ h))
   have hN2 : AtCut slay ⟨(bodyT r zs 4 4 (embPos r zs 19)).regs, bodyW r zs 4 ++ (hdrL ++ rowW r zs), []⟩ V st2.data := AtCut.sub hA2 hR2 hsub fun q hq ↦ absurd hq List.not_mem_nil
-  refine (carry_ok hp (hc.last r hr zs hzs) hpc2 hN2 (W := packsK 19 ++ freshW T r zs) (R := []) (AtCut.bytes hA2 (fun w hw ↦ List.mem_append_right _ hw) fun w hw ↦
-    (List.mem_append.mp hw).elim (fun h ↦ (packsK_frame (by decide) (by decide) w h).2) fun h ↦ (hW w h).2.last) fun p hp ↦ absurd hp List.not_mem_nil).mono
+  refine (carry_ok hp (hc.last r hr zs hzs) hpc2 hN2 ((hC.keeps hK1).keeps hK2) (W := packsK 19 ++ freshW T r zs) (R := []) (AtCut.bytes hA2 (fun w hw ↦ List.mem_append_right _ hw) fun w hw ↦
+    (List.mem_append.mp hw).elim (fun h ↦ (packsK_frame (by decide) (by decide) w h).2) fun h ↦ (hW w h).2.last) fun p hp ↦ absurd hp List.not_mem_nil).monoR
     fun st3 ⟨hpc3, _, hA3, hK3⟩ ↦ ⟨by rw [b90_eq]; exact hpc3, _, ⟨hstart, rfl, rfl, rfl, fun w hw ↦ ?_⟩, hA3, hK1.trans (hK2.trans hK3)⟩
   have hw := List.mem_mergeSort.mp hw
   simp only [List.mem_append] at hw
@@ -219,11 +219,11 @@ theorem fresh_ok (hp : Placed code k0) (hc : BodiesOk) {T N : CutT} {i r zs : �
 
 /-- **From `b124` after group `0` to the prologue of group `1`.** -/
 theorem mid_ok (hp : Placed code k0) {T : CutT} {r zs : ℕ} (hmid : midB r zs = true) (hstart : StartOk T) (hNw : ∀ w ∈ (N124 r zs 0).words, w ∈ T.words) (hNr : ∀ p ∈ baseR, T.regs.lookup p.1 = some p.2)
-    (hW : ∀ w ∈ oldW T r zs, w ∈ T.words ∧ carryB [(0, 8, 8)] w = true) {st : MachineState} (hpc : st.pc = Host.addrOf (k0 + b124Offset)) (hA : AtCut slay T V st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k0 + b90Offset) ∧ ∃ Te, End90 T Te r zs 1 ∧ AtCut slay Te V st'.data ∧ Keeps slay V st.data st'.data) st := by
+    (hW : ∀ w ∈ oldW T r zs, w ∈ T.words ∧ carryB [(0, 8, 8)] w = true) {st : MachineState} (hpc : st.pc = Host.addrOf (k0 + b124Offset)) (hA : AtCut slay T V st.data) (hC : RgIn C.Rd C.Wr slay V st.data) :
+    Eventually C.tr (fun st' ↦ st'.pc = Host.addrOf (k0 + b90Offset) ∧ ∃ Te, End90 T Te r zs 1 ∧ AtCut slay Te V st'.data ∧ Keeps slay V st.data st'.data) st := by
   have hN : AtCut slay (N124 r zs 0) V st.data := AtCut.sub hA (fun p hp ↦ hA.reg (hNr p hp)) hNw fun p hp ↦ absurd hp List.not_mem_nil
   rw [b124_eq] at hpc
-  refine (carry_ok hp hmid hpc hN (W := oldW T r zs) (R := []) (AtCut.bytes hA (fun w hw ↦ (hW w hw).1) fun w hw ↦ (hW w hw).2) fun p hp ↦ absurd hp List.not_mem_nil).mono
+  refine (carry_ok hp hmid hpc hN hC (W := oldW T r zs) (R := []) (AtCut.bytes hA (fun w hw ↦ (hW w hw).1) fun w hw ↦ (hW w hw).2) fun p hp ↦ absurd hp List.not_mem_nil).monoR
     fun st1 ⟨hpc1, _, hA1, hK1⟩ ↦ ⟨by rw [b90_eq]; exact hpc1, _, ⟨hstart, rfl, rfl, rfl, fun w hw ↦ ?_⟩, hA1, hK1⟩
   have hw := List.mem_mergeSort.mp hw
   simp only [List.mem_append] at hw
@@ -237,11 +237,11 @@ theorem mid_ok (hp : Placed code k0) {T : CutT} {r zs : ℕ} (hmid : midB r zs =
 
 /-- **From `b124` after the last group to `b127`.** -/
 theorem end_ok (hp : Placed code k0) {T : CutT} (hend : endB = true) (hstart : StartOk T) (hNw : ∀ w ∈ (N124 4 15 1).words, w ∈ T.words) (hNr : ∀ p ∈ baseR, T.regs.lookup p.1 = some p.2)
-    (hW : ∀ w ∈ oldW T 4 15, w ∈ T.words ∧ carryB [(0, 8, 8)] w = true) {st : MachineState} (hpc : st.pc = Host.addrOf (k0 + b124Offset)) (hA : AtCut slay T V st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k0 + b127Offset) ∧ ∃ Te, End127 T Te ∧ AtCut slay Te V st'.data ∧ Keeps slay V st.data st'.data) st := by
+    (hW : ∀ w ∈ oldW T 4 15, w ∈ T.words ∧ carryB [(0, 8, 8)] w = true) {st : MachineState} (hpc : st.pc = Host.addrOf (k0 + b124Offset)) (hA : AtCut slay T V st.data) (hC : RgIn C.Rd C.Wr slay V st.data) :
+    Eventually C.tr (fun st' ↦ st'.pc = Host.addrOf (k0 + b127Offset) ∧ ∃ Te, End127 T Te ∧ AtCut slay Te V st'.data ∧ Keeps slay V st.data st'.data) st := by
   have hN : AtCut slay (N124 4 15 1) V st.data := AtCut.sub hA (fun p hp ↦ hA.reg (hNr p hp)) hNw fun p hp ↦ absurd hp List.not_mem_nil
   rw [b124_eq] at hpc
-  refine (carry_ok hp hend hpc hN (W := oldW T 4 15) (R := []) (AtCut.bytes hA (fun w hw ↦ (hW w hw).1) fun w hw ↦ (hW w hw).2) fun p hp ↦ absurd hp List.not_mem_nil).mono
+  refine (carry_ok hp hend hpc hN hC (W := oldW T 4 15) (R := []) (AtCut.bytes hA (fun w hw ↦ (hW w hw).1) fun w hw ↦ (hW w hw).2) fun p hp ↦ absurd hp List.not_mem_nil).monoR
     fun st1 ⟨hpc1, _, hA1, hK1⟩ ↦ ⟨by rw [b127_eq]; exact hpc1, _, ⟨hstart, fun w hw ↦ ?_⟩, hA1, hK1⟩
   have hw := List.mem_mergeSort.mp hw
   simp only [List.mem_append] at hw

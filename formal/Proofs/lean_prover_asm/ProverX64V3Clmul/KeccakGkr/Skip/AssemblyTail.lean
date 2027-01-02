@@ -20,7 +20,7 @@ open ProverX64V3Clmul.KeccakGkr.SkipClmulSkipBlockClosure1
 
 public section
 
-variable [Host] {k : Nat}
+variable [Host] {C : Conf} {k : Nat}
 
 /-- **The claim, from `b43` to the return**, from Closure1's entry `m` and the caller's state `m0`
 below its pushes, the runtime at `σ` after a run from `m0` with no gifts: at `b43`, RSP `F`, RDI the
@@ -31,13 +31,13 @@ writes. A stop, or the return to `m`'s return address with the callee-saved regi
 run's effect a `Frame` writing `m0`'s stack, the box's sums and the totals, and the totals
 `skipTask`'s over the claim. -/
 theorem claim_tail (hp : Placed code k) {rt : Runtime} {S S' j : Nat}
-    (hms : MemsetSpec rt S') {WitInv : DataMem → Prop} {WitFp : BitVec 64 → Prop}
+    (hms : MemsetC C rt S') {WitInv : DataMem → Prop} {WitFp : BitVec 64 → Prop}
     {blocks : ℕ → ℕ → ℕ → BitVec 64} {A : TaskAddrs} {Wt : Layer.LayerWitness} {step nG : Nat}
     {ws : ℕ → Array (BitVec 64)} {gs : ℕ → ℕ → BitVec 64} {F : BitVec 64} {start stopN : Nat}
     {mst : SkipBlock × (ℕ → ℕ → BitVec 64)} {m : MachineData}
-    {Has : ℕ → ℕ → Prop} (hlay : LayerHas S' A.wit WitInv WitFp Has blocks)
+    {Has : ℕ → ℕ → Prop} (hlay : LayerHasW C S' A.wit WitInv WitFp Has blocks)
     (hhas : ∀ s < (Wt.rounds step).length, ∀ g < Wt.written, Has ((Wt.rounds step).getD s 0) g) (hwfr : WitFrame WitInv WitFp)
-    (hstg : StageSpec k) {σ0 σ : RtState} {m0 : MachineData} {W : BitVec 64 → Prop}
+    (hstg : StageSpecW C k) {σ0 σ : RtState} {m0 : MachineData} {W : BitVec 64 → Prop}
     (h0 : RtPre rt S σ0 m0) {st : MachineState} (hf : Frame rt σ0 σ W (fun _ ↦ False) m0 st.data)
     (hpc : st.pc = Host.addrOf (k + b43Offset)) (hrsp : rspOf st.data = F)
     (hj : (F - 8#64).toNat + j = (rspOf m0).toNat) (hS : S' + j ≤ S)
@@ -67,8 +67,12 @@ theorem claim_tail (hp : Placed code k) {rt : Runtime} {S S' j : Nat}
       m.dmem.get? (rspOf m + BitVec.ofNat 64 i))
     (hpush : ∀ p, InRange (rspOf m - 48#64) 56 p → ¬ σ.own p ∧ ¬ scratchRet m0 S p ∧
       ¬ InRange A.box 30016 p ∧ ¬ InRange A.buf 3640 p)
-    (hpushM : Mapped st.data.dmem (rspOf m - 48#64) 56) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    (hpushM : Mapped st.data.dmem (rspOf m - 48#64) 56)
+    (hCm : ∀ p, scratchRet m0 S p → C.Rd p ∧ C.Wr p)
+    (hCb : ∀ p, InRange A.box 30112 p → C.Rd p ∧ C.Wr p) (hCt : ∀ p, InRange A.buf 3640 p → C.Rd p ∧ C.Wr p)
+    (hCr : ∀ p, TaskFp A (Wt.rounds step).length nG WitFp p → C.Rd p) (hCG : ∀ p, InRange (gotAddr "memset") 8 p → C.Rd p)
+    (hCp : ∀ p, InRange (rspOf m - 48#64) 56 p → C.Rd p ∧ C.Wr p) :
+    Eventually C.tr (fun st' ↦
       st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       (∀ r, calleeSaved r = true → reg st'.data r = reg m r) ∧ st'.data.df = false ∧
       Frame rt σ σ (fun p ↦ scratchRet m0 S p ∨ InRange A.box 30016 p ∨ InRange A.buf 3640 p)
@@ -95,7 +99,8 @@ theorem claim_tail (hp : Placed code k) {rt : Runtime} {S S' j : Nat}
       (hcF _ (.inl ⟨n, hn, inRange_ofNat hi (by have := (hl n hn).2.1; unfold NoWrap at this; omega)⟩))
   refine (claim_start hp hpc hrsp hfrM hfrN hal (hl 5 (by decide)).1 (hl 5 (by decide)).2.1
     (hl 10 (by decide)).1 (hl 10 (by decide)).2.1 (hap 5 (by decide) (by decide))
-    (hap 10 (by decide) (by decide))).bind
+    (hap 10 (by decide) (by decide)) (fun p h ↦ hCm p (hfr p h)) (fun p h ↦ hCr p (hcF p (.inl ⟨5, by decide, h⟩)))
+    fun p h ↦ hCr p (hcF p (.inl ⟨10, by decide, h⟩))).bindR
     fun s0 ⟨hpc0, hrsp0, hr140, hreg0, hdf0, hk0, hso0, hfc0, hs0, hmask0⟩ ↦ ?_
   -- What `b43` writes: three words of the frame.
   let V : BitVec 64 → Prop := fun p ↦
@@ -132,13 +137,13 @@ theorem claim_tail (hp : Placed code k) {rt : Runtime} {S S' j : Nat}
   have hr13' := hreg0 .r13 (by decide) (by decide)
   refine (claim_loop hp hms hlay hhas hwfr hstg h0 hf0 hj hS hfr hfrN hal hE0 hw hFp hbx hbW hcB
     hbb hbAl hbG hbufG (fun i hi ↦ hk0 _ (hbM i hi)) (fun i hi ↦ hk0 _ (hbufM i hi)) hstopN hstop64
-    hrows (stopN - start - 1) start s0 mst (by omega) hmw hpc0 hrsp0
+    hrows hCm hCb hCt hCr hCG (stopN - start - 1) start s0 mst (by omega) hmw hpc0 hrsp0
     (by rw [hreg0 .rdi (by decide) (by decide), hrdi]) (by rw [hr12', hr12])
     (by rw [hr13', hr13]) hr140 (by rw [hreg0 .rbp (by decide) (by decide), hrbp])
     (hdf0.trans hdf) hFl
     (fun i hi t ht ↦ (htot i hi t ht).of_agree fun y hy ↦ hso0' _ (hbx' (.inr
       (inRange_off (by omega) (by decide)))))
-    (by rw [← hr13]; exact hfc0) hF248 (by rw [← hr12]; exact hs0) hmask0).bind fun s1 h1 ↦ ?_
+    (by rw [← hr13]; exact hfc0) hF248 (by rw [← hr12]; exact hs0) hmask0).bindR fun s1 h1 ↦ ?_
   obtain ⟨hpc1, hrsp1, hrbp1, hdf1, hF1, htot1⟩ := h1
   rw [show stopN - start - 1 + 1 = stopN - start by omega] at htot1
   -- The return: the pushes and the return address kept.
@@ -168,7 +173,7 @@ theorem claim_tail (hp : Placed code k) {rt : Runtime} {S S' j : Nat}
     exact hret i hi
   have hM1 : Mapped s1.data.dmem (rspOf m - 48#64) 56 := fun i hi ↦
     hF01.kept_at (hpushM i hi) (hpush _ (inRange_add (by decide) hi)).1 (by simp)
-  refine (epilogue_run hp hst hpc1 hrbp1 hsv1 hM1 hret1).mono
+  refine (epilogue_run hp hst hpc1 hrbp1 hsv1 hM1 hret1 hCp).monoR
     fun s2 ⟨hpc2, hrsp2, hd2, hcs2, hdf2⟩ ↦ ⟨hpc2, hrsp2, hcs2, hdf2.trans hdf1, ?_,
       fun i hi t ht ↦ (htot1 i hi t ht).of_agree fun _ _ ↦ by rw [hd2]⟩
   · refine (hF01.congr hd2).mono (fun p h ↦ ?_) fun _ h ↦ h.elim id id

@@ -92,7 +92,7 @@ theorem LRun.tls (htls : TlsGetAddrSpec c.rt Si c.X.tb) (hplt : PltJmp "__tls_ge
   obtain ⟨hpre, hcr, -⟩ := h.callPre he hr hdf hSi
   obtain ⟨i1, i2, i3⟩ := h.disp.tlsIdx
   refine Eventually.bind (Spec.apply (ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σc) hpc ⟨hpre, by rw [hdi]; exact i2, by rw [hdi]; exact i3, hcr⟩) fun st' ⟨h1, h2, ⟨⟨σ', hpost, hl, hax, hhk⟩, h4⟩⟩ ↦ ?_
-  obtain ⟨a1, a2, -⟩ := h.alloc he hr hdf hSi (Skip.Frame.of_post hpost hhk) h2 h4 (List.mem_singleton_self _) fun q hq ↦ .inl hq
+  obtain ⟨a1, a2, -⟩ := h.alloc he hr hdf hSi (Skip.Frame.of_post hpost hhk) h2 h4 (hpost.1.1 .rbp rfl) (List.mem_singleton_self _) fun q hq ↦ .inl hq
   exact cont st' σ' h1 (fun r hr ↦ hpost.1.1 r hr) a1 (a2 hl) (by rw [hax, hdi, i1.2])
 
 /-- **A call of `posix_memalign`** of `n` bytes aligned to `128`, the pointer's word at the frame's offset `o`. -/

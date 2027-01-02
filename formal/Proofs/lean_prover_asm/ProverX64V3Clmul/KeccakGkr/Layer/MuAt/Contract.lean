@@ -7,7 +7,7 @@ public import Bridge.ProverAsm.Statement.Runtime.Libc
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.ProtocolMuAt
 public import Bridge.ProverX64V3Clmul.Code.Field.FieldPowers
 public import Bridge.ProverAsm.Statement.Runtime.Alloc
-public import ProverX64V3Clmul.Shim.Spec
+public import ProverX64V3Clmul.Runtime.AllocAbort
 
 /-!
 # `mu_at`'s contract on x86-64
@@ -19,8 +19,8 @@ calls `powers(s, 24)` into a frame slot (RSI passed through), sums in a frame bu
 buffer to `out` by `memcpy`, and frees the powers' buffer by a tail call of `free`. It reads
 `RMFE.emb` (sixteen `u32`s at `RMFE + 2048`) RIP-relative, so `RMFE`'s first `2112` bytes are
 data memory. Its only panic, the bounds check of
-`powers[b]`, is a stop entry (it never fires: the powers' length is `24`), as are `powers`' own,
-so the contract is a `SpecOrStop`.
+`powers[b]`, never fires: the powers' length is `24`. So the one end besides the return is a refused allocation inside `powers`
+(`AllocAbort`).
 
 `MuAtPre rt S σ s`: the runtime's precondition with `S` bytes of stack for the runtime's functions
 below the function's own `muFrame` and `powers`' `160` (`RtPre rt (S + muFrame + powersFrame) σ`),
@@ -94,9 +94,9 @@ def MuAtPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s : F192)
     Frame rt σ σ' (fun p ↦ scratch m (S + muFrame + powersFrame) p ∨ InRange out 384 p)
       (fun _ ↦ False) m m' ∧ σ'.live = σ.live
 
-/-- **`mu_at`'s contract**: it returns as `MuAtPost`, or stops on an allocation failure. -/
+/-- **`mu_at`'s contract**: it returns as `MuAtPost`, or stops at a refused allocation inside `powers`. -/
 def MuAtSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ s, Shim.SpecOrAlloc (Kraken.Labels.label! muAtLabel) (MuAtPre rt S σ s) (MuAtPost rt S σ s)
+  ∀ σ s, ProverX64V3Clmul.Runtime.SpecOrAbort (Kraken.Labels.label! muAtLabel) (MuAtPre rt S σ s) (MuAtPost rt S σ s)
 
 /-- **What is to be proved of `mu_at`**: placed, with `powers` placed, the runtime's contracts give
 its own. -/

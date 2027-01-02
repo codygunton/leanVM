@@ -53,7 +53,7 @@ abbrev lkGo : SBool := .not (.cmp .eq .W64 (.bin .add .W64 (.reg .r9) (.lit 1)) 
 
 def okLK (lf : Leaf) : Bool :=
   decide ((lkIn, false) ∈ lf.conds) && decide (lf.stop = .at 10448) ||
-    (writesIn [4] lf.S && decide (lf.S.reg .rsp = some (.ptr 0 16)) && keepR [.rbx, .r13] lf.S &&
+    (writesIn [4] lf.S && decide (lf.S.reg .rsp = some (.ptr 0 16)) && keepR [.rbp, .rbx, .r13] lf.S &&
       decide (lf.S.reg .r9 = some (.bin .add .W64 (.reg .r9) (.lit 1))) && decide (lf.S.reg .rdx = some (.lit 56)) &&
       decide (lf.S.reg .rsi = some (.lit 344064)) && (List.range 3).all (fun t ↦ wroteAt 4 (8 * t) 8 (lkS t 56) lf.S.mem) &&
       ((decide (lf.stop = .at 2863) && decide ((lkGo, true) ∈ lf.conds)) ||
@@ -309,7 +309,7 @@ theorem look_turn (hp : Placed code k) {B Q Z : BitVec 64} {s : F192} {v : ℕ �
       rw [List.mem_singleton] at hr; subst hr
       cases (show some (Z + BitVec.ofNat 64 (24 * p), 24) = some (b, sz) from hb'); exact hq h
   have L1 : LSt c 16 X dr m0 σ st1.data :=
-    L.writesD (D := InRange Z 1944) (fun _ h ↦ h) (hm1.regs .rsp _ hsp) (hm1.df.trans L.df) (hm1.kept_ro hwf)
+    L.writesD (D := InRange Z 1944) (fun _ h ↦ h) (hm1.regs .rsp _ hsp) (hm1.df.trans L.df) (kr .rbp (by simp)) (hm1.kept_ro hwf)
       (fun q hq ↦ hout q fun h ↦ hq (.inr (hZin q h)))
       (fun q hq ↦ ⟨(hZo q hq).1, (hZo q hq).2, (L.live_byte hZl hq).2.1, (L.live_byte hZl hq).2.2, (L.live_byte hZl hq).1⟩)
       fun j hj _ ↦ hout _ fun h ↦ (hZo _ (hZin _ h)).2 (hf.frame_stack hj)

@@ -221,7 +221,7 @@ theorem tw_div (hp : Placed Row.layerCode k) (he : LEntry c) {w : Width} (hw : w
     have L := H1.run.lst he H1.rsp H1.df
     have L0 := H.run.lst he H.rsp H.df
     have hdm : ∀ q, st1.data.dmem.get? q = st.data.dmem.get? q := hd
-    refine ⟨fun r hr ↦ kr r ?_ ?_, L.fr, fun q hq ↦ hq.1.2.2, L.rsp, L.df, L.stk, L.rt, fun q hq ↦ ⟨hdm q, by rw [hdm]; exact hq.1.1, hq.1.2.1⟩, L.low, fun j _ _ ↦ hdm _, .of_sameOutside (R := fun _ ↦ False) (fun q _ ↦ hdm q) fun _ h ↦ h.elim⟩
+    refine ⟨fun r hr ↦ kr r ?_ ?_, L.fr, fun q hq ↦ hq.1.2.2, L.rsp, L.df, H1.rbp.trans H.rbp.symm, L.stk, L.rt, fun q hq ↦ ⟨hdm q, by rw [hdm]; exact hq.1.1, hq.1.2.1⟩, L.low, fun j _ _ ↦ hdm _, .of_sameOutside (R := fun _ ↦ False) (fun q _ ↦ hdm q) fun _ h ↦ h.elim⟩
     · rintro rfl; simp [tkR] at hr
     · rintro rfl; simp [tkR] at hr
   have mE : mS.eval (VEnv st1.data c.dc [] [] fun _ ↦ 0) = BitVec.ofNat 64 (nb * (t / held)) := by unfold mS; ev [q1, r12']; rw [Nat.mul_comm]

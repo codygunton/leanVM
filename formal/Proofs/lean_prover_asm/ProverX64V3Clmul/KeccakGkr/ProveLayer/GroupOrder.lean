@@ -110,7 +110,7 @@ omit [Host] in
 theorem Ke.cover [Kraken.Labels] {rs : List Reg64} {dr dr' : List (Nat × Nat)} {G D : BitVec 64 → Prop} {σ0 σ1 : RtState} {s0 s1 : MachineState} (h : Ke c rs dr G D σ0 σ1 s0 s1) (hl : (0, 16) ∈ dr')
     (hd : ∀ ab ∈ dr, ∃ ab' ∈ dr', ab'.1 ≤ ab.1 ∧ ab.2 ≤ ab'.2) : Ke c rs dr' G D σ0 σ1 s0 s1 :=
   ⟨h.regs, let L := h.lst
-    ⟨L.fr, L.off, L.rsp, L.df, L.stk, L.rt, L.keep, hl, fun j hj ho ↦ L.frame j hj fun ab hab hj' ↦ by
+    ⟨L.fr, L.off, L.rsp, L.df, L.rbp, L.stk, L.rt, L.keep, hl, fun j hj ho ↦ L.frame j hj fun ab hab hj' ↦ by
       obtain ⟨ab', h1, h2, h3⟩ := hd ab hab
       exact ho ab' h1 ⟨Nat.le_trans h2 hj'.1, Nat.lt_of_lt_of_le hj'.2 h3⟩, L.hole⟩⟩
 

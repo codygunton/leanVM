@@ -81,7 +81,7 @@ theorem PartEnd.cut (he : LEntry c) (N : Nums c P pd) (J : JobFile c) (H : At603
     exact ⟨w, List.mem_range.mp hw, hb⟩
   have hRB : ∀ {x}, RtMem σc c.X.T lines st.data.dmem x → Born σc st.data.dmem x ∨ LineB c lines x := fun hx ↦ hx.elim (fun h ↦ .inl (.inl h)) fun hx ↦ hx.elim (fun h ↦ .inl (.inr h)) .inr
   have hBf : ∀ x, InRange q (128 * c.X.T) x → InRegions ((q, 128 * c.X.T) :: blG c P rounds wt ob sb) x := fun x hx ↦ ⟨_, hqb, hx⟩
-  obtain ⟨R, K⟩ := hr.site (nb := slotB (partE c rounds wt ob sb q) (partM c P pd V) c.X.T st1.data.dmem) hK he J.free H.at_.rsp H.at_.df E.site hBf E.keep
+  obtain ⟨R, K⟩ := hr.site (nb := slotB (partE c rounds wt ob sb q) (partM c P pd V) c.X.T st1.data.dmem) hK he J.free H.at_.rsp H.at_.df E.rbp E.site hBf E.keep
     (fun b hb ↦ or_iff_not_imp_left.mpr fun hn x hx ↦ hRB (E.born b hb hn x hx))
     (fun b hb ↦ by
       obtain ⟨w, hw, hb⟩ := hmem hb

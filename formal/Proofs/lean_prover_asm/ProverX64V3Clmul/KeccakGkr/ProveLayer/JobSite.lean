@@ -150,7 +150,7 @@ omit [Host] in
 /-- The slots across what leaves their bytes alone. -/
 theorem SlotsAt.move [Kraken.Labels] (hS : SlotsAt c W σc lines d1 n σ' lines' cs d2) {e : DataMem} (ok : W.Ok c.X.T n J R O Q e) {d3 : DataMem}
     (h : ∀ w < c.X.T, ∀ x, W.Line w x ∨ (∃ b ∈ W.slots.H w d2, InRange b.1 b.2 x) → d3.get? x = d2.get? x) : SlotsAt c W σc lines d1 n σ' lines' cs d3 := by
-  have hH : ∀ w < c.X.T, W.slots.H w d3 = W.slots.H w d2 := fun w hw ↦ ok.use.blocks w _ _ fun x hx ↦ h w hw x (.inl hx)
+  have hH : ∀ w < c.X.T, W.slots.H w d3 = W.slots.H w d2 := fun w hw ↦ ok.held w _ _ fun x hx ↦ h w hw x (.inl hx)
   refine ⟨hS.tiles, fun w hw ↦ ok.use.keep w _ _ _ (hS.after w hw) fun x hx ↦ h w hw x (hx.imp_right fun hx ↦ hx), fun w hw b hb ↦ ?_, fun w hw b hb ↦ ?_⟩
   · rw [hH w hw] at hb
     exact hS.live w hw b hb
@@ -333,7 +333,7 @@ theorem job_tramp {m : MachineData} (L : SiteLib c S) (hn : 0 < n) (j : SiteJob 
       have hj := P.job x (ok.line w x hw hx).1
       refine A.body.same _ fun hx' ↦ hx'.elim (hnz hj.1 hj.2.1) fun hx' ↦ hx'.elim (fun hx' ↦ ?_) hj.2.2.2
       exact (hWl hx').elim (ok.apart w 0 hw hT0 hne x hx) fun ho ↦ (ok.out cl x hcl ho).2 w hw hx
-    exact ⟨(ok.use.blocks w _ _ hl).trans (hinit w hw).1, ok.use.keep w [] _ _ (hinit w hw).2 fun x hx ↦ hl x (hx.resolve_right fun ⟨b, hb, _⟩ ↦ by rw [(hinit w hw).1] at hb; exact absurd hb List.not_mem_nil)⟩
+    exact ⟨(ok.held w _ _ hl).trans (hinit w hw).1, ok.use.keep w [] _ _ (hinit w hw).2 fun x hx ↦ hl x (hx.resolve_right fun ⟨b, hb, _⟩ ↦ by rw [(hinit w hw).1] at hb; exact absurd hb List.not_mem_nil)⟩
   have hb0 : ∀ b ∈ W.slots.H 0 st.data.dmem, b ∈ bs := fun b hb ↦ (D5 b hb).resolve_left fun h ↦ by rw [show cl.worker = 0 from rfl, hH0] at h; exact absurd h List.not_mem_nil
   refine ⟨⟨⟨A.body.at_, htls, fun i hi x hx ↦ .inr (.inr ⟨i, hi, hx⟩), fun b hb _ ↦ hold b hb, fun x hx ↦ hz (A.body.own x hx), hborn, A.body.thr⟩, fun x hx hm ↦ A.body.kept x (fun h ↦ hx (hz h)) hm, fun x hx ↦ A.body.same x fun h ↦ ?_,
     ⟨⟨rfl, hn, Nat.le_refl _, hT0, Nat.le_refl _⟩, fun w hw ↦ ?_, fun w hw b hb ↦ ?_, fun w hw b hb ↦ ?_⟩, fun _ h ↦ List.mem_singleton.mp h ▸ D0⟩, D1, D2, D3, D4⟩
@@ -613,7 +613,7 @@ theorem apart_mem2 {l : List Region} (h : l.Pairwise fun a b ↦ Apart a.1 a.2 b
   · exact (hp j i hj hi hij).symm
 
 /-- **The run goes on after the dispatch**, and holds the slots' blocks too. The blocks of one slot have positive sizes, no two of them the same. -/
-theorem JobEnd.run (he : LEntry c) (hK : SiteFit K) (hf : ImgFree c) (hr : LRun c lines bl sp' pf' pv σc d0) (hrsp : rspOf d0 = c.l + 16#64) (hdf : d0.df = false) (hBf : ∀ q, Bf q → Ours c bl q)
+theorem JobEnd.run (he : LEntry c) (hK : SiteFit K) (hf : ImgFree c) (hr : LRun c lines bl sp' pf' pv σc d0) (hrsp : rspOf d0 = c.l + 16#64) (hdf : d0.df = false) (hbp : reg st1.data .rbp = reg d0 .rbp) (hBf : ∀ q, Bf q → Ours c bl q)
     (hsz : ∀ w < c.X.T, (∀ b ∈ W.slots.H w st1.data.dmem, 0 < b.2) ∧ List.Pairwise (fun a b ↦ a.2 ≠ b.2) (W.slots.H w st1.data.dmem)) (E : JobEnd K k c W Bf Q n σc lines d0 σ' lines' cs st1) :
     LRun c lines' (slotsB W c.X.T st1.data.dmem ++ bl) sp' pf' pv σ' st1.data ∧
       LSt c.dc 16 (KeepBut c σc d0.dmem (LineB c lines) fun q ↦ c.X.W lines d0.dmem q ∨ Bf q) (siteDr K) d0 σ' st1.data := by
@@ -623,7 +623,7 @@ theorem JobEnd.run (he : LEntry c) (hK : SiteFit K) (hf : ImgFree c) (hr : LRun 
   have hnotIn : ∀ {a b : Region} {x : BitVec 64}, a ∈ σ'.live → b ∈ σ'.live → a ≠ b → InRange a.1 a.2 x → ¬InRange b.1 b.2 x := fun {a b x} ha hb hne h1 h2 ↦
     ProverX64V3Clmul.Runtime.not_inRange_of_apart (hap b hb a ha (Ne.symm hne)) (hLA.2.2 b hb).2.1 (hLA.2.2 a ha).2.1 h1 h2
   have hRB : ∀ {x}, RtMem σc c.X.T lines d0.dmem x → Born σc d0.dmem x ∨ LineB c lines x := fun hx ↦ hx.elim (fun h ↦ .inl (.inl h)) fun hx ↦ hx.elim (fun h ↦ .inl (.inr h)) .inr
-  refine hr.siteO (nb := slotsB W c.X.T st1.data.dmem) hK he hf hrsp hdf E.site hBf E.keep
+  refine hr.siteO (nb := slotsB W c.X.T st1.data.dmem) hK he hf hrsp hdf hbp E.site hBf E.keep
     (fun b hb ↦ or_iff_not_imp_left.mpr fun hn x hx ↦ hRB (E.born b hb hn x hx)) (fun b hb ↦ ?_) (List.pairwise_flatMap.mpr ⟨fun w hw ↦ ?_, List.pairwise_lt_range.imp_of_mem fun {w w'} hw hw' hlt a ha b hb ↦ ?_⟩)
   · obtain ⟨w, hw, hb⟩ := List.mem_flatMap.mp hb
     have hw := List.mem_range.mp hw

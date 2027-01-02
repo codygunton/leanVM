@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Field.Powers.Loop
 public import ProverX64V3Clmul.Runtime.Common
 public import ProverX64V3Clmul.Shim.Spec
 public import ProverAsm.Runtime.X64.AllocStop
+public import ProverX64V3Clmul.Runtime.AllocAbort
 public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
@@ -14,7 +15,7 @@ import ProverAsm.Heavy
 the runtime's contract, meets its contract (`PowersPre`, `PowersPost`) or stops on an allocation
 failure (`Shim.SpecOrAlloc`): `capacity_overflow` is dead below `PowersPre.nLt` (`edgeE`), and the
 only other stop is `handle_error` after a null `malloc` (`edgeM`). `powers_run` is the same with the
-exact stop, `AllocStop`.
+exact stop, `AllocStop`. `powers_abort`: the contract with the stop `AllocAbort`.
 -/
 
 namespace ProverX64V3Clmul.Field.Powers
@@ -649,18 +650,23 @@ theorem powers_run (hp : Placed code k) (hmal : MallocSpec rt S) (σ : RtState) 
     h.elim (fun h ↦ .done _ (.inr h)) fun ⟨_, h⟩ ↦ ?_
   exact Eventually.bind (edgeX hpre hp h) fun _ ⟨_, h⟩ ↦ (loop_spec hpre hp h).mono fun _ h ↦ .inl h
 
+/-- **`field::powers` meets its contract**, its only other end a failed allocation that is no overflow (`AllocAbort`). -/
+theorem powers_abort (hp : Placed code k) (hmal : MallocSpec rt S) (σ : RtState) (x : F192) :
+    ProverX64V3Clmul.Runtime.SpecOrAbort (Kraken.Labels.label! FieldPowers.entryLabel) (PowersPre rt S σ x)
+      (PowersPost rt S σ x) := fun m0 hpre ↦
+  (powers_run hp hmal σ x m0 hpre).mono fun _ h ↦ h.imp_right fun h ↦ h.elim .of_alloc fun h ↦ .of_raw h.1 h.2
+
 /-- **`field::powers` meets its contract** or stops on an allocation failure, `malloc` meeting
 the runtime's. -/
 theorem powers_spec (hp : Placed code k) (hmal : MallocSpec rt S) (σ : RtState) (x : F192) :
     Shim.SpecOrAlloc (Kraken.Labels.label! FieldPowers.entryLabel) (PowersPre rt S σ x)
       (PowersPost rt S σ x) := fun m0 hpre ↦
-  (powers_run hp hmal σ x m0 hpre).mono fun _ h ↦ h.imp_right fun h ↦ h.elim
-    (fun h ↦ ⟨_, by simp [ProverAsm.Statement.allocFailureEntries, handleAllocErrorLabel], h⟩)
-    fun h ↦ ⟨_, by simp [ProverAsm.Statement.allocFailureEntries, rawVecHandleErrorLabel], h.1⟩
+  (powers_abort hp hmal σ x).orAlloc m0 hpre
 
 end
 
 #guard_axioms powers_run
+#guard_axioms powers_abort
 #guard_axioms powers_spec
 
 end ProverX64V3Clmul.Field.Powers

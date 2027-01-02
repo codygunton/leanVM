@@ -22,7 +22,7 @@ open ProverX64V3Clmul.KeccakGkr.SkipClmulSkipBlockClosure1
 open ProverX64V3Clmul.Pool (pc_cond_false pc_cond_true)
 
 public section
-variable [Host] {k : Nat}
+variable [Host] {Rd Wr : BitVec 64 → Prop} {k : Nat}
 
 omit [Host] in
 /-- `KeepsBut` for three registers. -/
@@ -81,8 +81,10 @@ theorem copy_run (hp : Placed code k) {c o q : Nat} (hc : c < 3) (ho0 : 0 < o) (
     (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64)
     (hrax : reg st.data .rax = buf) (hrbx : reg st.data .rbx = W)
     (hWM : Mapped st.data.dmem W 38400) (hWN : NoWrap W 38400)
-    (hbuf : buf ≠ 0 → Mapped st.data.dmem buf 12800 ∧ NoWrap buf 12800 ∧ Apart W 38400 buf 12800) :
-    Eventually (step1 Host.exe) (fun st' ↦ (buf = 0 ∧ VecExit st') ∨ (buf ≠ 0 ∧
+    (hbuf : buf ≠ 0 → Mapped st.data.dmem buf 12800 ∧ NoWrap buf 12800 ∧ Apart W 38400 buf 12800)
+    (hFr : ∀ p, InRange (F - 8#64) 33896 p → Rd p ∧ Wr p)
+    (hWR : ∀ p, InRange W 38400 p → Rd p) (hBR : buf ≠ 0 → ∀ p, InRange buf 12800 p → Rd p ∧ Wr p) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ (buf = 0 ∧ VecExit st') ∨ (buf ≠ 0 ∧
       st'.pc = Host.addrOf kE ∧
       (∀ r, r ≠ .rcx → r ≠ .rdx → r ≠ .rsi → reg st'.data r = reg st.data r) ∧
       Kept st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem (InRange buf 12800) ∧
@@ -95,7 +97,7 @@ theorem copy_run (hp : Placed code k) {c o q : Nat} (hc : c < 3) (ho0 : 0 < o) (
   have hsrcN : NoWrap (W + BitVec.ofNat 64 o) 38384 := noWrap_win hWN (by omega) (by omega)
   -- `bT`: a null block.
   obtain ⟨hx1, hmem1, hk1⟩ := hoT
-  refine exec_at hkT hrT (noS_wf st.data) (fun _ h ↦ by rw [hx1] at h; cases h) hpc
+  refine exec_atAF hkT hrT (noS_wf st.data) (fun _ h ↦ by rw [hx1] at h; cases h) (envIn_regs trivial) hpc
     (noS_match st.data) fun st1 hm1 hpc1 ↦ ?_
   rw [hx1] at hpc1
   have hd1 : st1.data.dmem = st.data.dmem := hm1.dmem_eq (noS_wf _) hmem1
@@ -112,9 +114,10 @@ theorem copy_run (hp : Placed code k) {c o q : Nat} (hc : c < 3) (ho0 : 0 < o) (
       simp only [SBool.eval, CmpOp.apply, Sym.eval, low_W64]
       rw [show (Env.ofMachine st.data []).regs .rax = buf from hrax, hc1]
       simp [hb0]
-    exact (alloc_fail hp hc hpc1 ((hreg1 .rsp).trans hrsp) (by rw [hd1]; exact hfrM) hfrN).mono
+    exact (alloc_fail hp hc hpc1 ((hreg1 .rsp).trans hrsp) (by rw [hd1]; exact hfrM) hfrN hFr).monoR
       fun _ h ↦ .inl ⟨hb0, h⟩
   obtain ⟨hbM, hbN, hap⟩ := hbuf hb0
+  have hBR := hBR hb0
   have hbn := hbN
   unfold NoWrap at hbn
   have hap' := hap
@@ -126,7 +129,7 @@ theorem copy_run (hp : Placed code k) {c o q : Nat} (hc : c < 3) (ho0 : 0 < o) (
     simpa using hb0
   -- `bO`: the block apart from the weights' words `o / 8`; RCX the first of them.
   obtain ⟨hx2, hmem2, hrcx2, hk2⟩ := hoO
-  refine exec_at hkO hrO (noS_wf st1.data) (fun _ h ↦ by rw [hx2] at h; cases h) hpc1
+  refine exec_atAF hkO hrO (noS_wf st1.data) (fun _ h ↦ by rw [hx2] at h; cases h) (envIn_regs trivial) hpc1
     (noS_match st1.data) fun st2 hm2 hpc2 ↦ ?_
   rw [hx2] at hpc2
   have hra : (Env.ofMachine st1.data []).regs .rax = buf := (hreg1 .rax).trans hrax
@@ -157,7 +160,7 @@ theorem copy_run (hp : Placed code k) {c o q : Nat} (hc : c < 3) (ho0 : 0 < o) (
     simp only [BinOp.apply, low_W64, ext_W64]
   -- `bR`: the vector iterations' index.
   obtain ⟨hx3, hmem3, hrdx3, hk3⟩ := hoR
-  refine exec_at hkR hrR (noS_wf st2.data) (fun _ h ↦ by rw [hx3] at h; cases h) hpc2
+  refine exec_atAF hkR hrR (noS_wf st2.data) (fun _ h ↦ by rw [hx3] at h; cases h) (envIn_regs trivial) hpc2
     (noS_match st2.data) fun st3 hm3 hpc3 ↦ ?_
   rw [hx3] at hpc3
   have hd3 : st3.data.dmem = st.data.dmem := (hm3.dmem_eq (noS_wf _) hmem3).trans hd2
@@ -172,19 +175,20 @@ theorem copy_run (hp : Placed code k) {c o q : Nat} (hc : c < 3) (ho0 : 0 < o) (
   -- `bV`: the vector iterations.
   refine (vec_loop (d0 := st.data.dmem) hkV hrV hlV hmV hpV hiV hkpV (by decide) (by decide)
     (noWrap_win hWN (by omega) (by omega)) (by unfold NoWrap at hbN ⊢; omega)
-    (by unfold Apart; rw [toNat_add_ofNat _ _ (by omega)]; omega) 98 0 rfl st3
+    (by unfold Apart; rw [toNat_add_ofNat _ _ (by omega)]; omega)
+    (fun p h ↦ hWR p (rng_sub (by omega) (by decide) h)) (fun p h ↦ hBR p (by unfold InRange at h ⊢; omega)) 98 0 rfl st3
     (hpc3.trans (by rw [hnR])) hrcx3 hrdx3'
     ((hreg3 .rax (by decide) (by decide) (by decide)).trans hrax)
     (by rw [hd3]; exact mapped_win hWM (by omega)) (by rw [hd3]; exact fun x hx ↦ hbM x (by omega))
-    (fun a ha ↦ by rw [hd3]) (fun e he ↦ absurd he (by omega))).bind
+    (fun a ha ↦ by rw [hd3]) (fun e he ↦ absurd he (by omega))).bindR
     fun st4 ⟨hpc4, hrcx4, hrdx4, hreg4, hk4, hso4, hw4, hdf4⟩ ↦ ?_
   -- `bS1`, `bS2`: the scalar iterations' registers.
   obtain ⟨hx5, hmem5, hrcx5, hk5⟩ := hoS1
-  refine exec_at hkS1 hrS1 (noS_wf st4.data) (fun _ h ↦ by rw [hx5] at h; cases h)
+  refine exec_atAF hkS1 hrS1 (noS_wf st4.data) (fun _ h ↦ by rw [hx5] at h; cases h) (envIn_regs trivial)
     (hpc4.trans (by rw [hnV])) (noS_match st4.data) fun st5 hm5 hpc5 ↦ ?_
   rw [hx5] at hpc5
   obtain ⟨hx6, hmem6, hrcx6, hrdx6, hk6⟩ := hoS2
-  refine exec_at hkS2 hrS2 (noS_wf st5.data) (fun _ h ↦ by rw [hx6] at h; cases h)
+  refine exec_atAF hkS2 hrS2 (noS_wf st5.data) (fun _ h ↦ by rw [hx6] at h; cases h) (envIn_regs trivial)
     (hpc5.trans (by rw [hnS1])) (noS_match st5.data) fun st6 hm6 hpc6 ↦ ?_
   rw [hx6] at hpc6
   have hd6 : st6.data.dmem = st4.data.dmem :=
@@ -216,11 +220,12 @@ theorem copy_run (hp : Placed code k) {c o q : Nat} (hc : c < 3) (ho0 : 0 < o) (
       ((hreg3 .rax (by decide) (by decide) (by decide)).trans hrax))
   -- `bL`: the scalar iterations.
   refine (sca_loop (d0 := st.data.dmem) hkL hrL hlL hmL houtL hsrcN hbN
-    (by unfold Apart; rw [toNat_add_ofNat _ _ (by omega)]; omega) 3 0 rfl st6
+    (by unfold Apart; rw [toNat_add_ofNat _ _ (by omega)]; omega)
+    (fun p h ↦ hWR p (rng_sub (by omega) (by decide) h)) hBR 3 0 rfl st6
     (hpc6.trans (by rw [hnS2])) hrdx6' hrcx6' hrax6
     (by rw [hd6]; exact fun x hx ↦ hk4 _ (hd3 ▸ mapped_win hWM (o := o) (l := 38384) (by omega) x hx))
     (by rw [hd6]; exact fun x hx ↦ hk4 _ (hd3 ▸ hbM x hx))
-    (by rw [hd6]; simpa using hso4) (by rw [hd6]; exact hw4)).mono
+    (by rw [hd6]; simpa using hso4) (by rw [hd6]; exact hw4)).monoR
     fun st7 ⟨hpc7, hreg7, hk7, hso7, hw7, hdf7⟩ ↦
       .inr ⟨hb0, ?_, fun r h1 h2 h3 ↦ ?_, ?_, hso7, fun e he ↦ ?_, ?_⟩
   · rw [hpc7, hnL]
@@ -259,14 +264,15 @@ theorem label_34_eq (hp : Placed code k) :
 
 /-- The statement of `copy_run` for copy `c` from `b{kT}`: after `malloc(12800)`, RAX the block
 `buf` and RBX the weights `W`, the exit of a failed `Vec` allocation if `buf` is null, or the block holds word `c` of the entries, at `kE`. -/
-abbrev CopyGoal (c kT kE : Nat) : Prop :=
+abbrev CopyGoal (Rd Wr : BitVec 64 → Prop) (c kT kE : Nat) : Prop :=
   ∀ {F W buf : BitVec 64} {st : MachineState},
     st.pc = Host.addrOf kT → rspOf st.data = F →
     Mapped st.data.dmem (F - 8#64) 33896 → (F - 8#64).toNat + 33896 ≤ 2 ^ 64 →
     reg st.data .rax = buf → reg st.data .rbx = W →
     Mapped st.data.dmem W 38400 → NoWrap W 38400 →
     (buf ≠ 0 → Mapped st.data.dmem buf 12800 ∧ NoWrap buf 12800 ∧ Apart W 38400 buf 12800) →
-    Eventually (step1 Host.exe) (fun st' ↦ (buf = 0 ∧ VecExit st') ∨ (buf ≠ 0 ∧
+    (∀ p, InRange (F - 8#64) 33896 p → Rd p ∧ Wr p) → (∀ p, InRange W 38400 p → Rd p) → (buf ≠ 0 → ∀ p, InRange buf 12800 p → Rd p ∧ Wr p) →
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ (buf = 0 ∧ VecExit st') ∨ (buf ≠ 0 ∧
       st'.pc = Host.addrOf kE ∧
       (∀ r, r ≠ .rcx → r ≠ .rdx → r ≠ .rsi → reg st'.data r = reg st.data r) ∧
       Kept st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem (InRange buf 12800) ∧
@@ -275,8 +281,8 @@ abbrev CopyGoal (c kT kE : Nat) : Prop :=
       st'.data.df = st.data.df)) st
 
 /-- **Copy `1`** (`b18` to `b25`), to `b26`. -/
-theorem copy1_run (hp : Placed code k) : CopyGoal 1 (k + b18Offset) (k + b26Offset) := by
-  intro F W buf st hpc hrsp hfrM hfrN hrax hrbx hWM hWN hbuf
+theorem copy1_run (hp : Placed code k) : CopyGoal Rd Wr 1 (k + b18Offset) (k + b26Offset) := by
+  intro F W buf st hpc hrsp hfrM hfrN hrax hrbx hWM hWN hbuf hFr hWR hBR
   obtain ⟨hxV, hpV, hiV, hkV⟩ := v22_out
   obtain ⟨hxL, houtL⟩ := s25_out
   exact copy_run hp (c := 1) (o := 8) (q := 80) (by decide) (by decide) (by decide) rfl
@@ -288,11 +294,11 @@ theorem copy1_run (hp : Placed code k) : CopyGoal 1 (k + b18Offset) (k + b26Offs
     (b23_in_code.trans hp.1 (by decide)) i23.run i23_out (by rw [Nat.add_assoc, b23_next])
     (b24_in_code.trans hp.1 (by decide)) i24.run i24_out (by rw [Nat.add_assoc, b24_next])
     (b25_in_code.trans hp.1 (by decide)) (hxL ▸ s25.run) (label_25_eq hp) s25_mem houtL
-    (by rw [Nat.add_assoc, b25_next]) hpc hrsp hfrM hfrN hrax hrbx hWM hWN hbuf
+    (by rw [Nat.add_assoc, b25_next]) hpc hrsp hfrM hfrN hrax hrbx hWM hWN hbuf hFr hWR hBR
 
 /-- **Copy `2`** (`b27` to `b34`), to `b35`. -/
-theorem copy2_run (hp : Placed code k) : CopyGoal 2 (k + b27Offset) (k + b35Offset) := by
-  intro F W buf st hpc hrsp hfrM hfrN hrax hrbx hWM hWN hbuf
+theorem copy2_run (hp : Placed code k) : CopyGoal Rd Wr 2 (k + b27Offset) (k + b35Offset) := by
+  intro F W buf st hpc hrsp hfrM hfrN hrax hrbx hWM hWN hbuf hFr hWR hBR
   obtain ⟨hxV, hpV, hiV, hkV⟩ := v31_out
   obtain ⟨hxL, houtL⟩ := s34_out
   exact copy_run hp (c := 2) (o := 16) (q := 88) (by decide) (by decide) (by decide) rfl
@@ -304,7 +310,7 @@ theorem copy2_run (hp : Placed code k) : CopyGoal 2 (k + b27Offset) (k + b35Offs
     (b32_in_code.trans hp.1 (by decide)) i32.run i32_out (by rw [Nat.add_assoc, b32_next])
     (b33_in_code.trans hp.1 (by decide)) i33.run i33_out (by rw [Nat.add_assoc, b33_next])
     (b34_in_code.trans hp.1 (by decide)) (hxL ▸ s34.run) (label_34_eq hp) s34_mem houtL
-    (by rw [Nat.add_assoc, b34_next]) hpc hrsp hfrM hfrN hrax hrbx hWM hWN hbuf
+    (by rw [Nat.add_assoc, b34_next]) hpc hrsp hfrM hfrN hrax hrbx hWM hWN hbuf hFr hWR hBR
 
 end
 

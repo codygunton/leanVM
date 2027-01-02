@@ -258,7 +258,7 @@ theorem SlotCut.dispatch {k1 k2 k3 kA : Nat} (hp : NativeRustcX64.Placed ProverP
   have hBf : ∀ q, foldBf a i h x ch tw padsW sl st.data.dmem q → Ours (a.call rt S m0) ((sl, 640 * a.X.T) :: foldBl a i P ch tw pw eb) q := fun q hq ↦ foldBf_ours hc hi hR hq
   have hH : ∀ w, (passSlot (foldLay sl (half a (!h)).1) M).slots.H w s.data.dmem =
       if wordOf s.data.dmem (sl + BitVec.ofNat 64 (640 * w)) 8 = 18446744073709551615 then [] else [(slotBuf s.data.dmem (foldLay sl (half a (!h)).1) w, 38400 * g)] := fun w ↦ rfl
-  obtain ⟨R, K⟩ := E.run he hK F.free hr H.pt.rsp H.pt.df hBf fun w _ ↦ by
+  obtain ⟨R, K⟩ := E.run he hK F.free hr H.pt.rsp H.pt.df (E.regs (.rbp, .kept .rbp) (by simp [ProveLayer.foldK])) hBf fun w _ ↦ by
     rw [hH]
     split
     · exact ⟨fun _ h ↦ absurd h List.not_mem_nil, .nil⟩

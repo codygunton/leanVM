@@ -210,7 +210,7 @@ theorem frame_of_rel {rt : Runtime} {n : Nat} {σ σ' : RtState} {W G G0 Rel : B
 The blocks `keep` stay. -/
 theorem LRun.moved (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : rspOf d = c.l + 8#64) (hdf : d.df = false) {Si : Nat} (hSi : Fits c Si) {W D : BitVec 64 → Prop}
     {gone keep nb : List Region} {dr : List (Nat × Nat)} (hF : Skip.Frame c.rt σc σ2 (fun q ↦ scratch d Si q ∨ W q) (InRegions (pv.block 1 ++ gone)) d d')
-    (hr' : rspOf d' = rspOf d + 8#64) (hdf' : d'.df = false) (hlow : (0, 16) ∈ dr) (hW : ∀ q, W q → InDr c dr q ∨ InRange c.ps psSize q ∨ D q) (hD : ∀ q, D q → Ours c bl q)
+    (hr' : rspOf d' = rspOf d + 8#64) (hdf' : d'.df = false) (hbp' : reg d' .rbp = reg d .rbp) (hlow : (0, 16) ∈ dr) (hW : ∀ q, W q → InDr c dr q ∨ InRange c.ps psSize q ∨ D q) (hD : ∀ q, D q → Ours c bl q)
     (hgone : ∀ b ∈ gone, b ∈ bl) (hkeep : keep.Sublist bl) (hdisj : ∀ b ∈ keep, b ∉ gone) {sp'' : Sponge} {pf'' : List UInt8} {pv' : VecHdr}
     (hps : ProverStateAt σ2 d'.dmem c.ps sp'' pf'' c.os (hT c pv')) (hsw : LiveSwap σc σ2 (pv.block 1 ++ gone) (pv'.block 1 ++ nb))
     (hfrom : ∀ b ∈ pv'.block 1 ++ nb, b ∈ pv.block 1 ++ gone ∨ ∀ q, InRange b.1 b.2 q → Born σc d.dmem q ∨ InRegions (pv.block 1 ++ gone) q)
@@ -269,7 +269,7 @@ theorem LRun.moved (he : LEntry c) (h : LRun c lines bl sp' pf' pv σc d) (hr : 
     · exact (hD q hq).elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr (.inr h))
   refine ⟨h.call he hF.base hF.hole hWo (fun q ⟨b, hb, hq⟩ ↦ (List.mem_append.mp hb).symm.imp (fun hb ↦ ⟨b, hgone b hb, hq⟩) fun hb ↦ ⟨b, hb, hq⟩)
     (fun x hx ↦ ?_) (fun b hb ↦ ?_) hps (fun q ⟨b, hb, hq⟩ ↦ ?_) (fun b hb ↦ ?_) (List.pairwise_append.mpr ⟨(List.pairwise_append.mp hap).2.1, h.blApart.sublist hkeep, fun a ha b hb ↦ ?_⟩),
-    ((L.sub (X' := KeepBut c σc d.dmem (InRegions (pv.block 1 ++ gone)) fun q ↦ InRange c.ps psSize q ∨ D q) fun q hq ↦ hq.1).more hlow).call hSi' hF hr' hdf' (fun q hq ↦ ?_)
+    ((L.sub (X' := KeepBut c σc d.dmem (InRegions (pv.block 1 ++ gone)) fun q ↦ InRange c.ps psSize q ∨ D q) fun q hq ↦ hq.1).more hlow).call hSi' hF hr' hdf' hbp' (fun q hq ↦ ?_)
       (fun q hq ↦ ⟨fun hk ↦ hk.2.2 hq, fun hs ↦ ?_⟩) fun q hq ↦ ⟨fun hk ↦ hk.2.1 hq, fun hs ↦ ?_⟩⟩
   · by_cases hx' : x ∈ pv.block 1 ++ gone
     · exact .inr ⟨Nat.pos_iff_ne_zero.mp (hla.2.2 x hx).2.2.2.2.1, fun p hp ↦ ⟨x, hx', hp⟩⟩
@@ -339,7 +339,7 @@ theorem LRun.addScalar (hadd : AddScalarAt c.rt S) (hSi : Fits c (addScalarStack
       · refine .inr fun q hq ↦ ?_
         obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hq
         exact or_assoc.mpr ((hH b hb).2.2 i hi).1
-    obtain ⟨a1, a2⟩ := h.moved (D := fun _ ↦ False) (gone := []) (keep := bl) (nb := []) (pv' := pv') he hr hdf hSi hF h2 hdf' (List.mem_singleton_self _) (fun q hq ↦ .inr (.inl hq))
+    obtain ⟨a1, a2⟩ := h.moved (D := fun _ ↦ False) (gone := []) (keep := bl) (nb := []) (pv' := pv') he hr hdf hSi hF h2 hdf' (hpost.1.1 .rbp rfl) (List.mem_singleton_self _) (fun q hq ↦ .inr (.inl hq))
       (fun _ hq ↦ hq.elim) (fun _ hb ↦ absurd hb List.not_mem_nil) (List.Sublist.refl _) (fun _ _ ↦ List.not_mem_nil) hps (by rw [List.append_nil, List.append_nil]; exact hsw)
       hfr (by rw [List.append_nil]; exact block_pair _ _)
     rw [List.append_nil] at a2
@@ -438,7 +438,7 @@ theorem LRun.duplex (hdup : DuplexSpec) (he : LEntry c) (h : LRun c lines bl sp'
     · exact .inr (.inl (sub q hq))
     · obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hq
       exact .inl ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), o + i, by omega, by simp, by simp only; omega, Prove.add_add_ofNat _ _ _⟩
-  obtain ⟨a1, a2⟩ := h.moved (D := fun _ ↦ False) (gone := []) (keep := bl) (nb := []) (pv' := pv) (dr := [(0, 16), (o, o + 24)]) he hr hdf hSi hF h2 hdf' (List.mem_cons_self ..)
+  obtain ⟨a1, a2⟩ := h.moved (D := fun _ ↦ False) (gone := []) (keep := bl) (nb := []) (pv' := pv) (dr := [(0, 16), (o, o + 24)]) he hr hdf hSi hF h2 hdf' (hsv.1 .rbp rfl) (List.mem_cons_self ..)
     hWd (fun _ hq ↦ hq.elim) (fun _ hb ↦ absurd hb List.not_mem_nil) (List.Sublist.refl _) (fun _ _ ↦ List.not_mem_nil) hps' hsw (fun b hb ↦ .inl hb) (by rw [List.append_nil]; exact block_pair _ _)
   rw [List.append_nil] at a2
   rw [hsmp] at cont

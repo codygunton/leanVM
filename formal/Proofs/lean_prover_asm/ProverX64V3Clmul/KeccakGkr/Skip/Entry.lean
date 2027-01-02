@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.KeccakGkr.Skip.EntryExec
 public import ProverX64V3Clmul.KeccakGkr.Skip.Contract
 public import ProverX64V3Clmul.KeccakGkr.Skip.Calls
+public import ProverX64V3Clmul.KeccakGkr.Skip.Conf
 public import ProverX64V3Clmul.Pool.GPowers.Ends
 public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Runtime.X64.CallRuleTac
@@ -18,13 +19,14 @@ stack probe's nine stores, the claim's end at `frm m + 248`, and the call of `__
 - `frm_toNat`: the frame's place.
 - `b0_run`: the pushes and the probe's first store, to `b1`.
 - `probe_loop`: the probe's eight pages, to `b2`.
-- `entry_run`: from the entry to `b3`, after `__tls_get_addr`, with the runtime's effect a `Frame`
+- `entry_call`: from the entry to the call of `__tls_get_addr` (`AtTls`), in any run that may write the stack; `AtTls.back`: its return (`AtSlot`).
+- `entry_run`: from the entry to `b3` in the program's own run, with the runtime's effect a `Frame`
   on the entry's stack.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Skip
 
-open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverX64V3Clmul.KeccakGkr.SkipClmulSkipBlockClosure1
 open ProverX64V3Clmul.Pool (exec_at_ro)
 
@@ -136,7 +138,7 @@ theorem stk_mapped {m : MachineData} {S : Nat} (hst : StackOk m S) {a : BitVec 6
 end
 
 public section
-variable [Host] {k : Nat}
+variable [Host] {C : Conf} {k : Nat}
 
 theorem b0_at (hp : Placed code k) : b0.IsInfixAt Host.prog (k + b0Offset) :=
   b0_in_code.trans hp.1 (by decide)
@@ -149,8 +151,8 @@ theorem b2_at (hp : Placed code k) : b2.IsInfixAt Host.prog (k + b2Offset) :=
 `32768` below it, RBP the pushed RBP's address, the other registers kept; the pushes in place
 (`Saves`), memory changed only from `frm m - 8` to the entry's RSP. -/
 theorem b0_run (hp : Placed code k) {m : MachineData} {S : Nat} (hst : StackOk m S)
-    (hS : closure1Frame ≤ S) (hal : (rspOf m).toNat % 16 = 8) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + b1Offset) ∧
+    (hS : closure1Frame ≤ S) (hal : (rspOf m).toNat % 16 = 8) (hCs : ∀ p, scratchRet m S p → C.Rd p ∧ C.Wr p) :
+    Eventually C.tr (fun st ↦ st.pc = Host.addrOf (k + b1Offset) ∧
       reg st.data .rsp = frm m - 8#64 + BitVec.ofNat 64 33864 ∧
       reg st.data .r11 = frm m - 8#64 + BitVec.ofNat 64 1096 ∧
       reg st.data .rbp = rspOf m - 8#64 ∧
@@ -192,7 +194,17 @@ theorem b0_run (hp : Placed code k) {m : MachineData} {S : Nat} (hst : StackOk m
       generalize (r - 48#64) &&& BitVec.ofNat 64 M32 = X
       bv_omega
   obtain ⟨hx, hmem, hrsp, hr11, hrbp, hkeep⟩ := q0_out
-  refine exec_at (b0_at hp) q0.run hwf (fun _ h ↦ by rw [hx] at h; cases h) rfl hm
+  have hC48 : ∀ p, InRange (r - 48#64) 48 p → C.Rd p ∧ C.Wr p := fun p h ↦ hCs p (by
+    rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)] at h
+    rw [scratchRet_iff hS0 htop, ← hr]
+    omega)
+  have hCF : ∀ p, InRange (F - 8#64) 33896 p → C.Rd p ∧ C.Wr p := fun p h ↦ hCs p (by
+    rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)] at h
+    rw [scratchRet_iff hS0 htop, ← hr]
+    omega)
+  refine exec_atCF (b0_at hp) q0.run hwf (fun _ h ↦ by rw [hx] at h; cases h)
+    (envIn_regs ⟨⟨wr_all (fun p h ↦ (hC48 p h).1) (Nat.le_refl _) (by decide), .inr (wr_all (fun p h ↦ (hC48 p h).2) (Nat.le_refl _) (by decide))⟩,
+      ⟨wr_all (fun p h ↦ (hCF p h).1) (Nat.le_refl _) (by decide), .inr (wr_all (fun p h ↦ (hCF p h).2) (Nat.le_refl _) (by decide))⟩, trivial⟩) rfl hm
     fun st hm1 hpc1 ↦ .done _ ⟨?_, ?_, ?_, ?_, fun r' h1 h2 h3 ↦ ?_, ?_, hm1.kept hwf, ?_, hm1.df⟩
   · rw [hx] at hpc1
     exact hpc1.trans (by rw [Nat.add_assoc, b0_next])
@@ -264,11 +276,11 @@ theorem ofInt_probe {j : Nat} (hj : j ≤ 8) :
 /-- **The stack probe** (`b1`), from page `j`: RSP `4096 j` below the probe's start, R11 its end,
 in the frame's `33896` bytes from `G` (`frm m - 8`); to `b2` with RSP `1096` above `G`, the other
 registers kept, memory changed only in the frame. -/
-theorem probe_loop (hp : Placed code k) {G : BitVec 64} (hG : G.toNat + 33896 ≤ 2 ^ 64) :
+theorem probe_loop (hp : Placed code k) {G : BitVec 64} (hG : G.toNat + 33896 ≤ 2 ^ 64) (hCG : ∀ p, InRange G 33896 p → C.Rd p ∧ C.Wr p) :
     ∀ n j, j + n + 1 = 8 → ∀ st : MachineState, st.pc = Host.addrOf (k + b1Offset) →
       reg st.data .rsp = G + BitVec.ofNat 64 (33864 - 4096 * j) →
       reg st.data .r11 = G + BitVec.ofNat 64 1096 → Mapped st.data.dmem G 33896 →
-      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b2Offset) ∧
+      Eventually C.tr (fun st' ↦ st'.pc = Host.addrOf (k + b2Offset) ∧
         reg st'.data .rsp = G + BitVec.ofNat 64 1096 ∧
         (∀ r, r ≠ .rsp → reg st'.data r = reg st.data r) ∧ Kept st.data.dmem st'.data.dmem ∧
         SameOutside st.data.dmem st'.data.dmem (InRange G 33896) ∧ st'.data.df = st.data.df) st := by
@@ -291,7 +303,8 @@ theorem probe_loop (hp : Placed code k) {G : BitVec 64} (hG : G.toNat + 33896 �
         rw [ofInt_probe (by omega), hrsp]
       · show reg st.data .r11 = G + BitVec.ofInt 64 1096
         rw [show BitVec.ofInt 64 1096 = BitVec.ofNat 64 1096 from BitVec.ofInt_natCast 64 1096, hr11]
-    refine exec_at (b1_at hp) hx hwf (fun _ h ↦ by rw [hex] at h; cases h) hpc hm
+    refine exec_atCF (b1_at hp) hx hwf (fun _ h ↦ by rw [hex] at h; cases h)
+      (envIn_regs ⟨⟨wr_all (fun p h ↦ (hCG p h).1) (Nat.le_refl _) (by decide), .inr (wr_all (fun p h ↦ (hCG p h).2) (Nat.le_refl _) (by decide))⟩, trivial⟩) hpc hm
       fun st1 hm1 hpc1 ↦ ?_
     have hreg1 : ∀ r, r ≠ .rsp → reg st1.data r = reg st.data r := by
       intro r hr
@@ -341,37 +354,61 @@ theorem probe_loop (hp : Placed code k) {G : BitVec 64} (hG : G.toNat + 33896 �
     rw [h7] at hpc1
     simp only [↓reduceIte] at hpc1
     refine (ih (j + 1) (by omega) st1 (hpc1.trans (label_1_eq hp)) hrsp1
-      ((hreg1 .r11 (by decide)).trans hr11) (mapped_congr' hk1 hmap)).mono
+      ((hreg1 .r11 (by decide)).trans hr11) (mapped_congr' hk1 hmap)).monoR
       fun st2 ⟨hpc2, hrsp2, hreg2, hk2, hs2, hdf2⟩ ↦
         ⟨hpc2, hrsp2, fun r hr ↦ (hreg2 r hr).trans (hreg1 r hr), fun a ha ↦ hk2 a (hk1 a ha),
           fun a ha ↦ (hs2 a ha).trans (hs1 a ha), hdf2.trans hm1.df⟩
 
+end
 
-/-- **Closure1's entry, to `b3`**: the prologue, the probe, the claim's end at `frm m + 248`, and
-`__tls_get_addr` on `WORKER_ID`'s `tls_index`, which returns `tb`. RSP the frame's base, RBX the
-view, R15 the closure, R14 the claim's start, RBP the pushed RBP's address, R12 and R13 kept; the
-pushes in place; the runtime's effect a `Frame` from the entry on its stack, the live blocks
-unchanged. -/
-theorem entry_run (hp : Placed code k) {rt : Runtime} {S S' : Nat} {tb : BitVec 64}
-    (htls : TlsGetAddrSpec rt S' tb)
-    (hplt : PltJmp "__tls_get_addr")
-    (hS : closure1Frame + S' ≤ S) {E : SkipEnv} {σ : RtState} {m : MachineData}
+@[expose] public section
+
+/-- **Closure1 at its call of `__tls_get_addr`**, entered at `m`: RSP the return address below the frame, RDI `WORKER_ID`'s `tls_index`, RBX the view, R15 the
+closure, R14 the claim's start, RBP the pushed RBP's address, R12 and R13 kept; the pushes and the claim's end in place. -/
+structure AtTls [Host] (k : Nat) (E : SkipEnv) (m : MachineData) (st : MachineState) : Prop where
+  pc : st.pc = Kraken.label! "__tls_get_addr@PLT"
+  ret : retOf st.data = Host.addrOf (k + b3Offset)
+  rsp : rspOf st.data = frm m - 8#64
+  rdi : reg st.data .rdi = E.tlsIndex
+  df : st.data.df = false
+  rbx : reg st.data .rbx = E.view
+  r15 : reg st.data .r15 = E.env
+  r14 : reg st.data .r14 = reg m .rsi
+  rbp : reg st.data .rbp = rspOf m - 8#64
+  r12 : reg st.data .r12 = reg m .r12
+  r13 : reg st.data .r13 = reg m .r13
+  saves : Saves m st.data.dmem
+  stop : WordAt st.data.dmem (frm m + 248#64) 8 (reg m .rdx).toNat
+  kept : Kept m.dmem st.data.dmem
+  same : SameOutside m.dmem st.data.dmem (InRange (frm m - 8#64) ((rspOf m).toNat - (frm m - 8#64).toNat))
+
+/-- **Closure1 at `b3`**, entered at `m`, after `__tls_get_addr` returned `tb`. -/
+structure AtSlot [Host] (k : Nat) (E : SkipEnv) (m : MachineData) (tb : BitVec 64) (st : MachineState) : Prop where
+  pc : st.pc = Host.addrOf (k + b3Offset)
+  rsp : rspOf st.data = frm m
+  rbx : reg st.data .rbx = E.view
+  r15 : reg st.data .r15 = E.env
+  r14 : reg st.data .r14 = reg m .rsi
+  rax : reg st.data .rax = tb
+  rbp : reg st.data .rbp = rspOf m - 8#64
+  r12 : reg st.data .r12 = reg m .r12
+  r13 : reg st.data .r13 = reg m .r13
+  saves : Saves m st.data.dmem
+  stop : WordAt st.data.dmem (frm m + 248#64) 8 (reg m .rdx).toNat
+  df : st.data.df = false
+
+end
+
+public section
+variable [Host] {C : Conf} {k : Nat}
+
+/-- **Closure1's entry, to its call of `__tls_get_addr`**: the prologue, the probe, and the claim's end at `frm m + 248`. -/
+theorem entry_call (hp : Placed code k) {S : Nat} (hS : closure1Frame ≤ S) {E : SkipEnv} {m : MachineData}
     (hst : StackOk m S) (hal : (rspOf m).toNat % 16 = 8) (hrdi : reg m .rdi = E.env)
-    (hview : WordAt m.dmem E.env 8 E.view.toNat) (henvM : Mapped m.dmem E.env 16)
-    (henvN : NoWrap E.env 16) (htlsM : Mapped m.dmem E.tlsIndex 16) (htlsN : NoWrap E.tlsIndex 16)
-    (htls8 : WordAt m.dmem (E.tlsIndex + 8#64) 8 0)
-    (htlsL : E.tlsIndex = (Kraken.label! tlsldL).toBitVec)
-    (hJ : ∀ p, scratchRet m S p → ¬ InRange E.env 16 p ∧ ¬ InRange E.tlsIndex 16 p)
-    (hoff : ∀ p, scratchRet m S p → ¬ σ.own p ∧ GotApart p 1)
-    (hrt : RtAt rt σ m.dmem) (hdf : m.df = false) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + b3Offset) ∧
-      rspOf st.data = frm m ∧ reg st.data .rbx = E.view ∧ reg st.data .r15 = E.env ∧
-      reg st.data .r14 = reg m .rsi ∧ reg st.data .rax = tb ∧
-      reg st.data .rbp = rspOf m - 8#64 ∧ reg st.data .r12 = reg m .r12 ∧
-      reg st.data .r13 = reg m .r13 ∧ Saves m st.data.dmem ∧
-      WordAt st.data.dmem (frm m + 248#64) 8 (reg m .rdx).toNat ∧ st.data.df = false ∧
-      ∃ σ', Frame rt σ σ' (scratch m S) (fun _ ↦ False) m st.data ∧ σ'.live = σ.live)
-      ⟨m, Host.addrOf (k + b0Offset)⟩ := by
+    (hview : WordAt m.dmem E.env 8 E.view.toNat) (henvM : Mapped m.dmem E.env 16) (henvN : NoWrap E.env 16)
+    (htlsL : E.tlsIndex = (Kraken.label! tlsldL).toBitVec) (hJ : ∀ p, scratchRet m S p → ¬ InRange E.env 16 p) (hdf : m.df = false)
+    (hCs : ∀ p, scratchRet m S p → C.Rd p ∧ C.Wr p) (hCe : ∀ p, InRange E.env 16 p → C.Rd p) :
+    Eventually C.tr (AtTls k E m) ⟨m, Host.addrOf (k + b0Offset)⟩ := by
   have hS' := hS
   rw [show closure1Frame = 33968 from rfl] at hS'
   have hS0 := hst.1
@@ -387,12 +424,13 @@ theorem entry_run (hp : Placed code k) {rt : Runtime} {S S' : Nat} {tb : BitVec 
     rw [scratchRet_iff (by omega) htop]
     omega
   have hGm : Mapped m.dmem G 33896 := stk_mapped hst (by omega) (by omega)
-  have hpre : RtPre rt S σ m := ⟨hst, hrt.1, hrt.2.1, fun p hp ↦ (hoff p hp).1, hrt.2.2,
-    fun l hl i hi hp ↦ (hoff _ hp).2 l hl i hi (by simp [InRange])⟩
-  refine (b0_run hp hst (Nat.le_trans (Nat.le_add_right _ _) hS) hal).bind
+  have hCF : ∀ p, InRange G 33896 p → C.Rd p ∧ C.Wr p := fun p h ↦ hCs p (hscr p (by
+    rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)] at h ⊢
+    omega))
+  refine (b0_run hp hst hS hal hCs).bindR
     fun st1 ⟨hpc1, hrsp1, hr111, hrbp1, hreg1, hsv1, hk1, hs1, hdf1⟩ ↦ ?_
-  refine (probe_loop hp (G := G) (by omega) 7 0 rfl st1 hpc1 (by simpa using hrsp1) hr111
-    (mapped_congr' hk1 hGm)).bind fun st2 ⟨hpc2, hrsp2, hreg2, hk2, hs2, hdf2⟩ ↦ ?_
+  refine (probe_loop hp (G := G) (by omega) hCF 7 0 rfl st1 hpc1 (by simpa using hrsp1) hr111
+    (mapped_congr' hk1 hGm)).bindR fun st2 ⟨hpc2, hrsp2, hreg2, hk2, hs2, hdf2⟩ ↦ ?_
   have hreg12 : ∀ r, r ≠ .rsp → r ≠ .r11 → r ≠ .rbp → reg st2.data r = reg m r := fun r h1 h2 h3 ↦
     (hreg2 r h1).trans (hreg1 r h1 h2 h3)
   have hk12 : Kept m.dmem st2.data.dmem := fun a ha ↦ hk2 a (hk1 a ha)
@@ -404,7 +442,7 @@ theorem entry_run (hp : Placed code k) {rt : Runtime} {S S' : Nat} {tb : BitVec 
     apart_of_not_inRange (by omega) (by decide) (by decide) fun i hi h ↦
       (hJ _ (hscr _ (by
         rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)] at h ⊢
-        omega))).1 (ProverX64V3Clmul.Runtime.inRange_add (by decide) hi)
+        omega))) (ProverX64V3Clmul.Runtime.inRange_add (by decide) hi)
   have hwf2 : env2.WFRo := by
     refine Env.wf_of_ro ⟨⟨mapped_congr' hk12 hGm, show NoWrap G 33896 by unfold NoWrap; omega⟩,
       ⟨mapped_congr' hk12 henvM, henvN⟩, trivial⟩ ?_
@@ -427,7 +465,9 @@ theorem entry_run (hp : Placed code k) {rt : Runtime} {S S' : Nat} {tb : BitVec 
     · show reg st2.data .rdi = E.env + BitVec.ofInt 64 0
       rw [show BitVec.ofInt 64 0 = 0#64 from hz 0, BitVec.add_zero, hreg12 .rdi (by decide) (by decide) (by decide), hrdi]
   obtain ⟨hx2, hmem2, hrsp2', hrbx2, hrdi2, hr142, hr152, hkeep2⟩ := q2_out
-  refine exec_at_ro (b2_at hp) q2.run hwf2 (fun _ _ ↦ rfl) hpc2 hm2 fun st3 hm3 hpc3 ↦ ?_
+  refine exec_atC (b2_at hp) q2.run hwf2 (fun _ _ ↦ rfl)
+    (envIn_regs ⟨⟨wr_all (fun p h ↦ (hCF p h).1) (Nat.le_refl _) (by decide), .inr (wr_all (fun p h ↦ (hCF p h).2) (Nat.le_refl _) (by decide))⟩,
+      ⟨wr_all hCe (Nat.le_refl _) (by decide), .inl (by simp [env2])⟩, trivial⟩) hpc2 hm2 fun st3 hm3 hpc3 ↦ ?_
   rw [hx2] at hpc3
   have hrsp3 : rspOf st3.data = G := by
     show reg st3.data .rsp = G
@@ -464,32 +504,7 @@ theorem entry_run (hp : Placed code k) {rt : Runtime} {S S' : Nat} {tb : BitVec 
   have hrdi3 : reg st3.data .rdi = E.tlsIndex := by
     rw [hreg3 _ _ hrdi2, htlsL]
     rfl
-  -- `__tls_get_addr`: its stack below the frame, inside the entry's.
-  have hj : (rspOf m).toNat - G.toNat ≤ 33968 := by omega
-  have hpre3 : RtPre rt S' σ st3.data := by
-    have hG' : rspOf m - BitVec.ofNat 64 ((rspOf m).toNat - G.toNat) = G := by bv_omega
-    refine RtPre.of_push (j := (rspOf m).toNat - G.toNat) ?_ ?_ hk13 (by rw [hG']; exact hs13)
-    · refine ⟨StackOk.mono hst (by omega), hrt.1, hrt.2.1, fun p hp ↦ (hoff p ?_).1, hrt.2.2,
-        fun l hl i hi hp ↦ (hoff (gotAddr l + BitVec.ofNat 64 i) ?_).2 l hl i hi (by simp [InRange])⟩
-      · rw [scratchRet_iff (by omega) htop] at hp ⊢; omega
-      · rw [scratchRet_iff (by omega) htop] at hp ⊢; omega
-    · rw [hrsp3]
-      bv_omega
-  have hspec := ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σ
   have hdf3 : st3.data.df = false := hm3.df.trans (hdf2.trans (hdf1.trans hdf))
-  refine call_then hpc3 hspec ⟨hpre3, by rw [hrdi3]; exact mapped_congr' hk13 htlsM,
-    by rw [hrdi3]; exact htlsN, .of (by rw [hrsp3]; omega) hdf3⟩ fun st4 hpc4 hrsp4 ⟨⟨σ', hpost, hkl, hrax, hhole⟩, hdf4⟩ ↦ ?_
-  have hsv4 := hpost.1.1
-  -- The call keeps the bytes of the entry's stack from the frame's base up.
-  have hkeep4 : ∀ p, scratchRet m S p → G.toNat ≤ p.toNat → (st3.data.dmem.get? p).isSome →
-      st4.data.dmem.get? p = st3.data.dmem.get? p := fun p hp hGp hs ↦
-    hpost.2.2.2.1 p fun h ↦ by
-      rcases h with h | h | h | h
-      · exact (hoff p hp).1 h
-      · rw [scratch_iff (by rw [hrsp3]; omega), hrsp3] at h
-        omega
-      · exact h
-      · exact not_isNone_of_isSome hs h
   have hpush : ∀ p, InRange (rspOf m - 48#64) 48 p → scratchRet m S p ∧ G.toNat ≤ p.toNat ∧
       ¬ InRange G 33896 p := fun p h ↦ by
     rw [ProverX64V3Clmul.Runtime.inRange_iff (by bv_omega)] at h
@@ -507,41 +522,69 @@ theorem entry_run (hp : Placed code k) {rt : Runtime} {S S' : Nat} {tb : BitVec 
   rw [show (Sym.reg .rdx).eval env2 = reg m .rdx from
     hreg12 .rdx (by decide) (by decide) (by decide)] at hw256
   have hG256 : G + BitVec.ofNat 64 256 = F + 248#64 := by rw [hGdef]; bv_omega
-  refine .done _ ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hdf4, σ', ?_, hkl⟩
-  · rw [hpc4, Nat.add_assoc, b2_next]
-  · rw [hrsp4, hrsp3, hGdef]
-    exact BitVec.sub_add_cancel _ _
-  · rw [NativeRustcX64.reg, hsv4 .rbx rfl, ← NativeRustcX64.reg, hreg3 _ _ hrbx2]
+  refine .done _ ⟨hpc3.1, by rw [hpc3.2, Nat.add_assoc, b2_next], hrsp3, hrdi3, hdf3, ?_, ?_, ?_, ?_, ?_, ?_, ?_, by rw [← hG256]; exact hw256, hk13, hs13⟩
+  · rw [hreg3 _ _ hrbx2]
     show env2.load 1 0 8 = E.view
     rw [ProverX64V3Clmul.Pool.load_eq_wordOf]
     show BitVec.ofNat 64 (wordOf st2.data.dmem (E.env + BitVec.ofNat 64 0) 8) = E.view
     rw [BitVec.add_zero, (hview.of_agree fun i hi ↦ ?_).2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
     refine (hs2 _ fun h ↦ ?_).trans (hs1 _ fun h' ↦ ?_)
-    · exact (hJ _ (hscr _ (hW1 _ h))).1
+    · exact hJ _ (hscr _ (hW1 _ h))
         (ProverX64V3Clmul.Runtime.inRange_add (n := 16) (i := i) (by decide) (by omega))
-    · refine (hJ _ (hscr _ ?_)).1
+    · refine hJ _ (hscr _ ?_)
         (ProverX64V3Clmul.Runtime.inRange_add (n := 16) (i := i) (by decide) (by omega))
       rwa [← hGdef, show (rspOf m).toNat - F.toNat + 8 = (rspOf m).toNat - G.toNat by omega] at h'
-  · rw [NativeRustcX64.reg, hsv4 .r15 rfl, ← NativeRustcX64.reg, hreg3 _ _ hr152]
+  · rw [hreg3 _ _ hr152]
     show E.env + BitVec.ofInt 64 0 = E.env
     rw [show BitVec.ofInt 64 0 = 0#64 from hz 0, BitVec.add_zero]
-  · rw [NativeRustcX64.reg, hsv4 .r14 rfl, ← NativeRustcX64.reg, hreg3 _ _ hr142]
+  · rw [hreg3 _ _ hr142]
     exact hreg12 .rsi (by decide) (by decide) (by decide)
-  · rw [hrax, hrdi3, ((htls8.of_agree fun i hi ↦ hs13 _ fun h ↦ (hJ _ (hscr _ h)).2 ?_)).2]
-    · exact BitVec.add_zero _
-    · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-      exact ProverX64V3Clmul.Runtime.inRange_add (by decide) (by omega)
-  · rw [NativeRustcX64.reg, hsv4 .rbp rfl, ← NativeRustcX64.reg,
-      hreg3 _ _ ((hkeep2 .rbp (mem_allRegs _) (by decide) (by decide) (by decide) (by decide) (by decide)))]
+  · rw [hreg3 _ _ ((hkeep2 .rbp (mem_allRegs _) (by decide) (by decide) (by decide) (by decide) (by decide)))]
     exact (hreg2 .rbp (by decide)).trans hrbp1
-  · rw [NativeRustcX64.reg, hsv4 .r12 rfl, ← NativeRustcX64.reg,
-      hreg3 _ _ ((hkeep2 .r12 (mem_allRegs _) (by decide) (by decide) (by decide) (by decide) (by decide)))]
+  · rw [hreg3 _ _ ((hkeep2 .r12 (mem_allRegs _) (by decide) (by decide) (by decide) (by decide) (by decide)))]
     exact hreg12 .r12 (by decide) (by decide) (by decide)
-  · rw [NativeRustcX64.reg, hsv4 .r13 rfl, ← NativeRustcX64.reg,
-      hreg3 _ _ ((hkeep2 .r13 (mem_allRegs _) (by decide) (by decide) (by decide) (by decide) (by decide)))]
+  · rw [hreg3 _ _ ((hkeep2 .r13 (mem_allRegs _) (by decide) (by decide) (by decide) (by decide) (by decide)))]
     exact hreg12 .r13 (by decide) (by decide) (by decide)
-  · refine ((hsv1.of_same (by omega) fun p hp ↦ hs2 p (hpush p hp).2.2).of_same (by omega)
-      fun p hp ↦ hs3 p (hpush p hp).2.2).of_same (by omega) fun p hp ↦ ?_
+  · exact (hsv1.of_same (by omega) fun p hp ↦ hs2 p (hpush p hp).2.2).of_same (by omega)
+      fun p hp ↦ hs3 p (hpush p hp).2.2
+
+/-- **The return of `__tls_get_addr`**: it kept the callee-saved registers, and the entry's stack from the frame's base up. -/
+theorem AtTls.back {S : Nat} {E : SkipEnv} {m : MachineData} {tb : BitVec 64} {st3 st4 : MachineState} (h : AtTls k E m st3) (hst : StackOk m S)
+    (hS : closure1Frame ≤ S) (hal : (rspOf m).toNat % 16 = 8) (hpc : st4.pc = retOf st3.data) (hrsp4 : rspOf st4.data = rspOf st3.data + 8#64)
+    (hsv4 : ∀ r, calleeSaved r = true → st4.data.regs.get64 r = st3.data.regs.get64 r) (hdf4 : st4.data.df = false) (hrax : reg st4.data .rax = tb)
+    (hkeep4 : ∀ p, scratchRet m S p → (frm m - 8#64).toNat ≤ p.toNat → (st3.data.dmem.get? p).isSome → st4.data.dmem.get? p = st3.data.dmem.get? p) :
+    AtSlot k E m tb st4 := by
+  have hS' := hS
+  rw [show closure1Frame = 33968 from rfl] at hS'
+  have hS0 := hst.1
+  have htop := hst.2.1
+  obtain ⟨hF32, hF1, hF2⟩ := frm_toNat (m := m) (by omega) hal
+  set F := frm m with hFdef
+  set G := F - 8#64 with hGdef
+  have hG : G.toNat = F.toNat - 8 := by rw [hGdef]; bv_omega
+  have hscr : ∀ p, InRange G ((rspOf m).toNat - G.toNat) p → scratchRet m S p := fun p hp ↦ by
+    rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)] at hp
+    rw [scratchRet_iff (by omega) htop]
+    omega
+  have hk13 := h.kept
+  have hpush : ∀ p, InRange (rspOf m - 48#64) 48 p → scratchRet m S p ∧ G.toNat ≤ p.toNat ∧
+      ¬ InRange G 33896 p := fun p h ↦ by
+    rw [ProverX64V3Clmul.Runtime.inRange_iff (by bv_omega)] at h
+    rw [scratchRet_iff (by omega) htop, ProverX64V3Clmul.Runtime.inRange_iff (by omega)]
+    have : (rspOf m - 48#64).toNat = (rspOf m).toNat - 48 := by bv_omega
+    omega
+  have hmapS : ∀ p, scratchRet m S p → p.toNat < (rspOf m).toNat → (m.dmem.get? p).isSome := by
+    intro p hp hlt
+    rw [scratchRet_iff (by omega) htop] at hp
+    have := stk_mapped hst (a := p) (n := 1) (by omega) (by omega) 0 (by omega)
+    rwa [BitVec.add_zero] at this
+  have hG256 : G + BitVec.ofNat 64 256 = F + 248#64 := by rw [hGdef]; bv_omega
+  have hw256 : WordAt st3.data.dmem (G + BitVec.ofNat 64 256) 8 (reg m .rdx).toNat := by rw [hG256]; exact h.stop
+  refine ⟨hpc.trans h.ret, ?_, (hsv4 .rbx rfl).trans h.rbx, (hsv4 .r15 rfl).trans h.r15, (hsv4 .r14 rfl).trans h.r14, hrax, (hsv4 .rbp rfl).trans h.rbp,
+    (hsv4 .r12 rfl).trans h.r12, (hsv4 .r13 rfl).trans h.r13, ?_, ?_, hdf4⟩
+  · rw [hrsp4, h.rsp, ← hFdef]
+    exact BitVec.sub_add_cancel _ _
+  · refine h.saves.of_same (by omega) fun p hp ↦ ?_
     obtain ⟨h1, h2, -⟩ := hpush p hp
     refine hkeep4 p h1 h2 (hk13 _ (hmapS p h1 ?_))
     rw [ProverX64V3Clmul.Runtime.inRange_iff (by bv_omega)] at hp
@@ -556,6 +599,80 @@ theorem entry_run (hp : Placed code k) {rt : Runtime} {S S' : Nat} {tb : BitVec 
       rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), hn]
       omega
     exact hkeep4 _ (hscr _ hin) (by omega) (hk13 _ (hmapS _ (hscr _ hin) (by omega)))
+
+/-- **Closure1's entry, to `b3`**: the prologue, the probe, the claim's end at `frm m + 248`, and
+`__tls_get_addr` on `WORKER_ID`'s `tls_index`, which returns `tb`. RSP the frame's base, RBX the
+view, R15 the closure, R14 the claim's start, RBP the pushed RBP's address, R12 and R13 kept; the
+pushes in place; the runtime's effect a `Frame` from the entry on its stack, the live blocks
+unchanged. -/
+theorem entry_run (hp : Placed code k) {rt : Runtime} {S S' : Nat} {tb : BitVec 64}
+    (htls : TlsGetAddrSpec rt S' tb)
+    (hplt : PltJmp "__tls_get_addr")
+    (hS : closure1Frame + S' ≤ S) {E : SkipEnv} {σ : RtState} {m : MachineData}
+    (hst : StackOk m S) (hal : (rspOf m).toNat % 16 = 8) (hrdi : reg m .rdi = E.env)
+    (hview : WordAt m.dmem E.env 8 E.view.toNat) (henvM : Mapped m.dmem E.env 16)
+    (henvN : NoWrap E.env 16) (htlsM : Mapped m.dmem E.tlsIndex 16) (htlsN : NoWrap E.tlsIndex 16)
+    (htls8 : WordAt m.dmem (E.tlsIndex + 8#64) 8 0)
+    (htlsL : E.tlsIndex = (Kraken.label! tlsldL).toBitVec)
+    (hJ : ∀ p, scratchRet m S p → ¬ InRange E.env 16 p ∧ ¬ InRange E.tlsIndex 16 p)
+    (hoff : ∀ p, scratchRet m S p → ¬ σ.own p ∧ GotApart p 1)
+    (hrt : RtAt rt σ m.dmem) (hdf : m.df = false) :
+    Eventually (step1 Host.exe) (fun st ↦ AtSlot k E m tb st ∧
+      ∃ σ', Frame rt σ σ' (scratch m S) (fun _ ↦ False) m st.data ∧ σ'.live = σ.live)
+      ⟨m, Host.addrOf (k + b0Offset)⟩ := by
+  have hS' := hS
+  rw [show closure1Frame = 33968 from rfl] at hS'
+  have hS0 := hst.1
+  have htop := hst.2.1
+  obtain ⟨hF32, hF1, hF2⟩ := frm_toNat (m := m) (by omega) hal
+  refine (entry_call (C := .all) hp (Nat.le_trans (Nat.le_add_right _ _) hS) hst hal hrdi hview henvM henvN htlsL (fun p hp ↦ (hJ p hp).1) hdf
+    (fun _ _ ↦ ⟨trivial, trivial⟩) fun _ _ ↦ trivial).bind fun st3 h3 ↦ ?_
+  set F := frm m with hFdef
+  set G := F - 8#64 with hGdef
+  have hG : G.toNat = F.toNat - 8 := by rw [hGdef]; bv_omega
+  have hscr : ∀ p, InRange G ((rspOf m).toNat - G.toNat) p → scratchRet m S p := fun p hp ↦ by
+    rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)] at hp
+    rw [scratchRet_iff (by omega) htop]
+    omega
+  have hpre : RtPre rt S σ m := ⟨hst, hrt.1, hrt.2.1, fun p hp ↦ (hoff p hp).1, hrt.2.2,
+    fun l hl i hi hp ↦ (hoff _ hp).2 l hl i hi (by simp [InRange])⟩
+  have hk13 := h3.kept
+  have hs13 : SameOutside m.dmem st3.data.dmem (InRange G ((rspOf m).toNat - G.toNat)) := h3.same
+  have hrsp3 : rspOf st3.data = G := h3.rsp
+  have hrdi3 := h3.rdi
+  -- `__tls_get_addr`: its stack below the frame, inside the entry's.
+  have hj : (rspOf m).toNat - G.toNat ≤ 33968 := by omega
+  have hpre3 : RtPre rt S' σ st3.data := by
+    have hG' : rspOf m - BitVec.ofNat 64 ((rspOf m).toNat - G.toNat) = G := by bv_omega
+    refine RtPre.of_push (j := (rspOf m).toNat - G.toNat) ?_ ?_ hk13 (by rw [hG']; exact hs13)
+    · refine ⟨StackOk.mono hst (by omega), hrt.1, hrt.2.1, fun p hp ↦ (hoff p ?_).1, hrt.2.2,
+        fun l hl i hi hp ↦ (hoff (gotAddr l + BitVec.ofNat 64 i) ?_).2 l hl i hi (by simp [InRange])⟩
+      · rw [scratchRet_iff (by omega) htop] at hp ⊢; omega
+      · rw [scratchRet_iff (by omega) htop] at hp ⊢; omega
+    · rw [hrsp3]
+      bv_omega
+  have hspec := ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σ
+  have hdf3 := h3.df
+  have h4 := hspec st3.data ⟨hpre3, by rw [hrdi3]; exact mapped_congr' hk13 htlsM,
+    by rw [hrdi3]; exact htlsN, .of (by rw [hrsp3]; omega) hdf3⟩
+  rw [← h3.pc] at h4
+  refine h4.bind fun st4 ⟨hpc4, hrsp4, ⟨⟨σ', hpost, hkl, hrax, hhole⟩, hdf4⟩⟩ ↦ ?_
+  have hsv4 := hpost.1.1
+  -- The call keeps the bytes of the entry's stack from the frame's base up.
+  have hkeep4 : ∀ p, scratchRet m S p → G.toNat ≤ p.toNat → (st3.data.dmem.get? p).isSome →
+      st4.data.dmem.get? p = st3.data.dmem.get? p := fun p hp hGp hs ↦
+    hpost.2.2.2.1 p fun h ↦ by
+      rcases h with h | h | h | h
+      · exact (hoff p hp).1 h
+      · rw [scratch_iff (by rw [hrsp3]; omega), hrsp3] at h
+        omega
+      · exact h
+      · exact not_isNone_of_isSome hs h
+  refine .done _ ⟨h3.back hst (Nat.le_trans (Nat.le_add_right _ _) hS) hal hpc4 hrsp4 hsv4 hdf4 ?_ hkeep4, σ', ?_, hkl⟩
+  · rw [hrax, hrdi3, ((htls8.of_agree fun i hi ↦ hs13 _ fun h ↦ (hJ _ (hscr _ h)).2 ?_)).2]
+    · exact BitVec.add_zero _
+    · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+      exact ProverX64V3Clmul.Runtime.inRange_add (by decide) (by omega)
   · have hf1 := Frame.of_writes hpre hk13 hs13 hscr
     refine (hf1.trans (Frame.of_post hpost hhole)).mono (fun p hp ↦ ?_)
       fun p hp ↦ by rcases hp with h | h <;> exact h
