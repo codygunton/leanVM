@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Whir.LigeroOpen.Facts
 public import ProverAsm.Model.Merkle.Open.Cut
+public import ProverAsm.Commit.X64.Finish.Nodes
 
 /-!
 # `LigeroWitness::open` after the opened rows: the cuts between its parts
@@ -18,7 +19,8 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverX64V3Clmul.W
 open ProverAsm.Runtime hiding setAt byteOf
 open ProverAsm.Statement.Commit (cutOf)
 open ProverAsm.Model.Merkle (CutTree Builder flatStart)
-open LeanVM.Protocol.KeccakHash (digestBytes)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Prover LeanVM.Protocol.KeccakHash
+open ProverAsm.Model.Merkle ProverAsm.Model.Merkle.CutTree
 
 set_option Elab.async false
 
@@ -55,7 +57,7 @@ def Vw.tree (v : Vw) : CutTree := ⟨2 ^ v.a.N, cutOf v.a.N, fun j q ↦ ProverA
 def Vw.gs (v : Vw) : List Nat := v.tree.groups v.a.qs
 /-- The rows of the opened leaves, as bytes, and their local tree. -/
 def Vw.rowsB (v : Vw) : List (List UInt8) := v.ps.map fun q ↦ (v.a.word q).flatMap LeanVM.Parameters.K.toBytes
-def Vw.loc (v : Vw) : Builder := ProverAsm.Model.Merkle.openLocal LeanVM.Protocol.KeccakHash.keccakF1600 (cutOf v.a.N) 48 48 v.rowsB
+def Vw.loc (v : Vw) : Builder := ProverAsm.Model.Merkle.openLocal keccakF1600 (cutOf v.a.N) 48 48 v.rowsB
 /-- The nodes of the local tree below the cut. -/
 def Vw.lc (v : Vw) : Nat := if cutOf v.a.N = 0 then 0 else flatStart v.ps.length (cutOf v.a.N)
 
@@ -86,7 +88,7 @@ def Vw.locO (v : Vw) (lp : BitVec 64) (c : Nat) : Obj where
 def Vw.locs (v : Vw) (lp : BitVec 64) : List Obj := if cutOf v.a.N = 0 then [] else [v.locO lp v.lc]
 
 /-- The queries sorted, each once. -/
-def Vw.once (v : Vw) : List Nat := LeanVM.Protocol.dedupAdjacent (v.a.qs.mergeSort fun a b ↦ decide (a ≤ b))
+def Vw.once (v : Vw) : List Nat := dedupAdjacent (v.a.qs.mergeSort fun a b ↦ decide (a ≤ b))
 def Vw.onceO (v : Vw) (qb : BitVec 64) : Obj := .nums qb (8 * v.nq) v.once.length fun i ↦ v.once.getD i 0
 
 /-- The words of the tokens' list: capacity, buffer, length of each; the capacity is the length. -/
@@ -159,7 +161,7 @@ structure F961 [Kraken.Labels] (v : Vw) (ob gp : BitVec 64) (gc : Nat) (lp qb tp
   some : ts ≠ [] ∧ ∀ t ∈ ts, 0 < t.2.length
   few : (ts.flatMap (·.2)).length < 2 ^ 51
   opening : ts.reverse.flatMap (·.2) =
-    (Id.run (LeanVM.Protocol.buildTreeM (m := Id) LeanVM.Protocol.KeccakHash.keccakF1600 v.a.N v.a.word)).openingBytes ProverX64V3Clmul.Whir.Open.rowWords v.a.qs
+    (Id.run (buildTreeM (m := Id) keccakF1600 v.a.N v.a.word)).openingBytes ProverX64V3Clmul.Whir.Open.rowWords v.a.qs
 
 end
 

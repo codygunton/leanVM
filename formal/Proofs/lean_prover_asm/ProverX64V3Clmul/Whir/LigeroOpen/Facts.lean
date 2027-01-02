@@ -82,6 +82,7 @@ structure Ok' [Kraken.Labels] (x : Fx) (v : Vw) : Prop where
   qs : ∀ t < v.nq, wordOf x.m0.dmem (at8 v.a.q t) 8 = v.q t
   lanes : WordAt x.m0.dmem (v.a.w + BitVec.ofNat 64 168) 8 16
   qw : v.a.q.toNat + 8 * v.nq < 2 ^ 64
+  qgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ InRange v.a.q (8 * v.nq) (gotAddr l + BitVec.ofNat 64 i)
   nq0 : 0 < v.nq
   few : v.nq * 2 ^ cutOf v.a.N < 2 ^ 51
   mono : ∀ i j, i < j → j < v.ps.length → v.p i < v.p j
