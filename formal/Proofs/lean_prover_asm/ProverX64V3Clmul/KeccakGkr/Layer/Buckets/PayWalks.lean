@@ -18,7 +18,7 @@ public meta import ProverAsm.Heavy
 An iteration of the loop over the slices (`.LProverPartClosure1_16`, directive `139`) packs the products of five positions.
 
 - `wPos` (`139 → 151`): the five positions, at `RSP + 1048`.
-- `wEmb` (`151 → 151`, `262`): a position's words embedded, `128` bytes from `RSP + 7648`. `emb_sym`: they are `packS`, the words that `Stage.embHalfS` builds.
+- `wEmb` (`151 → 151`, `262`): a position's words embedded, `128` bytes from `RSP + 7648`. `emb_sym`: they are `packS`, the words that `embHalfP` builds.
 - `wPr0` to `wPr4` (`268 → 268`, `136`): a position's products, four packs to three words, into its payload. `prod_sym`: word `i` is made of the products that `partPack` says.
 -/
 
@@ -26,7 +26,7 @@ namespace ProverX64V3Clmul.KeccakGkr.Layer.Buckets
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.KeccakGkr.ProverPartClosure1
 open ProverX64V3Clmul.KeccakGkr.Layer.RoundAdd
-open ProverX64V3Clmul.KeccakGkr.Skip.Stage (embHalfS)
+open ProverX64V3Clmul.KeccakGkr.Skip.Stage (andL orL xorL shlW shrW lkS c15L m00ffL mff00L)
 
 @[expose] public section
 
@@ -98,9 +98,19 @@ sym_walk wPr4 := runZ code jumps [1904, 1897, 268, 136] 40 268 (prodT 4).tpl.S
 /-- Words `0` to `3` (`h = 0`) or `4` to `7` of region `r`. -/
 def loadA (r h : Nat) : List Sym := mkLanes 4 fun t ↦ .load r (32 * h + 8 * t) 8
 
+/-- `embHalfS`, its operands in the order of this code's `vpand`. -/
+def embHalfP (A : List Sym) : List Sym × List Sym :=
+  let n0 := andL c15L A
+  let n1 := andL c15L (shrW 4 A)
+  let lk := lkS n0 n1
+  let low := orL (xorL (andL mff00L (lk 1 1)) (shlW 8 (lk 1 0)))
+    (xorL (andL m00ffL (lk 0 0)) (shrW 8 (lk 0 1)))
+  let high := xorL (shrW 8 (lk 2 1)) (andL m00ffL (lk 2 0))
+  ((unpackLanes false .W16 4 low high).getD [], (unpackLanes true .W16 4 low high).getD [])
+
 /-- **The word `t < 16` of a position's packs**, the position's words in region `r`: two packs, lane `t` of the eight registers that `embed` leaves. -/
 def packS (r t : Nat) : Sym :=
-  let fs := embHalfS (loadA r (t / 8))
+  let fs := embHalfP (loadA r (t / 8))
   vlaneAt (if t / 2 % 2 = 0 then fs.1 else fs.2) (2 * (t / 2 % 4 / 2) + t % 2)
 
 /-- Pack `q` of the words `w`, zero-extended. -/

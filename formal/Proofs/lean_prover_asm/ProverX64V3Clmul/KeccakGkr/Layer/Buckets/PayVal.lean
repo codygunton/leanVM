@@ -15,7 +15,7 @@ namespace ProverX64V3Clmul.KeccakGkr.Layer.Buckets
 open NativeRustcX64 NativeRustcX64.Sym
 open ProverAsm.Model.KeccakGkr.Clmul ProverAsm.Model.KeccakGkr.Callees
 open ProverX64V3Clmul.KeccakGkr.Layer.RoundAdd
-open ProverX64V3Clmul.KeccakGkr.Skip.Stage (embHalfS vecOk_embHalf)
+open ProverX64V3Clmul.KeccakGkr.Skip.Stage
 
 @[expose] public section
 
@@ -57,15 +57,31 @@ theorem loadA_ok {r : Nat} {w : ℕ → BitVec 64} (hw : ∀ i < 8, (Sym.load r 
   refine (lane_ofLanes .W256 .W64 _ _ j (lt_lanes (w := .W256) hj)).trans ?_
   rw [show 32 * h + 8 * j = 8 * (4 * h + j) by omega, hw _ (by omega)]
 
+/-- **One half of `embed_vectors`**, as `vecOk_embHalf` has it. -/
+theorem vecOk_embHalfP {words : ℕ → BitVec 64} {half : ℕ} {A : List Sym} (hA : VecOk env A (load4 words (4 * half))) :
+    VecOk env (embHalfP A).1 (embedHalf words half).1 ∧ VecOk env (embHalfP A).2 (embedHalf words half).2 := by
+  have h0 := vecOk_andL (vecOk_c15 env) hA
+  have h1 := vecOk_andL (vecOk_c15 env) (vecOk_shrW (c := 4) hA)
+  rw [BitVec.and_comm] at h0 h1
+  have hlk : ∀ k h, 4 * k + 2 * h + 1 < 12 → VecOk env (lkS (andL c15L A) (andL c15L (shrW 4 A)) k h) (lkReg words half k h) :=
+    fun k h hk ↦ vecOk_lkS h0 h1 hk
+  have hlow := vecOk_orL
+    (vecOk_xorL (vecOk_andL (vecOk_mff00 env) (hlk 1 1 (by decide))) (vecOk_shlW (c := 8) (hlk 1 0 (by decide))))
+    (vecOk_xorL (vecOk_andL (vecOk_m00ff env) (hlk 0 0 (by decide))) (vecOk_shrW (c := 8) (hlk 0 1 (by decide))))
+  have hhigh := vecOk_xorL (vecOk_shrW (c := 8) (hlk 2 1 (by decide))) (vecOk_andL (vecOk_m00ff env) (hlk 2 0 (by decide)))
+  rw [← lowReg_code] at hlow
+  rw [← highReg_code] at hhigh
+  exact ⟨vecOk_unpack false hlow hhigh, vecOk_unpack true hlow hhigh⟩
+
 /-- **`packS` is `embed`'s word.** -/
 theorem packS_eval {r : Nat} {w : ℕ → BitVec 64} (hw : ∀ i < 8, (Sym.load r (8 * i) 8).eval env = w i) {t : Nat} (ht : t < 16) :
     (packS r t).eval env = embW w t := by
-  obtain ⟨h1, h2⟩ := vecOk_embHalf (loadA_ok hw (h := t / 8) (by omega))
-  have e : packS r t = vlaneAt (if t / 2 % 2 = 0 then (embHalfS (loadA r (t / 8))).1 else (embHalfS (loadA r (t / 8))).2) (2 * (t / 2 % 4 / 2) + t % 2) := rfl
+  obtain ⟨h1, h2⟩ := vecOk_embHalfP (loadA_ok hw (h := t / 8) (by omega))
+  have e : packS r t = vlaneAt (if t / 2 % 2 = 0 then (embHalfP (loadA r (t / 8))).1 else (embHalfP (loadA r (t / 8))).2) (2 * (t / 2 % 4 / 2) + t % 2) := rfl
   have e' : embW w t = ((if t / 2 % 4 % 2 = 0 then (embedHalf w (t / 2 / 4)).1 else (embedHalf w (t / 2 / 4)).2).lane 128 (t / 2 % 4 / 2)).lane 64 (t % 2) := rfl
   rw [e, e', ProverAsm.Lanes.lane_lane_128 _ _ _ (by omega), show t / 2 / 4 = t / 8 by omega, show t / 2 % 4 % 2 = t / 2 % 2 by omega]
   clear e e'
-  generalize embHalfS (loadA r (t / 8)) = fs at h1 h2 ⊢
+  generalize embHalfP (loadA r (t / 8)) = fs at h1 h2 ⊢
   generalize embedHalf w (t / 8) = gs at h1 h2 ⊢
   have hj : 64 * (2 * (t / 2 % 4 / 2) + t % 2) < 256 := by omega
   by_cases h : t / 2 % 2 = 0

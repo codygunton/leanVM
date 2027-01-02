@@ -7,11 +7,10 @@ import ProverX64V3Clmul.KeccakGkr.Skip.Task
 import ProverAsm.Heavy
 
 /-!
-# A task on the machine (x86-64)
+# A task's head on the machine (x86-64)
 
 - `Jb`: the job's bytes as the body sees them. `TskI`: the claim at the head of a task.
-- `head_step`, `div_step`, `rnd_step`: `held`, the round and the block's number. `lay_call`: the call of `Witness::layer`. `slt_step`: the slot's payloads.
-- `task_step`: a task, `partTask`. `task_loop`: the claim's tasks.
+- `div_step`, `head_step` (`84 → 123`): `held`, the round and the block's number.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Layer.Buckets
@@ -52,6 +51,9 @@ structure Jb [Host] (L : Lay) (S' : Nat) (C : Conf) (d0 : DataMem) (E : PartEnv)
 /-- The frame's words that the tasks' loop keeps. -/
 def tskW (fo sl stp : BitVec 64) : List (Nat × BitVec 64) := (8, fo) :: (16, sl) :: (296, stp) :: masks
 
+/-- What a task's head writes in the frame. -/
+def flHead : List (Nat × Nat) := [(0, 8), (24, 32), (304, 320)]
+
 /-- **The claim at the head of task `t`**, with the sums `acc`. -/
 structure TskI [Host] (L : Lay) (S' k : Nat) (d0 : DataMem) (fo sl rb stp : BitVec 64) (acc : ℕ → F192Unreduced) (t : Nat) (st : MachineState) : Prop where
   at_ : At L S' k d0 84 st
@@ -68,11 +70,26 @@ end
 
 public section
 
+theorem tskW_avoids {fo sl stp : BitVec 64} {fl : List (Nat × Nat)} (h : avoids fl ([8, 16, 296] ++ (List.range 4).flatMap fun j ↦ [7584 + 8 * j, 7616 + 8 * j]) = true) :
+    avoids fl ((tskW fo sl stp).map Prod.fst) = true := h
+
+theorem PartModel.held_pos {M : PartModel} {t : Nat} (ht : t < M.tasks) : 0 < M.held :=
+  Nat.pos_of_ne_zero fun e ↦ by rw [PartModel.tasks, e, Nat.mul_zero] at ht; omega
+
+theorem PartModel.div_lt {M : PartModel} {t : Nat} (ht : t < M.tasks) : t / M.held < M.rounds.length := Nat.div_lt_of_lt_mul (by rw [Nat.mul_comm]; exact ht)
+
+theorem Jb.held_lt [Host] {L : Lay} {S' : Nat} {C : Conf} {d0 : DataMem} {E : PartEnv} {M : PartModel} {sl : BitVec 64} (J : Jb L S' C d0 E M sl) : M.held < 2 ^ 64 := by
+  have h2lg : 2 ^ M.lg < 2 ^ 64 := Nat.pow_lt_pow_right (by decide) J.lg.2
+  have := J.fit.2
+  have h3 : 2 ^ M.lg / 512 < 2 ^ 63 := by omega
+  unfold PartModel.held PartModel.nBlocks
+  split <;> omega
+
 section
 variable [Host] {L : Lay} {S' k : Nat} {C : Conf} {d0 : DataMem} {E : PartEnv} {M : PartModel} {sl rb stp : BitVec 64}
 
 /-- **A division** by RSI, RDX zero. -/
-theorem div_step (B : Body L S' C k d0) {w : Width} {i : Nat} (hw : w = .W32 ∨ w = .W64) (hc : [divDir w .rsi].IsInfixAt Host.prog (k + i)) {s0 : MachineState} (h0 : At L S' k d0 i s0)
+theorem div_step {w : Width} {i : Nat} (hw : w = .W32 ∨ w = .W64) (hc : [divDir w .rsi].IsInfixAt Host.prog (k + i)) {s0 : MachineState} (h0 : At L S' k d0 i s0)
     (rdx : reg s0.data .rdx = BitVec.ofNat 64 0) (hb : low w (reg s0.data .rsi) ≠ 0) {a b : Nat} (hq : udivW w (reg s0.data .rax) (reg s0.data .rsi) = BitVec.ofNat 64 a)
     (hr : umodW w (reg s0.data .rax) (reg s0.data .rsi) = BitVec.ofNat 64 b) {P : MachineState → Prop}
     (cont : ∀ s1, At L S' k d0 (i + 1) s1 → Kr [.rax, .rdx] s0.data s1.data → reg s1.data .rax = BitVec.ofNat 64 a → reg s1.data .rdx = BitVec.ofNat 64 b →
@@ -95,26 +112,22 @@ theorem div_step (B : Body L S' C k d0) {w : Width} {i : Nat} (hw : w = .W32 ∨
   refine cont s1 ⟨h1, (hr' .rsp (by decide) (by decide)).trans h0.rsp, h2.df.trans h0.df, h0.live.step (fun q hq ↦ by rw [hsame]; exact hq) hch limNil_ok⟩ (fun g _ hg ↦ ?_)
     ((h2.regs .rax (.var 0) rfl).trans hq) ((h2.regs .rdx (.var 1) rfl).trans hr) hch
   simp only [List.contains_cons, List.contains_nil, Bool.or_false, Bool.or_eq_false_iff] at hg
-  exact hr' g (by rintro rfl; simp at hg) (by rintro rfl; simp at hg)
+  exact hr' g (by rintro rfl; exact absurd hg.1 (by decide)) (by rintro rfl; exact absurd hg.2 (by decide))
 
 /-- **A task's head** (`84 → 123`): the witness, the round and the block's number. -/
 theorem head_step (B : Body L S' C k d0) (J : Jb L S' C d0 E M sl) {acc : ℕ → F192Unreduced} {t : Nat} (ht : t < M.tasks) {s0 : MachineState} (h : TskI L S' k d0 E.fold sl rb stp acc t s0)
     {P : MachineState → Prop}
     (cont : ∀ s1, At L S' k d0 123 s1 → reg s1.data .rdi = E.wit → reg s1.data .rsi = BitVec.ofNat 64 (M.rounds.getD (t / M.held) 0) → reg s1.data .rdx = BitVec.ofNat 64 (t % M.held) →
-      reg s1.data .rbx = sl → reg s1.data .rbp = rb → Chg L S' (frl [(0, 32), (304, 320)]) s0.data.dmem s1.data.dmem →
+      reg s1.data .rbx = sl → reg s1.data .rbp = rb → Chg L S' (frl flHead) s0.data.dmem s1.data.dmem →
       Fw L ((0, L.sums) :: (24, 1536#64) :: (304, BitVec.ofNat 64 (t + 1)) :: (312, BitVec.ofNat 64 t) :: tskW E.fold sl stp) s1.data.dmem → Eventually C.tr P s1) : Eventually C.tr P s0 := by
   have hg := B.geo
   have h0 := h.at_
-  have hheld : 0 < M.held := Nat.pos_of_ne_zero fun e ↦ by rw [PartModel.tasks, e, Nat.mul_zero] at ht; omega
-  have hq : t / M.held < M.rounds.length := Nat.div_lt_of_lt_mul (by rw [Nat.mul_comm]; exact ht)
+  have hheld := M.held_pos ht
+  have hq := M.div_lt ht
   have ht64 : t < 2 ^ 64 := Nat.lt_trans ht J.fit.1
   have hlg := J.lg.2
   have h2lg : 2 ^ M.lg < 2 ^ 64 := Nat.pow_lt_pow_right (by decide) hlg
-  have hh64 : M.held < 2 ^ 64 := by
-    have := J.fit.2
-    have h3 : 2 ^ M.lg / 512 < 2 ^ 63 := by omega
-    unfold PartModel.held PartModel.nBlocks
-    split <;> omega
+  have hh64 := J.held_lt
   let rs : List Rk := [.fx E.fold 24, .fx E.layer 32, .fx E.wit 88, .fx sl 72]
   have hT : tskT.Ok L S' C d0 rs := by
     refine ⟨fun q hq ↦ ?_, rfl, ?_, fun i a n h ↦ ?_, by decide⟩
@@ -139,7 +152,8 @@ theorem head_step (B : Body L S' C k d0) (J : Jb L S' C d0 E M sl) {acc : ℕ �
     have := l3.add (Ev.ite (.lit 1) (.lit 0) (l3.ult hsh J.fit.2 (by omega)))
     unfold PartModel.held PartModel.nBlocks
     rw [Nat.one_mul] at this
-    simpa only [decide_eq_true_eq] using this
+    refine Eq.trans this (congrArg (BitVec.ofNat 64) ?_)
+    by_cases hlt : M.written < 2 ^ M.lg / 512 <;> simp [hlt]
   refine tskT.go hg B.cs B.code h0.live hT (by decide) h0.rsp (fun q hq ↦ ?_) (fun q hq ↦ ?_) (fun _ h ↦ (nomatch h)) (fun _ h ↦ (nomatch h)) (ret := 0) wTsk (fun lf hlf ↦ ?_) h0.pc
     fun lf hlf s1 hL ↦ ?_
   · obtain rfl := List.mem_singleton.1 hq
@@ -156,21 +170,25 @@ theorem head_step (B : Body L S' C k d0) (J : Jb L S' C d0 E M sl) {acc : ℕ �
   obtain ⟨G, gx1, gx2⟩ := tsk_regs
   -- what both divisions start from
   have com : lf.S ∈ [wTsk.S1, wTsk.S2] → Kr [.rax, .rcx, .rdx, .rsi, .rdi] s0.data s1.data ∧ reg s1.data .rcx = E.layer ∧ reg s1.data .rdx = BitVec.ofNat 64 0 ∧
-      reg s1.data .rsi = BitVec.ofNat 64 M.held ∧ reg s1.data .rdi = E.wit ∧ Chg L S' (frl [(0, 32)]) s0.data.dmem s1.data.dmem ∧
+      reg s1.data .rsi = BitVec.ofNat 64 M.held ∧ reg s1.data .rdi = E.wit ∧ Chg L S' (frl [(0, 8), (24, 32)]) s0.data.dmem s1.data.dmem ∧
       L.w s1.data.dmem 0 0 = L.sums ∧ L.w s1.data.dmem 0 24 = 1536#64 := fun hS ↦ by
     obtain ⟨g1, g2, g3, g4, g5, g6, g7, g8⟩ := G _ hS
     refine ⟨hL.kr g1, (hL.reg g2).trans l1, hL.reg g3, (hL.reg g4).trans eh, (hL.reg g5).trans l2, hL.chg g6 fun p hp ↦ ?_, ?_, ?_⟩
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
-      rcases hp with rfl | rfl <;> exact ⟨0, 0, 320, rfl, (0, 0, 32), List.mem_singleton_self _, rfl, by decide, by decide⟩
+      rcases hp with rfl | rfl
+      · exact ⟨0, 0, 320, rfl, (0, 0, 8), by decide, rfl, by decide, by decide⟩
+      · exact ⟨0, 0, 320, rfl, (0, 24, 32), by decide, rfl, by decide, by decide⟩
     · rw [hL.fr (u := 0) (by decide), g7]; exact l5
     · rw [hL.fr (u := 24) (by decide), g8]; exact l6
-  have ok32 : LimOk (frl [(0, 32)]) := fun p hp ↦ by obtain rfl := List.mem_singleton.1 hp; exact ⟨by decide, by decide⟩
+  have ok32 : LimOk (frl [(0, 8), (24, 32)]) := fun p hp ↦ by
+    simp only [frl, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hp
+    rcases hp with rfl | rfl <;> exact ⟨by decide, by decide⟩
   -- after the division
   have rnd : ∀ {lv : List Leaf} {i : Nat} (s2 : MachineState), runZ code jumps [123, 1961] 0 i rndT.tpl.S = some lv →
       (∀ lf ∈ lv, ∃ j, lf.stop = .at j) → (∀ lf ∈ lv, (lf.S ∈ [wR64.S0, wR32.S1] ∧ lf.stop = .at 123) ∨ ∃ x, (SBool.cmp .ult .W64 (.reg .rax) (.load 1 16 8), false) ∈ lf.conds ∨
         ((SBool.cmp .ult .W64 (.reg .rax) (.load 1 16 8)).not, true) ∈ lf.conds ∧ x = ()) → At L S' k d0 i s2 →
       Kr [.rax, .rcx, .rdx, .rsi, .rdi] s0.data s2.data → reg s2.data .rcx = E.layer → reg s2.data .rdx = BitVec.ofNat 64 (t % M.held) → reg s2.data .rax = BitVec.ofNat 64 (t / M.held) →
-      reg s2.data .rdi = E.wit → Chg L S' (frl [(0, 32)]) s0.data.dmem s2.data.dmem → L.w s2.data.dmem 0 0 = L.sums → L.w s2.data.dmem 0 24 = 1536#64 → Eventually C.tr P s2 := by
+      reg s2.data .rdi = E.wit → Chg L S' (frl [(0, 8), (24, 32)]) s0.data.dmem s2.data.dmem → L.w s2.data.dmem 0 0 = L.sums → L.w s2.data.dmem 0 24 = 1536#64 → Eventually C.tr P s2 := by
     intro lv i s2 hw hst hlv h2 k2 c2 d2 a2 di2 hc2 w0 w24
     obtain ⟨rR1, rR2, rR3⟩ := J.rRo _ hq
     let rs : List Rk := [.fx E.layer 32, .fx (E.rounds + BitVec.ofNat 64 (8 * (t / M.held))) 8]
@@ -204,14 +222,16 @@ theorem head_step (B : Body L S' C k d0) (J : Jb L S' C d0 E M sl) {acc : ℕ �
         obtain rfl := List.mem_singleton.1 hp
         exact ⟨0, 0, 320, rfl, (0, 304, 320), List.mem_singleton_self _, rfl, by decide, by decide⟩
       have e14 : Ev (rndT.env L rs s2.data 0) (.reg .r14) t := (k2 .r14 (by decide) rfl).trans h.r14
-      have hc13 : Chg L S' (frl [(0, 32), (304, 320)]) s0.data.dmem s3.data.dmem := (hc2.mono fun p hp ↦ ⟨p, by rw [List.mem_singleton.1 hp]; decide, rfl, Nat.le_refl _, Nat.le_refl _⟩).join
+      have hc13 : Chg L S' (frl flHead) s0.data.dmem s3.data.dmem := (hc2.mono fun p hp ↦ ⟨p, by
+        simp only [frl, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hp
+        rcases hp with rfl | rfl <;> decide, rfl, Nat.le_refl _, Nat.le_refl _⟩).join
         (hc3.mono fun p hp ↦ ⟨p, by rw [List.mem_singleton.1 hp]; decide, rfl, Nat.le_refl _, Nat.le_refl _⟩)
       refine cont s3 (hL.at' hs g1 h2.df h2.live hc3 fun p hp ↦ by obtain rfl := List.mem_singleton.1 hp; exact ⟨by decide, by decide⟩) ((kr .rdi (by decide) rfl).trans di2)
         ((hL.reg g2).trans m3) ((kr .rdx (by decide) rfl).trans d2) (((kr .rbx (by decide) rfl).trans (k2 .rbx (by decide) rfl)).trans h.rbx)
         (((kr .rbp (by decide) rfl).trans (k2 .rbp (by decide) rfl)).trans h.rbp) hc13 ?_
       have f3 : Fw L [(0, L.sums), (24, 1536#64)] s3.data.dmem := hg.fw (fl := [(304, 320)]) (ol := []) (.cons (.cons (l := []) (fun _ h ↦ (nomatch h)) w24) w0) hc3
         (by show avoids _ [0, 24] = true; decide) (by decide) fun _ h ↦ (nomatch h)
-      have f0 : Fw L (tskW E.fold sl stp) s3.data.dmem := hg.fw (fl := [(0, 32), (304, 320)]) (ol := []) (h.fw.sub fun p hp ↦ hp) hc13 (by sorry) (by decide) fun _ h ↦ (nomatch h)
+      have f0 : Fw L (tskW E.fold sl stp) s3.data.dmem := hg.fw (fl := flHead) (ol := []) h.fw hc13 (tskW_avoids (by decide)) (by decide) fun _ h ↦ (nomatch h)
       exact .cons (.cons (.cons (.cons f0 ((hL.fr (u := 312) (by decide)).trans (by rw [g5]; exact e14))) ((hL.fr (u := 304) (by decide)).trans (by rw [g4]; exact e14.add (.lit 1))))
         (f3 (24, 1536#64) (by simp))) (f3 (0, L.sums) (by simp))
     · have := hc.symm.trans (condAt hL.conds hx)
@@ -230,9 +250,9 @@ theorem head_step (B : Body L S' C k d0) (J : Jb L S' C d0 E M sl) {acc : ℕ �
     have h32 : M.held < 2 ^ 32 := Nat.lt_of_le_of_lt Nat.right_le_or hlt
     have ax : reg s1.data .rax = UnOp.apply .trunc .W32 (BitVec.ofNat 64 t) := (hL.reg gx1).trans (by show UnOp.apply .trunc .W32 (reg s0.data .r14) = _; rw [h.r14])
     obtain ⟨e1, e2⟩ := Skip.div32_eq t32 h32
-    refine div_step B (.inl rfl) (i := 112) (by
+    refine div_step (.inl rfl) (i := 112) (by
       have := B.code.1.slice' 112 1 (by decide +kernel)
-      rwa [show slice code 112 1 = [divDir .W32 .rsi] by decide +kernel] at this) (hL.at' rfl (G _ (by simp)).1 h0.df h0.live hc1 ok32) d1 (fun e ↦ ?_) (by rw [ax, a1]; exact e1) (by rw [ax, a1]; exact e2)
+      rwa [show Pool.slice code 112 1 = [divDir .W32 .rsi] by decide +kernel] at this) (hL.at' rfl (G _ (by simp)).1 h0.df h0.live hc1 ok32) d1 (fun e ↦ ?_) (by rw [ax, a1]; exact e1) (by rw [ax, a1]; exact e2)
       fun s2 h2 k2 a2 b2 c2 ↦ ?_
     · rw [a1] at e
       have := congrArg BitVec.toNat e
@@ -252,9 +272,9 @@ theorem head_step (B : Body L S' C k d0) (J : Jb L S' C d0 E M sl) {acc : ℕ �
   · obtain ⟨k1, c1, d1, a1, di1, hc1, w0, w24⟩ := com (by simp)
     have ax : reg s1.data .rax = BitVec.ofNat 64 t := (hL.reg gx2).trans h.r14
     obtain ⟨e1, e2⟩ := Skip.div64_eq ht64 hh64
-    refine div_step B (.inr rfl) (i := 104) (by
+    refine div_step (.inr rfl) (i := 104) (by
       have := B.code.1.slice' 104 1 (by decide +kernel)
-      rwa [show slice code 104 1 = [divDir .W64 .rsi] by decide +kernel] at this) (hL.at' rfl (G _ (by simp)).1 h0.df h0.live hc1 ok32) d1 (fun e ↦ ?_) (by rw [ax, a1]; exact e1) (by rw [ax, a1]; exact e2)
+      rwa [show Pool.slice code 104 1 = [divDir .W64 .rsi] by decide +kernel] at this) (hL.at' rfl (G _ (by simp)).1 h0.df h0.live hc1 ok32) d1 (fun e ↦ ?_) (by rw [ax, a1]; exact e1) (by rw [ax, a1]; exact e2)
       fun s2 h2 k2 a2 b2 c2 ↦ ?_
     · rw [a1] at e
       have := congrArg BitVec.toNat e

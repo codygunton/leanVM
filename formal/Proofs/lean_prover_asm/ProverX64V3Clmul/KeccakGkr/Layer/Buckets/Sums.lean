@@ -302,7 +302,7 @@ theorem col_step (B : Body L S' C k d0) {R : ℕ → Part} {m c : Nat} (hm : m <
   have hg := B.geo
   obtain ⟨p8, p4, p2, p1, -⟩ := sw_perm
   obtain ⟨r1, r2, r3, r4⟩ := sw_regs
-  have ks : ∀ S ∈ [wS4.S0, wS2.S0, wS1.S0], keepBut S [.rax, .r11, .r15] = true ∧ S.reg .r15 = some (.reg .r15) := by decide +kernel
+  have ks := sw_keep
   refine gat_step B hm hc h0 rsi r9 rdx hR fun s1 h1 k1 i1 j1 c1 S1 ↦ ?_
   have f1 : reg s1.data .r15 = L.F + BitVec.ofNat 64 1536 := (k1 _ (by decide) rfl).trans w0.r15
   refine sw_step B (by decide) wS8 r1 (.inr r2) (fun p hp ↦ List.mem_singleton.1 hp) (r4 _ (by simp)) p8 h1 f1 S1 fun s2 h2 k2 c2 S2 ↦ ?_

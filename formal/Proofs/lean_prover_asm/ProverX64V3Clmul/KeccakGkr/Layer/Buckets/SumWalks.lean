@@ -140,6 +140,8 @@ theorem gat_sym : ∀ i < 64, loadSym wGat.S0.mem 0 (1280 + 8 * i) 8 = .load 2 (
 theorem sw_perm : PermOk wS8.S0 0 1280 (bsL.getD 4 []) = true ∧ PermOk wS4.S0 0 1280 (bsL.getD 3 []) = true ∧ PermOk wS2.S0 0 1280 (bsL.getD 2 []) = true ∧
     PermOk wS1.S0 0 1280 (bsL.getD 1 []) = true ∧ PermOk wFix.S0 1 0 (bsL.getD 0 []) = true := by heavy_decide
 
+theorem sw_keep : ∀ S ∈ [wS4.S0, wS2.S0, wS1.S0], keepBut S [.rax, .r11, .r15] = true ∧ S.reg .r15 = some (.reg .r15) := by heavy_decide
+
 theorem sw_regs : keepBut wS8.S0 [.rax, .r11, .r15] = true ∧ wS8.S0.reg .r15 = some (.ptr 0 1536) ∧ (∀ S ∈ [wS4.S0, wS2.S0, wS1.S0], keepBut S [.rax, .r11] = true) ∧
     ∀ S ∈ [wS8.S0, wS4.S0, wS2.S0, wS1.S0], writesWithin S [(0, 1280, 1792)] = true := by heavy_decide
 
