@@ -49,9 +49,9 @@ theorem lit_lo : ∀ c < 8, ∀ i < 8, (BitVec.ofNat 64 0x0f0f0f0f0f0f0f0f).getL
 theorem lit_hi : ∀ c < 8, ∀ i < 4, (BitVec.ofNat 64 1152657617789587455).getLsbD (8 * c + i) = true := by decide
 
 section
-variable [Kraken.Labels] {env : Env} {B : Array K} {eL : Array E} {J kk hb r w c b hf n o : Nat} {u : UInt8}
+variable [Host] {env : Env} {B : Array K} {eL : Array E} {J kk hb r w c b hf n o : Nat} {u : UInt8}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The two nibbles of a column's byte. -/
 theorem nib_of (h : ColB B J r u) : Nib B J 0 r (u.toNat % 16) ∧ Nib B J 1 r (u.toNat / 16) := by
   have hu := u.toNat_lt
@@ -65,7 +65,7 @@ theorem col_bit (hc : c < 8) (hm : env.mem0.get? (env.base 0 + BitVec.ofNat 64 (
   show (NativeRustcX64.Sym.byteOf (env.load 0 (o + 8 * w + (env.vars 143).toNat) 8) c).toNat.testBit i = _
   rw [byteOf_load hc (by decide), hm]; rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem nibS_get (hw : w < 4) : vlaneAt (nibS' o hf) w = if hf = 0 then .bin .and .W64 (colS o w) (.lit 0x0f0f0f0f0f0f0f0f) else
     .bin .and .W64 (.bin .and .W64 (.bin .shr .W64 (colS o w) (.lit 4)) (.lit 1152657617789587455)) (.lit 0x0f0f0f0f0f0f0f0f) := by
   unfold vlaneAt nibS'

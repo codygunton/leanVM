@@ -109,10 +109,10 @@ theorem afterCall (hcl : Clm A D c m S) (hsg : Sg A D c m S bs d) (hA : AT A D c
 
 /-- **A refused allocation**: from its return the claim runs to `handle_error`. -/
 theorem nullStop {r : Nat} {Cs : List LibSite} (hmem : LibSite.c "malloc" (Host.addrOf (k + r)) VecExit ∈ Cs)
-    (hA : AT A D c m S k bs d A' P g st) (hi : A'.i = r) {j : Nat} (hrax : A'.S.reg .rax = some (.var j)) (hj : g j = 0)
+    (hA : AT A D c m S k bs d A' P g st) (hi : A'.i = r) {j : Nat} (hrax : A'.S.reg .rax = some (.var j)) (hj : g j = 0) (href : Host.refuses)
     (hw : Eventually (step1Acc (CX A D c m S bs d).Rd (CX A D c m S bs d).Wr Host.exe) VecExit st) :
     Eventually (Tr rt A D c ids tb m S bs) (ClaimNull Cs) st := by
-  refine Eventually.of_imp (step_lift (fun q ↦ sub_rd (d := d) (q := q)) (fun q ↦ sub_wr (d := d) (q := q))) (ClaimNull.of_run hmem (by rw [hA.pc, hi]; rfl) ?_ hw)
+  refine Eventually.of_imp (step_lift (fun q ↦ sub_rd (d := d) (q := q)) (fun q ↦ sub_wr (d := d) (q := q))) (ClaimNull.of_run hmem (by rw [hA.pc, hi]; rfl) ?_ href hw)
   exact (hA.m.regs .rax _ hrax).trans hj
 
 end

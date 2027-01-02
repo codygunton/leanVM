@@ -146,8 +146,8 @@ theorem setup_q (T : Tk x k kf ka kd y t o) {N : Nat} (h : HAt x k c83 [] (fun g
       by_cases h : i = 70
       · subst h; rfl
       · rw [ite_eq_right h]; exact G_q (b := {}) h
-    · intro g' st2 h2 h0
-      refine HAt.refused T h2 h2.p (by decide) h0 W104 ⟨trivial, rfl, trivial, trivial, trivial, trivial⟩ (L.cut_shape _ _ _ _ _ _ _ _ _) rfl N4899 rfl rN.2.2.1 ?_
+    · intro g' st2 h2 h0 hrf
+      refine HAt.refused T h2 h2.p (by decide) h0 hrf W104 ⟨trivial, rfl, trivial, trivial, trivial, trivial⟩ (L.cut_shape _ _ _ _ _ _ _ _ _) rfl N4899 rfl rN.2.2.1 ?_
       have z : g' 70 = 0 := h2.p 70 (by decide) (by decide)
       exact ⟨.inl ⟨n104, rfl⟩, .inr fun h ↦ nullF h.2.2.1 z, .inr fun h ↦ nullF h.2.2.1 z, .inr fun h ↦ nullF h.2.2.1 z, .inr fun h ↦ nullF h.2.2.1 z, trivial⟩
     · intro p g' st2 h2 h0 _
@@ -203,8 +203,8 @@ theorem setup_s (T : Tk x k kf ka kd y t o) {N : Nat} {p : BitVec 64} (h : HAt x
     by_cases h : i = 71
     · subst h; rfl
     · rw [ite_eq_right h]; exact G_s (b := { q := p }) h
-  · intro g' st2 h2 h0
-    refine HAt.refused T h2 h2.p (by decide) h0 W191 ⟨trivial, trivial, trivial⟩ (L.cut_shape _ _ _ _ _ _ _ _ _) rfl N177 rfl rN.1 ?_
+  · intro g' st2 h2 h0 hrf
+    refine HAt.refused T h2 h2.p (by decide) h0 hrf W191 ⟨trivial, trivial, trivial⟩ (L.cut_shape _ _ _ _ _ _ _ _ _) rfl N177 rfl rN.1 ?_
     exact ⟨.inl ⟨n191, rfl⟩, .inr fun h ↦ nullF h.1 (h2.p 71 (by decide) (by decide)), trivial⟩
   · intro p' g' st2 h2 h0 _
     exact hnext p' g' st2 h2 h0

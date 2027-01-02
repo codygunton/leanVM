@@ -27,7 +27,7 @@ macro "nums " n:term:max p:term:max : tactic => `(tactic| (simp only [nv, nb, ok
   ($n).v62, ($n).v63, ($n).v64, ($n).v65, ($n).v69, ($p).lane, ($p).lo, ($p).hi, ($p).blk']))
 
 /-- What a condition of a leaf says of the numbers. -/
-theorem cond_nb [Kraken.Labels] {E : Env} {c : SBool} {v : Bool} (h : c.eval E = v) (ho : okB E c) : nb E c = v := (nb_eval c ho).symm.trans h
+theorem cond_nb [Host] {E : Env} {c : SBool} {v : Bool} (h : c.eval E = v) (ho : okB E c) : nb E c = v := (nb_eval c ho).symm.trans h
 
 def hiS : Sym := .ite (.cmp .ult .W64 (.var 27) (.bin .mul .W64 (.bin .add .W64 (.var 61) (.lit 1)) (.var 26))) (.var 27) (.bin .mul .W64 (.bin .add .W64 (.var 61) (.lit 1)) (.var 26))
 def loS : Sym := .bin .mul .W64 (.var 26) (.var 61)

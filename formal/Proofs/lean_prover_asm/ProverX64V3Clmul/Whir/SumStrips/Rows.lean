@@ -113,7 +113,7 @@ theorem cons_at {B : Cut2} {P : (Nat → BitVec 64) → DataMem → Prop} (hA : 
 
 omit [Host] in
 /-- No row is left of `q` elements. -/
-theorem noRow_eval [Kraken.Labels] {env : Env} {q : Sym} {n : Nat} (h36 : env.vars 36 = BitVec.ofNat 64 16) (h : q.eval env = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) :
+theorem noRow_eval [Host] {env : Env} {q : Sym} {n : Nat} (h36 : env.vars 36 = BitVec.ofNat 64 16) (h : q.eval env = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) :
     (noRow q).eval env = decide (n < 16) := by
   show (!(SBool.cmp .ult .W64 _ _).eval _ && !(SBool.cmp .eq .W64 _ _).eval _) = _
   rw [ev_ult, ev_eq, h]

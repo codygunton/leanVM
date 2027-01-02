@@ -34,11 +34,9 @@ theorem v4193 : (rv E4193.S7 .r8 = .bin .add .W64 (.bin .add .W64 (.var 48) (.bi
     rv E4193.S7 .r11 = Mt ∧ rv E4193.S7 .r10 = M2t) ∧ (rv E4193.S8 .r8 = rv E4193.S7 .r8 ∧ rv E4193.S8 .r9 = rv E4193.S7 .r9 ∧ rv E4193.S8 .r11 = rv E4193.S7 .r11 ∧ rv E4193.S8 .r10 = rv E4193.S7 .r10) ∧
     rv E4193.S8 .rbp = MIt ∧ keepsG [93, 94, 195, 196, 201, 95, 200, 96] (f4193 E4193.S7) = true ∧ keepsG [93, 94, 195, 196, 201, 95, 200, 96] f4193b = true := by decide +kernel
 
-omit [Host] in
-theorem lo_nv [Kraken.Labels] {E : Env} {a l : Nat} (h62 : (E.vars 62).toNat = l) (h98 : (E.vars 98).toNat = a) : nv E LOt = max a l := by
+theorem lo_nv {E : Env} {a l : Nat} (h62 : (E.vars 62).toNat = l) (h98 : (E.vars 98).toNat = a) : nv E LOt = max a l := by
   unfold nv; split <;> rename_i h <;> rw [nbP_iff] at h <;> simp only [nbP, nv, h62, h98] at h ⊢ <;> rw [Nat.max_def] <;> split <;> omega
-omit [Host] in
-theorem hi_nv [Kraken.Labels] {E : Env} {a l : Nat} (h63 : (E.vars 63).toNat = l) (h99 : (E.vars 99).toNat = a) : nv E HIt = min a l := by
+theorem hi_nv {E : Env} {a l : Nat} (h63 : (E.vars 63).toNat = l) (h99 : (E.vars 99).toNat = a) : nv E HIt = min a l := by
   unfold nv; split <;> rename_i h <;> rw [nbP_iff] at h <;> simp only [nbP, nv, h63, h99] at h ⊢ <;> rw [Nat.min_def] <;> split <;> omega
 
 set_option hygiene false in

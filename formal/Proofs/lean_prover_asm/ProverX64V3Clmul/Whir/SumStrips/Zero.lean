@@ -31,16 +31,14 @@ theorem nS_eval {env : Env} (h35 : env.vars 35 = BitVec.ofNat 64 D.rows) (h36 : 
 theorem nS_at (hA : AT A D c m S k bs d B P g st) : nS.eval (B.envAt k g st.data) = BitVec.ofNat 64 (El D) :=
   nS_eval (hA.p.con 35 (by decide) (show 35 < 40 by decide)) (hA.p.con 36 (by decide) (show 36 < 40 by decide))
 
-omit [Host] in
 /-- The rows are few. -/
-theorem Clm.rows [Kraken.Labels] (h : Clm A D c m S) : 0 < D.rows ∧ D.rows < 2 ^ 50 := by
+theorem Clm.rows (h : Clm A D c m S) : 0 < D.rows ∧ D.rows < 2 ^ 50 := by
   have := h.inv.place.kept
   have e : D.keep = D.rows * 1024 := rfl
   exact ⟨Nat.two_pow_pos _, by omega⟩
 
-omit [Host] in
 /-- `n` bytes of a block are an own region. -/
-theorem blkReg [Kraken.Labels] {b : BitVec 64 × Nat} (hb : b ∈ bs) (hN : NoWrap b.1 b.2) {o n : Nat} (hn : 0 < n) (ho : o + n ≤ b.2) :
+theorem blkReg {b : BitVec 64 × Nat} (hb : b ∈ bs) (hN : NoWrap b.1 b.2) {o n : Nat} (hn : 0 < n) (ho : o + n ≤ b.2) :
     Reg (CX A D c m S bs d).Own (b.1 + BitVec.ofNat 64 o) n := reg_sub hN ho hn fun _ hq ↦ .inr ⟨b, hb, hq⟩
 
 omit [Host] in

@@ -109,8 +109,7 @@ theorem s4612 : rv E4612.S1 .rax = .bin .add .W64 (.var 75) (.bin .mul .W64 (.bi
     rv E4612.S1 .rdx = .bin .add .W64 (rv E4612.S1 .rax) (argB (rv E4612.S1 .rdx)) := by decide +kernel
 omit [Host] in
 theorem red4612 : subS lenS 4608 (rv E4612.S1 .rcx) = q4S ∧ subS lenS 4608 (argB (rv E4612.S1 .rdx)) = .bin .mul .W64 (.un .trunc .W32 (.bin .add .W64 q4S (.bin .mul .W64 q4S (.lit 2)))) (.lit 8) := by decide +kernel
-omit [Host] in
-theorem cl4612 [Kraken.Labels] (E : Env) : (subS lenS 4608 (rv E4612.S1 .rcx)).eval E = BitVec.ofNat 64 188 ∧ (subS lenS 4608 (argB (rv E4612.S1 .rdx))).eval E = BitVec.ofNat 64 (24 * 188) := by
+theorem cl4612 (E : Env) : (subS lenS 4608 (rv E4612.S1 .rcx)).eval E = BitVec.ofNat 64 188 ∧ (subS lenS 4608 (argB (rv E4612.S1 .rdx))).eval E = BitVec.ofNat 64 (24 * 188) := by
   have h1 : q1S.eval E = 191#64 := by unfold q1S; simp only [Sym.eval]; decide +kernel
   have c2 : (SBool.not (.cmp .ult .W64 q1S (.lit 192))).eval E = false := by simp only [SBool.eval, h1, Sym.eval]; decide +kernel
   have h2 : q2S.eval E = 192#64 := by unfold q2S; rw [Sym.eval, c2, ite_eq_right Bool.false_ne_true]; simp only [Sym.eval, h1]; decide +kernel
@@ -376,8 +375,7 @@ theorem vecs_run (T : Tk x k kf ka kd y t o) : ∀ r n g st, r + n = 47 → HAt 
       obtain rfl := List.mem_singleton.mp hp
       simp only; omega
 
-omit [Host] in
-theorem lst_iff [Kraken.Labels] {E : Env} {v : Bool} {r : BitVec 64} (h : lstT.eval E = v) (h1 : E.vars 185 = r + BitVec.ofNat 64 (24 * (y.T.ranges.length + m))) (h2 : E.vars 75 = r) (h3 : (E.vars 53).toNat = y.T.ranges.length + 192)
+theorem lst_iff {E : Env} {v : Bool} {r : BitVec 64} (h : lstT.eval E = v) (h1 : E.vars 185 = r + BitVec.ofNat 64 (24 * (y.T.ranges.length + m))) (h2 : E.vars 75 = r) (h3 : (E.vars 53).toNat = y.T.ranges.length + 192)
     (h4 : y.T.ranges.length < 2 ^ 58) (hm : m < 192) : v = true ↔ m ≠ 191 := by
   have e2 : endP.2.eval E = r + BitVec.ofNat 64 (24 * (y.T.ranges.length + 192)) := by
     show BinOp.apply .add .W64 (E.vars 75) (Sym.eval E (.bin .mul .W64 (.bin .add .W64 (.var 53) (.bin .mul .W64 (.var 53) (.lit 2))) (.lit 8))) = _

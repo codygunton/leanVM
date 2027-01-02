@@ -154,10 +154,10 @@ theorem row (T : Tk x k kf ka kd y t o) {N : Nat} (h : HAt x k c4007 (five y t b
     by_cases h : i = 75
     · subst h; rfl
     · rw [ite_eq_right h]; exact G_r h
-  · intro g' st2 h2 h0
+  · intro g' st2 h2 h0 hrf
     have z : g' 75 = 0 := h2.p 75 (by decide) (by decide)
     have nz : (!(nullS 75).eval (c4033.envAt k g' st2.data)) ≠ true := fun h ↦ nullF (A := c4033) (st := st2) (by simpa using h) z
-    refine HAt.refused T h2 h2.p (by decide) h0 W4033 ⟨trivial, trivial, trivial, trivial, trivial⟩ (L.cut_shape _ _ _ _ _ _ _ _ _) rfl N4017 rfl rN.2.2.2.2.2 ?_
+    refine HAt.refused T h2 h2.p (by decide) h0 hrf W4033 ⟨trivial, trivial, trivial, trivial, trivial⟩ (L.cut_shape _ _ _ _ _ _ _ _ _) rfl N4017 rfl rN.2.2.2.2.2 ?_
     exact ⟨.inr fun h ↦ nz h.2.1, .inr fun h ↦ nz h.2.2.1, .inr fun h ↦ nz h.2.2.1, .inl ⟨n4033, rfl⟩, trivial⟩
   intro p g1 st3 h3 p0 _
   have v3 := h3.p.1.nv n

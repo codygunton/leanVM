@@ -45,7 +45,7 @@ end
 
 public section
 
-theorem long_eval [Kraken.Labels] {E : Env} (h : 8 ≤ (E.vars 5).toNat) :
+theorem long_eval [Host] {E : Env} (h : 8 ≤ (E.vars 5).toNat) :
     (SBool.cmp .eq .W8 (.bin .and .W8 (.bin .merge .W8 (.reg .rax) (.lit 1)) (.bin .merge .W8 (.reg .rcx)
       (.ite (.or (.cmp .ult .W64 (.lit 8) (.var 5)) (.cmp .eq .W64 (.lit 8) (.var 5))) (.lit 1) (.lit 0)))) (.lit 0)).eval E = false := by
   have e : (SBool.or (.cmp .ult .W64 (.lit 8) (.var 5)) (.cmp .eq .W64 (.lit 8) (.var 5))).eval E = true := by

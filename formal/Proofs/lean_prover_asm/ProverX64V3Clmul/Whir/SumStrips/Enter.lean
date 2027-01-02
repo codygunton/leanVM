@@ -130,11 +130,11 @@ theorem toBuf1 (hp : Placed code k) (hcl : Clm A D c m S) (hS : 368 + rt.budget 
       AllocGo rt S tb (RS A D c ids tb) (sumW A D c) m (fun _ _ ↦ True) stop End n [b] st) :
     AllocGo rt S tb (RS A D c ids tb) (sumW A D c) m (fun _ _ ↦ True) stop End (n + 1) [] ⟨m, Host.addrOf k⟩ := by
   obtain ⟨g, hA⟩ := atE (k := k) hcl
-  refine mallocGo hp hcl (sg0 hcl) hS hA sE sA rfl (B := cA) (j := 40) wE (by decide +kernel) (by decide) rfl rfl fun st' bs' g' hsg hA' hr hg ↦ ?_
+  refine mallocGo hp hcl (sg0 hcl) hS hA sE sA rfl (B := cA) (j := 40) wE (by decide +kernel) (by decide) rfl rfl fun st' bs' g' hsg hA' hr hrf hg ↦ ?_
   have ha : Arg c g' := hA.p.p.of fun i hi ↦ hg i (by omega)
   by_cases h0 : g' 40 = 0
-  · refine goRun (Eventually.monoR (nullStop (r := 28) (Cs := sites k) (by simp) hA' rfl (j := 40) (by decide) h0 ?_) fun _ h ↦ .inl (hstop _ h))
-    exact Eventually.bindR (toErr hp hcl hsg hA' sA sF1 rfl rfl wA h0) fun _ ⟨_, h⟩ ↦ errCall hp hcl hsg h sF1 wF1
+  · refine goRun (Eventually.monoR (nullStop (r := 28) (Cs := sites k) (by simp) hA' rfl (j := 40) (by decide) h0 (hrf h0) ?_) fun _ h ↦ .inl (hstop _ h))
+    exact Eventually.bindR (toErr hp hcl hsg hA' sA sF1 rfl rfl wA h0) fun _ ⟨_, h⟩ ↦ errCall hp hcl hsg h sF1 wF1 (hrf h0)
   · obtain rfl : bs' = (g' 40, 24 * El D) :: [] := hr.resolve_left fun h ↦ h0 h.1
     refine goRun (Eventually.bindR (zeroStart (Q := fun g ↦ Arg c g ∧ g 40 = g' 40) hp hcl hsg hA' sA (B := cA8) sCut rfl rfl wA h0 (b := (g' 40, 24 * El D)) (by simp) rfl rfl
       fun g1 e ↦ ⟨ha.of fun i hi ↦ e i (by omega) (by omega), e 40 (by decide) (by decide)⟩) fun st1 ⟨g1, h1⟩ ↦ ?_)
@@ -148,14 +148,14 @@ theorem toBufs (hp : Placed code k) (hcl : Clm A D c m S) (hS : 368 + rt.budget 
       AllocGo rt S tb (RS A D c ids tb) (sumW A D c) m (fun _ _ ↦ True) stop End n [b2, b1] st) :
     AllocGo rt S tb (RS A D c ids tb) (sumW A D c) m (fun _ _ ↦ True) stop End (n + 2) [] ⟨m, Host.addrOf k⟩ := by
   refine toBuf1 (n := n + 1) hp hcl hS hstop fun st b1 g d hb1 hsg0 hret hA ↦ ?_
-  refine mallocGo hp hcl hsg0 hS hA sA2 sB rfl (B := cB) (j := 41) wA2 (by decide +kernel) (by decide) rfl rfl fun st' bs' g' hsg hA' hr hg ↦ ?_
+  refine mallocGo hp hcl hsg0 hS hA sA2 sB rfl (B := cB) (j := 41) wA2 (by decide +kernel) (by decide) rfl rfl fun st' bs' g' hsg hA' hr hrf hg ↦ ?_
   have ha : Arg c g' := hA.p.p.1.of fun i hi ↦ hg i (by omega)
   have h40 : g' 40 = b1.1 := (hg 40 (by decide)).trans hA.p.p.2
   by_cases h0 : g' 41 = 0
-  · refine goRun (Eventually.monoR (nullStop (r := 116) (Cs := sites k) (by simp) hA' rfl (j := 41) (by decide) h0 ?_) fun _ h ↦ .inl (hstop _ h))
+  · refine goRun (Eventually.monoR (nullStop (r := 116) (Cs := sites k) (by simp) hA' rfl (j := 41) (by decide) h0 (hrf h0) ?_) fun _ h ↦ .inl (hstop _ h))
     refine Eventually.bindR (toErr hp hcl hsg hA' sB sF2 rfl rfl wB h0) fun _ ⟨_, h⟩ ↦ ?_
     have hok := hcl.ok hsg hcl.mapped
-    refine Eventually.bindR (P := fun st ↦ ∃ g, AT A D c m S k bs' st'.data.dmem cF3 (fun _ _ ↦ True) g st) ?_ fun _ ⟨_, h⟩ ↦ errCall hp hcl hsg h sF3 wF3
+    refine Eventually.bindR (P := fun st ↦ ∃ g, AT A D c m S k bs' st'.data.dmem cF3 (fun _ _ ↦ True) g st) ?_ fun _ ⟨_, h⟩ ↦ errCall hp hcl hsg h sF3 wF3 (hrf h0)
     refine walkAt (fun _ _ h ↦ h) hp hok (conOk hcl) sF2 h (by simp) noOwn wF2 (fun lf hk ↦ ?_) fun lf st1 hk hm _ hpc ↦ ?_
     · obtain ⟨i, hs, -⟩ := at_of hk; rw [hs]; trivial
     obtain ⟨i, hs, hk⟩ := at_of hk

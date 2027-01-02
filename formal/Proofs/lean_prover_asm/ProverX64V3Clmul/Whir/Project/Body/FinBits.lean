@@ -156,8 +156,7 @@ omit [Host] in
 theorem cB_shape (l j : Nat) : Walk.Shape { L0 with words := [] } [] [] [] (cBit l j) ∧ (cBit l j).aliases = jobA ∧ Walk.Shape { L0 with words := [] } [] [] [] (cBitp l) ∧ (cBitp l).aliases = jobA :=
   ⟨⟨rfl, rfl, rfl, rfl, rfl⟩, rfl, ⟨rfl, rfl, rfl, rfl, rfl⟩, rfl⟩
 
-omit [Host] in
-theorem AtBt.to [Kraken.Labels] {n' : Nat} {L' : List (Nat × Nat)} {g' : Nat → BitVec 64} {d d' : MachineData} (H : AtBt x y t o b Q i n L' g d) (hg : ∀ j, j = 178 ∨ j = 179 ∨ j = 184 ∨ (∃ p ∈ L', j = 181 + p.1) → g' j = g j)
+theorem AtBt.to {n' : Nat} {L' : List (Nat × Nat)} {g' : Nat → BitVec 64} {d d' : MachineData} (H : AtBt x y t o b Q i n L' g d) (hg : ∀ j, j = 178 ∨ j = 179 ∨ j = 184 ∨ (∃ p ∈ L', j = 181 + p.1) → g' j = g j)
     (hf : AtF y t o b Q (rowP y Q y.P) g' d') (hk : Kw x Q i n' d'.dmem) : AtBt x y t o b Q i n' L' g' d' :=
   ⟨⟨hf, hk⟩, H.hi, by rw [hg _ (.inl rfl)]; exact H.v178, by rw [hg _ (.inr (.inl rfl))]; exact H.v179, by rw [hg _ (.inr (.inr (.inl rfl)))]; exact H.v184,
     fun p hp ↦ by rw [hg _ (.inr (.inr (.inr ⟨p, hp, rfl⟩)))]; exact H.cur p hp⟩
@@ -221,8 +220,7 @@ theorem bit_run (T : Tk x k kf ka kd y t o) {L' : List (Nat × Nat)} (hl : l < 2
 @[expose] def NxE (x : Fx) (k : Nat) (y : Project.Lay) (t : Nat) (o : BitVec 64) (b : Pt) (Q : Projection) (i : Nat) (st : MachineState) : Prop :=
   (∃ g, HAt x k c4573p (six y t b) (AtBe x y t o b Q (i + 1)) g st) ∨ i = 63 ∧ ∃ g, HAt x k c4606 (six y t b) (AtBf x y t o b Q 64 0) g st
 
-omit [Host] in
-theorem endT_iff [Kraken.Labels] {E : Env} {v : Bool} (h : bitC2.endT.eval E = v) (hi : (E.vars 179).toNat = 24 * i) (h64 : i < 64) : v = true ↔ i = 63 := by
+theorem endT_iff {E : Env} {v : Bool} (h : bitC2.endT.eval E = v) (hi : (E.vars 179).toNat = 24 * i) (h64 : i < 64) : v = true ↔ i = 63 := by
   have e : bitC2.endT.eval E = decide (i = 63) := by
     unfold bitC2.endT
     rw [ev_eq, decide_eq_decide]

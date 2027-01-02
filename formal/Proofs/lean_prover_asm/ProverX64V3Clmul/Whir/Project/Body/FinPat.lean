@@ -161,20 +161,16 @@ theorem gd0 (T : Tk x k kf ka kd y t o) {W : List Write} {B : Cut2} (hs : Walk.S
 omit [Host] in
 theorem ofN {v : BitVec 64} {n : Nat} (h : v.toNat = n) : v = BitVec.ofNat 64 n := by rw [← h, ofNat_toNat]
 
-omit [Host] in
 /-- The choice of two equal numbers. -/
-theorem nv_same [Kraken.Labels] {E : Env} {c : SBool} {a b : Sym} {n : Nat} (ha : nv E a = n) (hb : nv E b = n) : nv E (.ite c a b) = n := by
+theorem nv_same {E : Env} {c : SBool} {a b : Sym} {n : Nat} (ha : nv E a = n) (hb : nv E b = n) : nv E (.ite c a b) = n := by
   unfold nv; split <;> assumption
 
-omit [Host] in
 /-- The test of a number against itself. -/
-theorem ok_zero [Kraken.Labels] {E : Env} {a : Sym} {n : Nat} (ha : ok E a) (h : nv E a = n) (hn : n < 2 ^ 64) : okB E (.cmp .eq .W64 (.bin .and .W64 a a) (.lit 0)) := by
+theorem ok_zero {E : Env} {a : Sym} {n : Nat} (ha : ok E a) (h : nv E a = n) (hn : n < 2 ^ 64) : okB E (.cmp .eq .W64 (.bin .and .W64 a a) (.lit 0)) := by
   unfold okB; exact ⟨by unfold ok; exact ⟨ha, ha⟩, by unfold ok; trivial, by unfold nv; rw [h, Nat.and_self]; exact ⟨hn, by decide⟩⟩
-omit [Host] in
-theorem zero_iff [Kraken.Labels] {E : Env} {a : Sym} {n : Nat} (h : nv E a = n) : nbP E (.cmp .eq .W64 (.bin .and .W64 a a) (.lit 0)) ↔ n = 0 := by
+theorem zero_iff {E : Env} {a : Sym} {n : Nat} (h : nv E a = n) : nbP E (.cmp .eq .W64 (.bin .and .W64 a a) (.lit 0)) ↔ n = 0 := by
   unfold nbP nv; rw [h, Nat.and_self]
-omit [Host] in
-theorem zero_of [Kraken.Labels] {E : Env} {a : Sym} {n : Nat} (hc : nbP E (.cmp .eq .W64 (.bin .and .W64 a a) (.lit 0))) (h : nv E a = n) : n = 0 := (zero_iff h).1 hc
+theorem zero_of {E : Env} {a : Sym} {n : Nat} (hc : nbP E (.cmp .eq .W64 (.bin .and .W64 a a) (.lit 0))) (h : nv E a = n) : n = 0 := (zero_iff h).1 hc
 
 /-! ## From the row to the first pattern -/
 

@@ -118,7 +118,7 @@ theorem packs_room (hp : Placed recCode k) (hmem : PosixMemalignSpec rt Sr) (hSr
   have hax : ∀ {v : BitVec 64} {b : Bool}, (!CmpOp.apply .eq .W32 (BinOp.apply .and .W32 v v) (BitVec.ofNat 64 0)) = b → b = !decide (v.setWidth 32 = 0) := fun h ↦ by
     rw [eax_zero] at h
     exact h.symm
-  rcases hx with ⟨h0, hk2⟩ | ⟨h0, b, hw, hal, hnew, hk2⟩
+  rcases hx with ⟨h0, hrf, hk2⟩ | ⟨h0, b, hw, hal, hnew, hk2⟩
   · -- The buffer was refused.
     let g2 := gv s2.data [] (rspOf m0 - BitVec.ofNat 64 (recFrame + 8)) [reg s2.data .rax, BitVec.ofNat 64 (wordOf s2.data.dmem (fr m0 3136) 8)]
     have hA2 : WideAt m0 recFrame [] rA1 g2 := rfl

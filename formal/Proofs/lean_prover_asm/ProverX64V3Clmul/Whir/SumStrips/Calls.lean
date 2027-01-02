@@ -51,7 +51,7 @@ theorem mallocGo (hp : Placed code k) (hcl : Clm A D c m S) (hsg : Sg A D c m S 
     (hsA : Shape L [] [] A') (hsB : Shape L [] [] B) (hri : A'.ret = B.i) {j : Nat} (hrun : walkOf A' (okMalloc A' B j B.i) = true) (hbo : baseOk L B = true)
     (hln : ∀ p ∈ B.labels, B.labels.lookup p.1 = some p.2) (hal : B.aliases = []) (hbd : B.bounds = [])
     (cont : ∀ st' bs' g', Sg A D c m S bs' st'.data.dmem → AT A D c m S k bs' st'.data.dmem B (Same A D c st.data.dmem) g' st' →
-      (g' j = 0 ∧ bs' = bs ∨ bs' = (g' j, 24 * El D) :: bs) → (∀ i, i ≠ j → g' i = g i) →
+      (g' j = 0 ∧ bs' = bs ∨ bs' = (g' j, 24 * El D) :: bs) → (g' j = 0 → Host.refuses) → (∀ i, i ≠ j → g' i = g i) →
       AllocGo rt S tb (RS A D c ids tb) (sumW A D c) m (fun _ _ ↦ True) stop End n bs' st') :
     AllocGo rt S tb (RS A D c ids tb) (sumW A D c) m (fun _ _ ↦ True) stop End (n + 1) bs st := by
   have hok := hcl.ok hsg hcl.mapped
@@ -88,10 +88,13 @@ theorem mallocGo (hp : Placed code k) (hcl : Clm A D c m S) (hsg : Sg A D c m S 
       unfold gC
       rw [List.find?_cons_of_pos (by simp)]
     obtain ⟨h1, h2⟩ := afterCall (M := Same A D c st.data.dmem) hcl hsg hA hsA hsB hm hco r1 hret hS hb (List.Sublist.refl _)
-      (hr.imp And.right fun h ↦ ⟨(reg st'.data .rax, (reg st1.data .rdi).toNat), h.1, h.2.2⟩) hbo hln hal hbd id
-    refine cont st' bs' _ h1 h2 ?_ fun i hi ↦ gC_ne fun q hq ↦ ?_
+      (hr.imp (fun h ↦ h.2.1) fun h ↦ ⟨(reg st'.data .rax, (reg st1.data .rdi).toNat), h.1, h.2.2⟩) hbo hln hal hbd id
+    refine cont st' bs' _ h1 h2 ?_ ?_ fun i hi ↦ gC_ne fun q hq ↦ ?_
     · rw [hj, ← e1]
-      exact hr.imp_right fun h ↦ h.2.2
+      exact hr.imp (fun h ↦ ⟨h.1, h.2.1⟩) fun h ↦ h.2.2
+    · rw [hj]
+      intro h0
+      exact hr.elim (fun h ↦ h.2.2) fun h ↦ absurd h0 h.1.ne
     · rw [List.mem_singleton] at hq; subst hq; exact fun e ↦ hi e.symm
   · simp only [Bool.or_eq_true] at hk
     rcases hk with hk | hk
@@ -163,7 +166,7 @@ theorem sF3 : Shape L [] [] cF3 := ⟨rfl, rfl, rfl, rfl⟩
 
 /-- **At the call of `handle_error`.** -/
 theorem errCall (hp : Placed code k) (hcl : Clm A D c m S) (hsg : Sg A D c m S bs d) (hA : AT A D c m S k bs d A' P g st) (hsA : Shape L [] [] A')
-    (hrun : walkOf A' (okErr A'.ret) = true) : Eventually (step1Acc (CX A D c m S bs d).Rd (CX A D c m S bs d).Wr Host.exe) VecExit st := by
+    (hrun : walkOf A' (okErr A'.ret) = true) (href : Host.refuses) : Eventually (step1Acc (CX A D c m S bs d).Rd (CX A D c m S bs d).Wr Host.exe) VecExit st := by
   refine walkAt (fun _ _ h ↦ h) hp (hcl.ok hsg hcl.mapped) (conOk hcl) hsA hA (by simp) noOwn hrun (fun lf hk ↦ ?_) fun lf st1 hk hm _ hpc ↦ ?_
   · unfold okErr at hk
     split at hk
@@ -178,7 +181,7 @@ theorem errCall (hp : Placed code k) (hcl : Clm A D c m S) (hsg : Sg A D c m S b
     rw [hs] at hpc
     simp only [Bool.and_eq_true, beq_iff_eq] at hk
     obtain ⟨⟨rfl, -⟩, hrdi⟩ := hk
-    exact .done _ ⟨hpc.1, by rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi]; show BitVec.ofNat 64 8 ≠ 0; decide⟩
+    exact .done _ ⟨hpc.1, by rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi]; show BitVec.ofNat 64 8 ≠ 0; decide, href⟩
   · cases hk
 
 /-- **After a refused allocation**: the walk to the cut `C` on the way to `handle_error`. -/

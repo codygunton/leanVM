@@ -188,9 +188,8 @@ theorem look54 {g : Nat → BitVec 64} : ∀ j l, lookN 54 [] j = some l → g j
     exact congrArg g (by omega)
   · cases hj
 
-omit [Host] in
 /-- **The sums with eight products more**, from the terms of the code's words. -/
-theorem eight_acc [Kraken.Labels] {V : Env} {σ : List (Nat × Sym)} (hσ : Slots.tabsC 54 (LanesDot.endC6 148 fun i ↦ dotT 8 48 i 8) [(σ, List.range' 148 6)] [] = true) {F G : Nat → E} {n : Nat}
+theorem eight_acc {V : Env} {σ : List (Nat × Sym)} (hσ : Slots.tabsC 54 (LanesDot.endC6 148 fun i ↦ dotT 8 48 i 8) [(σ, List.range' 148 6)] [] = true) {F G : Nat → E} {n : Nat}
     (hF : ∀ q < 8, ∀ l < 3, V.vars (100 + 3 * q + l) = limb (F (n + q)) l) (hG : ∀ q < 8, ∀ l < 3, V.vars (124 + 3 * q + l) = limb (G (n + q)) l)
     (ha : ∀ j < 6, V.vars (148 + j) = acW F G n j) {j : Nat} (hj : j < 6) : gOf σ V (148 + j) = acW F G (n + 8) j := by
   obtain ⟨l, h1, h2⟩ := endC6_sound (tabsC_end hσ 1 rfl) hj
@@ -270,9 +269,8 @@ theorem eights (T : Tk x k kf ka kd y t o) : ∀ r j g st, r + j = nM y Q (clm y
 
 /-! ## The reduction -/
 
-omit [Host] in
 /-- The lookup through a 32-bit register. -/
-theorem shM_eval [Kraken.Labels] {E : Env} (h : Sym) : (shM h).eval E = spill (h.eval E >>> 60) := by
+theorem shM_eval {E : Env} (h : Sym) : (shM h).eval E = spill (h.eval E >>> 60) := by
   have hn := nib_lt (h.eval E)
   have e : (Sym.un .trunc .W32 (shr60 h)).eval E = h.eval E >>> 60 := by
     show UnOp.apply .trunc .W32 ((shr60 h).eval E) = _

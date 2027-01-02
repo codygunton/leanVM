@@ -47,7 +47,7 @@ theorem HAt.walkB (h : HAt x k A new P g st) (hx : Ok x) {code : List Directive}
     (hret : AllOf (fun lf ↦ lf.stop.RetOk (A.envAt k g st.data) k) lv) {R : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st', lf.Holds (A.envAt k g st.data) k st' → Eventually (x.c.tr (new ++ x.old)) R st') lv) : Eventually (x.c.tr (new ++ x.old)) R st := by
   have hin := h.regs.within hx h.at2.fixed
-  refine walk_thenR (fun _ _ h ↦ .inl (step1Acc_iff.mp h)) hp hrun h.at2.wf hret (hin.rd _ _) (hin.wr _ _) h.at2.pc ?_ cont
+  refine walk_thenR (fun _ _ h ↦ .single (.inl (step1Acc_iff.mp h))) hp hrun h.at2.wf hret (hin.rd _ _) (hin.wr _ _) h.at2.pc ?_ cont
   exact { h.at2.m with
     bounds := fun s n hs ↦ by
       rcases List.mem_append.mp (show (s, n) ∈ bs ++ A.S.bounds from hs) with hs | hs

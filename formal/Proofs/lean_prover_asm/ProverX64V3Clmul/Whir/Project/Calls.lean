@@ -284,7 +284,7 @@ theorem HAt.malloc (h : HAt x k A new P g st) (hx : Ok x) {S : SState} (hm : Mat
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "malloc" i)) (hS : x.c.rt.budget + x.F ≤ x.S1) (hs : S.reg .rsp = some (.ptr 0 0)) {n : Nat}
     (hn : (reg st1.data .rdi).toNat = n) (h0 : 0 < n) (hi : B.i = i) {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {lim : List (Nat × Nat × Nat)}
     (hok : callC x.F σ res A B S lim [] = true) {P' : List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop} (hG : ∀ new', Good x k B new' (P' new'))
-    (hP : ∀ (d2 : MachineData) new', Got new new' (reg d2 .rax) n → Hp x new' d2 → Same x new st.data.dmem d2.dmem (InLim (A.envAt k g st.data) lim) →
+    (hP : ∀ (d2 : MachineData) new', Got new new' (reg d2 .rax) n → (reg d2 .rax = 0 → Host.refuses) → Hp x new' d2 → Same x new st.data.dmem d2.dmem (InLim (A.envAt k g st.data) lim) →
       Left x new st1.data.dmem d2.dmem (fun _ ↦ False) → P' new' (gC σ res [] (A.envAt k g st.data) d2) d2) {G : List (BitVec 64 × Nat) → MachineState → Prop}
     (hc : ∀ new' st2, HAt x k B new' (P' new') (gC σ res [] (A.envAt k g st.data) st2.data) st2 → G (new' ++ x.old) st2) :
     AllocCall x.c.rt x.c.S x.c.tb x.c.R x.c.W x.c.mc (new ++ x.old) st1 G := by
@@ -297,17 +297,17 @@ theorem HAt.malloc (h : HAt x k A new P g st) (hx : Ok x) {S : SState} (hm : Mat
   refine .malloc (S' := x.c.rt.budget) ⟨Nat.le_refl _, c1, fun q hq ↦ hx.sub q ((hx.low hr hS).2 hq), c2⟩ hpc.1 (by omega) fun st2 bs' hb hb' ↦ ?_
   have hE := Eff.alloc hx hp1 hr hS (List.Sublist.refl new) hb
   rw [hn] at hb'
-  have key : ∃ new', bs' = new' ++ x.old ∧ Got new new' (reg st2.data .rax) n ∧ Hp x new' st2.data := by
-    rcases hb' with ⟨e, rfl, -⟩ | ⟨e, ha, rfl⟩
-    · exact ⟨new, rfl, .inl ⟨e, rfl⟩, hE.eff.hp⟩
-    · exact ⟨_, rfl, .inr ⟨e.ne, ha, rfl⟩, hE.eff.hp.cons e⟩
-  obtain ⟨new', rfl, hg, hp2⟩ := key
+  have key : ∃ new', bs' = new' ++ x.old ∧ Got new new' (reg st2.data .rax) n ∧ (reg st2.data .rax = 0 → Host.refuses) ∧ Hp x new' st2.data := by
+    rcases hb' with ⟨e, rfl, hr⟩ | ⟨e, ha, rfl⟩
+    · exact ⟨new, rfl, .inl ⟨e, rfl⟩, fun _ ↦ hr, hE.eff.hp⟩
+    · exact ⟨_, rfl, .inr ⟨e.ne, ha, rfl⟩, fun h0 ↦ absurd h0 e.ne, hE.eff.hp.cons e⟩
+  obtain ⟨new', rfl, hg, hrf, hp2⟩ := key
   have hsub : ∀ c ∈ new, c ∈ new' := by
     rcases hg with ⟨-, rfl⟩ | ⟨-, -, rfl⟩
     · exact fun _ h ↦ h
     · exact fun _ h ↦ List.mem_cons_of_mem _ h
   exact hc _ _ (h.retAt hx hm hpc.2 hi hok (fun _ h ↦ h) h.regs (W := fun _ ↦ False) (fun _ h ↦ h.elim) ⟨hE.pc, hE.rsp, hE.eff.saved, hp2, hsub, hE.eff.same⟩ (hG new')
-    fun hp hs hl ↦ hP _ _ hg hp (fun q hq hn ↦ hs q hq fun h' ↦ h'.elim hn id) hl)
+    fun hp hs hl ↦ hP _ _ hg hrf hp (fun q hq hn ↦ hs q hq fun h' ↦ h'.elim hn id) hl)
 
 /-- **A call of `free`** of the block `c` ends a segment. The cut's regions are parts of the other blocks. -/
 theorem HAt.free (h : HAt x k A new P g st) (hx : Ok x) {S : SState} (hm : Match (A.envAt k g st.data) S st1.data) {i : Nat}

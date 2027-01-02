@@ -69,9 +69,9 @@ theorem setup_d (T : Tk x k kf ka kd y t o) {N : Nat} (hbl : (b.s, 24 * 64) ∈ 
     by_cases h : i = 72
     · subst h; rfl
     · rw [ite_eq_right h]; exact G_d h
-  · intro g' st2 h2 h0
+  · intro g' st2 h2 h0 hrf
     have z : g' 72 = 0 := h2.p 72 (by decide) (by decide)
-    refine HAt.refused T h2 h2.p (by decide) h0 W217 ⟨trivial, trivial, trivial, trivial, trivial⟩ (L.cut_shape _ _ _ _ _ _ _ _ _) rfl N4906 rfl rN.2.2.2.1 ?_
+    refine HAt.refused T h2 h2.p (by decide) h0 hrf W217 ⟨trivial, trivial, trivial, trivial, trivial⟩ (L.cut_shape _ _ _ _ _ _ _ _ _) rfl N4906 rfl rN.2.2.2.1 ?_
     exact ⟨.inl ⟨n217, rfl⟩, .inr fun h ↦ nullF h.2.1 z, .inr fun h ↦ nullF h.2.2.1 z, .inr fun h ↦ nullF h.2.2.1 z, trivial⟩
   · intro p' g' st2 h2 h0 _
     exact hnext p' g' st2 h2 h0
@@ -115,8 +115,8 @@ theorem setup_f (T : Tk x k kf ka kd y t o) {N : Nat} (hbl : (b.d, 32 * y.P) ∈
     by_cases h : i = 73
     · subst h; rfl
     · rw [ite_eq_right h]; exact G_f h
-  · intro g' st2 h2 h0
-    refine HAt.refused T h2 h2.p (by decide) h0 W289 ⟨trivial, trivial, trivial⟩ (L.cut_shape _ _ _ _ _ _ _ _ _) rfl N264 rfl rN.2.1 ?_
+  · intro g' st2 h2 h0 hrf
+    refine HAt.refused T h2 h2.p (by decide) h0 hrf W289 ⟨trivial, trivial, trivial⟩ (L.cut_shape _ _ _ _ _ _ _ _ _) rfl N264 rfl rN.2.1 ?_
     exact ⟨.inl ⟨n289, rfl⟩, .inr fun h ↦ nullF h.1 (h2.p 73 (by decide) (by decide)), trivial⟩
   · intro p' g' st2 h2 h0 _
     exact hnext p' g' st2 h2 h0
@@ -147,8 +147,8 @@ theorem setup_m (T : Tk x k kf ka kd y t o) {N : Nat} (hbl : (b.f, 1544) ∈ new
     by_cases h : i = 74
     · subst h; rfl
     · rw [ite_eq_right h]; exact G_m h
-  · intro g' st2 h2 h0
-    refine HAt.refused T h2 h2.p (by decide) h0 W299 ⟨trivial, trivial, trivial⟩ (L.cut_shape _ _ _ _ _ _ _ _ _) rfl N4915 rfl rN.2.2.2.2.1 ?_
+  · intro g' st2 h2 h0 hrf
+    refine HAt.refused T h2 h2.p (by decide) h0 hrf W299 ⟨trivial, trivial, trivial⟩ (L.cut_shape _ _ _ _ _ _ _ _ _) rfl N4915 rfl rN.2.2.2.2.1 ?_
     refine ⟨.inr fun h ↦ ?_, .inl ⟨n299, rfl⟩, trivial⟩
     have h : (!(nullS 74).eval (c299.envAt k g' st2.data)) = true := h.1
     exact nullF (A := c299) (st := st2) (by simpa using h) (h2.p 74 (by decide) (by decide))

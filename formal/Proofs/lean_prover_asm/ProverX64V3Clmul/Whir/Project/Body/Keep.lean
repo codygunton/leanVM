@@ -72,7 +72,7 @@ theorem Tk.good0 (T : Tk x k kf ka kd y t o) {W : List Write} (hs : Walk.Shape {
   exact ⟨T.regs hg hs hp (by simp) (by simp) List.Pairwise.nil, ali_ok hg (al := []) (rest := []) (by rw [hs.rs]; rfl) ha (by simp)⟩
 
 /-- **A refused allocation**: the code runs to the exit that the call names, by the place `i`. -/
-theorem HAt.refused (T : Tk x k kf ka kd y t o) (h : HAt x k A new P g st) (hg : Gh y t o b g) (hi : A.i ∈ [104, 191, 217, 289, 299, 4033]) (h0 : reg st.data .rax = 0) {jt jt' : List (Nat × Nat)} {cuts cuts' : List Nat}
+theorem HAt.refused (T : Tk x k kf ka kd y t o) (h : HAt x k A new P g st) (hg : Gh y t o b g) (hi : A.i ∈ [104, 191, 217, 289, 299, 4033]) (h0 : reg st.data .rax = 0) (href : Host.refuses) {jt jt' : List (Nat × Nat)} {cuts cuts' : List Nat}
     {lv : List Leaf} (hrun : run ProjectClosure0.code jt cuts A.i A.S = some lv) (hret : AllOf (fun lf ↦ lf.stop.RetOk (A.envAt k g st.data) k) lv)
     {W : List Write} {SN : SState} {r : Nat} (hs : Walk.Shape { L0 with words := W } [] [] [] B) (ha : B.aliases = jobA)
     (hN : run ProjectClosure0.code jt' cuts' B.i B.S = some [⟨[], SN, .call rawVecHandleErrorLabel r⟩]) (hr : B.ret = r) (h8 : SN.reg .rdi = some (.lit 8))
@@ -81,16 +81,16 @@ theorem HAt.refused (T : Tk x k kf ka kd y t o) (h : HAt x k A new P g st) (hg :
   have hx := T.ok
   have hw := h.regs.within hx h.at2.fixed
   have run : Eventually (step1Acc (AllocRd x.c.S x.c.R x.c.W x.c.mc (new ++ x.old)) (AllocWr x.c.S x.c.W x.c.mc (new ++ x.old)) Host.exe) VecExit st := by
-    refine At2.walkR (fun _ _ h ↦ h) T.pc h.at2 hw hrun hret (ChunkWalk.allOf_of fun lf hlf st' hl ↦ ?_)
+    refine At2.walkR (fun _ _ h ↦ .single h) T.pc h.at2 hw hrun hret (ChunkWalk.allOf_of fun lf hlf st' hl ↦ ?_)
     rcases allOf_get cont lf hlf with ⟨he, hst⟩ | hn
     · obtain ⟨cs, S, sp⟩ := lf
       obtain rfl : sp = _ := hst
       have hB := h.to (σ := []) (P' := fun g _ ↦ Gh y t o b g) hx (T.good0 hs ha fun _ _ h ↦ ⟨b, h⟩) T.F hl he fun _ _ ↦ hg
-      refine At2.walkR (fun _ _ h ↦ h) T.pc hB.at2 (hB.regs.within hx hB.at2.fixed) hN ⟨by rw [← hr]; rfl, trivial⟩ ⟨fun st2 hl2 ↦ .done _ ?_, trivial⟩
-      exact ⟨hl2.2.2.1, by rw [show reg st2.data .rdi = _ from hl2.1.regs .rdi _ h8]; exact (by decide : (BitVec.ofNat 64 8) ≠ 0)⟩
+      refine At2.walkR (fun _ _ h ↦ .single h) T.pc hB.at2 (hB.regs.within hx hB.at2.fixed) hN ⟨by rw [← hr]; rfl, trivial⟩ ⟨fun st2 hl2 ↦ .done _ ?_, trivial⟩
+      exact ⟨hl2.2.2.1, by rw [show reg st2.data .rdi = _ from hl2.1.regs .rdi _ h8]; exact (by decide : (BitVec.ofNat 64 8) ≠ 0), href⟩
     · exact absurd hl.2.1 hn
   have hsite : LibSite.c "malloc" (Host.addrOf (k + A.i)) VecExit ∈ projCalls k := List.mem_map_of_mem (f := fun i ↦ LibSite.c "malloc" (Host.addrOf (k + i)) VecExit) hi
-  exact ((ClaimNull.of_run hsite h.at2.pc h0 run).monoR fun _ h ↦ T.stp _ h).of_imp fun _ _ h ↦ .inl (step1Acc_iff.mp h)
+  exact ((ClaimNull.of_run hsite h.at2.pc h0 href run).monoR fun _ h ↦ T.stp _ h).of_imp fun _ _ h ↦ .inl (step1Acc_iff.mp h)
 
 end
 

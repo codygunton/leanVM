@@ -36,20 +36,20 @@ theorem HAt.alloc (T : Tk x k kf ka kd y t o) (h : HAt x k A new P g st) {S : SS
     {σ : List (Nat × Sym)} {j : Nat} {lim : List (Nat × Nat × Nat)} (hok : callC 11984 σ [(.rax, j)] A B S lim [] = true) (hg : Gh y t o b (gOf σ (A.envAt k g st.data)))
     {u : BitVec 64 → Pt} (hj : 18 ≤ j) (hu : ∀ p i, 18 ≤ i → i < 93 → G y t o (u p) i = if i = j then p else G y t o b i) {W : List Write}
     (hB : Walk.Shape { L0 with words := W } [] [] [] B) (ha : B.aliases = jobA) {l : List ((BitVec 64 × Nat) × (DataMem → Prop))} (hF : Body.Facts new l st1.data.dmem) {N : Nat}
-    (hnull : ∀ g' st', HAt x k B new (fun g _ ↦ Gh y t o (u 0) g) g' st' → reg st'.data .rax = 0 → Eventually (x.c.tr (new ++ x.old)) x.c.stp st')
+    (hnull : ∀ g' st', HAt x k B new (fun g _ ↦ Gh y t o (u 0) g) g' st' → reg st'.data .rax = 0 → Host.refuses → Eventually (x.c.tr (new ++ x.old)) x.c.stp st')
     (hnext : ∀ p g' st', HAt x k B ((p, n) :: new) (fun g d ↦ Gh y t o (u p) g ∧ Body.Facts ((p, n) :: new) l d.dmem) g' st' → p ≠ 0 → MallocAligned n p → x.c.Go N ((p, n) :: new ++ x.old) st') :
     AllocCall x.c.rt x.c.S x.c.tb x.c.R x.c.W x.c.mc (new ++ x.old) st1 fun bs st' ↦ x.c.Go N bs st' := by
   have hroom := T.room
   refine h.malloc T.ok hm hpc (by rw [T.F]; omega) hs hn h0 hi (by rw [T.F]; exact hok)
-    (P' := fun new' g d ↦ ∃ p, Got new new' p n ∧ reg d .rax = p ∧ Gh y t o (u p) g ∧ Body.Facts new' l d.dmem) (fun new' ↦ T.good0 hB ha fun _ _ ⟨_, _, _, h, _⟩ ↦ ⟨_, h⟩) (fun d2 new' hgot _ _ hl ↦ ?_)
+    (P' := fun new' g d ↦ ∃ p, Got new new' p n ∧ reg d .rax = p ∧ (p = 0 → Host.refuses) ∧ Gh y t o (u p) g ∧ Body.Facts new' l d.dmem) (fun new' ↦ T.good0 hB ha fun _ _ ⟨_, _, _, _, h, _⟩ ↦ ⟨_, h⟩) (fun d2 new' hgot hrf _ _ hl ↦ ?_)
     fun new' st2 h2 ↦ ?_
   · have hgh := gh_res (d2 := d2) hg hj hu
-    refine ⟨_, hgot, rfl, hgh, hF.keep (fun c hc ↦ ?_) fun q hq ↦ hl q (.inr hq) id⟩
+    refine ⟨_, hgot, rfl, (fun h ↦ hrf (by rw [h])), hgh, hF.keep (fun c hc ↦ ?_) fun q hq ↦ hl q (.inr hq) id⟩
     rcases hgot with ⟨-, rfl⟩ | ⟨-, -, rfl⟩
     exacts [hc, List.mem_cons_of_mem _ hc]
-  · obtain ⟨p, hgot, hp, hg2, hf2⟩ := h2.p
+  · obtain ⟨p, hgot, hp, hrf, hg2, hf2⟩ := h2.p
     rcases hgot with ⟨rfl, rfl⟩ | ⟨h1, h3, rfl⟩
-    · exact go_run ((hnull _ st2 (h2.imp fun _ ↦ hg2) hp).monoR fun _ h ↦ .inl h)
+    · exact go_run ((hnull _ st2 (h2.imp fun _ ↦ hg2) hp (hrf (by rw [← hp]))).monoR fun _ h ↦ .inl h)
     · exact hnext p _ st2 (h2.imp fun _ ↦ ⟨hg2, hf2⟩) h1 h3
 
 /-- The ways into a fill of `N` elements: eight at a time, one at a time, or none. -/

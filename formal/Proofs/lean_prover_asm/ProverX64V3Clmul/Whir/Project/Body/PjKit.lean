@@ -18,7 +18,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 @[expose] public section
 
 /-- **A condition as a proposition about numbers.** -/
-def nbP [Kraken.Labels] (E : Env) : SBool → Prop
+def nbP [Host] (E : Env) : SBool → Prop
   | .not b => ¬ nbP E b
   | .and a b => nbP E a ∧ nbP E b
   | .or a b => nbP E a ∨ nbP E b
@@ -36,7 +36,7 @@ macro "num_at" h:ident : tactic => `(tactic| simp only [nbP, nv, nb, ok, okB, en
 
 public section
 
-theorem nbP_iff [Kraken.Labels] {E : Env} : ∀ b : SBool, nb E b = true ↔ nbP E b := fun b ↦ by
+theorem nbP_iff [Host] {E : Env} : ∀ b : SBool, nb E b = true ↔ nbP E b := fun b ↦ by
   fun_induction nbP E b with
   | case1 b ih => unfold nb; rw [← ih]; simp
   | case2 a b iha ihb => unfold nb; rw [← iha, ← ihb]; simp
@@ -46,8 +46,8 @@ theorem nbP_iff [Kraken.Labels] {E : Env} : ∀ b : SBool, nb E b = true ↔ nbP
   | case6 a b => unfold nb; simp
   | case7 b => exact Iff.rfl
 
-theorem condT [Kraken.Labels] {E : Env} {b : SBool} (h : b.eval E = true) (hok : okB E b) : nbP E b := (nbP_iff b).1 ((nb_eval b hok).symm.trans h)
-theorem condF [Kraken.Labels] {E : Env} {b : SBool} (h : b.eval E = false) (hok : okB E b) : ¬ nbP E b := fun h' ↦ by
+theorem condT [Host] {E : Env} {b : SBool} (h : b.eval E = true) (hok : okB E b) : nbP E b := (nbP_iff b).1 ((nb_eval b hok).symm.trans h)
+theorem condF [Host] {E : Env} {b : SBool} (h : b.eval E = false) (hok : okB E b) : ¬ nbP E b := fun h' ↦ by
   rw [nb_eval b hok, (nbP_iff b).2 h'] at h; cases h
 
 /-- The end of a loop by a count that goes up by one. -/
