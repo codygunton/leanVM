@@ -8,7 +8,7 @@ public import ProverX64V3Clmul.Runtime.Publish
 /-!
 # `rows` of a codeword kept whole meets its contract
 
-**`rows_whole`**: from the entry of `rows` with a codeword of tag 0, the code reaches its return with `RowsPostOff`, or a
+**`rows_whole`**: from the entry of `rows` with a codeword of tag 0, the code reaches its return with `RowsPost`, or a
 stop entry. The arm does not dispatch, and it allocates one block. So the pool, the workers' scratches and their lines
 are as before (`Ret.dispatchRt`), and the block is the result's (`Ret.words`: its words are the rows, in order).
 -/
@@ -156,26 +156,11 @@ theorem Ret.ids (h : Ret rt S σ0 n ps w m0 st) (hpre : RowsPre rt S σ0 T pool 
       rw [rowsRegions, List.cons_append, List.cons_append]; exact List.mem_cons_self), hr⟩
   exact ⟨r, List.mem_append_right _ hr, hx⟩
 
-omit [Host] in
-/-- **`RowsPost`, its block no line of a scratch**: a later call that frees the block takes none of the workers' lines. -/
-def RowsPostOff [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (N start n : Nat)
-    (lane : Nat → Array K) (ps : List Nat) (m m' : MachineData) : Prop :=
-  ∃ σ' lines' ptr cap, DispatchPostAt rt S σ σ' pool wp cell T sc
-      (fun p ↦ InRange (reg m .rdi) 24 p ∨ InRange ptr (8 * cap) p) m.dmem lines' m m' ∧
-    VecKAt m'.dmem (reg m .rdi) ptr (rowsOut N start n lane ps) ∧ UsizeAt m'.dmem (reg m .rdi) cap ∧
-    FreshD S σ σ' T sc.lines m m' ptr (8 * cap) ∧ ∀ i < T, (ptr, 8 * cap) ≠ lineBlock (lines' i)
-
-omit [Host] in
-theorem RowsPostOff.rows [Kraken.Labels] {m m' : MachineData} (h : RowsPostOff rt S σ0 T pool wp cell sc N start n lane ps m m') :
-    RowsPost rt S σ0 T pool wp cell sc N start n lane ps m m' :=
-  let ⟨σ', lines', p, cap, h1, h2, h3, h4, _⟩ := h
-  ⟨σ', p, cap, ⟨lines', h1⟩, h2, h3, h4⟩
-
 /-- **The result meets the contract.** -/
 theorem Ret.post (h : Ret rt S σ0 n ps w m0 st) (hpre : RowsPre rt S σ0 T pool wp cell sc N start n lane msg ps m0)
     (hmore : RowsMore S σ0 T pool wp sc N n ps m0) (hS : 608 ≤ S)
     (hW : Whole rt S σ0 N n ps (codeWords N start n lane) w m0) :
-    RowsPostOff rt S σ0 T pool wp cell sc N start n lane ps m0 st.data := by
+    RowsPost rt S σ0 T pool wp cell sc N start n lane ps m0 st.data := by
   have hP := hpre.2.2.2.1
   obtain ⟨p, ⟨hp0, hp8, σ, hrt, hlive, hnb⟩, hfill, w0, w8, w16⟩ := h.buf
   have hsz := hW.size
@@ -233,9 +218,9 @@ theorem Ret.post (h : Ret rt S σ0 n ps w m0 st) (hpre : RowsPre rt S σ0 T pool
     · exact absurd hc not_inRegions_nil
     · exact .inl ⟨.inr (.inr (.inl hc)), hno⟩
   have hlen : (rowsOut N start n lane ps).length = n * ps.length := length_rowsOut ps
-  refine ⟨σ, sc.lines, p, n * ps.length, ⟨hD, hsaved, h.df, hsame⟩,
+  refine ⟨σ, p, n * ps.length, ⟨sc.lines, hD, hsaved, h.df, hsame⟩,
     ⟨⟨n * ps.length, w0, w8, ?_, ?_, by omega, hp0, hp8⟩, Filled.words hW hnb.2.1 hfill⟩, w0,
-    ⟨?_, by rw [hlive]; exact List.mem_cons_self, .inl fun hb => ?_⟩, fun i hi he => ?_⟩
+    ?_, by rw [hlive]; exact List.mem_cons_self, .inl fun hb => ?_⟩
   · show UsizeAt _ _ (rowsOut N start n lane ps).length
     rw [hlen]; exact w16
   · show (rowsOut N start n lane ps).length ≤ _
@@ -245,20 +230,13 @@ theorem Ret.post (h : Ret rt S σ0 n ps w m0 st) (hpre : RowsPre rt S σ0 T pool
   · have hla := hW.rtPre.2.2.1
     have hj := (hnb.2.2 0 hpos).1
     exact hj.elim (hla.1 _ hb 0 hpos) (not_none_of_some ((hla.2.2 _ hb).1 0 hpos))
-  · have hb : lineBlock (sc.lines i) ∈ σ0.live := (hP.1.2.2.2.1 i hi).2.1 (by
-      have h0 := congrArg Prod.snd he
-      unfold lineBlock lineBytes at h0
-      simp only at h0; omega)
-    rw [← he] at hb
-    have hla := hW.rtPre.2.2.1
-    exact (hnb.2.2 0 hpos).1.elim (hla.1 _ hb 0 hpos) (not_none_of_some ((hla.2.2 _ hb).1 0 hpos))
 
 /-- **`rows` of a codeword kept whole.** -/
 theorem rows_whole (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hSr : Sr + 608 ≤ S)
     (hpre : RowsPre rt S σ0 T pool wp cell sc N start n lane msg ps m0)
     (hmore : RowsMore S σ0 T pool wp sc N n ps m0) (h0 : UsizeAt m0.dmem (reg m0 .rdx) 0) :
     Eventually (step1 Host.exe) (fun st => (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
-      RowsPostOff rt S σ0 T pool wp cell sc N start n lane ps m0 st.data) ∨ AllocAbort st) ⟨m0, Host.addrOf k⟩ := by
+      RowsPost rt S σ0 T pool wp cell sc N start n lane ps m0 st.data) ∨ AllocAbort st) ⟨m0, Host.addrOf k⟩ := by
   obtain ⟨w, hW⟩ := Whole.of_pre hpre hmore h0
   exact Eventually.mono (whole_run hp hmal hcpy hSr hW) fun st h => h.imp_left fun h =>
     ⟨h.pc, h.rsp, h.post hpre hmore (by omega) hW⟩
