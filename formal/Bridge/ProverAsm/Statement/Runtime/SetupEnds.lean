@@ -73,7 +73,7 @@ def Answered [Host] (s0 : MachineState) (l : Label) (e : Int64) (C : BitVec 32 �
 
 /-- **The ends of `POOL`'s setup that are no return**, for the setup entered at `s0`:
 
-- `alloc`: a failed allocation;
+- `alloc`: an allocation that the host refused;
 - `thread`: no thread was made: `pthread_create` returned an error, or `pthread_attr_setstacksize` did so again for the rounded stack size;
 - `attr`: std's assertion on `pthread_attr_init`, on `pthread_attr_setstacksize` (an error other than `EINVAL`, 22) or on `pthread_attr_destroy` failed;
 - `ids`: std has no thread id left: its counter is `2 ^ 64 - 1`;
@@ -87,7 +87,7 @@ them. If another thread of the process holds `stderr`'s lock, the message waits 
 
 `start` is the only end without its cause: the calls of the new thread are no steps of the run from `s0`. The state is one that the contract of `pthread_create` allows as an end for the call at `c`. -/
 inductive PoolInitEnd [Host] (s0 st : MachineState) : Prop
-  | alloc (at_ : st.pc = Kraken.label! handleAllocErrorLabel ∨ (st.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg st.data .rdi ≠ 0))
+  | alloc (at_ : (st.pc = Kraken.label! handleAllocErrorLabel ∨ (st.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg st.data .rdi ≠ 0)) ∧ Host.refuses)
   | thread {k : Nat} (code : Placed ProverX64V3Clmul.Pool.ParallelPoolClosure02.code k)
       (at_ : (st.pc = Host.addrOf (k + 675) ∧ Answered s0 "pthread_create" (Host.addrOf (k + 491)) (· ≠ 0#32) st) ∨
         (st.pc = Host.addrOf (k + 700) ∧ Answered s0 "pthread_attr_setstacksize" (Host.addrOf (k + 482)) (· ≠ 0#32) st))
