@@ -275,6 +275,48 @@ theorem poolReady_place {p wp cell : BitVec 64} {T : Nat} {σ : RtState} {sc : S
     · exact (hstat q hs).2.2.2.2 hq
     · exact hrealF q (.inr (.inr (.inr (.inr (.inl hq))))) hF
 
+/-! ## The counter runtime at a placement -/
+
+omit [Kraken.Labels] in
+/-- **Live blocks at a placement** (`LiveApart`): the real ones `Lr` as the real memory `dr` has them (their bytes
+kept, `hag`; real, so none of the fake runtime's), the fake ones `Lf` apart from each other, from the runtime's bytes
+and mapped; the real ones off the fake bytes `Fk`, the fake ones in them. -/
+theorem liveApart_place {σr σ : RtState} {dr d : DataMem} {Fk : BitVec 64 → Prop} {Lr Lf : List (BitVec 64 × Nat)}
+    (hr : LiveApart σr dr) (hLr : ∀ b ∈ Lr, b ∈ σr.live) (hLrp : Lr.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2)
+    (hlive : σ.live = Lr ++ Lf)
+    (hag : ∀ b ∈ Lr, ∀ i < b.2, d.get? (b.1 + BitVec.ofNat 64 i) = dr.get? (b.1 + BitVec.ofNat 64 i))
+    (hrF : ∀ b ∈ Lr, ∀ i < b.2, ¬ Fk (b.1 + BitVec.ofNat 64 i)) (hown : ∀ q, σ.own q → Fk q)
+    (hf : (∀ b ∈ Lf, ∀ i < b.2, Fk (b.1 + BitVec.ofNat 64 i) ∧ ¬ σ.own (b.1 + BitVec.ofNat 64 i)) ∧
+      (Lf.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧ ∀ b ∈ Lf, Mapped d b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧
+        b.2 < 2 ^ 61 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64)
+    (hapart : ∀ b ∈ Lr, ∀ b' ∈ Lf, Apart b.1 b.2 b'.1 b'.2) :
+    LiveApart σ d := by
+  obtain ⟨-, -, hm⟩ := hr
+  refine ⟨fun b hb i hi ho ↦ ?_, ?_, fun b hb ↦ ?_⟩
+  · rw [hlive] at hb
+    rcases List.mem_append.mp hb with hb | hb
+    · exact hrF b hb i hi (hown _ ho)
+    · exact (hf.1 b hb i hi).2 ho
+  · unfold LiveDisjoint; rw [hlive]
+    exact List.pairwise_append.mpr ⟨hLrp, hf.2.1, hapart⟩
+  · rw [hlive] at hb
+    rcases List.mem_append.mp hb with hb | hb
+    · obtain ⟨h1, h2⟩ := hm b (hLr b hb)
+      exact ⟨fun i hi ↦ by rw [hag b hb i hi]; exact h1 i hi, h2⟩
+    · exact hf.2.2 b hb
+
+/-- **The counter runtime at a placement** (`RtAt`): the counter reads `i` (the pinned state `gs i`), each named
+worker's `CURRENT` word (fake) holds its record's address plus `16` (the started case), the live blocks as
+`liveApart_place` gives them, the GOT slots real. -/
+theorem rtAt_place {B L M i : Nat} {cur τ : BitVec 64} {gs : Nat → RtState} {hτ} {d : DataMem}
+    (hi : i < M) (hctr : WordAt d τ L i)
+    (hcur : ∀ j, 0 < j → (gs i).tls j ≠ 0 → (∀ q, InRange ((gs i).tls j + cur) 8 q → (gs i).own q) ∧
+      WordAt d ((gs i).tls j + cur) 8 ((gs i).thr j + 16#64).toNat ∧ ((gs i).thr j + 16#64).toNat ≠ 0)
+    (hla : LiveApart (gs i) d) (hgot : GotSlots (gs i) d) :
+    RtAt (rtC B L cur τ gs M hτ) (gs i) d :=
+  ⟨⟨i, hi, hctr, rfl, fun j hj ht ↦ ⟨(hcur j hj ht).1, _, (hcur j hj ht).2.1, fun _ ↦ rfl,
+    fun h ↦ absurd h (hcur j hj ht).2.2⟩⟩, hla, hgot⟩
+
 end
 
 end ProverAsm.Threads.AltLib
