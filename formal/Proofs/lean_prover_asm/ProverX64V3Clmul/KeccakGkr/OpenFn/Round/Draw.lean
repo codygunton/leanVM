@@ -20,7 +20,7 @@ import ProverAsm.Heavy
 `RoundCut.draw`: from `RoundCut r` (directive 1224) over the two calls of `add_scalar` and the call of `duplex` to `DrawnCut r` (directive 1273), where the challenge is in the frame at `144(%rsp)` and the last of the
 point; or to a refused allocation of `add_scalar`'s.
 
-- The sponge's `ground` is empty after a round's start, so the code takes the branch of `duplex`; its store of `0` to the tag changes no byte (`AtL.tag`).
+- The sponge's `ground` is empty after a round's start, so the code takes the branch of `duplex`; its store of `0` to the tag changes no byte (`AtL.roundTag`).
 - The point has its whole capacity from the start, so the vector does not grow: the branch to `grow_one` is not taken.
 -/
 
@@ -164,7 +164,7 @@ omit [Host] in
 theorem ap_nil {ro : List Nat} : ∀ i j a b, ([] : List (BitVec 64 × Nat))[i]? = some a → ([] : List (BitVec 64 × Nat))[j]? = some b → i ≠ j → i + 1 ∉ ro → Apart a.1 a.2 b.1 b.2 := fun i _ _ _ h ↦ by simp at h
 
 /-- **The store of `0` to the transcript's empty tag, and the call of `duplex`.** -/
-theorem AtL.tag {R : MachineState → Prop} (hp : Placed openCode k) (he : OEntry c) (H : AtL k c lines bl sp pf pv σ 1240 st) (hbx : reg st.data .rbx = c.ps) (hgr : sp.ground = none)
+theorem AtL.roundTag {R : MachineState → Prop} (hp : Placed openCode k) (he : OEntry c) (H : AtL k c lines bl sp pf pv σ 1240 st) (hbx : reg st.data .rbx = c.ps) (hgr : sp.ground = none)
     (cont : ∀ st', AtCall k c lines bl sp pf pv σ duplexSym 1254 st' → reg st'.data .rdi = c.l + BitVec.ofNat 64 160 → reg st'.data .rsi = c.ps → reg st'.data .r14 = c.l + BitVec.ofNat 64 160 →
       (∀ r ∈ [Reg64.rbp, .r12, .r13, .r15], reg st'.data r = reg st.data r) → Stay c bl [(0, 16)] st.data.dmem st'.data.dmem → Reaches st st' → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have tag := ProverAsm.Transcript.X64Tier.FsAt.tag_zero H.run.ps.1 hgr
@@ -334,7 +334,7 @@ theorem RoundCut.draw (hp : Placed openCode k) (he : OEntry c) (hadd : AddScalar
     (keepB (by decide) (by decide) Y14 z2) ((ProverAsm.Transcript.X64Tier.AddRoot.observed_ground _ _).trans hgr) (by rw [List.length_append, hzb]; omega) fun s5 σ5 pv5 A5 r5 Y5 h5 ↦ ?_
   have hgr5 : (sentRound x sp).ground = none := (ProverAsm.Transcript.X64Tier.AddRoot.observed_ground _ _).trans ((ProverAsm.Transcript.X64Tier.AddRoot.observed_ground _ _).trans hgr)
   -- The challenge is drawn.
-  refine A5.tag hp he ((r5 .rbx rfl).trans ((r4 .rbx (by simp)).trans bx3)) hgr5 fun s6 A6 d6 i6 b6 r6 Y6 h6 ↦ ?_
+  refine A5.roundTag hp he ((r5 .rbx rfl).trans ((r4 .rbx (by simp)).trans bx3)) hgr5 fun s6 A6 d6 i6 b6 r6 Y6 h6 ↦ ?_
   refine A6.duplex hdup he (h5.trans h6) d6 i6 (by decide) (by decide) hgr5 fun s7 A7 r7 Y7 z7 h7 ↦ ?_
   set ch := (sampled (sentRound x sp)).1 with hch
   have Y17 : Stay c (P.blocks c (2 ^ (c.nv - r))) drawR st.data.dmem s7.data.dmem := Y1.trans ((((Y14.trans Y5).trans Y6).mono (fun _ h ↦ h) (by decide)).trans (Y7.mono (fun _ h ↦ h) (by decide)))
@@ -422,7 +422,7 @@ end
 
 end
 
-#guard_axioms AtL.tag
+#guard_axioms AtL.roundTag
 #guard_axioms RoundCut.draw
 
 end ProverX64V3Clmul.KeccakGkr.OpenFn
