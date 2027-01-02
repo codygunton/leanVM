@@ -54,13 +54,13 @@ theorem publication_own_program [shape : CallShape] {rt : Runtime} {T : Nat} {σ
     -- The state at the call, and the program is the input's.
     (I : ProgramCall shape rt T σ x program bl tb off H m) (hM : ProverX64V3Clmul.Shim.StartProgram x program)
     -- `r` is one execution from `cpu::prove`'s entry.
-    {r : Nat → MachineState} (hr : Trace r) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
+    {r : Nat → MachineState} (hr : Trace r) (hbase : (r 0).data.fsBase = Host.tp) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
     -- Only where the pool is not set up at the call: the ends of the two setups that are allowed, `Et` for `TOPOLOGY`'s, `Ep` for `POOL`'s, or a state that is at no place of `r`. `setupsEnd_run` gives them with no premise, `setupsEnd_known` with named ends for `POOL`.
     (hN : PoolUninit m.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) rt tb off)
     -- The statement's executor halts.
     (hex : LeanVM.Prover.Exec.execute x.prog x.input x.adv = .ok ex) :
     CallPublication r Block PagesOf Et Ep (LayoutStop r rt (T - 3968) ke) kp ke (progCtx kp rt T σ m) tb off x σ program bl m 0 :=
-  call_publication (b := progCtx kp rt T σ m) (Hm := fun _ ↦ H) hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ hr hex (fun n _ ↦ (show r 0 = ⟨(progCtx kp rt T σ m).m0, Host.addrOf (progCtx kp rt T σ m).k⟩ from h0) ▸ hr.runs (Nat.zero_le n)) (I.atProve hM kp) I.apart I.loaded I.tables
+  call_publication (b := progCtx kp rt T σ m) (Hm := fun _ ↦ H) hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ hr hbase hex (fun n _ ↦ (show r 0 = ⟨(progCtx kp rt T σ m).m0, Host.addrOf (progCtx kp rt T σ m).k⟩ from h0) ▸ hr.runs (Nat.zero_le n)) (I.atProve hM kp) I.apart I.loaded I.tables
     (h0.trans (by rw [show Kraken.label! cpuProveLabel = Host.addrOf kp from hkp.label (j := 0) rfl])) hN
 
 end

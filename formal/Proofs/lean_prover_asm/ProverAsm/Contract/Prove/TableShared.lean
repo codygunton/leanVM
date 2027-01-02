@@ -108,9 +108,10 @@ ready state and `TABLE`; what the call changes of them, each part with its condi
 variable {σ : RtState} {tb cell : BitVec 64} {off : Nat} {σs : RtState} {ms : MachineData} {H : BitVec 64 → Prop}
   {d : DataMem}
 
+omit [Host] in
 /-- **The ready state at a call**, with `TABLE`: `ReadyState` with the memory `M`, and `TABLE` built (`some`) or not, none of its bytes and of its blocks' in `M`. A first call
 has it (`ReadyCall.first`); an earlier call leaves it (`ReadyCall.of_shared`), since each call keeps the two memories apart (`Shared.and`). -/
-structure ReadyCall (σ : RtState) (tb cell : BitVec 64) (off : Nat) (M : BitVec 64 → Prop) (t : Option GPowHdr) (d : DataMem) : Prop extends
+structure ReadyCall [Kraken.Labels] (σ : RtState) (tb cell : BitVec 64) (off : Nat) (M : BitVec 64 → Prop) (t : Option GPowHdr) (d : DataMem) : Prop extends
     ReadyState σ tb cell off M d where
   table : DlogTableAt σ d t
   tableApart : ∀ p, M p → ¬ TableMem t p

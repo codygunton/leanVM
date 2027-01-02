@@ -32,7 +32,7 @@ open ProverAsm.Contract.Prove.EntryImage
 - `held`: they are data memory, off the runtime, the heap and the call's objects;
 - `off`: they are off the statics and the dispatcher's thread-locals of `I`;
 - `gotOff`, `tlsOff`: they are apart from its other GOT slots and its `tls_index`es. -/
-structure ObjectsAt [Host] (I J : Image) (σ : RtState) (tb : BitVec 64) (n unit : Nat) (R : BitVec 64 → Prop) (buf : BitVec 64) (cap : Nat) (m : MachineData) : Prop where
+structure ObjectsAt [Kraken.Labels] (I J : Image) (σ : RtState) (tb : BitVec 64) (n unit : Nat) (R : BitVec 64 → Prop) (buf : BitVec 64) (cap : Nat) (m : MachineData) : Prop where
   file : FileAt J m.dmem
   align : ∀ a ∈ J.aligns, (addrOf a.1).toNat % a.2 = 0
   noWrap : ∀ r ∈ J.readOnly, NoWrap r.1 r.2
@@ -43,7 +43,7 @@ structure ObjectsAt [Host] (I J : Image) (σ : RtState) (tb : BitVec 64) (n unit
   tlsOff : ∀ l ∈ I.tls, ∀ r ∈ J.readOnly, Apart (addrOf l) 16 r.1 r.2
 
 /-- **What the C entry's relation lacks of the executor's image**: the objects of `execOnly`. -/
-abbrev ExecOnlyAt [Host] := ObjectsAt proveImage execOnly
+abbrev ExecOnlyAt [Kraken.Labels] := ObjectsAt proveImage execOnly
 
 /-- The image lists read-only objects only, no word of the loader and no static. -/
 structure ObjectsOnly (J : Image) : Prop where

@@ -28,7 +28,7 @@ def readyStatics : List (Label × Nat) :=
   [(topologyLabel, 24), (poolLabel, 16), (globalPanicCountLabel, 8), (spawnMinLabel, 8), (minStackDlsymLabel, 8),
     (envLockLabel, 12), (hrkDevice, 8), (hrkAvail, 1), (hrkInsecure, 1), (gPowTablesLabel, 56)]
 
-variable [Host]
+variable [Kraken.Labels]
 
 /-! ## The state -/
 

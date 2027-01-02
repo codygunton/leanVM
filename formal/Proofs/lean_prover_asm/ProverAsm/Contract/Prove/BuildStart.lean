@@ -44,13 +44,15 @@ variable [Host]
 /-- The build's vtables and the `tls_index` of `IN_TASK`. -/
 def buildVt : List (BitVec 64 × Nat) := vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel]
 
+omit [Host] in
 /-- The build's tables and `g_powers`' constant, which may share bytes with each other. -/
-def buildRot : List (BitVec 64 × Nat) := tableRegions buildTs ++ [(addrOf gPowersConst, 16)]
+def buildRot [Kraken.Labels] : List (BitVec 64 × Nat) := tableRegions buildTs ++ [(addrOf gPowersConst, 16)]
 
+omit [Host] in
 /-- **The linked file's part**: the build's vtables, tables and constants are apart from the two vtables that a pool's
 thread reads at its start. The build's own read-only data may share bytes with each other: no step writes them. That
 they are apart from the `tls_index` and from the GOT slots is in `LinkOk`. -/
-def BuildLink : Prop :=
+def BuildLink [Kraken.Labels] : Prop :=
   ∀ r ∈ vtableRegions buildVtables ++ [(TranscriptTier.rcAddr, rcSize)] ++ buildRot,
     ∀ v ∈ ([(addrOf startVtableLabel, 32), (addrOf handleVtableLabel, 40)] : List (BitVec 64 × Nat)),
       Apart r.1 r.2 v.1 v.2
