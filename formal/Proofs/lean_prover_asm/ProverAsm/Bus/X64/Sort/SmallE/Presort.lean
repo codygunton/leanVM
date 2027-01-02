@@ -179,7 +179,7 @@ end
 /-! ## Aliases -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- An element's aliases at its ghost `j`: its base and its lanes' sums. -/
 theorem al_elA {j r : Nat} (h : E.regions[r]? = some (E.vars j, 32)) :
@@ -316,9 +316,8 @@ theorem leaf_stack (hpre : Pre rt S σ xs m0) {c : Cut2} {P : (Nat → BitVec 64
   obtain ⟨h1, h2⟩ := hst a ha
   exact frame_not_own hpre.1 le_rfl h1 h2 ho
 
-omit [Host] in
 /-- A leaf's ranges in stack regions: each region at `b` with the range's end on the stack. -/
-theorem inLim_stack [Kraken.Labels] {E : Env} {lim : List (Nat × Nat × Nat)}
+theorem inLim_stack {E : Env} {lim : List (Nat × Nat × Nat)}
     (h : ∀ q ∈ lim, ∃ b n, E.regions[q.1]? = some (b, n) ∧ (rspOf m0).toNat - S ≤ b.toNat ∧
       b.toNat + q.2.2 ≤ (rspOf m0).toNat + 8) :
     ∀ a, InLim E lim a → (rspOf m0).toNat - S ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat + 8 := by
@@ -377,9 +376,8 @@ theorem grp_take3 (xs : List TE) : (grpE xs 0).take 3 =
     [xs.getD s.1 default, xs.getD (if ltE xs s.2.2.1 s.2.1 then s.2.2.1 else s.2.1) default,
       xs.getD (if ltE xs s.2.2.1 s.2.1 then s.2.1 else s.2.2.1) default] := rfl
 
-omit [Host] in
 /-- **An element a leaf copies**: word `w` the load of word `w` of the element at the base of region `r'`. -/
-theorem put_at [Kraken.Labels] {E : Env} {Sy : SState} {d : MachineData} (hm : Match E Sy d) {r o n : Nat}
+theorem put_at {E : Env} {Sy : SState} {d : MachineData} (hm : Match E Sy d) {r o n : Nat}
     {b : BitVec 64} (hr : E.regions[r]? = some (b, n)) {src : Nat → Sym} (hc : cpE Sy r o src = true)
     (hon : o + 32 ≤ n) {r' : Nat} (hsrc : ∀ w, 8 * w < 32 → (src w).eval E = E.load r' (8 * w) 8) {x : TE}
     (hx : UsizeEAt E.mem0 (E.base r' + BitVec.ofNat 64 0) x) : UsizeEAt d.dmem (b + BitVec.ofNat 64 o) x :=

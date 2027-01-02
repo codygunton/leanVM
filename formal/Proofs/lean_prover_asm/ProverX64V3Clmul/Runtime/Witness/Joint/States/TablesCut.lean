@@ -175,6 +175,7 @@ theorem Now.call : TableCall ProverAsm.Witness.States.holeLib (sC - 2944) (held 
   have hq : ∀ c ∈ busB, c.1 ≠ aQ := by decide +kernel
   refine table_call P.cut P.values P.now xi (P := fun _ ↦ 0) (pow := 0) (arr := aIn) (by rw [widP]; rfl) P.done (by rw [xf_eq]; exact P.psPre.1) P.vals.good.1 (Nat.lt_of_le_of_lt P.proof_le (by decide)) (by unfold FewThreads; decide) (fun c hc ↦ ?_)
     (fun c hc hn ↦ absurd hc hn) hq (by rw [xf_eq]; rfl) rfl ?_ (by rw [P.vals.point]; rfl) (by rw [xf_eq]; rfl)
+      (fun q hq ↦ Option.isNone_iff_eq_none.mpr (have ⟨_, _, _, h⟩ := P.cut.kept.ready.1.1; h q hq))
   · rw [hb] at hc
     obtain rfl := List.mem_singleton.1 hc
     exact List.mem_append_right _ List.mem_cons_self
