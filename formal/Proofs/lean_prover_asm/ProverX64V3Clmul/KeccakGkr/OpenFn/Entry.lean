@@ -20,7 +20,7 @@ def _root_.ProverX64V3Clmul.KeccakGkr.Rows.OpenCall.toCall (a : OpenCall) (rt : 
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {off : Nat} {a : OpenCall} {m : MachineData}
 
 /-- **The row's entry is the contract's.** -/
-theorem _root_.ProverX64V3Clmul.KeccakGkr.Rows.OpenEntry.entry (h : OpenEntry rt S tb cell off a m) : OEntry (a.toCall rt S m) where
+theorem _root_.ProverX64V3Clmul.KeccakGkr.Rows.OpenEntry.entry (h : OpenEntry rt S tb cell off a m) {S0 : Nat} (hS : Rows.openStack S0 ≤ S) : OEntry (a.toCall rt S m) where
   pre := h.pre
   image := h.image
   facts :=
@@ -40,6 +40,7 @@ theorem _root_.ProverX64V3Clmul.KeccakGkr.Rows.OpenEntry.entry (h : OpenEntry rt
         rw [h.eq]
         exact e
       proof := h.proof
+      room := (Nat.le_add_right 8520 S0).trans hS
       ready := h.ready
       inTask := by rw [show (a.toCall rt S m).X.tbs 0 = tb from h.thread.1]; exact h.inTask
       args := h.args }

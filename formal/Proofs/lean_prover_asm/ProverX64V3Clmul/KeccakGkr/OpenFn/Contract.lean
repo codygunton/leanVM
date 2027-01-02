@@ -96,6 +96,9 @@ abbrev colP : BitVec 64 := reg c.m0 .r8
 /-- The three words on the stack above the return address: the addresses of the claim, of `eq` and of the `AtInstance`. -/
 abbrev argP : BitVec 64 := rspOf c.m0 + 8#64
 
+/-- The objects that the call is given and does not take: the result, the claim with its blocks, the headers of `eq` and of the `AtInstance`. -/
+def objs : List Region := (c.out, 48) :: (c.ca, 456) :: (c.ea, 24) :: (c.ia, 72) :: claimBlocks c.pb c.wb
+
 /-- The regions that `OpenKPre` names. -/
 def rs : List Region := (c.out, 48) :: (c.ca, 456) :: (c.ea, 24) :: (c.ia, 72) :: claimBlocks c.pb c.wb ++ c.mv.taken
 
@@ -115,6 +118,7 @@ end OCall
 - `eq`: the equality table has an entry for each step;
 - `inst`: the sums and the two tables of weights at the instance point are the specification's. `AtInstance::new` (`instanceAt_new`);
 - `proof`: the proof so far is short, by which no buffer of it has too large a size;
+- `room`: the stack for the frame and the C library;
 - `ready`, `inTask`: the pool is set up, with one thread too, and `IN_TASK` is the thread's;
 - `args`: the three words of the arguments on the stack, which the code reads again after its dispatches, are in no memory that the call or a dispatch may write. The caller's frame. -/
 structure OpenFacts [Kraken.Labels] (c : OCall) : Prop where
@@ -127,6 +131,7 @@ structure OpenFacts [Kraken.Labels] (c : OCall) : Prop where
   eq : c.mv.eq.size = c.n
   inst : InstanceAt c.input c.mv.ai
   proof : c.pf.length < 2 ^ 32
+  room : 8520 ≤ c.N
   ready : PoolReady c.σ c.X.T c.X.p c.X.wp c.X.cell c.sc c.m0.dmem
   inTask : c.X.it = c.X.tbs 0 + addrOf inTaskDtpoffLabel
   args : ∀ p, InRange c.argP 24 p → ¬c.σ.own p ∧ ¬InRegions c.rs p ∧ ¬InRange c.ps psSize p ∧ ¬InRegions c.h.blocks p ∧ ¬c.X.Shared c.lines c.m0.dmem p

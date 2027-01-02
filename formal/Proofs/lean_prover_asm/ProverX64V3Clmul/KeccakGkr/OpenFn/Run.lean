@@ -54,8 +54,9 @@ structure ORun (c : OCall) (lines : Nat → BitVec 64 × Nat) (bl : List Region)
   blOff : ∀ b ∈ bl, ∀ p, InRange b.1 b.2 p → ¬c.X.Shared lines d.dmem p ∧ ¬InRange c.ps psSize p ∧ ¬InRegions (hT c pv).blocks p
   disp : ProverX64V3Clmul.Mle.FillTab.DispAt c.X σc lines d.dmem
   linesFrom : ∀ i < c.X.T, ∀ p, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p → Prov c p
-  stackX : ∀ q, scratchRet c.m0 c.N q ∨ InRange c.argP 24 q ∨ InRange c.ps psSize q ∨ InRegions (hT c pv).blocks q ∨
-    InRegions ((c.out, 48) :: (c.ca, 456) :: (c.ea, 24) :: (c.ia, 72) :: Prove.claimBlocks c.pb c.wb) q → ¬c.X.Shared lines d.dmem q
+  stackX : ∀ q, scratchRet c.m0 c.N q ∨ InRange c.ps psSize q ∨ InRegions (hT c pv).blocks q ∨
+    InRegions c.objs q → ¬c.X.Shared lines d.dmem q
+  argsX : ∀ q, InRange c.argP 24 q → ¬c.X.Shared lines d.dmem q
   ps : ProverStateAt σc d.dmem c.ps sp' pf' c.os (hT c pv)
   pvFrom : ∀ p, InRegions (pv.block 1) p → Prov c p
   since : 2 ≤ c.X.T → CallSince c.X.T c.X.p c.X.wp c.takes c.σ c.lines c.m0.dmem σc lines d.dmem
