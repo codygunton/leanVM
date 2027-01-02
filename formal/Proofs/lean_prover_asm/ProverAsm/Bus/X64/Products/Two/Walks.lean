@@ -24,6 +24,10 @@ theorem f_ok : ∀ t < 3, ∀ c < 3, walkOk code jumpTargets cuts (atF t (c + 1)
 
 theorem fill_ok : ∀ t < 3, ∀ c ∈ [2, 3], walkOk code jumpTargets [2121, 2218, 2310] (atFill t c) (wantsL t c) = true := by decide +kernel
 
+theorem t_ok : walkOk code jumpTargets cuts atTake wantsT = true := by decide +kernel
+
+theorem j_ok : ∀ t < 3, walkOk code jumpTargets cuts (atJ t) (wantsJ t) = true := by decide +kernel
+
 /-- The paths stay in the stretch. -/
 theorem stays_ok : ∀ t < 3, stays padL (wantsH t) = true ∧ stays padL (wantsG t) = true ∧ ∀ c < 4, stays padL (wantsF t c) = true ∧ stays padL (wantsL t c) = true := by decide +kernel
 

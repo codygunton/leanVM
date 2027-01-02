@@ -174,6 +174,40 @@ def wantsL (t c : Nat) : List Want :=
 /-- The ranges of the frame that the padding writes. -/
 def padL : List (Nat × Nat) := [(1472, 1496), (160, 168), (224, 232)]
 
+/-- The number of the level: two below the number of levels left. Three times that. -/
+def lessS : Sym := .bin .add .W64 (.var 23) (.lit 18446744073709551614)
+@[inherit_doc lessS] def tripS : Sym := .bin .add .W64 lessS (.bin .mul .W64 lessS (.lit 2))
+
+/-- The level is not one of the `v` levels. -/
+def overC (v : Nat) : SBool := .not (.cmp .ult .W64 lessS (.var v))
+
+/-- From `atTake`: the bounds check's panic is not reached. -/
+def wantsT : List Want :=
+  [{ dead := true, conds := [(overC 24, true)] },
+    { stop := some (.at 2053), wr := [(128, 136), (488, 512), (2584, 2592)], regs := [(.rax, .var 25), (.r15, tripS)] ++ both
+      words := [(128, .var 23), (488, .var 20), (496, .var 21), (504, .var 22), (2584, lessS)] }]
+
+/-- The state of the tree `t`, as `LayerState::new` writes it: the scalars, no group, no spare group, no run of ones, the width. -/
+def madeW (t : Nat) (w : Sym) : List (Nat × Sym) :=
+  let o := 672 + 104 * t
+  [(o, .var 24), (o + 8, .var 25), (o + 16, .var 20), (o + 24, .lit 0), (o + 32, .lit 64), (o + 40, .lit 0), (o + 48, .lit 0), (o + 56, .lit 64), (o + 64, .lit 0), (o + 72, .lit 0), (o + 80, .lit 8), (o + 88, .lit 0), (o + 96, w)]
+
+/-- The number of rounds, and the width `2` to it. -/
+def rowsS : Sym := .bin .sub .W64 (.var 26) (.var 23)
+@[inherit_doc rowsS] def widS : Sym := .bin .shl .W64 (.lit 1) rowsS
+
+/-- The ranges that the code from `atJ` writes. -/
+def madeL (t : Nat) : List (Nat × Nat) := [(1216, 1240), (1488, 1496), (672 + 104 * t, 776 + 104 * t)] ++ if t = 0 then [(2288, 2296)] else []
+
+/-- From `atJ`: the next tree's code, or the call of `memcpy` for the three states. -/
+def wantsJ (t : Nat) : List Want :=
+  if t = 2 then [{ call := true, stop := some (.call "memcpy" 2332), wr := madeL t, regs := [(.rdi, .ptr 0 ((1808 + 8 : Nat) : Int)), (.rsi, .ptr 0 ((672 + 8 : Nat) : Int)), (.rdx, .lit 312), (.r14, .var 23)] ++ both, words := madeW t (.var 22) }]
+  else
+    [{ dead := true, conds := [(overC 27, true)] },
+      { stop := some (.at (new (t + 1)).h), wr := madeL t
+        regs := [(.rax, .var 28), (.r15, .var 21), (.rdi, if t = 0 then widS else .var 22)] ++ both ++ if t = 1 then [(.r14, .var 23)] else []
+        words := madeW t (if t = 0 then widS else .var 22) ++ if t = 0 then [(2288, rowsS)] else [] }]
+
 end
 
 end ProverAsm.Bus.X64.Products.Two

@@ -253,9 +253,9 @@ theorem take (H : Home') (hp : Placed productsCode k) (Ro : RoAt S σ T pool wp 
     obtain ⟨T1, E1⟩ := key rfl rfl rfl (by rfl) G
     obtain ⟨P1, -⟩ := hlv rfl
     obtain ⟨-, f1, -, r1, w1, -⟩ := G.live rfl
-    have w1472 : FW m0 st1.data 1472 V0.cap := word_nat (by omega) (mem_of_allOf w1 (.head _))
-    have w1480 : FW m0 st1.data 1480 V0.ptr.toNat := mem_of_allOf w1 (.tail _ (.head _))
-    have w1488 : FW m0 st1.data 1488 xs.length := word_nat (by omega) (mem_of_allOf w1 (.tail _ (.tail _ (.head _))))
+    have w1472 : FW m0 st1.data 1472 V0.cap := word_nat (by omega) w1.1
+    have w1480 : FW m0 st1.data 1480 V0.ptr.toNat := w1.2.1
+    have w1488 : FW m0 st1.data 1488 xs.length := word_nat (by omega) w1.2.2.1
     have hst1 := G.stop _ rfl
     refine vec_step H (z := 24) (len := xs.length) (n := pad xs.length) (o := 1472) (b := V0) (l := treesOf (takeLevel B t N) g ++ pv.block 1 ++ l2) (by decide) hres hSr (P1.kept.perm hperm) w1472 w1480 (by decide) hlc (by omega)
       (by show _ < _; omega) hst1.1 (r1.1.trans (frame_ptr H hrs 1472)) (by rw [r1.2.1]; exact ofNat_word (by omega)) (by rw [r1.2.2.1, e1]; exact ofNat_word (by omega)) (by rw [r1.2.2.2.1]; rfl) (by rw [r1.2.2.2.2.1]; rfl) hs1 stop
@@ -272,7 +272,7 @@ theorem take (H : Home') (hp : Placed productsCode k) (Ro : RoAt S σ T pool wp 
     have w160 : ∃ v, FW m0 st2.data 160 v ∧ (t.val ≠ 0 → BitVec.ofNat 64 v = reg st.data .rdi) := by
       by_cases h0 : t.val = 0
       · exact ⟨_, ⟨fun i hi ↦ hk2.stk_map H (by rw [← gf_add]; exact gf_slot H (by omega)), rfl⟩, fun h ↦ absurd h0 h⟩
-      · refine ⟨(reg st.data .rdi).toNat, ha2.frame.word rfl (by decide) (mem_of_allOf w1 (x := (160, .reg .rdi)) (List.mem_append_right _ (by rw [ite_eq_right h0]; exact List.mem_singleton_self _))), fun _ ↦ by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]⟩
+      · refine ⟨(reg st.data .rdi).toNat, ha2.frame.word rfl (by decide) (mem_of_allOf w1 (a := (160, .reg .rdi)) (List.mem_append_right _ (by rw [ite_eq_right h0]; exact List.mem_singleton_self _))), fun _ ↦ by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]⟩
     obtain ⟨v, v1, v2⟩ := w160
     have a128 : FW m0 st2.data 128 n := ha2.frame.word rfl (by decide) (f1.word (by rfl) (by decide) h128)
     have hrs2 : (atGrown t.val).regions (ghosts m0 [0, 0, BitVec.ofNat 64 xs.length, BitVec.ofNat 64 n, BitVec.ofNat 64 v]) = frameReg m0 :: [] := rfl
