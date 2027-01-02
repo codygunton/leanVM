@@ -42,7 +42,7 @@ private theorem both {P Q : MachineState → Prop} {s : MachineState} (h : Event
 
 /-- One step of a run. -/
 private theorem go {P Q : MachineState → Prop} {s : MachineState} (h : step1In Host.exe (fun _ ↦ True) (fun _ ↦ True) s P)
-    (hP : ∀ t, P t → Eventually (step1 Host.exe) Q t) : Eventually (step1 Host.exe) Q s := .step _ _ (stepAny h) hP
+    (hP : ∀ t, P t → Eventually (step1 Host.exe) Q t) : Eventually (step1 Host.exe) Q s := both (stepAny h) hP
 
 /-- **Each call ends at the named end**. -/
 theorem refused_ends (hA : NativeRustcX64.Placed refusedAtexit kA) (hC : NativeRustcX64.Placed refusedCalloc kC) {m : MachineData}
