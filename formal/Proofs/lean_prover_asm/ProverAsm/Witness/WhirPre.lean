@@ -7,6 +7,7 @@ public import ProverAsm.Witness.Commit
 public import ProverAsm.Heavy
 public import ProverAsm.Bus.X64.Kit
 public import ProverAsm.Contract.Layout.ArgsUnique
+import ProverAsm.Whir.Rec.OpenFirst.Packet
 
 /-!
 # The opening's entry hypotheses hold together
@@ -1387,6 +1388,7 @@ theorem rec_entry : RecEntry rt SR σ0 1 0x4000 0x5000 tbW 0x6000 scW ra (Array.
   few := ⟨by decide, by decide, by unfold FewThreads; decide⟩
   takenApart := by rw [rec_taken]; decide
   backing := dataBacking
+  dataMap := ProverAsm.Whir.Rec.OpenFirst.data_mapped dataAt (rec_tag.trans_ne (by decide))
 
 /-- The states' stacks are enough for the rows. -/
 theorem rec_entry_stack : recStack rt.budget ≤ SR := by decide

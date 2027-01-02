@@ -8,6 +8,7 @@ import ProverAsm.Model.Whir.StackOpen.Table
 import ProverAsm.Model.Whir.StackOpen.Weight
 import ProverAsm.Bus.X64.Kit
 import ProverAsm.Heavy
+import ProverAsm.Whir.Rec.OpenFirst.Packet
 
 /-!
 # A state at the entry of the recursive prover, with two threads
@@ -615,6 +616,7 @@ theorem rec_entry_at {rt : Runtime} (H : Grown G C σ d blocks) (hd : ∀ e ∈ 
   few := ⟨(by decide : 0 < 2 ^ 50), by show x.proof.length < _; rw [x.proof_len]; decide, by unfold FewThreads; decide⟩
   takenApart := by rw [taken_eq hd]; decide +kernel
   backing := backing_two hd
+  dataMap := ProverAsm.Whir.Rec.OpenFirst.data_mapped (data_at hd) ((wordW hd (a := aData) (n := 0) (by decide +kernel)).trans_ne (by decide))
 
 /-- **The state exists**, for all values of `In`. The library's invariant holds there: `HeapInv` is that of `wrt`. -/
 theorem state_two (x : In) (hF : HostFacts G C) :

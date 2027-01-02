@@ -61,7 +61,8 @@ def SubBlocks (d : DataMem) (p : BitVec 64) (N words : Nat) : Prop :=
 /-- **The call's entry**: the precondition, what the jobs read, and the basis the opening's (`BasisOf`) for the weight table `W`. `BasisOf` gives the shape of the terms, by which the jobs'
 bounds checks hold: `low_vars = 10` as `16 ≤ μ`, the sizes of `gamma`, of the patterns' and of the rings' tables. `taken`: the call frees the stack's and the commitment's blocks. `arg`: nothing that the call
 writes is on the word of its stack argument, which is in the caller's frame. `sub`: the stack's codeword keeps whole sub-blocks. `few`: the vectors of openings
-and of proof bytes that the call grows are far below the size at which a doubled layout overflows, which is a panic and no refused allocation; and the threads are so few that no block for each thread overflows. `takenApart`: the taken buffers are at different addresses, so the call frees none twice. `backing`: the commitment has the plan that it was made with, from which `rows` rebuilds the rows of the first level. -/
+and of proof bytes that the call grows are far below the size at which a doubled layout overflows, which is a panic and no refused allocation; and the threads are so few that no block for each thread overflows. `takenApart`: the taken buffers are at different addresses, so the call frees none twice. `backing`: the commitment has the plan that it was made with, from which `rows` rebuilds the rows of the first level. `dataMap`: the
+`ProverData` is data memory, all of it: the call copies each of its words, also those of which `ProverDataAt` says nothing where the codeword keeps nothing. -/
 structure RecEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : RecArgs) (W : Array E) (m : MachineData) : Prop where
   pre : RecPre rt S σ T pool wp tb cell sc a m
   jobs : RecJobs S σ T pool wp sc a m
@@ -77,6 +78,7 @@ structure RecEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : 
   few : a.openings.length < 2 ^ 50 ∧ a.proof.length < 2 ^ 60 ∧ FewThreads T
   takenApart : ((a.taken m.dmem).map (·.1)).Nodup
   backing : Deployment.C4.Target.DataBacking m.dmem a.data T a.μ a.ρ a.stack
+  dataMap : Mapped m.dmem a.data proverDataBytes
 
 /-- **The sizes of the basis's terms**, as the jobs of `Terms::project` and of the lifted basis ask them: a block has `2 ^ 10` words, a pattern's tables and the one ring's have the size of a block or of the blocks of a
 lane, each claim has its `gamma` and its range, there is a claim, and no size overflows. -/
