@@ -145,6 +145,56 @@ theorem block_lent {b : BitVec 64 × Nat} (hb : b ∈ own) {o k : Nat} (hk : o +
 
 end
 
+/-! ## The place of a `Vec`'s header -/
+
+/-- **The `k` bytes at `v`, which a callee writes**: the body's own, apart from the blocks `old` and the `ProverState`, and of the frame at most the offsets `L`. -/
+structure Spot (S Sr : Nat) (ps : BitVec 64) (own old : List (BitVec 64 × Nat)) (m0 m : MachineData) (F n : Nat) (L : List (Nat × Nat)) (v : BitVec 64) (k : Nat) : Prop where
+  lent : Lent S Sr ps own m0 m [(v, k)]
+  old : ∀ b ∈ old, ∀ q, InRange v k q → ¬ InRange b.1 b.2 q
+  ps : ∀ q, InRange ps proverStateBytes q → ¬ InRange v k q
+  fr : ∀ o < F + 8 + n, InRange v k (slot m0 F o) → ∃ r ∈ L, r.1 ≤ o ∧ o < r.2
+
+/-- **What is the same after a swap**: the saved registers, the frame outside `L`, each byte of another held block outside `V`, the `ProverState`. -/
+structure SwapStay (ps : BitVec 64) (m0 : MachineData) (F n : Nat) (L : List (Nat × Nat)) (V : BitVec 64 → Prop) (own old : List (BitVec 64 × Nat)) (m m' : MachineData) : Prop where
+  saved : ∀ r, calleeSaved r = true → reg m' r = reg m r
+  fr : FrSame m0 F (F + 8 + n) L m.dmem m'.dmem
+  own : ∀ b ∈ own, b ∉ old → ∀ q, InRange b.1 b.2 q → ¬ V q → m'.dmem.get? q = m.dmem.get? q
+  ps : ∀ q, InRange ps proverStateBytes q → m'.dmem.get? q = m.dmem.get? q
+
+section
+variable (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr : Args σ T pool wp tb cell sc blocks ps m0 n) (h : CallKept rt S σ T pool wp tb cell sc (F + 8) blocks ps m0 σ' lines' own m) (hF : 48 ≤ F)
+  (hSr : Sr + (F + 8) ≤ S) (hold : ∀ b ∈ old, b ∈ own)
+include H hAr h hF hSr hold
+
+/-- **A header in the frame**, at the code offset `o`. -/
+theorem spot_slot {o k : Nat} (ho : o + k + 48 ≤ F) : Spot S Sr ps own old m0 m F n [(o, o + k)] (slot m0 F o) k := by
+  obtain ⟨h1, h2⟩ := slot_lent H h hF hSr (o := o) (k := k) ho
+  refine ⟨h1, fun b hb q hq hq' ↦ h.own_stk H (hold b hb) hq' (h2 q hq), fun q hq hq' ↦ H.stk_blocks (h2 q hq') ⟨_, List.mem_cons_self, hq⟩, fun o' ho' hq ↦ ⟨_, List.mem_singleton_self _, ?_⟩⟩
+  have e0 := H.slot_nat hAr.wrap (F := F) (by omega) (o := o) (by omega)
+  have e1 := H.slot_nat hAr.wrap (F := F) (by omega) ho'
+  have := (inRange_iff (by have := H.rsp; omega)).mp hq
+  simp only
+  omega
+
+/-- **A header in a held block** that is not one of `old`. -/
+theorem spot_block {b : BitVec 64 × Nat} (hb : b ∈ own) (hn : b ∉ old) {o k : Nat} (hk : o + k ≤ b.2) : Spot S Sr ps own old m0 m F n [] (off b.1 o) k := by
+  have hw := (own_live h hb).2.1
+  have hlt := (own_live h hb).2.2.2.2.2
+  have hin : ∀ q, InRange (off b.1 o) k q → InRange b.1 b.2 q := fun q hq ↦ by
+    have e : (off b.1 o).toNat = b.1.toNat + o := toNat_add_ofNat _ _ (by omega)
+    have : (off b.1 o).toNat ≤ q.toNat ∧ q.toNat < (off b.1 o).toNat + k := (inRange_iff (by rw [e]; omega)).mp hq
+    exact (inRange_iff hw).mpr (by omega)
+  refine ⟨block_lent H h hF hSr hb hk, fun b' hb' q hq hq' ↦ hn (own_eq h hb (hold b' hb') (hin q hq) hq' ▸ hb'), fun q hq hq' ↦ h.own_ps H hb (hin q hq') hq, fun o' ho' hq ↦ ?_⟩
+  have hst := (slot_cases H hAr (F := F) (by omega) ho').1
+  exact ((h.own_src hb (hin _ hq)).elim hst.1 fun ⟨r, hr, hin⟩ ↦ hst.2.2 ⟨r, List.mem_cons_of_mem _ hr, hin⟩).elim
+
+/-- **The swap's frame facts**, from the place of the header. -/
+theorem swap_stay {L : List (Nat × Nat)} {v : BitVec 64} {k : Nat} (hp : RtPostRel rt Sr σ' σ'' (fun q ↦ InRange v k q ∨ InRegions old q) (InRegions old) m m') (hv : Spot S Sr ps own old m0 m F n L v k) :
+    SwapStay ps m0 F n L (InRange v k) own old m m' :=
+  ⟨hp.1.1, swap_frame H h hF hSr hp hold hAr hv.fr, fun _ hb hn _ hq hV ↦ swap_byte H h hF hSr hp hold hb hn hq hV, swap_ps H h hF hSr hp hold hv.ps⟩
+
+end
+
 #guard_axioms swap_kept
 #guard_axioms swap_frame
 #guard_axioms swap_own

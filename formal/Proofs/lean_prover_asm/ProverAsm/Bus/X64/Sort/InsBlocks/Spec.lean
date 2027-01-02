@@ -6,8 +6,8 @@ public import ProverAsm.Heavy
 /-!
 # `insertion_sort_shift_left<&LeafBlock>`'s contract
 
-`insertion_blocks_spec`: the ingested code placed on the host meets `InsertionBlocksSpec`, with any stack (it pushes
-nothing). The cuts as a table (`node`, `fact`), each step strictly decreasing `μ`: the outer step left (ghost 19,
+`insertion_blocks_nostop`: the ingested code placed on the host returns with the pointers sorted, with any stack (it
+pushes nothing); `insertion_blocks_spec` is `InsertionBlocksSpec`. The cuts as a table (`node`, `fact`), each step strictly decreasing `μ`: the outer step left (ghost 19,
 `v + 8 i`), then the cut's phase, the inner loop's position (ghost 26, `8 p`) within it.
 -/
 
@@ -101,19 +101,27 @@ theorem cut_step (hp : Placed code k) (hpre : Pre rt S σ ps key m0) (n : Nat) (
     exact Eventually.mono (t_step hp hpre hA) fun st' h =>
       h.imp id fun ⟨g', h, hl⟩ => ⟨0, g', h, μ_next hl⟩
 
-/-- **`insertion_sort_shift_left<&LeafBlock>` meets its contract**, with any stack. -/
-theorem insertion_blocks_spec (hp : Placed code k) : InsertionBlocksSpec rt S := by
-  intro σ ps key m0 hpre
+/-- **`insertion_sort_shift_left<&LeafBlock>` returns, the pointers sorted**, with any stack. -/
+theorem insertion_blocks_nostop (hp : Placed code k) (σ : RtState) (ps : List Nat) (key : Nat → Nat) :
+    SpecS NoStop (Kraken.label! insertionBlocksLabel)
+      (fun m ↦ SortPre rt S σ UsizeAt 8 2 ps m ∧ OffsetsAt σ S m (reg m .rdi) ps key)
+      (SortPost rt S σ UsizeAt 8 (· = stableSort key ps) ps) := by
+  intro m0 hpre
   have hl : Kraken.label! insertionBlocksLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
   refine Eventually.bind (entry_step hp hpre) fun st ⟨g, hA⟩ => ?_
   exact Cfg.spec2 node (fun _ => Hs m0 ps.length) (fact rt σ ps key m0) μ
     (fun n g st hA => cut_step hp hpre n g st hA) (j := 0) hA
 
-end
+/-- **`insertion_sort_shift_left<&LeafBlock>` meets its contract**, with any stack. -/
+theorem insertion_blocks_spec (hp : Placed code k) : InsertionBlocksSpec rt S := fun σ ps key =>
+  (insertion_blocks_nostop hp σ ps key).any
 
 end
 
+end
+
+#guard_axioms insertion_blocks_nostop
 #guard_axioms insertion_blocks_spec
 
 end ProverAsm.Bus.X64.Sort.InsBlocks

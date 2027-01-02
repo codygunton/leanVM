@@ -21,7 +21,8 @@ variable [Host] {x : Fx} {k : Nat} {A B : Cut2} {new : List (BitVec 64 × Nat)} 
 
 omit [Host] in
 /-- `malloc`'s two answers. -/
-theorem Got.cases {new new' : List (BitVec 64 × Nat)} {p : BitVec 64} {n : Nat} (h : Got new new' p n) : (p = 0 ∧ new' = new) ∨ (p ≠ 0 ∧ MallocAligned n p ∧ new' = (p, n) :: new) := h
+theorem Got.cases {new new' : List (BitVec 64 × Nat)} {p : BitVec 64} {n : Nat} (h : Got new new' p n) : (p = 0 ∧ new' = new) ∨ (p ≠ 0 ∧ MallocAligned n p ∧ new' = (p, n) :: new) := 
+  h.imp_right fun ⟨h1, h2, h3, _⟩ ↦ ⟨h1, h2, h3⟩
 
 /-- **A call of `__tls_get_addr`** with a `tls_index` among the caller's bytes that the function reads, its offset `0`. -/
 theorem HAt.tls (h : HAt x k A new P g st) (hx : Ok x) {S : SState} (hm : Match (A.envAt k g st.data) S st1.data) {i : Nat}

@@ -49,10 +49,8 @@ theorem table_kappa {bbs : List LeanVM.Protocol.Verifier.BusBlock} (h : ∀ b �
   obtain ⟨b', hb', rfl⟩ := List.mem_map.mp hb
   exact h b' hb'
 
-/-- **Each side of a bounded layout fits `stack_offsets`.** -/
-theorem kappas_bounded {L : LeanVM.Protocol.Verifier.Layout} (h : LayoutBounded L) :
-    ∀ bs ∈ [(sidesOf L).1, (sidesOf L).2.1, (sidesOf L).2.2],
-      (∀ b ∈ bs, b.kappa < 64) ∧ (bs.map fun b ↦ 2 ^ b.kappa).sum < 2 ^ 64 := by
+/-- **A side has at most 67 blocks, each of at most `2^30` rows.** -/
+theorem sides_small {L : LeanVM.Protocol.Verifier.Layout} (h : LayoutBounded L) : ∀ bs ∈ [(sidesOf L).1, (sidesOf L).2.1, (sidesOf L).2.2], (∀ b ∈ bs, b.kappa ≤ 30) ∧ bs.length ≤ 67 := by
   obtain ⟨hm, hb, hr, h1, h2, h3, -⟩ := h
   have hm' : L.logMemory ≤ 30 := hm
   have hb' : L.logBytecode ≤ 30 := hb
@@ -62,9 +60,8 @@ theorem kappas_bounded {L : LeanVM.Protocol.Verifier.Layout} (h : LayoutBounded 
   have h3' : L.count.length ≤ 64 := h3
   have hfw : ∀ (fw : List Block), (∀ b ∈ fw, b.kappa ≤ 30) → fw.length = 3 →
       ∀ bbs : List LeanVM.Protocol.Verifier.BusBlock, (∀ b ∈ bbs, b.logRows ≤ 30) → bbs.length ≤ 64 →
-      (∀ b ∈ fw ++ bbs.map tableBlock, b.kappa < 64) ∧
-        ((fw ++ bbs.map tableBlock).map fun b ↦ 2 ^ b.kappa).sum < 2 ^ 64 :=
-    fun fw hk hl bbs hbb hn ↦ fits_of _ (fun b hb ↦ (List.mem_append.mp hb).elim (hk b) (table_kappa hbb b))
+      (∀ b ∈ fw ++ bbs.map tableBlock, b.kappa ≤ 30) ∧ (fw ++ bbs.map tableBlock).length ≤ 67 :=
+    fun fw hk hl bbs hbb hn ↦ .intro (fun b hb ↦ (List.mem_append.mp hb).elim (hk b) (table_kappa hbb b))
       (by rw [List.length_append, List.length_map, hl]; omega)
   intro bs hbs
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hbs
@@ -75,8 +72,15 @@ theorem kappas_bounded {L : LeanVM.Protocol.Verifier.Layout} (h : LayoutBounded 
   · refine hfw _ ?_ rfl _ (fun b hb' ↦ hr' b (by simp [hb'])) h2'
     simp only [frameworkPull, bytecodeBlock, Block.full, List.mem_cons, List.not_mem_nil, or_false]
     rintro b (rfl | rfl | rfl) <;> simp only <;> omega
-  · exact fits_of _ (table_kappa fun b hb' ↦ hr' b (by simp [hb']))
+  · exact .intro (table_kappa fun b hb' ↦ hr' b (by simp [hb']))
       (by show (L.count.map tableBlock).length ≤ 67; rw [List.length_map]; omega)
+
+/-- **Each side of a bounded layout fits `stack_offsets`.** -/
+theorem kappas_bounded {L : LeanVM.Protocol.Verifier.Layout} (h : LayoutBounded L) :
+    ∀ bs ∈ [(sidesOf L).1, (sidesOf L).2.1, (sidesOf L).2.2],
+      (∀ b ∈ bs, b.kappa < 64) ∧ (bs.map fun b ↦ 2 ^ b.kappa).sum < 2 ^ 64 := fun bs hbs ↦
+  let ⟨h1, h2⟩ := sides_small h bs hbs
+  fits_of bs h1 h2
 
 /-- **The table schema**: each table's opcode is a table, each flush tuple at most `2^busBits` long. -/
 theorem tables_shape : ∀ t ∈ LeanVM.Protocol.Verifier.tables, t.opcode < tableSpans.length ∧

@@ -155,7 +155,7 @@ open ProverX64V3Clmul.DispKit (Runs SetupConditions PoolSetupEnd) in
 state `s0` that comes to this start, the setup stops only at a `PoolSetupEnd`: a failed allocation, a refused thread, no memory for a destructor's record (`DtorEnd`), or a refused start of a new thread
 (`StartRefused`: the thread is at the function that reports a failed `pthread_setspecific`, at the one that prints a failed `pthread_key_create`, or at the C library's `abort`).
 
-**No example is shown**: no state, on any host, is shown to meet the premises together. `p05_fixed_at_prove` has them, but for `SetupConditions`, at the start that a given execution of Prove comes to with no pool. -/
+**Example**: `no_pool_conditions` (`Runtime/Witness/Joint/BuildRun/Stops.lean`) has all premises at one state whose heap is full, where the run stops at its first allocation; no example is a run that sets the pool up. `p05_fixed_at_prove` has them, but for `SetupConditions`, at the start that a given execution of Prove comes to with no pool. -/
 def P05BuildNoPool [Host] (rt : Runtime) (tb : BitVec 64) (off : Nat) : Prop :=
   ∀ k Sbuild Sr Sd S2 Sm Si, ProverAsm.Contract.Prove.PlacedCode.RunCode k → ColdLibsDf rt Sbuild Sr Sd S2 Sm Si tb off → rt.budget ≤ Si →
   ∀ σ x pi κ (img : LeanVM.Semantics.MemoryImage κ) (steps : Array LeanVM.Prover.Step) hold a (m : MachineData),

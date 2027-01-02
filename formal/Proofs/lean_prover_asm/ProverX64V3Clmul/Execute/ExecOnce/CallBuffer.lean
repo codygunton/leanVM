@@ -56,6 +56,6 @@ public theorem CallKnown.buffer (h : CallKnown b tb off x R M t σ program bl st
   obtain rfl : p = b.buf + BitVec.ofNat 64 i := by
     have h1 : (p - (b.buf + BitVec.ofNat 64 i)).toNat < 1 := hp
     bv_omega
-  exact Fragment.not_apart (Z.base.noWrap _ List.mem_cons_self) (Z.base.noWrap _ hobj) hx hq ((List.pairwise_cons.1 Z.base.apart).1 _ (by simp [Ctx.restart]))
+  exact Fragment.not_apart (Z.base.noWrap _ List.mem_cons_self) (Z.base.noWrap _ hobj) hx hq ((ProverX64V3Clmul.Shim.objs_apart Z.base).1.2.2.2.1 (Nat.pos_of_ne_zero hcap))
 
 end ProverX64V3Clmul.Execute.ExecOnce

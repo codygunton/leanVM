@@ -144,7 +144,8 @@ structure AtRings (e pt pw : BitVec 64 × Nat) (ct cw : Nat) : Prop where
 /-- The low and the lane's variables, as the code keeps them from 2303 on. -/
 def varWords (a : OpenArgs) : List (Nat × Nat) := [(96, lowVarsMax), (120, openLane a)]
 
-/-- **Directive 2532: the terms have no claim yet.** The lanes' factors, at 11864, are an empty `Vec`. -/
+/-- **Directive 2532: the terms have no claim yet.** The lanes' factors, at 11864, are an empty `Vec`. `buf`: the empty `gamma` has no buffer, its pointer is 8. Where there is no claim besides the ring's, the code
+goes on with the constant 8 for this pointer. -/
 structure AtEmpty (lines : Nat → BitVec 64 × Nat) (e pt pw : BitVec 64 × Nat) (ct cw : Nat) : Prop where
   mid : OpenMid rt S σ T pool wp tb cell sc a m0 σ' own m lines e pt pw ct cw (builtBlocks m0 m 0 0) (varWords a ++ midWords a pw)
   terms : TermsAt m.dmem (ofr m0 5248) (emptyTerms a)
@@ -154,6 +155,7 @@ structure AtEmpty (lines : Nat → BitVec 64 × Nat) (e pt pw : BitVec 64 × Nat
   rcx : (reg m .rcx).toNat = 2 ^ 63
   rdx : (reg m .rdx).toNat = a.μ
   rsi : (reg m .rsi).toNat = lowVarsMax
+  buf : OfrWord m0 5256 8 m
 
 /-- **Directive 2986: the claims' loop is done.** RDI and RAX are the buffer and the length of `gamma`, RBP the variables of the blocks. -/
 structure AtClaims (lines : Nat → BitVec 64 × Nat) (e pt pw : BitVec 64 × Nat) (ct cw : Nat) : Prop where

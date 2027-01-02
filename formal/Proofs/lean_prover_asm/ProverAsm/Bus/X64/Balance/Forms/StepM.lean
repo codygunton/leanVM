@@ -31,6 +31,13 @@ theorem nz_of_test [Kraken.Labels] {env : Env} {j : Nat}
   simp only [SBool.eval, Sym.eval, and_self_apply, eq_apply, h0] at h1
   simp at h1
 
+/-- **A test's jump**: `test %r, %r` then `je` taken, the register (ghost `j`) zero. -/
+theorem z_of_test [Kraken.Labels] {env : Env} {j : Nat}
+    (hc : CondsOk env [(SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0), true)]) :
+    env.vars j = 0 := by
+  have h1 : (env.vars j).toNat = 0 := by simpa [SBool.eval, Sym.eval, and_self_apply, eq_apply] using hc.1
+  exact BitVec.eq_of_toNat_eq (by simpa using h1)
+
 section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData}
 
@@ -118,7 +125,7 @@ theorem null_step (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {s : Nat} {
   have hB := hs.2.2.2.1
   rw [hLc, hgot] at hB hs'
   have hmem : (g 201, 432) ∈ [(g 201, 432)] ++ Lo := List.mem_append_left _ List.mem_cons_self
-  refine hA.next hm hpc he2 (hfr σ (hs'.2.2.2.1.2 _ hmem).2.1 hs'.2.2.2.2) hal (fun q hq => by rw [hbd] at hq; cases hq)
+  refine hA.next hm hpc he2 (hfr σ (hs'.2.2.2.1.2 _ hmem).2.1 hs'.2.2.2.2.1) hal (fun q hq => by rw [hbd] at hq; cases hq)
     (fun x hx => cov_blk (fun _ _ => rfl) (hreg _) (fun q hq => (blk_byte hB hq).1) hcov x hx)
     ⟨hm.df.trans hdf, ArgsG.keepX hargs hgx, σ, [(gOf [(78 + s, .var 201)] ((cM s).envAt k g st.data) (78 + s), 432)],
       Lo,

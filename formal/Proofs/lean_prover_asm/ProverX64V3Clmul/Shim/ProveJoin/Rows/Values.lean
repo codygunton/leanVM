@@ -13,7 +13,7 @@ import ProverAsm.Heavy
 /-!
 # The values of Prove's run, without the machine
 
-The specification's run from the bus to the opening, in the stages of the code: `BusStart`, `TablesRun`, `DrawsRun`, `KeccakRun`, with the claims that the opening takes. And the two facts on them that the join takes as premises: `OpeningAccepted` and `RunIsProof`.
+The specification's run from the bus to the opening, in the stages of the code: `BusStart`, `TablesRun`, `DrawsRun`, `KeccakRun`, with the claims that the opening takes. And the two facts on them that the join takes as premises: `OpeningAccepted` and `RunIsProof`. Both are proved in the package `prover_end` (`ProverEnd/Values/End.lean`), which gives them to the join (`ProverEnd/ProveFromRows.lean`).
 -/
 
 namespace ProverX64V3Clmul.Shim.ProveJoin.Rows
@@ -32,8 +32,8 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 /-- **The specification's state where the bus starts**, for the input `x`: the execution's witness `W`, and after the sizes, the stack's commitment and the out-of-domain value (`opened`) the point and
 value `z` and the transcript `ps`.
 
-That this is the state of the specification's own prover beside its verifier is `opened_spec`, for a verifier that reads the sizes, the commitment and the out-of-domain value, and goes on. That
-`verifyExecution` is one is open. -/
+That this is the state of the specification's own prover beside its verifier is `opened_spec`, for a verifier that reads the sizes, the commitment and the out-of-domain value, and goes on.
+`verifyExecution` is one: `ProverEnd.Values.proof_front`. -/
 def BusStart (x : ProverAsm.Statement.Input) (W : Witness) (z : List E × E) (ps : ProverAsm.Model.Transcript.ProverState) : Prop :=
   (∃ t, x.execution = .ok t ∧ witness? x.prog x.input t = some W) ∧
     opened keccakF1600 W x.rho (W.layout.stackLog - 6 + x.rho) (.new keccakF1600 (LeanVM.Protocol.Verifier.fiatShamirIv (LeanVM.bytecodeWords x.prog)) (LeanVM.publicInputDigest x.input)) = some (z, ps)
@@ -115,7 +115,7 @@ def transcriptState (sp : Sponge) (proof : List UInt8) (openings : List (List UI
 /-- The result of the specification's opening from the call with the arguments `a`. -/
 def openingRun (a : PcsOpenArgs) : Option ProverAsm.Model.Transcript.ProverState := proveFrom keccakF1600 a.program (some a.script) (transcriptState a.sponge a.proof a.openings) a.trees
 
-/-! ## The open facts on values -/
+/-! ## The two facts on values -/
 
 /-- **What the opening's call has of the specification**: the run up to there, and the arguments that are those of the witness's stack and of the claims. No machine state is in it. -/
 structure OpeningValues (x : ProverAsm.Statement.Input) (v : LateVals) (e : E) (o : ProverAsm.Model.Orch.OutputClaim) (op : ProverAsm.Model.KeccakGkr.Opening) (sp : Sponge) (bytes : List UInt8) (a : PcsOpenArgs) : Prop where
@@ -128,10 +128,10 @@ structure OpeningValues (x : ProverAsm.Statement.Input) (v : LateVals) (e : E) (
   ring : a.point = op.point ∧ a.slices = op.slices
   transcript : a.sponge = sp ∧ a.proof = v.ps.proof ++ bytes ∧ a.openings = []
 
-/-- **C11.08, open: the verifier accepts the opening's script** at these values: each claim is true of the stack's columns. It is a fact of the specification. -/
+/-- **C11.08: the verifier accepts the opening's script** at these values: each claim is true of the stack's columns. It is a fact of the specification. Proof: `ProverEnd.Values.openingAccepted`. -/
 def OpeningAccepted : Prop := ∀ x v e o op sp bytes a, ValidInput x → x.RateOk → OpeningValues x v e o op sp bytes a → Accepts a.program (some a.script) a.sponge a.trees
 
-/-- **C11.10, open: the stages' runs are the specification's prover**: its proof is the bytes sent up to the opening and those of the opening, with the openings of the trees at the end; and it makes none where the opening makes none. It is a fact of the specification and of its script. -/
+/-- **C11.10: the stages' runs are the specification's prover**: its proof is the bytes sent up to the opening and those of the opening, with the openings of the trees at the end; and it makes none where the opening makes none. It is a fact of the specification and of its script. Proof: `ProverEnd.Values.runIsProof`. -/
 def RunIsProof : Prop := ∀ x v e o op sp bytes a, ValidInput x → x.RateOk → OpeningValues x v e o op sp bytes a → x.proof = (openingRun a).map ProverAsm.Model.Transcript.ProverState.intoProof
 
 end ProverX64V3Clmul.Shim.ProveJoin.Rows
