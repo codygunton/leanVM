@@ -255,7 +255,7 @@ theorem AtPacket.returned {cd : Nat} (Z : AtPacket cold rt S σ T pool wp cell t
 
 /-- **C8.01's first part**: each execution from the entry of `prove_execution` comes to 3748 with the commitment made, or to an end of the row. -/
 theorem fromCommit : FromCommit := by
-  intro Block C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd K hl hM L E B hSw X σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc A r i ht hi
+  intro Block C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd K hl hM L E B hSw _ X σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc A r i ht hi
   obtain ⟨j, hj, h⟩ := entry_to_packet K hl L E B X A ht hi
   refine ⟨j, hj, h.imp_left fun ⟨t, hex, R, _, hp⟩ ↦ ?_⟩
   obtain ⟨hH, -, hCa, hcell, hS⟩ := entry_held L B A

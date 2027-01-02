@@ -6,12 +6,10 @@ import ProverAsm.Heavy
 # C8.01 in two parts: to the commitment's end, and from there to the bus
 
 - `CommitReturned`: what the code from 3748 to the call of `prove_balance` reads, and what that call and the code after it need of the state at 3748;
-- `CommitToBus`: the stretch from there to the call (`BusCall`), with no dispatch. It has no proof yet; its walks are in `BusInputs/Walks.lean` and `BusInputs/WalksCol.lean`;
-- `FromCommit`: the run from the entry of `prove_execution` to 3748, a row in the form of `FromExecution`. It has no proof yet.
+- `CommitToBus`: the stretch from there to the call (`BusCall`), with no dispatch. Its proof is `commitToBus` (`BusInputs/Whole.lean`);
+- `FromCommit`: the run from the entry of `prove_execution` to 3748, a row in the form of `FromExecution`. Its proof is `fromCommit` (`BusInputs/FromCommitOf.lean`).
 
-The two are to give C8.01 (`BusCallInputs`).
-
-The cut at 3748 that is proved (`Packet`, `OodOf`) says less than `CommitReturned`.
+The two give C8.01 (`BusCallInputs`): `BusInputs/BusInputsTarget.lean`.
 -/
 
 namespace ProverX64V3Clmul.Shim.ProveJoin.BusInputs

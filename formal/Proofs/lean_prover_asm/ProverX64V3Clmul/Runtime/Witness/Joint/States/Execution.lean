@@ -35,7 +35,7 @@ open ProverAsm.Witness.ColdLib ProverAsm.Witness.CallHost ProverAsm.Witness.Plac
 open ProverAsm.Witness.EntryProve (tbP)
 open ProverX64V3Clmul.Shim.ProveJoin.Rows
 
-/-- **All premises of a row from the entry of `prove_execution`**, `FromExecution`'s in its order, and that no state of the library has data in the hole. -/
+/-- **All premises of a row from the entry of `prove_execution`**, `FromExecution`'s in its order, with a valid input at a rate that is allowed. -/
 structure EntryPremises [Host] {Block : Type} (C : Callees (EntryTypes RunTrace Block)) (Rel : OnceRel RunTrace Block) (b : ProverX64V3Clmul.Shim.Ctx) (x : ProverAsm.Statement.Input) (tb cell : BitVec 64) (off : Nat)
     (Hm : DataMem → BitVec 64 → Prop) (Sw So cd : Nat) (σ0 : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData) (σ : RtState) (e : Execution (EntryTypes RunTrace Block)) (ks : Blocks)
     (ebl kbl : List HeapBlock) (mx : MachineData) (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (r : Nat → MachineState) (i : Nat) : Prop where
@@ -124,6 +124,6 @@ example [Host] {jobs : List ProverAsm.Runtime.LibSite → Prop} {hi : Nat} {Cut}
     {m : MachineData} {σ : RtState} {e : Execution (EntryTypes RunTrace Block)} {ks : Blocks} {ebl kbl : List HeapBlock} {mx : MachineData} {cold : Option Nat} {T : Nat} {pool wp : BitVec 64} {sc : Scratches} {r : Nat → MachineState} {i : Nat}
     (h : EntryPremises C Rel b x tb cell off Hm Sw So cd σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc r i) :=
   have ⟨szs, secs, sp, sq, sv, E⟩ := h.secs
-  row C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd h.code h.list h.more h.link E h.library h.worker h.model σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc h.entry r i h.trace h.start
+  row C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd h.code h.list h.more h.link E h.library h.worker h.hole h.model σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc h.entry r i h.trace h.start
 
 end ProverAsm.Witness.States

@@ -60,6 +60,10 @@ abbrev tm (i ret : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (rs : 
   bounds := al.map fun o ↦ alignFactAt 0 (o + 8) 16
   ret := ret
 
+/-- A template with the facts `bd` besides the alignment of the frame. -/
+abbrev tmB (bd : List (Sym × Nat)) (i ret : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (rs : List (Nat × Nat)) (ro : List Nat) (labels : List (Label × Nat)) (vregs : List (RegMm × List Sym)) (al : List Nat) (aliases : List (Sym × Nat × Int)) : Cut2 :=
+  { tm i ret regs words rs ro labels vregs al aliases with bounds := bd ++ al.map fun o ↦ alignFactAt 0 (o + 8) 16 }
+
 /-- A pointer to offset `o` of the frame. -/
 abbrev fp (o : Nat) : Sym := .ptr 0 ((o + 8 : Nat) : Int)
 

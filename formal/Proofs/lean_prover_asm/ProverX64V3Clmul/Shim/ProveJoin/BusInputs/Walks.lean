@@ -42,8 +42,9 @@ theorem okFlush : walkOkJ jt [] cFlush eFlush = true := by decide +kernel
 theorem okNext : ∀ t < 6, walkOkJ jt [3801, 4221] (cNext t) (eNext t) = true := by decide +kernel
 theorem okRest : walkOkJ jt [] cRest eRest = true := by decide +kernel
 theorem okBuf : walkOkJ jt [4234] cBuf eBuf = true := by decide +kernel
-theorem okAll : walkOkJ jt [] cAll eAll = true := by decide +kernel
-theorem okCpy1 : walkOkJ jt [] cCpy1 eCpy1 = true := by decide +kernel
+theorem okAll : walkOkJ jt [4260] cAll eAll = true := by decide +kernel
+theorem okCpy1 : walkOkJ jt [4260] cCpy1 eCpy1 = true := by decide +kernel
+theorem okErr : walkOkJ jt [] cErr eErr = true := by decide +kernel
 theorem okCpy2 : walkOkJ jt [] cCpy2 eCpy2 = true := by decide +kernel
 theorem okCpy3 : walkOkJ jt [] cCpy3 eCpy3 = true := by decide +kernel
 theorem okFr1 : walkOkJ jt [4341] cFr1 eFr1 = true := by decide +kernel
@@ -58,6 +59,9 @@ theorem okOwn3' : walkOkJ jt [4534] cOwn3' eOwn3' = true := by decide +kernel
 theorem okSrcF : walkOkJ jt [] cSrcF eSrcF = true := by decide +kernel
 theorem okSpA : walkOkJ jt [] cSpA eSpA = true := by decide +kernel
 theorem okSpN : walkOkJ jt [4572] cSpN eSpN = true := by decide +kernel
+theorem okSpan1 : walkOkJ jt [4574] (cSpan 4572 ".LCPI325_5" 6 15 21 15) (eSpan 4574 0 6 15 21 15 [] []) = true := by decide +kernel
+theorem okSpan2 : walkOkJ jt [4576] (cSpan 4574 ".LCPI325_6" 36 8 44 15) (eSpan 4576 32 36 8 44 15 [] []) = true := by decide +kernel
+theorem okSpan3 : walkOkJ jt [4579] (cSpan 4576 ".LCPI325_7" 59 14 73 137) (eSpan 4579 64 59 14 73 137 [fw 96 (.ptr 1 0)] [(96, 104)]) = true := by decide +kernel
 theorem okSpans : walkOkJ jt [] cSpans eSpans = true := by decide +kernel
 theorem okSlN : walkOkJ jt [4625] cSlN eSlN = true := by decide +kernel
 theorem okOutA : walkOkJ jt [4678] cOutA eOutA = true := by decide +kernel

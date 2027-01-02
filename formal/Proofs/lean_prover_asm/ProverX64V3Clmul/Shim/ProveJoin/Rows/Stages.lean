@@ -40,7 +40,7 @@ open ProverAsm.Contract.Bus.Rows Deployment.C2.Target
 
 /-! ## The run that the stretches speak of -/
 
-/-- **The execution `r` is at the entry of `prove_execution` at the place `i`**, with what the executor left there: the premises of the rows (`FromExecution`), and that the library's model has the hole unmapped. -/
+/-- **The execution `r` is at the entry of `prove_execution` at the place `i`**, with what the executor left there: the premises of the rows (`FromExecution`). -/
 def InExecution [Host] (cd : Nat) (x : ProverAsm.Statement.Input) (rt : Runtime) (S : Nat) (σ : RtState) (cold : Option Nat) (T : Nat) (pool wp tb cell : BitVec 64) (off : Nat) (sc : Scratches) (ebl kbl : List HeapBlock) (mx : MachineData)
     (r : Nat → MachineState) (i : Nat) : Prop :=
   ∃ (Block : Type) (C : Callees (EntryTypes RunTrace Block)) (Rel : OnceRel RunTrace Block) (b : ProverX64V3Clmul.Shim.Ctx) (Hm : DataMem → BitVec 64 → Prop) (Sw So : Nat) (σ0 : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock)

@@ -60,7 +60,9 @@ abbrev rowW (t : Nat) (s : TableShape) : List (Nat × Nat) := [(480, rowV t s 0)
 /-- The words at the head of the loop in table `t`. -/
 abbrev headWs (tp : BitVec 64) (tc t : Nat) : List (Nat × Nat) := [(1280, aB t), (1728, aB t), (336, aC t)] ++ loopW tp tc
 /-- The words in table `t`, up to its push side. -/
-abbrev pushWs (tp : BitVec 64) (tc t : Nat) (s : TableShape) : List (Nat × Nat) := rowW t s ++ [(112, (tp + BitVec.ofNat 64 (104 * (t + 1))).toNat)] ++ [(1728, aB t), (336, aC t)] ++ loopW tp tc
+abbrev pushWs (tp : BitVec 64) (tc t : Nat) (s : TableShape) : List (Nat × Nat) := rowW t s ++ [(112, (tp + BitVec.ofNat 64 (104 * (t + 1))).toNat), (160, rowV t s 0)] ++ [(1728, aB t), (336, aC t)] ++ loopW tp tc
+/-- The words after the push side: the first list's length is the new one. -/
+abbrev pullWs (tp : BitVec 64) (tc t : Nat) (s : TableShape) : List (Nat × Nat) := (1280, aB (t + 1)) :: pushWs tp tc t s
 
 theorem pairs_mem (v : Nat) : ∀ n o j : Nat, j < n → (⟨1, 16 * (o + j), 8, BusInputs.L v⟩ : Write) ∈ pairsW v o n
   | n + 1, o, 0, _ => List.mem_cons_self
@@ -70,7 +72,7 @@ theorem pairs_mem (v : Nat) : ∀ n o j : Nat, j < n → (⟨1, 16 * (o + j), 8,
 
 theorem ofNat_lt {v : Nat} (h : v < 2 ^ 64) : (BitVec.ofNat 64 v).toNat = v := by rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt h
 
-theorem word_ofNat {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 8 v) : WordAt d a 8 (BitVec.ofNat 64 v).toNat := by rwa [ofNat_lt h.lt64]
+theorem word_ofNat {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 8 v) : WordAt d a 8 (BitVec.ofNat 64 v).toNat := by rwa [ofNat_lt (word_lt h)]
 
 /-- Words of eight bytes of a region of a template, at a literal offset. -/
 theorem full_iff [Kraken.Labels] {E : Env} {cap : Sym} {c : BitVec 64} {n o : Nat} {b : Bool} (h : (fullC n cap o).eval E = b) (hc : cap.eval E = c) (ho : o ≤ c.toNat) (hn : n < 2 ^ 64) : b = true ↔ c.toNat < o + n := by
@@ -106,6 +108,7 @@ theorem part_seen {f : Nat} (H : Home rt S σ T pool wp tb cell sc blocks rw W m
 variable (H : Home rt S σ T pool wp tb cell sc blocks rw W m0)
 include H
 
+set_option maxHeartbeats 1000000 in
 /-- **The head of the loop**: the table is copied to the frame; the first list has room, or `reserve` is called. -/
 theorem Loop.head (hpl : Placed peCode k) (ht : t < 6) (h : Lp 2936 σ' own vP vQ vC (aB t) (aB t) (aC t) tp tc ss t (headWs tp tc t) st) (ht' : t < ss.length) (hpc : st.pc = Host.addrOf (k + 3801)) (r1 : reg st.data .rax = tp + BitVec.ofNat 64 (104 * t))
     (r2 : reg st.data .r13 = vP.ptr) (r3 : reg st.data .rbp = BitVec.ofNat 64 (aB t)) (r4 : reg st.data .r14 = BitVec.ofNat 64 (aB t)) (r5 : reg st.data .r12 = tp)
@@ -123,10 +126,10 @@ theorem Loop.head (hpl : Placed peCode k) (ht : t < 6) (h : Lp 2936 σ' own vP v
   obtain ⟨sn, -⟩ := part_seen H N.kept (n := 624) hb (by have := h.six.2; omega) (by omega)
   have hrow : ∀ i : Nat, i < 13 → rowV t ss[t] i = (BitVec.ofNat 64 (rowV t ss[t] i)).toNat := fun i hi ↦ by
     have := (row_words hx (h.tabs t hx ht' (Nat.le_refl t))).1 i hi
-    exact (ofNat_lt this.lt64).symm
+    exact (ofNat_lt (word_lt this)).symm
   refine go H hpl N.kept (okHead t ht) [0, 0, vP.ptr, tp, vP.cap, BitVec.ofNat 64 (rowV t ss[t] 0), BitVec.ofNat 64 (rowV t ss[t] 1), 0, BitVec.ofNat 64 (rowV t ss[t] 3), BitVec.ofNat 64 (rowV t ss[t] 4), BitVec.ofNat 64 (rowV t ss[t] 5), BitVec.ofNat 64 (rowV t ss[t] 6),
     BitVec.ofNat 64 (rowV t ss[t] 7), 0, BitVec.ofNat 64 (rowV t ss[t] 9), BitVec.ofNat 64 (rowV t ss[t] 10), 0, 0, 0, 0, 0, 0, tp] 0 rfl rfl hpc (fun r hr ↦ by rw [List.mem_singleton.mp hr]; exact sn) (List.pairwise_singleton _ _) (.inl rfl) N.reach
-    ⟨r1.trans (ptr_eval _ 1 _ rfl).symm, r2, r3, r4, r5, trivial⟩
+    ⟨r1.trans (by exact (ptr_eval (p := tp) _ 1 (104 * t) rfl).symm), r2, r3, r4, r5, trivial⟩
     ⟨h.hP.1, w 0 (by omega), w 1 (by omega), w 2 (by omega), w 3 (by omega), w 4 (by omega), w 5 (by omega), w 6 (by omega), w 7 (by omega), w 8 (by omega), w 9 (by omega), w 10 (by omega), w 11 (by omega), w 12 (by omega), trivial⟩
     rfl trivial trivial trivial ⟨trivial, rfl, trivial, trivial⟩ rfl ⟨fun st1 G hk ↦ ?_, fun st1 G hk ↦ ?_, fun st1 G hk ↦ ?_, trivial⟩
   · have := (isE_iff G.conds.1).mp rfl
@@ -136,12 +139,32 @@ theorem Loop.head (hpl : Placed peCode k) (ht : t < 6) (h : Lp 2936 σ' own vP v
   all_goals
     obtain ⟨N1, o1⟩ := N.walk H G hk rfl rfl
     have f1 : FrSame m0 headW st.data.dmem st1.data.dmem := G.frame.mono rfl
-    obtain ⟨x0, -, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13, -⟩ := G.words
-    have h1 := (h.keep (ws' := [(1280, aB t), (1728, aB t), (336, aC t)] ++ loopW tp tc) N1 f1 o1 (fun _ hp ↦ hp) rfl).add (ws' := rowW t ss[t] ++ [(112, (tp + BitVec.ofNat 64 (104 * (t + 1))).toNat)]) ?_
-    obtain hr := G.regs
-  case refine_2.refine_2 | refine_3.refine_2 => sorry
-  · sorry
-  · sorry
+    have W := G.words
+    have hrw : Ws m0 st1.data.dmem (rowW t ss[t] ++ [(112, (tp + BitVec.ofNat 64 (104 * (t + 1))).toNat), (160, rowV t ss[t] 0)]) := fun p hp ↦ by
+      have hc : ∀ i : Nat, i < 13 → ∀ {a : BitVec 64}, WordAt st1.data.dmem a 8 (BitVec.ofNat 64 (rowV t ss[t] i)).toNat → WordAt st1.data.dmem a 8 (rowV t ss[t] i) := fun i hi a h ↦ by rwa [← hrow i hi] at h
+      obtain ⟨y0, y14, y1, y2, y3, y4, y5, y6, y7, y8, y9, y10, y11, y12, y13, -⟩ := W
+      simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hp
+      rcases hp with (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl) | rfl | rfl
+      · exact hc 0 (by omega) y1
+      · exact hc 1 (by omega) y2
+      · exact hc 2 (by omega) y3
+      · exact hc 3 (by omega) y4
+      · exact hc 4 (by omega) y5
+      · exact hc 5 (by omega) y6
+      · exact hc 6 (by omega) y7
+      · exact hc 7 (by omega) y8
+      · exact hc 8 (by omega) y9
+      · exact hc 9 (by omega) y10
+      · exact hc 10 (by omega) y11
+      · exact hc 11 (by omega) y12
+      · exact hc 12 (by omega) y13
+      · exact (congrArg (fun v : BitVec 64 ↦ WordAt st1.data.dmem (fr m0 112) 8 v.toNat) (ptr_eval (p := tp) _ 1 (104 * (t + 1)) rfl)).mp y0
+      · exact hc 0 (by omega) y14
+    have h1 := (h.keep (ws' := [(1728, aB t), (336, aC t)] ++ loopW tp tc) N1 f1 o1 (fun _ hp ↦ List.mem_cons_of_mem _ hp) rfl).add hrw
+    have hi := (full_iff G.conds.1 (c := vP.cap) rfl h.P.room (by have := srcB_at t ht; have := a_small (t + 1) (by omega); omega)).symm
+    have hg := G.regs
+  · exact full st1 h1 G.pc.1 G.pc.2 (hi.mpr rfl) hg.1 hg.2.1 hg.2.2.1 hg.2.2.2.1 (hg.2.2.2.2.1.trans (fp_eval H rfl 1264)) hg.2.2.2.2.2.2.1 (f1.word rfl (by omega) (h.ws (1280, aB t) List.mem_cons_self))
+  · exact room st1 h1 G.pc (Nat.not_lt.mp fun hx ↦ Bool.false_ne_true (hi.mp hx)) hg.1 hg.2.1 hg.2.2.1 hg.2.2.2.2.1
 
 end
 
