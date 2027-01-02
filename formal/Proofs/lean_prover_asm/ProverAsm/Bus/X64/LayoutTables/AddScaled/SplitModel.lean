@@ -145,7 +145,7 @@ theorem full_splitRight (b : BitVec 64) {p : Node} {i : Nat} (hel : p.edges.leng
 
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 : MachineData} {tf : Option Node}
+variable [Host] {rt : Runtime} {σ0 : RtState} {m0 : MachineData} {tf : Option Node}
 
 /-- **`WorldM` over a permutation of its blocks.** -/
 theorem worldM_perm {σ : RtState} {bl bl' : List (BitVec 64 × Nat)} {d : MachineData}

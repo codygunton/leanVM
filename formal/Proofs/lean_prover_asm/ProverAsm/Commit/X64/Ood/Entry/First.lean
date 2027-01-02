@@ -34,13 +34,13 @@ private theorem cut_instr : ∃ i, ProverX64V3Clmul.Prove.CpuProveExecution.code
 /-- **From 3673 to the first arrival at 3677**, with `OodPre` there, or to a stop. -/
 theorem ood_entry_first (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hAR : @AddRootSpec (H.mask (AtBad (· = Host.addrOf (k + 3677)))) rt Sx)
     (hSx : addRootStack Sx + 8 ≤ S) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0) (hq : CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 m1)
-    (hdf : m1.df = false) :
+    (hdf : m1.df = false) (hbase : m1.fsBase = Host.tp) :
     FirstAt (· = Host.addrOf (k + 3677)) (fun s ↦ (s.pc = Host.addrOf (k + 3677) ∧ AtOod rt S T pool wp cell sc msg sponge proof m0 s.data) ∨ AtStop s) ⟨m1, Host.addrOf (k + 3673)⟩ := by
   obtain ⟨i, hi⟩ := cut_instr
+  have hd : Host.prog[k + 3677]? = some (.instr i) := by
+    obtain ⟨hl, e⟩ := List.getElem?_eq_some_iff.1 hi
+    exact (List.isInfixAt_iff_getElem?.1 hp.1 3677 hl).trans (congrArg some e)
   have hz : 0 < Host.layout.size (k + 3677) := by
-    have hd : Host.prog[k + 3677]? = some (.instr i) := by
-      obtain ⟨hl, e⟩ := List.getElem?_eq_some_iff.1 hi
-      exact (List.isInfixAt_iff_getElem?.1 hp.1 3677 hl).trans (congrArg some e)
     simp only [Kraken.Layout.size, hd]
     exact Host.layout.instrSize_pos _
   have hW : Walks (ProverX64V3Clmul.DispKit.stepOn fun a ↦ ¬ a = Host.addrOf (k + 3677)) ProverX64V3Clmul.Prove.CpuProveExecution.code k [] [3677] cA :=
@@ -48,10 +48,17 @@ theorem ood_entry_first (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.co
       obtain rfl := badIn_one hz hc
       exact .of_mem (fun l hl ↦ by rw [hi] at hl; cases hl) List.mem_cons_self)
       ⟨fun hc ↦ absurd (badIn_one hz hc) (by decide), fun _ _ hc ↦ absurd (badIn_one hz hc) (by decide)⟩
-  refine ood_entry_genW hW hSx h e hq hdf fun σ1 m2 pre hQ ↦ ?_
+  -- to `add_root`'s entry, in the thread's base; then its contract
+  have hE := FirstAt.keepsBase (ood_entry_genW (R := fun s ↦ ∃ (σ1 : RtState) (m2 : MachineData), s = ⟨m2, Kraken.Labels.label! ProverAsm.Statement.TranscriptTier.addRootSym⟩ ∧
+    ProverAsm.Statement.TranscriptTier.AddRootPre rt Sx σ1 sponge proof [] ⟨pv, ⟨0, p⟩, []⟩ (commitRoot m0 msg) m2 ∧
+    ∀ s : MachineState, (s.pc = retOf m2 ∧ rspOf s.data = rspOf m2 + 8#64 ∧ ProverAsm.Statement.TranscriptTier.AddRootPost rt Sx σ1 sponge proof [] ⟨pv, ⟨0, p⟩, []⟩ (commitRoot m0 msg) m2 s.data) →
+      OodAt k rt S T pool wp cell sc msg sponge proof m0 s ∧ frameWord s.data 120 = proveCommitLoc.logN m0)
+    hW hSx h e hq hdf fun σ1 m2 pre hQ ↦ .done _ ⟨σ1, m2, rfl, pre, hQ⟩)
+  refine hE.bind ?_
+  rintro _ ⟨⟨σ1, m2, rfl, pre, hQ⟩, hb2⟩
   have hr := hAR σ1 sponge proof [] ⟨pv, ⟨0, p⟩, []⟩ (commitRoot m0 msg) m2 (by rw [mask_inst]; exact pre)
   rw [mask_inst] at hr
-  exact (firstAt_iff.2 hr).mono fun s hs ↦ hs.imp_left fun h ↦ (hQ s h).1
+  exact ((firstAt_iff (fun _ e ↦ e ▸ instr_off hd) (hb2.trans hbase)).2 hr).mono fun s hs ↦ hs.imp_left fun h ↦ (hQ s h).1
 
 end
 

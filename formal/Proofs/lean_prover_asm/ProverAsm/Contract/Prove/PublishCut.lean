@@ -36,7 +36,7 @@ open ProverAsm.Model.Orch (Execution Blocks Callees)
 - `fixed`: the shared memory has no byte that the image fixes (`SharedCall.off`);
 - `prog`, `result`: the program's 216 bytes are in no live block and apart from the result's slot;
 - `input`: the public input's 48 bytes are in no live block. -/
-structure PublishStart [CallShape] [Kraken.Labels] (rt : Runtime) (tb : BitVec 64) (off S : Nat) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program)
+structure PublishStart [CallShape] [Host] (rt : Runtime) (tb : BitVec 64) (off S : Nat) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program)
     (bl : List HeapBlock) (ρ : Nat) (σ0 : RtState) (H0 : BitVec 64 → Prop) (m0 : MachineData) : Prop where
   pre : CpuProvePreGot callRepr rt S σ0 x program bl ρ m0
   rate : 1 ≤ ρ ∧ ρ ≤ 4
@@ -116,7 +116,7 @@ theorem callees_one {Block : Type} (e : Execution (EntryTypes RunTrace Block)) (
 section
 
 /-- **The live blocks are off the call's stack**, if they have no byte of it. -/
-theorem stackOff_of_bytes [Kraken.Labels] {rt : Runtime} {n : Nat} {σ : RtState} {m : MachineData} (h : RtPre rt n σ m)
+theorem stackOff_of_bytes [Host] {rt : Runtime} {n : Nat} {σ : RtState} {m : MachineData} (h : RtPre rt n σ m)
     (hl : ∀ q, scratchRet m n q → ∀ b ∈ σ.live, ¬ InRange b.1 b.2 q) : StackOffLive σ (rspOf m - BitVec.ofNat 64 n) (n + 8) := fun b hb ↦ by
   obtain ⟨-, hn, -, -, h0, -⟩ := h.2.2.1.2.2 b hb
   refine Fragment.apart_of_disjoint h0 (Nat.succ_pos _) hn ?_ fun q hq hs ↦ hl q hs b hb hq

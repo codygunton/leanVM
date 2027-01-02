@@ -9,6 +9,8 @@ public meta import Bridge.ProverX64V3Clmul.Code.Bus.LeafProveBalance
 public import ProverAsm.Bus.X64.Balance.Forms.Edges
 public import Bridge.ProverAsm.Statement.Runtime.Alloc
 public meta import ProverAsm.Bus.X64.Balance.Forms.Edges
+public meta import ProverAsm.Bus.X64.Balance.LeafChk
+import ProverAsm.Heavy
 
 /-!
 # `decompose_prove`'s blocks loop: the walks of the owned blocks
@@ -38,11 +40,11 @@ sym_walk w_cD2 := run code jumpTargets cutsB (cD 2).i (cD 2).S
 def cDChk (s : Nat) (S : SState) : Bool :=
   edgeOk2 [] (cD s) (cO s) 7 S [] && ((cD s).dirty ++ []).all (covered [] [] (cD s) (cO s)) && S.mem.isEmpty
 
-theorem w_cD0_ok : cDChk 0 w_cD0.S0 = true := by decide +kernel
+theorem w_cD0_ok : cDChk 0 w_cD0.S0 = true := by heavy_decide
 
-theorem w_cD1_ok : cDChk 1 w_cD1.S0 = true := by decide +kernel
+theorem w_cD1_ok : cDChk 1 w_cD1.S0 = true := by heavy_decide
 
-theorem w_cD2_ok : cDChk 2 w_cD2.S0 = true := by decide +kernel
+theorem w_cD2_ok : cDChk 2 w_cD2.S0 = true := by heavy_decide
 
 sym_walk w_cO0 := run code jumpTargets cutsB (cO 0).i (cO 0).S
 
@@ -61,11 +63,11 @@ def cOChk (s : Nat) (S1 S3 : SState) : Bool :=
   edgeOk2 [] (cO s) (cS s) 7 S1 limO && ((cO s).dirty ++ limO).all (covered [] [] (cO s) (cS s)) &&
   edgeOk2 (σO s) (cO s) (cBk0 s) 7 S3 limO && ((cO s).dirty ++ limO).all (covered (σO s) [] (cO s) (cBk0 s))
 
-theorem w_cO0_ok : cOChk 0 w_cO0.S1 w_cO0.S3 = true := by decide +kernel
+theorem w_cO0_ok : cOChk 0 w_cO0.S1 w_cO0.S3 = true := by heavy_decide
 
-theorem w_cO1_ok : cOChk 1 w_cO1.S1 w_cO1.S3 = true := by decide +kernel
+theorem w_cO1_ok : cOChk 1 w_cO1.S1 w_cO1.S3 = true := by heavy_decide
 
-theorem w_cO2_ok : cOChk 2 w_cO2.S1 w_cO2.S3 = true := by decide +kernel
+theorem w_cO2_ok : cOChk 2 w_cO2.S1 w_cO2.S3 = true := by heavy_decide
 
 sym_walk w_cH0 := run code jumpTargets cutsB (cH 0).i (cH 0).S
 
@@ -87,11 +89,11 @@ nothing and drops the block's regions. -/
 def cBkHChk (s : Nat) (S : SState) : Bool :=
   edgeOk2 σH (cBk s) (cH s) 8 S [] && ((cBk s).dirty ++ []).all (covered σH [] (cBk s) (cH s)) && S.mem.isEmpty
 
-theorem w_cBk0_H : cBkHChk 0 w_cBk0.S0 = true := by decide +kernel
+theorem w_cBk0_H : cBkHChk 0 w_cBk0.S0 = true := by heavy_decide
 
-theorem w_cBk1_H : cBkHChk 1 w_cBk1.S0 = true := by decide +kernel
+theorem w_cBk1_H : cBkHChk 1 w_cBk1.S0 = true := by heavy_decide
 
-theorem w_cBk2_H : cBkHChk 2 w_cBk2.S0 = true := by decide +kernel
+theorem w_cBk2_H : cBkHChk 2 w_cBk2.S0 = true := by heavy_decide
 
 /-- A framework block's first coordinate: ghost 85 region 8's base, 94 the coordinates' buffer, 95 their end. -/
 def σBK : List (Nat × Sym) :=
@@ -99,22 +101,22 @@ def σBK : List (Nat × Sym) :=
 
 /-- `cBk s`'s walk's leaf at a `None` block with coordinates (`S2`): the coordinates loop, an edge that writes
 nothing, region 8 the first coordinate's tag. -/
-theorem w_cBk0_K : quietChk σBK (cBk 0) (cK 0) 8 w_cBk0.S2 = true := by decide +kernel
+theorem w_cBk0_K : quietChk σBK (cBk 0) (cK 0) 8 w_cBk0.S2 = true := by heavy_decide
 
-theorem w_cBk1_K : quietChk σBK (cBk 1) (cK 1) 8 w_cBk1.S2 = true := by decide +kernel
+theorem w_cBk1_K : quietChk σBK (cBk 1) (cK 1) 8 w_cBk1.S2 = true := by heavy_decide
 
-theorem w_cBk2_K : quietChk σBK (cBk 2) (cK 2) 8 w_cBk2.S2 = true := by decide +kernel
+theorem w_cBk2_K : quietChk σBK (cBk 2) (cK 2) 8 w_cBk2.S2 = true := by heavy_decide
 
 /-- The owner entry's table's address (ghost 132), 8 bytes past its tag. -/
 def σW : List (Nat × Sym) := [(132, addS (.var 90) (.lit 8))]
 
 /-- `cBk s`'s walk's leaf at an owned block (`S3`, as the panic): `cOw s`, an edge that writes nothing, region 9
 (the entry's table) new. -/
-theorem w_cBk0_W : quietChk σW (cBk 0) (cOw 0) 9 w_cBk0.S3 = true := by decide +kernel
+theorem w_cBk0_W : quietChk σW (cBk 0) (cOw 0) 9 w_cBk0.S3 = true := by heavy_decide
 
-theorem w_cBk1_W : quietChk σW (cBk 1) (cOw 1) 9 w_cBk1.S3 = true := by decide +kernel
+theorem w_cBk1_W : quietChk σW (cBk 1) (cOw 1) 9 w_cBk1.S3 = true := by heavy_decide
 
-theorem w_cBk2_W : quietChk σW (cBk 2) (cOw 2) 9 w_cBk2.S3 = true := by decide +kernel
+theorem w_cBk2_W : quietChk σW (cBk 2) (cOw 2) 9 w_cBk2.S3 = true := by heavy_decide
 
 /-- The next block's ghosts: its address 40 bytes on (85), its index one more (81), its owner entry (90). -/
 def σN : List (Nat × Sym) :=
@@ -127,22 +129,22 @@ def cHNChk (s : Nat) (S4 : SState) : Bool :=
   edgeOk2 σN (cH s) (cBk0 s) 8 S4 limO &&
     ((cH s).dirty ++ limO).all (covered σN [] (cH s) (cBk0 s))
 
-theorem w_cH0_N : cHNChk 0 w_cH0.S4 = true := by decide +kernel
+theorem w_cH0_N : cHNChk 0 w_cH0.S4 = true := by heavy_decide
 
-theorem w_cH1_N : cHNChk 1 w_cH1.S4 = true := by decide +kernel
+theorem w_cH1_N : cHNChk 1 w_cH1.S4 = true := by heavy_decide
 
-theorem w_cH2_N : cHNChk 2 w_cH2.S4 = true := by decide +kernel
+theorem w_cH2_N : cHNChk 2 w_cH2.S4 = true := by heavy_decide
 
 /-- `cH s`'s walk's leaf at the blocks' end with no jobs and none allocated (`S0`): the side's end, an edge that
 drops region 7. -/
 def cHSChk (s : Nat) (S : SState) : Bool :=
   edgeOk2 [] (cH s) (cS s) 7 S limO && ((cH s).dirty ++ limO).all (covered [] [] (cH s) (cS s))
 
-theorem w_cH0_S : cHSChk 0 w_cH0.S0 = true := by decide +kernel
+theorem w_cH0_S : cHSChk 0 w_cH0.S0 = true := by heavy_decide
 
-theorem w_cH1_S : cHSChk 1 w_cH1.S0 = true := by decide +kernel
+theorem w_cH1_S : cHSChk 1 w_cH1.S0 = true := by heavy_decide
 
-theorem w_cH2_S : cHSChk 2 w_cH2.S0 = true := by decide +kernel
+theorem w_cH2_S : cHSChk 2 w_cH2.S0 = true := by heavy_decide
 
 /-- The call of `free` on the jobs' buffer (ghost 82) at the blocks' end with no jobs, returning to the side's end. -/
 def cbF (s : Nat) : CallB := { B := cS s, p := 7, res := [], σ := some [], args := [(.rdi, .var 82)] }
@@ -152,11 +154,11 @@ writing the frame below the pushes. -/
 def cHFChk (s : Nat) (S : SState) : Bool :=
   leafOk (cH s) (.callTo (cbF s)) ⟨[], S, .call "free" 5314⟩ && writesWithin S limO
 
-theorem w_cH0_F : cHFChk 0 w_cH0.S1 = true := by decide +kernel
+theorem w_cH0_F : cHFChk 0 w_cH0.S1 = true := by heavy_decide
 
-theorem w_cH1_F : cHFChk 1 w_cH1.S1 = true := by decide +kernel
+theorem w_cH1_F : cHFChk 1 w_cH1.S1 = true := by heavy_decide
 
-theorem w_cH2_F : cHFChk 2 w_cH2.S1 = true := by decide +kernel
+theorem w_cH2_F : cHFChk 2 w_cH2.S1 = true := by heavy_decide
 
 /-- The first job's address (ghost 143), the jobs' buffer. -/
 def σJ0 : List (Nat × Sym) := [(143, .var 82)]
@@ -166,11 +168,11 @@ is the job. -/
 def cHJChk (s : Nat) (S : SState) : Bool :=
   edgeOk2 σJ0 (cH s) (cJb s) 7 S limO && ((cH s).dirty ++ limO).all (covered σJ0 [] (cH s) (cJb s))
 
-theorem w_cH0_J : cHJChk 0 w_cH0.S2 = true := by decide +kernel
+theorem w_cH0_J : cHJChk 0 w_cH0.S2 = true := by heavy_decide
 
-theorem w_cH1_J : cHJChk 1 w_cH1.S2 = true := by decide +kernel
+theorem w_cH1_J : cHJChk 1 w_cH1.S2 = true := by heavy_decide
 
-theorem w_cH2_J : cHJChk 2 w_cH2.S2 = true := by decide +kernel
+theorem w_cH2_J : cHJChk 2 w_cH2.S2 = true := by heavy_decide
 
 sym_walk w_cOw0 := run code jumpTargets cutsB (cOw 0).i (cOw 0).S
 
@@ -186,11 +188,11 @@ def cOwChk (s : Nat) (S1 : SState) : Bool :=
   edgeOk2 (σF s) (cOw s) (cOf s) 9 S1 limO &&
     ((cOw s).dirty ++ limO).all (covered (σF s) [] (cOw s) (cOf s))
 
-theorem w_cOw0_ok : cOwChk 0 w_cOw0.S1 = true := by decide +kernel
+theorem w_cOw0_ok : cOwChk 0 w_cOw0.S1 = true := by heavy_decide
 
-theorem w_cOw1_ok : cOwChk 1 w_cOw1.S1 = true := by decide +kernel
+theorem w_cOw1_ok : cOwChk 1 w_cOw1.S1 = true := by heavy_decide
 
-theorem w_cOw2_ok : cOwChk 2 w_cOw2.S1 = true := by decide +kernel
+theorem w_cOw2_ok : cOwChk 2 w_cOw2.S1 = true := by heavy_decide
 
 sym_walk w_cOf0 := run code jumpTargets cutsB (cOf 0).i (cOf 0).S
 
@@ -278,9 +280,9 @@ def cOfChk (s : Nat) (S0 S1 : SState) : Bool :=
       (some [⟨0, 712, 8, .lit 0⟩, ⟨0, 592, 8, .lit 8⟩, ⟨0, 240, 8, .load 9 0 8⟩])) ⟨[], S0, .at 5026⟩ &&
     leafOk (cOf s) (.callTo (cbSa s)) ⟨[], S1, .call ProverAsm.Runtime.rustAllocLabel 4916⟩
 
-theorem w_cOf0_ok : cOfChk 0 w_cOf0.S0 w_cOf0.S1 = true := by decide +kernel
-theorem w_cOf1_ok : cOfChk 1 w_cOf1.S0 w_cOf1.S1 = true := by decide +kernel
-theorem w_cOf2_ok : cOfChk 2 w_cOf2.S0 w_cOf2.S1 = true := by decide +kernel
+theorem w_cOf0_ok : cOfChk 0 w_cOf0.S0 w_cOf0.S1 = true := by heavy_decide
+theorem w_cOf1_ok : cOfChk 1 w_cOf1.S0 w_cOf1.S1 = true := by heavy_decide
+theorem w_cOf2_ok : cOfChk 2 w_cOf2.S0 w_cOf2.S1 = true := by heavy_decide
 
 /-- `cA s`'s walk: the bits' buffer (`S0`, an edge to `cSel s`), the allocation's failure (`S1`, 5357). -/
 def cAChk (s : Nat) (S0 S1 : SState) : Bool :=
@@ -288,9 +290,9 @@ def cAChk (s : Nat) (S0 S1 : SState) : Bool :=
       ⟨[], S0, .at 5026⟩ &&
     leafOk (cA s) .stop ⟨[], S1, .at 5357⟩
 
-theorem w_cA0_ok : cAChk 0 w_cA0.S0 w_cA0.S0 = true := by decide +kernel
-theorem w_cA1_ok : cAChk 1 w_cA1.S0 w_cA1.S0 = true := by decide +kernel
-theorem w_cA2_ok : cAChk 2 w_cA2.S0 w_cA2.S0 = true := by decide +kernel
+theorem w_cA0_ok : cAChk 0 w_cA0.S0 w_cA0.S0 = true := by heavy_decide
+theorem w_cA1_ok : cAChk 1 w_cA1.S0 w_cA1.S0 = true := by heavy_decide
+theorem w_cA2_ok : cAChk 2 w_cA2.S0 w_cA2.S0 = true := by heavy_decide
 
 /-- `ζ[κ..]`'s address, `ζ`'s buffer `24 κ` bytes on. -/
 abbrev zetaHi : Sym := addS (.var 55) (mulS (addS (.var 93) (mulS (.var 93) (.lit 2))) (.lit 8))
@@ -309,9 +311,9 @@ def cSelChk (s : Nat) (S0 S1 S2 S3 : SState) : Bool :=
     leafOk (cSel s) (.edge (cP2 s) 8 none (some [])) ⟨[], S2, .at 5052⟩ &&
     leafOk (cSel s) (.edge (cS1 s) 8 none (some [])) ⟨[], S3, .at 5071⟩
 
-theorem w_cSel0_ok : cSelChk 0 w_cSel0.S0 w_cSel0.S1 w_cSel0.S2 w_cSel0.S3 = true := by decide +kernel
-theorem w_cSel1_ok : cSelChk 1 w_cSel1.S0 w_cSel1.S1 w_cSel1.S2 w_cSel1.S3 = true := by decide +kernel
-theorem w_cSel2_ok : cSelChk 2 w_cSel2.S0 w_cSel2.S1 w_cSel2.S2 w_cSel2.S3 = true := by decide +kernel
+theorem w_cSel0_ok : cSelChk 0 w_cSel0.S0 w_cSel0.S1 w_cSel0.S2 w_cSel0.S3 = true := by heavy_decide
+theorem w_cSel1_ok : cSelChk 1 w_cSel1.S0 w_cSel1.S1 w_cSel1.S2 w_cSel1.S3 = true := by heavy_decide
+theorem w_cSel2_ok : cSelChk 2 w_cSel2.S0 w_cSel2.S1 w_cSel2.S2 w_cSel2.S3 = true := by heavy_decide
 
 /-- Bit `i` of the selector (ghost 101) at index `i` (ghost 104), even. -/
 abbrev bitLo : Sym :=
@@ -335,9 +337,9 @@ def cP2Chk (s : Nat) (S0 S1 S2 S3 : SState) : Bool :=
     leafOk (cP2 s) (.callTo (cbEq s p2W)) ⟨[], S2, .call eqEvalSym 5091⟩ &&
     leafOk (cP2 s) (.edge (cS1 s) 8 none (some p2W)) ⟨[], S3, .at 5071⟩
 
-theorem w_cP20_ok : cP2Chk 0 w_cP20.S0 w_cP20.S1 w_cP20.S2 w_cP20.S3 = true := by decide +kernel
-theorem w_cP21_ok : cP2Chk 1 w_cP21.S0 w_cP21.S1 w_cP21.S2 w_cP21.S3 = true := by decide +kernel
-theorem w_cP22_ok : cP2Chk 2 w_cP22.S0 w_cP22.S1 w_cP22.S2 w_cP22.S3 = true := by decide +kernel
+theorem w_cP20_ok : cP2Chk 0 w_cP20.S0 w_cP20.S1 w_cP20.S2 w_cP20.S3 = true := by heavy_decide
+theorem w_cP21_ok : cP2Chk 1 w_cP21.S0 w_cP21.S1 w_cP21.S2 w_cP21.S3 = true := by heavy_decide
+theorem w_cP22_ok : cP2Chk 2 w_cP22.S0 w_cP22.S1 w_cP22.S2 w_cP22.S3 = true := by heavy_decide
 
 /-- The last bit's slot written. -/
 def s1W : List Write :=
@@ -347,18 +349,18 @@ def s1W : List Write :=
 def cS1Chk (s : Nat) (S0 S1 : SState) : Bool :=
   leafOk (cS1 s) .stop ⟨[], S0, .at 5395⟩ && leafOk (cS1 s) (.callTo (cbEq s s1W)) ⟨[], S1, .call eqEvalSym 5091⟩
 
-theorem w_cS10_ok : cS1Chk 0 w_cS10.S0 w_cS10.S1 = true := by decide +kernel
-theorem w_cS11_ok : cS1Chk 1 w_cS11.S0 w_cS11.S1 = true := by decide +kernel
-theorem w_cS12_ok : cS1Chk 2 w_cS12.S0 w_cS12.S1 = true := by decide +kernel
+theorem w_cS10_ok : cS1Chk 0 w_cS10.S0 w_cS10.S1 = true := by heavy_decide
+theorem w_cS11_ok : cS1Chk 1 w_cS11.S0 w_cS11.S1 = true := by heavy_decide
+theorem w_cS12_ok : cS1Chk 2 w_cS12.S0 w_cS12.S1 = true := by heavy_decide
 
 /-- `cE s`'s walk: the panic at a table past `forms[s]` (`S0`), the form (`S1`, region 9 new). -/
 def cEChk (s : Nat) (S0 S1 : SState) : Bool :=
   leafOk (cE s) .stop ⟨[], S0, .at 5409⟩ &&
     leafOk (cE s) (.edge (cF s) 8 none (some [])) ⟨[], S1, .at 5093⟩
 
-theorem w_cE0_ok : cEChk 0 w_cE0.S0 w_cE0.S0 = true := by decide +kernel
-theorem w_cE1_ok : cEChk 1 w_cE1.S0 w_cE1.S0 = true := by decide +kernel
-theorem w_cE2_ok : cEChk 2 w_cE2.S0 w_cE2.S0 = true := by decide +kernel
+theorem w_cE0_ok : cEChk 0 w_cE0.S0 w_cE0.S0 = true := by heavy_decide
+theorem w_cE1_ok : cEChk 1 w_cE1.S0 w_cE1.S0 = true := by heavy_decide
+theorem w_cE2_ok : cEChk 2 w_cE2.S0 w_cE2.S0 = true := by heavy_decide
 
 /-- The call of `free` on the bits' buffer (ghost 100), returning to `cFr s`. -/
 def cbFb (s : Nat) : CallB := { B := cFr s, p := 8, res := [], args := [(.rdi, .var 100)] }
@@ -370,18 +372,18 @@ def cFChk (s : Nat) (S0 S1 S2 : SState) : Bool :=
     leafOk (cF s) (.callTo (cbFb s)) ⟨[], S1, .call "free" 5227⟩ &&
     leafOk (cF s) (.edge (cC s) 8) ⟨[], S2, .at 5161⟩
 
-theorem w_cF0_ok : cFChk 0 w_cF0.S0 w_cF0.S1 w_cF0.S2 = true := by decide +kernel
-theorem w_cF1_ok : cFChk 1 w_cF1.S0 w_cF1.S1 w_cF1.S2 = true := by decide +kernel
-theorem w_cF2_ok : cFChk 2 w_cF2.S0 w_cF2.S1 w_cF2.S2 = true := by decide +kernel
+theorem w_cF0_ok : cFChk 0 w_cF0.S0 w_cF0.S1 w_cF0.S2 = true := by heavy_decide
+theorem w_cF1_ok : cFChk 1 w_cF1.S0 w_cF1.S1 w_cF1.S2 = true := by heavy_decide
+theorem w_cF2_ok : cFChk 2 w_cF2.S0 w_cF2.S1 w_cF2.S2 = true := by heavy_decide
 
 /-- `cC s`'s walk: the panic at a coordinate past `w` (`S0`), `accumulate_form` (`S1`). -/
 def cCChk (s : Nat) (S0 S1 : SState) : Bool :=
   leafOk (cC s) .stop ⟨[], S0, .at 5403⟩ &&
     leafOk (cC s) .call ⟨[], S1, .call accFormSym 5218⟩
 
-theorem w_cC0_ok : cCChk 0 w_cC0.S0 w_cC0.S1 = true := by decide +kernel
-theorem w_cC1_ok : cCChk 1 w_cC1.S0 w_cC1.S1 = true := by decide +kernel
-theorem w_cC2_ok : cCChk 2 w_cC2.S0 w_cC2.S1 = true := by decide +kernel
+theorem w_cC0_ok : cCChk 0 w_cC0.S0 w_cC0.S1 = true := by heavy_decide
+theorem w_cC1_ok : cCChk 1 w_cC1.S0 w_cC1.S1 = true := by heavy_decide
+theorem w_cC2_ok : cCChk 2 w_cC2.S0 w_cC2.S1 = true := by heavy_decide
 
 /-- The next coordinate's ghosts: `w`'s entry (110), the coordinate (112, 32 bytes on), the bytes left (113). -/
 def σAc : List (Nat × Sym) :=
@@ -395,16 +397,16 @@ def cAcChk (s : Nat) (S0 S1 S2 : SState) : Bool :=
     leafOk (cAc s) (.edge (cH s) 8 (some []) (some [])) ⟨[], S1, .at 4871⟩ &&
     leafOk (cAc s) (.callTo (cbFb s)) ⟨[], S2, .call "free" 5227⟩
 
-theorem w_cAc0_ok : cAcChk 0 w_cAc0.S0 w_cAc0.S1 w_cAc0.S2 = true := by decide +kernel
-theorem w_cAc1_ok : cAcChk 1 w_cAc1.S0 w_cAc1.S1 w_cAc1.S2 = true := by decide +kernel
-theorem w_cAc2_ok : cAcChk 2 w_cAc2.S0 w_cAc2.S1 w_cAc2.S2 = true := by decide +kernel
+theorem w_cAc0_ok : cAcChk 0 w_cAc0.S0 w_cAc0.S1 w_cAc0.S2 = true := by heavy_decide
+theorem w_cAc1_ok : cAcChk 1 w_cAc1.S0 w_cAc1.S1 w_cAc1.S2 = true := by heavy_decide
+theorem w_cAc2_ok : cAcChk 2 w_cAc2.S0 w_cAc2.S1 w_cAc2.S2 = true := by heavy_decide
 
 /-- `cFr s`'s walk: the blocks loop's head, an edge that writes nothing. -/
 def cFrChk (s : Nat) (S0 : SState) : Bool := leafOk (cFr s) (.edge (cH s) 8 (some []) (some [])) ⟨[], S0, .at 4871⟩
 
-theorem w_cFr0_ok : cFrChk 0 w_cFr0.S0 = true := by decide +kernel
-theorem w_cFr1_ok : cFrChk 1 w_cFr1.S0 = true := by decide +kernel
-theorem w_cFr2_ok : cFrChk 2 w_cFr2.S0 = true := by decide +kernel
+theorem w_cFr0_ok : cFrChk 0 w_cFr0.S0 = true := by heavy_decide
+theorem w_cFr1_ok : cFrChk 1 w_cFr1.S0 = true := by heavy_decide
+theorem w_cFr2_ok : cFrChk 2 w_cFr2.S0 = true := by heavy_decide
 
 end
 

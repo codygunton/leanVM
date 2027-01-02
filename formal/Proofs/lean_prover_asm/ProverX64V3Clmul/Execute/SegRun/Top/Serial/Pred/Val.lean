@@ -33,10 +33,10 @@ end
 
 public section
 
-theorem not_T [Kraken.Labels] {E : Env} {b : SBool} (h : (SBool.not b).eval E = true) : b.eval E = false := by
+theorem not_T [Host] {E : Env} {b : SBool} (h : (SBool.not b).eval E = true) : b.eval E = false := by
   simpa [SBool.eval] using h
 
-theorem not_F [Kraken.Labels] {E : Env} {b : SBool} (h : (SBool.not b).eval E = false) : b.eval E = true := by
+theorem not_F [Host] {E : Env} {b : SBool} (h : (SBool.not b).eval E = false) : b.eval E = true := by
   simpa [SBool.eval] using h
 
 theorem b8_merge (x y : BitVec 64) : b8 (BinOp.apply .merge .W8 x y) = b8 y := setWidth_replaceLow x (b8 y)
@@ -148,7 +148,7 @@ macro "byte_dec " k1:ident k2:ident h:ident hc:ident : tactic => `(tactic| (
   cases t1 <;> cases t2 <;> cases q12 <;> cases q1 <;> cases q2 <;> decide))
 
 section
-variable [Kraken.Labels] {E : Env} {j v : Nat}
+variable [Host] {E : Env} {j v : Nat}
 
 /-- The low 32 bits of a word, as a `movl` loads them. -/
 theorem ev_lo32 (h : (E.vars j).toNat % 2 ^ 32 = v) : (lo32 j).eval E = BitVec.ofNat 64 v := by
@@ -162,7 +162,7 @@ theorem ev_hi32 (h : (E.vars j).toNat / 2 ^ 32 = v) : (hi32 j).eval E = BitVec.o
   have hv := (E.vars j).isLt
   rw [show 8 * 4 = 32 from rfl, h, Nat.mod_eq_of_lt (by omega)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem b32_toNat (x : BitVec 64) : (b32 x).toNat = x.toNat % 2 ^ 32 := BitVec.toNat_setWidth ..
 
 /-- **The test `at1.fp + o < LOW`.** -/

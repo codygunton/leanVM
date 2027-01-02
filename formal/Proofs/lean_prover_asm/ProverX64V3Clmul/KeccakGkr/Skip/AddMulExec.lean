@@ -244,7 +244,7 @@ theorem addMul43 (tot a b : ℕ → BitVec 64) :
   simp only [L, H]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> simp <;> ac_rfl
 
-theorem sp_eval [Kraken.Labels] (env : Env) (x : Sym) : (AM.sp x).eval env = x.eval env := by
+theorem sp_eval [Host] (env : Env) (x : Sym) : (AM.sp x).eval env = x.eval env := by
   simp only [AM.sp, Sym.eval, UnOp.apply, BinOp.apply]
   generalize x.eval env = v
   simp [ext, low, Width.bits, shiftCount, shiftMask]
@@ -260,7 +260,7 @@ theorem sp_eval [Kraken.Labels] (env : Env) (x : Sym) : (AM.sp x).eval env = x.e
 /-- **The run's stores are `add_mul`'s words**: with `get`'s words `a` in the registers as `gsum`
 leaves them, the group's weight `b` in region `gr` and the totals `tot` in region `tr`, the store
 at `8 t` is word `t` of `addMul 4 3 tot a b`. -/
-theorem amWords_eval [Kraken.Labels] {env : Env} {gr tr : Nat} {tot a b : ℕ → BitVec 64}
+theorem amWords_eval [Host] {env : Env} {gr tr : Nat} {tot a b : ℕ → BitVec 64}
     (ha : ∀ k < 4, (AM.g k).eval env = a k) (hb : ∀ k < 3, env.load gr (8 * k) 8 = b k)
     (ht : ∀ t < 7, env.load tr (8 * t) 8 = tot t) :
     ∀ t < 7, ((amWords gr tr).getD (6 - t) AM.z).eval env = addMul 4 3 tot a b t := by
@@ -285,7 +285,7 @@ theorem amWords_eval [Kraken.Labels] {env : Env} {gr tr : Nat} {tot a b : ℕ �
   ac_rfl
 
 /-- **`get`'s words, as the reductions read them**: with slot `p`'s sums of `sb` in region 0. -/
-theorem g_eval [Kraken.Labels] {env : Env} (sb : SkipBlock) (p : Nat)
+theorem g_eval [Host] {env : Env} (sb : SkipBlock) (p : Nat)
     (hld : ∀ k < 4, ∀ j : Fin 4, env.load 0 (32 * k + 8 * j) 8 = sb.acc p k j) :
     ∀ k < 4, (AM.g k).eval env = getW sb p k := by
   obtain ⟨h0, h1, h2, h3⟩ := get_eval sb p hld
@@ -299,7 +299,7 @@ theorem g_eval [Kraken.Labels] {env : Env} (sb : SkipBlock) (p : Nat)
 /-- **A reduction's stores are `add_mul` of the slot's `get`**: with slot `p`'s sums of `sb` in
 region 0, the group's weight `b` in region `gr` and the totals `tot` in region `tr`, the store at
 `8 t` is word `t` of `addMul 4 3 tot (getW sb p) b`. -/
-theorem amWords_get [Kraken.Labels] {env : Env} {gr tr : Nat} (sb : SkipBlock) (p : Nat)
+theorem amWords_get [Host] {env : Env} {gr tr : Nat} (sb : SkipBlock) (p : Nat)
     {tot b : ℕ → BitVec 64}
     (hld : ∀ k < 4, ∀ j : Fin 4, env.load 0 (32 * k + 8 * j) 8 = sb.acc p k j)
     (hb : ∀ k < 3, env.load gr (8 * k) 8 = b k) (ht : ∀ t < 7, env.load tr (8 * t) 8 = tot t) :

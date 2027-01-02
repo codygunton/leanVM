@@ -20,7 +20,7 @@ set_option linter.unusedSectionVars false
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ σ' σ'' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {rw W : List (BitVec 64 × Nat)}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' σ'' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {rw W : List (BitVec 64 × Nat)}
   {m0 m m' : MachineData} {lines' lines'' : Nat → BitVec 64 × Nat} {own own' old new : List (BitVec 64 × Nat)} {f f' : Nat} {q : BitVec 64} {G Gr X : BitVec 64 → Prop}
 
 local notation "Kept'" => KeptAt rt S σ T pool wp tb cell sc
@@ -387,4 +387,3 @@ end
 #guard_axioms BodyKept.dispatch
 
 end ProverAsm.Bus.X64.Products.Kit
-

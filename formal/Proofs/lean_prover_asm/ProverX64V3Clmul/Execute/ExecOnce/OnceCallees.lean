@@ -104,9 +104,9 @@ theorem once_lib (C : OnceCode) (L : LoneLib rt tb) (hb : BcmpSpecDf rt.budget) 
 
 /-- **`Plan::new`'s closure in a claim**, on each thread. Its only stop is a failed allocation. -/
 theorem once_claim (C : OnceCode) {Sd : Nat} (hS : rt.budget + 656 ≤ Sd) {Stp : MachineState → Prop} (hStp : ∀ st, Runtime.AllocAbort st → Stp st)
-    (tb' : BitVec 64) : PlanJob.ClosFn rt Sd tb' Stp := by
+    (tb' : BitVec 64) : PlanJob.ClosFns rt Sd tb' Stp := by
   obtain ⟨_, _, _, _, _, _, h⟩ := C.plan
-  exact PlanJob.closureFn h hS hStp
+  exact PlanJob.closureFns h hS hStp
 
 end
 

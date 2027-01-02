@@ -180,7 +180,7 @@ theorem wR1_run : ∃ S0 S1 S2, run ProverX64V3Clmul.Ntt.RunClosure0.code jtL cu
 /-! ## The numbers -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- The layers left. -/
 theorem left_eval {e l : Nat} (h14 : env.regs .r14 = BitVec.ofNat 64 e) (hax : env.regs .rax = BitVec.ofNat 64 l)
@@ -217,7 +217,7 @@ theorem blocks_eval {l f : Nat} (hax : env.regs .rax = BitVec.ofNat 64 l) (hbp :
   rw [← hax, ← hbp]
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A block's words. -/
 theorem width_eval {n : Nat} (hn : n < 58) :
     BinOp.apply .shl .W64 (BitVec.ofNat 64 64) (BitVec.ofNat 64 n) = BitVec.ofNat 64 (2 ^ n * 64) := by
@@ -225,7 +225,7 @@ theorem width_eval {n : Nat} (hn : n < 58) :
       BitVec.ofNat 64 (2 ^ n * 64) := by decide +kernel
   exact key n hn
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A slab's rows. -/
 theorem slab_eval {n r : Nat} (hn : n < 64) (hr : r ≤ n) (hr4 : r < 4) :
     BinOp.apply .shr .W64 (BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (BitVec.ofNat 64 n)) (BitVec.ofNat 64 r) =

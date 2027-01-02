@@ -57,10 +57,10 @@ end
 /-! ## The facts across a frame walk -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {msg : List K} {m0 : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The tree after `finish` in memory that agrees** on its slot at `240` and on the memory the runtime could
 change at the start, which holds its nodes. -/
 theorem TreeK.keep {σ : RtState} {lines : Nat → BitVec 64 × Nat} {g : Nat → BitVec 64} {d d' : MachineData}
@@ -95,7 +95,7 @@ end
 /-! ## The root's region -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {msg : List K} {m0 : MachineData}
 
 /-- **The root's region at `cY`**, 32 bytes `32 · (len − 1)` into the nodes' block (`FreshD`, at least `32 · len`

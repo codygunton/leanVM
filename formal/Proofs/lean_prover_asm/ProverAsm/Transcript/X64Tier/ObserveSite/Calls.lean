@@ -51,7 +51,7 @@ slots. -/
 
 /-- **The state `d` at a call** of the fragment that started in `m`: RSP at the return slot, the `ProverState` in RDI,
 the frame's slot `o` in RSI, the scalar's bytes there, the Fiat-Shamir state `sponge'`. -/
-structure AtCall [Kraken.Labels] (s : Site) (S o : Nat) (sponge' : Sponge) (x : E) (ps : BitVec 64)
+structure AtCall [Host] (s : Site) (S o : Nat) (sponge' : Sponge) (x : E) (ps : BitVec 64)
     (m d : MachineData) : Prop where
   df : d.df = false
   rsp : rspOf d = Fragment.fragBase m
@@ -63,7 +63,7 @@ structure AtCall [Kraken.Labels] (s : Site) (S o : Nat) (sponge' : Sponge) (x : 
   xAt : BytesAt d.dmem (frameAt m o) x.toBytes
 
 /-- **The state `d` at `observe`'s return**, from the state `d0` at its call. -/
-structure Back [Kraken.Labels] (s : Site) (S : Nat) (sponge' : Sponge) (ps : BitVec 64) (m d0 d : MachineData) :
+structure Back [Host] (s : Site) (S : Nat) (sponge' : Sponge) (ps : BitVec 64) (m d0 d : MachineData) :
     Prop where
   df : d.df = false
   rsp : rspOf d = rspOf m
@@ -74,7 +74,7 @@ structure Back [Kraken.Labels] (s : Site) (S : Nat) (sponge' : Sponge) (ps : Bit
   slots : ∀ i < s.frame, d.dmem.get? (frameAt m i) = d0.dmem.get? (frameAt m i)
 
 section
-variable [Kraken.Labels] {s : Site} {rt : Runtime} {S : Nat} {σ : RtState} {sponge : Sponge} {proof : List UInt8}
+variable [Host] {s : Site} {rt : Runtime} {S : Nat} {σ : RtState} {sponge : Sponge} {proof : List UInt8}
   {openings : List (List UInt8)} {h : PsHeap} {x : E} {ps : BitVec 64} {m : MachineData}
 
 /-- The stack and the frame do not wrap around. -/
@@ -115,7 +115,7 @@ theorem _root_.ProverAsm.Contract.AddScalarSite.SiteAt.slotN (hp : SiteAt s rt S
   have := hp.nums.2.1
   exact toNat_add_ofNat _ _ (by omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A written byte is the state's, below RSP or in the frame. -/
 theorem Wr.num (ok : s.Ok) {p : BitVec 64} (hw : Wr s S ps m p) : InRange ps stateSize p ∨
     ((rspOf m).toNat ≤ p.toNat + S ∧ p.toNat < (rspOf m).toNat) ∨
@@ -169,7 +169,7 @@ theorem _root_.ProverAsm.Contract.AddScalarSite.SiteAt.held (hp : SiteAt s rt S 
       · exact hp.rtPre.2.2.2.2.2 l hl i hi (by rw [he]; exact h2)
       · exact hp.got l hl i hi (by rw [he]; exact h2)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The `ProverState`'s blocks are live. -/
 theorem blocks_live {d : DataMem} {a : BitVec 64} (hps : ProverStateAt σ d a sponge proof openings h) :
     ∀ b ∈ h.blocks, b ∈ σ.live := by
@@ -213,7 +213,7 @@ theorem slot_byte {d : DataMem} {o : Nat} {a : BitVec 64}
 @[expose] def LimOk (s : Site) (lim : List (Nat × Nat × Nat)) : Prop :=
   ∀ q ∈ lim, q.1 = 0 ∧ (q.2.2 ≤ 8 ∨ ∃ w ∈ s.writes, w.1 + 8 ≤ q.2.1 ∧ q.2.2 ≤ w.1 + w.2 + 8)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- What a walk writes, by address. -/
 theorem lim_num {lim : List (Nat × Nat × Nat)} (hl : LimOk s lim) {env : Env} {n : Nat}
     (h0 : env.regions[0]? = some (Fragment.fragBase m, n)) (hS : 8 ≤ S) (h8 : 8 ≤ (rspOf m).toNat) {a : BitVec 64}
@@ -244,7 +244,7 @@ theorem fs_walk (hp : SiteAt s rt S σ sponge proof openings h ps m) (ok : s.Ok)
   · have := ok.writes w hw
     omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Words of the scalar in the spill slot are its bytes. -/
 theorem spilled {v : Nat → BitVec 64} (hv : ∀ t < 3, ∀ i < 8, x.toBytes[8 * t + i]? = some (Sym.byteOf (v t) i))
     {d : DataMem} {o : Nat}
@@ -299,7 +299,7 @@ theorem align_slot (hal : (rspOf m).toNat % 16 = 0) (h8 : 8 ≤ (rspOf m).toNat)
 /-- Word `t` of a scalar. -/
 @[expose] def limbX (x : E) (t : Nat) : BitVec 64 := (x.limb (Fin.ofNat 3 t)).lane.toBitVec
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem limbX_byte (x : E) : ∀ t < 3, ∀ i < 8, x.toBytes[8 * t + i]? = some (Sym.byteOf (limbX x t) i) :=
   fun t ht i hi => by
     have h := ProverAsm.Bus.X64.ProductsInto.E.toBytes_getElem? x ht hi

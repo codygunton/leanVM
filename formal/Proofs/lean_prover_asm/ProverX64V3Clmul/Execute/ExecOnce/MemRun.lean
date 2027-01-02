@@ -39,7 +39,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : Call} {bl : List Region} {M : DataMem → Prop} {d d' : DataMem}
+variable [Host] {c : Call} {bl : List Region} {M : DataMem → Prop} {d d' : DataMem}
 
 theorem hintB_agree (h : HintB d)
     (h1 : ∀ l ∈ lookupLabels, ∀ i < 16, d'.get? (addrOf l + BitVec.ofNat 64 i) = d.get? (addrOf l + BitVec.ofNat 64 i))

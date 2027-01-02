@@ -56,7 +56,7 @@ abbrev blocks : List Region := c.h.blocks
 end NC
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `.LCPI557_0`'s address. -/
 abbrev poolAddr : BitVec 64 := (Kraken.label! nextPoolLabel).toBitVec
@@ -166,7 +166,7 @@ structure NameP (c : NC) (g : Nat → BitVec 64) (x : RHint) (s : String) : Prop
   noWrap : NoWrap (g 31) s.utf8ByteSize
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- At a hint of list `i - 1`: its place, its name. -/
 def HName (c : NC) (cur : List Region) (g : Nat → BitVec 64) (d : MachineData) (s : String) : Prop :=
@@ -247,7 +247,7 @@ def VecP (c : NC) (d : DataMem) (hn : VecHdr) (vn : List (String × Nat)) : Prop
       WordAt d (hn.ptr + BitVec.ofNat 64 (24 * i) + 16#64) 8 vn[i].2
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The task's state in memory `d`**: the names `vn` in `hn`, the table `t` at `ctrl` that holds `tm`, in the blocks `cur`; what the
 function reads and the GOT slots are as at the entry. -/

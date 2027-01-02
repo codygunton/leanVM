@@ -31,7 +31,7 @@ theorem tag_facts (x : RHint) : WalkMem.hintTag x < 16 ∧ x.streamName.isSome =
   cases x <;> exact ⟨by simp only [WalkMem.hintTag]; decide, rfl, rfl⟩
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- The tags of the witness hints. -/
 theorem tag_cond {x : RHint} (h : E.load 7 0 4 = BitVec.ofNat 64 (WalkMem.hintTag x)) :

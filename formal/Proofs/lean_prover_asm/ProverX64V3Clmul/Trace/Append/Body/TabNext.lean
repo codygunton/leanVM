@@ -19,7 +19,7 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Cl
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What the entry of the table after `tb` takes**, the runtime at `σF`, memory `d`: what the runtime's state keeps (`RsRt`);
 the bytes that `tb`'s resize keeps (`Krd tb` but `IN_TASK`) as at the entry `m`, not the runtime's, in no live block; the parts'

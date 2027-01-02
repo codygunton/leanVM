@@ -25,7 +25,7 @@ open ProverAsm.Runtime.LibcWitness (wordAt_of_byteOf load_of_wordAt wordOf_lt)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The latch's environment at `d`. -/
 def bEnv (c : Call) (d : MachineData) : Env := bT.env d (pRegions c) fun _ ↦ 0
@@ -74,7 +74,7 @@ theorem rows_eq (c : Call) (l w b : Nat) :
 
 namespace Call.Ok
 
-variable {c : Call} [Kraken.Labels] (h : c.Ok)
+variable {c : Call} [Host] (h : c.Ok)
 include h
 
 /-- A byte of the state does not change. -/
@@ -368,7 +368,7 @@ end
 
 namespace Call.Ok
 
-variable {c : Call} [Kraken.Labels] (h : c.Ok)
+variable {c : Call} [Host] (h : c.Ok)
 include h
 
 omit h in

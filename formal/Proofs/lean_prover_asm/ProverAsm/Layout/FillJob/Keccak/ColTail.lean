@@ -29,7 +29,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The written prefix after the middle: the head's and the middle's bytes. -/
 def P2497 (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -83,7 +83,7 @@ theorem tailOff_eval {mid head : BitVec 64} (hm : mid.toNat % 64 = 0) (hh : head
   omega
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 /-- The middle's bytes, evaluated. -/
 theorem midE_eval (E : Env) : (midE.eval E).toNat = (E.vars 47).toNat - (E.vars 47).toNat % 64 := by

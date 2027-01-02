@@ -39,7 +39,7 @@ variable {Tb : Prop}
 /-! ## Arithmetic -/
 
 /-- **`linN`'s sums** are their values: `a n + b pc`. -/
-theorem linN_eval [Kraken.Labels] {env : Env} {n pc : Nat}
+theorem linN_eval [Host] {env : Env} {n pc : Nat}
     (h32 : env.vars 32 = BitVec.ofNat 64 pc)
     (hm : ∀ i (h : i < encMult.length), i ≠ 8 →
       env.vars (40 + i) = BitVec.ofNat 64 (encMult[i] * n)) :
@@ -102,7 +102,7 @@ theorem linN_eval [Kraken.Labels] {env : Env} {n pc : Nat}
     simp [linN] at h
 
 /-- **A failed bounds check is refuted** when every index `a n + pc` (`a < 16`) is below ghost `40`. -/
-theorem boundFail_false [Kraken.Labels] {env : Env} {c : SBool × Bool} (h : boundFail c = true)
+theorem boundFail_false [Host] {env : Env} {c : SBool × Bool} (h : boundFail c = true)
     (H : ∀ x a, linN x = some (a, 1) → a < 16 → BitVec.ult (x.eval env) (env.vars 40) = true) :
     c.1.eval env ≠ c.2 := by
   obtain ⟨c1, c2⟩ := c
@@ -128,7 +128,7 @@ theorem dec48 (m : Nat) :
   ring
 
 /-- **The last instruction's test**: `48 (n - pc) - 48 = 0` exactly at `n = pc + 1`. -/
-theorem lastC_eval [Kraken.Labels] {env : Env} {n pc : Nat} (hpc : pc < n) (hn : n < 2 ^ 57)
+theorem lastC_eval [Host] {env : Env} {n pc : Nat} (hpc : pc < n) (hn : n < 2 ^ 57)
     (h34 : env.vars 34 = BitVec.ofNat 64 (48 * (n - pc))) :
     lastC.eval env = decide (n = pc + 1) := by
   obtain ⟨m, hm⟩ : ∃ m, n - pc = m + 1 := ⟨n - pc - 1, by omega⟩
@@ -185,7 +185,7 @@ theorem lookup_pcWrites_none {n pc j : Nat} (t : List Nat) (h : ∀ i < 12, (3 +
 /-! ## The facts -/
 
 section
-variable [Kraken.Labels] (rt : Runtime) (r : Run)
+variable [Host] (rt : Runtime) (r : Run)
 
 /-- The stores' addresses: ghost `92 + k` the stacked word `(3 + k) n + pc`. -/
 def StAddrs (pc : Nat) (g : Nat → BitVec 64) : Prop :=
@@ -205,7 +205,7 @@ def Pnx (pc : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {r : Run}
+variable [Host] {rt : Runtime} {r : Run}
 
 /-- The stacked buffer of `Core`: not wrapping, each byte the runtime's or not data memory at the
 entry. -/

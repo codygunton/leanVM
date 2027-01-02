@@ -40,7 +40,7 @@ theorem rcBytes_length : ProverAsm.Statement.Keccak.rcBytes.length = rcSize := b
 
 public section
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 namespace ProvePre
 
@@ -161,7 +161,7 @@ abbrev sp1 (c : Call) : Sponge := (ProverAsm.Statement.Commit.X64.sampledN c.sp 
 @[expose] def segBl (c : Call) (g : Nat → BitVec 64) : List Region :=
   if segN c = 0 then [] else [(g 36, 24 * (g 35).toNat)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem length_sampledN (sp : Sponge) :
     ∀ n, (ProverAsm.Statement.Commit.X64.sampledN sp n).1.length = n
   | 0 => rfl
@@ -189,7 +189,7 @@ structure PK (c : Call) (bl : List Region) (g : Nat → BitVec 64) (d : MachineD
 /-- **After `sample_vec`** (`c64`): `PK` with the segment's block. -/
 abbrev P64 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop := PK c (segBl c g) g d
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem unm_of_kept {d0 d1 : DataMem} (hk : Kept d0 d1) {a : BitVec 64}
     (h : (d1.get? a).isNone) : (d0.get? a).isNone := by
   cases h0 : d0.get? a with
@@ -199,7 +199,7 @@ theorem unm_of_kept {d0 d1 : DataMem} (hk : Kept d0 d1) {a : BitVec 64}
     rw [Option.isNone_iff_eq_none.mp h] at this
     cases this
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sub_add_8 (x : BitVec 64) : x - BitVec.ofNat 64 2008 + BitVec.ofInt 64 8 =
     x - BitVec.ofNat 64 2000 := by
   rw [show BitVec.ofNat 64 2008 = BitVec.ofNat 64 2000 + BitVec.ofInt 64 8 from rfl,

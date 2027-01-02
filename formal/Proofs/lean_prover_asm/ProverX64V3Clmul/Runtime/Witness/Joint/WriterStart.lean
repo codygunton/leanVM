@@ -11,6 +11,8 @@ import ProverX64V3Clmul.Runtime.Join
 import ProverX64V3Clmul.Runtime.OwnFrame
 import ProverX64V3Clmul.Runtime.Publish
 import ProverAsm.Heavy
+public meta import ProverAsm.Witness.ImageProveFits
+public meta import ProverAsm.Witness.LayoutBuild
 
 /-!
 # One state at the build's start with a pool of two threads (x86-64)
@@ -71,16 +73,16 @@ def inRegsK : List (BitVec 64 × Nat) := [(pg, 24), (ins, 48), (ex, 296), (bk, 2
 def argsK : BuildArgs := { argsB with bytecodeCount := #[], layout := layoutW, inputs := fun p ↦ InRegions inRegsK p }
 
 section
-variable [Kraken.Labels] [End] (G C : Label → Nat)
+variable [Host] [End] (G C : Label → Nat)
 
 /-- The memory. Irreducible, so that no check evaluates its bytes. -/
 @[irreducible] noncomputable def dK : DataMem := storeAll (dT G C) entsK
 
 /-- The state at 118. -/
-noncomputable def mK : MachineData := { regs := sB.regs, dmem := dK G C }
+noncomputable def mK : MachineData := { fsBase := ProverAsm.Runtime.LibcWitness.modelTp, regs := sB.regs, dmem := dK G C }
 
 /-- A state at the entry of the function whose frame this is. -/
-noncomputable def mE : MachineData := { regs := { rsp := 0x100B48, rsi := 0x300000 }, dmem := dK G C }
+noncomputable def mE : MachineData := { fsBase := ProverAsm.Runtime.LibcWitness.modelTp, regs := { rsp := 0x100B48, rsi := 0x300000 }, dmem := dK G C }
 
 end
 
@@ -88,15 +90,15 @@ end
 
 public section
 
-theorem entsK_len : ∀ e ∈ entsK, e.2.2.length = e.2.1 := by decide +kernel
+theorem entsK_len : ∀ e ∈ entsK, e.2.2.length = e.2.1 := by heavy_decide
 
-theorem layOkK : LayOk (entsK.map fun e ↦ (e.1, e.2.1)) := by decide +kernel
+theorem layOkK : LayOk (entsK.map fun e ↦ (e.1, e.2.1)) := by heavy_decide
 
 /-- Placement `i`'s words: its tag, and a `Some`'s `variable_count` and `index`. -/
 theorem plWs_ok : ∀ i < 210, ∀ j < 3, (j = 0 → plWs[3 * i + j]! = (pls[i]!).elim 0 (fun _ ↦ 1)) ∧
     (j = 1 → ∀ p, pls[i]! = some p → plWs[3 * i + j]! = p.variableCount) ∧
     (j = 2 → ∀ p, pls[i]! = some p → plWs[3 * i + j]! = p.index) ∧ plWs[3 * i + j]! ≤ 15 := by
-  decide +kernel
+  heavy_decide
 
 /-- The layout holds at each address `a0` with its 26 words, where its placements' buffer holds their words. -/
 theorem layoutAt_of {d : DataMem} {a0 : BitVec 64} (hly : HoldsAt d a0 (layWs.flatMap w))
@@ -210,7 +212,7 @@ theorem k_bk : HoldsAt (dK G C) bk (bkWs.flatMap w) := holdK (e := (bk, 24, bkWs
 theorem k_pl : HoldsAt (dK G C) pl (plWs.flatMap w) := holdK (e := (pl, 5040, plWs.flatMap w)) (List.mem_of_getElem? (i := 7) rfl)
 
 omit [Host] [End] in
-theorem entsK_at : ∀ e ∈ entsK, 0x100000 ≤ e.1.toNat ∧ e.1.toNat + e.2.1 ≤ 0x220018 := by decide +kernel
+theorem entsK_at : ∀ e ∈ entsK, 0x100000 ≤ e.1.toNat ∧ e.1.toNat + e.2.1 ≤ 0x220018 := by heavy_decide
 
 /-- Off the arguments the memory is the one of the fill. -/
 theorem sameK (h : q.toNat < 0x100000 ∨ 0x220018 ≤ q.toNat) : (dK G C).get? q = (dT G C).get? q := by
@@ -744,10 +746,10 @@ theorem label_apart (hF : HostFacts G C) {x y : Label × Nat} (hx : x.1 ∈ prov
   ImageWindows.inside_apart (r := (addrOf x.1, x.2)) (r' := (addrOf y.1, y.2)) (windows hF) hx.1 hy.1 hne ⟨_, hF.data _ hx.1, Nat.le_refl _, Nat.add_le_add_left hx.2 _⟩ ⟨_, hF.data _ hy.1, Nat.le_refl _, Nat.add_le_add_left hy.2 _⟩
 
 omit [Host] [End] in
-theorem labels_in : ∀ x ∈ apartLabels ++ constLabels, x.1 ∈ proveLabels ∧ x.2 ≤ 0x4000 := by decide +kernel
+theorem labels_in : ∀ x ∈ apartLabels ++ constLabels, x.1 ∈ proveLabels ∧ x.2 ≤ 0x4000 := by heavy_decide
 
 omit [Host] [End] in
-theorem labels_ne : (apartLabels.Pairwise fun x y ↦ x.1 ≠ y.1) ∧ ∀ x ∈ constLabels, ∀ y ∈ apartLabels, x.1 ≠ y.1 := by decide +kernel
+theorem labels_ne : (apartLabels.Pairwise fun x y ↦ x.1 ≠ y.1) ∧ ∀ x ∈ constLabels, ∀ y ∈ apartLabels, x.1 ≠ y.1 := by heavy_decide
 
 omit [End] in
 /-- The regions `vt` and `rc` go from the read-only ones to the ones that are pairwise apart (the converse of `regionsRo_back`). -/

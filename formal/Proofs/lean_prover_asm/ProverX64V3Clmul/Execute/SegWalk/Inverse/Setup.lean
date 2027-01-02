@@ -43,7 +43,7 @@ def X (c : HCtx) (value dst : Nat) : PCtx := ObsKit.X c (c.fp + value) (fs value
 abbrev fr : List (Nat × Nat) := fwRs
 
 /-- At the entry: the kit's facts on the entry's machine. -/
-abbrev PE [Kraken.Labels] (c : HCtx) (value dst : Nat) :
+abbrev PE [Host] (c : HCtx) (value dst : Nat) :
     (Nat → BitVec 64) → MachineData → Prop :=
   ObsKit.PE c (c.fp + value) (fs value dst) fr
 

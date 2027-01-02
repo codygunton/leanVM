@@ -43,7 +43,7 @@ open ProverAsm.Model.Execute (maxCells CellState)
 public section
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **The cell `fp + value`**, both `u32`s. -/
 theorem aS_eval {fp v : Nat} (h55 : env.vars 55 = BitVec.ofNat 64 fp)

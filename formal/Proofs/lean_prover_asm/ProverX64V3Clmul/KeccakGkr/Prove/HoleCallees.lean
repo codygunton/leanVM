@@ -26,7 +26,7 @@ open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {N : Nat} {σ σ' : RtState} {X : Disp} {lines : Nat → BitVec 64 × Nat} {ps : BitVec 64}
+variable [Host] {rt : Runtime} {N : Nat} {σ σ' : RtState} {X : Disp} {lines : Nat → BitVec 64 × Nat} {ps : BitVec 64}
   {sp sp' : Sponge} {pf pf' : List UInt8} {os : List (List UInt8)} {h : PsHeap} {rs F nb : List Region} {W : BitVec 64 → Prop}
   {d0 : DataMem} {m m' : MachineData}
 
@@ -43,7 +43,7 @@ theorem tCallPre_unhole (hp : TCallPre (holeRt rt d0) N σ X lines ps sp pf os h
 theorem imageOff_unhole {σ0 : RtState} (hi : ImageOff (withHole σ0 d0) X lines N ps rs h m) : ImageOff σ0 X lines N ps rs h m :=
   ⟨hi.1, fun q hq ↦ have ⟨a, b, e⟩ := hi.2 q hq; ⟨a, not_own_of_withHole b, e⟩⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem gv_hole {p : BitVec 64} (hp : Gv σ X lines h F m p) : Gv (withHole σ d0) X lines h F m p := hp.imp_left .inl
 
 /-- **A transcript call's postcondition with the hole owned**, from the one at `rt`, which states `HoleKept`. -/

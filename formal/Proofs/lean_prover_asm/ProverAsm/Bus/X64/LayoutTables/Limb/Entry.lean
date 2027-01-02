@@ -51,7 +51,7 @@ theorem lcpi_lits : ∀ q ∈ lcpi, LitsOk q.2 := by unfold LitsOk; decide
 theorem labs_lcpi : ∀ j < 12, labs[j + 2]? = (lcpi[j]?).map fun q => (q.1, 32) := by decide
 
 /-- **A table's words**: the words `litsW r xs` of a table holding `wordsLE xs` at `a` are its bytes. -/
-theorem litsW_bytes [Kraken.Labels] {d : DataMem} {a : BitVec 64} {xs : List Nat} (hb : BytesAt d a (wordsLE xs))
+theorem litsW_bytes [Host] {d : DataMem} {a : BitVec 64} {xs : List Nat} (hb : BytesAt d a (wordsLE xs))
     (hx : LitsOk xs) {r : Nat} {env : Env} :
     ∀ w ∈ litsW r xs, ∀ i < w.n, d.get? (a + BitVec.ofNat 64 (w.off + i)) = some (byteOf (w.v.eval env) i) := by
   intro w hw i hi

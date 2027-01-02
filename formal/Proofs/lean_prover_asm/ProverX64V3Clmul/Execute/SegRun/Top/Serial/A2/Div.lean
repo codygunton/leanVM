@@ -366,7 +366,7 @@ theorem mem_beTail {lf : Leaf} :
 
 omit [Host] in
 /-- The parity test (`testb $1`). -/
-theorem odd_eval [Kraken.Labels] {env : Env} : (SBool.not (.cmp .eq .W8 (.bin .and .W8 (.var 201) (.lit 1)) (.lit
+theorem odd_eval [Host] {env : Env} : (SBool.not (.cmp .eq .W8 (.bin .and .W8 (.var 201) (.lit 1)) (.lit
     0))).eval env =
     decide ((env.vars 201).toNat % 2 = 1) := by
   have h : ((env.vars 201).setWidth 8 &&& 1#8 == 0#8) = decide ((env.vars 201).toNat % 2 = 0) := by

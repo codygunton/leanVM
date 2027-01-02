@@ -45,7 +45,7 @@ def heapMem (x : Mem GPow) (c : Nat) : Mem GPow :=
 /-- **A call's result slot** `out` of `n` bytes, the `Mem` `x` at `ma`: `OutOk` (data memory, not
 wrapping, none the runtime's or a GOT slot, apart from the call's stack), apart from the `Mem`'s
 regions, from `TABLE` and its blocks and from the links' static empty group. -/
-def OutArgs [Kraken.Labels] (σ : RtState) (S : Nat) (ma : BitVec 64) (hm : MemHdrs) (x : Mem GPow)
+def OutArgs [Host] (σ : RtState) (S : Nat) (ma : BitVec 64) (hm : MemHdrs) (x : Mem GPow)
     (tb : Option GPowHdr) (out : BitVec 64) (n : Nat) (m : MachineData) : Prop :=
   OutOk σ m S out n ∧ (∀ r ∈ memRegions ma hm x, Apart out n r.1 r.2) ∧ OffTable tb [(out, n)] ∧
     (hm.t.mask = 0 → Apart hm.ctrl 16 out n)

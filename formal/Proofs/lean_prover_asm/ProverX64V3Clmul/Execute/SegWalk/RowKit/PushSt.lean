@@ -84,7 +84,7 @@ chunk's header staged at `1536(%rsp)` (`KECCAK`'s). -/
 def PushFr (p : BitVec 64) : Prop :=
   InRange (r.c.R - 8#64) 8 p ∨ InRange r.tA 32 p ∨ InRange (r.c.R + BitVec.ofNat 64 1536) 24 p
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The push's own writes**: the callees' stack, the frame's bytes but the other tables' (table
 `t`'s, a new chunk's header `push_mut` reads, the row's bytes staged for its copy). -/

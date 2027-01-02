@@ -24,9 +24,9 @@ public section
 
 /-! ## The constants -/
 
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `FROBENIUS`' 6144 bytes are mapped. -/
 theorem FrobeniusAt.mapped {d : DataMem} {a q : BitVec 64} (h : Field.Inv.FrobeniusAt d a)
     (hq : InRange a 6144 q) : (d.get? q).isSome := by
@@ -94,7 +94,7 @@ theorem DlogTableAt.built {σ : RtState} {d : DataMem} {tb : Option GPowHdr} (h 
   subst hg
   exact h.2.2.2.2.2
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A disjoint list with its head region shrunk. -/
 theorem Disjoint.shrink_head {r r' : Region} {rs : List Region} (h : Disjoint (r :: rs))
     (h1 : r.1.toNat ≤ r'.1.toNat) (h2 : r'.1.toNat + r'.2 ≤ r.1.toNat + r.2) :
@@ -115,7 +115,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
 namespace Ctx
 

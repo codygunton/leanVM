@@ -80,7 +80,7 @@ theorem lanes_apart {d : DataMem} {p b : BitVec 64} {w : Nat} (hp : UsizesAt d p
 
 /-- **The pools pairwise apart**, as `PoolsAt` asks: from their words, the alignment of the lanes to `32`
 (`PoolsAt`'s own) and that of the four steps to `8`. -/
-theorem pools_pairwise_apart [Kraken.Labels] {d : DataMem}
+theorem pools_pairwise_apart [Host] {d : DataMem}
     (h : ∀ p ∈ poolWords, UsizesAt d (labelAddr p.1) p.2) (h0 : (labelAddr ".LCPI1167_0").toNat % 32 = 0)
     (h8 : ∀ p ∈ poolWords, (labelAddr p.1).toNat % 8 = 0) :
     poolWords.Pairwise fun p q ↦ Apart (labelAddr p.1) (8 * p.2.length) (labelAddr q.1) (8 * q.2.length) := by

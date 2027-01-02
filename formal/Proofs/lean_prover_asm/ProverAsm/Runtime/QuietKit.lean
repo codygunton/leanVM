@@ -496,7 +496,7 @@ theorem getR_mem {l : List (Reg64 × AV)} {r : Reg64} {v : AV} (h : getR l r = s
   exact h1
 
 section
-variable [Kraken.Labels] {K : Ctx} {t : Nat} {d : DataMem} {E : Env} {l : List (Reg64 × AV)}
+variable [Host] {K : Ctx} {t : Nat} {d : DataMem} {E : Env} {l : List (Reg64 × AV)}
 
 theorem atv_ok (hl : RegsOk K t d E.regs l) {s : Sym} {v : AV} (h : atv l s = some v) : v.Ok K t d (s.eval E) := by
   unfold atv at h
@@ -712,7 +712,7 @@ theorem add_eval (x : BitVec 64) (o : Nat) :
   simp only [BinOp.apply, ext, low, Width.bits, BitVec.setWidth_eq]
 
 /-- The checker's first state describes each machine state with the pool and RSP in place. -/
-theorem match0 [Kraken.Labels] {d : MachineData} (hp : d.regs.get64 K.pR = K.p) (hsp : d.regs.get64 .rsp = K.sp) :
+theorem match0 [Host] {d : MachineData} (hp : d.regs.get64 K.pR = K.p) (hsp : d.regs.get64 .rsp = K.sp) :
     Match (K.env d) (S0 K.pR K.offs) d :=
   match_ofMachine_ro (ro := List.range' 1 (K.offs.length + 1)) ⟨rfl, rfl, regionsOk K.offs _⟩ trivial trivial trivial
     (Cfg.allOf_of_forall fun x hx ↦ by
@@ -778,7 +778,7 @@ theorem wfS {d : MachineData} (hK : K.Ok) (hsl : ∀ q, K.Slot q → d.dmem.get?
     exact hK.slotMap o hm i hi
   disjointOf r r' b b' n n' hro _ h _ := absurd (regionS h).1 hro
 
-theorem matchS [Kraken.Labels] {d : MachineData} (hsp : d.regs.get64 .rsp = K.sp) : Match (K.envS d) (Ss K.offs) d :=
+theorem matchS [Host] {d : MachineData} (hsp : d.regs.get64 .rsp = K.sp) : Match (K.envS d) (Ss K.offs) d :=
   match_ofMachine_ro (ro := List.range' 0 K.offs.length) (regionsOk K.offs _) trivial trivial trivial
     (Cfg.allOf_of_forall fun x hx ↦ by
       have h0 : BitVec.ofInt 64 0 = 0#64 := rfl
@@ -1353,8 +1353,8 @@ theorem noCall_ne {x : Exit} (h : noCall x = true) (l : Label) : x ≠ .call l :
   cases h
 
 omit [Host] in
-theorem atomOp_form [Kraken.Labels] {ins : Instr} {e : AddrExpr} (h : atomOp ins = some e) {regs : Reg64s} {p : Std.Rco Int64}
-    {a : BitVec 64} (ha : operandAddr .W64 e regs p = a) : AtomicForm ins regs p a 8 := by
+theorem atomOp_form [Host] {ins : Instr} {e : AddrExpr} (h : atomOp ins = some e) {regs : Reg64s} {fs : UInt64} {p : Std.Rco Int64}
+    {a : BitVec 64} (ha : operandAddr .W64 e regs fs p = a) : AtomicForm ins regs fs p a 8 := by
   unfold atomOp at h
   split at h
   · cases h
@@ -1415,7 +1415,7 @@ theorem used_ok (hK : K.Ok) {ins : Instr} {n : Nat} (hd : Host.prog[n]? = some (
         split at ha
         · rename_i x hx
           have hA := hm.addr hx ⟨Host.addrOf n, Host.addrOf (n + 1)⟩
-          have hv : ∀ o, x = cntSym K.pR o → operandAddr .W64 e d.regs ⟨Host.addrOf n, Host.addrOf (n + 1)⟩ =
+          have hv : ∀ o, x = cntSym K.pR o → operandAddr .W64 e d.regs d.fsBase ⟨Host.addrOf n, Host.addrOf (n + 1)⟩ =
               K.p + BitVec.ofNat 64 o := by
             rintro o rfl
             refine Eq.trans hA ?_
@@ -1514,9 +1514,9 @@ theorem atOut_iff {o : Nat} {x : Nat × AS} : atOut o x = true ↔ x.1 = o ∧ x
 /-- From each state that the check accepts, the site alone comes to `out`. -/
 theorem runs_ok (hf : Frag f k) (hK : K.Ok) {o : Nat} : ∀ (n : Nat) {x : Nat × AS} {t : Nat} {st : MachineState},
     runs K.pR K.offs f o n x = true → st.pc = Host.addrOf (k + x.1) → Sat K t x.2 st.data → AllLeft K.p st.data.dmem →
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + o) ∧ ∃ j, Waited K.p j st'.data.dmem) st := by
+    Eventually (_root_.step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + o) ∧ ∃ j, Waited K.p j st'.data.dmem) st := by
   have hdone : ∀ {x : Nat × AS} {t : Nat} {st : MachineState}, atOut o x = true → st.pc = Host.addrOf (k + x.1) → Sat K t x.2 st.data →
-      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + o) ∧ ∃ j, Waited K.p j st'.data.dmem) st := by
+      Eventually (_root_.step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + o) ∧ ∃ j, Waited K.p j st'.data.dmem) st := by
     intro x t st h hpc hs
     obtain ⟨h1, h2⟩ := atOut_iff.mp h
     have hw := hs.ph
@@ -1533,7 +1533,7 @@ theorem runs_ok (hf : Frag f k) (hK : K.Ok) {o : Nat} : ∀ (n : Nat) {x : Nat �
       · rename_i outs hsucc
         obtain ⟨dir, hd, hi⟩ := succ_ok hf hK hsucc hs fun _ ↦ ha
         have hnext : ∀ st', Next K k outs st.data.dmem st' →
-            Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + o) ∧ ∃ j, Waited K.p j st'.data.dmem) st' := by
+            Eventually (_root_.step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + o) ∧ ∃ j, Waited K.p j st'.data.dmem) st' := by
           rintro st' ⟨⟨y, hy, hpc', t', hs'⟩, he⟩
           exact ih (List.all_eq_true.mp h y hy) hpc' hs' (he.allLeft ha)
         obtain ⟨s, pc⟩ := st
@@ -1683,6 +1683,33 @@ theorem Inv.out (hf : Frag f k) {o : Nat} {tb : List (Nat × AS)} {st : MachineS
     rw [show k + (o - 1) + 1 = k + o by omega] at hsz
     omega
   · cases hi
+
+/-- **At `out` the wait is over**, for each site that the check accepts, if `out` is a label. -/
+theorem Inv.waited (hf : Frag f k) {o : Nat} {a : AS} {l : Label} (hl : f[o]? = some (.label l)) (hc : check K.pR K.offs f o a = true) (hi : isInstr f[o - 1]? = true) {st : MachineState} (h : Inv K k (table K.pR K.offs f o a) st)
+    (hpc : st.pc = Host.addrOf (k + o)) : ∃ j, Waited K.p j st.data.dmem := by
+  unfold check at hc
+  have htb := List.all_eq_true.mp (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp hc).1).2
+  obtain ⟨x, hx, hxo, t, hs⟩ := h.out hf hpc (fun x hx ↦ (of_decide_eq_true (Bool.and_eq_true_iff.mp (htb x hx)).1).1) hi
+  refine ⟨t, ?_⟩
+  have hcl := (Bool.and_eq_true_iff.mp (htb x hx)).2
+  have hp : x.2.ph = .waited := by
+    refine Classical.byContradiction fun hn ↦ ?_
+    rcases Bool.or_eq_true_iff.mp hcl with h | h
+    · exact hn (of_decide_eq_true h).2
+    have h := (Bool.and_eq_true_iff.mp h).2
+    unfold succ at h
+    rw [hxo, hl] at h
+    split at h
+    · next l e =>
+      split at e
+      · cases e
+        have h1 := of_decide_eq_true (List.all_eq_true.mp h _ List.mem_cons_self)
+        exact absurd (of_decide_eq_true (Bool.and_eq_true_iff.mp (htb _ h1)).1).1 (Nat.not_succ_le_self _)
+      · cases e
+    · cases h
+  have := hs.ph
+  rw [hp] at this
+  exact this
 
 end
 

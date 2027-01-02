@@ -30,7 +30,7 @@ theorem ofNat_toNat64 (a : BitVec 64) : a = BitVec.ofNat 64 a.toNat := by
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The facts at a column's cut** that leaving it uses: column `c` of task `t` done. -/
 structure ColAt (O : Offs) (x : Ctx) (A : Cut2) (g : Nat → BitVec 64) (d : MachineData) : Prop where

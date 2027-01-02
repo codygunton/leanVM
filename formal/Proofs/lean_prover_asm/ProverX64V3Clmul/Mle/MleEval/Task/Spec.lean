@@ -36,7 +36,7 @@ open ProverX64V3Clmul.Mle.FoldLadder (fold_ladder_fn)
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {table : List K} {point : List E}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {table : List K} {point : List E}
   {m0 m : MachineData}
 
 /-- The regions that are only read are data memory. -/

@@ -22,7 +22,7 @@ open ProverAsm.Model.Layout (LayoutRs)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The read-only regions. -/
 def fcRo : List (BitVec 64 × Nat) := tableRegions fromCommittedTables ++ vtableRegions (dispatchVtables fromCommittedVtables) ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel]

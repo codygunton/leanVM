@@ -9,6 +9,11 @@ public import Elf.X64.Sym.Cfg.Div
 public import ProverX64V3Clmul.Pool.GPowers.SeedModel
 public meta import ProverAsm.Layout.X64.Build.D1InlineCuts
 public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
+public meta import Elf.X64.Sym.Cfg.Div
+public meta import Elf.X64.Sym.Div
+public meta import ProverX64V3Clmul.Pool.GPowers.Model
+public meta import ProverX64V3Clmul.Pool.GPowers.SeedModel
+import ProverAsm.Heavy
 
 /-!
 # `g_powers`' inline path (D1): its walks and edge checks
@@ -55,14 +60,14 @@ half for the 32-bit `div`). -/
 theorem w377_div : w377.S1.reg .rdx = some (.lit 0) ∧ w377.S1.reg .r10 = some (.lit 4096) ∧
     w377.S1.reg .rax = some (.var 26) ∧ w377.S0.reg .rdx = some (.lit 0) ∧
     w377.S0.reg .r10 = some (.lit 4096) ∧ w377.S0.reg .rax = some (.un .trunc .W32 (.var 26)) := by
-  decide +kernel
+  heavy_decide
 
 /-- The `div`s: 64-bit at 389, 32-bit at 453, both by R10. -/
-theorem code389 : ProverX64V3Clmul.Prove.CpuProveExecution.code[389]? = some (divDir .W64 .r10) := by decide +kernel
-theorem code453 : ProverX64V3Clmul.Prove.CpuProveExecution.code[453]? = some (divDir .W32 .r10) := by decide +kernel
+theorem code389 : ProverX64V3Clmul.Prove.CpuProveExecution.code[389]? = some (divDir .W64 .r10) := by heavy_decide
+theorem code453 : ProverX64V3Clmul.Prove.CpuProveExecution.code[453]? = some (divDir .W32 .r10) := by heavy_decide
 
 /-- `c377` reads neither the quotient's ghost nor the remainder's. -/
-theorem c377_free : stFree (some 94) c377.S = true ∧ stFree (some 95) c377.S = true := by decide +kernel
+theorem c377_free : stFree (some 94) c377.S = true ∧ stFree (some 95) c377.S = true := by heavy_decide
 
 theorem wQ_ok : ((run code jt cutsI 390 (afterDivI w377.S1)).getD []).all (leafOkI c377) = true := by
   rw [wQ]; decide +kernel
@@ -116,12 +121,12 @@ def σT466 : List (Nat × Sym) := [(96, .lit 1), (100, ptrS), (101, lenS)]
 theorem wQ_facts :
     σOf c436 wQ.S0 = σNo436 ∧ σOf c466 wQ.S1 = σNo466 ∧ σOf c466 wQ.S2 = σT466 ∧ σOf c436 wQ.S3 = σT436 ∧
     wQ.S0.mem = [] ∧ wQ.S1.mem = [] ∧ wQ.S2.mem = [] ∧ wQ.S3.mem = [] := by
-  decide +kernel
+  heavy_decide
 
 theorem wL_facts :
     σOf c466 wL.S0 = σT466 ∧ σOf c436 wL.S1 = σT436 ∧ σOf c436 wL.S2 = σNo436 ∧ σOf c466 wL.S3 = σNo466 ∧
     wL.S0.mem = [] ∧ wL.S1.mem = [] ∧ wL.S2.mem = [] ∧ wL.S3.mem = [] := by
-  decide +kernel
+  heavy_decide
 
 /-! ## The seed's loop -/
 
@@ -159,7 +164,7 @@ def σSq : List (Nat × Sym) := [(97, sq97), (98, shrd98), (99, shr99)]
 theorem w436_facts :
     σOf c466 w436.S0 = [] ∧ σOf c436 w436.S0 = σSq ∧ σOf c444 w436.S1 = σ444 ∧
     w436.S0.mem = [] ∧ w436.S1.mem = [] := by
-  decide +kernel
+  heavy_decide
 
 /-- The walk from the lookup with index `c`: to the fill's start (the exponent's last bit) or the loop's head, the
 product `raxI c` and the square, each leaf an edge (`leafOkI`). -/
@@ -172,7 +177,7 @@ def ok444 (c : Nat) : Bool :=
 
 /-- **The lookup's `16` walks.** -/
 theorem ok444_all : ∀ c : Fin 16, ok444 c = true := by
-  decide +kernel
+  heavy_decide
 
 /-! ## The fill's words -/
 
@@ -202,7 +207,7 @@ theorem w466_facts :
     σOf c501 w466.S2 = [(103, .var 100), (106, end106)] ∧
     σOf c479 w466.S3 = [(103, .var 100), (104, rem8S), (105, len8S)] ∧
     w466.S0.mem = [] ∧ w466.S2.mem = [] ∧ w466.S3.mem = [] := by
-  decide +kernel
+  heavy_decide
 
 theorem w479_facts :
     σOf c479 w479.S0 = [(96, stepS (.var 96)), (103, .ptr rD 8), (104, cnt104)] ∧
@@ -210,14 +215,14 @@ theorem w479_facts :
     σOf c501 w479.S2 = [(96, stepS (.var 96)), (103, .ptr rD 8), (106, end106)] ∧
     w479.S0.mem = [⟨rD, 0, 8, .var 96⟩] ∧ w479.S1.mem = [⟨rD, 0, 8, .var 96⟩] ∧
     w479.S2.mem = [⟨rD, 0, 8, .var 96⟩] := by
-  decide +kernel
+  heavy_decide
 
 theorem w501_facts :
     σOf c501 w501.S0 = [(96, fv4), (103, .ptr rD 32)] ∧
     σOf c377 w501.S1 = [(93, .bin .add .W64 (.var 93) (.lit 1))] ∧ σOf c339F w501.S1 = [] ∧
     w501.S0.mem = [⟨rD, 24, 8, fv3⟩, ⟨rD, 16, 8, fv2⟩, ⟨rD, 8, 8, fv1⟩, ⟨rD, 0, 8, .var 96⟩] ∧
     w501.S1.mem = [⟨rD, 24, 8, fv3⟩, ⟨rD, 16, 8, fv2⟩, ⟨rD, 8, 8, fv1⟩, ⟨rD, 0, 8, .var 96⟩] := by
-  decide +kernel
+  heavy_decide
 
 end
 

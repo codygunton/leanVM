@@ -43,7 +43,8 @@ So neither of the two texts gives the other.
 
 **At the prover's own calls** (`EventsAtProve.lean`, `SeedAtProve.lean`): `events_at_prove` shows all premises of each clause, at each pass.
 
-**Not shown**: a state on a model host that meets all premises of one clause.
+**A state on a model host with two threads meets all premises of each clause**: `Runtime/Witness/Joint/FixedCalls.lean` has one for the serial walk, `Runtime/Witness/Joint/Launch/AtLaunch.lean` one from the entry to the launch and one from
+the launch with the pool set up, and `Runtime/Witness/Joint/Launch/ColdLaunch.lean` one from the launch with no pool.
 -/
 
 namespace Frozen.P06
@@ -188,8 +189,8 @@ private theorem launch_fixed (hRC : RuntimeContracts rt libcStack workerStack tl
         PoolAt c σ tb (bl ++ own) st.data.dmem) st :=
     fun h ↦ (Serial.pass_ready J W hs.sizes hw hpr ⟨_, _, _, _, h⟩).bind fun st1 h1 ↦ by
       rcases h1 with h1 | ⟨es', bl, own, σ, tb, hR, hP⟩
-      · exact .done _ (.inl h1)
-      · refine (Prep.ready_toLaunch hp L.layout J.counts.own M.alloc M.memcpy (gpowNew_of_contracts hRC hsr hS) hR hP).mono fun st2 h2 ↦ h2.imp_right
+      · exact .done _ (.inl ⟨h1.1, h1.2.1⟩)
+      · refine (Prep.ready_toLaunch hp L.layout J.counts.own M.alloc M.memcpy (gpowNew_of_contracts hRC hsr hS) hR hP).mono fun st2 h2 ↦ h2.imp (fun h ↦ ⟨h.1, h.2.1⟩)
           fun ⟨bl1, own1, σ1, it, bp, ob, hm, pg, hLa, hP1, hr, hFa, hK, hbx, h112⟩ ↦ ?_
         exact ⟨es', bl1, own1, σ1, tb, ob, LaunchedAt.seed ⟨_, _, _, _, it, bp, hm, pg, hLa, hP1, hr, hFa, hK, hbx, h112⟩ L.layout hs.counts, hP1⟩
   rcases hstart with ⟨hst, hpool, rfl, h2, h3⟩ | ⟨es, bl, σ, tb, hh⟩
@@ -264,15 +265,15 @@ private theorem lin_of_orig {c : SegRun.Top.Ctx} {s t yp : WalkState GPow} {p : 
     exact hM.pages.ptr i hi
 
 /-- **The launch's facts from the ready dispatch frame**, at each pass. -/
-private theorem lin_fixed {c : SegRun.Top.Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n : Nat} {es : List Emit} {bl own : List Region} {σ : RtState} {tb : Option GPowHdr} {ob : BitVec 64}
+theorem lin_fixed {c : SegRun.Top.Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n : Nat} {es : List Emit} {bl own : List Region} {σ : RtState} {tb : Option GPowHdr} {ob : BitVec 64}
     {st : MachineState} (hC : CallFacts c) (hS : LaunchSeed c s t yp p n es bl own σ tb ob st) : ∃ pg r, Prep.LIn c s t yp p n es bl own σ tb ob pg r st := by
   obtain ⟨hb, hpass, hPE, -, hMK, hO, ⟨it, hs, -⟩, -, -, -, -, -, ⟨bp, h112, hwe, -⟩, -, hpar, hH, hM⟩ := hS
   exact lin_of_orig hC.layout (.of_entry hC.pre) hb hpass hPE hMK hO ⟨it, hs⟩ ⟨bp, h112, hwe⟩ hpar hH hM
 
 /-- The claims of the call `c` stop only at a failed allocation. -/
-private theorem claims_fixed (hRC : RuntimeContracts rt libcStack workerStack tls cell off) (hF : EventsLinked fns off) {c : SegRun.Top.Ctx} {kw Sd S : Nat} (hrt : c.rt = rt)
+theorem claims_fixed (hRC : RuntimeContracts rt libcStack workerStack tls cell off) (hF : EventsLinked fns off) {c : SegRun.Top.Ctx} {kw Sd S : Nat} (hrt : c.rt = rt)
     (hps : Placed ExecuteRunClosure0.code kw) (hroom : ClaimRoom' libcStack workerStack Sd S) (hs : ShortTexts c) (he : EventsRoom c.plan) :
-    Prep.ClaimRuns AllocationAbort c (Sd - SegRun.workerFrame) := by
+    Prep.ClaimRuns ProverX64V3Clmul.Runtime.AllocAbort c (Sd - SegRun.workerFrame) := by
   obtain ⟨⟨⟨hbud, -⟩, -⟩, -⟩ := hRC
   subst hrt
   obtain ⟨hroom, -⟩ := hroom
@@ -285,7 +286,7 @@ private theorem warm_fixed (hRC : RuntimeContracts rt libcStack workerStack tls 
     (hS : LaunchSeed c s t yp p n es bl own σ tb ob st) (hrun : RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs))) {P : PoolPlace} {l : Nat → BitVec 64 × Nat}
     (W : WarmLaunch c P σ l tb (bl ++ own) st.data.dmem libcStack workerStack tls cell off) : Eventually (step1 Host.exe) (JoinedOrAbort s t yp p n es ob gs c) st := by
   obtain ⟨A, ⟨h1, h2, h3⟩, hclear, hw, hR, hroom⟩ := W
-  have hcl : Prep.ClaimRuns AllocationAbort c (P.Sd - SegRun.workerFrame) := claims_fixed hRC hF hrt hps hroom ht he
+  have hcl : Prep.ClaimRuns ProverX64V3Clmul.Runtime.AllocAbort c (P.Sd - SegRun.workerFrame) := claims_fixed hRC hF hrt hps hroom ht he
   obtain ⟨pg, r, L⟩ := lin_fixed hC hS
   obtain ⟨W, hE⟩ := hE
   subst hrt h2 h3
@@ -302,7 +303,7 @@ private theorem warm_fixed (hRC : RuntimeContracts rt libcStack workerStack tls 
     exact hclear⟩
   exact (Prep.launch_joined_of (N := False) Prep.allocAbort_ok hcl hp L hcnt AS hw nofun (S := P.Sd - SegRun.workerFrame)
     (by omega) (by omega) (hdr _ (by omega) r2) hR.1 hR.2 (fun q hq ↦ A.ctx.stat (.inl (.inl (topo_reads hE _ q hq)))) hbx).mono fun st' h ↦
-      h.elim .inl fun ⟨nb, σ', tb', h1, _, _, h2, h3, h4⟩ ↦ .inr ⟨bl, own ++ nb, σ', tb', h1, h1.ran.site, h3, h2, h4 s' gs hrun⟩
+      h.elim (fun h ↦ .inl ⟨h.1, h.2.1⟩) fun ⟨nb, σ', tb', h1, _, _, h2, h3, h4⟩ ↦ .inr ⟨bl, own ++ nb, σ', tb', h1, h1.ran.site, h3, h2, h4 s' gs hrun⟩
 
 open ProverAsm.Contract.Prove.EntryImage in
 /-- **The dispatch with no pool.** -/
@@ -315,7 +316,7 @@ private theorem cold_fixed (hRC : RuntimeContracts rt libcStack workerStack tls 
     Eventually (step1 Host.exe) (fun warm ↦ (AllocationAbort warm ∨ NamedSetupStop rt tls off kl StartRefused st warm) ∨
       ∃ σ1 pn, ColdSetupAt c σ σ1 pn st warm ∧ Eventually (step1 Host.exe) (JoinedOrAbort s t yp p n es ob gs (c.rebase σ1 pn)) warm) st := by
   obtain ⟨C, held, hit, hW, hwr, hR, hroom⟩ := Q
-  have hcl : ∀ (σ1 : RtState) (pn : List Region), Prep.ClaimRuns AllocationAbort (c.rebase σ1 pn) (Sd - SegRun.workerFrame) := fun σ1 pn ↦
+  have hcl : ∀ (σ1 : RtState) (pn : List Region), Prep.ClaimRuns ProverX64V3Clmul.Runtime.AllocAbort (c.rebase σ1 pn) (Sd - SegRun.workerFrame) := fun σ1 pn ↦
     claims_fixed (c := c.rebase σ1 pn) hRC hF hrt hps hroom ht he
   obtain ⟨pg, r, L⟩ := lin_fixed hC hS
   obtain ⟨W, hE⟩ := hE
@@ -332,11 +333,11 @@ private theorem cold_fixed (hRC : RuntimeContracts rt libcStack workerStack tls 
     · exact hwr q (.inr (.inr (.inl (by rw [scratchCell_obj C.cold.loader.scratch]; exact hq))))
     · exact hwr q (.inr (.inr (.inr hq)))
   -- the setup's stops, inside the run from this launch
-  have hstops := setupStops_ends (G := fun warm ↦ AllocationAbort warm ∨ NamedSetupStop c.rt (σ.tls 0) off kl StartRefused st warm) (s0 := st) hU.ends (fun _ h _ ↦ .inl h) fun _ h ↦ .inr (namedSetupStop_of h)
+  have hstops := setupStops_ends (G := fun warm ↦ AllocationAbort warm ∨ NamedSetupStop c.rt (σ.tls 0) off kl StartRefused st warm) (s0 := st) hU.ends (fun _ h _ ↦ .inl ⟨h.1, h.2.1⟩) fun _ h ↦ .inr (namedSetupStop_of h)
   refine (eventually_tied (((Prep.launch_joined_cold_at Prep.allocAbort_ok hp L hcnt (hstops.pool hbud hpool hdk.pool) (by omega) C held (S := Sd - SegRun.workerFrame) (by omega) r3 (by omega)
     (hdr _ (by omega) r2) hR.1 hR.2 hit hsl.inTask hW hEl (fun P σ' l' d' h ↦ ?_) (topo_reads hE) hbx fun {σ1 pn _} _ _ _ ↦ hcl σ1 pn).mono fun warm h ↦ h.symm.imp_left
       fun ⟨σ1, pn, ⟨h1, h2, h3⟩, h4⟩ ↦ ⟨σ1, pn, ⟨⟨_, _, so⟩, h1, h2, h3⟩, h4.mono fun st' h ↦
-        h.elim .inl fun h ↦ .inr (let ⟨bl', own', σ', tb', h, _⟩ := joinedEvents_of h hrun; ⟨bl', own', σ', tb', h⟩)⟩))).mono fun _ h ↦ h.symm
+        h.elim (fun h ↦ .inl ⟨h.1, h.2.1⟩) fun h ↦ .inr (let ⟨bl', own', σ', tb', h, _⟩ := joinedEvents_of h hrun; ⟨bl', own', σ', tb', h⟩)⟩))).mono fun _ h ↦ h.symm
   rw [hE]
   exact h.env_ok _
 
@@ -345,7 +346,7 @@ private theorem cold_fixed (hRC : RuntimeContracts rt libcStack workerStack tls 
 /-- **`P06EventsFixed` holds**, with no premise. -/
 theorem p06_eventsFixed : P06EventsFixed fns rt libcStack workerStack tls cell off := by
   intro hRC hF hdk
-  refine ⟨fun K S k hS hk σ plan prog x es stop bl tb b m r ks hw hin entry hpre ↦ WalkMem.walkMem_success hRC hF.keccakPool (fun b hb ↦ hF.worker.1 (walkMemCode_sub hb)) hF.worker.2 hS hk hw hin hpre,
+  refine ⟨fun K S k hS hk σ plan prog x es stop bl tb b m r ks hw hin entry hpre ↦ (WalkMem.walkMem_success hRC hF.keccakPool (fun b hb ↦ hF.worker.1 (walkMemCode_sub hb)) hF.worker.2 hS hk hw hin hpre).mono fun _ h ↦ h.imp_left fun h ↦ ⟨h.1, h.2.1⟩,
     fun c s t v p n entry a1 a2 a3 a4 a5 a6 a7 a8 a9 ↦ launch_fixed hRC hF hdk a1 a2 a3 a4 a5 a6 a7 a8 a9,
     fun c kw s t yp p n es bl own σ tb st ob s' gs a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 ↦ ⟨fun P l W ↦ warm_fixed hRC hF a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 W, fun I line Sd kl Q hC ↦
       cold_fixed hRC hF hdk a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 Q hC⟩⟩

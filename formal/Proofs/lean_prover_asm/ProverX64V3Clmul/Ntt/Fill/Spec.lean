@@ -68,7 +68,7 @@ theorem fill_in (hp : Placed code k) (R : Run) (h : R.Pre) :
   · -- All eight lanes padding.
     have hok := ent8_ok
     simp only [fullOk, Bool.and_eq_true, beq_iff_eq] at hok
-    refine part_thenR (Run.entry_acc h) hp (Run.wf0 h).toWFRo ent8.run hok.1 (fun q hq ↦ ?_)
+    refine part_thenR (fun s P hs ↦ .single (Run.entry_acc h s P hs)) hp (Run.wf0 h).toWFRo ent8.run hok.1 (fun q hq ↦ ?_)
       entry_paths.2.1 Run.match0 rfl fun st1 hm1 hpc1 ↦ ?_
     · rcases List.mem_append.mp hq with hq | hq
       · exact hA q hq
@@ -82,7 +82,7 @@ theorem fill_in (hp : Placed code k) (R : Run) (h : R.Pre) :
     have hok := ent0_ok
     have hx := hok
     simp only [unpadOk, Bool.and_eq_true, beq_iff_eq, and_assoc] at hx
-    refine part_thenR (Run.entry_acc h) hp (Run.wf0 h).toWFRo ent0.run hx.1 (fun q hq ↦ ?_)
+    refine part_thenR (fun s P hs ↦ .single (Run.entry_acc h s P hs)) hp (Run.wf0 h).toWFRo ent0.run hx.1 (fun q hq ↦ ?_)
       entry_paths.2.2 Run.match0 rfl fun st1 hm1 hpc1 ↦ ?_
     · rcases List.mem_append.mp hq with hq | hq
       · exact hA q hq
@@ -97,7 +97,7 @@ theorem fill_in (hp : Placed code k) (R : Run) (h : R.Pre) :
     have hok := entP_ok
     have hx := hok
     simp only [padOk, Bool.and_eq_true, beq_iff_eq, and_assoc] at hx
-    refine part_thenR (Run.entry_acc h) hp (Run.wf0 h).toWFRo entP.run hx.1 (fun q hq ↦ ?_)
+    refine part_thenR (fun s P hs ↦ .single (Run.entry_acc h s P hs)) hp (Run.wf0 h).toWFRo entP.run hx.1 (fun q hq ↦ ?_)
       entry_paths.1 Run.match0 rfl fun st1 hm1 hpc1 ↦ ?_
     · rcases List.mem_append.mp hq with hq | hq
       · exact hA q hq

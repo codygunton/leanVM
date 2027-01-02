@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.DrainCause
 public import ProverAsm.Transcript.X64Tier.Grind.ClaimSafe
 public import ProverAsm.Runtime.ClaimIn
 
@@ -95,8 +96,8 @@ theorem grind_dispatch {rt : Runtime} {S T off kc kf : Nat} {tbs : Nat → BitVe
   have hT : 0 < T := Nat.lt_of_lt_of_le (by decide) hA.there.two
   obtain ⟨μ, hopen⟩ := hA.opened
   refine (hd T (grindJob data) 0 σ tbs lines (fun γ d ↦ LocalReal (dispOf rt S T tbs off (grindJob data) cell σ lines 0 m slot priv (fun _ ↦ False) (fun _ ↦ 0) m.dmem)
-    False (fun _ ↦ InRange e.best 8) (GQ (windowPred tmpl pos bits w) e.best) γ d) slot out priv J₀ I (fun _ ↦ False) μ _ o m hA.pre hA.cellEq hA.rtAt hA.tls hA.cells
-    hA.loc hA.there hA.room hA.entry0 hA.exited0 hopen hA.quiet hA.stops fun stk mem P ↦ ⟨hA.slots stk mem, ?_⟩).mono fun st h ↦ ?_
+    False (fun _ ↦ InRange e.best 8) (GQ (windowPred tmpl pos bits w) e.best) γ d) slot out priv J₀ I (fun _ _ ↦ False) μ _ o m hA.pre hA.cellEq hA.rtAt hA.tls hA.cells
+    hA.loc hA.there hA.room hA.entry0 hA.exited0 hopen hA.quiet (fun _ ↦ hA.stops) fun short stk mem P ↦ ⟨hA.slots stk mem, ?_⟩).mono fun st h ↦ ?_
   · have E := hA.entry stk mem
     have hJ := hJ stk mem
     have use : ∀ q, GrindJ e data q → _ := fun q hq ↦ hJ.use E (hA.pool stk mem) P (c := ⟨0, 512, 0⟩) ⟨by decide, Nat.le_refl _, hT⟩ (q := q) (by
@@ -115,7 +116,7 @@ theorem grind_dispatch {rt : Runtime} {S T off kc kf : Nat} {tbs : Nat → BitVe
       bytes := fun q hq ↦ ⟨(use q hq).1, (use q hq).2.2.1, (use q hq).2.2.2.1, (use q hq).2.2.2.2.1, (use q hq).2.2.2.2.2⟩
       fixed := fun q hq ↦ (hJ.writes ⟨0, 512, 0⟩ q ⟨by decide, Nat.le_refl _, hT⟩ hq).2
       pos := hT }
-    refine ⟨_, _, _, (grind_safe G hc hf).post_mono fun γ M h' j _ d hd σ' d' hl ↦ ?_⟩
+    refine ⟨_, _, _, (@grind_safe (Host.because short) _ _ _ _ _ _ _ _ _ G hc hf).post_mono fun γ M h' j _ d hd σ' d' hl ↦ ?_⟩
     have hb := fun (c : Claim) (q : BitVec 64) (_ : ClaimOf T (grindJob data).tasks c) (hq : GRd e data q ∨ InRange e.best 8 q) ↦
       G.bytes q (hq.elim GRd.job bestJ)
     have hfr : ∀ (c : Claim) (bs : List (BitVec 64 × Nat)) (d d' : DataMem), ClaimOf T (grindJob data).tasks c → GQ (windowPred tmpl pos bits w) e.best c bs d →
@@ -127,7 +128,7 @@ theorem grind_dispatch {rt : Runtime} {S T off kc kf : Nat} {tbs : Nat → BitVe
       (LocalEnd.real (R := fun _ ↦ GRd e data) E P hb hfr h' hd).late (R := fun _ ↦ GRd e data) E P hb hfr hl
     exact hr
   · rcases h with h | ⟨hpc, hi, ⟨j, -, hw⟩, γ, hγ⟩
-    · exact h.elim
+    · exact h.plain.elim
     · exact ⟨hpc, hi, ⟨j, hw⟩, ⟨γ.rt, grindEnd rfl rfl hbest hA.pre.2.2.2.2.2.2.2.2 hγ hA.there.array.1⟩, hγ.2.1⟩
 
 end

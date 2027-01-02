@@ -73,7 +73,7 @@ theorem ofNat_toNat64 (x : BitVec 64) : BitVec.ofNat 64 x.toNat = x := by
 /-! ## Arithmetic -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- `used ≤ dst`, R13 `dst`. -/
 theorem growZ_eval {used a : Nat} (hu : env.load 2 736 8 = BitVec.ofNat 64 used)

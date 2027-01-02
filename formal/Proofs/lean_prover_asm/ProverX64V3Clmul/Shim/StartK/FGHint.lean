@@ -132,7 +132,7 @@ theorem rhintBlocks_nodup (d : DataMem) (e : BitVec 64) :
 
 /-- **`FCore` over other ghosts** that agree from `30` to `41`, with the arm sizes `arms'` at the
 new ghosts `42`, `43`. -/
-theorem FCore.setArms [Kraken.Labels] {c : SC} {g g' : Nat → BitVec 64} {d : MachineData}
+theorem FCore.setArms [Host] {c : SC} {g g' : Nat → BitVec 64} {d : MachineData}
     {names : List String} {prog : List Op} {m : List (Nat × List RHint)} {lists : Nat}
     {arms arms' : List Nat} {more : List HeapBlock} (h : ∀ j, 30 ≤ j → j < 42 → g' j = g j)
     (hF : FCore c g d names prog m lists arms more) (ha : ArmsAt c g' arms') :
@@ -301,7 +301,7 @@ theorem hint_dh (h : SHyp c) (hdec : DecodeHintSpec c.rt c.S) {g : Nat → BitVe
       c.A.hints.getD (i + acc.length) [] := by
     rw [List.getD_eq_getElem?_getD, List.getElem?_drop, Nat.add_zero,
       List.getElem?_take_of_lt (by omega), hrest, List.getElem?_drop, ← List.getD_eq_getElem?_getD]
-  obtain ⟨⟨h32n, h30n, hlen30, hcap30, hNA, hNR⟩, hON, hSW, hMR, ⟨h43, j0, hj0, hdrop, h42⟩⟩ :=
+  obtain ⟨⟨h32n, h30n, hlen30, hcap30, hNA, hNR, hNB⟩, hON, hSW, hMR, ⟨h43, j0, hj0, hdrop, h42⟩⟩ :=
     (⟨hF.names, hF.ops, hF.streams, hF.map, hF.arms⟩ :
       NamesVec c s.data.dmem (lo g) names ∧ OpsVec s.data.dmem (lo g) prog ∧ StreamsW c (lo g) ∧
         MapRoom c s.data.dmem c.mapA m lists ∧ ArmsAt c (lo g) arms)
@@ -553,7 +553,7 @@ theorem hint_dh (h : SHyp c) (hdec : DecodeHintSpec c.rt c.S) {g : Nat → BitVe
           exact ⟨by simp only; omega, by simp only; omega⟩
       · rw [hrdi] at hres
         rcases r with sv | ⟨hh, arms'⟩
-        · obtain ⟨⟨hx, -⟩, hlive⟩ := hres
+        · obtain ⟨⟨hx, -⟩, hlive, -⟩ := hres
           have hn0 : dhNew (c.base + BitVec.ofNat 64 24) m' = [] := by
             simp only [dhNew, hx, ↓reduceIte]
           rw [hn0]
@@ -707,12 +707,12 @@ theorem hint_dh (h : SHyp c) (hdec : DecodeHintSpec c.rt c.S) {g : Nat → BitVe
       have h75' := hsv 75 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
       rw [h74', h75', hnb2]
       rcases r with sv | ⟨hh, arms'⟩
-      · obtain ⟨⟨hx0, hx4⟩, -⟩ := hres
+      · obtain ⟨⟨hx0, hx4⟩, -, hrf⟩ := hres
         have hn0 : dhNew (c.base + BitVec.ofNat 64 24) d2 = [] := by
           simp only [dhNew, hx0, ↓reduceIte]
         rw [hn0, List.append_nil] at hb2
         obtain ⟨hF2, hHB⟩ := FCore.frame hF h1 hblkA hhdr hb2
-        refine .inl ⟨sv, rfl, ?_, ?_, ?_, hF2.map.1⟩
+        refine .inl ⟨sv, rfl, fun he ↦ hrf he hNB, ?_, ?_, ?_, hF2.map.1⟩
         · rw [g78]; unfold fieldOf
           rw [Nat.mul_zero, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero,
             (word_u32s _ _).1, hx0]

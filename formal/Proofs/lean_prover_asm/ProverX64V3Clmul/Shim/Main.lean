@@ -101,9 +101,9 @@ variable [Host] {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {c : C
 /-! ## The entry's regions -/
 
 /-- The entry's ghosts. -/
-abbrev gE (c : Ctx) [Kraken.Labels] : Nat → BitVec 64 := entryG c.m0 frameSize labs
+abbrev gE (c : Ctx) : Nat → BitVec 64 := entryG c.m0 frameSize labs
 
-theorem entry_regions [Kraken.Labels] :
+theorem entry_regions :
     entry.regions (gE c) = [(c.base, frameSize + 8), (c.inp, 192), (c.outp, 32),
       (gotAddr "free", 8), (gotAddr "memcpy", 8), (c.jt, 20)] := rfl
 
@@ -234,13 +234,13 @@ theorem entry_out (he : EntryBase c x R) :
     interval_cases r <;> simp only [List.getElem?_cons_zero, List.getElem?_cons_succ,
       Option.some.injEq, Prod.mk.injEq] at h <;> obtain ⟨rfl, rfl⟩ := h
     · exact ⟨held_frame he hi, fun h ↦ (buf_apart he h).1 (inRange_of (by unfold NoWrap; omega) hi)⟩
-    · exact ⟨held_inp he hi, not_inRange_of_apart hib hnwi hnwb hi⟩
-    · exact ⟨held_outp he hi, not_inRange_of_apart hob hnwo hnwb hi⟩
+    · exact ⟨held_inp he hi, not_inRange_of_apart_pos hib hnwi hnwb hi⟩
+    · exact ⟨held_outp he hi, not_inRange_of_apart_pos hob hnwo hnwb hi⟩
     · exact ⟨held_got he (by decide) hi,
         he.gotApart (c.buf, c.cap) (by simp [Ctx.objs]) "free" (by decide) i hi⟩
     · exact ⟨held_got he (by decide) hi,
         he.gotApart (c.buf, c.cap) (by simp [Ctx.objs]) "memcpy" (by decide) i hi⟩
-    · exact ⟨held_jt he hi, not_inRange_of_apart hjb hnwj hnwb hi⟩
+    · exact ⟨held_jt he hi, not_inRange_of_apart_pos hjb hnwj hnwb hi⟩
   rcases hout with h1 | h1 | h1
   · exact hheld.1.2.1 h1
   · exact hheld.1.2.2 h1

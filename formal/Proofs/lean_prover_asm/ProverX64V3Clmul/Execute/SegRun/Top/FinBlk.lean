@@ -19,7 +19,7 @@ open ProverX64V3Clmul.Execute.SegRun (runBytes)
 
 public section
 
-variable [Kraken.Labels] {c : Ctx} {F : FinG} {bl own : List Region} {obl : Nat → List Region}
+variable [Host] {c : Ctx} {F : FinG} {bl own : List Region} {obl : Nat → List Region}
   {rh : List RowsHdr} {Nr : Tbl → Nat} {hk : VecHdr} {nk : Nat} {hc hl : Nat → VecHdr} {X : Nat → Tbl → RowsHdr} {N : Nat → Tbl → Nat} {pcs : Nat}
   {n : Nat → Nat} {hd : Nat → List Region}
 

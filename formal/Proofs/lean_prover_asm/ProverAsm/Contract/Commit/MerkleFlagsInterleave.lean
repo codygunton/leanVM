@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Contract.Commit.MerkleFlags
 public import ProverAsm.Runtime.Sites.Commit.MerkleInterleave.Linearize
+import ProverAsm.Heavy
 
 /-!
 # The flags after a dispatch's interleaved claims
@@ -61,8 +62,6 @@ theorem interleaved_flagsAt {cx : Ctx} {first T c n : Nat} {cs : List Claim} (ht
 
 end
 
-/-- info: 'ProverAsm.Contract.Commit.Merkle.interleaved_flagsAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms interleaved_flagsAt
+#guard_axioms interleaved_flagsAt
 
 end ProverAsm.Contract.Commit.Merkle

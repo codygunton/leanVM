@@ -31,16 +31,16 @@ def spOf (m0 : MachineData) : BitVec 64 := rspOf m0 - 6584#64
 def stkBase (m0 : MachineData) : BitVec 64 := rspOf m0 - 6592#64
 
 /-- The regions. -/
-def regsOf [Kraken.Labels] (m0 : MachineData) : List (BitVec 64 × Nat) :=
+def regsOf [Host] (m0 : MachineData) : List (BitVec 64 × Nat) :=
   [(stkBase m0, stackBytes), (gotAddr "malloc", 8), (gotAddr "memset", 8), (gotAddr "memmove", 8),
     (gotAddr "free", 8)]
 
 /-- The environment of `d` with `m0`'s regions. -/
-abbrev fEnv [Kraken.Labels] (m0 d : MachineData) (ret : BitVec 64 := 0) : Env :=
+abbrev fEnv [Host] (m0 d : MachineData) (ret : BitVec 64 := 0) : Env :=
   Env.ofMachine d (regsOf m0) (fun _ ↦ 0) ret
 
 /-- With `out` region 5. -/
-abbrev oEnv [Kraken.Labels] (m0 d : MachineData) : Env :=
+abbrev oEnv [Host] (m0 d : MachineData) : Env :=
   Env.ofMachine d (regsOf m0 ++ [(reg m0 .rdi, 24)])
 
 /-- The GOT slots of `gotSyms` hold their functions in `d`. -/
@@ -53,7 +53,7 @@ end
 public section
 
 /-- Regions pairwise apart, each mapped and not wrapping: a well-formed environment. -/
-theorem wf_of_pairwise [Kraken.Labels] {d : MachineData} {regs : List (BitVec 64 × Nat)}
+theorem wf_of_pairwise [Host] {d : MachineData} {regs : List (BitVec 64 × Nat)}
     (hnm : ∀ e ∈ regs, NoWrap e.1 e.2 ∧ Mapped d.dmem e.1 e.2)
     (hp : regs.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2) {ret : BitVec 64} :
     (Env.ofMachine d regs (fun _ ↦ 0) ret).WF where
@@ -74,7 +74,7 @@ theorem wf_of_pairwise [Kraken.Labels] {d : MachineData} {regs : List (BitVec 64
       dsimp only at this
       omega
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {s : ProverAsm.FieldE.F192} {m0 d : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {s : ProverAsm.FieldE.F192} {m0 d : MachineData}
 
 theorem PolyEvalPre.T (P : PolyEvalPre rt S σ s m0) : Tb S ≤ (rspOf m0).toNat := P.rt.1.1
 theorem PolyEvalPre.top (P : PolyEvalPre rt S σ s m0) : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := P.rt.1.2.1
@@ -157,7 +157,7 @@ theorem fEnv_wf (P : PolyEvalPre rt S σ s m0)
 theorem PolyEvalPre.gotBytes (P : PolyEvalPre rt S σ s m0) : GotBytes m0.dmem :=
   fun _ hl _ hi ↦ GotAt.byte P.got hl hi
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem base_eval {rsp : BitVec 64} {o : Nat} (ho : o ≤ 6592) :
     rsp - 6592#64 + BitVec.ofInt 64 (o : Int) = rsp - BitVec.ofNat 64 (6592 - o) := by
   rw [show BitVec.ofInt 64 (o : Int) = BitVec.ofNat 64 o from by simp]
@@ -191,7 +191,7 @@ theorem match_baseS {o : Nat} (ho : o ≤ 6592) (hr : rspOf d = rspOf m0 - BitVe
     (hk "free" 4 (by decide) rfl)
 
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Ranges that do not wrap are apart when no byte of the second is in the first. -/
 theorem apart_of_notIn {a b : BitVec 64} {n n' : Nat} (hn : 0 < n) (hn' : 0 < n')
     (ha : NoWrap a n) (h : ∀ i < n', ¬ InRange a n (b + BitVec.ofNat 64 i)) :
@@ -208,7 +208,7 @@ theorem apart_of_notIn {a b : BitVec 64} {n n' : Nat} (hn : 0 < n) (hn' : 0 < n'
     rw [Runtime.inRange_iff ha, toNat_add_of_lt (by omega)]
     omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Bytes apart from the precondition's stack are apart from the stack region. -/
 theorem apart_stack_nat {R A T : Nat} (hT : T ≤ R) (h6 : 6592 ≤ T)
     (h : R - T + (T + 8) ≤ A ∨ A + 24 ≤ R - T) : R - 6592 + 6600 ≤ A ∨ A + 24 ≤ R - 6592 := by

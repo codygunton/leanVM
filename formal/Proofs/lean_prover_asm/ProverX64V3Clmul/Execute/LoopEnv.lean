@@ -32,7 +32,7 @@ open ProverX64V3Clmul.Hints (inRange_off inRange_off0 inRange_sub WordAt.of_agre
 
 /-- **A piece's environment** at `m`: the fixed regions, then `ex`; `ro` the read-only regions,
 `ret` the return address of the walk's calls. -/
-def env [Kraken.Labels] (m : MachineData) (fixed ex : List Region) (ro : List Nat)
+def env [Host] (m : MachineData) (fixed ex : List Region) (ro : List Nat)
     (ret : BitVec 64) : Env :=
   { Env.ofMachine m (fixed ++ ex) (ret := ret) with roRegions := ro }
 
@@ -53,7 +53,7 @@ theorem allOf_forall {α : Type} {P : α → Prop} : ∀ {l : List α}, (∀ a �
   | a :: _, h => ⟨h a List.mem_cons_self, allOf_forall fun b hb ↦ h b (List.mem_cons_of_mem _ hb)⟩
 
 section
-variable [Kraken.Labels] {m : MachineData} {fixed ex : List Region} {ro : List Nat}
+variable [Host] {m : MachineData} {fixed ex : List Region} {ro : List Nat}
   {ret : BitVec 64}
 
 /-- A fixed region is the environment's. -/
@@ -140,7 +140,7 @@ theorem env_match {sizes : List Nat} (hsz : sizes = fixed.map (·.2)) {b0 : BitV
     · exact hws0 w hw i hi
     · exact hws w hw i hi
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word's bytes, as a known `Write` of a region based at `b` reads them: the word at
 `b + o` of `n` bytes, the value `x`'s bytes. -/
 theorem known_of_wordAt {d : DataMem} {b x : BitVec 64} {o n v : Nat}
@@ -154,7 +154,7 @@ theorem load_of_wordAt {env : Env} {r o n v : Nat} {b : BitVec 64}
     env.load r o n = BitVec.ofNat 64 v := by
   rw [ProverX64V3Clmul.Pool.load_eq_wordOf, hb, h.2]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word of `n` bytes is below `256 ^ n`. -/
 theorem lt_of_wordAt {d : DataMem} {a : BitVec 64} {n v : Nat} (h : WordAt d a n v) :
     v < 256 ^ n := by
@@ -178,7 +178,7 @@ section
 variable {d d' : DataMem}
 
 /-- **A load's word**: a load of `n ≤ 8` bytes from a region at `b`, its bytes data memory. -/
-theorem wordAt_load [Kraken.Labels] {env : Env} {r o n : Nat} {b : BitVec 64} (hb : env.base r = b)
+theorem wordAt_load [Host] {env : Env} {r o n : Nat} {b : BitVec 64} (hb : env.base r = b)
     (hmap : Mapped env.mem0 (b + BitVec.ofNat 64 o) n) (hn : n ≤ 8) :
     WordAt env.mem0 (b + BitVec.ofNat 64 o) n (env.load r o n).toNat := by
   have hlt : wordOf env.mem0 (b + BitVec.ofNat 64 o) n < 2 ^ 64 :=

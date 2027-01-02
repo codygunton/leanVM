@@ -60,7 +60,7 @@ end
 /-! ## The frame's ranges -/
 
 section
-variable [Kraken.Labels] {c : Call T}
+variable [Host] {c : Call T}
 
 /-- A frame byte in a leaf's ranges of region 0 lies in one of them. -/
 theorem inLim_fb (he : c.Entry) {E : Env} (h0 : E.regions[0]? = some (c.fr.base, frameSize + 8))

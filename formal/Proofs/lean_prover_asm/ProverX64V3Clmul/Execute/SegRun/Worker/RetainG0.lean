@@ -31,7 +31,7 @@ theorem retCells_zero {T : Type} (c : Call T) (cc : Nat) (t0 : RawTable Nat Cell
   split <;> rfl
 
 section
-variable {T : Type} [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T}
+variable {T : Type} [GPowTable T] [SharedGPowTable T] [Host] {c : Call T}
 
 /-- **A loop's head after the first group's load**: the iterator at the first group, no bucket
 visited, the table `t0` in memory. -/

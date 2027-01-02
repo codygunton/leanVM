@@ -28,7 +28,7 @@ set_option Elab.async false
 def CopyWr (x : Ctx) (q : BitVec 64) : Prop := scratchRet x.m0 x.n q ∨ OutTile x x.t q
 
 /-- **What the copy out reads**, the buffer at `b`: what the lane loop reads, and what it writes. -/
-def CopyRd [Kraken.Labels] (x : Ctx) (b q : BitVec 64) : Prop := LaneRd x b q ∨ CopyWr x q
+def CopyRd [Host] (x : Ctx) (b q : BitVec 64) : Prop := LaneRd x b q ∨ CopyWr x q
 
 /-- **The step relation `C` has the copy out's bytes**, and RSP is `8` modulo `16` at the entry, as the calls need. -/
 structure CopyIn [Host] (C : X64.Conf) (x : Ctx) (b : BitVec 64) : Prop where

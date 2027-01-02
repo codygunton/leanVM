@@ -29,7 +29,7 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Pool
 
 /-- **The loop's fixed registers and frame words** at `st` on the view `d`, the loop's RSP `sp`: RBX and RBP the
 addresses of `syscall` and `__errno_location`, DF clear, the words at `sp + 16` and `sp + 56` `cura` and `q56`. -/
-def WRegs [Kraken.Labels] (sp cura q56 : BitVec 64) (st : MachineState) (d : DataMem) : Prop :=
+def WRegs [Host] (sp cura q56 : BitVec 64) (st : MachineState) (d : DataMem) : Prop :=
   reg st.data .rbx = (Kraken.label! "syscall").toBitVec ∧
     reg st.data .rbp = (Kraken.label! "__errno_location").toBitVec ∧ st.data.df = false ∧
     WordAt d (sp + 16#64) 8 cura.toNat ∧ WordAt d (sp + 56#64) 8 q56.toNat

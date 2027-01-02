@@ -22,7 +22,7 @@ public section
 /-! ## The way to the dispatch -/
 
 section
-variable [Kraken.Labels] {S : Nat} {σ : RtState} {X : Disp} {m0 : MachineData} {dz d : DataMem} {data : BitVec 64} {n : Nat}
+variable [Host] {S : Nat} {σ : RtState} {X : Disp} {m0 : MachineData} {dz d : DataMem} {data : BitVec 64} {n : Nat}
   {lines : Nat → BitVec 64 × Nat}
 
 /-- The publication leaves the workers' array alone. -/
@@ -68,7 +68,7 @@ theorem AtDisp.callSince (h : AtDisp i k rt S σ X lines r m0 σc linesc lo hi R
 
 omit [Host] in
 /-- The job's bytes are data memory. -/
-theorem _root_.ProverAsm.Runtime.FillInv.job_mapped [Kraken.Labels] {y : FillLayout} {d : DataMem} (h : FillInv y d) {q : BitVec 64}
+theorem _root_.ProverAsm.Runtime.FillInv.job_mapped [Host] {y : FillLayout} {d : DataMem} (h : FillInv y d) {q : BitVec 64}
     (hq : FillJ y q) : (d.get? q).isSome := by
   rcases hq with hq | (hq | hq) | ⟨w, hw, hq⟩ | hq
   · exact BarFix.mapped h.out_mapped hq

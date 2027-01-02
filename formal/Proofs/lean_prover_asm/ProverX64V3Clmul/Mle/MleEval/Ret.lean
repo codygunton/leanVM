@@ -26,7 +26,7 @@ open ProverX64V3Clmul.Mle.FillTab (DispParts mleDisp)
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp cell : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {table : List K} {point : List E} {m0 m' : MachineData}
 
 /-- **A region of the precondition is an area of the entry.** -/

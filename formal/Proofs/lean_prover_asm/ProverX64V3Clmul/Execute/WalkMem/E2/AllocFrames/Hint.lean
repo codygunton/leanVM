@@ -101,7 +101,7 @@ end
 /-! ## The symbolic values -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- The cell `fp + end` and its test. -/
 theorem cellF_eval {fp stop : Nat} (h56 : env.load 0 56 8 = BitVec.ofNat 64 fp)

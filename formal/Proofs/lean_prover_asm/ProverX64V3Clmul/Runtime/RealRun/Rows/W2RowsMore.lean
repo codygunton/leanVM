@@ -53,15 +53,15 @@ def RowsRegs.arg (g : RowsRegs) : BitVec 64 := g.rsp + 8#64
 def RowsRegs.stack (g : RowsRegs) (S : Nat) : BitVec 64 × Nat := (g.rsp - BitVec.ofNat 64 S, S + 8)
 
 /-- The dispatcher's `IN_TASK` byte. -/
-def inTaskB [Kraken.Labels] (s : Stop) : BitVec 64 := s.tbs 0 + addrOf inTaskDtpoffLabel
+def inTaskB [Host] (s : Stop) : BitVec 64 := s.tbs 0 + addrOf inTaskDtpoffLabel
 
 /-- What a dispatch reads or the pool's threads write: `DispatchReads` and `WorkerMem` (`Pool.lean`). -/
-def readsRanges [Kraken.Labels] (R : Rec) (s : Stop) : List (BitVec 64 × Nat) :=
+def readsRanges [Host] (R : Rec) (s : Stop) : List (BitVec 64 × Nat) :=
   poolRanges s ++ dispatchRanges s ++ [panicRange] ++ workerRanges R s
 
 /-- `RowsByte S σ T pool wp sc m q` for each byte `q` of `r`: mapped, not the runtime's, no GOT slot's, off the stack, in no scratch, none
 that a dispatch reads or the pool's threads write, not the result's. -/
-def rowsByteParts [Kraken.Labels] (R : Rec) (s : Stop) (S : Nat) (g : RowsRegs) (r : BitVec 64 × Nat) : List (String × Bool) :=
+def rowsByteParts [Host] (R : Rec) (s : Stop) (S : Nat) (g : RowsRegs) (r : BitVec 64 × Nat) : List (String × Bool) :=
   [ ("mapped", mappedAtB s r.1 r.2), ("not own", offOwnB R s r), ("no GOT slot", gotApartB r.1 r.2),
     ("off the stack", regionsApartB [r] [g.stack S]), ("in no scratch", regionsApartB [r] (s.scratches.regions s.threadCount)),
     ("none of DispatchReads/WorkerMem", regionsApartB [r] (readsRanges R s)), ("not the result", apartB r.1 r.2 g.rdi 24) ]
@@ -76,7 +76,7 @@ def rowsN (s : Stop) (g : RowsRegs) : Nat := wordVal s (g.rdx + 8#64) 8
 def rowsNtts (s : Stop) (g : RowsRegs) : Nat := wordVal s (g.rdx + 160#64) 8
 
 /-- **The clauses of `RowsMore`**, named, at the stop `s` for the registers `g` and `S` bytes of stack. -/
-def rowsMoreParts [Kraken.Labels] (R : Rec) (s : Stop) (S : Nat) (g : RowsRegs) : List (String × Bool) :=
+def rowsMoreParts [Host] (R : Rec) (s : Stop) (S : Nat) (g : RowsRegs) : List (String × Bool) :=
   let it := inTaskB s; let T := s.threadCount; let N := rowsN s g; let n := rowsNtts s g
   let sub := fun (pre : String) (ps : List (String × Bool)) ↦ ps.map fun (k, b) ↦ (s!"{pre}: {k}", b)
   [ ("dispatch.RodataSafe", rodataSafeB R s (vtableRegions (dispatchVtables rowsVtables) ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel])),
@@ -102,7 +102,7 @@ def rowsMoreParts [Kraken.Labels] (R : Rec) (s : Stop) (S : Nat) (g : RowsRegs) 
        (List.range 65).any fun e ↦ decide (N - deep ≤ e) && decide (len = n * 2 ^ e))) ]
 
 /-- The values that `rowsMoreParts` reads, for the ghosts column. -/
-def rowsMoreText [Kraken.Labels] (s : Stop) (g : RowsRegs) : String :=
+def rowsMoreText [Host] (s : Stop) (g : RowsRegs) : String :=
   s!"N {rowsN s g}, num_ntts {rowsNtts s g}, positions {g.nPos}, tag {wordVal s g.rdx 8}, deep_start {wordVal s (g.rdx + 32#64) 8}, words {wordVal s (g.rdx + 64#64) 8}, " ++
     s!"IN_TASK {(inTaskB s).toNat}, stack argument at {g.arg.toNat}, stackPtr {g.rcx.toNat}, msg.length {g.r8.toNat}, groupPtr {g.r9.toNat}"
 
@@ -132,7 +132,7 @@ def l0Ro [Kraken.Labels] : List (BitVec 64 × Nat) :=
 def l0Here (s : Stop) : RowsRegs := { l0Regs s with rsp := s.reg .rsp }
 
 /-- The clauses, named, at the group return `s`, `S` the text's `S` (the stack is `S + 8`). -/
-def l0NewParts [Kraken.Labels] (R : Rec) (s : Stop) (S : Nat) : List (String × Bool) :=
+def l0NewParts [Host] (R : Rec) (s : Stop) (S : Nat) : List (String × Bool) :=
   let g := l0Here s; let it := inTaskB s; let T := s.threadCount; let k := l0Pk s; let N := k.logN - 6 + k.ρ
   let ts := tableRegions runLayersTables; let rs := l0Rs s; let sp := l0StackPtr s
   let sub := fun (pre : String) (ps : List (String × Bool)) ↦ ps.map fun (x, b) ↦ (s!"{pre}: {x}", b)

@@ -211,6 +211,7 @@ theorem got_memcpy : gotAddr "memcpy" = 0x1500#64 := rfl
 
 /-- An entry state: the memory, RSP at `rsp`, and the argument registers. -/
 def entry (rdi rsi rdx rcx r8 r9 : UInt64) : MachineData where
+  fsBase := 0
   regs := { rsp := 0x70000008, rdi := rdi, rsi := rsi, rdx := rdx, rcx := rcx, r8 := r8, r9 := r9 }
   dmem := mem
 

@@ -109,7 +109,7 @@ theorem regions_hi {B : Cut} {rs X : List (Nat × Nat)} (hB : B.rs = rs ++ X) {m
   rw [Cut.regions_get, hB, List.getElem?_append_right (by omega), Nat.add_sub_cancel_left]
 
 /-- A word of the frame (region `4`, `fsz` bytes), loaded. -/
-theorem frame_load [Kraken.Labels] {fsz : Nat} {m0 : MachineData} {E : Env}
+theorem frame_load [Host] {fsz : Nat} {m0 : MachineData} {E : Env}
     (hR4 : E.regions[4]? = some (fBase fsz m0, fsz)) {o : Nat} {v : BitVec 64}
     (hw : wordOf E.mem0 (fBase fsz m0 + BitVec.ofNat 64 o) 8 = v.toNat) :
     (Sym.load 4 o 8).eval E = v := by

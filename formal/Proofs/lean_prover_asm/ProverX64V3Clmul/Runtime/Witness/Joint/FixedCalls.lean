@@ -13,7 +13,7 @@ On `ColdLib.host2` (`Joint/ExecuteOnce.lean`), with a pool of two threads, for t
 The outer premises of the two texts hold with them, so each clause gives its conclusion there (`OnceMeets.goes`, `WalkMeets.goes`).
 
 **What they do not show**: a run of the prover from its C entry that comes to these states. The start of the first execution is built too. The program has no witness and no hint, and the pool is set up,
-so the premise on a run with no pool (`SetupConditions`) asks nothing here.
+so the premise on a run with no pool (`SetupConditions`) asks nothing here; `NoPoolOnce.lean` has a state with no pool.
 -/
 
 namespace ProverX64V3Clmul.Runtime.Witness.Joint
@@ -36,7 +36,7 @@ variable [Host] {k ks ke km Sw kp cd S0 T : Nat} {σ : RtState} {x : ProverAsm.S
   {H : BitVec 64 → Prop} {m0 : MachineData} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit}
 
 /-- The premises at the call of `execute_once` that the run of `cpu::prove` reaches, for a program with no witness. -/
-private theorem onceMeets_of (P : CallPremises shimShape (wrt 1312) S0 Sw kp cd σ x program bl tb off H m0 Lw) (E : ExecPremises k ks ke km Sw σ x program bl tb off S0 H m0 m1 y es)
+private theorem onceMeets_of (P : CallPremises shimShape (wrt 1312) S0 Sw kp cd σ x program bl tb off H m0 Lw) (E : ExecPremises 1312 k ks ke km Sw σ x program bl tb off S0 H m0 m1 y es)
     (hmc : ∀ S, MemcpySpec (wrt 1312) S) (hsp : (rspOf m0).toNat = 0x40000008) (hi : HeapInv σ m0.dmem Cells1216.bump0) (hT : TopologyAt T m0.dmem) (h3 : program.decoded.witness = [])
     (h4 : program.decoded.mainFrame = 0) :
     ∃ (t : Nat → MachineState) (j : Nat) (c : ExecOnce.Call) (w : RunStart), Trace t ∧ (t 0).pc = Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel ∧ ¬ PoolUninit w.m0.dmem ∧ TopologyAt T (t j).data.dmem ∧
@@ -68,12 +68,12 @@ private theorem onceMeets_of (P : CallPremises shimShape (wrt 1312) S0 Sw kp cd 
       setups := fun hu ↦ absurd hu P.warm }⟩
 
 /-- The premises at the call of the walk, from the built state in that call of `execute_once`. -/
-private theorem walkMeets_built (P : CallPremises shimShape (wrt 1312) S0 Sw kp cd σ x program bl tb off H m0 Lw) (E : ExecPremises k ks ke km Sw σ x program bl tb off S0 H m0 m1 y es)
+private theorem walkMeets_built (P : CallPremises shimShape (wrt 1312) S0 Sw kp cd σ x program bl tb off H m0 Lw) (E : ExecPremises 1312 k ks ke km Sw σ x program bl tb off S0 H m0 m1 y es)
     (hmc : ∀ S, MemcpySpec (wrt 1312) S) (hsp : (rspOf m0).toNat = 0x40000008) (hi : HeapInv σ m0.dmem Cells1216.bump0) (hT : TopologyAt T m0.dmem)
     (f1 : program.decoded.prog.length = 1) (f2 : program.decoded.hints = []) (f3 : program.decoded.witness = []) (f4 : program.decoded.mainFrame = 0) :
     ∃ (t : Nat → MachineState) (j : Nat) (c : SegRun.Top.Ctx), Trace t ∧ (t 0).pc = Host.addrOf (k + 1216) ∧ WalkMeets ((wrt 1312).withBudget 1312) 1312 c c.x0 .never (t j) := by
   obtain ⟨t0, j0, -, -, -, hpre, hheap, hrsp, hT'⟩ := ready_of P E hmc hsp hi hT
-  obtain ⟨wb, t, j, r, tab, ht, h0, h⟩ := seg_call_built E.once E.seg E.walk E.start E.loaded E.made E.valid hpre hheap hrsp hT' f1 f2 f3 f4 false
+  obtain ⟨wb, t, j, r, tab, ht, h0, hb, h⟩ := seg_call_built E.once E.seg E.walk E.noLib E.thread E.start E.loaded E.made E.valid hpre hheap hrsp hT' f1 f2 f3 f4 false
   obtain ⟨-, -, pb, bl1, -, hpc, -, -, hP⟩ := h
   obtain ⟨R, hP⟩ : ∃ R, WalkMem.WalkMemPre (fixedKit R rowsHeld) _ _ _ _ _ _ _ _ _ _ _ := ⟨_, hP⟩
   let c : SegRun.Top.Ctx :=

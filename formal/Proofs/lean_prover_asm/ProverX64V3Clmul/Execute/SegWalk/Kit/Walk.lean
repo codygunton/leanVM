@@ -27,7 +27,7 @@ open ProverX64V3Clmul.Execute.SegWalk.Loop
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The worker's kit**, for the shared reads `reads` and the streams' entries' predicate `E`. -/
 noncomputable def workerKit (reads : BitVec 64 → Prop)

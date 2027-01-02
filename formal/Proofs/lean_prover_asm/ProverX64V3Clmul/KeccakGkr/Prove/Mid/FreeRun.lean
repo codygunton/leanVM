@@ -20,7 +20,7 @@ open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)
 
 public section
 
-variable [Kraken.Labels] {c : Call} {lines : Nat → BitVec 64 × Nat}
+variable [Host] {c : Call} {lines : Nat → BitVec 64 × Nat}
   {bl : List Region} {sp' : Sponge} {σc : RtState} {d d' : MachineData}
 
 /-- **`free` of one of the run's blocks** `b`, called from `d` (RSP `2000` below the entry's): the

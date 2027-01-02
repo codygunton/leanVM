@@ -68,7 +68,7 @@ theorem colTwin_length (i : Nat) : (colTwin i).length = 4 := by
   unfold colTwin stepTwin v4
   split_ifs <;> simp [mkLanes]
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- A 32-byte load of bytes `f` in memory. -/
 theorem vecOk_ldL {r off : Nat} {f : Nat → UInt8}
@@ -134,7 +134,7 @@ theorem colOk_spec {blk : List Directive} {h colsOff : Nat} {nibR : Reg64} {lim 
     · exact absurd (Reg64.eq_of_beq h) h2
     · exact h
 
-theorem cntCond_eval [Kraken.Labels] (env : Env) (h lim : Nat) :
+theorem cntCond_eval [Host] (env : Env) (h lim : Nat) :
     (cntCond h lim).eval env = !(decide ((if h = 0 then 64#64 + env.regs .rcx
       else 1536#64 + env.regs .rax) = BitVec.ofNat 64 lim)) := by
   unfold cntCond

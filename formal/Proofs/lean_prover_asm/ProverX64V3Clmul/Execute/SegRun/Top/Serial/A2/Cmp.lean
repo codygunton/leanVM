@@ -89,7 +89,7 @@ theorem dc_walk (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + walkFrame)) (hN : 
 
 omit [Host] in
 /-- EAX's test. -/
-theorem eax_cond [Kraken.Labels] {E : Env} {c : Bool}
+theorem eax_cond [Host] {E : Env} {c : Bool}
     (h : (SBool.not (.cmp .eq .W32 (.bin .and .W32 (.var 252) (.var 252)) (.lit 0))).eval E = c) :
     (E.vars 252).setWidth 32 = (0 : BitVec 32) ↔ c = false := by
   have e : (SBool.not (.cmp .eq .W32 (.bin .and .W32 (.var 252) (.var 252)) (.lit 0))).eval E =

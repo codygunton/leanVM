@@ -31,7 +31,7 @@ open ProverX64V3Clmul.Shim (CallerObjs WitnessIn)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The call of `execute_once`** from `m` at the runtime that owns the shared memory, its callees with `S` bytes of
 stack. -/
@@ -81,7 +81,7 @@ theorem noWrap_of_live {σ : RtState} {d : DataMem} (hl : LiveApart σ d) {a : B
   omega
 
 section
-variable [Kraken.Labels] {V : ExecVocab} {Z : BitVec 64 → Prop} {σ0 σ : RtState} {m0 m : MachineData} {PR : ProgramRepr}
+variable [Host] {V : ExecVocab} {Z : BitVec 64 → Prop} {σ0 σ : RtState} {m0 m : MachineData} {PR : ProgramRepr}
   {rt : Runtime} {S : Nat} {H : BitVec 64 → Prop} {x : Input} {program : ProverAsm.Model.Shim.Program}
   {bl : List HeapBlock} {seg : Bool}
 
@@ -152,7 +152,7 @@ theorem reads_off : ReadsOff (onceCall V rt S σ H program m) fun q ↦ InRange 
     · obtain ⟨b, hb, i, hi, rfl⟩ := blk q hq
       exact (h.blOff b hb i hi).2 _ (List.mem_append_left _ hvec) hx
 
-omit h [Kraken.Labels] in
+omit h [Host] in
 /-- An empty witness's slice, or one with entries: element `i` in any memory with the witness's blocks. -/
 theorem elem_at {d : DataMem} {ws : List (String × List (List LeanVM.Parameters.E))} {w : BitVec 64}
     (hs : ProverAsm.Statement.SliceAt 48 8 PR.witnessElem d w.toNat ws) {i : Nat} (hi : i < ws.length) :

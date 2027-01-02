@@ -65,7 +65,7 @@ of 192 bytes per level. -/
 def cloneStack (Sr h : Nat) : Nat := Sr + 192 * (h + 1)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `clone_subtree(node, height)`'s entry, with the runtime at `σ` and `S` bytes of stack: RSI the
 subtree `n` at height `h` (RDX), its parent `par` (which the code does not read), its entries'
@@ -97,7 +97,7 @@ def ClonePost (rt : Runtime) (S : Nat) (σ : RtState) (h : Nat) (n : Node) (m m'
 
 /-- **`clone_subtree`'s contract**, the runtime's callees needing `Sr` bytes of stack: a failed
 allocation ends at a stop entry. -/
-def CloneSubtreeSpec [Host] (rt : Runtime) (Sr : Nat) : Prop :=
+def CloneSubtreeSpec (rt : Runtime) (Sr : Nat) : Prop :=
   ∀ S σ h par n, cloneStack Sr h ≤ S →
     SpecOrStop (Kraken.label! cloneSubtreeLabel) (ClonePre rt S σ h par n) (ClonePost rt S σ h n)
 

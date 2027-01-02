@@ -141,7 +141,7 @@ theorem FillCtxAt.today {kind : TableKind} {a : FillArgs} (h : FillCtxAt d b kin
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S T off : Nat} {σ σ' : RtState} {p wp cell tb : BitVec 64} {sc : Scratches} {m m' : MachineData} {d : DataMem} {I : Image} {M : BitVec 64 → Prop}
+variable [Host] {rt : Runtime} {S T off : Nat} {σ σ' : RtState} {p wp cell tb : BitVec 64} {sc : Scratches} {m m' : MachineData} {d : DataMem} {I : Image} {M : BitVec 64 → Prop}
   {line : BitVec 64 × Nat} {hold rs : List (BitVec 64 × Nat)}
 
 theorem BuildPre.today {loc : BuildLoc} {a : BuildArgs} (h : BuildPre rt S σ T p wp cell tb sc loc a m) : ProverAsm.Contract.Layout.BuildPre rt S σ T p wp cell tb sc loc a m := by
@@ -149,8 +149,9 @@ theorem BuildPre.today {loc : BuildLoc} {a : BuildArgs} (h : BuildPre rt S σ T 
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10.today, fun d hd ↦ (h11 d hd).today, h12⟩
 
 theorem TableFillPre.today {kind : TableKind} {a : FillArgs} (h : TableFillPre rt S σ T p wp cell tb sc kind a m) : ProverAsm.Contract.Layout.TableFillPre rt S σ T p wp cell tb sc kind a m := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15⟩ := h
-  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12.today, h13, fun d hd ↦ ⟨(h14 d hd).1.today, (h14 d hd).2⟩, h15⟩
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩ := h
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12.today, h13, fun d hd ↦ ⟨(h14 d hd).1.today, (h14 d hd).2⟩, h15,
+    ⟨fun r hr ↦ h16.1 r ((List.filter_sublist.append_right _).subset hr), h16.2.sublist (List.filter_sublist.append_right _)⟩, h17⟩
 
 theorem FillInv.today {kind : TableKind} {y : FillEnv} {a : FillArgs} {bl : List (BitVec 64 × Nat)} (h : FillInv kind y a bl d) : ProverAsm.Contract.Layout.FillInv kind y a bl d :=
   let ⟨h1, h2, h3, h4⟩ := h
@@ -404,9 +405,9 @@ theorem not_p05 (h1 : BodiesPlaced (RuntimeBodies ++ FillBodies)) (h2 : RuntimeC
     (hD : FillClaimIn rt Sd kind) (ht : sc.tbs 0 = tb) (ho : sc.off = off) (hpre : TableFillPre rt Sf σ T p wp cell tb sc kind a m) (hP : PoolPlacement σ T p wp cell sc m.dmem)
     (hi : i < a.windows.length) (hh : a.windows[i].2 = a.height) (hj : j < (((kind.fill (a.ctx kind) a.out).getD i #[]).toList.flatMap K.toBytes).length)
     (he : ProverAsm.Statement.Commit.off a.windows[i].1 j = tb + addrOf inTaskDtpoffLabel) (hne : (((kind.fill (a.ctx kind) a.out).getD i #[]).toList.flatMap K.toBytes)[j] ≠ 0)
-    {t : Nat → MachineState} (hr : ProverX64V3Clmul.DispKit.Trace t) (h0 : t 0 = ⟨m, Kraken.label! v.fill⟩) (hs : ∀ n, ¬ AtStop (t n)) : ¬ P05 rt S Sw tb cell off := fun h ↦ by
+    {t : Nat → MachineState} (hr : ProverX64V3Clmul.DispKit.Trace t) (hbase : (t 0).data.fsBase = Host.tp) (h0 : t 0 = ⟨m, Kraken.label! v.fill⟩) (hs : ∀ n, ¬ AtStop (t n)) : ¬ P05 rt S Sw tb cell off := fun h ↦ by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, h, -⟩ := h hS hcell hoff h2
-  obtain ⟨n, -, hn⟩ := (h Sf Sd h1 h2 h3 h4 h5 h6 h7 v kind hk hD σ T p wp sc a ht ho m ⟨hpre, hP⟩).along_trace hr h0
+  obtain ⟨n, -, hn⟩ := (h Sf Sd h1 h2 h3 h4 h5 h6 h7 v kind hk hD σ T p wp sc a ht ho m ⟨hpre, hP⟩).along_trace hr hbase h0
   exact hn.elim (fun ⟨_, _, _, _, _, _, hit, _, _, hw⟩ ↦ hne (ProverX64V3Clmul.Shim.PoolEntry.inTask_column (hw i hi hh) hj he hit)) (hs n)
 
 end

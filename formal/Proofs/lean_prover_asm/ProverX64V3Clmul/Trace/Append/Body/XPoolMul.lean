@@ -35,7 +35,7 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Cl
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
+variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 
 /-- **A fixed byte or a byte of a block of the `RowSet` or the parts is off the pool**: none of the pool's memory, not what the
 pool's threads may write at any time, in no line of a worker at the entry. -/

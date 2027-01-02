@@ -103,7 +103,7 @@ theorem _root_.ProverAsm.Statement.TranscriptTier.Moved.apart {old new : List Re
 
 /-- **A byte off `TABLE`'s memory stays off it** across a call that may build the table: a byte
 the runtime did not own, mapped, is in no block the call handed out. -/
-theorem tableMem_step [Kraken.Labels] {tb tb' : Option GPowHdr} (hstep : TableStep tb tb')
+theorem tableMem_step [Host] {tb tb' : Option GPowHdr} (hstep : TableStep tb tb')
     (hhand : HandedAll n σ σ' m m' (tableNew tb tb')) {p : BitVec 64} (hown : ¬ σ.own p)
     (hmap : (m.dmem.get? p).isSome) (hold : ¬ TableMem tb p) : ¬ TableMem tb' p := by
   rintro (h | ⟨g, hg, b, hbm, hbin⟩)
@@ -124,7 +124,7 @@ theorem tableMem_step [Kraken.Labels] {tb tb' : Option GPowHdr} (hstep : TableSt
 
 /-- **`TABLE` and its blocks after a call that may build them**, apart from a region of bytes the
 runtime did not own and mapped, which was apart from them before. -/
-theorem offTable_step [Kraken.Labels] {tb tb' : Option GPowHdr} {d' : DataMem}
+theorem offTable_step [Host] {tb tb' : Option GPowHdr} {d' : DataMem}
     (hstep : TableStep tb tb') (hhand : HandedAll n σ σ' m m' (tableNew tb tb'))
     (htab : DlogTableAt σ' d' tb') {a : BitVec 64} {k : Nat} (ha : NoWrap a k) (hk : 0 < k)
     (hok : ∀ p, InRange a k p → ¬ σ.own p ∧ (m.dmem.get? p).isSome) (hold : OffTable tb [(a, k)]) :
@@ -152,10 +152,10 @@ end
 /-! ## The `Mem`'s regions but the table -/
 
 section
-variable [Kraken.Labels] {σ : RtState} {d : DataMem} {ma : BitVec 64} {hm : MemHdrs}
+variable [Host] {σ : RtState} {d : DataMem} {ma : BitVec 64} {hm : MemHdrs}
   {x : Mem GPow} {tb : Option GPowHdr}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mem_blocks_base {r : Region} (hr : r ∈ hm.base x) : r ∈ hm.blocks x :=
   List.mem_append_left _ hr
 

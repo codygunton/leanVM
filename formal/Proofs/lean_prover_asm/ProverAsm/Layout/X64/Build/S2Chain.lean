@@ -11,7 +11,7 @@ From `c578` to `c829`: the output words' `Vec` buffer not null (`c580`), the `36
 input words' `Vec` buffer (`c622`, `c625`) and the `27` input blocks (`cU j`), each `malloc`'s result null (a stop
 at `handle_error`) or a block handed out along the fragment apart from those before it (`Blks`).
 
-- `edgeStep`, `mallocStep`: a walk whose leaves are stops and one edge, or stops and one call of `malloc`;
+- `edgeStepC`, `mallocStepC`: a walk whose leaves are stops and one edge, or stops and one call of `malloc`;
 - `fresh2S2`: a cut's new `Vec` buffer is `Fresh2`;
 - the steps `c578_step` to `cU26_step`, and `c574_run`, from `c574` to `c829`.
 -/
@@ -41,12 +41,12 @@ def XL (σs : RtState) (m0 : MachineData) (a : BuildArgs) (k : Nat)
   XQ g ∧ StepsG a g ∧ Blks σs m0 (gbOf g) (LO a g k) σ d
 
 /-- **At `cR k`**: `XL`'s, block `k`'s `malloc` returned. -/
-def XR (σs : RtState) (m0 : MachineData) (a : BuildArgs) (k : Nat)
+def XR [Host] (σs : RtState) (m0 : MachineData) (a : BuildArgs) (k : Nat)
     (g : Nat → BitVec 64) (σ : RtState) (d : MachineData) : Prop :=
   XL σs m0 a k g σ d ∧ NewB σs m0 (gbOf g) (g (101 + k), 8 * stepsOf a) (LO a g k) σ d ∧ LiveApart σ d.dmem
 
 /-- **At `c622`**: every output block, the input words' `Vec` buffer's `malloc` returned. -/
-def X622 (σs : RtState) (m0 : MachineData) (a : BuildArgs)
+def X622 [Host] (σs : RtState) (m0 : MachineData) (a : BuildArgs)
     (g : Nat → BitVec 64) (σ : RtState) (d : MachineData) : Prop :=
   XL σs m0 a 36 g σ d ∧ NewB σs m0 (gbOf g) (g 99, 648) (LO a g 36) σ d ∧ LiveApart σ d.dmem
 
@@ -60,7 +60,7 @@ def X625 (σs : RtState) (m0 : MachineData) (a : BuildArgs)
   XQ g ∧ StepsG a g ∧ Blks σs m0 (gbOf g) (LU a g 0) σ d
 
 /-- **At `cU j`**: the blocks so far, input block `j`'s `malloc` returned. -/
-def XU (σs : RtState) (m0 : MachineData) (a : BuildArgs) (j : Nat)
+def XU [Host] (σs : RtState) (m0 : MachineData) (a : BuildArgs) (j : Nat)
     (g : Nat → BitVec 64) (σ : RtState) (d : MachineData) : Prop :=
   XQ g ∧ StepsG a g ∧ Blks σs m0 (gbOf g) (LU a g j) σ d ∧
     NewB σs m0 (gbOf g) (g (137 + j), 8 * stepsOf a) (LU a g j) σ d ∧ LiveApart σ d.dmem
@@ -106,11 +106,10 @@ end
 section
 variable [Host] {k : Nat} {rt₀ rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
-  {Stp : MachineState → Prop} [StopOk Stp a]
+  {Stp : MachineState → Prop}
 
-omit [StopOk Stp a] in
 /-- **A walk of stops and one edge** to `B`, its leaves `leafA`'s: a failed allocation comes with the null check
-`nul` taken (`NullG`). -/
+`nul` taken (`NullG`), which has a cause (`hnull`). -/
 theorem edgeStepC [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {A B : Cut2}
@@ -120,7 +119,7 @@ theorem edgeStepC [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code k
     {nul : Option Nat} {rf : List (SBool × Bool) → Bool} {chk : List (Nat × Sym) → List (SBool × Bool) → SState → Bool}
     (hf : walkA A (leafP nul rf (.at B.i) B [] chk) = true) (hBi : stopSites.contains B.i = false)
     {X X' : (Nat → BitVec 64) → RtState → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 A X g st)
+    (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 A X g st) (hnull : NullG nul g → Host.refuses)
     (hrf : ∀ cs, rf cs = true → CondsOk (A.envAt k g st.data) cs → StopFacts a → False)
     (hb : ∀ σ, X g σ st.data → VecBlks σs m0 o i g σ st.data)
     (hfr : ∀ (lf : Leaf) (st1 : MachineState) σ, chk (σOfX [] B lf.S) lf.conds lf.S = true →
@@ -140,7 +139,7 @@ theorem edgeStepC [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code k
   refine walkS2 hp hA hw hf (fun lf hl hf st1 hh => ?_) hi
   rcases leafA_cases hf with hst | ⟨hstop, hchk⟩
   · exact (stop_leafAC (a := a) hp hA (by rw [hAr]; exact rsS2_0 _ _) hl (F := NullG nul g)
-      (hst.imp_left fun h => ⟨h.1, nullIs_g (env := A.envAt k g st.data) hh.2.1 h.2⟩) hrf hh).mono
+      (hst.imp_left fun h => ⟨h.1, nullIs_g (env := A.envAt k g st.data) hh.2.1 h.2⟩) hrf hnull hh).mono
       fun _ h => .inr h
   obtain ⟨hm, hc, hpc⟩ := hh
   rcases leafOkS_cases hl with ⟨i, hs, hi, -⟩ | ⟨i, B', hs, hi, hB', hok, hcov⟩ | ⟨B', hs, -, -, -⟩
@@ -161,38 +160,9 @@ theorem edgeStepC [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code k
   · rw [hstop] at hs
     cases hs
 
-/-- **A walk of stops and one edge** to `B`, its leaves `leafA`'s. -/
-theorem edgeStep (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
-    (hS8 : 8 ≤ S) {A B : Cut2}
-    {tgt : Nat → Option Cut2} {res : Nat} {o i o' i' : Bool} (hAr : A.rs = rsS2 o i) (hAd : A.dirty = dirtyS2 o i)
-    (hAa : A.aliases = aliasD) (hBr : B.rs = rsS2 o' i') (hBb : B.bounds = boundsD) (hBa : B.aliases = aliasD)
-    (hw : walkOkS A tgt res = true) (htgt : tgt B.i = some B)
-    {nul : Option Nat} {rf : List (SBool × Bool) → Bool} {chk : List (Nat × Sym) → List (SBool × Bool) → SState → Bool}
-    (hf : walkA A (leafP nul rf (.at B.i) B [] chk) = true) (hBi : stopSites.contains B.i = false)
-    {X X' : (Nat → BitVec 64) → RtState → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 A X g st)
-    (hrf : ∀ cs, rf cs = true → CondsOk (A.envAt k g st.data) cs → StopFacts a → False)
-    (hb : ∀ σ, X g σ st.data → VecBlks σs m0 o i g σ st.data)
-    (hfr : ∀ (lf : Leaf) (st1 : MachineState) σ, chk (σOfX [] B lf.S) lf.conds lf.S = true →
-      CondsOk (A.envAt k g st.data) lf.conds → PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel)
-          m0 σ st1.data → X g σ st.data →
-      KeepsB σs m0 σ σ st.data st1.data → Kept st.data.dmem st1.data.dmem →
-      Fresh2 m0 st1.data (OutA (tb + addrOf inTaskDtpoffLabel) m0) B
-        (gOf (σOfX [] B lf.S) (A.envAt k g st.data)) (pOf A B))
-    (hX : ∀ (lf : Leaf) (st1 : MachineState) σ, chk (σOfX [] B lf.S) lf.conds lf.S = true →
-      CondsOk (A.envAt k g st.data) lf.conds → PastAt cold rt S σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel)
-          m0 σ st1.data → X g σ st.data →
-      KeepsB σs m0 σ σ st.data st1.data → Kept st.data.dmem st1.data.dmem →
-      X' (gOf (σOfX [] B lf.S) (A.envAt k g st.data)) σ st1.data)
-    (hi : A.i ∉ (fenceS2).B := by first | decide +kernel | exact of_decide_eq_true rfl) :
-    Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 B X' g st2) ∨ Stp st2) st :=
-  (edgeStepC hp h hS8 hAr hAd hAa hBr hBb hBa hw htgt hf hBi hA hrf hb hfr hX hi).mono fun s h =>
-    h.imp_right fun h => h.elim id fun h => StopOk.fail (a := a) s h.1
-
-omit [StopOk Stp a] in
 /-- **A walk of stops and one call of `malloc`** of `n > 0` bytes, returning at `B` with the call kept (`WithCall`),
-its leaves `leafA`'s: a failed allocation comes with the null check `nul` taken (`NullG`). -/
+its leaves `leafA`'s: a failed allocation comes with the null check `nul` taken (`NullG`), which has a cause
+(`hnull`); the call's null answer has one too. -/
 theorem mallocStepC [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) {A B : Cut2}
@@ -205,7 +175,7 @@ theorem mallocStepC [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code
     (hf : walkA A (leafP nul rf (.call "malloc" A.ret) B [res] chk) = true)
     (hchk : ∀ σ cs S, chk σ cs S = true → σ = [] ∧ mallocA rdi S = true)
     {X X' : (Nat → BitVec 64) → RtState → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 A X g st)
+    (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 A X g st) (hnull : NullG nul g → Host.refuses)
     (hrf : ∀ cs, rf cs = true → CondsOk (A.envAt k g st.data) cs → StopFacts a → False)
     (hb : ∀ σ, X g σ st.data → VecBlks σs m0 o i g σ st.data)
     {n : Nat} (hn : (rdi.eval (A.envAt k g st.data)).toNat = n) (hn0 : 0 < n)
@@ -214,7 +184,7 @@ theorem mallocStepC [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code
           wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ' st2.data →
       KeepsB σs m0 σ σ' st.data st2.data →
       LiveApart σ' st2.data.dmem → (∀ y ∈ σ.live, y ∈ σ'.live) →
-      (reg st2.data .rax = 0 ∨
+      ((reg st2.data .rax = 0 ∧ Host.refuses) ∨
         (Blk σs m0 (gbOf g) (reg st2.data .rax, n) σ' st2.data ∧ (reg st2.data .rax, n) ∉ σ.live)) →
       X' (gC [] [(.rax, res)] [] (A.envAt k g st.data) st2.data) σ' st2.data)
     (hi : A.i ∉ (fenceS2).B := by first | decide +kernel | exact of_decide_eq_true rfl) :
@@ -225,7 +195,7 @@ theorem mallocStepC [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code
   refine walkS2 hp hA hw hf (fun lf hl hf st1 hh => ?_) hi
   rcases leafA_cases hf with hst | ⟨hstop, hch⟩
   · exact (stop_leafAC (a := a) hp hA (by rw [hAr]; exact rsS2_0 _ _) hl (F := NullG nul g)
-      (hst.imp_left fun h => ⟨h.1, nullIs_g (env := A.envAt k g st.data) hh.2.1 h.2⟩) hrf hh).mono
+      (hst.imp_left fun h => ⟨h.1, nullIs_g (env := A.envAt k g st.data) hh.2.1 h.2⟩) hrf hnull hh).mono
       fun _ h => .inr h
   obtain ⟨hm, hc, hpc⟩ := hh
   rcases leafOkS_cases hl with ⟨i, hs, -⟩ | ⟨i, B', hs, -⟩ | ⟨B', hs, hB', hok, hcov⟩
@@ -249,37 +219,6 @@ theorem mallocStepC [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code
     rw [hσ]
     exact ⟨hX lf hch hc σ σ' st2 hx hR' hkb hla hkl hnew,
       by rw [gC_nil, ite_eq_left_of_eq_true _ _ (eq_true rfl)], CallRec.of_run hstp hcall.1 hcall.2 hruns hr8⟩
-
-/-- **A walk of stops and one call of `malloc`** of `n > 0` bytes, returning at `B`, its leaves `leafA`'s. -/
-theorem mallocStep (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
-    (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) {A B : Cut2}
-    {tgt : Nat → Option Cut2} {res : Nat} {o i o' i' : Bool} (hAr : A.rs = rsS2 o i) (hAd : A.dirty = dirtyS2 o i)
-    (hAl : A.labels = labs1) (hAa : A.aliases = aliasD) (hBr : B.rs = rsS2 o' i') (hBb : B.bounds = boundsD)
-    (hBa : B.aliases = aliasD) (hBi : B.i = A.ret) (hlen : B.rs.length ≤ A.rs.length) (hres : 93 ≤ res)
-    (hw : walkOkS A tgt res = true) (htgt : tgt A.ret = some B)
-    {nul : Option Nat} {rf : List (SBool × Bool) → Bool}
-    {chk : List (Nat × Sym) → List (SBool × Bool) → SState → Bool} {rdi : Sym}
-    (hf : walkA A (leafP nul rf (.call "malloc" A.ret) B [res] chk) = true)
-    (hchk : ∀ σ cs S, chk σ cs S = true → σ = [] ∧ mallocA rdi S = true)
-    {X X' : (Nat → BitVec 64) → RtState → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 A X g st)
-    (hrf : ∀ cs, rf cs = true → CondsOk (A.envAt k g st.data) cs → StopFacts a → False)
-    (hb : ∀ σ, X g σ st.data → VecBlks σs m0 o i g σ st.data)
-    {n : Nat} (hn : (rdi.eval (A.envAt k g st.data)).toNat = n) (hn0 : 0 < n)
-    (hX : ∀ (lf : Leaf), chk (σOfX [res] B lf.S) lf.conds lf.S = true →
-      CondsOk (A.envAt k g st.data) lf.conds → ∀ σ σ' (st2 : MachineState), X g σ st.data → PastAt cold rt S σs T pool
-          wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ' st2.data →
-      KeepsB σs m0 σ σ' st.data st2.data →
-      LiveApart σ' st2.data.dmem → (∀ y ∈ σ.live, y ∈ σ'.live) →
-      (reg st2.data .rax = 0 ∨
-        (Blk σs m0 (gbOf g) (reg st2.data .rax, n) σ' st2.data ∧ (reg st2.data .rax, n) ∉ σ.live)) →
-      X' (gC [] [(.rax, res)] [] (A.envAt k g st.data) st2.data) σ' st2.data)
-    (hi : A.i ∉ (fenceS2).B := by first | decide +kernel | exact of_decide_eq_true rfl) :
-    Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 B X' g st2) ∨ Stp st2) st :=
-  (mallocStepC hp h hSr hmal hAr hAd hAl hAa hBr hBb hBa hBi hlen hres hw htgt hf hchk hA hrf hb hn hn0 hX hi).mono
-    fun s h => h.elim (fun ⟨g, hA⟩ => .inl ⟨g, { hA with p := hA.p.imp fun _ h => h.1 }⟩)
-      fun h => .inr (h.elim id fun h => StopOk.fail (a := a) s h.1)
 
 end
 
@@ -334,7 +273,7 @@ end
 /-! ## The steps -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- `σOfX`'s ghosts kept: `gOf` is the source's. -/
 theorem gOf_eq_of_id {σ : List (Nat × Sym)} (h : σId σ = true) : gOf σ env = env.vars :=
@@ -391,7 +330,8 @@ theorem c574_stepC [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code 
   refine failNone (mallocStepC (A := c574) (B := c578) (chk := fun σ _ S => σ.isEmpty && mallocA (.lit 864) S)
       (rdi := .lit 864) hp h hSr hmal (o := false) (i := false) (o' := false) (i' := false) rfl rfl rfl
     rfl rfl rfl rfl rfl (by decide) (by decide) w574_ok rfl gx574
-    (fun _ _ _ h => by simpa only [Bool.and_eq_true, List.isEmpty_iff] using h) hA (fun _ h => Bool.noConfusion h)
+    (fun _ _ _ h => by simpa only [Bool.and_eq_true, List.isEmpty_iff] using h) hA (fun h => False.elim h)
+    (fun _ h => Bool.noConfusion h)
     (fun _ _ => ⟨fun h => absurd h (by decide), fun h => absurd h (by decide)⟩) (n := 864) rfl (by decide) ?_)
   intro lf _ _ σ σ' st2 ⟨hq, hb⟩ hR' hkb hla hkl hnew
   have he : ∀ j < 96, gC [] [(.rax, 98)] [] (c574.envAt k g st.data) st2.data j = g j := fun j hj => by
@@ -424,17 +364,17 @@ theorem c578_stepF [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code 
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 c580 (X580 σs m0) g st2) ∨ Stp st2 ∨
         (FailStop st2 ∧ NullG (some 98) g)) st := by
-  obtain ⟨⟨hB, -, -, h87⟩, -⟩ := id hA.p
+  obtain ⟨⟨hB, -, -, h87⟩, -, _, -, -, hx0⟩ := id hA.p
   refine edgeStepC (A := c578) (B := c580) hp h hS8 (o := false) (i := false) (o' := true)
       (i' := false) rfl rfl rfl rfl rfl rfl
-    w578_ok rfl gx578 rfl hA (fun _ h => Bool.noConfusion h)
+    w578_ok rfl gx578 rfl hA (fun h0 => hx0.2.2.1.cause hx0.2.2.2 h0) (fun _ h => Bool.noConfusion h)
         (fun _ _ => ⟨fun h => absurd h (by decide), fun h => absurd h (by decide)⟩) ?_ ?_
   · intro lf st1 σ hchk hc hr1 ⟨hq, hbs, hn, hla⟩ hkb hk
     simp only [Bool.and_eq_true] at hchk
     rw [gOf_eq_of_id hchk.1]
     have h98 := null_ne hc hchk.2
     have hn1 := hn.keep hkb (fun _ h => h)
-    have hb98 : Blk σs m0 (gbOf g) (g 98, 864) σ st1.data := hn1.resolve_left h98 |>.1
+    have hb98 : Blk σs m0 (gbOf g) (g 98, 864) σ st1.data := (hn1.resolve_left fun h => h98 h.1).1
     exact fresh2S2 h hS8 hA rfl rfl ⟨hB.2.1, hB.2.2.1, hB.2.2.2.1⟩ h87 (fun _ _ => rfl) rfl rfl (by decide) rfl
       hb98 (LiveApart.keep hla hk) fun r2 _ _ h1 h2 hb2 => by
         rw [Cut.regions_get, List.getElem?_eq_none (by
@@ -470,7 +410,8 @@ theorem c580_step [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code k
   have hs64 : stepsLog a < 64 := h.shape.2.2.left
   refine failNone (g := g) <| edgeStepC (A := c580) (B := cL 0) hp h hS8 (o := true) (i := false) (o' := true)
       (i' := false) rfl rfl rfl rfl rfl rfl
-    w580_ok rfl gx580 rfl hA (fun _ h hc hf => cond580_ge hf.heightLt h49 (allOf_mem hc (List.contains_iff_mem.mp h)))
+    w580_ok rfl gx580 rfl hA (fun h => False.elim h)
+    (fun _ h hc hf => cond580_ge hf.heightLt h49 (allOf_mem hc (List.contains_iff_mem.mp h)))
     (fun _ hx => ⟨fun _ => hx.2.1 _ (by simp [L1]) (by simp),
       fun h => absurd h (by decide)⟩) (fun _ _ _ _ _ _ _ _ _ => fresh2_none (by decide)) ?_
   intro lf st1 σ hchk hc hr1 ⟨hq, hbs⟩ hkb hk
@@ -498,7 +439,7 @@ theorem blk_lt {s : Nat} (hs : s < 61) : 8 * 2 ^ s < 2 ^ 64 := by
 
 omit [Host] in
 /-- `steps`' ghost 97, as `malloc`'s size. -/
-theorem g97_toNat [Kraken.Labels] {g : Nat → BitVec 64} (hs : StepsG a g) : (g 97).toNat = 8 * stepsOf a := by
+theorem g97_toNat [Host] {g : Nat → BitVec 64} (hs : StepsG a g) : (g 97).toNat = 8 * stepsOf a := by
   rw [hs.2.2.1, BitVec.toNat_ofNat, stepsOf_eq]
   exact Nat.mod_eq_of_lt (blk_lt hs.2.2.2.1)
 
@@ -507,12 +448,12 @@ theorem stepsOf_pos : 0 < 8 * stepsOf a := Nat.mul_pos (by decide) (Nat.two_pow_
 
 omit [Host] in
 /-- A call's ghosts with none from its leaf: but the result's, the source's. -/
-theorem gC_ne [Kraken.Labels] {env : Env} {res : Nat} {d2 : MachineData} {j : Nat} (hj : j ≠ res) :
+theorem gC_ne [Host] {env : Env} {res : Nat} {d2 : MachineData} {j : Nat} (hj : j ≠ res) :
     gC [] [(.rax, res)] [] env d2 j = env.vars j := by
   rw [gC_nil, ite_eq_right_of_eq_false _ _ (eq_false hj)]
 
 omit [Host] in
-theorem gC_res [Kraken.Labels] {env : Env} {res : Nat} {d2 : MachineData} :
+theorem gC_res [Host] {env : Env} {res : Nat} {d2 : MachineData} :
     gC [] [(.rax, res)] [] env d2 res = reg d2 .rax := by
   rw [gC_nil, ite_eq_left_of_eq_true _ _ (eq_true rfl)]
 
@@ -531,7 +472,8 @@ theorem cL_stepC [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
       (chk := fun σ _ S => σ.isEmpty && mallocA (.var 97) S)
       (rdi := .var 97) hp h hSr hmal (o := true) (i := false) (o' := true) (i' := false) rfl rfl rfl
     rfl rfl rfl rfl rfl (Nat.le_refl _) (by omega) (wL_ok ⟨j, hj⟩) rfl (gxL j hj)
-    (fun _ _ _ h => by simpa only [Bool.and_eq_true, List.isEmpty_iff] using h) hA (fun _ h => Bool.noConfusion h)
+    (fun _ _ _ h => by simpa only [Bool.and_eq_true, List.isEmpty_iff] using h) hA (fun h => False.elim h)
+    (fun _ h => Bool.noConfusion h)
     (fun _ hx => ⟨fun _ => hx.2.2.1 _ (by simp [LO, L1]) (by simp), fun h => absurd h (by decide)⟩)
     (n := 8 * stepsOf a) (g97_toNat hx0.2.1) stepsOf_pos ?_
   intro lf _ _ σ σ' st2 ⟨hq, hst, hbs⟩ hR' hkb hla hkl hnew
@@ -564,10 +506,12 @@ theorem cR_stepF [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 (cL (j + 1)) (XL σs m0 a (j + 1)) g st2) ∨ Stp st2 ∨
         (FailStop st2 ∧ NullG (some (101 + j)) g)) st := by
+  obtain ⟨-, -, _, -, -, hx0⟩ := id hA.p
   refine edgeStepC (hi := show (610 : Nat) ∉ fenceS2.B by decide +kernel) (A := cR j) (B := cL (j + 1)) (rf := noPanic)
     (chk := fun σ c _ => σId σ && c.contains (nullC (101 + j), false)) hp h hS8 (o := true) (i := false) (o' := true)
       (i' := false) rfl rfl rfl rfl
-    rfl rfl (wR_ok ⟨j, by omega⟩) rfl (gxR j hj) rfl hA (fun _ h => Bool.noConfusion h)
+    rfl rfl (wR_ok ⟨j, by omega⟩) rfl (gxR j hj) rfl hA (fun h0 => hx0.2.1.cause hx0.2.2 h0)
+    (fun _ h => Bool.noConfusion h)
     (fun _ hx => ⟨fun _ => hx.1.2.2.1 _ (by simp [LO, L1]) (by simp), fun h => absurd h (by decide)⟩)
     (fun _ _ _ _ _ _ _ _ _ => fresh2_none
         (by unfold pOf; exact Nat.le_of_eq (Nat.min_self (rsS2 true false).length).symm)) ?_
@@ -603,13 +547,14 @@ theorem cR35_stepF [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code 
       (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 c622
         (WithCall Stp "malloc" (Host.addrOf (k + c622.i)) 99 (X622 σs m0 a)) g st2) ∨ Stp st2 ∨
         (FailStop st2 ∧ NullG (some 136) g)) st := by
+  obtain ⟨-, -, _, -, -, hx0⟩ := id hA.p
   refine mallocStepC (A := cR 35) (B := c622)
     (chk := fun σ c S => σ.isEmpty && c.contains (nullC 136, false) && mallocA (.lit 648) S)
         (rdi := .lit 648) hp h hSr hmal (o := true) (i := false) (o' := true) (i' := false) rfl rfl rfl
     rfl rfl rfl rfl rfl (Nat.le_refl _) (by omega) (wR_ok ⟨35, by omega⟩) rfl gxR_35
     (fun _ _ _ h => by
       simp only [Bool.and_eq_true, List.isEmpty_iff] at h
-      exact ⟨h.1.1, h.2⟩) hA (fun _ h => Bool.noConfusion h)
+      exact ⟨h.1.1, h.2⟩) hA (fun h0 => hx0.2.1.cause hx0.2.2 h0) (fun _ h => Bool.noConfusion h)
     (fun _ hx => ⟨fun _ => hx.1.2.2.1 _ (by simp [LO, L1]) (by simp), fun h => absurd h (by decide)⟩)
     (n := 648) rfl (by decide) ?_
   intro lf hch hc σ σ' st2 ⟨⟨hq, hst, hbs⟩, hn, hla⟩ hR' hkb hla' hkl hnew
@@ -648,17 +593,17 @@ theorem c622_stepF [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code 
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 c625 (X625 σs m0 a) g st2) ∨ Stp st2 ∨
         (FailStop st2 ∧ NullG (some 99) g)) st := by
-  obtain ⟨⟨hB, -, -, h87⟩, -⟩ := id hA.p
+  obtain ⟨⟨hB, -, -, h87⟩, -, _, -, -, hx0⟩ := id hA.p
   have m98 : ∀ {g : Nat → BitVec 64}, (g 98, 864) ∈ LO a g 36 := by simp [LO, L1]
   refine edgeStepC (A := c622) (B := c625) hp h hS8 (o := true) (i := false) (o' := true)
       (i' := true) rfl rfl rfl rfl rfl rfl
-    w622_ok rfl gx622 rfl hA (fun _ h => Bool.noConfusion h)
+    w622_ok rfl gx622 rfl hA (fun h0 => hx0.2.1.cause hx0.2.2 h0) (fun _ h => Bool.noConfusion h)
         (fun _ hx => ⟨fun _ => hx.1.2.2.1 _ m98 (by simp), fun h => absurd h (by decide)⟩) ?_ ?_
   · intro lf st1 σ hchk hc hr1 ⟨⟨hq, hst, hbs⟩, hn, hla⟩ hkb hk
     simp only [Bool.and_eq_true] at hchk
     rw [gOf_eq_of_id hchk.1]
     have hb99 : Blk σs m0 (gbOf g) (g 99, 648) σ st1.data :=
-      ((hn.keep hkb (fun _ h => h)).resolve_left (null_ne hc hchk.2)).1
+      ((hn.keep hkb (fun _ h => h)).resolve_left fun h => null_ne hc hchk.2 h.1).1
     have hr98 : (c625.regions g)[rD]? = some (g 98, 864) := by rw [Cut.regions_get]; rfl
     exact fresh2S2 h hS8 hA rfl rfl ⟨hB.2.1, hB.2.2.1, hB.2.2.2.1⟩ h87 (fun _ _ => rfl) rfl rfl (by decide)
       (by rw [Cut.regions_get]; rfl) hb99 (LiveApart.keep hla hk) fun r2 b2 n2 h1 h2 hb2 => by
@@ -701,7 +646,7 @@ theorem c625_stepC [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code 
       (chk := fun σ _ S => σ.isEmpty && mallocA (.var 97) S)
       (rdi := .var 97) hp h hSr hmal (o := true) (i := true) (o' := true) (i' := true) rfl rfl rfl
     rfl rfl rfl rfl rfl (Nat.le_refl _) (by omega) w625_ok rfl gx625
-    (fun _ _ _ h => by simpa only [Bool.and_eq_true, List.isEmpty_iff] using h) hA
+    (fun _ _ _ h => by simpa only [Bool.and_eq_true, List.isEmpty_iff] using h) hA (fun h => False.elim h)
     (fun _ h hc hf => cond625_ge hf.heightLt hx0.2.1.1 (allOf_mem hc (List.contains_iff_mem.mp h)))
     (fun _ hx => ⟨fun _ => hx.2.2.1 _ (by simp [LU, LO, L1]) (by simp),
       fun _ => hx.2.2.1 _ (by simp [LU]) (by simp)⟩)
@@ -752,7 +697,7 @@ theorem cU_stepF [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code k)
       rw [ite_eq_right_of_eq_false _ _ (eq_false (retsU_ne j hj)), ite_eq_left_of_eq_true _ _ (eq_true rfl)]) (gxU j hj)
     (fun _ _ _ h => by
       simp only [Bool.and_eq_true, List.isEmpty_iff] at h
-      exact ⟨h.1.1, h.2⟩) hA (fun _ h => Bool.noConfusion h)
+      exact ⟨h.1.1, h.2⟩) hA (fun h0 => hx0.2.2.2.1.cause hx0.2.2.2.2 h0) (fun _ h => Bool.noConfusion h)
     (fun _ hx => ⟨fun _ => hx.2.2.1.1 _ (by simp [LU, LO, L1]) (by simp),
       fun _ => hx.2.2.1.1 _ (by simp [LU]) (by simp)⟩)
     (n := 8 * stepsOf a) (g97_toNat hx0.2.1) stepsOf_pos ?_
@@ -790,10 +735,12 @@ theorem cU26_stepF [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code 
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 c829 (X829 σs m0 a) g st2) ∨ Stp st2 ∨
         (FailStop st2 ∧ NullG (some 163) g)) st := by
+  obtain ⟨-, -, _, -, -, hx0⟩ := id hA.p
   refine edgeStepC (A := cU 26) (B := c829) (rf := noPanic)
     (chk := fun σ c _ => σId σ && c.contains (nullC 163, false)) hp h hS8 (o := true) (i := true) (o' := true)
       (i' := true) rfl rfl rfl rfl rfl rfl
-    (wU_ok ⟨26, by omega⟩) rfl gxU_26 rfl hA (fun _ h => Bool.noConfusion h)
+    (wU_ok ⟨26, by omega⟩) rfl gxU_26 rfl hA (fun h0 => hx0.2.2.2.1.cause hx0.2.2.2.2 h0)
+    (fun _ h => Bool.noConfusion h)
     (fun _ hx => ⟨fun _ => hx.2.2.1.1 _ (by simp [LU, LO, L1]) (by simp),
       fun _ => hx.2.2.1.1 _ (by simp [LU]) (by simp)⟩)
     (fun _ _ _ _ _ _ _ _ _ => fresh2_none

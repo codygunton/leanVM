@@ -66,7 +66,7 @@ end
 /-! ## The item -/
 
 /-- **An item**: the call, its state and machine at the item, the blocks, output `j`, the item's key. -/
-structure LX [Kraken.Labels] where
+structure LX [Host] where
   c : Ctx
   σ1 : RtState
   B1 : List Region
@@ -235,7 +235,7 @@ end
 
 section
 
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- A bucket's end, `32 i` below the control bytes. -/
 theorem eval_bktL {s : Sym} {i : Nat} (h : s.eval E = BitVec.ofNat 64 i) :

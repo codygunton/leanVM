@@ -18,6 +18,7 @@ open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Commit.X64.Ood.Entry (OodStart LendOff LateIn startLoc)
 open LeanVM.Protocol LeanVM.Parameters
 
+section
 variable [Kraken.Labels]
 
 /-- **The state at 2656**: `Built2656` without `TablesApart`. -/
@@ -32,8 +33,10 @@ structure At2656 (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell
   msgNe : proveCommitLoc.msg m ≠ 0
   sizes : CommitSizes msg m
 
+end
+
 /-- The end of the build gives it. -/
-theorem Built2656.at2656 {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K}
+theorem Built2656.at2656 [Host] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K}
     {iv pi : Digest256} {p : BitVec 64} {len : Nat} {w : BitVec 64} {m : MachineData}
     (h : Built2656 rt S σ T pool wp cell sc msg iv pi p len w m) : At2656 rt S σ T pool wp cell sc msg iv pi p len w m :=
   ⟨h.commit, h.start, h.trace, h.regions, h.lend, h.late, h.msgNe, h.sizes⟩
@@ -87,7 +90,7 @@ def PreCommitPacket [Host] : Prop :=
           (announcedBytes (sizesOf m)) pv 8 st.data) ⟨m, Host.addrOf (k + 2656)⟩
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {bs rs ro : List (BitVec 64 × Nat)} {m m' : MachineData}
 
 /-- **`TABLES` through a piece that leaves it alone**: its 56 bytes and its buffers are off the stack, the frame and the blocks `bs` that the piece may

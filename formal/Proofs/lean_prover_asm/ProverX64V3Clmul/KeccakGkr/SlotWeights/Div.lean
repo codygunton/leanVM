@@ -30,14 +30,14 @@ set_option Elab.async false
 @[expose] public section
 
 /-- Before the division: `eq_table` done, `depth ≤ 24`, AX `24` (ghost `55`). -/
-def PD0 [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
+def PD0 [Host] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
     (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop)
     (m0 : MachineData) (sh : Shape) (c : KeccakClaim) (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
   EqF rt S σ X lines D m0 sh c g d ∧ sh.depth ≤ 24 ∧ g 55 = 24#64
 
 /-- After the division: AL the quotient `24 / depth`. -/
-def PD1 [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
+def PD1 [Host] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
     (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop)
     (m0 : MachineData) (sh : Shape) (c : KeccakClaim) (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
@@ -48,11 +48,11 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState}
   {Sc : Nat} {X : Disp} {lines : Nat → BitVec 64 × Nat} {D : BitVec 64 → Prop} {sh : Shape}
   {c : KeccakClaim} {pp wp : BitVec 64} {first count : Nat} {m0 d d' : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The `i`th byte of a range that does not wrap is in it. -/
 theorem inRange_add {a : BitVec 64} {n i : Nat} (hi : i < n) (hn : n ≤ 2 ^ 64) :
     InRange a n (a + BitVec.ofNat 64 i) := by

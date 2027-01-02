@@ -100,7 +100,7 @@ set_option linter.unusedSimpArgs false in
 set_option linter.unreachableTactic false in
 set_option linter.unusedTactic false in
 /-- The fused square's 64 directives: `r8, rsi, rdi` the square of `(c0, c1, c2)` plus `(c0, c1, c2)`. -/
-theorem fused_spec [Kraken.Labels] (n : Fin 64 → Nat) (s : MachineData) (pc : Int64)
+theorem fused_spec [Host] (n : Fin 64 → Nat) (s : MachineData) (pc : Int64)
     (ret : Int64 → MachineData → Effects) (post : MachineState → Prop) (c0 c1 c2 : BitVec 64)
     (h0 : s.regs.get (⸨reg| %rcx ⸩) = c0) (h1 : s.regs.get (⸨reg| %r8 ⸩) = c1)
     (h2 : s.regs.get (⸨reg| %rax ⸩) = c2)

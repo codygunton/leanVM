@@ -25,7 +25,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **At the tile's end** (`c30`): tile `t` (ghost `30`) in the output. -/
-def P30 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P30 [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PC x g d (8 * x.c.chunk)
 
 end
@@ -33,7 +33,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 /-- The tile and the scratch's lines are apart. -/
 theorem tile_apart_lines (hx : Ok x) {t : Nat} (hlo : (reg x.m0 .rsi).toNat ≤ t)

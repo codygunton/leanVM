@@ -69,6 +69,7 @@ abbrev dLv : DataMem := dT slotOf (startOf cellsAt) esL
 def mLv (n : Nat) : MachineData where
   regs := { rsp := 0x20100008, rdi := 0x20010000, rsi := 0, rdx := 0, rcx := UInt64.ofNat n }
   dmem := dLv
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 /-- The call. -/
 def cLv (n : Nat) : Call where
@@ -202,11 +203,11 @@ def gLv (n h l : Nat) (m : MachineData) (j : Nat) : BitVec 64 :=
 
 /-- The state at `c10`, directive 44 of code placed at `k`. -/
 def s10 (k : Nat) : MachineState :=
-  ⟨{ regs := { rsp := 0x200FFFA0, r14 := 8, rsi := 8, r15 := 1, rdx := 32, r12 := 0x20020000 }, dmem := dLv }, Host.addrOf (k + 44)⟩
+  ⟨{ regs := { rsp := 0x200FFFA0, r14 := 8, rsi := 8, r15 := 1, rdx := 32, r12 := 0x20020000 }, dmem := dLv, fsBase := 0 }, Host.addrOf (k + 44)⟩
 
 /-- The state at `c5`, directive 147. -/
 def s5 (k : Nat) : MachineState :=
-  ⟨{ regs := { rsp := 0x200FFFA0, r13 := 16, rsi := 16, r12 := 4, rdx := 32, rbx := 32, r14 := 0x20020000 }, dmem := dLv }, Host.addrOf (k + 147)⟩
+  ⟨{ regs := { rsp := 0x200FFFA0, r13 := 16, rsi := 16, r12 := 4, rdx := 32, rbx := 32, r14 := 0x20020000 }, dmem := dLv, fsBase := 0 }, Host.addrOf (k + 147)⟩
 
 theorem fixed_L (n h l : Nat) : Fixed (mLv n) fsz (gLv n h l (mLv n)) where
   regs r := by

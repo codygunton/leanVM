@@ -56,7 +56,7 @@ def coordsRs (fss : List (List FormRs)) : List (List Coord) := fss.map (·.map c
 abbrev blkCap : Nat := 1024
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A range that a callee only reads**: data memory, none of the runtime's, off the callee's stack and off the ranges
 `areas`. -/
@@ -84,7 +84,7 @@ def FromPre (S : Nat) (fss : List (List FormRs)) (s : FormssShape) (σ : RtState
 
 /-- **The contract of `from_iter`**: each form a coordinate, in new blocks. The code's panics (a coefficient outside
 `K`, a monomial of degree above two, a capacity overflow) do not occur for `tablesRs`. -/
-def FromTo [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) : Prop :=
+def FromTo (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) : Prop :=
   ∀ (fss : List (List FormRs)) (s : FormssShape),
     CTo Stp rt S fromLabel (fun m ↦ objAt m [(.rdi, 24)]) (fun m ↦ [(reg m .rdi, 24)]) [] (FromPre S fss s)
       fun m came m' ↦ VecE TupE 24 m'.dmem (reg m .rdi) (coordsRs fss) came
@@ -126,7 +126,7 @@ def ExtPre (S t ka ro : Nat) (bs : List Block) (css : List (List Coord)) (hv hi 
 
 /-- **The contract of `extend_trusted`**: the `Vec` has the table's blocks at its end; the iterator is spent, its buffer
 free. `panic_bounds_check` is not reached, `t < 6`. -/
-def ExtTo [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) : Prop :=
+def ExtTo (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) : Prop :=
   ∀ (t ka ro : Nat) (bs : List Block) (css : List (List Coord)) (hv hi : List Blk) (x : ExtRefs),
     CTo Stp rt S extLabel (fun m ↦ objAt m [(.rdi, 24), (.rsi, 64)]) (fun m ↦ [(reg m .rdi, 24), (reg m .rsi, 64)])
       (hv ++ hi) (ExtPre S t ka ro bs css hv hi x)
@@ -140,7 +140,7 @@ def dropTableLabel : Label :=
     e_x86v3clmul"
 
 /-- **The contract of the drop of one table of `tablesRs`**: it frees the table's blocks and writes nothing. -/
-def DropTableTo [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) : Prop :=
+def DropTableTo (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) : Prop :=
   ∀ (t : TableRs) (s : TableShape),
     CTo Stp rt S dropTableLabel (fun m ↦ objAt m [(.rdi, 104)]) (fun _ ↦ []) s.blocks
       (fun _ m ↦ t ∈ tablesRs ∧ TableAt m.dmem (reg m .rdi) t s) fun _ came _ ↦ came = []
@@ -150,7 +150,7 @@ def dropTablesLabel : Label :=
   "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueSNtNtCs2L9M1WNSt1a_8verifier6layout5TableEBG_"
 
 /-- **The contract of the drop of the slice of all six tables.** -/
-def DropTablesTo [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) : Prop :=
+def DropTablesTo (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) : Prop :=
   ∀ ss : List TableShape,
     CTo Stp rt S dropTablesLabel (fun m ↦ objAt m [(.rdi, 624)]) (fun _ ↦ []) (ss.flatMap TableShape.blocks)
       (fun _ m ↦ (reg m .rsi).toNat = 6 ∧ ss.length = 6 ∧ ∀ i (h : i < tablesRs.length) (h' : i < ss.length),
@@ -164,7 +164,7 @@ def dropPairsLabel : Label :=
     ore_x86v3clmul4leaf5CoordEEj2_EB1i_"
 
 /-- **Its contract on no element**: the loop over the six tables took them all. It has no stop. -/
-def DropPairsTo [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) : Prop :=
+def DropPairsTo (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) : Prop :=
   CTo Stp rt S dropPairsLabel (fun _ ↦ []) (fun _ ↦ []) [] (fun _ m ↦ reg m .rsi = 0) fun _ came _ ↦ came = []
 
 /-! ## The sort of the pairs -/
@@ -178,7 +178,7 @@ def sortLabel : Label :=
 
 /-- **Its contract on the 108 pairs, already in order**: the sort finds one run and writes nothing outside its stack. It
 calls no function of the runtime and has no stop. -/
-def SortedTo [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) : Prop :=
+def SortedTo (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) : Prop :=
   ∀ ks : List Nat,
     CTo Stp rt S sortLabel (fun m ↦ objAt m [(.rdi, 1728)]) (fun _ ↦ []) []
       (fun _ m ↦ (reg m .rsi).toNat = 108 ∧ ks.length = 108 ∧ ks.Pairwise (· < ·) ∧

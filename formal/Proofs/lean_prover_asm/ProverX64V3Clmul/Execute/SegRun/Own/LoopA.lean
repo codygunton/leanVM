@@ -46,7 +46,7 @@ theorem oneA_aliases : oneA.aliases =
 /-! ## The leaves' conditions -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- A pointer tested against null (`test %r, %r`). -/
 theorem cond_nz {j : Nat} {b : Bool}
@@ -100,13 +100,13 @@ theorem ofNat_add (a b : Nat) : BitVec.ofNat 64 a + BitVec.ofNat 64 b = BitVec.o
 
 variable [Host] {k : Nat}
 
-/-- **A call of `handle_error`** with the alignment `8`: a failed allocation. -/
+/-- **A call of `handle_error`** with the alignment `8` after a refused request: a failed allocation. -/
 theorem handle_abort {E : Env} {S : SState} {st' : MachineState} {i : Nat} (hm : Match E S st'.data) (hdi : S.reg .rdi = some (.lit 8))
-    (hpc : Stop.Ok E k st' (.call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" i)) : AllocAbort st' :=
+    (hpc : Stop.Ok E k st' (.call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" i)) (href : Host.refuses) : AllocAbort st' :=
   .of_raw hpc.1 (by
     rw [show reg st'.data .rdi = _ from hm.regs .rdi _ hdi]
     show (8#64 : BitVec 64) ≠ 0
-    decide)
+    decide) href
 
 /-- **After the first `malloc`**: a stop on a null pointer; else `A`'s vector loop from its start
 with eight entries or more, its scalar loop with fewer. -/
@@ -122,7 +122,8 @@ theorem allocA_step (he : Entry c) {ρ : RunCfg} (hρ : On ρ c) {g : Nat → Bi
   have hk : ∀ {d : MachineData} {S : SState}, Match (allocA.envAt k g st.data) S d →
       c.fr.Keeps d := fun hm => hA.kept.trans (hm.kept_ro hA.wf)
   refine At2.walkE hρ.ok hp hA (hρ.cut0 he allocA_rs allocA_labels (fun _ h => h) hA) wAllocA ⟨rfl, trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (.inr (hρ.abort _ (handle_abort hm ok_stops.1 hpc)))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (.inr (hρ.abort _ (handle_abort hm ok_stops.1 hpc
+        (let ⟨_, h⟩ := hP.rt; (h.resolve_right fun h => h.1 ((cond_nz hc.1).mpr rfl)).2.2))))),
       fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   all_goals
     have hA0 : g 21 ≠ 0 := fun h0 => absurd ((cond_nz hc.2.1).mp h0) (by decide)
@@ -265,7 +266,7 @@ theorem mallocB (he : Entry c) {ρ : RunCfg} (hρ : On ρ c) {A0 : Cut2} {w sz j
     ⟨σ'', ?_⟩⟩
   rw [hg35, hg 21 (by decide)]
   rcases hal.2 with ⟨h0, hlive⟩ | ⟨h0, hH, -, hlive⟩
-  · exact .inl ⟨h0, RtNow.same hrt1 hk1 hal.1 hlive hal.2.2⟩
+  · exact .inl ⟨h0, RtNow.same hrt1 hk1 hal.1 hlive.1 hal.2.2, hlive.2⟩
   · exact .inr ⟨h0, RtNow.alloc he hrt1 hk1 hal.1 hH hlive hal.2.2⟩
 
 /-! ## `A`'s loops -/

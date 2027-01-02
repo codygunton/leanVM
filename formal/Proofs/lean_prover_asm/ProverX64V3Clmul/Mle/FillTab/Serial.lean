@@ -38,7 +38,7 @@ def OffSer (m : MachineData) (a : BitVec 64) (n : Nat) : Prop :=
   ∀ i < n, ¬ scratchRet m levelBytes (a + BitVec.ofNat 64 i)
 
 /-- **`fill_eq_table`'s precondition below `2^16` entries.** -/
-structure FillSerPre [Kraken.Labels] (r : List E) (m : MachineData) : Prop where
+structure FillSerPre [Host] (r : List E) (m : MachineData) : Prop where
   len16 : r.length < 16
   rAt : EsAt m.dmem (reg m .rdi) r
   rsi : reg m .rsi = BitVec.ofNat 64 r.length

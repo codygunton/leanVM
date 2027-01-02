@@ -34,12 +34,12 @@ open LeanVM.Parameters (K)
 public section
 
 section
-variable [Kraken.Labels] {env : Env} {S : SState} {st : MachineData}
+variable [Host] {env : Env} {S : SState} {st : MachineData}
 
 end
 
 section
-variable [Kraken.Labels] {c : SCtx} {s : St} {tmp : List Region} {m : MachineData}
+variable [Host] {c : SCtx} {s : St} {tmp : List Region} {m : MachineData}
 
 /-- **`v`'s word** through the run. -/
 theorem SInv.v_word (h : SInv c s tmp m) (hP : c.Pre) : WordE m.dmem c.vp c.v := by
@@ -89,7 +89,7 @@ theorem SInv.call_frame (h : SInv c s tmp m) (hP : c.Pre) (hr : rspOf m = c.F) {
   exact h.call_frameAgree hP hF hG (by rw [hr]; omega) (by rw [hr]; exact (BitVec.add_zero _).symm)
     (by decide)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem pushSlots_get (j : Nat) (hj : j < 6) :
     pushSlots[j]'(by simp [pushSlots]; omega) = (pushed[j]'(by simp [pushed]; omega), 304 + 8 * j) := by
     interval_cases j <;> rfl
@@ -197,7 +197,7 @@ theorem entry_step (hP : c.Pre) (hp : Placed code k) (hmal : MallocSpec c.rt c.S
     (by rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]; rfl))
   have hstop : ∀ (env' : Env) (st' : MachineState) {i : Nat},
       Stop.Ok env' k st' (.call "_RNvNtCsgFX3jaOk65H_5alloc5alloc18handle_alloc_error" i) →
-      AllocAbort st' := fun env' st' _ h ↦ .of_alloc h.1
+      Host.refuses → AllocAbort st' := fun env' st' _ h hr ↦ .of_alloc h.1 hr
   rcases hres with ⟨hp0, hl⟩ | ⟨hp0, hh, -, hl⟩
   · -- `malloc` failed: `handle_alloc_error`.
     let env2 := senv c.F c.ma c.vp st2.data [] [] (fun _ ↦ 0) (Host.addrOf (k + 276)).toBitVec
@@ -206,7 +206,7 @@ theorem entry_step (hP : c.Pre) (hp : Placed code k) (hmal : MallocSpec c.rt c.S
     have hm2 : Match env2 nullS st2.data := match_body trivial ⟨by
       show reg st2.data .rax = BitVec.ofNat 64 0; rw [hp0]; rfl, trivial⟩ hrsp2' hr12 hr15 trivial trivial
     refine walk_then hp wNull_eq hwf2 (by simp [AllOf, Stop.RetOk]; rfl) hpc2 hm2
-      ⟨fun st3 ⟨_, _, hpc3⟩ ↦ .done _ (.inr (hstop _ _ hpc3)), trivial⟩
+      ⟨fun st3 ⟨_, _, hpc3⟩ ↦ .done _ (.inr (hstop _ _ hpc3 hl.2)), trivial⟩
   -- The stack's block, `[c]`.
   have I2 := I1.alloc hP hsub.1 hsub.2 hpost hh hl (by decide) hdf2
   set p := reg st2.data .rax with hpdef

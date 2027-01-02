@@ -50,7 +50,7 @@ def RuntimeBodies : List (List Directive) :=
 
 /-- The state at directive 118. `TOPOLOGY` is detected; there may be no pool. `hold` is the list of blocks that
 the caller keeps, `rs` the caller's other protected regions. Both cases use the same stack and frame. -/
-def BuildDispatchAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState)
+def BuildDispatchAt [Host] (rt : Runtime) (S : Nat) (σ : RtState)
     (tb : BitVec 64) (off : Nat) (hold rs : List (BitVec 64 × Nat)) (m : MachineData) : Prop :=
   let cell := tb + addrOf workerIdDtpoffLabel
   let low := rspOf m - BitVec.ofNat 64 S

@@ -122,7 +122,7 @@ theorem regs_rsL (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ 
 
 omit [Host] in
 /-- A byte of a region apart from the GOT slots is none of them. -/
-theorem notGot_of_gotApart [Kraken.Labels] {a : BitVec 64} {n k : Nat} (h : GotApart a n) (hk : k < n) :
+theorem notGot_of_gotApart [Host] {a : BitVec 64} {n k : Nat} (h : GotApart a n) (hk : k < n) :
     NotGot (a + BitVec.ofNat 64 k) := fun l hl j hj he =>
   h l hl j hj (by rw [he]; unfold InRange; rw [BitVec.add_comm a, BitVec.add_sub_cancel, BitVec.toNat_ofNat]; omega)
 

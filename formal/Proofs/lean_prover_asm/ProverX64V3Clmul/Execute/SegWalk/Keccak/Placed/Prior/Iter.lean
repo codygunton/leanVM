@@ -37,7 +37,7 @@ abbrev wordJ (cc : Fin 8) (base : Nat) (s : SegMem GPow) (j : Nat) : E :=
 
 /-- **At 7832, iteration `j`'s observe done**: `PAt` with the reads of the first `j + 1` cells, the
 loop's words of the first `j`, the registers, the word's two low lanes at `48(%rsp)`. -/
-structure ObsAt [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
+structure ObsAt [Host] (c : OpCtx) (la : BitVec 64) (hk : VecHdr)
     (ks : Array KeccakState) (lanes : KeccakState) (cc : Fin 8) (base : Nat) (wr : List Nat × UInt64)
     (s : SegMem GPow) (cp pp : BitVec 64) (j : Nat) (m : MachineData) : Prop where
   pat : ∃ σ1 h1 tb1 hk', PAt c la hk ks lanes σ1 h1 (getRun ((outs cc base).take (j + 1)) s).2

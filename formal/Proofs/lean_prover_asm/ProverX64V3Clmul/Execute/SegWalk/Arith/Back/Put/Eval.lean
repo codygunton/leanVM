@@ -21,7 +21,7 @@ open ProverX64V3Clmul.Execute.SegWalk.Arith.Put (eq64)
 
 public section
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **A ghost's low half**, a `u32`. -/
 theorem trunc_eval {j c : Nat} (h : env.vars j = BitVec.ofNat 64 c) (hc : c < 2 ^ 32) :

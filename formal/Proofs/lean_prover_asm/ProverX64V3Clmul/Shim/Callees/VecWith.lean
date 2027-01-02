@@ -55,7 +55,7 @@ set_option Elab.async false
 abbrev objs : List (Reg64 × Nat) := [(.rdi, 24)]
 
 /-- `vec_with`'s precondition: the frame's (`FPre`) with `out`'s 24 bytes at RDI. -/
-abbrev VwPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
+abbrev VwPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   FPre rt S σ objs m
 
 /-- **`vec_with`'s postcondition** for elements of `size` bytes aligned to `al`: DF clear; the
@@ -64,20 +64,20 @@ what it owned or what was not data memory; at `out` `ALLOC_FAILED` (the capacity
 bytes `4, 0, 0, 0` at `8`, the live blocks unchanged), or the `Vec` of capacity `n` (RSI) and length `0` whose pointer `q` is
 the dangling `al` for `n = 0`, else a new live block of `size · n` bytes, aligned to `al`, the
 allocator's. Either way the hole is left alone (`HoleKept`, `finish_grow`'s). -/
-def VwPostAl [Kraken.Labels] (al size : Nat) (rt : Runtime) (S : Nat) (σ : RtState)
+def VwPostAl [Host] (al size : Nat) (rt : Runtime) (S : Nat) (σ : RtState)
     (m m' : MachineData) : Prop :=
   let out := reg m .rdi; let n := (reg m .rsi).toNat; let q := word m'.dmem (out + 8#64)
   m'.df = false ∧ ∃ σ', RtPost rt S σ σ' (InRange out 24) m m' ∧
     (∀ a, σ'.own a → σ.own a ∨ (m.dmem.get? a).isNone) ∧ HoleKept m m' ∧
     ((word m'.dmem out = BitVec.ofNat 64 (2 ^ 64 - 1) ∧ BytesAt m'.dmem (out + 8#64) [4, 0, 0, 0] ∧
-        σ'.live = σ.live) ∨
+        σ'.live = σ.live ∧ (size * n + al ≤ 2 ^ 63 → Host.refuses)) ∨
       (word m'.dmem out = reg m .rsi ∧ word m'.dmem (out + 16#64) = 0#64 ∧
         ((n = 0 ∧ q = BitVec.ofNat 64 al ∧ σ'.live = σ.live) ∨
           (n ≠ 0 ∧ q ≠ 0 ∧ q.toNat % al = 0 ∧ size * n + al ≤ 2 ^ 63 ∧
             Handed S σ σ' (fun _ ↦ False) m m' q (size * n) ∧ σ'.live = (q, size * n) :: σ.live))))
 
 /-- **`vec_with`'s postcondition** for elements aligned to `8`, the copies `vec_with_gen` serves. -/
-abbrev VwPost [Kraken.Labels] (size : Nat) (rt : Runtime) (S : Nat) (σ : RtState)
+abbrev VwPost [Host] (size : Nat) (rt : Runtime) (S : Nat) (σ : RtState)
     (m m' : MachineData) : Prop :=
   VwPostAl 8 size rt S σ m m'
 
@@ -186,16 +186,16 @@ def postLeaves : List Leaf :=
 
 /-- After `finish_grow`: `n ≠ 0`, the hole as at the entry; `tmp`'s first word (ghost 20) the
 error `1`, the live blocks unchanged, or `0` and the new block (ghost 21) aligned to `al`. -/
-def PostP [Kraken.Labels] (al size : Nat) (rt : Runtime) (σ0 : RtState) (S : Nat) (m0 : MachineData)
+def PostP [Host] (al size : Nat) (rt : Runtime) (σ0 : RtState) (S : Nat) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ reg m0 .rsi ≠ 0 ∧ HoleKept m0 d ∧ ∃ σ1, RtAt rt σ0 m0 [] σ1 d ∧
-    ((g 20 = 1#64 ∧ σ1.live = σ0.live) ∨ (g 20 = 0#64 ∧ g 21 ≠ 0 ∧ (g 21).toNat % al = 0 ∧
+    ((g 20 = 1#64 ∧ σ1.live = σ0.live ∧ (size * (reg m0 .rsi).toNat + al ≤ 2 ^ 63 → Host.refuses)) ∨ (g 20 = 0#64 ∧ g 21 ≠ 0 ∧ (g 21).toNat % al = 0 ∧
       size * (reg m0 .rsi).toNat + al ≤ 2 ^ 63 ∧
       Handed S σ0 σ1 (fun _ ↦ False) m0 d (g 21) (size * (reg m0 .rsi).toNat) ∧
       σ1.live = (g 21, size * (reg m0 .rsi).toNat) :: σ0.live))
 
 /-- The function's return, its contract's. -/
-def Done [Kraken.Labels] (al size : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData)
+def Done [Host] (al size : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData)
     (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ VwPostAl al size rt S σ0 m0 st.data
 
@@ -224,7 +224,7 @@ theorem tmp_scr (hpre : VwPre rt S σ0 m0) (hS : 48 ≤ S) {a : BitVec 64}
 
 omit [Host] in
 /-- Four bytes a leaf wrote, the `u32` `4`. -/
-theorem bytes4 [Kraken.Labels] {env : Env} {S' : SState} {m : MachineData} (hm : Match env S' m)
+theorem bytes4 [Host] {env : Env} {S' : SState} {m : MachineData} (hm : Match env S' m)
     {r : Nat} {b : BitVec 64} {n off : Nat} (hb : env.regions[r]? = some (b, n))
     (hoff : off + 4 ≤ n) (hw : ∀ t < 4, findWrite r (off + t) S'.mem = some (.lit 4, t)) :
     BytesAt m.dmem (b + BitVec.ofNat 64 off) [4, 0, 0, 0] := by
@@ -289,7 +289,7 @@ theorem post_step (hp : Placed code k) (hP : run code jt [] post.i post.S = some
   · -- `finish_grow` failed: `ALLOC_FAILED`, the live blocks unchanged.
     have hc1 : CmpOp.apply .eq .W8 (UnOp.apply (.bytes 0 1) .W64 (g 20)) (BitVec.ofNat 64 0) = false :=
       hc.1
-    have hlv : σ1.live = σ0.live := by
+    have hlv : σ1.live = σ0.live ∧ (size * (reg m0 .rsi).toNat + al ≤ 2 ^ 63 → Host.refuses) := by
       rcases hcase with ⟨-, h⟩ | ⟨h0, -⟩
       · exact h
       · rw [h0] at hc1
@@ -460,7 +460,7 @@ theorem entry_step (hp : Placed code k)
       refine ⟨hdf2, hn0, (hole_ent (.refl m0) hso1 fun a h ↦ (hW1 a h).1).trans hhk, σ1, hrt, ?_⟩
       rw [hg20, hg21]
       rcases hres with h | ⟨h0, hb, hq, hma, hH, -, hlv, -⟩
-      · exact .inl ⟨h.1, h.2.1⟩
+      · exact .inl ⟨h.1, h.2.1, fun hle ↦ (h.2.2.1 (by rw [hnb, hr8]; exact hle)).2⟩
       · rw [hnb, hr8] at hb
         rw [hnb] at hma hH hlv
         rw [hold, List.foldl_nil] at hlv

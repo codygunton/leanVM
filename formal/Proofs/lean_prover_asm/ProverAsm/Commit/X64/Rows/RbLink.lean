@@ -1,5 +1,6 @@
 module
 
+import ProverX64V3Clmul.Runtime.AllocAbortOf
 public import ProverAsm.Commit.X64.Rows.DispSite
 public import ProverAsm.Commit.X64.Rows.CosetBuf
 public import ProverAsm.Bus.X64.TableInputs.Powers
@@ -15,7 +16,7 @@ namespace ProverAsm.Commit.X64.Rows
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverX64V3Clmul.Runtime (AllocAbort)
+open ProverX64V3Clmul.Runtime (AllocAbort MemoryAbort)
 open ProverAsm.Bus.X64.LayoutTables ProverAsm.Bus.X64.LayoutTables.Term
 open ProverX64V3Clmul.Ntt.AdditiveNttF64Rows (code)
 open ProverX64V3Clmul.Ntt.Rebuild (RbArgs)
@@ -434,7 +435,7 @@ theorem run {kb ka kf kr kl N0 Sd Sc : Nat} (hp : Placed code k) (hN : NttAt m0.
     (hkl : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.StageFill.code kl)
     (hent : Kraken.label! runSite.tramp = Host.addrOf (kb + 0)) (hb1 : rt.budget + 448 ≤ Sd)
     (hb2 : rt.budget + N0 + 368 ≤ Sd) (hb3 : 504 ≤ Sd) :
-    Eventually (step1 Host.exe) (fun st => (AllocAbort st ∨ LibAbort st) ∨ RunEnd (h.site.call (2 ^ (N - deep) / 8))
+    Eventually (step1 Host.exe) (fun st => MemoryAbort st ∨ RunEnd (h.site.call (2 ^ (N - deep) / 8))
       (rbX N start deep maxG nl n msg ps m0 cs ev tb g) k st1.data st) st1 := by
   have hnt : 2 ^ (N - deep) / 8 ≤ 2 ^ 62 := by
     have hN63 := h.reb.N_le
@@ -446,8 +447,7 @@ theorem run {kb ka kf kr kl N0 Sd Sc : Nat} (hp : Placed code k) (hN : NttAt m0.
     (h.site.since.taskOk h.site.pre h.site.more) (h.site.since.headOk h.site.pre h.site.more h.site.wr)
     (h.rbJob hN hkb hE.reserve hE.grow hE.register hkl hE.layers hent) (h.site.outOk hO) (h.site.outRo (by decide) hO)
     (h.site.argOk hO) hE.tlsStack hE.claimStack hb1 hb2 hb3 hE.tls hE.lib hE.drain h.cut.pc rfl ?_ h.rebT.df h.runPre).mono
-      fun st hst => hst.imp (.imp_left fun hc => (hc.alloc ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls_exits).elim
-      .of_alloc fun h => .of_raw h.1 h.2) id
+      fun st hst => hst.imp (.imp_left fun hc => ProverX64V3Clmul.Runtime.AllocAbort.of_stop (hc.alloc ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls_exits)) id
   refine (h.cut.m.regs .rsp (.ptr 0 8) rfl).trans ?_
   show (nT.envAt k g st1.data).base 0 + BitVec.ofInt 64 8 = rspOf m0 - BitVec.ofNat 64 608 + 8#64
   rw [Env.base_eq (show (nT.envAt k g st1.data).regions[0]? = some (g 17, 616) from rfl), base17 h.cut]

@@ -105,13 +105,13 @@ kernel's memory down). -/
 def fkOk (σ : List (Nat × Sym)) : Bool := (List.range 16).all (fkOkV σ)
 
 /-- The values' XOR. -/
-def xs [Kraken.Labels] (env : Env) (l : List Sym) : BitVec 64 := (l.map (·.eval env)).foldr (· ^^^ ·) 0
+def xs [Host] (env : Env) (l : List Sym) : BitVec 64 := (l.map (·.eval env)).foldr (· ^^^ ·) 0
 
 end
 
 public section
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-! ## XORs of leaves -/
 
@@ -132,7 +132,7 @@ theorem xs_perm {l l' : List Sym} (h : l.Perm l') : xs env l = xs env l' := by
     rw [xs_cons, xs_cons, xs_cons, xs_cons, ← BitVec.xor_assoc, ← BitVec.xor_assoc, BitVec.xor_comm (y.eval env)]
   | trans _ _ ih1 ih2 => exact ih1.trans ih2
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem takeOut_perm : ∀ {ss L R : List Sym}, takeOut ss L = some R → L.Perm (ss ++ R)
   | [], L, R, h => by cases h; exact List.Perm.refl _
   | s :: ss, L, R, h => by
@@ -239,12 +239,12 @@ theorem foldOk_eval (ht : TblOk env) {T A : Sym} {x y : Nat → Sym} {k j : Nat}
 
 /-! ## The fold's words -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem lwk_laneOf (w : Fin 3 → Fin 4 → BitVec 64) (m : Fin 3) (i : Fin 4) : lwk m.val (laneOf w i) = w m i := by
   match m with
   | ⟨0, _⟩ | ⟨1, _⟩ | ⟨2, _⟩ => rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem laneOf_lwk (x : E) : laneOf (fun m _ => lwk m.val x) 0 = x := by
   cases x
   rfl
@@ -262,7 +262,7 @@ theorem laneOf_lwk (x : E) : laneOf (fun m _ => lwk m.val x) 0 = x := by
     a ⟨c, by omega⟩ ⟨l, h.2⟩ + r * (a ⟨c, by omega⟩ ⟨l, h.2⟩ + a ⟨c + 4, by omega⟩ ⟨l, h.2⟩)
   else 0
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem grp_word {o : Nat} {w : Fin 16 → Fin 3 → Fin 4 → BitVec 64} (h : GrpOk env o w) {c l m : Nat}
     (hc : c < 8) (hl : l < 8) (hm : m < 3) :
     env.load 8 (o + 8 * (12 * (2 * c + l / 4) + 4 * m + l % 4)) 8 = lwk m (groupOf w ⟨c, hc⟩ ⟨l, hl⟩) := by

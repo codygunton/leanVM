@@ -54,7 +54,7 @@ theorem st_bd [Host] {k : Nat} {g' : Nat → BitVec 64} {d : MachineData}
 /-! ## The loads at the leaf -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- The leaf's key count test, `x < len`. -/
 theorem c_len {x : Sym} {len : Nat} (hl : env.load 11 362 2 = BitVec.ofNat 64 len) (h11 : len ≤ 11) :

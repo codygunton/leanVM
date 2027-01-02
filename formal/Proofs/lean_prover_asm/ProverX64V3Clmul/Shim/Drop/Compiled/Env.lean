@@ -209,15 +209,13 @@ end
 /-! ## The start states' matches -/
 
 section
-variable [Kraken.Labels] {m : MachineData} (hr : rspOf m = rspOf m0 - BitVec.ofNat 64 hF.P) (ret : BitVec 64)
+variable {m : MachineData} (hr : rspOf m = rspOf m0 - BitVec.ofNat 64 hF.P) (ret : BitVec 64)
 include hr
 
-omit [Host] in
 theorem m_p (h13 : m.regs.get64 .r13 = a) : Match (E m0 m [(a, 128)] ret) pS m :=
   match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hr.trans frm8.symm, h13.trans (BitVec.add_zero _).symm, trivial⟩
     trivial trivial trivial
 
-omit [Host] in
 theorem m_pg (h13 : m.regs.get64 .r13 = a)
     (hg : ∀ j < 8, m.dmem.get? (gotAddr "free" + BitVec.ofNat 64 j) =
       some (byteOf (Kraken.label! "free").toBitVec j)) :
@@ -226,7 +224,6 @@ theorem m_pg (h13 : m.regs.get64 .r13 = a)
     ⟨hr.trans frm8.symm, h13.trans (BitVec.add_zero _).symm, trivial⟩ trivial trivial
     ⟨(BitVec.add_zero _).symm, trivial⟩) rfl hg
 
-omit [Host] in
 theorem m_g0 {c : BitVec 64} (h8 : LW m0 m.dmem 8 a.toNat)
     (hc : wordOf m.dmem (a + BitVec.ofNat 64 72) 8 = c.toNat) (hal : c.toNat % 16 = 0) :
     Match (E m0 m [(a, 128), (c, 16)] ret) gS0 m :=
@@ -238,7 +235,6 @@ theorem m_g0 {c : BitVec 64} (h8 : LW m0 m.dmem 8 a.toNat)
         exact (BitVec.add_zero _).symm),
       trivial⟩
 
-omit [Host] in
 theorem m_t (h8 : LW m0 m.dmem 8 a.toNat)
     (hg : ∀ j < 8, m.dmem.get? (gotAddr "free" + BitVec.ofNat 64 j) =
       some (byteOf (Kraken.label! "free").toBitVec j)) :
@@ -246,7 +242,6 @@ theorem m_t (h8 : LW m0 m.dmem 8 a.toNat)
   m_got ret (r := 1) (match_ofMachine ⟨rfl, rfl, rfl, trivial⟩ ⟨hr.trans frm8.symm, trivial⟩ trivial
     trivial ⟨(load_frame h8).trans (BitVec.add_zero _).symm, (BitVec.add_zero _).symm, trivial⟩) rfl hg
 
-omit [Host] in
 theorem m_rh {e : BitVec 64} (h14 : m.regs.get64 .r14 = e + BitVec.ofNat 64 16)
     (hbx : m.regs.get64 .rbx = jtA) (htag : wordOf m.dmem e 4 < 16)
     (hg : ∀ j < 8, m.dmem.get? (gotAddr "free" + BitVec.ofNat 64 j) =
@@ -266,7 +261,7 @@ theorem m_rh {e : BitVec 64} (h14 : m.regs.get64 .r14 = e + BitVec.ofNat 64 16)
 end
 
 omit [Host] in
-theorem m_e [Kraken.Labels] (hh : reg m0 .rdi = a) :
+theorem m_e [Host] (hh : reg m0 .rdi = a) :
     Match (E m0 m0 [(a, 128)] 0) eS m0 :=
   match_ofMachine ⟨rfl, rfl, trivial⟩
     ⟨((frame_rsp (m0 := m0) (m := m0) (rest := [(a, 128)]) (hF.P + 8) 0).trans (BitVec.add_zero _)).symm,

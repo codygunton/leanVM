@@ -24,7 +24,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- `InsertPre` but for the stack the re-insertion's call needs. -/
-def BasePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (h : IndexHdr) (t : Index)
+def BasePre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (h : IndexHdr) (t : Index)
     (m : MachineData) : Prop :=
   RtPre rt (S + insertFrame) σ m ∧ CallRule m ∧ IndexAt m.dmem (aOf m) h t ∧ t.WF ∧
     HeapOk σ m (S + insertFrame) (aOf m, indexBytes) (h.blocks t.slots.size) ∧ xOf m ≠ 0 ∧

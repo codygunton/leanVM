@@ -30,7 +30,7 @@ sym_walk wByte4 := run code (jumpTable code) cuts (byte 4).i (byte 4).S
 theorem byte4_edges : (leavesOf (run code (jumpTable code) cuts (byte 4).i (byte 4).S)).all
     (edgeChk (byte 4)) = true := by rw [wByte4]; decide +kernel
 
-theorem byte4_outc0 [Kraken.Labels] (env : Env) (n i : Nat) (v : Nat → Nat)
+theorem byte4_outc0 [Host] (env : Env) (n i : Nat) (v : Nat → Nat)
     (hh : OutcHyp 4 env n i v) : ∀ lf ∈ List.take 8 (leavesOf (run code (jumpTable code) cuts (byte 4).i (byte 4).S)),
       CondsOk env lf.conds → Outc n i (v 0) (v 1) (v 2) (v 3) lf := by
   obtain ⟨h3, h19, hin, hn, hK, hl, hv, ht⟩ := hh
@@ -91,7 +91,7 @@ theorem byte4_outc0 [Kraken.Labels] (env : Env) (n i : Nat) (v : Nat → Nat)
       | (refine ⟨rfl, _, rfl, .inl ⟨by omega, ?_⟩⟩; unfold rustW; split_ifs <;> first | rfl | omega)
       | (exfalso; omega)
 
-theorem byte4_outc1 [Kraken.Labels] (env : Env) (n i : Nat) (v : Nat → Nat)
+theorem byte4_outc1 [Host] (env : Env) (n i : Nat) (v : Nat → Nat)
     (hh : OutcHyp 4 env n i v) : ∀ lf ∈ List.take 8 (List.drop 8 (leavesOf (run code (jumpTable code) cuts (byte 4).i (byte 4).S))),
       CondsOk env lf.conds → Outc n i (v 0) (v 1) (v 2) (v 3) lf := by
   obtain ⟨h3, h19, hin, hn, hK, hl, hv, ht⟩ := hh
@@ -152,7 +152,7 @@ theorem byte4_outc1 [Kraken.Labels] (env : Env) (n i : Nat) (v : Nat → Nat)
       | (refine ⟨rfl, _, rfl, .inl ⟨by omega, ?_⟩⟩; unfold rustW; split_ifs <;> first | rfl | omega)
       | (exfalso; omega)
 
-theorem byte4_outc2 [Kraken.Labels] (env : Env) (n i : Nat) (v : Nat → Nat)
+theorem byte4_outc2 [Host] (env : Env) (n i : Nat) (v : Nat → Nat)
     (hh : OutcHyp 4 env n i v) : ∀ lf ∈ List.take 8 (List.drop 8 (List.drop 8 (leavesOf (run code (jumpTable code) cuts (byte 4).i (byte 4).S)))),
       CondsOk env lf.conds → Outc n i (v 0) (v 1) (v 2) (v 3) lf := by
   obtain ⟨h3, h19, hin, hn, hK, hl, hv, ht⟩ := hh
@@ -213,7 +213,7 @@ theorem byte4_outc2 [Kraken.Labels] (env : Env) (n i : Nat) (v : Nat → Nat)
       | (refine ⟨rfl, _, rfl, .inl ⟨by omega, ?_⟩⟩; unfold rustW; split_ifs <;> first | rfl | omega)
       | (exfalso; omega)
 
-theorem byte4_outc3 [Kraken.Labels] (env : Env) (n i : Nat) (v : Nat → Nat)
+theorem byte4_outc3 [Host] (env : Env) (n i : Nat) (v : Nat → Nat)
     (hh : OutcHyp 4 env n i v) : ∀ lf ∈ List.take 8 (List.drop 8 (List.drop 8 (List.drop 8 (leavesOf (run code (jumpTable code) cuts (byte 4).i (byte 4).S))))),
       CondsOk env lf.conds → Outc n i (v 0) (v 1) (v 2) (v 3) lf := by
   obtain ⟨h3, h19, hin, hn, hK, hl, hv, ht⟩ := hh
@@ -274,7 +274,7 @@ theorem byte4_outc3 [Kraken.Labels] (env : Env) (n i : Nat) (v : Nat → Nat)
       | (refine ⟨rfl, _, rfl, .inl ⟨by omega, ?_⟩⟩; unfold rustW; split_ifs <;> first | rfl | omega)
       | (exfalso; omega)
 
-theorem byte4_outc4 [Kraken.Labels] (env : Env) (n i : Nat) (v : Nat → Nat)
+theorem byte4_outc4 [Host] (env : Env) (n i : Nat) (v : Nat → Nat)
     (hh : OutcHyp 4 env n i v) : ∀ lf ∈ List.take 8 (List.drop 8 (List.drop 8 (List.drop 8 (List.drop 8 (leavesOf (run code (jumpTable code) cuts (byte 4).i (byte 4).S)))))),
       CondsOk env lf.conds → Outc n i (v 0) (v 1) (v 2) (v 3) lf := by
   obtain ⟨h3, h19, hin, hn, hK, hl, hv, ht⟩ := hh
@@ -335,7 +335,7 @@ theorem byte4_outc4 [Kraken.Labels] (env : Env) (n i : Nat) (v : Nat → Nat)
       | (refine ⟨rfl, _, rfl, .inl ⟨by omega, ?_⟩⟩; unfold rustW; split_ifs <;> first | rfl | omega)
       | (exfalso; omega)
 
-theorem byte4_outc5 [Kraken.Labels] (env : Env) (n i : Nat) (v : Nat → Nat)
+theorem byte4_outc5 [Host] (env : Env) (n i : Nat) (v : Nat → Nat)
     (hh : OutcHyp 4 env n i v) : ∀ lf ∈ List.drop 8 (List.drop 8 (List.drop 8 (List.drop 8 (List.drop 8 (leavesOf (run code (jumpTable code) cuts (byte 4).i (byte 4).S)))))),
       CondsOk env lf.conds → Outc n i (v 0) (v 1) (v 2) (v 3) lf := by
   obtain ⟨h3, h19, hin, hn, hK, hl, hv, ht⟩ := hh
@@ -396,7 +396,7 @@ theorem byte4_outc5 [Kraken.Labels] (env : Env) (n i : Nat) (v : Nat → Nat)
       | (refine ⟨rfl, _, rfl, .inl ⟨by omega, ?_⟩⟩; unfold rustW; split_ifs <;> first | rfl | omega)
       | (exfalso; omega)
 
-theorem byte4_outc [Kraken.Labels] : ∀ lf ∈ leavesOf (run code (jumpTable code) cuts (byte 4).i (byte 4).S),
+theorem byte4_outc [Host] : ∀ lf ∈ leavesOf (run code (jumpTable code) cuts (byte 4).i (byte 4).S),
     ∀ (env : Env) n i v, OutcHyp 4 env n i v → CondsOk env lf.conds →
       Outc n i (v 0) (v 1) (v 2) (v 3) lf := by
   intro lf hlf env n i v hh hc

@@ -35,7 +35,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {F : FinG} {rt : Runtime} {σ2 σ' σ : RtState} {l2 l : Nat → BitVec 64 × Nat}
+variable [Host] {F : FinG} {rt : Runtime} {σ2 σ' σ : RtState} {l2 l : Nat → BitVec 64 × Nat}
   {m2 d1 dS d : DataMem} {hh : VecHdr} {pp : BitVec 64} {m : MachineData} {D : List (BitVec 64 × Nat)}
   {W : BitVec 64 → Prop} {sb : BitVec 64 → Prop} {rs : BitVec 64}
 

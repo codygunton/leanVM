@@ -34,7 +34,7 @@ open LeanVM LeanVM.Prover
 @[expose] public section
 
 section
-variable [Kraken.Labels] {Z : BitVec 64 → Prop} {σe σ σs : RtState} {me m ms : MachineData} {tb cell : BitVec 64}
+variable [Host] {Z : BitVec 64 → Prop} {σe σ σs : RtState} {me m ms : MachineData} {tb cell : BitVec 64}
   {off n n' unit : Nat} {R : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat} {H : BitVec 64 → Prop} {q : BitVec 64}
 
 /-- **The image at a later state**: `RunSeg` leaves alone what the image fixes, and takes no byte of the statics and the
@@ -78,12 +78,12 @@ theorem callImage_seg (h : CallImage proveImageAll σe tb off n unit R buf cap m
       cellsOff := h.held.cellsOff
       cellsApart := h.held.cellsApart } }
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem statics_shared : ∀ l ∈ proveImageAll.statics, l ∈ readyStatics ∨ l ∈ startStatics ∨
     l = (statxStateLabel, 1) ∨ l = (hrkOsFunctions, 8) ∨ l = (tableLabel, ProverX64V3Clmul.Hints.tableBytes) :=
         by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem locals_shared : ∀ l ∈ proveImageAll.locals, l = (scratchDtpoffLabel, scratchCellBytes) ∨
     l = (workerIdDtpoffLabel, 8) ∨ l = (inTaskDtpoffLabel, 1) ∨ l = (keysDtpoffLabel, 24) ∨
       l = (spawnHooksDtpoffLabel, 16) := by decide +kernel

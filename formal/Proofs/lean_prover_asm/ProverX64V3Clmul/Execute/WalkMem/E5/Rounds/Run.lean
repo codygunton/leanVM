@@ -33,7 +33,7 @@ open ProverX64V3Clmul.Execute.WalkMem (jt)
 /-- **At directive 4237**, the lanes `a`: the frame's 2696 bytes from `R - 8` and the round
 constants' 192 data memory that does not wrap, apart; the constants in place; the lanes in the
 slots `752 + 8 i`. -/
-structure RoundsPre [Kraken.Labels] (m : MachineData) (a : KeccakState) : Prop where
+structure RoundsPre [Host] (m : MachineData) (a : KeccakState) : Prop where
   frame : Mapped m.dmem (rspOf m - 8#64) 2696
   frameNoWrap : NoWrap (rspOf m - 8#64) 2696
   rc : Mapped m.dmem ProverAsm.Statement.TranscriptTier.rcAddr 192
@@ -77,7 +77,7 @@ theorem lanesG_get (g : Nat → BitVec 64) (i : Nat) (h : i < 25) :
   simp [lanesG]
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem rel_lanesNF : ∀ i (h : i < 25), Rel E lanesNF[i] (lanesG E.vars)[i] := by
   intro i h
@@ -175,7 +175,7 @@ theorem frame_reg {c : Cut} (hc : c.rs = cutRs) {g : Nat → BitVec 64} {d : Mac
   rw [cut_regions hc]; rfl
 
 /-- A cut's alias holds when ghost 18 is the round constants' address. -/
-theorem alias_ok [Kraken.Labels] {c : Cut} (hrs : c.rs = cutRs) (hal : c.aliases = rcAlias)
+theorem alias_ok [Host] {c : Cut} (hrs : c.rs = cutRs) (hal : c.aliases = rcAlias)
     {g : Nat → BitVec 64} {d : MachineData} {ret : BitVec 64} (h : g 18 = ProverAsm.Statement.TranscriptTier.rcAddr) :
     ∀ q ∈ c.aliases, q.1.eval (c.env g d ret) =
       (c.env g d ret).base q.2.1 + BitVec.ofInt 64 q.2.2 := by

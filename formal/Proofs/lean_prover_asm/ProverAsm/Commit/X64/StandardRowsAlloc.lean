@@ -27,7 +27,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Commit.X64
 def nOf (dim : Nat) : Nat := dim * (dim + 1) / 2
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The environment of a block that calls `l` through its GOT slot, `ret` the return address. -/
 def gotEnv (m0 d : MachineData) (l : Label) (ret : BitVec 64) : Env :=
@@ -45,7 +45,7 @@ theorem nS_eval : ∀ d < 64, BinOp.apply .shr .W64 (BinOp.apply .mul .W64 (BinO
 theorem nOf_ge : ∀ d < 64, 1 ≤ d → d ≤ nOf d ∧ nOf d < 2 ^ 11 := by decide
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {dim : Nat} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {dim : Nat} {m0 : MachineData}
 
 /-- **A block that calls through a GOT slot**: its environment is well formed, and the state it starts from. -/
 theorem gotEnv_ok (c : Env0 rt S σ0 dim m0) {d : MachineData} (ht : Traj rt S σ0 m0 σ d.dmem)
@@ -94,7 +94,7 @@ theorem W_frame_block {env : Env} {S' : SState} {d' : MachineData} (hm : Match e
     rw [addr_add, ← frame_addr, Sym.toNat_add_ofNat _ _ (by omega)] at h1 h2
     omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The pushed registers kept where each frame word from `6584` is. -/
 theorem Pushed.keep {d d' : DataMem} (h : Pushed m0 d)
     (hk : ∀ o, 6584 ≤ o → o + 8 ≤ 6640 → ∀ x, W d (fbase m0 + BitVec.ofNat 64 o) x → W d' (fbase m0 + BitVec.ofNat 64 o) x) :
@@ -250,7 +250,7 @@ theorem alloc2_ok {rt' : Runtime} (hw : Weaker rt rt') {G Stp : MachineState →
   have hpost := hal.1
   have hsv : ∀ r, calleeSaved r = true → reg s3.data r = reg s2.data r := hpost.1.1
   have hkl : KeepsLive σ σ' := fun b hb => by
-    rcases hal.2.1 with ⟨-, h'⟩ | ⟨-, -, -, h'⟩ <;> rw [h'] <;> simp [hb]
+    rcases hal.2.1 with ⟨-, h', -⟩ | ⟨-, -, -, h'⟩ <;> rw [h'] <;> simp [hb]
   refine .done _ (.inl ⟨σ', {
     rsp := by rw [hrsp3, hrsp2, fbase_eq]
     traj := traj_rt ht2 c.entry (by omega) (by omega) hrsp2 hpost hkl hal.2.2
@@ -284,7 +284,7 @@ theorem alloc2_ok {rt' : Runtime} (hw : Weaker rt rt') {G Stp : MachineState →
     live1 := h.live
     res := by
       rcases hal.2 with ⟨h0, hl'⟩ | ⟨h0, hh, hal', hl'⟩
-      · exact .inl ⟨h0, hfull h0, hl'⟩
+      · exact .inl ⟨h0, hfull h0, hl'.1, hl'.2⟩
       · refine .inr ⟨h0, hh.2.1, fun i hi => ?_, hal', hl'⟩
         rcases (hh.2.2 i hi).1 with h' | h' | h'
         · exact ht2.own _ h'
@@ -374,11 +374,11 @@ theorem copy_ok {F : Prop} (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {Sc :
       (frame_wf c ht1 (Host.addrOf (k + b140Offset + b140.length)).toBitVec) (fun _ _ => rfl)
       (hpc1.trans (hp.label label_110_at)) (frame_match hrsp1 _) fun s' hm' hpc' => ?_
     rw [stop2_exit] at hpc'
-    have hF : F := by
-      rcases h.res with ⟨-, h', -⟩ | ⟨h', -⟩
-      · exact h'
+    have hF : F ∧ Host.refuses := by
+      rcases h.res with ⟨-, h', -, hr⟩ | ⟨h', -⟩
+      · exact ⟨h', hr⟩
       · exact absurd hP0 h'
-    exact .done _ (.inr (stop_alloc hF hpc'.1 (hm'.regs .rdi _ stop2_rdi)))
+    exact .done _ (.inr (stop_alloc hF.1 hpc'.1 (hm'.regs .rdi _ stop2_rdi) hF.2))
   simp only [hP0, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc1
   set P := reg st.data .rax with hPdef
   obtain ⟨hPne, hPnw, hPfr, hPal, hlive⟩ : P ≠ 0 ∧ NoWrap P (8 * nOf dim) ∧

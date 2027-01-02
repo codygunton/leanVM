@@ -33,7 +33,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels] (rt : Runtime) (r : Run)
+variable [Host] (rt : Runtime) (r : Run)
 
 /-- **The loop's facts with the map empty**, the function holding the extra blocks `ex`, the
 `w`th word a key. -/
@@ -45,7 +45,7 @@ def PE (cj w : Nat) (ex : List HeapBlock) (g : Nat → BitVec 64) (d : MachineDa
 
 /-- **`malloc` returned** (`M0`): a block `g 81`, unless `0`, held. -/
 def PM0 (cj w : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  g 81 ≠ 0 → PE rt r cj w [(g 81, 368)] g d
+  (g 81 ≠ 0 → PE rt r cj w [(g 81, 368)] g d) ∧ (g 81 = 0 → Host.refuses)
 
 /-- **The new root's block** (`MB`): `g 81`, not `0`, held. -/
 def PMB (cj w : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -61,7 +61,7 @@ theorem rootN_size (a : BitVec 64) (x : Nat) : (rootN a x).size = 368 := rfl
 theorem flat_rootN (a : BitVec 64) (x : Nat) : flatBlocks [rootN a x] = [(a, 368)] := rfl
 
 section
-variable [Kraken.Labels] {rt : Runtime} {r : Run}
+variable [Host] {rt : Runtime} {r : Run}
 
 theorem pe_ghosts {cj w : Nat} {ex : List HeapBlock} {g g' : Nat → BitVec 64} {d : MachineData}
     (hg : ∀ j ∈ loopGhosts, g' j = g j) (h : PE rt r cj w ex g d) : PE rt r cj w ex g' d := by
@@ -259,16 +259,16 @@ theorem m0_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w : Nat} {g : Nat → BitV
     {st : MachineState} (hA : r.At S M0 (PM0 rt r cj w) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ PnStop st' ∨ r.In S PG (PPG rt r cj w) st') st := by
   refine At2.walk hr.1 hA (cuts := cuts) (jt := jt) weM0 ⟨trivial, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- `malloc` failed: `handle_alloc_error(8, 368)`
     exact (ProverAsm.Runtime.X64.StopSite.stop_call_alloc hr.1 weStop rfl hpc
-      (ProverAsm.Runtime.X64.StopSite.leaf_site hA (b := g 17) (n := fsz + 8) rfl (by decide) hm rsp_eStop)).mono fun _ h => .inl (.of_alloc h)
+      (ProverAsm.Runtime.X64.StopSite.leaf_site hA (b := g 17) (n := fsz + 8) rfl (by decide) hm rsp_eStop) (hA.p.2 (by have := hc.1; simpa [SBool.eval, Sym.eval, Chunk.eq64, Chunk.and64] using this))).mono fun _ h => .inl (.of_alloc h)
   · -- the block
     have hc1 : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (g 81) (g 81)) (BitVec.ofNat 64 0) =
         false := hc.1
     rw [Chunk.and64, Chunk.eq64] at hc1
     have h81 : g 81 ≠ 0 := fun h => by rw [h] at hc1; exact absurd hc1 (by decide)
-    have hP := hA.p h81
+    have hP := hA.p.1 h81
     have hrt := hP.1.2.2.2.2.2.2.2.2.2.2.2
     have hxnN : ((g 81, 368) : HeapBlock) ∈ (g 31, 128 * r.prog.length) ::
         bytecodeBlocks st.data.dmem (nBlk r.prog.length) (g 65).toNat cj ++ [(g 81, 368)] :=
@@ -306,7 +306,7 @@ theorem place_empty (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S) (hmal : M
       (n := 368) (P' := PM0 rt r cj w) hr hS hSc hmal hA (ex := []) hb rfl rfl
       (fun q b m hq h => absurd (hlenK ▸ regions_lt (B := K.toCut) h) (by omega)) hm hpc
       (by decide) (by decide) rdi_eK rsp_eK ww_eK0 ok_eKM cov_eKM (by decide) rfl rfl
-      fun d2 hb2 _ h81 => ?_)
+      fun d2 hb2 _ hrf => ⟨fun h81 => ?_, hrf⟩)
       fun st2 hA2 => m0_step hr hS hA2
     let g' := gC σeKM [(.rax, 81)] [] (K.envAt r.k g st.data) d2
     have hbk : BlkG rt r cj [(g' 81, 368)] g d2 := by

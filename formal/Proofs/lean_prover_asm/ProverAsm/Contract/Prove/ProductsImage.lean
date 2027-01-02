@@ -29,7 +29,7 @@ theorem productsVtables_mem : ∀ v ∈ gkrVtables ++ fillEqVtables, (v.1, vtabl
   decide +kernel
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The jobs' objects are among those that the program only reads.** -/
 theorem productsJobs_fixed {r : BitVec 64 × Nat} (hr : r ∈ productsJobs) : r ∈ proveImageAll.fixed ∧ 0 < r.2 := by

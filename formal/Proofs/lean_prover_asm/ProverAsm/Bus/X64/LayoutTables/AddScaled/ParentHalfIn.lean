@@ -41,7 +41,7 @@ theorem low8_bytes (x : BitVec 64) : low .W8 (UnOp.apply (.bytes 0 1) .W64 x) = 
 /-- The code's choice by the side's byte (131): the parent's for `i ≤ 5`, else the new node's. -/
 abbrev sideS (x y : Sym) : Sym := .ite (.cmp .eq .W8 (.un (.bytes 0 1) .W64 (.var 131)) (.lit 0)) x y
 
-theorem side_sel [Kraken.Labels] {env : Env} {i : Nat}
+theorem side_sel [Host] {env : Env} {i : Nat}
     (h : low .W8 (env.vars 131) = low .W8 (BitVec.ofNat 64 (if i ≤ 5 then 0 else 1))) (x y : Sym) :
     (sideS x y).eval env = if i ≤ 5 then x.eval env else y.eval env := by
   show (if CmpOp.apply .eq .W8 (UnOp.apply (.bytes 0 1) .W64 (env.vars 131)) (BitVec.ofNat 64 0) then _ else _) = _
@@ -169,7 +169,7 @@ abbrev limU60 : List (Nat × Nat × Nat) :=
 
 /-- **The half's address and length as the code reads them**, for any parent splitting with the ghosts `g`: the
 side's choice of the parent (100) and the new node (130), of the parent's and the new node's length words. -/
-theorem half_vals [Kraken.Labels] {env : Env} {g : Nat → BitVec 64} {p : Node} {i : Nat} {l : Node}
+theorem half_vals [Host] {env : Env} {g : Nat → BitVec 64} {p : Node} {i : Nat} {l : Node}
     (hv : ∀ j, j = 100 ∨ j = 130 ∨ j = 131 ∨ j = 132 → env.vars j = g j) (hSI : SplitI i g)
     (h100 : g 100 = p.addr) (hk : p.keys.length = 11) (he : p.edges.length = 12) (hi : i ≤ 11)
     (v6 : env.load 6 0 2 = BitVec.ofNat 64 (g 133).toNat)

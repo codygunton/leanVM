@@ -30,7 +30,7 @@ def FlagsSet (d : DataMem) (fp : Option (BitVec 64 × Nat)) : Prop :=
   ∃ f n, fp = some (f, n) ∧ ∀ i < n, d.get? (off f i) ≠ some 0
 
 /-- **Why `finish` stops**: a failed allocation, or a flag that is not set (its assertion). -/
-def FinStop [Kraken.Labels] (Full : Prop) (d : DataMem) (fp : Option (BitVec 64 × Nat)) (st : MachineState) : Prop :=
+def FinStop [Host] (Full : Prop) (d : DataMem) (fp : Option (BitVec 64 × Nat)) (st : MachineState) : Prop :=
   (Full ∧ FailStop st) ∨ ¬ FlagsSet d fp
 
 /-- **`finish`'s contract from the runtime `rt` to `rt'`**, for a builder whose nodes from the cut up are `n` bytes,
@@ -41,7 +41,7 @@ def FinishSpecAt [Host] (rt rt' : Runtime) (Full : Prop) (S lanes n : Nat) (E : 
     (fun s ↦ (s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧ FinishPostCap rt' S σ st np up ups fp m s.data ∧
       E s.data.df) ∨ (AtStop s ∧ FinStop Full m.dmem fp s)) ⟨m, Kraken.label! finishLabel⟩
 
-theorem _root_.ProverAsm.Contract.Commit.Merkle.FinishPre.weak [Kraken.Labels] {rt rt' : Runtime} (hw : Weaker rt rt')
+theorem _root_.ProverAsm.Contract.Commit.Merkle.FinishPre.weak [Host] {rt rt' : Runtime} (hw : Weaker rt rt')
     {S lanes : Nat} {σ : RtState} {st : Builder} {np up : BitVec 64} {ups : List (BitVec 64)}
     {fp : Option (BitVec 64 × Nat)} {m : MachineData} (h : FinishPre rt S lanes σ st np up ups fp m) :
     FinishPre rt' S lanes σ st np up ups fp m := ⟨RtPre.weak hw h.1, h.2⟩

@@ -83,7 +83,7 @@ theorem startMem_eq (plan : Plan) (v0 v1 : E) : startMem GPow plan (v0, v1) =
   rw [put _ 1 v1 (by show 1 < max plan.mainFrame 2; omega) rfl]
   rfl
 
-variable [Kraken.Labels] {c : Call} {u : Nat} {h : GPowHdr} {pt : VecHdr} {pg : Nat → BitVec 64} {n : Nat} {v0 v1 : E}
+variable [Host] {c : Call} {u : Nat} {h : GPowHdr} {pt : VecHdr} {pg : Nat → BitVec 64} {n : Nat} {v0 v1 : E}
   {d : DataMem}
 
 /-- The links' table in the frame is hashbrown's static empty one. -/

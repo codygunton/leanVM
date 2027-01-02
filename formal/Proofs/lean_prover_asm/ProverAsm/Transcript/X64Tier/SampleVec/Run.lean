@@ -723,7 +723,7 @@ theorem sampleVec_runTo {rt0 : Runtime} {Full : Prop} (hw : ProverAsm.Contract.C
     Eventually (step1 Host.exe) (fun st ↦ Done rt N σ sp pf os ph m0 st ∨
       (Full ∧ AllocStop st)) ⟨m0, Kraken.label! sampleVecSym⟩ :=
   (sampleVec_runVia (F := fun _ ↦ Full) (Stp := fun _ ↦ False) hw hp (fun hn ↦ (hmal hn).via) hD hSm hND h0).mono fun _ h ↦
-    h.imp_right fun h ↦ h.elim (fun ⟨_, _, hF, _, hf⟩ ↦ ⟨hF, .inr hf⟩) False.elim
+    h.imp_right fun h ↦ h.elim (fun ⟨_, _, hF, _, hf⟩ ↦ ⟨hF, hf.alloc⟩) False.elim
 
 /-- **`sample_vec`'s run**: from its entry it returns as `CallPost`, or it is at the stop of a failed allocation,
 `malloc` and `duplex` meeting their contracts, with `N` bytes of stack: its frame, and `malloc`'s or `duplex`'s

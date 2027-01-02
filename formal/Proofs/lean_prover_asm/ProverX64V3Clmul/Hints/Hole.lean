@@ -28,7 +28,7 @@ theorem holeKept_of_writes [Kraken.Labels] {rt : Runtime} {T : Nat} {σ : RtStat
 
 /-- **A walk leaves the hole alone**: outside its regions, which are data memory of `d`, memory is
 `d`'s (as `Sym.Cfg.NoNew.of_match`). -/
-theorem holeKept_of_match [Kraken.Labels] {d m : MachineData} {env : Env} {S : SState}
+theorem holeKept_of_match [Host] {d m : MachineData} {env : Env} {S : SState}
     (hwf : env.WFRo) (hmem : env.mem0 = d.dmem) (hm : Match env S m) : HoleKept d m :=
   fun a _ ha ↦ by
     have hout : m.dmem.get? a = env.mem0.get? a := hm.outside a fun r b n hr ⟨h1, h2⟩ ↦ by

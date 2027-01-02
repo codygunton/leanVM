@@ -124,7 +124,7 @@ theorem shr_grp {g : Nat → BitVec 64} {j s : Nat} (h29 : (g 29).toNat = j) (hs
 end
 
 
-theorem gC_low [Kraken.Labels] {σ : List (Nat × Sym)} {resM : List (Nat × Nat × Nat)} {env : Env} {d : MachineData}
+theorem gC_low [Host] {σ : List (Nat × Sym)} {resM : List (Nat × Nat × Nat)} {env : Env} {d : MachineData}
     {j : Nat} (h1 : resM.find? (fun x => x.2.2 == j) = none) (h2 : σ.lookup j = none) :
     gC σ [] resM env d j = env.vars j := by
   unfold gC
@@ -132,7 +132,7 @@ theorem gC_low [Kraken.Labels] {σ : List (Nat × Sym)} {resM : List (Nat × Nat
   rw [h1]
   exact gOf_none h2
 
-theorem gC_sym [Kraken.Labels] {σ : List (Nat × Sym)} {resM : List (Nat × Nat × Nat)} {env : Env} {d : MachineData}
+theorem gC_sym [Host] {σ : List (Nat × Sym)} {resM : List (Nat × Nat × Nat)} {env : Env} {d : MachineData}
     {j : Nat} {T : Sym} (h1 : resM.find? (fun x => x.2.2 == j) = none) (h2 : σ.lookup j = some T) :
     gC σ [] resM env d j = T.eval env := by
   unfold gC
@@ -140,7 +140,7 @@ theorem gC_sym [Kraken.Labels] {σ : List (Nat × Sym)} {resM : List (Nat × Nat
   rw [h1]
   exact gOf_some h2
 
-theorem gC_res [Kraken.Labels] {σ : List (Nat × Sym)} {resM : List (Nat × Nat × Nat)} {env : Env} {d : MachineData}
+theorem gC_res [Host] {σ : List (Nat × Sym)} {resM : List (Nat × Nat × Nat)} {env : Env} {d : MachineData}
     {j r o : Nat} (h : resM.find? (fun x => x.2.2 == j) = some (r, o, j)) :
     gC σ [] resM env d j = word d.dmem (env.base r + BitVec.ofNat 64 o) := by
   unfold gC

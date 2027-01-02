@@ -36,7 +36,7 @@ def startRegions [Kraken.Labels] (m0 : MachineData) : List (BitVec 64 × Nat) :=
 /-- The function's outer memory: the runtime's at the entry, the stack below the frame, and, but the start's
 regions, what code that dispatches may write (`DispatchMem`) and the transcript's memory (the `ProverState`'s
 regions at the eighth stack word), which `prove_products_with`, `send` and the sumchecks write. -/
-def Out [Kraken.Labels] (σ0 : RtState) (S : Nat) (pool wp : BitVec 64) (T : Nat) (sc : Scratches)
+def Out [Host] (σ0 : RtState) (S : Nat) (pool wp : BitVec 64) (T : Nat) (sc : Scratches)
     (a : BalanceArgs) (m0 : MachineData) (p : BitVec 64) : Prop :=
   σ0.own p ∨ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - fsz) p ∨
     ((DispatchMem S σ0 pool wp T sc m0 p ∨ InRegions (a.ps.regions (BitVec.ofNat 64 (stackArg m0 8))) p) ∧
@@ -67,6 +67,9 @@ def baseW : List Write := gotWords 1 gotSyms ++ argW ++ pushW
 /-- The bytes a cut after the prologue may have changed: the frame below the return address (the pushes
 too: they were the caller's stack), the result. -/
 def dirtyF : List (Nat × Nat × Nat) := [(0, 0, fsz), (1, 0, 120)]
+
+/-- The bytes that a cut before 777 may have changed: the frame below the return address. The result is as at the entry. -/
+def dirtyE : List (Nat × Nat × Nat) := [(0, 0, fsz)]
 
 /-- The frame slot `o(%rsp)`'s word: offset `o + 8` of region 0. -/
 def slotW (o : Nat) (v : Sym) : Write := ⟨0, o + 8, 8, v⟩

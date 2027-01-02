@@ -99,14 +99,14 @@ theorem mapped32 {d : DataMem} {a : BitVec 64}
   have := h (i / 8) (by omega) (i % 8) (Nat.mod_lt _ (by decide))
   rwa [BitVec.add_assoc, ← BitVec.ofNat_add, show 8 * (i / 8) + i % 8 = i by omega] at this
 
-theorem eval_cntAddr [Kraken.Labels] (env : Env) (o : Nat) :
+theorem eval_cntAddr [Host] (env : Env) (o : Nat) :
     (cntAddr o).eval env = env.regs .r9 + env.load 0 o 8 + env.regs .r10 * BitVec.ofNat 64 4 := by
   simp only [cntAddr, eval_mkAdd64, eval_mkBin, Sym.eval, BinOp.apply, low_W64, ext_W64]
   exact BitVec.add_zero _
 
 /-! ## Memory after a step -/
 
-variable [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
+variable [Host] {env : Env} {S : SState} {m : MachineData}
 
 /-- A byte of a region of 4 bytes that one write of the block covers whole. -/
 theorem get?_written (hm : Match env S m) {r : Nat} {b : BitVec 64}

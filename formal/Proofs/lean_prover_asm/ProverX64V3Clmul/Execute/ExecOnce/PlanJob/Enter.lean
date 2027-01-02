@@ -42,17 +42,17 @@ open ProverX64V3Clmul.Execute.ExecOnce.Disp (eoK eoD eoH eoRs lvOf initKr)
 abbrev OnStk (c : Call) (q : BitVec 64) : Prop := scratchRet c.m0 (c.S + frameSize) q
 
 /-- **What the head writes of the program's bytes**: the stack, and the setups' statics and thread-locals. -/
-def HeadWr [Kraken.Labels] (c : Call) (tb q : BitVec 64) : Prop := OnStk c q ∨ ∃ o ∈ setupObjs, InRange (o.at tb).1 (o.at tb).2 q
+def HeadWr [Host] (c : Call) (tb q : BitVec 64) : Prop := OnStk c q ∨ ∃ o ∈ setupObjs, InRange (o.at tb).1 (o.at tb).2 q
 
 /-- **The real runtime and the shared memory at a point of the walk.** -/
-structure RealAt [Kraken.Labels] (rt : Runtime) (c : Call) (tb : BitVec 64) (off : Nat) (Sh : Shared) (r : RtState) (H : BitVec 64 → Prop) (d : DataMem) : Prop where
+structure RealAt [Host] (rt : Runtime) (c : Call) (tb : BitVec 64) (off : Nat) (Sh : Shared) (r : RtState) (H : BitVec 64 → Prop) (d : DataMem) : Prop where
   rt : RtAt rt r d
   sh : Sh.At r d H
   stk : ∀ q, OnStk c q → (d.get? q).isSome ∧ ¬ r.own q ∧ ¬ H q ∧ GotApart q 1
   img : ImageHere proveImage (c.S + frameSize) r tb off { c.m0 with dmem := d }
 
 /-- **The dispatch's head `d1` with the setups done**, from the point `d` at 244: `T` threads. -/
-structure Entered [Kraken.Labels] (rt : Runtime) (c : Call) (tb : BitVec 64) (off : Nat) (V : ExecVocab) (r : RtState) (H : BitVec 64 → Prop) (d : MachineData)
+structure Entered [Host] (rt : Runtime) (c : Call) (tb : BitVec 64) (off : Nat) (V : ExecVocab) (r : RtState) (H : BitVec 64 → Prop) (d : MachineData)
     (r1 : RtState) (H1 : BitVec 64 → Prop) (d1 : MachineData) (T : Nat) : Prop where
   lt : T < 2 ^ 64
   topo : TopologyAt T d1.dmem
@@ -69,7 +69,7 @@ structure Entered [Kraken.Labels] (rt : Runtime) (c : Call) (tb : BitVec 64) (of
   df : d1.df = d.df
 
 /-- **The state `s` after the head's walk**, against the head `d1`. -/
-structure HeadS [Kraken.Labels] (c : Call) (tb : BitVec 64) (d1 s : MachineData) : Prop where
+structure HeadS [Host] (c : Call) (tb : BitVec 64) (d1 s : MachineData) : Prop where
   rsp : rspOf s = c.fr.base + 8#64
   df : s.df = false
   kept : Kept d1.dmem s.dmem
@@ -80,14 +80,14 @@ structure HeadS [Kraken.Labels] (c : Call) (tb : BitVec 64) (d1 s : MachineData)
   regs : ∀ x ∈ initKr, reg s x = reg d1 x
 
 /-- The kit's parameters before the pool is known. -/
-def eoX [Kraken.Labels] (tb : BitVec 64) (off T : Nat) : DispPool := ⟨T, 0, 0, tb + addrOf inTaskDtpoffLabel, tb + addrOf workerIdDtpoffLabel, 0, fun _ ↦ tb, off⟩
+def eoX [Host] (tb : BitVec 64) (off T : Nat) : DispPool := ⟨T, 0, 0, tb + addrOf inTaskDtpoffLabel, tb + addrOf workerIdDtpoffLabel, 0, fun _ ↦ tb, off⟩
 
 end
 
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {c : Call} {tb cell : BitVec 64} {off T : Nat} {Sh : Shared} {r r1 r2 : RtState} {H H1 H2 : BitVec 64 → Prop}
+variable [Host] {rt : Runtime} {c : Call} {tb cell : BitVec 64} {off T : Nat} {Sh : Shared} {r r1 r2 : RtState} {H H1 H2 : BitVec 64 → Prop}
   {d d1 d2 : MachineData} {X : DispPool} {q : BitVec 64}
 
 /-! ## The frame -/
@@ -126,7 +126,7 @@ theorem kit_frame (he : Entry c) (hS : 8 ≤ c.S) : FrameOk eoK (eoCtx rt c X) :
   exact ⟨hS, by show (c.fr.base - BitVec.ofNat 64 c.S).toNat + (c.S - 8) = (c.fr.base - 8#64).toNat; omega,
     by show (c.fr.base - 8#64).toNat + 2912 ≤ _; omega, by decide, by show (c.fr.base - 8#64).toNat % 16 = 0; omega⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of the function's frame, in the kit's. -/
 theorem kit_off (c : Call) (o : Nat) : c.fr.base + BitVec.ofNat 64 o = c.fr.base - 8#64 + BitVec.ofNat 64 (o + 8) := by
   rw [Nat.add_comm o 8, BitVec.ofNat_add, ← BitVec.add_assoc]
@@ -245,7 +245,7 @@ theorem Entered.trans {V : ExecVocab} {T' : Nat} (hla : LiveApart r d.dmem) (h :
 
 /-! ## The state after the walk -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem regs_kr {P : Reg64 → Prop} (h : ∀ x ∈ eoRs, P x.1) : ∀ x ∈ initKr, P x := fun x hx ↦ by
   have : ∃ y ∈ eoRs, y.1 = x := (show ∀ x ∈ initKr, ∃ y ∈ eoRs, y.1 = x by decide) x hx
   obtain ⟨y, hy, rfl⟩ := this
@@ -262,7 +262,7 @@ theorem regs_eval {c' : DispCtx} {s : MachineData} (h : ∀ x ∈ eoRs, reg s x.
     rw [List.mem_singleton.1 hx]
     rfl)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem kit_rsp (c : Call) : c.fr.base - 8#64 + 16#64 = c.fr.base + 8#64 := by
   rw [show (16#64 : BitVec 64) = 8#64 + 8#64 from rfl, ← BitVec.add_assoc, BitVec.sub_add_cancel]
 

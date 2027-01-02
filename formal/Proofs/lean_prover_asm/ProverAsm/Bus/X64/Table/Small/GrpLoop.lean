@@ -71,9 +71,9 @@ sym_walk wG1 := run code (jumpTable code) cuts 337 ((gp true).S grpV)
 sym_walk w545 := run code (jumpTable code) cuts 545 (ct.S grpV)
 
 theorem grp0_ok : (tabAt grpT0 wG0.S2 ((grpT1 false).map (·.1))).any (sameT · (grpT1 false)) = true ∧ (gp false).keeps wG0.S2 = true ∧ (gp false).ok wG0.S2 grpV = true := by
-  decide +kernel
+  heavy_decide
 theorem grp1_ok : (tabAt grpT0 wG1.S2 ((grpT1 true).map (·.1))).any (sameT · (grpT1 true)) = true ∧ (gp true).keeps wG1.S2 = true ∧ (gp true).ok wG1.S2 grpV = true := by
-  decide +kernel
+  heavy_decide
 
 public section
 

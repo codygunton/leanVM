@@ -89,7 +89,7 @@ abbrev Loop.bl (d : DataMem) (sz : Nat) (w0 : BitVec 64) (i : Nat) : List Blk :=
   vecBlock sz (fieldOf d (Loop.w w0 i) 0) (fieldOf d (Loop.w w0 i) 1)
 
 /-- The registers and locals the loop keeps: `ks` holding `kv`, the locals `L0`. -/
-def Keep [Kraken.Labels] (F : Fr) (m0 : MachineData) (ks : List Reg64) (kv : Reg64 → BitVec 64)
+def Keep [Host] (F : Fr) (m0 : MachineData) (ks : List Reg64) (kv : Reg64 → BitVec 64)
     (L0 : BitVec 64 → Option UInt8) (st : MachineState) : Prop :=
   (∀ r ∈ ks, st.data.regs.get64 r = kv r) ∧ ∀ a, Loc F m0 a → st.data.dmem.get? a = L0 a
 

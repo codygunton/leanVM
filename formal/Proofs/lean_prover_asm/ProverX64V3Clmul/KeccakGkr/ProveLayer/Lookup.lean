@@ -75,15 +75,15 @@ theorem toE_zero : (⟨0, 0, 0⟩ : F192).toE = 0 := by
   exact left_eq_add.mp h
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem zext8_toNat (x : BitVec 64) : ((UnOp.zext .W8).apply .W32 x).toNat = x.toNat % 256 := by
   simp only [UnOp.apply, NativeRustcX64.Sym.ext, NativeRustcX64.Sym.low, Width.bits]
   simp [BitVec.toNat_setWidth]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem shr_lit (x : BitVec 64) {j : Nat} (hj : j < 56) :
     BinOp.apply .shr .W64 x (BitVec.ofNat 64 (256 * (j / 32) + 8 * (j % 8))) = x >>> (8 * (j % 8)) := by
   have hc : shiftCount .W64 (BitVec.ofNat 64 (256 * (j / 32) + 8 * (j % 8))) = 8 * (j % 8) :=
@@ -91,7 +91,7 @@ theorem shr_lit (x : BitVec 64) {j : Nat} (hj : j < 56) :
   simp only [BinOp.apply, NativeRustcX64.Sym.ext, NativeRustcX64.Sym.low, Width.bits, BitVec.setWidth_eq, hc]
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Three times a byte, as the code computes it. -/
 theorem tri_toNat {a : BitVec 64} (h : a.toNat < 256) :
     (BinOp.apply .add .W64 a (BinOp.apply .mul .W64 a (BitVec.ofNat 64 2))).toNat = 3 * a.toNat ∧
@@ -158,7 +158,7 @@ theorem lk_bounds {env : Env} {v : ℕ → BitVec 64} {m : MachineData} (hv : �
     show (BinOp.apply .add .W64 ((lkZ j).eval env) (BinOp.apply .mul .W64 ((lkZ j).eval env) (BitVec.ofNat 64 2))).toNat < 766
     rw [this, hz]; omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- An environment with one writable region, apart from the others. -/
 theorem wf_one {env : Env} (w : Nat) (hall : ∀ e ∈ env.regions, Mapped env.mem0 e.1 e.2 ∧ NoWrap e.1 e.2)
     (hro : ∀ i < env.regions.length, i ≠ w → i ∈ env.roRegions) {W : BitVec 64 × Nat} (hw : env.regions[w]? = some W)

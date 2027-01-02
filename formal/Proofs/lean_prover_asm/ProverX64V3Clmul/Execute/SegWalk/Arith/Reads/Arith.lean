@@ -102,7 +102,7 @@ theorem add1_64 (a : Nat) :
 
 /-! ## Loads -/
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **A load of a word in memory.** -/
 theorem load_of {r off n v : Nat} {b : BitVec 64} (hb : env.base r = b)

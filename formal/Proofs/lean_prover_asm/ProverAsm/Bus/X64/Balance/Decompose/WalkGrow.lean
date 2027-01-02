@@ -7,6 +7,8 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Balance.Decompose.Block
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.LeafProveBalance
+public meta import ProverAsm.Bus.X64.Balance.LeafChk
+import ProverAsm.Heavy
 
 /-!
 # `decompose_prove`'s blocks loop: the walks around the jobs' `grow_one`
@@ -66,23 +68,23 @@ def σGr : List (Nat × Sym) := [(123, addS (.var 82) (.bin .shl .W64 (.var 83) 
 def cGrChk (s : Nat) (S : SState) : Bool :=
   edgeOk2 σGr (cGr s) (cN s) 8 S limO && ((cGr s).dirty ++ limO).all (covered σGr [] (cGr s) (cN s))
 
-theorem w_cJh0_ok : cJhChk 0 w_cJh0.S0 w_cJh0.S1 w_cJh0.S2 = true := by decide +kernel
+theorem w_cJh0_ok : cJhChk 0 w_cJh0.S0 w_cJh0.S1 w_cJh0.S2 = true := by heavy_decide
 
-theorem w_cJh1_ok : cJhChk 1 w_cJh1.S0 w_cJh1.S1 w_cJh1.S2 = true := by decide +kernel
+theorem w_cJh1_ok : cJhChk 1 w_cJh1.S0 w_cJh1.S1 w_cJh1.S2 = true := by heavy_decide
 
-theorem w_cJh2_ok : cJhChk 2 w_cJh2.S0 w_cJh2.S1 w_cJh2.S2 = true := by decide +kernel
+theorem w_cJh2_ok : cJhChk 2 w_cJh2.S0 w_cJh2.S1 w_cJh2.S2 = true := by heavy_decide
 
-theorem w_cG0_ok : cGChk 0 w_cG0.S0 = true := by decide +kernel
+theorem w_cG0_ok : cGChk 0 w_cG0.S0 = true := by heavy_decide
 
-theorem w_cG1_ok : cGChk 1 w_cG1.S0 = true := by decide +kernel
+theorem w_cG1_ok : cGChk 1 w_cG1.S0 = true := by heavy_decide
 
-theorem w_cG2_ok : cGChk 2 w_cG2.S0 = true := by decide +kernel
+theorem w_cG2_ok : cGChk 2 w_cG2.S0 = true := by heavy_decide
 
-theorem w_cGr0_ok : cGrChk 0 w_cGr0.S0 = true := by decide +kernel
+theorem w_cGr0_ok : cGrChk 0 w_cGr0.S0 = true := by heavy_decide
 
-theorem w_cGr1_ok : cGrChk 1 w_cGr1.S0 = true := by decide +kernel
+theorem w_cGr1_ok : cGrChk 1 w_cGr1.S0 = true := by heavy_decide
 
-theorem w_cGr2_ok : cGrChk 2 w_cGr2.S0 = true := by decide +kernel
+theorem w_cGr2_ok : cGrChk 2 w_cGr2.S0 = true := by heavy_decide
 
 end
 

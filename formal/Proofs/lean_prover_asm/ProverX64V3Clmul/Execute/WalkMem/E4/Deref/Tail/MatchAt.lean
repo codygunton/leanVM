@@ -67,7 +67,7 @@ theorem FrameAt.of_kept (h : On c s L m) {j : Nat} (hj : j < 6) (hrsp : rspOf y 
 
 omit [Host] in
 /-- **`On.handler_match` from the frame alone.** -/
-theorem FrameAt.handler_match [Kraken.Labels] (h : FrameAt c s L m)
+theorem FrameAt.handler_match [Host] (h : FrameAt c s L m)
     {ex : List Region} {ro : List Nat} {ret : BitVec 64}
     {regs : List (Reg64 × Sym)} {ws : List Write} {al : List (Sym × Nat × Int)}
     {labs : List (Label × Nat)} {bd : List (Sym × Nat)}

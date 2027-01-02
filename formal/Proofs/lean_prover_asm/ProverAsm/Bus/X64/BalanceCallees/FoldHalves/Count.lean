@@ -35,7 +35,7 @@ theorem mulhi_div48 {q : Nat} (hq : 48 * q < 2 ^ 64) :
   omega
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- The iterator's span `24 L`, as the code subtracts its words. -/
 theorem span_eval {p L : Nat} (h0 : env.load 2 0 8 = BitVec.ofNat 64 p)

@@ -146,20 +146,21 @@ theorem RtPostRel.unholed (h : RtPostRel (rt.holed H) S (σ.holed H) σ' G R m m
   · exact .inr (.inr (.inr (Option.isNone_iff_eq_none.mpr (hH p hp))))
   · exact .inr hp
 
-theorem Allocated.holed {p : BitVec 64} {n : Nat} {align : BitVec 64 → Prop}
-    (h : Allocated rt S σ σ' m m' p n align) (hI : ∀ p, H p → InHole p)
-    (hH : ∀ p, H p → m.dmem.get? p = none) :
-    Allocated (rt.holed H) S (σ.holed H) (σ'.holed H) m m' p n align := by
-  obtain ⟨hp, hc, hk⟩ := h
-  have hH' := hk.unmapped hI hH
-  exact ⟨hp.holed hH hH', hc.imp_right fun ⟨h0, hd, ha, hl⟩ => ⟨h0, hd.holed hH', ha, hl⟩, hk⟩
-
 end
 
 /-! ## The contracts -/
 
 section
 variable [Host] {rt : Runtime} {H : BitVec 64 → Prop} {S : Nat} (hI : ∀ p, H p → InHole p)
+omit hI in
+theorem Allocated.holed {σ σ' : RtState} {m m' : MachineData} {p : BitVec 64} {n : Nat} {align : BitVec 64 → Prop} {why : Prop}
+    (h : Allocated rt S σ σ' m m' p n align why) (hI : ∀ p, H p → InHole p)
+    (hH : ∀ p, H p → m.dmem.get? p = none) :
+    Allocated (rt.holed H) S (σ.holed H) (σ'.holed H) m m' p n align why := by
+  obtain ⟨hp, hc, hk⟩ := h
+  have hH' := hk.unmapped hI hH
+  exact ⟨hp.holed hH hH', hc.imp_right fun ⟨h0, hd, ha, hl⟩ => ⟨h0, hd.holed hH', ha, hl⟩, hk⟩
+
 include hI
 
 theorem MallocSpec.holed (h : MallocSpec rt S) : MallocSpec (rt.holed H) S := by

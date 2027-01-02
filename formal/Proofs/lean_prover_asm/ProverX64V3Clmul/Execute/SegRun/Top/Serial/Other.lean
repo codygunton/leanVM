@@ -46,7 +46,7 @@ def WalkFailsPin [Host] [LanesPin] (W : Prop) (c : Ctx) : Prop :=
   ∀ (x : WalkState GPow) stop, WalkIn stop x → WalkFromPin c x stop (FailStop ((∃ e, ProverAsm.Model.Execute.walk c.plan stop x.2.2 x.1 x.2.1 = .error e) ∧ W))
 
 /-- **The model's pass from `s` gives the error `e`**: in the walk to the marked stream, or in the walks before a dispatch. -/
-def PassErr [Kraken.Labels] (c : Ctx) (s : WalkState GPow) (e : ProverAsm.Model.Execute.ExecError) : Prop :=
+def PassErr [Host] (c : Ctx) (s : WalkState GPow) (e : ProverAsm.Model.Execute.ExecError) : Prop :=
   Walk (execInterp c.plan) .first s (.error e) ∨
     ∃ y, Walk (execInterp c.plan) .first s (.ok (true, y)) ∧ prep (execDriver (T := GPow) c.plan) c.threads y (.exit (.err e))
 

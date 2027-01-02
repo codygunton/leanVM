@@ -62,7 +62,7 @@ def JoinOff (i : Nat) : Prop :=
   (256 ≤ i ∧ i < 264) ∨ (536 ≤ i ∧ i < 540) ∨ (544 ≤ i ∧ i < 548) ∨ (552 ≤ i ∧ i < 560)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The `Pool` at `drain`'s return**: `entry` and `exited` `0`, the dispatch lock taken (`1`) and
 not poisoned, the panic lock free and not poisoned, no payload, the `Pool` data memory that does not
@@ -113,7 +113,7 @@ theorem WordAt.zero_append {d : DataMem} {a : BitVec 64} {n m : Nat} (h1 : WordA
       rwa [add_off, Nat.add_sub_cancel' (by omega)] at this
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-! ## Reading the join's words -/
 
@@ -131,7 +131,7 @@ theorem JoinAt.panicPoison {p : BitVec 64} {d : DataMem} (h : JoinAt p d) :
 
 /-! ## From the publication to `drain`'s return -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A `Pool` word that a change of memory keeps, at offsets it does not write. -/
 theorem wordAt_pool {p : BitVec 64} {d0 d : DataMem} {X : Nat → Prop}
     (hag : ∀ i < poolBytes, ¬ X i → d.get? (p + BitVec.ofNat 64 i) = d0.get? (p + BitVec.ofNat 64 i))
@@ -201,7 +201,7 @@ theorem runClaims_get?_of {eff : Claim → DataMem → DataMem} {W : Claim → B
 /-- **A byte that `drain` leaves**: off the scratch stack, the counter, `Free` and the runtime's
 memory, in no claim's footprint, and neither a block that the renaming moves nor a pointer word
 that it renames. -/
-theorem DrainPost.get?_eq [Kraken.Labels] {S T : Nat} {job : Job} {c : Nat}
+theorem DrainPost.get?_eq [Host] {S T : Nat} {job : Job} {c : Nat}
     {eff : Claim → DataMem → DataMem} {Same : DataMem → DataMem → Prop}
     {B : DataMem → BitVec 64 → Prop} {P : BitVec 64 → Prop} {W : Claim → BitVec 64 → Prop}
     {Free : BitVec 64 → Prop} {rt : Runtime} {σ : RtState} {tbs : Nat → BitVec 64} {off : Nat}
@@ -223,7 +223,7 @@ theorem DrainPost.get?_eq [Kraken.Labels] {S T : Nat} {job : Job} {c : Nat}
 /-! ## After the join -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The pool is between two dispatches again** after the join: from the pool in `d0`, before the
 publication, memory that keeps data memory mapped, the `Pool`'s bytes but at the publication's and
@@ -312,7 +312,7 @@ theorem ranInOrder_nil {T : Nat} {eff : Claim → DataMem → DataMem}
 
 /-- **`drain`'s run, in index order**: from the counter at `0`, for claims that commute up to the
 renaming. -/
-theorem DrainPost.ranInOrder [Kraken.Labels] {S T : Nat} {job : Job}
+theorem DrainPost.ranInOrder [Host] {S T : Nat} {job : Job}
     {eff : Claim → DataMem → DataMem} {Same : DataMem → DataMem → Prop}
     {B : DataMem → BitVec 64 → Prop} {P : BitVec 64 → Prop} {Free : BitVec 64 → Prop}
     {rt : Runtime} {σ : RtState} {tbs : Nat → BitVec 64} {off : Nat}

@@ -80,7 +80,7 @@ def krc (m0 : MachineData) : List (Reg64 × BitVec 64) :=
   [(.r14, reg m0 .rdx), (.r15, frm 608 m0 + BitVec.ofNat 64 8)]
 
 /-- **A state of the body.** -/
-abbrev M [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (d : Nat) (σ : RtState)
+abbrev M [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (d : Nat) (σ : RtState)
     (kr : List (Reg64 × BitVec 64)) (m : MachineData) : Prop :=
   Md rt S 608 σ0 [] (wsF (ou m0)) σ0.live m0 pu cs d σ [] (kr0 m0 ++ kr) m
 
@@ -99,7 +99,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S0 : Nat} {σ0 σ : RtState} {tb : BitVec 64} {m0 m m1 : MachineData}
+variable [Host] {rt : Runtime} {S S0 : Nat} {σ0 σ : RtState} {tb : BitVec 64} {m0 m m1 : MachineData}
   {kr : List (Reg64 × BitVec 64)} {ret a b : BitVec 64} {e : Option (BitVec 64)}
 
 theorem outs (h : AttrPre rt S σ0 tb m0) : ∀ o ∈ ou m0, OutN σ0 S tb m0 o.1 o.2 := fun o ho ↦ by
@@ -205,7 +205,7 @@ theorem from128 (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt
       (.inl (out_lit hm (r := 1) (sz := 176) rfl (by decide) (by decide) (by decide +kernel)))
 
 /-- `try_statx`'s result in the frame. -/
-def Got [Kraken.Labels] (m0 : MachineData) (d : DataMem) : Prop :=
+def Got (m0 : MachineData) (d : DataMem) : Prop :=
   WordAt d (frm 608 m0 + BitVec.ofNat 64 392) 8 (2 ^ 64 - 1) ∨ WordAt d (frm 608 m0 + BitVec.ofNat 64 392) 8 1 ∨
     (WordAt d (frm 608 m0 + BitVec.ofNat 64 392) 8 2 ∧
       ∃ v, OsErr d v ∧ WordAt d (frm 608 m0 + BitVec.ofNat 64 400) 8 v.toNat)

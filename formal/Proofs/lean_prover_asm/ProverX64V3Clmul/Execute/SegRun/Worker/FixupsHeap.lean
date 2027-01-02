@@ -50,7 +50,7 @@ def rowNch (rs : Nat → RowTable) : Nat → Nat := fun tb ↦ if tb < 6 then (r
 /-- **A heap's output holds its segment's fixups** (`SegFixupsAt`, with the overlay's table `x.over`, the
 fixups' buffer `x.fixups.ptr`, the rows' chunk tables `rowCp`, `rowNch`), for fixups that are well formed and
 a heap whose blocks end below `2 ^ 64`. -/
-theorem heapParts_fixupsAt [Kraken.Labels] {d : DataMem} {o : BitVec 64} {g : Segment}
+theorem heapParts_fixupsAt [Host] {d : DataMem} {o : BitVec 64} {g : Segment}
     {ks : Array KeccakState} {hs hc : VecHdr} {x : SegTables} {h : SegHdrs} {rs : Nat → RowTable}
     {lb : List Region} (hseg : SegAt d (o + 288#64) x g)
     (hP : HeapParts loopKit d o (o + 288#64) (o + 560#64) g ks x h rs lb)

@@ -21,12 +21,12 @@ open ProverAsm.Whir.Rec.Kit
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64}
   {m0 m : MachineData} {lines' : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {f n : Nat} {q : BitVec 64}
 
 theorem own_live (h : CallKept rt S σ T pool wp tb cell sc f blocks ps m0 σ' lines' own m) {b : BitVec 64 × Nat} (hb : b ∈ own) :
-    Mapped m.dmem b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 63 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64 :=
-  let ⟨h1, h2, h3, h4, h5⟩ := h.la.2.2 b (h.own.live b hb)
+    Mapped m.dmem b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 61 ∧ 0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64 :=
+  have ⟨h1, h2, h3, h4, h5⟩ := h.la.2.2 b (h.own.live b hb)
   ⟨h1, h2, h3, Nat.lt_trans h4 (by decide), h5⟩
 
 /-- The held blocks are each once in the list. -/

@@ -53,7 +53,7 @@ theorem t3_malloc : wW3.S5.reg .rsp = some (.ptr 0 0) ∧ wW3.S5.reg .rdi = some
   decide +kernel
 
 /-- The test of the result's `bool`. -/
-theorem bool_iff [Kraken.Labels] {E : Env} {j : Nat} {b x : Bool} (hv : (E.vars j).toNat % 256 = if b then 1 else 0)
+theorem bool_iff [Host] {E : Env} {j : Nat} {b x : Bool} (hv : (E.vars j).toNat % 256 = if b then 1 else 0)
     (h : (SBool.cmp .eq .W8 (.bin .and .W8 (.un (.zext .W8) .W32 (.un (.bytes 0 1) .W64 (.var j))) (.lit 1)) (.lit 0)).eval E = x) :
     b = false ↔ x = true := by
   subst h
@@ -201,7 +201,7 @@ theorem two_ret [LanesPin] (G : Lib c) {y0 t u : WalkState GPow} {mk : Nat} {e :
     exact hgot.elim (fun h ↦ absurd h.1 h0) (·.2)
   refine Cps.copy_walk (N := t.2.1.streams.size) (sp := hs.ptr) (v := curs c u) C2_ok hX
     ⟨(hk 107 rfl).trans hsp, (hk 108 rfl).trans hcnt', rfl⟩
-    (fun st' h' ↦ .inr h')
+    (fun st' h' ↦ .inr h') (fun h0 ↦ hgot.elim (·.2.2) fun h ↦ absurd h0 h.1)
     (fun h0 ↦ ⟨hI.pos, ⟨hs.cap.toNat, hle, List.mem_append_left _ hsb⟩, hcu, by
       rw [hnb h0]
       exact List.mem_singleton_self _⟩) h2'.re fun h0 g3 st3 h3 ↦ .done _ (.inl ?_)

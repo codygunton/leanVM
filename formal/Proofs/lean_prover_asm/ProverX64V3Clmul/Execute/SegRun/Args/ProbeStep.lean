@@ -25,11 +25,11 @@ public section
 
 variable {c : Call}
 
-theorem key_lt [Kraken.Labels] (he : Entry c) {i : Nat} (hi : i < c.nArgs) : keyN c i < 2 ^ 32 := by
+theorem key_lt [Host] (he : Entry c) {i : Nat} (hi : i < c.nArgs) : keyN c i < 2 ^ 32 := by
   rw [show keyN c i = _ from congrArg Prod.fst (seed_eq hi)]
   exact he.fits _ (List.getElem_mem _)
 
-theorem hash_lt [Kraken.Labels] (he : Entry c) {i : Nat} (hi : i < c.nArgs) : hashN c i < 2 ^ 64 :=
+theorem hash_lt [Host] (he : Entry c) {i : Nat} (hi : i < c.nArgs) : hashN c i < 2 ^ 64 :=
   foldHash_lt _ (key_lt he hi)
 
 theorem lane_scale (a : LeanVM.Parameters.K) {p : BitVec 64} {r : LeanVM.Parameters.K} (h : kOf p = r) :
@@ -39,7 +39,7 @@ theorem lane_scale (a : LeanVM.Parameters.K) {p : BitVec 64} {r : LeanVM.Paramet
   exact (congrArg (fun x : LeanVM.Parameters.K => x.lane.toBitVec) h1).symm
 
 /-- **`h2` in each byte.** -/
-theorem eval_bcast [Kraken.Labels] {E : Env} {s : Sym} {h : Nat} (hs : s.eval E = BitVec.ofNat 64 h)
+theorem eval_bcast [Host] {E : Env} {s : Sym} {h : Nat} (hs : s.eval E = BitVec.ofNat 64 h)
     (hlt : h < 2 ^ 64) :
     (bcastT (.bin .shr .W64 s (.lit 57))).eval E = rep8bv (BitVec.ofNat 8 (HashTable.h2 h).toNat) := by
   show (rep8 (mkUn .trunc .W8 (.un .trunc .W32 (.bin .shr .W64 s (.lit 57))))).eval E = _
@@ -266,9 +266,8 @@ theorem loaded_step (he : Entry c) (hr : c.ρ.Acc) (hp : Placed code k) {g : Nat
     omega
 
 section
-variable [Kraken.Labels] {E : Env} {R : Nat}
+variable {E : Env} {R : Nat}
 
-omit [Host] in
 /-- The mask with its lowest bit cleared (`blsr`'s idiom), and its test. -/
 theorem eval_nextHit (h : E.vars 51 = BitVec.ofNat 64 R) (h1 : 1 ≤ R) (hR : R < 2 ^ 16) :
     nextHitT.eval E = BitVec.ofNat 64 (R &&& (R - 1)) ∧
@@ -277,7 +276,7 @@ theorem eval_nextHit (h : E.vars 51 = BitVec.ofNat 64 R) (h1 : 1 ≤ R) (hR : R 
   let E' : Env := { E with regs := fun _ => E.vars 51 }
   ⟨eval_clrLowOf (env := E') (b := .rax) h h1 hR, eval_zBOf (env := E') (b := .rax) h h1 hR⟩
 
-omit [Host] [Kraken.Labels] in
+omit [Host] in
 theorem and_pred_lt (h : 1 ≤ R) : R &&& (R - 1) < R := Nat.lt_of_le_of_lt Nat.and_le_right (by omega)
 
 end

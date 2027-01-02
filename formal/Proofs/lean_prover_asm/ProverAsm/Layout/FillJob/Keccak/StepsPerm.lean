@@ -46,7 +46,7 @@ def regFree : Sym → Bool
   | .un _ _ a => regFree a
   | _ => false
 
-theorem eval_regFree [Kraken.Labels] {E1 E2 : Env} (hv : ∀ x, (x < 100 ∨ 116 ≤ x) → E1.vars x = E2.vars x)
+theorem eval_regFree [Host] {E1 E2 : Env} (hv : ∀ x, (x < 100 ∨ 116 ≤ x) → E1.vars x = E2.vars x)
     (hr : E1.regions = E2.regions) : ∀ {s : Sym}, regFree s = true → s.eval E1 = s.eval E2
   | .lit _, _ | .label _, _ => rfl
   | .var x, h => by
@@ -338,8 +338,8 @@ theorem step_cM1_of (hJ : Start J) (hp : Placed code k) {q : Nat} {lv : List Lea
     exact congrArg _ hpc'
   rw [hst]
   obtain ⟨hRd, hWr⟩ := lEnv_in hrsp1
-  refine (((loop_ok.permute_spec hp hwfL (lEnv_rc (hBytes _ hrcT)) hm0 hparV).accMono hRd hWr).of_imp
-    (J.lift shape)).monoR fun st2 h2 => ?_
+  refine ((loop_ok.permute_spec hp hwfL (lEnv_rc (hBytes _ hrcT)) hm0 hparV).accMono hRd hWr).thenR
+    (J.lift shape) fun st2 h2 => .done _ ?_
   obtain ⟨-, -, hm2, hpc2, hL2, -, hk2, hso2, hdf2, hkr2⟩ := h2
   -- the bytes the loop writes
   have hW2 : ∀ a, InLim (lEnv st1.data) permLim a → InPW J a := by

@@ -50,7 +50,7 @@ theorem srcW_eq {s : Source} {t a b t' a' b' : BitVec 64} (h : SrcW t a b s) (h'
   · exact ⟨h.trans h'.symm, fun h2 => absurd rfl h2, fun h1 => absurd h1 (by decide)⟩
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- A 4-byte tag compared: `m = n`. -/
 theorem c32 {v : Sym} {m n : Nat} (hv : v.eval env = BitVec.ofNat 64 m) (hm : m < 3) (hn : n < 3) :
@@ -90,7 +90,7 @@ theorem mem_keepS' {q : Nat} (hq : q ∈ [1002, 1004, 1008]) : q ∈ deltaCG ++ 
   rcases hq with rfl | rfl | rfl <;> simp
 
 /-- **Entry `e` read** through region 7 at it: its source's words, its tag's low 4 bytes. -/
-theorem entry_loads [Kraken.Labels] {env : Env} {Ld : List (BitVec 64 × Nat)} {tp : BitVec 64} {tc : Nat}
+theorem entry_loads [Host] {env : Env} {Ld : List (BitVec 64 × Nat)} {tp : BitVec 64} {tc : Nat}
     {ts : Array Term} (hD : DeltaT Ld env.mem0 tp tc ts) {e : Nat} (he : e < ts.size)
     (hb : env.base 7 = off tp (48 * e)) :
     EntryW env ts[e].1 := by

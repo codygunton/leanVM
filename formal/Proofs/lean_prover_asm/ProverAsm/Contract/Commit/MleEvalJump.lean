@@ -48,12 +48,12 @@ theorem length_flatMap_E : ∀ xs : List E, (xs.flatMap E.toBytes).length = 24 *
     simp only [E.toBytes, K.toBytes, List.length_append, NativeRustc.length_wordBytes]
     omega
 
-theorem vtableRegions_dispatch_append (vs ws : List (Label × Label)) [Kraken.Labels] :
+theorem vtableRegions_dispatch_append (vs ws : List (Label × Label)) [Host] :
     vtableRegions (dispatchVtables (vs ++ ws)) =
       vtableRegions (dispatchVtables vs) ++ vtableRegions (dispatchVtables ws) := by
   simp only [vtableRegions, dispatchVtables, List.map_append]
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`MleEvalParPre` at `mle_eval_par`'s entry gives `MleEvalPre` at its jump to `mle_eval`**: in a state `m'` whose
 argument registers, RSP and direction flag are the entry `m`'s, whose memory keeps `m`'s mapped bytes and is `m`'s

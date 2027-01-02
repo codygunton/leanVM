@@ -34,7 +34,7 @@ def Layout.foldV (y : Layout) (G s q : Nat) : LeanVM.Parameters.E :=
 def OutF (L : Lay) (x : Ctx) (G s : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   OutAt d.dmem (g 17 + BitVec.ofNat 64 (128 + L.d)) (x.y.foldV G s)
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- In task `t`'s group `G`, block `b`. -/
 structure InB (x : Ctx) (t G b : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop extends InG x t G g d where
@@ -110,7 +110,7 @@ theorem ksAt_of_slice {d : DataMem} {a : BitVec 64} {xs : List LeanVM.Parameters
   have hd : xs.getD (i / 8) 0 = xs[i / 8] := by rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hq, Option.getD_some]
   exact List.getElem_of_eq (by rw [leBytes_wordBytes, hd]) _
 
-variable [Kraken.Labels] {L : Lay} {x : Ctx}
+variable [Host] {L : Lay} {x : Ctx}
 
 theorem Ok.grp_mem (h : Ok L x) {G : Nat} (hG : G < x.y.gs.length) : x.y.grp G ∈ x.y.gs ∧ x.y.grp G = x.y.gs[G] ∧ (x.y.grp G).1 < x.y.K ∧
     ((x.y.grp G).2.length = 1 ∨ (x.y.grp G).2.length = 2 ∨ (x.y.grp G).2.length = 4 ∨ (x.y.grp G).2.length = 8) := by

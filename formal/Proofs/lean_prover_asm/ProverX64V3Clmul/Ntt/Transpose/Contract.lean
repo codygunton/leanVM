@@ -216,7 +216,7 @@ the scratches as the pool's `RtStep` has them, every worker's lines but worker `
 worker `0`'s lines; the
 callee-saved registers, the mapped memory but what the runtime may release (`RtMem`) and the direction flag kept;
 the hole left alone, as the trampoline's post (`ClaimPost`) asks. -/
-def TlmPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64)
+def TlmPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64)
     (off : Nat) (lines : Nat → BitVec 64 × Nat) (c : TCapture) (m m' : MachineData) : Prop :=
   let n := tlmStack S; let lo := (reg m .rsi).toNat; let hi := (reg m .rdx).toNat
   (∀ t, lo ≤ t → t < hi → ∀ i < c.chunk, BytesAt m'.dmem (c.outAddr t i) (c.tileBytes m.dmem t i)) ∧

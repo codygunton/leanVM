@@ -84,7 +84,7 @@ theorem join_halves (x : BitVec 64) :
   · simp [h, hi]
   · simp [h, hi, show i - 32 < 64 by omega, show 32 + (i - 32) = i by omega]
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem eval_joinFold (s : Sym) : (joinFold s).eval env = s.eval env := by
   unfold joinFold

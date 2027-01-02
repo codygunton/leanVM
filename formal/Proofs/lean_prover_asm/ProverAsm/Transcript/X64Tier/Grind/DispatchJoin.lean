@@ -119,7 +119,7 @@ theorem joinMem_zero : wroteAt 1 536 4 (.lit 0) joinMem = true ∧
 
 /-- **The `Pool` at the end of the wait**: the dispatch lock taken, the panic lock free and not poisoned, no payload, the `Pool` data memory
 that does not wrap around, and no thread panicking. -/
-structure Held [Kraken.Labels] (p : BitVec 64) (d : DataMem) : Prop where
+structure Held [Host] (p : BitVec 64) (d : DataMem) : Prop where
   lock : WordAt d (p + BitVec.ofNat 64 poolDispatchLock) 4 1
   panicFutex : WordAt d (p + BitVec.ofNat 64 poolPanicLock) 4 0
   panicPoison : WordAt d (p + BitVec.ofNat 64 (poolPanicLock + 4)) 1 0

@@ -104,9 +104,9 @@ theorem winsAt_set {d d' : DataMem} {wa q : BitVec 64} {wins : Array Win} (hw : 
     exact ⟨keep 8 (by omega) h1, fun hn => by simpa using keep 0 (by omega) (by simpa using h2 hn)⟩
 
 section
-variable [Kraken.Labels] {S : Nat} {σs : RtState} {m0 : MachineData}
+variable [Host] {S : Nat} {σs : RtState} {m0 : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A region inside a block handed out along the fragment, born at a cut**, before regions that are already
 `Fresh2`: `Fresh2` from it on. Each region before it is the start's bytes or apart from the block. -/
 theorem fresh2_inAt {Out : BitVec 64 → Prop} (hO : OutOk S σs m0 Out) {B : Cut2}

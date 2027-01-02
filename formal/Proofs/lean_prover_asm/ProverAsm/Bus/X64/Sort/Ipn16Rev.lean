@@ -167,7 +167,7 @@ theorem add_lit (v : BitVec 64) (a c : Nat) :
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- `v + 16 n`, as the code computes it. -/
 theorem ev_endS {v : BitVec 64} {n : Nat} (h5 : E.vars 5 = v) (h4 : E.vars 4 = BitVec.ofNat 64 n)
@@ -189,7 +189,7 @@ abbrev AtF (F k S : Nat) (xs : List T) (m0 : MachineData) (c : Cut2) (P : (Nat �
 /-- Where the function ends: the slice a sorted permutation, by `Le`. -/
 abbrev DoneL (rt : Runtime) (S : Nat) (σ : RtState) (Le : T → T → Prop) (xs : List T) (m0 : MachineData) :
     MachineState → Prop :=
-  Done rt S σ PairAt 16 (List.Pairwise Le) xs m0
+  DoneS NoStop rt S σ PairAt 16 (List.Pairwise Le) xs m0
 
 /-- The slice's length bound, elements of `16` bytes. -/
 theorem len59 (hpre : SortPre rt S σ PairAt 16 21 xs m0) : xs.length < 2 ^ 59 := by

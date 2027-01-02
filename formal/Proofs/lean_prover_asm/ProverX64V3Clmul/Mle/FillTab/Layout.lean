@@ -20,7 +20,7 @@ public section
 
 /-- The invariant survives memory that keeps mapped memory and agrees on the words and the
 constant. -/
-theorem FillInv.of_agree [Kraken.Labels] {y : FillLayout} {d d' : DataMem} (h : FillInv y d)
+theorem FillInv.of_agree [Host] {y : FillLayout} {d d' : DataMem} (h : FillInv y d)
     (hk : Kept d d')
     (hag : ∀ q, (∃ w ∈ y.words, InRange w.1 8 q) ∨ InRange (addrOf fillConst) 32 q →
       d'.get? q = d.get? q) : FillInv y d' :=

@@ -190,7 +190,7 @@ def ReplayParts (prog : LeanIsaProgram) (pi : PublicInput) (adv : Exec.Advice)
 end
 
 /-- The rows of the run are those of the replay of the statement's execution, and `layout_of` reads its sizes. -/
-def ReplayRows [Kraken.Labels] (x : Input) (layout : MachineData) (a : ProverAsm.Contract.Layout.BuildArgs) : Prop :=
+def ReplayRows [Host] (x : Input) (layout : MachineData) (a : ProverAsm.Contract.Layout.BuildArgs) : Prop :=
   ValidInput x → ∀ specRun : LeanVM.Semantics.Execution x.prog, x.execution = .ok specRun →
     ∀ replay : ProverAsm.Model.End.ReplayFacts x.prog x.input specRun,
       ReplayParts x.prog x.input x.adv specRun replay.steps →
@@ -205,7 +205,7 @@ def Before [Host] (exits : List Int64) (post : MachineState → Prop) (src : Mac
     ¬ ProverAsm.Statement.AtAllocFailure st ∧ step1 Host.exe st next) post src
 
 /-- The run `e` at `ea` and the lanes `ks` at `va`, in live blocks that are apart. -/
-def ExecutionPacket [Kraken.Labels] (rt : Runtime) (σ : RtState) (ea va : BitVec 64)
+def ExecutionPacket [Host] (rt : Runtime) (σ : RtState) (ea va : BitVec 64)
     (e : PublishedRun) (ks : ProverAsm.Model.Orch.Blocks) (ebl kbl : List HeapBlock)
     (d : DataMem) : Prop :=
   (runRepr Unit).execAt d ea e ebl ∧ (runRepr Unit).vecAt d va ks kbl ∧
@@ -221,7 +221,7 @@ def buildHeldBlocks [Kraken.Labels] (bl : List HeapBlock) (d : DataMem) : List H
   bl ++ gPowBlocks d
 
 /-- What the build reads, drops and leaves alone at 118 is live, apart, and off the image, the pool and the stack. -/
-def BuildAdmissionFrame [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState)
+def BuildAdmissionFrame [Host] (rt : Runtime) (S : Nat) (σ : RtState)
     (tb : BitVec 64) (tlsOff : Nat) (pub : BitVec 64) (program : Program)
     (bl : List HeapBlock) (a : ProverAsm.Contract.Layout.BuildArgs) (d : MachineData) : Prop :=
   let loc := ProverAsm.Contract.Layout.proveBuildLoc
@@ -257,7 +257,7 @@ def BuildAdmissionFrame [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState)
       ProverAsm.Contract.Layout.BlocksOffPool σ pool wp T sc.tbs d.dmem protectedRegions)
 
 /-- The build's inputs at 118 are the published run, its rows and the layout that `layout_of` returned. -/
-def BuildExecutionInputs [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState)
+def BuildExecutionInputs [Host] (rt : Runtime) (S : Nat) (σ : RtState)
     (tb : BitVec 64) (tlsOff : Nat) (pub : BitVec 64) (x : Input) (program : Program) (bl : List HeapBlock)
     (prog : Array ProverAsm.Model.Witness.Tables.Op) (e : PublishedRun)
     (ks : ProverAsm.Model.Orch.Blocks) (ebl kbl : List HeapBlock)
@@ -357,7 +357,7 @@ structure PublicationCalls [Host] (rt : Runtime) (Sr Sd Si : Nat) (tb : BitVec 6
   env : PublicationEnvLookup rt Sr tlsOff
 
 /-- The loaded image and the shared statics at the call of `cpu::prove`. The pool can be set up or not. -/
-def PublicationEntry [Kraken.Labels] (S : Nat) (σ : RtState) (tb : BitVec 64) (tlsOff : Nat)
+def PublicationEntry [Host] (S : Nat) (σ : RtState) (tb : BitVec 64) (tlsOff : Nat)
     (program : Program) (bl : List HeapBlock) (m : MachineData) : Prop :=
   let V := readyVocab tb (tb + addrOf workerIdDtpoffLabel) tlsOff σ m
   let objs := [(reg m .rdi, 296), (reg m .rsi, 216), (reg m .r8, 48)]

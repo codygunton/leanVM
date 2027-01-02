@@ -49,7 +49,7 @@ public section
 
 /-- The size is positive for each quotient (the shift is at most `8`, or `64`, masked to `0`), a
 multiple of `8`, and below `2 ^ 63 - 8`. -/
-theorem padsSize_ok [Kraken.Labels] (env : Env) :
+theorem padsSize_ok [Host] (env : Env) :
     0 < (padsSize.eval env).toNat ∧ (padsSize.eval env).toNat % 8 = 0 ∧
       (padsSize.eval env).toNat + 8 ≤ 2 ^ 63 := by
   have key : ∀ y : BitVec 8, 0 < (BinOp.apply .shl .W64 (BitVec.ofNat 64 38400)

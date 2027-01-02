@@ -29,9 +29,9 @@ public section
     [O.t, O.h, O.L, O.b32]
 
 section
-variable [Kraken.Labels] {O : Offs} {x : Ctx}
+variable [Host] {O : Offs} {x : Ctx}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem c730_words : (c730 O).words = (c67 O).words := rfl
 
 /-- **The words of the piece's end**: the saved registers and the return address at the frame's top, frame words at

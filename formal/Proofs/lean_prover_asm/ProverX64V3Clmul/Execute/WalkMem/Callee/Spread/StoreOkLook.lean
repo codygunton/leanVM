@@ -75,7 +75,7 @@ theorem apart_sub_right {a b : BitVec 64} {n N o k : Nat} (h : Apart a n b N) (h
 
 open NativeRustcX64.Sym in
 /-- **An index below its bound fails no check** `¬ i < b`. -/
-theorem not_ult_dead [Kraken.Labels] {env : Env} {i b : Sym} {x n : Nat}
+theorem not_ult_dead [Host] {env : Env} {i b : Sym} {x n : Nat}
     (hc : (SBool.not (.cmp .ult .W64 i b)).eval env = true) (hi : i.eval env = BitVec.ofNat 64 x)
     (hb : b.eval env = BitVec.ofNat 64 n) (h : x < n) (hn : n < 2 ^ 64) : False := by
   have e : (!CmpOp.apply .ult .W64 (i.eval env) (b.eval env)) = true := hc

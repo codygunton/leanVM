@@ -163,7 +163,7 @@ end
 abbrev psW : List UInt8 := wordBytes (UInt64.ofNat psA)
 
 /-- The state: the registers `r`, RSP `0x50000000`, the `ProverState`'s address in the slot `s.psSlot`. -/
-def mX (s : ScalarsSite) (r : Reg64s) : MachineData := { regs := { r with rsp := 0x50000000 }, dmem := dX s.psSlot psW }
+def mX (s : ScalarsSite) (r : Reg64s) : MachineData := { fsBase := 0, regs := { r with rsp := 0x50000000 }, dmem := dX s.psSlot psW }
 
 /-- The slots fit in the `0x3000` bytes, the scalars' off the `ProverState`'s address. -/
 def slotsFit (s : ScalarsSite) (os : List Nat) : Bool :=
@@ -262,7 +262,7 @@ theorem opening_draw_pre : ScalarsPre openingDraw trivialRuntime 0x10000 σ1 spo
 /-! ## `DrawsPre` -/
 
 /-- The state: the sponge at `960(%rsp)`, the buffer `0x2000` above RSP. -/
-def mF : MachineData := { regs := { rsp := 0x50000000, r15 := 0x50002000 }, dmem := dX 960 stateV }
+def mF : MachineData := { fsBase := 0, regs := { rsp := 0x50000000, r15 := 0x50002000 }, dmem := dX 960 stateV }
 
 theorem draws_pre {s : DrawsSite} (hst : s.state = 960) (hf : s.frame = 1200) (hb : s.buf ≤ 168) :
     DrawsPre s 0x10000 sponge0 mF := by

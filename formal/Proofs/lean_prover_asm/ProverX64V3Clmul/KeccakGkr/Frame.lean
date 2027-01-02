@@ -52,14 +52,14 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {σ σ' σ1 σ2 : RtState} {W W' W1 W2 G G' G1 G2 : BitVec 64 → Prop}
+variable [Host] {rt : Runtime} {σ σ' σ1 σ2 : RtState} {W W' W1 W2 G G' G1 G2 : BitVec 64 → Prop}
   {m m' m1 m2 m0 : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem not_isNone_of_isSome {o : Option UInt8} (h : o.isSome = true) : ¬ o.isNone = true := by
   cases o <;> simp_all
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem isNone_of_kept {d d' : DataMem} (hk : Kept d d') {p : BitVec 64}
     (h : (d'.get? p).isNone = true) : (d.get? p).isNone = true := by
   cases hd : d.get? p with
@@ -231,7 +231,7 @@ theorem Frame.shrink (h : Frame rt σ σ' W G m m')
 
 /-! ## Addresses as numbers -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem toNat_sub_of_le {r : BitVec 64} {S : Nat} (h : S ≤ r.toNat) :
     (r - BitVec.ofNat 64 S).toNat = r.toNat - S := by
   have := r.isLt
@@ -239,13 +239,13 @@ theorem toNat_sub_of_le {r : BitVec 64} {S : Nat} (h : S ≤ r.toNat) :
   rw [BitVec.toNat_sub, BitVec.toNat_ofNat, hS]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem toNat_add_of_lt {a : BitVec 64} {i : Nat} (h : a.toNat + i < 2 ^ 64) :
     (a + BitVec.ofNat 64 i).toNat = a.toNat + i := by
   have hi : i % 2 ^ 64 = i := Nat.mod_eq_of_lt (by omega)
   rw [BitVec.toNat_add, BitVec.toNat_ofNat, hi, Nat.mod_eq_of_lt h]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The `S + 8` bytes below `r - S` and its return address, as numbers. -/
 theorem scratchRet_iff {m : MachineData} {S : Nat} (hS : S ≤ (rspOf m).toNat)
     (htop : (rspOf m).toNat + 8 ≤ 2 ^ 64) {p : BitVec 64} :
@@ -254,7 +254,7 @@ theorem scratchRet_iff {m : MachineData} {S : Nat} (hS : S ≤ (rspOf m).toNat)
   rw [inRange_iff (by rw [toNat_sub_of_le hS]; omega), toNat_sub_of_le hS]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of the stack or the return address is data memory. -/
 theorem stackOk_mapped {m : MachineData} {S : Nat} (hstk : StackOk m S) {p : BitVec 64}
     (h : scratchRet m S p) : (m.dmem.get? p).isSome = true := by
@@ -265,7 +265,7 @@ theorem stackOk_mapped {m : MachineData} {S : Nat} (hstk : StackOk m S) {p : Bit
     rw [BitVec.toNat_sub, toNat_sub_of_le h1]; have := p.isLt; omega)
   rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The stack and the return address depend on RSP alone. -/
 theorem scratchRet_congr {m m' : MachineData} {S : Nat} (hr : rspOf m' = rspOf m) :
     scratchRet m' S = scratchRet m S := by
@@ -273,7 +273,7 @@ theorem scratchRet_congr {m m' : MachineData} {S : Nat} (hr : rspOf m' = rspOf m
   unfold scratchRet
   rw [hr]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The `S` bytes below RSP, as numbers. -/
 theorem scratch_iff {m : MachineData} {S : Nat} (hS : S ≤ (rspOf m).toNat) {p : BitVec 64} :
     scratch m S p ↔ (rspOf m).toNat - S ≤ p.toNat ∧ p.toNat < (rspOf m).toNat := by
@@ -281,7 +281,7 @@ theorem scratch_iff {m : MachineData} {S : Nat} (hS : S ≤ (rspOf m).toNat) {p 
   rw [inRange_iff (by rw [toNat_sub_of_le hS]; have := (rspOf m).isLt; omega), toNat_sub_of_le hS]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `InRange` at an address whose number is known. -/
 theorem inRange_num {a p : BitVec 64} {n A : Nat} (ha : a.toNat = A) (h : A + n ≤ 2 ^ 64) :
     InRange a n p ↔ A ≤ p.toNat ∧ p.toNat < A + n := by

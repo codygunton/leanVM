@@ -209,7 +209,7 @@ abbrev σLs5Mv : List (Nat × Sym) :=
     (77, .bin .add .W64 (.bin .shl .W32 (.bin .sub .W32 hlenS (.var 62)) (.lit 3))
       (.bin .mul .W64 (.bin .shl .W32 (.bin .sub .W32 hlenS (.var 62)) (.lit 3)) (.lit 2)))]
 
-theorem sel_eval [Kraken.Labels] {env : Env} {left : Prop} [Decidable left]
+theorem sel_eval [Host] {env : Env} {left : Prop} [Decidable left]
     (h : env.vars 64 = if left then 0#64 else 1#64) (x y : Sym) :
     (selS x y).eval env = if left then x.eval env else y.eval env := by
   show (if CmpOp.apply .eq .W8 (UnOp.apply (.bytes 0 1) .W64 (env.vars 64)) (BitVec.ofNat 64 0) then _ else _) = _
@@ -244,7 +244,7 @@ theorem slot_off (c : BitVec 64) (i : Nat) :
 /-! ## The split's state -/
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
   (tf tg : Option Node)
 
 /-- **The split leaf** with the key's half's keys from the index (62) on moved (`mk`, `mv`): the world as

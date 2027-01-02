@@ -53,7 +53,7 @@ theorem frame_off_stack {m : MachineData} {S : Nat} (h : StackOk m S) (hF : NoWr
 
 /-- **The frame after a call that leaves its bytes from 8 on**: still data memory, still not the runtime's. The first 8 bytes belong to the stack that the runtime's
 precondition covers. -/
-theorem frame_after [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {m m' : MachineData} (hF : FrameOk m) (hO : FrameOff σ m)
+theorem frame_after [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {m m' : MachineData} (hF : FrameOk m) (hO : FrameOff σ m)
     (hr : rspOf m' = rspOf m) (hrt : RtPre rt (S + 8) σ' m')
     (hk : ∀ o, 8 ≤ o → o < 2208 → m'.dmem.get? (rspOf m + BitVec.ofNat 64 o) = m.dmem.get? (rspOf m + BitVec.ofNat 64 o) ∧
       ¬ σ'.own (rspOf m + BitVec.ofNat 64 o)) : FrameOk m' ∧ FrameOff σ' m' := by
@@ -88,13 +88,13 @@ theorem powers_run (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.add
     let n := (reg st.data .rsi).toNat
     Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 176) ∨ s.pc = Host.addrOf (k + 191) ∨
       s.pc = Host.addrOf (k + 187) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧ 0 < n ∧ n < 2 ^ 61 ∧
-        ∃ σ' c, Allocated rt S σ σ' c s.data (reg s.data .rax) (8 * n) (MallocAligned (8 * n))) st := by
+        ∃ σ' c, Allocated rt S σ σ' c s.data (reg s.data .rax) (8 * n) (MallocAligned (8 * n)) Host.refuses) st := by
   intro n
   refine Eventually.bind (powers_args hp hpc hF hbp hcx) fun s h => ?_
   rcases h with h | h | ⟨hpc1, hr, hd1, h0, hn, hdi, _, hk, hs⟩
   · exact .done _ (.inl h)
   · exact .done _ (.inr (.inl h))
-  refine .step _ _ (powers_alloc (S := S) hp hpc1 (rtPre_frame hrt hO hr hk hs) (hd1.trans hdf) (by rw [hr]; exact h16) (by omega) hspec) fun c ⟨_, _, _, h⟩ => ?_
+  refine NativeRustcX64.Eventually.bind (.one (powers_alloc (S := S) hp hpc1 (rtPre_frame hrt hO hr hk hs) (hd1.trans hdf) (by rw [hr]; exact h16) (by omega) hspec)) fun c ⟨_, _, _, h⟩ => ?_
   refine h.mono fun s' ⟨h1, h2, h3, σ', h4⟩ => .inr (.inr ⟨h1, h2.trans hr, h3, h0, hn, σ', c.data, ?_⟩)
   rwa [hdi] at h4
 
@@ -131,7 +131,7 @@ theorem copy_run (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addrO
     rwa [hr] at hx
   have h := build_copy (S := S) hp hpc1 (rtPre_frame hrt hO hr hk hso) (hd1.trans hdf) (by rw [hr]; exact h16) (by rw [hdx]; decide)
   rw [hdi, hsi, hdx] at h
-  refine .step _ _ (h m1 m2 w1 hn a1 (fun q hq => ?_) hspec) fun c ⟨e, _, _, edi, _, edx, h⟩ => ?_
+  refine NativeRustcX64.Eventually.bind (.one (h m1 m2 w1 hn a1 (fun q hq => ?_) hspec)) fun c ⟨e, _, _, edi, _, edx, h⟩ => ?_
   · rcases hq with hq | hq
     · exact ⟨fun hx => (hdst q hq).1 (hsr hx), (hdst q hq).2⟩
     · exact ⟨fun hx => (hoff q hq).1 (hsr hx), (hoff q hq).2⟩

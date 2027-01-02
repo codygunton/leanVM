@@ -260,9 +260,9 @@ theorem five_blocks {bs : List (BitVec 64 × Nat)} (hl : 5 ≤ bs.length) (hb : 
 /-! ## The windows in memory -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The windows in memory** from each column's two words. -/
 theorem winsAt_of {d : DataMem} {wa : BitVec 64} {ba : BufAddrs} {wins : Array Win} (hs : wins.size = nCols)
     (h : ∀ c < nCols, ∃ p n : BitVec 64, WordAt d (wa + BitVec.ofNat 64 (16 * c)) 8 p.toNat ∧
@@ -281,7 +281,7 @@ theorem winsAt_of {d : DataMem} {wa : BitVec 64} {ba : BufAddrs} {wins : Array W
   · rw [← h4 hl]
     exact ProverAsm.Bus.X64.usizeAt_of_wordAt h1 p.isLt
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A column's two words, from the windows in memory. -/
 theorem WinsAt.get {d : DataMem} {wa : BitVec 64} {ba : BufAddrs} {wins : Array Win} (h : WinsAt d wa ba wins) {c : Nat}
     (hc : c < nCols) :

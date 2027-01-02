@@ -51,9 +51,8 @@ theorem entry_regions {d : MachineData} :
   show [(g0 m0 17, 72), (g0 m0 8, 8)] = _
   rw [g0_17, show (8 : Nat) = Reg64.r8.idx from rfl, g0_reg]
 
-omit [Host] in
 /-- A byte of the frame, from 64 below the entry's RSP, is not outer memory. -/
-theorem frame_not_out [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS : 64 ≤ S) {a : BitVec 64}
+theorem frame_not_out (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS : 64 ≤ S) {a : BitVec 64}
     (h1 : (rspOf m0).toNat - 64 ≤ a.toNat) (h2 : a.toNat < (rspOf m0).toNat + 8) :
     ¬Out σ S m0 a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
@@ -62,14 +61,12 @@ theorem frame_not_out [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp
   · rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0] at h
     omega
 
-omit [Host] in
 /-- The closure's 8 bytes at R8. -/
-theorem clos_mine [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) {i : Nat} (hi : i < 8) :
+theorem clos_mine (hpre : Median3Pre rt S σ sizes xs v c sp m0) {i : Nat} (hi : i < 8) :
     Mine σ S m0 (reg m0 .r8 + BitVec.ofNat 64 i) :=
   mine_pre hpre (x := (reg m0 .r8, 8)) (by simp [rsPre]) hi
 
-omit [Host] in
-theorem clos_offStack [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) :
+theorem clos_offStack (hpre : Median3Pre rt S σ sizes xs v c sp m0) :
     OffStack m0 S (reg m0 .r8) 8 :=
   ((pre_parts hpre).2.2.2.2.2.2.2.1.1 (reg m0 .r8, 8) (by simp [rsPre])).1
 
@@ -116,9 +113,8 @@ theorem entry_at (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS : 64 ≤ S) 
 
 /-! ## A call -/
 
-omit [Host] in
 /-- A callee's stack, entered 64 bytes below the entry's RSP with `S'` bytes, is the function's. -/
-theorem callee_stack [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS' : S' + 64 ≤ S)
+theorem callee_stack (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS' : S' + 64 ≤ S)
     {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 64) {a : BitVec 64}
     (ha : scratchRet d S' a) : scratchRet m0 S a ∧ a.toNat < (rspOf m0).toNat - 56 := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
@@ -131,9 +127,8 @@ theorem callee_stack [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp 
   rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0]
   omega
 
-omit [Host] in
 /-- A callee's scratch stack: below the frame, the function's outer memory. -/
-theorem callee_scratch [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS' : S' + 64 ≤ S)
+theorem callee_scratch (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS' : S' + 64 ≤ S)
     {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 64) {a : BitVec 64}
     (ha : scratch d S' a) :
     Out σ S m0 a ∧ a.toNat < (rspOf m0).toNat - 64 ∧ scratchRet m0 S a := by
@@ -151,9 +146,8 @@ theorem callee_scratch [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c s
     rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0]
     omega
 
-omit [Host] in
 /-- **A callee's runtime precondition**, entered 64 bytes below the entry's RSP. -/
-theorem callee_rtPre [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS' : S' + 64 ≤ S)
+theorem callee_rtPre (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS' : S' + 64 ≤ S)
     {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 64) (hk : KeptRel (rtRel σ.own) m0.dmem d.dmem)
     (hkeep : Keeps σ S m0 d.dmem) (hinv : rt.Inv σ d.dmem) : RtPre rt S' σ d := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
@@ -181,9 +175,8 @@ theorem callee_rtPre [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp 
   have := hk.getRt hn (hpre.1.1.2.2 (S - 64 - S' + i) (by omega))
   rwa [he] at this
 
-omit [Host] in
 /-- **A callee's regions**: the function's, off the callee's stack. -/
-theorem callee_regions [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS' : S' + 64 ≤ S)
+theorem callee_regions (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS' : S' + 64 ≤ S)
     {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 64) :
     Regions σ d S' (rsPre xs sizes v sp (reg m0 .r8) c) := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
@@ -198,10 +191,9 @@ theorem callee_regions [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c s
   rw [hd, ProverAsm.Commit.X64.toNat_sub_ofNat (by rw [h64]; omega), h64]
   omega
 
-omit [Host] in
 /-- **A callee's precondition**: the run's three starts in RDI, RSI, RDX, its length in RCX, the
 closure in R8, the runtime and the function's own bytes as at the entry. -/
-theorem callee_pre [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS' : S' + 64 ≤ S)
+theorem callee_pre (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS' : S' + 64 ≤ S)
     {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 64) (hk0 : KeptRel (rtRel σ.own) m0.dmem d.dmem)
     (hkeep : Keeps σ S m0 d.dmem) (hinv : rt.Inv σ d.dmem) (hdf : d.df = false)
     (hq : 1 ≤ (reg d .rcx).toNat)

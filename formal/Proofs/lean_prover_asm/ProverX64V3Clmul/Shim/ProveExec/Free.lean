@@ -86,11 +86,11 @@ end RunMem
 abbrev objsOf (ea v : BitVec 64) : List Blk := [(ea, 296), (v, 24)]
 
 /-- The environment of a block that reads the execution. -/
-abbrev oEnv [Kraken.Labels] (m0 m : MachineData) (ea ret : BitVec 64) : Env :=
+abbrev oEnv [Host] (m0 m : MachineData) (ea ret : BitVec 64) : Env :=
   FE hF m0 m [(ea, 296), (gotAddr "free", 8)] ret
 
 /-- The environment of a block that reads the lanes' `Vec`. -/
-abbrev vEnv [Kraken.Labels] (m0 m : MachineData) (v ret : BitVec 64) : Env :=
+abbrev vEnv [Host] (m0 m : MachineData) (v ret : BitVec 64) : Env :=
   FE hF m0 m [(v, 24), (gotAddr "free", 8)] ret
 
 end
@@ -99,7 +99,7 @@ end
 
 public section
 
-theorem cond_ne [Kraken.Labels] {env : Env} {x y : Nat} (hx : env.regs .r14 = BitVec.ofNat 64 x)
+theorem cond_ne [Host] {env : Env} {x y : Nat} (hx : env.regs .r14 = BitVec.ofNat 64 x)
     (hy : env.regs .r12 = BitVec.ofNat 64 y) (hx' : x < 2 ^ 64) (hy' : y < 2 ^ 64) :
     (SBool.not (.cmp .eq .W64 (.reg .r14) (.reg .r12))).eval env = decide (x ≠ y) := by
   simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, hx, hy]
@@ -110,7 +110,7 @@ theorem cond_ne [Kraken.Labels] {env : Env} {x y : Nat} (hx : env.regs .r14 = Bi
       rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hx', Nat.mod_eq_of_lt hy'] at this)
     simp [h, this]
 
-theorem cond_r15 [Kraken.Labels] {env : Env} {x : Nat} (hx : env.regs .r15 = BitVec.ofNat 64 x) (hx' : x < 2 ^ 64) :
+theorem cond_r15 [Host] {env : Env} {x : Nat} (hx : env.regs .r15 = BitVec.ofNat 64 x) (hx' : x < 2 ^ 64) :
     (SBool.not (.cmp .eq .W64 (.bin .and .W64 (.reg .r15) (.reg .r15)) (.lit 0))).eval env = decide (x ≠ 0) := by
   simp only [SBool.eval, Sym.eval, and_self_eq0, hx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hx']
   by_cases h : x = 0 <;> simp [h]

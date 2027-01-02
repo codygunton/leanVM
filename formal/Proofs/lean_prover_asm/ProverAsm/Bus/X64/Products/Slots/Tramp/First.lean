@@ -23,7 +23,7 @@ open LeanVM.Parameters
 @[expose] public section
 
 /-- After the claim's first task, at `b6`, `b9` or the epilogue. -/
-structure FirstAt [Kraken.Labels] (tc : TrampCode) (S : Nat) (y : SlotView) (val : Nat → List E)
+structure FirstAt [Host] (tc : TrampCode) (S : Nat) (y : SlotView) (val : Nat → List E)
     (out : Nat → DataMem → DataMem) (c : Claim) (m : MachineData) (dT : DataMem) (st : MachineState) :
     Prop where
   sp : rspOf st.data = fb (3 * tc.m3) m + 8#64
@@ -76,7 +76,7 @@ theorem yS_reg {r : Reg64} (n : Nat) (hr : r ≠ .rsp) : (yS n).reg r = some (.r
 theorem yS_mem (n : Nat) : (yS n).mem = [] := by rw [yS, withY_mem]; rfl
 
 /-- The `ymm`s kept by a block that leaves them their atoms. -/
-theorem yAt_keep [Kraken.Labels] {env : Env} {S' : SState} {st st' : MachineData} {n : Nat}
+theorem yAt_keep [Host] {env : Env} {S' : SState} {st st' : MachineData} {n : Nat}
     {a : Nat → BitVec 64} (hz : ∀ r, env.zmms r = st.zmms.get512 r) (hm : Match env S' st')
     (hv : ∀ r < n, S'.vreg (ymm r) = some (mkLanes 4 (.vreg (ymm r)))) (hy : YAt n st a) :
     YAt n st' a := fun r hr j hj ↦ by
@@ -87,7 +87,7 @@ theorem yAt_keep [Kraken.Labels] {env : Env} {S' : SState} {st st' : MachineData
   · rfl
 
 section
-variable [Kraken.Labels] {n S S' : Nat} {y : SlotView} {cell : BitVec 64} {tasks : Nat}
+variable [Host] {n S S' : Nat} {y : SlotView} {cell : BitVec 64} {tasks : Nat}
   {P : DataMem → Prop} {inputs W W₀ : BitVec 64 → Prop} {O : BitVec 64 → Prop} {c : Claim} {m : MachineData}
 
 /-- A block of the head that writes only the frame below the saved registers and the slot's tag

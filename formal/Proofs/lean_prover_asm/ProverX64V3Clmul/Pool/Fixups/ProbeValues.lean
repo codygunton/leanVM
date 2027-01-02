@@ -30,7 +30,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-! ## Bytes -/
 
@@ -63,7 +63,7 @@ theorem byteV_atoms {r : RegMm} {q : Nat} (hq : q < 16) :
   have h8 : q / 8 < 8 := by omega
   simp [byteV, vbyte, mkLanes, vlaneAt, h8, Sym.eval]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The bytes of lanes of ones are `255`. -/
 theorem vbyte_ones {z : BitVec 512} (h : ∀ j < 2, lane64 z j = BitVec.allOnes 64) {q : Nat} (hq : q < 16) :
     vbyte z q = 255 := by
@@ -74,7 +74,7 @@ theorem vbyte_ones {z : BitVec 512} (h : ∀ j < 2, lane64 z j = BitVec.allOnes 
 
 /-! ## Comparisons on 32 bits of masks of 16 -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem low32_eq_zero {x : BitVec 64} (hx : x.toNat < 2 ^ 16) :
     (low .W32 x == 0) = decide (x.toNat = 0) := by
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, ← BitVec.toNat_inj, toNat_low]
@@ -110,7 +110,7 @@ theorem exists_empty {a : List Sym}
 
 /-! ## The lowest bit -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **`tzcnt`'s value**: the lowest set bit of a nonzero mask below `2 ^ 16`. -/
 theorem ctz_spec {R : Nat} (hR : R < 2 ^ 16) (h0 : R ≠ 0) :
     let b := (BitVec.ofNat 32 R).ctz.toNat
@@ -160,13 +160,13 @@ theorem eval_bucketIdx {pos R mask : Nat} (hrdi : env.regs .rdi = BitVec.ofNat 6
   simp only [BitVec.toNat_and, BitVec.toNat_add, hc, BitVec.toNat_ofNat, Width.bits]
   rw [Nat.mod_eq_of_lt hlt, Nat.mod_eq_of_lt hm, Nat.mod_add_mod, and_mask_mod hm]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ofNat_mul48 (I : Nat) : BitVec.ofNat 64 (48 * I) = 48#64 * BitVec.ofNat 64 I := by
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_ofNat, BitVec.toNat_mul]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem neg48 (x : BitVec 64) : (-x + -x * BitVec.ofNat 64 2) <<< (4 : Nat) = 0 - 48#64 * x := by
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, BitVec.toNat_add, BitVec.toNat_neg,
@@ -181,7 +181,7 @@ theorem eval_bucketOff {I : Nat} (h : bucketIdx.eval env = BitVec.ofNat 64 I) :
   rw [show shiftCount .W64 (BitVec.ofNat 64 4) = 4 from rfl, ofNat_mul48]
   exact neg48 _
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The bucket's key's region: `RBP + R11 - 48` is `bucketAt`. -/
 theorem bucket_alias (ctrl : BitVec 64) (I : Nat) :
     ctrl + (0 - BitVec.ofNat 64 (48 * I)) =
@@ -192,7 +192,7 @@ theorem bucket_alias (ctrl : BitVec 64) (I : Nat) :
   generalize BitVec.ofNat 64 (48 * I) = x
   bv_omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The bucket's delta's region: `RBP + R11 - 4` is 44 past `bucketAt`. -/
 theorem delta_alias (ctrl : BitVec 64) (I : Nat) :
     ctrl + (0 - BitVec.ofNat 64 (48 * I)) =
@@ -216,7 +216,7 @@ theorem eval_zK {key kI : Nat} (hrdx : env.regs .rdx = BitVec.ofNat 64 key) (hk 
 
 /-! ## Clearing the lowest bit -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem replaceLow_toNat {x : BitVec 64} (hx : x.toNat < 2 ^ 16) (y : BitVec 16) :
     (x.replaceLow y).toNat = y.toNat := by
   simp only [BitVec.replaceLow, BitVec.drop, BitVec.toNat_setWidth]

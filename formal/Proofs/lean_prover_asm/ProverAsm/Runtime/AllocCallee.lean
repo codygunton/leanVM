@@ -35,7 +35,7 @@ structure CallIn (S : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (rest : 
 
 /-- **What a callee leaves** from memory `d0` to `d` while it holds the blocks `cs`: the caller's own bytes and those of `rest`, but for
 `W'` and the callee's stack; `cs` lies off all of them. -/
-structure Framed [Kraken.Labels] (S : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (rest : List (BitVec 64 × Nat))
+structure Framed [Host] (S : Nat) (R W : BitVec 64 → Prop) (m : MachineData) (rest : List (BitVec 64 × Nat))
     (S' : Nat) (W' : BitVec 64 → Prop) (m' : MachineData) (d0 : DataMem) (cs : List (BitVec 64 × Nat)) (d : DataMem) : Prop where
   same : ∀ q, AllocRd S R W m rest q → ¬ W' q → ¬ scratchRet m' S' q → d.get? q = d0.get? q
   mapped : ∀ q, AllocRd S R W m rest q → (d0.get? q).isSome → (d.get? q).isSome
@@ -66,7 +66,7 @@ theorem InWords.right {bs bs' : List (BitVec 64 × Nat)} {q : BitVec 64} (h : In
   h.imp fun _ h ↦ ⟨List.mem_append_right _ h.1, h.2⟩
 
 section
-variable [Kraken.Labels] {S S' : Nat} {R W R' W' : BitVec 64 → Prop} {m m' : MachineData} {rest cs cs' : List (BitVec 64 × Nat)}
+variable [Host] {S S' : Nat} {R W R' W' : BitVec 64 → Prop} {m m' : MachineData} {rest cs cs' : List (BitVec 64 × Nat)}
   {d0 d d' : DataMem}
 
 /-- The bytes that a claim reads with fewer blocks. -/
@@ -77,7 +77,7 @@ theorem AllocRd.right {bs : List (BitVec 64 × Nat)} {q : BitVec 64} (h : AllocR
 theorem AllocWr.rd {bs : List (BitVec 64 × Nat)} {q : BitVec 64} (h : AllocWr S W m bs q) : AllocRd S R W m bs q :=
   .inr (h.imp_right (Or.imp_right .inr))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- What the callee writes, the caller may write. -/
 theorem CallIn.wr_in (h : CallIn S R W m rest S' R' W' m') {q : BitVec 64} (hq : AllocWr S' W' m' cs q) :
     AllocWr S W m (cs ++ rest) q := by
@@ -195,20 +195,20 @@ theorem AllocGo.callee (hS : CallIn S R W m rest S' R' W' m')
         go cs st' (hf1.back h.sub none h1 hf1.off) (k st' (h1.callee hS) h2)
     | malloc h pc pos k =>
       refine .malloc (hcall h) pc pos fun st' bs' h1 h2 ↦ ?_
-      rcases h2 with ⟨h2, rfl⟩ | ⟨h2, h3, rfl⟩
-      · exact go cs st' (hf1.back h.sub none h1 hf1.off) (k st' cs (h1.callee hS) (.inl ⟨h2, rfl⟩))
+      rcases h2 with ⟨h2, rfl, hr⟩ | ⟨h2, h3, rfl⟩
+      · exact go cs st' (hf1.back h.sub none h1 hf1.off) (k st' cs (h1.callee hS) (.inl ⟨h2, rfl, hr⟩))
       · exact go (_ :: cs) st' (hf1.back h.sub none h1 (Framed.off_cons hf1.off h2))
           (k st' _ (h1.callee hS) (.inr ⟨h2.callee hS, h3, rfl⟩))
     | calloc h pc pos k =>
       refine .calloc (hcall h) pc pos fun st' bs' ⟨h1, h2⟩ ↦ ?_
-      rcases h2 with ⟨h2, rfl⟩ | ⟨h2, h3, h4, rfl⟩
-      · exact go cs st' (hf1.back h.sub none h1 hf1.off) (k st' cs ⟨h1.callee hS, .inl ⟨h2, rfl⟩⟩)
+      rcases h2 with ⟨h2, rfl, hr⟩ | ⟨h2, h3, h4, rfl⟩
+      · exact go cs st' (hf1.back h.sub none h1 hf1.off) (k st' cs ⟨h1.callee hS, .inl ⟨h2, rfl, hr⟩⟩)
       · exact go (_ :: cs) st' (hf1.back h.sub none h1 (Framed.off_cons hf1.off h2))
           (k st' _ ⟨h1.callee hS, .inr ⟨h2.callee hS, h3, h4, rfl⟩⟩)
     | memalign h pc al pos nw out k =>
       refine .memalign (hcall h) pc al pos nw (fun q hq ↦ ⟨hS.wr_in (out q hq).1, (out q hq).2⟩) fun st' bs' h1 h2 ↦ ?_
-      rcases h2 with ⟨h2, rfl⟩ | ⟨h2, p, h3, h4, h5, rfl⟩
-      · exact go cs st' (hf1.back h.sub (fun q hq ↦ (out q hq).1) h1 hf1.off) (k st' cs (h1.callee hS) (.inl ⟨h2, rfl⟩))
+      rcases h2 with ⟨h2, rfl, hr⟩ | ⟨h2, p, h3, h4, h5, rfl⟩
+      · exact go cs st' (hf1.back h.sub (fun q hq ↦ (out q hq).1) h1 hf1.off) (k st' cs (h1.callee hS) (.inl ⟨h2, rfl, hr⟩))
       · exact go (_ :: cs) st' (hf1.back h.sub (fun q hq ↦ (out q hq).1) h1 (Framed.off_cons hf1.off h4))
           (k st' _ (h1.callee hS) (.inr ⟨h2, p, h3, h4.callee hS, h5, rfl⟩))
     | @free S₀ h pc b mem arg k =>
@@ -217,8 +217,8 @@ theorem AllocGo.callee (hS : CallIn S R W m rest S' R' W' m')
       exact go _ st' (hf1.back h.sub none h1 (Framed.off_erase hf1.off)) (k st' (h1.callee hS))
     | @realloc S₀ h pc b mem arg pos k =>
       refine .realloc (hcall h) pc (List.mem_append_left _ mem) arg pos fun st' bs' h1 ↦ ?_
-      rcases h1 with ⟨h1, h2, rfl⟩ | ⟨h1, h2, h3, h4, rfl⟩
-      · exact go cs st' (hf1.back h.sub none h2 hf1.off) (k st' cs (.inl ⟨h1, h2.callee hS, rfl⟩))
+      rcases h1 with ⟨h1, h2, rfl, hr⟩ | ⟨h1, h2, h3, h4, rfl⟩
+      · exact go cs st' (hf1.back h.sub none h2 hf1.off) (k st' cs (.inl ⟨h1, h2.callee hS, rfl, hr⟩))
       · rw [List.erase_append_left _ mem] at h1 h2 ⊢
         exact go (_ :: _) st' (hf1.back h.sub none h1 (Framed.off_cons (Framed.off_erase hf1.off) h2))
           (k st' _ (.inr ⟨h1.callee hS, h2.callee hS, h3, h4, rfl⟩))

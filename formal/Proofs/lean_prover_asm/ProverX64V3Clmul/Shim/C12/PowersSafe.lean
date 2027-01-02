@@ -23,7 +23,7 @@ open ProverX64V3Clmul.Pool.GPowers
 public section
 
 /-- **`D.SlotsOk` does not follow from `powersClaimsSafe`'s hypotheses**: with `WORKER_ID`'s word at `cell` as a slot, it fails. -/
-theorem powersClaimsSafe_slots [Kraken.Labels] (rt : Runtime) (S T off : Nat) (tbs : Nat → BitVec 64) (job : Job)
+theorem powersClaimsSafe_slots [Host] (rt : Runtime) (S T off : Nat) (tbs : Nat → BitVec 64) (job : Job)
     (cell : BitVec 64) (σ : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData) (stk : Nat → BitVec 64)
     (mem : DataMem) (priv : BitVec 64 → Prop) :
     ¬ (⟨rt, S, T, tbs, off, job, cell, σ, lines, 0, m, stk, mem, fun w ↦ tbs w + addrOf workerIdDtpoffLabel,

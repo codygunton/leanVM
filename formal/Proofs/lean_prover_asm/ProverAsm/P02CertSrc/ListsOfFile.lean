@@ -86,8 +86,8 @@ theorem lib_keys_ne (h : LibAddrs imps wk E lib) {l : Label} (hne : ∀ i ∈ im
 end
 
 /-- **Each pinned function of the two lists is in the program of the linked file's host.** -/
-theorem LinkedFileFacts.lists (F : LinkedFileFacts bs fs ts Xs k top) (hX : (layOf fs ts).structuralOkExt (specOf fs ts) Xs = true) :
-    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX
+theorem LinkedFileFacts.lists (F : LinkedFileFacts bs fs ts Xs k top) {Lb Rf tp} (hX : (layOf fs ts).structuralOkExt (specOf fs ts) Xs = true) :
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX Lb Rf tp
     ListPlaced ∧ MorePlaced :=
   let h := proverLayout_facts hX F.layout.2.1
   ⟨h.1, h.2.1⟩
@@ -97,8 +97,8 @@ theorem LinkedFileFacts.layout_lib (F : LinkedFileFacts bs fs ts Xs k top) : pro
   proverLayoutOk_append dataSecs_gap F.layout.2.1
 
 /-- **The same on the host with the C library.** -/
-theorem LinkedFileFacts.lists_lib (F : LinkedFileFacts bs fs ts Xs k top) (hX : (layOf fs ts).structuralOkExt (specOf fs ts) (Xs ++ lib) = true) :
-    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hX
+theorem LinkedFileFacts.lists_lib (F : LinkedFileFacts bs fs ts Xs k top) {Lb Rf tp} (hX : (layOf fs ts).structuralOkExt (specOf fs ts) (Xs ++ lib) = true) :
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hX Lb Rf tp
     ListPlaced ∧ MorePlaced :=
   let h := proverLayout_facts hX F.layout_lib
   ⟨h.1, h.2.1⟩
@@ -112,7 +112,7 @@ theorem layoutAddr_lib {imps wk : List Kraken.Label} {E : List (Kraken.Label × 
   layoutAddr_append dataSecs_gap hr ha hk.1 hk.2
 
 /-- **The read-only objects of both images are in memory**, from the certificate and the loader's rule, on each host that has the file's labels at their addresses (`hadr`). -/
-theorem LinkedFileFacts.images_at [Kraken.Labels] (F : LinkedFileFacts bs fs ts Xs k top) (hadr : ∀ l a, layoutAddr (specOf fs ts) (layOf fs ts) Xs l = some a → (addrOf l).toNat = a) {d : DataMem}
+theorem LinkedFileFacts.images_at [Host] (F : LinkedFileFacts bs fs ts Xs k top) (hadr : ∀ l a, layoutAddr (specOf fs ts) (layOf fs ts) Xs l = some a → (addrOf l).toNat = a) {d : DataMem}
     (hL : BytesLoaded bs d) :
     FileAt proveImageAll d ∧ (∀ r ∈ proveImageAll.readOnly, Mapped d r.1 r.2) ∧ FileAt execOnly d ∧ ∀ r ∈ execOnly.readOnly, Mapped d r.1 r.2 := by
   obtain ⟨f, hf, -⟩ := F.parse
@@ -121,7 +121,7 @@ theorem LinkedFileFacts.images_at [Kraken.Labels] (F : LinkedFileFacts bs fs ts 
   exact ⟨fileAt_of_check hL hadr hP, mapped_of_check hL hadr hP, fileAt_of_check hL hadr hE, mapped_of_check hL hadr hE⟩
 
 /-- **Each read-only table of the pinned list is in memory**, likewise. -/
-theorem LinkedFileFacts.table_at [Kraken.Labels] (F : LinkedFileFacts bs fs ts Xs k top) (hadr : ∀ l a, layoutAddr (specOf fs ts) (layOf fs ts) Xs l = some a → (addrOf l).toNat = a) {d : DataMem}
+theorem LinkedFileFacts.table_at [Host] (F : LinkedFileFacts bs fs ts Xs k top) (hadr : ∀ l a, layoutAddr (specOf fs ts) (layOf fs ts) Xs l = some a → (addrOf l).toNat = a) {d : DataMem}
     (hL : BytesLoaded bs d) {t : Kraken.Label × List UInt8} (ht : t ∈ ProverAsm.Statement.X64.proverRodata) : BytesAt d (addrOf t.1) t.2 := by
   obtain ⟨f, hf, -⟩ := F.parse
   have hR : relocsOk f = true := by
@@ -141,7 +141,7 @@ theorem LinkedFileFacts.table_at [Kraken.Labels] (F : LinkedFileFacts bs fs ts X
   rw [← e, ← hadr _ _ ha, BitVec.ofNat_add, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 /-- **The constant of the path `/dev/urandom` is in memory.** -/
-theorem LinkedFileFacts.pathMask [Kraken.Labels] (F : LinkedFileFacts bs fs ts Xs k top) (hadr : ∀ l a, layoutAddr (specOf fs ts) (layOf fs ts) Xs l = some a → (addrOf l).toNat = a) {d : DataMem}
+theorem LinkedFileFacts.pathMask [Host] (F : LinkedFileFacts bs fs ts Xs k top) (hadr : ∀ l a, layoutAddr (specOf fs ts) (layOf fs ts) Xs l = some a → (addrOf l).toNat = a) {d : DataMem}
     (hL : BytesLoaded bs d) : Hrk.PathMaskAt d :=
   F.table_at hadr hL (t := (".LCPI1124_0", Hrk.pathMask)) (by decide +kernel)
 

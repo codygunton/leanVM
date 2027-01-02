@@ -97,12 +97,12 @@ theorem vlaneAt_bcast (v : Sym) (l : Nat) : vlaneAt (bcast v) l = if l < 4 then 
   | 0 | 1 | 2 | 3 => rfl
   | l + 4 => simp [vlaneAt, bcast]
 
-theorem VecOk.bcast [Kraken.Labels] {env : Env} {v : Sym} {z : BitVec 512}
+theorem VecOk.bcast [Host] {env : Env} {v : Sym} {z : BitVec 512}
     (h : VecOk env (bcast v) z) : Bcast z (v.eval env) := fun l hl ↦ by
   rw [h l hl, vlaneAt_bcast]
   split <;> simp [Sym.eval]
 
-theorem Bcast.vecOk [Kraken.Labels] {env : Env} {v : Sym} {z : BitVec 512}
+theorem Bcast.vecOk [Host] {env : Env} {v : Sym} {z : BitVec 512}
     (h : Bcast z (v.eval env)) : VecOk env (bcast v) z := fun l hl ↦ by
   rw [h l hl, vlaneAt_bcast]
   split <;> simp [Sym.eval]
@@ -110,7 +110,7 @@ theorem Bcast.vecOk [Kraken.Labels] {env : Env} {v : Sym} {z : BitVec 512}
 /-! ## Cells written by a block -/
 
 section
-variable [Kraken.Labels] {env : Env} {S : SState} {d : MachineData}
+variable [Host] {env : Env} {S : SState} {d : MachineData}
 
 /-- **A cell of the writes**: the 8 bytes there in memory, a value whose halves are the leaves'. -/
 theorem cell_of (hm : Match env S d) {r : Nat} {base : BitVec 64} {sz o : Nat}
@@ -122,7 +122,7 @@ theorem cell_of (hm : Match env S d) {r : Nat} {base : BitVec 64} {sz o : Nat}
   simp only [Bool.and_eq_true] at hp
   exact ⟨s.eval env, hm.bytesAt_write hb hle hf, halvesIs_eval env hp.1, halvesIs_eval env hp.2⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The writes of `S`, all in region `r` (at `base`) from `lo` to `hi`, cover only those bytes. -/
 theorem written_in {P : Write → Bool} (hall : S.mem.all P = true) {r lo hi : Nat}
     (hP : ∀ w, P w = true → w.r = r ∧ lo ≤ w.off ∧ w.off + w.n ≤ hi) {base : BitVec 64} {sz : Nat}

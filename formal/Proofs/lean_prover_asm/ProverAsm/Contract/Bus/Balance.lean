@@ -202,7 +202,9 @@ What its dispatches and callees need besides, as `OodPre` states it (`prove_prod
 written regions (`rw`: the stack arguments, the result, the `ProverState`'s regions, `IN_TASK`'s byte) are apart, off
 the stack, none of the runtime's; what no code writes (`ro`: the `tls_index`es, the constants, the round constants, the
 jump tables) is off the stack, none of the runtime's or the pool's, and apart from `rw`, but may share bytes
-(`RegionsRo`, `RodataSafe`). The workers' scratches are apart from both and off the stack. The pool's memory and the
+(`RegionsRo`, `RodataSafe`). The workers' scratches are apart from both and no byte of them is on the
+stack or the return address (by byte: a line of capacity `0` holds none, and its pointer is not stated).
+The pool's memory and the
 statics a dispatch reads are safe from the call's writes (`SharedApart`): without it `TOPOLOGY` or `POOL` could lie in
 the call's own frame (2408 bytes, directive 7), which the call overwrites before directives 2463 and 2473 read them. -/
 def BalancePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
@@ -227,7 +229,7 @@ def BalancePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
       [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] ++ sc.regions T) m ∧
     ProverAsm.Statement.RodataSafe σ pool wp T m.dmem (ProverAsm.Statement.tableRegions balanceRodata ++ busShared) ∧
     RegionsRo σ m S rw ro ∧ ProverAsm.Statement.RodataSafe σ pool wp T m.dmem ro ∧ ScratchPre T sc (rw ++ ro) ∧
-    (∀ r ∈ sc.regions T, OffStack m S r.1 r.2) ∧ SharedApart σ S pool wp T cell sc (rw ++ ro) m ro ∧
+    (∀ p, InRegions (sc.regions T) p → ¬ scratchRet m S p) ∧ SharedApart σ S pool wp T cell sc (rw ++ ro) m ro ∧
     ProverAsm.Statement.TlsIndexAt m.dmem (addrOf inTaskTlsIndexLabel) ∧
     ProverAsm.Statement.TlsIndexAt m.dmem (addrOf workerIdTlsIndexLabel) ∧
     WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 ∧
@@ -241,7 +243,7 @@ specification's leaves, to the `BusProof` the result holds (its moves are `busFa
 `proveBalance_transcript`); the transcript after it (`PsPost`); every live block but the proof's and the scratches'
 lines kept; memory changed only in the result, the `ProverState` and its blocks and where code that dispatches may
 write; the direction flag clear. -/
-def BalancePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64)
+def BalancePost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64)
     (sc : Scratches) (a : BalanceArgs) (m m' : MachineData) : Prop :=
   let ps := BitVec.ofNat 64 (stackArg m 8)
   ∃ σ' bp sp' bytes,
@@ -275,7 +277,7 @@ theorem proveBalance_transcript (L : LeanVM.Protocol.Verifier.Layout) (cols : Ar
 /-- `coarsen(ones, shift)`'s entry state, with `S` bytes of stack: the runtime at `σ`; the result's 24 bytes at RDI;
 the runs `ones` at RSI, RDX (a region only when there is a run: an empty `Vec`'s pointer dangles); the calling rule
 (`CallRule`: it calls `malloc`). The pinned code has the shift folded in, `1` (it reads no RCX). -/
-def CoarsenPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ones : List (Nat × Nat))
+def CoarsenPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (ones : List (Nat × Nat))
     (m : MachineData) : Prop :=
   CallRule m ∧ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 24 ∧ (reg m .rdx).toNat = ones.length ∧
     RangesAt m.dmem (reg m .rsi) ones ∧
@@ -285,7 +287,7 @@ def CoarsenPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ones : L
 block; the direction flag clear. It gives the runtime nothing (`NoGift`). The live blocks after it are the
 entry's, and the result's block first when its capacity is not `0` (as `Allocated` states them); the hole is left
 alone (`HoleKept`). -/
-def CoarsenPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ones : List (Nat × Nat))
+def CoarsenPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (ones : List (Nat × Nat))
     (m m' : MachineData) : Prop :=
   let out := ProverAsm.Model.Gkr.coarsen ones 1
   ∃ σ' p cap, m'.df = false ∧ RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ NoGift σ σ' m ∧

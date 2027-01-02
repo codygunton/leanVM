@@ -24,7 +24,7 @@ open ProverX64V3Clmul.Execute.ExecOnce.PlanJob.Next (gOf_lt inRange_sub word_agr
 @[expose] public section
 
 section
-variable [Kraken.Labels] (c : CC) (t : Nat)
+variable [Host] (c : CC) (t : Nat)
 
 /-- After `next`, called with `R` hints left. -/
 def P_next2 (R : Nat) (cur : List Region) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -40,7 +40,7 @@ def P_grow (r : Nat) : List Region → (Nat → BitVec 64) → MachineData → P
 
 /-- After it: the ids in the new block at ghost 47, or none. -/
 def P_grown (r : Nat) (cur : List Region) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  BaseG c g ∧ (g 47 = 0#64 ∨ ∃ hs h names pr p ids, Cm c cur g d t hs (h.blocks ++ idsBlk (g 47) (g 44).toNat) ∧ g 29 = c.e.slots ∧
+  BaseG c g ∧ (g 47 = 0#64 → Host.refuses) ∧ (g 47 = 0#64 ∨ ∃ hs h names pr p ids, Cm c cur g d t hs (h.blocks ++ idsBlk (g 47) (g 44).toNat) ∧ g 29 = c.e.slots ∧
     NumS c d.dmem 200 h names pr p ∧ (p.rem c.ls).length = r ∧ IdsAt d.dmem (g 47) (g 44).toNat ids ∧ g 45 = BitVec.ofNat 64 ids.length ∧
     ids.length < (g 44).toNat ∧ More c t g 35 p names ids pr)
 
@@ -51,7 +51,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : CC} {t : Nat}
+variable [Host] {c : CC} {t : Nat}
 
 /-- **The new capacity's candidate**: `max (cap + n) (2 cap)`. -/
 theorem max_eval {E : Env} {a b : Nat} (h44 : E.vars 44 = BitVec.ofNat 64 a) (h50 : E.vars 50 = BitVec.ofNat 64 b) (ha : a < 2 ^ 34) (hb : b < 2 ^ 34) :

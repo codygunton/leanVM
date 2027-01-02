@@ -52,7 +52,7 @@ abbrev NextArgs.rem (y : NextArgs) : List RHint := y.p.rem y.ls
 /-- **`next`'s precondition**, with `S` bytes of stack for it and its callees: the iterator at RDI, the lists, the state; fewer than `2 ^ 32`
 names with the hints left; each name's pops with the hints left below `2 ^ 64`, so that no increment wraps; the objects that it writes in
 `W`, apart from each other; its blocks the state's, apart; what it reads in `R`. -/
-structure NextPre [Kraken.Labels] (S : Nat) (y : NextArgs) (R W : BitVec 64 → Prop) (cs : List Region) (m : MachineData) : Prop where
+structure NextPre [Host] (S : Nat) (y : NextArgs) (R W : BitVec 64 → Prop) (cs : List Region) (m : MachineData) : Prop where
   fn : FnPre S R W cs m
   it : IterAt m.dmem (reg m .rdi) y.a y.e y.ls y.hp y.p
   lists : ListsAt m.dmem y.e y.ls y.hp
@@ -74,7 +74,7 @@ structure NextPre [Kraken.Labels] (S : Nat) (y : NextArgs) (R W : BitVec 64 → 
 /-- **`next`'s postcondition**: with no hint left, EAX `0` and the state as it was; else EAX `1`, EDX the next hint's number (`numberOne`) and
 the state after it. The iterator is past the hint. The state's heap `h'` is in the blocks `cs'` in some order, apart from each other; the map is
 the empty one only if it was before, at the same address. -/
-def NextPost [Kraken.Labels] (y : NextArgs) (m : MachineData) (cs' : List Region) (m' : MachineData) : Prop :=
+def NextPost [Host] (y : NextArgs) (m : MachineData) (cs' : List Region) (m' : MachineData) : Prop :=
   m'.df = false ∧ ∃ p' h', cs'.Perm h'.blocks ∧ BlocksIn m'.dmem cs' ∧ cs'.Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧
     (h'.t.mask = 0 → h'.ctrl = y.h.ctrl ∧ y.h.t.mask = 0) ∧ IterAt m'.dmem (reg m .rdi) y.a y.e y.ls y.hp p' ∧
     p'.rem y.ls = y.rem.tail ∧

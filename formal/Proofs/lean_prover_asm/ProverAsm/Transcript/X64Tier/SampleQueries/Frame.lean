@@ -26,7 +26,7 @@ open LeanVM.Protocol.Compile LeanVM.Parameters LeanVM.Semantics
 abbrev nOf (m0 : MachineData) : Nat := (reg m0 .rcx).toNat
 
 /-- What `malloc` did and memory since. -/
-abbrev MalQ [Kraken.Labels] (rt : Runtime) (Sm N : Nat) (σ : RtState) (m0 : MachineData) (buf : BitVec 64)
+abbrev MalQ [Host] (rt : Runtime) (Sm N : Nat) (σ : RtState) (m0 : MachineData) (buf : BitVec 64)
     (d : MachineData) : Prop := NewVec.Mal frameSize (8 * nOf m0) rt Sm N σ m0 buf d
 
 /-- The outer memory. -/
@@ -53,7 +53,7 @@ def Elems (d : DataMem) (buf : BitVec 64) (out : List Nat) : Prop :=
   ∀ j (h : j < out.length), UsizeAt d (buf + BitVec.ofNat 64 (8 * j)) out[j]
 
 /-- **The numbers of the ranges** at a cut after `malloc`. -/
-structure QNums (N : Nat) (m0 : MachineData) (g : Nat → BitVec 64) [Kraken.Labels] : Prop where
+structure QNums (N : Nat) (m0 : MachineData) (g : Nat → BitVec 64) [Host] : Prop where
   pre : NewVec.Nums N m0
   b : NewVec.BNums N (8 * nOf m0) m0 (g 21)
   f : (g 17).toNat = (rspOf m0).toNat - 176
@@ -66,12 +66,12 @@ public section
 
 /-! ## Regions -/
 
-theorem regions_base [Kraken.Labels] {c : Cut} (hrs : c.rs = baseRs) {g : Nat → BitVec 64} {d : MachineData}
+theorem regions_base [Host] {c : Cut} (hrs : c.rs = baseRs) {g : Nat → BitVec 64} {d : MachineData}
     {ret : BitVec 64} :
     (c.env g d ret).regions = [(g 17, 184), (g Reg64.rdi.idx, 24), (g Reg64.rsi.idx, 240), (g 18, 8)] := by
   simp [Cut.env, Env.ofMachine, Cut.regions, hrs, baseRs]
 
-theorem regions_loop [Kraken.Labels] {c : Cut} (hrs : c.rs = baseRs ++ [(30, 8)]) {g : Nat → BitVec 64}
+theorem regions_loop [Host] {c : Cut} (hrs : c.rs = baseRs ++ [(30, 8)]) {g : Nat → BitVec 64}
     {d : MachineData} {ret : BitVec 64} :
     (c.env g d ret).regions =
       [(g 17, 184), (g Reg64.rdi.idx, 24), (g Reg64.rsi.idx, 240), (g 18, 8), (g 30, 8)] := by
@@ -119,7 +119,7 @@ theorem inLim_limP {env : Env} {l : List (Nat × Nat × Nat)} {a : BitVec 64} (h
 /-! ## Bytes -/
 
 /-- **24 bytes a walk copied** to `o` in region `r` by three 8-byte loads and stores. -/
-theorem copy24_at [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {r o : Nat}
+theorem copy24_at [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {r o : Nat}
     {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz)) (hsz : o + 24 ≤ sz) {r' o' : Nat}
     {bs : List UInt8} (hlen : bs.length = 24) (hsrc : BytesAt env.mem0 (env.base r' + BitVec.ofNat 64 o') bs)
     (hw : ∀ j < 24, findWrite r (o + j) S.mem = some (.load r' (o' + 8 * (j / 8)) 8, j % 8)) :
@@ -135,7 +135,7 @@ theorem copy24_at [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm
   rfl
 
 /-- The state where a walk writes nothing in its region. -/
-theorem fsAt_none [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {b : BitVec 64}
+theorem fsAt_none [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {b : BitVec 64}
     (hb : env.regions[2]? = some (b, 240)) {s : Sponge} (h : FsAt env.mem0 b s)
     (hw : ∀ j < 240, findWrite 2 j S.mem = none) : FsAt m.dmem b s := by
   obtain ⟨B, hB, hat⟩ := h
@@ -147,7 +147,7 @@ theorem fsAt_none [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm
   exact hat j hj
 
 /-- **The ground's challenge taken**: the tag cleared, the challenge's 24 bytes, the state after `sample`. -/
-theorem ground_taken [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {b : BitVec 64}
+theorem ground_taken [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {b : BitVec 64}
     (hb : env.regions[2]? = some (b, 240)) {s : Sponge} (h : FsAt env.mem0 b s) {c : E} (hg : s.ground = some c)
     (h0 : ∀ i < 8, findWrite 2 (0 + i) S.mem = some (.lit 0, i))
     (hw : ∀ j < 232, findWrite 2 (8 + j) S.mem = none) :
@@ -165,7 +165,7 @@ theorem ground_taken [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} 
   exact SampleVec.BytesAt.take (BytesAt.drop hat 8) 24
 
 /-- The state with the tag cleared, no challenge waiting. -/
-theorem fsAt_untagged [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {b : BitVec 64}
+theorem fsAt_untagged [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {b : BitVec 64}
     (hb : env.regions[2]? = some (b, 240)) {s : Sponge} (h : FsAt env.mem0 b s) (hg : s.ground = none)
     (h0 : ∀ i < 8, findWrite 2 (0 + i) S.mem = some (.lit 0, i))
     (hw : ∀ j < 232, findWrite 2 (8 + j) S.mem = none) : FsAt m.dmem b s := by
@@ -182,7 +182,7 @@ theorem fsAt_untagged [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
 /-! ## Conditions -/
 
 section
-variable [Kraken.Labels] {env : Env} {a b : Sym}
+variable [Host] {env : Env} {a b : Sym}
 
 theorem ge_cond (h : (SBool.cmp .ult .W64 a b).not.eval env = true) : (b.eval env).toNat ≤ (a.eval env).toNat := by
   simp only [SBool.eval, CmpOp.apply, low_W64, BitVec.ult, Bool.not_eq_true', decide_eq_false_iff_not] at h
@@ -216,10 +216,10 @@ end
 /-! ## Numbers -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {Sm N D : Nat} {σ : RtState} {sp : Sponge} {pf : List UInt8}
+variable [Host] {rt : Runtime} {Sm N D : Nat} {σ : RtState} {sp : Sponge} {pf : List UInt8}
   {os : List (List UInt8)} {ph : PsHeap} {m0 : MachineData} {g : Nat → BitVec 64} {d : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem frame_eq (h17 : g 17 + BitVec.ofNat 64 frameSize = rspOf m0) :
     rspOf m0 - BitVec.ofNat 64 frameSize = g 17 := by rw [← h17, BitVec.add_sub_cancel]
 
@@ -305,7 +305,7 @@ theorem Elems.keep (hl : QNums N m0 g) {d d' : DataMem} {out : List Nat} {c : Na
   rw [ha] at h
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- One position more. -/
 theorem Elems.snoc {d : DataMem} {buf : BitVec 64} {out : List Nat} {q : Nat} (he : Elems d buf out)
     (hq : UsizeAt d (buf + BitVec.ofNat 64 (8 * out.length)) q) : Elems d buf (out ++ [q]) := fun j hj ↦ by
@@ -315,7 +315,7 @@ theorem Elems.snoc {d : DataMem} {buf : BitVec 64} {out : List Nat} {q : Nat} (h
   · obtain rfl : j = out.length := by simp at hj; omega
     simpa using hq
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The heap after the word `R12`. -/
 theorem hh_next {g g' : Nat → BitVec 64} (h21 : g' 21 = g 21) (h28 : (g' 28).toNat = (g 28).toNat + 1)
     (hnw : (g 21).toNat + 8 * (g 28).toNat + 8 ≤ 2 ^ 64) {a : BitVec 64}

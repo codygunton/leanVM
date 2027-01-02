@@ -15,7 +15,8 @@ The call is on a small input on which the executor halts after one step (`SmallI
 
 Three calls: **later**, which finds a ready pool of two threads; **first use**, where two threads are detected and no pool is there; **first**, of a process that has done nothing yet. The last one's count of threads is not known before its run.
 
-- `later_call`, `firstUse_call`, `first_call`: the end statement of Prove (`ProveCorrect`, C11.11), and Execute's.
+- `later_call`, `firstUse_call`, `first_call`: the end statement of Prove (`ProveCorrect`, C11.11), and Execute's. `EndPremises.prove_goes`, `EndPremises.execute_goes`: with these premises, and no other, the two texts give their conclusions on the two executions;
+  `first_goes`: at the first call the text's own invariant holds too, so nothing is left to assume there.
 - `proveRun_later`, `proveRun_firstUse`: C11.06 and C11.07 for Prove.
 - `execute_later`, `execute_firstUse`: C11.06 and C11.07 for Execute.
 - `packet_later`, `packet_firstUse`: C5.08.
@@ -31,7 +32,7 @@ open ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Statement ProverAsm.Statement.Closed
 open ProverAsm.Witness ProverAsm.Witness.ColdLib ProverAsm.Witness.ColdCall ProverAsm.Witness.EntryProve
 open ProverAsm.Witness.SmallInput
-open ProverX64V3Clmul.DispKit (Trace exists_trace BackFrom CallOff)
+open ProverX64V3Clmul.DispKit (Trace trace_exists BackFrom CallOff)
 open ProverX64V3Clmul.Execute.ExecOnce ProverX64V3Clmul.Shim.ExecuteJoin
 open ProverX64V3Clmul.Shim.ProveJoin ProverX64V3Clmul.Shim.ProveJoin.Example
 open Frozen.P08 (exitHost)
@@ -47,13 +48,14 @@ attribute [local instance high] host2
 theorem ret_free : ∃ ra : BitVec 64, 2 ^ 31 ≤ ra.toNat ∧ ∀ l ∈ stopEntries, Int64.ofBitVec ra ≠ Kraken.label! l := by
   by_contra h
   push Not at h
-  have at_ : ∀ i : Fin 43, ∃ j : Fin 42, Int64.ofBitVec (0xFFFFFFFFFFFFFFFF#64 - BitVec.ofNat 64 i.val) = Kraken.label! (stopEntries.getD j.val "") := fun i ↦ by
+  have hlen : stopEntries.length ≤ 100 := by decide
+  have at_ : ∀ i : Fin (stopEntries.length + 1), ∃ j : Fin stopEntries.length, Int64.ofBitVec (0xFFFFFFFFFFFFFFFF#64 - BitVec.ofNat 64 i.val) = Kraken.label! (stopEntries.getD j.val "") := fun i ↦ by
     obtain ⟨l, hl, e⟩ := h (0xFFFFFFFFFFFFFFFF#64 - BitVec.ofNat 64 i.val) (by have := i.isLt; bv_omega)
     obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hl
     exact ⟨⟨j, hj⟩, by rw [e, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj]; rfl⟩
   choose f hf using at_
-  obtain ⟨i, j, hij, e⟩ := Fintype.exists_ne_map_eq_of_card_lt f (by decide)
-  have h1 := (hf i).trans ((congrArg (fun k : Fin 42 ↦ (Kraken.label! (stopEntries.getD k.val "") : Int64)) e).trans (hf j).symm)
+  obtain ⟨i, j, hij, e⟩ := Fintype.exists_ne_map_eq_of_card_lt f (by simp)
+  have h1 := (hf i).trans ((congrArg (fun k : Fin stopEntries.length ↦ (Kraken.label! (stopEntries.getD k.val "") : Int64)) e).trans (hf j).symm)
   have h2 := congrArg Int64.toBitVec h1
   simp only [Int64.toBitVec_ofBitVec] at h2
   have := i.isLt
@@ -72,14 +74,14 @@ theorem exit_cell [Host] {a : Int64} : @addrOf (@instLabelsOfHost (exitHost [a])
 theorem exit_host {ra : BitVec 64} (h : 2 ^ 31 ≤ ra.toNat) : exitHost [Int64.ofBitVec ra] = host2 := mask_none fun k hk ↦ off_code h k (List.mem_singleton.1 hk).symm
 
 /-- **The library keeps off the return address.** -/
-theorem keeps_off {ra : BitVec 64} (h : 2 ^ 31 ≤ ra.toNat) {T : Nat → MachineState} (hT : Trace T) : KeepsOff thr (Int64.ofBitVec ra) T bumpW := by
+theorem keeps_off {ra : BitVec 64} (h : 2 ^ 31 ≤ ra.toNat) {T : Nat → MachineState} (hT : Trace T) (hb : (T 0).data.fsBase = Host.tp) : KeepsOff thr (Int64.ofBitVec ra) T bumpW := by
   have h0 := hrkCalls_of_lib dfKept2 entropy2 libc_in (400 + 1312) (400 + 1312)
-  have hc : ProverAsm.Runtime.Hrk.HrkCalls rtN (400 + 1312) bumpW seenE := HrkCallsWith.unmapped h0
+  have hc : ProverAsm.Runtime.Hrk.HrkCalls rtN (400 + 1312) bumpW seenE := HrkCallsWith.unmapped (fun _ h ↦ False.elim h) h0
   have off : ∀ {st : MachineState} {P : MachineState → Prop}, Eventually (step1 Host.exe) P st → (∀ r, P r → BackFrom st.data r) → CallOff (· ∈ [Int64.ofBitVec ra]) T st P := fun {st P} h1 hP ↦ by
     have h' : ∀ H : Host, H = host2 → Eventually (step1 (@Host.exe H)) P st := by
       rintro _ rfl
       exact h1
-    exact NativeRustcX64.Eventually.callOff (Bad := (· ∈ [Int64.ofBitVec ra])) (h' _ (exit_host h)) hT hP
+    exact fun i hi ↦ NativeRustcX64.Eventually.callOff (Bad := (· ∈ [Int64.ofBitVec ra])) (fun _ _ h ↦ False.elim h) (by rw [← hi]; exact (hT.base i).trans hb) (h' _ (exit_host h)) hT hP i hi
   have weak : ∀ {l : Label} {P : MachineData → Prop} {Q Q' : MachineData → MachineData → Prop}, (∀ m m', Q m m' → Q' m m') → CallSpec ProverAsm.Runtime.Hrk.Comes l P Q → CallSpec (CallOff (· ∈ [Int64.ofBitVec ra]) T) l P Q' :=
     fun hQ h m hm ↦ off ((h m hm).mono fun _ h ↦ ⟨h.1, h.2.1, hQ _ _ h.2.2⟩) fun _ h ↦ ⟨h.1, h.2.1⟩
   have hR : HrkCallsWith rtN (CallOff (· ∈ [Int64.ofBitVec ra]) T) (fun _ _ _ _ ↦ True) (400 + 1312) bumpW anyAnswer :=
@@ -91,8 +93,8 @@ theorem keeps_off {ra : BitVec 64} (h : 2 ^ 31 ≤ ra.toNat) {T : Nat → Machin
   exact ⟨(key _ (exit_host h)).1, (key _ (exit_host h)).2⟩
 
 /-- **The library answers each request for random bytes** of an execution. -/
-theorem answers {T : Nat → MachineState} (hT : Trace T) : HrkCallsOn T rtN (400 + 1312) bumpW seenE :=
-  (HrkCallsWith.unmapped (hrkCalls_of_lib dfKept2 entropy2 libc_in (400 + 1312) (400 + 1312))).on hT
+theorem answers {T : Nat → MachineState} (hT : Trace T) (hb : (T 0).data.fsBase = Host.tp) : HrkCallsOn T rtN (400 + 1312) bumpW seenE :=
+  (HrkCallsWith.unmapped (fun _ h ↦ False.elim h) (hrkCalls_of_lib dfKept2 entropy2 libc_in (400 + 1312) (400 + 1312))).on hT hb
 
 /-! ## The call -/
 
@@ -114,11 +116,11 @@ theorem between (B : Base thr σ K m0 4096) : Between thr K σ m0 σ (atCall x A
 
 theorem proper_prove (B : Base thr σ K m0 4096) (h : Small x A) (hv : ValidInput x) (hf : ProverAsm.Model.Segments.eventsFit x.adv = true) (h1 : 2 ^ 31 ≤ ra.toNat) (h2 : ∀ l ∈ stopEntries, Int64.ofBitVec ra ≠ Kraken.label! l) :
     ProperProve thr K σ (args x A) (atCall x A ra m0) :=
-  properProve_base (Sw := thr.Sw) B (Nat.le_refl _) (.refl _ _ _) h hv hf (by decide) (by decide) (by decide) (by decide) (fun _ _ _ _ _ _ ↦ off_code h1 _) h2
+  properProve_base (Sw := thr.Sw) B (Nat.le_refl _) (.refl _ _ _) h hv hf (by decide) (by decide) rfl (fun h ↦ False.elim h) (by decide) (fun _ _ _ _ _ _ ↦ off_code h1 _) h2
 
 theorem proper_execute (B : Base thr σ K m0 4096) (h : Small x A) (hv : ValidInput x) (hf : ProverAsm.Model.Segments.eventsFit x.adv = true) (h1 : 2 ^ 31 ≤ ra.toNat) :
     Proper thr K σ (args x A) (atCall x A ra m0) :=
-  proper_base (Sw := thr.Sw) B (Nat.le_refl _) (.refl _ _ _) h hv hf (by decide) (by decide) (by decide) fun _ _ _ _ _ _ ↦ off_code h1 _
+  proper_base (Sw := thr.Sw) B (Nat.le_refl _) (.refl _ _ _) h hv hf (by decide) (by decide) rfl (fun h ↦ False.elim h) (by decide) fun _ _ _ _ _ _ ↦ off_code h1 _
 
 theorem ret_at (h : Small x A) : retOf (atCall x A ra m0) = Int64.ofBitVec ra := callM_ret (Nat.le_refl _) (small_size h)
 
@@ -208,8 +210,8 @@ attribute [local instance high] host2
 
 theorem end_of {σ : RtState} {K : BitVec 64 → Prop} {m0 : MachineData} {ra : BitVec 64} (B : Base thr σ K m0 4096) (h1 : 2 ^ 31 ≤ ra.toNat) (h2 : ∀ l ∈ stopEntries, Int64.ofBitVec ra ≠ Kraken.label! l) :
     ∃ r r', EndPremises thr K σ m0 (atCall xI aI ra m0) (args xI aI) r r' bumpW := by
-  obtain ⟨r, hr, h0⟩ := exists_trace ⟨atCall xI aI ra m0, Kraken.label! proveLabel⟩
-  obtain ⟨r', hr', h0'⟩ := exists_trace ⟨atCall xI aI ra m0, Kraken.label! executeLabel⟩
+  obtain ⟨r, hr, h0⟩ := trace_exists (fun _ h ↦ False.elim h) ⟨atCall xI aI ra m0, Kraken.label! proveLabel⟩
+  obtain ⟨r', hr', h0'⟩ := trace_exists (fun _ h ↦ False.elim h) ⟨atCall xI aI ra m0, Kraken.label! executeLabel⟩
   exact ⟨r, r', {
     code := loaded
     placed := placement
@@ -219,13 +221,30 @@ theorem end_of {σ : RtState} {K : BitVec 64 → Prop} {m0 : MachineData} {ra : 
     prove := proper_prove B small_in valid_small fits_in h1 h2
     trace := hr
     start := h0
-    keepsOff := ret_at (m0 := m0) (ra := ra) small_in ▸ keeps_off h1 hr
+    keepsOff := ret_at (m0 := m0) (ra := ra) small_in ▸ keeps_off h1 hr (by rw [h0]; rfl)
     execute := proper_execute B small_in valid_small fits_in h1
     trace' := hr'
     start' := h0'
-    keepsOff' := ret_at (m0 := m0) (ra := ra) small_in ▸ keeps_off h1 hr'
+    keepsOff' := ret_at (m0 := m0) (ra := ra) small_in ▸ keeps_off h1 hr' (by rw [h0']; rfl)
     halts := halts_in
     rate := rate_small }⟩
+
+end
+
+section
+variable [Host] {p : Thread} {K : BitVec 64 → Prop} {σ : RtState} {m0 m : MachineData} {a : Args} {r r' : Nat → MachineState} {e : BitVec 64}
+
+/-- **`EndPremises` has all premises of `ProveCorrect`**: with them the text gives its conclusion on `r`. `Ready` is the text's own invariant, which holds when the process starts; what is asked is that it holds where the calling thread's caller took over, at `m0`. -/
+theorem EndPremises.prove_goes (P : EndPremises p K σ m0 m a r r' e) (h : ProveCorrect) : ∃ Ready : RtState → (BitVec 64 → Prop) → MachineData → Prop, (∀ σ m, Started p σ m → Ready σ p.file m) ∧
+    (Ready σ K m0 → ∃ j, NotLeft r j ∧ (End e r j ∨ ManyThreads r j ∨ ∃ K' σ', ReturnedProve p K σ a m K' σ' r j ∧ Ready σ' K' (r j).data)) :=
+  let ⟨Ready, h1, h2, h3⟩ := h p P.code P.placed P.library P.noBytes
+  ⟨Ready, h1, fun h0 ↦ h3 σ K m a (h2 _ _ _ _ _ h0 P.between) P.prove r e P.trace P.start P.keepsOff⟩
+
+/-- **And all premises of `ExecuteCorrect`**, on `r'`. -/
+theorem EndPremises.execute_goes (P : EndPremises p K σ m0 m a r r' e) (h : ExecuteCorrect) : ∃ Ready : RtState → (BitVec 64 → Prop) → MachineData → Prop, (∀ σ m, Started p σ m → Ready σ p.file m) ∧
+    (Ready σ K m0 → ∃ j, NotLeft r' j ∧ (End e r' j ∨ ∃ K' σ', Returned p K σ a m K' σ' r' j ∧ Ready σ' K' (r' j).data)) :=
+  let ⟨Ready, h1, h2, h3⟩ := h p P.code P.placed.toPlacement P.library
+  ⟨Ready, h1, fun h0 ↦ h3 σ K m a (h2 _ _ _ _ _ h0 P.between) P.execute r' e P.trace' P.start' P.keepsOff'⟩
 
 end
 
@@ -260,6 +279,17 @@ theorem first_call : ∃ (_ : Host) (p : Thread) (σ : RtState) (m0 m : MachineD
     exact absurd (h.2.symm.trans h3.2) (by decide)
   obtain ⟨r, r', h⟩ := end_of fresh h1 h2
   exact ⟨host2, thr, σN, mN, _, _, r, r', _, started, h, (pool_kept fresh).2 fresh_pool.1, none_⟩
+
+/-- **At the first call of a process the end statements need nothing more**: there is a call for which the two texts alone give that the execution of Prove, and the one of Execute, comes to an end of its text or returns properly. -/
+theorem first_goes (hP : ProveCorrect) (hE : ExecuteCorrect) : ∃ (_ : Host) (p : Thread) (σ : RtState) (m0 m : MachineData) (a : Args) (r r' : Nat → MachineState) (e : BitVec 64),
+    Started p σ m0 ∧ EndPremises p p.file σ m0 m a r r' e ∧ (∃ j, NotLeft r j ∧ (End e r j ∨ ManyThreads r j ∨ ∃ K' σ', ReturnedProve p p.file σ a m K' σ' r j)) ∧
+      ∃ j, NotLeft r' j ∧ (End e r' j ∨ ∃ K' σ', Returned p p.file σ a m K' σ' r' j) := by
+  obtain ⟨H, p, σ, m0, m, a, r, r', e, h0, P, -⟩ := first_call
+  obtain ⟨_, a1, a2⟩ := P.prove_goes hP
+  obtain ⟨_, b1, b2⟩ := P.execute_goes hE
+  obtain ⟨j, j1, j2⟩ := a2 (a1 _ _ h0)
+  obtain ⟨i, i1, i2⟩ := b2 (b1 _ _ h0)
+  exact ⟨H, p, σ, m0, m, a, r, r', e, h0, P, ⟨j, j1, j2.imp_right (.imp_right fun ⟨K', σ', h, _⟩ ↦ ⟨K', σ', h⟩)⟩, i, i1, i2.imp_right fun ⟨K', σ', h, _⟩ ↦ ⟨K', σ', h⟩⟩
 
 /-! ## C11.06 and C11.07 · Prove -/
 
@@ -316,6 +346,7 @@ theorem run_of (P : EndPremises p K σ m0 m a r r' e) (I : Inv p σ K m) {V : Pr
     valid := C.valid
     rate := C.rate
     trace := P.trace
+    base := by rw [P.start]; exact C.thread
     start := P.start.trans (congrArg (fun a ↦ (⟨m, a⟩ : MachineState)) (hk.label (j := 0) (l := ProverX64V3Clmul.Prove.LeanvmProverProve.entryLabel) rfl))
     random := hV
     mask := (hs.file.table (".LCPI1124_0", ProverAsm.Runtime.Hrk.pathMask) (by decide +kernel)).1
@@ -332,7 +363,7 @@ theorem proveRun_later : ∃ (_ : Host) (r : Nat → MachineState) (b : ProverX6
   obtain ⟨ra, h1, h2⟩ := ret_free
   have hT := two_kept (x := xI) (A := aI) (ra := ra) warm warm_pool.1
   obtain ⟨r, r', h⟩ := end_of warm h1 h2
-  obtain ⟨b, R, M, t, kp, ke, e1, e2, -, -, P⟩ := run_of h (inv_step warm.inv h.between) (answers h.trace)
+  obtain ⟨b, R, M, t, kp, ke, e1, e2, -, -, P⟩ := run_of h (inv_step warm.inv h.between) (answers h.trace (by rw [h.start]; exact h.prove.thread))
   exact ⟨host2, r, b, _, R, M, t, _, _, _, _, _, kp, ke, _, _, P, h.rate, h.halts, e1 ▸ hT, fun hp ↦ warm_pool.2 ((pool_kept warm).1 (e1 ▸ hp)), e2 ▸ second_thread⟩
 
 /-- **The same at the first use of the pool.** -/
@@ -342,7 +373,7 @@ theorem proveRun_firstUse : ∃ (_ : Host) (r : Nat → MachineState) (b : Prove
   obtain ⟨ra, h1, h2⟩ := ret_free
   have hT := two_kept (x := xI) (A := aI) (ra := ra) detected two_detected
   obtain ⟨r, r', h⟩ := end_of detected h1 h2
-  obtain ⟨b, R, M, t, kp, ke, e1, -, -, -, P⟩ := run_of h (inv_step detected.inv h.between) (answers h.trace)
+  obtain ⟨b, R, M, t, kp, ke, e1, -, -, -, P⟩ := run_of h (inv_step detected.inv h.between) (answers h.trace (by rw [h.start]; exact h.prove.thread))
   exact ⟨host2, r, b, _, R, M, t, _, _, _, _, _, kp, ke, _, _, P, h.rate, h.halts, e1 ▸ hT, e1 ▸ (pool_kept detected).2 no_pool⟩
 
 /-! ## C11.06 and C11.07 · Execute -/
@@ -392,7 +423,7 @@ variable [Host] {r : Nat → MachineState} {b : ProverX64V3Clmul.Shim.Ctx} {x : 
 /-- **A legal call of `PacketReturn` with its execution**, from `ProveRun`, for an input with a reference witness. -/
 theorem packet_of (P : ProveRun r b x R M t p.tb p.off p.Sw (p.rt.budget + 6128 + ProverX64V3Clmul.Execute.SegRun.workerFrame + drainFrame + 232) (p.rt.budget + 6128) kp ke V e) (hL : ProveLink) (hrt : b.rt = p.rt)
     (hS : 2 * p.rt.budget + 131072 ≤ 912 + b.S) (hw : p.rt.budget + 68736 ≤ p.Sw) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hW : ∃ W ex, x.execution = .ok ex ∧ LeanVM.Prover.witness? x.prog x.input ex = some W) (hK : KeepsOff p (retOf b.m0) r e)
-    (hout : ∀ j, retOf b.m0 ≠ Host.addrOf j) : ∃ c : PacketCall, c.Legal ∧ c.b = b ∧ c.x = x ∧ (∃ km k1 k2 k3, EvalPlaces km k1 k2 k3) ∧ c.Runs e r := by
+    (hback : ¬ Host.library.entry (retOf b.m0)) (hout : ∀ j, retOf b.m0 ≠ Host.addrOf j) : ∃ c : PacketCall, c.Legal ∧ c.b = b ∧ c.x = x ∧ (∃ km k1 k2 k3, EvalPlaces km k1 k2 k3) ∧ c.Runs e r := by
   obtain ⟨W, ex, he, hW⟩ := hW
   obtain ⟨Rp, hRp⟩ := replay_of_execute x ex he
   have hc := PlacedCode.runCode P.listed P.more P.execution
@@ -443,6 +474,8 @@ theorem packet_of (P : ProveRun r b x R M t p.tb p.off p.Sw (p.rt.budget + 6128 
     witness := hW
     mask := P.mask }, rfl, rfl, ?_, {
     trace := P.trace
+    base := by have h := P.base; rw [P.start] at h; exact h
+    back := hback
     start := P.start
     outside := fun _ _ _ _ _ _ ↦ hout _
     library := by
@@ -471,8 +504,8 @@ theorem packet_later : ∃ (_ : Host) (c : PacketCall) (e : BitVec 64) (r : Nat 
   obtain ⟨ra, h1, h2⟩ := ret_free
   have hT := two_kept (x := xI) (A := aI) (ra := ra) warm warm_pool.1
   obtain ⟨r, r', h⟩ := end_of warm h1 h2
-  obtain ⟨b, R, M, t, kp, ke, e1, e2, e3, e4, P⟩ := run_of h (inv_step warm.inv h.between) (answers h.trace)
-  obtain ⟨c, c1, c2, -, c3, c4⟩ := packet_of P h.placed.prove e3 (by rw [e4]; decide) (by decide) h.rate witness_in (e1 ▸ h.keepsOff) fun j ↦ by rw [e1, ret_at small_in]; exact off_code h1 j
+  obtain ⟨b, R, M, t, kp, ke, e1, e2, e3, e4, P⟩ := run_of h (inv_step warm.inv h.between) (answers h.trace (by rw [h.start]; exact h.prove.thread))
+  obtain ⟨c, c1, c2, -, c3, c4⟩ := packet_of P h.placed.prove e3 (by rw [e4]; decide) (by decide) h.rate witness_in (e1 ▸ h.keepsOff) (fun h ↦ False.elim h) fun j ↦ by rw [e1, ret_at small_in]; exact off_code h1 j
   refine ⟨host2, c, _, r, c1, c3, c4, ?_⟩
   rw [c2, e1, e2]
   exact ⟨hT, fun hp ↦ warm_pool.2 ((pool_kept warm).1 hp), second_thread⟩
@@ -483,8 +516,8 @@ theorem packet_firstUse : ∃ (_ : Host) (c : PacketCall) (e : BitVec 64) (r : N
   obtain ⟨ra, h1, h2⟩ := ret_free
   have hT := two_kept (x := xI) (A := aI) (ra := ra) detected two_detected
   obtain ⟨r, r', h⟩ := end_of detected h1 h2
-  obtain ⟨b, R, M, t, kp, ke, e1, e2, e3, e4, P⟩ := run_of h (inv_step detected.inv h.between) (answers h.trace)
-  obtain ⟨c, c1, c2, -, c3, c4⟩ := packet_of P h.placed.prove e3 (by rw [e4]; decide) (by decide) h.rate witness_in (e1 ▸ h.keepsOff) fun j ↦ by rw [e1, ret_at small_in]; exact off_code h1 j
+  obtain ⟨b, R, M, t, kp, ke, e1, e2, e3, e4, P⟩ := run_of h (inv_step detected.inv h.between) (answers h.trace (by rw [h.start]; exact h.prove.thread))
+  obtain ⟨c, c1, c2, -, c3, c4⟩ := packet_of P h.placed.prove e3 (by rw [e4]; decide) (by decide) h.rate witness_in (e1 ▸ h.keepsOff) (fun h ↦ False.elim h) fun j ↦ by rw [e1, ret_at small_in]; exact off_code h1 j
   refine ⟨host2, c, _, r, c1, c3, c4, ?_⟩
   rw [c2, e1]
   exact ⟨hT, (pool_kept detected).2 no_pool⟩
@@ -494,6 +527,9 @@ end ProverEnd.EntryTwo
 #guard_axioms ProverEnd.EntryTwo.later_call
 #guard_axioms ProverEnd.EntryTwo.firstUse_call
 #guard_axioms ProverEnd.EntryTwo.first_call
+#guard_axioms ProverEnd.EntryTwo.first_goes
+#guard_axioms ProverEnd.EntryTwo.EndPremises.prove_goes
+#guard_axioms ProverEnd.EntryTwo.EndPremises.execute_goes
 #guard_axioms ProverEnd.EntryTwo.proveRun_later
 #guard_axioms ProverEnd.EntryTwo.proveRun_firstUse
 #guard_axioms ProverEnd.EntryTwo.execute_later

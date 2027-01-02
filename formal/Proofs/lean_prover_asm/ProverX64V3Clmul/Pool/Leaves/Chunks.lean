@@ -154,7 +154,7 @@ structure ChunkEnd (x : Ctx) (g : Nat → BitVec 64) (ci : Nat) (d : MachineData
   df : d.df = false
 
 omit [Host] in
-theorem chunkTest_eval [Kraken.Labels] {x : Ctx} {g : Nat → BitVec 64} {ci : Nat} {env : Env}
+theorem chunkTest_eval [Host] {x : Ctx} {g : Nat → BitVec 64} {ci : Nat} {env : Env}
     (hv : env.vars = g) (hc : ChunkG x (g 22).toNat ci g) (hlt : nchOf x.y (g 22).toNat < 2 ^ 64) :
     (SBool.cmp .eq .W64 (.bin .sub .W64 (.var 28) (.lit 1)) (.lit 0)).eval env =
       decide (ci + 1 = nchOf x.y (g 22).toNat) := by
@@ -167,7 +167,7 @@ theorem chunkTest_eval [Kraken.Labels] {x : Ctx} {g : Nat → BitVec 64} {ci : N
 
 omit [Host] in
 /-- A task's chunk count is below `2 ^ 64`. -/
-theorem nch_lt [Kraken.Labels] {x : Ctx} (hx : Ok x) {t : Nat} (ht : t < x.y.tasks.length) :
+theorem nch_lt [Host] {x : Ctx} (hx : Ok x) {t : Nat} (ht : t < x.y.tasks.length) :
     nchOf x.y t < 2 ^ 64 := by
   have hT := (R.task hx.reads0 ht).2.2.1
   rw [← task_eq ht] at hT
@@ -191,7 +191,7 @@ theorem ro_chunk' : ∀ r < chunk.rs.length, r ∉ chunk.ro → r = 0 := by deci
 
 omit [Host] in
 /-- **The chunks left drop** at the edge to the next chunk. -/
-theorem chunk28_lt [Kraken.Labels] {env : Env} {n : Nat} (h28 : env.vars 28 = BitVec.ofNat 64 n)
+theorem chunk28_lt [Host] {env : Env} {n : Nat} (h28 : env.vars 28 = BitVec.ofNat 64 n)
     (hn : 1 < n) (hl : n < 2 ^ 64) : (gOf σN env 28).toNat < (env.vars 28).toNat := by
   rw [gOf_some rfl]
   show (BinOp.apply .sub .W64 (env.vars 28) (BitVec.ofNat 64 1)).toNat < _

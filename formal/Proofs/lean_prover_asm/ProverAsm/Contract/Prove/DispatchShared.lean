@@ -22,12 +22,12 @@ open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Statement.Commit.X64 (InRegions Scratches PoolReady)
 
 /-- **What the dispatches of a call may write**, at an entry with the memory `d`, the runtime at `σ`, the pool `P` and `T` threads. -/
-@[expose] public def DispatchWr [Kraken.Labels] (σ : RtState) (tb : BitVec 64) (P : PoolSt) (d : DataMem) (T : Nat) (q : BitVec 64) : Prop :=
+@[expose] public def DispatchWr [Host] (σ : RtState) (tb : BitVec 64) (P : PoolSt) (d : DataMem) (T : Nat) (q : BitVec 64) : Prop :=
   ReturnW σ tb P d q ∨ PoolWrites tb T q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q
 
 public section
 
-variable [Kraken.Labels] {σ σs : RtState} {tb cell : BitVec 64} {off T : Nat} {H : BitVec 64 → Prop} {ms : MachineData} {d : DataMem} {P : PoolSt} {q : BitVec 64}
+variable [Host] {σ σs : RtState} {tb cell : BitVec 64} {off T : Nat} {H : BitVec 64 → Prop} {ms : MachineData} {d : DataMem} {P : PoolSt} {q : BitVec 64}
 
 /-- A pool that is ready has a thread. -/
 private theorem ready_pos {pool wp : BitVec 64} {sc : Scratches} (h : PoolReady σ T pool wp cell sc d) : 0 < T := by

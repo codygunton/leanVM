@@ -46,7 +46,7 @@ def LThaws (E : RunCfg) (c : LCtx) (σ : RtState) (B : List Region) (d : DataMem
   ∀ d', SameOutside d d' (LMay c σ B d) → ∀ q, LMay c σ B d q → ¬ E.Frozen d' q
 
 /-- **The links held by the run `E`**: `LH`, nothing of them frozen, an empty table's static group read. -/
-structure LE [Kraken.Labels] (E : RunCfg) (c : LCtx) (σ : RtState) (d : DataMem) (ctrl : BitVec 64) (g : LinkG)
+structure LE [Host] (E : RunCfg) (c : LCtx) (σ : RtState) (d : DataMem) (ctrl : BitVec 64) (g : LinkG)
     (mp : UInt32 → Option (List Nat)) (lvh : Nat → VecHdr) : Prop extends LH c σ d ctrl g mp lvh where
   thaw : LThaws E c σ (lb ctrl g lvh) d
   empE : g.mask = 0 → Reads E (InRange ctrl 16)

@@ -6,6 +6,7 @@ public import ProverX64V3Clmul.Pool.FinishCall.Copy
 public import ProverX64V3Clmul.Pool.FinishCall.FinCtx
 public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Runtime.X64.CallRuleTac
+import ProverAsm.Runtime.X64.AllocStop
 
 /-!
 # The count pass's head in `segments::run`: `IN_TASK` cleared, the buffer allocated and filled (x86-64)
@@ -32,7 +33,7 @@ open ProverX64V3Clmul.Pool.Fixups (keepsAll reg_of_keepsAll)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The count pass's bytes off the frame: the outputs, the run's state's two words, the counts. -/
 def CntFar (base rs tot : BitVec 64) (seg : Nat → BitVec 64) (L P : Nat) (q : BitVec 64) : Prop :=
@@ -436,7 +437,8 @@ theorem cnt_head {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed code
         hfw (by decide) (by decide) h.wL, hfw (by decide) (by decide) h.wBase,
         hfw (by decide) (by decide) h.wIt⟩
     refine (copy_spec (Stp := Stp) hp (hpc2.trans rfl) hrsp2' ((hsv.1 .r14 rfl).trans (hm'.regs .r14 _ kH_S.2.2.2.2.2.2.2.2.1)) (Nat.pos_of_ne_zero hL0) hctx hfm2 hfnw
-      (hfw (by decide) (by decide) h.wL) (hfw (by decide) (by decide) h.wBase) hL55).mono
+      (hfw (by decide) (by decide) h.wL) (hfw (by decide) (by decide) h.wBase) hL55
+      (fun h0 ↦ ProverAsm.Runtime.cause_of_null hres h0)).mono
       fun s hs ↦ hs.imp id fun ⟨hb0, hce⟩ ↦ ?_
     unfold CopyEnd at hce
     obtain ⟨hpcs, hax, hcx, hrsps, hcop, hregs, hdfs⟩ := hce

@@ -34,7 +34,7 @@ def Idx2 (m0 : MachineData) (n p i : Nat) (g : Nat → BitVec 64) : Prop :=
 
 /-- The facts at `ja`: `p ≤ i < n - n / 2`, the first half sorted in the scratch, the second's first
 `i` words sorted from its word `n / 2`. -/
-def PJA [Kraken.Labels] (p i : Nat) (m0 : MachineData) (sizes xs : List Nat) (e c sp : BitVec 64)
+def PJA [Host] (p i : Nat) (m0 : MachineData) (sizes xs : List Nat) (e c sp : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   IBase p m0 sizes xs e c sp g d ∧ Idx2 m0 xs.length p i g ∧ p ≤ i ∧
     i < xs.length - xs.length / 2 ∧ Piece m0 d 0 (keySort sizes (W xs 0 (xs.length / 2))) ∧

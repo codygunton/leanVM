@@ -209,6 +209,7 @@ theorem rows_task (G : ρ.Heap rt Sc) (hg : TaskIn ρ S table.length point.lengt
       ⟨fun st4 h ↦ ?_, fun st4 h ↦ ?_, fun st4 h ↦ ?_, trivial⟩⟩)
     · exact fail_at_frame hp g.st wP309 stops_rdi.1 (by decide) h.2.2
         ((h.1.regs _ _ hspC3').trans rfl) (fun i hi ↦ h.1.kept_ro hwf3 _ (hFm3 i hi)) (hg.frm G.acc g _)
+        (hal3.2.1.resolve_right fun h ↦ h.1 hbuf0).2.2
     · have hc := h.2.1
       simp only [CondsOk, AllOf, and_true] at hc
       exact absurd hbuf0 (hnz hc.2)

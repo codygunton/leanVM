@@ -8,6 +8,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteExecuteOnce
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.Call2
 public meta import Elf.X64.Sym.WalkCmd
+import ProverAsm.Heavy
 
 /-!
 # `execute_once` (x86-64): the walks past the dispatch to the parts' drop (`ExecOnce.Cuts4`)
@@ -79,67 +80,67 @@ public section
 /-- `post`'s edges (`wk381`). -/
 theorem ok_post :
     edgeOk2 [] post al4 12 wk381.S0 lim0 = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `al4`'s edges (`wk407`). -/
 theorem ok_al4 :
     callOk2 [] [(.rax, 53)] [] al4 hsRet 12 wk407.S1 lim0 [] [] = true ∧
     edgeOk2 [(53, .lit 4), (54, .lit 0)] al4 p451 12 wk407.S0 lim0 = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `hsRet`'s edges (`wk414`). -/
 theorem ok_hsRet :
     edgeOk2 [(54, .var 43)] hsRet p451 12 wk414.S1 lim0 = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `p451`'s edges (`wk451`). -/
 theorem ok_p451 :
     edgeOk2 [] p451 p470 12 wk451.S1 lim0 = true ∧
     edgeOk2 (σ0 ++ [(80, .var 48)]) p451 c893 12 wk451.S0 lim0 = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `p470`'s edges (`wk470`). -/
 theorem ok_p470 :
     edgeOk2 σ79 p470 lp79 13 wk470.S1 lim0 = true ∧
     edgeOk2 (σ0 ++ [(80, addc (.var 48) 56)]) p470 c893 12 wk470.S0 lim0 = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `lp79`'s edges (`wk492`). -/
 theorem ok_lp79 :
     callOk2 σPart [(.rax, 72)] [] lp79 c514 12 wk492.S1 lim0 [] [] = true ∧
     edgeOk2 σPart lp79 c861 12 wk492.S0 lim0 = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `c893`'s edges (`wk893`). -/
 theorem ok_c893 :
     edgeOk2 [] c893 c925 12 wk893.S0 lim0 = true ∧
     edgeOk2 σ910 c893 c910 12 wk893.S1 lim0 = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `c910`'s edges (`wk910`). -/
 theorem ok_c910 :
     edgeOk2 [] c910 c916 13 wk910.S0 lim0 = true ∧
     callOk2 [] [] [] c910 c916 13 wk910.S1 lim0 [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `c916`'s edges (`wk916`). -/
 theorem ok_c916 :
     edgeOk2 [] c916 c925 12 wk916.S0 lim0 = true ∧
     edgeOk2 σNext c916 c910 12 wk916.S1 lim0 = true ∧
     callOk2 [] [] [] c916 c922 13 wk916.S2 lim0 [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `c922`'s edges (`wk922`). -/
 theorem ok_c922 :
     edgeOk2 [] c922 c925 12 wk922.S0 lim0 = true ∧
     edgeOk2 σNext c922 c910 12 wk922.S1 lim0 = true := by
-  decide +kernel
+  heavy_decide
 
 /-- `c925`'s edges (`wk925`). -/
 theorem ok_c925 :
     edgeOk2 [] c925 c931 12 wk925.S0 lim0 = true ∧
     callOk2 [] [] [] c925 c931 12 wk925.S1 lim0 [] [] = true := by
-  decide +kernel
+  heavy_decide
 
 /-! ## The calls' arguments -/
 
@@ -147,31 +148,31 @@ theorem ok_c925 :
 theorem call_al4_1 :
     wk407.S1.reg .rsp = some (.ptr 0 0) ∧
     wk407.S1.reg .rdi = some k4S := by
-  decide +kernel
+  heavy_decide
 
 /-- `lp79`'s call (leaf 1). -/
 theorem call_lp79_1 :
     wk492.S1.reg .rsp = some (.ptr 0 0) ∧
     wk492.S1.reg .rdi = some (.bin .mul .W64 (.load 12 16 8) (.lit 4)) := by
-  decide +kernel
+  heavy_decide
 
 /-- `c910`'s call (leaf 1). -/
 theorem call_c910_1 :
     wk910.S1.reg .rsp = some (.ptr 0 0) ∧
     wk910.S1.reg .rdi = some (.load 12 8 8) := by
-  decide +kernel
+  heavy_decide
 
 /-- `c916`'s call (leaf 2). -/
 theorem call_c916_2 :
     wk916.S2.reg .rsp = some (.ptr 0 0) ∧
     wk916.S2.reg .rdi = some (.load 12 32 8) := by
-  decide +kernel
+  heavy_decide
 
 /-- `c925`'s call (leaf 1). -/
 theorem call_c925_1 :
     wk925.S1.reg .rsp = some (.ptr 0 0) ∧
     wk925.S1.reg .rdi = some (.var 48) := by
-  decide +kernel
+  heavy_decide
 
 end
 

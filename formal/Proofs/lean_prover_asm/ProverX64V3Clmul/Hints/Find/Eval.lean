@@ -18,7 +18,7 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Model.Hints
 
 public section
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem mixS_eval (hc : env.regs .rcx = mixMul) : mixS.eval env = mixB (env.regs .r15) := by
   simp [mixS, Sym.eval, BinOp.apply, low, ext, shiftCount, shiftMask, hc, mixB]

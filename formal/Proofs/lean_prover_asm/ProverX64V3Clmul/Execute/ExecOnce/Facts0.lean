@@ -47,7 +47,7 @@ def heap (c : Call) (_ : Nat → BitVec 64) (a : BitVec 64) : Prop := c.fr.Heapi
 def Pe (c : Call) (_ : Nat → BitVec 64) (d : MachineData) : Prop := d = c.m0
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- At `headI`: stream `i` (ghost 23). -/
 structure PI (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where

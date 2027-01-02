@@ -24,16 +24,16 @@ open ProverAsm.Runtime.HashTable ProverAsm.Statement.TranscriptTier
 variable {C : Copy}
 
 /-- The label regions' ghosts: the GOT slots of `free` and `memmove`, the pool. -/
-def LabG (C : Copy) [Kraken.Labels] (g : Nat → BitVec 64) : Prop :=
+def LabG (C : Copy) [Host] (g : Nat → BitVec 64) : Prop :=
   g 18 = gotAddr "free" ∧ g 19 = gotAddr "memmove" ∧ g 20 = poolAddr C
 
 /-- The base regions at the entry: the frame, the header, the GOT slots, the pool. -/
-def baseRegs [Kraken.Labels] (c : Ctx C) : List Region :=
+def baseRegs [Host] (c : Ctx C) : List Region :=
   [(c.base, 120), (c.hdr, 32), (gotAddr "free", 8), (gotAddr "memmove", 8), (poolAddr C, 16)]
 
 /-- **A window** of `n` bytes at `b` in `d`: data memory, not wrapping, each byte outer memory or
 not data memory at the entry, apart from the base regions, and in a live block. -/
-structure Win [Kraken.Labels] (c : Ctx C) (d : MachineData) (b : BitVec 64) (n : Nat) : Prop where
+structure Win [Host] (c : Ctx C) (d : MachineData) (b : BitVec 64) (n : Nat) : Prop where
   mapped : Mapped d.dmem b n
   noWrap : NoWrap b n
   born : ∀ i < n, Out c (b + BitVec.ofNat 64 i) ∨ c.m0.dmem.get? (b + BitVec.ofNat 64 i) = none
@@ -44,7 +44,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {C : Copy} {c : Ctx C}
+variable [Host] {C : Copy} {c : Ctx C}
 
 /-- A cut's base regions at ghosts placing them. -/
 theorem base_regions {B : Cut2} {ws : List (Nat × Nat)} (hrs : B.rs = base5 ++ ws)

@@ -46,7 +46,7 @@ theorem kc2_step (hp : Placed code k) {Sr : Nat} (hcpy : MemcpySpec rt Sr) (hSr 
   have hC := ctx hpre hS
   have hc : Std0 kc2 = true := by decide +kernel
   obtain ⟨t, h, kk, kb, m, c, hG, h38, h29, h37, hm0, hcase⟩ := hA.p
-  obtain ⟨h39, h8, σ, n, hW, hSp⟩ := hcase.resolve_left fun h => Bool.noConfusion h.2
+  obtain ⟨h39, h8, σ, n, hW, hSp⟩ := hcase.resolve_left fun h => Bool.noConfusion h.2.1
   set L := m.length with hL
   set x : BitVec 64 × Nat := (g' 39, 8 * L) with hxdef
   -- the key's buffer: a block of `other`'s tree, its first `8 · len` bytes the function's to read

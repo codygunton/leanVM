@@ -22,7 +22,7 @@ public section
 /-- **`memcpy`'s return** from RSP's `S` bytes of stack: an `RtPost` that leaves the runtime at `σ`,
 its destination none of the runtime's bytes or of its GOT slots'; the bytes copied, off the
 callee's stack, from a mapped source; memory changed nowhere else. -/
-theorem memcpy_ret [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineData}
+theorem memcpy_ret [Host] {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineData}
     (hpre : RtPre rt S σ m) (h : UpToScratch S MemcpyPost m m')
     (hsrc : Mapped m.dmem (reg m .rsi) (reg m .rdx).toNat)
     (hown : ∀ a, InRange (reg m .rdi) (reg m .rdx).toNat a → ¬ σ.own a)

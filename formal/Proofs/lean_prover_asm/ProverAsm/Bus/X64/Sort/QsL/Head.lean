@@ -24,7 +24,7 @@ set_option Elab.async false
 /-! ## The code's tests -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- An unsigned comparison with a literal. -/
 theorem ult_lit {a : Sym} {n c : Nat} (ha : a.eval E = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) (hc : c < 2 ^ 64) :

@@ -20,7 +20,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Runtime
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {σ σc : RtState} {W W' G : BitVec 64 → Prop}
+variable [Host] {rt : Runtime} {σ σc : RtState} {W W' G : BitVec 64 → Prop}
   {m0 d d' : MachineData}
 
 /-- **The entry's stack is not the runtime's** at a later state, where the gifts miss it. -/
@@ -46,7 +46,7 @@ theorem Frame.live_off (hf : Frame rt σ σc W G m0 d) {b : BitVec 64 × Nat} (h
   refine ⟨fun ho ↦ hf.2.2.1.1 b hb _ hp (hpi ▸ ho), fun l hl i hi he ↦ ?_⟩
   exact hf.2.2.2.2.2.1.2.1 b hb l hl i hi (he ▸ hp)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mod_sub_add {a b : Nat} (h : b ≤ a) (ha : a < 2 ^ 64) : (2 ^ 64 - b + a) % 2 ^ 64 = a - b := by
   rw [show 2 ^ 64 - b + a = (a - b) + 2 ^ 64 by omega, Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
 

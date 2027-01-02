@@ -28,7 +28,7 @@ set_option Elab.async false
 abbrev T := Nat × Nat
 
 /-- The precondition. -/
-abbrev Pre [Kraken.Labels] (Le : T → T → Prop) (rt : Runtime) (S L : Nat) (σ : RtState) (xs : List T)
+abbrev Pre [Host] (Le : T → T → Prop) (rt : Runtime) (S L : Nat) (σ : RtState) (xs : List T)
     (m0 : MachineData) : Prop :=
   Qs.Pre PairAt 16 Le rt S L σ xs m0
 
@@ -51,7 +51,7 @@ theorem frameOk_uu : FrameOk uu := ⟨by decide, by decide, by decide, by decide
 theorem frameOk_rng : FrameOk rng := ⟨by decide, by decide, by decide, by decide⟩
 
 /-- The copy's slot is 16-aligned (`bd0`). -/
-theorem bd0_ok [Kraken.Labels] {s : Shape} {env : Env} {b : BitVec 64} (hb : env.regions[0]? = some (b, s.F + 8))
+theorem bd0_ok [Host] {s : Shape} {env : Env} {b : BitVec 64} (hb : env.regions[0]? = some (b, s.F + 8))
     (hal : (b.toNat + s.copyO) % 16 = 0) (hnw : b.toNat + (s.F + 8) ≤ 2 ^ 64) (hc : s.copyO + 16 ≤ s.F) :
     ∀ q ∈ bd0 s, (q.1.eval env).toNat < q.2 := by
   intro q hq

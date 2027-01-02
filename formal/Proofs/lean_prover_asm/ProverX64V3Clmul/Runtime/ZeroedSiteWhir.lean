@@ -71,7 +71,7 @@ theorem one_shl_le (c : BitVec 64) (hc : c.toNat ≤ 62) :
 
 /-- The size of the first site: `x`, the value `1`, shifted by the count `u & 63`, which the leaf's
 condition says is not `63`. -/
-theorem shift_ok [Kraken.Labels] {env : Env} {x u : Sym} (hx : x.eval env = BitVec.ofNat 64 1)
+theorem shift_ok [Host] {env : Env} {x u : Sym} (hx : x.eval env = BitVec.ofNat 64 1)
     (hc : (SBool.cmp .eq .W64 (.bin .and .W32 u (.lit 63)) (.lit 63)).eval env = false) :
     0 < ((Sym.bin .shl .W64 x (.bin .and .W32 u (.lit 63))).eval env).toNat ∧
       ((Sym.bin .shl .W64 x (.bin .and .W32 u (.lit 63))).eval env).toNat + 1 ≤ 2 ^ 63 := by
@@ -87,7 +87,7 @@ theorem shift_ok [Kraken.Labels] {env : Env} {x u : Sym} (hx : x.eval env = BitV
   exact one_shl_le _ (by omega)
 
 /-- `testq x, x` with ZF clear and SF clear: `x` is positive and below `2 ^ 63`. -/
-theorem pos_of_test [Kraken.Labels] {env : Env} {x : Sym}
+theorem pos_of_test [Host] {env : Env} {x : Sym}
     (hz : (SBool.cmp .eq .W64 (.bin .and .W64 x x) (.lit 0)).eval env = false)
     (hs : (SBool.msb .W64 (.bin .and .W64 x x)).eval env = false) :
     0 < (x.eval env).toNat ∧ (x.eval env).toNat + 1 ≤ 2 ^ 63 := by

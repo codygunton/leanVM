@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins.Desc.KWalk
 public meta import ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins.Desc.KWalk
+import ProverAsm.Heavy
 
 /-!
 # The descent's walks
@@ -151,18 +152,18 @@ theorem allLeaves_some {t : Option (List Leaf)} {p : Leaf → Bool} (h : allLeav
 /-- The descent's walk at `L` entries, its leaves checked. -/
 def dChk (L : Nat) : Bool := allLeaves (run code jt dcuts (DC L).i (SD L)) (leafOk L)
 
-theorem okD0 : dChk 0 = true := by decide +kernel
-theorem okD1 : dChk 1 = true := by decide +kernel
-theorem okD2 : dChk 2 = true := by decide +kernel
-theorem okD3 : dChk 3 = true := by decide +kernel
-theorem okD4 : dChk 4 = true := by decide +kernel
-theorem okD5 : dChk 5 = true := by decide +kernel
-theorem okD6 : dChk 6 = true := by decide +kernel
-theorem okD7 : dChk 7 = true := by decide +kernel
-theorem okD8 : dChk 8 = true := by decide +kernel
-theorem okD9 : dChk 9 = true := by decide +kernel
-theorem okD10 : dChk 10 = true := by decide +kernel
-theorem okD11 : dChk 11 = true := by decide +kernel
+theorem okD0 : dChk 0 = true := by heavy_decide
+theorem okD1 : dChk 1 = true := by heavy_decide
+theorem okD2 : dChk 2 = true := by heavy_decide
+theorem okD3 : dChk 3 = true := by heavy_decide
+theorem okD4 : dChk 4 = true := by heavy_decide
+theorem okD5 : dChk 5 = true := by heavy_decide
+theorem okD6 : dChk 6 = true := by heavy_decide
+theorem okD7 : dChk 7 = true := by heavy_decide
+theorem okD8 : dChk 8 = true := by heavy_decide
+theorem okD9 : dChk 9 = true := by heavy_decide
+theorem okD10 : dChk 10 = true := by heavy_decide
+theorem okD11 : dChk 11 = true := by heavy_decide
 
 /-- Each descent's walk passes its check. -/
 theorem walk_chk : ∀ L, L ≤ 11 → dChk L = true
@@ -204,18 +205,18 @@ def dnOk (i : Nat) (lf : Leaf) : Bool :=
 /-- The child's load's walk at `i`, its leaves checked. -/
 def dnChk (i : Nat) : Bool := allLeaves (run code jt dcuts (DN i).i (DN i).S) (dnOk i)
 
-theorem okN0 : dnChk 0 = true := by decide +kernel
-theorem okN1 : dnChk 1 = true := by decide +kernel
-theorem okN2 : dnChk 2 = true := by decide +kernel
-theorem okN3 : dnChk 3 = true := by decide +kernel
-theorem okN4 : dnChk 4 = true := by decide +kernel
-theorem okN5 : dnChk 5 = true := by decide +kernel
-theorem okN6 : dnChk 6 = true := by decide +kernel
-theorem okN7 : dnChk 7 = true := by decide +kernel
-theorem okN8 : dnChk 8 = true := by decide +kernel
-theorem okN9 : dnChk 9 = true := by decide +kernel
-theorem okN10 : dnChk 10 = true := by decide +kernel
-theorem okN11 : dnChk 11 = true := by decide +kernel
+theorem okN0 : dnChk 0 = true := by heavy_decide
+theorem okN1 : dnChk 1 = true := by heavy_decide
+theorem okN2 : dnChk 2 = true := by heavy_decide
+theorem okN3 : dnChk 3 = true := by heavy_decide
+theorem okN4 : dnChk 4 = true := by heavy_decide
+theorem okN5 : dnChk 5 = true := by heavy_decide
+theorem okN6 : dnChk 6 = true := by heavy_decide
+theorem okN7 : dnChk 7 = true := by heavy_decide
+theorem okN8 : dnChk 8 = true := by heavy_decide
+theorem okN9 : dnChk 9 = true := by heavy_decide
+theorem okN10 : dnChk 10 = true := by heavy_decide
+theorem okN11 : dnChk 11 = true := by heavy_decide
 
 /-- Each child's load's walk passes its check. -/
 theorem walkN_chk : ∀ i, i ≤ 11 → dnChk i = true
@@ -252,8 +253,8 @@ theorem DC_lt {L : Nat} (h : L < 11) : DC L = DC 0 := by
 theorem DC_ge {L : Nat} (h : 11 ≤ L) : DC L = DC 11 := by
   unfold DC dret; simp only [show ¬L < 11 by omega, (by decide : ¬(11 : Nat) < 11), ↓reduceIte]
 
-theorem baseOk_DC0 : Coll.BaseOk (DC 0) = true := by decide +kernel
-theorem baseOk_DC11 : Coll.BaseOk (DC 11) = true := by decide +kernel
+theorem baseOk_DC0 : Coll.BaseOk (DC 0) = true := by heavy_decide
+theorem baseOk_DC11 : Coll.BaseOk (DC 11) = true := by heavy_decide
 
 theorem baseOk_DC (L : Nat) : Coll.BaseOk (DC L) = true := by
   rcases Nat.lt_or_ge L 11 with h | h

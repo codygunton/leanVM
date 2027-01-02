@@ -166,14 +166,14 @@ theorem sinkCut_claim {ka ki Sc : Nat}
   obtain ⟨hxl, hxc, hxn⟩ := repP_shape hR
   have hL : Absorb.LiftL Ss { m1 with dmem := st.data.dmem }
       (step1Acc (callRd Ss { m with dmem := st.data.dmem }) (scratchRet m Ss) Host.exe) := fun s P h' ↦
-    Kraken.Effects.AllAcc.mono (fun q hq ↦ .inr (.inl hq)) (fun _ h ↦ h) (liftL_call (S := Ss) hT s P h')
+    Eventually.accMono (fun q hq ↦ .inr (.inl hq)) (fun _ h ↦ h) (liftL_call (S := Ss) hT s P h')
   have hwh := whole_of_sinkAt0 h hS hps hcx hs.entry hR
   -- to the `xchgb`, writing only the stack
   have hrun : Eventually (step1Acc (callRd Ss { m with dmem := st.data.dmem }) (scratchRet m Ss) Host.exe)
       (fun s' ↦ ClaimAt rt Ss σ₀ x.1 pin.np pin.up pin.ups (flagsOf (frameAt m0 1344) st.data.dmem)
         (flagsDone (frameAt m0 1344) st.data.dmem) (callRow cx m0 msg pin w i) (callRows cx m0 msg pin w i) ka
         { m with dmem := st.data.dmem } s') st := by
-    refine hback.thenR (fun _ _ h' ↦ Kraken.Effects.AllAcc.mono (fun q hq ↦ ?_) (fun _ h ↦ h.elim) h')
+    refine hback.thenR (fun _ _ h' ↦ .step _ _ (Kraken.Effects.AllAcc.mono (fun q hq ↦ ?_) (fun _ h ↦ h.elim) h') fun _ h ↦ .done _ h)
       fun s' ⟨hd, hO⟩ ↦ ?_
     · have hq' := hfrm _ (Nat.lt_of_lt_of_le hq (Nat.le_add_left 8 Absorb.fsz))
       rw [← eq_add_of_inRange hq] at hq'

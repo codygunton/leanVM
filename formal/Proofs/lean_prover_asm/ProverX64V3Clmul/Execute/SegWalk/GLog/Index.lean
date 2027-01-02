@@ -32,7 +32,7 @@ public section
 theorem lookup_eq (t : GPow) (x : K) : SharedGPowTable.lookup t x = t.index.find x := rfl
 
 section
-variable [Kraken.Labels] {σ : RtState} {d : DataMem} {sa : BitVec 64} {h : SegHdrs}
+variable [Host] {σ : RtState} {d : DataMem} {sa : BitVec 64} {h : SegHdrs}
   {s : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr}
   {tb : Option GPowHdr}
 

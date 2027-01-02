@@ -39,9 +39,8 @@ theorem load_slot {o : Nat} {d : MachineData} (h : Fr S m0 o d) {p : Nat × Reg6
   rw [Hasher.add_ofNat_add, h.slots p hp i hi8]
   simp
 
-omit [Host] in
 /-- **The return address**, loaded from the frame. -/
-theorem load_ret [Kraken.Labels] (hpre : KeccakHashPre rt S σ bs m0) (g : Geo S m0 bs.length) {o : Nat}
+theorem load_ret (hpre : KeccakHashPre rt S σ bs m0) (g : Geo S m0 bs.length) {o : Nat}
     {d : MachineData} (h : Fr S m0 o d) {rs : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64}
     {ret : BitVec 64} : Int64.ofBitVec
       ((Env.ofMachine d ((frAt m0, 536) :: rs) vs ret).load 0 528 8) = retOf m0 := by

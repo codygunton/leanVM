@@ -16,21 +16,21 @@ open NativeRustcX64 NativeRustcX64.Sym
 /-! ## Values -/
 
 public section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem add_apply (x y : BitVec 64) : BinOp.apply .add .W64 x y = x + y := by
   simp only [BinOp.apply, ext_W64, low_W64]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sub_apply (x y : BitVec 64) : BinOp.apply .sub .W64 x y = x - y := by
   simp only [BinOp.apply, ext_W64, low_W64]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mul_apply (x y : BitVec 64) : BinOp.apply .mul .W64 x y = x * y := by
   simp only [BinOp.apply, ext_W64, low_W64]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem shl_apply (x : BitVec 64) {k : Nat} (hk : k < 64) : BinOp.apply .shl .W64 x (BitVec.ofNat 64 k) = x * BitVec.ofNat 64 (2 ^ k) := by
   have hc : shiftCount .W64 (BitVec.ofNat 64 k) = k := by
     unfold shiftCount shiftMask
@@ -122,7 +122,7 @@ theorem sub4_eval {vs : List Nat} {e : Sym} {E E' : Env} (h4 : vs.contains 4 = f
   | .un _ _ a, h => by simp only [sub4, Sym.eval, sub4_eval h4 hv a h]
   | .reg _, h | .ptr _ _, h | .load _ _ _, h | .loadx _ _ _ _, h | .retAddr, h | .vreg _ _, h | .tern _ _ _ _ _, h | .ite _ _ _, h => by cases h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem pureS_mono {vs ws : List Nat} (hs : ∀ i, ws.contains i = true → vs.contains i = true) :
     ∀ s : Sym, pureS vs s = true → pureS ws s = true
   | .var i, h => by
@@ -147,19 +147,19 @@ theorem cn_ok {vs : List Nat} {s v : Sym} (h : cn vs s = some v) : pureS vs v = 
 
 /-! ## Comparisons -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem neg_ofNat {c : Nat} (hc : c ≤ M64) : BitVec.ofNat 64 (neg c) = -BitVec.ofNat 64 c := by
   apply BitVec.eq_of_toNat_eq
   unfold neg M64 at *
   simp only [BitVec.toNat_neg, BitVec.toNat_ofNat]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem neg_eq {c d : Nat} (hd : d ≤ M64) (h : neg c = d) (hc : 0 < d) : c = neg d := by
   unfold neg at *
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `c (T - k)`, `k` 0 or 1, is not 0. The proof keeps the coefficients small: with ones near `2 ^ 64` the arithmetic does not end. -/
 theorem prod_ne {c T k : Nat} (hc : c = 1 ∨ c = 8 ∨ c = 24) (hT : 2 ≤ T) (h24 : 24 * T < 2 ^ 64) (hk : k = 0 ∨ k = neg c) :
     BitVec.ofNat 64 k + BitVec.ofNat 64 c * BitVec.ofNat 64 T ≠ 0#64 := by
@@ -177,7 +177,7 @@ theorem prod_ne {c T k : Nat} (hc : c = 1 ∨ c = 8 ∨ c = 24) (hT : 2 ≤ T) (
     rw [e']
     exact key _ (by rcases hc with rfl | rfl | rfl <;> omega) (by rcases hc with rfl | rfl | rfl <;> omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Its negative is not 0 either. -/
 theorem prod_ne' {c T k : Nat} (hc : neg c = 1 ∨ neg c = 8 ∨ neg c = 24) (hT : 2 ≤ T) (h24 : 24 * T < 2 ^ 64) (hk : k = 0 ∨ k = neg c) :
     BitVec.ofNat 64 k + BitVec.ofNat 64 c * BitVec.ofNat 64 T ≠ 0#64 := by
@@ -192,7 +192,7 @@ theorem prod_ne' {c T k : Nat} (hc : neg c = 1 ∨ neg c = 8 ∨ neg c = 24) (hT
   · exact prod_ne hc hT h24 (.inl rfl) (by rw [← h]; rfl)
   · exact prod_ne hc hT h24 (.inr rfl) (by rw [← h, neg_ofNat hle, BitVec.add_left_neg])
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `24 (T - t - 2)`, or its negative, as a difference. The two numbers are compared by a rewrite: a check by unfolding, at the modulus `2 ^ 64`, does not end. -/
 theorem last_iff {T t : Nat} (ht : t + 1 < T) (h24 : 24 * T < 2 ^ 64) :
     BitVec.ofNat 64 (24 * T) = BitVec.ofNat 64 (24 * t) + BitVec.ofNat 64 48 ↔ t + 2 = T := by
@@ -207,7 +207,7 @@ theorem last_iff {T t : Nat} (ht : t + 1 < T) (h24 : 24 * T < 2 ^ 64) :
     have e : 24 * T = 24 * t + 48 := by omega
     rw [e]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem diff_zero (x y z : BitVec 64) : -z + (x + -y) = 0#64 ↔ x = y + z := by
   have e : -z + (x + -y) = x - (y + z) := by
     have h := BitVec.add_sub_cancel (-z + (x + -y)) (y + z)
@@ -215,7 +215,7 @@ theorem diff_zero (x y z : BitVec 64) : -z + (x + -y) = 0#64 ↔ x = y + z := by
     exact h.symm
   rw [e, bv_sub_eq_zero]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem diff_zero' (x y z : BitVec 64) : z + (-x + y) = 0#64 ↔ x = y + z := by
   rw [show z + (-x + y) = (y + z) + -x by ac_rfl, ← BitVec.sub_eq_add_neg, bv_sub_eq_zero]
   exact eq_comm
@@ -315,7 +315,7 @@ private theorem clean_eval (E : Env) (a b : Sym) : (clean a b).eval E = a.eval E
     · rfl
   · rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem decEq_w64 (a b : Sym) : decEq (.cmp .eq .W64 a b) = if isLast (form (.bin .sub .W64 (clean a b) b)) then .last else
     match nonzero (form (.bin .sub .W64 (clean a b) b)) with
     | some true => .no

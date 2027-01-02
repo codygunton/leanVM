@@ -55,17 +55,17 @@ def pctx (W : WCtx) : HCtx :=
 
 /-- **The write's own ghosts**: the g-power table (`50`), the lookup (`51`), `pc + 2` (`52`),
 `fp` (`53`), the mode byte (`55`), `a3` (`56`), the strides' count and pointer (`57`, `58`). -/
-def wEx [Kraken.Labels] (W : WCtx) : List (Nat × BitVec 64) :=
+def wEx [Host] (W : WCtx) : List (Nat × BitVec 64) :=
   [(50, W.c.ga), (51, addrOf spillLabel), (52, BitVec.ofNat 64 (W.c.pc + 2)),
     (53, BitVec.ofNat 64 W.c.fp), (55, BitVec.ofNat 64 (modeByte W.mode)),
     (56, BitVec.ofNat 64 W.a3), (57, BitVec.ofNat 64 W.s.mem.g.strides.size),
     (58, W.c.gh.strides), (63, BitVec.ofNat 64 W.v32)]
 
 /-- **The write as a `PutKit` piece**: the context `pctx W`, the cell `a2`, no word yet. -/
-def px [Kraken.Labels] (W : WCtx) : PCtx := ⟨pctx W, W.a2, 0, wEx W⟩
+def px [Host] (W : WCtx) : PCtx := ⟨pctx W, W.a2, 0, wEx W⟩
 
 /-- **The write's entry facts**: `WritePre` and its step with the witnesses `W`. -/
-structure WPre [Kraken.Labels] (W : WCtx) : Prop where
+structure WPre [Host] (W : WCtx) : Prop where
   pre : WritePre W.c W.mode W.a2 W.a3 W.s W.m
   step : SegStep W.c.rt (W.c.S + 8) W.c.σ W.c.sa W.c.h W.c.s W.c.pg W.c.pgt W.c.ga W.c.n W.c.gh
     W.c.tb W.c.W W.σ1 W.h1 W.s W.tb1 W.c.m0 W.m
@@ -81,7 +81,7 @@ structure WPre [Kraken.Labels] (W : WCtx) : Prop where
 def frW : List (Nat × Nat) := [(24, 8)]
 
 /-- At the entry: the kit's facts on the entry's machine. -/
-def PEnt [Kraken.Labels] (W : WCtx) : (Nat → BitVec 64) → MachineData → Prop :=
+def PEnt [Host] (W : WCtx) : (Nat → BitVec 64) → MachineData → Prop :=
   PF (px W) frW W.s fun _ ↦ True
 
 /-- **At cut `B` under `P`**, for some ghosts. -/
@@ -124,13 +124,13 @@ theorem hframe (H : WPre W) : HFrame (pctx W) where
   ownPaged := ownPaged_of_own H.pre.ownPaged H.pre.own
 
 omit [Host] in
-theorem wEx_ok [Kraken.Labels] : ExOk (px W) := by
+theorem wEx_ok [Host] : ExOk (px W) := by
   intro p hp
   simp only [px, wEx, List.mem_cons, List.not_mem_nil, or_false] at hp
   rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨by simp, rfl⟩
 
 /-- The write's own ghosts among a cut's. -/
-structure WGh [Kraken.Labels] (W : WCtx) (g : Nat → BitVec 64) : Prop where
+structure WGh [Host] (W : WCtx) (g : Nat → BitVec 64) : Prop where
   ga : g 50 = W.c.ga
   lk : g 51 = addrOf spillLabel
   pc2 : g 52 = BitVec.ofNat 64 (W.c.pc + 2)
@@ -142,7 +142,7 @@ structure WGh [Kraken.Labels] (W : WCtx) (g : Nat → BitVec 64) : Prop where
   v32 : g 63 = BitVec.ofNat 64 W.v32
 
 omit [Host] in
-theorem wgh [Kraken.Labels] {g : Nat → BitVec 64} (hg : Gh (px W) g) : WGh W g := by
+theorem wgh [Host] {g : Nat → BitVec 64} (hg : Gh (px W) g) : WGh W g := by
   have e : ∀ p ∈ wEx W, g p.1 = p.2 := hg.ex
   simp only [wEx, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at e
   exact ⟨e.1, e.2.1, e.2.2.1, e.2.2.2.1, e.2.2.2.2.1, e.2.2.2.2.2.1, e.2.2.2.2.2.2.1,

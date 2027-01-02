@@ -24,26 +24,26 @@ set_option Elab.async false
 
 /-- What an allocation of `102400` bytes gave at `p` (`0` for a failure) to a claim that held the blocks `bs`: zeros, and it then holds
 `bs'`. -/
-def Alloc [Kraken.Labels] (x : Ctx) (p : BitVec 64) (bs bs' : List (BitVec 64 × Nat)) (d : DataMem) : Prop :=
-  p = 0 ∨ (p ≠ 0 ∧ Mapped d p 102400 ∧ NoWrap p 102400 ∧ BytesAt d p (List.replicate 102400 0) ∧ x.Held ((p, 102400) :: bs) ∧
+def Alloc [Host] (x : Ctx) (p : BitVec 64) (bs bs' : List (BitVec 64 × Nat)) (d : DataMem) : Prop :=
+  (p = 0 ∧ Host.refuses) ∨ (p ≠ 0 ∧ Mapped d p 102400 ∧ NoWrap p 102400 ∧ BytesAt d p (List.replicate 102400 0) ∧ x.Held ((p, 102400) :: bs) ∧
     bs' = (p, 102400) :: bs)
 
-theorem held_nil [Kraken.Labels] {x : Ctx} : x.Held [] := ⟨fun _ h ↦ (nomatch h), .nil⟩
+theorem held_nil [Host] {x : Ctx} : x.Held [] := ⟨fun _ h ↦ (nomatch h), .nil⟩
 
 /-- **The newest block and the claim's**: what the return of `calloc` for `102400` bytes says of them. -/
-theorem alloc_of_back [Kraken.Labels] {x : Ctx} {bs bs' : List (BitVec 64 × Nat)} (h : x.Held bs) (hpos : ∀ b ∈ bs, 0 < b.2)
+theorem alloc_of_back [Host] {x : Ctx} {bs bs' : List (BitVec 64 × Nat)} (h : x.Held bs) (hpos : ∀ b ∈ bs, 0 < b.2)
     {st st' : MachineState} (hq : CallocBack x.S x.S' x.R x.W x.m0 bs bs' st st')
     (hn : (reg st.data .rdi).toNat * (reg st.data .rsi).toNat = 102400) : Alloc x (reg st'.data .rax) bs bs' st'.data.dmem := by
   have hres := hq.2
   simp only [hn] at hres
-  rcases hres with ⟨h0, -⟩ | ⟨hnew, -, hz, rfl⟩
-  · exact .inl h0
+  rcases hres with ⟨h0, -, hr⟩ | ⟨hnew, -, hz, rfl⟩
+  · exact .inl ⟨h0, hr⟩
   · obtain ⟨hm, hnw, ho, hap⟩ := hnew.fresh (low := fun _ ↦ False)
     refine .inr ⟨hnew.ne, hm, hnw, hz, ⟨List.forall_mem_cons.2 ⟨fun i hi ↦ (ho i hi).resolve_left id, h.1⟩, .cons (fun b hb ↦ ?_) h.2⟩, rfl⟩
     exact hap b.1 b.2 (hpos b hb) fun i hi ↦ .inr (.inr (.inr (.inr ⟨b, hb, Run.inRange_add hi⟩)))
 
 /-- At `c49`: the head's facts, the inputs' allocation. -/
-def P49 [Kraken.Labels] (x : Ctx) (bs' : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P49 [Host] (x : Ctx) (bs' : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   BaseG x g ∧ TaskG x g ∧ ExtDone x x.start (g 25).toNat d.dmem ∧ d.df = false ∧ Alloc x (g 32) [] bs' d.dmem
 
 section

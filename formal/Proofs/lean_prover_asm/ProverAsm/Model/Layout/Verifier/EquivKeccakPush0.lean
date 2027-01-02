@@ -1,6 +1,9 @@
 module
 
 public import ProverAsm.Model.Layout.Verifier.EquivChunk
+public meta import ProverAsm.Model.Layout.Verifier.EquivChunk
+public meta import ProverAsm.Model.Layout.Verifier.Tables
+import ProverAsm.Heavy
 
 /-!
 # The verifier's tables and words are the specification's
@@ -32,19 +35,19 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier
 
 theorem keccakPush0 :
     chunk flushesKeccakRs.push 0 = chunk (FlushesRs.ofFlushes flushesKeccak).push 0 := by
-  decide +kernel
+  heavy_decide
 
 theorem keccakPush1 :
     chunk flushesKeccakRs.push 1 = chunk (FlushesRs.ofFlushes flushesKeccak).push 1 := by
-  decide +kernel
+  heavy_decide
 
 theorem keccakPush2 :
     chunk flushesKeccakRs.push 2 = chunk (FlushesRs.ofFlushes flushesKeccak).push 2 := by
-  decide +kernel
+  heavy_decide
 
 theorem keccakPush3 :
     chunk flushesKeccakRs.push 3 = chunk (FlushesRs.ofFlushes flushesKeccak).push 3 := by
-  decide +kernel
+  heavy_decide
 
 end ProverAsm.Model.Layout.Verifier
 

@@ -28,7 +28,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The column loop's ghosts: the column `c` (`40`), its buffer plus `32` (`41`), the block's bytes
 (`42`, and `43` as the code recomputes it), the column's entry of the windows' array (`44`). -/
@@ -77,14 +77,14 @@ theorem left2_eval {t h : Nat} (hh : h < 2 ^ 64) (ht : 32 * t < h) :
 
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The column's buffer is the buffer's column. -/
 theorem srcA_eq (c : Nat) : srcA x c = bufA x + BitVec.ofNat 64 (8 * runRows * c) := by
   unfold srcA runRows; congr 2
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A byte of block `t`'s column `c` in the buffer.** -/
 theorem bufAt_byte {d : DataMem} {t : Nat} (h : BufAt d (bufA x) (blockOut .keccak x.a t)) {c i : Nat}
     (hc : c < 137) (hi : i < 256) :

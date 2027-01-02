@@ -63,7 +63,7 @@ structure Sweep (X : WCx) (r L b : Nat) : Prop where
 def Slot (X : WCx) (r : BitVec 64 × Nat) : Prop := ∃ o, r.1 = fw X.m0 o ∧ 8 ≤ o ∧ 0 < r.2 ∧ o + r.2 ≤ 280
 
 /-- **What a leaf's entry has**, with `S` bytes of stack, for the block of `n` bytes at `p`. -/
-structure LeafAt [Kraken.Labels] (X : WCx) (S : Nat) (m : MachineData) (p : BitVec 64) (n : Nat) : Prop where
+structure LeafAt [Host] (X : WCx) (S : Nat) (m : MachineData) (p : BitVec 64) (n : Nat) : Prop where
   align : (rspOf m).toNat % 16 = 8
   stack : StackOk m S
   tab : NttAt m.dmem (reg X.m0 .rdi) X.ev X.tb X.D

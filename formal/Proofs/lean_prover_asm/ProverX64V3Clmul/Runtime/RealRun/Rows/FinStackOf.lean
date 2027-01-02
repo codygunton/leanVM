@@ -23,7 +23,7 @@ open ProverX64V3Clmul.Runtime.RealRun.Rows.Append (Blk wb liveL sortB getB lowR 
 /-- The stop's machine state with RSP at `m0`'s: the entry's `R + 2440`. -/
 noncomputable def m0Of (s : Stop) : MachineData := { s.data with regs := s.data.regs.set64 .rsp (R s + 2440#64) }
 
-noncomputable def finOf [Kraken.Labels] (Rc : Rec) (s : Stop) : FinG where
+noncomputable def finOf [Host] (Rc : Rec) (s : Stop) : FinG where
   m0 := m0Of s
   S0 := S0
   R := R s
@@ -57,9 +57,9 @@ noncomputable def finOf [Kraken.Labels] (Rc : Rec) (s : Stop) : FinG where
   Sap := sAp
   Sw := sLib
 
-theorem finOf_d [Kraken.Labels] (Rc : Rec) (s : Stop) : (finOf Rc s).d = s.data.dmem := rfl
+theorem finOf_d [Host] (Rc : Rec) (s : Stop) : (finOf Rc s).d = s.data.dmem := rfl
 
-theorem finOf_R [Kraken.Labels] (Rc : Rec) (s : Stop) : (finOf Rc s).R = R s := rfl
+theorem finOf_R [Host] (Rc : Rec) (s : Stop) : (finOf Rc s).R = R s := rfl
 
 theorem rspOf_m0Of (s : Stop) : rspOf (m0Of s) = R s + 2440#64 := by
   simp only [m0Of, rspOf, R]
@@ -76,7 +76,7 @@ theorem wordBV {s : Stop} (hf : fits s.dataRegions = true) {a : BitVec 64} (hm :
   exact h1
 
 /-- **`stackParts` gives `FinStack`** of `finOf Rc s`. -/
-theorem stack_of [Kraken.Labels] {Rc : Rec} {s : Stop} (h : ∀ p ∈ stackParts s, p.2 () = true) :
+theorem stack_of [Host] {Rc : Rec} {s : Stop} (h : ∀ p ∈ stackParts s, p.2 () = true) :
     (finOf Rc s).FinStack := by
   have g : ∀ p ∈ stackParts s, p.2 () = true := h
   have hf : fits s.dataRegions = true := g ("fits: the data regions do not overlap", fun _ ↦ fits s.dataRegions) (by simp [stackParts])

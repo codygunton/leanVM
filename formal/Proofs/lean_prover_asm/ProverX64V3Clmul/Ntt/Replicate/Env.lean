@@ -44,7 +44,7 @@ def env [Host] (k t : Nat) (d : MachineData) : Env :=
     roRegions := [1, 2, 3, 4, 5, 6] }
 
 /-- **The task loop's head**, task `t`. -/
-structure Head [Kraken.Labels] (t : Nat) (d : MachineData) : Prop where
+structure Head [Host] (t : Nat) (d : MachineData) : Prop where
   lo_le : R.lo ≤ t
   lt_hi : t < R.hi
   r14 : reg d .r14 = BitVec.ofNat 64 t
@@ -68,7 +68,7 @@ variable {R : Run}
 
 public section
 
-variable [Kraken.Labels] (h : R.Pre)
+variable [Host] (h : R.Pre)
 include h
 
 theorem capture : CaptureAt R.m0.dmem (reg R.m0 .rdi) R.c := h.2.2.1
@@ -166,7 +166,8 @@ theorem read_word {t : Nat} (ht : t ≤ R.hi) {d : DataMem} (hmem : R.MemInv t d
   rw [ha, addr_add, read_same h ht hmem hr (by omega), ← addr_add, ← ha]
   exact hv i (by simp; omega)
 
-omit h [Kraken.Labels] in
+omit h [Host] in
+omit [Host] in
 theorem mapped_of_wordAt {d : DataMem} {a v : BitVec 64} (hw : KeccakF.WordAt d a v) : Mapped d a 8 := by
   intro i hi
   rw [hw i (by simp; omega)]
@@ -201,7 +202,7 @@ theorem reads_mapped : ∀ r ∈ reads (reg R.m0 .rdi) R.c, Mapped R.m0.dmem r.1
 
 /-- **The head's regions are well formed**: mapped, not wrapping around, the frame apart from the
 captures. -/
-theorem wf_env [Host] {k t : Nat} (ht : t ≤ R.hi) {d : MachineData} (hmem : R.MemInv t d.dmem) :
+theorem wf_env {k t : Nat} (ht : t ≤ R.hi) {d : MachineData} (hmem : R.MemInv t d.dmem) :
     (R.env k t d).WFRo := by
   have hF := F_noWrap h
   have hst := stk_toNat h
@@ -244,13 +245,13 @@ theorem wf_env [Host] {k t : Nat} (ht : t ≤ R.hi) {d : MachineData} (hmem : R.
   omega
 
 /-- The closure's words at the head, after the tasks `[lo, t)`. -/
-theorem cl_word [Host] {k t : Nat} (ht : t ≤ R.hi) {d : MachineData} (hmem : R.MemInv t d.dmem) {o : Nat}
+theorem cl_word {k t : Nat} (ht : t ≤ R.hi) {d : MachineData} (hmem : R.MemInv t d.dmem) {o : Nat}
     (ho : o + 8 ≤ 40) {v : BitVec 64} (hv : KeccakF.WordAt R.m0.dmem (R.c.cl + BitVec.ofNat 64 o) v) :
     (R.env k t d).load 1 o 8 = v :=
   KeccakF.load_of_wordAt (read_word h ht hmem (r := (R.c.cl, 40)) (by simp [reads]) ho rfl hv)
 
 /-- **The machine at the head is `headS`'s.** -/
-theorem match_headS [Host] {k t : Nat} {d : MachineData} (hd : R.Head t d) :
+theorem match_headS {k t : Nat} {d : MachineData} (hd : R.Head t d) :
     Match (R.env k t d) headS d := by
   have ht := Nat.le_of_lt hd.lt_hi
   obtain ⟨-, h0, h8, h16, h24, h32, -⟩ := capture h

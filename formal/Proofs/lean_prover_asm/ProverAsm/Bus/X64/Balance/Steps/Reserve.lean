@@ -104,9 +104,9 @@ theorem growOneFitsB_of {sz align len : Nat} {hd : VecHdr} (hc : hd.cap.toNat = 
   exact le_trans (Nat.add_le_add_right (Nat.mul_le_mul_left sz (by omega)) align) hb
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData} {σ : RtState}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {a : BalanceArgs} {m0 : MachineData} {σ : RtState}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A member of a list that is none of `blk`'s stays in it with `blk`'s members erased. -/
 theorem mem_foldl_erase {x : BitVec 64 × Nat} :
     ∀ (blk l : List (BitVec 64 × Nat)), x ∈ l → (∀ y ∈ blk, y ≠ x) → x ∈ blk.foldl List.erase l
@@ -246,7 +246,7 @@ theorem VecHdr.block_foldl_erase (hd : VecHdr) (sz : Nat) (R : List (BitVec 64 �
 
 omit [Host] in
 /-- A `Vec` grown to a capacity with `P` is grown to one with `P'` when `P` implies `P'`. -/
-theorem GrownPost.mono [Kraken.Labels] {sz align S : Nat} {σ : RtState} {hd : VecHdr} {P P' : Nat → Prop} {keep : Nat}
+theorem GrownPost.mono [Host] {sz align S : Nat} {σ : RtState} {hd : VecHdr} {P P' : Nat → Prop} {keep : Nat}
     {m m' : MachineData} (hP : ∀ c, P c → P' c) (h : GrownPost sz align rt S σ hd P keep m m') :
     GrownPost sz align rt S σ hd P' keep m m' := by
   obtain ⟨σ', h', h1, h2, h3, h4⟩ := h

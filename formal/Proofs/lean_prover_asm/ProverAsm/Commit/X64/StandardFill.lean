@@ -26,7 +26,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Commit.X64
 def Filled (d : DataMem) (B : BitVec 64) (i : Nat) : Prop := ∀ j < i, W d (B + BitVec.ofNat 64 (8 * j)) (1#64 <<< j)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **Along the basis**: `Core`, the block `B` at `8(%rsp)`, live, and the callee-saved registers. -/
 structure FillSt (rt : Runtime) (S : Nat) (σ0 : RtState) (dim : Nat) (m0 : MachineData) (σ : RtState)
@@ -58,7 +58,7 @@ end
 public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The atoms of a vector register are its lanes, in any environment of its value. -/
 theorem vecOk_vin' {env : Env} {r : RegMm} {x : BitVec 512} (h : env.zmms r = x) :
@@ -114,7 +114,7 @@ theorem word_apart {B : BitVec 64} {N i j n : Nat} (hB : B.toNat + N ≤ 2 ^ 64)
 /-! ## Windows of the block -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {dim : Nat} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {dim : Nat} {m0 : MachineData}
 
 /-- The block is data memory along the run. -/
 theorem Blk.mapped {B : BitVec 64} {N : Nat} {d : DataMem} (hb : Blk σ0 m0 σ B N) (ht : Traj rt S σ0 m0 σ d) :
@@ -133,7 +133,7 @@ theorem window_wf {B : BitVec 64} {N o n : Nat} {d : MachineData} (hb : Blk σ0 
     · exact Nat.le_of_lt (by simpa using (B + BitVec.ofNat 64 o).isLt)
     · rw [Sym.toNat_add_ofNat _ _ (by omega)]; omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The bytes of a window of the block are fresh and in a live block. -/
 theorem window_bytes {B : BitVec 64} {N o n : Nat} (hb : Blk σ0 m0 σ B N) (hn : o + n ≤ N) {p : BitVec 64}
     (hp : InRange (B + BitVec.ofNat 64 o) n p) :
@@ -147,7 +147,7 @@ theorem window_bytes {B : BitVec 64} {N o n : Nat} (hb : Blk σ0 m0 σ B N) (hn 
   rw [show B + BitVec.ofNat 64 (o + i) - B = BitVec.ofNat 64 (o + i) by bv_omega, BitVec.toNat_ofNat]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word the entry had mapped and not the runtime's is kept by writes to a window of the block. -/
 theorem W_keep_window {B : BitVec 64} {N o n : Nat} {d d' : DataMem} {a x : BitVec 64} (hb : Blk σ0 m0 σ B N)
     (hn : o + n ≤ N) (h : W d a x) (hs : SameOutside d d' (InRange (B + BitVec.ofNat 64 o) n))

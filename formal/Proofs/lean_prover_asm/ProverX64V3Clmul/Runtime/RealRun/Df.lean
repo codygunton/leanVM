@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Runtime.RealRun.Fast
 public import Elf.X64.Frame
 import Elf.X64.DfHost
+import Elf.X64.Sym.Cfg.Step1
 import all Elf.X64.Frame
 
 /-!
@@ -39,7 +40,7 @@ end
 
 public section
 
-theorem dfKept_of [h : Host] (hn : noDfB = true) : DfKept := dfKept_of_noDf h hn
+theorem dfKept_of [h : Host] (hl : ∀ a, ¬ Host.library.entry a) (hn : noDfB = true) : DfKept := dfKept_of_noDf h hl hn
 
 /-- **One `std` in the program, and `DfKept` is false.** -/
 theorem not_dfKept_of_std [Host] {k : Nat} (hk : stdAt = some k) : ¬ DfKept := by
@@ -56,16 +57,19 @@ theorem not_dfKept_of_std [Host] {k : Nat} (hk : stdAt = some k) : ¬ DfKept := 
     rw [hd]
     exact Host.layout.instrSize_pos k
   obtain ⟨pc', key⟩ : ∃ pc', ∀ post : MachineState → Prop,
-      step1 Host.exe ⟨({} : MachineData), Host.addrOf k⟩ post ↔ post ⟨{ ({} : MachineData) with df := true }, pc'⟩ := by
+      step1 Host.exe ⟨({ fsBase := Host.tp } : MachineData), Host.addrOf k⟩ post ↔ post ⟨{ ({ fsBase := Host.tp } : MachineData) with df := true }, pc'⟩ := by
     refine ⟨Host.addrOf k + .ofNat (Host.layout.size k), fun post ↦ ?_⟩
-    unfold step1 Executable.step
-    dsimp only
-    rw [show Host.exe = Host.prog.toExecutable from rfl,
-      Directives.interp_directivesAtAddress_of_zeroSizePrefix (p := Host.prog) (Host.directivesAtAddress_addrOf hd hz)]
-    exact Iff.rfl
+    have raw : _root_.step1 Host.exe ⟨({ fsBase := Host.tp } : MachineData), Host.addrOf k⟩ post ↔
+        post ⟨{ ({ fsBase := Host.tp } : MachineData) with df := true }, Host.addrOf k + .ofNat (Host.layout.size k)⟩ := by
+      unfold _root_.step1 Executable.step
+      dsimp only
+      rw [show Host.exe = Host.prog.toExecutable from rfl,
+        Directives.interp_directivesAtAddress_of_zeroSizePrefix (p := Host.prog) (Host.directivesAtAddress_addrOf hd hz)]
+      exact Iff.rfl
+    exact ⟨fun h ↦ raw.1 ((h rfl).resolve_left fun hx ↦ NativeRustcX64.Sym.instr_off hd hx.1).2, fun h _ ↦ .inr ⟨NativeRustcX64.Sym.instr_off hd, raw.2 h⟩⟩
   intro h
   unfold DfKept at h
-  have := (key _).mp (h ⟨({} : MachineData), Host.addrOf k⟩ (fun _ ↦ True) ((key _).mpr trivial))
+  have := (key _).mp (h ⟨({ fsBase := Host.tp } : MachineData), Host.addrOf k⟩ (fun _ ↦ True) ((key _).mpr trivial))
   exact Bool.noConfusion (show true = false from this.2)
 
 end

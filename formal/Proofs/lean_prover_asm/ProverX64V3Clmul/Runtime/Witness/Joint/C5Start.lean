@@ -61,19 +61,20 @@ def layoutL : ProverAsm.Model.Layout.LayoutRs :=
   ⟨[], [], [], [], ⟨16, 1⟩, Vector.replicate 6 0, Vector.replicate 6 0⟩
 
 section
-variable [Kraken.Labels] [End] {G C : Label → Nat}
+variable [Host] [End] {G C : Label → Nat}
 
 /-- **The state at 2656**: `184(%rbp)` is the message's address. -/
 def mL (G C : Label → Nat) : MachineData where
   regs := { rsp := 0x20100000, rbp := 0x20002F48 }
   dmem := storeAll (dT G C esC) esL
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem esL_len : ∀ e ∈ esL, e.2.2.length = e.2.1 := fun e he => by
   obtain ⟨p, -, rfl⟩ := List.mem_map.mp he
   exact NativeRustc.length_wordBytes _
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem esL_lay : LayOk (esL.map fun e ↦ (e.1, e.2.1)) := by
   rw [show esL.map (fun e ↦ (e.1, e.2.1)) = wordsL.map fun p ↦ (fr p.1, 8) by unfold esL; rw [List.map_map]; rfl]
   exact words_ok.2.2
@@ -81,7 +82,7 @@ theorem esL_lay : LayOk (esL.map fun e ↦ (e.1, e.2.1)) := by
 /-- A byte of one of the words. -/
 def InL (q : BitVec 64) : Prop := ∃ p ∈ wordsL, InRange (fr p.1) 8 q
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem inL_at {q : BitVec 64} (h : InL q) : 0x201001D8 ≤ q.toNat ∧ q.toNat < 0x20100838 := by
   obtain ⟨p, hp, h⟩ := h
   obtain ⟨h1, h2, -⟩ := words_ok.1 p hp
@@ -155,12 +156,13 @@ theorem oodStartC (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536) :
     refine .inl ?_
     rw [hfa, h1, nat_ofNat (by omega)]
     omega
-  · have h := run_off hF hT hS (r := claimOnceSlot) (slot_fixed claim_mem)
+  · have hm := slot_fixed claim_mem
+    have h := run_off hF hT hS hm
     have h1 := h.stack q hq
     refine ⟨(h.heap q hq).1, fun hs => ?_, h1.2⟩
     have hk : StackAt (mC G C) S 0x200F0000 0x20100000 := stack_commit hS
     have h2 := hk.inside hs
-    have h3 := (WarmProve.fixed_off hF (slot_fixed claim_mem) hq).1
+    have h3 := (WarmProve.fixed_off hF hm hq).1
     omega
   · obtain ⟨e1, h1, h2⟩ := hF.slot "__errno_location" (by decide +kernel)
     obtain ⟨i, hi, rfl⟩ := ProverAsm.Runtime.range_offset hq
@@ -226,10 +228,10 @@ def layoutWords : List (Nat × Nat) :=
   ((List.range 12).map fun i ↦ (1896 + 8 * i, if i % 3 = 1 then 8 else 0)) ++ (1992, 16) :: (2000, 1) ::
     (List.range 12).map fun i ↦ (2008 + 8 * i, 0)
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem layout_words : ∀ p ∈ layoutWords, p ∈ wordsL ∨ p = (1992, 16) ∨ p = (2000, 1) := by decide +kernel
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem shape_off : ∀ p ∈ wordsL, ∀ k ∈ [1992, 2000], p.1 + 8 ≤ k ∨ k + 8 ≤ p.1 := by decide +kernel
 
 theorem shapeL {k v i : Nat} (hv : v < 2 ^ 64) (he : esC[i]? = some (fr k, 8, Commit.w v)) (hk : k ∈ [1992, 2000]) :

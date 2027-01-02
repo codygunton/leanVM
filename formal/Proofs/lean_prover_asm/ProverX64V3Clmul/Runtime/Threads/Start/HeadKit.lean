@@ -36,12 +36,12 @@ theorem inTask_mem : (inTaskDtpoffLabel, 1) ∈ startTlsWords :=
 theorem current_mem : (currentDtpoffLabel, 8) ∈ startTlsWords := List.mem_cons_self
 
 section
-variable [Kraken.Labels] {L : PoolLayout} {i : Nat} {tb box tp dp p wp np : BitVec 64} {nl num : Nat}
+variable [Host] {L : PoolLayout} {i : Nat} {tb box tp dp p wp np : BitVec 64} {nl num : Nat}
 
 /-- A thread-local word of the start as a region of its block (`startBlocks`' first). -/
 theorem tls_block {l : Label} {n : Nat} (hw : (l, n) ∈ startTlsWords) :
     (blockOf tb (addrOf l), n) ∈ startTlsWords.map (fun w ↦ (blockOf tb (addrOf w.1), w.2)) :=
-  List.mem_map_of_mem (f := fun w ↦ (blockOf tb (addrOf w.1), w.2)) hw
+  List.mem_map.2 ⟨(l, n), hw, rfl⟩
 
 /-- **The record's words are apart from the thread-local words** (`StartWordsApart.blocks`, the first two blocks). -/
 theorem rec_tls (hwa : StartWordsApart L i tb box tp dp p wp np nl num) {l : Label} {n : Nat}
@@ -240,15 +240,16 @@ theorem mix_upto (hsys : lib (Kraken.label! "syscall"))
     (hy : StartHyp Call Lg R tp Kp (StartWr L i box tp wp num))
     (hG : Guard r i F R Lg (fun _ ↦ True) n n M) (hcnt : CountOn r i F tp o n M)
     (hown : ∀ k q, k < M → InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
-    (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) {Rd Wr : BitVec 64 → Prop}
-    (hK : ∀ q, Rd q ∨ Wr q → Kp q) (hW : ∀ q, Wr q → StartWr L i box tp wp num q)
+    {Wr₀ : BitVec 64 → Prop} (hFW : ∀ q, Wr₀ q → ¬ F q) {Rd Wr : BitVec 64 → Prop}
+    (hK : ∀ q, Rd q ∨ Wr q → Kp q) (hW : ∀ q, Wr q → Wr₀ q)
     (hD : ∀ q, Wr q → ¬ InRange (addrOf dtorsKeyLabel) 8 q) (hT : ∀ q, Wr q → ¬ InRange tp 8 q)
     {Ok₀ : Int64 → Prop} (hpl : ∀ pc, Ok₀ pc → StartPlace lib pc)
     {Q : MachineState → Prop} {s : MachineState} {m : Nat}
     (h : Eventually (fun s P ↦ Sym.step1Acc Rd Wr Host.exe s P ∧ Ok₀ s.pc) Q s)
     (hp : SPos r i n tb F (StartRd L i box tp dp p wp np nl num) R s m) (hmM : m ≤ M) {v : Nat}
     (hc : WordAt ((r.s m).view (arch lib Call Spawn) i) tp 8 (v + o m))
-    (hKi : KeptIn L i box tp dp p wp np nl num Kp := by exact KeptIn.b) :
+    (hKi : KeptIn L i box tp dp p wp np nl num Kp := by exact KeptIn.b)
+    (hWr₀ : ∀ q, Wr₀ q → StartWr L i box tp wp num q := by exact fun _ h ↦ StartWrO.wr h) :
     RunsOk r i n F (StartRd L i box tp dp p wp np nl num) (StartPlace lib) M ∨
       ∃ m' s', m ≤ m' ∧ m' ≤ M ∧ Q s' ∧ SPos r i n tb F (StartRd L i box tp dp p wp np nl num) R s' m' ∧
         WordAt ((r.s m').view (arch lib Call Spawn) i) tp 8 (v + o m') ∧
@@ -258,7 +259,7 @@ theorem mix_upto (hsys : lib (Kraken.label! "syscall"))
       hy.keep (fun g hg q hq ↦ hy.not_own hg hq) (W := fun _ ↦ False)
       (Lift.eventually_rel (fun _ _ h ↦ h.mono (fun _ h ↦ h) (fun _ h ↦ h)
           (fun q h ↦ .inl (hKi.sub q (hK q (.inl h)))) (fun _ h ↦ h))
-        (eventually_stepP_ok (W' := fun _ ↦ False) (wl := allAddrs) (Ok := StartPlace lib) hlib hy hK hW
+        (eventually_stepP_ok (W' := fun _ ↦ False) (wl := allAddrs) (Ok := StartPlace lib) hlib hy hK (fun q h ↦ hWr₀ q (hW q h))
           (DtorsWhole.apart hD) (fun q _ ↦ Site.mem_allAddrs q)
           (fun q hq hin ↦ hq.elim (fun hF ↦ hFW q (hW q hin) hF) (· hin)) hpl (fun _ _ ↦ trivial) h))
       hp hmM Lift.noReadOn_none with

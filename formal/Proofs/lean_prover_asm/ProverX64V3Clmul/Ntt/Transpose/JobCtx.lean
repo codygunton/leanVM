@@ -41,14 +41,14 @@ set_option Elab.async false
 def slotSyms : List Label := ["memcpy", "memset", "posix_memalign", "free", "__cxa_thread_atexit_impl"]
 
 /-- **What every claim reads and none writes**: `TCapture.ClaimR`, and the GOT slots. -/
-def Shared [Kraken.Labels] (t : TCapture) (a q : BitVec 64) : Prop :=
+def Shared [Host] (t : TCapture) (a q : BitVec 64) : Prop :=
   t.ClaimR a q ∨ ∃ l ∈ slotSyms, InRange (gotAddr l) 8 q
 
 /-- The lines that a tile needs. -/
 def TCapture.need (t : TCapture) : Nat := (t.chunk + 7) / 8
 
 /-- **What the job of the captures `t` needs of its dispatch `D`.** -/
-structure Site [Kraken.Labels] (D : Disp) (t : TCapture) : Prop where
+structure Site [Host] (D : Disp) (t : TCapture) : Prop where
   ok : LocalJob.EntryOk D
   entry : D.job.entry = Kraken.label! tlmLabel
   tasks : D.job.tasks ≤ t.tiles
@@ -100,7 +100,7 @@ def jctx (D : Disp) (t : TCapture) (c : Claim) (m0 : MachineData) (σ : RtState)
 
 /-- **What `LocalJob.walk` gives at a boundary where the scratch is at rest**, for claim `c` entered at `m0`: the memory
 `d`, the ghost state `γ`, the line `line` in the worker's `SCRATCH`. -/
-structure Rest [Kraken.Labels] (D : Disp) (t : TCapture) (c : Claim) (m0 : MachineData) (γ : Ghost)
+structure Rest [Host] (D : Disp) (t : TCapture) (c : Claim) (m0 : MachineData) (γ : Ghost)
     (line : BitVec 64 × Nat) (d : DataMem) : Prop where
   claim : ClaimOf D.T D.job.tasks c
   pre : ClaimPre D.S D.job D.cell (fun _ => True) (fun _ => False) (fun _ _ => True) c m0
@@ -123,9 +123,9 @@ theorem inWords_line {line : BitVec 64 × Nat} {q : BitVec 64}
   ⟨lineBlock line, mem_lineTok.2 ⟨rfl, line_pos h⟩, h⟩
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The captures in another memory** that has the same bytes at what the closure reads. -/
 theorem TCaptureAt.move {d d' : DataMem} {a : BitVec 64} {t : TCapture} (h : TCaptureAt d a t)
     (he : ∀ r ∈ t.reads a, ∀ q, InRange r.1 r.2 q → d'.get? q = d.get? q) : TCaptureAt d' a t := by

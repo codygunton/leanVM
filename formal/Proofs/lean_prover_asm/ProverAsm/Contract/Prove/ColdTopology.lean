@@ -65,7 +65,7 @@ theorem errno_got : "__errno_location" ∈ setupImage.got := by decide +kernel
 /-! ## Bytes and words -/
 
 section
-variable [Kraken.Labels] {I : Image} {rt : Runtime} {σ : RtState} {tb : BitVec 64} {off S : Nat}
+variable [Host] {I : Image} {rt : Runtime} {σ : RtState} {tb : BitVec 64} {off S : Nat}
   {line : BitVec 64 × Nat} {m : MachineData} {d : DataMem}
 
 /-- A read-only object is one of the fixed bytes. -/
@@ -83,7 +83,7 @@ theorem part_zero (h : FileAt I d) {l : Label} {bs : List UInt8} (hp : (l, 0, bs
   have := h.part _ hp i hi
   rwa [show addrOf l + BitVec.ofNat 64 0 = addrOf l from BitVec.add_zero _] at this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The two words of 16 bytes. -/
 theorem two_words {a : BitVec 64} {x y : Nat} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64)
     (h : BytesAt d a (wordLE x ++ wordLE y)) :
@@ -109,7 +109,7 @@ theorem jumpTab_of (h : FileAt I d) {t : Label} {ts : List Label} (hj : (t, ts) 
   obtain ⟨v, h1, h2⟩ := h.jump _ hj i (Nat.lt_of_lt_of_le hi hn)
   exact ⟨v, h1, h2.trans (congrArg addrOf (he i _))⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word of zeros in a part of zeros. -/
 theorem zero_word {a : BitVec 64} {n k : Nat} (h : BytesAt d a (List.replicate n 0)) (hk : k + 8 ≤ n) :
     ProverAsm.Runtime.WordAt d (a + BitVec.ofNat 64 k) 8 0 := by
@@ -129,21 +129,21 @@ theorem ColdAt.fixed_ok (h : ColdAt I rt σ tb off line m) (hl : ImageLink I tb)
 /-- What `hashmap_random_keys` only reads is fixed by the image. -/
 theorem hrkReads_fixed (hI : setupImage.Sub I) : ∀ r ∈ hrkReads, r ∈ I.fixed := by
   obtain ⟨h1, -, h3, h4, h5, h6, h7⟩ := hrk_lists
-  have j1 := jump_fixed (hI.jumps hrk_jumps.1)
-  have j2 := jump_fixed (hI.jumps hrk_jumps.2)
+  have j1 := (jump_fixed (I := I) (hI.jumps hrk_jumps.1) :)
+  have j2 := (jump_fixed (I := I) (hI.jumps hrk_jumps.2) :)
   simp only [List.length_map, List.length_range, Nat.reduceMul] at j1 j2
   unfold hrkReads hrkImageReads
   refine List.forall_mem_append.mpr ⟨List.forall_mem_append.mpr ⟨?_, ?_⟩, ?_⟩
-  · exact List.forall_mem_cons.mpr ⟨slot_fixed (hI.slots h1), List.forall_mem_cons.mpr ⟨reads_fixed (hI.reads h3),
+  · exact List.forall_mem_cons.mpr ⟨(slot_fixed (I := I) (hI.slots h1) :), List.forall_mem_cons.mpr ⟨(reads_fixed (I := I) (hI.reads h3) :),
       fun _ h => absurd h List.not_mem_nil⟩⟩
   · intro r hr
     obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hr
     rcases List.mem_append.mp hl with hl | hl
-    · exact got_fixed (hI.got (h5 l hl))
+    · exact (got_fixed (I := I) (hI.got (h5 l hl)) :)
     · obtain rfl := List.mem_singleton.mp hl
       exact weak_fixed (hI.weak h7)
-  · exact List.forall_mem_cons.mpr ⟨got_fixed (hI.got h6), List.forall_mem_cons.mpr ⟨j1, List.forall_mem_cons.mpr ⟨j2,
-      List.forall_mem_cons.mpr ⟨reads_fixed (hI.reads h4), fun _ h => absurd h List.not_mem_nil⟩⟩⟩⟩
+  · exact List.forall_mem_cons.mpr ⟨(got_fixed (I := I) (hI.got h6) :), List.forall_mem_cons.mpr ⟨j1, List.forall_mem_cons.mpr ⟨j2,
+      List.forall_mem_cons.mpr ⟨(reads_fixed (I := I) (hI.reads h4) :), fun _ h => absurd h List.not_mem_nil⟩⟩⟩⟩
 
 theorem hrkReads_pos : ∀ r ∈ hrkReads, 0 < r.2 := by
   unfold hrkReads hrkImageReads hrkLibcSyms
@@ -167,7 +167,7 @@ theorem randomInit_of (h : ColdAt I rt σ tb off line m) (hl : ImageLink I tb) (
     ⟨fun l hl' => h.loader.got l (hI.got (h5 l hl')), h.loader.weak _ (hI.weak h7)⟩,
     hpw, fun w hw' r hr => ?_, fun r hr => ?_, hs.align,
     fun w hw' => hl.got (hreg w hw'), h.loader.got _ (hI.got h6), ?_, ?_,
-    (h.image _ (fixed_region (reads_fixed (hI.reads h4)))).1, (h.image _ (fixed_region (reads_fixed (hI.reads h3)))).1,
+    (h.image _ (fixed_region ((reads_fixed (I := I) (hI.reads h4) :)))).1, (h.image _ (fixed_region ((reads_fixed (I := I) (hI.reads h3) :)))).1,
     hl.path⟩
   · obtain ⟨o, ho, rfl⟩ := hw w hw'
     have hf := hrkReads_fixed hI r hr
@@ -189,13 +189,13 @@ theorem topoReads_fixed (hI : setupImage.Sub I) : ∀ r ∈ topoImageReads, r �
   refine List.forall_mem_append.mpr ⟨List.forall_mem_append.mpr ⟨fun r hr => ?_, fun r hr => ?_⟩, fun r hr => ?_⟩
   · obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hr
     rcases List.mem_append.mp hl with hl | hl
-    · exact got_fixed (hI.got (h1 l hl))
+    · exact (got_fixed (I := I) (hI.got (h1 l hl)) :)
     · obtain rfl := List.mem_singleton.mp hl
       exact weak_fixed (hI.weak h2)
   · obtain rfl := List.mem_singleton.mp hr
-    exact tls_fixed (hI.tls h3)
+    exact (tls_fixed (I := I) (hI.tls h3) :)
   · obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hr
-    exact reads_fixed (hI.reads (h4 l hl))
+    exact (reads_fixed (I := I) (hI.reads (h4 l hl)) :)
 
 theorem topoStatics_eq : topoStatics tb = topoObjs.map (·.at tb) := rfl
 
@@ -224,16 +224,16 @@ theorem obj_objs (hl : ImageLink I tb) (hI : setupImage.Sub I) {o : Obj} (ho : o
   obtain ⟨b, hb, hin⟩ := inStatics_objs h
   exact obj_disjoint hl (setupObj_in hI ho) (setupObj_in hI (hs hb)) (fun e => hn (e ▸ hb)) hq hin
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ne_of_list {os : List Obj} {a b : Obj} (h : b ∈ os) (hn : a ∉ os) : a ≠ b := fun e => hn (e ▸ h)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem topology_obj : Obj.static (topologyLabel, 24) ∈ setupObjs := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem pool_obj : Obj.static (poolLabel, 16) ∈ setupObjs := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem panic_obj : Obj.static (globalPanicCountLabel, 8) ∈ setupObjs := by decide +kernel
 
 /-- **`TOPOLOGY`'s part.** -/
@@ -248,8 +248,8 @@ theorem topoImage_of (h : ColdAt I rt σ tb off line m) (hl : ImageLink I tb) (h
   have w2 := slot_at h.file hI s2
   have w4 := fun i hi => slot_at h.file hI (s4 i hi)
   refine ⟨fun r hr => ?_, fun l hl' => h.loader.got l (hI.got (h1 l hl')), h.loader.weak _ (hI.weak h2),
-    h.loader.tls _ (hI.tls h3), fun l hl' => hl.link.align _ (hI.aligns (h5 l hl')), hl.link.align _ (hI.aligns h6),
-    fun l hl' => hl.link.align _ (hI.aligns (h7 l hl')), fun l hl' => ?_,
+    h.loader.tls _ (hI.tls h3), fun l hl' => (hl.link.align _ (hI.aligns (h5 l hl')) :), (hl.link.align _ (hI.aligns h6) :),
+    fun l hl' => (hl.link.align _ (hI.aligns (h7 l hl')) :), fun l hl' => ?_,
     w4,
     part_zero h.file (hI.parts h9), part_zero h.file (hI.parts h10), part_zero h.file (hI.parts h11),
     fun s hs' => part_zero h.file (hI.parts (topo_strings s hs')), fun v hv => ?_, w1, fun i hi => ?_,
@@ -275,7 +275,7 @@ theorem onceVtable_of (h : ColdAt I rt σ tb off line m) (hl : ImageLink I tb) (
     (hI : setupImage.Sub I) {vt cl s : Label} {n o : Nat} (hv : (vt, 32, cl) ∈ setupImage.slots)
     (ho : Obj.static (s, n) ∈ setupObjs) (hn : o + 4 ≤ n) :
     OnceVtable S σ vt cl (addrOf s + BitVec.ofNat 64 o) m := by
-  have hf := slot_fixed (hI.slots hv)
+  have hf := (slot_fixed (I := I) (hI.slots hv) :)
   obtain ⟨-, b, c⟩ := h.fixed_ok hl hs hf
   have w := slot_at h.file hI hv
   refine ⟨w, b, fun q hq => ⟨(c q hq).1, (c q hq).2, fun hx => ?_⟩⟩
@@ -292,13 +292,13 @@ theorem onceVtable_of (h : ColdAt I rt σ tb off line m) (hl : ImageLink I tb) (
 /-- `__errno_location`'s slot. -/
 theorem errnoSlot_of (h : ColdAt I rt σ tb off line m) (hl : ImageLink I tb) (hs : SetupStack I S σ tb line m)
     (hI : setupImage.Sub I) : OnceErrnoSlot S m := by
-  obtain ⟨a, b, c⟩ := h.fixed_ok hl hs (got_fixed (hI.got errno_got))
+  obtain ⟨a, b, c⟩ := h.fixed_ok hl hs ((got_fixed (I := I) (hI.got errno_got) :))
   exact ⟨a, b, fun i hi => (c _ (ProverAsm.Runtime.inRange_add hi)).1⟩
 
 /-- An object of the setups is apart from that slot. -/
 theorem errno_apart (hl : ImageLink I tb) (hI : setupImage.Sub I) {o : Obj} (ho : o ∈ setupObjs) :
     Apart (o.at tb).1 (o.at tb).2 (gotAddr "__errno_location") 8 := by
-  have hf := got_fixed (hI.got errno_got)
+  have hf := (got_fixed (I := I) (hI.got errno_got) :)
   refine Fragment.apart_of_disjoint ?_ (by decide) (hl.noWrap (Obj.region (setupObj_in hI ho)))
     (hl.noWrap (fixed_region (tb := tb) hf)) fun q hq hq' => obj_fixed hl (setupObj_in hI ho) hf hq' hq
   rw [Obj.size_at]

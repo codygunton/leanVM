@@ -27,7 +27,7 @@ set_option Elab.async false
 
 /-- At `ll i`: the source a leaf (height `0`) with a key `i`; the copy so far the leaf at ghost 20,
 holding the source's first `i` keys. -/
-def Pl [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (h : Nat) (n : Node)
+def Pl [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (h : Nat) (n : Node)
     (i : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ h = 0 ∧ i < (keysOf n).length ∧ ∃ σ ks,
     Built rt σ0 m0 σ d 0 (.mk (g 20) ks []) [] ∧ ks.map (·.2) = ((keysOf n).take i).map (·.2)
@@ -40,7 +40,7 @@ theorem size_leaf' {d : DataMem} {par : Option (BitVec 64 × Nat)} {a : BitVec 6
   exact hn.2.2.2.2.1 rfl
 
 /-- **A two-byte word a leaf wrote**: the literal `v` at `o` of region `r`. -/
-theorem word16_wrote [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
+theorem word16_wrote [Host] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
     {r : Nat} {b : BitVec 64} {n o v : Nat} (hb : env.regions[r]? = some (b, n)) (hoff : o + 2 ≤ n)
     (hv : v < 2 ^ 16) (hw : ∀ t < 2, findWrite r (o + t) Sy.mem = some (.lit v, t)) :
     WordAt m.dmem (off b o) 2 v :=
@@ -148,7 +148,7 @@ theorem built_not_scratch (hC : Ctx rt 192 S [] σ0 m0) {Sr : Nat} (hSr : Sr + 1
 
 omit [Host] in
 /-- `cmpq` of `i + 1` with the source's length. -/
-theorem cond_next [Kraken.Labels] {env : Env} {K i : Nat} (hK : K < 2 ^ 16) (hi : i + 1 < 2 ^ 16)
+theorem cond_next [Host] {env : Env} {K i : Nat} (hK : K < 2 ^ 16) (hi : i + 1 < 2 ^ 16)
     (hl : env.load 4 538 2 = BitVec.ofNat 64 K) :
     (SBool.cmp .ult .W64 (.lit (i + 1)) (.un (.zext .W16) .W32 (.load 4 538 2))).eval env =
       decide (i + 1 < K) := by
@@ -158,7 +158,7 @@ theorem cond_next [Kraken.Labels] {env : Env} {K i : Nat} (hK : K < 2 ^ 16) (hi 
 
 omit [Host] in
 /-- `testq` of a loaded word. -/
-theorem cond_zero_load [Kraken.Labels] {env : Env} {o L : Nat} (hL : L < 2 ^ 64)
+theorem cond_zero_load [Host] {env : Env} {o L : Nat} (hL : L < 2 ^ 64)
     (hl : env.load 4 o 8 = BitVec.ofNat 64 L) :
     (SBool.cmp .eq .W64 (.bin .and .W64 (.load 4 o 8) (.load 4 o 8)) (.lit 0)).eval env =
       decide (L = 0) := by

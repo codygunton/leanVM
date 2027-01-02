@@ -106,11 +106,11 @@ open ProverX64V3Clmul.Execute.SegRun.Top.Prep (InTab tab_safe tab_obj ma_obj win
 open ProverAsm.Commit.X64 (InRange.exists)
 @[expose] public section
 /-- The writes to 4709: the table's copy at `R + 1024`. -/
-def X1 [Kraken.Labels] (c : Ctx) (p : BitVec 64) : Prop := InRange (c.R + 1024#64) 648 p
+def X1 [Host] (c : Ctx) (p : BitVec 64) : Prop := InRange (c.R + 1024#64) 648 p
 /-- The writes to 4717: the `Mem`'s table too. -/
-def X2 [Kraken.Labels] (c : Ctx) (p : BitVec 64) : Prop := X1 c p ∨ InTab c p
+def X2 [Host] (c : Ctx) (p : BitVec 64) : Prop := X1 c p ∨ InTab c p
 /-- **What the later cuts read in memory**: the result, the `Mem`'s table and its blocks `kb`. -/
-def KeptB [Kraken.Labels] (c : Ctx) (kb : List Region) (p : BitVec 64) : Prop :=
+def KeptB [Host] (c : Ctx) (kb : List Region) (p : BitVec 64) : Prop :=
   InRange c.res 104 p ∨ InTab c p ∨ InRegions kb p
 end
 public section

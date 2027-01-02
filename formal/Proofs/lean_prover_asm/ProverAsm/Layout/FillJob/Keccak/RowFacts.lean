@@ -88,7 +88,7 @@ def aliL : List (Nat × Nat × Nat) := [(21, 8, 8), (22, 8, 8), (23, 160, 4)]
 def baseG (r : Nat) : Nat := ((baseRs ++ rowRs).getD r (0, 0)).1
 
 section
-variable [Kraken.Labels] (J : Job)
+variable [Host] (J : Job)
 
 /-- The bytes a claim reads but on its stack and `TABLES`' buffers. -/
 abbrev Fr (p : BitVec 64) : Prop := FillReads .keccak J.y J.a p
@@ -128,7 +128,7 @@ theorem statL_base : ∀ p ∈ statL, baseG p.1 ∈ rKeep ∧ p.1 < 25 ∧ p.2.2
 theorem aliL_base : ∀ p ∈ aliL, baseG p.1 ∈ rKeep ∧ p.1 < 25 := by decide
 
 /-- **`RowB` with its ghosts and the frame from `3592` on the same.** -/
-theorem RowB.keep [Kraken.Labels] {J : Job} {j : Nat} {g g' : Nat → BitVec 64} {m m' : MachineData}
+theorem RowB.keep [Host] {J : Job} {j : Nat} {g g' : Nat → BitVec 64} {m m' : MachineData}
     (h : RowB J j g m) (hC : Common J g' m') (hg : ∀ x ∈ [1006, 1007, 1040, 1043, 1117, 107], g' x = g x)
     (h50 : g' 50 = g 50)
     (hs : ∀ o, o < frameSize → 3592 ≤ o →
@@ -151,7 +151,7 @@ theorem RowB.keep [Kraken.Labels] {J : Job} {j : Nat} {g g' : Nat → BitVec 64}
   row := h50.trans h.row
 
 /-- **`RowIn` with the kept ghosts and the frame from `3592` on the same.** -/
-theorem RowIn.keep [Kraken.Labels] {J : Job} {j : Nat} {g g' : Nat → BitVec 64} {m m' : MachineData}
+theorem RowIn.keep [Host] {J : Job} {j : Nat} {g g' : Nat → BitVec 64} {m m' : MachineData}
     (h : RowIn J j g m) (hC : Common J g' m') (hg : ∀ x ∈ rKeep, g' x = g x)
     (hs : ∀ o, o < frameSize → 3592 ≤ o →
       m'.dmem.get? (rspOf J.m0 + BitVec.ofNat 64 o) = m.dmem.get? (rspOf J.m0 + BitVec.ofNat 64 o)) :
@@ -164,7 +164,7 @@ theorem RowIn.keep [Kraken.Labels] {J : Job} {j : Nat} {g g' : Nat → BitVec 64
   len30 := h.len30
 
 /-- `j < 32`. -/
-theorem RowIn.lt32 [Kraken.Labels] {J : Job} {j : Nat} {g : Nat → BitVec 64} {m : MachineData}
+theorem RowIn.lt32 [Host] {J : Job} {j : Nat} {g : Nat → BitVec 64} {m : MachineData}
     (h : RowIn J j g m) : j < 32 := by
   have := h.hj
   have hr : runRows = 32 := rfl

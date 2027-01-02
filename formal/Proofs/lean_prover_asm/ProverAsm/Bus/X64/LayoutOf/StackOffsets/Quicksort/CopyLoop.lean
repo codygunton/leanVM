@@ -87,7 +87,7 @@ theorem words_add (b : BitVec 64) (x y : Nat) :
   rw [BitVec.add_assoc, ← BitVec.ofNat_add, show 8 * x + y * 8 = 8 * (x + y) by ring]
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- The right part's length's bits `2` and `3` (8-bit) clear: fewer than four words past the last
 multiple of `16`. -/

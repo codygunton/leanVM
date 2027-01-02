@@ -27,7 +27,7 @@ open ProverAsm.Layout.FnSite (FnC)
 /-- **The job's environment in `DEREF`'s frame** from `fb`: its five words at `4288`, the height's word at `88`, the
 padding block's copy at `448`, the rows' count's word at `184`, the closure at `432` and its slot at `176`, the
 windows' array at `192`; the trace `ta`. -/
-def yOf [Kraken.Labels] (O : Offs) (c : Call) (ta : BitVec 64) : FillEnv :=
+def yOf [Host] (O : Offs) (c : Call) (ta : BitVec 64) : FillEnv :=
   ⟨fb O c + BitVec.ofNat 64 4288, fb O c + BitVec.ofNat 64 88, fb O c + BitVec.ofNat 64 448,
     fb O c + BitVec.ofNat 64 184, fb O c + BitVec.ofNat 64 432, fb O c + BitVec.ofNat 64 192, c.ctx, ta,
     fb O c + BitVec.ofNat 64 176, 0⟩

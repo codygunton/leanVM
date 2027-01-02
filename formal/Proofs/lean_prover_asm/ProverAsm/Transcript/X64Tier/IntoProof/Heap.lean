@@ -89,7 +89,7 @@ theorem inRegions_first {rs : List Region} {b : Region} (hb : b ∈ rs) (hn : 0 
 /-! ## The heap -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {h : PsHeap} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {h : PsHeap} {m0 : MachineData}
   {freed : List Region} {d d' : DataMem} {a : BitVec 64} {bytes : List UInt8} {σ' : RtState}
   {hp : VecHdr}
 
@@ -130,7 +130,7 @@ theorem HeapAt.src (hH : HeapAt rt σ0 h m0 freed d a bytes σ' hp) {p : BitVec 
     rw [Option.isNone_iff_eq_none.mp hn] at this
     cases this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A source, the freed blocks among the state's: what the function may release or no data memory at the entry. -/
 theorem src_rt (hf : ∀ r ∈ freed, r ∈ h.blocks) {p : BitVec 64} (hs : OwnSrc σ0 h m0 freed p) :
     RtR σ0 h p ∨ Unm m0 p := by
@@ -166,7 +166,7 @@ theorem HeapAt.not_src (hH : HeapAt rt σ0 h m0 freed d a bytes σ' hp) {p : Bit
     ¬σ'.own p ∧ ¬InRegions (hp.block 1) p :=
   ⟨fun ho => hn (hH.own p ho), hH.not_block hn'⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of blocks that do not wrap, at its offset in one. -/
 theorem inRegions_cases {bs : List Region} {p : BitVec 64} (hin : InRegions bs p)
     (hnw : ∀ c ∈ bs, NoWrap c.1 c.2) : ∃ c ∈ bs, ∃ j < c.2, p = c.1 + BitVec.ofNat 64 j := by
@@ -183,7 +183,7 @@ theorem HeapAt.blockNw (hH : HeapAt rt σ0 h m0 freed d a bytes σ' hp) :
 theorem HeapAt.blockLive (hH : HeapAt rt σ0 h m0 freed d a bytes σ' hp) :
     ∀ c ∈ hp.block 1, c ∈ σ'.live := fun c hc => (hH.vec.2.1 c hc).1
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem block_pos {hv : VecHdr} {c : Region} (hc : c ∈ hv.block 1) : 0 < c.2 := by
   unfold VecHdr.block at hc
   split at hc
@@ -239,7 +239,7 @@ theorem HeapAt.push (hH : HeapAt rt σ0 h m0 freed d a bytes σ' hp) {b : UInt8}
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {sponge : Sponge}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {sponge : Sponge}
   {proof : List UInt8} {O : List (List UInt8)} {h : PsHeap} {m0 : MachineData}
   {freed : List Region} {m1 m2 : MachineData} {a : BitVec 64} {bytes : List UInt8}
   {σ' σ'' : RtState} {hp hp' : VecHdr}

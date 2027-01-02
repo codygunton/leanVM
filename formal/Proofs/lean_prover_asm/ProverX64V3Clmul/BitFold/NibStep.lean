@@ -32,7 +32,7 @@ theorem gC_rax26 [Kraken.Labels] {env : Env} {d : MachineData} {i : Nat} (hi : i
   simp [gC, sv, show (26 == i) = false from by simpa using Ne.symm hi]
   rfl
 
-theorem eval_nibsSym [Kraken.Labels] (env : Env) (h : (env.vars 3).toNat < 1025) :
+theorem eval_nibsSym [Host] (env : Env) (h : (env.vars 3).toNat < 1025) :
     (nibsSym.eval env).toNat = 192 * (env.vars 3).toNat := by
   show (BinOp.apply .add .W64 (BinOp.apply .shl .W64 (env.vars 3) (BitVec.ofNat 64 6))
     (BinOp.apply .mul .W64 (BinOp.apply .shl .W64 (env.vars 3) (BitVec.ofNat 64 6))
@@ -209,10 +209,10 @@ theorem nib_fresh (he : Entry c) {g : Nat → BitVec 64} {d : MachineData} {jj e
 /-- **The second `malloc` failed**: the run is at `handle_error`, and the stop names the call. -/
 theorem alloc2_null {K : X64.Conf} {B : BitVec 64 → Prop} (hp : Placed code k) (he : Entry c) (hI : InK K B c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 frameSize (Out c) NoH alloc2 (Pa2 B c) g st (rtRel c.σ.own)) (hN : g 26 = 0) : Eventually K.tr (ClaimNull (nullCalls k)) st := by
-  refine (ClaimNull.of_run (s := .c "malloc" (Host.addrOf (k + 89)) VecExit) (by simp [nullCalls]) hA.pc ((hA.m.regs .rax (.var 26) rfl).trans hN)
-    (At2.walkR (fun _ _ h ↦ h) hp hA (base_in he hI rfl alloc2_labels rfl hA) wAlloc2 ⟨trivial, trivial, trivial⟩
-      ⟨fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩)).of_imp K.lift
-  · exact fail_leaf hp hA (show (alloc2.envAt k g st.data).regions[0]? = some (g 17, frameSize + 8) from rfl) (by decide)
+  refine (ClaimNull.of_run (s := .c "malloc" (Host.addrOf (k + 89)) VecExit) (by simp [nullCalls]) hA.pc ((hA.m.regs .rax (.var 26) rfl).trans hN) (hA.p.rt.elim fun _ h ↦ (h.resolve_right fun h ↦ h.1 hN).2.2)
+    (At2.walkR (fun _ _ h ↦ .single h) hp hA (base_in he hI rfl alloc2_labels rfl hA) wAlloc2 ⟨trivial, trivial, trivial⟩
+      ⟨fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩)).of_lift K.lift
+  · exact fail_leaf (hA.p.rt.elim fun _ h ↦ (h.resolve_right fun h ↦ h.1 hN).2.2) hp hA (show (alloc2.envAt k g st.data).regions[0]? = some (g 17, frameSize + 8) from rfl) (by decide)
       (foot_in he hI hA.fixed.base_eq) hm ok_alloc2.1 (by decide) hpc
   · have h1 := hc.1
     simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self, beq_eq_false_iff_ne] at h1

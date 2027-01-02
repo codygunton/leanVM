@@ -21,7 +21,7 @@ open ProverAsm.Commit.X64.RunLayers (At2.learnAll)
 public section
 
 /-- **The addresses of the elements and of the rows of a pair**, as `pairσ` and the code compute them. -/
-theorem pair_addr [Kraken.Labels] {E : Env} {A : OpenAddrs} {R : BitVec 64} {t p s : Nat} (hs : s = 1024 * t + 2 * p) (hsl : s < 2 ^ 64)
+theorem pair_addr [Host] {E : Env} {A : OpenAddrs} {R : BitVec 64} {t p s : Nat} (hs : s = 1024 * t + 2 * p) (hsl : s < 2 ^ 64)
     (h53 : (Sym.var 53).eval E = A.claim) (h45 : (Sym.var 45).eval E = A.packP) (h47 : (Sym.var 47).eval E = A.eqP)
     (h49 : (Sym.var 49).eval E = A.inP) (h51 : (Sym.var 51).eval E = A.sumsP) (h54 : (Sym.var 54).eval E = R + BitVec.ofNat 64 (96 * (1024 * t)))
     (h58 : (Sym.var 58).eval E = BitVec.ofNat 64 (24576 * t + 40)) (h59 : (Sym.var 59).eval E = BitVec.ofNat 64 (49152 * t + 88))
@@ -50,7 +50,7 @@ theorem pair_addr [Kraken.Labels] {E : Env} {A : OpenAddrs} {R : BitVec 64} {t p
     (pv_add (pv_add' h59 (pv_zero h51)) (nv_mul h66 2)).trans (cg (by omega)), (pv_add h54 (nv_mul h66 4)).trans (cg (by omega))⟩
 
 section
-variable [Kraken.Labels] {x : Cx} {A : OpenAddrs} {I : OpenIn} {t p : Nat}
+variable [Host] {x : Cx} {A : OpenAddrs} {I : OpenIn} {t p : Nat}
 
 /-- The inputs' ghosts are not the pair's start's. -/
 theorem P159.of_eq {g g' : Nat → BitVec 64} {d : MachineData} (hP : P159 x A I t p g d)
@@ -191,7 +191,7 @@ theorem pair_alias (h : Hyp x A I) {E E' : Env} {d : MachineData} (hP : P159 x A
 
 omit [Host] in
 /-- **The bounds' checks pass.** -/
-theorem pair_checks [Kraken.Labels] (h : Hyp x A I) {E : Env} {d : MachineData} (hP : P159 x A I t p E.vars d) :
+theorem pair_checks [Host] (h : Hyp x A I) {E : Env} {d : MachineData} (hP : P159 x A I t p E.vars d) :
     ∀ c ∈ [(Sym.bin .shr .W64 tS (.lit 4), Sym.var 46), (tS, .var 48), (tS, .var 50), (tS, .var 52), (ad tS (.lit 1), .var 48), (ad tS (.lit 1), .var 50),
       (ad tS (.lit 1), .var 52)], ¬ (SBool.not (.cmp .ult .W64 c.1 c.2)).eval E = true := by
   have hn := h.nums hP.t2

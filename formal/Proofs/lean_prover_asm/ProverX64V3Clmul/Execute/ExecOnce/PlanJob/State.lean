@@ -149,7 +149,7 @@ def nextPoolLabel : Label := ".LCPI557_0"
 static group's address, then zeros) it starts from, the static group of sixteen `EMPTY` bytes
 (`emptyGroupLabel`), `next`'s constant and the names' `reserve_rehash` pool (`strPools`), each
 16-aligned (`HashTable.PoolsAt`). -/
-def PlanConsts [Kraken.Labels] (d : DataMem) : Prop :=
+def PlanConsts [Host] (d : DataMem) : Prop :=
   let tb := (Kraken.label! emptyTableLabel).toBitVec
   let gp := (Kraken.label! emptyGroupLabel).toBitVec
   WordAt d tb 8 gp.toNat ∧ BytesAt d (tb + 8#64) (List.replicate 24 0) ∧

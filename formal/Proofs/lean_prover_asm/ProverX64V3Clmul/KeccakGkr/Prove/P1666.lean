@@ -74,7 +74,7 @@ end
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The model's `AtInstance::new(shape, committed, &first, &output.block_weights)`. -/
 def atM (c : Call) : ProverAsm.Model.KeccakGkr.AtInstance :=

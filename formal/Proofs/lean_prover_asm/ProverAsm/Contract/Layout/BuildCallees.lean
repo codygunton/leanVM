@@ -78,7 +78,7 @@ def padTailTrampoline : Label :=
 
 /-- The job the pad tail's dispatch publishes (assembly lines 101337 to 101343): the environment `data`, the vtable,
 `⌈n / FILL_CHUNK⌉` tasks. -/
-def padTailJob [Kraken.Labels] (data vt : BitVec 64) (n : Nat) : Job :=
+def padTailJob [Host] (data vt : BitVec 64) (n : Nat) : Job :=
   ⟨data, vt, (n + fillChunk - 1) / fillChunk, Kraken.label! padTailTrampoline⟩
 
 /-- The words the pad tail's trampoline reads: the environment's word at `data`, the view's address at `e + 8`, the
@@ -110,7 +110,7 @@ def memoryImageTrampoline : Label :=
 
 /-- The job the memory image's dispatch publishes (lines 102516 to 102522): `⌊cells / 1024⌋` tasks, a block of
 `1024` cells each. -/
-def memoryImageJob [Kraken.Labels] (data vt : BitVec 64) (cells : Nat) : Job :=
+def memoryImageJob [Host] (data vt : BitVec 64) (cells : Nat) : Job :=
   ⟨data, vt, cells / 1024, Kraken.label! memoryImageTrampoline⟩
 
 /-- The memory image's environment (at `1344(%rsp)`, lines 102512 to 102515): the memory `x` (`&exec.mem`), the page
@@ -131,7 +131,7 @@ structure MemoryImageEnv where
 /-- What the memory image's closure reads, every byte its invariant states: the environment's 32 bytes, the page
 log's byte, the pair, the columns' addresses, the memory's 32 bytes (its pages' `Vec` and its length, `CellsAt`), the
 pages' buffer, each page, `gpow`'s `Vec`'s 24 bytes and its buffer, and the unwritten cell (`unwrittenCellTables`). -/
-def memoryImageReads [Kraken.Labels] (y : MemoryImageEnv) (mem : ProverAsm.Model.Witness.Columns.Memory)
+def memoryImageReads [Host] (y : MemoryImageEnv) (mem : ProverAsm.Model.Witness.Columns.Memory)
     (gpow : Array K) : List (BitVec 64 × Nat) :=
   [(y.data, 32), (y.pl, 1), (y.q, 16), (y.cp, 32), (y.x, 32), (y.pb, 8 * mem.pages.size), (y.gp, 24),
     (y.gb, 8 * gpow.size), (addrOf unwrittenCellLabel, 32)] ++
@@ -140,7 +140,7 @@ def memoryImageReads [Kraken.Labels] (y : MemoryImageEnv) (mem : ProverAsm.Model
 /-- The memory image's invariant: the environment's words (`build`'s locals); the page log `pageLog`; the memory's
 `cells` cells (`CellsAt`); `gpow`; the unwritten cell's 32 zero bytes; the four columns of `cells` words out of what
 the closure reads. -/
-def MemoryImageInv [Kraken.Labels] (y : MemoryImageEnv) (mem : ProverAsm.Model.Witness.Columns.Memory)
+def MemoryImageInv [Host] (y : MemoryImageEnv) (mem : ProverAsm.Model.Witness.Columns.Memory)
     (gpow : Array K) (cells : Nat) (d : DataMem) : Prop :=
   ProverAsm.Runtime.WordAt d y.data 8 y.x.toNat ∧ ProverAsm.Runtime.WordAt d (y.data + 8#64) 8 y.pl.toNat ∧
     ProverAsm.Runtime.WordAt d (y.data + 16#64) 8 y.q.toNat ∧ ProverAsm.Runtime.WordAt d (y.data + 24#64) 8 y.cp.toNat ∧
@@ -152,7 +152,7 @@ def MemoryImageInv [Kraken.Labels] (y : MemoryImageEnv) (mem : ProverAsm.Model.W
     ColumnsOut d y.cols cells (memoryImageReads y mem gpow)
 
 /-- The memory image's bytes: the columns and what the closure reads. -/
-def MemoryImageJ [Kraken.Labels] (y : MemoryImageEnv) (mem : ProverAsm.Model.Witness.Columns.Memory)
+def MemoryImageJ [Host] (y : MemoryImageEnv) (mem : ProverAsm.Model.Witness.Columns.Memory)
     (gpow : Array K) (cells : Nat) (p : BitVec 64) : Prop :=
   InRegions (y.cols.map (fun c ↦ (c, 8 * cells)) ++ memoryImageReads y mem gpow) p
 
@@ -171,7 +171,7 @@ def countersTrampoline : Label :=
   "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_19for_each_chunks_mutINtNtNtCskADBYZwJmSU_4core3mem12maybe_uninit11MaybeUninitNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field6gf2_643F64EKj1_NCINvB4_10chunks_mutB13_NCINvB4_12for_each_mutB13_NCINvB4_4fillB13_NCNCNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu6layout5builds3_0s1_0E0E0E0E0E0B4g_"
 
 /-- The job the bytecode counters' dispatch publishes (lines 102798 to 102804): `⌈n / w⌉` tasks, `w` slots each. -/
-def countersJob [Kraken.Labels] (data vt : BitVec 64) (w n : Nat) : Job :=
+def countersJob [Host] (data vt : BitVec 64) (w n : Nat) : Job :=
   ⟨data, vt, (n + w - 1) / w, Kraken.label! countersTrampoline⟩
 
 /-- The bytecode counters' environment (`816(%rsp)`, lines 102730 to 102766): `data` to `e`, whose words are `e0` and
@@ -237,7 +237,7 @@ def NCommittedSpec [Host] : Prop :=
 /-- `Table::padding`'s entry state (RDI the result's 24 bytes, RSI the table), with `S` bytes of stack: RSP `8` modulo
 `16`, the direction flag clear; the runtime at `σ`; the result's bytes mapped, off the stack, none of the runtime's;
 for `KECCAK`, its constants and `OUTPUT_WINDOWS` at their labels, none of the runtime's. -/
-def PaddingPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (kind : TableKind) (m : MachineData) :
+def PaddingPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (kind : TableKind) (m : MachineData) :
     Prop :=
   RtPre rt S σ m ∧ (rspOf m).toNat % 16 = 8 ∧ m.df = false ∧ Mapped m.dmem (reg m .rdi) 24 ∧
     Regions σ m S [(reg m .rdi, 24)] ∧
@@ -246,7 +246,7 @@ def PaddingPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (kind : T
 
 /-- `Table::padding`'s return: at RDI a `Vec<F64>` of the table's padding row (`TableKind.padding`), its capacity its
 length, in a fresh heap block; memory changed only in the result and the runtime's; every live block kept. -/
-def PaddingPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (kind : TableKind) (m m' : MachineData) :
+def PaddingPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (kind : TableKind) (m m' : MachineData) :
     Prop :=
   ∃ σ' ptr, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ KeepsLive σ σ' ∧ m'.df = false ∧
     VecAt m'.dmem (reg m .rdi) ptr kind.padding.size ∧ UsizeAt m'.dmem (reg m .rdi) kind.padding.size ∧
@@ -261,7 +261,7 @@ def PaddingSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 hole: at RDI a `Vec<F64>` of the table's padding row (`TableKind.padding`), its capacity its
 length, in a fresh heap block, the only new one; memory changed only in the result and the runtime's; the runtime is
 given no byte; the hole left alone. -/
-def PaddingKeptPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (kind : TableKind) (m m' : MachineData) :
+def PaddingKeptPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (kind : TableKind) (m m' : MachineData) :
     Prop :=
   ∃ σ' ptr, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ NoGift σ σ' m ∧ HoleKept m m' ∧
     σ'.live = (ptr, 8 * kind.padding.size) :: σ.live ∧ m'.df = false ∧
@@ -273,7 +273,7 @@ def PaddingKeptSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ v kind, (v, kind) ∈ tableKinds → ∀ σ, SpecOrFail (Kraken.label! v.padding) (PaddingPre rt S σ kind)
     (PaddingKeptPost rt S σ kind)
 
-theorem PaddingKeptPost.post [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {kind : TableKind}
+theorem PaddingKeptPost.post [Host] {rt : Runtime} {S : Nat} {σ : RtState} {kind : TableKind}
     {m m' : MachineData} (h : PaddingKeptPost rt S σ kind m m') : PaddingPost rt S σ kind m m' := by
   obtain ⟨σ', ptr, h1, -, -, h2, h3⟩ := h
   exact ⟨σ', ptr, h1, fun b hb ↦ h2 ▸ List.mem_cons_of_mem _ hb, h3⟩
@@ -348,7 +348,7 @@ table's receiver; one window per committed column, each empty or of the height; 
 slices, determined by the bytes `reads`, which are none of the runtime's, the stack's, the windows', `filled`'s, the
 pool's, a scratch's, the GOT's, `IN_TASK`'s, `TABLES`' or its buffers'; the windows and `filled` pairwise apart, off the
 stack, none
-of the runtime's (`Regions`), apart from the scratches, and so are the jobs' vtables and `TABLES`' initializer's
+of the runtime's (`Regions`, but for an empty window, whose address is not stated), apart from the scratches, and so are the jobs' vtables and `TABLES`' initializer's
 (`vtableRegions`, read after the claims' allocations: `drain` the jobs', `Once::call` the initializer's); the fills'
 read-only data, `Cell::UNWRITTEN`, the round
 constants, the jobs' vtables, the `TABLES` initializer's; `g_pow`'s `TABLES` built or not, off the stack, apart from the
@@ -358,7 +358,7 @@ from the windows, `filled`, the read-only
 data, the vtables, `TABLES` and the scratches (`PanicFree`, `rd`: `ro` but the counter);
 the read-only data, the vtables, `TABLES` and the counter none of the runtime's or the pool's (`RodataSafe`); the pool's
 memory and the statics a dispatch reads apart from what the call writes (`SharedApart`). -/
-def TableFillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
+def TableFillPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp cell tb : BitVec 64) (sc : Scratches) (kind : TableKind) (a : FillArgs)
     (m : MachineData) : Prop :=
   let ctx := reg m .rsi
@@ -382,7 +382,7 @@ def TableFillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
       ¬ (DispatchReads pool wp T cell m.dmem p ∨ WorkerMem σ wp T sc.tbs m.dmem p) ∧
       ¬ InRegions (sc.regions T) p ∧ GotApart p 1 ∧ ¬ InRange (tb + addrOf inTaskDtpoffLabel) 1 p ∧ ¬ InRange gt 56 p ∧
       ¬ InRegions (gPowBlocks m.dmem) p) ∧
-    Regions σ m S (ws ++ vt) ∧ ScratchPre T sc (ws ++ vt) ∧
+    Regions σ m S (ws.filter (0 < ·.2) ++ vt) ∧ ScratchPre T sc (ws ++ vt) ∧
     TablesAt m S (tableFillTables ++ unwrittenCellTables ++ ProverAsm.Statement.Keccak.keccakFTables) ∧
     ProverAsm.Statement.TranscriptTier.RcAt m.dmem ∧ VtablesAt m.dmem tableFillVtables ∧ GPowInitVtableAt m.dmem ∧
     GPowTablesAt σ m.dmem ∧ OffStack m S gt 56 ∧ RegionsApart [(gt, 56)] ws ∧ RegionsApart (gPowBlocks m.dmem) ws ∧
@@ -406,7 +406,7 @@ def fillTrampoline (kind : TableKind) : Label := (tableFillVtables.getD (fillVta
 
 /-- The job a table's fill publishes: the environment `data`, the vtable, one task a block of `RUN` (`32`) rows of
 the height. -/
-def fillJob [Kraken.Labels] (kind : TableKind) (data vt : BitVec 64) (height : Nat) : Job :=
+def fillJob [Host] (kind : TableKind) (data vt : BitVec 64) (height : Nat) : Job :=
   ⟨data, vt, (height + ProverAsm.Model.Witness.Tables.runRows - 1) / ProverAsm.Model.Witness.Tables.runRows,
     Kraken.label! (fillTrampoline kind)⟩
 
@@ -486,7 +486,7 @@ def FillEnvAt (d : DataMem) (kind : TableKind) (y : FillEnv) (a : FillArgs) : Pr
 context's (the bytes `reads`, which determine `FillCtxAt`), the read-only data (`fillRodata`: the tables, the round
 constants, the initializer's vtable), `TABLES`' 56 bytes. They read `TABLES`' buffers too, which are no fixed bytes
 (`gPowBlocks`). -/
-def FillReads [Kraken.Labels] (kind : TableKind) (y : FillEnv) (a : FillArgs) (p : BitVec 64) : Prop :=
+def FillReads [Host] (kind : TableKind) (y : FillEnv) (a : FillArgs) (p : BitVec 64) : Prop :=
   InRegions (fillEnvRegions kind y ++ fillRodata) p ∨ a.reads p ∨ InRange (addrOf gPowTablesLabel) 56 p
 
 /-- The windows of the height, each with its column of the model's `TableKind.fill`. -/
@@ -500,7 +500,7 @@ def fillEff (kind : TableKind) (a : FillArgs) : Claim → DataMem → DataMem :=
     fun c j ↦ kWord (((fillCols kind a).getD c default).2.getD j 0)
 
 /-- A fill's job's bytes: the windows and what the claims read. -/
-def FillJ [Kraken.Labels] (kind : TableKind) (y : FillEnv) (a : FillArgs) (p : BitVec 64) : Prop :=
+def FillJ [Host] (kind : TableKind) (y : FillEnv) (a : FillArgs) (p : BitVec 64) : Prop :=
   InRegions a.regions p ∨ FillReads kind y a p
 
 /-- The windows of the height's bytes, the ones a fill's claims write. -/
@@ -509,7 +509,7 @@ def fillColRegions (kind : TableKind) (a : FillArgs) : List (BitVec 64 × Nat) :
 
 /-- **What a fill's claims find of `TABLES`**: it holds the powers of `g` in its buffers, which are apart from the job's
 bytes (`FillJ`) and the windows of the height; it is built; its buffers are `tb`, those at the dispatch. -/
-def FillTables [Kraken.Labels] (kind : TableKind) (y : FillEnv) (a : FillArgs) (tb : List (BitVec 64 × Nat))
+def FillTables [Host] (kind : TableKind) (y : FillEnv) (a : FillArgs) (tb : List (BitVec 64 × Nat))
     (d : DataMem) : Prop :=
   GPowTablesMem (fun b ↦ ∀ i < b.2, ¬ FillJ kind y a (b.1 + BitVec.ofNat 64 i) ∧
       ¬ InRegions (fillColRegions kind a) (b.1 + BitVec.ofNat 64 i)) d ∧ TablesBuilt d ∧ gPowBlocks d = tb
@@ -521,7 +521,7 @@ wrapping around, and but for `TABLES`' 56 bytes apart from them; the windows of 
 around, pairwise apart and apart from what the claims read; for `KECCAK`, the input lanes `25` at least per row of the
 height (the fill's lane `l` of row `x` at `l · height + x`, an index below `2^64`); the windows of the height apart
 from the runtime's GOT slots, through which the claims call `memcpy`. -/
-def FillInv [Kraken.Labels] (kind : TableKind) (y : FillEnv) (a : FillArgs) (tb : List (BitVec 64 × Nat))
+def FillInv [Host] (kind : TableKind) (y : FillEnv) (a : FillArgs) (tb : List (BitVec 64 × Nat))
     (d : DataMem) : Prop :=
   FillEnvAt d kind y a ∧ FillCtxAt d y.ctx kind a ∧
     (∀ d', (∀ p, a.reads p → d'.get? p = d.get? p) → FillCtxAt d' y.ctx kind a) ∧
@@ -551,14 +551,14 @@ def PairsAt (d : DataMem) (a : BitVec 64) (xs : List (Nat × Nat × Nat)) : Prop
 
 /-- `ipnsort`'s entry state (RDI the slice, RSI its length), with `S` bytes of stack: the runtime at `σ`; the pairs;
 the slice off the stack, none of the runtime's (`Regions`); the calling rule. -/
-def IpnsortPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List (Nat × Nat × Nat))
+def IpnsortPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List (Nat × Nat × Nat))
     (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ PairsAt m.dmem (reg m .rdi) xs ∧ (reg m .rsi).toNat = xs.length ∧
     Regions σ m S [(reg m .rdi, 24 * xs.length)] ∧ CallRule m
 
 /-- `ipnsort`'s return: memory changed only in the slice, which holds a permutation of the pairs sorted by their keys;
 the runtime owns nothing of it; the live blocks kept; the direction flag clear. -/
-def IpnsortPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List (Nat × Nat × Nat))
+def IpnsortPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List (Nat × Nat × Nat))
     (m m' : MachineData) : Prop :=
   let a := reg m .rdi
   ∃ σ' ys, RtPost rt S σ σ' (InRange a (24 * xs.length)) m m' ∧ σ'.live = σ.live ∧

@@ -94,7 +94,7 @@ theorem publication_exact_plain
   have b2 := B.once
   have hrate : (reg m .r9).toNat = x.rho := A.pre.2.2.2.2.2.2.2.2.2.1
   have K : LegStepsBy (step1 Host.exe) (fun _ ↦ step1 Host.exe) kp ke m (step1 Host.exe) (step1 Host.exe) (fun _ ↦ step1 Host.exe) ColdStop fun _ ↦ AllocAbort :=
-    legSteps_of hkp hke (hrate ▸ hρ) (fun _ _ h ↦ h.2) (fun _ _ h ↦ h.2) (fun _ _ h ↦ h.2) (fun _ _ ↦ id) (fun _ _ ↦ id) fun _ _ ↦ id
+    legSteps_of hkp hke (hrate ▸ hρ) (fun _ _ h _ ↦ h.2) (fun _ _ h _ ↦ h.2) (fun _ _ h _ ↦ h.2) (fun _ _ ↦ id) (fun _ _ ↦ id) fun _ _ ↦ id
   have hc := callees_plain (Block := Unit) hf hl hm hke L E B hge h1 h2 h3 hv hρ A hap hld hcomp
   obtain ⟨c1, c2, c3⟩ := execCode_of_listPlaced hl
   obtain ⟨⟨_, hpl⟩, ⟨_, hps⟩, ⟨_, hkm⟩, hvar, hget⟩ := execFns_of_listPlaced hl hm

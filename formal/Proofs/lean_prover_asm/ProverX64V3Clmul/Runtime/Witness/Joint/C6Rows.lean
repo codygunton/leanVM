@@ -75,7 +75,7 @@ theorem claimTable_consts [Host] {K : WalkMem.MemWalkKit} {E : DispatchEnv} {rt 
 /-- The contracts of the callees of `walk::<Mem>` on the host, at each runtime that also owns bytes of the hole. -/
 theorem ExecPremises.walkCallees [Host] {k ks ke km Sw : Nat} {σ : RtState} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program}
     {bl : List ProverAsm.Model.End.HeapBlock} {tb : BitVec 64} {off S0 : Nat} {H0 : BitVec 64 → Prop} {m : MachineData} {m1 : ProverAsm.Model.Execute.Mem ProverAsm.Model.Hints.GPow}
-    {y : ProverAsm.Model.Execute.WalkState ProverAsm.Model.Hints.GPow} {es : List ProverAsm.Model.Trace.Emit} (P : ExecPremises k ks ke km Sw σ x program bl tb off S0 H0 m m1 y es)
+    {y : ProverAsm.Model.Execute.WalkState ProverAsm.Model.Hints.GPow} {es : List ProverAsm.Model.Trace.Emit} (P : ExecPremises 1312 k ks ke km Sw σ x program bl tb off S0 H0 m m1 y es)
     {S : Nat} (hS : 1312 + 3344 ≤ S) : ∀ H, (∀ p, H p → InHole p) → WalkMemCallees (((wrt 1312).withBudget 1312).holed H) S := by
   intro H hH
   have hsub : WalkMem.walkMemCode ⊆ (WalkMem.walkMemCode.map fun b ↦ (("", b) : Kraken.Label × List Directive)).map Prod.snd := by
@@ -101,8 +101,8 @@ theorem c601_joint : ∃ (_ : Host) (K : WalkMem.MemWalkKit) (rt : Runtime) (S :
       ClaimTable F S0 R W Z m0 m0.dmem ∧ NativeRustcX64.Placed SegmentsSegment.code k ∧ NativeRustcX64.Placed TraceRowSetRowSet.code kD ∧
         SegWalk.CalleeCode ∧ DlogPlaced ∧ rt.budget + 6128 ≤ T := by
   obtain ⟨_, k, ks, ke, km, Sw, σ, x, program, bl, tb, off, S0, H, m0, m1, y, es, t0, j0, T, E, ⟨f1, f2, f3, f4⟩, -, -, -, hpre, hheap, hrsp, hT⟩ := once_ready
-  obtain ⟨_, t, j, r, tab, -, -, h⟩ := seg_call_built E.once E.seg E.walk E.start E.loaded E.made E.valid hpre hheap hrsp hT f1 f2 f3 f4 false
-  obtain ⟨_, t', j', r', tab', -, -, h'⟩ := seg_call_built E.once E.seg E.walk E.start E.loaded E.made E.valid hpre hheap hrsp hT f1 f2 f3 f4 true
+  obtain ⟨_, t, j, r, tab, -, -, -, h⟩ := seg_call_built E.once E.seg E.walk E.noLib E.thread E.start E.loaded E.made E.valid hpre hheap hrsp hT f1 f2 f3 f4 false
+  obtain ⟨_, t', j', r', tab', -, -, -, h'⟩ := seg_call_built E.once E.seg E.walk E.noLib E.thread E.start E.loaded E.made E.valid hpre hheap hrsp hT f1 f2 f3 f4 true
   obtain ⟨-, -, pb, bl1, -, -, -, -, hP⟩ := h
   obtain ⟨-, -, pb', bl1', -, -, -, hP', -⟩ := h'
   obtain ⟨⟨k1, h1⟩, ⟨k2, h2⟩, C, D, -⟩ := workerPlaced_of_codes E.segCode E.extra (E.loaded.align (by decide +kernel))

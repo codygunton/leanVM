@@ -362,7 +362,7 @@ theorem err_exit (H : HFrame z) {s1 : SegMem GPow} {tag : Nat} {A E : Cut2} {g :
 
 omit [Host] in
 /-- **The sizes' bound** as the code tests it (`len ≤ e`, `e` a `u32`). -/
-theorem lenLe_eval [Kraken.Labels] {env : Env} {len e : Nat}
+theorem lenLe_eval [Host] {env : Env} {len e : Nat}
     (h63 : env.vars 63 = BitVec.ofNat 64 len) (h62 : env.vars 62 = BitVec.ofNat 64 e)
     (hl : len < 2 ^ 64) (he : e < 2 ^ 32) :
     ((SBool.cmp .ult .W64 (.var 63) (.un .trunc .W32 (.var 62))).or

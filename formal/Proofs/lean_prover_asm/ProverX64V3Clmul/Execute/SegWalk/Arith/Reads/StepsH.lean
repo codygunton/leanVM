@@ -68,14 +68,14 @@ namespace RC
 
 omit [Host] in
 /-- A `u32` truncation's value. -/
-theorem trunc32_toNat [Kraken.Labels] {env : Env} (v : Nat) :
+theorem trunc32_toNat [Host] {env : Env} (v : Nat) :
     ((Sym.un .trunc .W32 (.var v)).eval env).toNat = ((env.vars v).setWidth 32).toNat := by
   show (((env.vars v).setWidth 32).setWidth 64).toNat = _
   rw [BitVec.toNat_setWidth, Nat.mod_eq_of_lt (lt_trans (BitVec.isLt _) (by decide))]
 
 omit [Host] in
 /-- A `u8` truncation's value. -/
-theorem trunc8_toNat [Kraken.Labels] {env : Env} (v : Nat) :
+theorem trunc8_toNat [Host] {env : Env} (v : Nat) :
     ((Sym.un .trunc .W8 (.var v)).eval env).toNat = (env.vars v).toNat % 256 := by
   show (((env.vars v).setWidth 8).setWidth 64).toNat = _
   rw [BitVec.toNat_setWidth, Nat.mod_eq_of_lt (lt_trans (BitVec.isLt _) (by decide)),

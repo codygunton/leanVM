@@ -79,7 +79,7 @@ def vr (cap : Nat) (p : BitVec 64) (n : Nat) : Nat → BitVec 64
   | _ => BitVec.ofNat 64 n
 
 /-- **A state of the body**, holding the blocks `L`. -/
-structure Mid [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (take : List Blk) (R : List Blk)
+structure Mid [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (take : List Blk) (R : List Blk)
     (m0 : MachineData) (σ : RtState) (L : List Blk) (m : MachineData) : Prop where
   body : Body rt σ0 take (Wr S [] m0) R m0 σ L m
   rsp : reg m .rsp = frm 80 m0 + BitVec.ofNat 64 8
@@ -104,9 +104,9 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ σ' : RtState} {take R L : List Blk} {m0 m m1 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ σ' : RtState} {take R L : List Blk} {m0 m m1 : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The places of the saved registers. -/
 theorem saves_off {q : Nat × BitVec 64} (hq : q ∈ saves m0) : 48 ≤ q.1 ∧ q.1 + 8 ≤ 88 := by
   simp only [saves, List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -153,7 +153,7 @@ theorem back90 {tr : Steps} [Takes rt tr]
     {q : BitVec 64} {st : MachineState} (hpc : st.pc = Host.addrOf (k + 90))
     (hM : Mid rt S σ0 take R m0 σ ((if reg st.data .rax = 0 then [] else [(reg st.data .rax, 48)]) ++ [(q, n + 1)])
       st.data)
-    (hal : reg st.data .rax ≠ 0 → (reg st.data .rax).toNat % 8 = 0) (h14 : reg st.data .r14 = q)
+    (hnull : reg st.data .rax = 0 → Host.refuses) (hal : reg st.data .rax ≠ 0 → (reg st.data .rax).toNat % 8 = 0) (h14 : reg st.data .r14 = q)
     (h15 : (reg st.data .r15).toNat = n + 1) :
     Eventually tr (Goal rt S σ0 take n m0) st := by
   by_cases h0 : reg st.data .rax = 0
@@ -161,7 +161,7 @@ theorem back90 {tr : Steps} [Takes rt tr]
     refine hf.step (vars := fun _ ↦ 0) (ret := (Host.addrOf (k + 122)).toBitVec) hp hM.body wins_nil w90n
       ⟨rfl, trivial, trivial⟩ hpc (frame_match hM) [(0, 0, 8)] ⟨⟨_, rfl, rfl⟩, trivial⟩ (by decide +kernel)
       ⟨fun st' hh _ _ ↦ ?_, fun st' hh _ _ ↦ ?_, trivial⟩
-    · exact stop_alloc hh.2.2.1
+    · exact stop_alloc hh.2.2.1 (hnull h0)
     · exact (of_decide_eq_false (eq64.symm.trans hh.2.1.1) (and64.trans h0)).elim
   -- The new `Thread`.
   rw [ite_eq_right h0] at hM
@@ -264,7 +264,7 @@ theorem back85 {tr : Steps} [Takes rt tr]
   have e := Eff.of_allocated ha h4
   have hB2 := hfr.back hB e hrsp hS (L' := [(q, n + 1)]) (List.Perm.refl _) fun _ h ↦ h.elim
   have reg2 : ∀ r, calleeSaved r = true → reg st2.data r = reg st'.data r := e.post.1.1
-  refine back90 hp hf hR (h1.trans hpc'.2) ⟨hB2, ?_, ?_, ?_, ?_, h4, fun q hq ↦ ?_⟩ hal
+  refine back90 hp hf hR (h1.trans hpc'.2) ⟨hB2, ?_, ?_, ?_, ?_, h4, fun q hq ↦ ?_⟩ (fun h0 ↦ ha.2.1.elim (·.2.2) fun e ↦ absurd h0 e.1) hal
     ((reg2 .r14 rfl).trans ((hm.regs .r14 (.reg .rax) rfl).trans hax))
     ((congrArg BitVec.toNat ((reg2 .r15 rfl).trans (hm.regs .r15 (.reg .rdx) rfl))).trans hdx)
   · exact h2.trans (by rw [hrsp])
@@ -403,7 +403,7 @@ theorem thread_new_specR {tr : Steps} [Takes rt tr]
 /-- **`Thread::new` meets its contract.** -/
 theorem thread_new_spec (hp : NativeRustcX64.Placed code k) (hcs : CStrFromVecSpec rt S0) (hmal : MallocSpec rt S0)
     (hS : 80 + S0 ≤ S) : ThreadNewSpec rt S :=
-  thread_new_specR (tr := step1 Host.exe) (fun _ _ _ _ _ h ↦ Kraken.Effects.AllAcc.all h) hp hcs hmal hS
+  thread_new_specR (tr := step1 Host.exe) (fun _ _ _ _ _ h ↦ Kraken.Effects.AllAcc.step1 h) hp hcs hmal hS
 
 #guard_axioms thread_new_spec
 

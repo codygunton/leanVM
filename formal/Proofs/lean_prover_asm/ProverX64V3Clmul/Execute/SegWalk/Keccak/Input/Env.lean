@@ -39,35 +39,35 @@ theorem env_regions (X : Cut2) :
     (X.env (gI R la elA) d ret).regions = X.rs.map fun p ↦ (gI R la elA p.1, p.2) := rfl
 
 /-- The frame's region. -/
-theorem reg0 [Kraken.Labels] {X : Cut2} (hX : X.rs.head? = some frameR) :
+theorem reg0 [Host] {X : Cut2} (hX : X.rs.head? = some frameR) :
     (X.env (gI R la elA) d ret).regions[0]? = some (R - 8#64, 2808) := by
   rw [env_regions, List.getElem?_map, ← List.head?_eq_getElem?, hX]; rfl
 
 /-- The frame's base. -/
-theorem base0 [Kraken.Labels] {X : Cut2} (hX : X.rs.head? = some frameR) :
+theorem base0 [Host] {X : Cut2} (hX : X.rs.head? = some frameR) :
     (X.env (gI R la elA) d ret).base 0 = R - 8#64 :=
   Env.base_eq (reg0 hX)
 
 /-- `R + o` from region `0`'s `o + 8`. -/
-theorem ptr0_eval [Kraken.Labels] {X : Cut2} (hX : X.rs.head? = some frameR) (o : Nat) :
+theorem ptr0_eval [Host] {X : Cut2} (hX : X.rs.head? = some frameR) (o : Nat) :
     (Sym.ptr 0 ((o + 8 : Nat) : Int)).eval (X.env (gI R la elA) d ret) = R + BitVec.ofNat 64 o := by
   rw [eval_ptr (reg0 hX), Nat.add_comm o 8, BitVec.ofNat_add, ← BitVec.add_assoc]
   show R - 8#64 + 8#64 + BitVec.ofNat 64 o = _
   rw [BitVec.sub_add_cancel]
 
 /-- RSP `R`: region `0`'s `8`. -/
-theorem rsp_eval [Kraken.Labels] {X : Cut2} (hX : X.rs.head? = some frameR) :
+theorem rsp_eval [Host] {X : Cut2} (hX : X.rs.head? = some frameR) :
     (Sym.ptr 0 8).eval (X.env (gI R la elA) d ret) = R :=
   (eval_ptr (reg0 hX) 8).trans (BitVec.sub_add_cancel _ _)
 
 /-- **A load from the frame** is the word at `R + o`. -/
-theorem frame_load [Kraken.Labels] {X : Cut2} (hX : X.rs.head? = some frameR) {o n v : Nat}
+theorem frame_load [Host] {X : Cut2} (hX : X.rs.head? = some frameR) {o n v : Nat}
     (h : WordAt d.dmem (R + BitVec.ofNat 64 o) n v) :
     (X.env (gI R la elA) d ret).load 0 (o + 8) n = BitVec.ofNat 64 v :=
   LoopEnv.load_of_wordAt (base0 hX) (FrameAddress.frameW h)
 
 /-- **A cut over the frame alone**, RSP `R`: the state matches. -/
-theorem match_frame [Kraken.Labels] {X : Cut2} (hrs : X.rs = [frameR]) (hregs : X.regs = [(.rsp, .ptr 0 8)])
+theorem match_frame [Host] {X : Cut2} (hrs : X.rs = [frameR]) (hregs : X.regs = [(.rsp, .ptr 0 8)])
     (hw : X.words = []) (hl : X.labels = []) (ha : X.aliases = []) (hv : X.vregs = [])
     (hb : X.bounds = []) (hrsp : rspOf d = R) : Match (X.env (gI R la elA) d ret) X.S d := by
   refine Cut2.match_of (fun p hp ↦ ?_) (fun w h ↦ by rw [hw] at h; cases h)
@@ -94,7 +94,7 @@ theorem wf_frame {X : Cut2} (hrs : X.rs = [frameR]) (hF : FrameMem R d.dmem) :
   omega
 
 /-- `keccak_steps`' word at `1328(%rsp)` as `cRes`' and `cPush`' known word. -/
-theorem la_known [Kraken.Labels] {X : Cut2} (hX : X.rs.head? = some frameR)
+theorem la_known [Host] {X : Cut2} (hX : X.rs.head? = some frameR)
     (h1 : (X.env (gI R la elA) d ret).regions[1]? = some (la, 24))
     (hla : WordAt d.dmem (R + 1328#64) 8 la.toNat) {i : Nat} (hi : i < 8) :
     d.dmem.get? ((X.env (gI R la elA) d ret).base 0 + BitVec.ofNat 64 (1336 + i)) =
@@ -107,7 +107,7 @@ theorem la_known [Kraken.Labels] {X : Cut2} (hX : X.rs.head? = some frameR)
   exact LoopEnv.known_of_wordAt (o := 1336) (FrameAddress.frameW (o := 1328) hla) rfl hi
 
 /-- **`cRes`**: RSP `R`, `keccak_steps`' address at `1328(%rsp)`. -/
-theorem match_res [Kraken.Labels] (hrsp : rspOf d = R) (hla : WordAt d.dmem (R + 1328#64) 8 la.toNat) :
+theorem match_res [Host] (hrsp : rspOf d = R) (hla : WordAt d.dmem (R + 1328#64) 8 la.toNat) :
     Match (cRes.env (gI R la elA) d ret) cRes.S d := by
   refine Cut2.match_of (fun p hp ↦ ?_) (fun w hw i hi ↦ ?_) (fun p h ↦ by cases h)
     (fun p h ↦ by cases h) (fun p h ↦ by cases h) (fun p h ↦ by cases h)
@@ -133,7 +133,7 @@ theorem wf_res (hF : FrameMem R d.dmem) (hm : Mapped d.dmem la 24) (hnw : NoWrap
 
 /-- **`cPush`**: RSP `R`, `keccak_steps`' address at `1328(%rsp)`, the new element at `elA`, the
 address `laneElA` computes. -/
-theorem match_push [Kraken.Labels] (hrsp : rspOf d = R) (hla : WordAt d.dmem (R + 1328#64) 8 la.toNat)
+theorem match_push [Host] (hrsp : rspOf d = R) (hla : WordAt d.dmem (R + 1328#64) 8 la.toNat)
     (hel : laneElA.eval (cPush.env (gI R la elA) d ret) = elA) :
     Match (cPush.env (gI R la elA) d ret) cPush.S d := by
   refine Cut2.match_of (fun p hp ↦ ?_) (fun w hw i hi ↦ ?_) (fun p h ↦ by cases h)
@@ -169,7 +169,7 @@ theorem wf_push (hF : FrameMem R d.dmem) (hm : Mapped d.dmem la 24) (hnw : NoWra
 
 /-- **A leaf's frame writes**: memory changed only in region `0`'s ranges `lim` is changed only in
 `FrOff c L`, `L` their bounds. -/
-theorem frame_writes [Kraken.Labels] {X : Cut2} (hX : X.rs.head? = some frameR) {c : OpCtx} (hR : R = c.R)
+theorem frame_writes [Host] {X : Cut2} (hX : X.rs.head? = some frameR) {c : OpCtx} (hR : R = c.R)
     (h8 : 8 ≤ c.R.toNat) {lim : List (Nat × Nat × Nat)} (h0 : ∀ q ∈ lim, q.1 = 0) {a : BitVec 64}
     (ha : ∃ p ∈ lim, ∃ b sz, (X.env (gI R la elA) d ret).regions[p.1]? = some (b, sz) ∧
       b.toNat + p.2.1 ≤ a.toNat ∧ a.toNat < b.toNat + p.2.2) :

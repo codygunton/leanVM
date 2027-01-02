@@ -66,7 +66,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {rw W : List (BitVec 64 × Nat)}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {rw W : List (BitVec 64 × Nat)}
   {m0 m : MachineData} {lines' : Nat → BitVec 64 × Nat} {own rs : List (BitVec 64 × Nat)}
 
 theorem eqRo_pos : ∀ t ∈ eqRo, 0 < t.2 := by
@@ -146,7 +146,7 @@ theorem eq_parts (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) (Q : EqE
     constMem := ⟨List.mem_append_right _ const_mem, List.mem_append_right _ const_mem⟩
     const := ⟨ProverX64V3Clmul.Mle.FillTab.wordAt_fillConst (show BytesAt m.dmem (addrOf fillConst) layersShuffleBytes from hcon.1.1), hcon.1.2⟩ }
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The table's elements**, each by its three words. -/
 theorem eq_elems {d : DataMem} {a : BitVec 64} {r : List E} (hw : NoWrap a (24 * 2 ^ r.length)) (h : ∀ x < 2 ^ r.length, ProverX64V3Clmul.Mle.EqEval.EAt d (a + BitVec.ofNat 64 (24 * x)) (ProverAsm.Mle.eqWeight r x)) :
     EsAt d a (LeanVM.Prover.eqTable r).toList := by

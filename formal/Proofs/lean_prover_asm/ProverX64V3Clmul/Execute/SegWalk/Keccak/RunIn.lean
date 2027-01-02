@@ -87,7 +87,7 @@ end
 /-! ## Bytes off the segment's machine -/
 
 section
-variable [Kraken.Labels] {ρ : RunCfg} {z : HCtx} {σ : RtState} {hd : SegHdrs} {s : SegMem GPow} {tb : Option GPowHdr}
+variable [Host] {ρ : RunCfg} {z : HCtx} {σ : RtState} {hd : SegHdrs} {s : SegMem GPow} {tb : Option GPowHdr}
 
 /-- **A byte off the segment's machine is not frozen.** -/
 theorem HBytes.not_frozen_off (h : HBytes ρ z) {d : DataMem} (H : SegHeld σ d z.sa hd s z.pg z.pgt z.ga z.n z.gh tb) (hg : s.mem.g = z.s.mem.g) {q : BitVec 64}
@@ -160,7 +160,7 @@ theorem KOn.frame_range (h : KOn ρ k c la) (H : OpPre c) {o n : Nat} (hon : o +
 
 omit [Host] in
 /-- `keccak_steps`' 24 bytes, data memory at the entry (its header). -/
-theorem la_mapped [Kraken.Labels] {ks : Array LeanVM.Semantics.KeccakState} (L : LanesPre c la hk ks) : Mapped c.m0.dmem la 24 := by
+theorem la_mapped [Host] {ks : Array LeanVM.Semantics.KeccakState} (L : LanesPre c la hk ks) : Mapped c.m0.dmem la 24 := by
   obtain ⟨h0, h8, h16, -⟩ := L.hdr
   intro i hi
   by_cases i0 : i < 8

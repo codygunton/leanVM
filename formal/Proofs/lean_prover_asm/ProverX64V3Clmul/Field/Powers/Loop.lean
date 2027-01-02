@@ -36,12 +36,12 @@ abbrev pG (g : Nat → BitVec 64) : F192 := f192Of g 25 26 27
 abbrev xG (g : Nat → BitVec 64) : F192 := f192Of g 22 23 24
 
 /-- At the head. -/
-def PH [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (x : F192) (m0 : MachineData)
+def PH [Host] (rt : Runtime) (S : Nat) (σ : RtState) (x : F192) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Labs g ∧ Mal rt S σ m0 (g 21) d ∧ g 21 ≠ 0 ∧ Iter x m0 g d 0
 
 /-- Before the first `vpshufb`: the unreduced product's qwords. -/
-def PA [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (x : F192) (m0 : MachineData)
+def PA [Host] (rt : Runtime) (S : Nat) (σ : RtState) (x : F192) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Labs g ∧ Mal rt S σ m0 (g 21) d ∧ g 21 ≠ 0 ∧ Iter x m0 g d 1 ∧
     let u := mulUnreduced (pG g) (xG g)
@@ -49,7 +49,7 @@ def PA [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (x : F192) (m0 : 
       g 35 = lo64 u.d2 ∧ g 36 = hi64 u.d2
 
 /-- Before the second `vpshufb`: the product's limbs `c0`, `c1`, and `d2`'s qwords. -/
-def PB [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (x : F192) (m0 : MachineData)
+def PB [Host] (rt : Runtime) (S : Nat) (σ : RtState) (x : F192) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Labs g ∧ Mal rt S σ m0 (g 21) d ∧ g 21 ≠ 0 ∧ Iter x m0 g d 1 ∧
     let u := mulUnreduced (pG g) (xG g)
@@ -86,7 +86,7 @@ theorem lookup_none {σ : List (Nat × Sym)} {j : Nat} (h : ∀ q ∈ σ, q.1 �
     exact ih fun q hq ↦ h q (List.mem_cons_of_mem _ hq)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- A ghost an edge does not give keeps its value. -/
 theorem gOf_keep {σ : List (Nat × Sym)} {j : Nat} (h : ∀ q ∈ σ, q.1 ≠ j) {env : Env} :
@@ -98,7 +98,7 @@ theorem gOf_given {σ : List (Nat × Sym)} {j : Nat} {v : Sym} (h : σ.lookup j 
     gOf σ env j = v.eval env := by
   simp only [gOf, sv, h, Option.getD_some]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- An `F192`'s limbs where memory is the same. -/
 theorem F192At.of_same {d d' : DataMem} {a : BitVec 64} {e : F192} (h : F192At d a e)
     (hs : ∀ t < 24, d'.get? (a + BitVec.ofNat 64 t) = d.get? (a + BitVec.ofNat 64 t)) :
@@ -121,7 +121,7 @@ end
 end
 
 public section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {x : F192} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {x : F192} {m0 : MachineData}
 
 /-- Memory since `malloc` after a step that keeps mapped memory and the direction flag and writes
 only on the stack, at `out` or in the block. -/
@@ -134,7 +134,7 @@ theorem Mal.step {buf : BitVec 64} {d d' : MachineData} (h : Mal rt S σ m0 buf 
   exact ⟨h1, h2, m1, m2, σ', h3, h4, h5, h6, h7, hk2.trans hk,
     (hs2.trans hs).mono fun a h ↦ h.elim id (hW a), hdf.trans hdf2⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The elements where memory is the same. -/
 theorem Elems.of_same {d d' : DataMem} {buf : BitVec 64} {c : Nat} (h : Elems x d buf c)
     (hs : ∀ j < c, ∀ t < 24, d'.get? (buf + BitVec.ofNat 64 (24 * j) + BitVec.ofNat 64 t) =
@@ -207,7 +207,7 @@ theorem bounds_base (hpre : PowersPre rt S σ x m0) {c : Cut} (hrs : c.rs = base
   bounds_of hpre (by simp [Env.base, Cut.env, Env.ofMachine, Cut.regions, hrs, baseRs])
     (by simp [Env.base, Cut.env, Env.ofMachine, Cut.regions, hrs, baseRs]) h17 h20
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A walk's writes in `lim0`'s or `limE`'s ranges of a loop cut: on the frame or in region 6. -/
 theorem inLim_loop {c : Cut} (hrs : c.rs = baseRs ++ [(30, 24)]) {g : Nat → BitVec 64}
     {d : MachineData} {ret : BitVec 64} {a : BitVec 64}
@@ -227,7 +227,7 @@ theorem inLim_loop {c : Cut} (hrs : c.rs = baseRs ++ [(30, 24)]) {g : Nat → Bi
     obtain ⟨rfl, -⟩ := hb
     exact .inr ⟨by simpa using h1, by simpa using h2⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A walk's writes in `lim0`'s ranges of a loop cut: on the frame. -/
 theorem inLim0_loop {c : Cut} (hrs : c.rs = baseRs ++ [(30, 24)]) {g : Nat → BitVec 64}
     {d : MachineData} {ret : BitVec 64} {a : BitVec 64}
@@ -242,7 +242,7 @@ theorem inLim0_loop {c : Cut} (hrs : c.rs = baseRs ++ [(30, 24)]) {g : Nat → B
   obtain ⟨rfl, -⟩ := hb
   exact ⟨by simpa using h1, by simpa using h2⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A walk's writes in `limO`'s ranges of a loop cut: on the frame or at `out`. -/
 theorem inLimO_loop {c : Cut} (hrs : c.rs = baseRs ++ [(30, 24)]) {g : Nat → BitVec 64}
     {d : MachineData} {ret : BitVec 64} {a : BitVec 64}
@@ -266,7 +266,7 @@ theorem inLimO_loop {c : Cut} (hrs : c.rs = baseRs ++ [(30, 24)]) {g : Nat → B
     have := a.isLt
     omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `lim0` is part of `limE`. -/
 theorem inLim0_E {env : Env} {a : BitVec 64}
     (h : ∃ p ∈ lim0, ∃ b sz, env.regions[p.1]? = some (b, sz) ∧
@@ -706,7 +706,7 @@ theorem σH_keep {j : Nat} (hj : j < 25 ∨ 30 < j) : ∀ q ∈ σH, q.1 ≠ j :
   rcases hq with rfl | rfl | rfl | rfl | rfl | rfl <;> simp only <;> omega
 
 /-- The return: `powers`' postcondition. -/
-@[expose] def Done [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (x : F192) (m0 : MachineData)
+@[expose] def Done (rt : Runtime) (S : Nat) (σ : RtState) (x : F192) (m0 : MachineData)
     (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ PowersPost rt S σ x m0 st.data
 
@@ -858,7 +858,7 @@ def heapL : Nat → (Nat → BitVec 64) → BitVec 64 → Prop
   | _ => Hh 0
 
 /-- The facts at each cut. -/
-def factL [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (x : F192) (m0 : MachineData) :
+def factL (rt : Runtime) (S : Nat) (σ : RtState) (x : F192) (m0 : MachineData) :
     Nat → (Nat → BitVec 64) → MachineData → Prop
   | 1 => PA rt S σ x m0
   | 2 => PB rt S σ x m0

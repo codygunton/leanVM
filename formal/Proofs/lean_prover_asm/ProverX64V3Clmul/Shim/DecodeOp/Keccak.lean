@@ -188,7 +188,7 @@ theorem pByte_ok {x : BitVec 64} (h : flagsOkBV x = true) :
   simp only [flagsOkBV, Bool.and_eq_true] at h
   exact h.1.1.1.2
 
-theorem bitReg_low [Kraken.Labels] (env : Env) {i : Nat} (hi : i < 8) :
+theorem bitReg_low [Host] (env : Env) {i : Nat} (hi : i < 8) :
     ((bitReg i).eval env).setWidth 8 = bitByte (env.vars 21) i := by
   simp only [bitReg, Sym.eval, UnOp.apply, BinOp.apply, low, ext, shiftCount, shiftMask, Width.bits]
   generalize env.vars 21 = x
@@ -207,7 +207,7 @@ def placeV (a b : BitVec 64) : BitVec 64 :=
           (BinOp.apply .shr .W32 (UnOp.apply .trunc .W32 b) (BitVec.ofNat 64 25))))
   else BitVec.ofNat 64 0
 
-theorem placeSym_eval [Kraken.Labels] (env : Env) :
+theorem placeSym_eval [Host] (env : Env) :
     placeSym.eval env = placeV (env.vars 22) (env.vars 23) := by
   unfold placeSym placeV
   rfl
@@ -219,7 +219,7 @@ theorem placeV_low (a b : BitVec 64) :
   simp [BitVec.setWidth_setWidth_of_le]
 
 /-- RCX at `kMid`: the flag word's bits `0` to `4` and the placed write's bit. -/
-theorem rcx_eval [Kraken.Labels] (env : Env) :
+theorem rcx_eval [Host] (env : Env) :
     rcxSym.eval env = ((env.vars 21).setWidth 5).setWidth 64 ||| placeSym.eval env := by
   simp only [rcxSym, bitReg, Sym.eval, UnOp.apply, BinOp.apply, low, ext, shiftCount, shiftMask,
     Width.bits, BitVec.setWidth_eq]
@@ -282,7 +282,7 @@ def vModes : Sym :=
     (.bin .shl .W32 (.un (.zext .W8) .W32 (.var 22)) (.lit 16)) (.un (.zext .W8) .W32 (.var 26)))
     (.bin .shl .W32 (.un (.zext .W8) .W32 (.var 27)) (.lit 8))) (.var 23)
 
-theorem odd_byte [Kraken.Labels] (env : Env) :
+theorem odd_byte [Host] (env : Env) :
     ((vOdd.eval env) >>> (8 * 0)).setWidth 8 = bitByte (env.vars 21) 0 := by
   simp only [vOdd, Sym.eval, UnOp.apply, BinOp.apply, low, ext, Width.bits, Nat.mul_zero,
     BitVec.ushiftRight_zero]
@@ -293,7 +293,7 @@ theorem odd_byte [Kraken.Labels] (env : Env) :
     rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
   cases h : x.getLsbD 0 <;> simp_all
 
-theorem outVal_bytes [Kraken.Labels] (env : Env)
+theorem outVal_bytes [Host] (env : Env)
     (h24 : (env.vars 24).setWidth 8 = bitByte (env.vars 21) 1)
     (h25 : (env.vars 25).setWidth 8 = bitByte (env.vars 21) 2) :
     ((vOutVal.eval env) >>> (8 * 0)).setWidth 8 = bitByte (env.vars 21) 1 ∧
@@ -328,7 +328,7 @@ theorem r9_low : ∀ (p a : BitVec 8) (b : BitVec 32), R136 p a b = true →
   all_goals decide
 
 /-- `vModes`' bytes, R9's bits below `16` clear. -/
-theorem modes_eval [Kraken.Labels] (env : Env)
+theorem modes_eval [Host] (env : Env)
     (hb : ∀ j (hj : j < 16), (env.vars 23)[j]'(by omega) = false) :
     ((vModes.eval env) >>> (8 * 0)).setWidth 8 = (env.vars 26).setWidth 8 ∧
       ((vModes.eval env) >>> (8 * 1)).setWidth 8 = (env.vars 27).setWidth 8 ∧
@@ -341,7 +341,7 @@ theorem modes_eval [Kraken.Labels] (env : Env)
   rcases (show j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 ∨ j = 7 by omega) with
     rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [hb]
 
-theorem modes_bytes [Kraken.Labels] (env : Env)
+theorem modes_bytes [Host] (env : Env)
     (hr : Regs136 (env.vars 21) (env.vars 22) (env.vars 23) = true)
     (h26 : (env.vars 26).setWidth 8 = bitByte (env.vars 21) 3)
     (h27 : (env.vars 27).setWidth 8 = bitByte (env.vars 21) 4) :

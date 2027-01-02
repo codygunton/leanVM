@@ -56,7 +56,7 @@ def codewordParts (s t : Stop) (p : BitVec 64) : List (String × Bool) :=
         (List.range 8).all fun b ↦ (f (i + b)).toNat == v / 256 ^ b % 256) (2 ^ N))]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The blocks of the `ProverData` at `p`, with their capacities. -/
 def dataR (t : Stop) (p : BitVec 64) : List Blk :=
@@ -83,7 +83,7 @@ end
 def onQuiet (p : Premise) : Premise := { p with check := fun c ↦ p.check { c with stop := fun id ↦ (c.stop id).map Stop.quiet } }
 
 /-- The premise of two states, with the root and the tree's nodes where the rows are few. -/
-def endP (e x key : String) (f : ∀ [Kraken.Labels], Rec → Stop → Stop → List (String × Bool)) : Premise :=
+def endP (e x key : String) (f : ∀ [Host], Rec → Stop → Stop → List (String × Bool)) : Premise :=
   { name := key, stops := [e, x], proved := false, check := fun c ↦ c.at e fun s0 ↦ c.at x fun t0 ↦ c.onHost fun h ↦ letI : Host := h
       let s := s0.quiet; t0.quiet.offRseq s fun t ↦
       let g := s!"log_n = {logN s}, ρ = {rho s}, {lanes s} lanes, 2^{rowsLog s} rows; σ, lines: Stop.σP of each stop, the other threads' stacks the runtime's; {t.poolText c.rcd}"

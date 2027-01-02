@@ -67,11 +67,11 @@ theorem BrJob.pool (J : BrJob X c x kb ka kf kr N0) {st : MachineState} (R : Arm
     unfold drainFrame
     omega
   exact pool_end (S := S) R hk hX hp hi hO hr hT hSd (by omega) hpc hd
-    (claimStop_ok (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls_exits (kf := kf))) (Rs := fun _ => x.R) (W := x.W) (Q := x.Q)
-    (n := ProverX64V3Clmul.Ntt.BuiltRows.segs) (B := fun D => ProverX64V3Clmul.Ntt.BuiltRows.BrBd kb ka kf D x)
-    J.writes (fun _ _ _ hq => hq.1) J.all all_stable (fun hS0 o m E slot hsl stk mem D hD EA hBF P =>
-      ProverX64V3Clmul.Ntt.BuiltRows.localJob (E.brAt hS0 hX hp hSd J hO hr (fun q hq => R.reads hX hp hq) hrt hN0 hsl
-        hD EA hBF P)) join
+    (claimStop_ok (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls_exits (kf := kf))) ProverX64V3Clmul.Runtime.ReservePcsSeg.growCause (Rs := fun _ => x.R) (W := x.W) (Q := x.Q)
+    (n := ProverX64V3Clmul.Ntt.BuiltRows.segs) (B := fun short D => @ProverX64V3Clmul.Ntt.BuiltRows.BrBd (Host.because short) kb ka kf D x)
+    J.writes (fun _ _ _ hq => hq.1) J.all all_stable (fun hS0 o m E slot hsl short stk mem D hD EA hBF P =>
+      @ProverX64V3Clmul.Ntt.BuiltRows.localJob (Host.because short) _ _ _ _ _ _ _ ((E.brAt hS0 hX hp hSd J hO hr (fun q hq => R.reads hX hp hq) hrt hN0 hsl
+        hD (fun _ => .inr) EA hBF P).because short (by rw [hD]; exact fun _ => .inl))) join
 
 /-- **`built_rows`' job in this thread**, from the closure's entry `s`, `d1` the state before the inline path. -/
 theorem BrJob.inline (J : BrJob X c x kb ka kf kr N0) {d1 : MachineData} {s : MachineState}

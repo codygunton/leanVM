@@ -117,7 +117,7 @@ theorem finished_row {N start deep n e blk r l : Nat} {lane : Nat → Array K} {
 /-! ## The job -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- Part `p` as a task's part. -/
 def deepPart (m0 : MachineData) (N deep n : Nat) (ps : List Nat) (out pl : BitVec 64) (p : Nat × Nat) : Part where
@@ -191,7 +191,7 @@ theorem deep_pos (hW : Before rt S σ0 N start deep n lane ps xs w m0) (hr : Run
     exact Nat.div_add_mod _ _
 
 omit [Host] in
-theorem deepJob_part [Kraken.Labels] {i : Nat} (hi : i < parts.length) :
+theorem deepJob_part [Host] {i : Nat} (hi : i < parts.length) :
     (deepJob m0 N deep n ps xs w ev tb out pl pt parts).part i = deepPart m0 N deep n ps out pl parts[i] := by
   show deepPart m0 N deep n ps out pl (parts.getD i (0, 0)) = _
   rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]

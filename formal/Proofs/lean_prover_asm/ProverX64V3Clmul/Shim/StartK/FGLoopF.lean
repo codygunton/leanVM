@@ -31,14 +31,14 @@ open ProverX64V3Clmul.Prove.LeanvmProverPinStart (code)
 @[expose] public section
 
 /-- A ghost a call leaves as it was: not a result, its substitution's value the ghost's. -/
-theorem gC_keep [Kraken.Labels] {σs : List (Nat × Sym)} {res : List (Reg64 × Nat)}
+theorem gC_keep [Host] {σs : List (Nat × Sym)} {res : List (Reg64 × Nat)}
     {resM : List (Nat × Nat × Nat)} {env : Env} {d : MachineData} {j : Nat}
     (h1 : res.find? (fun q ↦ q.2 == j) = none) (h2 : resM.find? (fun q ↦ q.2.2 == j) = none)
     (h3 : (sv σs j).eval env = env.vars j) : gC σs res resM env d j = env.vars j := by
   rw [gC_sv h1 h2, h3]
 
 /-- An edge's ghost its substitution leaves as it was. -/
-theorem gOf_keep [Kraken.Labels] {σs : List (Nat × Sym)} {env : Env} {j : Nat}
+theorem gOf_keep [Host] {σs : List (Nat × Sym)} {env : Env} {j : Nat}
     (h : (sv σs j).eval env = env.vars j) : gOf σs env j = env.vars j := h
 
 section

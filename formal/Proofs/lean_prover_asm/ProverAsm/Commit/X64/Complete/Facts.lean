@@ -101,7 +101,7 @@ end Call
 /-- **The precondition but the arguments**: `CompletePre` without the registers' arguments and their facts,
 with the stack the frame and `hash_many_from_state_uninit` need. What `complete`'s loop needs from its
 entry state, at any group it climbs from. -/
-structure PreC [Kraken.Labels] (c : Call) : Prop where
+structure PreC [Host] (c : Call) : Prop where
   stackOk : StackOk c.m0 c.S
   /-- The calling rule, with the runtime's fixed bytes in place and none on the stack or in the builder's buffers. -/
   data : DataRule c.rt (fun a ↦ scratchRet c.m0 c.S a ∨ c.X a) c.m0
@@ -117,7 +117,7 @@ structure PreC [Kraken.Labels] (c : Call) : Prop where
 
 /-- **The precondition**: `CompletePre` (`Pre.of`), with the stack the frame and
 `hash_many_from_state_uninit` need. -/
-structure Pre [Kraken.Labels] (c : Call) : Prop extends PreC c where
+structure Pre [Host] (c : Call) : Prop extends PreC c where
   rsi : (reg c.m0 .rsi).toNat = c.level
   rdx : (reg c.m0 .rdx).toNat = c.first
   rcx : (reg c.m0 .rcx).toNat = c.n
@@ -128,14 +128,14 @@ structure Pre [Kraken.Labels] (c : Call) : Prop extends PreC c where
   fits : CompleteOk keccakF1600 64 c.st c.level c.first c.n
   pin0 : c.pin c.st
 
-theorem Pre.of [Kraken.Labels] {c : Call} (h : CompletePre c.rt c.S 4 c.st c.np c.up c.ups c.fp c.level c.first c.n c.m0)
+theorem Pre.of [Host] {c : Call} (h : CompletePre c.rt c.S 4 c.st c.np c.up c.ups c.fp c.level c.first c.n c.m0)
     (hs : fsz + hashManyStack c.S0 ≤ c.S) (hpin : c.pin c.st) : Pre c :=
   let ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18⟩ := h
   ⟨⟨h1, h2, h3, h4, h5, h6, h7, h16, h17, h18, hs⟩, h8, h9, h10, h11, h12, h13, h14, h15, hpin⟩
 
 namespace PreC
 
-variable [Kraken.Labels] {c : Call} (h : PreC c)
+variable [Host] {c : Call} (h : PreC c)
 include h
 
 /-- The calling rule at the entry. -/

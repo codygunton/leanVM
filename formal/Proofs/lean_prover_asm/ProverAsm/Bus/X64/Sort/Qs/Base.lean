@@ -37,7 +37,7 @@ section
 variable {α : Type} (At : DataMem → BitVec 64 → α → Prop) (sz F : Nat) (Le : α → α → Prop)
 
 /-- The precondition: `QuicksortPre`, the slice's bytes data memory. -/
-def Pre [Kraken.Labels] (rt : Runtime) (S L : Nat) (σ : RtState) (xs : List α) (m0 : MachineData) : Prop :=
+def Pre [Host] (rt : Runtime) (S L : Nat) (σ : RtState) (xs : List α) (m0 : MachineData) : Prop :=
   QuicksortPre rt S σ At sz Le L xs m0 ∧ Mapped m0.dmem (reg m0 .rdi) (sz * xs.length)
 
 /-- The function's outer memory: the runtime's, the stack below the frame, the slice. -/
@@ -55,7 +55,7 @@ def Sl (xs : List α) (m0 : MachineData) (a : BitVec 64) : Prop := InRange (reg 
 
 /-- The runtime now, at `σc`, and memory since the entry: `RtPost` but for the registers, the slice the bytes given,
 which the runtime owns none of. -/
-def RtNow [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List α) (m0 : MachineData) (σc : RtState)
+def RtNow [Host] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List α) (m0 : MachineData) (σc : RtState)
     (d : MachineData) : Prop :=
   rt.Inv σc d.dmem ∧ LiveApart σc d.dmem ∧
     SameOutside m0.dmem d.dmem
@@ -81,7 +81,7 @@ def Lim (B : Nat) (g : Nat → BitVec 64) : Prop := (g 22).toNat < 2 ^ 32 ∧ (g
 /-- The limit after its decrement: at most `L - 1`, `L` not `0`. -/
 def Lim1 (L : Nat) (g : Nat → BitVec 64) : Prop := 0 < L ∧ Lim (L - 1) g
 
-variable [Kraken.Labels] (rt : Runtime) (S L : Nat) (σ : RtState) (xs : List α) (m0 : MachineData)
+variable [Host] (rt : Runtime) (S L : Nat) (σ : RtState) (xs : List α) (m0 : MachineData)
 
 /-- At the loop's head: the loop's state, the runtime now, the direction flag clear, at least `33` elements. -/
 def PLp (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -125,18 +125,49 @@ end
 def InSl {α : Type} (sz : Nat) (xs : List α) (m0 : MachineData) (b : BitVec 64) (n : Nat) : Prop :=
   ∃ o, o + n ≤ sz * xs.length ∧ b = reg m0 .rdi + BitVec.ofNat 64 o
 
+/-- The stack below the frame: the `S - F` bytes below the frame's `F`, the entry's RSP less `S` up. -/
+def Stk (F S : Nat) (m0 : MachineData) (a : BitVec 64) : Prop := InRange (rspOf m0 - BitVec.ofNat 64 S) (S - F) a
+
+/-- `n` bytes at `b` in the stack below the frame. -/
+def InStk (F S : Nat) (m0 : MachineData) (b : BitVec 64) (n : Nat) : Prop :=
+  ∃ o, o + n ≤ S - F ∧ b = rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 o
+
 /-- A leaf's writes: the frame's `F` bytes, or bytes of a region inside the slice. -/
-def LimOk [Kraken.Labels] {α : Type} (sz F : Nat) (xs : List α) (m0 : MachineData) (A : Cut2)
+def LimOk [Host] {α : Type} (sz F : Nat) (xs : List α) (m0 : MachineData) (A : Cut2)
     (g : Nat → BitVec 64) (lim : List (Nat × Nat × Nat)) : Prop :=
   ∀ q ∈ lim, (q.1 = 0 ∧ q.2.2 ≤ F) ∨ ∃ b n, (A.regions g)[q.1]? = some (b, n) ∧ q.2.2 ≤ n ∧ InSl sz xs m0 b n
 
+/-- A leaf's writes, the stack below the frame too: the frame's `F` bytes, or bytes of a region inside the slice or
+the stack below the frame. -/
+def LimOkS [Kraken.Labels] {α : Type} (sz F S : Nat) (xs : List α) (m0 : MachineData) (A : Cut2)
+    (g : Nat → BitVec 64) (lim : List (Nat × Nat × Nat)) : Prop :=
+  ∀ q ∈ lim, (q.1 = 0 ∧ q.2.2 ≤ F) ∨
+    ∃ b n, (A.regions g)[q.1]? = some (b, n) ∧ q.2.2 ≤ n ∧ (InSl sz xs m0 b n ∨ InStk F S m0 b n)
+
+theorem LimOk.s [Host] {α : Type} {sz F : Nat} {xs : List α} {m0 : MachineData} {A : Cut2}
+    {g : Nat → BitVec 64} {lim : List (Nat × Nat × Nat)} (h : LimOk sz F xs m0 A g lim) (S : Nat) :
+    LimOkS sz F S xs m0 A g lim :=
+  fun q hq => (h q hq).imp id fun ⟨b, n, h1, h2, h3⟩ => ⟨b, n, h1, h2, .inl h3⟩
+
 /-- A cut's region beyond the frame: a part of the slice when born, else outside the outer memory and the stack,
 data memory at the entry. -/
-def RegOk [Kraken.Labels] {α : Type} (sz F S : Nat) (σ : RtState) (xs : List α) (m0 : MachineData) (B : Cut2)
+def RegOk [Host] {α : Type} (sz F S : Nat) (σ : RtState) (xs : List α) (m0 : MachineData) (B : Cut2)
     (r : Nat) (b : BitVec 64) (n : Nat) : Prop :=
   0 < n ∧ NoWrap b n ∧ (r ∈ B.born → InSl sz xs m0 b n) ∧
     (r ∉ B.born → ∀ i < n, ¬Out sz F S σ xs m0 (b + BitVec.ofNat 64 i) ∧
       (m0.dmem.get? (b + BitVec.ofNat 64 i)).isSome ∧ ¬scratchRet m0 S (b + BitVec.ofNat 64 i))
+
+/-- `RegOk`, a born region a part of the slice or of the stack below the frame. -/
+def RegOkS [Kraken.Labels] {α : Type} (sz F S : Nat) (σ : RtState) (xs : List α) (m0 : MachineData) (B : Cut2)
+    (r : Nat) (b : BitVec 64) (n : Nat) : Prop :=
+  0 < n ∧ NoWrap b n ∧ (r ∈ B.born → InSl sz xs m0 b n ∨ InStk F S m0 b n) ∧
+    (r ∉ B.born → ∀ i < n, ¬Out sz F S σ xs m0 (b + BitVec.ofNat 64 i) ∧
+      (m0.dmem.get? (b + BitVec.ofNat 64 i)).isSome ∧ ¬scratchRet m0 S (b + BitVec.ofNat 64 i))
+
+theorem RegOk.s [Host] {α : Type} {sz F S : Nat} {σ : RtState} {xs : List α} {m0 : MachineData}
+    {B : Cut2} {r : Nat} {b : BitVec 64} {n : Nat} (h : RegOk sz F S σ xs m0 B r b n) :
+    RegOkS sz F S σ xs m0 B r b n :=
+  ⟨h.1, h.2.1, fun hb => .inl (h.2.2.1 hb), h.2.2.2⟩
 
 /-- A cut of the function. -/
 abbrev AtQ [Host] {α : Type} (sz F k S : Nat) (σ : RtState) (xs : List α) (m0 : MachineData) (c : Cut2)
@@ -161,24 +192,24 @@ theorem AtQ.withP [Host] {α : Type} {sz F k S : Nat} {σ : RtState} {xs : List 
   ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, hP⟩
 
 /-- The pivot's facts weakened. -/
-theorem Piv.mono [Kraken.Labels] {α : Type} {At : DataMem → BitVec 64 → α → Prop} {sz : Nat} {Le : α → α → Prop}
+theorem Piv.mono [Host] {α : Type} {At : DataMem → BitVec 64 → α → Prop} {sz : Nat} {Le : α → α → Prop}
     {rt : Runtime} {S L : Nat} {σ : RtState} {xs : List α} {m0 : MachineData}
     {Q Q' : List α → List α → Nat → Prop} (hQ : ∀ pre cur i, Q pre cur i → Q' pre cur i) {g : Nat → BitVec 64}
     {d : MachineData} (h : Piv At sz Le rt S L σ xs m0 Q g d) : Piv At sz Le rt S L σ xs m0 Q' g d := by
   obtain ⟨h1, h2, h3, σc, pre, cur, i, h4, h5, h6, h7, h8⟩ := h
   exact ⟨h1, h2, h3, σc, pre, cur, i, h4, h5, h6, h7, hQ _ _ _ h8⟩
 
-theorem ww_of_edgeOk2 [Kraken.Labels] {σ' : List (Nat × Sym)} {A B : Cut2} {p : Nat} {Sy : SState}
+theorem ww_of_edgeOk2 [Host] {σ' : List (Nat × Sym)} {A B : Cut2} {p : Nat} {Sy : SState}
     {lim : List (Nat × Nat × Nat)} (h : edgeOk2 σ' A B p Sy lim = true) : writesWithin Sy lim = true := by
   simp only [edgeOk2, Bool.and_eq_true] at h
   exact h.1.1.2
 
-theorem ww_of_tailOk [Kraken.Labels] {F : Nat} {A : Cut} {Sy : SState} {lim : List (Nat × Nat × Nat)}
+theorem ww_of_tailOk [Host] {F : Nat} {A : Cut} {Sy : SState} {lim : List (Nat × Nat × Nat)}
     (h : ProverAsm.Commit.X64.Finish.tailOk F A Sy lim = true) : writesWithin Sy lim = true := by
   simp only [ProverAsm.Commit.X64.Finish.tailOk, Bool.and_eq_true] at h
   exact h.1.2
 
-theorem ww_of_callOk2 [Kraken.Labels] {σ' : List (Nat × Sym)} {A B : Cut2} {p : Nat} {Sy : SState}
+theorem ww_of_callOk2 [Host] {σ' : List (Nat × Sym)} {A B : Cut2} {p : Nat} {Sy : SState}
     {res : List (Reg64 × Nat)} {resM lim clim cp : List (Nat × Nat × Nat)}
     (h : callOk2 σ' res resM A B p Sy lim clim cp = true) : writesWithin Sy lim = true := by
   simp only [callOk2, Bool.and_eq_true] at h

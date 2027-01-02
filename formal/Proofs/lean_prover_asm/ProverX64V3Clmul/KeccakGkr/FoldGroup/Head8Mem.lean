@@ -20,12 +20,12 @@ open ProverAsm.Statement.Commit (KsAt UsizeAt off)
 public section
 
 /-- The 8 bytes at an environment's region `r`, offset `o`, holding the word `x`: its load is `x`. -/
-theorem load_of_wordAt [Kraken.Labels] {env : Env} {r o : Nat} {x : BitVec 64}
+theorem load_of_wordAt [Host] {env : Env} {r o : Nat} {x : BitVec 64}
     (h : WordAt env.mem0 (env.base r + BitVec.ofNat 64 o) 8 x.toNat) : env.load r o 8 = x := by
   rw [ProverX64V3Clmul.Pool.load_eq_wordOf, h.2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 /-- **`fold_group`'s two asserts hold**: the `BitFold`'s words are `N` and `24 N`. -/
-theorem foldAsserts [Kraken.Labels] {env : Env} {r N : Nat} {d : DataMem} {f nib : BitVec 64} {ws : List E} (hb : env.base r = f + 32#64)
+theorem foldAsserts [Host] {env : Env} {r N : Nat} {d : DataMem} {f nib : BitVec 64} {ws : List E} (hb : env.base r = f + 32#64)
     (hag : ∀ i < 24, env.mem0.get? (f + 32#64 + BitVec.ofNat 64 i) = d.get? (f + 32#64 + BitVec.ofNat 64 i)) (h : FoldBitFoldAt d N f nib ws) :
     (SBool.cmp .eq .W64 (.load r 16 8) (.lit N)).not.eval env = false ∧
       (SBool.cmp .eq .W64 (.load r 8 8) (.lit (24 * N))).not.eval env = false := by
@@ -44,7 +44,7 @@ theorem foldAsserts [Kraken.Labels] {env : Env} {r N : Nat} {d : DataMem} {f nib
   simp only [SBool.eval, CmpOp.apply, Sym.eval, hw 16 _ (by decide) h48, hw 8 _ (by decide) h40, beq_self_eq_true, Bool.not_true, and_self]
 
 /-- The bytes of a word at an environment's region `r`, offset `o`. -/
-theorem get?_of_wordAt [Kraken.Labels] {env : Env} {r o : Nat} {x : BitVec 64}
+theorem get?_of_wordAt [Host] {env : Env} {r o : Nat} {x : BitVec 64}
     (h : WordAt env.mem0 (env.base r + BitVec.ofNat 64 o) 8 x.toNat) {t : Nat} (ht : t < 8) :
     env.mem0.get? (env.base r + BitVec.ofNat 64 (o + t)) = some (byteOf x t) := by
   rw [← load_of_wordAt h, byteOf_load ht (le_refl 8)]
@@ -62,13 +62,13 @@ theorem toNat_byteOf (x : BitVec 64) (t : Nat) : (byteOf x t).toNat = byteN x.to
   simp [byteOf, byteN, UInt8.toNat_ofNat']
 
 /-- A register at a pointer of region `0`. -/
-theorem reg_ptr0 [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem reg_ptr0 [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {r : Reg64} {o : Int} (h : S.reg r = some (.ptr 0 o)) :
     reg m r = env.base 0 + BitVec.ofInt 64 o :=
   hm.regs r _ h
 
 /-- A register at a constant. -/
-theorem reg_lit [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem reg_lit [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {r : Reg64} {c : Nat} (h : S.reg r = some (.lit c)) : reg m r = BitVec.ofNat 64 c :=
   hm.regs r _ h
 

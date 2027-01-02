@@ -18,7 +18,7 @@ open ProverAsm.Model.KeccakGkr.Witness (sliceIn)
 
 public section
 
-variable [Kraken.Labels] {m0 : MachineData}
+variable [Host] {m0 : MachineData}
 
 /-- **The state at the end** is `sliceIn` of the committed inputs. -/
 theorem sBufIs_of_done (hp : SPre m0) {d : MachineData} (hB : SBase m0 d) (hD : SDone m0 200 d) :

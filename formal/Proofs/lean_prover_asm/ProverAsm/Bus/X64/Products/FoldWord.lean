@@ -115,7 +115,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- The leaves' XOR. -/
 def xsum (env : Env) (l : List Sym) : BitVec 64 := l.foldr (fun s acc => s.eval env ^^^ acc) 0#64
@@ -127,7 +127,7 @@ theorem xsum_append (l l' : List Sym) : xsum env (l ++ l') = xsum env l ^^^ xsum
     simp only [List.cons_append, xsum, List.foldr_cons] at ih ⊢
     rw [ih, BitVec.xor_assoc]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem lwk_add {m : Nat} (hm : m < 3) (x y : LeanVM.Parameters.E) : lwk m (x + y) = lwk m x ^^^ lwk m y := by
   match m, hm with
   | 0, _ => exact ProverAsm.Field.Lanes.k_add _ _
@@ -143,7 +143,7 @@ theorem ops_xsum : (s : Sym) → xsum env (ops s) = s.eval env
   | .lit _ | .reg _ | .var _ | .ptr _ _ | .label _ | .load _ _ _ | .loadx _ _ _ _ | .retAddr
   | .vreg _ _ | .un _ _ _ | .tern _ _ _ _ _ | .ite _ _ _ => by simp [ops, xsum]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem split32_val (r : BitVec 64) :
     BinOp.apply .or .W64 (UnOp.apply .trunc .W32 r) (BinOp.apply .shl .W64 (BinOp.apply .shr .W64 r
       (BitVec.ofNat 64 32)) (BitVec.ofNat 64 32)) = r := by

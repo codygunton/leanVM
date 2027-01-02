@@ -33,7 +33,7 @@ abbrev HG (S : Nat) (σ : RtState) (m0 : MachineData) (hc : IndexHdr) (t : Index
 abbrev nblk (g : Nat → BitVec 64) (t : Index) : Region := (g 29, 32 * t.slots.size)
 
 /-- **Zeroing the new slots**, `j` done. -/
-structure ZI [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
+structure ZI [Host] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) (j : Nat) : Prop where
   n : g 21 = BitVec.ofNat 64 t.slots.size
   n58 : t.slots.size < 2 ^ 58
@@ -43,14 +43,14 @@ structure ZI [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (hc : Index
   zero : ∀ i < j, SlotAt d.dmem (g 29 + BitVec.ofNat 64 (16 * i)) (0, 0)
 
 /-- At `40`: `j` done, the window at slot `j`, `v38` slots left to the unrolled loop. -/
-def P13 [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
+def P13 [Host] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ j, ZI rt S σ hc t m0 g d j ∧ g 30 = g 29 + BitVec.ofNat 64 (16 * j) ∧
     (g 38).toNat % 8 = 0 ∧ 8 ≤ (g 38).toNat ∧
     j + (g 38).toNat + (2 * t.slots.size - 1) % 8 + 1 = 2 * t.slots.size
 
 /-- At `61`: `j` done, the window at slot `j`, `v40` slots left before the last. -/
-def P14 [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
+def P14 [Host] (rt : Runtime) (S : Nat) (σ : RtState) (hc : IndexHdr) (t : Index)
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ j, ZI rt S σ hc t m0 g d j ∧ g 31 = g 29 + BitVec.ofNat 64 (16 * j) ∧
     1 ≤ (g 40).toNat ∧ j + (g 40).toNat + 1 = 2 * t.slots.size
@@ -295,7 +295,7 @@ theorem edgeM (hC : C.OkW) (hac : InsIn C S m0) (hp : Placed code k) {g : Nat �
     Eventually C.tr (fun st' ↦ AllocAbort st' ∨
       (∃ g', AtI k S σ m0 (hc.blocks t.slots.size) l13C (P13 C.rt S σ hc t m0) g' st') ∨
       ∃ g', AtI k S σ m0 (hc.blocks t.slots.size) l14C (P14 C.rt S σ hc t m0) g' st') st := by
-  obtain ⟨hpre, h21, h58, hdf, hz⟩ := hA.p
+  obtain ⟨hpre, h21, h58, hdf, hnull, hz⟩ := hA.p
   have hB := base5_ghosts hA rfl rfl
   have hv : (mC.envAt k g st.data).vars 21 = BitVec.ofNat 64 t.slots.size := h21
   have hnone : ∀ b n, (mC.envAt k g st.data).regions[5]? = some (b, n) →
@@ -313,9 +313,13 @@ theorem edgeM (hC : C.OkW) (hac : InsIn C S m0) (hp : Placed code k) {g : Nat �
     exact zi_step hA z0 rfl hnone hm hw (by decide) (by decide) hz0 (Nat.le_refl _)
       (fun h ↦ absurd h (Nat.lt_irrefl 0)) rfl e21 e29
   refine At2.walkE hC.toOk hp hA (cut_in (c := mC) hC hac hpre rfl (by decide) (by decide) hB (fun b n h ↦ by cases h)) wM ⟨trivial, trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hC hp hA rfl (fun i hi ↦ by rw [hB.f]; exact hac.frame hC hpre.1.1.1 hpre.1.1.2.1 (by omega))
-        hm wM_S0_rsp s177 hpc).monoR fun _ h ↦ .inl (.of_raw h.1 fun h0 ↦
-          let ⟨_, hv, hne⟩ := s177_rdi; hne ((h.2 _ hv).symm.trans h0)),
+    ⟨fun st' ⟨hm, hcs, hpc⟩ ↦ (stop_leaf hC hp hA rfl (fun i hi ↦ by rw [hB.f]; exact hac.frame hC hpre.1.1.1 hpre.1.1.2.1 (by omega))
+        hm wM_S0_rsp s177 hpc).monoR fun _ h ↦ .inl (.of_raw h.1 (fun h0 ↦
+          let ⟨_, hv, hne⟩ := s177_rdi; hne ((h.2 _ hv).symm.trans h0))
+          (hnull (by
+            have h := hcs.1
+            simp only [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.and_self, beq_iff_eq] at h
+            exact h))),
       fun st' ⟨hm, hcs, hpc⟩ ↦ ?_, fun st' ⟨hm, hcs, hpc⟩ ↦ ?_, trivial⟩
   all_goals
     have h29 : g 29 ≠ 0 := by

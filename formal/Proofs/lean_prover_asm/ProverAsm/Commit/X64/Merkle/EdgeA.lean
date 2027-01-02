@@ -41,7 +41,7 @@ theorem stateBytes_zero : stateBytes (zeroPrefix LeanVM.Semantics.keccakF1600 0)
   lanesBytes_zero
 
 variable [Host] {k : Nat} {R : Nat → Runtime} {F : Prop} {G : Label → MachineState → Prop} {S Srt lanes : Nat} {σ0 : RtState} {m0 : MachineData}
-  {nl rw dw lw : Nat}
+  {nl rw dw lw : Nat} [hFr : Fact (F → Host.refuses)]
 
 /-- The word counts at a cut. -/
 theorem words_of {rt : Runtime} (hpre : NewPre rt S σ0 nl rw dw lw m0) {c : Cut2} {P : (Nat → BitVec 64) →
@@ -95,7 +95,7 @@ theorem step1_call (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (
       exact h
     have hF : F := (hn0.resolve_right fun h => h.ne h25).2
     exact (fail_leaf_of hp wS299 wS_rdi.1 hA h0 (by decide) hm (by decide +kernel) (c := 1)
-      (by decide +kernel) (by decide) hpc).mono fun _ h => .inl ⟨h.atStop, .inl ⟨hF, h⟩⟩
+      (by decide +kernel) (by decide) (hFr.out hF) hpc).mono fun _ h => .inl ⟨h.atStop, .inl ⟨hF, h⟩⟩
   · rintro st' ⟨hm, hc, hpc⟩
     refine (stop_leaf hp hA hm (by decide +kernel) rfl hpc wS288 (by simp [stopEntries])).mono fun _ h =>
       .inl ⟨h, .inr fun ha => ?_⟩

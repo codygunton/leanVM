@@ -45,7 +45,7 @@ sym_walk wF := run code jumpTargets [980, 1064, 1061, 1229] 1053
 def cl : List Reg64 := [.rbx, .rdx, .r9, .r10, .r11, .r13, .r14]
 
 /-- The constants of the comparison of `16` bytes. -/
-def Consts [Kraken.Labels] (d : DataMem) : Prop :=
+def Consts [Host] (d : DataMem) : Prop :=
   Rd d (Kraken.label! ".LCPI584_10").toBitVec 16 ∧ Rd d (Kraken.label! ".LCPI584_11").toBitVec 16 ∧
     Rd d (Kraken.label! ".LCPI584_2").toBitVec 16
 
@@ -77,7 +77,7 @@ def Done [Host] (k b n p0 : Nat) (st : MachineState) : Prop :=
       (reg st.data .r9).toNat = i + 1 ∧ ∀ q : BitVec 64, q.toNat = b + i → st.data.dmem.get? q = some 45)
 
 /-- **What the search starts from**: the slice of `n` bytes at `b`, readable, and the constants. -/
-structure Ctx [Kraken.Labels] (b n : Nat) (m : MachineData) : Prop where
+structure Ctx [Host] (b n : Nat) (m : MachineData) : Prop where
   hb : (reg m .rcx).toNat = b
   hn : (reg m .r8).toNat = n
   rd : Rd m.dmem (reg m .rcx) n
@@ -91,12 +91,12 @@ end
 
 public section
 
-theorem Ctx.kp [Kraken.Labels] {b n : Nat} {m m' : MachineData} (h : Ctx b n m) (hk : Kp cl m m') : Ctx b n m' := by
+theorem Ctx.kp [Host] {b n : Nat} {m m' : MachineData} (h : Ctx b n m) (hk : Kp cl m m') : Ctx b n m' := by
   have h1 := hk.regs .rcx rfl
   have h2 := hk.regs .r8 rfl
   exact ⟨by rw [h1]; exact h.hb, by rw [h2]; exact h.hn, by rw [h1, hk.mem]; exact h.rd, by rw [hk.mem]; exact h.cs⟩
 
-theorem Ctx.lt [Kraken.Labels] {b n : Nat} {m : MachineData} (h : Ctx b n m) : n < 2 ^ 64 ∧ b + n ≤ 2 ^ 64 := by
+theorem Ctx.lt [Host] {b n : Nat} {m : MachineData} (h : Ctx b n m) : n < 2 ^ 64 ∧ b + n ≤ 2 ^ 64 := by
   have h1 := h.rd.2
   unfold NoWrap at h1
   rw [h.hb] at h1

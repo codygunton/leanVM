@@ -76,7 +76,7 @@ structure WakeCodeG (code : List Directive) (R : WakeRegs) where
   saved : ∀ r ∈ R.ctr :: R.loopRegs, calleeSaved r = true
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- What the loop through the GOT slot takes besides `WCtx`: the slot holds `syscall`'s address,
 does not wrap around, and is apart from the futex wake's stack and the started workers' parker

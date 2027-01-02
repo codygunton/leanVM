@@ -176,7 +176,7 @@ public section
 
 /-- A ghost-only value off `bad` has the same value in two environments that agree on the ghosts
 off `bad` and on the regions. -/
-theorem Sym.eval_ghostOff [Kraken.Labels] {bad : Nat → Bool} {env env' : Env}
+theorem Sym.eval_ghostOff [Host] {bad : Nat → Bool} {env env' : Env}
     (hv : ∀ i, bad i = false → env.vars i = env'.vars i) (hr : env.regions = env'.regions) :
     ∀ s : Sym, s.ghostOff bad = true → s.eval env = s.eval env'
   | .lit _, _ => rfl

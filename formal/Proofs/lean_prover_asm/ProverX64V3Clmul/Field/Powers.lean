@@ -30,21 +30,21 @@ set_option Elab.async false
 def NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ ↦ False
 
 /-- At the entry: the labels, the direction flag, memory as at the entry outside the frame. -/
-def PE [Kraken.Labels] (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def PE [Host] (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Labs g ∧ d.df = false ∧ SameOutside m0.dmem d.dmem (Frame m0)
 
 /-- Past the length check: the labels, the direction flag, `24 n` in range, and memory changed only
 in the frame. -/
-def PP [Kraken.Labels] (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def PP [Host] (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Labs g ∧ d.df = false ∧ nOf m0 < 384307168202282326 ∧ SameOutside m0.dmem d.dmem (Frame m0)
 
 /-- After `malloc`. -/
-def PM [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData)
+def PM [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Labs g ∧ Mal rt S σ m0 (g 21) d
 
 /-- Past `malloc`'s check. -/
-def PX [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData)
+def PX [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Labs g ∧ Mal rt S σ m0 (g 21) d ∧ g 21 ≠ 0
 
@@ -342,11 +342,14 @@ theorem edgeM (hpre : PowersPre rt S σ x m0) (hp : Placed code k) {g : Nat → 
     Eventually (step1 Host.exe) (fun st' ↦ AllocStop st' ∨
       ∃ g', At2 k m0 160 (Out S σ m0) NoH xC (PX rt S σ m0) g' st' (rtRel σ.own)) st := by
   obtain ⟨hlab, hmal⟩ := hA.p
+  have href : g 21 = 0 → Host.refuses := fun h0 ↦ by
+    obtain ⟨-, -, _, _, _, -, -, -, -, ha, -⟩ := hmal
+    exact (ha.2.1.resolve_right fun hx ↦ hx.1 h0).2.2
   have hvars : (mC.envAt k g st.data).vars = g := rfl
   refine At2.walk hp hA wM ⟨rfl, trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ (.inl (.inr ⟨hpc.1, by
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inl ⟨.inr ⟨hpc.1, by
         rw [show reg st'.data .rdi = 8 from hm.regs .rdi (.lit 8) rdi_wM]
-        decide⟩)),
+        decide⟩, href ((by simpa [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply] using hc.1 : (mC.envAt k g st.data).vars 21 = 0#64))⟩),
       fun st' ⟨_, hc, _⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · exfalso
     have hc1 : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 3) (.var 3)) (.lit 0)).eval
@@ -654,7 +657,7 @@ the runtime's. -/
 theorem powers_spec (hp : Placed code k) (hmal : MallocSpec rt S) (σ : RtState) (x : F192) :
     Shim.SpecOrAlloc (Kraken.Labels.label! FieldPowers.entryLabel) (PowersPre rt S σ x)
       (PowersPost rt S σ x) := fun m0 hpre ↦
-  (powers_run hp hmal σ x m0 hpre).mono fun _ h ↦ h.imp_right fun h ↦ h.elim
+  (powers_run hp hmal σ x m0 hpre).mono fun _ h ↦ h.imp_right fun h ↦ h.1.elim
     (fun h ↦ ⟨_, by simp [ProverAsm.Statement.allocFailureEntries, handleAllocErrorLabel], h⟩)
     fun h ↦ ⟨_, by simp [ProverAsm.Statement.allocFailureEntries, rawVecHandleErrorLabel], h.1⟩
 

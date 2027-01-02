@@ -95,7 +95,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call} {lines : Nat → BitVec 64 × Nat} {bl : List Region}
+variable [Host] {c : Call} {lines : Nat → BitVec 64 × Nat} {bl : List Region}
   {sp : Sponge} {σc : RtState} {d d' : MachineData}
 
 /-- A byte the proof's new block may come from: the runtime's or unmapped at `d`, or the proof's
@@ -103,7 +103,7 @@ old block's. -/
 def Src (c : Call) (σc : RtState) (d : MachineData) (p : BitVec 64) : Prop :=
   σc.own p ∨ (d.dmem.get? p).isNone ∨ ProofB c p
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte the runtime gave, unmapped or an old line's at the entry is one the run may hand out. -/
 theorem prov_of_born {p : BitVec 64} (h : c.σ.own p ∨ Unm c.m0 p ∨ oldLine c p) : Prov c p := by
   rcases h with h | h | h

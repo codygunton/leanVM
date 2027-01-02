@@ -309,6 +309,10 @@ private theorem operation_acc [Kraken.Labels] [AddressSize] {w : Width}
     dsimp only [Operation.interp] at h ⊢
     refine operand_acc src p (fun v m₁ hz h1 => ?_) h
     exact set_acc dst v p (fun m₂ hz2 => hnext m₂ (hz2.trans hz)) h1
+  | movbe dst src =>
+    dsimp only [Operation.interp] at h ⊢
+    refine operand_acc src p (fun v m₁ hz h1 => ?_) h
+    exact set_acc dst _ p (fun m₂ hz2 => hnext m₂ (hz2.trans hz)) h1
   | movsx dst src =>
     dsimp only [Operation.interp] at h ⊢
     refine regOrMem_acc src p (fun v m₁ hz h1 => ?_) h
@@ -557,7 +561,7 @@ private theorem operation_acc [Kraken.Labels] [AddressSize] {w : Width}
     exact load_acc _ .W64 (fun _ _ hz h1 => hjmp _ _ hz h1) h
   | nop =>
     exact hnext _ (.of rfl) h
-  | pause | fence _ => exact hnext _ (.of rfl) h
+  | pause | fence _ | endbr64 => exact hnext _ (.of rfl) h
   | ud2 => simp only [Operation.interp, Kraken.Effects.AllAcc] at h
   | cbw =>
     dsimp only [Operation.interp] at h ⊢
@@ -685,7 +689,7 @@ private theorem interpLowBytes_accm [Kraken.Labels] [AddressSize] {w : AvxWidth}
   | mem a =>
     unfold AvxRegOrMem.interpLowBytes at h ⊢
     refine require_read_acc _ _ (fun h1 => ?_) h
-    cases hl : Mem.loadInt m.dmem ((a.interp m.regs p).zeroExtend 64) bytes with
+    cases hl : Mem.loadInt m.dmem (m.linear a p) bytes with
     | none => rw [hl] at h1; exact False.elim h1
     | some v => rw [hl] at h1; exact hret _ m hm h1
 

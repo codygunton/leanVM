@@ -38,7 +38,7 @@ def Source (σ : RtState) (m : MachineData) (Fd : HeapBlock → Prop) (p : BitVe
 
 /-- **The three objects of `prove_execution` are apart**: the run (RDX), the lanes' `Vec` (RCX) and the result (RDI),
 from each other, from the GOT slots and from the blocks `bs`, each of them listed once. -/
-structure ObjsApart [Kraken.Labels] (bs : List HeapBlock) (m : MachineData) : Prop where
+structure ObjsApart [Host] (bs : List HeapBlock) (m : MachineData) : Prop where
   pair : [((reg m .rdx, 296) : HeapBlock), (reg m .rcx, 24), (reg m .rdi, 296)].Pairwise
     fun o o' ↦ Apart o.1 o.2 o'.1 o'.2
   got : ∀ o ∈ [((reg m .rdx, 296) : HeapBlock), (reg m .rcx, 24), (reg m .rdi, 296)], GotApart o.1 o.2
@@ -47,7 +47,7 @@ structure ObjsApart [Kraken.Labels] (bs : List HeapBlock) (m : MachineData) : Pr
   nodup : bs.Nodup
 
 /-- `prove_execution`'s precondition: `ProveExecutionPre`, the objects apart. -/
-def ProveExecutionFreedPre [Kraken.Labels] {Trace Block : Type} (PR : ProgramRepr) (XR : ExecRepr Trace Block)
+def ProveExecutionFreedPre [Host] {Trace Block : Type} (PR : ProgramRepr) (XR : ExecRepr Trace Block)
     (rt : Runtime) (S : Nat) (σ : RtState) (x : Input) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock)
     (e : Execution (EntryTypes Trace Block)) (ks : Blocks) (ebl kbl : List HeapBlock) (ρ : Nat) (m : MachineData) :
     Prop :=
@@ -57,7 +57,7 @@ def ProveExecutionFreedPre [Kraken.Labels] {Trace Block : Type} (PR : ProgramRep
 lanes' freed, memory changed in the slot, the moved run and `Vec` and their blocks; every other live block that is not
 empty still live; the slot holds `proveExecBytes` (`ResultAt`), each of its blocks `rbl` one that the call was given and
 did not free, or new. With unconstrained reads, each block that the call was given is freed or the result's. -/
-def ProveExecutionFreedPost [Kraken.Labels] {Trace Block : Type} (C : Callees (EntryTypes Trace Block)) (rt : Runtime)
+def ProveExecutionFreedPost [Host] {Trace Block : Type} (C : Callees (EntryTypes Trace Block)) (rt : Runtime)
     (S : Nat) (σ : RtState) (x : Input) (program : ProverAsm.Model.Shim.Program)
     (e : Execution (EntryTypes Trace Block)) (ks : Blocks) (ebl kbl : List HeapBlock) (ρ : Nat) (m m' : MachineData) :
     Prop :=

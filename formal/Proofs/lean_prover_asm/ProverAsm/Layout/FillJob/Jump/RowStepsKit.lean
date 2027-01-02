@@ -63,7 +63,7 @@ variable [Host] {k : Nat} {J : Job}
 
 omit [Host] in
 /-- **The cell's address** in a page at a nonzero address. -/
-theorem eval_cellS [Kraken.Labels] {env : Env} {x : Sym} {page : BitVec 64} {c : Nat}
+theorem eval_cellS [Host] {env : Env} {x : Sym} {page : BitVec 64} {c : Nat}
     (hp : env.load 13 0 8 = page) (hp0 : page ≠ 0) (hx : x.eval env = BitVec.ofNat 64 c) :
     (cellS x).eval env = page + BitVec.ofNat 64 (32 * (c % 2 ^ 16)) := by
   have hsh : BinOp.apply .shl .W32 (UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 c)) (BitVec.ofNat 64 5) =

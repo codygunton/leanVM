@@ -30,7 +30,7 @@ open ProverX64V3Clmul.Hints (DlogTableAt GPowHdr TableMem)
 @[expose] public section
 
 /-- **`readyVocab`'s state, its parts named.** -/
-structure VocabSt [Kraken.Labels] (tb cell : BitVec 64) (off : Nat) (σs : RtState) (ms : MachineData) (σ : RtState) (d : DataMem) (M : BitVec 64 → Prop)
+structure VocabSt [Host] (tb cell : BitVec 64) (off : Nat) (σs : RtState) (ms : MachineData) (σ : RtState) (d : DataMem) (M : BitVec 64 → Prop)
     (t : Option GPowHdr) : Prop where
   ready : ReadyState σ tb cell off M d
   off : ∀ p, M p ∨ StatByte tb p → (d.get? p).isSome ∧ ¬ σ.own p ∧ GotApart p 1
@@ -41,10 +41,10 @@ structure VocabSt [Kraken.Labels] (tb cell : BitVec 64) (off : Nat) (σs : RtSta
   apart : ∀ p, M p ∨ StatByte tb p → ¬ TableMem t p
 
 /-- The shared memory of such a state. -/
-def vocabMem [Kraken.Labels] (tb : BitVec 64) (M : BitVec 64 → Prop) (t : Option GPowHdr) (p : BitVec 64) : Prop := (M p ∨ StatByte tb p) ∨ TableMem t p
+def vocabMem [Host] (tb : BitVec 64) (M : BitVec 64 → Prop) (t : Option GPowHdr) (p : BitVec 64) : Prop := (M p ∨ StatByte tb p) ∨ TableMem t p
 
 /-- **The pool's bytes**: its memory, the scratches, the threads' words and records. -/
-def PoolHeld [Kraken.Labels] (σ : RtState) (T : Nat) (p wp : BitVec 64) (sc : Scratches) (d : DataMem) (q : BitVec 64) : Prop :=
+def PoolHeld [Host] (σ : RtState) (T : Nat) (p wp : BitVec 64) (sc : Scratches) (d : DataMem) (q : BitVec 64) : Prop :=
   PoolMem p wp T d q ∨ InRegions (sc.regions T) q ∨ (∃ i < T, ThreadWord sc.tbs i q) ∨ 2 ≤ T ∧ LateOwn σ T sc.tbs q
 
 /-- A byte of a block of `σ'` that `σ` had not. -/
@@ -58,7 +58,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {tb cell : BitVec 64} {off : Nat} {σs σ : RtState} {ms : MachineData} {d : DataMem} {H : BitVec 64 → Prop}
+variable [Host] {tb cell : BitVec 64} {off : Nat} {σs σ : RtState} {ms : MachineData} {d : DataMem} {H : BitVec 64 → Prop}
 
 theorem vocab_iff : (readyVocab tb cell off σs ms).Sh.At σ d H ↔ ∃ M t, VocabSt tb cell off σs ms σ d M t ∧ ∀ p, H p ↔ vocabMem tb M t p := by
   constructor
@@ -73,7 +73,7 @@ end
 /-! ## The program's bytes -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ : RtState} {T : Nat} {p wp cell : BitVec 64} {sc : Scratches} {d : DataMem} {q : BitVec 64} {b : BitVec 64 × Nat}
+variable [Host] {rt : Runtime} {σ : RtState} {T : Nat} {p wp cell : BitVec 64} {sc : Scratches} {d : DataMem} {q : BitVec 64} {b : BitVec 64 × Nat}
 
 /-- A byte of a live block is the program's. -/
 theorem live_off (h : RtAt rt σ d) (hb : b ∈ σ.live) (hq : InRange b.1 b.2 q) : (d.get? q).isSome ∧ ¬ σ.own q ∧ GotApart q 1 := by
@@ -85,7 +85,7 @@ theorem live_off (h : RtAt rt σ d) (hb : b ∈ σ.live) (hq : InRange b.1 b.2 q
 /-- A block with its first byte. -/
 theorem live_self (h : RtAt rt σ d) (hb : b ∈ σ.live) : InRange b.1 b.2 b.1 := inRange_self (h.2.1.2.2 b hb).2.2.2.2.1
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A line with a byte is not empty. -/
 theorem line_ne {b : BitVec 64 × Nat} (h : InRange (lineBlock b).1 (lineBlock b).2 q) : 0 < b.2 :=
   Nat.pos_of_ne_zero fun h0 ↦ by simp [InRange, lineBlock, h0] at h
@@ -117,9 +117,9 @@ end
 /-! ## After a setup -/
 
 section
-variable [Kraken.Labels] {tb cell : BitVec 64} {off : Nat} {σs σ σ' : RtState} {ms m m' : MachineData} {M P W : BitVec 64 → Prop} {t : Option GPowHdr} {rt : Runtime}
+variable [Host] {tb cell : BitVec 64} {off : Nat} {σs σ σ' : RtState} {ms m m' : MachineData} {M P W : BitVec 64 → Prop} {t : Option GPowHdr} {rt : Runtime}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The same runtime's memory and blocks, with other names of the threads. -/
 private abbrev named (σ' σ : RtState) : RtState := { σ' with tls := σ.tls, thr := σ.thr }
 
@@ -199,7 +199,7 @@ end
 /-! ## After a dispatch -/
 
 section
-variable [Kraken.Labels] {tb cell : BitVec 64} {off T : Nat} {σs σ σ' : RtState} {ms m m' : MachineData} {M W : BitVec 64 → Prop} {t : Option GPowHdr} {rt : Runtime}
+variable [Host] {tb cell : BitVec 64} {off T : Nat} {σs σ σ' : RtState} {ms m m' : MachineData} {M W : BitVec 64 → Prop} {t : Option GPowHdr} {rt : Runtime}
   {p wp : BitVec 64} {sc : Scratches} {l' : Nat → BitVec 64 × Nat}
 
 /-- **The shared memory after a dispatch.** `hown`: the statics and the dispatcher's thread-locals are in no live block; `hW`: the dispatch writes none of the bytes that

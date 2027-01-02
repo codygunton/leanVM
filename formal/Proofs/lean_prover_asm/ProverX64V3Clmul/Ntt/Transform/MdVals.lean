@@ -55,7 +55,7 @@ theorem mask63 : ∀ m < 64, BinOp.apply .and .W32 (UnOp.apply .trunc .W32 (BitV
   decide +kernel
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-! ## The sink and the defer flag -/
 

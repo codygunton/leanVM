@@ -25,7 +25,7 @@ open ProverX64V3Clmul.Trace (eval_load add_ofNat_apply add_ofNat_zero add_ofInt_
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- What the lock leaves, from memory `d`: RSP `R`, the direction flag clear, RBP the pool, R13 the lock's flag `0`; memory changed only in the
 frame's word at `lo` (the lock's address, now there) and the pool, there only at the publication's offsets (`PubOff`) but `Pool::entry`'s,
@@ -89,7 +89,7 @@ theorem findWrite_none {r i : Nat} : ∀ {mem : List Write}, (∀ w ∈ mem, w.r
     · exact findWrite_none fun w' hw' ↦ h w' (.tail _ hw')
 
 /-- A byte of a walk's region that no write covers is as before. -/
-theorem region_byte [Kraken.Labels] {env : Env} {S' : SState} {d' : MachineData} (hm : Match env S' d') {r : Nat} {b : BitVec 64} {sz : Nat}
+theorem region_byte [Host] {env : Env} {S' : SState} {d' : MachineData} (hm : Match env S' d') {r : Nat} {b : BitVec 64} {sz : Nat}
     (hb : env.regions[r]? = some (b, sz)) {i : Nat} (hi : i < sz) (hn : ∀ w ∈ S'.mem, w.r = r → i < w.off ∨ w.off + w.n ≤ i) :
     d'.dmem.get? (b + BitVec.ofNat 64 i) = env.mem0.get? (b + BitVec.ofNat 64 i) := by
   have := hm.mem r b sz hb i hi

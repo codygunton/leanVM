@@ -6,7 +6,7 @@ public import ProverAsm.Bus.X64.Sort.Stop
 public import ProverAsm.Runtime.BarFix
 
 /-!
-# `ipnsort` leaves the hole alone
+# A sort leaves the hole alone
 
 A sort's contract (`SortPost`) lets the callee change every byte that was no data memory. A caller that must keep the
 runtime's hole unmapped
@@ -14,15 +14,14 @@ runtime's hole unmapped
 EVERY runtime, as the sort's own
 proof has it (`Bus.X64.Sort.IpnP.ipnsort_spec` is for each `rt`): read the contract at the runtime that also owns the
 unmapped bytes of the hole and
-whose invariant says that they are unmapped (`holeRt`). `ipnsort_holeS` is the step for a run that ends at its return
-or
-at `Stp`.
+whose invariant says that they are unmapped (`holeRt`). `sort_holeX`
+is the step for any sort, `sort_hole` (`SortHoleSpec`) and `blocks_hole` (`BlocksHoleSpec`) for those without a stop.
 -/
 
 namespace ProverAsm.Contract.Sort
 
 open NativeRustcX64 NativeRustcX64.Sym
-open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
+open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 
 @[expose] public section
 
@@ -64,20 +63,27 @@ def holeRt (rt : Runtime) (σ : RtState) : Runtime where
 
 end
 
-/-- **`ipnsort` leaves the hole alone**, from its contract for each runtime, a run ending at its return or at `Stp`.
--/
-theorem ipnsort_holeS [Host] {Stp : MachineState → Prop} {S : Nat}
-    (h : ∀ rt, ProverAsm.Bus.X64.Sort.IpnsortS Stp rt S) (rt : Runtime) (σ : RtState) (xs : List (Nat × Nat × Nat)) :
-    ProverAsm.Bus.X64.Sort.SpecS Stp (Kraken.label! ipnsortLabel) (SortPre rt S σ TripleAt 24 21 xs) (fun m m' =>
-      SortPost rt S σ TripleAt 24 (List.Pairwise fun x y ↦ x.2.2 ≤ y.2.2) xs m m' ∧ HoleKept m m') := by
-  intro m hpre
-  let U : BitVec 64 → Prop := fun p => InHole p ∧ m.dmem.get? p = none
+/-- The unmapped bytes of the hole. -/
+def holeOf (m : MachineData) (p : BitVec 64) : Prop := InHole p ∧ m.dmem.get? p = none
+
+/-- **A sort leaves the hole alone**, from its contract for each runtime, a run ending at its return or at `Stp`. `X` is
+what the sort asks beside `SortPre`, and it holds too when the runtime also owns the unmapped bytes of the hole. -/
+theorem sort_holeX [Host] {Stp : MachineState → Prop} {α : Type} {l : Label} {S sz n0 : Nat}
+    {At : DataMem → BitVec 64 → α → Prop} {Sorted : List α → Prop} {xs : List α}
+    (hmap : ProverAsm.Bus.X64.Sort.ElemMapped At sz) {X : RtState → MachineData → Prop}
+    (hX : ∀ σ m, X σ m → X (withU (holeOf m) σ) m)
+    (h : ∀ rt σ, ProverAsm.Bus.X64.Sort.SpecS Stp (Kraken.label! l) (fun m => SortPre rt S σ At sz n0 xs m ∧ X σ m)
+      (SortPost rt S σ At sz Sorted xs)) (rt : Runtime) (σ : RtState) :
+    ProverAsm.Bus.X64.Sort.SpecS Stp (Kraken.label! l) (fun m => SortPre rt S σ At sz n0 xs m ∧ X σ m)
+      (fun m m' => SortPost rt S σ At sz Sorted xs m m' ∧ HoleKept m m') := by
+  intro m ⟨hpre, hx⟩
+  let U : BitVec 64 → Prop := holeOf m
   have hU : ∀ p, U p → (m.dmem.get? p).isSome → False := fun p hp hs => by rw [hp.2] at hs; cases hs
   have own : ∀ {p}, (m.dmem.get? p).isSome → ¬ σ.own p → ¬ (withU U σ).own p :=
       fun hs hn ho => ho.elim hn fun hp => hU _ hp hs
   obtain ⟨⟨hstk, hinv, hla, hscr, hgot, hgs⟩, hel, hlen, h21, hw1, hw2, hreg, hdf, hal⟩ := hpre
-  have hmap := ProverAsm.Bus.X64.Sort.ElemsAt.mapped ProverAsm.Bus.X64.Sort.tripleAt_mapped hel
-  have hpre' : SortPre (holeRt U rt σ) S (withU U σ) TripleAt 24 21 xs m := by
+  have hmapd := ProverAsm.Bus.X64.Sort.ElemsAt.mapped hmap hel
+  have hpre' : SortPre (holeRt U rt σ) S (withU U σ) At sz n0 xs m := by
     refine ⟨⟨hstk, ⟨by rw [lessU_withU]; exact hinv, fun p hp => ⟨.inr hp, hp.2⟩⟩, ⟨fun b hb i hi => own
         ((hla.2.2 b hb).1 i hi) (hla.1 b hb i hi), hla.2⟩,
       fun p hp => own (BarFix.mapped hstk.2.2 hp) (hscr p hp), ⟨fun l hl => ⟨(hgot.1 l hl).1, (hgot.1 l hl).2.1,
@@ -85,8 +91,8 @@ theorem ipnsort_holeS [Host] {Stp : MachineState → Prop} {S : Nat}
         own ((hgot.1 l hl).1.1 i hi) ((hgot.1 l hl).2.2 i hi)⟩, hgot.2⟩, hgs⟩, hel, hlen, h21, hw1, hw2,
             ⟨fun r hr => ?_, hreg.2⟩, hdf, hal⟩
     obtain rfl := List.mem_singleton.mp hr
-    exact ⟨(hreg.1 _ hr).1, fun i hi => own (hmap i hi) ((hreg.1 _ hr).2.1 i hi), (hreg.1 _ hr).2.2⟩
-  refine (h (holeRt U rt σ) (withU U σ) xs m hpre').mono fun st hst => hst.imp_left fun ⟨h1, h2, σ', ys, hpost,
+    exact ⟨(hreg.1 _ hr).1, fun i hi => own (hmapd i hi) ((hreg.1 _ hr).2.1 i hi), (hreg.1 _ hr).2.2⟩
+  refine (h (holeRt U rt σ) (withU U σ) m ⟨hpre', hX σ m hx⟩).mono fun st hst => hst.imp_left fun ⟨h1, h2, σ', ys, hpost,
       hlive, hno, hrest⟩ =>
     ⟨h1, h2, ⟨lessU U σ σ', ys, ?_, hlive, fun p hp ho => hno p hp ho.1, hrest⟩, fun p hp hn => ?_⟩
   · obtain ⟨hsv, hinv', hla', hs, hown, hgot', hthr⟩ := hpost
@@ -105,6 +111,70 @@ theorem ipnsort_holeS [Host] {Stp : MachineState → Prop} {S : Nat}
   · rw [(hpost.2.1.2 p ⟨hp, Option.isNone_iff_eq_none.mp hn⟩).2]
     rfl
 
+/-- **A sort returns with its slice sorted and leaves the hole alone.** -/
+def SortHoleSpec [Host] {α : Type} (l : Label) (rt : Runtime) (S : Nat) (At : DataMem → BitVec 64 → α → Prop)
+    (sz n0 : Nat) (Sorted : List α → Prop) : Prop :=
+  ∀ σ xs, Spec (Kraken.label! l) (SortPre rt S σ At sz n0 xs) fun m m' =>
+    SortPost rt S σ At sz Sorted xs m m' ∧ HoleKept m m'
+
+/-- **A stable sort of `n0` to `n1` pointers to `LeafBlock`s, by their `offset`s, returns and leaves the hole
+alone.** -/
+def BlocksHoleSpec [Host] (l : Label) (rt : Runtime) (S n0 n1 : Nat) : Prop :=
+  ∀ σ ps key, Spec (Kraken.label! l)
+    (fun m => SortPre rt S σ UsizeAt 8 n0 ps m ∧ ps.length ≤ n1 ∧ OffsetsAt σ S m (reg m .rdi) ps key) fun m m' =>
+      SortPost rt S σ UsizeAt 8 (· = ProverAsm.Model.Sort.stableSort key ps) ps m m' ∧ HoleKept m m'
+
+/-- **A sort leaves the hole alone**, from its contract for each runtime, a run ending at its return or at `Stp`. -/
+theorem sort_holeS [Host] {Stp : MachineState → Prop} {α : Type} {l : Label} {S sz n0 : Nat}
+    {At : DataMem → BitVec 64 → α → Prop} {Sorted : List α → Prop} (hmap : ProverAsm.Bus.X64.Sort.ElemMapped At sz)
+    (h : ∀ rt, ProverAsm.Bus.X64.Sort.SortS Stp l rt S At sz n0 Sorted) (rt : Runtime) (σ : RtState) (xs : List α) :
+    ProverAsm.Bus.X64.Sort.SpecS Stp (Kraken.label! l) (SortPre rt S σ At sz n0 xs)
+      (fun m m' => SortPost rt S σ At sz Sorted xs m m' ∧ HoleKept m m') := fun m hm =>
+  sort_holeX hmap (X := fun _ _ => True) (fun _ _ h => h) (fun rt σ m hm => h rt σ xs m hm.1) rt σ m ⟨hm, trivial⟩
+
+/-- **A sort without a stop leaves the hole alone.** -/
+theorem sort_hole [Host] {α : Type} {l : Label} {S sz n0 : Nat} {At : DataMem → BitVec 64 → α → Prop}
+    {Sorted : List α → Prop} (hmap : ProverAsm.Bus.X64.Sort.ElemMapped At sz)
+    (h : ∀ rt, ProverAsm.Bus.X64.Sort.SortS ProverAsm.Bus.X64.Sort.NoStop l rt S At sz n0 Sorted) (rt : Runtime) :
+    SortHoleSpec l rt S At sz n0 Sorted := fun σ xs => (sort_holeS hmap h rt σ xs).spec
+
+/-- The blocks' `offset`s are data memory, so they stay off what the runtime owns. -/
+theorem offsetsAt_withU [Kraken.Labels] {S : Nat} {ps : List Nat} {key : Nat → Nat} (σ : RtState) (m : MachineData)
+    (hv : Mapped m.dmem (reg m .rdi) (8 * ps.length)) (h : OffsetsAt σ S m (reg m .rdi) ps key) :
+    OffsetsAt (withU (holeOf m) σ) S m (reg m .rdi) ps key := by
+  refine ⟨h.1, fun p hp => ⟨(h.2 p hp).1, fun r hr => ⟨((h.2 p hp).2.1 r hr).1, fun i hi ho => ?_,
+    ((h.2 p hp).2.1 r hr).2.2⟩, (h.2 p hp).2.2⟩⟩
+  rcases ho with ho | ho
+  · exact ((h.2 p hp).2.1 r hr).2.1 i hi ho
+  · have hs : (m.dmem.get? (off r.1 i)).isSome := by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+      rcases hr with rfl | rfl
+      · exact hv i hi
+      · exact ProverAsm.Bus.X64.Sort.usizeAt_mapped _ _ _ (h.2 p hp).1 i hi
+    rw [ho.2] at hs
+    cases hs
+
+/-- **A stable sort of pointers to blocks leaves the hole alone**, from its contract without a stop for each runtime. -/
+theorem blocks_hole [Host] {l : Label} {S n0 n1 : Nat}
+    (h : ∀ rt σ ps key, ps.length ≤ n1 → ProverAsm.Bus.X64.Sort.SpecS ProverAsm.Bus.X64.Sort.NoStop (Kraken.label! l)
+      (fun m => SortPre rt S σ UsizeAt 8 n0 ps m ∧ OffsetsAt σ S m (reg m .rdi) ps key)
+      (SortPost rt S σ UsizeAt 8 (· = ProverAsm.Model.Sort.stableSort key ps) ps)) (rt : Runtime) :
+    BlocksHoleSpec l rt S n0 n1 := fun σ ps key =>
+  ProverAsm.Bus.X64.Sort.SpecS.spec fun m hm =>
+    sort_holeX ProverAsm.Bus.X64.Sort.usizeAt_mapped
+      (X := fun σ m => Mapped m.dmem (reg m .rdi) (8 * ps.length) ∧ OffsetsAt σ S m (reg m .rdi) ps key)
+      (fun σ m hx => ⟨hx.1, offsetsAt_withU σ m hx.1 hx.2⟩)
+      (fun rt σ m hm' => h rt σ ps key hm.2.1 m ⟨hm'.1, hm'.2.2⟩) rt σ m
+      ⟨hm.1, ProverAsm.Bus.X64.Sort.ElemsAt.mapped ProverAsm.Bus.X64.Sort.usizeAt_mapped hm.1.2.1, hm.2.2⟩
+
+/-- **`ipnsort` leaves the hole alone**, from its contract for each runtime, a run ending at its return or at `Stp`.
+-/
+theorem ipnsort_holeS [Host] {Stp : MachineState → Prop} {S : Nat}
+    (h : ∀ rt, ProverAsm.Bus.X64.Sort.IpnsortS Stp rt S) (rt : Runtime) (σ : RtState) (xs : List (Nat × Nat × Nat)) :
+    ProverAsm.Bus.X64.Sort.SpecS Stp (Kraken.label! ipnsortLabel) (SortPre rt S σ TripleAt 24 21 xs) (fun m m' =>
+      SortPost rt S σ TripleAt 24 (List.Pairwise fun x y ↦ x.2.2 ≤ y.2.2) xs m m' ∧ HoleKept m m') :=
+  sort_holeS ProverAsm.Bus.X64.Sort.tripleAt_mapped h rt σ xs
+
 /-- **`ipnsort` leaves the hole alone**, from its contract for each runtime. -/
 theorem ipnsort_hole [Host] {S : Nat} (h : ∀ rt, IpnsortSpec rt S) (rt : Runtime) : IpnsortHoleSpec rt S :=
   ipnsort_holeS h rt
@@ -112,5 +182,7 @@ theorem ipnsort_hole [Host] {S : Nat} (h : ∀ rt, IpnsortSpec rt S) (rt : Runti
 end
 
 #guard_axioms ipnsort_hole
+#guard_axioms sort_hole
+#guard_axioms blocks_hole
 
 end ProverAsm.Contract.Sort

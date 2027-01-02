@@ -27,7 +27,7 @@ open ProverAsm.Model.KeccakGkr (grpSize grpSize_le grpSize_pos)
 
 public section
 
-variable [Kraken.Labels] {c : Call} {g g' : Nat → BitVec 64} {d d' : MachineData}
+variable [Host] {c : Call} {g g' : Nat → BitVec 64} {d d' : MachineData}
 
 /-- **A group pushed**: table `t`'s next `grpSize` slots from `j`, its entry's three words at
 `101 + 24 · |gs|`, the groups and the tables' slots kept; the length `102` one more, the slots left

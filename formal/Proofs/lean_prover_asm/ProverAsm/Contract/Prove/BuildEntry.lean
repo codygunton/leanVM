@@ -253,7 +253,7 @@ theorem startAll_not (hr : r ∈ startAll a tb m1) (hq : InRange r.1 r.2 q) :
 
 omit [Host] F in
 /-- A byte of the frame, as a region. -/
-theorem rsp_region [Kraken.Labels] (h : InRegions [(rspOf m1, proveBuildLoc.frameBytes)] q) :
+theorem rsp_region [Host] (h : InRegions [(rspOf m1, proveBuildLoc.frameBytes)] q) :
     Fragment.InFrag m1 2888 q := by
   obtain ⟨r, hr, hx⟩ := h
   obtain rfl := List.mem_singleton.mp hr

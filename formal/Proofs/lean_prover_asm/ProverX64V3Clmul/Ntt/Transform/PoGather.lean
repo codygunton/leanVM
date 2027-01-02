@@ -29,7 +29,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The first gathered pass's job**, its table's buffers at `ev` and `tb`. -/
 def Call.gjob (c : Call) (ev tb : BitVec 64) (stream : Bool) : GJob where

@@ -126,11 +126,11 @@ theorem placed_exit (hl : AllPlaced) (hc : c.Legal) : @AllPlaced (exitOf c) :=
 /-- **A call is legal at the host with data at its return address**, if the runtime's contracts hold there. -/
 theorem legal_exit (hl : AllPlaced) (hc : c.Legal) {r : Nat → MachineState} {V : Seen} {e : BitVec 64} (A : AtExit c r V e) : @Call.Legal (exitOf c) c := by
   have out := offCode_mask hl hc.outside
-  obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17, a18, a19, -, -, -, a23, a24, a25, a26, a27, a28, a29, -⟩ := hc
+  obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17, a18, a19, -, -, -, a23, a24, a25, a26, a27, a28, a29, -, a31, a32⟩ := hc
   have hcell : @Call.cell (@instLabelsOfHost (exitOf c)) c = c.cell := by
     unfold Call.cell
     rw [mask_inst]
-  refine @Call.Legal.mk (exitOf c) c a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 ?_ a12 ?_ a14 a15 a16 ?_ (kept_mask.2 a18) ?_ (by rw [hcell]; exact A.contracts) A.library A.profile ?_ ?_ ?_ ?_ ?_ ?_ a29 out
+  refine @Call.Legal.mk (exitOf c) c a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 ?_ a12 ?_ a14 a15 a16 ?_ (kept_mask.2 a18) ?_ (by rw [hcell]; exact A.contracts) A.library A.profile ?_ ?_ ?_ ?_ ?_ ?_ a29 out a31 a32
   · rwa [mask_inst]
   · rwa [byte_mask]
   all_goals rwa [mask_inst]
@@ -149,12 +149,15 @@ section
 variable [Host] {a : Int64} {r u : Nat → MachineState} {φ : Nat → Nat} {c : Call} {i j : Nat}
 
 private theorem _root_.ProverX64V3Clmul.DispKit.Halted.noMemory (h : Halted (· = a) r u φ) (hn : NoMemory u i j) : NoMemory r (φ i) (φ j) := by
-  obtain ⟨p, q, h1, h2, h3, h4, h5, h6⟩ := hn
+  obtain ⟨p, q, h1, h2, h3, h4, ⟨h5, h7⟩, h6⟩ := hn
   have hlt := h.lt h2 h5
   rw [h.at_] at h4
   rw [h.at_ p, h.at_ q] at h6
   rw [h.at_ p, h.at_ q] at h5
-  exact ⟨φ p, φ q, h.mono h1, hlt, h.mono h3, h4, h5, h6⟩
+  refine ⟨φ p, φ q, h.mono h1, hlt, h.mono h3, h4, ⟨h5, fun l l1 l2 hb ↦ ?_⟩, h6⟩
+  have e := h.own (Nat.le_of_lt l2)
+  refine h7 l (h.before l1 e) (Nat.lt_of_not_le fun hle ↦ ?_) (by rwa [h.at_ p, h.at_ l, e])
+  exact absurd (h.mono hle) (by omega)
 
 theorem _root_.ProverX64V3Clmul.DispKit.Halted.noMemory0 (h : Halted (· = a) r u φ) (hn : NoMemory u 0 j) : NoMemory r 0 (φ j) := by
   have z := h.zero
@@ -408,21 +411,24 @@ theorem atExit_of {Sb Sc kl : Nat} {At : Attrs} {Ks : PthreadKeys} {W : MachineS
 
 end
 
-/-- **The first return of a legal call is right, or the call came to an end with a name before**, if each host has `EntryReturn`. -/
-theorem first_return (h : ∀ [Host], EntryReturn) [H : Host] : FirstReturn := by
-  intro c hl hc r V e ht A h0
-  let u := haltAt (· ∈ [retOf c.m]) r
-  have hr : retOf (r 0).data = retOf c.m := by rw [h0]; rfl
-  have hH : @HrkCallsOn (exitOf c) u c.rt c.rt.budget e V := by
+/-- **The execution that stands still at the return address of the call** is one of the host with data there, with the premises on it. -/
+theorem stands_still [H : Host] {c : Call} {r : Nat → MachineState} {V : Seen} {e : BitVec 64} (ht : Trace r) (hb : ¬ Host.library.entry (retOf c.m)) (A : AtExit c r V e) (h0 : r 0 = c.start) :
+    ∃ (u : Nat → MachineState) (φ : Nat → Nat), Halted (· = retOf c.m) r u φ ∧ @Trace (exitOf c) u ∧ @HrkCallsOn (exitOf c) u c.rt c.rt.budget e V ∧ u 0 = @Call.start (@instLabelsOfHost (exitOf c)) c := by
+  have hH : @HrkCallsOn (exitOf c) (haltAt (· ∈ [retOf c.m]) r) c.rt c.rt.budget e V := by
     obtain ⟨R0, R1, R2, R3, R4⟩ := A.random
     exact @HrkCallsWith.mk (exitOf c) _ _ _ _ _ _ R0 (fun σ m hm ↦ (R1 σ m hm).haltAt) (fun σ m hm ↦ (R2 σ m hm).haltAt) (fun σ m hm ↦ (R3 σ m hm).haltAt) fun σ m hm ↦ (R4 σ m hm).haltAt
   obtain ⟨φ, P⟩ := haltAt_places (· ∈ [retOf c.m]) r
-  have P := P.congr fun _ ↦ List.mem_singleton
-  obtain ⟨j, hj⟩ := @h (exitOf c) c (placed_exit hl hc) (legal_exit hl hc A) u V e ht.haltAt hH (by
-    show haltAt _ r 0 = _
-    rw [haltAt_zero, h0]
-    unfold Call.start
-    rw [mask_inst])
+  refine ⟨_, φ, P.congr fun _ ↦ List.mem_singleton, ht.haltAt fun _ ha ↦ List.mem_singleton.1 ha ▸ hb, hH, ?_⟩
+  rw [haltAt_zero, h0]
+  unfold Call.start
+  rw [mask_inst]
+
+/-- **The first return of a legal call is right, or the call came to an end with a name before**, if each host has `EntryReturn`. -/
+theorem first_return (h : ∀ [Host], EntryReturn) [H : Host] : FirstReturn := by
+  intro c hl hc r V e ht A h0
+  have hr : retOf (r 0).data = retOf c.m := by rw [h0]; rfl
+  obtain ⟨u, φ, P, hu, hH, hu0⟩ := stands_still ht hc.back A h0
+  obtain ⟨j, hj⟩ := @h (exitOf c) c (placed_exit hl hc) (legal_exit hl hc A) u V e hu hH hu0
   exact ⟨φ j, fun l hl' ↦ hr ▸ P.off j l hl', hj.imp (fun hE ↦ end_back (hr ▸ P) hc.outside hr (end_unmask hE)) fun hR ↦ P.right (right_unmask hR)⟩
 
 end ProverX64V3Clmul.Shim.ExecuteJoin

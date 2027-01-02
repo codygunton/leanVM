@@ -26,10 +26,10 @@ variable [Host]
 def AgreeOn (M : BitVec 64 → Prop) (d d' : DataMem) : Prop := ∀ q, M q → d'.get? q = d.get? q
 
 /-- **A step within `M`**: from every view `d` that agrees with the state's memory on `M`, the step (from that view)
-ends in `P`, every byte outside `M` as the view had it. -/
+ends in `P`, every byte outside `M` as the view had it. It is the machine's own step: a library beside the program may read and write any memory. -/
 def FrameStep (M : BitVec 64 → Prop) (s : MachineState) (P : MachineState → Prop) : Prop :=
   ∀ d, AgreeOn M s.data.dmem d →
-    step1 Host.exe ⟨{ s.data with dmem := d }, s.pc⟩ fun s' ↦ P s' ∧ ∀ q, ¬ M q → s'.data.dmem.get? q = d.get? q
+    _root_.step1 Host.exe ⟨{ s.data with dmem := d }, s.pc⟩ fun s' ↦ P s' ∧ ∀ q, ¬ M q → s'.data.dmem.get? q = d.get? q
 
 /-- The end of a run on the small memory, read on the large one: a sub-memory `d₁` of the state's memory, with the
 small memory's domain, at which `Q` holds. -/
@@ -73,7 +73,7 @@ theorem FrameStep.acc {M : BitVec 64 → Prop} {s : MachineState} {P : MachineSt
 steps from every larger memory, to `Q` read on a sub-memory. -/
 theorem Eventually.frameRun {M : BitVec 64 → Prop} {Q : MachineState → Prop} {d₀ : DataMem}
     (hM : ∀ q, d₀.get? q ≠ none → M q) :
-    ∀ {s : MachineState}, Eventually (step1 Host.exe) Q s →
+    ∀ {s : MachineState}, Eventually (_root_.step1 Host.exe) Q s →
       (∀ q, s.data.dmem.get? q = none ↔ d₀.get? q = none) → ∀ D : DataMem, MemSub s.data.dmem D →
       Eventually (FrameStep M) (OnSmall d₀ Q) ⟨{ s.data with dmem := D }, s.pc⟩ := by
   intro s h
@@ -98,12 +98,22 @@ theorem Eventually.frameRun {M : BitVec 64 → Prop} {Q : MachineState → Prop}
       rw [hE]
       exact ih ⟨m₁, spc⟩ hmid hdom' sd.dmem hsub'
 
-/-- **The run from a small memory**: `Eventually.frameRun` from the start, the small memory `d₀` under `m`'s. -/
+omit [Host] in
+/-- With no library beside the program a run of the thread's own steps is a run of the machine. -/
+theorem raw_of_host [Host] (hL : ∀ a, ¬ Host.library.entry a) {Q : MachineState → Prop} {s : MachineState} (hb : s.data.fsBase = Host.tp)
+    (h : Eventually (step1 Host.exe) Q s) : Eventually (_root_.step1 Host.exe) Q s := by
+  have h1 := h.atBase hb
+  clear h hb
+  induction h1 with
+  | done _ h => exact .done _ h.1
+  | step _ _ h _ ih => exact .step _ _ (h.resolve_left fun h ↦ hL _ h.1).2 ih
+
+/-- **The run from a small memory**: `Eventually.frameRun` from the start, the small memory `d₀` under `m`'s, on a host with no library beside the program. -/
 theorem Eventually.frameRun₀ {M : BitVec 64 → Prop} {Q : MachineState → Prop} {d₀ : DataMem} {m : MachineData}
     {pc : Int64} (hM : ∀ q, d₀.get? q ≠ none → M q) (hsub : MemSub d₀ m.dmem)
-    (h : Eventually (step1 Host.exe) Q ⟨{ m with dmem := d₀ }, pc⟩) :
+    (hL : ∀ a, ¬ Host.library.entry a) (hb : m.fsBase = Host.tp) (h : Eventually (step1 Host.exe) Q ⟨{ m with dmem := d₀ }, pc⟩) :
     Eventually (FrameStep M) (OnSmall d₀ Q) ⟨m, pc⟩ :=
-  Eventually.frameRun hM h (fun _ ↦ Iff.rfl) m.dmem hsub
+  Eventually.frameRun hM (raw_of_host hL hb h) (fun _ ↦ Iff.rfl) m.dmem hsub
 
 open ProverX64V3Clmul.Ntt ProverX64V3Clmul.Ntt.Transform ProverAsm.Runtime ProverAsm.Statement
   ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 in
@@ -115,13 +125,13 @@ sub-memory with `d₀`'s domain. `deep_call`'s proof is not touched. -/
 theorem deep_call_frame {k : Nat} (hk : Placed AdditiveNttF64Transform.code k) {m : MachineData} {B : BitVec 64}
     {d₀ : DataMem} {M : BitVec 64 → Prop} (hM : ∀ q, d₀.get? q ≠ none → M q) (hsub : MemSub d₀ m.dmem)
     (hwf : (dcEnv k B { m with dmem := d₀ }).WFRo) (hsp : rspOf m = B + 8#64)
-    (hdi : reg m .rdi = addrOf inTaskTlsIndexLabel) :
+    (hdi : reg m .rdi = addrOf inTaskTlsIndexLabel) (hL : ∀ a, ¬ Host.library.entry a) (hb : m.fsBase = Host.tp) :
     Eventually (FrameStep M) (OnSmall d₀ fun st' ↦ st'.pc = Kraken.label! "__tls_get_addr@PLT" ∧
       retOf st'.data = Host.addrOf (k + 1022) ∧ rspOf st'.data = B ∧
       reg st'.data .rdi = addrOf inTaskTlsIndexLabel ∧ reg st'.data .rbp = reg m .rbp ∧
       reg st'.data .r14 = reg m .r14 ∧ st'.data.df = m.df ∧ Kept d₀ st'.data.dmem ∧
       SameOutside d₀ st'.data.dmem (InRange B 8)) ⟨m, Host.addrOf (k + 1021)⟩ :=
-  Eventually.frameRun₀ hM hsub
+  Eventually.frameRun₀ hM hsub hL hb
     (deep_call (st := ⟨{ m with dmem := d₀ }, Host.addrOf (k + 1021)⟩) hk hwf rfl hsp hdi)
 
 end ProverAsm.Threads.FrameRun

@@ -227,6 +227,7 @@ def callMem : DataMem := writeBytes ∅ (BitVec.ofNat 64 lo) (fun i ↦ callByte
 def callM : MachineData where
   regs := { rsp := 0x40000008, rdi := 0x31000000, rsi := 0x3F000000 }
   dmem := callMem x A lo cap ra d
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 end
 
@@ -483,7 +484,8 @@ theorem own_off (B : Base p σ K m lo0) (T : Again p.rt rt' σ σ' m.dmem) (hs :
     omega
 
 /-- **The call after it is a proper call of Prove.** `hout`, `hstop`: the return address is at no code of the prover and at no function that ends the process. -/
-theorem properProve_base (B : Base p σ K m lo0) (hlo : lo ≤ 4096) (T : Again p.rt rt' σ σ' m.dmem) (h : Small x A) (hv : ValidInput x) (hf : ProverAsm.Model.Segments.eventsFit x.adv = true) (h0 : cap ≠ 0) (hc : cap ≤ 0x4000000) (hn : n ≤ 0x800000)
+theorem properProve_base (B : Base p σ K m lo0) (hlo : lo ≤ 4096) (T : Again p.rt rt' σ σ' m.dmem) (h : Small x A) (hv : ValidInput x) (hf : ProverAsm.Model.Segments.eventsFit x.adv = true) (hc : cap ≤ 0x4000000) (hn : n ≤ 0x800000)
+    (htp : Host.tp = ProverAsm.Runtime.LibcWitness.modelTp) (hback : ¬ Host.library.entry (Int64.ofBitVec ra))
     (hroom : 2 * rt'.budget + 131072 ≤ n ∧ rt'.budget + 68736 ≤ Sw)
     (hout : ∀ f ∈ X64.proverFunctions ++ X64.proverFunctionsMain, ∀ k, Placed f.2 k → ∀ i < f.2.length, Int64.ofBitVec ra ≠ Host.addrOf (k + i)) (hstop : ∀ l ∈ stopEntries, Int64.ofBitVec ra ≠ Kraken.label! l) :
     ProperProve { p with rt := rt', Sw := Sw } K σ' ⟨x, inR x A, BitVec.ofNat 64 bufAt, cap, n⟩ (callM x A lo cap ra m.dmem) := by
@@ -497,11 +499,12 @@ theorem properProve_base (B : Base p σ K m lo0) (hlo : lo ≤ 4096) (T : Again 
     input := callM_input hlo h
     output := callM_output hlo hs (.inl rfl) hc1
     wrap := show (0x3F000000#64).toNat + 32 ≤ 2 ^ 64 by decide
-    empty := fun h ↦ absurd h h0
     align := show (0x40000008#64).toNat % 16 = 8 by decide
     flag := rfl
     outside := fun f hm k hk i hi ↦ by rw [hret]; exact hout f hm k hk i hi
     handlers := fun l hl ↦ by rw [hret]; exact hstop l hl
+    thread := htp.symm
+    back := by rw [hret]; exact hback
     stack := stack_ok hlo hn
     room := hroom
     apart := apart_base hs hc hn
@@ -510,6 +513,7 @@ theorem properProve_base (B : Base p σ K m lo0) (hlo : lo ≤ 4096) (T : Again 
 
 /-- **The call after it is a proper call of Execute**, which needs less stack. -/
 theorem proper_base (B : Base p σ K m lo0) (hlo : lo ≤ 4096) (T : Again p.rt rt' σ σ' m.dmem) (h : Small x A) (hv : ValidInput x) (hf : ProverAsm.Model.Segments.eventsFit x.adv = true) (hc : 8 * cap ≤ 0x4000000) (hn : n ≤ 0x800000)
+    (htp : Host.tp = ProverAsm.Runtime.LibcWitness.modelTp) (hback : ¬ Host.library.entry (Int64.ofBitVec ra))
     (hroom : rt'.budget + 32768 ≤ n ∧ rt'.budget + 8224 ≤ Sw)
     (hout : ∀ f ∈ X64.proverFunctions ++ X64.proverFunctionsMain, ∀ k, Placed f.2 k → ∀ i < f.2.length, Int64.ofBitVec ra ≠ Host.addrOf (k + i)) :
     Proper { p with rt := rt', Sw := Sw } K σ' ⟨x, inR x A, BitVec.ofNat 64 bufAt, cap, n⟩ (callM x A lo cap ra m.dmem) := by
@@ -525,6 +529,8 @@ theorem proper_base (B : Base p σ K m lo0) (hlo : lo ≤ 4096) (T : Again p.rt 
     align := show (0x40000008#64).toNat % 16 = 8 by decide
     flag := rfl
     outside := fun f hm k hk i hi ↦ by rw [hret]; exact hout f hm k hk i hi
+    thread := htp.symm
+    back := by rw [hret]; exact hback
     stack := stack_ok hlo hn
     room := hroom
     apart := apart_base hs hc hn

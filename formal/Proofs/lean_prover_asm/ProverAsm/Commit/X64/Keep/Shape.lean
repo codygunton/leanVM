@@ -27,7 +27,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The facts at `cQ`: `PS`'s, and the block's words `2^(log_n - 6)` (ghost 34). -/
 def PQ (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (lanes : Nat) (m0 : MachineData)

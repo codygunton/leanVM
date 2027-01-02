@@ -56,7 +56,7 @@ public section
 /-! ## The bytes of two words -/
 
 section
-variable [Kraken.Labels] {env : Env} {a b c d : Sym} {f g : Nat → UInt8} {x : BitVec 64}
+variable [Host] {env : Env} {a b c d : Sym} {f g : Nat → UInt8} {x : BitVec 64}
 
 theorem byteV_two (h : Grp (a.eval env) (b.eval env) f) {q : Nat} (hq : q < 16) :
     byteV env [a, b] q = (f q).toNat := by
@@ -85,11 +85,11 @@ theorem grp_ones : Grp (ones.eval env) (ones.eval env) fun _ ↦ ctrlEmpty := by
     2 ^ (8 * (q % 8)) % 256 = ctrlEmpty.toNat
   decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem repV_byte : ∀ (b : BitVec 8) (q : Fin 8), (repV b).toNat / 2 ^ (8 * q.val) % 256 = b.toNat := by
   decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem grp_rep (b : BitVec 8) : Grp (repV b) (repV b) fun _ ↦ UInt8.ofBitVec b := fun q _ ↦ by
   rw [ite_self]
   exact repV_byte b ⟨q % 8, Nat.mod_lt _ (by decide)⟩
@@ -162,7 +162,7 @@ theorem cand_of {y : UInt8} (hy : y.toNat < 0x80) (hf : Grp (a.eval env) (b.eval
   rw [of_decide_eq_true hb]
   exact hy
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The lowest bit. -/
 theorem Cand.first {P : Nat → Prop} (h : Cand P x) :
     ∃ c, (UnOp.apply .ctz .W32 x).toNat = c ∧ c < 16 ∧ P c := by

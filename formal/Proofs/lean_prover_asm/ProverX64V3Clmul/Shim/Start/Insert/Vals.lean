@@ -39,7 +39,7 @@ theorem wbyte_rep8 (y : BitVec 8) {t : Nat} (ht : t < 8) : wbyte (rep8bv y) t = 
   · simp only [hi, decide_false, Bool.false_and]
     exact (BitVec.getLsbD_of_ge y i (by omega)).symm
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- Byte `q < 16` of region 5's two words is memory's. -/
 theorem byteV_load5 {q : Nat} (hq : q < 16) :
@@ -101,21 +101,21 @@ theorem byteV_ones {q : Nat} (hq : q < 16) :
   generalize q % 8 = t at ht ⊢
   interval_cases t <;> rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem lt32_of_lt16 {x : Nat} (h : x < 2 ^ 16) : x < 2 ^ 32 :=
   Nat.lt_trans h (Nat.pow_lt_pow_right (by decide) (by decide))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem lt64_of_lt16 {x : Nat} (h : x < 2 ^ 16) : x < 2 ^ 64 :=
   Nat.lt_trans h (Nat.pow_lt_pow_right (by decide) (by decide))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A number below `2 ^ 16` as a word. -/
 theorem toNat_ofNat16 {x : Nat} (h : x < 2 ^ 16) : (BitVec.ofNat 64 x).toNat = x := by
   rw [BitVec.toNat_ofNat]
   exact Nat.mod_eq_of_lt (lt64_of_lt16 h)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem low32_eq_zero {x : BitVec 64} (hx : x.toNat < 2 ^ 16) :
     (low .W32 x == 0) = decide (x.toNat = 0) := by
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, ← BitVec.toNat_inj, toNat_low]
@@ -132,7 +132,7 @@ theorem eval_zero16 {X : Sym} (hX : (X.eval env).toNat < 2 ^ 16) :
 
 /-! ## The lowest bit -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **`tzcnt`'s value**: the lowest set bit of a nonzero mask below `2 ^ 16`. -/
 theorem ctz_spec {R : Nat} (hR : R < 2 ^ 16) (h0 : R ≠ 0) :
     let b := (BitVec.ofNat 32 R).ctz.toNat
@@ -170,7 +170,7 @@ theorem eval_ctz {X : Sym} {R : Nat} (hX : X.eval env = BitVec.ofNat 64 R) (hR :
 
 /-! ## Clearing the lowest bit -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem replaceLow_toNat {x : BitVec 64} (hx : x.toNat < 2 ^ 16) (y : BitVec 16) :
     (x.replaceLow y).toNat = y.toNat := by
   simp only [BitVec.replaceLow, BitVec.drop, BitVec.toNat_setWidth]
@@ -231,7 +231,7 @@ theorem eval_clrLow {R : Nat} (h29 : env.vars 29 = BitVec.ofNat 64 R) (h1 : 1 �
   simp only [Width.bits]
   rw [Nat.mod_eq_of_lt hand, Nat.mod_eq_of_lt (lt32_of_lt16 hand)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `R` with its lowest set bit `b` cleared. -/
 theorem testBit_and_sub_one {R b : Nat} (hb : R.testBit b = true)
     (hlow : ∀ j < b, R.testBit j = false) (j : Nat) :
@@ -264,13 +264,13 @@ theorem testBit_and_sub_one {R b : Nat} (hb : R.testBit b = true)
   · simp only [hj, ↓reduceIte, Bool.and_self]
     simp [show j ≠ b by omega]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem and_sub_one_lt {R : Nat} (h : R ≠ 0) : R &&& (R - 1) < R :=
   Nat.lt_of_le_of_lt Nat.and_le_right (by omega)
 
 /-! ## The key -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The low 32 bits of a number below `2 ^ 32`. -/
 theorem toNat_low32 {x : Nat} (hx : x < 2 ^ 32) : (low .W32 (BitVec.ofNat 64 x)).toNat = x := by
   rw [toNat_low, BitVec.toNat_ofNat,

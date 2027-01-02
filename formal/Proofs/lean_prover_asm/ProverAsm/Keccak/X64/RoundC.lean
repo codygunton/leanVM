@@ -87,7 +87,7 @@ public theorem outC_next : outC.reg .rsp = some (.ptr 0 0) ∧
 
 section
 
-variable [Kraken.Labels] (env : Env)
+variable [Host] (env : Env)
 
 /-- The last two rounds' value: round 22 of the 4-way model from the lanes and parities, round 23
 from its output's parities. -/

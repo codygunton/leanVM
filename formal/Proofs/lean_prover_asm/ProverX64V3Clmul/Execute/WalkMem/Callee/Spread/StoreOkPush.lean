@@ -58,7 +58,7 @@ theorem WordAt.moved {d d' : DataMem} {a a' : BitVec 64} {n v : Nat} (h : WordAt
   exact List.map_congr_left fun i hi ↦ by rw [hag i (List.mem_range.mp hi)]
 
 section
-variable [Kraken.Labels] {c : SCtx} {s s' : St} {th th' mh : VecHdr} {todo todo' ps : List Nat}
+variable [Host] {c : SCtx} {s s' : St} {th th' mh : VecHdr} {todo todo' ps : List Nat}
   {i : Nat} {m m' : MachineData}
 
 /-- **A cell of a pass's facts at a later state**: its invariant, the body's registers, RBP the

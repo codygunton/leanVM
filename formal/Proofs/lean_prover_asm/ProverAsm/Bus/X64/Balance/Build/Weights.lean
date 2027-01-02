@@ -39,7 +39,7 @@ theorem inBlk_of_range {L : List (BitVec 64 × Nat)} {x : BitVec 64 × Nat} (hx 
   rw [NativeRustcX64.Sym.inRange_iff (by omega)] at hq
   exact ⟨x, hx, hq.1, hq.2⟩
 
-theorem gC_hasG [Kraken.Labels] {A B : Cut2} {ex : List Nat} {vs : List (Nat × Sym)} {lf : Leaf}
+theorem gC_hasG [Host] {A B : Cut2} {ex : List Nat} {vs : List (Nat × Sym)} {lf : Leaf}
     (h : hasG A B ex vs lf = true) {res : List (Reg64 × Nat)} {j : Nat}
     (hj : res.find? (fun q => q.2 == j) = none) (env : Env) (d : MachineData) {v : Sym} (hv : (j, v) ∈ vs) :
     gC (sigmaOf A B lf.S ex) res [] env d j = v.eval env := by
@@ -190,7 +190,7 @@ theorem base776 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {Q : (Nat →
     · exact hBL
     · rename_i hne
       obtain ⟨-, h44, -, -, hlv⟩ := hlay l hl
-      obtain ⟨hlive, hnew⟩ := hlv.resolve_left hne
+      obtain ⟨⟨hlive, -⟩, hnew⟩ := hlv.resolve_left hne
       exact Blocks.insB hBL hd hlive (Nat.mul_pos (by decide) (List.length_pos_iff.mpr hne)) hnew
   have hBL : Blocks σ0 m0 σ st.data (L776 a g) :=
     hBl 2 (by decide) (hBl 1 (by decide) (hBl 0 (by decide) (Blocks.insB hB0 hd h33l (by show (0 : Nat) < 256; decide)
@@ -209,10 +209,9 @@ theorem base776 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {Q : (Nat →
     · exact hself
   have hdy : ∀ q ∈ cB.dirty, (q.1 = 0 ∧ q.2.2 ≤ fsz + 72) ∨ (q.1 = 1 ∧ q.2.2 ≤ 120) ∨
       (q.1 ∈ cB.born ∧ ∃ j n, cB.rs[q.1]? = some (j, n) ∧ q.2.2 ≤ n) := fun q hq => by
-    simp only [cB, dirtyF, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hq
-    rcases hq with rfl | rfl | rfl | rfl
+    simp only [cB, dirtyE, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl | rfl
     · exact .inl ⟨rfl, by decide⟩
-    · exact .inr (.inl ⟨rfl, le_refl _⟩)
     · exact .inr (.inr ⟨by decide, 30, 240, rfl, le_refl _⟩)
     · exact .inr (.inr ⟨by decide, 79, 384, rfl, le_refl _⟩)
   have h30 := g30_eq h.toBalanceEntry hargs
@@ -276,7 +275,7 @@ theorem malloc_step (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hm
   refine alloc_stepE (XB := []) h hSr hA hrsA hlabA hok hlimA hl hstop (Nat.le_of_eq hp7.symm) hcp hrsB hpos hborn hbdB
     (Pc := fun σ m => RtPre rt Sr σ m ∧ 0 < (reg m .rdi).toNat ∧ ProverAsm.Runtime.CallRule m)
     (Qc := fun σ m m' => (∃ σ', Allocated rt Sr σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
-      (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false)
+      (MallocAligned (reg m .rdi).toNat) Host.refuses) ∧ m'.df = false)
     (fun σ => hmal σ) (fun _ h1 h2 => ⟨h1, by rw [hrdi]; exact hn, h2⟩) hn (al := MallocAligned n)
     (fun _ _ hq => by rw [hrdi] at hq; exact hq) ?_
   intro st2 σ σ1 L hs1 hreg hq hs2 hkeep _

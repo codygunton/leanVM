@@ -46,7 +46,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp} {lines : Nat → BitVec 64 × Nat} {Rd : BitVec 64 → Prop}
+variable [Host] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp} {lines : Nat → BitVec 64 × Nat} {Rd : BitVec 64 → Prop}
   {pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → KeccakClaim → Script KeccakClaim}
   {w : ProverAsm.Model.KeccakGkr.Witness.WitnessM} {committed : Array K} {output : OutputClaim} {sp : Sponge} {pf : List UInt8}
   {os : List (List UInt8)} {h : PsHeap} {m m' : MachineData}

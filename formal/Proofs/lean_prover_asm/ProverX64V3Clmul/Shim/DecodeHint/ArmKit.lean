@@ -26,7 +26,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **At an arm's block**: DF clear, the runtime at the entry's `σ0` and the hole as there. -/
-def ArmP [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (_ : Nat → BitVec 64)
+def ArmP [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (_ : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   d.df = false ∧ RtH rt σ0 m0 σ0 d
 
@@ -38,7 +38,7 @@ public section
 
 theorem div32 {x : Nat} : x / 2 ^ 32 = 0 ↔ x < 2 ^ 32 := by omega
 
-theorem eval_and_self [Kraken.Labels] (env : Env) (a : Sym) :
+theorem eval_and_self [Host] (env : Env) (a : Sym) :
     ((Sym.bin .and .W64 a a).eval env).toNat = (a.eval env).toNat := by
   show (BinOp.apply .and .W64 (a.eval env) (a.eval env)).toNat = _
   simp only [BinOp.apply, low_W64, ext_W64, BitVec.and_self]

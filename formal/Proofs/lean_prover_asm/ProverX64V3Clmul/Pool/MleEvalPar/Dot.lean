@@ -63,7 +63,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- The xor of the values of a list. -/
 def xorSum (env : Env) (l : List Sym) : BitVec 64 := l.foldr (fun t acc ↦ t.eval env ^^^ acc) 0#64
@@ -91,7 +91,7 @@ theorem eval_eq_of_perm {s t : Sym} (h : (xorLeaves s).isPerm (xorLeaves t) = tr
   exact List.Perm.foldr_eq' (List.isPerm_iff.mp h) (fun x _ y _ z ↦ by
     rw [← BitVec.xor_assoc, ← BitVec.xor_assoc, BitVec.xor_comm (y.eval env)]) _
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The executor's lanes after the body are `bodyL`'s**, up to the order of the xors. -/
 theorem body_perm : ∀ j < 4,
     (xorLeaves (vlaneAt acc0L j)).isPerm (xorLeaves (vlaneAt (bodyL 0) j)) = true ∧

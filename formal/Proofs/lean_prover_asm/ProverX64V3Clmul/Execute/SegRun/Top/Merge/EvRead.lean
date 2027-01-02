@@ -35,7 +35,7 @@ macro "in_conds" : tactic => `(tactic| repeat first | exact List.Mem.head _ | re
 public section
 
 section
-variable [Kraken.Labels] {E : Env} {x : Sym} {t : Nat}
+variable [Host] {E : Env} {x : Sym} {t : Nat}
 
 /-- `test eax, eax`: the tag is `0`. -/
 theorem cond_tag0 (hx : x.eval E = BitVec.ofNat 64 t) (ht : t = 0 ∨ t = 1 ∨ t = 2) :

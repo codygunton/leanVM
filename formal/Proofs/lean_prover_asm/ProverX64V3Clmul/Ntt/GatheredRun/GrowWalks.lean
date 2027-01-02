@@ -131,7 +131,7 @@ theorem and7_apply (x : BitVec 64) :
   omega
 
 section
-variable [Kraken.Labels] {env : Env} {n len cap : Nat}
+variable [Host] {env : Env} {n len cap : Nat}
 
 theorem len8S_eval (hl : env.load 1 24 8 = BitVec.ofNat 64 len) : len8S.eval env = BitVec.ofNat 64 (8 * len) := by
   simp only [len8S, lenS, Sym.eval, BinOp.apply, low_W64, ext_W64, hl]

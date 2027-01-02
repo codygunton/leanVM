@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.DrainCause
 public import ProverAsm.Runtime.LibcWitness.TwoEnd
 public import ProverAsm.Runtime.LibcWitness.LateStart
 public import ProverAsm.Runtime.Late
@@ -294,14 +295,14 @@ theorem site_done [End] : Eventually (step1 Host.exe) (fun st ↦ st.pc = sa 15 
   rintro _ rfl
   refine (drain_spec hp libc_flags (S := 512) (cell := widCell) (dtpoff := 0) hL 2 job 0 σ2 tbE lines
     (fun γ d ↦ Done γ.rt d) (fun _ ↦ False) (sa 15) (fun _ ↦ False)
-    (SiteJ pE m) (SiteI pE m) (fun _ ↦ False) siteμ wE ⟨o, sa 7⟩ m drainPre2 rfl rtM tls2 cellsGot2 (fun p hp ↦ ?_) there2 ⟨by decide, by decide⟩
-    w_entry w_exited open2 wait2 ⟨fun _ h ↦ h.elim, .inl fun _ h ↦ h.elim⟩ fun stk mem hP ↦ ?_).mono fun st h ↦ ?_
+    (SiteJ pE m) (SiteI pE m) (fun _ _ ↦ False) siteμ wE ⟨o, sa 7⟩ m drainPre2 rfl rtM tls2 cellsGot2 (fun p hp ↦ ?_) there2 ⟨by decide, by decide⟩
+    w_entry w_exited open2 wait2 (fun _ ↦ ⟨fun _ h ↦ h.elim, .inl fun _ h ↦ h.elim⟩) fun short stk mem hP ↦ ?_).mono fun st h ↦ ?_
   · have := scrRet hp
     exact offRt (fun h ↦ by have := own2 h; omega) (by omega) (by omega)
   · let _ : Plc := ⟨stk, mem, hP⟩
-    refine ⟨fun q hq ↦ (hq.elim id id).elim, _, GInv, gfp, Safe.post_mono (D := D) pair_safe fun γ M h j _ d hd σ' d' hl ↦ ⟨hl.rt, fun σ'' d'' hl' ↦ ?_⟩⟩
+    refine ⟨fun q hq ↦ (hq.elim id id).elim, _, GInv, gfp, (Safe.post_mono (D := D) pair_safe fun γ M h j _ d hd σ' d' hl ↦ ⟨hl.rt, fun σ'' d'' hl' ↦ ?_⟩).because short fun _ ↦ host_refuses⟩
     exact post_after h hd (hl.trans hl')
-  · obtain ⟨h1, h2, h3, γ, h4⟩ := h.resolve_left id
+  · obtain ⟨h1, h2, h3, γ, h4⟩ := h.resolve_left fun ⟨_, _, h⟩ ↦ h
     refine ⟨h1, ?_, h3, γ.rt, h4⟩
     rw [h2.rsp, m_rsp]; rfl
 
@@ -353,7 +354,7 @@ theorem two_site : Eventually (step1 Host.exe) (fun st ↦ st.pc = sa 15 ∧ rsp
 theorem two_overlap_own : ∃ (_ : End) (_ : Plc), stk = (fun _ ↦ rspOf m - 16#64) ∧ ∃ C₄ C₆, ∃ b₀ b₁ v : BitVec 64, MRun C₀ C₄ ∧ MRun C₄ C₆ ∧ Waits C₄ 1 ∧
     (∀ w, C₆.thr w = none) ∧ C₆.next = 2 ∧ (b₀ ≠ 0 ∧ b₁ ≠ 0 ∧ v ≠ 0) ∧ (Apart b₀ 64 b₁ 64 ∧ Apart b₀ 64 v 64 ∧ Apart b₁ 64 v 64) ∧
     WordAt C₆.mem 0x9000#64 8 b₀.toNat ∧ WordAt C₆.mem 0x9008#64 8 b₁.toNat ∧ WordAt C₆.mem 0x9018#64 8 v.toNat := by
-  obtain ⟨_, E, -⟩ := SetupRun.reached setup_site
+  obtain ⟨_, E, -⟩ := SetupRun.reached host_tp.symm (fun _ h ↦ (host_noLib _ h).elim) setup_site
   let P : Plc := ⟨_, _, Placed.own (σ := σ2) (m := m) (S := 512) (T := 2) drainPre2.1 drainPre2.2.1 fun q hq ↦ m_some (by have := scr hq; omega)⟩
   obtain ⟨C₂, C₃, C₄, C₅, C₆, b₀, b₁, v, r1, r2, r3, r4, r5, -, -, ⟨-, -, hw⟩, -, ⟨h1, h2⟩, h3, -, h4, h5⟩ := two_overlap
   exact ⟨E, P, rfl, C₄, C₆, b₀, b₁, v, (r1.trans r2).trans r3, r4.trans r5, hw, h1, h2, h3, h4, h5⟩

@@ -34,7 +34,7 @@ def TurnW [Kraken.Labels] (Sc : Nat) (tb : BitVec 64) (m : MachineData) (q : Bit
   (scratch m (Sc + 736) q ∧ OffKeep m q) ∨ InStatics (spawnStatics tb) q
 
 /-- **Between two calls of a turn** that holds the blocks `Bs`, the other live blocks `R`. -/
-structure TurnAt [Kraken.Labels] (rt : Runtime) (Sc : Nat) (σ : RtState) (c P tb : BitVec 64) (off T : Nat)
+structure TurnAt [Host] (rt : Runtime) (Sc : Nat) (σ : RtState) (c P tb : BitVec 64) (off T : Nat)
     (m : MachineData) (p wp : BitVec 64) (i : Nat) (σ1 : RtState) (tbs : Nat → BitVec 64) (Bs R : List Topo.Blk)
     (d : MachineData) : Prop where
   df : d.df = false
@@ -60,7 +60,7 @@ theorem saves_keep : ∀ x ∈ saves, x.2 ∈ keepOffs := by decide
 
 section
 
-variable [Kraken.Labels] {rt : Runtime} {Sc : Nat} {σ σ1 σ2 : RtState} {c P tb p wp : BitVec 64} {off T i : Nat}
+variable [Host] {rt : Runtime} {Sc : Nat} {σ σ1 σ2 : RtState} {c P tb p wp : BitVec 64} {off T i : Nat}
   {tbs : Nat → BitVec 64} {m d d' : MachineData} {Bs B B' R take give : List Topo.Blk} {G W : BitVec 64 → Prop}
 
 /-- **A loop's head is a turn that holds nothing.** -/
@@ -94,7 +94,7 @@ theorem turnW_mine (h : ClosurePre rt Sc σ c P T m) (hs : SpawnReady Sc σ c P 
     obtain ⟨r, hr, hin⟩ := hq
     exact mapped_inRange (hs.std r hr).1 hin
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A kept word of the frame, where the bytes that change are none of its. -/
 theorem keep_word {o v : Nat} (ho : o ∈ keepOffs)
     (he : ∀ q, InRange (fb m + BitVec.ofNat 64 o) 8 q → d'.dmem.get? q = d.dmem.get? q)

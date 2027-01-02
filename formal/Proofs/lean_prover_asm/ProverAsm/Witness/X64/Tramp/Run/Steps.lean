@@ -103,7 +103,7 @@ theorem g17_of {Out : BitVec 64 → Prop}
 
 /-- **A call after a failed allocation, reached by a walk from a cut**: the leaf at one of `stopSites` with
 RSP the frame reaches `FailStop`. -/
-theorem stop_leaf (hp : Placed code k) (hx : Ok x) {Out : BitVec 64 → Prop}
+theorem stop_leaf (href : Host.refuses) (hp : Placed code k) (hx : Ok x) {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At2 k x.m0 48 Out H c P g st (rtRel x.Oth)) (hrs : c.rs = rs9) (h20 : g 20 = x.fr - 8#64) {S : SState}
@@ -122,7 +122,7 @@ theorem stop_leaf (hp : Placed code k) (hx : Ok x) {Out : BitVec 64 → Prop}
   obtain ⟨d, pc⟩ := st'
   simp only at hpc hr
   subst hpc
-  refine stop_at hp hi (fun j hj ↦ ?_) ?_ fun j hj ↦ ?_
+  refine stop_at href hp hi (fun j hj ↦ ?_) ?_ fun j hj ↦ ?_
   · rw [hr, BitVec.add_sub_cancel]
     exact hk _ (hA.wf.mapped 4 _ _ hb j (by omega))
   · rw [hr, BitVec.add_sub_cancel]
@@ -133,7 +133,7 @@ theorem stop_leaf (hp : Placed code k) (hx : Ok x) {Out : BitVec 64 → Prop}
 
 omit [Host] in
 /-- A test of an allocation's result: the ghost `j` is `0`. -/
-theorem zero_of_test [Kraken.Labels] {env : Env} {j : Nat}
+theorem zero_of_test [Host] {env : Env} {j : Nat}
     (h : (SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0)).eval env = true) : env.vars j = 0 := by
   simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low, Width.bits, BitVec.setWidth_eq, BitVec.and_self] at h
   exact eq_of_beq h
@@ -142,8 +142,8 @@ theorem zero_of_test [Kraken.Labels] {env : Env} {j : Nat}
 theorem null_of_run {bs : List (BitVec 64 × Nat)} {i : Nat} (hi : i ∈ [88, 94]) {st : MachineState} (hpc : st.pc = Host.addrOf (k + i))
     {Q : MachineState → Prop} (h : Eventually (x.code bs) (fun st' ↦ (reg st.data .rax = 0 ∧ FailStop st') ∨ Q st') st) :
     Eventually (x.tr bs) (fun st' ↦ ClaimNull (runCalls k) st' ∨ Q st') st :=
-  Eventually.of_imp allocRun ((eventually_reachesAcc h).monoR fun _ ⟨h, hr⟩ ↦
-    h.imp_left fun ⟨h0, hf⟩ ↦ ⟨_, List.mem_map_of_mem hi, st, hpc, h0, hr, hf⟩)
+  (eventually_reachesAcc h).thenR allocRun fun _ ⟨h, hr⟩ ↦ .done _ <|
+    h.imp_left fun ⟨h0, hf⟩ ↦ ⟨_, List.mem_map_of_mem hi, st, hpc, h0, hr, ⟨hf.1, hf.2.1, hf.2.2⟩, hf.2.2⟩
 
 end
 

@@ -29,7 +29,7 @@ open ProverX64V3Clmul.Mle.EqTabSer (toNat_add eq_add_of_inRange)
 /-- **The dispatch's layout**: the environment at `F + 176`, the slots' view at `F + 120`, the
 closures at `F + 192`, the captures at `F + 208`, `high`'s and `low`'s `Vec`s at `F + 96` and
 `F + 152`, `low_vars` at `F + 64` (`F = fb m0 + 8`). -/
-def mleY [Kraken.Labels] (m0 : MachineData) (pt : List E) (tl : Nat) (p hi sl : BitVec 64) (T : Nat) :
+def mleY [Host] (m0 : MachineData) (pt : List E) (tl : Nat) (p hi sl : BitVec 64) (T : Nat) :
     MleLayout where
   data := fb m0 + BitVec.ofNat 64 184
   s := fb m0 + BitVec.ofNat 64 128
@@ -49,7 +49,7 @@ def mleY [Kraken.Labels] (m0 : MachineData) (pt : List E) (tl : Nat) (p hi sl : 
   lv := lvOf pt
 
 /-- **What the job reads of the entry** beyond `Ent`. -/
-structure EntJ [Kraken.Labels] (S : Nat) (σ : RtState) (X : Disp) (lines : Nat → BitVec 64 × Nat)
+structure EntJ [Host] (S : Nat) (σ : RtState) (X : Disp) (lines : Nat → BitVec 64 × Nat)
     (m0 : MachineData) : Prop where
   c16 : WordAt m0.dmem (addrOf mleConst) 16 mleConstWord
   cAl : (addrOf mleConst).toNat % 16 = 0

@@ -55,7 +55,7 @@ inductive CallKind where
 def callKinds (c : List Directive) : List CallKind :=
   c.filterMap fun d ↦ match d with
     | .instr (.regular _ _ (.call (.rel (.sub (.label l) _)))) => some (if isPltLabel l then .lib else .direct l)
-    | .instr (.regular _ _ (.call (.mem ⟨some .rip, none, .sub (.label _) _⟩))) => some .lib
+    | .instr (.regular _ _ (.call (.mem ⟨some .rip, none, .sub (.label _) _, none⟩))) => some .lib
     | .instr (.regular _ _ (.call _)) => some .indirect
     | .instr (.regular _ _ (.jmp (.rel (.sub (.label l) _)))) =>
       if isLocalLabel l then none else some (if isPltLabel l then .lib else .direct l)

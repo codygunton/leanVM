@@ -145,7 +145,7 @@ theorem rtPre (m : MachineData) (hd : m.dmem = dm) (hr : rspOf m = rsp) : RtPre 
 
 /-- `drop_glue::<Form>`'s entry: RDI the form. -/
 def mD : MachineData :=
-  { regs := { rsp := UInt64.ofBitVec rsp, rdi := UInt64.ofBitVec fa }, dmem := dm }
+  { fsBase := 0, regs := { rsp := UInt64.ofBitVec rsp, rdi := UInt64.ofBitVec fa }, dmem := dm }
 
 /-- **`drop_glue::<Form>`'s precondition holds**, with 64 bytes of stack. -/
 theorem dropForm_pre : DropFormPre rt 64 σ (constant sepStateRs) (some leaf) mD := by
@@ -166,7 +166,7 @@ theorem dropForm_pre : DropFormPre rt 64 σ (constant sepStateRs) (some leaf) mD
 
 /-- The closure's entry: RDI the result, RSI the closure, RDX the counter. -/
 def mC : MachineData :=
-  { regs := { rsp := 0x70008, rdi := 0x15000, rsi := 0x14000, rdx := 0x10000 }, dmem := dm }
+  { fsBase := 0, regs := { rsp := 0x70008, rdi := 0x15000, rsi := 0x14000, rdx := 0x10000 }, dmem := dm }
 
 /-- **`counted`'s closure's precondition holds**, with 64 bytes of stack and every tree at height `0`: two empty
 prefix forms, one empty suffix form, the counter `constant(SEP_STATE)`. -/

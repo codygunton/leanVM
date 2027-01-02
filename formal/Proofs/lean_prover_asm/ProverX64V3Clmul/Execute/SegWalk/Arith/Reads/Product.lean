@@ -18,7 +18,7 @@ open ProverX64V3Clmul.Field.Powers
 
 public section
 
-variable [Kraken.Labels] (env : Env)
+variable [Host] (env : Env)
 
 theorem eval_d0R_lo : (d0R .clmul).eval env = lo64 (mulUnreduced (pOf env) (xOf env)).d0 := by
   simp only [d0R, eval_xr, eval_cl_lo, mulUnreduced_eq, lo64_xor, Sym.eval, f192Of]
@@ -36,7 +36,7 @@ theorem eval_d1R_hi : (d1R .clmulhi).eval env = hi64 (mulUnreduced (pOf env) (xO
   simp only [d1R, eval_xr, eval_cl_hi, mulUnreduced_eq, hi64_xor, Sym.eval, f192Of]
   ac_rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `reduce` of a 128-bit coefficient, by its qwords. -/
 theorem reduce_halves (p : BitVec 128) :
     ProverAsm.Field.reduce p = ProverAsm.Field.reduceHalves (lo64 p) (hi64 p) := by

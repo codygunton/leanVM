@@ -597,10 +597,10 @@ def ForEachVtableAt [Kraken.Labels] (callOnce tramp : Label) (d : DataMem) (vt :
     WordAt d (vt + 40#64) 8 (Kraken.label! tramp).toBitVec.toNat
 
 /-- The job `for_each(n, …)` publishes with the trampoline `tramp`: `n` tasks. -/
-def forEachJob [Kraken.Labels] (tramp : Label) (data vt : BitVec 64) (n : Nat) : Job :=
+def forEachJob [Host] (tramp : Label) (data vt : BitVec 64) (n : Nat) : Job :=
   ⟨data, vt, n, Kraken.label! tramp⟩
 
-theorem forEach_jobAt [Kraken.Labels] {callOnce tramp : Label} {d : DataMem} {p data vt : BitVec 64}
+theorem forEach_jobAt [Host] {callOnce tramp : Label} {d : DataMem} {p data vt : BitVec 64}
     {n : Nat} (h0 : data ≠ 0) (hd : WordAt d (p + BitVec.ofNat 64 poolJob) 8 data.toNat)
     (hv : WordAt d (p + BitVec.ofNat 64 (poolJob + 8)) 8 vt.toNat)
     (hn : WordAt d (p + BitVec.ofNat 64 (poolJob + 16)) 8 n)

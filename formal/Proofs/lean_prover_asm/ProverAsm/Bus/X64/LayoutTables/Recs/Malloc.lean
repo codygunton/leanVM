@@ -25,9 +25,9 @@ set_option Elab.async false
 
 /-- **After a `malloc` of `n` bytes**, its result the ghost `j`: null, or a new block of `n` bytes among the blocks the
 code is filling. -/
-def HMal [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (F : Nat) (P : (Nat → BitVec 64) → Prop)
+def HMal [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (F : Nat) (P : (Nat → BitVec 64) → Prop)
     (r : GRecs) (pad : List (BitVec 64 × Nat)) (j n : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  (g j = 0 ∧ Held rt σ0 m0 F P r pad g d) ∨ (g j ≠ 0 ∧ Held rt σ0 m0 F P r (pad ++ [(g j, n)]) g d)
+  (g j = 0 ∧ Held rt σ0 m0 F P r pad g d ∧ Host.refuses) ∨ (g j ≠ 0 ∧ Held rt σ0 m0 F P r (pad ++ [(g j, n)]) g d)
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr F N : Nat} {σ0 : RtState} {m0 : MachineData}
@@ -113,8 +113,8 @@ theorem held_malloc (hmal : MallocSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr
   show HMal rt σ0 m0 F Q r (padF _) j sz _ st2.data
   unfold HMal
   rw [hj st2.data, hpad st2.data]
-  rcases hal.2 with ⟨h0, hl2⟩ | ⟨h0, hH, hal8, hl2⟩
-  · exact .inl ⟨h0, hdf2, hQ st2.data, hpk, σ', s, hrt2, by rw [hl2]; exact hperm, hnb2, hat2⟩
+  rcases hal.2 with ⟨h0, hl2, hr⟩ | ⟨h0, hH, hal8, hl2⟩
+  · exact .inl ⟨h0, ⟨hdf2, hQ st2.data, hpk, σ', s, hrt2, by rw [hl2]; exact hperm, hnb2, hat2⟩, hr⟩
   · have h8' : (reg st2.data .rax).toNat % 8 = 0 := hal8 3 (by decide) h8
     refine .inr ⟨h0, hdf2, hQ st2.data, fun x hx => ?_, σ', s, hrt2, ?_, fun x hx => ?_, hat2⟩
     · rcases List.mem_append.mp hx with hx | hx

@@ -32,7 +32,7 @@ theorem toNat_add_lit {i k : Nat} (h : i + k < 2 ^ 64) :
     (BitVec.ofNat 64 i + BitVec.ofNat 64 k).toNat = i + k := by
   rw [← BitVec.ofNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `i + k ≥ len`: `cmpq %rdx, %r14; jae` with `r14 = i + k`. -/
 abbrev availN (k : Nat) : SBool :=

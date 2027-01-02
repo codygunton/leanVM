@@ -34,7 +34,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **A byte of data memory that no code of the fragment writes**: off what it writes (`OffStart`), off the GOT slots,
 and none that a dispatch reads or that the pool's threads use. -/
@@ -66,7 +66,7 @@ end
 public section
 
 /-- A byte of a region off the GOT slots is off them. -/
-theorem gotApart_byte [Kraken.Labels] {a q : BitVec 64} {n : Nat} (h : GotApart a n) (hq : InRange a n q) :
+theorem gotApart_byte [Host] {a q : BitVec 64} {n : Nat} (h : GotApart a n) (hq : InRange a n q) :
     GotApart q 1 := fun l hl i hi hx => h l hl i hi (by rw [BarFix.one hx]; exact hq)
 
 section

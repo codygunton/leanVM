@@ -52,14 +52,14 @@ def Hh (m0 : MachineData) (g : Nat → BitVec 64) (a : BitVec 64) : Prop :=
   InRange (g 21) (24 * idx m0 g) a
 
 /-- At the head: the sponge after `i` challenges in the transcript, its tag in RAX (ghost 31). -/
-def PH [Kraken.Labels] (rt : Runtime) (Sm N : Nat) (σ : RtState) (sp : Sponge) (m0 : MachineData)
+def PH [Host] (rt : Runtime) (Sm N : Nat) (σ : RtState) (sp : Sponge) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Labs g ∧ Mal rt Sm N σ m0 (g 21) d ∧ g 21 ≠ 0 ∧ Iter sp m0 g d ∧
     g 31 = tagOf (sampledN sp (idx m0 g)).2 ∧ FsAt d.dmem (reg m0 .rsi) (sampledN sp (idx m0 g)).2
 
 /-- After `duplex`: no challenge was waiting, the transcript's sponge the one `sample` leaves, the
 challenge in the frame at `40`. -/
-def PD [Kraken.Labels] (rt : Runtime) (Sm N : Nat) (σ : RtState) (sp : Sponge) (m0 : MachineData)
+def PD [Host] (rt : Runtime) (Sm N : Nat) (σ : RtState) (sp : Sponge) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Labs g ∧ Mal rt Sm N σ m0 (g 21) d ∧ g 21 ≠ 0 ∧ Iter sp m0 g d ∧
     (sampledN sp (idx m0 g)).2.ground = none ∧
@@ -108,7 +108,7 @@ theorem lookup_none {σ : List (Nat × Sym)} {j : Nat} (h : ∀ q ∈ σ, q.1 �
     exact ih fun q hq ↦ h q (List.mem_cons_of_mem _ hq)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem gOf_keep {σ : List (Nat × Sym)} {j : Nat} (h : ∀ q ∈ σ, q.1 ≠ j) {env : Env} :
     gOf σ env j = env.vars j := by
@@ -123,7 +123,7 @@ end
 /-! ## Numbers -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {Sm N : Nat} {σ : RtState} {sp : Sponge} {pf : List UInt8}
+variable [Host] {rt : Runtime} {Sm N : Nat} {σ : RtState} {sp : Sponge} {pf : List UInt8}
   {os : List (List UInt8)} {ph : PsHeap} {m0 : MachineData}
 
 /-- The block's numbers: in range, apart from the stack, `out`, the transcript, the round
@@ -171,7 +171,7 @@ end
 /-! ## The loop's regions -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {Sm N : Nat} {σ : RtState} {sp : Sponge} {pf : List UInt8}
+variable [Host] {rt : Runtime} {Sm N : Nat} {σ : RtState} {sp : Sponge} {pf : List UInt8}
   {os : List (List UInt8)} {ph : PsHeap} {m0 : MachineData}
 
 /-- A byte a loop walk may write (the frame, `out`, the transcript's state, the element), as
@@ -199,7 +199,7 @@ theorem inLim_loop {c : Cut} (hrs : c.rs = baseRs ++ [(30, 24)]) {g : Nat → Bi
   · exact .inr (.inr (.inr ⟨by omega, by omega⟩))
 
 /-- **The loop's numbers** at a cut with the loop's ghosts. -/
-structure LNums (N : Nat) (m0 : MachineData) (g : Nat → BitVec 64) [Kraken.Labels] : Prop where
+structure LNums (N : Nat) (m0 : MachineData) (g : Nat → BitVec 64) [Host] : Prop where
   pre : Nums N m0
   b : BNums N m0 (g 21)
   f : (g 17).toNat = (rspOf m0).toNat - frameSize
@@ -272,7 +272,7 @@ end
 /-! ## The element's region -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {Sm N : Nat} {σ : RtState} {sp : Sponge} {pf : List UInt8}
+variable [Host] {rt : Runtime} {Sm N : Nat} {σ : RtState} {sp : Sponge} {pf : List UInt8}
   {os : List (List UInt8)} {ph : PsHeap} {m0 : MachineData}
 
 /-- **Element `j`'s region is fresh at the head**: in the block, so apart from the frame, `out`, the
@@ -339,7 +339,7 @@ end
 /-! ## Memory across a loop walk -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {Sm N : Nat} {σ : RtState} {sp : Sponge} {pf : List UInt8}
+variable [Host] {rt : Runtime} {Sm N : Nat} {σ : RtState} {sp : Sponge} {pf : List UInt8}
   {os : List (List UInt8)} {ph : PsHeap} {m0 : MachineData}
 
 /-- A byte a loop walk or `duplex` writes, as numbers: the stack below the entry's RSP, `out`, the
@@ -428,7 +428,7 @@ theorem elems_keep {g : Nat → BitVec 64} (hl : LNums N m0 g) {d d' : DataMem} 
   have hps := hb.ps
   rcases hV _ hv with h | h | h | h <;> rw [ha] at h <;> omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- One element more. -/
 theorem elems_snoc {d : DataMem} {buf : BitVec 64} {c : Nat} (he : Elems sp d buf c)
     (hnew : BytesAt d (buf + BitVec.ofNat 64 (24 * c)) (chal sp c).toBytes) :
@@ -438,7 +438,7 @@ theorem elems_snoc {d : DataMem} {buf : BitVec 64} {c : Nat} (he : Elems sp d bu
   · obtain rfl : j = c := by omega
     exact hnew
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The ghosts one element on**: RBX one less (at least two before), the offset and the address
 `24` more. -/
 theorem iter_next {g g' : Nat → BitVec 64} {d d' : MachineData} (hit : Iter sp m0 g d)

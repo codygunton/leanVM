@@ -30,7 +30,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The bytes that the runtime may change from the base on. -/
 abbrev Call.Gone (c : Call) (q : BitVec 64) : Prop := RtMem c.σ c.T c.sc.lines c.m0.dmem q
@@ -143,7 +143,7 @@ theorem Pre.reads_some (hp : Pre X c) (hq : DispatchReads c.pool c.wp c.T c.cell
 
 omit [Host] in
 /-- A dispatch reads the bytes that a ready pool fixes. -/
-theorem fixed_reads [Kraken.Labels] (hq : PoolFixed c.T c.wp c.cell q) :
+theorem fixed_reads [Host] (hq : PoolFixed c.T c.wp c.cell q) :
     DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q := by
   rcases hq with (hq | hq | hq) | hq | ⟨hT, hq⟩
   · exact .inr (.inl hq)

@@ -29,7 +29,7 @@ open ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Commit.Merkle ProverAsm.C
 
 @[expose] public section
 
-variable [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData)
+variable [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData)
 
 /-- A block the run allocated, live at `σ`. -/
 structure Blk (σ : RtState) (b : BitVec 64) (n : Nat) : Prop where
@@ -76,7 +76,7 @@ theorem rtF_frame {σ : RtState} {d d' : DataMem} (h : RtF rt σ0 m0 σ d) (hk :
       rw [hs p fun hW => by have := hm p hW; rw [Option.isNone_iff_eq_none.mp h0] at this; cases this]
       exact h0, h.threads⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Blk.keep {σ σ' : RtState} {b : BitVec 64} {n : Nat} (h : Blk σ0 m0 σ b n)
     (hk : KeepsLive σ σ') : Blk σ0 m0 σ' b n :=
   ⟨hk _ h.live, h.fresh, h.noWrap, h.bytes⟩
@@ -96,21 +96,21 @@ theorem rtF_post {S : Nat} {σ σ' : RtState} {G : BitVec 64 → Prop} {d1 d2 : 
   · exact ProverX64V3Clmul.Runtime.isNone_of_keptOff hk0 h1
   · exact hG p h1
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The live blocks after an allocation that kept them and handed out `(p, n)`. -/
 theorem keeps_cons {σ σ' : RtState} {b : BitVec 64 × Nat} (h : σ'.live = b :: σ.live) :
     KeepsLive σ σ' := fun x hx => by rw [h]; exact List.mem_cons_of_mem _ hx
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem keeps_eq {σ σ' : RtState} (h : σ'.live = σ.live) : KeepsLive σ σ' := fun x hx => by
   rw [h]; exact hx
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A call that keeps the live blocks as they are makes no block live. -/
 theorem new_eq {σ σ' : RtState} (h : σ'.live = σ.live) :
     ∀ b ∈ σ'.live, b ∉ σ.live → Blk σ0 m0 σ' b.1 b.2 := fun _ hb hn => absurd (h ▸ hb) hn
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- An allocation that handed out the block `(p, n)` makes only it live. -/
 theorem new_cons {σ σ' : RtState} {p : BitVec 64} {n : Nat} (h : σ'.live = (p, n) :: σ.live)
     (hb : Blk σ0 m0 σ' p n) : ∀ b ∈ σ'.live, b ∉ σ.live → Blk σ0 m0 σ' b.1 b.2 := fun b hbl hn => by
@@ -138,7 +138,7 @@ theorem blk_alloc {S : Nat} {σ σ' : RtState} {d1 d2 : MachineData} {p : BitVec
   · rw [Option.isNone_iff_eq_none.mp h1] at hm; cases hm
   · exact h1
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- An address the runtime does not own at the entry and that is data memory then is no byte of a
 block the run allocated. -/
 theorem Blk.not_mem {σ : RtState} {b : BitVec 64} {n : Nat} (h : Blk σ0 m0 σ b n) {a : BitVec 64}

@@ -53,7 +53,7 @@ theorem red_accSpec (k : Nat) {c : Nat} (hc : c < 3) :
     simp only [List.flatMap_cons, denD_append, List.map_cons, List.sum_cons, lwk_add] at ih ⊢
     rw [red_xor, ih, netD_red hc (fun m _ => xsD_lims R g xy.1 m 0) (fun m _ => xsD_lims R g xy.2 m 0)]
 
-variable [Kraken.Labels] {F F' : List (Nat × Fact RD)} {env : Env}
+variable [Host] {F F' : List (Nat × Fact RD)} {env : Env}
 
 /-- **An edge keeps the accumulators**, each word new and checked, the sums increased. -/
 theorem accInv_step (hR : R.Ok) {σ : List (Nat × Sym)} (hok : factsOk R σ F F' (accSpec R) = true)

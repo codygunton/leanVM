@@ -22,7 +22,7 @@ open ProverAsm.Model.KeccakGkr (grpSize)
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The group's size and the slots left after it**, from the code's two branches (`cmp $8`): the
 size `2^log2 n` below `8`, or `8`. -/
@@ -91,7 +91,7 @@ theorem split_eval {env : Env} {n : Nat} (h71 : env.vars 71 = BitVec.ofNat 64 n)
   have := of_decide_eq_false h
   rw [e3]; exact decide_eq_false (by omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A group's push's ghosts: the slots left, the size, the entry. -/
 theorem σgrp_ghosts (S : SState) (r : Reg64) :
     ∀ q ∈ σgrp S r, 21 ≤ q.1 ∧ q.1 ≠ 101 ∧ q.1 ≠ 102 := by

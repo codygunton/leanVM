@@ -5,6 +5,11 @@ public import ProverAsm.Contract.Commit.Standard
 public import ProverAsm.Witness.ImageWindows
 public import Bridge.Elf.ElfWitness
 import ProverAsm.Heavy
+public meta import Bridge.Elf.ElfWitness
+public meta import ProverAsm.Contract.Commit.Standard
+public meta import ProverAsm.Contract.Prove.ImageListsAll
+public meta import ProverAsm.Contract.Prove.ImageProject
+public meta import ProverAsm.Witness.ImageWindows
 
 /-!
 # The combined witness, part 1: Prove's image has linked addresses
@@ -82,11 +87,11 @@ theorem not_mem_of_keys {L L' : List Label} (h : ∀ k ∈ L.map labelKey, k ∉
 /-- No writable static has the label of a read-only object. -/
 theorem prove_off : ∀ k ∈ (proveImageAll.statics.map (·.1)).map labelKey,
     k ∉ (fixedLabels proveImageAll).map labelKey := by
-  decide +kernel
+  heavy_decide
 
 /-- No `tls_index` has the label of a read-only object. -/
 theorem prove_tlsOff : ∀ k ∈ proveImageAll.tls.map labelKey, k ∉ (readOnlyLabels proveImageAll).map labelKey := by
-  decide +kernel
+  heavy_decide
 
 /-- Prove's image has two groups: the Merkle sink's, and `stack_offsets`' constant pools. -/
 theorem mem_groups {g : List (Label × List UInt8) × List (Label × Nat)} (hg : g ∈ proveImageAll.groups) :

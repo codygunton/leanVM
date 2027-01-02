@@ -39,14 +39,14 @@ theorem host_lib (B : Nat) : ∃ Op, LibOk (wrt B) (BitVec.ofNat 64 tlsBase) Op 
     memmove := fun _ => memmove_spec hp host_dfKept
     memset := fun _ => memset_contract host_dfKept hmemset
     bcmp := fun _ => .of_kept host_dfKept (bcmp_spec hp)
-    calloc := fun _ => calloc_spec hp host_dfKept hmemset
+    calloc := fun _ => calloc_spec hp host_dfKept hmemset (hR := host_refuses)
     tls := fun _ => tlsGetAddr_spec hp host_dfKept _
     plt := tlsGetAddr_plt hp
     cxa := fun _ => cxaThreadAtexit_spec hp host_dfKept
-    memalign := fun _ => posixMemalign_spec hp host_dfKept
-    malloc := fun _ => malloc_spec hp host_dfKept
+    memalign := fun _ => posixMemalign_spec hp host_dfKept (hR := host_refuses)
+    malloc := fun _ => malloc_spec hp host_dfKept (hR := host_refuses)
     free := fun _ => free_spec hp host_dfKept
-    realloc := fun _ => realloc_spec hp host_dfKept hmemcpy
+    realloc := fun _ => realloc_spec hp host_dfKept hmemcpy (hR := host_refuses)
     futexWake := fun _ => futexWake_spec hp host_dfKept
     onceBegin := fun _ => once_begin hp host_dfKept
     onceEnd := fun ho h _ _ _ => once_end_in hp ho h
@@ -65,11 +65,11 @@ theorem contracts_hold {B S : Nat} (hB : B ≤ S) :
   have hmemset : Spec (Kraken.label! "memset") MemsetPre MemsetPost := Mem.Memset.memset_spec hms
   obtain ⟨_, hL⟩ := host_lib B
   exact ⟨⟨hB, host_current.symm, fun _ => trivial⟩, rfl, memcpy_contract host_dfKept hmemcpy, memmove_spec hp host_dfKept,
-    memset_contract host_dfKept hmemset, bcmp_spec hp, malloc_spec hp host_dfKept,
-    calloc_spec hp host_dfKept hmemset, realloc_spec hp host_dfKept hmemcpy,
-    posixMemalign_spec hp host_dfKept, free_spec hp host_dfKept, futexWake_spec hp host_dfKept,
+    memset_contract host_dfKept hmemset, bcmp_spec hp, malloc_spec hp host_dfKept (hR := host_refuses),
+    calloc_spec hp host_dfKept hmemset (hR := host_refuses), realloc_spec hp host_dfKept hmemcpy (hR := host_refuses),
+    posixMemalign_spec hp host_dfKept (hR := host_refuses), free_spec hp host_dfKept, futexWake_spec hp host_dfKept,
     tlsGetAddr_spec hp host_dfKept (wrt B), tlsGetAddr_plt hp, log10_spec hp (wrt B), (cxaThreadAtexit_spec hp host_dfKept).spec,
-    topologyInit_spec hp, poolInit_spec hp,
+    topologyInit_spec hp, poolInit_spec hp (hR := host_refuses),
     drain_spec hp libc_flags hL, onceCall_spec hp host_dfKept⟩
 
 /-- **What the end statements take holds on the witness host**, for every stack `Sw` of the workers. -/

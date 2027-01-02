@@ -72,7 +72,7 @@ example (rt : Runtime) (S0 S : Nat) (hS : S0 + 512 ≤ S) : ∃ k k',
     NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Getenv0.code k' ∧
     Deployment.C12.Target.dbgProfAbsentGetenv rt S0 ∧ MemcpySpec rt S0 ∧ EnvVarDbgProfSpec rt S := by
   obtain ⟨k, hk⟩ := placedS (f := Place.Runtime1.fEnvVarInner)
-    (ColdLib.in_Runtime1 (List.mem_of_getElem? (show Place.Runtime1.fns[12]? = some Place.Runtime1.fEnvVarInner from rfl))) (by decide +kernel)
+    (ColdLib.in_Runtime1 (List.mem_of_getElem? (show Place.Runtime1.fns[13]? = some Place.Runtime1.fEnvVarInner from rfl))) (by decide +kernel)
   obtain ⟨k', hk'⟩ := placedS (f := Place.Runtime1.fGetenv0) (ColdLib.in_Runtime1 (by simp [Place.Runtime1.fns])) (by decide +kernel)
   obtain ⟨_, hg⟩ := getenvS
   have ha := dbgProfAbsentGetenv_of hg dfKeptS rt S0
@@ -82,7 +82,7 @@ example (rt : Runtime) (S0 S : Nat) (hS : S0 + 512 ≤ S) : ∃ k k',
 
 /-- **C12.17 (entropy) on the joint host**: the six functions are placed and the witness's C library meets `HrkCallsOn` in each execution, for the
 runtime `wrt B`. So for each stack `832 + B ≤ S` an execution that enters `hashmap_random_keys` has one of the named ends. -/
-example (B S : Nat) (hS : 832 + B ≤ S) (r : Nat → MachineState) (p : Nat) (σ : RtState) (m : MachineData) (ht : ProverX64V3Clmul.DispKit.Trace r)
+example (B S : Nat) (hS : 832 + B ≤ S) (r : Nat → MachineState) (p : Nat) (σ : RtState) (m : MachineData) (ht : ProverX64V3Clmul.DispKit.Trace r) (hb : (r 0).data.fsBase = Host.tp)
     (h0 : r p = ⟨m, Kraken.label! hashmapRandomKeysLabel⟩) (hm : LeafPre (wrt B) S σ m) (hc : PathMaskAt m.dmem) :
     ∃ j, p ≤ j ∧ (ProverX64V3Clmul.DispKit.BackFrom m (r j) ∧ LeafPost (wrt B) S σ m (r j).data ∨
       ∃ i, p ≤ i ∧ (EntropyAt r i seenE bumpW m j ∨ EntropyEndless r i bumpW m ∨ EntropyBlocked r i m j)) := by
@@ -96,7 +96,7 @@ example (B S : Nat) (hS : 832 + B ≤ S) (r : Nat → MachineState) (p : Nat) (�
   obtain ⟨_, h4⟩ := P.openC
   obtain ⟨_, h5⟩ := P.interrupted
   obtain ⟨_, h6⟩ := P.once
-  exact Deployment.C12.Target.entropyReturnFrame_holds _ S B bumpW seenE _ _ _ _ _ _ hS h1 h2 h3 h4 h5 h6 r p σ m ht (hL.calls.on ht) h0 hm hc
+  exact Deployment.C12.Target.entropyReturnFrame_holds _ S B bumpW seenE _ _ _ _ _ _ hS h1 h2 h3 h4 h5 h6 r p σ m ht hb (hL.calls.on ht hb) h0 hm hc
 
 end
 

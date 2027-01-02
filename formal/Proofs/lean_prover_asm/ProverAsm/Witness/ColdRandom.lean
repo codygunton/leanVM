@@ -14,7 +14,7 @@ import ProverAsm.Contract.Prove.RunCode
 import ProverX64V3Clmul.Execute.ExecOnce.ExecPlacedOf
 import ProverX64V3Clmul.Execute.ExecOnce.ProveRunOwn
 import ProverX64V3Clmul.Execute.ExecOnce.ProveStacks
-import ProverX64V3Clmul.Runtime.TraceExists
+import ProverX64V3Clmul.Runtime.TraceBack
 import ProverX64V3Clmul.Trace.Append.Seg
 import ProverAsm.Heavy
 
@@ -27,7 +27,7 @@ import ProverAsm.Heavy
 - **`cold_entry`**: they hold together, with no premise, on `ColdLib.host2` at the first call of a process, for an input on which the executor halts;
 - `hrkCalls_of_lib`: on each host with the model library, its five functions for the random bytes return as `HrkCalls` asks.
 
-**It is a consistency example on a model library**, as `Witness/ColdCall.lean`: no real process, one input of one instruction, no thread is made. The execution is some one that exists (`exists_trace`). That it returns, or which end it has, is not said.
+**It is a consistency example on a model library**, as `Witness/ColdCall.lean`: no real process, one input of one instruction, no thread is made. The execution is some one that exists (`trace_exists`). That it returns, or which end it has, is not said.
 -/
 
 namespace ProverAsm.Witness.ColdCall
@@ -39,7 +39,7 @@ open ProverAsm.Runtime.Hrk (HrkCalls HrkCallsOn PathMaskAt pathMask)
 open ProverAsm.Statement.Build.X64 (gPowTablesLabel)
 open ProverAsm.Witness.EntryProve ProverAsm.Witness.ColdLib ProverAsm.Witness.CallHost
 open ProverAsm.Witness.EntryLoaded (argR wInput)
-open ProverX64V3Clmul.DispKit (PoolOwn TopoOwn Trace exists_trace)
+open ProverX64V3Clmul.DispKit (PoolOwn TopoOwn Trace trace_exists)
 open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
 
 public section
@@ -72,6 +72,7 @@ structure EntryPremises [Host] (b : ProverX64V3Clmul.Shim.Ctx) (x : ProverAsm.St
   valid : ProverAsm.Statement.ValidInput x
   rate : 1 ≤ x.rho ∧ x.rho ≤ 4
   trace : Trace T
+  base : (T 0).data.fsBase = Host.tp
   entry : T 0 = ⟨b.m0, Host.addrOf b.k⟩
   random : HrkCallsOn T b.rt b.rt.budget eno V
   mask : PathMaskAt b.m0.dmem
@@ -83,19 +84,19 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
 /-! ## They are the premises of the end theorems -/
 
 example (h : EntryPremises b x R M tb off Sw S Sc ke kp k ks kw t T eno V) := fun {Block C₀ szs secs p q v} (E : LayoutSecs szs secs p q v) ↦
-  p05_call (Block := Block) (C₀ := C₀) h.list h.more h.prove h.execution h.link E h.exec h.objects h.library h.getenv h.claimStack h.workerStack h.callerStack ⟨h.legal.hyp.align, h.legal.hyp.df⟩ h.legal h.kept h.valid h.rate h.trace h.entry h.random h.mask h.tables
+  p05_call (Block := Block) (C₀ := C₀) h.list h.more h.prove h.execution h.link E h.exec h.objects h.library h.getenv h.claimStack h.workerStack h.callerStack ⟨h.legal.hyp.align, h.legal.hyp.df⟩ h.legal h.kept h.valid h.rate h.trace h.base h.entry h.random h.mask h.tables
 
 example (h : EntryPremises b x R M tb off Sw S Sc ke kp k ks kw t T eno V) := fun {Block szs secs p q v} (E : LayoutSecs szs secs p q v) ↦
   pool_at_prove_run (Block := Block) h.fits h.list h.more h.prove h.execution h.cpuProve h.link E h.exec h.objects h.library h.getenv h.claimStack h.workerStack h.callerStack ⟨h.legal.hyp.align, h.legal.hyp.df⟩ h.legal h.kept h.valid (Nat.lt_of_le_of_lt h.rate.2 (by decide))
-    h.trace h.entry h.random h.mask h.tables
+    h.trace h.base h.entry h.random h.mask h.tables
 
 example (h : EntryPremises b x R M tb off Sw S Sc ke kp k ks kw t T eno V) := fun {Block szs secs p q v} (E : LayoutSecs szs secs p q v) ↦
   prove_execution_path (Block := Block) h.fits h.list h.more h.prove h.execution h.cpuProve h.once h.segments h.walk h.link E h.exec h.objects h.library h.getenv h.claimStack h.workerStack h.callerStack ⟨h.legal.hyp.align, h.legal.hyp.df⟩ h.legal h.kept h.valid
-    (Nat.lt_of_le_of_lt h.rate.2 (by decide)) h.trace h.entry h.random h.mask h.tables
+    (Nat.lt_of_le_of_lt h.rate.2 (by decide)) h.trace h.base h.entry h.random h.mask h.tables
 
 example (h : EntryPremises b x R M tb off Sw S Sc ke kp k ks kw t T eno V) := fun {Block szs secs p q v} (E : LayoutSecs szs secs p q v) ↦
   publication_ends (Block := Block) (Et := TopoOwn T b.rt tb) (Ep := PoolOwn T b.rt tb off) h.fits h.list h.more h.prove h.execution h.cpuProve h.link E h.exec h.objects h.library h.getenv h.claimStack h.workerStack h.callerStack ⟨h.legal.hyp.align, h.legal.hyp.df⟩ h.legal h.kept h.valid
-    (Nat.lt_of_le_of_lt h.rate.2 (by decide)) h.trace h.entry (startOnTrace_calls h.list h.library h.tables h.trace h.random h.legal.image h.mask) fun _ ↦ setupsEnd_run h.trace h.library
+    (Nat.lt_of_le_of_lt h.rate.2 (by decide)) h.trace h.base h.entry (startOnTrace_calls h.list h.library h.tables h.trace h.base h.random h.legal.image h.mask) fun _ ↦ setupsEnd_run h.trace h.base h.library
 
 /-- The walk's code is one of the ingested functions. -/
 theorem walk_of_list (hl : ListPlaced) : ∃ i, Placed ExecuteMem.code i :=
@@ -136,7 +137,7 @@ theorem cold_entry {Sl : Nat} (hs : Sl ≤ 400) : ∃ b R M Sw S Sc ke kp k ks k
   have hX : LaterCall.InWindows := fun l hl ↦ windows2 l hl
   obtain ⟨hI, hO, hM⟩ := premisesF (B := B) hostFacts2 hX hk
   obtain ⟨Sc, hL, c1, c2, c3⟩ := proveLibraryDf_of_stacks (T := 130160) hR (.of_contracts dfKept2 hR) (show max (B + 128448) (2 * B + 9936) ≤ 130160 by omega) hSw
-  obtain ⟨T, hT, hT0⟩ := exists_trace ⟨(bF k B Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt)).m0, Host.addrOf k⟩
+  obtain ⟨T, hT, hT0⟩ := trace_exists (fun _ h ↦ False.elim h) ⟨(bF k B Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt)).m0, Host.addrOf k⟩
   exact ⟨bF k B Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt), _, _, Sw, _, Sc, ke, _, _, _, _, T, {
     fits := by decide +kernel
     list := list2
@@ -161,8 +162,9 @@ theorem cold_entry {Sl : Nat} (hs : Sl ≤ 400) : ∃ b R M Sw S Sc ke kp k ks k
     valid := CallInput.valid_input
     rate := CallInput.rate_ok
     trace := hT
+    base := by rw [hT0]; rfl
     entry := hT0
-    random := (hrkCalls_of_lib dfKept2 entropy2 libc_in B B).on hT
+    random := (hrkCalls_of_lib dfKept2 entropy2 libc_in B B).on hT (by rw [hT0]; rfl)
     mask := pathMask_of_legal hI
     tables := tables_pos windows2 }, CallInput.executes, congrArg wrt hB, k, hB ▸ rfl⟩
 

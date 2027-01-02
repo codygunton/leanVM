@@ -70,7 +70,7 @@ theorem pos_idxOf {q : Pos} (h : q ∈ posL) : pos (posL.idxOf q) = q := by
     List.getElem_idxOf]
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
   (tf tg : Option Node)
 
 /-- A cut's facts by its place; none past the table's. -/

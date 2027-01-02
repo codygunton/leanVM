@@ -100,7 +100,7 @@ theorem ite01 (c : Bool) :
       if c = true then 1#8 else 0#8 := by
   cases c <;> rfl
 
-theorem cA_spec [Kraken.Labels] {env : Env} {b : Bool} (h : cA.eval env = b) :
+theorem cA_spec [Host] {env : Env} {b : Bool} (h : cA.eval env = b) :
     b = !(decide ((env.vars 4).toNat < 17) && decide ((env.vars 4).toNat ≤ (env.vars 5).toNat)) := by
   subst h
   have e1 : c1.eval env = decide ((env.vars 4).toNat < 17) := by
@@ -122,7 +122,7 @@ theorem cA_spec [Kraken.Labels] {env : Env} {b : Bool} (h : cA.eval env = b) :
   generalize decide ((env.vars 4).toNat ≤ (env.vars 5).toNat) = y
   cases x <;> cases y <;> decide
 
-theorem cZ_spec [Kraken.Labels] {env : Env} {b : Bool} (h : cZ.eval env = b) :
+theorem cZ_spec [Host] {env : Env} {b : Bool} (h : cZ.eval env = b) :
     b = decide ((env.vars 20).setWidth 32 = 0) := by
   subst h
   simp only [cZ, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low, Width.bits,
@@ -130,7 +130,7 @@ theorem cZ_spec [Kraken.Labels] {env : Env} {b : Bool} (h : cZ.eval env = b) :
   rw [show ∀ y : BitVec 32, BitVec.setWidth 32 (ext Width.W32 y) = y from fun y => low_ext .W32 y]
   by_cases hy : BitVec.setWidth 32 (env.vars 20) = 0#32 <;> simp [hy]
 
-theorem alignS_spec [Kraken.Labels] {env : Env} :
+theorem alignS_spec [Host] {env : Env} :
     (alignS.eval env).toNat = if 9 ≤ (env.vars 4).toNat then (env.vars 4).toNat else 8 := by
   simp only [alignS, Sym.eval, SBool.eval, CmpOp.apply, low, Width.bits, BitVec.setWidth_eq,
     BitVec.ult]
@@ -455,18 +455,18 @@ def PostP (rt : Runtime) (σ0 : RtState) (S : Nat) (m0 : MachineData) (g : Nat �
     (((g 20).setWidth 32 = 0 ∧ Handed S σ0 σ1 (fun _ ↦ False) m0 d (g 21) (reg m0 .rdi).toNat ∧
         (g 21).toNat % (reg m0 .rsi).toNat = 0 ∧
         σ1.live = (g 21, (reg m0 .rdi).toNat) :: σ0.live) ∨
-      ((g 20).setWidth 32 ≠ 0 ∧ σ1.live = σ0.live))
+      ((g 20).setWidth 32 ≠ 0 ∧ σ1.live = σ0.live ∧ Host.refuses))
 
 /-- The function's return, its contract's. -/
 def Done (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
     (∃ σ', Allocated rt S σ0 σ' m0 st.data (reg st.data .rax) (reg m0 .rdi).toNat
-      (fun p ↦ p.toNat % (reg m0 .rsi).toNat = 0)) ∧ st.data.df = false
+      (fun p ↦ p.toNat % (reg m0 .rsi).toNat = 0) Host.refuses) ∧ st.data.df = false
 
 /-- `Allocated` from a state with the same memory, RSP and callee-saved registers. -/
 theorem allocated_of_same {d m m' : MachineData} {σ σ' : RtState} {p : BitVec 64} {n : Nat}
-    {A A' : BitVec 64 → Prop} (hd : d.dmem = m.dmem) (hr : rspOf d = rspOf m) (hs : Saved m d)
-    (hA : A p → A' p) (h : Allocated rt S σ σ' d m' p n A) : Allocated rt S σ σ' m m' p n A' := by
+    {A A' : BitVec 64 → Prop} {why : Prop} (hd : d.dmem = m.dmem) (hr : rspOf d = rspOf m) (hs : Saved m d)
+    (hA : A p → A' p) (h : Allocated rt S σ σ' d m' p n A why) : Allocated rt S σ σ' m m' p n A' why := by
   obtain ⟨⟨hsv, hinv, hla, hso, hown, hgs⟩, hres, hhk⟩ := h
   have hsc : scratch d S = scratch m S := ProverX64V3Clmul.Runtime.scratch_congr hr
   refine ⟨⟨⟨fun r hr => (hsv.1 r hr).trans (hs.1 r hr), fun p hp h => hsv.2 p hp (hs.2 p h)⟩, hinv, hla, ?_, ?_, hgs⟩, ?_, fun p hp hn => hhk p hp (by rw [hd]; exact hn)⟩
@@ -797,7 +797,7 @@ answer means that its tail call of `malloc` answered `0` or its call of `posix_m
   ∀ σ, Spec (Kraken.label! rustAllocLabel)
     (fun m ↦ RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat ∧ CallRule m)
     (fun m m' ↦ ((∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
-      (fun p ↦ p.toNat % (reg m .rsi).toNat = 0)) ∧ m'.df = false) ∧
+      (fun p ↦ p.toNat % (reg m .rsi).toNat = 0) Host.refuses) ∧ m'.df = false) ∧
       (reg m' .rax = 0 → (rustAllocStage ka (retOf m)).FailedIn ⟨m, Kraken.label! rustAllocLabel⟩ ⟨m', retOf m⟩))
 
 /-- **`__rust_alloc` meets `RustAllocStageSpec`**, from `malloc`'s contract with the same stack and

@@ -49,7 +49,7 @@ theorem setCtrl_mir {i : Nat} {b : UInt8} : (T.setCtrl i b).ctrl (mirrorPos T.ma
 end
 
 section
-variable [Kraken.Labels] {C : Copy} {c : Ctx C} {env : Env}
+variable [Host] {C : Copy} {c : Ctx C} {env : Env}
 
 /-- The mirror's address: `ctrl + ((i - 16) & mask) + 16`. -/
 theorem mir_addr {a x m : BitVec 64} {i n : Nat} (h : (BinOp.apply .and .W64 (BinOp.apply .add .W64 x

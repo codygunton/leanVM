@@ -44,7 +44,7 @@ def LocOk (z : HCtx) (l : Loc) : Prop :=
 /-- **The machine `m` on its segment as `s`**, in the runtime `σ`, the tables `h` and `TABLE`
 `tb`: a step from the copy's entry writing the callees' stack and the result's bytes `l`, the
 segment's own ranges kept. -/
-structure GSt [Kraken.Labels] (z : HCtx) (l : Loc) (σ : RtState) (h : SegHdrs) (s : SegMem GPow)
+structure GSt [Host] (z : HCtx) (l : Loc) (σ : RtState) (h : SegHdrs) (s : SegMem GPow)
     (tb : Option GPowHdr) (m : MachineData) : Prop where
   own : s.seg.own = z.s.seg.own
   step : SegStep z.rt (z.S + 8) z.σ z.sa z.h z.s z.pg z.pgt z.ga z.n z.gh z.tb

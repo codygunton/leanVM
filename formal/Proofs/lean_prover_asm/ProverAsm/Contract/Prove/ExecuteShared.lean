@@ -49,7 +49,7 @@ structure ExecVocab [Kraken.Labels] where
 
 /-- **The widest names for the same shared memory**: a call may write all of it and free each of its live blocks.
 `prove_execution` has them: it may also build `g_pow`'s `TABLES`, which `execute_with`'s names leave out. -/
-def ExecVocab.whole [Kraken.Labels] (V : ExecVocab) : ExecVocab where
+def ExecVocab.whole [Host] (V : ExecVocab) : ExecVocab where
   Sh := V.Sh
   writes σ _ H p := HeldMem σ H p
   frees σ _ H b := b ∈ σ.live ∧ Meets H b
@@ -108,7 +108,7 @@ def HandedOut (σ : RtState) (m : MachineData) (Fd : HeapBlock → Prop) (σ' : 
 
 /-- **The shared memory of the start that stays the program's**: no `SrcByte` of the start `m0`, so memory that the
 runtime cannot get (`Fixed`): the crate's statics. -/
-def outKept [Kraken.Labels] (σ0 : RtState) (m0 : MachineData) (H0 : BitVec 64 → Prop) (q : BitVec 64) : Prop :=
+def outKept [Host] (σ0 : RtState) (m0 : MachineData) (H0 : BitVec 64 → Prop) (q : BitVec 64) : Prop :=
   H0 q ∧ ¬ SrcByte σ0 m0 q
 
 /-! ## `execute_with` -/
@@ -179,7 +179,7 @@ public section
 /-! ## A step at `sharedRt` -/
 
 section
-variable [Kraken.Labels] {V : ExecVocab} {rt : Runtime} {S : Nat} {σ σ' σ0 : RtState} {H H' H0 W : BitVec 64 → Prop}
+variable [Host] {V : ExecVocab} {rt : Runtime} {S : Nat} {σ σ' σ0 : RtState} {H H' H0 W : BitVec 64 → Prop}
   {K P : BitVec 64 → Prop} {Fd : HeapBlock → Prop} {F : List HeapBlock} {m m' m0 : MachineData} {bl : List HeapBlock}
       {Z : BitVec 64 → Prop}
 
@@ -338,7 +338,7 @@ theorem callerObjs_view {L : List (BitVec 64 × Nat)} (h : CallerObjs σ m S L)
   ⟨(h o ho).1, (h o ho).2.1, fun i hi ↦
     ⟨fun hx ↦ hx.elim ((h o ho).2.2 i hi).1 fun hx ↦ hL _ hx o ho (inRange_add hi), ((h o ho).2.2 i hi).2⟩⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem source_nil {p : BitVec 64} (h : Source σ m (· ∈ ([] : List HeapBlock)) p) :
     σ.own p ∨ (m.dmem.get? p).isNone :=
   h.imp_right fun h ↦ h.resolve_right fun ⟨_, hb, _⟩ ↦ absurd hb List.not_mem_nil

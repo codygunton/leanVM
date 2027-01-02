@@ -126,7 +126,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {V : ℕ → BitVec 64} {m : MachineData} {T : CutT}
+variable [Host] {V : ℕ → BitVec 64} {m : MachineData} {T : CutT}
 
 /-- The registers of a template, each named once. -/
 theorem AtCut.regs_all (h : AtCut slay T V m) (hn : ∀ p ∈ T.regs, T.regs.lookup p.1 = some p.2) : ∀ p ∈ T.regs, m.regs.get64 p.1 = p.2.eval (slay.env m V) :=
@@ -135,7 +135,7 @@ theorem AtCut.regs_all (h : AtCut slay T V m) (hn : ∀ p ∈ T.regs, T.regs.loo
 theorem vlaneAt_v4 {env : Env} {v j : ℕ} (hj : j < 4) : (vlaneAt (v4 v) j).eval env = env.vars (v + j) := by
   interval_cases j <;> rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem vlaneAt_high {ls : List Sym} (h : ls.length = 4) {j : ℕ} (hj : 4 ≤ j) : vlaneAt ls j = .lit 0 := by
   unfold vlaneAt
   rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega)]
@@ -151,17 +151,17 @@ theorem vecOk_v4 {e1 e2 : Env} {ls : List Sym} (hl : ls.length = 4) {n v : ℕ} 
     have := h j hj
     rwa [vlaneAt_high hl h4] at this
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem embHalfS_length (v : ℕ) : (embHalfS (v4 v)).1.length = 4 ∧ (embHalfS (v4 v)).2.length = 4 := ⟨rfl, rfl⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem bodyV_low (w : ℕ → BitVec 64) : ∀ i < 30000, bodyV V w i = V i := fun i hi ↦ by rw [bodyV, ite_eq_left_of_eq_true _ _ (eq_true hi)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem bodyV_word (w : ℕ → BitVec 64) {t : ℕ} (ht : t < 10) : bodyV V w (30010 + t) = w t := by
   rw [bodyV, ite_eq_right_of_eq_false _ _ (eq_false (by omega)), ite_eq_left_of_eq_true _ _ (eq_true (by omega)), Nat.add_sub_cancel_left]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem bodyV_vec (w : ℕ → BitVec 64) {i j : ℕ} (hj : j < 4) : bodyV V w (30020 + 4 * i + j) = lane64 (emb4 w i) j := by
   rw [bodyV, ite_eq_right_of_eq_false _ _ (eq_false (by omega)), ite_eq_right_of_eq_false _ _ (eq_false (by omega)), show (30020 + 4 * i + j - 30020) / 4 = i by omega,
     show (30020 + 4 * i + j - 30020) % 4 = j by omega]

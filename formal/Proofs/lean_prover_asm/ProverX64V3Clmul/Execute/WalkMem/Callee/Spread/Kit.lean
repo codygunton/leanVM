@@ -28,10 +28,10 @@ open ProverAsm.Model.Hints (babyTable)
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ1 : RtState} {B B1 : List Region}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ1 : RtState} {B B1 : List Region}
   {tb tb1 : Option GPowHdr} {W : BitVec 64 → Prop} {m m1 m2 : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A handed block stays handed while memory stays mapped. -/
 theorem handed_kept {G : BitVec 64 → Prop} {b : BitVec 64} {n : Nat}
     (h : Handed S σ σ1 G m m1 b n) (hk : Kept m1.dmem m2.dmem) : Handed S σ σ1 G m m2 b n :=
@@ -108,11 +108,11 @@ theorem SInv.stack_off (h : SInv c s tmp m) (hP : c.Pre) {p : BitVec 64}
         have hnew : b ∈ tableNew c.tb0 s.tb := by rw [ht0, hg]; exact hb
         exact (handed_byte (h.step.tableHanded b hnew) hpb).2.2 hp
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The call's stack is among its writes. -/
 theorem SCtx.scratch_W {p : BitVec 64} (hp : scratch c.m0 c.T p) : c.W p := .inl hp
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of the stack below RSP is one of the stack with the return address. -/
 theorem scratchRet_of_scratch {m : MachineData} {S : Nat} {p : BitVec 64} (hp : scratch m S p) :
     scratchRet m S p := by

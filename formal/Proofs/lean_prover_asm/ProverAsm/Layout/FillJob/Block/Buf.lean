@@ -27,7 +27,7 @@ open LeanVM.Parameters (K)
 /-! ## A word's load -/
 
 /-- **A load of the 8 bytes of a word** is the word. -/
-theorem load8_of_bytes [Kraken.Labels] {env : Env} {r o : Nat} {w : BitVec 64}
+theorem load8_of_bytes [Host] {env : Env} {r o : Nat} {w : BitVec 64}
     (h : ∀ u < 8, env.mem0.get? (env.base r + BitVec.ofNat 64 (o + u)) = some (Sym.byteOf w u)) :
     env.load r o 8 = w := by
   unfold Env.load
@@ -55,7 +55,7 @@ theorem storesOk_of_cols {ws : List Write} {r o : Nat} {x : Sym} {vs : List Sym}
   List.all_eq_true.mpr fun c hc => h c (List.mem_range.mp hc)
 
 /-- **A byte of a slot store**: slot `k`'s byte `u`, the stored value when `x = k`, else the word there. -/
-theorem slotStore_byte [Kraken.Labels] {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy d) {r : Nat}
+theorem slotStore_byte [Host] {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy d) {r : Nat}
     {b : BitVec 64} {n : Nat} (hb : env.regions[r]? = some (b, n)) {o k : Nat} {x v : Sym}
     (hs : slotOk Sy.mem r o x v k = true) {u : Nat} (hu : u < 8) (hn : o + 8 * k + 8 ≤ n) :
     d.dmem.get? (b + BitVec.ofNat 64 (o + 8 * k + u)) =
@@ -67,7 +67,7 @@ theorem slotStore_byte [Kraken.Labels] {env : Env} {Sy : SState} {d : MachineDat
   simp only [Sym.eval, SBool.eval, CmpOp.apply, low, BitVec.setWidth_eq, beq_iff_eq]
 
 /-- **A byte of the stores of a row**: column `c`'s slot `k`, the stored value when `x = k`, else the word there. -/
-theorem store_byte [Kraken.Labels] {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy d) {r : Nat}
+theorem store_byte [Host] {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy d) {r : Nat}
     {b : BitVec 64} {n : Nat} (hb : env.regions[r]? = some (b, n)) {o : Nat} {x : Sym} {vs : List Sym}
     (hok : storesOk Sy.mem r o x vs = true) {c k u : Nat} (hc : c < vs.length) (hk : k < 32) (hu : u < 8)
     (hn : o + 256 * c + 8 * k + 8 ≤ n) :
@@ -98,7 +98,7 @@ theorem toBytes_getElem (x : K) {u : Nat} (hu : u < x.toBytes.length) :
 theorem length_toBytes (x : K) : x.toBytes.length = 8 := NativeRustc.length_wordBytes _
 
 /-- **A load of an `F64` word's 8 bytes** is the word. -/
-theorem load_word [Kraken.Labels] {env : Env} {r o : Nat} {x : K}
+theorem load_word [Host] {env : Env} {r o : Nat} {x : K}
     (h : BytesAt env.mem0 (env.base r + BitVec.ofNat 64 o) x.toBytes) : env.load r o 8 = kWord x :=
   load8_of_bytes fun u hu => by
     have hl : u < x.toBytes.length := by rw [length_toBytes]; exact hu

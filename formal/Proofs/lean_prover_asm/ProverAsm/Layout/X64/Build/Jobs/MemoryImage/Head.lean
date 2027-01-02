@@ -29,7 +29,7 @@ open ProverAsm.Model.Witness.Columns (Memory Cell cellIn cellValues pageLog)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **Block `t`'s head**. -/
 def P50 (x : Ctx) (t : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -57,7 +57,7 @@ def P519 (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 end
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
 /-- The claim's blocks fit in `64`-bit offsets: `8192` bytes of a column a block. -/
 theorem Ok.stop_le (hx : Ok x) (hcs : x.cl.stop * 1024 ≤ x.cells) : x.cl.stop * 8192 ≤ 2 ^ 64 := by

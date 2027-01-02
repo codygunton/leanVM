@@ -84,7 +84,7 @@ def Out (σ0 : RtState) (S : Nat) (m0 : MachineData) (a : BitVec 64) : Prop :=
 abbrev NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ ↦ False
 
 /-- The regions of every cut: the frame, the result, the GOT slots of `memcpy` and `free`. -/
-def frameRs [Kraken.Labels] (m0 : MachineData) : List (BitVec 64 × Nat) :=
+def frameRs [Host] (m0 : MachineData) : List (BitVec 64 × Nat) :=
   [(base m0, frameSize + 8), (reg m0 .rdi, 296), (gotAddr "memcpy", 8), (gotAddr "free", 8)]
 
 /-- A byte the function owns at the entry: data memory, not outer memory. -/
@@ -93,7 +93,7 @@ def Ent (σ0 : RtState) (S : Nat) (m0 : MachineData) (a : BitVec 64) : Prop :=
 
 /-- The runtime at `σ1` in `d`: its invariant, its live blocks apart and mapped, its GOT slots
 and the entry's threads, its memory what it owned at the entry or what was not data memory then. -/
-def RtAt [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ1 : RtState)
+def RtAt [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ1 : RtState)
     (d : MachineData) : Prop :=
   rt.Inv σ1 d.dmem ∧ LiveApart σ1 d.dmem ∧ (GotSlots σ1 d.dmem ∧ SameThreads σ0 σ1) ∧
     ∀ a, σ1.own a → σ0.own a ∨ Unm m0 a
@@ -119,7 +119,7 @@ structure ExecuteCall (S : Nat) (m0 m : MachineData) : Prop where
   kept : Kept m0.dmem m.dmem
 
 /-- `ExecuteWithPostM` with one more fact `B` of the run's blocks and the lanes'. -/
-def ExecuteWithPostB [Kraken.Labels] (B : List HeapBlock → List HeapBlock → Prop) (C : Callees (EntryTypes Trace Block)) (XR : ExecRepr Trace Block)
+def ExecuteWithPostB [Host] (B : List HeapBlock → List HeapBlock → Prop) (C : Callees (EntryTypes Trace Block)) (XR : ExecRepr Trace Block)
     (rt : Runtime) (S : Nat) (σ : RtState) (x : Input) (program : ProverAsm.Model.Shim.Program) (m m' : MachineData) : Prop :=
   let res := reg m .rdi; let v := reg m .r9
   let run := C.executeWith program program.decoded.witness (x.input.word0, x.input.word1)
@@ -175,7 +175,7 @@ rate in `1..=4`, the runtime at some `σ1`, every block live at the entry live, 
 lanes' blocks handed out since the entry; the lanes' `Vec` the ghosts `20` to `22` (capacity,
 buffer, length), its lanes the model's; the run or its error at `off`; and, if it is a run, the fact `K` that
 `execute_with`'s contract gives of the memory at its return. -/
-def RunP [Kraken.Labels] (K : DataMem → Prop) (B : List HeapBlock → List HeapBlock → Prop) (XR : ExecRepr Trace Block)
+def RunP [Host] (K : DataMem → Prop) (B : List HeapBlock → List HeapBlock → Prop) (XR : ExecRepr Trace Block)
     (C : Callees (EntryTypes Trace Block))
     (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (x : Input)
     (program : ProverAsm.Model.Shim.Program) (off : Nat) (g : Nat → BitVec 64)
@@ -195,7 +195,7 @@ def RunP [Kraken.Labels] (K : DataMem → Prop) (B : List HeapBlock → List Hea
 
 /-- **The result's facts**: DF clear, the runtime at some `σ2`, every block live at the entry
 live, the result `proveBytes` with its blocks handed out since the entry. -/
-def FinP [Kraken.Labels] (C : Callees (EntryTypes Trace Block)) (rt : Runtime) (σ0 : RtState)
+def FinP [Host] (C : Callees (EntryTypes Trace Block)) (rt : Runtime) (σ0 : RtState)
     (m0 : MachineData) (x : Input) (program : ProverAsm.Model.Shim.Program)
     (_g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ ∃ σ2, RtAt rt σ0 m0 σ2 d ∧ KeepsLivePos σ0 σ2 ∧ ∃ rbl,
@@ -205,7 +205,7 @@ def FinP [Kraken.Labels] (C : Callees (EntryTypes Trace Block)) (rt : Runtime) (
       rbl ∧ Owned σ0 m0 σ2 rbl
 
 /-- The function's return, its contract's. -/
-def Done [Kraken.Labels] (C : Callees (EntryTypes Trace Block)) (rt : Runtime) (S : Nat)
+def Done [Host] (C : Callees (EntryTypes Trace Block)) (rt : Runtime) (S : Nat)
     (σ0 : RtState) (m0 : MachineData) (x : Input) (program : ProverAsm.Model.Shim.Program)
     (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
@@ -214,7 +214,7 @@ def Done [Kraken.Labels] (C : Callees (EntryTypes Trace Block)) (rt : Runtime) (
 /-! ## Ranges -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- The function's writable bytes: the frame below the return address, the result. -/
 def W0 (m0 : MachineData) (a : BitVec 64) : Prop :=
@@ -301,10 +301,10 @@ theorem apart_got {a : BitVec 64} {n : Nat} (hn : 0 < n) (hnw : NoWrap a n) (hg 
     rw [inRange_iff hnw, toNat_add_ofNat _ _ (by omega)]
     omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem memcpy_mem : "memcpy" ∈ runtimeSyms := by decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem free_mem : "free" ∈ runtimeSyms := by decide
 
 /-- **The regions of every cut**: not wrapping, the function's, pairwise apart. -/
@@ -521,7 +521,7 @@ end
 /-! ## Words, the model, the runtime's blocks -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- A mapped word is the number its bytes spell. -/
 theorem word_toNat {d : DataMem} {a : BitVec 64} (hmap : Mapped d a 8) :
@@ -562,7 +562,7 @@ theorem wordOf_known {env : Env} {S : SState} {m : MachineData} (hm : Match env 
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact hm.known w hw t (by omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Blocks handed out since a call are handed out since the entry, memory kept between. -/
 theorem owned_up {σ σ' : RtState} {m0 d : MachineData}
     (hk : KeptRel (rtRel σ.own) m0.dmem d.dmem)
@@ -626,7 +626,7 @@ theorem dec_lt4 (x : BitVec 64) :
     omega
 
 /-- The rate's test: `rate - 1 < 4`. -/
-theorem rate_spec [Kraken.Labels] {env : Env} :
+theorem rate_spec [Host] {env : Env} :
     (SBool.cmp .ult .W64 (.bin .add .W64 (.var 9) (.lit 18446744073709551615)) (.lit 4)).eval env =
       decide (1 ≤ (env.vars 9).toNat ∧ (env.vars 9).toNat ≤ 4) := by
   -- rewrites, not a defeq check: the kernel's unfolding of the literals recurses too deep
@@ -1122,7 +1122,7 @@ def copyOk (S : SState) (rd dst rs src n : Nat) : Bool :=
     | none => false
 
 /-- A copy's bytes: the leaf's destination holds the cut's source, which the leaf kept. -/
-theorem leaf_copy [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+theorem leaf_copy [Host] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {rd dst rs src n : Nat} {bd bs : BitVec 64} {nd ns : Nat}
     (hd : env.regions[rd]? = some (bd, nd)) (hs : env.regions[rs]? = some (bs, ns))
     (hdn : dst + n ≤ nd) (hsn : src + n ≤ ns) (h : copyOk S rd dst rs src n = true) {t : Nat}
@@ -1323,7 +1323,7 @@ theorem frame_not_fr (hpre : CpuProvePreGot PR rt S σ0 x program bl ρ m0) (hS 
 end
 
 /-- `RunP` with a weaker property of the blocks. -/
-theorem RunP.imp [Kraken.Labels] {K : DataMem → Prop} {B B' : List HeapBlock → List HeapBlock → Prop}
+theorem RunP.imp [Host] {K : DataMem → Prop} {B B' : List HeapBlock → List HeapBlock → Prop}
     {XR : ExecRepr Trace Block}
     {C : Callees (EntryTypes Trace Block)} {rt : Runtime} {σ0 : RtState} {m0 : MachineData}
     {x : Input} {program : ProverAsm.Model.Shim.Program} {off : Nat} {g : Nat → BitVec 64} {d : MachineData}
@@ -1333,7 +1333,7 @@ theorem RunP.imp [Kraken.Labels] {K : DataMem → Prop} {B B' : List HeapBlock �
   exact ⟨h1, h2, h3, h3', σ1, h4, h5, ebl, kbl, hB _ _ h6, h7⟩
 
 /-- `RunP` in memory with the same bytes and DF. -/
-theorem RunP.congr [Kraken.Labels] {K : DataMem → Prop} {B : List HeapBlock → List HeapBlock → Prop}
+theorem RunP.congr [Host] {K : DataMem → Prop} {B : List HeapBlock → List HeapBlock → Prop}
     {XR : ExecRepr Trace Block}
     {C : Callees (EntryTypes Trace Block)} {rt : Runtime} {σ0 : RtState} {m0 : MachineData}
     {x : Input} {program : ProverAsm.Model.Shim.Program} {off : Nat} {g : Nat → BitVec 64}
@@ -1344,7 +1344,7 @@ theorem RunP.congr [Kraken.Labels] {K : DataMem → Prop} {B : List HeapBlock �
   exact h
 
 /-- `RunP` reads ghosts `20` to `22` only. -/
-theorem RunP.ghosts [Kraken.Labels] {K : DataMem → Prop} {B : List HeapBlock → List HeapBlock → Prop}
+theorem RunP.ghosts [Host] {K : DataMem → Prop} {B : List HeapBlock → List HeapBlock → Prop}
     {XR : ExecRepr Trace Block}
     {C : Callees (EntryTypes Trace Block)} {rt : Runtime} {σ0 : RtState} {m0 : MachineData}
     {x : Input} {program : ProverAsm.Model.Shim.Program} {off : Nat} {g g' : Nat → BitVec 64}
@@ -1355,7 +1355,7 @@ theorem RunP.ghosts [Kraken.Labels] {K : DataMem → Prop} {B : List HeapBlock �
   exact h
 
 /-- The niche test of `execute_with`'s result. -/
-theorem niche_spec [Kraken.Labels] {env : Env} :
+theorem niche_spec [Host] {env : Env} :
     (SBool.cmp .eq .W64 (.var 30) (.lit 18446744073709551615)).eval env =
       decide ((env.vars 30).toNat = 2 ^ 64 - 1) := by
   simp only [SBool.eval, Sym.eval, CmpOp.apply, low, Width.bits, BitVec.setWidth_eq]
@@ -1371,14 +1371,14 @@ theorem niche_spec [Kraken.Labels] {env : Env} :
 def copyRes : List (Nat × Nat × Nat) := (List.range 37).map fun j ↦ (0, 680 + 8 * j, 30 + j)
 
 /-- After `execute_with`'s result is checked: an `Execution`. -/
-def OkP [Kraken.Labels] (K : DataMem → Prop) (B : List HeapBlock → List HeapBlock → Prop)
+def OkP [Host] (K : DataMem → Prop) (B : List HeapBlock → List HeapBlock → Prop)
     (XR : ExecRepr Trace Block) (C : Callees (EntryTypes Trace Block))
     (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (x : Input)
     (program : ProverAsm.Model.Shim.Program) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   RunP K B XR C rt σ0 m0 x program 680 g d ∧ ∃ e, (runOf C x program).1 = .ok e
 
 /-- After `execute_with`'s result is checked: an error. -/
-def ErrP [Kraken.Labels] (K : DataMem → Prop) (B : List HeapBlock → List HeapBlock → Prop)
+def ErrP [Host] (K : DataMem → Prop) (B : List HeapBlock → List HeapBlock → Prop)
     (XR : ExecRepr Trace Block) (C : Callees (EntryTypes Trace Block))
     (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (x : Input)
     (program : ProverAsm.Model.Shim.Program) (g : Nat → BitVec 64) (d : MachineData) : Prop :=

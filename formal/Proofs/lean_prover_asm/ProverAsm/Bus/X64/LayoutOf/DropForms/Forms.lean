@@ -34,7 +34,7 @@ sym_walk wF := run code (jumpTable code) cuts f.i f.S
 sym_walk wZr := run code (jumpTable code) cuts zr.i zr.S
 
 /-- `cmpq` with `je` on two values. -/
-theorem c_eq [Kraken.Labels] {env : Env} {x y : Sym} :
+theorem c_eq [Host] {env : Env} {x y : Sym} :
     (SBool.cmp .eq .W64 x y).eval env = decide ((x.eval env).toNat = (y.eval env).toNat) := by
   simp only [SBool.eval, cmp_eq]
   by_cases h : (x.eval env).toNat = (y.eval env).toNat

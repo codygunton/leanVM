@@ -42,21 +42,21 @@ def BlockG (x : Ctx) (g : Nat → BitVec 64) : Prop :=
 abbrev blks (g : Nat → BitVec 64) : List (BitVec 64 × Nat) := [(g 38, blockBytes), (g 32, blockBytes)]
 
 /-- A block task's facts, but the blocks: the ghosts, the finished blocks of the column, the direction flag. -/
-def PB0 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def PB0 [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   BaseG x g ∧ TaskG x g ∧ BlockG x g ∧ ColDone x x.start (g 25).toNat d.dmem ∧ d.df = false
 
 /-- After the first allocation (`c88`), the claim holding `bs`: the state allocated, or the allocation failed. -/
-def P88 [Kraken.Labels] (x : Ctx) (bs : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PB0 x g d ∧ (g 32 = 0 ∨ g 32 ≠ 0 ∧ bs = [(g 32, blockBytes)] ∧ Held x bs d.dmem)
+def P88 [Host] (x : Ctx) (bs : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  PB0 x g d ∧ ((g 32 = 0 ∧ Host.refuses) ∨ g 32 ≠ 0 ∧ bs = [(g 32, blockBytes)] ∧ Held x bs d.dmem)
 
 /-- After the second allocation (`c94`): the state allocated; `u` allocated, holding zeros, or the
 allocation failed. -/
-def P94 [Kraken.Labels] (x : Ctx) (bs : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  PB0 x g d ∧ g 32 ≠ 0 ∧ (g 38 = 0 ∨ g 38 ≠ 0 ∧ bs = blks g ∧ Held x bs d.dmem ∧
+def P94 [Host] (x : Ctx) (bs : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  PB0 x g d ∧ g 32 ≠ 0 ∧ ((g 38 = 0 ∧ Host.refuses) ∨ g 38 ≠ 0 ∧ bs = blks g ∧ Held x bs d.dmem ∧
     BytesAt d.dmem (g 38) (List.replicate blockBytes 0))
 
 /-- At `block`'s first loop's start (`c98`): the state and `u` held, `u` zeros. -/
-def P98 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P98 [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PB0 x g d ∧ g 32 ≠ 0 ∧ g 38 ≠ 0 ∧ Held x (blks g) d.dmem ∧ BytesAt d.dmem (g 38) (List.replicate blockBytes 0)
 
 section
@@ -207,8 +207,8 @@ theorem head_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64}
   · rw [show gC σ88 [(.rax, 32)] [] env st2.data 32 = reg st2.data .rax from rfl]
     have hres := hq.2
     simp only [hn] at hres
-    rcases hres with ⟨h0, -⟩ | ⟨hnew, -, -, rfl⟩
-    · exact .inl h0
+    rcases hres with ⟨h0, -, hr⟩ | ⟨hnew, -, -, rfl⟩
+    · exact .inl ⟨h0, hr⟩
     · exact .inr ⟨hnew.ne, rfl, held_nil.new hnew⟩
 
 /-- **After the first allocation**: a failed one ends the run, else `calloc` for `u`. -/
@@ -218,9 +218,9 @@ theorem c88_step (hp : Placed code k) (hx : Ok x) {bs : List (BitVec 64 × Nat)}
       ∃ g', At2 k x.m0 48 x.Out (Hh x) c94 (P94 x bs') g' st2 (rtRel x.Oth) ∧ g' 25 = g 25) st st') st := by
   obtain ⟨⟨hB, ht, hbg, hcol, hdf⟩, hrt⟩ := hA.p
   obtain ⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩ := hB
-  refine null_of_run (by decide) hA.pc (At2.walkR (fun _ _ h ↦ h) hp hA (cut_in hx hA rfl rfl (by decide) f20 bs) (cuts := cuts)
+  refine null_of_run (by decide) hA.pc (At2.walkR (fun _ _ h ↦ .single h) hp hA (cut_in hx hA rfl rfl (by decide) f20 bs) (cuts := cuts)
       (jt := jumpTable code) w88 ⟨trivial, rfl, trivial⟩ ?_)
-  refine ⟨fun st' ⟨hm, hc, hpc⟩ ↦ (stop_leaf hp hx hA rfl f20 hm chk_88.1 (by decide) hpc).monoR
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ ↦ (stop_leaf (hrt.resolve_right fun h ↦ h.1 (zero_of_test hc.1)).2 hp hx hA rfl f20 hm chk_88.1 (by decide) hpc).monoR
       fun _ h ↦ .inl ⟨(hA.m.regs .rax (.var 32) rfl).trans (zero_of_test hc.1), h⟩, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   let env := c88.envAt k g st.data
   have h32 : g 32 ≠ 0 := by
@@ -231,7 +231,7 @@ theorem c88_step (hp : Placed code k) (hx : Ok x) {bs : List (BitVec 64 × Nat)}
     intro h0; rw [h0] at h; exact absurd h (by decide)
   obtain ⟨rfl, hheld⟩ : bs = [(g 32, blockBytes)] ∧ Held x bs st.data.dmem := by
     rcases hrt with h0 | ⟨-, h⟩
-    · exact absurd h0 h32
+    · exact absurd h0.1 h32
     · exact h
   have hW := hm.sameOutside_within hA.wf (lim := [(4, 0, 1320)]) chk_88.2.1
   have hWs : ∀ a, InLim env [(4, 0, 1320)] a → scratchRet x.m0 x.S a := fun a h ↦ hx.limFrame rfl f20 h
@@ -259,8 +259,8 @@ theorem c88_step (hp : Placed code k) (hx : Ok x) {bs : List (BitVec 64 × Nat)}
   rw [show gC [] [(.rax, 38)] [] env st2.data 38 = reg st2.data .rax from rfl]
   have hres := hq.2
   simp only [hn] at hres
-  rcases hres with ⟨h0, -⟩ | ⟨hnew, -, hz, rfl⟩
-  · exact .inl h0
+  rcases hres with ⟨h0, -, hr⟩ | ⟨hnew, -, hz, rfl⟩
+  · exact .inl ⟨h0, hr⟩
   · exact .inr ⟨hnew.ne, rfl, ((hheld.frame (hm.kept_ro hA.wf)).back hq.1).new hnew, hz⟩
 
 /-- **After the second allocation**: a failed one ends the run, else `block`'s first loop's start. -/
@@ -270,9 +270,9 @@ theorem c94_step (hp : Placed code k) (hx : Ok x) {bs : List (BitVec 64 × Nat)}
       ∃ g', At2 k x.m0 48 x.Out (Hh x) c98 (P98 x) g' st' (rtRel x.Oth) ∧ g' 25 = g 25 ∧ bs = blks g') st := by
   obtain ⟨⟨hB, ht, hbg, hcol, hdf⟩, h32, hrt⟩ := hA.p
   obtain ⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩ := hB
-  refine null_of_run (by decide) hA.pc (At2.walkR (fun _ _ h ↦ h) hp hA (cut_in hx hA rfl rfl (by decide) f20 bs) (cuts := cuts)
+  refine null_of_run (by decide) hA.pc (At2.walkR (fun _ _ h ↦ .single h) hp hA (cut_in hx hA rfl rfl (by decide) f20 bs) (cuts := cuts)
       (jt := jumpTable code) w94 ⟨trivial, trivial, trivial⟩ ?_)
-  refine ⟨fun st' ⟨hm, hc, hpc⟩ ↦ (stop_leaf hp hx hA rfl f20 hm chk_94.1 (by decide) hpc).monoR
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ ↦ (stop_leaf (hrt.resolve_right fun h ↦ h.1 (zero_of_test hc.1)).2 hp hx hA rfl f20 hm chk_94.1 (by decide) hpc).monoR
       fun _ h ↦ .inl ⟨(hA.m.regs .rax (.var 38) rfl).trans (zero_of_test hc.1), h⟩, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   have h38 : g 38 ≠ 0 := by
     have h := hc.1
@@ -283,7 +283,7 @@ theorem c94_step (hp : Placed code k) (hx : Ok x) {bs : List (BitVec 64 × Nat)}
   obtain ⟨rfl, hheld, hz⟩ : bs = blks g ∧ Held x bs st.data.dmem ∧ BytesAt st.data.dmem (g 38)
       (List.replicate blockBytes 0) := by
     rcases hrt with h0 | ⟨-, h⟩
-    · exact absurd h0 h38
+    · exact absurd h0.1 h38
     · exact h
   have hW := hm.sameOutside_within hA.wf (lim := [(4, 0, 1320)]) chk_94.2.1
   have hWs : ∀ a, InLim (c94.envAt k g st.data) [(4, 0, 1320)] a → scratchRet x.m0 x.S a :=

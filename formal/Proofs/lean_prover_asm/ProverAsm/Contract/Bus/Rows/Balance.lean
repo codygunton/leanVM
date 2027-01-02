@@ -50,10 +50,11 @@ overflows; and six clauses that the precondition does not have:
 - `bytecode`: the bytecode's slice starts at an aligned address that is not zero. The program's `Vec` gives it, whose buffer the slice is;
 - `bytecodeRo`: that slice is in none of the constants, vtables and `tls_index`es that `mle_eval_par` and the pool's threads read. The caller gives it: the slice is in a live heap block, which is none
   of the linked file's read-only data and GOT;
+- `rcOff`: the `tls_index` of `IN_TASK` and the round constants, which the call only reads, are apart. `ProductsPre` asks it, and `BalancePre` says of what is only read nothing but that it is off the writes. The linked file gives it: the one is in the GOT, the other in read-only data;
 - `hole`: no byte of the hole is data memory. The leaves' claims allocate, and a claim's run asks this of the memory. The caller has it (`HoleUnmapped` at its own entry, and `HoleKept`).
 
 The conditions hold together at a state with a ready pool of two threads and the witness of an execution with one step (`Joint/States/BusCallTwo.lean`). -/
-structure BalanceCall [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : BalanceArgs) (m : MachineData) : Prop where
+structure BalanceCall [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : BalanceArgs) (m : MachineData) : Prop where
   pre : BalancePre rt S σ T pool wp cell sc a m
   inputs : BalanceInputs rt S σ a m
   tbs : sc.tbs 0 = tb
@@ -68,6 +69,7 @@ structure BalanceCall [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T
   bytecodeRo : ∀ q, InRange (BitVec.ofNat 64 (stackArg m 4)) (8 * a.L.bytecode.length) q →
     ¬ InRegions (tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++ tableRegions balanceRodata ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))) q ∧ ¬ ThreadRo q
   hole : HoleUnmapped m.dmem
+  rcOff : Apart (addrOf inTaskTlsIndexLabel) 16 ProverAsm.Statement.TranscriptTier.rcAddr ProverAsm.Statement.TranscriptTier.rcSize
 
 /-! ## The state at a cut -/
 
@@ -78,7 +80,7 @@ def bf (m0 : MachineData) (o : Nat) : BitVec 64 := rspOf m0 - 2456#64 + BitVec.o
 def balancePs (m0 : MachineData) : BitVec 64 := BitVec.ofNat 64 (stackArg m0 8)
 
 /-- **What a cut in `prove_balance` keeps of the call `a` entered at `m0`** (`BodyKept`), RSP `δ` below the body's (`8` at a callee's entry), and the inputs. The call may take the proof's block alone. -/
-structure BalanceKept [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : BalanceArgs) (m0 : MachineData) (σ' : RtState)
+structure BalanceKept [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : BalanceArgs) (m0 : MachineData) (σ' : RtState)
     (lines : Nat → BitVec 64 × Nat) (own : List (BitVec 64 × Nat)) (δ : Nat) (m : MachineData) : Prop extends
     BodyKept rt S σ T pool wp tb cell sc a.ps.proofBlock ((reg m0 .rdi, 120) :: a.ps.regions (balancePs m0)) (bf m0 0 - BitVec.ofNat 64 δ)
       [(.rbx, bf m0 2408), (.r12, bf m0 2416), (.r13, bf m0 2424), (.r14, bf m0 2432), (.r15, bf m0 2440), (.rbp, bf m0 2448)] m0 σ' lines own m where
@@ -171,7 +173,7 @@ def DecompositionLoop [Host] (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) 
       ∀ l < 3, FormsHeld own st.data.dmem (bf m0 (1888 + 24 * l)) (sideForms a s l)
 
 /-- **`leaf::prove_balance` has returned at `st`**, from its call at `m0`. `BytecodeShareReturn` says what it gives. -/
-def BalanceBack [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : BalanceArgs) (m0 : MachineData) (st : MachineState) : Prop :=
+def BalanceBack [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : BalanceArgs) (m0 : MachineData) (st : MachineState) : Prop :=
   ∃ σ' own s sp bytes, Back rt S σ T pool wp tb cell sc a.ps.proofBlock ((reg m0 .rdi, 120) :: a.ps.regions (balancePs m0)) m0 σ' own st ∧
     transcriptRun (busAt a.L a.colsA 3) a.ps.sponge = some (s, sp, bytes) ∧ TranscriptNow own σ' st.data.dmem (balancePs m0) a.ps sp bytes ∧
     ClaimsHeld own st.data.dmem (reg m0 .rdi) (busProofOf a s).claims ∧ VecHeld own st.data.dmem (off (reg m0 .rdi) 24) s.point ∧
@@ -193,6 +195,9 @@ end
 /-! ## The checks -/
 
 public section
+
+/-- **`prove_balance` calls no function in whose calls a claim registers a destructor**, so each of its ends is a refused allocation. -/
+theorem balance_dtors : dtorsOf balanceCode 0 balanceCode.length = [] := by decide +kernel
 
 /-- **Other claims do not fit**: the memory at a `Vec` of claims holds one list of columns, points and values. -/
 theorem claims_unique {own own' : List (BitVec 64 × Nat)} {d : DataMem} {p : BitVec 64} {cs cs' : List LeanVM.Protocol.Verifier.ColumnClaim} (h : ClaimsHeld own d p cs) (h' : ClaimsHeld own' d p cs') : cs = cs' := by

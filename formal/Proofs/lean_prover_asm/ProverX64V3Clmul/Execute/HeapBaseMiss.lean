@@ -73,7 +73,7 @@ theorem handed_byte {S : Nat} {σ σ' : RtState} {G : BitVec 64 → Prop} {m m' 
 
 /-- A byte the runtime does not own and that is mapped is in no block of the table a call built,
 if it was in none before. -/
-theorem not_tableMem [Kraken.Labels] {n : Nat} {σ σ' : RtState} {m m' : MachineData}
+theorem not_tableMem [Host] {n : Nat} {σ σ' : RtState} {m m' : MachineData}
     {tb tb' : Option GPowHdr} (hstep : TableStep tb tb')
     (hhand : HandedAll n σ σ' m m' (tableNew tb tb')) {p : BitVec 64} (hown : ¬ σ.own p)
     (hmap : (m.dmem.get? p).isSome) (hold : ¬ TableMem tb p) : ¬ TableMem tb' p := by

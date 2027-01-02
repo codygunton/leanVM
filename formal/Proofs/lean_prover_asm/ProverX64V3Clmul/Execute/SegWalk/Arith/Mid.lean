@@ -41,7 +41,7 @@ open ProverAsm.Model.Execute (maxCells)
 /-- **The rows' blocks apart from the segment's machine** in the tables `h`, `s`'s g-power table
 and `TABLE` `tb`: its regions, its empty tables' static groups, `TABLE` and its blocks, the
 callees' stack (`OpPre`'s `rowsSeg`, `rowsEmpty`, `rowsTable`, `rowsStack` after a step). -/
-structure RowsOff [Kraken.Labels] (c : OpCtx) (h : SegHdrs) (s : SegMem GPow) (tb : Option GPowHdr) :
+structure RowsOff [Host] (c : OpCtx) (h : SegHdrs) (s : SegMem GPow) (tb : Option GPowHdr) :
     Prop where
   seg : ∀ b ∈ rowBlocks c.rs, ∀ r ∈ segRegions c.sa c.ga c.pgt c.n c.pg h c.gh s.mem.g,
     Apart b.1 b.2 r.1 r.2
@@ -55,7 +55,7 @@ rows), the rows' tables in place, the machine on its segment at `m` (`SegOn`, fo
 calls), the frame apart from it (`FrameOk`), the lookups apart from `TABLE`, the rows' blocks
 apart from the machine (`RowsOff`); the cell `ac`
 and the tag in the frame; RSP's alignment, the segment's pointer at `0(%rsp)` and `ArithFrame`'s words. -/
-structure Mid [Kraken.Labels] (c : OpCtx) (isXor : Bool) (ac : Nat) (s : SegMem GPow)
+structure Mid [Host] (c : OpCtx) (isXor : Bool) (ac : Nat) (s : SegMem GPow)
     (m : MachineData) : Prop extends OpEnd c (fw c) m where
   step : ∃ σ' h' tb', SegStep c.rt (c.S + 8) c.σ c.sa c.h c.s c.pg c.pgt c.ga c.n c.gh c.tb c.W
       σ' h' s tb' c.m0 m ∧ RowsAt σ' m.dmem c.R s.seg c.rs ∧
@@ -107,7 +107,7 @@ def rowOut (isXor : Bool) (s : SegMem GPow) (ac : Nat) : SegMem GPow :=
 
 /-- **At `reads`' entry** (directive 8895, `.LBB520_1451`): the cells `aa` (`32(%rsp)`, R12) and
 `ab` (`24(%rsp)`, RBP). -/
-structure ReadsPre [Kraken.Labels] (c : OpCtx) (isXor : Bool) (aa ab ac : Nat) (s : SegMem GPow)
+structure ReadsPre [Host] (c : OpCtx) (isXor : Bool) (aa ab ac : Nat) (s : SegMem GPow)
     (m : MachineData) : Prop extends Mid c isXor ac s m where
   aaW : WordAt m.dmem (c.R + 32#64) 8 aa
   abW : WordAt m.dmem (c.R + 24#64) 8 ab
@@ -138,7 +138,7 @@ def cnts2 (s : SegMem GPow) (aa ab : Nat) : Nat × Nat :=
   (segCnt s aa, segCnt (s.read aa).2.2 ab)
 
 /-- **At `put`'s entry** (directive 9167, `.LBB520_1489`): the value `v` in registers. -/
-structure PutPre [Kraken.Labels] (c : OpCtx) (isXor : Bool) (ac : Nat) (ks : Nat × Nat) (s : SegMem GPow)
+structure PutPre [Host] (c : OpCtx) (isXor : Bool) (ac : Nat) (ks : Nat × Nat) (s : SegMem GPow)
     (v : E) (m : MachineData) : Prop extends Mid c isXor ac s m where
   val : ValRegs m v
   rsi : (reg m .rsi).toNat = ac
@@ -147,7 +147,7 @@ structure PutPre [Kraken.Labels] (c : OpCtx) (isXor : Bool) (ac : Nat) (ks : Nat
   fit : CountsFit 1 s
 
 /-- **At `row`'s entry** (directive 9257, `.LBB520_1506`): RBX `ac + 1` (`ensure`'s bound). -/
-structure RowPre [Kraken.Labels] (c : OpCtx) (isXor : Bool) (ac : Nat) (ks : Nat × Nat) (s : SegMem GPow)
+structure RowPre [Host] (c : OpCtx) (isXor : Bool) (ac : Nat) (ks : Nat × Nat) (s : SegMem GPow)
     (m : MachineData) : Prop extends Mid c isXor ac s m where
   rbx : (reg m .rbx).toNat = ac + 1
   cnts : CntsAt c ks m

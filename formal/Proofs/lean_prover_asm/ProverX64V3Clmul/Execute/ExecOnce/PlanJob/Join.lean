@@ -55,7 +55,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {c : Call} {tb cell : BitVec 64} {off : Nat} {σs : RtState} {ms : MachineData} {r1 : RtState} {H1 : BitVec 64 → Prop}
+variable [Host] {rt : Runtime} {c : Call} {tb cell : BitVec 64} {off : Nat} {σs : RtState} {ms : MachineData} {r1 : RtState} {H1 : BitVec 64 → Prop}
   {d1 : MachineData}
 
 /-- **The kit's frame.** -/
@@ -335,13 +335,13 @@ theorem plan_ready_pool (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc 
     (E : Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T) (hHq : ∀ q, H q → Hq q)
     (hrt : c.fr.RtNow (plainView r Hq) (eoBlks g hs bl) st.data) (hk : c.fr.Keeps st.data) (hH : EoHints c nc hs ctrl N (hintPtr c ctrl N))
     (hM : HintMapAt R c.m0.dmem c.prog hs ctrl N) (hG : EoGot c nc hs (hintPtr c ctrl N)) (hro : EoPlanRo c) (hvt : EoVt c) (hSd : Sd + drainFrame ≤ c.S)
-    (hbud : rt.budget ≤ Sd + drainFrame) (hst : StopsOk Cs) (hd : DrainSpecMachine rt Sd cell off) (hL : LoneLib rt tb) (hcl : ∀ tb', ClosFn rt Sd tb' Cs)
+    (hbud : rt.budget ≤ Sd + drainFrame) (hst : StopsOk Cs) (hd : DrainSpecMachine rt Sd cell off) (hL : LoneLib rt tb) (hcl : ∀ tb', ClosFns rt Sd tb' Cs)
     (hs1 : (s.pc = Host.addrOf (k + 371) ∧ HeadS c tb d1 s.data) ∨
       ∃ p wp sc M t, AtLock k c tb cell off σs ms ((hs.length + 1023) / 1024) T r1 H1 d1 p wp sc M t s) :
     Eventually (step1 Host.exe) (fun st' ↦ Cs st' ∨
       At381 k rt c tb off (readyVocab tb cell off σs ms) (eoPlan c g hs.length) (eoLists nc hs) R r H st.data st' ∧ ∀ q, InPool q → st'.data.dmem.get? q = d1.dmem.get? q) s := by
   rcases hs1 with ⟨hpc, h⟩ | ⟨p, wp, sc, M, t, A⟩
-  · exact plan_inline_pool hp' he he2 hS hA R0 E hHq hrt hk hH hM hG hro (by omega) hL (hcl tb) hpc h
+  · exact plan_inline_pool hp' he he2 hS hA R0 E hHq hrt hk hH hM hG hro (by omega) hL (hcl tb).here hpc h
   have ag := eo_agree he R0 E A.st hHq hrt hk
   have hSl : ∀ q, (eoPlan c g hs.length).Slots 0 (eoPlan c g hs.length).tasks q → ¬ H1 q ∧ ¬ OnStk c q := fun q hq ↦ by
     have hin := slot_in hq
@@ -378,7 +378,7 @@ theorem plan_ready (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ct
     (E : Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T) (hHq : ∀ q, H q → Hq q)
     (hrt : c.fr.RtNow (plainView r Hq) (eoBlks g hs bl) st.data) (hk : c.fr.Keeps st.data) (hH : EoHints c nc hs ctrl N (hintPtr c ctrl N))
     (hM : HintMapAt R c.m0.dmem c.prog hs ctrl N) (hG : EoGot c nc hs (hintPtr c ctrl N)) (hro : EoPlanRo c) (hvt : EoVt c) (hSd : Sd + drainFrame ≤ c.S)
-    (hbud : rt.budget ≤ Sd + drainFrame) (hst : StopsOk Cs) (hd : DrainSpecMachine rt Sd cell off) (hL : LoneLib rt tb) (hcl : ∀ tb', ClosFn rt Sd tb' Cs)
+    (hbud : rt.budget ≤ Sd + drainFrame) (hst : StopsOk Cs) (hd : DrainSpecMachine rt Sd cell off) (hL : LoneLib rt tb) (hcl : ∀ tb', ClosFns rt Sd tb' Cs)
     (hs1 : (s.pc = Host.addrOf (k + 371) ∧ HeadS c tb d1 s.data) ∨
       ∃ p wp sc M t, AtLock k c tb cell off σs ms ((hs.length + 1023) / 1024) T r1 H1 d1 p wp sc M t s) :
     Eventually (step1 Host.exe) (fun st' ↦ Cs st' ∨
@@ -393,7 +393,7 @@ theorem plan_381 (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl
     (R0 : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H st.data.dmem) (hHq : ∀ q, H q → Hq q) (hrt : c.fr.RtNow (plainView r Hq) (eoBlks g hs bl) st.data) (hk : c.fr.Keeps st.data)
     (hH : EoHints c nc hs ctrl N (hintPtr c ctrl N)) (hM : HintMapAt R c.m0.dmem c.prog hs ctrl N) (hG : EoGot c nc hs (hintPtr c ctrl N)) (hro : EoPlanRo c)
     (hvt : EoVt c) (hSd : Sd + drainFrame ≤ c.S) (hbud : rt.budget ≤ Sd + drainFrame) (hst : StopsOk Cs) (hd : DrainSpecMachine rt Sd cell off)
-    (hL : LoneLib rt tb) (hcl : ∀ tb', ClosFn rt Sd tb' Cs) :
+    (hL : LoneLib rt tb) (hcl : ∀ tb', ClosFns rt Sd tb' Cs) :
     Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       At381 k rt c tb off (readyVocab tb cell off σs ms) (eoPlan c g hs.length) (eoLists nc hs) R r H st.data st') st := by
   have hS : 8 ≤ c.S := by omega

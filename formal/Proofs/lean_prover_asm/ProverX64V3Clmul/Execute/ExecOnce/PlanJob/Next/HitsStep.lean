@@ -38,7 +38,7 @@ theorem bytesOf_eq {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : BytesAt 
   rfl
 
 section
-variable [Kraken.Labels] {c : NC} {cur : List Region} {g : Nat → BitVec 64} {E : Env}
+variable [Host] {c : NC} {cur : List Region} {g : Nat → BitVec 64} {E : Env}
 
 /-- The names' `Vec`'s window: entry `i`'s 24 bytes. -/
 theorem vec_win {d : DataMem} {hn : VecHdr} {vn : List (String × Nat)} {ctrl : BitVec 64} {t : RawTable String Nat}
@@ -78,7 +78,7 @@ theorem same_eval : sameS.eval E = decide ((E.regs .rax).setWidth 32 = 0#32) := 
   rw [show low .W32 (ext .W32 (low .W32 (E.regs .rax))) = low .W32 (E.regs .rax) by simp [low, ext]]
   exact Bool.eq_iff_iff.mpr (by rw [beq_iff_eq, decide_eq_true_eq]; exact Iff.rfl)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem HitsP.keep {s : String} {n : Nat} (h : HitsP c g s n) {g' : Nat → BitVec 64} (h42 : g' 42 = g 42) (h43 : g' 43 = g 43)
     (h46 : g' 46 = g 46) {R : Nat} (h44 : g' 44 = BitVec.ofNat 64 R) (h0 : R ≠ 0)
     (hR : Hits c.h.t (c.h.t.probeAt (strFoldHash s) n) s R) : HitsP c g' s n := by
@@ -89,7 +89,7 @@ theorem HitsP.keep {s : String} {n : Nat} (h : HitsP c g s n) {g' : Nat → BitV
   · rw [h42]
   · rw [h43]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The lowest match left: a full bucket. -/
 theorem HitsP.bucket {s : String} {n : Nat} (h : HitsP c g s n) (hr : c.h.t.Rep strFoldHash (nameMap c.names)) :
     hitB c g s n ≤ c.h.t.mask ∧ c.h.t.Full (hitB c g s n) :=

@@ -36,7 +36,7 @@ def wordRegs : List (Reg64 × Nat) := [(.r14, 0), (.r11, 1), (.r13, 2)]
 
 /-- **The entry state** (3193): the fragment's (`SiteAt`), the scalar's words in registers and the spill slot's address
 in R15. -/
-structure SitePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (proof : List UInt8)
+structure SitePre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (proof : List UInt8)
     (openings : List (List UInt8)) (h : PsHeap) (x : E) (ps : BitVec 64) (m : MachineData) : Prop
     extends SiteAt whirSite rt S σ sponge proof openings h ps m where
   slot : reg m .r15 = frameAt m 3136

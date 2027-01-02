@@ -100,7 +100,7 @@ theorem Ctx.start (c : Ctx rt S F σ0 tb take R gs m0) {cuts : List Nat} {sizes 
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S' F d : Nat} {σ0 σ σ' : RtState} {tb : BitVec 64}
+variable [Host] {rt : Runtime} {S S' F d : Nat} {σ0 σ σ' : RtState} {tb : BitVec 64}
   {take R L L' tk gv : List Blk} {gs : List (BitVec 64)} {m0 m m' m1 m2 : MachineData}
   {ex ex' : List (Nat × BitVec 64)} {ws ws' : List (Nat × Nat × BitVec 64)} {G : BitVec 64 → Prop}
   {cl : List Reg64} {p q P C E g : BitVec 64} {cap n : Nat}
@@ -153,7 +153,7 @@ theorem St.perm (h : St rt S F σ0 take R gs m0 d σ L ex ws m) (hL : L.Perm L')
 
 /-! ## Buffers -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mem_buf (hn : 0 < cap) : (p, cap) ∈ bufBlk p cap := by
   rw [bufBlk, ite_eq_right (by omega)]
   exact List.mem_singleton_self _
@@ -232,14 +232,14 @@ theorem Ctx.hdr_fr (c : Ctx rt S F σ0 tb take R gs m0) (hg : g ∈ gs) {o : Nat
 
 /-! ## Headers -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word of 8 bytes is one of 64 bits. -/
 theorem word_bv {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 8 v) : ∃ x : BitVec 64, x.toNat = v := by
   have h1 := wordOf_lt_pow d a 8
   rw [h.2] at h1
   exact ⟨BitVec.ofNat 64 v, PerfCores.nlit (Nat.lt_of_lt_of_eq h1 (by decide))⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem add0 (a : BitVec 64) : a + BitVec.ofNat 64 0 = a := BitVec.add_zero a
 
 /-- A header's words make a `Vec`. -/
@@ -251,7 +251,7 @@ theorem vecW_at {i : Nat} (h : St rt S F σ0 take R gs m0 d σ L ex ws m) (hw : 
   simp only [hg, add0] at h1 h2 h3
   exact ⟨h1, h2, h3, hle⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A `Vec`'s words. -/
 theorem vecW_ws {i : Nat} {d : DataMem} (h : VecAt d g P C.toNat E.toNat) (hi : i < gs.length) (hg : gs.getD i 0 = g) :
     ∀ q ∈ vecW i P C E, q.1 < gs.length ∧ q.2.1 + 8 ≤ 24 ∧
@@ -274,7 +274,7 @@ theorem St.withW (h : St rt S F σ0 take R gs m0 d σ L ex ws m) (hw : ∀ q ∈
     St rt S F σ0 take R gs m0 d σ L ex ws' m :=
   ⟨h.body, h.frm, h.rbp, fun q hq ↦ (hw q hq).elim (h.wds q) id⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A `Vec` where memory agrees. -/
 theorem _root_.ProverAsm.Runtime.Topo.VecAt.of_eq {d d' : DataMem} (h : VecAt d g P cap n)
     (he : ∀ p, d'.get? p = d.get? p) : VecAt d' g P cap n :=
@@ -304,12 +304,12 @@ theorem St.call_hdr (h : St rt S F σ0 take R gs m0 0 σ L ex ws m1) (c : Ctx rt
 
 /-! ## The options of `File::open` -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The low bytes of a word whose number they hold. -/
 theorem word_low {d : DataMem} {a : BitVec 64} {k v : Nat} (h : WordAt d a k v) (hn : n ≤ k) (hv : v < 256 ^ n) :
     WordAt d a n v := wordAt_of_digits hv fun _ hi ↦ h.byte (Nat.lt_of_lt_of_le hi hn)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The options in memory. -/
 theorem read_opts {d : DataMem} {b : BitVec 64} (h1 : WordAt d (b + BitVec.ofNat 64 408) 8 optW.toNat)
     (h2 : WordAt d (b + BitVec.ofNat 64 416) 8 (1#64).toNat) : ReadOpts d (b + BitVec.ofNat 64 408) := by
@@ -353,7 +353,7 @@ theorem load_fr {Ws Rs : List Blk} {ret : BitVec 64} {o v : Nat}
 end
 
 /-- A literal's bound, from the number's. -/
-theorem lit_lt [Kraken.Labels] {env : Env} {v n : Nat} (h : (BitVec.ofNat 64 v).toNat < 256 ^ n) :
+theorem lit_lt [Host] {env : Env} {v n : Nat} (h : (BitVec.ofNat 64 v).toNat < 256 ^ n) :
     ((Sym.lit v).eval env).toNat < 256 ^ n := by
   rw [Sym.eval]
   exact h
@@ -361,7 +361,7 @@ theorem lit_lt [Kraken.Labels] {env : Env} {v n : Nat} (h : (BitVec.ofNat 64 v).
 /-! ## Branches -/
 
 section
-variable [Kraken.Labels] {a b : Sym} {env : Env}
+variable [Host] {a b : Sym} {env : Env}
 
 /-- Above, as `ja` tests it. -/
 theorem gt64 (h : (SBool.and (.not (.cmp .ult .W64 a b)) (.not (.cmp .eq .W64 a b))).eval env = true) :

@@ -60,14 +60,14 @@ theorem pool_at_run_trace
     -- The state at the call, with the input. `M`, `t`: what earlier calls left.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ ProverAsm.Statement.TranscriptTier.InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `t'` is one execution from Prove's entry. `hstart`: `start`'s contract at the call that Prove makes, on `t`. It allows a refusal.
-    (ht : Trace t') (h0 : t' 0 = ⟨b.m0, Host.addrOf b.k⟩) (hstart : StartOnTrace t' Refused shimRepr b tb x R)
+    (ht : Trace t') (hbase : (t' 0).data.fsBase = Host.tp) (h0 : t' 0 = ⟨b.m0, Host.addrOf b.k⟩) (hstart : StartOnTrace t' Refused shimRepr b tb x R)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     (∀ S', b.rt.budget ≤ S' → S' ≤ Sw → PoolParts b.rt S' Sw tb cell off) ∧ ∃ k,
       ((∃ (mx : MachineData) (C : Callees (EntryTypes RunTrace Block)), Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨mx, Host.addrOf cd⟩ ∧ AtBuildStart C b.rt (execStack b) cd tb off x ex.memory Rp.steps mx (t' k)) ∨
         ReturnK C₀ b tb x (t' k) ∨ AllocAbort (t' k) ∨
         ∃ σ m, SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ (t' k) ∨ SegStopOf (StopFrom b tb off) (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ (t' k)) ∨ Refused k := by
-  refine ⟨fun _ h1 h2 ↦ poolParts_of_library hl B h1 h2, entry_on_start hp L I ht h0 hstart (fun _ h ↦ .inr h) (fun _ h ↦ .inl (.inr (.inr (.inl h)))) fun r hr _ ↦ ?_⟩
+  refine ⟨fun _ h1 h2 ↦ poolParts_of_library hl B h1 h2, entry_on_start hp L I ht hbase h0 hstart (fun _ h ↦ .inr h) (fun _ h ↦ .inl (.inr (.inr (.inl h)))) fun r hr _ ↦ ?_⟩
   -- to `cpu::prove`'s call, or Prove's return
   refine (cpu_prove_of_started (C₀ := C₀) hl hp L hlk hxo B I hMx hρ hr).bind fun st h ↦ later_at ht h0 fun hs ↦ ?_
   rcases h with h | h
@@ -93,7 +93,7 @@ theorem prove_links_trace
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ ProverAsm.Statement.TranscriptTier.InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x)
     (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `t'` is one execution from Prove's entry. `hstart`: `start`'s contract at the call that Prove makes, on `t`. It allows a refusal.
-    (ht : Trace t') (h0 : t' 0 = ⟨b.m0, Host.addrOf b.k⟩) (hstart : StartOnTrace t' Refused shimRepr b tb x R)
+    (ht : Trace t') (hbase : (t' 0).data.fsBase = Host.tp) (h0 : t' 0 = ⟨b.m0, Host.addrOf b.k⟩) (hstart : StartOnTrace t' Refused shimRepr b tb x R)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     ∃ k, (∃ l, OnPath ⟨b.m0, Host.addrOf b.k⟩ l (t' k) ∧
@@ -101,7 +101,7 @@ theorem prove_links_trace
         ∃ (program : ProverAsm.Model.Shim.Program) (m : MachineData) (c : SegRun.Top.Ctx) (h : MachineState) (D : List MachineState) (n : Nat),
             ProverX64V3Clmul.Shim.StartProgram x program ∧ RunCall b.rt tb off S ks x program m c ∧ D ++ [⟨c.m0, Host.addrOf c.k⟩] ++ [h] <+ ⟨b.m0, Host.addrOf b.k⟩ :: l ∧ Face44 c c.x0 h ∧
             LinkedOn namedLeg false (WayStop b tb off) off (fun _ ↦ True) (⟨b.m0, Host.addrOf b.k⟩ :: l) n c c.x0 (D ++ [⟨c.m0, Host.addrOf c.k⟩] ++ [h]))) ∨ Refused k := by
-  refine entry_on_start hp L I ht h0 hstart (fun _ h ↦ .inr h) (fun k h ↦ .inl ⟨[t' k], ⟨h0 ▸ ht.runs (Nat.zero_le k), .refl _⟩, .inl ⟨_, List.mem_singleton_self _, .inl h⟩⟩) fun r hr hs ↦ ?_
+  refine entry_on_start hp L I ht hbase h0 hstart (fun _ h ↦ .inr h) (fun k h ↦ .inl ⟨[t' k], ⟨h0 ▸ ht.runs (Nat.zero_le k), .refl _⟩, .inl ⟨_, List.mem_singleton_self _, .inl h⟩⟩) fun r hr hs ↦ ?_
   refine (links_of_started (C₀ := C₀) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hex Rp hparts hr hs).mono fun _ ⟨l, h1, h2⟩ ↦ later_end fun _ e ↦ .inl ⟨l, e ▸ h1, h2.imp_left fun ⟨q, hq, h⟩ ↦ ⟨q, hq, .inr h⟩⟩
 
 end

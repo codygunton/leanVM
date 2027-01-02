@@ -27,7 +27,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- At `c10`: the frame's ghost, the memory. -/
 def P10 (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=

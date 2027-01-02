@@ -32,7 +32,7 @@ set_option Elab.async false
 
 /-- **`rows`' stack argument** is data memory that nobody writes: off the call's stack, the runtime, the scratches, what
 a dispatch reads, the output and `IN_TASK`. -/
-structure ArgOk [Kraken.Labels] (c : Call) (O : BitVec 64 → Prop) : Prop where
+structure ArgOk [Host] (c : Call) (O : BitVec 64 → Prop) : Prop where
   nw : NoWrap (c.fr 616) 8
   own : ∀ q, InRange (c.fr 616) 8 q → ¬ c.σ.own q
   stack : ∀ q, InRange (c.fr 616) 8 q → ¬ scratchRet c.m0 c.S q
@@ -65,7 +65,7 @@ def clGood (nR : Reg64) (o : Nat) (S : SState) : Bool :=
 /-- After the job: region `0` the frame, `1` the `IN_TASK` byte, its address in `r`. -/
 def ceS (r : Reg64) : SState := initRo [] [616, 1] [(.rsp, .ptr 0 8), (r, .ptr 1 0)] [] [] []
 
-def ceEnv [Kraken.Labels] (B it : BitVec 64) (d : MachineData) : Env :=
+def ceEnv [Host] (B it : BitVec 64) (d : MachineData) : Env :=
   { Env.ofMachine d [(B, 616), (it, 1)] with roRegions := [] }
 
 def ceGood (r : Reg64) (rs : List Reg64) (S : SState) : Bool :=
@@ -80,7 +80,7 @@ def PubSite.Off (X : PubSite) (i : Nat) : Prop :=
   (∀ w ∈ X.wr, i < w.1 ∨ w.1 + w.2 ≤ i) ∧ ∀ w ∈ X.pre, i < w.1 ∨ w.1 + w.2 ≤ i
 
 /-- **Before the job.** -/
-structure Armed [Kraken.Labels] (X : PubSite) (c : Call) (O : BitVec 64 → Prop) (σ : RtState)
+structure Armed [Host] (X : PubSite) (c : Call) (O : BitVec 64 → Prop) (σ : RtState)
     (ls : Nat → BitVec 64 × Nat) (d : MachineData) : Prop where
   rsp : rspOf d = c.fbase + 8#64
   df : d.df = false
@@ -90,7 +90,7 @@ structure Armed [Kraken.Labels] (X : PubSite) (c : Call) (O : BitVec 64 → Prop
   frame : ∀ i, 8 ≤ i → i < 616 → X.Off i → d.dmem.get? (c.fr i) = c.m0.dmem.get? (c.fr i)
 
 /-- **After the job**, `v` the byte of `IN_TASK` and `G` the job's result. -/
-structure Ended [Kraken.Labels] (X : PubSite) (c : Call) (O : BitVec 64 → Prop) (G : DataMem → Prop) (v : UInt8)
+structure Ended [Host] (X : PubSite) (c : Call) (O : BitVec 64 → Prop) (G : DataMem → Prop) (v : UInt8)
     (d : DataMem) : Prop where
   record : ∃ σ' ls', c.Rec O σ' ls' d
   task : d.get? c.it = some v
@@ -279,14 +279,14 @@ theorem Armed.reads {d : MachineData} (R : Armed X c O σ ls d) (hX : X.Ok) (hp 
 theorem pool_end {st : MachineState} (R : Armed X c O σ ls st.data) (hk : NativeRustcX64.Placed code k) (hX : X.Ok)
     (hp : Pre X c) (hi : TaskOk c) (hO : OutOk c O) (hr : OutRo c X O) (hT : 2 ≤ c.T) (hS : S + drainFrame + 608 ≤ c.S)
     (hbud : c.rt.budget ≤ S) (hpc : st.pc = Host.addrOf (k + X.start))
-    (hd : DrainSpecMachine c.rt S c.cell c.sc.off) {Stp : MachineState → Prop} (hStp : StopsOk Stp) {Rs : Claim → BitVec 64 → Prop} {n : Claim → Nat}
-    {B : Disp → Claim → MachineData → Nat → List (BitVec 64 × Nat) → MachineState → Prop}
+    (hd : DrainSpecMachine c.rt S c.cell c.sc.off) {Stp : MachineState → Prop} (hStp : StopsOk Stp) {own : Prop → MachineState → Prop} (hC : CauseStops own Stp) {Rs : Claim → BitVec 64 → Prop} {n : Claim → Nat}
+    {B : Prop → Disp → Claim → MachineData → Nat → List (BitVec 64 × Nat) → MachineState → Prop}
     (hW : ∀ c' q, ClaimOf c.T c.n c' → W c' q → O q) (hQ : ∀ c' bs d, Q c' bs d → bs = [])
     (hG : ∀ d cs, Tiles c.T 0 c.n cs → (∀ c' ∈ cs, ∃ bs, Q c' bs d) → G d)
     (hGs : ∀ d d', G d → (∀ q, O q → d'.get? q = d.get? q) → G d')
     (hJ : PoolSite X c ls σ st.data → ∀ o m, DrainEntry X c k S ls σ st.data o m → ∀ slot : BitVec 64 → Prop,
-      (∀ q, slot q → scratchRet c.m0 c.S q) → ∀ stk mem D, D = c.disp X S σ ls m slot stk mem Stp → EntryAt D →
-      BarFix D → ProverAsm.Runtime.Placed D.S D.T D.stk D.σ D.m D.mem → LocalJob D True False Rs W Q n (B D))
+      (∀ q, slot q → scratchRet c.m0 c.S q) → ∀ (short : Prop) stk mem D, D = c.disp X S σ ls m slot stk mem (fun s => own short s ∨ Stp s) → EntryAt D →
+      BarFix D → ProverAsm.Runtime.Placed D.S D.T D.stk D.σ D.m D.mem → @LocalJob (Host.because short) D True False Rs W Q n (B short D))
     {P : MachineState → Prop} (join : ∀ s2, Joined X c k O Q st.data s2 →
       Eventually (step1 Host.exe) (fun s => Released c.pool s2.data.dmem s.data.dmem ∧ P s) s2) :
     Eventually (step1 Host.exe) (fun s => Stp s ∨ (P s ∧ Ended X c O G 1 s.data.dmem ∧
@@ -294,7 +294,7 @@ theorem pool_end {st : MachineState} (R : Armed X c O σ ls st.data) (hk : Nativ
         s.data.dmem.get? (c.fr i) = st.data.dmem.get? (c.fr i))) st := by
   have hS0 : PoolSite X c ls σ st.data := R.record.poolSite hp hi hO (fun q hq => ⟨hr.ro hT q hq, hr.vt q hq⟩) hT R.rsp
     R.df R.tasks
-  refine (hS0.run R.record hk hX hp hO hS hbud hpc hd hStp hW hQ (hJ hS0)).bind fun s2 h2 => ?_
+  refine (hS0.run R.record hk hX hp hO hS hbud hpc hd hStp hC hW hQ (hJ hS0)).bind fun s2 h2 => ?_
   rcases h2 with h2 | h2
   · exact .done _ (.inl h2)
   refine (join s2 h2).mono fun s ⟨hrel, hP⟩ => .inr ⟨hP, ?_⟩

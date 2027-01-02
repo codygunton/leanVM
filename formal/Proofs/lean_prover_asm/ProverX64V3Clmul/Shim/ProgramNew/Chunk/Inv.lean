@@ -54,7 +54,7 @@ abbrev loW (cj : Nat) : Nat := 2 ^ 14 * cj
 abbrev hiW (n cj : Nat) : Nat := min (16 * n) (2 ^ 14 * (cj + 1))
 
 section
-variable [Kraken.Labels] (rt : Runtime) (r : Run)
+variable [Host] (rt : Runtime) (r : Run)
 
 /-- **The blocks loop's facts**, block `cj`, `w` words consumed, the map's nodes `ns`. -/
 def PLoop (cj w : Nat) (ns : List FNode) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -88,7 +88,7 @@ def InsertStep [Host] (rt : Runtime) (S : Nat) : Prop :=
 /-! ## Across memory -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {r : Run}
+variable [Host] {rt : Runtime} {r : Run}
 
 /-- The ghosts `BlkG` reads. -/
 def blkGhosts : List Nat := [31, 36, 40, 60, 61, 62, 63, 64, 65, 66]
@@ -177,7 +177,7 @@ end
 /-! ## At the block's end -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {r : Run}
+variable [Host] {rt : Runtime} {r : Run}
 
 /-- **At the block's end, `coll`'s facts**: the loop's facts at the block's end but the next word's
 address. -/

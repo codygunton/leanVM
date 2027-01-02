@@ -45,7 +45,7 @@ theorem entry_has : ∀ e : Entry, HasStatics e.image
   | .execute => executeImage_statics
 
 section
-variable [Kraken.Labels] {σ : RtState} {T : Nat} {p wp cell : BitVec 64} {sc : Scratches} {d : DataMem} {q : BitVec 64}
+variable [Host] {σ : RtState} {T : Nat} {p wp cell : BitVec 64} {sc : Scratches} {d : DataMem} {q : BitVec 64}
 
 /-- A byte of a scratch's region is its cell's, or its line's, a live block. -/
 theorem region_cases (h : PoolReady σ T p wp cell sc d) (hq : InRegions (sc.regions T) q) :

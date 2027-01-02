@@ -56,12 +56,12 @@ theorem LoopQ.grp_lt {values : Array E} {ones : List (Nat × Nat)} {eq : SplitEq
   omega
 
 /-- A cut with no region past the base ones. -/
-theorem no_new8 [Kraken.Labels] {B : Cut2} (hB : B.rs.length = 8) {g : Nat → BitVec 64} {r : Nat}
+theorem no_new8 [Host] {B : Cut2} (hB : B.rs.length = 8) {g : Nat → BitVec 64} {r : Nat}
     {b : BitVec 64} {len : Nat} (hr : 8 ≤ r) (h : (B.regions g)[r]? = some (b, len)) : False := by
   rw [Cut.regions_get, List.getElem?_eq_none (by omega)] at h; cases h
 
 /-- A cut's one region past the base ones, at ghost `x`. -/
-theorem new8 [Kraken.Labels] {B : Cut2} {x n : Nat} (hB : B.rs.drop 8 = [(x, n)]) {g : Nat → BitVec 64} {r : Nat}
+theorem new8 [Host] {B : Cut2} {x n : Nat} (hB : B.rs.drop 8 = [(x, n)]) {g : Nat → BitVec 64} {r : Nat}
     {b : BitVec 64} {len : Nat} (hr : 8 ≤ r) (h : (B.regions g)[r]? = some (b, len)) :
     r = 8 ∧ b = g x ∧ len = n := by
   rw [Cut.regions_get] at h

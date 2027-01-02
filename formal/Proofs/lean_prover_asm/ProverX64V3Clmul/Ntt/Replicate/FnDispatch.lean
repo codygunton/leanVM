@@ -25,7 +25,7 @@ open ProverX64V3Clmul.Mle.EqTabSer (toNat_add toNat_sub_of)
 @[expose] public section
 
 /-- `replicate` at the opening `o`, for the check of the window (`FnOpen`). -/
-def openCtx [Kraken.Labels] (X : RX) (Sd : Nat) (thr : Nat → BitVec 64) (o : MachineData) : Open.Ctx where
+def openCtx [Host] (X : RX) (Sd : Nat) (thr : Nat → BitVec 64) (o : MachineData) : Open.Ctx where
   p := X.pool
   wp := X.wp
   F := X.fb + 8#64

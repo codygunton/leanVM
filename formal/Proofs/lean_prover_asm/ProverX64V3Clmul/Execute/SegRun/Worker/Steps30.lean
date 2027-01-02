@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.SegRun.Worker.Steps30Pre
 public import ProverX64V3Clmul.Execute.SegRun.Worker.Steps40
+import ProverX64V3Clmul.Execute.SegRun.Worker.Steps30In
 import Mathlib.Tactic.Ring
 import Elf.X64.Sym.Cfg.RtPost
 
@@ -34,7 +35,7 @@ variable {T : Type}
 /-! ## The segment after the walk -/
 
 section
-variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T} (he : c.Entry) {cc : Nat}
+variable [GPowTable T] [SharedGPowTable T] [Host] {c : Call T} (he : c.Entry) {cc : Nat}
   (hlo : c.lo ≤ cc) (hhi : cc < c.hi)
 include he hlo hhi
 
@@ -56,7 +57,7 @@ theorem Mid.tableMem' {σ' : RtState} {bl0 : Nat → List Region} {xb : List Reg
       cases e
       exact (hmid.tableMem htb (.inr ⟨g, rfl, b, hb, hin⟩)).elim .inl fun h ↦ .inr (.inl h)
 
-omit [GPowTable T] [SharedGPowTable T] [Kraken.Labels] he hlo hhi in
+omit [GPowTable T] [SharedGPowTable T] [Host] he hlo hhi in
 /-- A byte data memory at the entry and not the runtime's is not what it may hand out. -/
 theorem not_heapish_of {q : BitVec 64} (hm : (c.m0.dmem.get? q).isSome) (ho : ¬c.σ.own q) :
     ¬c.fr.Heapish q := fun h ↦ h.elim ho fun h ↦ by
@@ -503,7 +504,7 @@ theorem gW_low [Kraken.Labels] (E : Env) (d : MachineData) {j : Nat} (hj : j < 1
 
 omit [GPowTable T] [SharedGPowTable T] [Host] in
 /-- The call's ghosts `150` to `162`: the result's words. -/
-theorem gW_res [Kraken.Labels] (E : Env) (d : MachineData) {i : Nat} (hi : i < 13) :
+theorem gW_res [Host] (E : Env) (d : MachineData) {i : Nat} (hi : i < 13) :
     gC [] [] walkRes E d (150 + i) = word d.dmem (E.base 0 + BitVec.ofNat 64 (784 + 8 * i)) := by
   have key : ∀ i < 13, walkRes.find? (fun q ↦ q.2.2 == 150 + i) = some (0, 784 + 8 * i, 150 + i) := by
     decide
@@ -600,41 +601,9 @@ theorem atW_step (hp : Placed code k) (he : c.Entry) {ρ : RunCfg} (hρ : On ρ 
   have hpc' : Stop.Ok E k st1 (.call SegmentsSegment.entryLabel postWalk.i) := hpc
   have hfew := hρ.names.imp_right fun hN ↦ few_of he hhi hv hF hO1 hSD1 hCD1 hR hN
   rw [← hrcx] at hfew
-  have hin : WalkIn ρ c.K c.rt c.S (c.x0 cc) c.pg c.hp.ptr c.E.ga c.n st1.data := by
-    have hF : ∀ {o m}, o + m ≤ frameSize → SegWalk.Owns ρ (InRange (c.fw o) m) := fun ho d q hq ↦ by
-      obtain ⟨i, hi, rfl⟩ := inRange_addr hq
-      rw [fb_add]
-      exact hρ.ok.stk d _ (hρ.stk _ (fw_scratchRet he (by omega)))
-    exact
-      { rt := hρ.rt
-        stk := hρ.onStk he hrsp
-        res := by rw [hrdi]; exact hF (by decide)
-        seg := by rw [hrdx]; exact hF (by decide)
-        run := by rw [hrcx]; exact hF (by decide)
-        lanes := by rw [hr8]; exact hF (by decide)
-        own := fun d q hq ↦ hρ.own d q (.inr ⟨cc, hlo, hhi, hq⟩)
-        cells := fun k hk hr ↦ hρ.cells cc hlo hhi k hk hr
-        pgt := fun d q hq ↦ hρ.reads d q ⟨(c.hp.ptr, 8 * c.n), by simp [Call.reads, workerReads], hq⟩
-        stop := by rw [hreg .r9 888 r91]; exact fun d q hq ↦ (hF (by decide) d q hq).1
-        shared := hρ.shared
-        names := hfew
-        gtab := hρ.gtab
-        gblocks := by rw [x0_g, hgb _ _ _ _ fun p hp ↦ hmid1.same_ro hhi (reads_safe he hp)]; exact hρ.gblocks
-        consts := fun d q ⟨r, hr, h⟩ ↦ hρ.ro d q ⟨r, List.mem_append_left _ (List.mem_append_left _ hr), h⟩
-        segConsts := fun d q ⟨r, hr, h⟩ ↦ hρ.ro d q ⟨r, List.mem_append_left _ (List.mem_append_right _ hr), h⟩
-        jt := fun d q ⟨r, hr, h⟩ ↦ hρ.ro d q ⟨r, List.mem_append_right _ hr, h⟩
-        prog := by rw [hrsi]; exact hρ.prog
-        sites := fun prog hw ↦ (sites_in he hρ hhi hmid1 (hrsi ▸ hw)).1
-        short := fun prog hw ↦ (sites_in he hρ hhi hmid1 (hrsi ▸ hw)).2
-        frozen := by rw [x0_g, hgb _ _ _ _ fun p hp ↦ hmid1.same_ro hhi (reads_safe he hp)]; exact hρ.frozen }
-  have hmodel : WalkModel c.plan (c.p.stop (c.kb cc)) (c.x0 cc) := by
-    have hsz : (c.x0 cc).2.1.streams.size = min c.s.2.1.streams.size (min c.p.at2.cursors.length c.p.dcur.length) := by
-      show (Array.zipWith _ c.s.2.1.streams (c.p.start (c.ka cc)).cursors.toArray).size = _
-      rw [Array.size_zipWith, List.size_toArray]
-      exact congrArg _ List.length_zipWith
-    refine ⟨rfl, hsz ▸ hρ.fits.streams, fun p q n h ↦ ?_⟩
-    obtain ⟨-, rfl, -⟩ := ProverAsm.Model.Segments.Stop.at.inj h
-    exact hsz ▸ hρ.fits.stream
+  have hin : WalkIn ρ c.K c.rt c.S (c.x0 cc) c.pg c.hp.ptr c.E.ga c.n st1.data :=
+    walkIn_of he hρ hlo hhi hgb hmid1 hrsp hrdi hrsi hrdx hrcx hr8 (hreg .r9 888 r91) hfew
+  have hmodel : WalkModel c.plan (c.p.stop (c.kb cc)) (c.x0 cc) := walkModel_of hρ cc
   have hspec := hwalk σ' c.plan (c.x0 cc) (c.p.stop (c.kb cc)) c.pg c.hp.ptr c.E.ga c.n
     (sx ++ xc ++ sb)
   set bw := sx ++ xc ++ sb with hbw

@@ -46,7 +46,7 @@ def PEQ0 [Kraken.Labels] (L ℓ : Nat) (m0 : MachineData) (sizes xs A cur B : Li
 /-- The comparison `!is_less(x, y)` of `x`, `y` with the sizes `sx` of `y` and `sy` of `x`. -/
 def notLess (sx sy x y : Sym) : SBool := .not (.cmp .eq .W8 (Sort4.lessBit sx sy x y) (.lit 1))
 
-theorem notLess_eval [Kraken.Labels] (E : Env) (sx sy x y : Sym) :
+theorem notLess_eval [Host] (E : Env) (sx sy x y : Sym) :
     (notLess sx sy x y).eval E = !Sort4.isLessV (sx.eval E) (sy.eval E) (x.eval E) (y.eval E) := by
   unfold notLess
   simp only [SBool.eval, Sort4.eval_lessBit, CmpOp.apply, low]

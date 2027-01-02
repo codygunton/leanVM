@@ -49,11 +49,11 @@ public section
 /-! ## The precondition -/
 
 section
-variable [Kraken.Labels] {V V' : ExecVocab} {Z : BitVec 64 → Prop} {σ0 σ : RtState} {m0 m : MachineData} {PR : ProgramRepr}
+variable [Host] {V V' : ExecVocab} {Z : BitVec 64 → Prop} {σ0 σ : RtState} {m0 m : MachineData} {PR : ProgramRepr}
   {rt : Runtime} {S : Nat} {H : BitVec 64 → Prop} {x : Input} {program : ProverAsm.Model.Shim.Program}
   {bl : List HeapBlock} {seg : Bool} {e d : DataMem}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Two bytes that are both there or both not. -/
 theorem none_of_some {a b : Option UInt8} (h : a.isSome = b.isSome) : a.isNone = b.isNone := by
   rw [← Option.not_isSome, ← Option.not_isSome, h]

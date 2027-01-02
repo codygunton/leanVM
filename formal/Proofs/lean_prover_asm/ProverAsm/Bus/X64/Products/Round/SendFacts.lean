@@ -138,7 +138,7 @@ theorem half_leaf : ∀ j < 4, ∃ S, run code Send.jt Send.cuts (Send.half j).i
 theorem start_leaf : cv (laneS Send.wStart.S0 .mm3 0) = some 0#64 ∧ cv (laneS Send.wStart.S0 .mm3 1) = some 0#64 ∧ cv (regS Send.wStart.S0 .rax) = some 0#64 := by decide +kernel
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 mutual
 

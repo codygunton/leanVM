@@ -85,7 +85,7 @@ end Ctx
 def Bytes (d : DataMem) (a : BitVec 64) (n : Nat) (v : BitVec 64) : Prop := ∀ i < n, d.get? (a + BitVec.ofNat 64 i) = some (byteOf v i)
 
 /-- The memory that no instruction of the window changes, and what is mapped. -/
-structure Mem [Kraken.Labels] (K : Ctx) (d : DataMem) : Prop where
+structure Mem [Host] (K : Ctx) (d : DataMem) : Prop where
   wp : Bytes d (K.p + BitVec.ofNat 64 576) 8 K.wp
   len : Bytes d (K.p + BitVec.ofNat 64 584) 8 (BitVec.ofNat 64 K.T)
   got : Bytes d (gotAddr "syscall") 8 (Kraken.label! "syscall").toBitVec
@@ -94,12 +94,12 @@ structure Mem [Kraken.Labels] (K : Ctx) (d : DataMem) : Prop where
   top : ∀ q, InRange K.F 8 q → (d.get? q).isSome
 
 /-- The registers and ZF. -/
-structure RegS [Kraken.Labels] (K : Ctx) (t : Nat) (w : BitVec 64) (s : St) (d : MachineData) : Prop where
+structure RegS [Host] (K : Ctx) (t : Nat) (w : BitVec 64) (s : St) (d : MachineData) : Prop where
   regs : ∀ x ∈ s.regs, pureS [] x.2 = true ∧ d.regs.get64 x.1 = x.2.eval (K.E t w)
   zf : ∀ c, s.zf = some c → pureB [] c = true ∧ d.status.zf = c.eval (K.E t w)
 
 /-- The memory. -/
-structure MemS [Kraken.Labels] (K : Ctx) (t : Nat) (w : BitVec 64) (s : St) (d : DataMem) : Prop where
+structure MemS [Host] (K : Ctx) (t : Nat) (w : BitVec 64) (s : St) (d : DataMem) : Prop where
   slots : ∀ x ∈ s.slots, pureS [4, 5, 7] x.2 = true ∧ x.1 ∈ K.C.own ∧ Bytes d (K.F + BitVec.ofNat 64 x.1) 8 (x.2.eval (K.E t w))
   gen : pureS [4, 5, 7] s.gen = true ∧ Bytes d K.p 8 (s.gen.eval (K.E t w))
   mem : Mem K d
@@ -109,7 +109,7 @@ structure MemS [Kraken.Labels] (K : Ctx) (t : Nat) (w : BitVec 64) (s : St) (d :
   w0 : s.ph = .loop → w = 0#64 → WordAt d (onceAddr K.wp (t + 1)) 4 0
 
 /-- **The machine state is one that the check's state describes**, for the index `t` and the `Once` word `w`. -/
-structure Sat [Kraken.Labels] (K : Ctx) (t : Nat) (w : BitVec 64) (s : St) (d : MachineData) : Prop where
+structure Sat [Host] (K : Ctx) (t : Nat) (w : BitVec 64) (s : St) (d : MachineData) : Prop where
   regs : RegS K t w s d
   mem : MemS K t w s d.dmem
   df : d.df = false
@@ -162,7 +162,7 @@ theorem Ctx.v_eq (K : Ctx) {t t' : Nat} {w w' : BitVec 64} {i : Nat} (h4 : i = 4
   · exact h7 rfl
   · rfl
 
-variable [Kraken.Labels] {K : Ctx} {t : Nat} {w : BitVec 64} {s : St}
+variable [Host] {K : Ctx} {t : Nat} {w : BitVec 64} {s : St}
 
 /-- A value without the loop's variables is the same for each index. -/
 theorem eval_fix {t' : Nat} {w' : BitVec 64} {x : Sym} (h : pureS [4, 5, 7] x = true) : x.eval (K.E t w) = x.eval (K.E t' w') :=
@@ -182,7 +182,7 @@ theorem eval_env {E : Env} (hE : E.vars = K.v t w) {x : Sym} (h : pureS [] x = t
 theorem evalB_env {E : Env} (hE : E.vars = K.v t w) {c : SBool} (h : pureB [] c = true) : c.eval E = c.eval (K.E t w) :=
   pureB_eval (vs := []) (fun i _ ↦ by rw [hE]; rfl) c h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem pureS_nil {vs : List Nat} {x : Sym} (h : pureS vs x = true) : pureS [] x = true :=
   pureS_mono (fun i hi ↦ by cases hi) x h
 
@@ -292,7 +292,7 @@ theorem word_adr {E : Env} (hE : E.vars = K.v t w) {a : Sym} {x : Word} (h : wor
   · rename_i hf; cases h; rw [key hf]; simp [den, evalTerms, Sym.eval, hv, Ctx.v, Ctx.adr, BitVec.add_comm]
   · cases h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem word_own {a : Sym} {o : Nat} (h : word K.C a = some (.slot o)) : o ∈ K.C.own := by
   unfold word at h
   split at h
@@ -427,13 +427,13 @@ theorem match_mk {d : MachineData} (h : RegS K t w s d) {rs : List (BitVec 64 ×
   · cases hb; simp only [SBool.eval]; rfl
   · cases hb; simp only [SBool.eval]; rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem wf_nil (d : MachineData) (ro : List Nat) (ret : BitVec 64) : (K.env t w d [] ro ret).WFRo where
   noWrap r b n h := by simp [Ctx.env, Env.ofMachine] at h
   mapped r b n h := by simp [Ctx.env, Env.ofMachine] at h
   disjointOf r r' b b' n n' _ _ h := by simp [Ctx.env, Env.ofMachine] at h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem one_region {d : MachineData} {a b : BitVec 64} {n n' r : Nat} {ro : List Nat} {ret : BitVec 64}
     (h : (K.env t w d [(a, n)] ro ret).regions[r]? = some (b, n')) : r = 0 ∧ b = a ∧ n' = n := by
   have h : [(a, n)][r]? = some (b, n') := h
@@ -441,7 +441,7 @@ theorem one_region {d : MachineData} {a b : BitVec 64} {n n' r : Nat} {ro : List
   | zero => cases h; exact ⟨rfl, rfl, rfl⟩
   | succ r => simp at h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem wf_one {d : MachineData} {a : BitVec 64} {n : Nat} (hn : a.toNat + n ≤ 2 ^ 64) (hm : ∀ i < n, (d.dmem.get? (a + BitVec.ofNat 64 i)).isSome)
     (ro : List Nat) (ret : BitVec 64) : (K.env t w d [(a, n)] ro ret).WFRo where
   noWrap r b n' h := by obtain ⟨-, rfl, rfl⟩ := one_region h; exact hn

@@ -41,7 +41,7 @@ variable [Host] {k : Nat} {s0 s st : MachineState}
 
 /-- **A call of `handle_error`**: from a state at 4450 or 4456 whose 8 bytes below RSP are data memory. -/
 theorem fail_site (hp : Placed code k) {d : Nat} (hd : d = 4450 ∨ d = 4456) (hpc : st.pc = Host.addrOf (k + d)) (h8 : 8 ≤ (rspOf st.data).toNat)
-    (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 8) (hdi : reg st.data .rdi = BitVec.ofNat 64 8) : Eventually (step1 Host.exe) FailStop st := by
+    (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 8) (hdi : reg st.data .rdi = BitVec.ofNat 64 8) (href : Host.refuses) : Eventually (step1 Host.exe) FailStop st := by
   have key : ∀ {d' : Nat} {S : SState} {lv : List Leaf}, run code jt [] d failS = some lv → lv = [⟨[], S, .call rawVecHandleErrorLabel d'⟩] → S.reg .rdi = some (.lit 8) →
       Eventually (step1 Host.exe) FailStop st := fun {d' S lv} hw hlv hS ↦ by
     let env := Env.ofMachine st.data [(rspOf st.data - 8#64, 8)] (fun _ ↦ 0) (Host.addrOf (k + d')).toBitVec
@@ -65,7 +65,7 @@ theorem fail_site (hp : Placed code k) {d : Nat} (hd : d = 4450 ∨ d = 4456) (h
       show rspOf st.data = (rspOf st.data - 8#64) + BitVec.ofInt 64 8
       rw [show BitVec.ofInt 64 8 = 8#64 from rfl, BitVec.sub_add_cancel]
     · rw [show reg st'.data .rdi = BitVec.ofNat 64 8 from hh.1.regs .rdi _ hS]
-      decide
+      exact ⟨by decide, href⟩
   rcases hd with rfl | rfl
   · exact key wFail4450 rfl rfl
   · exact key wFail4456 rfl rfl
@@ -73,7 +73,7 @@ theorem fail_site (hp : Placed code k) {d : Nat} (hd : d = 4450 ∨ d = 4456) (h
 /-- **A leaf at a call of `handle_error`**, as `stop_leaf`. -/
 theorem fail_leaf (hp : Placed code k) {m0 : MachineData} {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st' : MachineState} {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel) (hrs : A.rs[0]? = some (17, 18016)) {S : SState}
-    (hm : Match (A.envAt k g st.data) S st'.data) (hrsp : S.reg .rsp = some (.ptr 0 8)) (hdi : S.reg .rdi = some (.lit 8)) {d : Nat} (hd : d = 4450 ∨ d = 4456) (hpc : st'.pc = Host.addrOf (k + d)) :
+    (hm : Match (A.envAt k g st.data) S st'.data) (hrsp : S.reg .rsp = some (.ptr 0 8)) (hdi : S.reg .rdi = some (.lit 8)) {d : Nat} (hd : d = 4450 ∨ d = 4456) (hpc : st'.pc = Host.addrOf (k + d)) (href : Host.refuses) :
     Eventually (step1 Host.exe) FailStop st' := by
   have h0 := Fragment.region0 (size := 18008) hA hrs st.data
   have hnw := hA.wf.noWrap 0 _ _ h0
@@ -83,7 +83,7 @@ theorem fail_leaf (hp : Placed code k) {m0 : MachineData} {Out : BitVec 64 → P
     rw [Env.base_eq h0]
     rfl
   have hb8 : (Fragment.fragBase m0 + 8#64).toNat = (Fragment.fragBase m0).toNat + 8 := toNat_add_ofNat _ 8 (by omega)
-  refine fail_site hp hd hpc (by rw [hr, hb8]; omega) (fun i hi ↦ ?_) (hm.regs .rdi _ hdi)
+  refine fail_site hp hd hpc (by rw [hr, hb8]; omega) (fun i hi ↦ ?_) (hm.regs .rdi _ hdi) href
   rw [hr, BitVec.add_sub_cancel]
   exact hm.kept_ro hA.wf _ (hA.wf.mapped 0 _ _ h0 i (by omega))
 

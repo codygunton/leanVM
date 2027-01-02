@@ -44,12 +44,12 @@ abbrev fr : List (Nat × Nat) := iterRs
 
 /-- **After the second own range's test** (`pgA`, `ovC`): the not-own flag (ghost 34), the cell
 own (`pgA`) or not (`ovC`). -/
-def PFl [Kraken.Labels] (X : PCtx) (own : Bool) (g : Nat → BitVec 64) (m : MachineData) : Prop :=
+def PFl [Host] (X : PCtx) (own : Bool) (g : Nat → BitVec 64) (m : MachineData) : Prop :=
   PF X fr X.d.s (fun _ ↦ True) g m ∧ Flag X g ∧ X.d.s.own X.t = own
 
 /-- **At the slot's cell** (`cellO` or `cell`): `PutKit.PCb` over the entry's machine; at `cellO`
 (the first own range's path) the cell own. -/
-def PC [Kraken.Labels] (X : PCtx) (C : Cut2) (g : Nat → BitVec 64) (m : MachineData) : Prop :=
+def PC [Host] (X : PCtx) (C : Cut2) (g : Nat → BitVec 64) (m : MachineData) : Prop :=
   PCb X fr X.d.s g m ∧ (C.i = 1270 → X.d.s.own X.t = true)
 
 end

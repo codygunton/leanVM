@@ -1,7 +1,9 @@
 module
 
 public import ProverAsm.Bus.X64.Balance.Forms.Edges
+public import ProverAsm.Runtime.X64.Reach
 public import ProverAsm.Bus.X64.Balance.Forms.State
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `prove_balance`'s forms: a step from a cut
@@ -35,14 +37,14 @@ theorem lookup_none {σ : List (Nat × Sym)} {j : Nat} (h : ∀ q ∈ σ, q.1 �
     exact ih fun q hq => h q (List.mem_cons_of_mem _ hq)
 
 /-- A ghost an edge's `σ` does not set keeps its value. -/
-theorem sv_eval_of [Kraken.Labels] {σ : List (Nat × Sym)} {j : Nat} (h : ∀ q ∈ σ, q.1 ≠ j) (env : Env) :
+theorem sv_eval_of [Host] {σ : List (Nat × Sym)} {j : Nat} (h : ∀ q ∈ σ, q.1 ≠ j) (env : Env) :
     (sv σ j).eval env = env.vars j := by
   unfold sv
   rw [lookup_none h]
   rfl
 
 /-- **The ghosts the part before reads, across a call** whose `σ` and results set only ghosts from 78 on. -/
-theorem gC_x [Kraken.Labels] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} (hσ : ∀ q ∈ σ, 78 ≤ q.1)
+theorem gC_x [Host] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} (hσ : ∀ q ∈ σ, 78 ≤ q.1)
     (hres : ∀ q ∈ res, 78 ≤ q.2) (env : Env) (d : MachineData) :
     ∀ j, XGhost j → gC σ res [] env d j = env.vars j := fun j hj => by
   have hnone : res.find? (fun q => q.2 == j) = none :=
@@ -57,13 +59,13 @@ theorem gC_x [Kraken.Labels] {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)
 
 /-- **The ghosts the part before reads, across an edge** whose `σ` sets only the claims' (34 to 36) or ghosts from
 78 on. -/
-theorem gOf_x [Kraken.Labels] {σ : List (Nat × Sym)}
+theorem gOf_x [Host] {σ : List (Nat × Sym)}
     (hσ : ∀ q ∈ σ, 78 ≤ q.1 ∨ q.1 = 34 ∨ q.1 = 35 ∨ q.1 = 36) (env : Env) :
     ∀ j, XGhost j → gOf σ env j = env.vars j := fun j hj =>
   sv_eval_of (fun q hq he => by have := hσ q hq; have := hj; unfold XGhost at this; omega) env
 
 /-- **The spans' alias** (`spA`) holds in any cut whose region 7 is the spans' (base ghost 29). -/
-theorem spA_ok [Kraken.Labels] {B : Cut2} (h7 : B.rs[7]? = some (29, 96)) {g : Nat → BitVec 64} {d : MachineData}
+theorem spA_ok [Host] {B : Cut2} (h7 : B.rs[7]? = some (29, 96)) {g : Nat → BitVec 64} {d : MachineData}
     {ret : BitVec 64} : ∀ q ∈ spA, q.1.eval (B.env g d ret) = (B.env g d ret).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
   intro q hq
   simp only [spA, List.mem_singleton] at hq
@@ -104,6 +106,13 @@ theorem cov_blk {A B : Cut2} {g g' : Nat → BitVec 64} {d d' : MachineData} {σ
 variable {rt : Runtime} {Sr : Nat} {a : BalanceArgs}
   {X : XFacts}
 
+/-- **A call of an allocator answered `v`**, and a null answer has its cause. -/
+def Given (l : Label) (s st : MachineState) (v : BitVec 64) : Prop := CallAnswered l s st v ∧ (v = 0 → Host.refuses)
+
+theorem Given.pre {l : Label} {s0 s st : MachineState} {v : BitVec 64} (h0 : Reaches s0 s) (h : Given l s st v) : Given l s0 st v := ⟨h.1.pre h0, h.2⟩
+
+theorem Given.reaches {l : Label} {s st : MachineState} {v : BitVec 64} (h : Given l s st v) : Reaches s st := h.1.reaches
+
 /-- **A call of the allocator** from `A` (RSP 8 into the frame, `RegOk`, `StateOk` with the blocks `L`), returning
 at `B`: the callee's precondition from its runtime's (`hPc`), its result in RAX (ghost `j`) a block of `n` bytes or
 null (`hQ`); at `B` its facts `P'` from `StateOk` with the result's block, the old blocks' bytes kept, the result's
@@ -117,10 +126,10 @@ theorem alloc_step (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
     {l : Label} {i : Nat} (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l i))
     {Pc : MachineData → Prop} {Qc : MachineData → MachineData → Prop}
     (hspec : Spec (Kraken.Labels.label! l) Pc Qc)
-    (hPc : RtPre rt Sr σ st1.data → st1.data.df = false → Pc st1.data)
+    (hPc : RtPre rt Sr σ st1.data → ProverAsm.Runtime.CallRule st1.data → Pc st1.data)
     {n : Nat} (hn : 0 < n) {al : BitVec 64 → Prop}
     (hQ : ∀ d2, Qc st1.data d2 →
-      (∃ σ1, Allocated rt Sr σ σ1 st1.data d2 (reg d2 .rax) n al) ∧ d2.df = false)
+      (∃ σ1, Allocated rt Sr σ σ1 st1.data d2 (reg d2 .rax) n al Host.refuses) ∧ d2.df = false)
     (hi : B.i = i) {σv : List (Nat × Sym)} {j p : Nat} {lim : List (Nat × Nat × Nat)} {args : List (Reg64 × Sym)}
     (hok : callChk σv [(.rax, j)] A B p Sy lim args = true) (hσv : ∀ q ∈ σv, 78 ≤ q.1) (hj : 78 ≤ j)
     (hfr : ∀ st2 : MachineState,
@@ -129,7 +138,7 @@ theorem alloc_step (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
       q.1.eval (B.envAt k (gC σv [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2.data) =
         (B.envAt k (gC σv [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2.data).base q.2.1 +
           BitVec.ofInt 64 q.2.2)
-    (hbd : B.bounds = [])
+    (hbd : B.bounds = []) (hB0 : B.rs[0]? = some (17, fsz + 72)) (hBrsp : B.S.reg .rsp = some (.ptr 0 8))
     (hP : ∀ (st2 : MachineState) (σ1 : RtState),
       StateOk rt S σ0 m0 a X σ1 (got (reg st2.data .rax) n ++ L)
         (gC σv [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2.data →
@@ -138,7 +147,8 @@ theorem alloc_step (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
       (reg st2.data .rax ≠ 0 → al (reg st2.data .rax)) → st2.data.df = false →
       P' (gC σv [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2.data) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) B P'
-      (gC σv [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2 (rtRel σ0.own)) st1 := by
+      (gC σv [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2 (rtRel σ0.own) ∧
+        Given l st1 st2 (reg st2.data .rax)) st1 := by
   have hS : fsz ≤ S := by omega
   simp only [callChk, Bool.and_eq_true, beq_iff_eq] at hok
   obtain ⟨⟨⟨⟨hc, hcov⟩, hl⟩, hrsp⟩, -⟩ := hok
@@ -150,20 +160,27 @@ theorem alloc_step (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
   have hs1 := StateOk.leaf h hS hA hreg hs hm hw hl (g' := g) fun _ _ => rfl
   have hrsp1 := call_rsp hA h0 hm hrsp
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  refine At2.call hA hm hpc hspec (hPc (callee_rtPre h.toBalanceEntry hSr hrsp1 hs1.2.1 hs1.1) (hm.df.trans hdf)) hi
+  refine Eventually.mono (eventually_reaches (At2.call (P' := fun g d => P' g d ∧ (reg d .rax = 0 → Host.refuses)) hA hm hpc hspec (hPc (callee_rtPre h.toBalanceEntry hSr hrsp1 hs1.2.1 hs1.1)
+      (ProverAsm.Runtime.CallRule.of_sub h.toBalanceEntry.align hrsp1 (by decide) (hm.df.trans hdf))) hi
     (σ := σv) (res := [(.rax, j)]) (resM := []) (p := p) (lim := lim) (clim := []) (cp := [])
-    (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ False ∨ (st1.data.dmem.get? q).isNone) hc ?_
+    (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ False ∨ (st1.data.dmem.get? q).isNone) hc ?_))
+    fun st2 ⟨hB, hr2⟩ => ⟨{ hB with p := hB.p.1 }, ⟨st1, .refl _, hpc.1, hpc.2.trans (by rw [hB.pc, hi]), hr2, ?_, rfl⟩, hB.p.2⟩
+  swap
+  · rw [hrsp1, show rspOf st2.data = _ from hB.m.regs .rsp (.ptr 0 8) hBrsp]
+    show (B.envAt k _ st2.data).base 0 + BitVec.ofInt 64 8 = _
+    rw [Env.base_eq (region0 hB hB0)]
+    rfl
   intro st2 hq
-  obtain ⟨⟨σ1, hpost, hres, -⟩, hdf2⟩ := hQ _ hq
+  obtain ⟨⟨σ1, hpost, hres, hhole⟩, hdf2⟩ := hQ _ hq
   have hv := gC_gok σv [(.rax, j)] [] (A.envAt k g st.data) st2.data
   have hX := gC_x (res := [(.rax, j)]) hσv (fun q hq => by rw [List.mem_singleton.mp hq]; exact hj)
     (A.envAt k g st.data) st2.data
-  obtain ⟨hs2, hkeep⟩ := StateOk.alloc h hSr hrsp1 hs1 hpost hn
+  obtain ⟨hs2, hkeep⟩ := StateOk.alloc h hSr hrsp1 hs1 hpost hhole hn
     (hres.imp id fun ⟨h1, h2, _, h4⟩ => ⟨h1, h2, h4⟩) hX
   refine ⟨rt_call_eff h.toBalanceEntry hSr hA h0 hrsp1 hk1 hs1.1 hpost (fun _ h => h.elim) (fun _ _ _ _ _ _ h => h)
       (fun r b n hr i hi => RegOk.bytes h hS hreg hs1.1 hs1.2.2.2.1 hr hi),
     fun c hc => (by cases hc), hfr st2, hal st2, fun q hq => (by rw [hbd] at hq; cases hq), fun x hx => ?_,
-    hP st2 σ1 hs2 hX hkeep (fun hne => (hres.resolve_left fun h => hne h.1).2.2.1) hdf2⟩
+    hP st2 σ1 hs2 hX hkeep (fun hne => (hres.resolve_left fun h => hne h.1).2.2.1) hdf2, fun h0 => ProverAsm.Runtime.cause_of_null hres h0⟩
   rw [List.append_nil] at hx
   rcases cov_blk hv hreg (fun q hq => (blk_byte hs1.2.2.2.1 hq).1) hcov x hx with h | h
   · exact .inl h

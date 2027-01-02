@@ -43,7 +43,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : SCtx} {x : St} {tmp : List Region} {m m' : MachineData}
+variable [Host] {c : SCtx} {x : St} {tmp : List Region} {m m' : MachineData}
   {rt : Runtime} {S : Nat} {σ σ' : RtState}
 
 /-- An `RtPostRel` with an equivalent gift and release. -/
@@ -51,7 +51,7 @@ theorem rtPost_gift {G G' R R' : BitVec 64 → Prop} (h : RtPostRel rt S σ σ' 
     (e' : ∀ q, R q ↔ R' q) : RtPostRel rt S σ σ' G' R' m m' := by
   rwa [show G = G' from funext fun q ↦ propext (e q), show R = R' from funext fun q ↦ propext (e' q)] at h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- One region's bytes. -/
 theorem inRegions_one {r : Region} {q : BitVec 64} : InRegions [r] q ↔ InRange r.1 r.2 q :=
   ⟨fun ⟨b, hb, hq⟩ ↦ by rwa [List.mem_singleton.1 hb] at hq, fun h ↦ ⟨r, List.mem_singleton_self _, h⟩⟩
@@ -92,7 +92,7 @@ theorem SInv.freed (h : SInv c x tmp m) (P : c.Pre) (hr : rspOf m = c.F ∨ rspO
     hhole hdf
   exact ⟨h1, fun q hq ↦ h2 q (hq.imp_left fun h ↦ ⟨h.1, h.2, id⟩)⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A frame's byte past the locals is the caller's. -/
 theorem SCtx.F_160 (c : SCtx) (i : Nat) :
     c.F + BitVec.ofNat 64 (160 + i) = c.R + BitVec.ofNat 64 i := by
@@ -150,7 +150,7 @@ theorem malloc_step (hE : c.E.Ok) (hS : c.E.rt.budget ≤ c.S) {σ : RtState} {s
     (hpc : st.pc = Kraken.label! "malloc") (hpre : RtPre c.rt c.S σ st.data) (h0 : 0 < (reg st.data .rdi).toNat) (hdf : CallRule st.data)
     (hstk : c.E.OnStk c.S st.data)
     (cont : ∀ st' σ', st'.pc = retOf st.data → rspOf st'.data = rspOf st.data + 8#64 → st'.data.df = false →
-      Allocated c.rt c.S σ σ' st.data st'.data (reg st'.data .rax) (reg st.data .rdi).toNat (MallocAligned (reg st.data .rdi).toNat) →
+      Allocated c.rt c.S σ σ' st.data st'.data (reg st'.data .rax) (reg st.data .rdi).toNat (MallocAligned (reg st.data .rdi).toNat) Host.refuses →
       Eventually c.E.tr R st') : Eventually c.E.tr R st := by
   obtain ⟨m, pc⟩ := st
   subst hpc
@@ -188,7 +188,7 @@ theorem SInv.free_step {x : St} {tmp : List Region} {st : MachineState} (h : SIn
 
 /-- **The entry**: the pop with the stack `[c]`, or an allocation failure. -/
 theorem entry_step (P : c.Pre) (hE : c.E.Ok) (hp : Placed code k) (hS : c.E.rt.budget ≤ c.S) :
-    Eventually c.E.tr (fun st ↦ AtTop c k c.s [u32Arg c.m0 .rsi] st ∨ AtAllocFailure st ∧ AbortStop st)
+    Eventually c.E.tr (fun st ↦ AtTop c k c.s [u32Arg c.m0 .rsi] st ∨ AtAllocFailure st ∧ AbortStop st ∧ Host.refuses)
       ⟨c.m0, Host.addrOf (k + 0)⟩ := by
   have hgot : "malloc" ∈ runtimeSyms := by decide
   have I0 := P.sinv0
@@ -238,13 +238,13 @@ theorem entry_step (P : c.Pre) (hE : c.E.Ok) (hp : Placed code k) (hS : c.E.rt.b
     have I2 : SInv c { (⟨c.σ, c.h, c.s, c.tb⟩ : St) with σ := σ' } [] st2.data :=
       (I1.rt P (.inl hrsp1) (os := []) (ns := []) (rest := []) (slot := fun _ ↦ False)
         (List.Perm.refl _) (rtPost_gift hpost (fun q ↦ by simp [not_inRegions_nil]) fun q ↦ by simp [not_inRegions_nil])
-        (fun _ h ↦ h.elim) (fun b ↦ by rw [hl]; simp) (fun _ hb ↦ absurd hb List.not_mem_nil)
+        (fun _ h ↦ h.elim) (fun b ↦ by rw [hl.1]; simp) (fun _ hb ↦ absurd hb List.not_mem_nil)
         List.Pairwise.nil hhole hdf2).1
     let env2 := senv c.F c.sa c.vp st2.data [] [] (Host.addrOf (k + 278)).toBitVec
     have hm2 : Match env2 nullS st2.data :=
       match_body trivial hrsp2' h142 ⟨hp0, trivial⟩ trivial trivial
     exact walk_exp hE hp null_walk (I2.wf0 P) (P.env_in .nil) ⟨rfl, trivial⟩ hpc2 hm2
-      ⟨fun S2 hS2 st3 _ _ hpc3 ↦ .done _ (.inr (hfail _ _ hpc3)), trivial⟩
+      ⟨fun S2 hS2 st3 _ _ hpc3 ↦ have h := hfail _ _ hpc3; .done _ (.inr ⟨h.1, h.2, hl.2⟩), trivial⟩
   -- The stack's block.
   set p := reg st2.data .rax with hpdef
   let x2 : St := ⟨σ', c.h, c.s, c.tb⟩
@@ -280,7 +280,11 @@ theorem entry_step (P : c.Pre) (hE : c.E.Ok) (hp : Placed code k) (hS : c.E.rt.b
     show env3.base 3 + BitVec.ofInt 64 0 = p
     rw [ofInt0, hb3]
   refine walk_exp hE hp alloc_walk hwf3 hin3 ⟨rfl, trivial, trivial⟩ hpc2 hm3
-    ⟨fun S3 hS3 st3 _ _ hpc3 ↦ .done _ (.inr (hfail _ _ hpc3)), fun S3 hS3 st3 hm3' _ hpc3 ↦ ?_,
+    ⟨fun S3 hS3 st3 _ hc3 _ ↦ absurd (hp3.symm.trans (by
+        have h := hc3.1
+        simp only [zTest, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, Sym.low, Width.bits,
+          BitVec.setWidth_eq, BitVec.and_self, beq_iff_eq] at h
+        exact h)) hp0, fun S3 hS3 st3 hm3' _ hpc3 ↦ ?_,
       trivial⟩
   have O3 := OkAt.of hm3' hS3
   have I3 : SInv c x2 (th.block 4) st3.data := by

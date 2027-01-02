@@ -58,14 +58,14 @@ def hdr : BitVec 64 := c.a + BitVec.ofNat 64 c.L.o
 /-- The callees' stack and the frame. -/
 def stk : Region := (c.F - BitVec.ofNat 64 c.S, c.S + frameBytes)
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- A byte of the fixed regions. -/
 def Stat (p : BitVec 64) : Prop :=
   InRange c.stk.1 c.stk.2 p ∨ InRange c.a c.L.sz p ∨ InRange (addrOf c.L.pool) 16 p ∨
     InRange (addrOf linksPoolLabel) 16 p
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- What a run writes besides the links' blocks: the callees' stack and the links' header. -/
 def Wr (p : BitVec 64) : Prop := InRange c.stk.1 (c.S + 8) p ∨ InRange c.hdr 32 p
 
@@ -98,7 +98,7 @@ def Clear (σ : RtState) (d : DataMem) (B : List Region) (p : BitVec 64) : Prop 
   (d.get? p).isSome ∧ ¬ σ.own p ∧ ¬ InRegions B p
 
 /-- **The links held**. -/
-structure LH [Kraken.Labels] (c : LCtx) (σ : RtState) (d : DataMem) (ctrl : BitVec 64) (g : LinkG)
+structure LH [Host] (c : LCtx) (σ : RtState) (d : DataMem) (ctrl : BitVec 64) (g : LinkG)
     (mp : UInt32 → Option (List Nat)) (lvh : Nat → VecHdr) : Prop where
   tab : LTab d c.hdr ctrl g mp lvh
   inv : c.rt.Inv σ d
@@ -176,7 +176,7 @@ theorem bucket_base (ctrl : BitVec 64) {mask i : Nat} (hi : i ≤ mask) : linkBu
 
 section steps
 
-variable [Kraken.Labels] {c : LCtx} {σ σ1 σ2 : RtState} {B B1 B2 : List Region}
+variable [Host] {c : LCtx} {σ σ1 σ2 : RtState} {B B1 B2 : List Region}
   {m m1 m2 : MachineData}
 
 /-- A byte a step's writes touch. -/
@@ -258,7 +258,7 @@ end steps
 
 namespace LH
 
-variable [Kraken.Labels] {c : LCtx} {σ σ' : RtState} {d : DataMem} {ctrl ctrl' : BitVec 64}
+variable [Host] {c : LCtx} {σ σ' : RtState} {d : DataMem} {ctrl ctrl' : BitVec 64}
   {g g' : LinkG} {mp mp' : UInt32 → Option (List Nat)} {lvh lvh' : Nat → VecHdr}
   {m m' : MachineData}
 
@@ -380,7 +380,7 @@ theorem off_blk (h : LH c σ d ctrl g mp lvh) (G : c.Geo) {b : Region} (hb : b �
     h.apart_blk hb G.top (by decide) fun _ hq ↦ .inl (frame_stat G hq),
     h.apart_blk hb G.selfNw (by have := G.hdrIn; omega) fun _ hq ↦ .inr (.inl hq)⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mem_tblk (hm : g.mask ≠ 0) : tblk ctrl g.mask ∈ lb ctrl g lvh := by
   rw [lb, tableBlock_eq hm]; exact List.mem_append_left _ (List.mem_singleton_self _)
 

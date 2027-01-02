@@ -32,7 +32,7 @@ def cellsW (c : OpCtx) (p : BitVec 64) : Prop :=
 /-- **At `back`'s entry** (directive 4567, `.LBB520_821`), the cells computed: the handler's end
 so far (`OpEnd`), memory kept and changed only in `cellsW` since the entry, R10 the segment, R12
 `aa`, RBP `ab`, `ac` at `48(%rsp)`, the tag at `112(%rsp)` and in DIL. -/
-structure BackPre [Kraken.Labels] (c : OpCtx) (isXor : Bool) (aa ab ac : Nat) (m : MachineData) :
+structure BackPre [Host] (c : OpCtx) (isXor : Bool) (aa ab ac : Nat) (m : MachineData) :
     Prop extends OpEnd c (fw c) m where
   kept : Kept c.m0.dmem m.dmem
   same : ∀ p, ¬ cellsW c p → m.dmem.get? p = c.m0.dmem.get? p

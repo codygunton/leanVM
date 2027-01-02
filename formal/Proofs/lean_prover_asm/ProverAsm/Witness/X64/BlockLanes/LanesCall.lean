@@ -49,7 +49,7 @@ def BlDsts (dst : BitVec 64) (mm : Nat) (p : BitVec 64) : Prop :=
   ∃ l < 25, ∃ w < 8, InRange (blDst dst mm l w 0) 512 p
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The closure's precondition**: the arguments; the buffer holds the segments up to `mm`; the
 state and those segments mapped, not wrapping; the constants; the destination runs apart from the
@@ -107,7 +107,7 @@ def rows (l w : Nat) : BitVec 64 := c.st + BitVec.ofNat 64 (4096 * l + 8 * w)
 def D (l w : Nat) : BitVec 64 := blDst c.dst c.mm l w 0
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- What the closure may change: the destination runs and the scratch stack. -/
 def Changes (p : BitVec 64) : Prop := BlDsts c.dst c.mm p ∨ scratch c.m0 c.S p
@@ -217,12 +217,12 @@ theorem scratchRet_of_scratch {m : MachineData} {S : Nat} {p : BitVec 64} (hp : 
   unfold InRange at hp
   omega
 
-theorem ok_of_pre [Kraken.Labels] (h : BlLanesPre c.S c.dst c.st c.len c.mm c.m0) (hS : 744 ≤ c.S) :
+theorem ok_of_pre [Host] (h : BlLanesPre c.S c.dst c.st c.len c.mm c.m0) (hS : 744 ≤ c.S) :
     c.Ok := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15⟩ := h
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, hS⟩
 
-theorem RunOk.of_agree [Kraken.Labels] {d d' : DataMem} {l w : Nat} (hr : c.RunOk d l w)
+theorem RunOk.of_agree [Host] {d d' : DataMem} {l w : Nat} (hr : c.RunOk d l w)
     (he : ∀ z < 64, ∀ i < 8, d'.get? (blDst c.dst c.mm l w z + BitVec.ofNat 64 i) =
       d.get? (blDst c.dst c.mm l w z + BitVec.ofNat 64 i)) : c.RunOk d' l w := by
   intro z hz
@@ -231,7 +231,7 @@ theorem RunOk.of_agree [Kraken.Labels] {d d' : DataMem} {l w : Nat} (hr : c.RunO
 
 namespace Ok
 
-variable [Kraken.Labels] (h : c.Ok)
+variable [Host] (h : c.Ok)
 include h
 
 theorem rsp0_ge : c.S ≤ c.rsp0.toNat := h.stackOk.1

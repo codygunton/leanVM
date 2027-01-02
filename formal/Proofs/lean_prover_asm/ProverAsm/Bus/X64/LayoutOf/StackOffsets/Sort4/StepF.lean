@@ -58,7 +58,7 @@ def PF [Kraken.Labels] (rt : Runtime) (σ : RtState) (sizes xs : List Nat) (g : 
     g 44 = g 3 + BitVec.ofNat 64 (xs.getD (iUL sizes xs) 0) * BitVec.ofNat 64 8 ∧
     g 45 = g 3 + BitVec.ofNat 64 (xs.getD (iUR sizes xs) 0) * BitVec.ofNat 64 8
 
-theorem eval_tst [Kraken.Labels] {env : Env} {x : Sym} {c : Bool} (h : x.eval env = bitv c) :
+theorem eval_tst [Host] {env : Env} {x : Sym} {c : Bool} (h : x.eval env = bitv c) :
     (tst x).eval env = c := by
   unfold tst
   simp only [SBool.eval, Sym.eval, h]

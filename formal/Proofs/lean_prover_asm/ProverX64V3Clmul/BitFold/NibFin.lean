@@ -69,12 +69,12 @@ theorem lookup_none_of {σ : List (Nat × Sym)} {i : Nat} (h : ∀ q ∈ σ, q.1
     exact ih fun q' hq' => h q' (List.mem_cons_of_mem _ hq')
 
 omit [Host] in
-theorem eval_e1 [Kraken.Labels] (env : Env) : e1.eval env = env.vars 28 + BitVec.ofNat 64 1 := by
+theorem eval_e1 [Host] (env : Env) : e1.eval env = env.vars 28 + BitVec.ofNat 64 1 := by
   show BinOp.apply .add .W64 (env.vars 28) (BitVec.ofNat 64 1) = _
   simp [BinOp.apply]
 
 omit [Host] in
-theorem eval_nibAt1 [Kraken.Labels] (env : Env) :
+theorem eval_nibAt1 [Host] (env : Env) :
     nibAt1.eval env = env.vars 26 + BitVec.ofNat 64 (64 * ((env.vars 28).toNat + 1)) := by
   unfold nibAt1
   rw [eval_mkAdd64, eval_mkBin, eval_e1]
@@ -90,7 +90,7 @@ theorem eval_nibAt1 [Kraken.Labels] (env : Env) :
 omit [Host] in
 /-- The facts the loop's conditions read: `e` (ghost 28), `o = e % 24` (ghost 30), the chunk's end
 and the weights' end, the vector's capacity. -/
-theorem nib_conds [Kraken.Labels] {env : Env} {e jj nc : Nat} {w : BitVec 64}
+theorem nib_conds [Host] {env : Env} {e jj nc : Nat} {w : BitVec 64}
     (hnc : nc < 129) (he : e < 24 * nc) (hjj : jj = e / 24)
     (hwnw : w.toNat + 192 * nc ≤ 2 ^ 64)
     (h28 : (env.vars 28).toNat = e) (h30 : env.vars 30 = BitVec.ofNat 64 (e % 24))
@@ -199,14 +199,14 @@ theorem nib_ret (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
   · exact .inr (.inr (.inr h))
 
 omit [Host] in
-/-- **The return gives the contract's post**, the runtime's state being the real one. -/
-theorem Ret.post [Kraken.Labels] {st : MachineState} (h : Ret c st) (hr : c.real) :
-    st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ NewPost c.rt c.S c.σ c.ws c.m0 st.data := by
-  obtain ⟨h1, h2, hrows, -, σ', T, N, h3, h4, hrt, w0, w8, w16, w24, w32, w40, w48, ht, hn⟩ := h
+/-- The return gives the contract's result. -/
+theorem Ret.out [Host] {st : MachineState} (h : Ret c st) (hr : c.real) (ha : ∀ σ bl, c.tie σ bl → ∀ b ∈ bl, b.1.toNat % 8 = 0) :
+    st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ NewOut c.rt c.S c.σ c.ws c.m0 st.data := by
+  obtain ⟨h1, h2, hrows, hdf, σ', T, N, h3, h4, hrt, w0, w8, w16, w24, w32, w40, w48, ht, hn⟩ := h
   have hat := hrt.at' hr
-  exact ⟨h1, h2, hrows.1, hrows.2, σ', T, N,
-    ⟨h3, hat.1, hat.2.1, h4, fun p hp => (hrt.own p hp).elim .inl fun h => .inr (.inl h), hat.2.2, hrt.threads⟩,
-    hrt.handed (T, tabsLen c) (by simp), hrt.handed (N, nibsLen c) (by simp), hrt.live, w0, w8, w16, w24, w32, w40, w48, ht, hn⟩
+  exact ⟨h1, h2, hrows.1, hrows.2, hdf, σ', T, N,
+    ⟨h3, hat.1, hat.2.1, h4, fun p hp => (hrt.own p hp).elim .inl fun h => .inr (.inl h), hat.2.2, hrt.threads⟩, hrt.own, ha _ _ hrt.tie (T, tabsLen c) (List.mem_cons_of_mem _ List.mem_cons_self),
+    hrt.handed (T, tabsLen c) (by simp), hrt.handed (N, nibsLen c) (by simp), hrt.live, ⟨w0, w8, w16, w24, w32, w40, w48⟩, ht, hn⟩
 
 /-- **A pass of the nibble loop.** -/
 theorem nib_step {K : X64.Conf} (hp : Placed code k) (he : Entry c) (hI : InK K B c) {g : Nat → BitVec 64} {st : MachineState}

@@ -54,7 +54,7 @@ def wordsChk (S : SState) (keep : Bool) (ws : List Write) : Bool :=
     | none => keep
 
 /-- **Zero bytes after a leaf** (`zeroOrKeep`): the first `n` bytes of region `r`, the first `k` zero before. -/
-theorem zero_bytes [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m) {r : Nat}
+theorem zero_bytes [Host] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m) {r : Nat}
     {b : BitVec 64} {N n k : Nat} (hb : env.regions[r]? = some (b, N)) (hn : n ≤ N)
     (hk : BytesAt env.mem0 b (List.replicate k 0)) (hc : zeroOrKeep Sy r n k = true) :
     BytesAt m.dmem b (List.replicate n 0) := by
@@ -77,7 +77,7 @@ theorem zero_bytes [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (
     exact this
 
 /-- **A word after a leaf** (`wordsChk`): its bytes the leaf wrote, or (if `keep`) as before. -/
-theorem word_after [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
+theorem word_after [Host] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
     {b : BitVec 64} {N : Nat} {keep : Bool} {ws : List Write} (hc : wordsChk Sy keep ws = true) {w : Write}
     (hw : w ∈ ws) (hb : env.regions[w.r]? = some (b, N)) (hn : w.off + w.n ≤ N)
     (hk : keep = true → ∀ i < w.n,

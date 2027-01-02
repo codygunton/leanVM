@@ -35,7 +35,7 @@ theorem toBytes_zero_get {t : Nat} (ht : t < (E.toBytes 0).length) : (E.toBytes 
   simp [Sym.byteOf]
 
 /-- Table `j`'s place in the block. -/
-theorem eval_tabAt [Kraken.Labels] (env : Env) :
+theorem eval_tabAt [Host] (env : Env) :
     tabAt.eval env = env.vars 21 + BitVec.ofNat 64 (tableBytes * (env.vars 23).toNat) := by
   show BinOp.apply .add .W64 (env.vars 21) (BinOp.apply .mul .W64 (env.vars 23) (BitVec.ofNat 64 6216)) = _
   simp only [BinOp.apply, low_W64, ext_W64]
@@ -78,7 +78,7 @@ theorem v255 (x : BitVec 64) (hx : x.toNat < 256)
   simp only [BitVec.toNat_ofNat] at h2
   omega
 
-theorem gC_nil [Kraken.Labels] {env : Env} {d : MachineData} (i : Nat) :
+theorem gC_nil [Host] {env : Env} {d : MachineData} (i : Nat) :
     gC [] [] [] env d i = env.vars i := by
   simp [gC, sv]
   rfl

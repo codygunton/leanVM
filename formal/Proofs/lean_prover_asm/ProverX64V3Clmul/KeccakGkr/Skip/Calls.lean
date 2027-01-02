@@ -38,7 +38,7 @@ def Frame [Kraken.Labels] (rt : Runtime) (σ σ' : RtState) (W G : BitVec 64 →
 end
 
 public section
-variable [Kraken.Labels] {rt : Runtime} {σ σ' σ1 σ2 : RtState}
+variable [Host] {rt : Runtime} {σ σ' σ1 σ2 : RtState}
   {W W' W1 W2 G G' G1 G2 : BitVec 64 → Prop} {m m' m0 m1 m2 : MachineData}
 
 theorem Frame.base (h : Frame rt σ σ' W G m m') : KeccakGkr.Frame rt σ σ' W G m m' :=
@@ -101,20 +101,20 @@ theorem Frame.of_heap_writes (hinv : rt.Inv σ m.dmem) (hla : LiveApart σ m.dme
     fun p hp ↦ hw p fun h ↦ hp (.inr (.inl h)), fun _ hp ↦ .inl hp,
     GotSlots.of_sameOutside hgs hw hgot, ⟨rfl, rfl⟩, HoleKept.of_sameOutside hw fun p h ↦ hWm p h⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of the `n` from `a` is `a` plus its offset. -/
 theorem eq_add_of_inRange {a p : BitVec 64} {n : Nat} (h : InRange a n p) :
     ∃ i < n, p = a + BitVec.ofNat 64 i :=
   ⟨(p - a).toNat, h, by
     rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem scratchRet_of_scratch {m : MachineData} {S : Nat} {p : BitVec 64} (h : scratch m S p) :
     scratchRet m S p := by
   unfold scratch scratchRet InRange at *
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The return address of a stack with `S` bytes below it. -/
 theorem StackOk.zero {m : MachineData} {S : Nat} (h : StackOk m S) : StackOk m 0 := by
   obtain ⟨hS, htop, hmap⟩ := h
@@ -123,7 +123,7 @@ theorem StackOk.zero {m : MachineData} {S : Nat} (h : StackOk m S) : StackOk m 0
   rw [BitVec.ofNat_add, ← BitVec.add_assoc, BitVec.sub_add_cancel] at this
   rwa [BitVec.sub_zero]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `n > 0` bytes off a call's stack are apart from its return address. -/
 theorem apart_ret_of_not_scratchRet {m : MachineData} {S : Nat} (hst : StackOk m S)
     {a : BitVec 64} {n : Nat} (hN : NoWrap a n) (hn : 0 < n)
@@ -177,7 +177,7 @@ theorem RtPre.scratchRet_mapped {T : Nat} (h : RtPre rt T σ m) {p : BitVec 64}
   have := hmap _ hp
   rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A callee's scratch stack `j` bytes below `m0`'s RSP, of `S` of `m0`'s `T` bytes, is on `m0`'s
 stack. -/
 theorem scratch_below {T S j : Nat} (hT : T ≤ (rspOf m0).toNat)
@@ -222,7 +222,7 @@ theorem Frame.stack_writes {T : Nat} {V : BitVec 64 → Prop} (h0 : RtPre rt T �
     fun l hl i hi h ↦ h0.2.2.2.2.2 l hl i hi (hV _ h)
 
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem KeptOff.mono {R R' : BitVec 64 → Prop} {d d' : DataMem} (h : KeptOff R d d')
     (hR : ∀ p, R p → R' p) : KeptOff R' d d' := fun p hp ↦ h p fun h ↦ hp (hR p h)
 
@@ -244,7 +244,7 @@ theorem malloc_call [Host] {S : Nat} (hmal : MallocSpec rt S) {st : MachineState
     (cont : ∀ st' σ', st'.pc = retOf st.data → rspOf st'.data = rspOf st.data + 8#64 →
       SavedOff σ.own st.data st'.data → st'.data.df = false →
       Frame rt σ σ' (scratch st.data S) (fun _ ↦ False) st.data st'.data →
-      ((reg st'.data .rax = 0 ∧ σ'.live = σ.live) ∨ (reg st'.data .rax ≠ 0 ∧
+      ((reg st'.data .rax = 0 ∧ σ'.live = σ.live ∧ Host.refuses) ∨ (reg st'.data .rax ≠ 0 ∧
         Handed S σ σ' (fun _ ↦ False) st.data st'.data (reg st'.data .rax)
           (reg st.data .rdi).toNat ∧
         σ'.live = (reg st'.data .rax, (reg st.data .rdi).toNat) :: σ.live)) →
@@ -375,7 +375,7 @@ theorem posix_memalign_call [Host] {S : Nat} (hpm : PosixMemalignSpec rt S) {st 
           Handed S σ σ' (fun _ ↦ False) st.data st'.data q (reg st.data .rdx).toNat ∧
           q.toNat % (reg st.data .rsi).toNat = 0 ∧
           σ'.live = (q, (reg st.data .rdx).toNat) :: σ.live) ∨
-        ((reg st'.data .rax).setWidth 32 ≠ 0 ∧ σ'.live = σ.live) →
+        ((reg st'.data .rax).setWidth 32 ≠ 0 ∧ σ'.live = σ.live ∧ Host.refuses) →
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st :=
   Eventually.bind (Spec.apply (hpm σ) hpc ⟨⟨hpre, hal, hM, hN, hout, hgot, hpos⟩, hdf⟩)
@@ -406,7 +406,7 @@ theorem calloc_call [Host] {S : Nat} (hca : CallocSpec rt S) {st : MachineState}
     (cont : ∀ st' σ', st'.pc = retOf st.data → rspOf st'.data = rspOf st.data + 8#64 →
       SavedOff σ.own st.data st'.data → st'.data.df = false →
       Frame rt σ σ' (scratch st.data S) (fun _ ↦ False) st.data st'.data →
-      ((reg st'.data .rax = 0 ∧ σ'.live = σ.live) ∨ (reg st'.data .rax ≠ 0 ∧
+      ((reg st'.data .rax = 0 ∧ σ'.live = σ.live ∧ Host.refuses) ∨ (reg st'.data .rax ≠ 0 ∧
         Handed S σ σ' (fun _ ↦ False) st.data st'.data (reg st'.data .rax)
           ((reg st.data .rdi).toNat * (reg st.data .rsi).toNat) ∧
         BytesAt st'.data.dmem (reg st'.data .rax)

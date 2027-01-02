@@ -14,18 +14,18 @@ open ProverX64V3Clmul.KeccakGkr (not_inRange_of_apart')
 
 public section
 
-variable [Kraken.Labels] {c : Ctx} {s : LS} {d : DataMem}
+variable [Host] {c : Ctx} {s : LS} {d : DataMem}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Ctx.mem_regions_fixed {r : Region} (hr : r ∈ c.fixedRegs) : r ∈ s.regions c :=
   List.mem_append_left _ (List.mem_append_left _ hr)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Ctx.mem_regions_seg {r : Region}
     (hr : r ∈ segRegions c.sa c.ga c.pgt c.n c.pg s.h c.gh s.mem.mem.g) : r ∈ s.regions c :=
   List.mem_append_left _ (List.mem_append_right _ hr)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Ctx.mem_regions_block {r : Region} (hr : r ∈ s.blocks) : r ∈ s.regions c :=
   List.mem_append_right _ hr
 

@@ -30,7 +30,7 @@ open ProverX64V3Clmul.Prove.LeanvmProverPinStart (code)
 @[expose] public section
 
 /-- A leaf's test of a ghost's low half against all ones. -/
-theorem w32_ones [Kraken.Labels] {env : Env} {j : Nat} {b : Bool}
+theorem w32_ones [Host] {env : Env} {j : Nat} {b : Bool}
     (h : (SBool.cmp .eq .W32 (.var j) (.lit 18446744073709551615)).eval env = b) :
     (env.vars j).toNat % 2 ^ 32 = 2 ^ 32 - 1 ↔ b = true := by
   rw [← h]
@@ -113,7 +113,8 @@ theorem dh_dhErr (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState}
     hlead, hcons, h74, h76, h75, h75a, hcap, hbody, hres⟩ := hA.p
   have henv : (dh.envAt c.k g s.data).vars = g := rfl
   have h78 : (g 78).toNat % 2 ^ 32 = 2 ^ 32 - 1 := (w32_ones hc).mpr rfl
-  obtain ⟨sv, rfl, -, hs, hb, hmap⟩ : ∃ sv, r = .error sv ∧ (g 78).toNat % 2 ^ 32 = 2 ^ 32 - 1 ∧
+  obtain ⟨sv, rfl, hrf, -, hs, hb, hmap⟩ : ∃ sv, r = .error sv ∧
+      (sv = ProverAsm.Model.Shim.allocFailed → Host.refuses) ∧ (g 78).toNat % 2 ^ 32 = 2 ^ 32 - 1 ∧
       (g 78).toNat / 2 ^ 32 = sv ∧
       SBase c (nameOpBlocks (lo g) ++ ProverAsm.Model.End.hintsBlocks s.data.dmem c.mapA ++
         listBlocks s.data.dmem (g 74).toNat (g 75).toNat acc.length) s.data ∧
@@ -144,7 +145,7 @@ theorem dh_dhErr (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState}
   have hsv : (g 78).toNat / 2 ^ 32 < 2 ^ 32 := by
     have h64 := (g 78).isLt
     exact Nat.div_lt_of_lt_mul (by rw [← Nat.pow_add]; exact h64)
-  refine ⟨o ++ orc, sv, acc, hfail, ?_, by rw [← hs]; exact hsv, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨o ++ orc, sv, acc, ⟨hfail, hrf⟩, ?_, by rw [← hs]; exact hsv, ?_, ?_, ?_, ?_, ?_⟩
   · rw [gOf_some rfl, ev_shrw32, BitVec.toNat_ofNat]
     show (g 78).toNat / 2 ^ 32 % 2 ^ 64 = sv
     rw [Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (g 78).isLt)]

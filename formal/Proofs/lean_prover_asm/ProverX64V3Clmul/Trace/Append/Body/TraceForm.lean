@@ -55,7 +55,7 @@ theorem ChunksForm.of_agree {d d' : DataMem} {h : VecHdr} {cp : Nat → BitVec 6
   exact ⟨f.buf, f.chunk, f.full, fun c hc ↦ zero_word (w (o := 0) hc (by decide) (word_zero (f.cap c hc))),
     fun c hc ↦ (f.len c hc).imp fun l hl ↦ ⟨hl.1, w (o := 16) hc (by decide) hl.2⟩⟩
 
-variable [Kraken.Labels] {C : CallG} {m : MachineData} {tb : Tbl} {hc : VecHdr} {cp : Nat → BitVec 64} {d : DataMem}
+variable [Host] {C : CallG} {m : MachineData} {tb : Tbl} {hc : VecHdr} {cp : Nat → BitVec 64} {d : DataMem}
 
 /-- **An append keeps the form**: a table that had it at the entry `m` has it when the append has finished it. -/
 theorem TabOut.form (h : TabOut tb C m hc cp d) (f : ChunksForm m.dmem (C.hc0 tb) (C.cp0 tb) (C.c0 tb) (C.start tb)) :

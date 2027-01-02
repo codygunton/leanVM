@@ -39,7 +39,7 @@ open ProverAsm.Runtime.X64.GrowOneCopies (drowVecGrowOneSym)
 
 /-- The `Jrow` table's row count's test (`movzwl 1640(%rsp)`; `test $16383`): its low 14 bits
 zero. -/
-theorem chunkTestJ_eval [Kraken.Labels] {env : Env} {n : Nat}
+theorem chunkTestJ_eval [Host] {env : Env} {n : Nat}
     (h : env.load 0 1648 2 = BitVec.ofNat 64 (n % 256 ^ 2)) :
     (SBool.cmp .eq .W32 (.bin .and .W32 (.un (.zext .W16) .W32 (.load 0 1648 2)) (.lit 16383))
       (.lit 0)).eval env = decide (n % chunkRows = 0) := by

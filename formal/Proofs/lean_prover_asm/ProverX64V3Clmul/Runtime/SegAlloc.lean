@@ -28,7 +28,7 @@ public section
 
 /-- **`posix_memalign`** that gave the block `(q, n)` and wrote its address at `out`, which the claim may write. The
 block is `w`'s. -/
-theorem posix_cut [Kraken.Labels] {rt : Runtime} {T S w : Nat} {γ : Ghost} {σ' : RtState} {d : DataMem}
+theorem posix_cut [Host] {rt : Runtime} {T S w : Nat} {γ : Ghost} {σ' : RtState} {d : DataMem}
     {m m' : MachineData} {X : BitVec 64 → Prop} {out q : BitVec 64} {n : Nat} (hg : GhostOk rt T γ d)
     (hk : Kept d m.dmem) (hs : SameOutside d m.dmem X) (hX : ∀ p, scratch m S p ∨ InRange out 8 p → X p)
     (ho : Mapped m.dmem out 8) (ho' : Mapped m'.dmem out 8) (h : RtPost rt S γ.rt σ' (InRange out 8) m m')
@@ -84,14 +84,14 @@ set_option Elab.async false
 /-- **What the footprint's bytes need of the job** `D`, for claim `c`, with the ghost state `γ`: the claim's own rows as
 `LocalJob.bytes` and `fixed` give them, the cells off the GOT slots, and the blocks in the worker's hands in memory that
 the runtime could hand out. -/
-structure FootOk [Kraken.Labels] (D : Disp) (W : Claim → BitVec 64 → Prop) (c : Claim) (γ : Ghost) : Prop where
+structure FootOk [Host] (D : Disp) (W : Claim → BitVec 64 → Prop) (c : Claim) (γ : Ghost) : Prop where
   rows : ∀ q, W c q → ¬ D.Local q ∧ (D.mem.get? q).isSome ∧ ¬ RtMem D.σ D.T D.lines D.mem q ∧ GotApart q 1
   cells : CellsGot D.T D.tbs D.off
   hands : ∀ q, InWords (γ.tok c.worker) q → RtMem D.σ D.T D.lines D.mem q
 
 /-- **A claim entered at `m0` is at a call**, in the state `m`, with `S` bytes of stack for the callee. The segment
 started with the memory `d` and the ghost state `γ`, and it wrote only the claim's footprint since. -/
-structure SegCall [Kraken.Labels] (D : Disp) (U : Prop) (W : Claim → BitVec 64 → Prop) (c : Claim) (m0 : MachineData)
+structure SegCall [Host] (D : Disp) (U : Prop) (W : Claim → BitVec 64 → Prop) (c : Claim) (m0 : MachineData)
     (γ : Ghost) (d : DataMem) (S : Nat) (m : MachineData) : Prop where
   ghost : GhostOk D.rt D.T γ d
   kept : Kept d m.dmem
@@ -106,7 +106,7 @@ end
 public section
 
 /-- A byte of a region apart from the GOT slots is in no GOT slot. -/
-theorem gotApart_byte [Kraken.Labels] {a q : BitVec 64} {n : Nat} (h : GotApart a n) (hq : InRange a n q) :
+theorem gotApart_byte [Host] {a q : BitVec 64} {n : Nat} (h : GotApart a n) (hq : InRange a n q) :
     GotApart q 1 := fun l hl i hi hin => by
   refine h l hl i hi ?_
   rw [BarFix.one hin]
@@ -114,7 +114,7 @@ theorem gotApart_byte [Kraken.Labels] {a q : BitVec 64} {n : Nat} (h : GotApart 
 
 /-- **A byte that a call leaves as it was**: data memory at the call, none of the runtime's, not on the callee's stack,
 and not among the bytes `G` that the call takes or writes. -/
-theorem post_keep [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {G Rel : BitVec 64 → Prop}
+theorem post_keep [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {G Rel : BitVec 64 → Prop}
     {m m' : MachineData} (hp : RtPostRel rt S σ σ' G Rel m m') {q : BitVec 64} (hm : (m.dmem.get? q).isSome)
     (ho : ¬ σ.own q) (hs : ¬ scratch m S q) (hG : ¬ G q) : m'.dmem.get? q = m.dmem.get? q :=
   hp.2.2.2.1 q fun h => h.elim ho fun h => h.elim hs fun h => h.elim hG fun h => not_isSome h hm
@@ -210,7 +210,7 @@ theorem SegCall.posixIn {st st1 : MachineState} (h : SegCall D U W c m0 γ st.da
       rspOf st'.data = rspOf st1.data + 8#64 → st'.data.df = false →
       B c m0 (i + 1) ((q, (reg st1.data .rdx).toNat) :: γ.tok c.worker) st')
     (hfail : ∀ (σ' : RtState) (st' : MachineState), RtPost D.rt S γ.rt σ' (fun _ => False) st1.data st'.data →
-      σ'.live = γ.rt.live → (reg st'.data .rax).setWidth 32 ≠ 0 → st'.pc = retOf st1.data →
+      σ'.live = γ.rt.live ∧ Host.refuses → (reg st'.data .rax).setWidth 32 ≠ 0 → st'.pc = retOf st1.data →
       rspOf st'.data = rspOf st1.data + 8#64 → st'.data.df = false → B c m0 (i + 1) (γ.tok c.worker) st') :
     AlignedIn (D.rt.at γ.rt) j N (jRd D U R W c m0 γ) (jWr D U W c m0 γ) st1
       (SegPost D U A W Q n B c m0 i γ st fun _ => False) := by
@@ -239,7 +239,7 @@ theorem SegCall.posixIn {st st1 : MachineState} (h : SegCall D U W c m0 γ st.da
     · have hB := hfail σ' st' hp hl hx h1 h2 hdf
       obtain ⟨⟨-, hk'⟩, hinv, hla, hso, hown, hgot, hth⟩ := hp
       have cut := RtCuts.quiet_core (w := c.worker) h.ghost h.kept h.same hXs
-        (fun q ho => hk' q fun h => h.elim ho False.elim) ⟨hinv, hla, hgot⟩ hso hown hth hl
+        (fun q ho => hk' q fun h => h.elim ho False.elim) ⟨hinv, hla, hgot⟩ hso hown hth hl.1
       exact cut.segPost (fun _ hq => hq) hB (fun hn => absurd hU hn) (fun ha => absurd ha hA) (h.hole hh) hi
 
 /-- The same as `RtCallIn`. -/
@@ -257,7 +257,7 @@ theorem SegCall.posix {st st1 : MachineState} (h : SegCall D U W c m0 γ st.data
       rspOf st'.data = rspOf st1.data + 8#64 → st'.data.df = false →
       B c m0 (i + 1) ((q, (reg st1.data .rdx).toNat) :: γ.tok c.worker) st')
     (hfail : ∀ (σ' : RtState) (st' : MachineState), RtPost D.rt S γ.rt σ' (fun _ => False) st1.data st'.data →
-      σ'.live = γ.rt.live → (reg st'.data .rax).setWidth 32 ≠ 0 → st'.pc = retOf st1.data →
+      σ'.live = γ.rt.live ∧ Host.refuses → (reg st'.data .rax).setWidth 32 ≠ 0 → st'.pc = retOf st1.data →
       rspOf st'.data = rspOf st1.data + 8#64 → st'.data.df = false → B c m0 (i + 1) (γ.tok c.worker) st') :
     RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D U R W c m0 γ) (jWr D U W c m0 γ) D.stop st1
       (SegPost D U A W Q n B c m0 i γ st fun _ => False) :=

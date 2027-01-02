@@ -43,7 +43,7 @@ public section
 
 /-- **The status as two `u32`**: the tag all ones at `0`, the status `s` the low `u32` of `v` at
 `4`. -/
-theorem status_u32 [Kraken.Labels] {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy d)
+theorem status_u32 [Host] {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy d)
     {b : BitVec 64} (hr : env.regions[1]? = some (b, 40))
     (h0 : ∀ i < 4, findWrite 1 (0 + i) Sy.mem = some (.lit 4294967295, 0 + i)) {v : Sym}
     (h4 : ∀ i < 4, findWrite 1 (4 + i) Sy.mem = some (v, 0 + i)) {s : Nat}

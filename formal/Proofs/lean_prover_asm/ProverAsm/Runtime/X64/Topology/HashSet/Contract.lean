@@ -154,7 +154,7 @@ def setRehashLabel : Label :=
 /-- **The entry of `reserve_rehash(a, k0, k1)`** (RDI, RSI, RDX), the set `t` at `a`: it is full (`growth_left` is
 `0`), its block live, its header the caller's; each string's bytes and the hasher's constant are the caller's too,
 apart from the block. -/
-def SetRehashPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ctrl : BitVec 64) (t : SetTab)
+def SetRehashPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (ctrl : BitVec 64) (t : SetTab)
     (m : MachineData) : Prop :=
   CallOk rt S σ (setBlk ctrl t) m ∧ OutOk σ S m (reg m .rdi) 32 ∧
     (∀ i < 32, ¬ InBlks (setBlk ctrl t) (reg m .rdi + BitVec.ofNat 64 i)) ∧
@@ -166,7 +166,7 @@ def SetRehashPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ctrl :
 
 /-- **Its return**: the set at `a` is a table `t'` with the same strings and room for one more, its new block in place
 of the old one. -/
-def SetRehashPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ctrl : BitVec 64) (t : SetTab)
+def SetRehashPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (ctrl : BitVec 64) (t : SetTab)
     (m m' : MachineData) : Prop :=
   ∃ σ' ctrl' t', Eff rt S σ σ' (InRange (reg m .rdi) 32) (setBlk ctrl t) (setBlk ctrl' t') m m' ∧
     SetAt m'.dmem (reg m .rdi) ctrl' t' ∧ SetOk t' ∧ 1 ≤ t'.growth ∧ (setStrs t').Perm (setStrs t)

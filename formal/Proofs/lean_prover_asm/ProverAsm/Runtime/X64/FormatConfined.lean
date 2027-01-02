@@ -22,7 +22,7 @@ def FormatInnerSpecR [Host] (tr : Steps) (rt : Runtime) (S : Nat) : Prop :=
 
 /-- The regions that `format_inner` reads (`FormatInnerPre`): the template, the arguments, what they point at, and the
 constants. -/
-def fmtRegs [Kraken.Labels] (ps : List FmtPiece) (xs : List FmtArg) (m : MachineData) : List (BitVec 64 × Nat) :=
+def fmtRegs [Host] (ps : List FmtPiece) (xs : List FmtArg) (m : MachineData) : List (BitVec 64 × Nat) :=
   (reg m .rsi, (fmtTemplate ps).length) :: (reg m .rdx, 16 * xs.length) :: (xs.flatMap FmtArg.reads ++ fmtConstRegions)
 
 end

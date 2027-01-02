@@ -42,7 +42,7 @@ theorem heapBase_uses {cell : Nat} (h : heapBaseS (M := SegMem GPow) cell s = .o
       cases h
       exact hu
 
-variable [Kraken.Labels] {E : RunCfg}
+variable [Host] {E : RunCfg}
 
 /-- **A look uses the room of one event.** -/
 theorem Room.look {X : PutKit.PCtx} (h : Room E s (n + 1) r) : Room E (GetKit.soAt s X) n r := h.uses (j := 0) (.observe s X.t)

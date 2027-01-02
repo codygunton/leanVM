@@ -151,7 +151,7 @@ def hfGood (lf : Leaf) : Bool :=
     keepsOff 0 632 [(8, 16)] lf.S.mem && wroteAt 0 8 8 itaS lf.S.mem && wroteAt 2 0 1 (.lit 1) lf.S.mem
 
 /-- The walk's memory at 1231, `tb` the thread's block, `it` `IN_TASK`'s byte. -/
-def hfEnv [Kraken.Labels] (B it tb : BitVec 64) (d : MachineData) : Env :=
+def hfEnv [Host] (B it tb : BitVec 64) (d : MachineData) : Env :=
   { Env.ofMachine d [(B, 632), (addrOf topologyLabel, 20), (it, 1)] (fun _ => tb) with roRegions := [1] }
 
 end
@@ -161,7 +161,7 @@ public section
 /-! ## The arithmetic -/
 
 section
-variable [Kraken.Labels] {E : Env} {perf eff : Nat}
+variable [Host] {E : Env} {perf eff : Nat}
 
 /-- `4 T`. -/
 theorem topo4_eval (h0 : E.load 1 0 8 = BitVec.ofNat 64 perf) (h8 : E.load 1 8 8 = BitVec.ofNat 64 eff)

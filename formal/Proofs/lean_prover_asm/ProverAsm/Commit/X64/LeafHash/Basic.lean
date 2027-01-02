@@ -345,13 +345,13 @@ def leafHashWr (S : Nat) (m : MachineData) (q : BitVec 64) : Prop :=
 
 /-- **What `LeafHasher::hash` reads**: what it writes, the hasher (RDI, 224 bytes), the rows (RSI,
 RDX bytes), `hash_many_from_state_uninit`'s tables and the GOT slots of `memset` and `memcpy`. -/
-def leafHashRd [Kraken.Labels] (S : Nat) (m : MachineData) (q : BitVec 64) : Prop :=
+def leafHashRd [Host] (S : Nat) (m : MachineData) (q : BitVec 64) : Prop :=
   leafHashWr S m q ∨ InRange (reg m .rdi) 224 q ∨ InRange (reg m .rsi) (reg m .rdx).toNat q ∨
     (∃ t ∈ tableRegions hashManyTables, InRange t.1 t.2 q) ∨ InRange (gotAddr "memset") 8 q ∨
     InRange (gotAddr "memcpy") 8 q
 
 /-- What the call reads. -/
-abbrev Call.Rd [Kraken.Labels] (c : Call) : BitVec 64 → Prop := leafHashRd c.S c.m0
+abbrev Call.Rd [Host] (c : Call) : BitVec 64 → Prop := leafHashRd c.S c.m0
 
 /-- What the call writes. -/
 abbrev Call.Wr (c : Call) : BitVec 64 → Prop := leafHashWr c.S c.m0
@@ -360,7 +360,7 @@ abbrev Call.Wr (c : Call) : BitVec 64 → Prop := leafHashWr c.S c.m0
 `tr` (`lift`), and `memcpy` and `memset`, called within them, meet their contracts under `tr`; the entry has
 the calling rule for the library's data with what the call writes (`rule`). -/
 structure RunLib [Host] (rt : Runtime) (c : Call) (tr : MachineState → (MachineState → Prop) → Prop) : Prop where
-  lift : ∀ s P, step1Acc c.Rd c.Wr Host.exe s P → tr s P
+  lift : ∀ s P, step1Acc c.Rd c.Wr Host.exe s P → Eventually tr P s
   mc : SpecR tr (Kraken.label! "memcpy")
     (fun m ↦ MemcpyPre m ∧ StackOk m c.S ∧ DataRule rt (CopyMem c.S m) m ∧
       (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q ∨ scratchRet m c.S q → c.Rd q) ∧
@@ -383,7 +383,7 @@ structure Run [Host] (rt : Runtime) (c : Call) (tr : MachineState → (MachineSt
 abbrev NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ => False
 
 /-- **The precondition's facts**, by name. -/
-structure Pre [Kraken.Labels] (c : Call) : Prop where
+structure Pre [Host] (c : Call) : Prop where
   df : ProverAsm.Runtime.CallRule c.m0
   stack : StackOk c.m0 c.n
   tables : TablesAt c.m0 c.n hashManyTables
@@ -404,7 +404,7 @@ end
 
 public section
 
-theorem Pre.of [Kraken.Labels] {rt : Runtime} {S : Nat} {m0 : MachineData} (h : LeafHashPre rt S m0) :
+theorem Pre.of [Host] {rt : Runtime} {S : Nat} {m0 : MachineData} (h : LeafHashPre rt S m0) :
     Pre ⟨S, m0⟩ :=
   let ⟨df, stack, tables, hasher, rowsLt, outLt, bufH, bufRows, bufOut, apOH, apOR, apOT, got⟩ := h
   ⟨ProverAsm.Runtime.DataRule.call df, stack, tables, hasher, rowsLt, outLt, bufH, bufRows, bufOut, apOH, apOR, apOT, got⟩
@@ -446,7 +446,7 @@ theorem sum_bytes_lt (f : Nat → UInt8) : ∀ n,
     omega
 
 /-- **A word the environment loads** of `n ≤ 8` bytes: its value is their word (`wordOf`). -/
-theorem load_toNat_wordOf [Kraken.Labels] (env : Env) (r off : Nat) {n : Nat} (hn : n ≤ 8) :
+theorem load_toNat_wordOf [Host] (env : Env) (r off : Nat) {n : Nat} (hn : n ≤ 8) :
     (env.load r off n).toNat = ProverAsm.Runtime.wordOf env.mem0 (env.base r + BitVec.ofNat 64 off) n := by
   unfold Env.load ProverAsm.Runtime.wordOf
   rw [ofBytes_natCast, BitVec.ofInt_natCast, BitVec.toNat_ofNat, ofBytes_range]
@@ -461,7 +461,7 @@ theorem load_toNat_wordOf [Kraken.Labels] (env : Env) (r off : Nat) {n : Nat} (h
   rw [← addr_add]
 
 /-- A word of `n ≤ 8` bytes in memory, as the environment loads it. -/
-theorem load_of_wordAt [Kraken.Labels] {env : Env} {r off v n : Nat} (hn : n ≤ 8)
+theorem load_of_wordAt [Host] {env : Env} {r off v n : Nat} (hn : n ≤ 8)
     (h : ProverAsm.Runtime.WordAt env.mem0 (env.base r + BitVec.ofNat 64 off) n v) :
     env.load r off n = BitVec.ofNat 64 v := by
   apply BitVec.eq_of_toNat_eq

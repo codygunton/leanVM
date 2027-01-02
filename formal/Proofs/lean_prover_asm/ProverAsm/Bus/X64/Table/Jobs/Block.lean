@@ -71,12 +71,12 @@ sym_walk w781 := run code (jumpTable code) cuts 781 (sp.S tailV)
 
 theorem eq_places : (∀ S ∈ [w1060.S0, w1060.S1], writesWithin S ep.lim = true ∧ (∀ e ∈ eqFr, ∀ j < 4, symAt S (fL e.1 j) = some (.load 1 (8 * (e.2 + j)) 8)) ∧
     (∀ l < 8, ∀ c < 3, ∀ g, symAt S (locA l c g) = some (.lit 0)) ∧ (∀ l < 8, ∀ c < 3, ∀ g, symAt S (locB l c g) = some (.lit 0)) ∧
-    ∀ r ∈ grpV, ∀ j, 4 ≤ j → j < 8 → symAt S (.vr r j) = some (.lit 0)) := by decide +kernel
+    ∀ r ∈ grpV, ∀ j, 4 ≤ j → j < 8 → symAt S (.vr r j) = some (.lit 0)) := by heavy_decide
 
 theorem st_places : writesWithin w781.S0 sp.lim = true ∧ (∀ l < 8, ∀ c < 3, ∀ g, symAt w781.S0 (.mem 1 (32 + prodO l c g)) = some (accA l c g).sym) ∧
     (∀ l < 8, ∀ c < 3, ∀ g, symAt w781.S0 (.mem 1 (416 + prodO l c g)) = some (accB' l c g).sym) ∧
     (∀ l < 8, ∀ c < 3, ∀ g, symAt w781.S0 (accA l c g) = some (accA l c g).sym) ∧
-    ∀ l < 8, ∀ c < 3, ∀ g, symAt w781.S0 (accB l c g) = some (accB' l c g).sym := by decide +kernel
+    ∀ l < 8, ∀ c < 3, ∀ g, symAt w781.S0 (accB l c g) = some (accB' l c g).sym := by heavy_decide
 
 public section
 

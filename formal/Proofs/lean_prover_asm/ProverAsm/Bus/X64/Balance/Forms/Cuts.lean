@@ -162,7 +162,7 @@ def cA (s t : Nat) : Cut2 :=
     i := (allocRets.getD s []).getD t 0
     rs := rsBlk s
     regs := [(.rsp, .ptr 0 8), (.rbx, .ptr 8 0), (.rax, .var 200), ((coeffRegs s t).2.1, .lit (wd t)),
-      (.rbp, .lit (24 * wd t))]
+      (.rbp, .lit (24 * wd t)), (.r15, .lit 8)]
     words := blkW s t
     dirty := dirtyBlk
     ro := c0.ro ++ [7]

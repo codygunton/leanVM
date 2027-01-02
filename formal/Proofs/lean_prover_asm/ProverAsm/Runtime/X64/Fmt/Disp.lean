@@ -44,7 +44,7 @@ def prefixSym : Label := "_RNvNvMsa_NtCskADBYZwJmSU_4core3fmtNtB7_9Formatter12pa
 
 /-- **The `Formatter` at `f`** and what its users read: the writer `a`, `String`'s table, no options; the table's word
 of `write_str` and the decimal digits. -/
-structure FCtx [Kraken.Labels] [View] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat)) (a : BitVec 64)
+structure FCtx [Host] [View] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat)) (a : BitVec 64)
     (b : SBuf) (f : BitVec 64) (m : MachineData) : Prop where
   w : WPre rt S σ L a b m
   f0 : WordAt m.dmem f 8 a.toNat
@@ -56,7 +56,7 @@ structure FCtx [Kraken.Labels] [View] (rt : Runtime) (S : Nat) (σ : RtState) (L
   drd : RdN S σ a b m (addrOf fmtDigitsLabel) 200
 
 /-- **A `Display::fmt`'s precondition**: RDI the value of the argument `x`, whose text is `t`, RSI the `Formatter`. -/
-structure DispPre [Kraken.Labels] [View] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat)) (a : BitVec 64)
+structure DispPre [Host] [View] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat)) (a : BitVec 64)
     (b : SBuf) (x : FmtArg) (t : List UInt8) (m : MachineData) : Prop where
   c : FCtx rt S σ L a b (reg m .rsi) m
   rdi : reg m .rdi = BitVec.ofNat 64 x.val
@@ -69,7 +69,7 @@ def WSpec [Host] (tr : Steps) (l : Label) (rt : Runtime) (S : Nat) (σ : RtState
   SpecOr tr (WStop b (b.text.length + bs.length)) (Kraken.label! l) P fun m m' ↦ WPost rt S σ L a b bs m m' ∧ OkRet m'
 
 /-- `pad`'s precondition: RDI the `Formatter`, the `bs` at RSI, RDX of them. -/
-structure PadPre [Kraken.Labels] [View] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat)) (a : BitVec 64)
+structure PadPre [Host] [View] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat)) (a : BitVec 64)
     (b : SBuf) (bs : List UInt8) (m : MachineData) : Prop where
   c : FCtx rt S σ L a b (reg m .rdi) m
   len : (reg m .rdx).toNat = bs.length
@@ -77,13 +77,13 @@ structure PadPre [Kraken.Labels] [View] (rt : Runtime) (S : Nat) (σ : RtState) 
   rd : RdN S σ a b m (reg m .rsi) bs.length
 
 /-- `write_prefix`'s precondition with no sign (EDX `-1`) and no prefix (RCX `0`). -/
-def PrefixPre [Kraken.Labels] [View] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat)) (a : BitVec 64)
+def PrefixPre [Host] [View] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat)) (a : BitVec 64)
     (b : SBuf) (m : MachineData) : Prop :=
   WPre rt S σ L a b m ∧ reg m .rdx = 4294967295#64 ∧ reg m .rcx = 0#64
 
 /-- `pad_integral`'s precondition: RDI the `Formatter`, a number that is not negative (RSI `1`), the digits `bs` at R8,
 R9 of them. -/
-structure PadIntPre [Kraken.Labels] [View] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat))
+structure PadIntPre [Host] [View] (rt : Runtime) (S : Nat) (σ : RtState) (L : List (BitVec 64 × Nat))
     (a : BitVec 64) (b : SBuf) (bs : List UInt8) (m : MachineData) : Prop where
   c : FCtx rt S σ L a b (reg m .rdi) m
   rsi : reg m .rsi = 1#64
@@ -153,7 +153,7 @@ public section
 /-! ## The `Formatter` for a callee -/
 
 section
-variable [Kraken.Labels] [View] {rt : Runtime} {S Sf F : Nat} {σ0 σ : RtState} {L : List (BitVec 64 × Nat)}
+variable [Host] [View] {rt : Runtime} {S Sf F : Nat} {σ0 σ : RtState} {L : List (BitVec 64 × Nat)}
   {a f : BitVec 64} {b0 b : SBuf} {m0 d1 : MachineData}
 
 /-- Words and bytes that the function reads, where they are as at the entry. -/
@@ -196,7 +196,7 @@ theorem rd_own (hw : WPre rt S σ0 L a b0 m0) (hF : F ≤ S) {q : BitVec 64} {n 
     (h : RdN S σ0 a b0 m0 q n) : OwnV σ0 S F (GX a b0) m0 (q, n) :=
   ⟨⟨hn, h.1, fun i hi ↦ ⟨(h.2 i hi).not_out hw.rt.1 hF, (h.2 i hi).2.2.1⟩⟩, fun i hi ↦ (h.2 i hi).2.2.2.2⟩
 
-omit [Kraken.Labels] [View] in
+omit [Host] [View] in
 /-- The entry's RSP, as a callee entered at the same one has it. -/
 theorem rsp0 (h : rspOf d1 = rspOf m0) : rspOf d1 = rspOf m0 - BitVec.ofNat 64 0 := by
   rw [h]

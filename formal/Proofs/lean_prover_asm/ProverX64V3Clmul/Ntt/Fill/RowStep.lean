@@ -65,7 +65,7 @@ theorem row_step (h1 : 1 ≤ R.p) {i : Nat} (hi : i < R.rows) {st : MachineState
   have hwf : (R.env i st.data).WF := wf_row h hi hd.mem.kept
   have hcs := condsB_eval (condTest_eval (fun j hj ↦ laneCond_eval h hd hj) hct)
   have hhead := pathAt_headD hpa'
-  refine path_thenR (row_acc h hi (d := st.data)) hwf.toWFRo _ _ (linked_pathAt hp _ hpa') hx hcs
+  refine path_thenR (fun s P hs ↦ .single (row_acc h hi (d := st.data) s P hs)) hwf.toWFRo _ _ (linked_pathAt hp _ hpa') hx hcs
     (match_headS h hd) ?_ fun st1 hm1 hpc1 ↦ ?_
   · rw [hpc]
     cases js with

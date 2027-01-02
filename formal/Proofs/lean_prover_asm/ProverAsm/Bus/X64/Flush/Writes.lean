@@ -110,7 +110,7 @@ local macro "wr_d" : tactic => `(tactic| (
   intro a s p ha
   simp only [Directive.interp, Instr.interp, WrOk.exec, AvxOperation.interp, Operation.interp, Operand.interp, RegOrMem.interp, AvxRegOrMem.interp,
     MachineData.setAvx, MachineData.set, MachineData.setAvxReg, AvxShiftCount.interp, AddrExpr.interp,
-    ConstExpr.interp!, BitVec.toAddressSize, BitVec.signed, addr_disp', zeroExtend_64_self, take_64_self, Width.bits, BitVec.setWidth_eq, WrOk.fin, AtMsg]
+    ConstExpr.interp!, MachineData.linear, MachineData.linearAt, BitVec.toAddressSize, BitVec.signed, addr_disp', zeroExtend_64_self, take_64_self, Width.bits, BitVec.setWidth_eq, WrOk.fin, AtMsg]
   first
     | with_reducible exact ha
     | (refine WrOk.loadAvx fun v ↦ ?_; exact ha)
@@ -154,13 +154,13 @@ theorem eventually_of_directivesW [Host] {C : WConf} {a : BitVec 64} (hW : ∀ q
   | d :: ds, k, hk, hds, s, Q, ha, h => by
     obtain ⟨hd, hk'⟩ := hk.cons
     rw [List.length_cons, sizesFrom_succ, List.zipWith_cons_cons, Directives.interp, ← Host.addrOf_succ hd] at h
-    have hl : ∀ st P, step1Env (msgEnv s a) Host.exe st P → C.tr st P := fun st P h ↦ C.lift st P (Kraken.Effects.AllAcc.mono
+    have hl : ∀ st P, step1Env (msgEnv s a) Host.exe st P → Eventually C.tr P st := fun st P h ↦ C.lift st P (Kraken.Effects.AllAcc.mono
       (fun q _ ↦ C.rdAll q) (fun q ⟨r, b, n, hb, hr, j, hj, e⟩ ↦ hW q (by
         match r, hb, hr with
         | 0, hb, _ => cases hb; rw [e]; exact Cfg.inRange_base_add hj
         | 1, _, hr => exact absurd (List.mem_singleton_self _) hr)) h)
-    refine eventually_trans _ _ _ _ (Eventually.of_imp hl (Host.eventually_of_interpE (env := msgEnv s a) hk
-      (post := fun st ↦ (AtMsg a st → Eventually C.tr Q st) ∧ AtMsg a st) ?_)) fun _ h ↦ h.1 h.2
+    refine Eventually.thenR hl (Host.eventually_of_interpE (env := msgEnv s a) hk
+      (post := fun st ↦ (AtMsg a st → Eventually C.tr Q st) ∧ AtMsg a st) ?_) fun _ h ↦ h.1 h.2
     refine Kraken.Effects.AllAcc.mono (fun q _ ↦ ⟨1, 0#64, 2 ^ 64, rfl, q.toNat, q.isLt, by simp⟩) (fun q hq ↦ ⟨0, a, 480, rfl, by simp [msgEnv], (q - a).toNat, hq, by
       rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]⟩)
       (WrOk.acc (Directive.interp_cont d _ (P := Q) (jmp₁ := fun a s' ↦ .done ⟨s', a⟩) (fun m₁ h' ↦ ?_) (fun a m₁ h' _ ↦ .done _ h') h)

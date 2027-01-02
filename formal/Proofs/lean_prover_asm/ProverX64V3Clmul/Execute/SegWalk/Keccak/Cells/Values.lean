@@ -75,7 +75,7 @@ theorem GE.mono {c : OpCtx} {offs : List Nat} {out : Nat} {g g' : Nat → BitVec
 /-! ## Evaluation -/
 
 section
-variable [Kraken.Labels] {env : Env} {s : Sym} {v : Nat}
+variable [Host] {env : Env} {s : Sym} {v : Nat}
 
 theorem trunc32_of (h : s.eval env = BitVec.ofNat 64 v) :
     (Sym.un .trunc .W32 s).eval env = BitVec.ofNat 64 (v % 2 ^ 32) := by
@@ -309,7 +309,7 @@ end
 /-! ## The loop's values -/
 
 public section
-variable [Kraken.Labels] {env : Env} {c : OpCtx} {offs : List Nat} {out : Nat}
+variable [Host] {env : Env} {c : OpCtx} {offs : List Nat} {out : Nat}
 
 theorem var_of {g : Nat → BitVec 64} (hv : env.vars = g) {j : Nat} {v : BitVec 64} (h : g j = v) :
     (Sym.var j).eval env = v := by

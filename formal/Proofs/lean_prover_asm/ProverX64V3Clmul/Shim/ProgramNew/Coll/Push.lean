@@ -37,7 +37,7 @@ sym_walk wPsh := run code jt cuts pshK.i pshK.S
 sym_walk wPu := run code jt cuts pu.i pu.S
 
 section
-variable [Kraken.Labels] (rt : Runtime) (r : Run)
+variable [Host] (rt : Runtime) (r : Run)
 
 /-- **At `pu`**: as at `psh`, ghost `90` the slot `cj`'s address. -/
 def PPu (cj : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -52,7 +52,7 @@ theorem psh_rs_ghost : ∀ (j : Nat) (q : Nat × Nat), pshK.rs[j]? = some q → 
   exact this q hm
 
 /-- `testq %r, %r; jne`: taken, the register is not zero. -/
-theorem test_ne [Kraken.Labels] {env : Env} {j : Nat}
+theorem test_ne [Host] {env : Env} {j : Nat}
     (h : SBool.eval env (SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0)).not = true) :
     env.vars j ≠ 0 := by
   intro h0
@@ -61,7 +61,7 @@ theorem test_ne [Kraken.Labels] {env : Env} {j : Nat}
   decide
 
 /-- `testq %r, %r; jne`: not taken, the register is zero. -/
-theorem test_eq [Kraken.Labels] {env : Env} {j : Nat}
+theorem test_eq [Host] {env : Env} {j : Nat}
     (h : SBool.eval env (SBool.cmp .eq .W64 (.bin .and .W64 (.var j) (.var j)) (.lit 0)).not = false) :
     env.vars j = 0 := by
   revert h

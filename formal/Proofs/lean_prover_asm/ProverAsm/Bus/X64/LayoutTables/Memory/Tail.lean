@@ -95,7 +95,7 @@ abbrev Rw.xs (R : Rw) : List (BitVec 64 × Nat) := [(R.a, 48)]
 
 /-- **The arguments at the entry `m0`**: the `Flushes` with its two buffers; its 48 bytes and the blocks data memory,
 off the stack and none of the runtime's, the blocks live and none empty; all of them pairwise apart. -/
-structure Rw.Ok [Kraken.Labels] (R : Rw) (σ0 : RtState) (S : Nat) (m0 : MachineData) : Prop where
+structure Rw.Ok [Host] (R : Rw) (σ0 : RtState) (S : Nat) (m0 : MachineData) : Prop where
   hdrP : VecHdrAt m0.dmem R.a R.bP R.lP
   hdrL : VecHdrAt m0.dmem (off R.a 24) R.bL R.lL
   capP : 24 * R.bP.cap < 2 ^ 63
@@ -347,7 +347,7 @@ theorem FrameCut.len {c : Cut2} (h : FrameCut F c) : c.rs.length ≤ 2 := by
 
 omit [Host] in
 /-- **`free`'s GOT slot is the function's to read**, whatever live blocks `bs` the runtime is given back. -/
-theorem got_mine [Kraken.Labels] (hR : RtPre rt S σ0 m0) {xs bs : List (BitVec 64 × Nat)} (hbs : ∀ x ∈ bs, x ∈ σ0.live)
+theorem got_mine [Host] (hR : RtPre rt S σ0 m0) {xs bs : List (BitVec 64 × Nat)} (hbs : ∀ x ∈ bs, x ∈ σ0.live)
     (hxs : ∀ x ∈ xs, GotApart x.1 x.2) {i : Nat} (hi : i < 8) :
     Mine xs (give σ0 bs) S m0 (gotAddr "free" + BitVec.ofNat 64 i) := by
   have hl : "free" ∈ runtimeSyms := by simp [runtimeSyms]

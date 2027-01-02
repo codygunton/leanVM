@@ -40,7 +40,7 @@ structure Spread (d0 d : DataMem) (x s : BitVec 64) (W I c : Nat) (V : BitVec 64
   kept : Kept d0 d
 
 /-- **Where the copy works**, from the memory `d0`: `R` rows of `n` words. -/
-structure SpreadEnv [Kraken.Labels] (d0 : DataMem) (x s b : BitVec 64) (R n I S : Nat) (Stk Rd Wr : BitVec 64 → Prop) :
+structure SpreadEnv [Host] (d0 : DataMem) (x s b : BitVec 64) (R n I S : Nat) (Stk Rd Wr : BitVec 64 → Prop) :
     Prop where
   pos : 0 < n
   snw : s.toNat + R * (8 * n) ≤ 2 ^ 64
@@ -96,7 +96,7 @@ variable {d0 : DataMem} {x s b v12 : BitVec 64} {R n I S : Nat} {Stk Rd Wr : Bit
 /-! ## The bytes of a copy -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- What a copy writes besides the rows is on the stack. -/
 theorem SpreadEnv.mem_stk (E : SpreadEnv d0 x s b R n I S Stk Rd Wr) {q : BitVec 64} (h : CopyMem b S q) : Stk q := by
@@ -107,7 +107,7 @@ theorem SpreadEnv.mem_stk (E : SpreadEnv d0 x s b R n I S Stk Rd Wr) {q : BitVec
     rw [← BarFix.at_off (b + BitVec.ofNat 64 o) q, BitVec.add_assoc, ← BitVec.ofNat_add]
     exact E.stk _ (stk_frame b S (by omega))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A row of the group is in the group. -/
 theorem row_group {i j : Nat} (hi : i < R) (hj : j < 8 * n) :
     InRange s (R * (8 * n)) (s + BitVec.ofNat 64 (i * (8 * n) + j)) := by

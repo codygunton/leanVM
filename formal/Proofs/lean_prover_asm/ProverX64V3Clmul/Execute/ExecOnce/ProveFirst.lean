@@ -66,7 +66,7 @@ theorem proveAll_sub_entry : proveImageAll.Sub entryImage := Image.sub_add_left 
 theorem execOnly_sub_entry : execOnly.Sub entryImage := sub_add_right _ _
 
 section
-variable [Kraken.Labels] {I J K : Image} {R R' : BitVec 64 → Prop} {σ : RtState} {tb buf : BitVec 64} {off n unit cap : Nat} {m : MachineData}
+variable [Host] {I J K : Image} {R R' : BitVec 64 → Prop} {σ : RtState} {tb buf : BitVec 64} {off n unit cap : Nat} {m : MachineData}
 
 /-- **An image that lists the objects of `I` and of `J` has those of `J` beside `I`.** -/
 theorem ObjectsAt.of_callImage (h : CallImage K σ tb off n unit R buf cap m) (hI : I.Sub K) (hJ : J.Sub K) : ObjectsAt I J σ tb n unit R buf cap m where

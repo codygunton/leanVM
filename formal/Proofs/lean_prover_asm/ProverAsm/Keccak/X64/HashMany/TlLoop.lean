@@ -35,15 +35,15 @@ theorem tl_rc_words : ∀ i < 22, (⟨2, 8 * i, 8, .lit (leWord rcBytes i)⟩ : 
 public section
 
 /-- The four states of `TlP`, lane `i` of state `j`. -/
-@[expose] def padV [Kraken.Labels] (m0 : MachineData) (G : Nat) : Vector (Vector UInt64 4) 25 :=
+@[expose] def padV [Host] (m0 : MachineData) (G : Nat) : Vector (Vector UInt64 4) 25 :=
   Vector.ofFn fun i => Vector.ofFn fun j => (padSt m0 G j)[i]
 
-theorem proj_padV [Kraken.Labels] (m0 : MachineData) (G : Nat) (j : Fin 4) :
+theorem proj_padV [Host] (m0 : MachineData) (G : Nat) (j : Fin 4) :
     proj j (padV m0 G) = padSt m0 G j :=
   Vector.ext fun i hi => by simp [proj, padV]
 
 /-- A lane over an environment renamed with the frame (region 9) first is the machine's. -/
-theorem inSym_ren9 [Kraken.Labels] {E : Env} {d : MachineData} (hmem : E.mem0 = d.dmem)
+theorem inSym_ren9 [Host] {E : Env} {d : MachineData} (hmem : E.mem0 = d.dmem)
     (hz : ∀ r, E.zmms r = d.zmms.get512 r) {π ro : List Nat} (hπ : π[0]? = some 9) (j : Nat)
     (L : Loc) : (inSym j L).eval (renEnv E π ro) = laneIn d (E.base 9) j L := by
   cases L with

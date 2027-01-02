@@ -116,7 +116,7 @@ theorem flatSecsOk_lt {Instr Const : Type} {l : Sizes} : ∀ {secs : List (FlatS
 /-- **`LayoutLinked` from a checked layout**: `p`, `q` and `v` are the sections of the prefix `"in"`, of `KECCAK_HEAD`
 and of `String`'s `fmt::Write` table. Open premises: the labels are at the sections, `p` and `q` are not at the address
 `0`, and `q` and `v` have their bytes. -/
-theorem layoutLinked_of_secs [Kraken.Labels] {Instr Const : Type} {l : Sizes} {secs : List (FlatSec Instr Const)}
+theorem layoutLinked_of_secs [Host] {Instr Const : Type} {l : Sizes} {secs : List (FlatSec Instr Const)}
     {k : Nat} (h : flatSecsOk l secs k = true) {p q v : FlatSec Instr Const} (hp : p ∈ secs) (hq : q ∈ secs)
     (hv : v ∈ secs) (ep : Kraken.label! inPrefixLabel = Int64.ofNat p.vaddr)
     (eq : Kraken.label! keccakHeadLabel = Int64.ofNat q.vaddr)

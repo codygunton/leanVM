@@ -78,7 +78,7 @@ def AtDisp [Host] (k : Nat) (m : MachineData) (t ptr size : Nat) (st : MachineSt
     reg st.data .r15 = BitVec.ofNat 64 ptr ∧ reg st.data .r13 = BitVec.ofNat 64 size
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- The index, the tag `t ≥ 1` less one. -/
 theorem idx_eval {t : Nat} (h : env.load 5 0 4 = BitVec.ofNat 64 t) (h1 : 1 ≤ t)

@@ -54,7 +54,7 @@ def Rd (S rsz : Nat) (σ0 : RtState) (m0 : MachineData) (a : BitVec 64) : Prop :
   (m0.dmem.get? a).isSome ∧ ¬ σ0.own a ∧ ¬ scratchRet m0 S a ∧ ¬ InRange (reg m0 .rdi) rsz a
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The entry**: the runtime at `σ0`, a stack that holds the frame, the result's `rsz` bytes at RDI, the read-only
 regions `ro`. -/
@@ -115,7 +115,7 @@ theorem scratchRet_of_scratch {m : MachineData} {n : Nat} {a : BitVec 64} (h : s
   unfold scratchRet InRange
   omega
 
-variable [Kraken.Labels] {rt : Runtime} {S Sc fsz rsz : Nat} {σ0 σ σ2 : RtState} {ro : List Blk}
+variable [Host] {rt : Runtime} {S Sc fsz rsz : Nat} {σ0 σ σ2 : RtState} {ro : List Blk}
   {m0 d d' d2 : MachineData} {bl came : List Blk} {W : BitVec 64 → Prop}
 
 /-! ## The entry's memory -/
@@ -323,12 +323,12 @@ theorem Held.call {m1 : MachineData} (H : Held rt S rsz σ0 m0 bl σ m1) (C : Ct
 
 /-- **`malloc`'s run as an `Eff`**: its block is null or new. -/
 theorem eff_malloc {m1 : MachineData} {sz : Nat}
-    (h : Allocated rt Sc σ σ2 m1 d2 (reg d2 .rax) sz (MallocAligned sz)) (hdf : d2.df = false) :
+    (h : Allocated rt Sc σ σ2 m1 d2 (reg d2 .rax) sz (MallocAligned sz) Host.refuses) (hdf : d2.df = false) :
     Eff rt Sc σ σ2 (if reg d2 .rax = 0 then [] else [(reg d2 .rax, sz)]) m1 d2 := by
   obtain ⟨hpost, hres, hhole⟩ := h
   refine ⟨Frame.of_post hpost, hpost.1.1, hdf, hhole, ?_, fun b hb a ha ↦ ?_⟩
   · rcases hres with ⟨h0, hl⟩ | ⟨h0, -, -, hl⟩
-    · rw [ite_eq_left h0, hl]; rfl
+    · rw [ite_eq_left h0, hl.1]; rfl
     · rw [ite_eq_right h0, hl]; rfl
   · rcases hres with ⟨h0, -⟩ | ⟨h0, hh, -⟩
     · rw [ite_eq_left h0] at hb; cases hb

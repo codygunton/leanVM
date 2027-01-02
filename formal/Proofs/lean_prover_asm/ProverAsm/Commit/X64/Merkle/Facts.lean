@@ -46,11 +46,11 @@ def Pow (nl : Nat) : Prop := ∃ kk, nl = 2 ^ kk ∧ kk ≤ 62
 def Args (rw dw lw : Nat) : Prop := 1 ≤ dw ∧ dw ≤ rw ∧ rw ≤ lw
 
 /-- The GOT slots' ghosts. -/
-def GotG [Kraken.Labels] (g : Nat → BitVec 64) : Prop :=
+def GotG [Host] (g : Nat → BitVec 64) : Prop :=
   g 18 = gotAddr "malloc" ∧ g 19 = gotAddr "calloc" ∧ g 20 = gotAddr "realloc" ∧ g 21 = gotAddr "free"
 
 section
-variable [Kraken.Labels] (rt : Runtime) (F : Prop) (Srt : Nat) (σ0 : RtState) (m0 : MachineData) (nl rw dw lw : Nat)
+variable [Host] (rt : Runtime) (F : Prop) (Srt : Nat) (σ0 : RtState) (m0 : MachineData) (nl rw dw lw : Nat)
 
 /-- What every cut after the entry knows. -/
 structure Cm (σ : RtState) (g : Nat → BitVec 64) (d : MachineData) : Prop where

@@ -18,14 +18,14 @@ open NativeRustcX64 NativeRustcX64.Sym
 @[expose] public section
 
 /-- Byte `q` of the lanes `ls` in `env`. -/
-def byteV [Kraken.Labels] (env : Env) (ls : List Sym) (q : Nat) : Nat :=
+def byteV [Host] (env : Env) (ls : List Sym) (q : Nat) : Nat :=
   ((vlaneAt ls (q / 8)).eval env).toNat / 2 ^ (8 * (q % 8)) % 256
 
 end
 
 public section
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem eval_laneByte (ls : List Sym) (q : Nat) :
     (laneByte ls q).eval env = BitVec.ofNat 64 (byteV env ls q) := by
@@ -43,7 +43,7 @@ theorem eval_foldl_or (F : Nat → Sym) :
     rw [eval_foldl_or F l]
     simp only [eval_mkBin, BinOp.apply, low_W64, ext_W64]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem getLsbD_foldl_or (G : Nat → BitVec 64) (q : Nat) :
     ∀ (l : List Nat) (v : BitVec 64), (l.foldl (fun v p ↦ v ||| G p) v).getLsbD q =
       (v.getLsbD q || l.any fun p ↦ (G p).getLsbD q)
@@ -52,7 +52,7 @@ theorem getLsbD_foldl_or (G : Nat → BitVec 64) (q : Nat) :
     simp only [List.foldl_cons, List.any_cons]
     rw [getLsbD_foldl_or G q l, BitVec.getLsbD_or, Bool.or_assoc]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A bit `c < 2`, shifted left by `s`. -/
 theorem getLsbD_bit_shl {c s q : Nat} (hc : c < 2) (hs : s < 64) :
     ((BitVec.ofNat 64 c) <<< s).getLsbD q = (decide (q = s) && c.testBit 0) := by
@@ -67,7 +67,7 @@ theorem getLsbD_bit_shl {c s q : Nat} (hc : c < 2) (hs : s < 64) :
         exact .inl (Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le hc h2))
     rcases this with h1 | h1 <;> simp [h, h1]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem shiftCount_lit {p : Nat} (hp : p < 64) : shiftCount .W64 (BitVec.ofNat 64 p) = p := by
   simp only [shiftCount, shiftMask, toNat_low, BitVec.toNat_ofNat, Width.bits]
   rw [show (0x3f : Nat) = 2 ^ 6 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
@@ -105,7 +105,7 @@ theorem movmskB_getLsbD {n : Nat} (hn : n ≤ 64) (ls : List Sym) (q : Nat) :
   · rintro ⟨hq, h7⟩
     exact ⟨q, List.mem_range.mpr hq, by rw [hG q (List.mem_range.mpr hq)]; simp [h7]⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `0xff` shifted left by `s`: bits `s` to `s + 7`. -/
 theorem getLsbD_ff_shl {s i : Nat} (hi : i < 64) :
     ((BitVec.ofNat 64 255) <<< s).getLsbD i = decide (s ≤ i ∧ i < s + 8) := by
@@ -114,7 +114,7 @@ theorem getLsbD_ff_shl {s i : Nat} (hi : i < 64) :
   simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true', decide_eq_false_iff_not]
   constructor <;> intro <;> omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem testBit7_of_getLsbD {L : BitVec 64} {t : Nat} :
     (L.toNat / 2 ^ (8 * t) % 256).testBit 7 = L.getLsbD (8 * t + 7) := by
   rw [show (256 : Nat) = 2 ^ 8 from rfl, Nat.testBit_mod_two_pow, Nat.testBit_div_two_pow,

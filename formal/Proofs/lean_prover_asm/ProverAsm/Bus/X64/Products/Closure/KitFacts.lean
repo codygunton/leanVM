@@ -252,9 +252,10 @@ theorem ghostOf_mem {F : List (Nat × Fact A)} {f : Fact A} {j : Nat} (h : ghost
   exact hm
 
 section
-variable [Kraken.Labels] {R : Arith A} {F : List (Nat × Fact A)} {env : Env}
+variable [Host] {R : Arith A} {F : List (Nat × Fact A)} {env : Env}
 
-omit [DecidableEq A] [Kraken.Labels] in
+omit [DecidableEq A] [Host] in
+omit [Host] in
 theorem net_val (hF : FactsHold R F env.vars) {j : Nat} {P : A} {m i : Nat} {hi : Bool}
     (h : (j, Fact.net P m i hi) ∈ F) :
     ∃ l, netOf R P m i hi = some l ∧ env.vars j = denD (Lf.val R env.vars) l := hF _ h
@@ -395,7 +396,7 @@ omit [DecidableEq A] in
 theorem gOf_none {σ : List (Nat × Sym)} {j : Nat} (h : σ.lookup j = none) : gOf σ env j = env.vars j := by
   simp [gOf, sv, h, Sym.eval]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The checks of a list of facts, in two parts (a kernel check per part). -/
 theorem factsOk_split {σ : List (Nat × Sym)} {F' : List (Nat × Fact A)} {accSpec : Nat → Nat → Nat → List (TermD (Lf A))} (n : Nat)
     (h1 : factsOk R σ F (F'.take n) accSpec = true) (h2 : factsOk R σ F (F'.drop n) accSpec = true) :
@@ -404,7 +405,7 @@ theorem factsOk_split {σ : List (Nat × Sym)} {F' : List (Nat × Fact A)} {accS
   simp only [factsOk, List.all_append, Bool.and_eq_true] at h1 h2 ⊢
   exact ⟨h1, h2⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The checks of the facts from `a` on: the `n` from `a`, then those from `a + n` on. -/
 theorem factsOk_drop {σ : List (Nat × Sym)} {F' : List (Nat × Fact A)}
     {accSpec : Nat → Nat → Nat → List (TermD (Lf A))} (a n : Nat)

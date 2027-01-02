@@ -143,7 +143,7 @@ def c1217log10 : Row :=
 /-! ## C12.12, C12.16, C12.17 -/
 
 def gotJmp (l : Label) : Directive :=
-  .instr (.regular .W64 .W64 (.jmp (.mem ⟨some .rip, none, .sub (.label (gotLabel l)) .after_current_instruction⟩)))
+  .instr (.regular .W64 .W64 (.jmp (.mem ⟨some .rip, none, .sub (.label (gotLabel l)) .after_current_instruction, none⟩)))
 
 /-- **C12.17:destructor**, at the one tail `jmp` through the GOT slot of `__cxa_thread_atexit_impl`, in
 `std::sys::thread_local::destructors::linux_like::register` (`site`). `destructorTailReturn rt S k σ m`, `m` the state at

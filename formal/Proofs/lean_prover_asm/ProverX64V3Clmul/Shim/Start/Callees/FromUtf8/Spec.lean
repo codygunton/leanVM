@@ -70,7 +70,7 @@ theorem err_ret : run code (jumpTable code) cuts err.i err.S =
 
 /-! ## The entry -/
 
-theorem cz_eval [Kraken.Labels] {env : Env} {n : Nat} (h3 : env.vars 3 = BitVec.ofNat 64 n)
+theorem cz_eval [Host] {env : Env} {n : Nat} (h3 : env.vars 3 = BitVec.ofNat 64 n)
     (hn : n < 2 ^ 64) :
     (SBool.cmp .eq .W64 (.bin .and .W64 (.var 3) (.var 3)) (.lit 0)).eval env = decide (n = 0) := by
   simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, h3, BitVec.and_self]
@@ -93,7 +93,7 @@ theorem field_eq {d : DataMem} {a : BitVec 64} {o : Nat} {v : Nat} (h : WordAt d
   rw [← ho]
   exact h.2
 
-theorem rcx_eval [Kraken.Labels] {env : Env} {n : Nat} (h3 : env.vars 3 = BitVec.ofNat 64 n)
+theorem rcx_eval [Host] {env : Env} {n : Nat} (h3 : env.vars 3 = BitVec.ofNat 64 n)
     (hn : n < 2 ^ 64) :
     (Sym.ite (.not (.cmp .ult .W64 (.var 3) (.lit 15))) (.bin .sub .W64 (.var 3) (.lit 15))
       (.lit 0)).eval env = BitVec.ofNat 64 (n - 15) := by

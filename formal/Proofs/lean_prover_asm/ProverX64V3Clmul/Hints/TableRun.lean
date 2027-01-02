@@ -53,7 +53,7 @@ def TableView.got (V : TableView) (tb : Option GPowHdr) (h : GPowHdr) : List Reg
   | none => V.new h
   | some _ => []
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- Where `TABLE` is. -/
 def TabPlace (σ : RtState) : Prop :=
@@ -106,7 +106,7 @@ structure TabOut (C : RunCfg) (V : TableView) (n : Nat) (σ σ' : RtState) (tb :
   hole : HoleKept m m'
 
 /-- **`TABLE`'s closure under the run `C`** with `S` bytes of stack below its frame. -/
-def ClosureIn [Host] (C : RunCfg) (S : Nat) : Prop :=
+def ClosureIn (C : RunCfg) (S : Nat) : Prop :=
   0 < (addrOf tableLabel).toNat → ∀ σ slot, C.FnS AllocAbort (S + closureFrame) (Kraken.label! tableClosureLabel)
     (fun m ↦ TableClosurePre C.rt S σ slot m ∧
       (∀ q, InRange slot 8 q ∨ InRange (addrOf tableLabel) (giantOff + 8) q → C.Mine q) ∧
@@ -195,11 +195,11 @@ theorem qw_regs : ∀ r ∈ allRegs, r ≠ .rax → qw.out.reg r = some (.reg r)
 theorem qw_ro : exec wordLoad { tabS with roRegions := [0] } = some ({ qw.out with roRegions := [0] }, qw.exit) ∧
     qw.out.roRegions = [] := by decide +kernel
 
-theorem TabRead.congr [Kraken.Labels] {V : TableView} {rt : Runtime} {σ σ' : RtState} {tb tb' : Option GPowHdr} {d d' d'' : DataMem}
+theorem TabRead.congr [Host] {V : TableView} {rt : Runtime} {σ σ' : RtState} {tb tb' : Option GPowHdr} {d d' d'' : DataMem}
     (h : TabRead V rt σ σ' tb tb' d d') (hd : d'' = d') : TabRead V rt σ σ' tb tb' d d'' := hd ▸ h
 
 /-- **The read of the word as a run's effect**: the table published in the blocks of `tb'`. -/
-theorem TabRead.frame [Kraken.Labels] {V : TableView} {rt : Runtime} {n : Nat} {σ σ' : RtState} {tb tb' : Option GPowHdr} {m m' : MachineData}
+theorem TabRead.frame [Host] {V : TableView} {rt : Runtime} {n : Nat} {σ σ' : RtState} {tb tb' : Option GPowHdr} {m m' : MachineData}
     (h : TabRead V rt σ σ' tb tb' m.dmem m'.dmem) (hrt : RtPre rt n σ m) :
     Frame rt σ σ' (fun _ ↦ False) (TableMem tb') m m' := by
   rcases h with ⟨rfl, rfl, hd⟩ | ⟨rfl, h, rfl, H⟩
@@ -208,7 +208,7 @@ theorem TabRead.frame [Kraken.Labels] {V : TableView} {rt : Runtime} {n : Nat} {
       fun p h ↦ .inl (H.own p h), H.rt.2.2, H.threads⟩
 
 /-- The read of the word changes no byte that was the run's or that is neither `TABLE`'s nor a block's. -/
-theorem TabRead.get_eq [Kraken.Labels] {V : TableView} {rt : Runtime} {σ σ' : RtState} {tb tb' : Option GPowHdr} {d d' : DataMem}
+theorem TabRead.get_eq [Host] {V : TableView} {rt : Runtime} {σ σ' : RtState} {tb tb' : Option GPowHdr} {d d' : DataMem}
     (h : TabRead V rt σ σ' tb tb' d d') {q : BitVec 64} (hT : ¬ InRange (addrOf tableLabel) tableBytes q) (ho : ¬ σ.own q)
     (hm : (d.get? q).isSome) : d'.get? q = d.get? q := by
   rcases h with ⟨-, -, hd⟩ | ⟨-, h, -, H⟩
@@ -217,7 +217,7 @@ theorem TabRead.get_eq [Kraken.Labels] {V : TableView} {rt : Runtime} {σ σ' : 
     cases hg
     exact (H.fresh q hq).elim ho (not_isNone_of_isSome hm)
 
-theorem TabRead.kept [Kraken.Labels] {V : TableView} {rt : Runtime} {σ σ' : RtState} {tb tb' : Option GPowHdr} {d d' : DataMem}
+theorem TabRead.kept [Host] {V : TableView} {rt : Runtime} {σ σ' : RtState} {tb tb' : Option GPowHdr} {d d' : DataMem}
     (h : TabRead V rt σ σ' tb tb' d d') : Kept d d' := by
   rcases h with ⟨-, -, hd⟩ | ⟨-, h, -, H⟩
   · rw [hd]; exact fun _ h ↦ h

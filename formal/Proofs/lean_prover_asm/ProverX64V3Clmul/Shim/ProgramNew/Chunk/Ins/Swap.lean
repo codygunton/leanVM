@@ -64,7 +64,7 @@ theorem vecBlock_one (size cap ptr : Nat) : AtMostOne (vecBlock size cap ptr) :=
   · exact .inr ⟨_, rfl⟩
 
 /-- `RtInAt` in a state of the same data memory and direction flag. -/
-theorem RtInAt.congr [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 : MachineData}
+theorem RtInAt.congr [Host] {rt : Runtime} {σ0 : RtState} {m0 : MachineData}
     {nb : List HeapBlock} {σ : RtState} {d d' : MachineData} (h : RtInAt Tb rt σ0 m0 nb σ d)
     (hdm : d'.dmem = d.dmem) (hdf : d'.df = d.df) : RtInAt Tb rt σ0 m0 nb σ d' := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := h

@@ -83,7 +83,7 @@ theorem qOf_uzero (j : Nat) : qOf uzero j = 0 := by
 
 /-! ## The steps and the tasks -/
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The chunk, `min(STEP_CHUNK, n)` (`1241`–`1243`). -/
 def chunkM (c : Call) : Nat := min 512 (nM c)
@@ -99,10 +99,10 @@ def stepV (c : Call) (t : Nat) : F192Unreduced :=
 def taskV (c : Call) (i : Nat) : F192Unreduced :=
   fold uxor uzero ((List.range' (i * chunkM c) (chunkM c)).map (stepV c))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem valueSteps_eq (c : Call) : valueSteps c = tasksM c * chunkM c := rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A fold over `k` blocks of `w`: the fold of the blocks' folds. -/
 theorem fold_blocks {β : Type} {op : β → β → β} {e : β} (h : CommOp op e) (f : Nat → β)
     (w : Nat) : ∀ k, fold op e ((List.range (k * w)).map f) =
@@ -116,7 +116,7 @@ theorem fold_blocks {β : Type} {op : β → β → β} {e : β} (h : CommOp op 
     congr 2
     rw [List.range'_eq_map_range, List.map_map]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The seam's accumulator is the tasks' values XORed.** -/
 theorem accM_eq (c : Call) :
     accM c = fold uxor uzero ((List.range (tasksM c)).map (taskV c)) := by

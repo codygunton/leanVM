@@ -64,7 +64,7 @@ def anyH : SegHdrs → Prop := fun _ ↦ True
 
 namespace RC
 
-variable [Kraken.Labels] (r : RC)
+variable [Host] (r : RC)
 
 /-! ## The model's stages -/
 
@@ -192,7 +192,7 @@ def qX (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   r.Seg r.sOut anyH d ∧ LanesAt g 50 51 52 (arithVal r.isXor r.va r.vb) ∧
     g 64 = BitVec.ofNat 64 (segCnt r.s r.aa) ∧ g 65 = BitVec.ofNat 64 (segCnt r.s2 r.ab)
 
-omit [Kraken.Labels] in
+omit [Host] in
 variable {r} in
 /-- `a`'s lanes and count kept. -/
 theorem laK_keep {g g' : Nat → BitVec 64}
@@ -201,7 +201,7 @@ theorem laK_keep {g g' : Nat → BitVec 64}
   rw [hk.1, hk.2.1, hk.2.2.1, hk.2.2.2]
   exact h
 
-omit [Kraken.Labels] in
+omit [Host] in
 variable {r} in
 /-- `b`'s lanes and count kept. -/
 theorem lbK_keep {g g' : Nat → BitVec 64}
@@ -213,7 +213,7 @@ theorem lbK_keep {g g' : Nat → BitVec 64}
 /-! ## The goal -/
 
 /-- `ReadsSpec`'s end: `put`'s entry under `PutPre`, or a stop entry. -/
-def Goal [Host] (ρ : RunCfg) (k : Nat) (st : MachineState) : Prop :=
+def Goal (ρ : RunCfg) (k : Nat) (st : MachineState) : Prop :=
   (st.pc = Host.addrOf (k + 9167) ∧ PutPre r.c r.isXor r.ac (cnts2 r.s r.aa r.ab)
     (readsOut r.s r.aa r.ab).2.2
     (arithVal r.isXor (readsOut r.s r.aa r.ab).1 (readsOut r.s r.aa r.ab).2.1) st.data) ∨ ρ.Stp st

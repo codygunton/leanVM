@@ -48,7 +48,7 @@ theorem inRange_below {ctrl q : BitVec 64} {A B n L : Nat}
   exact inRange_of_add h (by omega) hL
 
 /-- **The output's fixups read only its slot and its blocks.** -/
-theorem heapParts_reads [Kraken.Labels] {d : DataMem} {o : BitVec 64} {g : Segment}
+theorem heapParts_reads [Host] {d : DataMem} {o : BitVec 64} {g : Segment}
     {ks : Array KeccakState} {hs hc : VecHdr} {x : SegTables} {h : SegHdrs} {rs : Nat → RowTable}
     {lb : List Region} (hseg : SegAt d (o + 288#64) x g)
     (hP : HeapParts loopKit d o (o + 288#64) (o + 560#64) g ks x h rs lb)

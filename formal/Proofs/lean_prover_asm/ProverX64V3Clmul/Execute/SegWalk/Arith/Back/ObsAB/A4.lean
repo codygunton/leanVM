@@ -27,7 +27,7 @@ variable [Host] {ρ : RunCfg} {k : Nat} {r : PC} {g : Nat → BitVec 64} {st : M
 
 omit [Host] in
 /-- A ghost's `u32` truncation's low byte. -/
-theorem trunc_low8 [Kraken.Labels] {env : Env} (j : Nat) :
+theorem trunc_low8 [Host] {env : Env} (j : Nat) :
     ((Sym.un .trunc .W32 (.var j)).eval env).toNat % 256 = (env.vars j).toNat % 256 := by
   simp only [Sym.eval, UnOp.apply, ext, low, Width.bits, BitVec.toNat_setWidth]
   omega

@@ -30,7 +30,7 @@ theorem replay_links_le {sk : Nat → Bool} {m m' : Mem GPow} {e : Event} (h : r
   have h2 : (if e.isLink then 1 else 0) ≤ 1 := by split <;> decide
   omega
 
-variable [Kraken.Labels] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n : Nat}
+variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n : Nat}
 
 /-- **The links' lists fit** after the first `j` merges. -/
 theorem linksFit_of_by {s' w : WalkState GPow} {gs : List SegOut} {j segs : Nat} (hl : LinksBy s) (hs : CountsBy s)

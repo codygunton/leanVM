@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.DrainCause
 public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.SegJobOk
 public import ProverX64V3Clmul.Execute.SegRun.Top.Site
 public import ProverX64V3Clmul.Pool.SegRun.Once
@@ -34,6 +35,29 @@ open ProverX64V3Clmul.Execute.SegRun.Worker (SegJob Callees seg_claims_at seg_us
 open ProverX64V3Clmul.Execute.WalkMem (pageBytes)
 open ProverX64V3Clmul.Pool.SegRun (cellJob cell_runs seg_dispatch_in seg_pass segCodeCold CellOut SegOut segVt segTrampoline)
 open ProverX64V3Clmul.Pool.FinishCall (SiteG)
+
+public section
+
+/-- The worker's precondition does not name the cause of a refused request. -/
+theorem _root_.ProverX64V3Clmul.Execute.SegRun.WorkerPre.because [Host] {T : Type} {K : SegRun.WalkKit T} {rt S σ plan s p bs E hc hd ha hp hs hcv es pcs pg n m}
+    (h : SegRun.WorkerPre K rt S σ plan s p bs E hc hd ha hp hs hcv es pcs pg n m) (short : Prop) : @SegRun.WorkerPre (Host.because short) T K rt S σ plan s p bs E hc hd ha hp hs hcv es pcs pg n m := by
+  because_of h at short
+
+/-- Nor do the facts of a job's claims. -/
+theorem _root_.ProverX64V3Clmul.Execute.SegRun.Worker.SegJob.ClaimAt.because [H : Host] {j : SegJob GPow} {e : DataMem} {rt : Runtime} {lo hi : Nat} {σ : RtState} {m : MachineData}
+    (h : j.ClaimAt e rt lo hi σ m) (short : Prop) : letI : Host := Host.because short; j.ClaimAt e rt lo hi σ m := by
+  because_of h at short
+
+theorem _root_.ProverX64V3Clmul.Execute.SegRun.Worker.SegJob.Ok.because [H : Host] {j : SegJob GPow} {e : DataMem} {J : BitVec 64 → Prop} (h : j.Ok e J) (short : Prop) :
+    letI : Host := Host.because short; j.Ok e J := by
+  have a : letI : Host := Host.because short; ∀ rt σ m lo hi, lo < hi → hi ≤ j.segs → j.ClaimAt e rt lo hi σ m → (j.call rt σ m).Entry := fun rt σ m lo hi h1 h2 h3 ↦
+    SegRun.WorkerPre.because (h.pre rt σ m lo hi h1 h2 (@SegJob.ClaimAt.because (Host.because short) _ _ _ _ _ _ _ h3 H.refuses)) short
+  because_of h at short
+
+theorem _root_.ProverX64V3Clmul.Execute.SegRun.Worker.SegJob.Narrow.because [Host] {j : SegJob GPow} {e : DataMem} (h : j.Narrow e) (short : Prop) : letI : Host := Host.because short; j.Narrow e := by
+  because_of h at short
+
+end
 
 @[expose] public section
 
@@ -127,37 +151,34 @@ theorem launch_jobPre (L : LIn c s t yp p n es' bl own σ tb ob pg r st) (hH : L
       · exact L.segRo_notTable h (.inl hw)
     tasks := by
       have h := (L.sofar.apart.2.2 _ (L.sofar.live_of_lv (List.mem_append_right bl L.keep.keep.out))).2.2.2.1
-      have h : 584 * segmentCount n c.threads < 2 ^ 61 := h
+      have h : 584 * segmentCount n c.threads < 2 ^ 56 := h
       show segmentCount n c.threads < 2 ^ 55
       omega
     ed := show (448 : Nat) < 2448 by decide }
 
 /-- **The stops of a claim of the segments' dispatch**: an allocation failure, or the entry at which the dispatcher raises a claim's panic again. -/
-@[expose] def JoinStop [Kraken.Labels] (st : MachineState) : Prop := AtAllocFailure st ∨ st.pc = Kraken.label! resumeUnwindLabel
+@[expose] def JoinStop (st : MachineState) : Prop := AtAllocFailure st ∨ st.pc = Kraken.label! resumeUnwindLabel
 
-omit [Host] in
-theorem joinStop_ok [Kraken.Labels] : StopsOk JoinStop :=
+theorem joinStop_ok : StopsOk JoinStop :=
   ⟨fun _ h ↦ h.elim ProverX64V3Clmul.Shim.atStop_of_atAllocFailure fun h ↦ ⟨resumeUnwindLabel, by decide +kernel, h⟩, .inr fun _ h ↦ .inr h⟩
-
-/-- **The callees' contracts under each claim's run of the job** `j`, whose bytes are as in `d`: the claims' walks take them (`seg_claims`). -/
-@[expose] def JobCallees (rt : Runtime) (j : SegJob GPow) (d : DataMem) : Prop :=
-  ∀ tb cl m, ClaimTable (j.F d) j.Sd (j.Rd0 d) (j.W cl) j.Pages m m.dmem → (∀ q, InWords (j.F d) q → ¬ GBase j.Sd (j.Rd0 d) (j.W cl) (tableCellZ j.Pages).B m q) →
-    Callees (onceCfg (tableCellZ j.Pages) (j.F d) rt j.Sd tb (j.Rd0 d) (j.W cl) m) j.K (ghostRt rt j.Sd tb (j.Rd0 d) (j.W cl) (tableCellZ j.Pages).B m) j.S
 
 /-- **`JobCallees` for a claim's run with the stops `Stp`.** -/
 @[expose] def JobCalleesAt (Stp : MachineState → Prop) (rt : Runtime) (j : SegJob GPow) (d : DataMem) : Prop :=
   ∀ tb cl m, ClaimTable (j.F d) j.Sd (j.Rd0 d) (j.W cl) j.Pages m m.dmem → (∀ q, InWords (j.F d) q → ¬ GBase j.Sd (j.Rd0 d) (j.W cl) (tableCellZ j.Pages).B m q) →
     Callees ({ onceCfg (tableCellZ j.Pages) (j.F d) rt j.Sd tb (j.Rd0 d) (j.W cl) m with Stp := Stp } : RunCfg) j.K (ghostRt rt j.Sd tb (j.Rd0 d) (j.W cl) (tableCellZ j.Pages).B m) j.S
 
+/-- **The callees' contracts under each claim's run of the job** `j`, whose bytes are as in `d`: the claims' walks take them (`seg_claims`). -/
+@[expose] def JobCallees (rt : Runtime) (j : SegJob GPow) (d : DataMem) : Prop := ∀ short : Prop, @JobCalleesAt (Host.because short) AtAllocFailure rt j d
+
 /-- **`launch_runs` for each stop set `Stp`** of the claims' runs, `J` their stops as the pool sees them: `Stp` has every allocation failure, or the failed allocations and the claims
-need no more (`hN`). -/
-theorem launch_runs_at {Stp J : MachineState → Prop} (hP : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → Stp st)
-    (hN : (∀ st, AtAllocFailure st → Stp st) ∨ (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs).Narrow st.data.dmem)
+need no more (`hN`). `ends` names `Stp` for each cause of a refused request. -/
+theorem launch_runs_at {Stp J : MachineState → Prop} {ends : Prop → MachineState → Prop} (hC : CauseStops ends Stp) (hP : ∀ short st, allocN (Host.because short) st → ends short st)
+    (hN : (∀ short st, AtAllocFailure st → ends short st) ∨ (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs).Narrow st.data.dmem)
     (hst : ∀ s st : MachineState, st.pc = s.pc → st.data.regs = s.data.regs → Stp s → J st) {ks : Nat} (hps : Placed ExecuteRunClosure0.code ks) (L : LIn c s t yp p n es' bl own σ tb ob pg r st)
     (hH : LHdrs c yp p n ob pg bl own st.data.dmem hc hd ha hpv hs hcv ent pcs) (hR : RoomIn yp p) (A : PoolSite c P σ l tb (bl ++ own) st.data.dmem)
     (hSd : P.Sd = S + workerFrame) (hbud : c.rt.budget ≤ S) (hdr : DrainSpecMachine c.rt P.Sd P.cell P.off)
     (hro : ∀ q, Top.RoByte c q → QuietRo (site c P σ l st.data.dmem) q) (hal : (addrOf tableLabel).toNat % 8 = 0)
-    (hcal : JobCalleesAt Stp c.rt (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) st.data.dmem) {e : DataMem} (hs' : SameOutside st.data.dmem e (InRange (site c P σ l st.data.dmem).it 1)) :
+    (hcal : ∀ short, @JobCalleesAt (Host.because short) (ends short) c.rt (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) st.data.dmem) {e : DataMem} (hs' : SameOutside st.data.dmem e (InRange (site c P σ l st.data.dmem).it 1)) :
     (site c P σ l st.data.dmem).JobRunsIn c.rt (segPassJob (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) st.data.dmem tb) 16 e
       (CellOut (site c P σ l st.data.dmem) (segmentCount n c.threads) (tableCellZ (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs).Pages) (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs).Ran) J := by
   have hj := launch_jobPre (S := S) L hH A hro
@@ -168,10 +189,16 @@ theorem launch_runs_at {Stp J : MachineState → Prop} (hP : ∀ st, ProverX64V3
     omega
   have hhu : HoleUnmapped st.data.dmem := fun q hq ↦ L.sofar.hole q hq (L.layout.hole q hq)
   have hT : DlogTableAt σ st.data.dmem tb := L.launch.env.1.table.1
-  obtain ⟨N, hN⟩ := seg_claims_at (rt := c.rt) (T' := c.threads) (tbs := P.tbs) (cell := P.cell) (stop := J)
-    (job := (site c P σ l st.data.dmem).jobOf (segPassJob (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) st.data.dmem tb)) hps hk hbud hP hN hst hcal rfl rfl rfl
-  refine fun {o m slot priv out J₀ I} ↦ cell_runs (ids := False) (N := N) hdr A.ctx hj hn0 (SegRun.Launch.threads_two_of_launch L.launch.pass.choose_spec.1) hhu
-    L.launch.env.1.consts.1.2.1.2.1.2.1 (fun h ↦ h.elim) fun m Pb _ _ ↦ ?_
+  -- the claims' stops as the pool sees them, for each cause
+  let own' : Prop → MachineState → Prop := fun short u ↦ ∃ s : MachineState, u.pc = s.pc ∧ u.data.regs = s.data.regs ∧ ends short s
+  have hO : CauseStops own' J := ⟨fun short h u ⟨s, h1, h2, h3⟩ ↦ hst s u h1 h2 (hC.here short h s h3), fun short u ⟨s, h1, h2, h3⟩ ↦ (hC.ends short s h3).imp (hst s u h1 h2)
+    fun ⟨⟨l, hl, e⟩, h⟩ ↦ ⟨⟨l, hl, h1.trans e⟩, h.of_eq h1 (congrArg (·.get64 .rdi) h2)⟩⟩
+  have hG := fun short : Prop ↦ @seg_claims_at GPow _ _ (Host.because short)
+  have hN := fun short : Prop ↦ hG short (rt := c.rt) (T' := c.threads) (tbs := P.tbs) (cell := P.cell) (stop := fun u ↦ own' short u ∨ J u)
+    (job := (site c P σ l st.data.dmem).jobOf (segPassJob (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) st.data.dmem tb)) hps (hk.because short) hbud (hP short)
+    (hN.imp (· short) (·.because short)) (fun s u h1 h2 h3 ↦ .inl ⟨s, h1, h2, h3⟩) (hcal short) rfl rfl rfl
+  refine fun {o m slot priv out J₀ I} ↦ cell_runs (ids := False) hdr A.ctx hj hn0 (SegRun.Launch.threads_two_of_launch L.launch.pass.choose_spec.1) hhu
+    L.launch.env.1.consts.1.2.1.2.1.2.1 (fun h ↦ h.elim) hO fun m Pb _ _ ↦ ?_
   -- the job's bytes are as at the launch
   have hsame : ∀ q, jobBytes (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) st.data.dmem tb q → m.dmem.get? q = st.data.dmem.get? q := fun q hq ↦ by
     rcases launch_quiet L hH A hro hq with ⟨i, h1, h2, rfl⟩ | h
@@ -181,8 +208,11 @@ theorem launch_runs_at {Stp J : MachineState → Prop} (hP : ∀ st, ProverX64V3
   have hrt := Pb.near.rtAt A.ctx
   have hF : (site c P σ l st.data.dmem).Sd = (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs).Sd := hSd
   refine ⟨?_, ?_⟩
-  · rw [hF]
-    exact (hN m.dmem fun q hq ↦ hsame q (hq.elim .inl fun h ↦ .inr (.inl h))).congr hw
+  · intro short
+    rw [hF]
+    obtain ⟨N, hN⟩ := hN short
+    have g := @ClaimRunOnce.congr (Host.because short)
+    exact ⟨N, g hw (hN m.dmem fun q hq ↦ hsame q (hq.elim .inl fun h ↦ .inr (.inl h)))⟩
   · refine (seg_use hk (hT.of_agree fun q hq ↦ Pb.near.still (A.table q hq).1) hal (fun h e q hq ↦ ?_) hrt.2.2 hrt.2.1).congr hw
     have hm : TableMem tb q := .inr ⟨h, e, hq⟩
     exact ⟨.inr (.inr (.inr hm)), fun h ↦ launchJob_notTable L hH h hm⟩
@@ -195,7 +225,7 @@ theorem launch_runs {ks : Nat} (hps : Placed ExecuteRunClosure0.code ks) (L : LI
     (hcal : JobCallees c.rt (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) st.data.dmem) {e : DataMem} (hs' : SameOutside st.data.dmem e (InRange (site c P σ l st.data.dmem).it 1)) :
     (site c P σ l st.data.dmem).JobRunsIn c.rt (segPassJob (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) st.data.dmem tb) 16 e
       (CellOut (site c P σ l st.data.dmem) (segmentCount n c.threads) (tableCellZ (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs).Pages) (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs).Ran) JoinStop :=
-  launch_runs_at (fun _ h ↦ h.1) (.inl fun _ h ↦ h) (fun _ _ hpc _ ⟨l, hl, e⟩ ↦ .inl ⟨l, hl, hpc.trans e⟩) hps L hH hR A hSd hbud hdr hro hal hcal hs'
+  launch_runs_at .plain (fun _ _ h ↦ h.1) (.inl fun _ _ h ↦ h) (fun _ _ hpc _ ⟨l, hl, e⟩ ↦ .inl ⟨l, hl, hpc.trans e⟩) hps L hH hR A hSd hbud hdr hro hal hcal hs'
 
 /-- **The segments' job `j` runs**, with the claims' stops in `J`, at each memory that differs from the launch's, `d`, in `IN_TASK` only. -/
 @[expose] def LaunchRuns (J : MachineState → Prop) (c : Ctx) (P : PoolPlace) (σ : RtState) (l : Nat → BitVec 64 × Nat) (j : SegJob GPow) (tb : Option GPowHdr) (d : DataMem) : Prop :=

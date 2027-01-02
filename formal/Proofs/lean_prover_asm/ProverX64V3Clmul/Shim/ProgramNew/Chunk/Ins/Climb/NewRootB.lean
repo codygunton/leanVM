@@ -51,16 +51,16 @@ theorem nm_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w : Nat} {g : Nat → BitV
     {st : MachineState} (hA : r.At S NM (PNM rt r cj w) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ PnStop st' ∨ r.In S NB (PNB rt r cj w) st') st := by
   refine At2.walk hr.1 hA (cuts := ccuts) (jt := jt) wNM ⟨trivial, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- `malloc` failed: `handle_alloc_error(8, 464)`
     exact (ProverAsm.Runtime.X64.StopSite.stop_call_alloc hr.1 wNS rfl hpc
-      (ProverAsm.Runtime.X64.StopSite.leaf_site hA (b := g 17) (n := fsz + 8) rfl (by decide) hm rsp_NS)).mono fun _ h => .inl (.of_alloc h)
+      (ProverAsm.Runtime.X64.StopSite.leaf_site hA (b := g 17) (n := fsz + 8) rfl (by decide) hm rsp_NS) (hA.p.2 (by have := hc.1; simpa [SBool.eval, Sym.eval, Chunk.eq64, Chunk.and64] using this))).mono fun _ h => .inl (.of_alloc h)
   · -- the block
     have hc1 : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (g 96) (g 96)) (BitVec.ofNat 64 0) =
         false := hc.1
     rw [Chunk.and64, Chunk.eq64] at hc1
     have h96 : g 96 ≠ 0 := fun h => by rw [h] at hc1; exact absurd hc1 (by decide)
-    have hP := hA.p h96
+    have hP := hA.p.1 h96
     obtain ⟨ns, nL, nR, nT, v, hB, hl, he, hat, hT, hTa, hTv, hTh, hL, hLa, hLh, h9070, hR, hRa, hRh,
       hRp, h9569, hmid⟩ := hP
     have hrt := hB.1.2.2.2.2.2.2.2.2.2.2.2
@@ -82,7 +82,7 @@ theorem nm_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w : Nat} {g : Nat → BitV
       (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) cov_NMB
         (by rwa [List.append_nil] at h))) .inr)
-      ⟨h96, pnrx_leaf hr hS hA rfl hm (.inr rfl) ww_NM (hA.p h96)⟩⟩)
+      ⟨h96, pnrx_leaf hr hS hA rfl hm (.inr rfl) ww_NM (hA.p.1 h96)⟩⟩)
     refine fresh_in hr.2 hS hA (by decide +kernel) (B := NB) (p := 13) (by omega) rfl (by decide)
       (fun j hj => by interval_cases j <;> rfl) hrt hxN (o := 0) (n := 464) (by simp) (by decide)
       (by show some (g 96, 464) = some (g 96 + BitVec.ofNat 64 0, 464); rw [BitVec.add_zero])

@@ -79,7 +79,7 @@ theorem inRange_at {a q : BitVec 64} {o n : Nat} (hnw : NoWrap a 640) (ho : o < 
 
 /-- **A leaf's bytes in a slot region** (region `r` at the slot `j` of the node at `a`): at the offsets in the
 slot of the ranges `lo` to `hi` or `lo'` to `hi'` the writes keep to. -/
-theorem slot_lim [Kraken.Labels] {env : Env} {a s : BitVec 64} {j r : Nat} (hnw : NoWrap a 640) (hj : j ≤ 6)
+theorem slot_lim [Host] {env : Env} {a s : BitVec 64} {j r : Nat} (hnw : NoWrap a 640) (hj : j ≤ 6)
     (hs : s = off a (8 + 24 * j)) (hb : env.regions[r]? = some (s, 288)) {lo hi lo' hi' : Nat} (hh : hi ≤ 288)
     (hh' : hi' ≤ 288) {lim : List (Nat × Nat × Nat)}
     (hl : ∀ qq ∈ lim, qq.1 = r ∧ ((lo ≤ qq.2.1 ∧ qq.2.2 ≤ hi) ∨ (lo' ≤ qq.2.1 ∧ qq.2.2 ≤ hi'))) {q : BitVec 64}
@@ -201,7 +201,7 @@ end
 
 /-- **The key going up's header written** at slot `j` of the node at `a` (region `r` at the slot): the ghosts 104
 to 106, its buffer's words. -/
-theorem key_wrote [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m) {r n : Nat}
+theorem key_wrote [Host] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m) {r n : Nat}
     {s a : BitVec 64} {j : Nat} (hb : env.regions[r]? = some (s, n)) (hn : 24 ≤ n) (hs : s = off a (8 + 24 * j))
     {kup : KV} (hK : UpKey kup env.vars) (hkb : KeyBuf m.dmem kup)
     (w0 : ∀ t < 8, findWrite r (0 + t) Sy.mem = some (.var 104, t))
@@ -226,7 +226,7 @@ theorem key_wrote [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (h
 
 /-- **The key going up's value written** at slot `j` of the node at `a` (region `r` at the slot): the ghosts 107
 to 109. -/
-theorem val_wrote [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m) {r n : Nat}
+theorem val_wrote [Host] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m) {r n : Nat}
     {s a : BitVec 64} {j : Nat} (hb : env.regions[r]? = some (s, n)) (hn : 288 ≤ n) (hs : s = off a (8 + 24 * j))
     (hnw : NoWrap a 640) (hj : j ≤ 6) {kup : KV} (hK : UpKey kup env.vars)
     (w264 : ∀ t < 8, findWrite r (264 + t) Sy.mem = some (.var 107, t))

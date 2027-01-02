@@ -3,6 +3,9 @@ module
 public import ProverAsm.Bus.X64.LayoutOf.Tail.SegE4
 public import ProverAsm.Bus.X64.LayoutOf.Tail.SegH.Kit
 import ProverAsm.Heavy
+public meta import ProverAsm.Bus.X64.LayoutOf.Tail.CutsE
+public meta import ProverAsm.Bus.X64.LayoutOf.Tail.SegE1
+public meta import ProverAsm.Bus.X64.LayoutOf.Tail.Steps
 
 /-!
 # `layout_of`, directives 715 to 741: the copies at the end of the sizes
@@ -100,11 +103,11 @@ theorem HdE.next (hP : Keeps 42 bl P) (h : HdE rows lb lm P hT q cT p c j g d0) 
 variable [Host] {Stp : MachineState → Prop} {rt : Runtime} {S Sc k : Nat} {σ0 : RtState} {m0 : MachineData}
   {st : MachineState}
 
-theorem rs715 : ∀ j < 6, rsOk 912 8 (o715 j) = true ∧ limF.all (limOk 912 8 [1] (o715 j)) = true := by decide +kernel
+theorem rs715 : ∀ j < 6, rsOk 912 8 (o715 j) = true ∧ limF.all (limOk 912 8 [1] (o715 j)) = true := by heavy_decide
 theorem cpR_find : ∀ j < 6, ∀ i < wdT j, (cpR j).find? (fun q ↦ q.2.2 == 200 + i) = some (8, 8 * i, 200 + i) := by
-  decide +kernel
-theorem keepK : ∀ j < 6, ∀ i ∈ gsE ++ [123, 127, 130], keepG [] [] (cpR j) i = true := by decide +kernel
-theorem newK : ∀ j < 6, newG [] [] (cpR j) = true := by decide +kernel
+  heavy_decide
+theorem keepK : ∀ j < 6, ∀ i ∈ gsE ++ [123, 127, 130], keepG [] [] (cpR j) i = true := by heavy_decide
+theorem newK : ∀ j < 6, newG [] [] (cpR j) = true := by heavy_decide
 
 /-- **The copy.** -/
 theorem step715 (e : TailEnv Stp rt S Sc σ0 m0 k) (hcp : MemcpySpec rt Sc) (hP : Keeps 42 bl P) (hj : j < 6)

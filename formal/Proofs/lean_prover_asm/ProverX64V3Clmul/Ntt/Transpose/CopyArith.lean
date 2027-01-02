@@ -61,7 +61,7 @@ theorem firstOf_align {D B : Nat} (h : firstOf D B < B) : (D + firstOf D B) % 64
   unfold firstOf gapOf at *; omega
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The output's next 64-byte boundary, as `memcpy`'s first count computes it. -/
 @[expose] def gapS : Sym :=

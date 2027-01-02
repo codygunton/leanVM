@@ -82,7 +82,7 @@ theorem pairwise_map_range {α : Type} {R : α → α → Prop} {f : Nat → α}
     exact h i n hi (by omega)
 
 variable [Host] {k : Nat} {rt : Runtime} {F : Prop} {S Srt lanes : Nat} {σ0 : RtState} {m0 : MachineData}
-  {nl rw dw lw : Nat}
+  {nl rw dw lw : Nat} [hFr : Fact (F → Host.refuses)]
 
 /-- The callees' stack below the frame is in `new`'s scratch stack. -/
 theorem out_scratch (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ S) {a : BitVec 64}
@@ -353,7 +353,7 @@ theorem stepC1 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS 
         simpa [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply] using this
       exact h
     exact (fail_leaf_of hp wS195 wS_rdi.2.2 hA h0 (by decide) hm (by decide +kernel) (c := 8)
-      (by decide +kernel) (by decide) hpc).mono fun _ h => .inr ⟨h.atStop, .inl ⟨hcal0.1.1 h43', h⟩⟩
+      (by decide +kernel) (by decide) (hFr.out (hcal0.1.1 h43')) hpc).mono fun _ h => .inr ⟨h.atStop, .inl ⟨hcal0.1.1 h43', h⟩⟩
 
 end
 

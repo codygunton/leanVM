@@ -28,7 +28,7 @@ set_option Elab.async false
 abbrev bufA (x : Ctx) : BitVec 64 := x.fr + 16392#64
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The task's ghosts after the padding's copy: the height (`32`), the block's rows (`33`), `32 t`
 (`34`). -/

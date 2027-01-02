@@ -19,7 +19,7 @@ open NativeRustcX64
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S n : Nat} {r r' : RtState} {H : BitVec 64 → Prop} {m m' : MachineData}
+variable [Host] {rt : Runtime} {S n : Nat} {r r' : RtState} {H : BitVec 64 → Prop} {m m' : MachineData}
   {p : BitVec 64} {Sh : Shared}
 
 /-- The runtime `sharedRt` with an empty `K` and each byte in `P`. -/
@@ -39,13 +39,13 @@ theorem plain_post (hs : Sh.At r m.dmem H) (h : RtPostRel rt S r r' (fun _ ↦ F
     (fun _ ↦ .inl) fun _ hq ↦ .inr (.inr (.inl (heldMem_sub hnew hq)))
 
 /-- **An allocation**, seen at `plainRt`. -/
-theorem Allocated.plain {align : BitVec 64 → Prop} (h : Allocated rt S r r' m m' p n align) (hr : RtPre rt S r m)
+theorem Allocated.plain {align : BitVec 64 → Prop} (h : Allocated rt S r r' m m' p n align Host.refuses) (hr : RtPre rt S r m)
     (hs : Sh.At r m.dmem H) (hst : ∀ q, HeldMem r H q → ¬ scratchRet m S q) :
-    Allocated (plainRt rt Sh) S (plainView r H) (plainView r' H) m m' p n align := by
+    Allocated (plainRt rt Sh) S (plainView r H) (plainView r' H) m m' p n align Host.refuses := by
   obtain ⟨h1, h2, h3⟩ := h
   rcases h2 with ⟨e, hl⟩ | ⟨a, ⟨hm, hnw, hb⟩, b, hl⟩
-  · exact ⟨plain_post hs h1 hst (fun b hb _ ↦ hl ▸ hb) fun b hb ↦ .inl (hl ▸ hb),
-      .inl ⟨e, by simp only [view, hl]⟩, h3⟩
+  · exact ⟨plain_post hs h1 hst (fun b hb _ ↦ hl.1 ▸ hb) fun b hb ↦ .inl (hl.1 ▸ hb),
+      .inl ⟨e, by simp only [view, hl.1], hl.2⟩, h3⟩
   -- a byte that the allocator had is not held
   have hoff : ∀ i < n, ¬ HeldMem r H (p + BitVec.ofNat 64 i) := fun i hi hx ↦ by
     obtain ⟨o1, o2, -⟩ := heldMem_off hs hr.2.2.1 hr.2.2.2.2.1.2.1 hx

@@ -60,7 +60,7 @@ def Call.tcap (c : Call) : TCapture where
 theorem Call.tcap_tiles (c : Call) : c.tcap.tiles = c.tpTasks := rfl
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- A range of the frame does not wrap around. -/
 theorem Pre.fr_noWrap {c : Call} (h : Pre c) {o n : Nat} (hn : o + n ≤ 624) : NoWrap (c.fr o) n := by

@@ -426,7 +426,7 @@ theorem to_start {PR : ProgramRepr} (he : EntryHyp b x R)
     by rw [show started.bounds = [alignFactAt 0 344 16] from rfl]; exact align344 he' rfl (hfx' _),
     fun a h ↦ .inl (covered_all (ex := exOf [] resS) (gC_gok _ _ _ _ _) (by heavy_decide)
       (h.elim id False.elim)),
-    hdf2, hzero 16 (.inl rfl) hout2.1, hzero 24 (.inr rfl) hout2.2, σ', hrp, hpost, hlv⟩
+    hdf2, hzero 16 (.inl rfl) hout2.1, hzero 24 (.inr rfl) hout2.2, σ', hrp, hpost, hlv.1⟩
   rcases h with h | h | h
   · refine .inl ⟨(0, 48, 344), by simp, b.base, frameSize + 8, hb0, ?_⟩
     unfold Ctx.res at h
@@ -539,12 +539,9 @@ theorem buf_same (Z : Restart b tb σ' L m1 m d) (he : EntryBase b x R) (himg : 
     b.SameBuf b.m0 m := fun q hq ↦ by
   have hob := obj_byte he (.inr (.inr hq))
   refine Z.old_same he hob.1 hob.2 (fun h ↦ ?_) fun h ↦ (writes_facts himg h).2.2.2.2 (.inr (.inr (.inl (by rw [Nat.one_mul]; exact hq))))
-  have hp := he.apart
-  have hnw := he.noWrap
-  simp only [Ctx.objs, List.pairwise_cons, List.mem_cons, List.mem_nil_iff, or_false, forall_eq_or_imp, forall_eq] at hp hnw
-  obtain ⟨⟨-, -, -, hSB⟩, ⟨-, -, -⟩, ⟨-, hOB⟩, -, -⟩ := hp
-  obtain ⟨hnS, -, hnO, -, hnB⟩ := hnw
-  exact h.elim (fun h ↦ Fragment.not_apart hnS hnB h hq hSB) fun h ↦ Fragment.not_apart hnO hnB h hq hOB
+  obtain ⟨⟨-, -, -, hSB, -, -, -, -, hOB, -⟩, hnS, -, hnO, -, hnB⟩ := objs_apart he
+  have hc : 0 < b.cap := by unfold InRange at hq; omega
+  exact h.elim (fun h ↦ Fragment.not_apart hnS hnB h hq (hSB hc)) fun h ↦ Fragment.not_apart hnO hnB h hq (hOB hc)
 
 /-- A byte of a block that is new since the entry was the runtime's or not data memory. -/
 theorem new_byte (Z : Restart b tb σ' L m1 m d) (hc : c ∈ σ'.live) (hn : c ∉ b.σ₀.live) (hq : InRange c.1 c.2 q) :
@@ -878,7 +875,7 @@ end Restart
 
 omit [Host] in
 /-- **Another start for the shared memory's state**: the relation to it is one of threads and of the pool. -/
-theorem ready_since [Kraken.Labels] {cell : BitVec 64} {σs σ0 σ : RtState} {ms m0 : MachineData} {d : DataMem}
+theorem ready_since [Host] {cell : BitVec 64} {σs σ0 σ : RtState} {ms m0 : MachineData} {d : DataMem}
     {H : BitVec 64 → Prop} (h : (readyVocab tb cell off σ0 m0).Sh.At σ d H) (ht : ThreadsStep σs σ0 ms m0) :
     (readyVocab tb cell off σs ms).Sh.At σ d H := by
   obtain ⟨H₁, H₂, ⟨h1, h2, h3, h4⟩, h5⟩ := h
@@ -889,7 +886,7 @@ theorem ready_since [Kraken.Labels] {cell : BitVec 64} {σs σ0 σ : RtState} {m
 
 omit [Host] in
 /-- `TABLES`' 56 bytes are the first of `startWrites`. -/
-theorem tables_written [Kraken.Labels] {i : Nat} (hi : i < 56) :
+theorem tables_written [Host] {i : Nat} (hi : i < 56) :
     InRegions (startWrites tb) (addrOf gPowTablesLabel + BitVec.ofNat 64 i) :=
   ⟨_, List.mem_cons_self, inRange_offset hi⟩
 

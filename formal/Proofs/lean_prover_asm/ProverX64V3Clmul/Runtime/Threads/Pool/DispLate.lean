@@ -145,7 +145,7 @@ theorem lateView_off {d₀ : DataMem} {q : BitVec 64} (h : ¬ SiteB S T wp priv 
   rw [lateView_get, ite_eq_right_of_eq_false _ _ (eq_false h)]
 
 /-- The dispatch as the certificate's `BarFix` names it (any claims' stacks). -/
-abbrev dispM [Kraken.Labels] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job) (cell : BitVec 64)
+abbrev dispM [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job) (cell : BitVec 64)
     (σ : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData) (slot priv : BitVec 64 → Prop)
     (stop : MachineState → Prop) : Disp :=
   dispOf rt S T tbs off job cell σ lines 0 m slot priv stop (fun _ ↦ 0) m.dmem

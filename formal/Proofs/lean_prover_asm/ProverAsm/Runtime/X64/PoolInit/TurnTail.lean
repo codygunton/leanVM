@@ -37,7 +37,7 @@ structure CountAt [Kraken.Labels] (σ : RtState) (m : MachineData) (σ1 : RtStat
 
 /-- **A turn after its creation**, the threads `1` to `i - 1` started: the count `nt` of the new `Thread` at `t`
 and that of the packet at `pk`, the creator holding one reference to each. -/
-structure TailAt [Kraken.Labels] (rt : Runtime) (Sc : Nat) (σ : RtState) (c P tb : BitVec 64) (off T : Nat)
+structure TailAt [Host] (rt : Runtime) (Sc : Nat) (σ : RtState) (c P tb : BitVec 64) (off T : Nat)
     (m : MachineData) (p wp : BitVec 64) (i : Nat) (tbs : Nat → BitVec 64) (t pk : BitVec 64) (nt : Nat) (σ1 : RtState)
     (R : List Topo.Blk) (d : MachineData) : Prop where
   turn : TurnAt rt Sc σ c P tb off T m p wp i σ1 tbs [] R d
@@ -117,7 +117,7 @@ variable [Host] {k : Nat} {rt : Runtime} {Sc : Nat} {σ σ1 σ2 : RtState} {c P 
 
 omit [Host] in
 /-- **A count stays** where the bytes that the run got stay. -/
-theorem CountAt.keep [Kraken.Labels] (h : CountAt σ m σ1 d.dmem p wp T i tbs off t v)
+theorem CountAt.keep [Host] (h : CountAt σ m σ1 d.dmem p wp T i tbs off t v)
     (hi : TurnAt rt Sc σ c P tb off T m p wp i σ1 tbs Bs R d)
     (he : ∀ q, NewAt σ m σ1 d.dmem q → d'.dmem.get? q = d.dmem.get? q ∧ ¬ σ2.own q) :
     CountAt σ m σ2 d'.dmem p wp T i tbs off t v := by
@@ -129,7 +129,7 @@ theorem CountAt.keep [Kraken.Labels] (h : CountAt σ m σ1 d.dmem p wp T i tbs o
 
 omit [Host] in
 /-- The bytes the run got, across a walk that writes the frame only. -/
-theorem got_walk [Kraken.Labels] (h : ClosurePre rt Sc σ c P T m) (hs : SpawnReady Sc σ c P tb m)
+theorem got_walk [Host] (h : ClosurePre rt Sc σ c P T m) (hs : SpawnReady Sc σ c P tb m)
     (hw : SameOutside d.dmem d'.dmem (WalkW Sc m [])) {q : BitVec 64} (hn : NewAt σ m σ1 d.dmem q) :
     d'.dmem.get? q = d.dmem.get? q ∧ ¬ σ1.own q :=
   ⟨hw q fun hc ↦ hc.elim (fun hc ↦ (new_off h hs hn.1).1 ((sr_iff h.rtp).2 (by have := (s_iff h.rtp).1 hc.1; omega)))
@@ -137,7 +137,7 @@ theorem got_walk [Kraken.Labels] (h : ClosurePre rt Sc σ c P T m) (hs : SpawnRe
 
 omit [Host] in
 /-- The bytes the run got, across a call that takes no block. -/
-theorem got_call [Kraken.Labels] (h : ClosurePre rt Sc σ c P T m) (hs : SpawnReady Sc σ c P tb m)
+theorem got_call [Host] (h : ClosurePre rt Sc σ c P T m) (hs : SpawnReady Sc σ c P tb m)
     (hr : rspOf d = fb m) (he : Eff rt Sc σ1 σ2 G [] [] d d') (hG : ∀ q, G q → TurnW Sc tb m q) {q : BitVec 64}
     (hn : NewAt σ m σ1 d.dmem q) : d'.dmem.get? q = d.dmem.get? q ∧ ¬ σ2.own q := by
   have h1 := h.rtp.1.1
@@ -153,7 +153,7 @@ theorem got_call [Kraken.Labels] (h : ClosurePre rt Sc σ c P T m) (hs : SpawnRe
 
 omit [Host] in
 /-- **The runtime's own bytes across a walk** that writes the frame only: a joinable handle stays one. -/
-theorem join_walk [Kraken.Labels] (h : ClosurePre rt Sc σ c P T m) (hi : TurnAt rt Sc σ c P tb off T m p wp i σ1 tbs Bs R d)
+theorem join_walk [Host] (h : ClosurePre rt Sc σ c P T m) (hi : TurnAt rt Sc σ c P tb off T m p wp i σ1 tbs Bs R d)
     (hw : SameOutside d.dmem d'.dmem (WalkW Sc m [])) {x : BitVec 64} (hJ : A.Joinable σ1 d.dmem x) :
     A.Joinable σ1 d'.dmem x :=
   A.join_frame _ _ _ _ hJ fun q hq ↦ hw q fun hc ↦ hc.elim (fun hc ↦ by
@@ -244,7 +244,7 @@ theorem drop_test {x : BitVec 64} (hx : x ≠ 1#64) : (!CmpOp.apply .eq .W64
 
 omit [Host] in
 /-- The two counts are bytes the run got that the pool does not use. -/
-theorem TailAt.counts [Kraken.Labels] (a : TailAt rt Sc σ c P tb off T m p wp i tbs t pk nt σ1 R d) :
+theorem TailAt.counts [Host] (a : TailAt rt Sc σ c P tb off T m p wp i tbs t pk nt σ1 R d) :
     ∀ b ∈ [(t, 8), (pk, 8)], 0 < b.2 ∧ NoWrap b.1 b.2 ∧ ∀ q, InRange b.1 b.2 q →
       NewAt σ m σ1 d.dmem q ∧ ¬ PoolUses p wp T i tbs off d.dmem q ∧ OffThreads tbs off i q := fun b hb ↦ by
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
@@ -254,7 +254,7 @@ theorem TailAt.counts [Kraken.Labels] (a : TailAt rt Sc σ c P tb off T m p wp i
 
 omit [Host] in
 /-- **The frame and the two counts are a walk's regions.** -/
-theorem TailAt.wfs [Kraken.Labels] (h : ClosurePre rt Sc σ c P T m) (hs : SpawnReady Sc σ c P tb m)
+theorem TailAt.wfs [Host] (h : ClosurePre rt Sc σ c P T m) (hs : SpawnReady Sc σ c P tb m)
     (a : TailAt rt Sc σ c P tb off T m p wp i tbs t pk nt σ1 R d) {env : Env}
     (he : env.regions = [(fb m, 744), (t, 8), (pk, 8)]) (hd : env.mem0 = d.dmem) : env.WFRo := by
   have hU := a.counts

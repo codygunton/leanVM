@@ -44,7 +44,7 @@ public section
 
 /-- **A slot's columns stored**: where `colsOkAt` holds of a walk's state and region `w` holds 64
 words `x`, byte `q` of column `c` after the walk is byte `c` of `x (stepOf q)`. -/
-theorem cols_of_colsOk [Kraken.Labels] {env : Env} {S : SState} {m : MachineData}
+theorem cols_of_colsOk [Host] {env : Env} {S : SState} {m : MachineData}
     (hm : Match env S m) {r o w : Nat} {b : BitVec 64} {sz : Nat}
     (hb : env.regions[r]? = some (b, sz)) (hsz : o + 512 ≤ sz) (hok : colsOkAt S r o w = true)
     {x : Nat → K}
@@ -94,7 +94,7 @@ theorem colsOf_slot {N : Nat} {cs : Array K} {n : Nat} {slots : List Nat} {start
 
 /-- **A slot's bounds checks passed**: `len` not below `idx`, and `len - idx` neither below nor equal
 to `63`, make the slot's 64 words from `idx` inside the `len` words. -/
-theorem fits_of_conds [Kraken.Labels] {env : Env} {a b : Sym} {len idx : Nat}
+theorem fits_of_conds [Host] {env : Env} {a b : Sym} {len idx : Nat}
     (ha : a.eval env = BitVec.ofNat 64 len) (hb : b.eval env = BitVec.ofNat 64 idx)
     (hlen : len < 2 ^ 64) (hidx : idx < 2 ^ 64)
     (h : CondsOk env [((SBool.cmp .ult .W64 (.bin .sub .W64 a b) (.lit 63)).or

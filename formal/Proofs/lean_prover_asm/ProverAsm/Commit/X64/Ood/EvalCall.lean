@@ -52,7 +52,7 @@ theorem mleValue_eq (sponge : Sponge) (stack : List K) (m0 : MachineData) :
   exact key (sampledN_length _ _)
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat}
   {pool wp cell : BitVec 64} {sc : Scratches} {sponge : Sponge} {proof : List UInt8}
   {buf : BitVec 64} {cap0 : Nat} {stack : List K} {m0 : MachineData}
 

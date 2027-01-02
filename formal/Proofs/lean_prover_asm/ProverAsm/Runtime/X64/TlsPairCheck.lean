@@ -17,7 +17,7 @@ open NativeRustcX64
 
 /-- `leaq S@TLSLD(%rip), %rdi`. -/
 def isTlsLea : Directive → Bool
-  | .instr (.regular .W64 .W64 (.lea (.low .rdi .W64) ⟨some .rip, none, .sub (.label l) .after_current_instruction⟩)) =>
+  | .instr (.regular .W64 .W64 (.lea (.low .rdi .W64) ⟨some .rip, none, .sub (.label l) .after_current_instruction, none⟩)) =>
     l.endsWith "@TLSLD"
   | _ => false
 

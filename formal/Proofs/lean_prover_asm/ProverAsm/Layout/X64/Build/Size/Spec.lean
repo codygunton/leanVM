@@ -51,7 +51,7 @@ theorem mask_apply (x : BitVec 64) {j : Nat} (hj : j ≤ 4) :
   omega
 
 /-- **The entries that a vector loop leaves**: one to `2 ^ j`, up to a multiple of `2 ^ j`. -/
-theorem rest_eval [Kraken.Labels] {env : Env} {x : Sym} {j : Nat} (hj : j ≤ 4) :
+theorem rest_eval [Host] {env : Env} {x : Sym} {j : Nat} (hj : j ≤ 4) :
     ((restS x (2 ^ j - 1)).eval env).toNat =
       if (x.eval env).toNat % 2 ^ j = 0 then 2 ^ j else (x.eval env).toNat % 2 ^ j := by
   have hm := mask_apply (x.eval env) hj
@@ -75,7 +75,7 @@ theorem rest_eval [Kraken.Labels] {env : Env} {x : Sym} {j : Nat} (hj : j ≤ 4)
   · simp only [h, decide_false, Bool.not_false, ↓reduceIte]
 
 /-- An entry's address, as the code computes it. -/
-theorem entry_eval [Kraken.Labels] {env : Env} {x y : Sym} {D : Nat} (h : y.eval env = BitVec.ofNat 64 D) :
+theorem entry_eval [Host] {env : Env} {x y : Sym} {D : Nat} (h : y.eval env = BitVec.ofNat 64 D) :
     (entryS x y).eval env = x.eval env + BitVec.ofNat 64 (24 * D) := by
   show BinOp.apply .add .W64 (x.eval env) (BinOp.apply .mul .W64 (BinOp.apply .add .W64 (y.eval env)
     (BinOp.apply .mul .W64 (y.eval env) (BitVec.ofNat 64 2))) (BitVec.ofNat 64 8)) = _

@@ -15,7 +15,7 @@ open ProverAsm.Model.Segments (SegMem)
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What a call on the segment writes is in the machine's regions**, so none of the runtime's. -/
 theorem SegHeld.segW_notOwned {σ : RtState} {d : DataMem} {sa : BitVec 64} {h : SegHdrs}

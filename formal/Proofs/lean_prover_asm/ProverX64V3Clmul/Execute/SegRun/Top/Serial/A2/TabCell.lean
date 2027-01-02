@@ -85,7 +85,7 @@ theorem TabD.blk_eval (D : TabD ctrl T nb d) (h0 : T.mask ≠ 0) {σ : RtState}
 
 omit [Host] in
 /-- The mask is not zero. -/
-theorem noblk_a [Kraken.Labels] {E : Env} (h0 : T.mask ≠ 0) (hlt : T.mask < 2 ^ 64)
+theorem noblk_a [Host] {E : Env} (h0 : T.mask ≠ 0) (hlt : T.mask < 2 ^ 64)
     (h254 : E.vars 254 = BitVec.ofNat 64 T.mask) :
     (SBool.cmp .eq .W64 (.bin .and .W64 (.var 254) (.var 254)) (.lit 0)).eval E ≠ true := fun h ↦ by
   have e : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 254) (.var 254)) (.lit 0)).eval E = decide (E.vars 254 = 0) :=

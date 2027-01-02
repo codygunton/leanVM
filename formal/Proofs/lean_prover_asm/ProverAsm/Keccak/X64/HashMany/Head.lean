@@ -153,7 +153,7 @@ theorem magic_div (x : Nat) (hx : x < 2 ^ 64) :
   refine (Nat.div_eq_of_lt_le ?_ ?_).symm <;> omega
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem mh_eval (env : Env) : (mhS.eval env).toNat = 17361641481138401521 * (env.vars 3).toNat / 2 ^ 64 := by
   have hx := (env.vars 3).isLt
@@ -164,7 +164,7 @@ theorem mh_eval (env : Env) : (mhS.eval env).toNat = 17361641481138401521 * (env
     ← Int.natCast_mul, ← Int.natCast_ediv,
     BitVec.ofInt_natCast, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `x` is the sum of its bits under two complementary masks. -/
 theorem and_split (x M L : BitVec 64) (hor : M ||| L = BitVec.allOnes 64) (hz : M &&& L = 0#64) :
     (x &&& M).toNat + (x &&& L).toNat = x.toNat := by
@@ -180,7 +180,7 @@ theorem and_split (x M L : BitVec 64) (hor : M ||| L = BitVec.allOnes 64) (hz : 
   have := x.isLt
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Clearing the low 7 bits. -/
 theorem and_m128 (x : BitVec 64) : (x &&& 18446744073709551488#64).toNat = x.toNat - x.toNat % 128 := by
   have h := and_split x 18446744073709551488#64 127#64 (by decide) (by decide)
@@ -188,7 +188,7 @@ theorem and_m128 (x : BitVec 64) : (x &&& 18446744073709551488#64).toNat = x.toN
     Nat.and_two_pow_sub_one_eq_mod] at h
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Clearing the low 5 bits. -/
 theorem and_m32 (x : BitVec 64) : (x &&& 18446744073709551584#64).toNat = x.toNat - x.toNat % 32 := by
   have h := and_split x 18446744073709551584#64 31#64 (by decide) (by decide)
@@ -196,7 +196,7 @@ theorem and_m32 (x : BitVec 64) : (x &&& 18446744073709551584#64).toNat = x.toNa
     Nat.and_two_pow_sub_one_eq_mod] at h
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Below `2 ^ 63`, a mask's top bit does not matter. -/
 theorem and_top {x M : BitVec 64} (hx : x.toNat < 2 ^ 63) :
     x &&& (9223372036854775807#64 &&& M) = x &&& M := by
@@ -206,7 +206,7 @@ theorem and_top {x M : BitVec 64} (hx : x.toNat < 2 ^ 63) :
       Nat.and_two_pow_sub_one_eq_mod, Nat.mod_eq_of_lt hx]
   rw [← BitVec.and_assoc, this]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem blk_of (m : BitVec 64) :
     (m &&& 18446744073709551488#64) + m.ushiftRight 7 * 8#64 = BitVec.ofNat 64 (136 * (m.toNat / 128)) := by
   apply BitVec.eq_of_toNat_eq
@@ -235,7 +235,7 @@ sym_walk wHead := run code (jumpTable code) [167, 1840] frameC.i frameC.S
 /-! ## The facts at the cuts -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The `n` bytes from `off` above `a`, little-endian (`Env.load`). -/
 def ldOff (d : DataMem) (a : BitVec 64) (off n : Nat) : BitVec 64 :=

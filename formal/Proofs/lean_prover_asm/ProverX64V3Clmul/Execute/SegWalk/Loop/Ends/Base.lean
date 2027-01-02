@@ -43,13 +43,13 @@ def Ctx.ExitW (c : Ctx) (p : BitVec 64) : Prop :=
 
 /-- **The exit's run from the loop's state `s` at `me`**, the blocks `d` given back, its own writes
 `X`. -/
-abbrev Dropping [Kraken.Labels] (c : Ctx) (s : LS) (X : BitVec 64 → Prop) (me : MachineData)
+abbrev Dropping [Host] (c : Ctx) (s : LS) (X : BitVec 64 → Prop) (me : MachineData)
     (d : List Region) (σ' : RtState) (m : MachineData) : Prop :=
   Ends.Dropping c.rt c.hS c.R s.σ c.ExitW X me d σ' m
 
 /-- **The exit's run from the loop's state `s` at `me`, the hole left alone** (`Ends.DroppingH`):
 the error exit's frees. -/
-abbrev DroppingH [Kraken.Labels] (c : Ctx) (s : LS) (X : BitVec 64 → Prop) (me : MachineData)
+abbrev DroppingH [Host] (c : Ctx) (s : LS) (X : BitVec 64 → Prop) (me : MachineData)
     (d : List Region) (σ' : RtState) (m : MachineData) : Prop :=
   Ends.DroppingH c.rt c.hS c.R s.σ c.ExitW X me d σ' m
 
@@ -70,7 +70,7 @@ end
 /-! ## The exit's base -/
 
 public section
-variable [Kraken.Labels] {c : Ctx} {s : LS} {me m : MachineData}
+variable [Host] {c : Ctx} {s : LS} {me m : MachineData}
 
 /-- **What the exits need of the loop's state.** -/
 theorem On.base (h : On c s me) : Ends.Base c.rt c.hS frameRegBytes c.R s.σ s.blocks me where
@@ -149,7 +149,7 @@ end
 /-! ## What stays along the exit's run -/
 
 public section
-variable [Kraken.Labels] {c : Ctx} {s : LS} {me m : MachineData} {X : BitVec 64 → Prop}
+variable [Host] {c : Ctx} {s : LS} {me m : MachineData} {X : BitVec 64 → Prop}
   {ds : List Region} {σ' : RtState}
 
 /-- A byte of a block given back is not the segment's machine's. -/
@@ -365,7 +365,7 @@ end
 /-! ## The walk's end -/
 
 public section
-variable [Kraken.Labels] {c : Ctx} {a : Start} {s : LS} {eb : List Region} {me m : MachineData}
+variable [Host] {c : Ctx} {a : Start} {s : LS} {eb : List Region} {me m : MachineData}
   {X : BitVec 64 → Prop} {ds : List Region} {σ' : RtState}
 
 /-- `TABLE`'s new blocks are none of the loop's. -/

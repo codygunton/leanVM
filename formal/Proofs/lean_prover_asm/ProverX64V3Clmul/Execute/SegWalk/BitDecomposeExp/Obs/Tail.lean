@@ -50,7 +50,7 @@ theorem k_eq_zero {x : K} : x = 0 ↔ x.lane.toNat = 0 := by
       subst this; rfl
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **`in_k`'s test**: the word's high lanes (ghosts `25`, `26`) not both `0`. -/
 theorem notK_eval {v : E} (h25 : env.vars 25 = v.c1.lane.toBitVec)

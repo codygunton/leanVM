@@ -39,7 +39,7 @@ theorem rowIdx3_eq (x : BitVec 64) :
   omega
 
 /-- **The facts at the row's load** (`rowC`): the row (region 7, ghost 23). -/
-def AtRow [Kraken.Labels] (B : Blk) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def AtRow [Host] (B : Blk) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Gh shape B g ∧ Com shape B d ∧ ∃ j, RowF shape B j g d ∧ RowAt B j (g 23) d
 
 section

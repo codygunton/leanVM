@@ -24,7 +24,7 @@ open ProverAsm.Statement.Transcript ProverAsm.Statement.TranscriptTier
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What `grind` reads, or the pool's threads use, besides the `ProverState`**: the pool, the statics, `IN_TASK` and
 the threads' memory; the vtable and the `tls_index`; the words that only the threads' code reads; `first_nonce`'s

@@ -19,9 +19,9 @@ open ProverAsm.Statement.Commit.X64 (InRegions Scratches PoolReady)
 public section
 
 section
-variable [Kraken.Labels] {σ σ' σs : RtState} {tb cell : BitVec 64} {off : Nat} {M H : BitVec 64 → Prop} {d d' : DataMem} {ms : MachineData}
+variable [Host] {σ σ' σs : RtState} {tb cell : BitVec 64} {off : Nat} {M H : BitVec 64 → Prop} {d d' : DataMem} {ms : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A quiet step, back. -/
 theorem quiet_back (hla : LiveApart σ d) (ht : SameThreads σ σ') (hs : ∀ p, H p → d'.get? p = d.get? p) (ho : ∀ p, H p → ¬ σ.own p)
     (hk : ∀ b ∈ σ.live, Meets H b → b ∈ σ'.live) (hn : ∀ b ∈ σ'.live, b ∈ σ.live ∨ ¬ Meets H b) : Quiet σ' σ d' d H :=

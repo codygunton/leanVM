@@ -79,9 +79,10 @@ def outM : List (BitVec 64 × Nat) := [(0x20001000#64, 48), (0x20200010#64, 16)]
 def mM (d : DataMem) : MachineData where
   regs := { rsp := 0x20200008, rdi := 0x20001000, rsi := 0x20002000, rdx := 0x10000600, rcx := 3, r8 := 0x10000850, r9 := 4 }
   dmem := d
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 /-- The bytes that the call reads: its data, and the read-only data of its code. -/
-def inM [Kraken.Labels] : BitVec 64 → Prop := InRegions (rsM ++ messageSmallRo)
+def inM [Host] : BitVec 64 → Prop := InRegions (rsM ++ messageSmallRo)
 
 theorem blocks_eq : blocksAt bump0 sizesM = blocksM := by decide +kernel
 
@@ -174,7 +175,7 @@ theorem data_at (I : In) {d d' : DataMem} (hd : ∀ e ∈ I.ents, HoldsAt d' e.1
     · exact col (a := 0x10000780#64) (by decide) g9 g10
 
 section
-variable [Kraken.Labels] {G C : Label → Nat} {S : Nat} {σ : RtState} {d : DataMem} [End]
+variable [Host] {G C : Label → Nat} {S : Nat} {σ : RtState} {d : DataMem} [End]
 
 /-- **`message_small`'s precondition holds at `mM`**, with `S` bytes of stack, for each runtime whose invariant holds there. -/
 theorem message_pre_two (I : In) {rt : Runtime} (H : Grown G C σ d blocksM) (hd : ∀ e ∈ I.ents ++ I.args, HoldsAt d e.1 e.2.2) (hi : rt.Inv σ d) (hF : HostFacts G C) (hS : S ≤ 0x100008) :
@@ -190,7 +191,7 @@ theorem message_pre_two (I : In) {rt : Runtime} (H : Grown G C σ d blocksM) (hd
     have := (NativeRustcX64.Sym.inRange_iff (by omega)).mp (ProverAsm.Runtime.inRange_add (a := a) hi)
     omega)
   refine ⟨⟨show (0x20200008#64).toNat % 16 = 8 by decide, rfl⟩, H.rtPre hF hi hm hs, low 0x20001000#64 48 (by decide), data_at I fun e he ↦ hd e (List.mem_append_left _ he), fun d' h' ↦ data_at I fun e he i hi ↦ ?_,
-    rfl, show (0x10000600#64).toNat + 192 * 3 ≤ 2 ^ 64 by decide, by rw [List.length_ofFn]; rfl, arg (List.mem_of_getElem? (i := 0) rfl) (by have := I.le; omega), I.le, by rw [List.length_ofFn]; exact I.le, ?_, low 0x20200010#64 16 (by decide),
+    rfl, show (0x10000600#64).toNat + 192 * 3 ≤ 2 ^ 64 by decide, show (0x20002000#64).toNat + 96 ≤ 2 ^ 64 by decide, by rw [List.length_ofFn]; rfl, arg (List.mem_of_getElem? (i := 0) rfl) (by have := I.le; omega), I.le, by rw [List.length_ofFn]; exact I.le, ?_, low 0x20200010#64 16 (by decide),
     fun t ht ↦ (H.file hF).table t (tables_mem t ht), fun v hv ↦ H.slot hF (v := (v.1, vtableCall, v.2)) (slots_mem v hv),
     (H.regionsRo hF (H.regs hF out_place out_apart) (ts := []) (fun _ h ↦ absurd h List.not_mem_nil) hs).1, fun p ⟨r, h, hp⟩ ↦ ⟨r, List.mem_append_right _ h, hp⟩, fun p ⟨r, h, hp⟩ ↦ ?_⟩
   · rw [← hd e (List.mem_append_left _ he) i hi]

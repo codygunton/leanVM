@@ -34,10 +34,10 @@ def H1 (g : Nat → BitVec 64) (a : BitVec 64) : Prop := InRange (g 21) (tableBy
 
 /-- **After the first `malloc`**: the rows, `n_chunks` (ghost 22), the block (ghost 21) handed out
 or a null pointer, the direction flag clear; the block is among the bytes `B` of blocks that the segment may touch. -/
-structure Pa1 [Kraken.Labels] (B : BitVec 64 → Prop) (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
+structure Pa1 [Host] (B : BitVec 64 → Prop) (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   rows : Rows c
   g22 : g 22 = BitVec.ofNat 64 c.nc
-  rt : ∃ σ', (g 21 = 0 ∧ RtNow c σ' [] d) ∨ (g 21 ≠ 0 ∧ RtNow c σ' [(g 21, tableBytes * c.nc)] d)
+  rt : ∃ σ', (g 21 = 0 ∧ RtNow c σ' [] d ∧ Host.refuses) ∨ (g 21 ≠ 0 ∧ RtNow c σ' [(g 21, tableBytes * c.nc)] d)
   df : d.df = false
   inB : g 21 ≠ 0 → ∀ q, InRange (g 21) (tableBytes * c.nc) q → B q
 
@@ -63,9 +63,9 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Call}
+variable [Host] {c : Call}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte of the frame's region by its offset. -/
 theorem frame_byte {b a : BitVec 64} {n : Nat} (h : b.toNat ≤ a.toNat) (h2 : a.toNat < b.toNat + n) :
     ∃ i < n, a = b + BitVec.ofNat 64 i := by

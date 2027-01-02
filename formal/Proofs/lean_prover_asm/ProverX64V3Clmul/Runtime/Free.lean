@@ -45,7 +45,7 @@ def capZero : SBool := .cmp .eq .W64 (.load 1 8 8) (.lit 0)
 cell's capacity `cap` and buffer `buf`, a live block of `n` bytes off the stack and the return
 address unless `cap` is zero; no GOT slot of the runtime's is the cell's state byte, which the function
 writes before it calls `free`. -/
-def DestroyPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat) (cap buf : BitVec 64)
+def DestroyPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat) (cap buf : BitVec 64)
     (m : MachineData) : Prop :=
   let p := reg m .rdi
   RtPre rt S σ m ∧ Mapped m.dmem p 40 ∧ NoWrap p 40 ∧ Apart p 40 (rspOf m) 8 ∧
@@ -110,7 +110,7 @@ theorem eq_of_inRange_one {a q : BitVec 64} (h : InRange a 1 q) : q = a := by
   unfold InRange at h
   bv_omega
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- What a block whose only write is the state byte leaves: memory changed only there, and the
 byte `2`. -/

@@ -32,7 +32,7 @@ open ProverX64V3Clmul.Hints (GPowHdr TableMem tableLabel tableBytes)
 @[expose] public section
 
 /-- **The pool's threads between two calls**: `Late` (it also holds when nothing happens), for two threads or more and the names that the pool has in the kept state with the memory `M`. -/
-def LateStep [Kraken.Labels] (rt : Runtime) (tb : BitVec 64) (off : Nat) (M : BitVec 64 → Prop) (σ : RtState) (d : DataMem) (σ' : RtState) (d' : DataMem) : Prop :=
+def LateStep [Host] (rt : Runtime) (tb : BitVec 64) (off : Nat) (M : BitVec 64 → Prop) (σ : RtState) (d : DataMem) (σ' : RtState) (d' : DataMem) : Prop :=
   ∃ T pool wp sc, 2 ≤ T ∧ PoolNames σ tb (tb + addrOf workerIdDtpoffLabel) off M d T pool wp sc ∧ Late rt T wp sc.tbs σ d σ' d'
 
 /-- **What happens between two calls**: steps of the caller (`CallerKeeps`, for the blocks of `TABLE` that the state there has) and of the pool's threads, in any order. -/
@@ -49,7 +49,7 @@ private theorem ready_not_start : ∀ l ∈ readyStatics, l ∉ startStatics := 
 private theorem table_not_start : (tableLabel, tableBytes) ∉ startStatics := by decide +kernel
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ σ' : RtState} {M H : BitVec 64 → Prop} {tb cell pool wp : BitVec 64} {off T : Nat} {sc : Scratches} {d d' : DataMem} {tbs : Nat → BitVec 64}
+variable [Host] {rt : Runtime} {σ σ' : RtState} {M H : BitVec 64 → Prop} {tb cell pool wp : BitVec 64} {off T : Nat} {sc : Scratches} {d d' : DataMem} {tbs : Nat → BitVec 64}
 
 /-- Mapped bytes that the runtime does not own and that no such thread writes. -/
 private theorem late_quiet (hl : Late rt T wp tbs σ d σ' d') (h : ∀ q, H q → (d.get? q).isSome ∧ ¬ σ.own q ∧ ¬ LateFree σ wp T tbs q) : Quiet σ σ' d d' H where

@@ -19,7 +19,7 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`RowSet::append`'s return**, from its entry `m` to the state `st`, the runtime at `σ`, the workers' lines `l`: back at the
 return address, RSP 8 above the entry's, the callee-saved registers the entry's, the direction flag clear; the runtime in memory,
@@ -67,7 +67,7 @@ end
 
 public section
 
-theorem AppendRetOff.toRet [Kraken.Labels] {rt : Runtime} {S : Nat} {C : CallG} {m : MachineData} {σ : RtState} {l : Nat → BitVec 64 × Nat}
+theorem AppendRetOff.toRet [Host] {rt : Runtime} {S : Nat} {C : CallG} {m : MachineData} {σ : RtState} {l : Nat → BitVec 64 × Nat}
     {st : MachineState} (r : AppendRetOff rt S C m σ l st) : AppendRet rt S C m σ l st :=
   ⟨r.pc, r.rsp, r.regs, r.df, r.rtAt, r.threads, r.stk, r.parts, r.it, fun hT ↦ (r.way hT).imp_left PoolWayFreeNew.toFree, r.out.toOutAt⟩
 

@@ -30,7 +30,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {σ σ' : RtState} {T : Nat} {p wp : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {σ σ' : RtState} {T : Nat} {p wp : BitVec 64}
   {sc : Scratches} {sponge sponge' : Sponge} {proof proof' : List UInt8} {openings : List (List UInt8)} {h : PsHeap}
   {pv : VecHdr} {mc d : MachineData} {W F : BitVec 64 → Prop}
 

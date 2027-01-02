@@ -279,7 +279,7 @@ theorem dr_step (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0)
 
 omit [Host] in
 /-- A choice among ghosts is one of them. -/
-theorem pickV_eval [Kraken.Labels] (E : Env) (js : List Nat) :
+theorem pickV_eval [Host] (E : Env) (js : List Nat) :
     ∀ y : Sym, pickV js y = true → ∃ j ∈ js, y.eval E = E.vars j
   | .var j, h => ⟨j, List.contains_iff_mem.mp h, rfl⟩
   | .ite c a b, h => by

@@ -51,7 +51,7 @@ theorem twicePieces_ok : ∀ p ∈ twicePieces, p.ok = true := by decide +kernel
 /-! ## The preconditions -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {m : MachineData}
 
 theorem formatInnerPre_of_site (h : SiteFormatPre rt S σ m) :
     ∃ args ts, FormatInnerPre rt S σ linePieces args ts m ∧ (∀ r ∈ fmtRegs linePieces args m, SiteReg m r) ∧

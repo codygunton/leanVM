@@ -36,7 +36,7 @@ theorem tail_then (C : X64.Conf) {t : Nat} {st : MachineState} (hn : R.Next t st
   have hwf := Env.wf_nil st.data
   have hm : Match (Env.ofMachine st.data []) (init []) st.data :=
     match_ofMachine (regions := []) trivial trivial trivial trivial trivial
-  have hl : ∀ s P, step1Env (Env.ofMachine st.data []) Host.exe s P → C.tr s P :=
+  have hl : ∀ s P, step1Env (Env.ofMachine st.data []) Host.exe s P → Eventually C.tr P s :=
     lift_env (fun _ ⟨_, _, _, h, _⟩ ↦ by simp [Env.ofMachine] at h) fun _ ⟨_, _, _, h, _⟩ ↦ by simp [Env.ofMachine] at h
   refine exec_atE hl (b4_in_code.trans hp.1 (List.cons_ne_nil _ _)) tail.run hwf.toWFRo
     (fun l hl ↦ by rw [tail_exit] at hl; cases hl) hpc hm fun st2 hm2 hpc2 ↦ .done _ ?_

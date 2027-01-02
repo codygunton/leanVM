@@ -46,7 +46,7 @@ theorem u32Arg_of {m : MachineData} {r : Reg64} {a : Nat} (h : reg m r = BitVec.
 /-! ## The frame's alignment -/
 
 /-- **A spill aligned to 16**: region `0` at `R - 8`, `R` 16-aligned, its offset `o ≡ 8 (16)`. -/
-theorem align_ok [Kraken.Labels] {env : Env} {R : BitVec 64} {n : Nat}
+theorem align_ok [Host] {env : Env} {R : BitVec 64} {n : Nat}
     (h0 : env.regions[0]? = some (R - 8#64, n)) (hR : R.toNat % 16 = 0) {o : Nat}
     (ho : o % 16 = 8) : ((alignFactAt 0 o 16).1.eval env).toNat < (alignFactAt 0 o 16).2 := by
   have hb : env.base 0 = R - 8#64 := Env.base_eq h0

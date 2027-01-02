@@ -41,10 +41,10 @@ theorem closure_toCalloc (hp : NativeRustcX64.Placed code k) (hpre : ClosurePre 
     (hRd : ∀ q, closureRd Sc c nptr lock m q → Rd q) (hWr : ∀ q, closureWr Sc c lock m q → Wr q) :
     Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun s ↦ (AtCalloc k c lock n m s ∧ RtCallIn rt tb Rd Wr stop s fun s' ↦
       AtBack k lock m s' ∧ reg s'.data .rbx = BitVec.ofNat 64 n ∧ s'.data.df = false ∧
-        CallocPost rt Sc σ s.data s'.data) ∨ nptr = 0 ∨ 2 ^ 63 ≤ n) ⟨m, Kraken.label! claimOnceClosureLabel⟩ := by
+        CallocPost rt Sc σ s.data s'.data Host.refuses) ∨ nptr = 0 ∨ 2 ^ 63 ≤ n) ⟨m, Kraken.label! claimOnceClosureLabel⟩ := by
   refine (closure_front (tr := RunStepIn Host.exe rt.loose Rd Wr) hp hpre fun s P h ↦ ?_).monoR
     fun s hs ↦ hs.imp (fun h ↦ ⟨h, ?_⟩) And.right
-  · exact .inl (step1Acc_iff.mp (Kraken.Effects.AllAcc.mono hRd hWr h))
+  · exact .single (.inl (step1Acc_iff.mp (Kraken.Effects.AllAcc.mono hRd hWr h)))
   · obtain ⟨hpre4, hnn, hdf4, hsr4⟩ := h.pre hpre
     refine .inr (.inr (.inr (.inr ⟨Sc, σ, ⟨hb, hσ⟩, h.pc, hpre4, by rw [hnn]; exact hpre.2.2.2.2.2.2.1, hdf4,
       fun q hq ↦ ?_, fun s' ⟨hpc, hrsp, hcp, hdf⟩ ↦ ?_⟩)))
@@ -86,11 +86,11 @@ stop that names `calloc`'s call when it gave no block. Each step is one of a seg
 frame and `lock`. -/
 theorem closure_toRet (hp : NativeRustcX64.Placed code k) (hpre : ClosurePre rt Sc σ c nptr lock n m)
     {s : MachineState} (h : AtBack k lock m s) {Rd Wr : BitVec 64 → Prop} (hRd : ∀ q, backSet lock m q → Rd q)
-    (hWr : ∀ q, backSet lock m q → Wr q) :
+    (hWr : ∀ q, backSet lock m q → Wr q) (href : reg s.data .rax = 0 → Host.refuses) :
     Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun st ↦ BoxRet lock m s.data st ∨ ClaimNull (boxCalls k) st) s := by
   have hcf : closureFrame = 32 := rfl
   obtain ⟨hlN, hlA⟩ := lock_nums hpre
-  exact ((closure_back hp (StackOk.mono hpre.1.1 (by omega)) hlN (by omega) h).of_imp fun _ _ h ↦
+  exact ((closure_back hp (StackOk.mono hpre.1.1 (by omega)) hlN (by omega) h href).of_imp fun _ _ h ↦
     .inl (step1Acc_iff.mp (Kraken.Effects.AllAcc.mono hRd hWr h))).monoR fun _ h ↦ h.imp_right And.right
 
 end

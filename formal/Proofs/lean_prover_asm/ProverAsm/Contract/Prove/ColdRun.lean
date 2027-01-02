@@ -28,7 +28,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- The image is off the stack below the frame and off the frame. -/
-def ImageOffFrame [Kraken.Labels] (S : Nat) (tb : BitVec 64) (m : MachineData) : Prop :=
+def ImageOffFrame [Host] (S : Nat) (tb : BitVec 64) (m : MachineData) : Prop :=
   RegionsApart (imageRegions proveImage tb) [(rspOf m - BitVec.ofNat 64 S, S + 2888)]
 
 end
@@ -41,7 +41,7 @@ private theorem cold_ne : ∀ o ∈ coldObjs, o ≠ .cell (inTaskDtpoffLabel, 1)
     o ≠ .cell (scratchDtpoffLabel, scratchCellBytes) := by decide +kernel
 
 section
-variable [Kraken.Labels] {rt : Runtime} {σ σ0 σ' : RtState} {tb pool wp cell : BitVec 64} {off n S : Nat}
+variable [Host] {rt : Runtime} {σ σ0 σ' : RtState} {tb pool wp cell : BitVec 64} {off n S : Nat}
     {line : BitVec 64 × Nat}
   {m m' m0 d : MachineData} {loc : BuildLoc} {a : BuildArgs}
 
@@ -79,7 +79,7 @@ theorem ColdAt.later {line' : BitVec 64 × Nat} (h : ColdAt proveImage rt σ tb 
         (him q ⟨r, hr, hq⟩).2⟩
     hole := hh }
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem holeUnmapped_of (h : HoleUnmapped m.dmem) (hk : HoleKept m m') : HoleUnmapped m'.dmem := fun q hq ↦
     hk q hq (h q hq)
 

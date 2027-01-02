@@ -33,7 +33,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- The regions of `BuildPre` that the build reads or is given. -/
-abbrev buildRs [Kraken.Labels] (tb : BitVec 64) (a : BuildArgs) (m0 : MachineData) : List (BitVec 64 × Nat) :=
+abbrev buildRs [Host] (tb : BitVec 64) (a : BuildArgs) (m0 : MachineData) : List (BitVec 64 × Nat) :=
   buildReads proveBuildLoc m0 ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++ traceBlocks m0.dmem
       (off (proveBuildLoc.exec m0) 56) ++
     (vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod)
@@ -42,7 +42,7 @@ abbrev buildRs [Kraken.Labels] (tb : BitVec 64) (a : BuildArgs) (m0 : MachineDat
 abbrev ctxP (m0 : MachineData) : BitVec 64 := Fragment.fragBase m0 + BitVec.ofNat 64 1352
 
 /-- **A byte that a fill of table `t` writes**: a window's, `filled`, `IN_TASK`. -/
-def WsB [Kraken.Labels] (tb : BitVec 64) (m0 : MachineData) (ba : BufAddrs) (W : Array Win) (t : Nat) (q : BitVec 64) :
+def WsB [Host] (tb : BitVec 64) (m0 : MachineData) (ba : BufAddrs) (W : Array Win) (t : Nat) (q : BitVec 64) :
     Prop :=
   (∃ i < tableWidths.getD t 0, WinQ ba (tableWin W t i) q) ∨ InRange (off (ctxP m0) 96) 8 q ∨
       InRange (tb + addrOf inTaskDtpoffLabel) 1 q
@@ -191,7 +191,7 @@ theorem gb_usable (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBui
 
 omit [Host] in
 /-- **The words that the threads' code reads** are not loose. -/
-theorem ro_loose [Kraken.Labels] (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hT : 2 ≤ T)
+theorem ro_loose [Host] (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hT : 2 ≤ T)
     (hq : ThreadRo q) :
     ¬ LooseA σ0 T sc a m0 q := by
   obtain rfl := h.2.2.2.2.1.two hT

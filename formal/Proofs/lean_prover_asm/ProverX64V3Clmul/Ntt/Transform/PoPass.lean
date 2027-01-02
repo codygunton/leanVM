@@ -59,7 +59,7 @@ def passSite : PubSite where
   after := [.r14, .r12]
 
 /-- **The first gathered pass's job**: its environment in the frame, its vtable, `step / 8` tasks. -/
-def Call.passJob [Kraken.Labels] (c : Call) : Job := passSite.job c
+def Call.passJob [Host] (c : Call) : Job := passSite.job c
 
 end
 
@@ -82,14 +82,14 @@ theorem pass_known (r : Reg64) : passSite.known.lookup r = if r = .rbp then some
   cases r <;> rfl
 
 /-- The pass has at most `2 ^ 62` tasks. -/
-theorem Pre.passStep_le [Kraken.Labels] {c : Call} (hp : Pre c) : c.passStep / 8 ≤ 2 ^ 62 := by
+theorem Pre.passStep_le [Host] {c : Call} (hp : Pre c) : c.passStep / 8 ≤ 2 ^ 62 := by
   obtain ⟨_, _, -, -, -, -, -, hN63, -⟩ := hp.args
   have hpow : c.passStep ≤ 2 ^ 63 := by
     unfold Call.passStep
     exact Nat.pow_le_pow_right (by decide) (by omega)
   omega
 
-theorem passSite_ok [Kraken.Labels] : passSite.Ok where
+theorem passSite_ok [Host] : passSite.Ok where
   env := by decide
   vt := run_mem
   tasks := fun _ hp => hp.passStep_le

@@ -49,7 +49,7 @@ end
 
 public section
 
-variable {C : Copy} [Kraken.Labels] {c : Ctx C} {B : BitVec 64 → Prop} {d d' : MachineData}
+variable {C : Copy} [Host] {c : Ctx C} {B : BitVec 64 → Prop} {d d' : MachineData}
 
 theorem Wr.mono {B' : BitVec 64 → Prop} (h : Wr c B d d') (hB : ∀ a, B a → B' a) : Wr c B' d d' :=
   ⟨h.same.mono fun a ha => ha.imp id (hB a), h.kept, h.df, h.hole⟩

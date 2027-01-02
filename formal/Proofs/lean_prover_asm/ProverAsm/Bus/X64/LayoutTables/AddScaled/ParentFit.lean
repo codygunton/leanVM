@@ -34,7 +34,7 @@ def EGap (d : DataMem) (a : BitVec 64) (es : List Node) (s : Nat) (me : Bool) : 
   ∀ j (hj : j < es.length), UsizeAt d (off a (544 + 8 * slot me s j)) es[j].addr.toNat
 
 section
-variable [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
+variable [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (f g : FormRs)
   (tf tg : Option Node)
 
 /-- **The parent with room, its slots moving** (`mk`, `mv`, `me`: the keys, values, edges moved; `kw`: the key

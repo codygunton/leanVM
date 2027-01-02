@@ -62,7 +62,7 @@ theorem holdsN {a : BitVec 64} {bs : List UInt8} (h : (a, bs) ∈ segsN) : Holds
 
 /-- `new(1, 1, 1, 1)`'s entry: the result at RDI. -/
 def mN : MachineData :=
-  { regs := { rsp := UInt64.ofNat rspN, rdi := UInt64.ofNat resN, rsi := 1, rdx := 1, rcx := 1, r8 := 1 },
+  { fsBase := 0, regs := { rsp := UInt64.ofNat rspN, rdi := UInt64.ofNat resN, rsi := 1, rdx := 1, rcx := 1, r8 := 1 },
     dmem := dmN }
 
 theorem mN_rsp : rspOf mN = BitVec.ofNat 64 rspN := rfl

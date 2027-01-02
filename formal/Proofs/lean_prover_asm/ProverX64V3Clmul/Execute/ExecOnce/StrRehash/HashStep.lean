@@ -40,7 +40,7 @@ end
 public section
 
 /-- The length's parity, as `testb $1` checks it. -/
-theorem odd_eval [Kraken.Labels] {env : Env} {x : Sym} :
+theorem odd_eval [Host] {env : Env} {x : Sym} :
     (SBool.cmp .eq .W8 (.bin .and .W8 x (.lit 1)) (.lit 0)).eval env = decide ((x.eval env).toNat % 2 = 0) := by
   show CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (x.eval env) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0) = _
   simp only [BinOp.apply, CmpOp.apply, low, ext]
@@ -61,7 +61,7 @@ theorem odd_eval [Kraken.Labels] {env : Env} {x : Sym} :
     omega
 
 section
-variable [Kraken.Labels] {S : Nat} {N R W : BitVec 64 → Prop} {ctrl nb p : BitVec 64} {t u : Tab} {mp mu : String → Option Nat}
+variable [Host] {S : Nat} {N R W : BitVec 64 → Prop} {ctrl nb p : BitVec 64} {t u : Tab} {mp mu : String → Option Nat}
   {m0 m : MachineData} {ex : List (Nat × BitVec 64)} {b G i : Nat} {s : String}
 
 /-- A byte of a name, in a state of the body. -/

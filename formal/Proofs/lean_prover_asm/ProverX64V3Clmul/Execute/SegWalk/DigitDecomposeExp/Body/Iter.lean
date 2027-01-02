@@ -56,7 +56,7 @@ theorem lane_bv (x : UInt64) : BitVec.ofNat 64 x.toNat = x.toBitVec := by
 /-! ## The digit -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **The code's digit** at a cut whose ghosts are the loop's (`LGh`) and whose region 2 holds
 `digit_bits` at `16`: `from`, the past-`127` test, and for `from < 128` the digit and its test

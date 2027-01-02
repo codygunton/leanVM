@@ -50,7 +50,7 @@ theorem w452_cov : (c452.dirty ++ dirtyG).all (covered [] [] c452 c820p) = true 
   decide +kernel
 
 /-- `σ452`'s ghosts. -/
-theorem σ452_vals [Kraken.Labels] (E : Env) : gOf σ452 E 80 = BinOp.apply .add .W64 (E.vars 80) (E.vars 83) ∧
+theorem σ452_vals [Host] (E : Env) : gOf σ452 E 80 = BinOp.apply .add .W64 (E.vars 80) (E.vars 83) ∧
     gOf σ452 E 82 = 0#64 ∧ ∀ j, j ≠ 80 → j ≠ 82 → gOf σ452 E j = E.vars j := by
   refine ⟨rfl, rfl, fun j h1 h2 => gOf_none ?_ E⟩
   have e1 : (j == 80) = false := beq_eq_false_iff_ne.mpr h1

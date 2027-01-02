@@ -33,7 +33,7 @@ public section
 /-- **The merge of output `j` passed its first two checks**: with the segments run (`gs`, the
 shared state `s'`) and the first `j` merged into `w`, segment `j` (`g`) keeps the steps within
 `maxSteps` and stops where `b = bounds[j + 1]` starts. -/
-@[expose] def HeadOk [Kraken.Labels] (c : Ctx) (p : Prediction Arg) (n j : Nat)
+@[expose] def HeadOk [Host] (c : Ctx) (p : Prediction Arg) (n j : Nat)
     (yp : WalkState GPow) : Prop :=
   ∀ (s' : WalkState GPow) (gs : List SegOut) (w : WalkState GPow) (g : SegOut),
     RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) → gs[j]? = some g →
@@ -43,7 +43,7 @@ shared state `s'`) and the first `j` merged into `w`, segment `j` (`g`) keeps th
 
 /-- **`HeadOk` from one merge** (`HeadB.model`'s): the segments' runs are unique
 (`RunSegs.det`). -/
-theorem headOk_of [Kraken.Labels] {c : Ctx} {p : Prediction Arg} {n j : Nat} {yp : WalkState GPow}
+theorem headOk_of [Host] {c : Ctx} {p : Prediction Arg} {n j : Nat} {yp : WalkState GPow}
     {s' : WalkState GPow} {gs : List SegOut} {w : WalkState GPow} {g : SegOut}
     (hrs : RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)))
     (hg : gs[j]? = some g)

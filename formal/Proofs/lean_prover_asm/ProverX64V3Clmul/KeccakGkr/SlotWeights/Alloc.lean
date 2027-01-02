@@ -37,7 +37,7 @@ abbrev lenOf (sh : Shape) : Nat := 64 * 2 ^ sh.slotLog
 
 /-- **After `malloc`**: `eq`'s `Vec` and entries, `slot_log` (ghost `24`), and the result (ghost
 `25`): the null pointer, or an `8`-aligned block of `24 · len` bytes the run holds. -/
-structure PM [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
+structure PM [Host] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
     (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop)
     (m0 : MachineData) (sh : Shape) (c : KeccakClaim) (g : Nat → BitVec 64) (d : MachineData) :
     Prop where
@@ -50,7 +50,7 @@ structure PM [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
     (ProverAsm.Mle.eqWeight (rOf sh c) x)
   slot : g 24 = BitVec.ofNat 64 sh.slotLog
   slotLe : sh.slotLog ≤ 10
-  res : (g 25 = 0 ∧ Run rt S σ X lines D m0 [(g 22, 24 * nOf sh c)] d) ∨
+  res : (g 25 = 0 ∧ Run rt S σ X lines D m0 [(g 22, 24 * nOf sh c)] d ∧ Host.refuses) ∨
     (g 25 ≠ 0 ∧ (g 25).toNat % 8 = 0 ∧
       Run rt S σ X lines D m0 [(g 22, 24 * nOf sh c), (g 25, 24 * lenOf sh)] d ∧
       Apart (g 22) (24 * nOf sh c) (g 25) (24 * lenOf sh))
@@ -59,7 +59,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σc σ2 : RtState}
+variable [Host] {rt : Runtime} {S : Nat} {σ σc σ2 : RtState}
   {Sc : Nat} {X : Disp} {lines : Nat → BitVec 64 × Nat} {D : BitVec 64 → Prop}
   {sh : Shape} {c : KeccakClaim} {pp wp : BitVec 64} {first count : Nat} {m0 d1 d2 : MachineData}
 
@@ -227,7 +227,7 @@ theorem call_malloc (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0
       exact block_keep hpre hf hrsp1 hpost heqb.1 heqb.2 (fun _ _ h ↦ h)
         (inRange_add (by omega) (by simp at hnw; omega))
   have hlive2 : ∀ b ∈ σc.live, b ∈ σ2.live := fun b hb ↦ by
-    rcases hal.2 with ⟨-, hl⟩ | ⟨-, -, -, hl⟩ <;> rw [hl]
+    rcases hal.2 with ⟨-, hl, -⟩ | ⟨-, -, -, hl⟩ <;> rw [hl]
     · exact hb
     · exact List.mem_cons_of_mem _ hb
   have hR2 := hR.call hpre hrsp1 (Frame.of_post hpost) (fun _ h ↦ h.elim) (fun b hb ↦ .inl (hlive2 b hb))
@@ -277,8 +277,8 @@ theorem call_malloc (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0
       subst hb
       exact ⟨hlive2 _ heqb.1, (hR.blocks _ List.mem_cons_self).2, hR.fresh _ List.mem_cons_self,
         hR.blOff _ List.mem_cons_self⟩
-    rcases hal.2 with ⟨h0, hl⟩ | ⟨hne, hh, halign, hl⟩
-    · exact .inl ⟨h0, σ2, l', hR2 heqR⟩
+    rcases hal.2 with ⟨h0, hl, why⟩ | ⟨hne, hh, halign, hl⟩
+    · exact .inl ⟨h0, ⟨σ2, l', hR2 heqR⟩, why⟩
     · -- The new block's bytes were the runtime's or unmapped at the call.
       have hborn : ∀ p, InRange (reg st2.data .rax) (24 * lenOf sh) p →
           σc.own p ∨ (st1.data.dmem.get? p).isNone := fun p hp ↦ by

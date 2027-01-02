@@ -69,7 +69,7 @@ theorem mul_nat (a c : Nat) :
   simp only [BinOp.apply, low_W64, ext_W64, BitVec.ofNat_mul]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The window's words for the by-halves flag `b`: `2^(N - b)` rows of `row_words`. -/
 def winWords (m0 : MachineData) (b : Nat) : Nat := 2 ^ (codeLogOf m0 - b) * rwOf m0
@@ -91,7 +91,7 @@ abbrev JPins.os (pin : JPins) (m0 : MachineData) : List (BitVec 64 × Nat) :=
     (pin.tb, tableBytes * codeLogOf m0)]
 
 /-- **The facts at `cM`**: `PQ`'s, the by-halves flag (38), the window's words (43), and the block `malloc`
-returned (42): null, or handed out along the fragment with the window's bytes, apart from the table's buffers and
+returned (42): null, with the host's cause, or handed out along the fragment with the window's bytes, apart from the table's buffers and
 none of the builder's (`malloc` handed it out after both). -/
 def PM (rt : Runtime) (F : Prop) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (lanes : Nat)
     (m0 : MachineData)
@@ -100,7 +100,7 @@ def PM (rt : Runtime) (F : Prop) (σ0 : RtState) (T : Nat) (pool wp cell : BitVe
     g 43 = BitVec.ofNat 64 (winWords m0 (g 38).toNat) ∧
     ∃ σ, RtK rt σ0 T pool wp cell sc m0 σ d ∧ ∃ np up ups ev tb, BuilderKe σ0 lanes m0 np up ups σ d ∧
       NttKe σ0 m0 ev tb σ d ∧ (∀ r ∈ builderBlocks lanes m0 np up ups, 0 < r.2 → r ∉ tableBlocks m0 ev tb) ∧
-      (g 42 = 0#64 → F) ∧ (g 42 = 0#64 ∨ FreshK σ0 σ m0 (g 42, 8 * winWords m0 (g 38).toNat) d ∧ (g 42).toNat % 8 = 0 ∧
+      (g 42 = 0#64 → F ∧ Host.refuses) ∧ (g 42 = 0#64 ∨ FreshK σ0 σ m0 (g 42, 8 * winWords m0 (g 38).toNat) d ∧ (g 42).toNat % 8 = 0 ∧
         (∀ r ∈ tableBlocks m0 ev tb, 0 < r.2 → Apart (g 42) (8 * winWords m0 (g 38).toNat) r.1 r.2) ∧
         ∀ r ∈ builderBlocks lanes m0 np up ups, 0 < r.2 → r ≠ (g 42, 8 * winWords m0 (g 38).toNat))
 
@@ -123,8 +123,8 @@ theorem PM.of_low {rt : Runtime} {F : Prop} {σ0 : RtState} {T : Nat} {pool wp c
 theorem PM.full {rt : Runtime} {F F' : Prop} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
     {lanes : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {d : MachineData} (h : PM rt F σ0 T pool wp cell sc lanes m0 g d)
     (hF : g 42 = 0#64 → F') : PM rt F' σ0 T pool wp cell sc lanes m0 g d :=
-  let ⟨h1, h2, h3, h4, h5, σ, h6, np, up, ups, ev, tb, h7, h8, h9, _, h10⟩ := h
-  ⟨h1, h2, h3, h4, h5, σ, h6, np, up, ups, ev, tb, h7, h8, h9, hF, h10⟩
+  let ⟨h1, h2, h3, h4, h5, σ, h6, np, up, ups, ev, tb, h7, h8, h9, hr, h10⟩ := h
+  ⟨h1, h2, h3, h4, h5, σ, h6, np, up, ups, ev, tb, h7, h8, h9, fun h0 => ⟨hF h0, (hr h0).2⟩, h10⟩
 
 /-- **The facts at `cL`**, the windows' loop head, `J` what the Merkle builder is after `w` windows: `PM`'s
 facts but the builder's, the buffer handed out (ghost 42), a window's rows `2^(N - b)` (47), the windows left
@@ -306,7 +306,7 @@ theorem chk_pass {env : Env} {w : Nat} (hw : wordsS.eval env = BitVec.ofNat 64 w
 
 /-! ## The windows -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem zext8_nat {b : Nat} (hb : b < 256) :
     UnOp.apply (.zext .W8) .W32 (BitVec.ofNat 64 b) = BitVec.ofNat 64 b := by
   apply BitVec.eq_of_toNat_eq
@@ -355,7 +355,7 @@ theorem wins_eval {env : Env} {ρ b : Nat} (h22 : env.vars 22 = BitVec.ofNat 64 
   simp only [Bool.false_eq_true, ↓reduceIte]
   rw [show (0#64 : BitVec 64) = BitVec.ofNat 64 0 from rfl, add_nat, Nat.add_zero, Nat.sub_sub_self hb]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `x >> 32 == 0` on a value below `2^64`: below `2^32`. -/
 theorem shr32_eq_zero {n : Nat} (hn : n < 2 ^ 64) :
     CmpOp.apply .eq .W64 (BinOp.apply .shr .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 32)) (BitVec.ofNat 64 0) =
@@ -371,6 +371,28 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {msg : List K} {m0 : MachineData} {lanes : Nat}
 
+/-- **The block that `malloc` returned**, `n ≥ 8` bytes from `p`: null, with the host's cause, or handed out along the
+fragment, aligned to 8, apart from the live blocks `Lt` and none of the live blocks `Lb`. -/
+theorem malloc_block {σ σ' : RtState} {d1 d2 : MachineData} {p : BitVec 64} {n : Nat} {Lt Lb : List (BitVec 64 × Nat)}
+    (hla0 : LiveApart σ0 m0.dmem) (hk : KeptOff σ0.own m0.dmem d1.dmem) (hσ : ∀ a, σ.own a → σ0.own a ∨ Unm m0 a)
+    (hal : (p = 0 ∧ σ'.live = σ.live ∧ Host.refuses) ∨
+      (p ≠ 0 ∧ Handed Sr σ σ' (fun _ => False) d1 d2 p n ∧ MallocAligned n p ∧ σ'.live = (p, n) :: σ.live))
+    (hd : LiveDisjoint σ') (hn : 8 ≤ n) (hLt : ∀ r ∈ Lt, 0 < r.2 → r ∈ σ.live) (hLb : ∀ r ∈ Lb, 0 < r.2 → r ∈ σ.live) :
+    (p = 0 → Host.refuses) ∧ (p = 0 ∨ FreshK σ0 σ' m0 (p, n) d2 ∧ p.toNat % 8 = 0 ∧
+      (∀ r ∈ Lt, 0 < r.2 → Apart p n r.1 r.2) ∧ ∀ r ∈ Lb, 0 < r.2 → r ≠ (p, n)) := by
+  rcases hal with ⟨h0, -, hr⟩ | ⟨h0, hH, hali, hl⟩
+  · exact ⟨fun _ => hr, .inl h0⟩
+  · unfold LiveDisjoint at hd
+    rw [hl, List.pairwise_cons] at hd
+    have hnot : (p, n) ∉ σ.live := fun hin => by
+      have := hd.1 _ hin
+      unfold Apart at this
+      simp only at this
+      omega
+    exact ⟨fun h => absurd h h0, .inr ⟨freshK_of_fresh (b := (p, n)) hla0 hk hσ
+      ⟨hH, by rw [hl]; exact List.mem_cons_self, hnot⟩ (by show 0 < n; omega), hali 3 (by decide) hn,
+      fun r hr h => hd.1 r (hLt r hr h), fun r hr h he => hnot (he ▸ hLb r hr h)⟩⟩
+
 /-- **From `cP`, the window's `malloc` a parameter**: `malloc` runs from the call at 3496 to its return, with one more fact
 `X` of the two states, or stops (`Stp`). At `cM` the fact holds between the call `c`, which returns to `cM`, and the return. The size
 checks stop only for sizes that are not `Sized`. -/
@@ -379,7 +401,7 @@ theorem cP_stepIn {rt' : Runtime} (hw : Weaker rt rt') {Stp : MachineState → P
     (hz : ∀ s, AtStop s → ¬ Sized m0 → Stp s)
     (hmal : ∀ b ≤ 1, ∀ (σ : RtState) (m : MachineData), (RtPre rt Sr σ m ∧ (reg m .rdi).toNat = 8 * winWords m0 b ∧ CallRule m) ∧
       retOf m = Host.addrOf (k + cM.i) → Eventually (step1 Host.exe) (fun s => (s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧
-        ((∃ σ', Allocated rt' Sr σ σ' m s.data (reg s.data .rax) (8 * winWords m0 b) (MallocAligned (8 * winWords m0 b))) ∧
+        ((∃ σ', Allocated rt' Sr σ σ' m s.data (reg s.data .rax) (8 * winWords m0 b) (MallocAligned (8 * winWords m0 b)) Host.refuses) ∧
           s.data.df = false) ∧ X m s.data) ∨ Stp s) ⟨m, Kraken.label! "malloc"⟩) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cP (PP rt σ0 T pool wp cell sc lanes m0) g st
       (rtRel σ0.own)) :
@@ -449,7 +471,7 @@ theorem cP_stepIn {rt' : Runtime} (hw : Weaker rt rt') {Stp : MachineState → P
     fun a hw => writes_lim h h0 (by decide) (by decide) hw
   refine (At2.callS (Stp := Stp) (Rc := fun a => σ.own a ∨ scratch s.data Sr a ∨ (s.data.dmem.get? a).isNone)
     (Pc := fun m => (RtPre rt Sr σ m ∧ (reg m .rdi).toNat = 8 * winWords m0 b ∧ CallRule m) ∧ retOf m = Host.addrOf (k + cM.i))
-    (Qc := fun m m' => ((∃ σ', Allocated rt' Sr σ σ' m m' (reg m' .rax) (8 * winWords m0 b) (MallocAligned (8 * winWords m0 b))) ∧
+    (Qc := fun m m' => ((∃ σ', Allocated rt' Sr σ σ' m m' (reg m' .rax) (8 * winWords m0 b) (MallocAligned (8 * winWords m0 b)) Host.refuses) ∧
       m'.df = false) ∧ X m m') hA hm hpc
     (hmal b hble σ) ⟨⟨hpre, hrdi, ProverAsm.Runtime.CallRule.of (rsp_call h hrsp) (hm.df.trans hdf)⟩, hpc.2⟩ rfl hok fun st2 hq => ?_).mono
       fun _ h => h.imp_left fun h => ⟨_, h⟩
@@ -458,7 +480,7 @@ theorem cP_stepIn {rt' : Runtime} (hw : Weaker rt rt') {Stp : MachineState → P
   replace hrt1 := hrt1.weak hw
   have hng : NoGift σ σ' s.data := fun p hp => (hpost.2.2.2.2.1 p hp).elim .inl fun h => h.elim .inr False.elim
   have hkl : KeepsLive σ σ' := fun c hc => by
-    rcases hal with ⟨-, hl⟩ | ⟨-, -, -, hl⟩ <;> rw [hl]
+    rcases hal with ⟨-, hl, -⟩ | ⟨-, -, -, hl⟩ <;> rw [hl]
     · exact hc
     · exact List.mem_cons_of_mem _ hc
   have hWr : ∀ a, (σ.own a ∨ scratch s.data Sr a ∨ False ∨ (s.data.dmem.get? a).isNone) →
@@ -482,7 +504,7 @@ theorem cP_stepIn {rt' : Runtime} (hw : Weaker rt rt') {Stp : MachineState → P
     ⟨hdf2, hG.of_low fun j hj => look j (by omega), (look 34 (by omega)).trans v34, ?_, by rw [e38]; exact e43,
     σ', hrt1.post hk1 hpost hng hkl hal.2 (call_notPool h hSr hrt1 hrsp fun a ha => ha.elim)
       (call_notId h hSr hrt1 hrsp fun a ha => ha.elim) (fun b hb hn p hp => by
-      rcases hal with ⟨-, hl⟩ | ⟨-, hH, -, hl⟩
+      rcases hal with ⟨-, hl, -⟩ | ⟨-, hH, -, hl⟩
       · rw [hl] at hb
         exact absurd hb hn
       · rw [hl] at hb
@@ -501,25 +523,9 @@ theorem cP_stepIn {rt' : Runtime} (hw : Weaker rt rt') {Stp : MachineState → P
     · exact .inr ⟨(look 38 (by omega)).trans e, hr⟩
   · -- the block: null, or handed out with the window's bytes
     rw [e38]
-    refine ⟨fun _ => trivial, ?_⟩
-    show reg st2.data .rax = 0#64 ∨ FreshK σ0 σ' m0 (reg st2.data .rax, 8 * winWords m0 b) st2.data ∧
-      (reg st2.data .rax).toNat % 8 = 0 ∧
-      (∀ r ∈ tableBlocks m0 ev tb, 0 < r.2 → Apart (reg st2.data .rax) (8 * winWords m0 b) r.1 r.2) ∧
-      ∀ r ∈ builderBlocks lanes m0 np up ups, 0 < r.2 → r ≠ (reg st2.data .rax, 8 * winWords m0 b)
-    rcases hal with ⟨hz, -⟩ | ⟨-, hH, hali, hl⟩
-    · exact .inl hz
-    · have hd := hpost.2.2.1.2.1
-      unfold LiveDisjoint at hd
-      rw [hl, List.pairwise_cons] at hd
-      -- the block was not live before `malloc`, the builder's and the table's buffers were
-      have hnot : (reg st2.data .rax, 8 * winWords m0 b) ∉ σ.live := fun hin => by
-        have := hd.1 _ hin
-        unfold Apart at this
-        simp only at this
-        omega
-      exact .inr ⟨freshK_of_fresh (b := (reg st2.data .rax, 8 * winWords m0 b)) hRt.2.2.1 hk1 hσ
-        ⟨hH, by rw [hl]; exact List.mem_cons_self, hnot⟩ (by omega), hali 3 (by decide) (show 8 ≤ _ by omega),
-        fun r hr hn => hd.1 r (hn1.2 r hr hn).1, fun r hr hn he => hnot (he ▸ (hb1.2.1 r hr hn).1)⟩
+    have hnew := malloc_block (Lb := builderBlocks lanes m0 np up ups) hRt.2.2.1 hk1 hσ hal.1 hpost.2.2.1.2.1
+      (show 8 ≤ 8 * winWords m0 b by omega) (fun r hr hn => (hn1.2 r hr hn).1) fun r hr hn => (hb1.2.1 r hr hn).1
+    exact ⟨fun h0 => ⟨trivial, hnew.1 h0⟩, hnew.2⟩
 
 /-- **From `cP`**: the size checks' stops, and `malloc` of the window's bytes to `cM` with `PM` (`Sr + 8 ≤ S`
 bytes of stack for `malloc`). -/
@@ -549,7 +555,7 @@ theorem cM_stepIn {F : Prop} {Stp : MachineState → Prop} (hp : Placed code k) 
         (relK σ0 T sc m0)) ∨
       Stp s) st := by
   obtain ⟨hLρ, h57, hρ1, hrw8, hrw64, -, h22⟩ := plan_vals h
-  obtain ⟨hdf, hG, v34, hfl, v43, σ, hrt, np, up, ups, ev, tb, hbk, hnk, hap, -, hbuf⟩ := hA.p
+  obtain ⟨hdf, hG, v34, hfl, v43, σ, hrt, np, up, ups, ev, tb, hbk, hnk, hap, hnull, hbuf⟩ := hA.p
   have v33 : g 33 = BitVec.ofNat 64 (rwOf m0) := hG.2.2.2.1
   have v22 : g 22 = BitVec.ofNat 64 (proveCommitLoc.rate m0) := (hG.1 22 (by omega) (by omega)).trans h22
   obtain ⟨b, hb1, v38⟩ : ∃ b, b ≤ 1 ∧ g 38 = BitVec.ofNat 64 b :=
@@ -701,7 +707,7 @@ theorem cM_stepIn {F : Prop} {Stp : MachineState → Prop} (hp : Placed code k) 
       simp only [CmpOp.apply, low_W64, beq_iff_eq] at h42
       exact he h42
     exact (Merkle.fail_leaf_of hp wStop3487 wStop3487_rdi hA1 h0 (by decide) hs.1 r0 (c := 8)
-      wM_rdi (by decide) hs.2.2).mono fun _ h => .inr (hS0 h42 _ h)
+      wM_rdi (by decide) (hnull h42).2 hs.2.2).mono fun _ h => .inr (hS0 h42 _ h)
   · -- the 32-bit `div`
     have h42 := hne hc.2.2.2.1
     obtain ⟨d, pc⟩ := s
@@ -760,7 +766,7 @@ theorem cM_step {F : Prop} (hp : Placed code k) (h : CommitPre rt S σ0 T pool w
       KeepStop F m0 s) st :=
   cM_stepIn hp h hS hJ hA fun h0 _ hs =>
     let ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hnull, _⟩ := hA.p
-    ⟨hs.alloc.atStop, .inl ⟨hnull h0, hs.alloc⟩⟩
+    ⟨hs.alloc.atStop, .inl ⟨(hnull h0).1, hs.alloc⟩⟩
 
 end
 

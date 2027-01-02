@@ -27,7 +27,7 @@ open ProverX64V3Clmul.Execute.WalkMem.E3 (cellEx cellEx_base5 cellEx_base6 low16
 /-! ## The reads' checks and spills -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **`ab`'s page check** (`pageB`) fails when the page is in the table. -/
 theorem pageB_false {a n : Nat} (hr : env.regs .r12 = BitVec.ofNat 64 a) (ha : a < 2 ^ 32)

@@ -22,7 +22,7 @@ open ProverAsm.Witness.X64.FromCommitted.Head (Slots)
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The frame's region: `8` bytes below RSP. -/
 def Fn.fr (c : Fn) : BitVec 64 := rspOf c.m - 224#64
@@ -66,7 +66,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : Fn}
+variable [Host] {c : Fn}
 
 /-- **A byte that a dispatch reads and keeps** is data memory, off the stack, none of the runtime's and not in `IN_TASK`. -/
 theorem Fn.Pre.poolByte (h : c.Pre) {q : BitVec 64} (hq : PoolByte c.T c.pool c.wp c.cell c.sc c.m.dmem q) :

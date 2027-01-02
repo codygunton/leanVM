@@ -151,7 +151,7 @@ end
 
 /-! ## The leaves' conditions -/
 
-theorem cA_spec [Kraken.Labels] {env : Env} {b : Bool} (h : cA.eval env = b) :
+theorem cA_spec [Host] {env : Env} {b : Bool} (h : cA.eval env = b) :
     b = !(decide ((env.vars 3).toNat < 17) && decide ((env.vars 3).toNat ≤ (env.vars 2).toNat)) := by
   subst h
   have e1 : c1.eval env = decide ((env.vars 3).toNat < 17) := by
@@ -173,7 +173,7 @@ theorem cA_spec [Kraken.Labels] {env : Env} {b : Bool} (h : cA.eval env = b) :
   generalize decide ((env.vars 3).toNat ≤ (env.vars 2).toNat) = y
   cases x <;> cases y <;> decide
 
-theorem cZ_spec [Kraken.Labels] {env : Env} {b : Bool} (h : cZ.eval env = b) :
+theorem cZ_spec [Host] {env : Env} {b : Bool} (h : cZ.eval env = b) :
     b = (!decide (env.vars 23 = 0) && decide ((env.vars 22).setWidth 32 = 0)) := by
   subst h
   have e1 : zA.eval env = decide (env.vars 23 = 0) := by
@@ -192,7 +192,7 @@ theorem cZ_spec [Kraken.Labels] {env : Env} {b : Bool} (h : cZ.eval env = b) :
   generalize decide ((env.vars 22).setWidth 32 = 0) = y
   cases x <;> cases y <;> decide
 
-theorem alignS_spec [Kraken.Labels] {env : Env} :
+theorem alignS_spec [Host] {env : Env} :
     (alignS.eval env).toNat = if 9 ≤ (env.vars 3).toNat then (env.vars 3).toNat else 8 := by
   simp only [alignS, Sym.eval, SBool.eval, CmpOp.apply, low, Width.bits, BitVec.setWidth_eq,
     BitVec.ult]
@@ -200,7 +200,7 @@ theorem alignS_spec [Kraken.Labels] {env : Env} :
   · simp [h, show ¬(env.vars 3).toNat < 9 by omega]
   · simp [h, show (env.vars 3).toNat < 9 by omega]
 
-theorem minS_spec [Kraken.Labels] {env : Env} :
+theorem minS_spec [Host] {env : Env} :
     (minS.eval env).toNat = min (env.vars 4).toNat (env.vars 2).toNat := by
   simp only [minS, Sym.eval, SBool.eval, CmpOp.apply, low, Width.bits, BitVec.setWidth_eq,
     BitVec.ult]
@@ -631,7 +631,7 @@ def PostP (rt : Runtime) (σ0 : RtState) (S : Nat) (m0 : MachineData) (g : Nat �
       (((g 22).setWidth 32 = 0 ∧ Handed S σ0 σ1 (fun _ ↦ False) m0 d (g 23) (reg m0 .rcx).toNat ∧
           (g 23).toNat % (reg m0 .rdx).toNat = 0 ∧
           σ1.live = (g 23, (reg m0 .rcx).toNat) :: σ0.live) ∨
-        ((g 22).setWidth 32 ≠ 0 ∧ σ1.live = σ0.live))
+        ((g 22).setWidth 32 ≠ 0 ∧ σ1.live = σ0.live ∧ Host.refuses))
 
 /-- After `memcpy`: DF clear, the hole as at the entry, the new block (ghost 23) handed out,
 aligned, live and holding the old block's first `min(old, n)` bytes. -/
@@ -659,7 +659,7 @@ def Done (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st : Machi
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
     (let p := reg m0 .rdi; let n0 := (reg m0 .rsi).toNat; let n := (reg m0 .rcx).toNat
       let q := reg st.data .rax
-      ∃ σ', ((q = 0 ∧ RtPost rt S σ0 σ' (fun _ ↦ False) m0 st.data ∧ σ'.live = σ0.live) ∨
+      ∃ σ', ((q = 0 ∧ RtPost rt S σ0 σ' (fun _ ↦ False) m0 st.data ∧ σ'.live = σ0.live ∧ Host.refuses) ∨
         (q ≠ 0 ∧ RtPostRel rt S σ0 σ' (InRange p n0) (InRange p n0) m0 st.data ∧
           Handed S σ0 σ' (InRange p n0) m0 st.data q n ∧
           q.toNat % (reg m0 .rdx).toNat = 0 ∧
@@ -1103,7 +1103,7 @@ theorem post_step (hp : NativeRustcX64.Placed code k) (hrule : CallRule m0) (hmc
     have hcz := (cZ_spec hz).symm
     rw [hv23, hv22] at hcz
     have hrax : reg st'.data .rax = 0 := hm.regs .rax (.lit 0) rfl
-    have hl : σ1.live = σ0.live := by
+    have hl : σ1.live = σ0.live ∧ Host.refuses := by
       rcases hcase with ⟨h0, -, -, hl⟩ | ⟨-, hl⟩
       · have hne : g 23 ≠ 0 := (hla1.2.2 _ (by rw [hl]; exact List.mem_cons_self ..)).2.2.1
         rw [decide_eq_false hne, decide_eq_true h0] at hcz

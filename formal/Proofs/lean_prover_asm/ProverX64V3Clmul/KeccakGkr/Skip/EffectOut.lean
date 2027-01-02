@@ -62,7 +62,7 @@ kept, the direction flag clear; memory changed (`Frame`, giving the runtime noth
 slot's words and the new blocks; the runtime keeps its live blocks live; a full slot keeps its
 placement, an empty one gets new blocks (`NewOut`), and a block live in `σ'` and not in `σ` is
 one of them; the totals the claim's model's (`claimModel`). -/
-structure ClaimOut [Kraken.Labels] (rt : Runtime) (S : Nat) (E : SkipEnv) (M : SkipModel)
+structure ClaimOut [Host] (rt : Runtime) (S : Nat) (E : SkipEnv) (M : SkipModel)
     (σ σ' : RtState) (pl : Place) (c : Claim) (m m' : MachineData) : Prop where
   saved : ∀ r, calleeSaved r = true → m'.regs.get64 r = m.regs.get64 r
   df : m'.df = false

@@ -54,7 +54,7 @@ box `box` (`32`-aligned, `30112` bytes, its sums' `16640` zero), R14 `F + 3816`;
 `F + 3680`; the box's vector headers at `30016` pointing to the weights `wb c` (`1600` words,
 `sb`'s weights); the block `blk` at `F + 528`, its `12800` words `block`; the constants; the
 regions apart where the run writes; the direction flag clear. -/
-structure StageIn [Kraken.Labels] (m : MachineData) (F box blk : BitVec 64) (wb : ℕ → BitVec 64)
+structure StageIn [Host] (m : MachineData) (F box blk : BitVec 64) (wb : ℕ → BitVec 64)
     (sb : SkipBlock) (block : ℕ → BitVec 64) : Prop where
   rsp : rspOf m = F
   frAl : F.toNat % 32 = 0

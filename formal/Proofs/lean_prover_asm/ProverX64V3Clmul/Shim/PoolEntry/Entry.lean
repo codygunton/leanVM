@@ -60,7 +60,7 @@ theorem not_still {σ : RtState} {M : BitVec 64 → Prop} {m : MachineData} {o :
 omit [Host] in
 /-- **The protected regions `rs` are off a pool between two dispatches**: off the scratches, and off all that its threads write. `hM`: what the pool holds is in `M` and none of it is `Still`. `hq`: a byte of `rs` in `M` is `Still`, and none is a static of
 the pool's threads. -/
-theorem warm_off [Kraken.Labels] {σ : RtState} {T : Nat} {p wp : BitVec 64} {sc : Scratches} {M : BitVec 64 → Prop} {d : DataMem} {rs : List (BitVec 64 × Nat)}
+theorem warm_off [Host] {σ : RtState} {T : Nat} {p wp : BitVec 64} {sc : Scratches} {M : BitVec 64 → Prop} {d : DataMem} {rs : List (BitVec 64 × Nat)}
     (hM : ∀ q, PoolMem p wp T d q ∨ InRegions (sc.regions T) q ∨ (∃ i < T, ThreadWord sc.tbs i q) ∨ 2 ≤ T ∧ LateOwn σ T sc.tbs q → M q ∧ ¬ Still tb d q)
     (hq : ∀ q, InRegions rs q → ¬ StartStatic q ∧ (M q → Still tb d q)) : ScratchPre T sc rs ∧ ProverAsm.Contract.Layout.BlocksOffPool σ p wp T sc.tbs d rs := by
   refine ⟨fun q hs hg ↦ ?_, fun b hbm q hin hlate ↦ ?_⟩

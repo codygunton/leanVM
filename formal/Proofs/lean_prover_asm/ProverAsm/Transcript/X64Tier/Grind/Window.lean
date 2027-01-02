@@ -34,7 +34,7 @@ sym_walk wWin := run ProverX64V3Clmul.Transcript.ProverStateGrind.code
 @[expose] public section
 
 section
-variable [Kraken.Labels] {c : Call} (he : Entry c)
+variable [Host] {c : Call} (he : Entry c)
 include he
 
 /-- **The thread's `IN_TASK` byte, after calls that dispatch** and may hand back some of the proof's

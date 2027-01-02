@@ -25,7 +25,7 @@ public section
 variable {T : Type}
 
 section
-variable [GPowTable T] [SharedGPowTable T] [Kraken.Labels] {c : Call T}
+variable [GPowTable T] [SharedGPowTable T] [Host] {c : Call T}
 
 /-- **The segment's facts after the runtime took back its blocks `bo`**, a call from the frame's
 base given `G` within them. -/

@@ -94,7 +94,7 @@ abbrev given (h : PsHeap) (hp : VecHdr) : List Region := h.proof.block 1 ++ hp.b
 (`PsCallPre`: the regions `extra` and the point's block apart from it, the stack and each other, none the runtime's) with no grind's
 challenge waiting; the round constants and `G_SPILL`; the coefficients `cs` at RDX; the value's and the challenge's bytes data memory; the
 point `pt` at R8; the regions `bind` writes apart from the runtime's GOT slots. -/
-def BindPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (a : Args) (sponge : Sponge) (proof : List UInt8)
+def BindPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (a : Args) (sponge : Sponge) (proof : List UInt8)
     (openings : List (List UInt8)) (h : PsHeap) (cs pt : List E) (hp : VecHdr) (m : MachineData) : Prop :=
   CallRule m ∧ a.InRegs m ∧
     PsCallPre rt (bindStack S) σ a.ps sponge proof openings h (a.extra ++ hp.block f192Bytes) m ∧
@@ -112,7 +112,7 @@ where it was unmapped (`RtPostRel`). The new blocks replace the old ones among t
 the runtime handed out (`Handed`): the point's new block may lie in the proof's old one.
 
 What a next call needs holds again: the regions apart from each other and the stack, none the runtime's, the direction flag clear. -/
-def BindPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (a : Args) (sponge : Sponge) (proof : List UInt8)
+def BindPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (a : Args) (sponge : Sponge) (proof : List UInt8)
     (openings : List (List UInt8)) (h : PsHeap) (cs pt : List E) (hp : VecHdr) (m m' : MachineData) : Prop :=
   ∃ r v sponge' proof', Prove.drive (ProverAsm.Model.KeccakGkr.Layer.bindRound cs) sponge proof = some ((r, v), sponge', proof') ∧
   ∃ σ' pv hp', let n := bindStack S
@@ -169,6 +169,7 @@ theorem bindStage_abort [Host] {s0 st : MachineState} (h : StageStop bindStage s
     simp only [bindStage, List.mem_cons, List.not_mem_nil, or_false] at mem
     rcases mem with rfl | rfl <;> exact ends.2
   | claim mem => cases mem
+  | record mem => cases mem
 
 /-- **The contract with the one end `AllocAbort`**, as a caller takes it. -/
 theorem BindSpec.abort [Host] {rt : Runtime} {S : Nat} (H : BindSpec rt S) {σ : RtState} {a : Args} {sponge : Sponge} {proof : List UInt8}

@@ -108,7 +108,7 @@ end
 /-! ## The values -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- **One past the larger count.** -/
 theorem cntMax_eval {a b : Nat} (ha : (E.vars 232).toNat % 2 ^ 32 = a) (hb : (E.vars 275).toNat = b) (hb32 : b < 2 ^ 32) :

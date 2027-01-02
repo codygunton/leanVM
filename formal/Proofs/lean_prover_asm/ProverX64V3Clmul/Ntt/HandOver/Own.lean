@@ -28,7 +28,7 @@ public section
 /-! ## Arithmetic and conditions -/
 
 /-- A leaf's one condition, true: `c` taken, or `c.not` not. -/
-theorem cond_true [Kraken.Labels] {env : Env} {c : SBool} {cs : List (SBool × Bool)} (hc : CondsOk env cs)
+theorem cond_true [Host] {env : Env} {c : SBool} {cs : List (SBool × Bool)} (hc : CondsOk env cs)
     (h : (cs == [(c, true)]) = true ∨ (cs == [(c.not, false)]) = true) : c.eval env = true := by
   simp only [beq_iff_eq] at h
   rcases h with rfl | rfl
@@ -37,7 +37,7 @@ theorem cond_true [Kraken.Labels] {env : Env} {c : SBool} {cs : List (SBool × B
     simpa [SBool.eval] using h1
 
 /-- A leaf's one condition, false: `c` not taken, or `c.not` taken. -/
-theorem cond_false [Kraken.Labels] {env : Env} {c : SBool} {cs : List (SBool × Bool)} (hc : CondsOk env cs)
+theorem cond_false [Host] {env : Env} {c : SBool} {cs : List (SBool × Bool)} (hc : CondsOk env cs)
     (h : (cs == [(c, false)]) = true ∨ (cs == [(c.not, true)]) = true) : c.eval env = false := by
   simp only [beq_iff_eq] at h
   rcases h with rfl | rfl
@@ -78,7 +78,7 @@ theorem sub_ofNat {a b : Nat} (hb : b ≤ a) (ha : a < 2 ^ 64) :
   simp only [Width.bits]
   omega
 
-theorem eval_zext8' [Kraken.Labels] {env : Env} {r o v : Nat} (h : env.load r o 1 = BitVec.ofNat 64 v) (hv : v < 256) :
+theorem eval_zext8' [Host] {env : Env} {r o v : Nat} (h : env.load r o 1 = BitVec.ofNat 64 v) (hv : v < 256) :
     (Sym.un (.zext .W8) .W32 (.load r o 1)).eval env = BitVec.ofNat 64 v := by
   simp only [Sym.eval, h, UnOp.apply]
   apply BitVec.eq_of_toNat_eq
@@ -86,7 +86,7 @@ theorem eval_zext8' [Kraken.Labels] {env : Env} {r o v : Nat} (h : env.load r o 
   simp only [BitVec.toNat_ofNat, Width.bits]
   omega
 
-theorem nS_eval [Kraken.Labels] {env : Env} {q : Nat} (h0 : env.vars 0 = BitVec.ofNat 64 q)
+theorem nS_eval [Host] {env : Env} {q : Nat} (h0 : env.vars 0 = BitVec.ofNat 64 q)
     (h1 : env.vars 1 = BitVec.ofNat 64 0) : nS.eval env = BitVec.ofNat 64 q := by
   show BinOp.apply .sub .W64 (BinOp.apply .sub .W64 (env.vars 0) (BitVec.ofNat 64 18446744073709551615))
     (if (SBool.cmp .ult .W64 (.var 1) (.lit 1)).eval env then BitVec.ofNat 64 1 else BitVec.ofNat 64 0) = _
@@ -100,7 +100,7 @@ theorem nS_eval [Kraken.Labels] {env : Env} {q : Nat} (h0 : env.vars 0 = BitVec.
   exact e _
 
 /-- The return address at `a`, read as the environment's load. -/
-theorem ret_load [Kraken.Labels] {env : Env} {r o : Nat} {m : MachineData}
+theorem ret_load [Host] {env : Env} {r o : Nat} {m : MachineData}
     (ha : env.base r + BitVec.ofNat 64 o = rspOf m)
     (hget : ∀ j < 8, env.mem0.get? (rspOf m + BitVec.ofNat 64 j) = m.dmem.get? (rspOf m + BitVec.ofNat 64 j))
     (hmap : Mapped m.dmem (rspOf m) 8) :
@@ -183,7 +183,7 @@ structure Ctx.Own (x : Ctx) (Rd Wr : BitVec 64 → Prop) : Prop where
   wr : ∀ i < x.L.fsz, Wr (x.F + BitVec.ofNat 64 i)
 
 /-- A walk under `tr`, its leaves by a property (`walk_cases`). -/
-theorem walk_casesR (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) {jt : List (Nat × Nat)} {cuts : List Nat}
+theorem walk_casesR (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s) {jt : List (Nat × Nat)} {cuts : List Nat}
     {env : Env} (hp : Placed code k) {i : Nat} {S : SState} {lv : List Leaf} (hw : run code jt cuts i S = some lv)
     (hwf : env.WFRo) (hret : ∀ lf ∈ lv, lf.stop.RetOk env k)
     (hRd : ∀ (r : Nat) (b : BitVec 64) (n : Nat), env.regions[r]? = some (b, n) → ∀ i < n, Rd (b + BitVec.ofNat 64 i))
@@ -271,7 +271,7 @@ theorem inC_eval (hn : x.Num) (ht : t < x.held / 2 ^ x.lr) (hrc : reg d x.L.cR =
   omega
 
 /-- **From the division on**: the walk to the sink's call (`divOk`). -/
-theorem after_div (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) (C : HoCode code x.L) (hp : Placed code k)
+theorem after_div (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s) (C : HoCode code x.L) (hp : Placed code k)
     (ho : x.Own Rd Wr) (hn : x.Num) (hwf : (x.headEnv k d).WFRo) (ht : t < x.held / 2 ^ x.lr)
     (hrc : reg d x.L.cR = BitVec.ofNat 64 t) (hc0 : x.chunk ≠ 0) {i : Nat} {lv : List Leaf} {S0 : SState}
     (hw : run code C.jt C.cuts i S0 = some lv) (hok : x.L.divOk lv = true) {st : MachineState}
@@ -295,7 +295,7 @@ theorem after_div (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) (C :
     cases h1
 
 /-- **From the head of task `t` to the sink's call**, or to a stop. -/
-theorem to_sink (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) (C : HoCode code x.L) (hp : Placed code k)
+theorem to_sink (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s) (C : HoCode code x.L) (hp : Placed code k)
     (ho : x.Own Rd Wr) (hn : x.Num) (hF : x.F.toNat + x.L.fsz ≤ 2 ^ 64) {st : MachineState}
     (hfm : Mapped st.data.dmem x.F x.L.fsz) (hw : x.Words st.data.dmem) (hwf : (x.headEnv k st.data).WFRo)
     (ht : t < x.held / 2 ^ x.lr) (hrc : reg st.data x.L.cR = BitVec.ofNat 64 t)
@@ -519,7 +519,7 @@ structure AfterSink (x : Ctx) (k t : Nat) (d : MachineData) (st : MachineState) 
   pc : x.c.stop = t ∧ st.pc = Host.addrOf (k + x.L.exit) ∨ x.c.stop ≠ t ∧ st.pc = Host.addrOf (k + x.L.head)
 
 /-- **From the sink's return for task `t`** to the next task's head, or after the last task to the loop's exit. -/
-theorem ret_walk (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) (C : HoCode code x.L) (hp : Placed code k)
+theorem ret_walk (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually tr P s) (C : HoCode code x.L) (hp : Placed code k)
     (ho : x.Own Rd Wr) (hF : x.F.toNat + x.L.fsz ≤ 2 ^ 64) {st : MachineState}
     (hfm : Mapped st.data.dmem x.F x.L.fsz) (hpc : st.pc = Host.addrOf (k + x.L.ret))
     (hrsp : rspOf st.data = x.F + 8#64) (hrb : reg st.data x.L.bR = BitVec.ofNat 64 x.c.stop)

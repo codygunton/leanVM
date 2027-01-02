@@ -70,9 +70,8 @@ omit [Host] in
 theorem keeps_trans {M : BitVec 64 → Prop} {a b c : DataMem} (h₁ : Keeps M a b) (h₂ : Keeps M b c) : Keeps M a c :=
   fun q hq ↦ (h₂ q hq).trans (h₁ q hq)
 
-omit [Host] in
 /-- `heldStep` reads the caller's registers only. -/
-theorem heldStep_congr [Kraken.Labels] {A : AllocEntries} {pc : Int64} {m₁ m₂ m' : MachineData} {d : DataMem}
+theorem heldStep_congr {A : AllocEntries} {pc : Int64} {m₁ m₂ m' : MachineData} {d : DataMem}
     {H : List (BitVec 64 × Nat)} (h : { m₁ with dmem := d } = { m₂ with dmem := d }) :
     heldStep A pc m₁ m' H = heldStep A pc m₂ m' H := by
   have hr : ∀ x, reg m₁ x = reg m₂ x := fun x ↦ by
@@ -161,7 +160,7 @@ theorem lib_step {S S' : Sys MachineState DataMem Ent G} {i : Nat} {t : Thr Mach
         (Call.fenced t.tb S.lib (view t.st (S.view (arch lib Call Spawn) i))) x.2 ∧
         P x.1 (heldStep glibcAlloc s.pc s.data x.1.data H) ∧ (∀ q, IdleW L q → Call.own S.lib q → Call.own g' q) ∧
         Keeps (fun q ↦ IdleW L q ∧ ¬ Call.own S.lib q ∧ ¬ Call.own g' q) (S.view (arch lib Call Spawn) i)
-          x.1.data.dmem) (.inl ⟨hl', hc⟩)
+          x.1.data.dmem) (.inl ⟨hl', Call.mono _ _ _ _ _ (fun _ _ h _ ↦ h) hc⟩)
   have hwF := (hsl S.lib _ hg hag).2.1
   -- the entries of the call that join the buffer name no byte of `IdleW L`
   have hoff : ∀ d g' (l : MachineState) (es : List Ent), view t.st d = view s d →

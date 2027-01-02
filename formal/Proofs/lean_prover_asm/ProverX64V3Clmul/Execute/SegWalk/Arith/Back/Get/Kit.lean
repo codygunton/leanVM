@@ -73,7 +73,7 @@ def GXC (r : PC) (ha : Bool) (g : Nat → BitVec 64) : Prop :=
 /-! ## `get(k)`'s cuts -/
 
 section
-variable [Kraken.Labels] (r : PC) (ha : Bool) (g : Nat → BitVec 64) (d : MachineData)
+variable [Host] (r : PC) (ha : Bool) (g : Nat → BitVec 64) (d : MachineData)
 
 /-- At `KE` (7713, `get(k)`'s entry). -/
 def QKE : Prop := r.Gh g ∧ MulMid r.c r.aa r.ab r.ac r.s d ∧ GX0 r ha g
@@ -196,9 +196,9 @@ end
 /-! ## Values -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem byte0_toNat (x : BitVec 64) : (Sym.byteOf x 0).toNat = x.toNat % 256 := by
   simp [Sym.byteOf]
 

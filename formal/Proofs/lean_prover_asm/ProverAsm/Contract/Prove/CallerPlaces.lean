@@ -77,7 +77,7 @@ theorem part_noWrap {a : BitVec 64} {o n N : Nat} (h : NoWrap a N) (hn : o + n �
   omega
 
 section
-variable [Kraken.Labels] {rt : Runtime} {K : DataMem → Prop} {S Sc : Nat} {σ0 σ : RtState} {m0 mx : MachineData}
+variable [Host] {rt : Runtime} {K : DataMem → Prop} {S Sc : Nat} {σ0 σ : RtState} {m0 mx : MachineData}
   {bl new : List HeapBlock} {q : BitVec 64}
 
 /-- The state at `cpu::prove`'s call and at `prove_execution`'s, for the lemmas below: the runtime's precondition and

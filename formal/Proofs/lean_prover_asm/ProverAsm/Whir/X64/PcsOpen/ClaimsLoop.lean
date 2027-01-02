@@ -84,7 +84,7 @@ structure ClaimSrc (a : PcsOpenArgs) (m0 : MachineData) (i : Nat) (c : StackPoin
   offAt : UsizeAt m0.dmem (off (off a.claims (56 * i)) 24) c.offset
   val : ∀ j (h : j < 3), UsizeAt m0.dmem (off (off a.claims (56 * i)) (32) + BitVec.ofNat 64 (8 * j)) ((ProverAsm.Statement.limbWords c.value)[j]'h)
   pt : EsAt m0.dmem ptr c.lowPoint
-  reg : (ptr, 24 * c.lowPoint.length) ∈ a.regions
+  reg : 0 < c.lowPoint.length → (ptr, 24 * c.lowPoint.length) ∈ a.regions
 
 theorem claim_src (hE : Entry rt S σ0 a m0) {i : Nat} (hi : i < a.rest.length) : ∃ c ptr, ClaimSrc a m0 i c ptr := by
   obtain ⟨-, hl, hc⟩ := hE.cls
@@ -97,8 +97,10 @@ theorem claim_src (hE : Entry rt S σ0 a m0) {i : Nat} (hi : i < a.rest.length) 
       simp only [ProverAsm.Statement.limbWords, List.mem_cons, List.not_mem_nil, or_false] at hw
       rcases hw with rfl | rfl | rfl <;> exact UInt64.toNat_lt _
     exact us_of_bytes hw h32 j hj
-  · unfold PcsOpenArgs.regions
-    refine List.mem_append_right _ (List.mem_map.mpr ⟨(a.claimPtrs[i], a.rest[i]), ?_, by simp⟩)
+  · intro h0
+    unfold PcsOpenArgs.regions
+    refine List.mem_append_right _ (List.mem_filter.mpr ⟨List.mem_map.mpr ⟨(a.claimPtrs[i], a.rest[i]), ?_, by simp⟩,
+      decide_eq_true (Nat.mul_pos (by decide) h0)⟩)
     exact List.mem_iff_getElem.mpr ⟨i, by simp [hi, hi2], by simp⟩
 
 /-- **The seven words of a claim are written** into its slot: the next claim is copied. -/
@@ -314,7 +316,7 @@ structure PtG (a : PcsOpenArgs) (m0 : MachineData) (g : Nat → BitVec 64) (c : 
 /-- The facts at 209: `malloc`'s answer for the point. -/
 def Q209 (rt : Runtime) (S : Nat) (σ0 : RtState) (a : PcsOpenArgs) (m0 : MachineData) (i : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ c ps cl ptr, PtG a m0 g c ps cl ptr ∧ ps.length = i ∧ g 56 = BitVec.ofNat 64 (24 * cl.lowPoint.length) ∧ g 57 = ptr ∧
-    (g 55 = 0 ∨ g 55 ≠ 0 ∧ (g 55).toNat % 8 = 0 ∧ HeapAt rt S σ0 m0 [] ((g 55, 24 * cl.lowPoint.length) :: copyBlocks a g c ps) (copyText a g ps) d)
+    (g 55 = 0 ∧ Host.refuses ∨ g 55 ≠ 0 ∧ (g 55).toNat % 8 = 0 ∧ HeapAt rt S σ0 m0 [] ((g 55, 24 * cl.lowPoint.length) :: copyBlocks a g c ps) (copyText a g ps) d)
 
 /-- The facts at 216: the point is copied. -/
 def Q216 (rt : Runtime) (S : Nat) (σ0 : RtState) (a : PcsOpenArgs) (m0 : MachineData) (i : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -387,8 +389,8 @@ theorem point_step (hp : NativeRustcX64.Placed code k) (hcpy : MemcpySpec rt Sg)
   have hg2 : g 2 = a.claims := (hA.fixed.regs .rcx).trans hE.rcx
   have hC := hG.copied
   refine hA.walk hp w209 ⟨trivial, rfl, trivial⟩ ⟨fun st1 ⟨hm, hcd, hpc⟩ => ?_, fun st1 ⟨hm, hcd, hpc⟩ => ?_, trivial⟩
-  · exact (stop_leaf hp hE hS hA (by decide +kernel) hm hpc e378 w378 (.inr ⟨rfl, rfl⟩)).mono fun _ h => .inr (hStp _ h)
-  obtain h0 | ⟨hne, hal, hH⟩ := hH
+  · exact (stop_leaf hp hE hS hA (by decide +kernel) hm hpc e378 w378 (.inr ⟨rfl, rfl⟩) (hH.elim (·.2) fun h => absurd ((test_zero hcd.1).mp rfl) h.1)).mono fun _ h => .inr (hStp _ h)
+  obtain ⟨h0, -⟩ | ⟨hne, hal, hH⟩ := hH
   · exact absurd ((test_zero hcd.1).mpr h0) (by decide)
   have hnw := hG.src.pt.1
   unfold NoWrap at hnw
@@ -405,7 +407,7 @@ theorem point_step (hp : NativeRustcX64.Placed code k) (hcpy : MemcpySpec rt Sg)
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hrn')
     have := hG.lt
     exact ⟨_, List.mem_cons_self, fun i hi' => by rw [hG.g54, off, BitVec.add_assoc, ← BitVec.ofNat_add]; exact inRange_lt (by simp only; omega)⟩
-  have hreg := hE.regs.1 (ptr, 24 * cl.lowPoint.length) (by simp [hG.src.reg])
+  have hreg := hE.regs.1 (ptr, 24 * cl.lowPoint.length) (by simp [hG.src.reg hG.pos])
   have hpm : Mapped m0.dmem ptr (24 * cl.lowPoint.length) := by
     have := ProverAsm.Transcript.X64Tier.BytesAt.mapped hG.src.pt.2
     rwa [show (cl.lowPoint.flatMap E.toBytes).length = 24 * cl.lowPoint.length from ptBytes_length cl] at this
@@ -495,7 +497,7 @@ theorem loop_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sg) 
     · show (c198.envAt k g st.data).load 6 8 8 = _
       rw [l8, BitVec.ofNat_toNat, BitVec.setWidth_eq]
     · rw [hrn] at h
-      exact h.elim (fun h => .inl h.1) fun ⟨h1, h2, h3⟩ => .inr ⟨h1, h2 3 (by decide) (by omega), h3⟩
+      exact h.elim (fun h => .inl ⟨h.1, h.2.2⟩) fun ⟨h1, h2, h3⟩ => .inr ⟨h1, h2 3 (by decide) (by omega), h3⟩
     · exact h.elim (fun h => point_step hp hcpy hSg hE hn hStp h) fun h => .done _ (.inr h)
 
 /-- **The whole loop**, from claim `i` on. -/

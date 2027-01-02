@@ -30,10 +30,10 @@ def PlaceStep (r : Nat → MachineState) (c : Nat) (G : Nat → Nat → Prop) (B
 def Along (r : Nat → MachineState) (Y : Int64 → Prop) (i j : Nat) : Prop := ∀ k, i ≤ k → k < j → Y (r k).pc
 
 /-- **The way of `r` from `i` to `j`**: `Own`, and each state on it is at an address of `On`, or `Y` holds of its address. -/
-def Seg [Kraken.Labels] (r : Nat → MachineState) (On : Int64 → Prop) (e a : Int64) (Y : Int64 → Prop) (i j : Nat) : Prop := Own r On e a i j ∧ Along r (fun q ↦ On q ∨ Y q) i j
+def Seg [Host] (r : Nat → MachineState) (On : Int64 → Prop) (e a : Int64) (Y : Int64 → Prop) (i j : Nat) : Prop := Own r On e a i j ∧ Along r (fun q ↦ On q ∨ Y q) i j
 
 /-- **The whole call of the callee at `e`.** -/
-def CallEnds [Kraken.Labels] (r : Nat → MachineState) (c : Nat) (e : Int64) (Y : Int64 → Prop) (B : Nat → Prop) (s : MachineState) (P : MachineState → Prop) : Prop :=
+def CallEnds [Host] (r : Nat → MachineState) (c : Nat) (e : Int64) (Y : Int64 → Prop) (B : Nat → Prop) (s : MachineState) (P : MachineState → Prop) : Prop :=
   s.pc = e ∧ ∀ i, c ≤ i → r i = s → (∃ j, i ≤ j ∧ Back (r i) (r j) ∧ Along r Y i j ∧ P (r j)) ∨ B i
 
 /-- **`r` passes the steps of `tc`** from `c` on, and `Y` holds of the address of each state that they start from. -/
@@ -75,11 +75,9 @@ end
 section
 variable [Host] {r : Nat → MachineState} {c i j k : Nat} {On : Int64 → Prop} {e a : Int64} {Y : Int64 → Prop} {B : Nat → Prop} {tc : MachineState → (MachineState → Prop) → Prop}
 
-omit [Host] in
-theorem Seg.refl [Kraken.Labels] : Seg r On e a Y i i := ⟨.refl _, .refl⟩
+theorem Seg.refl : Seg r On e a Y i i := ⟨.refl _, .refl⟩
 
-omit [Host] in
-theorem Seg.trans [Kraken.Labels] (h : Seg r On e a Y i j) (h' : Seg r On e a Y j k) : Seg r On e a Y i k := ⟨h.1.trans h'.1, h.2.trans h'.2⟩
+theorem Seg.trans (h : Seg r On e a Y i j) (h' : Seg r On e a Y j k) : Seg r On e a Y i k := ⟨h.1.trans h'.1, h.2.trans h'.2⟩
 
 /-- **`along_place` for `Seg`.** -/
 theorem along_seg {P : MachineState → Prop} {s : MachineState} (h : Eventually (PlaceStep r c (Seg r On e a Y) B) P s) (hc : c ≤ i) (hi : r i = s) : (∃ n, i ≤ n ∧ Seg r On e a Y i n ∧ P (r n)) ∨ ∃ u, i ≤ u ∧ Seg r On e a Y i u ∧ B u :=

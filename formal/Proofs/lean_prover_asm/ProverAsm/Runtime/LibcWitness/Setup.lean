@@ -1271,12 +1271,12 @@ theorem poolInit_alloc (hp : NativeRustcX64.Placed libc k) {tb : BitVec 64} (σ 
     · exact .inl ⟨h1, h2, σ', p, wp, h3⟩
     · exact .inr h
 
-/-- **`POOL`'s setup meets its contract**, for the witness's runtime. -/
-theorem poolInit_spec (hp : NativeRustcX64.Placed libc k) {tb : BitVec 64} : PoolInitSpec (wrt B) S tb 0 := fun σ T m hpre =>
+/-- **`POOL`'s setup meets its contract**, for the witness's runtime, on a host that may refuse (`hR`). -/
+theorem poolInit_spec (hp : NativeRustcX64.Placed libc k) {tb : BitVec 64} (hR : Host.refuses := by trivial) : PoolInitSpec (wrt B) S tb 0 := fun σ T m hpre =>
   (poolInit_alloc hp σ T m hpre).mono fun _ h => h.imp
     (fun ⟨h1, h2, σ', p, wp, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, w⟩ =>
       ⟨h1, h2, σ', p, wp, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, w, a12, a13, a14⟩)
-    fun h => .alloc (.inl h)
+    fun h => .alloc ⟨.inl h, hR⟩
 
 /-- **With two performance workers and room in the heap, the setup returns.** -/
 theorem pool2_returns (hp : NativeRustcX64.Placed libc k) {tb : BitVec 64} {σ : RtState} {m : MachineData} {h : Nat} (hpre : PoolInitPre (wrt B) S tb σ 2 m)

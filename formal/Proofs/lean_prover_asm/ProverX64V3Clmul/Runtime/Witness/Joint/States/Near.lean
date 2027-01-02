@@ -37,7 +37,7 @@ def Zone (q : BitVec 64) : Prop :=
 def Far (q : BitVec 64) : Prop := q.toNat < 8 ∨ 0x40001000 ≤ q.toNat
 
 /-- **The memory `d` with the runtime `rt` at `σ`**: `dT G C es` off `Zone`, and the blocks `L` live in the heap. -/
-structure Near [Kraken.Labels] [End] (G C : Label → Nat) (es : List Ent) (rt : Runtime) (L : List (BitVec 64 × Nat)) (σ : RtState) (d : DataMem) : Prop where
+structure Near [Host] [End] (G C : Label → Nat) (es : List Ent) (rt : Runtime) (L : List (BitVec 64 × Nat)) (σ : RtState) (d : DataMem) : Prop where
   data : Data es
   some : ∀ q : BitVec 64, 8 ≤ q.toNat → q.toNat < 0x40001000 → (d.get? q).isSome
   low : ∀ q : BitVec 64, q.toNat < 8 → (d.get? q).isNone
@@ -53,7 +53,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {G C : Label → Nat} {es : List Ent} {rs ts : List (BitVec 64 × Nat)} {m : MachineData} {S lo R : Nat}
+variable [Host] {G C : Label → Nat} {es : List Ent} {rs ts : List (BitVec 64 × Nat)} {m : MachineData} {S lo R : Nat}
 
 /-- What the program only reads is not at the lowest bytes. -/
 theorem fixed_low (hF : HostFacts G C) {r : BitVec 64 × Nat} (hr : r ∈ proveImageAll.fixed) {q : BitVec 64}
@@ -81,7 +81,7 @@ theorem Near.mapped (hN : Near G C es rt L σ d) {a : BitVec 64} {n : Nat} (h0 :
   have := (NativeRustcX64.Sym.inRange_iff (by omega)).mp (ProverAsm.Runtime.inRange_add (a := a) hi)
   exact hN.some _ (by omega) (by omega)
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem zone_low {q : BitVec 64} (h1 : 8 ≤ q.toNat) (h2 : q.toNat < 0x10000000) : ¬ Zone q := by
   unfold Zone
   omega

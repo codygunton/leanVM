@@ -30,9 +30,8 @@ theorem renew (hA : At k N A b s w n c m S B dT a e Q g st) {j : Nat} (hj : j �
   ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born,
     ⟨hA.p.df, hA.p.con, Nat.le_refl _, hj, inv_jn hA.p.inv, inv_jn hA.p.inv, ChunkJob.Grown.refl _ _ _ _ _, hA.p.q⟩⟩
 
-omit [Host] in
 /-- **Two passes make the job's entries.** -/
-theorem both [Kraken.Labels] {d d1 d2 : DataMem} (h0 : (Jn (newP A b s 0) A b s w n).Grown m S a e d d1)
+theorem both {d d1 d2 : DataMem} (h0 : (Jn (newP A b s 0) A b s w n).Grown m S a e d d1)
     (h1 : (Jn (newP A b s 1) A b s w n).Grown m S a e d1 d2) : (Jn (newG A b s) A b s w n).Grown m S a e d d2 := by
   refine ⟨fun j ha he i hi ↦ ?_, fun p hp hp' ↦ (h1.same p hp hp').trans (h0.same p hp hp'), fun p hp ↦ h1.kept p (h0.kept p hp)⟩
   have e0 : eAt d1 (ent A j) = outE A b s 0 d j := eAt_bytes fun i hi ↦ by rw [ent, add_ofNat_add]; exact h0.new j ha he i hi
@@ -254,9 +253,8 @@ theorem loop (R : Rn tr k (newG A b s) A b s w n c m S) :
     refine walk R.hl R.hp R.h (con_ok R.h) (Lay.cut_shape ..) hA (by simp) (by simp) wX ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
     exact .done _ (ChunkWalk.leave hA hm hpc eX)
 
-omit [Host] in
 /-- What the code reads is among what the contract lets it read. -/
-theorem rdn_sub [Kraken.Labels] (q : BitVec 64) (h : Rdn A b q) : (glueJob A b s w n).Rd q := by
+theorem rdn_sub (q : BitVec 64) (h : Rdn A b q) : (glueJob A b s w n).Rd q := by
   have hp : ∀ o, o + 16 ≤ 96 → InRange (A.pend + BitVec.ofNat 64 o) 16 q → InRange A.pend 96 q := fun o ho h ↦ by
     unfold InRange at h ⊢; bv_omega
   rcases h with h | h | h | h | h | h | h | h | h | h

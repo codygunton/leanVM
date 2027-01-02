@@ -21,8 +21,7 @@ public section
 
 variable [Host] {x : Cx} {A : PairsIn} {k : Nat} {tr : MachineState → (MachineState → Prop) → Prop}
 
-omit [Host] in
-theorem Hyp.nums [Kraken.Labels] (h : Hyp x A) {t : Nat} (ht : t < x.c.stop) : 96 * x.n < 2 ^ 64 ∧ 1024 * t < x.n ∧ 0 < chunkLen x.n t ∧
+theorem Hyp.nums (h : Hyp x A) {t : Nat} (ht : t < x.c.stop) : 96 * x.n < 2 ^ 64 ∧ 1024 * t < x.n ∧ 0 < chunkLen x.n t ∧
     chunkLen x.n t ≤ 1024 ∧ 1024 * t + chunkLen x.n t ≤ x.n ∧ (t + 1 < x.c.stop → chunkLen x.n t = 1024) ∧
     (chunkLen x.n t = if 1024 ≤ x.n - 1024 * t then 1024 else x.n - 1024 * t) := h.toGood.nums ht
 

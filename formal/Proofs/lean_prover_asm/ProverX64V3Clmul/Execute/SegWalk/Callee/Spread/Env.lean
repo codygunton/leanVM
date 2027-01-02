@@ -226,29 +226,29 @@ theorem senv_in {F sa vp : BitVec 64} {st : MachineData} {rs : List (BitVec 64 �
 
 end
 
-variable [Kraken.Labels] {F sa vp : BitVec 64} {st : MachineData} {rs : List (BitVec 64 × Nat)}
+variable [Host] {F sa vp : BitVec 64} {st : MachineData} {rs : List (BitVec 64 × Nat)}
   {ro : List Nat} {ret : BitVec 64}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The base of region `r + 3`. -/
 theorem senv_base {r : Nat} {b : BitVec 64} {n : Nat} (hr : rs[r]? = some (b, n)) :
     (senv F sa vp st rs ro ret).base (r + 3) = b := by
   simp [Env.base, Env.ofMachine, hr]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem senv_base0 : (senv F sa vp st rs ro ret).base 0 = F := by simp [Env.base, Env.ofMachine]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem senv_base1 : (senv F sa vp st rs ro ret).base 1 = sa := by simp [Env.base, Env.ofMachine]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem senv_base2 : (senv F sa vp st rs ro ret).base 2 = vp := by simp [Env.base, Env.ofMachine]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ofInt0 (b : BitVec 64) : b + BitVec.ofInt 64 0 = b := by
   rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem add0 (b : BitVec 64) : b + BitVec.ofNat 64 0 = b := BitVec.add_zero b
 
 /-- **`bodyS`'s state describes a body state**: RSP at the frame's offset `8`, R14 the segment; the
@@ -281,7 +281,7 @@ theorem match_body {ex : List Nat} {k : List (Reg64 × Sym)} {lab : List (Label 
 variable {env : Env} {S : SState} {st' : MachineData} {b0 : Bool} {o0 : Int} {ks : List Reg64}
   {vr : List (RegMm × List Sym)} {rv : List (Reg64 × Sym)} {W : List Write}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- One write's bytes. -/
 theorem wb_one {w : Write} {p : BitVec 64} :
     WB env [w] p ↔ InRange (env.base w.r + BitVec.ofNat 64 w.off) w.n p := by simp [WB]
@@ -324,7 +324,7 @@ theorem fw_put (O : OkAt env b0 o0 ks vr rv W S st') (h0 : env.regions[0]? = som
     fw c st'.dmem o (v.eval env).toNat :=
   leaf_put O h0 ho hp
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The kept words' offsets. -/
 theorem fix_off {p : Nat × Nat} (hp : p ∈ c.fix) : p.1 = 24 ∨ (88 ≤ p.1 ∧ p.1 + 8 ≤ 160) := by
   simp only [SCtx.fix, List.mem_cons, List.not_mem_nil, or_false] at hp
@@ -346,11 +346,11 @@ theorem fw_load (h0 : env.base 0 = c.F) {o n : Nat} (h : fw c env.mem0 o n) :
     (Sym.load 0 o 8).eval env = BitVec.ofNat 64 n :=
   ProverAsm.Runtime.X64.Reserve.load_wordAt (by rw [h0]; exact h)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ofNat_toNat (x : BitVec 64) : BitVec.ofNat 64 x.toNat = x := by
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A `Vec`'s elements** where memory agrees on its block. -/
 theorem VecW.keep {d d' : DataMem} {h : VecHdr} {l : List Nat} (hv : VecW d h.ptr l)
     (hl : l.length ≤ h.cap.toNat) (hag : ∀ q, InRegions (h.block 4) q → d'.get? q = d.get? q) :
@@ -638,14 +638,14 @@ theorem SCtx.Pre.frame_above (P : c.Pre) (hr : rspOf m = c.F) {o : Nat} (ho : o 
   rw [ProverX64V3Clmul.KeccakGkr.scratch_iff (by rw [hr, h1]; omega), hr, h1, h3] at hs
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The frame's words across a call** that keeps its bytes. -/
 theorem fw_agree {d d' : DataMem} {o n : Nat}
     (hag : ∀ i, o ≤ i → i < o + 8 → d'.get? (c.F + BitVec.ofNat 64 i) = d.get? (c.F + BitVec.ofNat 64 i))
     (h : fw c d o n) : fw c d' o n :=
   WordAt.of_agree h fun i hi ↦ by rw [addr_add]; exact hag _ (by omega) (by omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem Fix.agree {d d' : DataMem}
     (hag : ∀ i, i < frameBytes → (i < 32 ∨ 88 ≤ i) →
       d'.get? (c.F + BitVec.ofNat 64 i) = d.get? (c.F + BitVec.ofNat 64 i))

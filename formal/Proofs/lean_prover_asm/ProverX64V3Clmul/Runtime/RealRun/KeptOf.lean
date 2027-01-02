@@ -34,7 +34,7 @@ open ProverAsm.Statement.Commit.X64 (InRegions PoolReady)
 @[expose] public section
 
 /-- **The runtime's state**, each worker's record by the list `rs`. `ob`: the later call's objects, which are the caller's and not the runtime's. -/
-def Stop.σK [Kraken.Labels] (rs : List (BitVec 64)) (ob : List (BitVec 64 × Nat)) (R : Rec) (s : Stop) : RtState := { s.σP R with own := fun p ↦ (s.σP R).own p ∧ ¬ InRegions ob p, thr := fun i ↦ rs.getD i 0 }
+def Stop.σK [Host] (rs : List (BitVec 64)) (ob : List (BitVec 64 × Nat)) (R : Rec) (s : Stop) : RtState := { s.σP R with own := fun p ↦ (s.σP R).own p ∧ ¬ InRegions ob p, thr := fun i ↦ rs.getD i 0 }
 
 /-- **The memory between the two steps**: that of `s2`, with the caller's stack as at `s`. -/
 noncomputable def midMem (s s2 : Stop) : DataMem :=
@@ -45,7 +45,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {R : Rec} {s s2 : Stop} {rs : List (BitVec 64)} {ob : List (BitVec 64 × Nat)} {q : BitVec 64}
+variable [Host] {R : Rec} {s s2 : Stop} {rs : List (BitVec 64)} {ob : List (BitVec 64 × Nat)} {q : BitVec 64}
 
 /-! ## The state
 
@@ -87,8 +87,8 @@ theorem notOwnK {p : BitVec 64} (h : ¬ (s.σP R).own p) : ¬ (s.σK rs ob R).ow
 
 /-! ## The sets are in the regions -/
 
-omit [Kraken.Labels] in
-theorem static_in {l : List (Label × Nat)} [Kraken.Labels] {x : Label × Nat} (hx : x ∈ l) (h : InRange (addrOf x.1) x.2 q) : InRegions (staticRanges l) q :=
+omit [Host] in
+theorem static_in {l : List (Label × Nat)} [Host] {x : Label × Nat} (hx : x ∈ l) (h : InRange (addrOf x.1) x.2 q) : InRegions (staticRanges l) q :=
   ⟨_, List.mem_map.mpr ⟨x, hx, rfl⟩, h⟩
 
 theorem startOf_in (h : StartMem (s.σK rs ob R) s.threadCount s.tbs q) : InRegions (startOf rs s) q := by
@@ -270,7 +270,7 @@ theorem liveApart_of {S : Nat} (h : rtPreB R s S = true) : LiveApart (s.σK rs o
 
 /-! ## The late step -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The memory between the two steps, by address. -/
 theorem midMem_get (hn : (callerRange s).2 ≤ 2 ^ 64) (hm : Mapped s.data.dmem (callerRange s).1 (callerRange s).2) :
     (InRange (callerRange s).1 (callerRange s).2 q → (midMem s s2).get? q = s.data.dmem.get? q) ∧
@@ -285,7 +285,7 @@ theorem midMem_get (hn : (callerRange s).2 ≤ 2 ^ 64) (hm : Mapped s.data.dmem 
   · have h' : ¬ (q - (callerRange s).1).toNat < (callerRange s).2 := h
     rw [get?_writeBytes _ _ _ _ _ hn, ite_eq_right h']
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The array's entries but the dispatcher's. -/
 theorem entries_of {wp : BitVec 64} {T : Nat} (h : InRange (wp + BitVec.ofNat 64 workerBytes) (workerBytes * (T - 1)) q) :
     ∃ i, 0 < i ∧ i < T ∧ InRange (wp + BitVec.ofNat 64 (workerBytes * i)) workerBytes q := by
@@ -339,7 +339,7 @@ structure LateChecks (rs : List (BitVec 64)) (ob : List (BitVec 64 × Nat)) (R :
   handles : ∀ i, 0 < i → i < s.threadCount → (s.started i = true → s2.started i = true ∧ s.threadRec i = rs.getD i 0) ∧ (s2.started i = true → s2.threadRec i = rs.getD i 0)
   ids : WorkerIdsSet s2.threadCount s2.workers s2.tbs s2.data.dmem
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- For variables: with the stop's words in the place of `a` and `b`, the kernel evaluates them. -/
 private theorem lt_of_start {a : BitVec 64} {b : Nat} (h0 : 0 < a.toNat) (h : NoWrap a b) : b < 2 ^ 64 := by
   unfold NoWrap at h
@@ -662,7 +662,7 @@ theorem callerInput_of (h : (laterParts R s D).all (·.2 ()) = true) : CallerInp
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨_, hst⟩, -⟩, -⟩, hso⟩, -⟩, -⟩, -⟩, -⟩, hsg⟩ := h5
   refine
     { input := ?_, output := ?_, align := by rw [show (laterCtx rs (laterOwn s D) R s rt k).m0 = s.data from rfl, Stop.rsp_data]; exact h3, df := df_of h4, stack := stack_of hst
-      stackOwn := fun p hp ho ↦ ?_, stackGot := fun l hl i hi hp ↦ ?_, areas := fun p hp ↦ ?_, out := fun p hp ↦ ?_, buf := fun p hp ↦ ?_, outWrap := ?_, empty := fun h ↦ absurd h hcap
+      stackOwn := fun p hp ho ↦ ?_, stackGot := fun l hl i hi hp ↦ ?_, areas := fun p hp ↦ ?_, out := fun p hp ↦ ?_, buf := fun p hp ↦ ?_, outWrap := ?_
       got := fun p hp ↦ ?_, live := fun b hb ↦ ?_ }
   · show InputAt (InRegions D.regs) s.data.dmem (reg s.data .rdi) D.x
     rw [show reg s.data .rdi = s.reg .rdi from Stop.reg_data s .rdi]

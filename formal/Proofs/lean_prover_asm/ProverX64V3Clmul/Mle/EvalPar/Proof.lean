@@ -30,7 +30,7 @@ open ProverX64V3Clmul.Field.MultilinearMleEvalPar (code)
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σc : RtState} {T : Nat} {pool wp cell : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ σc : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {Lc : Nat → BitVec 64 × Nat} {m0 m : MachineData}
 
 theorem _root_.ProverAsm.Contract.Commit.MleEvalPar.MleEvalParPre.weak {rt' : Runtime} (hw : Weaker rt rt')
@@ -117,7 +117,7 @@ theorem mleEvalPar_run (hp : Placed code k) {kt kE : Nat}
     fun st ⟨hpc, hrsp, ⟨σ', lines', hmid, hnl⟩, hsv, hdf, hval⟩ ↦
       .inl ⟨hpc, hrsp, Mid.post hpre4.parts (by simp [mleRegions]) hmid hpos hnl hsv hdf hval⟩
   refine entry hp hEval hS304 rfl rfl hpre
-    (fun _ ⟨h1, h2, hpo⟩ ↦ .inl ⟨h1, h2, MleEvalParPost.weak (h02.trans (h23.trans h3)) hpo⟩)
+    (fun _ _ ⟨h1, h2, hpo⟩ ↦ .inl ⟨h1, h2, MleEvalParPost.weak (h02.trans (h23.trans h3)) hpo⟩)
     (fun h h' st hs ↦ .inr (hbad h h' st hs)) (fun _ st hs ↦ .inr hs) fun st hA' ↦ ?_
   refine packed_call (hPE pool wp sc σ.thr _ rfl rfl (by rw [List.length_take]; omega)) hS hSc hpre hA'
     (fun _ h ↦ .inr h) fun st' hpc hrsp hpost ↦ ?_
@@ -130,7 +130,7 @@ theorem mleEvalPar_run (hp : Placed code k) {kt kE : Nat}
   refine slots_spec hp h3 hpm he3 he4 hS2 (fun h st hs ↦ .inr (hfew h st hs)) hNam (fun _ h ↦ .inr h)
     fun st3 σ3 l3 sl hT3 ↦ ?_
   have hj := hpre4.entJ
-  refine task_spec hp htls hplt he4 hb0 hT3 (fun st4 σ4 dz h4 ↦ ?_) fun st4 σ4 dz _ hT h4 ↦ ?_
+  refine task_spec hp htls hplt he4 hb0 hT3 (fun st4 σ4 dz _ h4 ↦ ?_) fun st4 σ4 dz _ hT h4 ↦ ?_
   · exact (inline_path hp hpT hpE htlsT hplt (by omega) h24 hfree hb0 he4 hj h4).mono hgoal
   · exact (pool_path (X := mleDisp T pool wp cell sc σ.thr) (Sd := Sd) hp hfree hd (by omega) hSd hb0 he4 hj
       (hpre4.entryOk) (fun _ hq ↦ hpre4.ro_free hq) hT h4).mono hgoal

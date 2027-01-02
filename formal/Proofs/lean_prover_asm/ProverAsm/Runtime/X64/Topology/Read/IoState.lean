@@ -38,11 +38,11 @@ abbrev la [Kraken.Labels] (l : Label) : BitVec 64 := (Kraken.label! l).toBitVec
 abbrev osf [Kraken.Labels] : BitVec 64 := la hrkOsFunctions
 
 /-- The ranges that every one of these functions only reads. -/
-def ioRds [Kraken.Labels] : List Blk :=
+def ioRds [Host] : List Blk :=
   [(gotAddr "read", 8), (gotAddr "__errno_location", 8), (la hrkOsTable, 24)]
 
 /-- What they find there. -/
-structure IoWords [Kraken.Labels] (d : DataMem) : Prop where
+structure IoWords [Host] (d : DataMem) : Prop where
   read : WordAt d (gotAddr "read") 8 (la "read").toNat
   errno : WordAt d (gotAddr "__errno_location") 8 (la "__errno_location").toNat
   intr : WordAt d (la hrkOsTable + 16#64) 8 (la hrkIsInterrupted).toNat
@@ -54,7 +54,7 @@ def IoW [Kraken.Labels] (v p : BitVec 64) : Prop := InRange v 24 p ∨ InRange o
 def ws [Kraken.Labels] (v : BitVec 64) : List Blk := [(v, 24), (osf, 8)]
 
 /-- **What a call needs of these ranges**, `fds` the ones it reads besides `ioRds`. -/
-structure IoArgs [Kraken.Labels] (σ : RtState) (S : Nat) (take : List Blk) (v : BitVec 64) (fds : List Blk)
+structure IoArgs [Host] (σ : RtState) (S : Nat) (take : List Blk) (v : BitVec 64) (fds : List Blk)
     (m : MachineData) : Prop where
   out : OutOk σ S m v 24
   osf : OutOk σ S m Read.osf 8
@@ -65,7 +65,7 @@ structure IoArgs [Kraken.Labels] (σ : RtState) (S : Nat) (take : List Blk) (v :
   words : IoWords m.dmem
 
 /-- **A function's entry**, which takes the blocks `take`; `R` the other live blocks. -/
-structure Ent [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (take : List Blk) (v : BitVec 64)
+structure Ent [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (take : List Blk) (v : BitVec 64)
     (fds R : List Blk) (m0 : MachineData) : Prop where
   ok : CallOk rt S σ0 take m0
   live : σ0.live.Perm (take ++ R)
@@ -75,14 +75,14 @@ structure Ent [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (take : L
 def Wr [Kraken.Labels] (S : Nat) (m0 : MachineData) (v p : BitVec 64) : Prop := scratch m0 S p ∨ IoW v p
 
 /-- **A state of the body**, RSP `d` above the frame's base. -/
-structure St [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (take : List Blk) (v : BitVec 64) (R : List Blk)
+structure St [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (take : List Blk) (v : BitVec 64) (R : List Blk)
     (m0 : MachineData) (F : Nat) (pu : List (Reg64 × Nat)) (d : Nat) (σ : RtState) (L : List Blk)
     (ex : List (Nat × BitVec 64)) (m : MachineData) : Prop where
   body : Body rt σ0 take (Wr S m0 v) R m0 σ L m
   fr : Fr F d ex pu [] m0 m
 
 /-- The environment of a walk, `Ys` its own ranges. -/
-abbrev ienv [Kraken.Labels] (F : Nat) (m0 : MachineData) (v : BitVec 64) (Ys : List Blk) (m : MachineData)
+abbrev ienv [Host] (F : Nat) (m0 : MachineData) (v : BitVec 64) (Ys : List Blk) (m : MachineData)
     (ret : BitVec 64) : Env := wenv F m0 (ws v) (ioRds ++ Ys) m ret
 
 /-- A range that a walk may read. -/
@@ -132,7 +132,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S' F d d' : Nat} {σ0 σ σ' : RtState} {take L L' R tk gv fds Ys : List Blk}
+variable [Host] {rt : Runtime} {S S' F d d' : Nat} {σ0 σ σ' : RtState} {take L L' R tk gv fds Ys : List Blk}
   {v : BitVec 64} {m0 m m1 m2 : MachineData} {pu : List (Reg64 × Nat)} {ex ex' : List (Nat × BitVec 64)}
   {lim : List (Nat × Nat × Nat)} {ret : BitVec 64} {G : BitVec 64 → Prop}
 
@@ -351,7 +351,7 @@ theorem Ent.vkeep (he : Ent rt S σ0 take v fds R m0) (hF : F ≤ S)
 
 /-! ## A call -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A part of the caller's bytes. -/
 theorem callerBytes_sub {a : BitVec 64} {n o k : Nat} (h : CallerBytes σ S m a n) (hk : 0 < k) (ho : o + k ≤ n) :
     CallerBytes σ S m (a + BitVec.ofNat 64 o) k := by
@@ -544,7 +544,7 @@ theorem pick {env : Env} {a b : Sym} :
   · rw [HashSet.ite_true h]
     exact ⟨HashSet.le64 (HashSet.not_true h), fun _ h ↦ h⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `errno`, as the code hands it on: sign-extended, then its low half. -/
 theorem errno_four {d : DataMem} {e : BitVec 64} (h : ((((((BitVec.ofNat 64 (wordOf d e 4)).setWidth 32).signExtend
     64).setWidth 32).setWidth 64).setWidth 32) = 4#32) : Interrupted d e := by
@@ -576,19 +576,19 @@ theorem osf_tab {env : Env} (h1 : env.base 2 = osf) (h2 : Mapped env.mem0 osf 8)
   rw [← h, h3, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h4]
   exact wordAt_self h2
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word below a sum that does not wrap. -/
 theorem lit_nat {n : Nat} (h : n < 2 ^ 64) : (BitVec.ofNat 64 n).toNat = n := by
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The word of all ones, its literal taken as `N`. -/
 theorem ofNat_neg1 {N : Nat} (hN : N + 1 = 2 ^ 64) : BitVec.ofNat 64 N = -1#64 := by
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_ofNat, BitVec.toNat_neg, BitVec.toNat_ofNat]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A difference of two words. -/
 theorem toNat_sub_of_le' {x y : BitVec 64} (h : y.toNat ≤ x.toNat) : (x - y).toNat = x.toNat - y.toNat := by
   rw [BitVec.toNat_sub]
@@ -598,7 +598,7 @@ theorem toNat_sub_of_le' {x y : BitVec 64} (h : y.toNat ≤ x.toNat) : (x - y).t
 
 /-! ## The runtime's bytes -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem OwnSame.trans (h1 : OwnSame σ m m1) (h2 : OwnSame σ m1 m2) : OwnSame σ m m2 :=
   fun p hp ↦ (h2 p hp).trans (h1 p hp)
 

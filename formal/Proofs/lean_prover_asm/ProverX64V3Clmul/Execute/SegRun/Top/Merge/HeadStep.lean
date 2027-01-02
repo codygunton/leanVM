@@ -47,7 +47,7 @@ open ProverX64V3Clmul.Trace (eval_load ofNat_toNat')
 
 public section
 
-variable [Kraken.Labels] {c : Ctx}
+variable [Host] {c : Ctx}
 
 /-- The frame's offset `o` is region 0's `o + 8`. -/
 theorem frame_add (c : Ctx) (o : Nat) :
@@ -60,13 +60,13 @@ theorem frame_load {E : Env} (h0 : E.base 0 = c.R - 8#64) {o v : Nat}
     (h : WordAt E.mem0 (c.R + BitVec.ofNat 64 o) 8 v) : E.load 0 (o + 8) 8 = BitVec.ofNat 64 v :=
   eval_load (by rw [h0, frame_add]; exact h)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- An 8-byte word's value is below `2 ^ 64`. -/
 theorem wordAt8_lt {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 8 v) : v < 2 ^ 64 := by
   rw [← h.2]
   exact (wordOf_lt_pow d a 8).trans_eq (by norm_num)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `BitVec.ofNat 64` is injective below `2 ^ 64`. -/
 theorem ofNat_inj64 {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64)
     (h : BitVec.ofNat 64 a = BitVec.ofNat 64 b) : a = b := by

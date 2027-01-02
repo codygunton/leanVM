@@ -30,7 +30,7 @@ def OffThreads [Kraken.Labels] (tbs : Nat → BitVec 64) (off i : Nat) (q : BitV
 /-- **The threads `1` to `i - 1`**, `off` the offset of `SCRATCH`: no other number names a thread; each
 thread's words and its `SCRATCH` are memory the run got, now the thread's: not the runtime's, in no live
 block, and those of different use apart. The blocks that became live come from the runtime (`NewFromRt`). -/
-structure ThreadsAt [Kraken.Labels] (σ : RtState) (m : MachineData) (σ1 : RtState) (d : DataMem) (off i : Nat) : Prop where
+structure ThreadsAt [Host] (σ : RtState) (m : MachineData) (σ1 : RtState) (d : DataMem) (off i : Nat) : Prop where
   first : σ1.tls 0 = σ.tls 0
   rest : ∀ j, 0 < j → i ≤ j → σ1.tls j = 0
   named : ∀ j, 0 < j → j < i → σ1.tls j ≠ 0
@@ -47,7 +47,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {σ σ1 σ2 : RtState} {m : MachineData} {d d' : DataMem} {off i T : Nat} {Z : BitVec 64 → Prop}
+variable [Host] {σ σ1 σ2 : RtState} {m : MachineData} {d d' : DataMem} {off i T : Nat} {Z : BitVec 64 → Prop}
 
 /-- **Before the first creation**: the runtime names no worker, and its threads are the entry's. -/
 theorem ThreadsAt.none (h0 : ∀ j, 0 < j → σ.tls j = 0) (ht : σ1.tls = σ.tls)

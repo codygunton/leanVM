@@ -66,10 +66,11 @@ theorem mallocAt_aligned (n : Nat) : MallocAligned n mallocAt := fun k hk _ ↦ 
   rcases (by omega : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4) with rfl | rfl | rfl | rfl | rfl <;> decide
 
 /-- **The witness's `malloc` of `n` bytes can succeed** on the library's state `g` and the memory `d`: `n > 0`, no block
-at `mallocAt` is live, and the `n` bytes there do not wrap, are data memory and are the library's. -/
+at `mallocAt` is live, and the `n` bytes there do not wrap, are data memory and are the library's, fewer than `2 ^ 56`
+of them (`Handed`'s bound). -/
 def MallocOk (g : WLib Th) (d : DataMem) (n : Nat) : Prop :=
   0 < n ∧ (∀ n', ¬ g.B mallocAt n') ∧ NoWrap mallocAt n ∧ Mapped d mallocAt n ∧
-    ∀ i < n, g.O (mallocAt + BitVec.ofNat 64 i)
+    (∀ i < n, g.O (mallocAt + BitVec.ofNat 64 i)) ∧ n < 2 ^ 56
 
 /-- `malloc(n)` on it, from the memory `d`: when it can succeed (`MallocOk`), the `n` bytes at `mallocAt` are a live
 block and the library's no more; else nothing changes but as the propositions say. -/
@@ -88,15 +89,15 @@ def WLib.alloc (g : WLib Th) (d : DataMem) (n : Nat) : WLib Th where
   bhole a m h i hi := by
     rcases h with h | ⟨hc, rfl, rfl⟩
     · exact g.bhole a m h i hi
-    · exact g.ohole _ (hc.2.2.2.2 i hi)
+    · exact g.ohole _ (hc.2.2.2.2.1 i hi)
   ohole q h := g.ohole q h.1
   disj a m b m' ha hb hab i hi j hj e := by
     rcases ha with ha | ⟨hc, rfl, rfl⟩
     · rcases hb with hb | ⟨hc', rfl, rfl⟩
       · exact g.disj a m b m' ha hb hab i hi j hj e
-      · exact g.bo a m ha i hi (e ▸ hc'.2.2.2.2 j hj)
+      · exact g.bo a m ha i hi (e ▸ hc'.2.2.2.2.1 j hj)
     · rcases hb with hb | ⟨-, rfl, -⟩
-      · exact g.bo b m' hb j hj (e ▸ hc.2.2.2.2 i hi)
+      · exact g.bo b m' hb j hj (e ▸ hc.2.2.2.2.1 i hi)
       · exact hab rfl
   bo a m h i hi ho := by
     rcases h with h | ⟨hc, rfl, rfl⟩
@@ -130,7 +131,7 @@ abbrev Maps (g' : WLib Th) (st st' : MachineState) : Prop :=
 /-! ## A call's frame, its agreement and its return -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {l : Label} {R W Rel : MachineData → BitVec 64 → Prop}
+variable [Host] {rt : Runtime} {l : Label} {R W Rel : MachineData → BitVec 64 → Prop}
   {Pre : MachineData → Prop} {Post : WLib Th → MachineData → MachineData → Prop}
 
 theorem libCallAt_mono {g : WLib Th} {st : MachineState} {P Q : WLib Th → MachineState → Prop}
@@ -319,13 +320,13 @@ theorem libCallAt_retM {g g' : WLib Th} {st : MachineState} {P : WLib Th → Mac
       revert hn this
       cases d.get? q <;> cases st.data.dmem.get? q <;> simp, hdf, hP⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A block handed out stays one in a memory that has the return's bytes of `mergeL`, `Old`'s among them. -/
 theorem handed_tr {g g' : WLib Th} {Old F : BitVec 64 → Prop} {a0 : DataMem} {m' : MachineData} {p : BitVec 64}
     {n : Nat} (hOld : ∀ q, Old q → F q) (h : Handed C0 WLib.B Old g g' m' p n) :
     Handed C0 WLib.B Old g g' { m' with dmem := mergeIf a0 m'.dmem (mergeL F g g' m'.dmem) } p n := by
-  obtain ⟨h1, h2, h3, h4, h5⟩ := h
-  refine ⟨h1, h2, h3, fun i hi ↦ ?_, h5⟩
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := h
+  refine ⟨h1, h2, h3, fun i hi ↦ ?_, h5, h6, h7⟩
   show ((mergeIf a0 m'.dmem (mergeL F g g' m'.dmem)).get? (p + BitVec.ofNat 64 i)).isSome
   rw [mergeIf_in ((h3 i hi).1.elim (fun h ↦ .inr (.inr ⟨h, h4 i hi⟩)) fun h ↦ .inl (hOld _ h))]
   exact h4 i hi
@@ -335,7 +336,7 @@ end
 /-! ## The entries apart -/
 
 section
-variable [Kraken.Labels] {A : AllocEntries}
+variable [Host] {A : AllocEntries}
 
 set_option hygiene false in
 /-- Two entries of `startHeapAddrs` are apart, `hd` being its `Nodup`. -/
@@ -611,14 +612,14 @@ abbrev retSt (A : AllocEntries) (st : MachineState) : MachineState :=
 /-- `d` with the byte at `q` set to `v`, if it is data memory. -/
 def putIf (d : DataMem) (q : BitVec 64) (v : UInt8) : DataMem := if (d.get? q).isSome then d.insert q v else d
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem get?_putIf_ne {d : DataMem} {q x : BitVec 64} {v : UInt8} (h : x ≠ q) : (putIf d q v).get? x = d.get? x := by
   unfold putIf
   split
   · simp only [Std.ExtHashMap.get?_eq_getElem?, Std.ExtHashMap.getElem?_insert, beq_iff_eq, Ne.symm h, ite_false]
   · rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem isSome_putIf (d : DataMem) (q x : BitVec 64) (v : UInt8) :
     ((putIf d q v).get? x).isSome = (d.get? x).isSome := by
   by_cases hx : x = q
@@ -629,7 +630,7 @@ theorem isSome_putIf (d : DataMem) (q x : BitVec 64) (v : UInt8) :
     · rfl
   · rw [get?_putIf_ne hx]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem get?_putIf_self {d : DataMem} {q : BitVec 64} {v : UInt8} (h : (d.get? q).isSome) :
     (putIf d q v).get? q = some v := by
   unfold putIf
@@ -642,19 +643,19 @@ def setErrno (e : BitVec 64) (d : DataMem) : DataMem :=
   putIf (putIf (putIf (putIf d (e + BitVec.ofNat 64 0) 12) (e + BitVec.ofNat 64 1) 0) (e + BitVec.ofNat 64 2) 0)
     (e + BitVec.ofNat 64 3) 0
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem setErrno_out {e x : BitVec 64} {d : DataMem} (h : ¬ InRange e 4 x) : (setErrno e d).get? x = d.get? x := by
   have hne : ∀ j < 4, x ≠ e + BitVec.ofNat 64 j := fun j hj hx ↦ h (hx ▸ inRange_add hj (by decide))
   unfold setErrno
   rw [get?_putIf_ne (hne 3 (by omega)), get?_putIf_ne (hne 2 (by omega)), get?_putIf_ne (hne 1 (by omega)),
     get?_putIf_ne (hne 0 (by omega))]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem setErrno_isSome (e x : BitVec 64) (d : DataMem) : ((setErrno e d).get? x).isSome = (d.get? x).isSome := by
   unfold setErrno
   simp only [isSome_putIf]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem setErrno_enomem {e : BitVec 64} {d : DataMem} (h : (d.get? e).isSome) : (setErrno e d).get? e = some 12 := by
   have h0 : e + BitVec.ofNat 64 0 = e := by simp
   unfold setErrno
@@ -666,19 +667,19 @@ def putBytes (d : DataMem) (a : BitVec 64) (v : Nat) : Nat → DataMem
   | 0 => d
   | n + 1 => putIf (putBytes d a v n) (a + BitVec.ofNat 64 n) (UInt8.ofNat (v / 256 ^ n))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem isSome_putBytes (d : DataMem) (a : BitVec 64) (v : Nat) (x : BitVec 64) :
     ∀ n, ((putBytes d a v n).get? x).isSome = (d.get? x).isSome
   | 0 => rfl
   | n + 1 => (isSome_putIf _ _ _ _).trans (isSome_putBytes d a v x n)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem putBytes_out {d : DataMem} {a x : BitVec 64} {v : Nat} :
     ∀ {n}, (∀ j < n, x ≠ a + BitVec.ofNat 64 j) → (putBytes d a v n).get? x = d.get? x
   | 0, _ => rfl
   | n + 1, h => (get?_putIf_ne (h n (by omega))).trans (putBytes_out fun j hj ↦ h j (by omega))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem putBytes_in {d : DataMem} {a : BitVec 64} {v : Nat} (hm : Mapped d a 8) :
     ∀ {n}, n ≤ 8 → ∀ j < n, (putBytes d a v n).get? (a + BitVec.ofNat 64 j) = some (UInt8.ofNat (v / 256 ^ j))
   | 0, _, _, hj => absurd hj (by omega)
@@ -727,12 +728,12 @@ theorem fatal_exists {rt : Runtime} {W : MachineData → BitVec 64 → Prop} {li
     revert hn this
     cases d.get? q <;> cases st.data.dmem.get? q <;> simp
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem get?_insert_ne {d : DataMem} {q x : BitVec 64} {v : UInt8} (h : q ≠ x) :
     (d.insert q v).get? x = d.get? x := by
   simp only [Std.ExtHashMap.get?_eq_getElem?, Std.ExtHashMap.getElem?_insert, beq_iff_eq, h, ite_false]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem get?_insert_self {d : DataMem} {q : BitVec 64} {v : UInt8} : (d.insert q v).get? q = some v := by
   simp [Std.ExtHashMap.get?_eq_getElem?]
 
@@ -741,13 +742,13 @@ def mapBlock (d : DataMem) (a : BitVec 64) : Nat → DataMem
   | 0 => d
   | n + 1 => (mapBlock d a n).insert (a + BitVec.ofNat 64 n) 0
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mapBlock_out {d : DataMem} {a x : BitVec 64} :
     ∀ {n}, (∀ j < n, x ≠ a + BitVec.ofNat 64 j) → (mapBlock d a n).get? x = d.get? x
   | 0, _ => rfl
   | n + 1, h => (get?_insert_ne fun e ↦ h n (by omega) e.symm).trans (mapBlock_out fun j hj ↦ h j (by omega))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem isSome_mapBlock {d : DataMem} {a x : BitVec 64} (hx : (d.get? x).isSome) :
     ∀ n, ((mapBlock d a n).get? x).isSome
   | 0 => hx
@@ -757,7 +758,7 @@ theorem isSome_mapBlock {d : DataMem} {a x : BitVec 64} (hx : (d.get? x).isSome)
     · rw [e, get?_insert_self]; rfl
     · rw [get?_insert_ne e]; exact isSome_mapBlock hx n
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mapBlock_in {d : DataMem} {a : BitVec 64} :
     ∀ {n}, ∀ j < n, ((mapBlock d a n).get? (a + BitVec.ofNat 64 j)).isSome
   | 0, _, hj => absurd hj (by omega)
@@ -899,11 +900,11 @@ theorem alloc_ret (hS : StartApart A) {rt : Runtime} {off tb : BitVec 64} {g : W
     · have hr : retA A (tb + off) g st = retWith st.data mallocAt st.data.dmem := by
         simp only [retA, hpc, hok, ite_true]
       rw [hr]
-      have ⟨_, hnl, hnw, hmap, hown⟩ := hok
+      have ⟨_, hnl, hnw, hmap, hown, hsz⟩ := hok
       refine libCallAt_retW h ⟨hkp, fun _ ↦ ?_⟩
       rw [retWith_rax]
       exact ⟨⟨.inr ⟨hok, rfl, rfl⟩, fun n' h ↦ (hnl n' h).elim,
-        fun i hi ↦ ⟨.inl (hown i hi), fun ho ↦ ho.2 ⟨hok, i, hi, rfl⟩⟩, hmap, hnw⟩, mallocAt_aligned _⟩
+        fun i hi ↦ ⟨.inl (hown i hi), fun ho ↦ ho.2 ⟨hok, i, hi, rfl⟩⟩, hmap, hnw, hsz, by decide⟩, mallocAt_aligned _⟩
     · have hr : retA A (tb + off) g st = retWith st.data 0#64 (setErrno (tb + off) st.data.dmem) := by
         simp only [retA, hpc, hok, ite_true, ite_false]
       rw [hr]
@@ -995,27 +996,27 @@ theorem errno_ret {rt : Runtime} {off tb : BitVec 64} {g : WLib Th} {st : Machin
 abbrev futexF (rt : Runtime) (W : MachineData → BitVec 64 → Prop) (st : MachineState) (q : BitVec 64) : Prop :=
   libRd rt futexRd st.data q ∨ libWr rt W st.data q
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte among the `n` from `a` of a footprint's region, by its index. -/
 theorem in_of_lt {a : BitVec 64} {n j : Nat} (hj : j < n) (hn : n ≤ 2 ^ 64) : InRange a n (a + BitVec.ofNat 64 j) := by
   unfold InRange
   rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   exact hj
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem futexRd_tr {rt : Runtime} {W : MachineData → BitVec 64 → Prop} {st : MachineState} {d : DataMem}
     (hag : ∀ q, futexF rt W st q → st.data.dmem.get? q = d.get? q) :
     ∀ j < 8, st.data.dmem.get? (rspOf st.data + 8#64 + BitVec.ofNat 64 j) =
       d.get? (rspOf st.data + 8#64 + BitVec.ofNat 64 j) :=
   fun j hj ↦ hag _ (.inl (.inr (in_of_lt hj (by decide))))
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem wakePre_tr {rt : Runtime} {W : MachineData → BitVec 64 → Prop} {st : MachineState} {d : DataMem}
     (hag : ∀ q, futexF rt W st q → st.data.dmem.get? q = d.get? q)
     (h : FutexWakeArgs st.data) : FutexWakeArgs { st.data with dmem := d } :=
   ⟨h.1, h.2.1, h.2.2.1, mapped_tr h.2.2.2 (futexRd_tr hag)⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem waitPre_tr {rt : Runtime} {W : MachineData → BitVec 64 → Prop} {st : MachineState} {d : DataMem}
     (hag : ∀ q, futexF rt W st q → st.data.dmem.get? q = d.get? q)
     (h : FutexWaitPre st.data) : FutexWaitPre { st.data with dmem := d } := by
@@ -1026,7 +1027,7 @@ theorem waitPre_tr {rt : Runtime} {W : MachineData → BitVec 64 → Prop} {st :
 /-- The caller's footprint of a futex call: the thread's `errno` word. -/
 abbrev errW (off tb : BitVec 64) : MachineData → BitVec 64 → Prop := fun _ ↦ InRange (tb + off) 4
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The `errno` word's facts survive the merge of the return's footprint bytes into the old memory. -/
 theorem errno_merge {rt : Runtime} {off tb : BitVec 64} {g g' : WLib Th} {st : MachineState} {d : DataMem}
     {m' : MachineData} (hag : ∀ q, futexF rt (errW off tb) st q → st.data.dmem.get? q = d.get? q) :
@@ -1111,11 +1112,11 @@ theorem wait_ret {rt : Runtime} {off tb : BitVec 64} {g : WLib Th} {st : Machine
 /-! ## The witness's futex -/
 
 /-- At `syscall`'s entry with a futex wake's operation. -/
-def WakeAt [Kraken.Labels] (st : MachineState) : Prop :=
+def WakeAt [Host] (st : MachineState) : Prop :=
   st.pc = Kraken.label! "syscall" ∧ ¬ MemPc st.pc ∧ (reg st.data .rdi).toNat = 202 ∧ (reg st.data .rdx).toNat = 129
 
 /-- At `syscall`'s entry with a futex wait's operation. -/
-def WaitAt [Kraken.Labels] (st : MachineState) : Prop :=
+def WaitAt [Host] (st : MachineState) : Prop :=
   st.pc = Kraken.label! "syscall" ∧ ¬ MemPc st.pc ∧ (reg st.data .rdi).toNat = 202 ∧ (reg st.data .rdx).toNat = 137
 
 open Classical in
@@ -1169,7 +1170,7 @@ theorem f_ret {rt : Runtime} {off tb : BitVec 64} {g : WLib Th} {st : MachineSta
 
 /-! ## The other functions (group A of `otherRows`) -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A function injective on a list whose image has no duplicate. -/
 theorem inj_of_nodup_map {α β : Type} {f : α → β} :
     ∀ {l : List α}, (l.map f).Nodup → ∀ {x y : α}, x ∈ l → y ∈ l → f x = f y → x = y
@@ -1182,24 +1183,24 @@ theorem inj_of_nodup_map {α β : Type} {f : α → β} :
     · exact (hd.1 (e.symm ▸ List.mem_map.mpr ⟨x, hx', rfl⟩)).elim
     · exact inj_of_nodup_map hd.2 hx' hy' e
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem otherRows_syscall : ∀ r ∈ otherRows, r.num ≠ none → r.name = "syscall" := by
   simp +decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem otherRows_num : ∀ r ∈ otherRows, ∀ n, r.num = some n → n ≠ 202 := by
   simp +decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem otherRows_create : ∀ r ∈ otherRows, r.name ≠ "pthread_create" := by
   simp +decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A row is told by its name and its number. -/
 theorem otherRows_key : (otherRows.map fun r ↦ (r.name, r.num)).Nodup := by
   simp +decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A row's writes read registers only. -/
 theorem otherRows_wr {r : OtherRow} (hr : r ∈ otherRows) (m : MachineData) (d : DataMem) (q : BitVec 64) :
     r.wr { m with dmem := d } q ↔ r.wr m q := by
@@ -1207,7 +1208,7 @@ theorem otherRows_wr {r : OtherRow} (hr : r ∈ otherRows) (m : MachineData) (d 
   rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
     rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact Iff.rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem other_name {r : OtherRow} (hr : r ∈ otherRows) (hn : r.num = none) : r.name ∈ otherNames := by
   simp only [otherNames]
   exact List.mem_append_left _ (List.mem_map.mpr ⟨r, List.mem_filter.mpr ⟨hr, by simp [hn]⟩, rfl⟩)
@@ -1580,7 +1581,8 @@ theorem libCalls_all_exist (hA : LibApart) (hS : StartApart glibcAlloc) (hO : Ot
     fun tb g st hm ↦ ⟨?_, ?_, fun P ↦ ?_, rfl⟩, fun tb g st h ↦ ?_, fun tb g st he ↦ ?_, fun tb g st hy ↦ ?_,
     fun tb g st hs ↦ ?_,
     ⟨fun g p n n' ↦ g.uniq p n n', fun g _ ↦ ⟨fun p n hB i hi ↦ g.bo p n hB i hi,
-      fun q hq ho ↦ (g.ohole q ho).2 (.inr hq)⟩, fun tb g st hs ↦ ?_⟩, fun _ _ _ _ _ _ ↦ rfl,
+      fun q hq ho ↦ (g.ohole q ho).2 (.inr hq), fun p n hB i hi hq ↦ (g.bhole p n hB i hi).2 (.inr hq)⟩,
+      fun tb g st hs ↦ ?_⟩, fun _ _ _ _ _ _ ↦ rfl,
     fun g q hq ho ↦ (g.ohole q ho).2 (.inl hq), fun tb g st P h ↦ s_maps glibcAlloc rt lib off tb g st P h,
     ⟨fun row hrow tb g st hat ↦ ?_, fun tb g st P hpc h ↦ ?_⟩, fun _ ↦ trivial, fun _ _ ↦ Iff.rfl⟩
   · funext q; simp only [sRd, WakeAt, WaitAt, OtherIn, hm, not_true_eq_false, and_false, false_and, or_self,
@@ -1609,7 +1611,7 @@ theorem libCalls_all_exist (hA : LibApart) (hS : StartApart glibcAlloc) (hO : Ot
       simp only [sCall, ite_eq_right_of_eq_false _ _ (eq_false hn1), ite_eq_right_of_eq_false _ _ (eq_false hn2),
         ite_eq_left_of_eq_true _ _ (eq_true he')]
     refine ⟨?_, ?_, fun P ↦ Iff.of_eq (hc P), fun _ ↦ ⟨g, retWith st.data (tb + off) st.data.dmem,
-      fun P hP ↦ errno_ret (cast (hc P) hP)⟩⟩
+      retWith_fs _ _ _, fun P hP ↦ errno_ret (cast (hc P) hP)⟩⟩
     · funext q
       simp only [sRd, ite_eq_right_of_eq_false _ _ (eq_false hn1), ite_eq_right_of_eq_false _ _ (eq_false hn2),
         ite_eq_left_of_eq_true _ _ (eq_true he')]
@@ -1640,15 +1642,18 @@ theorem libCalls_all_exist (hA : LibApart) (hS : StartApart glibcAlloc) (hO : Ot
     · have hk : WakeAt st := ⟨hy, hnm, hw.1, hw.2.1⟩
       have hf : WakeAt st ∨ WaitAt st := .inl hk
       exact ⟨hsr hf, hsw hf,
-        fun P ↦ Iff.of_eq ((hsc P hf).trans (ite_eq_left hk)), fun _ ↦ ⟨g, _, fun P hP ↦ hret P hf hP⟩⟩
+        fun P ↦ Iff.of_eq ((hsc P hf).trans (ite_eq_left hk)), fun _ ↦ ⟨g, _, retWith_fs _ _ _,
+          fun P hP ↦ hret P hf hP⟩⟩
     · have hk : WaitAt st := ⟨hy, hnm, hw.1, hw.2.1⟩
       have hnk : ¬ WakeAt st := fun h' ↦ by have := h'.2.2.2; rw [hw.2.1] at this; cases this
       have hf : WakeAt st ∨ WaitAt st := .inr hk
       exact ⟨hsr hf, hsw hf,
-        fun P ↦ Iff.of_eq ((hsc P hf).trans (ite_eq_right hnk)), fun _ ↦ ⟨g, _, fun P hP ↦ hret P hf hP⟩⟩
+        fun P ↦ Iff.of_eq ((hsc P hf).trans (ite_eq_right hnk)), fun _ ↦ ⟨g, _, retWith_fs _ _ _,
+          fun P hP ↦ hret P hf hP⟩⟩
   · -- a worker's start
     have hs' : StartPc st.pc ∧ ¬ MemPc st.pc := ⟨hs, not_mem_of hS (start_mem hs)⟩
-    refine ⟨?_, ?_, fun P ↦ ?_, fun _ ↦ ⟨retG glibcAlloc g st, retSt glibcAlloc st, fun P hP ↦ ?_⟩⟩
+    refine ⟨?_, ?_, fun P ↦ ?_, fun _ ↦ ⟨retG glibcAlloc g st, retSt glibcAlloc st, retWith_fs _ _ _,
+      fun P hP ↦ ?_⟩⟩
     · funext q; simp only [sRd, hs', and_self, not_false_eq_true, ite_true]
     · funext q; simp only [sWr, hs', and_self, not_false_eq_true, ite_true]
     · simp only [sCall, hs', and_self, not_false_eq_true, ite_true] <;> exact Iff.rfl
@@ -1657,7 +1662,8 @@ theorem libCalls_all_exist (hA : LibApart) (hS : StartApart glibcAlloc) (hO : Ot
   · -- the allocator
     have hn : ¬ (StartPc st.pc ∧ ¬ MemPc st.pc) := fun h ↦ heap_not_start hS hs h.1
     have hs' : HeapPc glibcAlloc st.pc ∧ ¬ MemPc st.pc := ⟨hs, not_mem_of hS (heap_mem hs)⟩
-    refine ⟨?_, ?_, fun P ↦ ?_, fun _ ↦ ⟨retG glibcAlloc g st, retA glibcAlloc (tb + off) g st, fun P hP ↦ ?_⟩⟩
+    refine ⟨?_, ?_, fun P ↦ ?_, fun _ ↦ ⟨retG glibcAlloc g st, retA glibcAlloc (tb + off) g st,
+      by unfold retA; split <;> (try split) <;> exact retWith_fs _ _ _, fun P hP ↦ ?_⟩⟩
     · funext q; simp only [sRd, ite_eq_right_of_eq_false _ _ (eq_false hn), ite_eq_left_of_eq_true _ _ (eq_true hs')]
     · funext q; simp only [sWr, ite_eq_right_of_eq_false _ _ (eq_false hn), ite_eq_left_of_eq_true _ _ (eq_true hs')]
     · simp only [sCall, ite_eq_right_of_eq_false _ _ (eq_false hn), ite_eq_left_of_eq_true _ _ (eq_true hs')] <;>
@@ -1702,6 +1708,16 @@ theorem libCalls_all_exist (hA : LibApart) (hS : StartApart glibcAlloc) (hO : Ot
 
 end
 
+/-- **The library's contracts at the witness's live blocks and keys** (`WLib.B`, `WLib.K`), with glibc's allocator and
+the Host's image, for any places `lib` of the library: `libModel_exists` with its blocks and keys named. -/
+theorem libContracts_exists [Host] (hA : LibApart) (hS : StartApart glibcAlloc) (hO : OtherApart) (rt : Runtime)
+    (lib : Int64 → Prop) (hT : TextOk lib) (off : BitVec 64) (Th : BitVec 64 → Prop) :
+    ∃ C : LibCalls (WLib fun q ↦ Th q ∨ HostImage q), LibContracts rt C lib off WLib.B WLib.K ∧
+      (∀ lib, OthersFenced lib C) ∧ OwnApart C Th ∧ (∀ g, C.ok g) ∧ ∀ g q, C.own g q ↔ g.O q := by
+  obtain ⟨C, hm, ht, he, hf, hs, hal, hfe, ho, hmk, hoc, hok, hown⟩ :=
+    libCalls_all_exist hA hS hO rt lib off Th HostImage
+  exact ⟨C, ⟨hm, ht, he, hf, hs, hal, hA, hS, hmk, hoc, hO, hT⟩, hfe, ho, hok, hown⟩
+
 /-- **The library's contracts exist at one `errno` offset** (`LibModel`), with glibc's allocator and the Host's image,
 for any places `lib` of the library: `libCalls_all_exist` at `glibcAlloc` and `HostImage`, under `LibApart` and
 `StartApart glibcAlloc`. Its `__cxa_thread_atexit_impl` has both ends: it returns (`start_ret`), and every fatal end
@@ -1710,9 +1726,8 @@ whether the host places the stub `__tls_get_addr@PLT` is not asked here. -/
 theorem libModel_exists [Host] (hA : LibApart) (hS : StartApart glibcAlloc) (hO : OtherApart) (rt : Runtime)
     (lib : Int64 → Prop) (hT : TextOk lib) (off : BitVec 64) (Th : BitVec 64 → Prop) :
     ∃ C : LibCalls (WLib fun q ↦ Th q ∨ HostImage q), LibModel rt C lib off ∧ (∀ lib, OthersFenced lib C) ∧
-      OwnApart C Th ∧ (∀ g, C.ok g) ∧ ∀ g q, C.own g q ↔ g.O q := by
-  obtain ⟨C, hm, ht, he, hf, hs, hal, hfe, ho, hmk, hoc, hok, hown⟩ :=
-    libCalls_all_exist hA hS hO rt lib off Th HostImage
-  exact ⟨C, ⟨WLib.B, WLib.K, ⟨hm, ht, he, hf, hs, hal, hA, hS, hmk, hoc, hO, hT⟩⟩, hfe, ho, hok, hown⟩
+      OwnApart C Th ∧ (∀ g, C.ok g) ∧ ∀ g q, C.own g q ↔ g.O q :=
+  let ⟨C, hC, h⟩ := libContracts_exists hA hS hO rt lib hT off Th
+  ⟨C, ⟨WLib.B, WLib.K, hC⟩, h⟩
 
 end ProverAsm.Threads.Start

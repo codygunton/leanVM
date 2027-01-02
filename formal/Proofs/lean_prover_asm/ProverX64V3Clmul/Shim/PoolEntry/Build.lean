@@ -161,7 +161,7 @@ theorem p05_iff : P05 rt S Sw tb cell off ↔ (S ≤ Sw → cell = tb + addrOf w
 end
 
 /-- **The other starts are not in the frozen statement**: with no pool and two threads or more, no state has the frozen entry. -/
-theorem no_frozen_entry [Kraken.Labels] {rt : Runtime} {S T T' : Nat} {σ : RtState} {p wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m : MachineData}
+theorem no_frozen_entry [Host] {rt : Runtime} {S T T' : Nat} {σ : RtState} {p wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m : MachineData}
     (hu : PoolUninit m.dmem) (hT : 2 ≤ T) (ht : TopologyAt T m.dmem) : ¬ BuildPre rt S σ T' p wp cell tb sc proveBuildLoc a m := fun h ↦ by
   obtain ⟨-, -, -, -, hr, -⟩ := h
   obtain rfl := topology_one ht hr.1.1

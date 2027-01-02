@@ -26,7 +26,7 @@ open ProverAsm.Statement.Build.X64 (gPowBlocks gPowTablesLabel)
 /-! ## The sites' indices and cuts -/
 
 /-- **`DEREF`'s sites' indices**: site `s`'s at its cuts `idxS s`. -/
-def ix [Kraken.Labels] : SiteIx shape sites where
+def ix [Host] : SiteIx shape sites where
   idx := idxS
   idx_eval := by
     intro B j s g d E hs hT hE
@@ -94,13 +94,13 @@ theorem valG_mem {s : Nat} (h1 : 1 ≤ s) (h8 : s ≤ 8) : valG s ∈ tfKeep := 
     rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
 
 /-- `TABLES[0][x]`'s load's and the call's keeps, as `c_step` takes them. -/
-theorem cK [Kraken.Labels] {σ1 σ4 : List (Nat × Sym)} {s : Nat}
+theorem cK [Host] {σ1 σ4 : List (Nat × Sym)} {s : Nat}
     (h : (svKeep σ1 (rowKeep ++ 40 :: tfKeep) && svIs σ1 [(50, idxS s)] && svKeep σ4 (rowKeep ++ tfKeep)) = true) :
     (svKeep σ1 (rowKeep ++ 40 :: sites.keep) && svIs σ1 [(50, ix.idx s)] && svKeep σ4 (rowKeep ++ sites.keep)) = true :=
   h
 
 section
-variable [Kraken.Labels] {B : Blk}
+variable [Host] {B : Blk}
 
 /-- **Site `s + 1`'s row facts** from site `s`'s (`1 ≤ s ≤ 8`), its value `v` and, from site 5 on, the next index
 `nx`. -/

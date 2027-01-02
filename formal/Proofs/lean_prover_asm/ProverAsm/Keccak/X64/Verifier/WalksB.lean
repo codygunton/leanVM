@@ -6,6 +6,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public import Bridge.ProverX64V3Clmul.Code.Verifier.HashKeccakF
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.HashKeccakF
+import ProverAsm.Heavy
 
 /-!
 # The verifier's `keccak_f`, its last turns and its return, through the symbolic executor
@@ -84,9 +85,9 @@ public theorem runBX : run code (jumpTable code) cuts 62 (head 23).S =
 
 /-- Each turn's leaf is the next head a round further. -/
 public theorem chkB : ∀ k, 12 ≤ k → k < 23 → RoundChk (σB k) k (outB k) := by
-  decide +kernel
+  heavy_decide
 
 /-- The last turn's leaf returns with the state the model's. -/
-public theorem chkX : ExitChk (outB 23) := by decide +kernel
+public theorem chkX : ExitChk (outB 23) := by heavy_decide
 
 end ProverAsm.Keccak.X64.Verifier

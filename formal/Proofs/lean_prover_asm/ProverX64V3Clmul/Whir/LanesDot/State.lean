@@ -80,7 +80,7 @@ public section
 /-! ## Numbers -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **The number of elements past the blocks.** -/
 theorem cnt_ev {j n : Nat} (hg : env.vars j = BitVec.ofNat 64 n) : (cnt j).eval env = BitVec.ofNat 64 (n % 8) := by

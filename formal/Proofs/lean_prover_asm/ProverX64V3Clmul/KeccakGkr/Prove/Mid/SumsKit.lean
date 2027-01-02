@@ -65,7 +65,7 @@ sym_walk k2WBack := run code jt (sCuts [1322, 1068, 1329]) 1341 (init [])
 sym_walk k2Inl := run code jt (sCuts [1151, 1153]) 1143 (inlS 2016)
 sym_walk k2Clr := run code jt (sCuts [1151, 1153]) 1151 (clrS kitK2.kit [.r13])
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The head's walk. -/
 @[expose] def kitH2 : HeadCode code kitK2 kitRs2 where
@@ -180,7 +180,7 @@ variable [Kraken.Labels]
 theorem open2 : run code jt (sCuts [1059]) kitH2.pool (lockS 2016) = some (lvOf (run code jt (sCuts [1059]) 1031 (lockS 2016))) :=
   k2Open.trans (by rw [k2Open]; rfl)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem open2_ok : ProverX64V3Clmul.DispKit.leavesOk (fun lf ↦ ProverX64V3Clmul.DispKit.lockCore kitK2.kit kitRs2 .r15 1059 lf &&
     ProverX64V3Clmul.DispKit.openRest lf) ProverX64V3Clmul.DispKit.lockBad (lvOf (run code jt (sCuts [1059]) 1031 (lockS 2016))) = true := by
   rw [k2Open]; heavy_decide

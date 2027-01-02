@@ -24,7 +24,7 @@ open ProverAsm.Runtime.X64.Fmt.Disp (padSym)
 @[expose] public section
 
 /-- **The entry of `Formatter::pad`**: the `Formatter` at RDI, the text at RSI, RDX bytes. -/
-def PadStrPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (a : BitVec 64) (top : Nat) (m : MachineData) : Prop :=
+def PadStrPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (a : BitVec 64) (top : Nat) (m : MachineData) : Prop :=
   WriterAt rt S σ a m ∧ (rspOf m).toNat ≤ top ∧ FormatterAt σ S a m (reg m .rdi) ∧ TextAt σ S a m (reg m .rsi) (reg m .rdx).toNat
 
 /-- **A text as an argument**, for the function `f`: the value at `p` has the text's address `q` at `o` and its length `n` at `o + 8`. -/

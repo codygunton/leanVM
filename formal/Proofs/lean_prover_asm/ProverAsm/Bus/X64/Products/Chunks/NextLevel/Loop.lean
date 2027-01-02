@@ -75,14 +75,14 @@ theorem LKeep.trans {a b c : MachineData} (h1 : LKeep a b) (h2 : LKeep b c) : LK
   ⟨fun r h h' ↦ (h2.1 r h h').trans (h1.1 r h h'), h2.2.trans h1.2⟩
 
 section
-variable [Kraken.Labels] {A Sv : BitVec 64} {B c : Nat} {d : MachineData}
+variable [Host] {A Sv : BitVec 64} {B c : Nat} {d : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem toNat_addc {x : BitVec 64} {B c : Nat} (hx : NoWrap x B) (hc : c + 64 ≤ B) :
     (x + BitVec.ofNat 64 c).toNat = x.toNat + c :=
   toNat_add_ofNat_of (by unfold NoWrap at hx; omega)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem l_wf (hl : LOk A Sv B) (h : LHead A Sv B c d) (hc : c + 64 ≤ B) : (lEnv d A Sv B c).WFRo := by
   have hdw := hl.dstNoWrap
   have hsw := hl.srcNoWrap

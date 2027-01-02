@@ -97,7 +97,7 @@ def P180 (S : Nat) (a : LoneArgs) (m0 : MachineData) (g : Nat → BitVec 64) (d 
 
 omit [Host] in
 /-- The ghosts `56 …` at `c180`: the words `c168`'s leaf loads from the frame's buffer. -/
-theorem g56 [Kraken.Labels] {E : Env} {d2 : MachineData} {t : Nat} (ht : t < 4) :
+theorem g56 [Host] {E : Env} {d2 : MachineData} {t : Nat} (ht : t < 4) :
     gC σ168_180 [] [] E d2 (56 + t) = (v72 t).eval E := by
   rcases (by omega : t = 0 ∨ t = 1 ∨ t = 2 ∨ t = 3) with rfl | rfl | rfl | rfl <;> rfl
 
@@ -192,7 +192,7 @@ def P203 (S : Nat) (a : LoneArgs) (m0 : MachineData) (g : Nat → BitVec 64) (d 
 
 omit [Host] in
 /-- The ghosts `60 …` and `64 …` at `c203`. -/
-theorem g60 [Kraken.Labels] {E : Env} {d2 : MachineData} {t : Nat} (ht : t < 4) :
+theorem g60 [Host] {E : Env} {d2 : MachineData} {t : Nat} (ht : t < 4) :
     gC σ180_203 [] [] E d2 (60 + t) = (tailTopS t).eval E ∧
       gC σ180_203 [] [] E d2 (64 + t) = (v72 t).eval E := by
   rcases (by omega : t = 0 ∨ t = 1 ∨ t = 2 ∨ t = 3) with rfl | rfl | rfl | rfl <;>

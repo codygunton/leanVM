@@ -28,7 +28,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **At the dispatch's head** (602) of a pass from the layer `s`: its layers (ghost `83`), step (`84`) and batch, one
 residue (`85`, `86`), and its words. -/
@@ -164,7 +164,7 @@ theorem Call.topoW (hp : Pre c) {P : (Nat → BitVec 64) → MachineData → Pro
 
 omit [Host] in
 /-- The batch at a leaf of a pass that does not read the lanes: RBX's low byte `0`, R15 `1`. -/
-theorem leaf_batchW [Kraken.Labels] {S : SState} {E : Env} (h15 : regV S .r15 = .ite gaT3 (.lit 8) (.lit 1))
+theorem leaf_batchW [Host] {S : SState} {E : Env} (h15 : regV S .r15 = .ite gaT3 (.lit 8) (.lit 1))
     (htag : tagOk S = true) (ht3 : gaT3.eval E = false) :
     ((regV S .rbx).eval E).toNat % 256 = 0 ∧ (regV S .r15).eval E = 1#64 := by
   have e15 : (regV S .r15).eval E = 1#64 := by
@@ -177,7 +177,7 @@ theorem leaf_batchW [Kraken.Labels] {S : SState} {E : Env} (h15 : regV S .r15 = 
 
 omit [Host] in
 /-- The setup's second test of the tag, for a source in the window. -/
-theorem tagLowB_win [Kraken.Labels] {E : Env} (h : E.vars 82 = BitVec.ofNat 64 (winSrc inP).tag) :
+theorem tagLowB_win [Host] {E : Env} (h : E.vars 82 = BitVec.ofNat 64 (winSrc inP).tag) :
     tagLowB.eval E = !inP := by
   show (!CmpOp.apply .ult .W64 (BinOp.apply .add .W64 (E.vars 82) (BitVec.ofNat 64 18446744073709551615))
     (BitVec.ofNat 64 2)) = _
@@ -235,7 +235,7 @@ theorem Call.ghostsW {t : Nat} {g : Nat → BitVec 64} {st : MachineState}
 
 omit [Host] in
 /-- The stream test's first condition: `num_ntts` is a multiple of `8`. -/
-theorem num_eight [Kraken.Labels] {E : Env} {n : Nat} (l16 : E.load 1 16 8 = BitVec.ofNat 64 n)
+theorem num_eight [Host] {E : Env} {n : Nat} (l16 : E.load 1 16 8 = BitVec.ofNat 64 n)
     (h : SBool.eval E (.not (.cmp .eq .W8 (.bin .and .W8 (.load 1 16 8) (.lit 7)) (.lit 0))) = false) : n % 8 = 0 := by
   have h1 : (!CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (E.load 1 16 8) (BitVec.ofNat 64 7)) (BitVec.ofNat 64 0)) =
       false := h
@@ -254,7 +254,7 @@ abbrev Call.WordsAtLeaf (c : Call) (s : Nat) (inP : Bool) (q : Nat) (E : Env) : 
 
 omit [Host] in
 /-- With a tag that is not `3`, a leaf for the lanes does not run. -/
-theorem no_lanes [Kraken.Labels] {E : Env} (ht3 : gaT3.eval E = false) (h : SBool.eval E (.not gaT3) = false) :
+theorem no_lanes [Host] {E : Env} (ht3 : gaT3.eval E = false) (h : SBool.eval E (.not gaT3) = false) :
     False := by
   change (!gaT3.eval E) = false at h
   rw [ht3] at h
@@ -403,7 +403,7 @@ theorem Call.w461 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transfo
 
 omit [Host] in
 /-- **The task count** of a pass that does not read the lanes: the step. -/
-theorem gaN_evalW [Kraken.Labels] {E : Env} (h85 : (E.vars 85).toNat % 256 = 0) :
+theorem gaN_evalW [Host] {E : Env} (h85 : (E.vars 85).toNat % 256 = 0) :
     (gaN.eval E).toNat = (E.vars 84).toNat := by
   have hlo : low .W8 (UnOp.apply .trunc .W8 (E.vars 85)) = 0#8 := by
     apply BitVec.eq_of_toNat_eq

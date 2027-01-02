@@ -36,7 +36,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-! ## Bytes -/
 
@@ -69,7 +69,7 @@ theorem eval_zeroOf {M : Sym} (h : (M.eval env).toNat < 2 ^ 16) :
   rw [show low .W32 (ext .W32 (low .W32 (M.eval env))) = low .W32 (M.eval env) by
     simp [low, ext], show low .W32 (BitVec.ofNat 64 0) = 0 from rfl, low32_eq_zero h]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A mask whose bits are the bytes `P j` of 16 is zero exactly when no byte holds. -/
 theorem mask_zero_iff {R : Nat} {P : Nat → Bool}
     (hR : ∀ j, R.testBit j = (decide (j < 16) && P j)) : R = 0 ↔ ∀ j < 16, P j = false := by
@@ -97,7 +97,7 @@ theorem grpMask_lt : (grpMask.eval env).toNat < 2 ^ 16 := movmsk_cmpeq_lt _ _
 theorem emptyMask_lt : (emptyMask.eval env).toNat < 2 ^ 16 := movmsk_cmpeq_lt _ _
 theorem emptyMask2_lt : (emptyMask2.eval env).toNat < 2 ^ 16 := movmsk_cmpeq_lt _ _
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem uint8_toNat_ff {b : UInt8} : b.toNat = 0xFF ↔ b = ctrlEmpty := by
   constructor
   · intro h; exact UInt8.toNat_inj.mp (by rw [h]; rfl)
@@ -148,7 +148,7 @@ theorem eval_empty2 {ctrl : Nat → UInt8} {pos : Nat} {b : Bool}
 
 /-! ## The bucket -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem toNat_ofNat_toNat (x : BitVec 64) : BitVec.ofNat 64 x.toNat = x := by
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
@@ -171,7 +171,7 @@ theorem eval_ctzIdx {pos R mask : Nat} {P M : Sym} (hP : P.eval env = BitVec.ofN
   simp only [BitVec.toNat_and, BitVec.toNat_add, hc, BitVec.toNat_ofNat, Width.bits]
   rw [Nat.mod_eq_of_lt hlt, Nat.mod_eq_of_lt hm, Nat.mod_add_mod, and_mask_mod hm]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `32 n` (`shlq $5`). -/
 theorem eval_shl5 (n : Nat) :
     BinOp.apply .shl .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 5) = BitVec.ofNat 64 (32 * n) := by
@@ -278,7 +278,7 @@ theorem topMask_lt : (topMask.eval env).toNat < 2 ^ 16 := by
   rw [topMask_testBit]
   simp [show ¬ j < 16 by omega]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The lowest set bit of a mask of the group's special bytes is `firstSpecial`'s. -/
 theorem firstSpecial_of_bits {K V : Type} {t : ProverAsm.Runtime.HashTable.RawTable K V}
     {pos R : Nat}
@@ -294,7 +294,7 @@ theorem firstSpecial_of_bits {K V : Type} {t : ProverAsm.Runtime.HashTable.RawTa
       rw [hR] at this
       simpa [show j < 16 by omega] using this
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A mask of no special byte: `firstSpecial` finds none. -/
 theorem firstSpecial_of_zero {K V : Type} {t : ProverAsm.Runtime.HashTable.RawTable K V}
     {pos : Nat} (hR : ∀ j, (0 : Nat).testBit j =
@@ -307,7 +307,7 @@ theorem firstSpecial_of_zero {K V : Type} {t : ProverAsm.Runtime.HashTable.RawTa
   have h2 : ¬ 0x80 ≤ (t.ctrl (pos + j)).toNat := by simpa using this.symm
   simpa using h2
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A byte zero-extended is itself. -/
 theorem zext8_ofNat {b : Nat} (hb : b < 256) :
     UnOp.apply (.zext .W8) .W32 (BitVec.ofNat 64 b) = BitVec.ofNat 64 b := by

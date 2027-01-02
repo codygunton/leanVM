@@ -43,14 +43,14 @@ table's base. -/
 def lkKeep : List Nat := 17 :: keepG ++ rowG ++ [200, 26]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem gOf_ren {σ : List (Nat × Sym)} {R : List (Nat × Nat)} (h : svIs σ (ren R) = true) {env : Env}
     {x y : Nat} (hq : (x, y) ∈ R) : gOf σ env x = env.vars y :=
   gOf_svIs h (List.mem_map.mpr ⟨(x, y), hq, rfl⟩)
 
 /-- **A renamed ghost** at a cut's environment. -/
-theorem gOf_ren_at [Host] {σ : List (Nat × Sym)} {R : List (Nat × Nat)} (h : svIs σ (ren R) = true) {c : Cut2}
+theorem gOf_ren_at {σ : List (Nat × Sym)} {R : List (Nat × Nat)} (h : svIs σ (ren R) = true) {c : Cut2}
     {kk : Nat}
     {g : Nat → BitVec 64} {d : MachineData} {x y : Nat} (hq : (x, y) ∈ R) : gOf σ (c.envAt kk g d) x = g y :=
   gOf_ren h hq
@@ -127,7 +127,7 @@ end
 /-! ## The aliases of a lookup cut -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem eval_subst {σ : List (Nat × Sym)} {envA envB : Env} (hB : ∀ x, envB.vars x = gOf σ envA x) :
     ∀ e : Sym, varsOnly e = true → e.eval envB = (subst σ e).eval envA
@@ -143,7 +143,7 @@ theorem eval_subst {σ : List (Nat × Sym)} {envA envB : Env} (hB : ∀ x, envB.
   | .tern _ _ _ _ _, h | .ite _ _ _, h => by simp [varsOnly] at h
 
 /-- **A new region's alias** at `B`, from `alNew`. -/
-theorem alias_newOf [Host] {σ : List (Nat × Sym)} {B : Cut2} (h : alNew σ B = true) {kk : Nat} {envA : Env}
+theorem alias_newOf {σ : List (Nat × Sym)} {B : Cut2} (h : alNew σ B = true) {kk : Nat} {envA : Env}
     {d : MachineData} {q : Sym × Nat × Int} (hq : q ∈ B.aliases) (h13 : 13 ≤ q.2.1) :
     q.1.eval (B.envAt kk (gOf σ envA) d) = (B.envAt kk (gOf σ envA) d).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
   have hq' := List.all_eq_true.mp h q hq
@@ -193,7 +193,7 @@ end
 /-! ## The walks' addresses -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem eval_redS {lo hi : Sym} {a b : BitVec 64} (ha : lo.eval env = a) (hb : hi.eval env = b) :
     (redS lo hi).eval env = reduceTail a b := by
@@ -270,7 +270,7 @@ end
 /-! ## A row's indices -/
 
 section
-variable [Kraken.Labels] {J : Job}
+variable [Host] {J : Job}
 
 /-- **A row's indices are below `2^32`**: the row's fields and its `Jump`'s offsets are `u32`s. -/
 theorem idx_lt {j : Nat} {g : Nat → BitVec 64} {m : MachineData} (h : RowIn J j g m) (i : Nat) :
@@ -566,7 +566,7 @@ end
 /-! ## The walks' tests -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **An unsigned `>` test on 64 bits** (`cmp`, `ja`), of two values below `2^64`. -/
 theorem gtCond_eval {a b : Sym} {x y : Nat} (ha : a.eval env = BitVec.ofNat 64 x)

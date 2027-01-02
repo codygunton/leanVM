@@ -43,20 +43,31 @@ def TupleAt (d : DataMem) (p bc : BitVec 64) (n j : Nat) : Prop :=
   UsizeAt d (p + BitVec.ofNat 64 (16 * j)) (bc + BitVec.ofNat 64 (8 * n * j)).toNat ∧
     UsizeAt d (p + BitVec.ofNat 64 (16 * j + 8)) n
 
+/-- The offsets' block of layout `l` is apart from the tuples' and from those of the layouts before it. -/
+def LayApart (a : BalanceArgs) (g : Nat → BitVec 64) (l : Nat) : Prop :=
+  Apart (g 33) 256 (g (43 + 4 * l)) (8 * (sideBs a l).length) ∧ ∀ j < l, sideBs a j ≠ [] →
+    Apart (g (43 + 4 * j)) (8 * (sideBs a j).length) (g (43 + 4 * l)) (8 * (sideBs a l).length)
+
+theorem LayApart.congr {a : BalanceArgs} {g g' : Nat → BitVec 64} {l : Nat} (he : ∀ i < 44 + 4 * l, g' i = g i)
+    (h : LayApart a g l) : LayApart a g' l := by
+  refine ⟨by rw [he 33 (by omega), he (43 + 4 * l) (by omega)]; exact h.1, fun j hj hne => ?_⟩
+  rw [he (43 + 4 * j) (by omega), he (43 + 4 * l) (by omega)]
+  exact h.2 j hj hne
+
 /-- **Layout `l` in the frame** (ghosts `42 + 4 l` to `45 + 4 l`): its offsets' capacity and length side `l`'s
-block count, its `μ` the model's, its offsets at ghost `43 + 4 l`, in a live block handed out since the entry unless
-the side has no blocks. -/
+block count, its `μ` the model's, its offsets at ghost `43 + 4 l`, an aligned address that is not zero, in a live block handed out since the entry unless
+the side has no blocks, apart from the blocks before it. -/
 def LayAt (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (σ : RtState) (d : MachineData)
     (g : Nat → BitVec 64) (l : Nat) : Prop :=
   (g (42 + 4 * l)).toNat = (sideBs a l).length ∧ (g (44 + 4 * l)).toNat = (sideBs a l).length ∧
-    (g (45 + 4 * l)).toNat = (layout (sideBs a l)).mu ∧
+    ((g (45 + 4 * l)).toNat = (layout (sideBs a l)).mu ∧ g (43 + 4 * l) ≠ 0 ∧ (g (43 + 4 * l)).toNat % 8 = 0) ∧
     UsizesAt d.dmem (g (43 + 4 * l)) (layout (sideBs a l)).offsets ∧
-    (sideBs a l = [] ∨ (g (43 + 4 * l), 8 * (sideBs a l).length) ∈ σ.live ∧
+    (sideBs a l = [] ∨ ((g (43 + 4 * l), 8 * (sideBs a l).length) ∈ σ.live ∧ LayApart a g l) ∧
       NewBlk σ0 m0 σ d (g (43 + 4 * l)) (8 * (sideBs a l).length))
 
 /-- **After `l` layouts, the runtime at `σ`**: the tuples' block (ghost 33) live and in place, the bytecode's length
 (ghost 27) `16 n`, the tuples' count (ghost 40); layouts `0` to `l - 1` in the frame. -/
-abbrev LysAt [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (n l : Nat)
+abbrev LysAt [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs) (n l : Nat)
     (σ : RtState) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ ArgsG g m0 ∧ g 33 ≠ 0 ∧ (g 33).toNat % 16 = 0 ∧ (g 27).toNat = n * 16 ∧ g 40 = BitVec.ofNat 64 16 ∧
     (∀ j < 16, TupleAt d.dmem (g 33) (g 26) n j) ∧ RtAt rt σ0 m0 σ d ∧ (g 33, 256) ∈ σ.live ∧
@@ -79,20 +90,20 @@ def WApart (a : BalanceArgs) (g : Nat → BitVec 64) : Prop :=
 
 /-- **What every sample's cut keeps**, the runtime at `σ`: the layouts', the `ProverState` but its sponge, `w`'s
 block, `Q`, the round constants. -/
-def PSb [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs)
+def PSb [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs)
     (Q : (Nat → BitVec 64) → Prop) (n : Nat) (σ : RtState) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   LysAt rt σ0 m0 a n 3 σ g d ∧ PsKeptS σ0 m0 a σ d ∧ (g 79, 384) ∈ σ.live ∧ NewBlk σ0 m0 σ d (g 79) 384 ∧
     WApart a g ∧ Q g ∧ RcAt d.dmem
 
 /-- **After `j` draws**, the runtime at `σ`: `PSb`, the sponge after `j` draws, their challenges in ghosts
 `80 + 3 i`. -/
-def PSmAt [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs)
+def PSmAt [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs)
     (Q : (Nat → BitVec 64) → Prop) (n j : Nat) (σ : RtState) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PSb rt σ0 m0 a Q n σ g d ∧ FsAt d.dmem (psOf m0) (sampledN a.ps.sponge j).2 ∧
     ∀ i < j, LimbsAt ((sampledN a.ps.sponge j).1.getD i 0) g (80 + 3 * i)
 
 /-- **After `j` draws**: `PSmAt` at some `σ`. -/
-def PSm [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs)
+def PSm [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (a : BalanceArgs)
     (Q : (Nat → BitVec 64) → Prop) (n j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ σ, PSmAt rt σ0 m0 a Q n j σ g d
 
@@ -101,10 +112,10 @@ def SampW (m0 : MachineData) (S : Nat) (g : Nat → BitVec 64) (p : BitVec 64) :
   scratchRet m0 S p ∨ InRange (psOf m0) 240 p ∨ InRange (g 79) 384 p
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp : BitVec 64}
+variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp : BitVec 64}
   {sc : Scratches} {a : BalanceArgs} {m0 : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The `FiatShamirState`'s bytes are the `ProverState`'s. -/
 theorem ps240_in {p : BitVec 64} (hp : InRange (psOf m0) 240 p) : InRegions (psRegs m0 a) p :=
   ⟨_, List.mem_cons_self, ProverAsm.Transcript.X64Tier.InRange.mono hp (show 240 ≤ 288 by decide)⟩
@@ -138,12 +149,12 @@ theorem rc_region (h : BalanceEntry rt S σ0 a m0) :
   exact ⟨h1, h2, (List.pairwise_append.mp h.regions.2).2.2 (psOf m0, 288)
     (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) _ (List.mem_singleton_self _)⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The model's offsets: one per block. -/
 theorem offsets_len (bs : List Block) : (layout bs).offsets.length = bs.length :=
   (ProverAsm.Model.Layout.length_stackOffsets _).trans (List.length_map ..)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `usize`s in memory that agrees on their bytes. -/
 theorem usizesAt_of_eq {d d' : DataMem} {p : BitVec 64} {ns : List Nat} (h : UsizesAt d p ns)
     (he : ∀ i < 8 * ns.length, d'.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i)) :
@@ -220,13 +231,14 @@ theorem psm_keep (h : BalanceEntry rt S σ0 a m0) {Q : (Nat → BitVec 64) → P
       · exact hown i hi' ho
       · unfold Unm at hu; rw [Option.isNone_iff_eq_none.mp hu] at hm; cases hm
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem LayAt.congr {σ : RtState} {d : MachineData} {g g' : Nat → BitVec 64} {l : Nat} (hl : l < 3)
     (he : ∀ i < 78, g' i = g i) (h : LayAt σ0 m0 a σ d g l) : LayAt σ0 m0 a σ d g' l := by
+  have hA : LayApart a g l → LayApart a g' l := LayApart.congr fun i hi => he i (by omega)
   unfold LayAt at h ⊢
   rw [he (42 + 4 * l) (by omega), he (44 + 4 * l) (by omega), he (45 + 4 * l) (by omega),
     he (43 + 4 * l) (by omega)]
-  exact h
+  exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.imp id fun h => ⟨⟨h.1.1, hA h.1.2⟩, h.2⟩⟩
 
 /-- **`LysAt` with other ghosts from 78 on.** -/
 theorem LysAt.congr {n l : Nat} (hl : l ≤ 3) {σ : RtState} {d : MachineData} {g g' : Nat → BitVec 64}
@@ -237,7 +249,7 @@ theorem LysAt.congr {n l : Nat} (hl : l ≤ 3) {σ : RtState} {d : MachineData} 
     by rw [he 33 (by omega), he 26 (by omega)]; exact htup, hrt, by rw [he 33 (by omega)]; exact hlv,
     by rw [he 33 (by omega)]; exact hnb, fun j hj => (hlays j hj).congr (by omega) he⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **`WApart` with other ghosts from 80 on.** -/
 theorem WApart.congr {g g' : Nat → BitVec 64} (he : ∀ i < 80, g' i = g i) (h : WApart a g) : WApart a g' := by
   have e79 := he 79 (by omega)
@@ -245,15 +257,15 @@ theorem WApart.congr {g g' : Nat → BitVec 64} (he : ∀ i < 80, g' i = g i) (h
     rw [he (43 + 4 * l) (by omega), e79]; exact h.2 l hl hne⟩
 
 /-- **`PSb` with other ghosts from 80 on**, `Q` blind to those from 78. -/
-theorem PSb.congr {Q : (Nat → BitVec 64) → Prop} (hQ : ∀ g g' : Nat → BitVec 64, (∀ i < 78, g' i = g i) → Q g → Q g')
+theorem PSb.congr {Q : (Nat → BitVec 64) → Prop} (hQ : ∀ g g' : Nat → BitVec 64, (∀ i < 79, g' i = g i) → Q g → Q g')
     {n : Nat} {σ : RtState} {d : MachineData} {g g' : Nat → BitVec 64} (he : ∀ i < 80, g' i = g i)
     (h : PSb rt σ0 m0 a Q n σ g d) : PSb rt σ0 m0 a Q n σ g' d := by
   have e : ∀ i < 78, g' i = g i := fun i hi => he i (by omega)
   obtain ⟨hL, hk, hw, hnbw, hap, hq, hrc⟩ := h
   have e79 := he 79 (by omega)
-  exact ⟨hL.congr (le_refl _) e, hk, by rw [e79]; exact hw, by rw [e79]; exact hnbw, hap.congr he, hQ g g' e hq, hrc⟩
+  exact ⟨hL.congr (le_refl _) e, hk, by rw [e79]; exact hw, by rw [e79]; exact hnbw, hap.congr he, hQ g g' (fun i hi => he i (by omega)) hq, hrc⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem resD_eq (o j : Nat) :
     resD o j = [(0, o + 8 * 0, 80 + 3 * j + 0), (0, o + 8 * 1, 80 + 3 * j + 1), (0, o + 8 * 2, 80 + 3 * j + 2)] :=
   rfl

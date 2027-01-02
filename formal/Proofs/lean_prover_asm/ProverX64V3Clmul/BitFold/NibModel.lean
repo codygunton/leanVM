@@ -18,9 +18,9 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Mle LeanVM.Parameters
 
 public section
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem toNat_lo_shift (x : BitVec 64) (s : Nat) : (lo (x >>> s)).toNat = x.toNat >>> s % 256 := by
   simp [lo, BitVec.toNat_setWidth, BitVec.toNat_ushiftRight]
 

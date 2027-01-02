@@ -99,7 +99,7 @@ theorem e1395_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
 
 omit [Host] in
 /-- The lesser of two values, as `cmovb` computes it. -/
-theorem min2 [Kraken.Labels] {env : Env} {a b : Sym} : (Sym.ite (.cmp .ult .W64 a b) a b).eval env = b.eval env ∨
+theorem min2 [Host] {env : Env} {a b : Sym} : (Sym.ite (.cmp .ult .W64 a b) a b).eval env = b.eval env ∨
     ((Sym.ite (.cmp .ult .W64 a b) a b).eval env = a.eval env ∧ (a.eval env).toNat < (b.eval env).toNat) := by
   cases h : (SBool.cmp .ult .W64 a b).eval env
   · exact .inl (ite_false h)

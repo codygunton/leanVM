@@ -54,7 +54,7 @@ theorem xeqK_eq : ∀ f, xeqK f = xeq f
     simp only [xeqK, xeq, xeqK_eq f, termK_xeq]
 
 /-- **Values that `xeqK` relates are equal.** -/
-theorem xeqK_sound [Kraken.Labels] {env : Env} {f : Nat} {a b : Sym} (h : xeqK f a b = true) : a.eval env = b.eval env :=
+theorem xeqK_sound [Host] {env : Env} {f : Nat} {a b : Sym} (h : xeqK f a b = true) : a.eval env = b.eval env :=
   xeq_sound f a b (xeqK_eq f ▸ h)
 
 /-- `xeq` relates a value to itself. -/

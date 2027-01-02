@@ -192,7 +192,7 @@ private theorem bytesOf_length (d : DataMem) (a : BitVec 64) (n : Nat) : (bytesO
 end
 
 section
-variable [Kraken.Labels] {rt : Runtime} {exe : Executable} {Rd₀ Wr₀ Rd Wr : BitVec 64 → Prop} {d₀ d₂₀ d₂ : DataMem}
+variable [Host] {rt : Runtime} {exe : Executable} {Rd₀ Wr₀ Rd Wr : BitVec 64 → Prop} {d₀ d₂₀ d₂ : DataMem}
   {st : MachineState} {post : MachineState → Prop}
 
 /-- **A call of `memcpy`, `memmove`, `memset` or `bcmp` from the other memory.** The contracts leave the scratch stack
@@ -291,7 +291,7 @@ theorem segment_on {Q : MachineState → Prop} {g : DataMem}
   (eventually_pair h st.data.dmem (.init (fun _ h _ ↦ h) (fun _ h _ ↦ h) hr hw)).monoR fun _ ⟨g', hf, hq⟩ ↦
     ⟨g', hq, hf.rd, hf.out, hf.eff⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 private theorem all_and {P Q : MachineState → Prop} {e : Effects} (h : e.All P) (h' : AllIn Rd Wr Q e) :
     AllIn Rd Wr (fun s ↦ P s ∧ Q s) e := by
   induction e with
@@ -306,7 +306,7 @@ private theorem all_and {P Q : MachineState → Prop} {e : Effects} (h : e.All P
 `I` of the run: from a state of `I` that has not ended (`Q`), the step reads only `Rd`, writes only `Wr` and stays in `I`.
 The sequential theorem says that the run ends, and where. A segment with a call of `memcpy` or its like is not of this
 form: there the sequential theorem runs the callee's own code, and `RunStepIn` takes the call as one step. -/
-theorem confine {I Q : MachineState → Prop} (h : Eventually (step1 exe) Q st) (hI : I st)
+theorem confine {I Q : MachineState → Prop} (h : Eventually (_root_.step1 exe) Q st) (hI : I st)
     (hacc : ∀ s, I s → ¬ Q s → step1In exe Rd Wr s I) :
     Eventually (RunStepIn exe rt Rd Wr) (fun s ↦ Q s ∧ I s) st := by
   induction h with
@@ -323,7 +323,7 @@ theorem of_walk {Q : MachineState → Prop} (h : Eventually (Sym.step1Acc Rd Wr 
 
 /-- **The claim's segment from its sequential theorem on `g` and the access certificate** (`confine`, then `segment_on`). -/
 theorem segment_of_seq {I Q : MachineState → Prop} {g : DataMem}
-    (h : Eventually (step1 exe) Q ⟨{ st.data with dmem := g }, st.pc⟩) (hI : I ⟨{ st.data with dmem := g }, st.pc⟩)
+    (h : Eventually (_root_.step1 exe) Q ⟨{ st.data with dmem := g }, st.pc⟩) (hI : I ⟨{ st.data with dmem := g }, st.pc⟩)
     (hacc : ∀ s, I s → ¬ Q s → step1In exe Rd Wr s I) (hr : ∀ q, Rd q → st.data.dmem.get? q = g.get? q)
     (hw : ∀ q, Wr q → (g.get? q).isSome → (st.data.dmem.get? q).isSome) :
     Eventually (RunStepIn exe rt.loose Rd Wr) (fun st' ↦ ∃ g', (Q ⟨{ st'.data with dmem := g' }, st'.pc⟩ ∧

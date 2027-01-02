@@ -26,7 +26,7 @@ open ProverAsm.Model.Hints (GPow babyTable)
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {sa : BitVec 64} {h : SegHdrs}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {sa : BitVec 64} {h : SegHdrs}
   {s : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr}
   {tb : Option GPowHdr} {m m' : MachineData}
 
@@ -92,7 +92,7 @@ theorem SegOn.post_of_tableAny (O : SegOn rt S σ sa h s pg pgt ga n gh tb m)
   · obtain ⟨h1, h2, h3⟩ := hhand b hb
     exact ⟨h1, h2, fun i hi ↦ ⟨(h3 i hi).1.imp_right (Or.imp_right False.elim), (h3 i hi).2⟩⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The table and its blocks lie in the machine's regions, in order. -/
 theorem gpow_sublist (t : GPow) :
     ((ga, gpowBytes) :: gh.blocks t).Sublist (segRegions sa ga pgt n pg h gh t) := by

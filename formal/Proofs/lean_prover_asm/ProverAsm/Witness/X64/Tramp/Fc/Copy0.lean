@@ -40,7 +40,7 @@ end
 
 public section
 
-theorem eval_pureB [Kraken.Labels] {E E' : Env} (hv : E.vars = E'.vars) :
+theorem eval_pureB [Host] {E E' : Env} (hv : E.vars = E'.vars) :
     ∀ v : Sym, pureB v = true → v.eval E = v.eval E'
   | .var j, _ => by simp only [Sym.eval, hv]
   | .lit _, _ => rfl
@@ -108,7 +108,7 @@ theorem slot0_ranges {x : Ctx} {t : Nat} (ht : t < x.written)
 
 /-- **The finished blocks survive the copy**, which writes in the extent only slot `t`'s round
 `0`. -/
-theorem ExtDone.frame0 [Kraken.Labels] {x : Ctx} (hx : Ok x) {g : Nat → BitVec 64} (htg : TaskG x g) {d d' : DataMem}
+theorem ExtDone.frame0 [Host] {x : Ctx} (hx : Ok x) {g : Nat → BitVec 64} (htg : TaskG x g) {d d' : DataMem}
     (h : ExtDone x x.start (g 25).toNat d) {W : BitVec 64 → Prop} (hs : SameOutside d d' W)
     (hW : ∀ p, W p → x.Mine p → InRange (x.slotBase (g 25).toNat) 102400 p) :
     ExtDone x x.start (g 25).toNat d' :=

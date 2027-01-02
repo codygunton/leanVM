@@ -28,7 +28,7 @@ open LeanVM.Prover LeanVM.Semantics LeanVM.Extraction LeanVM
 public section
 
 section
-variable [Kraken.Labels] {I : Image} {rt : Runtime} {σ : RtState} {tb : BitVec 64} {off : Nat} {line : BitVec 64 × Nat}
+variable [Host] {I : Image} {rt : Runtime} {σ : RtState} {tb : BitVec 64} {off : Nat} {line : BitVec 64 × Nat}
     {m : MachineData}
 
 /-- **A process with no pool, with the hole owned.** -/

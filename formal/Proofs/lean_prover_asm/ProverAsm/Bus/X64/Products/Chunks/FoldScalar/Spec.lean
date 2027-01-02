@@ -27,7 +27,7 @@ open ProverX64V3Clmul.Calib (stackBelow_toNat frame_noWrap)
 public section
 
 section
-variable [Kraken.Labels] {S S' : Nat} {y : ChunksView} {inputs : BitVec 64 → Prop} {cl : Claim}
+variable [Host] {S S' : Nat} {y : ChunksView} {inputs : BitVec 64 → Prop} {cl : Claim}
   {m : MachineData}
 
 /-- The prologue's 24 bytes and the return address are the claim's stack. -/

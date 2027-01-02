@@ -46,7 +46,7 @@ theorem walk_thenRun {code : List Directive} {jt : List (Nat × Nat)} {cuts : Li
     (hpc : st.pc = Host.addrOf (k + i)) (hm : Match env S st.data) {R : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st', lf.Holds env k st' → Eventually (RunStepIn Host.exe rt.loose Rd Wr) R st') lv) :
     Eventually (RunStepIn Host.exe rt.loose Rd Wr) R st :=
-  Cfg.walk_thenR (fun _ _ h ↦ .inl (step1Acc_iff.mp h)) hp hw hwf hret (fun r b n hr i hi ↦ (hin r b n hr i hi).1)
+  Cfg.walk_thenR (fun _ _ h ↦ .single (.inl (step1Acc_iff.mp h))) hp hw hwf hret (fun r b n hr i hi ↦ (hin r b n hr i hi).1)
     (fun r b n hr hn i hi ↦ (hin r b n hr i hi).2 hn) hpc hm cont
 
 /-- **A call of `memcpy`**, one step inside a segment that may read its source and write its destination and its

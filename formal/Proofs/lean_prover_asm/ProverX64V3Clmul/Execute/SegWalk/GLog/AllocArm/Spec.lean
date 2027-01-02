@@ -30,16 +30,16 @@ open LeanVM.Parameters (K)
 @[expose] public section
 
 /-- The walks' invariant: the machine as at the entry (`GI`), the copy's registers kept. -/
-def Inv [Kraken.Labels] (z : HCtx) (m : MachineData) : Prop :=
+def Inv [Host] (z : HCtx) (m : MachineData) : Prop :=
   GI z m ∧ ∀ r ∈ kept, reg m r = reg z.m0 r
 
 end
 
 public section
 
-variable [Kraken.Labels] {z : HCtx}
+variable [Host] {z : HCtx}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem kept_saved : ∀ r ∈ kept, calleeSaved r = true := by decide
 
 /-- **A quiet leaf keeps `Inv`.** -/

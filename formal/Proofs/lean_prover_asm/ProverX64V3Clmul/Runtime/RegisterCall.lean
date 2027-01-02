@@ -24,7 +24,7 @@ set_option Elab.async false
 /-- **At `__cxa_thread_atexit_impl`'s entry**, reached by `register`'s tail call from its entry `m`: the runtime's
 precondition for `S` bytes of stack, the entry's RSP, return address and callee-saved registers, the image's word for the
 handle in RDX, and memory changed only in the 56 bytes below RSP. -/
-structure CxaCall [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) (st : MachineState) :
+structure CxaCall [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) (st : MachineState) :
     Prop where
   pc : st.pc = Kraken.label! "__cxa_thread_atexit_impl"
   pre : RtPre rt S σ st.data

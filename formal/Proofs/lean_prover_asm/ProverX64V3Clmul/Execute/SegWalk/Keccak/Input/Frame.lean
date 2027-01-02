@@ -48,7 +48,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : OpCtx}
+variable [Host] {c : OpCtx}
 
 /-- **The frame's numbers**: the callees' stack below it, the frame not wrapping. -/
 theorem nums (H : OpPre c) :

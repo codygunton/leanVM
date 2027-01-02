@@ -257,7 +257,7 @@ theorem WitOk.mono {c : Call} {M M' : DataMem → Prop} {we : Nat → BitVec 64 
     (hM : ∀ d, M' d → M d) : WitOk c M' we :=
   ⟨fun d hd ↦ h.ref d (hM d hd), fun d hd ↦ h.ents d (hM d hd)⟩
 
-theorem RhOk.mono [Kraken.Labels] {c : Call} {M M' : DataMem → Prop} (h : RhOk c M) (hM : ∀ d, M' d → M d) :
+theorem RhOk.mono [Host] {c : Call} {M M' : DataMem → Prop} (h : RhOk c M) (hM : ∀ d, M' d → M d) :
     RhOk c M' :=
   ⟨h.area, h.al, fun d hd ↦ h.bytes d (hM d hd), h.hole⟩
 

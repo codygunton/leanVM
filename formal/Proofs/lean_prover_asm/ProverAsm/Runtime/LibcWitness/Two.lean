@@ -598,7 +598,7 @@ theorem wait2 : QuietWait Host.exe pE (fun _ ↦ False) m (SiteJ pE m) (sa 15) (
 theorem site_head : Eventually (step1 Host.exe) (fun st ↦ st = ⟨o, sa 7⟩) ⟨End.e, sa 0⟩ := by
   have nx : ∀ {s : MachineData} {k : Nat} {s' : MachineData}, step1In Host.exe (fun _ ↦ True) (fun _ ↦ True) ⟨s, sa k⟩ (fun st ↦ st = ⟨s', sa (k + 1)⟩) →
       Eventually (step1 Host.exe) (fun st ↦ st = ⟨o, sa 7⟩) ⟨s', sa (k + 1)⟩ → Eventually (step1 Host.exe) (fun st ↦ st = ⟨o, sa 7⟩) ⟨s, sa k⟩ :=
-    fun h h' ↦ .step _ _ (allIn_all h) fun _ e ↦ e ▸ h'
+    fun h h' ↦ (Eventually.one (allIn_all h)).bind fun _ e ↦ e ▸ h'
   have km : ∀ {d : DataMem} (A : Nat), Kept End.e.dmem d → A + 8 ≤ 0x40001000 → Mapped d (BitVec.ofNat 64 A) 8 := fun A hk hA i hi ↦
     hk _ (End.kept _ (by rw [ofN (by omega)]; omega))
   let r1 := End.e.regs.set64 .rcx 0#64

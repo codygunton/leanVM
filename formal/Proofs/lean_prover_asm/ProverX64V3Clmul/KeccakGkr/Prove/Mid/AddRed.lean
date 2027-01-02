@@ -66,7 +66,7 @@ end
 
 public section
 
-variable [Kraken.Labels] (env : Env)
+variable [Host] (env : Env)
 
 theorem eval_zS' (x : Sym) : (zS x).eval env = x.eval env + x.eval env ^^^ x.eval env := by
   simp only [zS, Sym.eval, BinOp.apply, low_W64, ext_W64]

@@ -292,7 +292,7 @@ structure GotBlock (Ss : Nat) (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes 
     ¬readJ m0 lanes pin (p + BitVec.ofNat 64 j)
 
 /-- **Boundary `4`**: the call is past the initializer, or it is the opener, in the closure right after `calloc`, which
-gave a block (`GotBlock`) or returned `0`. The call's stack from the closure's return address up, but for the closure's
+gave a block (`GotBlock`) or, on a host that refuses, returned `0`. The call's stack from the closure's return address up, but for the closure's
 own words, is as at the closure's entry. -/
 def RunAt4 (rt : Runtime) (Ss Sc : Nat) (σ0 : RtState) (T : Nat) (sc : Scratches) (lanes : Nat) (m0 : MachineData)
     (msg : List K) (pin : JPins) (cx : Ctx) (a : BitVec 64) (ka ki kk w : Nat) (c : Claim) (i : Nat) (m : MachineData)
@@ -304,6 +304,7 @@ def RunAt4 (rt : Runtime) (Ss Sc : Nat) (σ0 : RtState) (T : Nat) (sc : Scratche
       (∀ q, scratchRet m Ss q → (rspOf o.m1).toNat ≤ q.toNat →
         (q.toNat < (rspOf o.m).toNat + 24 ∨ (rspOf m).toNat - Absorb.fsz ≤ q.toNat) →
         st.data.dmem.get? q = o.m1.dmem.get? q) ∧
+      (reg st.data .rax = 0 → Host.refuses) ∧
       (reg st.data .rax ≠ 0 → GotBlock Ss σ0 T sc lanes m0 msg pin cx w i m γ st.data.dmem (reg st.data .rax))
 
 /-- **The segment from boundary `3`.** The opener runs the closure to its call of `calloc`, which ends the segment. The
@@ -415,7 +416,7 @@ theorem run_seg3 {ka ki kk : Nat} {on : Option OnceRun} {st : MachineState}
   rw [hnz] at hblk hzero
   have hsczS : ∀ q, scratch z.data Sc q → scratchRet m Ss q := fun q hq ↦ kS q (hscz q (ret_of_scratch hq))
   obtain ⟨hJ', hgst⟩ := hJz.alloc hs hrp hsczS (by
-      rcases hblk with ⟨-, e⟩ | ⟨-, ⟨-, hnw, hby⟩, -, e⟩
+      rcases hblk with ⟨-, e, -⟩ | ⟨-, ⟨-, hnw, hby⟩, -, e⟩
       · exact .inl e
       · refine .inr ⟨_, e, fun q hq ↦ ?_⟩
         have h := (hby _ hq).1
@@ -452,7 +453,7 @@ theorem run_seg3 {ka ki kk : Nat} {on : Option OnceRun} {st : MachineState}
       · have := (kb q (hb8 q h)).2
         omega
     rw [e1, e2, hstk q hq]
-  refine hG (allocGhost γ σ') s' (.inr ⟨o, rfl, hJ', hop, hoc, ?_, hbx, hdf, hup, fun hp ↦ ?_⟩)
+  refine hG (allocGhost γ σ') s' (.inr ⟨o, rfl, hJ', hop, hoc, ?_, hbx, hdf, hup, fun h0 ↦ cause_of_null hblk h0, fun hp ↦ ?_⟩)
     ⟨ghostStep_congr hgst hiso fun _ ↦ rfl, fun q hq ↦ ?_, fun p hp hn ↦ hholez p hp ?_⟩ rfl (fun _ h ↦ h.1)
     fun x hx ↦ ?_
   · -- the closure's frame, for its entry in the memory when the call began
@@ -502,7 +503,7 @@ theorem run_seg3 {ka ki kk : Nat} {on : Option OnceRun} {st : MachineState}
   · -- the live blocks are those before, and the new one
     have hl : x ∈ σ'.live := hx.1
     have ht : ∀ v < T, x ∉ γ.tok v := hx.2
-    rcases hblk with ⟨-, e⟩ | ⟨-, -, -, e⟩
+    rcases hblk with ⟨-, e, -⟩ | ⟨-, -, -, e⟩
     · rw [e] at hl
       exact .inl ⟨hl, ht⟩
     · rw [e] at hl
@@ -521,7 +522,7 @@ theorem RunAt4.stable {ka ki kk : Nat} {on : Option OnceRun} {st : MachineState}
     (hblk : on ≠ none → reg st.data .rax ≠ 0 → ∀ j < cx.G0, M'.get? (reg st.data .rax + BitVec.ofNat 64 j) =
       st.data.dmem.get? (reg st.data .rax + BitVec.ofNat 64 j)) :
     RunAt4 rt Ss Sc σ0 T sc lanes m0 msg pin cx a ka ki kk w c i m γ' on ⟨{ st.data with dmem := M' }, st.pc⟩ s' := by
-  rcases h4 with h4 | ⟨o, hon, hJ, hop, hoc, hbk, hbx, hdf, hup, hgb⟩
+  rcases h4 with h4 | ⟨o, hon, hJ, hop, hoc, hbk, hbx, hdf, hup, hnull, hgb⟩
   · exact .inl (h4.stable hs h)
   have hloc := otherSteps_loc h.step
   have hJ' := hJ.other hs h
@@ -532,7 +533,7 @@ theorem RunAt4.stable {ka ki kk : Nat} {on : Option OnceRun} {st : MachineState}
   have hi : OnceInit.initStack Sc = Sc + 192 := rfl
   have eF : (stackBelow o.m1 32).toNat = (rspOf o.m1).toNat - 32 := sub_toNat_of_le (x := rspOf o.m1) (by omega)
   refine .inr ⟨o, hon, hJ', ?_, hoc, hbk.of_mem rfl (fun _ ↦ rfl) (fun q hq ↦ hsame q ?_) (fun j hj ↦ ?_), hbx, hdf,
-    fun q hq h1 h2 ↦ (hsame q hq).trans (hup q hq h1 h2), fun hp ↦ ?_⟩
+    fun q hq h1 h2 ↦ (hsame q hq).trans (hup q hq h1 h2), hnull, fun hp ↦ ?_⟩
   · unfold Opens
     rw [hloc]
     exact hop

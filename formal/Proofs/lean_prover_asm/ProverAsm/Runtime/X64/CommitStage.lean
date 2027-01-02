@@ -84,7 +84,7 @@ def commitPlaces [Host] : (cd kn ks kf : Nat) → Stage := commitWith (SubSite.p
 /-- The function that a call names: directly, or by its GOT slot; `none` for a call by a register. -/
 def callee? : Directive → Option (Option Label)
   | .instr (.regular _ _ (.call (.rel (.sub (.label l) _)))) => some (some l)
-  | .instr (.regular _ _ (.call (.mem ⟨_, _, .sub (.label l) _⟩))) => some (some l)
+  | .instr (.regular _ _ (.call (.mem ⟨_, _, .sub (.label l) _, _⟩))) => some (some l)
   | .instr (.regular _ _ (.call _)) => some none
   | _ => none
 
@@ -151,6 +151,7 @@ theorem StageStop.places {calls : List LibSite} (hc : AllocExits calls) {s0 st :
     · exact .sub commitWith_transform call entry ⟨ends.1, ends.2.atStop hc⟩
     · exact .sub commitWith_finish call entry ends
   | claim mem => exact absurd mem List.not_mem_nil
+  | record mem => exact absurd mem List.not_mem_nil
 
 end
 

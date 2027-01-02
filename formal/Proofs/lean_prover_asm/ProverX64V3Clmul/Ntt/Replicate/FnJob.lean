@@ -40,14 +40,14 @@ def replJ (env : BitVec 64) (c : Capture) (p : BitVec 64) : Prop :=
     (c.inPlace = false ∧ InRange c.msg (8 * c.msgLen) p)
 
 /-- What a claim reads besides its copies: the captures, `memcpy`'s GOT slot, the message. -/
-def replR [Kraken.Labels] (env : BitVec 64) (c : Capture) (p : BitVec 64) : Prop :=
+def replR [Host] (env : BitVec 64) (c : Capture) (p : BitVec 64) : Prop :=
   (∃ r ∈ reads env c, InRange r.1 r.2 p) ∨ InRange (gotAddr "memcpy") 8 p ∨ InRange c.msg (8 * c.msgLen) p
 
 /-- **The job's invariant**: the captures at `env`, at least one replica, the window mapped and not wrapping around, the
 message's
 `8 · msg_len` bytes `B`, the window's first replica or held apart from the window, the captures and `memcpy`'s GOT slot
 apart from the window. -/
-structure ReplInv [Kraken.Labels] (env : BitVec 64) (c : Capture) (B : Nat → UInt8) (d : DataMem) : Prop where
+structure ReplInv [Host] (env : BitVec 64) (c : Capture) (B : Nat → UInt8) (d : DataMem) : Prop where
   cap : CaptureAt d env c
   pos : 0 < c.replicas
   win : Mapped d c.dst c.winBytes
@@ -125,7 +125,7 @@ theorem not_taskReg_msg {c : Capture} {t : Nat} (ht : t < ntask c) (hR : 0 < c.r
   omega
 
 section
-variable [Kraken.Labels] {env : BitVec 64} {c : Capture} {B : Nat → UInt8} {d d' : DataMem}
+variable [Host] {env : BitVec 64} {c : Capture} {B : Nat → UInt8} {d d' : DataMem}
 
 /-- **No task writes what a claim reads** besides its copies. -/
 theorem ReplInv.apart (h : ReplInv env c B d) {t : Nat} (ht : t < ntask c) {q : BitVec 64} (hr : taskReg c t q) :

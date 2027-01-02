@@ -232,7 +232,7 @@ theorem to_rings (E : Env') (hN : NewBlock a pt ct pw p own) (hl : sw.length = 1
   have b3' := (b3.word (leaf_ofr T21 hl3 184 (.lit 4632) (n := 4632) (by decide +kernel) rfl rfl)).word (leaf_ofr T21 hl3 208 (.ptr 2 4632) (n := p.toNat + 4632) (by decide +kernel) rfl (toNat_add_ofNat p 4632 (by omega)))
   have c3 : ClaimAt a pt ct sw s3.data.dmem p := c2.copied hl hbl ((Eqs.ofOwn o3 (.inr ⟨_, hN.held, rfl, Nat.le_refl _⟩)).mono (show 4632 ≤ 4656 by decide))
   refine b3'.realloc (n := 4632) E hN.held (show 4632 ≤ 4656 by decide) (by decide) taken_kb hN.out hl3.2.2.1 ((tmpl_reg hl3 (r := .rdi) (v := .ptr 2 0) (by decide +kernel)).trans (BitVec.add_zero p))
-    (by rw [tmpl_reg hl3 (r := .rsi) (v := .lit 4632) (by decide +kernel)]; rfl) (wo := 208 :: 184 :: 192 :: 136 :: 104 :: powO) rfl (by decide +kernel) hr3 fun s4 σ4 own4 hpc4 hsp4 b4 hsv4 hcr hr4 hnew ↦ ?_
+    (by rw [tmpl_reg hl3 (r := .rsi) (v := .lit 4632) (by decide +kernel)]; rfl) (wo := 208 :: 184 :: 192 :: 136 :: 104 :: powO) rfl (by decide +kernel) hr3 fun s4 σ4 own4 hpc4 hsp4 b4 hsv4 hcr hr4 hnew why ↦ ?_
   have T22 : GotTmpl 16 S m0 t22 "realloc" [reg s4.data .rax, a.stackVec] [] s4.data.dmem := .nil (by decide) rfl
   refine b4.walk E (Nat.le_refl 16) T22 w22 (hpc4.trans hl3.2.2.2) rfl rfl ⟨rfl, (hsv4 .rbx rfl).trans (tmpl_reg hl3 (r := .rbx) (v := .lit 4632) (by decide +kernel)), trivial⟩ ⟨fw_ok T22 b4 (v := a.stackVec.toNat) rfl rfl, trivial⟩ ⟨got_base T22, trivial⟩ rfl trivial trivial
     ⟨trivial, trivial, trivial⟩ (Reaches.refl s4) ⟨fun s5 hl5 hr5' ↦ ?_, fun s5 hl5 hr5' ↦ ?_, trivial⟩
@@ -241,7 +241,7 @@ theorem to_rings (E : Env') (hN : NewBlock a pt ct pw p own) (hl : sw.length = 1
     obtain ⟨b5, -, -⟩ := b4.leaf (ws' := []) (fs' := []) (f' := openFrame) E (Nat.le_refl 16) T22 hl5 [(0, 48, 56)] (o := 8) (wo := []) (fun _ h ↦ absurd h List.not_mem_nil) (fun _ h ↦ h) rfl (by decide +kernel)
     have T31 : GotTmpl 16 S m0 t31 "realloc" [] [] s5.data.dmem := .nil (by decide) rfl
     refine b5.walk E (Nat.le_refl 16) T31 w31 hl5.2.2 rfl rfl trivial trivial ⟨got_base T31, trivial⟩ rfl trivial trivial ⟨rfl, trivial⟩ hr5' ⟨fun s6 hl6 hr6 ↦ .done _ (stop s6 ?_), trivial⟩
-    exact .lib (realloc_site (i := 2266) (by decide +kernel)) (.inr hl6.2.2.1) ⟨s3, s4, ⟨hr3, hl3.2.2.1, hl3.2.2.2⟩, hcr, hpc4.trans hl3.2.2.2, hsp4, h0, trivial, hr6⟩
+    exact .lib (realloc_site (i := 2266) (by decide +kernel)) (.inr ⟨hl6.2.2.1, why h0⟩) ⟨s3, s4, ⟨hr3, hl3.2.2.1, hl3.2.2.2⟩, hcr, hpc4.trans hl3.2.2.2, hsp4, h0, trivial, hr6⟩
   have hz : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (reg s4.data .rax) (reg s4.data .rax)) (BitVec.ofNat 64 0) = false := hl5.2.1.1
   have h0 : reg s4.data .rax ≠ 0 := of_decide_eq_false ((test_zero _).symm.trans hz)
   obtain ⟨n1, n2, n3⟩ := hnew h0

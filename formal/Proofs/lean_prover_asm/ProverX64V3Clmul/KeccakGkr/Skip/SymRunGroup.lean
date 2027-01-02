@@ -75,7 +75,7 @@ end
 
 public section
 
-variable [Kraken.Labels] (env : Env)
+variable [Host] (env : Env)
 
 /-- An output's value. -/
 @[expose] def evalO (o : ℕ × (ℕ → SY)) : ℕ × (ℕ → Ymm) := (o.1, fun f ↦ evalSY env (o.2 f))
@@ -88,14 +88,14 @@ variable [Kraken.Labels] (env : Env)
   factors i := (evalSY env (b.factors i).1, evalSY env (b.factors i).2)
   weights := ws
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem wv_map {α β : Type} (f : α → β) {op : α → α → α} {op' : β → β → β}
     (hf : ∀ x y, f (op x y) = op' (f x) (f y)) (v : ℕ → α) (k l : ℕ) :
     f (wv op v k l) = wv op' (fun q ↦ f (v q)) k l := by
   unfold wv
   split_ifs <;> simp only [hf]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem wlow_map {α β : Type} (f : α → β) {op : α → α → α} {op' : β → β → β}
     (hf : ∀ x y, f (op x y) = op' (f x) (f y)) (v : ℕ → α) (k l : ℕ) :
     f (wlow op v k l) = wlow op' (fun q ↦ f (v q)) k l := by

@@ -58,7 +58,7 @@ theorem saves32_in {m0 : MachineData} : savesIn 32 8 (saves32 m0) := fun q hq �
   rcases hq with rfl | rfl | rfl <;> simp
 
 /-- **They are in the frame after the entry's walk.** -/
-theorem saves32_start [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {take ws rs wins R : List Topo.Blk} {m0 m1 : MachineData}
+theorem saves32_start [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {take ws rs wins R : List Topo.Blk} {m0 m1 : MachineData}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {Sy : SState} (h : Fn rt S 32 σ0 take ws rs m0) (hw : Wins take wins)
     (hR : σ0.live.Perm (take ++ R)) (hm : Match (Spawn.env 32 ws wins rs m0 vars ret m0) Sy m1)
     (hs : SameOutside m0.dmem m1.dmem (InLim (Spawn.env 32 ws wins rs m0 vars ret m0) [(0, 0, 32)]))

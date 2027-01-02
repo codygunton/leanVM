@@ -59,7 +59,7 @@ theorem add_add_ofNat (a : BitVec 64) (i j : Nat) :
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 
 section
-variable [Kraken.Labels] {O : Offs} {x : Ctx}
+variable [Host] {O : Offs} {x : Ctx}
 
 /-- The task's rows start below the height. -/
 theorem Ok.task_lt (hx : Ok O x) {t : Nat} (ht : t < x.cl.stop) : runRows * t < x.a.height := by
@@ -69,7 +69,7 @@ theorem Ok.task_lt (hx : Ok O x) {t : Nat} (ht : t < x.cl.stop) : runRows * t < 
   have h1 : t < (x.a.height + 31) / 32 := by omega
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem callOk2_writes {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)}
     {resM : List (Nat × Nat × Nat)} {A B : Cut2} {p : Nat} {S : SState} {lim clim cp : List (Nat × Nat × Nat)}
     (h : callOk2 σ res resM A B p S lim clim cp = true) : writesWithin S lim = true := by

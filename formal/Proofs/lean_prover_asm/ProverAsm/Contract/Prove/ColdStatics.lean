@@ -171,7 +171,7 @@ theorem setupObj_in {I : Image} (hI : setupImage.Sub I) {o : Obj} (ho : o ∈ se
   | cell l => exact hI.locals h
 
 section
-variable [Kraken.Labels] {I : Image} {rt : Runtime} {σ : RtState} {tb : BitVec 64} {off S : Nat}
+variable [Host] {I : Image} {rt : Runtime} {σ : RtState} {tb : BitVec 64} {off S : Nat}
   {line : BitVec 64 × Nat} {m : MachineData}
 
 /-! ## The bytes of the image -/

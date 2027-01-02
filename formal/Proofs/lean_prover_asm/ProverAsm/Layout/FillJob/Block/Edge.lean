@@ -88,7 +88,7 @@ def alNew (σ : List (Nat × Sym)) (B : Cut2) : Bool :=
     | some (v, _) => sv σ v == subst σ q.1
     | none => false)
 
-theorem gOf_of_sv [Kraken.Labels] {σ : List (Nat × Sym)} {env : Env} {x : Nat} {e : Sym} (h : sv σ x = e) :
+theorem gOf_of_sv [Host] {σ : List (Nat × Sym)} {env : Env} {x : Nat} {e : Sym} (h : sv σ x = e) :
     gOf σ env x = e.eval env := by
   unfold gOf
   rw [h]

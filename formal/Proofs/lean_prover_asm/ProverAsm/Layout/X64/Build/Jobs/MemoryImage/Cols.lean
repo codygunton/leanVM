@@ -31,7 +31,7 @@ open ProverAsm.Witness.X64.Tramp (Copied)
 abbrev memcpyW [Kraken.Labels] : BitVec 64 := (Kraken.Labels.label! "memcpy").toBitVec
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **Column `c`'s copy**: the line's ghosts and its buffer, the word `56` (`43`, `-lo`), the column (`44`),
 `64 - h` (`46`), the first boundary (`49`); `h` and the destination in `45`, `47` for column `0`, in `47`,
@@ -77,7 +77,7 @@ end
 /-! ## Symbolic values -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 theorem ev_add (a b : Sym) : (Sym.bin .add .W64 a b).eval env = a.eval env + b.eval env := by
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
@@ -282,9 +282,9 @@ def copyKeys (c : Nat) : List Nat := lineKeys ++ [43, 44, 46, 47, 48, 49] ++ (if
 def bufKeys : List Nat := (List.range 4).flatMap fun c ↦ (List.range 8).map fun i ↦ 50 + 8 * c + i
 
 section
-variable [Kraken.Labels] {x : Ctx}
+variable [Host] {x : Ctx}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem bufKeys_mem {c i : Nat} (hc : c < 4) (hi : i < 8) : 50 + 8 * c + i ∈ bufKeys :=
   List.mem_flatMap.mpr ⟨c, List.mem_range.mpr hc, List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩⟩
 
@@ -333,24 +333,24 @@ end
 /-! ## From the first copy to the tail -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem ntC_holds {env : Env} {h : Nat} (hh : h < 64) (g46 : env.vars 46 = BitVec.ofNat 64 (64 - h)) :
     ntC.eval env = decide (h ≠ 0) := by
   show CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (env.vars 46) (BitVec.ofNat 64 64)) (BitVec.ofNat 64 0) = _
   rw [g46]; exact ntC_eval h hh
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem σR1T_keep : ∀ c < 4, ∀ j ∈ copyKeys c ++ bufKeys, ((σR1T c).lookup j).isNone = true := by decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem σR1N_keep : ∀ c < 4, ∀ j ∈ copyKeys c ++ bufKeys ++ rsB.map (·.1), ((σR1Nc c).lookup j).isNone = true := by
   decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem σNT_keep : ∀ c < 4, ∀ j ∈ copyKeys c ++ bufKeys ++ [41], ((σNT c).lookup j).isNone = true := by decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem rsB_pos : ∀ p ∈ rsB, 0 < p.2 := by decide
 
 end

@@ -190,7 +190,7 @@ theorem frm8 [Kraken.Labels] {F : Fr} {m0 : MachineData} :
   bv_omega
 
 /-- The frame's base is a call's return address's slot after the prologue. -/
-theorem frm0 [Kraken.Labels] {F : Fr} {m0 : MachineData} :
+theorem frm0 [Host] {F : Fr} {m0 : MachineData} :
     stackBelow m0 (F.P + 8) + BitVec.ofInt 64 0 = rspOf m0 - BitVec.ofNat 64 F.P - 8#64 := by
   unfold stackBelow
   rw [show BitVec.ofInt 64 0 = 0#64 by decide, BitVec.ofNat_add]
@@ -626,7 +626,7 @@ theorem Pre.pushed {rest : List Blk} {v : Nat → BitVec 64} {ret : BitVec 64} {
 
 omit V [Host] in
 /-- A word of the frame a block writes: the written value. -/
-theorem loc_written [Kraken.Labels] {env : Env} {S' : SState} {m' : MachineData} (hm' : Match env S' m')
+theorem loc_written [Host] {env : Env} {S' : SState} {m' : MachineData} (hm' : Match env S' m')
     (h0 : env.regions[0]? = some (frm F m0)) {off : Nat} (hle : off + 8 ≤ F.P + 16) {v : Sym}
     (hw : ∀ j < 8, findWrite 0 (off + j) S'.mem = some (v, j)) :
     wordOf m'.dmem (stackBelow m0 (F.P + 8) + BitVec.ofNat 64 off) 8 = (v.eval env).toNat :=
@@ -634,7 +634,7 @@ theorem loc_written [Kraken.Labels] {env : Env} {S' : SState} {m' : MachineData}
 
 omit V [Host] in
 /-- A word of the frame no write of a block covers keeps its value. -/
-theorem loc_kept [Kraken.Labels] {env : Env} {S' : SState} {m' : MachineData} (hwf : env.WF)
+theorem loc_kept [Host] {env : Env} {S' : SState} {m' : MachineData} (hwf : env.WF)
     (hm' : Match env S' m') (h0 : env.regions[0]? = some (frm F m0))
     (hnw : NoWrap (stackBelow m0 (F.P + 8)) (F.P + 16)) {off : Nat} (hle : off + 8 ≤ F.P + 16)
     (hw : ∀ w ∈ S'.mem, w.r = 0 ∧ (w.off + w.n ≤ off ∨ off + 8 ≤ w.off)) :

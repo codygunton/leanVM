@@ -65,7 +65,7 @@ sym_walk w98 := run code jumpTargets [] 98 (cutN body)
 abbrev wsN (m0 : MachineData) : List Blk := [(reg m0 .rdi, 32)]
 
 /-- The GOT slots. -/
-abbrev rsN [Kraken.Labels] : List Blk := [(gotAddr "malloc", 8), (gotAddr "memcpy", 8)]
+abbrev rsN [Host] : List Blk := [(gotAddr "malloc", 8), (gotAddr "memcpy", 8)]
 
 /-- The pushed registers. -/
 def pu : List (Reg64 × Nat) := [(.rbx, 32), (.r12, 40), (.r13, 48), (.r14, 56), (.r15, 64), (.rbp, 72)]
@@ -79,12 +79,12 @@ def kr0 (m0 : MachineData) : List (Reg64 × BitVec 64) :=
     (.r15, reg m0 .rdx + BitVec.ofNat 64 1)]
 
 /-- **A state of the body.** -/
-abbrev M [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (d : Nat) (σ : RtState)
+abbrev M [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (d : Nat) (σ : RtState)
     (L : List Blk) (kr : List (Reg64 × BitVec 64)) (m : MachineData) : Prop :=
   Md rt S 80 σ0 [] (wsN m0) σ0.live m0 pu [] d σ L (kr0 m0 ++ kr) m
 
 /-- The contract's precondition. -/
-structure Entry [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) : Prop where
+structure Entry [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) : Prop where
   ok : CallOk rt S σ0 [] m0
   out : OutOk σ0 S m0 (reg m0 .rdi) 32
   src : CallerBytes σ0 S m0 (reg m0 .rsi) (len m0)
@@ -109,7 +109,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S0 : Nat} {σ0 σ : RtState} {L : List Blk} {m0 m m1 : MachineData}
+variable [Host] {rt : Runtime} {S S0 : Nat} {σ0 σ : RtState} {L : List Blk} {m0 m m1 : MachineData}
   {kr : List (Reg64 × BitVec 64)} {ret : BitVec 64}
 
 theorem Entry.fn (he : Entry rt S σ0 m0) (hS : 80 ≤ S) : Fn rt S 80 σ0 [] (wsN m0) rsN m0 where
@@ -196,7 +196,7 @@ theorem Entry.len_lt (he : Entry rt S σ0 m0) (hS : 80 ≤ S) {E : Env}
     rw [toNat_add_of_lt (by omega)]
     omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The count's successor. -/
 theorem len_succ (h : len m0 + 1 < 2 ^ 63) : (reg m0 .rdx + BitVec.ofNat 64 1).toNat = len m0 + 1 := by
   have h1 : (reg m0 .rdx).toNat + 1 < 2 ^ 64 := Nat.lt_trans h (by decide)

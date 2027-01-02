@@ -231,7 +231,7 @@ theorem fold_run {rt : Runtime} {tbs : Nat → BitVec 64} {job : Job} {cell : Bi
       have hq : Wr (E.tasksOf F G r) S c m' q := hq
       unfold Wr scratchRet at *; rw [hr] at hq; exact hq⟩
   have hl : ∀ (c : Claim) (m m' : MachineData), rspOf m' = rspOf m → Lift (RunStepIn Host.exe rt.loose (Rd (E.tasksOf F G r) S (tbs c.worker) c m) (Wr (E.tasksOf F G r) S c m))
-      (cl E F G r S (tbs c.worker) c m').Rd (cl E F G r S (tbs c.worker) c m').Wr := fun c m m' hr s P hs ↦ .inl (step1Acc_iff.mp (hs.mono (sub c m m' hr).1 (sub c m m' hr).2))
+      (cl E F G r S (tbs c.worker) c m').Rd (cl E F G r S (tbs c.worker) c m').Wr := fun c m m' hr s P hs ↦ .single (.inl (step1Acc_iff.mp (hs.mono (sub c m m' hr).1 (sub c m m' hr).2)))
   refine SlotTasks.run_of_turns hok (f := 256) (by decide) hS (fun _ m st ↦ AtC k E m st) (fun c m h ↦ ?_) fun c m d st1 st h hat hC h' hb ↦ ?_
   · rw [hd, hn] at h
     rw [hen]

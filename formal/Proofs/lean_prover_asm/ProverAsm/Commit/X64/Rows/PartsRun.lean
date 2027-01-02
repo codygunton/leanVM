@@ -246,7 +246,7 @@ theorem inr_run (hp : Placed code k) (hS : 608 ≤ S) (hW : ArmPre rt S σ0 N n 
 
 omit [Host] in
 /-- The offset of part number `m`, as the code makes it. -/
-theorem part_off [Kraken.Labels] {env : Env} {m : Nat} (hm : 48 * m < 2 ^ 64) (h : env.vars 49 = BitVec.ofNat 64 m) :
+theorem part_off [Host] {env : Env} {m : Nat} (hm : 48 * m < 2 ^ 64) (h : env.vars 49 = BitVec.ofNat 64 m) :
     (Sym.bin .shl .W64 (.bin .add .W64 (.var 49) (.bin .mul .W64 (.var 49) (.lit 2))) (.lit 4)).eval env =
       BitVec.ofNat 64 (48 * m) := by
   have h3 : (Sym.bin .add .W64 (.var 49) (.bin .mul .W64 (.var 49) (.lit 2))).eval env = BitVec.ofNat 64 (m + m * 2) :=

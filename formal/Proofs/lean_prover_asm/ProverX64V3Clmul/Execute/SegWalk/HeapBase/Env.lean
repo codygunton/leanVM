@@ -144,7 +144,7 @@ theorem henv_in1 {E : RunCfg} {F sa out b : BitVec 64} {n : Nat} {st : MachineDa
     have : i = 0 := Nat.lt_one_iff.1 hi
     rw [this]; exact List.mem_singleton_self _) hw
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- RSP at the frame's offset `8`. -/
 theorem henv_rsp {F sa out : BitVec 64} {st : MachineData} {rs : List (BitVec 64 × Nat)}
@@ -161,26 +161,26 @@ theorem henv_ptr {F sa out : BitVec 64} {st : MachineData} {rs : List (BitVec 64
   show st.regs.get64 r = _ + BitVec.ofInt 64 0
   rw [hb, h, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The base of region `r + 3`. -/
 theorem henv_base {F sa out : BitVec 64} {st : MachineData} {rs : List (BitVec 64 × Nat)}
     {ro : List Nat} {vars : Nat → BitVec 64} {ret : BitVec 64} {r : Nat} {b : BitVec 64} {n : Nat}
     (hr : rs[r]? = some (b, n)) : (henv F sa out st rs ro vars ret).base (r + 3) = b := by
   simp [Env.base, Env.ofMachine, hr]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem henv_base0 {F sa out : BitVec 64} {st : MachineData} {rs : List (BitVec 64 × Nat)}
     {ro : List Nat} {vars : Nat → BitVec 64} {ret : BitVec 64} :
     (henv F sa out st rs ro vars ret).base 0 = F := by
   simp [Env.base, Env.ofMachine]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem henv_base1 {F sa out : BitVec 64} {st : MachineData} {rs : List (BitVec 64 × Nat)}
     {ro : List Nat} {vars : Nat → BitVec 64} {ret : BitVec 64} :
     (henv F sa out st rs ro vars ret).base 1 = sa := by
   simp [Env.base, Env.ofMachine]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem henv_base2 {F sa out : BitVec 64} {st : MachineData} {rs : List (BitVec 64 × Nat)}
     {ro : List Nat} {vars : Nat → BitVec 64} {ret : BitVec 64} :
     (henv F sa out st rs ro vars ret).base 2 = out := by
@@ -199,7 +199,7 @@ theorem leaf_vreg {env : Env} {S : SState} {st' : MachineData} (hm : Match env S
   rw [hm.vregs r _ h j (by rw [show AvxWidth.W512.bits = 512 from rfl]; omega)]
   simp [vlaneAt, xL, mkLanes, hj, Sym.eval]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem allOf_append {α : Type} {P : α → Prop} : ∀ {l l' : List α}, AllOf P l → AllOf P l' →
     AllOf P (l ++ l')
   | [], _, _, h' => h'

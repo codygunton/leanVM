@@ -137,7 +137,7 @@ theorem trunc8 {n : Nat} (h : n < 2 ^ 8) :
   omega
 
 section
-variable [Kraken.Labels] {env : Env} {n u : Nat}
+variable [Host] {env : Env} {n u : Nat}
 
 /-- The count raised. -/
 theorem eval_cnt1 (h : env.load 2 24 4 = BitVec.ofNat 64 n) (hn : n + 1 < 2 ^ 32) :

@@ -38,7 +38,7 @@ def claimN : Nat := 2384
 def claimS : Nat := claimBudget + claimN
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The number that the thread's `WORKER_ID` holds. -/
 def workerOf (s : Stop) (t : Thread) : Nat := wordVal s (BitVec.ofNat 64 t.fsBase + addrOf workerIdDtpoffLabel) 8

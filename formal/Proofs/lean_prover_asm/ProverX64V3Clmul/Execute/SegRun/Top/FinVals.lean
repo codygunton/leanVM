@@ -54,7 +54,7 @@ structure StackParts where
   Sap : Nat
   Sw : Nat
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **`finish`'s values at memory `d`**, in the call `c`, the pool at `P`, the runtime at `σ`, the scratches' lines `l`. -/
 def finG (c : Ctx) (P : PoolPlace) (σ : RtState) (l : Nat → BitVec 64 × Nat) (d : DataMem) (obl : Nat → List Region)

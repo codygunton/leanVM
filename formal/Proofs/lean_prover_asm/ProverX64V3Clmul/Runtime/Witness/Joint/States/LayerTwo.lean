@@ -78,11 +78,12 @@ theorem regions_apart : regionsA.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2 := b
 def mA (d : DataMem) (n : Nat) : MachineData where
   regs := { rsp := 0x21000008, rdi := .ofBitVec oA, rsi := .ofBitVec sA, rdx := .ofBitVec xA, rcx := .ofBitVec rA, r8 := .ofBitVec (BitVec.ofNat 64 n), r9 := .ofBitVec cA }
   dmem := d
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The transcript with one zero scalar in its proof, in a live block. -/
 theorem transcript_put {σ : RtState} {d : DataMem} {es : List Put} (hw : Words d es) {s f : BitVec 64} (h1 : lput s (List.replicate 30 0 ++ [64, f.toNat, 24, 0, 8, 0]) ∈ es) (h2 : wput f 3 (fun _ ↦ 0) ∈ es)
     (hl : (f, 64) ∈ σ.live) (hm : Mapped d f 64) (hn : NoWrap f 64) (hd : ProverAsm.Statement.TranscriptTier.Disjoint [(s, 288), (f, 64)]) :
@@ -118,10 +119,11 @@ theorem transcript_put {σ : RtState} {d : DataMem} {es : List Put} (hw : Words 
 
 variable [End] {G C : Label → Nat} {S B : Nat}
 
-/-- **The entry of `prove_layer` with two threads**, for each layer `n` and each claim `cl` of the right lengths. -/
-theorem layer_entry_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 0x100000) {inputs : Array KeccakState} (h1 : 1 ≤ inputs.size) (h2 : inputs.size ≤ 512) {col : Array K}
+/-- **The entry of `prove_layer` with two threads**, for each layer `n` and each claim `cl` of the right lengths; the state is good, and below the heap it is the one that the steps start from. -/
+theorem layer_entry_good (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 0x100000) {inputs : Array KeccakState} (h1 : 1 ≤ inputs.size) (h2 : inputs.size ≤ 512) {col : Array K}
     (hcol : ProverAsm.Model.KeccakGkr.Witness.WrittenBy 5 inputs col) {n : Nat} (hn : n < keccakDepth) {cl : KeccakClaim} (hp : cl.point.length = 6) (hw : cl.weights.length = 1600) (hmu : cl.mu.length = 16) :
-    ∃ (a : LayerArgs) (m : MachineData), a.X.T = 2 ∧ a.steps = inputs.size ∧ a.col = col ∧ a.claim = cl ∧ LayerEntry (wrt B) S tbP cellW (C scratchDtpoffLabel) a n m := by
+    ∃ (a : LayerArgs) (m : MachineData), a.X.T = 2 ∧ a.steps = inputs.size ∧ a.col = col ∧ a.claim = cl ∧ LayerEntry (wrt B) S tbP cellW (C scratchDtpoffLabel) a n m ∧
+      (a.X = XG C ∧ a.lines = (scW C).lines) ∧ (∃ h, Good C a.σ m.dmem h) ∧ ∀ q : BitVec 64, q.toNat < 0x5000000 → m.dmem.get? q = (dT G C esM).get? q := by
   obtain ⟨f, hf⟩ := witness_small h1 h2 col fun _ ↦ 0
   obtain ⟨σ, d, s⟩ := (good_start hF hT).step hF hT sizes (words cl f) (by decide) (by decide) (fun e he ↦ by
       have hm : (e.1, e.2.1) ∈ places := by
@@ -226,15 +228,22 @@ theorem layer_entry_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 0x
       refine live b ?_
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hb ⊢
       tauto
-  refine ⟨a, mA d n, rfl, rfl, rfl, rfl, pre, Good.imageOff hF g hst hc, (loaded hF).link, ⟨rfl, hn⟩, ⟨inputs, rfl, by show ProverAsm.Model.KeccakGkr.Witness.WrittenBy (packLog inputs.size) _ _; rw [hpk]; exact hcol⟩, ?_, hw,
+  refine ⟨a, mA d n, rfl, rfl, rfl, rfl, ⟨pre, Good.imageOff hF g hst hc, (loaded hF).link, ⟨rfl, hn⟩, ⟨inputs, rfl, by show ProverAsm.Model.KeccakGkr.Witness.WrittenBy (packLog inputs.size) _ _; rw [hpk]; exact hcol⟩, ?_, hw,
     ⟨fun p hp ↦ g.some' p (by have := rdn p hp; omega), by show NoWrap xA 88; unfold NoWrap; decide, fun i hi ↦ .inl (ProverAsm.Runtime.inRange_add hi)⟩, by show (List.replicate 24 (0 : UInt8)).length < _; rw [List.length_replicate]; decide, rfl, ?_,
-    g.there.ready, ?_, ⟨tb_eq.symm, rfl, rfl⟩, (loaded hF).loader.scratch, hF.cxa⟩
+    g.there.ready, ?_, ⟨tb_eq.symm, rfl, rfl⟩, (loaded hF).loader.scratch, hF.cxa⟩, ⟨rfl, rfl⟩, ⟨_, g⟩, fun q hq ↦ s.same' q (fun ho ↦ by have := own_at ho; omega) fun ha ↦ by unfold Area at ha; omega⟩
   · show cl.point.length = packLog inputs.size + 1
     rw [hp, hpk]
   · show 28800 = 7200 * 2 ^ (packLog inputs.size - 3) ∧ 9600 = 9600 ∧ tA.toNat % 8 = 0
     rw [hpk]
     decide
   · exact (ProverX64V3Clmul.Mle.FillTab.mleDisp_it ..).trans (by rw [show (scW C).tbs 0 = tbE 0 from rfl, tb_eq])
+
+/-- **The entry of `prove_layer` with two threads**, for each layer `n` and each claim `cl` of the right lengths. -/
+theorem layer_entry_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 0x100000) {inputs : Array KeccakState} (h1 : 1 ≤ inputs.size) (h2 : inputs.size ≤ 512) {col : Array K}
+    (hcol : ProverAsm.Model.KeccakGkr.Witness.WrittenBy 5 inputs col) {n : Nat} (hn : n < keccakDepth) {cl : KeccakClaim} (hp : cl.point.length = 6) (hw : cl.weights.length = 1600) (hmu : cl.mu.length = 16) :
+    ∃ (a : LayerArgs) (m : MachineData), a.X.T = 2 ∧ a.steps = inputs.size ∧ a.col = col ∧ a.claim = cl ∧ LayerEntry (wrt B) S tbP cellW (C scratchDtpoffLabel) a n m := by
+  obtain ⟨a, m, e1, e2, e3, e4, h, -⟩ := layer_entry_good hF hT hS h1 h2 hcol hn hp hw hmu
+  exact ⟨a, m, e1, e2, e3, e4, h⟩
 
 end
 
@@ -247,7 +256,7 @@ the right lengths, a call with enough stack whose pool is ready with two threads
 theorem layer_rows_two : ∃ (_ : Host) (rt : Runtime) (S0 Sw : Nat) (tb cell : BitVec 64) (off k S : Nat), ProverAsm.Contract.Bus.Rows.BusCalls rt S0 Sw tb cell off ∧ Placed layerCode k ∧ layerStack S0 ≤ S ∧ rt.budget = S0 ∧
     ∀ n < keccakDepth, ∀ cl : KeccakClaim, cl.point.length = 6 → cl.weights.length = 1600 → cl.mu.length = 16 →
       ∃ (a : LayerArgs) (m : MachineData), a.X.T = 2 ∧ a.steps = 1 ∧ a.claim = cl ∧ 4 < a.claim.point.length ∧ LayerEntry rt S tb cell off a n m := by
-  obtain ⟨H, hF, hT, hB, hP⟩ := host_two
+  obtain ⟨H, hF, hT, hB, hP, -⟩ := host_two
   let _ := H
   obtain ⟨_⟩ := end_exists
   obtain ⟨k, hk⟩ := hP.layer

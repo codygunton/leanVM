@@ -52,7 +52,7 @@ def mleDisp (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (thr : Nat →
   { T, p := pool, wp, tb := sc.tbs 0, dtp := 0, cell, w0 := 0, tbs := sc.tbs, off := sc.off, thr }
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- `IN_TASK` is at the dispatcher's block plus its `@DTPOFF`. -/
 theorem mleDisp_it (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (thr : Nat → BitVec 64) :
@@ -136,7 +136,7 @@ theorem LinesKept.not_newLive {σ σ' : RtState} {T : Nat} {lines lines' : Nat �
   exact hn i hi rfl
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What the bridge reads of `mle_eval`'s or `mle_eval_par`'s precondition**: the runtime, the pool ready, the
 writable regions `rs` apart and the read-only ones `ts` apart from them (`RegionsRo`: two of `ts` may share bytes), both
@@ -721,7 +721,7 @@ end DispParts
 
 /-! ## The preconditions' pieces -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem wordAt_fillConst {d : DataMem} {a : BitVec 64} (h : BytesAt d a layersShuffleBytes) :
     WordAt d a 32 fillConstWord := by
   have hL : layersShuffleBytes = (List.range 32).map fun i ↦ UInt8.ofNat (fillConstWord / 256 ^ i) := by

@@ -59,7 +59,7 @@ variable [Host] {rt : Runtime} {Sc k : Nat} {σ : RtState} {c P tb p wp : BitVec
 
 omit [Host] in
 /-- **The name's text**, from the image. -/
-theorem SpawnImage.text [Kraken.Labels] (hi : SpawnImage Sc σ c P tb m) : NameText Sc σ c P tb m where
+theorem SpawnImage.text [Host] (hi : SpawnImage Sc σ c P tb m) : NameText Sc σ c P tb m where
   template := hi.consts (poolNameTemplateLabel, 12) (by simp [poolConsts])
   bytes := by
     have e : fmtTemplate namePieces = poolNameTemplate := by decide

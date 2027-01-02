@@ -57,7 +57,7 @@ call and its dispatches write; the two `tls_index`es; the codeword's record as d
 which for tag 2 no buffer bounds; and the count of positions, without which the list of their sub-blocks could overflow
 its layout, a panic. Obligation of C10.08: the count of queries gives it. The last clause: the live blocks, the Merkle nodes among them, are
 off the stack argument and the return slot, which the call writes. -/
-def L0RowsHandoff [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
+def L0RowsHandoff [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp cell : BitVec 64) (sc : Scratches) (logN ρ : Nat) (b : ProverAsm.Statement.Whir.DataBufs)
     (w msg : List K) (qs : List Nat) (stackPtr groupPtr : BitVec 64) (m : MachineData) : Prop :=
   let N := logN - 6 + ρ

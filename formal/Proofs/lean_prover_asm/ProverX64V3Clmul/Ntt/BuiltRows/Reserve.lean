@@ -180,7 +180,7 @@ theorem asked_call (C : Cx D x k ka kf kr N0 c m0 γ st.data.dmem) (hi : i < c.s
   refine hc.posix trivial (fun h => h) (Nat.succ_ne_zero e) (Nat.le_refl _)
     (.of_sub C.pre.align (hr.trans (gbase_sub m0)) (by decide) hM.mid.df) hM.pc ⟨6, by decide, ?_⟩ (by omega) ?_
     (fun q hq => ?_) (fun q hq => ?_) (fun σ' q st' hp _ hax hw _ hal hpc hsp hdf => ?_)
-    fun σ' st' hp _ hax hpc hsp hdf => ?_
+    fun σ' st' hp hfl hax hpc hsp hdf => ?_
   · rw [hM.rsi]
     rfl
   · rw [hdi]
@@ -204,7 +204,7 @@ theorem asked_call (C : Cx D x k ka kf kr N0 c m0 γ st.data.dmem) (hi : i < c.s
     rw [htok, hrdx]
     exact ⟨C.pre, hdf, hi, line, len, .inr ⟨sv, nc, a1, a2, .inr ⟨q, rfl, hax, hw8, hal⟩⟩⟩
   · obtain ⟨a1, a2⟩ := asked σ' _ st' hp (fun _ h' => h'.elim) hpc hsp hdf
-    exact ⟨C.pre, hdf, hi, line, len, .inr ⟨sv, nc, a1, a2, .inl ⟨htok, hax⟩⟩⟩
+    exact ⟨C.pre, hdf, hi, line, len, .inr ⟨sv, nc, a1, a2, .inl ⟨htok, hax, hfl.2⟩⟩⟩
 
 /-- **From the borrow to the lines ready, or to the call of `do_reserve_and_handle`.** -/
 theorem borrow_run (C : Cx D x k ka kf kr N0 c m0 γ st.data.dmem) (hdf : st.data.df = false)

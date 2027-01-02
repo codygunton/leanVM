@@ -6,6 +6,8 @@ public import ProverAsm.Bus.X64.VFold.Add.Step
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.FoldClosure4
+public meta import Elf.X64.Sym.Cfg.EdgeFast
+import ProverAsm.Heavy
 
 /-! # `vertical::fold`'s task: the `add_message` block's walk 28, from `c27` to `c28` -/
 
@@ -21,11 +23,11 @@ sym_walk w28 := run code jumpTargets [c28.i] c27.i c27.S
 
 public section
 
-theorem edge28 : edgeOkF 988 (σAt w28.S0 c28 988) c27 c28 16 w28.S0 dirtyB = true := by decide +kernel
+theorem edge28 : edgeOkF 988 (σAt w28.S0 c28 988) c27 c28 16 w28.S0 dirtyB = true := by heavy_decide
 
-theorem facts28 : factsOk Rz (σAt w28.S0 c28 988) F27 F28 (fun _ _ _ => []) = true := by decide +kernel
+theorem facts28 : factsOk Rz (σAt w28.S0 c28 988) F27 F28 (fun _ _ _ => []) = true := by heavy_decide
 
-theorem keep28 : accKeep (σAt w28.S0 c28 988) F27 F28 = true := by decide +kernel
+theorem keep28 : accKeep (σAt w28.S0 c28 988) F27 F28 = true := by heavy_decide
 
 variable [Host] {k : Nat} {m0 : MachineData} {Out W : BitVec 64 → Prop}
   {Q : (Nat → BitVec 64) → MachineData → Prop} {G : ProverAsm.Model.Gkr.Vertical.Group}

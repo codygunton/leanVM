@@ -495,7 +495,7 @@ theorem drain_alone (hd : NativeRustcX64.Placed ParallelDrain.code k) (ho : Nati
     hkc _ (.inr (.inr (LibcWitness.inRange_ofNat hi (by decide))))
   have hI := hq.enter _ st hJ0 rfl hr0 hdi0 (g1.trans hretx) (by rw [g2, hr0]) g3 g4 (fun q h ↦ hkc q (.inl h))
     (fun q h ↦ by rw [hkc q (.inr h)]; exact hcm q h) ⟨0, h0c, he0⟩
-  refine (LibcWitness.site_run hq hI he0 hx0).mono fun st' ⟨w1, w2, w3, w4⟩ ↦ .inr ⟨w1, w2, w3, γ, ?_, ?_⟩
+  refine (Eventually.beside (LibcWitness.site_run hq hI he0 hx0)).mono fun st' ⟨w1, w2, w3, w4⟩ ↦ .inr ⟨w1, w2, w3, γ, ?_, ?_⟩
   · exact rtAt_congr hR (fun q ho' ↦ w4 q fun h ↦ hO q (.inl h) ho') (fun b hb q hq' ↦ by
         by_cases hc : InRange (reg m .rdi + BitVec.ofNat 64 poolEntry) 8 q
         · exact w3.1.1.isSome_of_inRange hc

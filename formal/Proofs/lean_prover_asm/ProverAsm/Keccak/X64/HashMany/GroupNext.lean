@@ -105,7 +105,7 @@ theorem sv_σn {j : Nat} (h : j < 30 ∨ 41 < j ∨ j = 40) : sv σn j = .var j 
       (dsimp only; omega)
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem eval_stable {E1 E2 : Env} (hv : ∀ i, (i < 30 ∨ 41 < i) → E1.vars i = E2.vars i)
     (hb : ∀ r < 10, E1.base r = E2.base r) : ∀ {s : Sym}, stableS s = true → s.eval E1 = s.eval E2
@@ -125,11 +125,11 @@ theorem eval_stable {E1 E2 : Env} (hv : ∀ i, (i < 30 ∨ 41 < i) → E1.vars i
   | .reg _, h | .load _ _ _, h | .loadx _ _ _ _, h | .retAddr, h | .vreg _ _, h
   | .tern _ _ _ _ _, h | .ite _ _ _, h => by simp [stableS] at h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem envOf_regs (E : Env) (d : MachineData) (r : Reg64) : (envOf E d).regs r = d.regs.get64 r :=
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A cut with the first of `A`'s regions has their bases where the ghosts agree. -/
 theorem regions_prefix {A B : Cut} {X : List (Nat × Nat)} (hrs : A.rs = B.rs ++ X)
     {g g' : Nat → BitVec 64} (hg : ∀ p ∈ B.rs, g' p.1 = g p.1) {r : Nat} (hr : r < B.rs.length) :
@@ -139,7 +139,7 @@ theorem regions_prefix {A B : Cut} {X : List (Nat × Nat)} (hrs : A.rs = B.rs ++
   | none => rfl
   | some p => simp [hg p (List.mem_of_getElem? h)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The next group's ghosts**: group `G + 1`'s, while bytes of `out` are left. -/
 theorem groupAt_next {m0 : MachineData} {g g' : Nat → BitVec 64} {G : Nat} (h : GroupAt m0 g G)
     (h3 : g 3 = reg m0 .rdx) (hG : G + 1 < outLenN m0 / 128)

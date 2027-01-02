@@ -47,7 +47,7 @@ def sizesOf (m : MachineData) : List (BitVec 64) := sizeSlots.map fun o ↦ BitV
 `σ`: the frame's 2888 bytes and the callees' return slot below it are data memory, none of the runtime's and hold no
 byte
 of its GOT slots; the round constants are at their label, none of the runtime's, apart from the stack and the frame. -/
-structure ProveFrame [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop where
+structure ProveFrame [Host] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop where
   align : (rspOf m).toNat % 16 = 0
   rtPre : RtPre rt S σ m
   noWrap : NoWrap (rspOf m) 2888
@@ -61,7 +61,7 @@ structure ProveFrame [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m 
 
 /-- **The entry state of the announcement**: the `ProverState` at `960(%rsp)` holds `sponge`, with nothing waiting and
 no grind's challenge, its proof and openings empty. -/
-structure AnnouncePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (m : MachineData) :
+structure AnnouncePre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (sponge : Sponge) (m : MachineData) :
     Prop where
   df : m.df = false
   base : ProveFrame rt S σ m
@@ -82,7 +82,7 @@ def heapOf (pv : VecHdr) : PsHeap := ⟨pv, ⟨0, 8⟩, []⟩
 owns only what it owned or what was not data memory, its only new live block the proof's; at `960(%rsp)` the
 `ProverState` whose sponge observed the sizes
 and whose proof is their bytes, in the block of `pv`, made of such bytes too, with no opening. -/
-structure AnnouncePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (slots : List (Nat × Nat))
+structure AnnouncePost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (slots : List (Nat × Nat))
     (sponge : Sponge) (xs : List (BitVec 64)) (m m' : MachineData) (σ' : RtState) (pv : VecHdr) : Prop where
   df : m'.df = false
   rsp : rspOf m' = rspOf m
@@ -113,7 +113,7 @@ def AnnounceSpec [Host] (Stp : MachineState → Prop) (rt : Runtime) (S Sr : Nat
 
 /-- **The entry state of the two fragments together**, at `.LBB325_466`: `ProverState::new`'s (`InitPre`) with the
 frame, the round constants and the runtime (`ProveFrame`). -/
-structure StartPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (iv pi : Digest256) (m : MachineData) :
+structure StartPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (iv pi : Digest256) (m : MachineData) :
     Prop where
   init : InitPre S iv pi m
   base : ProveFrame rt S σ m
@@ -121,7 +121,7 @@ structure StartPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (iv p
 /-- **The state at `commit_keeping`'s start**, from the one at `.LBB325_466`: the `ProverState` seeded with the IV and
 the
 public input that announced the sizes, and the words `ProverState::new` spilled, which `prove_execution` reads later. -/
-structure StartPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (iv pi : Digest256) (m m' : MachineData)
+structure StartPost [Host] (rt : Runtime) (S : Nat) (σ : RtState) (iv pi : Digest256) (m m' : MachineData)
     (σ' : RtState) (pv : VecHdr) : Prop where
   post : AnnouncePost rt S σ (initSlots ++ announceSlots) (seeded iv pi) (sizesOf m) m m' σ' pv
   words : ∀ w ∈ initWords pi m, WordAt m'.dmem (frameAt m w.1) 8 w.2.toNat

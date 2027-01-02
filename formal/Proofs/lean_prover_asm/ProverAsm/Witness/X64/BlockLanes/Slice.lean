@@ -111,9 +111,9 @@ theorem chk80 : common80 sw80.S0 = true ∧ common80 sw80.S1 = true ∧ common80
     sw80.S1.reg .r13 = some (.lit 0) := by decide +kernel
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem common80_iff {S : SState} (h : common80 S = true) :
     S.reg .rax = some (.ptr 0 448) ∧ S.reg .rcx = some (.ptr 0 320) ∧
     S.reg .rsi = some (.ptr 0 256) ∧ S.reg .r8 = some (.ptr 0 224) ∧
@@ -137,12 +137,12 @@ theorem vecOk_lits {E E' : Env} {ls : List Sym} (hl : ∀ s ∈ ls, ∃ n, s = .
     obtain ⟨n, rfl⟩ := hl s (List.mem_of_getElem? hs)
     rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mask9_lits : ∀ s ∈ mask9, ∃ n, s = .lit n := by
   simp only [mask9, List.mem_cons, List.not_mem_nil, or_false]
   rintro s (rfl | rfl | rfl | rfl) <;> exact ⟨_, rfl⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem mask8_lits : ∀ s ∈ mask8Lanes, ∃ n, s = .lit n := by
   simp only [mask8Lanes, List.mem_cons, List.not_mem_nil, or_false]
   rintro s (rfl | rfl | rfl | rfl) <;> exact ⟨_, rfl⟩
@@ -155,12 +155,12 @@ theorem eval_lit_add' {env : Env} {x : Sym} {a : BitVec 64} (hx : x.eval env = a
     (Sym.bin .add .W64 (.lit b) x).eval env = BitVec.ofNat 64 b + a := by
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, hx]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem add_ofNat_ofNat (a : BitVec 64) (x y : Nat) :
     a + BitVec.ofNat 64 x + BitVec.ofNat 64 y = a + BitVec.ofNat 64 (x + y) := by
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A write found in a list whose writes into region `r` are zero is zero. -/
 theorem findWrite_zero {r i : Nat} : ∀ {ws : List Write} {v : Sym} {t : Nat},
     (ws.all fun w ↦ w.r != r || w.v == .lit 0) = true → findWrite r i ws = some (v, t) → v = .lit 0
@@ -214,10 +214,10 @@ structure SlOk (m0 : MachineData) (st : BitVec 64) (L w : Nat) (m : MachineData)
 
 variable {st : BitVec 64} {m0 : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem sliceTables_ne : ∀ t ∈ sliceTables, 0 < t.2.length := by decide +kernel
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem SlPre.mem_tables {t : Table} (ht : t ∈ sTables) :
     ∃ t0 ∈ sliceTables, t = (t0.1, t0.2, if t0.1 = ".LCPI207_4" then 32 else 1) := by
   simp only [sTables, List.mem_map] at ht
@@ -307,7 +307,7 @@ theorem env80_get {m : MachineData} {L w r : Nat} {b : BitVec 64} {n : Nat}
     · rw [hr'] at h
       simp [rowsOf] at h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The row is in the state. -/
 theorem row_in {L w : Nat} (hL : L < 25) (hw : w < 8) {i : Nat}
     (hi : i < 4040) :
@@ -511,7 +511,7 @@ theorem leaf_mem (h : SlPre st m0) {m m' : MachineData} {L w : Nat} (hs : SlOk m
       unfold blFrameBytes at hR
       omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem lit_add_shift (a : BitVec 64) (x y : Nat) :
     BitVec.ofNat 64 y + (a + BitVec.ofNat 64 x) = a + BitVec.ofNat 64 (x + y) := by
   rw [BitVec.add_comm, add_ofNat_ofNat]

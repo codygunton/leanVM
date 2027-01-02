@@ -25,7 +25,7 @@ public section
 /-! ## The entry blocks' values -/
 
 section
-variable [Kraken.Labels] {env : Env} {dim layer : Nat} (hd : env.load 1 40 8 = BitVec.ofNat 64 dim)
+variable [Host] {env : Env} {dim layer : Nat} (hd : env.load 1 40 8 = BitVec.ofNat 64 dim)
   (hsi : env.regs .rsi = BitVec.ofNat 64 layer) (hl : layer < dim) (hdim : dim ≤ 63)
 include hd hsi hl hdim
 
@@ -79,7 +79,7 @@ theorem startS_eval : startS.eval env = BitVec.ofNat 64 (st0 dim layer) := by
     BitVec.toNat_ofNat, BitVec.toNat_ofNat]
   omega
 
-omit [Kraken.Labels] hd hsi in
+omit [Host] hd hsi in
 theorem st0_le : st0 dim layer ≤ 63 * 63 := by
   rw [st0, evalStart_eq dim _ (by omega)]
   have : (dim - layer - 1) * dim ≤ 63 * 63 := Nat.mul_le_mul (by omega) hdim
@@ -134,7 +134,7 @@ theorem layS_eval (h1 : 1 ≤ layer) (h64 : layer < 64) : layS.eval env = BitVec
     BitVec.toNat_ushiftRight, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.shiftRight_eq_div_pow]
   omega
 
-omit [Kraken.Labels] hd hsi hl hdim in
+omit [Host] hd hsi hl hdim in
 theorem and16 : ∀ l < 64, BitVec.ofNat 64 l &&& BitVec.ofNat 64 4611686018427387888 = BitVec.ofNat 64 (n16 l) := by
   decide
 
@@ -167,7 +167,7 @@ theorem mapped_keep {d d' : DataMem} {f a : BitVec 64} {n len : Nat}
 /-! ## The entry blocks -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- A constant pool's address. -/
 @[expose] def lab (l : Label) : BitVec 64 := (Kraken.label! l).toBitVec

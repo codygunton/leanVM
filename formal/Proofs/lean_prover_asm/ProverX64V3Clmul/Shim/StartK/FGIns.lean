@@ -71,7 +71,7 @@ theorem RawTableAtBy.frame {d d' : DataMem} {a ctrl : BitVec 64} {t : RawTable U
 
 /-- **`FCore` with another map**: memory that agrees on the names' and the instructions' blocks,
 `SBase` there, the map `m'` there with room for `lists'`. -/
-theorem FCore.remap [Kraken.Labels] {c : SC} {g : Nat → BitVec 64} {d d' : MachineData}
+theorem FCore.remap [Host] {c : SC} {g : Nat → BitVec 64} {d d' : MachineData}
     {names : List String} {prog : List Op} {m m' : List (Nat × List RHint)} {lists lists' : Nat}
     {arms : List Nat} {more more' : List HeapBlock} (hF : FCore c g d names prog m lists arms more)
     (hblk : Agree d.dmem d'.dmem (nameOpBlocks g))
@@ -82,7 +82,7 @@ theorem FCore.remap [Kraken.Labels] {c : SC} {g : Nat → BitVec 64} {d d' : Mac
   have hR : ∀ a, c.R a → (c.m0.dmem.get? a).isSome → d'.dmem.get? a = d.dmem.get? a :=
     fun a hr hm ↦ (hb.2.2.1 a hr hm).trans (hb0.2.2.1 a hr hm).symm
   refine ⟨hb, ?_, ?_, hS, hmap, hA⟩
-  · obtain ⟨h32, h30, hle, hcap, hNA, hNR⟩ := hN
+  · obtain ⟨h32, h30, hle, hcap, hNA, hNR, hNB⟩ := hN
     have hsl : AgreeAt d.dmem d'.dmem (g 31) (16 * names.length) := by
       by_cases hc : (g 30).toNat = 0
       · have : names.length = 0 := by omega
@@ -96,7 +96,7 @@ theorem FCore.remap [Kraken.Labels] {c : SC} {g : Nat → BitVec 64} {d d' : Mac
         fieldOf d'.dmem (g 31 + BitVec.ofNat 64 (16 * j)) 0 =
           fieldOf d.dmem (g 31 + BitVec.ofNat 64 (16 * j)) 0 := fun j hj ↦
       (hsl.shift (o := 16 * j) (m := 16) (by omega)).field (by omega)
-    refine ⟨h32, h30, hle, hcap, NamesAt.frame hNA hsl fun j hj i hi ↦ ?_, fun j hj i hi ↦ ?_⟩
+    refine ⟨h32, h30, hle, hcap, NamesAt.frame hNA hsl fun j hj i hi ↦ ?_, fun j hj i hi ↦ ?_, hNB⟩
     · have hx := hNR j hj i (by simpa [ByteArray.length_toList] using hi)
       exact hR _ hx.1 hx.2
     · rw [hf0 j hj]
@@ -182,7 +182,7 @@ theorem fa_cons {α : Type} {p : α → Prop} {a : α} {l : List α} (h1 : p a) 
 theorem fa_nil {α : Type} {p : α → Prop} : ∀ x ∈ ([] : List α), p x := fun _ h ↦ (List.not_mem_nil h).elim
 
 /-- A leaf's condition that two values are equal, through `not`. -/
-theorem cond_notF [Kraken.Labels] {env : Env} {a b : Sym}
+theorem cond_notF {env : Env} {a b : Sym}
     (h : (SBool.not (SBool.cmp .eq .W64 a b)).eval env = false) : a.eval env = b.eval env := by
   simpa [SBool.eval, CmpOp.apply] using h
 

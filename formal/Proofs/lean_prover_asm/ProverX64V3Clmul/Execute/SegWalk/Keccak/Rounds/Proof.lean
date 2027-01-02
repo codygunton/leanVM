@@ -43,7 +43,7 @@ open ProverX64V3Clmul.Execute.SegWalk.Keccak.Input (FrOff fwOk avoids)
 /-- **At the loop's head after `j` iterations** (5836): the rounds' state with the entry's lanes at
 `848(%rsp)`, the counter `8 + 16 j` at `48(%rsp)`, the lanes after `2 j` rounds at `headL`, their
 parities at `headP`. -/
-structure Head [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState)
+structure Head [Host] (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState)
     (lanes : KeccakState) (out : Nat) (w : List Nat × UInt64) (s : SegMem GPow) (j : Nat)
     (m : MachineData) : Prop
     extends Rounds c la hk ks lanes out w s lanes m where
@@ -91,9 +91,9 @@ theorem limA_zero : ∀ q ∈ limA, q.1 = 0 := by decide +kernel
 /-! ## Environments -/
 
 section
-variable [Kraken.Labels] {env : Env} {S : SState} {d : MachineData}
+variable [Host] {env : Env} {S : SState} {d : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A leaf's writes in region 0's ranges `lim`** (the frame from `R - 8`) are `FrOff`'s. -/
 theorem frame_writes {c : OpCtx} (hb0 : env.regions[0]? = some (c.R - 8#64, 2808))
     (h8 : 8 ≤ c.R.toNat) {lim : List (Nat × Nat × Nat)} (h0 : ∀ q ∈ lim, q.1 = 0) {a : BitVec 64}
@@ -146,7 +146,7 @@ theorem ctrS_eval {j : Nat} (h : env.load 0 56 8 = BitVec.ofNat 64 (8 + 16 * j))
   congr 1
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A value of `24 + 16 j`, `j < 12`, is below `2^64`. -/
 theorem ctr_lt {j : Nat} (hj : j < 12) : 24 + 16 * j < 2 ^ 64 :=
   Nat.lt_of_lt_of_le (show 24 + 16 * j < 2 ^ 8 by omega)
@@ -171,7 +171,7 @@ theorem rcIdx_eval {j : Nat}
 end
 
 section
-variable [Kraken.Labels] {Ls : List Loc} {R : BitVec 64} {j : Nat} {d : MachineData} {X : Cut2}
+variable [Host] {Ls : List Loc} {R : BitVec 64} {j : Nat} {d : MachineData} {X : Cut2}
 
 /-- **A cut over the frame and the round constants' pair is well formed**: the frame and the
 pair data memory, not wrapping, the frame apart from the pair. -/

@@ -24,7 +24,7 @@ open ProverAsm.Witness ProverAsm.Witness.EntryProve ProverAsm.Witness.ImageWindo
 attribute [local instance high] instLabelsOfHost
 
 section
-variable [Kraken.Labels] {G C : Label → Nat}
+variable [Host] {G C : Label → Nat}
 
 /-- The memory `d` with the byte `1` at each label of `L`. -/
 def ones (L : List Label) (d : DataMem) : DataMem := L.foldr (fun l d ↦ d.insert (addrOf l) 1) d

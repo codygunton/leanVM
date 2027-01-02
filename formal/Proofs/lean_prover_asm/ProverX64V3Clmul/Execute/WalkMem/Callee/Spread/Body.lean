@@ -36,7 +36,7 @@ open ProverAsm.Statement.RawVec (RawVecAt)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The registers `Mem::spread` pushes, in their frame slots' order from `304`. -/
 def pushed : List Reg64 := [.rbx, .r12, .r13, .r14, .r15, .rbp]

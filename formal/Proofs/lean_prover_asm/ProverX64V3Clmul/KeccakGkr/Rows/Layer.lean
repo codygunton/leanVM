@@ -100,7 +100,7 @@ Each premise and who gives it:
 - `ground`: no challenge of a grind waits, as the layer sends first. Each stage before it ends so, and a layer does;
 - `ready`, `inTask`, `thread`: the pool is set up, with one thread too, and `IN_TASK` is the thread's. Prove's entry;
 - `dtpoff`, `atexit`: the place of `SCRATCH` in a thread's block, and the destructor function is linked. Prove's entry. -/
-structure LayerEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) (a : LayerArgs) (d : Nat) (m : MachineData) : Prop where
+structure LayerEntry [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) (a : LayerArgs) (d : Nat) (m : MachineData) : Prop where
   pre : ProveLayerPre rt S a.σ a.X a.lines a.Rd a.witness a.claim a.pb a.wb a.table a.pads a.sponge a.proof a.openings a.heap m
   image : LayerImage a.σ a.X a.lines S a.pb a.wb a.table a.pads a.heap m
   link : LinkOk proveImageAll
@@ -119,7 +119,7 @@ structure LayerEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 
   atexit : CxaThreadAtexitLinked
 
 /-- **The entry has `SharedApart`**: what a dispatch reads and its workers write is off the call's stack, its arguments' regions, the transcript and its blocks. The precondition says it through `Disp.Shared`. -/
-theorem LayerEntry.sharedApart [Kraken.Labels] {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {off : Nat} {a : LayerArgs} {d : Nat} {m : MachineData} (H : LayerEntry rt S tb cell off a d m) :
+theorem LayerEntry.sharedApart [Host] {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {off : Nat} {a : LayerArgs} {d : Nat} {m : MachineData} (H : LayerEntry rt S tb cell off a d m) :
     SharedApart a.σ S a.X.p a.X.wp a.X.T a.X.cell a.sc ((reg m .rsi, psSize) :: ((reg m .rdi, 456) :: (reg m .rcx, 48) :: (reg m .r9, 456) :: scratchBlocks a.table a.pads ++ claimBlocks a.pb a.wb) ++ a.heap.blocks) m [] :=
   H.pre.1.sharedApart
 
@@ -133,7 +133,7 @@ def layerJobAllocs [Host] (calls : List LibSite) : Prop := ∃ ks : List Nat, Li
   calls = (List.zip layerJobCodes ks).flatMap fun (F, k) ↦ allocsOf F k 0 F.length
 
 /-- **`prove_layer` and its jobs call each allocation by its name**: no end is hidden behind a register. -/
-theorem layer_no_hidden_alloc : ∀ F ∈ layerCode :: layerJobCodes, NamesAllocs F := by decide +kernel
+theorem layer_no_hidden_alloc : ∀ F ∈ layerCode :: layerJobCodes, NamesAllocs F := by heavy_decide
 
 /-- **The one failure of a run from `s0`**: a refused allocation of the function, of a function that it calls, or of a claim of a dispatch in this run. No panic is among them. -/
 def LayerRefused [Host] (k : Nat) (s0 st : MachineState) : Prop :=
@@ -170,9 +170,9 @@ def productSent : Nat := Deployment.C2.Target.callIndex layerCode addScalarSym 4
 def tableBound : Nat := Deployment.C2.Target.callIndex layerCode bindSym 1 + 1
 
 theorem productSent_isCall : productSent = 1239 ∧ 1238 ∈ Deployment.C2.Target.directCalls layerCode addScalarSym ∧
-    (Deployment.C2.Target.directCalls layerCode addScalarSym).length = 47 + 6 := by decide +kernel
+    (Deployment.C2.Target.directCalls layerCode addScalarSym).length = 47 + 6 := by heavy_decide
 theorem tableBound_isCall : tableBound = 6709 ∧ 6708 ∈ Deployment.C2.Target.directCalls layerCode bindSym ∧
-    (Deployment.C2.Target.directCalls layerCode bindSym).length = 2 := by decide +kernel
+    (Deployment.C2.Target.directCalls layerCode bindSym).length = 2 := by heavy_decide
 
 /-! ## The rows -/
 
@@ -226,14 +226,14 @@ section checks
 variable {m0 m : MachineData} {own own' : List (BitVec 64 × Nat)} {a : LayerArgs}
 
 /-- **The code's model runs the specification's layer** at an entry, so the third part of C9.14 is the landed postcondition for the deployed layer (`stageLayer`). -/
-theorem LayerEntry.model [Kraken.Labels] {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {off d : Nat} (h : LayerEntry rt S tb cell off a d m) :
+theorem LayerEntry.model [Host] {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {off d : Nat} (h : LayerEntry rt S tb cell off a d m) :
     stageLayer a.witness d a.claim = layerProve a.word (packLog a.steps) d a.claim :=
   have ⟨_, hs, hw⟩ := h.column
   stageLayer_spec a.fresh hs hw h.step.2 h.point
 
 /-- **The witness's blocks at an entry**: the steps fit the shape, so the written blocks are among the shape's; and the witness in memory has each block of a round up to 24, written or the padding block, with the
 model's words. So no bounds check of `Witness::layer` fails in a job. -/
-theorem LayerEntry.blocks [Kraken.Labels] {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {off d : Nat} (h : LayerEntry rt S tb cell off a d m) :
+theorem LayerEntry.blocks [Host] {rt : Runtime} {S : Nat} {tb cell : BitVec 64} {off d : Nat} (h : LayerEntry rt S tb cell off a d m) :
     a.witness.written ≤ a.witness.shape.nBlocks ∧ ∃ V, WitLayer.WitAt (reg m .rdx) V m.dmem ∧ (∀ p, WitLayer.WitFp (reg m .rdx) V p → a.Rd p) ∧
       ∀ r ≤ 24, ∀ g < a.witness.shape.nBlocks, WitLayer.HasBlock V r g ∧ ∀ i, WitLayer.blocksOf V r g i = (a.witness.layer r g i).toBitVec := by
   obtain ⟨hP, hn⟩ := packLog_spec a.steps

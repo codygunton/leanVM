@@ -22,9 +22,9 @@ open ProverX64V3Clmul.Trace.Append (InLive)
 
 public section
 
-variable [Kraken.Labels] {I : Image} {S T : Nat} {rt : Runtime} {σ : RtState} {p wp cell : BitVec 64} {sc : Scratches} {vt : BitVec 64} {m : MachineData}
+variable [Host] {I : Image} {S T : Nat} {rt : Runtime} {σ : RtState} {p wp cell : BitVec 64} {sc : Scratches} {vt : BitVec 64} {m : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A line with a byte is not empty. -/
 private theorem linePos' {b : BitVec 64 × Nat} {q : BitVec 64} (h : InRange (lineBlock b).1 (lineBlock b).2 q) : 0 < b.2 :=
   Nat.pos_of_ne_zero fun h0 ↦ by simp [InRange, lineBlock, h0] at h

@@ -41,7 +41,7 @@ theorem scalarsBytes_length (xs : List E) : (scalarsBytes xs).length = 24 * xs.l
     omega
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S S' : Nat} {tb cell : BitVec 64} {σ : RtState} {T : Nat}
+variable [Host] {rt : Runtime} {S S' : Nat} {tb cell : BitVec 64} {σ : RtState} {T : Nat}
   {p wp : BitVec 64} {sc : Scratches} {sponge : Sponge} {proof : List UInt8} {openings : List (List UInt8)}
   {h : PsHeap} {x : E} {xs : List E} {ps : BitVec 64} {m : MachineData}
 
@@ -66,7 +66,7 @@ the scalar observed and appended, everything else that the loop and `grind` need
     (∀ q, InRange (reg m .rbx) (24 * (x :: xs).length) q → d.dmem.get? q = m.dmem.get? q ∧ ¬ σ'.own q) ∧
     ∀ b ∈ ({ h with proof := pv } : PsHeap).blocks, Apart (reg m .rbx) (24 * (x :: xs).length) b.1 b.2
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A walk that writes the return slot alone. -/
 theorem limG_slot {env : Env} (h8 : 8 ≤ (rspOf m).toNat)
     (h0 : env.regions[0]? = some (Fragment.fragBase m, 7840)) {a : BitVec 64} (ha : InLim env limG a) :

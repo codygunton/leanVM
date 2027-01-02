@@ -37,8 +37,19 @@ public section
 
 variable [Host] {P : MachineState → Prop} {t : Nat → MachineState} {p i : Nat} {G : Nat → Prop} {s : MachineState}
 
-/-- **An execution comes to what each run comes to.** -/
-theorem _root_.NativeRustcX64.Eventually.along_trace (h : Eventually (step1 Host.exe) P s) (ht : Trace t) (hi : t i = s) : ∃ j, i ≤ j ∧ P (t j) := by
+/-- **Where Kraken has no step, an execution stays**, whatever the base of FS. -/
+theorem Trace.stays (ht : Trace t) (h : ¬ ∃ Q, Host.step (t i) Q) : t (i + 1) = t i := (ht i).elim (fun h1 ↦ absurd h1.1 h) (·.2)
+
+/-- **An execution keeps the base of FS.** -/
+theorem Trace.base (ht : Trace t) : ∀ i, (t i).data.fsBase = (t 0).data.fsBase
+  | 0 => rfl
+  | i + 1 => by
+    refine Eq.trans ?_ (ht.base i)
+    rcases ht i with ⟨⟨Q, hQ⟩, h⟩ | h
+    · exact (h _ (stepOn_fs hQ)).2
+    · rw [h.2]
+
+private theorem along_raw (h : Eventually (Host.step) P s) (ht : Trace t) (hi : t i = s) : ∃ j, i ≤ j ∧ P (t j) := by
   induction h generalizing i with
   | done s h => exact ⟨i, Nat.le_refl _, hi ▸ h⟩
   | step s mid hs _ ih =>
@@ -47,19 +58,26 @@ theorem _root_.NativeRustcX64.Eventually.along_trace (h : Eventually (step1 Host
     obtain ⟨j, h1, h2⟩ := ih _ (h mid hs) rfl
     exact ⟨j, Nat.le_of_succ_le h1, h2⟩
 
+/-- **An execution comes to what each run comes to**, from a state with the base of the run's thread. -/
+theorem _root_.NativeRustcX64.Eventually.along_trace (h : Eventually (step1 Host.exe) P s) (ht : Trace t) (hb : (t 0).data.fsBase = Host.tp) (hi : t i = s) :
+    ∃ j, i ≤ j ∧ P (t j) :=
+  (along_raw (h.atBase ((congrArg (·.data.fsBase) hi).symm.trans (ht.base i |>.trans hb))) ht hi).imp fun _ h ↦ ⟨h.1, h.2.1⟩
+
 /-- `Later` after a run. -/
-theorem later_of_eventually (ht : Trace t) (h : Eventually (step1 Host.exe) (Later t p G) s) : Later t p G s := fun i hp hi ↦ by
-  obtain ⟨j, h1, h2⟩ := h.along_trace ht hi
+theorem later_of_eventually (ht : Trace t) (hb : (t 0).data.fsBase = Host.tp) (h : Eventually (step1 Host.exe) (Later t p G) s) : Later t p G s := fun i hp hi ↦ by
+  obtain ⟨j, h1, h2⟩ := h.along_trace ht hb hi
   obtain ⟨k, h3, h4⟩ := h2 j (Nat.le_trans hp h1) rfl
   exact ⟨k, Nat.le_trans h1 h3, h4⟩
 
 /-- **A callee with its continuation.** -/
-theorem later_of_cont (ht : Trace t) (h : Eventually (step1 Host.exe) P s) (hc : ∀ r, P r → Eventually (step1 Host.exe) (Later t p G) r) : Later t p G s :=
-  later_of_eventually ht (h.bind hc)
+theorem later_of_cont (ht : Trace t) (hb : (t 0).data.fsBase = Host.tp) (h : Eventually (step1 Host.exe) P s)
+    (hc : ∀ r, P r → Eventually (step1 Host.exe) (Later t p G) r) : Later t p G s :=
+  later_of_eventually ht hb (h.bind hc)
 
 /-- A walk with the ends `Q` or `Later`, where `Q` gives `G` at its place. -/
-theorem later_of_ends {Q : MachineState → Prop} (ht : Trace t) (h : Eventually (step1 Host.exe) (fun st ↦ Q st ∨ Later t p G st) s) (hQ : ∀ k, p ≤ k → Q (t k) → G k) : Later t p G s :=
-  later_of_eventually ht (h.mono fun _ h ↦ h.elim (fun h i hp hi ↦ ⟨i, Nat.le_refl _, hQ i hp (hi ▸ h)⟩) id)
+theorem later_of_ends {Q : MachineState → Prop} (ht : Trace t) (hb : (t 0).data.fsBase = Host.tp) (h : Eventually (step1 Host.exe) (fun st ↦ Q st ∨ Later t p G st) s)
+    (hQ : ∀ k, p ≤ k → Q (t k) → G k) : Later t p G s :=
+  later_of_eventually ht hb (h.mono fun _ h ↦ h.elim (fun h i hp hi ↦ ⟨i, Nat.le_refl _, hQ i hp (hi ▸ h)⟩) id)
 
 omit [Host] in
 /-- **An execution from `t p` has a place with `G`.** -/

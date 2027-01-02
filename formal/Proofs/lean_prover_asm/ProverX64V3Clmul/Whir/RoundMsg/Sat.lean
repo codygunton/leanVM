@@ -87,7 +87,7 @@ theorem len_ok : ∀ e ∈ ents, e.2.2.length = e.2.1 := by decide +kernel
 @[irreducible] def mem : DataMem := storeAll {} ents
 
 /-- A machine at `adjacent_dots`' entry. -/
-def mach : MachineData := { regs := { rsp := 0x2010398, rdi := 0x2000800, rsi := 0x2000500, rdx := 2, rcx := 0x2000600, r8 := 2 }, dmem := mem }
+def mach : MachineData := { regs := { rsp := 0x2010398, rdi := 0x2000800, rsi := 0x2000500, rdx := 2, rcx := 0x2000600, r8 := 2 }, dmem := mem, fsBase := 0 }
 
 def args : DotsAt := ⟨0x2000500, 0x2000600, 2, 0x2000800⟩
 
@@ -240,7 +240,7 @@ public section
 
 /-- **The premises hold together**: one host with the code of the job and of `adjacent_dots`, one memory with the job's objects, and a machine at the function's entry. -/
 theorem msg_sat : ∃ (h : Host) (k ka : Nat) (E : MsgEnv) (F G : ℕ → F192) (B : BitVec 64 → Prop) (A : DotsAt) (m : MachineData),
-    @Placed h RoundMsgLsbClosure2Closure1.code k ∧ @Placed h WhirAdjacentDots.code ka ∧ @MsgIn (@instLabelsOfHost h) E F G m.dmem ∧ @MsgPlaces (@instLabelsOfHost h) E B ∧
+    @Placed h RoundMsgLsbClosure2Closure1.code k ∧ @Placed h WhirAdjacentDots.code ka ∧ @MsgIn (@instLabelsOfHost h) E F G m.dmem ∧ @MsgPlaces h E B ∧
       0 < tasksN E.n ∧ 2 ≤ E.T ∧ @DotsPre (@instLabelsOfHost h) A F G m := by
   obtain ⟨k, hk⟩ := place_placed bytes_ok count_ok own_ok apart_ok (f := fnA) (by simp [fns])
   obtain ⟨ka, hka⟩ := place_placed bytes_ok count_ok own_ok apart_ok (f := fnB) (by simp [fns])

@@ -133,7 +133,7 @@ theorem ownRegs_of_loads {X : PCtx} {fr : List (Nat × Nat)} {A : Cut2} {rest : 
   exact ⟨(hm.regs .rcx _ hc).trans e1, (hm.regs .rdx _ hd).trans e2⟩
 
 omit [Host] in
-theorem lo32_lt [Kraken.Labels] {env : Env} {e : Sym} {x : Nat}
+theorem lo32_lt [Host] {env : Env} {e : Sym} {x : Nat}
     (h : e.eval env = BitVec.ofNat 64 x) (hx : x < 2 ^ 32) : Lo32 env e x := by
   have := lo32_of_eval h
   rwa [Nat.mod_eq_of_lt hx] at this

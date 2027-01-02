@@ -34,7 +34,7 @@ open LeanVM.Parameters (E K)
 /-! ## The reads' checks -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- The read cell's state against `2`. -/
 theorem wrS_eval {n : Nat} (h : env.load 6 28 1 = BitVec.ofNat 64 n) (hn : n < 256) :

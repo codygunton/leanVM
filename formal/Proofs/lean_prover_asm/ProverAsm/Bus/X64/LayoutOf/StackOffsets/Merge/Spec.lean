@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Merge.Loop
+import ProverAsm.Heavy
 
 /-!
 # `bidirectional_merge`'s contract
@@ -28,7 +29,7 @@ variable {Stp : MachineState → Prop}
 /-- The facts at an odd `len`'s middle word: `len / 2` steps made, RDI, RBX `left`, `right`
 (regions 1, 2), R10, R11 the runs' ends `left_end`, `right_end` (ghosts 21, 22), RDX the middle
 word (region 3). -/
-def PO [Kraken.Labels] (rt : Runtime) (σ : RtState) (sizes l r : List Nat) (m0 : MachineData)
+def PO [Host] (rt : Runtime) (σ : RtState) (sizes l r : List Nat) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   (l ++ r).length % 2 = 1 ∧ d.df = false ∧ rt.Inv σ d.dmem ∧ ∃ a b a' b',
     Front sizes l r l.length a b ∧ Back sizes l r l.length a' b' ∧
@@ -38,7 +39,7 @@ def PO [Kraken.Labels] (rt : Runtime) (σ : RtState) (sizes l r : List Nat) (m0 
     Written d.dmem (reg m0 .rdx) (mergeM sizes l r) l.length
 
 /-- Where a run of `bidirectional_merge` ends: its return with `MergePost`, or `Stp`. -/
-def Done [Kraken.Labels] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ : RtState) (sizes l r : List Nat)
+def Done [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ : RtState) (sizes l r : List Nat)
     (m0 : MachineData) (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ MergePost rt S σ sizes l r m0 st.data) ∨
     Stp st
@@ -86,7 +87,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {sizes l r : List Nat} {
 
 omit [Host] in
 /-- Two words of `v`, compared as addresses. -/
-theorem off_lt [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) {j j' : Nat} (hj : j < (l ++ r).length)
+theorem off_lt [Host] (hpre : MergePre rt S σ sizes l r sp m0) {j j' : Nat} (hj : j < (l ++ r).length)
     (hj' : j' < (l ++ r).length) :
     CmpOp.apply .ult .W64 (off (reg m0 .rdi) (8 * j)) (off (reg m0 .rdi) (8 * j')) = decide (j < j') := by
   have hnw := (pre_parts hpre).2.1.1
@@ -139,7 +140,7 @@ theorem ret_post (hpre : MergePre rt S σ sizes l r sp m0) (hS : 72 ≤ S) {c : 
 
 omit [Host] in
 /-- **The middle word's regions**: the frame, `left` and `right` (read only), the middle word. -/
-theorem o_regions [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) {g : Nat → BitVec 64} {a b : Nat}
+theorem o_regions [Host] (hpre : MergePre rt S σ sizes l r sp m0) {g : Nat → BitVec 64} {a b : Nat}
     (ha : a < (l ++ r).length) (hb : l.length + b < (l ++ r).length)
     (hh : l.length < (l ++ r).length) (e17 : g 17 = rspOf m0 - BitVec.ofNat 64 72)
     (e19 : g 19 = off (reg m0 .rdi) (8 * a)) (e20 : g 20 = off (reg m0 .rdi) (8 * (l.length + b)))
@@ -444,8 +445,6 @@ end
 
 end
 
-/-- info: 'ProverAsm.Bus.X64.LayoutOf.StackOffsets.Merge.merge_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms merge_spec
+#guard_axioms merge_spec
 
 end ProverAsm.Bus.X64.LayoutOf.StackOffsets.Merge

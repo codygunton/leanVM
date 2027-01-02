@@ -31,7 +31,7 @@ namespace Run
 @[expose] public section
 
 /-- **After task `t`**, at `.L…_9`: as at the head, memory as after `[lo, t + 1)`. -/
-structure Next [Kraken.Labels] (R : Run) (t : Nat) (d : MachineData) : Prop where
+structure Next [Host] (R : Run) (t : Nat) (d : MachineData) : Prop where
   lo_le : R.lo ≤ t
   lt_hi : t < R.hi
   r14 : reg d .r14 = BitVec.ofNat 64 t
@@ -65,11 +65,11 @@ variable [Host] {C : X64.Conf} {env : Env}
 
 /-- A step within the environment's regions is one of `C`'s, if the regions are. -/
 theorem lift_env (hRd : ∀ q, env.Rd q → C.Rd q) (hWr : ∀ q, env.Wr q → C.Wr q) :
-    ∀ s P, step1Env env Host.exe s P → C.tr s P := fun s P hs ↦
+    ∀ s P, step1Env env Host.exe s P → Eventually C.tr P s := fun s P hs ↦
   C.lift s P (Kraken.Effects.AllAcc.mono hRd hWr hs)
 
 /-- **A block** (`exec_at_ro`) under a step relation. -/
-theorem exec_atE {tr : MachineState → (MachineState → Prop) → Prop} (ht : ∀ s P, step1Env env Host.exe s P → tr s P)
+theorem exec_atE {tr : MachineState → (MachineState → Prop) → Prop} (ht : ∀ s P, step1Env env Host.exe s P → Eventually tr P s)
     {ds : List Directive} {k : Nat} {S S' : SState} {x : Exit} {st : MachineState} {Q : MachineState → Prop}
     (hk : ds.IsInfixAt Host.prog k) (hx : exec ds S = some (S', x)) (hwf : env.WFRo)
     (hret : ∀ l, x = .call l → env.ret = (Host.addrOf (k + ds.length)).toBitVec)
@@ -79,7 +79,7 @@ theorem exec_atE {tr : MachineState → (MachineState → Prop) → Prop} (ht : 
   obtain ⟨m, pc⟩ := st
   simp only at hpc
   subst hpc
-  exact eventually_trans _ _ _ _ (Eventually.of_imp ht (exec_soundE hk hx hwf hret hm)) fun st h ↦ cont st h.1 h.2
+  exact eventually_trans _ _ _ _ (Eventually.of_lift ht (exec_soundE hk hx hwf hret hm)) fun st h ↦ cont st h.1 h.2
 
 end
 
@@ -91,7 +91,7 @@ include h
 theorem In.lift {C : X64.Conf} (hC : R.In C) {env : Env} (h0 : env.regions[0]? = some (R.F, 72))
     (hrs : ∀ r p, env.regions[r + 1]? = some p →
       r + 1 ∈ env.roRegions ∧ (p ∈ reads (reg R.m0 .rdi) R.c ∨ p = (gotAddr "memcpy", 8))) :
-    ∀ s P, step1Env env Host.exe s P → C.tr s P := by
+    ∀ s P, step1Env env Host.exe s P → Eventually C.tr P s := by
   have hst := stk_toNat h
   have hF := F_noWrap h
   have hfr : ∀ i < 72, InRange (stackBelow R.m0 R.n) (R.n + 8) (R.F + BitVec.ofNat 64 i) := fun i hi ↦ by
@@ -118,7 +118,7 @@ theorem In.lift {C : X64.Conf} (hC : R.In C) {env : Env} (h0 : env.regions[0]? =
 
 /-- The head's environment is within `C`'s bytes. -/
 theorem In.env {C : X64.Conf} (hC : R.In C) {k t : Nat} {d : MachineData} :
-    ∀ s P, step1Env (R.env k t d) Host.exe s P → C.tr s P := by
+    ∀ s P, step1Env (R.env k t d) Host.exe s P → Eventually C.tr P s := by
   refine hC.lift h rfl fun r p hp ↦ ?_
   have hlt : r + 1 < 7 := (List.getElem?_eq_some_iff.mp hp).1
   match r, hlt with

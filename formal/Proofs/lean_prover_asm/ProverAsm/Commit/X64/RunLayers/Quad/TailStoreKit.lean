@@ -114,7 +114,7 @@ theorem out_L3 {a : QuadArgs} {d0 : DataMem} {i l j : Nat} (hj : j < 4) :
   · rfl
 
 /-- **An output's word** is the lane's output. -/
-theorem kOf_out [Kraken.Labels] {a : QuadArgs} {d0 : DataMem} {E : Env} {i c : Nat}
+theorem kOf_out [Host] {a : QuadArgs} {d0 : DataMem} {E : Env} {i c : Nat}
     (hl : LanesG a.shape d0 i c a.n 120 E.vars L3) {j h t : Nat} (hj : j < 4) (hh : h < 2)
     (ht : t < 4) (hn : c + 4 * h + t < a.n) :
     kOf (oWord j h t) E = (a.shape.out d0 i (c + 4 * h + t)).getD j 0 := by
@@ -155,7 +155,7 @@ theorem TailG.keepR (h : QuadPre S a m0) {s : Bool} {E : Env} {g : Nat → BitVe
 
 omit [Host] in
 /-- The chunks' ghosts under an edge that sets only `113` and `114`. -/
-theorem ChunkG.keepR [Kraken.Labels] {E : Env} {g : Nat → BitVec 64} (hE : E.vars = g) {i c : Nat}
+theorem ChunkG.keepR [Host] {E : Env} {g : Nat → BitVec 64} (hE : E.vars = g) {i c : Nat}
     (hch : ChunkG a g i c) {σ : List (Nat × Sym)} (hk : ∀ q ∈ σ, q.1 = 113 ∨ q.1 = 114) :
     ChunkG a (gOf σ E) i c := fun r hr =>
   ((gOf_not_mem fun q hq he => by rcases hk q hq with h | h <;> omega).trans (congrFun hE _)).trans
@@ -376,7 +376,7 @@ theorem rows_end (h : QuadPre S a m0) {E : Env} (hwf : E.WFRo) {Sy : SState}
 
 omit [Host] in
 /-- **A store's destination**: row `k / 2`'s chunk at lane `c + 4 (k % 2)`. -/
-theorem dstS_eval [Kraken.Labels] {E : Env} {s : Bool} {i c k' : Nat} (hL : LaneG a E.vars s i c)
+theorem dstS_eval [Host] {E : Env} {s : Bool} {i c k' : Nat} (hL : LaneG a E.vars s i c)
     (hk : k' < 8) :
     (dstS k').eval E = a.blk + BitVec.ofNat 64 (8 * ((k' / 2 * a.q + i) * a.n + (c + 4 * (k' % 2)))) := by
   obtain ⟨-, h42, h43, h44, h45, h58, -⟩ := hL
@@ -566,7 +566,7 @@ theorem to_cS (C : QConf tr Rd Wr S a m0) {Sm : Nat} (hmc : McR tr Rd Wr Sm) (hS
 
 omit [Host] in
 /-- The newest of a leaf's tests holds. -/
-theorem condsOk_head [Kraken.Labels] {E : Env} {cs : List (SBool × Bool)} {c : SBool} {b : Bool}
+theorem condsOk_head [Host] {E : Env} {cs : List (SBool × Bool)} {c : SBool} {b : Bool}
     (h : cs.head? = some (c, b)) (hc : CondsOk E cs) : c.eval E = b := by
   cases cs with
   | nil => cases h

@@ -28,7 +28,7 @@ set_option Elab.async false
 
 /-- At `flush`'s return: `Bs`, `LoopQ` and the accumulators of the message `M` (the flushed one),
 the new block (ghost 46), the slots, the shift. -/
-def frP [Kraken.Labels] (S : Nat) (values : Array E) (ones : List (Nat × Nat)) (eq : SplitEq) (task : Nat)
+def frP [Host] (S : Nat) (values : Array E) (ones : List (Nat × Nat)) (eq : SplitEq) (task : Nat)
     (m0 : MachineData) (j : Nat) (M : Vertical.Message) (G : Vertical.Group) :
     (Nat → BitVec 64) → MachineData → Prop := fun g d =>
   LPm S values ones eq task m0 j M g d ∧ (g 46).toNat = j / 2 ^ shiftOf eq ∧ Slots G g ∧

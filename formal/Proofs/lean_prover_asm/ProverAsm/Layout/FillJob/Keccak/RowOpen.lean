@@ -24,7 +24,7 @@ open ProverAsm.Contract.Layout.FillJobKeccak (code frameSize)
 @[expose] public section
 
 /-- **Past the row's bound checks**: the head's facts, the row's `pc` an instruction's, at region 24. -/
-structure RowO [Kraken.Labels] (J : Job) (j : Nat) (g : Nat → BitVec 64) (m : MachineData) : Prop
+structure RowO [Host] (J : Job) (j : Nat) (g : Nat → BitVec 64) (m : MachineData) : Prop
     extends RowH J j g m where
   pc : (J.kr j).pc < J.a.prog.size
   op_eq : g 27 = startG J.y J.m0 45 + BitVec.ofNat 64 (48 * (J.kr j).pc)
@@ -50,14 +50,14 @@ theorem op48 (a : BitVec 64) (n : Nat) :
   omega
 
 omit [Host] in
-theorem keyOp_eval [Kraken.Labels] {E : Env} {n : Nat} (h : (Sym.load 23 160 4).eval E = BitVec.ofNat 64 n) :
+theorem keyOp_eval [Host] {E : Env} {n : Nat} (h : (Sym.load 23 160 4).eval E = BitVec.ofNat 64 n) :
     keyOp.eval E = E.vars 45 + BitVec.ofNat 64 (48 * n) := by
   show BinOp.apply .add .W64 (E.vars 45) (BinOp.apply .shl .W64 (BinOp.apply .add .W64 ((Sym.load 23 160 4).eval E)
     (BinOp.apply .mul .W64 ((Sym.load 23 160 4).eval E) (BitVec.ofNat 64 2))) (BitVec.ofNat 64 4)) = _
   rw [h, op48]
 
 omit [Host] in
-theorem keyOpR_eval [Kraken.Labels] {E : Env} {n : Nat} (h : E.vars 101 = BitVec.ofNat 64 n) :
+theorem keyOpR_eval [Host] {E : Env} {n : Nat} (h : E.vars 101 = BitVec.ofNat 64 n) :
     keyOpR.eval E = E.vars 45 + BitVec.ofNat 64 (48 * n) := by
   show BinOp.apply .add .W64 (E.vars 45) (BinOp.apply .shl .W64 (BinOp.apply .add .W64 (E.vars 101)
     (BinOp.apply .mul .W64 (E.vars 101) (BitVec.ofNat 64 2))) (BitVec.ofNat 64 4)) = _

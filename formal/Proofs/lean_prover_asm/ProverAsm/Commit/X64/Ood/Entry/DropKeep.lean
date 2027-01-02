@@ -35,14 +35,14 @@ public section
 
 /-- **A step that frees the live blocks `bs`**, from `m` with the runtime at `σ` to `m'` with the runtime at `σ'`: it is
 quiet for the state in which the runtime already has them. -/
-structure Freed [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (bs : List (BitVec 64 × Nat)) (m : MachineData)
+structure Freed [Host] (rt : Runtime) (S : Nat) (σ : RtState) (bs : List (BitVec 64 × Nat)) (m : MachineData)
     (σ' : RtState) (m' : MachineData) : Prop where
   quiet : Quiet (lendRt rt bs) S (lend σ bs) [] noVec m σ' m'
   liveApart : LiveApart σ m.dmem
   freed : ∀ b ∈ bs, b ∈ σ.live
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {bs : List (BitVec 64 × Nat)} {m m' : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {bs : List (BitVec 64 × Nat)} {m m' : MachineData}
   {q : BitVec 64}
 
 /-- **A byte that the step does not write.** -/

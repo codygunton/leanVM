@@ -179,7 +179,7 @@ theorem gM37_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
     Eventually (step1 Host.exe)
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gB37 (GFacts rt σ0 m0 14 rC1 [(g' 27, 24)]) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM37 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 27, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 27 ≠ 0 := fun h0 => by
     have := (zero_test (.var 27) hc.1).mpr h0
@@ -217,7 +217,7 @@ theorem gM38_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gB38
         (GFacts rt σ0 m0 14 rC1 [(g' 27, 24), (g' 49, 544)]) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM38 ⟨rfl, trivial, trivial⟩
-    ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
+    ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel) (null_cause g 49, hc, hA.p))),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
   have hnz : g 49 ≠ 0 := fun h0 => by
     have := (zero_test (.var 49) hc.1).mpr h0

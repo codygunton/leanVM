@@ -237,7 +237,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S Sw Sd S' : Nat} {C : CallG} {m md : MachineData} {σ1 : RtState}
+variable [Host] {rt : Runtime} {S Sw Sd S' : Nat} {C : CallG} {m md : MachineData} {σ1 : RtState}
   {lines : Nat → BitVec 64 × Nat} {job : Job} {slot priv : BitVec 64 → Prop}
 
 /-- **What `drain`'s contract asks of the pool's bytes at a dispatch of the call** (`DrainSpecMachine`'s `EntryAt.bar` and

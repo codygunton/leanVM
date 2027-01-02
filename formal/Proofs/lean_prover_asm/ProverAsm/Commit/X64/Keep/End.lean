@@ -87,7 +87,7 @@ def CommitEnd [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat)
     BlocksApart (dataBlocks ⟨ev, tb, np⟩ d.dmem (frameAt m0 2720)) ∧ HoleKept m0 d
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {lines : Nat → BitVec 64 × Nat} {msg : List K} {m0 d : MachineData} {b : BitVec 64 × Nat}
 
 theorem CommitEnd.post (h : CommitEnd rt S σ0 T pool wp cell sc msg m0 d) :
@@ -95,7 +95,7 @@ theorem CommitEnd.post (h : CommitEnd rt S σ0 T pool wp cell sc msg m0 d) :
   obtain ⟨σ, _, ev, tb, np, h, -⟩ := h
   exact ⟨σ, ev, tb, np, h⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A block handed out along the fragment, off the lines, is one that the commitment made. -/
 theorem made_of_freshK (hf : FreshK σ0 σ m0 b d) (hl : OffLines T lines b) : Made σ0 σ T sc lines m0 b := by
   refine ⟨hf.1, hl, fun p hp => ?_⟩

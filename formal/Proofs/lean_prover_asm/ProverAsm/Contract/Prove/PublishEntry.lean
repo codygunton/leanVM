@@ -31,12 +31,12 @@ open ProverAsm.Model.Orch (Execution Blocks)
 @[expose] public section
 
 /-- **The names of `execute_with`'s contract in `cpu::prove`'s run from `ms`**, the pool's `WORKER_ID` at its place: the ready state, a built `TABLES` as in `w`. -/
-def publishVocab [Kraken.Labels] (tb : BitVec 64) (off : Nat) (σs : RtState) (ms : MachineData) (w : DataMem) : ExecVocab :=
+def publishVocab [Host] (tb : BitVec 64) (off : Nat) (σs : RtState) (ms : MachineData) (w : DataMem) : ExecVocab :=
   ((readyVocab tb (tb + addrOf workerIdDtpoffLabel) off σs ms).tabled w).whole
 
 /-- **`prove_execution`'s entry** at `mx` in the run of `cpu::prove`, with `S` bytes of stack: the runtime at `σ`, the shared memory `H`, the run `e` and the lanes `ks` in the
 blocks `ebl` and `kbl`, the program's blocks `bl`. -/
-structure ExecEntry [CallShape] [Kraken.Labels] {Block : Type} (rt : Runtime) (V : ExecVocab) (tb : BitVec 64) (off S : Nat) (x : ProverAsm.Statement.Input)
+structure ExecEntry [CallShape] [Host] {Block : Type} (rt : Runtime) (V : ExecVocab) (tb : BitVec 64) (off S : Nat) (x : ProverAsm.Statement.Input)
     (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (e : Execution (EntryTypes RunTrace Block)) (ks : Blocks) (ebl kbl : List HeapBlock) (ρ : Nat)
     (σ : RtState) (H : BitVec 64 → Prop) (mx : MachineData) : Prop where
   pre : ProveExecutionFreedPre callRepr (runRepr Block) rt S σ x program bl e ks ebl kbl ρ mx
@@ -159,10 +159,10 @@ theorem ExecEntry.state69 [CallShape] (E : ExecEntry rt V tb off (S + hF.P + 8) 
 end
 
 section
-variable [Kraken.Labels] {Block : Type} {rt : Runtime} {σ : RtState} {ebl kbl : List HeapBlock} {e : Execution (EntryTypes RunTrace Block)} {ks : Blocks} {ea v : BitVec 64}
+variable [Host] {Block : Type} {rt : Runtime} {σ : RtState} {ebl kbl : List HeapBlock} {e : Execution (EntryTypes RunTrace Block)} {ks : Blocks} {ea v : BitVec 64}
   {d d' : DataMem}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **The run and the lanes in another memory** with the same bytes of their objects and blocks. -/
 theorem run_move (he : (runRepr Block).execAt d ea e ebl) (hv : (runRepr Block).vecAt d v ks kbl) (h1 : ∀ q, InRange ea 296 q ∨ InRange v 24 q → d'.get? q = d.get? q)
     (h2 : ∀ b ∈ ebl ++ kbl, ∀ q, InRange b.1 b.2 q → d'.get? q = d.get? q) : (runRepr Block).execAt d' ea e ebl ∧ (runRepr Block).vecAt d' v ks kbl := by

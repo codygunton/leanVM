@@ -23,16 +23,16 @@ open ProverAsm.Model.KeccakGkr (slotsUpto slotW slotsUpto_succ)
 
 public section
 
-variable [Kraken.Labels] {c : Call} {g g' : Nat → BitVec 64} {d : MachineData} {k : Nat}
+variable [Host] {c : Call} {g g' : Nat → BitVec 64} {d : MachineData} {k : Nat}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The slots up to `s + 1`, slot `s` not weighted. -/
 theorem slotsUpto_succ_false {w : Array LeanVM.Parameters.E} {s : Nat} (hw : slotW w s = false) :
     slotsUpto w (s + 1) = slotsUpto w s := by
   rw [slotsUpto_succ, hw]
   simp
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The slots up to `s + 1`, slot `s` weighted. -/
 theorem slotsUpto_succ_true {w : Array LeanVM.Parameters.E} {s : Nat} (hw : slotW w s = true) :
     slotsUpto w (s + 1) = slotsUpto w s ++ [s] := by

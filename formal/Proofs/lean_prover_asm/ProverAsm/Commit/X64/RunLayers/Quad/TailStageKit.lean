@@ -61,7 +61,7 @@ variable [Host] {k S : Nat} {a : QuadArgs} {m0 : MachineData}
 
 omit [Host] in
 /-- **The twiddles' words** are the block's. -/
-theorem twQ_val [Kraken.Labels] {g : Nat → BitVec 64} (hT : TwG a g) {E : Env} (hE : E.vars = g) :
+theorem twQ_val [Host] {g : Nat → BitVec 64} (hT : TwG a g) {E : Env} (hE : E.vars = g) :
     ∀ k, kOf (twQ k) E = a.shape.tws.getD k 0 := by
   intro k
   unfold twQ
@@ -85,7 +85,7 @@ theorem twQ_val [Kraken.Labels] {g : Nat → BitVec 64} (hT : TwG a g) {E : Env}
 
 omit [Host] in
 /-- **A skipped stage**: the twiddle it tests zero is zero. -/
-theorem fq_zero [Kraken.Labels] {g : Nat → BitVec 64} (hT : TwG a g) {E : Env} (hE : E.vars = g)
+theorem fq_zero [Host] {g : Nat → BitVec 64} (hT : TwG a g) {E : Env} (hE : E.vars = g)
     {kt : Nat} (hkt : kt < 3) {mul : Bool} (hz : mul = false → E.vars (29 + kt) = 0) :
     ∀ k, fq kt mul k = false → a.shape.tws.getD k 0 = 0 := fun k hk => by
   simp only [fq, Bool.or_eq_false_iff, bne_eq_false_iff_eq] at hk

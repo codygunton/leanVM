@@ -82,7 +82,7 @@ theorem SeedProbeAt.of_same {E : RunCfg} {F sa ctrl : BitVec 64} {t : RawTable C
 
 section Values
 
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- **R10**: `-5` times the bucket. -/
 theorem eval_seedOff {I : Nat} (h : bucketIdx.eval env = BitVec.ofNat 64 I) :
@@ -94,7 +94,7 @@ theorem eval_seedOff {I : Nat} (h : bucketIdx.eval env = BitVec.ofNat 64 I) :
   rw [show (0 : BitVec 64).toNat = 0 from rfl]
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The seed's key's region: `RAX + 8 R10 - 40` is the bucket. -/
 theorem seed_alias (ctrl : BitVec 64) (I : Nat) :
     ctrl + (0 - BitVec.ofNat 64 (5 * I)) * BitVec.ofNat 64 8 =

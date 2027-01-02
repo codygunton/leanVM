@@ -49,6 +49,7 @@ abbrev dD : DataMem := dT slotOf (startOf cellsAt) esD
 def xD : MachineData where
   regs := { rsp := 0x20100008, rdi := UInt64.ofBitVec pE }
   dmem := dD
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 /-- The memory with the counter at `v`. -/
 @[irreducible] def dV (v : Nat) : DataMem := storeAll dD [(pE + BitVec.ofNat 64 poolCounter, 8, [v].flatMap w)]
@@ -57,6 +58,7 @@ def xD : MachineData where
 def uD (v r : Nat) (r13 : UInt64) (rbp : UInt64) : MachineData where
   regs := { rsp := 0x200FFFC0, rbx := UInt64.ofBitVec pE, r12 := 8, r14 := 0x20030000, r15 := 512, rcx := UInt64.ofNat (512 - v), rax := UInt64.ofNat r, r13 := r13, rbp := rbp }
   dmem := dV v
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 /-- The job. -/
 abbrev jobD : Job := grindJob 0x20030000#64

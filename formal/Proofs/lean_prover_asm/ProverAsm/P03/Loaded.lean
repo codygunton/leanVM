@@ -422,9 +422,9 @@ theorem fixed_sub {s : Snapshot} {o : Dso} {va n t k : Nat} {x : Bool} (h : Fixe
 /-! ## The objects at the load base -/
 
 section
-variable [Kraken.Labels] {B : BitVec 64} {d : DataMem} {adr : Label → Option Nat} {I : Image}
+variable [Host] {B : BitVec 64} {d : DataMem} {adr : Label → Option Nat} {I : Image}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `bytesAt_of_file` at the base `B`. -/
 theorem bytesAt_base (hL : FileLoadedAt f B d) {a n : Nat} {bs : List UInt8} (h : fileBytes f a n = some bs) :
     BytesAt d (B + BitVec.ofNat 64 a) bs := by

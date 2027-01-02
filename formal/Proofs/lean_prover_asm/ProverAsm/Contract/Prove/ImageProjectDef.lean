@@ -14,7 +14,7 @@ open NativeRustcX64 ProverAsm.Runtime
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- A table's region is one of the read-only bytes. -/
 theorem table_fixed {I : Image} {t : Label × List UInt8} (ht : t ∈ I.tables) :

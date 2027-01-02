@@ -177,7 +177,7 @@ theorem code_divM : ProverX64V3Clmul.Ntt.RunClosure0.code[1266]? = some (divDir 
 /-! ## The conditions of a division without remainder -/
 
 section
-variable [Kraken.Labels] {env : Env} {a d : Sym} {n m r : Nat}
+variable [Host] {env : Env} {a d : Sym} {n m r : Nat}
 
 theorem cZero_eval (hd : d.eval env = BitVec.ofNat 64 n) (h0 : 0 < n) (hn : n < 2 ^ 64) :
     (cZero d).eval env = false := by

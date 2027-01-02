@@ -51,7 +51,7 @@ theorem rows_hi {j : Nat} (hj : j < 4) :
 /-! ## The prologue's leaf -/
 
 section
-variable [Kraken.Labels] {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat} {σ : RtState}
+variable [Host] {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : Nat} {σ : RtState}
   {plan : Plan} {x : WalkState GPow × SegOut} {stop : ProverAsm.Model.Segments.Stop}
   {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {bl : List Region} {m : MachineData}
   (E : Opened K LK S σ plan x pg pgt ga n bl m)
@@ -60,7 +60,7 @@ variable [Kraken.Labels] {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S : N
 
 local notation "cE" => E.c rt stop
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem add_zero' (a : BitVec 64) : a + BitVec.ofNat 64 0 = a := BitVec.add_zero a
 
 include hm in
@@ -88,17 +88,17 @@ theorem Opened.ev_run_eq {o k val : Nat} (h : WordAt m.dmem (reg m .rcx + BitVec
     (Sym.load 2 o k).eval (E.env rt stop) = BitVec.ofNat 64 val :=
   LoopEnv.load_of_wordAt (Env.base_eq (E.env_regions (rt := rt) (stop := stop)).2.2.1) h
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word at an address as a word at it plus `0`. -/
 theorem w0 {d : DataMem} {a : BitVec 64} {k v : Nat} (h : WordAt d a k v) :
     WordAt d (a + BitVec.ofNat 64 0) k v := by rw [add_zero']; exact h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem wsh {d : DataMem} {a : BitVec 64} {x y k v : Nat}
     (h : WordAt d (a + BitVec.ofNat 64 x + BitVec.ofNat 64 y) k v) :
     WordAt d (a + BitVec.ofNat 64 (x + y)) k v := by rw [← add_off]; exact h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem toNat_ofNat_lt {v k : Nat} (h : v < 256 ^ k) (hk : k ≤ 8) :
     (BitVec.ofNat 64 v).toNat % 256 ^ k = v := by
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (a := v) (b := 2 ^ 64) (by have := pow_le64 hk; omega),
@@ -238,7 +238,7 @@ theorem Opened.leaf_saved : SavedSlots (cE) m'.dmem :=
 
 /-! ## The rows -/
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **32 bytes copied**, word by word. -/
 theorem copy32 {d d' : DataMem} {a a' : BitVec 64}
     (hw : ∀ j < 4, ∃ v, WordAt d (a + BitVec.ofNat 64 (8 * j)) 8 v ∧
@@ -252,7 +252,7 @@ theorem copy32 {d d' : DataMem} {a a' : BitVec 64}
   rw [e a, e a']
   exact bytes_of_words h h' _ (Nat.mod_lt _ (by decide))
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Table `t`'s frame offset. -/
 theorem rowsOff_cases {t : Nat} (ht : t < 6) :
     (t < 5 ∧ rowsOff t = 1152 + 32 * t) ∨ (t = 5 ∧ rowsOff t = 1424) := by
@@ -342,7 +342,7 @@ theorem Opened.leaf_plan : PlanAt LK.HintAt LK.OpAt m'.dmem (reg m .rsi) E.ph pl
     fun q hq ↦ (E.leaf_agree P hS hm).2 q
       (eoff_of (pre_reads_ok P hq).2.2.1 fun hw ↦ (P.wOk q hw).2.2.1 hq)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem tableNew_self (t : Option GPowHdr) : tableNew t t = [] := by cases t <;> rfl
 
 include P hS hm in
@@ -424,12 +424,15 @@ end
 
 /-! ## The prologue -/
 
-/-- **`Pieces.entry`**: from `SegWalkPre`, the prologue reaches the loop's head in `LoopInv`, with
+/-- **The prologue**: from `SegWalkPre`, it reaches the loop's head in `LoopInv`, with
 the start's steps, given the heap's and the shared reads' laws. -/
-theorem entry_piece [Host] {Er : RunCfg} {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S k : Nat}
-    (hR : Er.Ok) (HL : HeapLaws K LK) (SL : SharedLaws K LK) (hpl : NativeRustcX64.Placed SegmentsSegment.code k) :
-    EntryOk Er K LK rt S k := by
-  intro hS σ plan x stop pg pgt ga n bl m P hW hM hroom
+theorem entry_goes [Host] {Er : RunCfg} {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S k : Nat}
+    (hR : Er.Ok) (HL : HeapLaws K LK) (SL : SharedLaws K LK) (hpl : NativeRustcX64.Placed SegmentsSegment.code k) (hS : walkFrame + 8 ≤ S)
+    {σ plan x stop pg pgt ga n bl m} (P : SegWalkPre K rt S σ plan x stop pg pgt ga n bl m) (hW : WalkIn Er K rt S x pg pgt ga n m) (hM : WalkModel plan stop x)
+    (hroom : AnyStop Er ∨ ProverAsm.Model.Segments.WalkRoom plan x) :
+    Eventually Er.tr (fun st ↦ ∃ (c : Ctx) (tb : Option GPowHdr),
+      c.Is K LK rt S ∧ c.m0 = m ∧ c.plan = plan ∧ c.stop = stop ∧ c.pg = pg ∧ c.pgt = pgt ∧
+      c.ga = ga ∧ c.n = n ∧ CallIn Er c ⟨σ, x, bl, tb⟩ ∧ HeadSt k c ⟨σ, x, bl, tb⟩ x.2.1.steps st) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨E⟩ := Opened.exists_of P HL SL
   have hwf := E.env_wf (rt := rt) (stop := stop) P hS
   have hCI : CallIn Er (E.c rt stop) ⟨σ, x, bl, E.tb⟩ := ⟨hW, E.planAt.program, E.gBlocks, P.ownPaged, hM, hroom⟩
@@ -450,12 +453,17 @@ theorem entry_piece [Host] {Er : RunCfg} {K : WalkKit GPow} {LK : LoopKit} {rt :
     exact absurd (by simp only [entryRo, List.mem_cons, List.not_mem_nil, or_false]; omega) hn
   · obtain ⟨I, hrbp, hr10, -, hC⟩ := E.leaf_inv P hS hm' hM.cache
     have hlt : x.2.1.pc < plan.prog.size - 1 := by simpa using hC.symm.trans hc
-    exact .done _ (.inr ⟨E.c rt stop, E.tb, ⟨rfl, rfl, rfl, rfl⟩, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hCI,
+    exact .done _ (⟨E.c rt stop, E.tb, ⟨rfl, rfl, rfl, rfl⟩, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hCI,
       E.s, I, rfl, hrbp, hr10, .inr ⟨hpc', hlt⟩⟩)
   · obtain ⟨I, hrbp, hr10, hrax, hC⟩ := E.leaf_inv P hS hm' hM.cache
     have hge : ¬ x.2.1.pc < plan.prog.size - 1 := by simpa using hC.symm.trans hc
-    exact .done _ (.inr ⟨E.c rt stop, E.tb, ⟨rfl, rfl, rfl, rfl⟩, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hCI,
+    exact .done _ (⟨E.c rt stop, E.tb, ⟨rfl, rfl, rfl, rfl⟩, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hCI,
       E.s, I, rfl, hrbp, hr10, .inl ⟨hpc', by show plan.prog.size - 1 ≤ x.2.1.pc; omega, hrax⟩⟩)
+
+/-- **`Pieces.entry`**. -/
+theorem entry_piece [Host] {Er : RunCfg} {K : WalkKit GPow} {LK : LoopKit} {rt : Runtime} {S k : Nat}
+    (hR : Er.Ok) (HL : HeapLaws K LK) (SL : SharedLaws K LK) (hpl : NativeRustcX64.Placed SegmentsSegment.code k) :
+    EntryOk Er K LK rt S k := fun hS _ _ _ _ _ _ _ _ _ _ P hW hM hroom ↦ (entry_goes hR HL SL hpl hS P hW hM hroom).monoR fun _ ↦ .inr
 
 end
 

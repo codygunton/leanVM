@@ -106,7 +106,7 @@ theorem dispatch_keep {plan : Plan} {p : Prediction Arg} {bs : List Nat} {y w : 
     refine ⟨a1.trans h3, a2.trans ?_⟩
     rw [h1]
 /-- **`GoOk` after a merged dispatch**, from the counts'. -/
-theorem DispatchCounts.go [Kraken.Labels] {c : Ctx} (h : DispatchCounts c) {p : Prediction Arg}
+theorem DispatchCounts.go [Host] {c : Ctx} (h : DispatchCounts c) {p : Prediction Arg}
     {n : Nat} {yp w s' : WalkState GPow} {gs : List SegOut}
     {rows : List ProverAsm.Model.Trace.CountRow} {es : List ProverAsm.Model.Trace.Emit}
     {s t v : WalkState GPow} (hP : Pass c s t p n v)

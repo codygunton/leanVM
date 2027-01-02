@@ -35,7 +35,7 @@ abbrev memA (c : Call) : BitVec 64 := c.fr.base + BitVec.ofNat 64 1496
 
 /-- **The `Mem`'s words that nothing writes before the walk**: `unwritten_reads` empty, `links` the static empty table,
 the program, `counts` zero. -/
-structure MemW [Kraken.Labels] (c : Call) (d : DataMem) : Prop where
+structure MemW [Host] (c : Call) (d : DataMem) : Prop where
   rdC : WordAt d (c.fr.base + BitVec.ofNat 64 1520) 8 0
   rdP : WordAt d (c.fr.base + BitVec.ofNat 64 1528) 8 4
   rdL : WordAt d (c.fr.base + BitVec.ofNat 64 1536) 8 0
@@ -52,7 +52,7 @@ def memBlk (pt : VecHdr) (pg : Nat → BitVec 64) (n : Nat) (h : GPowHdr) (u : N
 
 /-- **The `Mem` in the frame**: `g` is `GPow::new(u)`, the page table `pt` has the `n` pages `pg` with the cells
 `cells`. -/
-structure MemS [Kraken.Labels] (c : Call) (u : Nat) (h : GPowHdr) (pt : VecHdr) (pg : Nat → BitVec 64) (n used : Nat)
+structure MemS [Host] (c : Call) (u : Nat) (h : GPowHdr) (pt : VecHdr) (pg : Nat → BitVec 64) (n used : Nat)
     (cells : Nat → Cell) (d : DataMem) : Prop where
   w : MemW c d
   gp : GPowAt d (c.fr.base + BitVec.ofNat 64 1544) h (ProverAsm.Model.Hints.GPow.new u)
@@ -79,7 +79,7 @@ theorem FrSame.word (h : FrSame c d d') {o v : Nat} (h1 : 1496 ≤ o) (h2 : o + 
     rw [addr_add]
     exact h _ (by omega) (by omega)
 
-theorem MemW.same [Kraken.Labels] (h : MemW c d) (hs : FrSame c d d') : MemW c d' :=
+theorem MemW.same [Host] (h : MemW c d) (hs : FrSame c d d') : MemW c d' :=
   ⟨hs.word (by decide) (by decide) h.rdC, hs.word (by decide) (by decide) h.rdP,
     hs.word (by decide) (by decide) h.rdL, hs.word (by decide) (by decide) h.lkC,
     hs.word (by decide) (by decide) h.lkM, hs.word (by decide) (by decide) h.lkG,

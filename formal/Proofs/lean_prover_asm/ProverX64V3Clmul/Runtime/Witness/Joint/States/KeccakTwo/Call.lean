@@ -37,7 +37,7 @@ def constsK : List Label := [oneConst, spill32, spill16, SlotWeights.tableLabel,
 def ObjK (q : BitVec 64) : Prop :=
   ((0x20002000 ≤ q.toNat ∧ q.toNat < 0x20090000) ∨ (0x21000000 ≤ q.toNat ∧ q.toNat < 0x21800000)) ∨ ∃ l ∈ constsK, Win l q
 
-theorem consts_place : ∀ l ∈ constsK, l ∈ proveLabels ∧ (∀ s ∈ busyStatics, s.1 ≠ l) ∧ l ∉ readLabels := by decide +kernel
+theorem consts_place : ∀ l ∈ constsK, l ∈ proveLabels ∧ (∀ s ∈ busyStatics, s.1 ≠ l) ∧ l ∉ readLabels := by heavy_decide
 
 /-- The number in the first `n` bytes. -/
 def valOf (n : Nat) (bs : List UInt8) : Nat := ((List.range n).map fun i ↦ (bs.getD i 0).toNat * 256 ^ i).sum
@@ -46,14 +46,14 @@ def valOf (n : Nat) (bs : List UInt8) : Nat := ((List.range n).map fun i ↦ (bs
 def tableB (l : Label) (n v : Nat) : Bool := (proveImageAll.tables.find? fun t ↦ t.1 == l).any fun t ↦ decide (n ≤ t.2.length) && (valOf n t.2 == v)
 
 theorem tables_const : tableB oneConst 16 1 = true ∧ tableB spill32 32 spill32Word = true ∧ tableB spill16 16 spillWord = true ∧ tableB SlotWeights.tableLabel 16 spillWord = true ∧
-    tableB redLabel 16 spillWord = true ∧ tableB permLabel 512 permValue = true ∧ ∀ N ∈ FoldGroup.chunkCounts, tableB (FoldGroup.maskLabel N) 1 15 = true := by decide +kernel
+    tableB redLabel 16 spillWord = true ∧ tableB permLabel 512 permValue = true ∧ ∀ N ∈ FoldGroup.chunkCounts, tableB (FoldGroup.maskLabel N) 1 15 = true := by heavy_decide
 
-theorem slots_const : ((foldsVt, 40, foldsTramp) : Label × Nat × Label) ∈ proveImageAll.slots ∧ (sumsVt, 40, sumsTramp) ∈ proveImageAll.slots ∧ (vVt, 40, vTramp) ∈ proveImageAll.slots := by decide +kernel
+theorem slots_const : ((foldsVt, 40, foldsTramp) : Label × Nat × Label) ∈ proveImageAll.slots ∧ (sumsVt, 40, sumsTramp) ∈ proveImageAll.slots ∧ (vVt, 40, vTramp) ∈ proveImageAll.slots := by heavy_decide
 
 theorem got_sub : gotSyms.Sublist runtimeSyms := by decide
 
 section
-variable [Kraken.Labels] {G C : Label → Nat}
+variable [Host] {G C : Label → Nat}
 
 /-- An object at a label of the image: no wrap, aligned, in the window. -/
 theorem label_place (hF : HostFacts G C) {l : Label} (hl : l ∈ constsK) {n : Nat} (hn : n ≤ 0x4000) :
@@ -96,6 +96,7 @@ theorem vt_at (hF : HostFacts G C) (hD : Data es) {l tramp : Label} (hl : l ∈ 
 def mK (G C : Label → Nat) : MachineData where
   regs := { rsp := 0x22000008, rdi := 0x20001000, rsi := 0x20002000, rdx := 0x20090000, rcx := 0x20040000, r8 := 0x8000, r9 := 0x20004000 }
   dmem := dT G C entK
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 /-- **The call**, with `B` bytes of stack for the library and `S` for the function's callees. -/
 def callK (B S : Nat) (G C : Label → Nat) : Call where
@@ -115,7 +116,7 @@ def callK (B S : Nat) (G C : Label → Nat) : Call where
   h := ⟨⟨0, 0⟩, ⟨0, 0⟩, []⟩
   m0 := mK G C
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem stack_keccak {m : MachineData} {n : Nat} (hm : rspOf m = BitVec.ofNat 64 0x22000008) (h : n ≤ 0x100000) : StackAt m n 0x21F00000 0x22000008 := ⟨hm, by omega, by decide, by decide⟩
 
 omit [End] in
@@ -129,7 +130,7 @@ theorem obj_shared (hF : HostFacts G C) (hT : ThreadFacts C) (hD : Data es) {q :
   · exact area_shared hF hT hD (by unfold Area; omega)
   · exact win_shared hF hT hD (consts_place l hl).2 h
 
-omit [Kraken.Labels] [End] in
+omit [Host] [End] in
 theorem not_in {A n : Nat} {q : BitVec 64} (hA : A + n < 2 ^ 64) (h : q.toNat < A ∨ A + n ≤ q.toNat) : ¬ InRange (BitVec.ofNat 64 A) n q := fun hq ↦ by
   have := rgN hq hA
   omega

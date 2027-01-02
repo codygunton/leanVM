@@ -26,7 +26,7 @@ open LeanVM.Parameters (E)
 
 public section
 
-variable [Kraken.Labels] {c : Call} {nc : Nat} {hs : List (Nat × List RHint)}
+variable [Host] {c : Call} {nc : Nat} {hs : List (Nat × List RHint)}
   {wit : List (String × List (List E))} {g : Nat → BitVec 64} {Es : List Region} {F : DataMem → Prop}
   {ph : Nat → PartHdr} {pn : Nat → Nat → BitVec 64} {hp : BitVec 64} {cp : Compiled}
 
@@ -35,7 +35,7 @@ variable [Kraken.Labels] {c : Call} {nc : Nat} {hs : List (Nat × List RHint)}
   ((chunks (cp.hints.foldl listStep (List.replicate cp.prog.size 0, [], 0)).2.1).map fun run ↦
     numberTask (run.flatMap (·.1))).foldl (renumberStep wit) ([], [], [], [], false)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The plan's streams are the fold's. -/
 theorem planNew_streams : (planNew cp wit).1.streams = (planFold cp wit).2.1.toArray := rfl
 
@@ -57,7 +57,7 @@ theorem streams_call (hn : cp.prog.size = nc) (hh : cp.hints = hs) (mf : Nat) :
   rw [planNew_streams, ← modelAt_plan (c := c) (g := g) (Es := Es) (F := F) (ph := ph) (pn := pn) (hp := hp) hn hh]
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- Each mark of the plan names a stream that may be a loop. -/
 theorem planNew_mark {pc st : Nat} {l : HintList} (hl : (planNew cp wit).1.lists pc = some l)
     (hm : l.mark = some st) :
@@ -76,7 +76,7 @@ theorem planNew_mark {pc st : Nat} {l : HintList} (hl : (planNew cp wit).1.lists
     exact h.2
   · cases hl'
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The two tests of a stream's length are one. -/
 theorem mayBeLoop_eq (n : Nat) : ProverAsm.Model.Segments.mayBeLoop n = ProverAsm.Model.Execute.mayBeLoop n := by
   unfold ProverAsm.Model.Segments.mayBeLoop ProverAsm.Model.Execute.mayBeLoop

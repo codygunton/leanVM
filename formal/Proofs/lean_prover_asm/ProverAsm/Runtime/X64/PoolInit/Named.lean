@@ -39,7 +39,7 @@ open ProverX64V3Clmul.DispKit (PoolInitIn)
 @[expose] public section
 
 /-- **The capacity overflow with too many threads**: `TOPOLOGY` holds a count of at least `threadCap`. -/
-def CapacityEnd [Kraken.Labels] (st : MachineState) : Prop :=
+def CapacityEnd [Host] (st : MachineState) : Prop :=
   st.pc = Kraken.label! capacityOverflowLabel ∧ ∃ T, threadCap ≤ T ∧ TopologyAt T st.data.dmem
 
 /-- **The named ends of a setup with few threads**, its closure at `k`: a failed allocation, a refusal, or an end of a worker's
@@ -59,7 +59,7 @@ variable [Host] {rt : Runtime} {Sc S0 k k0 k1 : Nat} {tb : BitVec 64} {off : Nat
 
 /-- A failed allocation. -/
 theorem allocAbort_of_stop {st : MachineState} (h : AllocStop st) : AllocAbort st :=
-  h.elim .of_alloc fun h ↦ .of_raw h.1 h.2
+  h.1.elim (.of_alloc · h.2) fun h' ↦ .of_raw h'.1 h'.2 h.2
 
 /-- **The pinned `Once::call` with what follows its closure and itself.** -/
 theorem onceCallThen_of_placed {S : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code k1) : OnceCallThen rt S E := by

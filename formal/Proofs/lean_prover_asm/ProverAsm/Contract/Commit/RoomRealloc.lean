@@ -33,14 +33,14 @@ def ReallocTo (rt rt' : Runtime) (Full : Prop) (S n : Nat) : Prop :=
       NoWrap (reg m .rdi) n0 ∧ (∀ i < n0, ¬ scratchRet m S (reg m .rdi + BitVec.ofNat 64 i)) ∧
       (reg m .rsi).toNat = n ∧ CallRule m)
     fun m m' ↦ let p := reg m .rdi; let q := reg m' .rax
-      (∃ σ', ((q = 0 ∧ Full ∧ RtPost rt' S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∨
+      (∃ σ', ((q = 0 ∧ Full ∧ RtPost rt' S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧ Host.refuses) ∨
         (q ≠ 0 ∧ RtPostRel rt' S σ σ' (InRange p n0) (InRange p n0) m m' ∧ Handed S σ σ' (InRange p n0) m m' q n ∧
           MallocAligned n q ∧ BytesAt m'.dmem q (bytesOf m.dmem p (min n0 n)) ∧
           σ'.live = (q, n) :: σ.live.erase (p, n0))) ∧ HoleKept m m') ∧ m'.df = false
 
 /-- `realloc`'s end, where a null answer has its reason `G` in the state at the call's return. -/
 def ReallocEnd (rt : Runtime) (G : MachineState → Prop) (S n : Nat) (σ : RtState) (n0 : Nat) (m m' : MachineData) : Prop :=
-  (∃ σ', ((reg m' .rax = 0 ∧ G ⟨m', retOf m⟩ ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∨
+  (∃ σ', ((reg m' .rax = 0 ∧ G ⟨m', retOf m⟩ ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧ Host.refuses) ∨
     (reg m' .rax ≠ 0 ∧ RtPostRel rt S σ σ' (InRange (reg m .rdi) n0) (InRange (reg m .rdi) n0) m m' ∧
       Handed S σ σ' (InRange (reg m .rdi) n0) m m' (reg m' .rax) n ∧ MallocAligned n (reg m' .rax) ∧
       BytesAt m'.dmem (reg m' .rax) (bytesOf m.dmem (reg m .rdi) (min n0 n)) ∧
@@ -58,7 +58,7 @@ only if `Full` holds. -/
 def PosixMemalignTo (rt rt' : Runtime) (Full : Prop) (S align n : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! "posix_memalign")
     (fun m ↦ PosixMemalignPre rt S σ m ∧ (reg m .rsi).toNat = align ∧ (reg m .rdx).toNat = n ∧ CallRule m)
-    fun m m' ↦ (PosixMemalignPost rt' S σ m m' ∧
+    fun m m' ↦ (PosixMemalignPost rt' S σ m m' Host.refuses ∧
       ((reg m' .rax).setWidth 32 ≠ 0 ∨ WordAt m'.dmem (reg m .rdi) 8 0 → Full)) ∧ m'.df = false
 
 /-- **`posix_memalign` of `n` bytes at `align` from `rt` to `rt'`, its failure told of by the return state** (as `MallocVia`). With the code `0` the
@@ -66,7 +66,7 @@ stored pointer is not null: it is the base of a live block. -/
 def PosixMemalignVia (rt rt' : Runtime) (G Stp : MachineState → Prop) (S align n : Nat) : Prop :=
   ∀ σ, SpecVia Stp (Kraken.label! "posix_memalign")
     (fun m ↦ PosixMemalignPre rt S σ m ∧ (reg m .rsi).toNat = align ∧ (reg m .rdx).toNat = n ∧ CallRule m)
-    fun m m' ↦ (PosixMemalignPost rt' S σ m m' ∧ ((reg m' .rax).setWidth 32 ≠ 0 → G ⟨m', retOf m⟩)) ∧ m'.df = false
+    fun m m' ↦ (PosixMemalignPost rt' S σ m m' Host.refuses ∧ ((reg m' .rax).setWidth 32 ≠ 0 → G ⟨m', retOf m⟩)) ∧ m'.df = false
 
 /-- **`malloc` and `posix_memalign` at one runtime**, for every size: `G l` tells of a failure of the function `l` at its return. -/
 structure AllocsVia (rt : Runtime) (G : Kraken.Label → MachineState → Prop) (Stp : MachineState → Prop) (S : Nat) : Prop where
@@ -166,7 +166,7 @@ theorem ReallocTo.hold {n : Nat} (h : ReallocTo rt rt' Full S n) : ReallocTo (rt
     refine (h r n0 m ⟨hr, hb, h1, h2, h3, h4, h5⟩).mono fun _ ⟨a, b, ⟨σ', hA, hh⟩, c⟩ ↦
       ⟨a, b, ⟨σ'.hold H, ?_, hh⟩, c⟩
     rcases hA with ⟨e, hf, hA, hl⟩ | ⟨e, hA, hH, e1, e2, hl⟩
-    · exact .inl ⟨e, hf, RtPostRel.hold hA hF (fun _ _ h ↦ h) (hF.end_same hh hl), hold_live_eq hl⟩
+    · exact .inl ⟨e, hf, RtPostRel.hold hA hF (fun _ _ h ↦ h) (hF.end_same hh hl.1), hold_live_eq hl.1, hl.2⟩
     · have ho := hH.off hF hG hh
       have hq := hF.toHeld.not_hidden (b := (_, _)) ho
       refine .inr ⟨e, RtPostRel.hold hA hF hG

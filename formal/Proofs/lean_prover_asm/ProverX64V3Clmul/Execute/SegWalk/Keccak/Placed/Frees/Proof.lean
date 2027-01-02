@@ -49,7 +49,7 @@ structure FW (c : OpCtx) (cp pp : BitVec 64) (n : Nat) (hv : VecHdr) (d : DataMe
   w512 : WordAt d (c.R + 512#64) 8 hv.cap.toNat
 
 /-- **The frees' state** at `d`, the temporary blocks `T`, the row's words `v`. -/
-def FS [Kraken.Labels] (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState)
+def FS [Host] (c : OpCtx) (la : BitVec 64) (hk : VecHdr) (ks : Array KeccakState)
     (lanes : KeccakState) (s : SegMem GPow) (cp pp : BitVec 64) (n : Nat) (hv : VecHdr)
     (v : RowV) (T : List Region) (d : MachineData) : Prop :=
   ∃ σ1 h1 tb1 hk', PAt c la hk ks lanes σ1 h1 s tb1 hk' T d ∧ FW c cp pp n hv d.dmem ∧
@@ -70,7 +70,7 @@ end
 
 public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 theorem cz_eval {env : Env} (j : Nat) :
     (SBool.cmp .eq .W64 (.var j) (.lit 0)).eval env = decide (env.vars j = 0) := by
@@ -78,21 +78,21 @@ theorem cz_eval {env : Env} (j : Nat) :
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq]
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ne_of_apart {x y : Region} (h : Apart x.1 x.2 y.1 y.2) (hx : 0 < x.2) : x ≠ y := by
   rintro rfl
   have := apart_self_pos h
   omega
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem drop3 {x y z : Region} (hxz : x ≠ z) (hyz : y ≠ z) : tempsAfter [x, y, z] [z] [] = [x, y] := by
   simp [tempsAfter, hxz, hyz]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem drop2 {x y : Region} (hxy : x ≠ y) : tempsAfter [x, y] [y] [] = [x] := by
   simp [tempsAfter, hxy]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem drop1 (x : Region) : tempsAfter [x] [x] [] = [] := by
   simp [tempsAfter]
 

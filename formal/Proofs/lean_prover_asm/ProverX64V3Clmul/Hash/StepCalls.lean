@@ -68,9 +68,9 @@ theorem FallibleFor.weaken [Host] {E : RunCfg} {Stp Stp' : MachineState → Prop
 /-! ## Values -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- `x &&& (2^k - 2^s)`: `x`'s bits from `s` on, `x` below `2^k`. -/
 theorem and_high {x s k : Nat} (hsk : s ≤ k) (h : x < 2 ^ k) : x &&& (2 ^ k - 2 ^ s) = x / 2 ^ s * 2 ^ s := by
   have e2 : 2 ^ k - 2 ^ s = (2 ^ (k - s) - 1) <<< s := by
@@ -88,14 +88,14 @@ theorem and_high {x s k : Nat} (hsk : s ≤ k) (h : x < 2 ^ k) : x &&& (2 ^ k - 
       simp [this]
   · simp [hi]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem shr_nat (x : BitVec 64) {n : Nat} (hn : n < 64) :
     (BinOp.apply .shr .W64 x (BitVec.ofNat 64 n)).toNat = x.toNat / 2 ^ n := by
   have h1 : BinOp.apply .shr .W64 x (BitVec.ofNat 64 n) = x >>> n := by
     simp only [BinOp.apply, low_W64, ext_W64, ProverX64V3Clmul.Pool.Fixups.shiftCount_lit hn]; rfl
   rw [h1, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ult_nat (x y : BitVec 64) : CmpOp.apply .ult .W64 x y = decide (x.toNat < y.toNat) := by
   simp only [CmpOp.apply, low_W64, BitVec.ult]
 
@@ -226,7 +226,7 @@ theorem eR_le (hn : eIn.eval env = false) : (eR.eval env).toNat ≤ 2 * i + 2 :=
 end
 
 section
-variable [Kraken.Labels] {C : Copy} {c : Ctx C}
+variable [Host] {C : Copy} {c : Ctx C}
 
 /-- The old table's mask is far below `2^64`. -/
 theorem mask_lt (he : Entry c) : c.t.mask + 17 ≤ 2 ^ 64 := by

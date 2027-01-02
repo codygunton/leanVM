@@ -27,8 +27,13 @@ variable [Host]
 theorem fcClaims {kT kL kLin : Nat} (hpT : Placed ProverX64V3Clmul.KeccakGkr.WitnessWitnessClosure0.code kT)
     (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure0Closure12.code kL) (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin)
     {rt : Runtime} {S1 B : Nat} (hB : rt.budget ≤ B) :
-    FcClaims (ClaimNull (Tramp.Fc.fcCalls kT)) rt S1 B := fun _ _ _ _ _ he hg ↦
-  Tramp.Fc.fc_claim hpT hpL hpLin he hB hg fun _ h ↦ h
+    FcClaims (ClaimNull (Tramp.Fc.fcCalls kT)) rt S1 B :=
+  ⟨fun _ _ _ _ _ he hg ↦ Tramp.Fc.fc_claim hpT hpL hpLin he hB hg fun _ h ↦ h, _,
+    .null (calls := fun h ↦ @Tramp.Fc.fcCalls h kT) (fun h ↦ @Tramp.Fc.fcCalls_exits h kT) fun short hs ↦
+      .cons (LibSite.vecTo short hs) (.cons (LibSite.vecTo short hs) (.cons (LibSite.vecTo short hs) .nil)),
+    fun short _ _ _ _ _ he hg ↦ by
+      have h := @Tramp.Fc.fc_claim (Host.because short)
+      exact h hpT hpL hpLin he hB hg fun _ h ↦ h⟩
 
 /-- **`from_committed` meets its contract**, with `B` bytes of stack for a leaf callee, from the contracts of the C library and of the pool's
 `drain`. -/

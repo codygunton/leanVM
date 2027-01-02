@@ -24,7 +24,7 @@ theorem narrow [Host] {J : ChunkJob} {Rd' : BitVec 64 → Prop} (hR : ∀ q, Rd'
     {Stp : MachineState → Prop} (h : ({ J with Rd := Rd' } : ChunkJob).ChunksRun rt S T vt cell entry Stp) : J.ChunksRun rt S T vt cell entry Stp := by
   intro c hc m ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ hg
   have hr : ∀ q, ({ J with Rd := Rd' } : ChunkJob).Reads q → J.Reads q := fun q hq ↦ hq.imp id (hR q)
-  exact Eventually.thenR (fun s P hs ↦ runStepIn_mono (fun q hq ↦ hq.imp (hr q) id) (fun _ hq ↦ hq) hs)
+  exact Eventually.thenR (fun s P hs ↦ .single (runStepIn_mono (fun q hq ↦ hq.imp (hr q) id) (fun _ hq ↦ hq) hs))
     (h c hc m ⟨h1, h2, h3, h4, h5, fun p hp hj ↦ h6 p hp (hj.imp (hr p) id), h7,
       ⟨h8.data, h8.cl, h8.view, h8.base, h8.widthAt, h8.len, h8.width, h8.noWrap, h8.mapped, h8.fits, fun p hp hq ↦ h8.apart p hp (hr p hq), h8.src⟩, h9, h10⟩ hg)
     fun _ hst ↦ .done _ hst
@@ -118,7 +118,7 @@ theorem elem_bytes {d : DataMem} {p : BitVec 64} {k : Nat} {v : Nat → BitVec 6
     show i % 24 % 8 = i % 8 by omega]
 
 /-- **A walk's load of a limb**, the region's base element `j`. -/
-theorem load_limb [Kraken.Labels] {env : Env} {a : BitVec 64} {xs : List E} (h : EsAt env.mem0 a xs) {r j i l : Nat}
+theorem load_limb [Host] {env : Env} {a : BitVec 64} {xs : List E} (h : EsAt env.mem0 a xs) {r j i l : Nat}
     (hb : env.base r = a + BitVec.ofNat 64 (24 * j)) (hi : j + i < xs.length) (hl : l < 3) : env.load r (24 * i + 8 * l) 8 = limb (xs.getD (j + i) 0) l :=
   load_word (by rw [hb, add_ofNat_add, show 24 * j + (24 * i + 8 * l) = 24 * (j + i) + 8 * l by omega]) (es_word h hi hl)
 

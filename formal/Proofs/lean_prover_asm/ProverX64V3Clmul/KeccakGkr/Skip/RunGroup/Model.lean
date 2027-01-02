@@ -80,7 +80,7 @@ theorem block_word {half : Nat} {T : CutT} (h : blockOk half T = true) {i : Nat}
   exact hw
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem SBS.word_eval (env : Env) (sb : SBS) (ws : ℕ → Array (BitVec 64)) (o : Nat) :
     (sb.word o).eval env = (sb.eval env ws).word o := by
@@ -90,7 +90,7 @@ theorem SBS.word_eval (env : Env) (sb : SBS) (ws : ℕ → Array (BitVec 64)) (o
 end
 
 /-- **The jumps go where the tables say**, the tables' entries read at `b90`. -/
-theorem jtOk_of [Kraken.Labels] {V : Nat → BitVec 64} {half : Nat} {m : MachineData} (hA : AtCut lay (T90 half) V m)
+theorem jtOk_of [Host] {V : Nat → BitVec 64} {half : Nat} {m : MachineData} (hA : AtCut lay (T90 half) V m)
     (hJ : JtAt m.dmem) : JtOk V := by
   intro t ht j hj env hv
   obtain ⟨v, hw, he⟩ := hJ t ht j hj

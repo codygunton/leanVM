@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Products.VMessage.Load.Steps
 public meta import ProverAsm.Bus.X64.Products.VMessage.Load.Walks
+import ProverAsm.Heavy
 
 /-!
 # `vertical::message`'s task: the block current, to the `add_message` block
@@ -36,7 +37,7 @@ def eqF (eq : SplitEq) (j : Nat) : Fin 8 → E := eq.lo8 (j % 2 ^ shiftOf eq)
 
 /-- The facts at the block's entry: `Bs`, the frame's ghosts, `LoopQ` of group `j` and message `m`,
 the shift (ghost 32), the `eq` factors at RAX + RCX (ghost 35). -/
-def Qk [Kraken.Labels] (S : Nat) (values : Array E) (ones : List (Nat × Nat)) (eq : SplitEq) (task : Nat)
+def Qk [Host] (S : Nat) (values : Array E) (ones : List (Nat × Nat)) (eq : SplitEq) (task : Nat)
     (m0 : MachineData) (j : Nat) (m : Vertical.Message) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   Bs S m0 g d ∧ Fixed m0 48 g ∧ LoopQ values ones eq task m0 j m g ∧ (g 32).toNat = shiftOf eq ∧
     j % 2 ^ shiftOf eq < eq.lo.size / 8 ∧ g 35 = eqP m0 + BitVec.ofNat 64 (192 * (j % 2 ^ shiftOf eq))
@@ -48,7 +49,7 @@ sym_walk wKk := run code jt gcuts bk.i bk.S
 public section
 
 theorem eK : edgeOk2 σK bk k0 8 wKk.S1 dirtyB = true ∧ (bk.dirty ++ dirtyB).all (covered σK [] bk k0) = true := by
-  decide +kernel
+  heavy_decide
 
 theorem accFacts_F0 (f : Fact At) (hf : ∀ as m i, f ≠ .lim as m i) : ghostOf F0 f = ghostOf accFacts f := by
   unfold ghostOf F0

@@ -28,7 +28,7 @@ open ProverAsm.Model.Hints (GPow)
 public section
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 /-- `32 len` (`shlq $5`). -/
 theorem shl5S_eval {x : Sym} {n : Nat} (h : x.eval E = BitVec.ofNat 64 n) (hn : 32 * n < 2 ^ 64) :
@@ -44,7 +44,7 @@ theorem shl5S_eval {x : Sym} {n : Nat} (h : x.eval E = BitVec.ofNat 64 n) (hn : 
 end
 
 section
-variable [Kraken.Labels] {σ : RtState} {d : DataMem} {sa : BitVec 64} {h : SegHdrs}
+variable [Host] {σ : RtState} {d : DataMem} {sa : BitVec 64} {h : SegHdrs}
   {s : SegMem GPow} {pg : Nat → BitVec 64} {pgt ga : BitVec 64} {n : Nat} {gh : GPowHdr}
   {tb : Option GPowHdr} {R : BitVec 64}
 

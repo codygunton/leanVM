@@ -82,7 +82,7 @@ structure SWord (m0 : MachineData) (l w : Nat) (m : MachineData) : Prop extends 
   done : SDone m0 (8 * l + w) m
 
 /-- **The slice's start**, `FcSlicePre` by its parts. -/
-structure SPre [Kraken.Labels] (m0 : MachineData) : Prop where
+structure SPre [Host] (m0 : MachineData) : Prop where
   align : (rspOf m0).toNat % 32 = 0
   frame : Mapped m0.dmem (rspOf m0) fcFrameBytes
   frameNoWrap : NoWrap (rspOf m0) fcFrameBytes
@@ -104,7 +104,7 @@ public section
 
 variable {m0 : MachineData}
 
-theorem sPre_of [Kraken.Labels] (h : FcSlicePre m0) : SPre m0 :=
+theorem sPre_of [Host] (h : FcSlicePre m0) : SPre m0 :=
   let ⟨⟨a, b, c⟩, d, e, f, g, i, j, k, l, n, o⟩ := h
   ⟨a, b, c, d, e, f, g, i, j, k, l, n, o⟩
 
@@ -126,7 +126,7 @@ theorem sFrameW_written {f p : BitVec 64} (hf : f = rspOf m0) (h : SFrameW f p) 
   simp only [SWritten, FrameRange, fcFrameBytes]
   omega
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- An input's byte is not written. -/
 theorem sInput_not_written (hp : SPre m0) {j : Nat} (hj : j < stateBytes) :
@@ -204,7 +204,7 @@ theorem sFrameOk (hp : SPre m0) {d : MachineData} (hB : SBase m0 d) : Transpose.
   · exact hp.frameNoWrap
   · exact sConsts hp hB.same
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The rows of lane `l` and word `w`: from the inputs plus `8 l + 12800 w`. -/
 theorem sRows_eq {l w : Nat} {m : MachineData} (h : SWord m0 l w m) :
     sRowsOf m = sInp m0 + BitVec.ofNat 64 (8 * l + 12800 * w) := by

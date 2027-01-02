@@ -35,14 +35,14 @@ structure Arg where
   frame : ∀ d d', Is d → (∀ p, foot p → d'.get? p = d.get? p) → Is d'
 
 /-- **The `Formatter` at `f`** for the writer at `a`, without options: no width, no precision, a space to fill. -/
-structure FormatterAt [Kraken.Labels] (σ : RtState) (S : Nat) (a : BitVec 64) (m : MachineData) (f : BitVec 64) : Prop where
+structure FormatterAt [Host] (σ : RtState) (S : Nat) (a : BitVec 64) (m : MachineData) (f : BitVec 64) : Prop where
   writer : WordAt m.dmem f 8 a.toNat
   table : WordAt m.dmem (f + 8#64) 8 (addrOf adapterVtable).toNat
   options : WordAt m.dmem (f + 16#64) 8 0x60000020
   text : TextAt σ S a m f 24
 
 /-- **The entry of an argument's function**: the value at RDI, the `Formatter` at RSI. -/
-def ArgPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (a : BitVec 64) (top : Nat) (x : Arg) (m : MachineData) : Prop :=
+def ArgPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (a : BitVec 64) (top : Nat) (x : Arg) (m : MachineData) : Prop :=
   WriterAt rt S σ a m ∧ (rspOf m).toNat ≤ top ∧ reg m .rdi = x.val ∧ FormatterAt σ S a m (reg m .rsi) ∧ x.Is m.dmem ∧
     ∀ p, x.foot p → Unwritten σ S (writerRegions a) m p
 
@@ -66,7 +66,7 @@ structure Rest [Kraken.Labels] (σ : RtState) (S : Nat) (a : BitVec 64) (m : Mac
   is : ∀ x ∈ xs, x.Is m.dmem ∧ ∀ p, x.foot p → Unwritten σ S (writerRegions a) m p
 
 /-- **The entry of `core::fmt::write`** for the writer at `a`, with the pieces `ps` and the arguments `xs`. -/
-def FmtToPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (a : BitVec 64) (top : Nat) (ps : List FmtPiece) (xs : List Arg)
+def FmtToPre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (a : BitVec 64) (top : Nat) (ps : List FmtPiece) (xs : List Arg)
     (m : MachineData) : Prop :=
   WriterAt rt S σ a m ∧ (rspOf m).toNat ≤ top ∧ reg m .rdi = a ∧ reg m .rsi = addrOf adapterVtable ∧ (reg m .rcx).toNat % 2 = 0 ∧
     Rest σ S a m (reg m .rcx) (reg m .rdx) 0 ps xs
@@ -114,7 +114,7 @@ private theorem byte_word {d : DataMem} {q : BitVec 64} {u : UInt8} (h : d.get? 
   simp [byteOf, hx]
 
 omit [Host] in
-private theorem zx8 [Kraken.Labels] {env : Env} {x : Sym} {b : Nat} (h : x.eval env = BitVec.ofNat 64 b) (hb : b < 256) :
+private theorem zx8 [Host] {env : Env} {x : Sym} {b : Nat} (h : x.eval env = BitVec.ofNat 64 b) (hb : b < 256) :
     (Sym.un (.zext .W8) .W32 x).eval env = BitVec.ofNat 64 b := by
   show (((((x.eval env).setWidth 8).setWidth 32).setWidth 64) : BitVec 64) = _
   rw [h]
@@ -144,7 +144,7 @@ private theorem svs_off [Kraken.Labels] {i : Nat} : ∀ q ∈ svs m0 i, q.1 ≤ 
 
 omit [Host] in
 /-- Part of a text. -/
-private theorem text_sub [Kraken.Labels] {m : MachineData} {q : BitVec 64} {n o j : Nat} (h : TextAt σ0 S a m q n) (ho : o + j ≤ n) :
+private theorem text_sub [Host] {m : MachineData} {q : BitVec 64} {n o j : Nat} (h : TextAt σ0 S a m q n) (ho : o + j ≤ n) :
     TextAt σ0 S a m (q + BitVec.ofNat 64 o) j := by
   refine ⟨?_, fun i hi ↦ by rw [addr_add]; exact h.2 _ (by omega)⟩
   have h1 := h.1
@@ -271,7 +271,7 @@ end
 
 omit [Host] in
 /-- The message after a literal. -/
-private theorem rest_lit [Kraken.Labels] {q : BitVec 64} {i : Nat} {bs : List UInt8} {ps : List FmtPiece} {xs : List Arg}
+private theorem rest_lit [Host] {q : BitVec 64} {i : Nat} {bs : List UInt8} {ps : List FmtPiece} {xs : List Arg}
     (h : Rest σ0 S a m0 A q i (.lit bs :: ps) xs) : Rest σ0 S a m0 A (q + BitVec.ofNat 64 (1 + bs.length)) i ps xs := by
   have e : fmtTemplate (.lit bs :: ps) = (UInt8.ofNat bs.length :: bs) ++ fmtTemplate ps := rfl
   have hl : (UInt8.ofNat bs.length :: bs).length = 1 + bs.length := by rw [List.length_cons, Nat.add_comm]
@@ -285,7 +285,7 @@ private theorem rest_lit [Kraken.Labels] {q : BitVec 64} {i : Nat} {bs : List UI
 
 omit [Host] in
 /-- The message after an argument. -/
-private theorem rest_arg [Kraken.Labels] {q : BitVec 64} {i : Nat} {ps : List FmtPiece} {x : Arg} {xs : List Arg}
+private theorem rest_arg [Host] {q : BitVec 64} {i : Nat} {ps : List FmtPiece} {x : Arg} {xs : List Arg}
     (h : Rest σ0 S a m0 A q i (.arg :: ps) (x :: xs)) : Rest σ0 S a m0 A (q + BitVec.ofNat 64 1) (i + 1) ps xs := by
   have h2 := h.tplText
   rw [show (fmtTemplate (.arg :: ps)).length = 1 + (fmtTemplate ps).length by
@@ -296,7 +296,7 @@ private theorem rest_arg [Kraken.Labels] {q : BitVec 64} {i : Nat} {ps : List Fm
   rwa [show i + (j + 1) = i + 1 + j by omega] at this
 
 omit [Host] in
-private theorem msb8 [Kraken.Labels] {env : Env} {b : Nat} (h : (Sym.reg .rax).eval env = BitVec.ofNat 64 b) (hb : b < 128) :
+private theorem msb8 [Host] {env : Env} {b : Nat} (h : (Sym.reg .rax).eval env = BitVec.ofNat 64 b) (hb : b < 128) :
     (SBool.msb .W8 (.bin .and .W8 (.reg .rax) (.reg .rax))).eval env = false := by
   have h1 : (SBool.msb .W8 (.bin .and .W8 (.reg .rax) (.reg .rax))).eval env =
       ((((((Sym.reg .rax).eval env).setWidth 8 &&& ((Sym.reg .rax).eval env).setWidth 8).setWidth 64).setWidth 8 : BitVec 8)).msb := rfl

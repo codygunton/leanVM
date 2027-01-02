@@ -40,7 +40,7 @@ theorem frameCut_rn : FrameCut rn := ⟨rfl, fun q hq => by simpa [rn, mcut] usi
 /-- **The run's context**: the loop's state but for `v` (`W ++ R` a permutation of `xs`, the runs,
 the stack), the scan (23) at `W`'s end, the rest (24) `R`, at least two words and the good run's
 length (27), the stack's length (26), the run's start (28) at `R`. -/
-def RunCtx [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c : BitVec 64)
+def RunCtx [Host] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c : BitVec 64)
     (g : Nat → BitVec 64) (W R rs ds : List Nat) (d : DataMem) : Prop :=
   Clo m0 c g ∧ MgOk m0 g ∧ (W ++ R).Perm xs ∧ RunsAt sizes (reg m0 .rcx).toNat eager (rs ++ [(g 25).toNat]) W ∧
     (rs ++ [(g 25).toNat]).head? = some 1 ∧ StackAt d (rspOf m0 - BitVec.ofNat 64 816) rs ds ∧ DepthsOk ds ∧
@@ -53,7 +53,7 @@ def Dir (sizes : List Nat) (dsc : Bool) (p q : Nat) : Prop := decide (KeyLt size
 
 /-- **The facts at `f1`**: the rest's first two words (29, 30) and their sizes' addresses (31, 32),
 `sizes`' length (67), `c` (68). -/
-def PF1 [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c sp : BitVec 64)
+def PF1 [Host] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c sp : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ W R rs ds, RunCtx m0 sizes xs eager c g W R rs ds d.dmem ∧ UsizesAt d.dmem (reg m0 .rdi) (W ++ R) ∧
     g 29 = BitVec.ofNat 64 (R.getD 1 0) ∧ g 30 = BitVec.ofNat 64 (R.getD 0 0) ∧
@@ -64,7 +64,7 @@ def PF1 [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) 
 /-- **The facts at a scan's head** (`a0`, `d0`), at the rest's word `i` (35): the word before it (29)
 and its size (36), the direction (37), the word's address (38), `sizes`' pointer (66) and length
 (67); the words before `i` all in the direction. -/
-def PScan [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c sp : BitVec 64)
+def PScan [Host] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c sp : BitVec 64)
     (dsc : Bool) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ W R rs ds i, RunCtx m0 sizes xs eager c g W R rs ds d.dmem ∧ UsizesAt d.dmem (reg m0 .rdi) (W ++ R) ∧
     2 ≤ i ∧ i < R.length ∧ g 35 = BitVec.ofNat 64 i ∧ g 29 = BitVec.ofNat 64 (R.getD (i - 1) 0) ∧
@@ -74,7 +74,7 @@ def PScan [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool
 
 /-- **The facts at the reverse's single swaps** (`sw`): the run `R.take L` strictly descending, `j`
 (35) of its `L / 2` (39) swaps done, `L` (40); the word `j`'s (41) and its mirror's (38) addresses. -/
-def PSw [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c : BitVec 64)
+def PSw [Host] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ W R rs ds L j, RunCtx m0 sizes xs eager c g W R rs ds d.dmem ∧
     UsizesAt d.dmem (reg m0 .rdi) (W ++ revK (R.take L) j ++ R.drop L) ∧ Adj (Dir sizes true) R L ∧
@@ -84,7 +84,7 @@ def PSw [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) 
 
 /-- **The facts at the run's end** (`rn`): its length `L` (35), at least two words of the rest, all in
 the direction (37). -/
-def PRn [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c : BitVec 64)
+def PRn [Host] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) (c : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ W R rs ds L dsc, RunCtx m0 sizes xs eager c g W R rs ds d.dmem ∧ UsizesAt d.dmem (reg m0 .rdi) (W ++ R) ∧
     2 ≤ L ∧ L ≤ R.length ∧ g 35 = BitVec.ofNat 64 L ∧ g 37 = Sort4.bitv dsc ∧ Adj (Dir sizes dsc) R L
@@ -92,18 +92,18 @@ def PRn [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (eager : Bool) 
 /-! ## The arithmetic and the compares -/
 
 section
-variable [Kraken.Labels] {E : Env}
+variable [Host] {E : Env}
 
 theorem ite_not_eval (c : SBool) (a b : Sym) : (Sym.ite (.not c) a b).eval E = (Sym.ite c b a).eval E := by
   show (if (!c.eval E) = true then _ else _) = (if c.eval E = true then _ else _)
   cases c.eval E <;> rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem andB_eq (b : Bool) :
     CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (Sort4.bitv b) (Sort4.bitv b)) (BitVec.ofNat 64 0) = !b := by
   cases b <;> decide
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem eq1B (b : Bool) : CmpOp.apply .eq .W8 (Sort4.bitv b) (BitVec.ofNat 64 1) = b := by
   cases b <;> decide
 
@@ -115,7 +115,7 @@ theorem lessBit_key (sizes : List Nat) {sx sy a b : Sym} {x y : Nat} (hx : x < 2
     (Sort4.lessBit sy sx a b).eval E = Sort4.bitv (decide (KeyLt sizes x y)) := by
   rw [Sort4.eval_lessBit, hsxe, hsye, ha, hb, Quicksort.isLessV_key sizes hx hy hsx hsy]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A word of `ys` at `p`, loaded from a region whose bytes are its. -/
 theorem load_word {r : Nat} {b p : BitVec 64} {n off i : Nat} {ys : List Nat} (hr : E.regions[r]? = some (b, n))
     (hv : UsizesAt E.mem0 p ys) (hbase : b + BitVec.ofNat 64 off = p + BitVec.ofNat 64 (8 * i))
@@ -528,7 +528,7 @@ theorem to_sw (hS : 816 ≤ S) (hpre : DriftSortPreP rt S σ eager sizes xs c sp
 
 omit [Host] in
 /-- The scan's direction from the first two words. -/
-theorem desc_eval [Kraken.Labels] {E : Env} {sizes : List Nat} {x y : Nat} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64)
+theorem desc_eval [Host] {E : Env} {sizes : List Nat} {x y : Nat} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64)
     (hsx : sizes.getD x 0 < 2 ^ 64) (hsy : sizes.getD y 0 < 2 ^ 64)
     (h29 : E.vars 29 = BitVec.ofNat 64 x) (h30 : E.vars 30 = BitVec.ofNat 64 y)
     (h5 : E.load 5 0 8 = BitVec.ofNat 64 (sizes.getD x 0)) (h6 : E.load 6 0 8 = BitVec.ofNat 64 (sizes.getD y 0)) :

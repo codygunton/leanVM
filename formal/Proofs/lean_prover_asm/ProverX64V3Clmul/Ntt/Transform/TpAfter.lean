@@ -71,7 +71,7 @@ theorem w425_cov : (c425.dirty ++ dirtyG).all (covered [] [] c425 c820t) = true 
 /-! ## The run -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The facts at a cut after the transpose** that its code needs: the direction flag clear, the plan's numbers, the
 stack argument's place, and `IN_TASK`'s address `it`, the thread's block and the byte's offset. -/

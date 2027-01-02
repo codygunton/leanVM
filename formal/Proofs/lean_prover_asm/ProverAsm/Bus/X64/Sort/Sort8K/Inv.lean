@@ -308,7 +308,7 @@ theorem pair_of {d : DataMem} {b : BitVec 64} {L : List (Nat × Nat)} (h : Elems
   rw [← getD_pair hi]; exact h i hi
 
 /-- **An element written**: a copy of the element `x` at `src`, at byte `o` of region `r`. -/
-theorem copy_pair [Kraken.Labels] {Sy : SState} {d' : MachineData} (hm : Match E Sy d') {r o : Nat} {src : Env → Nat × Nat}
+theorem copy_pair [Host] {Sy : SState} {d' : MachineData} (hm : Match E Sy d') {r o : Nat} {src : Env → Nat × Nat}
     (hc : CopyW Sy r o src) {b : BitVec 64} {n : Nat} (hb : E.regions[r]? = some (b, n)) (hon : o + 16 ≤ n)
     {x : Nat × Nat} (hx : elAt E (src E).1 (src E).2 = x) : PairAt d'.dmem (b + BitVec.ofNat 64 o) x := by
   obtain ⟨v0, hw0, he0⟩ := hc 0 (by decide)
@@ -324,7 +324,7 @@ theorem copy_pair [Kraken.Labels] {Sy : SState} {d' : MachineData} (hm : Match E
   simpa using u1
 
 /-- **A slice a leaf misses** stays. -/
-theorem elems_keep [Kraken.Labels] {Sy : SState} {d d' : MachineData} (hE : E.mem0 = d.dmem) (hwf : E.WFRo)
+theorem elems_keep [Host] {Sy : SState} {d d' : MachineData} (hE : E.mem0 = d.dmem) (hwf : E.WFRo)
     (hm : Match E Sy d') {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true) {b : BitVec 64}
     {L : List (Nat × Nat)} (h : ElemsAt PairAt 16 d.dmem b L)
     (hfar : ∀ i < 16 * L.length, ¬InLim E lim (b + BitVec.ofNat 64 i)) : ElemsAt PairAt 16 d'.dmem b L :=
@@ -354,7 +354,7 @@ theorem far_in {m0 : MachineData} (h0 : E.regions[0]? = some (rspOf m0 - BitVec.
     omega
 
 /-- **A pair a leaf misses** stays. -/
-theorem keep_pair [Kraken.Labels] {Sy : SState} {d d' : MachineData} (hE : E.mem0 = d.dmem) (hwf : E.WFRo) (hm : Match E Sy d')
+theorem keep_pair [Host] {Sy : SState} {d d' : MachineData} (hE : E.mem0 = d.dmem) (hwf : E.WFRo) (hm : Match E Sy d')
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true) {a : BitVec 64} {x : Nat × Nat}
     (h : PairAt d.dmem a x) (hfar : ∀ i < 16, ¬InLim E lim (a + BitVec.ofNat 64 i)) : PairAt d'.dmem a x :=
   pairAt_local _ _ _ _ h fun i hi => by

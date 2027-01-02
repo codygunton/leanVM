@@ -58,7 +58,7 @@ theorem popcnt_pow {j : Nat} (hj : j < 64) :
 
 namespace Call
 
-variable [Kraken.Labels] (c : Call)
+variable [Host] (c : Call)
 
 /-- **Memory as at the entry** but in the frame's `624` bytes below the return address. -/
 def Fr0 (d : MachineData) : Prop :=

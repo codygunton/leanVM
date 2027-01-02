@@ -77,7 +77,7 @@ def VecK (d : DataMem) (a u v : BitVec 64) : Prop :=
 def ones : BitVec 64 := BitVec.ofNat 64 72340172838076673
 
 /-- **The constants of the search for `x`** at the labels `l0`, `l1`, `l2`. -/
-def VecKs [Kraken.Labels] (d : DataMem) (l0 l1 l2 : Label) (x : Nat) : Prop :=
+def VecKs [Host] (d : DataMem) (l0 l1 l2 : Label) (x : Nat) : Prop :=
   VecK d (Kraken.label! l0).toBitVec (~~~(splat x)) (~~~(splat x)) ∧
     VecK d (Kraken.label! l1).toBitVec 0#64 (splat x) ∧ VecK d (Kraken.label! l2).toBitVec ones ones
 
@@ -138,7 +138,7 @@ theorem Free.nil {l : List UInt8} {x : UInt8} {a : Nat} : Free l x a a := fun _ 
 /-! ## One byte per round -/
 
 section
-variable [Kraken.Labels] {env : Env} {x : Nat}
+variable [Host] {env : Env} {x : Nat}
 
 theorem byteC_t (h : (byteC x).eval env = true) (hm : (env.mem0.get? (env.base 0 + BitVec.ofNat 64 0)).isSome) :
     env.mem0.get? (env.base 0 + BitVec.ofNat 64 0) = some (UInt8.ofNat x) :=
@@ -262,7 +262,7 @@ theorem swar_conv {w s t : BitVec 64} (hs : s &&& swarM = 0#64) (ht : t = s ∨ 
     cases (swarK - (s ^^^ w)).getLsbD i <;> cases w.getLsbD i <;> cases s.getLsbD i <;> cases swarM.getLsbD i <;> simp
 
 section
-variable [Kraken.Labels] {env : Env} {x : Nat}
+variable [Host] {env : Env} {x : Nat}
 
 /-- **16 bytes that pass the test**: none is `x`. -/
 theorem vecC_f (h : vecC.eval env = false) (hx : x < 128) (k10 : env.load 1 0 8 = ~~~(splat x))

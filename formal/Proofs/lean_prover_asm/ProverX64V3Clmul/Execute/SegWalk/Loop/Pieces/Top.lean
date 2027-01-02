@@ -120,7 +120,7 @@ theorem hintEntry_addr (hpl : Placed code k) {t : Nat} (ht : t < 16) :
 /-- **The hint loop's body**: from `TopSt`, the hint's handler's entry (`Pieces.top`). -/
 theorem top_piece (hR : E.Ok) (hCI : CallIn E c a) (hpl : Placed code k) {s0 : LS} {i : Nat} {st : MachineState}
     (h : TopSt k c a s0 i st) :
-    Eventually E.tr (fun st ↦ HintSt k c a s0 i st ∨ E.Stp st) st := by
+    Eventually E.tr (HintSt k c a s0 i) st := by
   obtain ⟨hpc, s, l, hi, pass, hl, hup, hks, hrows, hon, acc, hit, w792, w472, w512, hrsi,
     hr10⟩ := h
   have H := hon.held
@@ -311,14 +311,14 @@ theorem top_piece (hR : E.Ok) (hCI : CallIn E c a) (hpl : Placed code k) {s0 : L
         (.lit 4)).eval env).toNat) 4)) = _
     rw [hmul, hld, hsx, add64_eval, ← hintEntry_addr hpl htag16]
     exact hvt
-  refine .done _ (.inl ⟨s, l, h, sid, hi, pass, hl, (Prod.eta _).symm, hup, hks, hrows,
+  refine .done _ ⟨s, l, h, sid, hi, pass, hl, (Prod.eta _).symm, hup, hks, hrows,
     ⟨hon', hiter, ⟨w112, hkeep (by decide) (by decide) w792, hkeep (by decide) (by decide) w472,
       hkeep (by decide) (by decide) w512⟩, ?_, w32, ?_, ?_, ?_, ⟨htag.of_agree fun j hj ↦ hHint j (by omega),
       c.LK.hintAt_frame _ _ _ _ hfields hHint⟩, H.planReads _ hqH,
       c.planWF.1 _ l hl _ (List.getElem_mem hi), fun hsn ↦ ?_, c.planWF.2 _ l hl _ (List.getElem_mem hi),
       (hon'.held.refs pc hpcLt l hl i hi).1, (hon'.held.refs pc hpcLt l hl i hi).2,
       fun k hk ↦ pass.ownPaged k (by rw [← segOwn_congr hown]; exact hk)⟩,
-    acc.step hon hown hstep (hon.rowsOld hoff) hon' rfl, ?_⟩)
+    acc.step hon hown hstep (hon.rowsOld hoff) hon' rfl, ?_⟩
   · rw [hreg hrdi, hHintA]
   · rw [hreg hr14, show (Sym.load 6 0 4).eval env = env.load 6 0 4 from rfl, hSid]
     simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat]

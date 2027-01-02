@@ -368,7 +368,7 @@ where
       · exact (hh.1.regs _ _ hax).trans (tail_len (n % 4) (by omega))
 
 /-- **The workers' array written**, from `malloc`'s return with the block at `w`, for `n ≥ 2` threads. The null test
-is the code's own (`739` calls `raw_vec::handle_error`). -/
+is the code's own: `739`, which calls `raw_vec::handle_error`, needs a null answer. -/
 theorem array_run (hp : NativeRustcX64.Placed code k) (hn2 : 2 ≤ n) (hn : n < 2 ^ 59) {st : MachineState}
     {fr : BitVec 64} (hmap : Mapped st.data.dmem w (24 * n)) (hw : NoWrap w (24 * n))
     (hfm : Mapped st.data.dmem fr 744) (hfw : NoWrap fr 744) (hfa : Apart fr 744 w 8)
@@ -376,7 +376,7 @@ theorem array_run (hp : NativeRustcX64.Placed code k) (hn2 : 2 ≤ n) (hn : n < 
     (h40 : WordAt st.data.dmem (fr + BitVec.ofNat 64 40) 8 n) (hax : reg st.data .rax = w)
     (h15 : reg st.data .r15 = BitVec.ofNat 64 n) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 88) ∧ Filled st.data st'.data w n n) ∨
-      (st'.pc = Host.addrOf (k + 739) ∧ rspOf st'.data = rspOf st.data ∧ Kept st.data.dmem st'.data.dmem)) st := by
+      (st'.pc = Host.addrOf (k + 739) ∧ w = 0)) st := by
   have hwn : w.toNat + 24 * n ≤ 2 ^ 64 := hw
   let env : Env := Env.ofMachine st.data [(fr, 744), (w, 8)]
     (fun i ↦ if i = 1 then reg st.data .r14 else BitVec.ofNat 64 n) 0
@@ -412,7 +412,7 @@ theorem array_run (hp : NativeRustcX64.Placed code k) (hn2 : 2 ≤ n) (hn : n < 
       hole_walk hm' hwf rfl, fun i hi ↦ absurd hi (Nat.not_lt_zero i)⟩
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   rcases hlf with rfl | rfl | rfl
-  · exact .done _ (.inr ⟨hh.2.2, (hh.1.regs _ _ wH_rsp).trans hr.symm, hh.1.kept_ro hwf⟩)
+  · exact .done _ (.inr ⟨hh.2.2, (ptr0_eval env 1).symm.trans (zero_of_test hh.2.1.1)⟩)
   · obtain ⟨h1, h2, h3, h4, h5, hcx, hsi, hax', hdx⟩ := wH_regs1
     have hc := htest.symm.trans hh.2.1.1
     simp only [Bool.not_eq_true', decide_eq_false_iff_not] at hc

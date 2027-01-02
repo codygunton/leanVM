@@ -33,7 +33,7 @@ def seedBytes (pub : BitVec 64) (m : MachineData) : List HeapBlock := [(Statemen
 def buildStack (S : Nat) (m : MachineData) : HeapBlock := (rspOf m - BitVec.ofNat 64 S, S + 2888)
 
 /-- All regions that no dispatch of the build may use. -/
-def buildRegions [Kraken.Labels] (S : Nat) (pub : BitVec 64) (bl : List HeapBlock) (a : BuildArgs) (m : MachineData) : List HeapBlock :=
+def buildRegions [Host] (S : Nat) (pub : BitVec 64) (bl : List HeapBlock) (a : BuildArgs) (m : MachineData) : List HeapBlock :=
   [buildStack S m] ++ buildReads proveBuildLoc m ++ dropBlocks a m ++ layoutBlocks a.layout m.dmem (proveBuildLoc.layout m) ++ (bl ++ gPowBlocks m.dmem) ++ seedBytes pub m
 
 end

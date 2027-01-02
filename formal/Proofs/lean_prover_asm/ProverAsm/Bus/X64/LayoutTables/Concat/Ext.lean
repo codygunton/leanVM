@@ -29,7 +29,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **After a `spec_extend`**: the `Vec` at the frame's offset 8 holds `fs`, its blocks the call's new ones, each
 nonempty form's height word at most `H`; it has room for `N` forms unless `W`. -/

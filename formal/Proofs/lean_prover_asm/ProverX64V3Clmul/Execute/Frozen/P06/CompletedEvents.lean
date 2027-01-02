@@ -197,7 +197,7 @@ def DispatchGap [Host] (rt : Runtime) (libcStack workerStack : Nat) (tls cell : 
 def RoomFor (libcStack Sd : Nat) : Prop := libcStack + 3168 + 160 + 2800 + SegRun.workerFrame ≤ Sd
 
 /-- **The texts that a claim can print are short**: the program's names and lines, and each run of the call's shared reads. -/
-def ShortTexts [Kraken.Labels] (c : SegRun.Top.Ctx) : Prop := WalkMem.ShortKit c.K ∧ SegWalk.NoLong c.K.reads
+def ShortTexts [Host] (c : SegRun.Top.Ctx) : Prop := WalkMem.ShortKit c.K ∧ SegWalk.NoLong c.K.reads
 
 /-- **Each segment's walk has room for its lists.** For a valid input, `eventsFit` gives it (`walkRoom_init`). -/
 def EventsRoom (plan : Plan) : Prop := ∀ (x : WalkState GPow) (p : Prediction Arg) (bs : List Nat) (i : Nat), WalkRoom plan (segInit x p bs i)
@@ -268,8 +268,8 @@ theorem launch_of (hG : Given fns rt libcStack workerStack tls cell off) (h_extr
       Eventually (step1 Host.exe) (fun st ↦ AllocationAbort st ∨ ∃ es bl own σ tb ob, LaunchSeed c s t ((execDriver c.plan).prepare v (reach p n)) p n es bl own σ tb ob st) st :=
     fun h ↦ (Serial.pass_ready J W hz hw hpr ⟨_, _, _, _, h⟩).bind fun st1 h1 ↦ by
       rcases h1 with h1 | ⟨es', bl, own, σ, tb, hR, hP⟩
-      · exact .done _ (.inl h1)
-      · refine (Prep.ready_toLaunch hp L.layout J.counts.own M.alloc M.memcpy (gpowNew_of_contracts hRC hsr hS) hR hP).mono fun st2 h2 ↦ h2.imp_right
+      · exact .done _ (.inl ⟨h1.1, h1.2.1⟩)
+      · refine (Prep.ready_toLaunch hp L.layout J.counts.own M.alloc M.memcpy (gpowNew_of_contracts hRC hsr hS) hR hP).mono fun st2 h2 ↦ h2.imp (fun h ↦ ⟨h.1, h.2.1⟩)
           fun ⟨bl1, own1, σ1, it, bp, ob, hm, pg, hLa, hP1, hr, hF, hK, hbx, h112⟩ ↦ ?_
         exact ⟨es', bl1, own1, σ1, tb, ob, LaunchedAt.seed ⟨_, _, _, _, it, bp, hm, pg, hLa, hP1, hr, hF, hK, hbx, h112⟩ L.layout hcnt⟩
   rcases hstart with ⟨rfl, h2, h3⟩ | ⟨es, bl, σ, tb, hh⟩
@@ -281,7 +281,7 @@ theorem launch_of (hG : Given fns rt libcStack workerStack tls cell off) (h_extr
 
 /-- The claims of the call `c` stop only at a failed allocation. -/
 theorem claims_narrow (hG : Given fns rt libcStack workerStack tls cell off) (h_extraCode : extraCode ⊆ fns.map Prod.snd) {c : SegRun.Top.Ctx} {kw Sd : Nat} (hrt : c.rt = rt)
-    (hps : Placed ExecuteRunClosure0.code kw) (hroom : RoomFor libcStack Sd) (hs : ShortTexts c) (he : EventsRoom c.plan) : Prep.ClaimRuns AllocationAbort c (Sd - SegRun.workerFrame) := by
+    (hps : Placed ExecuteRunClosure0.code kw) (hroom : RoomFor libcStack Sd) (hs : ShortTexts c) (he : EventsRoom c.plan) : Prep.ClaimRuns ProverX64V3Clmul.Runtime.AllocAbort c (Sd - SegRun.workerFrame) := by
   obtain ⟨hRC, hal', hal, hpin, -⟩ := hG
   obtain ⟨⟨⟨hbud, -⟩, -⟩, -⟩ := hRC
   subst hrt
@@ -292,7 +292,7 @@ theorem claims_narrow (hG : Given fns rt libcStack workerStack tls cell off) (h_
 theorem warm_of (hG : Given fns rt libcStack workerStack tls cell off) (h_extraCode : extraCode ⊆ fns.map Prod.snd) :
     WarmGap rt libcStack workerStack tls cell off fun c Sd st ↦ WordAt st.data.dmem (tls + addrOf inTaskDtpoffLabel) 1 0 ∧ RoomFor libcStack Sd ∧ ShortTexts c ∧ EventsRoom c.plan := by
   intro c kw s t yp p n es bl own σ tb st ob s' gs ⟨hrt, htls, _, hp, hps, _, hpl, hEnv, hks, h0, hS, hrun⟩ P l A h1 h2 h3 hF hR hroom ⟨hclear, hroom', hs, he⟩
-  have hcl : Prep.ClaimRuns AllocationAbort c (P.Sd - SegRun.workerFrame) := claims_narrow hG h_extraCode hrt hps hroom' hs he
+  have hcl : Prep.ClaimRuns ProverX64V3Clmul.Runtime.AllocAbort c (P.Sd - SegRun.workerFrame) := claims_narrow hG h_extraCode hrt hps hroom' hs he
   obtain ⟨hRC, -, -, -, -⟩ := hG
   subst hrt htls h2 h3
   obtain ⟨pg, r, L⟩ := lin_of_seed hpl hks h0 A.ctx.topoNw hS
@@ -309,7 +309,7 @@ theorem warm_of (hG : Given fns rt libcStack workerStack tls cell off) (h_extraC
   obtain ⟨_, _, -, -, -, hE⟩ := id hEnv
   exact (Prep.launch_joined_at Prep.allocAbort_ok hcl hp L hcnt AS (fun q hq ↦ .inl (hF q (siteW_warm hq))) (fun h ↦ (not_readsOff hEnv rfl rfl h).elim) (S := P.Sd - SegRun.workerFrame)
     (by omega) (by omega) (hdr _ (by omega) r2) hR.1 hR.2 (fun q hq ↦ A.ctx.stat (.inl (.inl (topo_reads hE _ q hq)))) hbx).mono fun st' h ↦
-      h.elim (fun h ↦ .inl (.inl h)) fun h ↦ .inr (let ⟨bl', own', σ', tb', h, _⟩ := joinedEvents_of h hrun; ⟨bl', own', σ', tb', h⟩)
+      h.elim (fun h ↦ .inl (.inl ⟨h.1, h.2.1⟩)) fun h ↦ .inr (let ⟨bl', own', σ', tb', h, _⟩ := joinedEvents_of h hrun; ⟨bl', own', σ', tb', h⟩)
 
 open ProverAsm.Contract.Prove.EntryImage in
 /-- **The third clause with no pool**, for the calls that have its missing facts. -/
@@ -318,7 +318,7 @@ theorem cold_of (hG : Given fns rt libcStack workerStack tls cell off) (h_extraC
       EventsRoom c.plan := by
   intro c kw s t yp p n es bl own σ tb st ob s' gs ⟨hrt, htls, _, hp, hps, _, hpl, hEnv, hks, h0, hS, hrun⟩ I line Sd C held hR hit hW hroom ⟨hl, hroom', hs, he⟩
   replace C := C.main
-  have hcl : ∀ (σ1 : RtState) (pn : List Region), Prep.ClaimRuns AllocationAbort (c.rebase σ1 pn) (Sd - SegRun.workerFrame) := fun σ1 pn ↦
+  have hcl : ∀ (σ1 : RtState) (pn : List Region), Prep.ClaimRuns ProverX64V3Clmul.Runtime.AllocAbort (c.rebase σ1 pn) (Sd - SegRun.workerFrame) := fun σ1 pn ↦
     claims_narrow (c := c.rebase σ1 pn) hG h_extraCode hrt hps hroom' hs he
   obtain ⟨hRC, -, -, -, hdk⟩ := hG
   have ht : c.σ0.tls 0 = tls := (congrFun hS.1.sofar.threads.1 0).symm.trans htls
@@ -343,7 +343,7 @@ theorem cold_of (hG : Given fns rt libcStack workerStack tls cell off) (h_extraC
   refine (Prep.launch_joined_cold_at Prep.allocAbort_ok hp L hcnt ((DispKit.setupStops_cold fun _ h ↦ h).pool hbud hpool (.of_spec hdk hpool)) (by omega) C held (S := Sd - SegRun.workerFrame) (by omega) r3 (by omega)
     (hdr _ (by omega) r2) hR.1 hR.2 hit hsl.inTask hW hEl (fun P σ' l' d' h ↦ ?_) (topo_reads hE) hbx fun {σ1 pn _} _ _ _ ↦ hcl σ1 pn).mono fun warm h ↦ h.imp_right
       fun ⟨σ1, pn, ⟨h1, h2, h3⟩, h4⟩ ↦ ⟨σ1, pn, ⟨⟨_, _, so⟩, h1, h2, h3⟩, h4.mono fun st' h ↦
-        h.elim (fun h ↦ .inl (.inl h)) fun h ↦ .inr (let ⟨bl', own', σ', tb', h, _⟩ := joinedEvents_of h hrun; ⟨bl', own', σ', tb', h⟩)⟩
+        h.elim (fun h ↦ .inl (.inl ⟨h.1, h.2.1⟩)) fun h ↦ .inr (let ⟨bl', own', σ', tb', h, _⟩ := joinedEvents_of h hrun; ⟨bl', own', σ', tb', h⟩)⟩
   rw [hE]
   exact h.env_ok _
 
@@ -385,7 +385,7 @@ theorem frozen_completedEvents_of
   refine ⟨fun K S k hK hS hk σ plan prog x es stop bl tb b m r ks hw entry hpre ↦ ?_, fun c s t v p n entry a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 ↦ ?_,
     fun c kw s t yp p n es bl own σ tb st ob s' gs a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 ↦ ?_⟩
   · by_cases hin : WalkMem.WalkIn stop x
-    · exact walkClause hRC hal' hal hpin K S k hS hk σ plan prog x es stop bl tb _ hw hin entry hpre
+    · exact (walkClause hRC hal' hal hpin K S k hS hk σ plan prog x es stop bl tb _ hw hin entry hpre).mono fun _ h ↦ h.imp_left fun h ↦ ⟨h.1, h.2.1⟩
     · exact h_walkIn K S k hK hS hk σ plan prog x es stop bl tb b m r ks hw entry hpre hin
   · have key {X : SegRun.Top.Ctx → WalkState GPow → MachineState → Prop} (h : LaunchGap rt libcStack tls X) (hX : X c s entry) :=
       h c s t v p n entry a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 hX

@@ -29,36 +29,6 @@ open ProverAsm.Bus.X64.LayoutOf.DyingNext (load_usize)
 
 @[expose] public section
 
-/-! ## The model's group -/
-
-/-- **`filled`, as the model builds it**: the first block, then per window of two the pair's delta or its second
-block, whichever has fewer terms. -/
-def filledOf : List LeafBlock → List LeafBlock
-  | [] => []
-  | b :: bs => b :: ((b :: bs).zip bs).map fun p =>
-      let d := p.1.delta p.2
-      if d.terms.size < p.2.terms.size then d else p.2
-
-/-- **The model's group** is `filledOf` of the shape's blocks sorted by offset. -/
-theorem group_eq (blocks : List LeafBlock) (shape : Nat × Nat) :
-    Model.Bus.Leaves.group blocks shape = filledOf ((blocks.filter fun b ↦ (b.kappa, b.rows) = shape).mergeSort
-      fun a b ↦ decide (a.offset ≤ b.offset)) := by
-  unfold Model.Bus.Leaves.group
-  generalize List.mergeSort _ _ = l
-  cases l <;> rfl
-
-theorem filledOf_length (bs : List LeafBlock) : (filledOf bs).length = bs.length := by
-  cases bs with
-  | nil => rfl
-  | cons b bs => simp [filledOf]
-
-/-- `filled`'s first block is the group's first. -/
-theorem filledOf_take_one {bs : List LeafBlock} (h : 0 < bs.length) :
-    (filledOf bs).take 1 = [bs.getD 0 default] := by
-  cases bs with
-  | nil => exact absurd h (Nat.lt_irrefl 0)
-  | cons b bs => rfl
-
 /-! ## The facts -/
 
 /-- **`filled` done** (1958): the group's `Vec` (`GS'`) of capacity `cap` at `96(%rsp)` (1012), its buffer to free;
@@ -181,7 +151,7 @@ def clone1936W : List Write :=
 
 
 /-- The onto byte copied: `trunc (zext b)` of a loaded byte. -/
-theorem onto_copy [Kraken.Labels] {env : Env} {r : Nat} {b : BitVec 64} {n : Nat} (hb : env.regions[r]? = some (b, n))
+theorem onto_copy [Host] {env : Env} {r : Nat} {b : BitVec 64} {n : Nat} (hb : env.regions[r]? = some (b, n))
     {o : Bool} (h : BytesAt env.mem0 (off b 80) [if o then 1 else 0]) :
     (List.range 1).map (Sym.byteOf ((Sym.un .trunc .W8 (.un (.zext .W8) .W32 (.load r 80 1))).eval env)) =
       [if o then 1 else 0] := by
@@ -190,7 +160,7 @@ theorem onto_copy [Kraken.Labels] {env : Env} {r : Nat} {b : BitVec 64} {n : Nat
   cases o <;> decide
 
 section
-variable [Kraken.Labels] {env : Env} {Sy : SState} {dm : MachineData}
+variable [Host] {env : Env} {Sy : SState} {dm : MachineData}
 
 /-- **The clone at region 8**, from `clone1936W`: `group[0]`'s fields, its terms at `tp` (`TermsCopy`, kept). -/
 theorem clone_at (hm : Match env Sy dm) (hws : Sy.mem = clone1936W) {b8 : BitVec 64}
@@ -639,7 +609,7 @@ theorem e2007_2008 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
   refine (alloc_stepB h hSr hA (List.append_nil _).symm rfl hok hl hstop rfl rfl hrs hpsB hborn hbd
     (Pc := fun σ m => RtPre rt Sr σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat ∧ ProverAsm.Runtime.CallRule m)
     (Qc := fun σ m m' => (∃ σ', Allocated rt Sr σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
-      (fun p ↦ p.toNat % (reg m .rsi).toNat = 0)) ∧ m'.df = false)
+      (fun p ↦ p.toNat % (reg m .rsi).toNat = 0) Host.refuses) ∧ m'.df = false)
     (fun σ => hral σ) (fun _ h1 h2 => ⟨h1, by rw [hrdi]; exact hpos, ⟨3, by rw [hrsi]⟩, h2⟩) (n := (g 32).toNat) hpos
     (al := fun p ↦ p.toNat % 8 = 0)
     (fun _ _ hq => by rw [hrdi, hrsi] at hq; exact hq) ?_).mono fun _ h => ⟨_, h⟩

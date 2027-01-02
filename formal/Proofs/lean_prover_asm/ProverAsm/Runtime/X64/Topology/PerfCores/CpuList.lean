@@ -48,7 +48,7 @@ abbrev listK (ks : List Nat) : List Nat := ks ++ [56, 64, 104, 328, 336, 344, 35
 
 /-- **The state in the CPU list**: the `Vec`'s capacity `cap`, its address `q` and a length that fits; the live blocks
 `Lx` besides its block; the text of `n` bytes at `A`, in one of them. -/
-structure Lst [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
+structure Lst [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk) (m0 : MachineData)
     (ws : List (Nat × BitVec 64)) (Lx : List Blk) (A : BitVec 64) (n : Nat) (cap q : BitVec 64)
     (xs : List (Nat × BitVec 64)) (m : MachineData) : Prop where
   cr : ∃ σ, Cr rt S σ0 tb R m0 8 σ (wordsBlk q cap.toNat ++ Lx) (xs ++ ((72, cap) :: (80, q) :: ws)) m
@@ -100,7 +100,7 @@ sym_walk w2691 := run code jumpTargets [] 2691 frameS
 public section
 
 /-- **A byte test** on a byte of memory. -/
-theorem byte_zero [Kraken.Labels] {env : Env} {r o : Nat} {x : UInt8}
+theorem byte_zero [Host] {env : Env} {r o : Nat} {x : UInt8}
     (hx : env.mem0.get? (env.base r + BitVec.ofNat 64 o) = some x) :
     (SBool.cmp .eq .W8 (.load r o 1) (.lit 0)).eval env = true ↔ x = 0 := by
   have h3 : byteOf (env.load r o 1) 0 = x := by
@@ -141,7 +141,7 @@ theorem e2691_run [Host] {rt : Runtime} {S k : Nat} {σ0 σ : RtState} {tb : Bit
       exact hw)), trivial⟩
 
 section
-variable [Kraken.Labels] {env : Env} {a b : Sym}
+variable [Host] {env : Env} {a b : Sym}
 
 theorem gt64 (h : (SBool.and (.not (.cmp .ult .W64 a b)) (.not (.cmp .eq .W64 a b))).eval env = true) :
     (b.eval env).toNat < (a.eval env).toNat := by

@@ -37,7 +37,7 @@ open ProverX64V3Clmul.Runtime (PubPre PubBytes)
 /-! ## The head's facts before the setup -/
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The dispatch's shared bytes before the setup**: the dispatcher's scratch lines `line`, the
 statics, `IN_TASK`, `WORKER_ID`. -/
@@ -83,7 +83,7 @@ structure HeadInvU (K : DispSite) (c : DispCtx) (σ : RtState) (line : BitVec 64
 end
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **What the path through `POOL`'s setup asks at a head `d` beyond `HeadInvU`**:
 - `pre`: at each call that the site makes from `d`, having written only its stack and `IN_TASK`, the setup's precondition;
@@ -119,7 +119,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {K : DispSite} {c : DispCtx} {σ : RtState} {line : BitVec 64 × Nat}
+variable [Host] {K : DispSite} {c : DispCtx} {σ : RtState} {line : BitVec 64 × Nat}
   {d0 m : MachineData}
 
 /-- `IN_TASK` is a shared byte. -/

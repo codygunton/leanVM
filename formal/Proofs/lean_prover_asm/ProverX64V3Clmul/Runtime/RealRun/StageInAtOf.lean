@@ -32,7 +32,7 @@ theorem bytes0_of {a : BitVec 64} {n : Nat} (h : bytesB s a (List.replicate n 0)
   rwa [List.getElem_replicate] at this
 
 /-- **`StageIn`** from `stageParts`. -/
-theorem stageIn_of [Kraken.Labels] (h : (stageParts s).all (·.2 ()) = true) : StageIn s.data (s.reg .rsp) (s.reg .r15) (skipBlk s) (skipWb s) (skipSb s) (skipBlock s) := by
+theorem stageIn_of [Host] (h : (stageParts s).all (·.2 ()) = true) : StageIn s.data (s.reg .rsp) (s.reg .r15) (skipBlk s) (skipWb s) (skipSb s) (skipBlock s) := by
   simp only [stageParts, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at h
   obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, b1, b2, b3, b4, b5, ⟨⟨b6, b7⟩, b8⟩, c1, c2, c3, c4, c5, c6, c7⟩ := h
   have hf := fits_of_mapped a2

@@ -49,7 +49,7 @@ theorem mleEvalTables_sub {t : Label × List UInt8} (h : t ∈ mleEvalTables) : 
   rcases h with rfl | rfl | rfl | rfl | rfl <;> simp [oodTables]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The regions `mle_eval` only reads: the table, the point and the constants (`mleEvalTables`), those of no
 byte dropped. -/
@@ -92,7 +92,7 @@ theorem mem_mleEvalRo_of {m : MachineData} {a b : Nat} {r : BitVec 64 × Nat}
   List.mem_filter.mpr ⟨by simpa only [List.cons_append, List.nil_append, List.mem_cons] using h,
     decide_eq_true hpos⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem apart_swap {a b : BitVec 64} {n k : Nat} (h : Apart a n b k) : Apart b k a n := by
   unfold Apart at h ⊢
   omega

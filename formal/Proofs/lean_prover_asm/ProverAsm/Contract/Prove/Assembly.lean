@@ -53,7 +53,7 @@ open LeanVM.Prover LeanVM.Protocol LeanVM.Parameters
 
 section
 variable {cold : Option Nat}
-variable [Kraken.Labels] {rt : Runtime} {S T : Nat} {σ σ' : RtState} {pool wp cell tb : BitVec 64} {sc : Scratches}
+variable [Host] {rt : Runtime} {S T : Nat} {σ σ' : RtState} {pool wp cell tb : BitVec 64} {sc : Scratches}
   {m m' : MachineData}
 
 /-- **What a warm call has at directive 118**, where `layout::build` starts, for Prove's entry `m`: the pool and

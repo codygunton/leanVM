@@ -257,7 +257,7 @@ theorem affCmp_sound (hc : c + 2 ^ 32 ≤ 2 ^ 64) {op : CmpOp} {w : Width} {z : 
     · cases h
   · cases h
 
-variable [Kraken.Labels] {E : Env} {A : Nat → Option Aff} {nz : List Nat}
+variable [Host] {E : Env} {A : Nat → Option Aff} {nz : List Nat}
 
 theorem nzAnd_sound (hnz : ∀ j ∈ nz, E.vars j ≠ 0) {y z : Sym} (h : nzAnd nz y z = true) :
     (y.eval E == z.eval E) = false := by
@@ -365,7 +365,7 @@ end
 /-! ## A walk's leaves read for a lane count -/
 
 section
-variable [Kraken.Labels] {E : Env} {c : Nat}
+variable [Host] {E : Env} {c : Nat}
 
 /-- **The readings `A` are the ghosts' values** for lane `c`. -/
 def Reads (A : Nat → Option Aff) (c : Nat) (g : Nat → BitVec 64) : Prop :=
@@ -379,7 +379,7 @@ theorem unreached {A : Nat → Nat → Option Aff} {nz : List Nat} {R : List Nat
     ¬CondsOk E cs :=
   not_condsOk (A := A r) (fun j x h => hv j x h) hnz hc (List.all_eq_true.mp hd r hr)
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- **A count below `b`**: either in the list `R` or in its complement in `0 … b - 1`. -/
 theorem mem_or_not {r b : Nat} (hr : r < b) (R : List Nat) :
     r ∈ R ∨ r ∈ (List.range b).filter (fun x => !R.contains x) := by

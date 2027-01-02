@@ -31,7 +31,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **The two tables are folded** (directive 5879): the new ones' buffers are `p` and `q`, their headers at `736` and `976`. -/
-structure AtNew [Kraken.Labels] (c : Call) (F : Fix) (z : BitVec 64 × Nat) (Fs : Nat → FormBufs) (Cs : ClaimBufs) (pv : VecHdr) (s : BusState) (sp : Sponge) (bytes : List UInt8) (σ' : RtState) (lines : Nat → BitVec 64 × Nat)
+structure AtNew [Host] (c : Call) (F : Fix) (z : BitVec 64 × Nat) (Fs : Nat → FormBufs) (Cs : ClaimBufs) (pv : VecHdr) (s : BusState) (sp : Sponge) (bytes : List UInt8) (σ' : RtState) (lines : Nat → BitVec 64 × Nat)
     (r : Nat) (wb sb p q : BitVec 64) (ws ss : Array E) (n : Nat) (y : E) (m : MachineData) : Prop where
   ctx : Ctx c F z Fs Cs pv s sp bytes σ' lines [(wb, 24 * ws.size), (sb, 24 * ss.size), (p, 24 * n), (q, 24 * n)] m
   r15 : reg m .r15 = wb
@@ -45,7 +45,7 @@ structure AtNew [Kraken.Labels] (c : Call) (F : Fix) (z : BitVec 64 × Nat) (Fs 
   slots : EsAt m.dmem q (foldHalves y ss).toList
 
 /-- **The old tables are freed** (directive 5896). -/
-structure AtNext [Kraken.Labels] (c : Call) (F : Fix) (z : BitVec 64 × Nat) (Fs : Nat → FormBufs) (Cs : ClaimBufs) (pv : VecHdr) (s : BusState) (sp : Sponge) (bytes : List UInt8) (σ' : RtState) (lines : Nat → BitVec 64 × Nat)
+structure AtNext [Host] (c : Call) (F : Fix) (z : BitVec 64 × Nat) (Fs : Nat → FormBufs) (Cs : ClaimBufs) (pv : VecHdr) (s : BusState) (sp : Sponge) (bytes : List UInt8) (σ' : RtState) (lines : Nat → BitVec 64 × Nat)
     (r : Nat) (p q : BitVec 64) (ws ss : Array E) (n : Nat) (m : MachineData) : Prop where
   ctx : Ctx c F z Fs Cs pv s sp bytes σ' lines [(p, 24 * n), (q, 24 * n)] m
   r13 : reg m .r13 = p

@@ -81,7 +81,7 @@ strings'. Then the fault at the frame's `o` (past the return slot, inside the fr
 `ConstArea` for the call with `S` bytes (the frame lies in the callee's stack, none of the
 runtime's), and the program's sites' bytes (`SitesOff`) and the strings (`ErrConstsAt`) the caller
 gave stay. -/
-public theorem errNew_frame [Kraken.Labels] {S F o : Nat} {σ : RtState} {m m' : MachineData}
+public theorem errNew_frame [Host] {S F o : Nat} {σ : RtState} {m m' : MachineData}
     {X : BitVec 64 → Prop} (hT : S + F ≤ (rspOf m).toNat) (htop : (rspOf m).toNat + 8 ≤ 2 ^ 64)
     (hown : ∀ p, scratchRet m (S + F) p → ¬ σ.own p) (ho : 8 ≤ o) (hoF : o + faultBytes ≤ F)
     (hr : rspOf m' = rspOf m - BitVec.ofNat 64 F)
@@ -148,7 +148,7 @@ public theorem errNew_frame [Kraken.Labels] {S F o : Nat} {σ : RtState} {m m' :
 /-- **`ExecError::new`'s read-only arguments from a callee's 80-byte frame** (`{closure#20}`'s,
 `Mem::conflict`'s): `errNew_frame` with the fault at the frame's `8`, nothing written outside the
 frame. -/
-public theorem errNew_frame80 [Kraken.Labels] {S : Nat} {σ : RtState} {m m' : MachineData}
+public theorem errNew_frame80 [Host] {S : Nat} {σ : RtState} {m m' : MachineData}
     (hT : S + 80 ≤ (rspOf m).toNat) (htop : (rspOf m).toNat + 8 ≤ 2 ^ 64)
     (hown : ∀ p, scratchRet m (S + 80) p → ¬ σ.own p)
     (hr : rspOf m' = rspOf m - BitVec.ofNat 64 80)

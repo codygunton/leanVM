@@ -45,7 +45,7 @@ def Never (_ : MachineState) : Prop := False
 
 /-- **`format_inner`'s stop**, for a template of `M` bytes and a text of `n`: an allocation failure's entry; with both
 at most `2 ^ 60`, a failed allocation and not a capacity overflow. -/
-def FStop [Kraken.Labels] (M n : Nat) (st : MachineState) : Prop :=
+def FStop [Host] (M n : Nat) (st : MachineState) : Prop :=
   AtAllocFailure st ∧ (M ≤ 2 ^ 60 ∧ n ≤ 2 ^ 60 → AllocStop st)
 
 /-- **`format_inner`'s contract** under `tr`, with the stop `FStop`. -/
@@ -66,7 +66,7 @@ abbrev NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ ↦ False
 
 /-- The runtime at `σ` in `d`: its state, the threads as at the entry, and its memory what it owned at the entry, what
 was not data memory then, or in `Y`. -/
-def RtIn [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (Y : BitVec 64 → Prop) (σ : RtState)
+def RtIn [Host] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (Y : BitVec 64 → Prop) (σ : RtState)
     (d : DataMem) : Prop :=
   (RtAt rt σ d ∧ SameThreads σ0 σ) ∧ ∀ p, σ.own p → σ0.own p ∨ Unm m0 p ∨ Y p
 
@@ -223,7 +223,7 @@ theorem rtIn_leaf (hpre : RtPre rt S σ0 m0) (hF : F ≤ S) (hYX : ∀ p, Y p �
 
 omit [Host] in
 /-- What the runtime may own along the function is not on the stack. -/
-theorem own_off [Kraken.Labels] (hpre : RtPre rt S σ0 m0) (hY : ∀ p, Y p → ¬scratchRet m0 S p) {p : BitVec 64}
+theorem own_off [Host] (hpre : RtPre rt S σ0 m0) (hY : ∀ p, Y p → ¬scratchRet m0 S p) {p : BitVec 64}
     (h : σ0.own p ∨ Unm m0 p ∨ Y p) : ¬scratchRet m0 S p := fun hs ↦ by
   obtain ⟨hm, ho⟩ := rtPre_stack_ok hpre hs
   rcases h with h | h | h
@@ -235,7 +235,7 @@ theorem own_off [Kraken.Labels] (hpre : RtPre rt S σ0 m0) (hY : ∀ p, Y p → 
 
 omit [Host] in
 /-- **A callee's runtime precondition**, entered `F` bytes below the entry's RSP. -/
-theorem rtPre_callee [Kraken.Labels] (hpre : RtPre rt S σ0 m0) (hSf : Sf + F ≤ S)
+theorem rtPre_callee [Host] (hpre : RtPre rt S σ0 m0) (hSf : Sf + F ≤ S)
     (hY : ∀ p, Y p → ¬scratchRet m0 S p) {d1 : MachineData} (hd : rspOf d1 = rspOf m0 - BitVec.ofNat 64 F)
     (hk : KeptRel (rtRel (Rl σ0 Y)) m0.dmem d1.dmem) (h : RtIn rt σ0 m0 Y σ d1.dmem) : RtPre rt Sf σ d1 :=
   ⟨callee_stackOk_of hpre.1.1 hpre.1.2.1 hSf hd fun _ hs ↦
@@ -361,7 +361,7 @@ theorem entry1 (hpre : RtPre rt S σ0 m0) (hF : F ≤ S) (hX : ∀ p, X p → ¬
 
 omit [Host] in
 /-- **A GOT slot** is the function's to read. -/
-theorem own_got [Kraken.Labels] (hpre : RtPre rt S σ0 m0) (hF : F ≤ S)
+theorem own_got [Host] (hpre : RtPre rt S σ0 m0) (hF : F ≤ S)
     (hX : ∀ p, X p → ∀ l ∈ runtimeSyms, ∀ i < 8, p ≠ gotAddr l + BitVec.ofNat 64 i) {l : Label}
     (hl : l ∈ runtimeSyms) : Own σ0 S F X m0 (gotAddr l, 8) := by
   obtain ⟨hw, hnw, ho⟩ := hpre.2.2.2.2.1.1 l hl
@@ -379,7 +379,7 @@ theorem own_got [Kraken.Labels] (hpre : RtPre rt S σ0 m0) (hF : F ≤ S)
 
 omit [Host] in
 /-- A region off the GOT slots is apart from each. -/
-theorem got_apart [Kraken.Labels] {q : BitVec 64} {n : Nat} (hn : 0 < n) (h : GotApart q n) {l : Label}
+theorem got_apart [Host] {q : BitVec 64} {n : Nat} (hn : 0 < n) (h : GotApart q n) {l : Label}
     (hl : l ∈ runtimeSyms) : Apart q n (gotAddr l) 8 :=
   ProverAsm.Bus.X64.LayoutTables.apart_of_pt hn (by decide) fun i hi j hj he ↦
     h l hl j hj (he ▸ inRange_add hi)

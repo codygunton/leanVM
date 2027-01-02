@@ -6,6 +6,8 @@ public import ProverX64V3Clmul.Shim.StartK.RandomStateFalse
 import ProverAsm.Contract.Prove.KeysPreChanged
 import ProverAsm.Runtime.LibcWitness.Steps
 import ProverAsm.Heavy
+public meta import ProverAsm.Witness.CallLabels
+public meta import ProverAsm.Witness.EntryProve
 
 /-!
 # `RandomStateSpec` is false on a closed host (x86-64)
@@ -128,17 +130,17 @@ private theorem win_off0 {l l' : Label} (hl : l ∈ callLabels) (hl' : l' ∈ ca
   win_off hl hl' hne (o := 0) (n := n) (by omega) hk (by rw [show addrOf l + BitVec.ofNat 64 0 = addrOf l from BitVec.add_zero _]; exact h)
 
 private theorem labels_in : ∀ l ∈ [ProverAsm.Statement.Build.X64.gPowTablesLabel, keysTlsIndexLabel, hrkDeviceVtable, hrkOsTable, ".LJTI1119_0", ".LJTI1119_1", hrkAvail, hrkInsecure],
-    l ∈ callLabels ∧ l ≠ maskL ∧ l ≠ hrkDevice := by decide +kernel
+    l ∈ callLabels ∧ l ≠ maskL ∧ l ≠ hrkDevice := by heavy_decide
 
-private theorem two_in : maskL ∈ callLabels ∧ hrkDevice ∈ callLabels ∧ maskL ≠ hrkDevice := by decide +kernel
+private theorem two_in : maskL ∈ callLabels ∧ hrkDevice ∈ callLabels ∧ maskL ≠ hrkDevice := by heavy_decide
 
-private theorem got_in : ∀ l ∈ hrkLibcSyms ++ ["getrandom", "open64"], l ∈ slotLabels := by decide +kernel
+private theorem got_in : ∀ l ∈ hrkLibcSyms ++ ["getrandom", "open64"], l ∈ slotLabels := by heavy_decide
 
-private theorem objs_in : (hrkDevice, 8) ∈ proveImageAll.statics ∧ (maskL, 16) ∈ setupImage.reads ∧ (keysDtpoffLabel, 24) ∈ proveImageAll.locals := by decide +kernel
+private theorem objs_in : (hrkDevice, 8) ∈ proveImageAll.statics ∧ (maskL, 16) ∈ setupImage.reads ∧ (keysDtpoffLabel, 24) ∈ proveImageAll.locals := by heavy_decide
 
-private theorem keys_ne : ((scratchDtpoffLabel, scratchCellBytes) : Label × Nat) ≠ (keysDtpoffLabel, 24) := by decide +kernel
+private theorem keys_ne : ((scratchDtpoffLabel, scratchCellBytes) : Label × Nat) ≠ (keysDtpoffLabel, 24) := by heavy_decide
 
-private theorem compiled_in : ProverX64V3Clmul.Shim.ProgramNew.compiledDropJt ∈ proveImageAll.jumps := by decide +kernel
+private theorem compiled_in : ProverX64V3Clmul.Shim.ProgramNew.compiledDropJt ∈ proveImageAll.jumps := by heavy_decide
 
 /-- The call of `Witness/FirstEntry.lean` on this host. -/
 abbrev b3 (k B : Nat) : ProverX64V3Clmul.Shim.Ctx := bF k B slotOf (startOf cellsAt)
@@ -352,9 +354,9 @@ theorem randomStateSpec_false {B S : Nat} (h : 848 ≤ S) (h' : S ≤ 130160) : 
   obtain ⟨_, hq⟩ := panic3
   obtain ⟨t1, t2⟩ := tls3 B 0
   obtain ⟨h1, h2, h3, h4, h5⟩ := state_pre (B := B) h'
-  refine ProverX64V3Clmul.Shim.StartK.not_randomStateSpec hp hl hn hd ho t1 t2 (by omega) h h1 h2 h3 h4 h5 ?_ ?_ <;> rw [state_ret]
-  · exact fun st hs ↦ unwrap_never hu hq (fun i _ ↦ out_ne _) (out_ne _) hs
-  · refine fun st hs ↦ never (J := fun s ↦ s.pc = Int64.ofBitVec (BitVec.allOnes 64)) (fun s hs P hP ↦ ⟨s, hs, out_stays (by rw [hs]; exact out_none) hP⟩) (fun s hs e ↦ ?_) hs
+  refine ProverX64V3Clmul.Shim.StartK.not_randomStateSpec (fun _ h ↦ False.elim h) hp hl hn hd ho t1 t2 (by omega) h h1 h2 h3 h4 h5 rfl ?_ ?_ <;> rw [state_ret]
+  · exact fun st hb hs ↦ unwrap_never hu hq (fun i _ ↦ out_ne _) (out_ne _) (fun h ↦ False.elim h) hb hs
+  · refine fun st hb hs ↦ never (J := fun s ↦ s.pc = Int64.ofBitVec (BitVec.allOnes 64)) (fun s hs P hP ↦ ⟨s, hs, out_stays (by rw [hs]; exact out_none) (hP.resolve_left fun h ↦ False.elim h.1).2⟩) (fun s hs e ↦ ?_) hb hs
     exact out_ne _ ((hs.symm.trans e).trans (hu.label (j := 0) (l := unwrapFailedLabel) (by decide +kernel)))
 
 /-- **At the stack of `start`'s call** in the first call of `Witness/FirstEntry.lean`. -/

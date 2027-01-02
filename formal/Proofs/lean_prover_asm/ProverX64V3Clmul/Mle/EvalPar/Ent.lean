@@ -28,7 +28,7 @@ open ProverX64V3Clmul.Mle.EqTabSer (toNat_add toNat_sub_of eq_add_of_inRange)
 @[expose] public section
 
 /-- **What the run reads of its entry.** -/
-structure Ent [Kraken.Labels] (rt : Runtime) (S Sc : Nat) (σ : RtState) (X : Disp)
+structure Ent [Host] (rt : Runtime) (S Sc : Nat) (σ : RtState) (X : Disp)
     (lines : Nat → BitVec 64 × Nat) (m0 : MachineData) (table : List K) (point : List E) : Prop where
   base : Base rt S Sc σ X lines m0
   hSc : 160 ≤ Sc
@@ -69,7 +69,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S Sc : Nat} {σ : RtState} {T : Nat}
+variable [Host] {rt : Runtime} {S Sc : Nat} {σ : RtState} {T : Nat}
   {pool wp cell : BitVec 64} {sc : Scratches} {table : List K} {point : List E} {m : MachineData}
 
 /-- A region after the result's in `rs ++ ro` is apart from it. -/
@@ -148,7 +148,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
+variable [Host] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
   {lines : Nat → BitVec 64 × Nat} {m0 : MachineData} {σc : RtState}
   {linesc : Nat → BitVec 64 × Nat} {m : MachineData}
 

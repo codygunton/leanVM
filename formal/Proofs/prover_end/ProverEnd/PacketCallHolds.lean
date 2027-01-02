@@ -25,7 +25,7 @@ open ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Commit.X64.Keep (CommitCode)
 open ProverAsm.Witness ProverAsm.Witness.ColdLib ProverAsm.Witness.ColdCall ProverAsm.Witness.EntryProve
 open ProverAsm.Witness.EntryLoaded (argR wInput)
-open ProverX64V3Clmul.DispKit (exists_trace)
+open ProverX64V3Clmul.DispKit (trace_exists)
 open ProverX64V3Clmul.Execute.ExecOnce ProverX64V3Clmul.Shim.ExecuteJoin
 open ProverAsm.Statement.Closed (inv_step inv_start)
 open Deployment.C5.Target (PacketCall)
@@ -39,7 +39,8 @@ private theorem runs_of {b b0 : ProverX64V3Clmul.Shim.Ctx} {R R0 M M0 : BitVec 6
     (h : EntryPremises b0 wInput R0 M0 tbP (PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel) Sw S Sc ke kp k ks kw none T eno V) (hrt : b0.rt = b.rt) (hS : b0.S = b.S) (hk : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k)
     (hI : LegalCall b wInput R tbP (tbP + addrOf workerIdDtpoffLabel) (PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel) M t) (hO : ExecOnlyAt b.σ₀ tbP (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     (hM : ∀ q, M q → ¬ ProverAsm.Statement.Commit.X64.InRegions execOnly.readOnly q) (hret : retOf b.m0 = noCode)
-    (hrandom : ∀ r, ProverX64V3Clmul.DispKit.Trace r → ∃ e, @ProverAsm.Runtime.Hrk.HrkCallsWith (Frozen.P08.exitHost [noCode]) b.rt (ProverX64V3Clmul.DispKit.CallOff (· ∈ [noCode]) r) (fun _ _ _ _ ↦ True) b.rt.budget e ProverAsm.Statement.Closed.anyAnswer) :
+    (hbase : b.m0.fsBase = Host.tp)
+    (hrandom : ∀ r, ProverX64V3Clmul.DispKit.Trace r → (r 0).data.fsBase = Host.tp → ∃ e, @ProverAsm.Runtime.Hrk.HrkCallsWith (Frozen.P08.exitHost [noCode]) b.rt (ProverX64V3Clmul.DispKit.CallOff (· ∈ [noCode]) r) (fun _ _ _ _ ↦ True) b.rt.budget e ProverAsm.Statement.Closed.anyAnswer) :
     ∃ c : PacketCall, c.Legal ∧ c.b = b ∧ ∃ e r, c.Runs e r := by
   obtain ⟨W, ex, he, hW⟩ := witness_w
   obtain ⟨Rp, hRp⟩ := replay_of_execute _ ex he
@@ -55,8 +56,8 @@ private theorem runs_of {b b0 : ProverX64V3Clmul.Shim.Ctx} {R R0 M M0 : BitVec 6
   obtain ⟨kv, hkv⟩ := hC.sampleVec
   obtain ⟨kh, hkh⟩ := hC.finishGrowBytes
   obtain ⟨kc, hkc⟩ := (ProverAsm.Commit.X64.Absorb.AbsorbCode.of_placed (hc.commit.mono (List.subset_append_left _ _))).onceClosure
-  obtain ⟨r, hT, hT0⟩ := exists_trace ⟨b.m0, Host.addrOf b.k⟩
-  obtain ⟨e, hrnd⟩ := hrandom r hT
+  obtain ⟨r, hT, hT0⟩ := trace_exists (fun _ h ↦ False.elim h) ⟨b.m0, Host.addrOf b.k⟩
+  obtain ⟨e, hrnd⟩ := hrandom r hT (by rw [hT0]; exact hbase)
   refine ⟨{ b, x := wInput, ex, Rp, W, R := _, tb := _, off := _, M, t, Sw, S, Sc, cd := ke, ka, kR, ko := k, kr := ks, ke := kw, kn, ks := kt, kf, kg, kc, kv, kh, kl }, {
     listed := h.list
     more := h.more
@@ -89,6 +90,8 @@ private theorem runs_of {b b0 : ProverX64V3Clmul.Shim.Ctx} {R R0 M M0 : BitVec 6
     witness := hW
     mask := pathMask_of_legal hI }, rfl, e, r, {
     trace := hT
+    base := hbase
+    back := fun h ↦ False.elim h
     start := hT0
     outside := fun _ _ _ _ _ _ ↦ hret ▸ noCode_ne _
     library := by
@@ -125,12 +128,11 @@ theorem packetCall_runs : ∃ c : PacketCall, c.Legal ∧ PoolUninit c.b.m0.dmem
     out := fun q hq ↦ ⟨(w6.apart.2.1 q hq).1, (w6.apart.2.1 q hq).2, (w6.own q (.inr (.inl hq))).1⟩
     buf := fun q hq ↦ ⟨w6.apart.2.2 q hq, (w6.own q (.inr (.inr (.inl hq)))).1⟩
     outWrap := w6.wrap
-    empty := fun _ o _ ↦ .inr (show (0#64).toNat + 0 ≤ o.1.toNat from Nat.zero_le _)
     got := fun q hq ↦ got (hq.elim .inl fun hq ↦ hq.elim (fun hq ↦ .inr (.inl hq)) fun hq ↦ .inr (.inr (.inl hq)))
     live := fun _ h ↦ nomatch h }
   obtain ⟨t'', hI, hO, hM⟩ := hk.laterCalls h.legal h.objects hr.2.1 hr.2.2 b' wInput argR rfl ⟨⟨⟨rfl, rfl⟩, hr.2.1, fun _ _ ↦ rfl, fun q hq ↦ w5.quiet.own q (hK q (hq.imp_right .inl)), fun _ h _ ↦ h, fun _ h ↦ .inl h⟩, hk.hole, hr⟩ h.prove C
     fun q hq ↦ ⟨fun hx ↦ (w6.own q hq).2 (hK q (.inl hx)), fun hx ↦ (w6.own q hq).2 (hK q (.inr (.inl hx)))⟩
-  obtain ⟨c, h1, e, h2⟩ := runs_of h rfl rfl h.prove hI hO hM (b := b') hret fun r hr ↦ (w7 r hr).imp fun _ h ↦ h.2
+  obtain ⟨c, h1, e, h2⟩ := runs_of h rfl rfl h.prove hI hO hM (b := b') hret w6.thread fun r hr hr0 ↦ (w7 r hr hr0).imp fun _ h ↦ h.2
   exact ⟨c, h1, e ▸ w8, h2⟩
 
 /-- **There is a legal later call of C5.08 with an execution of it**: the process has a pool of two threads. -/
@@ -154,7 +156,7 @@ theorem packetCall_runs_warm : ∃ c : PacketCall, c.Legal ∧ ¬ PoolUninit c.b
     unfold ImageWindows.idxAddr at e
     rw [e, h3] at hw
     bv_omega)
-  obtain ⟨c, h1, e, h2⟩ := runs_of (b := retB (warmB k0)) h rfl rfl h.prove hI2 hO2 hM2 hret fun r hr ↦ (w7 r hr).imp fun _ h ↦ h.2
+  obtain ⟨c, h1, e, h2⟩ := runs_of (b := retB (warmB k0)) h rfl rfl h.prove hI2 hO2 hM2 hret rfl fun r hr hr0 ↦ (w7 r hr hr0).imp fun _ h ↦ h.2
   refine ⟨c, h1, e ▸ fun hu ↦ hU (hu.of_agree fun i hi ↦ ?_), e ▸ ProverX64V3Clmul.Runtime.TopologyAt.of_agree hTop fun i hi ↦ far topologyLabel (by decide +kernel) i (Nat.lt_of_lt_of_le hi (by decide)), h2⟩
   have hf := far poolLabel (by decide +kernel) (8 + i) (by omega)
   rw [← ProverAsm.Runtime.add_ofNat_add] at hf

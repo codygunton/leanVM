@@ -79,7 +79,7 @@ abbrev Ok [Kraken.Labels] (f : Fr) : Prop := RtPre f.rt (f.S + f.F) f.σ f.m0
 /-- The runtime at `σ'` in `d`: its state, its memory heapish, its live blocks the function's
 `blocks` and the caller's, each of `blocks` handed out from the entry; the hole left alone since
 the entry (`HoleKept`: the function's writes are to data memory, its runtime calls' posts keep it). -/
-structure RtNow [Kraken.Labels] (f : Fr) (σ' : RtState) (blocks : List (BitVec 64 × Nat))
+structure RtNow [Host] (f : Fr) (σ' : RtState) (blocks : List (BitVec 64 × Nat))
     (d : MachineData) : Prop where
   at' : RtAt f.rt σ' d.dmem
   own : ∀ p, σ'.own p → f.Heapish p
@@ -173,7 +173,7 @@ theorem clean_of_bytes {b : BitVec 64} {n : Nat} (hnw : NoWrap b n)
 
 namespace Ok
 
-variable [Kraken.Labels] (he : f.Ok)
+variable [Host] (he : f.Ok)
 include he
 
 theorem rsp_toNat : (f.S + f.F) ≤ (rspOf f.m0).toNat ∧ (rspOf f.m0).toNat + 8 ≤ 2 ^ 64 ∧
@@ -356,7 +356,7 @@ end Ok
 
 /-! ## The runtime -/
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The runtime after writes it allows**: none of the bytes written is the runtime's or a GOT
 slot's, each data memory (so the hole stays as it was). -/
@@ -376,7 +376,7 @@ theorem RtNow.keep {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d d' : Machin
   refine List.map_congr_left fun i hi => ?_
   rw [hs _ fun hr => (hR _ hr).2 ⟨l, hl, i, by simpa using hi, rfl⟩]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The bytes of a block handed out from the entry are heapish. -/
 theorem heapish_handed {σ' : RtState} {d : MachineData} {b : BitVec 64} {n : Nat}
     (h : Handed (f.S + f.F) f.σ σ' (fun _ ↦ False) f.m0 d b n) :

@@ -235,7 +235,7 @@ theorem pushes_inRange (hst : StackOk m0 firstNonceStack) {E : Env}
 /-- **The prologue**: from the entry, with `FirstNoncePre`, the machine reaches the prologue's
 end, the aligned frame its region 7. -/
 theorem entry_step {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → tr s P)
+    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → Eventually tr P s)
     (hp : Placed code k) (hpre : FirstNoncePre m0) :
     Eventually tr (fun st => ∃ g, At2 k m0 24 Out0 H0 frameC (FrameF m0) g st)
       ⟨m0, Host.addrOf k⟩ := by
@@ -401,7 +401,7 @@ theorem tpl_bytes (hpre : FirstNoncePre m0) {d : MachineData} (hF : StackFrame m
 /-- **From the prologue's end, with the range's case**: the empty range returns none; else the first batch, from the
 range's start. `frame_step` and `frame_step_batch` (`FirstNonce/Reach.lean`) are its two uses. -/
 theorem frame_step_cases {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → tr s P)
+    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → Eventually tr P s)
     (hp : Placed code k) (hpre : FirstNoncePre m0) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 24 Out0 H0 frameC (FrameF m0) g st) :
     Eventually tr (fun st' => (¬startOf m0 < stopOf m0 ∧ Done m0 st') ∨
@@ -517,7 +517,7 @@ theorem frame_step_cases {tr : MachineState → (MachineState → Prop) → Prop
 /-- **From the prologue's end**: the empty range returns none; else the first batch, from the
 range's start. -/
 theorem frame_step {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → tr s P)
+    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → Eventually tr P s)
     (hp : Placed code k) (hpre : FirstNoncePre m0) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 24 Out0 H0 frameC (FrameF m0) g st) :
     Eventually tr (fun st' => Done m0 st' ∨

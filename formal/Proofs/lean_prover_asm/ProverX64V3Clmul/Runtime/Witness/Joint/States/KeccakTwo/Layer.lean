@@ -37,12 +37,13 @@ structure LayerPremises (S : Nat) (shape : ProverAsm.Model.KeccakGkr.Witness.Sha
   apart : ∀ p, scratchRet m S p → ¬ R p
 
 /-- **The registers and the memory at the call** for round `r` of block `0`. -/
-def mLay [Kraken.Labels] [End] (r : Nat) (G C : Label → Nat) : MachineData where
+def mLay [Host] [End] (r : Nat) (G C : Label → Nat) : MachineData where
   regs := { rsp := 0x22000008, rdi := 0x20002000, rsi := UInt64.ofNat r, rdx := 0 }
   dmem := dT G C entK
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 section
-variable [Kraken.Labels] [End] {G C : Label → Nat}
+variable [Host] [End] {G C : Label → Nat}
 
 theorem layer_words_two (hF : HostFacts G C) (hT : ThreadFacts C) {B S r : Nat} (hS : 16 ≤ S) (hS' : S ≤ 0x100000) (hr : r ≤ 24) :
     LayerPremises S ⟨9, 12⟩ 1 inputsV colV ObjK (mLay r G C) ∧ RtPre ((wrt B).unmapped InHole) S sK (mLay r G C) ∧ PoolReady sK 2 pE wE cellW (scW C) (mLay r G C).dmem := by

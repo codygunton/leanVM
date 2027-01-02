@@ -27,7 +27,7 @@ open ProverX64V3Clmul.Execute.ExecuteExecuteOnce (code)
 
 /-- **`EarlyErr` with the lanes' `Vec` as at the entry** (`vec`): this function writes its 24 bytes only in the return after a run, never for an early error. `within`: `EarlyErr.same` without the
 return address, which this function does not write. -/
-structure EarlyErrKept [Kraken.Labels] (c : Call) (st : MachineState) : Prop extends EarlyErr c st where
+structure EarlyErrKept [Host] (c : Call) (st : MachineState) : Prop extends EarlyErr c st where
   within : SameOutside c.m0.dmem st.data.dmem fun q ↦ InRange c.fr.base frameSize q ∨ InRange c.res 296 q ∨ InRange c.vec 24 q ∨ c.fr.Heapish q ∨ c.fr.Out q
   vec : ∀ q, InRange c.vec 24 q → st.data.dmem.get? q = c.m0.dmem.get? q
 

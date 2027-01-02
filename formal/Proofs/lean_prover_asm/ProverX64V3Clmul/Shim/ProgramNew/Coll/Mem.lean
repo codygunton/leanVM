@@ -246,7 +246,7 @@ end
 /-! ## The phases across memory that agrees -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {r : Run}
+variable [Host] {rt : Runtime} {r : Run}
 
 /-- **`BlkG` in memory that agrees on the function's blocks**, the runtime there. -/
 theorem blkG_congr {cj : Nat} {ex : List HeapBlock} {g : Nat → BitVec 64} {d d' : MachineData}

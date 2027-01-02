@@ -38,7 +38,7 @@ theorem off_toNat (h : NoWrap b N) {x : Nat} (hx : x < N) : (b + BitVec.ofNat 64
   toNat_add_ofNat _ _ (Nat.lt_of_lt_of_le (Nat.add_lt_add_left hx _) h)
 
 /-- **A leaf that stores `m` words**, the region `r` at the block's word `n`. -/
-theorem Fill.leaf [Kraken.Labels] {E : Env} {T : SState} {md : MachineData} (hm : Match E T md) (hF : Fill b v n d)
+theorem Fill.leaf [Host] {E : Env} {T : SState} {md : MachineData} (hm : Match E T md) (hF : Fill b v n d)
     (hnw : NoWrap b (8 * N)) (hn : n + m ≤ N) {r s : Nat}
     (hr : E.regions[r]? = some (b + BitVec.ofNat 64 (8 * n), s)) (hs : 8 * m ≤ s)
     (hso : SameOutside d md.dmem (InLim E [(r, 0, 8 * m)]))
@@ -62,7 +62,7 @@ theorem Fill.leaf [Kraken.Labels] {E : Env} {T : SState} {md : MachineData} (hm 
     exact e ▸ (u.eval E).isLt
 
 /-- The bytes that such a leaf writes are the block's. -/
-theorem Fill.lim [Kraken.Labels] {E : Env} (hnw : NoWrap b (8 * N)) (hn : n + m ≤ N) {r s : Nat}
+theorem Fill.lim [Host] {E : Env} (hnw : NoWrap b (8 * N)) (hn : n + m ≤ N) {r s : Nat}
     (hr : E.regions[r]? = some (b + BitVec.ofNat 64 (8 * n), s)) {p : BitVec 64} (hp : InLim E [(r, 0, 8 * m)] p) :
     InRange b (8 * N) p := by
   obtain ⟨q, hq, b', s', hb, h1, h2⟩ := hp

@@ -72,7 +72,7 @@ def ok (s : Bool) (rsp : Int) (ks : List Reg64) (vr : List (RegMm × List Sym))
     rv.all (fun p ↦ S.reg p.1 == some p.2) && S.mem == mem
 
 /-- What a leaf whose state passes `ok` says of the machine. -/
-structure OkAt [Kraken.Labels] (env : Env) (s : Bool) (rsp : Int) (ks : List Reg64)
+structure OkAt [Host] (env : Env) (s : Bool) (rsp : Int) (ks : List Reg64)
     (vr : List (RegMm × List Sym)) (rv : List (Reg64 × Sym)) (mem : List Write) (S : SState)
     (st : MachineData) : Prop where
   hm : Match env S st
@@ -157,26 +157,26 @@ theorem lenv_wf {F a : BitVec 64} {sz : Nat} {st : MachineData} {rs : List (BitV
     · have := (hoff i hi).2.2.2; rw [he] at this; exact apart_symm this
     · have := hw i hi hro j hj (fun e ↦ hne (by rw [e])); rw [he, he'] at this; exact this
 
-variable [Kraken.Labels] {F a : BitVec 64} {sz : Nat} {st : MachineData}
+variable [Host] {F a : BitVec 64} {sz : Nat} {st : MachineData}
   {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- The base of region `r + 2`. -/
 theorem lenv_base {r : Nat} {b : BitVec 64} {n : Nat} (hr : rs[r]? = some (b, n)) :
     (lenv F a sz st rs ro ret).base (r + 2) = b := by
   simp [Env.base, Env.ofMachine, hr]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem lenv_base1 : (lenv F a sz st rs ro ret).base 1 = a := by simp [Env.base, Env.ofMachine]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem lenv_base0 : (lenv F a sz st rs ro ret).base 0 = F := by simp [Env.base, Env.ofMachine]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem ofInt0 (b : BitVec 64) : b + BitVec.ofInt 64 0 = b := by
   rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem allOf_append {α : Type} {P : α → Prop} : ∀ {l l' : List α}, AllOf P l → AllOf P l' →
     AllOf P (l ++ l')
   | [], _, _, h' => h'
@@ -234,12 +234,12 @@ theorem lanes_of_xL {env : Env} {r : RegMm} {z : BitVec 512} (h : VecOk env (xL 
   rw [h j (by omega)]
   simp [vlaneAt, xL, mkLanes, hj, Sym.eval]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem vbyte_congr {z z' : BitVec 512} (h : ∀ j < 8, lane64 z' j = lane64 z j) {q : Nat}
     (hq : q < 16) : vbyte z' q = vbyte z q := by
   rw [vbyte, vbyte, h _ (by omega)]
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- A property of the expected leaves is one of the leaves. -/
 theorem allOf_of_chkL {P : Leaf → Prop} : ∀ {lv : List Leaf} {es : List Exp}, chkL lv es = true →
     AllOf (fun e ↦ ∀ S, e.ok S = true → P ⟨e.conds, S, e.stop⟩) es → AllOf P lv

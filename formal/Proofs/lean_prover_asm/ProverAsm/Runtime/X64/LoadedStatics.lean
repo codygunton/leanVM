@@ -157,7 +157,7 @@ theorem tlsBytesOf_length {v n : Nat} {bs : List UInt8} (h : tlsBytesOf f v n = 
   · cases h
 
 section
-variable [Kraken.Labels] (hL : FirstLoaded f (staticsAt adr I) (cellsIn adr k I) blk d) (htb : tb = blk + BitVec.ofNat 64 k)
+variable [Host] (hL : FirstLoaded f (staticsAt adr I) (cellsIn adr k I) blk d) (htb : tb = blk + BitVec.ofNat 64 k)
   (hadr : ∀ l a, adr l = some a → (addrOf l).toNat = a)
 include hL hadr
 

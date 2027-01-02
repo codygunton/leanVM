@@ -27,7 +27,7 @@ open ProverAsm.Model.Bus.Leaves ProverAsm.Contract.Bus.Callees
 abbrev NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ ↦ False
 
 section
-variable [Kraken.Labels] (x : Ctx)
+variable [Host] (x : Ctx)
 
 /-- The runtime as at the entry, and the hole kept since then. -/
 abbrev Rt (d : MachineData) : Prop :=

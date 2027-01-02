@@ -28,7 +28,7 @@ open ProverX64V3Clmul.Mle.EqTabSer (eq_add_of_inRange)
 
 /-- The pool's memory but the workers' array, with two threads: the `Pool` and the started workers'
 parker words. -/
-def PoolOwn [Kraken.Labels] (X : Disp) (d : DataMem) (q : BitVec 64) : Prop :=
+def PoolOwn [Host] (X : Disp) (d : DataMem) (q : BitVec 64) : Prop :=
   2 ≤ X.T ∧ (InRange X.p poolBytes q ∨ Parkers X.wp X.T d q)
 
 end
@@ -36,7 +36,7 @@ end
 public section
 
 /-- The workers' scratches survive a change of memory away from their cells. -/
-theorem TlsScratch.of_sameOutside [Kraken.Labels] {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64}
+theorem TlsScratch.of_sameOutside [Host] {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64}
     {off : Nat} {lines : Nat → BitVec 64 × Nat} {d d' : DataMem} {R : BitVec 64 → Prop}
     (h : TlsScratch σ T tbs off lines d) (hk : Kept d d') (hs : SameOutside d d' R)
     (hr : ∀ i < T, ∀ q, InRange (scratchCell (tbs i) off) scratchCellBytes q → ¬ R q) :
@@ -77,12 +77,12 @@ theorem layout_tasks_le {m0 : MachineData} {lo hi : BitVec 64} {R : Nat} {r : Li
   omega
 
 omit [Host] in
-theorem PoolOwn.poolMem [Kraken.Labels] {d : DataMem} {q : BitVec 64} (h : PoolOwn X d q) :
+theorem PoolOwn.poolMem [Host] {d : DataMem} {q : BitVec 64} (h : PoolOwn X d q) :
     2 ≤ X.T ∧ PoolMem X.p X.wp X.T d q :=
   ⟨h.1, h.1, h.2.elim .inl fun ⟨i, hi, ho, hin⟩ ↦ .inr (.inr ⟨i, hi, ho, hin⟩)⟩
 
 omit [Host] in
-theorem PoolOwn.poolW [Kraken.Labels] {d : DataMem} {q : BitVec 64} (h : PoolOwn X d q) : X.PoolW d q :=
+theorem PoolOwn.poolW [Host] {d : DataMem} {q : BitVec 64} (h : PoolOwn X d q) : X.PoolW d q :=
   ⟨h.1, .inl h.poolMem.2⟩
 
 /-- **After the claims**, on either path: from `AtDisp`'s memory `dz`, the dispatch's own writes
