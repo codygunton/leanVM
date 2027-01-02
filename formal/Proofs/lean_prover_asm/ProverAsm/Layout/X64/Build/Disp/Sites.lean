@@ -102,11 +102,11 @@ end
 
 public section
 
-theorem site2_ok : SiteB site2 := ⟨by constructor <;> decide +kernel, rfl, rfl, rfl, rfl⟩
+theorem site2_ok : SiteB site2 := ⟨by constructor <;> decide +kernel, rfl, rfl, rfl, rfl, rfl⟩
 
-theorem site4_ok : SiteB site4 := ⟨by constructor <;> decide +kernel, rfl, rfl, rfl, rfl⟩
+theorem site4_ok : SiteB site4 := ⟨by constructor <;> decide +kernel, rfl, rfl, rfl, rfl, rfl⟩
 
-theorem site5_ok : SiteB site5 := ⟨by constructor <;> decide +kernel, rfl, rfl, rfl, rfl⟩
+theorem site5_ok : SiteB site5 := ⟨by constructor <;> decide +kernel, rfl, rfl, rfl, rfl, rfl⟩
 
 end
 
