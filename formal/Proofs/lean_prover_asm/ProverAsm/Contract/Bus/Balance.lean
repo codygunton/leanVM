@@ -205,7 +205,7 @@ jump tables) is off the stack, none of the runtime's or the pool's, and apart fr
 (`RegionsRo`, `RodataSafe`). The workers' scratches are apart from both and off the stack. The pool's memory and the
 statics a dispatch reads are safe from the call's writes (`SharedApart`): without it `TOPOLOGY` or `POOL` could lie in
 the call's own frame (2408 bytes, directive 7), which the call overwrites before directives 2463 and 2473 read them. -/
-def BalancePre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
+def BalancePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : BalanceArgs) (m : MachineData) : Prop :=
   let ps := BitVec.ofNat 64 (stackArg m 8)
   let rs := (reg m .rdi, 120) :: a.ps.regions ps

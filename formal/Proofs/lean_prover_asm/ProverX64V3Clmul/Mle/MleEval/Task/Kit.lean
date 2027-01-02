@@ -287,10 +287,10 @@ theorem fail_at_frame {Rd Wr : BitVec 64 → Prop} (hp : Placed code k) (hst : S
     (hw : run code (jumpTable code) [] i stopS = some [⟨[], S', .call rawVecHandleErrorLabel j⟩]) (hrdi : S'.reg .rdi = some (.lit c))
     (hc : BitVec.ofNat 64 c ≠ 0) {st : MachineState} (hpc : st.pc = Host.addrOf (k + i))
     (hrsp : reg st.data .rsp = fb m0 + 8#64) (hk : Mapped st.data.dmem (fb m0) 168)
-    (hin : ∀ i < 168, Rd (fb m0 + BitVec.ofNat 64 i) ∧ Wr (fb m0 + BitVec.ofNat 64 i)) :
+    (hin : ∀ i < 168, Rd (fb m0 + BitVec.ofNat 64 i) ∧ Wr (fb m0 + BitVec.ofNat 64 i)) (href : Host.refuses) :
     Eventually (step1Acc Rd Wr Host.exe) VecExit st := by
   have hr : rspOf st.data - 8#64 = fb m0 := by rw [show rspOf st.data = _ from hrsp, BitVec.add_sub_cancel]
-  refine fail_callAcc (d' := j) hp hw (fun lf hlf ↦ ?_) hc hpc ?_ ?_ ?_ ?_
+  refine fail_callAcc (d' := j) hp hw (fun lf hlf ↦ ?_) hc hpc ?_ ?_ ?_ ?_ href
   · rw [List.mem_singleton] at hlf
     subst hlf
     exact ⟨rfl, hrdi⟩

@@ -261,7 +261,7 @@ abbrev dispOf [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off :
     WorkerIdsOk S T tbs off cell σ lines m, slot, priv, stop⟩
 
 /-- The pool's bytes and its threads', in the memory of the call's entry. -/
-abbrev PoolBytes [Host] (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (tbs : Nat → BitVec 64) (d : DataMem) (q : BitVec 64) : Prop :=
+abbrev PoolBytes [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (tbs : Nat → BitVec 64) (d : DataMem) (q : BitVec 64) : Prop :=
   DispatchReads pool wp T cell d q ∨ WorkerMem σ wp T tbs d q
 
 section
