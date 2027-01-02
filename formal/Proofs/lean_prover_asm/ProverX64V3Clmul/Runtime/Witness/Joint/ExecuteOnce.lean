@@ -57,6 +57,8 @@ structure ExecPremises [Host] (k ks ke km Sw : Nat) (σ : RtState) (x : ProverAs
   df : ProverX64V3Clmul.DispKit.LibDf (wrt 1312) 1312 tb off
   env : EnvLookupSite ((wrt 1312).withBudget 1312) (8000 + segRunFrame) off
   worker : 7440 + SegRun.workerFrame ≤ Sw
+  noLib : ∀ a, ¬ Host.library.entry a
+  thread : Host.tp = ProverAsm.Runtime.LibcWitness.modelTp
 
 /-- **A call of `cpu::prove` by the C entry (`CallPremises`) gives them.** -/
 theorem exec_premises_of [Host] {T Sw kp cd : Nat} {σ : RtState} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {bl Lw : List ProverAsm.Model.End.HeapBlock}
@@ -89,7 +91,9 @@ theorem exec_premises_of [Host] {T Sw kp cd : Nat} {σ : RtState} {x : ProverAsm
     env := .of_getenv hvar hget P.getenv P.runtime.1.2.2.1 (by decide) hnw
     worker := by
       show 7440 + 2096 ≤ Sw
-      omega }⟩
+      omega
+    noLib := P.noLib
+    thread := P.thread }⟩
 
 theorem exec_premises : ∃ (_ : Host) (k ks ke km Sw : Nat) (σ : RtState) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program) (bl : List ProverAsm.Model.End.HeapBlock)
     (tb : BitVec 64) (off S0 : Nat) (H : BitVec 64 → Prop) (m : MachineData) (m1 : ProverAsm.Model.Execute.Mem GPow) (y : WalkState GPow) (es : List ProverAsm.Model.Trace.Emit),

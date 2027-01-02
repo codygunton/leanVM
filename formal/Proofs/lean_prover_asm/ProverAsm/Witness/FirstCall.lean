@@ -128,8 +128,9 @@ private theorem once_small : ∀ o ∈ proveImageAll.onces, o.1 ∈ proveImageAl
 section
 variable [Host] {G C : Label → Nat}
 
+omit [Host] in
 /-- **The host has a window for each label.** -/
-def InWindows : Prop := ∀ l ∈ entryLabels, addrOf l = BitVec.ofNat 64 (idxAddr entryLabels l)
+def InWindows [Kraken.Labels] : Prop := ∀ l ∈ entryLabels, addrOf l = BitVec.ofNat 64 (idxAddr entryLabels l)
 
 /-- The memory's bytes: the image's in the windows, and those of `EntryProve` elsewhere. -/
 def bytX (G C : Label → Nat) (i : Nat) : UInt8 :=
@@ -368,10 +369,10 @@ theorem startX (hF : HostFacts G C) : ProcessStart σ0 tbP (C scratchDtpoffLabel
     have hm : C scratchDtpoffLabel + 40 ≤ 160 := (hF.cell _ hs).2
     obtain ⟨w0, w1, w2, ⟨len, w3, hl⟩, ⟨s, w4, h4⟩, h5, h6, -, -, h9⟩ := (process_start hF).scratch
     rw [e] at w0 w1 w2 w3 w4 h9 ⊢
-    refine ⟨cell_word0 hF hs (by decide) w0, cell_word (k := 8) hF hs (by decide) w1, cell_word (k := 16) hF hs (by decide) w2,
-      ⟨len, cell_word (k := 24) hF hs (by decide) w3, hl⟩, ⟨s, cell_word (k := 32) hF hs (by decide) w4, h4⟩, h5, h6,
+    refine ⟨(cell_word0 hF hs (by decide) w0 :), (cell_word (k := 8) hF hs (by decide) w1 :), (cell_word (k := 16) hF hs (by decide) w2 :),
+      ⟨len, (cell_word (k := 24) hF hs (by decide) w3 :), hl⟩, ⟨s, (cell_word (k := 32) hF hs (by decide) w4 :), h4⟩, h5, h6,
       fun i hi ↦ absurd hi (Nat.not_lt_zero i), ?_, h9⟩
-    have ha : tbP + addrOf scratchDtpoffLabel = BitVec.ofNat 64 (0x30000000 + C scratchDtpoffLabel) := cell_addr hF hs
+    have ha : tbP + addrOf scratchDtpoffLabel = BitVec.ofNat 64 (0x30000000 + C scratchDtpoffLabel) := (cell_addr hF hs :)
     rw [ha]
     exact dX_mapped (show 0x30000000 + C scratchDtpoffLabel + 40 ≤ 0x40001000 by omega)
 

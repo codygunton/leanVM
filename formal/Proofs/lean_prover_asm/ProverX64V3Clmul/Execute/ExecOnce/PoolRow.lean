@@ -183,7 +183,7 @@ theorem pool_after_23 {So P p : Nat} {Hm : DataMem → BitVec 64 → Prop} {W : 
   · exact .ended ⟨hpq, hqz⟩ hE.1 hpool ⟨C, h⟩
   obtain ⟨hz, F, R, hpow, hR, hS', h118⟩ := id h
   have hB := ColdLibsDf.of_contracts (S := execStack b + 8) B.contracts B.df (by omega) B.worker
-  exact .build ⟨hpq, hqz⟩ hE.1 hpool h (pool_build_ends hr (show r z = ⟨(r z).data, Host.addrOf (ke + 118)⟩ by rw [← hz]) (fun hu d ↦ poolInitIn_hole ((hN (hback hu)).pool (Nat.le_add_right _ 8) hB.pool hB.df) d) (fun _ h ↦ h.on) K F hB hpow R hR hS')
+  exact .build ⟨hpq, hqz⟩ hE.1 hpool h (pool_build_ends hr hbase (show r z = ⟨(r z).data, Host.addrOf (ke + 118)⟩ by rw [← hz]) (fun hu d ↦ poolInitIn_hole ((hN (hback hu)).pool (Nat.le_add_right _ 8) hB.pool hB.df) d) (fun _ h ↦ h.on) K F hB hpow R hR hS')
     fun _ h ↦ pool_at_2656 h h118
 
 /-- **The pools of one execution from `cpu::prove`'s call to the end of the build**, with their addresses in the set of this execution. **Limit**: a setup of `PoolSet` is one that `r` calls; the text does not say that it is before the place where the pool is seen. `hrun`: the call at `c` is on a run from `b`'s entry. -/

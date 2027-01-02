@@ -84,8 +84,9 @@ theorem few_windows : windowLabels.length ≤ entryLabels.length ∧ entryLabels
 section
 variable [Host] {G C : Label → Nat}
 
+omit [Host] in
 /-- **The host has a window for each label of the image.** -/
-def InWindows : Prop := ∀ l ∈ windowLabels, addrOf l = BitVec.ofNat 64 (idxAddr windowLabels l)
+def InWindows [Kraken.Labels] : Prop := ∀ l ∈ windowLabels, addrOf l = BitVec.ofNat 64 (idxAddr windowLabels l)
 
 /-! ## The image in the memory of the first call -/
 

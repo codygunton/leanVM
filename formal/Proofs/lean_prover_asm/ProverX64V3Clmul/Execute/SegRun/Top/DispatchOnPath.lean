@@ -38,7 +38,7 @@ open scoped List
 @[expose] public section
 
 /-- The stacks that `finish`'s callees can have in the call `c`: all of it below the frame, and all but `RowSet::append`'s 232 bytes for its claims and its wake. -/
-def topParts [Kraken.Labels] (c : Ctx) : StackParts :=
+def topParts [Host] (c : Ctx) : StackParts :=
   ⟨c.S + walkFrame, c.S + walkFrame, c.S + walkFrame, c.S + walkFrame - 232, c.S + walkFrame - 232⟩
 
 /-- **After the join on the path `L`, after the states `D`**, for the outputs' array at `ob`: where the model's segments all run, to `gs`, and their merge succeeds, `finish`'s entry `fin`
