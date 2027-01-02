@@ -33,13 +33,13 @@ set_option linter.unusedSectionVars false
 def rowsLog (a : RecArgs) : Nat := (a.levels.map (·.logInvRate)).headD 0 + a.μ - (a.levels.map (·.fold)).headD 0
 
 /-- The words of the frame that the setup finds: the offset, the value. -/
-def setupWords [Kraken.Labels] (a : RecArgs) (tb : BitVec 64) (s : LevelState) : List (Nat × Nat) :=
+def setupWords [Host] (a : RecArgs) (tb : BitVec 64) (s : LevelState) : List (Nat × Nat) :=
   [(928, a.levels.length), (680, rowsLog a), (160, a.nLanes - 1), (544, a.data.toNat), (2072, a.config.toNat), (7824, a.ps.toNat), (2064, a.levels.length), (88, 2 ^ s.mu), (368, a.nLanes), (736, 64),
     (536, (2 ^ 63 - 1) / 24), (2080, a.configBufs.folds.toNat), (2648, a.configBufs.rates.toNat), (8, (tb + addrOf inTaskDtpoffLabel).toNat)]
 
 /-- **Directive 2123: the rounds of level `0` are done and their buffers freed**, in the state `s`; the level began in `before`. R12 is the folded polynomial's buffer, word 464 the weight's, R14 the number of lanes, RBP
 the number of the scalars. -/
-structure AtSetup [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : RecArgs) (m0 : MachineData) (σ' : RtState) (own : List (BitVec 64 × Nat))
+structure AtSetup [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : RecArgs) (m0 : MachineData) (σ' : RtState) (own : List (BitVec 64 × Nat))
     (level : Whir.Level) (before s : LevelState) (m : MachineData) : Prop where
   kept : RecKept rt S σ T pool wp tb cell sc a m0 σ' own m
   lanes : reg m .r14 = BitVec.ofNat 64 a.nLanes
@@ -100,16 +100,16 @@ theorem bzhi_61 {n : Nat} (h1 : 1 ≤ n) (hn : n < 65) (x : BitVec 64) : BinOp.a
   rw [h]
   exact (lane_nums n hn h1).2.2.2.2.2.1
 
-theorem v63_eval [Kraken.Labels] (env : Env) (j : Nat) : (vlaneAt [.lit 63, .lit 63, .lit 63, .lit 63] j).eval env = if j < 4 then 63 else 0 := by
+theorem v63_eval [Host] (env : Env) (j : Nat) : (vlaneAt [.lit 63, .lit 63, .lit 63, .lit 63] j).eval env = if j < 4 then 63 else 0 := by
   rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ 4 ≤ j) with rfl | rfl | rfl | rfl | h4
   iterate 4 rfl
   rw [ite_eq_right (by omega)]
   obtain ⟨n, rfl⟩ := Nat.exists_eq_add_of_le' h4
   rfl
 
-theorem v63_ok [Kraken.Labels] {m : MachineData} (h : V63 m) (env : Env) : VecOk env [.lit 63, .lit 63, .lit 63, .lit 63] (m.zmms.get512 .mm0) := fun j hj ↦ (h j hj).trans (v63_eval env j).symm
+theorem v63_ok [Host] {m : MachineData} (h : V63 m) (env : Env) : VecOk env [.lit 63, .lit 63, .lit 63, .lit 63] (m.zmms.get512 .mm0) := fun j hj ↦ (h j hj).trans (v63_eval env j).symm
 
-theorem v63_of [Kraken.Labels] {m : MachineData} {env : Env} (h : VecOk env [.lit 63, .lit 63, .lit 63, .lit 63] (m.zmms.get512 .mm0)) : V63 m := fun j hj ↦ (h j hj).trans (v63_eval env j)
+theorem v63_of [Host] {m : MachineData} {env : Env} (h : VecOk env [.lit 63, .lit 63, .lit 63, .lit 63] (m.zmms.get512 .mm0)) : V63 m := fun j hj ↦ (h j hj).trans (v63_eval env j)
 
 public section
 

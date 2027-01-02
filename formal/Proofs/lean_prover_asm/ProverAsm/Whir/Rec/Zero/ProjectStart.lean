@@ -37,7 +37,7 @@ def uOk (S : SState) : Bool :=
   writesWithin S limU && S.reg .rsp == some (.ptr 0 8) && S.reg .r13 == some (.var 18) && hasWord atU S 0 16 (.bin .add .W64 (.var 20) (.label inTaskDtpoffLabel)) && wantU.all fun x ↦ hasWord atU S 0 (x.1 + 8) (.reg x.2)
 
 /-- The ghosts of the code. -/
-def gU [Kraken.Labels] (m0 : MachineData) (tb : BitVec 64) (perf eff t : Nat) : Nat → BitVec 64
+def gU [Host] (m0 : MachineData) (tb : BitVec 64) (perf eff t : Nat) : Nat → BitVec 64
   | 17 => rspOf m0 - BitVec.ofNat 64 (recFrame + 8)
   | 30 => addrOf topologyLabel
   | 31 => itAt tb
@@ -53,7 +53,7 @@ public section
 
 theorem u_ok : uOk wU.S0 = true ∧ uOk wU.S1 = true := by decide +kernel
 
-theorem task_mem [Kraken.Labels] : (addrOf inTaskTlsIndexLabel, 16) ∈ readOnly :=
+theorem task_mem [Host] : (addrOf inTaskTlsIndexLabel, 16) ∈ readOnly :=
   List.mem_append_left _ (List.mem_append_right _ (by simp [recRo, tlsIndexRegions]))
 
 section

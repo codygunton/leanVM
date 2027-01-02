@@ -64,7 +64,7 @@ theorem off_zero (p : BitVec 64) : off p 0 = p := BitVec.add_zero p
 theorem apart_mono {p q : BitVec 64} {n n' k k' : Nat} (h : Apart p n q n') (hk : k ≤ n) (hk' : k' ≤ n') : Apart p k q k' := by unfold Apart at *; omega
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E} {m0 : MachineData}
 
 theorem nums (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hB : RecShape a) : Nums a := by
   obtain ⟨-, -, -, -, -, -, -, hl, -, -, -, h1, h2, h3, -⟩ := hE.pre
@@ -135,18 +135,17 @@ theorem args_read (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) {r r' : Bi
     rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
     exact inRange_lt' (by omega)
 
-omit [Kraken.Labels] in
 /-- A word, as the number that is there. -/
 theorem word_here {d : DataMem} {p : BitVec 64} (h : Mapped d p 8) : WordAt d p 8 (BitVec.ofNat 64 (wordOf d p 8)).toNat := by
   rw [nat64 (wordOf_lt _ _)]
   exact ⟨h, rfl⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem usize_w {d : DataMem} {p : BitVec 64} {n : Nat} (h : UsizeAt d p n) : WordAt d p 8 (BitVec.ofNat 64 n).toNat := by
   rw [nat64 h.1]
   exact wordAt_of_usizeAt h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem vecOf_words {α : Type} {d : DataMem} {p q : BitVec 64} {size align : Nat} {elem : BitVec 64 → α → Prop} {xs : List α} (h : VecOfAt d p q size align elem xs) : ∀ j < 3, Mapped d (off p (8 * j)) 8 := fun j hj ↦ by
   obtain ⟨⟨cap, h0, -⟩, h1, h2, -⟩ := h
   rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2) with rfl | rfl | rfl

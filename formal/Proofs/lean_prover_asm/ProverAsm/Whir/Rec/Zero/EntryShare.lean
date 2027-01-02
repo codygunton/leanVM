@@ -42,7 +42,7 @@ def okC (S0 : SState) : Bool :=
       [Reg64.r12, .r14, .rbp].all fun r ↦ S0.reg r == some (.reg r)
 
 /-- **Directive 167**, `m1` the state at directive 58, for `T` threads. -/
-structure At167 [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : RecArgs) (m0 m1 m : MachineData) : Prop where
+structure At167 [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : RecArgs) (m0 m1 m : MachineData) : Prop where
   mid : Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 m1.dmem (own0 a m0) recFrame σ sc.lines (own0 a m0) (frOf limB ++ frOf limC) m
   words : Ws m0 (words115 a m0 ++ words167 a) m
   rax : reg m .rax = BitVec.ofNat 64 (8 * T / a.nLanes)

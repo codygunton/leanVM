@@ -28,7 +28,7 @@ set_option linter.unusedSectionVars false
 @[expose] public section
 
 /-- **What the cut keeps**, with `IN_TASK` set or not: `CallKept` for the cleared state, and `IN_TASK` is data memory. -/
-structure Bd [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks : List (BitVec 64 × Nat)) (ps : BitVec 64) (m0 : MachineData) (f : Nat) (σ' : RtState)
+structure Bd [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks : List (BitVec 64 × Nat)) (ps : BitVec 64) (m0 : MachineData) (f : Nat) (σ' : RtState)
     (lines : Nat → BitVec 64 × Nat) (own : List (BitVec 64 × Nat)) (m : MachineData) : Prop where
   kept : CallKept rt S σ T pool wp tb cell sc f blocks ps m0 σ' lines own (Clr tb m)
   map : (m.dmem.get? (itAt tb)).isSome
@@ -40,7 +40,7 @@ structure BdStay (m0 : MachineData) (F : Nat) (ps : BitVec 64) (L : List (Nat ×
   state : ∀ q, InRange ps proverStateBytes q → d'.get? q = d.get? q
 
 /-- What a leaf may write: the frame below the saved registers, `IN_TASK`, and the blocks `wr`. -/
-def LimBd [Kraken.Labels] (F : Nat) (A : Cut2) (g : Nat → BitVec 64) (tb : BitVec 64) (wr : List (BitVec 64 × Nat)) (lim : List (Nat × Nat × Nat)) : Prop :=
+def LimBd [Host] (F : Nat) (A : Cut2) (g : Nat → BitVec 64) (tb : BitVec 64) (wr : List (BitVec 64 × Nat)) (lim : List (Nat × Nat × Nat)) : Prop :=
   ∀ p ∈ lim, (p.1 = 0 ∧ p.2.2 + 40 ≤ F) ∨ (p.1 ≠ 0 ∧ ∀ b n, (A.regions g)[p.1]? = some (b, n) → p.2.2 ≤ n ∧ ((b = itAt tb ∧ n = 1) ∨ ∃ b' ∈ wr, ∀ q, InRange b n q → InRange b'.1 b'.2 q))
 
 end

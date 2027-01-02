@@ -40,7 +40,7 @@ set_option linter.unusedSectionVars false
 def rowBlocks (pn : Nat → BitVec 64) (nT t u : Nat) : List (BitVec 64 × Nat) := (List.range' t u).map fun i ↦ (pn i, 24 * nT)
 
 /-- **What the frees keep**, from the state `m1`: the blocks `rest`, the frame, and the saved registers RBX and R12. -/
-structure FreedAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks : List (BitVec 64 × Nat)) (ps : BitVec 64) (m0 : MachineData) (σ' : RtState)
+structure FreedAt [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks : List (BitVec 64 × Nat)) (ps : BitVec 64) (m0 : MachineData) (σ' : RtState)
     (lines' : Nat → BitVec 64 × Nat) (bs rest : List (BitVec 64 × Nat)) (m1 m : MachineData) : Prop where
   ck : CallKept rt S σ T pool wp tb cell sc recFrame blocks ps m0 σ' lines' (bs ++ rest) m
   stay : BdStay m0 recFrame ps [] rest m1.dmem m.dmem

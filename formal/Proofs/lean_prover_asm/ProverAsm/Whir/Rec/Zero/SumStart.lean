@@ -132,11 +132,11 @@ theorem sum_start (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr : Ar
     have q13 : reg s2.data .r13 = BitVec.ofNat 64 n := (hsv .r13 rfl).trans ((hl.1.regs .r13 (.reg .r13) rfl).trans r13)
     have q15 : reg s2.data .r15 = BitVec.ofNat 64 (24 * N) := (hsv .r15 rfl).trans ((hl.1.regs .r15 _ rfl).trans (bytes24 N))
     obtain ⟨p, hp⟩ : ∃ p, reg s2.data .rax = p := ⟨_, rfl⟩
-    obtain ⟨own2, ck2, hsub, hax⟩ : ∃ own2, CallKept rt S σ T pool wp tb cell sc recFrame blocks ps m0 σ2 lines' own2 s2.data ∧ (∀ b ∈ own, b ∈ own2) ∧ (p = 0 ∨ p ≠ 0 ∧ p.toNat % 8 = 0 ∧ own2 = (p, 24 * N) :: own) := by
+    obtain ⟨own2, ck2, hsub, hax, hrf⟩ : ∃ own2, CallKept rt S σ T pool wp tb cell sc recFrame blocks ps m0 σ2 lines' own2 s2.data ∧ (∀ b ∈ own, b ∈ own2) ∧ ((p = 0 ∨ p ≠ 0 ∧ p.toNat % 8 = 0 ∧ own2 = (p, 24 * N) :: own) ∧ (p = 0 → Host.refuses)) := by
       rw [hp] at hcase
-      rcases hcase with ⟨e, hk2⟩ | ⟨e, hal, -, hk2⟩
-      · exact ⟨_, hk2, fun _ h ↦ h, .inl e⟩
-      · exact ⟨_, hk2, fun _ h ↦ List.mem_cons_of_mem _ h, .inr ⟨e, hal 3 (by decide) (by omega), rfl⟩⟩
+      rcases hcase with ⟨e, hrf, hk2⟩ | ⟨e, hal, -, hk2⟩
+      · exact ⟨_, hk2, fun _ h ↦ h, .inl e, fun _ ↦ hrf⟩
+      · exact ⟨_, hk2, fun _ h ↦ List.mem_cons_of_mem _ h, .inr ⟨e, hal 3 (by decide) (by omega), rfl⟩, fun h ↦ absurd h e⟩
     -- From the last element's store on, by either way.
     have go : ∀ {k' : Nat} {c : MachineState}, p ≠ 0 → p.toNat % 8 = 0 → CallKept rt S σ T pool wp tb cell sc recFrame blocks ps m0 σ2 lines' ((p, 24 * N) :: own) c.data → BdStay m0 recFrame ps [(464, 472)] own st.data.dmem c.data.dmem →
         (∀ i < 24 * (N - 1), c.data.dmem.get? (p + BitVec.ofNat 64 i) = some 0) → FrWord m0 464 N c.data → reg c.data .r12 = BitVec.ofNat 64 N → reg c.data .r13 = BitVec.ofNat 64 n →
@@ -236,7 +236,7 @@ theorem sum_start (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr : Ar
         (fun _ hx ↦ absurd hx List.not_mem_nil) List.Pairwise.nil hl3.2.2 (fun q hq ↦ ?_) (fun _ hx ↦ absurd hx List.not_mem_nil) (fun _ hx ↦ absurd hx List.not_mem_nil) (fun _ hx ↦ absurd hx List.not_mem_nil) ⟨rfl, trivial⟩ hr3 ⟨fun s4 hl4 hr4 _ ↦ ?_, trivial⟩
       · rw [List.mem_singleton.mp hq]
         exact sp c1 rfl
-      refine .done _ (stop _ (rec_lib (fails := (· = 0)) site_sums rfl hr1 hl.2.2.1 hl.2.2.2 hr12 hpc2 hsp2 h9 hr4 (.inl ⟨hl4.2.2.1, ?_⟩)))
+      refine .done _ (stop _ (rec_lib (fails := (· = 0)) site_sums rfl hr1 hl.2.2.1 hl.2.2.2 hr12 hpc2 hsp2 h9 hr4 (.inl ⟨hl4.2.2.1, ?_, hrf (by rw [← hp]; exact h9)⟩)))
       rw [show reg s4.data .rdi = _ from hl4.1.regs .rdi (.lit 8) rfl]
       exact (show BitVec.ofNat 64 8 ≠ 0 by decide)
     all_goals

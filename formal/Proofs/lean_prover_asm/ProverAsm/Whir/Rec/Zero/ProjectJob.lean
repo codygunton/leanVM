@@ -39,7 +39,7 @@ def projectLabel : Label :=
   "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_11map_collectINtNtCsgFX3jaOk65H_5alloc3vec3VecNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x34F192ENCNvMs_NtNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul10stack_open5basisNtB2B_5Terms7project0E0E0B2F_"
 
 /-- The job as the pool has it. -/
-def projectJob [Kraken.Labels] (y : Lay) : Job := ⟨y.e, addrOf projectVtableLabel, y.n, Kraken.label! projectLabel⟩
+def projectJob [Host] (y : Lay) : Job := ⟨y.e, addrOf projectVtableLabel, y.n, Kraken.label! projectLabel⟩
 
 end
 
@@ -57,7 +57,7 @@ theorem blocks_perm (y : Lay) (pn : Nat → BitVec 64) (s : Nat) : ∀ n, (y.blo
     exact ((blocks_perm y pn s n).cons _).trans (List.perm_append_singleton _ _).symm
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 theorem rowAt_keep {d d' : DataMem} {a p : BitVec 64} {r : Array E} (h : RowAt d a p r) (ha : ∀ q, InRange a 24 q → d'.get? q = d.get? q) (hp : ∀ q, InRange p (24 * r.size) q → d'.get? q = d.get? q) : RowAt d' a p r := by
   obtain ⟨h1, h2, h3, h4⟩ := h
@@ -102,17 +102,20 @@ theorem rows_join {y : Lay} {T n : Nat} {d : DataMem} {gs : Claim → List (BitV
 
 end
 
-theorem proj_exits [Host] (kp : Nat) : AllocExits (projCalls kp) := fun s hs st h ↦ by
+theorem jobIn_because {kt : Nat} {y : Lay} {rt : Runtime} {S : Nat} {job : Job} {J : BitVec 64 → Prop} {e : DataMem} [Host] (h : JobIn kt y rt S job J e) (short : Prop) : @JobIn (Host.because short) kt y rt S job J e := by
+  because_of h at short
+
+theorem proj_exits [Host] (kp : Nat) : AllocExits (projCalls kp) := fun s hs st h _ ↦ by
   unfold projCalls at hs
   obtain ⟨i, -, rfl⟩ := List.mem_map.mp hs
-  exact .inr h
+  exact FailStop.alloc h
 
 section
 variable [Host] {rt : Runtime} {S Sd : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {ps : BitVec 64}
   {m0 m1 : MachineData} {lines' : Nat → BitVec 64 × Nat} {own ts : List (BitVec 64 × Nat)} {k kt kp kf kd ka : Nat} {st : MachineState} {y : Lay} {J : BitVec 64 → Prop}
 
 /-- **The job is one of the body's.** -/
-theorem project_body (hc : ProjectClaims) (ht : Placed ProverX64V3Clmul.Whir.BasisTermsClosure0.code kt) (hpc : Placed ProverX64V3Clmul.Whir.ProjectClosure0.code kp) (hf : Placed ProverX64V3Clmul.Whir.BasisFlush.code kf)
+theorem project_body (hc : ∀ [Host], ProjectClaims) (ht : Placed ProverX64V3Clmul.Whir.BasisTermsClosure0.code kt) (hpc : Placed ProverX64V3Clmul.Whir.ProjectClosure0.code kp) (hf : Placed ProverX64V3Clmul.Whir.BasisFlush.code kf)
     (hd : Placed ProverX64V3Clmul.Whir.BasisProjectionProjection.code kd) (ha : Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka) {s : MachineData}
     (hin : JobIn kt y rt Sd (projectJob y) J s.dmem) (he : y.e = fr m0 1504) (hn : y.n = (reg s .r13).toNat) (hn62 : y.n < 2 ^ 58)
     (bytes : ∀ q, J q → (FrLow m0 recFrame q ∧ ¬ FrW site54 (rspOf m0 - BitVec.ofNat 64 recFrame) q) ∨ InRegions own q ∨ InRegions ts q) (out : ∀ q, InRange y.buf (24 * y.n) q → InRegions own q) :
@@ -131,7 +134,9 @@ theorem project_body (hc : ProjectClaims) (ht : Placed ProverX64V3Clmul.Whir.Bas
       reads := fun c q _ hq ↦ (hin.read q hq).1
       writes := fun c q hc ⟨t, h1, h2, h3⟩ ↦ ?_
       wr := out
-      run := hc kt kp kf kd ka ht hpc hf hd ha _ (fun _ h ↦ h) y rt Sd T sc.tbs (projectJob y) cell J s.dmem hin
+      run := ⟨_, (CauseStops.null (calls := fun h ↦ @projCalls h kp) (fun h ↦ @proj_exits h kp) fun short hs ↦
+          .cons (LibSite.vecTo short hs) (.cons (LibSite.vecTo short hs) (.cons (LibSite.vecTo short hs) (.cons (LibSite.vecTo short hs) (.cons (LibSite.vecTo short hs) (.cons (LibSite.vecTo short hs) .nil)))))).mono (fun _ h ↦ h),
+        fun short ↦ @hc (Host.because short) kt kp kf kd ka ht hpc hf hd ha _ (fun _ h ↦ h) y rt Sd T sc.tbs (projectJob y) cell J s.dmem (jobIn_because hin short)⟩
       apart := fun c c' hc hc' hr q ⟨t, h1, h2, h3⟩ hq ↦ ?_
       frame := fun c bs d d' hc ⟨pn, hb, hr, hz⟩ hq ↦ ⟨pn, hb, fun u hu ↦ rowAt_keep (hr u hu) (fun q hx ↦ ?_) (fun q hx ↦ ?_), hz⟩ }
   · have ht : t < y.n := Nat.lt_of_lt_of_le h2 hc.2.1

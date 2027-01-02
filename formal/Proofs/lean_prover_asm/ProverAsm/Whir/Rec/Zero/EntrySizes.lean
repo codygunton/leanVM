@@ -43,7 +43,7 @@ def okB (S0 : SState) : Bool :=
       [Reg64.r10, .r12, .r13, .r14, .rbp].all fun r ↦ S0.reg r == some (.reg r)
 
 /-- **Directive 115**: `m1` is the state at directive 58. -/
-structure At115 [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : RecArgs) (m0 m1 m : MachineData) : Prop where
+structure At115 [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : RecArgs) (m0 m1 m : MachineData) : Prop where
   mid : Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 m1.dmem (own0 a m0) recFrame σ sc.lines (own0 a m0) (frOf limB) m
   words : Ws m0 (words115 a m0) m
   rcx : reg m .rcx = BitVec.ofNat 64 a.B.a.size

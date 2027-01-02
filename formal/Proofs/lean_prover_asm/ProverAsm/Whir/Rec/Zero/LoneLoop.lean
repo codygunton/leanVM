@@ -36,7 +36,7 @@ set_option linter.unusedSectionVars false
 def noBuf (own : List (BitVec 64 × Nat)) (b : BitVec 64 × Nat) : List (BitVec 64 × Nat) := own.filter (· ≠ b)
 
 /-- **After `i` tasks**, from the state `d1` at the loop's start: what the body holds and what it has left as it was; the rows. -/
-structure TasksAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : RecArgs) (m0 : MachineData) (buf : BitVec 64) (own : List (BitVec 64 × Nat)) (d1 : DataMem)
+structure TasksAt [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : RecArgs) (m0 : MachineData) (buf : BitVec 64) (own : List (BitVec 64 × Nat)) (d1 : DataMem)
     (pn : Nat → BitVec 64) (i : Nat) (σ' : RtState) (lines' : Nat → BitVec 64 × Nat) (L : List (Nat × Nat)) (m : MachineData) : Prop where
   bd : Bd rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 recFrame σ' lines' ((projLay a m0 T buf).blocks pn 0 i ++ own) m
   stay : BdStay m0 recFrame a.ps L (noBuf own (buf, 24 * (a.nLanes * partsA T a))) d1 m.dmem
@@ -44,7 +44,7 @@ structure TasksAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : N
   r13 : reg m .r13 = BitVec.ofNat 64 (a.nLanes * partsA T a)
 
 /-- **The loop's head** (390), before task `i`. -/
-structure LoopAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : RecArgs) (m0 : MachineData) (buf : BitVec 64) (own : List (BitVec 64 × Nat)) (d1 : DataMem)
+structure LoopAt [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : RecArgs) (m0 : MachineData) (buf : BitVec 64) (own : List (BitVec 64 × Nat)) (d1 : DataMem)
     (pn : Nat → BitVec 64) (i : Nat) (σ' : RtState) (lines' : Nat → BitVec 64 × Nat) (m : MachineData) : Prop extends TasksAt rt S σ T pool wp tb cell sc a m0 buf own d1 pn i σ' lines' [(2176, 2200)] m where
   rbx : reg m .rbx = BitVec.ofNat 64 i
   r12 : reg m .r12 = BitVec.ofNat 64 (24 * i)

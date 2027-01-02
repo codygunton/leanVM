@@ -35,14 +35,14 @@ theorem AllocCall.nodup {bs : List (BitVec 64 × Nat)} {st : MachineState} {G G'
   | pause h => exact .pause fun d' hd ↦ hG _ _ hn (h d' hd)
   | tls h pc idx nw k => exact .tls h pc idx nw fun st' h1 h2 ↦ hG _ _ hn (k st' h1 h2)
   | malloc h pc pos k =>
-    exact .malloc h pc pos fun st' bs' h1 h2 ↦ hG _ _ (h2.elim (fun h ↦ h.2 ▸ hn) fun h ↦ h.2.2 ▸ List.nodup_cons.mpr ⟨h.1.fresh, hn⟩) (k st' bs' h1 h2)
+    exact .malloc h pc pos fun st' bs' h1 h2 ↦ hG _ _ (h2.elim (fun h ↦ h.2.1 ▸ hn) fun h ↦ h.2.2 ▸ List.nodup_cons.mpr ⟨h.1.fresh, hn⟩) (k st' bs' h1 h2)
   | calloc h pc pos k =>
-    exact .calloc h pc pos fun st' bs' h1 ↦ hG _ _ (h1.2.elim (fun h ↦ h.2 ▸ hn) fun h ↦ h.2.2.2 ▸ List.nodup_cons.mpr ⟨h.1.fresh, hn⟩) (k st' bs' h1)
+    exact .calloc h pc pos fun st' bs' h1 ↦ hG _ _ (h1.2.elim (fun h ↦ h.2.1 ▸ hn) fun h ↦ h.2.2.2 ▸ List.nodup_cons.mpr ⟨h.1.fresh, hn⟩) (k st' bs' h1)
   | memalign h pc al pos nw out k =>
-    exact .memalign h pc al pos nw out fun st' bs' h1 h2 ↦ hG _ _ (h2.elim (fun h ↦ h.2 ▸ hn) fun ⟨_, _, _, h3, _, h5⟩ ↦ h5 ▸ List.nodup_cons.mpr ⟨h3.fresh, hn⟩) (k st' bs' h1 h2)
+    exact .memalign h pc al pos nw out fun st' bs' h1 h2 ↦ hG _ _ (h2.elim (fun h ↦ h.2.1 ▸ hn) fun ⟨_, _, _, h3, _, h5⟩ ↦ h5 ▸ List.nodup_cons.mpr ⟨h3.fresh, hn⟩) (k st' bs' h1 h2)
   | free h pc mem arg k => exact .free h pc mem arg fun st' h1 ↦ hG _ _ (hn.erase _) (k st' h1)
   | realloc h pc mem arg pos k =>
-    exact .realloc h pc mem arg pos fun st' bs' h1 ↦ hG _ _ (h1.elim (fun h ↦ h.2.2 ▸ hn) fun h ↦ h.2.2.2.2 ▸ List.nodup_cons.mpr ⟨h.2.1.fresh, hn.erase _⟩) (k st' bs' h1)
+    exact .realloc h pc mem arg pos fun st' bs' h1 ↦ hG _ _ (h1.elim (fun h ↦ h.2.2.1 ▸ hn) fun h ↦ h.2.2.2.2 ▸ List.nodup_cons.mpr ⟨h.2.1.fresh, hn.erase _⟩) (k st' bs' h1)
 
 /-- **The blocks that a claim holds are distinct.** -/
 theorem AllocGo.nodup {Mid : List (BitVec 64 × Nat) → DataMem → Prop} {stop : MachineState → Prop} {End : List (BitVec 64 × Nat) → MachineState → Prop} : ∀ (k : Nat) (bs : List (BitVec 64 × Nat)) (st : MachineState), bs.Nodup →
@@ -82,13 +82,13 @@ structure BlocksBody [Host] (C : SiteC) (rt : Runtime) (T : Nat) (tbs : Nat → 
     (R W : Claim → BitVec 64 → Prop) (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (N : Claim → Nat) (stop : MachineState → Prop) (Wr : BitVec 64 → Prop) (s : MachineData) : Prop where
   data : job.data = rspOf m0 - BitVec.ofNat 64 F + BitVec.ofNat 64 C.env
   vtable : job.vtable = addrOf C.vt
-  tasks : job.tasks = (reg s C.tk).toNat
+  tasks : job.tasks = (C.tkVal s (rspOf m0 - BitVec.ofNat 64 F)).toNat
   small : job.tasks < 2 ^ 62
   bytes : ∀ q, J q → (FrLow m0 F q ∧ ¬ FrW C (rspOf m0 - BitVec.ofNat 64 F) q) ∨ InRegions own q ∨ InRegions ts q
   reads : ∀ c q, ClaimOf T job.tasks c → R c q → J q
   writes : ∀ c q, ClaimOf T job.tasks c → W c q → J q ∧ Wr q
   wr : ∀ q, Wr q → InRegions own q
-  run : ClaimRunSlots rt Sd T tbs False job cell J Slots.none R W Q N stop s.dmem
+  run : EachCause (fun h e ↦ @ClaimRunSlots h rt Sd T tbs False job cell J Slots.none R W Q N e s.dmem) stop
   apart : ∀ c c', ClaimOf T job.tasks c → ClaimOf T job.tasks c' → RangesApart c c' → ∀ q, W c q → ¬ (W c' q ∨ R c' q)
   frame : ∀ c bs d d', ClaimOf T job.tasks c → Q c bs d → (∀ q, R c q ∨ W c q ∨ InRegions bs q → d'.get? q = d.get? q) → Q c bs d'
 
@@ -148,10 +148,13 @@ theorem disp_blocks (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (h : Ca
         writes := B.writes
         wr := g3
         run := fun {o m slot out J₀ I} hA hm hmap hJ ↦ ?_ }
-    have hrun := B.run.nodup
+    obtain ⟨stp, hcs, hrn⟩ := B.run
+    have hrun : ∀ short, @ClaimRunSlots (Host.because short) rt Sd T sc.tbs False job cell J Slots.none R W (fun c bs d ↦ Q c bs d ∧ bs.Nodup) N (stp short) st.data.dmem := fun short ↦ by
+      let _ := Host.because short
+      exact (hrn short).nodup
     have huse := use_none (J := J) B.apart (Q := fun c bs d ↦ Q c bs d ∧ bs.Nodup) (fun c bs d d' hc hQ hq ↦ ⟨B.frame c bs d d' hc hQ.1 hq, hQ.2⟩) m.dmem
-    refine (ClaimRunSlots.dispatch hd hA (ids := False) (fun c hc m' ks h1 h2 h3 h4 hh h5 ↦ hrun c hc m' ks h1 h2 h3 h4 hh fun q hq ↦
-      (h5 q hq).trans (hm q (hq.1.elim (B.reads c q hc) fun hx ↦ (B.writes c q hc hx).1))) huse hJ (hhole _ _ hA.rtAt.1) (fun h ↦ h.elim)).mono fun st hx ↦ hx.imp_right fun ⟨a, b, w, γ, hγ⟩ ↦ ?_
+    refine (ClaimRunSlots.dispatch_each hd hA (ids := False) (N := N) ⟨stp, hcs, fun short c hc m' ks h1 h2 h3 h4 hh h5 ↦ hrun short c hc m' ks h1 h2 h3 h4 hh fun q hq ↦
+      (h5 q hq).trans (hm q (hq.1.elim (B.reads c q hc) fun hx ↦ (B.writes c q hc hx).1))⟩ huse hJ (hhole _ _ hA.rtAt.1) (fun h ↦ h.elim)).mono fun st hx ↦ hx.imp_right fun ⟨a, b, w, γ, hγ⟩ ↦ ?_
     have hwp := there_wp hA.there
     subst hwp
     obtain ⟨cs0, gs0, ht0, -, -, ⟨⟨cs, gs, l', ht, hQ, hdis, hU, hst, hnew, hhole, hkept, -, hso⟩, hw, hid⟩⟩ := hγ.out

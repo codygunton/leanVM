@@ -37,7 +37,7 @@ public section
 theorem site_out : (230, some "malloc@GOTPCREL") ∈ callsIn recCode 0 recCode.length := by heavy_decide
 
 /-- The words of the terms say that the 136 bytes moved. -/
-theorem moves_words [Kraken.Labels] {m m' : MachineData} {p p' : BitVec 64} {n : Nat} (h : ∀ j < n, ∃ v, WordAt m.dmem (off p (8 * j)) 8 v ∧ WordAt m'.dmem (off p' (8 * j)) 8 v) : Moves m.dmem m'.dmem p p' (8 * n) := fun i hi ↦ by
+theorem moves_words [Host] {m m' : MachineData} {p p' : BitVec 64} {n : Nat} (h : ∀ j < n, ∃ v, WordAt m.dmem (off p (8 * j)) 8 v ∧ WordAt m'.dmem (off p' (8 * j)) 8 v) : Moves m.dmem m'.dmem p p' (8 * n) := fun i hi ↦ by
   obtain ⟨v, h1, h2⟩ := h (i / 8) (by omega)
   have h3 := moves_word h1 h2 (i % 8) (Nat.mod_lt _ (by decide))
   rw [off, off, BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, Nat.div_add_mod] at h3
@@ -49,7 +49,7 @@ theorem moved_mem (a : RecArgs) (m0 : MachineData) {j : Nat} (hj : j < 17) : (31
   List.mem_append_right _ (List.mem_map_of_mem (f := fun j ↦ (3136 + 8 * j, wordOf m0.dmem (off a.basis (24 + 8 * j)) 8)) (List.mem_range.mpr hj))
 
 /-- **The terms' bytes in the frame.** -/
-theorem terms_move [Kraken.Labels] {a : RecArgs} {m0 m : MachineData} (hw : ArgWords a m0.dmem) (h : ∀ j < 17, FrWord m0 (3136 + 8 * j) (wordOf m0.dmem (off a.basis (24 + 8 * j)) 8) m) :
+theorem terms_move [Host] {a : RecArgs} {m0 m : MachineData} (hw : ArgWords a m0.dmem) (h : ∀ j < 17, FrWord m0 (3136 + 8 * j) (wordOf m0.dmem (off a.basis (24 + 8 * j)) 8) m) :
     Moves m0.dmem m.dmem (off a.basis 24) (fr m0 3136) 136 := by
   have h1 : Moves m0.dmem m.dmem (off a.basis 24) (fr m0 3136) (8 * 17) := moves_words fun j hj ↦ by
     refine ⟨wordOf m0.dmem (off a.basis (24 + 8 * j)) 8, ?_, ?_⟩
@@ -141,11 +141,11 @@ theorem enter_alloc (hp : Placed recCode k) (hmal : MallocSpec rt Sr) (hSr : Sr 
     have hret : retOf s1.data = Host.addrOf (k + 231) := hl.2.2.2
     refine malloc_step (F := recFrame) (n := 8) (N := 24 * N) H hAr hmal hSr (by decide) (by decide) M1.kept hl.2.2.1 (by rw [hdi, nat64 (by omega)]) (by omega) hr1 fun s2 σ2 hpc2 hsp2 ⟨hsv, hf2, hs2, hps2⟩ hr12 hr2 hcase ↦ ?_
     have W1 := fun x hx ↦ M1.word (h.words x hx) (keep (L := frOf limQ) (by decide) (by decide) (by decide) x hx).1 (keep (L := frOf limQ) (by decide) (by decide) (by decide) x hx).2
-    obtain ⟨own2, hk2, hsub2, hax⟩ : ∃ own2, CallKept rt S σ T pool wp tb cell sc recFrame (a.owned ++ a.psBufs.blocks) a.ps m0 σ2 sc.lines own2 s2.data ∧ (∀ b ∈ own0 a m0, b ∈ own2) ∧
-        (reg s2.data .rax = 0 ∨ reg s2.data .rax ≠ 0 ∧ (reg s2.data .rax).toNat % 8 = 0 ∧ own2 = (reg s2.data .rax, 24 * N) :: own0 a m0) := by
-      rcases hcase with ⟨h0, hk2⟩ | ⟨h0, hal, -, hk2⟩
-      · exact ⟨_, hk2, fun _ h ↦ h, .inl h0⟩
-      · exact ⟨_, hk2, fun _ h ↦ List.mem_cons_of_mem _ h, .inr ⟨h0, hal 3 (by decide) (by omega), rfl⟩⟩
+    obtain ⟨own2, hk2, hsub2, hax, hrf⟩ : ∃ own2, CallKept rt S σ T pool wp tb cell sc recFrame (a.owned ++ a.psBufs.blocks) a.ps m0 σ2 sc.lines own2 s2.data ∧ (∀ b ∈ own0 a m0, b ∈ own2) ∧
+        ((reg s2.data .rax = 0 ∨ reg s2.data .rax ≠ 0 ∧ (reg s2.data .rax).toNat % 8 = 0 ∧ own2 = (reg s2.data .rax, 24 * N) :: own0 a m0)) ∧ (reg s2.data .rax = 0 → Host.refuses) := by
+      rcases hcase with ⟨h0, hrf, hk2⟩ | ⟨h0, hal, -, hk2⟩
+      · exact ⟨_, hk2, fun _ h ↦ h, .inl h0, fun _ ↦ hrf⟩
+      · exact ⟨_, hk2, fun _ h ↦ List.mem_cons_of_mem _ h, .inr ⟨h0, hal 3 (by decide) (by omega), rfl⟩, fun h ↦ absurd h h0⟩
     have M2 : Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 st.data.dmem (own0 a m0) recFrame σ2 sc.lines own2 (frOf limQ) s2.data := by
       have hf := M1.frame.trans hf2
       rw [List.append_nil] at hf
@@ -168,7 +168,7 @@ theorem enter_alloc (hp : Placed recCode k) (hmal : MallocSpec rt Sr) (hSr : Sr 
         have h2 : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (reg s2.data .rax) (reg s2.data .rax)) (BitVec.ofNat 64 0) = true := hl3.2.1.1
         rw [and_self64] at h2
         exact (is_eq h2).mpr rfl
-      refine .done _ (stop _ (rec_lib (fails := (· = 0)) site_out rfl hr1 hl.2.2.1 hret hr12 hpc2 hsp2 h0 hr3 (.inl ⟨hl3.2.2.1, ?_⟩)))
+      refine .done _ (stop _ (rec_lib (fails := (· = 0)) site_out rfl hr1 hl.2.2.1 hret hr12 hpc2 hsp2 h0 hr3 (.inl ⟨hl3.2.2.1, ?_, hrf h0⟩)))
       rw [show reg s3.data .rdi = _ from hl3.1.regs .rdi (.lit 8) rfl]
       exact (show BitVec.ofNat 64 8 ≠ 0 by decide)
     · rcases hax with h0 | ⟨h0, hal, hown⟩

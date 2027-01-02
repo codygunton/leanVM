@@ -46,11 +46,11 @@ def projLay (a : RecArgs) (m0 : MachineData) (T : Nat) (buf : BitVec 64) : Lay :
     buf := buf, T := a.B.terms, stack := a.stack.toArray, per := perA T a, nR := partsA T a, n := a.nLanes * partsA T a }
 
 /-- Where the job's data lie: in the frame, off the words that the dispatch and the code's own loop write; in a block that the call keeps; in read-only data. -/
-def ProjPlace [Kraken.Labels] (a : RecArgs) (m0 : MachineData) (q : BitVec 64) : Prop :=
+def ProjPlace [Host] (a : RecArgs) (m0 : MachineData) (q : BitVec 64) : Prop :=
   (∃ o, q = fr m0 o ∧ 132 ≤ o ∧ o + 48 < recFrame ∧ (o < 2176 ∨ 2200 ≤ o)) ∨ InRegions (stayBlocks a m0.dmem) q ∨ InRegions readOnly q
 
 /-- **What the code leaves for the job**, at a state `s`. -/
-structure ProjMem [Kraken.Labels] (a : RecArgs) (m0 : MachineData) (T : Nat) (buf : BitVec 64) (s : MachineData) : Prop where
+structure ProjMem [Host] (a : RecArgs) (m0 : MachineData) (T : Nat) (buf : BitVec 64) (s : MachineData) : Prop where
   nums : ∀ w ∈ [(288, partsA T a), (752, perA T a), (136, a.B.terms.nBlocks), (336, 2 ^ a.laneVars), (256, a.B.terms.lowVars), (376, a.nTerms)], FrWord m0 w.1 w.2 s
   closure : FrWords m0 1168 [frA m0 288, frA m0 752, frA m0 136, a.stackBuf.toNat, a.stack.length, frA m0 336, frA m0 256, frA m0 3136, frA m0 376] s
   chain : FrWord m0 400 buf.toNat s ∧ FrWords m0 1680 [frA m0 400, frA m0 1168] s ∧ FrWord m0 1504 (frA m0 1680) s
@@ -66,7 +66,7 @@ public section
 theorem consts_sub : ∀ c ∈ consts, (c.1, c.2.1) ∈ recTables ++ calleeTables ∧ c.2.2 ∣ tableAlign c.1 := by decide +kernel
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E} {m0 s : MachineData} {buf : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E} {m0 s : MachineData} {buf : BitVec 64}
 
 /-- An object of words in the frame. -/
 theorem fr_obj (hS : recFrame + 8 ≤ S) (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecImage S σ T pool wp tb cell sc a m0) (htb : sc.tbs 0 = tb) {o : Nat} {vs : List Nat}
@@ -341,7 +341,7 @@ theorem per_ok (T nL : Nat) {nB : Nat} (h : 0 < nB) : 0 < perOf T nL nB ∧ perO
   omega
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E} {m0 s : MachineData} {buf : BitVec 64}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E} {m0 s : MachineData} {buf : BitVec 64}
 
 /-- **The sizes of the job's data.** -/
 theorem proj_shape (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hB : RecShape a) : ProverX64V3Clmul.Whir.Project.Shape (projLay a m0 T buf) a.nLanes := by

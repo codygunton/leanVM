@@ -39,7 +39,7 @@ set_option linter.unusedSectionVars false
 @[expose] public section
 
 /-- **`P` at `p` holds `f`**; the saved registers of the loops, the other blocks and the frame are as in `m1`. -/
-structure AddAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks : List (BitVec 64 × Nat)) (ps : BitVec 64) (m0 : MachineData) (σ' : RtState)
+structure AddAt [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks : List (BitVec 64 × Nat)) (ps : BitVec 64) (m0 : MachineData) (σ' : RtState)
     (lines' : Nat → BitVec 64 × Nat) (own : List (BitVec 64 × Nat)) (p : BitVec 64) (N : Nat) (m1 : MachineData) (f : Nat → E) (m : MachineData) : Prop where
   ck : CallKept rt S σ T pool wp tb cell sc recFrame blocks ps m0 σ' lines' own m
   stay : BdStay m0 recFrame ps [] (own.filter (· ∉ [(p, 24 * N)])) m1.dmem m.dmem

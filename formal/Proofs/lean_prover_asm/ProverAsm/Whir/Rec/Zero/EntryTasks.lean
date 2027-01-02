@@ -32,7 +32,7 @@ def perA (T : Nat) (a : RecArgs) : Nat := perOf T a.nLanes a.B.terms.nBlocks
 def partsA (T : Nat) (a : RecArgs) : Nat := partsOf (perA T a) a.B.terms.nBlocks
 
 /-- **Directive 195**, `m1` the state at directive 58, for `T` threads. -/
-structure At195 [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : RecArgs) (m0 m1 m : MachineData) : Prop where
+structure At195 [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : RecArgs) (m0 m1 m : MachineData) : Prop where
   mid : Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 m1.dmem (own0 a m0) recFrame σ sc.lines (own0 a m0) (frOf limB ++ frOf limC ++ frOf limP) m
   words : Ws m0 (words115 a m0 ++ words167 a ++ [(288, partsA T a), (752, perA T a)]) m
   few : 0 < partsA T a ∧ partsA T a < 2 ^ 15

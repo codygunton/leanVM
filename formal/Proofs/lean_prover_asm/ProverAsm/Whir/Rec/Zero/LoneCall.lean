@@ -29,7 +29,7 @@ set_option linter.unusedSectionVars false
 public section
 
 /-- **The postcondition of the runtime at the return of a function that holds `bs`**; the word of its return address is among the bytes that it may have written. -/
-theorem lone_post [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {W : BitVec 64 → Prop} {K bs : List (BitVec 64 × Nat)} {m0 m : MachineData} (h : LoneAt rt S σ0 W [] K m0 σ bs m)
+theorem lone_post [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {W : BitVec 64 → Prop} {K bs : List (BitVec 64 × Nat)} {m0 m : MachineData} (h : LoneAt rt S σ0 W [] K m0 σ bs m)
     (hr : ∀ r, calleeSaved r = true → m.regs.get64 r = m0.regs.get64 r) : RtPostRel rt S σ0 σ (fun p ↦ W p ∨ scratchRet m0 S p) (fun _ ↦ False) m0 m := by
   refine ⟨⟨hr, fun p hp hm ↦ h.body.kept p (fun hz ↦ ?_) hm⟩, h.body.at_.1, h.body.at_.2.1, fun p hp ↦ h.body.same p fun hx ↦ hp ?_, fun p hp ↦ ?_, h.body.at_.2.2, h.body.thr⟩
   · rcases hz with h' | h' | ⟨_, h', _⟩

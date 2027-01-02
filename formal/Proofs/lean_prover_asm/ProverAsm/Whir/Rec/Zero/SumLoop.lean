@@ -54,7 +54,7 @@ structure SumEnv [Host] (S : Nat) (rt : Runtime) (σ : RtState) (T : Nat) (pool 
   w376 : FrWord m0 376 nT m1
 
 /-- **Before row `t`**: `P` holds the sum of the first `t` rows. -/
-structure SumsAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks : List (BitVec 64 × Nat)) (ps : BitVec 64) (m0 : MachineData) (σ' : RtState)
+structure SumsAt [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks : List (BitVec 64 × Nat)) (ps : BitVec 64) (m0 : MachineData) (σ' : RtState)
     (lines' : Nat → BitVec 64 × Nat) (own : List (BitVec 64 × Nat)) (p : BitVec 64) (nL nT nR : Nat) (out : BitVec 64) (rows : Nat → Array E) (m1 : MachineData) (t : Nat) (m : MachineData) : Prop where
   ck : CallKept rt S σ T pool wp tb cell sc recFrame blocks ps m0 σ' lines' own m
   stay : BdStay m0 recFrame ps [] (own.filter (· ∉ [(p, 24 * (nL * nT))])) m1.dmem m.dmem

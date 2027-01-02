@@ -31,7 +31,7 @@ open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **The sink's half of a call of the encode `a`**, at the callee's entry `m` with `S` bytes of stack: the job `j`, its bytes `J`, its heap `H`. `rs`: what the call reads or writes beside the job.
 
@@ -186,7 +186,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {StpS : MachineState → Prop} {exe : Executable} {rt : Runtime} {S Ss : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {j : SinkJob} {J : BitVec 64 → Prop}
+variable [Host] {StpS : MachineState → Prop} {exe : Executable} {rt : Runtime} {S Ss : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {j : SinkJob} {J : BitVec 64 → Prop}
   {H : DataMem → List (BitVec 64 × Nat)} {m m' : MachineData}
 
 /-- **The precondition of `with_message`** from its two halves. -/

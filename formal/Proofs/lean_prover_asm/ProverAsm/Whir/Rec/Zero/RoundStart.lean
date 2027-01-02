@@ -242,12 +242,12 @@ theorem to_rounds (V : ProjEnv rt S Sd σ T pool wp tb cell sc a W m0 k kt kp kf
   have b2 := a2.trans ⟨hf2, hs2, hps2⟩
   have p2 : s2.pc = Host.addrOf (k + 672) := hpc2.trans hl.2.2.2
   obtain ⟨q, hq⟩ : ∃ q, reg s2.data .rax = q := ⟨_, rfl⟩
-  obtain ⟨own2, ck2, hsub, hax⟩ : ∃ own2, CallKept rt S σ T pool wp tb cell sc recFrame (a.owned ++ a.psBufs.blocks) a.ps m0 σ2 lines' own2 s2.data ∧ (∀ b ∈ ((p, 24 * N) :: blkAt m0.dmem a.basis 24) ++ rest, b ∈ own2) ∧
-      (q = 0 ∨ q ≠ 0 ∧ q.toNat % 8 = 0 ∧ own2 = (q, 144) :: (((p, 24 * N) :: blkAt m0.dmem a.basis 24) ++ rest)) := by
+  obtain ⟨own2, ck2, hsub, hax, hrf⟩ : ∃ own2, CallKept rt S σ T pool wp tb cell sc recFrame (a.owned ++ a.psBufs.blocks) a.ps m0 σ2 lines' own2 s2.data ∧ (∀ b ∈ ((p, 24 * N) :: blkAt m0.dmem a.basis 24) ++ rest, b ∈ own2) ∧
+      ((q = 0 ∨ q ≠ 0 ∧ q.toNat % 8 = 0 ∧ own2 = (q, 144) :: (((p, 24 * N) :: blkAt m0.dmem a.basis 24) ++ rest))) ∧ (q = 0 → Host.refuses) := by
     rw [hq] at hcase
-    rcases hcase with ⟨e, hk2⟩ | ⟨e, hal, -, hk2⟩
-    · exact ⟨_, hk2, fun _ h ↦ h, .inl e⟩
-    · exact ⟨_, hk2, fun _ h ↦ List.mem_cons_of_mem _ h, .inr ⟨e, hal 3 (by decide) (by omega), rfl⟩⟩
+    rcases hcase with ⟨e, hrf, hk2⟩ | ⟨e, hal, -, hk2⟩
+    · exact ⟨_, hk2, fun _ h ↦ h, .inl e, fun _ ↦ hrf⟩
+    · exact ⟨_, hk2, fun _ h ↦ List.mem_cons_of_mem _ h, .inr ⟨e, hal 3 (by decide) (by omega), rfl⟩, fun h ↦ absurd h e⟩
   have f2 : ∀ {o v : Nat}, FrWord m0 o v st.data → clear [(0, 0), (2176, 2424)] o = true → o + 8 ≤ recFrame + 8 + 8 → FrWord m0 o v s2.data := fun hw hc ho ↦ b2.frame.frWord hw hc ho
   have w8 : FrWord m0 8 (tb + addrOf inTaskDtpoffLabel).toNat st.data := h.more (8, _) (List.mem_of_getElem? (i := 0) rfl)
   have w78 : FrWord m0 7824 a.ps.toNat st.data := hs1 (7824, _) (List.mem_of_getElem? (i := 9) rfl)
@@ -267,7 +267,7 @@ theorem to_rounds (V : ProjEnv rt S Sd σ T pool wp tb cell sc a W m0 k kt kp kf
   · have e : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 q q) (BitVec.ofNat 64 0) = true := hl3.2.1.1
     rw [andW] at e
     have h9 : reg s2.data .rax = 0 := hq.trans ((ProverAsm.Whir.Rec.Weights.is_eq e).mpr rfl)
-    refine .done _ (stop _ (rec_lib (fails := (· = 0)) site_rounds rfl hr1 hl.2.2.1 hl.2.2.2 hr12 hpc2 hsp2 h9 hr3 (.inl ⟨hl3.2.2.1, ?_⟩)))
+    refine .done _ (stop _ (rec_lib (fails := (· = 0)) site_rounds rfl hr1 hl.2.2.1 hl.2.2.2 hr12 hpc2 hsp2 h9 hr3 (.inl ⟨hl3.2.2.1, ?_, hrf (hq.symm.trans h9)⟩)))
     rw [show reg s3.data .rdi = _ from hl3.1.regs .rdi (.lit 8) rfl]
     exact (show BitVec.ofNat 64 8 ≠ 0 by decide)
   have e0 : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 q q) (BitVec.ofNat 64 0) = false := hl3.2.1.1
@@ -313,7 +313,10 @@ theorem to_rounds (V : ProjEnv rt S Sd σ T pool wp tb cell sc a W m0 k kt kp kf
   rw [hp] at h1
   have esP : EsAt s3.data.dmem p (a.B.terms.project T a.stack.toArray).toList := es_own h1 b9.own (List.mem_append_left _ List.mem_cons_self) (by rw [Array.length_toList, hP])
   have esN : ∀ {q : BitVec 64}, EsAt s3.data.dmem q [] := fun {q} ↦ ⟨by show q.toNat + 24 * 0 ≤ _; have := q.isLt; omega, fun i hi ↦ absurd hi (Nat.not_lt_zero i)⟩
-  have hN63 : 24 * N < 2 ^ 63 := (own_live hk (b := (p, 24 * N)) (by rw [List.cons_append]; exact List.mem_cons_self)).2.2.2.1
+  have hN63 : 24 * N < 2 ^ 63 := by
+    have := (own_live hk (b := (p, 24 * N)) (by rw [List.cons_append]; exact List.mem_cons_self)).2.2.2.1
+    simp only at this
+    omega
   have hPl : (a.B.terms.project T a.stack.toArray).toList.length = N := by rw [Array.length_toList, hP]
   have hN0 : 0 < N := by
     have := (own_live hk (b := (p, 24 * N)) (by rw [List.cons_append]; exact List.mem_cons_self)).2.2.2.2.1

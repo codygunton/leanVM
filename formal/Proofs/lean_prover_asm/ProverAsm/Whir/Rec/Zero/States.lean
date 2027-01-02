@@ -112,11 +112,11 @@ end
 /-- The words that are in the frame from `AtProject` on, and the four that come right after it. -/
 def zeroWords1 (a : RecArgs) : List (Nat × Nat) :=
   [(216, 6), (368, a.nLanes), (536, (2 ^ 63 - 1) / 24), (544, a.data.toNat), (736, 64), (2064, a.levels.length), (2072, a.config.toNat), (2080, a.configBufs.folds.toNat), (2648, a.configBufs.rates.toNat), (7824, a.ps.toNat)]
-def zeroWords2 [Kraken.Labels] (a : RecArgs) (tb : BitVec 64) : List (Nat × Nat) :=
+def zeroWords2 [Host] (a : RecArgs) (tb : BitVec 64) : List (Nat × Nat) :=
   [(8, (tb + addrOf inTaskDtpoffLabel).toNat), (160, a.nLanes - 1), (680, (a.levels.map (·.logInvRate)).headD 0 + a.μ - (a.levels.map (·.fold)).headD 0), (928, a.levels.length)]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- Words of the frame from offset `o` on. -/
 def FrWords (m0 : MachineData) (o : Nat) (vs : List Nat) (m : MachineData) : Prop := ∀ i < vs.length, FrWord m0 (o + 8 * i) (vs.getD i 0) m

@@ -59,7 +59,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' σ'' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E} {m0 m m' : MachineData} {pb : PsBufs} {sp : Sponge}
+variable [Host] {rt : Runtime} {S : Nat} {σ σ' σ'' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E} {m0 m m' : MachineData} {pb : PsBufs} {sp : Sponge}
   {lines' lines'' : Nat → BitVec 64 × Nat} {X X' : List (BitVec 64 × Nat)} {ps : ProverState} {L : List (Nat × Nat)}
 
 /-- **What the cuts share, after a step** that leaves the `ProverState`. -/

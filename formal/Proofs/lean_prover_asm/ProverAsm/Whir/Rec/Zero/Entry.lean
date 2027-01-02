@@ -30,14 +30,14 @@ set_option linter.unusedSectionVars false
 def own0 (a : RecArgs) (m0 : MachineData) : List (BitVec 64 × Nat) := blkAt m0.dmem a.basis 24 ++ (stayBlocks a m0.dmem ++ a.psBufs.blocks)
 
 /-- Words of the frame. -/
-def Ws [Kraken.Labels] (m0 : MachineData) (l : List (Nat × Nat)) (m : MachineData) : Prop := ∀ w ∈ l, FrWord m0 w.1 w.2 m
+def Ws [Host] (m0 : MachineData) (l : List (Nat × Nat)) (m : MachineData) : Prop := ∀ w ∈ l, FrWord m0 w.1 w.2 m
 
 /-- The words that the first checks leave. -/
 def words58 (a : RecArgs) : List (Nat × Nat) :=
   [(16, a.stack.length), (544, a.data.toNat), (2064, a.levels.length), (2072, a.config.toNat), (2080, a.configBufs.folds.toNat), (2648, a.configBufs.rates.toNat)]
 
 /-- **Directive 58**: the frame is there, the first checks are done. -/
-structure At58 [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : RecArgs) (m0 m : MachineData) : Prop where
+structure At58 [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : RecArgs) (m0 m : MachineData) : Prop where
   kept : CallKept rt S σ T pool wp tb cell sc recFrame (a.owned ++ a.psBufs.blocks) a.ps m0 σ sc.lines (own0 a m0) m
   same : OwnSame ((a.ps, proverStateBytes) :: own0 a m0) m0.dmem m.dmem
   words : Ws m0 (words58 a) m

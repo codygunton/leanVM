@@ -189,7 +189,7 @@ theorem tasks_num : ∀ e < 61, ∀ j < 15, perB (BitVec.ofNat 64 (2 ^ e)) (BitV
     partsB (BitVec.ofNat 64 (2 ^ e)) (BitVec.ofNat 64 (2 ^ j)) (BitVec.ofNat 64 j) = BitVec.ofNat 64 (partsOf (perE e j) (2 ^ j)) ∧ perE e j ≤ 2 ^ j ∧ 0 < perE e j ∧ partsOf (perE e j) (2 ^ j) ≤ 2 ^ j ∧
       0 < partsOf (perE e j) (2 ^ j) := by decide +kernel
 
-theorem tasks_eval [Kraken.Labels] {env : Env} {e j : Nat} (he : e < 61) (hj : j < 15) (h1 : env.vars 18 = BitVec.ofNat 64 (2 ^ e)) (h2 : env.vars 19 = BitVec.ofNat 64 (2 ^ j)) (h3 : env.vars 20 = BitVec.ofNat 64 j) :
+theorem tasks_eval [Host] {env : Env} {e j : Nat} (he : e < 61) (hj : j < 15) (h1 : env.vars 18 = BitVec.ofNat 64 (2 ^ e)) (h2 : env.vars 19 = BitVec.ofNat 64 (2 ^ j)) (h3 : env.vars 20 = BitVec.ofNat 64 j) :
     perS.eval env = BitVec.ofNat 64 (perE e j) ∧ partsS.eval env = BitVec.ofNat 64 (partsOf (perE e j) (2 ^ j)) := by
   have h := tasks_num e he j hj
   rw [← h1, ← h2, ← h3] at h
