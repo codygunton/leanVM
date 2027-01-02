@@ -482,6 +482,21 @@ theorem worker_there : TopologyAt 2 (mB d W).dmem ∧ PoolPre pE wE 2 ((scW C).t
   obtain ⟨h1, -, -, h2, -⟩ := A.grown.ready A.facts A.threads
   exact ⟨h1.1, h1.2.1 (Nat.le_refl _), (h2 (Nat.le_refl _)).2.1 1 (by decide) (by decide)⟩
 
+/-- **Each byte of the inputs**, the committed columns' too, is in none of the constants, vtables and `tls_index`es that `mle_eval_par` and the threads read. -/
+theorem inputs_ro : ∀ q, (argsB W).inputs q →
+    ¬ InRegions (tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++ tableRegions balanceRodata ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))) q ∧ ¬ ThreadRo q := fun q hq ↦ by
+  have hq := in_area hq
+  refine ⟨fun ⟨r, hr, hx⟩ ↦ ?_, free_ro A.facts (.inl ⟨by omega, by omega⟩)⟩
+  have st : Read r := by
+    rcases List.mem_append.mp hr with hr | hr
+    · exact ro_read A.facts r (List.mem_append_left _ hr)
+    · refine read_vtables A.facts (fun v hv ↦ slotsB v ?_) r hr
+      simp only [List.mem_append] at hv ⊢
+      tauto
+  have h1 := st.2.1
+  have := (NativeRustcX64.Sym.inRange_iff (by omega)).mp hx
+  omega
+
 end
 
 /-- **There is such a state**, for the model library that owns the hole. -/
@@ -532,6 +547,7 @@ theorem bus_rows_say {Cut : (k S : Nat) → (σ : RtState) → (T : Nat) → (po
 end
 
 #guard_axioms balance_call_two
+#guard_axioms inputs_ro
 #guard_axioms bus_rows_two
 #guard_axioms bus_rows_say
 
