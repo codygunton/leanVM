@@ -41,7 +41,7 @@ theorem ready_from [Host] {B k ks ke km Sw kp S0 T h : Nat} {σ : RtState} {x : 
     {tb : BitVec 64} {off : Nat} {H : BitVec 64 → Prop} {m0 : MachineData} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit}
     (E : ExecPremises B k ks ke km Sw σ x program bl tb off S0 H m0 m1 y es) (hprove : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (hwith : ∃ kw, Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code kw)
     (hsh : SharedCall callRepr tb (tb + addrOf workerIdDtpoffLabel) off σ m0 H S0 σ program bl m0) (hb : ProverAsm.Contract.Layout.TablesBuilt m0.dmem) (hS : B + 16416 ≤ S0)
-    (hmc : MemcpySpec (wrt B) (S0 - 1024)) (hsp : (rspOf m0).toNat = 0x40000008) (hi : HeapInv σ m0.dmem h) (hT : TopologyAt T m0.dmem) :
+    (hmc : MemcpySpec (wrt B) (S0 - 1024)) (hsp : (rspOf m0).toNat = 0x40000008) (hi : HeapInv σ m0.dmem h) (hT : TopologyAt T m0.dmem) (hbase : m0.fsBase = Host.tp) :
     ∃ (t : Nat → MachineState) (j : Nat), Trace t ∧ t 0 = ⟨m0, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ ∧ (t j).pc = Kraken.label! executeOnceLabel ∧
       ExecuteOncePre (publishVocab tb off σ m0 m0.dmem) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ H q) σ m0 callRepr ((wrt B).withBudget B)
         (B + 6688 + segRunFrame + frameSize) σ H x program bl true (t j).data ∧
@@ -54,7 +54,7 @@ theorem ready_from [Host] {B k ks ke km Sw kp S0 T h : Nat} {σ : RtState} {x : 
   obtain ⟨So, hSo⟩ : ∃ So, B + 6688 + segRunFrame + frameSize = So := ⟨_, rfl⟩
   rw [hSo]
   rw [h1, h2] at hSo
-  obtain ⟨t, j, ht, h0, hpc, hpre, hown, hr, hT', same⟩ := once_reached (So := So) hprove hw E.start hsh hb hmc (by omega) hT
+  obtain ⟨t, j, ht, h0, hpc, hpre, hown, hr, hT', same⟩ := once_reached (So := So) hprove hw E.start hsh hb hmc (by omega) hT E.noLib hbase
   rw [hsp] at hr
   exact ⟨t, j, ht, h0, hpc, hpre, hi.frame hown, by rw [hr]; decide, hT', by rw [hr, hsp]; decide, same⟩
 
@@ -68,7 +68,7 @@ theorem ready_of [Host] {k ks ke km Sw kp cd S0 T : Nat} {σ : RtState} {x : Pro
         (8000 + segRunFrame + frameSize) σ H x program bl true (t j).data ∧
       HeapInv σ (t j).data.dmem Cells1216.bump0 ∧ 0x20000000 + 2896 ≤ (rspOf (t j).data).toNat ∧ TopologyAt T (t j).data.dmem := by
   have hS : 1312 + 128448 ≤ S0 := Nat.le_trans (Nat.le_max_left _ _) P.stack
-  obtain ⟨t, j, h0, h1, h2, h3, h4, h5, h6, -⟩ := ready_from E P.prove (PlacedCode.runCode P.list P.more P.execution).executeWith P.call.shared P.call.tables (by omega) (hmc _) hsp hi hT
+  obtain ⟨t, j, h0, h1, h2, h3, h4, h5, h6, -⟩ := ready_from E P.prove (PlacedCode.runCode P.list P.more P.execution).executeWith P.call.shared P.call.tables (by omega) (hmc _) hsp hi hT P.base
   exact ⟨t, j, h0, h1, h2, h3, h4, h5, h6⟩
 
 /-- **`execute_once`'s call, reached, with the heap as at `cpu::prove`'s call.** The program has one instruction, no hint, no stream and an empty frame. -/

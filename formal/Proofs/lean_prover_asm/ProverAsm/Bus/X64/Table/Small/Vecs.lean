@@ -43,7 +43,7 @@ theorem st_align (X : Ctx rt S Sr σ0 m0 Q y k kf ka kb kc) (P : Pt rt S σ0 m0 
     (hret : retOf st.data = Host.addrOf (k + i)) (hdi : reg st.data .rdi = fB m0 + 248#64) (hsi : reg st.data .rsi = 64#64) (hdx : reg st.data .rdx = BitVec.ofNat 64 (192 * y.w)) {br : Reg64}
     (hok : goS (gotP "free" 8 (frL [])) [j] i (.at j) 0 [br] [(.rsp, .ptr 0 8), (br, .load 0 248 8)] [] [(failB, true)] [] [] = true)
     (hko : goS (gotP "free" 8 (frL [])) [j] i (.at j) 0 [br] [(.rsp, .ptr 0 8), (br, .lit 0)] [] [(failB, false)] [] [] = true)
-    (bad : ∀ σ' st', Pt rt S σ0 m0 Q σ' bs 8 (ws1 m0 Q y q1) st'.data → st'.pc = Host.addrOf (k + j) → reg st'.data br = 0 → Eventually (step1 Host.exe) R st')
+    (bad : ∀ σ' st', Pt rt S σ0 m0 Q σ' bs 8 (ws1 m0 Q y q1) st'.data → st'.pc = Host.addrOf (k + j) → reg st'.data br = 0 → Host.refuses → Eventually (step1 Host.exe) R st')
     (ok : ∀ σ' st' q, Pt rt S σ0 m0 Q σ' ((q, 192 * y.w) :: bs) 8 (ws1 m0 Q y q1) st'.data → st'.pc = Host.addrOf (k + j) → reg st'.data br = q → q ≠ 0 → q.toNat % 64 = 0 →
       (∀ r, calleeSaved r = true → r ≠ br → st'.data.regs.get64 r = st.data.regs.get64 r) → (∀ a, InRegions bs a → st'.data.dmem.get? a = st.data.dmem.get? a) → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
@@ -52,11 +52,11 @@ theorem st_align (X : Ctx rt S Sr σ0 m0 Q y k kf ka kb kc) (P : Pt rt S σ0 m0 
   have hk : offsOk [(0, 8), (248, 256)] ((ws1 m0 Q y q1).map (·.1)) = true := ok1 (by decide)
   have hsp := base_eq P.rsp
   have rg : ∀ {r : Reg64}, calleeSaved r = true → r ≠ br → r ∉ [br] := fun _ h ↦ by simpa using h
-  refine memalign_run X.memalign X.E X.hSr P.run hpc hsp (o := 248) (by decide) (by decide) hdi hsi (n := 192 * y.w) (by rw [hdx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hw]) (by omega) (fun σ' st' c r hz ↦ ?_)
+  refine memalign_run X.memalign X.E X.hSr P.run hpc hsp (o := 248) (by decide) (by decide) hdi hsi (n := 192 * y.w) (by rw [hdx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hw]) (by omega) (fun σ' st' c r hz why ↦ ?_)
     fun σ' st' q c r hz hq ha hW ↦ ?_
   · have P' := P.call X.E X.hSr c r (fun _ h ↦ h.elim) hk (fun _ h ↦ h)
     refine P'.to (sp' := 8) (ws' := ws1 m0 Q y q1) X.E X.hp (c.pc.trans hret) hko free_mem (by decide) (fun env ev ↦ bad1 ?_) (by simp) (by decide) (ok1 (by decide)) (fun _ h ↦ h) fun st2 _ _ P2 _ hs h1 _ ↦
-      bad σ' st2 P2 hs (h1 (br, .lit 0) (by simp))
+      bad σ' st2 P2 hs (h1 (br, .lit 0) (by simp)) why
     rw [failB_ev, ev.reg]
     simpa using hz
   · have P' := P.call X.E X.hSr c r (fun a ha ↦ .inl (by rw [← hdi]; exact ha)) hk (fun _ h ↦ h)
@@ -357,8 +357,8 @@ theorem st_second (X : Ctx rt S Sr σ0 m0 Q y k kf ka kb kc) (hR : ∀ st, Alloc
       retOf st'.data = Host.addrOf (k + 188) → reg st'.data .rdi = fB m0 + 248#64 → reg st'.data .rsi = 64#64 → reg st'.data .rdx = BitVec.ofNat 64 (192 * y.w) → reg st'.data .rbx = Q →
         reg st'.data .r12 = argA m0 → reg st'.data .r13 = q2 → Rows y q1 st'.data.dmem y.w → Vs st'.data.dmem q2 y.w (loF y) → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have h0 := X.w0
-  refine st_align X P1 pc1 ret1 di1 si1 dx1 c113 c113' (fun σ2 s2 P2 pc2 z2 ↦ ?_) fun σ2 s2 q2 P2 pc2 b2 n2 a2 _ k2 ↦ ?_
-  · refine P2.to (sp' := 8) (ws' := []) X.E X.hp pc2 c126' free_mem (by decide) (fun env ev ↦ bad1 ?_) (by simp) (by decide) rfl (fun _ h ↦ by cases h) fun s3 _ _ P3 _ hs _ _ ↦ err_run X hR P3 hs c1055 (by decide) (by decide)
+  refine st_align X P1 pc1 ret1 di1 si1 dx1 c113 c113' (fun σ2 s2 P2 pc2 z2 why ↦ ?_) fun σ2 s2 q2 P2 pc2 b2 n2 a2 _ k2 ↦ ?_
+  · refine P2.to (sp' := 8) (ws' := []) X.E X.hp pc2 c126' free_mem (by decide) (fun env ev ↦ bad1 ?_) (by simp) (by decide) rfl (fun _ h ↦ by cases h) fun s3 _ _ P3 _ hs _ _ ↦ err_run X hR P3 hs c1055 (by decide) (by decide) why
     rw [isZ_ev, show (Sym.reg Reg64.r13).eval env = _ from (ev.reg .r13).trans z2]; rfl
   have h1 : (q1, 192 * y.w) ∈ [(q2, 192 * y.w), (q1, 192 * y.w)] := by simp
   refine P2.to (sp' := 8) (ws' := ws1 m0 Q y q1) X.E X.hp pc2 c126 free_mem (by decide) (fun env ev ↦ bad1 ?_) (by simp) (by decide) (ok1 (by decide)) (fun _ h ↦ h) fun s3 env ev P3 D3 hs3 g3 _ ↦ ?_
@@ -386,8 +386,8 @@ theorem st_third (X : Ctx rt S Sr σ0 m0 Q y k kf ka kb kc) (hR : ∀ st, AllocS
   have h0 := X.w0
   have h1 : (q1, 192 * y.w) ∈ [(q2, 192 * y.w), (q1, 192 * y.w)] := by simp
   have h2 : (q2, 192 * y.w) ∈ [(q2, 192 * y.w), (q1, 192 * y.w)] := by simp
-  refine st_align X P4 pc4 ret4 di4 si4 dx4 c188 c188' (fun σ5 s5 P5 pc5 z5 ↦ ?_) fun σ5 s5 q3 P5 pc5 b5 n5 a5 g5 k5 ↦ ?_
-  · refine P5.to (sp' := 8) (ws' := []) X.E X.hp pc5 c195' free_mem (by decide) (fun env ev ↦ bad1 ?_) (by simp) (by decide) rfl (fun _ h ↦ by cases h) fun s6 _ _ P6 _ hs _ _ ↦ err_run X hR P6 hs c1060 (by decide) (by decide)
+  refine st_align X P4 pc4 ret4 di4 si4 dx4 c188 c188' (fun σ5 s5 P5 pc5 z5 why ↦ ?_) fun σ5 s5 q3 P5 pc5 b5 n5 a5 g5 k5 ↦ ?_
+  · refine P5.to (sp' := 8) (ws' := []) X.E X.hp pc5 c195' free_mem (by decide) (fun env ev ↦ bad1 ?_) (by simp) (by decide) rfl (fun _ h ↦ by cases h) fun s6 _ _ P6 _ hs _ _ ↦ err_run X hR P6 hs c1060 (by decide) (by decide) why
     rw [isZ_ev, show (Sym.reg Reg64.rbp).eval env = _ from (ev.reg .rbp).trans z5]; rfl
   have k1 : (q1, 192 * y.w) ∈ [(q3, 192 * y.w), (q2, 192 * y.w), (q1, 192 * y.w)] := by simp
   have k2' : (q2, 192 * y.w) ∈ [(q3, 192 * y.w), (q2, 192 * y.w), (q1, 192 * y.w)] := by simp

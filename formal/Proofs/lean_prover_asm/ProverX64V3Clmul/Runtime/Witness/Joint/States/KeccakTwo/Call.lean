@@ -96,6 +96,7 @@ theorem vt_at (hF : HostFacts G C) (hD : Data es) {l tramp : Label} (hl : l ∈ 
 def mK (G C : Label → Nat) : MachineData where
   regs := { rsp := 0x22000008, rdi := 0x20001000, rsi := 0x20002000, rdx := 0x20090000, rcx := 0x20040000, r8 := 0x8000, r9 := 0x20004000 }
   dmem := dT G C entK
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 /-- **The call**, with `B` bytes of stack for the library and `S` for the function's callees. -/
 def callK (B S : Nat) (G C : Label → Nat) : Call where

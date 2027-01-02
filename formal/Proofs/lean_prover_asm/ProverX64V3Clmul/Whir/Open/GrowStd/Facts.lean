@@ -35,7 +35,7 @@ structure Ok' [Host] (x : Fx) (v : Cx) (r : BitVec 64) : Prop where
 def OldB (x : Fx) (v : Cx) (d : MachineData) : Prop := ∀ q, InRegions v.old q → d.dmem.get? q = x.m0.dmem.get? q
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- What holds at every cut after the entry. -/
 structure Base (v : Cx) (r : BitVec 64) (g : Nat → BitVec 64) : Prop where

@@ -52,9 +52,9 @@ def enter (data : BitVec 64) (d : DataMem) : MachineData :=
 abbrev second : Claim := ⟨0, 1, 1⟩
 
 section
-variable [Host] {data : BitVec 64} {d : DataMem} {S : Nat}
+variable [Kraken.Labels] {data : BitVec 64} {d : DataMem} {S : Nat}
 
-omit [Host] in
+omit [Kraken.Labels] in
 /-- The stack's bytes are above `2 ^ 44`. -/
 theorem stack_hi (hS : S ≤ 2 ^ 44) {q : BitVec 64} (h : scratchRet (enter data d) S q) : 2 ^ 44 ≤ q.toNat ∧ q.toNat < 2 ^ 46 := by
   have e : rspOf (enter data d) = spW := rfl
@@ -62,14 +62,14 @@ theorem stack_hi (hS : S ≤ 2 ^ 44) {q : BitVec 64} (h : scratchRet (enter data
   rw [e] at h
   bv_omega
 
-omit [Host] in
+omit [Kraken.Labels] in
 theorem stack_ok (hS : S ≤ 2 ^ 44) (hd : ∀ q : BitVec 64, 2 ^ 44 ≤ q.toNat → (d.get? q).isSome) : StackOk (enter data d) S := by
   have e : rspOf (enter data d) = spW := rfl
   refine ⟨by rw [e]; exact Nat.le_trans hS (by decide), by rw [e]; decide, fun i hi ↦ hd _ ?_⟩
   rw [e]
   bv_omega
 
-omit [Host] in
+omit [Kraken.Labels] in
 /-- The entry's own part of `ClaimPre`. -/
 theorem claimPre (hS : S ≤ 2 ^ 44) (hd : ∀ q : BitVec 64, 2 ^ 44 ≤ q.toNat → (d.get? q).isSome) (hn : WordAt d (numW 1) 8 1) {job : Job} (hj : job.data = data)
     {Inv : DataMem → Prop} (hI : Inv d) {J : BitVec 64 → Prop} (hJ : ∀ q, J q → q.toNat < 2 ^ 44) :
@@ -103,7 +103,7 @@ theorem low_of {rs : List (BitVec 64 × Nat)} (h : ∀ r ∈ rs, r.1.toNat + r.2
   bv_omega
 
 /-- **The slots' invariant reads only the job's bytes.** -/
-theorem good_congr [Host] {y : SlotView} {P : DataMem → Prop} {inputs W : BitVec 64 → Prop} {d d' : DataMem} (h : y.Good P inputs W d)
+theorem good_congr [Kraken.Labels] {y : SlotView} {P : DataMem → Prop} {inputs W : BitVec 64 → Prop} {d d' : DataMem} (h : y.Good P inputs W d)
     (hd : ∀ q, y.Bytes inputs W q → d'.get? q = d.get? q) : y.Good P inputs W d' := by
   obtain ⟨⟨hw, hm, hnw, hst, ht, hts, hdn, hvn⟩, hro, hr, h1, h2⟩ := h
   have hin : ∀ {a : BitVec 64} {n i : Nat}, a.toNat + n ≤ 2 ^ 64 → i < n → InRange a n (a + BitVec.ofNat 64 i) := fun hn hi ↦

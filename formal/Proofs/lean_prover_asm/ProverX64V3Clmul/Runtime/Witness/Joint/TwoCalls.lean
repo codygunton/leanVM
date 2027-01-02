@@ -295,7 +295,7 @@ theorem TwoCall.entry (h : TwoCall b R M t) : ∃ Sw S Sc ke kp k ks kw T, Entry
   · rw [h.rt]
     exact hs
   · rw [h.rt]
-    exact (hrkCalls_of_lib dfKept2 entropy2 libc_in _ _).on hT
+    exact (hrkCalls_of_lib dfKept2 entropy2 libc_in _ _).on hT (by rw [hT0]; exact h.base)
 
 /-- **P.06, the clause on `start`**: the execution from the entry comes to the call of `start`, with the premises of this clause, where `TOPOLOGY` and `POOL` are as at the entry. -/
 theorem TwoCall.seed_start (h : TwoCall b R M t) : ∃ (Sw : Nat) (T : Nat → MachineState) (i : Nat),
@@ -308,7 +308,7 @@ theorem TwoCall.seed_start (h : TwoCall b R M t) : ∃ (Sw : Nat) (T : Nat → M
     I.apart q (.inl (.inl (.inl (I.ready.tablesMem q hq)))) (.inr (.inl hx))).along_trace E.trace E.base E.entry
   obtain ⟨kt, hkt⟩ : ∃ k, Placed ProverX64V3Clmul.Prove.LeanvmProverPinStart.code k :=
     E.list (_, _) (List.mem_flatten.mpr ⟨_, List.mem_of_getElem? (i := 9) (a := ProverAsm.Statement.X64.proveFns) rfl, List.mem_of_getElem? (i := 8) rfl⟩)
-  refine ⟨Sw, T, i, ⟨E.library.contracts, E.getenv, seedLinked_of E.list E.more E.tables, E.library.df, hst⟩, ⟨⟨kt, hkt, by rw [hi]; exact hkt.label (j := 0) rfl⟩, E.trace, E.random,
+  refine ⟨Sw, T, i, ⟨E.library.contracts, E.getenv, seedLinked_of E.list E.more E.tables, E.library.df, hst⟩, ⟨⟨kt, hkt, by rw [hi]; exact hkt.label (j := 0) rfl⟩, E.trace, E.base, E.random,
     ⟨b.σ₀, _, b.buf, b.cap, I.ready.toReadyState.poolSt.elim fun _ h ↦ h.1.tls, by rw [hi]; exact Frozen.P06.startPre_fixed hpre⟩, by
       rw [hi]; exact ProverX64V3Clmul.Shim.StartK.pathMask_start I.image (ProverX64V3Clmul.Shim.StartK.pathMaskImage_iff.2 E.mask) hat⟩, fun l hl q hq ↦ ?_⟩
   rw [hi]
@@ -360,6 +360,8 @@ theorem TwoCall.execute (h : TwoCall b R M t) : ∃ (p : ProverAsm.Statement.Clo
     wrap := J.outWrap
     align := J.align
     flag := J.df
+    thread := h.base
+    back := fun h ↦ h
     outside := fun f _ k _ i _ ↦ by
       rw [h.ret]
       exact noCode_ne _

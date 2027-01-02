@@ -228,7 +228,7 @@ theorem Hold.powers (hE : OpenPre rt S σ T pool wp tb cell sc a m0) (hI : OpenI
   · have hm : SubSite.place powersLabel ProverX64V3Clmul.Runtime.AllocAbort ∈ (openStage k calls).subs := by
       rw [open_subs]
       exact stage_sub powers_mem
-    exact .done _ (stop st' (.sub hm hr hpc ⟨hr', hstop.elim (.of_alloc ·) fun h ↦ .of_raw h.1 h.2⟩))
+    exact .done _ (stop st' (.sub hm hr hpc ⟨hr', hstop.1.elim (.of_alloc · hstop.2) fun h ↦ .of_raw h.1 h.2 hstop.2⟩))
   simp only [hdi] at hp hv hu
   have hl : σ''.live = (p, 24 * n) :: σ'.live := by rw [hl, bufBlock, ite_eq_right (by omega)]; rfl
   have hh := (hfresh.resolve_left (by omega)).1

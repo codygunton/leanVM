@@ -33,7 +33,7 @@ def rest0 (c : Call) (F : Fix) (z : BitVec 64 × Nat) (Fs : Nat → FormBufs) (C
   F.blocks c.a ++ vb 24 z ++ formBlocks Fs 3 ++ Cs.blocks (busProofOf c.a s).claims
 
 /-- **What each cut of the share keeps of the cuts before it**; the blocks `X` are held beside. -/
-structure Ctx [Kraken.Labels] (c : Call) (F : Fix) (z : BitVec 64 × Nat) (Fs : Nat → FormBufs) (Cs : ClaimBufs) (pv : VecHdr) (s : BusState) (sp : Sponge) (bytes : List UInt8) (σ' : RtState) (lines : Nat → BitVec 64 × Nat)
+structure Ctx [Host] (c : Call) (F : Fix) (z : BitVec 64 × Nat) (Fs : Nat → FormBufs) (Cs : ClaimBufs) (pv : VecHdr) (s : BusState) (sp : Sponge) (bytes : List UInt8) (σ' : RtState) (lines : Nat → BitVec 64 × Nat)
     (X : List (BitVec 64 × Nat)) (m : MachineData) : Prop where
   body : Body c σ' lines (psBlocks c pv ++ (rest0 c F z Fs Cs s ++ X)) 0 m
   sent : Sent c pv sp bytes σ' m
@@ -55,7 +55,7 @@ end
 public section
 
 section
-variable [Kraken.Labels] {env : Env} {m : MachineData} {r : RegMm} {a b : BitVec 64} {x y : Sym}
+variable [Host] {env : Env} {m : MachineData} {r : RegMm} {a b : BitVec 64} {x y : Sym}
 
 theorem X2.ok (h : X2 m r a b) (hx : x.eval env = a) (hy : y.eval env = b) : VecOk env [x, y] (m.zmms.get512 r) := fun j hj ↦ by
   have h5 : AvxWidth.W512.bits = 512 := rfl

@@ -27,10 +27,10 @@ open NativeRustcX64 NativeRustcX64.Sym
 @[expose] public section
 
 /-- The word that holds the number of the claim's worker, in the block `tb` that `__tls_get_addr` gives it. -/
-def Num [Host] (tb q : BitVec 64) : Prop := InRange (tb + addrOf workerIdDtpoffLabel) 8 q
+def Num [Kraken.Labels] (tb q : BitVec 64) : Prop := InRange (tb + addrOf workerIdDtpoffLabel) 8 q
 
 /-- What a claim finds at its entry of its own thread's number: the number `w`, off its stack and the job's bytes. -/
-structure NumSeen [Host] (S : Nat) (J : BitVec 64 → Prop) (tb : BitVec 64) (w : Nat) (m : MachineData) : Prop where
+structure NumSeen [Kraken.Labels] (S : Nat) (J : BitVec 64 → Prop) (tb : BitVec 64) (w : Nat) (m : MachineData) : Prop where
   word : WordAt m.dmem (tb + addrOf workerIdDtpoffLabel) 8 w
   noWrap : NoWrap (tb + addrOf workerIdDtpoffLabel) 8
   stack : ∀ q, Num tb q → ¬ scratchRet m S q

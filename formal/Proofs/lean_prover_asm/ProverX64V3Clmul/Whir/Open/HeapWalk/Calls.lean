@@ -216,7 +216,7 @@ abbrev AliasOk (k : Nat) (B : Cut2) (g : Nat → BitVec 64) (d : MachineData) : 
   ∀ q ∈ B.aliases, q.1.eval (B.envAt k g d) = (B.envAt k g d).base q.2.1 + BitVec.ofInt 64 q.2.2
 
 /-- **`malloc`'s result**: null and nothing new, or a new block. -/
-@[expose] def Got (new new' : List (BitVec 64 × Nat)) (p : BitVec 64) (n : Nat) : Prop := (p = 0 ∧ new' = new) ∨ (p ≠ 0 ∧ MallocAligned n p ∧ new' = (p, n) :: new ∧ ∀ c ∈ new, c ≠ (p, n))
+@[expose] def Got (new new' : List (BitVec 64 × Nat)) (p : BitVec 64) (n : Nat) : Prop := (p = 0 ∧ new' = new ∧ Host.refuses) ∨ (p ≠ 0 ∧ MallocAligned n p ∧ new' = (p, n) :: new ∧ ∀ c ∈ new, c ≠ (p, n))
 
 omit [Host] in
 /-- A block that came is none of the others. -/
@@ -230,9 +230,8 @@ theorem live_cons_ne {σ : RtState} {d : DataMem} (h : LiveApart σ d) {c : BitV
   unfold Apart at h2
   omega
 
-omit [Host] in
 theorem Got.sub {new new' : List (BitVec 64 × Nat)} {p : BitVec 64} {n : Nat} (h : Got new new' p n) : ∀ c ∈ new, c ∈ new' := by
-  rcases h with ⟨-, rfl⟩ | ⟨-, -, rfl, -⟩
+  rcases h with ⟨-, rfl, -⟩ | ⟨-, -, rfl, -⟩
   · exact fun _ h ↦ h
   · exact fun _ h ↦ List.mem_cons_of_mem _ h
 
@@ -259,7 +258,7 @@ theorem HAt.malloc (h : HAt x k A new P g st) (hx : Ok x) {S : SState} (hm : Mat
   rw [hn] at ho
   have key : ∃ new', Got new new' (reg d2 .rax) n ∧ Heap x.rt x.σ0 x.m0 x.St x.gv new' [] σ' d2 := by
     rcases ho with ⟨e, h⟩ | ⟨e, ha, h, -⟩
-    · exact ⟨new, .inl ⟨e, rfl⟩, h⟩
+    · exact ⟨new, .inl ⟨e, rfl, (hlc.resolve_right fun h ↦ h.1 e).2.2⟩, h⟩
     · refine ⟨_, .inr ⟨e, ha, rfl, fun y hy ↦ ?_⟩, h⟩
       have hl := (hlc.resolve_left fun h ↦ e h.1).2.2.2
       rw [hn] at hl

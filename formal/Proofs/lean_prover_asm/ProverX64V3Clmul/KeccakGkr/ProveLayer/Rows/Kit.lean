@@ -33,7 +33,7 @@ open LeanVM.Parameters LeanVM.Protocol.Compile
 @[expose] public section
 
 /-- A start with no data memory: RSP at the frame's end, RBP as in the body. -/
-def blank (c : LCall) : MachineData := { regs := (c.m0.regs.set64 .rsp (c.l + 74472#64)).set64 .rbp (rspOf c.m0 - 8#64) }
+def blank (c : LCall) : MachineData := { regs := (c.m0.regs.set64 .rsp (c.l + 74472#64)).set64 .rbp (rspOf c.m0 - 8#64), dmem := ∅, fsBase := 0 }
 
 /-- **At the template `A`** in the body of the call `c`. -/
 abbrev TAt [Host] (k : Nat) (c : LCall) (A : Cut2) (P : (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64) (st : MachineState) : Prop :=
@@ -91,7 +91,7 @@ structure Rx where
 abbrev Rx.Run [Host] (x : Rx) (c : LCall) (d : MachineData) : Prop := LRun c x.lines x.bl x.sp x.pf x.pv x.σ d
 
 /-- **At a cut of a stretch of code** that started with the memory `d0` and the ghosts `g0`, its ghosts from `200` on with the terms `e`; the code writes the frame and the `n` bytes from the ghost `rv` on. -/
-structure PT [Kraken.Labels] (c : LCall) (x : Rx) (el : Nat → ProverAsm.FieldE.F192) (rv n : Nat) (d0 : DataMem) (g0 : Nat → BitVec 64) (e : Tab) (g : Nat → BitVec 64) (d : MachineData) : Prop where
+structure PT [Host] (c : LCall) (x : Rx) (el : Nat → ProverAsm.FieldE.F192) (rv n : Nat) (d0 : DataMem) (g0 : Nat → BitVec 64) (e : Tab) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   run : x.Run c d
   df : d.df = false
   low : ∀ j < 200, g j = g0 j
@@ -167,9 +167,8 @@ theorem TAt.leaf (he : LEntry c) (hA : TAt k c A P g st) (h : LRun c lines bl sp
     omega
   · exact .inr (ho q ⟨p, List.mem_filter.mpr ⟨hp, by simpa using hp0⟩, b, sz, hb, h1, h2⟩)
 
-omit [Host] in
 /-- The frame's bounds hold. -/
-theorem bdOk_spec [Kraken.Labels] (he : LEntry c) {q : Sym × Nat} (h : bdOk q = true) {env : Env} (hb : env.base 0 = c.l) : (q.1.eval env).toNat < q.2 := by
+theorem bdOk_spec (he : LEntry c) {q : Sym × Nat} (h : bdOk q = true) {env : Env} (hb : env.base 0 = c.l) : (q.1.eval env).toNat < q.2 := by
   obtain ⟨h1, h2, -, -⟩ := he.l_ok
   have key : ∀ (o m : Nat), m = 15 ∨ m = 31 → (c.l.toNat + o) % (m + 1) = 0 →
       ((Sym.bin .and .W64 (.ptr 0 (.ofNat o)) (.lit m)).eval env).toNat < 1 := fun o m hm ho ↦ by

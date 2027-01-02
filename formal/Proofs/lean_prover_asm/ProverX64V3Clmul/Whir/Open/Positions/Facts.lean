@@ -53,7 +53,7 @@ structure Ok' [Host] (x : Fx) (v : Cx) : Prop where
   end_ : ∀ j < v.gs.length, (v.G j + 1) * 2 ^ v.c < 2 ^ 64
 
 /-- What holds at every cut after `groups`. -/
-structure Base [Kraken.Labels] (v : Cx) (g : Nat → BitVec 64) (d : MachineData) : Prop where
+structure Base [Host] (v : Cx) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   g5 : g 5 = v.r
   g18 : g 18 = gotAddr "malloc"
   g34 : g 34 = gotAddr "free"
@@ -62,7 +62,7 @@ structure Base [Kraken.Labels] (v : Cx) (g : Nat → BitVec 64) (d : MachineData
   hasG : Has v.gs.length v.G v.gp d
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 structure F12 (v : Cx) (g : Nat → BitVec 64) (d : MachineData) : Prop extends Base v g d where
   g4 : g 4 = BitVec.ofNat 64 v.c
@@ -84,7 +84,7 @@ def cap0 (v : Cx) : Nat := max (2 ^ v.c - 1) 3
 /-- After `malloc`: the block, or none. -/
 structure F89 (v : Cx) (new : List (BitVec 64 × Nat)) (g : Nat → BitVec 64) (d : MachineData) : Prop extends F61 v g d where
   g33 : g 33 = BitVec.ofNat 64 (cap0 v)
-  got : (g 24 = 0 ∧ new = [v.gb]) ∨ (g 24 ≠ 0 ∧ (g 24).toNat % 8 = 0 ∧ new = [(g 24, 8 * (cap0 v + 1)), v.gb] ∧ v.gb ≠ (g 24, 8 * (cap0 v + 1)))
+  got : (g 24 = 0 ∧ new = [v.gb] ∧ Host.refuses) ∨ (g 24 ≠ 0 ∧ (g 24).toNat % 8 = 0 ∧ new = [(g 24, 8 * (cap0 v + 1)), v.gb] ∧ v.gb ≠ (g 24, 8 * (cap0 v + 1)))
 
 /-- **The result's list**: `len` leaves in the block of `cap` numbers at `vp`. -/
 structure Vc where
@@ -197,9 +197,9 @@ end
 
 /-! ## The regions -/
 
-theorem F89.mem [Kraken.Labels] {v : Cx} {new : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} (h : F89 v new g d) : v.gb ∈ new := by
+theorem F89.mem [Host] {v : Cx} {new : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {d : MachineData} (h : F89 v new g d) : v.gb ∈ new := by
   rcases h.got with h | h
-  · rw [h.2]; exact List.mem_singleton_self _
+  · rw [h.2.1]; exact List.mem_singleton_self _
   · rw [h.2.2.1]; exact List.mem_cons_of_mem _ (List.mem_singleton_self _)
 
 section

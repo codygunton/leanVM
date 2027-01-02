@@ -141,7 +141,7 @@ theorem Words0.congr {P : Ptrs1} (h : Words0 a m0 P m) (hd : Same (FrB m0 words0
   ⟨fwSame hd (by decide) h.1, fwSame hd (by decide) h.2, fwSame hd (by decide) h.3, fwSame hd (by decide) h.4, fwSame hd (by decide) h.5, fwSame hd (by decide) h.6,
     fwSame hd (by decide) h.7⟩
 
-theorem Words1.congr [Kraken.Labels] (h : Words1 a m0 m) (hd : Same (FrB m0 words1R) m.dmem m'.dmem) : Words1 a m0 m' :=
+theorem Words1.congr [Host] (h : Words1 a m0 m) (hd : Same (FrB m0 words1R) m.dmem m'.dmem) : Words1 a m0 m' :=
   ⟨fwSame hd (by decide) h.1, fwSame hd (by decide) h.2, fwSame hd (by decide) h.3⟩
 
 theorem Words3.congr {P : Ptrs2} {x : LayerState} (h : Words3 a m0 P x m) (hx : x.rs.length ≤ a.claim.point.length) (hd : Same (FrB m0 words3R) m.dmem m'.dmem)

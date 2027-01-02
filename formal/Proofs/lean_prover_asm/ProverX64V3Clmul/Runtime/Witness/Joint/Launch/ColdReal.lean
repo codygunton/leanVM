@@ -60,7 +60,7 @@ theorem cold_real : ∃ (_ : Host) (c : SegRun.Top.Ctx) (tls : BitVec 64) (off S
   have hlock : (envLockLabel, 12) ∈ proveImageAll.statics := by decide +kernel
   obtain ⟨k, ks, ke, km, m1, y, es, E⟩ := exec_premises_from (B := 2400) LP.list LP.more (H.start shaped_shim hF hX LP.link.path 2400) (H.loaded hF hX LP.list) hmade CallInput.valid_input CallInput.executes LP.contracts LP.df
     LP.getenv LP.worker ((hsc.image.imageLink LP.link.path).link.noWrap _ (List.mem_append_right _ (List.mem_map.2 ⟨_, hlock, rfl⟩)))
-  obtain ⟨t0, j0, -, -, -, hpre, hheap, hrsp, hT', hle0, same0⟩ := ready_from E hp (PlacedCode.runCode LP.list LP.more hcd).executeWith hsc (H.tables hF hX) (by decide) (contracts_up LP.contracts.1 (by decide)).1 rfl H.inv (H.topology hF hX)
+  obtain ⟨t0, j0, -, -, -, hpre, hheap, hrsp, hT', hle0, same0⟩ := ready_from E hp (PlacedCode.runCode LP.list LP.more hcd).executeWith hsc (H.tables hF hX) (by decide) (contracts_up LP.contracts.1 (by decide)).1 rfl H.inv (H.topology hF hX) rfl
   obtain ⟨t, j, c, R, H1, r, bl1, tab, -, -, -, -, -, ⟨L, F, -, hst, -, -, hpool, -, -⟩, -, -, -, -, -, htls, ⟨h1, h2, h3, W, hE⟩, hr, ⟨n1, n2, n3⟩, hh, hle, same1⟩ :=
     seg_call_low_meets E hpre hheap hrsp hT' rfl rfl rfl rfl
   have hB : c.rt.budget = 2400 := h1 ▸ rfl

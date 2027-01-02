@@ -156,9 +156,9 @@ theorem free_mem : "free" ∈ runtimeSyms := by simp [runtimeSyms]
 
 /-- **The end at a refused allocation**: `handle_error` with the alignment in RDI. -/
 theorem err_run (X : Ctx rt S Sr σ0 m0 Q y k kf ka kb kc) (hR : ∀ st, AllocStop st → R st) (P : Pt rt S σ0 m0 Q σ bs 8 ws st.data) {i r a : Nat} (hpc : st.pc = Host.addrOf (k + i))
-    (hc : goS (gotP "free" 8 (frL [(0, 8)])) [] i (.call errL r) r [.rsp, .rdi, .rsi] [(.rsp, .ptr 0 0), (.rdi, .lit a)] [] [] [] [] = true) (h0 : 0 < a) (ha : a < 2 ^ 64) :
+    (hc : goS (gotP "free" 8 (frL [(0, 8)])) [] i (.call errL r) r [.rsp, .rdi, .rsi] [(.rsp, .ptr 0 0), (.rdi, .lit a)] [] [] [] [] = true) (h0 : 0 < a) (ha : a < 2 ^ 64) (why : Host.refuses) :
     Eventually (step1 Host.exe) R st := by
-  refine P.to (sp' := 0) (ws' := []) X.E X.hp hpc hc free_mem (by decide) (fun _ _ ↦ no_bad) (by simp) (fun _ h ↦ by cases h) rfl (fun _ h ↦ by cases h) fun st' env _ _ _ hs h1 _ ↦ .done _ (hR _ (.inr ⟨hs.1, ?_⟩))
+  refine P.to (sp' := 0) (ws' := []) X.E X.hp hpc hc free_mem (by decide) (fun _ _ ↦ no_bad) (by simp) (fun _ h ↦ by cases h) rfl (fun _ h ↦ by cases h) fun st' env _ _ _ hs h1 _ ↦ .done _ (hR _ ⟨.inr ⟨hs.1, ?_⟩, why⟩)
   rw [h1 (.rdi, .lit a) (by simp)]
   intro he
   have := ofNat_ne h0 ha
@@ -196,9 +196,9 @@ theorem st_first (X : Ctx rt S Sr σ0 m0 Q y k kf ka kb kc) (hR : ∀ st, AllocS
   have h0 := X.w0
   have hw := X.I.wLt
   have hk : offsOk [(0, 8), (248, 256)] ((ws0 m0 Q y).map (·.1)) = true := ok0 (by decide)
-  refine malloc_run X.malloc X.E X.hSr P.run hpc (base_eq P.rsp) (n := 192 * y.w) (by rw [hdi, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hw]) (by omega) (fun σ' st' c r hz ↦ ?_) fun σ' st' c r hz _ ↦ ?_
+  refine malloc_run X.malloc X.E X.hSr P.run hpc (base_eq P.rsp) (n := 192 * y.w) (by rw [hdi, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hw]) (by omega) (fun σ' st' c r hz why ↦ ?_) fun σ' st' c r hz _ ↦ ?_
   · have P' := P.call X.E X.hSr c r (fun _ h ↦ h.elim) hk (fun _ h ↦ h)
-    refine P'.to (sp' := 8) (ws' := []) X.E X.hp (c.pc.trans hret) c22' free_mem (by decide) (fun env ev ↦ bad1 ?_) (by simp) (by decide) rfl (fun _ h ↦ by cases h) fun st2 _ _ P2 _ hs _ _ ↦ err_run X hR P2 hs c1051 (by decide) (by decide)
+    refine P'.to (sp' := 8) (ws' := []) X.E X.hp (c.pc.trans hret) c22' free_mem (by decide) (fun env ev ↦ bad1 ?_) (by simp) (by decide) rfl (fun _ h ↦ by cases h) fun st2 _ _ P2 _ hs _ _ ↦ err_run X hR P2 hs c1051 (by decide) (by decide) why
     rw [isZ_ev, show (Sym.reg Reg64.rax).eval env = _ from (ev.reg .rax).trans hz]; rfl
   · have P' := P.call X.E X.hSr c r (fun _ h ↦ h.elim) hk (fun _ h ↦ h)
     refine P'.to (sp' := 8) (ws' := ws0 m0 Q y) X.E X.hp (c.pc.trans hret) c22 free_mem (by decide) (fun env ev ↦ bad1 ?_) (by simp) (by decide) (ok0 (by decide)) (fun _ h ↦ h) fun st2 env ev P2 D hs h1 h2 ↦ ?_

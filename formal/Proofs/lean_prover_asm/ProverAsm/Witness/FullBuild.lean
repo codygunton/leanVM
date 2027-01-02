@@ -4,7 +4,6 @@ public import ProverAsm.Witness.StopTopology
 public import ProverAsm.Witness.StopPoolRun
 public import ProverAsm.Witness.AbortChain
 public import ProverAsm.Layout.X64.Build.S1
-import ProverAsm.Contract.Prove.CutsMask
 import ProverAsm.Layout.X64.Build.Start
 import ProverAsm.Runtime.LibcWitness.Alloc
 import ProverAsm.Runtime.X64.MaskedCall
@@ -240,7 +239,7 @@ theorem build_off {k kl B S : Nat} {σ : RtState} {T : Nat} {cold : Option Nat} 
     (h0 : 0 < a.run.span) (hs : a.run.span < 2 ^ 64) : OffSetups ⟨m0, Host.addrOf (k + 118)⟩ := by
   refine off_of_masked hS hlib hb ?_
   have r := @build_stops (H.mask (AtBad AtSetup)) k B S σ T cold pool wp cell tb sc a m0 kl (hp.mask fun i hi hz ↦ clear_setups hS code_apart _ hp i hi hz) (hl.mask fun i hi hz ↦ clear_setups hS lib_apart _ hl i hi hz) hR
-    (by rw [ProverAsm.Contract.Prove.EntryImage.buildPreAt_mask]; exact buildPre_full h hf) h8 ha h0 hs
+    (by rw [mask_inst]; exact buildPre_full h hf) h8 ha h0 hs
   rw [mask_addrOf] at r
   exact eventually_weaken _ _ _ _ (fun _ h ↦ .of_raw (by have h1 := h.1; rw [mask_inst] at h1; exact h1) h.2.1 h.2.2) r
 

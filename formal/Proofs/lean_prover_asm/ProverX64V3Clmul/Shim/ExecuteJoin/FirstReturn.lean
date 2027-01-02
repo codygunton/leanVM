@@ -62,23 +62,6 @@ theorem byte_mask : @KeptByte (H.mask N) = @KeptByte H := by
   unfold KeptByte
   rw [mask_inst]
 
-private theorem poolMem_mask : @ProverAsm.Contract.Prove.EntryImage.PoolSt.mem (H.mask N) = @ProverAsm.Contract.Prove.EntryImage.PoolSt.mem H := by
-  funext σ d P q
-  cases P with
-  | cold line => rfl
-  | warm T pool wp sc =>
-    unfold ProverAsm.Contract.Prove.EntryImage.PoolSt.mem
-    rw [mask_inst]
-
-private theorem poolAt_mask : @ProverAsm.Contract.Prove.EntryImage.PoolSt.At (H.mask N) = @ProverAsm.Contract.Prove.EntryImage.PoolSt.At H := by
-  funext σ tb cell off d P
-  cases P <;> unfold ProverAsm.Contract.Prove.EntryImage.PoolSt.At <;> rw [mask_inst]
-
-private theorem returnW_mask : @ProverAsm.Contract.Prove.EntryImage.ReturnW (H.mask N) = @ProverAsm.Contract.Prove.EntryImage.ReturnW H := by
-  funext σ tb P d q
-  unfold ProverAsm.Contract.Prove.EntryImage.ReturnW
-  rw [poolMem_mask, mask_inst]
-
 private theorem free_mask : @Free (H.mask N) c = @Free H c := by
   funext q
   unfold Free
@@ -87,7 +70,7 @@ private theorem free_mask : @Free (H.mask N) c = @Free H c := by
 private theorem frame_mask : @Frame (H.mask N) c = @Frame H c := by
   funext q
   unfold Frame
-  rw [returnW_mask, mask_inst]
+  rw [mask_inst]
 
 theorem noMemory_mask : @NoMemory (H.mask N) = @NoMemory H := by
   funext r i j
@@ -97,7 +80,6 @@ theorem noMemory_mask : @NoMemory (H.mask N) = @NoMemory H := by
 private theorem returned_unmask {d : MachineData} (h : @Returned (H.mask N) c d) : Returned c d := by
   obtain ⟨h1, h2, h3, h4, σ, M, t, k1, k2, k3, k4, k5, k6⟩ := h
   rw [frame_mask] at h3
-  rw [poolMem_mask] at h4
   rw [mask_inst] at h4 k1
   rw [free_mask] at k3 k5 k6
   rw [mask_inst, byte_mask] at k4
@@ -151,8 +133,6 @@ theorem legal_exit (hl : AllPlaced) (hc : c.Legal) {r : Nat → MachineState} {V
   refine @Call.Legal.mk (exitOf c) c a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 ?_ a12 ?_ a14 a15 a16 ?_ (kept_mask.2 a18) ?_ (by rw [hcell]; exact A.contracts) A.library A.profile ?_ ?_ ?_ ?_ ?_ ?_ a29 out a31 a32
   · rwa [mask_inst]
   · rwa [byte_mask]
-  · rwa [mask_inst]
-  · rwa [poolAt_mask, hcell]
   all_goals rwa [mask_inst]
 
 /-! ## Back to the execution itself -/
@@ -368,12 +348,8 @@ theorem entropy_unmask {V : Seen} {m : MachineData} (h : @EntropyAt (H.mask N) u
     rw [mask_addrOf] at ret
     exact .fatal (placed_unmask random_noData.1 code) (placed_unmask random_noData.2 openC) entry pc ret (cause.mono le)
   | device code openC entry pc ret cause =>
-    rw [mask_inst] at entry pc
+    rw [mask_inst] at entry pc cause
     rw [mask_addrOf] at ret
-    rename_i kh ko
-    have cause : ProverAsm.Runtime.Hrk.NoDevice (@ProverAsm.Runtime.Hrk.Seen.placed (H.mask N) V u i (@LeafSite (H.mask N) kh ko) j) e m := by
-      unfold ProverAsm.Runtime.Hrk.NoDevice at cause ⊢
-      rwa [mask_inst] at cause
     exact .device (placed_unmask random_noData.1 code) (placed_unmask random_noData.2 openC) entry pc ret (cause.mono le)
 
 private theorem count_unmask (h : @CountEnd (H.mask N) e u i j) : CountEnd e u i j := by

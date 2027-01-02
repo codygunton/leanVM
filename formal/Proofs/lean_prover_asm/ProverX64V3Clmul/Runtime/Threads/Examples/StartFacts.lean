@@ -52,7 +52,7 @@ theorem wl_mem : ((0x40000248#64, 2, 8) : BitVec 64 × Nat × Nat) ∈ hiWs ++ i
 
 /-- **The worker at `thread_start`'s entry**: RSP `exSp1`, RDI the box. -/
 def wSt : MachineState :=
-  ⟨{ regs := (({} : Reg64s).set64 .rsp exSp1).set64 .rdi exBox }, Kraken.label! threadStartLabel⟩
+  ⟨{ regs := (({} : Reg64s).set64 .rsp exSp1).set64 .rdi exBox, fsBase := 0 }, Kraken.label! threadStartLabel⟩
 
 /-- The worker, running, its block `exL`'s second. -/
 def wThr : Thr MachineState := ⟨wSt, exL.tb 1, .run⟩

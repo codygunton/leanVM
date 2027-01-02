@@ -50,7 +50,7 @@ structure Pm [Host] (S : Nat) (R W : BitVec 64 → Prop) (m0 : MachineData) (d :
 def Lo (S' : Nat) (m0 : MachineData) (q : BitVec 64) : Prop := (frm m0).toNat - 8 - S' ≤ q.toNat ∧ q.toNat < (frm m0).toNat + 10752
 
 /-- A walk's environment on the regions `rs`, those of `ro` only read. -/
-def gE [Kraken.Labels] (m : MachineData) (rs : List (BitVec 64 × Nat)) (ro : List Nat) (ret : BitVec 64) : Env :=
+def gE [Host] (m : MachineData) (rs : List (BitVec 64 × Nat)) (ro : List Nat) (ret : BitVec 64) : Env :=
   { Env.ofMachine m rs (fun _ ↦ 0) ret with roRegions := ro }
 
 /-- A region that the claim may access from `st`: region `i` of `rs`. -/
@@ -95,13 +95,11 @@ public section
 section
 variable [Host] {rt : Runtime} {S S' k : Nat} {R W : BitVec 64 → Prop} {m0 : MachineData} {bs : List (BitVec 64 × Nat)}
 
-omit [Host] in
-theorem gE_base [Kraken.Labels] {m : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64} {r : Nat} {a : BitVec 64} {n : Nat} (h : rs[r]? = some (a, n)) :
+theorem gE_base {m : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64} {r : Nat} {a : BitVec 64} {n : Nat} (h : rs[r]? = some (a, n)) :
     (gE m rs ro ret).base r = a := Env.base_eq (n := n) h
 
-omit [Host] in
 /-- A load of a walk, as the word in memory. -/
-theorem gE_ld [Kraken.Labels] {m : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64} {r o : Nat} {a : BitVec 64} {n : Nat} (h : rs[r]? = some (a, n)) :
+theorem gE_ld {m : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {ret : BitVec 64} {r o : Nat} {a : BitVec 64} {n : Nat} (h : rs[r]? = some (a, n)) :
     (Sym.load r o 8).eval (gE m rs ro ret) = wordAt m.dmem (a + BitVec.ofNat 64 o) := by
   rw [Sym.eval, load_eq_wordOf, gE_base h]
   rfl

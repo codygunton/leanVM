@@ -206,7 +206,7 @@ theorem called_of [Kraken.Labels] {σ' : RtState} {G Rel : BitVec 64 → Prop} {
 /-- **`malloc`.** -/
 theorem malloc_run (hC : MallocSpec rt Sr) (E : Entry rt S σ0 m0 Q) (hS : Sr + 1440 ≤ S) (h : Run rt S σ0 m0 Q σ bs st.data) (hpc : st.pc = Kraken.label! "malloc")
     (hsp : rspOf st.data = rspOf m0 - BitVec.ofNat 64 1440) {n : Nat} (hn : (reg st.data .rdi).toNat = n) (h0 : 0 < n)
-    (bad : ∀ σ' st', Called Sr σ (fun _ ↦ False) st st' → Run rt S σ0 m0 Q σ' bs st'.data → reg st'.data .rax = 0 → Eventually (step1 Host.exe) R st')
+    (bad : ∀ σ' st', Called Sr σ (fun _ ↦ False) st st' → Run rt S σ0 m0 Q σ' bs st'.data → reg st'.data .rax = 0 → Host.refuses → Eventually (step1 Host.exe) R st')
     (ok : ∀ σ' st', Called Sr σ (fun _ ↦ False) st st' → Run rt S σ0 m0 Q σ' ((reg st'.data .rax, n) :: bs) st'.data → reg st'.data .rax ≠ 0 → (reg st'.data .rax).toNat % 8 = 0 ∨ n < 8 →
       Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   refine ((hC σ).apply hpc ⟨h.rtPre E hS hsp, by omega, E.callRule h hsp⟩).bind fun st' ⟨h1, h2, ⟨σ', hp, hc, hh⟩, hdf⟩ ↦ ?_
@@ -214,7 +214,7 @@ theorem malloc_run (hC : MallocSpec rt Sr) (E : Entry rt S σ0 m0 Q) (hS : Sr + 
   have no : ∀ {P : BitVec 64 → Prop} (a : BitVec 64), (fun _ ↦ False) a → P a := fun _ h ↦ h.elim
   rw [hn] at hc
   rcases hc with ⟨h3, h4⟩ | ⟨h3, h4, h5, h6⟩
-  · exact bad σ' st' c (h.post E hS hsp hp hh hdf (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) (h4.1.trans h.live) h.new) h3
+  · exact bad σ' st' c (h.post E hS hsp hp hh hdf (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) (h4.1.trans h.live) h.new) h3 h4.2
   · refine ok σ' st' c (h.post E hS hsp hp hh hdf (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) (h6.trans (by rw [h.live]; rfl)) (h.handed h4)) h3 ?_
     by_cases h8 : 2 ^ 3 ≤ n
     · exact .inl (h5 3 (by decide) h8)
@@ -224,7 +224,7 @@ theorem malloc_run (hC : MallocSpec rt Sr) (E : Entry rt S σ0 m0 Q) (hS : Sr + 
 theorem memalign_run (hC : PosixMemalignSpec rt Sr) (E : Entry rt S σ0 m0 Q) (hS : Sr + 1440 ≤ S) (h : Run rt S σ0 m0 Q σ bs st.data) (hpc : st.pc = Kraken.label! "posix_memalign")
     (hsp : rspOf st.data = rspOf m0 - BitVec.ofNat 64 1440) {o : Nat} (ho : o + 8 ≤ 1440) (h8 : 8 ≤ o) (hdi : reg st.data .rdi = rspOf m0 - BitVec.ofNat 64 1440 + BitVec.ofNat 64 o)
     (hsi : reg st.data .rsi = 64#64) {n : Nat} (hn : (reg st.data .rdx).toNat = n) (h0 : 0 < n)
-    (bad : ∀ σ' st', Called Sr σ (fun _ ↦ False) st st' → Run rt S σ0 m0 Q σ' bs st'.data → (reg st'.data .rax).setWidth 32 ≠ 0 → Eventually (step1 Host.exe) R st')
+    (bad : ∀ σ' st', Called Sr σ (fun _ ↦ False) st st' → Run rt S σ0 m0 Q σ' bs st'.data → (reg st'.data .rax).setWidth 32 ≠ 0 → Host.refuses → Eventually (step1 Host.exe) R st')
     (ok : ∀ σ' st' q, Called Sr σ (InRange (reg st.data .rdi) 8) st st' → Run rt S σ0 m0 Q σ' ((q, n) :: bs) st'.data → (reg st'.data .rax).setWidth 32 = 0 → q ≠ 0 → q.toNat % 64 = 0 →
       WordAt st'.data.dmem (reg st.data .rdi) 8 q.toNat → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have hB := E.rspB
@@ -252,7 +252,7 @@ theorem memalign_run (hC : PosixMemalignSpec rt Sr) (E : Entry rt S σ0 m0 Q) (h
     · have := h.kept a ho
       rw [Option.isNone_iff_eq_none.mp h4] at this
       cases this
-  · exact bad σ' st' (called_of h1 h2 hp) (h.post E hS hsp hp hh hdf (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) (hl.1.trans h.live) h.new) h3
+  · exact bad σ' st' (called_of h1 h2 hp) (h.post E hS hsp hp hh hdf (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) (hl.1.trans h.live) h.new) h3 hl.2
 
 /-- **`free`** of the block `(q, n)`. -/
 theorem free_run (hC : FreeSpec rt Sr) (E : Entry rt S σ0 m0 Q) (hS : Sr + 1440 ≤ S) (h : Run rt S σ0 m0 Q σ bs st.data) (hpc : st.pc = Kraken.label! "free")

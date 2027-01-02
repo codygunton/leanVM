@@ -38,7 +38,7 @@ def sentArgs (a : BalanceArgs) (pv : VecHdr) (sp : Sponge) (bytes : List UInt8) 
   { a with ps := { a.ps with sponge := sp, proof := a.ps.proof ++ bytes, heap := { a.ps.heap with proof := pv } } }
 
 /-- **A byte off all that the call and the pool's threads write**: the entry's data memory, none of the runtime's, the pool's or the `ProverState`'s, off the stack, not `IN_TASK`. -/
-structure Steady [Kraken.Labels] (c : Call) (q : BitVec 64) : Prop where
+structure Steady [Host] (c : Call) (q : BitVec 64) : Prop where
   map : (c.m0.dmem.get? q).isSome
   still : Still c.σ c.T c.pool c.wp c.cell c.sc c.a.ps.heap.blocks (balancePs c.m0) c.m0 q
   stack : ¬ scratchRet c.m0 c.S q

@@ -78,6 +78,7 @@ theorem regions_apart : regionsA.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2 := b
 def mA (d : DataMem) (n : Nat) : MachineData where
   regs := { rsp := 0x21000008, rdi := .ofBitVec oA, rsi := .ofBitVec sA, rdx := .ofBitVec xA, rcx := .ofBitVec rA, r8 := .ofBitVec (BitVec.ofNat 64 n), r9 := .ofBitVec cA }
   dmem := d
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 section
 variable [Host]

@@ -279,7 +279,7 @@ theorem toBuffer (hp : Placed Whir.WhirFoldLsb.code k) (h : FoldLsbPre rt S σ T
         · rw [e] at hne; exact absurd rfl hne
         · refine ⟨⟨hg.topo, hg.got, hg.it⟩, h23, e1, e2 3 (by decide) (by omega), ?_⟩
           rw [ite_eq_right (by omega)]; exact e3
-    · refine (nullFrom_malloc (s0 := ⟨m, Host.addrOf k⟩) r1 hpc.1 (hpc.2.trans hB.at2.pc.symm) r2 ?_ (hax.trans e0)).stop (exit := ProverAsm.Contract.Prove.Cut.RefusedExit) ?_ r3 (.inl ⟨hpc3, hdi⟩)
+    · refine (nullFrom_malloc (s0 := ⟨m, Host.addrOf k⟩) r1 hpc.1 (hpc.2.trans hB.at2.pc.symm) r2 ?_ (hax.trans e0)).stop (exit := ProverAsm.Contract.Prove.Cut.RefusedExit) ?_ r3 (.inl ⟨hpc3, hdi, (hgot.cases.resolve_right fun h ↦ h.1 e0).2.2⟩)
       · rw [hsp1, show rspOf st2.data = _ from hB.at2.m.regs .rsp _ k19_r.2.1]
         show (c19.envAt k g2 st2.data).base 0 + BitVec.ofInt 64 8 = _
         rw [← base_eq hB.at2.fixed]; rfl
