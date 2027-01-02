@@ -15,7 +15,7 @@ import ProverAsm.Runtime.X64.CallRuleTac
 contract (`PolyEvalPre`, `PolyEvalPost`) or stops on an allocation failure, given the contracts of
 the functions it calls: `powers` (`PowersSpec`), `malloc`, `memset`, `memmove` and `free`.
 **`polyEval_spec_placed`**: the same with `powers` placed in the program, its contract by
-`powers_abort`.
+`powers_abort`. **`polyEval_named`**: the same, each stop named by the call of `malloc` that answered null (`nullCalls`).
 
 The run: `prologue` (`b0`, `powers`), `from_b1` (the size check, the allocation), `loop` (the
 chunks), then `epilogue` here: `b19` writes the `Vec` at `out`; for `n_bytes = 0` `b21` returns,
@@ -31,12 +31,21 @@ set_option Elab.async false
 
 @[expose] public section
 
+/-- `PolyEval::new`'s return with its postcondition. -/
+def Ret [Host] (rt : Runtime) (S : Nat) (σ : RtState) (s : F192) (m0 : MachineData)
+    (st : MachineState) : Prop :=
+  st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ PolyEvalPost rt S σ s m0 st.data
+
 /-- The run's end: `PolyEval::new`'s return with its postcondition, or an allocation
 failure. -/
 def Done [Host] (rt : Runtime) (S : Nat) (σ : RtState) (s : F192) (m0 : MachineData)
     (st : MachineState) : Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ PolyEvalPost rt S σ s m0 st.data) ∨
-    AllocAbort st
+  Ret rt S σ s m0 st ∨ AllocAbort st
+
+/-- **The calls of `malloc` of `PolyEval::new`**, placed at `k`, and of `powers`, placed at `kp`: `powers`' buffer (its
+return at directive 22 of `powers`) and the tables' (its return at `b7`). A null answer of either ends at `handle_error`. -/
+def nullCalls [Host] (k kp : Nat) : List LibSite :=
+  [.c "malloc" (Host.addrOf (kp + 22)) VecExit, .c "malloc" (Host.addrOf (k + b7Offset)) VecExit]
 
 end
 
@@ -108,7 +117,7 @@ theorem epilogue (hp : Placed code k) (hfree : FreeSpec rt S)
     (P : PolyEvalPre rt S σ s m0) {pbuf : BitVec 64} {σc : RtState} {buf cap : BitVec 64}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b19Offset))
     (E : Ed rt S σ s m0 pbuf σc buf cap st.data) :
-    Eventually (step1 Host.exe) (Done rt S σ s m0) st := by
+    Eventually (step1 Host.exe) (Ret rt S σ s m0) st := by
   have hT := P.T'
   have htop := P.top
   have hn8 : nOf m0 < 2 ^ 50 := P.n
@@ -199,7 +208,7 @@ theorem epilogue (hp : Placed code k) (hfree : FreeSpec rt S)
     rw [hp.label label_20_at, label_20_eq] at hpc1
     have hk21 : b21.IsInfixAt Host.prog (k + b21Offset) := b21_in_code.trans hp.1 (List.cons_ne_nil _ _)
     refine I1.run P hpc1 hk21 p21.run (ret := 0) (fun _ h ↦ by rw [p21_exit] at h; cases h)
-      fun st2 hm2 hpc2 hdf2 ↦ .done _ (.inl ?_)
+      fun st2 hm2 hpc2 hdf2 ↦ .done _ ?_
     rw [p21_exit] at hpc2
     have hd2 : st2.data.dmem = st1.data.dmem := hm2.dmem_eq (fEnv_wf P I1.fr.1) p21_mem
     have hst : StackOk m0 6592 := StackOk.mono P.rt.1 (by unfold frameBytes powersFrame; omega)
@@ -247,7 +256,7 @@ theorem epilogue (hp : Placed code k) (hfree : FreeSpec rt S)
         rw [scratchRet_iff P.T P.top]
         unfold Tb frameBytes powersFrame
         omega) (I1.pfresh hn i hi))
-      fun st3 σ' hpc3 hrsp3 hsv3 hdf3 hf3 hl3 _ ↦ .done _ (.inl ?_)
+      fun st3 σ' hpc3 hrsp3 hsv3 hdf3 hf3 hl3 _ ↦ .done _ ?_
     rw [hrdi2] at hf3 hl3
     -- A byte of `free`'s scratch stack is on the entry's.
     have hscr0 : ∀ {q}, scratch st2.data S q → scratch m0 (Tb S) q := fun h ↦ by
@@ -306,12 +315,13 @@ theorem polyEval_spec (hp : Placed code k) (hpow : PowersSpec rt S)
     SpecOrAbort (Kraken.Labels.label! entryLabel) (PolyEvalPre rt S σ s)
       (PolyEvalPost rt S σ s) := by
   intro m0 P
-  have hstop : ∀ st, AllocAbort st → Done rt S σ s m0 st := fun _ h ↦ .inr h
-  refine prologue hp hpow P hstop fun st σ1 pbuf hpc I hL hrbx ↦ ?_
-  exact from_b1 hp hmal P hpc I hL hrbx hstop
-    (fun st σc buf hpc A ↦ loop hp hset hmove P (fun st hpc E ↦ epilogue hp hfree P hpc E)
-      _ 0 st rfl hpc A)
-    fun st σc buf cap hpc E ↦ epilogue hp hfree P hpc E
+  have hret : ∀ {st pbuf σc buf cap}, st.pc = Host.addrOf (k + b19Offset) → Ed rt S σ s m0 pbuf σc buf cap st.data →
+      Eventually (step1 Host.exe) (Done rt S σ s m0) st := fun hpc E ↦ (epilogue hp hfree P hpc E).mono fun _ ↦ .inl
+  refine prologue hp hpow.toIn P (fun _ h ↦ .inr h) fun st σ1 pbuf hpc I hL hrbx ↦ ?_
+  exact from_b1 hp hmal P hpc I hL hrbx
+    (fun _ _ _ _ _ hf ↦ .inr (.of_stop ⟨.inr ⟨hf.1, hf.2.1⟩, hf.2.2⟩))
+    (fun st σc buf hpc A ↦ loop hp hset hmove P (fun st hpc E ↦ hret hpc E) _ 0 st rfl hpc A)
+    fun st σc buf cap hpc E ↦ hret hpc E
 
 /-- **`PolyEval::new` meets its contract** or stops on an allocation failure, with `powers`
 placed in the program. -/
@@ -321,6 +331,40 @@ theorem polyEval_spec_placed (hp : Placed code k) {kp : Nat}
     SpecOrAbort (Kraken.Labels.label! entryLabel) (PolyEvalPre rt S σ s)
       (PolyEvalPost rt S σ s) :=
   polyEval_spec hp (fun σ x ↦ powers_abort hpp hmal σ x) hmal hset hmove hfree σ s
+
+/-- **`powers`' contract with its stop named**: placed at `kp`, it returns as its contract says, or its `malloc` answered null at its return
+(directive 22) and the run is at `handle_error` with a layout. -/
+theorem powers_named {kp : Nat} (hpp : Placed ProverX64V3Clmul.Field.FieldPowers.code kp) (hmal : MallocSpec rt S) :
+    PowersSpecIn (ClaimNull [.c "malloc" (Host.addrOf (kp + 22)) VecExit]) rt S := by
+  intro σ x m0 hpre
+  rw [show Kraken.Labels.label! powersSym = Kraken.Labels.label! ProverX64V3Clmul.Field.FieldPowers.entryLabel from rfl,
+    hpp.label ProverX64V3Clmul.Field.FieldPowers.entry_at, show ProverX64V3Clmul.Field.FieldPowers.entryOffset = 0 from rfl,
+    Nat.add_zero]
+  refine Eventually.bind (edgeE hpre hpp (at_entry hpre)) fun _ ⟨_, h⟩ ↦ ?_
+  refine Eventually.bind (edgeP hpre hpp hmal h) fun _ h ↦
+    h.elim (fun h ↦ .done _ (.inl h)) fun ⟨_, h⟩ ↦ ?_
+  refine Eventually.bind (eventually_reaches (edgeM hpre hpp h)) fun _ ⟨h', hr⟩ ↦
+    h'.elim (fun ⟨hf, h0⟩ ↦ .done _ (.inr ⟨_, List.mem_singleton_self _, _, h.pc, h0, hr, hf, hf.2.2⟩)) fun ⟨_, h⟩ ↦ ?_
+  exact Eventually.bind (edgeX hpre hpp h) fun _ ⟨_, h⟩ ↦ (loop_spec hpre hpp h).mono fun _ h ↦ .inl h
+
+/-- **`PolyEval::new` meets its contract or stops with a named cause**, with `powers` placed at `kp`: one of the two calls of `malloc`
+(`nullCalls`), `powers`' or its own, answered null at its return, the host refuses memory, and the run is at `handle_error` with a layout. -/
+theorem polyEval_named (hp : Placed code k) {kp : Nat}
+    (hpp : Placed ProverX64V3Clmul.Field.FieldPowers.code kp) (hmal : MallocSpec rt S)
+    (hset : MemsetSpec rt S) (hmove : MemmoveSpec rt S) (hfree : FreeSpec rt S) (σ : RtState) (s : F192) (m0 : MachineData)
+    (P : PolyEvalPre rt S σ s m0) :
+    Eventually (step1 Host.exe) (fun st ↦ Ret rt S σ s m0 st ∨ ClaimNull (nullCalls k kp) st)
+      ⟨m0, Kraken.Labels.label! entryLabel⟩ := by
+  have hret : ∀ {st pbuf σc buf cap}, st.pc = Host.addrOf (k + b19Offset) → Ed rt S σ s m0 pbuf σc buf cap st.data →
+      Eventually (step1 Host.exe) (fun st ↦ Ret rt S σ s m0 st ∨ ClaimNull (nullCalls k kp) st) st :=
+    fun hpc E ↦ (epilogue hp hfree P hpc E).mono fun _ ↦ .inl
+  refine prologue hp (powers_named hpp hmal) P
+    (fun _ ⟨c, hc, h⟩ ↦ .inr ⟨c, by rw [List.mem_singleton.mp hc]; exact List.mem_cons_self, h⟩)
+    fun st σ1 pbuf hpc I hL hrbx ↦ ?_
+  exact from_b1 hp hmal P hpc I hL hrbx
+    (fun r _ hr h0 hrs hf ↦ .inr ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), r, hr, h0, hrs, hf, hf.2.2⟩)
+    (fun st σc buf hpc A ↦ loop hp hset hmove P (fun st hpc E ↦ hret hpc E) _ 0 st rfl hpc A)
+    fun st σc buf cap hpc E ↦ hret hpc E
 
 end
 

@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Field.Powers.Loop
 public import ProverX64V3Clmul.Runtime.Common
 public import ProverX64V3Clmul.Shim.Spec
 public import ProverAsm.Runtime.X64.AllocStop
+public import ProverAsm.Runtime.X64.FailStop
 public import ProverX64V3Clmul.Runtime.AllocAbortOf
 public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
@@ -338,19 +339,25 @@ theorem edgeP (hpre : PowersPre rt S σ x m0) (hp : Placed code k) (hmal : Mallo
         rw [h] at this
         exact absurd this (by decide)
 
+/-- **`malloc`'s check** (at its return, directive 22): a null answer in RAX there ends at `handle_error` with a layout
+(`FailStop`), else the run is past the check. -/
 theorem edgeM (hpre : PowersPre rt S σ x m0) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 160 (Out S σ m0) NoH mC (PM rt S σ m0) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦ AllocStop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ (FailStop st' ∧ reg st.data .rax = 0) ∨
       ∃ g', At2 k m0 160 (Out S σ m0) NoH xC (PX rt S σ m0) g' st' (rtRel σ.own)) st := by
   obtain ⟨hlab, hmal⟩ := hA.p
   have href : g 21 = 0 → Host.refuses := fun h0 ↦ by
     obtain ⟨-, -, _, _, _, -, -, -, -, ha, -⟩ := hmal
     exact (ha.2.1.resolve_right fun hx ↦ hx.1 h0).2.2
   have hvars : (mC.envAt k g st.data).vars = g := rfl
+  have hrax : reg st.data .rax = g 21 := hA.m.regs .rax bufS rfl
   refine At2.walk hp hA wM ⟨rfl, trivial, trivial, trivial⟩
-    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inl ⟨.inr ⟨hpc.1, by
-        rw [show reg st'.data .rdi = 8 from hm.regs .rdi (.lit 8) rdi_wM]
-        decide⟩, href ((by simpa [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply] using hc.1 : (mC.envAt k g st.data).vars 21 = 0#64))⟩),
+    ⟨fun st' ⟨hm, hc, hpc⟩ ↦ by
+        have h0 : (mC.envAt k g st.data).vars 21 = 0#64 := by
+          simpa [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply] using hc.1
+        exact .done _ (.inl ⟨⟨hpc.1, by
+          rw [show reg st'.data .rdi = 8 from hm.regs .rdi (.lit 8) rdi_wM]
+          decide, href h0⟩, hrax.trans h0⟩),
       fun st' ⟨_, hc, _⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · exfalso
     have hc1 : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 3) (.var 3)) (.lit 0)).eval
@@ -650,7 +657,7 @@ theorem powers_run (hp : Placed code k) (hmal : MallocSpec rt S) (σ : RtState) 
   refine Eventually.bind (edgeP hpre hp hmal h) fun _ h ↦
     h.elim (fun h ↦ .done _ (.inl h)) fun ⟨_, h⟩ ↦ ?_
   refine Eventually.bind (edgeM hpre hp h) fun _ h ↦
-    h.elim (fun h ↦ .done _ (.inr h)) fun ⟨_, h⟩ ↦ ?_
+    h.elim (fun ⟨hf, _⟩ ↦ .done _ (.inr ⟨.inr ⟨hf.1, hf.2.1⟩, hf.2.2⟩)) fun ⟨_, h⟩ ↦ ?_
   exact Eventually.bind (edgeX hpre hp h) fun _ ⟨_, h⟩ ↦ (loop_spec hpre hp h).mono fun _ h ↦ .inl h
 
 /-- **`field::powers` meets its contract**, its only other end a failed allocation that is no overflow (`AllocAbort`). -/

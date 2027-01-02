@@ -33,6 +33,15 @@ def PowersSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ x, SpecOrAbort (Kraken.Labels.label! powersSym) (PowersPre rt S σ x)
     (PowersPost rt S σ x)
 
+/-- **`powers`' contract with its stops `Stp`**, for the runtime `rt` with `S` bytes of stack for `malloc`. -/
+def PowersSpecIn [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ x m, PowersPre rt S σ x m → Eventually (step1 Host.exe)
+    (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ PowersPost rt S σ x m st.data) ∨ Stp st)
+    ⟨m, Kraken.Labels.label! powersSym⟩
+
+theorem PowersSpec.toIn [Host] {rt : Runtime} {S : Nat} (h : PowersSpec rt S) : PowersSpecIn AllocAbort rt S :=
+  fun σ x ↦ h σ x
+
 /-- The live blocks after `powers`: its buffer of `192 n` bytes for `n > 0`. -/
 def LiveP (σ : RtState) (m0 : MachineData) (pbuf : BitVec 64) (σc : RtState) : Prop :=
   (nOf m0 = 0 ∧ σc.live = σ.live) ∨ (0 < nOf m0 ∧ σc.live = (pbuf, 192 * nOf m0) :: σ.live)
@@ -203,9 +212,9 @@ theorem after_powers (P : PolyEvalPre rt S σ s m0) {d1 : MachineData}
   · exact .inl ⟨by omega, hl⟩
   · exact .inr ⟨by omega, by rw [hl, show 24 * (8 * nOf m0) = 192 * nOf m0 by ring]⟩
 
-/-- **The prologue**: `b0`, then `powers`; at `b1` the machine is `In`, RBX `out`. -/
-theorem prologue (hp : Placed code k) (hpow : PowersSpec rt S)
-    (P : PolyEvalPre rt S σ s m0) {R : MachineState → Prop} (hstop : ∀ st, AllocAbort st → R st)
+/-- **The prologue**: `b0`, then `powers`; at `b1` the machine is `In`, RBX `out`; `powers`' stops are `Stp`. -/
+theorem prologue {Stp : MachineState → Prop} (hp : Placed code k) (hpow : PowersSpecIn Stp rt S)
+    (P : PolyEvalPre rt S σ s m0) {R : MachineState → Prop} (hstop : ∀ st, Stp st → R st)
     (cont : ∀ st σc pbuf, st.pc = Host.addrOf (k + b1Offset) → In rt S σ s m0 pbuf σc st.data →
       LiveP σ m0 pbuf σc → reg st.data .rbx = reg m0 .rdi → Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R ⟨m0, Kraken.Labels.label! entryLabel⟩ := by

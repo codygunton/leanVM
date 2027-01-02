@@ -52,13 +52,16 @@ example (rt : Runtime) : ∃ kRun kPad, ProverAsm.Witness.X64.Tramp.SliceSpec rt
   have h := Deployment.C9.Target.RoundZeroTranspose_holds (rt := rt) (kRun := k) (kPad := kp)
   exact ⟨k, kp, h.1 hk, h.2 hp⟩
 
-/-- **C9.07 on the joint host**: `PolyEval::new` and `powers` are placed and the library's contracts hold at every stack `S`, so the constructor meets its contract. -/
-example (S : Nat) (σ : RtState) : ∀ s,
-    ProverX64V3Clmul.Runtime.SpecOrAbort (Kraken.label! PolyEvalNew.entryLabel) (PolyEval.PolyEvalPre (wrt S) S σ s) (PolyEval.PolyEvalPost (wrt S) S σ s) := by
+/-- **C9.07 on the joint host**: `PolyEval::new` and `powers` are placed and the library's contracts hold at every stack `S`, so the constructor
+returns or stops after one of its named calls of `malloc` answered null. -/
+example (S : Nat) (σ : RtState) : ∃ k kp, ∀ s m0, PolyEval.PolyEvalPre (wrt S) S σ s m0 →
+    Eventually (step1 Host.exe) (fun e ↦
+      (e.pc = retOf m0 ∧ rspOf e.data = rspOf m0 + 8#64 ∧ PolyEval.PolyEvalPost (wrt S) S σ s m0 e.data) ∨
+      ClaimNull (PolyEval.nullCalls k kp) e) ⟨m0, Kraken.label! PolyEvalNew.entryLabel⟩ := by
   obtain ⟨k, hk⟩ := placed_polyEval
   obtain ⟨kp, hp⟩ := placed_powers
   obtain ⟨⟨-, -, -, hmv, hms, -, hmal, -, -, -, hfr, -⟩, -⟩ := stand_contracts (Nat.le_refl S) 0
-  exact fun s ↦ Deployment.C9.Target.PolyEvalSetup_holds k kp σ s hk hp hmal hms hmv hfr
+  exact ⟨k, kp, fun s ↦ Deployment.C9.Target.PolyEvalSetup_holds k kp σ s hk hp hmal hms hmv hfr⟩
 
 /-- **C9.08 on the joint host**: the skip stage's closure is placed and meets its contract. -/
 example : ∃ k, Skip.StageSpec k := placed_skip.imp fun _ h ↦ Deployment.C9.Target.SkipAccumulate_holds h
