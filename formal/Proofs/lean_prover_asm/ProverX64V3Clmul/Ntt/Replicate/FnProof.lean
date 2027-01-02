@@ -45,7 +45,7 @@ theorem fn_spec (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Ntt.Replicat
     fun _ _ _ hD ↦ done_spec hp h hS hD firstRow
   exact entry (X := X) hp h htls hplt hSt fun σ1 st hA ↦
     task_spec hp h hS hA
-      (fun st' hG ↦ Eventually.bind (inline_path hp h hS hmc hSmc hG) fun st'' hD ↦ done σ1 _ st'' hD)
+      (fun st' _ hG ↦ Eventually.bind (inline_path hp h hS hmc hSmc hG) fun st'' hD ↦ done σ1 _ st'' hD)
       fun st' hT hN hG ↦ Eventually.bind (pool_path hp hpT h hT hN hd hbud hSd hG) fun st'' ⟨σ', lc, hD⟩ ↦
         done σ' lc st'' hD
 
