@@ -268,7 +268,7 @@ theorem sort_leaves (hp : Placed code k) (hsort : ProverX64V3Clmul.Whir.Sorts.Us
         have := hmp (88 + t) (by omega)
         rwa [← slot8, show 88 + t + 8 = 96 + t by omega, BitVec.ofNat_add, ← BitVec.add_assoc, e96] at this
   have hvn : v.n = qs.length := by rw [hv]
-  have hsz : 8 * qs.length < 2 ^ 63 := hlv.2.2.2.1
+  have hsz : 8 * qs.length < 2 ^ 63 := Nat.lt_trans hlv.2.2.2.1 (by decide)
   have hn60 : v.n < 2 ^ 60 := by rw [hvn]; omega
   have ert : x.rt = rt := by rw [hx]; rfl
   refine (eventually_reaches ((s6963 hp hw hn60 (S0 := S0) (by rw [ert]; exact hsort) (by rw [hx]; show S0 + 96 ≤ S - 7728; omega) h0).bind fun st1 ⟨F, h1⟩ ↦ r7069 hp hw hn60 _ 1 F st1 (Nat.le_refl _) h1)).bind fun st2 ⟨⟨w, F, G, g', h2⟩, hr2⟩ ↦ ?_
