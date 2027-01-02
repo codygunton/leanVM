@@ -68,6 +68,8 @@ def t40 : Cut2 := tA 3440 [8, 24] (fR ++ [(.r13, .var 23), (.r14, .var 20), (.rc
 def t50 : Cut2 := tA 3450 [] (fR ++ [(.r13, .var 23), (.r14, .var 20), (.rcx, .var 24), (.rdx, .var 25)]) [72, 2640] zw []
 def t59 : Cut2 := tA 3459 [32, 96] (fR ++ [(.r13, .var 23), (.r14, .var 20), (.rcx, .var 24), (.rdx, .ptr 1 32), (.rsi, .ptr 2 80)]) [] (zw ++ [⟨1, 0, 8, .var 40⟩, ⟨1, 8, 8, .var 41⟩, ⟨1, 16, 8, .var 42⟩, ⟨1, 24, 8, .var 43⟩]) [] [] true
 def t77 : Cut2 := tA 3477 [24] (fR ++ [(.r13, .var 23), (.r14, .var 20)]) [832, 2624] zw [(e8 (.var 21) tri, 1, 0)] [3136]
+/-- The same place where a row has no zero, up to the test: there is no place to write, so the walk stops before the stores. -/
+def t77z : Cut2 := tA 3477 [] (fR ++ [(.r13, .var 23), (.r14, .var 20)]) [832] zw []
 def t90 : Cut2 := tA 3490 [] (fR ++ [(.r13, .var 23), (.r14, .var 20), (.rcx, .var 24)]) [920, 736] zw []
 def t98 : Cut2 := tA 3498 [48] (fR ++ [(.r13, .var 23), (.r14, .var 20), (.rcx, .var 24), (.rsi, .var 25), (.rdx, .ptr 1 0)]) [] zw [] [3136]
 def t65 : Cut2 := tA 3365 [] (fR ++ [(.r13, .var 23), (.r14, .var 20)]) [48] [] []
@@ -82,6 +84,7 @@ sym_walk w40 := run code fjt fcuts t40.i t40.S
 sym_walk w50 := run code fjt fcuts t50.i t50.S
 sym_walk w59 := run code fjt fcuts t59.i t59.S
 sym_walk w77 := run code fjt fcuts t77.i t77.S
+sym_walk w77z := run code fjt (3481 :: fcuts) t77z.i t77z.S
 sym_walk w90 := run code fjt fcuts t90.i t90.S
 sym_walk w98 := run code fjt fcuts t98.i t98.S
 sym_walk w65 := run code fjt fcuts t65.i t65.S
