@@ -15,8 +15,19 @@ namespace ProverAsm.Whir.Rec.Weights
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Prove.Cut ProverAsm.Contract.Whir
 open ProverAsm.Whir.Rec.Kit ProverAsm.Whir.Rec.Commit
+open ProverAsm.Statement.Whir (proverStateBytes)
 
 set_option linter.unusedSectionVars false
+
+@[expose] public section
+
+/-- **A state on the way that also keeps the `ProverState`**: no step of the stretch writes it. -/
+structure Way [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (blocks : List (BitVec 64 × Nat)) (ps : BitVec 64) (m0 : MachineData)
+    (d1 : DataMem) (own1 : List (BitVec 64 × Nat)) (f : Nat) (σ' : RtState) (lines' : Nat → BitVec 64 × Nat) (own : List (BitVec 64 × Nat)) (L : List (Nat × Nat)) (m : MachineData) : Prop
+    extends Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 f σ' lines' own L m where
+  state : OwnSame [(ps, proverStateBytes)] d1 m.dmem
+
+end
 
 public section
 
@@ -130,12 +141,22 @@ theorem seg_leaf (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr : Arg
     (hk : CallKept rt S σ T pool wp tb cell sc recFrame blocks ps m0 σ' lines' own st.data) (hA : WideAt m0 recFrame es A g) (hE : Extra S m0 st.data es) (hsub : ∀ b ∈ own1, b ∈ own) {lf : Leaf}
     (hl : lf.Holds (A.envAt k g st.data) k st') {f' o : Nat} (hsp : lf.S.reg .rsp = some (.ptr 0 (o : Int))) (ho : o + f' = recFrame + 8) {lim : List (Nat × Nat × Nat)} (hw : writesWithin lf.S lim = true)
     (hlim : ∀ p ∈ lim, (p.1 = 0 ∧ p.2.2 + 40 ≤ recFrame) ∨ ∃ i r, p.1 = i + 1 ∧ es[i]? = some r ∧ p.2.2 ≤ r.2 ∧ ∃ c ∈ own, c ∉ own1 ∧ ∀ q, InRange r.1 r.2 q → InRange c.1 c.2 q) :
-    Mid rt S σ T pool wp tb cell sc blocks ps m0 st.data.dmem own1 f' σ' lines' own (frOf lim) st'.data ∧
+    Way rt S σ T pool wp tb cell sc blocks ps m0 st.data.dmem own1 f' σ' lines' own (frOf lim) st'.data ∧
       (∀ {o : Nat} {v : Sym}, hasWord A lf.S 0 (o + 8) v = true → FrWord m0 o (v.eval (A.envAt k g st.data)).toNat st'.data) ∧
       (∀ r {v : Sym}, lf.S.reg r = some v → reg st'.data r = v.eval (A.envAt k g st.data)) ∧ ∀ r {o : Nat}, lf.S.reg r = some (.ptr 0 ((o + 8 : Nat) : Int)) → reg st'.data r = fr m0 o := by
   obtain ⟨h1, h2, h3⟩ := wide_leaf H hAr hk (by decide) hS hA hE hl hsp ho hw fun p hp ↦ (hlim p hp).imp_right fun ⟨i, r, a1, a2, a3, c, hc, _, a4⟩ ↦
     ⟨i, r, a1, a2, a3, fun q hq ↦ .inr ⟨c, hc, a4 q hq⟩⟩
-  refine ⟨⟨h1, h2, fun b hb q hq ↦ h3 q (hk.own_stk H (hsub b hb) hq) fun p hp i r a1 a2 hx ↦ ?_, hsub⟩, fun h ↦ wide_fr hA hl h, fun r v h ↦ hl.1.regs r v h, fun r o h ↦ (hl.1.regs r _ h).trans (wide_ptr hA o)⟩
+  refine ⟨⟨⟨h1, h2, fun b hb q hq ↦ h3 q (hk.own_stk H (hsub b hb) hq) fun p hp i r a1 a2 hx ↦ ?_, hsub⟩, fun b hb q hq ↦ ?_⟩, fun h ↦ wide_fr hA hl h, fun r v h ↦ hl.1.regs r v h, fun r o h ↦ (hl.1.regs r _ h).trans (wide_ptr hA o)⟩
+  swap
+  · obtain rfl := List.mem_singleton.mp hb
+    refine h3 q (fun hs ↦ H.stk_blocks hs ⟨_, List.mem_cons_self, hq⟩) fun p hp i r a1 a2 hx ↦ ?_
+    rcases hlim p hp with ⟨h0, -⟩ | ⟨i', r', b1, b2, b3, c, hc, hn, b4⟩
+    · omega
+    · obtain rfl : i = i' := by omega
+      rw [a2] at b2
+      cases b2
+      have hw' := (hE.map r (List.mem_of_getElem? a2)).2.1
+      exact hk.own_ps H hc (b4 q ((inRange_iff hw').mpr (by omega))) hq
   rcases hlim p hp with ⟨h0, -⟩ | ⟨i', r', b1, b2, b3, c, hc, hn, b4⟩
   · omega
   · obtain rfl : i = i' := by omega
@@ -145,8 +166,24 @@ theorem seg_leaf (H : Home rt S σ T pool wp tb cell sc blocks ps m0) (hAr : Arg
     exact hn (live_eq hk.la (hk.own.live _ hc) (hk.own.live _ (hsub b hb)) (b4 q ((inRange_iff hw').mpr (by omega))) hq ▸ hb)
 
 /-- The ranges of the frame as others that hold them. -/
-theorem _root_.ProverAsm.Whir.Rec.Commit.Mid.norm (h : Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 f σ' lines' own L m) (hl : (L.all fun r ↦ Nat.ble r.2 r.1 || L'.any fun r' ↦ Nat.ble r'.1 r.1 && Nat.ble r.2 r'.2) = true) :
-    Mid rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 f σ' lines' own L' m := ⟨h.kept, h.frame.mono hl, h.same, h.sub⟩
+theorem Way.norm (h : Way rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 f σ' lines' own L m) (hl : (L.all fun r ↦ Nat.ble r.2 r.1 || L'.any fun r' ↦ Nat.ble r'.1 r.1 && Nat.ble r.2 r'.2) = true) :
+    Way rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 f σ' lines' own L' m := ⟨⟨h.kept, h.frame.mono hl, h.same, h.sub⟩, h.state⟩
+
+/-- **A stretch starts** at a state. -/
+theorem Way.start (h : CallKept rt S σ T pool wp tb cell sc f blocks ps m0 σ' lines' own m) : Way rt S σ T pool wp tb cell sc blocks ps m0 m.dmem own f σ' lines' own [] m := ⟨Mid.start h, fun _ _ _ _ ↦ rfl⟩
+
+/-- **Fewer blocks followed.** -/
+theorem Way.less (h : Way rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 f σ' lines' own L m) {own2 : List (BitVec 64 × Nat)} (h2 : ∀ b ∈ own2, b ∈ own1) :
+    Way rt S σ T pool wp tb cell sc blocks ps m0 d1 own2 f σ' lines' own L m := ⟨h.toMid.less h2, h.state⟩
+
+/-- Two stretches that follow the same blocks. -/
+theorem Way.trans_keep {m m' : MachineData} {f' : Nat} {σ'' : RtState} {lines'' : Nat → BitVec 64 × Nat} {own' : List (BitVec 64 × Nat)} (h : Way rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 f σ' lines' own L m)
+    (h' : Way rt S σ T pool wp tb cell sc blocks ps m0 m.dmem own1 f' σ'' lines'' own' L' m') : Way rt S σ T pool wp tb cell sc blocks ps m0 d1 own1 f' σ'' lines'' own' (L ++ L') m' :=
+  ⟨h.toMid.trans_keep h'.toMid, h.state.trans h'.state⟩
+
+/-- **A word of the frame is kept.** -/
+theorem Way.word {m' : MachineData} {own' : List (BitVec 64 × Nat)} (h : Way rt S σ T pool wp tb cell sc blocks ps m0 m.dmem own1 f σ' lines' own' L m') {o v : Nat} (hw : FrWord m0 o v m) (hc : clear L o = true) (ho : o + 8 ≤ frN) :
+    FrWord m0 o v m' := h.frame.frWord hw hc ho
 
 end
 
