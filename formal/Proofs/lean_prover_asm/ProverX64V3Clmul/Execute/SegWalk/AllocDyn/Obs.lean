@@ -43,7 +43,7 @@ open ProverAsm.Model.Execute (maxCells)
 
 /-- **At the slot's cell** (`cellO` or `cell`): `PutKit.PCb` over the entry's machine; at `cellO`
 (the first own range's path) the cell own. -/
-def PCd [Kraken.Labels] (c : HCtx) (ptr size : Nat) (C : Cut2) (g : Nat → BitVec 64)
+def PCd [Host] (c : HCtx) (ptr size : Nat) (C : Cut2) (g : Nat → BitVec 64)
     (m : MachineData) : Prop :=
   PCb (X c ptr size) fr c.s g m ∧ (C.i = 576 → c.s.own (c.fp + size) = true)
 

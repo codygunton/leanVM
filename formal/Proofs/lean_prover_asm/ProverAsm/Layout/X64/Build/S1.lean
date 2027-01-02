@@ -584,9 +584,9 @@ theorem cZ_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cel
   · rw [hgC j (by omega)]; exact hB.2.2.2.2.1 j h1 h2
   · rw [hgC 26 (by decide), hgC 22 (by decide)]; exact hB.2.2.2.2.2
   · rw [hgC 22 (by decide), hgC 26 (by decide)]
-    rcases hbuf with h0 | ⟨hne, hf⟩
+    rcases hbuf with h0 | hf
     · exact .inl h0
-    · refine .inr ⟨hne, freshK_step hf (hlive ▸ hf.1) fun i hi => hpost.1.2 _ (fun hx => ?_) (hm.kept_ro hA.wf _ (hf.2.2.1 i hi))⟩
+    · refine .inr (freshK_step hf (hlive ▸ hf.1) fun i hi => hpost.1.2 _ (fun hx => ?_) (hm.kept_ro hA.wf _ (hf.2.2.1 i hi)))
       exact hx.elim (hrb1.rt.2.1.1 _ hf.1 i hi) id
 
 end

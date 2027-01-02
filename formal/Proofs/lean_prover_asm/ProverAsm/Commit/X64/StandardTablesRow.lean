@@ -323,7 +323,7 @@ def trVals (dim : Nat) (B P T out : BitVec 64) (i : Nat) : List (BitVec 64) :=
     BitVec.ofNat 64 63]
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **Along row `i`** of the tables: the tables' block, the frame words `trOffs`, the vector scaled, the rows below
 `i` copied. -/

@@ -86,7 +86,7 @@ theorem runRo_mem {t : Label × List UInt8} (ht : t ∈ runRoData) (hq : InRange
   .inl ⟨_, mem_runRo (List.mem_map_of_mem (f := fun t : Label × List UInt8 ↦ ((Kraken.label! t.1).toBitVec, t.2.length)) ht), hq⟩
 
 /-- The base regions that the call does not write: the plan, the GOT's slots, two constant pools, `TOPOLOGY`. -/
-@[expose] def roRegions [Host] (c : Ctx) : List Region :=
+@[expose] def roRegions (c : Ctx) : List Region :=
   [(c.pl, 48), (gotAddr "malloc", 8), (gotAddr "free", 8), (gotAddr "calloc", 8), (gotAddr "bcmp", 8), (addrOf Serial.lcpi0, 16),
       (addrOf Serial.lcpi1, 16), (addrOf topologyLabel, 20)]
 

@@ -107,11 +107,11 @@ theorem start_held (himg : CallImage proveImageAll b.σ₀ tb off n unit R b.buf
   have hoff := entry_off K he hsp hdi hdx
   refine (hspec b.σ₀ x R b.buf b.cap m hp).mono fun st hx ↦ hx.imp_left fun ⟨hpc, hrsp, σ', hr, hdf, ho, hpost, hl⟩ ↦ ?_
   have hH := (held_at_start K hs).after (fun b hb ↦ live_off_writes himg b (K.held.hid b hb).1)
-    (fun q hq hq' ↦ ⟨(hoff q hq).1, fun hx ↦ hx.elim (hoff q hq).2.1 fun hx ↦ hx.elim (hoff q hq).2.2 hq'⟩) hr hl.1 hl.2.1 hl.2.2.2.2.2.2
+    (fun q hq hq' ↦ ⟨(hoff q hq).1, fun hx ↦ hx.elim (hoff q hq).2.1 fun hx ↦ hx.elim (hoff q hq).2.2 hq'⟩) hr hl.1.1 hl.1.2.1 hl.1.2.2.2.2.2.2
   rw [hdi, hdx] at hr hpost
   rw [hdx] at ho
   rw [hdi] at hl
-  exact ⟨hpc, hrsp, hdf, ho, σ', hH, hr, hpost, hl⟩
+  exact ⟨hpc, hrsp, hdf, ho, σ', hH, hr, hpost, hl.1⟩
 
 end
 

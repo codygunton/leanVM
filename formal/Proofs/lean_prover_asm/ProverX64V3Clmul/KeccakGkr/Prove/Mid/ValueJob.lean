@@ -90,7 +90,7 @@ def VRd [Host] (E : VEnv) (M : VModel) (p : BitVec 64) : Prop :=
     InRange E.sums (48 * M.sumsLen) p
 
 /-- **The job's bytes**: those it reads and the accumulators. -/
-def VJ [Kraken.Labels] (E : VEnv) (M : VModel) (p : BitVec 64) : Prop :=
+def VJ [Host] (E : VEnv) (M : VModel) (p : BitVec 64) : Prop :=
   VRd E M p ∨ InRange E.slots (128 * M.T) p
 
 /-- The job's bytes and `WORKER_ID`'s cell, which the trampoline also reads: the bytes its contract
@@ -156,7 +156,7 @@ def vW (E : VEnv) (M : VModel) (c : Claim) (p : BitVec 64) : Prop :=
   c.worker < M.T ∧ SlotByte (slotA E.slots c.worker) p
 
 /-- A claim reads the bytes the job reads (besides its accumulator, which it writes). -/
-def vR [Kraken.Labels] (E : VEnv) (M : VModel) (_ : Claim) (p : BitVec 64) : Prop := VRd E M p
+def vR [Host] (E : VEnv) (M : VModel) (_ : Claim) (p : BitVec 64) : Prop := VRd E M p
 
 theorem vEff_writes (E : VEnv) (M : VModel) (c : Claim) (d : DataMem) :
     SameOutside d (vEffJ E M c d) (vW E M c) := fun p hp ↦ by
