@@ -106,7 +106,7 @@ abbrev RunSegAt (Stp : MachineState → Prop) (rt : Runtime) (Ss Sc Sx S0 : Nat)
     (fun st₁ ↦ Stp st₁ ∨ (5 ≤ b ∧ b + 1 < 71 ∧ AtomicAt Host.exe (sinkL m0 (ctrWords m0 pin) st₁.data.dmem) st₁ ∧
       step1 Host.exe st₁ (RunCall rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c i m (b + 1) γ on · s')) ∨
       SegEnd Host.exe (rt.at γ.rt) tb on (runRd Ss σ0 m0 msg pin cx w c i m b s)
-        (runWr Ss σ0 m0 msg pin cx w c i m b s) oR oW held Sh st₁
+        (runWr Ss σ0 m0 msg pin cx w c i m b s) oR oW held Sh Stp st₁
         (RunEnd rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c i m b γ st.data.dmem (reg st.data .rax) s s')) st
 
 section
@@ -455,7 +455,7 @@ theorem runCallK_seg {Base : BitVec 64 × Nat → Prop} {H0 : List (BitVec 64 ×
           GhostStep c.worker γ γ st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem fun q ↦
             runWr Ss σ0 m0 msg pin cx w c i m b s q ∨ InRange x.1 x.2 q) ∨
         SegEnd Host.exe (rt.at γ.rt) tb on (runRd Ss σ0 m0 msg pin cx w c i m b s)
-          (runWr Ss σ0 m0 msg pin cx w c i m b s) oR oW held Sh st₁ fun fr on' st' ↦ (∀ q, ¬fr q) ∧ ∃ γ',
+          (runWr Ss σ0 m0 msg pin cx w c i m b s) oR oW held Sh Stp st₁ fun fr on' st' ↦ (∀ q, ¬fr q) ∧ ∃ γ',
             RunCallK Base H0 rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kk kq w c i m (b + 1) γ' on' st' s' ∧
             SinkMove c.worker (· = lockWord m0) (runWr Ss σ0 m0 msg pin cx w c i m b s) γ γ' st.data.dmem
               st'.data.dmem ∧ (Opens s c ∨ ∀ x, HeldBlock T γ' x → HeldBlock T γ x)) st := by

@@ -227,7 +227,7 @@ theorem inr_run (hp : Placed code k) (hS : 608 ≤ S) (hW : ArmPre rt S σ0 N n 
 /-- The parts are fewer than `2^58`. -/
 theorem Runs.few {d : MachineData} (h : Runs rt σ0 m0 N deep n X ps cap i parts g d) : 48 * cap < 2 ^ 63 := by
   obtain ⟨σ, hrt, hl, -⟩ := h.arm.blks
-  exact (hrt.1.2.1.2.2 (partB cap g) (by rw [hl]; simp)).2.2.2.1
+  exact Nat.lt_trans (hrt.1.2.1.2.2 (partB cap g) (by rw [hl]; simp)).2.2.2.1 (by decide)
 
 /-- **To the store of the part**: its slot is in the parts' block. -/
 theorem to_push (hS : 608 ≤ S) (hW : ArmPre rt S σ0 N n ps xs w m0)

@@ -125,7 +125,7 @@ theorem dispatch_src (hd : DrainSpecMachine rt S cell off)
     (hT : ∀ X : SrcCx κ, SrcOk X N0 → TaskRun X k)
     (hgp : y.gp.Ok) (hg : y.gp.g ≤ 18) (hfit : y.need ≤ 2 ^ 58) (hroom : rt.budget + 640 ≤ S)
     (hn : y.winLen ≤ 2 ^ 64) (hm : Mapped m.dmem y.w y.winLen)
-    (hstop : ∀ st, ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → stop st)
+    (hstop : ∀ st, ClaimStop (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → stop st)
     (hS : ∀ stk mem, ProverAsm.Runtime.Placed S T stk σ m mem →
       SrcSite (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop stk mem) y N0) :
     Eventually (step1 Host.exe) (fun st => stop st ∨ st.pc = out ∧ I st ∧

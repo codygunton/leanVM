@@ -675,7 +675,7 @@ theorem open_loop (he : Pre rt S σ0 m0) (hS : 80 + S0 ≤ S) (hp : NativeRustcX
   have hdi : reg st1.data .rdi = reg m0 .rsi := by
     exact (h.1.regs .rdi (.load 0 16 8) rfl).trans (load_reg (a := fo m0 + BitVec.ofNat 64 16) rfl (hM.saved (16, reg m0 .rsi) (by simp [saves])))
   have hrun1 := hM.run.trans (hr1.mono fun p hp ↦ hp.elim (Lo.wo he.base) .inr)
-  refine hX.call h.2.2.1 (by rw [h.2.2.2]; exact hA) (by rw [hrsp1]; exact hx) (CallSpec.apply (hW.open64 σ) h.2.2.1 ⟨⟨hb1.rt, hb1.df, hb1.img.1⟩,
+  refine hX.call h.2.2.1 (by rw [h.2.2.2]; exact hA) (by rw [hrsp1]; exact hx) (fun h ↦ absurd h (by decide)) (CallSpec.apply (hW.open64 σ) h.2.2.1 ⟨⟨hb1.rt, hb1.df, hb1.img.1⟩,
     by rw [hdi]; exact (path_ok he hS hrun1 hrsp1).1, by rw [hdi]; exact (path_ok he hS hrun1 hrsp1).2,
     h.1.regs .rsi _ rfl, h.1.regs .rdx _ rfl⟩)
     fun st2 hpc2 ⟨hrsp2, ⟨⟨σ', hpost, hgift, hlive, hhole, hag⟩, hdf2⟩, hdid⟩ Y hE hD ↦ ?_

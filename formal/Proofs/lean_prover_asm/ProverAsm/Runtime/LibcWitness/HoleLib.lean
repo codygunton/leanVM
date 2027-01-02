@@ -178,9 +178,9 @@ theorem TlsGetAddrSpec.unmapped (h : TlsGetAddrSpec rt S tb) : TlsGetAddrSpec (r
   obtain ⟨r, rfl, hr, hU⟩ := rtPre_of_unmapped hp
   exact (spec_none (h r) ⟨hr, h1⟩ hU).mono fun _ ⟨⟨a, b, ⟨σ', hA, hh⟩, c⟩, k⟩ ↦ ⟨a, b, ⟨σ'.addOwn U, hA.addOwn k, hh⟩, c⟩
 
-theorem CxaThreadAtexitSpec.unmapped (h : CxaThreadAtexitSpec rt S) : CxaThreadAtexitSpec (rt.unmapped U) S := fun σ m ⟨hp, h1⟩ ↦ by
+theorem CxaThreadAtexitSpec.unmapped (h : CxaThreadAtexitSpec rt S) : CxaThreadAtexitSpec (rt.unmapped U) S := fun σ m hp h1 h2 ↦ by
   obtain ⟨r, rfl, hr, hU⟩ := rtPre_of_unmapped hp
-  exact (spec_none (h r) ⟨hr, h1⟩ hU).mono fun _ ⟨⟨a, b, ⟨σ', hA, hh⟩, c⟩, k⟩ ↦ ⟨a, b, ⟨σ'.addOwn U, hA.addOwn k, hh⟩, c⟩
+  exact (eventually_none (h r m hr h1 h2)).mono fun _ ⟨h3, k⟩ ↦ h3.imp_left fun ⟨a, b, ⟨σ', hA, hh⟩, c⟩ ↦ ⟨a, b, ⟨σ'.addOwn U, hA.addOwn fun q hq ↦ k q (hU q hq), hh⟩, c⟩
 
 /-- `getenv`'s contract at `DBG_PROF`. -/
 theorem GetenvDbgProfSpec.unmapped (h : GetenvDbgProfSpec rt S) : GetenvDbgProfSpec (rt.unmapped U) S := fun σ m ⟨hp, h1, h2, h3, h4, h5⟩ ↦ by

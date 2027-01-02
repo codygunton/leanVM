@@ -38,7 +38,7 @@ def DrawsAtMost (N : Nat) (s0 : MachineState) : Prop :=
   ∀ st c v, Runs Host.exe s0 st → WordAt s0.data.dmem (addrOf threadIdCounterLabel) 8 c → WordAt st.data.dmem (addrOf threadIdCounterLabel) 8 v → v ≤ c + N
 
 /-- **The ends of the setup on the possible runs from `s0`, with few threads and ids left**: `KnownEnd` without `IdsUsedUp`. -/
-def RoomEnd (k : Nat) (W : MachineState → Prop) (s0 st : MachineState) : Prop := AllocAbort st ∨ ThreadRefused k s0 st ∨ AttrRefused k s0 st ∨ W st
+def RoomEnd (k : Nat) (W : MachineState → Prop) (s0 st : MachineState) : Prop := AllocAbort st ∨ ThreadRefused k s0 st ∨ AttrRefused k s0 st ∨ W st ∨ DtorEnd s0 st
 
 end
 

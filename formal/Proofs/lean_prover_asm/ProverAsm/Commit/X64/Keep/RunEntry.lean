@@ -429,7 +429,7 @@ theorem run_seg0 {on : Option OnceRun} {st : MachineState}
     (hG : ∀ s', RunAt1 rt Ss σ0 T sc lanes m0 msg pin cx a ka w c i m γ on s' s →
       ClaimMove c.worker γ γ st.data.dmem s'.data.dmem (scratchRet m Ss) → G (fun _ ↦ False) on s') :
     Eventually (RunStepIn Host.exe rt' Rd (scratchRet m Ss))
-      (fun st₁ ↦ Stp st₁ ∨ SegEnd Host.exe rt₁ tb on Rd (scratchRet m Ss) oR oW held Sh st₁ G) st := by
+      (fun st₁ ↦ Stp st₁ ∨ SegEnd Host.exe rt₁ tb on Rd (scratchRet m Ss) oR oW held Sh Stp st₁ G) st := by
   obtain ⟨M, hst⟩ : ∃ M, st = ⟨{ m with dmem := M }, (keepSink m0).entry⟩ := ⟨_, h0.at_⟩
   subst hst
   have hJ : RunJob rt Ss σ0 T sc lanes m0 msg pin cx a w c i m M γ s := h0.job

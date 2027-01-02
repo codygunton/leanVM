@@ -57,16 +57,20 @@ the scratch stack: the live blocks unchanged, the hole left alone (`HoleKept`). 
 def RegisterPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
   (∃ σ', RtPost rt (S + 56) σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧ HoleKept m m') ∧ m'.df = false
 
-/-- **`register`'s contract** (`register_spec` proves it), for every state of the runtime. -/
+/-- **`register`'s contract** (`register_spec` proves it), for every state of the runtime. It stops if the C library has no memory for the destructor's record. -/
 def RegisterSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ, Spec (Kraken.label! entryLabel) (RegisterPre rt S σ) (RegisterPost rt S σ)
+  ∀ σ, SpecOrStop (Kraken.label! entryLabel) (RegisterPre rt S σ) (RegisterPost rt S σ)
+
+/-- **`RegisterSpec` with the stops `Stp`.** -/
+def RegisterTo [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ m, RegisterPre rt S σ m → Eventually (step1 Host.exe)
+    (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ RegisterPost rt S σ m st.data) ∨ Stp st) ⟨m, Kraken.label! entryLabel⟩
 
 /-- **`register`'s contract under `C.tr`**, for a call whose bytes are within `C.Rd` and `C.Wr`: what
-`__cxa_thread_atexit_impl` counts, the stack and the return address; it reads the GOT slot. -/
-def RegisterR [Host] (C : X64.Conf) (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ, SpecR C.tr (Kraken.label! entryLabel)
-    (fun m ↦ RegisterPre rt S σ m ∧ CallIn C ["__cxa_thread_atexit_impl"] σ (S + 56) [] m)
-    (RegisterPost rt S σ)
+`__cxa_thread_atexit_impl` counts, the stack and the return address; it reads the GOT slot. Or it ends in `E`. -/
+def RegisterR [Host] (C : X64.Conf) (rt : Runtime) (S : Nat) (E : MachineState → Prop) : Prop :=
+  ∀ σ m, RegisterPre rt S σ m ∧ CallIn C ["__cxa_thread_atexit_impl"] σ (S + 56) [] m →
+    Eventually C.tr (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ RegisterPost rt S σ m st.data) ∨ E st) ⟨m, Kraken.label! entryLabel⟩
 
 end
 
@@ -181,9 +185,9 @@ public section
 variable [Host] {k : Nat}
 
 /-- **`register` meets its contract under any step relation with its bytes** (`Conf`), using
-`__cxa_thread_atexit_impl`'s under it (`CxaThreadAtexitR`). -/
+`__cxa_thread_atexit_impl`'s under it (`CxaThreadAtexitR`), the ends of that call being in `E`. -/
 theorem register_specR (hp : Placed code k) {rt : Runtime} {S : Nat} {C : X64.Conf}
-    (hcxa : CxaThreadAtexitR C rt S) : RegisterR C rt S := by
+    {E : MachineState → Prop} (hcxa : CxaThreadAtexitR C rt S) (hE : DtorsIn E) : RegisterR C rt S E := by
   intro σ m ⟨⟨hrt, hdf, hgot, hnz⟩, hin⟩
   rw [hp.label entry_at, entry_eq]
   have hst := hrt.1
@@ -288,8 +292,11 @@ theorem register_specR (hp : Placed code k) {rt : Runtime} {S : Nat} {C : X64.Co
     · cases hr'
   obtain ⟨d2, pc2⟩ := st2
   obtain rfl : pc2 = Kraken.label! "__cxa_thread_atexit_impl" := hpc2
+  rcases hE ⟨d2, _⟩ rfl (hm2.regs .rdx _ hrdx) with hE | hE
+  swap
+  · exact .done _ (.inr hE)
   refine (hcxa σ d2 ⟨⟨hpre, hdf.same hrsp2 (hm2.df.trans hdf.df), hm2.regs .rdx _ hrdx⟩, hin2⟩).monoR
-    fun st3 ⟨h1, h2, ⟨σ', hpost, hlive, hhk⟩, hdf3⟩ ↦ ⟨?_, ?_, ⟨σ', ?_, hlive, ?_⟩, hdf3⟩
+    fun st3 h3 ↦ h3.imp (fun ⟨h1, h2, ⟨σ', hpost, hlive, hhk⟩, hdf3⟩ ↦ ⟨?_, ?_, ⟨σ', ?_, hlive, ?_⟩, hdf3⟩) (hE st3)
   · rw [h1, hret]
   · rw [h2, hrsp2]
   · exact RtPost.of_frame hpost hsv (by omega) hrsp2 hso
@@ -299,8 +306,8 @@ theorem register_specR (hp : Placed code k) {rt : Runtime} {S : Nat} {C : X64.Co
 /-- **`register` meets its contract**, using `__cxa_thread_atexit_impl`'s (`CxaThreadAtexitSpec`). -/
 theorem register_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
     (hcxa : CxaThreadAtexitSpec rt S) (σ : RtState) :
-    Spec (Kraken.label! entryLabel) (RegisterPre rt S σ) (RegisterPost rt S σ) :=
-  fun m hm ↦ register_specR hp (C := X64.Conf.all) hcxa.toR σ m ⟨hm, .all⟩
+    SpecOrStop (Kraken.label! entryLabel) (RegisterPre rt S σ) (RegisterPost rt S σ) :=
+  fun m hm ↦ register_specR hp (C := X64.Conf.all) hcxa.toR .atStop σ m ⟨hm, .all⟩
 
 end
 

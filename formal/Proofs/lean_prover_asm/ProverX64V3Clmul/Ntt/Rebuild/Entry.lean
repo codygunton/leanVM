@@ -172,7 +172,7 @@ theorem entry_seg (C : Cx D x k ka kf kr kl N0 c m0 γ st.data.dmem) (hpc : st.p
     (hreg : ∀ r, reg st.data r = reg m0 r) (hdf : st.data.df = false) (hF : Frame [] m0 st.data.dmem)
     (hrest : Rested D c (γ.tok c.worker) st.data.dmem) :
     Eventually (RunStepIn Host.exe D.rt.loose (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
-      (fun s => RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) s
+      (fun s => RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) D.stop s
         (Post0 D (Loc D x (At1 k D x)) c m0 e γ st fun _ => False)) st := by
   have hO := C.at_.entryOk
   have hroom := C.at_.roomRt
@@ -302,7 +302,7 @@ theorem tls_seg (C : Cx D x k ka kf kr kl N0 c m0 γ st.data.dmem) (hdf : st.dat
     (h : At1 k D x c m0 (γ.tok c.worker) st) :
     Eventually (RunStepIn Host.exe D.rt.loose (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
       (fun s => Post0 D (Loc D x (At2 k D x)) c m0 e γ st (fun _ => False) s ∨
-        RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) s
+        RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) D.stop s
           (Post0 D (Loc D x (At2 k D x)) c m0 e γ st fun _ => False)) st := by
   obtain ⟨⟨line, hline, htok⟩, hpc0, hsp0, hax, hbp, hF⟩ := h
   refine (toRun (tls_run C hpc0 hsp0 hdf hax hbp hF hline)).bindR fun s T => ?_
@@ -342,7 +342,7 @@ theorem tls_seg (C : Cx D x k ka kf kr kl N0 c m0 γ st.data.dmem) (hdf : st.dat
     have hq2 : QuietCall D m0 γ st.data.dmem D.rt.budget s2.data :=
       QuietCall.of hO C.co C.pre.stk h0 C.ghost C.solid (fun q hq => hC.saved.2 q (T.kept q hq)) hs2 hC.df (j := 320)
         (hsp2.trans (fr_zero m0)) (by omega)
-    refine hq2.cxa trivial (fun h => h) (Nat.succ_ne_zero e) (Nat.le_refl _)
+    refine hq2.cxa trivial (fun h => h) (fun _ h => C.at_.stop _ (.inr h)) (Nat.succ_ne_zero e) (Nat.le_refl _)
       (.of_sub C.pre.align (hsp2.trans (fr_zero m0)) (by decide) hC.df) hC.pc hC.dso fun σ' st' hp hl h1 h2 h3 => ?_
     -- the frame is above `register`'s 56 bytes, and the C library's
     have hab : ∀ o, o < 328 → st'.data.dmem.get? (fr m0 o) = s.data.dmem.get? (fr m0 o) := fun o ho =>

@@ -280,15 +280,15 @@ theorem rtPostRel_kept {S : Nat} {σ σ' : RtState} {X Rel : BitVec 64 → Prop}
 
 /-- **A call of the C library that uses the runtime's memory** changes only the runtime's bytes, unmapped bytes, and
 what the claim may write. -/
-theorem rtCallIn_writes (h : RtCallIn (rt.at σ₀) tb Rd Wr st P) :
-    RtCallIn (rt.at σ₀) tb Rd Wr st fun s' ↦ P s' ∧ KeptBut Wr σ₀ st.data.dmem s'.data.dmem := by
+theorem rtCallIn_writes {stop : MachineState → Prop} (h : RtCallIn (rt.at σ₀) tb Rd Wr stop st P) :
+    RtCallIn (rt.at σ₀) tb Rd Wr stop st fun s' ↦ P s' ∧ KeptBut Wr σ₀ st.data.dmem s'.data.dmem := by
   rcases h with ⟨S, σ, h1, h2, h3, h4, h5, h6, h7, h8, h⟩ | ⟨S, σ, h1, h2, h3, h4, hd, h5, h⟩ |
     ⟨S, σ, h1, h2, h3, h4, h5, h6, h⟩ | ⟨S, σ, h1, h2, h3, h4, h5, h6, h⟩ | ⟨S, σ, h1, h2, h3, h4, h5, h6, h⟩ <;>
   obtain rfl : σ = σ₀ := h1.2
   · refine .inl ⟨S, σ, h1, h2, h3, h4, h5, h6, h7, h8, fun st' h' ↦ ⟨h st' h', ?_⟩⟩
     obtain ⟨-, -, ⟨σ', hr, -⟩, -⟩ := h'
     exact rtPostRel_kept hr (fun q hq ↦ h8 q (ret_of_scratch hq)) fun _ h ↦ False.elim h
-  · refine .inr (.inl ⟨S, σ, h1, h2, h3, h4, hd, h5, fun st' h' ↦ ⟨h st' h', ?_⟩⟩)
+  · refine .inr (.inl ⟨S, σ, h1, h2, h3, h4, hd, h5, fun st' h' ↦ ⟨h.1 st' h', ?_⟩, h.2⟩)
     obtain ⟨-, -, ⟨σ', hr, -⟩, -⟩ := h'
     exact rtPostRel_kept hr (fun q hq ↦ (h5 q (ret_of_scratch hq)).2) fun _ h ↦ False.elim h
   · refine .inr (.inr (.inl ⟨S, σ, h1, h2, h3, h4, h5, h6, fun st' h' ↦ ⟨h st' h', ?_⟩⟩))
@@ -306,13 +306,13 @@ theorem rtCallIn_writes (h : RtCallIn (rt.at σ₀) tb Rd Wr st P) :
 
 /-- **Each end of a segment is a `LockStep`** for words `K` below `256` that the claim does not write, that the runtime
 does not own, and that no atomic write of this end is on. An atomic load of a word of `K` is admitted. -/
-theorem SegEnd.lockStep_writes {on : Option OnceRun} {oR oW held Sh K : BitVec 64 → Prop}
+theorem SegEnd.lockStep_writes {stop : MachineState → Prop} {on : Option OnceRun} {oR oW held Sh K : BitVec 64 → Prop}
     {G : (BitVec 64 → Prop) → Option OnceRun → MachineState → Prop}
     (hK : ∀ b, K b → (∃ v, v < 256 ∧ WordAt st.data.dmem b 4 v) ∧ ∀ q, InRange b 4 q → ¬ Wr q ∧ ¬ σ₀.own q)
     (hat : ∀ a, AtomicWrite Host.exe a st → (∀ q, InRange a.1 a.2 q → (∀ x, held x → ¬ InRange x 4 q) ∧
       ∀ o, on = some o → ¬ InRange (reg o.m .rdi) 4 q) → ∀ b, K b → ∀ q, InRange b 4 q → ¬ InRange a.1 a.2 q)
-    (h : SegEnd Host.exe (rt.at σ₀) tb on Rd Wr oR oW held Sh st G) :
-    SegEnd Host.exe (rt.at σ₀) tb on Rd Wr oR oW held Sh st fun fr on' st' ↦
+    (h : SegEnd Host.exe (rt.at σ₀) tb on Rd Wr oR oW held Sh stop st G) :
+    SegEnd Host.exe (rt.at σ₀) tb on Rd Wr oR oW held Sh stop st fun fr on' st' ↦
       G fr on' st' ∧ LockStep K Sh on on' st.data.dmem st'.data.dmem := by
   have same : ∀ d', KeptBut Wr σ₀ st.data.dmem d' → LockStep K Sh on on st.data.dmem d' := fun d' hd ↦
     .inl ⟨rfl, fun b hb q hq ↦ by
@@ -370,13 +370,13 @@ theorem SegEnd.lockStep_writes {on : Option OnceRun} {oR oW held Sh K : BitVec 6
   · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨h1, h2, h3, h4⟩)))))))
 
 /-- `SegEnd.lockStep_writes`, for words that no atomic access of this end is on. -/
-theorem SegEnd.lockStep {on : Option OnceRun} {oR oW held Sh K : BitVec 64 → Prop}
+theorem SegEnd.lockStep {stop : MachineState → Prop} {on : Option OnceRun} {oR oW held Sh K : BitVec 64 → Prop}
     {G : (BitVec 64 → Prop) → Option OnceRun → MachineState → Prop}
     (hK : ∀ b, K b → (∃ v, v < 256 ∧ WordAt st.data.dmem b 4 v) ∧ ∀ q, InRange b 4 q → ¬ Wr q ∧ ¬ σ₀.own q)
     (hat : ∀ a, AtomicAt Host.exe [a] st → (∀ q, InRange a.1 a.2 q → (∀ x, held x → ¬ InRange x 4 q) ∧
       ∀ o, on = some o → ¬ InRange (reg o.m .rdi) 4 q) → ∀ b, K b → ∀ q, InRange b 4 q → ¬ InRange a.1 a.2 q)
-    (h : SegEnd Host.exe (rt.at σ₀) tb on Rd Wr oR oW held Sh st G) :
-    SegEnd Host.exe (rt.at σ₀) tb on Rd Wr oR oW held Sh st fun fr on' st' ↦
+    (h : SegEnd Host.exe (rt.at σ₀) tb on Rd Wr oR oW held Sh stop st G) :
+    SegEnd Host.exe (rt.at σ₀) tb on Rd Wr oR oW held Sh stop st fun fr on' st' ↦
       G fr on' st' ∧ LockStep K Sh on on' st.data.dmem st'.data.dmem :=
   SegEnd.lockStep_writes hK (fun a ha ↦ hat a ha.at) h
 

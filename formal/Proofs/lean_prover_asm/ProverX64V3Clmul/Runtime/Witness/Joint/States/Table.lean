@@ -155,7 +155,7 @@ theorem tab_n : argsT.n = 4 := rfl
 section
 variable [Kraken.Labels] {G C : Label → Nat} {S : Nat} {σ : RtState} {d : DataMem}
 
-theorem tab_still (hF : HostFacts G C) : ∀ r ∈ roT, ReadOnly r := fun r h => by
+theorem tab_still (hF : HostFacts G C) : ∀ r ∈ roT, Read r := fun r h => by
   rcases List.mem_append.mp h with h | h
   · rcases List.mem_append.mp h with h | h
     · rcases List.mem_append.mp h with h | h
@@ -248,7 +248,7 @@ theorem tab_regions (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 0x1000
   · rcases List.mem_append.mp h with h | h
     · exact h4 t ht r h
     obtain rfl := List.mem_singleton.mp h
-    have := (tab_still hF t ht).1
+    have := (tab_still hF t ht).2.1
     exact .inl (show t.1.toNat + t.2 ≤ itT.toNat by omega)
 
 include hd
@@ -304,13 +304,13 @@ theorem table_pre_two {rt : Runtime} (hi : rt.Inv σ d) (hF : HostFacts G C) (hT
     have e2 : argsT.ts.getD i default = tabT i := by simp [argsT, hi]
     rw [e1, e2]
     exact input_tab hd hi
-  · have h0 := (hst r (rTab r hr0)).1
+  · have h0 := (hst r (rTab r hr0)).2.1
     have h1 := (NativeRustcX64.Sym.inRange_iff (by omega)).mp hq
     have h2 := (hr.calm r' hr' q hq').2.2.1
     omega
   · obtain rfl := List.mem_singleton.mp h0
     exact (sh.2.2.2.1 q (.inl (.inr (.inr (.inr (.inr hq)))))).2.2.2 ⟨r, List.mem_append.mpr (List.mem_append.mp h).symm, hin⟩
-  · have low : ∀ r ∈ roT, r.1.toNat + r.2 ≤ 0x5000000 := fun r h => (hst r h).1
+  · have low : ∀ r ∈ roT, r.1.toNat + r.2 ≤ 0x5000000 := fun r h => (hst r h).2.1
     rcases List.mem_append.mp h with h | h
     · rcases List.mem_append.mp h with h | h
       · rcases List.mem_append.mp h with h | h
