@@ -238,7 +238,7 @@ theorem prove_errors {r : Nat → MachineState} {Sw S Sc kp ke : Nat} {V : Seen}
     | @reached z reached _ _ =>
       have whole := reached
       cases reached with
-      | built at23 at69 _ order pc _ _ _ ready => exact ⟨_, .inr (.inr ⟨i, c, σ, program, bl, m, at_, taken, at23.order.trans (at69.order.trans order), pc, whole, _, _, _, _, _, ready⟩)⟩
+      | built at23 at69 _ order pc _ _ _ ready _ => exact ⟨_, .inr (.inr ⟨i, c, σ, program, bl, m, at_, taken, at23.order.trans (at69.order.trans order), pc, whole, _, _, _, _, _, ready⟩)⟩
       | large at23 at69 _ order _ _ _ _ _ ret after =>
         obtain ⟨n, hfn, back, h18⟩ := after
         have core : CoreCall r b c z n m := ⟨⟨by have := at23.order; omega, hfn⟩, hc, at_.ret, ret.1, ret.2.1⟩

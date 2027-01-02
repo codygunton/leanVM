@@ -39,7 +39,7 @@ theorem uninit_of_start [ProverAsm.Model.End.Repr.CallShape] {e : ProverAsm.Mode
 theorem EndFrom.at_start [ProverAsm.Model.End.Repr.CallShape] {e : Nat} (hY : ∀ {z : Nat} {σB : RtState} {pi : BitVec 64} {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {M : BitVec 64 → Prop}, (PoolUninit (r z).data.dmem → PoolUninit m.dmem) → Y z σB pi hold a M → Y' z σB pi hold a M)
     (h : EndFrom r Block kp ke b tb off H0 X Y x σ program bl m tp y es P ebl kbl q e) : EndFrom r Block kp ke b tb off H0 X Y' x σ program bl m tp y es P ebl kbl q e := by
   cases h with
-  | built at69 fits order pc args own known ready => exact .built at69 fits order pc args own known (hY (uninit_of_start args) ready)
+  | built at69 fits order pc args own known ready entry => exact .built at69 fits order pc args own known (hY (uninit_of_start args) ready) entry
   | large at69 large order entry pc range own error ret after => exact .large at69 large order entry pc range own error ret after
   | unwritten reads fails order entry error ret after => exact .unwritten reads fails order entry error ret after
 

@@ -54,6 +54,13 @@ structure EntryAt69 [ProverAsm.Model.End.Repr.CallShape] [Host] (r : Nat → Mac
   at_ : AtLayoutCall b.rt (publishVocab tb off σ m m.dmem).topoed (execStack b) program bl (withPages (serialExec (Block := Block) program y es) P) ⟨y.2.2.toList⟩ ebl kbl m σL HL (r d).data
   own : Own r (OnTo69 kp ke) (Kraken.label! "memcpy") (Host.addrOf (kp + 31)) q d
 
+/-- **`prove_execution`'s entry `mx` in the call of `cpu::prove` at `m`**, with the run `e` and the lanes `ks` in the blocks `ebl`, `kbl`: the arguments and the shared memory there (`SharedEntry`), what the call left (`AtCall`), and the tables of `g`'s powers, built. `σL`, `HL`: the runtime and the shared memory; `σ`, `H0`: those at the call. -/
+structure ExecutionHere [ProverAsm.Model.End.Repr.CallShape] [Host] {Block : Type} (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (x : ProverAsm.Statement.Input) (σ : RtState) (H0 : BitVec 64 → Prop) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData)
+    (e : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block)) (ks : ProverAsm.Model.Orch.Blocks) (ebl kbl : List HeapBlock) (σL : RtState) (HL : BitVec 64 → Prop) (mx : MachineData) : Prop where
+  shared : SharedEntry (runRepr Block) b.rt tb (tb + addrOf workerIdDtpoffLabel) off b.σ₀ b.m0 (fun p ↦ callMine b.S m p ∨ HeldMem σ H0 p) σ m (b.S - 1024) σL HL x program bl e ks ebl kbl x.rho mx
+  call : ProverX64V3Clmul.Shim.CpuProve.AtCall (fun d ↦ ∃ T, TopologyAt T d) m bl (ebl ++ kbl) mx
+  tables : TablesBuilt mx.dmem
+
 /-- **An end of `r` after `prove_execution`'s entry at the place `q`**, at the last place. The cases are at the top of the file. `X s f`: what the caller adds after `cpu::prove`'s return at `f` with status `s`. `Y z σB pi hold a M`: what is known at the build's start at `z`, with the same arguments `a` as in `args` and `known`.
 `tp`: with `true`, a return leaves `TOPOLOGY` set. -/
 inductive EndFrom [ProverAsm.Model.End.Repr.CallShape] [Host] (r : Nat → MachineState) (Block : Type) (kp ke : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (H0 : BitVec 64 → Prop) (X : Nat → Nat → Prop)
@@ -62,7 +69,8 @@ inductive EndFrom [ProverAsm.Model.End.Repr.CallShape] [Host] (r : Nat → Machi
   /-- **The build's start**, and the stack fits. -/
   | built {d z : Nat} {σL σB : RtState} {HL : BitVec 64 → Prop} {pi : BitVec 64} {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {M : BitVec 64 → Prop} (at69 : EntryAt69 r Block kp ke b tb off x σ program bl m q d y es P ebl kbl σL HL)
       (fits : ¬ StackTooLarge Block program y es) (order : d ≤ z) (pc : (r z).pc = Host.addrOf (ke + 118)) (args : BuildStartFrom b tb off program bl (withPages (serialExec (Block := Block) program y es) P) ⟨y.2.2.toList⟩ ebl kbl x.rho σ H0 m σL (r d).data σB HL a M (r z).data)
-      (own : Own r (OnTo118 ke) (Kraken.label! layoutOfLabel) (Host.addrOf (ke + 104)) d z) (known : BuildKnown b tb off x σB pi hold a (r z).data) (ready : Y z σB pi hold a M) : EndFrom r Block kp ke b tb off H0 X Y x σ program bl m tp y es P ebl kbl q z
+      (own : Own r (OnTo118 ke) (Kraken.label! layoutOfLabel) (Host.addrOf (ke + 104)) d z) (known : BuildKnown b tb off x σB pi hold a (r z).data) (ready : Y z σB pi hold a M)
+      (entry : ∃ mx, r q = ⟨mx, Host.addrOf ke⟩ ∧ ExecutionHere b tb off x σ H0 program bl m (withPages (serialExec (Block := Block) program y es) P) ⟨y.2.2.toList⟩ ebl kbl σL HL mx) : EndFrom r Block kp ke b tb off H0 X Y x σ program bl m tp y es P ebl kbl q z
   /-- **The stack is too large**: 112 at `w`, `prove_execution`'s return at `z`, `cpu::prove`'s at `f`. -/
   | large {d w z f : Nat} {σL : RtState} {HL : BitVec 64 → Prop} {mx : MachineData} (at69 : EntryAt69 r Block kp ke b tb off x σ program bl m q d y es P ebl kbl σL HL) (large : StackTooLarge Block program y es) (order : d ≤ w ∧ w ≤ z ∧ z ≤ f)
       (entry : r q = ⟨mx, Host.addrOf ke⟩) (pc : (r w).pc = Host.addrOf (ke + 112)) (range : LayoutOfFragErr b.rt (execStack b + 8) σL proveLayoutOfLoc (r d).data (r w).data)
@@ -91,7 +99,7 @@ theorem EndFrom.plain [ProverAsm.Model.End.Repr.CallShape] {e : Nat} (h : EndFro
   have low : ∀ {f}, CpuLateReturn ((publishVocab tb off σ m m.dmem).topoIf tp) b.rt b.S σ H0 x program (serialExec (Block := Block) program y es) ⟨y.2.2.toList⟩ m (r f) →
       CpuLateReturn (publishVocab tb off σ m m.dmem) b.rt b.S σ H0 x program (serialExec (Block := Block) program y es) ⟨y.2.2.toList⟩ m (r f) := fun ⟨h1, h2, h3, h4⟩ ↦ ⟨h1, h2, h3.weaken fun h ↦ ExecVocab.topoIf_base h, h4⟩
   cases h with
-  | built at69 fits order pc args own known ready => exact .built at69 fits order pc args own known ready
+  | built at69 fits order pc args own known ready entry => exact .built at69 fits order pc args own known ready entry
   | large at69 large order entry pc range own error ret after => exact .large at69 large order entry pc range own error (low ret) after
   | unwritten reads fails order entry error ret after => exact .unwritten reads fails order entry error (low ret) after
 
@@ -116,9 +124,9 @@ theorem PlainEnd.fill [ProverAsm.Model.End.Repr.CallShape] {e : Nat} (h : PlainE
       ReadyState σB tb (tb + addrOf workerIdDtpoffLabel) off M (r z).data.dmem → MemSafe proveImageAll σB M → Y z σB pi hold a M) :
     EndFrom r Block kp ke b tb off H0 X Y x σ program bl m tp y es P ebl kbl q e := by
   cases h with
-  | built at69 fits order pc args own known _ =>
+  | built at69 fits order pc args own known _ entry =>
     obtain ⟨_, h1, -⟩ := args.memory
-    exact .built at69 fits order pc args own known (start pc known h1.ready h1.safe)
+    exact .built at69 fits order pc args own known (start pc known h1.ready h1.safe) entry
   | large at69 large order entry pc range own error ret _ =>
     obtain ⟨_, hx⟩ := at69.halts
     exact .large at69 large order entry pc range own error ret (next18 at69.read hx large ret)
@@ -185,8 +193,8 @@ theorem end_from_entry [ProverAsm.Model.End.Repr.CallShape] {mx : MachineData} {
     with ⟨w, hdw, o, ⟨hw, σB, a, hs118, hknown⟩ | ⟨hw, herr⟩ | h⟩ | ⟨u, hdu, o, w, hst, -⟩
   · obtain ⟨Rp, hparts⟩ := hrep ex hx
     obtain ⟨hrun, hspan⟩ := runsProg_of_serial (C := lateCallees (withPages (serialExec (Block := Block) program y es) P) ⟨y.2.2.toList⟩) hv A.made hser hx Rp hparts hPp rfl _ _ rfl
-    obtain ⟨hold, a1, M, F, R, hpow, hat⟩ := hknown hrun hspan
-    refine .inl ⟨w, .built A69 (fun h ↦ absurd (fits_of_start hs118) (Nat.not_le.2 ?_)) hdw hw hat o.1 ⟨ex, Rp, hx, F, R, hpow⟩ trivial⟩
+    obtain ⟨hold, a1, M, F, R, hpow, hat'⟩ := hknown hrun hspan
+    refine .inl ⟨w, .built A69 (fun h ↦ absurd (fits_of_start hs118) (Nat.not_le.2 ?_)) hdw hw hat' o.1 ⟨ex, Rp, hx, F, R, hpow⟩ trivial ⟨mx, hq, he, hat, E0.shared.1.1.2.built htab⟩⟩
     rw [stack_at69 H69]
     exact h
   · have hlarge : StackTooLarge Block program y es := by

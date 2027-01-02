@@ -1,4 +1,4 @@
-import ProverX64V3Clmul.Shim.ProveJoin.Pieces
+import ProverX64V3Clmul.Shim.ProveJoin.ToExecution
 import ProverX64V3Clmul.Shim.ProveJoin.Rows.Return
 import ProverX64V3Clmul.Shim.ProveJoin.BusTables.Whole
 import ProverX64V3Clmul.Shim.Drop.Prog.Spec
@@ -113,7 +113,7 @@ theorem ErrorWay.outcome (h : ErrorWay r b tb x n) : ProveOutcome x b.outp b.buf
 /-! ## The return -/
 
 /-- **The return of `leanvm_prover_prove`, from its pieces.** Before the execution has left the call it comes to an end of the end statement, or it ends for its threads, or it comes to a right return. -/
-theorem prove_return (h1 : ToExecution)
+theorem prove_return
     (c1 : ∀ [Host], BusCallInputs) (c2 : ∀ [Host], ∀ rt S0 Sw tb cell off, BytecodeShareReturn rt S0 Sw tb cell off) (c4 : ∀ [Host], ∀ rt S0 Sw tb cell off, TableReturn rt S0 Sw tb cell off)
     (c5 : ∀ [Host], TablesToRebuild) (c6 : ∀ [Host], RebuildToReduction) (c7 : ∀ [Host], ∀ rt S0 Sw tb cell off, KeccakReturn rt S0 Sw tb cell off) (c8 : ∀ [Host], ReductionToOpening)
     (c9 : ∀ [Host], ∀ rt S0 Sw tb cell off, PcsReturn rt S0 Sw tb cell off) (c10 : ∀ [Host], OpeningToReturn) (v1 : OpeningAccepted) (v2 : RunIsProof)
@@ -134,7 +134,7 @@ theorem prove_return (h1 : ToExecution)
     | memory h => exact .inl (abort n (.inl h))
     | setup h => exact .inl (h6 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ H n h)
     | random h => exact .inl (h8 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ H n h)
-  obtain ⟨C, Rel, σ1, e, ks, ebl, kbl, mx, cold, T, pool, wp, sc, q, hq, E⟩ := h1 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ H i c σ program bl m n B
+  obtain ⟨C, Rel, σ1, e, ks, ebl, kbl, mx, cold, T, pool, wp, sc, q, hq, E⟩ := toExecution _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ H i c σ program bl m n B
   have done : ∀ j, q ≤ j → DoneAt r b x tb off σ1 ebl kbl mx cold T pool wp sc j → ∃ j, NotLeft r j ∧ RightProve r b x tb off M t j := fun j hj hd ↦ by
     obtain ⟨f, -, hf⟩ := h3 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ H i c σ program bl m B.call C Rel σ1 e ks ebl kbl mx cold T pool wp sc q hq E j hj hd
     obtain ⟨n', ho, hr⟩ := core_proof_returns P B.call B.taken (let ⟨⟨ex, _, hx, _⟩, _⟩ := hd; ⟨ex, hx⟩) hf

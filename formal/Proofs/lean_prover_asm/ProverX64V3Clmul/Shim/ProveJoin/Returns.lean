@@ -8,16 +8,16 @@ import ProverAsm.Contract.Prove.Handoff.FromProve
 import ProverAsm.Heavy
 
 /-!
-# C11.06 and C11.07 for Prove, the whole call, from the part that is open (x86-64)
+# C11.06 and C11.07 for Prove, the whole call, from its middle (x86-64)
 
-**The middle of the prover has no proof yet.** It is here as two premises on one execution:
+**The middle of the prover is here as two premises on one execution:**
 
-- **`BuildToOod`**: from the build's start (118 of `prove_execution`) to the end of `ood_sample` (3748). Its parts are proved, but not yet on one given execution;
-- **`OodToReturn`**: from 3748 to the return of `cpu::prove`, with a proof or with the error of the grind. This is the bus, the tables, KECCAK, the opening and `into_proof`.
+- **`BuildToOod`**: from the build's start (118 of `prove_execution`) to the end of `ood_sample` (3748). Proved in `BuildToOod.lean` (`build_to_ood`);
+- **`OodToReturn`**: from 3748 to the return of `cpu::prove`, with a proof or with the error of the grind. This is the bus, the tables, KECCAK, the opening and `into_proof`. **It has no proof yet.**
 
 With them, **`ProveReturnsClassified`** (C11.06) and **`ProveAbiFrame`** (C11.07) say of each execution of a legal call that Prove returns with a cause and keeps the caller's state, or that it is at an end with a name.
 
-**A premise is no proof**: the two rows are open until both premises have one. What `ErrorReturns.lean` lists as open is open here too.
+**A premise is no proof**: the two rows are open until `OodToReturn` has one. What `ErrorReturns.lean` lists as open is open here too.
 
 **Each premise speaks of a place of an execution that started at Prove's entry**, and not of any state with the facts that are listed. So a fact that is missing in the list makes a premise harder to prove, but not false.
 
@@ -54,7 +54,7 @@ def CoreBack [Host] (b : Ctx) (tb : BitVec 64) (off : Nat) (M : BitVec 64 → Pr
     ((∃ bytes, proveBytes C x.prog x.input program program.decoded.witness x.rho = .ok bytes) ∨ proveBytes C x.prog x.input program program.decoded.witness x.rho = .error .grindFailed ∧ x.proof = none) ∧
     CpuSharedRet (publishVocab tb off σ m m.dmem) C b.rt b.S (callMine b.S m) x program x.rho σ (callMem tb M t m.dmem) m f.data
 
-/-- **Premise 1, open on one execution: from the build's start to the end of `ood_sample`**, or to an end with a name. -/
+/-- **Premise 1, proved by `build_to_ood`: from the build's start to the end of `ood_sample`**, or to an end with a name. -/
 def BuildToOod [Host] : Prop :=
   ∀ r b x R M t tb off Sw S Sc kp ke V eno, ProveRun r b x R M t tb off Sw S Sc kp ke V eno → ∀ i c σ program bl m z, BuildPlace r b x R M t tb off kp ke i c σ program bl m z →
     ∃ j, z ≤ j ∧ (OodPlace r b x R M t tb off kp ke i c σ program bl m z j ∨ StopAt r b tb off V eno j ∨ ManyThreads r j)
