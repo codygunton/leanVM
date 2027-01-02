@@ -8,9 +8,11 @@ import ProverAsm.Heavy
 
 **`proveCorrect_of_pieces`**: `ProveCorrect` (`ClosedText.lean`, no parameter) from its open pieces. Each is a premise with a name and a text of its own, and none is a field of a structure:
 
-- `h1`, `h3`: two stretches of `cpu::prove`; `c1` to `c10`: the rows of C8, C9 and C10 and the stretches between them (the table in `Rows/Stages.lean`); `v1`, `v2`: two facts of the specification (C11.08, C11.10);
+- `h1`, `h3`: two stretches of `cpu::prove`; `c1` to `c10`: the rows of C8, C9 and C10 and the stretches between them (the table in `Rows/Stages.lean`); `v1`, `v2`: two facts of the specification (C11.08, C11.10), proved in the package `prover_end` (`openingAccepted`, `runIsProof`);
 - `h4` to `h8`: the ends; `h9`: what the process keeps at the return;
 - `hR`: proved in the package `prover_end` (`replay_of_execute`).
+
+`ProverEnd.proveCorrect_of_rows` in that package is this theorem without `v1`, `v2` and `hR`.
 
 The proof takes an execution at the host that has data at the return address. There it stands still from its first place at this address on, so a return is the first return.
 -/
