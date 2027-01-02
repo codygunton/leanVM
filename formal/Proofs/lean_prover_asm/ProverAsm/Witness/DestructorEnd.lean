@@ -1,101 +1,121 @@
 module
 
 public import Bridge.ProverAsm.Statement.Runtime.SetupEnds
+public import Elf.X64.HostExt
 public import ProverAsm.Runtime.LibcWitness.PairJob
-import ProverAsm.Runtime.LibcWitness.OnceCall
-import ProverAsm.Runtime.AtomicLoad
-import ProverAsm.Runtime.X64.Reach
 import ProverAsm.Runtime.LibcWitness.States
 import ProverAsm.Heavy
-import all Bridge.Elf.X64.BinaryBridge
 
 /-!
 # A C library without memory for a destructor's record reaches the named end
 
-`refused_ends`: where `__cxa_thread_atexit_impl` asks `calloc` for one record of 32 bytes, `calloc` has no memory, and the function then calls `abort`, each call with 16 bytes of stack ends
-at `DtorNoMemory`. So this library meets `CxaThreadAtexitSpec`, and no call of it returns (`refused_spec`).
+`refusedHost` is a program beside a library with an entry for each function that the statements name. Its `__cxa_thread_atexit_impl` has one answer: the entry of `abort`, with RSP 8 bytes below the call's, as where
+glibc's `calloc` has no memory for the record. Each other call does not come back.
+
+- `refused_ends`: a call of `__cxa_thread_atexit_impl` with 8 bytes of stack ends at `DtorNoMemory`.
+- `refused_spec`: so this library meets `CxaThreadAtexitSpec`, and no call of it returns.
+- `refused_text`, `refused_live`: it has the two properties that an end theorem asks for.
+- `dtorNoMemory_reached`: a call that the contract covers reaches the end.
 -/
 
 public section
 
 namespace ProverAsm.Runtime.LibcWitness
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Mem NativeRustcX64.BinaryBridge ProverAsm.Runtime
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Mem NativeRustcX64.BinaryBridge NativeRustc.ElfWitness ProverAsm.Runtime
 
-/-- `__cxa_thread_atexit_impl` of a library whose `calloc` is refused, with no test of the answer. -/
-@[expose] def refusedAtexit : List Directive :=
-  .label "__cxa_thread_atexit_impl" :: ([immI .rdi 1, immI .rsi 32, callI "calloc", callI "abort"].map .instr)
+/-! ## The library -/
 
-/-- A `calloc` with no memory. -/
-@[expose] def refusedCalloc : List Directive := .label "calloc" :: ([immI .rax 0, retI].map .instr)
+/-- The functions of the library: the one that is refused memory, `abort`, and each other one that the statements name. -/
+def refusedNames : List Label :=
+  "__cxa_thread_atexit_impl" :: "abort" ::
+    (runtimeSyms ++ threadSyms ++ poolLibcSyms ++ topoRequests).eraseDups.filter fun l ↦ l != "__cxa_thread_atexit_impl" && l != "abort"
+
+/-- For each name a section with one byte of data. -/
+def refusedSecs : List (FlatSec Instr ConstExpr) := refusedNames.zipIdx.map fun (l, j) ↦ x64RodataFlatSec l [0] (0x200000 + 16 * j)
+
+/-- **What a call answers**: `__cxa_thread_atexit_impl` comes to `abort`, each other function stays at its entry. -/
+@[expose] def refusedAns (s t : MachineState) : Prop :=
+  (s.pc = Int64.ofNat 0x200000 ∧ t = ⟨{ s.data with regs := s.data.regs.set64 .rsp (rspOf s.data - 8#64) }, Int64.ofNat 0x200010⟩) ∨ (s.pc ≠ Int64.ofNat 0x200000 ∧ t = s)
+
+theorem refusedAns_fs : ∀ s t, refusedAns s t → t.data.fsBase = s.data.fsBase := by
+  rintro s _ (⟨-, rfl⟩ | ⟨-, rfl⟩) <;> rfl
+
+def refusedSpec : X64ElfSpec where
+  codeFns := []
+  rodataSecs := []
+  gotSyms := []
+  hiddenSyms := []
+
+def refusedLay : X64ElfLayout where
+  codeAddrs := []
+  instrSizes := []
+  rodataAddrs := []
+  gotAddrs := runtimeSyms.zipIdx.map fun (l, j) ↦ (l, 0xA000 + 8 * j)
+
+theorem refusedLay_ok : refusedLay.structuralOkExt refusedSpec ([] ++ refusedSecs) = true := by
+  decide +kernel
+
+theorem refusedSecs_ok : refusedSecs.all libSecOk = true := by
+  decide +kernel
+
+/-- **The host of this library.** That memory was refused proves nothing more here. -/
+@[instance_reducible] def refusedHost : Host :=
+  mkX64HostLib refusedSpec refusedLay [] refusedSecs refusedLay_ok refusedSecs_ok refusedAns refusedAns_fs True modelTp
 
 section
+attribute [local instance] refusedHost
 
-variable [Host] {rt : Runtime} {S kA kC : Nat}
+theorem refused_sec : ∀ l ∈ refusedNames, ∃ s ∈ refusedSecs, ∃ r, s.prog = .label l :: r := by
+  intro l hl
+  obtain ⟨j, hj⟩ := List.mem_iff_getElem?.mp hl
+  exact ⟨_, List.mem_map.mpr ⟨(l, j), List.mem_zipIdx_iff_getElem?.mpr hj, rfl⟩, _, rfl⟩
 
-/-- Two parts of a run. -/
-private theorem both {P Q : MachineState → Prop} {s : MachineState} (h : Eventually (step1 Host.exe) P s) (hP : ∀ t, P t → Eventually (step1 Host.exe) Q t) :
-    Eventually (step1 Host.exe) Q s := by
-  induction h with
-  | done _ h => exact hP _ h
-  | step _ _ h _ ih => exact .step _ _ h ih
+/-- Each function has its label at its entry. -/
+theorem refused_entry {l : Label} (hl : l ∈ refusedNames) : Host.library.entry (Kraken.label! l) := by
+  obtain ⟨s, hs, r, hr⟩ := refused_sec l hl
+  exact mkX64HostLib_entry hs hr
 
-/-- One step of a run. -/
-private theorem go {P Q : MachineState → Prop} {s : MachineState} (h : step1In Host.exe (fun _ ↦ True) (fun _ ↦ True) s P)
-    (hP : ∀ t, P t → Eventually (step1 Host.exe) Q t) : Eventually (step1 Host.exe) Q s := .step _ _ (stepAny h) hP
+theorem refused_atexit : Kraken.label! "__cxa_thread_atexit_impl" = Int64.ofNat 0x200000 :=
+  X64ElfLayout.structuralOkExt_label refusedLay_ok (s := x64RodataFlatSec "__cxa_thread_atexit_impl" [0] 0x200000)
+    (List.mem_append_right _ (List.mem_append_right _ (List.mem_map.mpr ⟨(_, 0), List.mem_zipIdx_iff_getElem?.mpr rfl, rfl⟩))) rfl
 
-/-- **Each call ends at the named end**. -/
-theorem refused_ends (hA : NativeRustcX64.Placed refusedAtexit kA) (hC : NativeRustcX64.Placed refusedCalloc kC) {m : MachineData}
-    (hs : StackOk m S) (h8 : 8 ≤ S) : Eventually (step1 Host.exe) (DtorNoMemory m) ⟨m, Kraken.label! "__cxa_thread_atexit_impl"⟩ := by
-  have eA : Kraken.label! "__cxa_thread_atexit_impl" = Host.addrOf (kA + 1) := (hA.label (j := 0) rfl).trans (addrOf_label (hA.1.getElem?_of (i := 0) rfl rfl)).symm
-  have eC : Kraken.label! "calloc" = Host.addrOf (kC + 1) := (hC.label (j := 0) rfl).trans (addrOf_label (hC.1.getElem?_of (i := 0) rfl rfl)).symm
-  let b : BitVec 64 := rspOf m - 8#64
-  have hb : Mapped m.dmem b 8 := fun i hi ↦ by
-    have := hs.2.2 (S - 8 + i) (by omega)
-    rwa [show rspOf m - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 8 + i) = b + BitVec.ofNat 64 i by
-      rw [show BitVec.ofNat 64 (S - 8 + i) = BitVec.ofNat 64 S - 8#64 + BitVec.ofNat 64 i by
-        rw [BitVec.ofNat_add, BitVec.ofNat_sub_ofNat_of_le S 8 (by decide) h8]]
-      simp only [b]; bv_omega] at this
-  have hw : NoWrap b 8 := by have := hs.1; have := hs.2.1; unfold NoWrap; simp only [b]; bv_omega
-  let c : MachineData := { m with regs := ((m.regs.set64 .rdi 1#64).set64 .rsi 32#64).set64 .rsp b, dmem := put m.dmem b (Host.addrOf (kA + 3 + 1)).toBitVec }
-  have hcb : Mapped c.dmem b 8 := fun i hi ↦ put_kept _ _ _ _ (hb i hi)
-  have rc : retOf c = Host.addrOf (kA + 4) := (retOf_word (put_word m.dmem b (Host.addrOf (kA + 3 + 1)).toBitVec)).trans (Int64.ofBitVec_toBitVec _)
-  let r : MachineData := { c with regs := (c.regs.set64 .rax 0#64).set64 .rsp (b + 8) }
-  have hrb : rspOf r - 8#64 = b := by show b + 8 - 8#64 = b; bv_omega
-  let z : MachineData := { r with regs := r.regs.set64 .rsp b, dmem := put r.dmem b (Host.addrOf (kA + 4 + 1)).toBitVec }
-  have h1 : Eventually (step1 Host.exe) (· = ⟨c, Kraken.label! "calloc"⟩) ⟨m, Kraken.label! "__cxa_thread_atexit_impl"⟩ := by
-    rw [eA]
-    refine go (P := (· = _)) (movi_step (hA.1.getElem?_of (i := 1) rfl rfl) rfl) ?_
-    rintro _ rfl
-    refine go (P := (· = _)) (movi_step (hA.1.getElem?_of (i := 2) rfl rfl) rfl) ?_
-    rintro _ rfl
-    exact go (P := (· = _)) (call_at (b := b) (hA.1.getElem?_of (i := 3) rfl rfl) rfl hb hw (fun _ _ ↦ trivial) rfl) fun _ h ↦ .done _ h
-  have h2 : Eventually (step1 Host.exe) (· = ⟨r, retOf c⟩) ⟨c, Kraken.label! "calloc"⟩ := by
-    rw [eC]
-    refine go (P := (· = _)) (movi_step (hC.1.getElem?_of (i := 1) rfl rfl) rfl) ?_
-    rintro _ rfl
-    exact go (P := (· = _)) (retq_step (hC.1.getElem?_of (i := 2) rfl rfl) hcb hw (fun _ _ ↦ trivial) rfl) fun _ h ↦ .done _ h
-  have h3 : Eventually (step1 Host.exe) (· = ⟨z, Kraken.label! "abort"⟩) ⟨r, retOf c⟩ := by
-    rw [rc]
-    exact go (P := (· = _)) (call_at (b := b) (hA.1.getElem?_of (i := 4) rfl rfl) hrb hcb hw (fun _ _ ↦ trivial) rfl) fun _ h ↦ .done _ h
-  refine both (eventually_reaches h1) ?_
-  rintro _ ⟨rfl, r1⟩
-  refine both (eventually_reaches h2) ?_
-  rintro _ ⟨rfl, r2⟩
-  refine (eventually_reaches h3).mono ?_
-  rintro _ ⟨rfl, r3⟩
-  exact ⟨rfl, by
+theorem refused_abort : Kraken.label! "abort" = Int64.ofNat 0x200010 :=
+  X64ElfLayout.structuralOkExt_label refusedLay_ok (s := x64RodataFlatSec "abort" [0] 0x200010)
+    (List.mem_append_right _ (List.mem_append_right _ (List.mem_map.mpr ⟨(_, 1), List.mem_zipIdx_iff_getElem?.mpr rfl, rfl⟩))) rfl
+
+/-- **The library has each function that the statements name, and `abort` does not come back.** -/
+theorem refused_text : TextOk where
+  entries l hl := refused_entry (by
+    have h : ∀ l ∈ "abort" :: (runtimeSyms ++ threadSyms ++ poolLibcSyms ++ topoRequests), l ∈ refusedNames := by decide +kernel
+    exact h l hl)
+  aborts s t h ha := ha.elim (fun ha ↦ absurd ((refused_abort.symm.trans h.symm).trans ha.1) (by decide)) fun ha ↦ ha.2
+
+/-- **Each call has an answer.** -/
+theorem refused_live : Host.library.Live := fun s _ _ ↦ by
+  by_cases h : s.pc = Int64.ofNat 0x200000
+  · exact ⟨_, .inl ⟨h, rfl⟩⟩
+  · exact ⟨s, .inr ⟨h, rfl⟩⟩
+
+/-- **Each call ends at the named end.** -/
+theorem refused_ends {m : MachineData} {S : Nat} (hs : StackOk m S) (h8 : 8 ≤ S) :
+    Eventually (step1 Host.exe) (DtorNoMemory m) ⟨m, Kraken.label! "__cxa_thread_atexit_impl"⟩ := by
+  refine .step _ _ (fun _ ↦ .inl ⟨refused_entry List.mem_cons_self, fun t ht ↦ ht⟩) fun t ht ↦ .done _ ?_
+  have ha := ht
+  rcases ht with ⟨-, rfl⟩ | ⟨h, -⟩
+  · refine ⟨refused_abort.symm, ?_, trivial, ha⟩
     have := hs.1; have := hs.2.1
     show (rspOf m - 8#64).toNat < _
-    bv_omega, _, _, r1, rfl, rfl, rfl, r2, rfl, rfl, rfl, r3⟩
+    bv_omega
+  · exact absurd refused_atexit h
 
-/-- **This library meets its contract.** -/
-theorem refused_spec (hA : NativeRustcX64.Placed refusedAtexit kA) (hC : NativeRustcX64.Placed refusedCalloc kC) (h8 : 8 ≤ S) :
-    CxaThreadAtexitSpec rt S := fun _ _ h _ _ ↦ (refused_ends hA hC h.1 h8).mono fun _ ↦ .inr
+/-- **This library meets the contract.** -/
+theorem refused_spec {rt : Runtime} {S : Nat} (h8 : 8 ≤ S) : CxaThreadAtexitSpec rt S :=
+  fun _ _ h _ _ ↦ (refused_ends h.1 h8).mono fun _ ↦ .inr
 
 end
 
-/-! ## One host and one call -/
+/-! ## One call -/
 
 /-- The memory with the words `W`. -/
 @[expose] def words (W : List (BitVec 64 × BitVec 64)) : DataMem := W.foldr (fun x d ↦ put d x.1 x.2) ∅
@@ -121,43 +141,16 @@ theorem words_at {W : List (BitVec 64 × BitVec 64)} (h : W.Pairwise fun x y ↦
   inv_rec _ _ h i _ hn := absurd (h.2.1 i) hn
   inv_tls _ _ _ h _ i hn _ := absurd (h.2.1 i) hn
 
-def refusedSpec : X64ElfSpec where
-  codeFns := [("__cxa_thread_atexit_impl", refusedAtexit), ("calloc", refusedCalloc)]
-  rodataSecs := []
-  gotSyms := []
-  hiddenSyms := []
-
-def refusedLay : X64ElfLayout where
-  codeAddrs := [0x100000, 0x200000]
-  instrSizes := [[4, 4, 4, 4], [4, 4]]
-  rodataAddrs := []
-  gotAddrs := runtimeSyms.zipIdx.map fun (l, j) ↦ (l, 0xA000 + 8 * j)
-
-theorem refusedLay_ok : refusedLay.structuralOk refusedSpec = true := by
-  apply structuralOk_of_linear <;> decide +kernel
-
-/-- The host of this library. -/
-@[instance_reducible] def refusedHost : Host := mkX64Host refusedSpec refusedLay refusedLay_ok
-
 section
 attribute [local instance] refusedHost
 
-/-- The place of `refusedAtexit` in the program. -/
-def refusedAt : Nat := (refusedHost.prog.findIdx? (· = .label "__cxa_thread_atexit_impl")).getD 0
-
-theorem refused_place : NativeRustcX64.Placed refusedAtexit refusedAt := by decide +kernel
-
-theorem refused_calloc : ∃ k, NativeRustcX64.Placed refusedCalloc k :=
-  (X64ElfLayout.structuralOk_layout refusedSpec refusedLay refusedLay_ok).1 1 (by decide)
-
 theorem refused_got : ∀ l ∈ runtimeSyms, gotAddr l = 0xA000#64 + BitVec.ofNat 64 (8 * runtimeSyms.idxOf l) := by
-  have h := (X64ElfLayout.structuralOk_layout refusedSpec refusedLay refusedLay_ok).2.2
+  have h := (X64ElfLayout.structuralOkExt_layout (L := Host.library) (R := True) (tp := modelTp) refusedLay_ok).2.2
   have hc : ∀ l ∈ runtimeSyms, (Int64.ofNat ((refusedLay.lookupGot l).getD 0)).toBitVec = 0xA000#64 + BitVec.ofNat 64 (8 * runtimeSyms.idxOf l) := by decide +kernel
   have hs : ∀ l ∈ runtimeSyms, (refusedLay.lookupGot l).isSome = true := by decide +kernel
   intro l hl
   obtain ⟨a, ha⟩ := Option.isSome_iff_exists.mp (hs l hl)
-  unfold gotAddr
-  rw [h l a ha]
+  refine (congrArg Int64.toBitVec (h l a ha)).trans ?_
   have := hc l hl
   rwa [ha, Option.getD_some] at this
 
@@ -168,7 +161,7 @@ def refusedWords : List (BitVec 64 × BitVec 64) :=
 def refusedData : MachineData where
   regs := { rsp := 0x9018, rdx := .ofBitVec (Kraken.label! dsoHandleWordLabel).toBitVec }
   dmem := words refusedWords
-  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
+  fsBase := modelTp
 
 theorem refusedWords_apart : refusedWords.Pairwise fun x y ↦ ∀ i < 8, ¬ InRange x.1 8 (y.1 + BitVec.ofNat 64 i) := by
   have h : (refusedWords.map (·.1)).Pairwise fun x y ↦ ∀ i < 8, ¬ InRange x 8 (y + BitVec.ofNat 64 i) := by
@@ -178,10 +171,9 @@ theorem refusedWords_apart : refusedWords.Pairwise fun x y ↦ ∀ i < 8, ¬ InR
     decide +kernel
   exact List.pairwise_map.1 h
 
-/-- **The end is reached**: on one host a library meets its contract, and a call that the contract covers ends at the named end. -/
-theorem dtorNoMemory_reached : ∃ (H : Host) (rt : Runtime) (σ : RtState) (m : MachineData), @CxaThreadAtexitSpec H rt 16 ∧ RtPre rt 16 σ m ∧ CallRule m ∧
+/-- **The end is reached**: on one host a library with an answer for each call meets the contract, and a call that the contract covers ends at the named end. -/
+theorem dtorNoMemory_reached : ∃ (_ : Host) (rt : Runtime) (σ : RtState) (m : MachineData), TextOk ∧ Host.library.Live ∧ m.fsBase = Host.tp ∧ CxaThreadAtexitSpec rt 16 ∧ RtPre rt 16 σ m ∧ CallRule m ∧
     reg m .rdx = (Kraken.label! dsoHandleWordLabel).toBitVec ∧ Eventually (step1 Host.exe) (DtorNoMemory m) ⟨m, Kraken.label! "__cxa_thread_atexit_impl"⟩ := by
-  obtain ⟨k, hk⟩ := refused_calloc
   have hW := words_at refusedWords_apart
   have hst : StackOk refusedData 16 := ⟨by decide, by decide, fun i hi ↦ by
     have h1 := hW (0x9008#64, 0#64) (by simp [refusedWords])
@@ -200,8 +192,8 @@ theorem dtorNoMemory_reached : ∃ (H : Host) (rt : Runtime) (σ : RtState) (m :
   have h0 : (words refusedWords).get? 0x100010#64 = some 0 := by
     show (put _ 0x100010#64 0#64).get? _ = _
     rw [put, get?_storeInt_in _ (by decide) (by decide)]; decide
-  refine ⟨refusedHost, oneByte 0x100010#64, ⟨(· = 0x100010#64), [], fun _ ↦ 0, fun _ ↦ 0, fun _ ↦ 0⟩, refusedData, refused_spec refused_place hk (by decide), ⟨hst, ⟨rfl, fun _ ↦ rfl, h0⟩,
-    ⟨fun _ h ↦ (nomatch h), List.Pairwise.nil, fun _ h ↦ (nomatch h)⟩, ?_, ⟨fun l hl' ↦ ⟨?_, ?_, ?_⟩, fun _ h ↦ (nomatch h), ?_⟩, ?_⟩, ⟨by decide, rfl⟩, rfl, refused_ends refused_place hk hst (by decide)⟩
+  refine ⟨refusedHost, oneByte 0x100010#64, ⟨(· = 0x100010#64), [], fun _ ↦ 0, fun _ ↦ 0, fun _ ↦ 0⟩, refusedData, refused_text, refused_live, rfl, refused_spec (by decide), ⟨hst, ⟨rfl, fun _ ↦ rfl, h0⟩,
+    ⟨fun _ h ↦ (nomatch h), List.Pairwise.nil, fun _ h ↦ (nomatch h)⟩, ?_, ⟨fun l hl' ↦ ⟨?_, ?_, ?_⟩, fun _ h ↦ (nomatch h), ?_⟩, ?_⟩, ⟨by decide, rfl⟩, rfl, refused_ends hst (by decide)⟩
   · rintro p hp rfl
     exact absurd hp (by unfold scratchRet InRange; decide)
   · rw [refused_got l hl']
@@ -218,6 +210,8 @@ theorem dtorNoMemory_reached : ∃ (H : Host) (rt : Runtime) (σ : RtState) (m :
 
 end
 
+#guard_axioms refused_text
+#guard_axioms refused_live
 #guard_axioms refused_spec
 #guard_axioms dtorNoMemory_reached
 
