@@ -438,4 +438,10 @@ theorem segs_merge : mergeAll (segMachine thePlan) pred (bounds 22 (segmentCount
 
 end
 
+#guard_axioms ready
+#guard_axioms prepared
+#guard_axioms first
+#guard_axioms segs_run
+#guard_axioms segs_merge
+
 end ProverX64V3Clmul.Runtime.Witness.Joint.Launch

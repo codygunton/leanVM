@@ -32,7 +32,7 @@ open ProverAsm.Contract.Layout ProverAsm.Contract.Bus.Callees ProverAsm.Contract
 open ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage ProverAsm.Witness.EntryProve ProverAsm.Witness.ImageWindows
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Build.X64
 open ProverAsm.Witness.Commit (Ent storeAll LayOk holdsAt_storeAll get?_storeAll_out mapped_of w z noWrap_of)
-open ProverAsm.Witness.LayoutBuild (rsp ex pg ins bk fr1Ws sB length_ws usz_ws wordAt_ws wordOf_ws holds_z wordAt_z toNat_off inRange_bound)
+open ProverAsm.Witness.LayoutBuild (rsp ex pg bk fr1Ws sB length_ws usz_ws wordAt_ws wordOf_ws holds_z wordAt_z toNat_off inRange_bound)
 open ProverAsm.Witness.EntryLoaded (nat_ofNat nat_add)
 open ProverAsm.Witness.WarmProve (ThreadFacts scW cellW)
 open ProverAsm.Witness.LaterCall (σL dL bufs own_sub)
@@ -49,7 +49,7 @@ set_option maxRecDepth 100000
 local notation "hpB" => (0x10100750 : Nat)
 
 /-- The bump value before the layout's blocks. -/
-local notation "hpL" => (0x10300B60 : Nat)
+local notation "hpL" => (0x10300CF0 : Nat)
 
 /-! ## Bytes -/
 
@@ -107,6 +107,9 @@ abbrev lanesA : BitVec 64 := 0x10100A80
 /-- The bytecode's counts. -/
 abbrev bcA : BitVec 64 := 0x10100760
 
+/-- The program's instructions: a block of the caller, which the build does not free. -/
+abbrev ins : BitVec 64 := 0x10300B70
+
 /-- The chunks' `Vec`s' buffers and the rows, by table: the address, the rows, a row's bytes. -/
 def tabsA : List (Nat × Nat × Nat × Nat) := [(0x10100790, 0x101007C0, 2, 24), (0x10100800, 0x10100830, 1, 24), (0x10100860, 0x10100890, 1, 16), (0x101008B0, 0x101008E0, 1, 24),
   (0x10100910, 0x10100940, 1, 24), (0x10100970, 0x101009A0, 1, 176)]
@@ -121,10 +124,10 @@ def takenA : List (BitVec 64 × Nat) := [(pageA, 32 * 2 ^ 16), (pagesA, 8), (lan
 def runE : List Ent := (bcA, 32, (List.replicate 7 (u4 1)).flatten ++ u4 0) ::
   ((List.range 6).flatMap fun t ↦ let x := tabsA.getD t (0, 0, 0, 0)
     [(BitVec.ofNat 64 x.1, 24, [x.2.2.1, x.2.1, x.2.2.1].flatMap w), (BitVec.ofNat 64 x.2.1, x.2.2.2 * x.2.2.1, rowB t)]) ++
-  [(pagesA, 8, [pageA.toNat].flatMap w), (lanesA, 200, ((List.range 25).map fun l ↦ (stateN.toArray.getD l 0).toNat).flatMap w), (pageA, 32 * 2 ^ 16, pageB)]
+  [(pagesA, 8, [pageA.toNat].flatMap w), (lanesA, 200, ((List.range 25).map fun l ↦ (stateN.toArray.getD l 0).toNat).flatMap w), (pageA, 32 * 2 ^ 16, pageB), (ins, 384, insB)]
 
 /-- Their addresses and sizes. -/
-def runR : List (BitVec 64 × Nat) := (bcA, 32) :: (tabsA.flatMap fun x ↦ [(BitVec.ofNat 64 x.1, 24), (BitVec.ofNat 64 x.2.1, x.2.2.2 * x.2.2.1)]) ++ [(pagesA, 8), (lanesA, 200), (pageA, 32 * 2 ^ 16)]
+def runR : List (BitVec 64 × Nat) := (bcA, 32) :: (tabsA.flatMap fun x ↦ [(BitVec.ofNat 64 x.1, 24), (BitVec.ofNat 64 x.2.1, x.2.2.2 * x.2.2.1)]) ++ [(pagesA, 8), (lanesA, 200), (pageA, 32 * 2 ^ 16), (ins, 384)]
 
 /-- The blocks' sizes. -/
 def sizes : List Nat := runR.map (·.2) ++ (layoutH hpL LN).map (·.2.1)
@@ -148,7 +151,7 @@ def bkWs : List Nat := [1, lanesA.toNat, 1]
 
 /-- The frame, the objects that the build reads, the seed. -/
 def entsA (s : Seed) : List Ent := [(rsp, 2432, frWs.flatMap w), (rsp + 2432#64, 208, (layoutW hpL LN).flatMap w), (rsp + 2640#64, 248, z 248),
-  (pg, 24, pgWs.flatMap w), (ins, 384, insB), (ex, 296, execE.flatMap w), (bk, 24, bkWs.flatMap w),
+  (pg, 24, pgWs.flatMap w), (ex, 296, execE.flatMap w), (bk, 24, bkWs.flatMap w),
   (pg + 184#64, 32, LeanVM.Protocol.KeccakHash.digestBytes s.1), (piA, 48, piBytes s.2)]
 
 /-- All regions: these, the run's blocks and the layout's. -/
@@ -179,13 +182,13 @@ theorem hE_le : hpL ≤ hE ∧ hE ≤ 0x10400000 := by
   omega
 
 /-- A block of the layout, by address. -/
-theorem blk_at {b : Blk} (hb : b ∈ layoutH hpL LN) : 0x10300B70 ≤ b.1 ∧ b.1 + b.2.1 ≤ 0x10400000 ∧ b.2.1 = 8 * b.2.2.length := by
+theorem blk_at {b : Blk} (hb : b ∈ layoutH hpL LN) : 0x10300D00 ≤ b.1 ∧ b.1 + b.2.1 ≤ 0x10400000 ∧ b.2.1 = 8 * b.2.2.length := by
   have h1 := (layout_chain LN hpL).at b hb
   have h2 := hE_le
   unfold hE at h2
   omega
 
-theorem runR_at : ∀ r ∈ runR, 0x10100760 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0x10300B60 ∧ 0 < r.2 := by decide
+theorem runR_at : ∀ r ∈ runR, 0x10100760 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0x10300CF0 ∧ 0 < r.2 := by decide
 
 theorem blocksAt_append : ∀ (l l' : List Nat) (h : Nat), blocksAt h (l ++ l') = blocksAt h l ++ blocksAt (nexts h l) l' ∧ nexts h (l ++ l') = nexts (nexts h l) l'
   | [], _, _ => ⟨rfl, rfl⟩
@@ -229,15 +232,16 @@ theorem runE_eq : runE.map (fun e ↦ (e.1, e.2.1)) = runR := by decide
 theorem runE_len : ∀ e ∈ runE, e.2.2.length = e.2.1 := by
   have h : ∀ e ∈ runE.take 14, e.2.2.length = e.2.1 := by decide +kernel
   intro e he
-  rw [show runE = runE.take 14 ++ [(lanesA, 200, ((List.range 25).map fun l ↦ (stateN.toArray.getD l 0).toNat).flatMap w), (pageA, 32 * 2 ^ 16, pageB)] from rfl] at he
+  rw [show runE = runE.take 14 ++ [(lanesA, 200, ((List.range 25).map fun l ↦ (stateN.toArray.getD l 0).toNat).flatMap w), (pageA, 32 * 2 ^ 16, pageB), (ins, 384, insB)] from rfl] at he
   rcases List.mem_append.1 he with he | he
   · exact h e he
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at he
-    rcases he with rfl | rfl
+    rcases he with rfl | rfl | rfl
     · rw [length_ws]; simp
     · exact length_cells _ _
+    · decide +kernel
 
-theorem runE_at {e : Ent} (he : e ∈ runE) : 0x10100760 ≤ e.1.toNat ∧ e.1.toNat + e.2.1 ≤ 0x10300B60 := by
+theorem runE_at {e : Ent} (he : e ∈ runE) : 0x10100760 ≤ e.1.toNat ∧ e.1.toNat + e.2.1 ≤ 0x10300CF0 := by
   have h : (e.1, e.2.1) ∈ runR := runE_eq ▸ List.mem_map.2 ⟨e, he, rfl⟩
   exact ⟨(runR_at _ h).1, (runR_at _ h).2.1⟩
 
@@ -245,12 +249,11 @@ theorem entsA_at : ∀ e ∈ entsA s, e.2.2.length = e.2.1 ∧ 0x100000 ≤ e.1.
   have hw : ((layoutW hpL LN).flatMap w).length = 208 := by rw [length_ws, layoutW_length]
   intro e he
   simp only [entsA, List.mem_cons, List.not_mem_nil, or_false] at he
-  rcases he with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  rcases he with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · exact ⟨by rw [length_ws]; decide, by decide⟩
   · exact ⟨hw, (by decide : 0x100000 ≤ (rsp + 2432#64).toNat ∧ (rsp + 2432#64).toNat + 208 ≤ 0x220018)⟩
   · exact ⟨List.length_replicate .., by decide⟩
   · exact ⟨by rw [length_ws]; decide, by decide⟩
-  · exact ⟨by decide +kernel, (by decide : 0x100000 ≤ ins.toNat ∧ ins.toNat + 384 ≤ 0x220018)⟩
   · exact ⟨by rw [length_ws]; decide, by decide⟩
   · exact ⟨by rw [length_ws]; decide, by decide⟩
   · exact ⟨ProverAsm.Commit.X64.Finish.length_digestBytes _, (by decide : 0x100000 ≤ (pg + 184#64).toNat ∧ (pg + 184#64).toNat + 32 ≤ 0x220018)⟩
@@ -281,7 +284,7 @@ theorem layOkE : LayOk ((entsE s).map fun e ↦ (e.1, e.2.1)) := by
     refine ⟨?_, ?_, fun a ha b hb ↦ ?_⟩
     · have : ((entsA s ++ runE).map fun e ↦ (e.1, e.2.1)).Pairwise fun r r' ↦ r.1.toNat + r.2 ≤ r'.1.toNat ∨ r'.1.toNat + r'.2 ≤ r.1.toNat := by
         rw [List.map_append, runE_eq]
-        show ([(rsp, 2432), (rsp + 2432#64, 208), (rsp + 2640#64, 248), (pg, 24), (ins, 384), (ex, 296), (bk, 24), (pg + 184#64, 32), (piA, 48)] ++ runR : List (BitVec 64 × Nat)).Pairwise _
+        show ([(rsp, 2432), (rsp + 2432#64, 208), (rsp + 2640#64, 248), (pg, 24), (ex, 296), (bk, 24), (pg + 184#64, 32), (piA, 48)] ++ runR : List (BitVec 64 × Nat)).Pairwise _
         decide
       exact List.pairwise_map.1 this
     · rw [List.pairwise_map]
@@ -292,7 +295,7 @@ theorem layOkE : LayOk ((entsE s).map fun e ↦ (e.1, e.2.1)) := by
       rw [nat_ofNat (by omega), nat_ofNat (by omega)]
       exact h
     · obtain ⟨c, hc, rfl⟩ := List.mem_map.1 hb
-      have h1 : a.1.toNat + a.2.1 ≤ 0x10300B60 := (List.mem_append.1 ha).elim (fun h ↦ by have := entsA_at a h; omega) fun h ↦ (runE_at h).2
+      have h1 : a.1.toNat + a.2.1 ≤ 0x10300CF0 := (List.mem_append.1 ha).elim (fun h ↦ by have := entsA_at a h; omega) fun h ↦ (runE_at h).2
       have h2 := blk_at hc
       dsimp only
       rw [nat_ofNat (by omega)]
@@ -414,18 +417,18 @@ theorem e_lay : HoldsAt (dE s d) (BitVec.ofNat 64 0x100980) ((layoutW hpL LN).fl
 omit [Host] [End] H in
 theorem e_pg : HoldsAt (dE s d) pg (pgWs.flatMap w) := entA (e := (pg, 24, pgWs.flatMap w)) 3 rfl
 omit [Host] [End] H in
-theorem e_ins : HoldsAt (dE s d) ins insB := entA (e := (ins, 384, insB)) 4 rfl
+theorem e_ins : HoldsAt (dE s d) ins insB := holdE (List.mem_append_left _ (List.mem_append_right _ (List.mem_of_getElem? (i := 16) rfl)))
 omit [Host] [End] H in
-theorem e_ex : HoldsAt (dE s d) ex (execE.flatMap w) := entA (e := (ex, 296, execE.flatMap w)) 5 rfl
+theorem e_ex : HoldsAt (dE s d) ex (execE.flatMap w) := entA (e := (ex, 296, execE.flatMap w)) 4 rfl
 omit [Host] [End] H in
-theorem e_bk : HoldsAt (dE s d) bk (bkWs.flatMap w) := entA (e := (bk, 24, bkWs.flatMap w)) 6 rfl
+theorem e_bk : HoldsAt (dE s d) bk (bkWs.flatMap w) := entA (e := (bk, 24, bkWs.flatMap w)) 5 rfl
 omit [Host] [End] H in
 theorem e_run {e : Ent} (i : Nat) (h : runE[i]? = some e) : HoldsAt (dE s d) e.1 e.2.2 := holdE (List.mem_append_left _ (List.mem_append_right _ (List.mem_of_getElem? h)))
 
 omit [Host] [End] H in
-theorem e_iv : HoldsAt (dE s d) (pg + 184#64) (LeanVM.Protocol.KeccakHash.digestBytes s.1) := entA (s := s) (e := (pg + 184#64, 32, LeanVM.Protocol.KeccakHash.digestBytes s.1)) 7 rfl
+theorem e_iv : HoldsAt (dE s d) (pg + 184#64) (LeanVM.Protocol.KeccakHash.digestBytes s.1) := entA (s := s) (e := (pg + 184#64, 32, LeanVM.Protocol.KeccakHash.digestBytes s.1)) 6 rfl
 omit [Host] [End] H in
-theorem e_pi : HoldsAt (dE s d) piA (piBytes s.2) := entA (s := s) (e := (piA, 48, piBytes s.2)) 8 rfl
+theorem e_pi : HoldsAt (dE s d) piA (piBytes s.2) := entA (s := s) (e := (piA, 48, piBytes s.2)) 7 rfl
 
 omit [Host] [End] H in
 /-- **The layout is in memory, and its blocks are the library's.** -/
@@ -823,10 +826,11 @@ theorem caller_at {r : BitVec 64 × Nat} (hr : r ∈ callerRegions argsS (mS s d
     (0x200000 ≤ q.toNat ∧ q.toNat < 0x220018) ∨ (0x10100760 ≤ q.toNat ∧ q.toNat < 0x10400000) := by
   rcases List.mem_append.1 hr with hr | hr
   · rcases List.mem_append.1 (regions_sub hr) with hr | hr
-    · have hb : ∀ r ∈ readsE, 0x200000 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0x220018 := by decide
-      have h1 := hb r hr
-      have := inRange_bound rfl hq (by omega)
-      omega
+    · have hb : ∀ r ∈ readsE, (0x200000 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0x220018) ∨ r ∈ runR := by decide
+      rcases hb r hr with h1 | h1
+      · have := inRange_bound rfl hq (by omega)
+        omega
+      · exact .inr (new_at (.inl h1) hq)
     · exact .inr (new_at (.inl hr) hq)
   · exact .inr (new_at (.inr (lay_sub hr)) hq)
 
@@ -931,14 +935,16 @@ theorem warm_of_grown (hF : HostFacts G C) (hT : ThreadFacts C) (h8 : 8 ≤ S) (
       omega
     regions := by
       rw [regions_eq]
-      have hall : ∀ r ∈ readsE ++ takenA ++ traceA, NoWrap r.1 r.2 ∧ 0x200000 ≤ r.1.toNat ∧ (r ∈ readsE → r.1.toNat + r.2 ≤ 0x220018) := by unfold NoWrap; decide
+      have hall : ∀ r ∈ readsE ++ takenA ++ traceA, NoWrap r.1 r.2 ∧ 0x200000 ≤ r.1.toNat ∧ (r ∈ readsE → r.1.toNat + r.2 ≤ 0x220018 ∨ r ∈ runR) := by unfold NoWrap; decide
       refine ⟨fun r hr ↦ ⟨⟨(hall r hr).1, ?_⟩, fun i hi ho ↦ ?_, ProverAsm.Witness.WarmProve.got_off hF fun q hq ↦ ?_⟩, ?_⟩
       · have h1 := (hall r hr).2.1
         unfold Apart
         rw [show rspOf (mS s d) = BitVec.ofNat 64 0x100000 from rfl, low_of (a := 0x100000) (by omega) (by decide), nat_ofNat (by omega)]
         omega
       · rcases List.mem_append.1 (regions_sub (s := s) (d := d) (regions_eq ▸ hr)) with hr' | hr'
-        · have h1 := (hall r hr).2.2 hr'
+        · rcases (hall r hr).2.2 hr' with h1 | h1
+          swap
+          · exact H.apart.1 _ ((live_iff H).2 (.inl (.inl h1))) i hi ho
           have h2 := inRange_bound rfl (ProverAsm.Runtime.inRange_add (a := r.1) hi) (by omega)
           have h3 := ownE H ho
           unfold off at h3
