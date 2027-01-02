@@ -2646,8 +2646,120 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     records apart; `exL_apart` covers it.
   - Use parameters (above): a worker's `L.stack` is its usable stack, below its static TLS and TCB.
   - `threads_two_recorded`: `DrainEnds`' premises with two threads in `exL` (real sizes) at the recorded host.
-  - Left: (a1) ReplWait (untracked in the worktree: `omit [Host]`, `maxRecDepth` applied; rest as above), the split,
-    (a2), example (b), `once_mem`/`once_buf`.
+  - `Examples/ReplWait.lean` builds (second commit): replicate's wait as `WaitRun`'s site (`repl_offLib`,
+    `repl_quietAt`, `repl_enter`; `replM_ret` needs no bound on `sp`).
+  - (a1) done: `startS z w d g` takes thread 0 `z` (`start_global_of` with `hz`, `hzst`); `ReplWait.replThr k p`
+    (`replSt` at RSP `exSp0`, block `exL.tb 0`) with `replThr_stack` is that `z`, in `repl_enter`'s invariant.
+  - (a1) next, the plan: the worker's entry memory by `fillW` (`StartMid`: `StartBox`, `FreshTls`,
+    `ThreadImage`, the start's words) at concrete `box`, `tp`, `dp`, `wp`, `np` apart from `exL`'s regions and the
+    pool's entry word (`StartKept` holds `p + poolWorkers`, not the entry word, so thread 0's close keeps `exR`);
+    `wait_run` from it; then over its run: `KeepOn`/`CountOn`/`BoxOn` (only thread 0 moves, writing the entry
+    word), `BoxNotLib` (`WLib.empty` owns nothing), no stop and no `StartEnd` (the worker stays at
+    `thread_start`'s entry; thread 0 in the wait), `Lg := fun g ↦ g = WLib.empty ThS`, `F := fun _ ↦ False`,
+    `x0 = 1`, `StartTlsFit`/`DTORS` from P03. Row in EXAMPLES-TWO-THREADS.tsv stays 'no, in work'.
+  - Left after (a1): the split, (a2), example (b), `once_mem`/`once_buf`.
+- **Worker `ThreadStart34`** (gate list `/tmp/ts33-gate.txt` on Lucy + the new modules below; no merge of fork main
+  since 161a22098d, which holds 93d721b39c): **example (a1) closed** at the recorded host.
+  - `Examples/MemList.lean`: `memOf ws` (a memory from a list of words `(a, v, n)`, the first winning), `WsApart`,
+    `memOf_get_in`, `memOf_word`, `memOf_word_tail`, `memOf_head_word`, `memOf_isSome`; numbers of regions
+    (`inRange_nat`, `inR`, `apart_nat`, `wsApart_of_nat`, `sep`, `noWrap_of_in`).
+  - `Examples/StartLabels.lean`: the example's label facts as ONE boolean `a1Check f` over the labels' numbers `f`
+    (image words below `0x40000000` and apart, `DTORS` apart from `StartImage`, the TLS cells apart, `thread_start`
+    at none of `stopLs`, the three `tls_index`es at ONE address: the recorded linker made one index, so the example
+    holds one such word); `at_of_low`, `apart_of_B`, `ne_of_B`, `eq_of_B`, `cell_of_B`; `endStop_pc`, `startEnd_pc`.
+  - `Examples/StartEntry.lean`: the worker's objects (`exBox`, `exDp`, `exNp`, `exTp` = `exL.record 1`, RSP
+    `exSp1` = `0x6001FFF8`) and the memory `exD` (pool words: entry `1`, exited `0`, workers' array, length `2`; the
+    record's `Once` `3`; box; closure data; handle count `2`; stack; TLS block zeros but `SPAWN_HOOKS`' state byte;
+    `imgWs`: GOT slots, vtables, `tls_index`, `DTORS` `0`). `Examples/StartFacts.lean`: `wThr`, `exD_startAt`
+    (`StartAt.entry`, so `StartMid`, `o = 1`), `ex_stackIn`, `ex_stackApart`, `ex_countApart`, `ex_boxApart`,
+    `ex_wordsApart` (budget `≤ 0x8000`). NB: everything host-dependent is under `[Host]`, not `[Kraken.Labels]`
+    (`startTlsIn_of` is stated with `[Host]`: a mismatch timed out in `whnf`).
+  - `Examples/StartA1.lean` `start_a1`: from `start_global_of` and `wait_run` over `ReplWait` (thread 0 alone moves),
+    every premise of `StartSafe` is fed to it (`StartSafe … → StartSafeAt r 1 0 …` for every `M`): `exLg` (empty
+    library state), `exRr` (`exR` on `StartKept`), `F` empty, `x0 = 1`; `KeepOn`/`CountOn`/`BoxOn` because memory
+    changes only at the entry word (`exR_same`, `kept_off`), `BoxNotLib` as `WLib.empty` owns nothing, `NoStop` and
+    no `StartEnd` by places (`repl_pc`, `hk0`; the worker's RSP for `ready`).
+  - `ProverAsm/P03/StartA1.lean` (in ProverAsmP03's globs): `a1Check_recorded`, `repl_recorded` (replicate's wait
+    directives 109-127 at none of `stopLs`), `start_a1_recorded`. Row C12.09: `partly`.
+  - Next: the split (plan above, ThreadStart33's entry), then (a2) at the same state (`startSafe_of`'s `DtorsLive`,
+    `BoxBlock`), then example (b) C12.15 and `once_mem`/`once_buf`.
+- **Worker `ThreadStart35`, the split** (committed by `ThreadStart36`: the gate list `/tmp/ts35-nop03.txt` green with
+  `--dev` and normally, `ProverAsm.P03.StartHost`, `TlsLayout`, `StartA1` green, `realrun` up to date,
+  `run.py complete --rows C12_09Start` ok, 41 keys; PREMISES-SHOWN/SETUP-OWED rows on Lucy updated): the split is
+  written end to end. Stages 0–15 are `AdvanceL` (hyps `hIB hdo hbo` last; Stage0/Stage1 take
+  `hIB` after `hI`); `tcall_upto` carries `StageLib` (`hkeep` from `call_keeps`); lz pieces output `StandsAt Inv`
+  and `OwnOn`; `lz_cas`/`lz_30`/`lz_run` take `StageLib 7` and return `StageLib 8` and `KeyOn` (`MadeHeld` or
+  `DTORS`' key by `DtorsKey`; `KeyOn.span`); `free_upto` takes `BoxOthers` and `B` at its entry; create/delete
+  posts return `LiveKept`. Theorem.lean is cut over (`DtorsOthers`/`BoxOthers` in `start_safe` and `startSafe_of`'s
+  hrun, `StartAt.boxLive`); `DtorsLive`, `BoxBlock` and the old `stages_safe`/`startSafeAt_of` are deleted (the `L`
+  versions renamed to them). Every Start module up to Theorem dev-builds (`--dev`, kernel off) and `check` is clean
+  on the stages. Left: the gate list dev then normally (ask Main before P03), realrun (hrun changed) and
+  `run.py complete --rows C12_09Start`, commit, push; PREMISES-SHOWN/SETUP-OWED rows (Lucy) for
+  `DtorsOthers`/`BoxOthers`; then (a2), example (b).
+- **Worker `ThreadStart35`** (the split; gate list `/tmp/ts34-gate.txt` on Lucy, `/tmp/ts35-nop03.txt` the same
+  without its 3 P03 modules): 6a15c10422 (green, pushed) is **the split's kit**, no statement change:
+  - The new premises (Hyps.lean), which replace `DtorsLive`/`BoxBlock` at the cutover: `DtorsOthers r i F K n M`
+    (`DtorsKey` at `n`; a move that is not `i`'s step keeps `DtorsKey` and a nonzero `DTORS` word) and
+    `BoxOthers r i F sp box B n M` (at `n` where `BoxLive`, `B` holds the box; others' moves, `i` standing at `BoxLive`,
+    keep it), both under `CountOn`'s `Quiet` guard. `DtorsKey r i K n k`: a nonzero `DTORS` word `v` on `i`'s view is
+    live (`K`, `v % 2^32`) and not `MadeHeld` (a key `i`'s step made live since `n` and held since): that clause makes
+    `lazy_init`'s deletes (22: key 0; 33: its own key, after losing the race) keep `DTORS`' key.
+  - Own steps (Run.lean): `DKept r i a b` (i's steps keep `DTORS`' 8 bytes on its view), `OwnStep`/`OwnOn` (DKept,
+    keys but `MadeHeld` ones, the box's block), `OwnOn.of_pure`, `ownStep_of_kept` (a call's `LiveKept … D`),
+    `dkept_of` (from a kit's `Quiet F₂` with `DTORS ⊆ F₂` and its `StandsAt`), `dtorsKey_span`, `box_span`.
+  - Stages (Safe.lean): `StageLib r i n K B box j m := (j ≤ 7 → DtorsKey …) ∧ (j ≤ 15 → B … box 24)`; `AdvanceL`
+    (`Advance` taking `StageLib j m`, giving `StageLib j' m'`); `Advance.toL` (stages ≥ 15 lift for free),
+    `AdvanceL.rel`, `stagesL_safe`, `startSafeAt_ofL` (needs `StageLib j n` at the entry: from `DtorsOthers.1` and
+    `BoxOthers.1`, plus a lemma still to write: every `StartAt j` with `j ≤ 15` is `BoxLive`), `StageLib.span`,
+    `ownOn_pure` (steps off the library: guard `hG.prog`, `hinv` giving `¬ lib` by `TsBox.not_lib`/`not_lib_lz`),
+    `ownOn_call` (a call taken alone: wait, then one step with `LiveKept`).
+  - Kit outputs: the full variants `wordO_upto_st`, `word_upto_st`, `roO_upto_st`, `ro_upto_st`, `fr_upto_st`,
+    `frun_upto_st`, `got_upto_st`, `lcall_upto_kf/k/w` (after `StandsAt`), `rmw_upto` give `DKept` over their span;
+    the short variants are their projections (post-free stages unchanged).
+  - **In the worktree, not committed**: Stage0 (`adv_entry`) and Stage1 (`adv_at8`) converted to `AdvanceL` (extra
+    hypotheses `hIB : ∀ s, Inv s → BoxLive sp s`, `hdo`, `hbo`; their kit calls under `hG.prog`), both check clean.
+    Theorem.lean still calls them as `Advance`: it breaks until the cutover.
+  - **Left, in order**: stages 2-14 to `AdvanceL` the same way (stage 2 = Stage14.lean's TLS call: use `lcall_upto_w`
+    with `Q := fun g g' _ ↦ g' = g`, from `TlsCalls`: the call's post is `P g`, the state unchanged; the Q obligation
+    from the StepAt's `Call.call … (fun _ _ ↦ True)` and `TlsCalls`' iff; tcall/lcall in stages 11-14 with
+    `startKeep`'s `LiveKept`; `tplt_upto`/`tgot_upto`/`tcall_upto` need `_st` variants with StandsAt, DKept and the
+    Q clause); stage 6 (consumer: the key read at 87 live from `DtorsKey` at the load moment; carry it to the call by
+    `DtorsOthers` and the own steps, `call_upto_w` with `Lw := K · key` instead of `Guard.and`); stage 7 (lz: DtorsKey
+    to the CAS; the lost case: the winner `w` has `¬ MadeHeld`, so the delete at 33 keeps it; the won case by
+    `made_live`; `lz_run`'s "live up to M" becomes "live up to the use" with the own steps' `KeysKept`); stage 15
+    (`free_upto`'s `hblk` → `B` at the entry moment by `StageLib`, the wait by `BoxOthers`); Theorem.lean cutover
+    (`start_safe`/`startSafe_of` take `DtorsOthers`/`BoxOthers`, all `AdvanceL`, `startSafeAt_ofL`), delete
+    `DtorsLive`, `BoxBlock`, `stages_safe`, `startSafeAt_of`; PREMISES-SHOWN rows; then (a2).
+- **Worker `ThreadStart36`, status at its end**:
+  - The split: committed and pushed, a-thstart 6574c13594 (gate list green `--dev` and normally, P03 StartHost/TlsLayout/
+    StartA1 green, `run.py complete --rows C12_09Start` ok, 41 keys). PREMISES-SHOWN/SETUP-OWED rows on Lucy updated.
+  - **Finding (plan owner's correction (A))**: at the recorded host the old `HostImage` (every directive of
+    `Host.exe`) covers `[0, 2^64 - 8)`: `flattenProg`'s `.word` fillers span every gap, and `Xs` has label-only
+    sections at vaddr 0 (`@TLSLD`) and at the `@DTPOFF` offsets. So the witness library can hold no live block,
+    `AllocCalls`' `Img` is false there, `Mine` is all memory. `drafts/live/HOSTIMAGE-USERS.md` lists the other readers.
+  - **Host.secs** (Bridge `Host` field with its law; `flatSecRanges`, `flatSecsOk_range`, `flatSecRanges_law` in
+    ElfWitness): committed ALONE on rebuild2, prover-fv/worker/a/rebuild2-secs = 78b64a8c3e (parent 9d1c61301e,
+    worktree `a-hostsecs` on pfv-a); RebuildSix/RebuildHandFive told.
+  - **Left for the second commit on rebuild2-secs** (diff to Main first): `HostImage` from `Host.secs` (in the
+    a-hostsecs worktree, uncommitted; copy `/tmp/ts36-design.patch` on pfv-a); the recorded-host lemma that its secs
+    are the file's sections (OPEN QUESTION for Main: mkX64HostExt's sections are the certificate's pieces: functions,
+    tables, GOT slots, `Xs`'s `.nops` paddings and stubs, the library's one-byte placeholders (H2), not the ELF
+    section headers; `.data`/`.bss` are no directives, so the law forbids them as sections: "exactly the file's
+    sections" needs the law or the pieces changed); the 1 GB malloc block and Mine-not-all lemmas at the recorded
+    host; H3 (`.tdata`/`.tbss`); a RealRun layout row (recorded live blocks off HostImage).
+  - **(a2), committed by `ThreadStart37`** (gate list `/tmp/ts35-nop03.txt` + `Examples.StartA2` green with `--dev`
+    and normally, `ProverAsm.P03.StartA1` green): `Start.libContracts_exists` (LibContracts at `WLib.B`, `WLib.K`); `start_global_of` at
+    any library state, giving `LibContracts`; the box moved to `0x300000000000` (`StartEntry`/`StartFacts`:
+    `hiRs_low`, `ws_low` with the TLS block's either side); `StartA1`: `exG` (the box a live block if `BoxOffImg`,
+    no key, no owned byte), `exLg := (· = exG)`, `ex_run` (the run and all its facts) and `start_a1` from it;
+    `P03/StartA1` restated at `exS0 k`; new `Examples/StartA2.lean`: `a2Check` (runtime GOT slots low), `got_low`,
+    `ex_gotApart`, `start_a2` (DtorsOthers, KeysHeld, StackGotApart, BoxOthers, StartNoRead on the run, and
+    `StartSafeAt` by `start_safe`, no premise left), host-free with `BoxOffImg`. To do after the rebuild lands in
+    a-thstart: `BoxOffImg` at the recorded host from the new `HostImage` (the box must sit in a real gap; with the
+    old one the image-top lemmas `/tmp/ts36-ImageTop.lean` bound only the last section's end), `a2Check_recorded`
+    (decide), `ProverAsm/P03/StartA2.lean`, normal builds (P03: ask Main), row C12.09 'yes'. The plan owner's new
+    rule: each example's library is NOT empty (`exG` holds the box).
+  - Example (b) C12.15 and `once_mem`/`once_buf`: not started.
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`): `StartBox`,
   `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and the seventh worker, and
   `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight threads: the seventh to
