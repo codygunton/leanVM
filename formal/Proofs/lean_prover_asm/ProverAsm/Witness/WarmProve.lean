@@ -80,7 +80,7 @@ theorem WarmClauses.warmPre [Host] {I : Image} {rt : Runtime} {σ : RtState} {tb
     (h : WarmClauses I rt σ tb cell off S n unit x R M P buf cap m ret) (hc : RuntimeContracts rt S Sw tb cell off) :
     WarmPre I S Sw n unit x R buf cap m ret rt σ tb cell off M P where
   entry := ⟨h.input, h.output, h.stack, h.align, h.df, h.ret, ⟨rt, σ, tb, cell, off, hc, h.pre, rfl⟩, h.areas, h.outp,
-    h.buffer, h.hole⟩
+    h.buffer, h.hole, h.canon⟩
   contracts := hc
   image := h.image
   ready := h.ready

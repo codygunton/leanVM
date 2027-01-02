@@ -534,7 +534,7 @@ theorem pool_liveApart {σ : RtState} {d d' : DataMem} {h : Nat} (hi : HeapInv �
   have hmap : ∀ i < 704, (d'.get? (BitVec.ofNat 64 h + BitVec.ofNat 64 i)).isSome := fun i hi' =>
     hk _ (hi.free _ (by rw [hhx i (by omega)]; omega) (by rw [hhx i (by omega)]; show h + i < 0x20000000; omega)).2
   have hbelow := below_of_heap hi hla hroom
-  -- A new block `o` bytes from `h`, of `n` bytes: its bytes are in it, and it is mapped, below `2 ^ 64`, not `0`.
+  -- A new block `o` bytes from `h`, of `n` bytes: its bytes are in it, and it is mapped, below `2 ^ 56`, not `0`.
   have hin : ∀ o n i, o + n ≤ 704 → i < n →
       InRange (BitVec.ofNat 64 h + BitVec.ofNat 64 o) n (BitVec.ofNat 64 h + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
     fun o n i hon hi' => by
@@ -543,7 +543,7 @@ theorem pool_liveApart {σ : RtState} {d d' : DataMem} {h : Nat} (hi : HeapInv �
   have hnew : ∀ o n, o + n ≤ 704 → 0 < n → n < 2 ^ 56 →
       Mapped d' (BitVec.ofNat 64 h + BitVec.ofNat 64 o) n ∧ NoWrap (BitVec.ofNat 64 h + BitVec.ofNat 64 o) n ∧
         BitVec.ofNat 64 h + BitVec.ofNat 64 o ≠ 0 ∧ n < 2 ^ 56 ∧ 0 < n ∧
-        (BitVec.ofNat 64 h + BitVec.ofNat 64 o).toNat + n < 2 ^ 64 := fun o n hon hn hn' => by
+        (BitVec.ofNat 64 h + BitVec.ofNat 64 o).toNat + n ≤ 2 ^ 56 := fun o n hon hn hn' => by
     refine ⟨fun i hi' => by rw [add_lits rfl]; exact hmap _ (by omega), by unfold NoWrap; rw [hhx o (by omega)]; omega,
       fun h0 => ?_, hn', hn, by rw [hhx o (by omega)]; omega⟩
     have := hhx o (by omega)

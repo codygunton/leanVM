@@ -123,7 +123,7 @@ theorem cnt_scanOk {rt : Runtime} {S Sa : Nat} {R it cell base rs tot : BitVec 6
   have hsp : b.toNat + 8 * L < 2 ^ 64 := by
     rcases ha.blk with hL | ⟨hlv, -, -⟩
     · subst hL; exact b.isLt
-    · exact (ha.rt.2.1.2.2 _ hlv).2.2.2.2.2
+    · exact Nat.lt_of_le_of_lt (ha.rt.2.1.2.2 _ hlv).2.2.2.2.2 (by norm_num)
   have hL8 : 8 * L < 2 ^ 64 := by have := h.o64; omega
   have nw : CountsNoWrap (cntLayout R tot b seg L P) := by
     have e704 := e (o := 704) (by decide)

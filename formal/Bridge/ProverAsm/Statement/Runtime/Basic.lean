@@ -140,14 +140,13 @@ def LiveDisjoint (σ : RtState) : Prop :=
   σ.live.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2
 
 /-- Every live heap block is data memory in `d` that does not wrap around, at a nonzero address,
-of fewer than `2 ^ 56` bytes and at least one, ending strictly below `2 ^ 64`: the allocator hands
+of fewer than `2 ^ 56` bytes and at least one, ending at or below `2 ^ 56`: the allocator hands
 out only such blocks (a null pointer is a failure, a block is mapped memory of an x86-64 process, whose
-addresses are below `2 ^ 56` with five-level paging and below `2 ^ 47` with four, the allocators'
-contracts ask for a positive size, and glibc's chunks end below the top of the address space), and a
-live block stays mapped until it is freed. -/
+user addresses are below `2 ^ 56` (`NoNonCanonical`), and the allocators' contracts ask for a positive
+size), and a live block stays mapped until it is freed. -/
 def LiveMapped (σ : RtState) (d : DataMem) : Prop :=
   ∀ b ∈ σ.live, Mapped d b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 56 ∧
-    0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64
+    0 < b.2 ∧ b.1.toNat + b.2 ≤ 2 ^ 56
 
 /-- No live heap block holds a byte that the runtime owns, the live blocks are pairwise apart
 (`LiveDisjoint`), and each is data memory in `d` that does not wrap around (`LiveMapped`). -/
@@ -232,6 +231,17 @@ def InHole (p : BitVec 64) : Prop := 2 ^ 62 ≤ p.toNat ∧ p.toNat < 2 ^ 63
 
 /-- No byte of the hole is data memory in `d`. -/
 def HoleUnmapped (d : DataMem) : Prop := ∀ p, InHole p → (d.get? p).isNone
+
+/-- **No non-canonical address is data memory**: no byte of `d` in `[2 ^ 56, 2 ^ 64 - 2 ^ 56)` is data
+memory. An assumption about the process (`TCB-runtime.md`): the user addresses of an x86-64 process are
+below `2 ^ 56` with five-level paging (below `2 ^ 47` with four), and the addresses of this range are not
+canonical even with five-level paging, so no process can map them, whatever the kernel does. At and above
+`2 ^ 64 - 2 ^ 56` a user process can see a page (`[vsyscall]` at `0xffffffffff600000` with
+`vsyscall=emulate`), so the range stops there. The entries' initial memory (`EntryPre`) and the thread
+model's start (`DrainEnds`) have it, every call of the C library (`MapsKept`) and `pthread_create`
+(`SpawnOk`) keep it, and no instruction maps a byte. -/
+def NoNonCanonical (d : DataMem) : Prop :=
+  ∀ p : BitVec 64, 2 ^ 56 ≤ p.toNat → p.toNat < 2 ^ 64 - 2 ^ 56 → (d.get? p).isNone
 
 /-- **The runtime leaves the hole alone** across a call from `m` to `m'`: a byte of the hole that
 was not data memory in `m` is still not in `m'`. Every trusted runtime contract whose post lets the

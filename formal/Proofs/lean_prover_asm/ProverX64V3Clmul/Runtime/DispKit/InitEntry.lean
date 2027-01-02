@@ -432,7 +432,8 @@ theorem poolPre_of_init {σ σ' : RtState} {p wp it cell : BitVec 64} {T : Nat} 
   obtain ⟨hb, hbw⟩ := hlive.2.2.1 i hi ho
   have hbp : ((threadOf d wp i, threadBytes) : BitVec 64 × Nat) ≠ (p, poolBytes) := fun e ↦
     absurd (congrArg Prod.snd e : threadBytes = poolBytes) (show threadBytes ≠ poolBytes by decide)
-  have hlt : (threadOf d wp i).toNat + threadBytes < 2 ^ 64 := (hla.2.2 _ hb).2.2.2.2.2
+  have hlt : (threadOf d wp i).toNat + threadBytes < 2 ^ 64 :=
+    Nat.lt_of_le_of_lt (hla.2.2 _ hb).2.2.2.2.2 (by norm_num)
   refine ⟨?_, fun j hj ↦ ?_⟩
   · unfold NoWrap
     rw [show parkerOf d wp i = threadOf d wp i + BitVec.ofNat 64 threadParker from rfl,

@@ -257,14 +257,14 @@ theorem next_warm (h : WarmPre I S Sw n unit x R buf cap m0 retAddr rt σ tb cel
           (LeanVM.Protocol.KeccakHash.wordBytes (UInt64.ofBitVec retAddr'.toBitVec)) →
         (∀ p, R' p → ¬ InRange (reg m .rsi) 32 p ∧ ¬ InRange buf' (unit' * cap') p ∧ ¬ scratchRet m n' p) →
         (∀ p, InRange (reg m .rsi) 32 p → ¬ InRange buf' (unit' * cap') p ∧ ¬ scratchRet m n' p) →
-        (∀ p, InRange buf' (unit' * cap') p → ¬ scratchRet m n' p) →
+        (∀ p, InRange buf' (unit' * cap') p → ¬ scratchRet m n' p) → NoNonCanonical m.dmem →
         ∃ P', WarmPre I S Sw n' unit' x' R' buf' cap' m retAddr' rt σ' tb cell off M' P') := by
   obtain ⟨σ', M', hl⟩ := hl
-  refine ⟨σ', M', hl, fun hk hag hobj hS hin hout hst halign hdf hret hR hO hB => ?_⟩
+  refine ⟨σ', M', hl, fun hk hag hobj hS hin hout hst halign hdf hret hR hO hB hnc => ?_⟩
   have hr := left_ready h.image hI h.safe h.poolMem hf hl
   have hc := h.image.held
   obtain ⟨h1, h2, h3⟩ := next_call h.contracts hr h.image.link hc.cellsNoWrap hc.cellsGot hc.cellsOff hc.cellsApart
-    hstat.statics hk hag hobj hS hin hout hst halign hdf hret hR hO hB
+    hstat.statics hk hag hobj hS hin hout hst halign hdf hret hR hO hB hnc
   obtain ⟨P', hP, hm⟩ := h3.poolSt
   exact ⟨P', h1, h.contracts, h2, h3, hl.safe, fun p hp hM => hobj p hp (.inr (.inl hM)), hP, hm⟩
 

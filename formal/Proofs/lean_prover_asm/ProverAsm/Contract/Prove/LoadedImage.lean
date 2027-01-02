@@ -367,7 +367,7 @@ def EntryImagePre (I : Image) (S Sw stackSize unit : Nat) (x : Input) (R own : B
     (∀ p, R p → ¬ InRange outp 32 p ∧ ¬ InRange buf (unit * cap) p ∧ ¬ stack p ∧ ¬ own p) ∧
     (∀ p, InRange outp 32 p → ¬ InRange buf (unit * cap) p ∧ ¬ stack p ∧ ¬ own p) ∧
     (∀ p, InRange buf (unit * cap) p → ¬ stack p ∧ ¬ own p) ∧
-    HoleUnmapped initState.dmem
+    HoleUnmapped initState.dmem ∧ NoNonCanonical initState.dmem
 
 variable {I J : Image} {S Sw n unit : Nat} {x : Input} {R own : BitVec 64 → Prop} {buf : BitVec 64} {cap : Nat}
   {m : MachineData} {retAddr : Int64}

@@ -54,7 +54,12 @@ def unmapLib (q0 : BitVec 64) : LibCalls Bool where
 theorem unmapLib_maps (q0 : BitVec 64) : MapsKept (unmapLib q0) := fun _ _ st _ h ↦ ⟨h, fun q hq hm ↦ by
   show ((unmapAt q0 st).data.dmem.get? q).isSome
   rw [unmapAt_get, ite_eq_right fun e ↦ hq ⟨rfl, e.symm⟩]
-  exact hm⟩
+  exact hm, fun hnc _ q h1 h2 ↦ by
+  show ((unmapAt q0 st).data.dmem.get? q).isNone
+  rw [unmapAt_get]
+  split
+  · rfl
+  · exact hnc q h1 h2⟩
 
 /-- A WRONG library: its one call writes the caller's byte `q0` by unmapping it, and owns nothing. -/
 def wrongLib (q0 : BitVec 64) : LibCalls Unit where
@@ -79,7 +84,7 @@ though the library does not own it. -/
 theorem wrongLib_fails (q0 : BitVec 64) (st : MachineState) (hm : (st.data.dmem.get? q0).isSome) :
     ¬ MapsKept (wrongLib q0) := fun h ↦ by
   have hc := h 0#64 () st (fun _ _ ↦ True) trivial
-  have h2 : ((unmapAt q0 st).data.dmem.get? q0).isSome := hc.2 q0 (fun h ↦ h) hm
+  have h2 : ((unmapAt q0 st).data.dmem.get? q0).isSome := hc.2.1 q0 (fun h ↦ h) hm
   rw [unmapAt_get, ite_eq_left rfl] at h2
   exact Bool.false_ne_true h2
 
@@ -160,7 +165,7 @@ theorem newSpawn_ok {i : Nat} {sp : BitVec 64} (hi : i < L.T) (hal : sp.toNat % 
   have hsp : rspOf (newThr L i sp (Int64.ofBitVec (reg st.data .rdx)) st).st.data = sp := by
     exact get64_set64_self (st.data.regs.set64 .rdi (reg st.data .rcx)) .rsp sp
   refine ⟨⟨rfl, get64_set64_self (st.data.regs.set64 .rax 0#64) .rsp (rspOf st.data + 8#64), fun _ _ ↦ rfl,
-    ⟨fun r hr ↦ by cases r <;> first | rfl | (simp [calleeSaved] at hr), fun _ _ h ↦ h⟩, rfl, ?_⟩, ?_, id⟩
+    ⟨fun r hr ↦ by cases r <;> first | rfl | (simp [calleeSaved] at hr), fun _ _ h ↦ h⟩, rfl, ?_, fun h ↦ h⟩, ?_, id⟩
   · rw [spawnRet_rax]
     simp
   · rintro t ⟨⟩
@@ -187,7 +192,7 @@ theorem otherSpawn_fails {i : Nat} {sp : BitVec 64} {a : Int64} (tb : BitVec 64)
 /-- **A `pthread_create` that returns `0` with no thread fails `SpawnOk`.** -/
 theorem noThreadSpawn_fails (tb : BitVec 64) (g : G) (st : MachineState) : ¬ SpawnOk Call noThreadSpawn rt L :=
   fun h ↦ by
-    have h2 := (h tb g st g _ none ⟨rfl, rfl, rfl⟩).1.2.2.2.2.2
+    have h2 := (h tb g st g _ none ⟨rfl, rfl, rfl⟩).1.2.2.2.2.2.1
     rw [spawnRet_rax] at h2
     exact Bool.false_ne_true (h2.mp rfl)
 

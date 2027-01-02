@@ -254,7 +254,7 @@ theorem fresh_blk (hpre : ProgramNewPre rt S σ0 cbs prog hints cbl m0) (hS : fs
         simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb2
         rw [← hb2.2]
         exact baseRs_pos r2 hr2 q hq
-    exact apart_sub (apart_base hpre hS hA hc hrt hx hr2 hb2 hnw2 h0) hon hlt
+    exact apart_sub (apart_base hpre hS hA hc hrt hx hr2 hb2 hnw2 h0) hon (Nat.lt_of_le_of_lt hlt (by norm_num))
   · rw [Repr.addr_add]
     rcases (how.2 x hx).2.2 (o + i) (by omega) with h | h
     · exact .inl (.inl h)

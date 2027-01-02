@@ -190,7 +190,7 @@ theorem sd_step {Stp : MachineState → Prop} (hp : Placed code k) (hdrift : Dri
   refine Eventually.mono (At2.callS (Stp := Stp) hA hm hpc
     (hdrift σ1 sizes (List.range sizes.length) (reg m0 .rsi) (rspOf m0 - BitVec.ofNat 64 72))
     ⟨⟨hPc, by simpa using hreg2, List.nodup_range, by rw [List.length_range]; omega,
-      by rw [hrdi, List.length_range]; exact hlm.2.2.2.2.2⟩, by
+      by rw [hrdi, List.length_range]; exact Nat.lt_of_le_of_lt hlm.2.2.2.2.2 (by norm_num)⟩, by
         rw [List.length_range]
         exact (pre_parts hpre).2.2.2.2.2.2.1⟩ rfl
     (σ := []) (res := []) (resM := []) (p := 10) (lim := [(0, 0, 80)]) (clim := []) (cp := [])

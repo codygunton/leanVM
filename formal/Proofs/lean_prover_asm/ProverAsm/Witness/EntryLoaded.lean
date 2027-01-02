@@ -684,7 +684,7 @@ the loaded image, on one host and one memory. -/
 theorem entry_witness (Sw : Nat) : EntryImagePre wImage 64 Sw stackE 1 wInput argR σ0.own 0#64 0 mE retE := by
   refine ⟨input_at, output_at, ⟨by decide, by decide, dm_mapped (A := 0x3FFFC008) (n := 0x4008) (by decide)⟩,
     by decide, rfl, ret_at, runtime_image Sw, fun p hp => ?_, fun p hp => ?_, fun p hp => absurd hp no_buf,
-    fun p hp => ?_⟩
+    fun p hp => ?_, fun p hp _ => ?_⟩
   · unfold argR at hp
     refine ⟨fun h => ?_, no_buf, fun h => ?_, not_own (by omega)⟩
     · have := out_at h
@@ -697,6 +697,9 @@ theorem entry_witness (Sw : Nat) : EntryImagePre wImage 64 Sw stackE 1 wInput ar
     omega
   · have hp : 2 ^ 62 ≤ p.toNat := hp.1
     show (dm.get? p).isNone = true
+    rw [dm_get, ite_eq_right (by omega)]
+    rfl
+  · show (dm.get? p).isNone = true
     rw [dm_get, ite_eq_right (by omega)]
     rfl
 

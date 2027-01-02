@@ -69,6 +69,11 @@ def exG : Start.WLib ThS where
   ohole _ h := h.elim
   disj _ _ _ _ ha hb hab := (hab (ha.1.trans hb.1.symm)).elim
   bo _ _ _ _ _ h := h
+  bcan p n h i hi := by
+    obtain ⟨rfl, rfl, -⟩ := h
+    have e := box_nat hi
+    omega
+  ocan _ h := h.elim
 
 /-- The example's library states: `exG` alone. -/
 def exLg (g : Start.WLib ThS) : Prop := g = exG

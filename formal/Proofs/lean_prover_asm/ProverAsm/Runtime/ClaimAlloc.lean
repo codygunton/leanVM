@@ -577,7 +577,7 @@ theorem AllocCall.seg (O : LocalJob.EntryOk D) {c : Claim} {m0 : MachineData} {d
       · exact hq.imp_right (Or.imp_right (Or.imp_right (Or.imp_right fun ⟨b, h, h'⟩ ↦ ⟨b, List.mem_cons_of_mem _ h, h'⟩)))
       · exact ⟨hnl.2.2.1, hpos, fun j hj ↦ by
           rw [hd' _ (.inr (.inr (.inr (.inr ⟨_, List.mem_cons_self, inRange_ofNat hj (by have := hnl.2.2.2.1; omega)⟩))))]
-          exact hnl.1 j hj, hnl.2.1, hnl.2.2.2.2.2, hoff, hnl.2.2.2.1, off_hole hhole hnl.1 hnl.2.1, cut.ghost.1.2.2.2.1 _ hl⟩
+          exact hnl.1 j hj, hnl.2.1, Nat.lt_of_le_of_lt hnl.2.2.2.2.2 (by norm_num), hoff, hnl.2.2.2.1, off_hole hhole hnl.1 hnl.2.1, cut.ghost.1.2.2.2.1 _ hl⟩
     -- A call that hands out nothing and takes nothing.
     have quiet : ∀ {S' : Nat} {σ' : RtState} {st' : MachineState}, HeapCall D.rt D.S S' { m0 with dmem := d0 } st1 →
         RtPost D.rt S' γ.rt σ' (fun _ ↦ False) st1.data st'.data → σ'.live = γ.rt.live → HoleKept st1.data st'.data →
@@ -761,7 +761,7 @@ theorem AllocCall.seg (O : LocalJob.EntryOk D) {c : Claim} {m0 : MachineData} {d
           hd' _ (.inr (.inr (.inr (.inr ⟨_, List.mem_cons_self, inRange_ofNat hj (by have := hnl.2.2.2.1; omega)⟩))))
         refine hn _ _ (.inr ⟨back hpc' hsp' hr' hdf' hso' (fun q hq ↦ hkp q fun h ↦ h.elim (plM q (hsub q hq)).2 (hno q hq))
           (fun q hq ↦ ⟨hsub q hq, hno q hq⟩) fun q hq ↦ hd' q (hq.imp_right (Or.imp_right (Or.imp_right (Or.imp_right fun ⟨b, h, h'⟩ ↦
-            ⟨b, List.mem_cons_of_mem _ h, h'⟩)))), ⟨hax, hpos, fun j hj ↦ by rw [hdB j hj]; exact hnl.1 j hj, hnl.2.1, hnl.2.2.2.2.2, hnoff, hnl.2.2.2.1,
+            ⟨b, List.mem_cons_of_mem _ h, h'⟩)))), ⟨hax, hpos, fun j hj ↦ by rw [hdB j hj]; exact hnl.1 j hj, hnl.2.1, Nat.lt_of_le_of_lt hnl.2.2.2.2.2 (by norm_num), hnoff, hnl.2.2.2.1,
             off_hole hhole hnl.1 hnl.2.1, fun l hl i hi ↦ cut.ghost.1.2.2.2.1 _
             (show (reg st'.data .rax, (reg st1.data .rsi).toNat) ∈ σ'.live from hlive ▸ List.mem_cons_self) l hl i hi⟩, hal,
           fun j hj ↦ (hdB j (by simp only [NativeRustcX64.bytesOf, List.length_map, List.length_range] at hj; omega)).trans (hby j hj), rfl⟩)
@@ -993,7 +993,7 @@ theorem ClaimRunSlots.slotJob (O : LocalJob.EntryOk D) (hJ : ClaimBytes D J R W)
             rw [hH]
             refine ⟨fun b hb ↦ ?_, fun b hb b' hb' hne ↦ live_one hg.1.2.1 (hhs b hb).1 (hhs b' hb').1 hne⟩
             obtain ⟨h1, h2, h3, -, h5, h6⟩ := hg.1.2.1.2.2 b (hhs b hb).1
-            refine ⟨h3, h5, h1, h2, h6, fun q hq hr ↦ ?_⟩
+            refine ⟨h3, h5, h1, h2, Nat.lt_of_le_of_lt h6 (by norm_num), fun q hq hr ↦ ?_⟩
             have hrt := hplace b hb q hq
             rcases hr with (hr | hr) | hr | hr | hr | ⟨b, hr, -⟩
             · exact (hJ.use c q hco (.inl hr)).2.2.2.1 hrt

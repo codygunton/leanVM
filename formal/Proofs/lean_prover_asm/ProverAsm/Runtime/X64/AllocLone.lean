@@ -153,7 +153,7 @@ theorem LoneAt.block (h : LoneAt rt S σ0 W cs K m0 σ ((p, n) :: L) m) (h0 : Lo
     NewBlock S R W m0 L m.dmem p n := by
   have hl := h.body.mem_live List.mem_cons_self
   obtain ⟨h1, h2, h3, h6, h4, h5⟩ := h.body.at_.2.1.2.2 (p, n) hl
-  refine ⟨h3, h4, h1, h2, h5, fun q hq hr ↦ h.apart (tk := [(p, n)]) h0 (.refl _) hr ⟨_, List.mem_singleton_self _, hq⟩, h6, fun q hq hh ↦ ?_,
+  refine ⟨h3, h4, h1, h2, Nat.lt_of_le_of_lt h5 (by norm_num), fun q hq hr ↦ h.apart (tk := [(p, n)]) h0 (.refl _) hr ⟨_, List.mem_singleton_self _, hq⟩, h6, fun q hq hh ↦ ?_,
     h.body.at_.2.2.2.1 _ hl⟩
   obtain ⟨i, hi, rfl⟩ := inRange_off hq
   exact not_isNone_of_isSome (h1 i hi) (h.body.hole _ hh (h0.hole _ hh))
@@ -170,7 +170,7 @@ theorem LonePre.seen (h : LonePre rt S σ0 R W cs K m0) : ∀ l ∈ runtimeSyms,
 theorem LonePre.held (h : LonePre rt S σ0 R W cs K m0) : HeldOk S R W m0 cs := by
   have hs := h.start
   have hl := fun b (hb : b ∈ cs) ↦ hs.body.at_.2.1.2.2 b (hs.body.mem_live hb)
-  refine ⟨fun b hb ↦ ⟨(hl b hb).2.2.1, (hl b hb).2.2.2.2.1, (hl b hb).1, (hl b hb).2.1, (hl b hb).2.2.2.2.2, fun q hq hr ↦
+  refine ⟨fun b hb ↦ ⟨(hl b hb).2.2.1, (hl b hb).2.2.2.2.1, (hl b hb).1, (hl b hb).2.1, Nat.lt_of_le_of_lt (hl b hb).2.2.2.2.2 (by norm_num), fun q hq hr ↦
     hs.apart (tk := cs) (L := []) h (by rw [List.append_nil]) hr ⟨b, hb, hq⟩⟩, fun b hb b' hb' hne ↦ ?_⟩
   have hp : (cs ++ K).Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2 :=
     (h.live.pairwise_iff fun {_ _} h ↦ Or.symm h).mp h.rt.2.2.1.2.1

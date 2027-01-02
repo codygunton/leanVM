@@ -203,7 +203,8 @@ theorem apart_self {b : BitVec 64 × Nat} (hb : 0 < b.2) : ¬ Apart b.1 b.2 b.1 
   unfold Apart
   omega
 
-theorem BlocksGood.of_live {σ : RtState} {d : DataMem} (h : LiveApart σ d) : BlocksGood σ.live := ⟨h.2.1, fun b hb ↦ (h.2.2 b hb).2.2.2.2⟩
+theorem BlocksGood.of_live {σ : RtState} {d : DataMem} (h : LiveApart σ d) : BlocksGood σ.live :=
+  ⟨h.2.1, fun b hb ↦ ⟨(h.2.2 b hb).2.2.2.2.1, Nat.lt_of_le_of_lt (h.2.2 b hb).2.2.2.2.2 (by norm_num)⟩⟩
 
 /-- Such blocks are different. -/
 theorem BlocksGood.nodup {L : List (BitVec 64 × Nat)} (h : BlocksGood L) : L.Nodup :=

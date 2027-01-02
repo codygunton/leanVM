@@ -619,14 +619,15 @@ def heapW [Host] {G : Type} (A : AllocEntries) (B : G → BitVec 64 → Nat → 
 
 /-- **A block handed out**: the `n` bytes at `p`, live in `g'`, and live in `g` only as `realloc`'s old block
 (`Old`: glibc's `realloc` may grow or shrink a block in place and return its argument), the library's in `g` (or
-`Old`'s) and not in `g'`, data memory in `m'` that does not wrap, of fewer than `2 ^ 56` bytes (a live heap block
-is assumed smaller than `2 ^ 56` bytes, as the addresses of an x86-64 process are below `2 ^ 56`), and not at `0` (a successful answer is
-not null, as in the sequential contract, where `0` is the failure). Its alignment is each call's. -/
+`Old`'s) and not in `g'`, data memory in `m'` that does not wrap, of fewer than `2 ^ 56` bytes and ending at or below
+`2 ^ 56` (the user addresses of an x86-64 process, `NoNonCanonical`; the sequential `LiveMapped` says the same), and
+not at `0` (a successful answer is not null, as in the sequential contract, where `0` is the failure). Its alignment
+is each call's. -/
 def Handed {G : Type} (C : LibCalls G) (B : G → BitVec 64 → Nat → Prop) (Old : BitVec 64 → Prop) (g g' : G)
     (m' : MachineData) (p : BitVec 64) (n : Nat) : Prop :=
   B g' p n ∧ (∀ n', B g p n' → Old p) ∧
     (∀ i < n, (C.own g (p + BitVec.ofNat 64 i) ∨ Old (p + BitVec.ofNat 64 i)) ∧ ¬ C.own g' (p + BitVec.ofNat 64 i)) ∧
-    Mapped m'.dmem p n ∧ NoWrap p n ∧ n < 2 ^ 56 ∧ p ≠ 0
+    Mapped m'.dmem p n ∧ NoWrap p n ∧ n < 2 ^ 56 ∧ p.toNat + n ≤ 2 ^ 56 ∧ p ≠ 0
 
 /-- **The allocator's calls**, at the entries `A`, each one step of its C contract (`LibCallAt`) by the thread whose
 block is at `tb`, its `errno` word at `tb + off`, `B` the live blocks and `K` the live keys of the library's state;
@@ -778,10 +779,17 @@ of the library, those with no contract included, which `frame` alone does not gi
 Presumed with it, together with `OwnApart (ThreadsOwn L)`: no thread of `L` ends. A thread's end lets glibc unmap its
 stack and TLS block (at a later `pthread_create`, `__nptl_free_stacks`), which `OwnApart` keeps off `own`, so the two
 clauses are false of a library whose thread of `L` ended. True of the pinned pool, whose workers never end, and of the
-dispatcher during a call (`formal/LIMITATIONS.md`, no thread exit). -/
+dispatcher during a call (`formal/LIMITATIONS.md`, no thread exit).
+
+And a call maps no byte of `[2 ^ 56, 2 ^ 64 - 2 ^ 56)` (`NoNonCanonical`, which no process can map) when the bytes
+it writes of the caller's (`wr`) are data memory where it starts: a contract lets a call change its `wr` bytes, so
+mapping among them is ruled out by their being mapped already, and the library's own bytes, which it may map, are
+none of the range. -/
 def MapsKept {G : Type} (C : LibCalls G) : Prop :=
   ∀ tb g st P, C.call tb g st P → C.call tb g st fun g' st' ↦ P g' st' ∧
-    ∀ q, ¬ C.own g' q → (st.data.dmem.get? q).isSome → (st'.data.dmem.get? q).isSome
+    (∀ q, ¬ C.own g' q → (st.data.dmem.get? q).isSome → (st'.data.dmem.get? q).isSome) ∧
+    (NoNonCanonical st.data.dmem → (∀ q, C.wr tb g st q → (st.data.dmem.get? q).isSome) →
+      NoNonCanonical st'.data.dmem)
 
 /-- **A function of the C library that the pinned program calls, in group A of `otherRows`**: its name, the number
 in RDI that it is entered with (`syscall`'s rows only), the caller's bytes that it reads (`rd`) and writes (`wr`) at
@@ -1211,7 +1219,8 @@ before or after it (the new thread's descriptor, glibc's `struct pthread`) and t
 its regions, its TLS block, `errno` word, `rseq` area, stack and record, for the `i < L.T` whose block is the new
 thread's, `t.tb`; a failed spawn, `o = none`, has none), so no other thread's: a worker that runs keeps its stack while
 the next one is spawned; and no
-byte of data memory that the library does not own after it loses its mapping. It keeps the library in order
+byte of data memory that the library does not own after it loses its mapping, and no byte of
+`[2 ^ 56, 2 ^ 64 - 2 ^ 56)` gains one (`NoNonCanonical`, which no process can map). It keeps the library in order
 (`Call.ok`), as every library call does (`LibCalls.ok_keep`). It does NOT say that the blocks the program holds stay
 live (as `FatalEnd`'s `LiveKept` does): what rests on them relies on NO SPAWN AFTER THE POOL'S SETUP (the pinned
 program's one `pthread_create` call site, asm 239167, is in POOL's setup). The creator returns as from a library
@@ -1236,7 +1245,8 @@ def SpawnOk (rt : Runtime) (L : PoolLayout) : Prop :=
     RetOf (fun m m' ↦ SameOutside m.dmem m'.dmem (fun q ↦
         libWr rt (fun m q ↦ InRange (reg m .rdi) 8 q ∨ InRange (tb + L.errnoOff) 4 q) m q ∨
         Call.own g q ∨ Call.own g' q ∨ ∃ t, o = some t ∧ ∃ i < L.T, t.tb = (L.tb i) ∧ NewThr L i q) ∧
-      SavedOff (Call.own g') m m' ∧ m'.df = false ∧ ((reg m' .rax).setWidth 32 = 0#32 ↔ o.isSome)) st.data st' ∧
+      SavedOff (Call.own g') m m' ∧ m'.df = false ∧ ((reg m' .rax).setWidth 32 = 0#32 ↔ o.isSome) ∧
+      (NoNonCanonical m.dmem → NoNonCanonical m'.dmem)) st.data st' ∧
     (∀ t, o = some t → ∃ i < L.T, t.tb = L.tb i ∧ t.mode = .run ∧
       t.st.pc = Int64.ofBitVec (reg st.data .rdx) ∧ reg t.st.data .rdi = reg st.data .rcx ∧ t.st.data.df = false ∧
       (rspOf t.st.data).toNat % 16 = 8 ∧ InRange (L.stack i).1 (L.stack i).2 (rspOf t.st.data) ∧
@@ -1313,8 +1323,9 @@ them, so no use of it can choose fewer; and `L` is tied to the real threads: eac
 (`ThreadsAt`: `Thr.tb`, which its `__tls_get_addr` returns), its stack holds its RSP at the start, and its `errno`
 word is where its `__errno_location` says, the library's calls meeting their contracts at that offset
 (`LibModel rt Call lib L.errnoOff`, `ErrnoCalls` among them, `lib` the library's text; the runtime's stack budget
-`rt`), and `pthread_create` changes no byte of the caller's (`SpawnOk`). -/
-/- The use parameters, which the end theorem fixes (30th read; `Threads/HANDOFF.md`, "Use parameters"):
+`rt`), and `pthread_create` changes no byte of the caller's (`SpawnOk`); and no byte of `[2 ^ 56, 2 ^ 64 - 2 ^ 56)` is
+data memory at `S0` (`NoNonCanonical`). -/
+/- The use parameters, which the end theorem fixes:
    - `S0`: the site's state, with `ThreadsAt` discharged from the setup, not assumed at the top;
    - `L.p`: the pool's address, `reg m .rdi` at the site's call of `drain` (`POOL`);
    - `L.stack`, `L.tls`: the real sizes (the program's `PT_TLS` segment; a worker's usable stack, below its static
@@ -1329,7 +1340,7 @@ word is where its `__errno_location` says, the library's calls meeting their con
 def DrainEnds (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) (out : Int64)
     (I : MachineState → Prop) (Post : DataMem → Prop) (H : List (BitVec 64 × Nat)) (A : List Int64) : Prop :=
   ThreadsAt lib Call Spawn L S0 → LibModel rt Call lib L.errnoOff → OwnApart Call (ThreadsOwn L) →
-  SpawnOk Call Spawn rt L →
+  SpawnOk Call Spawn rt L → NoNonCanonical S0.mem →
   (∀ r : Run (arch lib Call Spawn), r.s 0 = S0 → Atomic lib Call Spawn r ∧ LibOff lib Call Spawn r) ∧
     Ends (arch lib Call Spawn) (EndStop lib) (PanicStop lib) S0 (fun l ↦ l.pc = out)
       (fun S ↦ ∃ t, S.thr 0 = some t ∧ I (view t.st (S.view (arch lib Call Spawn) 0)) ∧

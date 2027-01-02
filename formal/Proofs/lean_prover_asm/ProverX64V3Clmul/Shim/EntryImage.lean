@@ -101,9 +101,9 @@ variable [Host] {S Sw stackSize unit : Nat} {x : Input} {R own : BitVec 64 → P
 theorem entryPre_congr (h : EntryPre S Sw stackSize unit x R own buf cap m retAddr) :
     ∃ σ : RtState, σ.own = own ∧ ∀ d' : DataMem,
       (∀ p, EntryReads S stackSize unit R buf cap σ m p → d'.get? p = m.dmem.get? p) → HoleUnmapped d' →
-        EntryPre S Sw stackSize unit x R own buf cap { m with dmem := d' } retAddr := by
+        NoNonCanonical d' → EntryPre S Sw stackSize unit x R own buf cap { m with dmem := d' } retAddr := by
   obtain ⟨hin, hout, hstk, hmod, hdf, hret, ⟨rt, σ, tb, cell, off, hC, hpre, hown⟩, ha1, ha2, ha3, -⟩ := h
-  refine ⟨σ, hown.symm, fun d' hd hu => ?_⟩
+  refine ⟨σ, hown.symm, fun d' hd hu hnc => ?_⟩
   obtain ⟨hs, hinv, ⟨hl1, hl2, hl3⟩, hso, ⟨hg1, hg2, hg3⟩, hgo⟩ := hpre
   have dIn : ∀ p, R p → d'.get? p = m.dmem.get? p := fun p hp => hd p (.inl hp)
   have dOut : ∀ p, InRange (reg m .rsi) 32 p → d'.get? p = m.dmem.get? p := fun p hp => hd p (.inr (.inl hp))
@@ -135,36 +135,54 @@ theorem entryPre_congr (h : EntryPre S Sw stackSize unit x R own buf cap m retAd
     dGot l hl _ (ProverAsm.Runtime.inRange_add hi), (hg1 l hl).2⟩, hg2, hg3⟩
   exact ⟨InputAt.congr hin dIn, outputAt_congr hout dOut dBuf, stk _ dStk hstk, hmod, hdf, hret',
     ⟨rt, σ, tb, cell, off, hC, ⟨stk _ dRt hs, rt.inv_frame _ _ _ hinv dOwn, hlive, hso, hgot, hgo⟩, hown⟩,
-    ha1, ha2, ha3, hu⟩
+    ha1, ha2, ha3, hu, hnc⟩
 
 /-- `EntryPre` leaves the hole unmapped. -/
 theorem entryPre_hole (h : EntryPre S Sw stackSize unit x R own buf cap m retAddr) : HoleUnmapped m.dmem := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, hu⟩ := h
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, hu, -⟩ := h
   exact hu
+
+/-- `EntryPre` maps no non-canonical byte. -/
+theorem entryPre_canon (h : EntryPre S Sw stackSize unit x R own buf cap m retAddr) : NoNonCanonical m.dmem := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hc⟩ := h
+  exact hc
 
 /-- **`EntryPre` without one byte** that it does not constrain. -/
 theorem entryPre_erase (h : EntryPre S Sw stackSize unit x R own buf cap m retAddr) :
     ∃ σ : RtState, σ.own = own ∧ ∀ q, ¬ EntryReads S stackSize unit R buf cap σ m q →
       EntryPre S Sw stackSize unit x R own buf cap { m with dmem := m.dmem.erase q } retAddr := by
   have hu := entryPre_hole h
+  have hn := entryPre_canon h
   obtain ⟨σ, ho, hc⟩ := entryPre_congr h
-  refine ⟨σ, ho, fun q hq => hc _ (fun p hp => get?_erase_ne fun e => hq (e ▸ hp)) fun p hp => ?_⟩
-  by_cases e : p = q
-  · rw [e, get?_erase_self]
-    rfl
-  · rw [get?_erase_ne e]
-    exact hu p hp
+  refine ⟨σ, ho, fun q hq => hc _ (fun p hp => get?_erase_ne fun e => hq (e ▸ hp)) (fun p hp => ?_)
+    fun p h1 h2 => ?_⟩
+  · by_cases e : p = q
+    · rw [e, get?_erase_self]
+      rfl
+    · rw [get?_erase_ne e]
+      exact hu p hp
+  · by_cases e : p = q
+    · rw [e, get?_erase_self]
+      rfl
+    · rw [get?_erase_ne e]
+      exact hn p h1 h2
 
-/-- **`EntryPre` with one byte changed** that it does not constrain, outside the hole. -/
+/-- **`EntryPre` with one byte changed** that it does not constrain, outside the hole and below `2 ^ 56`. -/
 theorem entryPre_insert (h : EntryPre S Sw stackSize unit x R own buf cap m retAddr) :
     ∃ σ : RtState, σ.own = own ∧ ∀ q b, ¬ EntryReads S stackSize unit R buf cap σ m q → ¬ InHole q →
+      q.toNat < 2 ^ 56 →
       EntryPre S Sw stackSize unit x R own buf cap { m with dmem := m.dmem.insert q b } retAddr := by
   have hu := entryPre_hole h
+  have hn := entryPre_canon h
   obtain ⟨σ, ho, hc⟩ := entryPre_congr h
-  refine ⟨σ, ho, fun q _ hq hh => hc _ (fun p hp => get?_insert_ne fun e => hq (e ▸ hp)) fun p hp => ?_⟩
-  have e : p ≠ q := fun e => hh (e ▸ hp)
-  rw [get?_insert_ne e]
-  exact hu p hp
+  refine ⟨σ, ho, fun q _ hq hh hlo => hc _ (fun p hp => get?_insert_ne fun e => hq (e ▸ hp)) (fun p hp => ?_)
+    fun p h1 h2 => ?_⟩
+  · have e : p ≠ q := fun e => hh (e ▸ hp)
+    rw [get?_insert_ne e]
+    exact hu p hp
+  · have e : p ≠ q := fun e => by subst e; omega
+    rw [get?_insert_ne e]
+    exact hn p h1 h2
 
 end
 
@@ -221,11 +239,11 @@ theorem table_open (hp : placed) (h : EntryPre S Sw stackSize unit x R own buf c
 theorem index_open (hp : placed) (h : EntryPre S Sw stackSize unit x R own buf cap m retAddr) :
     ∃ σ : RtState, σ.own = own ∧
       (¬ EntryReads S stackSize unit R buf cap σ m (addrOf scratchTlsIndexLabel + 8#64) →
-        ¬ InHole (addrOf scratchTlsIndexLabel + 8#64) →
+        ¬ InHole (addrOf scratchTlsIndexLabel + 8#64) → (addrOf scratchTlsIndexLabel + 8#64).toNat < 2 ^ 56 →
           ∃ m' : MachineData, placed ∧ EntryPre S Sw stackSize unit x R own buf cap m' retAddr ∧
             ∀ T, ¬ ImageAt T m'.dmem) := by
   obtain ⟨σ, ho, hc⟩ := entryPre_insert h
-  exact ⟨σ, ho, fun hq hh => ⟨_, hp, hc _ 1 hq hh, fun _ => not_imageAt_index⟩⟩
+  exact ⟨σ, ho, fun hq hh hlo => ⟨_, hp, hc _ 1 hq hh hlo, fun _ => not_imageAt_index⟩⟩
 
 /-- **If the end statements' premises gave the linked file's part**, each byte of `ZERO_STATE` would be in the input,
 the output, the stack, the runtime's memory, a live heap block or a GOT slot of the runtime, in each start. -/

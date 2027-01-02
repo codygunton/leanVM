@@ -147,7 +147,8 @@ theorem PoolSetUp.pre (h : PoolSetUp rt S σ σ' T tb p wp off m m') (hc : ColdP
   obtain ⟨hb, hbw⟩ := hlive.2.2.1 i hi ho
   have hbp : ((threadOf m'.dmem wp i, threadBytes) : BitVec 64 × Nat) ≠ (p, poolBytes) := fun e ↦
     absurd (show threadBytes = poolBytes from congrArg Prod.snd e) (by decide)
-  have hlt : (threadOf m'.dmem wp i).toNat + threadBytes < 2 ^ 64 := (hla.2.2 _ hb).2.2.2.2.2
+  have hlt : (threadOf m'.dmem wp i).toNat + threadBytes < 2 ^ 64 :=
+    Nat.lt_of_le_of_lt (hla.2.2 _ hb).2.2.2.2.2 (by norm_num)
   refine ⟨?_, fun j hj ↦ ?_⟩
   · unfold NoWrap
     rw [show parkerOf m'.dmem wp i = threadOf m'.dmem wp i + BitVec.ofNat 64 threadParker from rfl, BitVec.toNat_add,

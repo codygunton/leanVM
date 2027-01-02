@@ -488,7 +488,7 @@ theorem d1_coreB (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) (hpT : Placed P
   have hbb : base.toNat + 8 * n < 2 ^ 64 := by
     rcases h.buf with h0 | hf
     · rw [h0]; exact base.isLt
-    · exact (h.rt.2.1.2.2 _ hf.1).2.2.2.2.2
+    · exact Nat.lt_of_le_of_lt (h.rt.2.1.2.2 _ hf.1).2.2.2.2.2 (by norm_num)
   have hwn : ∀ {x : BitVec 64} {c : Nat}, x = rspOf m0 + BitVec.ofNat 64 c → c + 8 ≤ 2888 → x.toNat + 8 ≤ 2 ^ 64 := fun hx hc ↦ by
     rw [hx, toNat_add_ofNat _ _ (by omega)]
     omega

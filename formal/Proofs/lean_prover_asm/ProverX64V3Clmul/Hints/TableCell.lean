@@ -136,7 +136,7 @@ theorem tableCell_built {σ : RtState} {d : DataMem} {h : GPowHdr} (ht : DlogTab
   refine ⟨h0, congrArg (GPowHdr.blocks · babyTable) e, ?_⟩
   show GPowAt d _ (hdrOf d _) _ ∧ _
   rw [e]
-  exact ⟨h1, h2, ⟨h4, h5⟩, fun b hb ↦ have h := (hl.2.2 b (h3 b hb).1).2.2; ⟨h.1, h.2.2.1, h.2.1, h.2.2.2⟩⟩
+  exact ⟨h1, h2, ⟨h4, h5⟩, fun b hb ↦ have h := (hl.2.2 b (h3 b hb).1).2.2; ⟨h.1, h.2.2.1, h.2.1, Nat.lt_of_le_of_lt h.2.2.2 (by norm_num)⟩⟩
 
 /-- **A published value is a built `TABLE`**, where its blocks are live and `TABLE` is the prover's. -/
 theorem tableCell_table {σ : RtState} {d : DataMem} {hs : List Region} (hb : tableCell.Built hs d) (hl : LiveApart σ d) (hlive : ∀ b ∈ hs, b ∈ σ.live)

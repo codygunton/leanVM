@@ -62,6 +62,7 @@ structure EntryClauses [Host] (I : Image) (rt : Runtime) (σ : RtState) (tb cell
     ¬ InRange (rspOf m - BitVec.ofNat 64 n) (n + 8) p ∧ ¬ own p
   buffer : ∀ p, InRange buf (unit * cap) p → ¬ InRange (rspOf m - BitVec.ofNat 64 n) (n + 8) p ∧ ¬ own p
   hole : HoleUnmapped m.dmem
+  canon : NoNonCanonical m.dmem
 
 /-- **What `EntryImagePre` asks beside these clauses**: `RuntimeContracts` at the same witnesses. -/
 theorem EntryClauses.entryImagePre [Host] {I : Image} {rt : Runtime} {σ : RtState} {tb cell : BitVec 64}
@@ -69,7 +70,7 @@ theorem EntryClauses.entryImagePre [Host] {I : Image} {rt : Runtime} {σ : RtSta
     {ret : Int64} (h : EntryClauses I rt σ tb cell off S n unit x R own buf cap m ret)
     (hc : RuntimeContracts rt S Sw tb cell off) : EntryImagePre I S Sw n unit x R own buf cap m ret :=
   ⟨h.input, h.output, h.stack, h.align, h.df, h.ret, ⟨rt, σ, tb, cell, off, ⟨hc, h.pre, h.ownEq⟩, h.image⟩, h.areas,
-    h.outp, h.buffer, h.hole⟩
+    h.outp, h.buffer, h.hole, h.canon⟩
 
 /-! ## The facts on the host -/
 
@@ -594,6 +595,10 @@ theorem entry_clauses (hF : HostFacts G C) (hf : RuntimeFits (wrt 64) 64) (hc : 
   buffer _ hp := absurd hp no_buf
   hole p hp := by
     have hp : 2 ^ 62 ≤ p.toNat := hp.1
+    show ((dP G C).get? p).isNone = true
+    rw [dP_get, ite_eq_right (by omega)]
+    rfl
+  canon p hp _ := by
     show ((dP G C).get? p).isNone = true
     rw [dP_get, ite_eq_right (by omega)]
     rfl

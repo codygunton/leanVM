@@ -169,7 +169,7 @@ theorem XHead.cl (h : AppendCallPre rt S Sw Sd C m) (r : XHead rt S C m dS σT h
         (md.dmem.get? (centry hc.ptr c + 16#64 + BitVec.ofNat 64 i)).isSome := fun c hc' i hi ↦ by
     have hb := hbuf (by omega)
     have hlm : Mapped md.dmem hc.ptr (24 * hc.cap.toNat) ∧ NoWrap hc.ptr (24 * hc.cap.toNat) ∧ hc.ptr ≠ 0 ∧
-        24 * hc.cap.toNat < 2 ^ 56 ∧ 0 < 24 * hc.cap.toNat ∧ hc.ptr.toNat + 24 * hc.cap.toNat < 2 ^ 64 := hla.2.2 _ hb
+        24 * hc.cap.toNat < 2 ^ 56 ∧ 0 < 24 * hc.cap.toNat ∧ hc.ptr.toNat + 24 * hc.cap.toNat ≤ 2 ^ 56 := hla.2.2 _ hb
     have e : centry hc.ptr c + 16#64 + BitVec.ofNat 64 i = hc.ptr + BitVec.ofNat 64 (24 * c + 16 + i) := by
       unfold centry
       rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, add_ofNat_add_ofNat, add_ofNat_add_ofNat,
@@ -180,7 +180,7 @@ theorem XHead.cl (h : AppendCallPre rt S Sw Sd C m) (r : XHead rt S C m dS σT h
   have hentNw : hc.ptr.toNat + 24 * chunksOf (C.start .xor + (C.Q .xor).rowsBefore (C.Q .xor).P 0) < 2 ^ 64 := by
     by_cases h0 : chunksOf (C.start .xor + (C.Q .xor).rowsBefore (C.Q .xor).P 0) = 0
     · rw [h0]; have := hc.ptr.isLt; omega
-    · have : hc.ptr.toNat + 24 * hc.cap.toNat < 2 ^ 64 := (hla.2.2 _ (hbuf (by omega))).2.2.2.2.2
+    · have : hc.ptr.toNat + 24 * hc.cap.toNat ≤ 2 ^ 56 := (hla.2.2 _ (hbuf (by omega))).2.2.2.2.2
       omega
   have hitOff : ∀ {q}, InRange C.it 1 q → ¬ InLive σ' q := fun hq ↦ (r.itOff h hq).1
   have hit0 : InRange C.it 1 C.it := by simp [InRange]

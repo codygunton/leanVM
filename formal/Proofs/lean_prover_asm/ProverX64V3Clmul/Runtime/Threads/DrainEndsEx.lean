@@ -106,6 +106,8 @@ def WLib.empty (Th : BitVec 64 → Prop) : Start.WLib Th where
   ohole _ h := h.elim
   disj _ _ _ _ h := h.elim
   bo _ _ h := h.elim
+  bcan _ _ h := h.elim
+  ocan _ h := h.elim
 
 /-- **The example's layout**: two threads, each with its block of the program's thread-local storage of 160 bytes
 (the recorded file's `PT_TLS` size) ending at its block pointer `0x70000800 + 0x1000 i`, its `errno` word 264 and its

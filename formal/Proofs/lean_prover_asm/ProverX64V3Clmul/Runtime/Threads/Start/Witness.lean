@@ -35,7 +35,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64 Pr
 
 /-- **The witness's state of the library**, the threads' own bytes being `Th`: live blocks `B`, one size for each
 address, apart from each other, live keys `K`, and owned bytes `O`, none in a live block; no live block and no owned
-byte is in the hole or in `Th`. -/
+byte is in the hole, in `Th` or in `[2 ^ 56, 2 ^ 64 - 2 ^ 56)` (`NoNonCanonical`). -/
 structure WLib (Th : BitVec 64 → Prop) where
   B : BitVec 64 → Nat → Prop
   K : Nat → Prop
@@ -45,6 +45,9 @@ structure WLib (Th : BitVec 64 → Prop) where
   ohole : ∀ q, O q → ¬ InHole q ∧ ¬ Th q
   disj : ∀ a n b m, B a n → B b m → a ≠ b → ∀ i < n, ∀ j < m, a + BitVec.ofNat 64 i ≠ b + BitVec.ofNat 64 j
   bo : ∀ p n, B p n → ∀ i < n, ¬ O (p + BitVec.ofNat 64 i)
+  bcan : ∀ p n, B p n → ∀ i < n, (p + BitVec.ofNat 64 i).toNat < 2 ^ 56 ∨
+    2 ^ 64 - 2 ^ 56 ≤ (p + BitVec.ofNat 64 i).toNat
+  ocan : ∀ q, O q → q.toNat < 2 ^ 56 ∨ 2 ^ 64 - 2 ^ 56 ≤ q.toNat
 
 variable {Th : BitVec 64 → Prop}
 
@@ -58,6 +61,8 @@ def WLib.free (g : WLib Th) (p : BitVec 64) : WLib Th where
   ohole q h := h.elim (g.ohole q) fun ⟨n, hB, i, hi, e⟩ ↦ e ▸ g.bhole p n hB i hi
   disj a n b m ha hb hab := g.disj a n b m ha.1 hb.1 hab
   bo a n h i hi ho := ho.elim (g.bo a n h.1 i hi) fun ⟨n', hB, j, hj, e⟩ ↦ g.disj a n p n' h.1 hB h.2 i hi j hj e
+  bcan a n h := g.bcan a n h.1
+  ocan q h := h.elim (g.ocan q) fun ⟨n, hB, i, hi, e⟩ ↦ e ▸ g.bcan p n hB i hi
 
 /-- The address at which the witness's `malloc` hands out a block: a multiple of 16. -/
 def mallocAt : BitVec 64 := 0x10000#64
@@ -67,10 +72,10 @@ theorem mallocAt_aligned (n : Nat) : MallocAligned n mallocAt := fun k hk _ ↦ 
 
 /-- **The witness's `malloc` of `n` bytes can succeed** on the library's state `g` and the memory `d`: `n > 0`, no block
 at `mallocAt` is live, and the `n` bytes there do not wrap, are data memory and are the library's, fewer than `2 ^ 56`
-of them (`Handed`'s bound). -/
+of them and ending at or below `2 ^ 56` (`Handed`'s bounds). -/
 def MallocOk (g : WLib Th) (d : DataMem) (n : Nat) : Prop :=
   0 < n ∧ (∀ n', ¬ g.B mallocAt n') ∧ NoWrap mallocAt n ∧ Mapped d mallocAt n ∧
-    (∀ i < n, g.O (mallocAt + BitVec.ofNat 64 i)) ∧ n < 2 ^ 56
+    (∀ i < n, g.O (mallocAt + BitVec.ofNat 64 i)) ∧ n < 2 ^ 56 ∧ mallocAt.toNat + n ≤ 2 ^ 56
 
 /-- `malloc(n)` on it, from the memory `d`: when it can succeed (`MallocOk`), the `n` bytes at `mallocAt` are a live
 block and the library's no more; else nothing changes but as the propositions say. -/
@@ -103,6 +108,11 @@ def WLib.alloc (g : WLib Th) (d : DataMem) (n : Nat) : WLib Th where
     rcases h with h | ⟨hc, rfl, rfl⟩
     · exact g.bo a m h i hi ho.1
     · exact ho.2 ⟨hc, i, hi, rfl⟩
+  bcan a m h i hi := by
+    rcases h with h | ⟨hc, rfl, rfl⟩
+    · exact g.bcan a m h i hi
+    · exact g.ocan _ (hc.2.2.2.2.1 i hi)
+  ocan q h := g.ocan q h.1
 
 /-- The library that the contracts read `ok` and `own` of: its bytes `O`, always in order. Its calls are not used. -/
 def C0 : LibCalls (WLib Th) where
@@ -127,6 +137,22 @@ abbrev mergeL (F : BitVec 64 → Prop) (g g' : WLib Th) (d' : DataMem) (q : BitV
 /-- A return from `st` to `st'` keeps every byte of data memory that the library does not own after it (`MapsKept`). -/
 abbrev Maps (g' : WLib Th) (st st' : MachineState) : Prop :=
   ∀ q, ¬ g'.O q → (st.data.dmem.get? q).isSome → (st'.data.dmem.get? q).isSome
+
+/-- **A return that changes only `W` and the library's bytes maps no non-canonical byte** when `W` is data memory
+(`MapsKept`): the library owns none of them. -/
+theorem maps_nc {g g' : WLib Th} {W : BitVec 64 → Prop} {d d' : DataMem}
+    (hso : SameOutside d d' fun q ↦ W q ∨ g.O q ∨ g'.O q) (hnc : NoNonCanonical d)
+    (hw : ∀ q, W q → (d.get? q).isSome) : NoNonCanonical d' := fun q h1 h2 ↦ by
+  by_cases hq : W q ∨ g.O q ∨ g'.O q
+  · rcases hq with hq | hq | hq
+    · have a := hnc q h1 h2
+      have b := hw q hq
+      rw [Option.isNone_iff_eq_none] at a
+      rw [a] at b
+      exact absurd b (by decide)
+    · have := g.ocan q hq; omega
+    · have := g'.ocan q hq; omega
+  · rw [hso q hq]; exact hnc q h1 h2
 
 /-! ## A call's frame, its agreement and its return -/
 
@@ -780,6 +806,7 @@ theorem fatal_fresh {rt : Runtime} {W : MachineData → BitVec 64 → Prop} {lib
     (hbn : rt.budget + 8 ≤ 2 ^ 64) (hm : Mapped st.data.dmem (rspOf st.data - 8#64) 8) {blk : BitVec 64} {n : Nat}
     (hfree : ∀ j < n, st.data.dmem.get? (blk + BitVec.ofNat 64 j) = none)
     (hnh : ∀ j < n, ¬ InHole (blk + BitVec.ofNat 64 j) ∧ ¬ Th (blk + BitVec.ofNat 64 j))
+    (hcan : ∀ j < n, (blk + BitVec.ofNat 64 j).toNat < 2 ^ 56 ∨ 2 ^ 64 - 2 ^ 56 ≤ (blk + BitVec.ofNat 64 j).toNat)
     (hnb : ∀ p m, g.B p m → ∀ i < m, ∀ j < n, p + BitVec.ofNat 64 i ≠ blk + BitVec.ofNat 64 j)
     (h : FatalEnd rt C0 lib WLib.B WLib.K W g st P) :
     ∃ (g' : WLib Th) (st' : MachineState), FatalStop lib st' ∧ P g' st' ∧
@@ -787,6 +814,7 @@ theorem fatal_fresh {rt : Runtime} {W : MachineData → BitVec 64 → Prop} {lib
   let g' : WLib Th := { g with
     O := fun q ↦ g.O q ∨ ∃ j < n, q = blk + BitVec.ofNat 64 j
     ohole := fun q hq ↦ hq.elim (g.ohole q) fun ⟨j, hj, e⟩ ↦ e ▸ hnh j hj
+    ocan := fun q hq ↦ hq.elim (g.ocan q) fun ⟨j, hj, e⟩ ↦ e ▸ hcan j hj
     bo := fun p m hB i hi ho ↦ ho.elim (g.bo p m hB i hi) fun ⟨j, hj, e⟩ ↦ hnb p m hB i hi j hj e }
   let d1 := putBytes st.data.dmem (rspOf st.data - 8#64) a.toBitVec.toNat 8
   let d := mapBlock d1 blk n
@@ -900,11 +928,12 @@ theorem alloc_ret (hS : StartApart A) {rt : Runtime} {off tb : BitVec 64} {g : W
     · have hr : retA A (tb + off) g st = retWith st.data mallocAt st.data.dmem := by
         simp only [retA, hpc, hok, ite_true]
       rw [hr]
-      have ⟨_, hnl, hnw, hmap, hown, hsz⟩ := hok
+      have ⟨_, hnl, hnw, hmap, hown, hsz, hend⟩ := hok
       refine libCallAt_retW h ⟨hkp, fun _ ↦ ?_⟩
       rw [retWith_rax]
       exact ⟨⟨.inr ⟨hok, rfl, rfl⟩, fun n' h ↦ (hnl n' h).elim,
-        fun i hi ↦ ⟨.inl (hown i hi), fun ho ↦ ho.2 ⟨hok, i, hi, rfl⟩⟩, hmap, hnw, hsz, by decide⟩, mallocAt_aligned _⟩
+        fun i hi ↦ ⟨.inl (hown i hi), fun ho ↦ ho.2 ⟨hok, i, hi, rfl⟩⟩, hmap, hnw, hsz, hend, by decide⟩,
+        mallocAt_aligned _⟩
     · have hr : retA A (tb + off) g st = retWith st.data 0#64 (setErrno (tb + off) st.data.dmem) := by
         simp only [retA, hpc, hok, ite_true, ite_false]
       rw [hr]
@@ -1583,7 +1612,9 @@ theorem libCalls_all_exist (hA : LibApart) (hS : StartApart glibcAlloc) (hO : Ot
     ⟨fun g p n n' ↦ g.uniq p n n', fun g _ ↦ ⟨fun p n hB i hi ↦ g.bo p n hB i hi,
       fun q hq ho ↦ (g.ohole q ho).2 (.inr hq), fun p n hB i hi hq ↦ (g.bhole p n hB i hi).2 (.inr hq)⟩,
       fun tb g st hs ↦ ?_⟩, fun _ _ _ _ _ _ ↦ rfl,
-    fun g q hq ho ↦ (g.ohole q ho).2 (.inl hq), fun tb g st P h ↦ s_maps glibcAlloc rt lib off tb g st P h,
+    fun g q hq ho ↦ (g.ohole q ho).2 (.inl hq), fun tb g st P h ↦ s_mono glibcAlloc rt lib off tb g st
+      (fun _ _ hs ↦ ⟨hs.1.1, hs.1.2, fun hnc hw ↦ maps_nc hs.2 hnc hw⟩)
+      (s_frame glibcAlloc rt lib off tb g st _ (s_maps glibcAlloc rt lib off tb g st P h)),
     ⟨fun row hrow tb g st hat ↦ ?_, fun tb g st P hpc h ↦ ?_⟩, fun _ ↦ trivial, fun _ _ ↦ Iff.rfl⟩
   · funext q; simp only [sRd, WakeAt, WaitAt, OtherIn, hm, not_true_eq_false, and_false, false_and, or_self,
       ite_false, wRd, ite_true]

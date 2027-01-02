@@ -328,7 +328,7 @@ theorem opIn_of (h : LiveApart σ d.dmem) (hl : σ.live.Perm (bl ++ rest)) {ps :
   have hn : ∀ {b : Blk} {o n : Nat}, b ∈ σ.live → o + n ≤ b.2 → 0 < n → (off b.1 o).toNat = b.1.toNat + o ∧
       b.1.toNat + b.2 < 2 ^ 64 := fun {b o n} hb h0 h1 ↦ by
     have := (h.2.2 b hb).2.2.2.2.2
-    exact ⟨NativeRustcX64.Sym.toNat_add_ofNat _ _ (by omega), this⟩
+    exact ⟨NativeRustcX64.Sym.toNat_add_ofNat _ _ (by omega), by omega⟩
   refine ⟨fun r hr ↦ ?_, List.pairwise_map.mpr ((List.Pairwise.and_mem.mp h2).imp ?_)⟩
   · obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hr
     obtain ⟨b, hb, h3, h4⟩ := h1 q hq

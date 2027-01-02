@@ -595,7 +595,7 @@ theorem next_call (hc : RuntimeContracts rt S Sw tb cell off) (hl : LeftReady I 
       (LeanVM.Protocol.KeccakHash.wordBytes (UInt64.ofBitVec retAddr.toBitVec)))
     (hR : ∀ p, R p → ¬ InRange (reg m .rsi) 32 p ∧ ¬ InRange buf (unit * cap) p ∧ ¬ scratchRet m n p)
     (hO : ∀ p, InRange (reg m .rsi) 32 p → ¬ InRange buf (unit * cap) p ∧ ¬ scratchRet m n p)
-    (hB : ∀ p, InRange buf (unit * cap) p → ¬ scratchRet m n p) :
+    (hB : ∀ p, InRange buf (unit * cap) p → ¬ scratchRet m n p) (hnc : NoNonCanonical m.dmem) :
     EntryPre S Sw n unit x R σ.own buf cap m retAddr ∧ CallImage I σ tb off n unit R buf cap m ∧
       ReadyState σ tb cell off M m.dmem := by
   have hown : ∀ p, CallByte n unit R buf cap m p → ¬ σ.own p := fun p hp ho => hobj p hp (.inl ho)
@@ -632,7 +632,7 @@ theorem next_call (hc : RuntimeContracts rt S Sw tb cell off) (hl : LeftReady I 
     fun p hp => ⟨(hR p hp).1, (hR p hp).2.1, (hR p hp).2.2, hown p (.inl hp)⟩,
     fun p hp => ⟨(hO p hp).1, (hO p hp).2, hown p (.inr (.inl hp))⟩,
     fun p hp => ⟨hB p hp, hown p (.inr (.inr (.inl hp)))⟩,
-    fun p hp => by rw [hag p (.inr (.inr (.inr (.inr (.inl hp)))))]; exact hl.hole p hp⟩
+    fun p hp => by rw [hag p (.inr (.inr (.inr (.inr (.inl hp)))))]; exact hl.hole p hp, hnc⟩
 
 /-- **An object that the caller held at the first call is legal at the next one**: a byte that was mapped at the first
 entry `m0`, and that neither the runtime, the statics, the image nor the live blocks held there, is not held at the

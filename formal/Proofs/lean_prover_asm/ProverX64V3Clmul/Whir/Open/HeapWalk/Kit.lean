@@ -236,7 +236,8 @@ theorem Hp.noWrap (h : Hp x new d) {c : BitVec 64 × Nat} (hc : c ∈ new) : NoW
 theorem Hp.size (h : Hp x new d) {c : BitVec 64 × Nat} (hc : c ∈ new) : 0 < c.2 ∧ c.2 < 2 ^ 63 ∧ c.1 ≠ 0 ∧ c.1.toNat + c.2 < 2 ^ 64 := by
   obtain ⟨⟨σ, h⟩, -⟩ := h
   have := h.rtAt.2.1.2.2 c (h.mem_live hc)
-  exact ⟨this.2.2.2.2.1, Nat.lt_trans this.2.2.2.1 (by decide), this.2.2.1, this.2.2.2.2.2⟩
+  exact ⟨this.2.2.2.2.1, Nat.lt_trans this.2.2.2.1 (by decide), this.2.2.1,
+    Nat.lt_of_le_of_lt this.2.2.2.2.2 (by norm_num)⟩
 
 /-- Parts of two blocks are apart. -/
 theorem Hp.apart (h : Hp x new d) {c c' : BitVec 64 × Nat} (hc : c ∈ new) (hc' : c' ∈ new) (hne : c ≠ c') {b b' : BitVec 64} {n n' : Nat} (hp : Part c b n)

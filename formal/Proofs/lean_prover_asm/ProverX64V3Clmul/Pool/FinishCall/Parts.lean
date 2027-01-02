@@ -73,14 +73,15 @@ section
 variable [Host]
 
 /-- **A block the allocator hands out ends below `2^64`** (`Allocated`): it is live after the call, and
-`RtPost`'s `LiveMapped` gives every live block `b.1.toNat + b.2 < 2^64`. `RowSet::append`
+`RtPost`'s `LiveMapped` gives every live block `b.1.toNat + b.2 ≤ 2^56`. `RowSet::append`
 reads the parts' end pointer 8 bytes past their array (`PartsFit.ent`), which needs the strict bound. -/
 theorem allocated_end {rt : Runtime} {S : Nat} {σ σ' : RtState} {m m' : MachineData} {p : BitVec 64}
     {n : Nat} {align : BitVec 64 → Prop} (h : Allocated rt S σ σ' m m' p n align Host.refuses) (hp : p ≠ 0) :
     p.toNat + n < 2 ^ 64 := by
   obtain ⟨hpost, ⟨h0, -⟩ | ⟨-, -, -, hl⟩, -⟩ := h
   · exact absurd h0 hp
-  · exact (hpost.2.2.1.2.2 (p, n) (by rw [hl]; exact List.mem_cons_self)).2.2.2.2.2
+  · exact Nat.lt_of_le_of_lt (hpost.2.2.1.2.2 (p, n) (by rw [hl]; exact List.mem_cons_self)).2.2.2.2.2
+      (by norm_num)
 
 end
 
