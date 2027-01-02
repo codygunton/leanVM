@@ -91,6 +91,12 @@ section
 variable [Host] {k : Nat} {c : OCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {s st : MachineState} {sl wt : BitVec 64 × Nat} {a b : Array E} {n : Nat}
 
 omit [Host] in
+/-- A pointer into the frame. -/
+theorem ev_vptr [Kraken.Labels] {m : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {vs : Nat → BitVec 64} {ret : BitVec 64} (o : Nat) : (Sym.ptr 0 (.ofNat o)).eval (VEnv m c.dc rs ro vs ret) = c.l + BitVec.ofNat 64 o := by
+  show c.l + BitVec.ofInt 64 (o : Int) = _
+  rw [BitVec.ofInt_natCast]
+
+omit [Host] in
 /-- The three words of an element. -/
 theorem e3o_ok [Kraken.Labels] {d m : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {vs : Nat → BitVec 64} {p : BitVec 64} {y : E} {r o n : Nat} (hr : (VEnv m c.dc rs ro vs).base r + BitVec.ofNat 64 o = p) (h : EAt d.dmem p y)
     (h0 : vs n = (lE y).c0) (h1 : vs (n + 1) = (lE y).c1) (h2 : vs (n + 2) = (lE y).c2) :
@@ -208,7 +214,7 @@ theorem slot_pairs (hp : Placed openCode k) (he : OEntry c) (Hs : ORun c lines b
     have sam : ∀ r ∈ slR, NativeRustcX64.reg st1.data r = NativeRustcX64.reg st.data r := fun r hr ↦ W1.sam rfl (by simp only [toSlB, OpenFn.same]; exact List.mem_append_left _ (List.mem_map_of_mem (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr))))
     have Q1 : SlIn k c lines bl sp' pf' pv σc sl.1 wt.1 a b n s i 0 2782 st1 := ⟨H1, K1, W1.sam r13 (by simp [toSlB, OpenFn.same]), W1.sam r14 (by simp [toSlB, OpenFn.same]), (W1.reg (v := .lit 18446744073709550080) (by simp [toSlB]) rfl).trans rfl, f1,
       S, fun q hq ↦ (all sam q hq).trans (hS q hq), hv⟩
-    refine (slot_entries hp he Hs T (by omega) 63 0 rfl st1 Q1).bind fun st2 ⟨H2, K2, q13, q14, -, f2, S2, hS2, hv2⟩ ↦ ?_
+    refine (slot_entries hp he Hs T (by omega) 63 0 rfl st1 Q1).bind fun st2 ⟨H2, K2, q13, q14, _, f2, S2, hS2, hv2⟩ ↦ ?_
     have e : sl1.eval (VEnv st2.data c.dc [] [] (vals [BitVec.ofNat 64 n, BitVec.ofNat 64 i]) 0) = BitVec.ofNat 64 (i + 1) := by
       unfold sl1
       rw [ev_bin, ev_var, ev_lit, env_var]
@@ -217,10 +223,10 @@ theorem slot_pairs (hp : Placed openCode k) (he : OEntry c) (Hs : ORun c lines b
         Ke c [] slDr (fun _ ↦ False) (fun _ ↦ False) σc σc s st3 ∧ reg st3.data .r13 = wt.1 + BitVec.ofNat 64 (1552 + 3072 * (i + 1)) ∧ reg st3.data .r14 = sl.1 + BitVec.ofNat 64 (1552 + 3072 * (i + 1)) ∧
           reg st3.data .r15 = BitVec.ofNat 64 (i + 1) ∧ FWs c st3.data.dmem [(64, BitVec.ofNat 64 n)] ∧ SlAcc st3.data (slPart a b (i + 1) 0) ∧ t = !decide (i + 1 = n) := fun j t st3 W ↦ by
       have ad : ∀ {r : Reg64} {p : BitVec 64}, reg st2.data r = p + BitVec.ofNat 64 (1552 + 3072 * i) → (Sym.bin .add .W64 (.lit 3072) (.reg r)).eval (VEnv st2.data c.dc [] [] (vals [BitVec.ofNat 64 n, BitVec.ofNat 64 i]) 0) = p + BitVec.ofNat 64 (1552 + 3072 * (i + 1)) := fun {r p} h ↦ by
-        rw [ev_bin, ev_lit, ev_reg, env_reg, h, ProverX64V3Clmul.Trace.add_apply, BitVec.add_comm, Prove.add_add_ofNat]
-        congr 2
+        rw [ev_bin, ev_lit, ev_reg, env_reg, h, ProverX64V3Clmul.Trace.add_apply, BitVec.add_comm, Prove.add_add_ofNat, show 1552 + 3072 * i + 3072 = 1552 + 3072 * (i + 1) by omega]
+      have sam3 : ∀ r ∈ slR, NativeRustcX64.reg st3.data r = NativeRustcX64.reg st2.data r := fun r hr ↦ W.sam rfl (by simp only [toSlD, OpenFn.same]; exact List.mem_append_left _ (List.mem_map_of_mem hr))
       refine ⟨K2.tt (W.kc rfl (fun _ h ↦ absurd h List.not_mem_nil) (by simp) (fun _ h ↦ absurd h List.not_mem_nil) fun _ h ↦ absurd h (heap0 rfl)), W.reg (v := .bin .add .W64 (.lit 3072) (.reg .r13)) (by simp [toSlD]) (ad q13), W.reg (v := .bin .add .W64 (.lit 3072) (.reg .r14)) (by simp [toSlD]) (ad q14),
-        W.reg (v := sl1) (by simp [toSlD]) e, W.fwKeep (f2.pick [1] rfl), ⟨S2, fun q hq ↦ (all (fun r hr ↦ W.sam rfl (by simp only [toSlD, OpenFn.same]; exact List.mem_append_left _ (List.mem_map_of_mem hr))) q hq).trans (hS2 q hq), hv2.trans (slPart_row a b i).symm⟩, ?_⟩
+        W.reg (v := sl1) (by simp [toSlD]) e, W.fwKeep (f2.pick [1] rfl), ⟨S2, fun q hq ↦ (all sam3 q hq).trans (hS2 q hq), hv2.trans (slPart_row a b i).symm⟩, ?_⟩
       have := W.conds _ (List.mem_singleton_self _)
       dsimp only at this
       rw [← this, ev_not, ev_cmp, e, ev_var, env_var]
@@ -294,7 +300,7 @@ theorem slot_red (hp : Placed openCode k) (he : OEntry c) (H : AtL k c lines bl 
     split at h
     · next w _ =>
       rw [Bool.and_eq_true] at h
-      have e : w.v.eval _ = _ := (hasT_sound rfl h.2).trans ((den_rdT _ _).trans (red_acc S hq))
+      have e := (hasT_sound (env := VEnv st.data c.dc [(addrOf ".LCPI227_0", 16)] [1] (slNv (fun _ ↦ c.ps) (accW S))) (f := fun _ ↦ c.ps) (b := accW S) rfl h.2).trans ((den_rdT _ _).trans (red_acc S hq))
       rw [← e]
       exact ProverX64V3Clmul.Trace.wordAt_of_bytesAt (hm.bytesAt_write (r := 0) (b := c.l) (sz := 840) rfl (by interval_cases q <;> decide) (wroteAt_get h.1))
     · cases h
@@ -305,7 +311,7 @@ theorem slot_red (hp : Placed openCode k) (he : OEntry c) (H : AtL k c lines bl 
     · exact h0
     · exact h1
     · exact h2
-  exact ⟨mk (wd 0 (by decide)) (wd 1 (by decide)) (wd 2 (by decide)), mk (wd 3 (by decide)) (wd 4 (by decide)) (wd 5 (by decide)), W1.reg (v := .var 0) (by simp [toSlE]) rfl, W1.reg (v := .var 0) (by simp [toSlE]) rfl, W1.reg (v := .ptr 0 272) (by simp [toSlE]) (ev_ptr0 272)⟩
+  exact ⟨mk (wd 0 (by decide)) (wd 1 (by decide)) (wd 2 (by decide)), mk (wd 3 (by decide)) (wd 4 (by decide)) (wd 5 (by decide)), W1.reg (v := .var 0) (by simp [toSlE]) rfl, W1.reg (v := .var 0) (by simp [toSlE]) rfl, W1.reg (v := .ptr 0 272) (by simp [toSlE]) (ev_vptr 272)⟩
 
 end
 

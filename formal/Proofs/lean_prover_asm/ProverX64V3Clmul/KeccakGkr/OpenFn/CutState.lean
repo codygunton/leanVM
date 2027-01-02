@@ -219,6 +219,7 @@ structure SlicesCut [Kraken.Labels] (c : OCall) (lines : Nat → BitVec 64 × Na
   slPtr : FW c m 8 slP.toNat ∧ FW c m 112 4096
   inputs : EsAt m.dmem inP c.inputsT.toList
   slices : EsAt m.dmem slP ((c.slot0 x).slotSlices 64)
+  held : HeldAs c c.tabs m
   drive : drive (c.input.openSteps c.nv) c.sp c.pf = some (x, sp, pf)
 
 /-- The heap blocks of a round over the slot, with their capacities in elements: the inputs' weights, the steps' point, the slices, the weights, the slots' point. -/
