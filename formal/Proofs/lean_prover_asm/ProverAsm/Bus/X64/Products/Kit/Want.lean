@@ -78,6 +78,19 @@ end
 
 public section
 
+/-- The ranges that the wants write besides the frame lie in their regions. -/
+theorem walkOk_fits {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} {A : Cut2} {ws : List Want} (h : walkOk code jt cuts A ws = true) {g : Nat → BitVec 64} :
+    ∀ w ∈ ws, ∀ p ∈ w.wrR, ∀ b n, (A.regions g)[p.1]? = some (b, n) → p.2.2 ≤ n := fun w hw p hp b n hb ↦ by
+  unfold walkOk at h
+  have hf := List.all_eq_true.mp (Bool.and_eq_true _ _ ▸ h).2 w hw
+  simp only [Want.fits, Bool.and_eq_true, List.all_eq_true, Nat.ble_eq, decide_eq_true_eq] at hf
+  have h9 := (hf.2 p hp).2
+  rw [Cut.regions_get] at hb
+  unfold sizeAt at h9
+  cases hc : A.rs[p.1]? with
+  | none => rw [hc] at hb; cases hb
+  | some v => rw [hc] at hb h9; cases hb; exact h9
+
 variable [Host] {rt : Runtime} {S : Nat} {σ σ' : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {blocks : List (BitVec 64 × Nat)} {rw W : List (BitVec 64 × Nat)}
   {m0 : MachineData} {lines' : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {k : Nat} {A : Cut2} {g : Nat → BitVec 64} {s0 st : MachineState} {rs : List (BitVec 64 × Nat)}
 

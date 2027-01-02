@@ -24,7 +24,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime 
 open ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Bus.X64.Products.RowText
 open ProverAsm.Statement.TranscriptTier (VecHdr)
 open ProverAsm.Statement.RawVec (coreReserveSym ReservePostFor)
-open ProverX64V3Clmul.Runtime (AllocAbort ReserveStopFor)
+open ProverX64V3Clmul.Runtime (AllocAbort ReserveStopFew)
 
 set_option Elab.async false
 
@@ -131,9 +131,9 @@ theorem copy_step (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) (hcpy :
       omega
 
 /-- **`do_reserve_and_handle`** for the `Vec` with the header at the word `o` of the frame, with `len` elements of `z` bytes and room for `n` more asked. -/
-theorem vec_step (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) {z len o : Nat} (hz : 0 < z) (hres : ReserveStopFor AllocAbort coreReserveSym z 8 rt Sr) (hSr : Sr + 3184 ≤ S) {b : Frame.Buf} {l : List (BitVec 64 × Nat)}
+theorem vec_step (H : Home rt S σ T pool wp tb cell sc blocks rw W m0) {z len o : Nat} (hz : 0 < z) {few : Nat → Prop} (hres : ReserveStopFew AllocAbort few coreReserveSym z 8 rt Sr) (hSr : Sr + 3184 ≤ S) {b : Frame.Buf} {l : List (BitVec 64 × Nat)}
     (h : KeptAt rt S σ T pool wp tb cell sc (depth m0 + 8) blocks W m0 σ' lines (b.block z ++ l) st.data) (hcap : Frame.FW m0 st.data o b.cap) (hptr : Frame.FW m0 st.data (o + 8) b.ptr.toNat) (ho : o + 16 ≤ 3072)
-    (hle : len ≤ b.cap) (hfull : b.cap ≤ len + n) (hsmall : len + n < 2 ^ 52) (hpc : st.pc = Kraken.label! coreReserveSym) (hdi : reg st.data .rdi = gf m0 o) (hsi : (reg st.data .rsi).toNat = len)
+    (hle : len ≤ b.cap) (hfull : b.cap ≤ len + n) (hsmall : few (len + n)) (hpc : st.pc = Kraken.label! coreReserveSym) (hdi : reg st.data .rdi = gf m0 o) (hsi : (reg st.data .rsi).toNat = len)
     (hdx : (reg st.data .rdx).toNat = n) (hcx : (reg st.data .rcx).toNat = 8) (hr8 : (reg st.data .r8).toNat = z) (hs : Reaches s0 st) (stop : ∀ st', ProductsRefused k s0 st' → R st')
     (cont : ∀ st' σ'' (b' : Frame.Buf), KeptAt rt S σ T pool wp tb cell sc (depth m0) blocks W m0 σ'' lines (b'.block z ++ l) st'.data → After m0 rw s0 st coreReserveSym [(o, o + 16)] l st' → len + n ≤ b'.cap → z * b'.cap < 2 ^ 63 →
       b'.ptr.toNat % 8 = 0 → Frame.FW m0 st'.data o b'.cap → Frame.FW m0 st'.data (o + 8) b'.ptr.toNat → BytesAt st'.data.dmem b'.ptr (NativeRustcX64.bytesOf st.data.dmem b.ptr (z * len)) → Eventually (step1 Host.exe) R st') :
