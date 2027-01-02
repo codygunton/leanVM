@@ -56,7 +56,7 @@ structure BodyJob [Host] (C : SiteC) (rt : Runtime) (T : Nat) (cell : BitVec 64)
     (R W : Claim → BitVec 64 → Prop) (eff : Claim → DataMem → DataMem) (Inv : DataMem → Prop) (Wr : BitVec 64 → Prop) (s : MachineData) : Prop where
   data : job.data = rspOf m0 - BitVec.ofNat 64 F + BitVec.ofNat 64 C.env
   vtable : job.vtable = addrOf C.vt
-  tasks : job.tasks = (reg s C.tk).toNat
+  tasks : job.tasks = (C.tkVal s (rspOf m0 - BitVec.ofNat 64 F)).toNat
   small : job.tasks < 2 ^ 62
   bytes : ∀ q, J q → (FrLow m0 F q ∧ ¬ FrW C (rspOf m0 - BitVec.ofNat 64 F) q) ∨ InRegions own q
   reads : ∀ c q, R c q → J q ∨ CallGot q
