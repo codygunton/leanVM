@@ -226,53 +226,53 @@ theorem wordOf_congr {d d' : DataMem} {p : BitVec 64} {n : Nat}
 
 open ProverAsm.Threads.Site in
 omit [Host] in
-/-- **A copy, stripped, is a copy** (`memcpy`, `memmove` and `memset`: `CopyPost`): the real return, the destination,
-the stack and the bytes copied (`bs`) none of the stripped or the other library's, gives the return from the stripped
+/-- **A copy, stripped, is a copy** (`memcpy`, `memmove` and `memset`: `CopyPost`): the real return, the stripped
+memories agreeing with the real ones on the destination and the stack (`hag` before the call, `hag'` after it), the
+other library's bytes off them kept (`hO`) and the bytes copied the same (`hbs`), gives the return from the stripped
 memory to the stripped one after it. The witness of `UpToScratch` is `copy_end`'s merge, which is the stripped memory
 after the call. -/
 theorem copy_strip {own : BitVec 64 → Prop} {st' : MachineState} {bs : DataMem → List UInt8}
     (hst : StackOk m S) (hnw : NoWrap (reg m .rdi) (reg m .rdx).toNat)
     (hr : RetOf (fun m m' ↦ UpToScratch S (CopyPost bs) m m' ∧ m'.df = false) m st')
-    (hs : Strip own W O m.dmem a) (hs' : Strip own W O st'.data.dmem a') (hO : ∀ q, O q → a'.get? q = a.get? q)
-    (hfp : ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratchRet m S q → ¬ O q ∧ ¬ (own q ∨ W q))
+    (hs : Strip own W O m.dmem a) (hs' : Strip own W O st'.data.dmem a')
+    (hag : ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratchRet m S q → a.get? q = m.dmem.get? q)
+    (hag' : ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratch m S q → a'.get? q = st'.data.dmem.get? q)
+    (hO : ∀ q, O q → ¬ (InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratch m S q) → a'.get? q = a.get? q)
     (hbs : bs m.dmem = bs a) (hlen : (bs a).length = (reg m .rdx).toNat) :
     RetOf (fun m m' ↦ UpToScratch S (CopyPost bs) m m' ∧ m'.df = false) { m with dmem := a }
       ⟨{ st'.data with dmem := a' }, st'.pc⟩ := by
-  have hagW : ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratchRet m S q → a.get? q = m.dmem.get? q :=
-    fun q hq ↦ (hs q (hfp q hq).1).2 (hfp q hq).2
-  have hst0 : StackOk { m with dmem := a } S := stack_tr hst fun q hq ↦ (hagW q (.inr hq)).symm
-  obtain ⟨h1, h2⟩ := copy_end (m := { m with dmem := a }) (d := m.dmem) hst0 hnw hagW hbs hlen hr
+  have hst0 : StackOk { m with dmem := a } S := stack_tr hst fun q hq ↦ (hag q (.inr hq)).symm
+  obtain ⟨h1, h2⟩ := copy_end (m := { m with dmem := a }) (d := m.dmem) hst0 hnw hag hbs hlen hr
   -- `copy_end`'s merge is the stripped memory after the call.
   have hmem : (merged { m with dmem := a } S st').data.dmem = a' := by
     apply Std.ExtHashMap.ext_getElem?
     intro q
     rw [← Std.ExtHashMap.get?_eq_getElem?, ← Std.ExtHashMap.get?_eq_getElem?]
     by_cases hc : InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratch m S q
-    · rw [(h2 q).1 hc]
-      have hf := hfp q (hc.imp id scratch_ret_w)
-      exact ((hs' q hf.1).2 hf.2).symm
+    · rw [(h2 q).1 hc, hag' q hc]
     · obtain ⟨hm1, hm2⟩ := (h2 q).2 hc
       rw [hm1]
       by_cases hOq : O q
-      · exact (hO q hOq).symm
+      · exact (hO q hOq hc).symm
       · exact (strip_eq hs hs' hOq fun _ ↦ hm2).symm
   have he : merged { m with dmem := a } S st' = ⟨{ st'.data with dmem := a' }, st'.pc⟩ := by
     rw [← hmem]; rfl
   exact he ▸ h1
 
 omit [Host] in
-/-- **`memcpy`, stripped** (`copy_strip`): its source none of the stripped or the other library's bytes either. -/
+/-- **`memcpy`, stripped** (`copy_strip`): the stripped memory agreeing with the real one on the source too. -/
 theorem memcpy_strip {own : BitVec 64 → Prop} {st' : MachineState} (hst : StackOk m S)
     (hnw : NoWrap (reg m .rdi) (reg m .rdx).toNat)
     (hr : RetOf (fun m m' ↦ UpToScratch S MemcpyPost m m' ∧ m'.df = false) m st')
-    (hs : Strip own W O m.dmem a) (hs' : Strip own W O st'.data.dmem a') (hO : ∀ q, O q → a'.get? q = a.get? q)
-    (hfp : ∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q ∨ InRange (reg m .rdi) (reg m .rdx).toNat q ∨
-      scratchRet m S q → ¬ O q ∧ ¬ (own q ∨ W q)) :
+    (hs : Strip own W O m.dmem a) (hs' : Strip own W O st'.data.dmem a')
+    (hag : ∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q ∨ InRange (reg m .rdi) (reg m .rdx).toNat q ∨
+      scratchRet m S q → a.get? q = m.dmem.get? q)
+    (hag' : ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratch m S q → a'.get? q = st'.data.dmem.get? q)
+    (hO : ∀ q, O q → ¬ (InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratch m S q) → a'.get? q = a.get? q) :
     RetOf (fun m m' ↦ UpToScratch S MemcpyPost m m' ∧ m'.df = false) { m with dmem := a }
       ⟨{ st'.data with dmem := a' }, st'.pc⟩ :=
-  copy_strip (bs := fun dm ↦ bytesOf dm (reg m .rsi) (reg m .rdx).toNat) hst hnw hr hs hs' hO
-    (fun q hq ↦ hfp q (.inr hq))
-    (Site.bytesOf_tr fun i hi ↦ (hs _ (hfp _ (.inl (inRange_add hi))).1).2 (hfp _ (.inl (inRange_add hi))).2)
+  copy_strip (bs := fun dm ↦ bytesOf dm (reg m .rsi) (reg m .rdx).toNat) hst hnw hr hs hs'
+    (fun q hq ↦ hag q (.inr hq)) hag' hO (Site.bytesOf_tr fun i hi ↦ hag _ (.inl (inRange_add hi)))
     (by simp [bytesOf])
 
 omit [Host] in
@@ -280,14 +280,15 @@ omit [Host] in
 theorem memmove_strip {own : BitVec 64 → Prop} {st' : MachineState} (hst : StackOk m S)
     (hnw : NoWrap (reg m .rdi) (reg m .rdx).toNat)
     (hr : RetOf (fun m m' ↦ UpToScratch S MemmovePost m m' ∧ m'.df = false) m st')
-    (hs : Strip own W O m.dmem a) (hs' : Strip own W O st'.data.dmem a') (hO : ∀ q, O q → a'.get? q = a.get? q)
-    (hfp : ∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q ∨ InRange (reg m .rdi) (reg m .rdx).toNat q ∨
-      scratchRet m S q → ¬ O q ∧ ¬ (own q ∨ W q)) :
+    (hs : Strip own W O m.dmem a) (hs' : Strip own W O st'.data.dmem a')
+    (hag : ∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q ∨ InRange (reg m .rdi) (reg m .rdx).toNat q ∨
+      scratchRet m S q → a.get? q = m.dmem.get? q)
+    (hag' : ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratch m S q → a'.get? q = st'.data.dmem.get? q)
+    (hO : ∀ q, O q → ¬ (InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratch m S q) → a'.get? q = a.get? q) :
     RetOf (fun m m' ↦ UpToScratch S MemmovePost m m' ∧ m'.df = false) { m with dmem := a }
       ⟨{ st'.data with dmem := a' }, st'.pc⟩ :=
-  copy_strip (bs := fun dm ↦ bytesOf dm (reg m .rsi) (reg m .rdx).toNat) hst hnw hr hs hs' hO
-    (fun q hq ↦ hfp q (.inr hq))
-    (Site.bytesOf_tr fun i hi ↦ (hs _ (hfp _ (.inl (inRange_add hi))).1).2 (hfp _ (.inl (inRange_add hi))).2)
+  copy_strip (bs := fun dm ↦ bytesOf dm (reg m .rsi) (reg m .rdx).toNat) hst hnw hr hs hs'
+    (fun q hq ↦ hag q (.inr hq)) hag' hO (Site.bytesOf_tr fun i hi ↦ hag _ (.inl (inRange_add hi)))
     (by simp [bytesOf])
 
 omit [Host] in
@@ -295,27 +296,41 @@ omit [Host] in
 theorem memset_strip {own : BitVec 64 → Prop} {st' : MachineState} (hst : StackOk m S)
     (hnw : NoWrap (reg m .rdi) (reg m .rdx).toNat)
     (hr : RetOf (fun m m' ↦ UpToScratch S MemsetPost m m' ∧ m'.df = false) m st')
-    (hs : Strip own W O m.dmem a) (hs' : Strip own W O st'.data.dmem a') (hO : ∀ q, O q → a'.get? q = a.get? q)
-    (hfp : ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratchRet m S q → ¬ O q ∧ ¬ (own q ∨ W q)) :
+    (hs : Strip own W O m.dmem a) (hs' : Strip own W O st'.data.dmem a')
+    (hag : ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratchRet m S q → a.get? q = m.dmem.get? q)
+    (hag' : ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratch m S q → a'.get? q = st'.data.dmem.get? q)
+    (hO : ∀ q, O q → ¬ (InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratch m S q) → a'.get? q = a.get? q) :
     RetOf (fun m m' ↦ UpToScratch S MemsetPost m m' ∧ m'.df = false) { m with dmem := a }
       ⟨{ st'.data with dmem := a' }, st'.pc⟩ :=
-  copy_strip (bs := fun _ ↦ List.replicate (reg m .rdx).toNat (UInt8.ofNat (reg m .rsi).toNat)) hst hnw hr hs hs' hO
-    hfp rfl (by simp)
+  copy_strip (bs := fun _ ↦ List.replicate (reg m .rdx).toNat (UInt8.ofNat (reg m .rsi).toNat)) hst hnw hr hs hs'
+    hag hag' hO rfl (by simp)
 
 omit [Host] in
-/-- **`bcmp`, stripped**: its two strings and its stack none of the stripped or the other library's bytes. -/
+/-- **`bcmp`, stripped**: the stripped memories agreeing with the real ones on the two strings and the stack (`hag`)
+and on the stack after the call (`hag'`), the other library's bytes off the stack kept (`hO`). -/
 theorem bcmp_strip {own : BitVec 64 → Prop} {st' : MachineState} (hst : StackOk m S)
     (hr : RetOf (fun m m' ↦ BcmpPost S m m' ∧ m'.df = false) m st')
-    (hs : Strip own W O m.dmem a) (hs' : Strip own W O st'.data.dmem a') (hO : ∀ q, O q → a'.get? q = a.get? q)
-    (hfp : ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ InRange (reg m .rsi) (reg m .rdx).toNat q ∨
-      scratchRet m S q → ¬ O q ∧ ¬ (own q ∨ W q)) :
+    (hs : Strip own W O m.dmem a) (hs' : Strip own W O st'.data.dmem a')
+    (hag : ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ InRange (reg m .rsi) (reg m .rdx).toNat q ∨
+      scratchRet m S q → a.get? q = m.dmem.get? q)
+    (hag' : ∀ q, scratch m S q → a'.get? q = st'.data.dmem.get? q)
+    (hO : ∀ q, O q → ¬ scratch m S q → a'.get? q = a.get? q) :
     RetOf (fun m m' ↦ BcmpPost S m m' ∧ m'.df = false) { m with dmem := a }
       ⟨{ st'.data with dmem := a' }, st'.pc⟩ := by
   obtain ⟨hpc, hrsp, ⟨hiff, hso, hregs, hk⟩, hdf⟩ := hr
-  have hag : ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ InRange (reg m .rsi) (reg m .rdx).toNat q ∨
-      scratchRet m S q → a.get? q = m.dmem.get? q := fun q hq ↦ (hs q (hfp q hq).1).2 (hfp q hq).2
-  obtain ⟨hso', hk'⟩ := keep_strip (own := own) (R := scratch m S) (fun q hq ↦ hso q fun h ↦ hq (.inl h))
-    (fun q _ h ↦ hk q h) hs hs' hO
+  have hso' : SameOutside a a' (scratch m S) := fun q hq ↦ by
+    by_cases hOq : O q
+    · exact hO q hOq hq
+    · exact strip_eq hs hs' hOq fun _ ↦ hso q hq
+  have hk' : Kept a a' := fun q hq ↦ by
+    by_cases hsc : scratch m S q
+    · rw [hag' q hsc]
+      exact hk q (by rw [← hag q (.inr (.inr (Site.scratch_ret_w hsc)))]; exact hq)
+    · by_cases hOq : O q
+      · rw [hO q hOq hsc]; exact hq
+      · obtain ⟨hw, ha⟩ := hs.real hOq hq
+        rw [(hs' q hOq).2 hw]
+        exact hk q (by rw [← ha]; exact hq)
   have hret : retOf { m with dmem := a } = retOf m :=
     ProverX64V3Clmul.Runtime.retOf_congr rfl fun j hj ↦ hag _ (.inr (.inr (Site.slot_in hst hj)))
   refine ⟨hpc.trans hret.symm, hrsp, ⟨?_, hso', hregs, hk'⟩, hdf⟩
