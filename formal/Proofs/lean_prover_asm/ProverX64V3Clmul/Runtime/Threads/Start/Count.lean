@@ -221,6 +221,17 @@ theorem flush_lock_at [Host] {code : List Directive} {k j : Nat} (hp : Placed co
   rw [hk.cons.1]
   exact Host.layout.instrSize_pos _
 
+/-- **`LibOffInstr` from the library's text** (`TextOk.off`): an instruction of placed code has bytes
+(`instrSize_pos`), so at a place of the library it would be data, which an instruction is not. -/
+theorem libOffInstr_of [Host] {lib : Int64 → Prop} (hT : TextOk lib) : LibOffInstr lib := by
+  intro c k j i hp hj hl
+  have hk := Cfg.placed_infix hp hj
+  have hz : 0 < Host.layout.size (k + j) := by
+    unfold Kraken.Layout.size
+    rw [hk.cons.1]
+    exact Host.layout.instrSize_pos _
+  exact absurd (hT.off (k + j) (.instr i) hk.cons.1 hz hl) fun h ↦ h
+
 /-- No place of the C library holds an instruction of placed code. -/
 theorem not_lib_at [Host] {lib : Int64 → Prop} (hlib : LibOffProg lib)
     {code : List Directive} {k j : Nat} (hp : Placed code k) {i : Instr} (hj : code[j]? = some (.instr i)) :
