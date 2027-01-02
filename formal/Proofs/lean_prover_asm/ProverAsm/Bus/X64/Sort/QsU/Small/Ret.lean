@@ -236,7 +236,7 @@ theorem cp_step (hp : Placed code k) (hpre : QsU.Pre rt S L σ xs m0) (hS : F �
   · -- `memcpy`'s return as `RtPost`
     have hchg : ∀ p, ¬scratch st1.data Sc p → ¬G p → d2.dmem.get? p = st1.data.dmem.get? p := fun p h1 h2 =>
       (hso p h1).trans (hpost.2.2.1 p (by simpa only [hdi, hdx] using h2))
-    refine ⟨σc, ⟨⟨hpost.2.2.2.1, hkept⟩, rt.inv_frame σc _ _ hrt1.1 fun p ho => hchg p
+    refine ⟨σc, ⟨⟨hpost.2.2.2.1, fun p _ h => hkept p h⟩, rt.inv_frame σc _ _ hrt1.1 fun p ho => hchg p
       (fun h => hrp1.2.2.2.1 p (scratch_scratchRet' h) ho) (fun h => hGown p h ho), LiveApart.kept hrt1.2.1 hkept,
       fun p hp => hchg p (fun h => hp (.inr (.inl h))) (fun h => hp (.inr (.inr (.inl h)))), fun p h => .inl h,
       GotSlots.frame hrt1.2.2.2.2.1 fun l hl i hi => hchg _ (fun h => hrp1.2.2.2.2.2 l hl i hi

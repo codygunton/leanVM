@@ -404,7 +404,7 @@ theorem AtQ.grow (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) {F' : Nat}
     rcases r with _ | r
     · rw [hR0] at h
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h).symm
-      exact hA.kept _ (frb i hi).2
+      exact hA.kept.getRt (fun ho => (frb i hi).1 (.inl ho)) (frb i hi).2
     · rw [hsucc] at h
       exact hwf.mapped _ _ _ h i hi
   · -- apart

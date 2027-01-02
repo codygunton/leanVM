@@ -4,7 +4,7 @@ public import ProverAsm.Bus.X64.Sort.QsU.Small.Ret
 public import ProverAsm.Bus.X64.Sort.QsU.Small.Facts
 public import ProverAsm.Bus.X64.Sort.Qs.Shrink
 public import ProverAsm.Bus.X64.Sort.SmallP.Lists
-public import ProverAsm.Bus.X64.Sort.SmallP.Conds
+public import ProverAsm.Bus.X64.Sort.SmallP.Exits
 
 /-!
 # `small_sort_network`'s merge

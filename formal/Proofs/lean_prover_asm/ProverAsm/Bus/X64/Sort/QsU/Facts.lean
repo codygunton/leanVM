@@ -246,6 +246,7 @@ theorem entry_at (hpre : Pre rt S L σ xs m0) (hS : F ≤ S) :
   have hfsr : ∀ i < F + 8, scratchRet m0 S (rspOf m0 - BitVec.ofNat 64 F + BitVec.ofNat 64 i) := fun i hi => by
     unfold scratchRet; rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0, hfr i hi]; omega
   have hgnw := got_noWrap hpre (L := L) (xs := xs)
+  refine At2.toRel ?_
   show At2 k m0 F _ _ (Cut2.entry F [] (gotLabs syms) (gotWords 0 syms) 0 (gotRo 0 syms.length)) _
     (entryG m0 F (gotLabs syms)) _
   have hrs' : ((Cut2.entry F [] (gotLabs syms) (gotWords 0 syms) 0 (gotRo 0 syms.length)).envAt k

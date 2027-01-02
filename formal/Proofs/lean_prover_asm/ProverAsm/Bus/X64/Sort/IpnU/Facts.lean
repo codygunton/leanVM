@@ -73,7 +73,7 @@ theorem to_two (hpre : Pre elem rt S σ xs m0) {A : Cut2} {P : (Nat → BitVec 6
       (B.envAt k (gOf σ' (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
     (hP : Q (gOf σ' (A.envAt k g st.data)) st'.data) :
     AtP elem k S xs m0 B Q (gOf σ' (A.envAt k g st.data)) st' := by
-  have hk : KeptRel (rtRel σ.own) m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hv : NoWrap (reg m0 .rdi) (8 * xs.length) := by unfold NoWrap; have := slice_end hpre; omega
   refine hA.next hm hpc hok
     (fresh hpre (Nat.zero_le S) (slice_area hpre) hk (by rw [hrs, base17 hA]; rfl) hborn
