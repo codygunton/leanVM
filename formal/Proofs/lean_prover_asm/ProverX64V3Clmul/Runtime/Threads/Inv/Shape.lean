@@ -43,16 +43,18 @@ variable [Host] (lib : Int64 → Prop) {G : Type} (Call : LibCalls G)
 def NoStopTo (r : Run (arch lib Call Spawn)) (k : Nat) : Prop :=
   ∀ j < k, NoStop (fun l ↦ EndStop lib l ∨ PanicStop lib l) (r.s j)
 
-/-- **`Atomic` up to the first stop**: `Atomic`'s clause at every move `k` of every thread before which no thread
-stood at a stop (the move out of the first state with a thread at a stop included). After a stop the process is
-dying and the model runs on; both clauses are per step and backward-looking, so cutting them there loses no step
-before it. A panic stop is excluded by the jobs' no-panic obligation, so it is no way out of the clause. -/
+/-- **`Atomic` up to the first stop**: `Atomic`'s clause at every move `k` of every thread such that no thread stood
+at a stop up to and including the move's own state `r.s k`. The first state with a thread at a stop is reached by
+the move before it, which is covered. After a stop the process is dying and the model runs on (a fatal end's new
+library state may own a live block, so even the move out of that state may read one); both clauses are per step and
+backward-looking, so cutting them there loses no step before it. A panic stop is excluded by the jobs' no-panic
+obligation, so it is no way out of the clause. -/
 def AtomicTo (r : Run (arch lib Call Spawn)) : Prop :=
-  ∀ i k, NoStopTo lib Call Spawn r k → AtomicAt lib Call Spawn r i k
+  ∀ i k, NoStopTo lib Call Spawn r (k + 1) → AtomicAt lib Call Spawn r i k
 
 /-- **`LibOff` up to the first stop**, as `AtomicTo`. -/
 def LibOffTo (r : Run (arch lib Call Spawn)) : Prop :=
-  ∀ i k, NoStopTo lib Call Spawn r k → LibOffAt lib Call Spawn r i k
+  ∀ i k, NoStopTo lib Call Spawn r (k + 1) → LibOffAt lib Call Spawn r i k
 
 /-- **`DrainEnds` with `Atomic` and `LibOff` cut at the first stop** (the drafted text of the trusted change,
 `Design/X64.lean`): word for word `DrainEnds` but for its first clause. -/
@@ -67,16 +69,17 @@ def DrainEndsCut (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMem 
       (Opens L) (KeepMine lib Call Spawn L H) (fun l ↦ l.pc ∈ A)
 
 variable {lib Call Spawn} in
-/-- **The old clause is broken by a fault after a stop**: a run whose atomicity fails at a move `k` after a thread
-stood at a stop is no run of the old `Atomic`, though the cut clause says nothing of it. -/
-theorem old_fails_after_stop {r : Run (arch lib Call Spawn)} {i k s : Nat} (hs : s < k)
+/-- **The old clause is broken by a fault at or after a stop**: a run whose atomicity fails at a move `k` out of a
+state at or after one with a thread at a stop is no run of the old `Atomic`, though the cut clause says nothing of
+it. -/
+theorem old_fails_after_stop {r : Run (arch lib Call Spawn)} {i k s : Nat} (hs : s ≤ k)
     (hstop : ¬ NoStop (fun l ↦ EndStop lib l ∨ PanicStop lib l) (r.s s)) (hf : ¬ AtomicAt lib Call Spawn r i k) :
-    ¬ Atomic lib Call Spawn r ∧ (∀ i', NoStopTo lib Call Spawn r k → AtomicAt lib Call Spawn r i' k) :=
-  ⟨fun h ↦ hf fun t h1 ↦ h i k t h1, fun _ hn ↦ absurd (hn s hs) hstop⟩
+    ¬ Atomic lib Call Spawn r ∧ (∀ i', NoStopTo lib Call Spawn r (k + 1) → AtomicAt lib Call Spawn r i' k) :=
+  ⟨fun h ↦ hf fun t h1 ↦ h i k t h1, fun _ hn ↦ absurd (hn s (Nat.lt_succ_of_le hs)) hstop⟩
 
 variable {lib Call Spawn} in
 /-- **The cut clause still refuses a fault before the first stop.** -/
-theorem cut_refuses_before_stop {r : Run (arch lib Call Spawn)} {i k : Nat} (hn : NoStopTo lib Call Spawn r k)
+theorem cut_refuses_before_stop {r : Run (arch lib Call Spawn)} {i k : Nat} (hn : NoStopTo lib Call Spawn r (k + 1))
     (hf : ¬ AtomicAt lib Call Spawn r i k) : ¬ AtomicTo lib Call Spawn r :=
   fun h ↦ hf (h i k hn)
 
@@ -121,7 +124,11 @@ structure ClosedPool (rt : Runtime) (L : PoolLayout) (d : SiteData (G := G)) (St
 - `after`: from the first arrival `n` at `out` on, at each `k` up to the next opening and before the first stop,
   WHILE thread 0 kept `Disc` from `n` to `k`: the move at `k` is atomic and off the library for every other thread,
   the others keep off thread 0's bytes (`KeepMine`), and the pool is closed as the next site needs it
-  (`ClosedPool`, with some set of starting workers);
+  (`ClosedPool`, with some set of starting workers), and the library owns none of thread 0's held bytes (what
+  `BetweenStep` asks). The hand-over is at the next site's `o₂`, the state BEFORE its opening's first plain stores
+  (counter, `exited`, then the entry word): `Disc` forbids those stores, so the previous window's `after` ends there
+  and the next site's `Window`, whose `S0` is that state, covers the opening's stores with its own `KeepMine`
+  (workers idle until the entry word lands; the plan owner's U2, second option);
 - `live`: in a fair run thread 0 reaches `out` or a thread ends the process. -/
 structure WinConcl (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) (out : Int64)
     (I : MachineState → Prop) (Post : DataMem → Prop) (H : List (BitVec 64 × Nat)) (A : List Int64)
@@ -141,7 +148,8 @@ structure WinConcl (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMe
     ∀ k, n ≤ k → Disc lib Call Spawn r L n k → (∀ j, n ≤ j → j ≤ k → ¬ Opens L (r.s j)) →
     NoStopTo lib Call Spawn r (k + 1) →
     (∀ i, i ≠ 0 → AtomicAt lib Call Spawn r i k ∧ LibOffAt lib Call Spawn r i k) ∧
-      KeepMine lib Call Spawn L H r n k ∧ ∃ St, ClosedPool lib Call Spawn rt L d St (r.s k)
+      KeepMine lib Call Spawn L H r n k ∧ ∃ St, ClosedPool lib Call Spawn rt L d St (r.s k) ∧
+      NoOwn Call (Mine L (Held lib Call Spawn r H n (k - n))) (r.s k).lib
   live : r.Fair → ∃ n, (∃ t, (r.s n).thr 0 = some t ∧ t.st.pc = out) ∨
     ∃ i t, (r.s n).thr i = some t ∧ EndStop lib t.st
 
@@ -195,11 +203,11 @@ def CallerDisc (L : PoolLayout) (Ret : MachineState → Prop) : Prop :=
 
 /-- **`Atomic` up to the first stop and to the end set `End`**: `AtomicTo` cut also at the first state of `End`. -/
 def AtomicToEnd (r : Run (arch lib Call Spawn)) (End : Sys MachineState DataMem Ent G → Prop) : Prop :=
-  ∀ i k, NoStopTo lib Call Spawn r k → (∀ j < k, ¬ End (r.s j)) → AtomicAt lib Call Spawn r i k
+  ∀ i k, NoStopTo lib Call Spawn r (k + 1) → (∀ j ≤ k, ¬ End (r.s j)) → AtomicAt lib Call Spawn r i k
 
 /-- **`LibOff` up to the first stop and to the end set `End`.** -/
 def LibOffToEnd (r : Run (arch lib Call Spawn)) (End : Sys MachineState DataMem Ent G → Prop) : Prop :=
-  ∀ i k, NoStopTo lib Call Spawn r k → (∀ j < k, ¬ End (r.s j)) → LibOffAt lib Call Spawn r i k
+  ∀ i k, NoStopTo lib Call Spawn r (k + 1) → (∀ j ≤ k, ¬ End (r.s j)) → LibOffAt lib Call Spawn r i k
 
 /-- **What happens after the return `Ret`**, for the end set `End`: at each moment thread 0 stands at the return,
 the run has reached `End` by then, or thread 0 keeps `Disc` from there on. The two rulings of trap (b) are one line:

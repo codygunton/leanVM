@@ -168,6 +168,9 @@ structure SitePrem (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMe
       SeqOffLib.Claims lib rt d.S L.T d.job cell d.JInv d.J d.eff d.W (fun _ ↦ d.R) d.stop
   claimsFenced : ∀ cell c m (tr : List MachineState), ClaimTrace lib rt d.S d.job cell d.JInv d.J d.R d.W c m tr →
     NtFenced Host.exe tr
+  /-- The claims do not panic: every state of the claims' stop set ends the process. The claims' sequential proofs
+  must use a stop set with NO panic entries; if their stop labels include a panic, this field is false and the
+  theorem vacuous for the site. -/
   noPanic : ∀ st, d.stop st → EndStop lib st
   atOpen : SiteAtOpen d.P d.kS rt d.S L.T d.cell L.p d.F d.job d.JobAt d.o (d.vw d.σ d.o)
   tail : TailTo d.P d.kS L.p d.o₂ d.o
