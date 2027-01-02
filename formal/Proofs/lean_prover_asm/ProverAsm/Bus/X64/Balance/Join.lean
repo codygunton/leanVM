@@ -82,7 +82,7 @@ theorem tasks_to_leaves (hB : BusCalls c.rt S0 Sw c.tb c.cell offS) (hp : Placed
     (fun cur ↦ ProverAsm.Bus.X64.ProductsInto.products_into_ret hi hk hcpy (by omega) (by omega) cur) (ProverAsm.Bus.X64.LeafFill.fill_spec hf hmal hpma hfree (by omega)) (by omega) (by omega) (by omega) (by omega)
   obtain ⟨⟨_, _⟩, -, hs⟩ := List.mem_filterMap.1 hs
   obtain ⟨_, -, rfl⟩ := Option.map_eq_some_iff.1 hs
-  exact h.symm
+  exact fun why ↦ ⟨h.symm.imp (·.1) fun h ↦ ⟨h.1, h.2.1⟩, why⟩
 
 /-! ## The runs -/
 
