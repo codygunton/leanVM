@@ -135,17 +135,6 @@ theorem eAt_limb (d : DataMem) (a : BitVec 64) {l : Nat} (hl : l < 3) : limb (eA
   · rfl
   · rfl
 
-theorem limb_ext {x y : E} (h : ∀ l < 3, limb x l = limb y l) : x = y := by
-  have h0 := h 0 (by decide)
-  have h1 := h 1 (by decide)
-  have h2 := h 2 (by decide)
-  obtain ⟨⟨a0⟩, ⟨a1⟩, ⟨a2⟩⟩ := x
-  obtain ⟨⟨b0⟩, ⟨b1⟩, ⟨b2⟩⟩ := y
-  have h0 : a0.toBitVec = b0.toBitVec := h0
-  have h1 : a1.toBitVec = b1.toBitVec := h1
-  have h2 : a2.toBitVec = b2.toBitVec := h2
-  rw [UInt64.eq_of_toBitVec_eq h0, UInt64.eq_of_toBitVec_eq h1, UInt64.eq_of_toBitVec_eq h2]
-
 /-- **The entry whose bytes are `x`'s.** -/
 theorem eAt_bytes {x : E} (h : ∀ i < 24, d.get? (a + BitVec.ofNat 64 i) = some (x.toBytes.getD i 0)) : eAt d a = x := by
   refine limb_ext fun l hl ↦ ?_

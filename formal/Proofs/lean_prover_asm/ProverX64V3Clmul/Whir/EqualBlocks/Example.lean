@@ -55,9 +55,9 @@ theorem exWords_tail {j : Nat} (hj : 6 ≤ j) : exWords.getD j 0 = 0 := by
   rw [exWords, List.getD_append_right _ _ _ _ hj]
   exact zeros_getD _ _
 
-/-- **The precondition holds in a state.** -/
+/-- **The precondition holds in a state**, for a claim of a pool of two threads. -/
 theorem equalBlocks_example [Kraken.Labels] (h20 : 2 ^ 20 ≤ (gotAddr "bcmp").toNat) (h64 : (gotAddr "bcmp").toNat + 8 ≤ 2 ^ 64) (vt : BitVec 64) (entry : Int64) :
-    ClaimOf 1 (exAt.job exStack vt entry).tasks ⟨0, 2, 0⟩ ∧
+    ClaimOf 2 (exAt.job exStack vt entry).tasks ⟨0, 2, 0⟩ ∧
       ClaimPre 192 (exAt.job exStack vt entry) (exP 16440) (exAt.Inv exStack) (exAt.Bytes exStack) (fun _ _ ↦ True) ⟨0, 2, 0⟩
         (exM exWords (gotAddr "bcmp") exGot 16664 0 2) := by
   have len : exWords.length = 2103 := by decide +kernel
@@ -89,7 +89,7 @@ theorem equalBlocks_example [Kraken.Labels] (h20 : 2 ^ 20 ≤ (gotAddr "bcmp").t
     have := R (o := 48) (n := 2) (by decide) hp; omega
   have N : ∀ {o n : Nat}, exB + o + n ≤ 2 ^ 20 → NoWrap (exP o) n := fun {o n} h ↦ by
     unfold NoWrap; rw [BitVec.toNat_ofNat]; omega
-  refine ⟨⟨show 0 < 2 by decide, show 2 ≤ blocks exStack by rw [hn], show 0 < 1 by decide⟩, rfl, rfl, rfl,
+  refine ⟨⟨show 0 < 2 by decide, show 2 ≤ blocks exStack by rw [hn], show 0 < 2 by decide⟩, rfl, rfl, rfl,
     ⟨show 192 ≤ (exP 16664).toNat by decide, show (exP 16664).toNat + 8 ≤ 2 ^ 64 by decide, ?_⟩, show (exP 16664).toNat % 16 = 8 by decide, fun p hp hJ ↦ ?_,
     wn, ?_, trivial, rfl⟩
   · show Mapped (exMem exWords (gotAddr "bcmp") exGot) (exP 16664 - 192#64) 200

@@ -52,9 +52,9 @@ end
 
 public section
 
-/-- **The precondition holds in a state.** -/
+/-- **The precondition holds in a state**, for a claim of a pool of two threads. -/
 theorem liftPatterns_example [Kraken.Labels] (h20 : 2 ^ 20 ≤ (addrOf ".LCPI667_0").toNat) (h16 : (addrOf ".LCPI667_0").toNat % 16 = 0) (vt : BitVec 64)
-    (entry : Int64) : ClaimOf 1 ((liftPatternsJob exAt exT [1]).job vt entry).tasks ⟨0, 1, 0⟩ ∧
+    (entry : Int64) : ClaimOf 2 ((liftPatternsJob exAt exT [1]).job vt entry).tasks ⟨0, 1, 0⟩ ∧
       ClaimPre 104 ((liftPatternsJob exAt exT [1]).job vt entry) (exP 416) (liftPatternsJob exAt exT [1]).ChunkInv
         (liftPatternsJob exAt exT [1]).Bytes (fun _ _ ↦ True) ⟨0, 1, 0⟩ (exM exWords (addrOf ".LCPI667_0") shuffle 536 0 1) := by
   have hw : exB + 8 * exWords.length ≤ 2 ^ 20 := by decide
@@ -87,7 +87,7 @@ theorem liftPatterns_example [Kraken.Labels] (h20 : 2 ^ 20 ≤ (addrOf ".LCPI667
     have := R (o := 392) (n := 24) (by decide) hp; omega
   have N : ∀ {o n : Nat}, exB + o + n ≤ 2 ^ 20 → NoWrap (exP o) n := fun {o n} h ↦ by
     unfold NoWrap; rw [BitVec.toNat_ofNat]; omega
-  refine ⟨⟨show 0 < 1 by decide, show 1 ≤ (2 ^ (0 - 0) * 1 + max 1 1 - 1) / max 1 1 by decide, show 0 < 1 by decide⟩, rfl, rfl, rfl,
+  refine ⟨⟨show 0 < 1 by decide, show 1 ≤ (2 ^ (0 - 0) * 1 + max 1 1 - 1) / max 1 1 by decide, show 0 < 2 by decide⟩, rfl, rfl, rfl,
     ⟨show 104 ≤ (exP 536).toNat by decide, show (exP 536).toNat + 8 ≤ 2 ^ 64 by decide, ?_⟩, show (exP 536).toNat % 16 = 8 by decide, fun p hp hJ ↦ ?_,
     W 52 (by decide), ?_, trivial, rfl⟩
   · show Mapped (exMem exWords (addrOf ".LCPI667_0") shuffle) (exP 536 - 104#64) 112
