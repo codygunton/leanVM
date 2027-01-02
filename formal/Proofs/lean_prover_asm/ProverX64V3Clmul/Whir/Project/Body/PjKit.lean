@@ -1,11 +1,13 @@
 module
 
 public import ProverX64V3Clmul.Whir.Project.Body.Stage
+public import ProverX64V3Clmul.Whir.Project.Num
 
 /-!
 # The closure of `Terms::project`: writes to the projection's blocks, and the facts of a cut
 
 - `Pj.same`, `Pj.setDot`, `Pj.setQ`: the projection in the blocks after a step that writes nothing of them, one pending dot, one dot of a block.
+- `nbP`, `condT`, `condF`: a leaf's condition as a proposition about numbers. `num_at`: the numbers in a hypothesis.
 - `HAt.set`: a cut's ghost that the cut does not mention may have any value. `Tk.good`: what `Good` asks of a cut of the closure.
 -/
 
@@ -13,7 +15,50 @@ namespace ProverX64V3Clmul.Whir.Project.Walk
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 
+@[expose] public section
+
+/-- **A condition as a proposition about numbers.** -/
+def nbP [Kraken.Labels] (E : Env) : SBool → Prop
+  | .not b => ¬ nbP E b
+  | .and a b => nbP E a ∧ nbP E b
+  | .or a b => nbP E a ∨ nbP E b
+  | .cmp .ult .W64 a b => nv E a < nv E b
+  | .cmp .eq .W64 a b => nv E a = nv E b
+  | .cmp .eq .W8 a b => nv E a = nv E b
+  | b => nb E b = true
+
+end
+
+/-- The numbers in a hypothesis. -/
+macro "num_at" h:ident : tactic => `(tactic| simp only [nbP, nv, nb, ok, okB, env_vars, Nat.reduceLeDiff, Nat.reduceSub, Nat.reducePow, ite_true, ite_false, Nat.reduceLT, true_and, and_true,
+  false_implies, true_implies, implies_true, forall_const, Nat.not_lt_zero, Nat.and_self, decide_eq_true_eq, decide_eq_false_iff_not, Bool.not_eq_true', Bool.not_eq_false', Nat.le_refl,
+  Bool.or_eq_true, Bool.or_eq_false_iff, Bool.and_eq_true, Bool.and_eq_false_iff] at $h:ident)
+
 public section
+
+theorem nbP_iff [Kraken.Labels] {E : Env} : ∀ b : SBool, nb E b = true ↔ nbP E b := fun b ↦ by
+  fun_induction nbP E b with
+  | case1 b ih => unfold nb; rw [← ih]; simp
+  | case2 a b iha ihb => unfold nb; rw [← iha, ← ihb]; simp
+  | case3 a b iha ihb => unfold nb; rw [← iha, ← ihb]; simp
+  | case4 a b => unfold nb; simp
+  | case5 a b => unfold nb; simp
+  | case6 a b => unfold nb; simp
+  | case7 b => exact Iff.rfl
+
+theorem condT [Kraken.Labels] {E : Env} {b : SBool} (h : b.eval E = true) (hok : okB E b) : nbP E b := (nbP_iff b).1 ((nb_eval b hok).symm.trans h)
+theorem condF [Kraken.Labels] {E : Env} {b : SBool} (h : b.eval E = false) (hok : okB E b) : ¬ nbP E b := fun h' ↦ by
+  rw [nb_eval b hok, (nbP_iff b).2 h'] at h; cases h
+
+/-- The end of a loop by a count that goes up by one. -/
+theorem inc_eq [Kraken.Labels] {E : Env} {i j : Nat} {v : Bool} (h : (SBool.cmp .eq .W64 (.bin .add .W64 (.var i) (.lit 1)) (.var j)).eval E = v) (hi : (E.vars i).toNat + 1 < 2 ^ 64) :
+    ((E.vars i).toNat + 1 = (E.vars j).toNat) = (v = true) := by
+  rw [ChunkWalk.ev_eq] at h
+  have e : (Sym.eval E (.bin .add .W64 (.var i) (.lit 1))).toNat = (E.vars i).toNat + 1 := by
+    show (BinOp.apply .add .W64 (E.vars i) (BitVec.ofNat 64 1)).toNat = _
+    rw [ChunkWalk.add64, BitVec.toNat_add, BitVec.toNat_ofNat]; omega
+  rw [← h, decide_eq_true_eq, ← e]
+  exact propext ⟨fun h ↦ BitVec.eq_of_toNat_eq h, fun h ↦ congrArg BitVec.toNat h⟩
 
 /-- **A ghost that the cut does not mention** may have any value. -/
 theorem HAt.set [Host] {x : Fx} {k : Nat} {A : Cut2} {new : List (BitVec 64 × Nat)} {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
