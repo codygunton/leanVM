@@ -87,9 +87,11 @@ theorem mleEval_spec_libc_holds : Deployment.C1.Target.mleEval_spec_libc := @Pro
 The row says: "The evaluator supplies the correct result on normal return, under the stated placement, stack, allocator, TLS and DrainSpec premises.
 The theorem allows a stop entry."
 
-The result is `mleValue table point`, the table taken as zero past its end. For few threads and sizes that the assertions take (`ParFits`) a stop
-is after an allocation of `evalParCalls` failed. The contract C1.06 asks more, which is not here: that the reduction takes each live row once, and
-the claims' bounds and scratch from the real caller. -/
+The result is `mleValue table point`, the table taken as zero past its end. For few threads and the sizes on which the code returns (`ParTakes`)
+a stop is after an allocation of `evalParCalls` failed. These are the empty table (zero, with no assertion), a whole table of `2 ^ |point|` words
+below `PAR_THRESHOLD = 4096` (through `mle_eval`, C1.05), and the sizes that the assertions take (`ParFits`): so a table of four words at a
+point of two scalars, or an empty table at a point of at most two, that panics or stops elsewhere does not meet the end. The contract C1.06 asks
+more, which is not here: that the reduction takes each live row once, and the claims' bounds and scratch from the real caller. -/
 def mleEvalPar_spec_libc : Prop :=
   ∀ [Host] {rt : Runtime} {S0 : Nat} {tb cell : BitVec 64} {off : Nat} {km kt kr ke kp kl kf kd kj : Nat},
     Placed ProverX64V3Clmul.Field.MultilinearMleEvalPar.code km → Placed ProverX64V3Clmul.Pool.Closure0Closure1.code kt →

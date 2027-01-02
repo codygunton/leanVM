@@ -233,7 +233,8 @@ theorem ood_entry (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) 
     (hAR σ1 sponge proof [] ⟨pv, ⟨0, p⟩, []⟩ (commitRoot m0 msg) m2 pre).mono fun s hs => hs.imp_left fun h => (hQ s h).1
 
 /-- **`ood_entry`, with its stops**: from `add_root`'s contract for the committed root, whose stop is a failed allocation if `q` holds
-(`add_root_stop`), the run reaches 3677 with `OodPre`, or stops as `AllocStopIf q` says. -/
+(`add_root_stop`), the run reaches 3677 with `OodPre` and the commitment's `log_n` in the slot at RSP+120 that `ood_sample` reads
+as its number of variables, or stops as `AllocStopIf q` says. -/
 theorem ood_entry_allocIf {q : Prop} (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k)
     (hAR : ∀ σ, SpecOrAllocIf q (Kraken.Labels.label! ProverAsm.Statement.TranscriptTier.addRootSym)
       (AddRootPre rt Sx σ sponge proof [] ⟨pv, ⟨0, p⟩, []⟩ (commitRoot m0 msg))
@@ -242,8 +243,10 @@ theorem ood_entry_allocIf {q : Prop} (hp : Placed ProverX64V3Clmul.Prove.CpuProv
     (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0)
     (hq : CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 m1) (hdf : m1.df = false) :
     Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3677) ∧
-      AtOod rt S T pool wp cell sc msg sponge proof m0 s.data) ∨ AllocStopIf q s) ⟨m1, Host.addrOf (k + 3673)⟩ :=
-  ood_entry_gen hp hSx h e hq hdf fun σ1 m2 pre hQ => (hAR σ1 m2 pre).mono fun s hs => hs.imp_left fun h => (hQ s h).1
+      AtOod rt S T pool wp cell sc msg sponge proof m0 s.data ∧ frameWord s.data 120 = proveCommitLoc.logN m0) ∨ AllocStopIf q s)
+      ⟨m1, Host.addrOf (k + 3673)⟩ :=
+  ood_entry_gen hp hSx h e hq hdf fun σ1 m2 pre hQ => (hAR σ1 m2 pre).mono fun s hs => hs.imp_left fun h =>
+    ⟨(hQ s h).1.1, (hQ s h).1.2, (hQ s h).2⟩
 
 /-- The run is at the entry of the reserve that `add_root` (placed at `ka`) calls, RDX `32`. -/
 def AtRootReserve (kr ka : Nat) (s : MachineState) : Prop :=
@@ -312,8 +315,8 @@ theorem parFits_of (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
 
 /-- **From `commit_keeping`'s stop to `ood_sample`'s** (3673 to 3748), under `ood_entry`'s premises, `add_root`'s contract
 among them, and those of `ood_spec_libc`: the placed code of `ood_sample`'s callees, the C library's contracts and
-`drain`'s. The end is `ood_sample`'s postcondition from a state `m` with `OodPre`, or, for a short proof, few threads and sizes that
-`mle_eval_par`'s assertions take, a named stop of `rootStage`. -/
+`drain`'s. The end is `ood_sample`'s postcondition from a state `m` with `OodPre` whose number of variables is the commitment's
+`log_n`, or, for a short proof, few threads and sizes that `mle_eval_par`'s assertions take, a named stop of `rootStage`. -/
 theorem entry_ood {kv kx kg kh km kt kr ke kp kl kf kd kj : Nat}
     (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k)
     (hpv : Placed ProverX64V3Clmul.Transcript.ProverStateSampleVec.code kv)
@@ -344,6 +347,7 @@ theorem entry_ood {kv kx kg kh km kt kr ke kp kl kf kd kj : Nat}
     Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3748) ∧ ∃ σ' lines buf cap m,
       OodPre rt S σ' T pool wp cell { sc with lines := lines } proveOodLoc
         (rootObserved sponge (commitRoot m0 msg)) (proof ++ digestBytes (commitRoot m0 msg)) buf cap msg m ∧
+      proveOodLoc.logN m = proveCommitLoc.logN m0 ∧
       OodPost rt S σ' T pool wp cell { sc with lines := lines } proveOodLoc
         (rootObserved sponge (commitRoot m0 msg)) (proof ++ digestBytes (commitRoot m0 msg)) buf cap msg m s.data) ∨
       StopIf (rootStage (failStage (evalParCalls km ke kp kf)))
@@ -365,7 +369,7 @@ theorem entry_ood {kv kx kg kh km kt kr ke kp kl kf kd kj : Nat}
   subst hpc
   exact (ood_named_libc hp hpv hpx hpg hph hpm hpt hpr hpe hpp hpl hpf hpd hpj hfit hmal hrea hpma hfree htls hplt hdr
     hS0 hSd hSr σ' T pool wp { sc with lines := lines } _ _ buf cap msg htb hoff m hpre).mono
-    fun s hs => hs.imp (fun ⟨h1, h2⟩ => ⟨h1, σ', lines, buf, cap, m, hpre, h2⟩) fun hs => hs.imp
+    fun s hs => hs.imp (fun ⟨h1, h2⟩ => ⟨h1, σ', lines, buf, cap, m, hpre, h120, h2⟩) fun hs => hs.imp
       (fun h => h.up hr (fun _ h => h) (fun _ h => List.mem_cons_of_mem _ h) fun _ h => h)
       fun h => ⟨fun ⟨h1, h2, h3⟩ => h.1 ⟨by
         rw [List.length_append, ProverAsm.Commit.X64.Finish.length_digestBytes]

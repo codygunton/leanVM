@@ -83,6 +83,7 @@ theorem c107_joint : ∃ (km kt kr ke kp kl kf kd kj k kv kx kg kh : Nat) (m0 m1
       OodPre (wrt 64) 65536 σ' 2 LibcWitness.Two.pE LibcWitness.Two.wE WarmProve.cellW { scJ with lines := lines } proveOodLoc
         (ProverAsm.Statement.TranscriptTier.rootObserved spongeZ (commitRoot m0 (Commit.zs 1024)))
         ([] ++ LeanVM.Protocol.KeccakHash.digestBytes (commitRoot m0 (Commit.zs 1024))) buf cap (Commit.zs 1024) m ∧
+      proveOodLoc.logN m = proveCommitLoc.logN m0 ∧
       OodPost (wrt 64) 65536 σ' 2 LibcWitness.Two.pE LibcWitness.Two.wE WarmProve.cellW { scJ with lines := lines } proveOodLoc
         (ProverAsm.Statement.TranscriptTier.rootObserved spongeZ (commitRoot m0 (Commit.zs 1024)))
         ([] ++ LeanVM.Protocol.KeccakHash.digestBytes (commitRoot m0 (Commit.zs 1024))) buf cap (Commit.zs 1024) m s.data) ∨

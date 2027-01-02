@@ -79,7 +79,7 @@ variable [Host] {k : Nat}
 /-- **`mle_eval_par` from the runtime `rt0` to `rt`**, on the pool of `T` threads, for a table of `len` words and a
 point
 of `n` coordinates. `packed_eq` takes the runtime to `rt2`, `malloc` to `rt3` and `posix_memalign` to `rt`; the callees'
-contracts are as in `mleEvalPar_in_libc`. The run ends at a stop only on sizes that the asserts do not take, in `mle_eval`,
+contracts are as in `mleEvalPar_in_libc`. The run ends at a stop only on sizes on which it does not return (`ParTakes`), in `mle_eval`,
 for `2^56` threads or more, in a callee as `Stp` says, or when one of its allocations fails (`parCalls`), whose stop is
 one of `Stp` (`FailNames`). -/
 theorem mleEvalPar_run (hp : Placed code k) {kt kE : Nat}
@@ -99,7 +99,7 @@ theorem mleEvalPar_run (hp : Placed code k) {kt kE : Nat}
     (hbud : rt.budget ≤ St) (h24 : 24 ≤ St) (hSt : St + 152 ≤ Sd)
     (hd : ProverX64V3Clmul.Pool.MleEvalPar.MleDrain rt Sd cell off)
     (hSd : Sd + drainFrame ≤ Sc) (hS : stackNeed Sc ≤ S) (hSc : 160 ≤ Sc)
-    (hbad : ¬ ParFits len n → ¬ SmallTable len n → ∀ st, AtStop st → Stp st)
+    (hbad : ¬ ParTakes len n → ∀ st, AtStop st → Stp st)
     (hfew : ¬ FewThreads T → ∀ st, AtStop st → Stp st) (hNam : FailNames G Stp (parCalls k)) :
     MleEvalParSpecIn Stp rt0 rt S cell tb off T len n := by
   intro σ pool wp sc table point htb hoff hlen hn m hpre
@@ -118,7 +118,7 @@ theorem mleEvalPar_run (hp : Placed code k) {kt kE : Nat}
       .inl ⟨hpc, hrsp, Mid.post hpre4.parts (by simp [mleRegions]) hmid hpos hnl hsv hdf hval⟩
   refine entry hp hEval hS304 rfl rfl hpre
     (fun _ _ ⟨h1, h2, hpo⟩ ↦ .inl ⟨h1, h2, MleEvalParPost.weak (h02.trans (h23.trans h3)) hpo⟩)
-    (fun h h' st hs ↦ .inr (hbad h h' st hs)) (fun _ st hs ↦ .inr hs) fun st hA' ↦ ?_
+    (fun h st hs ↦ .inr (hbad h st hs)) (fun _ st hs ↦ .inr hs) fun st hA' ↦ ?_
   refine packed_call (hPE pool wp sc σ.thr _ rfl rfl (by rw [List.length_take]; omega)) hS hSc hpre hA'
     (fun _ h ↦ .inr h) fun st' hpc hrsp hpost ↦ ?_
   have he := hpre2.ent hS hSc hA'.len_ne hA'.len_le hA'.n3 hA'.dvd hA'.big

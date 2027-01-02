@@ -11,7 +11,8 @@ public import ProverAsm.Runtime.X64.NullFrom
 result's 24 bytes, RSI and RDX the table (`F64`s), RCX and R8 the point (`F192`s). It panics unless the table
 has at most `2^|point|` words (and, on its parallel path, a whole number of rows), so a run may end at a stop
 entry. For sizes that meet the assertions (`ParFits`) and few threads the only stop is a failed
-allocation (`MleEvalParSpecAlloc`), and the call that failed is named (`MleEvalParSpecNamed`). Otherwise it returns the multilinear of the table zero-padded to `2^|point|` words
+allocation (`MleEvalParSpecAlloc`); for these, the empty table and a whole table below `PAR_THRESHOLD` (`ParTakes`) the call
+that failed is named (`MleEvalParSpecNamed`). Otherwise it returns the multilinear of the table zero-padded to `2^|point|` words
 at the point: `mleK`, as lane B's model `ProverAsm.Mle.mleEvalPar_eq` proves of the Rust's evaluation. On a large table
 it dispatches on the thread pool (`fill_eq_table`'s `eq` table, then `map_reduce` over the rows), so the call returns
 as code that dispatches (`DispatchPost`).
@@ -154,10 +155,25 @@ def MleEvalSpecIn [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) 
 no longer than `2 ^ n`, whole rows of `2 ^ min n 10` words, and `n ≥ 3`. -/
 def ParFits (len n : Nat) : Prop := len ≤ 2 ^ n ∧ 3 ≤ n ∧ len % 2 ^ min n 10 = 0
 
-/-- **`mle_eval_par`'s contract with its stops named** in the stage `G`, for few threads and sizes that the assertions take (`ParFits`). -/
+/-- **The sizes on which `mle_eval_par` returns**: the empty table (it returns zero before the assertions), a whole
+table below `PAR_THRESHOLD = 4096` words (it jumps to `mle_eval`), or sizes that the assertions take (`ParFits`).
+Below three coordinates these are the only tables it does not panic on. -/
+def ParTakes (len n : Nat) : Prop := len = 0 ∨ (len < 4096 ∧ len = 2 ^ n) ∨ ParFits len n
+
+theorem ParFits.takes {len n : Nat} (h : ParFits len n) : ParTakes len n := .inr (.inr h)
+
+theorem ParTakes.le {len n : Nat} (h : ParTakes len n) : len ≤ 2 ^ n := by
+  rcases h with h | h | h
+  · rw [h]
+    exact Nat.zero_le _
+  · exact h.2.le
+  · exact h.1
+
+/-- **`mle_eval_par`'s contract with its stops named** in the stage `G`, for few threads and sizes on which it returns
+(`ParTakes`): the empty table and a whole table below `PAR_THRESHOLD` as well as the sizes that the assertions take. -/
 def MleEvalParSpecNamed [Host] (G : Stage) (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
   ∀ σ T pool wp (sc : Scratches) table point, sc.tbs 0 = tb → sc.off = off →
-    SpecNamed G (FewThreads T ∧ ParFits table.length point.length) (Kraken.label! mleEvalParLabel)
+    SpecNamed G (FewThreads T ∧ ParTakes table.length point.length) (Kraken.label! mleEvalParLabel)
       (MleEvalParPre rt S σ T pool wp cell sc table point) (MleEvalParPost rt S σ T pool wp cell sc table point)
 
 /-- **`mle_eval_par`'s contract with its stops told apart**: for few threads and sizes that the assertions take

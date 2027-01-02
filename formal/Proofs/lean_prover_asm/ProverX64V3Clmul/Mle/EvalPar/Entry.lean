@@ -266,7 +266,7 @@ theorem post_empty (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m
     simp only [List.length_replicate] at hi
     rw [hzero i hi, List.getElem_replicate]
 
-/-- **`mle_eval_par`'s entry**: the asserts stop on sizes that they do not take (`ParFits`) and that `mle_eval` does not take either, the empty table returns
+/-- **`mle_eval_par`'s entry**: the asserts stop only on sizes on which it does not return (`ParTakes`), the empty table returns
 zero, a whole table below `PAR_THRESHOLD` (`SmallTable`) meets the contract through `mle_eval`
 (`MleEvalSpecIn`), and the rest reaches the call of `packed_eq` (`AtPacked`), from where `cont` goes on. -/
 theorem entry {tb : BitVec 64} {off : Nat} {StpE : MachineState → Prop} (hp : Placed code k)
@@ -274,7 +274,7 @@ theorem entry {tb : BitVec 64} {off : Nat} {StpE : MachineState → Prop} (hp : 
     (htb : sc.tbs 0 = tb) (hoff : sc.off = off) (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m)
     {R : MachineState → Prop} (hR : (table = [] ∨ SmallTable table.length point.length) → ∀ st, st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       MleEvalParPost rt S σ T pool wp cell sc table point m st.data → R st)
-    (hbad : ¬ ParFits table.length point.length → ¬ SmallTable table.length point.length → ∀ st, AtStop st → R st)
+    (hbad : ¬ ParTakes table.length point.length → ∀ st, AtStop st → R st)
     (hsmall : SmallTable table.length point.length →
       ∀ st, StpE st → R st)
     (cont : ∀ st, AtPacked k m st → Eventually (step1 Host.exe) R st) :
@@ -384,6 +384,11 @@ theorem entry {tb : BitVec 64} {off : Nat} {StpE : MachineState → Prop} (hp : 
       exact BitVec.eq_of_toNat_eq (by rw [hshl, h2])
     rw [e1, e2] at c4
     exact absurd c4 (by decide)
+  -- The test of the empty table, where it fails.
+  have hne : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (reg m .rdx) (reg m .rdx)) (BitVec.ofNat 64 0) = false →
+      table.length ≠ 0 := fun c h0 ↦ by
+    simp only [CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self, beq_eq_false_iff_ne, ne_eq] at c
+    exact c (BitVec.eq_of_toNat_eq (by rw [hlen, h0]; rfl))
   have hsmallN : SmallTable table.length point.length →
       (reg m .rdx).toNat < 4096 ∧ (reg m .rdx).toNat = 2 ^ (reg m .r8).toNat := fun ⟨h1, h2⟩ ↦ by
     rw [hlen, hpl]
@@ -402,7 +407,7 @@ theorem entry {tb : BitVec 64} {off : Nat} {StpE : MachineState → Prop} (hp : 
     have key : ¬ table.length ≤ 2 ^ point.length := fun h1 ↦ by
       rw [← hlen, ← hpl, ← hshl] at h1
       exact hc.2 (BitVec.eq_of_toNat_eq (by omega))
-    exact stop_of_walk hp wStop476 (by simp [stopEntries]) hpc this.1 this.2 (hbad (fun hok ↦ key hok.1) fun h ↦ key h.2.le)
+    exact stop_of_walk hp wStop476 (by simp [stopEntries]) hpc this.1 this.2 (hbad fun hok ↦ key hok.le)
   · -- The empty table: zero at the result, `ret`.
     obtain ⟨hm, hc, hpc⟩ := h
     obtain ⟨hsp, hkeep, hwr, hfind⟩ := entry_ret
@@ -439,7 +444,8 @@ theorem entry {tb : BitVec 64} {off : Nat} {StpE : MachineState → Prop} (hp : 
     obtain ⟨hm, hc, hpc⟩ := h
     have := hstop st hm entry_stops.2.1
     simp only [CondsOk, AllOf, and_true] at hc
-    refine stop_of_walk hp wStop481 (by simp [stopEntries]) hpc this.1 this.2 (hbad (fun hok ↦ ?_) fun h ↦ hnotSmall hc.2.2.1 (hsmallN h))
+    refine stop_of_walk hp wStop481 (by simp [stopEntries]) hpc this.1 this.2 (hbad fun ht ↦ ht.elim (hne hc.2.1) fun ht ↦
+      ht.elim (fun h ↦ hnotSmall hc.2.2.1 (hsmallN h)) fun hok ↦ ?_)
     have c1 := hc.1
     change (CmpOp.apply .ult .W64 (reg m .r8) (BitVec.ofNat 64 2) ||
       CmpOp.apply .eq .W64 (reg m .r8) (BitVec.ofNat 64 2)) = true at c1
@@ -456,7 +462,8 @@ theorem entry {tb : BitVec 64} {off : Nat} {StpE : MachineState → Prop} (hp : 
     obtain ⟨hm, hc, hpc⟩ := h
     have := hstop st hm entry_stops.2.2
     simp only [CondsOk, AllOf, and_true] at hc
-    refine stop_of_walk hp wStop481 (by simp [stopEntries]) hpc this.1 this.2 (hbad (fun hok ↦ ?_) fun h ↦ hnotSmall hc.2.2.2.1 (hsmallN h))
+    refine stop_of_walk hp wStop481 (by simp [stopEntries]) hpc this.1 this.2 (hbad fun ht ↦ ht.elim (hne hc.2.2.1) fun ht ↦
+      ht.elim (fun h ↦ hnotSmall hc.2.2.2.1 (hsmallN h)) fun hok ↦ ?_)
     have c1 := hc.1
     change (!CmpOp.apply .eq .W64 (BinOp.apply .bzhi .W64 (reg m .rdx) (lvS.eval env))
       (BitVec.ofNat 64 0)) = true at c1

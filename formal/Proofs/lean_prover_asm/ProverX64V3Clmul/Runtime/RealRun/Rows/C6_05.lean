@@ -17,7 +17,7 @@ the `XOR` table's loop (`b0Offset + Tbl.iOut .xor`), where `AtStart` is.
 - `C : CallG`: read from the memory at the entry (`AppendKit.lean`)
 - `m : MachineData`: the state at the entry; `st : MachineState`: the state at the cut
 
-The claim is an `Eventually` to `AtCopied` or `AppendStops` from the cut: it is the conclusion, not a premise.
+The claim is an `Eventually` to `AtCopied` or `AllocAbort` from the cut: it is the conclusion, not a premise.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows

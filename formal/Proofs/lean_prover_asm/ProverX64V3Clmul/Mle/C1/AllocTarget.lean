@@ -59,7 +59,7 @@ def mleEvalPar_alloc_libc : Prop :=
 theorem mleEvalPar_alloc_libc_holds : Deployment.C1.Target.mleEvalPar_alloc_libc :=
   fun h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 h16 _ hS σ T pool wp sc table point htb hoff hT hl m hm ↦
     (mleEvalPar_named_libc h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 h16 hS σ T pool wp sc table point htb hoff m hm).mono
-      fun _ h ↦ h.imp_right fun h ↦ h.named ⟨hT, hl⟩
+      fun _ h ↦ h.imp_right fun h ↦ h.named ⟨hT, hl.takes⟩
 
 /-- **C1.05 and C1.06, both evaluators return.** The row of the work plan names one text for the two statements above. -/
 def evaluatorsReturn : Prop := Deployment.C1.Target.mleEval_alloc_libc ∧ Deployment.C1.Target.mleEvalPar_alloc_libc

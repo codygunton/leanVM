@@ -120,7 +120,7 @@ theorem mleEvalPar_named_libc {km kt kr ke kp kl kf kd kj : Nat}
   obtain ⟨-, -, -, h0c, -⟩ := closed_budget S0
   exact StopIf.of_run (mleEvalPar_in_libc hpm hpt hpr hpe hpp hpl hpf hpd hpj hfit
     ((allocsVia_from ⟨m, _⟩ (hmal.up h0c) (hpma.up h0c)).mono fun _ ↦ .inr)
-    hfree htls hplt hdr hS .stopIf (fun h _ hs ↦ .inl (.inr ⟨fun hc ↦ h hc.1, hs⟩)) (fun h _ _ hs ↦ .inl (.inr ⟨fun hc ↦ h hc.2, hs⟩))
+    hfree htls hplt hdr hS .stopIf (fun h _ hs ↦ .inl (.inr ⟨fun hc ↦ h hc.1, hs⟩)) (fun h _ hs ↦ .inl (.inr ⟨fun hc ↦ h hc.2, hs⟩))
     σ pool wp sc table point htb hoff rfl rfl m hm)
 
 end

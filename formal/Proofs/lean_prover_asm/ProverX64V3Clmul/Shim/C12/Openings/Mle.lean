@@ -113,7 +113,7 @@ theorem to_evalPar [Host] {k : Nat} (hp : Placed code k) {rt0 rt2 rt3 rt : Runti
   have hb0 := hpre4.base hS
   have hS304 : 304 ≤ S := by unfold stackNeed at hS; omega
   refine entry (StpE := Stp) hp (fun h ↦ absurd h hbig) hS304 rfl rfl hpre (fun h ↦ ?_)
-    (fun h _ st hs ↦ .inl (hbad h st hs)) (fun h ↦ absurd h hbig) fun st hA' ↦ ?_
+    (fun h st hs ↦ .inl (hbad (fun hf ↦ h hf.takes) st hs)) (fun h ↦ absurd h hbig) fun st hA' ↦ ?_
   · rcases h with rfl | h
     · simp at hN
     · exact absurd h hbig

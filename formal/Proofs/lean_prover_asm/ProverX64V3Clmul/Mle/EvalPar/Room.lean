@@ -52,7 +52,7 @@ theorem mleEvalPar_room [Host] {km kt kr kp kf kd : Nat}
       (hfree2.up h0c) (fill_small hpf hpd (by omega)) fun _ _ _ _ _ hf _ h ↦ ⟨hf, h.alloc⟩)
     (fun pool wp sc thr r _ _ hr ↦ fill_small hpf hpd (by omega))
     (hm3.up h0c).via (hp4.up h0c).via (hfree.up h0c) (htls.up h0c) hplt (htls.up h0t) (Nat.le_trans hfit h0t) h24
-    (Nat.le_refl _) hdr (Nat.le_refl _) hS h160 (fun h ↦ absurd hok h) (fun h ↦ absurd hT h)
+    (Nat.le_refl _) hdr (Nat.le_refl _) hS h160 (fun h ↦ absurd hok.takes h) (fun h ↦ absurd hT h)
     fun _ _ _ _ _ hf _ h ↦ ⟨hf, h.alloc⟩
 
 end

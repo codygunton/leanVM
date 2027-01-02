@@ -27,8 +27,11 @@ open LeanVM.Parameters LeanVM.Prover LeanVM.Protocol.KeccakHash LeanVM.Protocol.
 
 The row says: "Derives OodPre from the commitment return and the assumed AddRootSpec. The code and inputs are premises."
 
-The statement covers this. The run can also end where `add_root` stops. `q` is any condition. If `add_root` stops under `q` only at a failed allocation (C3.05 proves this for a proof
-shorter than `2^61` bytes), so does this run (`AllocStopIf`). At `q = False` the premise is part of `AddRootSpec` and the end is any stop entry. -/
+The statement covers this. At 3677 the word at RSP+120, which `ood_sample` reads as its number of variables (`proveOodLoc.logN`), is the
+commitment's `log_n` (`proveCommitLoc.logN m0`): a run that reaches 3677 with another count there, and so draws and evaluates a point of another
+length, does not meet the end. The run can also end where `add_root` stops. `q` is any condition. If `add_root` stops under `q` only at a failed
+allocation (C3.05 proves this for a proof shorter than `2^61` bytes), so does this run (`AllocStopIf`). At `q = False` the premise is part of
+`AddRootSpec` and the end is any stop entry. -/
 def ood_entry : Prop :=
   ∀ [Host] {rt : Runtime} {S Sx : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K} {sponge : Sponge}
     {proof : List UInt8} {pv : VecHdr} {p : BitVec 64} {m0 m1 : MachineData} {k : Nat} {q : Prop}, Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k →
@@ -38,7 +41,8 @@ def ood_entry : Prop :=
     addRootStack Sx + 8 ≤ S → CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0 →
     OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0 → CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 m1 → m1.df = false →
     Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3677) ∧
-      AtOod rt S T pool wp cell sc msg sponge proof m0 s.data) ∨ AllocStopIf q s) ⟨m1, Host.addrOf (k + 3673)⟩
+      AtOod rt S T pool wp cell sc msg sponge proof m0 s.data ∧ frameWord s.data 120 = proveCommitLoc.logN m0) ∨ AllocStopIf q s)
+      ⟨m1, Host.addrOf (k + 3673)⟩
 
 theorem ood_entry_eq : Deployment.C1.Target.ood_entry = type_of% @ProverAsm.Commit.X64.Ood.Entry.ood_entry_allocIf := rfl
 
@@ -104,7 +108,9 @@ open LeanVM.Parameters LeanVM.Prover LeanVM.Protocol.KeccakHash LeanVM.Protocol.
 The row says: "Joins the root and sampling code to the MLE call from the assumed commitment boundary. The same committed table and the sampled point
 reach the evaluator. This does not establish the boundary in a real run."
 
-The statement covers this. The run can also stop, as `StopIf` says: for a short proof, few threads and sizes that `mle_eval_par`'s assertions take
+The statement covers this. The state `m` at 3677 from which `OodPost` is taken has the commitment's `log_n` as its number of variables
+(`proveOodLoc.logN m = proveCommitLoc.logN m0`), so the point drawn and the value appended are those of the committed table's own length: a
+run that draws a point of another length does not meet the end. The run can also stop, as `StopIf` says: for a short proof, few threads and sizes that `mle_eval_par`'s assertions take
 (`ParFits`), at a named stop of `rootStage`. That is after an allocation of `evalParCalls` failed in `mle_eval_par`, or at a failed allocation inside
 `add_root`, `sample_vec` or the transcript's reserve; for these three the call that failed is not named. The premise on `add_root` is C3.05's
 (`add_root_stop_placed`). The contract C1.07 asks more, which is not here: the state after the commitment in a real run.
@@ -134,6 +140,7 @@ def entry_ood : Prop :=
     Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3748) ∧ ∃ σ' lines buf cap m,
       OodPre rt S σ' T pool wp cell { sc with lines := lines } proveOodLoc
         (rootObserved sponge (commitRoot m0 msg)) (proof ++ digestBytes (commitRoot m0 msg)) buf cap msg m ∧
+      proveOodLoc.logN m = proveCommitLoc.logN m0 ∧
       OodPost rt S σ' T pool wp cell { sc with lines := lines } proveOodLoc
         (rootObserved sponge (commitRoot m0 msg)) (proof ++ digestBytes (commitRoot m0 msg)) buf cap msg m s.data) ∨
       StopIf (rootStage (failStage (evalParCalls km ke kp kf)))

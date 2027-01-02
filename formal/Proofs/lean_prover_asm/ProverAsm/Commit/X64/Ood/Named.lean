@@ -71,7 +71,7 @@ theorem ood_runNamed [Host] {G : Stage} {k : Nat} (hp : Placed code k) {rt : Run
     (fun σ pool wp sc' table point h1 h2 h3 h4 m' hm ↦ by
       rw [← h3, ← h4]
       exact sub_from (G := oodStage G) (d := SubSite.stage mleEvalParLabel G) (List.mem_cons_of_mem _ List.mem_cons_self)
-        (fun _ _ hs ↦ hs.imp_right fun h ↦ ⟨fun hc ↦ h.1 hc.2, h.2⟩) (hmle σ T pool wp sc' table point h1 h2 m' hm))
+        (fun _ _ hs ↦ hs.imp_right fun h ↦ ⟨fun hc ↦ h.1 ⟨hc.2.1, hc.2.2.takes⟩, h.2⟩) (hmle σ T pool wp sc' table point h1 h2 m' hm))
     (fun σ h' hc hlt m' h1 h2 h3 ↦ sub_from (G := oodStage G) (d := SubSite.place reserveSym AllocStop)
       (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
       (fun _ hr hs ↦ (Classical.em _).imp (fun hq ↦ ⟨hr, hs.2 hq⟩) fun hq ↦ ⟨hq, hs.1⟩)

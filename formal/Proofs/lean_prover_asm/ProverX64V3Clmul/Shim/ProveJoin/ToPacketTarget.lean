@@ -155,7 +155,7 @@ theorem mleEnds_of {cd : Nat} (K : ProverAsm.Contract.Prove.PlacedCode.RunCode c
   obtain ⟨-, hj, -, he⟩ := commit_fits hfit.1 hSw (Nat.le_refl (commitStack S0))
   have hs := ProverX64V3Clmul.Mle.EvalPar.mleEvalPar_named_libc hk.par h2 h3 hk.eval hk.packed h6 hk.fill h8 h9 hfit.1 hmal hpma hfree htls hplt (hdr _ hj.evalRuntime hj.evalWorkers) he.eval
   refine ⟨fun hT => ⟨rfl, fun σ pool wp sc table point a1 a2 a3 a4 m hm => ?_⟩, rfl, fun σ pool wp sc table point a1 a2 a3 a4 m hm => ?_⟩
-  · exact (hs σ T pool wp sc table point a1 a2 m hm).mono fun _ h => h.imp_right fun h => h.named ⟨hT, by rw [a3, a4]; exact hp⟩
+  · exact (hs σ T pool wp sc table point a1 a2 m hm).mono fun _ h => h.imp_right fun h => h.named ⟨hT, by rw [a3, a4]; exact hp.takes⟩
   · exact (eventually_reaches (hs σ T pool wp sc table point a1 a2 m hm)).mono fun _ ⟨h, hr⟩ => h.imp_right fun h => ⟨hr, h.elim (failStage_stop) (·.2)⟩
 
 /-- **From the end of the build to the packet**: each part has its own stage, and the ends after 3673 are those of `oodCallStage`, or any stop entry where there are `2^56` threads or more. -/
