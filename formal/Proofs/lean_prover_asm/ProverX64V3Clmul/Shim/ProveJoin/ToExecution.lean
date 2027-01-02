@@ -8,7 +8,7 @@ import ProverAsm.Heavy
 /-!
 # The entry of `prove_execution` on the execution that comes to the build (x86-64)
 
-**`toExecution`** proves the premise `ToExecution` of the join (`Pieces.lean`), from **`to_execution`**: an execution of a legal call of Prove that comes to the build's start (118) passed the entry of `prove_execution` after its call of `cpu::prove`, with all that the contracts of the later stages take there (`ExecutionPlace`): the run that the executor left (`AtProveExecution`), for a model of the executor that the contracts know (`ProveModel`).
+**`toExecution`** proves the premise `ToExecution` of the join (`Pieces.lean`), from **`to_execution`**: an execution of a legal call of Prove that comes to the build's start (118) passed the entry of `prove_execution` after its call of `cpu::prove`, with all that the contracts of the later stages take there (`ExecutionPlace`): the run that the executor left (`AtProveExecution`), for a model of the executor that the contracts know (`InputModel`).
 No place from that entry on is an error return of `prove_execution` before its build (`clean`), as the run has no unwritten read and its stack fits.
 
 The model gives the run of this execution for the program of this execution, and an error for each other program. So it says nothing of another call.
@@ -16,6 +16,7 @@ The model gives the run of this execution for the program of this execution, and
 
 namespace ProverX64V3Clmul.Shim.ProveJoin
 
+open ProverX64V3Clmul.Shim.ProveJoin.Rows (InputModel)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement LeanVM.Prover
 open ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage ProverAsm.Contract.Prove.Handoff
 open ProverAsm.Contract.Prove.PlacedCode (runCode)
@@ -86,23 +87,21 @@ theorem to_execution (P : ProveRun r b x R M t tb off Sw S Sc kp ke V eno) (B : 
     obtain ⟨Rp', hparts⟩ := P.replay ex hx
     obtain ⟨C, Rel, hC, hOnly, hR⟩ := one_model program (withPages (serialExec (Block := Unit) program y es) Pg) ⟨y.2.2.toList⟩
     have hrun := runsProg_of_serial P.valid A.made hser hx Rp' hparts at23.pages.1 (hC _ _)
-    have X : ProveModel C Rel x := {
+    have X : InputModel C Rel x := {
       once := hR x
-      known := fun p e ks _ h ↦ by
+      valid := P.valid
+      run := fun p e ks _ h _ ↦ by
         obtain rfl := hOnly _ _ _ _ _ h
-        exact ⟨_, _, _, _, (hrun e ks h).1⟩
-      span := fun p e ks _ h ↦ by
-        obtain rfl := hOnly _ _ _ _ _ h
-        exact (hrun e ks h).2 }
+        exact ⟨_, hx, Rp', hparts, hrun e ks h⟩ }
     have he := E.shared
     have hpre := he.1
     have hz : RunSizes mx := runSizes_of (hrun _ _ (hC _ _)).1 hpre.1.2.2.1 (fun y hy ↦ (hpre.1.1.2.2.1.2.2 y (hpre.1.2.2.2.2.2.1 y (by simp [hy]))).2.1) hpre.1.2.2.2.1
     have he' := he
     rw [hS] at he'
-    obtain ⟨cold, T, pool, wp, sc, Wb, -⟩ := pool_shared he' A.shared.image A.shared.writes A.shared.hole P.link.path (he.topology E.call.known)
+    obtain ⟨cold, T, pool, wp, sc, Wb, -, -, -, G, -⟩ := pool_shared he' A.shared.image A.shared.writes A.shared.hole P.link.path (he.topology E.call.known)
     rw [← hS] at Wb
     refine ⟨C, Rel, σL, _, _, ebl, kbl, mx, cold, T, pool, wp, sc, q, at23.order.trans hpq, hqd.trans order, by rw [hq, show Kraken.label! proveExecutionLabel = Host.addrOf ke from K.main.label (j := 0) rfl], X,
-      ⟨A, hC _ _, ⟨HL, he⟩, E.call, E.tables, hz, Wb⟩, fun j _ h ↦ ?_⟩
+      ⟨A, hC _ _, ⟨HL, he⟩, E.call, E.tables, hz, Wb, G⟩, fun j _ h ↦ ?_⟩
     have hu : (serialExec (Block := Unit) program y es).unconstrainedReads = [] := Array.toList_eq_nil_iff.2 at69.read
     exact fits ((lateResult_iff (ks := ⟨y.2.2.toList⟩) (x := x) hu).1 (frontErr_result h he'.1))
 

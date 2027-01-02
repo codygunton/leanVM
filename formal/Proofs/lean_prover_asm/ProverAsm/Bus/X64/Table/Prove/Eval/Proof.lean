@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Field.Powers.Exec
 public import ProverAsm.Bus.X64.Table.Prove.RoundKeep
 import ProverAsm.Bus.X64.BodyKit.Arith
 import ProverAsm.Bus.X64.Table.Prove.Eval.Walks
@@ -74,7 +75,7 @@ section
 variable [Host] {c : TCall} {k : Nat} {σ' : RtState} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} {m : MachineData} {st : MachineState} {b : F192}
 
 /-- The table of the reduction, in the image. -/
-theorem nib_word (he : Entry c) (H : HomeC c) {f : Nat} (hk : KeptC c f σ' lines own m) :
+public theorem nib_word (he : Entry c) (H : HomeC c) {f : Nat} (hk : KeptC c f σ' lines own m) :
     Seen c.S c.m0 m.dmem (addrOf ".LCPI336_5", 16) ∧ (ByteWord m.dmem (addrOf ".LCPI336_5" + BitVec.ofNat 64 0) 8 (BitVec.ofNat 64 gSpillLo) ∧ ByteWord m.dmem (addrOf ".LCPI336_5" + BitVec.ofNat 64 8) 8 (BitVec.ofNat 64 gSpillHi)) ∧
       (addrOf ".LCPI336_5").toNat % 16 = 0 := by
   have ht : (".LCPI336_5", reduceNibbles) ∈ tableRodata := by simp [tableRodata, tableConsts]

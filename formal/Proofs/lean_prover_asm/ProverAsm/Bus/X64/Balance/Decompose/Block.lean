@@ -29,8 +29,8 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 @[expose] public section
 
 /-- `a + b`, `a · b` on words. -/
-abbrev addS (a b : Sym) : Sym := .bin .add .W64 a b
-abbrev mulS (a b : Sym) : Sym := .bin .mul .W64 a b
+abbrev adS (a b : Sym) : Sym := .bin .add .W64 a b
+abbrev muS (a b : Sym) : Sym := .bin .mul .W64 a b
 abbrev xorS (a b : Sym) : Sym := .bin .xor .W64 a b
 
 /-- Side `s`'s ghost `g`, of the seven at `1680 + 64 s`. -/
@@ -38,11 +38,11 @@ def sv (s g : Nat) : Sym := .var (g + 7 * s)
 
 /-- The blocks loop's constants for side `s`. -/
 def blockConstW (s : Nat) : List Write :=
-  [slotW 104 (sv s 60), slotW 1080 (addS (.lit 16) (sv s 59)), slotW 1280 (.var (43 + 4 * s)),
+  [slotW 104 (sv s 60), slotW 1080 (adS (.lit 16) (sv s 59)), slotW 1280 (.var (43 + 4 * s)),
     slotW 720 (.var (44 + 4 * s)), slotW 48 (.var 56), slotW 896 (.var 56), slotW 1072 (.var (78 + s)),
-    slotW 712 (.lit 6), slotW 608 (.var 36), slotW 16 (mulS (.var 36) (.lit 56)),
-    slotW 64 (addS (.var 35) (mulS (.var 36) (.lit 56))),
-    slotW 640 (addS (sv s 57) (mulS (addS (sv s 58) (mulS (sv s 58) (.lit 4))) (.lit 8))),
+    slotW 712 (.lit 6), slotW 608 (.var 36), slotW 16 (muS (.var 36) (.lit 56)),
+    slotW 64 (adS (.var 35) (muS (.var 36) (.lit 56))),
+    slotW 640 (adS (sv s 57) (muS (adS (sv s 58) (muS (sv s 58) (.lit 4))) (.lit 8))),
     slotW 1872 (sv s 61), slotW 1880 (sv s 62),
     slotW 2368 (xorS (sv s 63) (sv s 61)), slotW 2376 (xorS (sv s 63) (sv s 62)),
     slotW 2384 (sv s 63), slotW 2392 (xorS (sv s 62) (sv s 61)),
@@ -80,7 +80,7 @@ def bCut (s i : Nat) (blk : Sym) (extra : List (Nat × Nat)) (regs : List (Reg64
 def blkWs : List Write := [⟨8, 8, 8, .var 91⟩, ⟨8, 16, 8, .var 92⟩, ⟨8, 24, 8, .var 93⟩]
 
 /-- The address of the owner entry `owners[s][b]`. -/
-def ownerAddr : Sym := addS (.var 88) (mulS (addS (.var 81) (mulS (.var 81) (.lit 2))) (.lit 8))
+def ownerAddr : Sym := adS (.var 88) (muS (adS (.var 81) (muS (.var 81) (.lit 2))) (.lit 8))
 
 /-- **The blocks loop's head** (4871) at side `s`; its walk's call (`free` of the jobs' buffer) returns to the side's
 end (5314). -/
@@ -96,7 +96,7 @@ words (regions 8 and 9 are new there, their bytes the facts'). -/
 def cBk0 (s : Nat) : Cut2 := { cBk s with words := (cD s).words ++ blockConstW s ++ blockVarW (.ptr 8 0) }
 
 /-- The address of the block's offset, `offsets[b]` of side `s`'s layout. -/
-def offAddr (s : Nat) : Sym := addS (.var (43 + 4 * s)) (mulS (.var 81) (.lit 8))
+def offAddr (s : Nat) : Sym := adS (.var (43 + 4 * s)) (muS (.var 81) (.lit 8))
 
 /-- **An owned block** (4892), its index checked against the layout's offsets: region 9 the owner entry's table
 (its 8 bytes past the tag, ghost 132; read-only, new at the edge from `cBk s`); RBP `κ`, RAX three times the
@@ -104,13 +104,13 @@ index. The entry's 24 bytes need not be one range that does not wrap (`OwnersAt`
 of its words is a region of its own, at its own cut. -/
 def cOw (s : Nat) : Cut2 :=
   bCut s 4892 (.ptr 8 0) [(85, 40), (132, 8)]
-    [(.rbp, .var 93), (.rax, addS (.var 81) (mulS (.var 81) (.lit 2)))] blkWs [8, 9] [(ownerAddr, 9, -8)]
+    [(.rbp, .var 93), (.rax, adS (.var 81) (muS (.var 81) (.lit 2)))] blkWs [8, 9] [(ownerAddr, 9, -8)]
 
 /-- `μ - κ`, the selector's bit count. -/
 def selN : Sym := .bin .sub .W64 (.var 56) (.var 93)
 
 /-- The selector's bits' bytes, `24 (μ - κ)`. -/
-def sel24 : Sym := addS (mulS selN (.lit 8)) (mulS (mulS selN (.lit 8)) (.lit 2))
+def sel24 : Sym := adS (muS selN (.lit 8)) (muS (muS selN (.lit 8)) (.lit 2))
 
 /-- **The owner entry's first column** (4903), the bits' count checked: region 9 the entry's column (16 bytes past
 its tag, ghost 133), 10 the block's offset (8 bytes, born: the layout's offsets are a block the code allocated),
@@ -119,7 +119,7 @@ address; the bits' bytes at `192`. -/
 def cOf (s : Nat) : Cut2 :=
   bCut s 4903 (.ptr 8 0) [(85, 40), (133, 8), (97, 8)]
     [(.rbp, .var 93), (.r12, selN), (.r13, .var 98), (.rax, ownerAddr)] (blkWs ++ [slotW 192 sel24]) [8, 9, 10]
-    [(ownerAddr, 9, -16), (offAddr s, 10, 0)] [10]
+    [(ownerAddr, 9, -16), (offAddr s, 10, 0)] [10] (ret := 4916)
 
 /-- The owned block's words from the selector on: the table's first column (`232`), the selector's bits' buffer
 (`584`) and count (`704`). -/
@@ -130,21 +130,21 @@ def selR : List (Reg64 × Sym) := [(.r12, selN), (.r13, .var 98), (.r14, .var 10
 
 /-- **After `__rust_alloc`** of the selector's bits (4916): RAX the buffer (ghost 100). -/
 def cA (s : Nat) : Cut2 :=
-  bCut s 4916 (.var 85) [] ((.rax, .var 100) :: selR) [slotW 232 (.var 99)]
+  bCut s 4916 (.var 85) [] ((.rax, .var 100) :: selR) [slotW 232 (.var 99), slotW 160 (.lit 8)]
 
 /-- **The selector's bits' buffer** (5026), allocated or dangling when empty. -/
-def cSel (s : Nat) : Cut2 := bCut s 5026 (.var 85) [] selR selW
+def cSel (s : Nat) : Cut2 := bCut s 5026 (.var 85) [] selR selW (ret := 5091)
 
 /-- **Two bits** (5052): region 8 the two slots (48 bytes, born), 32 bytes below RDX (ghost 109); RAX the bit's index
 (ghost 104), RCX the bits' even count (134). -/
 def cP2 (s : Nat) : Cut2 :=
   bCut s 5052 (.var 85) [(103, 48)] (selR ++ [(.rax, .var 104), (.rcx, .var 134), (.rdx, .var 109)]) selW
-    [] [(.var 109, 8, 32)] [8]
+    [] [(.var 109, 8, 32)] [8] (ret := 5091)
 
 /-- **The last bit** (5071): region 8 its slot (24 bytes, born), RAX its index (ghost 104). -/
-def cS1 (s : Nat) : Cut2 :=
-  bCut s 5071 (.var 85) [(103, 24)] (selR ++ [(.rax, .var 104)]) selW [] [(addS (.var 100) (mulS (addS (.var 104)
-    (mulS (.var 104) (.lit 2))) (.lit 8)), 8, 0)] [8]
+def cSo (s : Nat) : Cut2 :=
+  bCut s 5071 (.var 85) [(103, 24)] (selR ++ [(.rax, .var 104)]) selW [] [(adS (.var 100) (muS (adS (.var 104)
+    (muS (.var 104) (.lit 2))) (.lit 8)), 8, 0)] [8] (ret := 5091)
 
 /-- `eq_eval`'s result at `976` (ghosts 105 to 107). -/
 def eqW : List Write := [slotW 976 (.var 105), slotW 984 (.var 106), slotW 992 (.var 107)]
@@ -153,29 +153,29 @@ def eqW : List Write := [slotW 976 (.var 105), slotW 984 (.var 106), slotW 992 (
 def cE (s : Nat) : Cut2 := bCut s 5091 (.var 85) [] [(.r13, .var 98)] (selW ++ eqW)
 
 /-- The address of `forms[s][t]`. -/
-def formAddr (s : Nat) : Sym := addS (.var (78 + s)) (mulS (addS (.var 98) (mulS (.var 98) (.lit 8))) (.lit 8))
+def formAddr (s : Nat) : Sym := adS (.var (78 + s)) (muS (adS (.var 98) (muS (.var 98) (.lit 8))) (.lit 8))
 
 /-- **The block's form** (5093), the table checked against `forms[s]`' length: region 8 the block (read-only), 9 the
 form `forms[s][t]` (72 bytes, born: the forms are blocks the code allocated). -/
-def cF (s : Nat) : Cut2 :=
-  bCut s 5093 (.ptr 8 0) [(85, 40), (108, 72)] [(.r13, .var 98)] (selW ++ eqW) [8] [(formAddr s, 9, 0)] [9]
+def cFo (s : Nat) : Cut2 :=
+  bCut s 5093 (.ptr 8 0) [(85, 40), (108, 72)] [(.r13, .var 98)] (selW ++ eqW) [8] [(formAddr s, 9, 0)] [9] (ret := 5227)
 
 /-- The coefficient's factors `eq_hi`'s products need (`192`, `144`, `160`, ghosts 114 to 119) and the form's
 address (`96`, ghost 120). -/
-def coefW : List Write :=
+def coW : List Write :=
   [slotW 192 (.var 114), slotW 200 (.var 115), slotW 144 (.var 116), slotW 152 (.var 117), slotW 160 (.var 118),
     slotW 168 (.var 119), slotW 96 (.var 120)]
 
-/-- **A coordinate of an owned block** (5161): region 8 `w`'s entry (24 bytes, read-only), R12 past its first 16
+/-- **A coordinate of an owned block** (5161): region 8 `w`'s entry (24 bytes, read-only, born), R12 past its first 16
 bytes, R13 the coordinate's index less one (ghost 111), RBP the coordinate (112), R14 the bytes left (113). -/
 def cC (s : Nat) : Cut2 :=
   bCut s 5161 (.var 85) [(110, 24)] [(.r12, .ptr 8 16), (.r13, .var 111), (.rbp, .var 112), (.r14, .var 113)]
-    (selW ++ coefW) [8]
+    (selW ++ coW) [8] [] [8] (ret := 5218)
 
 /-- **After `accumulate_form`** (5218). -/
 def cAc (s : Nat) : Cut2 :=
   bCut s 5218 (.var 85) [] [(.r12, .var 121), (.r13, .var 111), (.rbp, .var 112), (.r14, .var 113)]
-    (selW ++ coefW)
+    (selW ++ coW) (ret := 5227)
 
 /-- **After `free`** of the selector's bits (5227). -/
 def cFr (s : Nat) : Cut2 := bCut s 5227 (.var 85) [] [] []
@@ -198,7 +198,7 @@ def kR : List (Reg64 × Sym) := [(.r12, .var 95), (.r13, .var 94), (.rbp, .var 9
 /-- **A claim at `κ = 0`** (4967): region 8 the claim (56 bytes, read-only, born: a block the code allocated) at R15 +
 RAX (ghost 124). -/
 def cQ0 (s : Nat) : Cut2 :=
-  bCut s 4967 (.var 85) [(125, 56)] (kR ++ [(.rax, .var 124)]) [] [8] [(addS (.var 35) (.var 124), 8, 0)] [8]
+  bCut s 4967 (.var 85) [(125, 56)] (kR ++ [(.rax, .var 124)]) [] [8] [(adS (.var 35) (.var 124), 8, 0)] [8]
 
 /-- **A claim at `κ > 0`** (4977): region 8 the claim (56 bytes, read-only, born), RAX its address. -/
 def cQ (s : Nat) : Cut2 :=
@@ -209,7 +209,7 @@ RCX + RDX − 16 and RBX + RDX − 16; RSI the coordinates left (ghost 130). -/
 def cPt (s : Nat) : Cut2 :=
   bCut s 4985 (.var 85) [(128, 24), (129, 24)]
     (kR ++ [(.rax, .var 125), (.rcx, .var 126), (.rdx, .var 127), (.rsi, .var 130)]) [] [8, 9]
-    [(addS (.var 126) (.var 127), 8, 16), (addS (.var 55) (.var 127), 9, 16)] [8, 9]
+    [(adS (.var 126) (.var 127), 8, 16), (adS (.var 55) (.var 127), 9, 16)] [8, 9]
 
 /-- **A job** (5006): region 8 the job (16 bytes, read-only, born) at RDX, RAX the bytes left (ghost 122). -/
 def cJ (s : Nat) : Cut2 :=
@@ -217,7 +217,7 @@ def cJ (s : Nat) : Cut2 :=
 
 /-- **A new job** (4936): region 8 its slot (16 bytes, born) at the jobs' end. -/
 def cN (s : Nat) : Cut2 :=
-  bCut s 4936 (.var 85) [(123, 16)] kR [] [] [(addS (.var 82) (.bin .shl .W64 (.var 83) (.lit 4)), 8, 0)] [8]
+  bCut s 4936 (.var 85) [(123, 16)] kR [] [] [(adS (.var 82) (.bin .shl .W64 (.var 83) (.lit 4)), 8, 0)] [8]
 
 /-- The blocks loop's variables after `grow_one` of the jobs, until 4935 copies their new buffer to `8`:
 `blockVarW` without that copy. -/
@@ -235,7 +235,7 @@ def cG (s : Nat) : Cut2 := gCut s 5021
 at R13 + RAX (ghost 122). -/
 def cKc (s : Nat) : Cut2 :=
   bCut s 5036 (.var 85) [(94, 32)] [(.r13, .var 91), (.r12, .var 131), (.rax, .var 122)] [] [8]
-    [(addS (.var 91) (.var 122), 8, 0)]
+    [(adS (.var 91) (.var 122), 8, 0)]
 
 /-- **The coordinates loop's step** (4946): R13 the coordinate's address. -/
 def cKs (s : Nat) : Cut2 := bCut s 4946 (.var 85) [] [(.r13, .var 94), (.r12, .var 95), (.rbp, .var 93)] []
@@ -258,7 +258,7 @@ def cGr (s : Nat) : Cut2 := gCut s 4933
 
 /-- The jobs loop's words: the jobs' capacity (`8`), buffer (`16`) and end (`32`), `μ` (`48`). -/
 def jobsW : List Write :=
-  [slotW 8 (.var 84), slotW 16 (.var 82), slotW 32 (addS (.var 82) (.bin .shl .W64 (.var 83) (.lit 4))),
+  [slotW 8 (.var 84), slotW 16 (.var 82), slotW 32 (adS (.var 82) (.bin .shl .W64 (.var 83) (.lit 4))),
     slotW 48 (.var 56)]
 
 /-- A cut of the jobs loop at directive `i`, side `s`: `cD s`'s regions and words, the jobs', and `extra` regions
@@ -286,7 +286,7 @@ def jR : List (Reg64 × Sym) := [(.r13, .var 143), (.rbp, .var 141), (.r12, .var
 bytes), both read-only; its walk's call (`mle_eval_par`) returns to 5274. -/
 def cJc (s : Nat) : Cut2 :=
   jCut s 5264 [(143, 16), (148, 16)] [(.r13, .ptr 7 0), (.rbp, .var 141), (.r12, .var 142)] [] [7, 8]
-    [(addS (.var 24) (.bin .shl .W64 (.var 142) (.lit 4)), 8, 0)] [7] (ret := 5274)
+    [(adS (.var 24) (.bin .shl .W64 (.var 142) (.lit 4)), 8, 0)] [7] (ret := 5274)
 
 /-- `mle_eval_par`'s value at `1248` (ghosts 144 to 146). -/
 def valW : List Write := [slotW 1248 (.var 144), slotW 1256 (.var 145), slotW 1264 (.var 146)]
@@ -303,8 +303,8 @@ def cJs (s : Nat) : Cut2 := jCut s 5284 [] jR valW (ret := 5291)
 /-- **After `__rust_alloc`** of the point's copy (5291): RAX the buffer (ghost 147), R15 its bytes; its walk's call
 (`memcpy`) returns to 5298. -/
 def cJa (s : Nat) : Cut2 :=
-  jCut s 5291 [] (jR ++ [(.rax, .var 147), (.r15, addS (mulS (.var 141) (.lit 8))
-    (mulS (mulS (.var 141) (.lit 8)) (.lit 2)))]) valW (ret := 5298)
+  jCut s 5291 [] (jR ++ [(.rax, .var 147), (.r15, adS (muS (.var 141) (.lit 8))
+    (muS (muS (.var 141) (.lit 8)) (.lit 2)))]) valW (ret := 5298)
 
 /-- **After `memcpy`** of the point (5298): R14 the copy. -/
 def cJp (s : Nat) : Cut2 := jCut s 5298 [] (jR ++ [(.r14, .var 147)]) valW
@@ -318,11 +318,11 @@ def cJg (s : Nat) : Cut2 := jCut s 5307 [] (jR ++ [(.r14, .var 147), (.r15, .var
 
 /-- **The claim's slot** (5241): region 7 the claim (56 bytes, born) at the claims' end. -/
 def cJw (s : Nat) : Cut2 :=
-  jCut s 5241 [(149, 56)] (jR ++ [(.r14, .var 147), (.r15, .var 36)]) valW [] [(addS (.var 35) (mulS (.var 36)
+  jCut s 5241 [(149, 56)] (jR ++ [(.r14, .var 147), (.r15, .var 36)]) valW [] [(adS (.var 35) (muS (.var 36)
     (.lit 56)), 7, 0)] [7] (ret := 5314)
 
 /-- **The side's end** (5314), the jobs freed. -/
-def cS (s : Nat) : Cut2 := { cD s with i := 5314, regs := [(.rsp, .ptr 0 8)], ret := 0 }
+def cEnd (s : Nat) : Cut2 := { cD s with i := 5314, regs := [(.rsp, .ptr 0 8)], ret := 0 }
 
 /-- The writes of a leaf from `cO s`: the frame below the pushes. -/
 def limO : List (Nat × Nat × Nat) := [(0, 0, 2416)]
@@ -332,7 +332,7 @@ def quietChk (σ : List (Nat × Sym)) (A B : Cut2) (p : Nat) (S : SState) : Bool
   edgeOk2 σ A B p S [] && (A.dirty ++ []).all (covered σ [] A B) && S.mem.isEmpty
 
 /-- The cuts of the blocks loop's walks. -/
-def cutsB : List Nat :=
+def cutsK : List Nat :=
   cuts ++ [4806, 4882, 4892, 4903, 5026, 5071, 4950, 4955, 4967, 4977, 5006, 5093, 5257, 5264, 5301]
 
 end

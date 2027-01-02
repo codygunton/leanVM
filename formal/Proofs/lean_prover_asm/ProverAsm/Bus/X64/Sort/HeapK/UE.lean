@@ -171,8 +171,15 @@ theorem heapsort_spec [Host] {rt : Runtime} {S n1 k : Nat} (hp : Placed code k) 
   HeapK.heapsort_spec C hp (hp.label (j := 0) rfl) hS usizeEAt_local usizeEAt_mapped usizeEAt_moves
     (fun _ _ => Nat.le_total _ _) (fun h1 h2 => Nat.le_trans h1 h2)
 
+/-- **`heapsort<(usize, F192)>` meets its contract without a stop** from one element on, with 40 bytes of stack. -/
+theorem heapsort_nostop [Host] {rt : Runtime} {S n1 k : Nat} (hp : Placed code k) (hS : 40 ≤ S) :
+    UnstableS NoStop heapsortUsizeELabel rt S UsizeEAt 32 1 n1 LeUE :=
+  HeapK.heapsort_nostop C hp (hp.label (j := 0) rfl) hS usizeEAt_local usizeEAt_mapped usizeEAt_moves
+    (fun _ _ => Nat.le_total _ _) (fun h1 h2 => Nat.le_trans h1 h2)
+
 end
 
 #guard_axioms heapsort_spec
+#guard_axioms heapsort_nostop
 
 end ProverAsm.Bus.X64.Sort.HeapK.UE

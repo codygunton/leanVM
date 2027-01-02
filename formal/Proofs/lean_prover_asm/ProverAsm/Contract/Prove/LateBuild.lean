@@ -171,6 +171,43 @@ variable {prog : LeanIsaProgram} {κ : Nat} {img : MemoryImage κ} {steps : Arra
 /-- The block of the build's message: the buffer and the capacity of the `Vec` at `1824(%rsp)`. -/
 def msgBlock (m1 m2 : MachineData) : BitVec 64 × Nat := vecBlock m2.dmem (frameAt m1 1824) 8
 
+/-- **A block of the `Witness` at the build's end** is off the stack, off what a dispatch and the pool's threads use, and off the scratches: it was the runtime's or unmapped at 118. -/
+theorem witness_off (hB : BuildPreAt none rt₀ S σ1 T pool wp cell tb sc proveBuildLoc a m1) (hE : BuildEndAt rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2)
+    {b : BitVec 64 × Nat} (hb : b ∈ witnessBlocks m2.dmem (proveBuildLoc.witness m1)) : ∀ q, InRange b.1 b.2 q →
+      ¬ scratchRet m2 S q ∧ ¬ Shared σ2 T pool wp cell { sc with lines := lines' } m2.dmem q ∧ ¬ InRegions (({ sc with lines := lines' } : Scratches).regions T) q := by
+  intro q hq
+  obtain ⟨_, -, hr, -, -, -, hD, -, -, -, -, hfresh, -, -, -, -, hlines, -⟩ := hE
+  have hline := hlines b hb
+  have hf := hfresh b hb
+  have hlv : b ∈ σ2.live := hf.2.1
+  have hP2 := hD.2.2.1
+  obtain ⟨-, -, hF1, -, hP1, -⟩ := hB
+  have hq' := hq
+  obtain ⟨i, hi, rfl⟩ := range_offset hq'
+  obtain ⟨g1, -, g3⟩ := hf.1.2.2 i hi
+  refine ⟨fun hx ↦ g3 ?_, fun hx ↦ ?_, fun ⟨r, hr', hx⟩ ↦ ?_⟩
+  · unfold scratchRet at hx ⊢
+    rwa [hr] at hx
+  · -- the pool used it at 118, so it was data memory of its owner
+    have hs := (shared_safe hP1 hF1 (shared_back hD hx)).1
+    rcases g1 with g1 | g1 | g1
+    · exact hs.2 g1
+    · exact ProverAsm.Runtime.not_none_of_some hs.1 g1
+    · exact g1
+  · obtain ⟨j, hj, hr'⟩ := List.mem_flatMap.mp hr'
+    have hj := List.mem_range.mp hj
+    rcases List.mem_cons.mp hr' with rfl | hr'
+    · exact (hP2.1.2.2.2.1 j hj).2.2.2.2.2.2 _ (.inl hx) _ hlv hq'
+    · obtain rfl := List.mem_singleton.mp hr'
+      by_cases h0 : 0 < (lines' j).2
+      · exact hline j hj (live_eq hD.1.2.1 hlv ((hP2.1.2.2.2.1 j hj).2.1 h0) hq' hx)
+      · have : (lineBlock (lines' j)).2 = 0 := by
+          show lineBytes * (lines' j).2 = 0
+          rw [Nat.eq_zero_of_not_pos h0, Nat.mul_zero]
+        unfold InRange at hx
+        dsimp only at hx
+        omega
+
 /-- **`LateState` at the build's end**, for the `Witness` `w` that the memory holds. `hrate`: R13 is the rate at 118. -/
 theorem lateState_of_witness (hS : 8 ≤ S) (h : CallImage proveImageAll σe tb o n unit R buf cap me)
     (htb : sc.tbs 0 = tb)
@@ -193,8 +230,7 @@ theorem lateState_of_witness (hS : 8 ≤ S) (h : CallImage proveImageAll σe tb 
   have h136 := hE.slot (k := 136) (v := (reg m1 .r13).toNat) (by simp [proveBuildLoc])
   have h920 := hE.slot (k := 920) (v := 2 ^ 63 - 8) (by simp [proveBuildLoc])
   have hE' := hE
-  obtain ⟨_, -, hr, hdf, -, -, hD, hk, hw, -, -, hfresh, -, -, -, -, hlines, -⟩ := hE
-  have hline := hlines (msgBlock m1 m2) (List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self))
+  obtain ⟨_, -, hr, hdf, -, -, hD, -, hw, -, -, hfresh, -⟩ := hE
   have hP2 := hD.2.2.1
   have hfr : ∀ k, frameAt m1 k = frameAt m2 k := fun k ↦ by
     unfold frameAt
@@ -209,7 +245,7 @@ theorem lateState_of_witness (hS : 8 ≤ S) (h : CallImage proveImageAll σe tb 
   have hf := hfresh (msgBlock m1 m2) (List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self))
   have hlv : msgBlock m1 m2 ∈ σ2.live := hf.2.1
   have hks := vec_message hW.1
-  obtain ⟨-, hal, hF1, hRt1, hP1, -⟩ := hB
+  obtain ⟨-, hal, -⟩ := id hB
   refine ⟨{
     rt := hRt
     eight := hS
@@ -231,31 +267,7 @@ theorem lateState_of_witness (hS : 8 ≤ S) (h : CallImage proveImageAll σe tb 
     capLe := hks.2
     block := hblk ▸ hlv
     off := fun q hq ↦ ?_ }, witness_msgNe hW⟩
-  have hq' : InRange (msgBlock m1 m2).1 (msgBlock m1 m2).2 q := by rw [hblk]; exact hq
-  obtain ⟨i, hi, rfl⟩ := range_offset hq'
-  obtain ⟨g1, -, g3⟩ := hf.1.2.2 i hi
-  refine ⟨fun hx ↦ g3 ?_, fun hx ↦ ?_, fun ⟨r, hr', hx⟩ ↦ ?_⟩
-  · unfold scratchRet at hx ⊢
-    rwa [hr] at hx
-  · -- the pool used it at 118, so it was data memory of its owner
-    have hs := (shared_safe hP1 hF1 (shared_back hD hx)).1
-    rcases g1 with g1 | g1 | g1
-    · exact hs.2 g1
-    · exact ProverAsm.Runtime.not_none_of_some hs.1 g1
-    · exact g1
-  · obtain ⟨j, hj, hr'⟩ := List.mem_flatMap.mp hr'
-    have hj := List.mem_range.mp hj
-    rcases List.mem_cons.mp hr' with rfl | hr'
-    · exact (hP2.1.2.2.2.1 j hj).2.2.2.2.2.2 _ (.inl hx) _ hlv hq'
-    · obtain rfl := List.mem_singleton.mp hr'
-      by_cases h0 : 0 < (lines' j).2
-      · exact hline j hj (live_eq hRt.2.2.1 hlv ((hP2.1.2.2.2.1 j hj).2.1 h0) hq' hx)
-      · have : (lineBlock (lines' j)).2 = 0 := by
-          show lineBytes * (lines' j).2 = 0
-          rw [Nat.eq_zero_of_not_pos h0, Nat.mul_zero]
-        unfold InRange at hx
-        dsimp only at hx
-        omega
+  exact witness_off hB hE' (List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self)) q (show InRange (msgBlock m1 m2).1 (msgBlock m1 m2).2 q by rw [hblk]; exact hq)
 
 end
 

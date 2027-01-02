@@ -42,13 +42,6 @@ def Call.EndW [Host] (c : Call) (it q : BitVec 64) : Prop :=
   DispatchMem c.S c.σ c.pool c.wp c.T c.sc c.m0 q ∨ InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q ∨
     InRange c.a.src 32 q ∨ q = it
 
-/-- **The plan that an encode returns** in its result at `res`, for `T` threads: `deep_start`, `max_g`, and the defer
-flag, which is set if the deep layers are some but not all of them. -/
-def ExactPlanAt (T : Nat) (a : TransformArgs) (res : BitVec 64) (d : DataMem) : Prop :=
-  let deep := planDeepStart T a.N a.numNtts a.start
-  UsizeAt d (off res 24) deep ∧ UsizeAt d (off res 32) (planFit (2 ^ 17) a.numNtts) ∧
-    BytesAt d (off res 40) [if 0 < deep ∧ deep < a.N then 1 else 0]
-
 /-- **After the sink's last call**, the runtime at `σ`, the workers' lines `ls`, `bs` the blocks in the order of the
 sink's calls, `f` the defer flag: the window's rows are finished, or with the flag they are the rows before the deep
 layers. -/

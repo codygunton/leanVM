@@ -30,19 +30,19 @@ variable [Host] {k Sr : Nat} {c : Call} {shs : List (Nat × Nat)} {gs : List (Li
   {d0 : MachineData} {R : MachineState → Prop}
 
 /-- **Before the buffer is there**: the first task is at `1144`, the iterator at `1392` has the others left. -/
-structure First (c : Call) (shs : List (Nat × Nat)) (gs : List (List LeafBlock)) (xs : List (Nat × Nat × Nat)) (own0 : List (BitVec 64 × Nat)) (bs bg : BitVec 64 × Nat) (d0 : MachineData) (t : Nat × Nat × Nat) (m : MachineData) : Prop where
+structure FirstTask (c : Call) (shs : List (Nat × Nat)) (gs : List (List LeafBlock)) (xs : List (Nat × Nat × Nat)) (own0 : List (BitVec 64 × Nat)) (bs bg : BitVec 64 × Nat) (d0 : MachineData) (t : Nat × Nat × Nat) (m : MachineData) : Prop where
   stay : Stay c tkL ((balancePs c.m0, 288) :: own0) d0 m
   task : xs[0]? = some t ∧ TaskAt m.dmem (bf c.m0 1144) t
   iter : ItAt c shs gs xs bs bg 1392 1 m
 
-theorem First.keep (C : LoopCtx k Sr c shs gs xs own0 bs bg s0) {t : Nat × Nat × Nat} {m m' : MachineData} (h : First c shs gs xs own0 bs bg d0 t m) {L : List (Nat × Nat)} (hs : Stay c L ((balancePs c.m0, 288) :: own0) m m')
-    (hc : clear L 1144 24 = true) (hc' : clear L 1392 152 = true) (hL : ((tkL ++ L).all fun r ↦ Nat.ble r.2 r.1 || tkL.any fun r' ↦ Nat.ble r'.1 r.1 && Nat.ble r.2 r'.2) = true) : First c shs gs xs own0 bs bg d0 t m' :=
+theorem FirstTask.keep (C : LoopCtx k Sr c shs gs xs own0 bs bg s0) {t : Nat × Nat × Nat} {m m' : MachineData} (h : FirstTask c shs gs xs own0 bs bg d0 t m) {L : List (Nat × Nat)} (hs : Stay c L ((balancePs c.m0, 288) :: own0) m m')
+    (hc : clear L 1144 24 = true) (hc' : clear L 1392 152 = true) (hL : ((tkL ++ L).all fun r ↦ Nat.ble r.2 r.1 || tkL.any fun r' ↦ Nat.ble r'.1 r.1 && Nat.ble r.2 r'.2) = true) : FirstTask c shs gs xs own0 bs bg d0 t m' :=
   ⟨⟨(h.stay.fr.trans hs.fr).mono hL, h.stay.own.trans hs.own⟩, ⟨h.task.1, h.task.2.keep (hs.eqs hc (by decide))⟩, h.iter.keep C hs (fun b hx ↦ List.mem_cons_of_mem _ hx) hc' (by decide)⟩
 
 /-- **The first call of `next`** (2280 to 2281). -/
 theorem first_next (C : LoopCtx k Sr c shs gs xs own0 bs bg s0) (h0 : 0 < xs.length) {σ' : RtState} (hb : Body c σ' lines own0 0 st.data) (hdi : reg st.data .rdi = bf c.m0 1136) (hsi : reg st.data .rsi = bf c.m0 1392)
     (hi : ItAt c shs gs xs bs bg 1392 0 st.data) (hpc : st.pc = Host.addrOf (k + 2280)) (hs : Reaches s0 st)
-    (cont : ∀ st2 t σ'', st2.pc = Host.addrOf (k + 2281) → Body c σ'' lines own0 0 st2.data → First c shs gs xs own0 bs bg st.data t st2.data → FW c st2.data 1136 1 → Reaches s0 st2 → Eventually (step1 Host.exe) R st2) :
+    (cont : ∀ st2 t σ'', st2.pc = Host.addrOf (k + 2281) → Body c σ'' lines own0 0 st2.data → FirstTask c shs gs xs own0 bs bg st.data t st2.data → FW c st2.data 1136 1 → Reaches s0 st2 → Eventually (step1 Host.exe) R st2) :
     Eventually (step1 Host.exe) R st := by
   have hE := C.entry
   have hS := C.stack
@@ -67,9 +67,9 @@ theorem first_next (C : LoopCtx k Sr c shs gs xs own0 bs bg s0) (h0 : 0 < xs.len
   · exact cont st2 t σ2 (u1.trans p2) u2 ⟨⟨(t1.fr.trans u3.fr).mono (by decide), t1.own.trans u3.own⟩, ⟨g1, g3⟩, g4⟩ g2 u6
 
 /-- **The number of tasks that the group's iterator has left** (2281 to 2315), in RCX. -/
-theorem first_size (C : LoopCtx k Sr c shs gs xs own0 bs bg s0) {σ' : RtState} (hb : Body c σ' lines own0 0 st.data) {t : Nat × Nat × Nat} (h : First c shs gs xs own0 bs bg d0 t st.data) (hw : FW c st.data 1136 1)
+theorem first_size (C : LoopCtx k Sr c shs gs xs own0 bs bg s0) {σ' : RtState} (hb : Body c σ' lines own0 0 st.data) {t : Nat × Nat × Nat} (h : FirstTask c shs gs xs own0 bs bg d0 t st.data) (hw : FW c st.data 1136 1)
     (hpc : st.pc = Host.addrOf (k + 2281)) (hs : Reaches s0 st)
-    (cont : ∀ st2 o, o ∈ [272, 2080] → st2.pc = Host.addrOf (k + 2315) → Body c σ' lines own0 0 st2.data → First c shs gs xs own0 bs bg d0 t st2.data → (reg st2.data .rcx).toNat < 2 ^ 40 → reg st2.data .rdx = bf c.m0 o → Reaches s0 st2 →
+    (cont : ∀ st2 o, o ∈ [272, 2080] → st2.pc = Host.addrOf (k + 2315) → Body c σ' lines own0 0 st2.data → FirstTask c shs gs xs own0 bs bg d0 t st2.data → (reg st2.data .rcx).toNat < 2 ^ 40 → reg st2.data .rdx = bf c.m0 o → Reaches s0 st2 →
       Eventually (step1 Host.exe) R st2) : Eventually (step1 Host.exe) R st := by
   have hE := C.entry
   have hS := C.stack
@@ -117,9 +117,9 @@ theorem first_size (C : LoopCtx k Sr c shs gs xs own0 bs bg s0) {σ' : RtState} 
   · exact cont st2 2080 (by decide) (at_pc hl (beq_iff_eq.mp l1)) b1 hF hcx ((regIs_eval hl l3).trans (frP_eval oA rfl _)) hs2
 
 /-- **The buffer's allocation** (2315 to 2347), or its refusal. -/
-theorem first_alloc (C : LoopCtx k Sr c shs gs xs own0 bs bg s0) {σ' : RtState} (hb : Body c σ' lines own0 0 st.data) {t : Nat × Nat × Nat} (h : First c shs gs xs own0 bs bg d0 t st.data) {o : Nat} (ho : o ∈ [272, 2080])
+theorem first_alloc (C : LoopCtx k Sr c shs gs xs own0 bs bg s0) {σ' : RtState} (hb : Body c σ' lines own0 0 st.data) {t : Nat × Nat × Nat} (h : FirstTask c shs gs xs own0 bs bg d0 t st.data) {o : Nat} (ho : o ∈ [272, 2080])
     (hcx : (reg st.data .rcx).toNat < 2 ^ 40) (hdx : reg st.data .rdx = bf c.m0 o) (hpc : st.pc = Host.addrOf (k + 2315)) (hs : Reaches s0 st) (hR : ∀ st', BalanceRefused k s0 st' → R st')
-    (cont : ∀ st2 p cap σ'', st2.pc = Host.addrOf (k + 2347) → 0 < cap → 24 * cap < 2 ^ 63 → p.toNat % 8 = 0 → Body c σ'' lines ((p, 24 * cap) :: own0) 0 st2.data → First c shs gs xs own0 bs bg d0 t st2.data → reg st2.data .rbx = p →
+    (cont : ∀ st2 p cap σ'', st2.pc = Host.addrOf (k + 2347) → 0 < cap → 24 * cap < 2 ^ 63 → p.toNat % 8 = 0 → Body c σ'' lines ((p, 24 * cap) :: own0) 0 st2.data → FirstTask c shs gs xs own0 bs bg d0 t st2.data → reg st2.data .rbx = p →
       (reg st2.data .r12).toNat = cap → Reaches s0 st2 → Eventually (step1 Host.exe) R st2) : Eventually (step1 Host.exe) R st := by
   have hE := C.entry
   have hS := C.stack
@@ -193,7 +193,7 @@ theorem first_alloc (C : LoopCtx k Sr c shs gs xs own0 bs bg s0) {σ' : RtState}
 
 /-- **The first task goes to the buffer, the iterator to its place** (2347 to 2380). -/
 theorem first_store (C : LoopCtx k Sr c shs gs xs own0 bs bg s0) {σ' : RtState} {t : Nat × Nat × Nat} {p : BitVec 64} {cap : Nat} (h0 : 0 < cap) (hcap : 24 * cap < 2 ^ 63) (h8 : p.toNat % 8 = 0)
-    (hb : Body c σ' lines ((p, 24 * cap) :: own0) 0 st.data) (h : First c shs gs xs own0 bs bg d0 t st.data) (hbx : reg st.data .rbx = p) (h12 : (reg st.data .r12).toNat = cap) (hpc : st.pc = Host.addrOf (k + 2347)) (hs : Reaches s0 st)
+    (hb : Body c σ' lines ((p, 24 * cap) :: own0) 0 st.data) (h : FirstTask c shs gs xs own0 bs bg d0 t st.data) (hbx : reg st.data .rbx = p) (h12 : (reg st.data .r12).toNat = cap) (hpc : st.pc = Host.addrOf (k + 2347)) (hs : Reaches s0 st)
     (cont : ∀ st2, st2.pc = Host.addrOf (k + 2380) → Col c xs own0 lines d0 1 (p, cap) st2.data → reg st2.data .rbx = p → ItAt c shs gs xs bs bg 272 1 st2.data → Reaches s0 st2 → Eventually (step1 Host.exe) R st2) :
     Eventually (step1 Host.exe) R st := by
   have hE := C.entry

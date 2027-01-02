@@ -194,7 +194,7 @@ theorem Now.returned (cd : Nat) : CommitReturned cd sInput ProverAsm.Witness.Sta
     program := by
       rw [xf_eq]
       obtain ⟨c1, c2, c3⟩ := code_at H V.honest
-      refine ⟨wordAt H (by decide +kernel), ProverAsm.Bus.X64.wordAt_of_usizeAt c1, ProverAsm.Bus.X64.wordAt_of_usizeAt c2, c3, by decide, by decide, fun p hp ↦ ?_⟩
+      refine ⟨by unfold NoWrap; decide, wordAt H (by decide +kernel), ProverAsm.Bus.X64.wordAt_of_usizeAt c1, ProverAsm.Bus.X64.wordAt_of_usizeAt c2, c3, by decide, by decide, fun p hp ↦ ?_⟩
       rw [V.honest.code_length] at hp
       have hn : 0x100000 ≤ p.toNat ∧ p.toNat < 0x102000 := by
         rcases hp with hp | hp
@@ -203,7 +203,7 @@ theorem Now.returned (cd : Nat) : CommitReturned cd sInput ProverAsm.Witness.Sta
       obtain ⟨o, h2, h3, -⟩ := P.proc.ok (p := p) (.inl (by omega))
       exact ⟨⟨o.mapped, fun h ↦ by have := stk h; omega, o.own, o.regs, fun h ↦ by have := (P.proc.blk h).2; omega, fun h ↦ o.work (.inl (.inl h)), fun _ ↦ h3, h2⟩, o.got, fun ⟨r, hr, hx⟩ ↦ by
         have := image_where P.proc.hF (List.mem_append_left _ hr) hx
-        omega⟩
+        omega, o.work⟩
     bound := by rw [xf_eq]; exact wordAt H (by decide +kernel)
     shape := by rw [xf_eq, xf_eq, xf_eq, hk]; exact ⟨wordAt H (by decide +kernel), wordAt H (by decide +kernel), wordAt H (by decide +kernel)⟩
     input := fun p hp ↦ by

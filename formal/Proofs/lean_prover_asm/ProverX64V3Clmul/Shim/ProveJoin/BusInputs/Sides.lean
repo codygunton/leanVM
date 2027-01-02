@@ -119,7 +119,7 @@ theorem Loop.push {own : List (BitVec 64 × Nat)} {σ' : RtState} {st : MachineS
 theorem Loop.pull {own : List (BitVec 64 × Nat)} {σ' : RtState} {st : MachineState} {vP vQ vC : VecHdr} (hpl : Placed peCode k) (hgrow : ProverAsm.Runtime.X64.ReserveVerifier.ReserveAllocSpec rt Sr 16) (hSr : Sr + 2888 + 112 ≤ S) (E : Ends s0 k R) (ht : t < 6) (ht' : t < ss.length)
     (h : Lp 2936 σ' own vP vQ vC (aB (t + 1)) (aB t) (aC t) tp tc ss t (pushWs tp tc t ss[t]) st) (hpc : st.pc = Host.addrOf (k + 3924)) (r1 : reg st.data .r10 = BitVec.ofNat 64 (t + 2)) (r2 : reg st.data .r13 = vP.ptr) (r3 : reg st.data .rbp = BitVec.ofNat 64 (aB (t + 1)))
     (r4 : reg st.data .r14 = BitVec.ofNat 64 (aB t)) (w11 : rowV t ss[t] 11 = nB t)
-    (cont : ∀ st' σ'' own'' (vQ' : VecHdr), Lp 2936 σ'' own'' vP vQ' vC (aB (t + 1)) (aB (t + 1)) (aC t) tp tc ss t (pushWs tp tc t ss[t]) st' → st'.pc = Host.addrOf (k + 4033) → reg st'.data .r10 = BitVec.ofNat 64 (t + 2) → reg st'.data .r13 = vP.ptr →
+    (cont : ∀ st' σ'' own'' (vQ' : VecHdr), Lp 2936 σ'' own'' vP vQ' vC (aB (t + 1)) (aB (t + 1)) (aC t) tp tc ss t (pullWs tp tc t ss[t]) st' → st'.pc = Host.addrOf (k + 4033) → reg st'.data .r10 = BitVec.ofNat 64 (t + 2) → reg st'.data .r13 = vP.ptr →
       reg st'.data .rbp = BitVec.ofNat 64 (aB (t + 1)) → reg st'.data .r14 = BitVec.ofNat 64 (aB (t + 1)) → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have hs := a_small (t + 1) (by omega)
   have he := srcB_at t ht
@@ -131,14 +131,16 @@ theorem Loop.pull {own : List (BitVec 64 × Nat)} {σ' : RtState} {st : MachineS
   all_goals
     obtain ⟨N1, o1⟩ := N.walk H G hk rfl rfl
     have f1 : FrSame m0 [(1280, 1288)] st.data.dmem st1.data.dmem := G.frame.mono rfl
-    have h1 := h.keep (ws' := pushWs tp tc t ss[t]) N1 f1 o1 (fun _ hp ↦ hp) rfl
+    have h1 : Lp _ σ' own vP vQ vC (aB (t + 1)) (aB t) (aC t) tp tc ss t (pullWs tp tc t ss[t]) st1 := (h.keep (ws' := pushWs tp tc t ss[t]) N1 f1 o1 (fun _ hp ↦ hp) rfl).add (ws' := [(1280, aB (t + 1))]) fun p hp ↦ by
+      rw [List.mem_singleton.mp hp]
+      exact (ofNat_lt (by omega : aB (t + 1) < 2 ^ 64)) ▸ (show WordAt st1.data.dmem (fr m0 1280) 8 (BitVec.ofNat 64 (aB (t + 1))).toNat from G.words.1)
     have hi := (full_iff G.conds.1 (c := vQ.cap) rfl h.Q.room (by omega)).symm
     have hg := G.regs
   · obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, -⟩ := hg
     have hc := hi.mpr rfl
     refine h1.now.grow H hgrow hSr E G.pc.1 (o := 1712) (len := aB t) (add := nB t) (v := vQ) perm_Q (by omega) h1.hQ.1 h1.hQ.2 h1.Q.room (by omega) (by omega) (a6.trans (fp_eval H rfl 1712)) (by rw [a5]; exact ofNat_lt (by omega)) (by rw [a2]; exact ofNat_lt (by omega)) (by rw [a1]; rfl) rfl
       fun st2 σ2 own2 v' N2 A w2 w3 hl ht2 hb hx ↦ ?_
-    have h2 := h1.growQ (ws' := pushWs tp tc t ss[t]) N2 A.frame w2 w3 (by omega) ht2 hb hx (fun _ h ↦ h) rfl
+    have h2 := h1.growQ (ws' := pullWs tp tc t ss[t]) N2 A.frame w2 w3 (by omega) ht2 hb hx (fun _ h ↦ h) rfl
     exact h2.pullB H hpl ht rfl hl (A.pc.trans G.pc.2) ((A.regs .rbx rfl).trans a3) ((A.regs .r15 rfl).trans a8) ((A.regs .r13 rfl).trans a7) ((A.regs .rbp rfl).trans a4) h2.hQ.2 (h2.ws (1728, aB t) (by simp)) fun st3 h3 ⟨c1, c2, c3, c4, c5⟩ ↦ cont st3 σ2 own2 v' h3 c1 c2 c3 c4 c5
   · obtain ⟨a1, a2, a3, a4, a5, -⟩ := hg
     exact h1.pullA H hpl ht rfl (Nat.not_lt.mp fun hx ↦ Bool.false_ne_true (hi.mp hx)) G.pc a1 a3 a4 a2 a5 h1.hQ.2 fun st3 h3 ⟨c1, c2, c3, c4, c5⟩ ↦ cont st3 σ' own vQ h3 c1 c2 c3 c4 c5
