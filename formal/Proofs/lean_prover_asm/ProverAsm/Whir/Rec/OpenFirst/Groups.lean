@@ -161,8 +161,8 @@ theorem groups_read (hp : Placed recCode k) (hgr : GroupsSpec rt Sr) (hSr0 : Sr 
       rwa [h2, toNat64 h3] at h1
     have s13 := (s12.sub fun b hb ↦ hb).trans (hf3.same.sub fun b (hb : b ∈ (a.ps, proverStateBytes) :: own1) ↦ (List.mem_cons.mp hb).elim (fun e ↦ e ▸ List.mem_cons_self) fun hb ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb))
     have f13 := f12.trans hf3.frame
-    have hstay : Stay a m0 qs v2 gp rp vp gc rc st3.data := Stay.keep (m := st.data) ⟨h.words.span, h.words.value2, h.words.nodes, h.words.leaves, h.positions, h.rows, h.scalars, h.count⟩ f13 (by decide) s13
-      (by simp [hown1]) (by simp [hown1]) (by simp [hown1])
+    have hstay : Stay a m0 qs v2 gp rp vp gc rc st3.data := Stay.keep (m := st.data) ⟨h.words.span, h.words.value2, h.words.nodes, h.words.leaves, h.positions, h.rows, h.scalars, h.count, h.r14⟩ f13 (by decide) s13
+      (by simp [hown1]) (by simp [hown1]) (by simp [hown1]) (hf3.r14.trans ((hsv2 .r14 rfl).trans hM1.r14))
     have hgrp : GroupVec a m0 qs wp wc st3.data := {
       cap := wr (fr8 hA2 hl3 (o := 792) (v := .var 1288) rfl) (gvw z288) hwc
       ptr := wr (fr8 hA2 hl3 (o := 200) (v := .var 1296) rfl) (gvw z296) (BitVec.isLt _)

@@ -39,8 +39,8 @@ theorem walk_free (hp : Placed recCode k) (hfree : FreeSpec rt Sr) (hSr : Sr + (
     {σ1 : RtState} {lines : Nat → BitVec 64 × Nat} {own own' : List (BitVec 64 × Nat)} (hk : CallKept rt S σ T pool wp tb cell sc recFrame blocks ps m0 σ1 lines own st.data)
     {A : Cut2} (hrs : A.rs = [(17, recFrame + 16), (18, 8)]) (hlab : A.labels = [("free@GOTPCREL", 1)]) (hal : A.aliases = []) (hvr : A.vregs = []) (os : List Nat)
     (hbd : A.bounds = os.map fun o ↦ alignFactAt 0 (o + 8) 16) (hos : ∀ o ∈ os, o % 16 = 0 ∧ o < recFrame) {ws : List (Nat × NativeRustcX64.Sym)}
-    (hws : A.words = ws.map (fun w ↦ fw w.1 w.2) ++ [⟨1, 0, 8, .label "free"⟩]) {rgs : List (Reg64 × NativeRustcX64.Sym)} (hrg : A.regs = (.rsp, .ptr 0 8) :: rgs) {z i1 : Nat} {S0 S1 : SState}
-    (hwk : run recCode jt cuts A.i A.S = some [⟨[(.cmp .eq .W64 (.var z) (.lit 0), true)], S0, .at i1⟩, ⟨[(.cmp .eq .W64 (.var z) (.lit 0), false)], S1, .call "free" i1⟩]) (hri : A.ret = i1)
+    (hws : A.words = ws.map (fun w ↦ fw w.1 w.2) ++ [⟨1, 0, 8, .label "free"⟩]) {rgs : List (Reg64 × NativeRustcX64.Sym)} (hrg : A.regs = (.rsp, .ptr 0 8) :: rgs) {jt : List (Nat × Nat)} {cuts : List Nat} {z i0 i1 : Nat} {S0 S1 : SState}
+    (hwk : run recCode jt cuts A.i A.S = some [⟨[(.cmp .eq .W64 (.var z) (.lit 0), true)], S0, .at i0⟩, ⟨[(.cmp .eq .W64 (.var z) (.lit 0), false)], S1, .call "free" i1⟩]) (hri : A.ret = i1)
     {vs : List (BitVec 64)} (hpc : st.pc = Host.addrOf (k + A.i)) (hr : Reaches s0 st)
     (hregs : ∀ p ∈ rgs, reg st.data p.1 = p.2.eval (A.envAt k (gh (rspOf m0 - BitVec.ofNat 64 (recFrame + 8)) (gotAddr "free" :: vs)) st.data))
     (hwords : ∀ w ∈ ws, WordAt st.data.dmem (slot m0 recFrame w.1) 8 (w.2.eval (A.envAt k (gh (rspOf m0 - BitVec.ofNat 64 (recFrame + 8)) (gotAddr "free" :: vs)) st.data)).toNat)
@@ -104,14 +104,14 @@ theorem walk_skip (hp : Placed recCode k) (hS8 : recFrame + 8 ≤ S) (H : Home r
     {σ1 : RtState} {lines : Nat → BitVec 64 × Nat} {own : List (BitVec 64 × Nat)} (hk : CallKept rt S σ T pool wp tb cell sc recFrame blocks ps m0 σ1 lines own st.data)
     {A : Cut2} (hrs : A.rs = [(17, recFrame + 16), (18, 8)]) (hlab : A.labels = [("free@GOTPCREL", 1)]) (hal : A.aliases = []) (hvr : A.vregs = []) (os : List Nat)
     (hbd : A.bounds = os.map fun o ↦ alignFactAt 0 (o + 8) 16) (hos : ∀ o ∈ os, o % 16 = 0 ∧ o < recFrame) {ws : List (Nat × NativeRustcX64.Sym)}
-    (hws : A.words = ws.map (fun w ↦ fw w.1 w.2) ++ [⟨1, 0, 8, .label "free"⟩]) {rgs : List (Reg64 × NativeRustcX64.Sym)} (hrg : A.regs = (.rsp, .ptr 0 8) :: rgs) {z i1 : Nat} {S0 S1 : SState}
-    (hwk : run recCode jt cuts A.i A.S = some [⟨[(.cmp .eq .W64 (.var z) (.lit 0), true)], S0, .at i1⟩, ⟨[(.cmp .eq .W64 (.var z) (.lit 0), false)], S1, .call "free" i1⟩]) (hri : A.ret = i1)
+    (hws : A.words = ws.map (fun w ↦ fw w.1 w.2) ++ [⟨1, 0, 8, .label "free"⟩]) {rgs : List (Reg64 × NativeRustcX64.Sym)} (hrg : A.regs = (.rsp, .ptr 0 8) :: rgs) {jt : List (Nat × Nat)} {cuts : List Nat} {z i0 i1 : Nat} {S0 S1 : SState}
+    (hwk : run recCode jt cuts A.i A.S = some [⟨[(.cmp .eq .W64 (.var z) (.lit 0), true)], S0, .at i0⟩, ⟨[(.cmp .eq .W64 (.var z) (.lit 0), false)], S1, .call "free" i1⟩]) (hri : A.ret = i1)
     {vs : List (BitVec 64)} (hpc : st.pc = Host.addrOf (k + A.i)) (hr : Reaches s0 st)
     (hregs : ∀ p ∈ rgs, reg st.data p.1 = p.2.eval (A.envAt k (gh (rspOf m0 - BitVec.ofNat 64 (recFrame + 8)) (gotAddr "free" :: vs)) st.data))
     (hwords : ∀ w ∈ ws, WordAt st.data.dmem (slot m0 recFrame w.1) 8 (w.2.eval (A.envAt k (gh (rspOf m0 - BitVec.ofNat 64 (recFrame + 8)) (gotAddr "free" :: vs)) st.data)).toNat)
     (hz : gh (rspOf m0 - BitVec.ofNat 64 (recFrame + 8)) (gotAddr "free" :: vs) z = 0) {lim : List (Nat × Nat × Nat)} (hlw : writesWithin S0 lim = true) (hlim : frameLim recFrame lim = true)
     (hsp : S0.reg .rsp = some (.ptr 0 (8 : Nat))) {R : MachineState → Prop}
-    (cont : ∀ st', st'.pc = Host.addrOf (k + i1) → CallKept rt S σ T pool wp tb cell sc recFrame blocks ps m0 σ1 lines own st'.data → FrSame m0 recFrame (recFrame + 8 + 8) (frOf lim) st.data.dmem st'.data.dmem →
+    (cont : ∀ st', st'.pc = Host.addrOf (k + i0) → CallKept rt S σ T pool wp tb cell sc recFrame blocks ps m0 σ1 lines own st'.data → FrSame m0 recFrame (recFrame + 8 + 8) (frOf lim) st.data.dmem st'.data.dmem →
       OwnSame ((ps, proverStateBytes) :: own) st.data.dmem st'.data.dmem →
       (∀ r v, S0.reg r = some v → reg st'.data r = v.eval (A.envAt k (gh (rspOf m0 - BitVec.ofNat 64 (recFrame + 8)) (gotAddr "free" :: vs)) st.data)) →
       (∀ o v, hasWord A S0 0 (o + 8) v = true → o + 8 ≤ recFrame → WordAt st'.data.dmem (slot m0 recFrame o) 8 (v.eval (A.envAt k (gh (rspOf m0 - BitVec.ofNat 64 (recFrame + 8)) (gotAddr "free" :: vs)) st.data)).toNat) →

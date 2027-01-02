@@ -83,7 +83,7 @@ theorem refused_copy (hp : Placed recCode k) (hS8 : recFrame + 8 ≤ S) {blocks 
 theorem sorted_end (hp : Placed recCode k) (hS8 : recFrame + 8 ≤ S) {blocks : List (BitVec 64 × Nat)} {ps sp : BitVec 64} {own1 : List (BitVec 64 × Nat)} (H : Home rt S σ T pool wp' tb cell sc blocks ps m0)
     (hAr : Args σ T pool wp' tb cell sc blocks ps m0 8) (hk : CallKept rt S σ T pool wp' tb cell sc recFrame blocks ps m0 σ1 lines own1 st.data) (hpc : st.pc = Host.addrOf (k + 7102)) (hbp : reg st.data .rbp = sp) (hr : Reaches s0 st)
     {Q : MachineState → Prop} (cont : ∀ st', st'.pc = Host.addrOf (k + 3754) → CallKept rt S σ T pool wp' tb cell sc recFrame blocks ps m0 σ1 lines own1 st'.data → FrSame m0 recFrame (recFrame + 8 + 8) [] st.data.dmem st'.data.dmem →
-      OwnSame ((ps, proverStateBytes) :: own1) st.data.dmem st'.data.dmem → reg st'.data .rbp = sp → reg st'.data .rdi = reg st.data .rdi → FrWord m0 72 (reg st'.data .rbx).toNat st'.data → Reaches s0 st' → Eventually (step1 Host.exe) Q st') :
+      OwnSame ((ps, proverStateBytes) :: own1) st.data.dmem st'.data.dmem → reg st'.data .rbp = sp → reg st'.data .rdi = reg st.data .rdi → FrWord m0 72 (reg st'.data .rbx).toNat st'.data → reg st'.data .r14 = reg st.data .r14 → Reaches s0 st' → Eventually (step1 Host.exe) Q st') :
     Eventually (step1 Host.exe) Q st := by
   have hM := Mid.start (L := []) (R := (ps, proverStateBytes) :: own1) hk
   obtain ⟨rv, hrv⟩ : ∃ rv, rv = reg st.data .rdi := ⟨_, rfl⟩
@@ -91,7 +91,7 @@ theorem sorted_end (hp : Placed recCode k) (hS8 : recFrame + 8 ≤ S) {blocks : 
   refine mid_walk8 H hAr hM hS8 hp x102 hA extra_nil .nil hpc (us := [72, 7824]) (os := []) rfl rfl (by decide) rfl (fun _ h ↦ absurd h List.not_mem_nil) rfl ⟨hrv.symm, hbp, trivial⟩ trivial trivial trivial ⟨trivial, trivial⟩ hr
     ⟨fun st' hl hr' ↦ ?_, trivial⟩
   obtain ⟨hM7, -⟩ := mid_leaf8 (f' := recFrame) (o := 8) (lim := []) H hAr hM hS8 hA extra_nil .nil (fun b hb ↦ List.mem_cons.mp hb) hl rfl (by decide) rfl rfl trivial
-  refine cont st' hl.2.2 hM7.kept hM7.frame hM7.same (leaf_reg hl (v := .var 19) rfl) ((leaf_reg hl (v := .var 18) rfl).trans hrv) ?_ hr'
+  refine cont st' hl.2.2 hM7.kept hM7.frame hM7.same (leaf_reg hl (v := .var 19) rfl) ((leaf_reg hl (v := .var 18) rfl).trans hrv) ?_ hM7.r14 hr'
   rw [leaf_reg hl (v := .var 1072) rfl]
   exact fr8 hA hl (o := 72) (v := .var 1072) rfl
 
@@ -151,13 +151,13 @@ theorem once_sorted (hp : Placed recCode k) (halloc : RustAllocSpec rt Sr) (hSr0
   -- What a state at 3754 needs.
   have finish : ∀ (st' : MachineState) (σ' : RtState) (sp : BitVec 64), st'.pc = Host.addrOf (k + 3754) → CallKept rt S σ T pool wp' tb cell sc recFrame (a.owned ++ a.psBufs.blocks) a.ps m0 σ' lines ((sp, 8 * n) :: own1) st'.data →
       FrSame m0 recFrame (recFrame + 8 + 8) onceL st.data.dmem st'.data.dmem → OwnSame ((a.ps, proverStateBytes) :: own1) st.data.dmem st'.data.dmem → FrWord m0 520 (2 ^ dom a) st'.data → UsizesAt st'.data.dmem sp (sortedOnce qs) →
-      reg st'.data .rbp = sp → (reg st'.data .rdi).toNat = (sortedOnce qs).length → FrWord m0 72 (reg st'.data .rbx).toNat st'.data → Reaches s0 st' →
+      reg st'.data .rbp = sp → (reg st'.data .rdi).toNat = (sortedOnce qs).length → FrWord m0 72 (reg st'.data .rbx).toNat st'.data → reg st'.data .r14 = reg st.data .r14 → Reaches s0 st' →
       Eventually (step1 Host.exe) (fun st' ↦ (Reaches s0 st' ∧ st'.pc = Host.addrOf (k + 3754) ∧ ∃ σ' sp, OnceAt rt S σ T pool wp' tb cell sc a m0 mQ own qs v2 σ' lines gp rp vp wp lp sp gc rc wc st'.data) ∨
-        StageStop (recStage k) s0 st') st' := fun st' σ' sp e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 ↦ by
+        StageStop (recStage k) s0 st') st' := fun st' σ' sp e1 e2 e3 e4 e5 e6 e7 e8 e9 e11 e10 ↦ by
     rw [hown1, hn] at e2
     rw [hown1] at e4
     have kw : ∀ {o v : Nat}, FrWord m0 o v st.data → clear onceL o = true → o + 8 ≤ recFrame + 8 + 8 → FrWord m0 o v st'.data := fun hw hc ho ↦ e3.frWord hw hc ho
-    refine .done _ (.inl ⟨e10, e1, σ', sp, ⟨⟨e2, (hT.since.frame.trans e3).mono (by decide), hT.since.same.trans (e4.sub fun b hb ↦ ?_)⟩, hT.stay.keep e3 (by decide) e4 (by simp [openBs]) (by simp [openBs]) (by simp [openBs]),
+    refine .done _ (.inl ⟨e10, e1, σ', sp, ⟨⟨e2, (hT.since.frame.trans e3).mono (by decide), hT.since.same.trans (e4.sub fun b hb ↦ ?_)⟩, hT.stay.keep e3 (by decide) e4 (by simp [openBs]) (by simp [openBs]) (by simp [openBs]) e11,
       hT.groups.keep e3 (by decide) e4 (by simp [openBs]), kw hT.live.rowsPtr (by decide) (by decide), kw hT.live.rowsLen (by decide) (by decide), kw hT.live.row (by decide) (by decide), kw hT.live.n (by decide) (by decide),
       kw hT.nodesPtr (by decide) (by decide), kw hT.nodesLen (by decide) (by decide), fun l hl i hi ↦ ?_, e5, e6, e7, e8, e9⟩⟩)
     · exact (List.mem_cons.mp hb).elim (fun e ↦ e ▸ List.mem_cons_self) fun hb ↦ List.mem_cons_of_mem _ (List.mem_append_right _ hb)
@@ -274,6 +274,7 @@ theorem once_sorted (hp : Placed recCode k) (halloc : RustAllocSpec rt Sr) (hSr0
   have hl4 : UsizesAt st4.data.dmem sp qs := usizes_copied (hn ▸ hb4) (fun i hi ↦ hlq.1 i (Nat.lt_of_lt_of_le hi hq2)) (hn ▸ hls.2.1) hq3'
   have rbp4 : reg st4.data .rbp = sp := (hsv4 .rbp rfl).trans ((leaf_reg hl3 rfl).trans v19)
   have r124 : reg st4.data .r12 = BitVec.ofNat 64 n := (hsv4 .r12 rfl).trans ((leaf_reg hl3 rfl).trans v20)
+  have r144 : reg st4.data .r14 = reg st.data .r14 := (hsv4 .r14 rfl).trans ((leaf_reg hl3 (v := .reg .r14) rfl).trans ((hsv2 .r14 rfl).trans hM1.r14))
   -- One query, or the sort.
   have hM4 := Mid.start (L := onceL) (R := (a.ps, proverStateBytes) :: own1) hk4
   have hR4 : ∀ b ∈ (a.ps, proverStateBytes) :: own1, b = (a.ps, proverStateBytes) ∨ b ∈ (sp, 8 * n) :: own1 := fun b hb ↦ (hR1 b hb).imp_right (List.mem_cons_of_mem _)
@@ -292,20 +293,20 @@ theorem once_sorted (hp : Placed recCode k) (halloc : RustAllocSpec rt Sr) (hSr0
       have := fr8 hA4 hl5 (o := 72) (v := .var 1072) rfl
       exact (mid_leaf8 (f' := recFrame) (o := 8) (lim := []) H hAr (Mid.start (L := []) (R := (a.ps, proverStateBytes) :: own1) hk4) hS8 hA4 extra_nil .nil hR4 hl5 rfl (by omega) rfl rfl trivial).1.frame.frWord y520' (by decide) (by decide)
     have hl5' : UsizesAt st5.data.dmem sp qs := usizes_stay hl4 hM5'.1.same (List.mem_cons_of_mem _ List.mem_cons_self) (by omega)
-    refine Order.sort_leaves (S0 := So) hp hsort hSo H hAr (hn ▸ hM5.kept) (by omega) hl5.2.2 (leaf_reg hl5 (v := .var 19) rfl) hl5' w80 hr5 fun st6 σ6 hpc6 hk6 rbp6 rdi6 hl6 hle6 hf6 hs6 hr6 ↦ ?_
+    refine Order.sort_leaves (S0 := So) hp hsort hSo H hAr (hn ▸ hM5.kept) (by omega) hl5.2.2 (leaf_reg hl5 (v := .var 19) rfl) hl5' w80 hr5 fun st6 σ6 hpc6 hk6 rbp6 rdi6 hl6 hle6 hf6 hs6 r146 hr6 ↦ ?_
     rw [← hn] at hk6
     have F6 : FrSame m0 recFrame (recFrame + 8 + 8) onceL st.data.dmem st6.data.dmem := (F5.trans hf6).mono (by decide)
     have O6 := O5.trans hs6
     have y6 : FrWord m0 520 (2 ^ dom a) st6.data := hf6.frWord y5 (by decide) (by decide)
-    refine sorted_end hp hS8 H hAr hk6 hpc6 rbp6 hr6 fun st7 hpc7 hk7 hf7 hs7 rbp7 rdi7 w7 hr7 ↦ ?_
+    refine sorted_end hp hS8 H hAr hk6 hpc6 rbp6 hr6 fun st7 hpc7 hk7 hf7 hs7 rbp7 rdi7 w7 r147 hr7 ↦ ?_
     exact finish st7 σ6 sp hpc7 hk7 ((F6.trans hf7).mono (by decide)) (O6.trans (hs7.sub fun b hb ↦ (List.mem_cons.mp hb).elim (fun e ↦ e ▸ List.mem_cons_self) fun hb ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb)))
-      (hf7.frWord y6 (by decide) (by decide)) (usizes_stay hl6 hs7 (List.mem_cons_of_mem _ List.mem_cons_self) (by omega)) rbp7 ((congrArg BitVec.toNat rdi7).trans rdi6) w7 hr7
+      (hf7.frWord y6 (by decide) (by decide)) (usizes_stay hl6 hs7 (List.mem_cons_of_mem _ List.mem_cons_self) (by omega)) rbp7 ((congrArg BitVec.toNat rdi7).trans rdi6) w7 (r147.trans (r146.trans (hM5.r14.trans r144))) hr7
   · have he : n = 1 := not_not.mp (isF q4 hl5.2.1.1)
     obtain ⟨hM5, -⟩ := mid_leaf8 (f' := recFrame) (o := 8) (lim := []) H hAr (Mid.start (L := []) (R := (a.ps, proverStateBytes) :: (sp, 8 * n) :: own1) hk4) hS8 hA4 extra_nil .nil (fun b hb ↦ List.mem_cons.mp hb) hl5 rfl (by omega) rfl rfl trivial
     obtain ⟨q, hq⟩ : ∃ q, qs = [q] := List.length_eq_one_iff.mp (hn ▸ he)
     have hso : sortedOnce qs = qs := by rw [hq]; exact sortedOnce_one q
     refine finish st5 σ2 sp hl5.2.2 hM5.kept ((F4.trans hM5.frame).mono (by decide)) (O4.trans (hM5.same.sub fun b hb ↦ (List.mem_cons.mp hb).elim (fun e ↦ e ▸ List.mem_cons_self) fun hb ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb)))
-      (hM5.frame.frWord y520' (by decide) (by decide)) ?_ (leaf_reg hl5 (v := .var 19) rfl) ?_ ?_ hr5
+      (hM5.frame.frWord y520' (by decide) (by decide)) ?_ (leaf_reg hl5 (v := .var 19) rfl) ?_ ?_ (hM5.r14.trans r144) hr5
     · rw [hso]
       exact usizes_stay hl4 hM5.same (List.mem_cons_of_mem _ List.mem_cons_self) (by omega)
     · rw [leaf_reg hl5 (v := .lit 1) rfl, hso, ← hn, he]

@@ -47,8 +47,8 @@ theorem frSame_within {d d' : DataMem} (h : FrSame m0 recFrame (recFrame + 8 + 8
 /-- **One piece more**: what stays from `mA` to `mB` and from there to `m`. -/
 theorem Mid.next (h : Mid rt S σ T pool wp tb cell sc blocks ps m0 σ' lines own mA L R f mB) (h' : Mid rt S σ T pool wp tb cell sc blocks ps m0 σ'' lines' own' mB L' R' f' m) (hL : within L' L = true)
     (hR : ∀ b ∈ R, b ∈ R') : Mid rt S σ T pool wp tb cell sc blocks ps m0 σ'' lines' own' mA L R f' m :=
-  ⟨h'.kept, (h.frame.trans h'.frame).mono (List.all_eq_true.mpr fun r hr ↦ (List.mem_append.mp hr).elim (fun hr ↦ Bool.or_eq_true_iff.mpr (.inr (List.any_eq_true.mpr ⟨r, hr, by simp⟩))) fun hr ↦ List.all_eq_true.mp hL r hr),
-    h.same.trans (h'.same.sub hR)⟩
+  ⟨⟨h'.kept, (h.frame.trans h'.frame).mono (List.all_eq_true.mpr fun r hr ↦ (List.mem_append.mp hr).elim (fun hr ↦ Bool.or_eq_true_iff.mpr (.inr (List.any_eq_true.mpr ⟨r, hr, by simp⟩))) fun hr ↦ List.all_eq_true.mp hL r hr),
+    h.same.trans (h'.same.sub hR)⟩, h'.r14.trans h.r14⟩
 
 end
 
@@ -94,7 +94,7 @@ theorem zero_blocks (hp : Placed recCode k) (hkf : ProverAsm.Statement.Keccak.Ke
     have hret1 : retOf st1.data = Host.addrOf (k + 3604) := hl1.2.2.2
     rw [hret1] at hpc2
     have hM2 : Mid rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 σ1 lines own mA [(1168, 1368)] R recFrame st2.data :=
-      (hM.next hM1 (by decide) fun _ h ↦ h).next (f := recFrame + 8) (L' := [(1168, 1168 + 200)]) (R' := (a.ps, proverStateBytes) :: own) ⟨hk2, hf2, hs2⟩ (by decide) fun b hb ↦ List.mem_cons.mpr (hR b hb)
+      (hM.next hM1 (by decide) fun _ h ↦ h).next (f := recFrame + 8) (L' := [(1168, 1168 + 200)]) (R' := (a.ps, proverStateBytes) :: own) ⟨⟨hk2, hf2, hs2⟩, hsv2 .r14 rfl⟩ (by decide) fun b hb ↦ List.mem_cons.mpr (hR b hb)
     have hbp2 : reg st2.data .rbp = BitVec.ofNat 64 (c + 1) := (hsv2 .rbp rfl).trans (leaf_reg hl1 (v := .var 18) rfl)
     have h122 : reg st2.data .r12 = fr m0 1168 := (hsv2 .r12 rfl).trans ((leaf_reg hl1 (v := .ptr 0 1176) rfl).trans (ptr1168 hA))
     have hrg2 : ∀ r ∈ regs3, reg st2.data r = reg mA r := fun r hr' ↦ by

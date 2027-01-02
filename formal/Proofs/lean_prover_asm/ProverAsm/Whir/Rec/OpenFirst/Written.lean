@@ -125,7 +125,7 @@ theorem rows_written (hp : Placed recCode k) (halloc : RustAllocSpec rt Sr) (hSr
   have noE : ∀ m, Extra S m0 m [] := fun m ↦ ⟨fun _ h ↦ absurd h List.not_mem_nil, fun _ h ↦ absurd h List.not_mem_nil, List.Pairwise.nil⟩
   have hR1 : ∀ b ∈ (a.ps, proverStateBytes) :: own1, b = (a.ps, proverStateBytes) ∨ b ∈ own1 := fun b hb ↦ List.mem_cons.mp hb
   -- To the allocation.
-  have hM := Mid.start (L := [(16, 24)]) (R := (a.ps, proverStateBytes) :: own1) hk
+  have hM := MidF.start (L := [(16, 24)]) (R := (a.ps, proverStateBytes) :: own1) hk
   have hA : WideAt m0 recFrame [] t93 (mg m0 st.data [] [BitVec.ofNat 64 N, BitVec.ofNat 64 w] []) := rfl
   have g1 := nv_mulv (E := t93.envAt k (mg m0 st.data [] [BitVec.ofNat 64 N, BitVec.ofNat 64 w] []) st.data) (a := .var 18) (b := .var 1736) (m := N) (n := 64) rfl (gv (o := 736) x736)
   have g2 := nv_add (nv_mul g1 8) (nv_mul (nv_mul g1 8) 2)
@@ -175,7 +175,7 @@ theorem rows_written (hp : Placed recCode k) (halloc : RustAllocSpec rt Sr) (hSr
   let E2 := t06.envAt k (mg m0 st2.data [] rs2 []) st2.data
   rcases hcase with ⟨h0, hk2⟩ | ⟨h0, hal8, hno, hk2⟩
   · -- The allocation was refused.
-    have hM2 := Mid.start (L := startL) (R := (a.ps, proverStateBytes) :: own1) hk2
+    have hM2 := MidF.start (L := startL) (R := (a.ps, proverStateBytes) :: own1) hk2
     have no : ∀ {c : Bool}, SBool.eval E2 (.cmp .eq .W64 (.bin .and .W64 (.var 18) (.var 18)) (.lit 0)) = c → c = true := fun hc ↦ by
       rw [← hc]
       show CmpOp.apply .eq .W64 (BinOp.apply .and .W64 vp vp) 0 = true
@@ -185,7 +185,7 @@ theorem rows_written (hp : Placed recCode k) (halloc : RustAllocSpec rt Sr) (hSr
       trivial ⟨trivial, trivial, trivial, trivial, trivial⟩ (.refl st2) ⟨fun st3 hl3 hr3 ↦ ?_, fun st3 hl3 _ ↦ absurd (no hl3.2.1.2.1) (by decide), fun st3 hl3 _ ↦ absurd (no hl3.2.1.2.2.1) (by decide),
         fun st3 hl3 _ ↦ absurd (no hl3.2.1.2.2.1) (by decide), trivial⟩
     obtain ⟨hM3, -⟩ := mid_leaf (f' := recFrame) (o := 8) (lim := []) H hAr hM2 hS8 hA2 (noE _) hR1 hl3 rfl (by omega) rfl rfl trivial
-    have hM3' := Mid.start (L := startL) (R := (a.ps, proverStateBytes) :: own1) hM3.kept
+    have hM3' := MidF.start (L := startL) (R := (a.ps, proverStateBytes) :: own1) hM3.kept
     have hA3 : WideAt m0 recFrame [] t16 (mg m0 st3.data [] [] []) := rfl
     refine mid_walk H hM3' hS8 hp w16 hA3 (noE _) hl3.2.2 (us := []) (os := []) rfl rfl rfl rfl (fun _ h ↦ absurd h List.not_mem_nil) rfl ⟨(leaf_reg hl3 (v := .reg .r14) rfl).trans r142, trivial⟩ trivial trivial trivial
       ⟨rfl, trivial⟩ hr3 ⟨fun st4 hl4 hr4 ↦ ?_, trivial⟩
@@ -193,7 +193,7 @@ theorem rows_written (hp : Placed recCode k) (halloc : RustAllocSpec rt Sr) (hSr
     rw [leaf_reg hl4 (v := .lit 8) rfl]
     exact (show BitVec.ofNat 64 8 ≠ 0 by decide)
   -- The buffer of the scalars.
-  have hM2 := Mid.start (L := startL) (R := (a.ps, proverStateBytes) :: own1) hk2
+  have hM2 := MidF.start (L := startL) (R := (a.ps, proverStateBytes) :: own1) hk2
   have hR2 : ∀ b ∈ (a.ps, proverStateBytes) :: own1, b = (a.ps, proverStateBytes) ∨ b ∈ (vp, 24 * (64 * N)) :: own1 := fun b hb ↦ (hR1 b hb).imp_right (List.mem_cons_of_mem _)
   have q0 : SBool.eval E2 (.cmp .eq .W64 (.bin .and .W64 (.var 18) (.var 18)) (.lit 0)) ≠ true := fun hc ↦ h0 ((and_same vp).symm.trans (cond_zero hc))
   have q1 := nv_eq (E := E2) (a := .bin .and .W64 (.var 20) (.var 20)) (b := .lit 0) (x := N) (y := 0) ((and_same _).trans rfl) rfl (by omega) (by decide)
@@ -302,7 +302,7 @@ theorem rows_written (hp : Placed recCode k) (halloc : RustAllocSpec rt Sr) (hSr
     rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
   have hAt : FillAt rt S σ T pool wp tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 σ2 lines ((vp, 24 * (64 * N)) :: own1) own1 st3.data qp gp vp
       (fillVal n w (fun i ↦ ((groupWords a qs).getD i 0).lane.toNat) idx) l n w N 0 (64 * 0) (64 * 0) st3.data := {
-    mid := Mid.start hk3
+    mid := MidF.start hk3
     r12 := leaf_reg hl3 (v := .var 21) rfl
     r15 := leaf_reg hl3 (v := .var 22) rfl
     rax := leaf_reg hl3 (v := .var 18) rfl
@@ -317,7 +317,7 @@ theorem rows_written (hp : Placed recCode k) (halloc : RustAllocSpec rt Sr) (hSr
   have s14 := s13.trans h4.mid.same
   have v4 : ∀ {o v : Nat}, FrWord m0 o v st.data → clear ((([(16, 24)] ++ []) ++ startL) ++ loopL) o = true → o + 8 ≤ recFrame + 8 + 8 → FrWord m0 o v st4.data := fun hw hc ho ↦ f14.frWord hw hc ho
   have u4 : ∀ {o v : Nat}, FrWord m0 o v st3.data → clear loopL o = true → o + 8 ≤ recFrame + 8 + 8 → FrWord m0 o v st4.data := fun hw hc ho ↦ h4.mid.frame.frWord hw hc ho
-  have hM4 := Mid.start (L := endL) (R := (a.ps, proverStateBytes) :: own1) h4.mid.kept
+  have hM4 := MidF.start (L := endL) (R := (a.ps, proverStateBytes) :: own1) h4.mid.kept
   have hA4 : WideAt m0 recFrame [] t13 (mg m0 st4.data [] [0, 0, BitVec.ofNat 64 (64 * N)] []) := rfl
   refine mid_walk H hM4 hS8 hp w13 hA4 (noE _) hpc4 (us := [264, 272, 1648, 80]) (os := []) rfl rfl (by decide) rfl (fun _ h ↦ absurd h List.not_mem_nil) rfl ⟨h4.r14, trivial⟩ trivial trivial trivial ⟨trivial, trivial⟩ hr4
     ⟨fun st5 hl5 hr5 ↦ ?_, trivial⟩

@@ -149,8 +149,8 @@ theorem local_end (hp : Placed recCode k) (hre : RustReallocSpec rt Sr) (hSr0 : 
         hr2 ⟨fun st3 hl3 hr3 ↦ ?_, fun st3 hl3 _ ↦ absurd ((qz hl3.2.1.1).mpr hq0) (by decide), trivial⟩
       obtain ⟨hM3, -⟩ := mid_leaf8 (f' := recFrame) (o := 8) (lim := [(0, 176, 184)]) H hAr hM2 hS8 hA2 extra_nil .nil hR2 hl3 rfl (by omega) rfl rfl ⟨.inl ⟨rfl, by decide⟩, trivial⟩
       have hMe : Mid rt S σ T pool wp' tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 σ3 lines ((q, 32 * flatStart n 4) :: own1) mG ((120, 128) :: localL) ((a.ps, proverStateBytes) :: own1) recFrame st3.data :=
-        ⟨hM3.kept, ((h1.frame.trans f02).trans hM3.frame).mono (by decide), ((h1.same.trans (hM1.same.sub hsub)).trans hs2).trans (hM3.same.sub fun b hb ↦ (List.mem_cons.mp hb).elim (fun e ↦ e ▸ List.mem_cons_self) fun hb ↦
-          List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb))⟩
+        ⟨⟨hM3.kept, ((h1.frame.trans f02).trans hM3.frame).mono (by decide), ((h1.same.trans (hM1.same.sub hsub)).trans hs2).trans (hM3.same.sub fun b hb ↦ (List.mem_cons.mp hb).elim (fun e ↦ e ▸ List.mem_cons_self) fun hb ↦
+          List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb))⟩, hM3.r14.trans ((hsv2 .r14 rfl).trans (hM1.r14.trans h1.r14))⟩
       obtain ⟨s1, s2, s3⟩ := hst hMe
       have hne : cutOf (dom a) ≠ 0 := by rw [hG.cut]; decide
       refine .done _ (.inl ⟨hr3, hl3.2.2, σ3, q, {
@@ -282,7 +282,7 @@ theorem local_tree (hp : Placed recCode k) (halloc : RustAllocSpec rt Sr) (hre :
   rw [← hlp] at hcase
   have hM12 : ∀ {own' : List (BitVec 64 × Nat)}, CallKept rt S σ T pool wp' tb cell sc recFrame (a.owned ++ a.psBufs.blocks) a.ps m0 σ2 lines own' st2.data →
       Mid rt S σ T pool wp' tb cell sc (a.owned ++ a.psBufs.blocks) a.ps m0 σ2 lines own' st.data localL ((a.ps, proverStateBytes) :: own1) recFrame st2.data := fun {own'} hk' ↦
-    hM1.next (f := recFrame + 8) (L' := []) (R' := (a.ps, proverStateBytes) :: own1) ⟨hk', hf2, hs2⟩ (by decide) fun _ h ↦ h
+    hM1.next (f := recFrame + 8) (L' := []) (R' := (a.ps, proverStateBytes) :: own1) ⟨⟨hk', hf2, hs2⟩, hsv2 .r14 rfl⟩ (by decide) fun _ h ↦ h
   let rs2 : List (BitVec 64) := [lp, BitVec.ofNat 64 (2 * n - 1), BitVec.ofNat 64 (32 * (2 * n - 1)), BitVec.ofNat 64 4, BitVec.ofNat 64 1]
   have hA2 : Mid8At m0 [] t72 (mg m0 st2.data [] rs2 []) := rfl
   let E2 := t72.envAt k (mg m0 st2.data [] rs2 []) st2.data

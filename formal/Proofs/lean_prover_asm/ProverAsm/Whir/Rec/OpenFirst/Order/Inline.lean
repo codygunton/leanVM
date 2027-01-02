@@ -38,9 +38,9 @@ def sortedOnce (qs : List Nat) : List Nat := dedupAdjacent (qs.mergeSort fun a b
 /-- The word 8 `i` of the frame of the state `m`. -/
 def wrd (m : MachineData) (i : Nat) : UInt64 := .ofBitVec (BitVec.ofNat 64 (wordOf m.dmem (rspOf m + BitVec.ofNat 64 (8 * i)) 8))
 
-/-- The state `m` as the entry of a function with a frame of 96 bytes: RSP is 88 bytes higher, and the registers have the number and the words that stay. -/
+/-- The state `m` as the entry of a function with a frame of 96 bytes: RSP is 88 bytes higher, and the registers have the number, R14 and the words that stay. -/
 def entryM (m : MachineData) (n : Nat) : MachineData :=
-  { m with regs := { rsp := .ofBitVec (rspOf m + 88#64), rcx := .ofBitVec (BitVec.ofNat 64 n), r8 := wrd m 1, r9 := wrd m 2, r10 := wrd m 3, r11 := wrd m 4, r12 := wrd m 6, r13 := wrd m 7, r14 := wrd m 8, r15 := wrd m 9 } }
+  { m with regs := { rsp := .ofBitVec (rspOf m + 88#64), rcx := .ofBitVec (BitVec.ofNat 64 n), rdx := .ofBitVec (reg m .r14), r8 := wrd m 1, r9 := wrd m 2, r10 := wrd m 3, r11 := wrd m 4, r12 := wrd m 6, r13 := wrd m 7, r14 := wrd m 8, r15 := wrd m 9 } }
 
 /-- The function that the stretch is taken as: it reads `malloc`'s GOT slot, and the block `b` is its own. -/
 def fxO [Kraken.Labels] (rt : Runtime) (σ : RtState) (m1 : MachineData) (S : Nat) (b : BitVec 64 × Nat) : Fx := ⟨rt, σ, m1, S, 96, InRange (gotAddr "malloc") 8, fun _ ↦ False, [b]⟩
@@ -167,7 +167,7 @@ theorem sort_leaves (hp : Placed code k) (hsort : ProverX64V3Clmul.Whir.Sorts.Us
     (hpc : st.pc = Host.addrOf (k + 6963)) (hbp : reg st.data .rbp = p) (hl : UsizesAt st.data.dmem p qs) (w80 : FrWord m0 80 qs.length st.data) (hr : Reaches s0 st)
     (cont : ∀ st' σ2, st'.pc = Host.addrOf (k + 7102) → CallKept rt S σ T pool wp tb cell sc recFrame blocks ps m0 σ2 lines ((p, 8 * qs.length) :: own) st'.data → reg st'.data .rbp = p →
       (reg st'.data .rdi).toNat = (sortedOnce qs).length → UsizesAt st'.data.dmem p (sortedOnce qs) → (sortedOnce qs).length ≤ qs.length →
-      FrSame m0 recFrame (recFrame + 8 + 8) [(0, 8), (40, 48), (96, 104)] st.data.dmem st'.data.dmem → OwnSame ((ps, proverStateBytes) :: own) st.data.dmem st'.data.dmem → Reaches s0 st' →
+      FrSame m0 recFrame (recFrame + 8 + 8) [(0, 8), (40, 48), (96, 104)] st.data.dmem st'.data.dmem → OwnSame ((ps, proverStateBytes) :: own) st.data.dmem st'.data.dmem → reg st'.data .r14 = reg st.data .r14 → Reaches s0 st' →
       Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
   have hfr : recFrame = 7816 := rfl
   have h1 := H.rsp
@@ -190,7 +190,7 @@ theorem sort_leaves (hp : Placed code k) (hsort : ProverX64V3Clmul.Whir.Sorts.Us
       rw [e1]
       exact hD
   obtain ⟨x, hx⟩ : ∃ x, x = fxO rt σ1 m1 (S - 7728) (p, 8 * qs.length) := ⟨_, rfl⟩
-  obtain ⟨v, hv⟩ : ∃ v : Cx, v = ⟨qs.length, 0, fun i ↦ qs.getD i 0, 0, 0, p⟩ := ⟨_, rfl⟩
+  obtain ⟨v, hv⟩ : ∃ v : Cx, v = ⟨qs.length, 0, fun i ↦ qs.getD i 0, reg st.data .r14, 0, p⟩ := ⟨_, rfl⟩
   have hok : Ok x := hx ▸ fxO_ok H hk1 (by omega)
   have hrt := hk1.rtPre H (Sr := S - 7728) (by decide) (by omega)
   have hw : Here x v := by
@@ -229,9 +229,10 @@ theorem sort_leaves (hp : Placed code k) (hsort : ProverX64V3Clmul.Whir.Sorts.Us
     refine .start hok hf hp0 hR hpc rfl (fun q hq ↦ ?_) (fun w hw' i hi ↦ ?_) (fun _ h ↦ absurd h List.not_mem_nil) ha (fun _ _ ↦ congrFun (congrArg _ (show st.data.dmem = x.m0.dmem by rw [hx]; exact e1.symm)) _) hF
     · have hq : q ∈ R := hq
       simp only [R, List.mem_cons, List.not_mem_nil, or_false] at hq
-      rcases hq with rfl | rfl
+      rcases hq with rfl | rfl | rfl
       · exact (show rspOf st.data = (c6963.envAt k g st.data).base 0 + BitVec.ofInt 64 8 by rw [hb0]; exact g17.symm)
       · exact hbp.trans g19.symm
+      · exact (show g 3 = reg st.data .r14 by rw [hg, hx, hm1]; rfl).symm
     · have hmp : ∀ o < 104, (st.data.dmem.get? (slot m0 recFrame o)).isSome := fun o ho ↦ hk.stk_map H ((slot_cases H hAr (F := recFrame) (by omega) (by omega)).2.2 (by omega))
       have key : ∀ {j y : Nat}, j < 13 → g y = BitVec.ofNat 64 (wordOf st.data.dmem (rspOf st.data + BitVec.ofNat 64 (8 * j)) 8) → i < 8 →
           st.data.dmem.get? ((c6963.envAt k g st.data).base 0 + BitVec.ofNat 64 (8 * j + 8 + i)) = some (NativeRustcX64.Sym.byteOf ((Sym.var y).eval (c6963.envAt k g st.data)) i) := fun {j y} hj hy hi ↦ by
@@ -311,7 +312,7 @@ theorem sort_leaves (hp : Placed code k) (hsort : ProverX64V3Clmul.Whir.Sorts.Us
     · obtain ⟨w, hw', ho⟩ := tab (i / 8) (by omega) (by omega) (by omega)
       have := same w hw' (i % 8) (Nat.mod_lt _ (by decide))
       rwa [ho, show 8 * (i / 8) + 8 + i % 8 = i + 8 by omega, slot8] at this
-  refine cont st2 σ2 h2.at2.pc k1 ?_ ?_ ?_ (by omega) k2' k3 (hr.trans hr2)
+  refine cont st2 σ2 h2.at2.pc k1 ?_ ?_ ?_ (by omega) k2' k3 ((h2.at2.m.regs .r14 _ rfl).trans (f.g3.trans (by rw [hv]))) (hr.trans hr2)
   · exact (h2.at2.m.regs .rbp _ rfl).trans (f.g19.trans (by rw [hv]))
   · rw [show reg st2.data .rdi = g' 21 from h2.at2.m.regs .rdi _ rfl, f.g21, BitVec.toNat_ofNat, hwl]
     omega
