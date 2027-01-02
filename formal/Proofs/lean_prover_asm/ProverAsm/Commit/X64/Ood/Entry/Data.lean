@@ -56,7 +56,7 @@ def proofHdr (m : MachineData) : VecHdr where
 
 /-- `After`'s clauses on all memory, as a conjunction: the way from `m0` to `m'` as one call that dispatches and frees
 the blocks of `pv`, and where the proof's block `b` comes from. Unlike `After`, it does not see the runtime's budget. -/
-def WayTo [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+def WayTo [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (pv : VecHdr) (m0 : MachineData) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (b : BitVec 64 × Nat)
     (m' : MachineData) : Prop :=
   DispatchRt rt σ0 σ' pool wp cell T sc (pv.block 1) lines m0 m' ∧
@@ -70,7 +70,7 @@ and `OodMore`, the runtime there at `σe` and the scratches with `lines'`; the `
 `2192(%rsp)`; the hole is left alone from `m0` to `d`; and `OpenKeeps` starts at `d` with the blocks that the opening
 takes, which are pairwise apart. The proof's block is the only one that a later stage may free. `WayTo` is what the way
 from `m0` to `m` left, the proof's block at `m0` freed (`proofHdr_eq`). -/
-def OodStop [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
+def OodStop [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (msg : List K) (sponge : Sponge) (proof : List UInt8) (m0 d : MachineData) : Prop :=
   ∃ σ' lines buf cap m, OodPre rt S σ' T pool wp cell { sc with lines := lines } proveOodLoc
       (rootObserved sponge (commitRoot m0 msg)) (proof ++ digestBytes (commitRoot m0 msg)) buf cap msg m ∧

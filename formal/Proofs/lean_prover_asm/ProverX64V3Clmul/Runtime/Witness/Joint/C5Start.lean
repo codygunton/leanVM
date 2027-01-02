@@ -156,12 +156,13 @@ theorem oodStartC (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536) :
     refine .inl ?_
     rw [hfa, h1, nat_ofNat (by omega)]
     omega
-  · have h := run_off hF hT hS (r := claimOnceSlot) (by unfold claimOnceSlot; exact slot_fixed claim_mem)
+  · have hm := slot_fixed claim_mem
+    have h := run_off hF hT hS hm
     have h1 := h.stack q hq
     refine ⟨(h.heap q hq).1, fun hs => ?_, h1.2⟩
     have hk : StackAt (mC G C) S 0x200F0000 0x20100000 := stack_commit hS
     have h2 := hk.inside hs
-    have h3 := (WarmProve.fixed_off hF (slot_fixed claim_mem) hq).1
+    have h3 := (WarmProve.fixed_off hF hm hq).1
     omega
   · obtain ⟨e1, h1, h2⟩ := hF.slot "__errno_location" (by decide +kernel)
     obtain ⟨i, hi, rfl⟩ := ProverAsm.Runtime.range_offset hq

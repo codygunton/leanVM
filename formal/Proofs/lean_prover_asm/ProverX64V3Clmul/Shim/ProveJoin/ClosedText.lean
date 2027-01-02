@@ -36,6 +36,7 @@ structure ProvePlacement : Prop extends Placement p where
 - `empty`: an empty buffer's address is in none of the call's objects and not kept by the prover. The null address is such, as nothing is there;
 - `align`, `flag`: the x86-64 calling convention;
 - `outside`, `handlers`: the return address is not in the prover's own code, nor is it the entry of one of the functions of Rust and C that end the process;
+- `thread`, `back`: as in `Proper`. The thread pointer of the calling thread is the host's, and the return address is no entry of the C library;
 - `stack`, `room`: `n` bytes of stack: 128 KiB more than twice what the C library's functions take. A worker's stack has 68736 bytes more than these take, for the largest task, of the bus's leaves;
 - `apart`: the input, the struct, the buffer and the stack do not overlap;
 - `own`, `heap`: none of them is the C library's or kept by the prover, and no heap block is on the stack. -/
@@ -51,6 +52,8 @@ structure ProperProve (K : BitVec 64 → Prop) (σ : RtState) (a : Args) (m : Ma
   flag : m.df = false
   outside : ∀ f ∈ X64.proverFunctions ++ X64.proverFunctionsMain, ∀ k, Placed f.2 k → ∀ i < f.2.length, retOf m ≠ Host.addrOf (k + i)
   handlers : ∀ l ∈ stopEntries, retOf m ≠ Kraken.label! l
+  thread : m.fsBase = Host.tp
+  back : ¬ Host.library.entry (retOf m)
   stack : StackOk m a.n
   room : 2 * p.rt.budget + 131072 ≤ a.n ∧ p.rt.budget + 68736 ≤ p.Sw
   apart : (∀ q, a.R q → ¬ InRange (reg m .rsi) 32 q ∧ ¬ InRange a.buf a.cap q ∧ ¬ scratchRet m a.n q) ∧

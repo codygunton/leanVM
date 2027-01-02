@@ -29,7 +29,8 @@ set_option linter.unusedSectionVars false
 @[expose] public section
 
 section
-variable [Host]
+section
+variable [Kraken.Labels]
 
 /-- **What the way from the start `m0` leaves at `m'`**, the runtime at `σ'`, the scratches with `lines`, the proof's
 block `b`. -/
@@ -45,6 +46,9 @@ structure After (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell
   fresh : ∀ q, InRange b.1 b.2 q → CallRel σ0 T sc (pv.block 1) m0.dmem q
   line : ∀ q, InRange b.1 b.2 q → ∀ i < T, ¬ InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q
 
+end
+
+variable [Host]
 variable {rt : Runtime} {S : Nat} {σ0 σ' : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {msg : List K} {sponge : Sponge} {proof : List UInt8} {pv : VecHdr} {p : BitVec 64} {m0 m' : MachineData}
   {lines : Nat → BitVec 64 × Nat} {b : BitVec 64 × Nat}

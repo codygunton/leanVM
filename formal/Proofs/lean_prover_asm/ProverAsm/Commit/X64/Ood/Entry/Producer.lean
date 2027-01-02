@@ -46,14 +46,14 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **At 3677**: `OodPre`, the runtime at some `σ'`, the scratches with some lines, the proof in some block. -/
-def AtOod [Host] (rt : Runtime) (S T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (msg : List K)
+def AtOod [Kraken.Labels] (rt : Runtime) (S T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (msg : List K)
     (sponge : Sponge) (proof : List UInt8) (m0 m : MachineData) : Prop :=
   ∃ σ' lines buf cap, OodPre rt S σ' T pool wp cell { sc with lines := lines } proveOodLoc
     (rootObserved sponge (commitRoot m0 msg)) (proof ++ digestBytes (commitRoot m0 msg)) buf cap msg m
 
 /-- **At 3677, with what the way left**: `OodPre` as in `AtOod`, what the way left from the start `m0` (`After`), the
 hole left alone, the slots of `log_n` and the rate, and the `ProverData` at `2720`. -/
-def AtOodHeld [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
+def AtOodHeld [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (msg : List K) (sponge : Sponge) (proof : List UInt8) (pv : VecHdr) (m0 m : MachineData) : Prop :=
   ∃ σ' lines buf cap, OodPre rt S σ' T pool wp cell { sc with lines := lines } proveOodLoc
       (rootObserved sponge (commitRoot m0 msg)) (proof ++ digestBytes (commitRoot m0 msg)) buf cap msg m ∧

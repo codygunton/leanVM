@@ -71,18 +71,18 @@ section
 variable {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
 
 /-- **A checked layout has the code.** -/
-theorem listPlaced_of_file (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true) :
-    letI : Host := mkX64HostExt spec lay X hX
+theorem listPlaced_of_file {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true) :
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ListPlaced :=
   (proverLayout_facts hX (proverFile_layout hok)).1
 
 /-- **Each call in a process that loaded a checked file.** -/
-theorem callOnFile_of_loaded (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true) :
-    letI : Host := mkX64HostExt spec lay X hX
+theorem callOnFile_of_loaded {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true) :
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∀ {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off : Nat} {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr}
       (_hld : BytesLoaded bs b.m0.dmem) (_P : ProcessAt proveImageAll execOnly b.σ₀ tb off (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
       (_C : CallRest b x R tb cell off M t) (_hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q), CallOnFile b x R tb cell off M t := by
-  let : Host := mkX64HostExt spec lay X hX
+  let : Host := mkX64HostExt spec lay X hX Lb Rf tp
   intro b x R tb cell off M t hld P C hMx
   obtain ⟨f1, m1, f2, m2⟩ := proverFile_facts hX hok hld
   obtain ⟨h1, h2⟩ := objects_of_process m2 P
@@ -91,13 +91,13 @@ theorem callOnFile_of_loaded (hX : lay.structuralOkExt spec X = true) (hok : pro
     C.legal (callImage_of_process F.link f1 m1 P), hMx⟩
 
 /-- **The first call in a process that loaded a checked file.** -/
-theorem callOnFile_first (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true) :
-    letI : Host := mkX64HostExt spec lay X hX
+theorem callOnFile_first {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true) :
+    letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     ∀ {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb : BitVec 64} {off : Nat} (_hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k)
       (_hld : BytesLoaded bs b.m0.dmem) (_P : ProcessAt proveImageAll execOnly b.σ₀ tb off (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
       (_hF : FirstState proveImageAll tb b.m0.dmem) (_hS : ProcessStart b.σ₀ tb off b.m0.dmem) (_I : ProveInput b x R),
       CallOnFile b x (InMem R b.m0.dmem) tb (tb + addrOf workerIdDtpoffLabel) off (OwnThread tb (tb + addrOf workerIdDtpoffLabel) off) none := by
-  let : Host := mkX64HostExt spec lay X hX
+  let : Host := mkX64HostExt spec lay X hX Lb Rf tp
   intro b x R tb off hp hld P hF hS I
   obtain ⟨f1, m1, f2, m2⟩ := proverFile_facts hX hok hld
   obtain ⟨h1, h2⟩ := objects_of_process m2 P
