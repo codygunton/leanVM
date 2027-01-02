@@ -93,7 +93,7 @@ theorem free_vec (H : Home') (hp : Placed productsCode k) (hfree : FreeSpec rt S
 set_option maxHeartbeats 2000000 in
 /-- **The end of the tree `t`.** Its scalars `v` and its old runs `o` are freed; its groups `gr` and its spare ones `sp` change places; the runs are coarsened into `c`. -/
 theorem tree_end (H : Home') (hp : Placed productsCode k) (hfree : FreeSpec rt Sr) (hspec : CoarsenAbort rt Sr) (hSr : Sr + 3184 ≤ S) {t : Nat} (ht : t < 3) {v gr sp o : Buf} {vl gl sl rows : Nat} {ones : List (Nat × Nat)}
-    (P : Hold' (depth m0) (v.block 24 ++ (o.block 16 ++ rest)) σ' st.data) (hh : ∀ x ∈ hold, x ∈ rest) (hv : v.cap < 2 ^ 64) (hg : gr.cap < 2 ^ 64 ∧ gl < 2 ^ 64) (hsp : sp.cap < 2 ^ 64 ∧ sl < 2 ^ 64) (ho : ones.length ≤ o.cap ∧ ones.length + 1 < 2 ^ 52 ∧ o.cap < 2 ^ 64)
+    (P : Hold' (depth m0) (v.block 24 ++ (o.block 16 ++ rest)) σ' st.data) (hh : ∀ x ∈ hold, x ∈ rest) (hv : v.cap < 2 ^ 64) (hg : gr.cap < 2 ^ 64 ∧ gl < 2 ^ 64) (hsp : sp.cap < 2 ^ 64 ∧ sl < 2 ^ 64) (ho : ones.length ≤ o.cap ∧ ones.length < 2 ^ 52 ∧ o.cap < 2 ^ 64)
     (hrw : rows < 2 ^ 64) (hr : RangesAt st.data.dmem o.ptr ones) (w : TreeW m0 st.data t v gr sp o vl gl sl ones.length rows) (hpc : st.pc = Host.addrOf (k + swapI t)) (hs : Reaches s0 st) (stop : ∀ st', ProductsRefused k s0 st' → Q st')
     (cont : ∀ st' σ'' (c : Buf), st'.pc = Host.addrOf (k + swapI (t + 1)) → Hold' (depth m0) (c.block 16 ++ rest) σ'' st'.data → TreeW m0 st'.data t ⟨8, 0⟩ sp gr c 0 sl gl (ProverAsm.Model.Gkr.coarsen ones 1).length (rows / 2) →
       VecOk' c (ProverAsm.Model.Gkr.coarsen ones 1).length → RangesAt st'.data.dmem c.ptr (ProverAsm.Model.Gkr.coarsen ones 1) → FrSame m0 [(trO t, trO t + 104), (672, 696)] st.data.dmem st'.data.dmem → OwnSame rest st.data.dmem st'.data.dmem →
@@ -210,7 +210,7 @@ structure EndIn (m0 m : MachineData) (v gr sp o : Nat → Buf) (vl gl sl rows : 
   v : (v t).cap < 2 ^ 64
   gr : (gr t).cap < 2 ^ 64 ∧ gl t < 2 ^ 64
   sp : (sp t).cap < 2 ^ 64 ∧ sl t < 2 ^ 64
-  o : (ones t).length ≤ (o t).cap ∧ (ones t).length + 1 < 2 ^ 52 ∧ (o t).cap < 2 ^ 64
+  o : (ones t).length ≤ (o t).cap ∧ (ones t).length < 2 ^ 52 ∧ (o t).cap < 2 ^ 64
   rows : rows t < 2 ^ 64
 
 /-- **What it gives.** -/

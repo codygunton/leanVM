@@ -101,7 +101,7 @@ theorem l2_facts (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {g : Nat �
     rw [ult64, hceil, hfloor]
 
 /-- **The second loop's run**: back to the head, the slot, or `do_reserve_and_handle`. -/
-theorem l2_step {Stp : MachineState → Prop} {few : Nat → Prop} (hp : Placed code k) (hres : ReserveStopFew Stp few coreReserveSym 16 8 rt Sr) (hfew : ∀ n ≤ ones.length, few (n + 1)) (hSr : Sr + 96 ≤ S)
+theorem l2_step {Stp : MachineState → Prop} {few : Nat → Prop} (hp : Placed code k) (hres : ReserveStopFew Stp few coreReserveSym 16 8 rt Sr) (hfew : ∀ n < ones.length, few (n + 1)) (hSr : Sr + 96 ≤ S)
     (hpre : CoarsenPre rt S σ0 ones m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) l2 (PL2 rt σ0 m0 ones) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
@@ -314,8 +314,8 @@ theorem l2_step {Stp : MachineState → Prop} {few : Nat → Prop} (hp : Placed 
       (show few ((reg st1.data .rsi).toNat + (reg st1.data .rdx).toNat) by
         rw [hrsi, hrdx, ← hlen]
         refine hfew _ ?_
-        show (((ones.take j).map _).filter _).length ≤ _
-        exact (List.length_filter_le _ _).trans ((List.length_map _).le.trans (List.length_take_le _ _ |>.trans hj.le))))
+        show (((ones.take j).map _).filter _).length < _
+        exact Nat.lt_of_le_of_lt ((List.length_filter_le _ _).trans ((List.length_map _).le.trans (List.length_take_le _ _))) hj))
     have hG : (fun x => InRange (reg st1.data .rdi) 16 x ∨
         ProverAsm.Statement.TranscriptTier.InRegions (VecHdr.block ⟨g 27, g 25⟩ 16) x) =
         fun x => InRange (g 17 + BitVec.ofNat 64 16) 16 x ∨ InRange (g 25) (16 * (g 27).toNat) x := by

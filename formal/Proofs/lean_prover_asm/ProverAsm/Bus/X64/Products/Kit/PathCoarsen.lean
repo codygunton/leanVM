@@ -74,7 +74,7 @@ theorem coarsen_regions (H : Home') {own : List (BitVec 64 × Nat)} {m : Machine
 set_option maxHeartbeats 1000000 in
 /-- **`gkr::coarsen`** of the runs at RSI, with the result at `o` in the frame. -/
 theorem Path.coarsen (H : Home') (hps : PsIn rw ps t) (hop : ∀ b ∈ openBlocks t.heap, b ∈ σ.live) (P : Path' L hold h0 lines (depth m0 + 8) l1 l2 σ' pv sp bytes st.data) (hspec : CoarsenAbort rt Sr) (hSr : Sr + 3184 ≤ S)
-    (hpc : st.pc = Kraken.label! coarsenLabel) (hdi : reg st.data .rdi = gf m0 o) (ho : o + 24 ≤ 3072) (hdx : (reg st.data .rdx).toNat = ones.length) (hr : RangesAt st.data.dmem (reg st.data .rsi) ones) (hn : ones.length + 1 < 2 ^ 52)
+    (hpc : st.pc = Kraken.label! coarsenLabel) (hdi : reg st.data .rdi = gf m0 o) (ho : o + 24 ≤ 3072) (hdx : (reg st.data .rdx).toNat = ones.length) (hr : RangesAt st.data.dmem (reg st.data .rsi) ones) (hn : ones.length < 2 ^ 52)
     (hb : ones.length ≠ 0 → ∃ b ∈ l1 ++ pv.block 1 ++ l2, b.1 = reg st.data .rsi ∧ 16 * ones.length ≤ b.2) (hL : within [(o, o + 24)] L = true) (hs : Reaches s0 st) (stop : ∀ st', ProductsRefused k s0 st' → R st')
     (cont : ∀ st' σ'' (c : Buf), st'.pc = retOf st.data → Path' L hold h0 lines (depth m0) l1 (c.block 16 ++ l2) σ'' pv sp bytes st'.data → FrSame m0 [(o, o + 24)] st.data.dmem st'.data.dmem →
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → OwnSame (l1 ++ pv.block 1 ++ l2) st.data.dmem st'.data.dmem →

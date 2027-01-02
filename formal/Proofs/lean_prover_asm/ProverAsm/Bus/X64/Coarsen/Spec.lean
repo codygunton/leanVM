@@ -34,7 +34,7 @@ def phase : Nat → Nat
 
 /-- **`gkr::coarsen`'s contract without a panic**: it returns, or an allocation was refused. -/
 def CoarsenAbort [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ ones, ones.length + 1 < 2 ^ 52 → SpecOrAbort (Kraken.label! coarsenLabel) (CoarsenPre rt S σ ones) (CoarsenPost rt S σ ones)
+  ∀ σ ones, ones.length < 2 ^ 52 → SpecOrAbort (Kraken.label! coarsenLabel) (CoarsenPre rt S σ ones) (CoarsenPost rt S σ ones)
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {ones : List (Nat × Nat)}
@@ -53,7 +53,7 @@ def μ (ones : List (Nat × Nat)) (m0 : MachineData) (j : Nat) (g : Nat → BitV
 
 /-- **Each cut's step.** -/
 theorem cut_step {Stp : MachineState → Prop} [AllocEnds Stp] {few : Nat → Prop} (hp : Placed code k) (hmal : MallocSpec rt Sr)
-    (hres : ReserveStopFew Stp few coreReserveSym 16 8 rt Sr) (hfew : ∀ n ≤ ones.length, few (n + 1)) (hSr : Sr + 96 ≤ S) (hpre : CoarsenPre rt S σ0 ones m0)
+    (hres : ReserveStopFew Stp few coreReserveSym 16 8 rt Sr) (hfew : ∀ n < ones.length, few (n + 1)) (hSr : Sr + 96 ≤ S) (hpre : CoarsenPre rt S σ0 ones m0)
     (j : Nat) (g : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 96 (Out σ0 S m0) (fun _ => Hp σ0 m0 g) (node j) (fact rt σ0 m0 ones j) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ0 ones m0 st' ∨ ∃ j' g',
@@ -97,7 +97,7 @@ theorem cut_step {Stp : MachineState → Prop} [AllocEnds Stp] {few : Nat → Pr
 
 /-- **A run of `gkr::coarsen`**, with `malloc`'s and `do_reserve_and_handle`'s contracts for `Sr` bytes of stack and `Sr + 96` bytes for `coarsen`: it returns with its postcondition, or stops in `Stp`. -/
 theorem coarsen_run {Stp : MachineState → Prop} [AllocEnds Stp] {few : Nat → Prop} (hp : Placed code k) (hmal : MallocSpec rt Sr)
-    (hres : ReserveStopFew Stp few coreReserveSym 16 8 rt Sr) (hfew : ∀ n ≤ ones.length, few (n + 1)) (hSr : Sr + 96 ≤ S) (hpre : CoarsenPre rt S σ0 ones m0) :
+    (hres : ReserveStopFew Stp few coreReserveSym 16 8 rt Sr) (hfew : ∀ n < ones.length, few (n + 1)) (hSr : Sr + 96 ≤ S) (hpre : CoarsenPre rt S σ0 ones m0) :
     Eventually (step1 Host.exe) (Done Stp rt S σ0 ones m0) ⟨m0, Kraken.label! coarsenLabel⟩ := by
   have hS : 96 ≤ S := by omega
   have hl : Kraken.label! coarsenLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
@@ -111,7 +111,7 @@ theorem coarsen_spec (hp : Placed code k) (hmal : MallocSpec rt Sr)
     (hres : ReserveSpecFor coreReserveSym 16 8 true rt Sr) (hSr : Sr + 96 ≤ S) : CoarsenSpec rt S := fun _ _ _ hpre =>
   coarsen_run hp hmal (hres.stopFew (few := fun _ => True)) (fun _ _ => trivial) hSr hpre
 
-/-- **`gkr::coarsen` of less than `2 ^ 52 - 1` runs stops at a refused allocation only.** -/
+/-- **`gkr::coarsen` of less than `2 ^ 52` runs stops at a refused allocation only.** -/
 theorem coarsen_abort (hp : Placed code k) (hmal : MallocSpec rt Sr)
     (hres : ReserveStopFew AllocAbort (· < 2 ^ 52) coreReserveSym 16 8 rt Sr) (hSr : Sr + 96 ≤ S) : CoarsenAbort rt S := fun _ _ hn _ hpre =>
   coarsen_run hp hmal hres (fun n h => by omega) hSr hpre

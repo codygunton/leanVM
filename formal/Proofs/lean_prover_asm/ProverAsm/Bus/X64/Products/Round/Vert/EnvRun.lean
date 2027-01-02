@@ -70,7 +70,7 @@ local notation "Hold'" => Hold rt S σ T pool wp tb cell sc (taken g) (Kit.writt
 
 /-- **The runs at RSI are coarsened**, from the call to its return. -/
 theorem coarse_call (H : Home') (hspec : CoarsenAbort rt Sr) (hSr : Sr + 3184 ≤ S) {ones : List (Nat × Nat)} {op : BitVec 64} (P : Hold' (depth m0 + 8) own σ' st.data) {i : Nat} (hst : (coarsenC i).Ok (envA.envAt k (ghosts m0 []) st.data) k st)
-    (hdi : reg st.data .rdi = gf m0 1344) (hsi : reg st.data .rsi = op) (hdx : reg st.data .rdx = BitVec.ofNat 64 ones.length) (hr : RangesAt st.data.dmem op ones) (hn : ones.length + 1 < 2 ^ 52)
+    (hdi : reg st.data .rdi = gf m0 1344) (hsi : reg st.data .rsi = op) (hdx : reg st.data .rdx = BitVec.ofNat 64 ones.length) (hr : RangesAt st.data.dmem op ones) (hn : ones.length < 2 ^ 52)
     (hb : ones.length ≠ 0 → ∃ b ∈ own, b.1 = op ∧ 16 * ones.length ≤ b.2) (hs : Reaches s0 st) (stop : ∀ st', ProductsRefused k s0 st' → Q st')
     (cont : ∀ st' σ'' (c : Buf), st'.pc = Host.addrOf (k + i) → Hold' (depth m0) (c.block 16 ++ own) σ'' st'.data → FrSame m0 [(1344, 1368)] st.data.dmem st'.data.dmem → OwnSame own st.data.dmem st'.data.dmem →
       VecW m0 st'.data 1344 c (ProverAsm.Model.Gkr.coarsen ones 1).length → VecOk' c (ProverAsm.Model.Gkr.coarsen ones 1).length → RangesAt st'.data.dmem c.ptr (ProverAsm.Model.Gkr.coarsen ones 1) → Reaches s0 st' → Eventually (step1 Host.exe) Q st') :
@@ -114,7 +114,7 @@ theorem walk_same (H : Home') {d : DataMem} {m : MachineData} {f : Nat} (hk : Ke
 set_option maxHeartbeats 4000000 in
 /-- **The environment** (7613 to 7685 or 7718). `ops t`, `ones t`: the runs of ones of the tree `t`; `n`: the numbers of the folded groups; `N`: that of the tasks. -/
 theorem env_run (H : Home') (hp : Placed productsCode k) (hspec : CoarsenAbort rt Sr) (hSr : Sr + 3184 ≤ S) {ops : Nat → BitVec 64} {ones : Nat → List (Nat × Nat)} {n : Nat → Nat} {N : Nat} {c : E} (P : Hold' (depth m0) own σ' st.data)
-    (hpc : st.pc = Host.addrOf (k + 7613)) (hc : EsAt st.data.dmem (gf m0 2256) [c]) (hl : ∀ t < 3, (ones t).length + 1 < 2 ^ 52) (hN : N < 2 ^ 64) (hn : ∀ u < 3, n u < 2 ^ 52)
+    (hpc : st.pc = Host.addrOf (k + 7613)) (hc : EsAt st.data.dmem (gf m0 2256) [c]) (hl : ∀ t < 3, (ones t).length < 2 ^ 52) (hN : N < 2 ^ 64) (hn : ∀ u < 3, n u < 2 ^ 52)
     (w0 : FW m0 st.data 160 (ops 0).toNat ∧ FW m0 st.data 224 (ones 0).length) (w1 : FW m0 st.data 1280 (ops 1).toNat ∧ FW m0 st.data 1288 (ones 1).length) (w2 : FW m0 st.data 1320 (ops 2).toNat ∧ FW m0 st.data 1328 (ones 2).length)
     (wn : ∀ u < 3, FW m0 st.data (1416 + 8 * u) (n u)) (wN : FW m0 st.data 664 N) (hr : ∀ t < 3, RangesAt st.data.dmem (ops t) (ones t)) (hb : ∀ t < 3, (ones t).length ≠ 0 → ∃ b ∈ own, b.1 = ops t ∧ 16 * (ones t).length ≤ b.2)
     (hs : Reaches s0 st) (stop : ∀ st', ProductsRefused k s0 st' → Q st')

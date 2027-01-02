@@ -33,7 +33,7 @@ local notation "Home'" => Home rt S σ T pool wp tb cell sc blocks rw W m0
 set_option maxHeartbeats 1000000 in
 /-- **`gkr::coarsen`** of the runs at RSI, with the result at `o` in the frame. -/
 theorem _root_.ProverAsm.Bus.X64.Products.Build.Hold.coarsen (H : Home') (P : Hold' hold d0 lines (depth m0 + 8) own σ' st.data) (hspec : CoarsenAbort rt Sr) (hSr : Sr + 3184 ≤ S)
-    (hpc : st.pc = Kraken.label! coarsenLabel) (hdi : reg st.data .rdi = gf m0 o) (ho : o + 24 ≤ 3072) (hdx : (reg st.data .rdx).toNat = ones.length) (hr : RangesAt st.data.dmem (reg st.data .rsi) ones) (hn : ones.length + 1 < 2 ^ 52)
+    (hpc : st.pc = Kraken.label! coarsenLabel) (hdi : reg st.data .rdi = gf m0 o) (ho : o + 24 ≤ 3072) (hdx : (reg st.data .rdx).toNat = ones.length) (hr : RangesAt st.data.dmem (reg st.data .rsi) ones) (hn : ones.length < 2 ^ 52)
     (hb : ones.length ≠ 0 → ∃ b ∈ own, b.1 = reg st.data .rsi ∧ 16 * ones.length ≤ b.2) (hL : within [(o, o + 24)] L = true) (hs : Reaches s0 st) (stop : ∀ st', ProductsRefused k s0 st' → R st')
     (cont : ∀ st' σ'' (c : Buf), st'.pc = retOf st.data → Hold' hold d0 lines (depth m0) (c.block 16 ++ own) σ'' st'.data → FrSame m0 [(o, o + 24)] st.data.dmem st'.data.dmem →
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → OwnSame own st.data.dmem st'.data.dmem →
