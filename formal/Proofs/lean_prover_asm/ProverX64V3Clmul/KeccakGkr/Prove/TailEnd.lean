@@ -31,7 +31,7 @@ open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- A `Vec<F192>`'s block, capacity `cap` at `ptr`: none for capacity `0`. -/
 def vecBl (cap ptr : BitVec 64) : List Region := if cap = 0 then [] else [(ptr, 24 * cap.toNat)]

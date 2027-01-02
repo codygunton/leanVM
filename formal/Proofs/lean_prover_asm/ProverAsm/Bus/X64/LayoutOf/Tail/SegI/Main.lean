@@ -501,7 +501,8 @@ theorem segI (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) : SegI
   obtain ⟨-, σ1, H1⟩ := hB.p
   -- the block of the placements
   refine Eventually.bind (p := fun st1 ↦ ∃ g1, AtO (lz rt S σ0 m0) k 8 [1] a0
-    (fun g1 ↦ mal (g1 97) 5040 ++ B1479 bl g) (fun g1 d ↦ (∀ i, i ≠ 97 → g1 i = g' i) ∧ (g1 97 ≠ 0 → Al8 (g1 97)) ∧
+    (fun g1 ↦ mal (g1 97) 5040 ++ B1479 bl g) (fun g1 d ↦ (∀ i, i ≠ 97 → g1 i = g' i) ∧
+      ((g1 97 = 0 → Host.refuses) ∧ (g1 97 ≠ 0 → Al8 (g1 97))) ∧
       P1479 P kap g d) g1 st1) ?_ fun st1 ⟨g1, hC⟩ ↦ ?_
   · have hck := ckMal
     unfold toMal at hck
@@ -532,13 +533,15 @@ theorem segI (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) : SegI
   rename_i lv hw
   have hck := List.all_eq_true.mp hck
   refine Eventually.bind (p := fun st2 ↦ (g1 97 ≠ 0 ∧ AtO (lz rt S σ0 m0) k 8 [1] a1
-    (fun _ ↦ (g1 97, 5040) :: B1479 bl g) (fun _ d ↦ (∀ i, i ≠ 97 → g1 i = g' i) ∧ (g1 97 ≠ 0 → Al8 (g1 97)) ∧
+    (fun _ ↦ (g1 97, 5040) :: B1479 bl g) (fun _ d ↦ (∀ i, i ≠ 97 → g1 i = g' i) ∧
+      ((g1 97 = 0 → Host.refuses) ∧ (g1 97 ≠ 0 → Al8 (g1 97))) ∧
       P1479 P kap g d) g1 st2) ∨ Stp st2) ?_
       fun st2 h ↦ h.elim (fun ⟨hne, hD⟩ ↦ ?_) fun h ↦ .done _ (.inr h)
   · refine At2.walk e.hp hC (cuts := [1507]) (jt := jI) hw (allOf_of_forall fun lf hl ↦ ?_)
       (allOf_of_forall fun lf hl st2 ⟨hm, hcs, hpc⟩ ↦ ?_) <;> have h := hck lf hl <;> unfold newI at h <;> split at h
     · rename_i e'
-      obtain ⟨-, rfl, -⟩ := of_decide_eq_true h
+      rw [Bool.and_eq_true] at h
+      obtain ⟨-, rfl, -⟩ := of_decide_eq_true h.1
       rw [e']
       rfl
     · rename_i e'
@@ -546,9 +549,14 @@ theorem segI (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) : SegI
       trivial
     · cases h
     · rename_i e'
-      obtain ⟨hl', -, hr⟩ := of_decide_eq_true h
+      rw [Bool.and_eq_true] at h
+      obtain ⟨hl', hcd⟩ := h
+      obtain ⟨hl', -, hr⟩ := of_decide_eq_true hl'
+      obtain ⟨c, hc1, hc2⟩ := List.any_eq_true.mp hcd
+      obtain rfl := of_decide_eq_true hc2
       rw [e'] at hpc
-      exact .done _ (.inr (e.stop _ (allocStop_of hm hpc (.inr ⟨hl', hr⟩))))
+      exact .done _ (.inr (e.stop _ (allocStop_of hm hpc (.inr ⟨hl', hr⟩)
+        ((hC.p.2.choose_spec.box _ fun _ _ _ ↦ rfl).2.1.1 ((null_test (.var 97) (mem_of_allOf hcs hc1)).mpr rfl)))))
     · rename_i i e'
       rw [e'] at hpc
       simp only [Bool.and_eq_true, decide_eq_true_eq, eF] at h
@@ -557,7 +565,8 @@ theorem segI (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) : SegI
       obtain rfl := of_decide_eq_true hc2
       have hne : g1 97 ≠ 0 := fun h ↦ Bool.noConfusion ((null_test (.var 97) (mem_of_allOf hcs hc1)).mp h)
       refine .done _ (.inl ⟨hne, AtO.edge (B := a1) (σs := []) (bl' := fun _ ↦ (g1 97, 5040) :: B1479 bl g)
-        (P' := fun _ d ↦ (∀ i, i ≠ 97 → g1 i = g' i) ∧ (g1 97 ≠ 0 → Al8 (g1 97)) ∧ P1479 P kap g d) e.ok hC hm hpc
+        (P' := fun _ d ↦ (∀ i, i ≠ 97 → g1 i = g' i) ∧ ((g1 97 = 0 → Host.refuses) ∧ (g1 97 ≠ 0 → Al8 (g1 97))) ∧
+          P1479 P kap g d) e.ok hC hm hpc
           (edgeOk2_of_edgeOkF ok) ck fun σ' H ↦ ?_⟩)
       rw [mal_ne hne] at H
       exact H
@@ -721,7 +730,7 @@ theorem segI (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) : SegI
         have hk1 : KapP kap g1 st2.data.dmem := ⟨hK, by rw [hg 91 (by decide) (by decide)]; exact h210, by
           rw [hg 90 (by decide) (by decide)]; exact hk0.2.2⟩
         exact ⟨p1, kapP_agr hk1 hk.1 (List.mem_append_right _ (.head _)) hd2, p2,
-          tree_agr hT (fun b hb ↦ List.mem_append_left _ hb) hd2, plP_agr ⟨hal hne, h4.pl⟩ (.head _) hd⟩
+          tree_agr hT (fun b hb ↦ List.mem_append_left _ hb) hd2, plP_agr ⟨hal.2 hne, h4.pl⟩ (.head _) hd⟩
   rw [hs] at h9
   obtain ⟨hw9, σ9, H9⟩ := h9.p
   exact .done _ (.inl ⟨g1, h9.pc, h9.fixed, h9.wf, h9.m, h9.kept, h9.frame, h9.outer, h9.born, hw9, σ9, H9⟩)

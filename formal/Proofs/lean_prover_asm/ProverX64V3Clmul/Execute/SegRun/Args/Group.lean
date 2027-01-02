@@ -143,7 +143,7 @@ theorem eval_ctrlAt {s : Sym} {n : Nat} (h : s.eval E = BitVec.ofNat 64 n) :
   simp only [BinOp.apply, low_W64, ext_W64]
 
 /-- A window's base at a cut. -/
-theorem win_base [Host] {k : Nat} {c : Call} {B : Cut2} {mB : List (Nat × Nat)} (hrs : B.rs = baseRs ++ mB)
+theorem win_base {k : Nat} {c : Call} {B : Cut2} {mB : List (Nat × Nat)} (hrs : B.rs = baseRs ++ mB)
     {g : Nat → BitVec 64} (hb : BaseG c g) {d : MachineData} {r : Nat} {p : Nat × Nat} (h : mB[r]? = some p) :
     (B.envAt k g d).base (7 + r) = g p.1 :=
   Env.base_eq (n := p.2) (by

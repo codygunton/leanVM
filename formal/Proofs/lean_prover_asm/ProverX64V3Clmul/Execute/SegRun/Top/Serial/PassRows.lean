@@ -24,7 +24,7 @@ open ProverAsm.Model.Trace (CountRow Emit)
 @[expose] public section
 
 /-- **The rows of a pass so far**, from the loop's head at `s`, through the mark's state `y`, at `u`. -/
-def PassRows [Kraken.Labels] (c : Ctx) (s y u : WalkState GPow) (es' : List Emit) : Prop :=
+def PassRows [Host] (c : Ctx) (s y u : WalkState GPow) (es' : List Emit) : Prop :=
   ∃ rs rs1 rs2 : List CountRow, es' = (rs ++ rs1 ++ rs2).map (·.emit) ∧
     (∀ z rs'', LoopsRows c.plan c.prog c.threads s z rs'' → LoopsRows c.plan c.prog c.threads c.x0 z (rs ++ rs'')) ∧
     WalkRows (execInterp c.plan) (serialRow c.plan c.prog) .first s rs1 ∧

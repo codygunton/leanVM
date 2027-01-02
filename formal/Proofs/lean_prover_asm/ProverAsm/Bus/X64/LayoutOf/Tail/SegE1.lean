@@ -263,7 +263,8 @@ theorem step587 (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) (hP
         g' 123 = off (g 91) (104 * 0)) g' st1) ∨ Stp st1) st := by
   refine Eventually.bind (p := fun st1 ↦ ∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] e592
     (fun g' ↦ mal (g' 125) 48 ++ (hT ++ [(g 91, 104 * (g 90).toNat)] ++ bl)) (fun g' d ↦ (P g' d ∧ TabP hT g' d ∧
-      g' 90 = g 90 ∧ g' 91 = g 91) ∧ (g' 125 ≠ 0 → Al8 (g' 125))) g' st1) ?_ fun st1 ⟨g1, hB⟩ ↦ ?_
+      g' 90 = g 90 ∧ g' 91 = g 91) ∧ ((g' 125 = 0 → Host.refuses) ∧ (g' 125 ≠ 0 → Al8 (g' 125)))) g' st1) ?_
+    fun st1 ⟨g1, hB⟩ ↦ ?_
   · refine At2.walk e.hp hA (cuts := []) (jt := J) (shape1 uB) ⟨rfl, trivial⟩ ⟨fun st1 hh ↦ ?_, trivial⟩
     obtain ⟨hm, hpc⟩ := holds_get hh
     obtain ⟨k1, k2⟩ := bAnd vB
@@ -276,7 +277,8 @@ theorem step587 (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) (hP
   refine At2.walk e.hp hB (cuts := [594]) (jt := J) (shape2 uC) ⟨rfl, trivial, trivial⟩ ⟨fun st2 hh ↦ ?_,
     fun st2 hh ↦ ?_, trivial⟩
   · obtain ⟨hm, hpc⟩ := holds_get hh
-    exact .done _ (.inr (e.stop _ (ProverAsm.Bus.X64.LayoutOf.Body.allocStop_of hm hpc (.inl rfl))))
+    exact .done _ (.inr (e.stop _ (ProverAsm.Bus.X64.LayoutOf.Body.allocStop_of hm hpc (.inl rfl)
+      ((hB.p.2.choose_spec.box _ fun _ _ _ ↦ rfl).2.1 ((null_test (.var 125) hh.2.1.1).mpr rfl)))))
   have hne : g1 125 ≠ 0 := fun h ↦ Bool.noConfusion ((null_test (.var 125) hh.2.1.1).mp h)
   obtain ⟨hm, hpc⟩ := holds_get hh
   have hbl : mal (g1 125) 48 ++ (hT ++ [(g 91, 104 * (g 90).toNat)] ++ bl) =
@@ -288,7 +290,7 @@ theorem step587 (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) (hP
   swap
   · obtain ⟨⟨h1, h2, -⟩, h3⟩ := H.box _ fun _ _ _ ↦ rfl
     obtain ⟨-, hw, -⟩ := H.apart.2.2 _ (H.block (b := (g1 125, 48)) (by simp))
-    refine ⟨⟨fun r hr ↦ ?_, List.pairwise_singleton _ _⟩, fun d hd ↦ ⟨gOf_nil, _, ⟨h1, h2⟩, h3 hne, hd⟩⟩
+    refine ⟨⟨fun r hr ↦ ?_, List.pairwise_singleton _ _⟩, fun d hd ↦ ⟨gOf_nil, _, ⟨h1, h2⟩, h3.2 hne, hd⟩⟩
     obtain rfl := List.mem_singleton.mp hr
     exact ⟨Nat.succ_pos 47, hw, fun a ha ↦ ⟨_, by simp, ha⟩⟩
   rw [gOf_nil] at hC

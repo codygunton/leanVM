@@ -265,7 +265,7 @@ theorem s311 (r : Rd z k T D rest Qr) (hR : Dep J0 R) (hmal : MallocSpec z.rt Sr
   clear hA ck
   by_cases h0 : g1 39 = 0
   · refine At2.walk r.hp hB (cuts := cuts) (jt := jumpTable code) w313n ⟨rfl, trivial, trivial⟩
-      ⟨fun st2 ⟨hm, _, hpc⟩ ↦ .done _ (.inr (allocStop_of hm hpc (.inr ⟨rfl, g313⟩) ((AtO.fact hB).1.2.1 h0))), fun st2 ⟨_, hcd, _⟩ ↦ ?_,
+      ⟨fun st2 ⟨hm, _, hpc⟩ ↦ .done _ (.inr (allocStop_of hm hpc (.inr ⟨rfl, g313⟩) ((hB.p.2.choose_spec.box _ fun _ _ _ ↦ rfl).1.2.1 h0))), fun st2 ⟨_, hcd, _⟩ ↦ ?_,
         trivial⟩
     exact Bool.noConfusion ((null_test (.var 39) hcd.1).mp h0)
   obtain ⟨q, hq⟩ : ∃ q, g1 39 = q := ⟨_, rfl⟩

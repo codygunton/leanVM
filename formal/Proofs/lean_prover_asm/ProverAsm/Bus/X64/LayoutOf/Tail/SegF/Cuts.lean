@@ -157,7 +157,8 @@ noncomputable def malCk (jt : List (Nat × Nat)) (nb : Nat) (A B : Cut2) (j sz :
 /-- A leaf after it: the block is not null, or the code stops. -/
 def nulS (nb : Nat) (B C : Cut2) (j : Nat) (lf : Leaf) : Bool :=
   match lf.stop with
-  | .call l i => decide (l = ProverAsm.Runtime.rawVecHandleErrorLabel ∧ i = B.ret ∧ lf.S.reg .rdi = some (.lit 8))
+  | .call l i => decide (l = ProverAsm.Runtime.rawVecHandleErrorLabel ∧ i = B.ret ∧ lf.S.reg .rdi = some (.lit 8)) &&
+      lf.conds.any (fun c ↦ decide (c = ((liveC j).1, true)))
   | .at i => decide (i = C.i) && lf.conds.any (fun c ↦ decide (c = liveC j)) && eN nb [] B C lf.S B.dirty
   | _ => false
 
