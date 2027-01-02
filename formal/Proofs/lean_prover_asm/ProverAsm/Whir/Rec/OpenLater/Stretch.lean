@@ -158,11 +158,11 @@ theorem open_later (hp : Placed recCode k) (hopen : LigeroOpenSpec rt Sr cell tb
   have hsplb : 0 < pb.openings.2 := by
     have : s.ps.openings.length ≤ pb.openings.2 := hps.2.2.2.2.2.1
     omega
-  refine call_step (hopen σ1 T pool wp { sc with lines := lines1 } (openArgs m0 b before.p (before.mu - level.fold) level qp qs) htb rfl) hl1.2.2.1
+  refine call_step_or (hopen σ1 T pool wp { sc with lines := lines1 } (openArgs m0 b before.p (before.mu - level.fold) level qp qs) htb rfl) hl1.2.2.1
     (open_pre hE hI htb hk1 hSr0 ((leaf_reg hl1 o3).trans (ptr_slot oneQ hg 3136)) ((leaf_reg hl1 o4).trans (ptr_slot oneQ hg 1680)) (leaf_reg hl1 o5) ?_
       (commitment_keep hf1 hs1' hsub hcom hN (by decide) (by decide) stays_all) (hf1.frWord hrows.2 (by decide) (by decide)) ((Eqs.ofOwn hs1' hqh).usizes hqu)
       (.of hqh hqal (by omega)) (by rw [e1680]; exact hnd) f4 hN (by omega) (by omega) (hsmu ▸ hqr)) hr1 (fun st2 hpc2 hsp2 hq2 hr2 ↦ ?_)
-    fun st' h1 h2 ↦ .inr (rec_sub callees_mem.1 hr1 hl1.2.2.1 h1 h2)
+    fun st' h1 h2 ↦ .inr (rec_memory callees_mem.1 3318 (by decide +kernel) (by decide +kernel) hr1 hl1.2.2.1 h1 h2)
   · rw [leaf_reg hl1 o6]
     exact h.count
   -- `open` returned.

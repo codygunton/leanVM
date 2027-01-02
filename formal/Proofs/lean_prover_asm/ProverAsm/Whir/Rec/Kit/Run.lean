@@ -3,6 +3,7 @@ module
 public import ProverAsm.Whir.Rec.Kit.Frame
 public import ProverAsm.Runtime.X64.Reach
 public import ProverX64V3Clmul.Runtime.AllocAbort
+public import ProverAsm.Runtime.X64.OnceState
 import ProverAsm.Heavy
 
 /-!

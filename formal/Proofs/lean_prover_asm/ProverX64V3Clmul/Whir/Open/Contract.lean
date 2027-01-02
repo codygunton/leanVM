@@ -6,6 +6,7 @@ public import ProverAsm.Contract.Commit.Merkle
 public import ProverAsm.Model.Merkle.Open.Cut
 public import ProverAsm.Model.Whir.Recursive.Commit
 public import ProverX64V3Clmul.Runtime.AllocAbort
+public import ProverAsm.Runtime.X64.OnceState
 public import Bridge.ProverX64V3Clmul.Code.Commit.CutTreeGroups
 public import Bridge.ProverX64V3Clmul.Code.Commit.CutTreeGroupPositions
 public import Bridge.ProverX64V3Clmul.Code.Transcript.ProverStateAddMerkleOpening
@@ -20,7 +21,7 @@ What `recursive_prover_with_prepared_basis` calls to open a commitment at its qu
 - `LigeroWitness::open` (`OpenPre`, `OpenPost`): the opened rows in the order of the queries, and the canonical opening of the tree at them;
 - `ProverState::add_merkle_opening` (`AddPre`, `AddPost`): the opening moved to the end of the transcript's openings.
 
-Each run returns, or the process ends at a failed allocation (`SpecOrAbort`): no panic of the code is an end. `open` dispatches once, inside `AdditiveNttF64::rows`.
+Each run returns, or the process ends at a failed allocation (`SpecOrAbort`): no panic of the code is an end. `open` dispatches once, inside `AdditiveNttF64::rows`, so the C library's own end is one of its ends.
 -/
 
 namespace ProverX64V3Clmul.Whir.Open
@@ -179,10 +180,10 @@ def OpenPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (
     VecBytesAt m'.dmem (off (reg m .rdi) 24) opening capO ((Id.run (buildTreeM (m := Id) keccakF1600 a.N a.word)).openingBytes rowWords a.qs) ∧
     FreshD S σ σ' T sc.lines m m' opening capO ∧ (rows, 24 * capR) ≠ (opening, capO) ∧ ∀ i < T, (rows, 24 * capR) ≠ lineBlock (lines' i) ∧ (opening, capO) ≠ lineBlock (lines' i)
 
-/-- **`LigeroWitness::open`**, on a pool of `T` threads, the dispatcher's `WORKER_ID` at `cell`, its thread-local storage at `tb`, `SCRATCH` at its offset `o`. -/
+/-- **`LigeroWitness::open`** returns, or the process ends for want of memory (`MemoryAbort`: a claim of `rows` can register a destructor), on a pool of `T` threads, the dispatcher's `WORKER_ID` at `cell`, its thread-local storage at `tb`, `SCRATCH` at its offset `o`. -/
 def LigeroOpenSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (o : Nat) : Prop :=
   ∀ σ T pool wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = o →
-    SpecOrAbort (Kraken.label! Whir.LigeroWitnessOpen.entryLabel) (OpenPre rt S σ T pool wp cell sc a) (OpenPost rt S σ T pool wp cell sc a)
+    ProverAsm.Runtime.SpecOr ProverX64V3Clmul.Runtime.MemoryAbort (Kraken.label! Whir.LigeroWitnessOpen.entryLabel) (OpenPre rt S σ T pool wp cell sc a) (OpenPost rt S σ T pool wp cell sc a)
 
 end
 

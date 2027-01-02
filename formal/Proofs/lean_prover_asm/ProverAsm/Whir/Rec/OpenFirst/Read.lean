@@ -273,11 +273,11 @@ theorem rows_read (hp : Placed recCode k) (hpos : GroupPositionsSpec rt Sr) (hro
     have e : (Sym.eval (atP.envAt k g2 st2.data) (.var 19)).toNat = (leaves a qs).length := toNat64 g16.1
     rw [e] at this
     exact this
-  refine call_step (hrows σ2 T pool wp { sc with lines := lines1 } a.dataBufs (fr m0 1504) a.μ a.ρ a.stack (rowsMsg a m0) (leaves a qs) htb rfl) hl3.2.2.1
+  refine call_step_or (hrows σ2 T pool wp { sc with lines := lines1 } a.dataBufs (fr m0 1504) a.μ a.ρ a.stack (rowsMsg a m0) (leaves a qs) htb rfl) hl3.2.2.1
     (rows_pre hE hI htb hk3 hSr0 hpk hcb htag hst hback3 (fun r hr ↦ let ⟨⟨n, h1, h2⟩, h3⟩ := hzb r hr; ⟨⟨n, h1, List.mem_cons_of_mem _ h2⟩, h3⟩) hzn hq0 hqs hdi3
       ((leaf_reg hl3 p4).trans (ptr_slot oneP hg2 1576)) ((leaf_reg hl3 p5).trans (ptr_slot oneP hg2 1504)) hcx3 (by rw [leaf_reg hl3 p7]; exact toNat64 hmlt) (leaf_reg hl3 p8) harg3 hgp3.2
       ⟨⟨_, by show 8 * _ ≤ 8 * _; omega, hgown⟩, gal, by show 0 < 8 * _; omega⟩ hgnz) hr3 (fun st4 hpc4 hsp4 hq4 hr4 ↦ ?_)
-    fun st' h1 h2 ↦ .inr (rec_sub callees_mem.2 hr3 hl3.2.2.1 h1 h2)
+    fun st' h1 h2 ↦ .inr (rec_memory callees_mem.2 3292 (by decide +kernel) (by decide +kernel) hr3 hl3.2.2.1 h1 h2)
   -- `rows` returned.
   obtain ⟨σ4, lines4, rp, rc, hk4, hf4, hs4, hrv, hrc, -, hsv4⟩ := rows_back H hAr hk3 hSr hdi3 hsp4 hq4
   rw [hl3.2.2.2] at hpc4

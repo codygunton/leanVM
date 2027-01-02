@@ -25,7 +25,6 @@ open ProverAsm.Statement.Whir ProverAsm.Whir.Rec.Kit ProverAsm.Whir.Rec.OpenLate
 open ProverAsm.Commit.X64.Rows (RowsMore RowsPostOff RowsByte rowsOut)
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Prover
 open ProverX64V3Clmul.Whir.Open (PositionsPre ListPost)
-open ProverX64V3Clmul.Runtime (SpecOrAbort)
 open Deployment.C4.Target (L0RowsBacking L0RowsMsg l0Positions RowsCalls)
 
 set_option linter.unusedSectionVars false
