@@ -407,12 +407,16 @@ theorem balance_inputs_two (hS : S ≤ 0x100000) : BalanceInputs rt S σ (argsB 
       · have h1 := (by decide : ∀ r ∈ rsB, r.1.toNat + r.2 ≤ 0x20210000) r hr
         have := hb r' hr'
         exact .inl (by omega)
-    pools := fun t ht ↦ by
-      have hl : t.1 ∈ proveLabels := table_label (tablesB t (stackPools_mem t ht))
-      obtain ⟨e, -, -⟩ := part_at hF hl (o := 0) (n := 0) (by decide)
-      rw [BitVec.add_zero] at e
-      rw [e]
-      unfold idxAddr
+    pools := by
+      have hn : ProverAsm.Contract.Bus.Balance.balancePools.Pairwise fun s t ↦ s.1 ≠ t.1 ∧ s.2.length ≤ 0x4000 ∧ t.2.length ≤ 0x4000 := by decide +kernel
+      refine hn.imp_of_mem fun {s t} hs ht h ↦ ?_
+      have ls : s.1 ∈ proveLabels := table_label (tablesB s (stackPools_mem s hs))
+      have lt : t.1 ∈ proveLabels := table_label (tablesB t (stackPools_mem t ht))
+      obtain ⟨e, -, -⟩ := part_at hF ls (o := 0) (n := 0) (by decide)
+      obtain ⟨e', -, -⟩ := part_at hF lt (o := 0) (n := 0) (by decide)
+      rw [BitVec.add_zero] at e e'
+      have := ProverAsm.Witness.ImageWindows.idxAddr_apart ls lt h.1
+      unfold Apart
       omega
     spansWrap := by rw [args_word hE 7 0x20218000 (by decide) rfl (by decide)]; unfold NoWrap; decide
     ownersWrap := by rw [args_word hE 6 0x20214000 (by decide) rfl (by decide)]; unfold NoWrap; decide
