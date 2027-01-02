@@ -43,6 +43,7 @@ theorem _root_.ProverX64V3Clmul.KeccakGkr.Rows.OpenEntry.entry (h : OpenEntry rt
       room := (Nat.le_add_right 8520 S0).trans hS
       ready := h.ready
       inTask := by rw [show (a.toCall rt S m).X.tbs 0 = tb from h.thread.1]; exact h.inTask
+      argsTop := h.argsTop
       args := h.args }
 
 #guard_axioms ProverX64V3Clmul.KeccakGkr.Rows.OpenEntry.entry

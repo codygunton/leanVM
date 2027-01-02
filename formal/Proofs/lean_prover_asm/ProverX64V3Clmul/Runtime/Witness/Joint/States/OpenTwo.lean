@@ -189,7 +189,7 @@ theorem open_entry_of (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 0x10
     · have hb : ∀ b ∈ claimBlocks (qA, 6) (wA, 1600) ++ (movedA #[] ⟨#[], #[], #[]⟩).taken, b ∈ blocksA := by decide
       exact fun b h ↦ live b (hb b h)
   let a : OpenCall := ⟨1, col, σ, XG C, (scW C).lines, InRange bA 262144, cl, inst, cwf, bwf, (qA, 6), (wA, 1600), movedA eq ai, cA, eA, iA, spongeZ, List.replicate 24 0, [], heapA⟩
-  refine ⟨a, mA d, rfl, rfl, rfl, rfl, rfl, rfl, ?_, Good.imageOff hF g hst hc, (loaded hF).link, ?_, ?_, hw, hmu, ?_, he.symm, ?_, ?_, g.there.ready, ?_, ⟨tb_eq.symm, rfl, rfl⟩, fun p hp ↦ ?_⟩
+  refine ⟨a, mA d, rfl, rfl, rfl, rfl, rfl, rfl, ?_, Good.imageOff hF g hst hc, (loaded hF).link, ?_, ?_, hw, hmu, ?_, he.symm, ?_, ?_, g.there.ready, ?_, ⟨tb_eq.symm, rfl, rfl⟩, show (0x21000008#64).toNat + 32 ≤ 2 ^ 64 by decide, fun p hp ↦ ?_⟩
   · show OpenKPre _ _ _ _ _ _ ⟨packLog 1 + 4, 12⟩ _ _ _ _ _ _ _ _ _ _ _ _ _
     rw [hpk]
     exact pre
@@ -216,7 +216,13 @@ theorem open_entry_of (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 0x10
       dsimp only at h1
       omega
     have ho := (mem (r := (aA, 24)) (by decide) (by decide)).2 p hp
-    exact ⟨ho.1, fun ⟨r, hr', h⟩ ↦ hr r (inr r hr') h, hr (sA, 288) (by simp [regionsA]), fun ⟨r, hr', h⟩ ↦ hr r (hsets ▸ List.mem_append_left _ (List.mem_cons_of_mem _ hr')) h, ho.2.1⟩
+    have hlow : 0x20000000 ≤ p.toNat ∧ p.toNat < 0x28000000 := by
+      have h1 := in_nat (r := (aA, 24)) hp (by decide)
+      have h2 : 0x20000000 ≤ aA.toNat ∧ aA.toNat + 24 ≤ 0x28000000 := by decide
+      dsimp only at h1
+      omega
+    exact ⟨ho.1, fun ⟨r, hr', h⟩ ↦ hr r (inr r hr') h, hr (sA, 288) (by simp [regionsA]), fun ⟨r, hr', h⟩ ↦ hr r (hsets ▸ List.mem_append_left _ (List.mem_cons_of_mem _ hr')) h, ho.2.1,
+      got_byte hF (by omega), fun ⟨r, hr', h⟩ ↦ by have := (fixed_off hF hr' h).1; omega⟩
 
 /-- **The entry of `open::open` with two threads**, with the sums and weights that the specification makes of a column, a first claim and the block's weights. -/
 theorem open_entry_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 0x100000) {col : Array K} (hcol : col.size = 32768) {cl : KeccakClaim} (hp : cl.point.length = 6) (hw : cl.weights.length = 1600)
