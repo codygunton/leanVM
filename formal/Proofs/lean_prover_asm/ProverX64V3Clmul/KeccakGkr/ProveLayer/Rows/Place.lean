@@ -184,8 +184,7 @@ theorem stepTest {Q' : (Nat → BitVec 64) → Prop} {σ : List (Nat × Sym)} {l
 
 /-! ## The GOT slot -/
 
-omit [Host] in
-theorem gotL_ok [Kraken.Labels] : ∀ f ∈ libs, f ∈ runtimeSyms ∧ gotAddr f = (Kraken.Labels.label! (gotL f)).toBitVec := by
+theorem gotL_ok : ∀ f ∈ libs, f ∈ runtimeSyms ∧ gotAddr f = (Kraken.Labels.label! (gotL f)).toBitVec := by
   intro f hf
   simp only [libs, List.mem_cons, List.not_mem_nil, or_false] at hf
   rcases hf with rfl | rfl | rfl | rfl | rfl <;> exact ⟨by decide, rfl⟩

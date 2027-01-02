@@ -78,6 +78,7 @@ theorem regions_apart : regionsA.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2 := b
 def mA (d : DataMem) : MachineData where
   regs := { rsp := 0x21000008, rdi := .ofBitVec oA, rsi := .ofBitVec sA, rdx := 9, rcx := 12, r8 := .ofBitVec bA, r9 := 32768 }
   dmem := d
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 /-- The moved arguments: the equality table and the instance's sums and weights, with their blocks. -/
 def movedA (eq : Array E) (ai : AtInstance) : OpenMoved := ⟨eq, ai, (tA, 512), (uA, 512), (vA, 4096), (zA, 4096)⟩

@@ -27,7 +27,7 @@ open ProverX64V3Clmul.KeccakGkr.Value (Win Win.walk Win.byte stored)
 @[expose] public section
 
 /-- **Before the slot is filled**: the slot is as at the entry, and no byte that the claim had is unmapped. -/
-structure EntSt [Kraken.Labels] (x : Cx) (m : MachineData) : Prop where
+structure EntSt [Host] (x : Cx) (m : MachineData) : Prop where
   df : m.df = false
   mem : Mem x none [] m.dmem
   slot : ∀ q, x.In none .slot q → m.dmem.get? q = x.m0.dmem.get? q
@@ -38,7 +38,7 @@ structure EntSt [Kraken.Labels] (x : Cx) (m : MachineData) : Prop where
   r15 : reg m .r15 = BitVec.ofNat 64 x.c.start
 
 /-- **The worker's slot found**, in R14. -/
-structure SlSt [Kraken.Labels] (x : Cx) (m : MachineData) : Prop where
+structure SlSt [Host] (x : Cx) (m : MachineData) : Prop where
   rsp : rspOf m = x.B + 8#64
   df : m.df = false
   mem : Mem x none [] m.dmem
@@ -51,7 +51,7 @@ structure SlSt [Kraken.Labels] (x : Cx) (m : MachineData) : Prop where
   r15 : reg m .r15 = BitVec.ofNat 64 x.c.start
 
 /-- **The slot's block asked for**: at the call of `calloc`, and after it. -/
-structure NewSt [Kraken.Labels] (x : Cx) (m : MachineData) : Prop where
+structure NewSt [Host] (x : Cx) (m : MachineData) : Prop where
   df : m.df = false
   mem : Mem x none [] m.dmem
   slot : ∀ q, x.In none .slot q → m.dmem.get? q = x.m0.dmem.get? q
@@ -62,7 +62,7 @@ structure NewSt [Kraken.Labels] (x : Cx) (m : MachineData) : Prop where
   r15 : reg m .r15 = BitVec.ofNat 64 (4800 * x.M.group)
 
 /-- **The slot full** (33), with the buffer `a` and the sums `v`. -/
-structure ReadySt [Kraken.Labels] (x : Cx) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (m : MachineData) : Prop where
+structure ReadySt [Host] (x : Cx) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (m : MachineData) : Prop where
   rsp : rspOf m = x.B + 8#64
   df : m.df = false
   body : Body x a [] v x.c.start m.dmem
@@ -72,7 +72,7 @@ structure ReadySt [Kraken.Labels] (x : Cx) (a : BitVec 64) (v : Fin 8 → ℕ �
   r15 : reg m .r15 = BitVec.ofNat 64 x.c.start
 
 /-- **The claim's return**, the slot with the sums `v`. -/
-structure RetSt [Kraken.Labels] (x : Cx) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (s : MachineState) : Prop where
+structure RetSt [Host] (x : Cx) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (s : MachineState) : Prop where
   pc : s.pc = retOf x.m0
   rsp : rspOf s.data = rspOf x.m0 + 8#64
   regs : ∀ g, calleeSaved g = true → s.data.regs.get64 g = x.m0.regs.get64 g

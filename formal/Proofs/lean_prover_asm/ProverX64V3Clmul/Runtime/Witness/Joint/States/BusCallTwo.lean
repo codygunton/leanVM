@@ -54,6 +54,7 @@ def mB (d : DataMem) (W : Witness) : MachineData where
     rsp := 0x20200008, rdi := 0x20201000, rsi := 0x20210000, rdx := ⟨BitVec.ofNat 64 (sidesOf W.layout).1.length⟩, rcx := 0x20211000,
     r8 := ⟨BitVec.ofNat 64 (sidesOf W.layout).2.1.length⟩, r9 := 0x20212000 }
   dmem := d
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem colsA_eq (W : Witness) : (argsB W).colsA = W.cols := by
   show ((W.cols.toList.map (·.toList)).map List.toArray).toArray = W.cols

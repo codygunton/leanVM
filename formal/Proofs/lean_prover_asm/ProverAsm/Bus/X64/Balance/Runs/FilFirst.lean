@@ -36,7 +36,7 @@ structure First [Host] (c : Call) (bs : List LeafBlock) (buf : BitVec 64 × Nat)
   rbx : reg m .rbx = x
 
 /-- **`filled` is the model's group** (directive 1958). -/
-structure Made [Kraken.Labels] (c : Call) (bs : List LeafBlock) (buf : BitVec 64 × Nat) (own1 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d1 : MachineData) (js : List Nat) (ps fb : BitVec 64 × Nat) (ft : Nat → BitVec 64 × Nat) (m : MachineData) : Prop where
+structure Made [Host] (c : Call) (bs : List LeafBlock) (buf : BitVec 64 × Nat) (own1 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d1 : MachineData) (js : List Nat) (ps fb : BitVec 64 × Nat) (ft : Nat → BitVec 64 × Nat) (m : MachineData) : Prop where
   fil : Fil c bs buf own1 lines d1 js ps fb ft (filledOf (blksOf bs js)) [] m
 
 end

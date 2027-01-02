@@ -49,7 +49,7 @@ def size : Fx → Nat
   | red => 16
   | tbl _ n => n
 
-def reg [Kraken.Labels] : Fx → Region
+def reg [Host] : Fx → Region
   | got f => (gotAddr f, 8)
   | red => (addrOf redLbl, 16)
   | tbl l n => (addrOf l, n)
@@ -101,11 +101,11 @@ def sE [Host] (m : MachineData) (c : LCall) (fx : List Fx) (w r : List Region) (
 def toOk (f w j : Nat) (T : To) : Bool := T.hp.all (fun x ↦ decide (f < x.1) && decide (x.1 ≤ f + w)) && okStop T.stop && retOk j T.stop
 
 /-- **The frame's bytes off `W` and the blocks' of `K` are the same.** -/
-def Eff [Kraken.Labels] (c : LCall) (K : List Region) (W : List (Nat × Nat)) (d d' : DataMem) : Prop :=
+def Eff [Host] (c : LCall) (K : List Region) (W : List (Nat × Nat)) (d d' : DataMem) : Prop :=
   Same (fun q ↦ (∃ j < 74480, OffR W j ∧ q = c.l + BitVec.ofNat 64 j) ∨ BlB K q) d d'
 
 /-- The bytes of `b` are among those that a stretch of the run keeps. -/
-def KeptB [Kraken.Labels] (c : LCall) (bl : List Region) (b : Region) : Prop := b ∈ bl ∨ b ∈ c.rs
+def KeptB [Host] (c : LCall) (bl : List Region) (b : Region) : Prop := b ∈ bl ∨ b ∈ c.rs
 
 /-- The ranges `W` are in the ranges `W'`, and the callees' return slot is. -/
 def subW (W W' : List (Nat × Nat)) : Bool := W.all fun ab ↦ W'.any fun cd ↦ decide (cd.1 ≤ ab.1) && decide (ab.2 ≤ cd.2)
@@ -124,7 +124,7 @@ theorem allOf_fxL {α : Type} {P : α → Prop} {g : Nat → Fx → List α} : �
   | [], _, _ => trivial
   | x :: xs, r, h => allOf_append (h 0 x rfl) (allOf_fxL fun i y hy ↦ by rw [show r + 1 + i = r + (i + 1) by omega]; exact h (i + 1) y hy)
 
-theorem regionsOk_fx [Kraken.Labels] : ∀ {fx : List Fx} {ss : List Nat} {es : List Region}, RegionsOk ss es → RegionsOk (fx.map Fx.size ++ ss) (fx.map Fx.reg ++ es)
+theorem regionsOk_fx [Host] : ∀ {fx : List Fx} {ss : List Nat} {es : List Region}, RegionsOk ss es → RegionsOk (fx.map Fx.size ++ ss) (fx.map Fx.reg ++ es)
   | [], _, _, h => h
   | .got _ :: _, _, _, h => ⟨rfl, regionsOk_fx h⟩
   | .red :: _, _, _, h => ⟨rfl, regionsOk_fx h⟩

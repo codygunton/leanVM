@@ -45,7 +45,7 @@ structure RoB [Host] (c : LCall) (q : BitVec 64) : Prop where
   got : GotApart q 1
 
 /-- **The site's numbers fit the function**: its frame, its slots in it, and its vtable in the file. -/
-structure SiteFit [Kraken.Labels] (K : DispSite) : Prop where
+structure SiteFit [Host] (K : DispSite) : Prop where
   fsz : K.fsz = 74480
   slots : ∀ s ∈ K.slots, s.1 + s.2.1 ≤ 74480
   vt : (K.vt, vtableCall, K.tramp) ∈ proveImageAll.slots
@@ -68,9 +68,8 @@ public section
 section
 variable [Host] {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8} {pv : VecHdr} {σc : RtState} {d : MachineData} {q : BitVec 64} {K : DispSite}
 
-omit [Host] in
 /-- A byte of the image's fixed part is none of its statics. -/
-theorem img_notStatics [Kraken.Labels] (hl : ProverAsm.Contract.Prove.EntryImage.LinkOk proveImageAll) (hq : InRegions proveImageAll.fixed q) : ¬ProverX64V3Clmul.Runtime.Statics q := fun hs ↦ by
+theorem img_notStatics (hl : ProverAsm.Contract.Prove.EntryImage.LinkOk proveImageAll) (hq : InRegions proveImageAll.fixed q) : ¬ProverX64V3Clmul.Runtime.Statics q := fun hs ↦ by
   obtain ⟨r, hr, hin⟩ := hq
   have hstat : ∀ l ∈ proveImageAll.statics, ¬InRange (addrOf l.1) l.2 q := fun l h hx ↦ hl.off _ hr (addrOf l.1, l.2) (List.mem_map.mpr ⟨l, h, rfl⟩) q hin hx
   have hready : ∀ l ∈ ProverAsm.Contract.Prove.EntryImage.readyStatics, ¬InRange (addrOf l.1) l.2 q := fun l h ↦ hstat l (ProverAsm.Contract.Prove.EntryImage.proveImageAll_statics.statics l h)

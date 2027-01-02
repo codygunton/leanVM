@@ -50,6 +50,7 @@ def places : List (BitVec 64 × Nat) := (List.range 22).map (fun j ↦ (sA + Bit
 def mS (d : DataMem) : MachineData where
   regs := { rsp := 0x20200008, rdi := 0x10000520, rsi := 22 }
   dmem := d
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem blocks_eq : blocksAt bump0 sizesS = blocksS := by decide +kernel
 

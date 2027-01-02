@@ -28,6 +28,7 @@ theorem fc_aligns : ∀ a ∈ fcAligns, a.1 ∈ proveLabels ∧ a.2 ∣ 0x4000 :
 def mFc [Host] [End] (es : List ProverAsm.Witness.Commit.Ent) (G C : Label → Nat) : MachineData where
   regs := { rsp := 0x22000008, rdi := 0x220001F0, rsi := 9, rdx := 12, rcx := 1, r8 := 0x20040000, r9 := 0x8000 }
   dmem := dT G C es
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 section
 variable [Host] [End] {es : List ProverAsm.Witness.Commit.Ent} {G C : Label → Nat}

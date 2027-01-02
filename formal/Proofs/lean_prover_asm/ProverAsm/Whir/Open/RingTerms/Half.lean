@@ -47,7 +47,7 @@ structure FoldBytes (a : OpenArgs) (t N : BitVec 64) (d : DataMem) : Prop where
   align : t.toNat % 8 = 0
 
 /-- **Directive 3294**: the `BitFold` is at 10280. -/
-structure AtHalf [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
+structure AtHalf [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
     (e pt pw : BitVec 64 × Nat) (ct cw : Nat) (σ' : RtState) (own : List (BitVec 64 × Nat)) (b tp t N : BitVec 64) (cap : Nat) (m : MachineData) : Prop where
   built : Built rt S σ T pool wp tb cell sc a m0 lines e pt pw ct cw σ' own [(N, 196608), (t, 795648), (tp, 24 * cap), (b, 32 * a.μ)] (activeTerms a) (openClaims a).2.1.toList (halfWords a e pt b tp t N cap) m
   room : 1024 ≤ cap ∧ cap < 2 ^ 63
@@ -57,7 +57,7 @@ structure AtHalf [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
   rbx : reg m .rbx = BitVec.ofNat 64 320
 
 /-- **Directive 3302**: the table of the blocks' factors is at `hp`, with room for `hcap`, its `Vec` at 640. -/
-structure AtHigh [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
+structure AtHigh [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
     (e pt pw : BitVec 64 × Nat) (ct cw : Nat) (σ' : RtState) (own : List (BitVec 64 × Nat)) (b tp t N hp : BitVec 64) (cap hcap : Nat) (m : MachineData) : Prop where
   built : Built rt S σ T pool wp tb cell sc a m0 lines e pt pw ct cw σ' own [(hp, 24 * hcap), (N, 196608), (t, 795648), (tp, 24 * cap), (b, 32 * a.μ)] (activeTerms a) (openClaims a).2.1.toList
     ((640, hcap) :: (648, hp.toNat) :: (656, 2 ^ (openLane a - 10)) :: halfWords a e pt b tp t N cap) m

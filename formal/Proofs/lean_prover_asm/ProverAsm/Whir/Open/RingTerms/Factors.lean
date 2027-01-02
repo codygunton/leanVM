@@ -44,7 +44,7 @@ def ringWords (a : OpenArgs) (e pt : BitVec 64 × Nat) : List (Nat × Nat) :=
 def factorWords (a : OpenArgs) (e pt : BitVec 64 × Nat) (b : BitVec 64) : List (Nat × Nat) := (32, b.toNat) :: (48, a.μ) :: ringWords a e pt
 
 /-- **Directive 3270**: the first `j` factors are in the block `b`. -/
-structure AtFac [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
+structure AtFac [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
     (e pt pw : BitVec 64 × Nat) (ct cw : Nat) (σ' : RtState) (own : List (BitVec 64 × Nat)) (b : BitVec 64) (j : Nat) (m : MachineData) : Prop where
   built : Built rt S σ T pool wp tb cell sc a m0 lines e pt pw ct cw σ' own [(b, 32 * a.μ)] (activeTerms a) (openClaims a).2.1.toList (factorWords a e pt b) m
   facs : ∀ l (h : l < (ringFacs a).length), l < j → FactorAt m.dmem (off b (32 * l)) (ringFacs a)[l]

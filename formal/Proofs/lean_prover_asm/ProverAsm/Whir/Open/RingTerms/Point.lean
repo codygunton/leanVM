@@ -53,7 +53,7 @@ structure Elems (d : DataMem) (p : BitVec 64) (xs : List E) : Prop where
   align : p.toNat % 8 = 0
 
 /-- **Directive 3335**: the parts of the ring are there: the `BitFold` at 10280, the blocks' table at `hp`, the point's copy at `zp`. -/
-structure AtParts [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
+structure AtParts [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
     (e pt pw : BitVec 64 × Nat) (ct cw : Nat) (σ' : RtState) (own : List (BitVec 64 × Nat)) (b tp t N hp zp : BitVec 64) (cap hcap : Nat) (m : MachineData) : Prop where
   built : Built rt S σ T pool wp tb cell sc a m0 lines e pt pw ct cw σ' own (pointBlock a zp ++ [(hp, 24 * hcap), (N, 196608), (t, 795648), (tp, 24 * cap), (b, 32 * a.μ)]) (activeTerms a) (openClaims a).2.1.toList
     (partWords a e b tp t N hp cap) m
@@ -71,7 +71,7 @@ structure AtParts [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : N
   rbp : reg m .rbp = BitVec.ofNat 64 a.point.length
 
 /-- **Directive 3315**: the block `zp` for the point's copy is there. -/
-structure AtPointRoom [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
+structure AtPointRoom [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
     (e pt pw : BitVec 64 × Nat) (ct cw : Nat) (σ' : RtState) (own : List (BitVec 64 × Nat)) (b tp t N hp zp : BitVec 64) (cap hcap : Nat) (m : MachineData) : Prop where
   built : Built rt S σ T pool wp tb cell sc a m0 lines e pt pw ct cw σ' own [(zp, 24 * a.point.length), (hp, 24 * hcap), (N, 196608), (t, 795648), (tp, 24 * cap), (b, 32 * a.μ)] (activeTerms a) (openClaims a).2.1.toList (halfWords a e pt b tp t N cap) m
   w88 : OfrWord m0 88 hp.toNat m

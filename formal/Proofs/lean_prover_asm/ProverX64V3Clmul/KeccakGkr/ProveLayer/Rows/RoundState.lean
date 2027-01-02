@@ -103,7 +103,7 @@ structure GS (c : LCall) (E : RK) : Prop where
 def tabB (g : Nat → BitVec 64) : Region := (g 54, 96 * (g 39).toNat)
 
 /-- **At a place of a round.** -/
-structure RS [Kraken.Labels] (c : LCall) (E : RK) (v : RV) (x : Rx) (g : Nat → BitVec 64) (d : MachineData) : Prop where
+structure RS [Host] (c : LCall) (E : RK) (v : RV) (x : Rx) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   run : x.Run c d
   df : d.df = false
   saved : Saved (rbpSlots c.m0) c.m0 d.dmem
@@ -126,7 +126,7 @@ end
 
 public section
 
-variable [Kraken.Labels] {c : LCall} {E : RK} {v v' : RV} {x x' : Rx} {g g' : Nat → BitVec 64} {d d' : MachineData}
+variable [Host] {c : LCall} {E : RK} {v v' : RV} {x x' : Rx} {g g' : Nat → BitVec 64} {d d' : MachineData}
 
 /-- **A place later in the round**, no block changed. -/
 theorem RS.next (h : RS c E v x g d) (hr : x'.Run c d') (hbl : x'.bl = x.bl) (hdf : d'.df = false) (hsv : Saved (rbpSlots c.m0) c.m0 d'.dmem) (hsp : x'.sp = v'.sp) (hpf : x'.pf = v'.pf) (hv : v'.n = v.n ∧ v'.cs = v.cs ∧ v'.t = v.t)

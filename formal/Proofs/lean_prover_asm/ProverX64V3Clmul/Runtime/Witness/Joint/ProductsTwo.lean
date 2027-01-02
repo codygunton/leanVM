@@ -107,6 +107,7 @@ def regionsP : List (BitVec 64 × Nat) := [(0x201000#64, 96), (0x202000#64, 288)
 def entryP (d : DataMem) : MachineData where
   regs := { rsp := 0x800008, rdi := 0x201000, rsi := 0x202000, rdx := 0x203000 }
   dmem := mem d entsP
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 /-- **All premises of a row of `prove_products_with` hold together** at one host, one library, one pool of two threads or more with its second worker there, and one call of a tree of depth 14: those of
 `FromProducts`, whose condition on the arguments is `need`. The library owns the hole besides (`HoleOff`), which the row does not ask. -/

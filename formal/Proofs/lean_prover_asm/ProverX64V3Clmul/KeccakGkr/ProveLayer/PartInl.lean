@@ -42,7 +42,7 @@ structure PartInlPre [Host] (c : LCall) (E : PartEnv) (M : PartModel) (JS : BitV
   num : ∀ x, Num (c.X.tbs 0) x → ¬σc.own x ∧ (m.dmem.get? x).isSome ∧ ¬PartJ E M x ∧ ¬scratchRet m Si x
 
 /-- **The trampoline's return** `s`, called with `m`: what one claim on all tasks does alone. -/
-structure PartRet [Kraken.Labels] (c : LCall) (E : PartEnv) (M : PartModel) (S : Nat) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData) (σ' : RtState) (s : MachineState) : Prop where
+structure PartRet [Host] (c : LCall) (E : PartEnv) (M : PartModel) (S : Nat) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (m : MachineData) (σ' : RtState) (s : MachineState) : Prop where
   pc : s.pc = retOf m
   rsp : rspOf s.data = rspOf m + 8#64
   regs : ∀ r, calleeSaved r = true → reg s.data r = reg m r

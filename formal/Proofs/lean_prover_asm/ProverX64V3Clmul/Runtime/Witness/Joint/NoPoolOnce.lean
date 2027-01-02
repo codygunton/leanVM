@@ -57,7 +57,7 @@ theorem once_meets_cold : ∃ (_ : Host) (rt : Runtime) (startStack L Sw off kl 
   have hfull : Full (t j).data.dmem := full_of_inv (H.inv.frame hown) (by rw [H.threads.1]; rfl)
   have hat : (t j).pc = Host.addrOf k := hpc.trans (hk.label (j := 0) rfl)
   have hoff : OffSetups (t j) := by
-    have h := once_off BuildRun.Cold.setups_placed StopLib.dfKeptS hk hlib hpre hfull hmade CallInput.valid_input hld.once callRepr_laws callRepr_name (by decide) (by decide) (by decide)
+    have h := once_off BuildRun.Cold.setups_placed (fun _ h ↦ h) trivial (by rw [ht.base j, h0]; rfl) StopLib.dfKeptS hk hlib hpre hfull hmade CallInput.valid_input hld.once callRepr_laws callRepr_name (by decide) (by decide) (by decide)
     rwa [← hat] at h
   have hset : SetupConditions (wrt 2400) EntryProve.tbP (startOf cellsAt scratchDtpoffLabel) kl StartRefused (t j) := ⟨hoff.system, L.parts⟩
   have htb : σ.tls 0 = EntryProve.tbP := hpre.pool.elim fun _ h ↦ h.tls

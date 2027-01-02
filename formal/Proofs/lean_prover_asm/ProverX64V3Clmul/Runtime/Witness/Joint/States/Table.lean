@@ -97,6 +97,7 @@ def argsT : TableArgs := ⟨(List.range 6).map tabT, (List.range 6).map bufsT, L
 def mTab (d : DataMem) : MachineData where
   regs := { rsp := 0x20200008, rdi := 0x20001000, rsi := 0x10000570, rdx := 0x100007C0, rcx := 4, r8 := 0x20004000 }
   dmem := d
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 /-- What no code writes, as `TablePre` lists it. -/
 abbrev roT [Kraken.Labels] : List (BitVec 64 × Nat) :=

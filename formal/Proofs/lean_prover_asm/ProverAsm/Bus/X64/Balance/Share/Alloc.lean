@@ -35,7 +35,7 @@ set_option Elab.async false
 def theSlots (c : Call) (s : BusState) : Array E := bytecodeSlotsA c.a.L.bytecode.toArray c.a.L.logBytecode (s.point.take c.a.L.logBytecode)
 
 /-- **Slot `j` is next** (directive 5448): the slots before it are in the buffer `sb`. RBX and R15 are the point's buffer and `κ`, R14 the coordinate past its tag, RBP the slot's place. -/
-structure AtSlot [Kraken.Labels] (c : Call) (F : Fix) (z : BitVec 64 × Nat) (Fs : Nat → FormBufs) (Cs : ClaimBufs) (pv : VecHdr) (s : BusState) (sp : Sponge) (bytes : List UInt8) (σ' : RtState) (lines : Nat → BitVec 64 × Nat)
+structure AtSlot [Host] (c : Call) (F : Fix) (z : BitVec 64 × Nat) (Fs : Nat → FormBufs) (Cs : ClaimBufs) (pv : VecHdr) (s : BusState) (sp : Sponge) (bytes : List UInt8) (σ' : RtState) (lines : Nat → BitVec 64 × Nat)
     (sb p : BitVec 64) (j : Nat) (m : MachineData) : Prop where
   pre : Pre c F z Fs Cs pv s sp bytes σ' lines [(sb, 384)] m
   rbx : reg m .rbx = z.1

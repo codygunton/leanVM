@@ -98,7 +98,7 @@ end
 def keptF (j : Nat) : Prop := (j < 100 ∨ 124 ≤ j ∧ j < 130) ∧ j ≠ 18 ∧ j ≠ 55 ∧ j ≠ 70 ∧ j ≠ 71
 
 /-- **At the fold loop's end, or inside it after `p` pairs** of the tables `t` at the ghost `54`, the new tables at the ghost `60`; the loop started with the memory `d0` and the ghosts `g0`. -/
-structure HE [Kraken.Labels] (c : LCall) (x : Rx) (b : E) (t : Array LocalEntry) (half : Nat) (d0 : DataMem) (g0 : Nat → BitVec 64) (p : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop where
+structure HE [Host] (c : LCall) (x : Rx) (b : E) (t : Array LocalEntry) (half : Nat) (d0 : DataMem) (g0 : Nat → BitVec 64) (p : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   run : x.Run c d
   df : d.df = false
   low : ∀ j, keptF j → g j = g0 j
@@ -106,12 +106,12 @@ structure HE [Kraken.Labels] (c : LCall) (x : Rx) (b : E) (t : Array LocalEntry)
   ch : SameOutside d0 d.dmem fun q ↦ InRange c.l 74480 q ∨ InRange (g0 60) (96 * half) q
 
 /-- At the loop's head. -/
-structure HF [Kraken.Labels] (c : LCall) (x : Rx) (b : E) (t : Array LocalEntry) (half : Nat) (d0 : DataMem) (g0 : Nat → BitVec 64) (p : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop
+structure HF [Host] (c : LCall) (x : Rx) (b : E) (t : Array LocalEntry) (half : Nat) (d0 : DataMem) (g0 : Nat → BitVec 64) (p : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends HE c x b t half d0 g0 p g d where
   off : g 55 = BitVec.ofNat 64 (96 * p)
 
 /-- **What the loop needs**: the tables and the new block are two blocks of the run. -/
-structure HypF [Kraken.Labels] (c : LCall) (x : Rx) (b : E) (t : Array LocalEntry) (half : Nat) (d0 : DataMem) (g0 : Nat → BitVec 64) : Prop where
+structure HypF [Host] (c : LCall) (x : Rx) (b : E) (t : Array LocalEntry) (half : Nat) (d0 : DataMem) (g0 : Nat → BitVec 64) : Prop where
   size : t.size = 2 * half
   small : 192 * half < 2 ^ 63
   blk : ∃ s ∈ x.bl, s.1 = g0 54 ∧ 192 * half ≤ s.2 ∧ ∃ s' ∈ x.bl, s'.1 = g0 60 ∧ 96 * half ≤ s'.2 ∧ s ≠ s'

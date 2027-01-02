@@ -100,8 +100,8 @@ theorem serial_hint_met : ∃ (_ : Host) (rt : Runtime) (S k : Nat) (m0 : Machin
   obtain ⟨σ, xb, d0, E0, -, -⟩ := entry_of R (warm_carried R.layout) S0
   obtain ⟨d, E, hw⟩ := E0.framed R fun _ ↦ 0
   obtain ⟨k, hk⟩ := R.walkLib.code.walk
-  obtain ⟨t, ht, h0⟩ := ProverX64V3Clmul.DispKit.trace_exists (fun _ h ↦ False.elim h) ⟨walkMachine (call2 c σ d) d, Host.addrOf k⟩
-  obtain ⟨j, -, hpc, x, s, L, h1, h2, a1, a2, a3, a4, a5⟩ := (serial_hint hk (serial_pre R E.ok hw)).along_trace ht (by rw [h0]; rfl) h0
+  obtain ⟨t, ht, h0⟩ := ProverX64V3Clmul.DispKit.trace_exists (fun _ h ↦ absurd h (R.noLib _)) ⟨walkMachine (call2 c σ d) d, Host.addrOf k⟩
+  obtain ⟨j, -, hpc, x, s, L, h1, h2, a1, a2, a3, a4, a5⟩ := (serial_hint hk (serial_pre R E.ok hw)).along_trace ht (by rw [h0]; exact R.base) h0
   exact ⟨_, c.rt, c.S, k, _, t, j, x, s, L, h1, h2, R.walkLib, hk, ht, h0, hpc, a1, a2, a3, rfl, by rw [show s.r = _ from congrArg Prod.snd a4]; rfl, a5⟩
 
 #guard_axioms serial_hint_met

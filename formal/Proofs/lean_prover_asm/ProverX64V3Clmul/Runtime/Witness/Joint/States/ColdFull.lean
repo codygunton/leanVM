@@ -56,6 +56,7 @@ structure ColdMem [Host] (ws : List Nat) (G C : Label → Nat) (e : Nat) (σ : R
 def mF (d : DataMem) : MachineData where
   regs := { rsp := 0x40000008, rdi := 0x28000500, rsi := 0x28000400, rdx := 8, rcx := 0, r8 := 0x28000640, r9 := 1 }
   dmem := d
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem stack_atF {d : DataMem} {q : BitVec 64} (h : scratchRet (mF d) stackX q) : 0x3FFE0008 ≤ q.toNat ∧ q.toNat < 0x40000010 := by
   unfold scratchRet at h

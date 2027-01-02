@@ -45,7 +45,7 @@ def toPkF : To where
   regs := same [.r15] ++ [(.rcx, .lit 32), (.rdx, .reg .rax), (.rsi, .lit 5), (.rdi, .var 0), (.r14, .reg .rax)]
 
 /-- Bytes that no code writes. -/
-def RoOff [Kraken.Labels] (c : LCall) (a : BitVec 64) (n : Nat) : Prop := NoWrap a n ∧ 0 < n ∧ ∀ q, InRange a n q → ¬Prov c q ∧ ¬scratchRet c.m0 c.N q
+def RoOff [Host] (c : LCall) (a : BitVec 64) (n : Nat) : Prop := NoWrap a n ∧ 0 < n ∧ ∀ q, InRange a n q → ¬Prov c q ∧ ¬scratchRet c.m0 c.N q
 
 end
 

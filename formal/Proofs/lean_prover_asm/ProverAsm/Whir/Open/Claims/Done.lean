@@ -26,7 +26,7 @@ attribute [local irreducible] claimsAfter openClaims openPowers equalBlocks
 @[expose] public section
 
 /-- **Directive 2575**: claim `i` is in, its factors still have their block `b`. -/
-structure AtIn [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
+structure AtIn [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
     (e pt pw : BitVec 64 × Nat) (ct cw : Nat) (σ' : RtState) (own : List (BitVec 64 × Nat)) (i : Nat) (b : BitVec 64) (m : MachineData) : Prop where
   built : Built rt S σ T pool wp tb cell sc a m0 lines e pt pw ct cw σ' own [(b, 32 * a.μ)] (loopTerms a (i + 1)) (claimsAfter a (i + 1)).2.1.toList (claimWords a pw i) m
   r12 : reg m .r12 = BitVec.ofNat 64 i

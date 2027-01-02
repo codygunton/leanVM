@@ -32,7 +32,7 @@ attribute [local irreducible] claimsAfter openClaims openPowers equalBlocks
 @[expose] public section
 
 /-- **Directives 2651 and 2658**: the factors of claim `i` are in the block `b`; the terms are `Te` and the lanes' factors `F`. -/
-structure AtPart [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
+structure AtPart [Host] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : OpenArgs) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat)
     (e pt pw : BitVec 64 × Nat) (ct cw : Nat) (σ' : RtState) (own : List (BitVec 64 × Nat)) (i : Nat) (b : BitVec 64) (Te : Model.Whir.StackOpen.Terms) (F : List E) (m : MachineData) : Prop where
   built : Built rt S σ T pool wp tb cell sc a m0 lines e pt pw ct cw σ' own [(b, 32 * a.μ)] Te F (claimWords a pw i) m
   facs : ∀ j (h : j < (facs a i).length), FactorAt m.dmem (off b (32 * j)) (facs a i)[j]

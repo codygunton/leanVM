@@ -69,7 +69,7 @@ def Tabs (K : List Region) (d0 : DataMem) (w row : Nat → E) (p : BitVec 64) (n
 def low0 (j : Nat) : Prop := j < 18 ∨ (20 ≤ j ∧ j < 54) ∨ (124 ≤ j ∧ j < 127)
 
 /-- The ghosts at 8263. -/
-def g0 [Kraken.Labels] (c : LCall) (κ : E) (wp : BitVec 64) (d : DataMem) (j : Nat) : BitVec 64 :=
+def g0 [Host] (c : LCall) (κ : E) (wp : BitVec 64) (d : DataMem) (j : Nat) : BitVec 64 :=
   if j < 18 then fixedG (blank c) 74472 j else if j = 53 then wp else if 124 ≤ j then limb (toF κ) (j - 124) else word d (c.l + BitVec.ofNat 64 (keepO.getD (j - 20) 0 + 16))
 
 end

@@ -40,6 +40,7 @@ structure LayerPremises (S : Nat) (shape : ProverAsm.Model.KeccakGkr.Witness.Sha
 def mLay [Host] [End] (r : Nat) (G C : Label → Nat) : MachineData where
   regs := { rsp := 0x22000008, rdi := 0x20002000, rsi := UInt64.ofNat r, rdx := 0 }
   dmem := dT G C entK
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 section
 variable [Host] [End] {G C : Label → Nat}

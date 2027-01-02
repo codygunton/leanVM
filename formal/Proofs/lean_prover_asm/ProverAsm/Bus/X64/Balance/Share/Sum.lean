@@ -92,7 +92,7 @@ theorem rbx_eval {ws ss : Array E} {st' : MachineState} {lf : Leaf} {x : E} (hl 
     reg st'.data .rbx = lwk 2 (x + ws.getD j 0 * ss.getD j 0) := limbOk_eval hl (a := x) h (by decide) termG_limbs.1 termG_limbs.2 rfl
 
 /-- The three regions of a term beside the frame: the nibble table, the weight, the slot. -/
-@[expose] def termR [Kraken.Labels] (sb wb : BitVec 64) (j : Nat) : List (BitVec 64 × Nat) := [(nibAddr, 16), (wb + BitVec.ofNat 64 (24 * j), 24), (sb + BitVec.ofNat 64 (24 * j), 24)]
+@[expose] def termR [Host] (sb wb : BitVec 64) (j : Nat) : List (BitVec 64 × Nat) := [(nibAddr, 16), (wb + BitVec.ofNat 64 (24 * j), 24), (sb + BitVec.ofNat 64 (24 * j), 24)]
 
 theorem AtSum.regions (hE : AtEntry c) (h : AtSum c F z Fs Cs pv s sp bytes σ' lines sb wb st.data) (hj : j < 16) : AllOf (Seen c.S c.m0 64 st.data.dmem) (termR sb wb j) ∧ (termR sb wb j).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2 := by
   have hb := h.pre.ctx.body

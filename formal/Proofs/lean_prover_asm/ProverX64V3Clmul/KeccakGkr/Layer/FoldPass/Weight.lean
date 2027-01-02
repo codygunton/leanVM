@@ -27,7 +27,7 @@ open ProverX64V3Clmul.KeccakGkr.Value (Win Win.walk Win.byte stored)
 @[expose] public section
 
 /-- **After the task's quad is added** (978): the sums `v` with it, the task's segment in R12, its number there in RBX. -/
-structure Added [Kraken.Labels] (x : Cx) (P : PassModel) (W : FoldModel) (T : FoldEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t : Nat) (m : MachineData) : Prop extends
+structure Added [Host] (x : Cx) (P : PassModel) (W : FoldModel) (T : FoldEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t : Nat) (m : MachineData) : Prop extends
     QuadSt x P W T a v t m where
   r12 : reg m .r12 = BitVec.ofNat 64 (x.M.seg t)
   rbx : reg m .rbx = BitVec.ofNat 64 (t % x.M.tasks)

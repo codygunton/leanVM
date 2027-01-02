@@ -108,7 +108,7 @@ def ranOk (code : List Directive) (jt : List (Nat × Nat)) (cuts : List Nat) (i 
   | none => false
 
 /-- A leaf's value is its name's. -/
-def AtOk [Kraken.Labels] (env : Env) (el : Nat → F192) (at_ : List (Sym × List Nat)) : Prop := ∀ p ∈ at_, p.1.eval env = xorN (limbN el) p.2
+def AtOk [Host] (env : Env) (el : Nat → F192) (at_ : List (Sym × List Nat)) : Prop := ∀ p ∈ at_, p.1.eval env = xorN (limbN el) p.2
 
 end
 
@@ -358,9 +358,8 @@ end
 section
 variable [Host] {k : Nat} {c : LCall} {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {pf : List UInt8} {pv : VecHdr} {σ : RtState}
 
-omit [Host] in
 /-- The reduction's table in a vector register, for a walk's start. -/
-theorem vecOk_lit [Kraken.Labels] {env : Env} {m : MachineData} {r : RegMm} (hr : ∀ j < 8, (Sym.vreg r j).eval env = lane64 (m.zmms.get512 r) j)
+theorem vecOk_lit {env : Env} {m : MachineData} {r : RegMm} (hr : ∀ j < 8, (Sym.vreg r j).eval env = lane64 (m.zmms.get512 r) j)
     (h : lane64 (m.zmms.get512 r) 0 = BitVec.ofNat 64 gSpillLo ∧ lane64 (m.zmms.get512 r) 1 = BitVec.ofNat 64 gSpillHi) : VecOk env (litR r).2 (m.zmms.get512 (litR r).1) := by
   intro j hj
   have hj : 64 * j < 512 := hj

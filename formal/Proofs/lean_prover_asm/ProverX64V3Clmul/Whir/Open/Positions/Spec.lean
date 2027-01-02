@@ -33,7 +33,7 @@ def positionsStage [Host] (k : Nat) : Stage :=
   { allocStage k [("malloc", 88)] with subs := [ProverX64V3Clmul.Commit.CutTreeGroups.entryLabel, pcsReserveSym].map growSub }
 
 /-- The call at `m`. -/
-def fx [Kraken.Labels] (rt : Runtime) (σ : RtState) (m : MachineData) (S n : Nat) : Fx := Fx.of rt σ m S 128 ["malloc", "free"] [(reg m .rdx, 8 * n)] [(reg m .rdi, 24)]
+def fx [Host] (rt : Runtime) (σ : RtState) (m : MachineData) (S n : Nat) : Fx := Fx.of rt σ m S 128 ["malloc", "free"] [(reg m .rdx, 8 * n)] [(reg m .rdi, 24)]
 
 end
 

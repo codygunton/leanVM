@@ -66,6 +66,7 @@ variable [Host] [LibcWitness.Two.End] {G C : Label → Nat} {ra : BitVec 64}
 def mCall (G C : Label → Nat) (ra : BitVec 64) : MachineData where
   regs := { rsp := 0x22000010, rdi := 0x220001F0, rsi := 9, rdx := 12, rcx := 1, r8 := 0x20040000, r9 := 0x8000 }
   dmem := dT G C (entR ra)
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 theorem col_ret : HoldsAt (dT G C (entR ra)) (BitVec.ofNat 64 0x20040000) (colV.toList.flatMap K.toBytes) :=
   dT_holds (data_ret ra) (BitVec.ofNat 64 0x20040000, 262144, colV.toList.flatMap K.toBytes) (List.mem_append_left _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))))

@@ -34,7 +34,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- **What each cut of this stretch keeps**: `Ctx`, and what only this stretch reads. -/
-structure Pre [Kraken.Labels] (c : Call) (F : Fix) (z : BitVec 64 × Nat) (Fs : Nat → FormBufs) (Cs : ClaimBufs) (pv : VecHdr) (s : BusState) (sp : Sponge) (bytes : List UInt8) (σ' : RtState) (lines : Nat → BitVec 64 × Nat)
+structure Pre [Host] (c : Call) (F : Fix) (z : BitVec 64 × Nat) (Fs : Nat → FormBufs) (Cs : ClaimBufs) (pv : VecHdr) (s : BusState) (sp : Sponge) (bytes : List UInt8) (σ' : RtState) (lines : Nat → BitVec 64 × Nat)
     (X : List (BitVec 64 × Nat)) (m : MachineData) : Prop where
   ctx : Ctx c F z Fs Cs pv s sp bytes σ' lines X m
   nPub : FW c m 1096 16
@@ -49,14 +49,14 @@ def coordTag : Model.Bus.Balance.Coord → Nat
 def theBlock (c : Call) : Model.Bus.Balance.Block := bytecodeBlock c.a.L.logBytecode (.const 1)
 
 /-- **The bytecode's block in the inputs**: its coordinates are at `p`; its three words, its coordinates' tags and the columns' numbers are the inputs' bytes. -/
-structure BlockPlace [Kraken.Labels] (c : Call) (p : BitVec 64) : Prop where
+structure BlockPlace [Host] (c : Call) (p : BitVec 64) : Prop where
   wrap : NoWrap p (32 * 16)
   words : ∀ d : DataMem, (∀ p, c.a.inputs p → d.get? p = c.m0.dmem.get? p) → UsizeAt d (off (off (reg c.m0 .rsi) (40 * 2)) 8) p.toNat ∧ UsizeAt d (off (off (reg c.m0 .rsi) (40 * 2)) 16) 16 ∧
     UsizeAt d (off (off (reg c.m0 .rsi) (40 * 2)) 24) c.a.L.logBytecode ∧ CoordsAt d p (theBlock c).coords
   inp : ∀ j (hj : j < (theBlock c).coords.length), (∀ t < 8, c.a.inputs (off p (32 * j) + BitVec.ofNat 64 t)) ∧ ∀ s, (theBlock c).coords[j] = .publicCol s → ∀ t < 16, c.a.inputs (off p (32 * j) + BitVec.ofNat 64 t)
 
 /-- **The bytecode's block is found** (directive 5435): its address in RAX, its coordinates `p` in R14, their number in R13, `ζ`'s buffer in RBX and its length in RDX. -/
-structure AtFound [Kraken.Labels] (c : Call) (F : Fix) (z : BitVec 64 × Nat) (Fs : Nat → FormBufs) (Cs : ClaimBufs) (pv : VecHdr) (s : BusState) (sp : Sponge) (bytes : List UInt8) (σ' : RtState) (lines : Nat → BitVec 64 × Nat)
+structure AtFound [Host] (c : Call) (F : Fix) (z : BitVec 64 × Nat) (Fs : Nat → FormBufs) (Cs : ClaimBufs) (pv : VecHdr) (s : BusState) (sp : Sponge) (bytes : List UInt8) (σ' : RtState) (lines : Nat → BitVec 64 × Nat)
     (p : BitVec 64) (m : MachineData) : Prop where
   pre : Pre c F z Fs Cs pv s sp bytes σ' lines [] m
   rax : reg m .rax = off (reg c.m0 .rsi) (40 * 2)
@@ -237,9 +237,8 @@ theorem tag_five {v : Nat} (hv : v < 7) : CmpOp.apply .eq .W32 (UnOp.apply (.byt
   obtain rfl | rfl | rfl | rfl | rfl | rfl | rfl : v = 0 ∨ v = 1 ∨ v = 2 ∨ v = 3 ∨ v = 4 ∨ v = 5 ∨ v = 6 := by omega
   all_goals simp [CmpOp.apply, UnOp.apply, low, Sym.bytesOf]
 
-omit [Host] in
 /-- A word that the inputs have, now. -/
-theorem input_word [Kraken.Labels] {m : MachineData} {own : List (BitVec 64 × Nat)} {δ v : Nat} {a : BitVec 64} (hE : AtEntry c) (h : Body c σ' lines own δ m) (ha : ∀ t < 8, c.a.inputs (a + BitVec.ofNat 64 t)) (hv : UsizeAt c.m0.dmem a v) : WordAt m.dmem a 8 v :=
+theorem input_word {m : MachineData} {own : List (BitVec 64 × Nat)} {δ v : Nat} {a : BitVec 64} (hE : AtEntry c) (h : Body c σ' lines own δ m) (ha : ∀ t < 8, c.a.inputs (a + BitVec.ofNat 64 t)) (hv : UsizeAt c.m0.dmem a v) : WordAt m.dmem a 8 v :=
   wordAt_of_usizeAt (UsizeAt.of_eq hv fun t ht ↦ h.inputs hE (ha t ht))
 
 /-- **A coordinate is looked at** (directives 5337 to 5343): a column of the bytecode ends the search. -/

@@ -29,7 +29,7 @@ open ProverX64V3Clmul.KeccakGkr.Value (Win Win.walk Win.byte)
 @[expose] public section
 
 /-- **A claim of this closure**: the claim with this write, its frame, and the bounds of the rows that its tasks fold from. -/
-structure FOk [Kraken.Labels] (x : Cx) (P : PassModel) (W : FoldModel) (T : FoldEnv) (slots dst : BitVec 64) : Prop extends x.Ok (FoldInv x.E T W x.R) where
+structure FOk [Host] (x : Cx) (P : PassModel) (W : FoldModel) (T : FoldEnv) (slots dst : BitVec 64) : Prop extends x.Ok (FoldInv x.E T W x.R) where
   hL : x.L = foldLay slots dst
   hM : x.M = W.pass P
   hR : x.WRd = FoldRd x.E T W
@@ -53,7 +53,7 @@ def lTask (x : Cx) (W : FoldModel) (T : FoldEnv) (a : BitVec 64) (t : Nat) : Lis
     (184, sumsAddr x.L x.c.worker), (192, x.E.tasksP), (200, x.E.liveP), (208, BitVec.ofNat 64 (t % x.M.tasks))]
 
 /-- **The rows loop of the task `t`**, the rows below `j` in the buffer. -/
-structure RowSt [Kraken.Labels] (x : Cx) (P : PassModel) (W : FoldModel) (T : FoldEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t j : Nat) (m : MachineData) : Prop where
+structure RowSt [Host] (x : Cx) (P : PassModel) (W : FoldModel) (T : FoldEnv) (a : BitVec 64) (v : Fin 8 → ℕ → ℕ) (t j : Nat) (m : MachineData) : Prop where
   rsp : rspOf m = x.B + 8#64
   df : m.df = false
   body : Body x a (lTask x W T a t) v t m.dmem

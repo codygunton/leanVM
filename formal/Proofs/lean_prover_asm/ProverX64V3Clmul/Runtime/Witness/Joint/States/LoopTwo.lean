@@ -101,6 +101,7 @@ theorem puts_places (cl : KeccakClaim) (q : Array E) (ai : ProverAsm.Model.Kecca
 def mL [Kraken.Labels] (d : DataMem) : MachineData where
   regs := { rsp := 0x21FFF840, rbp := 0x21FFFA80, r14 := 0x21FFF930, rbx := 0x21FFFC48, r12 := .ofBitVec (addrOf "free"), r15 := 0, r13 := 512 }
   dmem := d
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 /-- The heap of the transcript: the proof's block. -/
 def heapL : PsHeap := ⟨⟨64, a11⟩, ⟨0, 0⟩, []⟩

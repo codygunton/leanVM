@@ -22,7 +22,7 @@ open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Prover
 @[expose] public section
 
 /-- The frame's words that `ProductCut` states, by their offsets from the frame's base. -/
-def W1239 [Kraken.Labels] (c : LCall) (P : Nat) (rounds pp : BitVec 64) : List (Nat × BitVec 64) :=
+def W1239 [Host] (c : LCall) (P : Nat) (rounds pp : BitVec 64) : List (Nat × BitVec 64) :=
   [(576, c.pb.1), (1984, c.out), (608, c.ps), (616, pp), (1088, c.wb.1), (336, 1600#64), (1104, 2#64), (1112, rounds), (40, c.X.it), (168, BitVec.ofNat 64 (P + 1)), (400, c.wit), (1128, c.wit), (368, 12#64), (1408, BitVec.ofNat 64 (P + 4)),
     (1840, c.scr), (1120, 2#64), (1072, BitVec.ofNat 64 (P - 4)), (1888, c.pb.1 + 120#64), (656, 9223372036854775680#64)]
 

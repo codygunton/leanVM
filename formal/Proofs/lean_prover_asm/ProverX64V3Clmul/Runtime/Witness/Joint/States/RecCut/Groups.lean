@@ -98,6 +98,7 @@ def groupsB (x : In) : List (List UInt8) := [(groupWords (ra x) qs3).flatMap K.t
 def mG (d : DataMem) : MachineData where
   regs := { rsp := 0x212FE180, rbp := 3, rdx := 32, r13 := 4 }
   dmem := d
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 end
 

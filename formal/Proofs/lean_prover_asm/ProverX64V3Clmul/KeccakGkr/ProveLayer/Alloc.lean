@@ -155,11 +155,11 @@ theorem got_al {env : Env} (f : Label) {l : Label} {r n : Nat} (hl : l = f ++ "@
   exact (BitVec.add_zero _).symm
 
 /-- **After a refused allocation**: the code comes to `handle_error` with a layout. -/
-theorem AtL.refused (hp : Placed Row.layerCode k) (he : LEntry c) (H : AtL k c lines bl sp' pf' pv σc j st) (h0 : reg st.data .rax = 0) {jt : List (Nat × Nat)} {cuts : List Nat} {n v : Nat} (hv : (BitVec.ofNat 64 v) ≠ 0)
+theorem AtL.refused (hp : Placed Row.layerCode k) (he : LEntry c) (H : AtL k c lines bl sp' pf' pv σc j st) (h0 : reg st.data .rax = 0) (why : Host.refuses) {jt : List (Nat × Nat)} {cuts : List Nat} {n v : Nat} (hv : (BitVec.ofNat 64 v) ≠ 0)
     (hw : ∃ lv, run Row.layerCode jt cuts j (vS [] [] [(.rsp, .ptr 0 16), (.rax, .lit 0)] []) = some lv ∧ lv.all (fun lf ↦ deadLf [] lf || [toErr n v].any (·.ok lf)) = true) :
     Eventually (step1 Host.exe) (fun st' ↦ RefusedExit st' ∧ Reaches st st') st := by
   refine H.go hp he [] [] (fun _ ↦ 0) (Host.addrOf (k + n)).toBitVec (known := [(.rax, .lit 0)]) hw trivial trivial (ap_ro (by simp)) ⟨h0, trivial⟩ trivial trivial trivial trivial ⟨rfl, trivial⟩
-    ⟨(fun q h ↦ absurd h.choose_spec.1 List.not_mem_nil), trivial⟩ ⟨fun st' W _ ↦ .done _ ⟨.inl ⟨W.stop.1, ?_⟩, W.reach⟩, trivial⟩
+    ⟨(fun q h ↦ absurd h.choose_spec.1 List.not_mem_nil), trivial⟩ ⟨fun st' W _ ↦ .done _ ⟨.inl ⟨W.stop.1, ?_, why⟩, W.reach⟩, trivial⟩
   rw [W.regs (.rdi, .lit v) (List.mem_singleton_self _)]
   exact hv
 
@@ -170,11 +170,11 @@ theorem AtCall.malloc {A : MachineState → Prop} (L : Lib c S) (hp : Placed Row
     (cont : ∀ st' σ', AtL k c lines ((reg st'.data .rax, n) :: bl) sp' pf' pv σ' (i + 1) st' → reg st'.data .rax ≠ 0 → Kp c σc [(0, 16)] (fun _ ↦ False) (fun _ ↦ False) σ' st st' →
       (∀ q, InRange (reg st'.data .rax) n q → Born σc st.data.dmem q) → BlSame bl st.data.dmem st'.data.dmem → Reaches s st' → Eventually (step1 Host.exe) (OutL k s A) st') : Eventually (step1 Host.exe) (OutL k s A) st := by
   refine withReach (P := fun st' ↦ ∃ σ', st'.pc = retOf st.data ∧ (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ LSt c.dc 16 (Keep c σc st.data.dmem) [(0, 16)] st.data σ' st'.data ∧
-      ((reg st'.data .rax = 0 ∧ LRun c lines bl sp' pf' pv σ' st'.data) ∨ Got c lines bl sp' pf' pv σc st.data.dmem (reg st'.data .rax) n σ' st'.data))
+      ((reg st'.data .rax = 0 ∧ LRun c lines bl sp' pf' pv σ' st'.data ∧ Host.refuses) ∨ Got c lines bl sp' pf' pv σc st.data.dmem (reg st'.data .rax) n σ' st'.data))
     (fun R hR ↦ H.run.malloc L.malloc L.fits he H.rsp H.df H.pc hn hpos fun st' σ' h1 h2 h3 h4 ↦ hR st' ⟨σ', h1, h2, h3, h4⟩) fun st' ⟨σ', h1, h2, h3, h4⟩ hre ↦ ?_
   have h3' : LSt c.dc 16 (KeepBut c σc st.data.dmem (fun _ ↦ False) fun _ ↦ False) [(0, 16)] st.data σ' st'.data := h3.sub fun q hq ↦ hq.1
-  rcases h4 with ⟨h4, hR⟩ | ⟨hne, hR, hb⟩
-  · refine ((H.back he h1 h2 h3' (fun q hq ↦ hq.elim False.elim False.elim) hR).refused hp he h4 hv hw).mono fun st2 ⟨g1, g2⟩ ↦ .inr ?_
+  rcases h4 with ⟨h4, hR, why⟩ | ⟨hne, hR, hb⟩
+  · refine ((H.back he h1 h2 h3' (fun q hq ↦ hq.elim False.elim False.elim) hR).refused hp he h4 why hv hw).mono fun st2 ⟨g1, g2⟩ ↦ .inr ?_
     exact .inl (stop_lib (mem_libs hi rfl) h0 H.pc H.ret hre h1 (by rw [h3.rsp, H.rsp]; exact (add_add_ofNat c.l 8 8).symm) h4 g2 g1)
   · exact cont st' σ' (H.back he h1 h2 h3' (fun q hq ↦ hq.elim False.elim False.elim) hR) hne ⟨h2, h3'⟩ hb ((⟨h2, h3'⟩ : Kp ..).bl he H.run (fun _ h ↦ h) fun _ _ _ _ ↦ ⟨id, id⟩) (h0.trans hre)
 
@@ -186,11 +186,11 @@ theorem AtCall.calloc {A : MachineState → Prop} (L : Lib c S) (hp : Placed Row
     (cont : ∀ st' σ', AtL k c lines ((reg st'.data .rax, n) :: bl) sp' pf' pv σ' (i + 1) st' → reg st'.data .rax ≠ 0 → Kp c σc [(0, 16)] (fun _ ↦ False) (fun _ ↦ False) σ' st st' →
       BytesAt st'.data.dmem (reg st'.data .rax) (List.replicate n 0) → BlSame bl st.data.dmem st'.data.dmem → Reaches s st' → Eventually (step1 Host.exe) (OutL k s A) st') : Eventually (step1 Host.exe) (OutL k s A) st := by
   refine withReach (P := fun st' ↦ ∃ σ', st'.pc = retOf st.data ∧ (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ LSt c.dc 16 (Keep c σc st.data.dmem) [(0, 16)] st.data σ' st'.data ∧
-      ((reg st'.data .rax = 0 ∧ LRun c lines bl sp' pf' pv σ' st'.data) ∨ (Got c lines bl sp' pf' pv σc st.data.dmem (reg st'.data .rax) n σ' st'.data ∧ BytesAt st'.data.dmem (reg st'.data .rax) (List.replicate n 0))))
+      ((reg st'.data .rax = 0 ∧ LRun c lines bl sp' pf' pv σ' st'.data ∧ Host.refuses) ∨ (Got c lines bl sp' pf' pv σc st.data.dmem (reg st'.data .rax) n σ' st'.data ∧ BytesAt st'.data.dmem (reg st'.data .rax) (List.replicate n 0))))
     (fun R hR ↦ H.run.calloc L.calloc L.fits he H.rsp H.df H.pc hn hpos fun st' σ' h1 h2 h3 h4 ↦ hR st' ⟨σ', h1, h2, h3, h4⟩) fun st' ⟨σ', h1, h2, h3, h4⟩ hre ↦ ?_
   have h3' : LSt c.dc 16 (KeepBut c σc st.data.dmem (fun _ ↦ False) fun _ ↦ False) [(0, 16)] st.data σ' st'.data := h3.sub fun q hq ↦ hq.1
-  rcases h4 with ⟨h4, hR⟩ | ⟨⟨hne, hR, -⟩, hb⟩
-  · refine ((H.back he h1 h2 h3' (fun q hq ↦ hq.elim False.elim False.elim) hR).refused hp he h4 hv hw).mono fun st2 ⟨g1, g2⟩ ↦ .inr ?_
+  rcases h4 with ⟨h4, hR, why⟩ | ⟨⟨hne, hR, -⟩, hb⟩
+  · refine ((H.back he h1 h2 h3' (fun q hq ↦ hq.elim False.elim False.elim) hR).refused hp he h4 why hv hw).mono fun st2 ⟨g1, g2⟩ ↦ .inr ?_
     exact .inl (stop_lib (mem_libs hi rfl) h0 H.pc H.ret hre h1 (by rw [h3.rsp, H.rsp]; exact (add_add_ofNat c.l 8 8).symm) h4 g2 g1)
   · exact cont st' σ' (H.back he h1 h2 h3' (fun q hq ↦ hq.elim False.elim False.elim) hR) hne ⟨h2, h3'⟩ hb ((⟨h2, h3'⟩ : Kp ..).bl he H.run (fun _ h ↦ h) fun _ _ _ _ ↦ ⟨id, id⟩) (h0.trans hre)
 

@@ -58,18 +58,14 @@ variable [Host] {k : Nat} {x : Cx} {P : PassModel} {W : FoldModel} {T : FoldEnv}
 /-- The claim's end. -/
 @[expose] def EndC (x : Cx) : List (BitVec 64 × Nat) → MachineState → Prop := SlotEnd (Ks x) (fun c _ ↦ rowsQ x.L x.M c) x.c x.m0
 
-omit [Host] in
-theorem held_same [Kraken.Labels] (hx : FOk x P W T slots dst) {d : DataMem} {p : Option (BitVec 64)} (h : ∀ q, x.In p .slot q → d.get? q = x.m0.dmem.get? q) :
+theorem held_same (hx : FOk x P W T slots dst) {d : DataMem} {p : Option (BitVec 64)} (h : ∀ q, x.In p .slot q → d.get? q = x.m0.dmem.get? q) :
     (Ks x).H x.c.worker d = (Ks x).H x.c.worker x.m0.dmem := (hx.inp.ok hx.rows).use.blocks _ _ _ h
 
-omit [Host] in
-theorem held_full [Kraken.Labels] {d : DataMem} (h : wordOf d x.sl 8 ≠ emptyWord) : (Ks x).H x.c.worker d = [(slotBuf d x.L x.c.worker, bufBytes x.M)] := ite_eq_right h
+theorem held_full {d : DataMem} (h : wordOf d x.sl 8 ≠ emptyWord) : (Ks x).H x.c.worker d = [(slotBuf d x.L x.c.worker, bufBytes x.M)] := ite_eq_right h
 
-omit [Host] in
-theorem held_empty [Kraken.Labels] {d : DataMem} (h : wordOf d x.sl 8 = emptyWord) : (Ks x).H x.c.worker d = [] := ite_eq_left h
+theorem held_empty {d : DataMem} (h : wordOf d x.sl 8 = emptyWord) : (Ks x).H x.c.worker d = [] := ite_eq_left h
 
-omit [Host] in
-theorem mid_same [Kraken.Labels] (hx : FOk x P W T slots dst) {d : DataMem} (h : ∀ q, x.In none .slot q → d.get? q = x.m0.dmem.get? q) : MidC x bs d := by
+theorem mid_same (hx : FOk x P W T slots dst) {d : DataMem} (h : ∀ q, x.In none .slot q → d.get? q = x.m0.dmem.get? q) : MidC x bs d := by
   unfold MidC SlotMid
   rw [held_same hx h]
   exact ⟨fun _ h ↦ h, fun _ h ↦ .inl h⟩

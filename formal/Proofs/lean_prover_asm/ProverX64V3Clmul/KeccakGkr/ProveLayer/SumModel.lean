@@ -124,7 +124,7 @@ theorem total_red (E : PartEnv) (M : PartModel) {T : Nat} {cs : List Claim} (h :
   | succ m ih => rw [List.range_succ, List.map_append, List.sum_append, ih, Finset.sum_range_succ]; simp
 
 section
-variable [Kraken.Labels] {c : LCall} {P d : Nat} {V : WitLayer.WitV}
+variable [Host] {c : LCall} {P d : Nat} {V : WitLayer.WitV}
 
 theorem view_nBlocks (N : Nums c P d) : (layerView c.w).shape.nBlocks = 2 ^ (P - 5) := by
   show 2 ^ c.w.shape.nLog / 512 = _

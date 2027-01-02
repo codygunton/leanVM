@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Balance.Trees.State
-import ProverAsm.Whir.Rec.Kit.Heap
+public import ProverAsm.Whir.Rec.Kit.Heap
 import ProverAsm.Bus.X64.Balance.Runs.Kit
 import ProverAsm.Keccak.X64.Norm
 import ProverAsm.Heavy

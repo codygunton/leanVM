@@ -31,7 +31,7 @@ set_option Elab.async false
 
 /-- **The workers' slots after the claims `cs`** in the memory `d`, for the runtime `σ'` and the scratch lines `lines'` there: worker `w`'s slot is empty or holds the sums of its claims' tasks; its blocks
 are live, come from what the runtime could hand out at the head's `d0`, and are neither another slot's nor a scratch line. -/
-structure SlotsDone [Kraken.Labels] (c : LCall) (E : PartEnv) (M : PartModel) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (d0 : DataMem) (σ' : RtState) (lines' : Nat → BitVec 64 × Nat) (cs : List Claim) (d : DataMem) : Prop where
+structure SlotsDone [Host] (c : LCall) (E : PartEnv) (M : PartModel) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (d0 : DataMem) (σ' : RtState) (lines' : Nat → BitVec 64 × Nat) (cs : List Claim) (d : DataMem) : Prop where
   tiles : Tiles c.X.T 0 M.tasks cs
   after : ∀ w < c.X.T, (partSlot E M).After w (cs.filter (·.worker == w)) d
   live : ∀ w < c.X.T, ∀ b ∈ (partSlot E M).slots.H w d, b ∈ σ'.live ∧ ∀ q, InRange b.1 b.2 q → RtMem σc c.X.T lines d0 q

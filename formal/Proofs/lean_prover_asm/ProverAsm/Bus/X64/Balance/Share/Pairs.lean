@@ -56,7 +56,7 @@ def term0 (ws ss : Array E) (u : Nat) : E := ws.getD (2 * u) 0 * ss.getD (2 * u)
 def term2 (ws ss : Array E) (u : Nat) : E := (ws.getD (2 * u) 0 + ws.getD (2 * u + 1) 0) * (ss.getD (2 * u) 0 + ss.getD (2 * u + 1) 0)
 
 /-- **A round of the share in its tables**: what every cut of the round has before the tables are folded. R15 and RBX are the tables. -/
-structure Tabs [Kraken.Labels] (c : Call) (F : Fix) (z : BitVec 64 × Nat) (Fs : Nat → FormBufs) (Cs : ClaimBufs) (pv : VecHdr) (s : BusState) (sp : Sponge) (bytes : List UInt8) (σ' : RtState) (lines : Nat → BitVec 64 × Nat)
+structure Tabs [Host] (c : Call) (F : Fix) (z : BitVec 64 × Nat) (Fs : Nat → FormBufs) (Cs : ClaimBufs) (pv : VecHdr) (s : BusState) (sp : Sponge) (bytes : List UInt8) (σ' : RtState) (lines : Nat → BitVec 64 × Nat)
     (r : Nat) (wb sb : BitVec 64) (ws ss : Array E) (n : Nat) (m : MachineData) : Prop where
   ctx : Ctx c F z Fs Cs pv s sp bytes σ' lines [(wb, 24 * ws.size), (sb, 24 * ss.size)] m
   weights : EsAt m.dmem wb ws.toList
@@ -70,7 +70,7 @@ structure Tabs [Kraken.Labels] (c : Call) (F : Fix) (z : BitVec 64 × Nat) (Fs :
   halfS : FW c m 56 n
 
 /-- **Before the first `add_scalar`** (directive 5835): the two coefficients that are sent, at `272` and `320`. -/
-structure AtSums [Kraken.Labels] (c : Call) (F : Fix) (z : BitVec 64 × Nat) (Fs : Nat → FormBufs) (Cs : ClaimBufs) (pv : VecHdr) (s : BusState) (sp : Sponge) (bytes : List UInt8) (σ' : RtState) (lines : Nat → BitVec 64 × Nat)
+structure AtSums [Host] (c : Call) (F : Fix) (z : BitVec 64 × Nat) (Fs : Nat → FormBufs) (Cs : ClaimBufs) (pv : VecHdr) (s : BusState) (sp : Sponge) (bytes : List UInt8) (σ' : RtState) (lines : Nat → BitVec 64 × Nat)
     (r : Nat) (wb sb : BitVec 64) (ws ss : Array E) (n : Nat) (m : MachineData) : Prop where
   tabs : Tabs c F z Fs Cs pv s sp bytes σ' lines r wb sb ws ss n m
   c0 : BytesAt m.dmem (bf c.m0 272) (sumTo n (term0 ws ss)).toBytes
@@ -118,7 +118,7 @@ theorem step_add (o a j : Nat) : BinOp.apply .add .W64 (BitVec.ofNat 64 a) (BitV
   omega
 
 /-- A loop's last test: it ends when no pair is left. -/
-theorem left_zero [Kraken.Labels] {env : Env} {x : Sym} {n j : Nat} {b : Bool} (hn : n < 2 ^ 64) (hj : j < n) (hx : x.eval env = BitVec.ofNat 64 (n - j)) (h : (SBool.not (.cmp .eq .W64 (.bin .sub .W64 x (.lit 1)) (.lit 0))).eval env = b) :
+theorem left_zero [Host] {env : Env} {x : Sym} {n j : Nat} {b : Bool} (hn : n < 2 ^ 64) (hj : j < n) (hx : x.eval env = BitVec.ofNat 64 (n - j)) (h : (SBool.not (.cmp .eq .W64 (.bin .sub .W64 x (.lit 1)) (.lit 0))).eval env = b) :
     b = false ↔ j + 1 = n := by
   simp only [SBool.eval, Sym.eval, hx, step_sub hj] at h
   have h1 := BackWalks.eq_zero (x := BitVec.ofNat 64 (n - (j + 1))) rfl

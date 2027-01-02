@@ -104,7 +104,7 @@ macro "evl" loc:(Lean.Parser.Tactic.location)? : tactic =>
   `(tactic| simp only [List.map_cons, List.map_nil, xV, tabS, ev_bin, ev_var, ev_lit, xor_ap, env_var, gv100, gv101, gv102, gv103, gv104, gv105, gv106, gv107, gv108, gv109, gv110, gv111] $(loc)?)
 
 section
-variable [Kraken.Labels] {c : LCall} {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {f : Nat → BitVec 64} {T : Tab} {x y a z : E}
+variable [Host] {c : LCall} {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {f : Nat → BitVec 64} {T : Tab} {x y a z : E}
 
 theorem CfFix.at100 (h : CfFix m' x) : AllOf (fun p ↦ Lanes (m'.zmms.get512 p.1) (p.2.map (·.eval (VEnv m c.dc rs ro (gv f (limbN (elF x y a z)) T))))) (fxS 100) :=
   ⟨by evl; exact h.v0, by evl; exact h.v1, by evl; exact h.v2, by evl; exact h.t, trivial⟩
@@ -183,9 +183,8 @@ theorem CfMem.g (h : CfMem c bl W pp w G s.data.dmem) {q i : Nat} (hq : q < 32) 
   have := h.hG q hq i hi
   rwa [Prove.add_add_ofNat] at this
 
-omit [Host] in
 /-- The three words of an element. -/
-theorem e3_ok [Kraken.Labels] {d : MachineData} {m : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {vs : Nat → BitVec 64} {p : BitVec 64} {y : E} {r n : Nat} (hr : (VEnv m c.dc rs ro vs).base r = p) (h : EAt d.dmem p y)
+theorem e3_ok {d : MachineData} {m : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat} {vs : Nat → BitVec 64} {p : BitVec 64} {y : E} {r n : Nat} (hr : (VEnv m c.dc rs ro vs).base r = p) (h : EAt d.dmem p y)
     (h0 : vs n = lm y 0) (h1 : vs (n + 1) = lm y 1) (h2 : vs (n + 2) = lm y 2) :
     AllOf (fun w : Write ↦ WordAt d.dmem ((VEnv m c.dc rs ro vs).base w.r + BitVec.ofNat 64 w.off) w.n (w.v.eval (VEnv m c.dc rs ro vs)).toNat) (e3 r n) := by
   obtain ⟨a0, a1, a2⟩ := h.at3

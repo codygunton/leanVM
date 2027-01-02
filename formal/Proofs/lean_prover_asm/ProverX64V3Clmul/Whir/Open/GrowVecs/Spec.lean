@@ -34,7 +34,7 @@ def GrowVecsSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ h, SpecOrAbort (Kraken.label! entryLabel) (fun m ↦ GrowOnePreFor 24 rt S σ h m ∧ GrowFits 24 h) (GrownVec 24 8 rt S σ h (· = max (2 * h.cap.toNat) 4) h.cap.toNat)
 
 /-- The call at `m`. -/
-def fx [Kraken.Labels] (rt : Runtime) (σ : RtState) (m : MachineData) (S : Nat) (h : VecHdr) : Fx := { Fx.of rt σ m S 64 [] [] [(reg m .rdi, 16)] with gv := h.block 24 }
+def fx [Host] (rt : Runtime) (σ : RtState) (m : MachineData) (S : Nat) (h : VecHdr) : Fx := { Fx.of rt σ m S 64 [] [] [(reg m .rdi, 16)] with gv := h.block 24 }
 
 /-- The new capacity. -/
 def ncap (h : VecHdr) : Nat := max (2 * h.cap.toNat) 4

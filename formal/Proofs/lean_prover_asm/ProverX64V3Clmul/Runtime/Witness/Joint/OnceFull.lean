@@ -28,9 +28,8 @@ open ProverX64V3Clmul.Runtime (AllocAbort)
 section
 variable [Host] {k nc h : Nat} {c : Call}
 
-omit [Host] in
 /-- **The entry's facts for another runtime** whose state owns less. -/
-theorem entry_change [Kraken.Labels] (he : Entry c) {rt : Runtime} {σ : RtState} (hown : ∀ p, σ.own p → c.σ.own p) (hok : RtPre rt (c.S + frameSize) σ c.m0) : Entry { c with rt := rt, σ := σ } := by
+theorem entry_change (he : Entry c) {rt : Runtime} {σ : RtState} (hown : ∀ p, σ.own p → c.σ.own p) (hok : RtPre rt (c.S + frameSize) σ c.m0) : Entry { c with rt := rt, σ := σ } := by
   have ar : ∀ {a : BitVec 64} {n : Nat}, c.fr.Area a n → (Call.fr { c with rt := rt, σ := σ }).Area a n := fun ⟨h1, h2, h3, h4⟩ ↦ ⟨h1, h2, h3, fun i hi ho ↦ h4 i hi (hown _ ho)⟩
   exact {
     ok := hok
@@ -95,18 +94,18 @@ private theorem once_apart : apartSetups code = true := by decide +kernel
 
 /-- **The call of `execute_once` with a full heap comes to no setup.** -/
 theorem once_off {k kl B S : Nat} {V : ExecVocab} {Z M : BitVec 64 → Prop} {σ0 σ : RtState} {m0 m : MachineData} {PR : ProgramRepr} {x : Input} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {seg : Bool}
-    (hS : SetupsPlaced) (hdf : DfKept) (hp : Placed code k) (hl : Placed lib0 kl) (h : ExecuteOncePre V Z σ0 m0 PR (wrt B) (S + frameSize) σ M x program bl seg m) (hf : Full m.dmem)
+    (hS : SetupsPlaced) (hlib : ∀ a, ¬ Host.library.entry a) (hR : Host.refuses) (hb : m.fsBase = Host.tp) (hdf : DfKept) (hp : Placed code k) (hl : Placed lib0 kl) (h : ExecuteOncePre V Z σ0 m0 PR (wrt B) (S + frameSize) σ M x program bl seg m) (hf : Full m.dmem)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hC : OnceConsts Z σ0 m0) (hP : ProgramLaws PR) (hN : NameLaw PR) (h1 : 0 < program.decoded.prog.length) (h2 : program.decoded.witness.length < 2)
     (h3 : program.decoded.mainFrame < maxCells) : OffSetups ⟨m, Host.addrOf k⟩ := by
-  refine off_of_masked hS ?_
+  refine off_of_masked hS hlib hb ?_
   obtain ⟨he, he1, -⟩ := entry_of_shared h hsp hv hC hP hN
   let c : Call := { onceCall V (wrt B) S σ M program m with rt := fullRt B σ.live, σ := σ }
   have hc : Entry c := entry_change he (fun _ ho ↦ .inl ho) ⟨h.rt.1, ⟨h.rt.2.1, hf, rfl⟩, h.rt.2.2⟩
   have hc1 : Entry1 c program.decoded.prog.length program.decoded.hints.length := ⟨he1.code, he1.codeLt, he1.hints, he1.hintsFit⟩
   have hn : c.n < 2 := Nat.lt_of_le_of_lt (Nat.le_of_eq (List.length_map _)) h2
   have r := @once_stops (H.mask (AtBad AtSetup)) k program.decoded.prog.length program.decoded.hints.length c (hp.mask fun i hi hz ↦ clear_setups hS once_apart _ hp i hi hz)
-    (@calloc_full_spec (H.mask (AtBad AtSetup)) kl B S σ.live (hl.mask fun i hi hz ↦ clear_setups hS lib_apart _ hl i hi hz) hdf.mask) (by rw [mask_inst]; exact hc) (by rw [mask_inst]; exact hc1) (fun _ _ h ↦ h.2.2) hn h3 h1
-  rw [mask_addrOf, mask_inst] at r
+    (@calloc_full_spec (H.mask (AtBad AtSetup)) kl B S σ.live (hl.mask fun i hi hz ↦ clear_setups hS lib_apart _ hl i hi hz) hdf.mask hR) (by rw [mask_inst]; exact hc) (by rw [mask_inst]; exact hc1) (fun _ _ h ↦ h.2.2) hn h3 h1
+  rw [mask_addrOf] at r
   exact r
 
 end

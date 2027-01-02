@@ -55,6 +55,7 @@ def esP : List Ent := inP ++ [ent 0x20212000#64 [1, 0, 0], ent 0x20213000#64 [1,
 def mP (d : DataMem) : MachineData where
   regs := { rsp := 0x20200008, rdi := 0x20210000, rsi := 0x20212000, rdx := 0, rcx := 0x20214000, r8 := 0x20213000 }
   dmem := d
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 /-! ## `accumulate_form` -/
 
@@ -73,6 +74,7 @@ def esA : List Ent := inA ++ [ent 0x20212000#64 [1, 0, 0], ent 0x20214000#64 [4,
 def mA (d : DataMem) : MachineData where
   regs := { rsp := 0x20200008, rdi := 0x20210000, rsi := 0x20212000, rdx := 0, rcx := 0x20214000 }
   dmem := d
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 /-- The places of entries. -/
 def regsOf (es : List Ent) : List (BitVec 64 × Nat) := es.map fun e ↦ (e.1, e.2.1)

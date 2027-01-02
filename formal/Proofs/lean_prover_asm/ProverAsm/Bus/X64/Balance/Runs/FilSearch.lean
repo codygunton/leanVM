@@ -28,7 +28,7 @@ local macro "ev" l:(Lean.Parser.Tactic.location)? : tactic =>
 @[expose] public section
 
 /-- **A term to add** (directives 2064 and 2125): the delta is as at `Dl`, and the term `u` is in the registers and the frame. -/
-structure Cand [Kraken.Labels] (c : Call) (bs : List LeafBlock) (buf : BitVec 64 × Nat) (own1 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d1 : MachineData) (js : List Nat) (ps fb : BitVec 64 × Nat) (ft : Nat → BitVec 64 × Nat) (j : Nat) (tp : BitVec 64) (dv : BitVec 64 × Nat)
+structure Cand [Host] (c : Call) (bs : List LeafBlock) (buf : BitVec 64 × Nat) (own1 : List (BitVec 64 × Nat)) (lines : Nat → BitVec 64 × Nat) (d1 : MachineData) (js : List Nat) (ps fb : BitVec 64 × Nat) (ft : Nat → BitVec 64 × Nat) (j : Nat) (tp : BitVec 64) (dv : BitVec 64 × Nat)
     (ts : Array Term) (t : Nat) (w0 w8 w16 : BitVec 64) (u : Term) (m : MachineData) : Prop where
   dl : Dl c bs buf own1 lines d1 js ps fb ft j tp dv ts t m
   src : SrcW w0 w8 w16 u.1

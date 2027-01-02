@@ -41,7 +41,7 @@ public section
 
 theorem ok2 {m0 : MachineData} {y : Dt} {L : List (Nat × Nat)} (h : offsOk L os2 = true) : offsOk L ((ws2 m0 y).map (·.1)) = true := h
 
-theorem lift_all [Host] {Rd Wr : BitVec 64 → Prop} : ∀ s P, step1Acc Rd Wr Host.exe s P → step1 Host.exe s P := fun _ _ h ↦ LibcWitness.allIn_all (step1Acc_iff.mp h)
+theorem lift_all [Host] {Rd Wr : BitVec 64 → Prop} : ∀ s P, step1Acc Rd Wr Host.exe s P → Eventually (step1 Host.exe) P s := fun _ _ h ↦ .one (Kraken.Effects.AllAcc.all h)
 
 section
 variable [Host] {env : Env}

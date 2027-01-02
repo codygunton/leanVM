@@ -67,7 +67,7 @@ theorem _root_.ProverX64V3Clmul.KeccakGkr.ProveLayer.LRun.subBl [Host] {c : LCal
     {d : MachineData} (h : LRun c lines bl sp' pf' pv σc d) (hs : bl'.Sublist bl) : LRun c lines bl' sp' pf' pv σc d :=
   { h with blocks := fun b hb ↦ h.blocks b (hs.subset hb), blApart := h.blApart.sublist hs, blOff := fun b hb ↦ h.blOff b (hs.subset hb) }
 
-theorem nv_self [Kraken.Labels] {E : Env} {a : Sym} : (Sym.bin .and .W64 a a).eval E = a.eval E := by
+theorem nv_self [Host] {E : Env} {a : Sym} : (Sym.bin .and .W64 a a).eval E = a.eval E := by
   show BinOp.apply .and .W64 (a.eval E) (a.eval E) = _
   simp only [BinOp.apply, low_W64, ext_W64, BitVec.and_self]
 

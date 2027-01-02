@@ -39,7 +39,7 @@ structure JobFile [Host] (c : LCall) : Prop where
   cellNw : NoWrap c.X.cell 8
 
 /-- **The witness in memory** as the job reads it: `V`, with the blocks that the tasks ask for. -/
-structure WitM [Kraken.Labels] (c : LCall) (P : Nat) (V : WitLayer.WitV) : Prop where
+structure WitM [Host] (c : LCall) (P : Nat) (V : WitLayer.WitV) : Prop where
   at_ : WitLayer.WitAt c.wit V c.m0.dmem
   rd : ∀ q, WitLayer.WitFp c.wit V q → c.Rd q
   has : ∀ r ≤ 24, ∀ g < 2 ^ (P - 5), WitLayer.HasBlock V r g ∧ ∀ i, WitLayer.blocksOf V r g i = (c.w.layer r g i).toBitVec
@@ -80,27 +80,27 @@ end
 public section
 
 section
-variable [Kraken.Labels] {c : LCall} {P d : Nat} {V : WitLayer.WitV}
+variable [Host] {c : LCall} {P d : Nat} {V : WitLayer.WitV}
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem partM_nBlocks (h : 5 ≤ P) : (partM c P d V).nBlocks = 2 ^ (P - 5) := by
   show 2 ^ (P + 4) / 512 = _
   rw [show P + 4 = P - 5 + 9 by omega, Nat.pow_add]
   exact Nat.mul_div_cancel _ (by decide)
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem partM_ord (g p : Nat) : (partM c P d V).ord g p = ordOf (digF c g) p := by simp only [partM]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem partM_st (g p : Nat) : (partM c P d V).st g p = startsOf (digF c g) p := by simp only [partM]
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem partM_held (h : 5 ≤ P) : (partM c P d V).held = heldOf c.w.written (2 ^ (P - 5)) := by
   unfold PartModel.held heldOf
   rw [partM_nBlocks h]
   rfl
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem partM_tasks (h : 5 ≤ P) : (partM c P d V).tasks = c.tk P := by
   unfold PartModel.tasks
   rw [partM_held h]

@@ -51,6 +51,7 @@ def writtenB (x : In) : List (List UInt8) := [(groupWords (ra x) qs3).flatMap K.
 def mW (d : DataMem) : MachineData where
   regs := { rsp := 0x212FE180, rbp := 3, r14 := 192, r12 := 0 }
   dmem := d
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 end
 

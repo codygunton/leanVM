@@ -45,6 +45,7 @@ local notation "laP" => (0x3FFFFD88 : Nat)
 noncomputable def mK [Host] (ws : List Nat) (G C : Label → Nat) : MachineData where
   regs := { rsp := 0x40000008, rdi := 0x28000500, rsi := 0x28000400, rdx := 8, rcx := 0, r8 := 0x28000640, r9 := 1 }
   dmem := dK ws 0x101008C0 G C
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 /-- The entry of Prove that the records name, with the library's budget `B`. -/
 noncomputable def bK [Host] (ws : List Nat) (G C : Label → Nat) (B : Nat) : ProverX64V3Clmul.Shim.Ctx := ⟨0, mK ws G C, wrt B, stackX, σK, 0, 0⟩

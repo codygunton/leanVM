@@ -76,7 +76,7 @@ theorem s56 (hp : Placed code k) (hv : Ok' x v r) {S0 : Nat} (hlib : MallocSpec 
         exact ⟨new', _, h2⟩
     have hF : F79 x v r new' (gC [] [(.rax, 21)] [] (c56.envAt k g st.data) d2) d2 :=
       { g5 := f.g5, g8 := f.g8, g18 := f.g18, g34 := f.g34, g20 := f.g20
-        ans := hg.imp (fun ⟨e1, e2⟩ ↦ ⟨e1, e2, fun z ⟨c, hc, _⟩ ↦ by rw [f.none.1] at hc; cases hc⟩) fun ⟨e1, e2, e3, _⟩ ↦
+        ans := hg.imp (fun ⟨e1, e2, why⟩ ↦ ⟨e1, why, e2, fun z ⟨c, hc, _⟩ ↦ by rw [f.none.1] at hc; cases hc⟩) fun ⟨e1, e2, e3, _⟩ ↦
           ⟨e1, e2, by rw [e3, f.none.1]; rfl, fun i hi ↦ by rw [f.none.2] at hi; omega⟩ }
     exact ⟨(F88.good (k := k) hv _ _ hF hp2).1, fun _ h ↦ absurd h List.not_mem_nil, hF⟩
   · exact absurd (q2.symm.trans hl.2.1.1) (by decide)
@@ -217,11 +217,11 @@ end
 /-! ## The contract -/
 
 /-- The call at `m`. -/
-@[expose] def fx [Kraken.Labels] (rt : Runtime) (σ : RtState) (m : MachineData) (S : Nat) (v : Cx) : Fx :=
+@[expose] def fx [Host] (rt : Runtime) (σ : RtState) (m : MachineData) (S : Nat) (v : Cx) : Fx :=
   { Fx.of rt σ m S 80 ["malloc", "realloc"] [] [(reg m .rdi, 24)] with gv := v.old }
 
 /-- The ghosts of the GOT slots at the entry. -/
-@[expose] def gots [Kraken.Labels] (j : Nat) : BitVec 64 := if j = 34 then gotAddr "realloc" else gotAddr "malloc"
+@[expose] def gots [Host] (j : Nat) : BitVec 64 := if j = 34 then gotAddr "realloc" else gotAddr "malloc"
 
 section
 variable [Host] {rt : Runtime} {k S S0 : Nat}

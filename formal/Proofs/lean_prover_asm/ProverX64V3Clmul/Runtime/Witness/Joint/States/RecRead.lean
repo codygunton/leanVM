@@ -83,6 +83,7 @@ def layS : List (BitVec 64 × Nat) := wsS.map (fun p ↦ (p.1, 8)) ++ [(hRows, 1
 def mS (d : DataMem) : MachineData where
   regs := { rsp := 0x212FE180, rbp := 3, r14 := 8, r15 := 0x10199ef0, r12 := 2 }
   dmem := d
+  fsBase := ProverAsm.Runtime.LibcWitness.modelTp
 
 end
 

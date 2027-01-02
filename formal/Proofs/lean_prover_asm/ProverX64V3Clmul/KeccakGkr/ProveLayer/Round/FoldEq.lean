@@ -93,7 +93,7 @@ theorem word_usize {d : DataMem} {p : BitVec 64} {v : Nat} (h : ProverAsm.Statem
 /-! ## The numbers -/
 
 section
-variable [Kraken.Labels] {env : Env}
+variable [Host] {env : Env}
 
 /-- A step to the next layout, as the code computes it. -/
 theorem nx_eval {M V G : Sym} {m v g : Nat} (hM : M.eval env = BitVec.ofNat 64 m) (hV : V.eval env = BitVec.ofNat 64 v) (hG : G.eval env = BitVec.ofNat 64 g) (h1 : m < 2 ^ 64) (h2 : v < 2 ^ 64) :
