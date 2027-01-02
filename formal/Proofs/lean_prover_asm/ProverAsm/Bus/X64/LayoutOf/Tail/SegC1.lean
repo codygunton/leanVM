@@ -134,7 +134,7 @@ theorem step331 (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) (hP
       (fun _ ↦ [(g' 93, 288)] ++ [] ++ (hT ++ B ++ bl)) (LpP P hT [] B 0) g' st1) ∨ Stp st1) st := by
   refine Eventually.bind (p := fun st1 ↦ ∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] c340
     (fun g ↦ mal (g 93) 288 ++ (hT ++ B ++ bl)) (fun g d ↦ (P g d ∧ TabP hT g d ∧ B = bufT g) ∧
-      (g 93 ≠ 0 → Al8 (g 93))) g' st1) ?_ fun st1 ⟨g1, hB⟩ ↦ ?_
+      ((g 93 = 0 → Host.refuses) ∧ (g 93 ≠ 0 → Al8 (g 93)))) g' st1) ?_ fun st1 ⟨g1, hB⟩ ↦ ?_
   · refine At2.walk e.hp hA (cuts := [353]) (jt := J) w331 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
     obtain ⟨k1, k2⟩ := bAnd ck331
     refine AtO.alloc (j := 93) (sz := 288) e.ok hA hm hpc hmal e.hS k1 k2 ?_ (by decide) (fun d2 ↦ rfl) fun d2 d ha hq ↦
@@ -143,14 +143,15 @@ theorem step331 (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) (hP
     rfl
   · refine At2.walk e.hp hB (cuts := [353]) (jt := J) w340 ⟨rfl, trivial, trivial⟩ ⟨fun st2 ⟨hm, hc, hpc⟩ ↦ ?_,
       fun st2 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
-    · exact .done _ (.inr (e.stop _ (ProverAsm.Bus.X64.LayoutOf.Body.allocStop_of hm hpc (.inr ⟨rfl, rg340⟩))))
+    · exact .done _ (.inr (e.stop _ (ProverAsm.Bus.X64.LayoutOf.Body.allocStop_of hm hpc (.inr ⟨rfl, rg340⟩)
+        ((hB.p.2.choose_spec.box _ fun _ _ _ ↦ rfl).2.1 ((null_test (.var 93) hc.1).mpr rfl)))))
     · have hne : g1 93 ≠ 0 := fun h ↦ Bool.noConfusion ((null_test (.var 93) hc.1).mp h)
       have hB' : AtO (lz rt S σ0 m0) k (nbT []) [1] c340 (fun _ ↦ mal (g1 93) 288 ++ (hT ++ B ++ bl)) _ g1 st1 := hB.cst
       refine .done _ (.inl ⟨_, AtO.go (B := c353) e.ok hB' hm hpc ck340 rfl (fun _ ↦ rfl) ?_ fun d hq ↦ ?_⟩)
       · rw [mal_ne hne]
         exact .rfl
       · obtain ⟨⟨q1, q2, q3⟩, q4⟩ := hq
-        refine ⟨hP g1 _ d d (fun j _ hj ↦ gOf_low (by decide) hj) (fun _ _ ↦ rfl) q1, q2, rfl, q4 hne, hne, ?_, ?_, rfl,
+        refine ⟨hP g1 _ d d (fun j _ hj ↦ gOf_low (by decide) hj) (fun _ _ ↦ rfl) q1, q2, rfl, q4.2 hne, hne, ?_, ?_, rfl,
           q3⟩
         · exact (BitVec.add_zero _).symm
         · show BinOp.apply .add .W64 (g1 91) (BitVec.ofNat 64 88) = _

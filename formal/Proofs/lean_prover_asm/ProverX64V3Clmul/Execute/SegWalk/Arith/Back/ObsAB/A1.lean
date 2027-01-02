@@ -24,7 +24,7 @@ open ProverAsm.Model.Execute (Cell CellState)
 @[expose] public section
 
 /-- **At `J`** (7620): `a` observed, `a`'s state code in ghost 64's low byte. -/
-def QJ [Kraken.Labels] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def QJ [Host] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   r.Gh g ∧ MulMid r.c r.aa r.ab r.ac (r.s.observe r.aa).2 d ∧
     (g 64).toNat % 256 = stateCode (r.s.observe r.aa).1.state
 
@@ -33,11 +33,11 @@ def TA [Host] (ρ : RunCfg) (k : Nat) (r : PC) (st : MachineState) : Prop :=
   (∃ g, AtP k r J (QJ r) g st) ∨ ρ.Stp st
 
 /-- At `E1` (6275): `a` in the first own range. -/
-def QE1 [Kraken.Labels] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def QE1 [Host] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   r.Gh g ∧ MulMid r.c r.aa r.ab r.ac r.s d ∧ inRange r.s.seg.own.1 r.aa = true
 
 /-- At `PA1` (6280): `a` own, its page in range, region 2 the page table's slot. -/
-def QPA1 [Kraken.Labels] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def QPA1 [Host] (r : PC) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   r.Gh g ∧ MulMid r.c r.aa r.ab r.ac r.s d ∧ r.s.own r.aa = true ∧ r.aa / 65536 < r.c.n ∧
     g 60 = r.c.pgt + BitVec.ofNat 64 (8 * (r.aa / 65536))
 

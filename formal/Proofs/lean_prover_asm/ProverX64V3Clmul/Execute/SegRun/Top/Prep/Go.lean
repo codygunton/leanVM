@@ -56,7 +56,7 @@ pages' `Vec` (`776`), the captures and `GPow::new`'s table (`1024` to `1671`) an
     (800 ≤ o ∧ o < 1024) ∨ (2392 ≤ o ∧ o < 2448)
 
 /-- The `Mem`'s g-power table's bytes, which the part replaces. -/
-@[expose] def InTab [Kraken.Labels] (c : Ctx) (p : BitVec 64) : Prop := InRange (c.ma + 48#64) 648 p
+@[expose] def InTab [Host] (c : Ctx) (p : BitVec 64) : Prop := InRange (c.ma + 48#64) 648 p
 
 /-- The `Mem`'s table's bytes are the `Mem`'s. -/
 theorem inTab_ma [Host] {c : Ctx} {p : BitVec 64} (h : InTab c p) : InRange c.ma WalkMem.memBytes p :=

@@ -159,7 +159,8 @@ theorem mal_step {jt : List (Nat × Nat)} (hp : Placed code k) (O : z.Ok) (hz : 
     Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', (∀ i, i ≠ j → g' i = g i) ∧ g' j ≠ 0 ∧ Al8 (g' j) ∧
       AtO z k nb [1] C (fun _ ↦ (g' j, sz) :: L) (fun _ ↦ Q) g' st1) ∨ Stp st1) st := by
   refine Eventually.bind (p := fun st1 ↦ ∃ g1, AtO z k nb [1] B (fun g1 ↦ mal (g1 j) sz ++ L)
-    (fun g1 d ↦ (∀ i, i ≠ j → g1 i = g i) ∧ (g1 j ≠ 0 → Al8 (g1 j)) ∧ Q d) g1 st1) ?_ fun st1 ⟨g1, hB⟩ ↦ ?_
+    (fun g1 d ↦ (∀ i, i ≠ j → g1 i = g i) ∧ ((g1 j = 0 → Host.refuses) ∧ (g1 j ≠ 0 → Al8 (g1 j))) ∧ Q d) g1 st1) ?_
+    fun st1 ⟨g1, hB⟩ ↦ ?_
   · unfold malCk at h1
     split at h1
     swap
@@ -193,7 +194,8 @@ theorem mal_step {jt : List (Nat × Nat)} (hp : Placed code k) (O : z.Ok) (hz : 
   refine At2.walk hp hB (cuts := [C.i]) (jt := jt) hw (allOf_of_forall fun lf hl ↦ ?_)
     (allOf_of_forall fun lf hl st2 ⟨hm, hcs, hpc⟩ ↦ ?_) <;> have h := hck lf hl <;> unfold nulS at h <;> split at h
   · rename_i e'
-    obtain ⟨-, rfl, -⟩ := of_decide_eq_true h
+    rw [Bool.and_eq_true] at h
+    obtain ⟨-, rfl, -⟩ := of_decide_eq_true h.1
     rw [e']
     rfl
   · rename_i e'
@@ -201,9 +203,14 @@ theorem mal_step {jt : List (Nat × Nat)} (hp : Placed code k) (O : z.Ok) (hz : 
     trivial
   · cases h
   · rename_i e'
-    obtain ⟨hl', -, hr⟩ := of_decide_eq_true h
+    rw [Bool.and_eq_true] at h
+    obtain ⟨hl', hcd⟩ := h
+    obtain ⟨hl', -, hr⟩ := of_decide_eq_true hl'
+    obtain ⟨c, hc1, hc2⟩ := List.any_eq_true.mp hcd
+    obtain rfl := of_decide_eq_true hc2
     rw [e'] at hpc
-    exact .done _ (.inr (hstop _ (allocStop_of hm hpc (.inr ⟨hl', hr⟩))))
+    exact .done _ (.inr (hstop _ (allocStop_of hm hpc (.inr ⟨hl', hr⟩)
+      ((hB.p.2.choose_spec.box _ fun _ _ _ ↦ rfl).2.1.1 ((null_test (.var j) (mem_of_allOf hcs hc1)).mpr rfl)))))
   · rename_i i e'
     rw [e'] at hpc
     simp only [Bool.and_eq_true, decide_eq_true_eq, eN] at h
@@ -213,7 +220,7 @@ theorem mal_step {jt : List (Nat × Nat)} (hp : Placed code k) (O : z.Ok) (hz : 
     have hne : g1 j ≠ 0 := fun h ↦ Bool.noConfusion ((null_test (.var j) (mem_of_allOf hcs hc1)).mp h)
     obtain ⟨-, σ1, H1⟩ := hB.p
     obtain ⟨f1, f2, -⟩ := H1.box _ fun _ _ _ ↦ rfl
-    refine .done _ (.inl ⟨g1, f1, hne, f2 hne, ?_⟩)
+    refine .done _ (.inl ⟨g1, f1, hne, f2.2 hne, ?_⟩)
     refine AtO.edge (B := C) (σs := []) (bl' := fun _ ↦ (g1 j, sz) :: L) (P' := fun _ ↦ Q) O hB hm hpc
       (edgeOk2_of_edgeOkF ok) (by rw [hz]; exact ck) fun σ' H ↦ ?_
     rw [hC]

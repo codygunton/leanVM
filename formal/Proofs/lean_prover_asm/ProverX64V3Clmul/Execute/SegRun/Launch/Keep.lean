@@ -70,7 +70,7 @@ open ProverAsm.Commit.X64 (InRange.exists)
 /-! ## The predicates -/
 
 /-- **The outputs' block**: `segs` outputs from `ob`. -/
-abbrev outBlock [Kraken.Labels] (c : Ctx) (n : Nat) (ob : BitVec 64) : Region :=
+abbrev outBlock [Host] (c : Ctx) (n : Nat) (ob : BitVec 64) : Region :=
   (ob, outBytes * segmentCount n c.threads)
 
 /-- **What the merge needs beside the objects and the outputs**, in memory `d` (the module doc). -/
@@ -109,7 +109,7 @@ structure MergeKeep [Host] (c : Ctx) (yp : WalkState GPow) (p : Prediction Arg) 
 
 /-- **The `Mem`'s `pages` pages are at `pg`**: the words of the page table (its pointer the `Mem`'s
 word at `8`). -/
-def PgIs [Kraken.Labels] (c : Ctx) (d : DataMem) (pages : Nat) (pg : Nat → BitVec 64) : Prop :=
+def PgIs [Host] (c : Ctx) (d : DataMem) (pages : Nat) (pg : Nat → BitVec 64) : Prop :=
   ∀ pt : BitVec 64, WordAt d (c.ma + 8#64) 8 pt.toNat →
     ∀ i < pages, WordAt d (pt + BitVec.ofNat 64 (8 * i)) 8 (pg i).toNat
 

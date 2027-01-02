@@ -38,7 +38,7 @@ macro "omega64" : tactic => `(tactic| (generalize (2 : Nat) ^ 64 = N at *; omega
 @[expose] public section
 
 /-- The frame's base: the callee's return slot, `8` below RSP in the body. -/
-def frameBase [Kraken.Labels] (c : Ctx) : BitVec 64 := c.R - 8#64
+def frameBase [Host] (c : Ctx) : BitVec 64 := c.R - 8#64
 
 /-- **At a call of `walk::<Mem>`** from `segments::run`'s body: RSP the frame's base (the return
 address pushed), the arguments in place, the direction flag clear. -/
@@ -54,7 +54,7 @@ structure CallAt [Host] (c : Ctx) (m : MachineData) : Prop where
 
 /-- `segments::run`'s stack, from the entry: `S + segRunFrame` bytes below its RSP and the return
 address. -/
-def InStack [Kraken.Labels] (c : Ctx) (p : BitVec 64) : Prop := scratchRet c.m0 (c.S + segRunFrame) p
+def InStack [Host] (c : Ctx) (p : BitVec 64) : Prop := scratchRet c.m0 (c.S + segRunFrame) p
 
 end
 
@@ -111,7 +111,7 @@ theorem nat_apart_shrink {b x n S : Nat} (h : x + n ≤ b ∨ b + (S + segRunFra
   h.imp_right fun h' => Nat.le_trans (Nat.add_le_add_left (wf_le_srf S) b) h'
 
 /-- The stack's numbers: room for `segRunFrame` and the return address. -/
-structure Nums [Kraken.Labels] (c : Ctx) : Prop where
+structure Nums [Host] (c : Ctx) : Prop where
   le : c.S + segRunFrame ≤ (rspOf c.m0).toNat
   top : (rspOf c.m0).toNat + 8 ≤ 2 ^ 64
 
