@@ -1,4 +1,5 @@
 import ProverX64V3Clmul.Runtime.Threads.Examples.WaitRun
+import ProverX64V3Clmul.Runtime.Threads.Examples.StartEx
 import ProverX64V3Clmul.Runtime.Threads.Examples.MemOf
 import ProverX64V3Clmul.Runtime.Threads.Start.TextOff
 import ProverX64V3Clmul.Ntt.Replicate.FnOpen
@@ -12,7 +13,8 @@ The wait of `source::replicate`'s dispatch (`ReplicateFn.repl_quiet`, directives
 - `replM`, `replT0`: the call of `drain` (RSP `sp` holding the return address `k + 109`, R14 and RDI the pool, R12 the
   closing bit) and thread 0 just back from it;
 - `repl_enter`: thread 0 there is in the wait's invariant, on a memory whose counts are mapped and whose entry word is
-  open.
+  open;
+- `replThr`, `replThr_stack`: that thread 0 in `exL`'s first block and stack (`start_global_of`'s `z`).
 -/
 
 namespace ProverAsm.Threads.Examples
@@ -91,6 +93,20 @@ theorem repl_enter {k : Nat} (hp : Placed ProverX64V3Clmul.Ntt.SourceReplicate.c
       have hne : g ≠ .rsp := by rintro rfl; simp [calleeSaved] at hg
       simp [replSt, view, replM, get64_set64_ne _ _ (Ne.symm hne)])
     rfl (fun q hq ↦ by obtain ⟨o, ho, -⟩ := hq; exact nomatch ho) hc ⟨v, hv, he⟩
+
+/-- The RSP of thread 0's call of `drain` in the example: in the middle of `exL`'s first stack. -/
+def exSp0 : BitVec 64 := 0x60008000#64
+
+/-- **Thread 0 of the example**: back from `drain` at replicate's wait (`replSt`, the call's RSP `exSp0`), running,
+its block `exL`'s first. -/
+def replThr (k : Nat) (p : BitVec 64) : Thr MachineState := ⟨replSt k p exSp0, exL.tb 0, .run⟩
+
+/-- Thread 0's RSP and return address are in `exL`'s first stack. -/
+theorem replThr_stack (k : Nat) (p : BitVec 64) :
+    InRange (exL.stack 0).1 (exL.stack 0).2 (rspOf (replThr k p).st.data) ∧
+      InRange (exL.stack 0).1 (exL.stack 0).2 (rspOf (replThr k p).st.data + 7#64) := by
+  simp only [replThr, replSt, rspOf, get64_set64_self, InRange, exL, exSp0]
+  decide
 
 end
 

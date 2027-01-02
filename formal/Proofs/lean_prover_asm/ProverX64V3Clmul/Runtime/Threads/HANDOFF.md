@@ -2648,9 +2648,9 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
   - `threads_two_recorded`: `DrainEnds`' premises with two threads in `exL` (real sizes) at the recorded host.
   - `Examples/ReplWait.lean` builds (second commit): replicate's wait as `WaitRun`'s site (`repl_offLib`,
     `repl_quietAt`, `repl_enter`; `replM_ret` needs no bound on `sp`).
-  - (a1) next, the plan: a `startS` whose thread 0 is any running thread of `exL`'s block 0 (today `exThr`, RSP
-    only: replicate's wait needs `replSt`'s R14, RDI, R12), so `start_global_of` holds at thread 0 in
-    `repl_enter`'s invariant; the worker's entry memory by `fillW` (`StartMid`: `StartBox`, `FreshTls`,
+  - (a1) done: `startS z w d g` takes thread 0 `z` (`start_global_of` with `hz`, `hzst`); `ReplWait.replThr k p`
+    (`replSt` at RSP `exSp0`, block `exL.tb 0`) with `replThr_stack` is that `z`, in `repl_enter`'s invariant.
+  - (a1) next, the plan: the worker's entry memory by `fillW` (`StartMid`: `StartBox`, `FreshTls`,
     `ThreadImage`, the start's words) at concrete `box`, `tp`, `dp`, `wp`, `np` apart from `exL`'s regions and the
     pool's entry word (`StartKept` holds `p + poolWorkers`, not the entry word, so thread 0's close keeps `exR`);
     `wait_run` from it; then over its run: `KeepOn`/`CountOn`/`BoxOn` (only thread 0 moves, writing the entry
