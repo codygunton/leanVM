@@ -78,7 +78,9 @@ structure Site where
   c1 : Nat
   rd : Addr → Prop
   wr : Nat → Addr → Prop
-  step : Nat → Regs → Mem → Nat × Regs × List Ent
+  /-- The claim's step, a relation (the x86 claims' steps, library calls included, are not a function of the
+  abstract state): from the place, the registers and the thread's view, the next place, registers and entries. -/
+  cstep : Nat → Regs → Mem → Nat × Regs × List Ent → Prop
   Pre : Mem → Prop
   Post : Nat → Mem → Prop
 
@@ -141,11 +143,15 @@ def next (l : TL) (m : Mem) : TL × List Ent :=
   | .br c t => (⟨l.w, if c l.r then t else l.pc + 1, l.r⟩, [])
   | .fwait _ _ => (⟨l.w, l.pc + 1, l.r⟩, [])
   | .fwake _ => (⟨l.w, l.pc + 1, l.r⟩, [])
-  | .cl => let x := S.step l.pc l.r m; (⟨l.w, x.1, x.2.1⟩, x.2.2)
+  | .cl => (l, [])
   | .halt => (l, [])
 
 def Instr.direct : Instr → Bool
   | .lxadd .. | .lcas .. | .lor .. | .fwait .. | .fwake _ => true
+  | _ => false
+
+def Instr.isCl : Instr → Bool
+  | .cl => true
   | _ => false
 
 def Instr.isHalt : Instr → Bool
@@ -157,7 +163,9 @@ at `a` holding Rk, `fwake a` a wake of the sleepers on it. -/
 def arch : Arch TL Mem Ent Unit where
   apply := Ent.apply
   pass := Ent.Pass
-  step _ g s P := (prog S s.1.w s.1.pc).isHalt = false ∧ P g (next S s.1 s.2)
+  step _ g s P := (prog S s.1.w s.1.pc).isHalt = false ∧
+    if (prog S s.1.w s.1.pc).isCl then ∀ x, S.cstep s.1.pc s.1.r s.2 x → P g (⟨s.1.w, x.1, x.2.1⟩, x.2.2)
+    else P g (next S s.1 s.2)
   ready _ _ := True
   direct l := (prog S l.w l.pc).direct = true
   wait l := match prog S l.w l.pc with
