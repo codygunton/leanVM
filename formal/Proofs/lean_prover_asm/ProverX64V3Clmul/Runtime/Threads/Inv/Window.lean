@@ -29,9 +29,9 @@ local notation "A" => arch lib Call Spawn
 
 variable (lib Call Spawn) in
 /-- **The x86 instance's facts for WINDOW at a site's state `S0`**, beside `X64Inst`: the claims' sequential facts
-(`Prog`, `Post`) for thread 0's view at `S0` (`claims`), the invariant at `S0` (`inv0`) in which only free workers
-sleep (`modes0`); what `Atomic` and `LibOff` ask of the steps (`atom`, `Lg`, `libf`, `lg0`); at each state of the
-invariant, a running thread with an empty buffer steps, ends the process or is thread 0 at `out` (`safe`), thread 0
+(`Prog`, `Post`) for thread 0's view at `S0` (`claims`), the invariant at `S0` (`inv0`); what `Atomic` and `LibOff`
+ask of the steps (`atom`, `Lg`, `libf`, `lg0`); at each state of the invariant, a running thread with an empty buffer
+steps, ends the process or is thread 0 at `out` (`safe`), a woken one returns from its futex wait (`woke`), thread 0
 at the place `out` is at the phase `out` (`outPh`), and there, with every claim's `Post`, in `I`, the wait over, `Post`
 of its view (`atOut`); and no thread at a phase stands at a place of `A` (`avoid`). After `out` (`After.lean`): a
 state of `Lg` is in order and owns no byte of `IdleW L` (`lgIdle`); a free worker's move from a state in order that
@@ -46,7 +46,6 @@ structure WinInst (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) (out : 
     (PostC : Nat → DataMem → Prop) (Lg : G → Prop) (Bk : G → BitVec 64 → Nat → Prop) : Prop where
   claims : Gen.Claims A x64Rd C P (S0.view A 0) Prog PostC Lg Call.own
   inv0 : Gen.Inv A x64Rd C P (S0.view A 0) Prog PostC Call.own S0
-  modes0 : Gen.Modes C S0
   atom : AtomFacts lib Call C P Prog
   libf : LibFacts lib Call C Prog Lg
   lg0 : Lg S0.lib
@@ -60,6 +59,8 @@ structure WinInst (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) (out : 
   ro : (∀ tb x, C.own tb x → ¬ ThreadRo x) ∧ ∀ x, ThreadRo x → ¬ Gen.In8 P.ent x
   safe : ∀ S, Gen.Inv A x64Rd C P (S0.view A 0) Prog PostC Call.own S → ∀ i t, S.thr i = some t → t.mode = .run →
     S.buf i = [] → (∃ S', Step A i S S') ∨ EndStop lib t.st ∨ C.ph t.st = some .out
+  woke : ∀ S, Gen.Inv A x64Rd C P (S0.view A 0) Prog PostC Call.own S → ∀ i t, S.thr i = some t →
+    t.mode = .woken → ∃ S', Step A i S S'
   outPh : ∀ S t, Gen.Inv A x64Rd C P (S0.view A 0) Prog PostC Call.own S → S.thr 0 = some t → t.st.pc = out →
     C.ph t.st = some .out
   atOut : ∀ S t, Gen.Inv A x64Rd C P (S0.view A 0) Prog PostC Call.own S → S.thr 0 = some t → C.ph t.st = some .out →
@@ -68,8 +69,9 @@ structure WinInst (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) (out : 
   avoid : ∀ l p, C.ph l = some p → l.pc ∉ As
   /-- No state of a claim stands at a place of `As`. -/
   avoidC : ∀ c tb k s m H fl, Prog c tb k s m H fl → s.pc ∉ As
-  /-- A measure falls at each move that stays at a phase (`Gen.Dec`) and at each claim's step (`Gen.DecC`). -/
-  dec : ∃ μ, Gen.Dec A x64Rd C P μ ∧ Gen.DecC A C Prog μ
+  /-- A measure falls at each move that stays at a phase (`Gen.Dec`) and at each claim's step but a shared word's
+  waiter's (`Gen.DecC`). -/
+  dec : ∃ μ, Gen.Dec A x64Rd C P μ ∧ Gen.DecC A x64Rd C P Prog μ
   /-- A move at a phase keeps every live block; a claimer's move every one whose first byte it does not hold
   (owed by `AllocCallIn`'s `others` and the other calls' `LiveKept`). -/
   live : Gen.LiveCls A C Prog Lg Bk
@@ -151,8 +153,7 @@ theorem win_live (hT : 0 < P.T) (hf : r.Fair) :
   obtain ⟨μ, hdec, hdc⟩ := hW.dec
   obtain ⟨n, h | ⟨i, t, ht, h | h⟩⟩ := Gen.live_out hX.laws hW.claims hX.ok hX.cls hX.held hdec hdc hX.sleep hT
     (Stp := fun l ↦ EndStop lib l ∨ C.ph l = some .out)
-    (fun S hI i t ht hr hb ↦ (hW.safe S hI i t ht hr hb).imp_right id) hf (h0 ▸ hW.inv0) (h0 ▸ hW.lg0)
-    (h0 ▸ hW.modes0)
+    (fun S hI i t ht hr hb ↦ (hW.safe S hI i t ht hr hb).imp_right id) hW.woke hf (h0 ▸ hW.inv0) (h0 ▸ hW.lg0)
   · obtain ⟨t, ht, ho⟩ := h
     exact ⟨n, .inl ⟨t, ht, hX.out _ ho⟩⟩
   · exact ⟨n, .inr ⟨i, t, ht, h⟩⟩

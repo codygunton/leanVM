@@ -35,10 +35,10 @@ theorem flush_le {S S' : Sys L M B G} {i : Nat} (h : Flush A i S S') :
   all_goals rw [hb, hb']; simp [bsz]
   all_goals omega
 
-/-- **A fair run moves a thread that stays running and can step whenever its buffer is empty**: from any moment
+/-- **A fair run moves a thread that stays awake and can step whenever its buffer is empty**: from any moment
 on, it steps again. -/
 theorem fair_steps {r : Run A} (hf : r.Fair) {i n : Nat}
-    (hrun : ∀ k, n ≤ k → ∃ t, (r.s k).thr i = some t ∧ t.mode = .run)
+    (hrun : ∀ k, n ≤ k → ∃ t, (r.s k).thr i = some t ∧ ∀ a, t.mode ≠ .asleep a)
     (hen : ∀ k, n ≤ k → (r.s k).buf i = [] → ∃ S', Step A i (r.s k) S') :
     ∃ k, n ≤ k ∧ r.who k = i ∧ Step A i (r.s k) (r.s (k + 1)) := by
   apply Classical.byContradiction
@@ -95,72 +95,35 @@ theorem fair_steps {r : Run A} (hf : r.Fair) {i n : Nat}
     have hb : (r.s k).buf i = [] := by
       have := hstay K (by omega) hK0 (k - K)
       rwa [show K + (k - K) = k by omega] at this
-    exact ⟨t, ht, fun a ha ↦ (by rw [hr] at ha; cases ha), hen k (by omega) hb⟩
+    exact ⟨t, ht, hr, hen k (by omega) hb⟩
 
 /-! ## Only a free worker sleeps -/
 
-/-- **Only a free worker does not run**: a thread that is not running stands at a free worker's phase (a thread at
-no phase, in a claim, runs). -/
+/-- **Only a free worker sleeps**: a thread asleep stands at a free worker's phase (a thread at no phase, in a claim,
+is not asleep; a woken one returns from its wait at its next step). -/
 def Modes (C : Cls L) (S : Sys L M B G) : Prop :=
-  ∀ i t, S.thr i = some t → t.mode ≠ .run → ∃ p, C.ph t.st = some p ∧ p.free
+  ∀ i t a, S.thr i = some t → t.mode = .asleep a → ∃ p, C.ph t.st = some p ∧ p.free
 
-theorem Modes.run {S : Sys L M B G} (hm : Modes C S) {i : Nat} {t : Thr L} (ht : S.thr i = some t)
-    (hnf : ∀ p, C.ph t.st = some p → ¬ p.free) : t.mode = .run :=
-  Classical.byContradiction fun hr ↦ let ⟨p, hp, hf⟩ := hm i t ht hr; hnf p hp hf
+theorem Modes.awake {S : Sys L M B G} (hm : Modes C S) {i : Nat} {t : Thr L} (ht : S.thr i = some t)
+    (hnf : ∀ p, C.ph t.st = some p → ¬ p.free) : ∀ a, t.mode ≠ .asleep a :=
+  fun a ha ↦ let ⟨p, hp, hf⟩ := hm i t a ht ha; hnf p hp hf
 
-/-- **A step keeps `Modes`**, when only a free worker's state waits on a futex and the stepping thread waits only at
-a phase and spawns nothing: a sleeper is a free worker, so what wakes it is one too. -/
+/-- **A step keeps `Modes`**, when only a free worker's state waits on a futex, the stepping thread sleeps only at a
+phase and spawns nothing: a new sleeper slept at its wait (`asleep_step`). -/
 theorem modes_step (hsl : ∀ l p, C.ph l = some p → A.wait l ≠ none → p.free) {S S' : Sys L M B G} {i : Nat}
-    (hm : Modes C S) (h : Step A i S S') (hw : ∀ t, S.thr i = some t → A.wait t.st ≠ none → C.ph t.st ≠ none)
+    (hm : Modes C S) (h : Step A i S S')
+    (hw : ∀ t a v, S.thr i = some t → A.wait t.st = some (a, v) → A.word S.mem a = v → C.ph t.st ≠ none)
     (hsp : ∀ t, S.thr i = some t → ∀ g l m o, ¬ A.spawn t.tb S.lib (t.st, S.mem) g (l, m) o) : Modes C S' := by
-  intro j t' ht' hnr
-  cases h with
-  | exec _ hr =>
-    simp only [Sys.set] at ht'; split at ht'
-    · cases ht'; exact absurd hr hnr
-    · exact hm j t' ht' hnr
-  | execD _ hr =>
-    simp only [Sys.set] at ht'; split at ht'
-    · cases ht'; exact absurd hr hnr
-    · exact hm j t' ht' hnr
-  | sleep hti _ _ hwt =>
-    simp only [Sys.set] at ht'; split at ht'
-    · cases ht'
-      have hn := hw _ hti (by rw [hwt]; simp)
-      obtain ⟨p, hp⟩ := Option.ne_none_iff_exists'.mp hn
-      exact ⟨p, hp, hsl _ _ hp (by rw [hwt]; simp)⟩
-    · exact hm j t' ht' hnr
-  | wake W R _ hr _ _ _ _ hW =>
-    simp only at ht'
-    split at ht'
-    · cases ht'; exact absurd hr hnr
-    · split at ht'
-      next hWj =>
-        obtain ⟨t0, h0, hs⟩ := hW j hWj
-        rw [h0, Option.map_some, Option.some.injEq] at ht'; subst ht'
-        exact hm j t0 h0 (by rw [hs]; simp)
-      · split at ht'
-        · cases h0 : S.thr j with
-          | none => rw [h0] at ht'; cases ht'
-          | some t0 => rw [h0, Option.map_some, Option.some.injEq] at ht'; subst ht'; exact absurd rfl hnr
-        · exact hm j t' ht' hnr
-  | spurious hti ha =>
-    simp only [Sys.set] at ht'; split at ht'
-    · next hji =>
-      cases ht'; subst hji
-      obtain ⟨p, hp, hf⟩ := hm _ _ hti (by rw [ha]; simp)
-      exact ⟨p, hp, hf⟩
-    · exact hm j t' ht' hnr
-  | resume =>
-    simp only [Sys.set] at ht'; split at ht'
-    · cases ht'; exact absurd rfl hnr
-    · exact hm j t' ht' hnr
-  | spawn k hti _ _ _ hs => exact absurd hs (hsp _ hti _ _ _ _)
+  intro j t' a ht' ha
+  rcases asleep_step h hsp ht' ha with ⟨-, htj⟩ | ⟨-, -, t, v, hti, hst, hwt, hv⟩
+  · exact hm j t' a htj ha
+  · obtain ⟨p, hp⟩ := Option.ne_none_iff_exists'.mp (hw t a v hti hwt hv)
+    rw [← hst]; exact ⟨p, hp, hsl _ _ hp (by rw [hwt]; simp)⟩
 
 theorem modes_flush {S S' : Sys L M B G} {i : Nat} (hm : Modes C S) (h : Flush A i S S') : Modes C S' := by
-  intro j t ht
+  intro j t a ht
   rw [(flush_shape h).1] at ht
-  exact hm j t ht
+  exact hm j t a ht
 
 /-! ## After the publication the counter does not fall -/
 
@@ -325,20 +288,21 @@ theorem stays {r : Run A} {i n : Nat} {t : Thr L} (ht : (r.s n).thr i = some t) 
     · exact ⟨t', by show (r.s (n + m + 1)).thr i = some t'; rw [(flush_shape hf).1]; exact ht', hst⟩
     · exact ⟨t', by rw [show n + (m + 1) = n + m + 1 by omega, he]; exact ht', hst⟩
 
-/-- **A running thread steps again**, in a fair run along which the invariant of its phase keeps it running
+/-- **A thread at no free worker's phase steps again**, in a fair run along which the invariant keeps it awake
 (`Modes`) and lets it step whenever its buffer is empty. -/
 theorem steps_again {r : Run A} (hf : r.Fair) (hmo : ∀ k, Modes C (r.s k)) {i n : Nat} {t : Thr L}
     (ht : (r.s n).thr i = some t) (hnf : ∀ p, C.ph t.st = some p → ¬ p.free)
-    (hen : ∀ k t', (r.s k).thr i = some t' → t'.mode = .run → (r.s k).buf i = [] → ∃ S', Step A i (r.s k) S') :
+    (hen : ∀ k t', (r.s k).thr i = some t' → (∀ a, t'.mode ≠ .asleep a) → (r.s k).buf i = [] →
+      ∃ S', Step A i (r.s k) S') :
     ∃ k, n ≤ k ∧ r.who k = i ∧ Step A i (r.s k) (r.s (k + 1)) := by
   apply Classical.byContradiction
   intro hno
   have hst : ∀ k, n ≤ k → ∃ t', (r.s k).thr i = some t' ∧ t'.st = t.st := fun k hk ↦ by
     have := stays ht (k - n) fun k' h1 _ h ↦ hno ⟨k', h1, h⟩
     rwa [show n + (k - n) = k by omega] at this
-  have hrun : ∀ k, n ≤ k → ∃ t', (r.s k).thr i = some t' ∧ t'.mode = .run := fun k hk ↦ by
+  have hrun : ∀ k, n ≤ k → ∃ t', (r.s k).thr i = some t' ∧ ∀ a, t'.mode ≠ .asleep a := fun k hk ↦ by
     obtain ⟨t', ht', he⟩ := hst k hk
-    exact ⟨t', ht', (hmo k).run ht' (by rw [he]; exact hnf)⟩
+    exact ⟨t', ht', (hmo k).awake ht' (by rw [he]; exact hnf)⟩
   exact hno (fair_steps hf hrun fun k hk hb ↦
     let ⟨t', ht', hr⟩ := hrun k hk
     hen k t' ht' hr hb)

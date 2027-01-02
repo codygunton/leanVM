@@ -70,15 +70,15 @@ theorem fr_move (hL : Gen.Laws A x64Rd) (hok : P.Ok) (hcls : Gen.Classified A x6
         IW Hb' fl' Call.own S' ls' ms' ps' jc' ∧ ps' i = ps i ∧ ls' i = ls i ∧ Hb' i = Hb i := by
   obtain ⟨hthr, hbT, hph, hms, hbody, -, hpr, hh⟩ := id hI
   rcases h with hf | ⟨hs, hwi, hno⟩
-  · obtain ⟨htb, hpv, hX, hH⟩ := Gen.flush_keep hL hok hC.sh hbT hbody hpr hh hf hi
-    refine ⟨htb, fun x hx ↦ ?_, Hb, fl, ls, ms, ps, jc, Gen.inv_flush_w hL hC hok hI hf, rfl, rfl, rfl⟩
+  · obtain ⟨htb, hpv, hX, hH⟩ := Gen.flush_keep hL hok hC.sh hC.word hbT hbody hpr hh hf hi
+    refine ⟨htb, fun x hx ↦ ?_, Hb, fl, ls, ms, ps, jc, (Gen.inv_flush_w hL hC hok hI hf).1, rfl, rfl, rfl⟩
     rcases hx with hx | hx | ⟨c, hp, hx⟩
     · exact hpv x hx
     · exact hH x hx
     · exact hX c hp x hx
   · obtain ⟨htb, hpv, hX, hH⟩ :=
       Gen.step_keep hL hok hcls hC hHC hthr hph hms hbody hpr hh hlc hs hno hi (Ne.symm hwi)
-    obtain ⟨Hb', fl', ls', ms', ps', jc', hI', -, hk⟩ := Gen.inv_move_w hL hC hok hcls hHC hI hlc (.inr ⟨hs, hno⟩)
+    obtain ⟨Hb', fl', ls', ms', ps', jc', hI', -, hk, -⟩ := Gen.inv_move_w hL hC hok hcls hHC hI hlc (.inr ⟨hs, hno⟩)
     refine ⟨htb, fun x hx ↦ ?_, Hb', fl', ls', ms', ps', jc', hI', (hk i (Ne.symm hwi)).1, (hk i (Ne.symm hwi)).2.1,
       (hk i (Ne.symm hwi)).2.2⟩
     rcases hx with hx | hx | ⟨c, hp, hx⟩

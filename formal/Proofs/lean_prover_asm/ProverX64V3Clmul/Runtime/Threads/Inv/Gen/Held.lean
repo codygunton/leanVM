@@ -71,6 +71,50 @@ theorem wake_all {S S' : Sys L M B G} {i : Nat} {t : Thr L} {a : BitVec 64} {n :
           · exact hnW (hall j ⟨tj, htj, hja⟩ hnR)
           · exact hnW (hws j (mem_of_nodup_lt hnd (fun x hx ↦ hlt x (hW x (hws x hx))) hn (hlt j ⟨tj, htj, hja⟩)))
 
+/-- **A sleeper after a step slept before it, or is the mover, which slept on its value in unchanged memory.** -/
+theorem asleep_step {S S' : Sys L M B G} {i j : Nat} {t' : Thr L} {a : BitVec 64} (h : Step A i S S')
+    (hsp : ∀ t, S.thr i = some t → ∀ g l m o, ¬ A.spawn t.tb S.lib (t.st, S.mem) g (l, m) o)
+    (ht' : S'.thr j = some t') (ha : t'.mode = .asleep a) : (j ≠ i ∧ S.thr j = some t') ∨
+      (j = i ∧ S'.mem = S.mem ∧ ∃ t v, S.thr i = some t ∧ t.st = t'.st ∧ A.wait t.st = some (a, v) ∧
+        A.word S.mem a = v) := by
+  cases h with
+  | sleep hti _ _ hw0 hv0 =>
+    simp only [Sys.set] at ht'
+    split at ht'
+    · next hji => subst hji; cases ht'; cases ha; exact .inr ⟨rfl, rfl, _, _, hti, rfl, hw0, hv0⟩
+    · next hji => exact .inl ⟨hji, ht'⟩
+  | wake W Rq hti hr _ _ _ _ hW hR _ =>
+    simp only at ht'
+    split at ht'
+    · cases ht'; simp [hr] at ha
+    · next hji =>
+      split at ht'
+      · next hWj => obtain ⟨t0, h0, -⟩ := hW j hWj; simp [h0] at ht'; subst ht'; cases ha
+      · split at ht'
+        · next hRj => obtain ⟨⟨t0, h0, -⟩, -⟩ := hR j hRj; simp [h0] at ht'; subst ht'; cases ha
+        · exact .inl ⟨hji, ht'⟩
+  | spawn k hti _ _ _ hs => exact absurd hs (hsp _ hti _ _ _ _)
+  | exec _ hr =>
+    simp only [Sys.set] at ht'
+    split at ht'
+    · cases ht'; simp [hr] at ha
+    · next hji => exact .inl ⟨hji, ht'⟩
+  | execD _ hr =>
+    simp only [Sys.set] at ht'
+    split at ht'
+    · cases ht'; simp [hr] at ha
+    · next hji => exact .inl ⟨hji, ht'⟩
+  | spurious =>
+    simp only [Sys.set] at ht'
+    split at ht'
+    · cases ht'; simp at ha
+    · next hji => exact .inl ⟨hji, ht'⟩
+  | resume =>
+    simp only [Sys.set] at ht'
+    split at ht'
+    · cases ht'; simp at ha
+    · next hji => exact .inl ⟨hji, ht'⟩
+
 /-- **The one lemma: a sleeper whose word left the value it slept on has a wake pending, by the mover** (`Pend`, for
 any sleepers `Tr` and any record `Pw` of the wakes owed: the `Once` words' and the pool's). A step of thread `i`, which
 spawns nothing, keeps it when the mover owes a wake on the word of a sleeper of `Tr` whose value it changes (`hw`) and
@@ -84,47 +128,7 @@ theorem pend_step {Tr : L → BitVec 64 → Nat → Prop} {Pw : L → BitVec 64 
     (hk : ∀ t a, S.thr i = some t → Pw t.st a → (∃ t', S'.thr i = some t' ∧ Pw t'.st a) ∨ ∀ j, ¬ S'.Asleep a j) :
     Pend A Tr Pw S' := by
   intro j t' a ht' ha
-  -- a sleeper after the step slept before it, or is the mover, which slept on its value in unchanged memory
-  obtain ⟨hji, htj⟩ | ⟨rfl, hm, t, v, hti, hst, hwt, hv⟩ : (j ≠ i ∧ S.thr j = some t') ∨
-      (j = i ∧ S'.mem = S.mem ∧ ∃ t v, S.thr i = some t ∧ t.st = t'.st ∧ A.wait t.st = some (a, v) ∧
-        A.word S.mem a = v) := by
-    cases h with
-    | sleep hti _ _ hw0 hv0 =>
-      simp only [Sys.set] at ht'
-      split at ht'
-      · next hji => subst hji; cases ht'; cases ha; exact .inr ⟨rfl, rfl, _, _, hti, rfl, hw0, hv0⟩
-      · next hji => exact .inl ⟨hji, ht'⟩
-    | wake W Rq hti hr _ _ _ _ hW hR _ =>
-      simp only at ht'
-      split at ht'
-      · cases ht'; simp [hr] at ha
-      · next hji =>
-        split at ht'
-        · next hWj => obtain ⟨t0, h0, -⟩ := hW j hWj; simp [h0] at ht'; subst ht'; cases ha
-        · split at ht'
-          · next hRj => obtain ⟨⟨t0, h0, -⟩, -⟩ := hR j hRj; simp [h0] at ht'; subst ht'; cases ha
-          · exact .inl ⟨hji, ht'⟩
-    | spawn k hti _ _ _ hs => exact absurd hs (hsp _ hti _ _ _ _)
-    | exec _ hr =>
-      simp only [Sys.set] at ht'
-      split at ht'
-      · cases ht'; simp [hr] at ha
-      · next hji => exact .inl ⟨hji, ht'⟩
-    | execD _ hr =>
-      simp only [Sys.set] at ht'
-      split at ht'
-      · cases ht'; simp [hr] at ha
-      · next hji => exact .inl ⟨hji, ht'⟩
-    | spurious =>
-      simp only [Sys.set] at ht'
-      split at ht'
-      · cases ht'; simp at ha
-      · next hji => exact .inl ⟨hji, ht'⟩
-    | resume =>
-      simp only [Sys.set] at ht'
-      split at ht'
-      · cases ht'; simp at ha
-      · next hji => exact .inl ⟨hji, ht'⟩
+  obtain ⟨hji, htj⟩ | ⟨rfl, hm, t, v, hti, hst, hwt, hv⟩ := asleep_step h hsp ht' ha
   · obtain ⟨v, hwt, hpd⟩ := hp j t' a htj ha
     refine ⟨v, hwt, fun htr ↦ ?_⟩
     rcases hpd htr with hv | ⟨p, tp, htp, hpw⟩

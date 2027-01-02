@@ -349,12 +349,23 @@ theorem inv_sd (hL : Laws A R) (hC : Claims A R C P V Prog Post Lc Lo) (hok : P.
         · subst hji; simp
         · rw [upd_ne ms l hji, upd_ne ls l hji]; exact hms j hj (by rwa [upd_ne ps p' hji] at hnc'),
       hb, hown' p' fun _ ↦ hl, hpr', hh'⟩, .inl, fun j hj ↦ ⟨upd_ne ps p' hj, upd_ne ls l hj, rfl⟩, hshm⟩
+  -- the mover, at a phase, holds no guarded byte: a word not begun or complete keeps it free, a running one's winner
+  -- is at no phase
+  have hng : ∀ j < P.ns, ∀ x, (P.sh j).g x → ¬ Hb i x := fun j hj x hg hx ↦ by
+    by_cases hinc : (P.sh j).inc (wv R P S j)
+    · exact (hh.inc j hj hinc x hg).2.1 i hi hx
+    by_cases hd : (P.sh j).done (wv R P S j)
+    · exact (hh.done j hj hd x (hC.sh.gp j hj _ x hg)).1.2.1 i hi hx
+    obtain ⟨j', hj', tj, htj, hn, hgj⟩ := hh.run.rn j hj hinc hd
+    by_cases hji : j' = i
+    · subst hji; rw [ht] at htj; cases htj; rw [hts, hphi] at hn; cases hn
+    · exact hh.apart j' i hj' hi hji x (hgj x hg) hx
   rcases hbody with ⟨hpre, hz⟩ | hP
   · obtain ⟨p', hl, h | h⟩ := pre_move (Prog := Prog) (Post := Post) (Hb := Hb) (fl := fl) hL hok hcls hpre hi hphi hsd hmv
     · exact hfin p' jc hl (.inl ⟨h, hz⟩)
     · exact hfin p' _ hl (.inr h)
   · rcases pub_move hL hC hok hcls hP hi hphi (hph i hi).2 hsd hmv hlc hno hli hpv
-      ⟨htS, hti.trans htS, by rw [← htS]; exact hag⟩ hownH hshi with ⟨p', jc', hl, h⟩ | ⟨c, hpc, -, h⟩
+      ⟨htS, hti.trans htS, by rw [← htS]; exact hag⟩ hownH hshi hng with ⟨p', jc', hl, h⟩ | ⟨c, hpc, -, h⟩
     · exact hfin p' jc' hl (.inr h)
     · refine ⟨Hb, fl, ls, upd ms i l, upd ps i (.claim c), jc, ⟨hthr', hbT', fun j hj ↦ ?_, fun j hj hnc' ↦ ?_,
         .inr h, hown' _ (fun hf ↦ by cases hf), hpr', hh'⟩, .inl, fun j hj ↦ ⟨upd_ne ps _ hj, rfl, rfl⟩, hshm⟩

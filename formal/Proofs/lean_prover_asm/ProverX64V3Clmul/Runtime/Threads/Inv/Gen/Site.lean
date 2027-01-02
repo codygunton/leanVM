@@ -321,7 +321,8 @@ def CStep (c : Nat) (tb : BitVec 64) (s : L) (g : G) (es : List B) : Prop :=
 themselves; a complete word stays complete and a begun one begun (the protocol is monotone); a word's bytes and its
 guarded bytes are off the tracked bytes, every private byte and every byte a free worker may write, the guarded bytes
 off the read-only ones and the word's; another word's guarded bytes are off a word's and off what it publishes; a value
-one sleeps on is begun and not complete (`qr`), and a word guards some byte (`gne`: its winner holds it). -/
+one sleeps on is begun and not complete (`qr`), a word guards some byte (`gne`: its winner holds it), and a complete
+word publishes what it guards (`gp`). -/
 structure ShOk : Prop where
   vc : ∀ k < P.ns, ∀ m m' : M, (∀ x, (P.sh k).b x → R.byte m x = R.byte m' x) →
     (P.sh k).v (R.byte m) = (P.sh k).v (R.byte m')
@@ -335,6 +336,7 @@ structure ShOk : Prop where
   gg : ∀ k < P.ns, ∀ k' < P.ns, k ≠ k' → ∀ x, (P.sh k).g x → ¬ (P.sh k').g x
   pg : ∀ k < P.ns, ∀ k' < P.ns, k ≠ k' → ∀ f x, (P.sh k).pub f x → ¬ (P.sh k').g x
   qr : ∀ k < P.ns, ∀ a, (P.sh k).q a → ¬ (P.sh k).inc a ∧ ¬ (P.sh k).done a
+  gp : ∀ k < P.ns, ∀ f x, (P.sh k).g x → (P.sh k).pub f x
   gne : ∀ k < P.ns, ∃ x, (P.sh k).g x
 
 /-- **The shared words' rely** from `m` to `m'`: each word moved along its protocol, and the bytes a complete word
@@ -421,7 +423,7 @@ move from `got c` to no phase) from a view agreeing with `V`, whatever the flag;
 `drain` (`take`) each move is a claim's step (`CStep`), keeps `Lc`, goes to no phase or `take`, keeps `Prog` with the
 bytes the claimer holds after it when they were `HOk` before (`HStep`), the flag set if the move was refused
 (`Cls.nul`), and spawns nothing; back in `drain`, the claimer has the generation and kind of its call, and its view
-`Post c`, itself stable off the claim's bytes. A claim waits only on a word's futex address at a value one sleeps on, at
+`Post c`, itself stable off the claim's bytes. A claim starts holding no guarded byte. A claim waits only on a word's futex address at a value one sleeps on, at
 a draining step, holding no guarded byte and owing no wake (`wait`); the word at a futex address is the shared word's
 value (`word`); the move that changes a word from a value one sleeps on owes a wake on its address, and a wake owed is
 owed until a wake of at least `T` sleepers on it (`pw`); back in `drain` a claimer owes no wake and holds no guarded
@@ -434,7 +436,8 @@ structure Claims (V : M) (Prog : Nat → BitVec 64 → L → L → M → (BitVec
   postFrame : ∀ c m m', Post c m → Agree R (P.Xc c) m m' → Post c m'
   keep : ∀ tb g s m g' l es p, C.ph s = some p → Moves A tb g (s, m) g' (l, es) → Lc g → Lc g'
   start : ∀ c tb g s m g' l es H fl, P.Cl c → C.ph s = some (.got c) → Moves A tb g (s, m) g' (l, es) →
-    C.ph l = none → Agree R (P.Xc c) m V → Lc g → Prog c tb s l (A.view m es) H fl
+    C.ph l = none → Agree R (P.Xc c) m V → Lc g → (∀ j < P.ns, ∀ x, (P.sh j).g x → ¬ H x) →
+      Prog c tb s l (A.view m es) H fl
   step : ∀ c tb k g s m g' l es H fl, Prog c tb k s m H fl → C.ph s ≠ some .take → Moves A tb g (s, m) g' (l, es) →
     Lc g → CStep A R C P c tb s g' es ∧ Lc g' ∧ (C.ph l = none ∨ C.ph l = some .take) ∧
       (HOk C P Lo g H → ∃ H', Prog c tb k l (A.view m es) H' (fl ∨ C.nul s l) ∧ HStep A R C P Lo tb s m g g' es H H')

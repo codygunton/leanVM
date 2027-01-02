@@ -1,4 +1,4 @@
-import ProverX64V3Clmul.Runtime.Threads.Inv.Gen.LiveOut
+import ProverX64V3Clmul.Runtime.Threads.Inv.Gen.LiveSh
 
 /-!
 # The invariant's frame: what another thread's move leaves of a thread's view
@@ -173,7 +173,8 @@ theorem step_keep (hL : Laws A R) (hok : P.Ok) (hcls : Classified A R C P) (hC :
 
 /-- **A flush leaves every thread's view of its private bytes, and a claimer's of its claim's bytes**, at a state
 of the invariant with its witnesses. -/
-theorem flush_keep (hL : Laws A R) (hok : P.Ok) (hso : ShOk R C P) {S S' : Sys L M B G} {i j : Nat} {ls : Nat → L}
+theorem flush_keep (hL : Laws A R) (hok : P.Ok) (hso : ShOk R C P)
+    (hwd : ∀ k < P.ns, ∀ m, A.word m (P.sh k).fa = (P.sh k).v (R.byte m)) {S S' : Sys L M B G} {i j : Nat} {ls : Nat → L}
     {ps : Nat → Ph}
     {jc : Nat → Nat} (hbT : ∀ j, P.T ≤ j → S.buf j = [])
     (hbody : (Pre A R C P V S ps ls ∧ ∀ i, jc i = 0) ∨ Pub A R C P V Prog Post Hb fl S ps ls jc) (hpr : Priv R C P S)
@@ -187,7 +188,7 @@ theorem flush_keep (hL : Laws A R) (hok : P.Ok) (hso : ShOk R C P) {S S' : Sys L
     | head hne => exact hne hb
     | pass k _ hk => rw [hb] at hk; cases hk
   obtain ⟨-, hpv⟩ := priv_flush hL hpr hi hf
-  refine ⟨(hpv j hj).1, (hpv j hj).2, fun c hpj x hx ↦ ?_, (held_flush hh hL hso hi hf).2.1 j hj⟩
+  refine ⟨(hpv j hj).1, (hpv j hj).2, fun c hpj x hx ↦ ?_, (held_flush hh hL hso hwd hi hf).2.1 j hj⟩
   obtain ⟨hP, hc⟩ := inv_claim hbody hj hpj
   obtain ⟨N, hN, -, hv, -⟩ := flush_data hL hf (hP.td i hi)
   refine hv j x (Site.trk_xc hc hx) ?_
