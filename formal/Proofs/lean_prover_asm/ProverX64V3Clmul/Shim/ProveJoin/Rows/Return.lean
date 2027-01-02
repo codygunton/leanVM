@@ -46,7 +46,7 @@ private theorem callee_stacks (S0 : Nat) : busStack S0 ≤ S0 + 124480 ∧ kecca
   have h1 : ProverAsm.Contract.Whir.recFrame ≤ 8192 := by decide
   unfold pcsNeed openNeed ProverAsm.Contract.Whir.recStack
   generalize ProverAsm.Commit.X64.Keep.transformStack S0 = t at *
-  show ProverAsm.Contract.Whir.pcsOpenFrame + (48 + 4 * 4096 + 1624 + 8 + (ProverAsm.Contract.Whir.recFrame + 8 + t)) ≤ S0 + 124480
+  show ProverAsm.Contract.Whir.pcsOpenFrame + (48 + 4 * 4096 + 1624 + 8 + (ProverAsm.Contract.Whir.recFrame + 8 + max t (S0 + 51704))) ≤ S0 + 124480
   have h2 : ProverAsm.Contract.Whir.pcsOpenFrame ≤ 512 := by decide
   omega
 

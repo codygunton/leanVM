@@ -255,7 +255,7 @@ theorem open_post (hO : OpenPre rt S σ T pool wp cell sc a m) (hS : 288 ≤ S) 
     rw [shift_add]; exact us w40 hsl
 
 /-- **From the return of `rows` to the call's**, or a refused allocation. -/
-theorem open_rest (hp : Placed code k) {Sm Sk Sr kj : Nat} (hl : Lib rt (S - 288) Sm Sk) (hfree : FreeSpec rt Sr) (hmal : MallocSpec rt Sr) (hgr : GrowVecsSpec rt Sr) (hj : JoinSpec kj rt Sr)
+theorem open_rest (hp : Placed code k) {Sm Ss Sk Sr kj : Nat} (hl : Lib rt (S - 288) Sm Ss Sk) (hfree : FreeSpec rt Sr) (hmal : MallocSpec rt Sr) (hgr : GrowVecsSpec rt Sr) (hj : JoinSpec kj rt Sr)
     (hSr : Sr + 944 ≤ S) (hO : OpenPre rt S σ T pool wp cell sc a m) (h27 : At27 rt S σ T pool wp cell sc a m k σ2 lines2 m2 x v g st) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ OpenPost rt S σ T pool wp cell sc a m st'.data) ∨ Runtime.AllocAbort st') st := by
   obtain ⟨e1, -, e3, e4, -, -⟩ := fx_parts h27.eq

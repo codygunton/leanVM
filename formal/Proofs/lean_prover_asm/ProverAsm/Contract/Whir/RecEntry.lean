@@ -30,8 +30,10 @@ open ProverAsm.Model.Whir.Recursive (LevelState)
 /-- The bytes of the frame: six pushes and 7768 bytes. In the body RSP is this much below the entry's. -/
 abbrev recFrame : Nat := 7816
 
-/-- The stack that the recursive prover needs, `S0` for the library: its frame, a return address, and `transform`, the deepest of its callees and its pool jobs (`rec_jobs_fit`). -/
-def recStack (S0 : Nat) : Nat := recFrame + 8 + ProverAsm.Commit.X64.Keep.transformStack S0
+/-- The stack that the recursive prover needs, `S0` for the library: its frame, a return address, and the deeper of two paths: `transform`, which covers its pool jobs (`rec_jobs_fit`), and
+the sort of the queries' groups below `LigeroWitness::open`. The second is 8 bytes for the call's own slot, `open` (944 bytes), `CutTree::group_positions` and `CutTree::groups` (192), and
+`ipnsort<usize>` (50560 above the library's). -/
+def recStack (S0 : Nat) : Nat := recFrame + 8 + max (ProverAsm.Commit.X64.Keep.transformStack S0) (S0 + 51704)
 
 /-- What the jobs read and no code writes, besides the tables of `CalleesPre`: their jump tables, the `tls_index`es of `IN_TASK`, `SCRATCH` and `WORKER_ID`, the slot of the claim's `Once`
 vtable, the GOT slot of `__errno_location`, and the jobs' vtables. (`openRo` without what only the opening reads.) -/

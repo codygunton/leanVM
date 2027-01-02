@@ -30,19 +30,20 @@ public section
 local notation "Ev" => Eventually (step1 Host.exe)
 
 /-- **What the code calls after `rows`**, and the stack that each call needs. -/
-structure Lib [Host] (rt : Runtime) (S Sm Sk : Nat) : Prop where
+structure Lib [Host] (rt : Runtime) (S Sm Ss Sk : Nat) : Prop where
   malloc : MallocSpec rt Sm
   memcpy : MemcpySpec rt Sm
   realloc : RustReallocSpec rt Sm
   groups : ProverX64V3Clmul.Whir.Open.GroupsSpec rt Sm
-  sort : ProverX64V3Clmul.Whir.Sorts.UsizeSpec rt Sm
+  sort : ProverX64V3Clmul.Whir.Sorts.UsizeSpec rt Ss
   leaf : LeafHashSpec rt Sk
   many : HashManySpec rt Sk
   room : Sm + 656 ≤ S
+  roomS : Ss + 656 ≤ S
   roomK : leafHashStack Sk + 656 ≤ S
 
 /-- **From the rows to the rows' tokens**, the result's buffer aligned to 8 bytes, or a refused allocation. -/
-theorem walk_done [Host] {x : Fx} {v : Vw} {k Sm Sk : Nat} {g : Nat → BitVec 64} {st : MachineState} (hp : Placed code k) (hv : Ok' x v) (hT : Tr x v) (hTb : Tabs x) (hl : Lib x.rt x.S Sm Sk)
+theorem walk_done [Host] {x : Fx} {v : Vw} {k Sm Ss Sk : Nat} {g : Nat → BitVec 64} {st : MachineState} (hp : Placed code k) (hv : Ok' x v) (hT : Tr x v) (hTb : Tabs x) (hl : Lib x.rt x.S Sm Ss Sk)
     (h : HAt x k c27 (blks [v.pos, v.rows]) (F27 v) g st) :
     Ev (fun st' ↦ (∃ ob gp gc lp qb tp ts g', ob.toNat % 8 = 0 ∧ HAt x k c643 (blks (listO tp v.once.length ts :: (toksO ts ++ v.onceO qb :: (v.locs lp ++ osG v ob gp gc)))) (F643 v ob gp gc lp qb tp ts) g' st') ∨ Runtime.AllocAbort st') st := by
   refine (rows_done hp hv hl.malloc hl.room h).bind fun st1 h1 ↦ ?_
@@ -57,7 +58,7 @@ theorem walk_done [Host] {x : Fx} {v : Vw} {k Sm Sk : Nat} {g : Nat → BitVec 6
   rcases h3 with ⟨lp, g3, h3⟩ | h3
   swap
   · exact .done _ (.inr h3)
-  refine (once_done hv hp hT hl.malloc hl.memcpy hl.sort hl.room hl.room hl.room h3).bind fun st4 h4 ↦ ?_
+  refine (once_done hv hp hT hl.malloc hl.memcpy hl.sort hl.room hl.room hl.roomS h3).bind fun st4 h4 ↦ ?_
   rcases h4 with ⟨qb, g4, h4⟩ | h4
   swap
   · exact .done _ (.inr h4)

@@ -183,10 +183,10 @@ abbrev rspP : BitVec 64 := 0x1300008
 abbrev tbW : BitVec 64 := 0x6400
 abbrev tlsW : BitVec 64 := 0x6300
 /-- The opening's stack where the library needs none (`openNeed`). -/
-abbrev S0 : Nat := openStack 46040
+abbrev S0 : Nat := openStack 59528
 
-/-- The recursive prover's stack, which its jobs and `transform` need (`recStack`) where the library needs none. -/
-abbrev SR : Nat := 46040
+/-- The recursive prover's stack, which its callees and jobs need (`recStack`) where the library needs none. -/
+abbrev SR : Nat := 59528
 
 /-- `pcs::open`'s stack. -/
 abbrev Sp : Nat := pcsOpenStack S0
