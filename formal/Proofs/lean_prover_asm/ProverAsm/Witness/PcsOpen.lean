@@ -256,15 +256,15 @@ set_option maxHeartbeats 1000000 in
 theorem pcs_entry [H : Host] (hl : @instLabelsOfHost H = labelsW) : PcsEntry rt Sp σ0 1 0x4000 0x5000 tbW 0x6000 scW pa mP where
   pre := pcsOpen_pre hl
   ro := by
-    rw [show mP.dmem = dm from rfl, oodBlock_eq]
+    rw [hl, show mP.dmem = dm from rfl, oodBlock_eq]
     exact regionsRo_of mP Sp _ _ (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
-  counts := by unfold Apart; decide +kernel
+  counts := by rw [hl]; unfold Apart; decide +kernel
   consts := by rw [hl]; exact ⟨jobTablesAt mP rfl (by decide), jumpsW⟩
   tls := by rw [hl]; exact ⟨tlsIndexW _ (by decide), tlsIndexW _ (by decide)⟩
   safe := by rw [hl]; exact ⟨rodataSafe_of _ (by decide +kernel) openRo_mapped, scratchPre _ (by decide +kernel), by unfold OffStack NoWrap Apart; decide⟩
   once := by rw [hl]; exact ⟨claimOnceVtableAt_dm, ⟨(show gotAddr "__errno_location" = (0x6A40 : BitVec 64) by decide) ▸ mapped_of (hold 17 (by decide) 9 (by decide)) 8 (by decide), noWrap_of (by decide),
     by unfold scratchRet InRange; decide⟩⟩
-  links := ⟨by unfold ScratchDtpoff; decide, by unfold CxaThreadAtexitLinked; decide⟩
+  links := by rw [hl]; exact ⟨by unfold ScratchDtpoff; decide, by unfold CxaThreadAtexitLinked; decide⟩
   backing := dataBacking
 
 /-- The stacks of the three entries are enough for the rows that start there. -/
