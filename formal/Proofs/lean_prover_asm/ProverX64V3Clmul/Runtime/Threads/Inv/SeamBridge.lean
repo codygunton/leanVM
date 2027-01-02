@@ -8,16 +8,18 @@ The plan owner's ruling S3: before any file moves for the seam, the theorem that
 window. This file states it:
 
 - the seam's DRAFT text (SEAM-TRUSTED §1–2 as re-based on main's `DrainStop`, `short` and `Host.because`; nothing here
-  is trusted yet): the opening store (`openingBase`, `AtOpening`), and the primed contract `DrainSpecMachine'`
-  (thread 0's premises at `o`, the idle facts given to the claims, §2d's ANSWER form: every answer `t` of the seam's
-  library at `o` is a stop or at `out` with `I` and `Post`; `Ans` is the seam host's `Host.library.ans`);
-- the seam's answers read off the thread model (`WinAns`): in a run of the real host from a real site's `S0` that
-  passes thread 0 at `o`, thread 0's state at its FIRST arrival at `out` (no arrival before, as `WinConcl.atOut`) or
-  a thread's state at the first stop, never a later state;
+  is trusted yet): the opening store (`openingBase`, `AtOpening`), and the primed contract `DrainSpecMachine'`: its
+  premises at the REAL opening `oᵣ` (thread 0's facts, the site's code `QuietOpen'`/`QuietWait'`, the idle facts given
+  to the claims), its end in §2d's ANSWER form at the PLACEMENT `strip oᵣ` (`relocSt fd`);
+- the seam's answers DEFINED from the thread model (`SeamAns`, S3-BREAK B1/B3): at a placement, the relocated window
+  answers (`WinAns`) of the real openings with that strip: thread 0's state at its FIRST arrival at `out` (as
+  `WinConcl.atOut`) or a thread's state at the first stop, never a later state;
+- `seamAns_nonempty` (proved, the acceptance): at a real opening that a run reaches, with a fair run through that
+  prefix (`FairRunFrom`, B4), there is an answer;
 - `Owed`: what the window does not give, one field per gap;
-- `bridge`: `WinAt` (every run from a real site meets `WinConcl`) → `RealSeam` (the seam's answers are the window's)
-  → `Owed` → `DrainSpecMachine'`; `bridge_exit`: the same at P.08's masked host `exitHost A` for every stack of
-  `ThreadsPassNoExit.drain`'s range, through `RunMask` (a masked run is a run of the host, by `passNoExit`).
+- `bridge`: `WinAt` (every run from a real site meets `WinConcl`) → `Owed` → `DrainSpecMachine'` at `SeamAns`;
+  `bridge_exit`: the same at P.08's masked host `exitHost A` for every stack of `ThreadsPassNoExit.drain`'s range,
+  through `RunMask` (a masked run is a run of the host, by `passNoExit`).
 -/
 
 namespace ProverAsm.Threads.Inv.Seam
@@ -139,29 +141,38 @@ structure QuietWait' [Kraken.Labels] (exe : Executable) (p : BitVec 64) (slot : 
         WordAt st'.data.dmem (p + BitVec.ofNat 64 poolEntry) 8 v ∨
           v < entryClosed ∧ WordAt st'.data.dmem (p + BitVec.ofNat 64 poolEntry) 8 (entryClosed + v)
 
-/-- The contract's data, as one predicate's arguments: `T job c σ tbs lines Post slot out priv I stop wp o m J μ`. -/
+/-! ## Two states: the real opening `oᵣ` and its placement `strip oᵣ` -/
+
+/-- **A state with its memory relocated by `fd`** (the seam's strip: the placement keeps thread 0's bytes and the
+fake bytes, a-altlib's `stripOf`, and unmaps the rest; round 9's `relocSt`). -/
+abbrev relocSt (fd : DataMem → DataMem) (st : MachineState) : MachineState :=
+  ⟨{ st.data with dmem := fd st.data.dmem }, st.pc⟩
+
+/-- The contract's data, as one predicate's arguments: `T job c σ tbs lines Post slot out priv I stop wp o m J μ`,
+`o` the REAL opening. -/
 abbrev CtxT : Type :=
   Nat → Job → Nat → RtState → (Nat → BitVec 64) → (Nat → BitVec 64 × Nat) → (Ghost → DataMem → Prop) →
     (BitVec 64 → Prop) → Int64 → (BitVec 64 → Prop) → (MachineState → Prop) → (Prop → MachineState → Prop) →
     BitVec 64 → MachineState → MachineData → (MachineState → Prop) → (MachineState → Nat) → Prop
 
-/-- **The primed contract's premises at `o`**: §2a, the site's code (`QuietOpen'`, `QuietWait'`), §2b. -/
+/-- **The primed contract's premises at the real opening `oᵣ`**: §2a, the site's code (`QuietOpen'`,
+`QuietWait'`, of `oᵣ`, where the pool's words are mapped), §2b. -/
 def ContractAt [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : CtxT :=
-  fun T job c σ tbs lines Post slot out priv I stop wp o m J μ ↦
-    DrainPre' rt S cell off T job c σ tbs lines wp o m stop ∧ QuietOpen' Host.exe rt S T wp σ slot priv o m J μ ∧
+  fun T job c σ tbs lines Post slot out priv I stop wp oᵣ m J μ ↦
+    DrainPre' rt S cell off T job c σ tbs lines wp oᵣ m stop ∧ QuietOpen' Host.exe rt S T wp σ slot priv oᵣ m J μ ∧
       QuietWait' Host.exe (reg m .rdi) slot m J out I ∧ JobSafe' rt S T job cell c σ tbs off lines wp m slot priv stop Post
 
-/-- **The primed contract** (§2d, the ANSWER form): each answer `t` of the seam's library at the opening `o` (`Ans`,
-the seam host's `Host.library.ans`) is a stop the claims may reach, or at `out` in a state of `I` with `Post` of its
-memory. No `Eventually`: the run goes on from `t` alone, so `t` is the first arrival at `out`. `Waited` leaves the
-end. -/
-def DrainSpecMachine' [Host] (Ans : MachineState → MachineState → Prop) (rt : Runtime) (S : Nat) (cell : BitVec 64)
-    (off : Nat) : Prop :=
-  ∀ T job c σ tbs lines Post slot out priv I stop wp o m J μ,
-    ContractAt rt S cell off T job c σ tbs lines Post slot out priv I stop wp o m J μ →
-    ∀ t, Ans o t → DrainStop stop t ∨ t.pc = out ∧ I t ∧ ∃ γ, Post γ t.data.dmem
+/-- **The primed contract** (§2d, the ANSWER form, at the placement): for a real opening `oᵣ` meeting the premises,
+each answer `t` of the seam's library at the placement `strip oᵣ` is a stop the claims may reach, or at `out`, the
+strip of a real state in `I`, with `Post` of its memory. `Waited` leaves the end. -/
+def DrainSpecMachine' [Host] (fd : DataMem → DataMem) (Ans : MachineState → MachineState → Prop) (rt : Runtime)
+    (S : Nat) (cell : BitVec 64) (off : Nat) : Prop :=
+  ∀ T job c σ tbs lines Post slot out priv I stop wp oᵣ m J μ,
+    ContractAt rt S cell off T job c σ tbs lines Post slot out priv I stop wp oᵣ m J μ →
+    ∀ t, Ans (relocSt fd oᵣ) t →
+      DrainStop stop t ∨ t.pc = out ∧ (∃ tᵣ, t = relocSt fd tᵣ ∧ I tᵣ) ∧ ∃ γ, Post γ t.data.dmem
 
-/-! ## The seam's answers, read off the thread model -/
+/-! ## The seam's answers, DEFINED from the thread model -/
 
 section
 variable [Host] (lib : Int64 → Prop) {G : Type} (Call : LibCalls G)
@@ -185,55 +196,65 @@ def WinAt (rt : Runtime) (Real : SeamSite (G := G) → Prop) : Prop :=
   ∀ w, Real w → ∀ r : Run (arch lib Call Spawn), r.s 0 = w.S0 →
     WinConcl lib Call Spawn rt w.L w.S0 w.out w.I w.Post w.H w.A w.d w.B r
 
-/-- **A run of the real host passes `o` and the window has not ended by `n`**: `r` runs from the real site `w`'s `S0`;
-thread 0 stands at `o` (with its view as memory) at `k ≤ n`; thread 0 is at `out` at no moment before `n`, and no
-thread at a stop. -/
+/-- **A run of the real host passes the real opening `oᵣ` and the window has not ended by `n`**: `r` runs from the
+real site `w`'s `S0`; thread 0 stands at `oᵣ` (with its view as memory) at `k ≤ n`; thread 0 is at `out` at no
+moment before `n`, and no thread at a stop. -/
 def PassesAt (Real : SeamSite (G := G) → Prop) (w : SeamSite (G := G)) (r : Run (arch lib Call Spawn))
-    (o : MachineState) (k n : Nat) : Prop :=
+    (oᵣ : MachineState) (k n : Nat) : Prop :=
   Real w ∧ r.s 0 = w.S0 ∧ k ≤ n ∧
-    (∃ t₀, (r.s k).thr 0 = some t₀ ∧ view t₀.st ((r.s k).view (arch lib Call Spawn) 0) = o) ∧
+    (∃ t₀, (r.s k).thr 0 = some t₀ ∧ view t₀.st ((r.s k).view (arch lib Call Spawn) 0) = oᵣ) ∧
     NotOut lib Call Spawn r w.out 0 n ∧ NoStopTo lib Call Spawn r n
 
-/-- **The window's answers at `o`**, `A(o)`: at the moment `n` that ends the window after thread 0 passed `o`, thread
-0's state at its FIRST arrival at `out` with its view, or a thread's state at the first stop with its view and `o`'s
-FS base (`HostLib.fs`). Never a later state: `PassesAt` has no arrival and no stop before `n`. -/
-def WinAns (Real : SeamSite (G := G) → Prop) (o t : MachineState) : Prop :=
-  ∃ w r k n, PassesAt lib Call Spawn Real w r o k n ∧
-    ((∃ t', (r.s n).thr 0 = some t' ∧ t'.st.pc = w.out ∧ t = view t'.st ((r.s n).view (arch lib Call Spawn) 0)) ∨
-      ∃ i t', (r.s n).thr i = some t' ∧ (EndStop lib t'.st ∨ PanicStop lib t'.st) ∧
-        t = ⟨{ t'.st.data with dmem := (r.s n).view (arch lib Call Spawn) i, fsBase := o.data.fsBase }, t'.st.pc⟩)
+/-- **The window's end at `n`**: thread 0's state at `out` with its view, or a thread's state at a stop with its view
+and `oᵣ`'s FS base (`HostLib.fs`). -/
+def EndAt (w : SeamSite (G := G)) (r : Run (arch lib Call Spawn)) (oᵣ : MachineState) (n : Nat)
+    (tᵣ : MachineState) : Prop :=
+  (∃ t', (r.s n).thr 0 = some t' ∧ t'.st.pc = w.out ∧ tᵣ = view t'.st ((r.s n).view (arch lib Call Spawn) 0)) ∨
+    ∃ i t', (r.s n).thr i = some t' ∧ (EndStop lib t'.st ∨ PanicStop lib t'.st) ∧
+      tᵣ = ⟨{ t'.st.data with dmem := (r.s n).view (arch lib Call Spawn) i, fsBase := oᵣ.data.fsBase }, t'.st.pc⟩
 
-/-- **RealSeam** (the seam's named premise on the real process, ruling S3): each answer of the seam's library at an
-opening is one of the window's answers from a real site. -/
-def RealSeam (Real : SeamSite (G := G) → Prop) (Ans : MachineState → MachineState → Prop) : Prop :=
-  ∀ o t, Ans o t → WinAns lib Call Spawn Real o t
+/-- **The window's answers at the real opening `oᵣ`**: at the moment `n` that ends the window after thread 0
+passed `oᵣ`, thread 0's state at its FIRST arrival at `out`, or a thread's at the first stop. Never a later state:
+`PassesAt` has no arrival and no stop before `n`. -/
+def WinAns (Real : SeamSite (G := G) → Prop) (oᵣ tᵣ : MachineState) : Prop :=
+  ∃ w r k n, PassesAt lib Call Spawn Real w r oᵣ k n ∧ EndAt lib Call Spawn w r oᵣ n tᵣ
+
+/-- **The seam library's answers, DEFINED** (ruling after S3-BREAK): at a placement `o`, the relocated window answers
+of every real opening `oᵣ` whose strip is `o`. No premise relates them: the seam host's `ans` is this. -/
+def SeamAns (fd : DataMem → DataMem) (Real : SeamSite (G := G) → Prop) (o t : MachineState) : Prop :=
+  ∃ oᵣ tᵣ, relocSt fd oᵣ = o ∧ WinAns lib Call Spawn Real oᵣ tᵣ ∧ t = relocSt fd tᵣ
 
 /-- **The gaps**: what the window's conclusion does not give the primed contract. `CA` is the contract's premises at
-its host (`ContractAt`), `DS` its `DrainStop`; each field is asked where they hold at `o` and a real run passes `o`. -/
-structure Owed (CA : CtxT) (DS : (Prop → MachineState → Prop) → MachineState → Prop)
+its host at the real opening `oᵣ`; the window's run passes another real opening `oᵣ'` with the same strip
+(G-strip: the contract was met at `oᵣ`, the run is from `oᵣ'`; they agree on thread 0's bytes and the fake bytes
+only). Each field is asked at the window's end `n` of that run. -/
+structure Owed (fd : DataMem → DataMem) (CA : CtxT) (DS : (Prop → MachineState → Prop) → MachineState → Prop)
     (Real : SeamSite (G := G) → Prop) : Prop where
-  /-- G1 (the site from `QuietOpen'`/`QuietWait'`): the contract's `out` is the window's (`SitePrem.outEq`). -/
-  out : ∀ T job c σ tbs lines Post slot out priv I stop wp o m J μ w r k n,
-    CA T job c σ tbs lines Post slot out priv I stop wp o m J μ → PassesAt lib Call Spawn Real w r o k n → w.out = out
-  /-- G1: at thread 0's first arrival at `out` (at `n`), its state is in the contract's `I`: thread 0 ran
-  `QuietOpen'`'s `J` from `o` and `QuietWait'`'s `I` from `drain`'s return, the others' writes being `OthersOpen`,
-  then `OthersWait`. -/
-  inv : ∀ T job c σ tbs lines Post slot out priv I stop wp o m J μ w r k n,
-    CA T job c σ tbs lines Post slot out priv I stop wp o m J μ → PassesAt lib Call Spawn Real w r o k n →
+  /-- G1: the contract's `out` is the window's (the exit table, ruling (a1), against `SitePrem.outEq`). -/
+  out : ∀ T job c σ tbs lines Post slot out priv I stop wp oᵣ m J μ oᵣ' w r k n,
+    CA T job c σ tbs lines Post slot out priv I stop wp oᵣ m J μ → relocSt fd oᵣ' = relocSt fd oᵣ →
+    PassesAt lib Call Spawn Real w r oᵣ' k n → w.out = out
+  /-- G1 with G-strip: at thread 0's first arrival at `out`, its state is in the contract's `I`: thread 0 ran
+  `QuietOpen'`'s `J` and `QuietWait'`'s `I` from `oᵣ'`, the others' writes being `OthersOpen`, then `OthersWait`. -/
+  inv : ∀ T job c σ tbs lines Post slot out priv I stop wp oᵣ m J μ oᵣ' w r k n,
+    CA T job c σ tbs lines Post slot out priv I stop wp oᵣ m J μ → relocSt fd oᵣ' = relocSt fd oᵣ →
+    PassesAt lib Call Spawn Real w r oᵣ' k n →
     ∀ t, (r.s n).thr 0 = some t → t.st.pc = w.out → I (view t.st ((r.s n).view (arch lib Call Spawn) 0))
-  /-- G2: there, the window's `Post` (`ClaimsPost` of the site's job at `d.vw d.σ d.o`, `SitePrem.PostEq`) gives the
-  job's `Post` for some ghost: `m` is the sequential view at `o` (`QuietOpen'.same`/`mapped`/`woken`), and the
-  job's `Safe` (`JobSafe'`) must give its claims' `ClaimsGo` form (`SitePrem.claimsRun`), or the two one `Post`. -/
-  post : ∀ T job c σ tbs lines Post slot out priv I stop wp o m J μ w r k n,
-    CA T job c σ tbs lines Post slot out priv I stop wp o m J μ → PassesAt lib Call Spawn Real w r o k n →
+  /-- G2 with G-strip: there, the window's `Post` (`ClaimsPost`, `SitePrem.PostEq`) gives the job's `Post` of the
+  stripped memory for some ghost; the job's `Safe` (`JobSafe'`) must give its claims' `ClaimsGo` form. -/
+  post : ∀ T job c σ tbs lines Post slot out priv I stop wp oᵣ m J μ oᵣ' w r k n,
+    CA T job c σ tbs lines Post slot out priv I stop wp oᵣ m J μ → relocSt fd oᵣ' = relocSt fd oᵣ →
+    PassesAt lib Call Spawn Real w r oᵣ' k n →
     ∀ t, (r.s n).thr 0 = some t → t.st.pc = w.out → w.Post ((r.s n).view (arch lib Call Spawn) 0) →
-      ∃ γ, Post γ ((r.s n).view (arch lib Call Spawn) 0)
-  /-- G3 (stop sets): a thread at the window's first stop (`EndStop` or `PanicStop`, of any thread) is at a stop
-  the claims may reach (`stop short`, the job's), with `short → Host.refuses`. -/
-  stop : ∀ T job c σ tbs lines Post slot out priv I stop wp o m J μ w r k n,
-    CA T job c σ tbs lines Post slot out priv I stop wp o m J μ → PassesAt lib Call Spawn Real w r o k n →
+      ∃ γ, Post γ (fd ((r.s n).view (arch lib Call Spawn) 0))
+  /-- G3 (stop sets): a thread at the window's first stop is, stripped, at a stop the claims may reach, with
+  `short → Host.refuses` (`RealB2` rules out the start's and the keys' stops). -/
+  stop : ∀ T job c σ tbs lines Post slot out priv I stop wp oᵣ m J μ oᵣ' w r k n,
+    CA T job c σ tbs lines Post slot out priv I stop wp oᵣ m J μ → relocSt fd oᵣ' = relocSt fd oᵣ →
+    PassesAt lib Call Spawn Real w r oᵣ' k n →
     ∀ i t, (r.s n).thr i = some t → EndStop lib t.st ∨ PanicStop lib t.st →
-      DS stop ⟨{ t.st.data with dmem := (r.s n).view (arch lib Call Spawn) i, fsBase := o.data.fsBase }, t.st.pc⟩
+      let d := (r.s n).view (arch lib Call Spawn) i
+      DS stop (relocSt fd ⟨{ t.st.data with dmem := d, fsBase := oᵣ'.data.fsBase }, t.st.pc⟩)
 
 /-! ### The stops (G3): LateStartFails stays (the plan owner's ruling (b2)) -/
 
@@ -263,29 +284,69 @@ answer carried by the thread model's state, under the end theorems' `Host.refuse
 def StartRequestsAnswered (w : SeamSite (G := G)) (r : Run (arch lib Call Spawn)) (n : Nat) : Prop :=
   ∀ j ≤ n, ∀ i t, (r.s j).thr i = some t → EndStop lib t.st ∨ PanicStop lib t.st → w.d.stop t.st ∨ KeyRefused t.st
 
-/-- **`RealSeam` under LateStartFails and the start's answered requests**: each answer is one of the window's,
-from a run meeting `NoLateFail` and `StartRequestsAnswered` up to the answer's moment. `Owed.stop` is then asked
-only at the claims' stops. -/
-def RealSeamB2 (Words : Nat → Sys MachineState DataMem Ent G → Prop) (Real : SeamSite (G := G) → Prop)
-    (Ans : MachineState → MachineState → Prop) : Prop :=
-  ∀ o t, Ans o t → WinAns lib Call Spawn Real o t ∧
-    ∀ w r k n, PassesAt lib Call Spawn Real w r o k n →
-      NoLateFail lib Call Spawn Words r n ∧ StartRequestsAnswered lib Call Spawn w r n
+/-- **The real sites, under LateStartFails and the start's answered requests** (`RealSeamB2`, now a restriction of
+`Real`, not a relation to `Ans`): every run from the site meets `NoLateFail` and `StartRequestsAnswered` up to
+every moment before the window's end. `Owed.stop` is then asked only at the claims' stops. -/
+def RealB2 (Words : Nat → Sys MachineState DataMem Ent G → Prop) (Real : SeamSite (G := G) → Prop) : Prop :=
+  ∀ w r oᵣ k n, PassesAt lib Call Spawn Real w r oᵣ k n →
+    NoLateFail lib Call Spawn Words r n ∧ StartRequestsAnswered lib Call Spawn w r n
+
+/-! ### Acceptance: at a reached real opening there IS an answer -/
+
+/-- **A fair run extends the reached prefix** (FairWorkers' missing part, the plan owner's B4): from the site's start
+through the moment `k`, some run of the real host is fair (a round-robin schedule whose steps are never stuck). -/
+def FairRunFrom (w : SeamSite (G := G)) (r : Run (arch lib Call Spawn)) (k : Nat) : Prop :=
+  ∃ r' : Run (arch lib Call Spawn), r'.s 0 = w.S0 ∧ r'.Fair ∧ ∀ j ≤ k, r'.s j = r.s j
 
 variable {lib Call Spawn}
 
-/-- **An answer of the window meets the primed contract's end**, given the gaps. -/
-theorem winAns_end {rt : Runtime} {Real : SeamSite (G := G) → Prop} {CA : CtxT}
+open Classical in
+/-- **S3's acceptance (proved)**: at each real opening `oᵣ` that a run from a real site reaches before the window's
+end, given a fair run through that prefix, the seam library has an answer at the placement `strip oᵣ`. So the seam
+step at a reached opening does not hold for every `Q`. -/
+theorem seamAns_nonempty {rt : Runtime} {Real : SeamSite (G := G) → Prop} (fd : DataMem → DataMem)
+    (hW : WinAt lib Call Spawn rt Real) {w : SeamSite (G := G)} {r : Run (arch lib Call Spawn)} {k : Nat}
+    {oᵣ : MachineState} (hw : Real w) (hat : ∃ t₀, (r.s k).thr 0 = some t₀ ∧
+      view t₀.st ((r.s k).view (arch lib Call Spawn) 0) = oᵣ)
+    (hno : NotOut lib Call Spawn r w.out 0 k) (hns : NoStopTo lib Call Spawn r k)
+    (hf : FairRunFrom lib Call Spawn w r k) : ∃ t, SeamAns lib Call Spawn fd Real (relocSt fd oᵣ) t := by
+  obtain ⟨r', h0', hfr, hsame⟩ := hf
+  let E : Nat → Prop := fun n ↦ (∃ t, (r'.s n).thr 0 = some t ∧ t.st.pc = w.out) ∨
+    ∃ i t, (r'.s n).thr i = some t ∧ (EndStop lib t.st ∨ PanicStop lib t.st)
+  have hex : ∃ n, E n := by
+    obtain ⟨n, h | ⟨i, t, ht, he⟩⟩ := (hW w hw r' h0').live hfr
+    · exact ⟨n, .inl h⟩
+    · exact ⟨n, .inr ⟨i, t, ht, .inl he⟩⟩
+  let n := Nat.find hex
+  have hn : E n := Nat.find_spec hex
+  have hmin : ∀ j < n, ¬ E j := fun j hj ↦ Nat.find_min hex hj
+  have hkn : k ≤ n := Nat.le_of_not_lt fun hlt ↦ by
+    rcases hn with ⟨t, ht, hpc⟩ | ⟨i, t, ht, hs⟩
+    · rw [hsame n (Nat.le_of_lt hlt)] at ht; exact hno n (Nat.zero_le _) hlt t ht hpc
+    · rw [hsame n (Nat.le_of_lt hlt)] at ht; exact hns n hlt i t ht hs
+  have hat' : ∃ t₀, (r'.s k).thr 0 = some t₀ ∧ view t₀.st ((r'.s k).view (arch lib Call Spawn) 0) = oᵣ := by
+    rw [hsame k (Nat.le_refl _)]; exact hat
+  have hp : PassesAt lib Call Spawn Real w r' oᵣ k n :=
+    ⟨hw, h0', hkn, hat', fun j _ hj t ht hpc ↦ hmin j hj (.inl ⟨t, ht, hpc⟩),
+      fun j hj i t ht hs ↦ hmin j hj (.inr ⟨i, t, ht, hs⟩)⟩
+  rcases hn with ⟨t, ht, hpc⟩ | ⟨i, t, ht, hs⟩
+  · exact ⟨_, oᵣ, _, rfl, ⟨w, r', k, n, hp, .inl ⟨t, ht, hpc, rfl⟩⟩, rfl⟩
+  · exact ⟨_, oᵣ, _, rfl, ⟨w, r', k, n, hp, .inr ⟨i, t, ht, hs, rfl⟩⟩, rfl⟩
+
+/-- **An answer of the seam meets the primed contract's end**, given the gaps. -/
+theorem seamAns_end {rt : Runtime} {Real : SeamSite (G := G) → Prop} {fd : DataMem → DataMem} {CA : CtxT}
     {DS : (Prop → MachineState → Prop) → MachineState → Prop} (hW : WinAt lib Call Spawn rt Real)
-    (hO : Owed lib Call Spawn CA DS Real) {T job c σ tbs lines Post slot out priv I stop wp o m J μ}
-    (hC : CA T job c σ tbs lines Post slot out priv I stop wp o m J μ) {t : MachineState}
-    (ht : WinAns lib Call Spawn Real o t) : DS stop t ∨ t.pc = out ∧ I t ∧ ∃ γ, Post γ t.data.dmem := by
-  obtain ⟨w, r, k, n, hp, ⟨t', ht', hpc, rfl⟩ | ⟨i, t', ht', hs, rfl⟩⟩ := ht
+    (hO : Owed lib Call Spawn fd CA DS Real) {T job c σ tbs lines Post slot out priv I stop wp oᵣ m J μ}
+    (hC : CA T job c σ tbs lines Post slot out priv I stop wp oᵣ m J μ) {t : MachineState}
+    (ht : SeamAns lib Call Spawn fd Real (relocSt fd oᵣ) t) :
+    DS stop t ∨ t.pc = out ∧ (∃ tᵣ, t = relocSt fd tᵣ ∧ I tᵣ) ∧ ∃ γ, Post γ t.data.dmem := by
+  obtain ⟨oᵣ', tᵣ, hrel, ⟨w, r, k, n, hp, hend⟩, rfl⟩ := ht
+  rcases hend with ⟨t', ht', hpc, rfl⟩ | ⟨i, t', ht', hs, rfl⟩
   · obtain ⟨-, -, hPost⟩ := (hW w hp.1 r hp.2.1).atOut n t' hp.2.2.2.2.1 hp.2.2.2.2.2 ht' hpc
-    exact .inr ⟨(hO.out _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hC hp) ▸ hpc,
-      hO.inv _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hC hp t' ht' hpc,
-      hO.post _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hC hp t' ht' hpc hPost⟩
-  · exact .inl (hO.stop _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hC hp i t' ht' hs)
+    exact .inr ⟨(hO.out _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hC hrel hp) ▸ hpc,
+      ⟨_, rfl, hO.inv _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hC hrel hp t' ht' hpc⟩,
+      hO.post _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hC hrel hp t' ht' hpc hPost⟩
+  · exact .inl (hO.stop _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hC hrel hp i t' ht' hs)
 
 end
 
@@ -294,13 +355,13 @@ end
 variable {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
 
-/-- **S3's bridge**: the window at the real sites, the seam's answers the window's, and the gaps give the primed
-contract at the host. -/
-theorem bridge [Host] {rt : Runtime} {S : Nat} {cell : BitVec 64} {off : Nat}
-    {Real : SeamSite (G := G) → Prop} {Ans : MachineState → MachineState → Prop}
-    (hW : WinAt lib Call Spawn rt Real) (hA : RealSeam lib Call Spawn Real Ans)
-    (hO : Owed lib Call Spawn (ContractAt rt S cell off) DrainStop Real) : DrainSpecMachine' Ans rt S cell off :=
-  fun _ _ _ _ _ _ _ _ _ _ _ _ _ o _ _ _ hC t ht ↦ winAns_end hW hO hC (hA o t ht)
+/-- **S3's bridge**: with the seam's answers DEFINED as the window's (`SeamAns`), the window at the real sites and
+the gaps give the primed contract at the host. -/
+theorem bridge [Host] {rt : Runtime} {S : Nat} {cell : BitVec 64} {off : Nat} {fd : DataMem → DataMem}
+    {Real : SeamSite (G := G) → Prop} (hW : WinAt lib Call Spawn rt Real)
+    (hO : Owed lib Call Spawn fd (ContractAt rt S cell off) DrainStop Real) :
+    DrainSpecMachine' fd (SeamAns lib Call Spawn fd Real) rt S cell off :=
+  fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hC _ ht ↦ seamAns_end hW hO hC ht
 
 /-- **A window answer of the masked host is one of the host**: a run of `exitHost A` up to the window's end is a run
 of the host, as the host's window runs stand at no address of `A` (`WinConcl.passNoExit` at `B ⊇ A`). Provable
@@ -309,16 +370,16 @@ def RunMask (H : Host) (A : List Int64) (Real : SeamSite (G := G) → Prop) : Pr
   ∀ o t, @WinAns (H.mask (AtBad (· ∈ A))) lib G Call Spawn Real o t → @WinAns H lib G Call Spawn Real o t
 
 /-- **S3's bridge at P.08's masked host**: `ThreadsPassNoExit.drain`'s content, primed, at `exitHost A` for every
-stack of its range: from the window at the host, the seam's answers at the masked host the masked window's
-(`RealSeam` there), the transfer (`RunMask`) and the gaps at the masked host's contract. -/
-theorem bridge_exit (H : Host) {rt : Runtime} {Sw : Nat} {cell : BitVec 64} {off : Nat}
-    {A : List Int64} {Real : SeamSite (G := G) → Prop} {Ans : MachineState → MachineState → Prop}
-    (hW : WinAt lib Call Spawn rt Real) (hA : @RealSeam (H.mask (AtBad (· ∈ A))) lib G Call Spawn Real Ans)
+stack of its range, the masked seam's answers the masked window's, through the transfer (`RunMask`). -/
+theorem bridge_exit (H : Host) {rt : Runtime} {Sw : Nat} {cell : BitVec 64} {off : Nat} {fd : DataMem → DataMem}
+    {A : List Int64} {Real : SeamSite (G := G) → Prop} (hW : WinAt lib Call Spawn rt Real)
     (hM : RunMask (lib := lib) (Call := Call) (Spawn := Spawn) H A Real)
-    (hO : ∀ S', rt.budget ≤ S' → S' ≤ Sw → Owed lib Call Spawn
+    (hO : ∀ S', rt.budget ≤ S' → S' ≤ Sw → Owed lib Call Spawn fd
       (@ContractAt (H.mask (AtBad (· ∈ A))) rt S' cell off) (@DrainStop (H.mask (AtBad (· ∈ A)))) Real) :
-    ∀ S', rt.budget ≤ S' → S' ≤ Sw → @DrainSpecMachine' (H.mask (AtBad (· ∈ A))) Ans rt S' cell off :=
-  fun _ h1 h2 _ _ _ _ _ _ _ _ _ _ _ _ _ o _ _ _ hC t ht ↦ winAns_end hW (hO _ h1 h2) hC (hM o t (hA o t ht))
+    ∀ S', rt.budget ≤ S' → S' ≤ Sw → @DrainSpecMachine' (H.mask (AtBad (· ∈ A))) fd
+      (@SeamAns (H.mask (AtBad (· ∈ A))) lib G Call Spawn fd Real) rt S' cell off :=
+  fun _ h1 h2 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hC _ ⟨oᵣ', tᵣ, hrel, hwa, he⟩ ↦
+    seamAns_end hW (hO _ h1 h2) hC ⟨oᵣ', tᵣ, hrel, hM _ _ hwa, he⟩
 
 end ProverAsm.Threads.Inv.Seam
 

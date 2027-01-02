@@ -581,11 +581,27 @@ the frame over `Xc c ∪ pv tb`, and fix what the concrete `Gen.Cls` must record
 | `claimsB_of`'s `Ow` facts (hOwW, hOwT, hOwSeg, hcallH) | owed by: the concrete Cls of a claim running a word |
 | `Call.ok` at S0 | owed by: the library's state at the site's S0 |
 
-## S3's seam bridge (`Inv/SeamBridge.lean`): the stops' ledger
+## S3's seam bridge (`Inv/SeamBridge.lean`): the ledger
+
+- **Shape (after S3-BREAK):** the premises speak of the real opening `oᵣ`, the end of the placement `relocSt fd oᵣ`.
+  The answers are DEFINED (`SeamAns`: the relocated `WinAns` of the real openings with that strip), so no
+  `RealSeam` premise remains. The acceptance `seamAns_nonempty` is proved from `WinAt` and `FairRunFrom` (B4:
+  FairWorkers, with a fair run existing from the site's start, round robin, never stuck, as its named hypothesis).
+  Its example (one recorded site, T = 2) is OWED: it needs `WinAt` at that site.
+- **`Owed`'s fields and their givers:**
+  - `out`: the exit table (ruling (a1), `Pool/Exits.lean`, in progress) against `SitePrem.outEq`. Nobody yet.
+  - `inv`: nobody yet. It needs a thread-model lemma that thread 0 follows `QuietOpen'`'s `J`, then `QuietWait'`'s `I`,
+    from `oᵣ'` (with the others' writes OthersOpen/OthersWait), and G-strip: the contract was met at `oᵣ`, the run
+    passes `oᵣ'` with the same strip.
+  - `post`: nobody yet. G2 (`SitePrem.PostEq`/`claimsRun` to `JobSafe'`), G-strip, and `Post` of the stripped
+    memory (fake bytes: S3-BREAK 5).
+  - `stop`: the claims' stops under `RealB2` (`NoLateFail`, `StartRequestsAnswered`). Nobody yet.
+  - Beside `Owed`: `RunMask` (provable from `passNoExit`, open), and `WinAt` (= `Window`, stated, not proved).
+- B5 (jobs whose claims unwind versus `SitePrem.noPanic`): waits on the plan owner's ruling; `noPanic` stays.
 
 - **LateStartFails stays** (the plan owner's ruling (b2)). `NoLateFail` says what `TCB-runtime.md`:101 says today:
-  the key calls' errors (`KeyRefused`) and the worker's own words (`Words`, named by the caller). `RealSeamB2` asks it.
-- **`StartRequestsAnswered`, an OPEN named premise** beside it in `RealSeamB2`. Every stop up to the answer is a claim's
+  the key calls' errors (`KeyRefused`) and the worker's own words (`Words`, named by the caller). `RealB2` asks it.
+- **`StartRequestsAnswered`, an OPEN named premise** beside it in `RealB2`. Every stop up to the answer is a claim's
   stop (`d.stop`) or a key refusal. It rules out the start's refused requests: `DtorNoMemory`'s `calloc` (glibc's
   `abort`, `FatalStop`, `LibAbort`), std's allocations in the start, and a worker's `PanicStop`/`AbortStop` outside the
   claims. LateStartFails is not widened. Its intended end is a CAUSED arm in the answer: "a request for memory of a
