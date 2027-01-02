@@ -70,6 +70,7 @@ theorem Loop.countB (hpl : Placed peCode k) (ht : t < 6) {nP nQ : Nat} (h : Lp 2
   obtain ⟨g1, g2, g3, g4, g5, -⟩ := G.regs
   exact cont st1 h1 ⟨G.pc, g4, g3, g1, g5, g2⟩
 
+set_option maxHeartbeats 1600000 in
 /-- **The count side of table `t`**: from 4033 to 4200. -/
 theorem Loop.count (hpl : Placed peCode k) (hgrow : ProverAsm.Runtime.X64.ReserveVerifier.ReserveAllocSpec rt Sr 16) (hcmp : Spec (Kraken.label! "bcmp") (fun m ↦ BcmpPre Sr m ∧ CallRule m) fun m m' ↦ BcmpPost Sr m m' ∧ m'.df = false) (hSr : Sr + 2888 + 112 ≤ S)
     (Ro : RoAt S σ T pool wp tb cell sc blocks rw m0 [(addrOf cntL, 3)]) (hc : BytesAt m0.dmem (addrOf cntL) [99, 110, 116]) (E : Ends s0 k R) (ht : t < 6) (ht' : t < ss.length) (h : Lp 2936 σ' own vP vQ vC (aB (t + 1)) (aB (t + 1)) (aC t) tp tc ss t (pushWs tp tc t ss[t]) st)
