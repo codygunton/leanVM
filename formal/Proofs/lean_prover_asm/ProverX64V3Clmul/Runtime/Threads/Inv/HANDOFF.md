@@ -42,12 +42,31 @@ x86 side:
   library's bytes; it may read gen/entry, W2, and its own fields of the pool's block, 536..560, which are in no
   forbidden set). BETWEEN discharges them from `StepMine`.
 
+- `Gen.Claims` takes `Lc`, the library's states in which the claims' calls hold (Main's ruling): `start`, `step`,
+  `done` from `Lc g`; `keep` (each move at a phase keeps `Lc`); `Gen.lc_move`; `inv_move` takes `Lc S.lib`;
+  `inv_upto`, `inv_reachPre`, `live_out` carry it. On x86 `Lc := Lg` (`WinInst`); `LibFacts` lost `move` (now
+  `Claims.keep`), `lg_run` is gone (`win_invL`), `libOffAt_of`.
+- `ClaimRun.lean`: `moves_end` (a move of a thread standing at a `StepAt` is an end of it, the view after it that
+  end's memory: the Moves-level core of `Lift.can_step_grp`); `ClaimProg` (a claim's state: `At` a state of an
+  `Eventually (StepA ..)` run within a rely); `prog_frame`, `prog_step`, `prog_done`; **`claims_of`**: `Gen.Claims`
+  with `Prog := ClaimProg` from one-step instance facts (`htr`, `hrel`, `hpf`, `hkeep`, `hstart`, `hnq`, `hend`,
+  `hpost`).
+
 ## Open
 
 1. Every field below is one step from an invariant state (or a state fact at S0); none may stay a premise.
-2. Next: `WinInst.claims` (Main's ruling: `Gen.Claims` TAKES the set of library states, `Call.ok` kept along the run
-   by `ok_along`, in which the claims' calls hold), then `WinInst.safe` at the claim phases.
-3. Stage 4: recorded-host premises; the two-thread example.
+2. `WinInst.claims` = `claims_of`'s hypotheses for the concrete instance. Choose `Rel c tb` := agreement on
+   `Xc c ∪ x64Pv tb` plus `Rd` (the GOT slots `GotSeen` reads: `P.rd := R ∨ Got`), `Fc`, `Wc c`, `Rdc` as
+   `Site.site_claim` does with `relyC`, `Qc` the claim's end (`RetOf .. ∨ stop`). Left:
+   - `hstart`: the got→claim move is the trampoline's call at `job.entry` from `ClaimPre`
+     (`Site.claimPre` from the drain walk), then `eventually_runStepIn` + `Lift.eventually_rel` on `claimsRun`;
+   - `hnq`, `hend`: the concrete `Gen.Cls` puts a thread in claim `c` exactly while its claim's run has not
+     returned (the return address's place leaves the phase). Define `Cls.ph` accordingly (with `X64Inst.own`, `pv`);
+   - `hpost`: `RetOf (SameOutside (eff c) ..)` at the end gives `PostC c` of every view agreeing on `Xc c`;
+   - `hkeep`: `Lg := Call.ok ∧ NoOwn (IdleW L) ∧ ..` kept by the moves at phases (`ok_keep`, `alloc_keeps`).
+   Then `WinInst.safe` at the claim phases from `StepA`'s existence (`Lift.can_step_buf2`, pattern of `step_upto3`).
+3. The ~20 easy `Classified` cases (Classify.lean has 5), `ownE`; the other fields; stage 4 (recorded-host
+   premises, the two-thread example).
 
 ## The instance's fields (X64Inst, WinInst): status
 
@@ -64,7 +83,7 @@ the frame over `Xc c ∪ pv tb`, and fix what the concrete `Gen.Cls` must record
 | X64Inst.ok | owed by: `Site.Ok` from the layout and the claims' bytes |
 | X64Inst.cls (ev, own, now, spawn, wr, nowPv, td) | owed by: the per-instruction cases (Classify.lean has 5) |
 | X64Inst.out, freeSafe, dec, sleep | owed by: the concrete Cls, the walks, the loops' bounds |
-| WinInst.claims | owed by: `claimsRun`/`ClaimTrace` (hardest, first) |
+| WinInst.claims | reduced: `ClaimRun.claims_of` (proved) from `hstart`, `hnq`, `hend`, `hpost`, `hrel`, `hkeep` (owed, see Open 2) |
 | WinInst.inv0, modes0 | owed by: `legal0`, `arrive`, `buf0`, `fenced`, the layout at S0 |
 | WinInst.atom (reads, wr, others) | owed by: the claims' footprints (`RunStepOff`), the walks |
 | WinInst.libf, lg0 | owed by: `Call.ok` along moves at phases, OwnApart, AllocCalls |
@@ -103,4 +122,5 @@ the frame over `Xc c ∪ pv tb`, and fix what the concrete `Gen.Cls` must record
 
 ## Measured
 
-`Inv/`: 6,772 lines; `Gen/` 4,693, `Upto.lean` 233, `Window.lean` 169, `After.lean` 677.
+`Inv/`: about 6,900 lines; `Gen/` about 4,720, `Upto.lean` about 210, `Window.lean` 176, `After.lean` 677,
+`ClaimRun.lean` 134.
