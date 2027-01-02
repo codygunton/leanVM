@@ -28,7 +28,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {P : Prm} {c : Claim} {σ0 : 
 
 /-- **Row `i` of a vector of the job**: it does not wrap, its bytes are the function's, it is
 apart from the worker's slot. -/
-theorem row_mine (hpre : Pre rt S P c σ0 m0) {a : BitVec 64} {xs : List E}
+theorem row_mine (hpre : Pre S P c σ0 m0) {a : BitVec 64} {xs : List E}
     (hes : EsAt m0.dmem a xs) (hJ : ∀ j < 24 * xs.length, P.J (a + BitVec.ofNat 64 j))
     (hap : Apart a (24 * xs.length) P.base (slotBytes * P.T)) {i : Nat} (hi : i < xs.length) :
     NoWrap (a + BitVec.ofNat 64 (24 * i)) 24 ∧
@@ -41,30 +41,30 @@ theorem row_mine (hpre : Pre rt S P c σ0 m0) {a : BitVec 64} {xs : List E}
   · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     refine mine_of hpre (hJ _ (by omega)) ?_
     rw [hes.2 (24 * i + j) (by rw [ProverAsm.Whir.X64.FoldRows.flatMap_toBytes_length]; omega)]; rfl
-  · refine slot_apart (inv_slots hpre.2.2.2.2.2.2.1).1 hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1 ?_
+  · refine slot_apart (inv_slots hpre.inv).1 hpre.wk ?_
     unfold Apart at hap ⊢
     omega
 
 /-- Row `i` of `p`. -/
-theorem prow (hpre : Pre rt S P c σ0 m0) {i : Nat} (hi : i < P.p.length) :
+theorem prow (hpre : Pre S P c σ0 m0) {i : Nat} (hi : i < P.p.length) :
     NoWrap (P.pp + BitVec.ofNat 64 (24 * i)) 24 ∧
       (∀ j < 24, Mine σ0 S m0 (P.pp + BitVec.ofNat 64 (24 * i) + BitVec.ofNat 64 j)) ∧
       Apart (P.pp + BitVec.ofNat 64 (24 * i)) 24 (P.slot c.worker) 32 := by
-  obtain ⟨-, hes, -, hap, -⟩ := inv_rows hpre.2.2.2.2.2.2.1
+  obtain ⟨-, hes, -, hap, -⟩ := inv_rows hpre.inv
   exact row_mine hpre hes (fun j hj => .inr (.inr (.inr (.inr (.inl
     (inRange_self (by have := hes.1; unfold NoWrap at this; omega) hj)))))) hap hi
 
 /-- Row `i` of `eq`. -/
-theorem erow (hpre : Pre rt S P c σ0 m0) {i : Nat} (hi : i < P.eq.length) :
+theorem erow (hpre : Pre S P c σ0 m0) {i : Nat} (hi : i < P.eq.length) :
     NoWrap (P.ep + BitVec.ofNat 64 (24 * i)) 24 ∧
       (∀ j < 24, Mine σ0 S m0 (P.ep + BitVec.ofNat 64 (24 * i) + BitVec.ofNat 64 j)) ∧
       Apart (P.ep + BitVec.ofNat 64 (24 * i)) 24 (P.slot c.worker) 32 := by
-  obtain ⟨-, -, hes, -, hap⟩ := inv_rows hpre.2.2.2.2.2.2.1
+  obtain ⟨-, -, hes, -, hap⟩ := inv_rows hpre.inv
   exact row_mine hpre hes (fun j hj => .inr (.inr (.inr (.inr (.inr
     (inRange_self (by have := hes.1; unfold NoWrap at this; omega) hj)))))) hap hi
 
 /-- **The rows' regions of an inner loop's head**, fresh at its edges. -/
-theorem fresh_rows (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) {B : Cut2} {g' : Nat → BitVec 64}
+theorem fresh_rows (hpre : Pre S P c σ0 m0) (hS : 112 ≤ S) {B : Cut2} {g' : Nat → BitVec 64}
     {d : MachineData} (hk : KeptRel (rtRel σ0.own) m0.dmem d.dmem) (hB : Std0 B = true) (hlen : B.rs.length = 12)
     (hro : B.ro = ro0 ++ [10, 11]) (hborn : B.born = [])
     (h17 : g' 17 = rspOf m0 - BitVec.ofNat 64 112) (h5 : g' 5 = P.data) (h18 : g' 18 = tabA)
@@ -72,7 +72,7 @@ theorem fresh_rows (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) {B : Cut2} {g' 
     (h10 : (B.regions g')[10]? = some (P.pp + BitVec.ofNat 64 (24 * i), 24))
     (h11 : (B.regions g')[11]? = some (P.ep + BitVec.ofNat 64 (24 * i), 24)) :
     Fresh2 m0 d (Out σ0 S m0) B g' 10 := by
-  have hie : i < P.eq.length := Nat.lt_of_lt_of_le hi (inv_rows hpre.2.2.2.2.2.2.1).1
+  have hie : i < P.eq.length := Nat.lt_of_lt_of_le hi (inv_rows hpre.inv).1
   obtain ⟨pnw, pm, ps⟩ := prow hpre hi
   obtain ⟨enw, em, es⟩ := erow hpre hie
   intro rr hr b n hbr

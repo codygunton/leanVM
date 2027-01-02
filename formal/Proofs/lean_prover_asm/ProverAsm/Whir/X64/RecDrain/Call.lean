@@ -48,7 +48,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {P : Prm} {c : Claim} {σ0
 
 /-- A callee's stack, entered 112 bytes below the entry's RSP with `Sr` bytes, is the function's
 and below the frame. -/
-theorem callee_stack (hpre : Pre rt S P c σ0 m0) (hSr : Sr + 112 ≤ S) {d : MachineData}
+theorem callee_stack (hpre : Pre S P c σ0 m0) (hSr : Sr + 112 ≤ S) {d : MachineData}
     (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 112) {a : BitVec 64} (ha : scratchRet d Sr a) :
     scratchRet m0 S a ∧ a.toNat < (rspOf m0).toNat - 104 := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
@@ -62,7 +62,7 @@ theorem callee_stack (hpre : Pre rt S P c σ0 m0) (hSr : Sr + 112 ≤ S) {d : Ma
   omega
 
 /-- A callee's scratch stack: the function's outer memory, below the frame. -/
-theorem callee_out (hpre : Pre rt S P c σ0 m0) (hSr : Sr + 112 ≤ S) {d : MachineData}
+theorem callee_out (hpre : Pre S P c σ0 m0) (hSr : Sr + 112 ≤ S) {d : MachineData}
     (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 112) {a : BitVec 64} (ha : scratch d Sr a) :
     Out σ0 S m0 a ∧ a.toNat < (rspOf m0).toNat - 112 ∧ scratchRet m0 S a ∧ scratch m0 S a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
@@ -83,7 +83,7 @@ theorem callee_out (hpre : Pre rt S P c σ0 m0) (hSr : Sr + 112 ≤ S) {d : Mach
     omega
 
 /-- **A callee's runtime precondition**, entered 112 bytes below the entry's RSP. -/
-theorem callee_rtPre (hpre : Pre rt S P c σ0 m0) (hSr : Sr + 112 ≤ S) {σ : RtState}
+theorem callee_rtPre (hpre : Pre S P c σ0 m0) (hSr : Sr + 112 ≤ S) {σ : RtState}
     {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 112) (hk : KeptRel (rtRel σ0.own) m0.dmem d.dmem)
     (hrt : RtAt rt σ0 m0 σ d) : RtPre rt Sr σ d := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
@@ -97,7 +97,7 @@ theorem callee_rtPre (hpre : Pre rt S P c σ0 m0) (hSr : Sr + 112 ≤ S) {σ : R
         toNat_add_ofNat _ _ (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega),
         ProverAsm.Commit.X64.toNat_sub_ofNat hS0]
       omega
-    have := hk.getRt (stack_ok hpre hsr).2 (hpre.2.2.2.1.2.2 (S - 112 - Sr + i) (by omega))
+    have := hk.getRt (stack_ok hpre hsr).2 (hpre.stk.2.2 (S - 112 - Sr + i) (by omega))
     have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 112 - Sr + i) =
         rspOf d - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i := by
       apply BitVec.eq_of_toNat_eq
@@ -127,11 +127,55 @@ theorem TlsGetAddrSpec.plt {Sr : Nat} {tb : BitVec 64} (htls : TlsGetAddrSpec rt
   (hplt m hm.2).bind fun _ e ↦ e ▸ htls σ m hm.1
 
 open ProverAsm.Whir.X64.FoldRows (shl64 mul64 add64 and15_toNat) in
+/-- **After the call the code's addresses are the regions'**: `WORKER_ID` is at RAX plus `@DTPOFF`, and the slot that the code computes is the worker's. -/
+theorem post_al (hpre : Pre S P c σ0 m0) (hS : 112 ≤ S) {g' : Nat → BitVec 64} {d : MachineData} {tb : BitVec 64} (e17 : g' 17 = rspOf m0 - BitVec.ofNat 64 112)
+    (e5 : g' 5 = P.data) (e18 : g' 18 = tabA) (hb' : Bases P c g') (hkr2 : KeptR σ0 S m0 P c d.dmem) (e27 : g' 27 = tb) (hcell : P.cell = tb + dtpA) :
+    ∀ q ∈ post.aliases, q.1.eval (post.envAt k g' d) = (post.envAt k g' d).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
+  have hbase : ∀ {i : Nat} {b : BitVec 64} {n : Nat}, i < 10 → (regs0 m0 P c)[i]? = some (b, n) → (post.envAt k g' d).base i = b := fun {i b n} hi h =>
+    Env.base_eq (n := n) (show (post.regions g')[i]? = _ by rw [regions_eq (by decide +kernel) e17 e5 e18 hb' hi, h])
+  obtain ⟨-, -, hv0, hv8, -⟩ := hpre.inv
+  obtain ⟨hnwB, -⟩ := inv_slots hpre.inv
+  have hwk := hpre.wk
+  intro q hq
+  simp only [post, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hq
+  rcases hq with hq | rfl | rfl
+  · exact alEnv_ok hpre hS (by decide +kernel) e17 e5 e18 hb' hkr2 q hq
+  · show BinOp.apply .add .W64 (g' 27) dtpA = _ + BitVec.ofInt 64 0
+    rw [add64, e27, hbase (i := 8) (by decide) rfl, ← hcell]; simp
+  · show BinOp.apply .add .W64 ((post.envAt k g' d).load 3 0 8)
+        (BinOp.apply .shl .W64 (BinOp.apply .mul .W64 ((post.envAt k g' d).load 8 0 8)
+          ((post.envAt k g' d).load 3 8 8)) (BitVec.ofNat 64 7)) = _ + BitVec.ofInt 64 0
+    rw [region_word hpre hS (by decide +kernel) e17 e5 e18 hb' hkr2 (i := 3) (off := 0) (by decide)
+        (by decide) rfl (by decide) (by simpa using hv0),
+      region_word hpre hS (by decide +kernel) e17 e5 e18 hb' hkr2 (i := 8) (off := 0) (by decide)
+        (by decide) rfl (by decide) (by simpa using hpre.num),
+      region_word hpre hS (by decide +kernel) e17 e5 e18 hb' hkr2 (i := 3) (off := 8) (by decide)
+        (by decide) rfl (by decide) hv8,
+      hbase (i := 9) (by decide) rfl, add64, mul64, shl64 _ (by decide)]
+    unfold NoWrap slotBytes at hnwB
+    unfold Prm.slot slotAddr slotBytes
+    apply BitVec.eq_of_toNat_eq
+    have hw : c.worker < 2 ^ 57 := by omega
+    simp [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
+    omega
+
+open ProverAsm.Whir.X64.FoldRows (and15_toNat) in
+/-- The table's alignment, as `post` says it. -/
+theorem post_bd (hpre : Pre S P c σ0 m0) {g' : Nat → BitVec 64} {d : MachineData} (e17 : g' 17 = rspOf m0 - BitVec.ofNat 64 112)
+    (e5 : g' 5 = P.data) (e18 : g' 18 = tabA) (hb' : Bases P c g') : ∀ q ∈ post.bounds, (q.1.eval (post.envAt k g' d)).toNat < q.2 := by
+  intro q hq
+  simp only [post, List.mem_singleton] at hq
+  subst hq
+  show (BinOp.apply .and .W64 ((post.envAt k g' d).base 2 + BitVec.ofInt 64 0) (BitVec.ofNat 64 15)).toNat < 1
+  rw [and15_toNat, Env.base_eq (n := 16) (show (post.regions g')[2]? = some (tabA, 16) by rw [regions_eq (m0 := m0) (by decide +kernel) e17 e5 e18 hb' (by decide)]; rfl),
+    show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero, (inv_tab hpre.inv).2.1]
+  decide
+
 /-- **`__tls_get_addr`**: `WORKER_ID` at its result plus `@DTPOFF`, the worker's slot. -/
 theorem pre_step (hp : Placed code k)
     (hplt : PltJmp "__tls_get_addr") {tb : BitVec 64}
     (htls : TlsGetAddrSpec rt Sr tb) (hcell : P.cell = tb + dtpA) (hSr : Sr + 112 ≤ S)
-    (hpre : Pre rt S P c σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
+    (hpre : Pre S P c σ0 m0) (h0 : RtE rt σ0 m0.dmem) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S m0) noH pre (PP rt σ0 m0 P c) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
       ∃ g', At2 k m0 112 (Out σ0 S m0) noH post (PC rt σ0 m0 P c) g' st' (rtRel σ0.own)) st := by
@@ -140,7 +184,7 @@ theorem pre_step (hp : Placed code k)
   obtain ⟨hdf, hrt, hb⟩ := hA.p
   have hc : Std0 pre = true := by decide +kernel
   have h17 := base17 hA
-  have h5 : g 5 = P.data := (hA.fixed.regs .rdi).trans hpre.1
+  have h5 : g 5 = P.data := (hA.fixed.regs .rdi).trans hpre.rdi
   have h18 := base18 hA hc
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wPre ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
@@ -156,8 +200,8 @@ theorem pre_step (hp : Placed code k)
   have hrdi : reg st1.data .rdi = tlsA := hm.regs .rdi (.label tlsIdxLabel) rfl
   have hrt1 : RtH rt σ0 m0 σ0 st1.data :=
     rtAt_lim hpre hS hA hc hb hm (lim := [(0, 0, 8)]) (by decide +kernel) (by decide) hrt
-  have hPc := callee_rtPre hpre hSr hrsp hk0 hrt1.1
-  obtain ⟨htM, htNW, htW⟩ := inv_tls hpre.2.2.2.2.2.2.1
+  have hPc := callee_rtPre hpre hSr hrsp hk0 (hrt1 h0).1
+  obtain ⟨htM, htNW, htW⟩ := inv_tls hpre.inv
   -- the bytes the function reads, as at the entry before the call
   have hso1 := hm.sameOutside_within hA.wf (lim := [(0, 0, 8)]) (by decide +kernel)
   have hkm1 : ∀ a, Mine σ0 S m0 a → st1.data.dmem.get? a = m0.dmem.get? a := fun a ha => by
@@ -183,14 +227,14 @@ theorem pre_step (hp : Placed code k)
       (.inr (.inl (inRange_self (by decide) hi))) (htM i hi)
     rw [hkm1 _ hmn]; exact htM i hi
   -- `__tls_get_addr`'s GOT slot, as at the entry
-  have hgot := tls_got hpre
+  have hgot := tls_got hpre h0
   have hgw : WordAt st1.data.dmem (gotAddr "__tls_get_addr") 8
       (Kraken.label! "__tls_get_addr").toBitVec.toNat :=
     WordAt.of_agree hgot.1 fun j hj => hkm1 _
       ⟨hgot.1.1 j hj, (hgot.2 j hj).1, (hgot.2 j hj).2⟩
   refine Eventually.mono (At2.call hA hm hpc (TlsGetAddrSpec.plt htls hplt σ0)
       ⟨⟨hPc, by rw [hrdi]; exact htM1, by rw [hrdi]; exact htNW,
-        ProverAsm.Runtime.CallRule.sub hpre.2.2.2.2.2.2.2.1 hrsp (by decide) ((df_leaf hm).trans hdf)⟩,
+        ProverAsm.Runtime.CallRule.sub hpre.rule hrsp (by decide) ((df_leaf hm).trans hdf)⟩,
         hgw⟩ rfl
       (σ := []) (res := [(.rax, 27)]) (resM := []) (p := 10) (lim := [(0, 0, 8)]) (clim := []) (cp := [])
       (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
@@ -224,9 +268,9 @@ theorem pre_step (hp : Placed code k)
       (post.envAt k g' st2.data).base i = b := fun {i b n} hi h =>
     Env.base_eq (n := n) (show (post.regions g')[i]? = _ by
       rw [regions_eq (by decide +kernel) e17 e5 e18 hb' hi, h])
-  obtain ⟨-, -, hv0, hv8, -⟩ := hpre.2.2.2.2.2.2.1
-  obtain ⟨hnwB, -⟩ := inv_slots hpre.2.2.2.2.2.2.1
-  have hwk := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  obtain ⟨-, -, hv0, hv8, -⟩ := hpre.inv
+  obtain ⟨hnwB, -⟩ := inv_slots hpre.inv
+  have hwk := hpre.wk
   refine ⟨CallEff.of_rt hpost hk0 (fun a h => .inl h) (fun a h => .inl (.inl h))
       (fun a h => .inl (callee_out hpre hSr hrsp h).1) (fun a h => h.elim)
       (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi)) (fun r b n hr i hi h => ?_),
@@ -248,38 +292,10 @@ theorem pre_step (hp : Placed code k)
       · exact (hmine i hi).2.1 h
       · exact (hmine i hi).2.2 (callee_out hpre hSr hrsp h).2.2.1
       · exact h
-  · -- the aliases
-    simp only [post, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hq
-    rcases hq with hq | rfl | rfl
-    · exact alEnv_ok hpre hS (by decide +kernel) e17 e5 e18 hb' hkr2 q hq
-    · show BinOp.apply .add .W64 (g' 27) dtpA = _ + BitVec.ofInt 64 0
-      rw [add64, e27, hbase (i := 8) (by decide) rfl, ← hcell]; simp
-    · show BinOp.apply .add .W64 ((post.envAt k g' st2.data).load 3 0 8)
-          (BinOp.apply .shl .W64 (BinOp.apply .mul .W64 ((post.envAt k g' st2.data).load 8 0 8)
-            ((post.envAt k g' st2.data).load 3 8 8)) (BitVec.ofNat 64 7)) = _ + BitVec.ofInt 64 0
-      rw [region_word hpre hS (by decide +kernel) e17 e5 e18 hb' hkr2 (i := 3) (off := 0) (by decide)
-          (by decide) rfl (by decide) (by simpa using hv0),
-        region_word hpre hS (by decide +kernel) e17 e5 e18 hb' hkr2 (i := 8) (off := 0) (by decide)
-          (by decide) rfl (by decide) (by simpa using hpre.2.2.2.2.2.1),
-        region_word hpre hS (by decide +kernel) e17 e5 e18 hb' hkr2 (i := 3) (off := 8) (by decide)
-          (by decide) rfl (by decide) hv8,
-        hbase (i := 9) (by decide) rfl, add64, mul64, shl64 _ (by decide)]
-      unfold NoWrap slotBytes at hnwB
-      unfold Prm.slot slotAddr slotBytes
-      apply BitVec.eq_of_toNat_eq
-      have hw : c.worker < 2 ^ 57 := by omega
-      simp [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
-      omega
-  · -- the table's alignment
-    simp only [post, List.mem_singleton] at hq
-    subst hq
-    show (BinOp.apply .and .W64 ((post.envAt k g' st2.data).base 2 + BitVec.ofInt 64 0)
-      (BitVec.ofNat 64 15)).toNat < 1
-    rw [and15_toNat, hbase (i := 2) (by decide) rfl, show BitVec.ofInt 64 0 = 0#64 from rfl,
-      BitVec.add_zero, (inv_tab hpre.2.2.2.2.2.2.1).2.1]
-    decide
-  · refine ⟨hdf2, ⟨σ1, ⟨⟨hpost.inv, ⟨hpost.apart, hrt1.1.call hpost⟩, fun a h => ?_⟩,
-      hrt1.2.trans hh⟩, hlive⟩, hb'⟩
+  · exact post_al hpre hS e17 e5 e18 hb' hkr2 e27 hcell q hq
+  · exact post_bd hpre e17 e5 e18 hb' q hq
+  · refine ⟨hdf2, ⟨σ1, fun _ => ⟨⟨hpost.inv, ⟨hpost.apart, (hrt1 h0).1.call hpost⟩, fun a h => ?_⟩,
+      (hrt1 h0).2.trans hh⟩, hlive⟩, hb'⟩
     rcases hpost.owns a h with h | h | h
     · exact .inl h
     · exact hk0.isNoneRt h

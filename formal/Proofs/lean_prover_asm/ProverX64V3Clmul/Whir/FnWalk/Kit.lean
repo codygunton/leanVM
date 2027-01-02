@@ -9,7 +9,7 @@ As `ChunkWalk.Kit`, without a chunk job. The walk goes through cuts of one shape
 function only reads, then regions of its own bytes, which it writes, each apart from the others.
 
 - `Fx`, `Ok`: a call, its bytes `Fix` and `Own`, and what it finds at its entry. `Lay`: what all cuts have. `cut`: a cut.
-- `PB`: the facts of every cut: the bytes `Fix` are as at the entry, and `P`, what the cut says of its ghosts and of memory.
+- `PB`: the facts of every cut: the bytes off `Own` and the stack are as at the entry, and `P`, what the cut says of its ghosts and of memory.
 - `step`: an edge that writes its frame and the ranges `own` of its own regions: what memory is after it is the caller's to say, from the walk's state.
 - `walkAt`: a walk whose leaves pass a check. `enter`, `leave`: the entry and the return.
 -/
@@ -97,6 +97,7 @@ structure PB (x : Fx) (N : Nat) (G : Nat → BitVec 64) (P : (Nat → BitVec 64)
   con : ∀ j, 18 ≤ j → j < N → g j = G j
   fix : ∀ q, x.Fix q → d.dmem.get? q = x.m0.dmem.get? q
   map : ∀ q, x.Own q → (d.dmem.get? q).isSome
+  off : ∀ q, ¬ x.Own q → ¬ scratchRet x.m0 x.S q → d.dmem.get? q = x.m0.dmem.get? q
   p : P g d.dmem
 
 /-- **The check of an edge** that writes the frame and the ranges `own`, and sets ghosts from `L.N` on. -/
@@ -261,7 +262,7 @@ theorem Ok.limF (h : Ok L.F x) (hA : Shape L rxA ownA A) (hf : Fixed x.m0 L.F g)
 off the ranges `own` (`lim`) are as they were. -/
 theorem step (h : Ok L.F x) (hC : ConOk x L G) (hA : At2 k x.m0 L.F (x.Out L.F) noH A (PB x L.N G P) g st) (hsA : Shape L rxA ownA A) (hoA : OwnOk x ownA g)
     (hsB : Shape L rx own B) {S : SState} (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)}
-    {lim : List (Nat × Nat × Nat)} (hok : edge L σ A B S lim = true) (hlim : ∀ r ∈ lim, ∀ b n, (A.regions g)[r.1]? = some (b, n) → r.2.1 + r.2.2 ≤ n)
+    {lim : List (Nat × Nat × Nat)} (hok : edge L σ A B S lim = true) (hlim : ∀ r ∈ lim, ∀ b n, (A.regions g)[r.1]? = some (b, n) → r.2.2 ≤ n)
     (hx : ∀ p ∈ rx, Reg x.Fix (gOf σ (A.envAt k g st.data) p.1) p.2) (ho : OwnOk x own (gOf σ (A.envAt k g st.data)))
     (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) =
       (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
@@ -305,7 +306,8 @@ theorem step (h : Ok L.F x) (hC : ConOk x L G) (hA : At2 k x.m0 L.F (x.Out L.F) 
   have hmo : ∀ q, x.Own q → (st'.data.dmem.get? q).isSome := fun q hq ↦ hkp q (hp.map q hq)
   have hf : Fixed x.m0 L.F (gOf σ (A.envAt k g st.data)) := hA.fixed.of_low fun j hj ↦ gOf_low h18 _ hj
   refine hA.nextFO hm hpc h1 ((regs_of hC hc hx ho).fresh h hf hsB (fun q hq ↦ by rw [hfx q hq]; exact h.fixMap q hq) hmo) hal hbd (fun q hq ↦ ?_)
-    ⟨hm.df.trans hp.df, hc, hfx, hmo, hP hsame⟩
+    ⟨hm.df.trans hp.df, hc, hfx, hmo,
+    fun q h1 h2 ↦ (hsame q (fun hs ↦ h2 (LibcWitness.scratch_scratchRet hs)) fun hl ↦ h1 (hown q hl)).trans (hp.off q h1 h2), hP hsame⟩
   rcases hq with hq | hq
   · rw [hsA.dirty] at hq
     rcases inLim_append.mp (show InLim (A.envAt k g st.data) ([(0, 0, L.F), (0, 0, L.F)] ++ lim) q from hq) with hq | hq
@@ -327,8 +329,8 @@ theorem reAt (hA : At2 k x.m0 L.F (x.Out L.F) noH A (PB x L.N G P) g st) {regs :
 /-- **A walk from a cut, each leaf by its check.** -/
 theorem walkAt {tr : MachineState → (MachineState → Prop) → Prop} (hl : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → tr s P) {code : List Directive}
     (hp : Placed code k) (h : Ok L.F x) (hC : ConOk x L G) (hsA : Shape L rxA ownA A) (hA : At2 k x.m0 L.F (x.Out L.F) noH A (PB x L.N G P) g st)
-    (hx : ∀ p ∈ rxA, Reg x.Fix (g p.1) p.2) (hw : OwnOk x ownA g) {cuts : List Nat} {ok : Leaf → Bool}
-    (hrun : leafAt (run code (jumpTable code) cuts A.i A.S) ok = true)
+    (hx : ∀ p ∈ rxA, Reg x.Fix (g p.1) p.2) (hw : OwnOk x ownA g) {jt : List (Nat × Nat)} {cuts : List Nat} {ok : Leaf → Bool}
+    (hrun : leafAt (run code jt cuts A.i A.S) ok = true)
     (hret : ∀ lf, ok lf = true → lf.stop.RetOk (A.envAt k g st.data) k) {R : MachineState → Prop}
     (cont : ∀ lf st', ok lf = true → Match (A.envAt k g st.data) lf.S st'.data → CondsOk (A.envAt k g st.data) lf.conds →
       lf.stop.Ok (A.envAt k g st.data) k st' → Eventually tr R st') : Eventually tr R st := by
@@ -371,6 +373,49 @@ theorem g0_fixed (x : Fx) (F : Nat) (G : Nat → BitVec 64) : Fixed x.m0 F (g0 x
   rw [e 17 (by decide)]
   exact BitVec.sub_add_cancel _ _
 
+omit [Host] in
+/-- **The frame is data memory**, at the entry. -/
+theorem Ok.frameMap {F : Nat} (h : Ok F x) {g : Nat → BitVec 64} (hf : Fixed x.m0 F g) {i : Nat} (hi : i < F + 8) :
+    (x.m0.dmem.get? (g 17 + BitVec.ofNat 64 i)).isSome := by
+  have h1 := (h.scrR _).1 (h.frameB hf hi).1
+  have hr := h.rsp
+  obtain ⟨o, ho, e⟩ := addr_of_range (b := rspOf x.m0 - BitVec.ofNat 64 x.S) (n := x.S + 8) (a := g 17 + BitVec.ofNat 64 i)
+    (by rw [toNat_sub hr.1]; exact h1.1) (by rw [toNat_sub hr.1]; omega)
+  rw [e]; exact h.stk.2.2 o ho
+
+/-- **A cut whose regions are all new** but the frame: its environment, and no region in the outer memory. -/
+theorem wf_new {B : Cut2} {g : Nat → BitVec 64} {d : MachineData} (h : Ok L.F x) (hf : Fixed x.m0 L.F g) (hsh : Shape L [] [] B)
+    (hmapF : ∀ i < L.F + 8, (d.dmem.get? (g 17 + BitVec.ofNat 64 i)).isSome) (hfr : Fresh2 x.m0 d (x.Out L.F) B g 1) :
+    (B.envAt k g d).WFRo ∧ ∀ (r : Nat) (b : BitVec 64) (n : Nat), (B.regions g)[r]? = some (b, n) → r ∉ B.born → ∀ i < n, ¬ x.Out L.F (b + BitVec.ofNat 64 i) := by
+  have hrsp := h.rsp
+  have hfb := h.fb hf
+  have frame : ∀ {r bb n}, (B.regions g)[r]? = some (bb, n) → r < 1 → bb = g 17 ∧ n = L.F + 8 ∧ r = 0 :=
+    fun {r bb n} hb hr ↦ by
+      rcases hsh.regions hb with ⟨h0, -, -, h1, h2⟩ | ⟨h0, -⟩ | ⟨i, p, -, -, -, h0, -⟩
+      · exact ⟨h1, h2, h0⟩
+      · omega
+      · cases h0
+  refine ⟨⟨fun r bb n hb ↦ ?_, fun r bb n hb i hi ↦ ?_, fun r r' bb bb' n n' hro hne hb hb' ↦ ?_⟩, fun r bb n hb hbo i hi ho ↦ ?_⟩
+  · by_cases hr : r < 1
+    · obtain ⟨rfl, rfl, -⟩ := frame hb hr; omega
+    · exact (hfr r (by omega) bb n hb).2.1
+  · by_cases hr : r < 1
+    · obtain ⟨rfl, rfl, -⟩ := frame hb hr; exact hmapF i hi
+    · exact (hfr r (by omega) bb n hb).1 i hi
+  · by_cases hr : r < 1
+    · obtain ⟨-, -, rfl⟩ := frame hb hr
+      have := (hfr r' (by omega) bb' n' hb').2.2.1 0 bb n hne hb (.inr hro)
+      unfold Apart at this; omega
+    · have := (hfr r (by omega) bb n hb).2.2.1 r' bb' n' (Ne.symm hne) hb' (.inl hro)
+      unfold Apart at this; omega
+  · by_cases hr : r < 1
+    · obtain ⟨rfl, rfl, -⟩ := frame hb hr
+      have h1 := h.frameB hf hi
+      rcases ho with ho | ⟨-, ho⟩
+      · exact (h.off _ h1.1).2 ho
+      · rw [h1.2] at ho; omega
+    · exact (hfr r (by omega) bb n hb).2.2.2.1 hbo i hi ho
+
 /-- **The entry is at the entry's cut**, where memory holds the words. -/
 theorem enter (h : Ok L.F x) (hC : ConOk x L G) {al : List (Sym × Nat × Int)} {bd : List (Sym × Nat)}
     (hW : ∀ w ∈ L.words, ∀ i < w.n, x.m0.dmem.get? (((L.entry al bd).envAt k (g0 x L.F G) x.m0).base w.r + BitVec.ofNat 64 (w.off + i)) =
@@ -388,34 +433,11 @@ theorem enter (h : Ok L.F x) (hC : ConOk x L G) {al : List (Sym × Nat × Int)} 
   have hrsp := h.rsp
   have hroom := h.room
   have hfb := h.fb hf
-  have hmapF : ∀ i < L.F + 8, (x.m0.dmem.get? (g0 x L.F G 17 + BitVec.ofNat 64 i)).isSome := fun i hi ↦ by
-    have h1 := (h.scrR _).1 (h.frameB hf hi).1
-    obtain ⟨o, ho, e⟩ := addr_of_range (b := rspOf x.m0 - BitVec.ofNat 64 x.S) (n := x.S + 8) (a := g0 x L.F G 17 + BitVec.ofNat 64 i)
-      (by rw [toNat_sub hrsp.1]; exact h1.1) (by rw [toNat_sub hrsp.1]; omega)
-    rw [e]; exact h.stk.2.2 o ho
-  have frame : ∀ {r bb n}, ((L.entry al bd).regions (g0 x L.F G))[r]? = some (bb, n) → r < 1 → bb = g0 x L.F G 17 ∧ n = L.F + 8 ∧ r = 0 :=
-    fun {r bb n} hb hr ↦ by
-      rcases hsh.regions hb with ⟨h0, -, -, h1, h2⟩ | ⟨h0, -⟩ | ⟨i, p, -, -, -, h0, -⟩
-      · exact ⟨h1, h2, h0⟩
-      · omega
-      · cases h0
-  have hwf : ((L.entry al bd).envAt k (g0 x L.F G) x.m0).WFRo := by
-    refine ⟨fun r bb n hb ↦ ?_, fun r bb n hb i hi ↦ ?_, fun r r' bb bb' n n' hro hne hb hb' ↦ ?_⟩
-    · by_cases hr : r < 1
-      · obtain ⟨rfl, rfl, -⟩ := frame hb hr; omega
-      · exact (hfr r (by omega) bb n hb).2.1
-    · by_cases hr : r < 1
-      · obtain ⟨rfl, rfl, -⟩ := frame hb hr; exact hmapF i hi
-      · exact (hfr r (by omega) bb n hb).1 i hi
-    · by_cases hr : r < 1
-      · obtain ⟨-, -, rfl⟩ := frame hb hr
-        have := (hfr r' (by omega) bb' n' hb').2.2.1 0 bb n hne hb (.inr hro)
-        unfold Apart at this; omega
-      · have := (hfr r (by omega) bb n hb).2.2.1 r' bb' n' (Ne.symm hne) hb' (.inl hro)
-        unfold Apart at this; omega
+  have hmapF : ∀ i < L.F + 8, (x.m0.dmem.get? (g0 x L.F G 17 + BitVec.ofNat 64 i)).isSome := fun i hi ↦ h.frameMap hf hi
+  obtain ⟨hwf, hout⟩ := wf_new (k := k) h hf hsh hmapF hfr
   have hb0 : ((L.entry al bd).envAt k (g0 x L.F G) x.m0).regions[0]? = some (g0 x L.F G 17, L.F + 8) := rfl
   refine ⟨rfl, hf, hwf, Cut2.match_of (fun p hp ↦ ?_) (fun w hw i hi ↦ ?_) hlab hal (fun p hp ↦ (by cases hp)) hbd, Kept.refl _,
-    SameOutside.refl _ _, fun r bb n hb hbo i hi ho ↦ ?_, fun r hr ↦ (by cases hr), ⟨h.df, hc, fun _ _ ↦ rfl, h.ownMap, rfl⟩⟩
+    SameOutside.refl _ _, hout, fun r hr ↦ (by cases hr), ⟨h.df, hc, fun _ _ ↦ rfl, h.ownMap, fun _ _ _ ↦ rfl, rfl⟩⟩
   · obtain ⟨r, -, rfl⟩ := List.mem_map.mp hp
     by_cases hr : r = .rsp
     · subst hr
@@ -430,13 +452,6 @@ theorem enter (h : Ok L.F x) (hC : ConOk x L G) {al : List (Sym × Nat × Int)} 
       have := hmapF (L.F + j) (by omega)
       rwa [BitVec.ofNat_add, ← BitVec.add_assoc, hf.base] at this
     · exact hW w hw i hi
-  · by_cases hr : r < 1
-    · obtain ⟨rfl, rfl, -⟩ := frame hb hr
-      have h1 := h.frameB hf hi
-      rcases ho with ho | ⟨-, ho⟩
-      · exact (h.off _ h1.1).2 ho
-      · rw [h1.2] at ho; omega
-    · exact (hfr r (by omega) bb n hb).2.2.2.1 hbo i hi ho
 
 /-- **The return**: the caller's registers, and memory as at the last cut. -/
 theorem leave {A : Cut2} {P : (Nat → BitVec 64) → DataMem → Prop} {g : Nat → BitVec 64} {st st' : MachineState}

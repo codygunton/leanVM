@@ -135,6 +135,10 @@ variable [Host] (P : Prm)
 abbrev Inv : DataMem → Prop :=
   RecDrainInv P.T P.data P.v P.rc P.mc P.pv P.ev P.cell P.base P.pp P.ep P.p P.eq
 
+/-- The job's invariant, of the slots only worker `w`'s. -/
+abbrev InvOf (w : Nat) : DataMem → Prop :=
+  RecDrainInvOf (· = w) P.T P.data P.v P.rc P.mc P.pv P.ev P.cell P.base P.pp P.ep P.p P.eq
+
 /-- The job's bytes. -/
 abbrev J : BitVec 64 → Prop :=
   RecDrainJ P.T P.data P.v P.rc P.mc P.pv P.ev P.cell P.base P.pp P.ep P.p P.eq
@@ -153,16 +157,26 @@ abbrev tlsA [Kraken.Labels] : BitVec 64 := (Kraken.label! tlsIdxLabel).toBitVec
 /-- The table's address. -/
 abbrev tabA [Kraken.Labels] : BitVec 64 := (Kraken.label! tabLabel).toBitVec
 
-/-- **The entry state of claim `c`**, from the runtime at `σ0`: `JobSpec`'s precondition and
-`ClaimOf`; no byte of the job's or of the stack is a GOT slot's (`OffRt`'s `GotApart`). -/
-def Pre [Host] (rt : Runtime) (S : Nat) (P : Prm) (c : Claim) (σ0 : RtState) (m : MachineData) :
-    Prop :=
-  reg m .rdi = P.data ∧ (reg m .rsi).toNat = c.start ∧ (reg m .rdx).toNat = c.stop ∧ StackOk m S ∧
-    (∀ q, scratchRet m S q → ¬ P.J q) ∧ WordAt m.dmem P.cell 8 c.worker ∧ P.Inv m.dmem ∧
-    CallRule m ∧ rt.Inv σ0 m.dmem ∧ (LiveApart σ0 m.dmem ∧ GotSlots σ0 m.dmem) ∧
-    (∀ q, P.J q ∨ scratchRet m S q → ¬ σ0.own q) ∧
-    c.start < c.stop ∧ c.stop ≤ P.tasks ∧ c.worker < P.T ∧
-    ∀ q, P.J q ∨ scratchRet m S q → GotApart q 1
+/-- **The entry state of claim `c`**: `JobSpec`'s precondition and `ClaimOf`, without the runtime (`RtE`). Of the slots it says that the claim's own holds an `Option<F192>`. The stack
+and the slots, all that the claim writes, hold no byte of the runtime's or of its GOT slots. -/
+structure Pre [Host] (S : Nat) (P : Prm) (c : Claim) (σ0 : RtState) (m : MachineData) : Prop where
+  rdi : reg m .rdi = P.data
+  rsi : (reg m .rsi).toNat = c.start
+  rdx : (reg m .rdx).toNat = c.stop
+  stk : StackOk m S
+  off : ∀ q, scratchRet m S q → ¬ P.J q
+  num : WordAt m.dmem P.cell 8 c.worker
+  inv : P.InvOf c.worker m.dmem
+  rule : CallRule m
+  own : ∀ q, P.J q ∨ scratchRet m S q → ¬ σ0.own q
+  lt : c.start < c.stop
+  le : c.stop ≤ P.tasks
+  wk : c.worker < P.T
+  got : ∀ q, InRange P.base (slotBytes * P.T) q ∨ scratchRet m S q → GotApart q 1
+
+/-- **The runtime at the entry**, at the state `σ0`. A claim that runs alone has it. One that runs beside others knows nothing of the runtime, so the facts at the cuts say of it only that it
+stays (`RtH`). -/
+def RtE [Host] (rt : Runtime) (σ0 : RtState) (d : DataMem) : Prop := rt.Inv σ0 d ∧ LiveApart σ0 d ∧ GotSlots σ0 d
 
 /-! ## Memory -/
 
@@ -181,40 +195,40 @@ section
 variable [Host] {rt : Runtime} {S : Nat} {P : Prm} {c : Claim} {σ0 : RtState} {m0 : MachineData}
 
 /-- The stack's bounds at the entry. -/
-theorem stack_facts (hpre : Pre rt S P c σ0 m0) :
+theorem stack_facts (hpre : Pre S P c σ0 m0) :
     S ≤ (rspOf m0).toNat ∧ (rspOf m0).toNat + 8 ≤ 2 ^ 64 :=
-  ⟨hpre.2.2.2.1.1, hpre.2.2.2.1.2.1⟩
+  ⟨hpre.stk.1, hpre.stk.2.1⟩
 
-/-- No byte of the job's or of the stack is a GOT slot's. -/
-theorem got_apart (hpre : Pre rt S P c σ0 m0) {q : BitVec 64} (h : P.J q ∨ scratchRet m0 S q)
+/-- No byte of the slots or of the stack is a GOT slot's. -/
+theorem got_apart (hpre : Pre S P c σ0 m0) {q : BitVec 64} (h : InRange P.base (slotBytes * P.T) q ∨ scratchRet m0 S q)
     {l : Label} (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) : q ≠ gotAddr l + BitVec.ofNat 64 i :=
-  fun he => hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2 q h l hl i hi (by
+  fun he => hpre.got q h l hl i hi (by
     rw [← he]; show (q - q).toNat < 1; simp)
 
 /-- **`__tls_get_addr`'s GOT slot** holds its address and is neither the runtime's nor on the
 stack. -/
-theorem tls_got (hpre : Pre rt S P c σ0 m0) :
+theorem tls_got (hpre : Pre S P c σ0 m0) (h0 : RtE rt σ0 m0.dmem) :
     WordAt m0.dmem (gotAddr "__tls_get_addr") 8 (Kraken.label! "__tls_get_addr").toBitVec.toNat ∧
       ∀ i < 8, ¬ σ0.own (gotAddr "__tls_get_addr" + BitVec.ofNat 64 i) ∧
         ¬ scratchRet m0 S (gotAddr "__tls_get_addr" + BitVec.ofNat 64 i) := by
   have hl : ("__tls_get_addr" : Label) ∈ runtimeSyms := by simp [runtimeSyms]
-  obtain ⟨hw, -, ho⟩ := hpre.2.2.2.2.2.2.2.2.2.1.2.1 _ hl
+  obtain ⟨hw, -, ho⟩ := h0.2.2.1 _ hl
   exact ⟨hw, fun i hi => ⟨ho i hi, fun hs => got_apart hpre (.inr hs) hl hi rfl⟩⟩
 
 /-- The stack's bytes are data memory at the entry and not the runtime's. -/
-theorem stack_ok (hpre : Pre rt S P c σ0 m0) {a : BitVec 64} (h : scratchRet m0 S a) :
+theorem stack_ok (hpre : Pre S P c σ0 m0) {a : BitVec 64} (h : scratchRet m0 S a) :
     (m0.dmem.get? a).isSome ∧ ¬σ0.own a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hlo := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) hS0
-  refine ⟨?_, hpre.2.2.2.2.2.2.2.2.2.2.1 a (.inr h)⟩
+  refine ⟨?_, hpre.own a (.inr h)⟩
   unfold scratchRet at h
   rw [inRange_iff (by omega), hlo] at h
   obtain ⟨i, hi, rfl⟩ := addr_of_range (b := rspOf m0 - BitVec.ofNat 64 S) (a := a) (n := S + 8)
     (by omega) (by omega)
-  exact hpre.2.2.2.1.2.2 i hi
+  exact hpre.stk.2.2 i hi
 
 /-- The frame's 120 bytes, from 112 below the entry's RSP. -/
-theorem frame_stack (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) {a : BitVec 64}
+theorem frame_stack (hpre : Pre S P c σ0 m0) (hS : 112 ≤ S) {a : BitVec 64}
     (h1 : (rspOf m0).toNat - 112 ≤ a.toNat) (h2 : a.toNat < (rspOf m0).toNat + 8) :
     scratchRet m0 S a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
@@ -223,7 +237,7 @@ theorem frame_stack (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) {a : BitVec 64
   omega
 
 /-- A frame byte: data memory at the entry, not the runtime's, not outer memory. -/
-theorem frame_ok (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) {a : BitVec 64}
+theorem frame_ok (hpre : Pre S P c σ0 m0) (hS : 112 ≤ S) {a : BitVec 64}
     (h1 : (rspOf m0).toNat - 112 ≤ a.toNat) (h2 : a.toNat < (rspOf m0).toNat + 8) :
     (m0.dmem.get? a).isSome ∧ ¬σ0.own a ∧ ¬Out σ0 S m0 a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
@@ -233,7 +247,7 @@ theorem frame_ok (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) {a : BitVec 64}
   omega
 
 /-- The outer memory is the runtime's at the entry or on the stack. -/
-theorem out_cases (hpre : Pre rt S P c σ0 m0) {a : BitVec 64} (h : Out σ0 S m0 a) :
+theorem out_cases (hpre : Pre S P c σ0 m0) {a : BitVec 64} (h : Out σ0 S m0 a) :
     σ0.own a ∨ scratchRet m0 S a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   refine h.imp id fun h => ?_
@@ -242,7 +256,7 @@ theorem out_cases (hpre : Pre rt S P c σ0 m0) {a : BitVec 64} (h : Out σ0 S m0
   omega
 
 /-- The outer memory is the runtime's or the scratch stack. -/
-theorem out_scratch (hpre : Pre rt S P c σ0 m0) {a : BitVec 64} (h : Out σ0 S m0 a) :
+theorem out_scratch (hpre : Pre S P c σ0 m0) {a : BitVec 64} (h : Out σ0 S m0 a) :
     σ0.own a ∨ scratch m0 S a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   refine h.imp id fun h => ?_
@@ -251,7 +265,7 @@ theorem out_scratch (hpre : Pre rt S P c σ0 m0) {a : BitVec 64} (h : Out σ0 S 
   omega
 
 /-- A byte the function reads is not outer memory. -/
-theorem Mine.not_out (hpre : Pre rt S P c σ0 m0) {a : BitVec 64} (h : Mine σ0 S m0 a) :
+theorem Mine.not_out (hpre : Pre S P c σ0 m0) {a : BitVec 64} (h : Mine σ0 S m0 a) :
     ¬Out σ0 S m0 a := fun ho => (out_cases hpre ho).elim h.2.1 h.2.2
 
 omit [Host] in
@@ -263,9 +277,9 @@ theorem Mine.not_unm {S : Nat} {a : BitVec 64} (h : Mine σ0 S m0 a) : ¬Unm m0 
   cases this
 
 /-- **A job byte that is data memory** is the function's. -/
-theorem mine_of (hpre : Pre rt S P c σ0 m0) {a : BitVec 64} (hJ : P.J a) (hm : (m0.dmem.get? a).isSome) :
+theorem mine_of (hpre : Pre S P c σ0 m0) {a : BitVec 64} (hJ : P.J a) (hm : (m0.dmem.get? a).isSome) :
     Mine σ0 S m0 a :=
-  ⟨hm, hpre.2.2.2.2.2.2.2.2.2.2.1 a (.inl hJ), fun hs => hpre.2.2.2.2.1 a hs hJ⟩
+  ⟨hm, hpre.own a (.inl hJ), fun hs => hpre.off a hs hJ⟩
 
 end
 

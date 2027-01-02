@@ -5,10 +5,11 @@ public import Bridge.ProverX64V3Clmul.Code.Whir.Closure3Closure0
 public import Elf.X64.Sym.WalkCmd
 
 /-!
-# `run_replica`: the cuts, up to a step's head
+# `run_replica`: the cuts
 
 `run_replica(tile, replica)` of `transpose_forward_ntt_sparse_ext`'s second pass fills `tile` with the replica's strip (`cW`, a row; `cZ`, its zeros; `cK`, after
-its copy by `memcpy`), then runs the replica's planned butterflies (`cS`, then `cJ`, a step). Before them the code divides the tile's length by the strip's size
+its copy by `memcpy`), then runs the replica's planned butterflies (`cS`; `cJ`, a step; `cB` and `cT`, a block's start and end; `cM`, the loop with a
+product; `cO`, `cV`, `cX`, the loops without one). Before them the code divides the tile's length by the strip's size
 (`cD`, `cQ`). The code aligns RSP to `32` bytes: the layout `L pad` has the bytes that this skips, `8` or `24`.
 
 Ghosts: `18`, `19` the product's table and `memcpy`'s GOT slot; `20` to `31` the closure's environment and the objects that it names; `32` to `35` the buffers of
@@ -79,10 +80,11 @@ def rowsR (pad : Nat) : List (Reg64 × Sym) :=
 
 def zR : List (RegMm × List Sym) := [(.mm0, [.lit 0, .lit 0])]
 
-/-- **A row's start** (`o = 556`), and its zeros (`612`, `z` bytes done): region `15` the window's byte of `occupied`, region `16` the row. -/
+/-- **A row's start**, whose call of `memcpy` returns to `587`, and its zeros (`612`, `z` bytes done): region `15` the window's byte of `occupied`, region `16` the row. -/
 def cW (pad : Nat) : Cut2 :=
-  (L pad).cut 556 [(57, 1)] [(52, 384)] (rowsR pad) zR (rowsW pad)
-    [(.bin .add .W64 (.var 32) (.bin .add .W64 rowsW.firstW (.var 50)), 15, 0), (.var 52, 16, 0)]
+  { (L pad).cut 556 [(57, 1)] [(52, 384)] (rowsR pad) zR (rowsW pad)
+    [(.bin .add .W64 (.var 32) (.bin .add .W64 rowsW.firstW (.var 50)), 15, 0), (.var 52, 16, 0)] with
+    ret := 587 }
 def cZ (z pad : Nat) : Cut2 :=
   (L pad).cut 612 [(57, 1)] [(52, 384)] (rowsR pad ++ [(.rax, .bin .add .W64 (.var 52) (.lit z)), (.rcx, .bin .add .W64 (.var 52) (.lit 384))]) zR (rowsW pad)
     [(.var 52, 16, 0)]
@@ -100,24 +102,66 @@ def cS (pad : Nat) : Cut2 := (L pad).cut 38 [] [] (spR pad) [] (stepW pad) [] [a
 
 /-- The words of the loop over the steps, `rep k` the replica's first step. -/
 def stepsW (pad : Nat) : List Write :=
-  stepW pad ++ [⟨0, 320, 8, .var 39⟩, ⟨0, 280, 8, .var 39⟩, ⟨0, 168, 8, .ptr 11 0⟩, ⟨0, 304, 8, .var 35⟩, ⟨0, 128, 8, .var 44⟩, ⟨0, 312, 8, leftS⟩,
-    ⟨0, 272, 8, .bin .sub .W64 (.var 4) (.lit 16)⟩, ⟨0, 176, 8, .bin .add .W64 (.var 4) (.lit 8)⟩, ⟨0, 264, 8, .bin .sub .W64 (.var 4) (.lit 8)⟩,
+  pushW pad ++ [⟨0, 120, 8, .var 4⟩, ⟨0, 24, 8, .var 3⟩, ⟨0, 320, 8, .var 39⟩, ⟨0, 280, 8, .var 39⟩, ⟨0, 168, 8, .ptr 11 0⟩, ⟨0, 304, 8, .var 35⟩, ⟨0, 128, 8, .var 44⟩, ⟨0, 312, 8, .var 53⟩,
+    ⟨0, 272, 8, .bin .add .W64 (.var 4) (.lit (2 ^ 64 - 16))⟩, ⟨0, 176, 8, .bin .add .W64 (.var 4) (.lit 8)⟩, ⟨0, 264, 8, .bin .add .W64 (.var 4) (.lit (2 ^ 64 - 8))⟩,
     ⟨0, 136, 8, .bin .add .W64 (.var 4) (.lit 16)⟩]
-where
-  /-- The steps from the replica's first to the last: `ends`' length less `rep k`. -/
-  leftS : Sym := .ite (.cmp .ult .W64 (.var 44) firstS) (.lit 0) (.bin .sub .W64 (.var 44) firstS)
-  firstS : Sym := .bin .mul .W64 (.var 39) (.var 2)
+
+/-- The steps from the replica's first to the last, the ghost `53`: `ends`' length less `rep k`. -/
+def leftS : Sym :=
+  .ite (.cmp .ult .W64 (.var 44) (.bin .mul .W64 (.var 39) (.var 2))) (.lit 0) (.bin .sub .W64 (.var 44) (.bin .mul .W64 (.var 39) (.var 2)))
 
 def tabR : List (RegMm × List Sym) := [(.mm4, [.lit 0, .lit 0]), (.mm5, tabV4)]
 
 /-- **A step's start**: `50` the step, `51` its number among all replicas'; region `15` its two words of `ends`. -/
 def cJ (pad : Nat) : Cut2 :=
   (L pad).cut 85 [(57, 16)] [] (spR pad ++ [(.r8, .var 50), (.rdi, .var 51), (.r14, .var 3)]) tabR
-    (stepsW pad ++ [⟨15, 0, 8, .var 54⟩, ⟨15, 8, 8, .var 55⟩])
+    (stepsW pad)
     [(.bin .add .W64 (.var 35) (.bin .mul .W64 (.var 51) (.lit 8)), 15, 0),
       (.bin .add .W64 (.var 35) (.bin .mul .W64 (.bin .add .W64 (.var 51) (.lit 1)) (.lit 8)), 15, 8)] [alignFact 13 32]
 
-def cuts : List Nat := [10, 633, 638, 644, 650, 655, 660, 665, 669, 674, 679, 686, 692, 24, 25, 33, 34, 38, 79, 85, 195, 199, 224, 252, 331, 333, 341, 467, 486, 494, 505, 515, 556, 587, 612]
+/-- The words of half a block. -/
+def hw3 : Sym := .bin .add .W64 (.var 63) (.bin .mul .W64 (.var 63) (.lit 2))
+/-- The registers and the words of the loop over a step's blocks: `62` a block's elements, `63` half of them, `54` the place of the
+block in `plan`, `55` the end of the step's blocks. -/
+def blockR (pad : Nat) : List (Reg64 × Sym) :=
+  spR pad ++ [(.r10, .var 62), (.r14, .var 3), (.r15, .var 54), (.rdx, hw3), (.r9, .var 65), (.r11, .var 66), (.r13, .var 67)]
+def blockW (pad : Nat) : List Write :=
+  stepsW pad ++ [⟨0, 184, 8, .var 50⟩, ⟨0, 392, 8, .bin .add .W64 (.var 51) (.lit 1)⟩, ⟨0, 112, 8, .var 55⟩, ⟨0, 16, 8, .var 62⟩, ⟨0, 72, 8, .var 63⟩,
+    ⟨0, 160, 8, .var 68⟩, ⟨0, 152, 8, .var 69⟩, ⟨0, 104, 8, .var 70⟩, ⟨0, 80, 8, .var 71⟩, ⟨0, 48, 8, .var 72⟩, ⟨0, 192, 8, .var 73⟩, ⟨0, 64, 8, .var 66⟩,
+    ⟨0, 56, 8, .var 67⟩, ⟨0, 144, 8, .var 65⟩, ⟨0, 288, 8, .var 74⟩, ⟨0, 296, 8, .var 75⟩]
+
+/-- **A block's start**: region `15` its entry of `plan`. -/
+def cB (pad : Nat) : Cut2 :=
+  (L pad).cut 199 [(54, 16)] [] (blockR pad) tabR (blockW pad) [(.var 54, 15, 0)] [alignFact 13 32]
+
+/-- **After a block.** -/
+def cT (pad : Nat) : Cut2 := (L pad).cut 195 [] [] (blockR pad) tabR (blockW pad) [] [alignFact 13 32]
+
+/-- **The product's loop**, four words of each half at a turn: `56`, `58` the halves, `76` the words done, `77` the turns done, `57` and `59` the turn's places. -/
+def cM (pad : Nat) : Cut2 :=
+  (L pad).cut 224 [] [(57, 32), (59, 32)]
+    (blockR pad ++ [(.rcx, .var 56), (.r12, .var 58), (.rdi, .var 76), (.rax, .var 77), (.rsi, .var 69)]) (tabR ++ [(.mm6, [.var 78, .var 78, .var 78, .var 78])])
+    (blockW pad) [(.bin .add .W64 (.var 56) (.bin .mul .W64 (.var 76) (.lit 8)), 15, 0), (.bin .add .W64 (.var 58) (.bin .mul .W64 (.var 76) (.lit 8)), 16, 0)]
+    [alignFact 13 32]
+
+/-- **The overlap tests** before the loop without a product. -/
+def cO (pad : Nat) : Cut2 :=
+  (L pad).cut 351 [] [] (blockR pad ++ [(.rcx, .var 56), (.r12, .var 58), (.rax, .var 76)]) tabR (blockW pad) [] [alignFact 13 32]
+
+/-- **The loop without a product**, an element of each half at a turn (`57`, `59`), `76` the elements left and `77` the turn's place. -/
+def cX (pad : Nat) : Cut2 :=
+  (L pad).cut 341 [] [(57, 24), (59, 24)] (blockR pad ++ [(.rcx, .var 76), (.rax, .var 77), (.r8, .var 72)]) tabR (blockW pad)
+    [(.var 77, 15, 16), (.bin .add .W64 (.var 77) (.var 72), 16, 16)] [alignFact 13 32]
+
+/-- **Its vector form**, four elements at a turn: `76` the bytes done, `79` the block's number. -/
+def cV (pad : Nat) : Cut2 :=
+  (L pad).cut 467 [] [(57, 96), (59, 96)] (blockR pad ++ [(.rcx, .var 56), (.r12, .var 58), (.rsi, .var 76), (.rdi, .var 74), (.rax, .var 79)]) tabR (blockW pad)
+    [(.bin .add .W64 (.var 56) (.var 76), 15, 0), (.bin .add .W64 (.var 58) (.var 76), 16, 0)] [alignFact 13 32]
+
+/-- **After the steps.** -/
+def cR (pad : Nat) : Cut2 := (L pad).cut 505 [] [] (spR pad) [] (pushW pad)
+
+def cuts : List Nat := [10, 633, 638, 644, 650, 655, 660, 665, 669, 674, 679, 686, 692, 24, 25, 33, 34, 38, 85, 195, 199, 224, 341, 351, 467, 505, 556, 587, 612]
 
 end
 

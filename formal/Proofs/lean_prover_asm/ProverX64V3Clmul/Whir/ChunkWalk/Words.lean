@@ -270,6 +270,18 @@ theorem limb_add (x y : E) (l : Nat) : limb (x + y) l = limb x l ^^^ limb y l :=
   · exact ProverAsm.Field.Lanes.k_add _ _
   · split <;> exact ProverAsm.Field.Lanes.k_add _ _
 
+/-- **Elements with the same limbs are equal.** -/
+theorem limb_ext {x y : E} (h : ∀ l < 3, limb x l = limb y l) : x = y := by
+  have h0 := h 0 (by decide)
+  have h1 := h 1 (by decide)
+  have h2 := h 2 (by decide)
+  obtain ⟨⟨a0⟩, ⟨a1⟩, ⟨a2⟩⟩ := x
+  obtain ⟨⟨b0⟩, ⟨b1⟩, ⟨b2⟩⟩ := y
+  have h0 : a0.toBitVec = b0.toBitVec := h0
+  have h1 : a1.toBitVec = b1.toBitVec := h1
+  have h2 : a2.toBitVec = b2.toBitVec := h2
+  rw [UInt64.eq_of_toBitVec_eq h0, UInt64.eq_of_toBitVec_eq h1, UInt64.eq_of_toBitVec_eq h2]
+
 end
 
 end ProverX64V3Clmul.Whir.ChunkWalk

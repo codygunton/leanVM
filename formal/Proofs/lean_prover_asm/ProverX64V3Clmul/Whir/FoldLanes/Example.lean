@@ -42,10 +42,10 @@ end
 
 public section
 
-/-- **The precondition holds in a state.** -/
+/-- **The precondition holds in a state**, for a claim of a pool of two threads. -/
 theorem foldLanes_example [Kraken.Labels] (h20 : 2 ^ 20 ≤ (addrOf ".LCPI669_0").toNat) (h32 : (addrOf ".LCPI669_0").toNat % 32 = 0)
     (h64 : (addrOf ".LCPI669_0").toNat + 40 ≤ 2 ^ 64) (hg : gotAddr "memset" = addrOf ".LCPI669_0" + BitVec.ofNat 64 32) (vt : BitVec 64) (entry : Int64) :
-    ClaimOf 1 ((foldLanesJob exAt exLanes 8).job vt entry).tasks ⟨0, 1, 0⟩ ∧
+    ClaimOf 2 ((foldLanesJob exAt exLanes 8).job vt entry).tasks ⟨0, 1, 0⟩ ∧
       ClaimPre 32768 ((foldLanesJob exAt exLanes 8).job vt entry) (exP 384) (foldLanesJob exAt exLanes 8).ChunkInv
         (foldLanesJob exAt exLanes 8).Bytes (fun _ _ ↦ True) ⟨0, 1, 0⟩ (exM exWords (addrOf ".LCPI669_0") exTab 33176 0 1) := by
   have len : exWords.length = 4148 := by decide +kernel
@@ -78,7 +78,7 @@ theorem foldLanes_example [Kraken.Labels] (h20 : 2 ^ 20 ≤ (addrOf ".LCPI669_0"
     have := R (o := 192) (n := 192) (by decide) hp; omega
   have N : ∀ {o n : Nat}, exB + o + n ≤ 2 ^ 20 → NoWrap (exP o) n := fun {o n} h ↦ by
     unfold NoWrap; rw [BitVec.toNat_ofNat]; omega
-  refine ⟨⟨show 0 < 1 by decide, show 1 ≤ (8 + 512 - 1) / 512 by decide, show 0 < 1 by decide⟩, rfl, rfl, rfl,
+  refine ⟨⟨show 0 < 1 by decide, show 1 ≤ (8 + 512 - 1) / 512 by decide, show 0 < 2 by decide⟩, rfl, rfl, rfl,
     ⟨show 32768 ≤ (exP 33176).toNat by decide, show (exP 33176).toNat + 8 ≤ 2 ^ 64 by decide, ?_⟩, show (exP 33176).toNat % 16 = 8 by decide, fun p hp hJ ↦ ?_,
     W 48 (by decide +kernel), ?_, trivial, rfl⟩
   · show Mapped (exMem exWords (addrOf ".LCPI669_0") exTab) (exP 33176 - 32768#64) 32776

@@ -127,15 +127,19 @@ theorem commitAt_ground (h : commitAt π levels start l = some (s, z)) (hmu : 0 
   have hmu : 0 < s1.mu := hmu
   exact (ends_sampleN hmu).bind (g := fun z ↦ (Script.sendE (dotA s1.p (eqTable z))).bind fun _ ↦ .ret z) (fun z ↦ calm_ret z) _ _ hr
 
-/-- **After the last polynomial** none waits: the level's rounds drew their challenges. -/
+/-- **After a level's rounds** none waits: they drew their challenges. -/
+theorem roundsAt_ground (h : roundsAt π levels start l = some s) (hl : levels[l]? = some level) (hf : 0 < level.fold) : s.ps.fs.ground = none := by
+  obtain ⟨s0, -, h⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨level', h2, h⟩ := Option.bind_eq_some_iff.mp h
+  obtain rfl : level = level' := Option.some.inj (hl.symm.trans h2)
+  obtain ⟨r1, hr1, rfl⟩ := Option.map_eq_some_iff.mp h
+  exact ends_sumcheck hf _ _ _ hr1
+
+/-- **After the last polynomial** none waits. -/
 theorem lastSent_ground (h : lastSent π levels start l = some s) (hl : levels[l]? = some level) (hf : 0 < level.fold) : s.ps.fs.ground = none := by
   obtain ⟨s1, h1, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨r, hr, rfl⟩ := Option.map_eq_some_iff.mp h
-  obtain ⟨s0, -, h1⟩ := Option.bind_eq_some_iff.mp h1
-  obtain ⟨level', h2, h1⟩ := Option.bind_eq_some_iff.mp h1
-  obtain rfl : level = level' := Option.some.inj (hl.symm.trans h2)
-  obtain ⟨r1, hr1, rfl⟩ := Option.map_eq_some_iff.mp h1
-  exact (calm_sendList _).play (ends_sumcheck hf _ _ _ hr1) hr
+  exact (calm_sendList _).play (roundsAt_ground h1 hl hf) hr
 
 /-! ## The sizes of the levels -/
 
