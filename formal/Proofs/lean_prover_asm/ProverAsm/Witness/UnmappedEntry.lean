@@ -106,7 +106,7 @@ theorem SharedEntry.addOwn [CallShape] [Host] {U : BitVec 64 → Prop} {σ : RtS
   ⟨⟨⟨rtPre_unmapped h1 hU, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, CallerObjs.addOwn h12 hU⟩, h13⟩, (SharedAt.addOwn h14 h1.2.2.1 hU).addOwn_startWhole, h15, SegCall.addOwn h16, SegReads.addOwn h17, HeldIn.addOwn h18⟩
 
 /-- **What a process with no pool has at the entry**, for the library that owns `U`. `hR`: the runtime's state there, for that library. -/
-theorem PoolGiven.addOwn {rt rt' : Runtime} {bl : List HeapBlock} {cold : Option Nat} (h : PoolGiven rt σ tb off bl m sc cold) (hR : RtPre rt' S (σ.addOwn U) m) (hU : NoneOf U m.dmem) :
+theorem PoolGiven.addOwn [Kraken.Labels] {U : BitVec 64 → Prop} {σ : RtState} {m : MachineData} {S off : Nat} {tb : BitVec 64} {sc : Scratches} {rt rt' : Runtime} {bl : List HeapBlock} {cold : Option Nat} (h : PoolGiven rt σ tb off bl m sc cold) (hR : RtPre rt' S (σ.addOwn U) m) (hU : NoneOf U m.dmem) :
     PoolGiven rt' (σ.addOwn U) tb off bl m sc cold :=
   match cold, h with
   | none, _ => trivial

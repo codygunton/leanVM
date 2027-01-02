@@ -18,7 +18,7 @@ On the way of the proof:
 
 On the ends. The contracts say that a function succeeds or fails, and not why:
 
-- `CauseOfRefusal`: where the process ends for want of memory, `r` asked for memory and got none, or it is inside a dispatch;
+- `CauseOfRefusal`: where an allocation has failed, `r` asked for memory and got none, or it is inside a dispatch;
 - `CauseOfStatus4`: a return with status 4 comes after a request for memory that got none;
 - `SetupStopNamed`, `SetupStopInExecution`, `RandomStopNamed`: a stop in a setup of the pool, or in a request for random bytes, is one of the ends of the end statement.
 -/
@@ -35,7 +35,7 @@ open ProverAsm.Statement.Closed (End NoMemory NotLeft)
 open ProverX64V3Clmul.DispKit (BackFrom PoolOwn SetupStopOf TopoOwn)
 open ProverX64V3Clmul.Execute.ExecOnce
 open ProverX64V3Clmul.Hints (GPowHdr)
-open ProverX64V3Clmul.Runtime (MemoryAbort)
+open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverX64V3Clmul.Shim.StartK (StartRefusedAt StartEndlessAt StartBlockedAt)
 open ProverAsm.Contract.Bus.Rows ProverX64V3Clmul.Shim.ProveJoin.Rows
 
@@ -56,12 +56,12 @@ structure HaltedRun [Host] (r : Nat → MachineState) (b : Ctx) (x : Input) (R M
 
 /-! ## On the way -/
 
-/-- **The data of `prove_execution`'s call at the place `i`**, on an execution that has called `cpu::prove` with the data `m` and comes to the build: the executor gave the run `e` and the lanes `ks` (`AtProveExecution`), for a model `C` of the executor that the contracts know (`ProveModel`).
+/-- **The data of `prove_execution`'s call at the place `i`**, on an execution that has called `cpu::prove` with the data `m` and comes to the build: the executor gave the run `e` and the lanes `ks` (`AtProveExecution`), for a model `C` of the executor that the contracts know (`InputModel`).
 `clean`: the run has no error of the input, so `prove_execution` returns with none before its build. -/
 structure ExecutionPlace [Host] (r : Nat → MachineState) (b : Ctx) (x : Input) (M : BitVec 64 → Prop) (t : Option GPowHdr) (tb : BitVec 64) (off ke : Nat) (σ : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData)
     (C : Callees (EntryTypes RunTrace Unit)) (Rel : OnceRel RunTrace Unit) (σ1 : RtState) (e : Execution (EntryTypes RunTrace Unit)) (ks : Blocks) (ebl kbl : List HeapBlock) (mx : MachineData) (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : ProverAsm.Statement.Commit.X64.Scratches) (i : Nat) : Prop where
   here : r i = ⟨mx, Kraken.label! proveExecutionLabel⟩
-  model : ProveModel C Rel x
+  model : InputModel C Rel x
   entry : AtProveExecution C b tb (tb + addrOf workerIdDtpoffLabel) off (callMem tb M t) x σ program bl m σ1 e ks ebl kbl mx cold T pool wp sc
   clean : ∀ j, i ≤ j → ¬ FrontErr (warmHold σ1 tb T pool wp sc mx.dmem) C b.rt (execStack b) ke σ1 x program e ks ebl kbl x.rho mx (r j)
 
@@ -86,9 +86,8 @@ def FromExecutionReturn : Prop := ∀ [Host], ∀ r b x R M t tb off Sw S Sc kp 
 
 /-! ## The ends -/
 
-/-- **Open: the cause of an end for want of memory.** For a refused allocation it is a request of `r` that got none, or `r` is inside a dispatch. For the C library's own end (`LibAbort`), which `transform` and
-the opening have, the end statement has no case outside of the pool's setup: `End.taskMemory` asks for a handler of Rust. So this premise can not be proved until `End` names that end. -/
-def CauseOfRefusal : Prop := ∀ [Host], ∀ r b x R M t tb off Sw S Sc kp ke V eno, HaltedRun r b x R M t tb off Sw S Sc kp ke V eno → ∀ n, NotLeft r n → MemoryAbort (r n) → Ends eno r
+/-- **Open: the cause of a failed allocation.** -/
+def CauseOfRefusal : Prop := ∀ [Host], ∀ r b x R M t tb off Sw S Sc kp ke V eno, HaltedRun r b x R M t tb off Sw S Sc kp ke V eno → ∀ n, NotLeft r n → AllocAbort (r n) → Ends eno r
 
 /-- **Open: the cause of the status 4.** -/
 def CauseOfStatus4 : Prop := ∀ [Host], ∀ r b x R M t tb off Sw S Sc kp ke V eno, HaltedRun r b x R M t tb off Sw S Sc kp ke V eno → ∀ n, NotLeft r n → BackFrom b.m0 (r n) → status (r n).data = 4 → NoMemory r 0 n

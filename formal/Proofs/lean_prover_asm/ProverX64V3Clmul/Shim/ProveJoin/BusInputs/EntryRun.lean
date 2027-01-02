@@ -2,7 +2,6 @@ import ProverX64V3Clmul.Shim.ProveJoin.BusInputs.EndNamed
 import ProverX64V3Clmul.Shim.ProveJoin.BusInputs.EntryEnds
 import ProverX64V3Clmul.Shim.ProveJoin.BusInputs.EntryNames
 import ProverX64V3Clmul.Shim.ProveJoin.BusInputs.Start
-import ProverAsm.Contract.Prove.Handoff.RunsProgAt
 import ProverAsm.Heavy
 
 /-!
@@ -23,7 +22,7 @@ open ProverAsm.Model.Orch (Execution Blocks Callees)
 open ProverAsm.Commit.X64.Keep ProverAsm.Commit.X64.Ood ProverAsm.Commit.X64.Ood.Entry
 open ProverAsm.Contract.Transcript (sizesOf announced announcedBytes)
 open ProverAsm.Contract.Commit.MleEvalPar
-open ProverX64V3Clmul.Shim.ProveExec (hF headRepr_run)
+open ProverX64V3Clmul.Shim.ProveExec (hF headRepr_run prove_head)
 open ProverX64V3Clmul.DispKit (Trace TopoOwn PoolOwn OrOff setupsEnd_own)
 open ProverX64V3Clmul.Mle.EvalPar (evalParCalls)
 open ProverX64V3Clmul.Shim.ProveJoin.Rows
@@ -41,7 +40,7 @@ def PacketEnd (rt : Runtime) (S : Nat) (σ' : RtState) (T' : Nat) (pool' wp' cel
     (rspOf m3 = rspOf m2 ∧ proveCommitLoc.msg m3 = proveCommitLoc.msg m2 ∧ proveCommitLoc.logN m3 = proveCommitLoc.logN m2 ∧ proveCommitLoc.rate m3 = proveCommitLoc.rate m2) ∧
     KsAt m'.dmem (proveCommitLoc.msg m2) msg ∧ WordsKept m2 m' ∧ (∀ w ∈ inputSlots pi, WordAt m'.dmem (frameAt m2 w.1) 8 w.2.toNat) ∧ reg m' .rbp = BitVec.ofNat 64 (frameWord m3 1696)
 
-/-- **The execution is at 3748**, with what each stage says: the end of the build (`BuiltFrom`), what the process kept over the build (`RetainedAt`, `StaysAt`), and the run to the packet (`PacketEnd`). -/
+/-- **The execution is at 3748**, with what each stage says: the end of the build (`BuiltFrom`), from its start (`At118At`) with the ready state's memory `M`, what the process kept over the build (`RetainedAt`, `StaysAt`), and the run to the packet (`PacketEnd`). -/
 def PacketReached (cd : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (cold : Option Nat) (T : Nat) (pool wp tb cell : BitVec 64) (off : Nat) (sc : Scratches) (e : Execution (EntryTypes RunTrace Block)) (program : ProverAsm.Model.Shim.Program) (ks : Blocks)
     (iv pi : Digest256) (mx : MachineData) (st : MachineState) : Prop :=
   st.pc = Host.addrOf (cd + commitEnd) ∧ ∃ M σ1 m1 a σ' T' pool' wp' sc' W Q m2, ReadyState σ1 tb (tb + addrOf workerIdDtpoffLabel) off M m1.dmem ∧
@@ -49,10 +48,10 @@ def PacketReached (cd : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (cold : Opt
     RetainedAt σ1 M m1 σ' tb off T' pool' wp' sc' m2 ∧ StaysAt S σ1 M tb (buildFreed a m1) m1 σ' T' pool' wp' sc' m2 ∧
     PacketEnd rt S σ' T' pool' wp' cell sc' W.q.toList iv pi m2 st.data
 
-/-- **From the entry of `prove_execution` to 3748**, on each execution. `hX`: the executor's run is the one of the input's program, with the memory `img` and the steps `steps`. -/
-theorem entry_to_packet (K : RunCode cd) (hl : ListPlaced) (L : ProveLink) (E : ProverAsm.Contract.Prove.EntryImage.LayoutSecs szs secs sp sq sv) (B : ProveLibraryDf b.rt b.S Sw So tb cell off) {κ : Nat} {img : LeanVM.Semantics.MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps)
-    (A : AtProveExecution C b tb cell off Hm x σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc) (hx : ValidInput x) {r : Nat → MachineState} {i : Nat} (ht : Trace r) (hi : r i = ⟨mx, Kraken.label! ProverAsm.Contract.Prove.proveExecutionLabel⟩) :
-    ∃ j, i ≤ j ∧ (PacketReached cd b.rt (execStack b + 8) σ cold T pool wp tb cell off sc e program ks (fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList) (publicInputDigest x.input) mx (r j) ∨
+/-- **From the entry of `prove_execution` to 3748**, on each execution. There the executor's run is the one of the specification's executor. -/
+theorem entry_to_packet (K : RunCode cd) (hl : ListPlaced) (L : ProveLink) (E : ProverAsm.Contract.Prove.EntryImage.LayoutSecs szs secs sp sq sv) (B : ProveLibraryDf b.rt b.S Sw So tb cell off) {Rel : OnceRel RunTrace Block} (X : InputModel C Rel x)
+    (A : AtProveExecution C b tb cell off Hm x σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc) {r : Nat → MachineState} {i : Nat} (ht : Trace r) (hi : r i = ⟨mx, Kraken.label! ProverAsm.Contract.Prove.proveExecutionLabel⟩) :
+    ∃ j, i ≤ j ∧ (((∃ t, x.execution = .ok t ∧ ∃ R : ProverAsm.Model.End.ReplayFacts x.prog x.input t, RunKnownAt x.prog t.memory R.steps e program ks) ∧ PacketReached cd b.rt (execStack b + 8) σ cold T pool wp tb cell off sc e program ks (fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList) (publicInputDigest x.input) mx (r j)) ∨
       FrontErr (warmHold σ tb T pool wp sc mx.dmem) C b.rt (execStack b) cd σ x program e ks ebl kbl x.rho mx (r j) ∨ ExecRefused execJobAllocs cd execCode.length cold r b.rt tb off (r i) (r j) ∨ ManyThreads r j) := by
   have pick : ∀ {f : String × Program}, f ∈ ProverAsm.Statement.X64.proverFunctions → ∃ k, Placed f.2 k := fun hf ↦ hl _ hf
   obtain ⟨ka, hka⟩ := K.alloc
@@ -88,10 +87,7 @@ theorem entry_to_packet (K : RunCode cd) (hl : ListPlaced) (L : ProveLink) (E : 
   obtain ⟨-, e2, -, e4⟩ := stack_eqs b.rt.budget
   obtain ⟨H, he⟩ := A.entry
   have hpre := he.1
-  have hlive : ∀ y ∈ bl, NoWrap y.1 y.2 := fun y hy ↦ (hpre.1.1.2.2.1.2.2 y (hpre.1.2.2.2.2.2.1 y (by simp [hy]))).2.1
-  obtain ⟨hrun, hspan⟩ := hX e ks A.ran
-  have hz : RunSizes mx := runSizes_of hrun hpre.1.2.2.1 hlive hpre.1.2.2.2.1
-  obtain ⟨hL, hM, hCa, hstk⟩ := he.caller A.prove.pre A.call (by omega) (by omega) A.prove.places hz
+  obtain ⟨hL, hM, hCa, hstk⟩ := he.caller A.prove.pre A.call (by omega) (by omega) A.prove.places A.sizes
   have htop := he.topology A.call.known
   have he' := he
   rw [hS] at he' hL hstk
@@ -107,6 +103,15 @@ theorem entry_to_packet (K : RunCode cd) (hl : ListPlaced) (L : ProveLink) (E : 
   obtain ⟨_, hp2⟩ := K.dropTrace
   have hdrop := ProverX64V3Clmul.Shim.Drop.Trace.dropTrace_nostop hp2 hlib.2.2.2.2.2.2.2.2.1 (Nat.le_refl _)
   have hEp := (setupsEnd_own ht B.df).hole B.df (Nat.le_add_right _ 8) (pool_at_build B)
+  by_cases hur : e.unconstrainedReads = []
+  swap
+  · have h := prove_head K.main hp2 (S := execStack b) (Sf := b.rt.budget) (by omega) hlib.2.2.2.2.2.2.2.2.1 C (headRepr_run Block) hpre'.1
+    rw [← he0] at h
+    obtain ⟨j, l, h | h⟩ := h.along_trace ht hi
+    · exact absurd h.1 hur
+    · exact ⟨j, l, .inr (.inl (.inl h))⟩
+  obtain ⟨tx, hex, Rp, -, hrun, hspan⟩ := X.run program e ks A.prove.made A.ran hur
+  have hx := X.valid
   -- the entry to 2656
   have first := (eventually_reaches (front_run_alloc (C := C) W hT hpre'.1.1.1.2.2.1 K.main hp2 (Sf := b.rt.budget) (by omega) hlib.2.2.2.2.2.2.2.2.1 (headRepr_run Block) hlo hpre' hL hM fun _ hA ↦ powLens_of hrun hpre'.1 hL hA))
   rw [← he0] at first
@@ -163,11 +168,11 @@ theorem entry_to_packet (K : RunCode cd) (hl : ListPlaced) (L : ProveLink) (E : 
   · obtain ⟨j3, l3, (h | h) | ⟨hpc3, h⟩⟩ := run _ (fun st ↦ StageStop (toPacketStage execCode cd (ProverAsm.Contract.Prove.Cut.regAllocsOf ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR ++ transformCalls kg kc)) (r i) st) (fun _ _ h h0 ↦ ood_end exec_calls h0 h) (hmle.1 hfew)
     · exact ⟨j3, l1.trans (l2.trans l3), .inr (.inr (.inl (.inl ⟨_, hjobs, .inl h⟩)))⟩
     · exact ⟨j3, l1.trans (l2.trans l3), .inr (.inr (.inl (.inl ⟨_, hjobs, .inl h⟩)))⟩
-    · exact ⟨j3, l1.trans (l2.trans l3), .inl ⟨hpc3, M, σ1, _, a, σ', T', pool', wp', sc', W', Q, _, hMr.ready, hF, hret, hsty, h⟩⟩
+    · exact ⟨j3, l1.trans (l2.trans l3), .inl ⟨⟨tx, hex, Rp, hrun⟩, hpc3, M, σ1, _, a, σ', T', pool', wp', sc', W', Q, _, hMr.ready, hF, hret, hsty, h⟩⟩
   · obtain ⟨j3, l3, (h | h) | ⟨hpc3, h⟩⟩ := run _ AtStop (fun _ _ h _ ↦ ood_atStop h) hmle.2
     · exact ⟨j3, l1.trans (l2.trans l3), .inr (.inr (.inl (.inl ⟨_, hjobs, .inl h⟩)))⟩
     · exact ⟨j3, l1.trans (l2.trans l3), .inr (.inr (.inr (hmany l3 hfew h)))⟩
-    · exact ⟨j3, l1.trans (l2.trans l3), .inl ⟨hpc3, M, σ1, _, a, σ', T', pool', wp', sc', W', Q, _, hMr.ready, hF, hret, hsty, h⟩⟩
+    · exact ⟨j3, l1.trans (l2.trans l3), .inl ⟨⟨tx, hex, Rp, hrun⟩, hpc3, M, σ1, _, a, σ', T', pool', wp', sc', W', Q, _, hMr.ready, hF, hret, hsty, h⟩⟩
 
 end
 

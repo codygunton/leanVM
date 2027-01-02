@@ -1,4 +1,5 @@
 import ProverX64V3Clmul.Shim.ProveJoin.Rows.Values
+import ProverX64V3Clmul.Shim.ProveJoin.Rows.InputModel
 import ProverX64V3Clmul.Shim.ProveJoin.ManyThreads
 import ProverAsm.Commit.X64.Rows.Backing
 import ProverAsm.Contract.Bus.Rows.Balance
@@ -264,7 +265,7 @@ def FromExecution [Host] (jobs : List LibSite → Prop) (hi : Nat)
       (ebl kbl : List HeapBlock) → (mx : MachineData) → MachineState → Prop) : Prop :=
   ∀ {Block : Type} (C : Callees (EntryTypes RunTrace Block)) (Rel : OnceRel RunTrace Block) (b : ProverX64V3Clmul.Shim.Ctx) (x : ProverAsm.Statement.Input) (tb cell : BitVec 64) (off : Nat)
     (Hm : DataMem → BitVec 64 → Prop) szs secs sp sq sv (Sw So cd : Nat), ProverAsm.Contract.Prove.PlacedCode.RunCode cd → ListPlaced → MorePlaced → ProveLink → LayoutSecs szs secs sp sq sv →
-    ProveLibraryDf b.rt b.S Sw So tb cell off → b.rt.budget + 68736 ≤ Sw → ProveModel C Rel x → ∀ σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc,
+    ProveLibraryDf b.rt b.S Sw So tb cell off → b.rt.budget + 68736 ≤ Sw → InputModel C Rel x → ∀ σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc,
     AtProveExecution C b tb cell off Hm x σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc →
     ∀ (r : Nat → MachineState) (i : Nat), ProverX64V3Clmul.DispKit.Trace r → r i = ⟨mx, Kraken.label! ProverAsm.Contract.Prove.proveExecutionLabel⟩ → ∃ j, i ≤ j ∧ (Cut cd x b.rt (b.S - 1024) σ cold T pool wp tb cell off sc ebl kbl mx (r j) ∨
       FrontErr (warmHold σ tb T pool wp sc mx.dmem) C b.rt (execStack b) cd σ x program e ks ebl kbl x.rho mx (r j) ∨ ExecRefused jobs cd hi cold r b.rt tb off (r i) (r j) ∨ ManyThreads r j)
