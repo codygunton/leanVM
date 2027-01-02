@@ -915,11 +915,12 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
     (Rl' := fun i m d d' ↦ (∀ u, th u = i → InD r D th n X AtStop b u m →
       Lift.Keeps (KC r i (n u) (X u) job R W (cell u) S (wk u) m) d d' ∧ NoRd r i (n u) (X u) W S (wk u) m ∧
         RelyRest (X u) J S d d') ∧ (Q i m → Rq i m d d'))
-    (hHz := fun m (hm : m < b) x hx ↦ hNS x (by omega)) (hHd := fun _ h ↦ Nat.lt_of_succ_lt h) (hp := hp) (hlibP := hlibP)
+    (hHz := fun m (hm : m < b) x hx ↦ hNS x (by omega)) (hHd := fun _ h ↦ Nat.lt_of_succ_lt h)
+    (hHzN := fun _ h ↦ h) (hp := hp) (hlibP := hlibP)
     (hl201 := hl201) (hl205 := hl205) (hsys := hsys) (hsp := hsp) (hst0 := hst0) (hnw := hnw) (h0 := h0)
     (hnone := hnone) (hmapG := hmapG) (hmapE := hmapE) (hmapEm := hmapEm) (hmapXm := hmapXm) (hT := hT)
     (hT32 := hT32) (hgen := fun M hg (hM : M < b) ↦ hgen M hg hM.le) (h0P := h0P) (hPF0 := hPF0) (hPS0 := hPS0)
-    (hlw := fun _ _ _ m q h ↦ hlF m q (.inl h))
+    (hlw := fun _ _ _ m q _ h ↦ hlF m q (.inl h))
     (hsite := fun m hg (hmb : m < b) hpool hwk hw hs ↦ by
       by_cases hq : Q 0 m
       · exact (hk0Q m hg hq ⟨hw, hs⟩).1 (hpool m (Nat.le_refl m))

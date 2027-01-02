@@ -150,11 +150,11 @@ theorem not_joined_of_wait {p : BitVec 64} {T i b : Nat} (hi : 1 ≤ i) (hT : i 
 to the window's end `b` with `F` the pool's two words, and not joined at `b` (`not_joined_of_wait`). While `drain`
 runs its steps are quiet on the words, so the worker would stay joined (`joinedH_stays`) through `b`. -/
 theorem ended_before {p : BitVec 64} {i n b : Nat} {x : MachineData} {job : Job} {J' : DataMem → Prop}
-    {Wc Rdc : Nat → Nat → BitVec 64 → Prop} (hlw : WordsOff r p i) (hnb : n ≤ b) (hjn : JoinedH r p i n)
+    {Wc Rdc : Nat → Nat → BitVec 64 → Prop} (hlw : WordsOff r p i b) (hnb : n ≤ b) (hjn : JoinedH r p i n)
     (hsafe : SafeRd r i n (F := WordByte p) x job J' Stp Wc Rdc b) (hout : ¬ JoinedH r p i b) :
     ∃ n', n ≤ n' ∧ n' < b ∧ Ended r i x Stp n' := by
   have hstay : Lift.Quiet r i (WordByte p) n b → JoinedH r p i b := fun hq ↦ by
-    have h := joinedH_stays hlw hjn (b - n) (by rwa [Nat.add_sub_cancel' hnb])
+    have h := joinedH_stays hlw hjn (b - n) (by omega) (by rwa [Nat.add_sub_cancel' hnb])
     rwa [Nat.add_sub_cancel' hnb] at h
   rcases hsafe with ⟨⟨hq, -⟩, -⟩ | ⟨n', h1, h2, hq, -, -, -, -, t', ht', hr', hend⟩
   · exact absurd (hstay hq) hout

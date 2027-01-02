@@ -466,10 +466,11 @@ structure DrainHyp (k : Nat) (r : Run (arch lib Call Spawn)) (p sp cura q56 cv :
 theorem workerHyp_of {k : Nat} {r : Run (arch lib Call Spawn)} {p sp cura q56 cv : BitVec 64} {T i N Ns : Nat}
     {Bo F : BitVec 64 → Prop} (H : OffHyp (Call := Call) k r p sp cura q56 cv i Bo F T N Ns)
     (apart : Apart (wframe sp) 80 p poolBytes)
-    (mapE : ∀ m, Mapped ((r.s m).view (arch lib Call Spawn) i) (p + BitVec.ofNat 64 256) 8)
-    (D : DrainHyp k r p sp cura q56 cv T i N) (lw : WordsOff r p i) :
+    (mapE : ∀ m, m ≤ N → Mapped ((r.s m).view (arch lib Call Spawn) i) (p + BitVec.ofNat 64 256) 8)
+    (D : DrainHyp k r p sp cura q56 cv T i N) (lw : WordsOff r p i N) :
     WorkerHyp k r p sp cura q56 cv T i N :=
-  ⟨H.nwF, apart, H.frame, H.mapF, H.mapG, mapE, D.drain, worker_off H, D.drainW, lw, H.xF, H.xown, H.kx, D.drainX⟩
+  ⟨H.nwF, apart, H.frame, fun m _ ↦ H.mapF m, fun m _ ↦ H.mapG m, mapE, D.drain, worker_off H, D.drainW, lw, H.xF,
+    fun m q _ ↦ H.xown m q, H.kx, D.drainX⟩
 
 /-! ## The footprint on a path not walked -/
 

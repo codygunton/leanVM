@@ -289,7 +289,7 @@ theorem joinsUpTo_of (hpark : ∀ i, 1 ≤ i → i < T → ParkBack k r p (sp i)
     rcases worker_wstep hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT sp cura q56 cv hW s
         (fun m' h ↦ hpool m' (by omega)) (fun m' h ↦ hN m' (by omega)) (by omega) hj1 hst with
       hq | ⟨t, ht, hr, hpc, hb, hcx, hax, -⟩ | ⟨t, ht, hr, hpc, hb, hn⟩
-    · exact (hne (wordsSame_of_quietAt hst hq ((hW _ hj1 hjT).lw (s + 1))).1).elim
+    · exact (hne (wordsSame_of_quietAt hst hq ((hW _ hj1 hjT).lw (s + 1) · (by omega))).1).elim
     · obtain ⟨-, _, -, -, -, ⟨-, hrax, he, -⟩ | ⟨-, hmem⟩⟩ :=
         join_step hsys hsp hp ht hr hpc hl201 hb hnw (hmapE s) hcx hst
       · unfold Closed closedBit; omega

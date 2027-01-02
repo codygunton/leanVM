@@ -211,7 +211,7 @@ theorem others_wait {k : Nat} (hp : Placed Closure0Closure1Closure12.code k) (hl
     (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8) (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8) {T m : Nat}
     (hinv : PoolAt r p T m) (hT : Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < T)
     (hwork : 1 ≤ r.who m → Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → WStep k r p (r.who m) m)
-    (hlw : ∀ i, 1 ≤ i → i < T → WordsOff r p i) (h0 : ¬ IS r 0 m) (hlive : (r.s m).thr 0 ≠ none)
+    (hlw : ∀ i, 1 ≤ i → i < T → WordsOff r p i (m + 1)) (h0 : ¬ IS r 0 m) (hlive : (r.s m).thr 0 ≠ none)
     (hw0 : wordEnts p ((r.s m).buf 0) = [])
     (hroom : ¬ Closed (wordsAt (r.s m).mem p).entry → (wordsAt (r.s m).mem p).entry + 1 < closedBit) :
     wordEnts p ((r.s (m + 1)).buf 0) = [] ∧
@@ -225,7 +225,7 @@ theorem others_wait {k : Nat} (hp : Placed Closure0Closure1Closure12.code k) (hl
     have hb' : wordEnts p ((r.s (m + 1)).buf 0) = [] := by
       rw [(step_other hst (Ne.symm hw) hlive).2]; exact hw0
     rcases hwork (by omega) hst with hqt | ⟨t, ht, hr, hpc, hb, hcx, hax, -⟩ | ⟨t, ht, hr, hpc, hb, hn⟩
-    · obtain ⟨he, hx⟩ := wordsSame_of_quietAt hst hqt (hlw _ (by omega) (hT hst) (m + 1))
+    · obtain ⟨he, hx⟩ := wordsSame_of_quietAt hst hqt (hlw _ (by omega) (hT hst) (m + 1) · le_rfl)
       exact ⟨hb', fun h ↦ by rw [he]; exact h, fun _ ↦ he, fun _ ↦ hx⟩
     · obtain ⟨-, -, -, -, -, ⟨-, hrax, he, he'⟩ | ⟨-, hmem⟩⟩ :=
         join_step hsys hsp hp ht hr hpc hl201 hb hnw (hmapE m) hcx hst
@@ -253,7 +253,7 @@ theorem hent_of_pool {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
     (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8) {T m : Nat} (hinv : PoolAt r p T m)
     (hT : Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < T)
     (hwork : 1 ≤ r.who m → Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → WStep k r p (r.who m) m)
-    (hlw : ∀ i, 1 ≤ i → i < T → WordsOff r p i) (h0 : ¬ IS r 0 m) (hlive : (r.s m).thr 0 ≠ none)
+    (hlw : ∀ i, 1 ≤ i → i < T → WordsOff r p i (m + 1)) (h0 : ¬ IS r 0 m) (hlive : (r.s m).thr 0 ≠ none)
     (hw0 : wordEnts p ((r.s m).buf 0) = [])
     (hroom : ¬ Closed (wordsAt (r.s m).mem p).entry → (wordsAt (r.s m).mem p).entry + 1 < closedBit) :
     (∀ v, WordAt ((r.s m).view (arch lib Call Spawn) 0) (p + BitVec.ofNat 64 poolEntry) 8 v →

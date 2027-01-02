@@ -71,7 +71,8 @@ a thread below `L.T` (`hT`). Thread 0's premises on the pool (`hgen` at each hor
 are asked within `Hz` and see the footprints below (up to the move `m` included): thread 0's steps in `drain` are
 within `drain`'s footprint by the table. The rest is `pool_feet`'s. -/
 theorem pool_feet_at {r : Run (arch lib Call Spawn)} {k : Nat} {L : PoolLayout} {rt : Runtime} {Hz : Nat → Prop}
-    (hHz : ∀ m, Hz m → NoStopBefore r L.T (m + 1)) (hHd : ∀ m, Hz (m + 1) → Hz m)
+    {N : Nat} (hHz : ∀ m, Hz m → NoStopBefore r L.T (m + 1)) (hHd : ∀ m, Hz (m + 1) → Hz m)
+    (hHzN : ∀ m, Hz m → m < N)
     (hp : Placed Closure0Closure1Closure12.code k) (hlibP : LibOffProg lib) (hl201 : ¬ lib (Host.addrOf (k + 201)))
     (hl205 : ¬ lib (Host.addrOf (k + 205)))
     (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
@@ -105,7 +106,7 @@ theorem pool_feet_at {r : Run (arch lib Call Spawn)} {k : Nat} {L : PoolLayout} 
       (∀ m, m < M → JoinsUpTo r L.p L.T m) → ∀ j, 1 ≤ j → j < L.T →
       DrainHyp k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
         (BitVec.ofNat 64 (3 * num j)) (L.record j + 16#64) L.T j M)
-    (hlw : ∀ j, 1 ≤ j → j < L.T → WordsOff r L.p j)
+    (hlw : ∀ j, 1 ≤ j → j < L.T → WordsOff r L.p j N)
     (mapF : ∀ j m, 1 ≤ j → j < L.T → Mapped (Vw r j m) (wframe (sp0 j - 376#64)) 80)
     (refused : ∀ j, 1 ≤ j → j < L.T → RefusedOff k r j (OffFs L.p (sp0 j - 376#64) (Bo j)))
     (hb0e : ∀ j, 1 ≤ j → j < L.T → BufIn r j 0 fun q ↦ ¬ OffFs L.p (sp0 j - 376#64) (Bo j) q)
@@ -243,8 +244,8 @@ theorem pool_feet_at {r : Run (arch lib Call Spawn)} {k : Nat} {L : PoolLayout} 
           (BitVec.ofNat 64 (3 * num j)) (L.record j + 16#64) L.T j (m + 1)) → ∀ j (hj : 1 ≤ j) (hjT : j < L.T),
       WorkerHyp k r L.p (sp0 j - 376#64) (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))
         (BitVec.ofNat 64 (3 * num j)) (L.record j + 16#64) L.T j (m + 1) :=
-    fun m hg hM hD1 j hj hjT ↦ workerHyp_of (hH1 m hg hM j hj hjT) (hPF0 j hj hjT).hY.apart (hmapE j · hj hjT)
-      (hD1 j hj hjT) (hlw j hj hjT)
+    fun m hg hM hD1 j hj hjT ↦ workerHyp_of (hH1 m hg hM j hj hjT) (hPF0 j hj hjT).hY.apart
+      (fun m' _ ↦ hmapE j m' hj hjT) (hD1 j hj hjT) ((hlw j hj hjT).mono (hHzN m (hM m (Nat.lt_succ_self m))))
   -- the pool's invariant up to `m + 1`, from the footprints below it, no stop before it, `GenSite` and `drain`'s
   -- clauses there
   have hpoolOf : ∀ m (hg : FeetBelow r Hz L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Ro R0 Ex (m + 1))

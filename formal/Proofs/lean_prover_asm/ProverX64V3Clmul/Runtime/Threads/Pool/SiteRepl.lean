@@ -57,8 +57,8 @@ theorem repl_worker_drain (hoff : ∀ cl, (∀ i < 8, ¬ InRange c.dst c.winByte
     (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     (r : Run (arch lib Call Spawn)) {i n : Nat} (hi : 1 ≤ i) (hTi : i < T) {t : Thr MachineState}
     (ht : (r.s n).thr i = some t) (htb : t.tb = tb) (hr : t.mode = .run)
-    (hlw : WordsOff r p i) (hd : AtDrain kw sp p (view t.st ((r.s n).view (arch lib Call Spawn) i)))
-    (hxd : (view t.st ((r.s n).view (arch lib Call Spawn) i)).data = x) (hjn : JoinedH r p i n) {M : Nat}
+    {M : Nat} (hlw : WordsOff r p i M) (hd : AtDrain kw sp p (view t.st ((r.s n).view (arch lib Call Spawn) i)))
+    (hxd : (view t.st ((r.s n).view (arch lib Call Spawn) i)).data = x) (hjn : JoinedH r p i n)
     (hnM : n ≤ M)
     (hg : ∀ k, k ≤ M → siteLg Call x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc) (r.s k).lib)
     (hpool : ∀ m, m < M → PoolAt r p T m)

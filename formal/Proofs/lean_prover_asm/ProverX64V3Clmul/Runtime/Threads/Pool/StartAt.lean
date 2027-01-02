@@ -48,22 +48,22 @@ theorem noStopBefore_after {T d m : Nat} (h : NoStopBefore r T d) (hm : NoStopBe
     rwa [show d + (m' - d) = m' by omega] at h''
 
 /-- **Joined stays joined while the worker keeps the pool's words** (`joinedH_next`). -/
-theorem joinedH_quiet_run {p : BitVec 64} {i n : Nat} (hlw : WordsOff r p i) (hJ : JoinedH r p i n) :
-    ∀ m, n ≤ m → Lift.Quiet r i (WordByte p) n m → JoinedH r p i m := by
+theorem joinedH_quiet_run {p : BitVec 64} {i n N : Nat} (hlw : WordsOff r p i N) (hJ : JoinedH r p i n) :
+    ∀ m, n ≤ m → m ≤ N → Lift.Quiet r i (WordByte p) n m → JoinedH r p i m := by
   intro m hnm
   induction m, hnm using Nat.le_induction with
-  | base => exact fun _ ↦ hJ
+  | base => exact fun _ _ ↦ hJ
   | succ m hnm ih =>
-    intro hq
-    have hJm := ih fun j h1 h2 ↦ hq j h1 (by omega)
-    exact (joinedH_next hlw fun hIS ↦ hq m hnm (by omega) hIS).2 hJm
+    intro hmN hq
+    have hJm := ih (by omega) fun j h1 h2 ↦ hq j h1 (by omega)
+    exact (joinedH_next hlw (fun hIS ↦ hq m hnm (by omega) hIS) hmN).2 hJm
 
 /-- **Where a worker stands at a wait's end**: with the pool closed and quiet at `d` (`CW`: no worker joined) and no
 stop entry of its up to `d`, its `WPos` at `d` is a walked place of its loop (`Walked0` on the run re-based at `d`,
 with its words and its buffer naming only its frame and `Bo`), or a path not walked since some `n₀ ≤ d`, not back
 since. In `drain`, on the way into it and back from it, the worker is joined (in `drain` by `joinedH_quiet_run`: its
 steps there keep the words). -/
-theorem wpos_out {k T i d : Nat} {p sp cura q56 cv : BitVec 64} {Bo : BitVec 64 → Prop} (hlw : WordsOff r p i)
+theorem wpos_out {k T i d : Nat} {p sp cura q56 cv : BitVec 64} {Bo : BitVec 64 → Prop} (hlw : WordsOff r p i d)
     (hi : 1 ≤ i) (hT : i < T) (hcw : CW r p T d) (hns : ∀ n ≤ d, ¬ StopAt r i n)
     (h : WPos (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp cura q56 cv Bo i d) :
     (Walked0 (lib := lib) (Call := Call) (Spawn := Spawn) k (r.after d) p sp cura q56 i ∧
@@ -75,7 +75,7 @@ theorem wpos_out {k T i d : Nat} {p sp cura q56 cv : BitVec 64} {Bo : BitVec 64 
   | load t j ht hr hj hw hR h64 hb _ hx => exact .inl ⟨.inr (.inl ⟨t, j, ht, hr, hj, hw, hR, h64⟩), hx, hb⟩
   | join t ht hr hw hrc hra hR hb _ hx => exact .inl ⟨.inr (.inr ⟨t, ht, hr, hw, hrc, hra, hR⟩), hx, hb⟩
   | into _ _ _ _ _ _ _ _ _ _ hJ _ _ _ _ => exact absurd hJ hnj
-  | drain n _ hnd _ _ _ _ hJ _ hq _ _ _ _ => exact absurd (joinedH_quiet_run hlw hJ d hnd hq) hnj
+  | drain n _ hnd _ _ _ _ hJ _ hq _ _ _ _ => exact absurd (joinedH_quiet_run hlw hJ d hnd le_rfl hq) hnj
   | ret _ _ _ _ _ hJ _ _ => exact absurd hJ hnj
   | stop n₀ hn hst => exact absurd hst (hns n₀ hn)
   | off n₀ hn hfrom hbk _ => exact .inr ⟨n₀, hn, hfrom, hbk⟩
@@ -239,7 +239,7 @@ def StOut (k : Nat) (r : Run (arch lib Call Spawn)) (L : PoolLayout) (sp0 : Nat 
 /-- **The next window's start at a wait's end `b`** (`WinStart` on `r.after b`, the workers still in their start
 `StOut`): from the pool's invariant and `CW` at `b` (`poolAt_after`, `cw_after`, `gs_after`, `h0_after`), no stop
 entry up to `b` included (`hN1`: `noStopBefore_of_not` in `WinEnd`'s other branch), the pool's words off the library
-(`hlw`, `WordsOff`: over every moment, to be limited to the window, `WINDOW-HORIZONS.md`), each worker's place at
+(`hlw`, `WordsOff` up to `b`), each worker's place at
 `b` (`WPos`), its parking premises at the horizon `b`
 (`ParkFeet`), what its paths not walked leave buffered up to `b` (`OffBuf`), its `Bo` off the pool's words; and from
 the window's start its `hPS0` and its starts' facts (`St`). By `wpos_out` each worker at `b`
@@ -253,7 +253,7 @@ theorem winStart_out {sp0 : Nat → BitVec 64} {num : Nat → Nat} {Bo K : Nat �
     {Kb : Nat → Nat → BitVec 64 → Prop} {St : Nat → Prop} {Wf : Nat → Nat → BitVec 64 → Prop} {b : Nat}
     (h0 : BufsOk (r.s 0)) (hnone : ∀ j m, L.T ≤ j → ¬ IS r j m)
     (hP : PoolAt r L.p L.T b) (hcw : CW r L.p L.T b) (hN1 : NoStopBefore r L.T (b + 1))
-    (hlw : ∀ j, 1 ≤ j → j < L.T → WordsOff r L.p j)
+    (hlw : ∀ j, 1 ≤ j → j < L.T → WordsOff r L.p j b)
     (hPF : ∀ j, 1 ≤ j → j < L.T → ParkFeet Call k r L rt j (num j) b (sp0 j) Wf)
     (hpk : ∀ j, 1 ≤ j → j < L.T → ∀ n₀ t₀, (r.s n₀).thr j = some t₀ →
       ParkAt k (sp0 j - 376#64) L.p (Start.blockOf (L.tls j).1 (addrOf currentDtpoffLabel))

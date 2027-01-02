@@ -141,8 +141,8 @@ theorem wordsOff_of_block {rt : Runtime} {A : AllocEntries} {B : G → BitVec 64
     {Img : BitVec 64 → Prop} {off : BitVec 64} (hAC : AllocCalls rt A Call off B K Img)
     {r : Run (arch lib Call Spawn)}
     (hok : ∀ m, Call.ok (r.s m).lib) {pb : BitVec 64} {n : Nat} (hB : ∀ m, B (r.s m).lib pb n) {p : BitVec 64}
-    (hin : ∀ q, WordByte p q → InRange pb n q) (i : Nat) : WordsOff r p i :=
-  wordsOff_of_live (Img := Img) hAC.2.1 hok fun m q hq ↦ .inl ⟨pb, n, hB m, hin q hq⟩
+    (hin : ∀ q, WordByte p q → InRange pb n q) (i N : Nat) : WordsOff r p i N :=
+  wordsOff_of_live (Img := Img) hAC.2.1 hok (fun m q hq ↦ .inl ⟨pb, n, hB m, hin q hq⟩) N
 
 end
 

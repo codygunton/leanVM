@@ -82,7 +82,7 @@ theorem tail_carry {w s x : Nat} {eX : Ent} (hwx : w ≤ x) (hcw : CW r p T w)
     have ih := ih (by omega) (by omega)
     have hinv := hpool m (by omega)
     have hwork := hwk m (by omega)
-    have hlw : ∀ i, 1 ≤ i → i < T → WordsOff r p i := fun _ _ _ ↦ hlF
+    have hlw : ∀ i, 1 ≤ i → i < T → WordsOff r p i (m + 1) := fun _ _ _ m' q _ ↦ hlF m' q
     by_cases h0 : IS r 0 m
     · rcases Nat.lt_trichotomy m x with hmx | hmx | hxm
       · -- a step of the code between the sites, or the store to the counter
