@@ -45,16 +45,16 @@ abbrev tabCuts (l : List Nat) : List Nat := l ++ [5313] ++ (jumpTargets.map Prod
   tramp := ProverX64V3Clmul.KeccakGkr.ProverSumsClosure1.entryLabel
   slots := [(368, 8, .kept .r9), (400, 8, .kept .rdi), (80, 8, .kept .r8), (48, 8, .lock), (208, 4, .zero)]
   hslots := [(368, 8, .kept .r9), (400, 8, .kept .rdi), (80, 8, .kept .r8)]
-  callRegs := [(.r12, .kept .r12)]
-  outRegs := [(.r12, .kept .r12), (.r14, .word 24)]
+  callRegs := [(.rbp, .kept .rbp), (.r12, .kept .r12)]
+  outRegs := [(.rbp, .kept .rbp), (.r12, .kept .r12), (.r14, .word 24)]
   headRegs := []
   itO := 40
 
 /-- The head's registers at the inline path and the pool. -/
-@[expose] def tabRs : List (Reg64 × Sym) := [(.r13, tabK.nS), (.r15, tabK.itS), (.r12, .reg .r12), (.r14, .load 0 24 8)]
+@[expose] def tabRs : List (Reg64 × Sym) := [(.r13, tabK.nS), (.r15, tabK.itS), (.rbp, .reg .rbp), (.r12, .reg .r12), (.r14, .load 0 24 8)]
 
 /-- The wake loop's registers. -/
-@[expose] def tabR : WakeRegs := ⟨.r13, .rbx, .r14, .rbp, [.r15, .r12]⟩
+@[expose] def tabR : WakeRegs := ⟨.r13, .rbx, .r14, .rbp, [.r15, .rbp, .r12]⟩
 
 /-- The pool's path's cuts. -/
 abbrev tabPool : List Nat := tabCuts [5481, 5244, 5491, 5250, 5261, 5266, 5327]
@@ -132,29 +132,29 @@ theorem tabH_ok : leafOk tabK tabRs ktabHead.S2 = true ∧ leafOk tabK tabRs kta
   saved := by decide
 
 omit [Kraken.Labels] in
-theorem tabD_okL : leavesOk (lockGood tabK tabRs .r15 .rbx [.r12] 5481 .rdx false) lockBad
+theorem tabD_okL : leavesOk (lockGood tabK tabRs .r15 .rbx [.rbp, .r12] 5481 .rdx false) lockBad
     (leavesOf (run code jumpTargets tabPool 5206 (lockS 74480))) = true := by
   rw [ktabLock]; heavy_decide
 
 omit [Kraken.Labels] in
-theorem tabD_okS : setupOk tabR .r15 .rbx (krW [.r12] .rdx false) (DispWake.got tabW).sysR (DispWake.got tabW).head
+theorem tabD_okS : setupOk tabR .r15 .rbx (krW [.rbp, .r12] .rdx false) (DispWake.got tabW).sysR (DispWake.got tabW).head
     (leavesOf (run code jumpTargets tabPool 5481 (wake0S .r15))) = true := by
   rw [ktabSetup]; heavy_decide
 
 omit [Kraken.Labels] in
-theorem tabD_okC : callOk .r15 (krW [.r12] .rdx false) tabK.back (leavesOf (run code jumpTargets tabPool 5244 (callS 74480))) = true := by
+theorem tabD_okC : callOk .r15 (krW [.rbp, .r12] .rdx false) tabK.back (leavesOf (run code jumpTargets tabPool 5244 (callS 74480))) = true := by
   rw [ktabCall]; heavy_decide
 
 omit [Kraken.Labels] in
-theorem tabD_okJ : j0Ok .r15 [.r12] 5250 .rdx false (leavesOf (run code jumpTargets tabPool 5247 (joinS .r15))) = true := by
+theorem tabD_okJ : j0Ok .r15 [.rbp, .r12] 5250 .rdx false (leavesOf (run code jumpTargets tabPool 5247 (joinS .r15))) = true := by
   rw [ktabJ0]; heavy_decide
 
 omit [Kraken.Labels] in
-theorem tabD_okCl : leavesOk (closeGood .r15 [.r12] 5266 .rdx) (closeBad .rdx) (leavesOf (run code jumpTargets tabPool 5250 (joinS .r15))) = true := by
+theorem tabD_okCl : leavesOk (closeGood .r15 [.rbp, .r12] 5266 .rdx) (closeBad .rdx) (leavesOf (run code jumpTargets tabPool 5250 (joinS .r15))) = true := by
   rw [ktabClose]; heavy_decide
 
 omit [Kraken.Labels] in
-theorem tabD_okU : leavesOk (unlockGood tabK [.r12]) unlockBad
+theorem tabD_okU : leavesOk (unlockGood tabK [.rbp, .r12]) unlockBad
     (leavesOf (run code jumpTargets tabPool 5266 (unS 74480 40 48 .r15))) = true := by
   rw [ktabUn]; heavy_decide
 
@@ -166,7 +166,7 @@ theorem tabD_okU : leavesOk (unlockGood tabK [.r12]) unlockBad
   cuts := tabPool
   pR := .r15
   lim := .rbx
-  kr := [.r12]
+  kr := [.rbp, .r12]
   wake0 := 5481
   lvL := leavesOf (run code jumpTargets tabPool 5206 (lockS 74480))
   wL := ktabLock.trans (by rw [ktabLock]; rfl)
@@ -202,12 +202,12 @@ theorem tabD_okU : leavesOk (unlockGood tabK [.r12]) unlockBad
   okCs := by decide
 
 omit [Kraken.Labels] in
-theorem tabI_okI : inlOk tabK [(.r15, .it), (.r12, .kept .r12), (.r14, .word 24)]
+theorem tabI_okI : inlOk tabK [(.r15, .it), (.rbp, .kept .rbp), (.r12, .kept .r12), (.r14, .word 24)]
     (leavesOf (run code jumpTargets (tabCuts [5325, 5327]) 5318 (inlS 74480))) = true := by
   rw [ktabInl]; heavy_decide
 
 omit [Kraken.Labels] in
-theorem tabI_okT : clrOk tabK [(.r15, .it), (.r12, .kept .r12), (.r14, .word 24)]
+theorem tabI_okT : clrOk tabK [(.r15, .it), (.rbp, .kept .rbp), (.r12, .kept .r12), (.r14, .word 24)]
     (leavesOf (run code jumpTargets (tabCuts [5325, 5327]) 5325 (clrS tabK [.r15]))) = true := by
   rw [ktabClr]; heavy_decide
 
@@ -215,7 +215,7 @@ theorem tabI_okT : clrOk tabK [(.r15, .it), (.r12, .kept .r12), (.r14, .word 24)
 @[expose] def tabI : InlCode code tabK tabRs where
   jt := jumpTargets
   cuts := tabCuts [5325, 5327]
-  tr := [(.r15, .it), (.r12, .kept .r12), (.r14, .word 24)]
+  tr := [(.r15, .it), (.rbp, .kept .rbp), (.r12, .kept .r12), (.r14, .word 24)]
   itR := [.r15]
   lvI := leavesOf (run code jumpTargets (tabCuts [5325, 5327]) 5318 (inlS 74480))
   wI := ktabInl.trans (by rw [ktabInl]; rfl)
@@ -237,7 +237,7 @@ theorem tabOpen : run code jumpTargets (tabCuts [5235]) tabH.pool (lockS 74480) 
   ktabOpen.trans (by rw [ktabOpen]; rfl)
 
 omit [Kraken.Labels] in
-theorem tabOpen_ok : leavesOk (fun lf ↦ lockCore tabK tabRs .r15 5235 lf && (openRest lf && [Reg64.r12].all fun r ↦ decide (lf.S.reg r = some (.reg r)))) lockBad
+theorem tabOpen_ok : leavesOk (fun lf ↦ lockCore tabK tabRs .r15 5235 lf && (openRest lf && [Reg64.rbp, .r12].all fun r ↦ decide (lf.S.reg r = some (.reg r)))) lockBad
     (leavesOf (run code jumpTargets (tabCuts [5235]) 5206 (lockS 74480))) = true := by
   rw [ktabOpen]; heavy_decide
 
@@ -247,7 +247,7 @@ theorem tabOpen_ok : leavesOk (fun lf ↦ lockCore tabK tabRs .r15 5235 lf && (o
   opn := 5235
   fuel := 60
   pR := .r15
-  keep := [.r12]
+  keep := [.rbp, .r12]
   len := 20
   over := 19
 

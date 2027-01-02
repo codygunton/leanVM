@@ -93,6 +93,8 @@ structure JobEnd [Host] {α : Type} (K : DispSite) (k : Nat) (c : LCall) (W : WS
     (σ' : RtState) (lines' : Nat → BitVec 64 × Nat) (cs : List Claim) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + K.done)
   regs : ∀ r ∈ K.outRegs, reg st.data r.1 = r.2.eval c.dc d0
+  /-- The words that the head put in the frame. -/
+  words : ∀ s ∈ K.hslots, s.2.1 = 8 → WordAt st.data.dmem (c.l + BitVec.ofNat 64 s.1) 8 (s.2.2.eval c.dc d0).toNat
   site : SiteEnd K c σc lines Bf d0 σ' lines' st.data
   keep : ∀ b ∈ σc.live, (∀ i < c.X.T, b ≠ lineBlock (lines i)) → b ∈ σ'.live
   born : ∀ b ∈ σ'.live, b ∉ σc.live → ∀ q, InRange b.1 b.2 q → RtMem σc c.X.T lines d0.dmem q
@@ -240,7 +242,33 @@ theorem job_pool (P : SiteKit K) (hp : Placed code k) (he : LEntry c) (hK : Site
   have S2 : SlotsAt c W σc lines st.data.dmem n γ.rt lines' cs st2.data.dmem :=
     ⟨p4, fun w hw ↦ (p5 w hw).1, fun w hw b hb ↦ ⟨((p5 w hw).2 b hb).1, fun x hx ↦ hrt2 (((p5 w hw).2 b hb).2.1 x hx)⟩,
       fun w hw b hb ↦ ⟨((p5 w hw).2 b hb).2.2.1, fun w' hw' ↦ by rw [hll w' hw']; exact ((p5 w hw).2 b hb).2.2.2 w' hw'⟩⟩
-  refine ⟨γ.rt, lines', cs, E.pc, E.regs, .of_open hT L.hole E, fun b hb hne ↦ s4 b hb hne, fun b hb hn x hx ↦ hrt2 (s6 b hb hn x hx), S2.move ok fun w hw x hx ↦ hjoin fun hf ↦ ?_,
+  have hwords : ∀ s ∈ K.hslots, s.2.1 = 8 → WordAt st'.data.dmem (c.l + BitVec.ofNat 64 s.1) 8 (s.2.2.eval c.dc st.data).toNat := fun s hs h8 ↦ by
+    have hsl := List.all_eq_true.mp P.D.okHs s hs
+    have hsl := of_decide_eq_true hsl
+    have hs8 : 16 ≤ s.1 ∧ s.1 + s.2.1 ≤ (K.fsz - 8) ∧ 0 < s.2.1 ∧ s.2.1 ≤ 8 := of_decide_eq_true (List.all_eq_true.mp P.D.okSl s hsl)
+    have hw := OF.memV.keep.slots s hsl
+    rw [h8] at hw
+    refine hw.of_agree fun i hi ↦ ?_
+    have hf := (hr.headInv hK he L.free).fr
+    rw [show c.dc.base = c.l from rfl, Prove.add_add_ofNat]
+    have hst : K.Stk c.dc (c.l + BitVec.ofNat 64 (s.1 + i)) := hf.frame_stack (by omega)
+    have hx := he.stk_ret ((hK.stk_iff he).mp hst)
+    have hnS := hr.stackX _ (.inl hx)
+    have hnF : ¬c.X.Fixed st.data.dmem (c.l + BitVec.ofNat 64 (s.1 + i)) := fun h ↦ hnS (Disp.shared_iff.mpr (.inl h))
+    refine (hjoin hnF).trans (hWM.keep _ (fun hs ↦ ?_) (fun {o} h1 _ hp ↦ hnF (.inl ⟨hT, hT, .inl (inRange_sub hp h1)⟩)) (fun h ↦ ?_) (fun h ↦ hnS (.inl (.inl (hr.late_pool hT h)))) fun h ↦ (ours_off he hr (j.out _ h).2).2.2.1 hx)
+    · have hb : (c.dc.base + BitVec.ofNat 64 (s.1 + i)).toNat = c.dc.base.toNat + (s.1 + i) := hf.base_add (by omega)
+      have h8 : (c.dc.base + 8#64).toNat = c.dc.base.toNat + 8 := by have := hf.top; have := hf.f24; exact NativeRustcX64.Sym.toNat_add_ofNat _ _ (by omega)
+      have := hf.lo; have := hf.top; have := hf.f24; have hst' := L.stack
+      have e1 : (c.dc.base + 8#64 - BitVec.ofNat 64 (S + drainFrame)).toNat = c.dc.base.toNat + 8 - (S + drainFrame) := by
+        rw [NativeRustcX64.Sym.toNat_sub_of_le _ _ (by rw [BitVec.toNat_ofNat, h8]; omega), h8, BitVec.toNat_ofNat]; omega
+      unfold scratch at hs
+      rw [show rspOf m = c.dc.base + 8#64 from OF.rsp, show c.l = c.dc.base from rfl, ProverX64V3Clmul.Runtime.inRange_iff (by rw [e1]; omega), e1, hb] at hs
+      omega
+    · rcases hrt2 h with h' | h' | ⟨i, hi, h'⟩
+      · exact hr.fix_off he (.inl hx) (.inl h')
+      · exact hr.fix_off he (.inl hx) (.inr h')
+      · exact hnS (Disp.shared_iff.mpr (.inr ⟨i, hi, h'⟩))
+  refine ⟨γ.rt, lines', cs, E.pc, E.regs, hwords, .of_open hT L.hole E, fun b hb hne ↦ s4 b hb hne, fun b hb hn x hx ↦ hrt2 (s6 b hb hn x hx), S2.move ok fun w hw x hx ↦ hjoin fun hf ↦ ?_,
     cs', q1, fun cl hcl ↦ ?_⟩
   · rcases hx with hx | ⟨b, hb, hx⟩
     · exact hBF (j.line w hw x hx) hf
@@ -435,7 +463,10 @@ theorem job_clear (P : SiteKit K) (hp : Placed code k) (he : LEntry c) (hK : Sit
   have hfix2 : ∀ {x}, x ≠ c.X.it → c.X.Shared lines st.data.dmem x → ¬RtMem σc c.X.T lines st.data.dmem x → s3.data.dmem.get? x = dm.dmem.get? x := fun {x} h1 h2 h3 ↦
     (e6 x h1).trans (R.same x fun h ↦ h.elim (fun h ↦ hstkS (hZ _ h) h2) fun h ↦ h.elim (fun h ↦ (hBs h).1 h2) fun h ↦ h3 (hm0 h))
   have hS2 := R.slots
-  refine ⟨e1, e4, ⟨e2, e3.trans hdf, hkept, fun x hx ↦ ?_, e7, fun x hx ↦ hm0 (t5 x hx), fun i hi x hx ↦ hm0 (t3 i hi x hx), t7,
+  refine ⟨e1, e4, fun s hs h8 ↦ (hsl2 s hs h8).of_agree fun i hi ↦ e6 _ fun h ↦ hstkS (x := c.l + BitVec.ofNat 64 s.1 + BitVec.ofNat 64 i) (by
+      have := hsl8 s (hhs s hs)
+      rw [Prove.add_add_ofNat]
+      exact hf.frame_stack (o := s.1 + i) (by omega)) (by rw [show c.l + BitVec.ofNat 64 s.1 + BitVec.ofNat 64 i = c.X.it from h]; exact Disp.shared_iff.mpr (.inl hitF)), ⟨e2, e3.trans hdf, hkept, fun x hx ↦ ?_, e7, fun x hx ↦ hm0 (t5 x hx), fun i hi x hx ↦ hm0 (t3 i hi x hx), t7,
       ProverX64V3Clmul.DispKit.tls_of_same t2 e5 e6 fun i hi x hq hx ↦ ?_, hrt, fun x hx _ ↦ L.hole _ _ hrt x hx, fun hT ↦ ?_⟩, t4, fun b hb hn x hx ↦ hm0 (t6 b hb hn x hx), ?_,
       cs, hS2.tiles, fun cl hcl ↦ ?_⟩
   · refine (e6 x fun h ↦ hx (.inl (.inl h))).trans ((R.same x fun h ↦ hx ?_).trans ?_)
