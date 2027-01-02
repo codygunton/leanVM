@@ -55,6 +55,10 @@ theorem claimsHeld_keep {cs : List LeanVM.Protocol.Verifier.ColumnClaim} (h : Cl
     exact part_same (held_same h2 hb) (o := 56 * i) (n := 56) (by omega) _ (by omega)
   exact ⟨⟨let ⟨c, h, _⟩ := V; ⟨c, h⟩, usize_copy c2 (B (by decide)), value_keep c3 (B (by decide))⟩, V⟩
 
+theorem vecOwn_keep {size : Nat} (h : VecOwn own d size p) (hs : ∀ i < 16, d'.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i)) : VecOwn own d' size p :=
+  let ⟨b, cap, h1, h2, h3⟩ := h
+  ⟨b, cap, usize_copy h1 fun i hi ↦ hs i (by omega), usize_copy h2 fun i hi ↦ by rw [off_add]; exact hs _ (by omega), h3⟩
+
 theorem prodsAt_keep {ps : List (Nat × Nat × E)} (h : ProdsAt d p ps) (hs : ∀ i < 40 * ps.length, d'.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i)) : ProdsAt d' p ps :=
   ⟨h.1, fun i hi ↦ have ⟨h1, h2, h3⟩ := h.2 i hi
     ⟨usize_copy h1 (part_same hs (by omega)), usize_copy h2 (part_same hs (by omega)), value_keep h3 (part_same hs (by omega))⟩⟩

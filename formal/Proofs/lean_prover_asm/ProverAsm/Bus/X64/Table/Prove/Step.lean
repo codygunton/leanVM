@@ -109,7 +109,7 @@ theorem WordsZ.stay (h : WordsZ c m) (s : StayW c W L bs m m') (hc : clearAll L 
 
 theorem Words1.stay {P : Ptrs} (h : Words1 c P m) (s : StayW c W L bs m m') (hc : clearAll L [1344, 1352, 1360, 1280, 1288, 312, 1264, 1904] = true := by decide) : Words1 c P m' :=
   ⟨⟨s.word hc (by decide) h.tables.1, s.word hc (by decide) h.tables.2.1, s.word hc (by decide) h.tables.2.2⟩, ⟨s.word hc (by decide) h.eqr.1, s.word hc (by decide) h.eqr.2⟩,
-    ⟨s.word hc (by decide) h.chi.1, s.word hc (by decide) h.chi.2⟩, s.word hc (by decide) h.limit⟩
+    ⟨s.word hc (by decide) h.chi.1, s.word hc (by decide) h.chi.2⟩, s.word hc (by decide) h.limit, h.align⟩
 
 theorem Words2.stay [Kraken.Labels] (h : Words2 c m) (s : StayW c W L bs m m') (hc : clearAll L [88, 1912, 1920] = true := by decide) (hz : clearAll L [1712, 672] = true := by decide) : Words2 c m' :=
   ⟨s.word hc (by decide) h.inTask, s.word hc (by decide) h.fs, s.word hc (by decide) h.last, h.zeta.stay s hz⟩

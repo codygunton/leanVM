@@ -27,23 +27,23 @@ set_option Elab.async false
 
 @[expose] public section
 
-sym_walk w_cJh0 := run code jumpTargets cutsB (cJh 0).i (cJh 0).S
+sym_walk w_cJh0 := run code jumpTargets cutsK (cJh 0).i (cJh 0).S
 
-sym_walk w_cJh1 := run code jumpTargets cutsB (cJh 1).i (cJh 1).S
+sym_walk w_cJh1 := run code jumpTargets cutsK (cJh 1).i (cJh 1).S
 
-sym_walk w_cJh2 := run code jumpTargets cutsB (cJh 2).i (cJh 2).S
+sym_walk w_cJh2 := run code jumpTargets cutsK (cJh 2).i (cJh 2).S
 
-sym_walk w_cG0 := run code jumpTargets cutsB (cG 0).i (cG 0).S
+sym_walk w_cG0 := run code jumpTargets cutsK (cG 0).i (cG 0).S
 
-sym_walk w_cG1 := run code jumpTargets cutsB (cG 1).i (cG 1).S
+sym_walk w_cG1 := run code jumpTargets cutsK (cG 1).i (cG 1).S
 
-sym_walk w_cG2 := run code jumpTargets cutsB (cG 2).i (cG 2).S
+sym_walk w_cG2 := run code jumpTargets cutsK (cG 2).i (cG 2).S
 
-sym_walk w_cGr0 := run code jumpTargets cutsB (cGr 0).i (cGr 0).S
+sym_walk w_cGr0 := run code jumpTargets cutsK (cGr 0).i (cGr 0).S
 
-sym_walk w_cGr1 := run code jumpTargets cutsB (cGr 1).i (cGr 1).S
+sym_walk w_cGr1 := run code jumpTargets cutsK (cGr 1).i (cGr 1).S
 
-sym_walk w_cGr2 := run code jumpTargets cutsB (cGr 2).i (cGr 2).S
+sym_walk w_cGr2 := run code jumpTargets cutsK (cGr 2).i (cGr 2).S
 
 /-- The call of `grow_one` on the jobs at 5020: their capacity and buffer (`736`, `744`) its memory results
 (ghosts 84, 82), the other ghosts as they were. -/
@@ -62,7 +62,7 @@ def cJhChk (s : Nat) (S0 S1 S2 : SState) : Bool :=
 def cGChk (s : Nat) (S : SState) : Bool := quietChk [] (cG s) (cGr s) 8 S
 
 /-- The new job's slot's address (ghost 123), past the jobs in the new buffer. -/
-def σGr : List (Nat × Sym) := [(123, addS (.var 82) (.bin .shl .W64 (.var 83) (.lit 4)))]
+def σGr : List (Nat × Sym) := [(123, adS (.var 82) (.bin .shl .W64 (.var 83) (.lit 4)))]
 
 /-- `cGr s`'s walk: the new buffer copied to `8`, to the new job's slot (region 8, new). -/
 def cGrChk (s : Nat) (S : SState) : Bool :=

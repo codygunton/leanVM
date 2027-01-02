@@ -78,7 +78,7 @@ def RV.wsavs : RV → List Nat
 
 /-- **A site's code.** `pR` holds the pool; `lk` holds the dispatch lock's address in the release, or `lslot` is the frame's slot of it, or neither;
 `frW` are the frame's slots (offset, size) that the publication writes; the job's environment is at `env(%rsp)`.
-`lits` are the registers that the window sets to a literal, `wrs` the frame's words that it writes, each with the register that it stores there. These words are among `frW`.
+`lits` are the registers that the window sets to a literal, `wrs` the frame's words that it writes, each with the register that it stores there: `pO`, which has the pool, or one that the publication leaves. These words are among `frW`.
 `pO` holds the pool at the opening, where that is not yet `pR`; then `pslot` is the frame's word that the publication writes the pool to, and from which the window and the release read it.
 `tkO`: the frame's word that holds the count of the tasks, where no register `tk` does. `lkW` are the registers into which the window puts the lock's address. -/
 structure SiteC where
@@ -147,8 +147,17 @@ def keep : List Reg64 := C.lk.toList ++ C.keptR
 /-- The register `r`'s variable at the opening. -/
 def regVar (r : Reg64) : Nat := 20 + allRegs.idxOf r
 
+/-- The value that the window stores from the register `r`, over the opening's variables: the pool from `pO`. -/
+def winSym (r : Reg64) : Sym := if r = C.pO then .var 1 else .var (regVar r)
+
+/-- This value, from the state `s` before the publication. -/
+def winV (pool : BitVec 64) (s : MachineData) (r : Reg64) : BitVec 64 := if r = C.pO then pool else reg s r
+
+/-- The frame's words that hold the pool at the end of the wait. -/
+def poolWs : List Nat := C.pslot.toList ++ C.wrs.filterMap fun p ↦ if p.2 = C.pO then some p.1 else none
+
 def hd : Open.St := Open.cutOf C.cert C.code 60 C.openI (Open.openSt C.pO C.pslot.toList C.cert)
-def fins : Open.Vals := Open.finalsOf C.cert C.code 60 (C.wrs.map fun p ↦ (p.1, .var (regVar p.2))) C.hd
+def fins : Open.Vals := Open.finalsOf C.cert C.code 60 (C.wrs.map fun p ↦ (p.1, C.winSym p.2)) C.hd
 def wcode : List Directive := (C.code.drop C.ret).take (C.out + 1)
 def table : List (Nat × Quiet.AS) := Quiet.table C.pR C.slots C.wcode C.out (Quiet.start C.known)
 
@@ -182,7 +191,7 @@ def pubLeaf (lf : Leaf) : Bool :=
   isAt lf.stop && ((decide (lf.stop = .at C.openI) && lf.S.reg .rsp == some (.ptr 0 0) && lf.S.reg C.pO == some (.load 2 0 8) &&
     (C.pslot.toList.all (fun o ↦ wroteAt 0 o 8 (.load 2 0 8) lf.S.mem && decide (o + 8 ≤ C.N)) && C.vias.all (fun p ↦ lf.S.reg p.1 == some (.reg p.1)) &&
       C.tkO.toList.all fun o ↦ decide (o + 8 ≤ C.N)) &&
-    C.keptR.all (fun r ↦ lf.S.reg r == some (.reg r)) && C.wrs.all (fun p ↦ lf.S.reg p.2 == some (.reg p.2)) &&
+    C.keptR.all (fun r ↦ lf.S.reg r == some (.reg r)) && C.wrs.all (fun p ↦ decide (p.2 = C.pO) || lf.S.reg p.2 == some (.reg p.2)) &&
     C.lk.toList.all (fun r ↦ lf.S.reg r == some lockU) &&
     lf.S.mem.all (fun w ↦ (w.r == 1 && inW pubW w) || (w.r == 0 && inW C.frW w)) && writesIn [0, 1] lf.S &&
     wroteAt 1 128 8 (.lit 0) lf.S.mem && wroteAt 1 384 8 (.lit 0) lf.S.mem && wroteAt 1 512 8 (.ptr 0 C.env) lf.S.mem &&
@@ -205,7 +214,7 @@ def finOk : Bool :=
   isCallee C.pR && C.fins.regs.lookup C.pR == some (.var 1) &&
     (C.keep.all (fun r ↦ isCallee r && C.fins.regs.lookup r == some (.var (regVar r))) &&
       C.vias.all fun p ↦ isCallee p.2 && C.fins.regs.lookup p.2 == some (.var (regVar p.1))) &&
-    C.lits.all (fun x ↦ isCallee x.1 && C.fins.regs.lookup x.1 == some (.lit x.2)) && C.wrs.all fun p ↦ C.fins.slots.lookup p.1 == some (.var (regVar p.2))
+    C.lits.all (fun x ↦ isCallee x.1 && C.fins.regs.lookup x.1 == some (.lit x.2)) && ((C.regs.all fun p ↦ match p.2 with | .win _ => decide (p.1 ≠ C.pO) | _ => true) && C.wrs.all fun p ↦ C.fins.slots.lookup p.1 == some (C.winSym p.2))
 
 /-- What the code after the wait uses, as at the call. -/
 def waitRegs : List (Reg64 × Quiet.AV) :=
@@ -220,7 +229,7 @@ def waitOk : Bool :=
 
 /-- At the wait's end: region 0 the frame's `N` bytes, region 1 the `Pool`, region 2 `GLOBAL_PANIC_COUNT`. -/
 def relS : SState := initRo [2] [C.N, 640, 8] ((.rsp, .ptr 0 0) :: (C.pR, .ptr 1 0) :: (C.lk.toList ++ C.lkW).map (·, .ptr 1 536))
-  [(globalPanicCountLabel, 2)] [] (C.lslot.toList.map (fun o ↦ (.load 0 o 8, 1, 536)) ++ C.pslot.toList.map fun o ↦ (.load 0 o 8, 1, 0))
+  [(globalPanicCountLabel, 2)] [] (C.lslot.toList.map (fun o ↦ (.load 0 o 8, 1, 536)) ++ C.poolWs.map fun o ↦ (.load 0 o 8, 1, 0))
 
 abbrev gpcU : SBool := .not (.cmp .eq .W64 (.bin .and .W64 (.bin .shl .W64 (.load 2 0 8) (.lit 1)) (.bin .shl .W64 (.load 2 0 8) (.lit 1))) (.lit 0))
 abbrev ppU : SBool := .not (.cmp .eq .W8 (.bin .and .W8 (.un (.zext .W8) .W32 (.load 1 548 1)) (.un (.zext .W8) .W32 (.load 1 548 1))) (.lit 0))
@@ -310,7 +319,7 @@ structure PubEnd [Host] (C : SiteC) (k : Nat) (pool F : BitVec 64) (s0 : Machine
   vias : ∀ p ∈ C.vias, reg st.data p.1 = reg s0 p.1
   lk : ∀ r ∈ C.lk.toList, reg st.data r = pool + BitVec.ofNat 64 536
   kept' : ∀ r ∈ C.keptR, reg st.data r = reg s0 r
-  wrs : ∀ p ∈ C.wrs, reg st.data p.2 = reg s0 p.2
+  wrs : ∀ p ∈ C.wrs, reg st.data p.2 = C.winV pool s0 p.2
   df : st.data.df = false
   kept : Kept s0.dmem st.data.dmem
   off : ∀ q, ¬ InRange pool 640 q → (∀ s ∈ C.frW, ¬ InRange (F + BitVec.ofNat 64 s.1) s.2 q) → st.data.dmem.get? q = s0.dmem.get? q
@@ -422,7 +431,7 @@ theorem pub_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) {st : MachineS
     | none => rfl
     | some o => exact ProverX64V3Clmul.Trace.load_eq_wordOf' env 0 o 8
   refine .done _ ⟨hpc6, ?_, (hm6.regs _ _ hpR6).trans hL20, fun o ho ↦ ?_, fun p hp ↦ hm6.regs _ _ (beq_iff_eq.1 (List.all_eq_true.mp hvi6 p hp)), fun r hr ↦ ?_, fun r hr ↦ ?_,
-    fun p hp ↦ hm6.regs _ _ (beq_iff_eq.1 (List.all_eq_true.mp hwr6 p hp)), hm6.df.trans hdf, hm6.kept_ro hwf, fun q hq hfr ↦ ?_,
+    fun p hp ↦ ?_, hm6.df.trans hdf, hm6.kept_ro hwf, fun q hq hfr ↦ ?_,
     fun i hi hn ↦ ?_, hw6 (x := 0#64) (v := .lit 0) hb1 (by decide) w128 rfl (by decide),
     hw6 (x := 0#64) (v := .lit 0) hb1 (by decide) w384 rfl (by decide),
     hw6 (v := .ptr 0 C.env) hb1 (by decide) w512 ?_ (e8 _),
@@ -437,6 +446,13 @@ theorem pub_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) {st : MachineS
     exact ⟨this.2, hw6 hb0 this.2 this.1 hL20 (e8 _)⟩
   · exact (hm6.regs _ _ (beq_iff_eq.1 (List.all_eq_true.mp hlk6 r hr))).trans hlock
   · exact hm6.regs _ _ (beq_iff_eq.1 (List.all_eq_true.mp hkp6 r hr))
+  · unfold SiteC.winV
+    split
+    · rename_i e
+      rw [e]
+      exact (hm6.regs _ _ hpR6).trans hL20
+    · rename_i e
+      exact hm6.regs _ _ (beq_iff_eq.1 ((Bool.or_eq_true_iff.1 (List.all_eq_true.mp hwr6 p hp)).resolve_left fun h ↦ e (of_decide_eq_true h)))
   · by_cases hf : InRange F C.N q
     · obtain ⟨i, hi, rfl⟩ := inRange_eq hf
       refine region_byte hm6 hb0 hi (findWrite_none fun w hw hr hin ↦ ?_)
@@ -494,7 +510,7 @@ theorem rel_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) {st : MachineS
     (hgn : NoWrap (addrOf globalPanicCountLabel) 8) (h01 : Apart F C.N pool 640) (h02 : Apart F C.N (addrOf globalPanicCountLabel) 8)
     (h12 : Apart pool 640 (addrOf globalPanicCountLabel) 8)
     (hlk : ∀ o ∈ C.lslot.toList, WordAt st.data.dmem (F + BitVec.ofNat 64 o) 8 (pool + BitVec.ofNat 64 536).toNat)
-    (hps : ∀ o ∈ C.pslot.toList, WordAt st.data.dmem (F + BitVec.ofNat 64 o) 8 pool.toNat) (hv : XVals pool st.data.dmem) :
+    (hps : ∀ o ∈ C.poolWs, WordAt st.data.dmem (F + BitVec.ofNat 64 o) 8 pool.toNat) (hv : XVals pool st.data.dmem) :
     Eventually (step1 Host.exe) (RelEnd C k pool F st.data) st := by
   let env : Env := { Env.ofMachine st.data [(F, C.N), (pool, 640), (addrOf globalPanicCountLabel, 8)] with roRegions := [2] }
   have hwf : env.WFRo := by

@@ -27,7 +27,7 @@ example [Host] (row : ViewHandoff) {Block : Type} {C : Callees (EntryTypes RunTr
     {e : Execution (EntryTypes RunTrace Block)} {ks : Blocks} {ebl kbl : List HeapBlock} {mx : MachineData} {cold : Option Nat} {T : Nat} {pool wp : BitVec 64} {sc : Scratches} {r : Nat → MachineState} {i : Nat}
     (h : EntryPremises C Rel b x tb cell off Hm Sw So cd σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc r i) :=
   have ⟨szs, secs, sp, sq, sv, E⟩ := h.secs
-  row C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd h.code h.list h.more h.link E h.library h.worker h.model σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc h.entry r i h.trace h.base h.start
+  row C Rel b x tb cell off Hm szs secs sp sq sv Sw So cd h.code h.list h.more h.link E h.library h.worker h.hole h.model σ0 program bl m σ e ks ebl kbl mx cold T pool wp sc h.entry r i h.trace h.base h.start
 
 attribute [local instance high] host2
 attribute [local instance high] instLabelsOfHost

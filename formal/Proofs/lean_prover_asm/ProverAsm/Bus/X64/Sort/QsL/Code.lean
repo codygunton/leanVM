@@ -228,8 +228,8 @@ def pcOk (eq : Bool) (r : Nat) (o : Int) (lf : Leaf) : Bool :=
   lf.stop == .at B.i && edgeOk2 σ A B 1 lf.S (limOf A) && keeps σ [20, 21, 22, 23] && sv σ 30 == .lit 0 &&
     sv σ 44 == .bin .add .W64 (.var 20) (.lit (2 * s.sz)) &&
     sv σ 31 == .bin .add .W64 (sv σ 44) (.lit (2 ^ 64 - s.sz)) &&
-    sv σ 32 == .bin .add .W64 (.var 20) s.nSz && sv σ 34 == .bin .add .W64 (.lit (2 ^ 64 - 3 * s.sz)) s.nSz &&
-    sv σ 35 == .bin .add .W64 (.lit (2 ^ 64 - 2 * s.sz)) s.nSz && sv σ 33 == .load r (o.toNat + s.ko) 8 &&
+    sv σ 32 == .bin .add .W64 (.var 20) s.nSz && sv σ 34 == s.c34 &&
+    sv σ 35 == s.c35 && sv σ 33 == .load r (o.toNat + s.ko) 8 &&
     (List.range (s.sz / 8)).all (fun j => sv σ (45 + j) == .load 1 (cpo s o + 8 * j) 8) && pcW s r o lf.S.mem
 
 /-! ## The pivot's swap back, the recursion and the loop's next turn -/
@@ -270,12 +270,12 @@ def fsOk (lQ : Label) (zero : Bool) (lf : Leaf) : Bool :=
 tail call on them; else the loop's head, no ancestor pivot. -/
 def feOk (lS : Label) (zero : Bool) (lf : Leaf) : Bool :=
   match lf.stop with
-  | .out l => l == lS && condB (.cmp .ult .W64 restN (.lit 33)) true lf &&
-      tailOk 96 (fe s zero).toCut lf.S (limOf (fe s zero)) && lf.S.reg .rdi == some (nextV s) &&
-      lf.S.reg .rsi == some restN && backW s zero lf.S.mem
-  | .at i => i == s.iLp && condB (.cmp .ult .W64 restN (.lit 33)) false lf &&
+  | .out l => l == lS && condB (.cmp .ult .W64 s.feN (.lit 33)) true lf &&
+      tailOk 96 (fe s zero).toCut lf.S (limOf (fe s zero)) && lf.S.reg .rdi == some s.feV &&
+      lf.S.reg .rsi == some s.feN && backW s zero lf.S.mem
+  | .at i => i == s.iLp && condB (.cmp .ult .W64 s.feN (.lit 33)) false lf &&
       edgeOk2 (σOf (lp s) lf.S) (fe s zero) (lp s) 1 lf.S (limOf (fe s zero)) &&
-      σLpOk s (σOf (lp s) lf.S) (nextV s) restN (.lit 0) && backW s zero lf.S.mem
+      σLpOk s (σOf (lp s) lf.S) s.feV s.feN (.lit 0) && backW s zero lf.S.mem
   | _ => false
 
 /-- A leaf after the call on the left part: fewer than `33` elements right of the pivot, the small sort's tail call;

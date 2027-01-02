@@ -222,7 +222,9 @@ theorem products_call (hE : AtEntry c) (b : Body c σ' lines own 8 m) (hS : 2464
     exact depth_small (h.rtPre H hf hSr) (hlv 0).1 fun x hx ↦ h.own.live x (ho x (List.mem_append_right _ (List.mem_flatMap.mpr ⟨0, List.mem_finRange 0, hx⟩)))
   refine ⟨⟨h.df, ?_, h.rtPre H hf hSr, h.ready, ?_, ?_, fun x hx ↦ h.own.live x (ho x (List.mem_append_right _ hx)), hD, psNow, ⟨(R.sub fun _ ↦ inTb).tablesAt H h hf hSr fun t ht ↦ htab0.1 t (List.mem_append_right _ ht), ?_⟩,
     (J.sub fun _ hr ↦ List.mem_append_right _ hr).vtablesAt H h fun v hv ↦ hvt0 v (mem_vts hv), ?_, ?_, ?_, ?_, fun _ hq ↦ h.scr_stack H hf hSr hq, ?_, hti.1, hti.2.2, by rw [etb]; exact h.inTask, J.tlsIndexAt H h mwk htw0, J.rodataSafe H h, ?_, ?_, ?_⟩, etb, hroot, hE.call.threads, by rw [hps]; exact hE.call.proof,
-    fun q hq ↦ (J.now H h (inRegions_mono (fun _ hr ↦ List.mem_append_right _ hr) hq)).2.2.2.2.1, hruns, ⟨?_, ?_, fun r hr ↦ (R.off r (inTb hr)).2⟩, hsmall⟩
+    fun q hq ↦ (J.now H h (inRegions_mono (fun _ hr ↦ List.mem_append_right _ hr) hq)).2.2.2.2.1, hruns, ⟨?_, ?_, fun r hr ↦ (R.off r (inTb hr)).2⟩, hsmall,
+    fun q hq ↦ (inRegions_app.mp hq).elim (fun hq ↦ (R.now H h (inRegions_mono (fun _ ↦ inTb) hq)).2.2.2.2.1) fun hq ↦ (J.now H h (inRegions_mono (fun _ hr ↦ List.mem_append_left _ hr) hq)).2.2.2.2.1,
+    fun q hq ↦ b.hole q hq (hE.call.hole q hq)⟩
   · rw [h.rsp, H.sub (by omega)]
     have := H.align
     have := H.rsp

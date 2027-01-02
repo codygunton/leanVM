@@ -202,7 +202,7 @@ theorem next : Cut rt S σ cold T pool wp tb cell offS sc ebl kbl mx σ'' T' poo
       · exact .inr h2
       exact absurd (K.live b hl h0 h1 h2) hl'
   · have hst : StackOk (atEntry mx m) S := K.frame.stack
-    refine ⟨K.frame.rule, ⟨hst.1, hst.2.1, fun i hi ↦ show (m''.dmem.get? _).isSome = true from h.stk_map H (inRange_lt' hi)⟩, K.frame.low, fun q hq hx ↦ h.stk_rt H hq (.inl hx), fun b hb ↦ ?_, K.frame.got⟩
+    refine ⟨K.frame.rule, ⟨hst.1, hst.2.1, fun i hi ↦ show (m''.dmem.get? _).isSome = true from h.stk_map H (inRange_lt' hi)⟩, fun q hq hx ↦ h.stk_rt H hq (.inl hx), fun b hb ↦ ?_, K.frame.got⟩
     have hb' := h.la.2.2 b hb
     refine ⟨hb'.2.1, Fragment.apart_of_disjoint hb'.2.2.2.2.1 (by omega) hb'.2.1 C.stk_wrap fun q hq hs ↦ ?_⟩
     rcases C.new_live h hb hq with hl | hl | hl

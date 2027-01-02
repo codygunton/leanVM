@@ -39,9 +39,11 @@ set_option maxRecDepth 100000
 abbrev aIn : BitVec 64 := 0x11245990
 abbrev aPf : BitVec 64 := 0x11245be0
 /-- Block `i` of those of one size. -/
-def uP (i : Nat) : BitVec 64 := BitVec.ofNat 64 (0x11345bf0 + 0x10010 * i)
-/-- Their size. -/
-abbrev uN : Nat := 0x10000
+def uP (i : Nat) : BitVec 64 := BitVec.ofNat 64 (0x11345bf0 + 0x10000 * i)
+/-- Their size: 1170 claims, 910 forms, 2730 scalars or 1638 products, so each `Vec` in one has the whole block. -/
+abbrev uN : Nat := 65520
+/-- A block that no clause names. With it the later blocks' addresses are round. -/
+def fillU : BitVec 64 × Nat := (0x11625bf0#64, 720)
 
 /-- The coefficients and the products of table `t`'s input. -/
 def cpP (t : Nat) : BitVec 64 := [0x11625ed0#64, 0x11635a60#64, 0x116455f0#64, 0x116550d0#64, 0x11664c60#64, 0x116747d0#64].getD t 0
@@ -51,13 +53,13 @@ abbrev capN : Nat := 1600
 /-- Where the inputs' buffers are. -/
 def gP (t : Nat) : Bufs3 := ⟨capN, cpP t, ppP t⟩
 
-/-- The sizes of the new blocks, in the order of their allocation: the inputs' array, the proof, 46 of one size for the bus's result, and the inputs' buffers. -/
-def newSizes : List Nat := 576 :: 0x100000 :: (List.replicate 46 uN ++ (List.range 6).flatMap fun t ↦ [24 * widthOf t, 40 * capN])
+/-- The sizes of the new blocks, in the order of their allocation: the inputs' array, the proof, 46 of one size for the bus's result, one that no clause names, and the inputs' buffers. -/
+def newSizes : List Nat := 576 :: 0x100000 :: (List.replicate 46 uN ++ 720 :: (List.range 6).flatMap fun t ↦ [24 * widthOf t, 40 * capN])
 def sizesT : List Nat := sizesD ++ newSizes
 
 /-- The blocks of the six inputs, of the bus's result with the proof, and those that are not the inputs'. -/
 def inputsB : List (BitVec 64 × Nat) := (List.range 6).flatMap fun t ↦ formBlocks (cpP t) (widthOf t) (ppP t) capN
-def busB : List (BitVec 64 × Nat) := (aPf, 0x100000) :: (List.range 46).map fun i ↦ (uP i, uN)
+def busB : List (BitVec 64 × Nat) := (aPf, 0x100000) :: ((List.range 46).map (fun i ↦ (uP i, uN)) ++ [fillU])
 def restB : List (BitVec 64 × Nat) := ownD ++ busB
 /-- **The held blocks.** -/
 def ownT : List (BitVec 64 × Nat) := (aIn, 576) :: (inputsB ++ restB)
@@ -112,7 +114,7 @@ theorem ownT_lay : LayOk ownT := by
 
 theorem buf_ok : ∀ t < 6, ((cpP t).toNat % 8 = 0 ∧ 0x11245990 ≤ (cpP t).toNat ∧ (cpP t).toNat + 24 * widthOf t ≤ 0x12000000) ∧ (ppP t).toNat % 8 = 0 ∧ 0x11245990 ≤ (ppP t).toNat ∧ (ppP t).toNat + 64000 ≤ 0x12000000 := by decide +kernel
 
-theorem uP_at {i : Nat} (hi : i < 46) : (uP i).toNat = 0x11345bf0 + 0x10010 * i := by unfold uP; rw [BitVec.toNat_ofNat]; omega
+theorem uP_at {i : Nat} (hi : i < 46) : (uP i).toNat = 0x11345bf0 + 0x10000 * i := by unfold uP; rw [BitVec.toNat_ofNat]; omega
 
 theorem uP_ok {i : Nat} (hi : i < 46) : uP i ≠ 0 ∧ (uP i).toNat % 8 = 0 := by
   have := uP_at hi
@@ -202,7 +204,7 @@ theorem sizes_ok' (h : Honest W) (hL : a.L = W.layout) (hs : s.point.length = bu
 
 theorem input_len (h : Honest W) (hL : a.L = W.layout) (hs : s.point.length = busD) : ∀ e ∈ inputE a s xi, e.2.2.length = e.2.1 := by
   intro e he
-  have hN : uN = 65536 := rfl
+  have hN : uN = 65520 := rfl
   have hD : busD = 15 := rfl
   rcases List.mem_cons.1 he with rfl | he
   · exact length_inputs (inputW a s xi) (length_inputW a s xi)
@@ -217,7 +219,7 @@ theorem input_len (h : Honest W) (hL : a.L = W.layout) (hs : s.point.length = bu
 
 theorem bus_len (h : Honest W) (hL : a.L = W.layout) (hs : s.point.length = busD) : ∀ e ∈ busE a s, e.2.2.length = e.2.1 := by
   intro e he
-  have hN : uN = 65536 := rfl
+  have hN : uN = 65520 := rfl
   have hD : busD = 15 := rfl
   rcases List.mem_append.1 he with he | he
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at he
