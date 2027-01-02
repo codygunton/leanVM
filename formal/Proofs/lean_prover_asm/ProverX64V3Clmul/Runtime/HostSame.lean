@@ -76,7 +76,12 @@ mutual
 
 /-- `e` at `K` is `e` at `H`, for `h : HostSame K H` or `h : HostSameAt F K H`. -/
 partial def toHost (F : Option Name) (K H h e : Expr) : MetaM Simp.Result := do
-  let e ← instantiateMVars e
+  let mut e ← instantiateMVars e
+  -- an abbreviation is no pattern for a rewrite: what it says
+  let env ← getEnv
+  for _ in [0:8] do
+    e ← deltaExpand e fun c ↦ getReducibilityStatusCore env c matches .reducible && (env.find? c).any (·.isDefinition) && !env.isProjectionFn c && !(c.getString! == "to")
+      && (e.find? fun t ↦ t.isApp && t.getAppFn.isConstOf c && t.getAppArgs.contains K).isSome
   -- the labels are an instance: each place at once
   let l := mkApp (mkConst ``instLabelsOfHost) K
   let m ← kabstract e l

@@ -261,7 +261,7 @@ theorem join_to_drops (L0 : CallLib c tls cell off Sd) (ha : ∀ {st}, AllocAbor
     exact h1
   have W := L0.join.lib
   have F := L0.finish
-  have hp := W.placed
+  have hp := L0.code
   let _ : ObPin := ⟨(· = ob), True⟩
   refine (ran_ends L0.merge hp W.facts W.pre L0.drop (dispatchCounts_of_entry W.pre) h hs.sizes.links (fun ob' h' ↦ BitVec.eq_of_toNat_eq (h'.2.symm.trans hob.2)) hsi hls).mono fun f h1 ↦ ?_
   rcases h1 with ⟨bl', own', σ1, tb1, -, hA, ⟨P, l, S, hh⟩, -, hls1⟩ | ⟨hf, h1⟩ | h1

@@ -21,6 +21,8 @@ open LeanVM.Semantics (KeccakState)
 open ProverX64V3Clmul
 open ProverX64V3Clmul.Hints (GPowHdr)
 open ProverAsm.Runtime.Spawn (StartRefused)
+open ProverX64V3Clmul.DispKit (FirstAt cutHost LibraryAnswers RuntimeCode InBody)
+open ProverX64V3Clmul.Execute.WalkMem (walkMemCode)
 open ProverX64V3Clmul.DispKit (NamedSetupStop SetupConditions eventually_tied namedSetupStop_of setupStops_ends)
 open ProverX64V3Clmul.Execute
 open ProverX64V3Clmul.Execute.SegRun.Top
@@ -43,22 +45,23 @@ From the launch to the join a dispatch stops only at a failed allocation (`Joine
 `Frozen.P06.events_at_prove`: at the prover's own calls the premises of each clause hold, at each pass, under the premises of that theorem.
 
 `Frozen.P06.completedEvents` is another text, kept as a record. It lacks facts of this list, and neither text gives the other. `Frozen.P06.frozen_completedEvents_of` has each fact that it lacks as a named hypothesis. -/
-def completedEvents [Host] (fns : List (Kraken.Label × List Directive)) (rt : Runtime) (libcStack workerStack : Nat) (tls cell : BitVec 64) (off : Nat) : Prop :=
-  RuntimeContracts rt libcStack workerStack tls cell off → EventsLinked fns off → ProverX64V3Clmul.DispKit.LibDf rt libcStack tls off →
-  -- The serial walk returns with the model's walk.
+def completedEvents [H : Host] (fns : List (Kraken.Label × List Directive)) (rt : Runtime) (libcStack workerStack : Nat) (tls cell : BitVec 64) (off : Nat) : Prop :=
+  LibraryAnswers rt libcStack tls → RuntimeCode rt libcStack workerStack tls cell off → EventsLinked fns off →
+  -- The serial walk returns with the model's walk. No state before is at its return address, which is in none of the functions that the walk runs.
   (∀ (K : WalkMem.MemWalkKit) (S k : Nat), libcStack + 3344 ≤ S → Placed ExecuteMem.code k →
     ∀ σ plan prog (x : WalkState GPow) es stop bl tb b m r ks,
       walk plan stop x.2.2 x.1 x.2.1 = (.ok (b, m, r, ks) : Except ExecError (Bool × Mem GPow × Run × Array KeccakState)) → WalkMem.WalkIn stop x →
-      ∀ entry, WalkMem.WalkMemPre K rt S σ plan prog x es stop bl tb entry →
-        Eventually (step1 Host.exe) (fun st ↦ AllocationAbort st ∨
+      ∀ entry, entry.fsBase = Host.tp → (∀ F ∈ Isa.OnceCall.code :: walkMemCode, ∀ j, Placed F j → ¬ InBody j F.length (retOf entry)) → ¬ Host.library.entry (retOf entry) →
+        WalkMem.WalkMemPre K rt S σ plan prog x es stop bl tb entry →
+        FirstAt (· = retOf entry) (fun st ↦ AllocationAbort st ∨
           st.pc = retOf entry ∧ rspOf st.data = rspOf entry + 8#64 ∧ WalkMem.WalkMemPost K rt S σ plan prog x es stop bl entry st.data) ⟨entry, Host.addrOf k⟩) ∧
-  -- A pass that dispatches comes to the launch, from the entry or from the loop's head.
+  -- A pass that dispatches comes to the launch, from the entry or from the loop's head. No state before is at the launch's address.
   (∀ (c : SegRun.Top.Ctx) (s t v : WalkState GPow) (p : Prediction Arg) (n : Nat) (entry : MachineState),
-    c.rt = rt → c.σ0.tls 0 = tls → libcStack + 3344 ≤ c.S → Placed SegmentsRun.code c.k → CallFacts c → LoopBy s →
+    @PltJmp (cutHost H (c.k + 2006)) "__tls_get_addr" → entry.data.fsBase = Host.tp → c.rt = rt → c.σ0.tls 0 = tls → libcStack + 3344 ≤ c.S → Placed SegmentsRun.code c.k → CallFacts c → LoopBy s →
     (Leave.StartPre c ∧ PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem ∧ s = c.x0 ∧ entry.data = c.m0 ∧ entry.pc = Host.addrOf c.k ∨
       ∃ es bl σ tb, Head c s es bl σ tb entry) →
     Walk (execDriver c.plan).toInterp .first s (.ok (true, t)) → prep (execDriver c.plan) c.threads t (.ready p n v) →
-    Eventually (step1 Host.exe) (fun st ↦ AllocationAbort st ∨
+    FirstAt (· = Host.addrOf (c.k + 2006)) (fun st ↦ AllocationAbort st ∨
       ∃ es bl own σ tb ob, LaunchSeed c s t ((execDriver c.plan).prepare v (reach p n)) p n es bl own σ tb ob st ∧ PoolAt c σ tb (bl ++ own) st.data.dmem) entry) ∧
   -- From the launch the dispatch comes to the join, where each slot has the model's segment.
   (∀ (c : SegRun.Top.Ctx) (kw : Nat) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat) (es : List Emit) (bl own : List Region) (σ : RtState) (tb : Option GPowHdr)

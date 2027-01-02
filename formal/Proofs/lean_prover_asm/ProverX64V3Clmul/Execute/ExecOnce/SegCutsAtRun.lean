@@ -264,7 +264,7 @@ theorem call_tight [WalkMem.SitesLaw] {Sl Sw Sc k ks ke T : Nat} {G Z : BitVec 6
   have hal' : (addrOf ".LCPI195_0").toNat % 32 = 0 := loaded.align (by decide +kernel)
   have hS : Sl + 3344 ≤ S := by omega
   have hS' : Sl ≤ S := by omega
-  have B : SegRun.Top.Serial.Lib (e0.withW W) := lib_of_entry hks hst (fun _ hq ↦ hq) hnw hC.here.noWrap.1 hal hR.1 hS'
+  have B : SegRun.Top.Serial.Lib (e0.withW W) := lib_of_entry (.inl hks) hst (fun _ hq ↦ hq) hnw hC.here.noWrap.1 hal hR.1 hS'
   have J := joinLib_of_contracts B hR hcode hx hdk.bcmp hS
   have w : WalkMem.WalkMemSpecIn (e0.withW W).K (e0.withW W).rt (e0.withW W).S := WalkMem.walkMem_placed (fns := WalkMem.walkMemCode.map fun b ↦ ("", b)) hR hal' (by
       rw [List.map_map]

@@ -5,6 +5,17 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.SegJoin
 public import ProverX64V3Clmul.Execute.SegRun.Top.SegPasses
 public import ProverX64V3Clmul.Execute.SegRun.Top.RunFits
 public import ProverAsm.Witness.SetupConditions
+public import ProverX64V3Clmul.Runtime.CutHost
+public import ProverX64V3Clmul.Runtime.BodyStep
+public import ProverX64V3Clmul.Execute.WalkMem.PlacedOf
+public import ProverX64V3Clmul.Execute.LibSpecs
+public import ProverX64V3Clmul.Runtime.LibraryAnswers
+import ProverX64V3Clmul.Execute.SegRun.Top.HostCtx
+meta import ProverX64V3Clmul.Runtime.HostSame
+public meta import ProverX64V3Clmul.Execute.SegRun.Top.OnceCallees
+public meta import ProverX64V3Clmul.Execute.ExecOnce.ExitUnmask
+public meta import ProverX64V3Clmul.Runtime.BodyOff
+import ProverX64V3Clmul.Execute.SegRun.Top.MergeLibPlaced
 import ProverX64V3Clmul.Execute.SegRun.Top.Prep.ClaimNarrow
 import ProverX64V3Clmul.Execute.SegRun.Top.Prep.JoinStopLeast
 import ProverX64V3Clmul.Execute.SegRun.Top.Prep.ToLaunch
@@ -60,6 +71,9 @@ open LeanVM.Semantics (KeccakState)
 open ProverX64V3Clmul
 open ProverX64V3Clmul.Hints (GPowHdr)
 open ProverAsm.Runtime.Spawn (StartRefused)
+open ProverX64V3Clmul.DispKit (FirstAt cutHost LibraryAnswers RuntimeCode InBody firstAt_iff placed_cut placedBut_mask instr_noLib siteOk)
+open ProverX64V3Clmul.Execute.WalkMem (walkMemCode)
+open NativeRustcX64.Sym (PlacedBut)
 open ProverX64V3Clmul.DispKit (NamedSetupStop SetupConditions eventually_tied namedSetupStop_of setupStops_ends)
 open ProverX64V3Clmul.Execute
 open ProverX64V3Clmul.Execute.SegRun.Top
@@ -119,22 +133,23 @@ def JoinedOrAbort [Host] (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat
   AllocationAbort st' ∨ ∃ bl' own' σ' tb', JoinedEvents c' s t yp p n es bl' own' σ' tb' ob gs st'
 
 /-- **The completed events, with the facts that the frozen words lack**: the serial walk, the way to the launch of a dispatch, and the dispatch up to the join. -/
-def P06EventsFixed [Host] (fns : List (Kraken.Label × List Directive)) (rt : Runtime) (libcStack workerStack : Nat) (tls cell : BitVec 64) (off : Nat) : Prop :=
-  RuntimeContracts rt libcStack workerStack tls cell off → EventsLinked fns off → ProverX64V3Clmul.DispKit.LibDf rt libcStack tls off →
-  -- The serial walk returns with the model's walk.
+def P06EventsFixed [H : Host] (fns : List (Kraken.Label × List Directive)) (rt : Runtime) (libcStack workerStack : Nat) (tls cell : BitVec 64) (off : Nat) : Prop :=
+  LibraryAnswers rt libcStack tls → RuntimeCode rt libcStack workerStack tls cell off → EventsLinked fns off →
+  -- The serial walk returns with the model's walk. No state before is at its return address, which is in none of the functions that the walk runs.
   (∀ (K : WalkMem.MemWalkKit) (S k : Nat), libcStack + 3344 ≤ S → Placed ExecuteMem.code k →
     ∀ σ plan prog (x : WalkState GPow) es stop bl tb b m r ks,
       walk plan stop x.2.2 x.1 x.2.1 = (.ok (b, m, r, ks) : Except ExecError (Bool × Mem GPow × Run × Array KeccakState)) → WalkMem.WalkIn stop x →
-      ∀ entry, WalkMem.WalkMemPre K rt S σ plan prog x es stop bl tb entry →
-        Eventually (step1 Host.exe) (fun st ↦ AllocationAbort st ∨
+      ∀ entry, entry.fsBase = Host.tp → (∀ F ∈ Isa.OnceCall.code :: walkMemCode, ∀ j, Placed F j → ¬ InBody j F.length (retOf entry)) → ¬ Host.library.entry (retOf entry) →
+        WalkMem.WalkMemPre K rt S σ plan prog x es stop bl tb entry →
+        FirstAt (· = retOf entry) (fun st ↦ AllocationAbort st ∨
           st.pc = retOf entry ∧ rspOf st.data = rspOf entry + 8#64 ∧ WalkMem.WalkMemPost K rt S σ plan prog x es stop bl entry st.data) ⟨entry, Host.addrOf k⟩) ∧
-  -- A pass that dispatches comes to the launch, from the entry or from the loop's head.
+  -- A pass that dispatches comes to the launch, from the entry or from the loop's head. No state before is at the launch's address.
   (∀ (c : SegRun.Top.Ctx) (s t v : WalkState GPow) (p : Prediction Arg) (n : Nat) (entry : MachineState),
-    c.rt = rt → c.σ0.tls 0 = tls → libcStack + 3344 ≤ c.S → Placed SegmentsRun.code c.k → CallFacts c → LoopBy s →
+    @PltJmp (cutHost H (c.k + 2006)) "__tls_get_addr" → entry.data.fsBase = Host.tp → c.rt = rt → c.σ0.tls 0 = tls → libcStack + 3344 ≤ c.S → Placed SegmentsRun.code c.k → CallFacts c → LoopBy s →
     (Leave.StartPre c ∧ PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem ∧ s = c.x0 ∧ entry.data = c.m0 ∧ entry.pc = Host.addrOf c.k ∨
       ∃ es bl σ tb, Head c s es bl σ tb entry) →
     Walk (execDriver c.plan).toInterp .first s (.ok (true, t)) → prep (execDriver c.plan) c.threads t (.ready p n v) →
-    Eventually (step1 Host.exe) (fun st ↦ AllocationAbort st ∨
+    FirstAt (· = Host.addrOf (c.k + 2006)) (fun st ↦ AllocationAbort st ∨
       ∃ es bl own σ tb ob, LaunchSeed c s t ((execDriver c.plan).prepare v (reach p n)) p n es bl own σ tb ob st ∧ PoolAt c σ tb (bl ++ own) st.data.dmem) entry) ∧
   -- From the launch the dispatch comes to the join, where each slot has the model's segment.
   (∀ (c : SegRun.Top.Ctx) (kw : Nat) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat) (es : List Emit) (bl own : List Region) (σ : RtState) (tb : Option GPowHdr)
@@ -152,7 +167,7 @@ end
 
 public section
 
-variable [Host] {fns : List (Kraken.Label × List Directive)} {rt : Runtime} {libcStack workerStack off : Nat} {tls cell : BitVec 64}
+variable [H : Host] {fns : List (Kraken.Label × List Directive)} {rt : Runtime} {libcStack workerStack off : Nat} {tls cell : BitVec 64}
 
 /-- The code of the frozen list. -/
 private theorem EventsLinked.worker (h : EventsLinked fns off) : PinnedCalleePlacement fns workerCode := ⟨fun _ hb ↦ h.code.1 (List.mem_append_left _ hb), h.code.2⟩
@@ -164,41 +179,124 @@ private theorem EventsLinked.segRun (h : EventsLinked fns off) : SegRunPlaced :=
   obtain ⟨g, hg, rfl⟩ := List.mem_map.1 (h.worker.1 (segRunCode_sub hb))
   exact h.code.2 g hg
 
+omit H in
+private theorem onceCall_mem : Isa.OnceCall.code ∈ workerCode := by simp only [workerCode, dispatchCode, walkCode, List.mem_append, List.mem_cons, true_or, or_true]
+
+/-- What the serial walk reaches. -/
+private theorem walk_codes (h : ∀ b ∈ walkMemCode, ∃ k, Placed b k) : WalkMem.WalkMemPlaced ∧ ∃ k, Placed KeccakPlaceValue.code k := by
+  have hsub : walkMemCode ⊆ (walkMemCode.map (fun b ↦ (("" : Kraken.Label), b))).map Prod.snd := by
+    rw [List.map_map]
+    exact fun b hb ↦ List.mem_map.2 ⟨b, hb, rfl⟩
+  have hp : ∀ f ∈ walkMemCode.map (fun b ↦ (("" : Kraken.Label), b)), ∃ k, Placed f.2 k := fun f hf ↦ by
+    obtain ⟨b, hb, rfl⟩ := List.mem_map.1 hf
+    exact h b hb
+  exact ⟨.of_codes hsub hp, WalkMem.placeValue_of_codes hsub hp⟩
+
+private theorem EventsLinked.once (h : EventsLinked fns off) : ∃ k, Placed Isa.OnceCall.code k := by
+  obtain ⟨g, hg, e⟩ := List.mem_map.1 (h.worker.1 onceCall_mem)
+  exact e ▸ h.code.2 g hg
+
+host_same_at ExecuteMem.code WalkMem.WalkMemPre WalkMem.WalkMemPost CallFacts Leave.StartPre PoolRest Head LaunchSeed ProverX64V3Clmul.Execute.SegRun.Top.PoolAt ProverX64V3Clmul.Runtime.AllocAbort
+
+private theorem once_all {c : Runtime} (h : ∃ k, Placed Isa.OnceCall.code k) : ∀ S', OnceCallSpec c S' := fun _ ↦ h.elim fun _ hk ↦ OnceWalk.onceCall_spec hk
+
 /-! ## The second clause -/
 
-/-- **From the entry, or from the loop's head, to the launch.** -/
-private theorem launch_fixed (hRC : RuntimeContracts rt libcStack workerStack tls cell off) (hF : EventsLinked fns off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt libcStack tls off) {c : SegRun.Top.Ctx} {s t v : WalkState GPow}
-    {p : Prediction Arg} {n : Nat} {entry : MachineState} (hrt : c.rt = rt) (htls : c.σ0.tls 0 = tls) (hS : libcStack + 3344 ≤ c.S) (hp : Placed SegmentsRun.code c.k) (hC : CallFacts c)
+/-- **From the entry, or from the loop's head, to the launch.** The launch's instruction, 2006, is not run. -/
+private theorem launch_run {c : SegRun.Top.Ctx} (hl : LoneLib (c.rt.withBudget libcStack) tls) (once : ∀ S', OnceCallSpec c.rt S') (hkp : (addrOf ".LCPI195_0").toNat % 32 = 0)
+    (hrp : ∀ q ∈ ExecOnce.runRoData, (addrOf q.1).toNat % 16 = 0) (hsr : SegRunPlaced) (hx : ExtraPlaced) {s t v : WalkState GPow}
+    {p : Prediction Arg} {n : Nat} {entry : MachineState} (htls : c.σ0.tls 0 = tls) (hS : libcStack + 3344 ≤ c.S) (hp : PlacedBut 2006 SegmentsRun.code c.k) (hC : CallFacts c)
     (hs : LoopBy s) (hstart : Leave.StartPre c ∧ PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem ∧ s = c.x0 ∧ entry.data = c.m0 ∧ entry.pc = Host.addrOf c.k ∨ ∃ es bl σ tb, Head c s es bl σ tb entry)
     (hw : Walk (execDriver c.plan).toInterp .first s (.ok (true, t))) (hpr : prep (execDriver c.plan) c.threads t (.ready p n v)) :
     Eventually (step1 Host.exe) (fun st ↦ AllocationAbort st ∨
       ∃ es bl own σ tb ob, LaunchSeed c s t ((execDriver c.plan).prepare v (reach p n)) p n es bl own σ tb ob st ∧ PoolAt c σ tb (bl ++ own) st.data.dmem) entry := by
-  subst hrt
-  have hsr := hF.segRun
-  have hup := contracts_up hRC.1 (show libcStack ≤ c.S + WalkMem.walkFrame by omega)
-  have L : Serial.Lib c := ⟨hp, hC.pre, hC.layout, hC.kit, hF.runPools, hup.2.2.2.2.1, hup.2.2.2.2.2.2.2.2.1⟩
-  have J := joinLib_of_contracts L hRC hsr hF.extra hdk.bcmp hS
-  have M := mergeLib_placed hRC (show libcStack + 1008 ≤ c.S + WalkMem.walkFrame by omega) hsr.merge hdk.bcmp
-  have W : Serial.WalkFails c := Serial.walkFails_of_mem (WalkMem.walkMem_placed (fns := WalkMem.walkMemCode.map fun b ↦ ("", b)) hRC hF.keccakPool (by
-    rw [List.map_map]
-    exact fun b hb ↦ List.mem_map.2 ⟨b, hb, rfl⟩) (fun f hf ↦ by
-    obtain ⟨b, hb, rfl⟩ := List.mem_map.1 hf
-    exact hsr.walk b hb) hS)
+  have hle : libcStack ≤ c.S + WalkMem.walkFrame := by omega
+  have L : Serial.Lib c := ⟨hp, hC.pre, hC.layout, hC.kit, hrp, hl.malloc.up hle, hl.free.up hle⟩
+  have J := joinLib_of_lib L hl hsr hx hS
+  have M := mergeLib_of_lib hl (show libcStack + 1008 ≤ c.S + WalkMem.walkFrame by omega) hsr.merge
+  have W : Serial.WalkFails c := Serial.walkFails_of_mem (WalkMem.walkMem_of_calls (walk_codes hsr.walk).1 (walk_codes hsr.walk).2 hkp (.of_lone hl) (once _) (Nat.le_refl _) (by omega))
   have key : ∀ {es : List Emit} {bl : List Region} {σ : RtState} {tb : Option GPowHdr} {st : MachineState}, Head c s es bl σ tb st →
       Eventually (step1 Host.exe) (fun st ↦ AllocationAbort st ∨ ∃ es bl own σ tb ob, LaunchSeed c s t ((execDriver c.plan).prepare v (reach p n)) p n es bl own σ tb ob st ∧
         PoolAt c σ tb (bl ++ own) st.data.dmem) st :=
     fun h ↦ (Serial.pass_ready J W hs.sizes hw hpr ⟨_, _, _, _, h⟩).bind fun st1 h1 ↦ by
       rcases h1 with h1 | ⟨es', bl, own, σ, tb, hR, hP⟩
       · exact .done _ (.inl ⟨h1.1, h1.2.1⟩)
-      · refine (Prep.ready_toLaunch hp L.layout J.counts.own M.alloc M.memcpy (gpowNew_of_contracts hRC hsr hS) hR hP).mono fun st2 h2 ↦ h2.imp (fun h ↦ ⟨h.1, h.2.1⟩)
+      · refine (Prep.ready_toLaunch hp L.layout J.counts.own M.alloc M.memcpy (gpowNew_of_lib (.of_lone hl) hsr hS) hR hP).mono fun st2 h2 ↦ h2.imp (fun h ↦ ⟨h.1, h.2.1⟩)
           fun ⟨bl1, own1, σ1, it, bp, ob, hm, pg, hLa, hP1, hr, hFa, hK, hbx, h112⟩ ↦ ?_
         exact ⟨es', bl1, own1, σ1, tb, ob, LaunchedAt.seed ⟨_, _, _, _, it, bp, hm, pg, hLa, hP1, hr, hFa, hK, hbx, h112⟩ L.layout hs.counts, hP1⟩
   rcases hstart with ⟨hst, hpool, rfl, h2, h3⟩ | ⟨es, bl, σ, tb, hh⟩
   · obtain ⟨m, pc⟩ := entry
     obtain rfl : m = c.m0 := h2
     obtain rfl : pc = Host.addrOf c.k := h3
-    exact (segRun_head hp hst L.layout hRC.1 (by omega) htls.symm hpool).bind fun _ ⟨_, h, _⟩ ↦ key h
+    exact (segRun_head_of_tls hp hst L.layout hl.tls hl.plt (Nat.le_trans (Nat.le_add_right _ 3344) hS) htls.symm hpool).bind fun _ ⟨_, h, _⟩ ↦ key h
   · exact key hh
+
+omit H in
+/-- The functions of the serial part and of the way to the launch. -/
+private theorem launch_apart : (siteOk SegmentsRun.code 2006 && (segRunCode ++ extraCode ++ [Isa.OnceCall.code]).all fun F ↦ apart F SegmentsRun.code) = true := by heavy_decide
+
+omit H in
+private theorem code_2006 : ∃ i, SegmentsRun.code[2006]? = some (.instr i) := by
+  have h : (match SegmentsRun.code[2006]? with | some (.instr _) => true | _ => false) = true := by heavy_decide
+  split at h
+  · next i h1 => exact ⟨i, h1⟩
+  · cases h
+
+omit H in
+private theorem walk_noData : ExecOnce.noData ExecuteMem.code = true := by heavy_decide
+
+/-- **It is the first place at the launch's address.** -/
+private theorem launch_fixed (hL : LibraryAnswers rt libcStack tls) (hF : EventsLinked fns off) {c : SegRun.Top.Ctx} (hplt : @PltJmp (cutHost H (c.k + 2006)) "__tls_get_addr") {s t v : WalkState GPow}
+    {p : Prediction Arg} {n : Nat} {entry : MachineState} (hb : entry.data.fsBase = Host.tp) (hrt : c.rt = rt) (htls : c.σ0.tls 0 = tls) (hS : libcStack + 3344 ≤ c.S) (hp : Placed SegmentsRun.code c.k) (hC : CallFacts c)
+    (hs : LoopBy s) (hstart : Leave.StartPre c ∧ PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem ∧ s = c.x0 ∧ entry.data = c.m0 ∧ entry.pc = Host.addrOf c.k ∨ ∃ es bl σ tb, Head c s es bl σ tb entry)
+    (hw : Walk (execDriver c.plan).toInterp .first s (.ok (true, t))) (hpr : prep (execDriver c.plan) c.threads t (.ready p n v)) :
+    FirstAt (· = Host.addrOf (c.k + 2006)) (fun st ↦ AllocationAbort st ∨
+      ∃ es bl own σ tb ob, LaunchSeed c s t ((execDriver c.plan).prepare v (reach p n)) p n es bl own σ tb ob st ∧ PoolAt c σ tb (bl ++ own) st.data.dmem) entry := by
+  subst hrt
+  obtain ⟨_, h1⟩ := code_2006
+  obtain ⟨hsite, hap⟩ := Bool.and_eq_true_iff.1 launch_apart
+  have hw1 : ExecuteMem.code ∈ segRunCode := List.mem_append_left _ (List.mem_append_left _ (.head _))
+  have Q : HostSameAt ExecuteMem.code (cutHost H (c.k + 2006)) H := .cut walk_noData hp hsite (List.all_eq_true.1 hap _ (List.mem_append_left _ (List.mem_append_left _ hw1)))
+  have cut : ∀ b ∈ segRunCode ++ extraCode ++ [Isa.OnceCall.code], (∃ k, Placed b k) → ∃ k, @Placed (cutHost H (c.k + 2006)) b k := fun b hb ⟨k, hk⟩ ↦ ⟨k, placed_cut hp hsite (List.all_eq_true.1 hap _ hb) hk⟩
+  have hsr : @SegRunPlaced (cutHost H (c.k + 2006)) := fun b hb ↦ cut b (List.mem_append_left _ (List.mem_append_left _ hb)) (hF.segRun b hb)
+  have hx : @ExtraPlaced (cutHost H (c.k + 2006)) := fun b hb ↦ cut b (List.mem_append_left _ (List.mem_append_right _ hb)) (hF.extra b hb)
+  have ho := cut Isa.OnceCall.code (List.mem_append_right _ (.head _)) hF.once
+  refine (firstAt_iff (fun a (e : a = Host.addrOf (c.k + 2006)) ↦ e ▸ instr_noLib hp h1) hb).2 ?_
+  have r := @launch_run (cutHost H (c.k + 2006)) libcStack tls (c.to Q.toHostSame) (hL.lone_mask hplt) (@once_all (cutHost H (c.k + 2006)) _ ho)
+    (by rw [Q.labels]; exact hF.keccakPool) (by rw [Q.labels]; exact hF.runPools) hsr hx s t v p n entry htls hS (placedBut_mask hp h1 rfl) (by rw [CallFacts.hostSame _ _ Q]; exact hC) hs
+    (hstart.imp (fun ⟨a1, a2, a3, a4, a5⟩ ↦ ⟨by rw [Leave.StartPre.hostSame _ _ Q]; exact a1, by
+      show @PoolRest (cutHost H (c.k + 2006)) (c.to Q.toHostSame) c.σ0 c.tb0 c.bl0 c.m0.dmem
+      rw [PoolRest.hostSame _ _ Q.toHostSame]; exact a2, a3, a4, a5.trans (congrFun Q.addr _).symm⟩) (by rw [Head.hostSame _ _ Q]; exact id)) hw hpr
+  rw [Q.labels, LaunchSeed.hostSame _ _ Q, PoolAt.hostSame _ _ Q.toHostSame] at r
+  exact r
+
+/-! ## The first clause -/
+
+/-- The host with data at `a`. -/
+@[reducible] private noncomputable def offHost (H : Host) (a : Int64) : Host := H.mask (AtBad (· = a))
+
+/-- A function with no instruction at `a` is placed where `a` is data. -/
+private theorem placed_off {F : List Directive} {j : Nat} {a : Int64} (hp : Placed F j) (h : ¬ InBody j F.length a) : @Placed (offHost H a) F j := hp.mask fun q hq hz he ↦ h ⟨q, hq, hz, Eq.symm he⟩
+
+/-- **The walk comes to its return address for the first time with its return.** -/
+private theorem walk_fixed (hL : LibraryAnswers rt libcStack tls) (hF : EventsLinked fns off) {K : WalkMem.MemWalkKit} {S k : Nat} (hS : libcStack + 3344 ≤ S) (hk : Placed ExecuteMem.code k) {σ : RtState} {plan : Plan} {prog : LeanVM.Semantics.LeanIsaProgram}
+    {x : WalkState GPow} {es : List Emit} {stop : Stop} {bl : List Region} {tb : Option GPowHdr} {b : Bool} {m : Mem GPow} {r : Run} {ks : Array KeccakState}
+    (hw : walk plan stop x.2.2 x.1 x.2.1 = (.ok (b, m, r, ks) : Except ExecError (Bool × Mem GPow × Run × Array KeccakState))) (hin : WalkMem.WalkIn stop x) {entry : MachineData}
+    (hback : ∀ F ∈ Isa.OnceCall.code :: walkMemCode, ∀ j, Placed F j → ¬ InBody j F.length (retOf entry)) (hlib : ¬ Host.library.entry (retOf entry)) (hb : entry.fsBase = Host.tp) (hpre : WalkMem.WalkMemPre K rt S σ plan prog x es stop bl tb entry) :
+    FirstAt (· = retOf entry) (fun st ↦ AllocationAbort st ∨
+      st.pc = retOf entry ∧ rspOf st.data = rspOf entry + 8#64 ∧ WalkMem.WalkMemPost K rt S σ plan prog x es stop bl entry st.data) ⟨entry, Host.addrOf k⟩ := by
+  have cut : ∀ {F : List Directive} {j : Nat}, F ∈ Isa.OnceCall.code :: walkMemCode → Placed F j → @Placed (offHost H (retOf entry)) F j := fun hF' hp ↦ placed_off hp (hback _ hF' _ hp)
+  have hw1 : ExecuteMem.code ∈ Isa.OnceCall.code :: walkMemCode := List.mem_cons_of_mem _ (.head _)
+  have Q : HostSameAt ExecuteMem.code (offHost H (retOf entry)) H := { HostSame.mask H _ with code := funext fun _ ↦ propext ⟨ExecOnce.placed_unmask walk_noData, cut hw1⟩ }
+  have hwp := @walk_codes (offHost H (retOf entry)) fun b hb ↦ (hF.segRun.walk b hb).imp fun _ ↦ cut (List.mem_cons_of_mem _ hb)
+  have hl := hL.mask (B := (· = retOf entry))
+  refine (firstAt_iff (fun a (e : a = retOf entry) ↦ e ▸ hlib) hb).2 ?_
+  have r := @WalkMem.walkMem_success_of_lib (offHost H (retOf entry)) rt libcStack S k K hwp.1 hwp.2 (by rw [Q.labels]; exact hF.keccakPool)
+    (let ⟨a1, a2, a3, _, a5, a6, a7, _, a9, _⟩ := hl; @LibSpecs.mk (offHost H (retOf entry)) _ _ a5 a6 a7 a9 a1 a2 a3) (@once_all (offHost H (retOf entry)) _ (hF.once.imp fun _ ↦ cut (.head _))) hS (cut hw1 hk) σ plan prog x es stop bl tb _ hw hin entry
+    (by rw [WalkMem.WalkMemPre.hostSame _ _ Q]; exact hpre)
+  rw [WalkMem.WalkMemPost.hostSame _ _ Q.toHostSame, Q.addr] at r
+  rw [ProverX64V3Clmul.Runtime.AllocAbort.hostSame _ _ Q.toHostSame] at r
+  exact eventually_weaken _ _ _ _ (fun _ h ↦ h.imp_left fun h ↦ ⟨h.1, h.2.1⟩) r
 
 /-! ## The third clause -/
 
@@ -345,11 +443,12 @@ private theorem cold_fixed (hRC : RuntimeContracts rt libcStack workerStack tls 
 
 /-- **`P06EventsFixed` holds**, with no premise. -/
 theorem p06_eventsFixed : P06EventsFixed fns rt libcStack workerStack tls cell off := by
-  intro hRC hF hdk
-  refine ⟨fun K S k hS hk σ plan prog x es stop bl tb b m r ks hw hin entry hpre ↦ (WalkMem.walkMem_success hRC hF.keccakPool (fun b hb ↦ hF.worker.1 (walkMemCode_sub hb)) hF.worker.2 hS hk hw hin hpre).mono fun _ h ↦ h.imp_left fun h ↦ ⟨h.1, h.2.1⟩,
-    fun c s t v p n entry a1 a2 a3 a4 a5 a6 a7 a8 a9 ↦ launch_fixed hRC hF hdk a1 a2 a3 a4 a5 a6 a7 a8 a9,
+  intro hL hP hF
+  have hRC := hP.contracts hL
+  exact ⟨fun K S k hS hk σ plan prog x es stop bl tb b m r ks hw hin entry hb hc hl hpre ↦ walk_fixed hL hF hS hk hw hin hc hl hb hpre,
+    fun c s t v p n entry a0 hb a1 a2 a3 a4 a5 a6 a7 a8 a9 ↦ launch_fixed hL hF a0 hb a1 a2 a3 a4 a5 a6 a7 a8 a9,
     fun c kw s t yp p n es bl own σ tb st ob s' gs a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 ↦ ⟨fun P l W ↦ warm_fixed hRC hF a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 W, fun I line Sd kl Q hC ↦
-      cold_fixed hRC hF hdk a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 Q hC⟩⟩
+      cold_fixed hRC hF (hP.libDf hL) a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 Q hC⟩⟩
 
 /-! ## The facts at the prover's own call -/
 
