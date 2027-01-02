@@ -21,9 +21,9 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters 
 public section
 
 /-- The turns of eight, times eight, and the turns of one. -/
-def cntA (i : Nat) : Sym := .bin .and .W64 (.bin .add .W64 (.var i) (.lit 18446744073709551615)) (.lit 18446744073709551608)
-def cntB (i : Nat) : Sym := .bin .and .W32 (.un .trunc .W32 (.bin .add .W64 (.var i) (.lit 18446744073709551615))) (.lit 7)
-def sz24 (i : Nat) : Sym := .bin .add .W64 (.bin .mul .W64 (.var i) (.lit 8)) (.bin .mul .W64 (.bin .mul .W64 (.var i) (.lit 8)) (.lit 2))
+@[expose] def cntA (i : Nat) : Sym := .bin .and .W64 (.bin .add .W64 (.var i) (.lit 18446744073709551615)) (.lit 18446744073709551608)
+@[expose] def cntB (i : Nat) : Sym := .bin .and .W32 (.un .trunc .W32 (.bin .add .W64 (.var i) (.lit 18446744073709551615))) (.lit 7)
+@[expose] def sz24 (i : Nat) : Sym := .bin .add .W64 (.bin .mul .W64 (.var i) (.lit 8)) (.bin .mul .W64 (.bin .mul .W64 (.var i) (.lit 8)) (.lit 2))
 
 theorem s83_eq : s83 = [(66, .bin .add .W64 (.var 28) (.bin .shl .W64 (.bin .mul .W64 (.var 30) (.var 60)) (.lit 3)))] := by decide +kernel
 theorem v83 : W83.S1.reg .rdi = some (sz24 65) := by decide +kernel
@@ -60,7 +60,7 @@ theorem cntB_eval (h : (E.vars i).toNat = N) (h1 : 1 ≤ N) : ((cntB i).eval E).
   unfold cntB; num_simp
   rw [h, trunc7, BitVec.toNat_ofNat]; omega
 
-theorem sz24_eval (h : (E.vars i).toNat = N) (h1 : N < 2 ^ 58) : ((sz24 i).eval E).toNat = 24 * N := by
+theorem sz24_eval (h : (E.vars i).toNat = N) (h1 : N < 2 ^ 59) : ((sz24 i).eval E).toNat = 24 * N := by
   rw [nv_eval _ (by unfold sz24; num_simp)]
   unfold sz24; num_simp
   rw [h, BitVec.toNat_ofNat]; omega

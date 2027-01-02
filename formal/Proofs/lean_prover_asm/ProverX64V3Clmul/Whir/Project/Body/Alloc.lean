@@ -61,7 +61,7 @@ theorem HAt.alloc (T : Tk x k kf ka kd y t o) (h : HAt x k A new P g st) {S : SS
 
 /-- **The run of a fill** up to its last element. -/
 theorem FillCode.fill {s z : Nat} {W : List Write} {a8 a1 aE : Cut2} (F : FillCode s z W a8 a1 aE) (T : Tk x k kf ka kd y t o) {p : BitVec 64} {N : Nat} (hbl : (p, s * N) ∈ new)
-    (hN : N < 2 ^ 58) {Q : DataMem → Prop} (hQ : ∀ d d', Q d → (∀ q, Live x new q → ¬ InRange p (s * N) q → d'.get? q = d.get? q) → Q d') (h : FillAt x k y t o b new Q p N a8 a1 aE st) :
+    (hN : N < 2 ^ 59) {Q : DataMem → Prop} (hQ : ∀ d d', Q d → (∀ q, Live x new q → ¬ InRange p (s * N) q → d'.get? q = d.get? q) → Q d') (h : FillAt x k y t o b new Q p N a8 a1 aE st) :
     Eventually (x.c.tr (new ++ x.old)) (fun st' ↦ ∃ g', HAt x k aE new (fun g d ↦ Gh y t o b g ∧ g 110 = p + BitVec.ofNat 64 (s * (N - 1)) ∧ Zs Q s z p (N - 1) d.dmem) g' st') st := by
   obtain ⟨r8, r1⟩ := F.run T hbl hN hQ
   have p0 : ∀ {a : BitVec 64}, a = p → a = p + BitVec.ofNat 64 (s * 0) := fun h ↦ by rw [h, Nat.mul_zero]; exact (BitVec.add_zero _).symm
