@@ -121,7 +121,7 @@ theorem startIn_of_safe {r : Run (arch lib Call Spawn)} {rt : Runtime} {L : Pool
     {t0 : Thr MachineState} {sp : BitVec 64} {x0 : Nat}
     (hF : ∀ q, Start.StartWr L i box tp wp num q → ¬ F q) (hx0 : x0 + 4 < 2 ^ 63)
     (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0) (ht0 : (r.s 0).thr i = some t0) (hrun : t0.mode = .run)
-    (hstk : Start.StartStackIn L i rt sp) (htls : Start.StartTlsIn L i t0.tb)
+    (hstk : Start.StartStackIn L i rt sp) (hfit : Start.StartTlsFit)
     (hsa : Start.StartStackApart L i rt sp box tp dp p wp np nl num)
     (hca : Start.StartCountApart L i box tp dp p wp np nl num) (hba : Start.StartBoxApart box dp p np nl)
     (hwa : Start.StartWordsApart L i t0.tb box tp dp p wp np nl num)
@@ -135,7 +135,7 @@ theorem startIn_of_safe {r : Run (arch lib Call Spawn)} {rt : Runtime} {L : Pool
     ⟨fun _ h ↦ absurd h (Nat.not_lt_zero _), fun M _ hM ↦
       Start.startSafeAt_upto (N := M) (fun M' hM' hs he ↦
         hS hTA hLM hOA hSO r hr0 i M' t0 sp box tp dp p wp np x0 num nl (fun _ ↦ x0) (fun k _ ↦ hlg k)
-        (startR_hyp hown) hF (by omega) hal ht0 hrun hstk htls hsa hca hba hwa hmid hs he
+        (startR_hyp hown) hF (by omega) hal ht0 hrun hstk hfit hsa hca hba hwa hmid hs he
         (fun k' _ hk hn _ ↦ (hR k' (by omega) hn).1) (Nat.le_refl _)
         (countOn_of_keeps fun k' hk hn q hq ↦ (hR k' (by omega) hn).2 q (.inl (.inr hq)))
         (fun k' _ hk _ hn hlive q hq ↦ (hR k' (by omega) hn).2 q (.inr ⟨hlive, hq⟩)) (hboxL M'))
@@ -201,7 +201,7 @@ structure PoolApart (L : PoolLayout) (p : BitVec 64) (sp : Nat → BitVec 64) (B
     ¬ WorkerOwn p (sp j) (Bo j) q
   arr : ∀ j, 1 ≤ j → j < L.T → ∀ q, InRange (p + BitVec.ofNat 64 576) 8 q → ¬ WorkerOwn p (sp j) (Bo j) q
   cnt : ∀ i j, j ≠ i → 1 ≤ j → j < L.T → ∀ q, InRange (L.record i) 8 q → ¬ WorkerOwn p (sp j) (Bo j) q
-  cur : ∀ i j, j ≠ i → 1 ≤ j → j < L.T → ∀ q, InRange (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 q →
+  cur : ∀ i j, j ≠ i → 1 ≤ j → j < L.T → ∀ q, InRange (Start.blockOf (L.tb i) (addrOf currentDtpoffLabel)) 8 q →
     ¬ WorkerOwn p (sp j) (Bo j) q
 
 /-- **`pool_feet`'s `hapW` from `PoolApart`**: the start's bytes kept at `m` beyond `StartK` are the box's (`hKb`),
@@ -264,11 +264,11 @@ theorem hapCur_of {Hz : Nat → Prop} {L : PoolLayout} {p : BitVec 64} {sp : Nat
     {Bo K : Nat → BitVec 64 → Prop} {tp box : Nat → BitVec 64} (A : PoolApart L p sp Bo K tp box)
     {Dw : Nat → Nat → BitVec 64 → Prop} {W0 : Nat → BitVec 64 → Prop} {i : Nat}
     (h0U : ∀ m q, Hz m →
-      InRange (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 q → ¬ W0 m q)
+      InRange (Start.blockOf (L.tb i) (addrOf currentDtpoffLabel)) 8 q → ¬ W0 m q)
     (hDU : ∀ j m q, Hz m → j ≠ i →
-      InRange (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 q → ¬ Dw j m q) :
+      InRange (Start.blockOf (L.tb i) (addrOf currentDtpoffLabel)) 8 q → ¬ Dw j m q) :
     ∀ j m, Hz m → j ≠ i →
-      ∀ q, InRange (Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel)) 8 q →
+      ∀ q, InRange (Start.blockOf (L.tb i) (addrOf currentDtpoffLabel)) 8 q →
       ¬ PoolWf Hz L.T p sp Bo Dw W0 j m q := by
   rintro j m hm hji q hq (hM | ⟨rfl, hw⟩ | ⟨h1, h2, hw⟩)
   · exact hM hm

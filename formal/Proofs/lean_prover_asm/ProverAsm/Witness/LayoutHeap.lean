@@ -409,37 +409,37 @@ theorem holds_buf {h n : Nat} {ws : List Nat} (hb : Holds d (mkB h n ws)) (hw : 
 
 theorem alloc_facts {h n : Nat} (h16 : h % 16 = 0) : h ≤ alloc h n ∧ alloc h n % 16 = 0 := by unfold alloc bumpNext; split <;> omega
 
-private theorem sub_app {α β : Type} {f : α → β} {x y : List β} {a b : List α} (h1 : ∀ v ∈ x, v ∈ a.map f) (h2 : ∀ v ∈ y, v ∈ b.map f) : ∀ v ∈ y ++ x, v ∈ (a ++ b).map f := fun v hv ↦ by
+private theorem perm_app {α β : Type} {f : α → β} {x y : List β} {a b : List α} (h1 : x.Perm (a.map f)) (h2 : y.Perm (b.map f)) : (y ++ x).Perm ((a ++ b).map f) := by
   rw [List.map_append]
-  exact (List.mem_append.1 hv).elim (fun h ↦ List.mem_append_right _ (h2 v h)) fun h ↦ List.mem_append_left _ (h1 v h)
+  exact List.perm_append_comm.trans (h1.append h2)
 
 mutual
 
 theorem coord_ok : ∀ (c : Coord) (a h : Nat), HoldsAt d (BitVec.ofNat 64 a) ((coordW h c).flatMap w) → Holds d (coordH h c) → coordOk c = true → h % 16 = 0 → coordN h c < 2 ^ 63 →
-    LCoordAt d (BitVec.ofNat 64 a) c ∧ ∀ b ∈ coordBlocks d (BitVec.ofNat 64 a) c, b ∈ (coordH h c).map toB
+    LCoordAt d (BitVec.ofNat 64 a) c ∧ (coordBlocks d (BitVec.ofNat 64 a) c).Perm ((coordH h c).map toB)
   | .const v, a, h, hw, _, _, _, _ => by
     simp only [LCoordAt, coordBlocks, off_ofNat]
-    exact ⟨⟨word_at hw 0 (by decide : 0 < 4) (show 0 < 2 ^ 64 by decide), bytes_of (word_at hw 1 (by decide : 1 < 4) (UInt64.toNat_lt v.lane))⟩, fun _ h ↦ by cases h⟩
+    exact ⟨⟨word_at hw 0 (by decide : 0 < 4) (show 0 < 2 ^ 64 by decide), bytes_of (word_at hw 1 (by decide : 1 < 4) (UInt64.toNat_lt v.lane))⟩, by simp only [coordH, List.map_nil, List.Perm.refl]⟩
   | .col i, a, h, hw, _, ho, _, _ => by
     simp only [coordOk, decide_eq_true_eq] at ho
     simp only [LCoordAt, coordBlocks, off_ofNat]
-    exact ⟨⟨word_at hw 0 (by decide : 0 < 4) (show 1 < 2 ^ 64 by decide), word_at hw 1 (by decide : 1 < 4) ho⟩, fun _ h ↦ by cases h⟩
+    exact ⟨⟨word_at hw 0 (by decide : 0 < 4) (show 1 < 2 ^ 64 by decide), word_at hw 1 (by decide : 1 < 4) ho⟩, by simp only [coordH, List.map_nil, List.Perm.refl]⟩
   | .scaled i k, a, h, hw, _, ho, _, _ => by
     simp only [coordOk, decide_eq_true_eq] at ho
     simp only [LCoordAt, coordBlocks, off_ofNat]
-    exact ⟨⟨word_at hw 0 (by decide : 0 < 4) (show 2 < 2 ^ 64 by decide), word_at hw 1 (by decide : 1 < 4) ho, bytes_of (word_at hw 2 (by decide : 2 < 4) (UInt64.toNat_lt k.lane))⟩, fun _ h ↦ by cases h⟩
+    exact ⟨⟨word_at hw 0 (by decide : 0 < 4) (show 2 < 2 ^ 64 by decide), word_at hw 1 (by decide : 1 < 4) ho, bytes_of (word_at hw 2 (by decide : 2 < 4) (UInt64.toNat_lt k.lane))⟩, by simp only [coordH, List.map_nil, List.Perm.refl]⟩
   | .prod i j k, a, h, hw, _, ho, _, _ => by
     simp only [coordOk, Bool.and_eq_true, decide_eq_true_eq] at ho
     simp only [LCoordAt, coordBlocks, off_ofNat]
     exact ⟨⟨word_at hw 0 (by decide : 0 < 4) (show 3 < 2 ^ 64 by decide), word_at hw 1 (by decide : 1 < 4) ho.1, word_at hw 2 (by decide : 2 < 4) ho.2,
-      bytes_of (word_at hw 3 (by decide : 3 < 4) (UInt64.toNat_lt k.lane))⟩, fun _ h ↦ by cases h⟩
+      bytes_of (word_at hw 3 (by decide : 3 < 4) (UInt64.toNat_lt k.lane))⟩, by simp only [coordH, List.map_nil, List.Perm.refl]⟩
   | .index, a, h, hw, _, _, _, _ => by
     simp only [LCoordAt, coordBlocks]
-    exact ⟨word_at hw 0 (by decide : 0 < 4) (show 4 < 2 ^ 64 by decide), fun _ h ↦ by cases h⟩
+    exact ⟨word_at hw 0 (by decide : 0 < 4) (show 4 < 2 ^ 64 by decide), by simp only [coordH, List.map_nil, List.Perm.refl]⟩
   | .pub s, a, h, hw, _, ho, _, _ => by
     simp only [coordOk, decide_eq_true_eq] at ho
     simp only [LCoordAt, coordBlocks, off_ofNat]
-    exact ⟨⟨word_at hw 0 (by decide : 0 < 4) (show 5 < 2 ^ 64 by decide), word_at hw 1 (by decide : 1 < 4) ho⟩, fun _ h ↦ by cases h⟩
+    exact ⟨⟨word_at hw 0 (by decide : 0 < 4) (show 5 < 2 ^ 64 by decide), word_at hw 1 (by decide : 1 < 4) ho⟩, by simp only [coordH, List.map_nil, List.Perm.refl]⟩
   | .sum cs, a, h, hw, hb, ho, h16, hN => by
     simp only [coordOk] at ho
     rw [coordN] at hN
@@ -453,11 +453,11 @@ theorem coord_ok : ∀ (c : Coord) (a h : Nat), HoldsAt d (BitVec.ofNat 64 a) ((
     obtain ⟨c1, c2⟩ := coords_ok cs _ _ (holds_buf hb.left (by rw [coordsW_length]; omega)) hb.right ho al.2 hN
     simp only [LCoordAt, coordBlocks, coordH, off_ofNat]
     rw [v2, v3]
-    exact ⟨⟨word_at h1 0 (by decide : 0 < 1) (show 6 < 2 ^ 64 by decide), _, v1, c1⟩, sub_app (fun _ h ↦ h) c2⟩
+    exact ⟨⟨word_at h1 0 (by decide : 0 < 1) (show 6 < 2 ^ 64 by decide), _, v1, c1⟩, perm_app (.refl _) c2⟩
 
 theorem coords_ok : ∀ (cs : List Coord) (p h : Nat), HoldsAt d (BitVec.ofNat 64 p) ((coordsW h cs).flatMap w) → Holds d (coordsH h cs) → coordsOk cs = true → h % 16 = 0 → coordsN h cs < 2 ^ 63 →
-    LCoordsAt d (BitVec.ofNat 64 p) cs ∧ ∀ b ∈ coordsBlocks d (BitVec.ofNat 64 p) cs, b ∈ (coordsH h cs).map toB
-  | [], p, h, _, _, _, _, _ => by simp only [LCoordsAt, coordsBlocks, true_and]; exact fun _ h ↦ by cases h
+    LCoordsAt d (BitVec.ofNat 64 p) cs ∧ (coordsBlocks d (BitVec.ofNat 64 p) cs).Perm ((coordsH h cs).map toB)
+  | [], p, h, _, _, _, _, _ => by simp only [LCoordsAt, coordsBlocks, coordsH, List.map_nil, List.Perm.refl, and_self]
   | c :: cs, p, h, hw, hb, ho, h16, hN => by
     simp only [coordsOk, Bool.and_eq_true] at ho
     rw [coordsW] at hw
@@ -468,15 +468,15 @@ theorem coords_ok : ∀ (cs : List Coord) (p h : Nat), HoldsAt d (BitVec.ofNat 6
     obtain ⟨a1, a2⟩ := coord_ok c p h h1 hb.left ho.1 h16 (Nat.lt_of_le_of_lt (coords_chain cs _).le hN)
     obtain ⟨b1, b2⟩ := coords_ok cs (p + 32) _ h2 hb.right ho.2 ((coord_chain c h).mod h16) hN
     simp only [LCoordsAt, coordsBlocks, coordsH, off_ofNat, List.map_append]
-    exact ⟨⟨a1, b1⟩, fun v hv ↦ (List.mem_append.1 hv).elim (fun h ↦ List.mem_append_left _ (a2 v h)) fun h ↦ List.mem_append_right _ (b2 v h)⟩
+    exact ⟨⟨a1, b1⟩, a2.append b2⟩
 
 end
 
 theorem blocks_ok : ∀ (l : List Block) (p h : Nat), HoldsAt d (BitVec.ofNat 64 p) ((blocksW h l).flatMap w) → Holds d (blocksH h l) → blocksOk l = true → h % 16 = 0 → blocksN h l < 2 ^ 63 →
     (∀ i (h : i < l.length), (∃ q, VecAt d (off (BitVec.ofNat 64 p) (40 * i)) q l[i].coords.length ∧ LCoordsAt d q l[i].coords) ∧
       UsizeAt d (off (BitVec.ofNat 64 p) (40 * i + 24)) l[i].kappa ∧ UsizeAt d (off (BitVec.ofNat 64 p) (40 * i + 32)) l[i].rows) ∧
-      ∀ b ∈ blocksBlocks d (BitVec.ofNat 64 p) l, b ∈ (blocksH h l).map toB
-  | [], _, _, _, _, _, _, _ => ⟨fun _ h ↦ absurd h (Nat.not_lt_zero _), fun _ h ↦ by cases h⟩
+      (blocksBlocks d (BitVec.ofNat 64 p) l).Perm ((blocksH h l).map toB)
+  | [], _, _, _, _, _, _, _ => ⟨fun _ h ↦ absurd h (Nat.not_lt_zero _), .refl _⟩
   | b :: l, p, h, hw, hb, ho, h16, hN => by
     simp only [blocksOk, List.all_cons, Bool.and_eq_true, decide_eq_true_eq] at ho
     obtain ⟨⟨⟨o1, o2⟩, o3⟩, o4⟩ := ho
@@ -507,10 +507,10 @@ theorem blocks_ok : ∀ (l : List Block) (p h : Nat), HoldsAt d (BitVec.ofNat 64
         exact this
     · simp only [blocksBlocks, coordsVecBlocks, off_ofNat, blocksH]
       rw [v2, v3, List.map_append]
-      exact fun v hv ↦ (List.mem_append.1 hv).elim (fun h ↦ List.mem_append_left _ (sub_app (fun _ h ↦ h) c2 v h)) fun h ↦ List.mem_append_right _ (r2 v h)
+      exact (perm_app (.refl _) c2).append r2
 
 theorem bvec_ok {l : List Block} {a h : Nat} (hw : HoldsAt d (BitVec.ofNat 64 a) ((vecW h 40 l.length).flatMap w)) (hb : Holds d (bvecH h l)) (ho : blocksOk l = true) (h16 : h % 16 = 0)
-    (hN : bvecN h l < 2 ^ 63) : LBlocksVecAt d (BitVec.ofNat 64 a) l ∧ ∀ b ∈ blocksVecBlocks d (BitVec.ofNat 64 a) l, b ∈ (bvecH h l).map toB := by
+    (hN : bvecN h l < 2 ^ 63) : LBlocksVecAt d (BitVec.ofNat 64 a) l ∧ (blocksVecBlocks d (BitVec.ofNat 64 a) l).Perm ((bvecH h l).map toB) := by
   have al := alloc_facts (n := 40 * l.length) h16
   have hle := (blocks_chain l (alloc h (40 * l.length))).le
   unfold bvecN at hN
@@ -519,7 +519,7 @@ theorem bvec_ok {l : List Block} {a h : Nat} (hw : HoldsAt d (BitVec.ofNat 64 a)
   obtain ⟨b1, b2⟩ := blocks_ok l _ _ (holds_buf hb.left (by rw [blocksW_length]; omega)) hb.right ho al.2 hN
   refine ⟨⟨_, v1, b1⟩, ?_⟩
   rw [blocksVecBlocks, v2, v3]
-  exact sub_app (fun _ h ↦ h) b2
+  exact perm_app (.refl _) b2
 
 theorem pls_ok : ∀ (l : List (Option LeanVM.Protocol.Verifier.Placement)) (p : Nat), HoldsAt d (BitVec.ofNat 64 p) ((l.flatMap plW).flatMap w) →
     (l.all fun p ↦ (plW p).all fun x ↦ decide (x < 2 ^ 64)) = true → ∀ i (h : i < l.length), OptPlacementAt d (off (BitVec.ofNat 64 p) (24 * i)) l[i]
@@ -549,9 +549,9 @@ theorem words6_ok {a : Nat} {v : Vector Nat 6} (hw : HoldsAt d (BitVec.ofNat 64 
   have := word_at hw i hl (ho _ (List.getElem_mem hl))
   rwa [Vector.getElem_toList, ← off_ofNat] at this
 
-/-- **A memory with the words of `layoutW` and `layoutH` holds the layout**, and the blocks that its drop frees are among `layoutH`'s. -/
-theorem layout_ok {L : LayoutRs} {a h : Nat} (hw : HoldsAt d (BitVec.ofNat 64 a) ((layoutW h L).flatMap w)) (hb : Holds d (layoutH h L)) (ho : LayoutSmall L = true) (h16 : h % 16 = 0)
-    (hN : layoutN h L < 2 ^ 63) : LayoutAt d (BitVec.ofNat 64 a) L ∧ ∀ b ∈ layoutBlocks L d (BitVec.ofNat 64 a), b ∈ (layoutH h L).map toB := by
+/-- **A memory with the words of `layoutW` and `layoutH` holds the layout**, and the blocks that its drop frees are `layoutH`'s, in another order. -/
+theorem layout_perm {L : LayoutRs} {a h : Nat} (hw : HoldsAt d (BitVec.ofNat 64 a) ((layoutW h L).flatMap w)) (hb : Holds d (layoutH h L)) (ho : LayoutSmall L = true) (h16 : h % 16 = 0)
+    (hN : layoutN h L < 2 ^ 63) : LayoutAt d (BitVec.ofNat 64 a) L ∧ (layoutBlocks L d (BitVec.ofNat 64 a)).Perm ((layoutH h L).map toB) := by
   simp only [LayoutSmall, Bool.and_eq_true, decide_eq_true_eq] at ho
   obtain ⟨⟨⟨⟨⟨⟨o1, o2⟩, o3⟩, o4⟩, o5⟩, o6⟩, o7⟩ := ho
   have o7 : ∀ x ∈ L.taus.toList ++ L.rows.toList, x < 2 ^ 64 := fun x hx ↦ of_decide_eq_true (List.all_eq_true.1 o7 x hx)
@@ -582,20 +582,19 @@ theorem layout_ok {L : LayoutRs} {a h : Nat} (hw : HoldsAt d (BitVec.ofNat 64 a)
   refine ⟨⟨p1, by rw [off_ofNat]; exact q1, by rw [off_ofNat]; exact r1,
     ⟨_, by rw [off_ofNat]; exact v1, pls_ok _ _ (holds_buf hb.right.right.right (by rw [plsW_length]; omega)) o4⟩, by rw [off_ofNat]; exact word_at w5 0 (by decide : 0 < 2) o5,
     by rw [off_ofNat]; exact word_at w5 1 (by decide : 1 < 2) o6, by rw [off_ofNat]; exact words6_ok w6 fun x hx ↦ o7 x (List.mem_append_left _ hx),
-    by rw [off_ofNat]; exact words6_ok w7 fun x hx ↦ o7 x (List.mem_append_right _ hx)⟩, fun b hx ↦ ?_⟩
-  simp only [layoutBlocks, off_ofNat] at hx
-  rw [v3] at hx
-  simp only [List.map_append]
-  rcases List.mem_append.1 hx with hx | hx
-  · rcases List.mem_append.1 hx with hx | hx
-    · rcases List.mem_append.1 hx with hx | hx
-      · exact List.mem_append_left _ (p2 b hx)
-      · exact List.mem_append_right _ (List.mem_append_left _ (q2 b hx))
-    · exact List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ (r2 b hx)))
-  · exact List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _ hx))
+    by rw [off_ofNat]; exact words6_ok w7 fun x hx ↦ o7 x (List.mem_append_right _ hx)⟩, ?_⟩
+  simp only [layoutBlocks, off_ofNat]
+  rw [v3]
+  simp only [List.map_append, List.append_assoc]
+  exact p2.append (q2.append (r2.append (.refl _)))
+
+/-- `layout_perm` with the blocks' membership alone. -/
+theorem layout_ok {L : LayoutRs} {a h : Nat} (hw : HoldsAt d (BitVec.ofNat 64 a) ((layoutW h L).flatMap w)) (hb : Holds d (layoutH h L)) (ho : LayoutSmall L = true) (h16 : h % 16 = 0)
+    (hN : layoutN h L < 2 ^ 63) : LayoutAt d (BitVec.ofNat 64 a) L ∧ ∀ b ∈ layoutBlocks L d (BitVec.ofNat 64 a), b ∈ (layoutH h L).map toB :=
+  (layout_perm hw hb ho h16 hN).imp_right fun h _ hb ↦ h.subset hb
 
 end
 
-#guard_axioms layout_ok
+#guard_axioms layout_perm
 
 end ProverAsm.Witness.LayoutHeap

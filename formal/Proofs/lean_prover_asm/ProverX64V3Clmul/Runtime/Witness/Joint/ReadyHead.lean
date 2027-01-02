@@ -101,7 +101,7 @@ theorem stk_got : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ eoK.Stk ctxR (gotAddr l +
   intro l hl i hi hs
   have ha := stk_area hs
   obtain ⟨e, -, h2⟩ := factsS.slot l (List.mem_append_right _ hl)
-  have hp : (gotAddr l + BitVec.ofNat 64 i).toNat < 648 := by
+  have hp : (gotAddr l + BitVec.ofNat 64 i).toNat < 4744 := by
     rw [e, EntryLoaded.nat_add (by omega)]
     omega
   unfold TwoState.Area at ha
