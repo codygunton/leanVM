@@ -300,19 +300,22 @@ def build():
     def imports(ls):
         return ["public import Bridge.ProverX64V3Clmul.Code.%s.%s" % mods[l] for l in sorted(set(ls), key=lambda l: mods[l])]
 
+    def in_pieces(name, table, pred, n, chunk=8):
+        """`table.all pred` checked in pieces of `chunk` entries (`table` has `n`), each a declaration `name<j>` of its
+        own: the kernel keeps what one check evaluated until its declaration ends. The pieces, and the proof of the
+        whole from them."""
+        starts = list(range(0, max(n, 1), chunk))
+        pieces = "\n".join(
+            "theorem %s%d : ((%s.drop %d).take %d).all %s = true := by decide +kernel" % (name, j, table, s, chunk, pred)
+            for j, s in enumerate(starts[:-1]))
+        pieces += "\ntheorem %s%d : (%s.drop %d).all %s = true := by decide +kernel" % (name, len(starts) - 1, table, starts[-1], pred)
+        proof = "%s%d" % (name, len(starts) - 1)
+        for j in reversed(range(len(starts) - 1)):
+            proof = "ProverAsm.all_drop_of %d %d %s%d (%s)" % (starts[j], chunk, name, j, proof)
+        return pieces.lstrip("\n"), proof
+
     ins = [x for x in order if x in mods]
-    # The table's check in pieces of CHUNK entries, each a declaration of its own: the kernel keeps what one check
-    # evaluated until its declaration ends.
-    CHUNK = 8
-    starts = list(range(0, len(order), CHUNK))
-    pieces = "\n".join(
-        "theorem claimTable_ok%d : ((claimTable.drop %d).take %d).all entryOkAt = true := by decide +kernel" % (j, s, CHUNK)
-        for j, s in enumerate(starts[:-1]))
-    pieces += "\ntheorem claimTable_ok%d : (claimTable.drop %d).all entryOkAt = true := by decide +kernel" % (
-        len(starts) - 1, starts[-1])
-    proof = "claimTable_ok%d" % (len(starts) - 1)
-    for j in reversed(range(len(starts) - 1)):
-        proof = "ProverAsm.all_drop_of %d %d claimTable_ok%d (%s)" % (starts[j], CHUNK, j, proof)
+    pieces, proof = in_pieces("claimTable_ok", "claimTable", "entryOkAt", len(order))
     ok = ["module\n"] + imports(ins) + ["public import ProverAsm.Runtime.X64.Spawn.ClaimStack", "import ProverAsm.Heavy", """
 namespace ProverAsm.Runtime.X64.Spawn
 
@@ -352,6 +355,8 @@ end ProverAsm.Runtime.X64.Spawn
     inoff = [x for x in off if x in mods]
     outoff = [x for x in off if x not in mods]
     allin = inch + inoff
+    chainPieces, chainProof = in_pieces("chainTable_ok", "chainTable", "chainOk", len(chain))
+    offPieces, offProof = in_pieces("offTable_ok", "offTable", "offOk", len(off))
     wc = ["module\n"] + imports(allin) + ["public import ProverAsm.Runtime.X64.Spawn.ClaimStackOk", "import ProverAsm.Heavy", """
 namespace ProverAsm.Runtime.X64.Spawn
 
@@ -392,14 +397,13 @@ def offOk (l : String) : Bool :=
 -- One declaration at a time, to bound the memory of this module's kernel checks.
 set_option Elab.async false
 
-theorem chain_ok1 : chainTable.all chainOk = true := by decide +kernel
-theorem chain_ok2 : offTable.all offOk = true := by decide +kernel
+""" + chainPieces + "\n" + offPieces + """
 theorem chain_ok3 : offTable.contains drainLabel = false := by decide +kernel
 
 /-- **No function between the worker's start closure and `drain` but the chain's**: each function of the chain calls only the
 chain, functions that never reach `drain`, and stops; `drain` is not among those. -/
 theorem chain_ok : chainTable.all chainOk = true ∧ offTable.all offOk = true ∧ offTable.contains drainLabel = false :=
-  ⟨chain_ok1, chain_ok2, chain_ok3⟩
+  ⟨""" + chainProof + ", " + offProof + """, chain_ok3⟩
 
 end
 

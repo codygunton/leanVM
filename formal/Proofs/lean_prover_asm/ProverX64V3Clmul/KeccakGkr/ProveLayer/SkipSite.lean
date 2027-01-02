@@ -161,10 +161,34 @@ theorem skipH_ok : leafOk skipK skipRs ksHead.S2 = true ∧ leafOk skipK skipRs 
   o0_S := by heavy_decide
   saved := by decide
 
+local notation "skipOkL" => leavesOk (lockGood skipK skipRs .r13 .rbx [.r12] 5092 .rdx false) lockBad
+local notation "skipLvL" => lvOf (run code jumpTargets poolCuts 2570 (lockS 74480))
+
+/-! The lock's leaves, one declaration each: a check keeps what it evaluated until its declaration ends. -/
+
 omit [Host] in
-theorem skipD_okL : leavesOk (lockGood skipK skipRs .r13 .rbx [.r12] 5092 .rdx false) lockBad
-    (lvOf (run code jumpTargets poolCuts 2570 (lockS 74480))) = true := by
-  rw [ksLock]; heavy_decide
+private theorem skipD_okL0 : skipOkL ((skipLvL.drop 0).take 1) = true := by rw [ksLock]; heavy_decide
+omit [Host] in
+private theorem skipD_okL1 : skipOkL ((skipLvL.drop 1).take 1) = true := by rw [ksLock]; heavy_decide
+omit [Host] in
+private theorem skipD_okL2 : skipOkL ((skipLvL.drop 2).take 1) = true := by rw [ksLock]; heavy_decide
+omit [Host] in
+private theorem skipD_okL3 : skipOkL ((skipLvL.drop 3).take 1) = true := by rw [ksLock]; heavy_decide
+omit [Host] in
+private theorem skipD_okL4 : skipOkL ((skipLvL.drop 4).take 1) = true := by rw [ksLock]; heavy_decide
+omit [Host] in
+private theorem skipD_okL5 : skipOkL ((skipLvL.drop 5).take 1) = true := by rw [ksLock]; heavy_decide
+omit [Host] in
+private theorem skipD_okL6 : skipOkL ((skipLvL.drop 6).take 1) = true := by rw [ksLock]; heavy_decide
+omit [Host] in
+private theorem skipD_okL7 : skipOkL (skipLvL.drop 7) = true := by rw [ksLock]; rfl
+
+omit [Host] in
+theorem skipD_okL : skipOkL skipLvL = true := by
+  have h := ProverAsm.all_drop_of 0 1 skipD_okL0 <| ProverAsm.all_drop_of 1 1 skipD_okL1 <|
+    ProverAsm.all_drop_of 2 1 skipD_okL2 <| ProverAsm.all_drop_of 3 1 skipD_okL3 <| ProverAsm.all_drop_of 4 1 skipD_okL4 <|
+    ProverAsm.all_drop_of 5 1 skipD_okL5 <| ProverAsm.all_drop_of 6 1 skipD_okL6 skipD_okL7
+  rwa [List.drop_zero] at h
 
 omit [Host] in
 theorem skipD_okS : setupOk skipR .r13 .rbx (krW [.r12] .rdx false) (DispWake.got skipW).sysR (DispWake.got skipW).head
