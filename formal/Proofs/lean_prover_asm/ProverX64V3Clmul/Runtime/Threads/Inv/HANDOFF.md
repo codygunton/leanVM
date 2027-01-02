@@ -325,6 +325,8 @@ x86 side:
    this dispatch was refused, a null allocator answer or `__cxa_thread_atexit_impl`'s fatal end); tying it to the
    rebuild's `DrainEnds` stop clause ("short := some claim's allocator request in this dispatch got null") is owed
    when that statement lands here (not in this branch's trusted `Design/X64.lean`).
+   **`Classified.smv` on x86: proved** (`Classify.moves_view`, `smv_x64`: every move lands its end's memory), given
+   the concrete `C.sm l q = l.data.dmem.get? q`.
 5. The ~20 easy `Classified` cases (Classify.lean has 5), `ownE`; the other fields; stage 4 (recorded-host
    premises; examples: Legal at `out` with two threads, AftSt; one claim example per kind: tls (RoundMsg or
    MleEvalPar), allocator (FillStrips or Tramp.Run), destructor (GatheredRun seg 1)).

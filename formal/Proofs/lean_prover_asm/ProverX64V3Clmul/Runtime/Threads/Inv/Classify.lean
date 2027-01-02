@@ -1,6 +1,7 @@
 import ProverX64V3Clmul.Runtime.Threads.Pool.Store
 import ProverX64V3Clmul.Runtime.Threads.Pool.Mapped
 import ProverX64V3Clmul.Runtime.Threads.Start.Count
+import ProverX64V3Clmul.Runtime.Threads.Inv.Top
 
 /-!
 # x86's steps, the hardest cases of their classification (`Inv/Gen/Site.lean`'s `Classified`)
@@ -137,6 +138,22 @@ theorem stream_moves {W : BitVec 64 → Prop} {s : MachineState} {dm : DataMem} 
     simp only [List.mem_singleton] at hy
     subst hy
     exact Classical.byContradiction fun hn ↦ hne (hk a hn).symm
+
+/-- **Every move on `X64.arch` leaves the view it wrote as its end's own memory**: an instruction's entries land its
+end's memory (`view_entries`), a library call's do (`LibEntries`). -/
+theorem moves_view {s : MachineState} {dm : DataMem} {tb : BitVec 64} {g g' : G} {l : MachineState} {es : List Ent}
+    (h : Moves (arch lib Call Spawn) tb g (s, dm) g' (l, es)) : (arch lib Call Spawn).view dm es = l.data.dmem := by
+  refine h.2 (fun _ x ↦ (arch lib Call Spawn).view dm x.2 = x.1.data.dmem) ?_
+  rcases h.1 with ⟨hl, hc⟩ | ⟨hn, hs⟩
+  · exact .inl ⟨hl, Call.mono _ _ _ _ _ (fun _ _ _ es' he ↦ he.1) hc⟩
+  · exact .inr ⟨hn, stepS.mono (fun _ _ _ _ _ hcs ↦ view_entries hcs _) hs⟩
+
+/-- **`Classified.smv` on `X64.arch`**, for a classification whose state's copy of memory is the state's own `dmem`:
+a move leaves the copy as the view it wrote, on every byte. -/
+theorem smv_x64 {C : Gen.Cls MachineState} (hsm : ∀ l q, C.sm l q = l.data.dmem.get? q) :
+    ∀ tb g s m g' l es, Moves (arch lib Call Spawn) tb g (s, m) g' (l, es) →
+      Gen.SmAg x64Rd C tb ((arch lib Call Spawn).view m es) l := fun _ _ _ _ _ _ _ h x _ ↦ by
+  rw [hsm, ← moves_view h]; rfl
 
 /-- **The generation's `lock incq` on `X64.arch`, as a step of the run** (the landed `Start.rmw_mem`, an `IncStep`
 at directive `j` of the placed code): the thread's buffer is empty before and after (a draining step), the word at
