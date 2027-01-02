@@ -44,7 +44,7 @@ variable [K : Host] {c : Call} {A : List Int64} {r : Nat → MachineState} {V : 
 
 omit K in
 /-- **A request that passes no address of `A` comes back**, on the execution from `i` on that stays at its first place at `A`. -/
-private theorem callBack_of {st : MachineState} {P : MachineState → Prop} (h : CallOff (· ∈ A) r st P) (hn : (r (i + n)).pc ∈ A) : CallBack (fun j ↦ r (i + min j n)) st P := fun j hj ↦ by
+theorem callBack_of {st : MachineState} {P : MachineState → Prop} (h : CallOff (· ∈ A) r st P) (hn : (r (i + n)).pc ∈ A) : CallBack (fun j ↦ r (i + min j n)) st P := fun j hj ↦ by
   have h' : CallOff (· ∈ A) (fun j ↦ r (i + j)) st P := fun a ha ↦ (h (i + a) ha).imp
     (fun ⟨b, h1, h2, h3⟩ ↦ ⟨b - i, by omega, by show P (r (i + (b - i))); rwa [show i + (b - i) = b by omega], fun l h4 h5 ↦ h3 (i + l) (by omega) (by omega)⟩) fun h b hb ↦ ⟨(h (i + b) (by omega)).1, fun hl ↦ (h (i + b) (by omega)).2 (by omega)⟩
   exact h'.frozen (n := n) hn j hj

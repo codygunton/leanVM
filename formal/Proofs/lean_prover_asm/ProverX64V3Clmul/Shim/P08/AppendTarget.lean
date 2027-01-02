@@ -59,7 +59,8 @@ def p08AppendCountFixup [Host] : Prop :=
     ReserveStopFor Stp coreReserveSym 24 8 c.rt z.Sap → TlsGetAddrSpec c.rt z.Sap (P.tbs 0) →
     PltJmp "__tls_get_addr" → FreeSpec c.rt z.Sap → FreeSpec c.rt Sf → Sf + 80 ≤ z.Sap →
     ∃ (obl : Nat → List Region) (fx : Nat → List (BitVec 64 × Nat)) (F : FinG),
-      F = finG c P σ l0 st.data.dmem obl fx z ∧ F.RowSetForm F.d ∧
+      -- the outputs' blocks `obl` are the heap's blocks there, and the fixups `fx` the lists in the outputs' memory
+      F = finG c P σ l0 st.data.dmem obl fx z ∧ F.FinPre c.rt ∧ (∃ sb, F.FixPre sb) ∧ F.RowSetForm F.d ∧
       Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
         ∃ (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) (m1 : DataMem)
           (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat) (m2 : DataMem) (b : BitVec 64)

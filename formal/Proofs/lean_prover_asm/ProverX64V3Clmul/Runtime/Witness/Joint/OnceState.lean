@@ -14,7 +14,7 @@ its precondition. **This state is reached by a run**, with no stop on the way: t
 runtime. The start of the run is built (`CallerCall.mQ`). From the reached state both theorems hold: the run returns with the
 postcondition, or it comes to a stop entry.
 
-For P.08's `p08AppendCountFixup` no pre-state is shown (`Joint/AfterJoin.lean`).
+For P.08's `p08AppendCountFixup` the state is in `Joint/Launch/Finish.lean`.
 -/
 
 namespace ProverX64V3Clmul.Runtime.Witness.Joint

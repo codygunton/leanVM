@@ -63,8 +63,9 @@ theorem Real.old (R : Real c tls off Sw) : ∀ q, InRegions segRunImageRegions q
 
 end
 
-/-- **There is such a call with the pool set up.** -/
-theorem real_exists : ∃ (_ : Host) (c : SegRun.Top.Ctx) (tls : BitVec 64) (off Sw : Nat) (P : PoolPlace) (l : Nat → BitVec 64 × Nat), Real c tls off Sw ∧ c.rt.budget = 1312 ∧ Warm c P l (fun _ ↦ False) c.σ0 c.bl0 c.m0.dmem := by
+open ProverAsm.Witness.ColdLib (host2) in
+/-- **There is such a call with the pool set up**, on `host2`. -/
+theorem real_at : ∃ (c : @SegRun.Top.Ctx host2) (tls : BitVec 64) (off Sw : Nat) (P : PoolPlace) (l : Nat → BitVec 64 × Nat), @Real host2 c tls off Sw ∧ c.rt.budget = 1312 ∧ @Warm host2 c P l (fun _ ↦ False) c.σ0 c.bl0 c.m0.dmem := by
   let _ : Host := ProverAsm.Witness.ColdLib.host2
   obtain ⟨_⟩ := ProverAsm.Witness.WarmProve.end_exists
   obtain ⟨kp, cd, Sw, Q, hT⟩ := call_premises shaped_shim
@@ -78,7 +79,7 @@ theorem real_exists : ∃ (_ : Host) (c : SegRun.Top.Ctx) (tls : BitVec 64) (off
     · exact h
     · exact absurd hC.cold.once hu
   have hB : c.rt.budget = 1312 := h1 ▸ rfl
-  refine ⟨_, c, _, _, Sw, P, l, {
+  refine ⟨c, _, _, Sw, P, l, {
     rt := ⟨_, h1⟩
     stack := hB ▸ h2
     threads := h3
@@ -108,6 +109,10 @@ theorem real_exists : ∃ (_ : Host) (c : SegRun.Top.Ctx) (tls : BitVec 64) (off
     linked := Frozen.P06.eventsLinked_of Q.list Q.more Q.call.loaded
     worker := hB ▸ E.worker }, hB, hS, hpool.clear hr, fun _ h ↦ h.elim⟩
 
+/-- The same, without the name of the host. -/
+theorem real_exists : ∃ (_ : Host) (c : SegRun.Top.Ctx) (tls : BitVec 64) (off Sw : Nat) (P : PoolPlace) (l : Nat → BitVec 64 × Nat), Real c tls off Sw ∧ c.rt.budget = 1312 ∧ Warm c P l (fun _ ↦ False) c.σ0 c.bl0 c.m0.dmem := ⟨_, real_at⟩
+
+#guard_axioms real_at
 #guard_axioms real_exists
 
 end ProverX64V3Clmul.Runtime.Witness.Joint.Launch

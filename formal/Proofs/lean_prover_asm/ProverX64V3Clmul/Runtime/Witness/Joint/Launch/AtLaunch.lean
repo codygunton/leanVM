@@ -63,16 +63,16 @@ variable [Host] {c : SegRun.Top.Ctx} {tls : BitVec 64} {off Sw : Nat} {P : PoolP
 local notation "ec" => call2 c σ0 d0
 
 /-- **The state of the pass at the launch.** -/
-abbrev LaunchOf (e : SegRun.Top.Ctx) (σ : RtState) (d : DataMem) : Prop := PassOf e [] [] 5 (fun _ ↦ 0) σ d
+abbrev LaunchOf (e : SegRun.Top.Ctx) (σ : RtState) (d : DataMem) : Prop := PassOf e [] [] 5 5 (fun _ ↦ 0) σ d
 
 /-- There is one. -/
 theorem launch_of (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) {Q : RtState → List Region → DataMem → Prop} (K : Carried ec Q) (q0 : Q σ0 objB d0) (full : Bool) (h1 : full = true → σ0.tls 1 = 0) :
     ∃ σ d, LaunchOf ec σ d ∧ Q σ (blV ++ (ownV ++ [])) d ∧ (full = true → ProverAsm.Witness.StopRun.Full d) ∧ (full = false → HeapInv σ d 0x12060800) ∧
       ∀ p, (d.get? p).isSome → (d0.get? p).isSome :=
-  pass_of R E K q0 full h1 5 (fun _ ↦ 0) [] [] (fun _ h ↦ by cases h) (by show 0x12060800 ≤ _; decide) rfl
+  pass_of R E K q0 full h1 5 5 (fun _ ↦ 0) [] [] (fun _ h ↦ by cases h) (by show 0x12060800 ≤ _; decide) rfl
 
 /-- **The call's read-only bytes are none of the pool's.** -/
-theorem quietRo_of {ex : List Region} {exP : List Put} {k : Nat} {f : Nat → UInt8} (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) (H : PassOf ec ex exP k f σ d)
+theorem quietRo_of {ex : List Region} {exP : List Put} {k u : Nat} {f : Nat → UInt8} (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) (H : PassOf ec ex exP k u f σ d)
     (S : Warm ec P l (InRange pl 2128) σ (blV ++ (ownV ++ ex)) d) {q : BitVec 64} (hq : RoByte ec q) :
     QuietRo (site ec P σ l d) q := by
   have h0 := (H.so.image q hq).1
@@ -116,15 +116,15 @@ theorem launched (R : Real c tls off Sw) (E : EntryOf c σ0 xb d0) (H : LaunchOf
   have hpc : Has d (pcA, 16, wf pgA) := H.bytes _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_left _ (by simp [ownP]))))
   have hcell := cells_of (pt := ptA) (pg := pgA) (cells := cellsK 5) (fun x hx ↦ H.bytes x (List.mem_append_left _ (List.mem_append_left _ (by simp only [blP, List.mem_append]; exact .inl (.inl (.inl (.inl hx)))))))
     (fun i ↦ by unfold cellsK; split <;> (try split) <;> first | decide | (dsimp only; decide))
-  have hob := objs_held R E H hcell fun i hi ↦ cellsK_at (Nat.le_trans (by decide) hi)
+  have hob := objs_held R E H hcell (fun i hi ↦ cellsK_at (Nat.le_trans (by decide) hi)) (by decide)
   have K := keep_of R E H
   have hheld := own_of H hr
   have a : ∀ x y : Nat, (ec).R + BitVec.ofNat 64 x + BitVec.ofNat 64 y = (ec).R + BitVec.ofNat 64 (x + y) := fun x y ↦ by rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-  have w : ∀ x y v : Nat, (x + y) % 8 = 0 → x + y + 8 ≤ 2440 → (fW ec ((x + y) / 8)).toNat = v → WordAt d ((ec).R + BitVec.ofNat 64 x + BitVec.ofNat 64 y) 8 v := fun x y v h1 h2 h3 ↦ by
+  have w : ∀ x y v : Nat, (x + y) % 8 = 0 → x + y + 8 ≤ 2440 → (fW ec 5 ((x + y) / 8)).toNat = v → WordAt d ((ec).R + BitVec.ofNat 64 x + BitVec.ofNat 64 y) 8 v := fun x y v h1 h2 h3 ↦ by
     rw [a]
     exact fr H _ v h1 h2 h3
   obtain ⟨hm, -, -, -, -, -, -, MH, -⟩ := hob
-  refine ⟨base_of R E H 2006, ⟨St 5, pass5 rfl rfl hT, prepared.symm⟩, passE5 rfl rfl rfl hT rfl, loopBy0.counts, K, objs_held R E H hcell fun i hi ↦ cellsK_at (Nat.le_trans (by decide) hi),
+  refine ⟨base_of R E H 2006, ⟨St 5, pass5 rfl rfl hT, prepared.symm⟩, passE5 rfl rfl rfl hT rfl, loopBy0.counts, K, objs_held R E H hcell (fun i hi ↦ cellsK_at (Nat.le_trans (by decide) hi)) (by decide),
     ⟨itOf ec, slots_of H, (congrArg (· + addrOf inTaskDtpoffLabel) (congrFun H.so.threads.1 0)).symm⟩, by rw [hsg]; rfl, K.segs, K.env.1, K.env.2, fun b hb ↦ ⟨hlive b hb, (H.so.apart.2.2 b (hlive b hb)).2.2.2.2.1⟩, ⟨bpA, fr H 112 _ rfl (by decide) rfl, {
         env := fr H 448 _ rfl (by decide) rfl
         op := fr H 1704 _ rfl (by decide) rfl

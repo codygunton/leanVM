@@ -189,10 +189,10 @@ variable [H : Host] {fns : List (Kraken.Label × List Directive)} {rt : Runtime}
 /-- The code of the frozen list. -/
 private theorem EventsLinked.worker (h : EventsLinked fns off) : PinnedCalleePlacement fns workerCode := ⟨fun _ hb ↦ h.code.1 (List.mem_append_left _ hb), h.code.2⟩
 
-private theorem EventsLinked.extra (h : EventsLinked fns off) : ExtraPlaced := .of_inventory (fun _ hb ↦ h.code.1 (List.mem_append_right _ hb)) h.code.2
+theorem EventsLinked.extra (h : EventsLinked fns off) : ExtraPlaced := .of_inventory (fun _ hb ↦ h.code.1 (List.mem_append_right _ hb)) h.code.2
 
 /-- The code of `segments::run`. -/
-private theorem EventsLinked.segRun (h : EventsLinked fns off) : SegRunPlaced := fun b hb ↦ by
+theorem EventsLinked.segRun (h : EventsLinked fns off) : SegRunPlaced := fun b hb ↦ by
   obtain ⟨g, hg, rfl⟩ := List.mem_map.1 (h.worker.1 (segRunCode_sub hb))
   exact h.code.2 g hg
 
