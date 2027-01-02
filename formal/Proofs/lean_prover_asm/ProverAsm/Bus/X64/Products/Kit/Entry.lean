@@ -123,7 +123,7 @@ theorem home_of (hS : 3184 ≤ S) : Home rt S σ T pool wp tb cell sc (taken g) 
     regs := fun r hr ↦ hR.1 r (hsub r (sub hr))
     apart := fun r hr b hb ↦ (List.pairwise_append.mp hP).2.2 r hr b hb
     scr := fun q hq ⟨r, hr, hin⟩ ↦ hscr q hq ⟨r, hsub r (sub hr), hin⟩
-    scrStack := fun q ⟨r, hr, hin⟩ ↦ Fragment.not_scratchRet_of_offStack hrt.1 (hoffs r hr) hin
+    scrStack := fun q ⟨r, hr, hin⟩ hq ↦ hoffs q hq ⟨r, hr, hin⟩
     shared := fun q hq ↦ ⟨(hshared q hq).1, (hshared q hq).2.1, fun h ↦ (hshared q hq).2.2.2 (hcr q h)⟩
     got := fun q hq ↦ (hshared q hq).2.2.1
     wraps := ⟨hw1, hw2⟩

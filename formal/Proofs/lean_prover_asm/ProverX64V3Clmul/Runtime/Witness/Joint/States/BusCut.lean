@@ -394,7 +394,7 @@ theorem Now.bytecodeRo : ∀ q', InRange (BitVec.ofNat 64 (stackArg (mE d W z ps
   rw [P.argWord 4 0x101000 (by decide) rfl (by decide), show (argsE W ps sp).L.bytecode.length = 32 from P.vals.honest.code_length] at hq
   have hq := (NativeRustcX64.Sym.inRange_iff (by decide)).mp hq
   have hq : 0x101000 ≤ q'.toNat ∧ q'.toNat < 0x101000 + 256 := hq
-  refine ⟨fun ⟨r, hr, hx⟩ ↦ ?_, free_ro P.proc.hF (.inl ⟨by omega, by omega⟩)⟩
+  refine ⟨fun ⟨r, hr, hx⟩ ↦ ?_, ProverAsm.Witness.TwoState.free_ro P.proc.hF (.inl ⟨by omega, by omega⟩)⟩
   have st : Fix r := by
     rcases List.mem_append.mp hr with hr | hr
     · exact fix_ro r (List.mem_append_left _ hr)
@@ -477,7 +477,7 @@ theorem Now.call (hS : S ≤ 0x1FF480) : BalanceCall ProverAsm.Witness.States.ho
     bytecode := by rw [P.argWord 4 0x101000 (by decide) rfl (by decide)]; decide
     bytecodeRo := P.bytecodeRo
     hole := B.hole
-    rcOff := ProverAsm.Witness.TwoState.objects_apart (x := (inTaskTlsIndexLabel, 16)) (y := (_, TranscriptTier.rcSize)) P.proc.hF ⟨ProverAsm.Witness.TwoState.tls_label oodIndex_mem.1, by decide⟩ ⟨ProverAsm.Witness.TwoState.table_label ProverAsm.Witness.TwoState.rc_table, by decide⟩ (by decide +kernel) }
+    rcOff := ProverAsm.Witness.BusTwo.objects_apart (x := (inTaskTlsIndexLabel, 16)) (y := (_, TranscriptTier.rcSize)) P.proc.hF ⟨ProverAsm.Witness.TwoState.tls_label oodIndex_mem.1, by decide⟩ ⟨ProverAsm.Witness.TwoState.table_label ProverAsm.Witness.TwoState.rc_table, by decide⟩ (by decide +kernel) }
 
 /-! ## The state -/
 

@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.Balance.Trees.Calls
 import ProverAsm.Bus.X64.Balance.Leaves.Image
 import ProverAsm.Bus.X64.Balance.Site
+import ProverAsm.Bus.X64.LayoutOf.Bounds
 import ProverAsm.Runtime.Fragment
 import ProverAsm.Heavy
 
@@ -144,6 +145,17 @@ theorem lent_of (hE : AtEntry c) (b : Body c σ' lines own 8 m) (hS : 2464 ≤ c
   · exact hnd.imp_of_mem fun {x y} hx hy hne ↦ ap (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hx))) (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hy))) fun q hq hq' ↦
       hne (own_eq h (ho x hx) (ho y hy) hq hq')
 
+/-- A tree whose leaves are in a live block has at most `2 ^ 56` of them. -/
+theorem depth_small {rt : Runtime} {S : Nat} {σ : RtState} {m : MachineData} {p : BitVec 64} {b : LeavesBufs} {l : LeafVecs} (hR : RtPre rt S σ m) (h : LeavesAt m.dmem p b l) (hb : ∀ x ∈ b.blocks, x ∈ σ.live) :
+    LeanVM.log2Ceil l.values.length ≤ 56 := by
+  obtain ⟨⟨⟨⟨cap, c1, -, -, hle, -⟩, -⟩, c2⟩, -⟩ := h
+  have e : cap = b.values.2 := c1.2.symm.trans c2.2
+  refine ProverAsm.Bus.X64.LayoutOf.log2Ceil_le_of_le ?_
+  rcases Nat.eq_zero_or_pos b.values.2 with h0 | h0
+  · omega
+  have h1 : 24 * b.values.2 < 2 ^ 56 := (hR.2.2.1.2.2 _ (hb (b.values.1, 24 * b.values.2) (List.mem_filter.mpr ⟨List.mem_cons_self, decide_eq_true (by simp only; omega)⟩))).2.2.2.1
+  omega
+
 /-- **The entry of `prove_products_with`**, from the body's state at the call. -/
 theorem products_call (hE : AtEntry c) (b : Body c σ' lines own 8 m) (hS : 2464 ≤ c.S) {g : ProductsArgs} (hps : g.ps = { c.a.ps with sponge := sp }) (hsent : Sent c c.a.ps.heap.proof sp [] σ' m) (ho : ∀ x ∈ c.a.ps.heap.blocks ++ g.taken, x ∈ own)
     (hnd : (c.a.ps.heap.blocks ++ g.taken).Nodup) (hdi : reg m .rdi = bf c.m0 1392) (hsi : reg m .rsi = bf c.m0 272) (hdx : reg m .rdx = balancePs c.m0)
@@ -205,9 +217,12 @@ theorem products_call (hE : AtEntry c) (b : Body c σ' lines own 8 m) (hS : 2464
     rw [List.append_nil] at this
     exact this
   have sh := hL.sharedApart H h h48 hf hSr R
+  have hsmall : g.D ≤ 56 := by
+    rw [hD]
+    exact depth_small (h.rtPre H hf hSr) (hlv 0).1 fun x hx ↦ h.own.live x (ho x (List.mem_append_right _ (List.mem_flatMap.mpr ⟨0, List.mem_finRange 0, hx⟩)))
   refine ⟨⟨h.df, ?_, h.rtPre H hf hSr, h.ready, ?_, ?_, fun x hx ↦ h.own.live x (ho x (List.mem_append_right _ hx)), hD, psNow, ⟨(R.sub fun _ ↦ inTb).tablesAt H h hf hSr fun t ht ↦ htab0.1 t (List.mem_append_right _ ht), ?_⟩,
     (J.sub fun _ hr ↦ List.mem_append_right _ hr).vtablesAt H h fun v hv ↦ hvt0 v (mem_vts hv), ?_, ?_, ?_, ?_, fun _ hq ↦ h.scr_stack H hf hSr hq, ?_, hti.1, hti.2.2, by rw [etb]; exact h.inTask, J.tlsIndexAt H h mwk htw0, J.rodataSafe H h, ?_, ?_, ?_⟩, etb, hroot, hE.call.threads, by rw [hps]; exact hE.call.proof,
-    fun q hq ↦ (J.now H h (inRegions_mono (fun _ hr ↦ List.mem_append_right _ hr) hq)).2.2.2.2.1, hruns, ?_, ?_, fun r hr ↦ (R.off r (inTb hr)).2⟩
+    fun q hq ↦ (J.now H h (inRegions_mono (fun _ hr ↦ List.mem_append_right _ hr) hq)).2.2.2.2.1, hruns, ⟨?_, ?_, fun r hr ↦ (R.off r (inTb hr)).2⟩, hsmall⟩
   · rw [h.rsp, H.sub (by omega)]
     have := H.align
     have := H.rsp
