@@ -36,13 +36,6 @@ section
 variable [Host] {k Sr : Nat} {c : Call} {F : Fix} {s : BusState} {sp : Sponge} {lines : Nat → BitVec 64 × Nat} {cols : BitVec 64} {buf : BitVec 64 × Nat} {T : Nat → BitVec 64 × Nat} {l i : Nat} {s0 st st2 : MachineState} {m m' : MachineData} {R : MachineState → Prop} {σ' : RtState}
 
 omit [Host] in
-/-- A multiple of `q` taken off. -/
-theorem ofNat_neg {q x : Nat} (h : q ≤ x) (hq : q ≤ 2 ^ 64) : BitVec.ofNat 64 (2 ^ 64 - q) + BitVec.ofNat 64 x = BitVec.ofNat 64 (x - q) := by
-  rw [← BitVec.ofNat_add, show 2 ^ 64 - q + x = 2 ^ 64 + (x - q) by omega]
-  apply BitVec.eq_of_toNat_eq
-  rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.add_mod_left]
-
-omit [Host] in
 /-- A test that two small numbers differ. -/
 theorem ne_word [Kraken.Labels] {env : Env} {a b : Sym} {x y : Nat} {t : Bool} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) (ha : a.eval env = BitVec.ofNat 64 x) (hb : b.eval env = BitVec.ofNat 64 y) (h : (SBool.not (eqC a b)).eval env = t) : decide (x ≠ y) = t := by
   cases t with

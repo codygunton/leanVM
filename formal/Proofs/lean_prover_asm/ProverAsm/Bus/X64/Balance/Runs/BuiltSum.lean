@@ -173,6 +173,12 @@ theorem zero_lanes [Kraken.Labels] {env : Env} {x : BitVec 512} {n : Nat} (h : V
     split <;> rfl
   exact ⟨fun j _ hj ↦ z j hj, by unfold lsum; rw [z 0 (by decide), z 1 (by decide), z 2 (by decide), z 3 (by decide)]; decide⟩
 
+/-- A multiple of `q` taken off. -/
+theorem ofNat_neg {q x : Nat} (h : q ≤ x) (hq : q ≤ 2 ^ 64) : BitVec.ofNat 64 (2 ^ 64 - q) + BitVec.ofNat 64 x = BitVec.ofNat 64 (x - q) := by
+  rw [← BitVec.ofNat_add, show 2 ^ 64 - q + x = 2 ^ 64 + (x - q) by omega]
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.add_mod_left]
+
 section
 variable [Host] {k Sr : Nat} {c : Call} {F : Fix} {s : BusState} {sp : Sponge} {lines : Nat → BitVec 64 × Nat} {cols : BitVec 64} {buf : BitVec 64 × Nat} {T : Nat → BitVec 64 × Nat} {l i : Nat} {s0 st st2 : MachineState} {m m' : MachineData} {R : MachineState → Prop} {σ' : RtState}
 
