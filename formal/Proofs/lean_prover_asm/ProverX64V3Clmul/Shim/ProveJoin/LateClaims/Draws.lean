@@ -112,7 +112,7 @@ structure DrawUse (rt : Runtime) (S Sr : Nat) (σ : RtState) (T : Nat) (pool wp 
   duplex : DuplexSpec
   rc : RoAt S σ T pool wp tb cell sc blocks [] m0 [(TranscriptTier.rcAddr, rcSize)]
   rcAt : RcAt m0.dmem
-  eqTable : EqTableAbort rt Sr tb cell sc.off
+  eqTable : ProverAsm.Bus.X64.BodyKit.EqTableAbort rt Sr tb cell sc.off
   eq : EqEntry S σ T pool wp tb cell sc blocks [] m0
   low : 160 ≤ Sr
   room : Sr + 4504 ≤ S
