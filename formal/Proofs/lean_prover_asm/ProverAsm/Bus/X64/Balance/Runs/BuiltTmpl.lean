@@ -15,7 +15,7 @@ Each walk has its own ghosts, `18` and on, its regions first; a template names o
 | `bdC` | 781 | 855, with the count side's weights and the array of the sides, twice |
 | `bdD`, `bdE` | 855; 871, the return of `malloc` | the call of `malloc`; 873, or a refusal |
 | `bdF`, `bdG` | 873; 880 | the two calls of `memcpy` |
-| `bdH` | 888 | 915, side 0 |
+| `bdH`, `bdI` | 888; 908, between the two constants | 908; 915, side 0 |
 | `sdA l` | 915, the head of side `l` | 1190: no block; 955, 1026, 1052: the three loops of the sum of the sizes |
 | `sdB`, `sdC`, `sdD l` | 955, 1026, 1052 | itself; the next loops, and from the last 1065 |
 | `bkA l` | 1065, the head of a block | 1084 |
@@ -50,15 +50,16 @@ def maskLabel : Label := ".LCPI332_2"
 def unitLabel : Label := ".LCPI332_3"
 
 def bdA : Cut2 := gotTmpl "malloc" 776 [] [] [] 779
-def bdB : Cut2 := levTmpl 779 [(.rax, .var 18)] [] 779
+def bdB : Cut2 := levTmpl 779 [(.rax, .var 18)] [] 1678
 def bdC : Cut2 := conTmpl 781 [(18, 384), (19, 16)] [(.rax, .ptr 1 0), (.r12, .var 20), (.r15, .var 21), (.rbp, .var 22)]
   [⟨2, 0, 8, .lit 1⟩, ⟨2, 8, 8, .lit 0⟩, fw 208 (.var 23), fw 56 (.var 24), fw 1216 (.var 25), fw 1224 (.var 26), fw 1232 (.var 27), fw 16 (.var 28), fw 2464 (.var 29), fw 2480 (.var 30)] 0 [] [1216]
   [(Statement.Bus.oneLabel, 2)] []
 def bdD : Cut2 := gotTmpl "malloc" 855 [] [(.rcx, .var 19), (.r13, .lit 16), (.rbx, .var 20)] [fw 64 (.lit 576460752303423487)] 871
-def bdE : Cut2 := levTmpl 871 [(.rax, .var 18)] [] 871
+def bdE : Cut2 := levTmpl 871 [(.rax, .var 18)] [] 865
 def bdF : Cut2 := gotTmpl "memcpy" 873 [] [(.rax, .var 19)] [fw 2472 (.var 20), fw 2480 (.var 21)] 880
 def bdG : Cut2 := gotTmpl "memcpy" 880 [] [(.r13, .lit 16), (.r14, .var 19), (.rbx, .var 20)] [fw 600 (.var 21)] 888
-def bdH : Cut2 := conTmpl 888 [(18, 8), (19, 8)] [(.r12, .var 20), (.r15, .var 21), (.rbx, .var 22), (.r13, .lit 16)] [⟨1, 0, 8, .lit 63⟩, ⟨2, 0, 8, .lit 1⟩] 0 [] [] [(maskLabel, 1), (unitLabel, 2)] []
+def bdH : Cut2 := conTmpl 888 [(18, 8)] [(.r12, .var 19), (.r15, .var 20), (.rbx, .var 21), (.r13, .lit 16)] [⟨1, 0, 8, .lit 63⟩] 0 [] [] [(maskLabel, 1)] []
+def bdI : Cut2 := conTmpl 908 [(18, 8)] [(.r13, .lit 16)] [⟨1, 0, 8, .lit 1⟩] 0 [] [] [(unitLabel, 1)] [(.mm0, msk4)]
 
 def sdA (l : Nat) : Cut2 := conTmpl 915 [] [(.r11, .lit (64 * l)), (.r14, .lit l)] (wds 0 (1896 + 64 * l) 8 (fun j ↦ .var (18 + j)) ++ wds 0 616 4 (fun _ ↦ .lit 63) ++ wds 0 680 4 (fun _ ↦ .lit 1)) 0 [] [1136] [] []
 def sdB : Cut2 := conTmpl 955 [(18, 640)] [(.rax, .var 19), (.rsi, .ptr 1 624), (.rdx, .var 20), (.r8, .var 21), (.rcx, .var 22), (.rbx, .var 23)]
@@ -75,7 +76,7 @@ def bkA (l : Nat) : Cut2 := conTmpl 1065 [(18, 40), (19, 8)] [(.r15, frP (1296 +
   [fw (1304 + 32 * l) (.var 21), fw (1312 + 32 * l) (.var 22), fw (1112 + 8 * l) (.var 23), fw 1136 (.var 24), fw 1144 (.var 25), fw 1152 (.var 26), ⟨1, 16, 8, .var 27⟩, ⟨1, 24, 8, .var 28⟩, ⟨2, 0, 8, .var 29⟩] 0
   (entryAl 21 20 2 8) [1136, 2080] [] []
 def bkB (l : Nat) : Cut2 := gotTmpl "malloc" 1084 [] [(.r15, .var 19), (.r11, .lit (64 * l)), (.rbx, .var 20), (.rsi, .var 21), (.rbp, .var 22)] [fw 64 (frP (1296 + 32 * l))] 1094
-def bkC : Cut2 := levTmpl 1094 [(.rax, .var 18)] [] 1094
+def bkC : Cut2 := levTmpl 1094 [(.rax, .var 18)] [] 1701
 def bkD : Cut2 := regTmpl 1096 [(18, 40)] [(.rax, .var 19), (.r15, .var 20), (.rbx, .ptr 1 0)] [fw 104 (.var 21), ⟨1, 8, 8, .var 22⟩] 0
 def bkE : Cut2 := regTmpl 1105 [(18, 24)] [(.rbx, .var 19), (.r12, .lit 16), (.r13, .ptr 1 0), (.r14, .var 20)] [fw 2480 (.var 21), ⟨1, 0, 8, .var 22⟩, ⟨1, 8, 8, .var 23⟩, ⟨1, 16, 8, .var 24⟩] 1119 [] [272]
 def bkF (l : Nat) : Cut2 := levTmpl 1119 [(.r14, .var 18), (.r15, .var 19), (.r13, .var 20), (.rbp, .var 21)] [fw 64 (frP (1296 + 32 * l)), fw (1312 + 32 * l) (.var 22)] 0
@@ -87,7 +88,7 @@ def bkI (l : Nat) : Cut2 := conTmpl 1159 [(18, 88)] [(.rbp, .var 19), (.rbx, .va
   [fw 8 (.var 24), fw 16 (.var 25), fw 32 (.var 26), fw 96 (.lit l), fw 112 (.var 27), fw 120 (.var 28), fw 272 (.var 29), fw 280 (.var 30), fw 288 (.var 31), fw 232 (.var 32), fw 160 (.lit 192153584101141162),
     fw 144 (.lit (64 * l)), fw 64 (frP (1296 + 32 * l))] 0 (entryAl 24 25 1 88) [112, 272] [] []
 
-def bdCuts : List Nat := [779, 781, 855, 871, 873, 880, 888, 915, 955, 1026, 1052, 1065, 1084, 1094, 1096, 1105, 1119, 1138, 1157, 1159, 1190, 1195]
+def bdCuts : List Nat := [779, 781, 855, 871, 873, 880, 888, 915, 955, 1026, 1052, 1065, 1084, 1094, 1096, 1105, 1119, 1138, 1157, 1159, 1190, 1195, 864, 1314, 1563, 1683, 1700]
 
 /-! ## The checks of the leaves -/
 
@@ -109,23 +110,27 @@ def bdALf (lf : Leaf) : Bool := calls "malloc" 779 [(0, 0, 8)] [.r12, .r13, .r14
 def sidesAre (o : Nat) (lf : Leaf) : Bool :=
   ([.var 23, .var 24, frP 1296, .var 20, .lit 16, .var 25, .var 26, .var 27, .var 21, .var 22, frP 1328, .var 20, .lit 16, .var 25, .var 26, .var 27, .var 28, .var 29, frP 1360, .ptr 1 0, .lit 16, .lit 0, .lit 0, .lit 0] : List Sym).zipIdx.all
     fun p ↦ frIs bdC (o + 8 * p.2) p.1 lf
-def bdCLim : List (Nat × Nat × Nat) := [(0, 1688, 1880), (0, 1896, 2088), (1, 0, 384)]
+def bdCLim : List (Nat × Nat × Nat) := [(0, 1392, 1400), (0, 1688, 1880), (0, 1896, 2088), (1, 0, 384)]
 def bdCLf (lf : Leaf) : Bool :=
-  atStill 855 bdCLim [.r12, .r13, .r15, .rbp] lf && regIs lf .rbx (.ptr 1 0) && regIs lf .rcx (.var 30) && sidesAre 1680 lf && sidesAre 1888 lf &&
+  atStill 855 bdCLim [.r13] lf && regIs lf .r12 (.var 20) && regIs lf .r15 (.var 21) && regIs lf .rbp (.var 22) && regIs lf .rbx (.ptr 1 0) && regIs lf .rcx (.var 30) && sidesAre 1680 lf && sidesAre 1888 lf &&
     hasWord bdC lf.S 1 0 (.lit 1) && (List.range 47).all fun j ↦ hasWord bdC lf.S 1 (8 + 8 * j) (.lit 0)
 
 def sum16 : Sym := plus (.var 19) (.lit 16)
 def bigC : SBool := .or (ltC sum16 (.lit 576460752303423487)) (eqC sum16 (.lit 576460752303423487))
 def bdDLf (lf : Leaf) : Bool :=
-  has bigC false lf || (calls "malloc" 871 [(0, 0, 8), (0, 248, 256)] [.r12, .r13, .rbx] lf && has bigC true lf && regIs lf .rdi (.bin .shl .W64 sum16 (.lit 4)) && regIs lf .r15 sum16 && frIs bdD 240 (.var 20) lf)
+  has bigC false lf || (calls "malloc" 871 [(0, 0, 8), (0, 248, 256)] [.r12] lf && regIs lf .r13 (.lit 16) && regIs lf .rbx (.var 20) && has bigC true lf && regIs lf .rdi (.bin .shl .W64 sum16 (.lit 4)) && regIs lf .r15 sum16 && frIs bdD 240 (.var 20) lf)
 def bdFLf (lf : Leaf) : Bool :=
   calls "memcpy" 880 [(0, 0, 8)] [.r12, .r13, .r15] lf && regIs lf .rdi (.var 19) && regIs lf .rsi (.var 20) && regIs lf .rdx (.bin .shl .W64 (.var 21) (.lit 4)) && regIs lf .r14 (.bin .shl .W64 (.var 21) (.lit 4)) && regIs lf .rbx (.var 19)
-def bdGLf (lf : Leaf) : Bool := calls "memcpy" 888 [(0, 0, 8)] [.r12, .r13, .r15, .rbx] lf && regIs lf .rdi (plus (.var 19) (.var 20)) && regIs lf .rsi (.var 21) && regIs lf .rdx (.lit 256)
-def bdHLim : List (Nat × Nat × Nat) := [(0, 16, 32), (0, 56, 64), (0, 600, 608), (0, 616, 648), (0, 656, 680), (0, 680, 712), (0, 880, 904), (0, 1104, 1112), (0, 1120, 1144)]
+def bdGLf (lf : Leaf) : Bool := calls "memcpy" 888 [(0, 0, 8)] [.r12, .r15] lf && regIs lf .r13 (.lit 16) && regIs lf .rbx (.var 20) && regIs lf .rdi (plus (.var 19) (.var 20)) && regIs lf .rsi (.var 21) && regIs lf .rdx (.lit 256)
+def vIs (lf : Leaf) (r : RegMm) (v : List Sym) : Bool := lf.S.vreg r == some v
+def bdHLim : List (Nat × Nat × Nat) := [(0, 16, 24), (0, 56, 64), (0, 600, 608), (0, 656, 680), (0, 880, 904), (0, 1120, 1144)]
 def bdHLf (lf : Leaf) : Bool :=
-  atStill 915 bdHLim [] lf && regIs lf .r11 (.lit 0) && regIs lf .r14 (.lit 0) && regIs lf .r9 (.lit 192153584101141162) && regIs lf .r10 (.lit 1) && (List.range 4).all (fun j ↦ frIs bdH (608 + 8 * j) (.lit 63) lf) &&
-    (List.range 4).all (fun j ↦ frIs bdH (672 + 8 * j) (.lit 1) lf) && frIs bdH 592 (.var 20) lf && frIs bdH 872 (.var 21) lf && frIs bdH 880 (.var 22) lf && frIs bdH 888 (.var 21) lf && frIs bdH 648 (.lit 0) lf &&
-    frIs bdH 656 (.lit 8) lf && frIs bdH 664 (.lit 0) lf && (List.range 3).all (fun j ↦ frIs bdH (1112 + 8 * j) (.lit 1) lf) && frIs bdH 8 (.lit 8) lf && frIs bdH 16 (.lit 0) lf && frIs bdH 1096 (.lit 16) lf
+  atStill 908 bdHLim [] lf && regIs lf .r13 (.lit 16) && regIs lf .r9 (.lit 192153584101141162) && regIs lf .r10 (.lit 1) && vIs lf .mm0 msk4 && frIs bdH 592 (.var 19) lf && frIs bdH 872 (.var 20) lf && frIs bdH 880 (.var 21) lf &&
+    frIs bdH 888 (.var 20) lf && frIs bdH 648 (.lit 0) lf && frIs bdH 656 (.lit 8) lf && frIs bdH 664 (.lit 0) lf && (List.range 3).all (fun j ↦ frIs bdH (1112 + 8 * j) (.lit 1) lf) && frIs bdH 8 (.lit 8) lf
+def bdILim : List (Nat × Nat × Nat) := [(0, 24, 32), (0, 616, 648), (0, 680, 712), (0, 1104, 1112)]
+def bdILf (lf : Leaf) : Bool :=
+  atStill 915 bdILim [.r9, .r10] lf && regIs lf .r11 (.lit 0) && regIs lf .r14 (.lit 0) && (List.range 4).all (fun j ↦ frIs bdI (608 + 8 * j) (.lit 63) lf) && (List.range 4).all (fun j ↦ frIs bdI (672 + 8 * j) (.lit 1) lf) &&
+    frIs bdI 16 (.lit 0) lf && frIs bdI 1096 (.lit 16) lf
 
 /-! ### The sum of the sizes -/
 
@@ -148,7 +153,6 @@ def remS (x : Sym) (m : Nat) : Sym := .ite (.cmp .eq .W32 (.bin .and .W32 (.un .
 def minus (a b : Sym) : Sym := .bin .sub .W64 a b
 /-- The address of block `i` at `p`. -/
 def at40 (p i : Sym) : Sym := plus p (.bin .mul .W64 (plus i (.bin .mul .W64 i (.lit 4))) (.lit 8))
-def vIs (lf : Leaf) (r : RegMm) (v : List Sym) : Bool := lf.S.vreg r == some v
 
 def sdALim : List (Nat × Nat × Nat) := [(0, 112, 120), (0, 1144, 1168)]
 /-- What each leaf of the side's head has. -/
@@ -190,12 +194,12 @@ def sdELf (l i : Nat) (lf : Leaf) : Bool := atStill i [] [.r9, .r10] lf && regIs
 
 /-! ### A block -/
 
-def capS : Sym := .lit 192153584101141162
+def capR : Sym := .lit 192153584101141162
 def bkALim : List (Nat × Nat × Nat) := [(0, 104, 112), (0, 168, 176), (0, 2088, 2112)]
 def endS : Sym := plus (.var 29) (pwD 28)
 def bkALf (l : Nat) (lf : Leaf) : Bool :=
-  has (ltC (.var 20) (.var 22)).not true lf || has (gtC endS (.var 23)) true lf || has (gtC (.var 27) capS) true lf ||
-  (atStill 1084 bkALim [.r11, .r12] lf && regIs lf .rsi (.var 22) && regIs lf .r15 (.var 27) && regIs lf .rbx (.ptr 1 0) && regIs lf .rbp (.var 20) && frIs (bkA l) 96 (.lit l) lf && frIs (bkA l) 160 capS lf && frIs (bkA l) 2080 (.var 24) lf &&
+  has (ltC (.var 20) (.var 22)).not true lf || has (gtC endS (.var 23)) true lf || has (gtC (.var 27) capR) true lf ||
+  (atStill 1084 bkALim [.r11, .r12] lf && regIs lf .rsi (.var 22) && regIs lf .r15 (.var 27) && regIs lf .rbx (.ptr 1 0) && regIs lf .rbp (.var 20) && frIs (bkA l) 96 (.lit l) lf && frIs (bkA l) 160 capR lf && frIs (bkA l) 2080 (.var 24) lf &&
     frIs (bkA l) 2088 (.var 25) lf && frIs (bkA l) 2096 (.var 26) lf)
 def bkBLim : List (Nat × Nat × Nat) := [(0, 0, 8), (0, 40, 48), (0, 56, 64), (0, 152, 160), (0, 200, 208), (0, 1400, 1424)]
 /-- `48 v`, as the code computes it. -/
@@ -232,7 +236,7 @@ def bkILim : List (Nat × Nat × Nat) := [(0, 24, 32), (0, 672, 680), (1, 0, 88)
 def byteIs (A : Cut2) (r o v : Nat) (lf : Leaf) : Bool := findWrite r o (lf.S.mem ++ lf.S.known) == some (.lit v, 0) && Nat.ble (o + 1) (sizeAt A.toCut r)
 def nextS : Sym := plus (.lit 40) (.var 26)
 def bkILf (l : Nat) (lf : Leaf) : Bool :=
-  ((lf.stop == .at 1065 && has (eqC nextS (.var 32)).not true lf) || (lf.stop == .at 1190 && has (eqC nextS (.var 32)).not false lf)) && still bkILim [.r12] lf && regIs lf .rbx nextS && regIs lf .rbp (plus (.var 19) (.lit 1)) && regIs lf .r9 capS &&
+  ((lf.stop == .at 1065 && has (eqC nextS (.var 32)).not true lf) || (lf.stop == .at 1190 && has (eqC nextS (.var 32)).not false lf)) && still bkILim [.r12] lf && regIs lf .rbx nextS && regIs lf .rbp (plus (.var 19) (.lit 1)) && regIs lf .r9 capR &&
     regIs lf .r10 (.lit 1) && regIs lf .r11 (.lit (64 * l)) && regIs lf .r14 (.lit l) && regIs lf .r15 (frP (1296 + 32 * l)) && frIs (bkI l) 16 (plus (.var 25) (.lit 1)) lf && frIs (bkI l) 664 (plus (.var 25) (.lit 1)) lf &&
     (([.var 23, .var 22, .var 21, .lit l, .var 20, .var 27, .var 28, .var 29, .var 30, .var 31] : List Sym).zipIdx.all fun p ↦ hasWord (bkI l) lf.S 1 (8 * p.2) p.1) && byteIs (bkI l) 1 80 0 lf
 
@@ -241,13 +245,14 @@ end
 public section
 
 theorem bdA_walk : walkOk bdCuts bdA bdALf = true := by decide +kernel
-theorem bdB_walk : walkOk bdCuts bdB (testLf 779 781 [.r12, .r13, .r14, .r15, .rbp]) = true := by decide +kernel
+theorem bdB_walk : walkOk [781] bdB (testLf 1678 781 [.r12, .r13, .r14, .r15, .rbp]) = true := by decide +kernel
 theorem bdC_walk : walkOk bdCuts bdC bdCLf = true := by decide +kernel
 theorem bdD_walk : walkOk bdCuts bdD bdDLf = true := by decide +kernel
-theorem bdE_walk : walkOk bdCuts bdE (testLf 871 873 [.r12, .r13, .r15, .rbx]) = true := by decide +kernel
+theorem bdE_walk : walkOk [873] bdE (testLf 865 873 [.r12, .r13, .r15, .rbx]) = true := by decide +kernel
 theorem bdF_walk : walkOk bdCuts bdF bdFLf = true := by decide +kernel
 theorem bdG_walk : walkOk bdCuts bdG bdGLf = true := by decide +kernel
-theorem bdH_walk : walkOk bdCuts bdH bdHLf = true := by decide +kernel
+theorem bdH_walk : walkOk [908] bdH bdHLf = true := by decide +kernel
+theorem bdI_walk : walkOk bdCuts bdI bdILf = true := by decide +kernel
 theorem sdA_walk : ∀ l < 3, walkOk bdCuts (sdA l) (sdALf l) = true := by decide +kernel
 theorem sdB_walk : walkOk bdCuts sdB sdBLf = true := by decide +kernel
 theorem sdC_walk : walkOk bdCuts sdC sdCLf = true := by decide +kernel
@@ -255,7 +260,7 @@ theorem sdD_walk : ∀ l < 3, walkOk bdCuts (sdD l) (sdDLf l) = true := by decid
 theorem sdE_walk : ∀ l < 3, walkOk bdCuts (sdE l) (sdELf l (if l = 2 then 1195 else 915)) = true := by decide +kernel
 theorem bkA_walk : ∀ l < 3, walkOk bdCuts (bkA l) (bkALf l) = true := by decide +kernel
 theorem bkB_walk : ∀ l < 3, walkOk bdCuts (bkB l) (bkBLf l) = true := by decide +kernel
-theorem bkC_walk : walkOk bdCuts bkC (testLf 1094 1096 [.r12, .r15, .rbx, .rbp]) = true := by decide +kernel
+theorem bkC_walk : walkOk [1096] bkC (testLf 1701 1096 [.r12, .r15, .rbx, .rbp]) = true := by decide +kernel
 theorem bkD_walk : walkOk bdCuts bkD bkDLf = true := by decide +kernel
 theorem bkE_walk : walkOk bdCuts bkE bkELf = true := by decide +kernel
 theorem bkF_walk : ∀ l < 3, walkOk bdCuts (bkF l) (bkFLf l) = true := by decide +kernel
