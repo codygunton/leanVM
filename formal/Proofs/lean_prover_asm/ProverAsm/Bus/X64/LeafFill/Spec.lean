@@ -101,7 +101,7 @@ theorem fill_fn (hp : Placed code k) {ρ : RunCfg} {S Sr : Nat} (hh : ρ.Heap ρ
   exact (run hr hp hx hS).monoR fun st hf ↦ hf.imp_left (Fin.post hx)
 
 /-- The exit of `fill`'s refused allocation is a named stop. -/
-theorem fillSite_exit {st : MachineState} (h : (fillSite k).exit st) : AllocStop st := h.symm
+theorem fillSite_exit {st : MachineState} (h : (fillSite k).exit st) : AllocStop st := h.elim (·.alloc) fun h ↦ ⟨.inl h.1, h.2⟩
 
 /-- **`LeafBlock::fill` meets its contract** in the program's own run. -/
 theorem fill_spec (hp : Placed code k) {rt : Runtime} {S Sr : Nat} (hmal : MallocSpec rt Sr) (hmem : PosixMemalignSpec rt Sr) (hfree : FreeSpec rt Sr) (hS : Sr + 320 ≤ S) :

@@ -63,7 +63,6 @@ def partsC : List (Label × Nat × Nat) :=
 
 /-- **The entry.** -/
 def mC [Host] [End] (G C : Label → Nat) : MachineData where
-  fsBase := 0
   regs := { rsp := 0x20100000, rbp := 0x1FFFFFFFFFFFFFFF }
   dmem := dT G C esC
   fsBase := ProverAsm.Runtime.LibcWitness.modelTp

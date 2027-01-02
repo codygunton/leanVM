@@ -378,7 +378,7 @@ theorem prove_build_each {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode}
     rcases hs with hs | hs
     · exact run_passes_of_started_in (μ := .each) hasAlloc_alloc hmd (fun _ ↦ .inl) (fun _ h ↦ .inr (.inl h)) (fun _ h ↦ .inr (.inr h)) (fun _ ↦ hN) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hex Rp hparts hs
     · exact .pure fun _ hL ↦ ⟨s, hL, .inl hs⟩
-  obtain ⟨n, h⟩ := EachTrace.met (h0 ▸ hc.each) hr
+  obtain ⟨n, h⟩ := EachTrace.met (h0 ▸ hc.each) hr hbase
   exact ends_of_met hv hex (by omega) hr h0 h fun i0 i1 σ M' hold a hle h ↦ hs ⟨i0, i1, σ, M', hold, a, hle, h⟩
 
 /-- **`prove_build_each` where `start`'s random bytes come from the contracts of the single calls that ask for them** (`HrkCallsOn`, for this execution): they may refuse, ask again for ever, or have no
@@ -426,7 +426,7 @@ theorem prove_build_on {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode}
       (Et := OrOff (TopoOwn r b.rt tb) r) (Ep := OrOff (PoolOwn r b.rt tb off) r) (S := S) (k := k) (ks := ks) (ke := ke) hasAlloc_alloc hmd (fun _ ↦ .inl) (fun _ h ↦ .inr (.inl h)) (fun _ h ↦ .inr (.inr h)) (fun _ ↦ hN) hl hm hp hcd hpl hks hke L E hlk hxo B hge
       h1 h2 h3 I hMx hv hρ hex Rp hparts hst
     rw [← h0] at hc
-    obtain ⟨n, h⟩ := ProverX64V3Clmul.DispKit.CanEach.met hc hr
+    obtain ⟨n, h⟩ := ProverX64V3Clmul.DispKit.CanEach.met hc hr hbase
     exact (ends_of_met hv hex (by omega) hr h0 h hs').imp id (Or.imp id fun ⟨i, h, _⟩ ↦ ⟨i, h⟩)
   obtain ⟨k, hk⟩ := entry_on_start (G := fun k ↦ (ProverX64V3Clmul.Shim.StartK.StartRefusedAt b V e r k ∨ ProverX64V3Clmul.Shim.StartK.StartEndlessAt b e r k ∨
       ProverX64V3Clmul.Shim.StartK.StartBlockedAt b r k) ∨ X) hp L I hr hbase h0 (startOnTrace_calls hl B hT0 hr hbase hL I.image hmask) (fun _ h ↦ .inl h)

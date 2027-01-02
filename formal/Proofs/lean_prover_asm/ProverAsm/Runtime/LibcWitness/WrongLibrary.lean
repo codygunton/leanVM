@@ -12,7 +12,8 @@ The contracts of the C library are premises on the answers of `Host.library`. So
 - `spec_ans`: a contract says of each answer, where nothing runs after the return, that it meets the postcondition.
 - `not_malloc_live`: a library whose `malloc` hands out a block that is live already has no `MallocSpec`.
 - `not_malloc_silent`: one whose `malloc` refuses though `Host.refuses` is false has none.
-- `live_library`, `silent_library`: two such libraries, beside the witness's program with data in the place of its code, at a state that meets the contract's precondition. So the two theorems speak of something.
+
+No such library is given here, with a state that meets the contract's precondition.
 
 The other wrong libraries fail by form: one that changes the FS base is no `HostLib` (`fs`), one whose `abort` comes back is no library of a linked file (`TextOk.aborts`), and one that never answers
 meets each contract but not `HostLib.Live` (`LibStep.mute_spec`).

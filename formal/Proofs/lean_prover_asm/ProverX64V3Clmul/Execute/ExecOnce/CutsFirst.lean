@@ -144,7 +144,7 @@ theorem site_first (hH : H' = cutHost H (cd + 2009)) (hp : @Placed H CpuProveExe
   have hb : @PlacedBut H' 2010 CpuProveExecution.code cd := hH ▸ @placedBut_label H _ _ _ hp _ h9 _ h10
   have r := site_named (Stp := Stp) hb hpR hpL hpLin h hL hd hbud hS2 hSd hlin Lo g s hA
   subst hH
-  exact (@firstAt_iff H _ _ _ (fun _ e ↦ e ▸ @label_noLib H _ _ _ hp _ h9 _ h10) hbase).2 r
+  exact (@firstAt_iff H _ _ _ (fun a (e : a = @Host.addrOf H (cd + 2009)) ↦ by rw [e]; exact @label_noLib H _ _ _ hp _ h9 _ h10) hbase).2 r
 
 /-- **2009 to 2656: the first place at the address of 2656 is the build's end, or a stop comes before it.** -/
 theorem run_2009_first {Q : BitVec 64 × BitVec 64} (hH : H' = cutHost H (cd + 2656)) (hp : @Placed H CpuProveExecution.code cd) [PanicOk Stp a] (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code kc)
@@ -159,7 +159,7 @@ theorem run_2009_first {Q : BitVec 64 × BitVec 64} (hH : H' = cutHost H (cd + 2
   subst hH
   rw [mask_inst] at r
   simp only [mask_addrOf] at r
-  exact (@firstAt_iff H _ _ _ (fun _ e ↦ e ▸ @instr_noLib H _ _ _ hp _ h56) hbase).2 r
+  exact (@firstAt_iff H _ _ _ (fun a (e : a = @Host.addrOf H (cd + 2656)) ↦ by rw [e]; exact @instr_noLib H _ _ _ hp _ h56) hbase).2 r
 
 end
 

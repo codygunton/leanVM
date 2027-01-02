@@ -865,7 +865,7 @@ def libEntries : List Label :=
 and `HostLib.off`, `REBUILD-TEXT-2.diff`): each function that the contracts name is at a place of `lib`
 (`entries`), and the program has no code at a place of `lib`: a directive of the host with bytes at one is data,
 which the machine does not run (`off`; an import's label and the placeholder bytes of the library's section pass,
-`Instance.libEntry_off` shows it of P.02's host). So no instruction of the program is a library call, and std's
+`BinaryBridge.libEntry_off` shows it of P.02's host). So no instruction of the program is a library call, and std's
 `abort_internal` is not the library's `abort` (`FatalStop`). No claim is made on the image's other bytes. -/
 structure TextOk [Host] (lib : Int64 → Prop) : Prop where
   entries : ∀ l ∈ libEntries, lib (Kraken.label! l)

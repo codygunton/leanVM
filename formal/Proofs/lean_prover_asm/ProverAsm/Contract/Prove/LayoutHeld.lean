@@ -25,7 +25,7 @@ open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 @[expose] public section
 
 /-- `layout_of`'s precondition with what the code reads of the image. -/
-def LayoutOfImagePre [Host] (rt : Runtime) (S : Nat) (σ : RtState) (logBc logMem : Nat) (rows : Vector Nat 6)
+def LayoutOfImagePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (logBc logMem : Nat) (rows : Vector Nat 6)
     (m : MachineData) : Prop :=
   LayoutOfPre rt S σ logBc logMem rows m ∧ ImageRead layoutImage σ S [(reg m .rdi, 208), (reg m .rcx, 48)] m
 
@@ -36,7 +36,7 @@ def LayoutOfImageSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 
 /-- **`H` holds the objects of `I`**: the linked addresses, the bytes in the memory that `H` keeps, and that each byte
 is one of `H.F` and not of the hole. -/
-structure HoldsImage [Host] (I : Image) (H : HoldSet) : Prop where
+structure HoldsImage [Kraken.Labels] (I : Image) (H : HoldSet) : Prop where
   link : LinkOk I
   file : FileAt I H.d₀
   held : ∀ r ∈ I.fixed, ∀ q, InRange r.1 r.2 q → H.F q ∧ ¬ InHole q
@@ -44,7 +44,7 @@ structure HoldsImage [Host] (I : Image) (H : HoldSet) : Prop where
 end
 
 public section
-variable [Host] {rt : Runtime} {H : HoldSet} {I : Image} {S : Nat} {σ σ' : RtState} {m m' : MachineData}
+variable [Kraken.Labels] {rt : Runtime} {H : HoldSet} {I : Image} {S : Nat} {σ σ' : RtState} {m m' : MachineData}
 
 /-- The held image at a call, for regions with no held byte. -/
 theorem HoldsImage.read (h : HoldsImage I H) (hF : HeldAt H S σ m) {areas : List (BitVec 64 × Nat)}

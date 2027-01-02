@@ -100,7 +100,7 @@ def warmLocals : List (Label × Nat) :=
   (scratchDtpoffLabel, scratchCellBytes) :: (workerIdDtpoffLabel, 8) :: startLocals
 
 /-- **The thread-locals of a worker** are at the offsets `C`, below `CURRENT`'s, and two of them are apart. -/
-structure ThreadFacts [Host] (C : Label → Nat) : Prop where
+structure ThreadFacts [Kraken.Labels] (C : Label → Nat) : Prop where
   addr : ∀ l ∈ warmLocals, addrOf l.1 = BitVec.ofNat 64 (C l.1) ∧ C l.1 + l.2 ≤ 152
   apart : ∀ a ∈ warmLocals, ∀ b ∈ warmLocals, a ≠ b → C a.1 + a.2 ≤ C b.1 ∨ C b.1 + b.2 ≤ C a.1
 

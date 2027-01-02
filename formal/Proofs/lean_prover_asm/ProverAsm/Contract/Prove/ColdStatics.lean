@@ -29,7 +29,7 @@ open ProverAsm.Statement.Commit.X64 (InRegions)
 @[expose] public section
 
 section
-variable [Host]
+variable [Kraken.Labels]
 
 /-- **The objects of an image and the dispatcher's thread-locals**, by address. -/
 def imageRegions (I : Image) (tb : BitVec 64) : List (BitVec 64 × Nat) := (I.fixed ++ I.writable) ++ I.cells tb
@@ -106,7 +106,7 @@ def Obj.size : Obj → Nat
   | .cell l => l.2
 
 /-- Its bytes, the dispatcher's block at `tb`. -/
-def Obj.at [Host] (tb : BitVec 64) : Obj → BitVec 64 × Nat
+def Obj.at [Kraken.Labels] (tb : BitVec 64) : Obj → BitVec 64 × Nat
   | .static l => (addrOf l.1, l.2)
   | .cell l => (tb + addrOf l.1, l.2)
 
@@ -171,7 +171,7 @@ theorem setupObj_in {I : Image} (hI : setupImage.Sub I) {o : Obj} (ho : o ∈ se
   | cell l => exact hI.locals h
 
 section
-variable [Host] {I : Image} {rt : Runtime} {σ : RtState} {tb : BitVec 64} {off S : Nat}
+variable [Kraken.Labels] {I : Image} {rt : Runtime} {σ : RtState} {tb : BitVec 64} {off S : Nat}
   {line : BitVec 64 × Nat} {m : MachineData}
 
 /-! ## The bytes of the image -/

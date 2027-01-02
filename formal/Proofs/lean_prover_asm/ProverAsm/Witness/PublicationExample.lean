@@ -184,15 +184,16 @@ theorem first_premises_example : ∃ (_ : Host) (kp ke kl S Sl Sw : Nat) (rt : R
   obtain ⟨m1, y, es, hser, -⟩ := Execute.ExecOnce.serialRun_of_execute P.valid P.made hex
   obtain ⟨kl, hkl⟩ := poolSetup_in
   refine ⟨host2, kp, ke, kl, _, 24528, Sw, _, _, _, _, _, _, _, _, y, es, _, fun hs ↦ {
-    file := ⟨P.prove, P.execution, P.list, P.more, P.link, P.secs, hs, hkl, topology_ne2, pool_ne2⟩
+    file := ⟨P.prove, P.execution, P.list, P.more, P.link, P.secs, hs, fun _ _ h ↦ h.elim, hkl, topology_ne2, pool_ne2⟩
     room := ⟨by decide, by decide, by decide, by decide, Nat.le_trans (by decide) hSw⟩
     system := fun h ↦ absurd h P.warm
     call := P.call
     back := by
-      intro F _ k _ a ha
+      refine ⟨fun F _ k _ a ha ↦ ?_, fun h ↦ h⟩
       obtain rfl := List.mem_singleton.1 ha
       rw [ret_eq]
       exact off_ret F k
+    thread := rfl
     rate := P.rate
     valid := P.valid
     made := P.made
