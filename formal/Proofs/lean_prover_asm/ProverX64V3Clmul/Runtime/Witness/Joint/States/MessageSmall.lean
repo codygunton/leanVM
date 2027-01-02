@@ -182,7 +182,7 @@ theorem message_pre_two (I : In) {rt : Runtime} (H : Grown G C σ d blocksM) (hd
   have hm : (mM d).dmem = d := rfl
   have hs : StackAt (mM d) S 0x20100000 0x20200008 := stack_m hS
   have hr : HeapRegs σ rsM 0x20100000 0x20200008 := H.regs hF in_place in_apart
-  have hro : ∀ r ∈ messageSmallRo, ReadOnly r := fun r h ↦ (List.mem_append.mp h).elim (read_tables hF tables_mem r) (read_vtables hF slots_mem r)
+  have hro : ∀ r ∈ messageSmallRo, Read r := fun r h ↦ (List.mem_append.mp h).elim (read_tables hF tables_mem r) (read_vtables hF slots_mem r)
   have arg : ∀ {a : BitVec 64} {v : Nat}, (a, 8, Commit.w v) ∈ I.args → v < 2 ^ 64 → wordOf d a 8 = v := fun h hv ↦ by
     have := (ProverAsm.Witness.TranscriptTier.wordAt8 (w := UInt64.ofNat _) (hd _ (List.mem_append_right _ h))).2
     rwa [UInt64.toNat_ofNat', Nat.mod_eq_of_lt hv] at this
@@ -209,7 +209,7 @@ theorem message_pre_two (I : In) {rt : Runtime} (H : Grown G C σ d blocksM) (hd
         omega
       · have := out p hq
         omega
-    · have h1 := (hro r h).1
+    · have h1 := (hro r h).2.1
       have h2 := (NativeRustcX64.Sym.inRange_iff (by omega)).mp hp
       refine ⟨fun ho ↦ ?_, fun hq ↦ ?_, fun hq ↦ ?_⟩
       · have := (own_at (H.own (by omega) ho)).1

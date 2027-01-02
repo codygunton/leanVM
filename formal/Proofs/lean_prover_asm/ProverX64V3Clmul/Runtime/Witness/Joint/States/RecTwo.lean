@@ -522,7 +522,7 @@ section
 variable [Kraken.Labels] {G C : Label → Nat} {σ : RtState} {d : DataMem} {S : Nat}
 
 /-- What the jobs read is only read. -/
-theorem read_rec (hF : HostFacts G C) : ∀ r ∈ recRo, ReadOnly r := fun r hr ↦ by
+theorem read_rec (hF : HostFacts G C) : ∀ r ∈ recRo, Read r := fun r hr ↦ by
   unfold recRo at hr
   rcases List.mem_append.mp hr with hr | hr
   · rcases List.mem_append.mp hr with hr | hr
@@ -568,7 +568,7 @@ theorem rec_jobs_two (H : Grown G C σ d blocks) (hF : HostFacts G C) (hT : Thre
   have h4 : ∀ j ∈ openJumps, JumpTab d j.1 j.2.length fun i ↦ j.2.getD i "" := fun j hj ↦ H.jump hF (jumps_mem j hj)
   unfold RecJobs
   rw [regions_eq]
-  exact ⟨H.regionsRo hF hr hro hs, H.rodata rfl fun r h ↦ (hro r h).1, scratchPre (σ := σ) hT fun r h ↦ .inr (.inr (hro r h)), scratch_off hT hs, h4,
+  exact ⟨H.regionsRo hF hr hro hs, H.rodata rfl fun r h ↦ (hro r h).2.1, scratchPre (σ := σ) hT fun r h ↦ .inr (.inr (hro r h)), scratch_off hT hs, h4,
     h1, h2, honce, H.errno hF rfl hs, h3, hF.cxa⟩
 
 /-- The argument on the stack is off all that the call writes. -/

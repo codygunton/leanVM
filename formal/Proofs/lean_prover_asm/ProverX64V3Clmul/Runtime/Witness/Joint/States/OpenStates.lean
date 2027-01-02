@@ -163,7 +163,7 @@ theorem live_block (hM : Mem G C rt σ d) {b : BitVec 64 × Nat} (h : b ∈ bloc
 /-- **The arguments and the blocks are calm**: in the free bytes, or a live block. -/
 theorem args_of (hF : HostFacts G C) (hM : Mem G C rt σ d) (hlo : 0x20000000 ≤ lo)
     (h : ∀ r ∈ rs, (0x20000000 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0x28000000 ∧ (r.1.toNat + r.2 ≤ lo ∨ R + 8 ≤ r.1.toNat)) ∨ r ∈ blocksW)
-    (hp : rs.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) : ArgsN σ rs lo R where
+    (hp : rs.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) : HeapRegs σ rs lo R where
   calm r hr q hq := by
     rcases h r hr with ⟨h1, h2, -⟩ | hb
     · have := (NativeRustcX64.Sym.inRange_iff (by omega)).mp hq
@@ -188,9 +188,9 @@ theorem args_of (hF : HostFacts G C) (hM : Mem G C rt σ d) (hlo : 0x20000000 �
       exact ⟨by omega, by omega, .inl (by omega)⟩
   apart := hp
 
-theorem args_pcs (hF : HostFacts G C) (hM : Mem G C rt σ d) : ArgsN σ rsP 0x21010008 0x21100008 :=
+theorem args_pcs (hF : HostFacts G C) (hM : Mem G C rt σ d) : HeapRegs σ rsP 0x21010008 0x21100008 :=
   args_of hF hM (by decide) (by decide +kernel) (by unfold Apart; decide +kernel)
-theorem args_open (hF : HostFacts G C) (hM : Mem G C rt σ d) : ArgsN σ rsO 0x21210008 0x21300008 :=
+theorem args_open (hF : HostFacts G C) (hM : Mem G C rt σ d) : HeapRegs σ rsO 0x21210008 0x21300008 :=
   args_of hF hM (by decide) (by decide +kernel) (by unfold Apart; decide +kernel)
 
 omit [Kraken.Labels] [End] in
@@ -367,7 +367,7 @@ theorem read_rc (hF : HostFacts G C) : Read (Statement.TranscriptTier.rcAddr, St
 
 /-- **The callees' needs.** -/
 theorem callees_two {ts : List (Label × List UInt8)} (hF : HostFacts G C) (hT : ThreadFacts C) (hM : Mem G C rt σ d) (hm : m.dmem = d)
-    (hts : ∀ t ∈ ts ++ calleeTables, t ∈ proveImageAll.tables) (hr : ArgsN σ rs lo R) (hs : StackAt m S lo R) :
+    (hts : ∀ t ∈ ts ++ calleeTables, t ∈ proveImageAll.tables) (hr : HeapRegs σ rs lo R) (hs : StackAt m S lo R) :
     CalleesPre S σ 2 pE wE (tbE 0) cellW ts (rs ++ (scW C).regions 2) m := by
   have hN := hM.near
   have hst := read_tables hF hts
@@ -413,8 +413,8 @@ theorem callees_two {ts : List (Label × List UInt8)} (hF : HostFacts G C) (hT :
 omit [End] in
 /-- The scratches are off the arguments and the tables. -/
 theorem scratch_args {ts : List (Label × List UInt8)} (hF : HostFacts G C) (hT : ThreadFacts C) (hts : ∀ t ∈ ts, t ∈ proveImageAll.tables)
-    (hr : ArgsN σ rs lo R) : ScratchPre 2 (scW C) (rs ++ tableRegions ts) :=
-  scratch_near hT fun r h ↦ (List.mem_append.mp h).elim (fun h ↦ .inl (hr.calm r h)) fun h ↦ .inr (read_tables hF hts r h)
+    (hr : HeapRegs σ rs lo R) : ScratchPre 2 (scW C) (rs ++ tableRegions ts) :=
+  scratchPre hT fun r h ↦ (List.mem_append.mp h).elim (fun h ↦ .inl (hr.calm r h)) fun h ↦ .inr (.inr (read_tables hF hts r h))
 
 /-! ## The blocks that the calls take -/
 
@@ -507,7 +507,7 @@ theorem pcs_entry_two (hF : HostFacts G C) (hT : ThreadFacts C) (hM : Mem G C rt
       exact fun r h ↦ (hro r h).2
     consts := ⟨hN.tables hF rfl hs jobTables_mem, fun j hj ↦ hN.jump hF (jumps_mem j hj)⟩
     tls := ⟨hN.index hF (index_mem _ (by decide)), hN.index hF (index_mem _ (by decide))⟩
-    safe := ⟨hN.rodata fun r h ↦ ⟨(hro r h).1.1, (hro r h).1.2.1⟩, scratch_near (σ := σ) hT fun r h ↦ .inr (hro r h).1, scratch_offStack hT hs⟩
+    safe := ⟨hN.rodata fun r h ↦ ⟨(hro r h).1.1, (hro r h).1.2.1⟩, scratchPre (σ := σ) hT fun r h ↦ .inr (.inr (hro r h).1), scratch_off hT hs⟩
     once := ⟨hN.slot hF (once_slot _ List.mem_cons_self), hN.errno hF rfl hs⟩
     links := ⟨(hN.loader (m := mP d) hF rfl).scratch, hF.cxa⟩
     backing := backing_at hM }
@@ -528,8 +528,8 @@ theorem open_pre_two (hF : HostFacts G C) (hT : ThreadFacts C) (hM : Mem G C rt 
     rfl, config_at hM, rfl, ?_, claims_at hM, sliced_all, hM.word (a := off rspO 16) (n := aRing.toNat) (by decide +kernel), ring_at hM, ?_, ?_, by decide, rfl, ?_,
     hN.mapped (a := off rspO 8) (by decide) (by decide), owned_live hM, fun _ h ↦ h, proof_live hM,
     hN.regionsRo hF hr hro hs, scratch_args hF hT openTables_mem hr, hN.shared hF hT rfl hs hr.calm, hN.tables hF rfl hs jobTables_mem, fun j hj ↦ hN.jump hF (jumps_mem j hj),
-    hN.index hF (index_mem _ (by decide)), hN.index hF (index_mem _ (by decide)), hN.rodata fun r h ↦ ⟨(hro r h).1, (hro r h).2.1⟩, scratch_near (σ := σ) hT fun r h ↦ .inr (hro r h),
-    scratch_offStack hT hs, hN.slot hF (once_slot _ List.mem_cons_self), hN.errno hF rfl hs, (hN.loader (m := mO d) hF rfl).scratch, hF.cxa, ?_⟩
+    hN.index hF (index_mem _ (by decide)), hN.index hF (index_mem _ (by decide)), hN.rodata fun r h ↦ ⟨(hro r h).1, (hro r h).2.1⟩, scratchPre (σ := σ) hT fun r h ↦ .inr (.inr (hro r h)),
+    scratch_off hT hs, hN.slot hF (once_slot _ List.mem_cons_self), hN.errno hF rfl hs, (hN.loader (m := mO d) hF rfl).scratch, hF.cxa, ?_⟩
   · decide
   · exact (hM.word (a := off rspO 8) (n := 146) (by decide +kernel)).trans all_len.symm
   · exact (List.length_replicate).trans placement_vars.symm

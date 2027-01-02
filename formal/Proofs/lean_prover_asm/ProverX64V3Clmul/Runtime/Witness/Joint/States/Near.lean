@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Witness.TransformTwoOnce
+public import ProverX64V3Clmul.Runtime.Witness.Joint.States.Kit
 import ProverAsm.Commit.X64.RegionsRo
 import ProverAsm.Heavy
 
@@ -11,8 +12,8 @@ import ProverAsm.Heavy
 live block only in its heap. `Near` is a memory `d` that is `dT G C es` but for the library's heap, where the runtime is at a state `σ` with the live blocks `L` besides those of `sT`. The lowest 8 bytes, which
 `dT` has as data, are no data of `d`, as in a process.
 
-The clauses of a call's precondition follow from `Near`, for arguments `ArgsN` and read-only objects `Read` of the image: the runtime (`Near.rtPre`), the pool (`Near.pool`, with a second thread), `Near.shared`,
-`Near.regionsRo`, `Near.scratchPre`, `Near.rodata`, and the image's objects in `d`.
+The clauses of a call's precondition follow from `Near`, for arguments `HeapRegs` and read-only objects `Read` of the image (`Kit.lean`): the runtime (`Near.rtPre`), the pool (`Near.pool`, with a second thread), `Near.shared`,
+`Near.regionsRo`, `Near.rodata`, and the image's objects in `d`.
 -/
 
 namespace ProverAsm.Witness.TwoState
@@ -48,102 +49,11 @@ structure Near [Kraken.Labels] [End] (G C : Label → Nat) (es : List Ent) (rt :
   place : ∀ b ∈ L, 0x10000510 ≤ b.1.toNat ∧ b.1.toNat + b.2 ≤ 0x20000000
   rt : RtAt rt σ d
 
-/-- A byte of an argument: not the runtime's at `σ`, and no byte that a dispatch or a worker uses. -/
-def CalmAt (σ : RtState) (q : BitVec 64) : Prop := ¬ Busy q ∧ ¬ σ.own q ∧ 0x10000000 ≤ q.toNat ∧ q.toNat < 0x28000000
-
-/-- **A call's arguments and blocks**: calm bytes, off the stack from `lo` to the return address at `R`, pairwise apart. -/
-structure ArgsN (σ : RtState) (rs : List (BitVec 64 × Nat)) (lo R : Nat) : Prop where
-  calm : ∀ r ∈ rs, ∀ q, InRange r.1 r.2 q → CalmAt σ q
-  place : ∀ r ∈ rs, 0x10000000 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0x28000000 ∧ (r.1.toNat + r.2 ≤ lo ∨ R + 8 ≤ r.1.toNat)
-  apart : rs.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2
-
-/-- A region of the image that the program only reads, a GOT slot that the runtime does not use among them. -/
-def Read [Kraken.Labels] (r : BitVec 64 × Nat) : Prop :=
-  160 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0x5000000 ∧ GotApart r.1 r.2 ∧ ∀ q, InRange r.1 r.2 q → ¬ Busy q
-
 end
 
 public section
 
 variable [Kraken.Labels] {G C : Label → Nat} {es : List Ent} {rs ts : List (BitVec 64 × Nat)} {m : MachineData} {S lo R : Nat}
-
-/-! ## The image's objects -/
-
-omit [Kraken.Labels] in
-theorem tables_calm : ∀ t ∈ proveImageAll.tables, ∀ s ∈ busyStatics, s.1 ≠ t.1 := by decide +kernel
-
-omit [Kraken.Labels] in
-theorem slots_calm : ∀ v ∈ proveImageAll.slots, ∀ s ∈ busyStatics, s.1 ≠ v.1 := by decide +kernel
-
-omit [Kraken.Labels] in
-theorem jumps_calm : ∀ j ∈ proveImageAll.jumps, (∀ s ∈ busyStatics, s.1 ≠ j.1) ∧ 4 * j.2.length ≤ 0x4000 := by decide +kernel
-
-omit [Kraken.Labels] in
-theorem tls_calm : ∀ l ∈ proveImageAll.tls, ∀ s ∈ busyStatics, s.1 ≠ l := by decide +kernel
-
-/-- A part of an object that is no static of the pool. -/
-theorem read_part (hF : HostFacts G C) {l : Label} (hl : l ∈ proveLabels) (hq : ∀ s ∈ busyStatics, s.1 ≠ l) {o n : Nat}
-    (hn : o + n ≤ 0x4000) : Read (addrOf l + BitVec.ofNat 64 o, n) := by
-  obtain ⟨e, h3, h4⟩ := part_at hF hl hn
-  have key : ∀ q, InRange (addrOf l + BitVec.ofNat 64 o) n q → Win l q ∧ 0x1000000 ≤ q.toNat ∧ q.toNat < 0x5000000 := fun q h ↦
-    ⟨win_of hF hl hn h, win_low hF (win_of hF hl hn h)⟩
-  refine ⟨by dsimp only; omega, by dsimp only; omega, got_free hF fun q h ↦ ?_, fun q h ↦ busy_win hq (key q h).1 (key q h).2.2⟩
-  have := (key q h).2.1
-  omega
-
-theorem read_obj (hF : HostFacts G C) {l : Label} (hl : l ∈ proveLabels) (hq : ∀ s ∈ busyStatics, s.1 ≠ l) {n : Nat}
-    (hn : n ≤ 0x4000) : Read (addrOf l, n) := by
-  have h := read_part hF hl hq (o := 0) (n := n) (by omega)
-  rwa [show addrOf l + BitVec.ofNat 64 0 = addrOf l from BitVec.add_zero _] at h
-
-theorem read_tables (hF : HostFacts G C) {tb : List (Label × List UInt8)} (h : ∀ t ∈ tb, t ∈ proveImageAll.tables) :
-    ∀ r ∈ tableRegions tb, Read r := fun r hr ↦ by
-  obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
-  exact read_obj hF (table_label (h t ht)) (tables_calm t (h t ht)) (prove_fits.tables t (h t ht))
-
-theorem read_vtables (hF : HostFacts G C) {vs : List (Label × Label)}
-    (h : ∀ v ∈ vs, (v.1, vtableCall, v.2) ∈ proveImageAll.slots) : ∀ r ∈ vtableRegions (dispatchVtables vs), Read r :=
-  fun r hr ↦ by
-  obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hr
-  obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hp
-  exact read_obj hF (slot_label (h v hv)) (slots_calm _ (h v hv)) (show vtableCall + 8 ≤ 0x4000 by decide)
-
-theorem read_jump (hF : HostFacts G C) {j : Label × List Label} (h : j ∈ proveImageAll.jumps) :
-    Read (addrOf j.1, 4 * j.2.length) := read_obj hF (jump_label h) (jumps_calm j h).1 (jumps_calm j h).2
-
-theorem read_index (hF : HostFacts G C) {ls : List Label} (h : ∀ l ∈ ls, l ∈ proveImageAll.tls) :
-    ∀ r ∈ tlsIndexRegions (ls.map addrOf), Read r := fun r hr ↦ by
-  obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
-  obtain ⟨l, hl, rfl⟩ := List.mem_map.mp ht
-  exact read_obj hF (tls_label (h l hl)) (tls_calm l (h l hl)) (by decide)
-
-/-- The GOT slot of `__errno_location`. -/
-theorem errno_at (hF : HostFacts G C) : (gotAddr "__errno_location").toNat = G "__errno_location" ∧
-    160 ≤ G "__errno_location" ∧ G "__errno_location" + 8 ≤ 4744 := by
-  obtain ⟨e, h1, h2⟩ := hF.slot "__errno_location" (by decide +kernel)
-  rw [e, nat_ofNat (by omega)]
-  exact ⟨rfl, h1, h2⟩
-
-theorem errno_read (hF : HostFacts G C) : Read (gotAddr "__errno_location", 8) := by
-  obtain ⟨e, h1, h2⟩ := errno_at hF
-  refine ⟨by dsimp only; omega, by dsimp only; omega, fun l hl i hi h ↦ ?_, fun q hq hb ↦ ?_⟩
-  · obtain ⟨e', h3, h4⟩ := hF.slot l (List.mem_append_right _ hl)
-    have hne : ("__errno_location" : Label) ≠ l := fun h ↦ absurd hl (h ▸ by decide +kernel)
-    have h5 := (hF.slots "__errno_location" (by decide +kernel) l (List.mem_append_right _ hl)).resolve_left hne
-    have := (NativeRustcX64.Sym.inRange_iff (by dsimp only; omega)).mp h
-    rw [e', nat_add (by omega)] at this
-    dsimp only at this
-    omega
-  · have := (NativeRustcX64.Sym.inRange_iff (by dsimp only; omega)).mp hq
-    dsimp only at this
-    rcases hb with (hb | hb | hb | hb) | hb | ⟨s, -, hw⟩
-    · omega
-    · omega
-    · omega
-    · omega
-    · omega
-    · have := (win_low hF hw).1
-      omega
 
 /-- What the program only reads is not at the lowest bytes. -/
 theorem fixed_low (hF : HostFacts G C) {r : BitVec 64 × Nat} (hr : r ∈ proveImageAll.fixed) {q : BitVec 64}
@@ -392,7 +302,7 @@ theorem Near.panic (hF : HostFacts G C) (hT : ThreadFacts C) (hs : StackAt m S l
   · exact h.2 q hq ⟨r, h', hin⟩
 
 /-- **`RegionsRo`.** -/
-theorem Near.regionsRo (hF : HostFacts G C) (hN : Near G C es rt L σ d) (hr : ArgsN σ rs lo R) (hts : ∀ t ∈ ts, Read t) (hs : StackAt m S lo R) :
+theorem Near.regionsRo (hF : HostFacts G C) (hN : Near G C es rt L σ d) (hr : HeapRegs σ rs lo R) (hts : ∀ t ∈ ts, Read t) (hs : StackAt m S lo R) :
     RegionsRo σ m S rs ts := by
   have h2 := hs.top
   refine ⟨⟨fun r h ↦ ?_, hr.apart⟩, fun t ht ↦ ?_, fun t ht r h ↦ ?_⟩
@@ -407,11 +317,6 @@ theorem Near.regionsRo (hF : HostFacts G C) (hN : Near G C es rt L σ d) (hr : A
   · obtain ⟨h0, h1, -⟩ := hts t ht
     obtain ⟨p1, p2, p3⟩ := hr.place r h
     exact .inl (by omega)
-
-omit [End] in
-/-- **`ScratchPre`** for arguments and read-only regions. -/
-theorem scratch_near (hT : ThreadFacts C) (hr : ∀ r ∈ rs, (∀ q, InRange r.1 r.2 q → CalmAt σ q) ∨ Read r) : ScratchPre 2 (scW C) rs :=
-  fun q hq ⟨r, h, hin⟩ ↦ (hr r h).elim (fun h ↦ (h q hin).1 (scratch_busy hT hq)) fun h ↦ h.2.2.2 q hin (scratch_busy hT hq)
 
 /-- **`RodataSafe`.** -/
 theorem Near.rodata (hN : Near G C es rt L σ d) (hts : ∀ t ∈ ts, 160 ≤ t.1.toNat ∧ t.1.toNat + t.2 ≤ 0x5000000) :
@@ -428,33 +333,6 @@ theorem Near.rodata (hN : Near G C es rt L σ d) (hts : ∀ t ∈ ts, 160 ≤ t.
   · have := key i hi
     have := pool_at hN.data ((ProverX64V3Clmul.Runtime.poolMem_congr (fun _ h ↦ hN.array h) _).mp hp)
     omega
-
-omit [End] in
-/-- **No scratch is on the stack**, region by region. -/
-theorem scratch_offStack (hT : ThreadFacts C) (hs : StackAt m S lo R) : ∀ r ∈ (scW C).regions 2, OffStack m S r.1 r.2 :=
-  fun r hr ↦ by
-  have h1 := hs.low
-  have h2 := hs.top
-  have h3 := hs.room
-  obtain ⟨i, hi, hr⟩ := List.mem_flatMap.mp hr
-  have hi : i < 2 := List.mem_range.mp hi
-  rcases List.mem_cons.mp hr with rfl | hr
-  · have h := local_block hT hi scratch_mem (q := tbE i + addrOf scratchDtpoffLabel) (by
-      unfold InRange
-      rw [BitVec.sub_self]
-      decide)
-    rw [← cell_eq hT] at h
-    have h : (0x30000000 ≤ (scratchCell ((scW C).tbs i) (scW C).off).toNat ∧ (scratchCell ((scW C).tbs i) (scW C).off).toNat < 0x30000098) ∨
-      (0x10000390 ≤ (scratchCell ((scW C).tbs i) (scW C).off).toNat ∧ (scratchCell ((scW C).tbs i) (scW C).off).toNat < 0x10000428) := h
-    have hc : scratchCellBytes = 40 := rfl
-    exact hs.off (by unfold NoWrap; dsimp only; omega) (by dsimp only; omega)
-  · obtain rfl := List.mem_singleton.mp hr
-    have hl : lineBlock ((scW C).lines i) = (0x40#64, 0) := rfl
-    rw [hl]
-    exact hs.off (by unfold NoWrap; decide) (.inl (by
-      have : (0x40#64).toNat = 0x40 := rfl
-      dsimp only
-      omega))
 
 omit [End] in
 /-- A scratch's region is apart from a region of the image. -/

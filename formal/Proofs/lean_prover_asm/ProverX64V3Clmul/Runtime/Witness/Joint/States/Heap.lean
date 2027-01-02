@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Runtime.Witness.Joint.Args
+public import ProverX64V3Clmul.Runtime.Witness.Joint.States.Kit
 public import ProverX64V3Clmul.Runtime.Witness.Joint.Grants
 public import ProverAsm.Contract.Whir.X64
 import ProverAsm.Commit.X64.RegionsRo
@@ -14,7 +14,7 @@ with them. Here they are blocks of the model library itself:
 
 - `Grown G C σ d bl`: the state of `TwoState.lean` after the allocations `bl`, with a call's data in `Area` and in these blocks. `grown` makes it, from the blocks' sizes and the data. So the
   invariant of the model library (`HeapInv`) holds, and its contracts speak of this state.
-- `HeapRegs`: a call's regions, in `Area` or in the blocks.
+- `Grown.regs`: a call's regions (`HeapRegs` of `Kit.lean`), in `Area` or in the blocks.
 - `Grown.rtPre`, `Grown.ready`, `Grown.regionsRo`, `Grown.shared`, `Grown.callees` and the others: the clauses of the contracts on such a state.
 
 The host is a two-thread model: the C library is code on it, and the second thread is in the runtime's state. Nothing here uses where the library's code is.
@@ -47,18 +47,6 @@ structure Grown [Kraken.Labels] [End] (G C : Label → Nat) (σ : RtState) (d : 
   from' : ∀ b ∈ bl, ∀ q, InRange b.1 b.2 q → sT.own q
   same : ∀ q, ¬ sT.own q → ¬ Area q → d.get? q = (dT G C []).get? q
   some : ∀ q : BitVec 64, q.toNat < 0x40001000 → (d.get? q).isSome
-
-/-- A byte of a call's data: no dispatch and no worker uses it, and the runtime does not own it. -/
-def CalmAt (σ : RtState) (q : BitVec 64) : Prop := ¬ Busy q ∧ ¬ σ.own q ∧ 0x10000000 ≤ q.toNat ∧ q.toNat < 0x28000000
-
-/-- **A call's regions**, off the stack from `lo` to the return address at `R`, pairwise apart. -/
-structure HeapRegs (σ : RtState) (rs : List (BitVec 64 × Nat)) (lo R : Nat) : Prop where
-  calm : ∀ r ∈ rs, ∀ q, InRange r.1 r.2 q → CalmAt σ q
-  place : ∀ r ∈ rs, 0x10000000 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0x28000000 ∧ (r.1.toNat + r.2 ≤ lo ∨ R + 8 ≤ r.1.toNat)
-  apart : rs.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2
-
-/-- A region that the program only reads. -/
-def ReadOnly [Kraken.Labels] (r : BitVec 64 × Nat) : Prop := r.1.toNat + r.2 ≤ 0x5000000 ∧ GotApart r.1 r.2 ∧ ∀ q, InRange r.1 r.2 q → ¬ Busy q
 
 /-- The entry `e` is in the region `r`. -/
 def Within (e r : BitVec 64 × Nat) : Prop := r.1.toNat ≤ e.1.toNat ∧ e.1.toNat + e.2 ≤ r.1.toNat + r.2
@@ -154,108 +142,7 @@ theorem tls_busy (hT : ThreadFacts C) {i : Nat} (hi : i < 2) (h : TlsByte (scW C
 /-! ## What is only read -/
 
 omit [Kraken.Labels] in
-theorem tables_calm : ∀ t ∈ proveImageAll.tables, ∀ s ∈ busyStatics, s.1 ≠ t.1 := by decide +kernel
-
-omit [Kraken.Labels] in
-theorem slots_calm : ∀ v ∈ proveImageAll.slots, ∀ s ∈ busyStatics, s.1 ≠ v.1 := by decide +kernel
-
-omit [Kraken.Labels] in
 theorem callee_slots : ∀ v ∈ ProverAsm.Statement.Whir.X64.whirVtables ++ transformVtables ++ rowsVtables ++ fillEqVtables, (v.1, vtableCall, v.2) ∈ proveImageAll.slots := by decide +kernel
-
-omit [Kraken.Labels] in
-theorem jumps_calm : ∀ j ∈ proveImageAll.jumps, (∀ s ∈ busyStatics, s.1 ≠ j.1) ∧ 4 * j.2.length ≤ 0x4000 := by decide +kernel
-
-omit [Kraken.Labels] in
-theorem tls_calm : ∀ l ∈ proveImageAll.tls, ∀ s ∈ busyStatics, s.1 ≠ l := by decide +kernel
-
-/-- A part of an object that is no static of the pool. -/
-theorem read_part (hF : HostFacts G C) {l : Label} (hl : l ∈ proveLabels) (hq : ∀ s ∈ busyStatics, s.1 ≠ l) {o n : Nat} (hn : o + n ≤ 0x4000) :
-    ReadOnly (addrOf l + BitVec.ofNat 64 o, n) := by
-  obtain ⟨e, h3, h4⟩ := part_at hF hl hn
-  have win : ∀ q, InRange (addrOf l + BitVec.ofNat 64 o) n q → Win l q := fun q h ↦ win_of hF hl hn h
-  exact ⟨by dsimp only; omega, got_free hF fun q h ↦ Nat.le_trans (by decide) (win_low hF (win q h)).1, fun q h ↦ busy_win hq (win q h) (win_low hF (win q h)).2⟩
-
-theorem read_obj (hF : HostFacts G C) {l : Label} (hl : l ∈ proveLabels) (hq : ∀ s ∈ busyStatics, s.1 ≠ l) {n : Nat} (hn : n ≤ 0x4000) : ReadOnly (addrOf l, n) := by
-  have h := read_part hF hl hq (o := 0) (n := n) (by omega)
-  rwa [show addrOf l + BitVec.ofNat 64 0 = addrOf l from BitVec.add_zero _] at h
-
-theorem read_tables (hF : HostFacts G C) {tb : List (Label × List UInt8)} (h : ∀ t ∈ tb, t ∈ proveImageAll.tables) : ∀ r ∈ tableRegions tb, ReadOnly r := fun r hr ↦ by
-  obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
-  exact read_obj hF (table_label (h t ht)) (tables_calm t (h t ht)) (prove_fits.tables t (h t ht))
-
-theorem read_vtables (hF : HostFacts G C) {vs : List (Label × Label)} (h : ∀ v ∈ vs, (v.1, vtableCall, v.2) ∈ proveImageAll.slots) :
-    ∀ r ∈ vtableRegions (dispatchVtables vs), ReadOnly r := fun r hr ↦ by
-  obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hr
-  obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hp
-  exact read_obj hF (slot_label (h v hv)) (slots_calm _ (h v hv)) (show vtableCall + 8 ≤ 0x4000 by decide)
-
-theorem read_jump (hF : HostFacts G C) {j : Label × List Label} (h : j ∈ proveImageAll.jumps) : ReadOnly (addrOf j.1, 4 * j.2.length) :=
-  read_obj hF (jump_label h) (jumps_calm j h).1 (jumps_calm j h).2
-
-theorem read_index (hF : HostFacts G C) {ls : List Label} (h : ∀ l ∈ ls, l ∈ proveImageAll.tls) : ∀ r ∈ tlsIndexRegions (ls.map addrOf), ReadOnly r := fun r hr ↦ by
-  obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
-  obtain ⟨l, hl, rfl⟩ := List.mem_map.mp ht
-  exact read_obj hF (tls_label (h l hl)) (tls_calm l (h l hl)) (by decide)
-
-/-- The GOT slot of `__errno_location`. -/
-theorem errno_at (hF : HostFacts G C) : (gotAddr "__errno_location").toNat = G "__errno_location" ∧ 160 ≤ G "__errno_location" ∧ G "__errno_location" + 8 ≤ 4744 := by
-  obtain ⟨e, h1, h2⟩ := hF.slot "__errno_location" (by decide +kernel)
-  rw [e, nat_ofNat (by omega)]
-  exact ⟨rfl, h1, h2⟩
-
-theorem errno_read (hF : HostFacts G C) : ReadOnly (gotAddr "__errno_location", 8) := by
-  obtain ⟨e, h1, h2⟩ := errno_at hF
-  refine ⟨by dsimp only; omega, fun l hl i hi h ↦ ?_, fun q hq hb ↦ ?_⟩
-  · obtain ⟨e', h3, h4⟩ := hF.slot l (List.mem_append_right _ hl)
-    have hne : ("__errno_location" : Label) ≠ l := fun h ↦ absurd hl (h ▸ by decide +kernel)
-    have h5 := (hF.slots "__errno_location" (by decide +kernel) l (List.mem_append_right _ hl)).resolve_left hne
-    have := (NativeRustcX64.Sym.inRange_iff (by dsimp only; omega)).mp h
-    rw [e', nat_add (by omega)] at this
-    dsimp only at this
-    omega
-  · have := (NativeRustcX64.Sym.inRange_iff (by dsimp only; omega)).mp hq
-    dsimp only at this
-    rcases hb with (hb | hb | hb | hb) | hb | ⟨s, -, hw⟩
-    · omega
-    · omega
-    · omega
-    · omega
-    · omega
-    · have := (win_low hF hw).1
-      omega
-
-/-- No scratch has a byte of regions that are calm, of `IN_TASK` or that are only read. -/
-theorem scratchPre (hT : ThreadFacts C) (hL : ∀ r ∈ L, (∀ q, InRange r.1 r.2 q → CalmAt σ q) ∨ r = (itT, 1) ∨ ReadOnly r) : ScratchPre 2 (scW C) L := fun q hq ⟨r, h, hin⟩ ↦ by
-  rcases hL r h with h | rfl | h
-  · exact (h q hin).1 (scratch_busy hT hq)
-  · obtain rfl : q = itT := byte_one hin
-    exact it_scratch hT hq
-  · exact h.2.2 q hin (scratch_busy hT hq)
-
-/-- No scratch is on the stack. -/
-theorem scratch_off (hT : ThreadFacts C) (hs : StackAt m S lo R) : ∀ r ∈ (scW C).regions 2, OffStack m S r.1 r.2 := fun r hr ↦ by
-  have h1 := hs.low
-  have h2 := hs.top
-  have h3 := hs.room
-  obtain ⟨i, hi, hr⟩ := List.mem_flatMap.mp hr
-  have hi : i < 2 := List.mem_range.mp hi
-  rcases List.mem_cons.mp hr with rfl | hr
-  · have h := local_block hT hi scratch_mem (q := tbE i + addrOf scratchDtpoffLabel) (by
-      unfold InRange
-      rw [BitVec.sub_self]
-      decide)
-    rw [← cell_eq hT] at h
-    have h : (0x30000000 ≤ (scratchCell ((scW C).tbs i) (scW C).off).toNat ∧ (scratchCell ((scW C).tbs i) (scW C).off).toNat < 0x30000098) ∨
-      (0x10000390 ≤ (scratchCell ((scW C).tbs i) (scW C).off).toNat ∧ (scratchCell ((scW C).tbs i) (scW C).off).toNat < 0x10000428) := h
-    have hc : scratchCellBytes = 40 := rfl
-    exact hs.off (by unfold NoWrap; dsimp only; omega) (by dsimp only; omega)
-  · obtain rfl := List.mem_singleton.mp hr
-    have hl : lineBlock ((scW C).lines i) = (0x40#64, 0) := rfl
-    rw [hl]
-    exact hs.off (by unfold NoWrap; decide) (.inl (by
-      have : (0x40#64).toNat = 0x40 := rfl
-      dsimp only
-      omega))
 
 /-! ## The clauses -/
 
@@ -347,7 +234,7 @@ theorem Grown.tables (hF : HostFacts G C) (hm : m.dmem = d) (hs : StackAt m S lo
   refine ⟨by rw [hm]; exact (H.file hF).table t (ht t h), fun i hi ↦ ?_, h3, h4⟩
   rw [hm, H.same_low ?_]
   · exact h2 i hi
-  · have h5 := (read_tables hF ht _ (List.mem_map.mpr ⟨t, h, rfl⟩)).1
+  · have h5 := (read_tables hF ht _ (List.mem_map.mpr ⟨t, h, rfl⟩)).2.1
     have h5 : (addrOf t.1).toNat + t.2.length ≤ 0x5000000 := h5
     have h6 := (NativeRustcX64.Sym.inRange_iff (by omega)).mp (ProverAsm.Runtime.inRange_add (a := addrOf t.1) hi)
     exact Nat.lt_of_lt_of_le h6.2 (by omega)
@@ -434,17 +321,17 @@ theorem Grown.ready (hF : HostFacts G C) (hT : ThreadFacts C) : PoolReady σ 2 p
 /-! ### The regions -/
 
 /-- **`RegionsRo`.** -/
-theorem Grown.regionsRo (hF : HostFacts G C) (hr : HeapRegs σ rs lo R) (hts : ∀ t ∈ ts, ReadOnly t) (hs : StackAt m S lo R) : RegionsRo σ m S rs ts := by
+theorem Grown.regionsRo (hF : HostFacts G C) (hr : HeapRegs σ rs lo R) (hts : ∀ t ∈ ts, Read t) (hs : StackAt m S lo R) : RegionsRo σ m S rs ts := by
   refine ⟨⟨fun r h ↦ ?_, hr.apart⟩, fun t ht ↦ ?_, fun t ht r h ↦ ?_⟩
   · obtain ⟨p1, p2, p3⟩ := hr.place r h
     exact ⟨hs.off (by unfold NoWrap; omega) p3, fun _ hi ↦ (hr.calm r h _ (ProverAsm.Runtime.inRange_add hi)).2.1,
       got_free hF fun q hq ↦ Nat.le_trans (by decide) (hr.calm r h q hq).2.2.1⟩
-  · obtain ⟨h1, h2, -⟩ := hts t ht
+  · obtain ⟨-, h1, h2, -⟩ := hts t ht
     refine ⟨hs.low_off h1, fun i hi ho ↦ ?_, h2⟩
     have h3 := (NativeRustcX64.Sym.inRange_iff (by omega)).mp (ProverAsm.Runtime.inRange_add (a := t.1) hi)
     have h4 : 0x10000000 ≤ (t.1 + BitVec.ofNat 64 i).toNat := (own_at (H.own (q := t.1 + BitVec.ofNat 64 i) (by omega) ho)).1.1
     omega
-  · have h1 := (hts t ht).1
+  · have h1 := (hts t ht).2.1
     have := (hr.place r h).1
     exact .inl (by omega)
 
@@ -465,7 +352,7 @@ theorem Grown.rodata (hm : m.dmem = d) (hL : ∀ r ∈ L, r.1.toNat + r.2 ≤ 0x
 
 /-- **`SharedApart`**, for calm regions, `IN_TASK`'s byte and regions that are only read. -/
 theorem Grown.shared (hF : HostFacts G C) (hT : ThreadFacts C) (hm : m.dmem = d) (hL : ∀ r ∈ L, (∀ q, InRange r.1 r.2 q → CalmAt σ q) ∨ r = (itT, 1) ∨ r ∈ ts)
-    (hts : ∀ t ∈ ts, ReadOnly t) (hs : StackAt m S lo R) : SharedApart σ S pE wE 2 cellW (scW C) L m ts := by
+    (hts : ∀ t ∈ ts, Read t) (hs : StackAt m S lo R) : SharedApart σ S pE wE 2 cellW (scW C) L m ts := by
   obtain ⟨s1, s2, s3, s4, s5, s6⟩ := FreeRegs.shared (rs := []) hF hT empty_data rfl (fun _ h ↦ absurd h List.not_mem_nil) (same_stack (G := G) (C := C) hs)
   refine ⟨fun q hq ↦ s1 q (H.pool_back (hm ▸ hq)), s2, s3, fun q hq ↦ ?_, fun h2 q hq ↦ ?_, fun h2 ↦ ?_⟩
   · rw [hm] at hq
@@ -479,7 +366,7 @@ theorem Grown.shared (hF : HostFacts G C) (hT : ThreadFacts C) (hm : m.dmem = d)
     · exact (h q hin).1 hb
     · obtain rfl : q = itT := byte_one hin
       exact it_used hF hT empty_data hq'
-    · exact (hts r h).2.2 q hin hb
+    · exact (hts r h).2.2.2 q hin hb
   · obtain ⟨h1, h2, h3, h4, -⟩ := s5 h2 q hq
     obtain ⟨r0, hr0, hin0⟩ := ro_fixed hq
     have hlt := (fixed_off hF hr0 hin0).1
@@ -543,19 +430,19 @@ theorem Grown.callees {ts : List (Label × List UInt8)} (hF : HostFacts G C) (hT
     H.rodata hm fun r h ↦ ?_, ?_, ?_, ?_, ?_, ?_, fun q hq ↦ ?_⟩
   · obtain rfl := List.mem_singleton.mp h0
     exact (sh.2.2.2.1 q (.inl (.inr (.inr (.inr (.inr hq)))))).2.2.2 ⟨r, List.mem_append.mpr (List.mem_append.mp h).symm, hin⟩
-  · have h1 := (hst _ (List.mem_map.mpr ⟨t, ht, rfl⟩)).1
+  · have h1 := (hst _ (List.mem_map.mpr ⟨t, ht, rfl⟩)).2.1
     have h2 := part_at hF (table_label (hts t ht)) (o := 0) (n := 0) (by decide)
     rw [BitVec.add_zero] at h2
     rcases List.mem_append.mp h with h | h
     · exact .inr (Nat.le_trans h1 (Nat.le_trans (by decide) (hr.place r h).1))
     · exact cell r h _ h1 (show 0x1000000 ≤ (addrOf t.1).toNat by omega)
   · rcases List.mem_append.mp h with h | h
-    · exact (hst r h).1
+    · exact (hst r h).2.1
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at h
       rcases h with rfl | rfl | rfl
       · exact hp.1
-      · exact (read_obj hF (table_label rc_table) (tables_calm _ rc_table) (n := Statement.TranscriptTier.rcSize) (by decide)).1
-      · exact (read_obj hF (slot_label grind) (slots_calm _ grind) (n := 48) (by decide)).1
+      · exact (read_obj hF (table_label rc_table) (tables_calm _ rc_table) (n := Statement.TranscriptTier.rcSize) (by decide)).2.1
+      · exact (read_obj hF (slot_label grind) (slots_calm _ grind) (n := 48) (by decide)).2.1
   · rw [hm]
     have h := H.slot hF grind
     exact h
@@ -585,7 +472,7 @@ theorem Grown.callees {ts : List (Label × List UInt8)} (hF : HostFacts G C) (hT
       rcases List.mem_cons.mp h' with rfl | h'
       · exact h1.1 hin
       rcases List.mem_append.mp h' with h' | h'
-      · exact (hst r h').2.2 q hin hb
+      · exact (hst r h').2.2.2 q hin hb
       · exact h1.2.2.2 ⟨r, List.mem_append.mpr (List.mem_append.mp h').symm, hin⟩
     · have hi := it_at hT
       refine ⟨fun ⟨r, h', hin⟩ ↦ ?_, fun ho ↦ by have := (own_at (H.own (by omega) ho)).1; omega⟩
@@ -594,7 +481,7 @@ theorem Grown.callees {ts : List (Label × List UInt8)} (hF : HostFacts G C) (hT
         unfold Area at this
         omega
       rcases List.mem_append.mp h' with h' | h'
-      · have h1 := (hst r h').1
+      · have h1 := (hst r h').2.1
         have := (NativeRustcX64.Sym.inRange_iff (by omega)).mp hin
         omega
       rcases List.mem_append.mp h' with h' | h'

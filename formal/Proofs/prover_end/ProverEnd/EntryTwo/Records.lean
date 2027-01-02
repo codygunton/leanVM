@@ -151,14 +151,14 @@ end
 /-- **C11.02 in a later call**: at the call of `start` the pool is ready and has two threads. -/
 theorem decode_later : ∃ (_ : Host) (rt : ProverAsm.Runtime.Runtime) (S L Sw : Nat) (tls : BitVec 64) (off : Nat) (σ : RtState) (x : Input) (V : Seen) (e : BitVec 64) (r : Nat → MachineState) (i : Nat),
     DecodeAt rt S L Sw tls off σ x V e r i ∧ TopologyAt 2 (r i).data.dmem ∧ ¬ PoolUninit (r i).data.dmem ∧ σ.tls 1 ≠ 0 := by
-  obtain ⟨H, r, b, x, R, M, t, tb, off, Sw, S, Sc, kp, ke, V, eno, P, -, -, -, h1, h2, h3⟩ := proveRun_later
+  obtain ⟨H, r, b, x, R, M, t, tb, off, Sw, S, Sc, kp, ke, V, eno, P, -, -, h1, h2, h3⟩ := proveRun_later
   obtain ⟨i, h, hs⟩ := decode_at P
   exact ⟨H, _, _, _, _, _, _, _, _, _, _, r, i, h, (pool_same hs).1 h1, fun hu ↦ h2 ((pool_same hs).2.1 hu), h3⟩
 
 /-- **The same at the first use of the pool**: at the call of `start` two threads are detected and no pool is there. -/
 theorem decode_firstUse : ∃ (_ : Host) (rt : ProverAsm.Runtime.Runtime) (S L Sw : Nat) (tls : BitVec 64) (off : Nat) (σ : RtState) (x : Input) (V : Seen) (e : BitVec 64) (r : Nat → MachineState) (i : Nat),
     DecodeAt rt S L Sw tls off σ x V e r i ∧ TopologyAt 2 (r i).data.dmem ∧ PoolUninit (r i).data.dmem := by
-  obtain ⟨H, r, b, x, R, M, t, tb, off, Sw, S, Sc, kp, ke, V, eno, P, -, -, -, h1, h2⟩ := proveRun_firstUse
+  obtain ⟨H, r, b, x, R, M, t, tb, off, Sw, S, Sc, kp, ke, V, eno, P, -, -, h1, h2⟩ := proveRun_firstUse
   obtain ⟨i, h, hs⟩ := decode_at P
   exact ⟨H, _, _, _, _, _, _, _, _, _, _, r, i, h, (pool_same hs).1 h1, (pool_same hs).2.2 h2⟩
 
